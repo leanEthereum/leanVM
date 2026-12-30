@@ -82,7 +82,7 @@ theorem runId_reads {α : Type} : ∀ {p : VerifierProgram α} {n : ℕ} {Q : α
         omega
       · cases h
     next => cases h
-  | commit ht w row k ih =>
+  | commit ht w k ih =>
     intro n Q hp s r h
     simp only [runId, runTyped] at h
     split at h

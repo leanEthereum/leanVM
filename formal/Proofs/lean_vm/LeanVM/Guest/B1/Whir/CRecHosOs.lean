@@ -47,9 +47,9 @@ def open_stacked_completeAtBPE_Spec : Prop :=
       Lift.RunsFit fs cert → RunsConsec cert → RunsInj cert → 11 ≤ κ → OsLeafBounds fs Bnd →
       OsLqBounds fs Bnd → (∀ f, fs f < 2 ^ 32) → (∀ f, fs (tailKey f) ≤ fs f) →
       ∀ (S : KeccakState) (root : Digest256) (fs0 target cur tabs : E) (sqE : ℕ) (xs : List E)
-        (os : List (List Opening)) (w : Whir.WhirEnd) (s' : Fs) (roots' : List (Digest256 × ℕ × ℕ × ℕ)),
+        (os : List (List Opening)) (w : Whir.WhirEnd) (s' : Fs) (roots' : List (Digest256 × ℕ × ℕ)),
         Whir.RunsWith (Whir.whirOpen μ r target) ⟨S, []⟩ xs os
-          [(root, Whir.stackRow μ r (committedLanes placed μ))] w s' roots' →
+          [(root, Whir.stackShape μ r (committedLanes placed μ))] w s' roots' →
         Whir.StepsAgree μ r (committedLanes placed μ) target S xs os root →
         ∀ Lin : Main.Layout, (∀ rd, LowDef κ rd → Main.MemL rd Lin →
             ReadsAt rd cur xs ∧ WinTabs rd tabs ∧ PtrAt rd fs0 S) →

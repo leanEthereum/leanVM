@@ -42,7 +42,7 @@ def InRange : VerifierProgram α → List ℕ → (α → List ℕ → Prop) →
   | .read k, hs, Q => ∀ x, InRange (k x) hs Q
   | .sample k, hs, Q => ∀ c, InRange (k c) hs Q
   | .grind _ k, hs, Q => InRange k hs Q
-  | .commit ht _ _ k, hs, Q => InRange k (hs ++ [ht]) Q
+  | .commit ht _ k, hs, Q => InRange k (hs ++ [ht]) Q
   | .query i ps k, hs, Q => (∀ q ∈ ps, q < 2 ^ hs.getD i 0) ∧ ∀ rows, InRange (k rows) hs Q
 
 namespace InRange
@@ -55,7 +55,7 @@ theorem mono {p : VerifierProgram α} {hs : List ℕ} {Q R : α → List ℕ →
   | read k ih => exact fun x ↦ ih x (h x)
   | sample k ih => exact fun x ↦ ih x (h x)
   | grind b k ih => exact ih h
-  | commit ht w rr k ih => exact ih h
+  | commit ht w k ih => exact ih h
   | query i ps k ih => exact ⟨h.1, fun r ↦ ih r (h.2 r)⟩
 
 theorem bind {p : VerifierProgram α} {f : α → VerifierProgram β} {hs : List ℕ} {Q : α → List ℕ
@@ -68,7 +68,7 @@ theorem bind {p : VerifierProgram α} {f : α → VerifierProgram β} {hs : List
   | read k ih => exact fun x ↦ ih x (hp x)
   | sample k ih => exact fun x ↦ ih x (hp x)
   | grind b k ih => exact ih hp
-  | commit ht w rr k ih => exact ih hp
+  | commit ht w k ih => exact ih hp
   | query i ps k ih => exact ⟨hp.1, fun r ↦ ih r (hp.2 r)⟩
 
 /-- A program without commitments or queries keeps the heights. -/
@@ -87,7 +87,7 @@ theorem of_noCommitA : ∀ {p : VerifierProgram α} {hs : List ℕ}, NoCommitA p
   | grind b k ih =>
     intro hs h
     exact (ih h).mono fun a hs' hr ↦ ⟨hr.1, .grind b hr.2⟩
-  | commit _ _ _ _ _ => intro hs h; exact h.elim
+  | commit _ _ _ _ => intro hs h; exact h.elim
   | query _ _ _ _ => intro hs h; exact h.elim
 
 theorem of_noCommit {p : VerifierProgram α} {hs : List ℕ} (h : NoCommit p) :

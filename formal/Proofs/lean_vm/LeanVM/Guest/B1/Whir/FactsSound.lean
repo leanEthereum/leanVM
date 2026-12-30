@@ -159,7 +159,7 @@ theorem open_generic {V : FrameMap}
   obtain ⟨hl1, hl2⟩ := osHead_lanes hH
   obtain ⟨hln, hlz, hzv⟩ := hpin hl1 hl2
   rw [hhead] at hw0
-  have hin : LvIn rd σ c 0 lv0 (osHead c).2 ⟨target, [], []⟩ [] [(root, stackRow μ r lanes)] root
+  have hin : LvIn rd σ c 0 lv0 (osHead c).2 ⟨target, [], []⟩ [] [(root, stackShape μ r lanes)] root
       lanes := by
     rw [osHead_st]
     refine ⟨Nat.zero_le _, (fun _ h ↦ by cases h), matsOk_nil σ, ?_, ?_,
@@ -168,7 +168,7 @@ theorem open_generic {V : FrameMap}
       fun r hr ↦ absurd hr (by simp), rfl⟩
     · simp [recsDeficit, p5]
     · simp [hoff0]
-    · simp [stackRow, hshape]
+    · simp [stackShape, hshape]
     · rw [p6] at hr0; rw [← hroot]; exact hr0
     · rw [p7] at hr1; rw [← hroot]; exact hr1
   rw [hlv] at hL hT hLOk
@@ -212,7 +212,7 @@ theorem open_generic {V : FrameMap}
   rw [hwords, hlv]
   -- the run and the returns
   have hrun2 : RunsWith (whirOpen μ r target) ⟨S, []⟩ xs
-      (osLevelsW rd V σ c 0 (lv0 :: rest) (osHead c).2) [(root, stackRow μ r lanes)]
+      (osLevelsW rd V σ c 0 (lv0 :: rest) (osHead c).2) [(root, stackShape μ r lanes)]
       ⟨rotPt gs T lv0.folds,
         (recs'.flatMap recGlued).foldl (fun w g ↦ w + g.scalar * g.weightAt ((gs ++ T).drop g.foldStart)) 0,
         multilinearEval fold T,

@@ -106,7 +106,7 @@ theorem queryStepsOf_openings : ∀ (p : VerifierProgram α) (st : TypedState) (
         simp only [hp, ↓reduceIte]
         exact h4
       · exact absurd h (by rintro ⟨⟩)
-  | .commit hh ww rr k, ⟨⟨S0, P0, g⟩, stream, os, R⟩, a, st', h => by
+  | .commit hh ww k, ⟨⟨S0, P0, g⟩, stream, os, R⟩, a, st', h => by
     match stream, g, h with
     | [], _, h => exact absurd h (by rintro ⟨⟩)
     | [_], _, h => exact absurd h (by rintro ⟨⟩)
@@ -122,7 +122,7 @@ theorem queryStepsOf_openings : ∀ (p : VerifierProgram α) (st : TypedState) (
       rw [runId_query_none _ _ _ _ (Or.inl hR)] at h
       exact absurd h (by rintro ⟨⟩)
     | some v =>
-      obtain ⟨root, height, width, row⟩ := v
+      obtain ⟨root, height, width⟩ := v
       cases os with
       | nil =>
         rw [runId_query_none _ _ _ _ (Or.inr rfl)] at h
@@ -245,11 +245,11 @@ theorem lvSteps_eq_range (logN : ℕ) : ∀ (Ls : List LvAt) (index : ℕ),
 theorem honRunS_of {μ r lanes : ℕ} (h1 : minOpenLog ≤ μ) (h2 : μ ≤ 32) (h3 : 1 ≤ r) (h4 : r ≤ 4)
     (hlanes : lanes ≤ 2 ^ Whir.initialFold) {S : KeccakState}
     {root : Digest256} {target : E} {xs : List E} {os : List (List Opening)} {w : WhirEnd} {s' : Fs}
-    {roots' : List (Digest256 × ℕ × ℕ × ℕ)}
-    (hrun : RunsWith (whirOpen μ r target) ⟨S, []⟩ xs os [(root, stackRow μ r lanes)] w s' roots')
+    {roots' : List (Digest256 × ℕ × ℕ)}
+    (hrun : RunsWith (whirOpen μ r target) ⟨S, []⟩ xs os [(root, stackShape μ r lanes)] w s' roots')
     (hca : StepsAgree μ r lanes target S xs os root) :
     ∃ cfg Ls, HonRun μ r lanes target S root xs os w cfg Ls ∧
-      Limits.queryStepsOf (whirOpen μ r target) ⟨⟨S, [], none⟩, xs, os, [(root, stackRow μ r lanes)]⟩ =
+      Limits.queryStepsOf (whirOpen μ r target) ⟨⟨S, [], none⟩, xs, os, [(root, stackShape μ r lanes)]⟩ =
         lvSteps μ 0 Ls := by
   obtain ⟨cfg, hcfg, hL⟩ := whirOpen_honest h1 h2 h3 h4 hlanes hrun
   obtain ⟨ds, hD⟩ := LvsRun.data _ _ _ _ _ _ _ _ _ _ hL
@@ -259,11 +259,11 @@ theorem honRunS_of {μ r lanes : ℕ} (h1 : minOpenLog ≤ μ) (h2 : μ ≤ 32) 
   rw [show μ - minOpenLog + minOpenLog = μ by omega, show r - 1 + 1 = r by omega] at hC
   cases hcfg'
   have hsteps : Limits.queryStepsOf (whirOpen μ r target)
-      ⟨⟨S, [], none⟩, xs, os, [(root, stackRow μ r lanes)]⟩ =
-      lvSteps μ 0 (lvsAt μ 0 cfg ⟨target, [], []⟩ S [(root, stackRow μ r lanes)] xs os ds) := by
+      ⟨⟨S, [], none⟩, xs, os, [(root, stackShape μ r lanes)]⟩ =
+      lvSteps μ 0 (lvsAt μ 0 cfg ⟨target, [], []⟩ S [(root, stackShape μ r lanes)] xs os ds) := by
     obtain ⟨_, -, e⟩ := runT_of_runsWith hrun (carries_state S) [] []
     simp only [List.append_nil] at e
-    refine (qstT_eq _ ⟨⟨S, []⟩, none, xs, os, [(root, stackRow μ r lanes)]⟩ ⟨S, [], none⟩
+    refine (qstT_eq _ ⟨⟨S, []⟩, none, xs, os, [(root, stackShape μ r lanes)]⟩ ⟨S, [], none⟩
       ⟨rfl, rfl, rfl⟩).trans ?_
     unfold whirOpen at e ⊢
     obtain ⟨cfg', hc', e⟩ := rT_liftOption e
@@ -271,7 +271,7 @@ theorem honRunS_of {μ r lanes : ℕ} (h1 : minOpenLog ≤ μ) (h2 : μ ≤ 32) 
     subst hc'
     rw [hcfg]
     exact lvSteps_of_run μ _ cfg 0 _ _ _ xs os w ds _ (carries_state S) (ladderOk_of h1 h2 h3 h4 cfg hcfg) hD e
-  set Ls := lvsAt μ 0 cfg ⟨target, [], []⟩ S [(root, stackRow μ r lanes)] xs os ds
+  set Ls := lvsAt μ 0 cfg ⟨target, [], []⟩ S [(root, stackShape μ r lanes)] xs os ds
   refine ⟨cfg, Ls, ⟨by unfold minOpenLog at *; omega, by omega, hcfg, hC, lvsAt_run _ _ _ _ _ _ _ _ _ _ _ hD,
     fun i hi root height width row hR ↦ ?_⟩, hsteps⟩
   -- level `i`'s step is among the run's, whose openings all agree

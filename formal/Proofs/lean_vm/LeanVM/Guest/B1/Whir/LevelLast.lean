@@ -93,7 +93,7 @@ theorem osLevelLast_sound {V : FrameMap}
     (hwt : WinTabs rd (σ (.n osTabs))) (hst : SplitTabs rd (σ (.n osTabs)))
     {c : OsCfg} {logN lvl : ℕ} {lv : OsLv} {level : Whir.Level}
     (hF : FinFacts c logN lvl lv level) (hcal : FinCalls rd C σ c lvl lv)
-    {st : OsSt} {ws : WhirState} {recs : List OsRec} {R : List (Digest256 × ℕ × ℕ × ℕ)} {root : Digest256}
+    {st : OsSt} {ws : WhirState} {recs : List OsRec} {R : List (Digest256 × ℕ × ℕ)} {root : Digest256}
     {row : ℕ} (hin : LvIn rd σ c lvl lv st ws recs R root row) {S : KeccakState}
     (ht : SpOf rd σ st S)
     (hok : AllOk C rd σ (osLevel c lvl lv st).1)

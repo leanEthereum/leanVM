@@ -44,9 +44,9 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 pointer names. -/
 def OpenOutW (rd : Reader) (μ r lanes : ℕ) (root : Digest256) (S : KeccakState) (target cur : E)
     (rets : List E) (xs : List E) (os : List (List Opening)) : Prop :=
-  ∃ (w : WhirEnd) (s' : Fs) (roots' : List (Digest256 × ℕ × ℕ × ℕ)),
+  ∃ (w : WhirEnd) (s' : Fs) (roots' : List (Digest256 × ℕ × ℕ)),
     ReadsAt rd cur xs ∧
-    RunsWith (whirOpen μ r target) ⟨S, []⟩ xs os [(root, stackRow μ r lanes)] w s' roots' ∧
+    RunsWith (whirOpen μ r target) ⟨S, []⟩ xs os [(root, stackShape μ r lanes)] w s' roots' ∧
     w.point.length = μ ∧
     (∀ phase ∈ os, PhaseAgrees keccak256 phase) ∧
     ∃ pt pt1 : E, rets = [w.target, pt, pt1, w.inner, w.residual] ∧

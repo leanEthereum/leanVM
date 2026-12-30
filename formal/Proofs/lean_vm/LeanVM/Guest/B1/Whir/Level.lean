@@ -185,7 +185,7 @@ def lvWidth (lvl : ℕ) (lv : OsLv) : ℕ := rowLen (if lvl = 0 then 1 else 0) l
 /-- **A level's start**: the guest's state against the Spec's, the level's commitment carrying
 `row` words a leaf: level 0's leaves lead with the zeros `zeros` names, the others are whole. -/
 structure LvIn (rd : Reader) (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) (st : OsSt) (ws : WhirState)
-    (recs : List OsRec) (R : List (Digest256 × ℕ × ℕ × ℕ)) (root : Digest256) (row : ℕ) : Prop where
+    (recs : List OsRec) (R : List (Digest256 × ℕ × ℕ)) (root : Digest256) (row : ℕ) : Prop where
   co : st.co ≤ 4
   pad : PadOk σ st.pad
   mats : MatsOk σ st.mats
@@ -207,7 +207,7 @@ structure LvIn (rd : Reader) (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) (st 
 /-- **The level's openings lead with its commitment's zeros**: at level 0 the `z` zeros `zeros`
 names are the lanes the commitment leaves out, and a deeper level's leaves are whole. -/
 theorem LvIn.leaves {lvl row : ℕ} {lv : OsLv} {st : OsSt} {ws : WhirState} {recs : List OsRec}
-    {R : List (Digest256 × ℕ × ℕ × ℕ)} {root : Digest256}
+    {R : List (Digest256 × ℕ × ℕ)} {root : Digest256}
     (hin : LvIn rd σ c lvl lv st ws recs R root row) {os : List Opening}
     (hz : lvBase lvl = 1 → ∀ o ∈ os, ∃ z < l0Zeros, σ (.n (osZeros c)) = gen ^ z ∧
       o.leaf.take z = List.replicate z 0) :

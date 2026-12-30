@@ -322,7 +322,7 @@ theorem roots : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length,
       simp [List.getD_eq_getElem?_getD]
     rw [e] at hsh
     rw [hst.2.2.1]
-    simp [stackRow, hsh]
+    simp [stackShape, hsh]
   | l + 1, hl => by
     have hy := hR.yr
     obtain ⟨hlen, hRl⟩ := roots l (by omega)

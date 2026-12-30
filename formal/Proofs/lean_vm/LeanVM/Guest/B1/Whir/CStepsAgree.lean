@@ -54,16 +54,16 @@ def qstT : VerifierProgram α → TSt → List (ℕ × List (ℕ × Opening))
           stream := xs }
       else []
     | _, _ => []
-  | .commit height width rr k, s => match s.stream, s.ground with
+  | .commit height width k, s => match s.stream, s.ground with
     | x0 :: x1 :: xs, none =>
       qstT k { s with
         sponge := (s.sponge.absorb x0 dsObserve).absorb x1 dsObserve
         stream := xs
-        roots := s.roots ++ [(digestFromHalves (x0, x1), height, width, rr)] }
+        roots := s.roots ++ [(digestFromHalves (x0, x1), height, width)] }
     | _, _ => []
   | .query i ps k, s => match s.roots[i]?, s.openings with
-    | some (root, height, width, row), phase :: rest =>
-      match Id.run (openPhaseWithHash (m := Id) keccak256 root height width row ps phase) with
+    | some (root, height, width), phase :: rest =>
+      match Id.run (openPhaseWithHash (m := Id) keccak256 root height width ps phase) with
       | some rows => (height, ps.zip phase) :: qstT (k rows) { s with openings := rest }
       | none => []
     | _, _ => []
@@ -71,7 +71,7 @@ def qstT : VerifierProgram α → TSt → List (ℕ × List (ℕ × Opening))
 /-- The deployed grind's steps from a carried sponge. -/
 theorem qs_grind_carried (bits : ℕ) (k : VerifierProgram α) {s : Fs} {sp : Sponge}
     (hs : s.Carries sp) (n : E) (rest : List E) (os : List (List Opening))
-    (roots : List (Digest256 × ℕ × ℕ × ℕ)) :
+    (roots : List (Digest256 × ℕ × ℕ)) :
     Guest.Limits.queryStepsOf (.grind bits k) ⟨sp, n :: rest, os, roots⟩ =
       if powOk bits (Keccak.lane (s.nonceState n) 3) = true then
         Guest.Limits.queryStepsOf k
@@ -138,7 +138,7 @@ theorem qstT_eq (p : VerifierProgram α) : ∀ (st : TSt) (sp : Sponge),
       · exact ih ⟨⟨s.nonceState n, []⟩, some (challengeOf (s.nonceState n)), xs, os, R⟩
           ⟨s.nonceState n, [], some (challengeOf (s.nonceState n))⟩ ⟨rfl, rfl, rfl⟩
       · rfl
-  | commit hh ww rr k ih =>
+  | commit hh ww k ih =>
     intro st sp hs
     obtain ⟨s, g, stream, os, R⟩ := st
     obtain ⟨S, P, G⟩ := sp
@@ -153,19 +153,19 @@ theorem qstT_eq (p : VerifierProgram α) : ∀ (st : TSt) (sp : Sponge),
       have c1 := carries_absorb (s := s) (sp := ⟨S, P, none⟩) ⟨h1, h2, rfl⟩ x0 dsObserve
       have c2 := carries_absorb c1 x1 dsObserve
       exact ih ⟨(s.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, os,
-        R ++ [(digestFromHalves (x0, x1), hh, ww, rr)]⟩ _ c2
+        R ++ [(digestFromHalves (x0, x1), hh, ww)]⟩ _ c2
   | query i ps k ih =>
     intro st sp hs
     obtain ⟨s, g, stream, os, R⟩ := st
     cases hR : R[i]? with
     | none => simp [Guest.Limits.queryStepsOf, qstT, hR]
     | some v =>
-      obtain ⟨root, height, width, row⟩ := v
+      obtain ⟨root, height, width⟩ := v
       cases os with
       | nil => simp [Guest.Limits.queryStepsOf, qstT, hR]
       | cons phase rest =>
         simp only [Guest.Limits.queryStepsOf, qstT, hR]
-        cases hop : Id.run (openPhaseWithHash (m := Id) keccak256 root height width row ps
+        cases hop : Id.run (openPhaseWithHash (m := Id) keccak256 root height width ps
             phase) with
         | none => rfl
         | some rows =>
@@ -202,7 +202,7 @@ theorem qstT_bind {β : Type} (f : α → VerifierProgram β) : ∀ (p : Verifie
         simp only [hp, ↓reduceIte]
         exact qstT_bind f k _ a st' h
       · simp at h
-  | .commit hh ww rr k, ⟨s, g, stream, os, R⟩, a, st', h => by
+  | .commit hh ww k, ⟨s, g, stream, os, R⟩, a, st', h => by
     match stream, g, h with
     | [], _, h => simp [runT] at h
     | [_], _, h => simp [runT] at h
@@ -215,12 +215,12 @@ theorem qstT_bind {β : Type} (f : α → VerifierProgram β) : ∀ (p : Verifie
     cases hR : R[i]? with
     | none => simp [runT, hR] at h
     | some v =>
-      obtain ⟨root, height, width, row⟩ := v
+      obtain ⟨root, height, width⟩ := v
       cases os with
       | nil => simp [runT, hR] at h
       | cons phase rest =>
         simp only [runT, hR] at h
-        cases hop : Id.run (openPhaseWithHash (m := Id) keccak256 root height width row ps
+        cases hop : Id.run (openPhaseWithHash (m := Id) keccak256 root height width ps
             phase) with
         | none => simp [hop] at h
         | some rows =>
@@ -230,7 +230,7 @@ theorem qstT_bind {β : Type} (f : α → VerifierProgram β) : ∀ (p : Verifie
 
 /-- The fold rounds of a level of the honest run, carried, to a sponge `Sim` to theirs. -/
 theorem rounds_plain {s : WhirState} {S : KeccakState} {pairs : List (E × E)} {rest : List E}
-    {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ × ℕ)} {p : WhirState × List E} {st1 : TSt}
+    {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ)} {p : WhirState × List E} {st1 : TSt}
     (hc : ∃ sp, (⟨S, []⟩ : Fs).Carries sp)
     (h : runT (levelFolds pairs.length s) ⟨⟨S, []⟩, none, tailWords pairs ++ rest, os, R⟩ =
       some (p, st1)) :

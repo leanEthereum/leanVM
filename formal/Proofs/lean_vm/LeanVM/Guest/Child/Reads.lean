@@ -47,7 +47,7 @@ def Reads : VerifierProgram α → ℕ → (α → Prop) → Prop
   | .read k, n, Q => 1 ≤ n ∧ ∀ x, Reads (k x) (n - 1) Q
   | .sample k, n, Q => 0 ≤ n ∧ ∀ c, Reads (k c) n Q
   | .grind _ k, n, Q => 1 ≤ n ∧ Reads k (n - 1) Q
-  | .commit _ _ _ k, n, Q => 2 ≤ n ∧ Reads k (n - 2) Q
+  | .commit _ _ k, n, Q => 2 ≤ n ∧ Reads k (n - 2) Q
   | .query _ _ k, n, Q => 0 ≤ n ∧ ∀ rows, Reads (k rows) n Q
 
 namespace Reads
@@ -60,7 +60,7 @@ theorem mono {p : VerifierProgram α} {n m : ℕ} {Q R : α → Prop} (h : Reads
   | read k ih => exact ⟨by have := h.1; omega, fun x ↦ ih x (h.2 x) (by omega)⟩
   | sample k ih => exact ⟨Nat.zero_le _, fun x ↦ ih x (h.2 x) hnm⟩
   | grind b k ih => exact ⟨by have := h.1; omega, ih h.2 (by omega)⟩
-  | commit ht w row k ih => exact ⟨by have := h.1; omega, ih h.2 (by omega)⟩
+  | commit ht w k ih => exact ⟨by have := h.1; omega, ih h.2 (by omega)⟩
   | query i ps k ih => exact ⟨Nat.zero_le _, fun r ↦ ih r (h.2 r) hnm⟩
 
 theorem bind {p : VerifierProgram α} {f : α → VerifierProgram β} {n m : ℕ} {Q : α → Prop} {R : β
@@ -78,7 +78,7 @@ theorem bind {p : VerifierProgram α} {f : α → VerifierProgram β} {n m : ℕ
     refine ⟨by have := hp.1; omega, ?_⟩
     have := ih hp.2
     rwa [show n - 1 + m = n + m - 1 by have := hp.1; omega] at this
-  | commit ht w row k ih =>
+  | commit ht w k ih =>
     refine ⟨by have := hp.1; omega, ?_⟩
     have := ih hp.2
     rwa [show n - 2 + m = n + m - 2 by have := hp.1; omega] at this
@@ -182,7 +182,7 @@ theorem run_reads (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakSta
     have hn := hp.1
     simp only [List.length_append, List.length_cons, List.length_nil] at this
     omega
-  | commit ht w row k ih =>
+  | commit ht w k ih =>
     intro n Q hp s r h
     obtain ⟨root, rest, -, -, h⟩ :=
       (Compile.runWithHash_commit_eq_some_iff H F ht w row k s r).mp h

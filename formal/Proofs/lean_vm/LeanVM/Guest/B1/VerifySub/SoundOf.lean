@@ -221,9 +221,9 @@ theorem deferred_accepts {bytecode : List K} {iv pi : Digest256} {c : BytecodeCl
     (h6 : RunsTo (keccakPhaseClaims L bc.2) s5 xsK kc s6)
     {xsR : List E} {rs : E × (List E → E)} {s7 : Fs}
     (h7 : RunsTo (ringSwitch kc.2.1 kc.2.2) s6 xsR rs s7)
-    {xsW : List E} {os : List (List Opening)} {s8 : Fs} {roots' : List (Digest256 × ℕ × ℕ × ℕ)}
+    {xsW : List E} {os : List (List Opening)} {s8 : Fs} {roots' : List (Digest256 × ℕ × ℕ)}
     (h8 : RunsWith (verifyStackedOpening L.stackLog lir (stackClaims L kc.1 rs.1 rs.2 ood)) s7 xsW os
-      [(digestFromHalves (x0, x1), stackRow L.stackLog lir L.stackLanes)] () s8 roots') :
+      [(digestFromHalves (x0, x1), stackShape L.stackLog lir L.stackLanes)] () s8 roots') :
     ∃ st', runId (deferringVerifierProgram c bytecode pi)
       ⟨⟨keccakF1600 (seedInput iv pi), [], none⟩,
         xs0 ++ [x0, x1] ++ xsO ++ xsB ++ xsG ++ xsT ++ xsK ++ xsR ++ xsW, os, []⟩ =
@@ -243,7 +243,7 @@ theorem deferred_accepts {bytecode : List K} {iv pi : Digest256} {c : BytecodeCl
       exact RunsTo.tablesSeg_claim h5 hs4
     have hc : RunsWith (commitStack L.stackLog lir L.stackLanes) s1 [x0, x1] [] []
         () ((s1.absorb x0 dsObserve).absorb x1 dsObserve)
-        [(digestFromHalves (x0, x1), stackRow L.stackLog lir L.stackLanes)] := by
+        [(digestFromHalves (x0, x1), stackShape L.stackLog lir L.stackLanes)] := by
       rw [commitStack_eq _ hcfg]
       exact runsWith_commitP s1 x0 x1 hx0 hx1 _ _ _ []
     refine RunsWith.bind' (RunsTo.withRoots h1 []) ?_
@@ -275,7 +275,7 @@ theorem runsTo_require_true {c : Prop} [Decidable c] (h : c) (s : Fs) :
 `whirOpen` on the batched target and the terminal's check. -/
 theorem runsWith_stacked {m lir : ℕ} {claims : List StackClaim} (hlen : claims.length ≤ 512)
     {s s1 s2 : Fs} {lam : E} (hs : s.squeeze = (lam, s1)) {xs : List E}
-    {os : List (List Opening)} {roots roots' : List (Digest256 × ℕ × ℕ × ℕ)} {w : Whir.WhirEnd}
+    {os : List (List Opening)} {roots roots' : List (Digest256 × ℕ × ℕ)} {w : Whir.WhirEnd}
     (hW : Whir.RunsWith (Whir.whirOpen m lir (dot (powers lam claims.length) (claims.map (·.2))))
       s1 xs os roots w s2 roots')
     (hacc : w.Accepts fun x ↦ dot (powers lam claims.length) (claims.map fun c ↦ c.1 x)) :
@@ -526,7 +526,7 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
       ⟨(⟨S7, []⟩ : Fs).squeeze.2.state, []⟩
       (vsOsW rd V (lay.stackLog - Whir.minOpenLog) F.lir (vsOsArgs σ) (vsOsRets σ)).1
       (vsOsW rd V (lay.stackLog - Whir.minOpenLog) F.lir (vsOsArgs σ) (vsOsRets σ)).2
-      [(digestFromHalves (σ (.n 331), σ (.n 334)), Whir.stackRow lay.stackLog F.lir lay.stackLanes)]
+      [(digestFromHalves (σ (.n 331), σ (.n 334)), Whir.stackShape lay.stackLog F.lir lay.stackLanes)]
       w s8 roots' := by
     rw [hvals, hcl8, ← htarget]; exact hW
   have hAcc : w.Accepts fun x ↦ dot (powers (σ (.n 1378)) (stackClaims lay kc1 rs.1 rs.2 ood).length)

@@ -78,8 +78,8 @@ def FinW.wend (W : FinW) (logN laneFolds : ℕ) (level : Whir.Level) (s : WhirSt
 /-- **`levelLast_run`'s hypotheses at what the final level read**, after the fold rounds' alphas
 `alphas`. -/
 structure FinOk (logN index : ℕ) (level : Whir.Level) (s : WhirState) (alphas : List E)
-    (F : Fs) (R : List (Digest256 × ℕ × ℕ × ℕ)) (W : FinW) : Prop where
-  root : ∃ root height width row, R[index]? = some (root, height, width, row) ∧ row ≤ width ∧
+    (F : Fs) (R : List (Digest256 × ℕ × ℕ)) (W : FinW) : Prop where
+  root : ∃ root height width row, R[index]? = some (root, height, width) ∧ row ≤ width ∧
     (∀ o ∈ W.phase, o.leaf.take (width - row) = List.replicate (width - row) 0) ∧
     (∀ k (hk : k < (W.qs F (logN - s.alphas.length + level.logInvRate) level.queries).length)
         (ho : k < W.phase.length),
@@ -109,9 +109,9 @@ theorem zip_all_get {qs : List ℕ} {rows : List (List K)} {P : ℕ × List K �
 /-- **The final level after its folds, backwards.** -/
 theorem levelLast_inv {logN laneFolds index : ℕ} {level : Whir.Level} {s : WhirState}
     {alphas : List E} {F G : Fs} {xs : List E} {os : List (List Opening)}
-    {R : List (Digest256 × ℕ × ℕ × ℕ)} {a : WhirEnd} {st1 : TSt}
+    {R : List (Digest256 × ℕ × ℕ)} {a : WhirEnd} {st1 : TSt}
     (hF : F.Sim G) (hc : ∃ sp, F.Carries sp)
-    (hrow : ∀ root height width row, R[index]? = some (root, height, width, row) → row ≤ width)
+    (hrow : ∀ root height width row, R[index]? = some (root, height, width) → row ≤ width)
     (hP : 1 ≤ 192 / (logN - s.alphas.length + level.logInvRate)) (hQ : 0 < level.queries)
     (h : runTc (levelLast logN laneFolds index level s alphas) ⟨F, none, xs, os, R⟩ = some (a, st1)) :
     ∃ (W : FinW) (xs' : List E) (orest : List (List Opening)),

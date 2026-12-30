@@ -45,14 +45,14 @@ theorem runTc_commitB {hh ww rr : ℕ} {f : Unit → VerifierProgram α} {st : T
     (h : runTc ((VerifierProgram.readCommitment hh ww rr).bind f) st = some r) :
     ∃ x0 x1 xs, st.stream = x0 :: x1 :: xs ∧ st.ground = none ∧ (x0.limb 2 = 0 ∧ x1.limb 2 = 0) ∧
       runTc (f ()) ⟨(st.sponge.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, st.openings,
-        st.roots ++ [(digestFromHalves (x0, x1), hh, ww, rr)]⟩ = some r :=
+        st.roots ++ [(digestFromHalves (x0, x1), hh, ww)]⟩ = some r :=
   runTc_commit (k := f ()) h
 
 theorem runTc_queryB {i : ℕ} {ps : List ℕ} {f : List (List K) → VerifierProgram α} {st : TSt}
     {r : α × TSt} (h : runTc ((VerifierProgram.queryOpenings i ps).bind f) st = some r) :
-    ∃ root height width row phase rest rows, st.roots[i]? = some (root, height, width, row) ∧
+    ∃ root height width row phase rest rows, st.roots[i]? = some (root, height, width) ∧
       st.openings = phase :: rest ∧
-      Id.run (openPhaseWithHash (m := Id) keccak256 root height width row ps phase) = some rows ∧
+      Id.run (openPhaseWithHash (m := Id) keccak256 root height width ps phase) = some rows ∧
       runTc (f rows) ⟨st.sponge, st.ground, st.stream, rest, st.roots⟩ = some r :=
   runTc_query (k := f) h
 
@@ -60,7 +60,7 @@ theorem runTc_queryB {i : ℕ} {ps : List ℕ} {f : List (List K) → VerifierPr
 sponge `Sim` to the forward run's. -/
 theorem runT_of_runsFromG {p : VerifierProgram α} {S : KeccakState} {c : E} {F' : Fs} {xs : List E}
     {a : α} (h : RunsFromG p S c xs a F') (hc : ∃ sp, Fs.CarriesGround S c sp)
-    (rest : List E) (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ × ℕ)) :
+    (rest : List E) (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ)) :
     ∃ F'', F''.Sim F' ∧
       runT p ⟨⟨S, []⟩, some c, xs ++ rest, os, R⟩ = some (a, ⟨F'', none, rest, os, R⟩) := by
   obtain ⟨sp, hsp⟩ := hc
@@ -72,9 +72,9 @@ theorem runT_of_runsFromG {p : VerifierProgram α} {S : KeccakState} {c : E} {F'
 
 /-- An accepted phase: one opening per position, each leading with the commitment's zeros and
 accepted at its position, at the positions, its leaves the rows. -/
-theorem phase_of_some {root : Digest256} {height width row : ℕ} {ps : List ℕ}
+theorem phase_of_some {root : Digest256} {height width : ℕ} {ps : List ℕ}
     {phase : List Opening} {rows : List (List K)}
-    (h : Id.run (openPhaseWithHash (m := Id) keccak256 root height width row ps phase) =
+    (h : Id.run (openPhaseWithHash (m := Id) keccak256 root height width ps phase) =
       some rows) :
     phase.length = ps.length ∧ (∀ o ∈ phase, LeafShaped width row o.leaf) ∧
       (∀ k (hk : k < ps.length) (ho : k < phase.length),
@@ -129,9 +129,9 @@ end NextW
 the phase opens at the positions against commitment `index`'s root, its leaves leading with the
 commitment's zeros, and the query grind passes. -/
 structure NextOk (logN index : ℕ) (level : Whir.Level) (s : WhirState) (F : Fs)
-    (R : List (Digest256 × ℕ × ℕ × ℕ)) (W : NextW) : Prop where
+    (R : List (Digest256 × ℕ × ℕ)) (W : NextW) : Prop where
   top : W.x0.limb 2 = 0 ∧ W.x1.limb 2 = 0
-  root : ∃ root height width row, R[index]? = some (root, height, width, row) ∧ row ≤ width ∧
+  root : ∃ root height width row, R[index]? = some (root, height, width) ∧ row ≤ width ∧
     (∀ o ∈ W.phase, o.leaf.take (width - row) = List.replicate (width - row) 0) ∧
     (∀ k (hk : k < (W.qs F (logN - s.alphas.length) (logN - s.alphas.length + level.logInvRate)
         level.queries).length) (ho : k < W.phase.length),
@@ -155,16 +155,16 @@ def NextW.glued (W : NextW) (logN index : ℕ) (level : Whir.Level) (s : WhirSta
       (W.qs F mu d level.queries).length)
 
 /-- The roots after a non-final level. -/
-def NextW.roots (W : NextW) (mu : ℕ) (next : Whir.Level) (R : List (Digest256 × ℕ × ℕ × ℕ)) :
-    List (Digest256 × ℕ × ℕ × ℕ) :=
+def NextW.roots (W : NextW) (mu : ℕ) (next : Whir.Level) (R : List (Digest256 × ℕ × ℕ)) :
+    List (Digest256 × ℕ × ℕ) :=
   R ++ [(digestFromHalves (W.x0, W.x1), (levelHeight mu next, 3 * 2 ^ next.fold, 3 * 2 ^ next.fold))]
 
 /-- **A non-final level after its folds, backwards.** -/
 theorem levelNext_inv {logN index : ℕ} {level next : Whir.Level} {s : WhirState}
     {alphas : List E} {F G : Fs} {xs : List E} {os : List (List Opening)}
-    {R : List (Digest256 × ℕ × ℕ × ℕ)} {a : WhirState} {st1 : TSt}
+    {R : List (Digest256 × ℕ × ℕ)} {a : WhirState} {st1 : TSt}
     (hF : F.Sim G) (hR : index < R.length)
-    (hrow : ∀ root height width row, R[index]? = some (root, height, width, row) → row ≤ width)
+    (hrow : ∀ root height width row, R[index]? = some (root, height, width) → row ≤ width)
     (hP : 1 ≤ 192 / (logN - s.alphas.length + level.logInvRate)) (hQ : 0 < level.queries)
     (h : runTc (levelNext logN index level next s alphas) ⟨F, none, xs, os, R⟩ = some (a, st1)) :
     ∃ (W : NextW) (xs' : List E) (orest : List (List Opening)),
@@ -211,7 +211,7 @@ theorem levelNext_inv {logN index : ℕ} {level next : Whir.Level} {s : WhirStat
       W.qs G mu d level.queries := rfl
   rw [hqs] at hop h
   obtain ⟨hl, hshape, hopen, hidx, hrows⟩ := phase_of_some hop
-  have hroot' : R[index]? = some (root, height, width, row) := by
+  have hroot' : R[index]? = some (root, height, width) := by
     rw [List.getElem?_append_left hR] at hroot; exact hroot
   have hrw : row ≤ width := hrow _ _ _ _ hroot'
   have hopen' : ∀ k (hk : k < (W.qs G mu d level.queries).length) (ho : k < phase.length),

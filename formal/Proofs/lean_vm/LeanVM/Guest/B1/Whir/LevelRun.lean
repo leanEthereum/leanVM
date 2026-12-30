@@ -38,14 +38,14 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 `os`, the commitments growing from `roots` to `roots'`, and returns `a`, leaving a sponge with
 `Q`: `RunsWith`, `RunsTo`, `RunsToG`, `RunsFromG` with their sponges' predicates. -/
 def RunsW {α : Type} (P : Sponge → Prop) (p : VerifierProgram α) (xs : List E)
-    (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ × ℕ)) (a : α) (Q : Sponge → Prop)
-    (roots' : List (Digest256 × ℕ × ℕ × ℕ)) : Prop :=
+    (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)) (a : α) (Q : Sponge → Prop)
+    (roots' : List (Digest256 × ℕ × ℕ)) : Prop :=
   ∀ sp, P sp → ∀ (rest : List E) (orest : List (List Opening)),
     ∃ sp', Q sp' ∧ runId p ⟨sp, xs ++ rest, os ++ orest, roots⟩ = some (a, ⟨sp', rest, orest, roots'⟩)
 
 theorem RunsW.bind {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β}
     {P Q T : Sponge → Prop} {xs ys : List E} {os1 os2 : List (List Opening)}
-    {r0 r1 r2 : List (Digest256 × ℕ × ℕ × ℕ)} {a : α} {b : β}
+    {r0 r1 r2 : List (Digest256 × ℕ × ℕ)} {a : α} {b : β}
     (h1 : RunsW P p xs os1 r0 a Q r1) (h2 : RunsW Q (f a) ys os2 r1 b T r2) :
     RunsW P (p >>= f) (xs ++ ys) (os1 ++ os2) r0 b T r2 := by
   intro sp hs rest orest
@@ -56,32 +56,32 @@ theorem RunsW.bind {α β : Type} {p : VerifierProgram α} {f : α → VerifierP
   exact e2
 
 theorem RunsW.of_eq {α : Type} {P Q : Sponge → Prop} {p : VerifierProgram α} {xs xs' : List E}
-    {os os' : List (List Opening)} {r r' q q' : List (Digest256 × ℕ × ℕ × ℕ)} {a a' : α}
+    {os os' : List (List Opening)} {r r' q q' : List (Digest256 × ℕ × ℕ)} {a a' : α}
     (h : RunsW P p xs os r a Q q) (hx : xs = xs') (ho : os = os') (hr : r = r') (ha : a = a')
     (hq : q = q') : RunsW P p xs' os' r' a' Q q' := by
   subst hx ho hr ha hq; exact h
 
 theorem RunsTo.toW {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E} {a : α}
-    (h : RunsTo p s xs a s') (roots : List (Digest256 × ℕ × ℕ × ℕ)) :
+    (h : RunsTo p s xs a s') (roots : List (Digest256 × ℕ × ℕ)) :
     RunsW s.Carries p xs [] roots a s'.Carries roots :=
   fun sp hs rest orest ↦ h sp hs rest ([] ++ orest) roots
 
 theorem RunsToG.toW {α : Type} {p : VerifierProgram α} {s : Fs} {xs : List E} {a : α}
-    {S : KeccakState} {c : E} (h : RunsToG p s xs a S c) (roots : List (Digest256 × ℕ × ℕ × ℕ)) :
+    {S : KeccakState} {c : E} (h : RunsToG p s xs a S c) (roots : List (Digest256 × ℕ × ℕ)) :
     RunsW s.Carries p xs [] roots a (Fs.CarriesGround S c) roots :=
   fun sp hs rest orest ↦ h sp hs rest ([] ++ orest) roots
 
 theorem RunsFromG.toW {α : Type} {p : VerifierProgram α} {S : KeccakState} {c : E} {xs : List E}
-    {a : α} {s' : Fs} (h : RunsFromG p S c xs a s') (roots : List (Digest256 × ℕ × ℕ × ℕ)) :
+    {a : α} {s' : Fs} (h : RunsFromG p S c xs a s') (roots : List (Digest256 × ℕ × ℕ)) :
     RunsW (Fs.CarriesGround S c) p xs [] roots a s'.Carries roots :=
   fun sp hs rest orest ↦ h sp hs rest ([] ++ orest) roots
 
 theorem RunsWith.toW {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E}
-    {os : List (List Opening)} {r r' : List (Digest256 × ℕ × ℕ × ℕ)} {a : α}
+    {os : List (List Opening)} {r r' : List (Digest256 × ℕ × ℕ)} {a : α}
     (h : RunsWith p s xs os r a s' r') : RunsW s.Carries p xs os r a s'.Carries r' := h
 
 theorem RunsW.toWith {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E}
-    {os : List (List Opening)} {r r' : List (Digest256 × ℕ × ℕ × ℕ)} {a : α}
+    {os : List (List Opening)} {r r' : List (Digest256 × ℕ × ℕ)} {a : α}
     (h : RunsW s.Carries p xs os r a s'.Carries r') : RunsWith p s xs os r a s' r' := h
 
 /-! ## The level -/
@@ -92,8 +92,8 @@ halves), the OOD value `y0` and the query nonce `nn`; the OOD point the root's s
 squeeze; one phase of openings at the positions, each leading with the commitment's zeros and
 passing `openOneWithHash` against commitment `index`'s root. It returns the glued state. -/
 theorem levelNext_run (logN index : ℕ) (level next : Whir.Level) (s : WhirState) (alphas : List E)
-    (F : Fs) (R : List (Digest256 × ℕ × ℕ × ℕ)) {root : Digest256}
-    {height width row : ℕ} (hi : R[index]? = some (root, height, width, row)) (x0 x1 y0 nn : E)
+    (F : Fs) (R : List (Digest256 × ℕ × ℕ)) {root : Digest256}
+    {height width : ℕ} (hi : R[index]? = some (root, height, width)) (x0 x1 y0 nn : E)
     (hx0 : x0.limb 2 = 0) (hx1 : x1.limb 2 = 0)
     (hP : 1 ≤ 192 / (logN - s.alphas.length + level.logInvRate)) (hQ : 0 < level.queries)
     (hok : ((oodPt F x0 x1 (logN - s.alphas.length)).2.absorb y0 dsObserve).GrindOk
@@ -118,7 +118,7 @@ theorem levelNext_run (logN index : ℕ) (level next : Whir.Level) (s : WhirStat
   set mu := logN - s.alphas.length with hmud
   set R' := R ++ [(digestFromHalves (x0, x1),
     (levelHeight mu next, 3 * 2 ^ next.fold, 3 * 2 ^ next.fold))] with hR'
-  have hi' : R'[index]? = some (root, height, width, row) := by
+  have hi' : R'[index]? = some (root, height, width) := by
     rw [hR', List.getElem?_append_left (List.getElem?_eq_some_iff.mp hi).1]; exact hi
   have h1 := RunsWith.toW (runsWith_commitP F x0 x1 hx0 hx1 (levelHeight mu next) (3 * 2 ^ next.fold)
     (3 * 2 ^ next.fold) R)

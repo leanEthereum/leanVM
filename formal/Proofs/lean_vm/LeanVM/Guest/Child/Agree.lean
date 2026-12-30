@@ -107,9 +107,9 @@ theorem mem_zip_map {ps : List ℕ} {f : ℕ → Opening} {x : ℕ × Opening}
 
 /-- An opening read off the bytes: its leaf among the leaves read and its siblings in the partial
 tree the climb builds. -/
-theorem openWithHash_parts {root : Digest256} {height width row : ℕ} {ps : List ℕ}
+theorem openWithHash_parts {root : Digest256} {height width : ℕ} {ps : List ℕ}
     {bytes rest : Bytes} {ops : List Opening}
-    (h : openWithHash (m := Id) keccak256 root height width row ps bytes = some (ops, rest)) :
+    (h : openWithHash (m := Id) keccak256 root height width ps bytes = some (ops, rest)) :
     ∃ leaves b0 levels top b1,
       readLeaves width row (distinctPositions ps) [] bytes = some (leaves, b0) ∧
       climbLevelsWithHash (m := Id) keccak256 height
@@ -132,9 +132,9 @@ theorem openWithHash_parts {root : Digest256} {height width row : ℕ} {ps : Lis
 
 /-- **The openings of one commitment, read off the bytes, agree**, at positions below its leaf
 count: wherever two meet, and two queries at one position have one opening. -/
-theorem openWithHash_agree {root : Digest256} {height width row : ℕ} {ps : List ℕ}
+theorem openWithHash_agree {root : Digest256} {height width : ℕ} {ps : List ℕ}
     {bytes rest : Bytes} {ops : List Opening}
-    (h : openWithHash (m := Id) keccak256 root height width row ps bytes = some (ops, rest))
+    (h : openWithHash (m := Id) keccak256 root height width ps bytes = some (ops, rest))
     (hps : ∀ q ∈ ps, q < 2 ^ height) : Limits.OpeningsAgree height (ps.zip ops) := by
   obtain ⟨leaves, b0, levels, top, b1, hl, hc, rfl⟩ := openWithHash_parts h
   refine ⟨?_, fun a ha b hb hab ↦ by rw [(mem_zip_map ha).1, (mem_zip_map hb).1, hab]⟩
@@ -232,9 +232,9 @@ theorem openingsAgree_tie {depth : ℕ} {batch : List (ℕ × Opening)}
 run on the bytes read**, along a program in range from the state's roots' heights: a property `P`
 of a tree's height and its positions with their openings, at positions below the leaf count. -/
 theorem steps_of_run {P : ℕ → List (ℕ × Opening) → Prop}
-    (hP : ∀ {root : Digest256} {height width row : ℕ} {ps : List ℕ} {bytes rest : Bytes}
+    (hP : ∀ {root : Digest256} {height width : ℕ} {ps : List ℕ} {bytes rest : Bytes}
       {ops : List Opening},
-      openWithHash (m := Id) keccak256 root height width row ps bytes = some (ops, rest) →
+      openWithHash (m := Id) keccak256 root height width ps bytes = some (ops, rest) →
       (∀ q ∈ ps, q < 2 ^ height) → P height (ps.zip ops))
     {α : Type} {Q : α → List ℕ → Prop} :
     ∀ (p : VerifierProgram α) (hs : List ℕ) (s : VerifierProgramState)
@@ -289,7 +289,7 @@ theorem steps_of_run {P : ℕ → List (ℕ × Opening) → Prop}
       else _) at hstep
     rw [ite_eq_left hp] at hstep
     exact hsteps rest orest step hstep
-  | commit height width row k ih =>
+  | commit height width k ih =>
     intro hs s r hir hR h
     obtain ⟨root, b1, -, hg, h⟩ :=
       (Compile.runWithHash_commit_eq_some_iff keccak256 keccakF1600 height width row k s r).mp h
@@ -298,7 +298,7 @@ theorem steps_of_run {P : ℕ → List (ℕ × Opening) → Prop}
                  (absorb (m := Id) keccakF1600 s.sponge (digestHalves root).1 dsObserve)
                  (digestHalves root).2 dsObserve,
                proof := b1,
-               roots := s.roots ++ [(root, height, width, row)],
+               roots := s.roots ++ [(root, height, width)],
                read := { s.read with scalars := s.read.scalars ++
                  [(digestHalves root).1, (digestHalves root).2] } } r hir
       (by simp [hR]) h
@@ -315,7 +315,7 @@ theorem steps_of_run {P : ℕ → List (ℕ × Opening) → Prop}
       { s with proof := bytes,
                read := { s.read with openings := s.read.openings ++ [ops] } } r (hir.2 _) hR h
     refine ⟨xs, ops :: os, h1, by simpa using h2, fun rest orest step hstep ↦ ?_⟩
-    have hphase : Id.run (B1.openPhaseWithHash (m := Id) keccak256 root height width row ps ops) =
+    have hphase : Id.run (B1.openPhaseWithHash (m := Id) keccak256 root height width ps ops) =
         some (ops.map (·.leaf)) := B1.openPhase_of_openWithHash keccak256 hop
     simp only [Limits.queryStepsOf, hr, List.cons_append, hphase] at hstep
     rcases List.mem_cons.mp hstep with rfl | hstep

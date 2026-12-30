@@ -40,7 +40,7 @@ structure TSt where
   ground : Option E
   stream : List E
   openings : List (List Opening)
-  roots : List (Digest256 × ℕ × ℕ × ℕ)
+  roots : List (Digest256 × ℕ × ℕ)
 
 /-- The Spec's sponge `sp` is the one the guest carries as `s`, with the ground challenge `g`: one
 capacity, one queue. -/
@@ -68,18 +68,18 @@ def runT {α : Type} : VerifierProgram α → TSt → Option (α × TSt)
           stream := xs }
       else none
     | _, _ => none
-  | .commit height width rr k, s => match s.stream, s.ground with
+  | .commit height width k, s => match s.stream, s.ground with
     | x0 :: x1 :: xs, none =>
       if x0.limb 2 = 0 ∧ x1.limb 2 = 0 then
         runT k { s with
           sponge := (s.sponge.absorb x0 dsObserve).absorb x1 dsObserve
           stream := xs
-          roots := s.roots ++ [(digestFromHalves (x0, x1), height, width, rr)] }
+          roots := s.roots ++ [(digestFromHalves (x0, x1), height, width)] }
       else none
     | _, _ => none
   | .query i ps k, s => match s.roots[i]?, s.openings with
-    | some (root, height, width, row), phase :: rest =>
-      match Id.run (openPhaseWithHash (m := Id) keccak256 root height width row ps phase) with
+    | some (root, height, width), phase :: rest =>
+      match Id.run (openPhaseWithHash (m := Id) keccak256 root height width ps phase) with
       | some rows => runT (k rows) { s with openings := rest }
       | none => none
     | _, _ => none
@@ -109,7 +109,7 @@ theorem runT_bind {α β : Type} (p : VerifierProgram α) (f : α → VerifierPr
         · exact ih _
         · rfl
       · rfl
-  | commit h w rr k ih =>
+  | commit h w k ih =>
     obtain ⟨s, g, stream, os, R⟩ := st
     match stream, g with
     | [], _ => rfl
@@ -178,7 +178,7 @@ theorem runT_frame {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (a : α
         simp only [runT, List.cons_append, hp, ↓reduceIte]
         exact hf zs orest
       · simp at h
-  | commit hh ww rr k ih =>
+  | commit hh ww k ih =>
     intro st a st' h
     obtain ⟨s, g, stream, os, R⟩ := st
     match stream, g, h with
@@ -201,12 +201,12 @@ theorem runT_frame {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (a : α
     cases hR : R[i]? with
     | none => simp [runT, hR] at h
     | some v =>
-      obtain ⟨root, height, width, row⟩ := v
+      obtain ⟨root, height, width⟩ := v
       cases os with
       | nil => simp [runT, hR] at h
       | cons phase rest =>
         simp only [runT, hR] at h
-        cases hop : Id.run (openPhaseWithHash (m := Id) keccak256 root height width row ps
+        cases hop : Id.run (openPhaseWithHash (m := Id) keccak256 root height width ps
             phase) with
         | none => simp [hop] at h
         | some rows =>
@@ -288,7 +288,7 @@ theorem runId_of_runT {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (sp 
         rw [hg, ite_eq_left hp]
         exact c2
       · simp at h
-  | commit hh ww rr k ih =>
+  | commit hh ww k ih =>
     intro st sp hs a st' h
     obtain ⟨s, g, stream, os, R⟩ := st
     match stream, g, h with
@@ -306,7 +306,7 @@ theorem runId_of_runT {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (sp 
       split at h
       · rename_i hz
         obtain ⟨sp', c3, c4⟩ := ih ⟨(s.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, os,
-          R ++ [(digestFromHalves (x0, x1), hh, ww, rr)]⟩ _ c2 a st' h
+          R ++ [(digestFromHalves (x0, x1), hh, ww)]⟩ _ c2 a st' h
         refine ⟨sp', c3, ?_⟩
         simp only [runId, runTyped, hz, and_self, ↓reduceIte, bind]
         exact c4
@@ -317,12 +317,12 @@ theorem runId_of_runT {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (sp 
     cases hR : R[i]? with
     | none => simp [runT, hR] at h
     | some v =>
-      obtain ⟨root, height, width, row⟩ := v
+      obtain ⟨root, height, width⟩ := v
       cases os with
       | nil => simp [runT, hR] at h
       | cons phase rest =>
         simp only [runT, hR] at h
-        cases hop : Id.run (openPhaseWithHash (m := Id) keccak256 root height width row ps
+        cases hop : Id.run (openPhaseWithHash (m := Id) keccak256 root height width ps
             phase) with
         | none => simp [hop] at h
         | some rows =>
@@ -406,7 +406,7 @@ theorem runT_of_runId {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (sp 
         simp only [hp, ↓reduceIte]
         exact e
       · simp [hp] at h
-  | commit hh ww rr k ih =>
+  | commit hh ww k ih =>
     intro st sp hs a t h
     obtain ⟨s, g, stream, os, roots⟩ := st
     obtain ⟨S, P, G⟩ := sp
@@ -424,7 +424,7 @@ theorem runT_of_runId {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (sp 
       split at h
       · rename_i hz
         obtain ⟨s', e, e'⟩ := ih ⟨(s.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, os,
-          roots ++ [(digestFromHalves (x0, x1), hh, ww, rr)]⟩ _ c2 a t h
+          roots ++ [(digestFromHalves (x0, x1), hh, ww)]⟩ _ c2 a t h
         refine ⟨s', ?_, e'⟩
         simp only [runT, hz, and_self, ↓reduceIte]
         exact e
@@ -437,12 +437,12 @@ theorem runT_of_runId {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (sp 
     cases hr : roots[i]? with
     | none => simp [hr, pure] at h
     | some v =>
-      obtain ⟨root, height, width, row⟩ := v
+      obtain ⟨root, height, width⟩ := v
       cases os with
       | nil => simp [hr, pure] at h
       | cons phase rest =>
         simp only [hr] at h ⊢
-        cases ho : Id.run (openPhaseWithHash (m := Id) keccak256 root height width row ps
+        cases ho : Id.run (openPhaseWithHash (m := Id) keccak256 root height width ps
             phase) with
         | none =>
           simp only [Id.run] at ho
@@ -486,7 +486,7 @@ theorem runT_roots {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (a : α
       split at h
       · exact ih ⟨Fs.mk (s.nonceState n) [], some (challengeOf (s.nonceState n)), xs, os, R⟩ a st' h
       · simp at h
-  | commit hh ww rr k ih =>
+  | commit hh ww k ih =>
     intro st a st' h
     obtain ⟨s, g, stream, os, R⟩ := st
     match stream, g, h with
@@ -498,8 +498,8 @@ theorem runT_roots {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (a : α
       split at h
       swap
       · simp at h
-      obtain ⟨C, hC⟩ := ih ⟨(s.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, os, R ++ [(digestFromHalves (x0, x1), hh, ww, rr)]⟩ a st' h
-      exact ⟨[(digestFromHalves (x0, x1), hh, ww, rr)] ++ C, by
+      obtain ⟨C, hC⟩ := ih ⟨(s.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, os, R ++ [(digestFromHalves (x0, x1), hh, ww)]⟩ a st' h
+      exact ⟨[(digestFromHalves (x0, x1), hh, ww)] ++ C, by
         simp only at hC ⊢; rw [hC, List.append_assoc]⟩
   | query i ps k ih =>
     intro st a st' h
@@ -507,12 +507,12 @@ theorem runT_roots {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (a : α
     cases hR : R[i]? with
     | none => simp [runT, hR] at h
     | some v =>
-      obtain ⟨root, height, width, row⟩ := v
+      obtain ⟨root, height, width⟩ := v
       cases os with
       | nil => simp [runT, hR] at h
       | cons phase rest =>
         simp only [runT, hR] at h
-        cases hop : Id.run (openPhaseWithHash (m := Id) keccak256 root height width row ps
+        cases hop : Id.run (openPhaseWithHash (m := Id) keccak256 root height width ps
             phase) with
         | none => simp [hop] at h
         | some rows =>
@@ -556,7 +556,7 @@ theorem runT_noRoots {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (a : 
         simp only [hp, ↓reduceIte]
         exact ih ⟨Fs.mk (s.nonceState n) [], some (challengeOf (s.nonceState n)), xs, os, R0⟩ a st' h0 h1 h R
       · simp at h
-  | commit hh ww rr k ih =>
+  | commit hh ww k ih =>
     intro st a st' h0 h1 h R
     obtain ⟨s, g, stream, os, R0⟩ := st
     match stream, g, h with
@@ -569,7 +569,7 @@ theorem runT_noRoots {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (a : 
       swap
       · simp at h
       have h' : runT k ⟨(s.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, os,
-          R0 ++ [(digestFromHalves (x0, x1), hh, ww, rr)]⟩ = some (a, st') := h
+          R0 ++ [(digestFromHalves (x0, x1), hh, ww)]⟩ = some (a, st') := h
       obtain ⟨C, hC⟩ := runT_roots _ _ a st' h'
       simp only at h0 hC
       rw [h1, h0] at hC
@@ -588,7 +588,7 @@ ground challenge `g'`, on any rest of the stream, openings and roots. `RunsTo` i
 def RunsG {α : Type} (p : VerifierProgram α) (s : Fs) (g : Option E) (xs : List E) (a : α)
     (s' : Fs) (g' : Option E) : Prop :=
   ∀ sp : Sponge, TCar s g sp → ∀ (rest : List E) (os : List (List Opening))
-    (roots : List (Digest256 × ℕ × ℕ × ℕ)), ∃ sp' : Sponge, TCar s' g' sp' ∧
+    (roots : List (Digest256 × ℕ × ℕ)), ∃ sp' : Sponge, TCar s' g' sp' ∧
       runId p ⟨sp, xs ++ rest, os, roots⟩ = some (a, ⟨sp', rest, os, roots⟩)
 
 /-- `RunsTo` from a carried sponge to a sponge carried with the ground challenge `g`. -/

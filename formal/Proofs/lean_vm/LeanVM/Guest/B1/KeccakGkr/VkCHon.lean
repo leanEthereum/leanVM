@@ -46,7 +46,7 @@ theorem runsTo_toT {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E
   rw [hc'.2.2] at hr hT
   exact ⟨s'', ⟨hT.1.symm.trans hc'.1, hT.2.1.symm.trans hc'.2.1⟩, hr⟩
 
-theorem vi_sampleE' {s : Fs} {zs : List E} {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ × ℕ)}
+theorem vi_sampleE' {s : Fs} {zs : List E} {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ)}
     {st' : TSt} {x : E} (h : runT VerifierProgram.sampleChallenge ⟨s, none, zs, os, R⟩ = some (x, st')) :
     x = s.squeeze.1 ∧ st' = ⟨s.squeeze.2, none, zs, os, R⟩ := by
   rw [Tables.runT_sampleE] at h
@@ -54,7 +54,7 @@ theorem vi_sampleE' {s : Fs} {zs : List E} {os : List (List Opening)} {R : List 
   exact ⟨h.1.symm, h.2.symm⟩
 
 theorem vi_sampleN' {n : ℕ} {s : Fs} {zs : List E} {os : List (List Opening)}
-    {R : List (Digest256 × ℕ × ℕ × ℕ)} {st' : TSt} {xs : List E}
+    {R : List (Digest256 × ℕ × ℕ)} {st' : TSt} {xs : List E}
     (h : runT (VerifierProgram.sampleChallenges n) ⟨s, none, zs, os, R⟩ = some (xs, st')) :
     xs = (s.squeezeN n).1 ∧ st' = ⟨(s.squeezeN n).2, none, zs, os, R⟩ := by
   rw [Tables.runT_sampleN] at h
@@ -65,7 +65,7 @@ theorem vi_sampleN' {n : ℕ} {s : Fs} {zs : List E} {os : List (List Opening)}
 
 /-- **The pack rounds, read back.** -/
 theorem vi_pack : ∀ (rs : List E) (v : E) (s : Fs) (zs : List E) (os : List (List Opening))
-    (R : List (Digest256 × ℕ × ℕ × ℕ)) (res : E × List E) (st' : TSt),
+    (R : List (Digest256 × ℕ × ℕ)) (res : E × List E) (st' : TSt),
     runT (keccakPackRounds rs v) ⟨s, none, zs, os, R⟩ = some (res, st') →
       ∃ (ms : List (E × E)) (rest : List E), ms.length = rs.length ∧
         zs = ms.flatMap (fun m ↦ [m.1, m.2]) ++ rest ∧ res = (packRunF rs ms v s).1 ∧
@@ -98,7 +98,7 @@ theorem vi_pack : ∀ (rs : List E) (v : E) (s : Fs) (zs : List E) (os : List (L
 
 /-- **The position rounds, read back.** -/
 theorem vi_local : ∀ (n : ℕ) (v : E) (s : Fs) (zs : List E) (os : List (List Opening))
-    (R : List (Digest256 × ℕ × ℕ × ℕ)) (res : List E × E) (st' : TSt),
+    (R : List (Digest256 × ℕ × ℕ)) (res : List E × E) (st' : TSt),
     runT (sumcheck v 4 (List.replicate n none)) ⟨s, none, zs, os, R⟩ = some (res, st') →
       ∃ (ms : List (E × E × E)) (rest : List E), ms.length = n ∧
         zs = ms.flatMap (fun m ↦ [m.1, m.2.1, m.2.2]) ++ rest ∧ res = (localRunF ms v s).1 ∧
@@ -135,7 +135,7 @@ theorem vi_local : ∀ (n : ℕ) (v : E) (s : Fs) (zs : List E) (os : List (List
 
 /-- **The plain rounds, read back.** -/
 theorem vi_plain : ∀ (n : ℕ) (v : E) (s : Fs) (zs : List E) (os : List (List Opening))
-    (R : List (Digest256 × ℕ × ℕ × ℕ)) (res : List E × E) (st' : TSt),
+    (R : List (Digest256 × ℕ × ℕ)) (res : List E × E) (st' : TSt),
     runT (sumcheck v 3 (List.replicate n none)) ⟨s, none, zs, os, R⟩ = some (res, st') →
       ∃ (ms : List (E × E)) (rest : List E), ms.length = n ∧
         zs = ms.flatMap (fun m ↦ [m.1, m.2]) ++ rest ∧
@@ -178,7 +178,7 @@ theorem vi_plain : ∀ (n : ℕ) (v : E) (s : Fs) (zs : List E) (os : List (List
 /-- **A layer, read back**: its product, its pack and position rounds' messages, `t`, its two
 checks, the claim it returns and the sponge after it. -/
 theorem vi_layer {L step : ℕ} {c c' : KeccakClaim} {s : Fs} {zs : List E} {os : List (List Opening)}
-    {R : List (Digest256 × ℕ × ℕ × ℕ)} {st' : TSt}
+    {R : List (Digest256 × ℕ × ℕ)} {st' : TSt}
     (h : runT (verifyKeccakLayer L step c) ⟨s, none, zs, os, R⟩ = some (c', st')) :
     ∃ (product : List E) (packMsgs : List (E × E)) (localMsgs : List (E × E × E))
       (t : E × E × E) (rest : List E), product.length = productBits ∧
@@ -249,7 +249,7 @@ def ChainOk (L : ℕ) : List ℕ → KeccakClaim → Fs → List LT → Prop
 
 /-- **The layers, read back.** -/
 theorem vi_layers {L : ℕ} : ∀ (steps : List ℕ) (c : KeccakClaim) (s : Fs) (zs : List E)
-    (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ × ℕ)) (c' : KeccakClaim) (st' : TSt),
+    (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ)) (c' : KeccakClaim) (st' : TSt),
     runT (keccakLayers L steps c) ⟨s, none, zs, os, R⟩ = some (c', st') →
       ∃ (Ts : List LT) (rest : List E), ChainOk L steps c s Ts ∧
         zs = Ts.flatMap ltXs ++ rest ∧ c' = (chainEnd steps c s Ts).1 ∧

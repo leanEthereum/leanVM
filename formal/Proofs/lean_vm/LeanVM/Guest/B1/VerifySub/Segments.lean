@@ -183,7 +183,7 @@ def ReadOnlyA {α : Type} : VerifierProgram α → Prop
   | .read k => ∀ x, ReadOnlyA (k x)
   | .sample _ => False
   | .grind _ _ => False
-  | .commit _ _ _ _ => False
+  | .commit _ _ _ => False
   | .query _ _ _ => False
 
 /-- **Only reads.** Irreducible, as `NoCommit`. -/
@@ -203,7 +203,7 @@ theorem ReadOnly.bind {α β : Type} {p : VerifierProgram α} {f : α → Verifi
   | read k ih => exact fun x ↦ ih x (hp x)
   | sample _ _ => exact hp.elim
   | grind _ _ _ => exact hp.elim
-  | commit _ _ _ _ _ => exact hp.elim
+  | commit _ _ _ _ => exact hp.elim
   | query _ _ _ _ => exact hp.elim
 
 theorem readOnly_ret {α : Type} (a : α) : ReadOnly (VerifierProgram.ret a) :=
@@ -233,7 +233,7 @@ sponge with nothing waiting. -/
 theorem ReadOnlyA.runBytes_eq {α : Type} (p : VerifierProgram α) : ReadOnlyA p →
     ∀ (H H' : Bytes → Id Digest256) (F F' : KeccakState → Id KeccakState) (sp sp' : Sponge),
       sp.ground = none → sp'.ground = none → ∀ (bytes : Bytes)
-      (R R' : List (Digest256 × ℕ × ℕ × ℕ)) (rd rd' : Read),
+      (R R' : List (Digest256 × ℕ × ℕ)) (rd rd' : Read),
       (Compile.runWithHash (m := Id) H F p ⟨sp, bytes, R, rd⟩).map (·.1) =
         (Compile.runWithHash (m := Id) H' F' p ⟨sp', bytes, R', rd'⟩).map (·.1) := by
   induction p with
@@ -252,7 +252,7 @@ theorem ReadOnlyA.runBytes_eq {α : Type} (p : VerifierProgram α) : ReadOnlyA p
         _ _
   | sample _ _ => intro hp; exact hp.elim
   | grind _ _ _ => intro hp; exact hp.elim
-  | commit _ _ _ _ _ => intro hp; exact hp.elim
+  | commit _ _ _ _ => intro hp; exact hp.elim
   | query _ _ _ _ => intro hp; exact hp.elim
 
 /-- **A child's announced sizes are those its typed run reads.** -/
@@ -293,7 +293,7 @@ theorem commitStack_runId {μ r lanes : ℕ} {st : TypedState} {u : Unit}
     ∃ x0 x1 : E, st.stream = x0 :: x1 :: st'.stream ∧ st.sponge.ground = none ∧
       st'.sponge = Id.run (Compile.absorb keccakF1600
         (Id.run (Compile.absorb keccakF1600 st.sponge x0 dsObserve)) x1 dsObserve) ∧
-      st'.roots = st.roots ++ [(digestFromHalves (x0, x1), Whir.stackRow μ r lanes)] ∧
+      st'.roots = st.roots ++ [(digestFromHalves (x0, x1), Whir.stackShape μ r lanes)] ∧
       st'.openings = st.openings := by
   cases hc : Whir.ladder μ r with
   | none =>
@@ -318,11 +318,11 @@ theorem commitStack_runId {μ r lanes : ℕ} {st : TypedState} {u : Unit}
         swap
         · simp only [VerifierProgram.readCommitment, runId, runTyped, hz, ↓reduceIte] at h
           exact absurd h (by rintro ⟨⟩)
-        have e : runId (VerifierProgram.readCommitment (Whir.stackShape μ r).1
-            (Whir.stackShape μ r).2 lanes) ⟨⟨S, P, none⟩, x0 :: x1 :: xs, os, R⟩ =
+        have e : runId (VerifierProgram.readCommitment (Whir.stackShape μ r lanes).1
+            (Whir.stackShape μ r lanes).2) ⟨⟨S, P, none⟩, x0 :: x1 :: xs, os, R⟩ =
             some ((), ⟨Id.run (Compile.absorb keccakF1600 (Id.run (Compile.absorb keccakF1600
               ⟨S, P, none⟩ x0 dsObserve)) x1 dsObserve), xs, os,
-              R ++ [(digestFromHalves (x0, x1), Whir.stackRow μ r lanes)]⟩) := by
+              R ++ [(digestFromHalves (x0, x1), Whir.stackShape μ r lanes)]⟩) := by
           simp only [VerifierProgram.readCommitment, runId, runTyped, hz, and_self, ↓reduceIte]
           rfl
         rw [e, Option.some.injEq, Prod.mk.injEq] at h
@@ -448,11 +448,11 @@ structure ChildSegs (bytecode : List K) (iv : Digest256) (c : Node.Child) : Type
   xsW : List E
   w : Whir.WhirEnd
   s' : Fs
-  roots' : List (Digest256 × ℕ × ℕ × ℕ)
+  roots' : List (Digest256 × ℕ × ℕ)
   runW : Whir.RunsWith (Whir.whirOpen layout.stackLog rate
     (batchTarget (stackClaims layout kc.1 rs.1 rs.2 ood) s7.squeeze.1))
     ⟨s7.perm, []⟩ xsW (Coverage.childOpenings bytecode iv c)
-    [(root, Whir.stackRow layout.stackLog rate layout.stackLanes)] w s' roots'
+    [(root, Whir.stackShape layout.stackLog rate layout.stackLanes)] w s' roots'
   agreeW : Whir.StepsAgree layout.stackLog rate layout.stackLanes
     (batchTarget (stackClaims layout kc.1 rs.1 rs.2 ood) s7.squeeze.1) s7.perm xsW
     (Coverage.childOpenings bytecode iv c) root
@@ -590,7 +590,7 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv 
   have hcS : (⟨s7.perm, []⟩ : Fs).Carries ⟨s7.perm, [], none⟩ := ⟨rfl, rfl, rfl⟩
   have hO : st8.openings = Coverage.childOpenings bytecode iv c := by
     rw [hO8, hO7, hO6, hO5, hO4, hO3, hoB, hO1]; rfl
-  have hR : st8.roots = [(digestFromHalves (x0, x1), Whir.stackRow L.stackLog r L.stackLanes)] := by
+  have hR : st8.roots = [(digestFromHalves (x0, x1), Whir.stackShape L.stackLog r L.stackLanes)] := by
     rw [hR8, hR7, hR6, hR5, hR4, hR3, hrB, hR1]; rfl
   obtain ⟨sp8, stream8, os8, roots8⟩ := st8
   simp only at hO hR hW hxsR
@@ -609,9 +609,9 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv 
     refine List.mem_append_left _ ?_
     have hreq : runId (VerifierProgram.require (StackedOk (stackClaims L kc.1 rs.1 rs.2 ood)))
         ⟨sp8, stream8, (Coverage.childOpenings bytecode iv c), [(digestFromHalves (x0, x1),
-          Whir.stackRow L.stackLog r L.stackLanes)]⟩ =
+          Whir.stackShape L.stackLog r L.stackLanes)]⟩ =
         some ((), ⟨sp8, stream8, (Coverage.childOpenings bytecode iv c), [(digestFromHalves (x0, x1),
-          Whir.stackRow L.stackLog r L.stackLanes)]⟩) := by
+          Whir.stackShape L.stackLog r L.stackLanes)]⟩) := by
       unfold VerifierProgram.require
       simp only [stackedOk_of hcl, ↓reduceIte]
       rfl

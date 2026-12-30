@@ -82,7 +82,7 @@ structure FoldsOut (rd : Reader) (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) 
 /-- **A level's rates and fold rounds, soundly**, from its start and the sponge holding `S`. -/
 theorem osLvFolds_sound (hpr : ∀ a r, C fn_idx% «plain_round» a r → MeaningPlainRound rd a r)
     {lvl : ℕ} {lv : OsLv} (hr : LvRate σ c lvl lv) (hpo : lv.posOff < u128Bound) {st : OsSt}
-    {ws : WhirState} {recs : List OsRec} {R : List (Digest256 × ℕ × ℕ × ℕ)} {root : Digest256}
+    {ws : WhirState} {recs : List OsRec} {R : List (Digest256 × ℕ × ℕ)} {root : Digest256}
     {row : ℕ} (hin : LvIn rd σ c lvl lv st ws recs R root row) {S : KeccakState}
     (ht : SpOf rd σ st S) (hoR : AllOk C rd σ (osRates c lvl st).1)
     (hoF : AllOk C rd σ (osRounds c lv.foldsOff lv.folds (osRates c lvl st).2).1) :
@@ -119,7 +119,7 @@ theorem osLevelMid_sound {V : FrameMap}
     (hwt : WinTabs rd (σ (.n osTabs))) (hst : SplitTabs rd (σ (.n osTabs)))
     {c : OsCfg} {logN lvl : ℕ} {lv lv' : OsLv} {level next : Whir.Level}
     (hF : MidFacts c logN lvl lv level next lv') (hcal : MidCalls rd C σ c lvl lv)
-    {st : OsSt} {ws : WhirState} {recs : List OsRec} {R : List (Digest256 × ℕ × ℕ × ℕ)} {root : Digest256}
+    {st : OsSt} {ws : WhirState} {recs : List OsRec} {R : List (Digest256 × ℕ × ℕ)} {root : Digest256}
     {row : ℕ} (hin : LvIn rd σ c lvl lv st ws recs R root row) {S : KeccakState}
     (ht : SpOf rd σ st S)
     (hok : AllOk C rd σ (osLevel c lvl lv st).1) :

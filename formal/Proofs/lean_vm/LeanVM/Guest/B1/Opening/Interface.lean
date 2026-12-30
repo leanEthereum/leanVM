@@ -29,8 +29,7 @@ deeper. Path `k`:
 * names a sampled query, the slot `s_k < n` (`n_last = g^(n - 1)`), marks its record `oqMark odd k`
   (`queries[qMark + s_k]`), and takes the query's position `q_k` (`queries[s_k] = eOfNat q_k`) and
   windows (`decode_query_windows`');
-* hints the row: at level `0` the leaf's cells, two of its `2^folds` words of `K` each, but those of the
-  first `z` words alone, which are zero, `zeros = g^z` (`level0_row`, `level0_rows`); deeper the leaf's `3·2^folds` words of `K`, two a
+* hints the row: at level `0` the leaf's cells, two of its words of `K` each, a word for each of the first `2^folds - z` lanes, the others zero and left out, `zeros = g^z` (`level0_row`, `level0_rows`); deeper the leaf's `3·2^folds` words of `K`, two a
   cell, three cells for every two lanes of `E`, the middle cell's limbs exposed (`split_limbs`);
 * folds the row's lanes at the level's challenges `alphas` (`foldRow`) with the caller's words at `eqw`, into
   the query's fold cell (`queries[qFold + s_k]`): deeper the lanes' dot product with the eq table
@@ -66,13 +65,50 @@ def climbNode (leaf : Digest256) (q : ℕ) (sibs : List Digest256) (l : ℕ) : D
 
 /-! ## The row and its fold -/
 
-/-- The `K` words of a row: `2^folds` at level `0` (`base = 1`), `3·2^folds` deeper. -/
+/-- The `K` words of a row: at most `2^folds` at level `0` (`base = 1`), `3·2^folds` deeper. -/
 def rowLen (base folds : ℕ) : ℕ := if base = 1 then 2 ^ folds else 3 * 2 ^ folds
 
-/-- The row's lanes in `eq_kernel` order (`whirLevels`' `lanesOf`): level `0`'s leaf image
-reversed, a deeper level's regrouped into `E` (`extRow`). -/
-def lanesOf (base : ℕ) (row : List K) : List E :=
-  if base = 1 then row.reverse.map ofK else extRow row
+/-- The index `whirLevels`' `lanesOf` reads a row of a level of shape `base` at: `0` at level `0`
+(`base = 1`), `1` deeper. -/
+def baseIndex (base : ℕ) : ℕ := if base = 1 then 0 else 1
+
+@[simp] theorem baseIndex_one : baseIndex 1 = 0 := rfl
+
+@[simp] theorem baseIndex_zero : baseIndex 0 = 1 := rfl
+
+/-- The lanes at the index of level `lvl`'s shape are those at `lvl`. -/
+theorem lanesOf_baseIndex (lvl fold : ℕ) :
+    lanesOf (baseIndex (if lvl = 0 then 1 else 0)) fold = lanesOf lvl fold := by
+  funext row
+  by_cases h : lvl = 0 <;> simp [baseIndex, lanesOf, h]
+
+/-- **Lane `u` of a level-0 row is word `u` of its leaf**, zero at or past the leaf's length. -/
+theorem getD_lanesOf_zero (fold : ℕ) (row : List K) (u : ℕ) :
+    (lanesOf 0 fold row).getD u 0 = ofK (row.getD u 0) := by
+  simp only [lanesOf, ↓reduceIte, List.getD_eq_getElem?_getD]
+  rcases Nat.lt_or_ge u row.length with hu | hu
+  · rw [List.getElem?_append_left (by simpa using hu), List.getElem?_map,
+      List.getElem?_eq_getElem hu]
+    simp
+  · have hu' : (row.map ofK).length ≤ u := by simpa using hu
+    rw [List.getElem?_append_right hu', List.getElem?_replicate, List.getElem?_eq_none hu]
+    split <;> simp
+
+/-- A level-0 row of `2^fold` words is its own lanes. -/
+theorem lanesOf_zero_of_length {fold : ℕ} {row : List K} (h : row.length = 2 ^ fold) :
+    lanesOf 0 fold row = row.map ofK := by
+  simp [lanesOf, h]
+
+/-- A level-0 row of at most `2^fold` words has `2^fold` lanes. -/
+theorem length_lanesOf_zero {fold : ℕ} {row : List K} (h : row.length ≤ 2 ^ fold) :
+    (lanesOf 0 fold row).length = 2 ^ fold := by
+  simp only [lanesOf, ↓reduceIte, List.length_append, List.length_map, List.length_replicate]
+  omega
+
+/-- A deeper row's lanes are its words regrouped into `E`. -/
+theorem lanesOf_of_ne_zero {index : ℕ} (h : index ≠ 0) (fold : ℕ) (row : List K) :
+    lanesOf index fold row = extRow row := by
+  simp [lanesOf, h]
 
 /-- The eq table of the level's challenges at `eqw`: entry `l < 2^|alphas|` is
 `eqKernel(alphas)_l` (`level_queries`' `eqtree`). -/
@@ -98,7 +134,7 @@ abbrev QW : Type := ℕ × List K × List Digest256
 
 /-- An opened position's value: its row's fold at the level's challenges. -/
 def qwFold (base : ℕ) (alphas : List E) (w : QW) : E :=
-  foldRow (lanesOf base w.2.1) alphas
+  foldRow (lanesOf (baseIndex base) alphas.length w.2.1) alphas
 
 /-- An opened path's node at level `l`: its leaf's digest climbed `l` levels. -/
 def qwNode (w : QW) (l : ℕ) : Digest256 := climbNode (merkleLeafDigest w.2.1) w.1 w.2.2 l
@@ -114,16 +150,16 @@ def QueryRecsOk (rd : Reader) (queries : E) (n depth cd : ℕ) : Prop :=
 /-- **An opened query** of shape `sh` at a level of `n` queries and cap depth `cd`, the slot
 `slot` with the witness `w = (q, row, sibs)`: the slot is a query's, whose record holds the
 position `q < 2^(pd + cd)`, the mark `mark` and the row's fold at any `folds` challenges whose
-weights `eqw` holds (`FoldTabAt`); the row and the siblings have the shape's lengths, and at level 0 the
-row leads with the `z` zeros `zeros = g^z` names. -/
+weights `eqw` holds (`FoldTabAt`); the siblings have the shape's length, and the row too deeper, at level 0
+the `2^folds - z` words of the lanes the commitment holds, `zeros = g^z`. -/
 def PathOpens (sh : OqShape) (cd n : ℕ) (rd : Reader) (queries zeros : E)
     (eqw mark : E) (slot : ℕ) (w : QW) : Prop :=
   slot < n ∧ w.1 < 2 ^ (sh.pd + cd) ∧ LoadHolds rd queries slot (eOfNat w.1) ∧
     LoadHolds rd queries (qMark + slot) mark ∧
     (∀ alphas : List E, alphas.length = sh.folds → FoldTabAt rd sh.base eqw alphas →
       LoadHolds rd queries (qFold + slot) (qwFold sh.base alphas w)) ∧
-    w.2.1.length = rowLen sh.base sh.folds ∧ w.2.2.length = sh.pd ∧
-    (sh.base = 1 → ∃ z < l0Zeros, zeros = gen ^ z ∧ w.2.1.take z = List.replicate z 0)
+    (sh.base ≠ 1 → w.2.1.length = rowLen sh.base sh.folds) ∧ w.2.2.length = sh.pd ∧
+    (sh.base = 1 → ∃ z < l0Zeros, zeros = gen ^ z ∧ w.2.1.length = 2 ^ sh.folds - z)
 
 /-- **A path lands on its cap leaf**, `pd` levels up: its node there is in the leaf's cells, at
 the cap pointer the caller offsets past the levels above (`capL = cap·g^(2^(cd+1))`), and the

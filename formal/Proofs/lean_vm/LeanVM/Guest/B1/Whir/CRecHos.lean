@@ -149,7 +149,7 @@ def SegSteps {bytecode : List K} {iv : Digest256} {c : Node.Child} (S : ChildSeg
       (Coverage.childVerifierStart bytecode iv c) =
     Limits.queryStepsOf (Whir.whirOpen S.layout.stackLog S.rate
       (batchTarget (stackClaims S.layout S.kc.1 S.rs.1 S.rs.2 S.ood) S.s7.squeeze.1))
-      ⟨⟨S.s7.perm, [], none⟩, S.xsW, (Coverage.childOpenings bytecode iv c), [(S.root, Whir.stackRow S.layout.stackLog S.rate S.layout.stackLanes)]⟩
+      ⟨⟨S.s7.perm, [], none⟩, S.xsW, (Coverage.childOpenings bytecode iv c), [(S.root, Whir.stackShape S.layout.stackLog S.rate S.layout.stackLanes)]⟩
 
 /-- **An honest child's run, in segments, its query steps its stacked opening's** (`child_segments`). -/
 theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv : Digest256)
@@ -255,7 +255,7 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
   have hcS : (⟨s7.perm, []⟩ : Fs).Carries ⟨s7.perm, [], none⟩ := ⟨rfl, rfl, rfl⟩
   have hO : st8.openings = Coverage.childOpenings bytecode iv c := by
     rw [hO8, hO7, hO6, hO5, hO4, hO3, hoB, hO1]; rfl
-  have hR : st8.roots = [(digestFromHalves (x0, x1), Whir.stackRow L.stackLog r L.stackLanes)] := by
+  have hR : st8.roots = [(digestFromHalves (x0, x1), Whir.stackShape L.stackLog r L.stackLanes)] := by
     rw [hR8, hR7, hR6, hR5, hR4, hR3, hrB, hR1]; rfl
   obtain ⟨sp8, stream8, os8, roots8⟩ := st8
   simp only at hO hR hW hxsR
@@ -268,7 +268,7 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
       Limits.queryStepsOf (Whir.whirOpen L.stackLog r
         (batchTarget (stackClaims L kc.1 rs.1 rs.2 ood) s7.squeeze.1))
         ⟨⟨s7.perm, [], none⟩, stream8, (Coverage.childOpenings bytecode iv c), [(digestFromHalves (x0, x1),
-          Whir.stackRow L.stackLog r L.stackLanes)]⟩ := by
+          Whir.stackShape L.stackLog r L.stackLanes)]⟩ := by
     have hvs := hop
     rw [deferred_pre, queryStepsOf_bind _ _ _ _ _ hpre0,
       queryStepsOf_nil_of_nq _ ((noQuery_iff _).1 (noQuery_flatPre _ _)), List.nil_append]
@@ -278,9 +278,9 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
       List.append_nil]
     have hreq : runId (VerifierProgram.require (StackedOk (stackClaims L kc.1 rs.1 rs.2 ood)))
         ⟨sp8, stream8, (Coverage.childOpenings bytecode iv c), [(digestFromHalves (x0, x1),
-          Whir.stackRow L.stackLog r L.stackLanes)]⟩ =
+          Whir.stackShape L.stackLog r L.stackLanes)]⟩ =
         some ((), ⟨sp8, stream8, (Coverage.childOpenings bytecode iv c), [(digestFromHalves (x0, x1),
-          Whir.stackRow L.stackLog r L.stackLanes)]⟩) := by
+          Whir.stackShape L.stackLog r L.stackLanes)]⟩) := by
       unfold VerifierProgram.require
       simp only [stackedOk_of hcl, ↓reduceIte]
       rfl
@@ -319,7 +319,7 @@ theorem child_merkle_sameStreams {bytecode : List K} {iv : Digest256} {c : Node.
       (Coverage.childOpenings bytecode iv c) w cfg Ls)
     (ht : target = batchTarget (stackClaims S.layout S.kc.1 S.rs.1 S.rs.2 S.ood) S.s7.squeeze.1)
     (hst : Limits.queryStepsOf (Whir.whirOpen S.layout.stackLog S.rate target)
-      ⟨⟨S.s7.perm, [], none⟩, S.xsW, (Coverage.childOpenings bytecode iv c), [(S.root, Whir.stackRow S.layout.stackLog S.rate S.layout.stackLanes)]⟩ =
+      ⟨⟨S.s7.perm, [], none⟩, S.xsW, (Coverage.childOpenings bytecode iv c), [(S.root, Whir.stackShape S.layout.stackLog S.rate S.layout.stackLanes)]⟩ =
         Whir.lvSteps S.layout.stackLog 0 Ls) :
     SameStreams ((List.range (Whir.osCfgR (S.layout.stackLog - Whir.minOpenLog) (S.rate - 1)).levels.length).flatMap
         (Whir.lvPops Ls S.layout.stackLog S.rate S.layout.stackLanes))
@@ -353,7 +353,7 @@ levels of an honest run whose query steps are theirs. -/
 def OsPopsT (μ r lanes : ℕ) (target : E) (S : KeccakState) (root : Digest256) (xs : List E) (os : List (List Opening))
     (w : Whir.WhirEnd) (rd : Reader) (t : Tree) : Prop :=
   ∃ cfg Ls, Whir.HonRun μ r lanes target S root xs os w cfg Ls ∧
-    Limits.queryStepsOf (Whir.whirOpen μ r target) ⟨⟨S, [], none⟩, xs, os, [(root, Whir.stackRow μ r lanes)]⟩ =
+    Limits.queryStepsOf (Whir.whirOpen μ r target) ⟨⟨S, [], none⟩, xs, os, [(root, Whir.stackShape μ r lanes)]⟩ =
       Whir.lvSteps μ 0 Ls ∧
     SameStreams (t.pops coreProgram rd)
       ((List.range (Whir.osCfgR (μ - Whir.minOpenLog) (r - 1)).levels.length).flatMap (Whir.lvPops Ls μ r lanes))

@@ -54,7 +54,7 @@ theorem LvOk.hP {logN g : ℕ} {level : Whir.Level} (h : LvOk logN level) :
 
 /-- **The levels, read.** -/
 def LvsRun (logN lane : ℕ) : ℕ → List Whir.Level → WhirState → KeccakState →
-    List (Digest256 × ℕ × ℕ × ℕ) → List E → List (List Opening) → WhirEnd → Prop
+    List (Digest256 × ℕ × ℕ) → List E → List (List Opening) → WhirEnd → Prop
   | _, [], _, _, _, _, _, _ => False
   | index, [level], s, S, R, xs, os, w =>
     ∃ (pairs : List (E × E)) (W : FinW), pairs.length = level.fold ∧
@@ -77,11 +77,11 @@ theorem carries_state (S : KeccakState) : ∃ sp, (⟨S, []⟩ : Fs).Carries sp 
 /-- **The levels, backwards.** -/
 theorem whirLevelsOpen_inv (logN lane : ℕ) :
     ∀ (levels : List Whir.Level) (index : ℕ) (s : WhirState) (S : KeccakState) (xs : List E)
-      (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ × ℕ)) (w : WhirEnd)
-      (R' : List (Digest256 × ℕ × ℕ × ℕ)) (F F' : Fs), F.Sim ⟨S, []⟩ → (∃ sp, F.Carries sp) →
+      (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ)) (w : WhirEnd)
+      (R' : List (Digest256 × ℕ × ℕ)) (F F' : Fs), F.Sim ⟨S, []⟩ → (∃ sp, F.Carries sp) →
       R.length = index + 1 →
       (∀ (i : ℕ) (root : Digest256) (height width row : ℕ),
-        R[i]? = some (root, height, width, row) → row ≤ width) →
+        R[i]? = some (root, height, width) → row ≤ width) →
       (∀ l ∈ levels, LvOk logN l) →
       runTc (whirLevelsOpen logN lane index levels s) ⟨F, none, xs, os, R⟩ =
         some (w, ⟨F', none, [], [], R'⟩) →
@@ -162,12 +162,12 @@ theorem ladderOk_of {μ r : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 32) (h3 : 1 ≤ r
 /-- **An accepting run, level by level.** -/
 theorem whirOpen_inv {μ r lanes : ℕ} {target : E} {S : KeccakState} {xs : List E}
     {os : List (List Opening)} {root : Digest256} {w : WhirEnd} {s' : Fs}
-    {roots' : List (Digest256 × ℕ × ℕ × ℕ)} (hlad : LadderOk μ r) (hfin : ladderFinOk μ r = true)
+    {roots' : List (Digest256 × ℕ × ℕ)} (hlad : LadderOk μ r) (hfin : ladderFinOk μ r = true)
     (hlanes : lanes ≤ 2 ^ Whir.initialFold)
-    (h : RunsWith (whirOpen μ r target) ⟨S, []⟩ xs os [(root, stackRow μ r lanes)] w s' roots') :
+    (h : RunsWith (whirOpen μ r target) ⟨S, []⟩ xs os [(root, stackShape μ r lanes)] w s' roots') :
     ∃ cfg, Whir.ladder μ r = some cfg ∧
       LvsRun μ ((cfg.head?.map (·.fold)).getD 0) 0 cfg ⟨target, [], []⟩ S
-        [(root, stackRow μ r lanes)] xs os w := by
+        [(root, stackShape μ r lanes)] xs os w := by
   obtain ⟨F'', -, e⟩ := runT_of_runsWith h (carries_state S) [] []
   simp only [List.append_nil] at e
   replace e : runTc _ _ = _ := (runTc_eq_runT _ _).trans e
@@ -176,7 +176,7 @@ theorem whirOpen_inv {μ r lanes : ℕ} {target : E} {S : KeccakState} {xs : Lis
   simp only [ladderFinOk, hcfg, decide_eq_true_eq] at hfin
   refine ⟨cfg, hcfg, whirLevelsOpen_inv μ _ cfg 0 _ _ xs os _ w roots' _ F'' (Fs.Sim.refl _)
     (carries_state S) rfl (fun i root' height width row hi ↦ ?_) (hlad cfg hcfg) e⟩
-  obtain ⟨rfl, hi⟩ : i = 0 ∧ (root, stackRow μ r lanes) = (root', height, width, row) := by
+  obtain ⟨rfl, hi⟩ : i = 0 ∧ (root, stackShape μ r lanes) = (root', height, width) := by
     rcases i with _ | i
     · exact ⟨rfl, by simpa using hi⟩
     · simp at hi
@@ -184,7 +184,7 @@ theorem whirOpen_inv {μ r lanes : ℕ} {target : E} {S : KeccakState} {xs : Lis
     rcases cfg with _ | ⟨level, rest⟩
     · simp at hfin
     · exact ⟨level, rest, rfl⟩
-  simp only [stackRow, stackShape, hcfg] at hi
+  simp only [stackShape, hcfg] at hi
   obtain ⟨-, -, rfl, rfl⟩ := hi
   simp only [List.head?_cons, Option.map_some, Option.some.injEq] at hfin
   rw [hfin]
@@ -193,12 +193,12 @@ theorem whirOpen_inv {μ r lanes : ℕ} {target : E} {S : KeccakState} {xs : Lis
 /-- **An accepting run, level by level**, at every candidate. -/
 theorem whirOpen_honest {μ r lanes : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 32) (h3 : 1 ≤ r) (h4 : r ≤ 4)
     {target : E} {S : KeccakState} {xs : List E} {os : List (List Opening)} {root : Digest256}
-    {w : WhirEnd} {s' : Fs} {roots' : List (Digest256 × ℕ × ℕ × ℕ)}
+    {w : WhirEnd} {s' : Fs} {roots' : List (Digest256 × ℕ × ℕ)}
     (hlanes : lanes ≤ 2 ^ Whir.initialFold)
-    (hrun : RunsWith (whirOpen μ r target) ⟨S, []⟩ xs os [(root, stackRow μ r lanes)] w s' roots') :
+    (hrun : RunsWith (whirOpen μ r target) ⟨S, []⟩ xs os [(root, stackShape μ r lanes)] w s' roots') :
     ∃ cfg, Whir.ladder μ r = some cfg ∧
       LvsRun μ ((cfg.head?.map (·.fold)).getD 0) 0 cfg ⟨target, [], []⟩ S
-        [(root, stackRow μ r lanes)] xs os w :=
+        [(root, stackShape μ r lanes)] xs os w :=
   whirOpen_inv (ladderOk_of h1 h2 h3 h4) (ladderFinOk_at h1 h2 h3 h4) hlanes hrun
 
 /-! ## The levels' records -/
@@ -252,7 +252,7 @@ inductive LvD where
 
 /-- **`LvsRun` with its data named.** -/
 def LvsRunD (logN lane : ℕ) : ℕ → List Whir.Level → WhirState → KeccakState →
-    List (Digest256 × ℕ × ℕ × ℕ) → List E → List (List Opening) → WhirEnd → List LvD → Prop
+    List (Digest256 × ℕ × ℕ) → List E → List (List Opening) → WhirEnd → List LvD → Prop
   | index, [level], s, S, R, xs, os, w, [LvD.fin pairs W] =>
     pairs.length = level.fold ∧ xs = tailWords pairs ++ W.words ∧ os = [W.phase] ∧
       FinOk logN index level (rsSt s S pairs) (rsAlphas s S pairs) (rsF s S pairs) R W ∧
@@ -270,7 +270,7 @@ def LvsRunD (logN lane : ℕ) : ℕ → List Whir.Level → WhirState → Keccak
 
 /-- **Every `LvsRun` has its data.** -/
 theorem LvsRun.data (logN lane : ℕ) : ∀ (levels : List Whir.Level) (index : ℕ) (s : WhirState)
-    (S : KeccakState) (R : List (Digest256 × ℕ × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd),
+    (S : KeccakState) (R : List (Digest256 × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd),
     LvsRun logN lane index levels s S R xs os w → ∃ ds, LvsRunD logN lane index levels s S R xs os w ds
   | [], _, _, _, _, _, _, _, h => absurd h (by simp [LvsRun])
   | [_], _, _, _, _, _, _, _, h => by
