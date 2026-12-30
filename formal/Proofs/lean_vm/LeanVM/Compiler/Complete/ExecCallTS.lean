@@ -823,12 +823,7 @@ theorem ts_call (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
     have hsto : ∀ off, (off = 0 ∨ off = 1 ∨ off = 2 + c.args.length + c.rets.length ∨
         st4.hasH c.nfp off = true) → (storesSt c st4).hasH c.nfp off = true := by
       intro off hoff
-      unfold storesSt
-      rcases hoff with rfl | rfl | rfl | hh
-      · exact MSt.hasH_addH.mpr (Or.inl ⟨rfl, rfl⟩)
-      · exact MSt.hasH_addH.mpr (Or.inr (MSt.hasH_addH.mpr (Or.inl ⟨rfl, rfl⟩)))
-      · exact MSt.hasH_addH.mpr (Or.inr (MSt.hasH_addH.mpr (Or.inr (MSt.hasH_addH.mpr (Or.inl ⟨rfl, rfl⟩)))))
-      · exact MSt.hasH_addH.mpr (Or.inr (MSt.hasH_addH.mpr (Or.inr (MSt.hasH_addH.mpr (Or.inr hh)))))
+      simpa only [storesSt, MSt.hasH_addH, true_and] using hoff
     have hWst : ∀ off src, LOp.deref c.nfp off src ∈ callTail c →
         (storesSt c st4).hasH c.nfp off = true → a4.W (J.fp + off) := by
       intro off src hmem hH

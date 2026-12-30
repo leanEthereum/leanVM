@@ -209,10 +209,7 @@ theorem call_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint} {c
       have hret : retRegs Γ.L ((wd Γ.L fp c.nfp).limb 0) =
           some ⟨addressOfIndex (Γ.pc0 + (pos + (callPre pos c).length + 1)), fp⟩ := by
         refine retRegs_of_ofK ?_ (holds_deref_word h1 (hsfp ht))
-        rw [holds_deref_word h0 hbackW, callPre_length, ht, Site.tgt]
-        congr 3
-        simp only [Bool.false_eq_true, ↓reduceIte]
-        omega
+        rw [holds_deref_word h0 hbackW, callPre_ret ht, Site.tgt]
       obtain ⟨hC, hsegs, hN⟩ := enter_callee env hcal hargs hself hU hd rfl hret hgo
       refine ⟨?_, hN⟩
       have hrw : frameWords Γ.L ((wd Γ.L fp c.nfp).limb 0) (2 + c.args.length) c.rets.length =
