@@ -83,6 +83,8 @@ example : tmp (2 ^ 23) 23 23 [ld 2 0 23, mu 2 21 20, ld 21 0 23] = false := by d
 example : tmp (2 ^ 23 + 2 ^ 24) 23 24 [ld 2 0 23, mu 2 23 20, ld 21 0 24] = false := by decide +kernel
 example : tmp (2 ^ 23 + 2 ^ 24) 23 24 [ld 2 1 23, mu 2 21 20, ld 21 0 24] = false := by decide +kernel
 example : tmp (2 ^ 23 + 2 ^ 24) 23 24 [ld 2 0 23, mu 2 21 20, ld 23 0 24] = false := by decide +kernel
+/-- A temporary in the cell of the frame's own pointer. -/
+example : tmp (2 ^ 5 + 2 ^ 24) 5 24 [ld 2 0 5, mu 2 21 20, ld 21 0 24] = false := by decide +kernel
 
 /-! ## Hints written out -/
 
