@@ -160,7 +160,7 @@ pub enum Error {
 
     /// The prover refused to aggregate, and says why.
     ///
-    /// Empty input and too many signers for one proof both land here.
+    /// A node past the size budget and a requested claim the inputs do not cover both land here.
     #[error("aggregation failed: {reason}")]
     Aggregation {
         /// The prover's reason.

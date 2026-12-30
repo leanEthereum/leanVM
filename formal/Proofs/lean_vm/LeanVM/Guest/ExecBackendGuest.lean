@@ -2,7 +2,7 @@
   LeanVM.Guest.ExecBackendGuest
 
   The executor runs the guest program to completion on the statement's advice: `Security/`'s
-  `GuestExecutionComplete`, at the guest's world `W0`, through the back end.
+  `GuestCompleteness`, at the guest's world `W0`, through the back end.
 -/
 
 module
@@ -20,7 +20,7 @@ public import LeanVM.Guest.CoreMode.Gen.All
   certificates and the families, kernel-checked per function).
 * `backendOk_W0`: the guest's world `W0` is checked (`Cpl.guest_checked`), `guestAssembled` is its code with hints
   (`Cpl.guest_hoists`), and its main frame and hints are the statement's advice.
-* `guestExecution_complete_holds : GuestExecutionComplete`, by `guestExecution_complete_of` at
+* `guestExecution_complete_holds : GuestCompleteness`, by `guestExecution_complete_of` at
   `W0` (`Cpl.runOk_W0 moded_guest`).
 -/
 
@@ -45,8 +45,8 @@ theorem backendOk_W0 : BackendOk W0 guestAssembled :=
     (Compiled.Cpl.guestAssembled_hints Compiled.Cpl.advice_tables Compiled.Cpl.advice_length)
 
 /-- **The executor runs the guest program to completion on the statement's advice**: `Security/`'s
-`GuestExecutionComplete`, the field `guestExecutionComplete` of `Security.Theorems`. -/
-theorem guestExecution_complete_holds : GuestExecutionComplete :=
+`GuestCompleteness`, the field `guestCompleteness` of `Security.Theorems`. -/
+theorem guestExecution_complete_holds : GuestCompleteness :=
   guestExecution_complete_of backendOk_W0 (Compiled.Cpl.runOk_W0 moded_guest)
 
 end

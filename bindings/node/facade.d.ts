@@ -211,8 +211,7 @@ export declare class Aggregate {
  * one aggregate that proves their union, or exactly `only`'s claims and statements, in any order, each
  * one the inputs cover (an omitted list means none). `leanpcsOpeningProofs` holds the claims of at most
  * one statement, in order, each with its opening proof: the result proves their `leanpcsStatement`.
- * Raw signatures and opening proofs are verified first; at most 32 children, within the size budget;
- * empty input is rejected.
+ * Raw signatures and opening proofs are verified first; at most 32 children, within the size budget.
  */
 export declare function aggregate(input?: {
   children?: Array<Aggregate>

@@ -32,7 +32,7 @@ advice it assembles, wherever a core run of `main` meets its hypotheses (`RunHyp
 
 From them `execute_guest_of`: the executor's run of `guestProgram` on the statement's advice is a
 valid execution within `2^32` committed cells (`committedSize_le`), and
-`guestExecution_complete_of`: `Security/`'s `GuestExecutionComplete`, a node `NodeRelation` admits
+`guestExecution_complete_of`: `Security/`'s `GuestCompleteness`, a node `NodeRelation` admits
 under the deployed IV having children the guest accepts (`Child.acceptableChildren`), the deployed
 limits within the budget (`budget_of_limits`).
 -/
@@ -128,12 +128,12 @@ theorem execute_guest_of (hB : BackendOk W a) (hR : RunOk W keyed) :
   refine ⟨t, he, hv, (committedSize_le (hlog.trans (End.logMem_mono hw))
     fun op ↦ (hcnt op).trans (hc ν op)).trans hbs⟩
 
-/-- **`Security/`'s `GuestExecutionComplete`** at a world of the guest through the back end whose
+/-- **`Security/`'s `GuestCompleteness`** at a world of the guest through the back end whose
 nodes have core runs: a node `NodeRelation` admits under the deployed IV has children the guest
 accepts (`Child.acceptableChildren`), so, within the deployed limits, it is within the budget and the
 executor runs the guest on it. -/
 theorem guestExecution_complete_of (hB : BackendOk W a) (hR : RunOk W keyed) :
-    GuestExecutionComplete := fun s w hrel hlim ↦
+    GuestCompleteness := fun s w hrel hlim ↦
   have hok := Child.acceptableChildren End.bytecode_length hrel
   have ⟨t, he, hv, hsz⟩ := execute_guest_of hB hR _ s w hrel
     (GuestLimits.of_limits (hlim.toB hrel) hrel.signatureClaimsHeld hrel.leanPcsStatementsHeld)

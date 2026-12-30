@@ -150,9 +150,10 @@ def test_aggregates_both_schemes_recursively():
         lpq.Aggregate.from_bytes(proof, [(xmss_key.public_key, b"\x11")])
 
 
-def test_aggregating_nothing_fails():
-    with pytest.raises(lpq.LeanPqError, match="aggregation failed"):
-        lpq.aggregate()
+def test_aggregates_no_input():
+    empty = lpq.aggregate()
+    assert empty.xmss_claims == [] and empty.sphincs_claims == []
+    assert lpq.Aggregate.from_bytes(empty.to_bytes()).to_bytes() == empty.to_bytes()
 
 
 def test_exports_the_protocol_version():
@@ -186,12 +187,14 @@ def test_setup_keeps_its_first_thread_count():
 @pytest.mark.filterwarnings("ignore:This process .* is multi-threaded")
 def test_aggregating_in_a_child_forked_after_setup_fails():
     lpq.setup()
+    key = lpq.XmssSecretKey.from_seed_pruned(b"\x08" * 32, 4).public_key
     pid = os.fork()
     if pid == 0:
         # Whatever happens, the child must not return into pytest.
         code = 1
         try:
-            lpq.aggregate()
+            # No input covers this claim: past the fork check, the child is refused, not left to prove.
+            lpq.aggregate(xmss_claims=[(key, MESSAGE)])
         except lpq.LeanPqError as error:
             code = 0 if "forked" in str(error) else 3
         finally:

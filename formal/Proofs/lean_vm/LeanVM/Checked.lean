@@ -11,6 +11,7 @@ public import LeanVM.Guest.DecodeBounds
 public import LeanVM.Guest.DecodeR.Counts
 public import LeanVM.Guest.EndFinal
 public import LeanVM.Guest.ExecBackendGuest
+public import LeanVM.Aggregate.Complete
 public import LeanVM.Ram.End.Decoder
 public import LeanVM.Ram.End.DecoderFacts
 public import LeanVM.Ram.End.DecoderObligations
@@ -48,8 +49,12 @@ theorem guestKnowledge_of_decode {P : MachineProgram} (F : Ram.End.DecoderFacts 
   Ram.End.guestKnowledge_of_decode decoderObligations_hold F
 
 /-- `Guest.EndExec.guestExecution_complete_holds`: the executor runs the guest to completion. -/
-theorem guestExecution_complete_holds : GuestExecutionComplete :=
+theorem guestExecution_complete_holds : GuestCompleteness :=
   Guest.EndExec.guestExecution_complete_holds
+
+/-- `Aggregate.aggregateCompleteness_holds`: the aggregate verifier accepts what `aggregate` makes. -/
+theorem aggregateCompleteness_holds : Aggregate.AggregateCompleteness :=
+  Aggregate.aggregateCompleteness_holds
 
 section
 

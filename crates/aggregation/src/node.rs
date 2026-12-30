@@ -1,6 +1,7 @@
 //! The entry point that proves one node of an aggregation tree. The witness streams it pushes, and their order, are
-//! transcribed in Lean as `formal/Spec/Guest/Prover.lean`'s `honestPushes`, and its checks, their order and errors, and
-//! the claims it publishes as `formal/Spec/Aggregate.lean`'s `assemble`: a change here lands there too.
+//! transcribed in Lean as `formal/Spec/Guest/Prover.lean`'s `honestPushes`, and its checks, though neither their order
+//! nor their errors, and the claims it publishes as `formal/Spec/Aggregate/Prover.lean`'s `assemble`: a change here
+//! lands there too.
 
 use super::cells::{count, symbol};
 use super::child::gen_verify;
@@ -143,13 +144,6 @@ pub fn aggregate(
         children,
         declare,
     )?;
-    if cover.lean_xmss.declared.is_empty()
-        && cover.lean_sphincs.declared.is_empty()
-        && cover.lean_pcs.declared.is_empty()
-        && da_root.is_none()
-    {
-        return Err(AggregateError::InvalidInput("nothing to publish"));
-    }
 
     // Nothing here verifies a child (see `AGENTS.md`): the replay reads out of its proof the summary `gen_verify`
     // builds the guest's witness from, and fails only on a proof it cannot walk, which is refused after the raw

@@ -177,7 +177,6 @@ test('aggregates both schemes recursively', async () => {
     lpq.Aggregate.fromBytes(proof.subarray(0, proof.length - 1), { xmss: xmssClaims, sphincs: sphincsClaims }),
     /malformed aggregate|does not prove/,
   )
-  await assert.rejects(lpq.aggregate(), /aggregation failed/)
 
   // Re-aggregating the root can keep only some of its claims, each one it covers.
   const only = await lpq.aggregate({ children: [root], only: { xmss: [xmssClaims[0]] } })
@@ -185,6 +184,14 @@ test('aggregates both schemes recursively', async () => {
   assert.deepEqual(only.sphincsClaims, [])
   const uncovered = { publicKey: xmssKey.publicKey, message: Buffer.alloc(40, 0x33) }
   await assert.rejects(lpq.aggregate({ children: [root], only: { xmss: [uncovered] } }), /not covered by the inputs/)
+})
+
+test('aggregates no input', async () => {
+  const empty = await lpq.aggregate()
+  assert.deepEqual(empty.xmssClaims, [])
+  assert.deepEqual(empty.sphincsClaims, [])
+  const received = await lpq.Aggregate.fromBytes(empty.toBytes())
+  assert.deepEqual(received.toBytes(), empty.toBytes())
 })
 
 test('opens VRF proofs under the root', async () => {

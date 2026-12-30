@@ -21,7 +21,7 @@ open Lean Elab Command in
     `LeanVM.Guest.Located, `LeanVM.Guest.B1.Sig.XmssEnd, `LeanVM.Guest.B1.Sig.SphincsEnd,
     `LeanVM.Guest.B1.VerifySub, `LeanVM.Guest.B1.Main.SoundV, `LeanVM.Guest.B1.Main.Interface,
     `LeanVM.Ram, `LeanVM.Guest.End, `LeanVM.Guest.EndFinal, `Security.Theorems,
-    `Security.Corollaries]
+    `Security.AggregateSoundness, `Security.AggregateCompleteness]
   let reached := (← getEnv).header.moduleNames.filter fun m ↦ forbidden.any (·.isPrefixOf m)
   unless reached.isEmpty do
     throwError m!"the decoder's table checks import {reached.toList}: keep the functions they \

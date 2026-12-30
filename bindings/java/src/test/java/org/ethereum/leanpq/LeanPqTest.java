@@ -224,8 +224,13 @@ class LeanPqTest {
     }
 
     @Test
-    void rejectsAnEmptyAggregation() {
-        assertThrows(LeanPqException.class, () -> LeanPq.aggregate(List.of(), List.of(), List.of()));
+    void aggregatesNoInput() {
+        try (Aggregate empty = LeanPq.aggregate(List.of(), List.of(), List.of());
+             Aggregate received = Aggregate.fromBytes(empty.toBytes(), List.of(), List.of())) {
+            assertEquals(List.of(), empty.xmssClaims());
+            assertEquals(List.of(), empty.sphincsClaims());
+            assertArrayEquals(empty.toBytes(), received.toBytes());
+        }
     }
 
     @Test
