@@ -714,11 +714,9 @@ impl OpeningShape {
             log_message_columns,
             tree_depths,
         };
+        // Level 0's rows are `LANES_0` lanes (`opening_placeholders`).
         assert!(
-            shape.per_level(Self::row_lanes).iter().enumerate().all(|(lv, &n)| {
-                let bytes = if lv == 0 { 8 * n } else { 24 * n };
-                bytes <= 1024 && n % 4 == 0
-            }),
+            shape.folds[1..].iter().all(|&f| f >= 2 && 24 << f <= 1024),
             "recursive WHIR guest supports Merkle rows of at most 1024 bytes, whole cells for every two lanes"
         );
         shape
@@ -735,11 +733,6 @@ impl OpeningShape {
 
     fn per_level(&self, f: Level) -> Vec<usize> {
         (0..self.levels()).map(|lv| f(self, lv)).collect()
-    }
-
-    /// The lanes of a level's rows, level 0's with those its leaves leave out.
-    fn row_lanes(&self, lv: usize) -> usize {
-        1 << self.folds[lv]
     }
 
     fn cap_depth(&self, lv: usize) -> usize {
@@ -896,7 +889,7 @@ fn opening_placeholders(
         most(|c, _| c.yr_log_len()).max(lean_pcs_opening_proofs::final_variables_cap(lean_pcs_shapes)),
     );
     // A deeper level's row, an E word a lane; level 0's is LANES_0.
-    ph.set("LIG_ROW_CAP", most(|c, lv| if lv == 0 { 0 } else { c.row_lanes(lv) }));
+    ph.set("LIG_ROW_CAP", most(|c, lv| if lv == 0 { 0 } else { 1 << c.folds[lv] }));
     ph.set("LIG_MAX_LEVELS", maxlev);
     ph.set("LIG_MIN_LOG_SIZE", minm);
     ph.set("LIG_N_LOG_SIZES", n_log_sizes);

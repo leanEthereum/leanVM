@@ -373,37 +373,32 @@ impl<const N: usize> CutTree<N> {
         self.nodes[self.nodes.len() - 1]
     }
 
-    /// Distinct groups the `positions` fall in, ascending.
-    fn groups(&self, positions: &[usize]) -> Vec<usize> {
+    /// Every leaf of the groups `positions` fall in, ascending: the rows [`Self::open`] takes.
+    pub(crate) fn group_positions(&self, positions: &[usize]) -> Vec<usize> {
         let mut groups: Vec<usize> = positions.iter().map(|&q| q >> self.cut).collect();
         groups.sort_unstable();
         groups.dedup();
-        groups
-    }
-
-    /// Every leaf of the groups `positions` fall in, ascending: the rows [`Self::open`] takes.
-    pub(crate) fn group_positions(&self, positions: &[usize]) -> Vec<usize> {
-        let groups = self.groups(positions);
         groups
             .iter()
             .flat_map(|&g| g << self.cut..(g + 1) << self.cut)
             .collect()
     }
 
-    /// The opening of `positions` ([`fiat_shamir_prover::merkle::open`]), with `row(q)` the row at `q`,
-    /// of which the opening carries the leaf.
-    ///
-    /// `group_rows` are the rows of [`Self::group_positions`], back to back.
-    pub fn open<'a, H: TreeHash<N>>(
-        &self,
-        positions: &[usize],
-        group_rows: &[F64],
-        row: impl Fn(usize) -> &'a [F64],
-    ) -> Vec<u8> {
-        let (groups, size) = (self.groups(positions), 1usize << self.cut);
-        let n = groups.len() * size;
+    /// The leaf at `q`, one of the positions `group` ([`Self::group_positions`]), whose rows are `group_rows`, back to
+    /// back.
+    pub fn leaf<'a>(&self, group: &[usize], group_rows: &'a [F64], q: usize) -> &'a [F64] {
         let LeafHasher { row_words, leaf_words } = self.leaves;
-        assert_eq!(group_rows.len(), n * row_words, "the rows of every group");
+        let k = group.binary_search(&q).expect("a fetched row");
+        &group_rows[k * row_words..][..leaf_words]
+    }
+
+    /// The opening of `positions` ([`fiat_shamir_prover::merkle::open`]).
+    ///
+    /// `group_rows` are the rows at `group`, the [`Self::group_positions`] of `positions`, back to back.
+    pub fn open<H: TreeHash<N>>(&self, positions: &[usize], group: &[usize], group_rows: &[F64]) -> Vec<u8> {
+        let n = group.len();
+        assert!(n.is_multiple_of(1 << self.cut), "whole leaf groups");
+        assert_eq!(group_rows.len(), n * self.leaves.row_words, "the rows of every group");
         // All groups' leaves as one flat tree up to the cut: a group is aligned, so no climb mixes two.
         // An uncut tree stores every node, so it needs none of them.
         let local = if self.cut == 0 || n == 0 {
@@ -422,13 +417,13 @@ impl<const N: usize> CutTree<N> {
             if level >= self.cut {
                 return self.nodes[Self::start(self.num_leaves, level) - Self::start(self.num_leaves, self.cut) + i];
             }
-            let width = 1usize << (self.cut - level);
-            let group = groups
-                .binary_search(&(i / width))
+            // The place in `group` of the node's first leaf.
+            let first = group
+                .binary_search(&(i << level))
                 .expect("a sibling is in an opened group");
-            local[Self::start(n, level) + group * width + i % width]
+            local[Self::start(n, level) + (first >> level)]
         };
-        let leaf = |q| row(q)[..leaf_words].iter().map(|word| word.0);
+        let leaf = |q| self.leaf(group, group_rows, q).iter().map(|word| word.0);
         fiat_shamir_prover::merkle::open(self.num_leaves, positions, node, leaf)
     }
 }
@@ -571,7 +566,7 @@ mod tests {
             ] {
                 let group = cut.group_positions(&positions);
                 let rows: Vec<F64> = group.iter().flat_map(|&q| row(q)).copied().collect();
-                let got = cut.open::<Keccak256>(&positions, &rows, row);
+                let got = cut.open::<Keccak256>(&positions, &group, &rows);
                 let level_start = |level: usize| 2 * num_leaves - ((2 * num_leaves) >> level);
                 let node = |level: usize, i: usize| full[level_start(level) + i];
                 let leaf = |q| row(q)[..leaf_words].iter().map(|word| word.0);

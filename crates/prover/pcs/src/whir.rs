@@ -78,8 +78,6 @@ pub struct Commitment {
 pub struct ProverData<const N: usize = OUT_LEN, H = Keccak256> {
     ntt: AdditiveNttF64,
     codeword: Codeword,
-    /// Words per codeword row: the committed lanes, then zero lanes up to the vector width.
-    row_words: usize,
     pub(crate) merkle_tree: merkle::CutTree<N>,
     hash: PhantomData<fn() -> H>,
 }
@@ -179,7 +177,6 @@ fn commit_keeping<const N: usize, H: TreeHash<N>>(
     ProverData {
         ntt,
         codeword,
-        row_words,
         merkle_tree,
         hash: PhantomData,
     }
@@ -207,17 +204,16 @@ impl<const N: usize> LigeroWitness<N> {
     fn open<H: TreeHash<N>>(&self, queries: &[usize]) -> (Vec<F192>, Vec<u8>) {
         let group = self.tree.group_positions(queries);
         let group_rows = self.opened_words(&group);
-        let row_words = 3 * self.num_interleaved;
-        let row = |q| fetched_row(&group, &group_rows, row_words, q);
         let mut rows = Vec::with_capacity(queries.len() * self.num_interleaved);
         rows.extend(queries.iter().flat_map(|&q| {
-            row(q)
+            self.tree
+                .leaf(&group, &group_rows, q)
                 .as_chunks::<3>()
                 .0
                 .iter()
                 .map(|w| F192::new(w[0].0, w[1].0, w[2].0))
         }));
-        let opening = self.tree.open::<H>(queries, &group_rows, row);
+        let opening = self.tree.open::<H>(queries, &group, &group_rows);
         (rows, opening)
     }
 
@@ -574,12 +570,6 @@ fn sample_queries_ordered(ch: &mut ProverState, block_len: usize, count: usize) 
     out
 }
 
-/// The row at position `q` out of `rows`, `row_words` each, back to back, which hold the sorted `group` positions.
-fn fetched_row<'a>(group: &[usize], rows: &'a [F64], row_words: usize, q: usize) -> &'a [F64] {
-    let k = group.binary_search(&q).expect("a fetched row");
-    &rows[k * row_words..][..row_words]
-}
-
 /// One level's claims batched into the running one with powers of the level's challenge `lambda`, the running claim
 /// keeping `lambda^0 = 1`: claim `tau` (counting from 1) adds `lambda^tau` times its weight and its value.
 fn glue<const N: usize>(w: &mut [F192], claim: &mut F192, pending: [(Vec<F192>, F192); N], lambda: F192) {
@@ -687,8 +677,10 @@ pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N
         n_lanes >= 1 && n_lanes <= num_interleaved_0,
         "at most 2^initial_k lanes"
     );
-    assert_eq!(prover_data.codeword.plan().words(), block_len_0 * prover_data.row_words);
-    assert_eq!(prover_data.row_words, n_lanes.next_multiple_of(8));
+    assert_eq!(
+        prover_data.codeword.plan().words(),
+        block_len_0 * n_lanes.next_multiple_of(8)
+    );
 
     // Nothing is absorbed on entry. The commitment was bound by the `add_root` that
     // transmitted it, and the target is `sum_i lambda^i * claim_i` over claim values bound by their
@@ -790,17 +782,16 @@ pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N
             Some(prover_data) => {
                 let l0_tree = &prover_data.merkle_tree;
                 // The tree keeps no leaves: the rows of whole leaf groups are read back and rehashed.
-                let row_words = prover_data.row_words;
                 let group = l0_tree.group_positions(&queries);
                 let group_rows = prover_data.ntt.rows(&prover_data.codeword, &stack, &group);
-                let row = |q| fetched_row(&group, &group_rows, row_words, q);
                 // The lanes the commitment leaves out are zero.
                 let mut rows = Vec::with_capacity(queries.len() * num_interleaved_0);
                 for &q in &queries {
                     let zeros = std::iter::repeat_n(F192::ZERO, num_interleaved_0 - n_lanes);
-                    rows.extend(row(q)[..n_lanes].iter().map(|&k| F192::from(k)).chain(zeros));
+                    let leaf = l0_tree.leaf(&group, &group_rows, q);
+                    rows.extend(leaf.iter().map(|&k| F192::from(k)).chain(zeros));
                 }
-                ps.add_merkle_opening(l0_tree.open::<H>(&queries, &group_rows, row));
+                ps.add_merkle_opening(l0_tree.open::<H>(&queries, &group, &group_rows));
                 // Nothing reads the L0 codeword, its stack or its tree again.
                 drop((prover_data, std::mem::take(&mut stack)));
                 rows

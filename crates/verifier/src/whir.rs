@@ -160,6 +160,18 @@ impl Tree for KeccakTree {
     }
 }
 
+/// An opened row's `2^fold_count` lanes: at level 0 its leaf's words, then the zero lanes the commitment leaves out;
+/// deeper, its leaf's words regrouped (`ext_row`).
+fn lanes_of(level: usize, fold_count: usize, row: &[K]) -> Vec<E> {
+    if level == 0 {
+        let mut values: Vec<E> = row.iter().map(|&word| E::from(word)).collect();
+        values.resize(1 << fold_count, E::ZERO);
+        values
+    } else {
+        ext_row(row)
+    }
+}
+
 /// Regroup a level's leaf words into the E values they encode, three per lane.
 fn ext_row(words: &[K]) -> Vec<E> {
     words
@@ -346,15 +358,7 @@ pub fn verify_whir<T: Tree>(
         // Level 0 committed the K witness, one leaf word for each lane it commits, lane 0 first: the lanes it leaves
         // out are zero. Every deeper level committed a folded E one, three words per lane.
         let leaf_words = if level == 0 { lanes } else { 3 << fold_count };
-        let lanes_of = |row: &[K]| -> Vec<E> {
-            if level == 0 {
-                let mut values: Vec<E> = row.iter().map(|&word| E::from(word)).collect();
-                values.resize(1 << fold_count, E::ZERO);
-                values
-            } else {
-                ext_row(row)
-            }
-        };
+        let lanes_of = |row: &[K]| lanes_of(level, fold_count, row);
 
         if final_level {
             let residual = transcript.next_scalars(1 << mu)?;
