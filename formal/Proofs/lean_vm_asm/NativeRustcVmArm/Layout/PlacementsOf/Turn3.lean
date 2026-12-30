@@ -18,6 +18,7 @@ open NativeVm.Model NativeRustcVm.Layout LeanVM.Protocol.Verifier NativeVm.Math.
 open NativeRustcVm (WordAt WordsAt wordOf addr_add_add addr_add_zero toNat_add_ofNat)
 open NativeRustcVmArm.Arrays (Body calleeRegs inSlots keepsAll restores)
 open NativeRustcVmArm.Layout.BuildLayout (toNat_toUInt64')
+open NativeRustcVm.Layout.PlacementsOf
 
 public section
 

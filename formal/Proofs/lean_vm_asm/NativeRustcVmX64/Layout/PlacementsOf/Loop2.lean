@@ -16,6 +16,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.PlacementsOf NativeRu
 open NativeRustcVm.Transcript NativeRustcVmX64.Layout.BuildFrame
 open NativeVm.Model NativeRustcVm.Layout LeanVM LeanVM.Protocol.Verifier NativeVm.Math.Layout
 open NativeRustcVm (WordAt WordsAt wordOf)
+open NativeRustcVm.Layout.PlacementsOf
 
 @[expose] public section
 
@@ -213,7 +214,7 @@ theorem to3 (hp : Placed code k) (hF : Facts m0) {st : MachineState}
     hmem18 fun st1 hm1 hpc1 hb1 hd1 ↦ ?_
   have h5 : (5 : Nat) < 106 := by decide
   have hw5 := hI.done 5 h5 h5
-  rw [show blockList[5]'(by rw [blockList_length]; exact h5) = 5 from blockList_get5] at hw5
+  rw [show blockList[5]'(by rw [blockList_length]; exact h5) = 5 from blockList_qkeccak] at hw5
   have hr15 : (reg st1.data .rbx).toNat = sumF (κ m0) (keyF (κ m0) 5) := by
     show (st1.data.regs.get64 .rbx).toNat = _
     rw [hm1.regs .rbx _ h3]

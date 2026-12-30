@@ -9,6 +9,7 @@ namespace NativeRustcVmX64.Tables.TableTerms
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm.Transcript
 open NativeVm.Model NativeRustcVm.Tables NativeRustcVm.Layout NativeRustcVmX64.Tables.Body NativeRustcVmX64.Sumcheck
 open NativeRustcVmX64.Vm.TableTerms
+open NativeRustcVm.Tables.TableTerms
 
 public section
 

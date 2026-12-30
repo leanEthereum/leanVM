@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcVmArm.Tables.TableTerms.Model
+public import NativeRustcVm.Tables.TableTerms
 public import NativeRustcVm.Bus.Blocks
 public import NativeRustcVm.Bus.FitsModel
 public import Mathlib.Data.List.GetD
@@ -11,12 +11,12 @@ public import Mathlib.Data.List.GetD
 `accumulateSide` loop by loop (`accumulateSide_eq`): the known part over the first
 `min |framework| |fingerprints|` framework blocks (`knownN`), the ones over the framework then
 the table blocks (`onesF`, `onesT`), the table blocks' forms and padding rows (`stAt`, a turn
-`stepT`). `E`'s sum limb by limb (`add_c0`, `add_c1`), commutative and associative. `TABLES`'
+`stepT`). `EW`'s sum limb by limb, commutative and associative. `TABLES`'
 padding spans read `PADDING` (`padding_read`). The forms only grow through the loop
 (`slot_size_mono`).
 -/
 
-namespace NativeRustcVmArm.Bus.AccumulateSide
+namespace NativeRustcVm.Bus.AccumulateSide
 
 open NativeVm.Model NativeRustcVm.Bus
 
@@ -229,18 +229,18 @@ theorem accumulateSide_eq (F : Array (Array FormW)) (side : Nat) (B : Array BusB
 
 /-- **`TABLES`' padding spans read `PADDING`.** -/
 theorem padding_read {o : Nat} (ho : o < 6) :
-    let st := (NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (4 * o + 2) 0).toNat
-    let ln := (NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (4 * o + 3) 0).toNat
+    let st := (NativeRustcVm.Tables.TableTerms.tablesWords.getD (4 * o + 2) 0).toNat
+    let ln := (NativeRustcVm.Tables.TableTerms.tablesWords.getD (4 * o + 3) 0).toNat
     st + ln < 203 ∧ ((NativeRustcVm.Data.padding.drop st).take ln) =
       (tablesW.getD o default).padding.toList := by
   have h1 : ∀ o : Fin 6,
-      (NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (4 * o.val + 2) 0).toNat +
-        (NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (4 * o.val + 3) 0).toNat < 203 := by
+      (NativeRustcVm.Tables.TableTerms.tablesWords.getD (4 * o.val + 2) 0).toNat +
+        (NativeRustcVm.Tables.TableTerms.tablesWords.getD (4 * o.val + 3) 0).toNat < 203 := by
     decide +kernel
   have h2 : ∀ o : Fin 6,
       ((NativeRustcVm.Data.padding.drop
-          (NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (4 * o.val + 2) 0).toNat).take
-        (NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (4 * o.val + 3) 0).toNat) =
+          (NativeRustcVm.Tables.TableTerms.tablesWords.getD (4 * o.val + 2) 0).toNat).take
+        (NativeRustcVm.Tables.TableTerms.tablesWords.getD (4 * o.val + 3) 0).toNat) =
         ((LeanVM.Protocol.Verifier.tables.map TableW.ofTable).getD o.val default).padding.toList := by
     decide +kernel
   refine ⟨h1 ⟨o, ho⟩, ?_⟩
@@ -330,4 +330,4 @@ theorem stAt_size (F : Array (Array FormW)) (side : Nat) (B : Array BusBlockW)
 
 end
 
-end NativeRustcVmArm.Bus.AccumulateSide
+end NativeRustcVm.Bus.AccumulateSide

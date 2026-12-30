@@ -20,6 +20,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.PlacementsOf NativeRu
 open NativeRustcVm.Transcript NativeRustcVmX64.Layout.BuildFrame
 open NativeVm.Model NativeRustcVm.Layout LeanVM LeanVM.Protocol.Verifier NativeVm.Math.Layout
 open NativeRustcVm (WordAt WordsAt wordOf)
+open NativeRustcVm.Layout.PlacementsOf
 
 @[expose] public section
 
@@ -97,7 +98,7 @@ theorem mid (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset.e
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b9Offset)) (hI : I1 m0 208 208 st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b16Offset) ∧ I2 m0 0 s.data) st := by
   have hrsp := hF.rsp
-  have h194 : below 208 = blockList := below_full
+  have h194 : below 208 = blockList := below_all
   have hn99 : (below 208).length = 106 := by rw [h194, blockList_length]
   -- the columns and sizes, by position in `blockList`
   have hcols : ∀ (d : MachineData), (∀ q (h : q < (below 208).length),

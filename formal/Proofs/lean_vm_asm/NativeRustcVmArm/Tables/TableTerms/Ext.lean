@@ -18,6 +18,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeRustcVm.Trans
 open NativeVm.Model NativeRustcVm.Tables NativeRustcVm.Layout NativeRustcVmArm.Vm.TableTerms
 open NativeRustcVm (wordOf ewsOf ewOf BufEWAt EWAt)
 open NativeRustcVmArm.Bus (after)
+open NativeRustcVm.Tables.TableTerms
 
 @[expose] public section
 

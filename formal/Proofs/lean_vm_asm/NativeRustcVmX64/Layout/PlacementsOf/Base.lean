@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcVmX64.Layout.PlacementsOf.Exec
-public import NativeRustcVmX64.Layout.PlacementsOf.Model
+public import NativeRustcVm.Layout.PlacementsOf
 public import NativeRustcVmX64.Spec.Layout
 public import NativeRustcVm.Arrays.ReadLemmas
 
@@ -23,6 +23,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.PlacementsOf NativeRu
 open NativeRustcVm.Transcript NativeRustcVmX64.Layout.BuildFrame
 open NativeVm.Model NativeRustcVm.Layout LeanVM LeanVM.Protocol.Verifier NativeVm.Math.Layout
 open NativeRustcVm (WordAt WordsAt wordOf)
+open NativeRustcVm.Layout.PlacementsOf
 
 @[expose] public section
 

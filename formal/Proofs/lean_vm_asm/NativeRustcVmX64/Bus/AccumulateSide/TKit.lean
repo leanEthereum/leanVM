@@ -13,6 +13,7 @@ namespace NativeRustcVmX64.Bus.AccumulateSide
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm.Transcript
 open NativeRustcVmX64.Vm.AccumulateSide
 open NativeVm.Model NativeRustcVm.Bus NativeRustcVm.Layout
+open NativeRustcVm.Bus.AccumulateSide
 
 public section
 
@@ -36,7 +37,7 @@ abbrev evA (L : LayoutW) (rows : Array Nat) (bl : List NativeRustcVm.Data.Block)
     (j : Nat) : EW :=
   (fmA L rows bl m0 j).evaluate (tablesW.getD (bkA L rows bl j).owner default).padding
 
-abbrev twA (i : Nat) : UInt64 := NativeRustcVmX64.Tables.TableTerms.tablesWords.getD i 0
+abbrev twA (i : Nat) : UInt64 := NativeRustcVm.Tables.TableTerms.tablesWords.getD i 0
 
 /-! ## The model -/
 
@@ -153,34 +154,34 @@ variable [Labels]
 omit [Labels] in
 /-- `TABLES`' bytes. -/
 theorem tables_len : (NativeRustcVm.Data.Item.bytes .tables).length = 192 := by
-  rw [NativeRustcVmX64.Tables.TableTerms.tables_bytes, NativeRustcVm.Transcript.length_flatMap_wordBytes,
-    NativeRustcVmX64.Tables.TableTerms.tablesWords_length]
+  rw [NativeRustcVm.Tables.TableTerms.tables_bytes, NativeRustcVm.Transcript.length_flatMap_wordBytes,
+    NativeRustcVm.Tables.TableTerms.tablesWords_length]
 
 /-- `TABLES`' word `i`. -/
 theorem tables_word {m : MachineData} {n : Nat} (hr : RodataAt m n) {i : Nat} (hi : i < 24) :
     NativeRustcVm.WordAt m.dmem (off (rodataAddr .tables) (8 * i))
-      (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD i 0) := by
+      (NativeRustcVm.Tables.TableTerms.tablesWords.getD i 0) := by
   have hb := hr.bytesAt .tables
-  rw [NativeRustcVmX64.Tables.TableTerms.tables_bytes] at hb
+  rw [NativeRustcVm.Tables.TableTerms.tables_bytes] at hb
   have := NativeRustcVm.BytesAt.flatMap_getElem (k := 8) NativeRustcVm.length_wordBytes hb
-    (i := i) (by rw [NativeRustcVmX64.Tables.TableTerms.tablesWords_length]; exact hi)
+    (i := i) (by rw [NativeRustcVm.Tables.TableTerms.tablesWords_length]; exact hi)
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by
-    rw [NativeRustcVmX64.Tables.TableTerms.tablesWords_length]; exact hi), Option.getD_some]
+    rw [NativeRustcVm.Tables.TableTerms.tablesWords_length]; exact hi), Option.getD_some]
   exact this
 
 /-- The span selected from `TABLES` is a readable padding row. -/
 theorem padding_slice {m : MachineData} {s o : Nat} (hr : RodataAt m s) (ho : o < 6)
     {p n : BitVec 64}
     (hp : p = rodataAddr .padding + BitVec.ofNat 64 (24 *
-      (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o + 2) 0).toNat))
-    (hn : n.toNat = (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o + 3) 0).toNat) :
+      (NativeRustcVm.Tables.TableTerms.tablesWords.getD (4 * o + 2) 0).toNat))
+    (hn : n.toNat = (NativeRustcVm.Tables.TableTerms.tablesWords.getD (4 * o + 3) 0).toNat) :
     SliceOk m p n s ∧ slice m p n = (tablesW.getD o default).padding := by
-  let start := (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o + 2) 0).toNat
-  let len := (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o + 3) 0).toNat
+  let start := (NativeRustcVm.Tables.TableTerms.tablesWords.getD (4 * o + 2) 0).toNat
+  let len := (NativeRustcVm.Tables.TableTerms.tablesWords.getD (4 * o + 3) 0).toNat
   obtain ⟨hbound, hdata⟩ := padding_read ho
   change start + len < 203 at hbound
   have hpositive : ∀ o : Fin 6, 0 <
-      (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o.val + 3) 0).toNat := by
+      (NativeRustcVm.Tables.TableTerms.tablesWords.getD (4 * o.val + 3) 0).toNat := by
     decide +kernel
   have hpos : 0 < len := hpositive ⟨o, ho⟩
   change (NativeRustcVm.Data.padding.drop start).take len =

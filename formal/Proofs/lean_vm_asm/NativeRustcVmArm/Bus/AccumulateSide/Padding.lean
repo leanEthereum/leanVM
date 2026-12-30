@@ -11,6 +11,7 @@ namespace NativeRustcVmArm.Bus.AccumulateSide
 
 open NativeRustcArm NativeRustcArm.Sym
 open NativeVm.Model NativeRustcVmArm.Ring NativeRustcVm.Bus NativeRustcVm.Layout
+open NativeRustcVm.Bus.AccumulateSide
 
 public section
 
@@ -18,15 +19,15 @@ public section
 theorem padding_slice [Labels] {m : MachineData} {s o : Nat} (hr : RodataAt m s) (ho : o < 6)
     {p n : UInt64}
     (hp : p.toBitVec = NativeRustcVmArm.rodataAddr .padding + BitVec.ofNat 64 (24 *
-      (NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (4 * o + 2) 0).toNat))
-    (hn : n.toNat = (NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (4 * o + 3) 0).toNat) :
+      (NativeRustcVm.Tables.TableTerms.tablesWords.getD (4 * o + 2) 0).toNat))
+    (hn : n.toNat = (NativeRustcVm.Tables.TableTerms.tablesWords.getD (4 * o + 3) 0).toNat) :
     SliceOk m p n s ∧ slice m p n = (tablesW.getD o default).padding := by
-  let start := (NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (4 * o + 2) 0).toNat
-  let len := (NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (4 * o + 3) 0).toNat
+  let start := (NativeRustcVm.Tables.TableTerms.tablesWords.getD (4 * o + 2) 0).toNat
+  let len := (NativeRustcVm.Tables.TableTerms.tablesWords.getD (4 * o + 3) 0).toNat
   obtain ⟨hbound, hdata⟩ := padding_read ho
   change start + len < 203 at hbound
   have hpositive : ∀ o : Fin 6, 0 <
-      (NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (4 * o.val + 3) 0).toNat := by decide +kernel
+      (NativeRustcVm.Tables.TableTerms.tablesWords.getD (4 * o.val + 3) 0).toNat := by decide +kernel
   have hpos : 0 < len := hpositive ⟨o, ho⟩
   change (NativeRustcVm.Data.padding.drop start).take len = (tablesW.getD o default).padding.toList at hdata
   have hlen : len = (tablesW.getD o default).padding.size := by

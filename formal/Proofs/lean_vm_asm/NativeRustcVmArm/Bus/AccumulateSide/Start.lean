@@ -9,6 +9,7 @@ namespace NativeRustcVmArm.Bus.AccumulateSide
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.AccumulateSide
 open NativeRustcVmArm.Ring NativeRustcVm.Bus NativeRustcVm.Layout NativeVm.Model
 open NativeRustcVm (EWAt WordAt wordOf)
+open NativeRustcVm.Bus.AccumulateSide
 
 @[expose] public section
 

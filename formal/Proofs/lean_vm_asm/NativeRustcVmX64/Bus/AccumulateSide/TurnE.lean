@@ -10,6 +10,7 @@ namespace NativeRustcVmX64.Bus.AccumulateSide
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm.Transcript
 open NativeRustcVmX64.Vm.AccumulateSide
 open NativeVm.Model NativeRustcVm.Bus NativeRustcVm.Layout
+open NativeRustcVm.Bus.AccumulateSide
 
 public section
 

@@ -15,7 +15,7 @@ public import NativeRustcVm.Layout.Values
 - The committed lanes, from the stacked columns' sizes (`placementsOf_lanes`).
 -/
 
-namespace NativeRustcVmX64.Layout.PlacementsOf
+namespace NativeRustcVm.Layout.PlacementsOf
 
 open NativeVm.Model NativeVm.Math.Layout LeanVM LeanVM.Protocol.Verifier NativeRustcVm.Layout
 
@@ -23,14 +23,9 @@ public section
 
 /-! ## The stacked columns -/
 
-theorem blockList_length : blockList.length = 106 := by decide
-
 theorem blockList_nodup : blockList.Nodup := List.nodup_range.filter _
 
-theorem mem_blockList_iff {c : Nat} (hc : c < 208) : c ∈ blockList ↔ isBlockF c = true := by
-  simp [blockList, List.mem_filter, hc]
-
-theorem blockList_get5 : blockList[5]'(by rw [blockList_length]; omega) = 5 := by decide
+theorem blockList_qkeccak : blockList[5]'(by rw [blockList_length]; omega) = qkeccak := by decide +kernel
 
 /-- The stacked columns below `c`. -/
 @[expose] def below (c : Nat) : List Nat := (List.range c).filter isBlockF
@@ -41,10 +36,10 @@ theorem below_succ (c : Nat) :
   rw [List.range_succ, List.filter_append]
   cases h : isBlockF c <;> simp [h]
 
-theorem below_full : below 208 = blockList := rfl
+theorem below_all : below 208 = blockList := rfl
 
 theorem below_length_le {c : Nat} (hc : c ≤ 208) : (below c).length ≤ 106 := by
-  rw [← blockList_length, ← below_full]
+  rw [← blockList_length, ← below_all]
   unfold below
   have : List.range 208 = List.range c ++ (List.range' c (208 - c)) := by
     rw [List.range_eq_range', List.range_eq_range']
@@ -60,25 +55,6 @@ theorem below_length_lt {c : Nat} (hc : c < 208) (hb : isBlockF c = true) :
   have h := below_length_le (c := c + 1) (by omega)
   simp only [below_succ, hb, ↓reduceIte, List.length_append, List.length_singleton] at h
   omega
-
-theorem below_lt {c q : Nat} (hq : q ∈ below c) : q < c := by
-  simp only [below, List.mem_filter, List.mem_range] at hq; exact hq.1
-
-theorem below_prefix {c : Nat} (hc : c ≤ 208) : below c <+: blockList := by
-  rw [← below_full]
-  unfold below
-  have : List.range 208 = List.range c ++ (List.range' c (208 - c)) := by
-    rw [List.range_eq_range', List.range_eq_range']
-    have := List.range'_append_1 (s := 0) (m := c) (n := 208 - c)
-    rw [Nat.zero_add, show c + (208 - c) = 208 by omega] at this
-    exact this.symm
-  rw [this, List.filter_append]
-  exact List.prefix_append _ _
-
-theorem below_getElem {c q : Nat} (hc : c ≤ 208) (hq : q < (below c).length) :
-    (below c)[q] = blockList[q]'(by
-      have := (below_prefix hc).length_le; omega) :=
-  (List.IsPrefix.getElem (below_prefix hc) hq)
 
 /-! ## The bytes -/
 
@@ -212,4 +188,4 @@ theorem placementsOf_lanes (kappas : Array Nat) (hk : kappas.size = 208) :
 
 end
 
-end NativeRustcVmX64.Layout.PlacementsOf
+end NativeRustcVm.Layout.PlacementsOf

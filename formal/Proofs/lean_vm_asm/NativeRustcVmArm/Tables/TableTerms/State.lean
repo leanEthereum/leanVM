@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcVmArm.Tables.TableTerms.Exec
-public import NativeRustcVmArm.Tables.TableTerms.Model
+public import NativeRustcVm.Tables.TableTerms
 public import NativeRustcVmArm.Tables.Frame
 public import NativeRustcVmArm.Tables.Common
 

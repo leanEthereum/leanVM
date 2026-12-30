@@ -22,6 +22,7 @@ open NativeRustcVm (WordAt WordsAt wordOf addr_add_add addr_add_zero toNat_add_o
 open NativeRustcVmArm.Arrays (Body calleeRegs inSlots keepsAll restores)
 open NativeRustcVmArm.Layout.BuildLayout (Body.of_call_stack stackOk_body natsOf_of_words
   wordsAt_natWords not_top_of_low sp_toNat_sub)
+open NativeRustcVm.Layout.PlacementsOf
 
 public section
 

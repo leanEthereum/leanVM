@@ -17,6 +17,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.PlacementsOf
 open NativeVm.Model NativeRustcVm.Layout LeanVM.Protocol.Verifier NativeVm.Math.Layout
 open NativeRustcVm (WordAt WordsAt wordOf addr_add_add addr_add_zero toNat_add_ofNat)
 open NativeRustcVmArm.Arrays (Body calleeRegs inSlots keepsAll restores)
+open NativeRustcVm.Layout.PlacementsOf
 
 public section
 
@@ -44,7 +45,7 @@ structure I3 (m0 : MachineData) (c : Nat) (st : MachineData) : Prop where
 /-- The sizes of the stacked columns fit a `u64` with room. -/
 theorem Facts.sumF_le {m0 : MachineData} (hF : Facts m0) (kr : Nat) :
     sumF (κ m0) kr ≤ 208 * 2 ^ 36 :=
-  NativeRustcVmArm.Layout.PlacementsOf.sumF_le _ kr fun _ hc ↦ hF.κ_le hc
+  NativeRustcVm.Layout.PlacementsOf.sumF_le _ kr fun _ hc ↦ hF.κ_le hc
 
 theorem I2.keep' {m0 st : MachineData} {i : Nat} (h : I2 m0 i st) : Keep m0 st :=
   ⟨h.x20, h.x22, h.x24, h.x25⟩

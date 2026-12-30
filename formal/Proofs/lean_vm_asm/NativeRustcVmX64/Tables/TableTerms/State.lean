@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcVmX64.Tables.TableTerms.Exec
-public import NativeRustcVmX64.Tables.TableTerms.Model
+public import NativeRustcVm.Tables.TableTerms
 public import NativeRustcVmX64.Spec.Tables
 
 /-!
