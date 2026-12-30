@@ -235,10 +235,10 @@ theorem TmpsL.seg {body : List Stmt} {a W W1 W2 : Nat} (n : Nat)
   rwa [← tmpsList_append, ← List.drop_drop, List.take_append_drop] at this
 
 /-- **The check of a function, from its pieces.** -/
-theorem check_of {G : Given} {fn : Core.Fn} {pf : PFn} {W : Nat} (he : envOf G fn pf = e)
+theorem check_of {G : Given} {fn : Core.Fn} {rets : Nat} {pf : PFn} {W : Nat} (he : envOf G fn rets pf = e)
     (h2 : Nat.ble 2 e.size = true) (hb : blB e.size pf.body = true) (ha : addrL e fn.body = true)
     (hW : TmpsL e fn.body header W) (hs : isSt st (initC e fn.params W) = true) (h : Walks e fn.body st pf.body .ret) :
-    Checked G fn pf := by
+    Checked G fn rets pf := by
   subst he
   unfold isSt at hs
   split at hs

@@ -150,7 +150,6 @@ theorem cur_lhintIn {cx : MCx} {fired : List Core.Hint} {st st' : MSt} {lh : LHi
           simp only [rhintIn] at h; obtain ⟨-, rfl⟩ := need_some h
           exact cur_addRun _ _ _
       | inverse => simp only [rhintIn] at h; obtain ⟨-, rfl⟩ := need_some h; rfl
-      | cellAddress => simp only [rhintIn, Option.some.injEq] at h; subst h; rfl
 
 theorem cur_foldlM {cx : MCx} {fired : List Core.Hint} : ∀ (hs : List LHint) {st st' : MSt},
     hs.foldlM (lhintIn cx fired) st = some st' → st'.cur = st.cur
