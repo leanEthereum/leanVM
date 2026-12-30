@@ -434,15 +434,6 @@ structure FQ (X : IW) (a : Track) (qs : List Core.Hint) (en : List Ev) (nb nxt j
   bufn : ∀ k < jb, ∀ h, (bufHints X.es)[nb + k]? = some h → ∀ c : ℕ,
     vcell X.pf.locs (bufDst h) = some c → aj.W (X.fp + c)
 
-theorem FQ.mono {a : Track} {qs : List Core.Hint} {en : List Ev} {nb nxt jc jb : ℕ} {st st' : MSt}
-    {aj aj' : Track} (h : X.FQ a qs en nb nxt jc jb st aj) (hg : LeanVM.Compiler.Grows aj aj')
-    (hm : MInv X.M X.fp st' aj') (hn : aj'.next = aj.next) (hc : ∀ s, aj'.cur s = aj.cur s) :
-    X.FQ a qs en nb nxt jc jb st' aj' :=
-  ⟨hm, fun c hc' => hg _ (h.grows c hc'), hn.trans h.next, fun s => (hc s).trans (h.cur s),
-    fun i hi ch hch v hv c hvc => hg _ (h.names i hi ch hch v hv c hvc),
-    fun i hi ch hch p off len hd k hk b hb hbU => hg _ (h.heap i hi ch hch p off len hd k hk b hb hbU),
-    fun k hk hh hb c hvc => hg _ (h.bufn k hk hh hb c hvc)⟩
-
 theorem hintsAt_eq (X : IW) {pos : ℕ} (hpos : pos < X.l.code.size) :
     hintsAt X.cx pos = X.l.code[pos].hints := by
   simp [hintsAt, cx, Lowered.hintsAt, hpos]
