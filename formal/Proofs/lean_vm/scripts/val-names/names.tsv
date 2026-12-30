@@ -347,6 +347,7 @@ certify_placement	s13#0[1]	0	3be7c62d732a	94b1a8b2d636
 check_opening_terminal	c_table	0	e994f0e66f31:9/17	e994f0e66f31:12/17
 check_opening_terminal	chi	0	7232cd7e745b	e994f0e66f31:2/17
 check_opening_terminal	chi_eq_chain	0	8364e0b6c295	962167b473e2
+check_opening_terminal	claims_sum	0	a3f2eaa2c281:41/42	f7b0a3b2a920
 check_opening_terminal	col_offsets	0	e994f0e66f31:7/17	e994f0e66f31:10/17
 check_opening_terminal	g_bus_mu	0	e994f0e66f31:1/17	e994f0e66f31:4/17
 check_opening_terminal	g_log_mem	0	e994f0e66f31:3/17	e994f0e66f31:6/17
@@ -378,6 +379,7 @@ check_opening_terminal	s9#2	0	827ae1fffc06	cbe4ad6b31d2
 check_opening_terminal	sel_eq	0	147d42335ab7	d1061d3eb321
 check_opening_terminal	slot_point	0	962167b473e2	2032f1430c72
 check_opening_terminal	slot_point1	0	13a2cb9d68c7	47af121b6c5f
+check_opening_terminal	slot_w	0	b06cb3cd8bfc	e1dca864aab0
 check_opening_terminal	sumcheck_target	0	e994f0e66f31:14/17	c555b3065bea
 check_opening_terminal	tau_keccak_g	0	e994f0e66f31:4/17	e994f0e66f31:7/17
 check_opening_terminal	yr_at_tail	0	e994f0e66f31:13/17	e994f0e66f31:16/17
@@ -4580,6 +4582,7 @@ verify_sub	sumcheck_target	0	e05914da22cb	0d1caf5b8e76
 verify_sub	sumcheck_target~1	0	366fb3889cd9	e05914da22cb
 verify_sub	sumcheck_target~3	0	47395271e46d	6106a7957bfb
 verify_sub	table_rows	0	b6276e8cca57	a0661b2f6ac9
+verify_sub	tabs_at	0	161c4e67bc0d	dcd0fa3ee59d
 verify_sub	target@1	0	7c0fed50bea0	0cc03dae8ba0
 verify_sub	target@151	0	090384570bff	47395271e46d
 verify_sub	tau_keccak_g	0	3e062086a9e1	9859b6366b74

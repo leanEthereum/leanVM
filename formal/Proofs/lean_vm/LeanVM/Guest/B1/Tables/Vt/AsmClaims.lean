@@ -18,6 +18,7 @@ public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
 public import LeanVM.Guest.B1.Tables.Vt.SpecPhase
 public import LeanVM.Guest.B1.Tables.Vt.EvalsT
 public import LeanVM.Guest.B1.Tables.Vt.SpecBus
+import LeanVM.Guest.LitRef
 
 /-!
 # The column claims
@@ -206,7 +207,7 @@ theorem vt_asm_claims {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd 
           (·.value)) ∧
       TCtx rd (layoutOf bc lm rows) bus (vtAllClaims bc lm rows pi point pts fp
         forms3 σ) [σ (.n (val% «verify_tables» "zeta")), σ (.n (val% «verify_tables» "chi")), σ (.n (val% «verify_tables» "challenge@2")), σ (.n (val% «verify_tables» "g_bus_mu")), σ (.n (val% «verify_tables» "g_zc_n"))] := by
-  have hNE : vtNEv = 202 := vtNEv_eq
+  have hNE : vtNEv = lit% vtNEv := vtNEv_eq
   obtain ⟨hl1, hl2, -⟩ := vt_sels hμ Lm hrd h hz hmu hml hE hidxc hlm hτ hkb
   have hk1 : σ (.n (val% «verify_tables» "kb[1]")) = gen ^ lm := by simpa using hkb 1 (by norm_num)
   have hk2 : σ (.n (val% «verify_tables» "kappa_g@2")) = gen ^ 19 := by
@@ -245,9 +246,9 @@ theorem vt_asm_claims {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd 
     rw [vtAllClaims, hB, hP, hT]
   rw [hS]
   have hNB : nBusClaims = 5 := rfl
-  have hNC : nColEvals = 202 := rfl
-  have hNP : nPooled = 207 := rfl
-  have hTl : (vtTabClaims rows pts.reverse σ).length = 202 := by simp [vtTabClaims, vtNEv_eq]
+  have hNC : nColEvals = lit% nColEvals := rfl
+  have hNP : nPooled = lit% nPooled := rfl
+  have hTl : (vtTabClaims rows pts.reverse σ).length = lit% nColEvals := by simp [vtTabClaims, vtNEv_eq]
   refine ⟨by simp [vtTabClaims, vtNEv_eq], ?_, ?_, ?_, ?_⟩
   · -- the bus's values in the pool
     rw [hNB, List.append_assoc, List.take_append_of_le_length (by simp)]
@@ -315,7 +316,7 @@ theorem vt_asm_claims {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd 
           · rw [hlm']; rfl
           · rw [h19']; rfl
         · interval_cases j <;> simp at hp <;> subst hp <;> rw [hbp] <;> simp
-      rcases Nat.lt_or_ge j 207 with hj' | hj'
+      rcases Nat.lt_or_ge j lit% nPooled with hj' | hj'
       · rw [List.getElem?_append_left (by simp; omega), List.getElem?_append_right (by simp; omega)]
           at hp
         simp only [List.length_cons, List.length_nil, List.getElem?_map, List.getElem?_range

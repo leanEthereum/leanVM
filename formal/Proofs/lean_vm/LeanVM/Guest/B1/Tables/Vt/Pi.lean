@@ -20,6 +20,7 @@ import LeanVM.Core.Value.Bits
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
+import LeanVM.Guest.LitRef
 
 /-!
 # The table evaluations
@@ -75,7 +76,7 @@ theorem vt_eval {rd : Reader} {σ : Val} (h : VtF rd σ) {k : ℕ} (hk : k < vtN
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at hr
   exact ⟨hl, hp, hr⟩
 
-theorem vtNEv_eq : vtNEv = 202 := rfl
+theorem vtNEv_eq : vtNEv = lit% vtNEv := rfl
 
 theorem length_vtRate (k n : ℕ) : (vtRate k n).length = 2 * n := by simp [vtRate, length_vtCells]
 
@@ -160,7 +161,7 @@ theorem vt_evals {rd : Reader} {σ : Val} (h : VtF rd σ) (hz : PadRunOk σ (vtZ
     · rw [show 4 * (j + 1 + 1) = 4 * (j + 1) + 4 by ring, List.take_add, fs_absorbAll_append, hs,
         show ((vtEvs σ).drop (4 * (j + 1))).take 4 = vtEvChunk σ (j + 1) from rfl,
         vt_four_eq σ hj]
-      exact vt_absorb_four _ (by simp [vt_four_eq σ (show j < vtNPerm by omega)]) _ _ _ _ _
+      exact vt_absorb_full _ (by simp [vt_four_eq σ (show j < vtNPerm by omega)]) (by simp) (by simp) _
 
 end
 end LeanVM.Guest.B1.Tables

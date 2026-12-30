@@ -27,6 +27,7 @@ import LeanVM.Guest.CoreMode.Fn.verify_sub.Calls
 import LeanVM.Guest.B1.Tables.Vt.Pads
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.NormNum
+import LeanVM.Guest.LitRef
 
 namespace LeanVM.Guest.EndExec
 
@@ -56,7 +57,7 @@ theorem vtStC_inst_of (hQ : VtQAll) {r : PRef} (hr : r.Ok) {I : Inst}
     have hcur : σ (.n (val% «verify_tables» "cursor@2")) =
         σ (.n (val% «verify_tables» "stream")) * Protocol.Verifier.gen ^ (p + 6 + 3 * n) := by
       rw [vt_cur5 hH hn34 hgn, e5]; ring
-    have hcE : B1.Tables.nColEvals = 202 := rfl
+    have hcE : B1.Tables.nColEvals = lit% B1.Tables.nColEvals := rfl
     have hcap : (4096 : ℕ) < CoreMode.capE := by rw [CoreMode.capE_eq]; norm_num
     refine ⟨0, 4096, p + 6 + 3 * n + c.off, CoreMode.rep_const (by rw [CoreMode.capE_eq]; norm_num),
       CoreMode.rep_const hcap, Nat.zero_le _, by rw [hcE] at hroom; omega, ?_⟩

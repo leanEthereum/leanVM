@@ -16,6 +16,7 @@ import LeanVM.Guest.B1.Gkr.SpecInv
 import LeanVM.Guest.B1.Tables.VtC.SShared
 import LeanVM.Guest.B1.Tables.Squares
 public import LeanVM.Guest.B1.VerifySub.H.Defs
+import LeanVM.Guest.LitRef
 
 namespace LeanVM.Guest.B1.VerifySub
 
@@ -98,7 +99,7 @@ theorem vs_idxWords : ∀ t < 34, vsIdxWords.getD t 0 = Tables.tbGSquaresBits.ge
 /-- **The own buffers' honest words have the shape the body reads.** -/
 theorem vsOwnShape (hbl : bytecode.length = 2 ^ 23) : VsOwnShape S S.ownW where
   pool := by
-    show S.H.poolW.length = 210
+    show S.H.poolW.length = lit% Tables.nClaims
     have hx5 : S.H.xs5.length = 5 := (S.H_run (S.s4_pend hbl)).1.hx5
     simp only [Tables.VtHonest.poolW, Tables.VtHonest.pcW, List.length_append, List.length_replicate,
       List.length_map, hx5]

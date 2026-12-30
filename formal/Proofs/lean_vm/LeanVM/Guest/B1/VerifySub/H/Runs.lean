@@ -68,14 +68,6 @@ theorem pushTot_eq (lm h0 h1 h2 h3 h4 h5 : ℕ) :
     (List.map_map ..).symm, pushKappas_eq]
   exact pushSum_eq lm 19 h0 h1 h2 h3 h4 h5
 
-/-- **The push side fits the stack**: its total is at most the stack's plus one. -/
-theorem pushTot_le_stack (lm : ℕ) {hs : List ℕ} (hl : hs.length = 6) :
-    pushTot lm hs ≤ Tables.stackTotal (columnKappas lm 19 hs) + 1 := by
-  match hs, hl with
-  | [h0, h1, h2, h3, h4, h5], _ =>
-    rw [pushTot_eq, stackTotal_eq]
-    omega
-
 /-- **The push side is at most half the stack**, but for the bytecode's column and two words. -/
 theorem pushTot_le_half (lm : ℕ) {hs : List ℕ} (hl : hs.length = 6) :
     2 * pushTot lm hs ≤ Tables.stackTotal (columnKappas lm 19 hs) + 2 ^ 19 + 2 := by
@@ -194,10 +186,6 @@ theorem stackTotal_le (hbl : bytecode.length = 2 ^ 23) : Tables.stackTotal S.kap
   exact log2Ceil_le_iff.mp (by
     show log2Ceil (Tables.stackTotal (columnKappas S.logMem 19 (Tables.tableHeightsOf S.rowsN))) ≤ 32
     omega)
-
-theorem pow_le_bound {a b k : ℕ} (hk : 0 < k) (h : k * 2 ^ a ≤ 2 ^ b) : a ≤ b := by
-  have : 2 ^ a ≤ 2 ^ b := le_trans (Nat.le_mul_of_pos_left _ hk) h
-  exact (Nat.pow_le_pow_iff_right (by norm_num)).mp this
 
 /-- **The tables' heights are below `31`, the `KECCAK` table's at most `25`**: each table's columns are
 at least `8` of the stack's `2^32` words at its height, the `KECCAK` table's `99`. -/

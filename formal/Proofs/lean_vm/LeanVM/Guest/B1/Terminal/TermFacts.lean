@@ -16,6 +16,7 @@ public import LeanVM.Guest.B1.Terminal.Template
 public import LeanVM.Guest.B1.Fwd.Eval
 import LeanVM.Guest.B1.Terminal.HoldsOf
 import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.LitRef
 
 /-!
 # `check_opening_terminal`'s body, for completeness
@@ -36,12 +37,12 @@ open LeanVM.Core.Memory LeanVM.Guest.B1.Fwd
 @[expose] public section
 
 /-- The tail before its `ret`. -/
-def termTailPre : List Stmt := (termTailT 1818 1816 1817).dropLast
+def termTailPre : List Stmt := (termTailT (val% «check_opening_terminal» "slot_w") (val% «check_opening_terminal» "claims_sum") (val% «check_opening_terminal» "lam_pow@149")).dropLast
 
 /-- **`check_opening_terminal`'s statements before its `ret`.** -/
 def termPre : List Stmt := termHeadT ⧺ selsT ⧺ termClaims.1 ⧺ termTailPre
 
-theorem termTail_split : termTailT 1818 1816 1817 = termTailPre ⧺ [.ret []] := by
+theorem termTail_split : termTailT (val% «check_opening_terminal» "slot_w") (val% «check_opening_terminal» "claims_sum") (val% «check_opening_terminal» "lam_pow@149") = termTailPre ⧺ [.ret []] := by
   simp only [termTailPre, termTailT]; rfl
 
 theorem termT_split : termT = termPre ⧺ [.ret []] := by
@@ -72,13 +73,13 @@ theorem termPre_body : termPre = (fn% «check_opening_terminal»).body.dropLast 
   rw [term_body', List.dropLast_concat]
 
 /-- The body's facts below, by one kernel evaluation of the core data. -/
-private theorem term_facts : chk 20 termT = some 1828 ∧ storesOf 20 termT = [.load (.n (val% «check_opening_terminal» "s7#0")) (.n (val% «check_opening_terminal» "pi_chain")) 0, .load (.n (val% «check_opening_terminal» "s8#1")) (.n (val% «check_opening_terminal» "pi_chain")) 1] ∧
+private theorem term_facts : chk 20 termT = some lit% (val% «check_opening_terminal» "slot_w" + 10) ∧ storesOf 20 termT = [.load (.n (val% «check_opening_terminal» "s7#0")) (.n (val% «check_opening_terminal» "pi_chain")) 0, .load (.n (val% «check_opening_terminal» "s8#1")) (.n (val% «check_opening_terminal» "pi_chain")) 1] ∧
     termPre.all Stmt.flat = true ∧ termPre.filterMap Main.Stmt.addrS = [] ∧
     termPre.filterMap Main.Stmt.allocSz = [(.n (val% «check_opening_terminal» "zeta_eq_chain"), .inl 35), (.n (val% «check_opening_terminal» "chi_eq_chain"), .inl 35), (.n (val% «check_opening_terminal» "pi_chain"), .inl 35), (.n (val% «check_opening_terminal» "ood_chain"), .inl 33)] := by
   rw [termT_body, termPre_body]
   decide +kernel
 
-theorem term_chk : chk 20 termT = some 1828 := term_facts.1
+theorem term_chk : chk 20 termT = some lit% (val% «check_opening_terminal» "slot_w" + 10) := term_facts.1
 
 theorem term_stores : storesOf 20 termT = [.load (.n (val% «check_opening_terminal» "s7#0")) (.n (val% «check_opening_terminal» "pi_chain")) 0, .load (.n (val% «check_opening_terminal» "s8#1")) (.n (val% «check_opening_terminal» "pi_chain")) 1] := term_facts.2.1
 

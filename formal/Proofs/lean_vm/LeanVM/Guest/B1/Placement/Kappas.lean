@@ -14,6 +14,7 @@ import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Algebra.Order.BigOperators.Group.List
 import Mathlib.Algebra.Order.Group.Nat
+import LeanVM.Guest.LitRef
 
 /-!
 # The committed columns' sizes
@@ -130,11 +131,11 @@ theorem colKappaAdj_eq (c : ℕ) :
     colKappaAdj c = if c = 4 then guestLogBytecode else if c = 5 then qkeccakSlotBits else 0 := by
   by_cases h : c < nCommittedCols
   · exact (colKappa_upto c (by omega)).2
-  · have h106 : nCommittedCols = 106 := rfl
+  · have hcc : nCommittedCols = lit% nCommittedCols := rfl
     have hadj : colKappaAdj c = colKappaAdj nCommittedCols := by
       unfold colKappaAdj; rw [colKappaKey_of_ge (by omega)]
     rw [hadj, (colKappa_upto nCommittedCols (by omega)).2]
-    simp [h106, show c ≠ 4 by omega, show c ≠ 5 by omega]
+    simp [hcc, show c ≠ 4 by omega, show c ≠ 5 by omega]
 
 theorem colKappaSrc_four : colKappaSrc 4 = 0 := by decide +kernel
 

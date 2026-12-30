@@ -10,13 +10,15 @@ module
 public import LeanVM.Guest.B1.VerifySub.C.Calls
 public import LeanVM.Guest.B1.VerifySub.H.Slots
 import LeanVM.Guest.B1.VerifySub.H.Runs
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The slots' frames
 
 `VsSlotVals`: the body's values the slots' frames pass beyond `VsBodyVals`: the public input's digest halves
-(the parameters `0` and `1`), the bus's `β` (`.n 520`), the window table's pointer (`.n 1971`), the rate's
-selector (`.n 114`), the stacked opening's target (`.n 1968`), the root's halves (`.n 331`, `.n 334`), its cursor
+(the parameters `0` and `1`), the bus's `β` (`.n 520`), the window table's pointer (`sumcheck_target~3`), the rate's
+selector (`.n 114`), the stacked opening's target (`target@151`), the root's halves (`.n 331`, `.n 334`), its cursor
 (`.n 585`) and the batching challenge (`.n 1378`). `vs_frame3`, `vs_frame7`, `vs_frame12`, `vs_frame13`: the slots'
 frames match `honQ`'s slots.
 -/
@@ -36,11 +38,11 @@ structure VsSlotVals {bytecode : List K} {iv : Digest256} {c : Child} (S : Child
   pi1 : σ (.n 1) = (digestHalves (Node.statementDigest iv c.statement)).2
   beta : σ (.n 520) = S.wb.2
   rate : σ (.n 114) = Whir.rateSel S.rate
-  target : σ (.n 1968) = S.target
+  target : σ (.n (val% «verify_sub» "target@151")) = S.target
   root0 : σ (.n 331) = (digestHalves S.root).1
   root1 : σ (.n 334) = (digestHalves S.root).2
   osCur : σ (.n 585) = ptr (S.cW bs)
-  tab1979 : σ (.n 1971) = ptr sqE * gen ^ winTabAt
+  tabs : σ (.n (val% «verify_sub» "sumcheck_target~3")) = ptr sqE * gen ^ winTabAt
   lam : σ (.n 1378) = S.lam
   fpw : σ (.n 564) = σ (.n 450) * gen ^ (2 ^ busBits - 2)
 
@@ -136,9 +138,9 @@ theorem vs_frame12 (W : VsSlotVals S bs sqE σ) :
   · show vsOpenNames.getD (logG (σ (.n 341))) 0 = Whir.openName S.μs
     rw [V.spfSel, logG_gen_pow (by omega)]
     exact vs_openName h20 h30
-  · show [σ (.n 114), σ (.n 1969), σ (.n 1968), σ (.n 331), σ (.n 334), σ (.n 337), σ (.n 585), σ (.n 1971),
+  · show [σ (.n 114), σ (.n (val% «verify_sub» "sumcheck_target~1")), σ (.n (val% «verify_sub» "target@151")), σ (.n 331), σ (.n 334), σ (.n 337), σ (.n 585), σ (.n (val% «verify_sub» "sumcheck_target~3")),
       σ (.n 4)] = _
-    rw [W.rate, V.run3, W.target, W.root0, W.root1, V.stack, W.osCur, W.tab1979, V.sqE4]
+    rw [W.rate, V.run3, W.target, W.root0, W.root1, V.stack, W.osCur, W.tabs, V.sqE4]
 
 open Classical in
 theorem vs_frame13 (W : VsSlotVals S bs sqE σ) :
@@ -202,8 +204,8 @@ theorem vs_frame13 (W : VsSlotVals S bs sqE σ) :
   refine frameOk_of rfl ek rfl (decide_eq_true hT).symm (fun _ ↦ ?_) fun _ ↦ V.ret 13 (by norm_num)
     (by rw [hR13.1]; simp [vsRetVarsV])
   show [σ (.n 4), σ (.n 317), σ (.n 527), σ (.n 569), σ (.n 316), σ (.n 567), σ (.n 120), σ (.n 571), σ (.n 131),
-    σ (.n 1378), σ (.n 338), σ (.n 572), σ (.n 849), σ (.n 1973), σ (.n 1974), σ (.n 1975), σ (.n 1976),
-    σ (.n 1972), σ (.n 362), σ (.n 339)] = _
+    σ (.n 1378), σ (.n 338), σ (.n 572), σ (.n 849), σ (.n (val% «verify_sub» "point")), σ (.n (val% «verify_sub» "point1")), σ (.n (val% «verify_sub» "inner_total")), σ (.n (val% «verify_sub» "yr_at_tail")),
+    σ (.n (val% «verify_sub» "sumcheck_target")), σ (.n 362), σ (.n 339)] = _
   rw [V.sqE4, vs_al S V (i := 5) (n := 317) (by norm_num) rfl, vs_al S V (i := 9) (n := 527) (by norm_num) rfl,
     r569, V.depth, r567, r120, V.tau, vs_al S V (i := 4) (n := 131) (by norm_num) rfl, W.lam, r338,
     vs_al S V (i := 11) (n := 572) (by norm_num) rfl, vs_al S V (i := 16) (n := 849) (by norm_num) rfl, r1981,

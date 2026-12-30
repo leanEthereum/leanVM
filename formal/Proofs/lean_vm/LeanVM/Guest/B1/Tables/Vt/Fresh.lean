@@ -56,11 +56,6 @@ theorem vt_absorb_full (s : Fs) (hs : s.pend.length = 4) {l : List E} (h0 : l �
   rw [vt_absorbAll_full hs, absorbAll_short _ _ _ (by simpa using hl)]
   rfl
 
-/-- Absorbing four scalars on a full queue: one permutation, the four waiting. -/
-theorem vt_absorb_four (s : Fs) (hs : s.pend.length = 4) (a b c d : E) (t : ℕ) :
-    s.absorbAll [a, b, c, d] t = ⟨s.perm, [a, b, c, d].map (·, t)⟩ :=
-  vt_absorb_full s hs (by simp) (by simp) t
-
 /-- The padding run, whose zeros `vtZ`, `vtZ + 1` the short messages read. -/
 theorem vt_padRun {rd : Reader} {σ : Val} (h : VtH rd σ) : PadRunOk σ (vtZ - 1) := by
   obtain ⟨_, hp⟩ := h.sliceAt (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1")
