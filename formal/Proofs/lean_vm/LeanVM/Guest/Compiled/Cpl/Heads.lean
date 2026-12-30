@@ -29,15 +29,15 @@ open LeanVM.Compiler LeanVM.Core GuestPiece
 def headCut : ℕ := 300
 
 set_option maxRecDepth 100000 in
-theorem guest_heads_take : headsAll loopsG (guestTraced.take headCut) (guestPlaced.take headCut) = true := by
+theorem guest_heads_take : headsAll (guestTraced.take headCut) (guestPlaced.take headCut) = true := by
   decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem guest_heads_drop : headsAll loopsG (guestTraced.drop headCut) (guestPlaced.drop headCut) = true := by
+theorem guest_heads_drop : headsAll (guestTraced.drop headCut) (guestPlaced.drop headCut) = true := by
   decide +kernel
 
 /-- **The heads of the guest's functions**: their names, frame sizes and closing returns, and no call of `main`. -/
-theorem guest_heads : headsAll loopsG guestTraced guestPlaced = true :=
+theorem guest_heads : headsAll guestTraced guestPlaced = true :=
   headsAll_of_cut guest_heads_take guest_heads_drop
 
 set_option maxRecDepth 100000 in

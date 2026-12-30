@@ -39,7 +39,7 @@ instance : ToExpr KeccakFlags where
     (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``true))
 
 terms_of Core.Seg V Dest Hint Atom Stmt Core.Fn
-terms_of KVal BitsDest RHint LoopCount LHint DerefMode LOp CallSite PStmt PFn Tables
+terms_of KVal BitsDest RHint LoopCount LHint LOp CallSite PStmt PFn Tables
 
 /-- A compiled function: its core function, its values numbered, its returned words, its loop entry, its constant
 parameters and its name; its placed code; and the codes of its values' places. -/
@@ -79,7 +79,7 @@ noncomputable def soundB (o : Out) : Bool :=
 /-- The completeness check, with no table of instructions. -/
 noncomputable def completeB (o : Out) : Bool :=
   tmpsApartB (tfOf o) (pfOf o) &&
-    checkC (givenOf loops #[] tables o.1.1.id (tabOf o) ⟨.leaf 0, .leaf 0⟩) o.1.1 o.2.1
+    checkC (givenOf loops #[] tables o.1.1.id (tabOf o) ⟨.leaf 0, .leaf 0⟩) o.1.1 (tfOf o).rets o.2.1
 
 /-- Every function of the program passes both. -/
 noncomputable def checks (p : List Out × Tables) : Bool :=
