@@ -636,7 +636,7 @@ def execute (prog : LeanIsaProgram) (input : PublicInput) (adv : Advice) :
   if maxCells ≤ adv.mainFrame then throw (0, .outOfMemory)
   let mem : Mem := ⟨#[], #[], #[], #[], max adv.mainFrame 2⟩
   let mem ← ((mem.put 0 input.word0).bind (·.put 1 input.word1)).mapError (0, ·)
-  let s ← loop C maxSteps ⟨mem, Dlog.empty.grow (max (C.ops.size + 2) adv.mainFrame), 0, 0,
+  let s ← loop C maxSteps ⟨mem, Dlog.empty.grow (max C.ops.size adv.mainFrame), 0, 0,
     adv.mainFrame, ∅, 0⟩
   let ⟨κ, img⟩ := s.mem.image
   pure ⟨κ, img, s.steps⟩

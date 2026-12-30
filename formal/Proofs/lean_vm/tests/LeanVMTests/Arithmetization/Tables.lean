@@ -355,7 +355,7 @@ advanced by `g`. `imageOf` is read off a two-row prover data, which is `WellShap
 correct memory read satisfies `MemPull.Guarantees` while a wrong word does not; a three-row
 store and the empty store are shown truncated and not well shaped. The bytecode guarantee is
 decodability alone, program- and data-free: an instruction's entry passes on
-every data, a flag pair that is no store mode and a nonzero spare slot fail at every counter,
+every data, a `DEREF` and an `XOR` entry with a nonzero spare slot fail at every counter,
 and the guarantee is the same proposition on any two data.
 
 The last section exhibits Clean's bus over `K`: `-1 = 1`, so an interaction's direction is its
@@ -1042,35 +1042,21 @@ example : DerefBindings (imageOf tabData).2 derefRow' := by
   · show (imageOf tabData).2.read (1 * addressOfIndex 9) = some (E.ofLimbs (K.ofBits 5) (K.ofBits 6) 0)
     rw [one_mul]; exact read_at 9 #v[K.ofBits 5, K.ofBits 6, 0]
 
-/-- …and fails `DerefSpec` for every successor, and the constraints in every environment. -/
-example (next : Registers K) : ¬ DerefSpec derefRow' next tabData := by
+/-- …and fails `DerefSpec` for every successor… -/
+theorem derefRow'_not_spec (next : Registers K) : ¬ DerefSpec derefRow' next tabData := by
   intro h
   obtain ⟨-, h2, -⟩ := (deref_refines_iff _ _ _).mp h
   rw [show derefRow'.p * derefRow'.o2 = addressOfIndex 8 * 1 from rfl, mul_one,
     read_at 8 #v[g ^ 2 * addressOfIndex 3, 0, 0]] at h2
   exact absurd (Option.some.inj h2) (by decide +kernel)
 
+/-- …so the constraints `main` emits on it fail in every environment over the fixture
+(`soundness`, read back). -/
 example (get : ℕ → K) :
-    ¬ ConstraintsHold.Soundness ⟨get, tabData⟩ ((derefTable.main (const derefRow')).operations 0) := by
-  intro h
-  have hs : DerefSpec derefRow' _ tabData := (derefTable.soundness 0 ⟨get, tabData⟩
-    (const derefRow') derefRow' ProvableType.eval_const trivial h).1
-  obtain ⟨-, h2, -⟩ := (deref_refines_iff _ _ _).mp hs
-  rw [show derefRow'.p * derefRow'.o2 = addressOfIndex 8 * 1 from rfl, mul_one,
-    read_at 8 #v[g ^ 2 * addressOfIndex 3, 0, 0]] at h2
-  exact absurd (Option.some.inj h2) (by decide +kernel)
-
-/-- A `DEREF` tuple with a nonzero spare slot cannot be pulled: it decodes to nothing, at this
-counter or any other and over any data. -/
-example (pc : K) (data : ProverData K) :
-    ¬ BytecodePull.Guarantees ⟨pc, 1, Opcode.deref.busCode, #v[addressOfIndex 7, 1, addressOfIndex
-        9, 1, 0, 0, 0, 0, 0, 0, 0, 0]⟩
-      data := by
-  rintro ⟨ins, hdec⟩
-  have h : decode (#v[Opcode.deref.busCode] ++ #v[addressOfIndex 7, 1, addressOfIndex 9, 1, 0, 0, 0,
-      0, 0, 0, 0, 0]) = none := by
-    decide +kernel
-  exact nomatch h.symm.trans hdec
+    ¬ ConstraintsHold.Soundness ⟨get, tabData⟩ ((derefTable.main (const derefRow')).operations 0) :=
+  fun h ↦ derefRow'_not_spec _
+    (derefTable.soundness 0 ⟨get, tabData⟩ (const derefRow') derefRow' ProvableType.eval_const
+      trivial h).1
 
 /-! ### `JUMP` -/
 

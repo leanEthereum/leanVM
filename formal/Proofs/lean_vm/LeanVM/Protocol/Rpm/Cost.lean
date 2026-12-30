@@ -712,8 +712,7 @@ theorem isTotalQueryBound_romHonestComp (prog : LeanIsaProgram) (input : PublicI
   have h := Rom.isTotalQueryBound_honestComp
     (costLE_leanVmProgram (bytecodeWords prog) (publicInputDigest input)) S fuel
     (σ := leanVmSeed (bytecodeWords prog) (publicInputDigest input))
-  have hc : leanVmCost = 55141 := by decide +kernel
-  rw [hc] at h
+  rw [leanVmCost_eq] at h
   exact h
 
 /-- **The specification's honest prover at an honest witness, then the verifier, make at most

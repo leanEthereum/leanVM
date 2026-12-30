@@ -308,12 +308,8 @@ theorem pub_not_virtual (layout : Verifier.Layout) (publicInput : Digest256) :
     rw [publicInputPhase_eq]
     exact Sound.RetOK.bind_true fun _ ↦ Sound.RetOK.ret fun c hc ↦
       Claims.zipWith_columns _ _ _ id c hc
-  intro c hc hm
-  have hmem := hcols l a h c hc
-  have hv : ∀ v ∈ keccakVirtualColumns, 114 ≤ v := by decide +kernel
-  simp only [memory0, memory1, memory2, List.mem_cons, List.not_mem_nil, or_false] at hmem
-  have := hv _ hm
-  omega
+  have hv : ∀ v ∈ [memory0, memory1, memory2], v ∉ keccakVirtualColumns := by decide +kernel
+  exact fun c hc ↦ hv _ (hcols l a h c hc)
 
 open Classical in
 /-- **The public input, then the Keccak phase**, after at most `207` claims of the table phase,

@@ -844,7 +844,7 @@ fn execute_once(
         program,
         dbg_pc: 0,
         dbg_hint: None,
-        g: GPow::new((program.prog.len() + 2).max(program.main_frame as usize)),
+        g: GPow::new(program.prog.len().max(program.main_frame as usize)),
     };
     m.ensure(n0 - 1);
     // Seed the public input into m[0], m[1] (addresses g^0, g^1, §sec:e2e-pi).
