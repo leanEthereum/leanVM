@@ -78,7 +78,7 @@ def sizeOf (words : ℕ) (instrs : Opcode → ℕ) : ℕ :=
   let height (op : Opcode) : ℕ := 2 ^ Nat.clog 2 (instrs op)
   let keccakHeight : ℕ := 2 ^ max (Nat.clog 2 (instrs .keccak)) 9
   4 * 2 ^ Memory.logMem words + 2 ^ guestProgram.logSize +
-    15 * height .xor + 15 * height .mulNative + 8 * height .setConstant + 15 * height .deref +
+    15 * height .xor + 15 * height .mulNative + 8 * height .setConstant + 13 * height .deref +
     14 * height .jump + 35 * keccakHeight + 2 ^ 6 * keccakHeight
 
 /-- The committed size of a run within the budget at the work `u`. -/

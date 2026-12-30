@@ -18,13 +18,13 @@ import LeanVM.Guest.Data.ValNames.«verify_sub»
 /-!
 # The batching
 
-After `λ`'s squeeze, `vsLamT` walks the `149` claims the opening batches (the `212` claims but the
-`KECCAK` virtual columns', slots `115 .. 177`; `vsKept`): claim `j`'s value is read where
+After `λ`'s squeeze, `vsLamT` walks the `147` claims the opening batches (the `210` claims but the
+`KECCAK` virtual columns', slots `113 .. 175`; `vsKept`): claim `j`'s value is read where
 `verify_tables` left it (`vsClaimAt`: `claim_pool` for the bus's and the public input's,
-`col_eval_words` for the tables'), and the target accumulates `λ^(i+1)·value`; then `λ^150` times
+`col_eval_words` for the tables'), and the target accumulates `λ^(i+1)·value`; then `λ^148` times
 the out-of-domain value. `vsLamT_holds`: from the state `S` whose cells `8 .. 12` are at `839`, `λ`
 is the squeeze of `S`, its permutation's run is a run of the state after it, and the target is
-`dot (powers λ 151)` of the ring switch's target, the kept claims' values and the out-of-domain
+`dot (powers λ 149)` of the ring switch's target, the kept claims' values and the out-of-domain
 value.
 -/
 
@@ -75,15 +75,15 @@ theorem lam_dot_range (lam : E) (W : ℕ → E) : ∀ (k j : ℕ),
 /-! ## The claims' values -/
 
 /-- **Claim `j`'s value where `vsClaimAt` reads it.** -/
-theorem claim_load {sc : List ColumnClaim} (hcl : sc.length = 212)
+theorem claim_load {sc : List ColumnClaim} (hcl : sc.length = 210)
     (hpool : ReadsAt rd (σ (.n (val% «verify_sub» "claim_pool"))) ((sc.take 5).map (·.value)))
-    (hcew : ReadsAt rd (σ (.n (val% «verify_sub» "col_eval_words"))) (((sc.drop 5).take 204).map (·.value)))
-    (hpi : ReadsAt rd (σ (.n (val% «verify_sub» "claim_pool")) * gen ^ 209) ((sc.drop 209).map (·.value))) :
-    ∀ j < 212, LoadHolds rd (σ (.n (vsClaimAt j).1)) (vsClaimAt j).2
+    (hcew : ReadsAt rd (σ (.n (val% «verify_sub» "col_eval_words"))) (((sc.drop 5).take 202).map (·.value)))
+    (hpi : ReadsAt rd (σ (.n (val% «verify_sub» "claim_pool")) * gen ^ 207) ((sc.drop 207).map (·.value))) :
+    ∀ j < 210, LoadHolds rd (σ (.n (vsClaimAt j).1)) (vsClaimAt j).2
       ((sc.map (·.value)).getD j 0) := by
   intro j hj
   rw [List.getD_eq_getElem _ _ (by simp [hcl]; omega), List.getElem_map]
-  have e : vsClaimAt j = if 5 ≤ j ∧ j < 209 then (570, j - 5) else (6, j) := rfl
+  have e : vsClaimAt j = if 5 ≤ j ∧ j < 207 then (570, j - 5) else (6, j) := rfl
   rw [e]
   split_ifs with h
   · have := hcew (j - 5) (by simp [hcl]; omega)
@@ -94,27 +94,27 @@ theorem claim_load {sc : List ColumnClaim} (hcl : sc.length = 212)
     · have := hpool j (by simp [hcl]; omega)
       simp only [List.getElem_map, List.getElem_take] at this
       exact this
-    · have := hpi (j - 209) (by simp [hcl]; omega)
+    · have := hpi (j - 207) (by simp [hcl]; omega)
       rw [loadHolds_mul_gen_pow] at this
       simp only [List.getElem_map, List.getElem_drop,
-        Nat.add_sub_of_le (show 209 ≤ j by omega)] at this
+        Nat.add_sub_of_le (show 207 ≤ j by omega)] at this
       exact this
 
 /-! ## The target -/
 
 theorem vsVirtN_eq : vsVirtN = 63 := by decide +kernel
 
-theorem vsBatched_eq : vsBatched = 149 := by
+theorem vsBatched_eq : vsBatched = 147 := by
   rw [vsBatched, vsVirtN_eq]; decide
 
-theorem vsKept_eq (i : ℕ) : vsKept i = if i < 115 then i else i + 63 := by
+theorem vsKept_eq (i : ℕ) : vsKept i = if i < 113 then i else i + 63 := by
   rw [vsKept, vsVirtN_eq]
 
 /-- The batching's steps from claim `j`. -/
 theorem lam_chain {lam : E} {W : ℕ → E}
-    (hW : ∀ i < 149, LoadHolds rd (σ (.n (vsClaimAt (vsKept i)).1)) (vsClaimAt (vsKept i)).2 (W i))
+    (hW : ∀ i < 147, LoadHolds rd (σ (.n (vsClaimAt (vsKept i)).1)) (vsClaimAt (vsKept i)).2 (W i))
     (hl : σ (.n (val% «verify_sub» "challenge@22")) = lam) :
-    ∀ (k j : ℕ) {nx : Prop} {T : E}, j + k ≤ 149 → σ (.n (vsTg j)) = T →
+    ∀ (k j : ℕ) {nx : Prop} {T : E}, j + k ≤ 147 → σ (.n (vsTg j)) = T →
       σ (.n (vsPw j)) = lam ^ (j + 1) →
       Stmt.HoldsList C rd σ ((List.range' j k).flatMap vsLamStep) nx kret →
       σ (.n (vsTg (j + k))) = T + ((List.range' j k).map fun i ↦ lam ^ (i + 1) * W i).sum ∧
@@ -140,18 +140,18 @@ theorem lam_chain {lam : E} {W : ℕ → E}
 set_option linter.constructorNameAsVariable false in
 /-- **The batching challenge and the target**: `λ` the squeeze of the state `S` whose cells
 `8 .. 12` are at `839`, its permutation's run a run of the state after it, and the target
-`dot (powers λ 151)` of the ring switch's target, the claims kept (not a `KECCAK` virtual
+`dot (powers λ 149)` of the ring switch's target, the claims kept (not a `KECCAK` virtual
 column's) and the out-of-domain value `v` (`365`). -/
 theorem vsLamT_holds (hz : PadRunOk σ 7) {S : KeccakState} (hc : (vRun 839 5).map σ = capOf S)
-    {sc : List ColumnClaim} (hcl : sc.length = 212)
+    {sc : List ColumnClaim} (hcl : sc.length = 210)
     (hpool : ReadsAt rd (σ (.n (val% «verify_sub» "claim_pool"))) ((sc.take 5).map (·.value)))
-    (hcew : ReadsAt rd (σ (.n (val% «verify_sub» "col_eval_words"))) (((sc.drop 5).take 204).map (·.value)))
-    (hpi : ReadsAt rd (σ (.n (val% «verify_sub» "claim_pool")) * gen ^ 209) ((sc.drop 209).map (·.value)))
+    (hcew : ReadsAt rd (σ (.n (val% «verify_sub» "col_eval_words"))) (((sc.drop 5).take 202).map (·.value)))
+    (hpi : ReadsAt rd (σ (.n (val% «verify_sub» "claim_pool")) * gen ^ 207) ((sc.drop 207).map (·.value)))
     {v : E} (hv : σ (.n (val% «verify_sub» "x@11")) = v)
     (h : Stmt.HoldsList C rd σ vsLamT next kret) :
     σ (.n (val% «verify_sub» "challenge@22")) = (⟨S, []⟩ : Fs).squeeze.1 ∧ RunOf σ (vRun 1363 13) (⟨S, []⟩ : Fs).squeeze.2.state ∧
-      σ (.n (val% «verify_sub» "target@151")) = dot (powers (σ (.n (val% «verify_sub» "challenge@22"))) 151)
-        (σ (.n (val% «verify_sub» "target@1")) :: ((sc.take 115 ++ sc.drop 178).map (·.value) ++ [v])) ∧ next := by
+      σ (.n (val% «verify_sub» "target@151")) = dot (powers (σ (.n (val% «verify_sub» "challenge@22"))) 149)
+        (σ (.n (val% «verify_sub» "target@1")) :: ((sc.take 113 ++ sc.drop 176).map (·.value) ++ [v])) ∧ next := by
   rw [vsLamT, holdsList_append, holdsList_append, holds_cons1] at h
   obtain ⟨hp, h⟩ := Tables.permHolds_of (by simp [vsZeroRate, rateIns]) h
   obtain ⟨hch, h⟩ := (holds_challengeT _ _ _ _ _).1 h
@@ -160,37 +160,37 @@ theorem vsLamT_holds (hz : PadRunOk σ 7) {S : KeccakState} (hc : (vRun 839 5).m
   have hsq : σ (.n (val% «verify_sub» "challenge@22")) = (⟨S, []⟩ : Fs).squeeze.1 := Tables.runOf_challenge htk hch
   set lam := σ (.n (val% «verify_sub» "challenge@22")) with hlam
   set W : ℕ → E := fun i ↦ (sc.map (·.value)).getD (vsKept i) 0 with hWdef
-  have hW : ∀ i < 149, LoadHolds rd (σ (.n (vsClaimAt (vsKept i)).1)) (vsClaimAt (vsKept i)).2
+  have hW : ∀ i < 147, LoadHolds rd (σ (.n (vsClaimAt (vsKept i)).1)) (vsClaimAt (vsKept i)).2
       (W i) := fun i hi ↦
     claim_load hcl hpool hcew hpi (vsKept i) (by rw [vsKept_eq]; split <;> omega)
   rw [vsBatched_eq, List.range_eq_range'] at h
-  obtain ⟨e1, e2, h⟩ := lam_chain hW rfl 149 0 (T := σ (.n (val% «verify_sub» "target@1"))) (by omega) rfl
+  obtain ⟨e1, e2, h⟩ := lam_chain hW rfl 147 0 (T := σ (.n (val% «verify_sub» "target@1"))) (by omega) rfl
     (by simp [vsPw]) h
-  rw [show vsTg (0 + 149) = 1973 from rfl] at e1
-  rw [show vsPw (0 + 149) = 1974 from rfl] at e2
+  rw [show vsTg (0 + 147) = 1965 from rfl] at e1
+  rw [show vsPw (0 + 147) = 1966 from rfl] at e2
   obtain ⟨m1975, a1976, hn⟩ := h
   simp only [Atom.Holds] at m1975 a1976
   refine ⟨hsq, htk, ?_, hn⟩
   -- the kept claims' values
-  have hV : (sc.take 115 ++ sc.drop 178).map (·.value) = (List.range' 0 149).map W := by
+  have hV : (sc.take 113 ++ sc.drop 176).map (·.value) = (List.range' 0 147).map W := by
     apply List.ext_getElem (by simp [hcl])
     intro i h1 h2
     simp only [List.length_range', List.length_map] at h2
     simp only [List.getElem_map, List.getElem_range', W, vsKept_eq, zero_add, Nat.one_mul]
     rw [List.getD_eq_getElem _ _ (by simp [hcl]; split <;> omega), List.getElem_map]
-    by_cases hi : i < 115
+    by_cases hi : i < 113
     · simp only [hi, ↓reduceIte]
       rw [List.getElem_append_left (by simp [hcl]; omega), List.getElem_take]
     · simp only [hi, ↓reduceIte]
       rw [List.getElem_append_right (by simp [hcl]; omega), List.getElem_drop]
-      simp only [List.length_take, hcl, show min 115 212 = 115 from rfl,
-        show 178 + (i - 115) = i + 63 by omega]
+      simp only [List.length_take, hcl, show min 113 210 = 113 from rfl,
+        show 176 + (i - 113) = i + 63 by omega]
   -- the powers
-  have hp : powers lam 151 =
-      1 :: (powersFrom (lam ^ (0 + 1)) lam 149 ++ powersFrom (lam ^ (0 + 1) * lam ^ 149) lam 1) := by
-    rw [← lam_powersFrom_add, powers, show (151 : ℕ) = 150 + 1 from rfl, powersFrom, one_mul,
+  have hp : powers lam 149 =
+      1 :: (powersFrom (lam ^ (0 + 1)) lam 147 ++ powersFrom (lam ^ (0 + 1) * lam ^ 147) lam 1) := by
+    rw [← lam_powersFrom_add, powers, show (149 : ℕ) = 148 + 1 from rfl, powersFrom, one_mul,
       zero_add, pow_one]
-  have hlen : (powersFrom (lam ^ (0 + 1)) lam 149).length = ((List.range' 0 149).map W).length := by
+  have hlen : (powersFrom (lam ^ (0 + 1)) lam 147).length = ((List.range' 0 147).map W).length := by
     rw [List.length_map, List.length_range', lam_powersFrom_length]
   rw [hV, hp, lam_dot_cons, lam_dot_append hlen, lam_dot_range]
   simp only [powersFrom, dot, List.zipWith_cons_cons, List.zipWith_nil_right, List.foldl_cons,

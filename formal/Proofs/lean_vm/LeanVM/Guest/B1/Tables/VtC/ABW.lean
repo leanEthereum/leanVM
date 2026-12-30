@@ -302,13 +302,7 @@ theorem vtAB_tail (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   have hc := vt_cap_capOf hF (stateAt_of_readsAt (vtAB_spRun h hs hn hS₀ M)).ptrOf
   have hst := vtAB_stTop hs hn h hS₀ M
   have hK : VtHS vtLastAt vtPiHi rd σh := VtHS.of_vsh (vt_blockR hl vtLastAt (vtPiHi - vtLastAt)
-    [.atom (.keccak ([.n (val% «verify_tables» "rate[0]@53"), .n (val% «verify_tables» "rate[1]@53"),
-    .n (val% «verify_tables» "rate[2]@53"), .n (val% «verify_tables» "rate[3]@53"),
-    .n (val% «verify_tables» "rate[4]@52"), .n (val% «verify_tables» "rate[5]@52"),
-    .n (val% «verify_tables» "rate[6]@52"), .n (val% «verify_tables» "rate[7]@52"),
-    .n (val% «verify_tables» "nxt[8]@52"), .n (val% «verify_tables» "nxt[9]@52"),
-      .n (val% «verify_tables» "nxt[10]@52"), .n (val% «verify_tables» "nxt[11]@52"),
-          .n (val% «verify_tables» "nxt[12]@52")] ++ zeroSlots vtZ) (vRun vtLastOut 13) fsFlags)]
+    [vtLastT]
               (by decide +kernel) fun s hs _ ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
     subst hs

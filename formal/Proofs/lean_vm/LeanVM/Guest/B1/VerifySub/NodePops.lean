@@ -67,7 +67,7 @@ theorem cp_pops (hv : (Memory.Tree.node fn_idx% «certify_placement» σ bufs ki
   have h0 := Memory.Tree.retKids hv find_cp
   rw [← List.drop_zero (l := Fn.body _)] at h0
   obtain ⟨k1, h0, -⟩ := h0.dropMute noWitS_mute (segOk_parts h1)
-  obtain ⟨k2, p2, h0, e, -⟩ := h0.dropAtom (a := 138) (stmtAt_sound h2)
+  obtain ⟨k2, p2, h0, e, -⟩ := h0.dropAtom (a := pos% «certify_placement» "group_order" + 1) (stmtAt_sound h2)
   rw [e, h0.endMute noWitS_mute (Arm.noWitBlockG_mute h3)]
   rfl
 

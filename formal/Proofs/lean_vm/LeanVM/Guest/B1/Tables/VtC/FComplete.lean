@@ -155,12 +155,6 @@ theorem vtF_airVals (hl : args.length = 16) {τs : ℕ → ℕ}
 
 /-! ## An evaluation's statements -/
 
-/-- Evaluation `k`'s `fs_pack` statements are the body's. -/
-theorem vtF_packMem {k : ℕ} (hk : k < vtNEv) :
-    ∀ s ∈ fsPackT (.n (vtEvB k)) (vtEvB k + 1) dsObserve, s ∈ vtPre := fun s hs ↦
-  vt_mem_slice (vtPre_drop _ ▸ vtEval_check k hk) (by
-    rw [← vtEvB_eq]; simp only [vtEvalT, fsNextT]; simp [hs])
-
 /-- **Evaluation `k`'s read and its top limb's check hold.** -/
 theorem vtF_ev (hl : args.length = 16) {evs : List E}
     (hcur : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "cursor@2"))) evs) (hevl : vtNEv ≤ evs.length) {k : ℕ}
@@ -194,19 +188,11 @@ theorem vtF_z (hl : args.length = 16) :
 theorem vtF_rateTop (hl : args.length = 16) {j : ℕ} (hj : j < vtNPerm) :
     ∀ v ∈ rateIns 4 (vtRate (4 * j) 4) vtZ, (vtσ rd w args v).limb 2 = 0 := by
   intro v hv
-  simp only [rateIns, vtRate, vtCells] at hv
-  have hv' := List.mem_of_mem_take hv
-  simp only [List.mem_flatMap, List.mem_map, List.mem_range, List.mem_cons, List.not_mem_nil,
-    or_false] at hv'
-  obtain ⟨b, ⟨i, hi, rfl⟩, hb⟩ := hv'
-  have hk : 4 * j + i < vtNEv := by
+  simp only [rateIns] at hv
+  have hk : 4 * j + 4 ≤ vtNEv := by
     have : 4 * vtNPerm ≤ vtNEv := by decide
     omega
-  have h := vtc_packTopM (rd := rd) (wo := w) hl (x := .n (vtEvB (4 * j + i))) (b := vtEvB (4 * j + i) + 1)
-    (t := dsObserve) (by simp) (vtF_packMem hk)
-  rcases hb with rfl | rfl
-  · exact h.1
-  · exact h.2
+  exact vtc_rateTop hl hk v (List.mem_of_mem_take hv)
 
 theorem vtF_spNoStore : noStoreB vtSp = true := by decide +kernel
 

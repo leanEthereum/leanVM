@@ -151,7 +151,9 @@ noncomputable def cpShapeOk : Bool :=
   let l := (fn% «certify_placement»).body
   let j := idx% «certify_placement»
   let G := Arm.nwBits (Data.calleesJ j)
-  segOk j G l 0 138 && stmtAt l 138 (.atom cpOrdA) && Arm.noWitBlockG j G (l.drop 139)
+  segOk j G l 0 (pos% «certify_placement» "group_order" + 1) &&
+    stmtAt l (pos% «certify_placement» "group_order" + 1) (.atom cpOrdA) &&
+    Arm.noWitBlockG j G (l.drop (pos% «certify_placement» "group_order" + 2))
 
 theorem cpShape_ok : cpShapeOk = true := by decide +kernel
 

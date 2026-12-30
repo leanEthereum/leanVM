@@ -67,7 +67,7 @@ theorem vsWo_ret {rd : Reader} {args : List E} (hl : args.length = 6) (kw : ℕ 
 /-- A frame run's oracle word is the pointer to the run. -/
 theorem vsWo_runs (kw : ℕ → E) (bs : List ℕ) (ra : ℕ × ℕ × ℕ) (outs : List (List E × Main.Layout)) :
     vsWo kw bs ra outs 363 = ptr ra.1 ∧ vsWo kw bs ra outs 521 = ptr ra.2.1 ∧
-      vsWo kw bs ra outs 1977 = ptr ra.2.2 := by
+      vsWo kw bs ra outs 1969 = ptr ra.2.2 := by
   obtain ⟨h1, h2, h3, -, -, -⟩ := vsWo_frames
   refine ⟨?_, ?_, ?_⟩
   · rw [vsWo, ite_eq_right_of_eq_false _ _ (eq_false h1), ite_eq_left_of_eq_true _ _ (eq_true rfl)]
@@ -96,7 +96,7 @@ theorem vs_prod_gen (l : List ℕ) : (l.map (gen ^ ·)).prod = gen ^ l.sum := by
 
 /-- The claims the target batches sit in `claim_pool` or among the tables' evaluations. -/
 theorem vsKept_at : ∀ i < vsBatched,
-    ((vsClaimAt (vsKept i)).1 = 6 ∧ (vsClaimAt (vsKept i)).2 < 212) ∨
+    ((vsClaimAt (vsKept i)).1 = 6 ∧ (vsClaimAt (vsKept i)).2 < 210) ∨
       ((vsClaimAt (vsKept i)).1 = 570 ∧ (vsClaimAt (vsKept i)).2 < Tables.nColEvals) := by
   decide +kernel
 
@@ -139,7 +139,7 @@ structure VsSigFacts {bytecode : List K} {iv : Digest256} {c : Child} (S : Child
 /-- **The own buffers' words the valuation reads**, in `vsAllocVars`' order. -/
 structure VsOwnShape {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
     (own : List (List E)) : Prop where
-  pool : (own.getD 0 []).length = 212
+  pool : (own.getD 0 []).length = 210
   stream : own.getD 1 [] = vsStreamW (Coverage.childStream bytecode iv c)
   rows : own.getD 2 [] = S.rowsN.map eOfNat
   dims : own.getD 3 [] = vsDimsW S.logMem S.hs
@@ -515,7 +515,7 @@ theorem vs_bodyVals : VsBodyVals S bs sqE outs (vsσ rd (vsWo kw bs ra outs) arg
       rw [(vs_callsV hl).2.2.2.2, ← vs_w (rd := rd) (w := vsWo kw bs ra outs) (args := args) hl
           (show 570 ∈ vsWVars by decide),
         wr (j := 7) (k := 5) (n := 570) (by norm_num) (by decide) rfl, hvt5, ChildSegs.cL, ptr_add,
-        show guest_const% KECCAK_OUT_POOL - Tables.nBusClaims = 110 by decide] }
+        show guest_const% KECCAK_OUT_POOL - Tables.nBusClaims = 108 by decide] }
 
 end
 
