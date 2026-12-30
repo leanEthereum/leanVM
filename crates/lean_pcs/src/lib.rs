@@ -3,7 +3,9 @@
 //! is not zero knowledge: an opening proof reveals linear functions of the words.
 //!
 //! It follows [leanPCS](https://github.com/leanEthereum/leanPCS) at commit
-//! `67e63be30398cc1df4e22c23dea1b7b01f6a5ade`, with the same bytes of a claim, an opening proof and a statement.
+//! `67e63be30398cc1df4e22c23dea1b7b01f6a5ade`, except that a leaf of the commitment's tree lists its lanes from lane 0,
+//! where that commit lists them from the last. The formats of a claim, an opening proof and a statement are that
+//! commit's, but the same words have another root, so neither verifies the other's opening proofs.
 
 #![forbid(unsafe_code)]
 

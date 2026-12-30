@@ -15,31 +15,31 @@ const MESSAGE: Message = [0x33; 40];
 /// `lean_pcs`'s own tests pin leanPCS's bytes.
 const VECTORS: [(&str, &str, usize, u64); 2] = [
     (
-        "8ef755bb2e6a02a3dc65013b7588359d188752d2a3544619ebf65a0e3b8a3134\
-         f2b4bfa4b44751d4",
+        "ecdcd3480e10308e55fc236bb1ee062c154da7b7f67ec513844035b7c5c6be2e\
+         2d8222a36a22789b",
         "0019894023964876000d628cda7e47f100802d6ed580eaaa",
-        258_008,
-        0xa08e_a080_9ae4_e644,
+        252_576,
+        0x81ab_0741_3cf7_7a85,
     ),
     (
-        "a7aa20bb59d24b4c116f2cb42c6233d2bf91ac0ce49932b8a7f929c15ab424ac\
-         974465764aa57116",
+        "74238ad694a475af5b9872d97779b565501bdf69e2c944518bd894e4a6600056\
+         eb276416714ce495",
         "02d532bf6ba0c98e015825711195464303a11f9f6b027d42",
-        261_656,
-        0x10ad_169b_ee61_4e92,
+        257_424,
+        0xd115_5e34_3d52_302a,
     ),
 ];
 
 /// The statements of `[c1, c2]`, `[c2, c1]`, `[c1]`, `[c2]` and `[c1, c1]`. Every binding's tests pin
 /// them, but `[c2]` in some.
 const S12: &str =
-    "056fcd4fc44ce0233a5e9a27b842f07e651a8db13ae6ed79af52acc58fc83e9fb9a74abf071f1847";
+    "dfaa7275922e5c1652ba7ec791b13e6a8491e09177a1189f4767c3b91e762df777e1d9477df048f0";
 const S21: &str =
-    "efec83ddfc651cd0475f473edcbd5c2bd400a15e85fdb6ae0b36b6da4afd4c8364916c9ac6a65885";
-const S1: &str = "51478302ad654ef225cb10be344f1f0d46497ab69afa8f3eade69013dec65fed512dc80f616253e3";
-const S2: &str = "4ccc4ccf860cdd72a91184aa56d92899e33aa8fcaf19d6ca7b2c161d7c6a7575c41b69fefa3e67d3";
+    "0113167a288664e2031ddee260645ff5e02a926c592a7e5f04ebb47a1a0056eb0fb6ebd657e347b4";
+const S1: &str = "0a60b6c51e6d179fb09bc5cd74df9ef77c58c65cf12457ea925a98a03c1319766c55a49610facd3d";
+const S2: &str = "048fa3caaf0b097070e60fb339669ce850db70d2b16ee68395793770fc626e22abdcfa1167f71c45";
 const S11: &str =
-    "2865f40cefe136d8b68a04517817e64bb2d2bf9cac1d1d4e2a1dbf96a349a46d48f65217947f11c4";
+    "02128962c53fcd755d0279186abd4addd9c7e3874abdaa2355aa8580a2bdd5a82e7d41f3461db520";
 
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().fold(String::new(), |mut hex, byte| {
@@ -300,12 +300,12 @@ fn aggregates_opening_proofs_alone_with_signatures_and_recursively() {
     let key = xmss::SecretKey::pruned([8; 32], 3).unwrap();
     let signed = (key.public_key(), MESSAGE, key.sign(&MESSAGE, 0).unwrap());
     let mixed = aggregate(&[&leaf], &[signed], &[], &[(c1, o1)]).unwrap();
-    assert!(s12 < s1);
-    assert_eq!(mixed.leanpcs_statements(), [s12, s1]);
+    assert!(s1 < s12);
+    assert_eq!(mixed.leanpcs_statements(), [s1, s12]);
     assert_eq!(mixed.xmss_claims(), [(key.public_key(), MESSAGE)]);
     let received =
-        Aggregate::from_bytes(&mixed.to_bytes(), &mixed.xmss_claims(), &[], &[s1, s12]).unwrap();
-    assert_eq!(received.leanpcs_statements(), [s12, s1]);
+        Aggregate::from_bytes(&mixed.to_bytes(), &mixed.xmss_claims(), &[], &[s12, s1]).unwrap();
+    assert_eq!(received.leanpcs_statements(), [s1, s12]);
 
     // Only one statement kept, and no signature claim.
     let kept = aggregate_only(&[&mixed], &[], &[], &[], &[], &[], &[s1, s1]).unwrap();

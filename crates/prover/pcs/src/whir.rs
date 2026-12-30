@@ -78,7 +78,7 @@ pub struct Commitment {
 pub struct ProverData<const N: usize = OUT_LEN, H = Keccak256> {
     ntt: AdditiveNttF64,
     codeword: Codeword,
-    /// Words per codeword row: the committed lanes, with zero lanes in front up to the vector width.
+    /// Words per codeword row: the committed lanes, then zero lanes up to the vector width.
     row_words: usize,
     pub(crate) merkle_tree: merkle::CutTree<N>,
     hash: PhantomData<fn() -> H>,
@@ -109,21 +109,14 @@ pub fn set_low_memory(on: bool) {
 
 /// Commit to the `F64` message of a `2^log_n`-word witness: the message is its
 /// leading `n_lanes` lane blocks of `2^(log_n - INITIAL_FOLDING_FACTOR)` words each, one
-/// RS codeword per lane, Merkle-committed one leaf per codeword position, the
-/// leaf being that position across all `2^INITIAL_FOLDING_FACTOR` lanes.
+/// RS codeword per lane, Merkle-committed one leaf per codeword position. A leaf is the
+/// `n_lanes` words of its position, lane 0 first, lane `t` encoding message block `t`.
 ///
-/// `n_lanes` is read off the message length, and `n_lanes < 2^INITIAL_FOLDING_FACTOR` is
-/// the padding-free case: the stacked witness's zero tail is whole lanes, so those
-/// lanes are never encoded. Their codeword is zero (the encoding is linear), so the
-/// leaf image is the one a full-width commitment would have hashed, with those
-/// zeros LEADING it: lane `t` of the codeword is message block `n_lanes-1-t`, which
-/// puts them at the front of the image where their whole chunks are one sponge
-/// state every leaf shares. Only the image's tail, the committed lanes, rides
-/// the proof.
+/// `n_lanes` is read off the message length. The witness is zero past the message, and the
+/// lanes there, up to `2^INITIAL_FOLDING_FACTOR`, are neither encoded, hashed nor sent.
 ///
-/// The encoded row is padded to a whole AVX-512 vector of lanes with zero lanes
-/// in front, so the NTT has no masked tail. The padding is the image's zeros and
-/// never rides the proof.
+/// The encoded row ends with zero lanes up to a whole AVX-512 vector, so the NTT has no
+/// masked tail. They are not part of the leaf.
 pub fn commit(message: &[F64], log_n: usize, log_inv_rate: usize) -> (Commitment, ProverData) {
     let oracle = commit_oracle(message, log_n, log_inv_rate);
     (Commitment { root: oracle.root() }, oracle)
@@ -164,10 +157,10 @@ fn commit_keeping<const N: usize, H: TreeHash<N>>(
     );
     let k_code = log_rows + log_inv_rate;
     let n_positions = 1usize << k_code;
-    let row_words = n_lanes.next_multiple_of(8).min(1usize << INITIAL_FOLDING_FACTOR);
+    let row_words = n_lanes.next_multiple_of(8);
 
     // Leaves are hashed as the encode finishes each block of rows.
-    let tree = merkle::MerkleBuilder::<N, H>::new(n_positions, row_words, n_lanes, 1usize << INITIAL_FOLDING_FACTOR);
+    let tree = merkle::MerkleBuilder::<N, H>::new(n_positions, row_words, n_lanes);
     let ntt = AdditiveNttF64::standard(k_code);
     let codeword =
         tracing::info_span!("NTT", kind = "base encode", log_domain = k_code, lanes = row_words).in_scope(|| {
@@ -224,7 +217,7 @@ impl<const N: usize> LigeroWitness<N> {
                 .iter()
                 .map(|w| F192::new(w[0].0, w[1].0, w[2].0))
         }));
-        let opening = self.tree.open::<H>(queries, row_words, row_words, &group_rows, row);
+        let opening = self.tree.open::<H>(queries, &group_rows, row);
         (rows, opening)
     }
 
@@ -253,7 +246,7 @@ pub(crate) fn ligero_commit_ext<const N: usize, H: TreeHash<N>>(
 
     // One leaf per row, its F192s as K words: hashed as the encode finishes each block.
     let row_words = 3 * num_interleaved;
-    let builder = merkle::MerkleBuilder::<N, H>::new(block_len, row_words, row_words, row_words);
+    let builder = merkle::MerkleBuilder::<N, H>::new(block_len, row_words, row_words);
     let codeword = tracing::info_span!(
         "NTT",
         kind = "extension encode",
@@ -695,7 +688,7 @@ pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N
         "at most 2^initial_k lanes"
     );
     assert_eq!(prover_data.codeword.plan().words(), block_len_0 * prover_data.row_words);
-    assert!((n_lanes..=num_interleaved_0).contains(&prover_data.row_words));
+    assert_eq!(prover_data.row_words, n_lanes.next_multiple_of(8));
 
     // Nothing is absorbed on entry. The commitment was bound by the `add_root` that
     // transmitted it, and the target is `sum_i lambda^i * claim_i` over claim values bound by their
@@ -800,15 +793,14 @@ pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N
                 let row_words = prover_data.row_words;
                 let group = l0_tree.group_positions(&queries);
                 let group_rows = prover_data.ntt.rows(&prover_data.codeword, &stack, &group);
-                let image = |q| &fetched_row(&group, &group_rows, row_words, q)[row_words - n_lanes..];
-                // Lane `t` of the codeword is stack block `n_lanes-1-t`: reversing the image puts block `b` at index
-                // `b`, and the absent lanes' zeros at the end.
+                let row = |q| fetched_row(&group, &group_rows, row_words, q);
+                // The lanes the commitment leaves out are zero.
                 let mut rows = Vec::with_capacity(queries.len() * num_interleaved_0);
                 for &q in &queries {
                     let zeros = std::iter::repeat_n(F192::ZERO, num_interleaved_0 - n_lanes);
-                    rows.extend(image(q).iter().rev().map(|&k| F192::from(k)).chain(zeros));
+                    rows.extend(row(q)[..n_lanes].iter().map(|&k| F192::from(k)).chain(zeros));
                 }
-                ps.add_merkle_opening(l0_tree.open::<H>(&queries, row_words, num_interleaved_0, &group_rows, image));
+                ps.add_merkle_opening(l0_tree.open::<H>(&queries, &group_rows, row));
                 // Nothing reads the L0 codeword, its stack or its tree again.
                 drop((prover_data, std::mem::take(&mut stack)));
                 rows
@@ -878,13 +870,11 @@ pub(crate) mod tests {
         ));
     }
 
-    /// Committing only the lanes that carry data must be indistinguishable from
-    /// committing the whole `2^log_n` witness with an explicit zero tail: same
-    /// root and the same transcript. Only the level-0 rows differ, by those
-    /// lanes. The prover's own checks run on the way: every
-    /// query value is the folded lane's, and every level keeps the running claim.
+    /// A commitment of one lane, of a few and of all of them opens to claims that reach past its lanes. The prover's
+    /// own checks run on the way: every query's folded row is the folded polynomial's value there, and every level
+    /// keeps the running claim.
     #[test]
-    fn truncated_lanes_match_an_explicit_zero_tail() {
+    fn a_commitment_of_the_data_lanes_opens() {
         for (log_n, lanes) in [(16usize, &[1usize, 5, 64][..]), (18, &[5, 64][..])] {
             let pc = verifier::derive_config(log_n, MIN_LOG_INV_RATE).unwrap();
             let lane_block = 1usize << (log_n - pc.folds[0]);
@@ -915,13 +905,10 @@ pub(crate) mod tests {
                     claims: Vec::new(),
                 };
 
-                let prove = |msg: &[F64]| {
-                    let (cm, pd) = commit(msg, log_n, pc.log_inv_rates[0]);
-                    let mut ps = fiat_shamir_prover::ProverState::from_label(b"whir-test");
-                    open_batch_mixed_whir_stacked(&mut ps, msg.to_vec(), pd, &pc, &claims, &ring).unwrap();
-                    (cm.root, ps.sample())
-                };
-                assert_eq!(prove(&witness[..used]), prove(&witness), "n_lanes = {n_lanes}");
+                let message = &witness[..used];
+                let (_, pd) = commit(message, log_n, pc.log_inv_rates[0]);
+                let mut ps = fiat_shamir_prover::ProverState::from_label(b"whir-test");
+                open_batch_mixed_whir_stacked(&mut ps, message.to_vec(), pd, &pc, &claims, &ring).unwrap();
             }
         }
     }

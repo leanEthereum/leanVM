@@ -41,13 +41,11 @@ def sibling (i : Nat) : Nat := if i % 2 = 0 then i + 1 else i - 1
 def Tree.root (t : Tree) : Digest256 := (t.levels.getD t.height #[]).getD 0 default
 
 /-- The pruned opening of a tree at `positions` (`openWith`), a token at a time in the order the
-verifier reads them: the last `row` words of the leaf at each distinct position, ascending; then, a
-level at a time from the leaves up, the sibling of each node the paths climb through that no other
-path gives. -/
-def Tree.openingTokens (t : Tree) (row : Nat) (positions : List Nat) : List Bytes :=
+verifier reads them: the leaf at each distinct position, ascending; then, a level at a time from
+the leaves up, the sibling of each node the paths climb through that no other path gives. -/
+def Tree.openingTokens (t : Tree) (positions : List Nat) : List Bytes :=
   let distinct := positions.eraseDups.mergeSort (· ≤ ·)
-  let rows := distinct.map fun q ↦
-    ((t.word (q % 2 ^ t.height)).drop ((t.word (q % 2 ^ t.height)).length - row)).flatMap K.toBytes
+  let rows := distinct.map fun q ↦ (t.word (q % 2 ^ t.height)).flatMap K.toBytes
   let siblings := (List.range t.height).foldl (fun (acc : List Bytes × List Nat) l ↦
       let nodes := acc.2
       (acc.1 ++ (nodes.filter fun i ↦ sibling i ∉ nodes).map fun i ↦
@@ -58,8 +56,8 @@ def Tree.openingTokens (t : Tree) (row : Nat) (positions : List Nat) : List Byte
 
 /-- The pruned opening's bytes, which the verifier reads from the back: its tokens, the last read
 first. -/
-def Tree.openingBytes (t : Tree) (row : Nat) (positions : List Nat) : Bytes :=
-  (t.openingTokens row positions).reverse.flatten
+def Tree.openingBytes (t : Tree) (positions : List Nat) : Bytes :=
+  (t.openingTokens positions).reverse.flatten
 
 section Monadic
 
@@ -163,11 +161,11 @@ section Run
 variable {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
 
 /-- **The script `S` against the program `P`**, from the sponge `sp` and the trees `cs` committed
-so far, each with its row width: the bytes the proof holds from there on, what the verifier reads
-from the front, then the openings, the later ones first, or `none` if a proof-of-work search finds
-no nonce below `grindTries`. A rejection, and an opening of a missing commitment, end the proof. -/
+so far: the bytes the proof holds from there on, what the verifier reads from the front, then the
+openings, the later ones first, or `none` if a proof-of-work search finds no nonce below
+`grindTries`. A rejection, and an opening of a missing commitment, end the proof. -/
 def runFrom {α β : Type} :
-    VerifierProgram α → Option (Script β) → Sponge → List (Tree × Nat) → m (Option Bytes)
+    VerifierProgram α → Option (Script β) → Sponge → List Tree → m (Option Bytes)
   | .ret _, _, _, _ => pure (some [])
   | .fail, _, _, _ => pure (some [])
   | .read k, S, sp, cs => do
@@ -184,18 +182,18 @@ def runFrom {α β : Type} :
       let r ← absorbNonce F sp n
       let t ← runFrom k (Script.afterGrind S) r.2 cs
       pure (t.map (n.toBytes ++ ·))
-  | .commit ht _ row k, S, sp, cs => do
+  | .commit ht _ k, S, sp, cs => do
     let tree ← buildTreeM F ht (Script.wordOf S)
     let sp0 ← absorb F sp (digestHalves tree.root).1 dsObserve
     let sp1 ← absorb F sp0 (digestHalves tree.root).2 dsObserve
-    let r ← runFrom k (Script.afterCommit S) sp1 (cs ++ [(tree, row)])
+    let r ← runFrom k (Script.afterCommit S) sp1 (cs ++ [tree])
     pure (r.map (digestBytes tree.root ++ ·))
   | .query i ps k, S, sp, cs => match cs[i]? with
     | none => pure (some [])
-    | some (tree, row) => do
+    | some tree => do
       let rows := ps.map fun q ↦ tree.word (q % 2 ^ tree.height)
       let r ← runFrom (k rows) (Script.afterQuery rows S) sp cs
-      pure (r.map (· ++ tree.openingBytes row ps))
+      pure (r.map (· ++ tree.openingBytes ps))
 
 /-- **A proof from a script**: the script run against the program from the seed, or `none` if a
 proof-of-work search finds no nonce below `grindTries`. -/

@@ -2354,13 +2354,13 @@ sphincs_verify:
 	mov	w0, #1
 	b	.LBB4_50
 .LBB4_47:
-	adrp	x2, .Lanon.1e24427c903c6312a2929f47e2815145.23
-	add	x2, x2, :lo12:.Lanon.1e24427c903c6312a2929f47e2815145.23
+	adrp	x2, .Lanon.40d96052f0ad5e7a768be33d03ef4b58.22
+	add	x2, x2, :lo12:.Lanon.40d96052f0ad5e7a768be33d03ef4b58.22
 	mov	x0, x23
 	bl	_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail
 .LBB4_48:
-	adrp	x2, .Lanon.1e24427c903c6312a2929f47e2815145.24
-	add	x2, x2, :lo12:.Lanon.1e24427c903c6312a2929f47e2815145.24
+	adrp	x2, .Lanon.40d96052f0ad5e7a768be33d03ef4b58.23
+	add	x2, x2, :lo12:.Lanon.40d96052f0ad5e7a768be33d03ef4b58.23
 	mov	x0, xzr
 	mov	x1, x23
 	bl	_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail
@@ -3521,8 +3521,8 @@ xmss_verify:
 	b.ne	.LBB5_9
 	b	.LBB5_6
 .LBB5_25:
-	adrp	x2, .Lanon.1e24427c903c6312a2929f47e2815145.23
-	add	x2, x2, :lo12:.Lanon.1e24427c903c6312a2929f47e2815145.23
+	adrp	x2, .Lanon.40d96052f0ad5e7a768be33d03ef4b58.22
+	add	x2, x2, :lo12:.Lanon.40d96052f0ad5e7a768be33d03ef4b58.22
 	mov	x0, x22
 	bl	_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail
 .LBB5_26:
@@ -3817,8 +3817,8 @@ xmss_verify:
 	ret
 .LBB5_51:
 	.cfi_restore_state
-	adrp	x2, .Lanon.1e24427c903c6312a2929f47e2815145.24
-	add	x2, x2, :lo12:.Lanon.1e24427c903c6312a2929f47e2815145.24
+	adrp	x2, .Lanon.40d96052f0ad5e7a768be33d03ef4b58.23
+	add	x2, x2, :lo12:.Lanon.40d96052f0ad5e7a768be33d03ef4b58.23
 	mov	x0, xzr
 	mov	x1, x22
 	bl	_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail
@@ -3901,11 +3901,98 @@ _RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail:
 	.cfi_endproc
 	.file	4 "/rustc/58cf8f9c35b355199727627d07ae34a4e2846d67" "library/core/src/intrinsics/mod.rs"
 
+	.section	.text._RNvCsndc0WgnAaH_9keccak2564hash,"ax",@progbits
+	.p2align	2
+	.type	_RNvCsndc0WgnAaH_9keccak2564hash,@function
+_RNvCsndc0WgnAaH_9keccak2564hash:
+.Lfunc_begin8:
+	.cfi_startproc
+	sub	sp, sp, #400
+	.cfi_def_cfa_offset 400
+	stp	x29, x30, [sp, #336]
+	str	x28, [sp, #352]
+	stp	x22, x21, [sp, #368]
+	stp	x20, x19, [sp, #384]
+	add	x29, sp, #336
+	.cfi_def_cfa w29, 64
+	.cfi_offset w19, -8
+	.cfi_offset w20, -16
+	.cfi_offset w21, -24
+	.cfi_offset w22, -32
+	.cfi_offset w28, -48
+	.cfi_offset w30, -56
+	.cfi_offset w29, -64
+	mov	x20, x2
+	mov	w8, #136
+	sub	x22, x29, #136
+	mov	x21, x1
+	mov	x19, x0
+	sub	x2, x8, x2
+	add	x0, x22, x20
+	mov	w1, wzr
+	stp	xzr, xzr, [sp, #184]
+	stp	xzr, xzr, [sp, #168]
+	stp	xzr, xzr, [sp, #152]
+	stp	xzr, xzr, [sp, #136]
+	bl	memset
+	sub	x0, x29, #136
+	mov	x1, x21
+	mov	x2, x20
+	bl	memcpy
+	ldrb	w8, [x22, x20]
+	ldurb	w9, [x29, #-1]
+	mov	x0, sp
+	eor	w8, w8, #0x1
+	strb	w8, [x22, x20]
+	eor	w9, w9, #0x80
+	ldp	x10, x8, [x29, #-136]
+	sturb	w9, [x29, #-1]
+	stp	x10, x8, [sp]
+	ldp	x9, x10, [x29, #-120]
+	stp	x9, x10, [sp, #16]
+	ldp	x8, x9, [x29, #-104]
+	stp	x8, x9, [sp, #32]
+	ldp	x8, x10, [x29, #-88]
+	stp	x8, x10, [sp, #48]
+	ldp	x8, x9, [x29, #-72]
+	stp	x8, x9, [sp, #64]
+	ldp	x8, x10, [x29, #-56]
+	stp	x8, x10, [sp, #80]
+	ldp	x8, x9, [x29, #-40]
+	stp	x8, x9, [sp, #96]
+	ldp	x8, x10, [x29, #-24]
+	ldur	x9, [x29, #-8]
+	stp	x8, x10, [sp, #112]
+	str	x9, [sp, #128]
+	bl	_RNvCsndc0WgnAaH_9keccak2568keccak_f
+	ldp	x8, x9, [sp]
+	stp	x8, x9, [x19]
+	ldp	x8, x10, [sp, #16]
+	stp	x8, x10, [x19, #16]
+	.cfi_def_cfa wsp, 400
+	ldp	x20, x19, [sp, #384]
+	ldr	x28, [sp, #352]
+	ldp	x22, x21, [sp, #368]
+	ldp	x29, x30, [sp, #336]
+	add	sp, sp, #400
+	.cfi_def_cfa_offset 0
+	.cfi_restore w19
+	.cfi_restore w20
+	.cfi_restore w21
+	.cfi_restore w22
+	.cfi_restore w28
+	.cfi_restore w30
+	.cfi_restore w29
+	ret
+.Lfunc_end8:
+	.size	_RNvCsndc0WgnAaH_9keccak2564hash, .Lfunc_end8-_RNvCsndc0WgnAaH_9keccak2564hash
+	.cfi_endproc
+
 	.section	.text._RNvCsndc0WgnAaH_9keccak2568keccak_f,"ax",@progbits
 	.p2align	2
 	.type	_RNvCsndc0WgnAaH_9keccak2568keccak_f,@function
 _RNvCsndc0WgnAaH_9keccak2568keccak_f:
-.Lfunc_begin8:
+.Lfunc_begin9:
 	.cfi_startproc
 	sub	sp, sp, #192
 	.cfi_def_cfa_offset 192
@@ -3966,7 +4053,7 @@ _RNvCsndc0WgnAaH_9keccak2568keccak_f:
 	eor	x8, x10, x16
 	eor	x15, x11, x24
 	eor	x0, x13, x27
-.LBB8_1:
+.LBB9_1:
 	stp	x24, x5, [sp, #16]
 	mov	x24, x2
 	eor	x2, x0, x30, ror #63
@@ -4035,8 +4122,8 @@ _RNvCsndc0WgnAaH_9keccak2568keccak_f:
 	ror	x21, x15, #25
 	ldr	x15, [sp, #32]
 	eor	x7, x5, x4
-	adrp	x5, .Lanon.1e24427c903c6312a2929f47e2815145.6
-	add	x5, x5, :lo12:.Lanon.1e24427c903c6312a2929f47e2815145.6
+	adrp	x5, .Lanon.40d96052f0ad5e7a768be33d03ef4b58.6
+	add	x5, x5, :lo12:.Lanon.40d96052f0ad5e7a768be33d03ef4b58.6
 	ror	x11, x11, #61
 	eor	x3, x15, x30
 	ldr	x15, [sp, #104]
@@ -4121,7 +4208,7 @@ _RNvCsndc0WgnAaH_9keccak2568keccak_f:
 	eor	x15, x11, x24
 	cmp	x17, #192
 	eor	x0, x13, x27
-	b.ne	.LBB8_1
+	b.ne	.LBB9_1
 	ldp	x9, x11, [sp, #80]
 	ldr	x8, [sp, #8]
 	ldr	x30, [sp, #96]
@@ -4160,95 +4247,8 @@ _RNvCsndc0WgnAaH_9keccak2568keccak_f:
 	.cfi_restore w28
 	.cfi_restore w30
 	ret
-.Lfunc_end8:
-	.size	_RNvCsndc0WgnAaH_9keccak2568keccak_f, .Lfunc_end8-_RNvCsndc0WgnAaH_9keccak2568keccak_f
-	.cfi_endproc
-
-	.section	.text._RNvCsndc0WgnAaH_9keccak2564hash,"ax",@progbits
-	.p2align	2
-	.type	_RNvCsndc0WgnAaH_9keccak2564hash,@function
-_RNvCsndc0WgnAaH_9keccak2564hash:
-.Lfunc_begin9:
-	.cfi_startproc
-	sub	sp, sp, #400
-	.cfi_def_cfa_offset 400
-	stp	x29, x30, [sp, #336]
-	str	x28, [sp, #352]
-	stp	x22, x21, [sp, #368]
-	stp	x20, x19, [sp, #384]
-	add	x29, sp, #336
-	.cfi_def_cfa w29, 64
-	.cfi_offset w19, -8
-	.cfi_offset w20, -16
-	.cfi_offset w21, -24
-	.cfi_offset w22, -32
-	.cfi_offset w28, -48
-	.cfi_offset w30, -56
-	.cfi_offset w29, -64
-	mov	x20, x2
-	mov	w8, #136
-	sub	x22, x29, #136
-	mov	x21, x1
-	mov	x19, x0
-	sub	x2, x8, x2
-	add	x0, x22, x20
-	mov	w1, wzr
-	stp	xzr, xzr, [sp, #184]
-	stp	xzr, xzr, [sp, #168]
-	stp	xzr, xzr, [sp, #152]
-	stp	xzr, xzr, [sp, #136]
-	bl	memset
-	sub	x0, x29, #136
-	mov	x1, x21
-	mov	x2, x20
-	bl	memcpy
-	ldrb	w8, [x22, x20]
-	ldurb	w9, [x29, #-1]
-	mov	x0, sp
-	eor	w8, w8, #0x1
-	strb	w8, [x22, x20]
-	eor	w9, w9, #0x80
-	ldp	x10, x8, [x29, #-136]
-	sturb	w9, [x29, #-1]
-	stp	x10, x8, [sp]
-	ldp	x9, x10, [x29, #-120]
-	stp	x9, x10, [sp, #16]
-	ldp	x8, x9, [x29, #-104]
-	stp	x8, x9, [sp, #32]
-	ldp	x8, x10, [x29, #-88]
-	stp	x8, x10, [sp, #48]
-	ldp	x8, x9, [x29, #-72]
-	stp	x8, x9, [sp, #64]
-	ldp	x8, x10, [x29, #-56]
-	stp	x8, x10, [sp, #80]
-	ldp	x8, x9, [x29, #-40]
-	stp	x8, x9, [sp, #96]
-	ldp	x8, x10, [x29, #-24]
-	ldur	x9, [x29, #-8]
-	stp	x8, x10, [sp, #112]
-	str	x9, [sp, #128]
-	bl	_RNvCsndc0WgnAaH_9keccak2568keccak_f
-	ldp	x8, x9, [sp]
-	stp	x8, x9, [x19]
-	ldp	x8, x10, [sp, #16]
-	stp	x8, x10, [x19, #16]
-	.cfi_def_cfa wsp, 400
-	ldp	x20, x19, [sp, #384]
-	ldr	x28, [sp, #352]
-	ldp	x22, x21, [sp, #368]
-	ldp	x29, x30, [sp, #336]
-	add	sp, sp, #400
-	.cfi_def_cfa_offset 0
-	.cfi_restore w19
-	.cfi_restore w20
-	.cfi_restore w21
-	.cfi_restore w22
-	.cfi_restore w28
-	.cfi_restore w30
-	.cfi_restore w29
-	ret
 .Lfunc_end9:
-	.size	_RNvCsndc0WgnAaH_9keccak2564hash, .Lfunc_end9-_RNvCsndc0WgnAaH_9keccak2564hash
+	.size	_RNvCsndc0WgnAaH_9keccak2568keccak_f, .Lfunc_end9-_RNvCsndc0WgnAaH_9keccak2568keccak_f
 	.cfi_endproc
 
 	.section	.text._RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update,"ax",@progbits
@@ -4370,8 +4370,8 @@ _RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update:
 	ret
 .LBB10_7:
 	.cfi_restore_state
-	adrp	x2, .Lanon.1e24427c903c6312a2929f47e2815145.23
-	add	x2, x2, :lo12:.Lanon.1e24427c903c6312a2929f47e2815145.23
+	adrp	x2, .Lanon.40d96052f0ad5e7a768be33d03ef4b58.22
+	add	x2, x2, :lo12:.Lanon.40d96052f0ad5e7a768be33d03ef4b58.22
 	bl	_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail
 .Lfunc_end10:
 	.size	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update, .Lfunc_end10-_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
@@ -4492,16 +4492,16 @@ _RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize:
 	ret
 .LBB11_3:
 	.cfi_restore_state
-	adrp	x2, .Lanon.1e24427c903c6312a2929f47e2815145.24
-	add	x2, x2, :lo12:.Lanon.1e24427c903c6312a2929f47e2815145.24
+	adrp	x2, .Lanon.40d96052f0ad5e7a768be33d03ef4b58.23
+	add	x2, x2, :lo12:.Lanon.40d96052f0ad5e7a768be33d03ef4b58.23
 	mov	x0, xzr
 	mov	x1, x20
 	bl	_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail
 .LBB11_4:
-	adrp	x0, .Lanon.1e24427c903c6312a2929f47e2815145.12
-	add	x0, x0, :lo12:.Lanon.1e24427c903c6312a2929f47e2815145.12
-	adrp	x2, .Lanon.1e24427c903c6312a2929f47e2815145.13
-	add	x2, x2, :lo12:.Lanon.1e24427c903c6312a2929f47e2815145.13
+	adrp	x0, .Lanon.40d96052f0ad5e7a768be33d03ef4b58.12
+	add	x0, x0, :lo12:.Lanon.40d96052f0ad5e7a768be33d03ef4b58.12
+	adrp	x2, .Lanon.40d96052f0ad5e7a768be33d03ef4b58.13
+	add	x2, x2, :lo12:.Lanon.40d96052f0ad5e7a768be33d03ef4b58.13
 	mov	w1, #99
 	bl	_RNvNtCs8l20omZJ7ql_4core9panicking9panic_fmt
 .Lfunc_end11:
@@ -5145,8 +5145,8 @@ _RNvNtCs7AsXKTrMLuF_12lean_sphincs4wots9wots_leaf:
 	ret
 .LBB12_23:
 	.cfi_restore_state
-	adrp	x2, .Lanon.1e24427c903c6312a2929f47e2815145.23
-	add	x2, x2, :lo12:.Lanon.1e24427c903c6312a2929f47e2815145.23
+	adrp	x2, .Lanon.40d96052f0ad5e7a768be33d03ef4b58.22
+	add	x2, x2, :lo12:.Lanon.40d96052f0ad5e7a768be33d03ef4b58.22
 	mov	x0, x25
 	bl	_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail
 .LBB12_24:
@@ -5215,8 +5215,8 @@ _RNvNtCs7AsXKTrMLuF_12lean_sphincs4wots9wots_leaf:
 	stur	x8, [x11, #25]
 	b	.LBB12_22
 .LBB12_25:
-	adrp	x2, .Lanon.1e24427c903c6312a2929f47e2815145.24
-	add	x2, x2, :lo12:.Lanon.1e24427c903c6312a2929f47e2815145.24
+	adrp	x2, .Lanon.40d96052f0ad5e7a768be33d03ef4b58.23
+	add	x2, x2, :lo12:.Lanon.40d96052f0ad5e7a768be33d03ef4b58.23
 	mov	x0, xzr
 	mov	x1, x25
 	bl	_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail
@@ -5371,48 +5371,48 @@ _RNvNtCs7AsXKTrMLuF_12lean_sphincs6scheme9tree_fold:
 	.asciz	"\022range start index \300\" out of range for slice of length \300"
 	.size	.Lanon.46a40f786ce4ddedc5d90764d599cb89.205, 57
 
-	.type	.Lanon.1e24427c903c6312a2929f47e2815145.6,@object
-	.section	.rodata..Lanon.1e24427c903c6312a2929f47e2815145.6,"a",@progbits
+	.type	.Lanon.40d96052f0ad5e7a768be33d03ef4b58.6,@object
+	.section	.rodata..Lanon.40d96052f0ad5e7a768be33d03ef4b58.6,"a",@progbits
 	.p2align	3, 0x0
-.Lanon.1e24427c903c6312a2929f47e2815145.6:
+.Lanon.40d96052f0ad5e7a768be33d03ef4b58.6:
 	.ascii	"\001\000\000\000\000\000\000\000\202\200\000\000\000\000\000\000\212\200\000\000\000\000\000\200\000\200\000\200\000\000\000\200\213\200\000\000\000\000\000\000\001\000\000\200\000\000\000\000\201\200\000\200\000\000\000\200\t\200\000\000\000\000\000\200\212\000\000\000\000\000\000\000\210\000\000\000\000\000\000\000\t\200\000\200\000\000\000\000\n\000\000\200\000\000\000\000\213\200\000\200\000\000\000\000\213\000\000\000\000\000\000\200\211\200\000\000\000\000\000\200\003\200\000\000\000\000\000\200\002\200\000\000\000\000\000\200\200\000\000\000\000\000\000\200\n\200\000\000\000\000\000\000\n\000\000\200\000\000\000\200\201\200\000\200\000\000\000\200\200\200\000\000\000\000\000\200\001\000\000\200\000\000\000\000\b\200\000\200\000\000\000\200"
-	.size	.Lanon.1e24427c903c6312a2929f47e2815145.6, 192
+	.size	.Lanon.40d96052f0ad5e7a768be33d03ef4b58.6, 192
 
-	.type	.Lanon.1e24427c903c6312a2929f47e2815145.9,@object
+	.type	.Lanon.40d96052f0ad5e7a768be33d03ef4b58.9,@object
 	.section	.rodata.str1.1,"aMS",@progbits,1
-.Lanon.1e24427c903c6312a2929f47e2815145.9:
+.Lanon.40d96052f0ad5e7a768be33d03ef4b58.9:
 	.asciz	"crates/keccak256/src/lib.rs"
-	.size	.Lanon.1e24427c903c6312a2929f47e2815145.9, 28
+	.size	.Lanon.40d96052f0ad5e7a768be33d03ef4b58.9, 28
 
-	.type	.Lanon.1e24427c903c6312a2929f47e2815145.12,@object
-	.section	.rodata..Lanon.1e24427c903c6312a2929f47e2815145.12,"a",@progbits
-.Lanon.1e24427c903c6312a2929f47e2815145.12:
+	.type	.Lanon.40d96052f0ad5e7a768be33d03ef4b58.12,@object
+	.section	.rodata..Lanon.40d96052f0ad5e7a768be33d03ef4b58.12,"a",@progbits
+.Lanon.40d96052f0ad5e7a768be33d03ef4b58.12:
 	.ascii	"a final block holds fewer than RATE message bytes"
-	.size	.Lanon.1e24427c903c6312a2929f47e2815145.12, 49
+	.size	.Lanon.40d96052f0ad5e7a768be33d03ef4b58.12, 49
 
-	.type	.Lanon.1e24427c903c6312a2929f47e2815145.13,@object
-	.section	.data.rel.ro..Lanon.1e24427c903c6312a2929f47e2815145.13,"aw",@progbits
+	.type	.Lanon.40d96052f0ad5e7a768be33d03ef4b58.13,@object
+	.section	.data.rel.ro..Lanon.40d96052f0ad5e7a768be33d03ef4b58.13,"aw",@progbits
 	.p2align	3, 0x0
-.Lanon.1e24427c903c6312a2929f47e2815145.13:
-	.xword	.Lanon.1e24427c903c6312a2929f47e2815145.9
+.Lanon.40d96052f0ad5e7a768be33d03ef4b58.13:
+	.xword	.Lanon.40d96052f0ad5e7a768be33d03ef4b58.9
 	.asciz	"\033\000\000\000\000\000\000\000\211\000\000\000\005\000\000"
-	.size	.Lanon.1e24427c903c6312a2929f47e2815145.13, 24
+	.size	.Lanon.40d96052f0ad5e7a768be33d03ef4b58.13, 24
 
-	.type	.Lanon.1e24427c903c6312a2929f47e2815145.23,@object
-	.section	.data.rel.ro..Lanon.1e24427c903c6312a2929f47e2815145.23,"aw",@progbits
+	.type	.Lanon.40d96052f0ad5e7a768be33d03ef4b58.22,@object
+	.section	.data.rel.ro..Lanon.40d96052f0ad5e7a768be33d03ef4b58.22,"aw",@progbits
 	.p2align	3, 0x0
-.Lanon.1e24427c903c6312a2929f47e2815145.23:
-	.xword	.Lanon.1e24427c903c6312a2929f47e2815145.9
+.Lanon.40d96052f0ad5e7a768be33d03ef4b58.22:
+	.xword	.Lanon.40d96052f0ad5e7a768be33d03ef4b58.9
 	.asciz	"\033\000\000\000\000\000\000\000\260\000\000\000\025\000\000"
-	.size	.Lanon.1e24427c903c6312a2929f47e2815145.23, 24
+	.size	.Lanon.40d96052f0ad5e7a768be33d03ef4b58.22, 24
 
-	.type	.Lanon.1e24427c903c6312a2929f47e2815145.24,@object
-	.section	.data.rel.ro..Lanon.1e24427c903c6312a2929f47e2815145.24,"aw",@progbits
+	.type	.Lanon.40d96052f0ad5e7a768be33d03ef4b58.23,@object
+	.section	.data.rel.ro..Lanon.40d96052f0ad5e7a768be33d03ef4b58.23,"aw",@progbits
 	.p2align	3, 0x0
-.Lanon.1e24427c903c6312a2929f47e2815145.24:
-	.xword	.Lanon.1e24427c903c6312a2929f47e2815145.9
+.Lanon.40d96052f0ad5e7a768be33d03ef4b58.23:
+	.xword	.Lanon.40d96052f0ad5e7a768be33d03ef4b58.9
 	.asciz	"\033\000\000\000\000\000\000\000\275\000\000\0002\000\000"
-	.size	.Lanon.1e24427c903c6312a2929f47e2815145.24, 24
+	.size	.Lanon.40d96052f0ad5e7a768be33d03ef4b58.23, 24
 
 	.type	.Lanon.0ad5092fb199ada2c4bc86c34716a8c8.5,@object
 	.section	.rodata..Lanon.0ad5092fb199ada2c4bc86c34716a8c8.5,"a",@progbits

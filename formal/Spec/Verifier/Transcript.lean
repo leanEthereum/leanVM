@@ -119,8 +119,8 @@ inductive VerifierProgram (α : Type) : Type where
   build it with `bits ≥ 1` only (`grindProofOfWork`). -/
   | grind (bits : Nat) (k : VerifierProgram α)
   /-- Read a Merkle root, absorbed as its two halves (`digestHalves`), the committed matrix being
-  `2^height` leaves of `width` words, each `width - row` zeros then its row of `row` words. -/
-  | commit (height width row : Nat) (k : VerifierProgram α)
+  `2^height` leaves of `width` words. -/
+  | commit (height width : Nat) (k : VerifierProgram α)
   /-- Open the `i`-th commitment at `positions` (`openWith`); continue with the leaves. -/
   | query (i : Nat) (positions : List Nat) (k : List (List K) → VerifierProgram α)
 
@@ -134,7 +134,7 @@ def bind : VerifierProgram α → (α → VerifierProgram β) → VerifierProgra
   | read k, f => read fun x ↦ (k x).bind f
   | sample k, f => sample fun x ↦ (k x).bind f
   | grind b k, f => grind b (k.bind f)
-  | commit h w r k, f => commit h w r (k.bind f)
+  | commit h w k, f => commit h w (k.bind f)
   | query i ps k, f => query i ps fun r ↦ (k r).bind f
 
 instance : Monad VerifierProgram where
@@ -164,9 +164,9 @@ permutation, no step of the program. -/
 def grindProofOfWork (bits : Nat) : VerifierProgram Unit :=
   if bits = 0 then ret () else grind bits (ret ())
 
-/-- Read a commitment to `2^height` leaves of `width` words, each zeros then a row of `row`. -/
-def readCommitment (height width row : Nat) : VerifierProgram Unit :=
-  commit height width row (ret ())
+/-- Read a commitment to `2^height` leaves of `width` words. -/
+def readCommitment (height width : Nat) : VerifierProgram Unit :=
+  commit height width (ret ())
 
 def queryOpenings (i : Nat) (positions : List Nat) : VerifierProgram (List (List K)) :=
   query i positions ret
@@ -201,12 +201,12 @@ structure Read where
   openings : List (List Opening) := []
 
 /-- The compiled verifier's state: the sponge, the bytes not yet read, the roots read so far, each
-with its tree's height, leaf width and row width, and what was read. -/
+with its tree's height and leaf width, and what was read. -/
 structure VerifierProgramState where
   sponge : Sponge
   /-- The bytes not yet read: absorbed items are read from the front, openings from the back. -/
   proof : Bytes
-  roots : List (Digest256 × Nat × Nat × Nat)
+  roots : List (Digest256 × Nat × Nat)
   read : Read := {}
 
 /-! ## Reading bytes -/
@@ -313,17 +313,16 @@ def siblingIn (pairs : List (Nat × Digest256 × Digest256)) (q : Nat) : Digest2
   | none => default
 
 /-- **Open a commitment** at `positions` from the back of the proof's bytes, a token at a time:
-the leaves at the distinct positions, ascending, each `width - row` zeros then a row of `row` words
-read; then, a level at a time from the leaves up, each node beside its sibling, a digest read where
-no other node gives it; reject unless every node reached at the top is `root`, or if the bytes run
-out. Each query's opening, in order, and the bytes left before those read. -/
-def openWith (root : Digest256) (height width row : Nat) (positions : List Nat) (bytes : Bytes) :
+the leaves at the distinct positions, ascending, `width` words each; then, a level at a time from
+the leaves up, each node beside its sibling, a digest read where no other node gives it; reject
+unless every node reached at the top is `root`, or if the bytes run out. Each query's opening, in
+order, and the bytes left before those read. -/
+def openWith (root : Digest256) (height width : Nat) (positions : List Nat) (bytes : Bytes) :
     m (Option (List Opening × Bytes)) := do
   let distinct := positions.eraseDups.mergeSort (· ≤ ·)
   let leaves? := distinct.foldlM (m := Option) (init := (([] : List (Nat × List K)), bytes))
     fun (acc, bytes) q ↦
-    (takeRowBack row bytes).map fun (words, bytes) ↦
-      (acc ++ [(q, List.replicate (width - row) 0 ++ words)], bytes)
+    (takeRowBack width bytes).map fun (words, bytes) ↦ (acc ++ [(q, words)], bytes)
   match leaves? with
   | none => pure none
   | some (leaves, bytes) => do
@@ -364,18 +363,18 @@ def run {α : Type} : VerifierProgram α → VerifierProgramState → m (Option 
       if powOk bits pow then run k { s with sponge := sponge, proof := rest, read := read }
       else pure none
     | _, _ => pure none
-  | .commit height width row k, s => match takeDigest s.proof, s.sponge.ground with
+  | .commit height width k, s => match takeDigest s.proof, s.sponge.ground with
     | some (root, rest), none => do
       let (x0, x1) := digestHalves root
       let sponge ← absorb π s.sponge x0 dsObserve
       let sponge ← absorb π sponge x1 dsObserve
       let read := { s.read with scalars := s.read.scalars ++ [x0, x1] }
-      let roots := s.roots ++ [(root, height, width, row)]
+      let roots := s.roots ++ [(root, height, width)]
       run k { s with sponge := sponge, proof := rest, roots := roots, read := read }
     | _, _ => pure none
   | .query i ps k, s => match s.roots[i]? with
-    | some (root, height, width, row) => do
-      match ← openWith π root height width row ps s.proof with
+    | some (root, height, width) => do
+      match ← openWith π root height width ps s.proof with
       | some (openings, rest) =>
         let read := { s.read with openings := s.read.openings ++ [openings] }
         run (k (openings.map (·.leaf))) { s with proof := rest, read := read }

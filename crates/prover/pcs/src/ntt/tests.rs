@@ -207,10 +207,8 @@ fn fused_encode_matches_replicate_then_transform() {
 }
 
 /// Every lane of the codeword must be exactly the single-lane RS codeword of
-/// that lane's contiguous message block, which is what makes a commitment over
-/// `n_lanes` lanes equal to the `2^INITIAL_FOLDING_FACTOR`-lane one with a zero tail.
-/// The shapes cover the transposing fused first pass, its fallback, and lane
-/// counts that are not powers of two (the padding-free commit's whole point).
+/// that lane's contiguous message block, and every lane past the message zero.
+/// The shapes include lane counts that are not a multiple of the vector width.
 #[test]
 fn lane_major_msg_encode_matches_per_lane_reference() {
     let mut rng = StdRng::seed_from_u64(0x1A2E);
@@ -239,11 +237,9 @@ fn lane_major_msg_encode_matches_per_lane_reference() {
 
         let block_len = 1usize << log_d;
         for lane in 0..row_words {
-            // The leading lanes are zero padding, the rest encode message block `row_words - 1 - lane`.
             let mut want = vec![F64::ZERO; block_len];
-            if lane >= row_words - n_lanes {
-                let block = row_words - 1 - lane;
-                replicate_rows(&mut want, &msg[block * rows..(block + 1) * rows]);
+            if lane < n_lanes {
+                replicate_rows(&mut want, &msg[lane * rows..(lane + 1) * rows]);
                 let mut win = Window::new(&mut want, 1, 0);
                 ntt.transform(&mut win, log_inv_rate, Source::Replicas, None, false);
             }

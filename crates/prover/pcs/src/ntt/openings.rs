@@ -133,7 +133,6 @@ impl<'a> Rebuild<'a> {
     fn new(plan: &Plan, lanes: Lanes<'a>, subs: &[usize]) -> Self {
         let Plan {
             log_d,
-            num_ntts,
             start,
             deep_start,
             ..
@@ -155,7 +154,7 @@ impl<'a> Rebuild<'a> {
                 )
             })
             .collect();
-        let stage = Stage::new(lanes, log_step, msg_rows, num_ntts);
+        let stage = Stage::new(lanes, log_step, msg_rows);
         Self {
             plan: *plan,
             stage,

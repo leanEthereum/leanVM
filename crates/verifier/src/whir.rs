@@ -11,7 +11,7 @@ use crate::{VerifierError, require};
 pub const MIN_LOG_INV_RATE: usize = 1;
 /// The largest `log_inv_rate` a proof can use.
 pub const MAX_LOG_INV_RATE: usize = 4;
-/// Level 0's fold count, which is also the number of lanes a level-0 leaf holds, `2^INITIAL_FOLDING_FACTOR`.
+/// Level 0's fold count: the stack is `2^INITIAL_FOLDING_FACTOR` lanes.
 pub const INITIAL_FOLDING_FACTOR: usize = 6;
 /// Every later level's fold count.
 pub const SUBSEQUENT_FOLDING_FACTOR: usize = 4;
@@ -126,15 +126,14 @@ pub trait Tree {
     /// Reads the root of the next oracle, bound into the transcript.
     fn next_root(&mut self, transcript: &mut Transcript) -> Result<Self::Root, VerifierError>;
 
-    /// The leaves at `queries` in a tree of `2^height` leaves, authenticated against `root`: each leaf is
-    /// `leaf_words - row_words` zeros, then the row the proof carries.
+    /// The leaves at `queries` in a tree of `2^height` leaves, authenticated against `root`: each leaf is the
+    /// `leaf_words` words the proof carries.
     fn open(
         &mut self,
         transcript: &mut Transcript,
         root: Self::Root,
         height: usize,
         queries: &[u64],
-        row_words: usize,
         leaf_words: usize,
     ) -> Result<Vec<Vec<K>>, VerifierError>;
 }
@@ -155,10 +154,9 @@ impl Tree for KeccakTree {
         root: Digest,
         height: usize,
         queries: &[u64],
-        row_words: usize,
         leaf_words: usize,
     ) -> Result<Vec<Vec<K>>, VerifierError> {
-        transcript.merkle(root, height, queries, row_words, leaf_words)
+        transcript.merkle(root, height, queries, leaf_words)
     }
 }
 
@@ -319,8 +317,8 @@ fn fold_rounds(
 /// Each fold round is a degree-2 sumcheck round, its challenge folding the next lane variable of the oracle and of the
 /// weight, so the folds are the weight's point. A non-final level then commits the folded polynomial, and glues its
 /// OOD claim and its queries, each opened row folded as the lanes were. The final level sends the folded polynomial,
-/// checks the queries against it, and closes with a sumcheck over it. Level 0 commits the first `lanes` of its lanes,
-/// the others zero.
+/// checks the queries against it, and closes with a sumcheck over it. Level 0 commits the first `lanes` of its
+/// `2^config.folds[0]` lanes, the others zero.
 pub fn verify_whir<T: Tree>(
     transcript: &mut Transcript,
     tree: &mut T,
@@ -345,14 +343,14 @@ pub fn verify_whir<T: Tree>(
         let mu = log_n - folds.len();
         let final_level = level == levels - 1;
         let depth = mu + level_rate;
-        // Level 0 committed the K witness, one leaf word per lane, its row behind the zero words of the lanes the
-        // commitment leaves out; every deeper level a folded E one, three words per lane.
-        let leaf_words = if level == 0 { 1 << fold_count } else { 3 << fold_count };
-        let row_words = if level == 0 { lanes } else { leaf_words };
-        // The opened rows' lanes in eq_kernel order: level 0's leaf image reversed.
+        // Level 0 committed the K witness, one leaf word for each lane it commits, lane 0 first: the lanes it leaves
+        // out are zero. Every deeper level committed a folded E one, three words per lane.
+        let leaf_words = if level == 0 { lanes } else { 3 << fold_count };
         let lanes_of = |row: &[K]| -> Vec<E> {
             if level == 0 {
-                row.iter().rev().map(|&word| E::from(word)).collect()
+                let mut values: Vec<E> = row.iter().map(|&word| E::from(word)).collect();
+                values.resize(1 << fold_count, E::ZERO);
+                values
             } else {
                 ext_row(row)
             }
@@ -362,7 +360,7 @@ pub fn verify_whir<T: Tree>(
             let residual = transcript.next_scalars(1 << mu)?;
             transcript.grind_check(QUERY_GRINDING_BITS)?;
             let queries = sample_queries(transcript, depth, config.queries[level]);
-            let words = tree.open(transcript, current_root, depth, &queries, row_words, leaf_words)?;
+            let words = tree.open(transcript, current_root, depth, &queries, leaf_words)?;
             if transcript.checked() {
                 let subspace = Subspace::new(mu);
                 for (&query, row) in queries.iter().zip(words) {
@@ -395,7 +393,7 @@ pub fn verify_whir<T: Tree>(
         let queries = sample_queries(transcript, depth, config.queries[level]);
         let lambda = transcript.sample();
         let query_weights = powers(lambda, queries.len());
-        let words = tree.open(transcript, current_root, depth, &queries, row_words, leaf_words)?;
+        let words = tree.open(transcript, current_root, depth, &queries, leaf_words)?;
         let batched: E = words
             .iter()
             .zip(&query_weights)

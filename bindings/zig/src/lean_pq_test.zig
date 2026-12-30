@@ -281,10 +281,10 @@ fn claimLessThan(_: void, a: lpq.Claim, b: lpq.Claim) bool {
     return std.mem.order(u8, std.mem.asBytes(&a), std.mem.asBytes(&b)) == .lt;
 }
 
-const statement_s12 = "056fcd4fc44ce0233a5e9a27b842f07e651a8db13ae6ed79af52acc58fc83e9fb9a74abf071f1847";
-const statement_s21 = "efec83ddfc651cd0475f473edcbd5c2bd400a15e85fdb6ae0b36b6da4afd4c8364916c9ac6a65885";
-const statement_s1 = "51478302ad654ef225cb10be344f1f0d46497ab69afa8f3eade69013dec65fed512dc80f616253e3";
-const statement_s11 = "2865f40cefe136d8b68a04517817e64bb2d2bf9cac1d1d4e2a1dbf96a349a46d48f65217947f11c4";
+const statement_s12 = "dfaa7275922e5c1652ba7ec791b13e6a8491e09177a1189f4767c3b91e762df777e1d9477df048f0";
+const statement_s21 = "0113167a288664e2031ddee260645ff5e02a926c592a7e5f04ebb47a1a0056eb0fb6ebd657e347b4";
+const statement_s1 = "0a60b6c51e6d179fb09bc5cd74df9ef77c58c65cf12457ea925a98a03c1319766c55a49610facd3d";
+const statement_s11 = "02128962c53fcd755d0279186abd4addd9c7e3874abdaa2355aa8580a2bdd5a82e7d41f3461db520";
 
 const LeanpcsVector = struct {
     commitment: []const u8,
@@ -295,16 +295,16 @@ const LeanpcsVector = struct {
 
 const leanpcs_vectors = [2]LeanpcsVector{
     .{
-        .commitment = "8ef755bb2e6a02a3dc65013b7588359d188752d2a3544619ebf65a0e3b8a3134f2b4bfa4b44751d4",
+        .commitment = "ecdcd3480e10308e55fc236bb1ee062c154da7b7f67ec513844035b7c5c6be2e2d8222a36a22789b",
         .value = "0019894023964876000d628cda7e47f100802d6ed580eaaa",
-        .opening_proof_len = 258008,
-        .opening_proof_sha256 = "67b8093c5e2538957421876beae80798eaf2c43aba1bb9556b4d733f197122d2",
+        .opening_proof_len = 252576,
+        .opening_proof_sha256 = "0046edeff473815597d1a2d9d76fd7fc2a92856c11f27a92501bbf4287e1df73",
     },
     .{
-        .commitment = "a7aa20bb59d24b4c116f2cb42c6233d2bf91ac0ce49932b8a7f929c15ab424ac974465764aa57116",
+        .commitment = "74238ad694a475af5b9872d97779b565501bdf69e2c944518bd894e4a6600056eb276416714ce495",
         .value = "02d532bf6ba0c98e015825711195464303a11f9f6b027d42",
-        .opening_proof_len = 261656,
-        .opening_proof_sha256 = "d5ebaf403641b23e4605ebfcf6a404dd43dcdef1de8de33f6a295f23cba48466",
+        .opening_proof_len = 257424,
+        .opening_proof_sha256 = "7acb38dec1e2b8a45fcf743c6922cf96a06bf6d19827f80be563fcac5ac474fe",
     },
 };
 
@@ -496,13 +496,13 @@ test "aggregates leanPCS opening proofs" {
         .signature = try key.sign(message, 1),
     }}, &.{}, &.{first});
     defer mixed.deinit();
-    try expectStatements(&mixed, &.{ s12, s1 });
+    try expectStatements(&mixed, &.{ s1, s12 });
     const mixed_claims = try mixed.xmssClaims(allocator);
     defer allocator.free(mixed_claims);
     try std.testing.expectEqualSlices(lpq.Claim, &.{claim}, mixed_claims);
     const mixed_bytes = try mixed.toBytes(allocator);
     defer allocator.free(mixed_bytes);
-    var mixed_received = try lpq.Aggregate.fromBytes(mixed_bytes, &.{claim}, &.{}, &.{ s1, s12 });
+    var mixed_received = try lpq.Aggregate.fromBytes(mixed_bytes, &.{claim}, &.{}, &.{ s12, s1 });
     mixed_received.deinit();
 
     var kept = try lpq.Aggregate.createOnly(&.{&mixed}, &.{}, &.{}, &.{}, &.{}, &.{}, &.{ s1, s1 });

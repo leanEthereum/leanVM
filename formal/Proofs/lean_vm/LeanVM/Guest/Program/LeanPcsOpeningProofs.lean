@@ -21,7 +21,7 @@ open LeanVM.Parameters LeanVM.Core LeanVM.Dsl
 
 @[expose] public section
 
-/-- A level-0 row: its leaf's cells hinted, two of its 2^LEAN_PCS_FOLD_0 lanes of K each, and hashed, the padding's two bytes in cells of their own: the KECCAK hashing a cell pins its top limb to zero, so it is two words of K. Leaves in the query's fold cell the row folded at the level's challenges, whose weights are at `eqw` (`level0_fold`). Returns a pointer to the leaf's node. -/
+/-- A level-0 row: its leaf's cells hinted, two of its 2^LEAN_PCS_FOLD_0 lanes of K each, lane 0 first, and hashed, the padding's two bytes in cells of their own: the KECCAK hashing a cell pins its top limb to zero, so it is two words of K. Leaves in the query's fold cell the row folded at the level's challenges, whose weights are at `eqw` (`level0_fold`). Returns a pointer to the leaf's node. -/
 guest_fn leanPcsLeaf0 (eqw query : Word) : Word := do
   -- The leaf is 8 LANES_0 = 512 bytes, 32 cells: four blocks, 34 cells, the padding's first byte in the cell after the lanes' and its last at the end of the next.
   let cells ← B.stackBuf (LANES_0 / 2 + 2)
@@ -29,7 +29,7 @@ guest_fn leanPcsLeaf0 (eqw query : Word) : Word := do
   cells[LANES_0 / 2] := LEAN_PCS_PAD
   cells[LANES_0 / 2 + 1] := LEAN_PCS_CLOSE_HI
   let st ← spongeBlocks cells 4 1
-  query[GEN ^ Q_FOLD] := (← level0Fold cells (← level0LoadWeights eqw) 0)
+  query[GEN ^ Q_FOLD] := (← level0Fold cells (← level0LoadWeights eqw) LANES_0)
   let leaf ← B.shifted (← B.addr st) 0
   return leaf
 

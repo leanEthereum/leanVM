@@ -20,6 +20,14 @@ pub(super) fn low_limb(bytes: &[u8]) -> F192 {
     F192::new(u64::from_le_bytes(limb), 0, 0)
 }
 
+/// A Merkle leaf as the guest's cells, two words each: two K lanes at level 0, the last cell one lane if their count is
+/// odd, and two thirds of an E lane deeper.
+pub(super) fn leaf_cells(leaf: &[verifier::K]) -> Vec<F192> {
+    leaf.chunks(2)
+        .map(|cell| F192::new(cell[0].0, cell.get(1).map_or(0, |word| word.0), 0))
+        .collect()
+}
+
 /// A LeanDA symbol as the guest reads it: a word whose top limb is zero.
 pub(super) fn symbol(s: lean_da::Symbol) -> F192 {
     F192::new(s as u64, (s >> 64) as u64, 0)

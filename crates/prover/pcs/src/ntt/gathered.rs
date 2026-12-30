@@ -45,7 +45,7 @@ use super::window::Window;
 ///
 /// # With a lane-major message
 ///
-/// - Word `w` of message row `j` is word `j` of lane block `num_ntts - 1 - w`, and zero below the padding.
+/// - Word `w` of message row `j` is word `j` of lane block `w`, and zero past the last lane block.
 /// - A lane block's cache line holds [`BATCH`] consecutive rows, so a task takes that many residues.
 /// - It goes one octet of lanes at a time, and the octet of the residues is 64 lanes of one transform.
 /// - It transposes those lanes into a stage of `2^g` rows of 64 words, one line per residue.
@@ -97,7 +97,7 @@ impl<'a> GatheredPass<'a> {
         let stage_len = if uses_stage { group_len } else { 0 };
         let scratch_len = if !uses_stage || blocks.len() > 1 { group_len } else { 0 };
         let staging = match src {
-            Source::Lanes(lanes) => Some(Stage::new(lanes, log_step, block_rows, num_ntts)),
+            Source::Lanes(lanes) => Some(Stage::new(lanes, log_step, block_rows)),
             _ => None,
         };
         // Whole aligned cache lines in every row stream out a line at a time; other rows are stored whole.

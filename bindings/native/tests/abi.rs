@@ -560,11 +560,11 @@ unsafe fn leanpcs_statements(aggregate: *mut AggregateHandle) -> Vec<u8> {
 
 #[test]
 fn native_abi_commits_opens_and_verifies_leanpcs() {
-    const COMMITMENT: &str = "8ef755bb2e6a02a3dc65013b7588359d188752d2a3544619ebf65a0e3b8a3134\
-                              f2b4bfa4b44751d4";
+    const COMMITMENT: &str = "ecdcd3480e10308e55fc236bb1ee062c154da7b7f67ec513844035b7c5c6be2e\
+                              2d8222a36a22789b";
     const VALUE: &str = "0019894023964876000d628cda7e47f100802d6ed580eaaa";
     const S12: &str =
-        "056fcd4fc44ce0233a5e9a27b842f07e651a8db13ae6ed79af52acc58fc83e9fb9a74abf071f1847";
+        "dfaa7275922e5c1652ba7ec791b13e6a8491e09177a1189f4767c3b91e762df777e1d9477df048f0";
     let _prover = prover();
     unsafe {
         let (words, point) = leanpcs_words_and_point(1);
@@ -640,7 +640,7 @@ fn native_abi_commits_opens_and_verifies_leanpcs() {
             hex(&claim),
             format!("0110{COMMITMENT}{}{VALUE}", hex(&point))
         );
-        assert_eq!(opening_proof.len(), 258_008);
+        assert_eq!(opening_proof.len(), 252_576);
         let (mut again, mut other) = (LpqBuffer::default(), LpqBuffer::default());
         assert_error(
             open(&mut again, &mut other),
@@ -781,8 +781,8 @@ fn native_abi_aggregates_leanpcs_opening_proofs() {
         let mut parent = ptr::null_mut();
         let leanpcs_opening_proofs = leanpcs_opening_proof_list(&[(&c1, &o1)]);
         assert_eq!(create(&[leaf], &leanpcs_opening_proofs, &mut parent), OK);
-        assert!(s12 < s1);
-        assert_eq!(leanpcs_statements(parent), both);
+        assert!(s1 < s12);
+        assert_eq!(leanpcs_statements(parent), [&s1[..], &s12].concat());
 
         // Only one of them kept.
         let mut only = ptr::null_mut();

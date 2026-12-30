@@ -274,8 +274,7 @@ At level $\nlev - 1$ the fold challenges end as above: every codeword within $\r
 The committed $f$ is the stack of \S\ref{sec:stacking}: $\nstack$ field elements in $\K$, then zeros up to $2^{\nv}$. Let the lane index be the stack's most significant $\ell_0$ coordinates: $f(u, x) := q(x, u)$ for $u \in \cube{\ell_0}$ and $x \in \cube{\nv - \ell_0}$, \S\ref{app:ntt}. Lane $u$ is then the block of $2^{\nv - \ell_0}$ consecutive elements of $q$ at offset $\langle u \rangle 2^{\nv - \ell_0}$, the padding is whole lanes, and only $\nrows=\lceil\nstack/2^{\nv-\ell_0}\rceil$ of the $2^{\ell_0}$ lanes hold data. Claims on $q$, the OOD claim included, are rotated to $f$'s variable order. So we get the following optimizations at commitment:
 \begin{itemize}[itemsep=1pt,topsep=2pt]
 \item the FFT-encoder only runs on $\nrows$ lanes (and not the full $2^{\ell_0}$), since FFT-ing zeros gives zeros;
-\item a Merkle leaf only contains $\nrows$ elements of $\K$ (proof size optimization, \S\ref{sec:e2e-proof}), we keep the convention of hashing the full $2^{\ell_0}$ values for simplicity, but we hash them in reverse order, starting from the padding zeros;
-\item the prover can thus preprocess the sponge state after hashing the whole $136$-byte blocks of those zeros, and then hash the rest of each leaf starting from this state.
+\item the Merkle leaf of a column $x\in\dom_0$ is the $\nrows$ elements $\orc^{(0)}[u,x]$ of $\K$ with $\langle u\rangle<\nrows$, in increasing order of $\langle u\rangle$: the entries of the other lanes are neither hashed nor sent, and the verifier takes them as zeros.
 \end{itemize}
 
 Conclusion: at commitment, both the FFT and the Merkle leaf hashing cost are proportional to $\nstack$ (not its next power of two). Unfortunately we still pay for the padding inside the $\nstack$ field elements, because some instruction counts are not powers of two. This could be prevented using the Jagged PCS \cite{jagged_pcs}.

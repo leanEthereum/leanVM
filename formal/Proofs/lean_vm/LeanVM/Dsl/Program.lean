@@ -150,15 +150,15 @@ def argsOf (name : String) : Option (List Nat) :=
 
 namespace Family
 
-/-- The families of one to eight compile-time arguments. -/
+/-- The families of one to seven compile-time arguments. -/
 def of1 (f : Nat → GFn) : Family := ⟨baseOf (f 0).name, fun | [a] => some (f a) | _ => none⟩
 def of2 (f : Nat → Nat → GFn) : Family := ⟨baseOf (f 0 0).name, fun | [a, b] => some (f a b) | _ => none⟩
 def of3 (f : Nat → Nat → Nat → GFn) : Family :=
   ⟨baseOf (f 0 0 0).name, fun | [a, b, c] => some (f a b c) | _ => none⟩
 def of4 (f : Nat → Nat → Nat → Nat → GFn) : Family :=
   ⟨baseOf (f 0 0 0 0).name, fun | [a, b, c, d] => some (f a b c d) | _ => none⟩
-def of8 (f : Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → GFn) : Family :=
-  ⟨baseOf (f 0 0 0 0 0 0 0 0).name, fun | [a, b, c, d, e, g, h, i] => some (f a b c d e g h i) | _ => none⟩
+def of7 (f : Nat → Nat → Nat → Nat → Nat → Nat → Nat → GFn) : Family :=
+  ⟨baseOf (f 0 0 0 0 0 0 0).name, fun | [a, b, c, d, e, g, h] => some (f a b c d e g h) | _ => none⟩
 
 end Family
 

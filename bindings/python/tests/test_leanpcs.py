@@ -9,22 +9,22 @@ import pytest
 WORDS_LEN = 1 << 16
 
 COMMITMENTS = {
-    1: bytes.fromhex("8ef755bb2e6a02a3dc65013b7588359d188752d2a3544619ebf65a0e3b8a3134f2b4bfa4b44751d4"),
-    2: bytes.fromhex("a7aa20bb59d24b4c116f2cb42c6233d2bf91ac0ce49932b8a7f929c15ab424ac974465764aa57116"),
+    1: bytes.fromhex("ecdcd3480e10308e55fc236bb1ee062c154da7b7f67ec513844035b7c5c6be2e2d8222a36a22789b"),
+    2: bytes.fromhex("74238ad694a475af5b9872d97779b565501bdf69e2c944518bd894e4a6600056eb276416714ce495"),
 }
 VALUES = {
     1: bytes.fromhex("0019894023964876000d628cda7e47f100802d6ed580eaaa"),
     2: bytes.fromhex("02d532bf6ba0c98e015825711195464303a11f9f6b027d42"),
 }
 OPENING_PROOFS = {
-    1: (258008, "67b8093c5e2538957421876beae80798eaf2c43aba1bb9556b4d733f197122d2"),
-    2: (261656, "d5ebaf403641b23e4605ebfcf6a404dd43dcdef1de8de33f6a295f23cba48466"),
+    1: (252576, "0046edeff473815597d1a2d9d76fd7fc2a92856c11f27a92501bbf4287e1df73"),
+    2: (257424, "7acb38dec1e2b8a45fcf743c6922cf96a06bf6d19827f80be563fcac5ac474fe"),
 }
-S12 = bytes.fromhex("056fcd4fc44ce0233a5e9a27b842f07e651a8db13ae6ed79af52acc58fc83e9fb9a74abf071f1847")
-S21 = bytes.fromhex("efec83ddfc651cd0475f473edcbd5c2bd400a15e85fdb6ae0b36b6da4afd4c8364916c9ac6a65885")
-S1 = bytes.fromhex("51478302ad654ef225cb10be344f1f0d46497ab69afa8f3eade69013dec65fed512dc80f616253e3")
-S2 = bytes.fromhex("4ccc4ccf860cdd72a91184aa56d92899e33aa8fcaf19d6ca7b2c161d7c6a7575c41b69fefa3e67d3")
-S11 = bytes.fromhex("2865f40cefe136d8b68a04517817e64bb2d2bf9cac1d1d4e2a1dbf96a349a46d48f65217947f11c4")
+S12 = bytes.fromhex("dfaa7275922e5c1652ba7ec791b13e6a8491e09177a1189f4767c3b91e762df777e1d9477df048f0")
+S21 = bytes.fromhex("0113167a288664e2031ddee260645ff5e02a926c592a7e5f04ebb47a1a0056eb0fb6ebd657e347b4")
+S1 = bytes.fromhex("0a60b6c51e6d179fb09bc5cd74df9ef77c58c65cf12457ea925a98a03c1319766c55a49610facd3d")
+S2 = bytes.fromhex("048fa3caaf0b097070e60fb339669ce850db70d2b16ee68395793770fc626e22abdcfa1167f71c45")
+S11 = bytes.fromhex("02128962c53fcd755d0279186abd4addd9c7e3874abdaa2355aa8580a2bdd5a82e7d41f3461db520")
 
 MALFORMED = "malformed leanPCS claim: the bytes are not a version 1 claim on 2\\^16 to 2\\^32 words"
 REJECTED = "does not prove the given claims"
@@ -156,10 +156,10 @@ def test_aggregates_opening_proofs(opening_proofs):
     key = lpq.XmssSecretKey.from_seed_pruned(b"\x0a" * 32, 4)
     claim = (key.public_key, message)
     mixed = lpq.aggregate([leaf], [(*claim, key.sign(message, 0))], leanpcs_opening_proofs=[first])
-    assert mixed.leanpcs_statements == [S12, S1]
+    assert mixed.leanpcs_statements == [S1, S12]
     assert mixed.xmss_claims == [claim]
-    received = lpq.Aggregate.from_bytes(mixed.to_bytes(), [claim], [], [S1, S12])
-    assert received.leanpcs_statements == [S12, S1]
+    received = lpq.Aggregate.from_bytes(mixed.to_bytes(), [claim], [], [S12, S1])
+    assert received.leanpcs_statements == [S1, S12]
 
     kept = lpq.aggregate([mixed], leanpcs_statements=[S1, S1])
     assert kept.leanpcs_statements == [S1]
