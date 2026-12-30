@@ -1,6 +1,6 @@
 module
 
-public import NativeVm.Model.Tables
+public import NativeVm.Math.Tables.Claims
 
 /-!
 # `tableColumnClaims` table by table
@@ -35,15 +35,13 @@ public section
 
 variable {ev : Array (Array EW × Array EW)}
 
-theorem bases_eq : globalColumnBasesW = #[6, 21, 36, 44, 57, 71] := by decide +kernel
-
 private theorem rawTableColumnClaims_eq (h : ev.size = 6) :
     (rawTableColumnClaims ev).toList = (List.range 6).flatMap (claimsOf ev) := by
   rcases ev with ⟨l⟩
   simp only [List.size_toArray] at h
   match l, h with
   | [a, b, c, d, e, f], _ =>
-    simp [rawTableColumnClaims, claimsOf, cf, bases_eq, List.range_succ]
+    simp [rawTableColumnClaims, claimsOf, cf, NativeVm.Math.Tables.globalColumnBasesW_eq, List.range_succ]
 
 theorem length_claimsOf (i : Nat) : (claimsOf ev i).length = (ev.getD i (#[], #[])).2.size := by
   simp [claimsOf, cf]

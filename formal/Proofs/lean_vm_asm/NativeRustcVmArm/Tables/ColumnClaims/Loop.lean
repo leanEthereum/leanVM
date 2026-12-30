@@ -143,7 +143,7 @@ theorem evals_size {d : DataMem} {a : BitVec 64} {ev : Array (Array EW × Array 
   h.1.trans nTables_eq_six
 
 theorem base_le (i : Nat) : globalColumnBasesW.getD i 0 ≤ 71 := by
-  rw [bases_eq]
+  rw [NativeVm.Math.Tables.globalColumnBasesW_eq]
   rcases i with _ | _ | _ | _ | _ | _ | i <;> simp
 
 theorem saved_of {L : List XReg} (h : L.all calleeSaved = true) {r : XReg}

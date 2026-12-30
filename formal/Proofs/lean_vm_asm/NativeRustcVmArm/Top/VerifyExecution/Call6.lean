@@ -66,7 +66,7 @@ theorem call6 (hp : Placed code k)
       ((walkPublic (progOf m0 m0.regs.X1 m0.regs.X2) P bus L rate ood
         (cs ++ tableColumnClaims ev) ev).run s)) st := by
   have hN : tableColumnClaimsStack ≤ 17984 := by decide
-  have hsz := NativeRustcVm.Top.tableColumnClaims_size hsh.1 fun t ht ↦ (hsh.2 t ht).1
+  have hsz := NativeVm.Math.Tables.tableColumnClaims_size hsh.1 fun t ht ↦ (hsh.2 t ht).1
   have hfits : cs.size + (tableColumnClaims ev).size ≤ claimCap := by
     rw [hcs, hsz]; decide
   obtain ⟨hwf, hm⟩ := h.env g
