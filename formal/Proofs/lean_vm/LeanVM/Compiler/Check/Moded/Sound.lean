@@ -155,20 +155,13 @@ theorem dispK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs gs nfp jc x entry one sfp
                 (o = nfp ∧ k = 2 + args.length + rets.length)) ∨ (o = nfp ∧ k = 1)) ∨ (o = nfp ∧ k = 0)) ∨
                   (o = nfp ∧ 2 + args.length + 0 ≤ k ∧ k < 2 + args.length + 0 + rets.length)) := by
             intro o k
-            simp only [List.mem_range, false_or]
-            constructor
-            · rintro ⟨rfl, hk⟩
-              by_cases k0 : k = 0
-              · exact Or.inl (Or.inr ⟨rfl, k0⟩)
-              by_cases k1 : k = 1
-              · exact Or.inl (Or.inl (Or.inr ⟨rfl, k1⟩))
-              by_cases k2 : k < 2 + args.length
-              · exact Or.inl (Or.inl (Or.inl (Or.inl ⟨rfl, k - 2, by omega, by omega⟩)))
-              by_cases k3 : k = 2 + args.length + rets.length
-              · exact Or.inl (Or.inl (Or.inl (Or.inr ⟨rfl, k3⟩)))
-              · exact Or.inr ⟨rfl, by omega, by omega⟩
-            · rintro ((((⟨rfl, j, h1, h2⟩ | ⟨rfl, h1⟩) | ⟨rfl, h1⟩) | ⟨rfl, h1⟩) | ⟨rfl, h1, h2⟩)
-              all_goals exact ⟨rfl, by omega⟩
+            have hj : (∃ j ∈ List.range args.length, k = 2 + j) ↔ 2 ≤ k ∧ k < 2 + args.length :=
+              ⟨fun ⟨j, hj, e⟩ => by have := List.mem_range.mp hj; omega,
+                fun h => ⟨k - 2, List.mem_range.mpr (by omega), by omega⟩⟩
+            by_cases ho : o = nfp
+            · simp only [ho, hj, true_and, false_or]
+              omega
+            · simp [ho]
           refine ⟨_, ?_, r1.ext x2 ?_ rfl ?_ ?_ rfl rfl rfl, by
             rw [g3]; change pos + (args.length + (6 + rets.length)) = _; omega⟩
           · have e4 : ((fs == gs) && isCell cx xv x && cellsIn cx S0 as && as.length == args.length &&

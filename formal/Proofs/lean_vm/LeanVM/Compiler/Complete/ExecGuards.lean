@@ -42,8 +42,6 @@ theorem sKeeps_addRun (st : MSt) (b n : ℕ) : SKeeps st (st.addRun b n) := fun 
 
 theorem sKeeps_addHRun (st : MSt) (p a n : ℕ) : SKeeps st (st.addHRun p a n) := sKeeps_of_eq (MSt.addHRun_S st p a n)
 
-set_option linter.unusedTactic false in
-set_option linter.extra.unreachableTactic false in
 theorem sKeeps_lhintIn {cx : MCx} {fired : List Core.Hint} {st st' : MSt} {lh : LHint}
     (h : lhintIn cx fired st lh = some st') : SKeeps st st' := by
   have hd : ∀ {d : BitsDest} {pos len : ℕ}, destIn st d pos len = some st' → SKeeps st st' := fun {d _ _} h => by

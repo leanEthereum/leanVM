@@ -264,11 +264,10 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
   have hW0 := hE.chk
   have hWc := hW0.compiled
   have hstat := dispatch_static hW0 htfX hpa hds
-  obtain ⟨-, hncont⟩ : dispatchOk (loopTable X.W.p) (callees, nfp, x) = true ∧
-      callees.contains X.tf.core.id = false := by
+  have hncont : callees.contains X.tf.core.id = false := by
     have hl := hE.loopOk
     simp only [loopB, Bool.and_eq_true, List.all_eq_true] at hl
-    simpa using hl.1.2 _ hds
+    simpa using (hl.1.2 _ hds).2
   have hneq : cl.f ≠ X.f := by
     intro he'
     have : callees.contains X.tf.core.id = true := by

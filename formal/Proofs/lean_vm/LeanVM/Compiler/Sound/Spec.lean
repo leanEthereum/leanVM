@@ -276,9 +276,6 @@ def locs (g : FnId) : VMap Loc :=
 /-- **The valuation of function `g` at frame `fp`**: every value is the word of its place. -/
 noncomputable def vf (g : FnId) (fp : K) : Val := valP W.L fp (W.locs g)
 
-/-- A loop helper whose frames are reserved in one run. -/
-def registered (g : FnId) : Prop := ((loopTable W.p)[g]?).any (·.registered) = true
-
 /-- **A function's precondition** at frame `fp`: it is a function other than `main`, the jump
 tables it reads are written, its frame holds its own pointer past its return cells, and what its
 callers are asked for holds of its argument words. -/

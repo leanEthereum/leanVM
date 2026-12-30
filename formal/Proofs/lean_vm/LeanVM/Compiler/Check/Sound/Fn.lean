@@ -182,7 +182,7 @@ theorem passW_ok {h : List LHint} {o : LOp} {f : Facts} {k : Facts → Bool} (hp
     (hl : learnW W f o k = true) : ∃ f', k f' = true ∧ StepF Γ fp f f' [.op h o] True := by
   obtain ⟨f', hk, hf'⟩ := learnW_ok (Γ := Γ) (fp := fp) hl
   refine ⟨f', hk, fun s hs => ⟨h, o, List.mem_singleton.mp hs⟩, fun pos N kj kretP khalt hf hs => ?_⟩
-  obtain ⟨hr, hN⟩ := opSem_plain hpow hfr hp (show OpSem Γ fp o pos N kj from hs)
+  obtain ⟨hr, hN⟩ := opSem_plain hpow hfr hp (show OpSem Γ fp o N kj from hs)
   exact ⟨hf' hf hr, trivial, hN⟩
 
 include hP hR hpow hfr in
@@ -202,7 +202,7 @@ theorem miStepT_ok {main : Bool} (hm : main = true → fp = 1) {m : Mi} : ∀ (p
     obtain ⟨f', hk, hf'⟩ := learnW_ok (Γ := Γ) (fp := fp) h
     refine ⟨ps, f', hk, [.op hh o], rfl, fun s hs => ⟨hh, o, List.mem_singleton.mp hs⟩,
       fun pos N kj kretP khalt hf hs => ?_⟩
-    obtain ⟨hr, hN⟩ := opSem_mi hpow hfr hc hf (show OpSem Γ fp o pos N kj from hs)
+    obtain ⟨hr, hN⟩ := opSem_mi hpow hfr hc hf (show OpSem Γ fp o N kj from hs)
     exact ⟨hf' hf hr, miOp_ok hP' hc hf hr, hN⟩
   intro ps
   induction ps with

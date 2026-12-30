@@ -326,7 +326,7 @@ def OpTrackedStmt : Prop :=
     (st st' : MSt), chkS X.cx (.op h o) pos exit cs st = some (st', cs') →
     (exit = true → st'.hq = []) →
     (blockOps X.pf.fn.body 0)[pos]? = some o →
-    ∀ (P : Prop) (KJ : E → E → Prop), OpSem X.Γ (addressOfIndex X.fp) o pos P KJ →
+    ∀ (P : Prop) (KJ : E → E → Prop), OpSem X.Γ (addressOfIndex X.fp) o P KJ →
     (∀ d fv, KJ d fv → ∃ pc' fp', g ^ pc' = d.limb 0 ∧ g ^ fp' = fv.limb 0 ∧
       pc' < X.C.ops.size ∧ fp' < maxCells) →
     (exit = true → ∀ x first dst, o = .slot x first dst → X.SelIn x first) →
@@ -363,7 +363,7 @@ def HeadTrackedStmt : Prop :=
 after its hints: one tracked step to the next instruction. -/
 def InstrTrackedStmt : Prop :=
   ∀ (X : IW), X.Ok → ∀ (pos : ℕ) (o : LOp), (blockOps X.pf.fn.body 0)[pos]? = some o →
-    o.isJump = false → Holds X.L (X.pc0 + pos) (addressOfIndex X.fp) (X.Γ.R o) →
+    o.isJump = false → Holds X.L (addressOfIndex X.fp) (X.Γ.R o) →
     ∀ (a a1 a2 : Track),
       LeanVM.Prover.Exec.HintsAt X.C X.M X.U X.fp a ((X.C.hints[X.pc0 + pos]?).getD []) a1 →
       (∀ op, LeanVM.Compiler.OpOf o op → LeanVM.Prover.Exec.OpAt X.M X.fp a1 op a2) →

@@ -23,8 +23,6 @@ open LeanVM.Guest.Memory (splice)
 theorem hintOf_exec (rh : RHint) : LeanVM.Compiler.HintOf (.resolved rh) (execHint rh) := by
   cases rh <;> constructor
 
-set_option linter.unusedTactic false in
-set_option linter.extra.unreachableTactic false in
 theorem hintAt_grows {C : LeanVM.Prover.Exec.Ctx} {M : ℕ → E} {U fp : ℕ} {a a' : Track} {h : XHint}
     (hh : HintAt C M U fp a h a') : LeanVM.Compiler.Grows a a' := by
   intro c hc
@@ -33,18 +31,9 @@ theorem hintAt_grows {C : LeanVM.Prover.Exec.Ctx} {M : ℕ → E} {U fp : ℕ} {
     | (obtain ⟨-, rfl⟩ := hh; first | exact hc | exact Or.inl hc)
     | (obtain ⟨_, -, -, rfl⟩ := hh; exact Or.inl hc)
     | (obtain ⟨_, _, -, -, -, rfl⟩ := hh; exact Or.inl hc)
-    | (obtain ⟨-, -, -, -, rfl⟩ := hh; exact Or.inl hc)
     | (obtain ⟨_, _, -, -, -, -, -, rfl⟩ := hh; exact Or.inl hc)
-    | (obtain ⟨_, -, -, -, -, rfl⟩ := hh; exact Or.inl hc)
-    | (obtain ⟨_, _, -, -, -, -, -, rfl⟩ := hh; exact Or.inl hc)
-    | (obtain ⟨_, -, -, -, -, -, -, rfl⟩ := hh; exact Or.inl hc)
-    | (obtain ⟨-, -, _, -, -, rfl⟩ := hh; exact Or.inl hc)
-    | (obtain ⟨-, -, _, _, -, -, -, -, rfl⟩ := hh; exact Or.inl hc)
-    | (obtain ⟨-, -, _, -, -, -, rfl⟩ := hh; exact Or.inl hc)
     | (obtain ⟨-, -, _, _, _, -, -, -, -, -, rfl⟩ := hh; exact Or.inl hc)
     | (obtain ⟨-, -, _, _, _, -, -, -, -, -, -, rfl⟩ := hh; exact Or.inl hc)
-    | (obtain ⟨-, -, _, _, -, -, -, -, -, rfl⟩ := hh; exact Or.inl hc)
-    | (obtain ⟨-, -, -, rfl⟩ := hh; exact Or.inl hc)
 
 /-- The entries a hint pops from stream `s`. -/
 def curInc (s : String) : XHint → ℕ
@@ -52,8 +41,6 @@ def curInc (s : String) : XHint → ℕ
   | .witnessHeap name _ _ _ => if s = name then 1 else 0
   | _ => 0
 
-set_option linter.unusedTactic false in
-set_option linter.extra.unreachableTactic false in
 /-- A hint keeps the cursors but a witness's, which moves one entry on. -/
 theorem hintAt_cur {C : LeanVM.Prover.Exec.Ctx} {M : ℕ → E} {U fp : ℕ} {a a' : Track} {h : XHint}
     (hh : HintAt C M U fp a h a') :
@@ -74,16 +61,9 @@ theorem hintAt_cur {C : LeanVM.Prover.Exec.Ctx} {M : ℕ → E} {U fp : ℕ} {a 
     | (obtain ⟨-, rfl⟩ := hh; rfl)
     | (obtain ⟨_, -, -, rfl⟩ := hh; rfl)
     | (obtain ⟨_, _, -, -, -, rfl⟩ := hh; rfl)
-    | (obtain ⟨-, -, -, -, rfl⟩ := hh; rfl)
     | (obtain ⟨_, _, -, -, -, -, -, rfl⟩ := hh; rfl)
-    | (obtain ⟨_, -, -, -, -, -, -, rfl⟩ := hh; rfl)
-    | (obtain ⟨-, -, _, -, -, rfl⟩ := hh; rfl)
-    | (obtain ⟨-, -, _, _, -, -, -, -, rfl⟩ := hh; rfl)
-    | (obtain ⟨-, -, _, -, -, -, rfl⟩ := hh; rfl)
     | (obtain ⟨-, -, _, _, _, -, -, -, -, -, rfl⟩ := hh; rfl)
     | (obtain ⟨-, -, _, _, _, -, -, -, -, -, -, rfl⟩ := hh; rfl)
-    | (obtain ⟨-, -, _, _, -, -, -, -, -, rfl⟩ := hh; rfl)
-    | (obtain ⟨-, -, -, rfl⟩ := hh; rfl)
 
 /-! ## Lists -/
 
@@ -221,8 +201,6 @@ theorem sameQ_destIn {st st' : MSt} {d : BitsDest} {pos len : ℕ} (h : destIn s
       · cases h; exact sameQ_addHRun _ _ _ _
       · cases h
 
-set_option linter.unusedTactic false in
-set_option linter.extra.unreachableTactic false in
 theorem lhintIn_keeps {cx : MCx} {fired : List Core.Hint} {st st' : MSt} {lh : LHint}
     (h : lhintIn cx fired st lh = some st') : SameQ st st' := by
   cases lh with
@@ -237,7 +215,7 @@ theorem lhintIn_keeps {cx : MCx} {fired : List Core.Hint} {st st' : MSt} {lh : L
       simp only [lhintIn] at h
       cases rh <;> simp only [rhintIn] at h
       all_goals first
-        | (cases h; first | exact sameQ_refl _ | exact sameQ_add _ _ | exact sameQ_addRun _ _ _)
+        | (cases h; first | exact sameQ_refl _ | exact sameQ_addRun _ _ _)
         | (obtain ⟨-, rfl⟩ := need_some h
            first | exact sameQ_add _ _ | exact sameQ_addRun _ _ _ | exact sameQ_addHRun _ _ _ _)
         | (split at h
@@ -433,15 +411,6 @@ structure FQ (X : IW) (a : Track) (qs : List Core.Hint) (en : List Ev) (nb nxt j
     ∀ k < len, ∀ b, Memory.cellAt X.σ p (off + k) = addressOfIndex b → b < X.U → aj.W b
   bufn : ∀ k < jb, ∀ h, (bufHints X.es)[nb + k]? = some h → ∀ c : ℕ,
     vcell X.pf.locs (bufDst h) = some c → aj.W (X.fp + c)
-
-theorem FQ.mono {a : Track} {qs : List Core.Hint} {en : List Ev} {nb nxt jc jb : ℕ} {st st' : MSt}
-    {aj aj' : Track} (h : X.FQ a qs en nb nxt jc jb st aj) (hg : LeanVM.Compiler.Grows aj aj')
-    (hm : MInv X.M X.fp st' aj') (hn : aj'.next = aj.next) (hc : ∀ s, aj'.cur s = aj.cur s) :
-    X.FQ a qs en nb nxt jc jb st' aj' :=
-  ⟨hm, fun c hc' => hg _ (h.grows c hc'), hn.trans h.next, fun s => (hc s).trans (h.cur s),
-    fun i hi ch hch v hv c hvc => hg _ (h.names i hi ch hch v hv c hvc),
-    fun i hi ch hch p off len hd k hk b hb hbU => hg _ (h.heap i hi ch hch p off len hd k hk b hb hbU),
-    fun k hk hh hb c hvc => hg _ (h.bufn k hk hh hb c hvc)⟩
 
 theorem hintsAt_eq (X : IW) {pos : ℕ} (hpos : pos < X.l.code.size) :
     hintsAt X.cx pos = X.l.code[pos].hints := by

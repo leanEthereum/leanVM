@@ -162,7 +162,7 @@ variable {code : List LOp}
 
 /-- Through a straight-line instruction that holds, counted. -/
 theorem op_runC (hL : Loaded prog Γ code) {pos : ℕ} {o : LOp} (hat : code[pos]? = some o)
-    (hj : o.isJump = false) (h : Holds Γ.L (Γ.pc0 + pos) fp (Γ.R o)) :
+    (hj : o.isJump = false) (h : Holds Γ.L fp (Γ.R o)) :
     RunC prog Γ.L ⟨addressOfIndex (Γ.pc0 + pos), fp⟩ ⟨addressOfIndex (Γ.pc0 + pos + 1), fp⟩
       (lopCnt o) := by
   obtain ⟨hf, hpc⟩ := hL.at hat
@@ -188,7 +188,7 @@ theorem jump_runC (hL : Loaded prog Γ code) {pos oc od of : ℕ} {fall : Prop}
 
 /-- Through straight-line instructions that hold, counted. -/
 theorem seg_runC (hL : Loaded prog Γ code) : ∀ (ops : List LOp) (pos : ℕ),
-    (∀ o ∈ ops, o.isJump = false) → CodeAt code pos ops → SegHolds Γ fp ops pos →
+    (∀ o ∈ ops, o.isJump = false) → CodeAt code pos ops → SegHolds Γ fp ops →
     RunC prog Γ.L ⟨addressOfIndex (Γ.pc0 + pos), fp⟩
       ⟨addressOfIndex (Γ.pc0 + (pos + ops.length)), fp⟩ (opsCnt ops)
   | [], pos, _, _, _ => by
@@ -197,10 +197,7 @@ theorem seg_runC (hL : Loaded prog Γ code) : ∀ (ops : List LOp) (pos : ℕ),
       simpa using RunC.refl (prog := prog) (L := Γ.L) _
   | o :: os, pos, hj, hat, hs => by
       obtain ⟨h0, h1⟩ := codeAt_cons.mp hat
-      have ho : Holds Γ.L (Γ.pc0 + pos) fp (Γ.R o) := hs 0 (by simp)
-      have hos : SegHolds Γ fp os (pos + 1) := fun i hi => by
-        have := hs (i + 1) (by simpa using hi)
-        simpa [Nat.add_assoc, Nat.add_comm 1 i] using this
+      obtain ⟨ho, hos⟩ := segHolds_cons.mp hs
       have r1 := op_runC hL h0 (hj o (by simp)) ho
       have r2 := seg_runC hL os (pos + 1) (fun o' h => hj o' (by simp [h])) h1 hos
       have e1 : Γ.pc0 + pos + 1 = Γ.pc0 + (pos + 1) := by omega
@@ -312,7 +309,7 @@ theorem set_jump (o : Cell) (k : KVal) (oc od of : Cell) :
 /-- A `SET` that holds, then a `JUMP` with its cells in `K`. -/
 theorem setJump_runC (hL : Loaded prog Γ code) {pos o oc od of : ℕ} {k : KVal} {fall : Prop}
     {taken : E → E → Prop} (h0 : code[pos]? = some (LOp.set o k))
-    (h1 : code[pos + 1]? = some (LOp.jump oc od of)) (hs : Holds Γ.L (Γ.pc0 + pos) fp (Γ.R (.set o k)))
+    (h1 : code[pos + 1]? = some (LOp.jump oc od of)) (hs : Holds Γ.L fp (Γ.R (.set o k)))
     (hj : JumpAt Γ fp oc od of fall taken) :
     (fall ∧ RunC prog Γ.L ⟨addressOfIndex (Γ.pc0 + pos), fp⟩
         ⟨addressOfIndex (Γ.pc0 + (pos + 2)), fp⟩ setJump) ∨
@@ -349,7 +346,7 @@ theorem ite_runs (hL : Loaded prog Γ code) {h : List LHint} {c bdest sfp : Cell
       · simp only [↓reduceIte, codeAt_cons] at hnat
         obtain ⟨h2, h3, -⟩ := hnat
         have h2' : code[pos + 2 + blockSize zero]? = some _ := h2
-        have hrest : ∀ ks', (Holds Γ.L (Γ.pc0 + (pos + 2 + blockSize zero)) fp
+        have hrest : ∀ ks', (Holds Γ.L fp
               (Γ.R (.set edest (.local (elseAt pos zero true + blockSize nonzero)))) ∧
             JumpAt Γ fp one edest sfp False (fun d f =>
               d = Γ.tgt (elseAt pos zero true + blockSize nonzero) ∧ f = ofK fp ∧ next rest ks')) →

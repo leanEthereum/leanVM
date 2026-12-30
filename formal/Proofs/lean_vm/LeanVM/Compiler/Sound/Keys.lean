@@ -31,7 +31,7 @@ variable {κ : ℕ} {Γ : Site κ} {fp : K}
 
 /-- The slots `vs` of `main`'s frame at `fp` from cell `c` on are written. -/
 def SetsHold (Γ : Site κ) (fp : K) (c : ℕ) (vs : List KVal) : Prop :=
-  ∀ i v, vs[i]? = some v → Holds Γ.L 0 fp (Γ.R (.set (c + i) v))
+  ∀ i v, vs[i]? = some v → Holds Γ.L fp (Γ.R (.set (c + i) v))
 
 theorem sets_sem : ∀ {ps : List PStmt} {vs : List KVal} {c pos : ℕ} {N : Prop} {kj : E → E → Prop} {kret : Prop}
     {khalt : E → E → Prop}, setsB c ps vs = true → PStmt.SemList Γ fp ps pos N kj kret khalt →
@@ -60,8 +60,8 @@ theorem sets_sem : ∀ {ps : List PStmt} {vs : List KVal} {c pos : ℕ} {N : Pro
   | .halt .. :: _, _, _, _, _, _, _, _, h, _ => by simp [setsB] at h
 
 /-- An instruction that is no jump, then what follows it. -/
-theorem opSem_split {o : LOp} (hj : o.isJump = false) {pos : ℕ} {N : Prop} {kj : E → E → Prop}
-    (h : OpSem Γ fp o pos N kj) : Holds Γ.L (Γ.pc0 + pos) fp (Γ.R o) ∧ N := by
+theorem opSem_split {o : LOp} (hj : o.isJump = false) {N : Prop} {kj : E → E → Prop}
+    (h : OpSem Γ fp o N kj) : Holds Γ.L fp (Γ.R o) ∧ N := by
   cases o <;> first | exact h | cases hj
 
 /-- The branch of a group: past it the run goes on, and where the guard is not zero the `nonzero` block's cells are
@@ -110,13 +110,13 @@ theorem guards_filled (hl : Γ.l.PowOk) {S : Slots} {base : ℕ} : ∀ {ps : Lis
     guardsB S base one gs ps = true → (∀ o, one = some o → wd Γ.L fp o = ofK fp) → fp = 1 →
       Γ.pc0 + (pos + blockSize ps) < 2 ^ 128 → PStmt.SemList Γ fp ps pos N kj kret khalt →
       ∀ g ∈ gs, wd Γ.L fp g.1 ≠ 0 → ∀ s v, g.2.1 ≤ s → s < g.2.2 → S.vals[s]? = some v →
-        Holds Γ.L 0 fp (Γ.R (.set (base + s) v))
+        Holds Γ.L fp (Γ.R (.set (base + s) v))
   | _, _, [], _, _, _, _, _, _, _, _, _, _ => fun _ h => nomatch h
   | [], _, _ :: _, _, _, _, _, _, h, _, _, _, _ => by simp [guardsB] at h
   | .op _ o :: ss, one, g :: gs, pos, N, kj, kret, khalt, h, ho, hfp, hpc, hs => by
       simp only [blockSize, stmtSize] at hpc
       obtain ⟨hj, one', h, hone⟩ := guardsB_op h
-      have hs := opSem_split hj (show OpSem Γ fp o pos _ kj from hs)
+      have hs := opSem_split hj (show OpSem Γ fp o _ kj from hs)
       refine guards_filled hl h (fun c hc => ?_) hfp (by simp only [stmtSize]; omega) hs.2
       rcases hone with rfl | ⟨c', rfl, rfl⟩
       · exact ho c hc

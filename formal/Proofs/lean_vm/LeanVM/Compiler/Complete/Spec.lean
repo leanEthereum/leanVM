@@ -89,16 +89,15 @@ closing jump. Only the last statement of a block may leave by `kj` (an arm's exi
 table or to the join); a straight-line jump elsewhere, and in an `ite`'s blocks, falls through. -/
 def cplS : PStmt → List Stmt → ℕ → List Kid → (List Stmt → List Kid → Prop) →
     (List Kid → E → E → Prop) → Prop → Prop → Prop
-  | .op _ o, cs, pos, ks, next, kj, _, _ => OpSem Γ fp o pos (next cs ks) (kj ks)
+  | .op _ o, cs, _, ks, next, kj, _, _ => OpSem Γ fp o (next cs ks) (kj ks)
   | .ite _ c bdest sfp zero hasElse edest one nonzero, cs, pos, ks, next, _, kret, khalt =>
       match ctrlSplit cs with
       | some (.ite cv z n, rest) =>
-          Holds Γ.L (Γ.pc0 + pos) fp (Γ.R (.set bdest (.local (elseAt pos zero hasElse)))) ∧
+          Holds Γ.L fp (Γ.R (.set bdest (.local (elseAt pos zero hasElse)))) ∧
           JumpAt Γ fp c bdest sfp
             (σ cv = 0 ∧ cplL zero z (pos + 2) ks
               (fun ks' => if hasElse then
-                  Holds Γ.L (Γ.pc0 + (pos + 2 + blockSize zero)) fp
-                    (Γ.R (.set edest (.local (elseAt pos zero hasElse + blockSize nonzero)))) ∧
+                  Holds Γ.L fp (Γ.R (.set edest (.local (elseAt pos zero hasElse + blockSize nonzero)))) ∧
                   JumpAt Γ fp one edest sfp False (fun d f =>
                     d = Γ.tgt (elseAt pos zero hasElse + blockSize nonzero) ∧ f = ofK fp ∧
                       next rest ks')
@@ -112,8 +111,8 @@ def cplS : PStmt → List Stmt → ℕ → List Kid → (List Stmt → List Kid 
   | .chain _ join x entry one sfp firsts stages, cs, pos, ks, next, _, kret, khalt =>
       match ctrlSplit cs with
       | some (s, rest) =>
-          Holds Γ.L (Γ.pc0 + pos) fp (Γ.R (.set join (.local (pos + 3 + stagesSize stages)))) ∧
-          Holds Γ.L (Γ.pc0 + pos + 1) fp (Γ.R (.slot x (firsts.headD 0) entry)) ∧
+          Holds Γ.L fp (Γ.R (.set join (.local (pos + 3 + stagesSize stages)))) ∧
+          Holds Γ.L fp (Γ.R (.slot x (firsts.headD 0) entry)) ∧
           JumpAt Γ fp one entry sfp False (fun d f =>
             cplStages stages ((s :: rest).take stages.length) (pos + 3)
               (next ((s :: rest).drop stages.length)) kret khalt ks d f)
@@ -122,23 +121,20 @@ def cplS : PStmt → List Stmt → ℕ → List Kid → (List Stmt → List Kid 
       match ctrlSplit cs, ks with
       | some (s, rest), (kfp, ck) :: ks' =>
           Γ.L.read (fp * addressOfIndex c.nfp) = some (ofK (addressOfIndex kfp)) ∧
-          SegHolds Γ fp (callPre pos c) pos ∧
+          SegHolds Γ fp (callPre pos c) ∧
           JumpAt Γ fp c.oc c.entry c.nfp
-            (¬ callTaken σ s ∧
-              SegHolds Γ fp (callRets c.nfp c.args.length c.rets) (pos + (callPre pos c).length + 1) ∧
-              next rest ks')
+            (¬ callTaken σ s ∧ SegHolds Γ fp (callRets c.nfp c.args.length c.rets) ∧ next rest ks')
             (fun d f => callTaken σ s ∧ d = ofK (addressOfIndex (Γ.ent c.callee)) ∧
               f = ofK (addressOfIndex kfp) ∧ ∃ r, KidRuns prog Γ.L (Γ.ent c.callee) kfp ck r ∧
                 if c.tail then retRegs Γ.L fp = some r ∧ kret
                 else r = ⟨addressOfIndex (Γ.pc0 + (pos + (callPre pos c).length + 1)), fp⟩ ∧
-                  SegHolds Γ fp (callRets c.nfp c.args.length c.rets)
-                    (pos + (callPre pos c).length + 1) ∧ next rest ks')
+                  SegHolds Γ fp (callRets c.nfp c.args.length c.rets) ∧ next rest ks')
       | _, _ => False
-  | .loopNext _ callee nfp entry oc one args consts, cs, pos, ks, next, _, kret, _ =>
+  | .loopNext _ callee nfp entry oc one args consts, cs, _, ks, next, _, kret, _ =>
       match ctrlSplit cs, ks with
       | some (s, rest), (kfp, ck) :: ks' =>
           Γ.L.read (fp * addressOfIndex nfp) = some (ofK (addressOfIndex kfp)) ∧
-          SegHolds Γ fp (loopPre callee nfp entry one args consts) pos ∧
+          SegHolds Γ fp (loopPre callee nfp entry one args consts) ∧
           JumpAt Γ fp oc entry nfp (¬ callTaken σ s ∧ next rest ks')
             (fun d f => callTaken σ s ∧ d = ofK (addressOfIndex (Γ.ent callee)) ∧
               f = ofK (addressOfIndex kfp) ∧ ∃ r, KidRuns prog Γ.L (Γ.ent callee) kfp ck r ∧
@@ -147,15 +143,15 @@ def cplS : PStmt → List Stmt → ℕ → List Kid → (List Stmt → List Kid 
   | .dispatch _ callees nfp joinCell x entry one sfp first args rets, cs, pos, ks, next, _, _, _ =>
       match ctrlSplit cs, ks with
       | some (_, rest), (kfp, ck) :: ks' =>
-          SegHolds Γ fp (dispatchPre pos nfp joinCell x entry sfp first args rets) pos ∧
+          SegHolds Γ fp (dispatchPre pos nfp joinCell x entry sfp first args rets) ∧
           JumpAt Γ fp one entry nfp False (fun d f => f = ofK (addressOfIndex kfp) ∧
             ∃ g ∈ callees, d = ofK (addressOfIndex (Γ.ent g)) ∧ ∃ r, KidRuns prog Γ.L (Γ.ent g) kfp ck r ∧
               r = ⟨addressOfIndex (Γ.pc0 + (pos + args.length + 6)), fp⟩ ∧
-              SegHolds Γ fp (callRets nfp args.length rets) (pos + args.length + 6) ∧ next rest ks')
+              SegHolds Γ fp (callRets nfp args.length rets) ∧ next rest ks')
       | _, _ => False
   | .ret _ one, _, _, _, _, _, kret, _ => JumpAt Γ fp one 0 1 False (fun _ _ => kret)
-  | .halt _ one dest, _, pos, _, _, _, _, khalt =>
-      Holds Γ.L (Γ.pc0 + pos) fp (Γ.R (.set dest .endSentinel)) ∧
+  | .halt _ one dest, _, _, _, _, _, _, khalt =>
+      Holds Γ.L fp (Γ.R (.set dest .endSentinel)) ∧
       JumpAt Γ fp one dest one False (fun _ f => f = ofK fp ∧ khalt)
 
 /-- What the instructions of a placed block need of the memory, the core block being `cs`;
@@ -520,12 +516,12 @@ variable {κ₀ : ℕ} (Γ : Site κ₀) (fp : ℕ) (σ : Val) (hdr : E × E) (F
 def fwd (n : ℕ) : E := if n = 0 then hdr.1 else if n = 1 then hdr.2 else FS.Ψ n
 
 /-- A straight-line instruction holds on every memory `Ag` admits. -/
-def HW (pc : ℕ) (o : LOp) : Prop :=
-  ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L → Holds L pc (addressOfIndex fp) (Γ.R o)
+def HW (o : LOp) : Prop :=
+  ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L → Holds L (addressOfIndex fp) (Γ.R o)
 
-/-- Straight-line instructions from `pos`. -/
-def SegW (ops : List LOp) (pos : ℕ) : Prop :=
-  ∀ i (h : i < ops.length), HW Γ fp Ag (Γ.pc0 + pos + i) ops[i]
+/-- Straight-line instructions. -/
+def SegW (ops : List LOp) : Prop :=
+  ∀ i (h : i < ops.length), HW Γ fp Ag ops[i]
 
 /-- A call's next frame pointer cell `n` holds its callee frame `kfp`'s address on every memory
 `Ag` admits, the call entered or not. -/
@@ -551,19 +547,18 @@ mutual
 its calls taking `(index, callee frame)` from `ks`. -/
 def wS : PStmt → List Stmt → ℕ → List (ℕ × ℕ) → (List Stmt → List (ℕ × ℕ) → Prop) →
     (List (ℕ × ℕ) → E → E → Prop) → Prop → Prop → Prop
-  | .op _ o, cs, pos, ks, next, kj, _, _ =>
+  | .op _ o, cs, _, ks, next, kj, _, _ =>
       match o with
       | .jump oc od of => JW fp hdr FS Ag oc od of (next cs ks) (kj ks)
-      | o => HW Γ fp Ag (Γ.pc0 + pos) o ∧ next cs ks
+      | o => HW Γ fp Ag o ∧ next cs ks
   | .ite _ c bdest sfp zero hasElse edest one nonzero, cs, pos, ks, next, _, kret, khalt =>
       match ctrlSplit cs with
       | some (.ite cv z n, rest) =>
-          HW Γ fp Ag (Γ.pc0 + pos) (.set bdest (.local (elseAt pos zero hasElse))) ∧
+          HW Γ fp Ag (.set bdest (.local (elseAt pos zero hasElse))) ∧
           JW fp hdr FS Ag c bdest sfp
             (σ cv = 0 ∧ wL zero z (pos + 2) ks
               (fun ks' => if hasElse then
-                  HW Γ fp Ag (Γ.pc0 + (pos + 2 + blockSize zero))
-                    (.set edest (.local (elseAt pos zero hasElse + blockSize nonzero))) ∧
+                  HW Γ fp Ag (.set edest (.local (elseAt pos zero hasElse + blockSize nonzero))) ∧
                   JW fp hdr FS Ag one edest sfp False (fun d f =>
                     d = Γ.tgt (elseAt pos zero hasElse + blockSize nonzero) ∧
                       f = ofK (addressOfIndex fp) ∧ next rest ks')
@@ -577,8 +572,8 @@ def wS : PStmt → List Stmt → ℕ → List (ℕ × ℕ) → (List Stmt → Li
   | .chain _ join x entry one sfp firsts stages, cs, pos, ks, next, _, kret, khalt =>
       match ctrlSplit cs with
       | some (s, rest) =>
-          HW Γ fp Ag (Γ.pc0 + pos) (.set join (.local (pos + 3 + stagesSize stages))) ∧
-          HW Γ fp Ag (Γ.pc0 + pos + 1) (.slot x (firsts.headD 0) entry) ∧
+          HW Γ fp Ag (.set join (.local (pos + 3 + stagesSize stages))) ∧
+          HW Γ fp Ag (.slot x (firsts.headD 0) entry) ∧
           JW fp hdr FS Ag one entry sfp False (fun d f =>
             wStages stages ((s :: rest).take stages.length) (pos + 3)
               (next ((s :: rest).drop stages.length)) kret khalt ks d f)
@@ -586,36 +581,33 @@ def wS : PStmt → List Stmt → ℕ → List (ℕ × ℕ) → (List Stmt → Li
   | .call _ c, cs, pos, ks, next, _, kret, _ =>
       match ctrlSplit cs, ks with
       | some (s, rest), (i, kfp) :: ks' =>
-          KfW fp Ag c.nfp kfp ∧ SegW Γ fp Ag (callPre pos c) pos ∧
+          KfW fp Ag c.nfp kfp ∧ SegW Γ fp Ag (callPre pos c) ∧
           JW fp hdr FS Ag c.oc c.entry c.nfp
-            (¬ callTaken σ s ∧
-              SegW Γ fp Ag (callRets c.nfp c.args.length c.rets) (pos + (callPre pos c).length + 1) ∧
-              next rest ks')
+            (¬ callTaken σ s ∧ SegW Γ fp Ag (callRets c.nfp c.args.length c.rets) ∧ next rest ks')
             (fun d f => callTaken σ s ∧
               if c.tail then CallW Γ FS cl c.callee kfp i hdr d f ∧ kret
               else CallW Γ FS cl c.callee kfp i
                   (Γ.tgt (pos + (callPre pos c).length + 1), ofK (addressOfIndex fp)) d f ∧
-                SegW Γ fp Ag (callRets c.nfp c.args.length c.rets) (pos + (callPre pos c).length + 1) ∧
-                next rest ks')
+                SegW Γ fp Ag (callRets c.nfp c.args.length c.rets) ∧ next rest ks')
       | _, _ => False
-  | .loopNext _ callee nfp entry oc one args consts, cs, pos, ks, next, _, kret, _ =>
+  | .loopNext _ callee nfp entry oc one args consts, cs, _, ks, next, _, kret, _ =>
       match ctrlSplit cs, ks with
       | some (s, rest), (i, kfp) :: ks' =>
-          KfW fp Ag nfp kfp ∧ SegW Γ fp Ag (loopPre callee nfp entry one args consts) pos ∧
+          KfW fp Ag nfp kfp ∧ SegW Γ fp Ag (loopPre callee nfp entry one args consts) ∧
           JW fp hdr FS Ag oc entry nfp (¬ callTaken σ s ∧ next rest ks')
             (fun d f => callTaken σ s ∧ CallW Γ FS cl callee kfp i hdr d f ∧ kret)
       | _, _ => False
   | .dispatch _ callees nfp joinCell x entry one sfp first args rets, cs, pos, ks, next, _, _, _ =>
       match ctrlSplit cs, ks with
       | some (_, rest), (i, kfp) :: ks' =>
-          SegW Γ fp Ag (dispatchPre pos nfp joinCell x entry sfp first args rets) pos ∧
+          SegW Γ fp Ag (dispatchPre pos nfp joinCell x entry sfp first args rets) ∧
           JW fp hdr FS Ag one entry nfp False (fun d f => ∃ g ∈ callees,
             CallW Γ FS cl g kfp i (Γ.tgt (pos + args.length + 6), ofK (addressOfIndex fp)) d f ∧
-            SegW Γ fp Ag (callRets nfp args.length rets) (pos + args.length + 6) ∧ next rest ks')
+            SegW Γ fp Ag (callRets nfp args.length rets) ∧ next rest ks')
       | _, _ => False
   | .ret _ one, _, _, _, _, _, kret, _ => JW fp hdr FS Ag one 0 1 False (fun _ _ => kret)
-  | .halt _ one dest, _, pos, _, _, _, _, khalt =>
-      HW Γ fp Ag (Γ.pc0 + pos) (.set dest .endSentinel) ∧
+  | .halt _ one dest, _, _, _, _, _, _, khalt =>
+      HW Γ fp Ag (.set dest .endSentinel) ∧
       JW fp hdr FS Ag one dest one False (fun _ f => f = ofK (addressOfIndex fp) ∧ khalt)
 
 /-- The frame words of a placed block on `σ`'s path. -/

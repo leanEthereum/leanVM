@@ -319,7 +319,7 @@ theorem wL_arm_next {o : Out} {blk : List PStmt} {a : List Stmt} {p T lx nf e on
     (hblk : ∀ (next : List Stmt → List (ℕ × ℕ) → Prop) (kj : List (ℕ × ℕ) → E → E → Prop),
       OutK o [] next K ks → wLc Γ fp σ hdr FS Ag cl blk a p ks next kj kret khalt)
     (hout : OutK o [] (fun _ ks' => kj ks' (Γ.tgt T) (ofK (addressOfIndex fp))) K ks)
-    (hslot : HW Γ fp Ag (Γ.pc0 + (p + blockSize blk)) (.slot lx nf e))
+    (hslot : HW Γ fp Ag (.slot lx nf e))
     (hjump : JumpTo Γ fp hdr FS Ag one e sfp T) :
     wL Γ fp σ hdr FS Ag cl (blk ++ [PStmt.op [] (.slot lx nf e), .op [] (.jump one e sfp)])
       a p ks Nf kj kret khalt := by
@@ -340,8 +340,8 @@ theorem wS_chain {h : List LHint} {join lx entry one sfp : ℕ} {firsts : List �
     {ks : List (ℕ × ℕ)} {next : List Stmt → List (ℕ × ℕ) → Prop}
     {kj : List (ℕ × ℕ) → E → E → Prop} {kret khalt : Prop}
     (hcs : ctrlSplit cs = some (s, rest))
-    (hset : HW Γ fp Ag (Γ.pc0 + pos) (.set join (.local (pos + 3 + stagesSize stages))))
-    (hslot : HW Γ fp Ag (Γ.pc0 + pos + 1) (.slot lx (firsts.headD 0) entry))
+    (hset : HW Γ fp Ag (.set join (.local (pos + 3 + stagesSize stages))))
+    (hslot : HW Γ fp Ag (.slot lx (firsts.headD 0) entry))
     (hhead : JumpTo Γ fp hdr FS Ag one entry sfp T)
     (hst : wStages Γ fp σ hdr FS Ag cl stages ((s :: rest).take stages.length) (pos + 3)
       (next ((s :: rest).drop stages.length)) kret khalt ks (Γ.tgt T) (ofK (addressOfIndex fp))) :
@@ -609,8 +609,7 @@ theorem stagesW_next {C : (ℕ → E) → Prop} {blocks : List (List PStmt)}
         (i₀ + (calls es₁).length) (q + armsSize blocks) T')
     (hsl : ∀ es₁, o₁ = .fall es₁ → PremW I ctx → ∀ Ψ, C Ψ → ∀ σ', I.Same σ' →
       ∀ kh : ℕ → E × E,
-      HW Γ I.fp (Ag σ' Ψ kh) (Γ.pc0 + (q + armsSize (blocks.take j) + blockSize blkj))
-        (.slot lx' nf e) ∧
+      HW Γ I.fp (Ag σ' Ψ kh) (.slot lx' nf e) ∧
       JumpTo Γ I.fp I.hdr ⟨patchT I Ψ σ', kh⟩ (Ag σ' Ψ kh) one e sfp T') :
     StagesW (Γ := Γ) (Ag := Ag) (cl := cl) (ctx := ctx) (I := I) C (blocks :: stagesN) blk
       (.match_ x arms :: rest) tl o i₀ q (q + armsSize (blocks.take j)) := by
@@ -735,8 +734,8 @@ theorem blkW_chainS {C : (ℕ → E) → Prop} {h : List LHint} {join lx entry o
       (.match_ x arms :: rest) tl o i₀ (pos + 3) T)
     (hhead : PremW I ctx → ∀ Ψ, C Ψ → ∀ σ', I.Same σ' → ∀ kh : ℕ → E × E,
       (∀ o' ∈ blockOps [PStmt.chain h join lx entry one sfp firsts stages] pos, o' ∈ I.ops) →
-      HW Γ I.fp (Ag σ' Ψ kh) (Γ.pc0 + pos) (.set join (.local (pos + 3 + stagesSize stages))) ∧
-      HW Γ I.fp (Ag σ' Ψ kh) (Γ.pc0 + pos + 1) (.slot lx (firsts.headD 0) entry) ∧
+      HW Γ I.fp (Ag σ' Ψ kh) (.set join (.local (pos + 3 + stagesSize stages))) ∧
+      HW Γ I.fp (Ag σ' Ψ kh) (.slot lx (firsts.headD 0) entry) ∧
       JumpTo Γ I.fp I.hdr ⟨patchT I Ψ σ', kh⟩ (Ag σ' Ψ kh) one entry sfp T) :
     BlkW Γ I ctx Ag cl C ([PStmt.chain h join lx entry one sfp firsts stages] ++ blk)
       (.match_ x arms :: rest) tl o i₀ pos := by

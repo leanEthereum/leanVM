@@ -376,8 +376,8 @@ theorem PathK.stmt {en : List Ev} {as : List Atom} {s : Stmt} {rest : List Stmt}
   | stuck => rw [hw] at h'; simp [Out.seq, Out.pre] at h'
 
 /-- A `DEREF` through a callee frame's pointer cell: the callee frame's word within the memory. -/
-theorem Ok.deref_kid (hX : X.Ok) {pc nfp off src kfp : ℕ}
-    (hh : Holds X.L pc (addressOfIndex X.fp) (.deref nfp off src))
+theorem Ok.deref_kid (hX : X.Ok) {nfp off src kfp : ℕ}
+    (hh : Holds X.L (addressOfIndex X.fp) (.deref nfp off src))
     (hkf : X.L.read (addressOfIndex X.fp * addressOfIndex nfp) = some (ofK (addressOfIndex kfp)))
     (hoff : off < maxCells) (hk : kfp ≤ maxCells) :
     kfp + off < X.U ∧ ∃ v3, X.L.read (addressOfIndex X.fp * addressOfIndex src) = some v3 ∧
@@ -395,7 +395,7 @@ theorem Ok.deref_kid (hX : X.Ok) {pc nfp off src kfp : ℕ}
 within the memory. -/
 theorem Ok.tail_store (hX : X.Ok) {pos : ℕ} {c : CallSite} (htl : c.tail = false)
     (hat : CodeAt (blockOps X.pf.fn.body 0) pos (callPre pos c))
-    (hseg : SegHolds X.Γ (addressOfIndex X.fp) (callPre pos c) pos) {kfp : ℕ}
+    (hseg : SegHolds X.Γ (addressOfIndex X.fp) (callPre pos c)) {kfp : ℕ}
     (hkf : X.L.read (addressOfIndex X.fp * addressOfIndex c.nfp) = some (ofK (addressOfIndex kfp)))
     (hk : kfp ≤ maxCells) {off src : ℕ} (ho : LOp.deref c.nfp off src ∈ callTail c) :
     src < maxCells ∧ kfp + off < X.U ∧ ∃ v3, X.L.read (addressOfIndex X.fp * addressOfIndex src) = some v3 ∧
@@ -446,7 +446,7 @@ variable {X : IW} {ck : List (Opcode → ℕ)}
 /-- A call's returned words, read back through its callee frame's pointer cell, within the memory. -/
 theorem Ok.rets_read (hX : X.Ok) {pos' : ℕ} {c : CallSite}
     (hat : CodeAt (blockOps X.pf.fn.body 0) pos' (callRets c.nfp c.args.length c.rets))
-    (hseg : SegHolds X.Γ (addressOfIndex X.fp) (callRets c.nfp c.args.length c.rets) pos') {kfp : ℕ}
+    (hseg : SegHolds X.Γ (addressOfIndex X.fp) (callRets c.nfp c.args.length c.rets)) {kfp : ℕ}
     (hkf : X.L.read (addressOfIndex X.fp * addressOfIndex c.nfp) = some (ofK (addressOfIndex kfp)))
     (hk : kfp ≤ maxCells) {i : ℕ} (hi : i < c.rets.length) :
     kfp + (2 + c.args.length + i) < X.U := by
@@ -622,10 +622,10 @@ theorem ts_call (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
   obtain ⟨hkfp, hks1⟩ := ksOf_cons hks
   have hcj := calls_getElem_of_prefix he hpfx1
   obtain ⟨k, hkk, hkn, hkv⟩ := (kidsValid_getW hE.kidsValid).2 _ cl hcj
-  obtain ⟨-, hneq⟩ : siteOk (loopTable X.W.p) X.tf.core.body c = true ∧ c.callee ≠ X.tf.core.id := by
+  have hneq : c.callee ≠ X.tf.core.id := by
     have hl := hE.loopOk
     simp only [loopB, Bool.and_eq_true, List.all_eq_true, bne_iff_ne, ne_eq] at hl
-    exact hl.1.1 c hcs
+    exact (hl.1.1 c hcs).2
   have hnl : X.W.core.loop X.f = true → (calls en1).length + 1 < X.kids.length := fun hl =>
     Env.not_last hX hE he hpfx1 (by rw [hcf]; exact hneq) hl
   have hkB : X.kidsB[(calls en1).length]? = some k := kidsB_get hkk hnl
@@ -748,8 +748,7 @@ theorem ts_call (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
       aJ.next = X.nxtOf X.bufs.length ((calls en1).length + 1) ∧
       (X.W.core.loop X.f = true → (calls en1).length + 1 = (calls X.es).length →
         ∀ c' ∈ (calls X.es).getLast?, c'.taken = false) ∧
-      SegHolds X.Γ (addressOfIndex X.fp) (callRets c.nfp c.args.length c.rets)
-        (pos + (callPre pos c).length + 1) ∧ next csk' ks' by
+      SegHolds X.Γ (addressOfIndex X.fp) (callRets c.nfp c.args.length c.rets) ∧ next csk' ks' by
     obtain ⟨nJ, aJ, hsJ, hgaJ, hgJ, hcJ, hwJ, hheap, hnx, hlast, hsegR, hnext⟩ := hfin
     obtain ⟨aR, hsR, hgR, hIR⟩ := hX.call_post hI4 hcur6 he hpfx1 hatR
       (fun i hi => by
@@ -824,12 +823,7 @@ theorem ts_call (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
     have hsto : ∀ off, (off = 0 ∨ off = 1 ∨ off = 2 + c.args.length + c.rets.length ∨
         st4.hasH c.nfp off = true) → (storesSt c st4).hasH c.nfp off = true := by
       intro off hoff
-      unfold storesSt
-      rcases hoff with rfl | rfl | rfl | hh
-      · exact MSt.hasH_addH.mpr (Or.inl ⟨rfl, rfl⟩)
-      · exact MSt.hasH_addH.mpr (Or.inr (MSt.hasH_addH.mpr (Or.inl ⟨rfl, rfl⟩)))
-      · exact MSt.hasH_addH.mpr (Or.inr (MSt.hasH_addH.mpr (Or.inr (MSt.hasH_addH.mpr (Or.inl ⟨rfl, rfl⟩)))))
-      · exact MSt.hasH_addH.mpr (Or.inr (MSt.hasH_addH.mpr (Or.inr (MSt.hasH_addH.mpr (Or.inr hh)))))
+      simpa only [storesSt, MSt.hasH_addH, true_and] using hoff
     have hWst : ∀ off src, LOp.deref c.nfp off src ∈ callTail c →
         (storesSt c st4).hasH c.nfp off = true → a4.W (J.fp + off) := by
       intro off src hmem hH
