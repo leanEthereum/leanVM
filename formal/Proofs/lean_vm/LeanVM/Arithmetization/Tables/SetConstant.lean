@@ -97,21 +97,9 @@ fall-through `(g·pc, fp)`. -/
 theorem set_refines_iff {κ : ℕ} (mem : MemoryImage κ) (r : SetRow K) (next : Registers K) :
     SetRefines mem r next ↔
       mem.read (r.fp * r.o) = some (E.ofLimbs r.k[0] r.k[1] r.k[2]) ∧
-        next = Registers.next ⟨r.pc, r.fp⟩ := by
-  constructor
-  · rintro ⟨hexec⟩
-    simp only [execute, executeWith, Option.bind_eq_bind] at hexec
-    cases hc : mem.read (r.fp * r.o) with
-    | none => rw [hc] at hexec; exact absurd hexec (by simp)
-    | some c =>
-      rw [hc, Option.bind_some, guard_bind_eq_some_iff] at hexec
-      obtain ⟨rfl, h⟩ := hexec
-      simp only [Option.pure_def, Option.some.injEq] at h
-      exact ⟨rfl, h.symm⟩
-  · rintro ⟨hk, rfl⟩
-    refine ⟨?_⟩
-    simp only [execute, executeWith, hk, Option.bind_eq_bind, Option.bind_some, guard_bind_eq_some_iff,
-      Option.pure_def, true_and]
+        next = Registers.next ⟨r.pc, r.fp⟩ :=
+  ⟨fun ⟨h⟩ ↦ (readEq_eq_some_iff (r := ⟨r.pc, r.fp⟩) _ _ next).mp h,
+    fun h ↦ ⟨(readEq_eq_some_iff (r := ⟨r.pc, r.fp⟩) _ _ next).mpr h⟩⟩
 
 /-! ## The adapter to the prover data -/
 

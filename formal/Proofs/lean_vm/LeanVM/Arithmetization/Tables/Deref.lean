@@ -121,23 +121,15 @@ theorem deref_refines_iff {κ : ℕ} (mem : MemoryImage κ) (r : DerefRow K) (ne
       DerefBindings mem r ∧
         mem.read (r.p * r.o2) = some (E.ofLimbs r.v3[0] r.v3[1] r.v3[2]) ∧
         next = Registers.next ⟨r.pc, r.fp⟩ := by
-  constructor
-  · rintro ⟨⟨h1, h3⟩, hexec⟩
-    refine ⟨⟨h1, h3⟩, ?_⟩
-    simp only [execute, executeWith, h1, h3, Option.bind_eq_bind, Option.bind_some, guard_bind_eq_some_iff,
-      isInK_ofLimbs, true_and, limb_ofLimbs, Matrix.cons_val_zero] at hexec
-    cases hc : mem.read (r.p * r.o2) with
-    | none => rw [hc] at hexec; exact absurd hexec (by simp)
-    | some c =>
-      rw [hc, Option.bind_some, guard_bind_eq_some_iff] at hexec
-      obtain ⟨rfl, h⟩ := hexec
-      simp only [Option.pure_def, Option.some.injEq] at h
-      exact ⟨rfl, h.symm⟩
-  · rintro ⟨⟨h1, h3⟩, h2, rfl⟩
-    refine ⟨⟨h1, h3⟩, ?_⟩
-    simp only [execute, executeWith, h1, h3, h2, Option.bind_eq_bind, Option.bind_some,
-      guard_bind_eq_some_iff, isInK_ofLimbs, true_and, limb_ofLimbs, Matrix.cons_val_zero,
-      Option.pure_def]
+  -- Under the bindings the pointer is in `K` and both reads are known: the step is the target's.
+  have hexec (hb : DerefBindings mem r) :
+      execute mem ⟨r.pc, r.fp⟩ (.deref r.o1 r.o2 r.o3) = some next ↔
+        mem.read (r.p * r.o2) = some (E.ofLimbs r.v3[0] r.v3[1] r.v3[2]) ∧
+          next = Registers.next ⟨r.pc, r.fp⟩ := by
+    simp only [execute, executeWith, hb.ptr_eq, hb.local_eq, Option.bind_eq_bind, Option.bind_some,
+      guard_bind_eq_some_iff, isInK_ofLimbs, true_and, limb_ofLimbs, Matrix.cons_val_zero]
+    exact readEq_eq_some_iff ..
+  exact ⟨fun ⟨hb, h⟩ ↦ ⟨hb, (hexec hb).mp h⟩, fun ⟨hb, h⟩ ↦ ⟨hb, (hexec hb).mpr h⟩⟩
 
 /-! ## The adapter to the prover data -/
 
