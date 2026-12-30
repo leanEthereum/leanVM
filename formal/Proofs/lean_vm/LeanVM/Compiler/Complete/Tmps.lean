@@ -88,12 +88,11 @@ theorem TmpsApart.parts (h : TmpsApart tf pf) :
     apartWith tf pf (Stmt.tmpsList tf.core.body) (tmpCellSet pf.locs (Stmt.tmpsList tf.core.body))
       (cellCounts (tmpCellSet pf.locs (Stmt.tmpsList tf.core.body)) (blockOps pf.fn.body 0)) =
       true ∧ distinctCells pf.locs (Stmt.tmpsList tf.core.body) {} = true ∧
-    tmpOpsB (tmpCellSet pf.locs (Stmt.tmpsList tf.core.body)) (fpPtrs (blockOps pf.fn.body 0))
-      (blockOps pf.fn.body 0) = true ∧
+    tmpOpsB (tmpCellSet pf.locs (Stmt.tmpsList tf.core.body)) (blockOps pf.fn.body 0) = true ∧
     (tmpCellSet pf.locs (Stmt.tmpsList tf.core.body)).contains
       (2 + tf.core.params.length + tf.rets) = false ∧ noShift0 pf.locs = true := by
   unfold TmpsApart tmpsApartB at h
-  rw [nmapSeq_eq, nmapSeq_eq, nmapSeq_eq, Bool.and_eq_true, Bool.and_eq_true,
+  rw [nmapSeq_eq, nmapSeq_eq, Bool.and_eq_true, Bool.and_eq_true,
     Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true, Bool.not_eq_true'] at h
   exact ⟨h.2.1.1.1.1, h.2.1.1.1.2, h.2.2, h.2.1.1.2, h.2.1.2⟩
 
@@ -202,43 +201,12 @@ theorem TmpsApart.inj (h : TmpsApart tf pf) :
       cellP pf.locs t = some n → cellP pf.locs t' = some n → t = t' :=
   (distinctCells_spec pf.locs _ _ h.parts.2.1).2
 
-theorem fold_contains_mono (g : NMap Unit → LOp → NMap Unit) (q : ℕ)
-    (hkeep : ∀ m o, m.contains q = true → (g m o).contains q = true)
-    (hadd : ∀ m off d, (g m (.deref q off d .fp)).contains q = true) :
-    ∀ (ops : List LOp) (m : NMap Unit),
-      (m.contains q = true ∨ ∃ off d, LOp.deref q off d .fp ∈ ops) →
-        (ops.foldl g m).contains q = true
-  | [], _, h => by
-      rcases h with h | ⟨_, _, h⟩
-      · exact h
-      · exact nomatch h
-  | o :: os, m, h => by
-      rw [List.foldl_cons]
-      refine fold_contains_mono g q hkeep hadd os _ ?_
-      rcases h with h | ⟨off, d, h⟩
-      · exact Or.inl (hkeep m o h)
-      · rcases List.mem_cons.mp h with rfl | h
-        · exact Or.inl (hadd m off d)
-        · exact Or.inr ⟨off, d, h⟩
-
-/-- A pointer cell through which a `DEREF` stores the frame pointer is in `fpPtrs`. -/
-theorem fpPtrs_contains {ops : List LOp} {q off d : ℕ} (h : LOp.deref q off d .fp ∈ ops) :
-    (fpPtrs ops).contains q = true := by
-  unfold fpPtrs
-  refine fold_contains_mono _ q (fun m o hm => ?_) (fun m off d => ?_) ops {} (Or.inr ⟨off, d, h⟩)
-  · split
-    · simp only [NMap.contains, NMap.get?_insert] at hm ⊢
-      split <;> simp_all
-    · exact hm
-  · simp [NMap.contains, NMap.get?_insert]
-
 /-- **An instruction naming a temporary's cell is a `DEREF` into it at offset `0`, through a
-cell that is no temporary's and through which no `DEREF` stores the frame pointer.** -/
+cell that is no temporary's.** -/
 theorem TmpsApart.ops (h : TmpsApart tf pf) {t : V} (ht : t ∈ Stmt.tmpsList tf.core.body)
     {c : ℕ} (hc : cellP pf.locs t = some c) {o : LOp} (ho : o ∈ blockOps pf.fn.body 0)
     (hco : c ∈ opCells o) :
-    ∃ p, o = .deref p 0 c .cell ∧ (∀ t' ∈ Stmt.tmpsList tf.core.body, cellP pf.locs t' ≠ some p) ∧
-      ∀ q off d, LOp.deref q off d .fp ∈ blockOps pf.fn.body 0 → q ≠ p := by
+    ∃ p, o = .deref p 0 c ∧ ∀ t' ∈ Stmt.tmpsList tf.core.body, cellP pf.locs t' ≠ some p := by
   have hb := h.parts.2.2.1
   simp only [tmpOpsB, List.all_eq_true] at hb
   have := hb o ho c hco
@@ -247,12 +215,10 @@ theorem TmpsApart.ops (h : TmpsApart tf pf) {t : V} (ht : t ∈ Stmt.tmpsList tf
   split at this
   · next p d =>
     simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at this
-    obtain ⟨⟨rfl, hp⟩, hf⟩ := this
-    refine ⟨p, rfl, fun t' ht' he => ?_, fun q off d hq he => ?_⟩
-    · have := (tmpCellSet_contains pf.locs (Stmt.tmpsList tf.core.body) p).mpr ⟨t', ht', he⟩
-      rw [hp] at this; cases this
-    · subst he
-      rw [fpPtrs_contains hq] at hf; cases hf
+    obtain ⟨rfl, hp⟩ := this
+    refine ⟨p, rfl, fun t' ht' he => ?_⟩
+    have := (tmpCellSet_contains pf.locs (Stmt.tmpsList tf.core.body) p).mpr ⟨t', ht', he⟩
+    rw [hp] at this; cases this
   · cases this
 
 end

@@ -179,16 +179,15 @@ theorem ckS_ok : ∀ (s : Stmt) (ss : List Stmt) (st : CSt) (ps : List PStmt) (r
     split at h
     · next h0 c ps =>
       obtain ⟨hb, h⟩ := ife_some h
-      simp only [band_iff, bor_iff, bnot_iff, Nat.beq_eq, beq_false] at hb
-      obtain ⟨hcal, hself, htail, hloop, hone, hargs⟩ := hb
+      simp only [band_iff, bnot_iff, Nat.beq_eq, beq_false] at hb
+      obtain ⟨hcal, hself, htail, hone, hargs⟩ := hb
       split at h
       · next st1 hn =>
         unfold fallAt at h
         split at h
         · next st2 hr =>
           cases h
-          exact Walks.call (hcal ▸ hself) hcal htail
-            (fun hl => hloop.resolve_left fun h => by rw [h] at hl; cases hl) hone hargs hn hr
+          exact Walks.call (hcal ▸ hself) hcal htail hone hargs hn hr
         · cases h
       · cases h
     · cases h

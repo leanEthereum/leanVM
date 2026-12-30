@@ -104,6 +104,13 @@ theorem callPre_length (pos : Nat) (c : CallSite) :
   unfold callPre
   split <;> simp <;> omega
 
+/-- Where a call that returns here returns: the instruction its `SET` of the return address names. -/
+theorem callPre_ret {pos : Nat} {c : CallSite} (h : c.tail = false) :
+    pos + (callPre pos c).length + 1 = pos + c.args.length + 6 := by
+  rw [callPre_length, h]
+  simp only [Bool.false_eq_true, ↓reduceIte]
+  omega
+
 theorem callRets_length (nfp : Cell) (nargs : Nat) (rets : List Cell) :
     (callRets nfp nargs rets).length = rets.length := by
   simp [callRets]

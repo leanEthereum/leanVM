@@ -219,29 +219,28 @@ theorem Ops.mono {Φ1 : PF} (hl : Le Φ Φ1) {ops : List PStmt} (h : Ops I Φ op
   let ⟨a, b, c, d⟩ := h s hs
   ⟨a, b, c, fun Ψ hΨ => d Ψ (hΨ.mono hl)⟩
 
-/-- The instruction that computes the cell `n` by a definition. -/
+/-- The instruction that computes the cell `n` by a definition. The frame pointer's cell is the caller's to write: no
+instruction of the function computes it, and the one given here holds on no frame. -/
 def Def.op (n : ℕ) : Def → LOp
   | .const x y z => .set n (.const x y z)
   | .xor a b => .xor a b n
   | .mul a b => .mul a b n
-  | .load p off => .deref p off n .cell
-  | .fpw => .deref n 0 0 .fp
-  | .self => .deref n 0 (n + 1) .cell
+  | .load p off => .deref p off n
+  | .fpw => .setNextFrame n 0 0 0
 
 /-- **The instruction of a definition holds where the definition is true.** -/
 theorem DefOK.op (hO : InstOK e I) (h : Inv e I st Φ) {n : ℕ} {Ψ : ℕ → E} (hΨ : Ext Φ Ψ) :
-    ∀ {x : Def}, x ≠ .fpw → x ≠ .self → DefOK I Φ n x → OpW I Ψ (x.op n)
-  | .const x y z, _, _, hd => .inl ⟨(h.dom _ _ hd).2.2.1, (h.fw hd hΨ).trans (hO.kconst x y z).symm⟩
-  | .xor a b, _, _, ⟨wa, wb, h1, h2, h3⟩ | .mul a b, _, _, ⟨wa, wb, h1, h2, h3⟩ => by
+    ∀ {x : Def}, x ≠ .fpw → DefOK I Φ n x → OpW I Ψ (x.op n)
+  | .const x y z, _, hd => .inl ⟨(h.dom _ _ hd).2.2.1, (h.fw hd hΨ).trans (hO.kconst x y z).symm⟩
+  | .xor a b, _, ⟨wa, wb, h1, h2, h3⟩ | .mul a b, _, ⟨wa, wb, h1, h2, h3⟩ => by
     show Complete.fw I Ψ n = _
     rw [h.fw h1 hΨ, h.fw h2 hΨ, h.fw h3 hΨ]
-  | .load p off, _, _, ⟨wp, w, h1, h2, h3⟩ => by
+  | .load p off, _, ⟨wp, w, h1, h2, h3⟩ => by
     obtain ⟨rd, hrd⟩ := hO.rd
     refine ⟨by rw [h.fw h1 hΨ]; exact (h3 rd hrd).1, fun ht => absurd ht (h.dom _ _ h2).2.2.2, fun _ rd _ hr => ?_⟩
     rw [h.fw h1 hΨ, h.fw h2 hΨ]
     exact (h3 rd hr).2
-  | .fpw, h1, _, _ => absurd rfl h1
-  | .self, _, h1, _ => absurd rfl h1
+  | .fpw, h1, _ => absurd rfl h1
 
 theorem defC_ok (hE : EnvOK e I) (h : Inv e I st Φ) {c : ℕ} {x : Def} (w : E)
     (hd : ∀ Φ1, Le Φ Φ1 → Φ1 c = some w → DefOK I Φ1 c x) (hc : defC e st c x = some st1) :
@@ -255,50 +254,22 @@ theorem defC_ok (hE : EnvOK e I) (h : Inv e I st Φ) {c : ℕ} {x : Def} (w : E)
 theorem drainOp_ok (hO : InstOK e I) (h : Inv e I st Φ) {o : LOp} (hc : drainOp e st o = some st1) :
     ∃ Φ1, Le Φ Φ1 ∧ Inv e I st1 Φ1 ∧ ∀ Ψ, Ext Φ1 Ψ → OpW I Ψ o := by
   have hE := hO.toEnvOK
-  have one : ∀ {c : ℕ} {x : Def} (w : E), x ≠ .fpw → x ≠ .self → (∀ Φ1, Le Φ Φ1 → Φ1 c = some w → DefOK I Φ1 c x) →
+  have one : ∀ {c : ℕ} {x : Def} (w : E), x ≠ .fpw → (∀ Φ1, Le Φ Φ1 → Φ1 c = some w → DefOK I Φ1 c x) →
       defC e st c x = some st1 → ∃ Φ1, Le Φ Φ1 ∧ Inv e I st1 Φ1 ∧ ∀ Ψ, Ext Φ1 Ψ → OpW I Ψ (x.op c) :=
-    fun w n1 n2 hd hc =>
+    fun w n1 hd hc =>
       let ⟨Φ1, h1, h2, h3⟩ := defC_ok hE h w hd hc
-      ⟨Φ1, h1, h2, fun _ hΨ => h3.op hO h2 hΨ n1 n2⟩
-  -- the pointer to the next cell, which holds the frame pointer
-  have ptr : ∀ {Φ1 : PF} {st2 : CSt} {q : ℕ}, Inv e I st2 Φ1 → DefOK I Φ1 q .self → DefOK I Φ1 (q + 1) .fpw →
-      ∀ Ψ, Ext Φ1 Ψ → IsInK (Complete.fw I Ψ q) ∧ Complete.fw I Ψ q = ofK (addressOfIndex (I.fp + (q + 1))) ∧
-        ∀ rd, FrameRd I Ψ rd → rd ((Complete.fw I Ψ q).limb 0 * addressOfIndex 0) = some I.fpw := by
-    intro Φ1 st2 q h1 hq hf Ψ hΨ
-    have hc := h1.dom _ _ hf
-    rw [h1.fw hq hΨ]
-    refine ⟨isInK_ofK _, rfl, fun rd hr => ?_⟩
-    rw [Complete.limb_ofK, idx_mul, Nat.add_zero, hr.2.2 _ hc.2.1 hc.2.2.1 hc.2.2.2, hΨ _ _ hf]
+      ⟨Φ1, h1, h2, fun _ hΨ => h3.op hO h2 hΨ n1⟩
   unfold drainOp at hc
   split at hc
-  · next c x y z => exact one (x := .const x y z) _ (by simp) (by simp) (fun _ _ h => h) hc
+  · next c x y z => exact one (x := .const x y z) _ (by simp) (fun _ _ h => h) hc
   · next a b c =>
     obtain ⟨hl, hc⟩ := ife_some hc
     obtain ⟨⟨wa, ha⟩, wb, hb⟩ := (band_iff.mp hl).imp (h.lv a) (h.lv b)
-    exact one (x := .xor a b) (wa + wb) (by simp) (by simp) (fun Φ1 hl h => ⟨wa, wb, hl _ _ ha, hl _ _ hb, h⟩) hc
+    exact one (x := .xor a b) (wa + wb) (by simp) (fun Φ1 hl h => ⟨wa, wb, hl _ _ ha, hl _ _ hb, h⟩) hc
   · next a b c =>
     obtain ⟨hl, hc⟩ := ife_some hc
     obtain ⟨⟨wa, ha⟩, wb, hb⟩ := (band_iff.mp hl).imp (h.lv a) (h.lv b)
-    exact one (x := .mul a b) (wa * wb) (by simp) (by simp) (fun Φ1 hl h => ⟨wa, wb, hl _ _ ha, hl _ _ hb, h⟩) hc
-  · next q =>
-    split at hc
-    · next st2 h2 =>
-      obtain ⟨Φ1, a1, a2, a3⟩ := defC_ok hE h (x := .self) _ (fun _ _ h => h) h2
-      obtain ⟨Φ2, b1, b2, b3⟩ := defC_ok hE a2 (x := .fpw) _ (fun _ _ h => h) hc
-      exact ⟨Φ2, a1.trans b1, b2, fun Ψ hΨ =>
-        let ⟨p1, p2, p3⟩ := ptr b2 (a3.mono b1) b3 Ψ hΨ
-        ⟨p1, p2, fun rd hr _ => p3 rd hr⟩⟩
-    · cases hc
-  · next q d =>
-    obtain ⟨hq, hc⟩ := ife_some hc
-    cases hc
-    simp only [band_iff, Nat.beq_eq] at hq
-    obtain ⟨rfl, hq, hf⟩ := hq
-    have hf := isDef_ok h hf
-    refine ⟨Φ, Le.refl _, h, fun Ψ hΨ => ?_⟩
-    obtain ⟨p1, -, p3⟩ := ptr h (isDef_ok h hq) hf Ψ hΨ
-    exact ⟨p1, fun ht => absurd ht (h.dom _ _ hf).2.2.2, fun _ rd hr _ => by
-      rw [h.fw hf hΨ]; exact p3 rd hr⟩
+    exact one (x := .mul a b) (wa * wb) (by simp) (fun Φ1 hl h => ⟨wa, wb, hl _ _ ha, hl _ _ hb, h⟩) hc
   · cases hc
 
 /-- **The jump table slots a block writes past the frame** have their words. -/

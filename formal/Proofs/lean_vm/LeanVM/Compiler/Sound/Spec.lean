@@ -194,6 +194,7 @@ end
 /-- **What the proofs take of a placed function** `pf` of `tf`, in a program of loop table `loops`
 and signatures `sigs` whose jump table slots are `slots`: its frame size, its body's closing
 `return`, its soundness, the parameters and the returned values in the calling convention's cells,
+as many returned values as its return cells,
 a frame that holds those cells (with its own pointer, but in `main`), and no call of
 `main`. -/
 structure PlacedOk (loops : Loops) (sigs : FMap (Nat × Nat)) (slots : Array KVal) (tf : TracedFn)
@@ -205,6 +206,7 @@ structure PlacedOk (loops : Loops) (sigs : FMap (Nat × Nat)) (slots : Array KVa
     pf.locs[tf.core.params[k]]? = some (.cell (2 + k))
   rets : ∀ vs ∈ retL tf.core.body, ∀ k (hk : k < vs.length),
     pf.locs[vs[k]]? = some (.cell (2 + tf.core.params.length + k))
+  retsLen : ∀ vs ∈ retL tf.core.body, vs.length = tf.rets
   size : 2 + tf.core.params.length + tf.rets + (if tf.core.id = 1 then 0 else 1) ≤ pf.fn.frameSize
   callees : ∀ g ∈ Memory.Stmt.blockCallees tf.core.body, g ≠ 1
 

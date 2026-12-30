@@ -62,7 +62,7 @@ theorem constsIn_ok {kcs : List (ℕ × ℕ × ℕ × ℕ)} : ∀ {l : List (ℕ
 /-- **The words of a loop helper's call into the next frame of its run.** -/
 theorem loopNext_words (hS : SiteOK Γ Ag cl ctx e I) (hi : Inv e I st Φ) {c : V} {f : FnId} {args : List V}
     {h : List LHint} {nfp entry oc one : ℕ} {las : List ℕ} {cs0 : List (ℕ × ℕ × ℕ × ℕ)} {i₀ pos : ℕ} {tl : List Stmt}
-    (hreg : e.reg f = true) (hframe : Γ.frame = I.size) (hlh : I.loopH = true)
+    (hframe : Γ.frame = I.size) (hlh : I.loopH = true)
     (hcs0 : ∀ x ∈ cs0, ∃ y ∈ constsOf ctx.loops f, x = (y.1, limbsOf y.2))
     (hu : ∀ v ∈ c :: args, v ∉ I.tmps) (hcK : IsInK (I.σ c))
     (hcl : cl[i₀]? = some ⟨f, args, [], decide (I.σ c ≠ 0)⟩)
@@ -118,7 +118,7 @@ theorem loopNext_words (hS : SiteOK Γ Ag cl ctx e I) (hi : Inv e I st Φ) {c : 
       exact congrArg some h2)
     (fun κ L hL => by
       rw [hfn, hadr]
-      have := (hkid κ L hL).2.2.2.1 (hS.hreg f hreg)
+      have := (hkid κ L hL).2.2.2.1
       simpa [hla, argBase] using this)
     (fun κ L hL => by
       have := hkid κ L hL
@@ -181,14 +181,15 @@ theorem Walks.closing {c : V} {f : FnId} {args : List V} (hc : closingC c f args
     split at hc
     · next st1 hsite =>
       have hm := hmain hc
-      obtain ⟨Φ1, l1, i1, hcal, hrets, hloop, fn, fe, fc, hla, ha, hg⟩ := siteC_ok hE hi hsite (I.kf.getD i₀ 0)
+      obtain ⟨Φ1, l1, i1, hcal, hrets, fn, fe, fc, hla, ha, -, hg⟩ := siteC_ok hE hi hsite (I.kf.getD i₀ 0) 0
       refine closing_post (blk := [.call h s]) hS hp hc l1 i1 hg ?_
       refine blkWK_ops_ctl (ops := []) hS.hok [I.hdr] (by simp [outEs, calls_callIf]) (hsOk_hdr hm _)
         (fun _ h => nomatch h) fun _ _ Ψ hΨ σ' hσ kh cs ks next kj kret khalt _ hcs hks hk hKr => ?_
       simp only [outEs, calls_callIf] at hks
       have hk1 := hk _ rfl
       rw [calls_callIf] at hk1
-      exact callIf_words hS i1 hcal hrets hloop hu hcK hcl fn fe fc hla ha (by rw [htail]; rfl) hΨ hσ (by rw [hcs]; rfl)
+      exact callIf_words hS i1 hcal hrets hu hcK hcl fn fe fc hla ha (fun h => by rw [htail] at h; cases h)
+        (fun h => by rw [htail] at h; cases h) (by rw [htail]; rfl) hΨ hσ (by rw [hcs]; rfl)
         hks hk1 fun _ => by simpa [hm] using hKr
     · cases hc
   · -- the next frame of the run
@@ -240,7 +241,7 @@ theorem Walks.closing {c : V} {f : FnId} {args : List V} (hc : closingC c f args
           simp only [outEs, calls_callIf] at hks hKL
           have hk1 := hk _ rfl
           rw [calls_callIf] at hk1
-          exact loopNext_words hS i4 hreg hframe hlh (fun x hx => hS.hkcs x (constsIn_ok hcs x hx)) hu hcK hcl hfp
+          exact loopNext_words hS i4 hframe hlh (fun x hx => hS.hkcs x (constsIn_ok hcs x hx)) hu hcK hcl hfp
             e4 (l4 _ _ hc0.2) (l4 _ _ (isOne_ok i3 hone)) hla (fun k hk hk1 => l4 _ _ (ha k hk hk1)) hP hKL hΨ hσ
             (by rw [hcs']; rfl) hks hk1 (by simpa [hm] using hKr)
       · cases hc

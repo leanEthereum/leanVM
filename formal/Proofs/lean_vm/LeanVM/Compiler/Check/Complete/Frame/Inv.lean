@@ -122,10 +122,9 @@ def DefOK (I : Inst) (Φ : PF) (n : ℕ) : Def → Prop
   | .mul a b => ∃ wa wb, Φ a = some wa ∧ Φ b = some wb ∧ Φ n = some (wa * wb)
   | .load p off => ∃ wp w, Φ p = some wp ∧ Φ n = some w ∧ ∀ rd, I.Rd rd → LoadHolds rd wp off w
   | .fpw => Φ n = some I.fpw
-  | .self => Φ n = some (ofK (addressOfIndex (I.fp + (n + 1))))
 
 theorem DefOK.mono {I : Inst} {Φ Φ1 : PF} (hl : Le Φ Φ1) {n : ℕ} : ∀ {x : Def}, DefOK I Φ n x → DefOK I Φ1 n x
-  | .const _ _ _, h | .fpw, h | .self, h => hl _ _ h
+  | .const _ _ _, h | .fpw, h => hl _ _ h
   | .xor _ _, ⟨a, b, h1, h2, h3⟩ | .mul _ _, ⟨a, b, h1, h2, h3⟩ => ⟨a, b, hl _ _ h1, hl _ _ h2, hl _ _ h3⟩
   | .load _ _, ⟨a, b, h1, h2, h3⟩ => ⟨a, b, hl _ _ h1, hl _ _ h2, h3⟩
 
@@ -200,7 +199,7 @@ theorem dec_of_has {n : ℕ} {x : Def} (h : tb.has n x = true) : tb.dec (tb.at n
   | xor | mul | load =>
     refine dec_enc (by decide) h fun c h1 h2 h3 => ?_
     simp only [Tabs.dec, natSeqK_eq, h1, h2, h3]; rfl
-  | fpw | self =>
+  | fpw =>
     rw [show tb.at n = _ from Nat.eq_of_beq_eq_true h]; rfl
 
 theorem Def.eqB_eq {x y : Def} (h : x.eqB y = true) : x = y := by

@@ -101,13 +101,13 @@ def pmS (keyed top : Bool) : PStmt → PM
         (if hasElse then PM.after setJump (pmL keyed false nonzero) else ⟨some setJump, none⟩)
   | .chain _ _ _ _ _ _ _ stages => PM.after chainHead (pmStages keyed (keyed && top) stages)
   | .call _ c =>
-      ⟨some (opsCnt (callPre c) + jumpCnt + opsCnt (callRets c.nfp c.args.length c.rets)),
-        if c.tail then some (opsCnt (callPre c) + jumpCnt) else none⟩
+      ⟨some (opsCnt (callPre 0 c) + jumpCnt + opsCnt (callRets c.nfp c.args.length c.rets)),
+        if c.tail then some (opsCnt (callPre 0 c) + jumpCnt) else none⟩
   | .loopNext _ callee nfp entry _ one args consts =>
       ⟨some (opsCnt (loopPre callee nfp entry one args consts) + jumpCnt),
         some (opsCnt (loopPre callee nfp entry one args consts) + jumpCnt)⟩
-  | .dispatch _ _ nfp joinCell x entry _ first args rets =>
-      ⟨some (opsCnt (dispatchPre 0 nfp joinCell x entry first args) + jumpCnt +
+  | .dispatch _ _ nfp joinCell x entry _ sfp first args rets =>
+      ⟨some (opsCnt (dispatchPre 0 nfp joinCell x entry sfp first args rets) + jumpCnt +
         opsCnt (callRets nfp args.length rets)), none⟩
   | .ret _ _ => ⟨none, some jumpCnt⟩
   | .halt _ _ _ => ⟨none, some setJump⟩
@@ -213,7 +213,7 @@ def alS : PStmt → List Stmt → (List Stmt → Bool) → Bool
       match ctrlSplit cs with
       | some (.callIf _ _ _, rest) => k rest
       | _ => false
-  | .dispatch _ _ _ _ _ _ _ _ _ _, cs, k =>
+  | .dispatch _ _ _ _ _ _ _ _ _ _ _, cs, k =>
       match ctrlSplit cs with
       | some (.dispatch _ _ _ _, rest) => k rest
       | _ => false
