@@ -102,7 +102,7 @@ def LanesOfPre (m : MachineData) : Prop :=
     Apart m.regs.X3.toBitVec lanesBytes m.regs.X1.toBitVec (8 * m.regs.X2.toNat)
 
 def LanesOfPost (m m' : MachineData) : Prop :=
-  let lanes := NativeVm.Model.lanesOf m.regs.X0.toNat (wordSlice m m.regs.X1.toBitVec m.regs.X2.toNat)
+  let lanes := lanesOf m.regs.X0.toNat (wordSlice m m.regs.X1.toBitVec m.regs.X2.toNat)
   m'.regs.X0.toNat = lanes.size ∧ NativeRustcVm.EWsAt m'.dmem m.regs.X3.toBitVec lanes.toList ∧
     ChangesIn m m' lanesOfStack [⟨m.regs.X3.toBitVec, lanesBytes⟩] ∧ Saved m m'
 

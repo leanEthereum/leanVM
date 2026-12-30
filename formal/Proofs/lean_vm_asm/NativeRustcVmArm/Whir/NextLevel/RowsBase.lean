@@ -26,12 +26,6 @@ public section
 variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
   {m0 : MachineData}
 
-/-- The frame lies in the entry stack. -/
-theorem frameStack (h : NextLevelPre a s level w m0) {q : BitVec 64}
-    (hq : InRange (base m0 256) 256 q) : InRange (stackBelow m0 nextLevelStack) nextLevelStack q := by
-  have hq' : InRange (loc m0 0) 256 q := by simpa only [loc, off_zero] using hq
-  exact suffixLocal h (by decide : 0 + 256 ≤ 256) hq'
-
 /-- A write anywhere in the entry stack cannot reach the transcript or its backing area. -/
 theorem stackAway (h : NextLevelPre a s level w m0) {q : BitVec 64}
     (hq : InRange (stackBelow m0 nextLevelStack) nextLevelStack q) :

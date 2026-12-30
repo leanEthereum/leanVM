@@ -2,6 +2,8 @@ module
 
 public import NativeRustcVmX64.Whir.LanesOf.Basic
 
+/-! Level zero's loops: two words a turn, an odd row's last word, then the zero fill. -/
+
 namespace NativeRustcVmX64.Whir.LanesOf
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.LanesOf

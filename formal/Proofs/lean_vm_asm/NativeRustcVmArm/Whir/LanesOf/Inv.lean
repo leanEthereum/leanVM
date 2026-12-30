@@ -35,7 +35,7 @@ def l0 (m0 : MachineData) (j : Nat) : EW := if j < lenOf m0 then EW.ofK (rowW m0
 def tripleL (m0 : MachineData) (j : Nat) : EW := ⟨rowW m0 (3 * j), rowW m0 (3 * j + 1), rowW m0 (3 * j + 2)⟩
 /-- The model's lanes. -/
 def lanesM (m0 : MachineData) : Array EW :=
-  NativeVm.Model.lanesOf m0.regs.X0.toNat (wordSlice m0 (rowOf m0) (lenOf m0))
+  lanesOf m0.regs.X0.toNat (wordSlice m0 (rowOf m0) (lenOf m0))
 /-- The output. -/
 def outs (m0 : MachineData) : List Region := [⟨outOf m0, lanesBytes⟩]
 
@@ -116,16 +116,16 @@ theorem lanes_l0 {m0 : MachineData} (h0 : m0.regs.X0.toNat = 0) (hlen : lenOf m0
     (lanesM m0).size = 64 ∧ ∀ j (h : j < (lanesM m0).size), (lanesM m0)[j] = l0 m0 j := by
   have hc : 2 ^ LeanVM.Parameters.Whir.initialFold = 64 := rfl
   have hs : (lanesM m0).size = 64 := by
-    simp [lanesM, NativeVm.Model.lanesOf, h0, wordSlice, hc]
+    simp [lanesM, lanesOf, h0, wordSlice, hc]
     omega
   refine ⟨hs, fun j h ↦ ?_⟩
   rw [hs] at h
   unfold l0
   split
   · rename_i hj
-    simp [lanesM, NativeVm.Model.lanesOf, h0, wordSlice, rowW, NativeRustcVm.wordsOf, hj]
+    simp [lanesM, lanesOf, h0, wordSlice, rowW, NativeRustcVm.wordsOf, hj]
   · rename_i hj
-    simp [lanesM, NativeVm.Model.lanesOf, h0, wordSlice, NativeRustcVm.wordsOf,
+    simp [lanesM, lanesOf, h0, wordSlice, NativeRustcVm.wordsOf,
       Array.getElem_append, hj]
 
 theorem l0_word {m0 : MachineData} {c : Nat} (h : c < lenOf m0) :
@@ -140,11 +140,11 @@ theorem lanes_triple {m0 : MachineData} (h0 : m0.regs.X0.toNat ≠ 0) :
     (lanesM m0).size = nOf m0 ∧
       ∀ j (h : j < (lanesM m0).size), (lanesM m0)[j] = tripleL m0 j := by
   have hs : (lanesM m0).size = nOf m0 := by
-    simp [lanesM, NativeVm.Model.lanesOf, h0, wordSlice, extRow, nOf]
+    simp [lanesM, lanesOf, h0, wordSlice, extRow, nOf]
   refine ⟨hs, fun j h ↦ ?_⟩
   rw [hs] at h
   have h1 : 3 * j + 2 < lenOf m0 := by unfold nOf at h; omega
-  simp [lanesM, NativeVm.Model.lanesOf, h0, wordSlice, extRow, tripleL, rowW, NativeRustcVm.wordsOf,
+  simp [lanesM, lanesOf, h0, wordSlice, extRow, tripleL, rowW, NativeRustcVm.wordsOf,
     Array.getD_eq_getD_getElem?, h1, show 3 * j < lenOf m0 by omega, show 3 * j + 1 < lenOf m0 by omega]
 
 /-! ## Frames and memory -/

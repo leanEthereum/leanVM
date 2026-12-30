@@ -29,7 +29,7 @@ def l0 (m0 : MachineData) (j : Nat) : EW := if j < lenOf m0 then EW.ofK (rowW m0
 def tripleL (m0 : MachineData) (j : Nat) : EW := ⟨rowW m0 (3 * j), rowW m0 (3 * j + 1), rowW m0 (3 * j + 2)⟩
 /-- The model's lanes. -/
 def lanesM (m0 : MachineData) : Array EW :=
-  NativeVm.Model.lanesOf (reg m0 .rdi).toNat (wordSlice m0 (rowOf m0) (lenOf m0))
+  lanesOf (reg m0 .rdi).toNat (wordSlice m0 (rowOf m0) (lenOf m0))
 /-- The output. -/
 def outs (m0 : MachineData) : List Region := [⟨outOf m0, lanesBytes⟩]
 
@@ -62,10 +62,10 @@ theorem lanes_l0 {m0 : MachineData} (h0 : (reg m0 .rdi).toNat = 0) (hlen : lenOf
     (lanesM m0).size = 64 ∧ ∀ j (h : j < (lanesM m0).size), (lanesM m0)[j] = l0 m0 j := by
   have hw : (wordSlice m0 (rowOf m0) (lenOf m0)).size = lenOf m0 := by simp [wordSlice]
   have hs : (lanesM m0).size = 64 := by
-    simp [lanesM, NativeVm.Model.lanesOf, h0, hw, LeanVM.Parameters.Whir.initialFold]
+    simp [lanesM, lanesOf, h0, hw, LeanVM.Parameters.Whir.initialFold]
     omega
   refine ⟨hs, fun j h ↦ ?_⟩
-  simp only [lanesM, NativeVm.Model.lanesOf, h0, ↓reduceIte, Array.getElem_append, Array.size_map, hw,
+  simp only [lanesM, lanesOf, h0, ↓reduceIte, Array.getElem_append, Array.size_map, hw,
     Array.getElem_map, Array.getElem_replicate, l0]
   split
   · simp [wordSlice, rowW, NativeRustcVm.wordsOf]
@@ -76,11 +76,11 @@ theorem lanes_triple {m0 : MachineData} (h0 : (reg m0 .rdi).toNat ≠ 0) :
     (lanesM m0).size = nOf m0 ∧
       ∀ j (h : j < (lanesM m0).size), (lanesM m0)[j] = tripleL m0 j := by
   have hs : (lanesM m0).size = nOf m0 := by
-    simp [lanesM, NativeVm.Model.lanesOf, h0, wordSlice, extRow, nOf]
+    simp [lanesM, lanesOf, h0, wordSlice, extRow, nOf]
   refine ⟨hs, fun j h ↦ ?_⟩
   rw [hs] at h
   have h1 : 3 * j + 2 < lenOf m0 := by unfold nOf at h; omega
-  simp [lanesM, NativeVm.Model.lanesOf, h0, wordSlice, extRow, tripleL, rowW, NativeRustcVm.wordsOf,
+  simp [lanesM, lanesOf, h0, wordSlice, extRow, tripleL, rowW, NativeRustcVm.wordsOf,
     Array.getD_eq_getD_getElem?, h1, show 3 * j + 1 < lenOf m0 by omega, show 3 * j < lenOf m0 by omega]
 
 /-! ## Memory -/

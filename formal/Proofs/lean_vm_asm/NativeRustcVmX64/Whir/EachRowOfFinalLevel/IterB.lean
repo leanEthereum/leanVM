@@ -36,7 +36,7 @@ theorem slice_same {x n : BitVec 64} {d : MachineData} (h : Same m0.dmem d.dmem 
   unfold slice
   rw [NativeRustcVm.ewsOf_congr h]
 
-abbrev lanesFor (m0 : MachineData) (ws : Array UInt64) := NativeVm.Model.lanesOf (reg m0 .rdi).toNat ws
+abbrev lanesFor (m0 : MachineData) (ws : Array UInt64) := lanesOf (reg m0 .rdi).toNat ws
 abbrev foldFor (m0 : MachineData) (ws : Array UInt64) := foldRow (lanesFor m0 ws) (alphasOf m0)
 
 set_option maxHeartbeats 600000 in

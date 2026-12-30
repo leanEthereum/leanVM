@@ -127,7 +127,7 @@ def LanesOfPre (m : MachineData) : Prop :=
 
 /-- `lanes_of`'s postcondition. -/
 def LanesOfPost (m m' : MachineData) : Prop :=
-  let lanes := NativeVm.Model.lanesOf (reg m .rdi).toNat (wordSlice m (reg m .rsi) (reg m .rdx).toNat)
+  let lanes := lanesOf (reg m .rdi).toNat (wordSlice m (reg m .rsi) (reg m .rdx).toNat)
   (reg m' .rax).toNat = lanes.size ∧ NativeRustcVm.EWsAt m'.dmem (reg m .rcx) lanes.toList ∧
     ChangesIn m m' lanesOfStack [⟨reg m .rcx, lanesBytes⟩] ∧ Saved m m'
 
