@@ -17,8 +17,8 @@ On a dictionary whose lane values are words (`LanesSmall`):
 
 * the unchecked step (`stepRC_le`): `5700`;
 * the powers `g^o`, `o < 128`, off the table (`gpowAt_c0_le`);
-* **a function's self test** (`selfRC_le`): its registered flag, and for a registered loop helper
-  the word past its arguments compared with the frame's pointer: `4000`.
+* **a function's self test** (`selfRC_le`): the word past its arguments and returns compared with
+  the frame's pointer: `4000`.
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -66,14 +66,15 @@ theorem gpowAt_c0_le (Pw : Array E) {o : ℕ} (ho : o < 128) :
 theorem selfRC_le (hd : LanesSmall d) (hκ : κ < 64) (L : MemoryImage κ) (Pw : Array E) (fp : K)
     (j : ℕ) : selfRC.price d L Pw fp j ≤ 4000 := by
   have ha := Guest.DecoderTables.argCount_le j
-  have hr := Guest.DecoderTables.registered_le j
+  have hr := Guest.DecoderTables.retCount_le j
   have hn := nFns_lt
   rw [selfRC.price_eq]
   generalize Guest.DecoderTables.guestArgCounts.getD j 0 = na at *
-  have hg := gpowAt_c0_le Pw (o := 2 + na) (by omega)
-  have hw := wordRC_le hd hκ L (fp * gpowAt Pw (2 + na))
+  generalize Guest.DecoderTables.guestRetCounts.getD j 0 = nr at *
+  have hg := gpowAt_c0_le Pw (o := 2 + na + nr) (by omega)
+  have hw := wordRC_le hd hκ L (fp * gpowAt Pw (2 + na + nr))
   bound_ops
-  split_ifs <;> dl_omega
+  dl_omega
 
 end
 
