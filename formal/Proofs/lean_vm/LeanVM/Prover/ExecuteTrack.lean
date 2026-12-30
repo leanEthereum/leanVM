@@ -99,8 +99,6 @@ def HintAt (C : Ctx) (M : ℕ → E) (U fp : ℕ) (a : Track) : Hint → Track �
       a' = a.alloc (fp + ptr) n
   | .allocArm ptr sel sizes, a' => ∃ k n, PtrA M a (fp + sel) k ∧ sizes[k]? = some n ∧
       AllocA M U a (fp + ptr) n ∧ a' = a.alloc (fp + ptr) n
-  | .cellAddress ptr cell, a' => fp + cell < maxCells ∧ fp + ptr < maxCells ∧ fp + ptr < U ∧
-      M (fp + ptr) = ofK (g ^ (fp + cell)) ∧ a' = a.add (· = fp + ptr)
   | .allocFrames ptr size stop startInverse tail, a' => ∃ v n, a.W (fp + stop) ∧
       M (fp + stop) = ofK v ∧ v * startInverse = g ^ n ∧ n < maxCells ∧
       AllocA M U a (fp + ptr) (size * n + tail) ∧ a' = a.alloc (fp + ptr) (size * n + tail)
@@ -154,10 +152,8 @@ def OpAt (M : ℕ → E) (fp : ℕ) (a : Track) : Op → Track → Prop
       (a.W (fp + z) ∧ a.W (fp + y) ∧ M (fp + y) ≠ 0)) ∧
       a' = a.add fun c ↦ c = fp + x ∨ c = fp + y ∨ c = fp + z
   | .set o _, a' => a' = a.add (· = fp + o)
-  | .deref o1 o2 o3 mode, a' => a.W (fp + o1) ∧ ∃ b < maxCells, (M (fp + o1)).limb 0 * g ^ o2 = g ^ b ∧
-      a' = (match mode with
-        | .cell => a.add fun c ↦ (a.W b ∨ a.W (fp + o3)) ∧ (c = b ∨ c = fp + o3)
-        | .pc | .fp => a.add (· = b))
+  | .deref o1 o2 o3, a' => a.W (fp + o1) ∧ ∃ b < maxCells, (M (fp + o1)).limb 0 * g ^ o2 = g ^ b ∧
+      a' = a.add fun c ↦ (a.W b ∨ a.W (fp + o3)) ∧ (c = b ∨ c = fp + o3)
   | .jump c d f, a' => a.W (fp + c) ∧ a.W (fp + d) ∧ a.W (fp + f) ∧
       (M (fp + c) ≠ 0 → ∃ k < maxCells, (M (fp + f)).limb 0 = g ^ k) ∧ a' = a
   | .keccak ins out f, a' => (∀ c : Fin 17, a.W (kCell fp ins c)) ∧
@@ -429,12 +425,6 @@ theorem runHint_keeps (hs : Fine M s) (hk : Keeps U a s) {h : Hint} {a' : Track}
     dsimp only at e
     rw [hkn] at e
     exact allocate_keeps (M := M) (s := { s with dl := D }) hs.agree.wf (hk.dl D) ha e
-  | cellAddress ptr cell =>
-    obtain ⟨-, -, hpU, -, rfl⟩ := hh
-    simp only [runHint, bind_ok] at e
-    obtain ⟨c, -, p, hp, e⟩ := e
-    obtain ⟨rfl, -⟩ := cellAt_ok hp
-    exact put_keeps hk hpU e hs.agree.wf
   | allocFrames ptr size stop startInverse tail =>
     obtain ⟨v, n, hw, hv, hvn, hn, ha, rfl⟩ := hh
     simp only [runHint, bind_ok] at e
@@ -659,10 +649,10 @@ theorem Mem.link_used (m : Mem) (x y : ℕ) : (m.link x y).used = max m.used (ma
   · simp [Mem.join_used]
 
 theorem deref_keeps (hκ : κ ≤ 28) (hs : Fine (refMem img) s) (hk : Keeps (2 ^ κ) a s)
-    {o1 o2 o3 : ℕ} {mode : DerefMode} {a' : Track}
-    (ho : OpAt (refMem img) s.fp a (.deref o1 o2 o3 mode) a') {r' : Registers K}
-    (hex : executeWith img.read ⟨g ^ s.pc, g ^ s.fp⟩ (.deref (g ^ o1) (g ^ o2) (g ^ o3) mode) = some r')
-    {s' : St} (e : runOp C s (.deref o1 o2 o3 mode) = .ok s') : Keeps (2 ^ κ) a' s' := by
+    {o1 o2 o3 : ℕ} {a' : Track}
+    (ho : OpAt (refMem img) s.fp a (.deref o1 o2 o3) a') {r' : Registers K}
+    (hex : executeWith img.read ⟨g ^ s.pc, g ^ s.fp⟩ (.deref (g ^ o1) (g ^ o2) (g ^ o3)) = some r')
+    {s' : St} (e : runOp C s (.deref o1 o2 o3) = .ok s') : Keeps (2 ^ κ) a' s' := by
   obtain ⟨-, b, hb, hpb, rfl⟩ := ho
   simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at hex
   obtain ⟨p', hp', u, -, v3, h3, v2, h2, -⟩ := hex
@@ -707,46 +697,31 @@ theorem deref_keeps (hκ : κ ≤ 28) (hs : Fine (refMem img) s) (hk : Keeps (2 
     hn.trans hk.next, fun n ↦ by rw [hc]; exact hk.cur n, by
       rw [ht]
       simp only [Mem.ensure_used]; omega⟩
-  cases mode with
-  | cell =>
-    simp only at hm'
-    split_ifs at hm' with hw2 hw3
-    · simp only [bind_ok, pure_ok] at hm'
-      obtain ⟨m0, hm0, rfl⟩ := hm'
-      obtain ⟨h1, -, h3'⟩ := Mem.put_ok hs.agree.wf hm0
-      have := Mem.put_used hm0
-      refine fin m0 h1 (by omega) _ (fun c ⟨_, hc⟩ ↦ ?_) _ rfl rfl rfl
-      rcases hc with rfl | rfl
-      · exact Mem.written_mono h1 hw2
-      · exact Mem.written_of_get h3'
-    · simp only [bind_ok, pure_ok] at hm'
-      obtain ⟨m0, hm0, rfl⟩ := hm'
-      obtain ⟨h1, -, h3'⟩ := Mem.put_ok hs.agree.wf hm0
-      have := Mem.put_used hm0
-      refine fin m0 h1 (by omega) _ (fun c ⟨_, hc⟩ ↦ ?_) _ rfl rfl rfl
-      rcases hc with rfl | rfl
-      · exact Mem.written_of_get h3'
-      · exact Mem.written_mono h1 hw3
-    · simp only [bind_ok, pure_ok] at hm'
-      obtain ⟨m0, rfl, rfl⟩ := hm'
-      have h1 := (Mem.link_ok hs.agree.wf (Mem.get_of_not_written hw2) (Mem.get_of_not_written hw3)).1
-      have := Mem.link_used s.mem a2 (s.fp + o3)
-      refine fin _ h1 (by omega) _ (fun c ⟨hc, _⟩ ↦ ?_) _ rfl rfl rfl
-      rcases hc with hc | hc
-      · exact absurd (hk.w _ hc) hw2
-      · exact absurd (hk.w _ hc) hw3
-  | pc =>
-    simp only [bind_ok, pure_ok] at hm'
+  split_ifs at hm' with hw2 hw3
+  · simp only [bind_ok, pure_ok] at hm'
     obtain ⟨m0, hm0, rfl⟩ := hm'
     obtain ⟨h1, -, h3'⟩ := Mem.put_ok hs.agree.wf hm0
     have := Mem.put_used hm0
-    exact fin m0 h1 (by omega) _ (fun c (hc : c = _) ↦ hc ▸ Mem.written_of_get h3') _ rfl rfl rfl
-  | fp =>
-    simp only [bind_ok, pure_ok] at hm'
+    refine fin m0 h1 (by omega) _ (fun c ⟨_, hc⟩ ↦ ?_) _ rfl rfl rfl
+    rcases hc with rfl | rfl
+    · exact Mem.written_mono h1 hw2
+    · exact Mem.written_of_get h3'
+  · simp only [bind_ok, pure_ok] at hm'
     obtain ⟨m0, hm0, rfl⟩ := hm'
     obtain ⟨h1, -, h3'⟩ := Mem.put_ok hs.agree.wf hm0
     have := Mem.put_used hm0
-    exact fin m0 h1 (by omega) _ (fun c (hc : c = _) ↦ hc ▸ Mem.written_of_get h3') _ rfl rfl rfl
+    refine fin m0 h1 (by omega) _ (fun c ⟨_, hc⟩ ↦ ?_) _ rfl rfl rfl
+    rcases hc with rfl | rfl
+    · exact Mem.written_of_get h3'
+    · exact Mem.written_mono h1 hw3
+  · simp only [bind_ok, pure_ok] at hm'
+    obtain ⟨m0, rfl, rfl⟩ := hm'
+    have h1 := (Mem.link_ok hs.agree.wf (Mem.get_of_not_written hw2) (Mem.get_of_not_written hw3)).1
+    have := Mem.link_used s.mem a2 (s.fp + o3)
+    refine fin _ h1 (by omega) _ (fun c ⟨hc, _⟩ ↦ ?_) _ rfl rfl rfl
+    rcases hc with hc | hc
+    · exact absurd (hk.w _ hc) hw2
+    · exact absurd (hk.w _ hc) hw3
 
 theorem jump_keeps (hκ : κ ≤ 28) (hk : Keeps (2 ^ κ) a s) {x y z : ℕ}
     {r' : Registers K}
@@ -914,7 +889,7 @@ theorem runOp_keeps (hκ : κ ≤ 28) (hs : Fine (refMem img) s) (hk : Keeps (2 
   · obtain ⟨rfl, rfl⟩ := hop
     cases ho
     exact set_keeps hκ hk hwf hex e
-  · obtain ⟨rfl, rfl, rfl, rfl⟩ := hop
+  · obtain ⟨rfl, rfl, rfl⟩ := hop
     exact deref_keeps hκ hs hk ho hex e
   · obtain ⟨rfl, rfl, rfl⟩ := hop
     obtain ⟨-, -, -, -, rfl⟩ := ho
@@ -934,7 +909,7 @@ theorem opModed_of_at {M : ℕ → E} {U : ℕ} (hs : Fine M s) (hk : Keeps U a 
     · exact Or.inr (Or.inl ⟨hk.w _ h1, hk.w _ h2, h3⟩)
     · exact Or.inr (Or.inr ⟨hk.w _ h1, hk.w _ h2, h3⟩)
   | set o k => trivial
-  | deref o1 o2 o3 mode =>
+  | deref o1 o2 o3 =>
     obtain ⟨h1, b, hb, hpb, -⟩ := ho
     exact ⟨hk.w _ h1, b, hb, hpb⟩
   | jump c d f => exact ⟨hk.w _ ho.1, hk.w _ ho.2.1, hk.w _ ho.2.2.1, ho.2.2.2.1⟩
@@ -991,9 +966,6 @@ theorem hintOk_of_at (hs : Fine M s) (hk : Keeps U a s) {h : Hint} {a' : Track}
   | allocArm ptr sel sizes =>
     obtain ⟨k, n, hp, hkn, ha, -⟩ := hh
     exact ⟨k, n, hk.ptr hs hp, hkn, allocOk_of hk ha⟩
-  | cellAddress ptr cell =>
-    obtain ⟨h1, h2, -, h3, -⟩ := hh
-    exact ⟨h1, h2, h3⟩
   | allocFrames ptr size stop startInverse tail =>
     obtain ⟨v, n, hw, hv, hvn, hn, ha, -⟩ := hh
     exact ⟨v, n, by rw [hk.peek hs hw, hv], hvn, hn, allocOk_of hk ha⟩

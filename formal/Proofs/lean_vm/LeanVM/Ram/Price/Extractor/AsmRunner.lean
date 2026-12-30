@@ -7,7 +7,7 @@ import Mathlib.Tactic.Ring
 # Price models: the candidate run
 
 The models (`AsmKit.lean`) of `AS/Fast/Runner.lean` and of what a step calls (`Registers.next`,
-`derefSource`, `memoryVec`, `stepCapLite`, the final registers).
+`memoryVec`, `stepCapLite`, the final registers).
 
 The dearest instruction is `KECCAK`: its seventeen cells read, its input (the state cells' state and
 the value slots), Keccak-f (`24` rounds of `80380`) and its output's cells or placed write, taken as
@@ -33,11 +33,11 @@ def readM : ℕ := call 4 + gLogM + opt + get + ctor 1 + body
 /-- `Registers.next`. -/
 def nextM : ℕ := call 1 + 2 * field + kmul + ctor 2 + body
 
-/-- Every instruction but `KECCAK`, the dearest branch: three reads, a product, the tests, the
-`DEREF` address and its source, computed once a limb of the comparison. -/
+/-- Every instruction but `KECCAK`, the dearest branch: three reads, a product, the tests and
+the `DEREF` address. -/
 def execOtherM : ℕ :=
-  3 * (kmul + readM + opt) + eMul + eEq + 3 * (field + word + case) + kmul + 2 * (kmul + kpow 2) +
-    ctor 2 + case + nextM + ctor 1 + 2 * field
+  3 * (kmul + readM + opt) + eMul + eEq + 3 * (field + word + case) + kmul + ctor 2 + case +
+    nextM + ctor 1 + 2 * field
 
 /-- `KECCAK`: its cells, its input, Keccak-f, its output's cells; a cap. -/
 def execKeccakM : ℕ := 2790000

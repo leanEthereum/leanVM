@@ -229,9 +229,6 @@ instance {α : Type} [MachineEncoding α] {n : ℕ} : MachineEncoding (Fin n →
 
 instance : MachineEncoding PublicInput := ⟨fun p ↦ .constructor 0 [encodeFiniteFunction p.lanes]⟩
 
-instance : MachineEncoding DerefMode where
-  encodeValue | .cell => .constructor 0 [] | .pc => .constructor 1 [] | .fp => .constructor 2 []
-
 instance : MachineEncoding KeccakFlagBits := ⟨fun f ↦ .constructor 0 [encodeValue f.odd,
   encodeValue f.outOdd, encodeValue f.val, encodeValue f.state, encodeValue f.two,
   encodeValue f.place]⟩
@@ -244,7 +241,7 @@ instance : MachineEncoding LeanIsaInstruction where
     | .xor a b c => .constructor 0 [encodeValue a, encodeValue b, encodeValue c]
     | .mulNative a b c => .constructor 1 [encodeValue a, encodeValue b, encodeValue c]
     | .setConstant o k => .constructor 2 [encodeValue o, encodeValue k]
-    | .deref a b c m => .constructor 3 [encodeValue a, encodeValue b, encodeValue c, encodeValue m]
+    | .deref a b c => .constructor 3 [encodeValue a, encodeValue b, encodeValue c]
     | .jump c d f => .constructor 4 [encodeValue c, encodeValue d, encodeValue f]
     | .keccak om t b c o x f =>
       .constructor 5 [encodeValue om, encodeValue t, encodeValue b, encodeValue c, encodeValue o,

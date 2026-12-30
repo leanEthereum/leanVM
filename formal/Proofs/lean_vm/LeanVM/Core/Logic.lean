@@ -214,8 +214,8 @@ theorem execute_iff_holds {pc : ℕ} {fp : K} {ins : OffsetInstruction} (hj : in
         Option.bind_eq_bind,
       Option.bind_eq_some_iff, guard_eq_some_iff, exists_const, Option.pure_def, Option.some.injEq, hnext]
     constructor
-    · rintro ⟨p, hp, hpK, v3, h3, v2, h2, h23, rfl⟩
-      exact ⟨⟨p, v3, hp, hpK, h3, h23 ▸ h2⟩, rfl⟩
+    · rintro ⟨p, hp, hpK, v3, h3, v2, h2, hv, rfl⟩
+      exact ⟨⟨p, v3, hp, hpK, h3, hv ▸ h2⟩, rfl⟩
     · rintro ⟨⟨p, v3, hp, hpK, h3, h2⟩, rfl⟩
       exact ⟨p, hp, hpK, v3, h3, _, h2, rfl, rfl⟩
   | keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>

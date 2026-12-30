@@ -352,7 +352,7 @@ theorem encode_list_length_le {α : Type} [Encode α] (l : List α) (c : ℕ)
 theorem encode_instruction_length_le (i : LeanIsaInstruction) : (encode i).length ≤ 12 := by
   cases i with
   | keccak om t b c o x f => simp [CostMachine.encode_fun, CostMachine.encode_keccakFlags]
-  | _ => simp [CostMachine.encode_E, CostMachine.encode_derefMode]
+  | _ => simp [CostMachine.encode_E]
 
 /-- The input's program: its log-size and `12` numbers an instruction at most. -/
 public theorem encode_program_length_le (program : LeanIsaProgram) :

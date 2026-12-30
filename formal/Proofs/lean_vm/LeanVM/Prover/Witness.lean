@@ -237,9 +237,8 @@ theorem setRow_toArray {F : Type} (r : SetRow F) : (toElements r).toArray =
   simp
 
 theorem derefRow_toArray {F : Type} (r : DerefRow F) : (toElements r).toArray =
-    #[r.pc, r.fp, r.o1, r.o2, r.o3, r.fpc, r.ffp, r.p, r.v3[0], r.v3[1], r.v3[2], r.r1, r.r2,
-      r.r3, r.rbc] := by
-  obtain ⟨pc, fp, o1, o2, o3, fpc, ffp, p, v3, r1, r2, r3, rbc⟩ := r
+    #[r.pc, r.fp, r.o1, r.o2, r.o3, r.p, r.v3[0], r.v3[1], r.v3[2], r.r1, r.r2, r.r3, r.rbc] := by
+  obtain ⟨pc, fp, o1, o2, o3, p, v3, r1, r2, r3, rbc⟩ := r
   simp [circuit_norm, explicit_provable_type, ProvableStruct.toComponents]
   apply Array.toList_inj.mp
   rw [Vector.toList_toArray]
@@ -474,7 +473,7 @@ theorem rowIn_powIndex (hκ : κ < 64) (img : MemoryImage κ) (sk : Skel) (c : �
   | setConstant o k =>
     simp only [rowIn, rowOf, rawRow, setRow_toArray, setRowOf]
     simp
-  | deref o1 o2 o3 mode =>
+  | deref o1 o2 o3 =>
     simp only [rowIn, rowOf, rawRow, derefRow_toArray, derefRowOf, limbsIn_powIndex hκ]
   | jump oc od of =>
     simp only [rowIn, rowOf, jumpRaw, rawRow, jumpRow_toArray, jumpRowOf, limbsIn_powIndex hκ]
@@ -1034,7 +1033,7 @@ theorem keccak_numbers : keccakOut = 43 ∧ keccakInw = 79 ∧ Verifier.keccakCn
 
 /-- The columns, by number. -/
 theorem colsOf_getD {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ) (n : ℕ)
-    (hn : n < 210) :
+    (hn : n < 208) :
     (colsOf img acc logs).getD n #[] =
       columnAt img acc logs (midStates (acc.tabs.getD 5 #[]) (logs.getD 5 0)) n := by
   simp only [colsOf, Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hn, dite_true,
@@ -1517,16 +1516,16 @@ theorem column_at_placement (q : Column (leanIsaμ prog s)) (c : Col) (h : ¬ Is
 
 /-- The writes of the prover's stack: the placements of the instance's columns, with their
 arrays. -/
-theorem mem_zip_placements {cols : Array (Array K)} (hsize : cols.size = 210) :
+theorem mem_zip_placements {cols : Array (Array K)} (hsize : cols.size = 208) :
     ∀ a, a ∈ (verifierLayout prog s).placements.zip cols.toList ↔ ∃ c : Col,
       a = ((verifierLayout prog s).placements.getD (refCol c) none, cols.getD (refCol c) #[]) := by
-  have hlen : (verifierLayout prog s).placements.length = 210 := by
-    show (placementsOf (refKappas prog s)).1.length = 210
+  have hlen : (verifierLayout prog s).placements.length = 208 := by
+    show (placementsOf (refKappas prog s)).1.length = 208
     rw [placementsOf_pyKappas]
     simp [length_pyKappas]
-  have hz : ((verifierLayout prog s).placements.zip cols.toList).length = 210 := by
+  have hz : ((verifierLayout prog s).placements.zip cols.toList).length = 208 := by
     simp [hlen, hsize]
-  have hget : ∀ i (hi : i < 210),
+  have hget : ∀ i (hi : i < 208),
       ((verifierLayout prog s).placements.zip cols.toList)[i]'(hz ▸ hi) =
         ((verifierLayout prog s).placements.getD i none, cols.getD i #[]) := by
     intro i hi
@@ -1547,7 +1546,7 @@ theorem mem_zip_placements {cols : Array (Array K)} (hsize : cols.size = 210) :
 /-- **The stack the prover writes is the stack its columns are read off**: given each column's
 array is the instance's column of `q`, and `q` is zero past the blocks. -/
 theorem stackArray_eq (q : Column (leanIsaμ prog s)) (cols : Array (Array K))
-    (hsize : cols.size = 210)
+    (hsize : cols.size = 208)
     (hcols : ∀ c : Col, cols.getD (refCol c) #[] = ((inst prog s).column q c).values.toArray)
     (hzero : ∀ x (hx : x < 2 ^ leanIsaμ prog s), (blocks prog s).total ≤ x → q.values[x] = 0) :
     stackArray (verifierLayout prog s) cols = q.values.toArray := by
@@ -1725,7 +1724,7 @@ theorem buildWitness_spec (hv : ValidExecution prog input t)
     (verifierLayout prog (traceSizes prog input t))
   rw [verifierLayout_tableLogHeights] at hC hS
   have hsize :
-      (colsOf t.memory (traceRows t) (tableLogs (traceSizes prog input t))).size = 210 := by
+      (colsOf t.memory (traceRows t) (tableLogs (traceSizes prog input t))).size = 208 := by
     unfold colsOf
     exact Array.size_ofFn
   refine ⟨rowsList_trace hv hb, hL, fun c ↦ by rw [hC]; exact cols_trace hv hb c, ?_,
