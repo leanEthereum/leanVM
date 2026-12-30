@@ -230,38 +230,25 @@ theorem mul_opRow (env : Environment K) : OpRow (opcodeComponent mulTable) env :
     rw [← show ((opcodeComponent mulTable).rowOutput env) = ⟨g * r.pc, r.fp⟩ from hnext]
     exact hs'.exec_eq
 
-/-- A `DEREF` row has the shape and, under the guarantees, steps: the mode is the one its flags
-name. -/
+/-- A `DEREF` row has the shape and, under the guarantees, steps. -/
 theorem deref_opRow (env : Environment K) : OpRow (opcodeComponent derefTable) env := by
   set r := (opcodeComponent derefTable).rowInput env with hr
   have hx : eval env (varFromOffset DerefRow 0) = r := eval_varFromOffset_valueFromOffset ..
-  refine opRow_of_assumptions ⟨⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc,
-    #v[Opcode.deref.busCode, r.o1, r.o2, r.o3, r.fpc, r.ffp, 0, 0, 0, 0, 0, 0, 0],
-    [(r.fp * r.o1, r.r1, #v[r.p, 0, 0]),
-     (r.p * r.o2, r.r2, #v[(1 + r.fpc + r.ffp) * r.v3[0] + r.fpc * (g ^ 2 * r.pc) + r.ffp * r.fp,
-          (1 + r.fpc + r.ffp) * r.v3[1], (1 + r.fpc + r.ffp) * r.v3[2]]),
-     (r.fp * r.o3, r.r3, r.v3)], []⟩,
+  refine opRow_of_assumptions
+    ⟨⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc, busEntry (.deref r.o1 r.o2 r.o3),
+    [(r.fp * r.o1, r.r1, #v[r.p, 0, 0]), (r.p * r.o2, r.r2, r.v3), (r.fp * r.o3, r.r3, r.v3)],
+    []⟩,
     ?_, rfl, by simp, ?_⟩
   · rw [rowSends_mk, deref_sends_gen _ _ _ _ hx]
-    simp [RowRec.sends, sendsOf, gatedSends, memMsgOf, bcMsgOf]
+    simp [RowRec.sends, sendsOf, gatedSends, memMsgOf, bcMsgOf, busEntry]
   · intro ha hc hg
     obtain ⟨hs, -⟩ := Component.weakSoundness ha hc hg
     have hs' : DerefRefines (imageOf env.data).2 r
       ((opcodeComponent derefTable).rowOutput env) := hs
-    obtain ⟨mode, hb, -, hnext⟩ := (deref_refines_iff _ _ _).mp hs'
-    obtain ⟨mode', hb', hexec⟩ := hs'
-    have hflags := hb.flags_eq
-    have hm : mode' = mode := by
-      have h1 := derefMode?_flags mode
-      have h2 := derefMode?_flags mode'
-      rw [hflags] at h1
-      rw [hb'.flags_eq] at h2
-      exact Option.some.inj (h2.symm.trans h1)
-    subst hm
-    refine ⟨.deref r.o1 r.o2 r.o3 mode', ?_, ?_, fun _ ↦ rfl⟩
-    · simp [busEntry, hflags]
-    · rw [← show ((opcodeComponent derefTable).rowOutput env) = ⟨g * r.pc, r.fp⟩ from hnext]
-      exact hexec
+    obtain ⟨-, -, hnext⟩ := (deref_refines_iff _ _ _).mp hs'
+    refine ⟨.deref r.o1 r.o2 r.o3, rfl, ?_, fun _ ↦ rfl⟩
+    rw [← show ((opcodeComponent derefTable).rowOutput env) = ⟨g * r.pc, r.fp⟩ from hnext]
+    exact hs'.exec_eq
 
 /-- The output of the `JUMP` row circuit at a row variable that evaluates to `r`: the successor
 selected by the indicator `b`, the local witness at slot `n + 1`. -/

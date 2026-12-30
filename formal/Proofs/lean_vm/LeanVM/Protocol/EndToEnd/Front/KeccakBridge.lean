@@ -104,7 +104,7 @@ theorem derived_mem_tableOut (st : SumcheckRound.Stmt (Data (leanIsaInstance pro
       (leanIsaInstance prog s).τmax)
     (v : Vector E (leanIsaInstance prog s).tableColumns) (k : Fin 63) :
     ∃ c ∈ (tableOut (leanIsaInstance prog s) st v).2.columns.toList,
-      refCol c.col = 116 + k.val ∧ c.point.toList = st.2.1.reverse.toList.take (s.τ 5) := by
+      refCol c.col = 114 + k.val ∧ c.point.toList = st.2.1.reverse.toList.take (s.τ 5) := by
   let j : (leanIsaInstance prog s).SumcheckTables := ⟨opIdx 5, keccak_sumcheckTable prog s⟩
   let i : Fin ((leanIsaInstance prog s).width j.1) := (derivedCol k).2
   let m := TableSumcheck.columnPos (leanIsaInstance prog s) ⟨j, i⟩

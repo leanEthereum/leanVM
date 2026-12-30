@@ -153,8 +153,7 @@ def OpOf : LeanIsaInstruction → Op → Prop
   | .xor oA oB oC, .xor a b c => g ^ a = oA ∧ g ^ b = oB ∧ g ^ c = oC
   | .mulNative oA oB oC, .mul a b c => g ^ a = oA ∧ g ^ b = oB ∧ g ^ c = oC
   | .setConstant o k, .set a k' => g ^ a = o ∧ k' = k
-  | .deref o1 o2 o3 mode, .deref a1 a2 a3 mode' =>
-    g ^ a1 = o1 ∧ g ^ a2 = o2 ∧ g ^ a3 = o3 ∧ mode' = mode
+  | .deref o1 o2 o3, .deref a1 a2 a3 => g ^ a1 = o1 ∧ g ^ a2 = o2 ∧ g ^ a3 = o3
   | .jump oc od of, .jump c d f => g ^ c = oc ∧ g ^ d = od ∧ g ^ f = of
   | .keccak om otail ob8 ocap oout ox flags, .keccak ins out flags' =>
     flags' = flags ∧ g ^ out = oout ∧
@@ -177,7 +176,6 @@ theorem decode_ok {ins : LeanIsaInstruction} {op : Op} (h : decode ins = some op
     obtain ⟨a, ha, h⟩ := h
     first
     | (obtain ⟨b, hb, c, hc, rfl⟩ := h; exact ⟨offOf_ok ha, offOf_ok hb, offOf_ok hc⟩)
-    | (obtain ⟨b, hb, c, hc, rfl⟩ := h; exact ⟨offOf_ok ha, offOf_ok hb, offOf_ok hc, rfl⟩)
     | (obtain rfl := h; exact ⟨offOf_ok ha, rfl⟩)
 
 end

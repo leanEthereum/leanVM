@@ -122,14 +122,6 @@ def readMemory (κ : ℕ) (a : Array ℕ) (i : ℕ) : Option (MemoryImage κ × 
 
 /-! ## The ISA -/
 
-/-- A `DEREF`'s mode. -/
-def readDeref (a : Array ℕ) (i : ℕ) : Option (DerefMode × ℕ) :=
-  match a[i]? with
-  | some 0 => some (.cell, i + 1)
-  | some 1 => some (.pc, i + 1)
-  | some (_ + 2) => some (.fp, i + 1)
-  | none => none
-
 /-- A `KECCAK`'s flags: their word, read back (`keccakFlags?`). -/
 def readKFlags (a : Array ℕ) (i : ℕ) : Option (KeccakFlags × ℕ) :=
   match a[i]? with
@@ -189,10 +181,7 @@ def readInstr (a : Array ℕ) (i : ℕ) : Option (LeanIsaInstruction × ℕ) :=
     | none => none
   | some 3 =>
     match readK3 a (i + 1) with
-    | some (((x, y), z), j) =>
-      match readDeref a j with
-      | some (m, k) => some (.deref x y z m, k)
-      | none => none
+    | some (((x, y), z), j) => some (.deref x y z, j)
     | none => none
   | some 4 =>
     match readK3 a (i + 1) with
@@ -342,7 +331,6 @@ theorem get_at {i n : ℕ} {l : List ℕ} (h : At A i (n :: l)) : A[i]? = some n
 @[simp] theorem len_k (x : K) : (CostMachine.encode x).length = 1 := rfl
 @[simp] theorem len_bool (x : Bool) : (CostMachine.encode x).length = 1 := rfl
 @[simp] theorem len_e (x : E) : (CostMachine.encode x).length = 3 := rfl
-@[simp] theorem len_deref (x : DerefMode) : (CostMachine.encode x).length = 1 := by cases x <;> rfl
 @[simp] theorem len_kflags (x : KeccakFlags) : (CostMachine.encode x).length = 1 := rfl
 @[simp] theorem len_k4 (x : Fin 4 → K) : (CostMachine.encode x).length = 4 := rfl
 @[simp] theorem len_k2 (x : Fin 2 → K) : (CostMachine.encode x).length = 2 := rfl
@@ -437,19 +425,6 @@ theorem readState_at {s : KeccakState} {i : ℕ} (h : At A i (CostMachine.encode
   simp only [readState, hr, List.size_toArray, Vector.length_toList, dite_true]
   rfl
 
-theorem readDeref_at {i : ℕ} {x : DerefMode} (h : At A i (CostMachine.encode x)) :
-    readDeref A i = some (x, i + (CostMachine.encode x).length) := by
-  cases x
-  · change At A i [0] at h
-    simp only [readDeref, get_at h]
-    rfl
-  · change At A i [1] at h
-    simp only [readDeref, get_at h]
-    rfl
-  · change At A i [2] at h
-    simp only [readDeref, get_at h]
-    rfl
-
 theorem readKFn_at {n : ℕ} {f : Fin n → K} {i : ℕ} (h : At A i (CostMachine.encode f)) :
     readKFn n A i = some (f, i + (CostMachine.encode f).length) := by
   change At A i ((List.ofFn f).flatMap CostMachine.encode) at h
@@ -513,11 +488,11 @@ theorem readInstr_at {i : ℕ} {x : LeanIsaInstruction} (h : At A i (CostMachine
     rw [At.cons, At.append, len_k] at h
     simp only [readInstr, h.1, readK_at h.2.1, len_k, readE_at h.2.2]
     cursor_eq
-  | deref x y z m =>
-    change At A i (3 :: (CostMachine.encode (((x, y), z) : (K × K) × K) ++ CostMachine.encode m)) at h
-    rw [At.cons, At.append] at h
-    simp only [readInstr, h.1, readK3_at h.2.1, readDeref_at h.2.2]
-    cursor_eq
+  | deref x y z =>
+    change At A i (3 :: CostMachine.encode (((x, y), z) : (K × K) × K)) at h
+    rw [At.cons] at h
+    simp only [readInstr, h.1, readK3_at h.2]
+    rfl
   | jump x y z =>
     change At A i (4 :: CostMachine.encode (((x, y), z) : (K × K) × K)) at h
     rw [At.cons] at h

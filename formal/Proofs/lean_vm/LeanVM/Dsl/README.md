@@ -170,9 +170,9 @@ A failed assertion stops witness generation, which reports its function and the 
 | `a * b`, `a / b` | 1 `MUL` |
 | heap read or store | 1 `DEREF`; +1 `MUL` for a runtime index |
 | frame read `r[k]` | 0; a store is 1 |
-| `vm_if` | 3 (+2 to skip a non-empty other block; +2 per branching function for its frame pointer) |
+| `vm_if` | 3 (+2 to skip a non-empty other block) |
 | `vm_match` | about 7 with the join; `vm_dispatch` arms just `SET` and `JUMP` |
-| function call | about `n_args + n_returns + 4` |
+| function call | about `n_args + n_returns + 6` |
 | loop iteration | body + about 1 `MUL` + 1 `XOR` + the call |
 | `keccak` | 1, plus the padding run once per frame, 1 `XOR` per nonzero cell of a later block, 1 `DEREF` per heap cell |
 | a hint | 0 |
