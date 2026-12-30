@@ -6,7 +6,7 @@ public import NativeRustcVmArm.Layout.PlacementsOf.Loop3
 # `placements_of`: a turn of the third loop
 
 From `.L16`: `b21` (`b21a`, `b21b`) loads column `c`'s slot byte and log-size; a slot goes to
-`slot3`; else `b26` loads the output byte: an output lane is stored as `none` (`store20`), a
+`slot3`; else `b26` loads the virtual byte: a virtual column is stored as `none` (`store20`), a
 stacked column's offset is loaded (`b27a`) and stored (`store27`).
 -/
 
@@ -24,7 +24,7 @@ public section
 
 variable [Host] {k : Nat}
 
-/-- **A stacked column or an output lane** (`b26`, then `b20` or `b27`). -/
+/-- **A stacked column or a virtual column** (`b26`, then `b20` or `b27`). -/
 theorem rest3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 208)
     (hs : slotF c = none) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b26Offset))
     (hI : I3 m0 c st.data) (x11 : st.data.regs.X11.toNat = κ m0 c) :

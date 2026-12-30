@@ -7,7 +7,7 @@ public import NativeRustcVmArm.Layout.PlacementsOf.Base
 # `placements_of`: the first loop, the stacked columns and their sizes (`b3` to `b7`)
 
 At `.L2` (`I1 c c`): the stacked columns below `c` (`below c`) and their log-sizes are in
-`block_cols` and `block_sizes`. Column `c`'s slot byte (`b4`) and output byte (`b5`) decide whether
+`block_cols` and `block_sizes`. Column `c`'s slot byte (`b4`) and virtual byte (`b5`) decide whether
 it is stacked; if so `b6`, `b7` append it (`I1 (c + 1) c`); `b3` counts on (`step1`).
 -/
 
@@ -340,7 +340,7 @@ theorem turn1 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} 
   · refine .done _ ⟨(f1 (by simp [slotByte_255, hs])).trans (L1_eq hp), hI1.skip hc ?_⟩
     rw [isBlockF_eq c hc]; simp [hs]
   have hpc2 := pc_of (t1 (by rw [hs]; decide)) (show k + NativeRustcVmArm.Vm.PlacementsOf.b4Offset + b4.length = k + NativeRustcVmArm.Vm.PlacementsOf.b5Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b4_next])
-  -- `b5`: the output byte
+  -- `b5`: the virtual byte
   refine byte_step (infix_of b5_in_code (by simp [b5]) hp) run_b5 b5_keep hF hb1 hpc2 .keccakVirtual
     (by rw [length_out]; exact hc) hI1.x25 hI1.x8 (idxB_eval · .X25 .X8)
     fun st2 hpc3 hb2 hd2 hr2 hl2 _ ↦ ?_

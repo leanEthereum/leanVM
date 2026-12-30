@@ -6,7 +6,7 @@ public import NativeRustcVmArm.Layout.PlacementsOf.Loop2
 # `placements_of`: a placement stored (`b20`, `b24`, `b27`)
 
 `b24` (a slot) and `b27` (a stacked column) store column `c`'s placement `some ⟨X11, X12⟩`, `b20`
-stores `none`; each counts on and leaves the third loop after column `157` (`store24`, `store27`,
+stores `none`; each counts on and leaves the third loop after column `207` (`store24`, `store27`,
 `store20`). `stored` is what they share: the
 other bytes kept, the invariant at `c + 1`.
 -/

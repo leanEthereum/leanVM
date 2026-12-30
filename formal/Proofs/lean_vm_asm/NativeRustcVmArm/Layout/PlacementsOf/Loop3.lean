@@ -6,8 +6,8 @@ public import NativeRustcVmArm.Layout.PlacementsOf.Store
 # `placements_of`: the third loop (`b20` to `b27`)
 
 At `.L16` (`I3 c`): `b21` loads column `c`'s slot byte and log-size. A `q_keccak` slot `s`
-(`b22`, `b23`) places it at `offsets[5] + (s << κ)` (`b24`); else `b26` loads its output byte: an
-output lane is `none` (`b20`), a stacked column at `offsets[c]` (`b27`).
+(`b22`, `b23`) places it at `offsets[5] + (s << κ)` (`b24`); else `b26` loads its virtual byte: a
+virtual column is `none` (`b20`), a stacked column at `offsets[c]` (`b27`).
 -/
 
 namespace NativeRustcVmArm.Layout.PlacementsOf
