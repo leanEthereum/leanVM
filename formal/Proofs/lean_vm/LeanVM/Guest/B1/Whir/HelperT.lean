@@ -120,7 +120,7 @@ loaded, their conjugates (`conjT`, from `14`), the factors of the two halves (`1
 def l0TabA : List Stmt :=
   ((List.range 6).map fun i ↦ osLd (8 + i) 1 i) ⧺
     ((List.range 6).map fun i ↦ conjT (8 + i) (14 + 14 * i) (word 0 1 1)).flatten ⧺
-    [osCst 98 (word 1 1), osCst 99 (word 0 0 1), osMul 100 99 8, osAdd 101 98 100, osCst 102 (word 1 1 1),
+    [osCst 98 (word 1 1 1), osCst 99 (word 0 0 1), osMul 100 99 8, osAdd 101 98 100, osCst 102 (word 0 0 1),
       osCst 103 (word 1 1), osMul 104 103 27, osAdd 105 102 104] ⧺
     l0HalfW 101 (fun i ↦ 9 + i) 106 0 ⧺ l0HalfW 105 (fun i ↦ 41 + 14 * i) 126 12
 

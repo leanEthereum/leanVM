@@ -204,7 +204,7 @@ theorem oqIter0_run {s : Oq} (hs : s.RowShape) (hb0 : s.base = 0) (hpd : s.pd = 
   have hb1 : s.base ≠ 1 := by omega
   have hE' : EqwAt rd (σ (.n oqEqw)) D.alphas := by rw [p6]; exact hE
   have hv0 : σ (.n (oqV0 s)) = qwFold s.base alphas w := by
-    rw [qwFold, hb0]
+    rw [qwFold]
     exact D.val_v_fold hb1 hf1 hv hrow2 hal hE'
   have hrowv : ∀ j < s.ncells, σ (.n (oqB0 + j)) = D.cell j := fun j hj ↦ D.sigma_cell hv hj
   -- the walk

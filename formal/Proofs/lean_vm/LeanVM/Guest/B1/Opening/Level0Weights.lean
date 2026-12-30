@@ -11,16 +11,18 @@ public import LeanVM.Guest.B1.Opening.FoldAlg
 import LeanVM.Protocol.Keccak.Multilinear
 import LeanVM.Protocol.Verifier.EqKernel
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # A level-0 row's fold, from its cells
 
-A level-0 row is `64` lanes of `K`, two a cell: cell `31 - n` holds lane `2n + 1`, then lane `2n`. Its fold at
-the level's challenges `α_0 .. α_5` is `Σ_n e_n·((1 + α_0)·v_(2n) + α_0·v_(2n+1))`, `e` the eq table of
-`α_1 .. α_5`, and `conjK_fold` writes the pair as `A·p + s(B'·p)` in the cell `p`. So the fold is `u + s(v)`
-for two dot products `u`, `v` of the cells (`foldRow_eq_cells`), their weights `A·e_n` and
-`B'·s⁻¹(e_n)`. The guest keeps each table `e` as the product of its `8` first weights, which take the factor
-`A` or `B'`, and `4` more: `l0Weights`, `24` words.
+A level-0 row is `64` lanes of `K`, two a cell: cell `j` is `p = v_(2j) + y·v_(2j+1)`. Its fold at the
+level's challenges `α_0 .. α_5` is `Σ_j e_j·((1 + α_0)·v_(2j) + α_0·v_(2j+1))`, `e` the eq table of
+`α_1 .. α_5`, and `conjK_fold_cell` writes the pair as `A·p + s(B'·p)`, `A = y⁵ + y²·α_0` (`l0Seed`) and
+`B' = y² + y³·s⁻¹(α_0)` (`l0ConjSeed`). So the fold is `u + s(v)` for two dot products `u`, `v` of the
+cells (`foldRow_eq_cells`), their weights `A·e_j` and `B'·s⁻¹(e_j)`. The guest keeps each table `e` as the
+product of its `8` first weights, which take the factor `A` or `B'`, and `4` more: `l0Weights`, `24`
+words.
 -/
 
 namespace LeanVM.Guest.B1
@@ -28,6 +30,28 @@ namespace LeanVM.Guest.B1
 open LeanVM.Parameters LeanVM.Core.Value LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
 
 @[expose] public section
+
+/-- The factor of a cell in a fold by `α`: `y⁵ + y²·α` (`Y_FIFTH + Y_SQ·α`). -/
+def l0Seed (α : E) : E := E.ofLimbs 1 1 1 + E.ofLimbs 0 0 1 * α
+
+/-- The factor of a cell under the conjugation, `s⁻¹(y⁴ + y⁶·α)`, from `β = s⁻¹(α)`: `y² + y³·β`
+(`Y_SQ + Y_CUBE·β`). -/
+def l0ConjSeed (β : E) : E := E.ofLimbs 0 0 1 + E.ofLimbs 1 1 0 * β
+
+/-- **A cell's two lanes, folded by `α`**: the cell `a + y·b` holds the even lane `a` and the odd lane
+`b`. -/
+theorem conjK_fold_cell (a b : K) (α : E) :
+    (1 + α) * ofK a + α * ofK b =
+      l0Seed α * E.ofLimbs a b 0 + conjK (l0ConjSeed (unconjK α) * E.ofLimbs a b 0) := by
+  rw [conjK_mul, l0ConjSeed, conjK_add, conjK_mul, conjK_unconjK, l0Seed]
+  conv_lhs => rw [eq_ofLimbs α]
+  conv_rhs => rw [eq_ofLimbs α]
+  generalize α.limb 0 = c0, α.limb 1 = c1, α.limb 2 = c2
+  simp only [conjK, one_eq_ofLimbs, ofK_eq_ofLimbs, ofLimbs_limb0, ofLimbs_limb1, ofLimbs_limb2, mul_limbs,
+    add_limbs, ofLimbs_inj]
+  exact ⟨by linear_combination (-(a * c1) - b - b * c1 - b * c2) * k_two,
+    by linear_combination (-a - a * c1 - a * c2 - 2 * b - b * c0 - b * c1 - 2 * b * c2) * k_two,
+    by linear_combination (-a - a * c0 - a * c2 - b - b * c0 - b * c1 - b * c2) * k_two⟩
 
 /-- One half of the weights at the point `pt`: the eq table of its coordinates `1` to `3` times `seed`, then
 that of the others. -/
@@ -37,8 +61,8 @@ def l0Half (seed : E) (pt : List E) : List E :=
 /-- **The weights of a level-0 row's cells** at the level's six challenges (`level0_weights`): a half for
 `u`, a half at their images by `s⁻¹` for `v`. -/
 def l0Weights (alphas : List E) : List E :=
-  l0Half (cellWeight (alphas.getD 0 0)) alphas ++
-    l0Half (cellConjWeight ((alphas.map unconjK).getD 0 0)) (alphas.map unconjK)
+  l0Half (l0Seed (alphas.getD 0 0)) alphas ++
+    l0Half (l0ConjSeed ((alphas.map unconjK).getD 0 0)) (alphas.map unconjK)
 
 theorem length_l0Half (seed : E) {pt : List E} (h : pt.length = 6) : (l0Half seed pt).length = 12 := by
   simp [l0Half, eqKernel_length, h]
@@ -80,49 +104,45 @@ private theorem conjK_eqAt : ∀ (pt : List E) (w : ℕ), conjK (eqAt (pt.map un
 /-- Cell `c` of a row, its words `2c` and `2c + 1`. -/
 def rowCell (row : List K) (c : ℕ) : E := E.ofLimbs (row.getD (2 * c) 0) (row.getD (2 * c + 1) 0) 0
 
-/-- **A level-0 row's fold is `u + s(v)`**, `u` and `v` its cells' dot products with the weights. -/
-theorem foldRow_eq_cells {row : List K} (hrow : row.length = 64) {alphas : List E} (h : alphas.length = 6) :
-    foldRow (row.reverse.map ofK) alphas =
-      (∑ n ∈ range 32, (l0Weights alphas).getD (n % 8) 0 * (l0Weights alphas).getD (8 + n / 8) 0 *
-          rowCell row (31 - n)) +
-        conjK (∑ n ∈ range 32, (l0Weights alphas).getD (12 + n % 8) 0 *
-          (l0Weights alphas).getD (20 + n / 8) 0 * rowCell row (31 - n)) := by
+/-- **A level-0 row's fold is `u + s(v)`**, `u` and `v` its cells' dot products with the weights: for
+`64` lanes `vs`, lane `l` the row's word `l`. -/
+theorem foldRow_eq_cells {vs : List E} {row : List K} (hvs : vs.length = 64)
+    (hget : ∀ l < 64, vs.getD l 0 = ofK (row.getD l 0)) {alphas : List E} (h : alphas.length = 6) :
+    foldRow vs alphas =
+      (∑ j ∈ range 32, (l0Weights alphas).getD (j % 8) 0 * (l0Weights alphas).getD (8 + j / 8) 0 *
+          rowCell row j) +
+        conjK (∑ j ∈ range 32, (l0Weights alphas).getD (12 + j % 8) 0 *
+          (l0Weights alphas).getD (20 + j / 8) 0 * rowCell row j) := by
   obtain ⟨α, rs, rfl⟩ : ∃ α rs, alphas = α :: rs := by
     cases alphas with
     | nil => simp at h
     | cons α rs => exact ⟨α, rs, rfl⟩
   have hb : ((α :: rs).map unconjK).length = 6 := by simpa using h
-  have hA := length_l0Half (cellWeight α) h
+  have hA := length_l0Half (l0Seed α) h
   have hrs : rs.length = 5 := by simpa using h
-  -- the weights of cell `31 - n`
-  have hu : ∀ n < 32, (l0Weights (α :: rs)).getD (n % 8) 0 * (l0Weights (α :: rs)).getD (8 + n / 8) 0 =
-      cellWeight α * eqAt rs n := fun n hn ↦ by
+  -- the weights of cell `j`
+  have hu : ∀ j < 32, (l0Weights (α :: rs)).getD (j % 8) 0 * (l0Weights (α :: rs)).getD (8 + j / 8) 0 =
+      l0Seed α * eqAt rs j := fun j hj ↦ by
     unfold l0Weights
     rw [List.getD_cons_zero, List.getD_append _ _ _ _ (by rw [hA]; omega),
-      List.getD_append _ _ _ _ (by rw [hA]; omega), l0Half_mul _ h hn]
+      List.getD_append _ _ _ _ (by rw [hA]; omega), l0Half_mul _ h hj]
     rfl
-  have hv : ∀ n < 32, (l0Weights (α :: rs)).getD (12 + n % 8) 0 * (l0Weights (α :: rs)).getD (20 + n / 8) 0 =
-      cellConjWeight (unconjK α) * eqAt (rs.map unconjK) n := fun n hn ↦ by
+  have hv : ∀ j < 32, (l0Weights (α :: rs)).getD (12 + j % 8) 0 * (l0Weights (α :: rs)).getD (20 + j / 8) 0 =
+      l0ConjSeed (unconjK α) * eqAt (rs.map unconjK) j := fun j hj ↦ by
     unfold l0Weights
     rw [List.getD_cons_zero, List.getD_append_right _ _ _ _ (by rw [hA]; omega),
       List.getD_append_right _ _ _ _ (by rw [hA]; omega), hA, Nat.add_sub_cancel_left,
-      show 20 + n / 8 - 12 = 8 + n / 8 by omega, l0Half_mul _ hb hn]
+      show 20 + j / 8 - 12 = 8 + j / 8 by omega, l0Half_mul _ hb hj]
     rfl
-  -- the lanes of cell `31 - n`
-  have hlane : ∀ l < 64, (row.reverse.map ofK).getD l 0 = ofK (row.getD (63 - l) 0) := fun l hl ↦ by
-    rw [List.getD_eq_getElem _ _ (by simpa [hrow] using hl), List.getElem_map, List.getElem_reverse,
-      List.getD_eq_getElem _ _ (by omega)]
-    simp only [hrow]
-  rw [foldRow_eq_sum _ _ (by simp [hrow, hrs]), List.length_cons, hrs, sum_cube_succ, conjK_sum,
+  rw [foldRow_eq_sum _ _ (by simp [hvs, hrs]), List.length_cons, hrs, sum_cube_succ, conjK_sum,
     ← Finset.sum_add_distrib]
-  refine Finset.sum_congr rfl fun n hn ↦ ?_
-  have hn : n < 32 := Finset.mem_range.mp hn
-  rw [hu n hn, hv n hn, hlane _ (by omega), hlane _ (by omega), eqKernel_getD, eqKernel_getD,
+  refine Finset.sum_congr rfl fun j hj ↦ ?_
+  have hj : j < 32 := Finset.mem_range.mp hj
+  rw [hu j hj, hv j hj, hget _ (by omega), hget _ (by omega), eqKernel_getD, eqKernel_getD,
     ite_eq_left (by rw [List.length_cons, hrs]; omega), ite_eq_left (by rw [List.length_cons, hrs]; omega),
-    eqAt_cons, eqAt_cons, ite_eq_right (by omega), ite_eq_left (by omega), show 2 * n / 2 = n by omega,
-    show (2 * n + 1) / 2 = n by omega, show 63 - 2 * n = 2 * (31 - n) + 1 by omega,
-    show 63 - (2 * n + 1) = 2 * (31 - n) by omega, mul_right_comm (cellConjWeight _), conjK_mul, conjK_eqAt,
-    mul_right_comm (cellWeight _), ← add_mul, rowCell, ← conjK_fold]
+    eqAt_cons, eqAt_cons, ite_eq_right (by omega), ite_eq_left (by omega), show 2 * j / 2 = j by omega,
+    show (2 * j + 1) / 2 = j by omega, mul_right_comm (l0ConjSeed _), conjK_mul, conjK_eqAt,
+    mul_right_comm (l0Seed _), ← add_mul, rowCell, ← conjK_fold_cell]
   ring
 
 end

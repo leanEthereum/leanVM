@@ -63,18 +63,19 @@ theorem oqSibsE_eq {pd : ℕ} {path : List Digest256} (hl : pd ≤ path.length) 
   rfl
 
 /-- **A deeper row's entry** is the generator's leaf cells. -/
-theorem oqRowE_eq (s : Oq) (hb : s.base ≠ 1) {row : List K} (hrow : row.length = rowLen s.base s.folds) :
-    oqRowE s row = ("merkle_leaf_rows", (Hints.leafCells row).drop (0 / 2)) := by
+theorem oqRowE_eq (s : Oq) (hb : s.base ≠ 1) (hf1 : 1 ≤ s.folds) {row : List K}
+    (hrow : row.length = rowLen s.base s.folds) :
+    oqRowE s row = ("merkle_leaf_rows", Hints.leafCells row) := by
   rw [rowLen, ite_eq_right hb] at hrow
-  rw [oqRowE, Nat.zero_div, List.drop_zero, Hints.leafCells, hrow, Oq.ncells, Oq.I, ite_eq_right hb]
+  rw [oqRowE, Hints.leafCells, hrow, Oq.ncells, Oq.I, ite_eq_right hb]
+  obtain ⟨m, hm⟩ : 2 ∣ 2 ^ s.folds := dvd_pow_self 2 (by omega)
+  rw [show (3 * 2 ^ s.folds + 1) / 2 = 3 * 2 ^ s.folds / 2 by omega]
 
-/-- **A level-0 row's entry** is the generator's leaf cells past those of its zeros alone. -/
-theorem l0RowPop_eq (z : ℕ) {row : List K} (hrow : row.length = 64) :
-    l0RowPop z row = ("merkle_leaf_rows", (Hints.leafCells row).drop (z / 2)) := by
+/-- **A level-0 row's entry** is the generator's leaf cells. -/
+theorem l0RowPop_eq (z : ℕ) {row : List K} (hrow : row.length = 64 - z) :
+    l0RowPop z row = ("merkle_leaf_rows", Hints.leafCells row) := by
   unfold l0RowPop Hints.leafCells
-  congr 1
-  refine List.ext_getElem (by simp [hrow, l0N]) fun j h1 h2 ↦ ?_
-  simp only [List.getElem_map, List.getElem_range, List.getElem_drop]
+  rw [hrow]
   rfl
 
 /-- **A level-0 iteration's entries**, the two slots and rows before the two paths, are position
@@ -98,21 +99,22 @@ theorem oqPairE_sameStreams {sa sb ra rb : Pop} {Sa Sb : List Pop}
   exact h.trans h'
 
 /-- **`opening_queries`' entries are the paths' walk entries**, stream by stream: at level 0 the
-rows past their `z` zeros, an iteration's slots and rows before its paths. -/
-theorem oqPops_sameStreams (s : Oq) (h6 : s.base = 1 → s.folds = 6) {z : ℕ} (hz : s.base ≠ 1 → z = 0) {phase : List Opening}
-    (hrow : ∀ j < phase.length, (opRow phase j).length = rowLen s.base s.folds)
+rows of `2^folds - z` words, an iteration's slots and rows before its paths. -/
+theorem oqPops_sameStreams (s : Oq) (h6 : s.base = 1 → s.folds = 6) (hf1 : 1 ≤ s.folds) {z : ℕ} (hz : s.base ≠ 1 → z = 0) {phase : List Opening}
+    (hrow : ∀ j < phase.length, s.base ≠ 1 → (opRow phase j).length = rowLen s.base s.folds)
+    (hrow0 : ∀ j < phase.length, s.base = 1 → (opRow phase j).length = 2 ^ s.folds - z)
     (hl : ∀ j < phase.length, s.pd ≤ (opPath phase j).length) :
     SameStreams
       (oqPops s z (opSlot phase) (opTie phase s.pd)
         (oqQW (opPos phase) (opRow phase) fun j ↦ (opPath phase j).take s.pd)
         (lqOdd phase.length s.base) (lqIters phase.length s.base))
-      ((List.range phase.length).flatMap (posEntries z s.pd phase)) := by
-  generalize hnd : phase.length = nd at hrow hl ⊢
+      ((List.range phase.length).flatMap (posEntries s.pd phase)) := by
+  generalize hnd : phase.length = nd at hrow hrow0 hl ⊢
   by_cases hb1 : s.base = 1
-  · have hP : ∀ j < nd, posEntries z s.pd phase j =
+  · have hP : ∀ j < nd, posEntries s.pd phase j =
         [oqSlotE (opSlot phase) (opTie phase s.pd) j, l0RowPop z (opRow phase j)] ++
           oqSibsE s.pd ((opPath phase j).take s.pd) := fun j hj ↦ by
-      have hlen : (opRow phase j).length = 64 := by rw [hrow j hj, rowLen, ite_eq_left hb1, h6 hb1]; rfl
+      have hlen : (opRow phase j).length = 64 - z := by rw [hrow0 j hj hb1, h6 hb1]; rfl
       rw [oqSibsE_eq (hl j hj), l0RowPop_eq z hlen]
       rfl
     obtain ⟨odd, N, hodd, hQ, ho, hN⟩ : ∃ odd N, odd ≤ 1 ∧ nd = odd + 2 * N ∧
@@ -137,16 +139,17 @@ theorem oqPops_sameStreams (s : Oq) (h6 : s.base = 1 → s.folds = 6) {z : ℕ} 
     have hj' := List.mem_range.mp hj
     show [oqSlotE (opSlot phase) (opTie phase s.pd) j, oqRowE s (opRow phase j)] ++
       oqSibsE s.pd ((opPath phase j).take s.pd) = _
-    rw [oqSibsE_eq (hl j hj'), oqRowE_eq s hb1 (hrow j hj')]
+    rw [oqSibsE_eq (hl j hj'), oqRowE_eq s hb1 hf1 (hrow j hj' hb1)]
     rfl
 
 /-- **`level_queries`' entries are `Hints.levelHintsAt`'s**, stream by stream: its paths a phase's
-opened queries, its cap and flags the generator's, its rows leading with `z` zeros at level 0
+opened queries, its cap and flags the generator's, its rows of `2^folds - z` words at level 0
 (`z = 0` deeper). -/
-theorem lq_sameStreams (s : Oq) (h6 : s.base = 1 → s.folds = 6)
+theorem lq_sameStreams (s : Oq) (h6 : s.base = 1 → s.folds = 6) (hf1 : 1 ≤ s.folds)
     {z depth count q : ℕ} (hz : s.base ≠ 1 → z = 0)
     (hpd : depth - Hints.capDepthOf count depth = s.pd) {phase : List Opening} (hq : phase.length = q)
-    (hrow : ∀ j < phase.length, (opRow phase j).length = rowLen s.base s.folds)
+    (hrow : ∀ j < phase.length, s.base ≠ 1 → (opRow phase j).length = rowLen s.base s.folds)
+    (hrow0 : ∀ j < phase.length, s.base = 1 → (opRow phase j).length = 2 ^ s.folds - z)
     (hl : ∀ j < phase.length, s.pd ≤ (opPath phase j).length)
     {capW flW : List E}
     (hcap : [("merkle_caps", capW), ("merkle_cap_active", flW)] =
@@ -154,12 +157,12 @@ theorem lq_sameStreams (s : Oq) (h6 : s.base = 1 → s.folds = 6)
     SameStreams
       (lqPopsE s q z capW flW (opSlot phase) (opTie phase s.pd) (opPos phase) (opRow phase)
         (fun j ↦ (opPath phase j).take s.pd))
-      (Hints.levelHintsAt z depth count phase) := by
+      (Hints.levelHintsAt depth count phase) := by
   subst hq
   rw [lqPopsE, lqCapE, hcap]
   have h := (SameStreams.refl (Hints.capPushes depth (Hints.capDepthOf count depth)
-      ((Hints.openedQueries phase).map (·.1)))).append (oqPops_sameStreams s h6 hz hrow hl)
-  have h' := levelHintsAt_sameStreams z depth count phase
+      ((Hints.openedQueries phase).map (·.1)))).append (oqPops_sameStreams s h6 hf1 hz hrow hrow0 hl)
+  have h' := levelHintsAt_sameStreams depth count phase
   rw [hpd] at h'
   exact h.trans h'
 

@@ -259,11 +259,11 @@ theorem oqIter0_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {sh : OqShape} (hs :
   rw [hq16, loadHolds_mul_gen_pow, Nat.add_comm] at hfold
   refine ⟨slot, ?_⟩
   rw [hw]
-  refine ⟨⟨hslot, hq, hpos, hmark, ?_, length_oqRow_rowLen hsb hfo _ _, oqSibsOf_length _ _ _,
+  refine ⟨⟨hslot, hq, hpos, hmark, ?_, fun _ ↦ length_oqRow_rowLen hsb hfo _ _, oqSibsOf_length _ _ _,
     fun h1 ↦ absurd h1 (by omega)⟩, _, _, _, hprev, hstore, hfold, hrun, t0, t1⟩
   intro alphas hal hE
   have e : σ (.n (oqV0 s)) = qwFold sh.base alphas (q, oqRow s oqB0 σ, oqSibsOf s.pd (oqA0 s) σ) := by
-    rw [qwFold, hb]
+    rw [qwFold]
     exact hval hal (by simpa [FoldTabAt, hb] using hE)
   rw [← e]
   exact hfold
@@ -290,7 +290,7 @@ theorem oqPath1_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {sh : OqShape}
     (hlk : σ link = lk * gen ^ k) :
     ∃ slot' : ℕ, PathAt sh cd n rd (σ cap) (σ flags) queries zeros lk eqw mark (k + lo) slot'
       (recPos rd (σ query), row, oqSibsOf sh.pd A σ) := by
-  obtain ⟨hrl, hrz, hdig, hfv⟩ := hrow
+  obtain ⟨hrl, hdig, hfv⟩ := hrow
   obtain ⟨q, hq, hpos, hprev, hstore, hrun, t0, t1⟩ := oqWalk_sound hκ hrd (s := sh.oq) hpd
     hcd8 hW hprev hpad hz hT hslot hrecs hquery hv (row := row) hdig
   rw [hlk, loadHolds_mul_gen_pow] at hprev hstore
@@ -300,15 +300,14 @@ theorem oqPath1_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {sh : OqShape}
   rw [recPos_of_load hq64 (by rw [hquery, loadHolds_mul_gen_pow, Nat.add_zero]; exact hpos)]
   rw [hquery, loadHolds_mul_gen_pow, Nat.add_comm] at hv
   refine ⟨slot, ⟨hslot, hq, hpos, hmark, ?_, ?_,
-    oqSibsOf_length _ _ _, fun _ ↦ ⟨z, hz32, hzeros, hrz⟩⟩, _, _, _, hprev, hstore, hv, hrun, t0, t1⟩
+    oqSibsOf_length _ _ _, fun _ ↦ ⟨z, hz32, hzeros, by rw [hrl, hf6]; rfl⟩⟩, _, _, _, hprev, hstore, hv, hrun,
+    t0, t1⟩
   · intro alphas hal hE
     have e : v = qwFold sh.base alphas (q, row, oqSibsOf sh.pd A σ) := by
-      rw [hfv alphas (by rw [hal, hf6]) (hb1 ▸ hE), qwFold, hb1]
+      rw [hfv alphas (by rw [hal, hf6]) (hb1 ▸ hE), qwFold, hb1, baseIndex_one, hal, hf6]
     rw [← e]
     exact hv
-  · show row.length = rowLen sh.base sh.folds
-    rw [hrl, hb1, hf6]
-    rfl
+  · exact fun h ↦ absurd hb1 h
 
 /-! ## The paths of a level -/
 

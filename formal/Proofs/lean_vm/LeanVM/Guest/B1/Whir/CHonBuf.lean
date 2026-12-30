@@ -160,7 +160,7 @@ def qposAt (l k : ℕ) : E :=
 
 /-- Level `l`'s query `k`'s row's fold. -/
 def qfoldAt (l k : ℕ) : E :=
-  foldRow (lanesOf (lvBase l) (((h.L l).phase.map (·.leaf)).getD k []))
+  foldRow (lanesOf (baseIndex (lvBase l)) (h.lv l).folds (((h.L l).phase.map (·.leaf)).getD k []))
     (h.L l).alphas
 
 /-- A word of the queries' cells by level: level `l`'s word `e - posOff` of `val l`. -/
