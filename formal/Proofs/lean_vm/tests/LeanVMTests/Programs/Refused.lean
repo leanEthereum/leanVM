@@ -1,3 +1,4 @@
+import LeanVM.Compiler.Compile
 import LeanVMTests.Programs.Support
 
 /-!
@@ -12,19 +13,23 @@ namespace LeanVMTests.Programs.Refused
 open LeanVM.Core LeanVM.Dsl LeanVMTests.Programs
 
 /-- `f(x, y)` running `body`, called by `main`, at line 5. -/
-def calling (body : Word → Word → B Unit) : List (String × List GFn) :=
+def calling (body : Word → Word → B Unit) (extra : List (String × List GFn) := []) :
+    List (String × List GFn) :=
   let f : GFn :=
     { name := "f", arity := 2, rets := 0, body := fun ps => do B.line 5; body ⟨ps[0]!⟩ ⟨ps[1]!⟩; return [] }
-  [("main", [mainOf do B.callInto "f" (← args [1, 2]) []]), ("f", [f])]
+  [("main", [mainOf do B.callInto "f" (← args [1, 2]) []]), ("f", [f])] ++ extra
 
 /-- Whether the function `name` is refused for a value it does not have, at line 5. -/
-def refused (body : Word → Word → B Unit) (name : String := "f") : Bool :=
-  match Program.assemble (calling body) with
+def refused (body : Word → Word → B Unit) (name : String := "f")
+    (extra : List (String × List GFn) := []) : Bool :=
+  match Program.assemble (calling body extra) with
   | .error e => e.startsWith s!"`{name}`, :5: a value the function does not have"
   | .ok _ => false
 
-/-- Whether the program assembles. -/
-def accepted (body : Word → Word → B Unit) : Bool := (Program.assemble (calling body)).toOption.isSome
+/-- Whether the program assembles and compiles. -/
+def accepted (body : Word → Word → B Unit) (extra : List (String × List GFn) := []) : Bool :=
+  ((Program.assemble (calling body extra)).bind fun fns =>
+    LeanVM.Compiler.compileTraced (fns.map (·.1))).toOption.isSome
 
 -- a loop's body reading a parameter, a value, a frame cell or the counter of the function around it
 #guard accepted fun x y => do
@@ -75,6 +80,60 @@ def accepted (body : Word → Word → B Unit) : Bool := (Program.assemble (call
 #guard refused fun x _ => do
   let b ← B.heap 2
   assert b[GEN * GEN ^ 5 * x] == x
+#guard accepted fun x _ => do
+  let b ← B.heap 2
+  b[(GEN ^ 0) ^ 5] := x
+#guard refused fun x _ => do
+  let b ← B.heap 2
+  assert b[(GEN ^ 1) ^ 5] == x
+#guard refused fun x _ => do
+  let b ← B.heap 2
+  assert b[GEN ^ 5 * (3 : Ex) ^ 0] == x
+
+-- an `addr` pointer read at a constant offset, inside the run and past its end
+#guard accepted fun x _ => do
+  let r ← B.stackBuf 2
+  r[0] := x
+  let p ← B.addr r
+  let y ← val p[GEN ^ 0]
+  assert y == x
+#guard refused fun x _ => do
+  let r ← B.stackBuf 2
+  let p ← B.addr r
+  assert p[GEN ^ 2] == x
+#guard refused fun x _ => do
+  let r ← B.stackBuf 2
+  r[0] := x
+  r[1] := x
+  let p ← B.addr r
+  let _ ← B.shifted p 0
+  assert p[GEN ^ 2] == x
+#guard refused fun x _ => do
+  let r ← B.stackBuf 2
+  let p ← B.addr r
+  assert p[GEN ^ 2 * x] == x
+
+-- `guest_fn` preserves `HeapBuf n` in `call` and checks `StackBuf n` lengths
+guest_fn takeHeap (b : HeapBuf 4) : Unit := do
+  b[GEN ^ 3] := 1
+
+example : HeapBuf 4 → B Unit := takeHeap.call
+
+#guard accepted (extra := [("take_heap", [takeHeap])]) fun _ _ => do
+  let b ← B.heap 4
+  takeHeap.call b
+
+guest_fn takeRuns (a : StackBuf 2) (b : StackBuf 4) : Unit := do
+  assert a[1] == b[3]
+
+#guard accepted (extra := [("take_runs", [takeRuns])]) fun _ _ => do
+  let a ← B.stackBuf 2
+  let b ← B.stackBuf 4
+  takeRuns.call a b
+#guard refused (extra := [("take_runs", [takeRuns])]) fun _ _ => do
+  let a ← B.stackBuf 2
+  let b ← B.stackBuf 4
+  takeRuns.call b a
 
 -- a branch's condition and a match's selector, whose blocks have lines of their own
 #guard refused fun x _ => do

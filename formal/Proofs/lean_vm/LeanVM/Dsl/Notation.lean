@@ -120,6 +120,17 @@ def Ex.split : Ex → Nat × Option Ex
   | .mul r (.g k) => (k, some r)
   | i => (0, some i)
 
+/-- The exponent of the `g`-powers in an index, `0` when a factor is another constant, which may be a power below `1`. -/
+def Ex.offset (i : Ex) : Nat := (go i).getD 0
+where
+  go : Ex → Option Nat
+    | .g k | .sh _ k => some k
+    | .mul a b => return (← go a) + (← go b)
+    | .pow _ 0 => some 0
+    | .pow a k => return (← go a) * k
+    | .c _ => none
+    | _ => some 0
+
 /-- The address `base·g^exp` indexed by `i`: the pointer and the offset.
 A constant index folds into the offset, the pointer being `base`, or an `addr` pointer's value this scope made
 at `exp` (`B.matAddr`), with the offset the index's alone; an index with a runtime part multiplies the pointer
@@ -127,18 +138,21 @@ by it, an `addr` pointer's being the `addr` of its whole run. -/
 def heapAt (base : Word) (exp : Nat) (i : Ex) : B (Word × Nat) :=
   match i.split with
   | (k, none) => do
-      if (← B.addrRun? base.v).isSome then
+      if let some cells ← B.addrRun? base.v then
+        if cells.length ≤ exp + k then return (default, 0)
         if let some m := (← B.matsOf base.v).find? (·.exp == exp) then return (⟨m.out⟩, k)
       return (base, exp + k)
   | (k, some r) => do
-      let i ← r.lower
+      let w ← r.lower
       let b ← match ← B.addrRun? base.v with
-        | some cells => do
-            let q ← B.fresh .addr
-            B.frameAddr q cells
-            pure (⟨q⟩ : Word)
+        | some cells =>
+            if exp + i.offset < cells.length then do
+              let q ← B.fresh .addr
+              B.frameAddr q cells
+              pure (⟨q⟩ : Word)
+            else pure default
         | none => pure base
-      return (← B.mul b i, exp + k)
+      return (← B.mul b w, exp + k)
 
 /-- What a heap index applies to: a word, or a shifted pointer. -/
 class HeapPtr (α : Type) where
@@ -146,14 +160,6 @@ class HeapPtr (α : Type) where
 
 instance {τ : Ty} : HeapPtr (Var τ) := ⟨fun p i => heapAt ⟨p.v⟩ 0 i⟩
 instance : HeapPtr Shifted := ⟨fun p i => heapAt p.base p.exp i⟩
-/-- The exponent of the `g`-powers in an index, `0` when a factor is another constant, which may be a power below `1`. -/
-def Ex.offset (i : Ex) : Nat := (go i).getD 0
-where
-  go : Ex → Option Nat
-    | .g k | .sh _ k => some k
-    | .mul a b => return (← go a) + (← go b)
-    | .c _ => none
-    | _ => some 0
 
 /-- A `HeapBuf`'s word: the index's constant offset inside it, else its pointer is `noValue`. -/
 instance {n : Nat} : HeapPtr (HeapBuf n) := ⟨fun b i => heapAt (if i.offset < n then b.p else default) 0 i⟩
@@ -694,14 +700,17 @@ macro_rules (kind := guestFn)
           | `(StackBuf $n) =>
             lets := lets.push (← `(doElem| let $x : List V := runSlice $ps $off ($off + $n)))
             callBs := callBs.push (← `(bracketedBinder| ($x : List V)))
-            callArgs := callArgs.push (← `(Arg.run $x))
+            callArgs := callArgs.push (← `(Arg.run (if List.length $x == $n then $x else [noValue])))
             off ← `($off + $n)
             cell := match cell, n.raw.isNatLit? with
               | some c, some k => some (c + k)
               | _, _ => none
           | _ =>
+            let callTy ← match ty with
+              | `(HeapBuf $_) => pure ty
+              | _ => `(Ex)
             lets := lets.push (← `(doElem| let $x : $ty := Param.ofCell (List.getD $ps $off default)))
-            callBs := callBs.push (← `(bracketedBinder| ($x : Ex)))
+            callBs := callBs.push (← `(bracketedBinder| ($x : $callTy)))
             callArgs := callArgs.push (← `(Arg.ex $x))
             off ← `($off + 1)
             if let some c := cell then

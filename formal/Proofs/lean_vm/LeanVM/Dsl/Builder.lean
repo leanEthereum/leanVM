@@ -289,11 +289,11 @@ def deref (d p : V) (off : Nat) : B Unit := do
   | some cells => atom (.copy d (cells.getD off default))
   | none => atom (.load d p off)
 
-/-- `load` through any pointer (`deref`). -/
+/-- `load` through any pointer: through an `addr` pointer, the run's cell `off` itself, else a load. -/
 def loadVia {τ : Ty} (p : Var τ) (off : Nat) : B Word := do
-  let o ← fresh .pooled
-  deref o p.v off
-  return ⟨o⟩
+  match ← addrRun? p.v with
+  | some cells => return ⟨cells.getD off default⟩
+  | none => load p off
 
 /-- `store` through any pointer (`deref`). -/
 def storeVia {σ τ : Ty} (p : Var σ) (off : Nat) (v : Var τ) : B Unit := deref v.v p.v off
