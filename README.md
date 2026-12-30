@@ -14,26 +14,18 @@
   <tr>
     <td><a href="#leanxmss-aggregation">leanXMSS aggregation</a></td>
     <td align="right"><b>1800/s</b></td>
-  </tr>
-  <tr>
-    <td><a href="#leansphincs-aggregation">leanSPHINCS aggregation</a></td>
-    <td align="right"><b>410/s</b></td>
-  </tr>
-  <tr>
-    <td><a href="#data-availability">leanDA commitment</a></td>
-    <td align="right"><b>6 MiB/s</b></td>
-  </tr>
-</table>
-<table align="center">
-  <tr>
     <td><a href="#recursion">2-to-1 recursion</a></td>
     <td align="right"><b>150 ms</b></td>
   </tr>
   <tr>
+    <td><a href="#leansphincs-aggregation">leanSPHINCS aggregation</a></td>
+    <td align="right"><b>410/s</b></td>
     <td><a href="#proving-keccak">proving KECCAK</a></td>
     <td align="right"><b>730K/s</b></td>
   </tr>
   <tr>
+    <td><a href="#data-availability">leanDA commitment</a></td>
+    <td align="right"><b>6 MiB/s</b></td>
     <td><a href="#fibonacci">cheap cycles</a></td>
     <td align="right"><b>7,3M/s</b></td>
   </tr>
