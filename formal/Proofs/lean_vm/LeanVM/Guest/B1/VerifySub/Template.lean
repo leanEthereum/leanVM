@@ -55,7 +55,7 @@ The sections, in order (G = `Guest/Program`), on raw value numbers (the paramete
   (`848`);
 * `vsCtabT`: their Frobenius coefficients `c_table` (`849`), and `ring_switch_target` (`1362`);
 * `vsLamT`: the batching challenge (`1378`) and the target: the claims but the `KECCAK` virtual
-  columns', read from `claim_pool` and `col_eval_words`, and the out-of-domain value last (`1976`);
+  columns', read from `claim_pool` and `col_eval_words`, and the out-of-domain value last (`1968`);
 * `vsTailT`: the address of the batching challenge's run, the dispatch to `open_stacked` on the
   stack's size, the terminal, the deferred claim.
 -/
@@ -228,8 +228,8 @@ def vsIdxWords : List ℕ :=
 /-- `g^(N_TUPLE_SLOTS - 2) = g^14`, `fp_w`'s offset in `fp_tree`. -/
 def vsFpwWord : E := word 16384 0
 
-/-- `g^(KECCAK_OUT_POOL - N_BUS_CLAIMS) = g^110`. -/
-def vsOutWord : E := word 1899956092796928 0
+/-- `g^(KECCAK_OUT_POOL - N_BUS_CLAIMS) = g^108`. -/
+def vsOutWord : E := word 474989023199232 0
 
 /-- The bus's GKR at the cursor past the eleven words read, `idx_tab`, the tables, the table's point
 copied into `rho` (`verify_sub_loop0`), the Keccak reduction's claims (`keccak_claims`) and the
@@ -318,7 +318,7 @@ abbrev vsBatched : ℕ := Tables.nClaims - vsVirtN
 target: the ring switch's, the `vsBatched` batched claims, the out-of-domain value. -/
 def vsLamT : List Stmt :=
   permA (vsZeroRate ++ vRun 839 5) (vRun 1363 13) 8 :: challengeT (.n (val% «verify_sub» "nxt[0]@24")) (.n (val% «verify_sub» "nxt[1]@24")) 1376 ⧺
-    (List.range vsBatched).flatMap vsLamStep ⧺ [vsMul 1975 1974 365, vsAdd 1976 1973 1975]
+    (List.range vsBatched).flatMap vsLamStep ⧺ [vsMul 1967 1966 365, vsAdd 1968 1965 1967]
 
 /-- `open_stacked`'s specializations, in dispatch order. -/
 def vsOpenNames : List FnId :=
@@ -330,13 +330,13 @@ def vsOpenNames : List FnId :=
 /-- The address of `λ`'s run, the dispatch to `open_stacked` on the stack's size `size_sel`, the
 rate `rate_sel` its first argument, the terminal, the deferred claim. -/
 def vsTailT : List Stmt :=
-  [addrT 1977 (vRun 1363 13)] ⧺ vsTabsT 1978 1979 ⧺
+  [addrT 1969 (vRun 1363 13)] ⧺ vsTabsT 1970 1971 ⧺
   [.dispatch (.n (val% «verify_sub» "size_sel")) vsOpenNames
-      [.n (val% «verify_sub» "rate_sel"), .n (val% «verify_sub» "sumcheck_target~1"), .n (val% «verify_sub» "target@151"), .n (val% «verify_sub» "x@9"), .n (val% «verify_sub» "x@10"), .n (val% «verify_sub» "g_total"), .n (val% «verify_sub» "cursor@3"), .n (val% «verify_sub» "sumcheck_target~3"), .n (val% «verify_sub» "g_squares")] (vsRun 1980 5),
+      [.n (val% «verify_sub» "rate_sel"), .n (val% «verify_sub» "sumcheck_target~1"), .n (val% «verify_sub» "target@151"), .n (val% «verify_sub» "x@9"), .n (val% «verify_sub» "x@10"), .n (val% «verify_sub» "g_total"), .n (val% «verify_sub» "cursor@3"), .n (val% «verify_sub» "sumcheck_target~3"), .n (val% «verify_sub» "g_squares")] (vsRun 1972 5),
     vsCall fn_idx% «check_opening_terminal» [4, 317, 527, 569, 316, 567, 120, 571, 131, 1378, 338,
-      572, 849, 1981, 1982, 1983, 1984, 1980, 362, 339] []] ⧺
-  (List.range 19).flatMap (fun k ↦ [vsLd (1985 + k) 317 k, vsLd (1985 + k) 5 k]) ⧺
-  (List.range 4).flatMap (fun k ↦ [vsLd (2004 + k) 401 k, vsLd (2004 + k) 5 (19 + k)]) ⧺
+      572, 849, 1973, 1974, 1975, 1976, 1972, 362, 339] []] ⧺
+  (List.range 19).flatMap (fun k ↦ [vsLd (1977 + k) 317 k, vsLd (1977 + k) 5 k]) ⧺
+  (List.range 4).flatMap (fun k ↦ [vsLd (1996 + k) 401 k, vsLd (1996 + k) 5 (19 + k)]) ⧺
   [vsLd 568 5 23, .ret []]
 
 /-- **`verify_sub`'s body as a template.** -/
@@ -346,7 +346,7 @@ def vsT : List Stmt :=
 
 set_option maxRecDepth 100000 in
 /-- `g^(KECCAK_OUT_POOL - N_BUS_CLAIMS)`'s word. -/
-theorem vsOutWord_eq : vsOutWord = gen ^ 110 := by
+theorem vsOutWord_eq : vsOutWord = gen ^ 108 := by
   rw [vsOutWord, word_eOfNat, gen_pow_eq_ofK, eOfNat, ← gpowK_eq (by unfold u128Bound; omega)]
   congr 1
 

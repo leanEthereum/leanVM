@@ -55,8 +55,8 @@ theorem termFound : ∃ fn : Fn, coreProgram.find? fn_idx% «check_opening_termi
     fn.params = termParams ∧ fn.body = termT := by
   exact fnIs_sound termCheck_eq
 
-/-- The template's claims end at value `1838`, the sum at `1836`, `lam_out` at `1837`. -/
-theorem termClaims_end : termClaims.2 = (1838, 1836, 1837) := by
+/-- The template's claims end at value `1818`, the sum at `1816`, `lam_out` at `1817`. -/
+theorem termClaims_end : termClaims.2 = (1818, 1816, 1817) := by
   decide +kernel
 
 end
@@ -149,9 +149,9 @@ theorem six_of_length {hs : List ℕ} (hl : hs.length = Tables.nPlaceTables) :
   match hs, hl with
   | [h0, h1, h2, h3, h4, h5], _ => exact ⟨h0, h1, h2, h3, h4, h5, rfl⟩
 
-/-- `KECCAK`'s columns (global `73 ..`) have its log-height. -/
+/-- `KECCAK`'s columns (global `71 ..`) have its log-height. -/
 theorem kappas_keccak {lm lb : ℕ} {hs : List ℕ} (hl : hs.length = Tables.nPlaceTables) {g : ℕ}
-    (h1 : 73 ≤ g) (h2 : g < Tables.nGlobalCols) : (columnKappas lm lb hs).getD g 0 = hs.getD 5 0 := by
+    (h1 : 71 ≤ g) (h2 : g < Tables.nGlobalCols) : (columnKappas lm lb hs).getD g 0 = hs.getD 5 0 := by
   obtain ⟨a0, a1, a2, a3, a4, a5, rfl⟩ := six_of_length hl
   rw [Tables.nGlobalCols_eq] at h2
   rw [columnKappas_eq, List.getD_eq_getElem?_getD,
@@ -169,8 +169,8 @@ theorem kappas_small {lm lb : ℕ} {hs : List ℕ} (hl : hs.length = Tables.nPla
   rfl
 
 theorem committedKappas_small {kappas : List ℕ} (hl : kappas.length = Tables.nGlobalCols) {c : ℕ}
-    (hc : c < 73) : (Tables.committedKappas kappas).getD c 0 = kappas.getD c 0 := by
-  have hc' : c < Tables.nCommittedCols := by show c < 108; omega
+    (hc : c < 71) : (Tables.committedKappas kappas).getD c 0 = kappas.getD c 0 := by
+  have hc' : c < Tables.nCommittedCols := by show c < 106; omega
   have hlen : c < (Tables.committedCols Tables.nGlobalCols).length := by
     rw [Tables.committedCols_length]; exact hc'
   rw [Tables.committedKappas, hl, List.getD_eq_getElem _ _ (by simpa using hlen), List.getElem_map,
@@ -503,7 +503,7 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
   obtain ⟨hsum, hlamO, -⟩ := claimsT_sound (C := coreProgram.Rel rd) hkb (rk := poolRank)
     hlamC Tables.nClaims 0 claimsStart 15 9 (fun j hj ↦ poolRank_succ (by omega))
     (by rw [hlamC]; simp [poolRank]) hcl
-  rw [show (claimsT (List.range' 0 Tables.nClaims) claimsStart 15 9).2 = (1838, 1836, 1837) by
+  rw [show (claimsT (List.range' 0 Tables.nClaims) claimsStart 15 9).2 = (1818, 1816, 1817) by
     rw [← termClaims_end, termClaims, List.range_eq_range']] at hsum hlamO
   simp only [zero_add] at hsum hlamO
   have hmem0 : (layout.placement memory0).variableCount = layout.logMemory := by
@@ -547,11 +547,11 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
   have hodc := chain_value_seed ((hep _ _ _).mp hood) (A := oodPoint) (by rw [hodl])
     (by omega) hodR hxl40 hpt1
   rw [e1580, hgm, loadHolds_mul_gen_pow, Nat.add_zero] at l1581
-  have h1581 : σ (.n 1845) = lam ^ (1 + poolRank Tables.nClaims) * eqEval oodPoint x := by
+  have h1581 : σ (.n 1825) = lam ^ (1 + poolRank Tables.nClaims) * eqEval oodPoint x := by
     rw [eq_valOf l1581, hodc _ (by rw [hodl]) (by rw [hxl]), List.take_of_length_le hodl.le,
       List.take_of_length_le hxl.le]
   -- the terminal check
-  have hfin : σ (.n 1847) = σ (.n (val% «check_opening_terminal» "sumcheck_target")) :=
+  have hfin : σ (.n 1827) = σ (.n (val% «check_opening_terminal» "sumcheck_target")) :=
     e_add_eq_zero_iff.mp afin
   rw [stackWeight_eq layout ringPoint coeffs oodPoint lam x hcols, ← hfin, e1583, e1582, h1581,
     e1578, hsum, e1577, hret']

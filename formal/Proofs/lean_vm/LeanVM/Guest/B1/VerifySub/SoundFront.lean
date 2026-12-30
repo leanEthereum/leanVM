@@ -271,7 +271,7 @@ structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : T
   h576 : σ (.n (val% «verify_sub» "s63#1")) = 1 + σ (.n (val% «verify_sub» "tau_keccak_g"))
   h577 : σ (.n (val% «verify_sub» "s63#2")) = 1
   hloop : σ (.n (val% «verify_sub» "s63#1")) ≠ 0 → C fn_idx% «verify_sub_loop0» ([577, 571, 574, 527].map fun i ↦ σ (.n i)) []
-  h580 : σ (.n (val% «verify_sub» "fs0@4~4")) = σ (.n (val% «verify_sub» "col_eval_words")) * gen ^ 110
+  h580 : σ (.n (val% «verify_sub» "fs0@4~4")) = σ (.n (val% «verify_sub» "col_eval_words")) * gen ^ 108
   hkcc : C fn_idx% «keccak_claims» ([565, 580, 578].map fun i ↦ σ (.n i))
     ([581, 582, 583].map fun i ↦ σ (.n i))
   hvkc : C fn_idx% «verify_keccak» ([581, 566, 571, 574, 578, 582, 583, 572, 573, 25].map

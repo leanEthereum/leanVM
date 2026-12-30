@@ -106,10 +106,10 @@ theorem cp_keys {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader}
 
 /-! ## The order -/
 
-/-- **Strictly descending keys**: each key `g^(e+1)` times the next, `e < 9350`, so an earlier
+/-- **Strictly descending keys**: each key `g^(e+1)` times the next, `e < 9282`, so an earlier
 key is `g^D` times a later one, `1 ≤ D`. -/
-theorem cp_desc {k : ℕ → E} (hd : ∀ r, r + 1 < 9 → ∃ e < 9350, k r = gen ^ (e + 1) * k (r + 1)) :
-    ∀ r s, r < s → s < 9 → ∃ D, 1 ≤ D ∧ D ≤ 9350 * s ∧ k r = gen ^ D * k s := by
+theorem cp_desc {k : ℕ → E} (hd : ∀ r, r + 1 < 9 → ∃ e < 9282, k r = gen ^ (e + 1) * k (r + 1)) :
+    ∀ r s, r < s → s < 9 → ∃ D, 1 ≤ D ∧ D ≤ 9282 * s ∧ k r = gen ^ D * k s := by
   intro r s hrs hs
   induction s with
   | zero => omega
@@ -123,7 +123,7 @@ theorem cp_desc {k : ℕ → E} (hd : ∀ r, r + 1 < 9 → ∃ e < 9350, k r = g
 
 /-- **The keys are distinct**: nonzero and strictly descending. -/
 theorem cp_distinct {k : ℕ → E} (hnz : ∀ r < 9, k r ≠ 0)
-    (hd : ∀ r, r + 1 < 9 → ∃ e < 9350, k r = gen ^ (e + 1) * k (r + 1)) :
+    (hd : ∀ r, r + 1 < 9 → ∃ e < 9282, k r = gen ^ (e + 1) * k (r + 1)) :
     ∀ r < 9, ∀ s < 9, k r = k s → r = s := by
   have key : ∀ r s, r < s → s < 9 → k r ≠ k s := fun r s hrs hs he ↦ by
     obtain ⟨D, hD1, hD2, hD⟩ := cp_desc hd r s hrs hs
