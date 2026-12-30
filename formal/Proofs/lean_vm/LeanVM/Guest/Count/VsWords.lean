@@ -51,10 +51,10 @@ noncomputable def vsWords : B1.VerifySub.VsWords Deployed.fs where
   hrho := rho_totalLeOn_fs
   B14 := 3204
   hl14 := B1.VerifySub.l14_totalLeOn_fs
-  Beqc := 184
+  Beqc := 186
   K15 := 19
   Bcs := 157
-  Brs := 8529
+  Brs := 8539
   hEqc := B1.VerifySub.eqc_totalLe_fs
   hL15 := B1.VerifySub.l15_totalLeOn_fs
   hCsF := B1.VerifySub.cs_fs_le

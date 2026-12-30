@@ -32,8 +32,9 @@ open LeanVM.Guest.B1.Da (relAtIn_atoms blockAtoms_atoms)
 
 @[expose] public section
 
-/-- Where the table's run starts in `exponent_tables`' frame (`EtPlaced`). -/
-def etAt : ℕ := 3
+/-- Where the table's run starts in `exponent_tables`' frame (`EtPlaced`): past the return target,
+the returned word and the frame's own pointer. -/
+def etAt : ℕ := 4
 
 /-- The table's first word, `exponent_tables` placed at `fp`. -/
 abbrev etB (fp : ℕ) : ℕ := fp + etAt
