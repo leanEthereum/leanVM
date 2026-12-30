@@ -197,10 +197,6 @@ theorem runHint_sound {C : Ctx} {s s' : St} {hint : Hint} (h : s.mem.Sound)
     split at e
     · exact allocate_sound (by rw [St.logOr_mem h1]; exact h) e
     · simp at e
-  | cellAddress ptr cell =>
-    simp only [runHint, bind_ok] at e
-    obtain ⟨c, -, p, hp, e⟩ := e
-    exact withPut_sound h (cellAt_ok hp).2 e
   | allocFrames ptr size stop startInverse tail =>
     simp only [runHint, bind_ok] at e
     obtain ⟨c, -, sp, -, e⟩ := e
@@ -307,7 +303,7 @@ theorem runOp_sound {C : Ctx} {s s' : St} {op : Op} (hs : s.Good) (h : s.mem.Sou
     obtain ⟨ca, hca, s1, hs1, e⟩ := e
     simp only [pure_ok] at e; subst e
     exact (withPut_sound h (cellAt_ok hca).2 hs1 : s1.mem.Sound)
-  | deref o1 o2 o3 mode =>
+  | deref o1 o2 o3 =>
     simp only [runOp, bind_ok] at e
     obtain ⟨a1, ha1, p, -, e⟩ := e
     by_cases hpK : IsInK p
@@ -322,27 +318,16 @@ theorem runOp_sound {C : Ctx} {s s' : St} {op : Op} (hs : s.Good) (h : s.mem.Sou
     have h1 := (cellAt_ok ha1).2
     have h3 := (cellAt_ok ha3).2
     have key : ∃ m0 : Mem, m0.Sound ∧ m' = ((m0.ensure a1).ensure a2).ensure a3 := by
-      cases mode with
-      | cell =>
-        simp only at hm'
-        split_ifs at hm' with hw2 hw3
-        · simp only [bind_ok, pure_ok] at hm'
-          obtain ⟨m0, hm0, rfl⟩ := hm'
-          exact ⟨m0, h.put h3 hm0, rfl⟩
-        · simp only [bind_ok, pure_ok] at hm'
-          obtain ⟨m0, hm0, rfl⟩ := hm'
-          exact ⟨m0, h.put h2 hm0, rfl⟩
-        · simp only [bind_ok, pure_ok] at hm'
-          obtain ⟨m0, rfl, rfl⟩ := hm'
-          exact ⟨_, h.link (Mem.get_of_not_written hw2) (Mem.get_of_not_written hw3) h2 h3, rfl⟩
-      | pc =>
-        simp only [bind_ok, pure_ok] at hm'
+      split_ifs at hm' with hw2 hw3
+      · simp only [bind_ok, pure_ok] at hm'
+        obtain ⟨m0, hm0, rfl⟩ := hm'
+        exact ⟨m0, h.put h3 hm0, rfl⟩
+      · simp only [bind_ok, pure_ok] at hm'
         obtain ⟨m0, hm0, rfl⟩ := hm'
         exact ⟨m0, h.put h2 hm0, rfl⟩
-      | fp =>
-        simp only [bind_ok, pure_ok] at hm'
-        obtain ⟨m0, hm0, rfl⟩ := hm'
-        exact ⟨m0, h.put h2 hm0, rfl⟩
+      · simp only [bind_ok, pure_ok] at hm'
+        obtain ⟨m0, rfl, rfl⟩ := hm'
+        exact ⟨_, h.link (Mem.get_of_not_written hw2) (Mem.get_of_not_written hw3) h2 h3, rfl⟩
     obtain ⟨m0, h0, rfl⟩ := key
     exact ((h0.ensure h1).ensure h2).ensure h3
   | jump c d f =>
