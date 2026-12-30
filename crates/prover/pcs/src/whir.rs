@@ -789,6 +789,7 @@ pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N
                 for &q in &queries {
                     let zeros = std::iter::repeat_n(F192::ZERO, num_interleaved_0 - n_lanes);
                     let leaf = l0_tree.leaf(&group, &group_rows, q);
+                    assert_eq!(leaf.len(), n_lanes, "the commitment holds the witness's lanes");
                     rows.extend(leaf.iter().map(|&k| F192::from(k)).chain(zeros));
                 }
                 ps.add_merkle_opening(l0_tree.open::<H>(&queries, &group, &group_rows));
