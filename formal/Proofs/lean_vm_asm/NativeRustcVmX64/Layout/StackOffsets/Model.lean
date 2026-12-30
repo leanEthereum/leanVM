@@ -167,11 +167,6 @@ theorem fit_end {m : MachineData} (h : (P m (n m)).2 < 2 ^ 64) : OffsetsFit (siz
   have := Nat.pow_le_pow_right (show 0 < 2 by decide) (Nat.le_of_not_lt hc)
   omega
 
-/-- `P`'s sum after `j` blocks is at most the total. -/
-theorem P_le {m : MachineData} (j : Nat) : (P m j).2 ≤ (P m (n m)).2 := by
-  rw [P_snd, P_snd, take_length_ord]
-  exact sum_take_le _ _ _
-
 /-! ## Memory -/
 
 /-- The order array: byte `8` of the frame. -/

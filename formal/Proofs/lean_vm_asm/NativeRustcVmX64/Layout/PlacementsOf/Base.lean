@@ -86,7 +86,6 @@ theorem cs_callee : ∀ r ∈ cs, calleeSaved r = true := by
   simp only [cs, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 theorem kappasBytes_eq : kappasBytes = 1664 := rfl
-theorem placementsBytes_eq : placementsBytes = 4992 := rfl
 
 section
 variable [Labels] {m0 : MachineData}

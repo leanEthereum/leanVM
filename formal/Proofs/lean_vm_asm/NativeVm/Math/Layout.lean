@@ -456,14 +456,6 @@ theorem plF_congr {κ κ' : Nat → Nat} (h : ∀ c < 208, κ c = κ' c) {c : Na
 
 /-! ## Bit lengths -/
 
-theorem bitLength_succ_div (n : Nat) (hn : n ≠ 0) : bitLength n = bitLength (n / 2) + 1 := by
-  unfold bitLength
-  by_cases h2 : n / 2 = 0
-  · have : ¬ 2 ≤ n := by omega
-    simp only [hn, h2, ↓reduceIte, Nat.log2_def n, this]
-  · have : 2 ≤ n := by omega
-    simp only [hn, h2, ↓reduceIte, Nat.log2_def n, this]
-
 theorem bitLength_le {n k : Nat} (h : n < 2 ^ k) : bitLength n ≤ k := by
   unfold bitLength
   split

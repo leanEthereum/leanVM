@@ -86,11 +86,6 @@ theorem lsr3 (v : BitVec 64) : (UnOp.apply (.ubfm 3 63) .W64 v).toNat = v.toNat 
 
 theorem and_mask : ∀ x : Fin 159, x.val &&& 4611686018427387900 = x.val / 4 * 4 := by decide
 
-theorem shl3_toNat (x : BitVec 64) (h : x.toNat < 2 ^ 61) :
-    (shiftW .LSL x 3).toNat = 8 * x.toNat := by
-  simp only [shiftW, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
-  omega
-
 variable [Host] {k : Nat}
 
 /-- At `b12`: the order array written. -/

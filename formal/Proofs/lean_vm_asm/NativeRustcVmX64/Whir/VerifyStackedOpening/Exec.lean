@@ -75,9 +75,6 @@ def layS : SState := init [616, 24] [(.rsp, .ptr 0 8)] [] [] [(.reg .r15, 1, 0)]
 /-- `b49`: the WHIR claim and the two array lengths. -/
 def whirS : SState := init [616, 808] [(.rsp, .ptr 0 8)] [] [] [(.reg .rax, 1, 0)]
 
-/-- The state after `b0`. -/
-abbrev S0 : SState := after b0 entryS
-
 end
 
 set_option Elab.async false

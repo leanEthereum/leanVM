@@ -116,9 +116,6 @@ theorem bitLength_pos {n : Nat} (h : 0 < n) : 1 ≤ bitLength n := by
 theorem toNat_toUInt64 {x : Nat} (h : x < 2 ^ 64) : x.toUInt64.toNat = x := by
   rw [Nat.toUInt64, UInt64.toNat_ofNat', Nat.mod_eq_of_lt h]
 
-theorem u64_eq {x : UInt64} {n : Nat} (h : x.toNat = n) : x = n.toUInt64 := by
-  subst h; apply UInt64.toNat.inj; simp
-
 theorem getElem_getD {xs : Array Nat} {t : Nat} (h : t < xs.size) : xs[t] = xs.getD t 0 := by
   simp [Array.getD, h]
 

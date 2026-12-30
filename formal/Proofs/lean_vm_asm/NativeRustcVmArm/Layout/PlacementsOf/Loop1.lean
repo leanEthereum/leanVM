@@ -65,8 +65,6 @@ theorem ofNat_beq' {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :
     simp only [BitVec.toNat_ofNat] at this
     omega
 
-theorem tbv (x : UInt64) : x.toBitVec = BitVec.ofNat 64 x.toNat := by simp
-
 /-! ## The invariant -/
 
 section

@@ -37,13 +37,6 @@ theorem size_formAt {i : Nat} (h : i < NativeRustcVm.Data.allForms.length) :
     (formAt i).size = NativeRustcVm.Data.allForms[i].terms.length := by
   simp [formAt_of_lt h, FormW.ofForm]
 
-/-- `setae`, `setb`, `testb` of two set bytes: not zero. -/
-theorem test_merge_one (x y : BitVec 64) :
-    CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BinOp.apply .merge .W8 x (BitVec.ofNat 64 1))
-      (BinOp.apply .merge .W8 y (BitVec.ofNat 64 1))) (BitVec.ofNat 64 0) = false := by
-  simp only [BinOp.apply, CmpOp.apply, Transcript.low8_replaceLow]
-  decide
-
 variable [Host] {k : Nat}
 
 /-- **`form_terms`' contract.** -/

@@ -62,11 +62,6 @@ theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1776 := by decide
 theorem slots_ge : ∀ p ∈ slots, 1728 ≤ p.1 := by decide
 theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
 
-theorem cs_callee : ∀ r ∈ cs, calleeSaved r = true := by
-  intro r hr
-  simp only [cs, List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
-
 /-- A register a block keeps (`Keeps`). -/
 theorem kreg [Labels] {d d' : MachineData} {rs0 : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
     {ret : BitVec 64} {Sy : SState} (hm : Match (Env.ofMachine d rs0 vs ret) Sy d')

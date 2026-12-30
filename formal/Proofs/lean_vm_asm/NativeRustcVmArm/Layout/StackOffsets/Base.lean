@@ -266,8 +266,6 @@ theorem OutAt.words {m0 : MachineData} {d : Mem 64} (h : OutAt m0 (n m0) d) :
 abbrev Fr (m0 : MachineData) : MachineData → Prop :=
   Frame m0 912 912 slots (InRange (out m0) (8 * cap m0))
 
-theorem stack_eq : stackOffsetsStack = 912 := rfl
-
 /-- **A block writing only into region 0** (`b`, `len`), inside the outputs or the stack and apart
 from the slots, keeps a frame. -/
 theorem Frame.of_region [Labels] {m0 st st' : MachineData} {F S : Nat} {sl : List (Nat × XReg)}

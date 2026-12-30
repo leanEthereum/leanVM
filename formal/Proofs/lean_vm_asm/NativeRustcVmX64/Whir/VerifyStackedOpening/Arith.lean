@@ -112,15 +112,6 @@ theorem eval_ite_ult (X A B : Sym) {c : Nat} (h : (X.eval env).toNat < c) (hc : 
     rw [Nat.mod_eq_of_lt hc]; exact h
   simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, this, ↓reduceIte]
 
-/-- A conditional move on `x ≥ c` (`cmovae`, `not (x < c)`), not taken. -/
-theorem eval_ite_not_ult (X A B : Sym) {c : Nat} (h : (X.eval env).toNat < c) (hc : c < 2 ^ 64) :
-    (Sym.ite (.not (.cmp .ult .W64 X (.lit c))) A B).eval env = B.eval env := by
-  have : (X.eval env).ult (BitVec.ofNat 64 c) = true := by
-    simp only [BitVec.ult, decide_eq_true_eq, BitVec.toNat_ofNat]
-    rw [Nat.mod_eq_of_lt hc]; exact h
-  simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, this, Bool.not_true, Bool.false_eq_true,
-    ↓reduceIte]
-
 /-- `test %x, %x; je`: zero. -/
 theorem eval_test0 (X : Sym) :
     (SBool.cmp .eq .W64 (.bin .and .W64 X X) (.lit 0)).eval env = decide ((X.eval env).toNat = 0) := by
@@ -168,21 +159,6 @@ theorem eval_even (X : Sym) :
 
 theorem eval_xor64 (x y : Sym) : (Sym.bin .xor .W64 x y).eval env = x.eval env ^^^ y.eval env := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
-
-/-- `shl $j`. -/
-theorem eval_shl_lit' (x : Sym) {j : Nat} (hj : j < 64) :
-    (Sym.bin .shl .W64 x (.lit j)).eval env = x.eval env <<< j := by
-  simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, shiftCount, shiftMask]
-  congr 1
-  simp only [low, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
-  rw [Nat.mod_eq_of_lt (by omega : j < 2 ^ 64), Nat.mod_eq_of_lt (by
-    show j < 2 ^ 8; omega)]
-  exact Nat.and_two_pow_sub_one_of_lt_two_pow (n := 6) (by omega)
-
-omit [Labels] in
-theorem shl4_toNat' (x : BitVec 64) (h : x.toNat < 2 ^ 60) : (x <<< 4).toNat = 16 * x.toNat := by
-  rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
-  omega
 
 omit [Labels] in
 /-- `movl %ebp, %edx; andl $254, %edx`: the count rounded down to even, for a count up to `160`. -/
