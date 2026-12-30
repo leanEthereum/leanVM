@@ -344,8 +344,8 @@ fn bus_placeholders(ph: &mut Placeholders, sides: &[Vec<Block>; 3], kbc: usize, 
     let sblk = range_starts(sides.iter().map(Vec::len).chain([0]));
     assert_eq!(bks.len(), sblk[3], "a kappa source per block");
     // A TABLE block's coordinates, flattened into terms: the guest rebuilds each as
-    // `Σ_terms`, so a derived value (an XOR/MUL result, a DEREF store, a JUMP
-    // successor) costs terms rather than columns. A framework coordinate has none:
+    // `Σ_terms`, so a derived value (an XOR/MUL result, a JUMP successor) costs
+    // terms rather than columns. A framework coordinate has none:
     // it decomposes into pooled claims instead.
     // Per coordinate: its kind, its constant, its value on its table's padding row (zero for a framework
     // coordinate) and its terms.

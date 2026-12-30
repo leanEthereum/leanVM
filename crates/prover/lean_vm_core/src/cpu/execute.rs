@@ -497,7 +497,7 @@ pub(super) trait Machine {
     /// Read the running access count and advance it.
     fn bump(&mut self, cell: u32) -> u32;
     /// `DEREF`: the equality `m[a2] == m[a3]`.
-    fn deref_cell(&mut self, a2: u32, a3: u32) -> Result<(), ExecError>;
+    fn equate(&mut self, a2: u32, a3: u32) -> Result<(), ExecError>;
     /// The counts read since the last call went to row `row` of `table`.
     #[inline(always)]
     fn row(&mut self, _table: Table, _row: usize) {}
@@ -703,7 +703,7 @@ impl Machine for Mem<'_> {
     // unwritten sides until either is written. A range-check touch may leave both
     // unwritten for good: only the validity of `a2` matters there.
     #[inline(always)]
-    fn deref_cell(&mut self, a2: u32, a3: u32) -> Result<(), ExecError> {
+    fn equate(&mut self, a2: u32, a3: u32) -> Result<(), ExecError> {
         if self.is_written(a2) {
             self.put(a3, self.word(a2))
         } else if self.is_written(a3) {
@@ -831,8 +831,8 @@ fn execute_once(
     }
 
     // The write-once data memory, each cell's access count and write state with its word,
-    // and g^j, covering the pcs and return targets and the main frame, then grown by each
-    // reservation and each lookup past it, with its reverse index g^j ↦ j.
+    // and g^j, covering the pcs and the main frame, then grown by each reservation and
+    // each lookup past it, with its reverse index g^j ↦ j.
     let n0 = program.main_frame.max(2) as usize;
     let (plan, streams) = Plan::new(program, witness);
     let mut m = Mem {
@@ -1239,8 +1239,6 @@ pub(super) fn walk<M: Machine>(
                 m.hint(None);
             }
         }
-        // Cover the g-powers this step may index (the next pcs, g^fp).
-        m.g_grow((pc as usize + 2).max(fp as usize));
 
         let bytecode_read = {
             let v = bytecode_count[pc as usize];
@@ -1327,7 +1325,7 @@ pub(super) fn walk<M: Machine>(
                         .ok_or_else(|| fail(Fault::WildPointer { value: p }))?,
                 };
                 let a3 = at(fp, o3)?;
-                m.deref_cell(a2, a3)?;
+                m.equate(a2, a3)?;
                 let r2 = m.bump(a2);
                 let r3 = m.bump(a3);
                 m.row(Table::Deref, deref.len());

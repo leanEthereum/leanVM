@@ -13,7 +13,7 @@
 //! for the next segment's first frame. The merge replays each segment against memory in serial order: it checks that the
 //! segment ended where the next one was predicted to start, turns the counts it read on overlay cells into serial ones,
 //! adds the links its own cells hold to memory's, replays its links and stores on overlay cells through the serial
-//! `deref_cell` and `put`, and checks that no cell it saw unwritten had been written before its turn. Once every link is
+//! `equate` and `put`, and checks that no cell it saw unwritten had been written before its turn. Once every link is
 //! in place, a class of linked cells holds the one value any of its cells was given, in whatever order the links and
 //! stores came, so the image is the serial one; a segment gives up where its own decisions could depend on that order (a
 //! read of a cell it did not see written, a test of a linked own cell or of a linked cell of the next segment's first
@@ -418,7 +418,7 @@ fn merge(
             // that cell already holds the argument predicted for it, which this segment was checked to agree with,
             // so serially both ends end up written with one word.
             Event::Link(a2, a3) => match (skip(a2), skip(a3)) {
-                (false, false) => m.deref_cell(a2, a3).is_ok(),
+                (false, false) => m.equate(a2, a3).is_ok(),
                 (true, true) => false,
                 _ => m.is_written(a2) && m.is_written(a3) && m.cell(a2).word == m.cell(a3).word,
             },
@@ -674,7 +674,7 @@ impl Machine for Segment<'_> {
         count
     }
     #[inline(always)]
-    fn deref_cell(&mut self, a2: u32, a3: u32) -> Result<(), ExecError> {
+    fn equate(&mut self, a2: u32, a3: u32) -> Result<(), ExecError> {
         if !self.own(a2) || !self.own(a3) {
             self.events.push(Event::Link(a2, a3));
         }

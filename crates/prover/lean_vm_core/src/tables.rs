@@ -7,9 +7,9 @@
 //! separators are single `K`-columns; a **machine word** (memory value) is
 //! 192-bit (`E = F192`), committed as THREE `K`-lane columns. Nothing a row
 //! DERIVES is a column at all: an operand address `fp·o`, an `XOR`/`MUL` result,
-//! the `DEREF` store, the `JUMP` successors are each written out as the degree-2
-//! bus coordinate that carries them (§sec:m3), and `JUMP`'s is-nonzero indicator is
-//! pinned by two constraints (§sec:constraints).
+//! the `JUMP` successors are each written out as the degree-2 bus coordinate that
+//! carries them (§sec:m3), and `JUMP`'s is-nonzero indicator is pinned by two
+//! constraints (§sec:constraints).
 
 use crate::cpu::{Jrow, Memory, Op, Rows, Trace};
 use crate::leaf::Coord::{self, Col, Const, Prod, Scaled};
@@ -372,7 +372,7 @@ impl Table for DerefTable {
     }
     fn fill(&self, ctx: &FillCtx, out: &mut [ColumnOut]) {
         let rows = &ctx.trace.deref;
-        // The offsets are the instruction's. Neither the store target's address nor its value is committed.
+        // The offsets are the instruction's.
         ctx.cols(out, rows, |r| {
             let (o1, o2, o3) = match ctx.prog[r.pc as usize] {
                 Op::Deref { o1, o2, o3 } => (o1, o2, o3),
