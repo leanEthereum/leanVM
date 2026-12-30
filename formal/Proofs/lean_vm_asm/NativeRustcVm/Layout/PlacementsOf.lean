@@ -41,14 +41,7 @@ theorem below_all : below 208 = blockList := rfl
 
 theorem below_length_le {c : Nat} (hc : c ≤ 208) : (below c).length ≤ 106 := by
   rw [← blockList_length, ← below_all]
-  unfold below
-  have : List.range 208 = List.range c ++ (List.range' c (208 - c)) := by
-    rw [List.range_eq_range', List.range_eq_range']
-    have := List.range'_append_1 (s := 0) (m := c) (n := 208 - c)
-    rw [Nat.zero_add, show c + (208 - c) = 208 by omega] at this
-    exact this.symm
-  rw [this, List.filter_append, List.length_append]
-  omega
+  exact ((List.range_sublist.mpr hc).filter _).length_le
 
 /-- A stacked column has a free slot after the previously gathered columns. -/
 theorem below_length_lt {c : Nat} (hc : c < 208) (hb : isBlockF c = true) :
