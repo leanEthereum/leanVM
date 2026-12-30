@@ -91,8 +91,8 @@ def chainLen (s : Oq) : ℕ := 13 + (s.B - 2) * 22 + 12
 
 end Oq
 
-/-- A level-0 row leads with fewer zero lanes than this (`ZERO_LANES_CAP`): the arms of the
-dispatch on `zeros`. -/
+/-- The commitment leaves out fewer of a level-0 row's lanes than this (`ZERO_LANES_CAP`): the arms
+of the dispatch on `zeros`. -/
 def l0Zeros : ℕ := 32
 
 /-! ## The row -/

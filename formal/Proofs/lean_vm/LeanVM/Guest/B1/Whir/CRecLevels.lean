@@ -212,7 +212,7 @@ end LeanVM.Guest.B1.Whir
 
 * `honRunS_of`: every accepting run with agreeing caps has honest data, with the run's query steps `lvSteps μ 0 Ls` of its levels;
 * `lvSteps_eq_range`: the steps level by level;
-* `lvZeros lanes l`: the zero words leading level `l`'s leaves;
+* `lvZeros lanes l`: the count of lanes level `l`'s commitment leaves out;
 * `lvPops Ls μ r lanes l`: level `l`'s `level_queries` entries at the honest witness (`osHonest`'s);
 * `HonRun.sameStreams`: they are `Hints.levelHintsAt` of the level's depth, query count and phase, stream by stream (`lq_sameStreams`);
 * `HonRun.levelHints_eq`: a level's hints, its depth and query count named;
@@ -280,8 +280,8 @@ theorem honRunS_of {μ r lanes : ℕ} (h1 : minOpenLog ≤ μ) (h2 : μ ≤ 32) 
   have hm := hca _ (hsteps ▸ hmem)
   rwa [Nat.zero_add, List.getD_eq_getElem?_getD, hR] at hm
 
-/-- The zero words leading level `l`'s leaves: at level 0, the lanes the stack's commitment leaves
-out of its `lanes`. -/
+/-- The count of lanes level `l`'s commitment leaves out: at level 0, those past the stack's
+`lanes`; none deeper. -/
 def lvZeros (lanes l : ℕ) : ℕ := if l = 0 then 2 ^ Whir.initialFold - lanes else 0
 
 /-- The Merkle hints of steps `g k`, `g (k + 1)`, …: each one's level. -/
@@ -292,7 +292,7 @@ theorem stepsHints_range' (g : ℕ → ℕ × List (ℕ × Opening)) (n k : ℕ)
   rfl
 
 /-- **Level `l`'s `level_queries` entries at the honest witness**: its cap and flags, then its
-paths' walks, their rows past the `lvZeros lanes l` leading zeros. -/
+paths' walks, their rows without the `lvZeros lanes l` lanes the commitment leaves out. -/
 noncomputable def lvPops (Ls : List LvAt) (μ r lanes l : ℕ) : List Pop :=
   lqPopsE (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l) ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries
     (lvZeros lanes l) (HonRun.capW Ls μ r l) (HonRun.flW Ls μ r l) (opSlot (Ls.getD l default).phase) (opTie (Ls.getD l default).phase (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).pd)

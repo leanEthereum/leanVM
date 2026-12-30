@@ -412,7 +412,7 @@ theorem oqRuns_apart (hinj : RunsInj cert) {loop : FnId} {fl : Fn}
     have hi := congrArg V.idx h'
     split_ifs at hi <;> simp only at hi <;> omega
 
-/-- **`opening_queries` at level 0 is `CompleteAtEP`**: on rows of `z` leading zeros it pops its
+/-- **`opening_queries` at level 0 is `CompleteAtEP`**: on rows without the `z` lanes the commitment leaves out it pops its
 positions' entries, by a tree of exactly its frame, its links, `opening_first`'s and its row's
 frames when the count is odd, its loop's and its rows' frames. -/
 theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hfit : Lift.RunsFit fs cert)

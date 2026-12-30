@@ -65,7 +65,7 @@ def climbNode (leaf : Digest256) (q : ℕ) (sibs : List Digest256) (l : ℕ) : D
 
 /-! ## The row and its fold -/
 
-/-- The `K` words of a row: at most `2^folds` at level `0` (`base = 1`), `3·2^folds` deeper. -/
+/-- The `K` words of a row of all its lanes: `2^folds` at level `0` (`base = 1`), `3·2^folds` deeper. -/
 def rowLen (base folds : ℕ) : ℕ := if base = 1 then 2 ^ folds else 3 * 2 ^ folds
 
 /-- The index `whirLevels`' `lanesOf` reads a row of a level of shape `base` at: `0` at level `0`
@@ -94,21 +94,11 @@ theorem getD_lanesOf_zero (fold : ℕ) (row : List K) (u : ℕ) :
     rw [List.getElem?_append_right hu', List.getElem?_replicate, List.getElem?_eq_none hu]
     split <;> simp
 
-/-- A level-0 row of `2^fold` words is its own lanes. -/
-theorem lanesOf_zero_of_length {fold : ℕ} {row : List K} (h : row.length = 2 ^ fold) :
-    lanesOf 0 fold row = row.map ofK := by
-  simp [lanesOf, h]
-
 /-- A level-0 row of at most `2^fold` words has `2^fold` lanes. -/
 theorem length_lanesOf_zero {fold : ℕ} {row : List K} (h : row.length ≤ 2 ^ fold) :
     (lanesOf 0 fold row).length = 2 ^ fold := by
   simp only [lanesOf, ↓reduceIte, List.length_append, List.length_map, List.length_replicate]
   omega
-
-/-- A deeper row's lanes are its words regrouped into `E`. -/
-theorem lanesOf_of_ne_zero {index : ℕ} (h : index ≠ 0) (fold : ℕ) (row : List K) :
-    lanesOf index fold row = extRow row := by
-  simp [lanesOf, h]
 
 /-- The eq table of the level's challenges at `eqw`: entry `l < 2^|alphas|` is
 `eqKernel(alphas)_l` (`level_queries`' `eqtree`). -/

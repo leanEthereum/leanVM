@@ -46,7 +46,7 @@ def lqN (fs : FnId → ℕ) (name : FnId) (q base folds d cd mu fin z : ℕ) : �
 
 /-! ## A closed bound -/
 
-/-- The largest frame of level 0's row functions `fns`, over the zero lanes a row leads with. -/
+/-- The largest frame of level 0's row functions `fns`, over the counts of lanes the commitment leaves out. -/
 def l0RowMax (fs : FnId → ℕ) (fns : List FnId) : ℕ :=
   ((List.range l0Zeros).map fun z ↦ fs (fns.getD z 1)).foldr max 0
 

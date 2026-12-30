@@ -76,8 +76,6 @@ theorem Bd.keep {d d' : MachineData} (h : Bd rows m0 P k d) (hc : Cm m0 d')
     (hr .r9 (by simp)).trans h.r9, (hr .r10 (by simp)).trans h.r10,
     (hr .rbx (by simp)).trans h.rbx⟩
 
-theorem off_mk (x : BitVec 64) (n : Nat) : x + BitVec.ofNat 64 n = off x n := rfl
-
 variable [Host] {c : Nat}
 
 omit [Host] in

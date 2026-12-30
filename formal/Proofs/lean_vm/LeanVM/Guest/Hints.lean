@@ -93,9 +93,8 @@ def capPushes (depth capDepth : ℕ) (opened : List Opening) : List (String × E
     (Array.replicate (2 * 2 ^ capDepth) 0)
   [("merkle_caps", nodes.toList.flatMap digestCells), ("merkle_cap_active", active.toList)]
 
-/-- One level's Merkle hints, from the zero words its leaves lead with,
-its commitment's height, its query count and its queries' openings, as the guest walks them
-(`merkle_hints`): each query's pushes in position order (`queryPushes`), then the cap's
+/-- One level's Merkle hints, from its commitment's height, its query count and its queries'
+openings, as the guest walks them (`merkle_hints`): each query's pushes in position order (`queryPushes`), then the cap's
 (`capPushes`). -/
 def levelHintsAt (depth count : ℕ) (phase : List Opening) :
     List (String × Entry) :=

@@ -15,7 +15,7 @@ public import LeanVM.Guest.B1.Place.HelperAtPE
 
 * `lqCapE`: the cap's and the flags' entries, the honest words;
 * `lqPopsE`: `level_queries`' entries: `lqCapE`, then its paths' (`oqPops`);
-* `LqAtOP`: `level_queries` at an entry of `lqTable`, placed at an optional words bound (`CompleteAtOP`), popping `lqPopsE`, level 0's rows leading with the `z` zeros `zeros` names;
+* `LqAtOP`: `level_queries` at an entry of `lqTable`, placed at an optional words bound (`CompleteAtOP`), popping `lqPopsE`, level 0's rows without the `z` lanes the commitment leaves out, which `zeros` names;
 * `CompleteAtOP.toDTBR`: within a bound, by a tree popping the entries.
 -/
 

@@ -268,11 +268,6 @@ theorem Body.extend [Labels] {f : Nat → EW} {n w : Nat} {S : SState} {r : BitV
 
 end
 
-/-- Modular address arithmetic for the compiler's negative displacements. -/
-theorem add_sub_offset (base : BitVec 64) {i j : Nat} (h : j ≤ i) :
-    (base + BitVec.ofNat 64 i) - BitVec.ofNat 64 j = base + BitVec.ofNat 64 (i - j) := by
-  conv_lhs => rw [show i = (i - j) + j by omega, BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.add_sub_cancel]
-
 /-- A register still holding an entry argument can also be expressed with its natural value. -/
 theorem reg_nat (m : MachineData) (r : Reg64) : reg m r = BitVec.ofNat 64 (reg m r).toNat := by simp
 

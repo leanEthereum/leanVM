@@ -138,7 +138,7 @@ links, its `N` iterations' frames and its last call's tail frame. -/
 def oqBound (fs : FnId → ℕ) (name loop : FnId) (base N : ℕ) : ℕ :=
   fs name + (if base = 1 then 2 * N + 2 else N + 2) + (N * fs loop + fs (tailKey loop))
 
-/-- Level 0's other frames, its rows leading with `z` zeros: `opening_first`'s and its row's when
+/-- Level 0's other frames, its rows without the `z` lanes the commitment leaves out: `opening_first`'s and its row's when
 the count is odd, and a pair of rows' an iteration. -/
 def oqRowsB (fs : FnId → ℕ) (first : FnId) (base z odd N : ℕ) : ℕ :=
   if base = 1 then

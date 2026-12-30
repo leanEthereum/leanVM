@@ -839,10 +839,10 @@ theorem l0Fold_sound {z w b D : ℕ} (hz : z < 32)
 /-! ## The functions -/
 
 /-- **What a row's call gives**, at `z` lanes left out and the weights at `eqw`: the leaf is
-`64 - z` words; `d0, d1` are its digest's halves and `v` its fold at any six challenges whose weights
-`eqw` holds. -/
+`l0Lanes z` words; `d0, d1` are its digest's halves and `v` its fold at any six challenges whose
+weights `eqw` holds. -/
 def L0RowOk (rd : Reader) (z : ℕ) (eqw : E) (row : List K) (d0 d1 v : E) : Prop :=
-  row.length = 64 - z ∧ (d0, d1) = digestHalves (merkleLeafDigest row) ∧
+  row.length = l0Lanes z ∧ (d0, d1) = digestHalves (merkleLeafDigest row) ∧
     ∀ alphas : List E, alphas.length = 6 → FoldTabAt rd 1 eqw alphas →
       v = foldRow (lanesOf 0 6 row) alphas
 

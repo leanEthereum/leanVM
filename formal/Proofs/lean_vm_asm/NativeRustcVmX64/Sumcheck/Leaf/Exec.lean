@@ -442,7 +442,6 @@ sym_block run_b16 := exec b16 bodyS
 sym_block run_b17 := exec b17 bodyS
 sym_block run_b18 := exec b18 bodyS
 sym_block run_b19 := exec b19 bodyS
-sym_block run_b94 := exec b94 bodyS
 sym_block run_b95 := exec b95 (wordS srcA16)
 sym_block run_b96 := exec b96 bodyS
 sym_block run_b97 := exec b97 bodyS
@@ -452,7 +451,6 @@ sym_block run_b100 := exec b100 bodyS
 sym_block run_b101 := exec b101 bodyS
 sym_block run_b103 := exec b103 bodyS
 sym_block run_b104 := exec b104 bodyS
-sym_block run_b165 := exec b165 bodyS
 sym_block run_b166 := exec b166 (wordS srcB16)
 sym_block run_b167 := exec b167 bodyS
 sym_block run_b168 := exec b168 bodyS
@@ -556,11 +554,6 @@ theorem exit_b19 : exec b19 bodyS = some (after b19 bodyS, .cond (leC (.reg .rbx
 theorem ok_b19 : RegsOk bodyS (after b19 bodyS) [] := by
   decide +kernel
 
-theorem exit_b94 : exec b94 bodyS = some (after b94 bodyS, .cond (leC (.reg .rbx) (.bin .add .W64 (.reg .r14) (.lit 128))) label_11) :=
-  run_b94.trans (by rw [after_eq run_b94]; rfl)
-theorem ok_b94 : RegsOk bodyS (after b94 bodyS) [.rax] := by
-  decide +kernel
-
 theorem exit_b95 : exec b95 (wordS srcA16) = some (after b95 (wordS srcA16), .jump label_12) :=
   run_b95.trans (by rw [after_eq run_b95])
 theorem ok_b95 : LaneOk (wordS srcA16) (after b95 (wordS srcA16)) [] [.rax] ∧
@@ -616,12 +609,6 @@ theorem ok_b101 : RegsOk bodyS (after b101 bodyS) [.rcx] ∧
 theorem exit_b103 : exec b103 bodyS = some (after b103 bodyS, .jump label_92) :=
   run_b103.trans (by rw [after_eq run_b103])
 theorem ok_b103 : RegsOk bodyS (after b103 bodyS) [] := by
-  decide +kernel
-
-theorem exit_b165 : exec b165 bodyS = some (after b165 bodyS, .cond (leC (.reg .rbx) (.bin .shl .W32 (.reg .rax) (.lit 3))) label_153) :=
-  run_b165.trans (by rw [after_eq run_b165]; rfl)
-theorem ok_b165 : RegsOk bodyS (after b165 bodyS) [.rax] ∧
-    (after b165 bodyS).reg .rax = some (.bin .shl .W32 (.reg .rax) (.lit 3)) := by
   decide +kernel
 
 theorem exit_b166 : exec b166 (wordS srcB16) = some (after b166 (wordS srcB16), .jump label_154) :=

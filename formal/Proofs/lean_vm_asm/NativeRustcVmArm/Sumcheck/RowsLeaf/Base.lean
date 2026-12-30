@@ -198,26 +198,6 @@ theorem ofNat_ult {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
 
 theorem toBitVec_toUInt64 (n : Nat) : n.toUInt64.toBitVec = BitVec.ofNat 64 n := rfl
 
-/-- `ofNat x - ofNat y + 8 = ofNat c` as numbers. -/
-theorem sub_add8_beq {x y c : Nat} (hx : x + 8 < 2 ^ 64) (hc : c + y < 2 ^ 64) :
-    (BitVec.ofNat 64 c == BitVec.ofNat 64 x - BitVec.ofNat 64 y + BitVec.ofNat 64 8) =
-      decide (x + 8 = c + y) := by
-  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
-  constructor
-  · intro h
-    have h' : BitVec.ofNat 64 c + BitVec.ofNat 64 y = BitVec.ofNat 64 x + BitVec.ofNat 64 8 := by
-      rw [h]; ring
-    rw [ofNat_add, ofNat_add] at h'
-    have := congrArg BitVec.toNat h'
-    rw [toNat_ofNat_lt hc, toNat_ofNat_lt hx] at this
-    omega
-  · intro h
-    have h' : BitVec.ofNat 64 x + BitVec.ofNat 64 8 = BitVec.ofNat 64 c + BitVec.ofNat 64 y := by
-      rw [ofNat_add, ofNat_add, h]
-    rw [show BitVec.ofNat 64 x - BitVec.ofNat 64 y + BitVec.ofNat 64 8 =
-      (BitVec.ofNat 64 x + BitVec.ofNat 64 8) - BitVec.ofNat 64 y by ring, h']
-    ring
-
 end
 
 end NativeRustcVmArm.Sumcheck.RowsLeaf

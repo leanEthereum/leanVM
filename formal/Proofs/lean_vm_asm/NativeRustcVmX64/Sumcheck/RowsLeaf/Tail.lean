@@ -200,13 +200,6 @@ theorem tailS_some : ∀ r ∈ allRegs, (tailS.reg r).isSome := by decide
 omit [Host] in
 theorem lastS_some : ∀ r ∈ allRegs, (lastS.reg r).isSome := by decide
 
-omit [Host] in
-theorem beq_self_reg (r : Reg64) : (r == r) = true := by cases r <;> rfl
-
-omit [Host] in
-theorem contains1 {x r : Reg64} (h : [x].contains r = false) : r ≠ x := by
-  rintro rfl; simp [beq_self_reg] at h
-
 /-- **The last word** `t = width - 1`, from `b41`: the leaf's word (`b42`) stored (`b44`), then the
 return. -/
 theorem tail41 (hp : Placed code c) (fd : Fd a q rows m0 P k) {st : MachineState} {t : Nat}
