@@ -231,11 +231,11 @@ theorem accumulateSide_eq (F : Array (Array FormW)) (side : Nat) (B : Array BusB
 theorem padding_read {o : Nat} (ho : o < 6) :
     let st := (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o + 2) 0).toNat
     let ln := (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o + 3) 0).toNat
-    st + ln < 205 ∧ ((NativeRustcVm.Data.padding.drop st).take ln) =
+    st + ln < 203 ∧ ((NativeRustcVm.Data.padding.drop st).take ln) =
       (tablesW.getD o default).padding.toList := by
   have h1 : ∀ o : Fin 6,
       (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o.val + 2) 0).toNat +
-        (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o.val + 3) 0).toNat < 205 := by
+        (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o.val + 3) 0).toNat < 203 := by
     decide +kernel
   have h2 : ∀ o : Fin 6,
       ((NativeRustcVm.Data.padding.drop
@@ -247,7 +247,7 @@ theorem padding_read {o : Nat} (ho : o < 6) :
   rw [NativeVm.Math.Tables.tablesW_get]
   exact h2 ⟨o, ho⟩
 
-theorem padding_length : NativeRustcVm.Data.padding.length = 204 := by decide +kernel
+theorem padding_length : NativeRustcVm.Data.padding.length = 202 := by decide +kernel
 
 /-! ## The forms grow -/
 
