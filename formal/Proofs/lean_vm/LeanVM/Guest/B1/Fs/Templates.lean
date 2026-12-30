@@ -250,11 +250,7 @@ theorem mem_rateIns {k : ℕ} {rate : List V} {z : ℕ} {v : V} (h : v ∈ rateI
   match k, h with
   | 0, h =>
     exact .inr (hz (l := [.n z, .n z, .n z, .n z, .n z, .n (z + 1), .n (z + 2), .n (z + 3)]) h (by simp))
-  | 1, h =>
-    rcases List.mem_append.mp h with h | h
-    · exact .inl (List.mem_of_mem_take h)
-    · exact .inr (hz h (by simp))
-  | 2, h | 3, h =>
+  | 1, h | 2, h | 3, h =>
     rcases List.mem_append.mp h with h | h
     · exact .inl (List.mem_of_mem_take h)
     · exact .inr (hz h (by simp))
