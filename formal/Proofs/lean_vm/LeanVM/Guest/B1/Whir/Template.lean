@@ -569,12 +569,12 @@ def osHsFinal (c : OsCfg) (lv : OsLv) (s : OsSt) : List Stmt × OsSt :=
   (osHeap c.yrLen s.k ++ r.1, { s with k := r.2, hs := hs })
 
 /-- The index of `level_queries`' specialization at a level's row: the queries, the base (`1` at
-level `0`), the folds, the leaf's cells, the tree and cap depths, and at the final level the
+level `0`), the folds, the tree and cap depths, and at the final level the
 message log and `1` (else zeros). -/
 def osQueriesName (c : OsCfg) (lvl : ℕ) (lv : OsLv) : FnId :=
   let base := if lvl = 0 then 1 else 0
   let fin := lvl = c.yrLevel
-  specId levelQueriesS [lv.queries, base, lv.folds, lv.leafCells, lv.depth, lv.capDepth,
+  specId levelQueriesS [lv.queries, base, lv.folds, lv.depth, lv.capDepth,
     if fin then lv.logCols else 0, if fin then 1 else 0]
 
 /-- The level's queries: `λ` (`0` at the final level), the level's alphas `fold_challenges·g^foldsOff`,

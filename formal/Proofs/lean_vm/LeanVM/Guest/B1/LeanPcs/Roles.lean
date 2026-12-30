@@ -237,12 +237,12 @@ theorem treeOpens_of_paths {rd : Reader} {queries : E} {base : ℕ} {alphas : Li
 theorem TreeOpens.openPhase {rd : Reader} {queries : E} {base : ℕ} {alphas : List E}
     {root : Digest320} {depth width : ℕ} {positions : List ℕ} {phase : List LeanPcs.Opening}
     (h : TreeOpens rd queries base alphas root depth width positions phase) :
-    LeanPcs.openPhaseWithHash (m := Id) treeHash root depth width width positions phase =
+    LeanPcs.openPhaseWithHash (m := Id) treeHash root depth width positions phase =
       some (phase.map (·.leaf)) := by
   obtain ⟨hidx, hopens, -, -⟩ := h
   subst hidx
-  refine LeanPcs.openPhase_eq_leaves treeHash (by simp) (fun o _ ↦ by simp) (fun k hk ho ↦ ?_) rfl
-  rw [Nat.sub_self, Nat.zero_add, List.getElem_map]
+  refine LeanPcs.openPhase_eq_leaves treeHash (by simp) (fun k hk ho ↦ ?_) rfl
+  rw [List.getElem_map]
   exact hopens _ (List.getElem_mem ho)
 
 /-! ## A level, the final level, the glued weights -/
@@ -278,8 +278,8 @@ theorem readsAt_foldTabW {rd : Reader} {eqw : E} {base : ℕ} {alphas : List E}
     exact h c (by rwa [eqKernel_length] at hc)
 
 /-- The tree level `i` of `2^n` words opens, as a run keeps its commitment. -/
-def levelRoot (n i : ℕ) (root : Digest320) : Digest320 × ℕ × ℕ × ℕ :=
-  (root, levelDepth n i, levelWidth i, levelWidth i)
+def levelRoot (n i : ℕ) (root : Digest320) : Digest320 × ℕ × ℕ :=
+  (root, levelDepth n i, levelWidth i)
 
 /-- **A level's query records lie at `queries`**: query `j`'s position and its row's fold. -/
 def QueriesAt (rd : Reader) (queries : E) (positions : List ℕ) (folds : List E) : Prop :=
@@ -328,7 +328,7 @@ structure LevelRuns (rd : Reader) (n i : ℕ) (lv pt : E) (S : KeccakState) (st 
   agrees : PhaseAgrees treeHash d.phase
   shape : d.alphas.length = levelFold i ∧ d.oodPoint.length = levelVars n i ∧
     d.queries.length = levelQueries n i ∧ d.phase.map (·.leafIndex) = d.queries
-  run : ∀ (ws : WhirState) (roots : List (Digest320 × ℕ × ℕ × ℕ)),
+  run : ∀ (ws : WhirState) (roots : List (Digest320 × ℕ × ℕ)),
     ws.alphas.length + levelFold i + levelVars n i = n → roots[i]? = some (levelRoot n i st.root) →
     ∃ c : E,
       RunsWith (levelStep n i (levelAt n i) (levelAt n (i + 1)).whir ws) ⟨S, []⟩ d.xs [d.phase]
@@ -372,7 +372,7 @@ structure FinalRuns (rd : Reader) (n i : ℕ) (pt : E) (S : KeccakState) (st : L
   point : ReadsAt rd pt (d.alphas ++ d.tail)
   agrees : PhaseAgrees treeHash d.phase
   shape : d.alphas.length = levelFold i ∧ d.tail.length = levelVars n i
-  run : ∀ (ws : WhirState) (roots : List (Digest320 × ℕ × ℕ × ℕ)),
+  run : ∀ (ws : WhirState) (roots : List (Digest320 × ℕ × ℕ)),
     ws.alphas.length + levelFold i + levelVars n i = n → roots[i]? = some (levelRoot n i st.root) →
     ∃ (opened : WhirEnd) (s' : Fs),
       RunsWith (finalStep n (levelFold 0) i (levelAt n i) ws) ⟨S, []⟩ d.xs [d.phase] roots opened

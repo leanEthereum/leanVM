@@ -58,7 +58,7 @@ public section
 
 /-- An entry's `opening_queries` has its base. -/
 theorem lq_oq_base : ∀ e ∈ Whir.lqTable, ∀ p ∈ openingQueriesLoops,
-    p.1 = Whir.oqName e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 (e.2.2.2.2.2.1 - e.2.2.2.2.2.2.1) → p.2.2.2.base = e.2.2.1 := by
+    p.1 = Whir.oqName e.2.2.1 e.2.2.2.1 (e.2.2.2.2.1 - e.2.2.2.2.2.1) → p.2.2.2.base = e.2.2.1 := by
   decide +kernel
 
 /-- A level's count of queries is read off its last query's word. -/

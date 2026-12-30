@@ -37,14 +37,14 @@ def isN (v : V) : Bool := v == .n v.idx
 
 /-- Two shapes, field by field. -/
 def shapeBEq (a b : OqShape) : Bool :=
-  a.base == b.base && a.folds == b.folds && a.leafCells == b.leafCells && a.pd == b.pd
+  a.base == b.base && a.folds == b.folds && a.pd == b.pd
 
 theorem eq_of_shapeBEq {a b : OqShape} (h : shapeBEq a b = true) : a = b := by
-  obtain ⟨_, _, _, _⟩ := a
-  obtain ⟨_, _, _, _⟩ := b
+  obtain ⟨_, _, _⟩ := a
+  obtain ⟨_, _, _⟩ := b
   simp only [shapeBEq, Bool.and_eq_true, beq_iff_eq] at h
-  obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
-  subst h1 h2 h3 h4
+  obtain ⟨⟨h1, h2⟩, h3⟩ := h
+  subst h1 h2 h3
   rfl
 
 theorem osLevelsW_eq (rd : Reader) (V : FrameMap) (σ : Val) (c : OsCfg) :

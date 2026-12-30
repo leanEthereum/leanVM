@@ -917,8 +917,8 @@ structure ArmKidHyps (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) 
     (lpLoopA (osCfgR m ri) l) (osLvA (osCfgR m ri) l).squeezes (osLvA (osCfgR m ri) l).depth
     (osLvA (osCfgR m ri) l).capDepth (some (Bk (osPositionsName (osLvA (osCfgR m ri) l))))
   hlq : ∀ e ∈ lqTable, e.1 ∈ osCalleeNames (osCfgR m ri) →
-    LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1
-    e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2 (some (Bk e.1))
+    LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1
+    e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2 (some (Bk e.1))
   hlr : ∀ j < (osCfgR m ri).yrLevel, osResidualName (osLvA (osCfgR m ri) j) ∈ osCalleeNames (osCfgR m ri) →
     LrAtOq fs cert κ (osResidualName (osLvA (osCfgR m ri) j))
     (osLvA (osCfgR m ri) j).logCols (osLvA (osCfgR m ri) j).queries

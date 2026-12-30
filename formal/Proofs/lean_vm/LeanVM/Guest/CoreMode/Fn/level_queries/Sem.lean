@@ -103,9 +103,9 @@ theorem callsIn_powSteps (p : FnId → List V → List V → Bool) (x : ℕ) :
     · simpa [osPowSteps, callsIn] using ih (k + 1) (k + 2)
 
 /-- **`level_queries`' body around its `opening_queries` call.** -/
-theorem lqBodyR_split (q base folds leaf d cd mu fin : ℕ) :
-    (lqBodyR q base folds leaf d cd mu fin).1 =
-      lqPre q base folds cd ++ .call (oqName base folds leaf (d - cd)) (lqOqArgs q base folds cd) [] ::
+theorem lqBodyR_split (q base folds d cd mu fin : ℕ) :
+    (lqBodyR q base folds d cd mu fin).1 =
+      lqPre q base folds cd ++ .call (oqName base folds (d - cd)) (lqOqArgs q base folds cd) [] ::
         lqPost q base folds cd mu fin := by
   simp only [lqBodyR, lqPre, lqPost, lqOqArgs, lqH, lqE, List.append_assoc, List.cons_append, List.nil_append]
 
@@ -147,19 +147,19 @@ theorem lqPost_calls (q base folds cd mu fin : ℕ) :
 /-- **`level_queries`' obligations**: for core data whose body is a specialization's template, with no contract of
 its own nor of its cap check and its final level's check, `opening_queries`' contract, and no run exempt from the static
 checks. -/
-theorem lq_semF {rd : Reader} {Cf : CFun} {σ : Val} {q base folds leaf d cd mu fin : ℕ}
-    (hbody : Cf.fn.body = lqBody q base folds leaf d cd mu fin) (hsm : Cf.sm Cf.fn.id = none)
-    (hoq : Cf.sm (oqName base folds leaf (d - cd)) = some oqSem)
+theorem lq_semF {rd : Reader} {Cf : CFun} {σ : Val} {q base folds d cd mu fin : ℕ}
+    (hbody : Cf.fn.body = lqBody q base folds d cd mu fin) (hsm : Cf.sm Cf.fn.id = none)
+    (hoq : Cf.sm (oqName base folds (d - cd)) = some oqSem)
     (hcap : Cf.sm (merkleCapName cd) = none) (hff : Cf.sm (finalFoldsName mu) = none)
     (hxpre : Cf.xpre = []) (hxpost : Cf.xpost = []) : SemF Cf rd σ := by
-  have hst : (lqBodyR q base folds leaf d cd mu fin).1.all Stmt.straight = true := by
+  have hst : (lqBodyR q base folds d cd mu fin).1.all Stmt.straight = true := by
     rw [lqBodyR_split]
     simp only [List.all_append, List.all_cons, callsIn_straight (lqPre_calls q base folds cd),
       callsIn_straight (lqPost_calls q base folds cd mu fin), Stmt.straight, Bool.and_self]
   have hw : walk σ Cf.fn.body = .ret ((lqPre q base folds cd).flatMap (slEvs σ) ++
-      Ev.call (oqName base folds leaf (d - cd)) (lqOqArgs q base folds cd) [] ::
+      Ev.call (oqName base folds (d - cd)) (lqOqArgs q base folds cd) [] ::
         (lqPost q base folds cd mu fin).flatMap (slEvs σ))
-      ((lqBodyR q base folds leaf d cd mu fin).2.map V.n) := by
+      ((lqBodyR q base folds d cd mu fin).2.map V.n) := by
     rw [hbody, lqBody, walk_straight σ _ _ hst, lqBodyR_split]
     simp only [List.flatMap_append, List.flatMap_cons, slEvs, List.cons_append, List.nil_append]
   refine
@@ -172,7 +172,7 @@ theorem lq_semF {rd : Reader} {Cf : CFun} {σ : Val} {q base folds leaf d cd mu 
   rw [hw, Out.ret.injEq] at hwk
   obtain ⟨hes, -⟩ := hwk
   have hmem : Ev.call g args rets ∈ (lqPre q base folds cd).flatMap (slEvs σ) ++
-      Ev.call (oqName base folds leaf (d - cd)) (lqOqArgs q base folds cd) [] ::
+      Ev.call (oqName base folds (d - cd)) (lqOqArgs q base folds cd) [] ::
         (lqPost q base folds cd mu fin).flatMap (slEvs σ) := by
     rw [hes]
     exact List.mem_append_right _ List.mem_cons_self

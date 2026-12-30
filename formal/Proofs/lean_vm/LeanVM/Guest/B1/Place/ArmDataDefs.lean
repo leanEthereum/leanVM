@@ -176,7 +176,7 @@ def lrLoopsA (c : OsCfg) (l : ℕ) : FnId × FnId :=
 def LvFacts (c : OsCfg) (l : ℕ) : Prop :=
   (osPositionsName (osLvA c l), lpLoopA c l, (osLvA c l).depth, (osLvA c l).capDepth) ∈ lpTable ∧
   (osQueriesName c l (osLvA c l), (osLvA c l).queries, lvBase l, (osLvA c l).folds,
-    (osLvA c l).leafCells, (osLvA c l).depth, (osLvA c l).capDepth,
+    (osLvA c l).depth, (osLvA c l).capDepth,
     (if l = c.yrLevel then (osLvA c l).logCols else 0), (if l = c.yrLevel then 1 else 0)) ∈ lqTable ∧
   (l < c.yrLevel → (osResidualName (osLvA c l), (osLvA c l).logCols, (lrLoopsA c l).1, (lrLoopsA c l).2) ∈
     lrTable ∧
@@ -193,7 +193,7 @@ level `l`'s name (`lvFacts_iff`: the tables' names are their numbers, `Whir/Tabl
 the kernel finds by its numbers too (`oqShapeOf_osOqName`). -/
 def LvFactsS (S : OqShape) (c : OsCfg) (l : ℕ) : Prop :=
   (lpLoopA c l, (osLvA c l).depth, (osLvA c l).capDepth) ∈ lpTable.map (·.2) ∧
-  ((osLvA c l).queries, lvBase l, (osLvA c l).folds, (osLvA c l).leafCells, (osLvA c l).depth,
+  ((osLvA c l).queries, lvBase l, (osLvA c l).folds, (osLvA c l).depth,
     (osLvA c l).capDepth, (if l = c.yrLevel then (osLvA c l).logCols else 0),
     (if l = c.yrLevel then 1 else 0)) ∈ lqTable.map (·.2) ∧
   (l < c.yrLevel → ((osLvA c l).logCols, (lrLoopsA c l).1, (lrLoopsA c l).2) ∈ lrTable.map (·.2) ∧

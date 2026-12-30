@@ -1,4 +1,4 @@
-"""`level0_rows`' contracts (`sigc.py`): its specializations `level0_rows__L{folds}_L{z}`."""
+"""`level0_rows`' contracts (`sigc.py`): its specializations `level0_rows__L{n}`."""
 import fnrules
 from sigseed import cell, sig
 EQW_0, Q_FOLD = fnrules.guest_const('EQW_0'), fnrules.guest_const('Q_FOLD')

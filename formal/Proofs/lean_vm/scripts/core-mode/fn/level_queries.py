@@ -1,5 +1,5 @@
 """`level_queries`' contracts (`sigc.py`): its specializations
-`level_queries__L{n_queries}_L{base}_L{folds}_L{leaf_cells}_L{depth}_L{cap_depth}_L{mu}_L{final}`."""
+`level_queries__L{n_queries}_L{base}_L{folds}_L{depth}_L{cap_depth}_L{mu}_L{final}`."""
 from sigseed import cell, num, run, prun, sig
 import fnrules
 n_win = fnrules.rule('opening_queries').n_win
@@ -21,7 +21,7 @@ def _contract(n, folds, path_depth, n_hs, final):
 
 
 CONTRACTS = {k: _contract(n, folds, depth - cap, 2 ** mu, final)
-             for k, (n, _, folds, _, depth, cap, mu, final) in fnrules.shapes('level_queries').items()}
+             for k, (n, _, folds, depth, cap, mu, final) in fnrules.shapes('level_queries').items()}
 
 
 # ---- its counts (`scripts/count`): its words, bounded per specialization
@@ -33,15 +33,15 @@ def _words(fs, L, f):
     iterations after `q % 2` paths alone at level 0; a loop's last call's tail frame counted as its frame
     (`Deployed.tailFs f <= Deployed.fs f`). `fs`: the frame sizes by compiler name; `L`: a stable name's compiler name."""
     import re
-    q, base, folds, leaf, d, cd, mu, fin = map(int, re.findall(r'_L(\d+)', f[len('level_queries_'):]))
+    q, base, folds, d, cd, mu, fin = map(int, re.findall(r'_L(\d+)', f[len('level_queries_'):]))
     N = q // (1 + base)
     loop = lambda n, k: fs(L(n)) + k * fs(L(n + '_loop0')) + fs(L(n + '_loop0'))
-    rows = lambda n: max(fs(L('%s__L%d_L%d' % (n, folds, z))) for z in range(fnrules.guest_const('ZERO_LANES_CAP')))
-    first = ((q % 2) * (fs(L('opening_first__L%d_L%d_L%d' % (folds, leaf, d - cd))) + rows('level0_row'))
+    rows = lambda n: max(fs(L('%s__L%d' % (n, 2 ** folds - z))) for z in range(fnrules.guest_const('ZERO_LANES_CAP')))
+    first = ((q % 2) * (fs(L('opening_first__L%d_L%d' % (folds, d - cd))) + rows('level0_row'))
              + N * rows('level0_rows') if base == 1 else 0)
     ff = loop('final_folds__L%d' % mu, q) if fin == 1 else 0
     return fs(f) + (EQW_0 if base == 1 else 2 ** (folds + 1) - 2) + 6 * 2 ** cd + fs(L('verify_merkle_cap__L%d' % cd)) + \
-        loop('opening_queries__L%d_L%d_L%d_L%d' % (base, folds, leaf, d - cd), N) + \
+        loop('opening_queries__L%d_L%d_L%d' % (base, folds, d - cd), N) + \
         (2 * N + 2 if base == 1 else N + 2) + first + ff
 
 

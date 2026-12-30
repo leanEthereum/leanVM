@@ -89,16 +89,16 @@ theorem oq_main_sites : ∀ p ∈ openingQueriesLoops,
 /-- **`level_queries` calls one `opening_queries`, its entry's, on its queries, tables and last query.** -/
 theorem lq_oq_sites : ∀ e ∈ Whir.lqTable,
     Res.sitesB (fun f args _ ↦ !(openingQueriesLoops.any (·.1 == f)) ||
-        (f == Whir.oqName e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 (e.2.2.2.2.2.1 - e.2.2.2.2.2.2.1) &&
-          args == CoreMode.Own.level_queries.lqOqArgs e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.2.2.1))
-      (Whir.lqBody e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1
-        e.2.2.2.2.2.2.2.2) = true := by
+        (f == Whir.oqName e.2.2.1 e.2.2.2.1 (e.2.2.2.2.1 - e.2.2.2.2.2.1) &&
+          args == CoreMode.Own.level_queries.lqOqArgs e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.2.1))
+      (Whir.lqBody e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1
+        e.2.2.2.2.2.2.2) = true := by
   decide +kernel
 
 /-- An entry's `opening_queries` has its path depth, below the cap. -/
 theorem lq_oq_shape : ∀ e ∈ Whir.lqTable, ∀ p ∈ openingQueriesLoops,
-    p.1 = Whir.oqName e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 (e.2.2.2.2.2.1 - e.2.2.2.2.2.2.1) →
-      p.2.2.2.pd + e.2.2.2.2.2.2.1 = e.2.2.2.2.2.1 := by
+    p.1 = Whir.oqName e.2.2.1 e.2.2.2.1 (e.2.2.2.2.1 - e.2.2.2.2.2.1) →
+      p.2.2.2.pd + e.2.2.2.2.2.1 = e.2.2.2.2.1 := by
   decide +kernel
 
 theorem level0Rows_ne : ∀ p ∈ openingQueriesLoops, level0RowsFns.all (· != p.2.1) = true := by
@@ -234,7 +234,7 @@ theorem oqQ_step (hr : r.Ok) :
     obtain ⟨hname', hargs⟩ := hsites
     have hpd' := lq_oq_shape e he p hp (hcf.symm.trans hname')
     -- the last query's word, a constant of the body
-    have hlast : σI (.n (CoreMode.Own.level_queries.lqH e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.2.2.1).2.2.2.1) =
+    have hlast : σI (.n (CoreMode.Own.level_queries.lqH e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.2.1).2.2.2.1) =
         gen ^ (e.2.1 - 1) :=
       (Whir.lq_consts (lt_of_le_of_lt hq11 (by decide)) (by rw [← hbody]; exact hbI)).2.2
     -- the callee's parameters
@@ -244,9 +244,9 @@ theorem oqQ_step (hr : r.Ok) :
     have p4 := params_get hpar (k := oqMTabs) (by decide) rfl
     have p7 := params_get hpar (k := oqMNLast) (by decide) rfl
     have hσ7 : σ (.n oqMNLast) = gen ^ (e.2.1 - 1) := p7.trans hlast
-    refine ⟨e.2.1, e.2.2.2.2.2.2.1, hq1, hq11, hcd2, hcd8, hσ7, ?_, ?_, by rw [p4]; exact hst⟩
+    refine ⟨e.2.1, e.2.2.2.2.2.1, hq1, hq11, hcd2, hcd8, hσ7, ?_, ?_, by rw [p4]; exact hst⟩
     · rw [p3, hpd']; exact hrec
-    · rw [p3, hσ7, show p.2.2.2.pd = e.2.2.2.2.2.1 - e.2.2.2.2.2.2.1 by omega]; exact hwin
+    · rw [p3, hσ7, show p.2.2.2.pd = e.2.2.2.2.1 - e.2.2.2.2.2.1 by omega]; exact hwin
   · -- the loop
     subst hf2
     obtain rfl : fn = fl := Option.some.inj (hfn.symm.trans hfl)

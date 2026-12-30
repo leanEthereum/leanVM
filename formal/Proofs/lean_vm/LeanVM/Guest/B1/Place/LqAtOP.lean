@@ -40,8 +40,8 @@ noncomputable def lqPopsE (s : Oq) (q z : ℕ) (capW flW : List E) (slot tie qs 
 /-- **`level_queries` at an entry of `lqTable`, placed at an optional words bound, with its pops**: its third
 argument the normalized polynomial's pointer at the final level (`fin = 1`), else `0`. -/
 def LqAtOP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : FnId)
-    (q base folds leaf d cd mu fin : ℕ) (Bd : Option ℕ) : Prop :=
-  let s := lqOqS base folds leaf d cd
+    (q base folds d cd mu fin : ℕ) (Bd : Option ℕ) : Prop :=
+  let s := lqOqS base folds d cd
   ∀ (Lin : Layout) (lam : E) (ealphas ehs equeries etabs : ℕ) (alphas : List E)
     (hsv : List E) (eb pq : ℕ → ℕ) (mk fd : ℕ → E) (slot tie qs : ℕ → ℕ)
     (rows : ℕ → List K) (sibs : ℕ → List Digest256) (capW flW : List E) (r0 r1 : E) (z : ℕ)

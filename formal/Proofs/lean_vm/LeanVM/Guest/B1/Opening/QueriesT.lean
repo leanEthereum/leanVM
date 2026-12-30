@@ -59,12 +59,11 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-! ## Shapes -/
 
-/-- The shape of a specialization: its compile-time parameters (`base`, `folds`, `leaf_cells`, the
+/-- The shape of a specialization: its compile-time parameters (`base`, `folds`, the
 path depth below the cap `pd`). -/
 structure OqShape where
   base : ℕ
   folds : ℕ
-  leafCells : ℕ
   pd : ℕ
 
 /-- A level's shape: `base` (`1` at level 0), the fold rounds `folds`, the path depth below the

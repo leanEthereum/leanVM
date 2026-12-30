@@ -30,8 +30,8 @@ public section
 /-- **`level_queries`' obligations for a deployed specialization**, a row `e` of `lqTable`. -/
 theorem lq_semAt {rd : Reader} {Cf : CFun} {σ : Val} {e : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ}
     (he : e ∈ lqTable) (hfind : coreProgram.find? e.1 = some Cf.fn) (hsm : Cf.sm e.1 = none)
-    (hoq : Cf.sm (oqName e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 (e.2.2.2.2.2.1 - e.2.2.2.2.2.2.1)) = some oqSem)
-    (hcap : Cf.sm (merkleCapName e.2.2.2.2.2.2.1) = none) (hff : Cf.sm (finalFoldsName e.2.2.2.2.2.2.2.1) = none)
+    (hoq : Cf.sm (oqName e.2.2.1 e.2.2.2.1 (e.2.2.2.2.1 - e.2.2.2.2.2.1)) = some oqSem)
+    (hcap : Cf.sm (merkleCapName e.2.2.2.2.2.1) = none) (hff : Cf.sm (finalFoldsName e.2.2.2.2.2.2.1) = none)
     (hxpre : ∀ q ∈ Cf.xpre, false = true) (hxpost : ∀ q ∈ Cf.xpost, false = true) : SemF Cf rd σ := by
   obtain ⟨fn, hf, -, hb⟩ := lqTable_ok e he
   obtain rfl : fn = Cf.fn := Option.some.inj (hf.symm.trans hfind)

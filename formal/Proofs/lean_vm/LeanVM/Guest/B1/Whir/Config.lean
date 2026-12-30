@@ -73,8 +73,6 @@ structure OsLv where
   queries : Nat
   /-- `LIG_TREE_DEPTH`, at the rate: the height of the level's commitment. -/
   depth : Nat
-  /-- `LIG_LEAF_CELLS`: the cells a leaf hashes. -/
-  leafCells : Nat
   /-- `LIG_POS_OFF`, at the rate: the level's first slot in `queries`. -/
   posOff : Nat
   /-- `LIG_CAP_DEPTH`, at the rate. -/
@@ -101,7 +99,7 @@ def osLvR (m r lvl : Nat) : OsLv :=
   let cols := lig Data.arr_LIG_LOG_MSG_COLS i
   { folds := lig Data.arr_LIG_FOLDS i, foldsOff := lig Data.arr_LIG_FOLDS_OFF i,
     queries := lig Data.arr_LIG_QUERIES j, depth := lig Data.arr_LIG_TREE_DEPTH j,
-    leafCells := lig Data.arr_LIG_LEAF_CELLS i, posOff := lig Data.arr_LIG_POS_OFF j,
+    posOff := lig Data.arr_LIG_POS_OFF j,
     capDepth := lig Data.arr_LIG_CAP_DEPTH j, squeezes := lig Data.arr_LIG_SQUEEZES j,
     logCols := cols,
     prefixLen := lig Data.arr_LIG_RESIDUAL_PREFIX_LEN i,

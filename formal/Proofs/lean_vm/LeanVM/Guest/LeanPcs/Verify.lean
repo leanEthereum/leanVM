@@ -61,8 +61,8 @@ theorem runTyped_require (H : Bytes → Id Digest320) (c : Prop) [Decidable c] (
 
 /-- The roots an opening proof's run starts from: the commitment's, the tree of level `0`. -/
 def openRoots (n : ℕ) (commitment : Commitment) (first : Level) :
-    List (Digest320 × ℕ × ℕ × ℕ) :=
-  [(commitment.root, levelHeight n first.whir, lanes, lanes)]
+    List (Digest320 × ℕ × ℕ) :=
+  [(commitment.root, levelHeight n first.whir, lanes)]
 
 /-- The program the verifier runs on an opening proof of `2^n` words, of the levels `levels`. -/
 def openProgram (n : ℕ) (claim : Claim) (levels : List Level) : VerifierProgram Unit :=
@@ -161,7 +161,7 @@ theorem runTyped_of_verifyReadWith {n : ℕ} {claim : Claim} (hn : claim.point.l
     {proof : Proof} {first : Level} {rest : List Level}
     (hl : ladder n = some (first :: rest))
     (h : (verifyReadWith (M := Id) F claim proof).isSome = true) :
-    ∃ (read : Read) (opened : WhirEnd) (sponge : Sponge) (roots : List (Digest320 × ℕ × ℕ × ℕ)),
+    ∃ (read : Read) (opened : WhirEnd) (sponge : Sponge) (roots : List (Digest320 × ℕ × ℕ)),
       openRead F n claim proof first rest = some read ∧
       runTyped (m := Id) (shake256_320With (M := Id) F) F (whirOpen (first :: rest) n claim.value)
           (openState F n claim first read.scalars read.openings) =

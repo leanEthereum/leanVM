@@ -93,7 +93,7 @@ instance (lv : OsLv) : Decidable (LpOk lv) :=
 
 /-- `level_queries`' specialization at level `lvl`'s row, in `lqTable`. -/
 def LqOk (c : OsCfg) (lvl : ℕ) (lv : OsLv) : Prop :=
-  (osQueriesName c lvl lv, lv.queries, lvBase lvl, lv.folds, lv.leafCells, lv.depth, lv.capDepth,
+  (osQueriesName c lvl lv, lv.queries, lvBase lvl, lv.folds, lv.depth, lv.capDepth,
     (if lvl = c.yrLevel then lv.logCols else 0), (if lvl = c.yrLevel then 1 else 0)) ∈ lqTable
 
 instance (c : OsCfg) (lvl : ℕ) (lv : OsLv) : Decidable (LqOk c lvl lv) :=

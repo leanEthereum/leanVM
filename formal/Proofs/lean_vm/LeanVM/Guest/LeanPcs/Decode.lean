@@ -25,7 +25,6 @@ namespace LeanPcs
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile
-open LeanVM.Guest.B1 (LeafShaped leafShaped_iff)
 
 variable (H : Bytes → Digest320) (F : KeccakState → KeccakState)
 
@@ -51,26 +50,26 @@ def typedBytes {α : Type} : VerifierProgram α → TypedState → Bytes × Byte
         (typedBytes k
           { s with sponge := (absorbNonce (m := Id) F s.sponge n).2, stream := xs }).2)
     | [] => ([], [])
-  | .commit h w r k, s => match s.stream with
+  | .commit h w k, s => match s.stream with
     | x0 :: x1 :: xs =>
       (x0.toBytes ++ (x1.toBytes ++ (typedBytes k { s with
           sponge := absorb (m := Id) F (absorb (m := Id) F s.sponge x0 dsObserve) x1 dsObserve,
-          stream := xs, roots := s.roots ++ [(rootOfScalars (x0, x1), h, w, r)] }).1),
+          stream := xs, roots := s.roots ++ [(rootOfScalars (x0, x1), h, w)] }).1),
         (typedBytes k { s with
           sponge := absorb (m := Id) F (absorb (m := Id) F s.sponge x0 dsObserve) x1 dsObserve,
-          stream := xs, roots := s.roots ++ [(rootOfScalars (x0, x1), h, w, r)] }).2)
+          stream := xs, roots := s.roots ++ [(rootOfScalars (x0, x1), h, w)] }).2)
     | _ => ([], [])
   | .query i _ k, s => match s.roots[i]?, s.openings with
-    | some (root, h, _, r), phase :: rest =>
+    | some (root, h, _), phase :: rest =>
       ((typedBytes (k (phase.map (·.leaf))) { s with openings := rest }).1,
         (typedBytes (k (phase.map (·.leaf))) { s with openings := rest }).2 ++
-          prunedOfOpenings H root h r phase)
+          prunedOfOpenings H root h phase)
     | _, _ => ([], [])
 
 /-- An accepted phase returns its leaves. -/
-theorem openPhase_rows {root : Digest320} {height width row : ℕ} {ps : List ℕ}
+theorem openPhase_rows {root : Digest320} {height width : ℕ} {ps : List ℕ}
     {phase : List Opening} {rows : List (List K)}
-    (h : openPhaseWithHash (m := Id) H root height width row ps phase = some rows) :
+    (h : openPhaseWithHash (m := Id) H root height width ps phase = some rows) :
     rows = phase.map (·.leaf) := by
   unfold openPhaseWithHash at h
   split_ifs at h
@@ -82,14 +81,14 @@ theorem openPhase_rows {root : Digest320} {height width row : ℕ} {ps : List �
 /-- What a front and a back are to a program: on the front, any bytes `mid`, then the back, the
 program runs to `a` and leaves `mid`. -/
 def Decoded {α : Type} (p : VerifierProgram α) (sp : Sponge)
-    (roots : List (Digest320 × ℕ × ℕ × ℕ)) (a : α) (b : Bytes × Bytes) : Prop :=
+    (roots : List (Digest320 × ℕ × ℕ)) (a : α) (b : Bytes × Bytes) : Prop :=
   ∀ (mid : Bytes) (rd : Read), ∃ s',
     runWithHash (m := Id) H F p ⟨sp, b.1 ++ (mid ++ b.2), roots, rd⟩ = some (a, s') ∧
       s'.proof = mid
 
 section Steps
 
-variable {H F} {α : Type} {sp : Sponge} {roots : List (Digest320 × ℕ × ℕ × ℕ)} {a : α}
+variable {H F} {α : Type} {sp : Sponge} {roots : List (Digest320 × ℕ × ℕ)} {a : α}
   {b : Bytes × Bytes}
 
 theorem Decoded.ret : Decoded H F (.ret a) sp roots a ([], []) := fun mid rd ↦
@@ -122,16 +121,16 @@ theorem Decoded.grind {bits : ℕ} {k : VerifierProgram α} {n : E} (hg : sp.gro
   exact ⟨s', (runWithHash_grind_eq_some_iff H F bits k _ _).mpr ⟨n, b.1 ++ (mid ++ b.2),
     by rw [List.append_assoc]; exact takeScalar_toBytes_append _ _, hg, hpow, hrun⟩, hs'⟩
 
-theorem Decoded.commit {height width row : ℕ} {k : VerifierProgram α} {x0 x1 : E}
+theorem Decoded.commit {height width : ℕ} {k : VerifierProgram α} {x0 x1 : E}
     (hg : sp.ground = none) (hk : x1.c2 = 0)
     (h : Decoded H F k
       (absorb (m := Id) F (absorb (m := Id) F sp x0 dsObserve) x1 dsObserve)
-      (roots ++ [(rootOfScalars (x0, x1), height, width, row)]) a b) :
-    Decoded H F (.commit height width row k) sp roots a
+      (roots ++ [(rootOfScalars (x0, x1), height, width)]) a b) :
+    Decoded H F (.commit height width k) sp roots a
       (x0.toBytes ++ (x1.toBytes ++ b.1), b.2) := by
   intro mid rd
   obtain ⟨s', hrun, hs'⟩ := h mid { rd with scalars := rd.scalars ++ [x0, x1] }
-  exact ⟨s', (runWithHash_commit_eq_some_iff H F height width row k _ _).mpr
+  exact ⟨s', (runWithHash_commit_eq_some_iff H F height width k _ _).mpr
     ⟨rootOfScalars (x0, x1), x0, x1, b.1 ++ (mid ++ b.2),
       by
         show takeRoot ((x0.toBytes ++ (x1.toBytes ++ b.1)) ++ (mid ++ b.2)) = _
@@ -140,28 +139,27 @@ theorem Decoded.commit {height width row : ℕ} {k : VerifierProgram α} {x0 x1 
       hg, hrun⟩, hs'⟩
 
 theorem Decoded.query {i : ℕ} {ps : List ℕ} {k : List (List K) → VerifierProgram α}
-    {root : Digest320} {height width row : ℕ} {phase : List Opening}
-    (hroot : roots[i]? = some (root, height, width, row))
-    (hphase : openPhaseWithHash (m := Id) H root height width row ps phase =
+    {root : Digest320} {height width : ℕ} {phase : List Opening}
+    (hroot : roots[i]? = some (root, height, width))
+    (hphase : openPhaseWithHash (m := Id) H root height width ps phase =
       some (phase.map (·.leaf)))
     (hag : PhaseAgrees H phase)
     (h : Decoded H F (k (phase.map (·.leaf))) sp roots a b) :
     Decoded H F (.query i ps k) sp roots a
-      (b.1, b.2 ++ prunedOfOpenings H root height row phase) := by
-  obtain ⟨hshape, hidx, hall⟩ := openPhase_some H hphase
+      (b.1, b.2 ++ prunedOfOpenings H root height phase) := by
+  obtain ⟨-, hidx, hall⟩ := openPhase_some H hphase
   intro mid rd
   obtain ⟨s', hrun, hs'⟩ := h mid { rd with openings := rd.openings ++ [phase] }
-  have hok : ∀ o ∈ phase, openOneWithHash (m := Id) H root height (width - row + row)
+  have hok : ∀ o ∈ phase, openOneWithHash (m := Id) H root height width
       o.leafIndex o = true := by
     intro o ho
     obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem ho
     have hjp : j < ps.length := by rw [← hidx, List.length_map]; exact hj
     have := openAll_openOne H ps phase _ _ hall j hjp hj
     rwa [show ps[j] = phase[j].leafIndex by simp [← hidx]] at this
-  have hopen := openWithHash_prunedOfOpenings H (b.1 ++ (mid ++ b.2)) hok
-    (fun o ho ↦ leafShaped_iff.mp (hshape o ho).1) hag
+  have hopen := openWithHash_prunedOfOpenings H (b.1 ++ (mid ++ b.2)) hok hag
   rw [hidx] at hopen
-  exact ⟨s', (runWithHash_query_eq_some_iff H F i ps k _ _).mpr ⟨root, height, width, row,
+  exact ⟨s', (runWithHash_query_eq_some_iff H F i ps k _ _).mpr ⟨root, height, width,
     phase, b.1 ++ (mid ++ b.2), hroot,
     by simp only [List.append_assoc] at hopen ⊢; exact hopen, hrun⟩, hs'⟩
 
@@ -207,7 +205,7 @@ theorem run_typedBytes {α : Type} (p : VerifierProgram α) : ∀ (st : TypedSta
         exact Decoded.grind hg hpow (ih _ a st' h hag)
       · cases h
     · cases h
-  | commit height width row k ih =>
+  | commit height width k ih =>
     intro st a st' h hag
     simp only [runTyped] at h
     rcases hs : st.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩ <;>
@@ -218,7 +216,7 @@ theorem run_typedBytes {α : Type} (p : VerifierProgram α) : ∀ (st : TypedSta
     exact Decoded.commit hg hk (ih _ a st' h hag)
   | query i ps k ih =>
     intro st a st' h hag
-    obtain ⟨root, height, width, row, phase, rest, rows, hroot, hop, hphase, hrun⟩ :=
+    obtain ⟨root, height, width, phase, rest, rows, hroot, hop, hphase, hrun⟩ :=
       (runTyped_query_eq_some_iff H F i ps k st _).mp h
     obtain rfl := openPhase_rows H hphase
     rw [hop] at hag

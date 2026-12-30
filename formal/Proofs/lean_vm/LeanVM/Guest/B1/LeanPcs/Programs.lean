@@ -41,9 +41,7 @@ def levelStep (logN index : ℕ) (level : Level) (next : Whir.Level) (s : WhirSt
   let s := { s with claim := claim, alphas := s.alphas ++ alphas }
   let mu := logN - s.alphas.length
   let depth := mu + level.whir.logInvRate
-  let lanesOf : List K → List E := fun row ↦
-    if index = 0 then row.reverse.map ofK else extRow row
-  VerifierProgram.readCommitment (levelHeight mu next) (3 * 2 ^ next.fold) (3 * 2 ^ next.fold)
+  VerifierProgram.readCommitment (levelHeight mu next) (3 * 2 ^ next.fold)
   let oodPoint ← VerifierProgram.sampleChallenges mu
   let oodValue ← VerifierProgram.readScalar
   VerifierProgram.grindProofOfWork Whir.queryGrindingBits
@@ -52,7 +50,7 @@ def levelStep (logN index : ℕ) (level : Level) (next : Whir.Level) (s : WhirSt
   let queryWeights := powers lam queries.length
   let words ← VerifierProgram.queryOpenings index queries
   let batched := sumE (List.zipWith (fun row queryWeight ↦
-    queryWeight * foldRow (lanesOf row) alphas) words queryWeights)
+    queryWeight * foldRow (LeanVM.Protocol.Verifier.lanesOf index level.whir.fold row) alphas) words queryWeights)
   return glueLevel s lam mu oodPoint oodValue queries queryWeights batched
 
 /-- **The final level**, as a program from the state `s`: `whirLevelsOpen` at one level. -/
@@ -87,20 +85,20 @@ abbrev runLeanPcs {α : Type} (p : VerifierProgram α) (st : LeanPcs.TypedState)
 `xs` and the phases of openings `os`, takes the commitments read from `roots` to `roots'`, and
 returns `a` with a sponge the guest carries as `s'`, on any rest of the stream and of the phases. -/
 def RunsWith {α : Type} (p : VerifierProgram α) (s : Fs) (xs : List E)
-    (os : List (List LeanPcs.Opening)) (roots : List (Digest320 × ℕ × ℕ × ℕ)) (a : α) (s' : Fs)
-    (roots' : List (Digest320 × ℕ × ℕ × ℕ)) : Prop :=
+    (os : List (List LeanPcs.Opening)) (roots : List (Digest320 × ℕ × ℕ)) (a : α) (s' : Fs)
+    (roots' : List (Digest320 × ℕ × ℕ)) : Prop :=
   ∀ sp : Sponge, s.Carries sp → ∀ (rest : List E) (orest : List (List LeanPcs.Opening)),
     ∃ sp' : Sponge, s'.Carries sp' ∧
       runLeanPcs p ⟨sp, xs ++ rest, os ++ orest, roots⟩ = some (a, ⟨sp', rest, orest, roots'⟩)
 
 /-- `RunsWith` with no opening and no commitment, at any roots. -/
 def RunsTo {α : Type} (p : VerifierProgram α) (s : Fs) (xs : List E) (a : α) (s' : Fs) : Prop :=
-  ∀ roots : List (Digest320 × ℕ × ℕ × ℕ), RunsWith p s xs [] roots a s' roots
+  ∀ roots : List (Digest320 × ℕ × ℕ), RunsWith p s xs [] roots a s' roots
 
 /-- **Runs compose**: the first part's words and phases, then the continuation's. -/
 theorem RunsWith.bind {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β}
     {s s1 s2 : Fs} {xs xs' : List E} {os os' : List (List LeanPcs.Opening)}
-    {roots roots1 roots2 : List (Digest320 × ℕ × ℕ × ℕ)} {a : α} {b : β}
+    {roots roots1 roots2 : List (Digest320 × ℕ × ℕ)} {a : α} {b : β}
     (h1 : RunsWith p s xs os roots a s1 roots1)
     (h2 : RunsWith (f a) s1 xs' os' roots1 b s2 roots2) :
     RunsWith (p.bind f) s (xs ++ xs') (os ++ os') roots b s2 roots2 := by
@@ -123,7 +121,7 @@ structure OpenRun (n : ℕ) (claim : LeanPcs.Claim) (xs : List E)
   h16 : 16 ≤ n
   h32 : n ≤ 32
   size : claim.point.length = n
-  runs : ∃ (opened : WhirEnd) (s' : Fs) (roots' : List (Digest320 × ℕ × ℕ × ℕ)),
+  runs : ∃ (opened : WhirEnd) (s' : Fs) (roots' : List (Digest320 × ℕ × ℕ)),
     RunsWith (whirOpen (levelsOf n) n claim.value)
         ⟨claimSeedWith (M := Id) keccakF1600 claim, []⟩ xs os
         (openRoots n claim.commitment (levelAt n 0)) opened s' roots' ∧

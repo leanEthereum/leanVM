@@ -22,7 +22,7 @@ expansion numbers it (`Guest/Program`):
   of a level of tree depth `d` and cap depth `cd`, the squeezes runtime: the first word decoded,
   then the loop `loop`; `lpLoopBody d cd loop`: the loop's iteration (one squeeze, decoded by
   `decode_query_windows__L{d}_L{cd}`), the pointers already shifted to the level's slots;
-* `lqBody q base folds leaf d cd mu fin`: `level_queries(lam, alphas, hs, queries, zeros, tabs)`:
+* `lqBody q base folds d cd mu fin`: `level_queries(lam, alphas, hs, queries, zeros, tabs)`:
   what its rows fold by (`lqTabT`), at level `0` the weights of a row's cells (`level0_weights`), deeper
   the eq table of the alphas (`eqtree`), the cap hinted and checked to its root, the
   `opening_queries` specialization on the counts of its `q` queries and those weights or the table's last row, the
@@ -182,14 +182,14 @@ def lqHead (q base folds cd o : ℕ) : List Stmt × ℕ × ℕ × ℕ × ℕ × 
 (`lqTabT`), the head (`lqHead`), every query opened on the cap's leaves and their flags
 (`opening_queries`), at the final level (`fin = 1`) the folds' checks (`final_folds`), the root
 copied, `lam^q`. -/
-def lqBodyR (q base folds leaf d cd mu fin : ℕ) : List Stmt × List ℕ :=
+def lqBodyR (q base folds d cd mu fin : ℕ) : List Stmt × List ℕ :=
   let o := lqTabEnd base folds
   let h := lqHead q base folds cd o
   let e := h.2.2.2.2.2.2.2
   let f := e + fin
   let pw := osPowSteps 0 (osPowDigits q) 0 (f + 2)
   (lqTabT base folds ⧺ (h.1 ⧺
-    ([.call (oqName base folds leaf (d - cd))
+    ([.call (oqName base folds (d - cd))
         [.n h.2.2.2.2.1, .n h.2.2.2.2.2.1, .n h.2.2.2.2.2.2.1, .n 3, .n 5, .n h.2.2.1, .n h.2.1,
           .n h.2.2.2.1, .n 4] []] ⧺
     ((if fin = 1 then [osCst e (gw q), .call (finalFoldsName mu) [.n 3, .n 2, .n e] []] else []) ⧺
@@ -198,11 +198,11 @@ def lqBodyR (q base folds leaf d cd mu fin : ℕ) : List Stmt × List ℕ :=
    [f, f + 1, f + 2 + osPowLen q])
 
 /-- `level_queries` at `q` queries of a level of base `base` (`1` at level 0), `folds` folds,
-`leaf` cells a leaf, tree depth `d` and cap depth `cd` (and the final level's `mu`, `fin`), at
+tree depth `d` and cap depth `cd` (and the final level's `mu`, `fin`), at
 `lam, alphas, hs, queries, zeros, tabs` (values `0 .. 5`): `lqBodyR`, the root and `lam^q`
 returned. -/
-def lqBody (q base folds leaf d cd mu fin : ℕ) : List Stmt :=
-  (lqBodyR q base folds leaf d cd mu fin).1 ⧺ [.ret ((lqBodyR q base folds leaf d cd mu fin).2.map V.n)]
+def lqBody (q base folds d cd mu fin : ℕ) : List Stmt :=
+  (lqBodyR q base folds d cd mu fin).1 ⧺ [.ret ((lqBodyR q base folds d cd mu fin).2.map V.n)]
 
 /-- `level_residual`'s and `level_residual_sum`'s body up to the first returned value, at `np`
 parameters (`5` and `6`): `positions`, the pointers and scalars `1 .. np - 3`, `batches_g, rest_g`

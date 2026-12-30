@@ -334,7 +334,7 @@ theorem open_at {os : List Opening} {qs : List ℕ} (hidx : os.map (·.leafIndex
 /-- **`level_queries`, unfolded** (`lq_unfold`), the frame's values named: at challenges `alphas`
 read at the second argument, what the `opening_queries` call folds by is their (`FoldTabAt`). -/
 theorem lq_unfold_named {V : FrameMap} (hU : UnfoldsV rd C V) {name : FnId}
-    {q base folds leaf d cd mu fin : ℕ} (hf : FnIs name (osParams 6) (lqBody q base folds leaf d cd mu fin))
+    {q base folds d cd mu fin : ℕ} (hf : FnIs name (osParams 6) (lqBody q base folds d cd mu fin))
     (hq1 : q < u128Bound) (hc1 : 2 ^ (cd + 1) < u128Bound) (hfo : 1 ≤ folds) (hfo' : folds < 7)
     (hb6 : base = 1 → folds = 6) (hq : digitsVal (osPowDigits q) 1 = q) {alphas : List E} (hal : alphas.length = folds)
     {args rets : List E} (hc : C name args rets) (hA : ReadsAt rd (args.getD 1 0) alphas) :
@@ -346,7 +346,7 @@ theorem lq_unfold_named {V : FrameMap} (hU : UnfoldsV rd C V) {name : FnId}
       C (merkleCapName cd) [cap, flags] [r0, r1] ∧
       capL = cap * gen ^ 2 ^ (cd + 1) ∧ flagsL = flags * gen ^ 2 ^ cd ∧
       FoldTabAt rd base eqw alphas ∧ nG = gen ^ lqIters q base ∧ oddG = gen ^ lqOdd q base ∧ nLast = gen ^ (q - 1) ∧
-      C (oqName base folds leaf (d - cd)) ((lqOqArgsV q base folds cd).map σ) [] ∧
+      C (oqName base folds (d - cd)) ((lqOqArgsV q base folds cd).map σ) [] ∧
       (fin = 1 → C (finalFoldsName mu) [args.getD 3 0, args.getD 2 0, gen ^ q] []) ∧
       rets = [r0, r1, args.getD 0 0 ^ q] := by
   intro σ

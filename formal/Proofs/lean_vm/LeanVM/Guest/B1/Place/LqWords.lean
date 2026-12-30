@@ -37,11 +37,11 @@ def lqFfN (fs : FnId → ℕ) (q mu fin : ℕ) : ℕ :=
 /-- `level_queries`' words: its frame, what its rows fold by (`lqTabLen` words), its cap and flags,
 `verify_merkle_cap`'s frame, `opening_queries`' words on its `q` queries (at level 0 with its rows'
 frames at `z` zero lanes) and the final level's `final_folds`'. -/
-def lqN (fs : FnId → ℕ) (name : FnId) (q base folds leaf d cd mu fin z : ℕ) : ℕ :=
+def lqN (fs : FnId → ℕ) (name : FnId) (q base folds d cd mu fin z : ℕ) : ℕ :=
   fs name + lqTabLen base folds + 6 * 2 ^ cd + (fs (merkleCapName cd) +
-    ((oqBound fs (lqOqN base folds leaf d cd) (oqLoopOf (lqOqN base folds leaf d cd)) base
+    ((oqBound fs (lqOqN base folds d cd) (oqLoopOf (lqOqN base folds d cd)) base
         (lqIters q base) +
-      oqRowsB fs (oqFirstOf (lqOqN base folds leaf d cd)) base z (lqOdd q base) (lqIters q base)) +
+      oqRowsB fs (oqFirstOf (lqOqN base folds d cd)) base z (lqOdd q base) (lqIters q base)) +
     lqFfN fs q mu fin))
 
 /-! ## A closed bound -/
@@ -62,26 +62,26 @@ theorem le_l0RowMax (fs : FnId → ℕ) (fns : List FnId) {z : ℕ} (hz : z < l0
 
 /-- **A bound of `level_queries`' words** at every count `z` of zero lanes: level 0's rows' frames
 the largest. -/
-def lqNB (fs : FnId → ℕ) (name : FnId) (q base folds leaf d cd mu fin : ℕ) : ℕ :=
+def lqNB (fs : FnId → ℕ) (name : FnId) (q base folds d cd mu fin : ℕ) : ℕ :=
   fs name + lqTabLen base folds + 6 * 2 ^ cd + (fs (merkleCapName cd) +
-    ((oqBound fs (lqOqN base folds leaf d cd) (oqLoopOf (lqOqN base folds leaf d cd)) base
+    ((oqBound fs (lqOqN base folds d cd) (oqLoopOf (lqOqN base folds d cd)) base
         (lqIters q base) +
       (if base = 1 then
-        lqOdd q base * (fs (oqFirstOf (lqOqN base folds leaf d cd)) + l0RowMax fs level0RowFns) +
+        lqOdd q base * (fs (oqFirstOf (lqOqN base folds d cd)) + l0RowMax fs level0RowFns) +
           lqIters q base * l0RowMax fs level0RowsFns
       else 0)) +
     lqFfN fs q mu fin))
 
-theorem lqN_le {fs : FnId → ℕ} {name : FnId} {q base folds leaf d cd mu fin z : ℕ}
+theorem lqN_le {fs : FnId → ℕ} {name : FnId} {q base folds d cd mu fin z : ℕ}
     (hz : base = 1 → z < l0Zeros) :
-    lqN fs name q base folds leaf d cd mu fin z ≤
-      lqNB fs name q base folds leaf d cd mu fin := by
+    lqN fs name q base folds d cd mu fin z ≤
+      lqNB fs name q base folds d cd mu fin := by
   unfold lqN lqNB oqRowsB
   split
   · next hb =>
     have a1 := Nat.mul_le_mul_left (lqOdd q base)
       (Nat.add_le_add_left (le_l0RowMax fs level0RowFns (hz hb))
-        (fs (oqFirstOf (lqOqN base folds leaf d cd))))
+        (fs (oqFirstOf (lqOqN base folds d cd))))
     have a2 := Nat.mul_le_mul_left (lqIters q base) (le_l0RowMax fs level0RowsFns (hz hb))
     omega
   · exact le_rfl
@@ -89,8 +89,8 @@ theorem lqN_le {fs : FnId → ℕ} {name : FnId} {q base folds leaf d cd mu fin 
 /-- **`level_queries`' words bounds**: every specialization's words, at any count of zero lanes,
 within `Bnd` of its name. -/
 def OsLqBounds (fs : FnId → ℕ) (Bnd : FnId → ℕ) : Prop :=
-  ∀ e ∈ lqTable, lqNB fs e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1
-    e.2.2.2.2.2.2.2.2 ≤ Bnd e.1
+  ∀ e ∈ lqTable, lqNB fs e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1
+    e.2.2.2.2.2.2.2 ≤ Bnd e.1
 
 end
 end LeanVM.Guest.B1

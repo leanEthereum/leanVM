@@ -1,4 +1,4 @@
-"""`opening_queries`' contracts (`sigc.py`): its specializations `opening_queries__L{base}_L{folds}_L{leaf_cells}_L{path_depth}`
+"""`opening_queries`' contracts (`sigc.py`): its specializations `opening_queries__L{base}_L{folds}_L{path_depth}`
 and their loops, the counts runtime (`n_iters_g`, `odd_g`), the level's queries up to `n_last`'s exponent, each opened."""
 from sigseed import cell, num, ex, run, prun, lt, sig
 import fnrules
@@ -48,7 +48,7 @@ def _loop(base, folds, path_depth):
 
 
 CONTRACTS = {}
-for _k, (_b, _f, _, _d) in fnrules.shapes('opening_queries').items():
+for _k, (_b, _f, _d) in fnrules.shapes('opening_queries').items():
     CONTRACTS[_k] = _main(_b, _f, _d)
     CONTRACTS[_k + '_loop0'] = _loop(_b, _f, _d)
 
@@ -245,7 +245,7 @@ def fact(EM, base):
 
 
 _DEPTHS = {}
-for _k, (_b, _f, _, _d) in fnrules.shapes('opening_queries').items():
+for _k, (_b, _f, _d) in fnrules.shapes('opening_queries').items():
     _DEPTHS[_k] = _DEPTHS[_k + '_loop0'] = _d
 SEM_XPRE = {_k + '_loop0': (lambda _k=_k: xpre(_k + '_loop0')) for _k in fnrules.shapes('opening_queries')}
 # its loads through its own runs' addresses, of cells its frame has written, are stores (`infer.FA_STORES`)

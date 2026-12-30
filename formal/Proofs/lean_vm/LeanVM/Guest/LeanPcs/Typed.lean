@@ -25,15 +25,14 @@ namespace LeanPcs
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile
-open LeanVM.Guest.B1 (LeafShaped leafShaped_iff)
 
 /-- The state of a typed run: the sponge, the scalars and the openings left, and the roots read so
-far, each with its tree's height, leaf width and row width. -/
+far, each with its tree's height and leaf width. -/
 structure TypedState where
   sponge : Sponge
   stream : List E
   openings : List (List Opening)
-  roots : List (Digest320 × ℕ × ℕ × ℕ)
+  roots : List (Digest320 × ℕ × ℕ)
 
 section Run
 
@@ -55,12 +54,11 @@ def openAllWithHash (root : Digest320) (height width : ℕ) :
 def climbRootWithHash (o : Opening) : m Digest320 := do
   climbWithHash H (← H (o.leaf.flatMap K.toBytes)) o.leafIndex o.path
 
-/-- Open one phase of a commitment of the given shape at `positions`: reject unless every leaf is
-`width - row` zeros then `row` words and every path `height` siblings, then unless the phase's
-positions are `positions`, in order, then unless every path climbs to `root`. The leaves. -/
-def openPhaseWithHash (root : Digest320) (height width row : ℕ) (positions : List ℕ)
+/-- Open one phase of a commitment of the given shape at `positions`: reject unless every leaf has
+`width` words and every path `height` siblings, then unless the phase's positions are `positions`, in order, then unless every path climbs to `root`. The leaves. -/
+def openPhaseWithHash (root : Digest320) (height width : ℕ) (positions : List ℕ)
     (phase : List Opening) : m (Option (List (List K))) :=
-  if (∀ opening ∈ phase, LeafShaped width row opening.leaf ∧ opening.path.length = height) ∧
+  if (∀ opening ∈ phase, opening.leaf.length = width ∧ opening.path.length = height) ∧
       phase.map Opening.leafIndex = positions then do
     if ← phase.allM fun o ↦ return (← climbRootWithHash H o).toList = root.toList then
       pure (some (phase.map Opening.leaf))
@@ -86,18 +84,18 @@ def runTyped {α : Type} : VerifierProgram α → TypedState → m (Option (α �
       let (pow, sp) ← absorbNonce F s.sponge n
       if powOk bits pow then runTyped k { s with sponge := sp, stream := xs } else pure none
     | _, _ => pure none
-  | .commit height width row k, s => match s.stream, s.sponge.ground with
+  | .commit height width k, s => match s.stream, s.sponge.ground with
     | x0 :: x1 :: xs, none =>
       if x1.c2 = 0 then do
         let sp ← absorb F s.sponge x0 dsObserve
         let sp ← absorb F sp x1 dsObserve
-        let roots := s.roots ++ [(rootOfScalars (x0, x1), height, width, row)]
+        let roots := s.roots ++ [(rootOfScalars (x0, x1), height, width)]
         runTyped k { s with sponge := sp, stream := xs, roots := roots }
       else pure none
     | _, _ => pure none
   | .query i ps k, s => match s.roots[i]?, s.openings with
-    | some (root, height, width, row), phase :: rest => do
-      match ← openPhaseWithHash H root height width row ps phase with
+    | some (root, height, width), phase :: rest => do
+      match ← openPhaseWithHash H root height width ps phase with
       | some rows => runTyped (k rows) { s with openings := rest }
       | none => pure none
     | _, _ => pure none
@@ -138,19 +136,19 @@ private theorem allM_openAll [LawfulMonad m] {root : Digest320} {height width : 
       cases r <;> rfl
 
 /-- **The phase's check one opening at a time**: `openPhaseWithHash` is `openAllWithHash` on a
-phase of the shape at the positions, at the leaves' whole width, its leaves kept. -/
-theorem openPhaseWithHash_eq_openAll [LawfulMonad m] (root : Digest320) (height width row : ℕ)
+phase of the shape at the positions, its leaves kept. -/
+theorem openPhaseWithHash_eq_openAll [LawfulMonad m] (root : Digest320) (height width : ℕ)
     (ps : List ℕ) (phase : List Opening) :
-    openPhaseWithHash H root height width row ps phase =
-      if (∀ opening ∈ phase, LeafShaped width row opening.leaf ∧ opening.path.length = height) ∧
+    openPhaseWithHash H root height width ps phase =
+      if (∀ opening ∈ phase, opening.leaf.length = width ∧ opening.path.length = height) ∧
           phase.map Opening.leafIndex = ps then
-        Option.map Prod.fst <$> openAllWithHash H root height (width - row + row) ps phase
+        Option.map Prod.fst <$> openAllWithHash H root height width ps phase
       else pure none := by
   unfold openPhaseWithHash
   split_ifs with hc
   · obtain ⟨hshape, rfl⟩ := hc
     exact allM_openAll H _ phase fun o ho ↦
-      openOneWithHash_eq_climbRoot H ⟨(hshape o ho).1.1, (hshape o ho).2⟩
+      openOneWithHash_eq_climbRoot H (hshape o ho)
   · rfl
 
 end Run
@@ -182,7 +180,7 @@ theorem runTyped_bind {α β : Type} (p : VerifierProgram α) (f : α → Verifi
       · exact ih _
       · rfl
     · rfl
-  | commit h w r k ih =>
+  | commit h w k ih =>
     simp only [VerifierProgram.bind, runTyped]
     split
     · split
@@ -203,12 +201,12 @@ is opened, and the continuation runs on the rest. -/
 theorem runTyped_query_eq_some_iff {α : Type} (i : ℕ) (ps : List ℕ)
     (k : List (List K) → VerifierProgram α) (s : TypedState) (r : α × TypedState) :
     runTyped (m := Id) H F (.query i ps k) s = some r ↔
-      ∃ root height width row phase rest rows, s.roots[i]? = some (root, height, width, row) ∧
+      ∃ root height width phase rest rows, s.roots[i]? = some (root, height, width) ∧
         s.openings = phase :: rest ∧
-        openPhaseWithHash (m := Id) H root height width row ps phase = some rows ∧
+        openPhaseWithHash (m := Id) H root height width ps phase = some rows ∧
         runTyped (m := Id) H F (k rows) { s with openings := rest } = some r := by
   simp only [runTyped]
-  rcases hr : s.roots[i]? with _ | ⟨root, height, width, row⟩ <;>
+  rcases hr : s.roots[i]? with _ | ⟨root, height, width⟩ <;>
     rcases ho : s.openings with _ | ⟨phase, rest⟩
   · simp [pure]
   · simp [pure]
@@ -217,11 +215,11 @@ theorem runTyped_query_eq_some_iff {α : Type} (i : ℕ) (ps : List ℕ)
     · intro h
       simp only [bind] at h
       split at h
-      · next rows hp => exact ⟨root, height, width, row, phase, rest, rows, rfl, rfl, hp, h⟩
+      · next rows hp => exact ⟨root, height, width, phase, rest, rows, rfl, rfl, hp, h⟩
       · simp [pure] at h
-    · rintro ⟨root', height', width', row', phase', rest', rows, h1, h2, hp, h⟩
+    · rintro ⟨root', height', width', phase', rest', rows, h1, h2, hp, h⟩
       simp only [Option.some.injEq, Prod.mk.injEq, List.cons.injEq] at h1 h2
-      obtain ⟨rfl, rfl, rfl, rfl⟩ := h1
+      obtain ⟨rfl, rfl, rfl⟩ := h1
       obtain ⟨rfl, rfl⟩ := h2
       simp only [bind]
       rw [hp]
@@ -290,31 +288,30 @@ theorem openAll_openOne {root : Digest320} {height width : ℕ} :
 
 /-- **A phase `openAllWithHash` opens entirely, of the shape and at the queries' positions, is
 opened by `openPhaseWithHash`**, with the same leaves. -/
-theorem openPhase_of_openAll {root : Digest320} {height width row : ℕ} {ps : List ℕ}
+theorem openPhase_of_openAll {root : Digest320} {height width : ℕ} {ps : List ℕ}
     {phase : List Opening} {rows : List (List K)} {rest : List Opening}
-    (hshape : ∀ o ∈ phase, LeafShaped width row o.leaf ∧ o.path.length = height)
+    (hshape : ∀ o ∈ phase, o.leaf.length = width ∧ o.path.length = height)
     (hidx : phase.map Opening.leafIndex = ps)
-    (h : Id.run (openAllWithHash (m := Id) H root height (width - row + row) ps phase) =
+    (h : Id.run (openAllWithHash (m := Id) H root height width ps phase) =
       some (rows, rest)) :
-    Id.run (openPhaseWithHash (m := Id) H root height width row ps phase) = some rows := by
+    Id.run (openPhaseWithHash (m := Id) H root height width ps phase) = some rows := by
   rw [openPhaseWithHash_eq_openAll, ite_eq_left ⟨hshape, hidx⟩, Id.run_map, h]
   rfl
 
-/-- **A phase at the queries' positions whose every opening leads with the commitment's zeros and
-`openOneWithHash` accepts at its query** gives its leaves. -/
-theorem openPhase_eq_leaves {root : Digest320} {height width row : ℕ} {ps : List ℕ}
+/-- **A phase at the queries' positions whose every opening `openOneWithHash` accepts at its
+query** gives its leaves. -/
+theorem openPhase_eq_leaves {root : Digest320} {height width : ℕ} {ps : List ℕ}
     {phase : List Opening} (hl : phase.length = ps.length)
-    (hz : ∀ o ∈ phase, o.leaf.take (width - row) = List.replicate (width - row) 0)
     (hok : ∀ k (hk : k < ps.length) (ho : k < phase.length),
-      Id.run (openOneWithHash (m := Id) H root height (width - row + row) ps[k] phase[k]) = true)
+      Id.run (openOneWithHash (m := Id) H root height width ps[k] phase[k]) = true)
     (hidx : phase.map Opening.leafIndex = ps) :
-    Id.run (openPhaseWithHash (m := Id) H root height width row ps phase) =
+    Id.run (openPhaseWithHash (m := Id) H root height width ps phase) =
       some (phase.map (·.leaf)) := by
   have hall : ∀ (qs : List ℕ) (os : List Opening), os.length = qs.length →
       (∀ k (hk : k < qs.length) (ho : k < os.length),
-        Id.run (openOneWithHash (m := Id) H root height (width - row + row) qs[k] os[k]) =
+        Id.run (openOneWithHash (m := Id) H root height width qs[k] os[k]) =
           true) →
-      Id.run (openAllWithHash (m := Id) H root height (width - row + row) qs os) =
+      Id.run (openAllWithHash (m := Id) H root height width qs os) =
         some (os.map (·.leaf), []) := by
     intro qs
     induction qs with
@@ -332,24 +329,23 @@ theorem openPhase_eq_leaves {root : Digest320} {height width row : ℕ} {ps : Li
           List.map_cons]
   refine openPhase_of_openAll H (fun o ho ↦ ?_) hidx (hall ps phase hl hok)
   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem ho
-  have hs := openOne_shape H (hok k (by omega) hk)
-  exact ⟨⟨hs.1, hz _ ho⟩, hs.2⟩
+  exact openOne_shape H (hok k (by omega) hk)
 
 /-- **What an accepted phase is**: of the shape, at the queries' positions, opened by
 `openAllWithHash` with nothing left. -/
-theorem openPhase_some {root : Digest320} {height width row : ℕ} {ps : List ℕ}
+theorem openPhase_some {root : Digest320} {height width : ℕ} {ps : List ℕ}
     {phase : List Opening} {rows : List (List K)}
-    (h : Id.run (openPhaseWithHash (m := Id) H root height width row ps phase) = some rows) :
-    (∀ o ∈ phase, LeafShaped width row o.leaf ∧ o.path.length = height) ∧
+    (h : Id.run (openPhaseWithHash (m := Id) H root height width ps phase) = some rows) :
+    (∀ o ∈ phase, o.leaf.length = width ∧ o.path.length = height) ∧
       phase.map Opening.leafIndex = ps ∧
-      Id.run (openAllWithHash (m := Id) H root height (width - row + row) ps phase) =
+      Id.run (openAllWithHash (m := Id) H root height width ps phase) =
         some (rows, []) := by
   rw [openPhaseWithHash_eq_openAll] at h
   split_ifs at h with hc
   · obtain ⟨hshape, hidx⟩ := hc
     refine ⟨hshape, hidx, ?_⟩
     have hlen : phase.length = ps.length := by rw [← hidx, List.length_map]
-    rcases hr : Id.run (openAllWithHash (m := Id) H root height (width - row + row) ps phase) with
+    rcases hr : Id.run (openAllWithHash (m := Id) H root height width ps phase) with
       _ | ⟨rows', rest⟩
     · rw [Id.run_map, hr] at h
       simp at h

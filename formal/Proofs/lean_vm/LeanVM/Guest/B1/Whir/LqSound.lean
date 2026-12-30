@@ -26,7 +26,7 @@ import Mathlib.Tactic.NormNum
   challenges, from offset `2^(t+1) - 2` (`EqRow`); so its last row, `eqs·g^(2^folds - 2)`, is the
   table `EqwAt` names (`eqw_of_row`).
 * `lq_unfold`: under a call relation `C` unfolding at the frame map `V`, a call of a specialization
-  whose body is `lqBody q base folds leaf d cd mu fin` on `[lam, alphas, hs, queries, zeros, tabs]`, its
+  whose body is `lqBody q base folds d cd mu fin` on `[lam, alphas, hs, queries, zeros, tabs]`, its
   valuation `σ = V name args rets`: what the rows fold by at `lqEqw` (`FoldTabAt`, for the challenges at `alphas`);
   the cap and its flags checked to the root (`verify_merkle_cap__L{cd}`); the `opening_queries` call on
   `[cap·g^(2^(cd+1)), flags·g^(2^cd), eqw, queries, tabs, g^iters, g^odd, g^(q - 1), zeros]`, `iters`
@@ -176,8 +176,8 @@ theorem eqLevels_flat : ∀ (f t k : ℕ), (eqLevels t f k).all Stmt.flat = true
   | 0, _, _ => rfl
   | f + 1, t, k => by rw [eqLevels, List.all_append, eqLevel_flat, eqLevels_flat]; rfl
 
-theorem lqBodyR_flat (q base folds leaf d cd mu fin : ℕ) :
-    (lqBodyR q base folds leaf d cd mu fin).1.all Stmt.flat = true := by
+theorem lqBodyR_flat (q base folds d cd mu fin : ℕ) :
+    (lqBodyR q base folds d cd mu fin).1.all Stmt.flat = true := by
   have he : (lqTabT base folds).all Stmt.flat = true := by
     unfold lqTabT
     split
@@ -190,13 +190,13 @@ theorem lqBodyR_flat (q base folds leaf d cd mu fin : ℕ) :
 
 /-- **The words `level_queries` hands `opening_queries`**: where its body holds at `σ`, the count of iterations, the
 odd count and the last query's word, constants of the body. -/
-theorem lq_consts {C : CallRel} {rd : Reader} {σ : Val} {q base folds leaf d cd mu fin : ℕ}
+theorem lq_consts {C : CallRel} {rd : Reader} {σ : Val} {q base folds d cd mu fin : ℕ}
     {rets : List E} (hq : q < u128Bound)
-    (hb : Stmt.HoldsList C rd σ (lqBody q base folds leaf d cd mu fin) False (· = rets)) :
+    (hb : Stmt.HoldsList C rd σ (lqBody q base folds d cd mu fin) False (· = rets)) :
     σ (.n (lqItersG q base folds cd)) = gen ^ lqIters q base ∧
       σ (.n (lqOddG q base folds cd)) = gen ^ lqOdd q base ∧
       σ (.n (lqLast q base folds cd)) = gen ^ (q - 1) := by
-  rw [lqBody, holdsList_flat_ret _ (lqBodyR_flat _ _ _ _ _ _ _ _)] at hb
+  rw [lqBody, holdsList_flat_ret _ (lqBodyR_flat _ _ _ _ _ _ _)] at hb
   have hc : ∀ k e, osCst k e ∈ (lqHead q base folds cd (lqTabEnd base folds)).1 → σ (.n k) = e :=
     fun k e he ↦ by
       have h := hb.1 _ (by simp only [lqBodyR, List.mem_append]; exact .inr (.inl he))
@@ -212,8 +212,8 @@ theorem lq_consts {C : CallRel} {rd : Reader} {σ : Val} {q base folds leaf d cd
 
 /-- **`level_queries`, unfolded at `V`.** -/
 theorem lq_unfold {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V) {name : FnId}
-    {q base folds leaf d cd mu fin : ℕ}
-    (hf : FnIsP P name (osParams 6) (lqBody q base folds leaf d cd mu fin))
+    {q base folds d cd mu fin : ℕ}
+    (hf : FnIsP P name (osParams 6) (lqBody q base folds d cd mu fin))
     (hq1 : q < u128Bound) (hc1 : 2 ^ (cd + 1) < u128Bound) (hfo : 1 ≤ folds) (hfo' : folds < 7)
     (hb6 : base = 1 → folds = 6)
     (hq : digitsVal (osPowDigits q) 1 = q)
@@ -229,7 +229,7 @@ theorem lq_unfold {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V) {name :
       σ (.n (lqItersG q base folds cd)) = gen ^ lqIters q base ∧
       σ (.n (lqOddG q base folds cd)) = gen ^ lqOdd q base ∧
       σ (.n (lqLast q base folds cd)) = gen ^ (q - 1) ∧
-      C (oqName base folds leaf (d - cd))
+      C (oqName base folds (d - cd))
         [σ (.n (lqCapL q base folds cd)), σ (.n (lqFlagsL q base folds cd)),
           σ (.n (lqEqw q base folds cd)), args.getD 3 0, args.getD 5 0,
           σ (.n (lqItersG q base folds cd)), σ (.n (lqOddG q base folds cd)),
@@ -252,7 +252,7 @@ theorem lq_unfold {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V) {name :
   have hq' : q - 1 < u128Bound := lt_of_le_of_lt (Nat.sub_le _ _) hq1
   have hc2 : 2 ^ cd < u128Bound :=
     lt_of_le_of_lt (Nat.pow_le_pow_right (by norm_num) (Nat.le_succ cd)) hc1
-  rw [hb, lqBody, holdsList_flat_ret _ (lqBodyR_flat _ _ _ _ _ _ _ _)] at hh
+  rw [hb, lqBody, holdsList_flat_ret _ (lqBodyR_flat _ _ _ _ _ _ _)] at hh
   obtain ⟨hok, hret⟩ := hh
   simp only [lqBodyR, allOk_append] at hok
   obtain ⟨hT, hH, hcalls, hfin, hcp, hpw, hk⟩ := hok
