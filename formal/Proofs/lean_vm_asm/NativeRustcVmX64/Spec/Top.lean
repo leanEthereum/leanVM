@@ -60,9 +60,9 @@ def seedStack : Nat := 16 + 200 + 8 + keccakFStack
 stacks, and the 32 or 16 outgoing bytes reserved for `verify_stacked_opening` or `evaluate`. -/
 def verifyExecutionStack : Nat := 17664
 
-/-- The retained verifier stack budget: its six pushes and 1048-byte frame, the return address,
+/-- The retained verifier stack budget: its six pushes and 1000-byte frame, the return address,
 and the larger callee budget. -/
-def verifyStack : Nat := 48 + 1048 + 8 + max seedStack verifyExecutionStack
+def verifyStack : Nat := 48 + 1000 + 8 + max seedStack verifyExecutionStack
 
 /-- The stack `leanvm_verify` uses: its push, its 32-byte frame (the public input at RSP), then
 `verify`'s return address and stack. -/

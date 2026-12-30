@@ -15,7 +15,7 @@ open Native.Keccak.Proof
 
 @[expose] public section
 
-abbrev width (r : RowsW) := r.zeros + r.row
+abbrev width (r : RowsW) := r.width
 
 def word (r : RowsW) (k i : Nat) : UInt64 := if i < width r then r.leafWord k i else 0
 
@@ -31,13 +31,13 @@ public section
 variable {m : MachineData}
 
 theorem frameWF (h : StackOk m keccak256WordsLeafStack) {d : MachineData} (hb : Body m d) :
-    (frameEnv m d 352 []).WF :=
+    (frameEnv m d 336 []).WF :=
   Env.wf_of ⟨⟨frame_map h hb.frame.kept, frame_nw h⟩, trivial⟩ (List.pairwise_singleton _ _)
 
 theorem frameMatch [Labels] (h : StackOk m keccak256WordsLeafStack) {d : MachineData} (hb : Body m d) :
-    Match (frameEnv m d 352 []) frameS d :=
+    Match (frameEnv m d 336 []) frameS d :=
   match_ofMachine ⟨rfl, fun _ ↦ frame_al h, trivial⟩
-    (hb.frame.sp.trans (eval_ptr00 (F := 352) _ rfl).symm) trivial trivial trivial trivial
+    (hb.frame.sp.trans (eval_ptr00 (F := 336) _ rfl).symm) trivial trivial trivial trivial
 
 private theorem indexMask : ∀ n < 65,
     let x := BitVec.ofNat 64 (8 * n)
@@ -129,15 +129,15 @@ variable [Host] {c : Nat} {a : NativeRustcVm.Region} {q : BitVec 64} {rows : Row
 theorem padFinish (hp : Placed code c) (h : Keccak256WordsLeafPre a q rows m)
     (hkf : Spec (Labels.label NativeRustcVmArm.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (c + b154Offset)) (hb : Body m st.data)
-    (h20 : st.data.regs.X20.toBitVec = out m) (h29 : st.data.regs.X29.toBitVec = BitVec.ofNat 64 (8 * width rows))
+    (h19 : st.data.regs.X19.toBitVec = out m) (h20 : st.data.regs.X20.toBitVec = BitVec.ofNat 64 (8 * width rows))
     (hL : LanesAt st.data.dmem m (beforePad rows m.regs.X4.toNat)) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf m ∧ Keccak256WordsLeafPost rows m s.data) st := by
   let j := width rows % 17
   let f := beforePad rows m.regs.X4.toNat
   have hj : j < 17 := Nat.mod_lt _ (by decide)
   have hW : width rows ≤ 64 := h.2.2.1.width_le
-  have hfnw : (fb m).toNat + 352 ≤ 2 ^ 64 := frame_nw h.1
-  have hLb : (lb m).toNat = (fb m).toNat + 56 := toNat_off (by omega)
+  have hfnw : (fb m).toNat + 336 ≤ 2 ^ 64 := frame_nw h.1
+  have hLb : (lb m).toNat = (fb m).toNat + 40 := toNat_off (by omega)
   have hLn : (lb m).toNat + 200 ≤ 2 ^ 64 := by omega
   have hFn := frameWF h.1 hb
   have hm := frameMatch h.1 hb
@@ -147,7 +147,7 @@ theorem padFinish (hp : Placed code c) (h : Keccak256WordsLeafPre a q rows m)
   obtain ⟨hin01, hin2⟩ := List.IsInfixAt.append hin
   obtain ⟨hin0, hin1⟩ := List.IsInfixAt.append hin01
   refine exec_at hin0 exit_padInit hFn hpc hm fun st1 hm1 hp1 ↦ ?_
-  obtain ⟨hok, hmem, h0, h8, h9, h11, h20s⟩ := ok_padInit
+  obtain ⟨hok, hmem, h0, h8, h9, h11, h19s⟩ := ok_padInit
   have hb1 := hb.frameStep h.1 hFn hm1 hok (fun w hw ↦ by rw [hmem] at hw; cases hw)
   have hd1 := hm1.dmem_eq hFn hmem
   have hov := indexMask (width rows) (by omega)
@@ -157,20 +157,20 @@ theorem padFinish (hp : Placed code c) (h : Keccak256WordsLeafPre a q rows m)
     have he : st1.data.regs.X8.toBitVec = _ := hm1.regs .X8 _ h8
     rw [he]
     simp only [padOffset, padRem, Sym.eval, Env.ofMachine_regs,
-      show (st.data.regs.getXReg .X29).toBitVec = _ from h29]
+      show (st.data.regs.getXReg .X20).toBitVec = _ from h20]
     exact hov.1
   have hx9 : st1.data.regs.X9.toBitVec = 1#64 := by
     have he : st1.data.regs.X9.toBitVec = _ := hm1.regs .X9 _ h9
     rw [he]
     simp only [padMask, padRem, Sym.eval, Env.ofMachine_regs,
-      show (st.data.regs.getXReg .X29).toBitVec = _ from h29]
+      show (st.data.regs.getXReg .X20).toBitVec = _ from h20]
     exact hov.2
-  have houtR : st1.data.regs.X20.toBitVec = out m := (hm1.regs .X20 _ h20s).trans h20
+  have houtR : st1.data.regs.X19.toBitVec = out m := (hm1.regs .X19 _ h19s).trans h19
   let l := off (lb m) (8 * j)
   have hlN : l.toNat = (lb m).toNat + 8 * j := toNat_off (by omega)
   let e1 := Env.ofMachine st1.data [(l, 8)]
   have hf1 : e1.WF := Env.wf_of ⟨⟨by
-    rw [show l = off (fb m) (56 + 8 * j) from off_off _ _ _]
+    rw [show l = off (fb m) (40 + 8 * j) from off_off _ _ _]
     exact mapped_off (frame_map h.1 hb1.frame.kept) (by omega), by
       show l.toNat + 8 ≤ 2 ^ 64
       omega⟩, trivial⟩
@@ -183,11 +183,11 @@ theorem padFinish (hp : Placed code c) (h : Keccak256WordsLeafPre a q rows m)
     match_ofMachine ⟨rfl, nofun, trivial⟩ rfl trivial trivial trivial ⟨hAddr, trivial⟩
   simp only [PcOk] at hp1
   refine exec_at hin1 exit_padOne hf1 hp1 hm1a fun st2 hm2 hp2 ↦ ?_
-  obtain ⟨hk1, hw1, hW1, h01, h201⟩ := ok_padOne
+  obtain ⟨hk1, hw1, hW1, h01, h191⟩ := ok_padOne
   have hsv := Match.saved hm1a hm2 hf1 rfl hk1
   have hs1 := sameOutside_region hf1 hm2 (r := 0) rfl fun w hw ↦
     ⟨(hW1 w hw).1, Nat.zero_le _, (hW1 w hw).2⟩
-  have hlFrame : l = off (fb m) (56 + 8 * j) := off_off _ _ _
+  have hlFrame : l = off (fb m) (40 + 8 * j) := off_off _ _ _
   have hb2 : Body m st2.data :=
     ⟨hb1.frame.call_slots hsv hs1 (by
       rw [hlFrame]
@@ -212,37 +212,37 @@ theorem padFinish (hp : Placed code c) (h : Keccak256WordsLeafPre a q rows m)
   have hL2 : LanesAt st2.data.dmem m g :=
     LanesAt.set (by rw [hd1]; exact hL) (by omega) hs1 hv1
   have h02 : st2.data.regs.X0.toBitVec = lb m := (hm2.regs .X0 _ h01).trans hout1
-  have h202 : st2.data.regs.X20.toBitVec = out m := (hm2.regs .X20 _ h201).trans houtR
+  have h192 : st2.data.regs.X19.toBitVec = out m := (hm2.regs .X19 _ h191).trans houtR
   have hf2 := frameWF h.1 hb2
   have hm2a := frameMatch h.1 hb2
   simp only [PcOk] at hp2
   have hp2' : st2.pc = Host.addrOf (c + b154Offset + (padInit ++ padOne).length) := by
     simpa only [List.length_append, Nat.add_assoc] using hp2
   refine exec_at hin2 exit_padCall hf2 hp2' hm2a fun st3 hm3 hp3 ↦ ?_
-  obtain ⟨hok2, hw2, hW2, h03, h203⟩ := ok_padCall
+  obtain ⟨hok2, hw2, hW2, h03, h193⟩ := ok_padCall
   have hb3 := hb2.frameStep h.1 hf2 hm3 hok2 fun w hw ↦ ⟨(hW2 w hw).1, by have := (hW2 w hw).2.2; omega⟩
-  have hR : off (fb m) 184 = off (lb m) (8 * 16) := by rw [off_off]
+  have hR : off (fb m) 168 = off (lb m) (8 * 16) := by rw [off_off]
   have hs2 := sameOutside_touch hf2 hm3 (r := 0)
-    (show (frameEnv m st2.data 352 []).regions[0]? = some (fb m, 352) from rfl) (by decide) hW2
+    (show (frameEnv m st2.data 336 []).regions[0]? = some (fb m, 336) from rfl) (by decide) hW2
   have hkeep : NativeRustcVm.SameOutside st2.data.dmem st3.data.dmem
       (NativeRustcVm.InRange (off (lb m) (8 * 16)) 8) := by
     intro p hp'
     apply hs2 p
     rintro (⟨o, ho, ⟨hlo, hhi⟩, rfl⟩ | he)
     · apply hp'
-      rw [← hR, inRange_off_iff (by omega) (by decide : 184 + 8 ≤ 2 ^ 64)]
+      rw [← hR, inRange_off_iff (by omega) (by decide : 168 + 8 ≤ 2 ^ 64)]
       omega
     · exact he
   have hw3 : NativeRustcVm.WordAt st3.data.dmem (off (lb m) (8 * 16)) (g 16 ^^^ 0x8000000000000000) := by
-    have he : (Sym.load 0 184 8).eval (frameEnv m st2.data 352 []) = (g 16).toBitVec :=
-      load_ofMachine (o := 184) rfl (hR ▸ hL2 16 (by decide))
-    have hv : highValue.eval (frameEnv m st2.data 352 []) = BinOp.apply .eor .W64
+    have he : (Sym.load 0 168 8).eval (frameEnv m st2.data 336 []) = (g 16).toBitVec :=
+      load_ofMachine (o := 168) rfl (hR ▸ hL2 16 (by decide))
+    have hv : highValue.eval (frameEnv m st2.data 336 []) = BinOp.apply .eor .W64
         (g 16).toBitVec (0x8000000000000000 : UInt64).toBitVec := by
-      change BinOp.apply .eor .W64 ((Sym.load 0 184 8).eval _) _ = _
+      change BinOp.apply .eor .W64 ((Sym.load 0 168 8).eval _) _ = _
       rw [he]
       rfl
-    have hw := wordAt_write hm3 (r := 0) (o := 184)
-      (show (frameEnv m st2.data 352 []).regions[0]? = some (fb m, 352) from rfl) (by decide) hw2
+    have hw := wordAt_write hm3 (r := 0) (o := 168)
+      (show (frameEnv m st2.data 336 []).regions[0]? = some (fb m, 336) from rfl) (by decide) hw2
     rw [hv, word_bitvec, hR] at hw
     exact hw
   have hL3 := LanesAt.set hL2 (show 16 < 25 by decide) hkeep hw3
@@ -251,14 +251,14 @@ theorem padFinish (hp : Placed code c) (h : Keccak256WordsLeafPre a q rows m)
   have hp4' : st4.pc = Host.addrOf (c + b155Offset) := by
     rw [hp4]
     congr 1
-  have hr20 : st4.data.regs.X20.toBitVec = out m :=
-    (congrArg UInt64.toBitVec (hs4.1 .X20 rfl)).trans ((hm3.regs .X20 _ h203).trans h202)
+  have hr19 : st4.data.regs.X19.toBitVec = out m :=
+    (congrArg UInt64.toBitVec (hs4.1 .X19 rfl)).trans ((hm3.regs .X19 _ h193).trans h192)
   have hL4' : LanesAt st4.data.dmem m
       (Keccak.lane (finalState (word rows m.regs.X4.toNat) (8 * width rows))) := by
     change LanesAt st4.data.dmem m (Keccak.lane
       (keccakF1600 (Vector.ofFn fun i : Fin 25 ↦ if i.val = 16 then g 16 ^^^ 0x8000000000000000 else g i))) at hL4
     exact paddedState rows m.regs.X4.toNat ▸ hL4
-  refine finish hp h hp4' hb4 hr20 hL4' ?_
+  refine finish hp h hp4' hb4 hr19 hL4' ?_
   rw [hashWords_leafAt, keccak256Words_toList]
   rfl
 

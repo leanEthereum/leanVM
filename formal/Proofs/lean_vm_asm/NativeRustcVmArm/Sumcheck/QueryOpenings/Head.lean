@@ -20,8 +20,8 @@ variable [Host] {a : Region} {s : TState} {Q : Array UInt64} {m0 d0 d : MachineD
 
 omit [Host] in
 private theorem rowsStart (h : EntryAt a s Q m0 root d0) : RowsStart m0 root d0 :=
-  ⟨congrArg UInt64.toBitVec h.x19, h.x21, h.x23, h.x24, h.x25, h.x27,
-    congrArg UInt64.toBitVec h.x28, congrArg UInt64.toBitVec h.x29, h.digest⟩
+  ⟨congrArg UInt64.toBitVec h.x19, congrArg UInt64.toBitVec h.x20, congrArg UInt64.toBitVec h.x21,
+    h.x23, h.x26, h.x27, h.x28, h.x29, h.digest⟩
 
 private theorem sortFootprints (hpre : QueryOpeningsPre a s Q m0)
     (he : EntryAt a s Q m0 root d0) (hs : SortInv Q m0 d0 Q.size d) :
@@ -63,34 +63,26 @@ private theorem sortFootprints (hpre : QueryOpeningsPre a s Q m0)
     · exact not_inRange_of_apart hm.2.2.1 hm.2.1 ht (hRange _ h)
     · exact not_inRange_of_apart hm.2.2.2.1 hm.2.1 ha (hRange _ h)
   · have h19 : d.regs.X19 = d0.regs.X19 := hs.keep .X19 (by simp)
+    have h20 : d.regs.X20 = d0.regs.X20 := hs.keep .X20 (by simp)
     have h21 : d.regs.X21 = d0.regs.X21 := hs.keep .X21 (by simp)
     have h23 : d.regs.X23 = d0.regs.X23 := hs.keep .X23 (by simp)
-    have h24 : d.regs.X24 = d0.regs.X24 := hs.keep .X24 (by simp)
-    have h25 : d.regs.X25 = d0.regs.X25 := hs.keep .X25 (by simp)
+    have h26 : d.regs.X26 = d0.regs.X26 := hs.keep .X26 (by simp)
     have h27 : d.regs.X27 = d0.regs.X27 := hs.keep .X27 (by simp)
     have h28 : d.regs.X28 = d0.regs.X28 := hs.keep .X28 (by simp)
     have h29 : d.regs.X29 = d0.regs.X29 := hs.keep .X29 (by simp)
     have hd := rowsStart he
-    refine ⟨h19 ▸ hd.x19, h21 ▸ hd.x21, h23 ▸ hd.x23, h24 ▸ hd.x24, h25 ▸ hd.x25,
-      h27 ▸ hd.x27, h28 ▸ hd.x28, h29 ▸ hd.x29, ?_⟩
-    apply NativeRustcVm.BytesAt.of_sameOutside hd.digest hs.same
-    intro i hi hp
-    apply hsepF _ hp
-    change i < ([root.digest[3], root.digest[2], root.digest[1]].flatMap NativeRustcVm.wordBytes).length at hi
-    rw [NativeRustcVm.length_wordsBytes] at hi
-    change i < 24 at hi
-    rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
-    exact inRange_off_self (by change 8 + i < 208; omega) (by omega)
+    exact ⟨h19 ▸ hd.x19, h20 ▸ hd.x20, h21 ▸ hd.x21, h23 ▸ hd.x23, h26 ▸ hd.x26, h27 ▸ hd.x27,
+      h28 ▸ hd.x28, h29 ▸ hd.x29, keepWord 32 _ (by decide) hd.digest⟩
 
 /-- The opening either rejects or reaches a row descriptor and the post-read transcript. -/
 theorem head_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     (hins : ∀ ps, Spec (Labels.label NativeRustcVmArm.Vm.TranscriptInsD.entryLabel) (InsDPre ps) (InsDPost ps))
-    (reject : ∀ st, st.pc = Host.addrOf (k + b25Offset) → BodyAt m0 st.data →
-      st.data.regs.X0.toBitVec = result m0 → (queryOpenings m0.regs.X2.toNat Q).run s = none →
+    (reject : ∀ st, st.pc = Host.addrOf (k + b23Offset) → BodyAt m0 st.data →
+      st.data.regs.X19.toBitVec = result m0 → (queryOpenings m0.regs.X2.toNat Q).run s = none →
       Eventually (step1 Host.exe) (Fin a s Q m0) st)
     (cont : ∀ root st sr rows, RowsReady a m0 root sr rows st.data →
-      (st.pc = Host.addrOf (k + b15Offset) ∧ rows.positions.size ≠ 0 ∨
-        st.pc = Host.addrOf (k + b18Offset) ∧ rows.positions.size = 0) →
+      (st.pc = Host.addrOf (k + b13Offset) ∧ rows.positions.size ≠ 0 ∨
+        st.pc = Host.addrOf (k + b16Offset) ∧ rows.positions.size = 0) →
       (queryOpenings m0.regs.X2.toNat Q).run s =
         (do let top ← climbLevels root.height (leavesOf rows)
             require (top.all (·.digest == root.digest)); pure rows).run sr →
@@ -104,19 +96,19 @@ theorem head_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     (NativeVm.Transcript.length_sortD _).trans (by simpa using hcap)
   rcases hpc with ⟨hc, hnonempty⟩ | ⟨hc, hempty⟩
   · have hx4 : st.data.regs.X4.toNat = Q.size := he.x4 ▸ hn.symm
-    refine Eventually.bind (sort_spec hp hpre hins hc he.body (congrArg UInt64.toBitVec he.x19)
+    refine Eventually.bind (sort_spec hp hpre hins hc he.body (congrArg UInt64.toBitVec he.x20)
       he.qs he.x3 hx4 hnonempty) fun u ⟨hu, hcu⟩ ↦ ?_
     have hpref : sortedPrefix Q Q.size = sortD Q.toList := by
       rw [sortedPrefix, List.take_of_length_le (by simp)]
     obtain ⟨hb, ht, hstart⟩ := sortFootprints hpre he hu
-    exact rows_spec hp hpre he.get he.row he.width (Or.inl ⟨hcu, hpref ▸ hu.x20⟩) hb ht
+    exact rows_spec hp hpre he.get he.width (Or.inl ⟨hcu, hpref ▸ hu.x22⟩) hb ht
       ⟨hps, hpref ▸ hu.words⟩ hstart reject (cont root)
   · have hnil : Q.toList = [] := List.length_eq_zero_iff.mp (by simpa using hempty)
     have hz : (sortD Q.toList).length = 0 := by rw [hnil]; rfl
     have hwords : WordsAt st.data.dmem (merkle m0) (sortD Q.toList) := by
       rw [hnil]
       simp [sortD, NativeRustcVm.WordsAt, NativeRustcVm.BytesAt]
-    exact rows_spec hp hpre he.get he.row he.width (Or.inr ⟨hc, hz⟩) he.body he.ts
+    exact rows_spec hp hpre he.get he.width (Or.inr ⟨hc, hz⟩) he.body he.ts
       ⟨hps, hwords⟩ (rowsStart he) reject (cont root)
 
 end

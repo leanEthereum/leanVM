@@ -19,7 +19,7 @@ abbrev queriesPtr (m : MachineData) (w : WhirStateW) := off (queryRegion m w) 8
 abbrev start (m : MachineData) := (stackArg m 0).toNat
 abbrev outputs (m : MachineData) (q : BitVec 64) : Prop :=
   InRange (workPtr m) whirBytes q ∨ InRange (trPtr m) tstateBytes q
-abbrev TailBody (m : MachineData) := WFr m 256 nextLevelStack slots (outputs m)
+abbrev TailBody (m : MachineData) := WFr m 240 nextLevelStack slots (outputs m)
 
 /-- The state and staging slots that survive the calls prior to committing the pending record. -/
 structure Staged (m : MachineData) (w : WhirStateW) (ood : Array EW) (qs : Array UInt64)
@@ -27,8 +27,8 @@ structure Staged (m : MachineData) (w : WhirStateW) (ood : Array EW) (qs : Array
   work : WhirAt d.dmem (workPtr m) w
   point : BufEWAt d.dmem (pointRegion m w) stackCap ood.toList
   queries : BufWordsAt d.dmem (queryRegion m w) queryCap qs.toList
-  oodValue : EWAt d.dmem (atF m 88) v
-  challenge : EWAt d.dmem (atF m 184) lam
+  oodValue : EWAt d.dmem (atF m 80) v
+  challenge : EWAt d.dmem (atF m 168) lam
 
 /-- Query authentication has returned successfully; the rows record is in the caller's scratch. -/
 structure Opened [Labels] (a : NativeRustcVm.Region) (m : MachineData) (w : WhirStateW)
@@ -51,7 +51,7 @@ structure Batched [Labels] (a : NativeRustcVm.Region) (m : MachineData) (w : Whi
   body : TailBody m d
   staged : Staged m w ood qs v lam d
   ts : TStateAt d.dmem (trPtr m) a s
-  batch : EWAt d.dmem (atF m 64) bt
+  batch : EWAt d.dmem (atF m 56) bt
   workReg : reg d .r14 = workPtr m
 
 end

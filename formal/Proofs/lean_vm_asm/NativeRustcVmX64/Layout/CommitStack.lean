@@ -14,8 +14,8 @@ public import Bridge.NativeRustcVmX64.Code.Vm.TStateReadCommitment.Names
 `b0` pushes R15, R14, RBX and calls `ladder` on the frame (`16` to `200`). Outside the window the
 ladder is `None`: `b1` branches to `b3`, which returns AL = `0` (`commitStack` rejects,
 `run_none`). Inside, `b2` checks the level count and `b4` reads level `0`'s fold (`6`) and rate
-(`r`), restores the registers and tail-calls `read_commitment` with the shape `(μ - 6 + r, 64)` and
-the lanes (`run_some`).
+(`r`), restores the registers and tail-calls `read_commitment` with the shape `(μ - 6 + r, lanes)`
+(`run_some`).
 -/
 
 namespace NativeRustcVmX64.Layout.CommitStack
@@ -34,7 +34,7 @@ theorem stack_eq : commitStackStack = 736 := rfl
 
 /-- `commitStack` in the window: the root at level `0`'s shape. -/
 theorem run_some {μ lanes r : Nat} (h : Whir.Admissible μ r) (s : TState) :
-    (commitStack μ lanes r).run s = (readCommitment (μ - 6 + r) 64 lanes).run s := by
+    (commitStack μ lanes r).run s = (readCommitment (μ - 6 + r) lanes).run s := by
   have hn := nOf_le μ
   obtain ⟨n, hn'⟩ : ∃ n, nOf μ = n + 1 := ⟨nOf μ - 1, by omega⟩
   simp only [commitStack, ladder_eq h, ladderW, hn', List.range_succ_eq_map, List.map_cons,
@@ -222,7 +222,7 @@ theorem commitStack_spec (hp : Placed code k)
     rw [hp.label NativeRustcVmX64.Vm.CommitStack.label_3_at] at hpc4
     refine exec_at (infix_of b4_in_code (by simp [b4]) hp) exit_b4 hwf1 nofun
       hpc4 hm4 fun st4 hm5 hpc5 => ?_
-    obtain ⟨hld, hko, hrsp4, hmem4, hrdi, hrsi, hrdx, hrcx⟩ := end_b4
+    obtain ⟨hld, hko, hrsp4, hmem4, hrdi, hrsi, hrdx⟩ := end_b4
     obtain ⟨hsv4, hsp4⟩ := tail_restored hf1 hwf1 hm5 hld hko hrsp4
     have hd4 : st4.data.dmem = st1.data.dmem := hm5.dmem_eq hwf1 hmem4
     simp only [PcOk] at hpc5
@@ -244,16 +244,12 @@ theorem commitStack_spec (hp : Placed code k)
     have hlr : (frameEnv m0 st1.data 224 [] (fun _ ↦ 0) 0).load 0 32 8 =
         BitVec.ofNat 64 (reg m0 .rcx).toNat := load_ofMachine (o := 32) rfl hwr
     have hy7 : reg st4.data .rdi = t := (hm5.regs .rdi _ hrdi).trans hY14
-    have hy1 : reg st4.data .rcx = reg m0 .rdx := (hm5.regs .rcx _ hrcx).trans hY3
+    have hy1 : reg st4.data .rdx = reg m0 .rdx := (hm5.regs .rdx _ hrdx).trans hY3
     have hy6 : (reg st4.data .rsi).toNat = (reg m0 .rsi).toNat - 6 + (reg m0 .rcx).toNat := by
       rw [show reg st4.data .rsi = _ from hm5.regs .rsi _ hrsi]
       simp only [heightSym, Sym.eval, SBool.eval, hlf, hlr, Env.ofMachine_regs]
       rw [show st1.data.regs.get64 .r15 = reg m0 .rsi from hY15]
       exact height_eq _ _ (by omega) (by omega)
-    have hy2 : (reg st4.data .rdx).toNat = 64 := by
-      rw [show reg st4.data .rdx = _ from hm5.regs .rdx _ hrdx]
-      simp only [Sym.eval, hlf]
-      decide
     -- `read_commitment`'s precondition, from the entry's RSP.
     have hsp4' : rspOf st4.data = stackBelow m0 0 := by
       rw [hsp4]; unfold stackBelow; simp
@@ -278,9 +274,9 @@ theorem commitStack_spec (hp : Placed code k)
     refine Eventually.mono (Spec.apply (hrcm a s) hpc5 hpre4)
       fun st5 ⟨hpc6, hrsp6, hok, hnext, hso6, hsv6⟩ ↦ ⟨hpc6.trans hret4, hrsp6.trans (by rw [hsp4]),
         ?_, ?_, ?_, hsv4.trans hsv6⟩
-    · rw [hy6, hy2, hy1] at hok
+    · rw [hy6, hy1] at hok
       rw [run_some hadm]; exact hok
-    · rw [hy7, hy6, hy2, hy1] at hnext
+    · rw [hy7, hy6, hy1] at hnext
       rw [run_some hadm]; exact hnext
     · intro q hq
       rw [hso6 q fun h ↦ hq (h.elim (fun h' ↦ .inl (by rw [hy7] at h'; exact h'))

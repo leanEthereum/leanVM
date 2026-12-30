@@ -194,13 +194,14 @@ theorem toE_foldRow (values alphas : Array EW) :
   generalize List.foldl _ _ _ = l
   cases l <;> rfl
 
-theorem toList_map_lanes (index : ℕ) (row : Array UInt64) :
+theorem toList_map_lanes (index : ℕ) {fold : ℕ} (hfold : index = 0 → fold = Whir.initialFold)
+    (row : Array UInt64) :
     (lanesOf index row).toList.map EW.toE =
-      if index = 0 then (row.toList.map K.ofLane).reverse.map ofK
-      else Verifier.extRow (row.toList.map K.ofLane) := by
-  unfold lanesOf
+      Verifier.lanesOf index fold (row.toList.map K.ofLane) := by
+  unfold lanesOf Verifier.lanesOf
   split
-  · simp [Function.comp_def]
+  · rename_i h
+    simp [hfold h, Function.comp_def]
   · exact toList_map_extRow row
 
 /-! ## The subspace polynomials -/
@@ -352,16 +353,15 @@ theorem toE_inducedWeight (mu : ℕ) (queries : Array UInt64) (lambda : EW) (poi
   simp [EW.toE_scale, K_ofLane_xor, K_ofLane_one, mul_comm]
 
 /-- The non-final level batches its folded rows in query order. -/
-theorem toE_batchedOf (index : ℕ) (alphas : Array EW) (words : Array (Array UInt64)) (lambda : EW) :
+theorem toE_batchedOf (index : ℕ) {fold : ℕ} (hfold : index = 0 → fold = Whir.initialFold)
+    (alphas : Array EW) (words : Array (Array UInt64)) (lambda : EW) :
     (batchedOf index alphas words lambda).toE =
       Verifier.sumE (List.zipWith
-        (fun row w ↦ w * Verifier.foldRow
-          (if index = 0 then row.reverse.map ofK else Verifier.extRow row)
-          (alphas.toList.map EW.toE))
+        (fun row w ↦ w * Verifier.foldRow (Verifier.lanesOf index fold row) (alphas.toList.map EW.toE))
         (words.toList.map (·.toList.map K.ofLane)) (Verifier.powers lambda.toE words.size)) := by
   rw [batchedOf, List.zipWith_comm]
   exact toE_sumWithPowers lambda words (·.toList.map K.ofLane) _ _
-    fun w row ↦ by rw [EW.toE_mul, toE_foldRow, toList_map_lanes]
+    fun w row ↦ by rw [EW.toE_mul, toE_foldRow, toList_map_lanes index hfold]
 
 /-! ## The weights as data -/
 

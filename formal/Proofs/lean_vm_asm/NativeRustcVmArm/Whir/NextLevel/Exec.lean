@@ -13,25 +13,25 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.NextLevel NativeRustc
 
 @[expose] public section
 
-/-- The prologue's save slots, above the 192 bytes of locals. -/
-def slots : Slots := [(192, .X29), (200, .X30), (208, .X26), (216, .X25), (224, .X24),
-  (232, .X23), (240, .X22), (248, .X21), (256, .X20), (264, .X19)]
+/-- The prologue's save slots, above the 176 bytes of locals. -/
+def slots : Slots := [(176, .X30), (192, .X26), (200, .X25), (208, .X24),
+  (216, .X23), (224, .X22), (232, .X21), (240, .X20), (248, .X19)]
 
-/-- X27 and X28 are untouched and need no save slot. -/
-def keptRegs : List XReg := [.X27, .X28]
+/-- X27, X28 and X29 are untouched and need no save slot. -/
+def keptRegs : List XReg := [.X27, .X28, .X29]
 
-abbrev entryS : SState := init [(272, true)] (.ptr 0 272)
-abbrev fS : SState := init [(272, true)] (.ptr 0 0)
+abbrev entryS : SState := init [(256, true)] (.ptr 0 256)
+abbrev fS : SState := init [(256, true)] (.ptr 0 0)
 
 /-- The first stacked argument can alias the workspace, so read it separately. -/
-abbrev argS : SState := init [(8, true)] (.ptr 0 (-272))
-abbrev stateS : SState := init [(37824, false)] .sp [(.X20, .ptr 0 0)]
+abbrev argS : SState := init [(8, true)] (.ptr 0 (-256))
+abbrev stateS : SState := init [(37824, false)] .sp [(.X19, .ptr 0 0)]
 
 /-- The computed address of the fresh slot. -/
 def gSym : Sym := .bin .add .W64 (.bin .add .W64 (.bin .mul .W64 (.reg .X8) (.lit 2600))
-  (.reg .X20)) (.lit 808)
+  (.reg .X19)) (.lit 808)
 
-abbrev pointS : SState := init [(272, true), (2600, false)] (.ptr 0 0)
+abbrev pointS : SState := init [(256, true), (2600, false)] (.ptr 0 0)
   [(.X26, .ptr 1 0)]
 
 end

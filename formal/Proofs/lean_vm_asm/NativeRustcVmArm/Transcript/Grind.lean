@@ -49,8 +49,8 @@ theorem grind_spec (hp : Placed code k)
   have hn : grindStack ≤ m0.regs.SP.toNat := hst.2.1
   have hfnw : fb.toNat + 80 ≤ 2 ^ 64 := frame_noWrap (m := m0) (F := 80) (by omega)
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, -⟩ := hts.footprint
-  have hTn' : t.toNat + 784 ≤ 2 ^ 64 := hTn
-  have hTF : NativeRustcVm.Apart t 784 fb 80 := apart_frame htok.1 hn (by decide)
+  have hTn' : t.toNat + 728 ≤ 2 ^ 64 := hTn
+  have hTF : NativeRustcVm.Apart t 728 fb 80 := apart_frame htok.1 hn (by decide)
   have hAF : NativeRustcVm.Apart a.addr (a.size) fb 80 := apart_frame htok.2.1 hn (by decide)
   have hRF : ∀ q, NativeRustcVm.InRange fb 80 q →
       ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr (a.size) q :=
@@ -217,21 +217,21 @@ theorem grind_spec (hp : Placed code k)
   have hpre5 : AbsorbNoncePre s1.sponge x st5.data := by
     unfold AbsorbNoncePre
     rw [hX0₅, hX1₅]
-    have h1 : t.toNat + 784 ≤ (stackBelow m0 grindStack).toNat ∨
+    have h1 : t.toNat + 728 ≤ (stackBelow m0 grindStack).toNat ∨
         (stackBelow m0 grindStack).toNat + grindStack ≤ t.toNat := htok.1
-    have h2 : t.toNat + 784 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ t.toNat := htok.2.2
+    have h2 : t.toNat + 728 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ t.toNat := htok.2.2
     obtain ⟨-, hxn, hxT, -, hxS, -⟩ := OutOk.frame (n' := absorbNonceStack) (ob := 40)
       (l := 24) hst (by decide) (by decide) hf5.sp hf5.kept (by decide) htok hrc
     refine ⟨stackOk_callee hst hf5.kept hf5.sp (by decide) (by decide) (by decide),
       RcAt.callee hrc (rc_keep hso5 hrcOut) hn (by decide) h5sp (by decide),
-      ⟨fun j hj ↦ hts5.footprint.1.1 j (by simp only [spongeBytes] at hj; show j < 784; omega), ?_,
+      ⟨fun j hj ↦ hts5.footprint.1.1 j (by simp only [spongeBytes] at hj; show j < 728; omega), ?_,
         apart_callee (n := grindStack) (F := 80) ?_ hf5.sp hn (by decide) (by decide), ?_⟩,
       hts5.sponge, hx5, hxn, ?_, hxS⟩
     · show t.toNat + 368 ≤ 2 ^ 64; omega
     · show t.toNat + 368 ≤ _ ∨ _ ≤ t.toNat; omega
     · show t.toNat + 368 ≤ _ ∨ _ ≤ t.toNat; omega
     · change (off fb 40).toNat + 24 ≤ t.toNat ∨ t.toNat + 368 ≤ (off fb 40).toNat
-      change (off fb 40).toNat + 24 ≤ t.toNat ∨ t.toNat + 784 ≤ (off fb 40).toNat at hxT
+      change (off fb 40).toNat + 24 ≤ t.toNat ∨ t.toNat + 728 ≤ (off fb 40).toNat at hxT
       omega
   refine call_then hpc5 (han s1.sponge x) hpre5 fun st6 hpc6 ⟨hx0₆, hsp6, hs6, hsv6⟩ => ?_
   rw [hX0₅] at hsp6 hs6
@@ -239,7 +239,7 @@ theorem grind_spec (hp : Placed code k)
       NativeRustcVm.InRange (stackBelow m0 grindStack) grindStack q ∧
         ¬ NativeRustcVm.InRange fb 80 q :=
     fun q hq ↦ inRange_callee hf5.sp hn (by decide) (by decide) hq
-  have hT368 : ∀ q, NativeRustcVm.InRange t spongeBytes q → NativeRustcVm.InRange t 784 q :=
+  have hT368 : ∀ q, NativeRustcVm.InRange t spongeBytes q → NativeRustcVm.InRange t 728 q :=
     fun q h ↦ inRange_sub hTn (le_refl _) (by simp only [spongeBytes]; omega) h
   have hf6 : Frame m0 80 slots st6.data := by
     refine Frame.call hf5 hsv6 hs6 (fun q hq ↦ ?_) hfnw slots_le
@@ -251,7 +251,7 @@ theorem grind_spec (hp : Placed code k)
     refine hts5.with_sponge hsv6.2.2 (fun q hq ↦ hRS q (hcal6 q hq).1) (fun q hq ↦ hs6 q ?_) hsp6
     rintro (h | h)
     · obtain ⟨j, hj, hw, hq'⟩ := touch_of_inRange (o := 0) (n := 368)
-        (hTn' : NativeRustcVm.NoWrap t 784) (by decide) (by rwa [off_zero])
+        (hTn' : NativeRustcVm.NoWrap t 728) (by decide) (by rwa [off_zero])
       exact hq (Or.inl ⟨j, hj, hw.2, hq'⟩)
     · exact hq (Or.inr h)
   have hso6 : SameOutside m0.dmem st6.data.dmem (fun q ↦ NativeRustcVm.InRange t tstateBytes q ∨

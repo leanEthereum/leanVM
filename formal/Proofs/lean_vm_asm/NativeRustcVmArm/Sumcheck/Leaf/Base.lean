@@ -15,8 +15,8 @@ open NativeVm.Model LeanVM.Semantics
 
 @[expose] public section
 
-abbrev fb (m : MachineData) := frameBase m 352
-abbrev lb (m : MachineData) := off (fb m) 56
+abbrev fb (m : MachineData) := frameBase m 336
+abbrev lb (m : MachineData) := off (fb m) 40
 abbrev out (m : MachineData) := m.regs.X0.toBitVec
 abbrev rowsPtr (m : MachineData) := m.regs.X3.toBitVec
 abbrev Stk (m : MachineData) := NativeRustcVm.InRange (stackBelow m keccak256WordsLeafStack)
@@ -24,7 +24,7 @@ abbrev Stk (m : MachineData) := NativeRustcVm.InRange (stackBelow m keccak256Wor
 
 /-- The state of the frame until the result is written. -/
 structure Body (m d : MachineData) : Prop where
-  frame : Frame m 352 slots d
+  frame : Frame m 336 slots d
   same : NativeRustcVm.SameOutside m.dmem d.dmem (Stk m)
 
 /-- The 25 lane words of the Keccak state in the frame. -/
@@ -37,14 +37,14 @@ public section
 
 variable {m d d' : MachineData}
 
-theorem stackSize : keccak256WordsLeafStack = 752 := rfl
+theorem stackSize : keccak256WordsLeafStack = 736 := rfl
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 352 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 336 := by decide
 
-theorem slots_hi : ∀ p ∈ slots, 256 ≤ p.1 := by decide
+theorem slots_hi : ∀ p ∈ slots, 240 ≤ p.1 := by decide
 
 theorem stk_frame (h : StackOk m keccak256WordsLeafStack) {p : BitVec 64}
-    (hp : NativeRustcVm.InRange (fb m) 352 p) : Stk m p :=
+    (hp : NativeRustcVm.InRange (fb m) 336 p) : Stk m p :=
   inRange_frame_stack h.2.1 (by decide) hp
 
 theorem stk_lanes (h : StackOk m keccak256WordsLeafStack) {p : BitVec 64}
@@ -60,11 +60,11 @@ theorem stack_nw (h : StackOk m keccak256WordsLeafStack) :
   rw [toNat_stackBelow hn]
   omega
 
-theorem frame_nw (h : StackOk m keccak256WordsLeafStack) : NativeRustcVm.NoWrap (fb m) 352 :=
+theorem frame_nw (h : StackOk m keccak256WordsLeafStack) : NativeRustcVm.NoWrap (fb m) 336 :=
   frame_noWrap (by have := h.2.1; rw [stackSize] at this; omega)
 
 theorem frame_map (h : StackOk m keccak256WordsLeafStack) (hk : Kept m.dmem d.dmem) :
-    Mapped d.dmem (fb m) 352 :=
+    Mapped d.dmem (fb m) 336 :=
   Mapped.keeps (frame_mapped h (by decide)) hk
 
 theorem frame_al (h : StackOk m keccak256WordsLeafStack) : (fb m).toNat % 16 = 0 := by
@@ -90,10 +90,11 @@ theorem lanes_of_words {A : KeccakState}
 section
 variable [Labels]
 
-/-- A frame-only block keeps the saved slots and all bytes outside the stack. -/
+/-- A block that writes only the frame keeps the saved slots and all bytes outside the stack. -/
 theorem Body.frameStep (h : StackOk m keccak256WordsLeafStack) (hb : Body m d)
-    {S : SState} (hwf : (frameEnv m d 352 []).WF) (hm : Match (frameEnv m d 352 []) S d')
-    (hok : MidOk slots S = true) (hW : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 352) : Body m d' := by
+    {extra : List (BitVec 64 × Nat)} {S : SState} (hwf : (frameEnv m d 336 extra).WF)
+    (hm : Match (frameEnv m d 336 extra) S d') (hok : MidOk slots S = true)
+    (hW : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 336) : Body m d' := by
   have hs := sameOutside_region hwf hm (r := 0) rfl fun w hw ↦
     ⟨(hW w hw).1, Nat.zero_le _, (hW w hw).2⟩
   exact ⟨hb.frame.of_block hwf hm hok slots_le, fun p hp ↦

@@ -18,11 +18,17 @@ open NativeVm.Model NativeRustcVm
 
 public section
 
-/-- An opened row's lanes are at most its words. -/
-theorem lanesOf_size_le (index : Nat) (row : Array UInt64) : (lanesOf index row).size ≤ row.size := by
+/-- An opened row's lanes fit the output array. -/
+theorem lanesOf_size_le (index : Nat) {row : Array UInt64}
+    (h : row.size ≤ NativeRustcVm.Transcript.maxLeafWords) :
+    (lanesOf index row).size ≤ NativeRustcVm.Whir.laneCap := by
+  change row.size ≤ 64 at h
+  change _ ≤ 64
   unfold lanesOf
   split
-  · simp
+  · simp only [Array.size_append, Array.size_map, Array.size_replicate]
+    change row.size + (64 - row.size) ≤ 64
+    omega
   · simp [extRow]
     omega
 
@@ -81,9 +87,9 @@ theorem eachRowFinal_eq (index mu : Nat) (alphas folded : Array EW)
     rw [← Array.all_toList, Array.toList_zip, List.toList_toArray]
     rfl
 
-/-- A leaf's words: the row's and the zeros before them. -/
+/-- A leaf's words. -/
 theorem leaf_size {rows : RowsW} {q : UInt64} {w : Array UInt64} (h : rows.leaf q = some w) :
-    w.size = rows.zeros + rows.row := by
+    w.size = rows.width := by
   unfold RowsW.leaf at h
   obtain ⟨k, -, rfl⟩ := Option.map_eq_some_iff.mp h
   simp [RowsW.leafAt]

@@ -22,7 +22,7 @@ end
 
 public section
 
-theorem stack_size : leanvmVerifyStack = 19296 := rfl
+theorem stack_size : leanvmVerifyStack = 19248 := rfl
 
 theorem frame_nat {m : MachineData} (h : StackOk m leanvmVerifyStack) :
     (frameOf m).toNat = m.regs.SP.toBitVec.toNat - 48 :=

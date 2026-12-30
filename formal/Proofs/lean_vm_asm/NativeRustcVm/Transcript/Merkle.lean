@@ -11,12 +11,11 @@ public import NativeRustcVm.Transcript.Rep
 level's alternately (`merkleNodesOff`). A `Node` (40 bytes, `NodeAt`) is its position then its
 digest's four words; a level's nodes lie end to end (`NodesAt`).
 
-It returns the rows it read, `Rows` (`#[repr(C)]`, 48 bytes, `RowsAt`): the rows' bytes as a slice
-of the proof area, read in place; the distinct positions as a slice of the `MerkleW`'s; the words
-of a row and the zero words before them in its leaf; the bytes are a row per position
-(`bytes_len`). `Option<Rows>` is `0` in its first word for
-`None` (`OptRowsAt`), the bytes' address never being `0`. `Rows::leaf` writes a leaf's
-`zeros + row ≤ MAX_LEAF_WORDS` words into a buffer of `MAX_LEAF_WORDS` (`RowsW.leafAt`).
+It returns the leaves it read, `Rows` (`#[repr(C)]`, 40 bytes, `RowsAt`): the leaves' bytes as a
+slice of the proof area, read in place; the distinct positions as a slice of the `MerkleW`'s; the
+words of a leaf; the bytes are a leaf per position (`bytes_len`). `Option<Rows>` is `0` in its first
+word for `None` (`OptRowsAt`), the bytes' address never being `0`. `Rows::leaf` writes a leaf's
+`width ≤ MAX_LEAF_WORDS` words into a buffer of `MAX_LEAF_WORDS` (`RowsW.leafAt`).
 -/
 
 namespace NativeRustcVm.Transcript
@@ -70,21 +69,20 @@ def MerkleAt (d : Mem 64) (m : BitVec 64) (ps : List UInt64) (k : Nat) (ns : Lis
 /-! ## The rows -/
 
 /-- A `Rows`'s bytes. -/
-def rowsBytes : Nat := 48
+def rowsBytes : Nat := 40
 
-/-- **The `Rows` at `r` represent `rows`**: the rows' bytes, a slice of the proof area `a`, a row of
-`8 · row` bytes per position; the distinct positions, a slice at `m` (the `MerkleW`'s positions);
-the words of a row and the zeros before them, a leaf's `zeros + row` at most `MAX_LEAF_WORDS`. -/
+/-- **The `Rows` at `r` represent `rows`**: the leaves' bytes, a slice of the proof area `a`, a leaf
+of `8 · width` bytes per position; the distinct positions, a slice at `m` (the `MerkleW`'s
+positions); the words of a leaf, at most `MAX_LEAF_WORDS`. -/
 structure RowsAt (d : Mem 64) (r : BitVec 64) (a : Region) (m : BitVec 64) (rows : RowsW) :
     Prop where
   bytes : SliceAt d r a rows.bytes
   positions_ptr : WordAt d (off r 16) (UInt64.ofBitVec m)
   positions_len : WordAt d (off r 24) rows.positions.size.toUInt64
   positions : PositionsAt d m rows.positions.toList
-  row : WordAt d (off r 32) rows.row.toUInt64
-  zeros : WordAt d (off r 40) rows.zeros.toUInt64
-  width_le : rows.zeros + rows.row ≤ maxLeafWords
-  bytes_len : rows.bytes.length = 8 * rows.row * rows.positions.size
+  width : WordAt d (off r 32) rows.width.toUInt64
+  width_le : rows.width ≤ maxLeafWords
+  bytes_len : rows.bytes.length = 8 * rows.width * rows.positions.size
 
 /-- `Option<Rows>` at `r`: `0` in the first word, or the rows. -/
 def OptRowsAt (d : Mem 64) (r : BitVec 64) (a : Region) (m : BitVec 64) : Option RowsW → Prop

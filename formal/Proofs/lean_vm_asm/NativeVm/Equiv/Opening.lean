@@ -7,14 +7,14 @@ import Mathlib.Algebra.Group.Nat.Even
 /-!
 # The model's openings are the statement's
 
-`openWith` reads an opening from the back of the proof: the rows of the distinct positions,
+`openWith` reads an opening from the back of the proof: the leaves of the distinct positions,
 ascending, then level by level the siblings no node of the level gives. The model's
 `queryOpenings` reads the same bytes in the same order:
 
 * **The positions.** `sortD` (insertion, distinct) and the statement's `mergeSort` of `eraseDups`
   give the same ascending list (`sortD_eq_distinct`).
-* **The rows.** The statement takes a row at a time from the back; the model takes them as one
-  token and reads row `k` the `k`-th from its end (`leaves_fold`, `rowAt_eq_rowBytes`).
+* **The leaves.** The statement takes a leaf at a time from the back; the model takes them as one
+  token and reads leaf `k` the `k`-th from its end (`leaves_fold`, `leafBytes_block`).
 * **A level.** On ascending nodes, the model's sibling test (`other.key == node.key ^^^ 1`) is the
   statement's (`i % 2 = 0 ∧ j = i + 1`), a missing sibling is the same raw 32-byte digest off
   the back in both, and the parents are ascending again (`climbLevel_rel`, `pairUp_keys`). Then
@@ -446,52 +446,51 @@ theorem findIdx?_getElem {xs : Array UInt64} (hl : xs.toList.Nodup) {k : ℕ} (h
     (by simpa using he)
   omega
 
-/-! ## The rows -/
+/-! ## The leaves -/
 
-/-- The row of the `k`-th position read from the back of `b`, rows of `row` words: `rowBytes` of
-the rows `b`. -/
-abbrev rowAt (row : ℕ) (b : Bytes) (k : ℕ) : Bytes := (RowsW.mk b #[] row 0).rowBytes k
+/-- The leaf of the `k`-th position read from the back of `b`, leaves of `width` words: `leafBytes`
+of the leaves `b`. -/
+abbrev rowAt (width : ℕ) (b : Bytes) (k : ℕ) : Bytes := (RowsW.mk b #[] width).leafBytes k
 
 /-- Its words, as the statement reads them. -/
-abbrev rowWordsAt (row : ℕ) (b : Bytes) (k : ℕ) : List K :=
-  (List.range row).map fun j ↦ K.ofLane (wordAt (rowAt row b k) (8 * j))
+abbrev rowWordsAt (width : ℕ) (b : Bytes) (k : ℕ) : List K :=
+  (List.range width).map fun j ↦ K.ofLane (wordAt (rowAt width b k) (8 * j))
 
-/-- One row of `openWith`'s leaves: read from the back, the leaf `width - row` zeros then it. -/
-abbrev leafStep (width row : ℕ) (acc : List (ℕ × List K) × Bytes) (q : ℕ) :
+/-- One leaf of `openWith`, read from the back. -/
+abbrev leafStep (width : ℕ) (acc : List (ℕ × List K) × Bytes) (q : ℕ) :
     Option (List (ℕ × List K) × Bytes) :=
-  (takeRowBack row acc.2).map fun p ↦ (acc.1 ++ [(q, List.replicate (width - row) 0 ++ p.1)], p.2)
+  (takeRowBack width acc.2).map fun p ↦ (acc.1 ++ [(q, p.1)], p.2)
 
-theorem rowAt_zero (row : ℕ) (b : Bytes) : rowAt row b 0 = b.drop (b.length - 8 * row) := by
-  simp [rowAt, RowsW.rowBytes]
+theorem rowAt_zero (width : ℕ) (b : Bytes) : rowAt width b 0 = b.drop (b.length - 8 * width) := by
+  simp [rowAt, RowsW.leafBytes]
 
-theorem rowAt_take (row : ℕ) (b : Bytes) (h : 8 * row ≤ b.length) (k : ℕ) :
-    rowAt row (b.take (b.length - 8 * row)) k = rowAt row b (k + 1) := by
-  simp only [rowAt, RowsW.rowBytes, List.length_take, List.take_take]
-  rw [Nat.succ_mul k (8 * row)]
-  generalize 8 * row = R at h ⊢
+theorem rowAt_take (width : ℕ) (b : Bytes) (h : 8 * width ≤ b.length) (k : ℕ) :
+    rowAt width (b.take (b.length - 8 * width)) k = rowAt width b (k + 1) := by
+  simp only [rowAt, RowsW.leafBytes, List.length_take, List.take_take]
+  rw [Nat.succ_mul k (8 * width)]
+  generalize 8 * width = R at h ⊢
   congr 1
   · omega
   · congr 1
     omega
 
-/-- **The leaves**: the rows read one at a time from the back are row `k` the `k`-th from the end
-of the last `8 row` bytes per position. -/
-theorem leaves_fold (width row : ℕ) : ∀ (l : List ℕ) (acc : List (ℕ × List K)) (b : Bytes),
-    l.foldlM (leafStep width row) (acc, b) =
-      if 8 * row * l.length ≤ b.length then
-        some (acc ++ l.zipIdx.map (fun p ↦ (p.1, List.replicate (width - row) 0 ++
-          rowWordsAt row b p.2)), b.take (b.length - 8 * row * l.length))
+/-- **The leaves**: the leaves read one at a time from the back are leaf `k` the `k`-th from the end
+of the last `8 width` bytes per position. -/
+theorem leaves_fold (width : ℕ) : ∀ (l : List ℕ) (acc : List (ℕ × List K)) (b : Bytes),
+    l.foldlM (leafStep width) (acc, b) =
+      if 8 * width * l.length ≤ b.length then
+        some (acc ++ l.zipIdx.map (fun p ↦ (p.1, rowWordsAt width b p.2)), b.take (b.length - 8 * width * l.length))
       else none
   | [], acc, b => by simp
   | q :: l, acc, b => by
     rw [List.foldlM_cons, leafStep, takeRowBack_eq]
-    by_cases h1 : 8 * row ≤ b.length
+    by_cases h1 : 8 * width ≤ b.length
     · simp only [h1, ↓reduceIte, Option.map_some, Option.bind_eq_bind, Option.bind_some]
-      rw [leaves_fold width row l]
-      have hlen : (b.take (b.length - 8 * row)).length = b.length - 8 * row := by simp
+      rw [leaves_fold width l]
+      have hlen : (b.take (b.length - 8 * width)).length = b.length - 8 * width := by simp
       simp only [hlen, List.length_cons, Nat.mul_add, Nat.mul_one]
-      by_cases h2 : 8 * row * l.length ≤ b.length - 8 * row
-      · simp only [h2, show 8 * row * l.length + 8 * row ≤ b.length by omega, ↓reduceIte]
+      by_cases h2 : 8 * width * l.length ≤ b.length - 8 * width
+      · simp only [h2, show 8 * width * l.length + 8 * width ≤ b.length by omega, ↓reduceIte]
         simp only [List.take_take, List.zipIdx_cons', List.map_cons, List.map_map,
           List.append_assoc, List.cons_append, List.nil_append, Option.some.injEq,
           Prod.mk.injEq]
@@ -500,51 +499,42 @@ theorem leaves_fold (width row : ℕ) : ∀ (l : List ℕ) (acc : List (ℕ × L
         · rw [← rowAt_zero]
         · apply List.map_congr_left
           intro p _
-          simp [rowAt_take row b h1]
-      · simp only [h2, show ¬ 8 * row * l.length + 8 * row ≤ b.length by omega, ↓reduceIte]
+          simp [rowAt_take width b h1]
+      · simp only [h2, show ¬ 8 * width * l.length + 8 * width ≤ b.length by omega, ↓reduceIte]
     · simp only [h1, ↓reduceIte, Option.map_none, List.length_cons, Nat.mul_add, Nat.mul_one,
-        show ¬ 8 * row * l.length + 8 * row ≤ b.length by omega]
+        show ¬ 8 * width * l.length + 8 * width ≤ b.length by omega]
       rfl
 
-/-- The model's rows read in place in the last `8 row n` bytes are the rows read from the back of
-the whole proof. -/
-theorem rowBytes_block (row : ℕ) (P : Bytes) {n k : ℕ} (hn : 8 * row * n ≤ P.length) (hk : k < n)
-    (pos : Array UInt64) (z : ℕ) :
-    (RowsW.mk (P.drop (P.length - 8 * row * n)) pos row z).rowBytes k = rowAt row P k := by
-  have hkn : k * (8 * row) + 8 * row ≤ 8 * row * n := by
-    have := Nat.mul_le_mul_left (8 * row) (show k + 1 ≤ n by omega)
-    rw [Nat.mul_add, Nat.mul_one, Nat.mul_comm (8 * row) k] at this
+/-- The model's leaves read in place in the last `8 width n` bytes are the leaves read from the back
+of the whole proof. -/
+theorem leafBytes_block (width : ℕ) (P : Bytes) {n k : ℕ} (hn : 8 * width * n ≤ P.length) (hk : k < n)
+    (pos : Array UInt64) :
+    (RowsW.mk (P.drop (P.length - 8 * width * n)) pos width).leafBytes k = rowAt width P k := by
+  have hkn : k * (8 * width) + 8 * width ≤ 8 * width * n := by
+    have := Nat.mul_le_mul_left (8 * width) (show k + 1 ≤ n by omega)
+    rw [Nat.mul_add, Nat.mul_one, Nat.mul_comm (8 * width) k] at this
     exact this
-  simp only [rowAt, RowsW.rowBytes, List.length_drop, List.take_drop, List.drop_drop]
-  generalize 8 * row * n = M at hn hkn ⊢
-  generalize k * (8 * row) = A at hkn ⊢
-  generalize 8 * row = R at hkn ⊢
+  simp only [rowAt, RowsW.leafBytes, List.length_drop, List.take_drop, List.drop_drop]
+  generalize 8 * width * n = M at hn hkn ⊢
+  generalize k * (8 * width) = A at hkn ⊢
+  generalize 8 * width = R at hkn ⊢
   congr 1
   · omega
   · congr 1
     omega
 
-/-- A leaf of the model's rows is the statement's: `zeros` zero words, then the row's words. -/
+/-- A leaf of the model's is the words of its bytes. -/
 theorem leafAt_toList (r : RowsW) (k : ℕ) :
-    (r.leafAt k).toList.map K.ofLane = List.replicate r.zeros 0 ++
-      (List.range r.row).map fun j ↦ K.ofLane (wordAt (r.rowBytes k) (8 * j)) := by
-  simp only [RowsW.leafAt, Array.toList_map, Array.toList_range, List.range_add, List.map_append,
-    List.map_map]
-  congr 1
-  · apply List.ext_getElem (by simp)
-    intro i h1 h2
-    simp only [List.length_map, List.length_range] at h1
-    simp [RowsW.leafWord, h1]
-  · apply List.map_congr_left
-    intro j _
-    simp [RowsW.leafWord]
+    (r.leafAt k).toList.map K.ofLane =
+      (List.range r.width).map fun j ↦ K.ofLane (wordAt (r.leafBytes k) (8 * j)) := by
+  simp [RowsW.leafAt, RowsW.leafWord, Function.comp_def]
 
 /-! ## The opening -/
 
 /-- The statement's opening, its steps named. -/
-theorem openWith_eq (root : Digest256) (height width row : ℕ) (positions : List ℕ) (bytes : Bytes) :
-    Id.run (openWith (m := Id) keccakF1600 root height width row positions bytes) =
-      match (distinctOf positions).foldlM (leafStep width row) ([], bytes) with
+theorem openWith_eq (root : Digest256) (height width : ℕ) (positions : List ℕ) (bytes : Bytes) :
+    Id.run (openWith (m := Id) keccakF1600 root height width positions bytes) =
+      match (distinctOf positions).foldlM (leafStep width) ([], bytes) with
       | none => none
       | some (leaves, b) =>
         match Id.run (Compile.climbLevels (m := Id) keccakF1600 height
@@ -559,7 +549,7 @@ theorem openWith_eq (root : Digest256) (height width row : ℕ) (positions : Lis
           else none := by
   unfold openWith
   dsimp only
-  generalize (distinctOf positions).foldlM (leafStep width row) ([], bytes) = F
+  generalize (distinctOf positions).foldlM (leafStep width) ([], bytes) = F
   rcases F with _ | ⟨leaves, b⟩
   · rfl
   · show (match Id.run (Compile.climbLevels (m := Id) keccakF1600 height (Id.run (leaves.mapM _)) b)
@@ -573,36 +563,29 @@ theorem queryOpenings_run (i : ℕ) (qs : Array UInt64) (t : TState) :
       match t.roots[i]? with
       | none => none
       | some root =>
-        if root.row ≤ root.width then
-          if 8 * root.row * (Transcript.sortD qs.toList).length ≤ t.proof.length then
-            let n := 8 * root.row * (Transcript.sortD qs.toList).length
-            let rows : RowsW := ⟨t.proof.drop (t.proof.length - n),
-              (Transcript.sortD qs.toList).toArray, root.row, root.width - root.row⟩
-            ((climbLevels root.height ((Transcript.sortD qs.toList).zipIdx.map fun p ↦
-                (⟨p.1, hashWords (rows.leafAt p.2)⟩ : NodeW))).run
-              { t with proof := t.proof.take (t.proof.length - n) }).bind fun x ↦
-              if x.1.all (·.digest == root.digest) then some (rows, x.2) else none
-          else none
+        if 8 * root.width * (Transcript.sortD qs.toList).length ≤ t.proof.length then
+          let n := 8 * root.width * (Transcript.sortD qs.toList).length
+          let rows : RowsW := ⟨t.proof.drop (t.proof.length - n),
+            (Transcript.sortD qs.toList).toArray, root.width⟩
+          ((climbLevels root.height ((Transcript.sortD qs.toList).zipIdx.map fun p ↦
+              (⟨p.1, hashWords (rows.leafAt p.2)⟩ : NodeW))).run
+            { t with proof := t.proof.take (t.proof.length - n) }).bind fun x ↦
+            if x.1.all (·.digest == root.digest) then some (rows, x.2) else none
         else none := by
   unfold queryOpenings
   simp only [StateT.run_bind, StateT.run_get, pure_bind]
   rcases t.roots[i]? with _ | root
   · rfl
-  · simp only
-    by_cases hrow : root.row ≤ root.width
-    · simp only [hrow, decide_true, ↓reduceIte, Model.require, StateT.run_bind,
-        List.size_toArray]
-      show (Option.bind ((back _).run t) _) = _
-      rw [back_run]
-      by_cases hn : 8 * root.row * (Transcript.sortD qs.toList).length ≤ t.proof.length
-      · simp only [hn, ↓reduceIte, Option.bind_some]
-        show Option.bind _ _ = Option.bind _ _
-        congr 1
-        funext x
-        split <;> rfl
-      · simp only [hn, ↓reduceIte]
-        rfl
-    · simp only [hrow, decide_false, ↓reduceIte]
+  · simp only [StateT.run_bind, Model.require, List.size_toArray]
+    show (Option.bind ((back _).run t) _) = _
+    rw [back_run]
+    by_cases hn : 8 * root.width * (Transcript.sortD qs.toList).length ≤ t.proof.length
+    · simp only [hn, ↓reduceIte, Option.bind_some]
+      show Option.bind _ _ = Option.bind _ _
+      congr 1
+      funext x
+      split <;> rfl
+    · simp only [hn, ↓reduceIte]
       rfl
 
 section Steps
@@ -617,10 +600,10 @@ theorem runSpec_query_none (i : ℕ) (ps : List ℕ) (k : List (List K) → Veri
   rfl
 
 theorem runSpec_query_some (i : ℕ) (ps : List ℕ) (k : List (List K) → VerifierProgram β)
-    {s : VerifierProgramState} {root : Digest256} {height width row : ℕ}
-    (hr : s.roots[i]? = some (root, height, width, row)) :
+    {s : VerifierProgramState} {root : Digest256} {height width : ℕ}
+    (hr : s.roots[i]? = some (root, height, width)) :
     runSpec (.query i ps k) s =
-      match Id.run (openWith (m := Id) keccakF1600 root height width row ps s.proof) with
+      match Id.run (openWith (m := Id) keccakF1600 root height width ps s.proof) with
       | some (openings, rest) =>
         runSpec (k (openings.map (·.leaf)))
           { s with proof := rest, read :=
@@ -629,9 +612,9 @@ theorem runSpec_query_some (i : ℕ) (ps : List ℕ) (k : List (List K) → Veri
   obtain ⟨sp, proof, rs, rd⟩ := s
   simp only at hr
   simp only [runSpec, Compile.run, hr]
-  show (match Id.run (openWith (m := Id) keccakF1600 root height width row ps proof) with
+  show (match Id.run (openWith (m := Id) keccakF1600 root height width ps proof) with
     | some (openings, rest) => _ | none => _) = _
-  rcases Id.run (openWith (m := Id) keccakF1600 root height width row ps proof) with
+  rcases Id.run (openWith (m := Id) keccakF1600 root height width ps proof) with
     _ | ⟨openings, rest⟩ <;> rfl
 
 end Steps
@@ -662,14 +645,12 @@ theorem queryLeavesSized (i : ℕ) (qs : Array UInt64) :
   rcases hr : t.roots[i]? with _ | root
   · rw [runSpec_query_none _ _ _ (by rw [h.roots_getElem?, hr]; rfl)]
     exact .none
-  have hrow : root.row ≤ root.width := h.rowLe root (Array.mem_toList_iff.mpr
-    (Array.mem_of_getElem? hr))
-  have hs : s.roots[i]? = some (root.digest, root.height, root.width, root.row) := by
+  have hs : s.roots[i]? = some (root.digest, root.height, root.width) := by
     rw [h.roots_getElem?, hr]; rfl
-  simp only [hrow, ↓reduceIte]
+  dsimp only
   rw [runSpec_query_some _ _ _ hs, openWith_eq, ← h.proof, ← sortD_eq_distinct, leaves_fold,
     List.length_map]
-  by_cases hn : 8 * root.row * (Transcript.sortD qs.toList).length ≤ t.proof.length
+  by_cases hn : 8 * root.width * (Transcript.sortD qs.toList).length ≤ t.proof.length
   swap
   · simp only [hn, ↓reduceIte]
     exact .none
@@ -679,18 +660,17 @@ theorem queryLeavesSized (i : ℕ) (qs : Array UInt64) :
   have hLnat : (L.map UInt64.toNat).Pairwise (· < ·) :=
     List.pairwise_map.mpr (hLasc.imp fun h ↦ UInt64.lt_iff_toNat_lt.mp h)
   generalize hP : t.proof = P at hn ⊢
-  set rows : RowsW := ⟨P.drop (P.length - 8 * root.row * L.length), L.toArray, root.row,
-    root.width - root.row⟩ with hrows
-  have hleafk : ∀ k < L.length, List.replicate (root.width - root.row) 0 ++
-      rowWordsAt root.row P k = (rows.leafAt k).toList.map K.ofLane := by
+  set rows : RowsW := ⟨P.drop (P.length - 8 * root.width * L.length), L.toArray,
+    root.width⟩ with hrows
+  have hleafk : ∀ k < L.length, rowWordsAt root.width P k = (rows.leafAt k).toList.map K.ofLane := by
     intro k hk
     rw [leafAt_toList, hrows]
     simp only
-    rw [rowBytes_block root.row P hn hk]
+    rw [leafBytes_block root.width P hn hk]
   set leavesM : List NodeW := L.zipIdx.map fun p ↦ ⟨p.1, hashWords (rows.leafAt p.2)⟩
     with hleavesM
   have hnodes : ((L.map UInt64.toNat).zipIdx.map fun p ↦
-      (p.1, List.replicate (root.width - root.row) 0 ++ rowWordsAt root.row P p.2)).map (fun p ↦ (p.1, Id.run (keccak256With (m := Id)
+      (p.1, rowWordsAt root.width P p.2)).map (fun p ↦ (p.1, Id.run (keccak256With (m := Id)
         keccakF1600 (p.2.flatMap K.toBytes)))) = leavesM.map NodeW.toPair := by
     apply List.ext_getElem (by simp [hleavesM])
     intro k h1 h2
@@ -707,13 +687,13 @@ theorem queryLeavesSized (i : ℕ) (qs : Array UInt64) :
     exact hLnat
   rw [hnodes]
   have hcl := climbLevels_rel root.height leavesM
-    { t with proof := P.take (P.length - 8 * root.row * L.length) } hasc
+    { t with proof := P.take (P.length - 8 * root.width * L.length) } hasc
   simp only at hcl
   revert hcl
   generalize (Model.climbLevels root.height leavesM).run
-    { t with proof := P.take (P.length - 8 * root.row * L.length) } = x
+    { t with proof := P.take (P.length - 8 * root.width * L.length) } = x
   generalize Id.run (Compile.climbLevels (m := Id) keccakF1600 root.height
-    (leavesM.map NodeW.toPair) (P.take (P.length - 8 * root.row * L.length))) = y
+    (leavesM.map NodeW.toPair) (P.take (P.length - 8 * root.width * L.length))) = y
   rintro (⟨⟨hx1, hx2⟩⟩ | _)
   swap
   · exact .none
@@ -750,7 +730,7 @@ theorem queryLeavesSized (i : ℕ) (qs : Array UInt64) :
       simp [RowsW.leaf, hrows, this]
   show Option.Rel _ ((Model.liftOpt (qs.mapM rows.leaf)).run _) _
   rw [hW]
-  refine .some ⟨⟨?_, by simp⟩, ⟨h.sponge, rfl, h.roots, h.rowLe⟩⟩
+  refine .some ⟨⟨?_, by simp⟩, ⟨h.sponge, rfl, h.roots⟩⟩
   simp only [Array.toList_map, List.map_map]
   apply List.map_congr_left
   intro q hq
@@ -758,7 +738,7 @@ theorem queryLeavesSized (i : ℕ) (qs : Array UInt64) :
   have h1 := findIdx?_getElem hnd (k := k) (by simpa using hk)
   simp only [List.getElem_toArray] at h1
   have h2 := find?_zipIdx hndn (k := k) (by simpa using hk)
-    (fun k ↦ List.replicate (root.width - root.row) 0 ++ rowWordsAt root.row P k)
+    (fun k ↦ rowWordsAt root.width P k)
   simp only [List.getElem_map] at h2
   simp only [Function.comp_apply, hrows, h1, Option.getD_some, h2]
   exact (hleafk k hk).symm

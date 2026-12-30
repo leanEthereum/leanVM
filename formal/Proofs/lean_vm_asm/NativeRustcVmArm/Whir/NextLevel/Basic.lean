@@ -24,8 +24,8 @@ abbrev gA (m0 : MachineData) (w : WhirStateW) : BitVec 64 :=
 def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
   InRange (tA m0) tstateBytes q ∨ InRange (pA m0) whirBytes q
 
-abbrev NFr (m0 st : MachineData) : Prop := Fr m0 272 nextLevelStack slots keptRegs (outs m0) st
-abbrev loc (m0 : MachineData) (o : Nat) : BitVec 64 := off (base m0 272) o
+abbrev NFr (m0 st : MachineData) : Prop := Fr m0 256 nextLevelStack slots keptRegs (outs m0) st
+abbrev loc (m0 : MachineData) (o : Nat) : BitVec 64 := off (base m0 256) o
 abbrev mu (m0 : MachineData) : Nat := m0.regs.X7.toNat
 abbrev alphas (m0 : MachineData) (w : WhirStateW) : Array EW := w.alphas.extract m0.regs.X6.toNat w.alphas.size
 abbrev nextParams (m0 : MachineData) : Whir.Level := ⟨m0.regs.X4.toNat, m0.regs.X5.toNat, 0⟩
@@ -56,9 +56,9 @@ public section
 
 theorem stack_eq : nextLevelStack = 3248 := rfl
 
-theorem slots_le : ∀ p ∈ slots, 192 ≤ p.1 ∧ p.1 + 8 ≤ 272 := by decide
+theorem slots_le : ∀ p ∈ slots, 176 ≤ p.1 ∧ p.1 + 8 ≤ 256 := by decide
 
-theorem slots_le' : ∀ p ∈ slots, p.1 + 8 ≤ 272 := fun p hp ↦ (slots_le p hp).2
+theorem slots_le' : ∀ p ∈ slots, p.1 + 8 ≤ 256 := fun p hp ↦ (slots_le p hp).2
 
 theorem kept_saved : ∀ r ∈ keptRegs, calleeSaved r = true := by decide
 
@@ -72,10 +72,10 @@ theorem nin {b q : BitVec 64} {n : Nat} (hb : b.toNat + n ≤ 2 ^ 64)
 theorem inr {b q : BitVec 64} {n : Nat} (hb : b.toNat + n ≤ 2 ^ 64) (h : InRange b n q) :
     b.toNat ≤ q.toNat ∧ q.toNat < b.toNat + n := (Sym.inRange_iff hb).mp h
 
-theorem loc_toNat {m0 : MachineData} {o : Nat} (h : 272 ≤ m0.regs.SP.toNat) (ho : o ≤ 272) :
-    (loc m0 o).toNat = m0.regs.SP.toNat - 272 + o := by
+theorem loc_toNat {m0 : MachineData} {o : Nat} (h : 256 ≤ m0.regs.SP.toNat) (ho : o ≤ 256) :
+    (loc m0 o).toNat = m0.regs.SP.toNat - 256 + o := by
   have := m0.regs.SP.toNat_lt
-  rw [show loc m0 o = base m0 272 + BitVec.ofNat 64 o from rfl,
+  rw [show loc m0 o = base m0 256 + BitVec.ofNat 64 o from rfl,
     NativeRustcVm.toNat_add_ofNat (by rw [base_toNat h]; omega), base_toNat h]
 
 section
@@ -110,17 +110,17 @@ theorem input (h : NextLevelPre a s level w m0) : Input a s level w m0 := by
 theorem whirOut (h : NextLevelPre a s level w m0) :
     WhirOut m0 (tA m0) a (pA m0) whirBytes nextLevelStack := (input h).output
 
-theorem hN8 (h : NextLevelPre a s level w m0) : 272 ≤ m0.regs.SP.toNat := by
+theorem hN8 (h : NextLevelPre a s level w m0) : 256 ≤ m0.regs.SP.toNat := by
   have hh := (input h).transcript.1.2.1
   rw [stack_eq] at hh
   omega
 
 /-- Context for every callee's transcript and caller-owned output footprint. -/
-theorem ctx (h : NextLevelPre a s level w m0) : TCtx m0 272 nextLevelStack (tA m0) a (outs m0) := by
+theorem ctx (h : NextLevelPre a s level w m0) : TCtx m0 256 nextLevelStack (tA m0) a (outs m0) := by
   obtain ⟨hS, hrc, -, htok, -⟩ := (input h).transcript
   have hfp := (input h).ts.footprint
   have ho := (input h).output.1
-  have hfr := base_noWrap (F := 272) (hN8 h)
+  have hfr := base_noWrap (F := 256) (hN8 h)
   refine ⟨hS, hrc, htok, hfp, by decide, rfl, ?_, ?_, fun _ hq ↦ Or.inl hq, ?_⟩
   · intro q hq
     rcases hq with hq | hq

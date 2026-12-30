@@ -66,9 +66,9 @@ def insDStack : Nat := 0
 /-- The stack `climb_level` uses: its 208-byte frame and the larger of `back_digest`'s and
 `hash_pair`'s. -/
 def climbLevelStack : Nat := 208 + max backDigestStack hashPairStack
-/-- The stack `keccak256_words::<query_openings's closure>` uses: its 352-byte frame and
+/-- The stack `keccak256_words::<query_openings's closure>` uses: its 336-byte frame and
 `keccak_f`'s (`memset` uses none). -/
-def keccak256WordsLeafStack : Nat := 352 + keccakFStack
+def keccak256WordsLeafStack : Nat := 336 + keccakFStack
 /-- `Rows::leaf` uses no stack. -/
 def rowsLeafStack : Nat := 0
 /-- The stack `query_openings` uses: its 208-byte frame and the largest of `ins_d`'s,
@@ -151,7 +151,7 @@ def Keccak256WordsLeafPre (a : NativeRustcVm.Region) (q : BitVec 64) (rows : Row
   let out := m.regs.X0.toBitVec; let r := m.regs.X3.toBitVec
   let N := keccak256WordsLeafStack
   StackOk m N ∧ RcAt m N ∧ RowsAt m.dmem r a q rows ∧ NoWrap r rowsBytes ∧
-    m.regs.X1.toNat = rows.zeros + rows.row ∧ m.regs.X2.toNat = 8 * (rows.zeros + rows.row) ∧
+    m.regs.X1.toNat = rows.width ∧ m.regs.X2.toNat = 8 * rows.width ∧
     m.regs.X4.toNat < rows.positions.size ∧
     Apart r rowsBytes (stackBelow m N) N ∧ Apart a.addr a.size (stackBelow m N) N ∧
     NoWrap a.addr a.size ∧ Mapped m.dmem out 32 ∧ NoWrap out 32 ∧ Apart out 32 (stackBelow m N) N ∧

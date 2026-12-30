@@ -135,7 +135,7 @@ theorem rowsKeep (h : Ctx a q rows m0) (f : FR m0 d) : RowsAt d.dmem (rg m0 .X3)
   intro j hj
   rw [off_add, hr (8 * i + j) (by
     rw [length_wordBytes] at hj
-    change 8 * i + j < 48
+    change 8 * i + j < 40
     omega)]
   change m0.dmem.get? (off (rg m0 .X3) (8 * i + j)) = _
   rw [← off_add]

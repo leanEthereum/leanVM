@@ -88,7 +88,7 @@ These notes apply to leanXMSS verification as well: the same assembly file holds
 
 Proving an aggregate, verifying one when decoding it, and committing to, opening and verifying leanPCS run on a thread of the library's own, so the caller's stack size does not matter to them. Aggregation first verifies its raw signatures on the calling thread, as `verify` does: the caller's stack must hold the leanSPHINCS budget above when the call takes a leanSPHINCS signature, and the smaller leanXMSS budget otherwise, each plus the headroom above.
 
-The leanVM verifier's stack budget is 18,816 bytes on `x86_64` and 19,344 bytes on `aarch64`, plus the 8-byte x86-64 return address and caller frames. The verifier uses 100,196 64-bit words of working area (801,568 bytes).
+The leanVM verifier's stack budget is 18,768 bytes on `x86_64` and 19,344 bytes on `aarch64`, plus the 8-byte x86-64 return address and caller frames. The verifier uses 100,196 64-bit words of working area (801,568 bytes).
 
 Where your build does the final link, it must keep the instructions:
 

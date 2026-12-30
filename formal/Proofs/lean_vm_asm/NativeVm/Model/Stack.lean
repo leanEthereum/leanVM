@@ -25,15 +25,15 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier
 def levelShape (messageLogBefore : Nat) (level : Whir.Level) (width : Nat) : Nat × Nat :=
   (messageLogBefore - level.fold + level.logInvRate, width)
 
-/-- **`commitStack`**: the stack's root, read at level `0`'s shape, its leaves' rows the `lanes`
-the commitment encodes. -/
+/-- **`commitStack`**: the stack's root, read at level `0`'s shape, a leaf the words of the `lanes`
+lanes the commitment holds. -/
 def commitStack (logN lanes logInvRate : Nat) : VM Unit := do
   let config ← liftOpt (Whir.ladder logN logInvRate)
   match config with
   | [] => reject
   | level :: _ =>
-    let (height, width) := levelShape logN level (2 ^ level.fold)
-    readCommitment height width lanes
+    let (height, width) := levelShape logN level lanes
+    readCommitment height width
 
 /-- **`readOod`**: the stack commitment's out-of-domain claim. -/
 def readOod (stackLog : Nat) : VM StackClaimW := do

@@ -114,7 +114,7 @@ theorem fold_authenticated (h : EachRowFinalPre a q rows mu m0) (hp : Placed cod
       · rw [rv hs (r := .rdx) (v := .reg .rax) (by rw [after_eq run_b6]; rfl)]; exact hn
       · exact reg_word hs (by rw [after_eq run_b6]; rfl) (hlo (56, reg m0 .r8) (by simp))
       · exact reg_word hs (by rw [after_eq run_b6]; rfl) (hlo (64, reg m0 .r9) (by simp))
-    have hlanecap : (lanesFor m0 ws).size ≤ 64 := (EachRow.lanesOf_size_le _ _).trans hlen
+    have hlanecap : (lanesFor m0 ws).size ≤ 64 := EachRow.lanesOf_size_le _ _ hlen
     refine direct_call (Sc := foldRowStack) hl hfr hlo (by decide) (infix_of b6_in_code (by simp [b6]) hp) rfl
       (after_eq run_b6 ▸ run_b6) (by rw [after_eq run_b6]; rfl) (by rw [after_eq run_b6]; decide) hwf' hm' hfold ?_ ?_ ?_
     · intro mc ht hfr _

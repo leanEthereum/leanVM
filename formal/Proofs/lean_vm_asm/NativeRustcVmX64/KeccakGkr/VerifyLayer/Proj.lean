@@ -187,7 +187,7 @@ theorem Body.claim_first [Labels] (hpre : VerifyLayerPre a s c m0) {o : Nat} {d 
       exact g.ca (by omega)
     rcases hq with hq | hq | hq
     · rw [Sym.inRange_iff (by rw [hsb, stack_eq]; omega), hsb, stack_eq, haddr] at hq; omega
-    · change InRange _ 784 _ at hq
+    · change InRange _ 728 _ at hq
       rw [Sym.inRange_iff ht, haddr] at hq; omega
     · change InRange (off (sA m0) 161280) 1536 _ at hq
       rw [Sym.inRange_iff (by rw [he]; omega), he, haddr] at hq; omega

@@ -8,7 +8,7 @@ public import NativeRustcVm.Tables.Same
 /-!
 # A `Rows` moved
 
-`final_level` and `next_level` copy the `Rows` `query_openings` returned (six words) before
+`final_level` and `next_level` copy the `Rows` `query_openings` returned (five words) before
 handing it to `each_row`: the copy represents the same rows where the proof area and the
 positions' bytes stayed the same (`rowsAt_move`).
 -/
@@ -47,20 +47,19 @@ theorem bytesAt_area {d d' : Mem 64} {a : Region} {p : BitVec 64} {bs : List UIn
   rw [e, ha _ (by omega), ← e]
   exact h i hi
 
-/-- **The rows moved**: their six words copied to `r'`, the proof area and the positions' bytes
+/-- **The rows moved**: their five words copied to `r'`, the proof area and the positions' bytes
 the same. -/
 theorem rowsAt_move {d d' : Mem 64} {r r' m : BitVec 64} {a : Region} {rows : RowsW}
     (h : RowsAt d r a m rows)
-    (hw : ∀ i < 6, ∀ u : UInt64, WordAt d (off r (8 * i)) u → WordAt d' (off r' (8 * i)) u)
+    (hw : ∀ i < 5, ∀ u : UInt64, WordAt d (off r (8 * i)) u → WordAt d' (off r' (8 * i)) u)
     (ha : Same d d' a.addr a.size) (hm : Same d d' m (8 * queryCap)) : RowsAt d' r' a m rows := by
-  obtain ⟨⟨p, hp0, hp, hl, hb, hin⟩, h16, h24, ⟨hle, hps⟩, h32, h40, hwl, hbl⟩ := h
+  obtain ⟨⟨p, hp0, hp, hl, hb, hin⟩, h16, h24, ⟨hle, hps⟩, h32, hwl, hbl⟩ := h
   have w0 : ∀ u : UInt64, WordAt d r u → WordAt d' r' u := fun u hu ↦ by
     have := hw 0 (by omega) u (by rw [show 8 * 0 = 0 from rfl, off_zero]; exact hu)
     rwa [show 8 * 0 = 0 from rfl, off_zero] at this
   exact ⟨⟨p, hp0, w0 _ hp, hw 1 (by omega) _ hl, bytesAt_area hb hin ha, hin⟩,
     hw 2 (by omega) _ h16, hw 3 (by omega) _ h24,
-    ⟨hle, Tables.WordsAt.of_same hps hm (by omega)⟩, hw 4 (by omega) _ h32,
-    hw 5 (by omega) _ h40, hwl, hbl⟩
+    ⟨hle, Tables.WordsAt.of_same hps hm (by omega)⟩, hw 4 (by omega) _ h32, hwl, hbl⟩
 
 end
 

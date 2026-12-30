@@ -3,7 +3,7 @@ module
 public import NativeRustcVmX64.Spec.Layout
 public import NativeRustcVm.Top.Same
 public import NativeRustcVmX64.Top.VerifyExecution.Bus
-import NativeVm.Equiv.Stack
+import NativeVm.Equiv.Whir
 
 /-! `verify_execution`'s commitment and out-of-domain sample (`b2`–`b5`). -/
 
@@ -24,7 +24,7 @@ variable [Host] {k : Nat}
 
 omit [Host] in
 private theorem commitmentOpenOk {a : Region} {s s' : TState} {logN lanes rate : Nat} {u : Unit}
-    (ha : a.addr.toNat + a.size < 2 ^ 64) (he : s.roots.size = 0)
+    (ha : a.addr.toNat + a.size < 2 ^ 64) (he : s.roots.size = 0) (hlanes : lanes ≤ 2 ^ Whir.initialFold)
     (hr : (commitStack logN lanes rate).run s = some (u, s')) : OpenOk a s' := by
   refine ⟨?_, ha⟩
   unfold commitStack at hr
@@ -39,9 +39,8 @@ private theorem commitmentOpenOk {a : Region} {s s' : TState} {logN lanes rate :
     | nil => cases (show none = some (u, s') from hr)
     | cons l rest =>
       have hf := NativeVm.Equiv.ladder_head_fold hl
-      change (readCommitment (logN - l.fold + l.logInvRate) (2 ^ l.fold) lanes).run s =
+      change (readCommitment (logN - l.fold + l.logInvRate) lanes).run s =
         some (u, s') at hr
-      rw [hf] at hr
       unfold readCommitment at hr
       rw [run_bind_eq] at hr
       cases hd : readDigest.run s with
@@ -56,7 +55,7 @@ private theorem commitmentOpenOk {a : Region} {s s' : TState} {logN lanes rate :
         intro r hmem
         simp only [hnil, Array.mem_push, Array.not_mem_empty, false_or] at hmem
         subst r
-        exact (by decide : 2 ^ Whir.initialFold ≤ maxLeafWords)
+        exact hlanes.trans (by decide : 2 ^ Whir.initialFold ≤ maxLeafWords)
 
 /-- The out-of-domain sample and its success test. -/
 theorem callOod (hp : Placed code k)
@@ -141,7 +140,8 @@ theorem callCommit (hp : Placed code k)
     (hr14 : reg st.data .r14 = reg m0 .rdx) (hbp : reg st.data .rbp = reg m0 .rcx)
     {s : TState} (hts : TStateAt st.data.dmem (reg m0 .rdi) a s) (hroots : s.roots.size = 0)
     {L : LayoutW} (hL : LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L) (hsl : L.stackLog ≤ 32)
-    {program : NativeVm.Model.Program} {P : Vector UInt64 4} (cont : TablesCont k a m0 program P L rate) :
+    {program : NativeVm.Model.Program} {P : Vector UInt64 4} (cont : TablesCont k a m0 program P L rate)
+    (hlanesLe : L.stackLanes ≤ 2 ^ LeanVM.Parameters.Whir.initialFold) :
     Eventually (step1 Host.exe) (Done a m0 ((walkCommit program P L rate).run s)) st := by
   refine callBlock hp g h b2_in_code (by simp [b2]) exit_b2 ok_b2.1 (by decide) (by decide) hpc
     fun st1 hm1 hC hk1 hs1 hpc1 ↦ ?_
@@ -215,7 +215,7 @@ theorem callCommit (hp : Placed code k)
   have hbp' := (hk3 .rbp (by simp)).trans (hsv.1 .rbp rfl)
   exact callOod hp hro hbb g h3 (hpc3.trans (by rw [Nat.add_assoc, b3_next]))
     (by rw [h13']; exact eR13) (hbp'.trans eRbp) (by rw [hd3]; exact hn2)
-    (by rw [hd3]; exact hts') (by omega) (commitmentOpenOk g.aN hroots hr)
+    (by rw [hd3]; exact hts') (by omega) (commitmentOpenOk g.aN hroots hlanesLe hr)
     (by rw [hd3]; exact hL2) hsl (by rw [h14']; exact eR14) cont
 
 end

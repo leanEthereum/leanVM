@@ -92,22 +92,22 @@ theorem nextScalar_spec (hp : Placed code k) (a : NativeRustcVm.Region) (s : TSt
   set t := m0.regs.X1.toBitVec with htdef
   set o := m0.regs.X0.toBitVec with hodef
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, hTA⟩ := hts.footprint
-  have hTn' : t.toNat + 784 ≤ 2 ^ 64 := hTn
+  have hTn' : t.toNat + 728 ≤ 2 ^ 64 := hTn
   have hon' : o.toNat + 32 ≤ 2 ^ 64 := hon
-  have hoT' : o.toNat + 32 ≤ t.toNat ∨ t.toNat + 784 ≤ o.toNat := hoT
+  have hoT' : o.toNat + 32 ≤ t.toNat ∨ t.toNat + 728 ≤ o.toNat := hoT
   have hend := hts.proof_end
   -- `b0`, `b1` run in the `TState`'s environment.
-  have hwfT : ∀ d : MachineData, d.dmem = m0.dmem → (Env.ofMachine d [(t, 784)]).WF := fun d hd ↦
+  have hwfT : ∀ d : MachineData, d.dmem = m0.dmem → (Env.ofMachine d [(t, 728)]).WF := fun d hd ↦
     Env.wf_of ⟨⟨fun i hi ↦ by
       show (d.dmem.get? _).isSome
       rw [hd]; exact hTm i hi, hTn⟩, trivial⟩ (List.pairwise_singleton _ _)
-  have hmT : ∀ d : MachineData, Same m0 d → Match (Env.ofMachine d [(t, 784)]) tsS d := fun d hd ↦
+  have hmT : ∀ d : MachineData, Same m0 d → Match (Env.ofMachine d [(t, 728)]) tsS d := fun d hd ↦
     match_ofMachine ⟨rfl, nofun, trivial⟩ rfl ⟨known_ptr rfl (by
       show d.regs.X1.toBitVec = _; rw [hd.x1]), trivial⟩ trivial trivial trivial
   have hK0 : Same m0 m0 := ⟨rfl, ⟨fun _ _ ↦ rfl, rfl, fun _ h ↦ h⟩, rfl, rfl, rfl⟩
   -- A block of `tsS` keeps what `Same` asks.
   have keep : ∀ {ds : List Directive} {d d' : MachineData} (hd : Same m0 d),
-      Match (Env.ofMachine d [(t, 784)]) (after ds tsS) d' → (after ds tsS).mem = [] →
+      Match (Env.ofMachine d [(t, 728)]) (after ds tsS) d' → (after ds tsS).mem = [] →
       keeps tsS (after ds tsS) = true →
       (∀ r ∈ allXRegs, r ≠ .X8 → (after ds tsS).reg r = tsS.reg r) → Same m0 d' := by
     intro ds d d' hd hm' hmem hk hr
@@ -131,7 +131,7 @@ theorem nextScalar_spec (hp : Placed code k) (a : NativeRustcVm.Region) (s : TSt
   cases hg : s.sponge.ground with
   | some c =>
     rw [hg] at hgr
-    have htag : (Env.ofMachine m0 [(t, 784)]).load 0 336 8 = (1 : UInt64).toBitVec :=
+    have htag : (Env.ofMachine m0 [(t, 728)]).load 0 336 8 = (1 : UInt64).toBitVec :=
       load_ofMachine (o := 336) rfl hgr.1
     simp only [SBool.eval, CmpOp.apply, Sym.eval, htag] at hpc1
     simp (config := { decide := true }) only [↓reduceIte] at hpc1
@@ -140,7 +140,7 @@ theorem nextScalar_spec (hp : Placed code k) (a : NativeRustcVm.Region) (s : TSt
       (run_ground (by rw [hg]; rfl))
   | none =>
   rw [hg] at hgr
-  have htag : (Env.ofMachine m0 [(t, 784)]).load 0 336 8 = (0 : UInt64).toBitVec :=
+  have htag : (Env.ofMachine m0 [(t, 728)]).load 0 336 8 = (0 : UInt64).toBitVec :=
     load_ofMachine (o := 336) rfl hgr
   simp only [SBool.eval, CmpOp.apply, Sym.eval, htag] at hpc1
   simp (config := { decide := true }) only [↓reduceIte] at hpc1
@@ -151,7 +151,7 @@ theorem nextScalar_spec (hp : Placed code k) (a : NativeRustcVm.Region) (s : TSt
     rcases Nat.eq_zero_or_pos s.proof.length with h | h
     · omega
     · have := hqa h; have := q.isLt; omega
-  have hlen' : (Env.ofMachine st1.data [(t, 784)]).load 0 376 8 =
+  have hlen' : (Env.ofMachine st1.data [(t, 728)]).load 0 376 8 =
       s.proof.length.toUInt64.toBitVec :=
     load_ofMachine (o := 376) rfl (by rw [hK1.dmem]; exact hlw)
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) exit_b1 (hwfT st1.data hK1.dmem) hpc1
@@ -183,8 +183,8 @@ theorem nextScalar_spec (hp : Placed code k) (a : NativeRustcVm.Region) (s : TSt
   obtain ⟨hqa1, hqa2⟩ := hqa hpos
   have hq16 : q.toNat + 24 ≤ 2 ^ 64 := by omega
   have hoA' : o.toNat + 32 ≤ a.addr.toNat ∨ a.addr.toNat + a.size ≤ o.toNat := hoA
-  have hTA' : t.toNat + 784 ≤ a.addr.toNat ∨ a.addr.toNat + a.size ≤ t.toNat := hTA
-  have hwf2 : (Env.ofMachine st2.data [(t, 784), (o, 32), (q, 24)]).WF := by
+  have hTA' : t.toNat + 728 ≤ a.addr.toNat ∨ a.addr.toNat + a.size ≤ t.toNat := hTA
+  have hwf2 : (Env.ofMachine st2.data [(t, 728), (o, 32), (q, 24)]).WF := by
     refine Env.wf_of ⟨⟨fun i hi ↦ ?_, hTn⟩, ⟨fun i hi ↦ ?_, hon⟩, ⟨fun i hi ↦ ?_, hq16⟩, trivial⟩ ?_
     · show (st2.data.dmem.get? _).isSome
       rw [hK2.dmem]; exact hTm i hi
@@ -196,30 +196,30 @@ theorem nextScalar_spec (hp : Placed code k) (a : NativeRustcVm.Region) (s : TSt
         (List.Pairwise.cons (fun e he ↦ ?_) (List.pairwise_singleton _ _))
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at he
         rcases he with rfl | rfl
-        · show t.toNat + 784 ≤ o.toNat ∨ o.toNat + 32 ≤ t.toNat
+        · show t.toNat + 728 ≤ o.toNat ∨ o.toNat + 32 ≤ t.toNat
           omega
-        · show t.toNat + 784 ≤ q.toNat ∨ q.toNat + 24 ≤ t.toNat
+        · show t.toNat + 728 ≤ q.toNat ∨ q.toNat + 24 ≤ t.toNat
           omega
       · simp only [List.mem_singleton] at he
         subst he
         show o.toNat + 32 ≤ q.toNat ∨ q.toNat + 24 ≤ o.toNat
         omega
-  have hm2' : Match (Env.ofMachine st2.data [(t, 784), (o, 32), (q, 24)]) bodyS st2.data := by
+  have hm2' : Match (Env.ofMachine st2.data [(t, 728), (o, 32), (q, 24)]) bodyS st2.data := by
     refine match_ofMachine ⟨rfl, nofun, rfl, nofun, rfl, nofun, trivial⟩ rfl
       ⟨known_ptr rfl (by show st2.data.regs.X1.toBitVec = _; rw [hK2.x1]),
         known_ptr rfl (by show st2.data.regs.X0.toBitVec = _; rw [hK2.x0]), trivial⟩
       trivial trivial ⟨?_, trivial⟩
-    show (Env.ofMachine st2.data [(t, 784), (o, 32), (q, 24)]).load 0 368 8 =
-      (Env.ofMachine st2.data [(t, 784), (o, 32), (q, 24)]).base 2 + BitVec.ofInt 64 0
+    show (Env.ofMachine st2.data [(t, 728), (o, 32), (q, 24)]).load 0 368 8 =
+      (Env.ofMachine st2.data [(t, 728), (o, 32), (q, 24)]).base 2 + BitVec.ofInt 64 0
     rw [load_ofMachine (o := 368) rfl (by rw [hK2.dmem]; exact hqw),
-      show (Env.ofMachine st2.data [(t, 784), (o, 32), (q, 24)]).base 2 = q from rfl,
+      show (Env.ofMachine st2.data [(t, 728), (o, 32), (q, 24)]).base 2 = q from rfl,
       ofInt_zero64, BitVec.add_zero]
   refine exec_at (infix_of b2_in_code (by simp [b2]) hp) exit_b2 hwf2 hpc2 hm2'
     fun st3 hm3 hpc3 => ?_
   obtain ⟨hw328, hw336, hwt, hw0, hw1, hw2, hws, hkeeps, h30⟩ := body_b2
   have hx30 : st3.data.regs.X30 = m0.regs.X30 := (Match.reg_eq hm2' hm3 rfl h30).trans hK2.x30
   have hs3 : SameOutside st2.data.dmem st3.data.dmem (fun x ↦
-      Touch t 784 (fun j ↦ 368 ≤ j ∧ j < 384) x ∨ NativeRustcVm.InRange o 32 x) :=
+      Touch t 728 (fun j ↦ 368 ≤ j ∧ j < 384) x ∨ NativeRustcVm.InRange o 32 x) :=
     fun x hx ↦ hm3.get?_mem0 hwf2 fun hW ↦ hx (touch_of_written2 hwf2 rfl rfl (by omega) hws hW)
   have hs03 : SameOutside m0.dmem st3.data.dmem (fun x ↦
       Touch t tstateBytes (fun j ↦ 368 ≤ j ∧ j < 384) x ∨ NativeRustcVm.InRange o 32 x) :=
@@ -228,13 +228,13 @@ theorem nextScalar_spec (hp : Placed code k) (a : NativeRustcVm.Region) (s : TSt
   have hb0 := wordAt_of_bytesAt hqb (o := 0) (by omega)
   have hb8 := wordAt_of_bytesAt hqb (o := 8) (by omega)
   have hb16 := wordAt_of_bytesAt hqb (o := 16) (by omega)
-  have hl0 : (le8 2 0).eval (Env.ofMachine st2.data [(t, 784), (o, 32), (q, 24)]) =
+  have hl0 : (le8 2 0).eval (Env.ofMachine st2.data [(t, 728), (o, 32), (q, 24)]) =
       (wordAt s.proof 0).toBitVec := le8_ofMachine rfl (by rw [hK2.dmem]; exact hb0)
-  have hl8 : (le8 2 8).eval (Env.ofMachine st2.data [(t, 784), (o, 32), (q, 24)]) =
+  have hl8 : (le8 2 8).eval (Env.ofMachine st2.data [(t, 728), (o, 32), (q, 24)]) =
       (wordAt s.proof 8).toBitVec := le8_ofMachine rfl (by rw [hK2.dmem]; exact hb8)
-  have hl16 : (le8 2 16).eval (Env.ofMachine st2.data [(t, 784), (o, 32), (q, 24)]) =
+  have hl16 : (le8 2 16).eval (Env.ofMachine st2.data [(t, 728), (o, 32), (q, 24)]) =
       (wordAt s.proof 16).toBitVec := le8_ofMachine rfl (by rw [hK2.dmem]; exact hb16)
-  have hlq : (Env.ofMachine st2.data [(t, 784), (o, 32), (q, 24)]).load 0 368 8 = q :=
+  have hlq : (Env.ofMachine st2.data [(t, 728), (o, 32), (q, 24)]).load 0 368 8 = q :=
     load_ofMachine (o := 368) rfl (by rw [hK2.dmem]; exact hqw)
   have hq' : NativeRustcVm.WordAt st3.data.dmem (off t 368) (UInt64.ofBitVec (off q 24)) := by
     have := wordAt_write hm3 (r := 0) (o := 368) rfl (by omega) hw328

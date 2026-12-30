@@ -27,10 +27,10 @@ private abbrev Goal [Host] (a : NativeRustcVm.Region) (s : TState) (m : MachineD
 private structure Geo [Labels] (a : NativeRustcVm.Region) (m : MachineData) : Prop where
   st : StackOk m readDigestStack
   rc : RcAt m readDigestStack
-  tm : Mapped m.dmem (t m) 784
-  tn : NativeRustcVm.NoWrap (t m) 784
+  tm : Mapped m.dmem (t m) 728
+  tn : NativeRustcVm.NoWrap (t m) 728
   an : NativeRustcVm.NoWrap a.addr a.size
-  ta : NativeRustcVm.Apart (t m) 784 a.addr a.size
+  ta : NativeRustcVm.Apart (t m) 728 a.addr a.size
   tok : TStateOk m (t m) a readDigestStack
   out : OutOk m (t m) a (o m) 40 readDigestStack
   got : GotAt m readDigestStack [(t m, tstateBytes), (a.addr, a.size), (o m, 40), (rcAddr, 192)] ["memcpy"]
@@ -46,7 +46,7 @@ private theorem Geo.wf (g : Geo a m) {d : MachineData} {R : List (BitVec 64 × N
     (frameEnv m d 96 R (fun _ ↦ 0) ret).WF :=
   frame_wf ⟨Mapped.keeps (frame_mapped g.st (by decide)) hk, g.fn⟩ hm ha
 
-private theorem Geo.tF (g : Geo a m) : NativeRustcVm.Apart (t m) 784 (fb m) 104 :=
+private theorem Geo.tF (g : Geo a m) : NativeRustcVm.Apart (t m) 728 (fb m) 104 :=
   apart_frame g.tok.1 g.st.1 (by decide)
 
 private theorem Geo.aF (g : Geo a m) : NativeRustcVm.Apart a.addr a.size (fb m) 104 :=
@@ -90,7 +90,7 @@ private theorem Geo.invoke (g : Geo a m) {s : TState} {x : EW} {d : MachineState
   have hrsp : rspOf d.data = fb m := by rw [hf.sp, off_zero]
   have htmp : OutOk d.data (t m) a (off (fb m) 16) 24 absorbStack :=
     OutOk.frame g.st (by decide) hrsp hf.kept (by decide) (by decide) g.tok g.rc
-  have hx : NativeRustcVm.NoWrap (t m) 368 := Nat.le_trans (Nat.add_le_add_left (by decide : 368 ≤ 784) _) g.tn
+  have hx : NativeRustcVm.NoWrap (t m) 368 := Nat.le_trans (Nat.add_le_add_left (by decide : 368 ≤ 728) _) g.tn
   have hR : ∀ q, Writes m q → ¬ NativeRustcVm.InRange rcAddr 192 q := by
     rintro q (h | h) hr
     · exact not_inRange_of_apart (Apart.symm' g.tok.2.2) g.rc.2.1 g.tn hr h
@@ -101,17 +101,17 @@ private theorem Geo.invoke (g : Geo a m) {s : TState} {x : EW} {d : MachineState
     unfold AbsorbPre
     rw [hrdi, hrsi]
     refine ⟨stackOk_callee g.st hf.kept hrsp (by decide), RcAt.callee g.rc (rc_keep hW hR) hrsp g.st.1 (by decide),
-      ⟨fun i hi ↦ hts.footprint.1.1 i (Nat.lt_of_lt_of_le hi (show 368 ≤ 784 by decide)), hx,
+      ⟨fun i hi ↦ hts.footprint.1.1 i (Nat.lt_of_lt_of_le hi (show 368 ≤ 728 by decide)), hx,
         apart_callee (n' := absorbStack) (Apart.symm' (Apart.sub (Apart.symm' g.tok.1) le_rfl
-          (Nat.add_le_add_left (by decide : 368 ≤ 784) _))) hrsp g.st.1 (by decide),
-        Apart.symm' (Apart.sub (Apart.symm' g.tok.2.2) le_rfl (Nat.add_le_add_left (by decide : 368 ≤ 784) _))⟩,
-      hts.sponge, harg, htmp.2.1, Apart.sub htmp.2.2.1 le_rfl (Nat.add_le_add_left (by decide : 368 ≤ 784) _),
+          (Nat.add_le_add_left (by decide : 368 ≤ 728) _))) hrsp g.st.1 (by decide),
+        Apart.symm' (Apart.sub (Apart.symm' g.tok.2.2) le_rfl (Nat.add_le_add_left (by decide : 368 ≤ 728) _))⟩,
+      hts.sponge, harg, htmp.2.1, Apart.sub htmp.2.2.1 le_rfl (Nat.add_le_add_left (by decide : 368 ≤ 728) _),
       htmp.2.2.2.2.1, got_callee g.got hg hrsp g.st.1 (by decide) ?_⟩
     intro l hl b hb
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
     rcases hb with rfl | rfl
     · exact Apart.sub ((g.got.1 l hl).2.2.2 (t m, tstateBytes) (by simp)) le_rfl
-        (Nat.add_le_add_left (by decide : 368 ≤ 784) _)
+        (Nat.add_le_add_left (by decide : 368 ≤ 728) _)
     · exact (g.got.1 l hl).2.2.2 (rcAddr, 192) (by simp)
   refine call_then hpc habs hpre fun d' hpc' hrsp' ⟨hsp, hs, hsv⟩ ↦ ?_
   rw [hrdi, hrdx] at hsp
@@ -310,11 +310,11 @@ private theorem parse_some (hp : Placed code k) {s : TState} (g : Geo a m)
     have h := g.aF
     unfold NativeRustcVm.Apart at h ⊢
     omega
-  have htP : NativeRustcVm.Apart (t m) 784 p 32 := by
+  have htP : NativeRustcVm.Apart (t m) 728 p 32 := by
     have h := g.ta
     unfold NativeRustcVm.Apart at h ⊢
     omega
-  let e := frameEnv m d.data 96 [(t m, 784), (p, 32)] (fun _ ↦ 0)
+  let e := frameEnv m d.data 96 [(t m, 728), (p, 32)] (fun _ ↦ 0)
     (Host.addrOf (k + NativeRustcVmX64.Vm.TStateReadDigest.b2Offset + b2.length)).toBitVec
   have hwf : e.WF := by
     refine g.wf hf.kept ?_ (List.Pairwise.cons ?_ (List.pairwise_pair.mpr ?_))
@@ -354,10 +354,10 @@ private theorem parse_some (hp : Placed code k) {s : TState} (g : Geo a m)
     fun q hq ↦ (hso1 q fun h ↦ hq (h.elim (fun h ↦ Or.inl (inRange_of_touch g.tn h))
       (fun h ↦ Or.inr (g.fstk h)))).trans (hW q hq)
   have hp32 : (off p 32).toNat = p.toNat + 32 := toNat_off (by omega)
-  have hp' := wordAt_write hm1 (r := 1) (o := 368) (b := t m) (sz := 784) rfl (by decide) hwp
+  have hp' := wordAt_write hm1 (r := 1) (o := 368) (b := t m) (sz := 728) rfl (by decide) hwp
   change NativeRustcVm.WordAt _ (off (t m) 368) (UInt64.ofBitVec (32#64 + e.load 1 368 8)) at hp'
   rw [hlp, BitVec.add_comm] at hp'
-  have hl' := wordAt_write hm1 (r := 1) (o := 376) (b := t m) (sz := 784) rfl (by decide) hwl
+  have hl' := wordAt_write hm1 (r := 1) (o := 376) (b := t m) (sz := 728) rfl (by decide) hwl
   have hlen : s.proof.length < 2 ^ 64 := by
     have := g.an; unfold NativeRustcVm.NoWrap at this; omega
   have hlv : (take32.eval e) = (s.proof.drop 32).length.toUInt64.toBitVec := by
@@ -441,7 +441,7 @@ theorem readDigest_spec (hp : Placed code k)
   rintro m ⟨hst, hrc, hts, htok, hout, hgot⟩
   obtain ⟨⟨htm, htn⟩, ⟨ham, han⟩, hta⟩ := hts.footprint
   let g : Geo a m := ⟨hst, hrc, htm, htn, han, hta, htok, hout, hgot⟩
-  have hwf (d : MachineData) (hk : Kept m.dmem d.dmem) : (frameEnv m d 96 [(t m, 784)]).WF :=
+  have hwf (d : MachineData) (hk : Kept m.dmem d.dmem) : (frameEnv m d 96 [(t m, 728)]).WF :=
     g.wf hk (by
       intro b hb
       obtain rfl := List.mem_singleton.mp hb
@@ -468,14 +468,14 @@ theorem readDigest_spec (hp : Placed code k)
   cases hg : s.sponge.ground with
   | some c =>
     rw [hg] at hgr
-    have htag : (frameEnv m m 96 [(t m, 784)]).load 1 336 1 = 1#64 :=
+    have htag : (frameEnv m m 96 [(t m, 728)]).load 1 336 1 = 1#64 :=
       load1_of_tag (Or.inr rfl) hgr.1
     simp (config := {decide := true}) only [htag, ↓reduceIte] at hpc1
     exact finish_none hp g (readDigest_none (Or.inl (by simp [hg])))
       (hpc1.trans (hp.label label_2_at)) hf1 hdi1 hW1
   | none =>
     rw [hg] at hgr
-    have htag : (frameEnv m m 96 [(t m, 784)]).load 1 336 1 = 0#64 :=
+    have htag : (frameEnv m m 96 [(t m, 728)]).load 1 336 1 = 0#64 :=
       load1_of_tag (Or.inl rfl) hgr
     simp (config := {decide := true}) only [htag, ↓reduceIte] at hpc1
     refine exec_at (infix_of b1_in_code (by simp [b1]) hp) run_b1 (hwf _ hf1.kept) nofun
@@ -493,7 +493,7 @@ theorem readDigest_spec (hp : Placed code k)
       · omega
       · have hp' : 0 < p.toNat := Nat.pos_of_ne_zero (fun hh ↦ hp0 (BitVec.eq_of_toNat_eq hh))
         have := ha h; have := g.an; unfold NativeRustcVm.NoWrap at *; omega
-    have hlv : (frameEnv m d1.data 96 [(t m, 784)]).load 1 376 8 =
+    have hlv : (frameEnv m d1.data 96 [(t m, 728)]).load 1 376 8 =
         s.proof.length.toUInt64.toBitVec := by
       rw [off_off] at hlw
       exact load_ofMachine (o := 376) rfl hlw

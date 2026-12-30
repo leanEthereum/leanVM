@@ -5,7 +5,7 @@ public import Bridge.NativeRustcVmArm.Code.Vm.FinalLevel
 public meta import Bridge.NativeRustcVmArm.Code.Vm.FinalLevel
 public meta import NativeRustcVmArm.Whir.Common
 
-/-! Symbolic blocks of `final_level`. The local frame is 2336 bytes; the incoming
+/-! Symbolic blocks of `final_level`. The local frame is 2320 bytes; the incoming
 workspace argument at its end is read before any write to the workspace. -/
 
 namespace NativeRustcVmArm.Whir.FinalLevel
@@ -14,8 +14,8 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.FinalLevel
 
 @[expose] public section
 
-abbrev frameBytes : Nat := 2336
-abbrev savedOff : Nat := 2240
+abbrev frameBytes : Nat := 2320
+abbrev savedOff : Nat := 2224
 
 def entryS : SState := init [(frameBytes, true)] (.ptr 0 frameBytes)
 def fS : SState := init [(frameBytes, true)] (.ptr 0 0)

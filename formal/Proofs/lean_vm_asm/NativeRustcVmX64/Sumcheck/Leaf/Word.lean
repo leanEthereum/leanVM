@@ -6,11 +6,10 @@ public import Mathlib.Tactic.LinearCombination
 /-!
 # `keccak256_words::<query_openings's closure>` on x86-64: a word into a lane
 
-Leaf `k`'s row in the proof's bytes (`start`, `stop`; its words `Geo.rowW`), the word the function
-hashes as the code reads it (`wv_zero`, `wv_row`). The whole blocks' loop keeps its counts in the
-frame's slots (`Sl`). A turn of the whole blocks' lane loop (`LA`, `stepA`: `b22`, `b20` or `b23`
-and `b24`, then `b21`) and of the last block's (`LB`, `stepB`: `b35`, `b33` or `b36` and `b37`,
-then `b34`) XORs word `i` into lane `c`.
+Leaf `k`'s bytes in the proof (`start`, `stop`), the word the function hashes as the code reads it
+(`wv_row`). The whole blocks' path keeps its counts in the frame's slots (`Sl`). A lane's read
+block XORs word `i` of the leaf into lane `j` (`readLane`), from the whole blocks' state (`LA`) and
+from the last block's (`LB`).
 -/
 
 namespace NativeRustcVmX64.Sumcheck.Leaf
@@ -18,8 +17,8 @@ namespace NativeRustcVmX64.Sumcheck.Leaf
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.Keccak256WordsOfQueryOpenings
 open NativeRustcVmX64.Transcript NativeRustcVm.Transcript NativeVm.Model LeanVM.Semantics
 open NativeRustcVm.Keccak (wordBlocks)
-open NativeRustcVmX64.Sumcheck.RowsLeaf (leafWord_zero leafWord_row rowEnd_le ult_ofNat
-  beq_ofNat add_ofNat)
+open NativeRustcVm.Transcript.RowsLeaf (leafWord_row rowEnd_le)
+open NativeRustcVmX64.Sumcheck.RowsLeaf (ult_ofNat beq_ofNat add_ofNat mapped_of_word)
 open NativeRustcVmX64.Sumcheck.InsD (add64 mul64 keep_reg)
 
 @[expose] public section
@@ -27,66 +26,55 @@ open NativeRustcVmX64.Sumcheck.InsD (add64 mul64 keep_reg)
 /-- Position `k`. -/
 abbrev kk (m0 : MachineData) : Nat := (reg m0 .r8).toNat
 
-/-- The row's first byte. -/
-abbrev start (rows : RowsW) (k : Nat) : Nat := rows.bytes.length - (k + 1) * (8 * rows.row)
+/-- The leaf's first byte. -/
+abbrev start (rows : RowsW) (k : Nat) : Nat := rows.bytes.length - (k + 1) * (8 * rows.width)
 
-/-- The row's end. -/
-abbrev stop (rows : RowsW) (k : Nat) : Nat := rows.bytes.length - k * (8 * rows.row)
+/-- The leaf's end. -/
+abbrev stop (rows : RowsW) (k : Nat) : Nat := rows.bytes.length - k * (8 * rows.width)
 
 /-- The whole blocks. -/
 abbrev nbk (rows : RowsW) : Nat := 8 * wid rows / 136
 
 variable [Labels]
 
-/-- **The slots** of the whole blocks' path. -/
+/-- **The slots** of the frame the hash reloads. -/
 structure Sl (rows : RowsW) (m0 : MachineData) (P : BitVec 64) (d : Mem 64) : Prop where
-  nb : NativeRustcVm.WordAt d (off (fb m0) 16) (nbk rows).toUInt64
-  p : NativeRustcVm.WordAt d (off (fb m0) 24) (UInt64.ofBitVec P)
-  stp : NativeRustcVm.WordAt d (off (fb m0) 32) (stop rows (kk m0)).toUInt64
-  sta : NativeRustcVm.WordAt d (off (fb m0) 40) (start rows (kk m0)).toUInt64
-  kr : NativeRustcVm.WordAt d (off (fb m0) 48) (kk m0 * (8 * rows.row)).toUInt64
-  bl : NativeRustcVm.WordAt d (off (fb m0) 56) rows.bytes.length.toUInt64
-  r8 : NativeRustcVm.WordAt d (off (fb m0) 64) (8 * rows.row).toUInt64
-  len : NativeRustcVm.WordAt d (off (fb m0) 72) (8 * wid rows).toUInt64
-  out : NativeRustcVm.WordAt d (off (fb m0) 80) (UInt64.ofBitVec (reg m0 .rdi))
-  ovf : d.get? (off (fb m0) 15) = some 0
+  ovf : d.get? (off (fb m0) 23) = some 0
+  bl : NativeRustcVm.WordAt d (off (fb m0) 24) rows.bytes.length.toUInt64
+  nb : NativeRustcVm.WordAt d (off (fb m0) 32) (nbk rows).toUInt64
+  out : NativeRustcVm.WordAt d (off (fb m0) 40) (UInt64.ofBitVec (reg m0 .rdi))
+  sta : NativeRustcVm.WordAt d (off (fb m0) 48) (start rows (kk m0)).toUInt64
+  kr : NativeRustcVm.WordAt d (off (fb m0) 56) (kk m0 * (8 * rows.width)).toUInt64
+  len : NativeRustcVm.WordAt d (off (fb m0) 64) (8 * wid rows).toUInt64
+  stp : NativeRustcVm.WordAt d (off (fb m0) 72) (stop rows (kk m0)).toUInt64
+  p : NativeRustcVm.WordAt d (off (fb m0) 80) (UInt64.ofBitVec P)
 
-/-- **A turn of the whole blocks' lane loop**, block `b`, lane `c`. -/
-structure LA (rows : RowsW) (m0 : MachineData) (P : BitVec 64) (b c : Nat) (d : MachineData) :
+/-- **The whole blocks' loop**, block `b`, before lane `j`. -/
+structure LA (rows : RowsW) (m0 : MachineData) (P : BitVec 64) (b j : Nat) (d : MachineData) :
     Prop where
   cm : Cm m0 8 d
   sl : Sl rows m0 P d.dmem
   ln : LanesAt d.dmem (fb m0)
-    (pre (wordBlocks (wv rows (kk m0)) b) (wv rows (kk m0)) (17 * b) c)
-  rcx : reg d .rcx = BitVec.ofNat 64 c
-  r14 : reg d .r14 = BitVec.ofNat 64 (17 * b)
-  r13 : reg d .r13 = BitVec.ofNat 64 (136 * b) - BitVec.ofNat 64 (8 * rows.zeros)
-  rax : reg d .rax = BitVec.ofNat 64 (136 * b + 8 * c) - BitVec.ofNat 64 (8 * rows.zeros)
-  rbp : reg d .rbp = P + BitVec.ofNat 64 (start rows (kk m0)) -
-    BitVec.ofNat 64 (8 * rows.zeros) + BitVec.ofNat 64 (136 * b)
+    (pre (wordBlocks (wv rows (kk m0)) b) (wv rows (kk m0)) (17 * b) j)
+  r12 : reg d .r12 = BitVec.ofNat 64 (16 + 17 * b)
+  r14 : reg d .r14 = BitVec.ofNat 64 (136 * b)
+  r13 : reg d .r13 = P + BitVec.ofNat 64 (start rows (kk m0) + 128)
+  rbp : reg d .rbp = BitVec.ofNat 64 (136 * nbk rows)
   r15 : reg d .r15 = BitVec.ofNat 64 (wid rows)
-  rbx : reg d .rbx = BitVec.ofNat 64 rows.zeros
-  r8 : reg d .r8 = BitVec.ofNat 64 (8 * rows.row)
-  r12 : reg d .r12 = BitVec.ofNat 64 b
+  rbx : reg d .rbx = BitVec.ofNat 64 (8 * wid rows)
   hb : b < nbk rows
-  hc : c ≤ 17
 
-/-- **A turn of the last block's lane loop**, lane `c`. -/
-structure LB (rows : RowsW) (m0 : MachineData) (P : BitVec 64) (c : Nat) (d : MachineData) :
+/-- **The last block**, before lane `j`. -/
+structure LB (rows : RowsW) (m0 : MachineData) (P : BitVec 64) (j : Nat) (d : MachineData) :
     Prop where
   cm : Cm m0 8 d
   ln : LanesAt d.dmem (fb m0)
-    (pre (wordBlocks (wv rows (kk m0)) (nbk rows)) (wv rows (kk m0)) (17 * nbk rows) c)
-  rax : reg d .rax = BitVec.ofNat 64 (17 * nbk rows)
-  rdx : reg d .rdx = BitVec.ofNat 64 c
-  rcx : reg d .rcx = BitVec.ofNat 64 (136 * nbk rows + 8 * c) - BitVec.ofNat 64 (8 * rows.zeros)
-  r9 : reg d .r9 = P + BitVec.ofNat 64 (start rows (kk m0))
-  r8 : reg d .r8 = BitVec.ofNat 64 (8 * rows.row)
-  r15 : reg d .r15 = BitVec.ofNat 64 (wid rows)
-  rbx : reg d .rbx = BitVec.ofNat 64 rows.zeros
+    (pre (wordBlocks (wv rows (kk m0)) (nbk rows)) (wv rows (kk m0)) (17 * nbk rows) j)
+  rbp : reg d .rbp = P + BitVec.ofNat 64 (start rows (kk m0))
   r12 : reg d .r12 = reg m0 .rdi
   r14 : reg d .r14 = BitVec.ofNat 64 (8 * wid rows)
-  hc : c ≤ 17
+  r15 : reg d .r15 = BitVec.ofNat 64 (wid rows)
+  rbx : reg d .rbx = BitVec.ofNat 64 (8 * wid rows)
 
 end
 
@@ -94,57 +82,53 @@ public section
 
 variable [Labels] {a : NativeRustcVm.Region} {rows : RowsW} {m0 : MachineData} {P : BitVec 64}
 
-/-! ## The row -/
+/-! ## The leaf -/
 
-theorem Geo.rowEnd (g : Geo a rows m0 P) : (kk m0 + 1) * (8 * rows.row) ≤ rows.bytes.length :=
+theorem Geo.rowEnd (g : Geo a rows m0 P) : (kk m0 + 1) * (8 * rows.width) ≤ rows.bytes.length :=
   rowEnd_le g.hk g.hlen
 
 theorem Geo.len_le (g : Geo a rows m0 P) : rows.bytes.length ≤ 114176 := by
   rw [g.hlen]
-  have : rows.row ≤ 64 := by have := g.hW; simp only [wid] at this; omega
-  calc 8 * rows.row * rows.positions.size ≤ 8 * 64 * 223 :=
+  have : rows.width ≤ 64 := g.hW
+  calc 8 * rows.width * rows.positions.size ≤ 8 * 64 * 223 :=
         Nat.mul_le_mul (Nat.mul_le_mul_left 8 this) g.hsz
     _ = 114176 := rfl
 
+/-- **The word the code reads**: the leaf's word `i`. -/
+theorem wv_row (g : Geo a rows m0 P) {i : Nat} (h : i < wid rows) :
+    wv rows (kk m0) i = wordAt rows.bytes (start rows (kk m0) + 8 * i) := by
+  simp only [wv, h, ↓reduceIte]
+  exact leafWord_row g.hk g.hlen h
+
 omit [Labels] in
-/-- **The word the code reads**: zero below the zeros or past the width. -/
-theorem wv_zero {k i : Nat} (h : i < rows.zeros ∨ wid rows ≤ i) : wv rows k i = 0 := by
-  rcases h with h | h
-  · unfold wv; split
-    · exact leafWord_zero h
-    · rfl
-  · simp [wv, show ¬ i < wid rows by omega]
+theorem wv_zero {k i : Nat} (h : ¬ i < wid rows) : wv rows k i = 0 := by
+  simp [wv, h]
 
-/-- **The word the code reads**: the row's word `i - zeros`. -/
-theorem wv_row (g : Geo a rows m0 P) {i : Nat} (h1 : rows.zeros ≤ i) (h2 : i < wid rows) :
-    wv rows (kk m0) i = wordAt rows.bytes (start rows (kk m0) + 8 * (i - rows.zeros)) := by
-  simp only [wv, h2, ↓reduceIte]
-  exact leafWord_row g.hk g.hlen h1 h2
-
-/-- **The row's word `j`**: mapped, not wrapping, apart from the stack, the proof's bytes' word. -/
-theorem Geo.rowW (g : Geo a rows m0 P) {d : MachineData} {o : Nat} (hc : Cm m0 o d) {j : Nat}
-    (hj : j < rows.row) :
-    NativeRustcVm.Mapped d.dmem (off P (start rows (kk m0) + 8 * j)) 8 ∧
-      NativeRustcVm.NoWrap (off P (start rows (kk m0) + 8 * j)) 8 ∧
-      NativeRustcVm.Apart (off P (start rows (kk m0) + 8 * j)) 8 (stackBelow m0 816) 824 ∧
-      NativeRustcVm.WordAt d.dmem (off P (start rows (kk m0) + 8 * j))
-        (wordAt rows.bytes (start rows (kk m0) + 8 * j)) := by
+/-- **The leaf's word `i`**: mapped, not wrapping, apart from the stack, the proof's bytes' word. -/
+theorem Geo.leafW (g : Geo a rows m0 P) {d : MachineData} {o : Nat} (hc : Cm m0 o d) {i : Nat}
+    (hi : i < wid rows) :
+    NativeRustcVm.Mapped d.dmem (off P (start rows (kk m0) + 8 * i)) 8 ∧
+      NativeRustcVm.NoWrap (off P (start rows (kk m0) + 8 * i)) 8 ∧
+      NativeRustcVm.Apart (off P (start rows (kk m0) + 8 * i)) 8 (stackBelow m0 816) 824 ∧
+      NativeRustcVm.WordAt d.dmem (off P (start rows (kk m0) + 8 * i)) (wv rows (kk m0) i) := by
   have hkk := g.rowEnd
   rw [Nat.add_mul] at hkk
+  have hw' : i < rows.width := hi
   have hL : 0 < rows.bytes.length := by omega
   obtain ⟨hA1, hA2⟩ := g.hIn hL
   have hnwA : a.addr.toNat + a.size ≤ 2 ^ 64 := g.nwA
-  have hle : start rows (kk m0) + 8 * j + 8 ≤ rows.bytes.length := by
+  have hle : start rows (kk m0) + 8 * i + 8 ≤ rows.bytes.length := by
     simp only [start, Nat.add_mul] at *; omega
-  have hx : (off P (start rows (kk m0) + 8 * j)).toNat = P.toNat + (start rows (kk m0) + 8 * j) :=
+  have hx : (off P (start rows (kk m0) + 8 * i)).toNat = P.toNat + (start rows (kk m0) + 8 * i) :=
     toNat_off (by omega)
-  have hnw : NativeRustcVm.NoWrap (off P (start rows (kk m0) + 8 * j)) 8 := by
+  have hnw : NativeRustcVm.NoWrap (off P (start rows (kk m0) + 8 * i)) 8 := by
     unfold NativeRustcVm.NoWrap; omega
-  have hap : NativeRustcVm.Apart (off P (start rows (kk m0) + 8 * j)) 8 (stackBelow m0 816) 824 := by
+  have hap : NativeRustcVm.Apart (off P (start rows (kk m0) + 8 * i)) 8 (stackBelow m0 816) 824 := by
     have := g.apA
     unfold NativeRustcVm.Apart at this ⊢; omega
   have hw := g.keepB hc hnw hap (by rw [length_wordBytes]) (wordAt_of_bytesAt g.hB hle)
-  exact ⟨NativeRustcVmX64.Sumcheck.RowsLeaf.mapped_of_word hw, hnw, hap, hw⟩
+  rw [← wv_row g hi] at hw
+  exact ⟨mapped_of_word hw, hnw, hap, hw⟩
 
 /-! ## Arithmetic -/
 
@@ -155,68 +139,20 @@ theorem sub8 {x z : Nat} (h : z ≤ x) (hx : x < 2 ^ 64) :
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
   omega
 
-omit [Labels] in
-theorem add_lit (x : BitVec 64) (n : Nat) :
-    BinOp.apply .add .W64 x (BitVec.ofNat 64 n) = x + BitVec.ofNat 64 n := add64 _ _
-
-omit [Labels] in
-/-- The row's word address, as `b24` computes it. -/
-theorem rowAddrA (P : BitVec 64) (s z b c : Nat) (h : z ≤ 17 * b + c) :
-    P + BitVec.ofNat 64 s - BitVec.ofNat 64 (8 * z) + BitVec.ofNat 64 (136 * b) +
-      BitVec.ofNat 64 c * BitVec.ofNat 64 8 = off P (s + 8 * (17 * b + c - z)) := by
-  obtain ⟨e, he⟩ : ∃ e, 17 * b + c = z + e := ⟨17 * b + c - z, by omega⟩
-  rw [he, show z + e - z = e by omega]
-  have h' : (17 : BitVec 64) * BitVec.ofNat 64 b + BitVec.ofNat 64 c =
-      BitVec.ofNat 64 z + BitVec.ofNat 64 e := by
-    have := congrArg (BitVec.ofNat 64) he
-    simp only [BitVec.ofNat_add, BitVec.ofNat_mul] at this
-    exact this
-  simp only [off, BitVec.ofNat_add, BitVec.ofNat_mul, show (8#64 : BitVec 64) = 8 from rfl, show (136#64 : BitVec 64) = 136 from rfl]
-  linear_combination (8 : BitVec 64) * h'
-
-omit [Labels] in
-/-- The row's word address, as `b37` computes it. -/
-theorem rowAddrB (P : BitVec 64) (s z n c : Nat) (h : z ≤ 17 * n + c) :
-    P + BitVec.ofNat 64 s + (BitVec.ofNat 64 (136 * n + 8 * c) - BitVec.ofNat 64 (8 * z)) =
-      off P (s + 8 * (17 * n + c - z)) := by
-  obtain ⟨e, he⟩ : ∃ e, 17 * n + c = z + e := ⟨17 * n + c - z, by omega⟩
-  rw [he, show z + e - z = e by omega]
-  have h' : (17 : BitVec 64) * BitVec.ofNat 64 n + BitVec.ofNat 64 c =
-      BitVec.ofNat 64 z + BitVec.ofNat 64 e := by
-    have := congrArg (BitVec.ofNat 64) he
-    simp only [BitVec.ofNat_add, BitVec.ofNat_mul] at this
-    exact this
-  simp only [off, BitVec.ofNat_add, BitVec.ofNat_mul, show (8#64 : BitVec 64) = 8 from rfl, show (136#64 : BitVec 64) = 136 from rfl]
-  linear_combination (8 : BitVec 64) * h'
-
-omit [Labels] in
-/-- `8 (i - zeros)`, as the loops keep it. -/
-theorem off8 {n c z : Nat} (h : z ≤ 17 * n + c) (hn : 136 * n + 8 * c < 2 ^ 64) :
-    BitVec.ofNat 64 (136 * n + 8 * c) - BitVec.ofNat 64 (8 * z) =
-      BitVec.ofNat 64 (8 * (17 * n + c - z)) := by
-  rw [sub8 (by omega) hn]; congr 1; omega
-
-omit [Labels] in
-theorem step8 (n c z : Nat) :
-    BitVec.ofNat 64 8 + (BitVec.ofNat 64 (136 * n + 8 * c) - BitVec.ofNat 64 (8 * z)) =
-      BitVec.ofNat 64 (136 * n + 8 * (c + 1)) - BitVec.ofNat 64 (8 * z) := by
-  simp only [BitVec.ofNat_add, BitVec.ofNat_mul, Nat.mul_add, show (8#64 : BitVec 64) = 8 from rfl, show (136#64 : BitVec 64) = 136 from rfl]
-  ring
-
 /-! ## Slots -/
 
 omit [Labels] in
 /-- **The slots kept** where their bytes are. -/
 theorem Sl.keep {d d' : Mem 64} (h : Sl rows m0 P d)
-    (hk : ∀ j, 15 ≤ j → j < 88 → d'.get? (off (fb m0) j) = d.get? (off (fb m0) j)) :
+    (hk : ∀ j, 23 ≤ j → j < 88 → d'.get? (off (fb m0) j) = d.get? (off (fb m0) j)) :
     Sl rows m0 P d' := by
-  have w : ∀ {o : Nat} {x : UInt64}, 15 ≤ o → o + 8 ≤ 88 →
+  have w : ∀ {o : Nat} {x : UInt64}, 23 ≤ o → o + 8 ≤ 88 →
       NativeRustcVm.WordAt d (off (fb m0) o) x → NativeRustcVm.WordAt d' (off (fb m0) o) x :=
     fun h1 h2 hw ↦ word_keep (fun j hj1 hj2 ↦ hk j (by omega) (by omega)) hw
-  exact ⟨w (by omega) (by omega) h.nb, w (by omega) (by omega) h.p, w (by omega) (by omega) h.stp,
-    w (by omega) (by omega) h.sta, w (by omega) (by omega) h.kr, w (by omega) (by omega) h.bl,
-    w (by omega) (by omega) h.r8, w (by omega) (by omega) h.len, w (by omega) (by omega) h.out,
-    by rw [hk 15 (by omega) (by omega)]; exact h.ovf⟩
+  exact ⟨by rw [hk 23 (by omega) (by omega)]; exact h.ovf, w (by omega) (by omega) h.bl,
+    w (by omega) (by omega) h.nb, w (by omega) (by omega) h.out, w (by omega) (by omega) h.sta,
+    w (by omega) (by omega) h.kr, w (by omega) (by omega) h.len, w (by omega) (by omega) h.stp,
+    w (by omega) (by omega) h.p⟩
 
 /-! ## Blocks in the body -/
 
@@ -264,7 +200,7 @@ theorem wordS_some (x : Sym) : ∀ r ∈ allRegs, ((wordS x).reg r).isSome := by
 
 /-! ## A lane written -/
 
-/-- **A lane block** (`b21`, `b34`): lane `c` XORed with a register; the frame, the other lanes
+/-- **The padding word's lane block**: lane `c` XORed with a register; the frame, the other lanes
 and the slots kept. -/
 theorem lane_blk (g : Geo a rows m0 P) {d d' : MachineData} {c : Nat} (hc : c < 25)
     (hcm : Cm m0 8 d) {S : SState} {v : Reg64}
@@ -305,7 +241,7 @@ theorem lane_blk (g : Geo a rows m0 P) {d d' : MachineData} {c : Nat} (hc : c < 
 
 end
 
-/-! ## The whole blocks' lane loop -/
+/-! ## A lane's read -/
 
 public section
 
@@ -316,285 +252,76 @@ theorem next_pc {st : MachineState} {x l y : Nat} (h : x + l = y)
     (hpc : st.pc = Host.addrOf (c0 + x + l)) : st.pc = Host.addrOf (c0 + y) := by
   rw [hpc, Nat.add_assoc, h]
 
-/-- **`b21`**: word `i` (RDX) into lane `c`; the next lane, or the permutation. -/
-theorem at21 (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState} {b c : Nat}
-    (hpc : st.pc = Host.addrOf (c0 + b21Offset)) (h : LA rows m0 P b c st.data) (hc : c < 17)
-    (hrdx : reg st.data .rdx = (wv rows (kk m0) (17 * b + c)).toBitVec) :
-    Eventually (step1 Host.exe) (fun st' ↦
-      st'.pc = Host.addrOf (c0 + if c + 1 = 17 then b16Offset else b22Offset) ∧
-        LA rows m0 P b (c + 1) st'.data) st := by
-  have hnw := g.fnw
-  have hmx : NativeRustcVm.Mapped st.data.dmem (off (fb m0) (88 + 8 * c)) 8 :=
-    mapped_off (Mapped.keeps (frame_mapped g.stk (by decide)) h.cm.fr.kept) (by omega)
-  have hx : NativeRustcVm.NoWrap (off (fb m0) (88 + 8 * c)) 8 := by
-    have := g.off_toNat (j := 88 + 8 * c) (by omega)
-    unfold NativeRustcVm.NoWrap at hnw ⊢; omega
-  have hwf : (Env.ofMachine st.data [(off (fb m0) (88 + 8 * c), 8)]).WF :=
-    Env.wf_of ⟨⟨hmx, hx⟩, trivial⟩ (List.pairwise_singleton _ _)
-  have hm : Match (Env.ofMachine st.data [(off (fb m0) (88 + 8 * c), 8)]) (laneS l21) st.data :=
-    match_ofMachine ⟨rfl, trivial⟩ trivial trivial trivial ⟨by
-      show BinOp.apply .add .W64 (BinOp.apply .add .W64 (reg st.data .rsp)
-        (BinOp.apply .mul .W64 (reg st.data .rcx) (BitVec.ofNat 64 8))) (BitVec.ofNat 64 80) =
-        off (fb m0) (88 + 8 * c) + BitVec.ofInt 64 0
-      rw [show reg st.data .rsp = off (fb m0) 8 from h.cm.fr.sp, h.rcx, add64, add64, mul64]
-      simp only [off, BitVec.ofNat_add, BitVec.ofNat_mul,
-        show BitVec.ofInt 64 0 = 0 from rfl, show (8#64 : BitVec 64) = 8 from rfl,
-        show (80#64 : BitVec 64) = 80 from rfl, show (88#64 : BitVec 64) = 88 from rfl]
-      ring, trivial⟩
-  refine exec_at (infix_of b21_in_code (by simp [b21]) hp) exit_b21 hwf nofun hpc hm
-    fun st' hm' hpc' => ?_
-  obtain ⟨hk, hrax, hrcx, hmem⟩ := ok_b21
-  have hr := keepR hm hm' hk (laneS_some _)
-  obtain ⟨hcm', hln, hlow⟩ := lane_blk g (by omega) h.cm hm' hmem (hr .rsp rfl)
-    (cs_keep hr (cs_of (by decide))) h.ln
-  have hrcx' : reg st'.data .rcx = BitVec.ofNat 64 (c + 1) := by
-    rw [show reg st'.data .rcx = _ from hm'.regs .rcx _ hrcx]
-    show BinOp.apply .add .W64 (reg st.data .rcx) (BitVec.ofNat 64 1) = _
-    rw [h.rcx, add_ofNat]
-  have hcnd := pcc hpc' (b := decide (c + 1 = 17)) (by
-    show CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (reg st.data .rcx) (BitVec.ofNat 64 1))
-      (BitVec.ofNat 64 17) = _
-    rw [h.rcx, add_ofNat, beq_ofNat (by omega) (by omega)])
-  refine .done _ ⟨?_, ⟨hcm', h.sl.keep fun j _ hj ↦ hlow j hj, ?_, hrcx',
-    (hr .r14 rfl).trans h.r14, (hr .r13 rfl).trans h.r13, ?_, (hr .rbp rfl).trans h.rbp,
-    (hr .r15 rfl).trans h.r15, (hr .rbx rfl).trans h.rbx, (hr .r8 rfl).trans h.r8,
-    (hr .r12 rfl).trans h.r12, h.hb, by omega⟩⟩
-  · by_cases he : c + 1 = 17
-    · simp only [he, decide_true, ↓reduceIte] at hcnd ⊢
-      exact hcnd.trans (hp.label label_11_at)
-    · simp only [he, decide_false, Bool.false_eq_true, ↓reduceIte] at hcnd ⊢
-      exact next_pc b21_next hcnd
-  · rw [← pre_succ]
-    convert hln using 2
-    rw [hrdx, UInt64.ofBitVec_toBitVec]
-  · rw [show reg st'.data .rax = _ from hm'.regs .rax _ hrax]
-    show BinOp.apply .add .W64 (BitVec.ofNat 64 8) (reg st.data .rax) = _
-    rw [h.rax, add64, step8]
+/-- **A lane's read block** that reads word `i` of the leaf at `src`: lane `j` XORed with it
+(`wr`), the registers outside `rs` kept. -/
+theorem readLane (g : Geo a rows m0 P) {st : MachineState} {p : Nat} {b : List Directive}
+    {src : Sym} {S : SState} {x : Exit} {rs : List Reg64} {wr : List Write}
+    (hin : b.IsInfixAt Host.prog p) (hpc : st.pc = Host.addrOf p)
+    (hrun : exec b (wordS src) = some (S, x)) (hok : LaneOk (wordS src) S wr rs)
+    (hcall : ∀ l, x ≠ .call l)
+    (hcm : Cm m0 8 st.data) {i : Nat} (hi : i < wid rows)
+    (hsrc : src.eval (frameEnv m0 st.data 336 [(off P (start rows (kk m0) + 8 * i), 8)]) =
+      off P (start rows (kk m0) + 8 * i))
+    {R : MachineState → Prop}
+    (cont : ∀ st', PcOk (frameEnv m0 st.data 336 [(off P (start rows (kk m0) + 8 * i), 8)]) x
+        (Host.addrOf (p + b.length)) st' →
+      (∀ r, rs.contains r = false → reg st'.data r = reg st.data r) →
+      (∀ r v, S.reg r = some v → reg st'.data r =
+        v.eval (frameEnv m0 st.data 336 [(off P (start rows (kk m0) + 8 * i), 8)])) →
+      Match (frameEnv m0 st.data 336 [(off P (start rows (kk m0) + 8 * i), 8)]) S st'.data →
+      (frameEnv m0 st.data 336 [(off P (start rows (kk m0) + 8 * i), 8)]).WF →
+      S.mem = wr → Frame m0 336 slots 8 st'.data →
+      (frameEnv m0 st.data 336 [(off P (start rows (kk m0) + 8 * i), 8)]).load 1 0 8 =
+        (wv rows (kk m0) i).toBitVec →
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
+  obtain ⟨hmid, hmem, hk⟩ := hok
+  obtain ⟨hmw, hnww, hapw, hww⟩ := g.leafW hcm hi
+  have hwf := frame_wf (m0 := m0) (d := st.data) (F := 336) (vars := fun _ ↦ 0) (ret := 0)
+    (rest := [(off P (start rows (kk m0) + 8 * i), 8)])
+    ⟨Mapped.keeps (frame_mapped g.stk (by decide)) hcm.fr.kept, g.fnw⟩
+    (fun y hy ↦ by rw [List.mem_singleton] at hy; rw [hy]; exact ⟨hmw, hnww⟩)
+    (List.pairwise_pair.mpr (Apart.symm' (apart_frame hapw g.stk.1 (by decide))))
+  have hm : Match (frameEnv m0 st.data 336 [(off P (start rows (kk m0) + 8 * i), 8)]) (wordS src)
+      st.data :=
+    match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hcm.fr.rsp_eval, trivial⟩ trivial trivial ⟨by
+      exact hsrc.trans (BitVec.add_zero _).symm, trivial⟩
+  refine exec_at hin hrun hwf (fun l h ↦ absurd h (hcall l)) hpc hm fun st' hm' hpc' ↦ ?_
+  exact cont st' hpc' (keepR hm hm' hk (wordS_some _)) (fun r v h ↦ hm'.regs r v h) hm' hwf hmem
+    (Frame.of_block hcm.fr hwf hm' hmid slots_le) (load_ofMachine (o := 0) rfl (by
+      rw [off_zero]; exact hww))
 
-/-- **A turn of the whole blocks' lane loop** from `b22`. -/
-theorem stepA (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState} {b c : Nat}
-    (hpc : st.pc = Host.addrOf (c0 + b22Offset)) (h : LA rows m0 P b c st.data) (hc : c < 17) :
-    Eventually (step1 Host.exe) (fun st' ↦
-      st'.pc = Host.addrOf (c0 + if c + 1 = 17 then b16Offset else b22Offset) ∧
-        LA rows m0 P b (c + 1) st'.data) st := by
-  have hW : rows.zeros + rows.row ≤ 64 := g.hW
-  have hwd : wid rows = rows.zeros + rows.row := rfl
-  have hnbk : nbk rows = 8 * wid rows / 136 := rfl
-  have hb := h.hb
-  have hnb : nbk rows ≤ 3 := by omega
-  refine exec_at (infix_of b22_in_code (by simp [b22]) hp) exit_b22 (h.cm.wf0 g) nofun hpc
-    h.cm.match0 fun st1 hm1 hpc1 => ?_
-  obtain ⟨hc1, hd1, hr1⟩ := blkB g h.cm hm1 ok_b22
-  have hcnd := pcc hpc1 (b := decide (17 * b + c < rows.zeros ∨ wid rows ≤ 17 * b + c))
-    (zeroC_eval (by omega) (by omega) (by omega) (by
-      show BinOp.apply .add .W64 (reg st.data .r14) (reg st.data .rcx) = _
-      rw [h.r14, h.rcx, add_ofNat]) h.rbx h.r15)
-  have hLA : ∀ {d : MachineData}, Cm m0 8 d → d.dmem = st.data.dmem →
-      (∀ r ∈ [Reg64.rcx, .r14, .r13, .rax, .rbp, .r15, .rbx, .r8, .r12], reg d r = reg st.data r) →
-      LA rows m0 P b c d := fun hc hd hr ↦
-    ⟨hc, by rw [hd]; exact h.sl, by rw [hd]; exact h.ln, (hr .rcx (by simp)).trans h.rcx,
-      (hr .r14 (by simp)).trans h.r14, (hr .r13 (by simp)).trans h.r13,
-      (hr .rax (by simp)).trans h.rax, (hr .rbp (by simp)).trans h.rbp,
-      (hr .r15 (by simp)).trans h.r15, (hr .rbx (by simp)).trans h.rbx,
-      (hr .r8 (by simp)).trans h.r8, (hr .r12 (by simp)).trans h.r12, h.hb, h.hc⟩
-  by_cases hz : 17 * b + c < rows.zeros ∨ wid rows ≤ 17 * b + c
-  · simp only [hz, decide_true, ↓reduceIte] at hcnd
-    refine exec_at (infix_of b20_in_code (by simp [b20]) hp) exit_b20 (hc1.wf0 g) nofun
-      (hcnd.trans (hp.label label_13_at)) hc1.match0 fun st2 hm2 hpc2 => ?_
-    obtain ⟨hok2, hrdx2⟩ := ok_b20
-    obtain ⟨hc2, hd2, hr2⟩ := blkB g hc1 hm2 hok2
-    refine at21 hp g (next_pc b20_next hpc2) (hLA hc2 (hd2.trans hd1) fun r hr ↦
-      (hr2 r (by revert r hr; decide)).trans (hr1 r (by revert r hr; decide))) hc ?_
-    rw [show reg st2.data .rdx = _ from hm2.regs .rdx _ hrdx2, wv_zero hz]
-    rfl
-  · simp only [hz, decide_false, Bool.false_eq_true, ↓reduceIte] at hcnd
-    have hz1 : rows.zeros ≤ 17 * b + c := by omega
-    have hz2 : 17 * b + c < wid rows := by omega
-    have hr' : ∀ r ∈ [Reg64.rcx, .r14, .r13, .rax, .rbp, .r15, .rbx, .r8, .r12],
-        reg st1.data r = reg st.data r := fun r hr ↦ hr1 r (by revert r hr; decide)
-    have hL1 := hLA hc1 hd1 hr'
-    -- `b23`: the word within the row.
-    refine exec_at (infix_of b23_in_code (by simp [b23]) hp) exit_b23 (hc1.wf0 g) nofun
-      (next_pc b22_next hcnd) hc1.match0 fun st2 hm2 hpc2 => ?_
-    obtain ⟨hc2, hd2, hr2⟩ := blkB g hc1 hm2 ok_b23
-    have hcnd2 := pcc hpc2 (b := false) (by
-      rw [leC_eval (env := frameEnv m0 st1.data 336 []) (x := .reg .r8) (y := .reg .rax)
-        (n := 8 * rows.row) (n' := 8 * (17 * b + c - rows.zeros)) (by omega) (by omega)
-        hL1.r8 (by
-          show reg st1.data .rax = _
-          rw [hL1.rax, show 136 * b + 8 * c = 136 * b + 8 * c from rfl,
-            off8 (n := b) (c := c) hz1 (by omega)])]
-      simp only [decide_eq_false_iff_not, wid] at hz2 ⊢
-      omega)
-    simp only [Bool.false_eq_true, ↓reduceIte] at hcnd2
-    have hL2 := hLA hc2 (hd2.trans hd1) fun r hr ↦ (hr2 r rfl).trans (hr' r hr)
-    -- `b24`: the row's word.
-    obtain ⟨hmw, hnww, hapw, hww⟩ := g.rowW hc2 (j := 17 * b + c - rows.zeros)
-      (by simp only [wid] at hz2; omega)
-    have hwf := frame_wf (m0 := m0) (d := st2.data) (F := 336) (vars := fun _ ↦ 0) (ret := 0)
-      (rest := [(off P (start rows (kk m0) + 8 * (17 * b + c - rows.zeros)), 8)])
-      ⟨Mapped.keeps (frame_mapped g.stk (by decide)) hc2.fr.kept, g.fnw⟩
-      (fun y hy ↦ by rw [List.mem_singleton] at hy; rw [hy]; exact ⟨hmw, hnww⟩)
-      (List.pairwise_pair.mpr (Apart.symm' (apart_frame hapw g.stk.1 (by decide))))
-    have hm : Match (frameEnv m0 st2.data 336 [(off P (start rows (kk m0) + 8 *
-        (17 * b + c - rows.zeros)), 8)]) (wordS a24) st2.data :=
-      match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hc2.fr.rsp_eval, trivial⟩ trivial trivial ⟨by
-        show BinOp.apply .add .W64 (reg st2.data .rbp)
-          (BinOp.apply .mul .W64 (reg st2.data .rcx) (BitVec.ofNat 64 8)) =
-          off P (start rows (kk m0) + 8 * (17 * b + c - rows.zeros)) + BitVec.ofInt 64 0
-        rw [hL2.rbp, hL2.rcx, add64, mul64, rowAddrA P _ _ _ _ hz1]
-        exact (BitVec.add_zero _).symm, trivial⟩
-    refine exec_at (infix_of b24_in_code (by simp [b24]) hp) exit_b24 hwf nofun
-      (next_pc b23_next hcnd2) hm fun st3 hm3 hpc3 => ?_
-    obtain ⟨hmid3, hmem3, hk3, hrdx3⟩ := ok_b24
-    have hd3 : st3.data.dmem = st2.data.dmem := hm3.dmem_eq hwf hmem3
-    have hr3 := keepR hm hm3 hk3 (wordS_some _)
-    have hc3 : Cm m0 8 st3.data :=
-      ⟨Frame.of_block hc2.fr hwf hm3 hmid3 slots_le, by rw [hd3]; exact hc2.so⟩
-    simp only [PcOk] at hpc3
-    refine at21 hp g (hpc3.trans (hp.label label_14_at)) (hLA hc3 (hd3.trans (hd2.trans hd1))
-      fun r hr ↦ (hr3 r (by revert r hr; decide)).trans ((hr2 r rfl).trans (hr' r hr))) hc ?_
-    rw [show reg st3.data .rdx = _ from hm3.regs .rdx _ hrdx3, wv_row g hz1 hz2]
-    exact load_ofMachine (o := 0) rfl (by rw [off_zero]; exact hww)
-
-/-! ## The last block's lane loop -/
-
-/-- **`b34`**: word `i` (RSI) into lane `c`; the next lane, or the padding. -/
-theorem at34 (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState} {c : Nat}
-    (hpc : st.pc = Host.addrOf (c0 + b34Offset)) (h : LB rows m0 P c st.data) (hc : c < 17)
-    (hrsi : reg st.data .rsi = (wv rows (kk m0) (17 * nbk rows + c)).toBitVec) :
-    Eventually (step1 Host.exe) (fun st' ↦
-      st'.pc = Host.addrOf (c0 + if c + 1 = 17 then b29Offset else b35Offset) ∧
-        LB rows m0 P (c + 1) st'.data) st := by
-  have hnw := g.fnw
-  have hmx : NativeRustcVm.Mapped st.data.dmem (off (fb m0) (88 + 8 * c)) 8 :=
-    mapped_off (Mapped.keeps (frame_mapped g.stk (by decide)) h.cm.fr.kept) (by omega)
-  have hx : NativeRustcVm.NoWrap (off (fb m0) (88 + 8 * c)) 8 := by
-    have := g.off_toNat (j := 88 + 8 * c) (by omega)
-    unfold NativeRustcVm.NoWrap at hnw ⊢; omega
-  have hwf : (Env.ofMachine st.data [(off (fb m0) (88 + 8 * c), 8)]).WF :=
-    Env.wf_of ⟨⟨hmx, hx⟩, trivial⟩ (List.pairwise_singleton _ _)
-  have hm : Match (Env.ofMachine st.data [(off (fb m0) (88 + 8 * c), 8)]) (laneS l34) st.data :=
-    match_ofMachine ⟨rfl, trivial⟩ trivial trivial trivial ⟨by
-      show BinOp.apply .add .W64 (BinOp.apply .add .W64 (reg st.data .rsp)
-        (BinOp.apply .mul .W64 (reg st.data .rdx) (BitVec.ofNat 64 8))) (BitVec.ofNat 64 80) =
-        off (fb m0) (88 + 8 * c) + BitVec.ofInt 64 0
-      rw [show reg st.data .rsp = off (fb m0) 8 from h.cm.fr.sp, h.rdx, add64, add64, mul64]
-      simp only [off, BitVec.ofNat_add, BitVec.ofNat_mul,
-        show BitVec.ofInt 64 0 = 0 from rfl, show (8#64 : BitVec 64) = 8 from rfl,
-        show (80#64 : BitVec 64) = 80 from rfl, show (88#64 : BitVec 64) = 88 from rfl]
-      ring, trivial⟩
-  refine exec_at (infix_of b34_in_code (by simp [b34]) hp) exit_b34 hwf nofun hpc hm
-    fun st' hm' hpc' => ?_
-  obtain ⟨hk, hrcx, hrdx, hmem⟩ := ok_b34
-  have hr := keepR hm hm' hk (laneS_some _)
-  obtain ⟨hcm', hln, -⟩ := lane_blk g (by omega) h.cm hm' hmem (hr .rsp rfl)
-    (cs_keep hr (cs_of (by decide))) h.ln
-  have hcnd := pcc hpc' (b := decide (c + 1 = 17)) (by
-    show CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (reg st.data .rdx) (BitVec.ofNat 64 1))
-      (BitVec.ofNat 64 17) = _
-    rw [h.rdx, add_ofNat, beq_ofNat (by omega) (by omega)])
-  refine .done _ ⟨?_, ⟨hcm', ?_, (hr .rax rfl).trans h.rax, ?_, ?_, (hr .r9 rfl).trans h.r9,
-    (hr .r8 rfl).trans h.r8, (hr .r15 rfl).trans h.r15, (hr .rbx rfl).trans h.rbx,
-    (hr .r12 rfl).trans h.r12, (hr .r14 rfl).trans h.r14, by omega⟩⟩
-  · by_cases he : c + 1 = 17
-    · simp only [he, decide_true, ↓reduceIte] at hcnd ⊢
-      exact hcnd.trans (hp.label label_23_at)
-    · simp only [he, decide_false, Bool.false_eq_true, ↓reduceIte] at hcnd ⊢
-      exact next_pc b34_next hcnd
-  · rw [← pre_succ]
-    convert hln using 2
-    rw [hrsi, UInt64.ofBitVec_toBitVec]
-  · rw [show reg st'.data .rdx = _ from hm'.regs .rdx _ hrdx]
-    show BinOp.apply .add .W64 (reg st.data .rdx) (BitVec.ofNat 64 1) = _
-    rw [h.rdx, add_ofNat]
-  · rw [show reg st'.data .rcx = _ from hm'.regs .rcx _ hrcx]
-    show BinOp.apply .add .W64 (BitVec.ofNat 64 8) (reg st.data .rcx) = _
-    rw [h.rcx, add64, step8]
-
-/-- **A turn of the last block's lane loop** from `b35`. -/
-theorem stepB (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState} {c : Nat}
-    (hpc : st.pc = Host.addrOf (c0 + b35Offset)) (h : LB rows m0 P c st.data) (hc : c < 17) :
-    Eventually (step1 Host.exe) (fun st' ↦
-      st'.pc = Host.addrOf (c0 + if c + 1 = 17 then b29Offset else b35Offset) ∧
-        LB rows m0 P (c + 1) st'.data) st := by
-  have hW : rows.zeros + rows.row ≤ 64 := g.hW
-  have hwd : wid rows = rows.zeros + rows.row := rfl
-  have hnbk : nbk rows = 8 * wid rows / 136 := rfl
-  have hnb : nbk rows ≤ 3 := by omega
-  refine exec_at (infix_of b35_in_code (by simp [b35]) hp) exit_b35 (h.cm.wf0 g) nofun hpc
-    h.cm.match0 fun st1 hm1 hpc1 => ?_
-  obtain ⟨hc1, hd1, hr1⟩ := blkB g h.cm hm1 ok_b35
-  have hcnd := pcc hpc1
-    (b := decide (17 * nbk rows + c < rows.zeros ∨ wid rows ≤ 17 * nbk rows + c))
-    (zeroC_eval (by omega) (by omega) (by omega) (by
-      show BinOp.apply .add .W64 (reg st.data .rax) (reg st.data .rdx) = _
-      rw [h.rax, h.rdx, add_ofNat]) h.rbx h.r15)
-  have hLB : ∀ {d : MachineData}, Cm m0 8 d → d.dmem = st.data.dmem →
-      (∀ r ∈ [Reg64.rax, .rdx, .rcx, .r9, .r8, .r15, .rbx, .r12, .r14], reg d r = reg st.data r) →
-      LB rows m0 P c d := fun hc hd hr ↦
-    ⟨hc, by rw [hd]; exact h.ln, (hr .rax (by simp)).trans h.rax, (hr .rdx (by simp)).trans h.rdx,
-      (hr .rcx (by simp)).trans h.rcx, (hr .r9 (by simp)).trans h.r9,
-      (hr .r8 (by simp)).trans h.r8, (hr .r15 (by simp)).trans h.r15,
-      (hr .rbx (by simp)).trans h.rbx, (hr .r12 (by simp)).trans h.r12,
-      (hr .r14 (by simp)).trans h.r14, h.hc⟩
-  by_cases hz : 17 * nbk rows + c < rows.zeros ∨ wid rows ≤ 17 * nbk rows + c
-  · simp only [hz, decide_true, ↓reduceIte] at hcnd
-    refine exec_at (infix_of b33_in_code (by simp [b33]) hp) exit_b33 (hc1.wf0 g) nofun
-      (hcnd.trans (hp.label label_25_at)) hc1.match0 fun st2 hm2 hpc2 => ?_
-    obtain ⟨hok2, hrsi2⟩ := ok_b33
-    obtain ⟨hc2, hd2, hr2⟩ := blkB g hc1 hm2 hok2
-    refine at34 hp g (next_pc b33_next hpc2) (hLB hc2 (hd2.trans hd1) fun r hr ↦
-      (hr2 r (by revert r hr; decide)).trans (hr1 r (by revert r hr; decide))) hc ?_
-    rw [show reg st2.data .rsi = _ from hm2.regs .rsi _ hrsi2, wv_zero hz]
-    rfl
-  · simp only [hz, decide_false, Bool.false_eq_true, ↓reduceIte] at hcnd
-    have hz1 : rows.zeros ≤ 17 * nbk rows + c := by omega
-    have hz2 : 17 * nbk rows + c < wid rows := by omega
-    have hr' : ∀ r ∈ [Reg64.rax, .rdx, .rcx, .r9, .r8, .r15, .rbx, .r12, .r14],
-        reg st1.data r = reg st.data r := fun r hr ↦ hr1 r (by revert r hr; decide)
-    have hL1 := hLB hc1 hd1 hr'
-    -- `b36`: the word within the row.
-    refine exec_at (infix_of b36_in_code (by simp [b36]) hp) exit_b36 (hc1.wf0 g) nofun
-      (next_pc b35_next hcnd) hc1.match0 fun st2 hm2 hpc2 => ?_
-    obtain ⟨hc2, hd2, hr2⟩ := blkB g hc1 hm2 ok_b36
-    have hcnd2 := pcc hpc2 (b := false) (by
-      rw [leC_eval (env := frameEnv m0 st1.data 336 []) (x := .reg .r8) (y := .reg .rcx)
-        (n := 8 * rows.row) (n' := 8 * (17 * nbk rows + c - rows.zeros)) (by omega) (by omega)
-        hL1.r8 (by
-          show reg st1.data .rcx = _
-          rw [hL1.rcx, off8 hz1 (by omega)])]
-      simp only [decide_eq_false_iff_not]
-      omega)
-    simp only [Bool.false_eq_true, ↓reduceIte] at hcnd2
-    have hL2 := hLB hc2 (hd2.trans hd1) fun r hr ↦ (hr2 r rfl).trans (hr' r hr)
-    -- `b37`: the row's word.
-    obtain ⟨hmw, hnww, hapw, hww⟩ := g.rowW hc2 (j := 17 * nbk rows + c - rows.zeros)
-      (by omega)
-    have hwf := frame_wf (m0 := m0) (d := st2.data) (F := 336) (vars := fun _ ↦ 0) (ret := 0)
-      (rest := [(off P (start rows (kk m0) + 8 * (17 * nbk rows + c - rows.zeros)), 8)])
-      ⟨Mapped.keeps (frame_mapped g.stk (by decide)) hc2.fr.kept, g.fnw⟩
-      (fun y hy ↦ by rw [List.mem_singleton] at hy; rw [hy]; exact ⟨hmw, hnww⟩)
-      (List.pairwise_pair.mpr (Apart.symm' (apart_frame hapw g.stk.1 (by decide))))
-    have hm : Match (frameEnv m0 st2.data 336 [(off P (start rows (kk m0) + 8 *
-        (17 * nbk rows + c - rows.zeros)), 8)]) (wordS a37) st2.data :=
-      match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hc2.fr.rsp_eval, trivial⟩ trivial trivial ⟨by
-        show BinOp.apply .add .W64 (reg st2.data .r9) (reg st2.data .rcx) =
-          off P (start rows (kk m0) + 8 * (17 * nbk rows + c - rows.zeros)) + BitVec.ofInt 64 0
-        rw [hL2.r9, hL2.rcx, add64, rowAddrB P _ _ _ _ hz1]
-        exact (BitVec.add_zero _).symm, trivial⟩
-    refine exec_at (infix_of b37_in_code (by simp [b37]) hp) exit_b37 hwf nofun
-      (next_pc b36_next hcnd2) hm fun st3 hm3 hpc3 => ?_
-    obtain ⟨hmid3, hmem3, hk3, hrsi3⟩ := ok_b37
-    have hd3 : st3.data.dmem = st2.data.dmem := hm3.dmem_eq hwf hmem3
-    have hr3 := keepR hm hm3 hk3 (wordS_some _)
-    have hc3 : Cm m0 8 st3.data :=
-      ⟨Frame.of_block hc2.fr hwf hm3 hmid3 slots_le, by rw [hd3]; exact hc2.so⟩
-    simp only [PcOk] at hpc3
-    refine at34 hp g (hpc3.trans (hp.label label_26_at)) (hLB hc3 (hd3.trans (hd2.trans hd1))
-      fun r hr ↦ (hr3 r (by revert r hr; decide)).trans ((hr2 r rfl).trans (hr' r hr))) hc ?_
-    rw [show reg st3.data .rsi = _ from hm3.regs .rsi _ hrsi3, wv_row g hz1 hz2]
-    exact load_ofMachine (o := 0) rfl (by rw [off_zero]; exact hww)
+/-- **The lanes after a lane's read**: lane `j` XORed with the word, the others and the bytes of
+the frame outside the lane kept. -/
+theorem lane_read (g : Geo a rows m0 P) {d d' : MachineData} {rest : List (BitVec 64 × Nat)}
+    {S : SState} {j : Nat} (hj : j < 17) {v : Sym} {x : UInt64}
+    (hwf : (frameEnv m0 d 336 rest).WF) (hm : Match (frameEnv m0 d 336 rest) S d')
+    (hmem : S.mem = [⟨0, 88 + 8 * j, 8, v⟩])
+    (hv : v.eval (frameEnv m0 d 336 rest) = x.toBitVec)
+    (hfr : Frame m0 336 slots 8 d') (hcm : Cm m0 8 d) {f : Nat → UInt64}
+    (hl : LanesAt d.dmem (fb m0) f) :
+    Cm m0 8 d' ∧ LanesAt d'.dmem (fb m0) (fun i ↦ if i = j then x else f i) ∧
+      ∀ o, o < 88 → d'.dmem.get? (off (fb m0) o) = d.dmem.get? (off (fb m0) o) := by
+  have hso : NativeRustcVm.SameOutside d.dmem d'.dmem
+      (NativeRustcVm.InRange (off (fb m0) (88 + 8 * j)) 8) := by
+    intro q hq
+    refine sameOutside_touch hwf hm (r := 0) rfl (lo := 88 + 8 * j) (hi := 88 + 8 * j + 8)
+      (by omega) (by rw [hmem]; intro w hw; rw [List.mem_singleton] at hw; subst hw
+                     exact ⟨rfl, le_rfl, le_rfl⟩) q ?_
+    rintro ⟨o, ho, ⟨hl', hh⟩, rfl⟩
+    apply hq
+    have := g.fnw
+    rw [show off (fb m0) o = off (off (fb m0) (88 + 8 * j)) (o - (88 + 8 * j)) by
+      rw [off_off]; congr 1; omega]
+    exact inRange_off_self (by omega) (by omega)
+  have hw := wordAt_write hm (r := 0) (o := 88 + 8 * j) rfl (by omega)
+    (v := v) (by rw [hmem]; intro i hi; simp [findWrite, hi])
+  rw [hv, UInt64.ofBitVec_toBitVec] at hw
+  refine ⟨⟨hfr, fun q hq ↦ ?_⟩, lanes_set (by omega) hso hw hl, fun o ho ↦ hso _ ?_⟩
+  · rw [hso q fun h ↦ hq (stk_lanes g (lane_in (by omega) g.fnw h))]
+    exact hcm.so q hq
+  · rw [inRange_off_iff (by omega) (by omega)]
+    omega
 
 end
 

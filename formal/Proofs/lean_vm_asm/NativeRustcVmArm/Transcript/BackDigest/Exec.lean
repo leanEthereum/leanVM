@@ -22,7 +22,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.TStateBackDigest
 @[expose] public section
 
 /-- At `b0`: the `TState` (region 0, X1). -/
-def tsS : SState := init [(784, false)] .sp [(.X1, .ptr 0 0)]
+def tsS : SState := init [(728, false)] .sp [(.X1, .ptr 0 0)]
 
 /-- At `b1`: the output (region 0, X0). -/
 def noneS : SState := init [(40, false)] .sp [(.X0, .ptr 0 0)]
@@ -32,7 +32,7 @@ def lastAddr : Sym := .bin .add .W64 (.load 1 368 8) (.reg .X8)
 
 /-- At `b2`: the frame (region 0, below SP), the `TState` (region 1, X1), the output (region 2,
 X0), the last 32 bytes (region 3, at `lastAddr`). -/
-def bodyS : SState := init [(48, true), (784, false), (40, false), (32, false)] (.ptr 0 48)
+def bodyS : SState := init [(48, true), (728, false), (40, false), (32, false)] (.ptr 0 48)
   [(.X1, .ptr 1 0), (.X0, .ptr 2 0)] (aliases := [(lastAddr, (3, 0))])
 
 /-- What `b2` leaves: the count less `32`, the tag `1`, the four words. -/

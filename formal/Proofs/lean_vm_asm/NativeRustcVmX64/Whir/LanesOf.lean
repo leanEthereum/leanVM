@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcVmX64.Whir.LanesOf.Rev
+public import NativeRustcVmX64.Whir.LanesOf.Copy
 public import NativeRustcVmX64.Whir.LanesOf.Pairs
 public import Bridge.NativeRustcVmX64.Code.Vm.LanesOf.Names
 
@@ -13,7 +13,7 @@ public section
 
 variable [Host] {k : Nat}
 
-/-- The placed x64 routine reverses level-zero rows and packs triples at subsequent levels. -/
+/-- The placed x64 routine copies level-zero rows and packs triples at subsequent levels. -/
 theorem lanesOf_spec (hp : Placed code k) :
     Spec (Labels.label NativeRustcVmX64.Vm.LanesOf.entryLabel) LanesOfPre LanesOfPost := by
   intro m0 hpre
@@ -34,7 +34,7 @@ theorem lanesOf_spec (hp : Placed code k) :
   obtain ⟨hT, hF⟩ := Arrays.pc_cond hpc
   by_cases h0 : (reg m0 .rdi).toNat = 0
   · exact continueAt ((hT (decide_eq_true h0)).trans (hp.label label_4_at))
-      (rev hp hpre h0 (hb (revL m0)) hsi hcx hdx)
+      (copy hp hpre h0 (hb (l0 m0)) hsi hcx hdx)
   · exact continueAt (hF (fun h ↦ h0 (of_decide_eq_true h)))
       (pairs hp hpre h0 (hb (tripleL m0)) hsi hcx hdx)
 

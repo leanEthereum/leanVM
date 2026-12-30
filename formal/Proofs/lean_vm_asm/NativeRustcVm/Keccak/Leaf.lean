@@ -5,7 +5,7 @@ public import NativeRustcVm.Keccak.Words
 /-!
 # A leaf's hash, as `keccak256_words` computes it
 
-`query_openings` hashes leaf `k` of its rows by `keccak256_words(width, 8 width, |i|
+`query_openings` hashes leaf `k` of its leaves by `keccak256_words(width, 8 width, |i|
 rows.leaf_word(k, i))`: the model's `hashWords (rows.leafAt k)` (`hashWords_leafAt`). Its four
 words are the first lanes of `finalState` (`keccak256Words_toList`).
 -/
@@ -19,12 +19,12 @@ public section
 /-- **A leaf's hash** is `keccak256_words` of its words. -/
 theorem hashWords_leafAt (r : RowsW) (k : Nat) :
     hashWords (r.leafAt k) =
-      keccak256Words (r.zeros + r.row) (8 * (r.zeros + r.row)) (r.leafWord k) := by
+      keccak256Words r.width (8 * r.width) (r.leafWord k) := by
   have h := hashWords_eq (r.leafAt k).toList
   rw [Array.toArray_toList, Array.length_toList,
-    show (r.leafAt k).size = r.zeros + r.row by simp [RowsW.leafAt]] at h
-  have hf : (fun i ↦ if i < r.zeros + r.row then (r.leafAt k).toList.getD i 0 else 0) =
-      fun i ↦ if i < r.zeros + r.row then r.leafWord k i else 0 := by
+    show (r.leafAt k).size = r.width by simp [RowsW.leafAt]] at h
+  have hf : (fun i ↦ if i < r.width then (r.leafAt k).toList.getD i 0 else 0) =
+      fun i ↦ if i < r.width then r.leafWord k i else 0 := by
     funext i
     split
     · rename_i hi

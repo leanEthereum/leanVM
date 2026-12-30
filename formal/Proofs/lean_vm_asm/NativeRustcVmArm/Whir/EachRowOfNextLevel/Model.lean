@@ -69,8 +69,10 @@ theorem lanes_bound {ws : Array UInt64} (h : ws.size ≤ NativeRustcVm.Transcrip
     (lanesOf j ws).size ≤ NativeRustcVm.Whir.laneCap := by
   unfold lanesOf
   split
-  · have hl : NativeRustcVm.Transcript.maxLeafWords = NativeRustcVm.Whir.laneCap := by decide
-    simpa only [Array.size_map, Array.size_reverse, hl] using h
+  · change ws.size ≤ 64 at h
+    simp only [Array.size_append, Array.size_map, Array.size_replicate]
+    change ws.size + (64 - ws.size) ≤ 64
+    omega
   · simp only [extRow, Array.size_map, Array.size_range]
     change ws.size ≤ 64 at h
     change ws.size / 3 ≤ 64

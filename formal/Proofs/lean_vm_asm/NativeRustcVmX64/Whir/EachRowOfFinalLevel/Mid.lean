@@ -68,7 +68,7 @@ theorem rowsAt_of_fr (h : EachRowFinalPre a q rows mu m0) {o : Nat} (hf : FR m0 
     (same_input hl hf (pre_qin h))
   refine NativeRustcVm.Layout.BytesAt.of_same hu (n := 8) (fun t ht ↦ ?_) (by rw [NativeRustcVm.length_wordBytes])
   rw [off, NativeRustcVm.addr_add_add]
-  exact hr _ (by have : rowsBytes = 48 := rfl; omega)
+  exact hr _ (by have : rowsBytes = 40 := rfl; omega)
 
 end
 end NativeRustcVmX64.Whir.EachRowOfFinalLevel

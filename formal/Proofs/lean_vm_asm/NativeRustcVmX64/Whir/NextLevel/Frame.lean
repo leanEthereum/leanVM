@@ -58,7 +58,7 @@ theorem PrefixInput.gotTail (c : PrefixInput a s level w m) (hs : tailSame m d)
     · exact hp (.inl hf)
 
 theorem PrefixInput.tailCtx (c : PrefixInput a s level w m) :
-    TCtx m 256 nextLevelStack (trPtr m) a (outputs m) := by
+    TCtx m 240 nextLevelStack (trPtr m) a (outputs m) := by
   have t := c.context
   have hf := c.ts.footprint
   have ho := c.workOut
@@ -80,12 +80,12 @@ theorem tailMatch (h : TailBody m d) {ret : BitVec 64} : Match (envNL m d [] ret
 
 /-- Every incoming argument is above the return word and disjoint from both outputs. -/
 theorem PrefixInput.tailArg (c : PrefixInput a s level w m) {i : Nat} (hi : i < 3)
-    (hs : tailSame m d) : NativeRustcVm.WordAt d.dmem (atF m (264 + 8 * i)) (UInt64.ofBitVec (stackArg m i)) := by
+    (hs : tailSame m d) : NativeRustcVm.WordAt d.dmem (atF m (248 + 8 * i)) (UInt64.ofBitVec (stackArg m i)) := by
   have hn := c.args.2
   have ha := c.args_base
   have hN := c.stack.1
   have hnarg : NativeRustcVm.NoWrap (rspOf m + 8#64) 24 := by show _ ≤ _; rw [ha]; exact hn
-  have e : atF m (264 + 8 * i) = off (rspOf m + 8#64) (8 * i) := by
+  have e : atF m (248 + 8 * i) = off (rspOf m + 8#64) (8 * i) := by
     apply BitVec.eq_of_toNat_eq
     rw [toNat_off (by have := c.frame_base; omega), c.frame_base, toNat_off (by omega), ha]
     have := c.tailCtx.hF
@@ -114,14 +114,14 @@ theorem PrefixInput.tailArg (c : PrefixInput a s level w m) {i : Nat} (hi : i < 
     omega
 
 theorem PrefixInput.tailGot (c : PrefixInput a s level w m) (hs : tailSame m d)
-    (hsp : rspOf d = prefixFrame m) {N : Nat} (hle : 256 + N ≤ nextLevelStack)
+    (hsp : rspOf d = prefixFrame m) {N : Nat} (hle : 240 + N ≤ nextLevelStack)
     {areas : List (BitVec 64 × Nat)}
     (hcover : ∀ ar ∈ areas, ∃ b ∈ (stackBelow m nextLevelStack, nextLevelStack + 8) ::
       ([(trPtr m, tstateBytes), (a.addr, a.size), (workPtr m, whirBytes),
         (rspOf m + 8#64, 24)] ++ rodataAreas),
       b.1.toNat ≤ ar.1.toNat ∧ ar.1.toNat + ar.2 ≤ b.1.toNat + b.2) :
     GotAt d N areas ["memcpy", "memset"] := by
-  have hd : (stackBelow d N).toNat = (rspOf m).toNat - 256 - N := by
+  have hd : (stackBelow d N).toNat = (rspOf m).toNat - 240 - N := by
     rw [stackBelow_toNat (by rw [hsp, c.frame_base]; have := c.stack.1; omega), hsp, c.frame_base]
   apply GotAt.callee c.got (c.gotTail hs) _ _ hcover <;>
     rw [hd, stackBelow_toNat c.stack.1] <;> have := c.stack.1 <;> omega
@@ -132,14 +132,14 @@ theorem PrefixInput.workOff (c : PrefixInput a s level w m) {o : Nat} (ho : o < 
   change (workPtr m).toNat + whirBytes ≤ 2 ^ 64 at h
   exact toNat_off (by omega)
 
-theorem PrefixInput.frameOff (c : PrefixInput a s level w m) {o : Nat} (ho : o < 288) :
+theorem PrefixInput.frameOff (c : PrefixInput a s level w m) {o : Nat} (ho : o < 272) :
     (atF m o).toNat = (prefixFrame m).toNat + o := by
   have hn := (c.region (fun _ h ↦ h)).2
-  change (prefixFrame m).toNat + 288 ≤ 2 ^ 64 at hn
+  change (prefixFrame m).toNat + 272 ≤ 2 ^ 64 at hn
   exact toNat_off (by omega)
 
 theorem PrefixInput.workIn (c : PrefixInput a s level w m) (hk : Kept m.dmem d.dmem)
-    (hsp : rspOf d = prefixFrame m) {N o n : Nat} (hle : 256 + N ≤ nextLevelStack) (hon : o + n ≤ whirBytes) :
+    (hsp : rspOf d = prefixFrame m) {N o n : Nat} (hle : 240 + N ≤ nextLevelStack) (hon : o + n ≤ whirBytes) :
     WhirIn d (off (workPtr m) o) n N := by
   have hw := c.workOut
   have h0 : WhirIn m (workPtr m) whirBytes nextLevelStack :=
@@ -156,7 +156,7 @@ theorem PrefixInput.pendingEnd (c : PrefixInput a s level w m) :
   omega
 
 theorem PrefixInput.workOutAt (c : PrefixInput a s level w m) (hk : Kept m.dmem d.dmem)
-    (hsp : rspOf d = prefixFrame m) {N o n : Nat} (hle : 256 + N ≤ nextLevelStack) (hon : o + n ≤ whirBytes) :
+    (hsp : rspOf d = prefixFrame m) {N o n : Nat} (hle : 240 + N ≤ nextLevelStack) (hon : o + n ≤ whirBytes) :
     OutOk d (trPtr m) a (off (workPtr m) o) n N := by
   have hi := c.workIn hk hsp hle hon
   have ho := c.workOut
@@ -172,19 +172,19 @@ theorem PrefixInput.workOutAt (c : PrefixInput a s level w m) (hk : Kept m.dmem 
   exact ⟨hi.1.1, hi.1.2, sub ho.2.2.1, sub ho.2.2.2.1, hi.2, sub ho.2.2.2.2.2⟩
 
 theorem PrefixInput.gotLocal (c : PrefixInput a s level w m) {areas : List (BitVec 64 × Nat)}
-    {o n : Nat} (ho : o + n ≤ 264) (h0 : o < 288) :
+    {o n : Nat} (ho : o + n ≤ 248) (h0 : o < 272) :
     ∃ b ∈ (stackBelow m nextLevelStack, nextLevelStack + 8) :: areas,
       b.1.toNat ≤ (atF m o).toNat ∧ (atF m o).toNat + n ≤ b.1.toNat + b.2 := by
   refine ⟨(stackBelow m nextLevelStack, nextLevelStack + 8), List.mem_cons_self .., ?_, ?_⟩
   · change (stackBelow m nextLevelStack).toNat ≤ (atF m o).toNat
     rw [stackBelow_toNat c.stack.1, c.frameOff h0, c.frame_base]
     have := c.stack.1
-    have : 256 ≤ nextLevelStack := by decide
+    have : 240 ≤ nextLevelStack := by decide
     omega
   · change (atF m o).toNat + n ≤ (stackBelow m nextLevelStack).toNat + (nextLevelStack + 8)
     rw [stackBelow_toNat c.stack.1, c.frameOff h0, c.frame_base]
     have := c.stack.1
-    have : 256 ≤ nextLevelStack := by decide
+    have : 240 ≤ nextLevelStack := by decide
     omega
 
 theorem PrefixInput.gotWork (c : PrefixInput a s level w m) {areas : List (BitVec 64 × Nat)}
@@ -200,8 +200,8 @@ theorem PrefixInput.gotWork (c : PrefixInput a s level w m) {areas : List (BitVe
 theorem Staged.keep {ood : Array EW} {qs : Array UInt64} {v lam : EW}
     (h : Staged m w ood qs v lam d) (c : PrefixInput a s level w m)
     (hw : NativeRustcVm.Layout.Same d.dmem d'.dmem (workPtr m) merkleOff)
-    (hv : NativeRustcVm.Layout.Same d.dmem d'.dmem (atF m 88) 24)
-    (hl : NativeRustcVm.Layout.Same d.dmem d'.dmem (atF m 184) 24) : Staged m w ood qs v lam d' := by
+    (hv : NativeRustcVm.Layout.Same d.dmem d'.dmem (atF m 80) 24)
+    (hl : NativeRustcVm.Layout.Same d.dmem d'.dmem (atF m 168) 24) : Staged m w ood qs v lam d' := by
   have hend := c.pendingEnd
   have hp := hw.sub (o := gluedOff + 8 + gluedBytes * w.glued.size) (k := gluedBytes) hend
   have hpos : NativeRustcVmX64.Whir.GlueLevel.pos w ≤ merkleOff := by

@@ -21,7 +21,7 @@ set_option linter.concreteInstances false
 private abbrev alphaOff (m : MachineData) := 32 + 24 * start m
 private abbrev queryDataOff (w : WhirStateW) := gluedOff + 8 + gluedBytes * w.glued.size + 816
 private abbrev localBatch (m : MachineData) (q : BitVec 64) :=
-  InRange (atF m 64) 24 q ∨ InRange (atF m 112) 24 q
+  InRange (atF m 56) 24 q ∨ InRange (atF m 104) 24 q
 
 section
 variable [Host] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
@@ -29,8 +29,8 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w 
 
 private theorem keepLocal (c : PrefixInput a s level w m) {env : Env} {S : SState}
     (hwf : env.WF) (hm : Match env S d') (hmem : env.mem0 = d.dmem)
-    (hbase : env.regions[0]? = some (prefixFrame m, 288)) {o n : Nat} (hon : o + n ≤ 288)
-    (hmiss : ∀ wr ∈ S.mem, wr.r = 0 ∧ wr.off + wr.n ≤ 288 ∧
+    (hbase : env.regions[0]? = some (prefixFrame m, 272)) {o n : Nat} (hon : o + n ≤ 272)
+    (hmiss : ∀ wr ∈ S.mem, wr.r = 0 ∧ wr.off + wr.n ≤ 272 ∧
       (wr.off + wr.n ≤ o ∨ o + n ≤ wr.off)) : Same d.dmem d'.dmem (atF m o) n := by
   intro i hi
   change d'.dmem.get? (off (atF m o) i) = d.dmem.get? (off (atF m o) i)
@@ -47,27 +47,27 @@ private theorem keepLocal (c : PrefixInput a s level w m) {env : Env} {S : SStat
 
 omit [Host] in
 private theorem keepAway {b : BitVec 64} {n : Nat}
-    (hs : SameOutside d.dmem d'.dmem (InRange (prefixFrame m) 256))
-    (hn : NativeRustcVm.NoWrap b n) (ha : NativeRustcVm.Apart b n (prefixFrame m) 264)
-    (hf : NativeRustcVm.NoWrap (prefixFrame m) 264) : Same d.dmem d'.dmem b n :=
+    (hs : SameOutside d.dmem d'.dmem (InRange (prefixFrame m) 240))
+    (hn : NativeRustcVm.NoWrap b n) (ha : NativeRustcVm.Apart b n (prefixFrame m) 248)
+    (hf : NativeRustcVm.NoWrap (prefixFrame m) 248) : Same d.dmem d'.dmem b n :=
   Same.of_sameOutside hs fun i hi hq ↦ not_inRange_of_apart ha hn hf
     (inRange_off_self hi (by unfold NativeRustcVm.NoWrap at hn; omega)) (inRange_mono hq (by decide))
 
 private theorem localIn (c : PrefixInput a s level w m) (hk : Kept m.dmem d.dmem)
-    (hsp : rspOf d = prefixFrame m) {o n : Nat} (ho : 8 ≤ o) (hn : o + n ≤ 256) :
+    (hsp : rspOf d = prefixFrame m) {o n : Nat} (ho : 8 ≤ o) (hn : o + n ≤ 240) :
     WhirIn d (atF m o) n eachRowNextStack := by
-  have h := c.tailCtx.localOk hk hsp (by decide : 256 + eachRowNextStack ≤ nextLevelStack) ho hn
+  have h := c.tailCtx.localOk hk hsp (by decide : 240 + eachRowNextStack ≤ nextLevelStack) ho hn
   exact ⟨⟨h.1, h.2.1⟩, h.2.2.2.2.1⟩
 
 private theorem localApart (c : PrefixInput a s level w m) {o n p l : Nat}
-    (ho : o < 288) (hp : p < 288) (h : o + n ≤ p ∨ p + l ≤ o) :
+    (ho : o < 272) (hp : p < 272) (h : o + n ≤ p ∨ p + l ≤ o) :
     NativeRustcVm.Apart (atF m o) n (atF m p) l := by
   unfold NativeRustcVm.Apart
   rw [c.frameOff ho, c.frameOff hp]
   omega
 
 private theorem localApartExt (c : PrefixInput a s level w m) {p : BitVec 64} {n o k : Nat}
-    (ha : NativeRustcVm.Apart p n (prefixFrame m) 264) (ho : o < 288) (hok : o + k ≤ 264) :
+    (ha : NativeRustcVm.Apart p n (prefixFrame m) 248) (ho : o < 272) (hok : o + k ≤ 248) :
     NativeRustcVm.Apart (atF m o) k p n := by
   unfold NativeRustcVm.Apart at ha ⊢
   rw [c.frameOff ho]
@@ -110,7 +110,7 @@ theorem rows (hp : Placed code k) (c : PrefixInput a s level w m)
     Eventually (step1 Host.exe) (PrefixGoal a s level w alphas m) st := by
   have ctx := c.tailCtx
   have hk := h.body.fr.kept
-  have hle : 256 + eachRowNextStack ≤ nextLevelStack := by decide
+  have hle : 240 + eachRowNextStack ≤ nextLevelStack := by decide
   have haCap : w.alphas.size ≤ 32 := by simpa [stackCap] using h.staged.work.alphas.1
   have hqCap : qs.size ≤ queryCap := by simpa using h.staged.queries.1
   have hnQ : (BitVec.ofNat 64 qs.size).toNat = qs.size := by
@@ -139,9 +139,9 @@ theorem rows (hp : Placed code k) (c : PrefixInput a s level w m)
       ⟨Frame.rsp_evalA h.body.fr, by
         change reg st.data .r14 = workPtr m + 0#64
         rw [h.workReg, BitVec.add_zero], trivial⟩ trivial trivial trivial
-  have loadStart : e14.load 0 264 8 = stackArg m 0 := by
+  have loadStart : e14.load 0 248 8 = stackArg m 0 := by
     have hs := c.tailArg (i := 0) (by decide) h.body.same
-    simpa only [UInt64.toBitVec_ofBitVec] using load_of_wordAt (env := e14) (r := 0) (o := 264) hs
+    simpa only [UInt64.toBitVec_ofBitVec] using load_of_wordAt (env := e14) (r := 0) (o := 248) hs
   have loadLen : e14.load 1 24 8 = BitVec.ofNat 64 w.alphas.size := by
     have hw := h.staged.work.alphas.2.1
     have hh := load_of_wordAt (env := e14) (r := 1) (o := 24) hw
@@ -157,41 +157,41 @@ theorem rows (hp : Placed code k) (c : PrefixInput a s level w m)
   simp only [PcOk, Nat.add_assoc, b14_next] at pc1
   have pc15 : st1.pc = Host.addrOf (k + b15Offset) := by
     have htest : (SBool.cmp .ult .W64 (Sym.ite (.cmp .ult .W64 (.load 1 24 8) (.lit 33))
-        (.load 1 24 8) (.lit 0)) (.load 0 264 8)).eval e14 = false := by
+        (.load 1 24 8) (.lit 0)) (.load 0 248 8)).eval e14 = false := by
       have hlt : decide (w.alphas.size % 2^64 < 33) = true := decide_eq_true (by omega)
       simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, loadLen, loadStart, bv_ult_toNat,
         BitVec.toNat_ofNat, hlt, ite_true]
       exact decide_eq_false (by change ¬ (w.alphas.size % 2^64 < start m); omega)
     simpa only [htest, Bool.false_eq_true, ite_false] using pc1
   have fr1 := Frame.of_blockA h.body.fr wf14 mat1 (o' := 8) (by decide +kernel) nlSlots
-  have wr14 : ∀ wr ∈ (after b14 t14).mem, wr.r = 0 ∧ wr.off + wr.n ≤ 256 := by decide +kernel
-  have so14 : SameOutside st.data.dmem st1.data.dmem (InRange (prefixFrame m) 256) :=
+  have wr14 : ∀ wr ∈ (after b14 t14).mem, wr.r = 0 ∧ wr.off + wr.n ≤ 240 := by decide +kernel
+  have so14 : SameOutside st.data.dmem st1.data.dmem (InRange (prefixFrame m) 240) :=
     sameOutside_low wf14 mat1 (r := 0) rfl (by decide) (after_eq run_b14 ▸ wr14)
   have body1 : TailBody m st1.data := ⟨fr1, fun p hp' ↦ by
     rw [so14 p fun hq ↦ hp' (.inr (ctx.frame_stack hq))]; exact h.body.same p hp'⟩
-  have keep14 {o n : Nat} (ho : o + n ≤ 288) (hm : ∀ wr ∈ (after b14 t14).mem,
-      wr.r = 0 ∧ wr.off + wr.n ≤ 288 ∧ (wr.off + wr.n ≤ o ∨ o + n ≤ wr.off)) :=
+  have keep14 {o n : Nat} (ho : o + n ≤ 272) (hm : ∀ wr ∈ (after b14 t14).mem,
+      wr.r = 0 ∧ wr.off + wr.n ≤ 272 ∧ (wr.off + wr.n ≤ o ∨ o + n ≤ wr.off)) :=
     keepLocal c wf14 mat1 rfl rfl ho (after_eq run_b14 ▸ hm)
   have w14 := keepAway so14 c.workOut.2.1 hpApart ctx.fnw
   have a14 := keepAway so14 ctx.fp.2.1.2 haApart ctx.fnw
   have hwk14 : Same st.data.dmem st1.data.dmem (workPtr m) merkleOff := by
     simpa only [off_zero, Nat.zero_add] using w14.sub (o := 0) (k := merkleOff) (by decide)
   have staged1 := h.staged.keep c hwk14
-    (keep14 (o := 88) (n := 24) (by decide) (by decide +kernel))
-    (keep14 (o := 184) (n := 24) (by decide) (by decide +kernel))
+    (keep14 (o := 80) (n := 24) (by decide) (by decide +kernel))
+    (keep14 (o := 168) (n := 24) (by decide) (by decide +kernel))
   have ts1 := ctx.ts_frame (mat1.kept wf14) (by decide) so14 h.ts
-  have rws1 : RowsAt st1.data.dmem (atF m 136) a (merklePtr m) rws := by
+  have rws1 : RowsAt st1.data.dmem (atF m 128) a (merklePtr m) rws := by
     refine rowsAt_move h.rows (fun i hi u hu ↦ ?_) a14 (w14.sub hmEnd)
-    have hw : WordW 0 (136 + 8 * i) (.load 0 (16 + 8 * i) 8) (after b14 t14) := by
-      have all : ∀ j : Fin 6, WordW 0 (136 + 8 * j.val) (.load 0 (16 + 8 * j.val) 8) (after b14 t14) := by decide +kernel
+    have hw : WordW 0 (128 + 8 * i) (.load 0 (16 + 8 * i) 8) (after b14 t14) := by
+      have all : ∀ j : Fin 5, WordW 0 (128 + 8 * j.val) (.load 0 (16 + 8 * j.val) 8) (after b14 t14) := by decide +kernel
       exact all ⟨i, hi⟩
     rw [off_off] at hu ⊢
-    exact wordAt_written mat1 (r := 0) (o := 136 + 8 * i) (v := .load 0 (16 + 8 * i) 8)
-      rfl (by omega : 136 + 8 * i + 8 ≤ 288) (after_eq run_b14 ▸ hw)
+    exact wordAt_written mat1 (r := 0) (o := 128 + 8 * i) (v := .load 0 (16 + 8 * i) 8)
+      rfl (by omega : 128 + 8 * i + 8 ≤ 272) (after_eq run_b14 ▸ hw)
       (load_of_wordAt (env := e14) (r := 0) (o := 16 + 8 * i) hu)
   have r14 (r : Reg64) (hr : (after b14 t14).reg r = some (.reg r)) : reg st1.data r = reg st.data r :=
     mat1.regs _ _ (after_eq run_b14 ▸ hr)
-  have rax1 : reg st1.data .rax = stackArg m 0 := (mat1.regs .rax (.load 0 264 8) rfl).trans loadStart
+  have rax1 : reg st1.data .rax = stackArg m 0 := (mat1.regs .rax (.load 0 248 8) rfl).trans loadStart
   have rcx1 : reg st1.data .rcx = BitVec.ofNat 64 w.alphas.size := (mat1.regs .rcx (.load 1 24 8) rfl).trans loadLen
   have rr141 : reg st1.data .r14 = workPtr m := by
     have hr := mat1.regs .r14 (.ptr 1 0) rfl
@@ -199,7 +199,7 @@ theorem rows (hp : Placed code k) (c : PrefixInput a s level w m)
     simpa only [BitVec.add_zero] using hr
   have r91 : reg st1.data .r9 = BitVec.ofNat 64 level.fold := by
     trans (Sym.bin .sub .W64 (.ite (.cmp .ult .W64 (.load 1 24 8) (.lit 33))
-      (.load 1 24 8) (.lit 0)) (.load 0 264 8)).eval e14
+      (.load 1 24 8) (.lit 0)) (.load 0 248 8)).eval e14
     · exact mat1.regs .r9 _ rfl
     · simp only [Sym.eval, lenCmp, loadLen, loadStart, ite_true, BinOp.apply, low_W64]
       exact lenSub
@@ -210,25 +210,25 @@ theorem rows (hp : Placed code k) (c : PrefixInput a s level w m)
   simp only [PcOk, Nat.add_assoc, b15_next] at pc2
   have fr2 := Frame.of_blockA fr1 wf15 mat2 (o' := 0) (by decide +kernel) nlSlots
   have hsp2 : rspOf st2.data = prefixFrame m := by rw [fr2.sp, off_zero]
-  have wr15 : ∀ wr ∈ (after b15 body).mem, wr.r = 0 ∧ wr.off + wr.n ≤ 256 := by decide +kernel
-  have so15 : SameOutside st1.data.dmem st2.data.dmem (InRange (prefixFrame m) 256) :=
+  have wr15 : ∀ wr ∈ (after b15 body).mem, wr.r = 0 ∧ wr.off + wr.n ≤ 240 := by decide +kernel
+  have so15 : SameOutside st1.data.dmem st2.data.dmem (InRange (prefixFrame m) 240) :=
     sameOutside_low wf15 mat2 (r := 0) rfl (by decide) (after_eq run_b15 ▸ wr15)
   have same2 : tailSame m st2.data := fun p hp' ↦ by
     rw [so15 p fun hq ↦ hp' (.inr (ctx.frame_stack hq))]; exact body1.same p hp'
-  have keep15 {o n : Nat} (ho : o + n ≤ 288) (hm : ∀ wr ∈ (after b15 body).mem,
-      wr.r = 0 ∧ wr.off + wr.n ≤ 288 ∧ (wr.off + wr.n ≤ o ∨ o + n ≤ wr.off)) :=
+  have keep15 {o n : Nat} (ho : o + n ≤ 272) (hm : ∀ wr ∈ (after b15 body).mem,
+      wr.r = 0 ∧ wr.off + wr.n ≤ 272 ∧ (wr.off + wr.n ≤ o ∨ o + n ≤ wr.off)) :=
     keepLocal c wf15 mat2 rfl rfl ho (after_eq run_b15 ▸ hm)
   have w15 := keepAway so15 c.workOut.2.1 hpApart ctx.fnw
   have a15 := keepAway so15 ctx.fp.2.1.2 haApart ctx.fnw
   have hwk15 : Same st1.data.dmem st2.data.dmem (workPtr m) merkleOff := by
     simpa only [off_zero, Nat.zero_add] using w15.sub (o := 0) (k := merkleOff) (by decide)
-  have staged2 := staged1.keep c hwk15 (keep15 (o := 88) (n := 24) (by decide) (by decide +kernel))
-    (keep15 (o := 184) (n := 24) (by decide) (by decide +kernel))
+  have staged2 := staged1.keep c hwk15 (keep15 (o := 80) (n := 24) (by decide) (by decide +kernel))
+    (keep15 (o := 168) (n := 24) (by decide) (by decide +kernel))
   have ts2 := ctx.ts_frame (mat2.kept wf15) (by decide) so15 ts1
-  have rs2 : RowsAt st2.data.dmem (atF m 136) a (merklePtr m) rws := by
+  have rs2 : RowsAt st2.data.dmem (atF m 128) a (merklePtr m) rws := by
     refine rowsAt_move rws1 (fun i hi u hu ↦ ?_) a15 (w15.sub hmEnd)
     rw [off_off] at hu ⊢
-    have hs := keep15 (o := 136) (n := 48) (by decide) (by decide +kernel)
+    have hs := keep15 (o := 128) (n := 48) (by decide) (by decide +kernel)
     have hsub := hs.sub (o := 8 * i) (k := 8) (by omega)
     rw [off_add] at hsub
     exact NativeRustcVm.Layout.WordAt.of_same hu hsub le_rfl
@@ -237,7 +237,7 @@ theorem rows (hp : Placed code k) (c : PrefixInput a s level w m)
   have rdx : (reg st2.data .rdx).toNat = qs.size := by
     exact (congrArg BitVec.toNat ((mat2.regs .rdx (.reg .r13) rfl).trans
       ((r14 .r13 rfl).trans h.queryCount))).trans hnQ
-  have rcx : reg st2.data .rcx = atF m 136 := mat2.regs .rcx (.ptr 0 136) rfl
+  have rcx : reg st2.data .rcx = atF m 128 := mat2.regs .rcx (.ptr 0 128) rfl
   have r9 : (reg st2.data .r9).toNat = level.fold := by
     exact (congrArg BitVec.toNat ((mat2.regs .r9 (.reg .r9) rfl).trans r91)).trans hnF
   have r8 : reg st2.data .r8 = off (workPtr m) (alphaOff m) := by
@@ -255,7 +255,7 @@ theorem rows (hp : Placed code k) (c : PrefixInput a s level w m)
       simp only [BitVec.ofNat_add, BitVec.ofNat_mul, BitVec.ofNat_toNat, BitVec.setWidth_eq]
       bv_omega
   have saveWork : reg st2.data .r14 = workPtr m := (mat2.regs .r14 (.reg .r14) rfl).trans rr141
-  have hwrd {o : Nat} {x : Sym} (hw : WordW 0 o x (after b15 body)) (ho : o + 8 ≤ 288) :
+  have hwrd {o : Nat} {x : Sym} (hw : WordW 0 o x (after b15 body)) (ho : o + 8 ≤ 272) :
       WordAt st2.data.dmem (atF m o) (UInt64.ofBitVec (x.eval e15)) :=
     wordAt_written mat2 rfl ho (after_eq run_b15 ▸ hw) (by simp)
   have arg : stackArg st2.data 0 = atF m 16 := by
@@ -264,24 +264,24 @@ theorem rows (hp : Placed code k) (c : PrefixInput a s level w m)
     change (NativeRustcVm.wordOf st2.data.dmem (atF m 8)).toBitVec = _
     rw [hw, UInt64.toBitVec_ofBitVec]
     exact (r14 .r12 rfl).trans h.envReg
-  have env0 : rowEnv st2.data 0 = atF m 64 := by
+  have env0 : rowEnv st2.data 0 = atF m 56 := by
     rw [rowEnv, arg, show 8 * 0 = 0 from rfl, off_zero,
-      wordOf_of_wordAt (hwrd (o := 16) (x := .ptr 0 64) (by decide +kernel) (by decide))]
+      wordOf_of_wordAt (hwrd (o := 16) (x := .ptr 0 56) (by decide +kernel) (by decide))]
     rfl
-  have env1 : rowEnv st2.data 1 = atF m 112 := by
+  have env1 : rowEnv st2.data 1 = atF m 104 := by
     rw [rowEnv, arg, off_off,
-      wordOf_of_wordAt (hwrd (o := 24) (x := .ptr 0 112) (by decide +kernel) (by decide))]
+      wordOf_of_wordAt (hwrd (o := 24) (x := .ptr 0 104) (by decide +kernel) (by decide))]
     rfl
-  have env2 : rowEnv st2.data 2 = atF m 184 := by
+  have env2 : rowEnv st2.data 2 = atF m 168 := by
     rw [rowEnv, arg, off_off,
-      wordOf_of_wordAt (hwrd (o := 32) (x := .ptr 0 184) (by decide +kernel) (by decide))]
+      wordOf_of_wordAt (hwrd (o := 32) (x := .ptr 0 168) (by decide +kernel) (by decide))]
     rfl
-  have zero : EWAt st2.data.dmem (atF m 64) 0 :=
-    ewAt_written mat2 (r := 0) rfl (by decide : 64 + 24 ≤ 288)
+  have zero : EWAt st2.data.dmem (atF m 56) 0 :=
+    ewAt_written mat2 (r := 0) rfl (by decide : 56 + 24 ≤ 272)
       (v0 := .lit 0) (v1 := .lit 0) (v2 := .lit 0) (by decide +kernel) (by decide +kernel)
       (by decide +kernel) rfl rfl rfl
-  have one : EWAt st2.data.dmem (atF m 112) 1 :=
-    ewAt_written mat2 (r := 0) rfl (by decide : 112 + 24 ≤ 288)
+  have one : EWAt st2.data.dmem (atF m 104) 1 :=
+    ewAt_written mat2 (r := 0) rfl (by decide : 104 + 24 ≤ 272)
       (v0 := .lit 1) (v1 := .lit 0) (v2 := .lit 0) (by decide +kernel) (by decide +kernel)
       (by decide +kernel) rfl rfl rfl
   have args2 : ArgsOk st2.data 1 := by
@@ -292,7 +292,7 @@ theorem rows (hp : Placed code k) (c : PrefixInput a s level w m)
     change (st2.data.dmem.get? (off (atF m 8) i)).isSome
     rw [off_off]
     exact hi.1 (8 + i) (by omega)
-  have inLocal {o n : Nat} (ho : 8 ≤ o) (hn : o + n ≤ 256) := localIn c fr2.kept hsp2 ho hn
+  have inLocal {o n : Nat} (ho : 8 ≤ o) (hn : o + n ≤ 240) := localIn c fr2.kept hsp2 ho hn
   have inA : WhirIn st2.data a.addr a.size eachRowNextStack :=
     ⟨⟨Mapped.keeps ctx.fp.2.1.1 fr2.kept, ctx.fp.2.1.2⟩,
       apart_callee ctx.tok.2.1 hsp2 ctx.hN hle⟩
@@ -313,9 +313,9 @@ theorem rows (hp : Placed code k) (c : PrefixInput a s level w m)
       simp [hh]
   have auxArg : rspOf st2.data + 8#64 = atF m 8 := by rw [hsp2]
   have subApart {o n : Nat} (hn : o + n ≤ whirBytes) (ho : o < whirBytes) :
-      NativeRustcVm.Apart (off (workPtr m) o) n (prefixFrame m) 264 := by
+      NativeRustcVm.Apart (off (workPtr m) o) n (prefixFrame m) 248 := by
     change (workPtr m).toNat + whirBytes ≤ (prefixFrame m).toNat ∨
-      (prefixFrame m).toNat + 264 ≤ (workPtr m).toNat at hpApart
+      (prefixFrame m).toNat + 248 ≤ (workPtr m).toNat at hpApart
     unfold NativeRustcVm.Apart
     rw [c.workOff ho]; omega
   have hAP : alphaOff m < whirBytes := by
@@ -343,17 +343,17 @@ theorem rows (hp : Placed code k) (c : PrefixInput a s level w m)
           localApartExt c (subApart hqEnd hQP) (by decide) (by decide)⟩
       · exact ⟨localApartExt c (subApart haEnd hAP) (by decide) (by decide),
           localApartExt c (subApart haEnd hAP) (by decide) (by decide)⟩
-      · exact ⟨localApart c (by decide) (by decide) (.inr (by change 8 + 8 ≤ 64; decide)),
-          localApart c (by decide) (by decide) (.inr (by change 8 + 8 ≤ 112; decide))⟩
-      · exact ⟨localApart c (by decide) (by decide) (.inr (by change 16 + 24 ≤ 64; decide)),
-          localApart c (by decide) (by decide) (.inr (by change 16 + 24 ≤ 112; decide))⟩
+      · exact ⟨localApart c (by decide) (by decide) (.inr (by change 8 + 8 ≤ 56; decide)),
+          localApart c (by decide) (by decide) (.inr (by change 8 + 8 ≤ 104; decide))⟩
+      · exact ⟨localApart c (by decide) (by decide) (.inr (by change 16 + 24 ≤ 56; decide)),
+          localApart c (by decide) (by decide) (.inr (by change 16 + 24 ≤ 104; decide))⟩
       · exact ⟨localApart c (by decide) (by decide) (.inl (by decide)),
           localApart c (by decide) (by decide) (.inl (by decide))⟩
     · apply c.tailGot same2 hsp2 hle
       intro ar har
       simp only [List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at har
       rcases har with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact c.gotLocal (n := 48) (by decide) (by decide)
+      · exact c.gotLocal (n := 40) (by decide) (by decide)
       · exact ⟨(a.addr, a.size), by simp, le_rfl, le_rfl⟩
       · exact c.gotWork (by simp) hmEnd (by decide)
       · exact c.gotWork (by simp) hqEnd hQP
@@ -378,7 +378,7 @@ theorem rows (hp : Placed code k) (c : PrefixInput a s level w m)
   · rcases hh with hh | hh
     · exact inRange_of_off (ctx.fnw.mono (by decide)) (by decide) hh
     · exact inRange_of_off (ctx.fnw.mono (by decide)) (by decide) hh
-  · have hs : p.1 + i ≥ 208 := by simp [slots] at hp'; rcases hp' with rfl | rfl | rfl | rfl | rfl | rfl <;> omega
+  · have hs : p.1 + i ≥ 192 := by simp [slots] at hp'; rcases hp' with rfl | rfl | rfl | rfl | rfl | rfl <;> omega
     have ht := nlSlots p hp'
     rcases hh with hh | hh
     · exact off_not_in (by exact ctx.fnw) (by omega) (by decide) (.inr (by omega)) hh
@@ -401,20 +401,20 @@ theorem rows (hp : Placed code k) (c : PrefixInput a s level w m)
       st3.data.dmem.get? p = st2.data.dmem.get? p := fun p hb hs ↦ so23 p (not_or_intro hs hb)
   have hcal p (hh : InRange (stackBelow st2.data eachRowNextStack) eachRowNextStack p) :=
     Transcript.inRange_callee hsp2 ctx.h8 ctx.hN hle hh
-  have inBatch p (hh : localBatch m p) : InRange (prefixFrame m) 264 p := by
+  have inBatch p (hh : localBatch m p) : InRange (prefixFrame m) 248 p := by
     rcases hh with hh | hh
     · exact inRange_of_off ctx.fnw (by decide) hh
     · exact inRange_of_off ctx.fnw (by decide) hh
-  have keepFL {o : Nat} (ho : o = 88 ∨ o = 184) : Same st2.data.dmem st3.data.dmem (atF m o) 24 := by
+  have keepFL {o : Nat} (ho : o = 80 ∨ o = 168) : Same st2.data.dmem st3.data.dmem (atF m o) 24 := by
     intro i hi
     rw [off_add]
-    have hf : InRange (prefixFrame m) 264 (atF m (o + i)) := inRange_off_self (by omega) (by have := ctx.fnw; omega)
+    have hf : InRange (prefixFrame m) 248 (atF m (o + i)) := inRange_off_self (by omega) (by have := ctx.fnw; omega)
     refine keep23 _ (fun hb ↦ ?_) (fun hc ↦ (hcal _ hc).2 hf)
     rcases hb with hh | hh
     · exact off_not_in (by exact ctx.fnw) (by omega) (by decide) (.inr (by omega)) hh
     · exact off_not_in (by exact ctx.fnw) (by omega) (by decide) (by omega) hh
   have keepExt {p : BitVec 64} {n : Nat} (nw : NativeRustcVm.NoWrap p n)
-      (ha : NativeRustcVm.Apart p n (prefixFrame m) 264)
+      (ha : NativeRustcVm.Apart p n (prefixFrame m) 248)
       (hs : NativeRustcVm.Apart p n (stackBelow m nextLevelStack) (nextLevelStack + 8)) :
       Same st2.data.dmem st3.data.dmem p n := by
     intro i hi
@@ -470,7 +470,7 @@ theorem rows (hp : Placed code k) (c : PrefixInput a s level w m)
     exact tailReject hp c (by simpa [hAl] using pc4') body4 hmodel
   · rw [leaf] at hmodel verdict batch
     let bt := batchedOf (reg m .rsi).toNat alphas words lam
-    have hbt : EWAt st3.data.dmem (atF m 64) bt := batch words rfl
+    have hbt : EWAt st3.data.dmem (atF m 56) bt := batch words rfl
     have hAl : (reg st3.data .rax).toNat % 256 = 1 := by simpa [OkAl, boolRet, okWord] using verdict
     have hs4 : Staged m w ood qs v lam st4.data := by
       obtain ⟨hw, hp', hq, hv, hl⟩ := staged3

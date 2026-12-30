@@ -185,12 +185,12 @@ theorem _root_.NativeVm.Model.TState.Rel.next {t : TState} {s : VerifierProgramS
     (h : t.Rel s) {sp : SpongeW} {sp' : Sponge} (hsp : sp.Rel sp') (b : List UInt8) (rd : Read) :
     TState.Rel { t with sponge := sp, proof := b }
       { s with sponge := sp', proof := b, read := rd } :=
-  ⟨hsp, rfl, h.roots, h.rowLe⟩
+  ⟨hsp, rfl, h.roots⟩
 
 theorem _root_.NativeVm.Model.TState.Rel.withSponge {t : TState} {s : VerifierProgramState}
     (h : t.Rel s) {sp : SpongeW} {sp' : Sponge} (hsp : sp.Rel sp') :
     TState.Rel { t with sponge := sp } { s with sponge := sp' } :=
-  ⟨hsp, h.proof, h.roots, h.rowLe⟩
+  ⟨hsp, h.proof, h.roots⟩
 
 /-! ## The statement's steps -/
 
@@ -463,14 +463,9 @@ end Sim
 /-! ## Commitments -/
 
 theorem _root_.NativeVm.Model.TState.Rel.pushRoot {t : TState} {s : VerifierProgramState}
-    (h : t.Rel s) (r : RootW) (hr : r.row ≤ r.width) :
+    (h : t.Rel s) (r : RootW) :
     TState.Rel { t with roots := t.roots.push r } { s with roots := s.roots ++ [r.toRoot] } :=
-  ⟨h.sponge, h.proof, by simp [← h.roots], by
-    intro r' hr'
-    simp only [Array.toList_push, List.mem_append, List.mem_singleton] at hr'
-    rcases hr' with hr' | rfl
-    · exact h.rowLe r' hr'
-    · exact hr⟩
+  ⟨h.sponge, h.proof, by simp [← h.roots]⟩
 
 theorem _root_.NativeVm.Model.TState.Rel.roots_getElem? {t : TState} {s : VerifierProgramState}
     (h : t.Rel s) (i : ℕ) : s.roots[i]? = t.roots[i]?.map RootW.toRoot := by
@@ -490,11 +485,11 @@ def readDigestSpec (s : VerifierProgramState) : Option (Digest256 × VerifierPro
   | some (d, rest), none => some (d, digestObservation s d rest)
   | _, _ => none
 
-theorem runSpec_commit {β : Type} (height width row : ℕ) (k : VerifierProgram β)
+theorem runSpec_commit {β : Type} (height width : ℕ) (k : VerifierProgram β)
     (s : VerifierProgramState) :
-    runSpec (.commit height width row k) s =
+    runSpec (.commit height width k) s =
       (readDigestSpec s).bind fun (d, s') ↦
-        runSpec k { s' with roots := s'.roots ++ [(d, height, width, row)] } := by
+        runSpec k { s' with roots := s'.roots ++ [(d, height, width)] } := by
   simp only [runSpec, Compile.run, readDigestSpec]
   rcases takeDigest s.proof with _ | ⟨d, rest⟩ <;> cases s.sponge.ground <;> rfl
 
@@ -511,9 +506,9 @@ theorem readDigest_run (t : TState) :
   · rfl
   · split <;> rfl
 
-theorem readCommitment_run (height width row : ℕ) (t : TState) :
-    (readCommitment height width row).run t = (Model.readDigest.run t).map fun (d, t') ↦
-      ((), { t' with roots := t'.roots.push ⟨d, height, width, row⟩ }) := by
+theorem readCommitment_run (height width : ℕ) (t : TState) :
+    (readCommitment height width).run t = (Model.readDigest.run t).map fun (d, t') ↦
+      ((), { t' with roots := t'.roots.push ⟨d, height, width⟩ }) := by
   rw [Model.readCommitment, StateT.run_bind]
   cases Model.readDigest.run t <;> rfl
 
@@ -544,8 +539,8 @@ theorem readDigest (t : TState) (s : VerifierProgramState) (h : t.Rel s) :
     simp only [hs, Option.isSome_some, ↓reduceIte]
     by_cases hl : 32 ≤ t.proof.length <;> simp only [hl, ↓reduceIte] <;> exact .none
 
-theorem readCommitment (height width row : ℕ) (hrow : row ≤ width) :
-    Sim (Model.readCommitment height width row) (VerifierProgram.readCommitment height width row)
+theorem readCommitment (height width : ℕ) :
+    Sim (Model.readCommitment height width) (VerifierProgram.readCommitment height width)
       fun _ _ ↦ True := by
   intro t s h
   rw [readCommitment_run, VerifierProgram.readCommitment, runSpec_commit]
@@ -558,7 +553,7 @@ theorem readCommitment (height width row : ℕ) (hrow : row ≤ width) :
     rcases a with ⟨d, t'⟩
     rcases b with ⟨d', s'⟩
     cases hd
-    exact .some ⟨trivial, hr.pushRoot ⟨d, height, width, row⟩ hrow⟩
+    exact .some ⟨trivial, hr.pushRoot ⟨d, height, width⟩⟩
   · exact .none
 
 end Sim

@@ -19,42 +19,42 @@ open NativeRustcVmX64.Transcript NativeRustcVmX64.Sumcheck NativeVm.Model Native
 
 public section
 
-theorem slots_hi : ∀ p ∈ slots, 160 ≤ p.1 ∧ p.1 + 8 ≤ 208 := by decide
+theorem slots_hi : ∀ p ∈ slots, 144 ≤ p.1 ∧ p.1 + 8 ≤ 192 := by decide
 
 section
 variable [Labels] {a : NativeRustcVm.Region} {s : TState} {Q : Array UInt64} {m0 d d' : MachineData}
   {o : Nat}
 
-theorem fQ_nat (L : Lay m0 a) : (fQ m0).toNat = (rspOf m0).toNat - 208 :=
+theorem fQ_nat (L : Lay m0 a) : (fQ m0).toNat = (rspOf m0).toNat - 192 :=
   fQ_toNat (by have := L.sp; omega)
 
 /-- Offset `j` of the frame, as a number. -/
-theorem fQ_off (L : Lay m0 a) {j : Nat} (hj : j < 216) :
-    (off (fQ m0) j).toNat = (rspOf m0).toNat - 208 + j := by
+theorem fQ_off (L : Lay m0 a) {j : Nat} (hj : j < 200) :
+    (off (fQ m0) j).toNat = (rspOf m0).toNat - 192 + j := by
   have := L.sp; have := L.sp8
   rw [toNat_off (by rw [fQ_nat L]; omega), fQ_nat L]
 
 /-- The stack as numbers. -/
 theorem stk_nat (L : Lay m0 a) :
-    (stackBelow m0 queryOpeningsStack).toNat = (rspOf m0).toNat - 1184 :=
+    (stackBelow m0 queryOpeningsStack).toNat = (rspOf m0).toNat - 1168 :=
   stackBelow_toNat (by rw [stack_eq]; exact L.sp)
 
 /-- A byte of the stack. -/
 theorem inStk (L : Lay m0 a) {q : BitVec 64} :
     NativeRustcVm.InRange (stackBelow m0 queryOpeningsStack) queryOpeningsStack q ↔
-      (rspOf m0).toNat - 1184 ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat := by
+      (rspOf m0).toNat - 1168 ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat := by
   have := L.sp; have := L.sp8
   rw [inR (by rw [stk_nat L, stack_eq]; omega), stk_nat L, stack_eq]
   omega
 
 /-- **What the function may change**, as numbers. -/
 theorem chg_iff (L : Lay m0 a) {q : BitVec 64} : Chg m0 q ↔
-    ((outQ m0).toNat ≤ q.toNat ∧ q.toNat < (outQ m0).toNat + 48) ∨
-    ((tQ m0).toNat ≤ q.toNat ∧ q.toNat < (tQ m0).toNat + 784) ∨
+    ((outQ m0).toNat ≤ q.toNat ∧ q.toNat < (outQ m0).toNat + 40) ∨
+    ((tQ m0).toNat ≤ q.toNat ∧ q.toNat < (tQ m0).toNat + 728) ∨
     ((mwQ m0).toNat ≤ q.toNat ∧ q.toNat < (mwQ m0).toNat + 19624) ∨
-    ((rspOf m0).toNat - 1184 ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat) := by
+    ((rspOf m0).toNat - 1168 ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat) := by
   unfold Chg
-  rw [show rowsBytes = 48 from rfl, show tstateBytes = 784 from rfl,
+  rw [show rowsBytes = 40 from rfl, show tstateBytes = 728 from rfl,
     show merkleBytes = 19624 from rfl, inR L.nwO, inR L.nwT, inR L.nwM, inStk L]
 
 /-- The round constants' bytes: never changed. -/
@@ -75,7 +75,7 @@ theorem wfR (hpre : QueryOpeningsPre a s Q m0) (hf : QF m0 o d) (ret : BitVec 64
 stack, is well formed. -/
 theorem wf1 (hpre : QueryOpeningsPre a s Q m0) (hf : QF m0 o d) {x : BitVec 64} {n : Nat}
     (hmap : NativeRustcVm.Mapped m0.dmem x n) (hnw : x.toNat + n ≤ 2 ^ 64)
-    (hap : x.toNat + n ≤ (rspOf m0).toNat - 1184 ∨ (rspOf m0).toNat + 8 ≤ x.toNat)
+    (hap : x.toNat + n ≤ (rspOf m0).toNat - 1168 ∨ (rspOf m0).toNat + 8 ≤ x.toNat)
     (ret : BitVec 64) : (envQ m0 d [(x, n)] ret).WF := by
   have L := lay hpre
   refine frame_wf ⟨(ctx hpre).mapped_frame hf.frame.kept, (ctx hpre).noWrap_frame⟩
@@ -83,7 +83,7 @@ theorem wf1 (hpre : QueryOpeningsPre a s Q m0) (hf : QF m0 o d) {x : BitVec 64} 
   · rw [List.mem_singleton] at hy
     subst hy
     exact ⟨Mapped.keeps hmap hf.frame.kept, hnw⟩
-  · show (fQ m0).toNat + (208 + 8) ≤ x.toNat ∨ x.toNat + n ≤ (fQ m0).toNat
+  · show (fQ m0).toNat + (192 + 8) ≤ x.toNat ∨ x.toNat + n ≤ (fQ m0).toNat
     rw [fQ_nat L]
     have := L.sp
     omega
@@ -93,21 +93,21 @@ theorem match_regS (hf : QF m0 8 d) (ret : BitVec 64) : Match (envQ m0 d [] ret)
   match_ofMachine ⟨rfl, trivial⟩ ⟨hf.frame.rsp_eval, trivial⟩ trivial trivial trivial
 
 /-- **A word of the frame kept** where the changes miss it. -/
-theorem fw_keep (L : Lay m0 a) {d₁ d₂ : MachineData} {j : Nat} {w : UInt64} (hj : j + 8 ≤ 216)
+theorem fw_keep (L : Lay m0 a) {d₁ d₂ : MachineData} {j : Nat} {w : UInt64} (hj : j + 8 ≤ 200)
     (h : FW m0 d₁ j w) {R : BitVec 64 → Prop} (hs : NativeRustcVm.SameOutside d₁.dmem d₂.dmem R)
-    (hR : ∀ q, R q → ¬ ((rspOf m0).toNat - 208 + j ≤ q.toNat ∧
-      q.toNat < (rspOf m0).toNat - 208 + j + 8)) : FW m0 d₂ j w := by
+    (hR : ∀ q, R q → ¬ ((rspOf m0).toNat - 192 + j ≤ q.toNat ∧
+      q.toNat < (rspOf m0).toNat - 192 + j + 8)) : FW m0 d₂ j w := by
   have hx := fQ_off L (j := j) (by omega)
   have := L.sp8
   exact word_keep h hs (by rw [hx]; omega) fun q hq h' ↦ hR q hq (by rw [hx] at h'; exact h')
 
 /-- **A callee's stack** below the frame, at a call from offset `0`. -/
-theorem callee_below (L : Lay m0 a) (hf : QF m0 0 d) {Nc : Nat} (hle : 208 + Nc ≤ 1184)
+theorem callee_below (L : Lay m0 a) (hf : QF m0 0 d) {Nc : Nat} (hle : 192 + Nc ≤ 1168)
     {q : BitVec 64} (hq : NativeRustcVm.InRange (stackBelow d Nc) Nc q) :
-    (rspOf m0).toNat - 208 - Nc ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat - 208 := by
+    (rspOf m0).toNat - 192 - Nc ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat - 192 := by
   have := L.sp; have := L.sp8
-  have hsp : rspOf d = stackBelow m0 208 := by rw [hf.frame.sp, off_zero]
-  have hs : (stackBelow d Nc).toNat = (rspOf m0).toNat - 208 - Nc := by
+  have hsp : rspOf d = stackBelow m0 192 := by rw [hf.frame.sp, off_zero]
+  have hs : (stackBelow d Nc).toNat = (rspOf m0).toNat - 192 - Nc := by
     rw [stackBelow_toNat (by rw [hsp, fQ_toNat (by omega)]; omega), hsp, fQ_toNat (by omega)]
   rw [inR (by rw [hs]; omega), hs] at hq
   omega
@@ -118,11 +118,11 @@ theorem QF.rc (L : Lay m0 a) (hf : QF m0 o d) :
   rc_keep hf.same fun _ hq ↦ not_chg_rc L hq
 
 /-- A state at a call from offset `0`. -/
-theorem QF.at_ (L : Lay m0 a) (hf : QF m0 0 d) : At m0 208 d := At.of_frame hf.frame (hf.rc L)
+theorem QF.at_ (L : Lay m0 a) (hf : QF m0 0 d) : At m0 192 d := At.of_frame hf.frame (hf.rc L)
 
 /-- **A call** keeps `QF` where its own changes are the function's to make and miss the pushed
 registers and the return address. -/
-theorem QF.call (L : Lay m0 a) (hf : QF m0 0 d) {Nc : Nat} (hle : 208 + Nc ≤ 1184)
+theorem QF.call (L : Lay m0 a) (hf : QF m0 0 d) {Nc : Nat} (hle : 192 + Nc ≤ 1168)
     (hsv : Saved d d') (hrsp : rspOf d' = rspOf d + 8#64) {R : BitVec 64 → Prop}
     (hR : ∀ q, R q → Chg m0 q ∧ ¬ ((rspOf m0).toNat - 48 ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat + 8))
     (hso : NativeRustcVm.SameOutside d.dmem d'.dmem
@@ -139,7 +139,7 @@ theorem QF.call (L : Lay m0 a) (hf : QF m0 0 d) {Nc : Nat} (hle : 208 + Nc ≤ 1
     NativeRustcVm.SameOutside.mono (hf.same.trans hso) fun q hq ↦
       hq.elim id fun h ↦ (hall q h).1⟩
   · have h1 := (hall _ hq).2
-    have hsl : 160 ≤ p.1 ∧ p.1 + 8 ≤ 208 := slots_hi p hp
+    have hsl : 144 ≤ p.1 ∧ p.1 + 8 ≤ 192 := slots_hi p hp
     rw [fQ_off L (by omega)] at h1
     omega
   · have h1 := (hall _ hq).2
@@ -156,12 +156,12 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {Q : Array UInt64} {m0 :
 frame below the return address only, nothing where it writes nothing. -/
 theorem stepR (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {b : List Directive}
     {j : Nat} (hb : b.IsInfixAt code j) (hne : b ≠ []) {S' : SState} {x : Exit}
-    (hx : exec b regS = some (S', x)) {o' : Nat} (hmid : MidOk 208 o' slots S' = true)
+    (hx : exec b regS = some (S', x)) {o' : Nat} (hmid : MidOk 192 o' slots S' = true)
     {ret : BitVec 64} (hret : ∀ l, x = .call l → ret = (Host.addrOf (k + j + b.length)).toBitVec)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + j)) (hf : QF m0 8 st.data)
     {R : MachineState → Prop}
     (cont : ∀ st', QF m0 o' st'.data →
-      NativeRustcVm.SameOutside st.data.dmem st'.data.dmem (NativeRustcVm.InRange (fQ m0) 208) →
+      NativeRustcVm.SameOutside st.data.dmem st'.data.dmem (NativeRustcVm.InRange (fQ m0) 192) →
       (S'.mem = [] → st'.data.dmem = st.data.dmem) →
       Match (envQ m0 st.data [] ret) S' st'.data →
       PcOk (envQ m0 st.data [] ret) x (Host.addrOf (k + j + b.length)) st' →
@@ -170,8 +170,8 @@ theorem stepR (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {b : List 
   have hwf := wfR hpre hf ret
   refine exec_at (infix_of hb hne hp) hx hwf (fun l hl ↦ hret l hl)
     (by rw [hpc]) (match_regS hf ret) fun st' hm' hpc' ↦ ?_
-  have hs : NativeRustcVm.SameOutside st.data.dmem st'.data.dmem (NativeRustcVm.InRange (fQ m0) 208) :=
-    sameOutside_low hwf hm' (r := 0) rfl (hi := 208) (by omega) fun w hw ↦ by
+  have hs : NativeRustcVm.SameOutside st.data.dmem st'.data.dmem (NativeRustcVm.InRange (fQ m0) 192) :=
+    sameOutside_low hwf hm' (r := 0) rfl (hi := 192) (by omega) fun w hw ↦ by
       have hin := writesIn_of_mid hmid
       have hbr := belowRet_of_mid hmid
       unfold writesIn at hin
@@ -198,7 +198,7 @@ theorem stepR (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {b : List 
 outside the frame are in that region, the function's to change. -/
 theorem stepM (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {b : List Directive}
     {j : Nat} (hb : b.IsInfixAt code j) (hne : b ≠ []) {S S' : SState} {x : Exit}
-    (hx : exec b S = some (S', x)) {o' : Nat} (hmid : MidOk 208 o' slots S' = true)
+    (hx : exec b S = some (S', x)) {o' : Nat} (hmid : MidOk 192 o' slots S' = true)
     {y : BitVec 64} {n : Nat} {ret : BitVec 64}
     (hret : ∀ l, x = .call l → ret = (Host.addrOf (k + j + b.length)).toBitVec)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + j)) (hf : QF m0 8 st.data)
@@ -207,9 +207,9 @@ theorem stepM (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {b : List 
     {R : MachineState → Prop}
     (cont : ∀ st', QF m0 o' st'.data →
       NativeRustcVm.SameOutside st.data.dmem st'.data.dmem
-        (fun q ↦ NativeRustcVm.InRange (fQ m0) 208 q ∨ NativeRustcVm.InRange y n q) →
+        (fun q ↦ NativeRustcVm.InRange (fQ m0) 192 q ∨ NativeRustcVm.InRange y n q) →
       ((∀ w ∈ S'.mem, w.r = 0) →
-        NativeRustcVm.SameOutside st.data.dmem st'.data.dmem (NativeRustcVm.InRange (fQ m0) 208)) →
+        NativeRustcVm.SameOutside st.data.dmem st'.data.dmem (NativeRustcVm.InRange (fQ m0) 192)) →
       Match (envQ m0 st.data [(y, n)] ret) S' st'.data →
       PcOk (envQ m0 st.data [(y, n)] ret) x (Host.addrOf (k + j + b.length)) st' →
       Eventually (step1 Host.exe) R st') :
@@ -219,11 +219,11 @@ theorem stepM (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {b : List 
     (by rw [hpc]) hm fun st' hm' hpc' ↦ ?_
   have hin := writesIn_of_mid hmid
   have hbr := belowRet_of_mid hmid
-  have hfnw : NativeRustcVm.NoWrap (stackBelow m0 208) (208 + 8) := (ctx hpre).noWrap_frame
+  have hfnw : NativeRustcVm.NoWrap (stackBelow m0 192) (192 + 8) := (ctx hpre).noWrap_frame
   have hynw : NativeRustcVm.NoWrap y n := hwf.noWrap 1 y n rfl
   have hw : ∀ q, Written (envQ m0 st.data [(y, n)] ret) S' q →
-      (NativeRustcVm.InRange (fQ m0) 208 q ∨ NativeRustcVm.InRange y n q) ∧
-      (NativeRustcVm.InRange (fQ m0) 208 q ∨ Chg m0 q) := by
+      (NativeRustcVm.InRange (fQ m0) 192 q ∨ NativeRustcVm.InRange y n q) ∧
+      (NativeRustcVm.InRange (fQ m0) 192 q ∨ Chg m0 q) := by
     intro q hq
     have h2 := written_frame2 hm' hin hbr hynw hfnw hq
     refine ⟨h2, ?_⟩
@@ -232,17 +232,17 @@ theorem stepM (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {b : List 
       rw [hS w hw] at hb'
       cases hb'
       have := belowRet_spec hbr w hw (hS w hw)
-      have h208 : (stackBelow m0 208).toNat = (rspOf m0).toNat - 208 := fQ_nat L
+      have h192 : (stackBelow m0 192).toNat = (rspOf m0).toNat - 192 := fQ_nat L
       have := L.sp; have := L.sp8
       left
       rw [inR (by rw [fQ_nat L]; omega), fQ_nat L]
       omega
     · exact h2.imp id (hS q)
   have hs : NativeRustcVm.SameOutside st.data.dmem st'.data.dmem
-      (fun q ↦ NativeRustcVm.InRange (fQ m0) 208 q ∨ NativeRustcVm.InRange y n q) :=
+      (fun q ↦ NativeRustcVm.InRange (fQ m0) 192 q ∨ NativeRustcVm.InRange y n q) :=
     fun q hq ↦ hm'.get?_mem0 hwf fun h ↦ hq (hw q h).1
   have hs' : NativeRustcVm.SameOutside st.data.dmem st'.data.dmem
-      (fun q ↦ NativeRustcVm.InRange (fQ m0) 208 q ∨ Chg m0 q) :=
+      (fun q ↦ NativeRustcVm.InRange (fQ m0) 192 q ∨ Chg m0 q) :=
     fun q hq ↦ hm'.get?_mem0 hwf fun h ↦ hq (hw q h).2
   have hq : QF m0 o' st'.data :=
     ⟨Frame.of_block hf.frame hwf hm' hmid slots_le,
@@ -261,7 +261,7 @@ theorem stepM (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {b : List 
   have := belowRet_spec hbr w hw (h0 w hw)
   have := L.sp; have := L.sp8
   rw [inR (by rw [fQ_nat L]; omega), fQ_nat L]
-  have h208 : (stackBelow m0 208).toNat = (rspOf m0).toNat - 208 := fQ_nat L
+  have h192 : (stackBelow m0 192).toNat = (rspOf m0).toNat - 192 := fQ_nat L
   omega
 
 end

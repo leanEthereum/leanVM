@@ -204,15 +204,15 @@ theorem localSqueezePre (h : VerifyLayerPre a s c m) (hW : ∀ q, W q → outs m
     change (NativeRustcVm.Mapped d.dmem (tA m) 368 ∧ (tA m).toNat + 368 ≤ 2 ^ 64 ∧
       Apart (tA m) 368 (stackBelow d squeezeStack) (squeezeStack + 8) ∧ Apart (tA m) 368 rcAddr 192)
     have ht' := g.ht
-    have hStack' : Apart (tA m) 784 _ _ := hStack
-    have hRc' : Apart (tA m) 784 rcAddr 192 := hRc
-    refine ⟨fun i hi ↦ ht.footprint.1.1 i (by change i < 784; omega), by omega, ?_, ?_⟩
+    have hStack' : Apart (tA m) 728 _ _ := hStack
+    have hRc' : Apart (tA m) 728 rcAddr 192 := hRc
+    refine ⟨fun i hi ↦ ht.footprint.1.1 i (by change i < 728; omega), by omega, ?_, ?_⟩
     · unfold Apart at hStack' ⊢; omega
     · unfold Apart at hRc' ⊢; omega
   simp only [SqueezePre, hdi, hsi]
   refine ⟨cx.stackOk ha hn, cx.rcAt ha hn, htS, ht.sponge, hOut.1, hOut.2.1, ?_,
     hOut.2.2.2.2.2, hOut.2.2.2.2.1, ?_⟩
-  · have hOt : Apart (localAddr m o) 24 (tA m) 784 := hOut.2.2.1
+  · have hOt : Apart (localAddr m o) 24 (tA m) 728 := hOut.2.2.1
     change Apart (localAddr m o) 24 (tA m) 368
     unfold Apart at hOt ⊢
     omega
@@ -221,7 +221,7 @@ theorem localSqueezePre (h : VerifyLayerPre a s c m) (hW : ∀ q, W q → outs m
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl
     · exact ⟨(tA m, tstateBytes), by simp, le_rfl, by
-        change (tA m).toNat + 368 ≤ (tA m).toNat + 784; omega⟩
+        change (tA m).toNat + 368 ≤ (tA m).toNat + 728; omega⟩
     · refine ⟨(stackBelow m verifyLayerStack, verifyLayerStack + 8), by simp, ?_, ?_⟩
       all_goals
         have hN := g.hN
@@ -262,7 +262,7 @@ theorem localSqueezePost (h : VerifyLayerPre a s c m) (hW : ∀ q, W q → outs 
       · exact hq (.inr (.inl hw))
       · exact hq (.inr (.inr hw))
       · obtain ⟨j, hj, hj', he⟩ := NativeRustcVm.Transcript.touch_of_inRange (o := 0)
-          (n := spongeBytes) ht.footprint.1.2 (by change 368 ≤ 784; decide) (by
+          (n := spongeBytes) ht.footprint.1.2 (by change 368 ≤ 728; decide) (by
             rwa [NativeRustcVm.Transcript.off_zero])
         exact hq (.inl ⟨j, hj, hj'.2, he⟩)
   · exact frSame_call g hb (by decide) hso' (by omega) (by omega) fun q hq ↦ hq.elim

@@ -12,7 +12,7 @@ public import NativeRustcVm.MemLemmas
 /-!
 # `Rows::leaf` on AArch64: what its blocks keep
 
-The precondition as numbers (`Geo`); the `Rows`' words, the positions and the row's bytes (`Fd`).
+The precondition as numbers (`Geo`); the `Rows`' words, the positions and the leaf's bytes (`Fd`).
 What every state keeps (`Cm`): SP, the callee-saved registers and X30, every byte outside the
 output. A block keeps it when it writes only the output (`Cm.step`); the words it reads, apart
 from the output, are the entry's (`keepW`). The output's first `i` words, the leaf's (`Out`).
@@ -42,12 +42,12 @@ structure Cm (d : MachineData) : Prop where
 /-- The precondition, as numbers. -/
 structure Geo : Prop where
   ra : RowsAt m0.dmem (rp m0) a q rows
-  nwR : (rp m0).toNat + 48 ≤ 2 ^ 64
+  nwR : (rp m0).toNat + 40 ≤ 2 ^ 64
   nwQ : q.toNat + 1784 ≤ 2 ^ 64
   anw : a.addr.toNat + a.size ≤ 2 ^ 64
   mO : NativeRustcVm.Mapped m0.dmem (out m0) 512
   nwO : (out m0).toNat + 512 ≤ 2 ^ 64
-  apOR : NativeRustcVm.Apart (out m0) 512 (rp m0) 48
+  apOR : NativeRustcVm.Apart (out m0) 512 (rp m0) 40
   apOA : NativeRustcVm.Apart (out m0) 512 a.addr a.size
   apOQ : NativeRustcVm.Apart (out m0) 512 q 1784
 
@@ -58,8 +58,8 @@ abbrev Goal [Host] (st : MachineState) : Prop := st.pc = retOf m0 ∧ RowsLeafPo
 def Out (k i : Nat) (d : MachineData) : Prop :=
   ∀ j < i, NativeRustcVm.WordAt d.dmem (off (out m0) (8 * j)) (rows.leafWord k j)
 
-/-- The `k`-th row's first byte. -/
-abbrev start (k : Nat) : Nat := rows.bytes.length - (k + 1) * (8 * rows.row)
+/-- The `k`-th leaf's first byte. -/
+abbrev start (k : Nat) : Nat := rows.bytes.length - (k + 1) * (8 * rows.width)
 
 end
 
@@ -87,7 +87,7 @@ theorem mapped_of_word {d : Mem 64} {x : BitVec 64} {w : UInt64}
 
 /-- A word of the `Rows`, at `o`, kept. -/
 theorem rowsW (g : Geo a q rows m0) {d : MachineData} (hc : Cm m0 d) {o : Nat} {w : UInt64}
-    (ho : o + 8 ≤ 48) (h : NativeRustcVm.WordAt m0.dmem (off (rp m0) o) w) :
+    (ho : o + 8 ≤ 40) (h : NativeRustcVm.WordAt m0.dmem (off (rp m0) o) w) :
     NativeRustcVm.WordAt d.dmem (off (rp m0) o) w := by
   have hnw := g.nwR
   have hx : (off (rp m0) o).toNat = (rp m0).toNat + o := toNat_off (by omega)
@@ -95,19 +95,18 @@ theorem rowsW (g : Geo a q rows m0) {d : MachineData} (hc : Cm m0 d) {o : Nat} {
   have := g.apOR
   unfold NativeRustcVm.Apart at this ⊢; omega
 
-/-- The `Rows`' 48 bytes, mapped. -/
+/-- The `Rows`' 40 bytes, mapped. -/
 theorem rows_mapped (g : Geo a q rows m0) {d : MachineData} (hc : Cm m0 d) :
-    NativeRustcVm.Mapped d.dmem (rp m0) 48 := by
+    NativeRustcVm.Mapped d.dmem (rp m0) 40 := by
   obtain ⟨P, -, h0, h8, -, -⟩ := g.ra.bytes
-  have hw : ∀ j < 6, ∃ w, NativeRustcVm.WordAt m0.dmem (off (rp m0) (8 * j)) w := by
+  have hw : ∀ j < 5, ∃ w, NativeRustcVm.WordAt m0.dmem (off (rp m0) (8 * j)) w := by
     intro j hj
     interval_cases j
     · exact ⟨_, by rw [Nat.mul_zero, off_zero]; exact h0⟩
     · exact ⟨_, h8⟩
     · exact ⟨_, g.ra.positions_ptr⟩
     · exact ⟨_, g.ra.positions_len⟩
-    · exact ⟨_, g.ra.row⟩
-    · exact ⟨_, g.ra.zeros⟩
+    · exact ⟨_, g.ra.width⟩
   intro i hi
   obtain ⟨w, hw⟩ := hw (i / 8) (by omega)
   have := mapped_of_word (rowsW g hc (by omega) hw) (i % 8) (by omega)

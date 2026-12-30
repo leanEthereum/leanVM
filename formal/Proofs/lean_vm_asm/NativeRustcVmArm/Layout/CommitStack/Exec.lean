@@ -11,7 +11,7 @@ public meta import NativeRustcVmArm.Transcript.FrameRun
 Region 0 the 224-byte frame (`ladder`'s result at `8` to `192`; X30, X21, X20, X19 at `192`,
 `200`, `208`, `216`). `entryS` at the entry (`b0`: the prologue, X19 the lanes, X20 the `TState`,
 X21 `μ`, `bl ladder` on the frame); `retS` from the return (`b1`: the tag; `b2`: the count in `1..7`; `b3`: the epilogue, `0`;
-`b4`: level `0`'s shape into X1, X2, the lanes into X3, the epilogue, the tail call of `read_commitment`).
+`b4`: level `0`'s height into X1, the lanes into X2, the epilogue, the tail call of `read_commitment`).
 -/
 
 namespace NativeRustcVmArm.Layout.CommitStack
@@ -62,8 +62,7 @@ public theorem ok_b4 : EpiOk 224 slots (after b4 (after b2 (after b1 retS))) = t
     (after b4 (after b2 (after b1 retS))).reg .X1 = some (.bin .add .W64
       (.ite (.cmp .ult .W64 (.reg .X21) (.load 0 16 8)) (.lit 0)
         (.bin .sub .W64 (.reg .X21) (.load 0 16 8))) (.load 0 24 8)) ∧
-    (after b4 (after b2 (after b1 retS))).reg .X2 = some (.bin .lslv .W64 (.lit 1) (.load 0 16 8)) ∧
-    (after b4 (after b2 (after b1 retS))).reg .X3 = some (.reg .X19) := by
+    (after b4 (after b2 (after b1 retS))).reg .X2 = some (.reg .X19) := by
   decide +kernel
 
 end NativeRustcVmArm.Layout.CommitStack

@@ -43,9 +43,9 @@ end
 
 variable [Host] {a : Region} {s : TState} {Q : Array UInt64} {m0 : MachineData} {k : Nat}
 
-/-- The epilogue at `.L22`, after the result has been stored. -/
-theorem ret26 (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + b26Offset)) (hf : Frame m0 frameBytes slots st.data)
+/-- The epilogue at `.L20`, after the result has been stored. -/
+theorem ret24 (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + b24Offset)) (hf : Frame m0 frameBytes slots st.data)
     (hs : SameOutside m0.dmem st.data.dmem (Out m0))
     (hrows : OptRowsAt st.data.dmem (result m0) a (merkle m0)
       (((queryOpenings m0.regs.X2.toNat Q).run s).map (·.1)))
@@ -54,7 +54,7 @@ theorem ret26 (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {st : Mach
   have hwf : (frameEnv m0 st.data frameBytes []).WF :=
     Env.wf_of ⟨⟨Mapped.keeps (frame_mapped hpre.1 frame_le) hf.kept, frame_no_wrap hpre⟩, trivial⟩
       (List.pairwise_singleton _ _)
-  refine exec_at (infix_of b26_in_code (by simp [b26]) hp) run_b26 hwf hpc (matchFrame hpre hf)
+  refine exec_at (infix_of b24_in_code (by simp [b24]) hp) run_b24 hwf hpc (matchFrame hpre hf)
     fun st' hm' hpc' ↦ .done _ ?_
   obtain ⟨hsv, hsl⟩ := Frame.epilogue hf hwf hm' (by decide)
   have hx30 : st'.data.regs.X30 = m0.regs.X30 := hsl (120, .X30) (by simp [slots])
@@ -65,10 +65,10 @@ theorem ret26 (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {st : Mach
   rw [hd]
   exact ⟨hrows, hts, hs, hsv⟩
 
-/-- The rejection at `.L21` writes `None` and returns. -/
-theorem reject25 (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + b25Offset)) (hf : BodyAt m0 st.data)
-    (hx0 : st.data.regs.X0.toBitVec = result m0) (hr : (queryOpenings m0.regs.X2.toNat Q).run s = none) :
+/-- The rejection at `.L19` writes `None` and returns. -/
+theorem reject23 (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + b23Offset)) (hf : BodyAt m0 st.data)
+    (hx19 : st.data.regs.X19.toBitVec = result m0) (hr : (queryOpenings m0.regs.X2.toNat Q).run s = none) :
     Eventually (step1 Host.exe) (Fin a s Q m0) st := by
   have hout := pre_result hpre
   have hmap : Mapped st.data.dmem (result m0) 8 := fun i hi ↦
@@ -78,8 +78,8 @@ theorem reject25 (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {st : M
     Env.wf_of ⟨⟨hmap, NativeRustcVm.NoWrap.mono hout.2.1 (by decide : 8 ≤ rowsBytes)⟩, trivial⟩
       (List.pairwise_singleton _ _)
   have hm : Match env rejectS st.data :=
-    match_ofMachine ⟨rfl, nofun, trivial⟩ rfl ⟨known_ptr rfl hx0, trivial⟩ trivial trivial trivial
-  refine exec_at (infix_of b25_in_code (by simp [b25]) hp) run_b25 hwf hpc hm fun st' hm' hpc' ↦ ?_
+    match_ofMachine ⟨rfl, nofun, trivial⟩ rfl ⟨known_ptr rfl hx19, trivial⟩ trivial trivial trivial
+  refine exec_at (infix_of b23_in_code (by simp [b23]) hp) run_b23 hwf hpc hm fun st' hm' hpc' ↦ ?_
   have hz : WordAt st'.data.dmem (result m0) 0 := by
     have hw := wordAt_write hm' (r := 0) (o := 0) (b := result m0) (sz := 8) rfl (by decide)
       (v := .lit 0) (by decide)
@@ -92,56 +92,56 @@ theorem reject25 (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {st : M
   have hs : SameOutside m0.dmem st'.data.dmem (Out m0) :=
     fun q hq ↦ (hsw q (hq ∘ Or.inl)).trans (hf.same q (hq ∘ Work.out))
   simp only [PcOk] at hpc'
-  refine ret26 hp hpre (hpc'.trans (congrArg Host.addrOf (by rw [Nat.add_assoc, b25_next]))) hf' hs ?_ ?_
+  refine ret24 hp hpre (hpc'.trans (congrArg Host.addrOf (by rw [Nat.add_assoc, b23_next]))) hf' hs ?_ ?_
   · rw [hr]; exact hz
   · rw [hr]; exact fun _ _ he ↦ nomatch he
 
-/-- At `.L31` all top nodes matched; copy the six-word descriptor and return. -/
-theorem accept35 (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
+/-- At `.L29` all top nodes matched; copy the five-word descriptor and return. -/
+theorem accept33 (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     (hmc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {st : MachineState} {rows : RowsW} {sh : TState}
-    (hpc : st.pc = Host.addrOf (k + b35Offset)) (hf : BodyAt m0 st.data)
-    (hx0 : st.data.regs.X0.toBitVec = result m0)
-    (hrows : RowsAt st.data.dmem (off (fb m0) 32) a (merkle m0) rows)
+    (hpc : st.pc = Host.addrOf (k + b33Offset)) (hf : BodyAt m0 st.data)
+    (hx19 : st.data.regs.X19.toBitVec = result m0)
+    (hrows : RowsAt st.data.dmem (off (fb m0) 40) a (merkle m0) rows)
     (hts : TStateAt st.data.dmem (transcript m0) a sh)
     (hr : (queryOpenings m0.regs.X2.toNat Q).run s = some (rows, sh)) :
     Eventually (step1 Host.exe) (Fin a s Q m0) st := by
   have hwf := wfFrame hpre hf
   have hm := matchFrame hpre hf.frame
-  refine exec_at (infix_of b35_in_code (by simp [b35]) hp) run_b35 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
+  refine exec_at (infix_of b33_in_code (by simp [b33]) hp) run_b33 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
   simp only [PcOk] at hpc1
   have hd1 : st1.data.dmem = st.data.dmem := hm1.dmem_eq hwf rfl
   have dx : st1.data.regs.X0.toBitVec = result m0 :=
-    (hm1.regs .X0 (.reg .X0) rfl).trans hx0
-  have sx : st1.data.regs.X1.toBitVec = off (fb m0) 32 :=
-    (hm1.regs .X1 (.ptr 0 32) rfl).trans (by rfl)
+    (hm1.regs .X0 (.reg .X19) rfl).trans hx19
+  have sx : st1.data.regs.X1.toBitVec = off (fb m0) 40 :=
+    (hm1.regs .X1 (.ptr 0 40) rfl).trans (by rfl)
   have nx : st1.data.regs.X2.toNat = rowsBytes := by
     rw [← UInt64.toNat_toBitVec]
     change (st1.data.regs.getXReg .X2).toBitVec.toNat = rowsBytes
-    rw [hm1.regs .X2 (.lit 48) rfl]
+    rw [hm1.regs .X2 (.lit 40) rfl]
     rfl
   have hz := pre_result hpre
-  have src : Mapped st1.data.dmem (off (fb m0) 32) rowsBytes :=
+  have src : Mapped st1.data.dmem (off (fb m0) 40) rowsBytes :=
     hd1.symm ▸ mapped_off (frame_mapped_at hpre hf) (by decide)
-  have snw : NoWrap (off (fb m0) 32) rowsBytes := NativeRustcVm.NoWrap.sub (frame_no_wrap hpre) (by decide)
+  have snw : NoWrap (off (fb m0) 40) rowsBytes := NativeRustcVm.NoWrap.sub (frame_no_wrap hpre) (by decide)
   have hmcPre : MemcpyPre st1.data := by
     unfold MemcpyPre
     rw [dx, sx, nx]
     have hfn : (fb m0).toNat + frameBytes ≤ 2 ^ 64 := frame_no_wrap hpre
-    have hsrc : (off (fb m0) 32).toNat = (fb m0).toNat + 32 := toNat_off (by
+    have hsrc : (off (fb m0) 40).toNat = (fb m0).toNat + 40 := toNat_off (by
       have hF : frameBytes = 208 := rfl
       omega)
     refine ⟨hd1.symm ▸ Mapped.keeps hz.1 hf.frame.kept, src, hz.2.1, snw,
       NativeRustcVm.Apart.mono_right (result_apart_frame hpre) ?_ ?_⟩ <;> rw [hsrc]
     · omega
-    · have hsize : 32 + rowsBytes ≤ frameBytes := by decide
+    · have hsize : 40 + rowsBytes ≤ frameBytes := by decide
       omega
   change Eventually (step1 Host.exe) (Fin a s Q m0) ⟨st1.data, st1.pc⟩
   rw [hpc1.1]
   refine Eventually.bind (hmc st1.data hmcPre) fun st2 ⟨hret2, hpost⟩ ↦ ?_
   obtain ⟨-, hcp, hs2, hsv⟩ := hpost
   have hcopy : NativeRustcVm.BytesAt st2.data.dmem (result m0)
-      (NativeRustcArm.bytesOf st.data.dmem (off (fb m0) 32) rowsBytes) := by
+      (NativeRustcArm.bytesOf st.data.dmem (off (fb m0) 40) rowsBytes) := by
     change NativeRustcVm.BytesAt _ st1.data.regs.X0.toBitVec
       (NativeRustcArm.bytesOf st1.data.dmem st1.data.regs.X1.toBitVec st1.data.regs.X2.toNat) at hcp
     rwa [dx, sx, nx, hd1] at hcp
@@ -167,16 +167,16 @@ theorem accept35 (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     ⟨not_inRange_of_apart hz.2.2.1 hz.2.1 hT hq, not_inRange_of_apart hz.2.2.2.1 hz.2.1 hA hq⟩) hs'
   have hsFin : SameOutside m0.dmem st2.data.dmem (Out m0) :=
     fun q hq ↦ (hs' q (hq ∘ Or.inl)).trans (hf.same q (hq ∘ Work.out))
-  have hpc2 := hret2.trans (hpc1.2.trans (congrArg Host.addrOf (by rw [Nat.add_assoc, b35_next])))
+  have hpc2 := hret2.trans (hpc1.2.trans (congrArg Host.addrOf (by rw [Nat.add_assoc, b33_next])))
   let env := Env.ofMachine st2.data []
   have hm2 : Match env regsS st2.data := match_ofMachine trivial rfl trivial trivial trivial trivial
   have hwf2 : env.WF := Env.wf_of trivial .nil
-  refine exec_at (infix_of b36_in_code (by simp [b36]) hp) run_b36 hwf2 hpc2 hm2 fun st3 hm3 hpc3 ↦ ?_
+  refine exec_at (infix_of b34_in_code (by simp [b34]) hp) run_b34 hwf2 hpc2 hm2 fun st3 hm3 hpc3 ↦ ?_
   have hd3 : st3.data.dmem = st2.data.dmem := hm3.dmem_eq hwf2 rfl
   have hf3 := hf2.call (hm2.saved hm3 hwf2 rfl (by decide))
     (R := fun _ ↦ False) (by rw [hd3]; exact fun _ _ ↦ rfl) (fun _ h ↦ False.elim h) (frame_no_wrap hpre) slots_le
   simp only [PcOk] at hpc3
-  refine ret26 hp hpre (hpc3.trans (hp.label label_22_at)) hf3 (hd3.symm ▸ hsFin) ?_ ?_
+  refine ret24 hp hpre (hpc3.trans (hp.label label_20_at)) hf3 (hd3.symm ▸ hsFin) ?_ ?_
   · rw [hr, hd3]; exact hout2
   · rw [hr, hd3]; intro _ _ he; cases he; exact ht2
 

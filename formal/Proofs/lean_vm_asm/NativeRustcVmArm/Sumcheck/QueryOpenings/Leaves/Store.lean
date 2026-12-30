@@ -17,8 +17,8 @@ structure Stored (m0 d d' : MachineData) (i : Nat) (node : NodeW) : Prop where
   body : BodyAt m0 d'
   node_at : NodeAt d'.dmem (leafSlot m0 i) node
   index : d'.regs.X4.toBitVec = BitVec.ofNat 64 (i + 1)
-  next : d'.regs.X24.toBitVec = off (leafSlot m0 (i + 1)) 8
-  regs : ∀ r ∈ leafKeep ++ [.X22], d'.regs.getXReg r = d.regs.getXReg r
+  next : d'.regs.X26.toBitVec = off (leafSlot m0 (i + 1)) 8
+  regs : ∀ r ∈ leafKeep, d'.regs.getXReg r = d.regs.getXReg r
   same : SameOutside d.dmem d'.dmem (InRange (leafSlot m0 i) 40)
   kept : Kept d.dmem d'.dmem
 
@@ -28,15 +28,15 @@ public section
 
 variable [Host] {c : Nat} {a : Region} {s : TState} {Q : Array UInt64} {m0 : MachineData}
 
-/-- `b17` stores the key and the digest, and falls through exactly at the last position. -/
+/-- `b15` stores the key and the digest, and falls through exactly at the last position. -/
 theorem storeLeaf (hp : Placed code c) (h : QueryOpeningsPre a s Q m0)
-    {st : MachineState} (hpc : st.pc = Host.addrOf (c + b17Offset)) (hb : BodyAt m0 st.data)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (c + b15Offset)) (hb : BodyAt m0 st.data)
     {i count : Nat} (hi : i < count) (hn : count ≤ queryCap)
-    (h20 : st.data.regs.X20.toNat = count) (h24 : st.data.regs.X24.toBitVec = off (leafSlot m0 i) 8)
-    (h25 : st.data.regs.X25.toBitVec = BitVec.ofNat 64 (i + 1))
-    {node : NodeW} (hk : st.data.regs.X26 = node.key)
+    (h22 : st.data.regs.X22.toNat = count) (h26 : st.data.regs.X26.toBitVec = off (leafSlot m0 i) 8)
+    (h27 : st.data.regs.X27.toBitVec = BitVec.ofNat 64 (i + 1))
+    {node : NodeW} (hk : st.data.regs.X28 = node.key)
     (hd : WordsAt st.data.dmem (leafDigest m0) node.digest.toList) {R : MachineState → Prop}
-    (cont : ∀ st', st'.pc = (if i + 1 = count then Host.addrOf (c + b18Offset) else Host.addrOf (c + b16Offset)) →
+    (cont : ∀ st', st'.pc = (if i + 1 = count then Host.addrOf (c + b16Offset) else Host.addrOf (c + b14Offset)) →
       Stored m0 st.data st'.data i node → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hm := pre_merkle h
@@ -62,11 +62,11 @@ theorem storeLeaf (hp : Placed code c) (h : QueryOpeningsPre a s Q m0)
   have hmatch : Match e leafStoreS st.data :=
     match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 frame_le (by decide), rfl, nofun, trivial⟩
       (hb.frame.sp.trans (eval_ptr rfl).symm)
-      ⟨by show st.data.regs.X24.toBitVec = (Sym.ptr 1 8).eval e
-          rw [h24, Sym.eval, hbase]; rfl, trivial⟩ trivial trivial trivial
-  refine exec_at (infix_of b17_in_code (by simp [b17]) hp) exit_b17 hwf hpc hmatch fun st1 hm1 hpc1 ↦ ?_
-  obtain ⟨hmid, hmem, hkeep, h4, hnext⟩ := ok_b17
-  obtain ⟨hwk, hw0, hw1, hw2, hw3⟩ := writes_b17
+      ⟨by show st.data.regs.X26.toBitVec = (Sym.ptr 1 8).eval e
+          rw [h26, Sym.eval, hbase]; rfl, trivial⟩ trivial trivial trivial
+  refine exec_at (infix_of b15_in_code (by simp [b15]) hp) exit_b15 hwf hpc hmatch fun st1 hm1 hpc1 ↦ ?_
+  obtain ⟨hmid, hmem, hkeep, h4, hnext⟩ := ok_b15
+  obtain ⟨hwk, hw0, hw1, hw2, hw3⟩ := writes_b15
   have hsd := sameOutside_region hwf hm1 (r := 1) (b := nd) (N := 40) rfl
     (fun w hw ↦ ⟨(hmem w hw).1, Nat.zero_le _, (hmem w hw).2⟩)
   have hsub : ∀ p, InRange nd 40 p → InRange (leafNodes m0) 8920 p := by
@@ -85,7 +85,7 @@ theorem storeLeaf (hp : Placed code c) (h : QueryOpeningsPre a s Q m0)
     rw [he, Vector.getElem_toList] at hw
     exact load_ofMachine (r := 0) (b := fb m0) (n := frameBytes) rfl hw
   have putD (j : Nat) (hj : j < 4)
-      (hw : ∀ u < 8, findWrite 1 (8 + 8 * j + u) (after b17 leafStoreS).mem =
+      (hw : ∀ u < 8, findWrite 1 (8 + 8 * j + u) (after b15 leafStoreS).mem =
         some (.load 0 (80 + 8 * j) 8, u)) :
       WordAt st1.data.dmem (off (off nd 8) (8 * j)) node.digest[j] := by
     rw [off_off]
@@ -101,28 +101,28 @@ theorem storeLeaf (hp : Placed code c) (h : QueryOpeningsPre a s Q m0)
     · exact putD 1 (by decide) hw1
     · exact putD 2 (by decide) hw2
     · exact putD 3 (by decide) hw3
-  have hidx : st1.data.regs.X4.toBitVec = BitVec.ofNat 64 (i + 1) := (hm1.regs _ _ h4).trans h25
-  have hnext' : st1.data.regs.X24.toBitVec = off (leafSlot m0 (i + 1)) 8 := by
-    have he : st1.data.regs.X24.toBitVec = (Sym.ptr 1 48).eval e := hm1.regs _ _ hnext
+  have hidx : st1.data.regs.X4.toBitVec = BitVec.ofNat 64 (i + 1) := (hm1.regs _ _ h4).trans h27
+  have hnext' : st1.data.regs.X26.toBitVec = off (leafSlot m0 (i + 1)) 8 := by
+    have he : st1.data.regs.X26.toBitVec = (Sym.ptr 1 48).eval e := hm1.regs _ _ hnext
     rw [Sym.eval, hbase] at he
     calc
       _ = off (leafSlot m0 i) 48 := he
       _ = off (leafNodes m0) (40 * i + 48) := off_off _ _ _
       _ = off (leafNodes m0) (40 * (i + 1) + 8) := congrArg (off (leafNodes m0)) (by omega)
       _ = _ := (off_off _ _ _).symm
-  have hcmp : (SBool.cmp .eq .W64 (.reg .X20) (.reg .X25)).not.eval e = !(decide (i + 1 = count)) := by
+  have hcmp : (SBool.cmp .eq .W64 (.reg .X22) (.reg .X27)).not.eval e = !(decide (i + 1 = count)) := by
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64]
-    show Bool.not (st.data.regs.X20.toBitVec == st.data.regs.X25.toBitVec) = _
-    rw [h25]
+    show Bool.not (st.data.regs.X22.toBitVec == st.data.regs.X27.toBitVec) = _
+    rw [h27]
     congr 1
     apply Bool.eq_iff_iff.mpr
     rw [beq_iff_eq, decide_eq_true_eq]
-    rw [← BitVec.toNat_inj, UInt64.toNat_toBitVec, h20, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), eq_comm]
+    rw [← BitVec.toNat_inj, UInt64.toNat_toBitVec, h22, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), eq_comm]
   simp only [PcOk, hcmp] at hpc1
-  have hpc' : st1.pc = if i + 1 = count then Host.addrOf (c + b18Offset) else Host.addrOf (c + b16Offset) := by
+  have hpc' : st1.pc = if i + 1 = count then Host.addrOf (c + b16Offset) else Host.addrOf (c + b14Offset) := by
     by_cases he : i + 1 = count
-    · simpa only [he, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b17_next] using hpc1
-    · simpa only [he, decide_false, Bool.not_false, ↓reduceIte, hp.label (j := b16Offset) label_14_at] using hpc1
+    · simpa only [he, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b15_next] using hpc1
+    · simpa only [he, decide_false, Bool.not_false, ↓reduceIte, hp.label (j := b14Offset) label_12_at] using hpc1
   exact cont st1 hpc' ⟨hb1, ⟨hKey, hdW⟩, hidx, hnext', fun _ hr ↦ leafKeep_reg hm1 hkeep hr, hsd, hm1.kept hwf⟩
 
 end

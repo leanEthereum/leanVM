@@ -30,8 +30,8 @@ structure Payload (m0 : MachineData) (w : WhirStateW) (point : Array EW) (qs : A
 
 /-- The preserved argument registers before the query-opening call. -/
 structure QueryRegs (m0 : MachineData) (w : WhirStateW) (m : MachineData) : Prop where
-  index : m.regs.X19 = m0.regs.X1
-  work : m.regs.X20.toBitVec = pA m0
+  index : m.regs.X20 = m0.regs.X1
+  work : m.regs.X19.toBitVec = pA m0
   start : m.regs.X21 = m0.regs.X6
   trans : m.regs.X22 = m0.regs.X0
   glue : m.regs.X26.toBitVec = gA m0 w
@@ -79,11 +79,11 @@ theorem regionAgree {d d' : Mem 64} {p : BitVec 64} {n : Nat} {R : BitVec 64 →
 
 /-- A callee's stack lies in the entry's whole stack, below its fixed frame. -/
 theorem suffixStack {N : Nat} (h : NextLevelPre a s level w m0) (hf : NFr m0 m)
-    (hn : 272 + N ≤ nextLevelStack) {q : BitVec 64} (hq : InRange (stackBelow m N) N q) :
+    (hn : 256 + N ≤ nextLevelStack) {q : BitVec 64} (hq : InRange (stackBelow m N) N q) :
     InRange (stackBelow m0 nextLevelStack) nextLevelStack q := by
   have c := ctx h
   have hN := c.hN
-  have hF : 272 + N ≤ m0.regs.SP.toNat := by omega
+  have hF : 256 + N ≤ m0.regs.SP.toNat := by omega
   change InRange (base m0 nextLevelStack) nextLevelStack q
   rw [stackBelow_eq hf.sp hF] at hq
   have hm := base_noWrap (m0 := m0) hF
@@ -93,7 +93,7 @@ theorem suffixStack {N : Nat} (h : NextLevelPre a s level w m0) (hf : NFr m0 m)
   · rw [base_toNat hF, base_toNat hN]; omega
 
 /-- Any range inside this frame is in the caller's stack. -/
-theorem suffixLocal (h : NextLevelPre a s level w m0) {o n : Nat} (ho : o + n ≤ 272)
+theorem suffixLocal (h : NextLevelPre a s level w m0) {o n : Nat} (ho : o + n ≤ 256)
     {q : BitVec 64} (hq : InRange (loc m0 o) n q) :
     InRange (stackBelow m0 nextLevelStack) nextLevelStack q := by
   have c := ctx h
@@ -136,7 +136,7 @@ theorem payload_keep (h : NextLevelPre a s level w m0) {R : BitVec 64 → Prop}
 /-- The OOD evaluation or batching scalar survives writes to the designated frame window and
 callee stack, and to regions outside the frame. -/
 theorem localEW_keep (h : NextLevelPre a s level w m0) (hf : NFr m0 m)
-    {N o n j : Nat} (hN : 272 + N ≤ nextLevelStack) (hh : o + n ≤ 272) (hj : j + 24 ≤ 272)
+    {N o n j : Nat} (hN : 256 + N ≤ nextLevelStack) (hh : o + n ≤ 256) (hj : j + 24 ≤ 256)
     (hsep : j + 24 ≤ o ∨ o + n ≤ j)
     {d' : Mem 64} {R : BitVec 64 → Prop} (hs : SameOutside m.dmem d' R)
     (hR : ∀ q, R q → InRange (stackBelow m N) N q ∨ InRange (loc m0 o) n q ∨ outs m0 q)
@@ -146,9 +146,9 @@ theorem localEW_keep (h : NextLevelPre a s level w m0) (hf : NFr m0 m)
   have hfr := base_noWrap (m0 := m0) hF
   have hjn := NativeRustcVm.NoWrap.sub hfr hj
   have hon := NativeRustcVm.NoWrap.sub hfr hh
-  have hja : (loc m0 j).toNat = (base m0 272).toNat + j := by
+  have hja : (loc m0 j).toNat = (base m0 256).toNat + j := by
     rw [loc_toNat hF (by omega), base_toNat hF]
-  have hoa : (loc m0 o).toNat = (base m0 272).toNat + o := by
+  have hoa : (loc m0 o).toNat = (base m0 256).toNat + o := by
     rw [loc_toNat hF (by omega), base_toNat hF]
   refine ewAt_of_agree (regionAgree hs (by decide) fun q hq hq' ↦ ?_) le_rfl hx
   rcases hR q hq with hq | hq | hq
@@ -183,8 +183,8 @@ theorem squeeze_suffix (hp : Placed code k) (h : NextLevelPre a s level w m0)
   refine blk hp h b11_in_code (by simp [b11]) suffix_b11 (wfF h hf) hm
     (by decide +kernel) rfl (by decide) hf hpc fun st1 hm1 hpc1 hf1 _ ↦ ?_
   have hd : st1.data.dmem = st.data.dmem := hm1.dmem_eq (wfF h hf) rfl
-  have h19 := (Match.reg_eq hm hm1 (r := .X19) (v := .reg .X19) rfl rfl).trans hr.index
-  have h20 := (congrArg UInt64.toBitVec (Match.reg_eq hm hm1 (r := .X20) (v := .reg .X20) rfl rfl)).trans hr.work
+  have h19 := (Match.reg_eq hm hm1 (r := .X20) (v := .reg .X20) rfl rfl).trans hr.index
+  have h20 := (congrArg UInt64.toBitVec (Match.reg_eq hm hm1 (r := .X19) (v := .reg .X19) rfl rfl)).trans hr.work
   have h21 := (Match.reg_eq hm hm1 (r := .X21) (v := .reg .X21) rfl rfl).trans hr.start
   have h22 := (Match.reg_eq hm hm1 (r := .X22) (v := .reg .X22) rfl rfl).trans hr.trans
   have h26 := (congrArg UInt64.toBitVec (Match.reg_eq hm hm1 (r := .X26) (v := .reg .X26) rfl rfl)).trans hr.glue
@@ -192,7 +192,7 @@ theorem squeeze_suffix (hp : Placed code k) (h : NextLevelPre a s level w m0)
   have hx1 : st1.data.regs.X1.toBitVec = tA m0 :=
     (hm1.regs .X1 (.reg .X22) rfl).trans (congrArg UInt64.toBitVec hr.trans)
   have hts1 : TStateAt st1.data.dmem (tA m0) a s8 := hd ▸ hts
-  have hle : 272 + squeezeStack ≤ nextLevelStack := by decide
+  have hle : 256 + squeezeStack ≤ nextLevelStack := by decide
   simp only [PcOk] at hpc1
   rw [Nat.add_assoc, b11_next] at hpc1
   refine tsqueezeWrites c hsqz hf1 hle kept_saved slots_le' hpc1
@@ -205,10 +205,10 @@ theorem squeeze_suffix (hp : Placed code k) (h : NextLevelPre a s level w m0)
       · exact .inl hq) (hd ▸ hv)
   have hP2 := payload_keep h hs (fun q hq ↦ by
     rcases hq with hq | hq | hq
-    · exact .inl (suffixLocal h (by decide : 24 + 24 ≤ 272) hq)
+    · exact .inl (suffixLocal h (by decide : 24 + 24 ≤ 256) hq)
     · exact .inr (.inl (sponge_t h hq))
     · exact .inl (suffixStack h hf1 hle hq)) (hd ▸ hpay)
-  exact cont _ rfl hf2 ⟨(hrs .X19 rfl).trans h19, (congrArg UInt64.toBitVec (hrs .X20 rfl)).trans h20,
+  exact cont _ rfl hf2 ⟨(hrs .X20 rfl).trans h19, (congrArg UInt64.toBitVec (hrs .X19 rfl)).trans h20,
     (hrs .X21 rfl).trans h21, (hrs .X22 rfl).trans h22, (congrArg UInt64.toBitVec (hrs .X26 rfl)).trans h26⟩
     hP2 hV2 hlam ht2
 

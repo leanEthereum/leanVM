@@ -51,8 +51,8 @@ contract says nothing more of the `TState` than the frame.
 - `TState::read_scalars(t, out, n)` (RDI, RSI, RDX): `readScalars n`, the elements at `out`.
 - `TState::sample_challenges(t, out, n)` (RDI, RSI, RDX): `sampleChallenges n` (never `none`).
 - `TState::grind(t)` (RDI): rustc specializes the bit count to `Whir.queryGrindingBits`.
-- `TState::read_commitment(t, height, width, row)` (RDI, RSI, RDX, RCX; fewer than `maxRoots`
-  roots read, the Rust rejecting at `MAX_ROOTS`): `readCommitment height width row`.
+- `TState::read_commitment(t, height, width)` (RDI, RSI, RDX; fewer than `maxRoots` roots read,
+  the Rust rejecting at `MAX_ROOTS`): `readCommitment height width`.
 -/
 
 namespace NativeRustcVmX64
@@ -90,7 +90,7 @@ def sampleChallengesStack : Nat := 40 + 32 + 8 + squeezeStack
 /-- `grind`'s push and local frame, then `absorb_nonce`'s return address and stack. -/
 def grindStack : Nat := 8 + 64 + 8 + absorbNonceStack
 /-- `read_commitment`'s pushes and local frame, then `read_digest`'s return address and stack. -/
-def readCommitmentStack : Nat := 32 + 72 + 8 + readDigestStack
+def readCommitmentStack : Nat := 24 + 80 + 8 + readDigestStack
 
 section
 variable [Labels]
@@ -321,7 +321,7 @@ def ReadCommitmentPre (a : NativeRustcVm.Region) (s : TState) (m : MachineData) 
 /-- `read_commitment`'s postcondition. -/
 def ReadCommitmentPost (a : NativeRustcVm.Region) (s : TState) (m m' : MachineData) : Prop :=
   let t := reg m .rdi
-  let r := (readCommitment (reg m .rsi).toNat (reg m .rdx).toNat (reg m .rcx).toNat).run s
+  let r := (readCommitment (reg m .rsi).toNat (reg m .rdx).toNat).run s
   OkAl m' r.isSome ∧ NextAt m'.dmem t a r ∧
     SameOutside m.dmem m'.dmem (fun q ↦ InRange t tstateBytes q ∨
       InRange (stackBelow m readCommitmentStack) readCommitmentStack q) ∧ Saved m m'

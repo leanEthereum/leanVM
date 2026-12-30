@@ -136,14 +136,14 @@ theorem call_level (hpre : QueryOpeningsPre a s Q m0)
     {st : MachineState} {e : Env} {next : Int64} {j : Nat} {rows : RowsW} {D : List UInt64}
     {sr : TState} {ns : List NodeW}
     (hpc : PcOk e (.call NativeRustcVmArm.Vm.TStateClimbLevel.entryLabel) next st) (hf : BodyAt m0 st.data)
-    (hroot : WordsAt st.data.dmem (fb m0) D) (hlen : D.length ≤ 4)
-    (hrows : RowsAt st.data.dmem (off (fb m0) 32) a (merkle m0) rows)
+    (hroot : WordsAt st.data.dmem (off (fb m0) 8) D) (hlen : D.length ≤ 4)
+    (hrows : RowsAt st.data.dmem (off (fb m0) 40) a (merkle m0) rows)
     (hts : TStateAt st.data.dmem (transcript m0) a sr) (hn : NodesAt st.data.dmem (nodeArray m0 j) ns)
     (hcap : ns.length ≤ queryCap) (h0 : st.data.regs.X0.toBitVec = transcript m0)
     (h1 : st.data.regs.X1.toBitVec = nodeArray m0 j) (h2 : st.data.regs.X2.toNat = ns.length)
     (h3 : st.data.regs.X3.toBitVec = nodeArray m0 (j + 1)) {G : MachineState → Prop}
     (cont : ∀ st', st'.pc = next → BodyAt m0 st'.data → Saved st.data st'.data →
-      WordsAt st'.data.dmem (fb m0) D → RowsAt st'.data.dmem (off (fb m0) 32) a (merkle m0) rows →
+      WordsAt st'.data.dmem (off (fb m0) 8) D → RowsAt st'.data.dmem (off (fb m0) 40) a (merkle m0) rows →
       st'.data.regs.X0 = okWord ((climbLevel ns).run sr).isSome →
       (∀ ps sr', (climbLevel ns).run sr = some (ps, sr') → st'.data.regs.X1.toNat = ps.length ∧
         NodesAt st'.data.dmem (nodeArray m0 (j + 1)) ps ∧ TStateAt st'.data.dmem (transcript m0) a sr') →
@@ -176,8 +176,9 @@ theorem call_level (hpre : QueryOpeningsPre a s Q m0)
   have hf' : BodyAt m0 st'.data := ⟨hf.frame.call hsv hso hframe hfnw slots_le,
     fun q hq ↦ (hso q (hq ∘ hwork q)).trans (hf.same q hq)⟩
   have hsameF := sameAt hso hfnw hframe
-  have hroot' : WordsAt st'.data.dmem (fb m0) D :=
-    NativeRustcVm.Tables.WordsAt.of_same hroot hsameF (by have hsz : frameBytes = 208 := rfl; omega)
+  have hroot' : WordsAt st'.data.dmem (off (fb m0) 8) D :=
+    NativeRustcVm.Tables.WordsAt.of_same hroot (hsameF.sub (o := 8) (k := 32)
+      (by have hsz : frameBytes = 208 := rfl; omega)) (by omega)
   have hsameA := sameAt hso hts.footprint.2.1.2 (fun q hq ↦ work_not_area hpre (hwork q hq))
   have hsameP : NativeRustcVm.Layout.Same st.data.dmem st'.data.dmem (merkle m0) (8 * queryCap) := by
     have hpN := NativeRustcVm.NoWrap.mono hM.2.1 (by decide : 8 * queryCap ≤ merkleBytes)
@@ -189,11 +190,11 @@ theorem call_level (hpre : QueryOpeningsPre a s Q m0)
     · exact not_inRange_of_apart (NativeRustcVm.Apart.mono_right
         (NativeRustcVm.Apart.symm (apart_callee hM.2.2.2.2.1 hf.frame.sp hpre.1.2.1 frame_le climb_stack_le))
         le_rfl (Nat.add_le_add_left (by decide : 8 * queryCap ≤ merkleBytes) _)) hsnw hpN hq
-  have hrows' : RowsAt st'.data.dmem (off (fb m0) 32) a (merkle m0) rows :=
+  have hrows' : RowsAt st'.data.dmem (off (fb m0) 40) a (merkle m0) rows :=
     Whir.Levels.rowsAt_move hrows (fun i hi u hw ↦ by
       rw [off_off] at hw ⊢
       exact NativeRustcVm.Layout.WordAt.of_same hw
-        (hsameF.sub (o := 32 + 8 * i) (k := 8) (by have hsz : frameBytes = 208 := rfl; omega)) le_rfl)
+        (hsameF.sub (o := 40 + 8 * i) (k := 8) (by have hsz : frameBytes = 208 := rfl; omega)) le_rfl)
       hsameA hsameP
   exact cont st' hpc' hf' hsv hroot' hrows' htag (fun ps sr' hr ↦ by
     obtain ⟨hn1, hn2⟩ := hn' ps sr' hr

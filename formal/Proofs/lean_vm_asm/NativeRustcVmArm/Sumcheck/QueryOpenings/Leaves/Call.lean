@@ -12,17 +12,17 @@ open NativeRustcVm (Region WordAt WordsAt)
 
 @[expose] public section
 
-abbrev rowDesc (m0 : MachineData) := off (fb m0) 32
+abbrev rowDesc (m0 : MachineData) := off (fb m0) 40
 abbrev leafSlot (m0 : MachineData) (i : Nat) := off (leafNodes m0) (40 * i)
 
-/-- The state handed from `b16`'s hash call to the node store in `b17`. -/
+/-- The state handed from `b14`'s hash call to the node store in `b15`. -/
 structure Hashed (a : Region) (m0 d d' : MachineData) (rows : RowsW) (i : Nat) (key : UInt64) : Prop where
   body : BodyAt m0 d'
   rows_at : RowsAt d'.dmem (rowDesc m0) a (merkle m0) rows
   digest : WordsAt d'.dmem (leafDigest m0) (hashWords (rows.leafAt i)).toList
-  keyWord : d'.regs.X26 = key
-  nextIndex : d'.regs.X25.toBitVec = BitVec.ofNat 64 (i + 1)
-  regs : ∀ r ∈ leafKeep ++ [.X22, .X24], d'.regs.getXReg r = d.regs.getXReg r
+  keyWord : d'.regs.X28 = key
+  nextIndex : d'.regs.X27.toBitVec = BitVec.ofNat 64 (i + 1)
+  regs : ∀ r ∈ leafKeep ++ [.X26], d'.regs.getXReg r = d.regs.getXReg r
   same : SameOutside d.dmem d'.dmem (fun p ↦
     InRange (leafStackBase m0) keccak256WordsLeafStack p ∨ InRange (leafDigest m0) 32 p)
   kept : Kept d.dmem d'.dmem
@@ -39,19 +39,19 @@ theorem leafKeep_reg [Labels] {d d' : MachineData} {rs : List (BitVec 64 × Nat)
   exact hm.regs r (.reg r) (beq_iff_eq.mp (List.all_eq_true.mp hk r hr))
 
 private theorem leaf_pos_eval [Labels] {d : MachineData} {rs : List (BitVec 64 × Nat)}
-    {m : BitVec 64} {i : Nat} (h23 : d.regs.X23.toBitVec = off m 1784)
+    {m : BitVec 64} {i : Nat} (h25 : d.regs.X25.toBitVec = off m 1784)
     (h4 : d.regs.X4.toBitVec = BitVec.ofNat 64 i) :
     leafPos.eval (Env.ofMachine d rs) = off m (8 * i) := by
   unfold leafPos
   simp only [eval_mkBin, eval_mkUn, Sym.eval, Env.ofMachine_regs,
     BinOp.apply, UnOp.apply, low_W64, ext_W64, shiftW]
-  show d.regs.X23.toBitVec + (d.regs.X4.toBitVec <<< 3) - 1784#64 = _
+  show d.regs.X25.toBitVec + (d.regs.X4.toBitVec <<< 3) - 1784#64 = _
   have hs : BitVec.ofNat 64 i <<< 3 = BitVec.ofNat 64 (8 * i) := by
     apply BitVec.eq_of_toNat_eq
     simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq, Nat.reducePow]
     rw [Nat.mod_mul_mod]
     rw [Nat.mul_comm i]
-  rw [h23, h4, hs]
+  rw [h25, h4, hs]
   show (m + 1784#64 + BitVec.ofNat 64 (8 * i)) - 1784#64 = m + BitVec.ofNat 64 (8 * i)
   rw [BitVec.add_assoc, BitVec.add_comm (1784#64), ← BitVec.add_assoc, BitVec.add_sub_cancel]
 
@@ -72,18 +72,18 @@ private theorem leafRc (h : QueryOpeningsPre a s Q m0) {d : MachineData} (hb : B
   · exact leafApartPoint hm.2.1 hr.2.1 hm.2.2.2.2.2 hp hq
   · exact leafApartPoint hr.2.1 (leafFullNw h) hr.2.2 hq hp
 
-/-- `b16` loads `positions[i]`, calls the hash and reaches `b17` with the digest. -/
+/-- `b14` loads `positions[i]`, calls the hash and reaches `b15` with the digest. -/
 theorem hashLeaf (hp : Placed code c)
     (hleaf : ∀ a q rows, Spec (Labels.label NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.entryLabel)
       (Keccak256WordsLeafPre a q rows) (Keccak256WordsLeafPost rows))
-    (h : QueryOpeningsPre a s Q m0) {st : MachineState} (hpc : st.pc = Host.addrOf (c + b16Offset))
+    (h : QueryOpeningsPre a s Q m0) {st : MachineState} (hpc : st.pc = Host.addrOf (c + b14Offset))
     (hb : BodyAt m0 st.data) {rows : RowsW}
     (hr : RowsAt st.data.dmem (rowDesc m0) a (merkle m0) rows) {i : Nat} (hi : i < rows.positions.size)
     (h4 : st.data.regs.X4.toBitVec = BitVec.ofNat 64 i)
-    (h21 : st.data.regs.X21.toNat = rows.zeros + rows.row)
-    (h22 : st.data.regs.X22.toNat = 8 * (rows.zeros + rows.row))
-    (h23 : st.data.regs.X23.toBitVec = leafNodes m0) {R : MachineState → Prop}
-    (cont : ∀ st', st'.pc = Host.addrOf (c + b17Offset) →
+    (h23 : st.data.regs.X23.toNat = rows.width)
+    (h24 : st.data.regs.X24.toNat = 8 * rows.width)
+    (h25 : st.data.regs.X25.toBitVec = leafNodes m0) {R : MachineState → Prop}
+    (cont : ∀ st', st'.pc = Host.addrOf (c + b15Offset) →
       Hashed a m0 st.data st'.data rows i rows.positions[i] → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hm := pre_merkle h
@@ -107,35 +107,35 @@ theorem hashLeaf (hp : Placed code c)
       (hb.frame.sp.trans (eval_ptr rfl).symm) trivial trivial trivial
       ⟨by
         show leafPos.eval e = e.base 1 + BitVec.ofInt 64 0
-        rw [leaf_pos_eval h23 h4, Env.base_ofMachine _ _ _ (r := 1) (n := 8) (b := pos) rfl,
+        rw [leaf_pos_eval h25 h4, Env.base_ofMachine _ _ _ (r := 1) (n := 8) (b := pos) rfl,
           ofInt_zero64, BitVec.add_zero], trivial⟩
-  refine exec_at (infix_of b16_in_code (by simp [b16]) hp) exit_b16 hwf hpc hmatch fun st1 hm1 hpc1 ↦ ?_
-  obtain ⟨hmem, hmid, hkeep, h0, h1, h2, h3, h25, h26⟩ := ok_b16
+  refine exec_at (infix_of b14_in_code (by simp [b14]) hp) exit_b14 hwf hpc hmatch fun st1 hm1 hpc1 ↦ ?_
+  obtain ⟨hmem, hmid, hkeep, h0, h1, h2, h3, h27, h28⟩ := ok_b14
   have hD : st1.data.dmem = st.data.dmem := hm1.dmem_eq hwf hmem
   have hb1 : BodyAt m0 st1.data := ⟨hb.frame.of_block hwf hm1 hmid slots_le, hD ▸ hb.same⟩
-  have keep1 : ∀ r ∈ leafKeep ++ [.X4, .X22, .X24], st1.data.regs.getXReg r = st.data.regs.getXReg r :=
+  have keep1 : ∀ r ∈ leafKeep ++ [.X4, .X26], st1.data.regs.getXReg r = st.data.regs.getXReg r :=
     fun _ hr ↦ leafKeep_reg hm1 hkeep hr
   have out1 : st1.data.regs.X0.toBitVec = leafDigest m0 := hm1.regs _ _ h0
   have desc1 : st1.data.regs.X3.toBitVec = rowDesc m0 := hm1.regs _ _ h3
   have idx1 : st1.data.regs.X4.toNat = i := by
     rw [← UInt64.toNat_toBitVec, show st1.data.regs.X4.toBitVec = _ from
       (congrArg UInt64.toBitVec (keep1 .X4 (by simp))).trans h4, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  have width1 : st1.data.regs.X1.toNat = rows.zeros + rows.row := by
-    rw [← UInt64.toNat_toBitVec, show st1.data.regs.X1.toBitVec = st.data.regs.X21.toBitVec from hm1.regs _ _ h1]
-    exact h21
-  have stride1 : st1.data.regs.X2.toNat = 8 * (rows.zeros + rows.row) := by
-    rw [← UInt64.toNat_toBitVec, show st1.data.regs.X2.toBitVec = st.data.regs.X22.toBitVec from hm1.regs _ _ h2]
-    exact h22
-  have next1 : st1.data.regs.X25.toBitVec = BitVec.ofNat 64 (i + 1) := by
-    have he := hm1.regs _ _ h25
+  have width1 : st1.data.regs.X1.toNat = rows.width := by
+    rw [← UInt64.toNat_toBitVec, show st1.data.regs.X1.toBitVec = st.data.regs.X23.toBitVec from hm1.regs _ _ h1]
+    exact h23
+  have stride1 : st1.data.regs.X2.toNat = 8 * rows.width := by
+    rw [← UInt64.toNat_toBitVec, show st1.data.regs.X2.toBitVec = st.data.regs.X24.toBitVec from hm1.regs _ _ h2]
+    exact h24
+  have next1 : st1.data.regs.X27.toBitVec = BitVec.ofNat 64 (i + 1) := by
+    have he := hm1.regs _ _ h27
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64] at he
-    rw [show st1.data.regs.X25.toBitVec = st.data.regs.X4.toBitVec + 1#64 from he, h4,
+    rw [show st1.data.regs.X27.toBitVec = st.data.regs.X4.toBitVec + 1#64 from he, h4,
       BitVec.ofNat_add]
   have hpW : WordAt st.data.dmem pos rows.positions[i] := by
     have hx := NativeRustcVm.WordsAt.getElem hr.positions.2 (i := i) (by simpa using hi)
     simpa only [Array.getElem_toList] using hx
-  have key1 : st1.data.regs.X26 = rows.positions[i] := UInt64.toBitVec_inj.mp
-    ((hm1.regs _ _ h26).trans (load_ofMachine (r := 1) (b := pos) (n := 8) rfl (by rw [off_zero]; exact hpW)))
+  have key1 : st1.data.regs.X28 = rows.positions[i] := UInt64.toBitVec_inj.mp
+    ((hm1.regs _ _ h28).trans (load_ofMachine (r := 1) (b := pos) (n := 8) rfl (by rw [off_zero]; exact hpW)))
   have hfs := frame_no_wrap h
   have hsNat : (leafStackBase m0).toNat = m0.regs.SP.toNat - (frameBytes + keccak256WordsLeafStack) :=
     toNat_stackBelow (by have := leaf_stack_le; have := frame_le; have := h.1.2.1; omega)
@@ -186,16 +186,16 @@ theorem hashLeaf (hp : Placed code c)
       (hq.elim (fun hq ↦ Or.inr (Or.inl hq)) Or.inl)
   have hb2 : BodyAt m0 st2.data := ⟨fr2,
     NativeRustcVm.SameOutside.trans hb.same hwrite |>.mono (fun _ hh ↦ hh.elim id (leafWrites_work h))⟩
-  have hk2 : ∀ r ∈ leafKeep ++ [.X22, .X24], st2.data.regs.getXReg r = st.data.regs.getXReg r :=
+  have hk2 : ∀ r ∈ leafKeep ++ [.X26], st2.data.regs.getXReg r = st.data.regs.getXReg r :=
     fun r hr ↦ (hsv.1 r (by
-      have hh : ∀ r ∈ leafKeep ++ [.X22, .X24], calleeSaved r = true := by decide +kernel
+      have hh : ∀ r ∈ leafKeep ++ [.X26], calleeSaved r = true := by decide +kernel
       exact hh r hr)).trans (keep1 r (by
         rcases List.mem_append.mp hr with hr | hr
         · exact List.mem_append_left _ hr
         · exact List.mem_append_right _ (List.mem_cons_of_mem _ hr)))
-  refine cont st2 (hpc2.trans (by rw [Nat.add_assoc, b16_next]))
-    ⟨hb2, rows_leaf_keep h hwrite hr, hdig, (hsv.1 .X26 rfl).trans key1,
-      (congrArg UInt64.toBitVec (hsv.1 .X25 rfl)).trans next1, hk2, ?_, ?_⟩
+  refine cont st2 (hpc2.trans (by rw [Nat.add_assoc, b14_next]))
+    ⟨hb2, rows_leaf_keep h hwrite hr, hdig, (hsv.1 .X28 rfl).trans key1,
+      (congrArg UInt64.toBitVec (hsv.1 .X27 rfl)).trans next1, hk2, ?_, ?_⟩
   · rw [← hD]; exact NativeRustcVm.SameOutside.mono hsame fun _ hh ↦ hh.symm
   · exact kept_trans (hm1.kept hwf) hsv.2.2
 

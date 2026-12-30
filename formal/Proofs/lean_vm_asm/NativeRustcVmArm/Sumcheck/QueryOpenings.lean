@@ -41,12 +41,12 @@ theorem queryOpenings_spec (hp : Placed code k)
     Spec (Labels.label entryLabel) (QueryOpeningsPre a s Q) (QueryOpeningsPost a s Q) := by
   intro m0 hpre
   rw [hp.label entry_at]
-  refine head_spec hp hpre hins (fun _ hc hb hx hr ↦ reject25 hp hpre hc hb hx hr) ?_
+  refine head_spec hp hpre hins (fun _ hc hb hx hr ↦ reject23 hp hpre hc hb hx hr) ?_
   intro root st sr rows hrows hpc hrun
   refine Eventually.bind (initNodes_spec hp hleaf hpre hrows hpc) fun u ⟨hcu, hu, hn⟩ ↦ ?_
   have hcap : (leavesOf rows).length ≤ queryCap := by rw [leavesOf_length]; exact hu.rows.positions.1
-  exact tail_spec hp hpre hclimb hmemcpy hcu hu.body hu.rows hu.digest hu.ts hn hcap hu.x19
-    (hu.x20.trans (leavesOf_length rows).symm) hu.x23 hu.x27 hu.x28 hu.x29 (hrun.trans (tail_run root rows sr))
+  exact tail_spec hp hpre hclimb hmemcpy hcu hu.body hu.rows hu.digest hu.ts hn hcap hu.x19 hu.x20 hu.x21
+    (hu.x22.trans (leavesOf_length rows).symm) hu.x25 hu.x29 (hrun.trans (tail_run root rows sr))
 
 end
 end NativeRustcVmArm.Sumcheck.QueryOpenings

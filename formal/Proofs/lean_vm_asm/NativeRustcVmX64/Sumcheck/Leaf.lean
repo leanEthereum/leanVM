@@ -24,9 +24,9 @@ theorem keccak256WordsLeaf_spec (hp : Placed code c0)
   refine (dimensions hp g hms).bind fun st ⟨hpc, hd⟩ ↦ ?_
   by_cases hn : nbk rows = 0
   · simp only [hn, ↓reduceIte] at hpc
-    exact (shortPath hp g hpc hd hn).bind fun _ ⟨hpc', h'⟩ ↦ tail28 hp g hkf hpc' h'
+    exact (shortPath hp g hpc hd hn).bind fun _ ⟨hpc', h'⟩ ↦ tail98 hp g hkf hpc' h'
   · simp only [hn, ↓reduceIte] at hpc
-    exact (fullPath hp g hkf hpc hd hn).bind fun _ ⟨hpc', h'⟩ ↦ tail28 hp g hkf hpc' h'
+    exact (fullPath hp g hkf hpc hd hn).bind fun _ ⟨hpc', h'⟩ ↦ tail98 hp g hkf hpc' h'
 
 end
 end NativeRustcVmX64.Sumcheck.Leaf

@@ -68,8 +68,7 @@ theorem queryOpenings_keeps (i : Nat) (ps : Array UInt64) : KeepsRoots (queryOpe
   refine get_keepsRoots.bind fun s ↦ ?_
   split
   · exact KeepsRoots.reject
-  · exact (KeepsRoots.require _).bind fun _ ↦ (back_keepsRoots _).bind fun _ ↦
-      (climbLevels_keepsRoots _ _).bind fun _ ↦ (KeepsRoots.require _).bind fun _ ↦
+  · exact (back_keepsRoots _).bind fun _ ↦ (climbLevels_keepsRoots _ _).bind fun _ ↦ (KeepsRoots.require _).bind fun _ ↦
       KeepsRoots.pure _
 
 end NativeVm.Math.Whir
