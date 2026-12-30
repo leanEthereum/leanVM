@@ -31,7 +31,7 @@ abbrev spec : X64ElfSpec := sphincsX64ElfSpecFor .all
 
 /-- The layout that `checkLinkedElfX64 spec` finds in an x86-64 `liblean_pq_native.so`. -/
 def lay : X64ElfLayout where
-  codeAddrs := [1877856, 1877664, 1877760, 1898960, 1901760, 1902224, 1901296, 1902672, 1906688, 1877504, 1877520]
+  codeAddrs := [14443856, 14443664, 14443760, 14465424, 14467760, 14468224, 14464960, 14468672, 14472688, 14443504, 14443520]
   instrSizes := [[1, 2, 2, 2, 2, 1, 7, 8, 7, 8, 7, 8, 7, 8, 7, 3, 5, 3, 4, 4, 4, 5, 5, 3, 4, 5, 5, 3, 4, 8, 3, 8, 7, 5,
                   8, 3, 5, 5, 4, 3, 5, 7, 5, 5, 8, 8, 5, 4, 5, 5, 4, 4, 5, 4, 5, 5, 4, 4, 5, 4, 5, 5, 4, 4, 8, 4, 5, 8,
                   4, 4, 8, 4, 8, 8, 4, 4, 8, 4, 8, 8, 4, 4, 8, 7, 8, 8, 7, 4, 8, 7, 8, 8, 7, 7, 8, 7, 8, 8, 7, 7, 5, 8,
@@ -148,24 +148,24 @@ def lay : X64ElfLayout where
                  [1, 6, 4, 3, 1, 1],
                  [5, 3, 2, 3, 2, 4, 2, 5, 3, 2, 3, 2, 4, 2, 5, 3, 2, 3, 2, 7, 2, 1, 3, 3, 6, 3, 2, 4, 3, 4, 1, 5, 1, 5,
                   1, 5, 1]]
-  rodataAddrs := [611584]
-  gotAddrs := [("memset", 10086368), ("memcpy", 10086360), ("sphincs_verify", 10076280)]
+  rodataAddrs := [548856]
+  gotAddrs := [("memset", 22369384), ("memcpy", 22369376), ("sphincs_verify", 22357848)]
 /-- The layout passes the structural checks of `verifyX64Elf`. -/
 theorem lay_structuralOk : lay.structuralOk spec = true := by decide +kernel
 
 /-- The host of `LinkedElfVerifyConfined .all` at `lay`. -/
 instance host : Host := mkX64Host spec lay lay_structuralOk
 
-private theorem rcAddr : roundConstsAddr = (0x95500 : BitVec 64) :=
+private theorem rcAddr : roundConstsAddr = (0x85ff8 : BitVec 64) :=
   (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 0 (by decide))).trans (by decide)
 
-private theorem gotMemcpy : gotAddr "memcpy" = (0x99e7d8 : BitVec 64) :=
+private theorem gotMemcpy : gotAddr "memcpy" = (0x1555460 : BitVec 64) :=
   (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memcpy")).trans (by decide)
 
-private theorem gotMemset : gotAddr "memset" = (0x99e7e0 : BitVec 64) :=
+private theorem gotMemset : gotAddr "memset" = (0x1555468 : BitVec 64) :=
   (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memset")).trans (by decide)
 
-private theorem gotVerify : gotAddr "sphincs_verify" = (0x99c078 : BitVec 64) :=
+private theorem gotVerify : gotAddr "sphincs_verify" = (0x1552758 : BitVec 64) :=
   (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "sphincs_verify")).trans (by decide)
 
 private def rsp : UInt64 := 0x70000000
@@ -181,13 +181,13 @@ private def sigV : Vector UInt8 sigSize := Vector.replicate sigSize 0
 tables and three GOT slots at their addresses in `lay`, and zero inputs. -/
 private def d1 : DataMem := storeBytes {} (rsp.toBitVec - BitVec.ofNat 64 wrapperStackSize) (List.replicate wrapperStackSize 0)
 private def d2 : DataMem := storeBytes d1 rsp.toBitVec (wordBytes (UInt64.ofBitVec ret.toBitVec))
-private def d3 : DataMem := storeBytes d2 (0x95500 : BitVec 64) roundConstsBytes
+private def d3 : DataMem := storeBytes d2 (0x85ff8 : BitVec 64) roundConstsBytes
 private def d4 : DataMem := storeBytes d3 pk.toBitVec pkV.toList
 private def d5 : DataMem := storeBytes d4 msg.toBitVec msgV.toList
 private def d6 : DataMem := storeBytes d5 sig.toBitVec sigV.toList
-private def d7 : DataMem := storeBytes d6 (0x99e7d8 : BitVec 64) (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt)
-private def d8 : DataMem := storeBytes d7 (0x99e7e0 : BitVec 64) (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt)
-private def dm : DataMem := storeBytes d8 (0x99c078 : BitVec 64) (Int.toBytes 8 (Labels.label "sphincs_verify").toBitVec.toInt)
+private def d7 : DataMem := storeBytes d6 (0x1555460 : BitVec 64) (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt)
+private def d8 : DataMem := storeBytes d7 (0x1555468 : BitVec 64) (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt)
+private def dm : DataMem := storeBytes d8 (0x1552758 : BitVec 64) (Int.toBytes 8 (Labels.label "sphincs_verify").toBitVec.toInt)
 
 /-- Entry state of `sphincs_verify` and `sphincs_verify_bool`. -/
 private def sv : MachineData := { regs := { rsp := rsp, rdi := pk, rsi := msg, rdx := sig }, dmem := dm }
@@ -202,11 +202,11 @@ private theorem rcLen : roundConstsBytes.length = 192 := by decide +kernel
 private theorem bytes :
     HoldsAt dm rsp.toBitVec (wordBytes (UInt64.ofBitVec ret.toBitVec)) ∧
     HoldsAt dm (rsp.toBitVec - BitVec.ofNat 64 wrapperStackSize) (List.replicate wrapperStackSize 0) ∧
-    HoldsAt dm (0x95500 : BitVec 64) roundConstsBytes ∧
+    HoldsAt dm (0x85ff8 : BitVec 64) roundConstsBytes ∧
     HoldsAt dm pk.toBitVec pkV.toList ∧ HoldsAt dm msg.toBitVec msgV.toList ∧ HoldsAt dm sig.toBitVec sigV.toList ∧
-    HoldsAt dm (0x99e7d8 : BitVec 64) (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt) ∧
-    HoldsAt dm (0x99e7e0 : BitVec 64) (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt) ∧
-    HoldsAt dm (0x99c078 : BitVec 64) (Int.toBytes 8 (Labels.label "sphincs_verify").toBitVec.toInt) := by
+    HoldsAt dm (0x1555460 : BitVec 64) (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt) ∧
+    HoldsAt dm (0x1555468 : BitVec 64) (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt) ∧
+    HoldsAt dm (0x1552758 : BitVec 64) (Int.toBytes 8 (Labels.label "sphincs_verify").toBitVec.toInt) := by
   have hrcLen := rcLen
   have g1 : (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
   have g2 : (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
@@ -221,10 +221,10 @@ private theorem bytes :
   have hpk : pk.toBitVec.toNat = 0x10000000 := rfl
   have hmsg : msg.toBitVec.toNat = 0x10001000 := rfl
   have hsig : sig.toBitVec.toNat = 0x10002000 := rfl
-  have a1 : (0x95500 : BitVec 64).toNat = 0x95500 := rfl
-  have a3 : (0x99e7d8 : BitVec 64).toNat = 0x99e7d8 := rfl
-  have a4 : (0x99e7e0 : BitVec 64).toNat = 0x99e7e0 := rfl
-  have a5 : (0x99c078 : BitVec 64).toNat = 0x99c078 := rfl
+  have a1 : (0x85ff8 : BitVec 64).toNat = 0x85ff8 := rfl
+  have a3 : (0x1555460 : BitVec 64).toNat = 0x1555460 := rfl
+  have a4 : (0x1555468 : BitVec 64).toNat = 0x1555468 := rfl
+  have a5 : (0x1552758 : BitVec 64).toNat = 0x1552758 := rfl
   -- Each fact: written by one store, kept by every later store to a disjoint range.
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · have b : HoldsAt d2 _ _ := holdsAt_storeBytes _ _ _ (by omega)
