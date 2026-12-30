@@ -106,7 +106,7 @@ theorem World.layout_frame_fn (hW : W.Compiled) {tf : TracedFn} {pf : Placed}
 
 /-- **A function's precondition but for the jump tables**: what a caller itself shows of the callee's frame. -/
 def World.PreArgs (W : World κ) (g : FnId) (fp : K) : Prop :=
-  g ≠ 1 ∧ ∃ tf ∈ W.p, tf.core.id = g ∧ (W.registered g → wd W.L fp (2 + (sigOf tf).1) = ofK fp) ∧
+  g ≠ 1 ∧ ∃ tf ∈ W.p, tf.core.id = g ∧ wd W.L fp (2 + (sigOf tf).1 + (sigOf tf).2) = ofK fp ∧
     W.U g (frameWords W.L fp 2 (sigOf tf).1)
 
 /-- **What a function's code is given of the program around it** (`PlaceEnv`), the jump tables it
@@ -275,7 +275,7 @@ on from the frame's return registers. -/
 theorem body_of_run (hW : W.Compiled) (hUc : W.ConstsIn) {tf : TracedFn} (htf : tf ∈ W.p)
     (hobl : W.Obligations tf) (hjt : JTHolds W.L W.layout (W.slots.forFn tf.core.id)) {fp : K}
     (hfp : tf.core.id = 1 → fp = 1)
-    (hself : W.registered tf.core.id → wd W.L fp (2 + (sigOf tf).1) = ofK fp)
+    (hself : tf.core.id ≠ 1 → wd W.L fp (2 + (sigOf tf).1 + (sigOf tf).2) = ofK fp)
     (hU : W.U tf.core.id (frameWords W.L fp 2 (sigOf tf).1)) {n : ℕ}
     (hC : ∀ g, FunSpecLtReached W.prog W.L n (W.ent g) (W.Pre g) (W.Post g)) {k : ℕ} (hk : k ≤ n)
     (hs : SafeReached W.prog W.L k ⟨addressOfIndex (W.ent tf.core.id), fp⟩) :
@@ -319,7 +319,7 @@ theorem fn_sound (hW : W.Compiled) (hκ : κ < 64) (hUc : W.ConstsIn) {tf : Trac
   have hpre' := hpre
   obtain ⟨-, hjt, tf', htf', hname, hself, hU⟩ := hpre
   obtain rfl := eq_of_name (World.names hW).2.1 htf' htf hname
-  obtain ⟨hparams, hbody⟩ := body_of_run hW hUc htf hobl hjt (fun h => absurd h hne) hself hU hC
+  obtain ⟨hparams, hbody⟩ := body_of_run hW hUc htf hobl hjt (fun h => absurd h hne) (fun _ => hself) hU hC
     (Nat.le_of_lt_succ hk) hs
   obtain ⟨rs, -, hback⟩ := (holdsList_reach _ hbody).resolve_left id
   obtain ⟨k', hk', rg, hr, hs'⟩ := hback.resolve_left hne
@@ -327,11 +327,6 @@ theorem fn_sound (hW : W.Compiled) (hκ : κ < 64) (hUc : W.ConstsIn) {tf : Trac
     (fun _ h => h.1) hbody⟩, inMem_of_retRegs hκ hr, hpre', hs.2, tf', htf, rfl, rfl, rfl⟩, hs'⟩
 
 /-! ## The whole program -/
-
-/-- `main` is no loop helper. -/
-theorem main_not_registered (hW : W.Compiled) : ¬W.registered 1 := by
-  rw [World.registered, hW.mainNoLoop]
-  exact Bool.false_ne_true
 
 /-- **`__jump_tables` writes the jump tables**: a run from `(g^0, 1)` reaches `main`'s entry at
 frame `1` with the slots `main` finds written. -/
@@ -436,7 +431,7 @@ theorem program_sound_of (hW : W.Compiled) (hκ : κ < 64) (hUc : W.ConstsIn)
   obtain ⟨k', -, hjt, hs'⟩ := jt_of_run hW ⟨hs, Reach.refl _⟩
   rw [← hname] at hs'
   obtain ⟨hparams, hbody⟩ := body_of_run hW hUc htf (hobl tf htf) (hname ▸ hjt) (fun _ => rfl)
-    (fun hreg => absurd (hname ▸ hreg) (main_not_registered hW)) (hname ▸ hU tf htf hname)
+    (fun hne => absurd hname hne) (hname ▸ hU tf htf hname)
     (fun g => (contracts hW hκ hUc hobl g).lt k') (Nat.le_refl _) hs'
   exact ⟨tf, htf, hname, hparams,
     holdsList_mono (fun _ _ _ h => h) _ id (fun _ h => h.1) hbody⟩

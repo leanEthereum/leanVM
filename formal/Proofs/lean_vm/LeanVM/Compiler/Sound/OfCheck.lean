@@ -51,21 +51,21 @@ theorem PlacedSound.of_soundFn {loops : Loops} {sigs : FMap (ℕ × ℕ)} {share
 
 /-- **What is read of a function's head and frame size**: `CheckS.checkHead`, the frame holding the calling convention's
 cells (`PlacedOk.size`), and no call of `main`. -/
-noncomputable def headOk (loops : Loops) (tf : TracedFn) (pf : Placed) : Bool :=
+noncomputable def headOk (tf : TracedFn) (pf : Placed) : Bool :=
   CheckS.checkHead tf pf &&
-    (Nat.ble (2 + tf.core.params.length + tf.rets + bif (loops[tf.core.id]?).any (·.registered) then 1 else 0)
+    (Nat.ble (2 + tf.core.params.length + tf.rets + bif Nat.beq tf.core.id 1 then 0 else 1)
       pf.fn.frameSize && Memory.calleeOkLR (fun g => !Nat.beq g 1) tf.core.body)
 
 /-- `headOk` of each function of two lists of one length. -/
-noncomputable def headsAll (loops : Loops) : List TracedFn → List Placed → Bool
+noncomputable def headsAll : List TracedFn → List Placed → Bool
   | [], [] => true
-  | tf :: tfs, pf :: pfs => headOk loops tf pf && headsAll loops tfs pfs
+  | tf :: tfs, pf :: pfs => headOk tf pf && headsAll tfs pfs
   | _, _ => false
 
 /-- `headsAll` of two lists cut at `n`. -/
-theorem headsAll_of_cut {loops : Loops} : ∀ {n : ℕ} {tfs : List TracedFn} {pfs : List Placed},
-    headsAll loops (tfs.take n) (pfs.take n) = true → headsAll loops (tfs.drop n) (pfs.drop n) = true →
-    headsAll loops tfs pfs = true
+theorem headsAll_of_cut : ∀ {n : ℕ} {tfs : List TracedFn} {pfs : List Placed},
+    headsAll (tfs.take n) (pfs.take n) = true → headsAll (tfs.drop n) (pfs.drop n) = true →
+    headsAll tfs pfs = true
   | 0, _, _, _, h => h
   | _ + 1, [], [], _, _ => rfl
   | _ + 1, [], _ :: _, h, _ | _ + 1, _ :: _, [], h, _ => by simp [headsAll] at h
@@ -73,8 +73,8 @@ theorem headsAll_of_cut {loops : Loops} : ∀ {n : ℕ} {tfs : List TracedFn} {p
       simp only [List.take_succ_cons, List.drop_succ_cons, headsAll, Bool.and_eq_true] at h h1 ⊢
       exact ⟨h.1, headsAll_of_cut h.2 h1⟩
 
-theorem headsAll_get {loops : Loops} : ∀ {tfs : List TracedFn} {pfs : List Placed}, headsAll loops tfs pfs = true →
-    ∀ (i : ℕ) (tf : TracedFn) (pf : Placed), tfs[i]? = some tf → pfs[i]? = some pf → headOk loops tf pf = true
+theorem headsAll_get : ∀ {tfs : List TracedFn} {pfs : List Placed}, headsAll tfs pfs = true →
+    ∀ (i : ℕ) (tf : TracedFn) (pf : Placed), tfs[i]? = some tf → pfs[i]? = some pf → headOk tf pf = true
   | [], [], _, _, _, _, h, _ => by simp at h
   | [], _ :: _, h, _, _, _, _, _ | _ :: _, [], h, _, _, _, _, _ => by simp [headsAll] at h
   | tf :: tfs, pf :: pfs, h, i, tf', pf', h1, h2 => by
@@ -89,7 +89,7 @@ theorem headsAll_get {loops : Loops} : ∀ {tfs : List TracedFn} {pfs : List Pla
 /-- **A sound function whose head passes and whose parameters and returned values are in the calling convention's cells
 is `PlacedOk`.** -/
 theorem PlacedOk.of_head {loops : Loops} {sigs : FMap (ℕ × ℕ)} {slots : Array KVal} {tf : TracedFn} {pf : Placed}
-    (hh : headOk loops tf pf = true) (hs : PlacedSound loops sigs slots tf pf)
+    (hh : headOk tf pf = true) (hs : PlacedSound loops sigs slots tf pf)
     (hp : ∀ k (hk : k < tf.core.params.length), pf.locs[tf.core.params[k]]? = some (.cell (2 + k)))
     (hr : ∀ vs ∈ retL tf.core.body, ∀ k (hk : k < vs.length),
       pf.locs[vs[k]]? = some (.cell (2 + tf.core.params.length + k))) : PlacedOk loops sigs slots tf pf := by
@@ -101,7 +101,7 @@ theorem PlacedOk.of_head {loops : Loops} {sigs : FMap (ℕ × ℕ)} {slots : Arr
     · next vs hv => exact ⟨vs, hv⟩
     · cases hret
   · refine le_trans (le_of_eq ?_) hsz
-    cases (loops[tf.core.id]?).any (·.registered) <;> rfl
+    by_cases h1 : tf.core.id = 1 <;> simp [h1]
   · have := hcal g hg
     rw [he] at this
     cases this

@@ -197,7 +197,7 @@ theorem PStmt.sem_pre (H : CallsPre Γ fp ok Pre) : ∀ (s : PStmt) {pos : ℕ} 
       | false => rw [ht'] at ht; exact CallSem.pre hp (And.imp_right hN) ht
   | .loopNext _ g _ _ _ _ _ _, _, _, _, _, _, _, _, hc, hN, _, h =>
       h.imp_right (JumpAt.imp hN fun _ _ _ => CallSem.pre (H _ _ hc fun _ h => nomatch h) id)
-  | .dispatch _ gs _ _ _ _ _ _ _ _, _, _, _, _, _, _, _, hc, hN, _, h =>
+  | .dispatch _ gs _ _ _ _ _ _ _ _ _, _, _, _, _, _, _, _, hc, hN, _, h =>
       h.imp_right (JumpAt.imp id fun _ _ _ ht g hg =>
         CallSem.pre (H _ _ (List.all_eq_true.mp hc g hg) fun _ h => nomatch h) (And.imp_right hN) (ht g hg))
   | .ret _ _, _, _, _, _, _, _, _, _, _, _, h => h

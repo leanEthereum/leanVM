@@ -50,17 +50,24 @@ theorem segHolds_zipIdx {l : List ℕ} {f : ℕ × ℕ → LOp} {pos : ℕ}
 
 /-! ## What the instructions of a frame's plumbing say -/
 
-theorem holds_deref_read {pc p off o : ℕ} (h : Holds Γ.L pc fp (Γ.R (.deref p off o .cell))) :
+theorem holds_deref_read {pc p off o : ℕ} (h : Holds Γ.L pc fp (Γ.R (.deref p off o))) :
     Γ.L.read ((wd Γ.L fp p).limb 0 * addressOfIndex off) = Γ.L.read (fp * addressOfIndex o) := by
   obtain ⟨pw, v, hp, _, ho, hr⟩ := h
   rw [wd_of_read hp, ho]
   exact hr
 
-theorem holds_deref_pc {pc p off o : ℕ} (h : Holds Γ.L pc fp (Γ.R (.deref p off o .pc))) :
-    Γ.L.read ((wd Γ.L fp p).limb 0 * addressOfIndex off) =
-      some (ofK (addressOfIndex (pc + 2))) := by
-  obtain ⟨pw, v, hp, _, ho, hr⟩ := h
-  rw [wd_of_read hp, hr, derefSource_pc]
+/-- A `DEREF` of a cell whose word is known: the word it points at. -/
+theorem holds_deref_word {pc p off o : ℕ} {w : E} (h : Holds Γ.L pc fp (Γ.R (.deref p off o)))
+    (ho : wd Γ.L fp o = w) : Γ.L.read ((wd Γ.L fp p).limb 0 * addressOfIndex off) = some w :=
+  ho ▸ (holds_deref h).2
+
+/-- **The callee's frame holds its own pointer**, by the caller's store of the cell `nfp` of that
+pointer through itself. -/
+theorem holds_deref_self {pc nfp off : ℕ} (h : Holds Γ.L pc fp (Γ.R (.deref nfp off nfp))) :
+    wd Γ.L ((wd Γ.L fp nfp).limb 0) off = ofK ((wd Γ.L fp nfp).limb 0) := by
+  obtain ⟨hK, hr⟩ := holds_deref h
+  rw [wd, hr, ← eq_ofK_limb hK]
+  rfl
 
 /-- A copy into the next frame: the cell there holds what this frame's cell does. -/
 theorem holds_mulNext {pc a one c : ℕ} (h : Holds Γ.L pc fp (Γ.R (.mulNextFrame a one c)))
@@ -136,12 +143,11 @@ section
 
 variable {ctx : Ctx} {C : CallRel} {U : FnId → List E → Prop} {slots : Array KVal} {B : ℕ}
 
-/-- **A frame holding the argument words, the callee's entry and the return registers**: the
-callee's contract gives its relation on those words and the continuation. -/
+/-- **A frame holding the argument words, its own pointer, the callee's entry and the return
+registers**: the callee's contract gives its relation on those words and the continuation. -/
 theorem enter_callee (env : PlaceEnv Γ fp ctx C U slots B) {f : FnId} {n r : ℕ}
     (hcal : isCallee ctx.sigs n r f = true) {fp' : K} {argsW : List E}
-    (hargs : frameWords Γ.L fp' 2 n = argsW)
-    (hself : (ctx.loops[f]?).any (·.registered) = true → wd Γ.L fp' (2 + n) = ofK fp')
+    (hargs : frameWords Γ.L fp' 2 n = argsW) (hself : wd Γ.L fp' (2 + n + r) = ofK fp')
     (hU : U f argsW) {ret : Option (Registers K)} {k : Prop} {d fw : E}
     (hd : d = ofK (addressOfIndex (Γ.ent f))) (hfw : fw.limb 0 = fp')
     (hret : retRegs Γ.L fp' = ret) (hcs : CallSem Γ f ret k d fw) :
@@ -153,12 +159,13 @@ theorem enter_callee (env : PlaceEnv Γ fp ctx C U slots B) {f : FnId} {n r : �
 /-- **A call**: its condition is in `K`; at zero the code goes on, and at a nonzero condition,
 the callee's precondition `U` holding of the argument words, the callee's relation holds on the
 argument and return words and the code goes on after the returned words are read (or, for a tail
-call, the frame has returned). -/
+call, the frame has returned). The cell `sfp` of a call that returns here holds this frame's
+pointer. -/
 theorem call_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint} {c : CallSite}
     {pos : ℕ} {N : Prop} {kj : E → E → Prop} {kretP : Prop} {khalt : E → E → Prop}
+    (hB : pos + stmtSize (.call hints c) ≤ B)
     (hcal : isCallee ctx.sigs c.args.length c.rets.length c.callee = true)
-    (hloop : (ctx.loops[c.callee]?).any (·.registered) = true → c.loop.isSome = true)
-    (htail : c.tail = true → c.rets = [])
+    (htail : c.tail = true → c.rets = []) (hsfp : c.tail = false → wd Γ.L fp c.sfp = ofK fp)
     (hsem : PStmt.Sem Γ fp (.call hints c) pos N kj kretP khalt) :
     IsInK (wd Γ.L fp c.oc) ∧ (wd Γ.L fp c.oc = 0 → N) ∧
       (wd Γ.L fp c.oc ≠ 0 → U c.callee (c.args.map (wd Γ.L fp)) →
@@ -169,19 +176,11 @@ theorem call_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint} {c
   obtain ⟨hK, hfK, hfall, htaken⟩ := jumpAt_wd hj
   refine ⟨hK, fun h0 => (hfall h0).2, fun hne hU => ?_⟩
   unfold callPre at hpre
-  obtain ⟨hset', hrest⟩ := segHolds_append.mp hpre
+  obtain ⟨hsets, hrest⟩ := segHolds_append.mp hpre
   obtain ⟨hAL, hrets₀⟩ := segHolds_append.mp hrest
-  obtain ⟨hstores, hloopS⟩ := segHolds_append.mp hAL
+  obtain ⟨hstores, hselfS⟩ := segHolds_append.mp hAL
+  obtain ⟨hset', hback⟩ := segHolds_append.mp hsets
   have hset := (segHolds_cons.mp hset').1
-  have hrets : SegHolds Γ fp (if c.tail then [LOp.deref c.nfp 1 1 .cell, LOp.deref c.nfp 0 0 .cell]
-      else [LOp.deref c.nfp 1 0 .fp, LOp.deref c.nfp 0 0 .pc])
-      (pos + 1 + c.args.length + (if c.loop.isSome then 1 else 0)) := by
-    refine segHolds_pos hrets₀ ?_
-    simp only [List.length_append, List.length_map, List.length_zipIdx, List.length_cons,
-      List.length_nil]
-    cases c.loop.isSome <;> simp
-    omega
-  have hnfp := eq_ofK_limb hfK
   have hargs : frameWords Γ.L ((wd Γ.L fp c.nfp).limb 0) 2 c.args.length =
       c.args.map (wd Γ.L fp) := by
     refine frameWords_eq (by simp) fun k hk => ?_
@@ -189,20 +188,14 @@ theorem call_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint} {c
     have := holds_deref_read (segHolds_zipIdx hstores k hk')
     rw [List.getElem_map, wd, wd]
     exact congrArg (fun o => Option.getD o 0) this
-  have hself : (ctx.loops[c.callee]?).any (·.registered) = true →
-      wd Γ.L ((wd Γ.L fp c.nfp).limb 0) (2 + c.args.length) = ofK ((wd Γ.L fp c.nfp).limb 0) := by
-    intro hreg
-    rw [hloop hreg] at hloopS
-    have := holds_deref_read (segHolds_cons.mp hloopS).1
-    rw [wd, ← hnfp]
-    exact congrArg (fun o => Option.getD o 0) this
+  have hself := holds_deref_self (segHolds_cons.mp hselfS).1
   have hd := holds_set_entry env.pow (env.entLt _ _ _ hcal) hset
   have hgo := htaken hne
   cases ht : c.tail with
   | true =>
-      rw [ht] at hgo hrets
-      simp only [↓reduceIte] at hgo hrets ⊢
-      obtain ⟨h1, hr⟩ := segHolds_cons.mp hrets
+      rw [ht] at hgo hrets₀
+      simp only [↓reduceIte] at hgo hrets₀ ⊢
+      obtain ⟨h1, hr⟩ := segHolds_cons.mp hrets₀
       obtain ⟨h0, -⟩ := segHolds_cons.mp hr
       have hret : retRegs Γ.L ((wd Γ.L fp c.nfp).limb 0) = retRegs Γ.L fp := by
         unfold retRegs
@@ -212,15 +205,21 @@ theorem call_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint} {c
       rw [htail ht] at hC ⊢
       simpa [frameWords] using hC
   | false =>
-      rw [ht] at hgo hrets
-      simp only [Bool.false_eq_true, ↓reduceIte] at hgo hrets ⊢
-      obtain ⟨h1, hr⟩ := segHolds_cons.mp hrets
+      rw [ht] at hgo hrets₀ hback
+      simp only [Bool.false_eq_true, ↓reduceIte] at hgo hrets₀ hback ⊢
+      obtain ⟨h1, hr⟩ := segHolds_cons.mp hrets₀
       obtain ⟨h0, -⟩ := segHolds_cons.mp hr
+      have hbackW : wd Γ.L fp c.back = Γ.tgt (pos + c.args.length + 6) :=
+        holds_set_local env.pow (by
+          have := env.pcLt
+          simp only [stmtSize, ht, Bool.false_eq_true, ↓reduceIte] at hB
+          omega) (segHolds_cons.mp hback).1
       have hret : retRegs Γ.L ((wd Γ.L fp c.nfp).limb 0) =
-          some ⟨addressOfIndex (Γ.pc0 + (pos + (callPre c).length + 1)), fp⟩ := by
-        refine retRegs_of_ofK ?_ (holds_deref_fp h1).2
-        rw [holds_deref_pc h0, callPre_length]
+          some ⟨addressOfIndex (Γ.pc0 + (pos + (callPre pos c).length + 1)), fp⟩ := by
+        refine retRegs_of_ofK ?_ (holds_deref_word h1 (hsfp ht))
+        rw [holds_deref_word h0 hbackW, callPre_length, ht, Site.tgt]
         congr 3
+        simp only [Bool.false_eq_true, ↓reduceIte]
         omega
       obtain ⟨hC, hsegs, hN⟩ := enter_callee env hcal hargs hself hU hd rfl hret hgo
       refine ⟨?_, hN⟩
@@ -231,7 +230,6 @@ theorem call_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint} {c
         have := holds_deref_read (segHolds_zipIdx hsegs k hk')
         rw [List.getElem_map, wd, wd]
         simp only [argBase] at this
-        rw [show 2 + c.args.length + k = 2 + c.args.length + k from rfl]
         exact congrArg (fun o => Option.getD o 0) this
       rw [hrw] at hC
       exact hC
@@ -281,22 +279,21 @@ theorem loopNext_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint
     unfold retRegs
     rw [holds_mulNext hm2 hone, holds_mulNext hm3 hone]
   have hd := holds_set_entry env.pow (env.entLt _ _ _ hcal) hset
-  have := enter_callee (r := 0) env hcal hargs (fun _ => hself) hU hd hlimb hret (htaken hne)
+  have := enter_callee (r := 0) env hcal hargs hself hU hd hlimb hret (htaken hne)
   simpa [frameWords] using this
 
 /-- **A fused `match` of calls**: at a selector in range, the table jump enters the callee the
 selector names, on the shared frame. -/
 theorem dispatch_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint}
-    {callees : List FnId} {nfp joinCell x entry one : Cell} {first : ℕ} {args rets : List Cell}
+    {callees : List FnId} {nfp joinCell x entry one sfp : Cell} {first : ℕ} {args rets : List Cell}
     {pos : ℕ} {N : Prop} {kj : E → E → Prop} {kretP : Prop} {khalt : E → E → Prop}
-    (hB : pos + (args.length + 5 + rets.length) ≤ B)
+    (hB : pos + (args.length + 6 + rets.length) ≤ B)
     (hcal : ∀ f ∈ callees, isCallee ctx.sigs args.length rets.length f = true)
-    (hnreg : ∀ f ∈ callees, (ctx.loops[f]?).any (·.registered) = false)
-    (hone : wd Γ.L fp one = 1) {j : ℕ} (hj : j < callees.length)
+    (hone : wd Γ.L fp one = 1) (hsfp : wd Γ.L fp sfp = ofK fp) {j : ℕ} (hj : j < callees.length)
     (hx : wd Γ.L fp x = ofK (addressOfIndex j))
     (hslot : slots[first + j]? = some (.entry callees[j]))
     (hU : U callees[j] (args.map (wd Γ.L fp)))
-    (hsem : PStmt.Sem Γ fp (.dispatch hints callees nfp joinCell x entry one first args rets) pos N
+    (hsem : PStmt.Sem Γ fp (.dispatch hints callees nfp joinCell x entry one sfp first args rets) pos N
       kj kretP khalt) :
     C callees[j] (args.map (wd Γ.L fp)) (rets.map (wd Γ.L fp)) ∧ N := by
   simp only [PStmt.Sem] at hsem
@@ -307,6 +304,7 @@ theorem dispatch_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint
   unfold dispatchPre at hpre
   obtain ⟨hA, hT⟩ := segHolds_append.mp hpre
   obtain ⟨hstores, hfpS⟩ := segHolds_append.mp hA
+  obtain ⟨hselfS, hfpS⟩ := segHolds_cons.mp hfpS
   have hfps := (segHolds_cons.mp hfpS).1
   obtain ⟨hsetj, hT1⟩ := segHolds_cons.mp hT
   obtain ⟨hderj, hT2⟩ := segHolds_cons.mp hT1
@@ -329,16 +327,16 @@ theorem dispatch_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint
     exact (Option.some.inj hread).symm.trans
       (Γ.l.immediateWord_pow env.pow (env.entLt _ _ _ (hcal _ hmem)))
   have hret : retRegs Γ.L ((wd Γ.L fp nfp).limb 0) =
-      some ⟨addressOfIndex (Γ.pc0 + (pos + args.length + 5)), fp⟩ := by
-    refine retRegs_of_ofK ?_ (holds_deref_fp hfps).2
+      some ⟨addressOfIndex (Γ.pc0 + (pos + args.length + 6)), fp⟩ := by
+    refine retRegs_of_ofK ?_ (holds_deref_word hfps hsfp)
     rw [holds_deref_read hderj]
     exact (show Γ.L.read (fp * addressOfIndex joinCell) = some _ from hsetj).trans
       (congrArg some (Γ.l.immediateWord_pow env.pow (by
         show _ < 2 ^ 128
         have := env.pcLt
         omega)))
-  obtain ⟨hC, hsegs, hN⟩ := enter_callee env (hcal _ hmem) hargs
-    (fun h => by rw [hnreg _ hmem] at h; cases h) hU hd rfl hret hgo
+  obtain ⟨hC, hsegs, hN⟩ := enter_callee env (hcal _ hmem) hargs (holds_deref_self hselfS) hU hd rfl
+    hret hgo
   refine ⟨?_, hN⟩
   have hrw : frameWords Γ.L ((wd Γ.L fp nfp).limb 0) (2 + args.length) rets.length =
       rets.map (wd Γ.L fp) := by

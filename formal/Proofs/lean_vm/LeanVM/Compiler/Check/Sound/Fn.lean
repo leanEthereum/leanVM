@@ -44,10 +44,7 @@ theorem learnW_ok {f : Facts} {o : LOp} {k : Facts → Bool} (h : learnW W f o k
   | set => exact bi _ h
   | xor => exact bi _ h
   | mul => exact bi _ h
-  | deref p off c m => cases m with
-    | cell => exact bi _ h
-    | fp => exact bi _ h
-    | pc => exact triv h
+  | deref => exact bi _ h
   | _ => exact triv h
 
 /-- `R` as a lookup. -/
@@ -124,11 +121,9 @@ theorem fastOp_miOp {f : Facts} {m : Mi} {o : LOp} (h : fastOp R f m o = true) :
       simp [miOp, rAt_offs h.1, rAt_offs h.2.1, rAt_offs h.2.2, sumIs]
     · cases h
   · split at h
-    · split at h
-      · simp only [Bool.and_eq_true, Nat.beq_eq] at h
-        obtain ⟨h1, rfl, h2⟩ := h
-        simp [miOp, rAt_offs h1, rAt_cellIs h2, sumIs]
-      · cases h
+    · simp only [Bool.and_eq_true, Nat.beq_eq] at h
+      obtain ⟨h1, rfl, h2⟩ := h
+      simp [miOp, rAt_offs h1, rAt_cellIs h2, sumIs]
     · cases h
   · split at h
     · simp only [Bool.and_eq_true] at h
@@ -452,15 +447,16 @@ theorem call_ok {g : FnId} {args rets : List V}
   split at h
   · next hints c ps =>
     simp only [Bool.and_eq_true] at h
-    obtain ⟨hc, ht, ho, ha, hr, hk⟩ := h
-    obtain ⟨rfl, hcal, hloop⟩ := callOk_ok hc
+    obtain ⟨hc, ht, hs, ho, ha, hr, hk⟩ := h
+    obtain ⟨rfl, hcal⟩ := callOk_ok hc
     refine ⟨_, ps, rfl, hk, ?_⟩
-    intro pos N kj kretP khalt g next kret hf _ _ hsem hG hnext _ _
+    intro pos N kj kretP khalt g next kret hf hB _ hsem hG hnext _ _
     have ha := cellsT_ok hP hR hf ha
     have hr := areT_ok hP hR hr
     have ht : c.tail = false := by simpa using ht
     rw [forall₂_len ha, forall₂_len hr] at hcal
-    have hnode := call_node env hcal hloop (fun h => by rw [ht] at h; cases h) hsem
+    have hnode := call_node env (by simpa [blockSize] using hB) hcal (fun h => by rw [ht] at h; cases h)
+      (fun _ => isSelf_ok env.main hs hf) hsem
     have ha := forall₂_cells ha
     have hr := map_valP_cells (L := Γ.L) (fp := fp) hr
     obtain ⟨hU, hg⟩ : U c.callee (args.map (valP Γ.L fp G)) ∧
@@ -481,17 +477,18 @@ theorem callIf_ok {c : V} {g : FnId} {args : List V} (hb : bare = bareRet ss)
   · next hints cs ps =>
     simp only [Bool.and_eq_true] at h
     obtain ⟨hc, ht, hr, ho, ha, hk⟩ := h
-    obtain ⟨rfl, hcal, hloop⟩ := callOk_ok hc
+    obtain ⟨rfl, hcal⟩ := callOk_ok hc
     refine ⟨_, ps, rfl, hk, ?_⟩
-    intro pos N kj kretP khalt g next kret hf _ _ hsem hG hnext hret hesc
+    intro pos N kj kretP khalt g next kret hf hB _ hsem hG hnext hret hesc
     have ha := cellsT_ok hP hR hf ha
     have hr : cs.rets = [] := List.isEmpty_iff.mp hr
     rw [forall₂_len ha] at hcal
-    have hnode := call_node env (by rw [hr]; exact hcal) hloop (fun _ => hr) hsem
+    have hnode := call_node env (by simpa [blockSize] using hB) (by rw [hr]; exact hcal) (fun _ => hr)
+      (fun htl => by rw [htl] at ht; exact isSelf_ok env.main ht hf) hsem
     refine callIf_finish (cellT_ok hP hR ho hf) (forall₂_cells ha) (by rw [hr] at hnode; exact hnode) hG
       (fun hN hg => hnext hf hN hg) fun htl hkr => ?_
     rw [htl] at ht
-    simp only [Bool.not_true, Bool.false_or, Bool.and_eq_true, Nat.beq_eq] at ht
+    simp only [Bool.cond_true, Bool.and_eq_true, Nat.beq_eq] at ht
     have := hret (Or.inr hkr)
     rw [retWords, ht.2] at this
     exact hesc (bareRet_ok (hb ▸ ht.1)) this
@@ -520,20 +517,20 @@ theorem dispatch_ok (hsh : ∀ p ∈ shared, ∀ j (h : j < p.1.length),
   unfold chkST at h
   refine node_of env h fun ps f h => ?_
   split at h
-  · next hints cs nfp joinCell lx entry one first las lrs ps =>
+  · next hints cs nfp joinCell lx entry one sfp first las lrs ps =>
     simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at h
-    obtain ⟨rfl, hmem, hcal, ho, hx, ha, hr, hk⟩ := h
+    obtain ⟨rfl, hmem, hcal, ho, hs, hx, ha, hr, hk⟩ := h
     refine ⟨_, ps, rfl, hk, ?_⟩
     intro pos N kj kretP khalt g next kret hf hB _ hsem hG hnext _ _
     have ha := cellsT_ok hP hR hf ha
     have hr := areT_ok hP hR hr
-    have hB' : pos + (las.length + 5 + lrs.length) ≤ B := by simpa [blockSize, stmtSize] using hB
+    have hB' : pos + (las.length + 6 + lrs.length) ≤ B := by simpa [blockSize, stmtSize] using hB
     obtain ⟨⟨j, hj, hxj⟩, hU, hg⟩ := hG
     have hae := forall₂_cells ha
     have hre := map_valP_cells (L := Γ.L) (fp := fp) hr
     obtain ⟨hC, hN⟩ := dispatch_node env hB'
-      (fun f hf' => by rw [← forall₂_len ha, ← forall₂_len hr]; exact (hcal f hf').1)
-      (fun f hf' => by simpa [registered] using (hcal f hf').2) (isOne_ok ho hf) hj
+      (fun f hf' => by rw [← forall₂_len ha, ← forall₂_len hr]; exact hcal f hf')
+      (isOne_ok ho hf) (isSelf_ok env.main hs hf) hj
       ((cellT_ok hP hR hx hf).trans hxj) (hsh _ hmem j hj) (hae ▸ hU j hj hxj) hsem
     rw [hae, ← hre] at hC
     exact ⟨⟨j, hj, hxj, hC⟩, hnext hf hN (hg ⟨j, hj, hxj, hC⟩)⟩
@@ -690,7 +687,7 @@ def SoundFn (loops : Loops) (sigs : FMap (Nat × Nat)) (shared : List (List FnId
     PlaceEnv Γ fp (ctxT loops sigs fn.id fn.params.length rets) C U slots (blockSize body) →
     FillsIn slots (blockFills fn.id body 0) →
     (∀ p ∈ shared, ∀ j (h : j < p.1.length), slots[p.2 + j]? = some (.entry p.1[j])) →
-    ((loops[fn.id]?).any (·.registered) = true → wd Γ.L fp (2 + fn.params.length) = ofK fp) →
+    (fn.id ≠ 1 → wd Γ.L fp (2 + fn.params.length + rets) = ofK fp) →
     PStmt.SemList Γ fp body 0 N kj kretP khalt →
     OblList C U Γ.L.read (valP Γ.L fp G) fn.body True →
     (fn.id = 1 ∨ kretP → kret (frameWords Γ.L fp (2 + fn.params.length) rets)) →
@@ -719,7 +716,8 @@ theorem SoundFn.of_seg {loops : Loops} {sigs : FMap (Nat × Nat)} {shared : List
       (initFacts (ctxT loops sigs fn.id fn.params.length rets)) f' fn.body body) :
     SoundFn loops sigs shared G fn rets body := by
   intro κ Γ fp C U slots N kj kretP khalt kret env hfill hsh hself hsem hobl hret
-  exact ⟨runAt_map hP hp, h Γ fp C U slots _ env hsh 0 _ kj kretP khalt True True kret (initFacts_ok hself)
+  exact ⟨runAt_map hP hp, h Γ fp C U slots _ env hsh 0 _ kj kretP khalt True True kret
+    (initFacts_ok fun hm => hself (ne_of_beq_false hm))
     (by omega) hfill hsem hobl (fun _ _ _ => trivial) fun hk => hret (hk.imp (fun hm => eq_of_beq hm) id)⟩
 
 end
