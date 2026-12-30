@@ -44,14 +44,11 @@ theorem opIn_sameQ {cx : MCx} {cur : Option Atom} {st st' : MSt} {o : LOp}
       split at h <;> (cases h; exact ⟨rfl, rfl, rfl, rfl⟩)
   | xor => obtain ⟨-, rfl⟩ := need_some h; exact sameQ_add _ _
   | mul => obtain ⟨-, rfl⟩ := need_some h; exact ⟨rfl, rfl, rfl, rfl⟩
-  | deref o1 o2 o3 m =>
+  | deref o1 o2 o3 =>
       simp only [opIn] at h
       by_cases h1 : st.has o1 = true
       · simp only [h1, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
-        cases m with
-        | cell => split_ifs at h <;> (cases h; exact ⟨rfl, rfl, rfl, rfl⟩)
-        | pc => cases h; exact ⟨rfl, rfl, rfl, rfl⟩
-        | fp => cases h; exact ⟨rfl, rfl, rfl, rfl⟩
+        split_ifs at h <;> (cases h; exact ⟨rfl, rfl, rfl, rfl⟩)
       · simp [h1] at h
   | jump => obtain ⟨-, rfl⟩ := need_some h; exact sameQ_refl _
   | slot => obtain ⟨-, rfl⟩ := need_some h; exact sameQ_add _ _
@@ -74,24 +71,20 @@ theorem opAt_cases {cx : MCx} {st st' : MSt} {o : LOp} {cs cs' : List Stmt}
   unfold opAt at h
   cases o with
   | slot => simp at h
-  | deref o1 o2 o3 m =>
+  | deref o1 o2 o3 =>
       refine ⟨by simp, ?_⟩
-      cases m with
-      | cell =>
-          simp only at h
-          split_ifs at h
-          · split at h
-            · next stt cst hs =>
-                split_ifs at h with htie
-                · obtain ⟨s, hs', e⟩ := Option.map_eq_some_iff.mp h
-                  cases e
-                  simp only [Bool.and_eq_true, List.isEmpty_iff, decide_eq_true_eq] at htie
-                  exact Or.inr ⟨_, stt, hs, htie.1, htie.2, hs'⟩
-                · exact Or.inl (plain h)
+      simp only at h
+      split_ifs at h
+      · split at h
+        · next stt cst hs =>
+            split_ifs at h with htie
+            · obtain ⟨s, hs', e⟩ := Option.map_eq_some_iff.mp h
+              cases e
+              simp only [Bool.and_eq_true, List.isEmpty_iff, decide_eq_true_eq] at htie
+              exact Or.inr ⟨_, stt, hs, htie.1, htie.2, hs'⟩
             · exact Or.inl (plain h)
-          · exact Or.inl (plain h)
-      | pc => exact Or.inl (plain h)
-      | fp => exact Or.inl (plain h)
+        · exact Or.inl (plain h)
+      · exact Or.inl (plain h)
   | mul x y z =>
       refine ⟨by simp, ?_⟩
       simp only at h
@@ -134,9 +127,9 @@ theorem opAt_keeps {M : ℕ → E} {fp : ℕ} {a a' : Track} {op : LeanVM.Prover
   | xor => obtain ⟨-, -, rfl⟩ := h; exact ⟨LeanVM.Compiler.grows_add _ _, rfl, rfl⟩
   | mul => obtain ⟨-, rfl⟩ := h; exact ⟨LeanVM.Compiler.grows_add _ _, rfl, rfl⟩
   | set => subst h; exact ⟨LeanVM.Compiler.grows_add _ _, rfl, rfl⟩
-  | deref o1 o2 o3 m =>
+  | deref o1 o2 o3 =>
       obtain ⟨-, b, -, -, rfl⟩ := h
-      cases m <;> exact ⟨LeanVM.Compiler.grows_add _ _, rfl, rfl⟩
+      exact ⟨LeanVM.Compiler.grows_add _ _, rfl, rfl⟩
   | jump => obtain ⟨-, -, -, -, rfl⟩ := h; exact ⟨fun _ h => h, rfl, rfl⟩
   | keccak => obtain ⟨-, -, rfl⟩ := h; exact ⟨LeanVM.Compiler.grows_add _ _, rfl, rfl⟩
 
@@ -192,8 +185,8 @@ theorem Ok.opOf (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.body 0
   rwa [Option.some.inj ((Array.getElem?_eq_getElem hc).symm.trans hop)] at hs
 
 /-- A `DEREF`'s address, through the executor's offsets, is a cell of the memory. -/
-theorem Ok.deref_addr (hX : X.Ok) {pc o1 o2 o1' o2' o3' : ℕ} {m : DerefMode}
-    (hh : Holds X.L pc (addressOfIndex X.fp) (.deref o1' o2' o3' m))
+theorem Ok.deref_addr (hX : X.Ok) {pc o1 o2 o1' o2' o3' : ℕ}
+    (hh : Holds X.L pc (addressOfIndex X.fp) (.deref o1' o2' o3'))
     (e1 : g ^ o1 = addressOfIndex o1') (e2 : g ^ o2 = addressOfIndex o2') (ho1 : o1 < maxCells) :
     ∃ b < X.U, (X.M (X.fp + o1)).limb 0 * g ^ o2 = g ^ b := by
   obtain ⟨p, v3, hp, -, -, hr⟩ := hh
@@ -450,17 +443,17 @@ theorem Ok.op_run (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.body
         cases o <;> first | exact hsem | simp [LOp.isJump] at hj
       obtain ⟨hh, hP⟩ := hHP
       have hU := hX.U28
-      have hderefU : ∀ o1 o2 o3 m, op = .deref o1 o2 o3 m →
+      have hderefU : ∀ o1 o2 o3, op = .deref o1 o2 o3 →
           ∃ b < X.U, (X.M (X.fp + o1)).limb 0 * g ^ o2 = g ^ b := by
-        intro o1 o2 o3 m e
+        intro o1 o2 o3 e
         subst e
         obtain ⟨ho1, -, -⟩ := hsm
         cases hof with
         | deref =>
-            obtain ⟨e1, e2, -, -⟩ := hspec
+            obtain ⟨e1, e2, -⟩ := hspec
             exact hX.deref_addr hh e1 e2 ho1
         | slot =>
-            obtain ⟨e1, e2, -, -⟩ := hspec
+            obtain ⟨e1, e2, -⟩ := hspec
             exact hX.deref_addr hh e1 e2 ho1
       have hset : ∀ c k c0 c1 c2, op = .set c k → o = .set c (.const c0 c1 c2) →
           X.M (X.fp + c) = Core.word c0 c1 c2 := by
@@ -470,26 +463,26 @@ theorem Ok.op_run (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.body
         have hh' : X.L.read (addressOfIndex X.fp * addressOfIndex c) =
             some (Core.word c0 c1 c2) := hh
         exact (hX.readF hc hh').2
-      have hderef : ∀ o1 o2 o3 m, op = .deref o1 o2 o3 m →
+      have hderef : ∀ o1 o2 o3, op = .deref o1 o2 o3 →
           ∃ b < maxCells, (X.M (X.fp + o1)).limb 0 * g ^ o2 = g ^ b := by
-        intro o1 o2 o3 m e
-        obtain ⟨b, hb, hbe⟩ := hderefU o1 o2 o3 m e
+        intro o1 o2 o3 e
+        obtain ⟨b, hb, hbe⟩ := hderefU o1 o2 o3 e
         exact ⟨b, lt_of_lt_of_le hb hU, hbe⟩
-      have hload' : ∀ o1 o2 o3, o = .deref o1 o2 o3 .cell → loadOk X.cx cur o1 o2 o3 = true →
+      have hload' : ∀ o1 o2 o3, o = .deref o1 o2 o3 → loadOk X.cx cur o1 o2 o3 = true →
           ∀ b, (X.M (X.fp + o1)).limb 0 * g ^ o2 = g ^ b → b < maxCells →
             a1.W b ∨ a1.W (X.fp + o3) := by
         intro o1 o2 o3 e hl b hb hbl
         subst e
         cases hof
-        obtain ⟨b0, hb0, hb0e⟩ := hderefU o1 o2 o3 .cell rfl
+        obtain ⟨b0, hb0, hb0e⟩ := hderefU o1 o2 o3 rfl
         have e := LeanVM.Compiler.cell_eq hb0e hb (lt_of_lt_of_le hb0 hU) hbl
         exact hload o1 o2 o3 hl b hb (e ▸ hb0)
-      have hslot : ∀ x first dst o2, o = .slot x first dst → op = .deref x o2 dst .cell →
+      have hslot : ∀ x first dst o2, o = .slot x first dst → op = .deref x o2 dst →
           ∀ b, (X.M (X.fp + x)).limb 0 * g ^ o2 = g ^ b → b < maxCells → a1.W b := by
         intro x first dst o2 e1 e2 b hb hbl
         subst e1 e2
         obtain ⟨j, hjx, hjl, hjt⟩ := hsel x first dst rfl
-        obtain ⟨-, e2', -, -⟩ := hspec
+        obtain ⟨-, e2', -⟩ := hspec
         have ht := hX.tablesU _ hjl
         have hge : g ^ b = g ^ (X.W.layout.tablesBase + (first + j)) := by
           rw [← hb, hjx, e2']
@@ -524,8 +517,7 @@ end IW
 
 /-- **One instruction of the placed body**, tracked. -/
 theorem op_tracked : OpTrackedStmt := by
-  intro X hX h o pos exit cs cs' st st' hc hex ho P KJ hsem hfps hKJ hsel en nb nxt a hI hpfx hpair
-    hnx
+  intro X hX h o pos exit cs cs' st st' hc hex ho P KJ hsem hKJ hsel en nb nxt a hI hpfx hpair hnx
   obtain ⟨hpos, -, -, -⟩ := hX.code ho
   cases exit with
   | true =>
@@ -570,18 +562,11 @@ theorem op_tracked : OpTrackedStmt := by
         · simp [h'] at hc
         · rfl
       simp only [hop, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hc
-      have hca0 : (hintsAt X.cx pos).all (caOn (some o)) = true := by
-        cases h' : (hintsAt X.cx pos).all (caOn (some o))
-        · simp [h'] at hc
-        · rfl
-      simp only [hca0, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hc
       split at hc
       · next st1 cs1 hfl =>
           split at hc
           · next st2 hf =>
-              obtain ⟨as1, a2, rfl, hH, hg, hW⟩ :=
-                hX.fill_fire_tracked hI hpos hfl hf hop (hX.caOk_op ho hsem hfps hca0) hpfx hpair
-                  hnx
+              obtain ⟨as1, a2, rfl, hH, hg, hW⟩ := hX.fill_fire_tracked hI hpos hfl hf hop hpfx hpair hnx
               have hq2 : st2.hq = [] := hW.hq
               obtain ⟨hns, hpl | ⟨p, stt, hsk, hqt, hcq, hin⟩⟩ := opAt_cases hc
               · obtain ⟨hin, rfl⟩ := hpl
