@@ -17,6 +17,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.PlacementsOf
 open NativeVm.Model NativeRustcVm.Layout LeanVM.Protocol.Verifier NativeVm.Math.Layout
 open NativeRustcVm (WordAt WordsAt wordOf addr_add_add addr_add_zero toNat_add_ofNat)
 open NativeRustcVmArm.Arrays (Body calleeRegs inSlots keepsAll restores)
+open NativeRustcVm.Layout.PlacementsOf
 
 public section
 

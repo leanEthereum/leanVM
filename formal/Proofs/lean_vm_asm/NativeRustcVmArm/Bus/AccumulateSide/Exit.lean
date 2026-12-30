@@ -12,6 +12,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.AccumulateSide
 open NativeVm.Model NativeRustcVmArm.Ring NativeRustcVm.Bus NativeRustcVm.Layout
 open NativeRustcVm (EWAt WordAt)
 open NativeRustcVm.Transcript (OptEWAt off)
+open NativeRustcVm.Bus.AccumulateSide
 
 public section
 

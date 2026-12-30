@@ -84,14 +84,6 @@ theorem sizes_same [Labels] (hpre : StackOffsetsPre m0) {o : Nat} {d : MachineDa
   rw [NativeRustcVm.wordsOf_congr fun t ht ↦ hb.same _ (sizes_out hpre
     (inRange_off_self ht (by have hn : n m0 ≤ 106 := hpre.2.1; omega)))]
 
-/-- The order array's bytes are not the output's. -/
-theorem ob_not_R [Labels] (hpre : StackOffsetsPre m0) {o : Nat} (ho : o < 848) :
-    ¬ R m0 (ob m0 + BitVec.ofNat 64 o) := fun h ↦ by
-  have hst : StackOk m0 928 := hpre.1
-  refine R_not_frame hst hpre.2.2.2.2.2.1 hpre.2.2.2.2.1.2 h ?_
-  rw [ob_add]
-  exact fb_in hst (by decide) (by omega)
-
 variable [Host] {k : Nat}
 
 /-- `b13`, `b14`: the order sorted, the main loop's head. -/

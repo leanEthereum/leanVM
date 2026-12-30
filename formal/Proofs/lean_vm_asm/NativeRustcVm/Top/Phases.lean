@@ -17,14 +17,14 @@ commitment adds one root (`commitStack_roots`), ring switching none (`ringSwitch
 returns five claims (`verifyBusBalance_claims`), the public input three (`publicInputPhase_size`);
 the table sumcheck six tables' points and evaluations, table `t`'s evaluations `widths[t]` long at
 its point's first `heights[t]` coordinates (`tablePhase_shape`), then one claim per committed table
-column (`tableColumnClaims_size`).
+column (`NativeVm.Math.Tables.tableColumnClaims_size`).
 -/
 
 namespace NativeRustcVm.Top
 
 open NativeVm.Model NativeVm.Math LeanVM.Parameters
 open LeanVM (bitLength)
-open LeanVM.Protocol.Verifier (memory0 opKeccak keccakOut)
+open LeanVM.Protocol.Verifier (memory0 opKeccak)
 
 public section
 
@@ -257,14 +257,6 @@ theorem tablePhase_shape {L : LayoutW} {bus : BusResultW} (hh : L.tableLogHeight
       (ev.getD t (#[], #[])).1.size = L.tableLogHeights.getD t 0 := by
   rw [NativeVm.Math.Tables.tablePhase_eq] at h
   exact (Gives.bind fun _ ↦ tableSumcheck_shape _ _ _ _ _ hh hf).gives _ _ _ h
-
-/-- The table evaluations yield one claim per committed table column. -/
-theorem tableColumnClaims_size {ev : Array (Array EW × Array EW)} (hev : ev.size = 6)
-    (hwid : ∀ t < 6, (ev.getD t (#[], #[])).2.size = NativeVm.Math.Tables.widths.getD t 0) :
-    (tableColumnClaims ev).size = 139 :=
-  NativeVm.Math.Tables.tableColumnClaims_size hev hwid
-
-theorem keccakOut_le : keccakOut + 25 ≤ NativeVm.Math.Tables.widths.getD opKeccak 0 := by decide
 
 end
 

@@ -20,6 +20,7 @@ open NativeVm.Model NativeRustcVm.Tables NativeRustcVm.Layout NativeRustcVmArm.V
 open NativeRustcVm (wordOf ewsOf BufEWAt)
 open NativeRustcVmArm.Bus (after)
 open NativeRustcVmArm.Sumcheck (Ctx At)
+open NativeRustcVm.Tables.TableTerms
 
 public section
 

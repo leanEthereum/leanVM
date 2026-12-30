@@ -2,7 +2,7 @@ module
 
 public import Bridge.NativeRustcVmArm.Code.Vm.Memset.Names
 public import NativeRustcVmArm.Layout.PlacementsOf.Exec
-public import NativeRustcVmArm.Layout.PlacementsOf.Model
+public import NativeRustcVm.Layout.PlacementsOf
 public import NativeRustcVmArm.Layout.BuildLayout.Lemmas
 
 /-!
@@ -28,6 +28,7 @@ open NativeRustcVm (WordAt WordsAt wordOf addr_add_add addr_add_zero toNat_add_o
 open NativeRustcVmArm.Arrays (Body calleeRegs inSlots keepsAll restores)
 open NativeRustcVmArm.Layout.BuildLayout (Body.of_call_stack stackOk_body rodataAt_body
   natsOf_of_words wordsAt_natWords sp_toNat_sub not_top not_top_of_apart not_top_of_low kap_in)
+open NativeRustcVm.Layout.PlacementsOf
 
 public section
 

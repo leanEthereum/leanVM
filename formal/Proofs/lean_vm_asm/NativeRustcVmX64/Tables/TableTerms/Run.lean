@@ -13,6 +13,7 @@ The rows (`rowsL_length`, `rowsL_get`), the fold over the first `i + 1` rows fro
 namespace NativeRustcVmX64.Tables.TableTerms
 
 open NativeVm.Model NativeRustcVm.Tables
+open NativeRustcVm.Tables.TableTerms
 
 public section
 

@@ -2,7 +2,7 @@ module
 
 public import NativeRustcVmX64.Bus.AccumulateSide.Exec
 public import NativeRustcVmX64.Bus.AccumulateSide.Track
-public import NativeRustcVmX64.Bus.AccumulateSide.Model
+public import NativeRustcVm.Bus.AccumulateSide
 public import NativeRustcVmX64.Bus.Common
 
 /-!

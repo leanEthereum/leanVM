@@ -26,8 +26,6 @@ theorem placement_eq (L : LayoutW) {c : Nat} (hc : c < L.placements.size) :
     L.placement c = L.placements[c].getD default := by
   simp [LayoutW.placement, Array.getElem?_eq_getElem hc]
 
-theorem toBitVec_toUInt64_zero : (0 : Nat).toUInt64.toBitVec = 0#64 := rfl
-
 variable [Host] {k : Nat}
 
 /-- **`LayoutW::placement`'s contract.** -/

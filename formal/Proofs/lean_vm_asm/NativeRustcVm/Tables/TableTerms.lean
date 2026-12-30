@@ -14,7 +14,7 @@ width the model's (`tw_width`); the widths at most `137`; the fold over the firs
 from the first `i` (`foldlM_take_succ`); the elements a slice's prefix reads (`ewsOf_take`).
 -/
 
-namespace NativeRustcVmX64.Tables.TableTerms
+namespace NativeRustcVm.Tables.TableTerms
 
 open NativeVm.Model NativeRustcVm
 
@@ -71,4 +71,4 @@ theorem ewsOf_take (d : Mem 64) (a : BitVec 64) (n h : Nat) :
 
 end
 
-end NativeRustcVmX64.Tables.TableTerms
+end NativeRustcVm.Tables.TableTerms

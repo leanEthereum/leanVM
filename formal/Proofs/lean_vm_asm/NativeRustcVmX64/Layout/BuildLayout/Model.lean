@@ -8,7 +8,7 @@ public import NativeRustcVm.Transcript.Frame
 /-!
 # `build_layout` on x86-64: the model
 
-The power-of-two test (`pow2_iff`); the row counts (`rowW`, `rowsOf`); the words the code stores
+The power-of-two test (`pow2_test`); the row counts (`rowW`, `rowsOf`); the words the code stores
 (`Ws`, `wsK`) and the model's layout from them (`layoutWAt_of`); the model's `buildLayout` is
 `layoutF` exactly when the code's checks pass (`model_some`, `model_none`).
 -/
@@ -63,30 +63,6 @@ public section
 
 /-! ## The power-of-two test -/
 
-theorem pow2_iff : ∀ n, 0 < n → (n &&& (n - 1) = 0 ↔ n - 1 < n ^^^ (n - 1))
-  | n, hn => by
-    have hX : n ^^^ (n - 1) = 2 * (n / 2 ^^^ (n - 1) / 2) + 1 := by
-      have h1 : (n ^^^ (n - 1)) % 2 = 1 := by
-        rw [Nat.xor_mod_two_eq_one]; omega
-      have h2 := Nat.xor_div_two (a := n) (b := n - 1)
-      omega
-    have hA : n &&& (n - 1) = 2 * (n / 2 &&& (n - 1) / 2) := by
-      have h1 : (n &&& (n - 1)) % 2 = 0 := by
-        have := (Nat.and_mod_two_eq_one (a := n) (b := n - 1)).not
-        omega
-      have h2 := Nat.and_div_two (a := n) (b := n - 1)
-      omega
-    rcases Nat.even_or_odd' n with ⟨m, rfl | rfl⟩
-    · have hm : 0 < m := by omega
-      have ih := pow2_iff m hm
-      rw [hA, hX, show 2 * m / 2 = m by omega, show (2 * m - 1) / 2 = m - 1 by omega]
-      omega
-    · rw [hA, hX, show (2 * m + 1) / 2 = m by omega, show (2 * m + 1 - 1) / 2 = m by omega,
-        Nat.and_self, Nat.xor_self]
-      omega
-  termination_by n => n
-  decreasing_by omega
-
 /-- **`b0`'s test**: `x ^ (x - 1) ≤ x - 1`, the length not a power of two. -/
 theorem pow2_test (x : BitVec 64) :
     (decide ((x ^^^ (x + BitVec.ofNat 64 18446744073709551615)).toNat <
@@ -115,9 +91,6 @@ theorem bitLength_pos {n : Nat} (h : 0 < n) : 1 ≤ bitLength n := by
 
 theorem toNat_toUInt64 {x : Nat} (h : x < 2 ^ 64) : x.toUInt64.toNat = x := by
   rw [Nat.toUInt64, UInt64.toNat_ofNat', Nat.mod_eq_of_lt h]
-
-theorem u64_eq {x : UInt64} {n : Nat} (h : x.toNat = n) : x = n.toUInt64 := by
-  subst h; apply UInt64.toNat.inj; simp
 
 theorem getElem_getD {xs : Array Nat} {t : Nat} (h : t < xs.size) : xs[t] = xs.getD t 0 := by
   simp [Array.getD, h]

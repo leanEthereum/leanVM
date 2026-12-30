@@ -57,12 +57,6 @@ theorem workOffs_match :
         workRingOff, workScalesOff, workWhirOff, workScratchOff, workLowOff, workScaledOff] := by
   decide +kernel
 
-/-- The offsets as the assembly reads them. -/
-theorem workOffs_val :
-    [workLayoutOff, workOodOff, workBusOff, workEvalsOff, workClaimsOff, workKeccakOff, workRingOff,
-      workScalesOff, workWhirOff, workScratchOff, workLowOff, workScaledOff] =
-    [0, 5120, 5920, 159480, 183624, 328272, 330680, 332240, 336136, 373960, 541360, 737968] := rfl
-
 /-- The fields and the reserved words fill the working area. -/
 theorem workOff_end : workOff workRegionWords.length = 8 * workWords := by
   rw [workOff, List.take_length]

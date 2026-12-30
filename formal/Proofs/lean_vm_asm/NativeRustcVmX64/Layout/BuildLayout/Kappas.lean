@@ -23,7 +23,6 @@ public section
 variable {m0 : MachineData} {bc : Nat}
 
 theorem kappasBytes_eq : kappasBytes = 1664 := rfl
-theorem placementsBytes_eq : placementsBytes = 4992 := rfl
 
 /-- **The geometry** in numbers: the frame below the entry's RSP, the layout off the stack. -/
 theorem Facts.num [Labels] (hF : Facts bc m0) :

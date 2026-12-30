@@ -94,22 +94,9 @@ theorem claimsPrefix_size {ev : Array (Array EW × Array EW)} (hev : ev.size = 6
       decide
     rw [hs t ht']
 
-theorem globalColumnBasesW_get {t : Nat} (ht : t < 6) :
-    globalColumnBasesW[t]'(by rw [globalColumnBasesW_eq]; exact ht) = 6 + (widths.take t).sum := by
-  simp only [globalColumnBasesW_eq]
-  interval_cases t <;> rfl
-
-theorem committedWidths_prefix_le {t : Nat} (ht : t ≤ 6) : (committedWidths.take t).sum ≤ 139 := by
-  rw [committedWidths_eq]
-  interval_cases t <;> decide
-
 theorem committedWidths_prefix_six : (committedWidths.take 6).sum = 139 := by
   rw [committedWidths_eq]
   decide
-
-theorem widths_prefix_succ {t : Nat} (ht : t < 6) :
-    (widths.take (t + 1)).sum = (widths.take t).sum + widths.getD t 0 := by
-  interval_cases t <;> decide
 
 /-- Phase 4 returns one claim per committed table column. -/
 theorem tableColumnClaims_size {ev : Array (Array EW × Array EW)} (hev : ev.size = 6)

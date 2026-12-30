@@ -11,6 +11,7 @@ open NativeRustcVmX64.Vm.AccumulateSide
 open NativeVm.Model NativeRustcVm.Bus NativeRustcVm.Layout
 open NativeRustcVmX64.Bus (wf1 wordAt_write_eq)
 open NativeRustcVm (EWAt WordAt)
+open NativeRustcVm.Bus.AccumulateSide
 
 @[expose] public section
 

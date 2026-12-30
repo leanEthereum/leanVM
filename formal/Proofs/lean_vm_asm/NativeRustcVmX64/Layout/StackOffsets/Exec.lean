@@ -228,13 +228,6 @@ public theorem ok_b14 : MidOk 912 8 slots (after b14 bodyS) = true ∧
     Keeps (after b14 bodyS) cs = true := by
   decide +kernel
 
-public theorem exit_b16 : exec b16 bodyS = some (after b16 bodyS, .fall) :=
-  run_b16.trans (by rw [after_eq run_b16])
-public theorem ok_b16 : MidOk 912 8 slots (after b16 bodyS) = true ∧
-    (after b16 bodyS).mem = [] ∧ (after b16 bodyS).reg .rcx = some (.lit 0) ∧
-    Keeps (after b16 bodyS) (.rax :: .rsi :: .rdx :: cs) = true := by
-  decide +kernel
-
 public theorem exit_b17 : exec b17 bodyS = some (after b17 bodyS,
     .cond (SBool.cmp .addC .W64 (.bin .shl .W64 (.lit 1) (.reg .rcx)) (.reg .rdx))
       NativeRustcVmX64.Vm.StackOffsets.label_20) :=

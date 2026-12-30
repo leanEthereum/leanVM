@@ -6,8 +6,8 @@ public import NativeRustcVmArm.Layout.PlacementsOf.Store
 # `placements_of`: the third loop (`b20` to `b27`)
 
 At `.L16` (`I3 c`): `b21` loads column `c`'s slot byte and log-size. A `q_keccak` slot `s`
-(`b22`, `b23`) places it at `offsets[5] + (s << κ)` (`b24`); else `b26` loads its output byte: an
-output lane is `none` (`b20`), a stacked column at `offsets[c]` (`b27`).
+(`b22`, `b23`) places it at `offsets[5] + (s << κ)` (`b24`); else `b26` loads its virtual byte: a
+virtual column is `none` (`b20`), a stacked column at `offsets[c]` (`b27`).
 -/
 
 namespace NativeRustcVmArm.Layout.PlacementsOf
@@ -18,20 +18,9 @@ open NativeVm.Model NativeRustcVm.Layout LeanVM.Protocol.Verifier NativeVm.Math.
 open NativeRustcVm (WordAt WordsAt wordOf addr_add_add addr_add_zero toNat_add_ofNat)
 open NativeRustcVmArm.Arrays (Body calleeRegs inSlots keepsAll restores)
 open NativeRustcVmArm.Layout.BuildLayout (toNat_toUInt64')
+open NativeRustcVm.Layout.PlacementsOf
 
 public section
-
-theorem plF_slot {κ : Nat → Nat} {c s : Nat} (h : slotF c = some s) :
-    plF κ c = some ⟨κ c, sumF κ (keyF κ qkeccak) + s * 2 ^ κ c⟩ := by
-  unfold plF; rw [h]
-
-theorem plF_block {κ : Nat → Nat} {c : Nat} (h : slotF c = none) (ho : virtualF c = false) :
-    plF κ c = some ⟨κ c, sumF κ (keyF κ c)⟩ := by
-  unfold plF; rw [h]; simp [ho]
-
-theorem plF_out {κ : Nat → Nat} {c : Nat} (h : slotF c = none) (ho : virtualF c = true) :
-    plF κ c = none := by
-  unfold plF; rw [h]; simp [ho]
 
 /-- `lslv`'s value without overflow. -/
 theorem shl_toNat {x y : BitVec 64} {a b : Nat} (hx : x.toNat = a) (hy : y.toNat = b)

@@ -20,6 +20,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm
 open NativeVm.Model NativeRustcVm.Tables NativeRustcVm.Layout NativeRustcVm.Bus
 open NativeRustcVmX64.Tables.Body NativeRustcVmX64.Sumcheck
 open NativeRustcVm (wordOf ewsOf)
+open NativeRustcVm.Tables.TableTerms
 
 public section
 

@@ -270,6 +270,18 @@ def plF (κ : Nat → Nat) (c : Nat) : Option Placement :=
   | some s => some ⟨κ c, sumF κ (keyF κ qkeccak) + s * 2 ^ κ c⟩
   | none => if virtualF c then none else some ⟨κ c, sumF κ (keyF κ c)⟩
 
+theorem plF_slot {κ : Nat → Nat} {c s : Nat} (h : slotF c = some s) :
+    plF κ c = some ⟨κ c, sumF κ (keyF κ qkeccak) + s * 2 ^ κ c⟩ := by
+  unfold plF; rw [h]
+
+theorem plF_block {κ : Nat → Nat} {c : Nat} (h : slotF c = none) (ho : virtualF c = false) :
+    plF κ c = some ⟨κ c, sumF κ (keyF κ c)⟩ := by
+  unfold plF; rw [h]; simp [ho]
+
+theorem plF_out {κ : Nat → Nat} {c : Nat} (h : slotF c = none) (ho : virtualF c = true) :
+    plF κ c = none := by
+  unfold plF; rw [h]; simp [ho]
+
 theorem mem_blockList {c : Nat} (hc : c < 208) (h : (slotF c).isNone = true) (h' : virtualF c = false) :
     c ∈ blockList :=
   List.mem_filter.mpr ⟨List.mem_range.mpr hc, by rw [isBlockF_eq c hc, h, h']; rfl⟩
@@ -454,15 +466,32 @@ theorem plF_congr {κ κ' : Nat → Nat} (h : ∀ c < 208, κ c = κ' c) {c : Na
   unfold plF
   simp only [keyF, h c hc, h qkeccak (by decide), sumF_congr h]
 
-/-! ## Bit lengths -/
+/-! ## Powers of two and bit lengths -/
 
-theorem bitLength_succ_div (n : Nat) (hn : n ≠ 0) : bitLength n = bitLength (n / 2) + 1 := by
-  unfold bitLength
-  by_cases h2 : n / 2 = 0
-  · have : ¬ 2 ≤ n := by omega
-    simp only [hn, h2, ↓reduceIte, Nat.log2_def n, this]
-  · have : 2 ≤ n := by omega
-    simp only [hn, h2, ↓reduceIte, Nat.log2_def n, this]
+/-- **The power-of-two test** `n & (n - 1) = 0`, as the comparison `n - 1 < n ^ (n - 1)`. -/
+theorem pow2_iff : ∀ n, 0 < n → (n &&& (n - 1) = 0 ↔ n - 1 < n ^^^ (n - 1))
+  | n, hn => by
+    have hX : n ^^^ (n - 1) = 2 * (n / 2 ^^^ (n - 1) / 2) + 1 := by
+      have h1 : (n ^^^ (n - 1)) % 2 = 1 := by
+        rw [Nat.xor_mod_two_eq_one]; omega
+      have h2 := Nat.xor_div_two (a := n) (b := n - 1)
+      omega
+    have hA : n &&& (n - 1) = 2 * (n / 2 &&& (n - 1) / 2) := by
+      have h1 : (n &&& (n - 1)) % 2 = 0 := by
+        have := (Nat.and_mod_two_eq_one (a := n) (b := n - 1)).not
+        omega
+      have h2 := Nat.and_div_two (a := n) (b := n - 1)
+      omega
+    rcases Nat.even_or_odd' n with ⟨m, rfl | rfl⟩
+    · have hm : 0 < m := by omega
+      have ih := pow2_iff m hm
+      rw [hA, hX, show 2 * m / 2 = m by omega, show (2 * m - 1) / 2 = m - 1 by omega]
+      omega
+    · rw [hA, hX, show (2 * m + 1) / 2 = m by omega, show (2 * m + 1 - 1) / 2 = m by omega,
+        Nat.and_self, Nat.xor_self]
+      omega
+  termination_by n => n
+  decreasing_by omega
 
 theorem bitLength_le {n k : Nat} (h : n < 2 ^ k) : bitLength n ≤ k := by
   unfold bitLength
