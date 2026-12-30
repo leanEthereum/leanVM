@@ -193,7 +193,7 @@ theorem osLevelLast_sound {V : FrameMap}
   have hpos := sq_positions (rd := rd) (d := lv.depth) (cd := lv.capDepth) (po := lv.posOff)
     (S := lv.squeezes) (Q := lv.queries) (w := sqSample (challengeOf S') S')
     (queries := σ (.n (osQpos c))) (tabs := σ (.n osTabs)) hF.P1 hF.sq hSq.dec
-  obtain ⟨hargs, hidx, hopen, hag, hfoldc, hzq, hffC, -, hmq, hqe⟩ :=
+  obtain ⟨hargs, hidx, hopen, hag, hfoldc, hzq, hwq, hffC, -, hmq, hqe⟩ :=
     osLvQueries_sound hU hcal.rate hcal.lq hsh hcal.q hF.qu hF.pwQ hF.q11 hF.q0 hF.d64
       hF.folds1 hF.folds7 hmh
       (lt_of_le_of_lt (by omega) hF.r3)
@@ -237,7 +237,7 @@ theorem osLevelLast_sound {V : FrameMap}
         rw [hA2]
         exact hhsl i (by rw [← hF.ylen, ← hF.lc]; exact hi))
   have hreq : ∀ k (hk : k < qs.length) (ho : k < os.length),
-      foldRow (specLanes lvl os[k].leaf) gs = novelEval fold (subspaceAt c.yrLog (K.ofBits qs[k])) := by
+      foldRow (lanesOf lvl lv.folds os[k].leaf) gs = novelEval fold (subspaceAt c.yrLog (K.ofBits qs[k])) := by
     intro k hk ho
     have hkq : k < lv.queries := by rw [← hqsl]; exact hk
     obtain ⟨x, hx1, hx2⟩ := hffv k hkq
@@ -260,9 +260,7 @@ theorem osLevelLast_sound {V : FrameMap}
   obtain ⟨pairs, hpl, hrdT, htT, hclT, hT, hTl⟩ :=
     osTail_sound (c := c) hcal.pr htq hcoq hokT
   -- the Spec's level
-  have hlead : ∀ o ∈ os, o.leaf.take (lvWidth lvl lv - row) =
-      List.replicate (lvWidth lvl lv - row) 0 :=
-    hin.leaves (os := os) hzq
+  have hwid : ∀ o ∈ os, o.leaf.length = row := hin.leaves hzq hwq
   set ws1 : WhirState :=
     { ws with claim := σ (.n f.2.claim) + gs.prod * D, alphas := ws.alphas ++ gs } with hws1
   have hg1 : ws1.alphas.length = lv.foldsOff + lv.folds := by simp [ws1, hin.glen, hFo.glen]
@@ -275,10 +273,10 @@ theorem osLevelLast_sound {V : FrameMap}
     (by rw [hmu, hF.ylen, hfl]) nn (by rw [hmu, ← hF.depth]; exact hF.P1)
     (by rw [hF.queries]; exact hF.q0) hgok qs (by rw [hmu, ← hF.depth, hF.queries])
     F3 (by rw [hmu, ← hF.depth, hF.queries])
-    os hosl hin.rowLe hlead
+    os hosl
     (open_at hidx (P := fun q o ↦ Id.run (Compile.openOneWithHash (m := Id) keccak256 root
-      lv.depth (lvWidth lvl lv) q o) = true) hopen) hidx
-    (fun k hk ho ↦ by rw [hmu]; exact hreq k hk ho) pairs (by rw [hmu, hpl])
+      lv.depth row q o) = true) fun o ho ↦ hwid o ho ▸ hopen o ho) hidx
+    (fun k hk ho ↦ by rw [hmu, hF.fold]; exact hreq k hk ho) pairs (by rw [hmu, hpl])
   have hws1c : ws1.claim = σ (.n f.2.claim) + gs.prod * D := rfl
   rw [hws1c, tadd1, tadd2, tadd3] at hrun1
   have hrts' : (osTail c q.2).2.1.rts = st.rts ++ [[osRatesK st + 2 * 0 + 1, osRatesK st + 2 * 1 + 1,

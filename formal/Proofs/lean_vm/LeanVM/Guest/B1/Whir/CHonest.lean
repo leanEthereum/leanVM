@@ -686,29 +686,26 @@ theorem fld_qs_eqA (fs0 : E) : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels
   rw [e1, e2, sqSample_word]
   exact hR.fld_qs_eq l hl k hk
 
-/-- **OsHonestA's `rows0`**: level 0's rows lead with the zero lanes. -/
-theorem fld_rows0 : ∀ j < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD 0 default).queries,
-    (opRow (Ls.getD 0 default).phase j).take (lanes0 - lanes) = List.replicate (lanes0 - lanes) 0 := by
+/-- **OsHonestA's `rows0`**: level 0's rows hold the stack's lanes, those `lanes0 - lanes` absent
+aside. -/
+theorem fld_rows0 (hle : lanes ≤ lanes0) :
+    ∀ j < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD 0 default).queries,
+      (opRow (Ls.getD 0 default).phase j).length =
+        2 ^ (oqSA (osCfgR (μ - minOpenLog) (r - 1)) 0).folds - (lanes0 - lanes) := by
   intro j hj
   have hn := hR.n2
-  have hy := hR.yr
   have hl : 0 < (osCfgR (μ - minOpenLog) (r - 1)).levels.length := by omega
   obtain ⟨o, ho, -, -, -, e2, -⟩ := hR.opAt hl hj
-  obtain ⟨rw, W, hd, -, -, -, hnext, -⟩ := hR.step (l := 0) (by omega)
-  have hph : (Ls.getD 0 default).phase = W.phase := by unfold LvAt.phase; rw [hd]
-  obtain ⟨rt, ht, wd, row', hR', -, hz, -⟩ := hnext.root
-  rw [(hR.roots 0 hl).2] at hR'
-  simp only [Option.some.injEq, Prod.mk.injEq] at hR'
-  obtain ⟨-, -, e3, e4⟩ := hR'
-  have e4' : lanes = row' := by simpa using e4
+  obtain ⟨-, -, hfolds, -⟩ := (hR.lvb hl).qsh
   have hw := hR.cand.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   rw [List.headD_eq_head?_getD, List.head?_eq_getElem?] at hw
   have e : (osCfgR (μ - minOpenLog) (r - 1)).levels[0]?.getD default =
       (osCfgR (μ - minOpenLog) (r - 1)).levels.getD 0 default := by
     simp [List.getD_eq_getElem?_getD]
-  rw [e, e3] at hw
-  rw [← e2, ← hw, e4']
-  exact hz _ (hph ▸ ho)
+  rw [e] at hw
+  simp only [lvWidth, ↓reduceIte, rowLen] at hw
+  rw [← e2, hR.phase_leaf hl o ho, ite_eq_left rfl, oqSA, oq_folds, hfolds, hw]
+  omega
 
 /-- **`fold_final_msg` returns the run's residual**, on every memory holding the buffers. -/
 theorem ffm_okA (b : ℕ) (rd : Reader) (hm : OsMemA rd (osCfgR (μ - minOpenLog) (r - 1)) b (hdOf μ r lanes Ls).own) :
@@ -774,7 +771,7 @@ noncomputable def osHonest {placed : ℕ} {fs0 cur tabs sq : E} (h20 : minOpenLo
   z_lt := by rw [hlanes]; exact (hR.lanesH h20 hlo hhi).1.z
   e1_lt := (hR.lanesH h20 hlo hhi).2.1
   e2_lt := (hR.lanesH h20 hlo hhi).2.2
-  rows0 := hR.fld_rows0
+  rows0 := hR.fld_rows0 (by rw [hlanes]; exact (hR.lanesH h20 hlo hhi).1.n64)
   rows_len := fun l hl j hj ↦ (hR.fld_op hl hj).2.2.2
   alphas_len := hR.fld_alphas_len
   hsv_len := by simp only [↓reduceIte]; exact hR.fld_hsv_len

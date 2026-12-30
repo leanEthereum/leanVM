@@ -245,7 +245,7 @@ theorem deferred_accepts {bytecode : List K} {iv pi : Digest256} {c : BytecodeCl
         () ((s1.absorb x0 dsObserve).absorb x1 dsObserve)
         [(digestFromHalves (x0, x1), stackShape L.stackLog lir L.stackLanes)] := by
       rw [commitStack_eq _ hcfg]
-      exact runsWith_commitP s1 x0 x1 hx0 hx1 _ _ _ []
+      exact runsWith_commitP s1 x0 x1 hx0 hx1 _ _ []
     refine RunsWith.bind' (RunsTo.withRoots h1 []) ?_
     refine RunsWith.bind' hc ?_
     refine RunsWith.bind' (RunsTo.withRoots h2 _) ?_

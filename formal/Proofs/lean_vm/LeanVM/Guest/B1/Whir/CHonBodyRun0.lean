@@ -51,7 +51,7 @@ theorem br_Rnext {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).yrLevel)
       W.x1.limb 2 = 0 ∧ (Ls.getD (l + 1) default).R.getD (l + 1) default =
         (digestFromHalves (W.x0, W.x1),
           (levelHeight (μ - (Ls.getD l default).s1.alphas.length) (Ls.getD (l + 1) default).level,
-            3 * 2 ^ (Ls.getD (l + 1) default).level.fold, 3 * 2 ^ (Ls.getD (l + 1) default).level.fold)) := by
+            3 * 2 ^ (Ls.getD (l + 1) default).level.fold)) := by
   have hy := hR.yr
   obtain ⟨pairs, W, hd, -, -, -, hok, -, -, hRR⟩ := hR.step hl
   have hpr : (Ls.getD l default).pairs = pairs := by unfold LvAt.pairs; rw [hd]

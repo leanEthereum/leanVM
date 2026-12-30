@@ -70,12 +70,12 @@ export LeanVM.Guest.Prover (Entry Streams group slotCells claimGroup claimBig di
 /-! ## A child (`gen_verify`, `aggregation/child.rs`) -/
 
 /-- One opened query's pushes, the position before it `before`: the query and its path's tie
-(`merkle_slots`), its leaf's cells past those of the `zeros` alone (`merkle_leaf_rows`) and its path's siblings
-below the cap (`merkle_children`). -/
-def queryPushes (zeros pathDepth : ℕ) (before : Option ℕ)
+(`merkle_slots`), its leaf's cells (`merkle_leaf_rows`) and its path's siblings below the cap
+(`merkle_children`). -/
+def queryPushes (pathDepth : ℕ) (before : Option ℕ)
     (p : Opening × ℕ) : List (String × Entry) :=
   [("merkle_slots", [count p.2, count (pathTie pathDepth before p.1.leafIndex)]),
-      ("merkle_leaf_rows", (leafCells p.1.leaf).drop (zeros / 2))] ++
+      ("merkle_leaf_rows", leafCells p.1.leaf)] ++
     (p.1.path.take pathDepth).map ("merkle_children", digestCells ·)
 
 /-- A level's cap pushes, from its depth, its cap's and its opened queries' openings: the cap's
@@ -97,32 +97,26 @@ def capPushes (depth capDepth : ℕ) (opened : List Opening) : List (String × E
 its commitment's height, its query count and its queries' openings, as the guest walks them
 (`merkle_hints`): each query's pushes in position order (`queryPushes`), then the cap's
 (`capPushes`). -/
-def levelHintsAt (zeros depth count : ℕ) (phase : List Opening) :
+def levelHintsAt (depth count : ℕ) (phase : List Opening) :
     List (String × Entry) :=
   let capDepth := capDepthOf count depth
   let opened := openedQueries phase
   ((none :: opened.map (some ·.1.leafIndex)).zip opened).flatMap (fun p ↦
-      queryPushes zeros (depth - capDepth) p.1 p.2) ++
+      queryPushes (depth - capDepth) p.1 p.2) ++
     capPushes depth capDepth (opened.map (·.1))
 
 /-- One level's Merkle hints (`levelHintsAt`), the height its first opening's path length and the
 query count its openings'. -/
-def levelHints (zeros : ℕ) (openings : List Opening) : List (String × Entry) :=
-  levelHintsAt zeros ((openings.head?.map (·.path.length)).getD 0) openings.length openings
-
-/-- Every level's Merkle hints, the first's leaves leading with `zeros` zero words. -/
-def merkleHints (zeros : ℕ) : List (List Opening) → List (String × Entry)
-  | openings :: rest => levelHints zeros openings ++ merkleHints 0 rest
-  | [] => []
+def levelHints (openings : List Opening) : List (String × Entry) :=
+  levelHintsAt ((openings.head?.map (·.path.length)).getD 0) openings.length openings
 
 /-- A child's hints: the scalars its proof sends, padded; the tables' log heights; the two layout
-orders; and every level's Merkle hints (`merkleHints`), level `0`'s leaves past their zero lanes.
-Nothing for a proof the deferring verifier rejects. -/
+orders; and every level's Merkle hints (`levelHints`). Nothing for a proof the deferring verifier
+rejects. -/
 def childHints (bytecode : List K) (iv : Digest256) (c : Child) : List (String × Entry) :=
   match announcedLayoutAndRate bytecode c.proof, childRead bytecode iv c with
   | some (layout, _), some read =>
-    let zeros := 2 ^ Whir.initialFold - layout.stackLanes
-    let queries := merkleHints zeros read.openings
+    let queries := read.openings.flatMap levelHints
     let rounds := layout.tableLogHeights.foldl max 0
     [("stream", read.scalars ++ List.replicate (childStreamCap - read.scalars.length) 0),
       ("zc_tau_max", [count rounds]),

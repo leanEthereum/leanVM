@@ -396,7 +396,8 @@ theorem osFold_fn (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {l : ℕ
   -- a query's fold is its path's row's
   have hpath : ∀ k < (osLvA c l).queries, ∃ j < (osLvA c l).queries, H.qs l k = H.ops l j ∧
       (osOwnA H.own osIxQposA).getD (qFold + (osLvA c l).posOff + k) 0 =
-        foldRow (lanesOf (oqSA c l).base (H.rows l j)) (H.alphas l) := fun k hk ↦ by
+        foldRow (lanesOf (baseIndex (oqSA c l).base) (oqSA c l).folds (H.rows l j)) (H.alphas l) :=
+      fun k hk ↦ by
     obtain ⟨j, hj, rfl⟩ := osOpened_of H hl hk
     exact ⟨j, hj, (H.slot_ok l hl j hj).2, H.folds l hl j hj⟩
   have h64 : ∀ k < (osLvA c l).queries, H.qs l k < 2 ^ 64 := fun k hk ↦ by
@@ -430,7 +431,8 @@ theorem osLq_static (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {l : �
       (fun k ↦ (osOwnA H.own osIxQposA).getD (qFold + (osLvA c l).posOff + k) 0)
       (H.slot l) (osTieA H l) (H.ops l) (H.rows l) (H.sibs l) := by
   refine ⟨⟨fun j hj ↦ ⟨(H.slot_ok l hl j hj).1, ?_, H.rows_len l hl j hj, H.sibs_len l hl j hj⟩,
-    fun _ ↦ rfl, fun j hj ↦ ?_⟩, fun j hj ↦ ⟨(H.slot_ok l hl j hj).2, H.marks l hl j hj, H.folds l hl j hj⟩,
+    fun _ ↦ rfl, fun j hj ↦ ?_⟩, fun j hj ↦ ⟨(H.slot_ok l hl j hj).2, H.marks l hl j hj,
+      by rw [qwFold, H.alphas_len l hl]; exact H.folds l hl j hj⟩,
     fun hf ↦ ?_⟩
   · rw [hpd]
     exact H.ops_lt l hl j hj

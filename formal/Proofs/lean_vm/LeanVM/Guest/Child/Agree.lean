@@ -111,12 +111,12 @@ theorem openWithHash_parts {root : Digest256} {height width : ℕ} {ps : List �
     {bytes rest : Bytes} {ops : List Opening}
     (h : openWithHash (m := Id) keccak256 root height width ps bytes = some (ops, rest)) :
     ∃ leaves b0 levels top b1,
-      readLeaves width row (distinctPositions ps) [] bytes = some (leaves, b0) ∧
+      readLeaves width (distinctPositions ps) [] bytes = some (leaves, b0) ∧
       climbLevelsWithHash (m := Id) keccak256 height
         (leaves.map fun p ↦ (p.1, keccak256 (p.2.flatMap K.toBytes))) b0 = some (levels, top, b1) ∧
       ops = ps.map fun q ↦ ⟨q, ((leaves.find? (·.1 = q)).map (·.2)).getD [], siblingsOf levels q⟩ := by
   rw [openWithHash_id_eq] at h
-  rcases hl : readLeaves width row (distinctPositions ps) [] bytes with _ | ⟨leaves, b0⟩
+  rcases hl : readLeaves width (distinctPositions ps) [] bytes with _ | ⟨leaves, b0⟩
   · rw [hl] at h
     cases h
   rw [hl] at h
@@ -292,7 +292,7 @@ theorem steps_of_run {P : ℕ → List (ℕ × Opening) → Prop}
   | commit height width k ih =>
     intro hs s r hir hR h
     obtain ⟨root, b1, -, hg, h⟩ :=
-      (Compile.runWithHash_commit_eq_some_iff keccak256 keccakF1600 height width row k s r).mp h
+      (Compile.runWithHash_commit_eq_some_iff keccak256 keccakF1600 height width k s r).mp h
     obtain ⟨xs, os, h1, h2, hsteps⟩ := ih (hs ++ [height])
       { s with sponge := absorb (m := Id) keccakF1600
                  (absorb (m := Id) keccakF1600 s.sponge (digestHalves root).1 dsObserve)
@@ -309,7 +309,7 @@ theorem steps_of_run {P : ℕ → List (ℕ × Opening) → Prop}
     exact hsteps rest orest step hstep
   | query i ps k ih =>
     intro hs s r hir hR h
-    obtain ⟨root, height, width, row, ops, bytes, hr, hop, h⟩ :=
+    obtain ⟨root, height, width, ops, bytes, hr, hop, h⟩ :=
       (Compile.runWithHash_query_eq_some_iff keccak256 keccakF1600 i ps k s r).mp h
     obtain ⟨xs, os, h1, h2, hsteps⟩ := ih (ops.map (·.leaf)) hs
       { s with proof := bytes,

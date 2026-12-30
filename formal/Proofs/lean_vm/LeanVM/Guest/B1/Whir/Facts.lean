@@ -201,7 +201,7 @@ def levelsB (c : OsCfg) (logN : ℕ) : ℕ → List OsLv → List Whir.Level →
 def CandOk (m ri μ r : ℕ) (cfg : List Whir.Level) : Prop :=
   let c := osCfgR m ri
   c.nFolds + c.yrLog = μ ∧
-    stackShape μ r = ((c.levels.headD default).depth, lvWidth 0 (c.levels.headD default)) ∧
+    stackShape μ r 1 = ((c.levels.headD default).depth, 1) ∧
     (c.levels.headD default).foldsOff = 0 ∧
     (cfg.head?.map (·.fold)).getD 0 = (c.levels.headD default).folds ∧
     2 ≤ c.levels.length ∧ c.yrLevel = c.levels.length - 1 ∧ 1 ≤ c.yrLog ∧ 2 ^ c.yrLog = c.yrLen ∧

@@ -98,7 +98,7 @@ theorem runId_reads {α : Type} : ∀ {p : VerifierProgram α} {n : ℕ} {Q : α
     next => cases h
   | query i ps k ih =>
     intro n Q hp s r h
-    obtain ⟨_, _, _, _, _, rest, rows, -, -, -, h'⟩ :=
+    obtain ⟨_, _, _, _, rest, rows, -, -, -, h'⟩ :=
       (runTyped_query_eq_some_iff _ _ i ps k s r).mp h
     exact ih rows (hp.2 rows) (s := { s with openings := rest }) h'
 

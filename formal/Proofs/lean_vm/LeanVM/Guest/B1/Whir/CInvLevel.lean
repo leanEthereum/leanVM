@@ -41,8 +41,8 @@ variable {α : Type}
 
 /-! ## More primitives -/
 
-theorem runTc_commitB {hh ww rr : ℕ} {f : Unit → VerifierProgram α} {st : TSt} {r : α × TSt}
-    (h : runTc ((VerifierProgram.readCommitment hh ww rr).bind f) st = some r) :
+theorem runTc_commitB {hh ww : ℕ} {f : Unit → VerifierProgram α} {st : TSt} {r : α × TSt}
+    (h : runTc ((VerifierProgram.readCommitment hh ww).bind f) st = some r) :
     ∃ x0 x1 xs, st.stream = x0 :: x1 :: xs ∧ st.ground = none ∧ (x0.limb 2 = 0 ∧ x1.limb 2 = 0) ∧
       runTc (f ()) ⟨(st.sponge.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, st.openings,
         st.roots ++ [(digestFromHalves (x0, x1), hh, ww)]⟩ = some r :=
@@ -50,7 +50,7 @@ theorem runTc_commitB {hh ww rr : ℕ} {f : Unit → VerifierProgram α} {st : T
 
 theorem runTc_queryB {i : ℕ} {ps : List ℕ} {f : List (List K) → VerifierProgram α} {st : TSt}
     {r : α × TSt} (h : runTc ((VerifierProgram.queryOpenings i ps).bind f) st = some r) :
-    ∃ root height width row phase rest rows, st.roots[i]? = some (root, height, width) ∧
+    ∃ root height width phase rest rows, st.roots[i]? = some (root, height, width) ∧
       st.openings = phase :: rest ∧
       Id.run (openPhaseWithHash (m := Id) keccak256 root height width ps phase) = some rows ∧
       runTc (f rows) ⟨st.sponge, st.ground, st.stream, rest, st.roots⟩ = some r :=
@@ -70,15 +70,15 @@ theorem runT_of_runsFromG {p : VerifierProgram α} {S : KeccakState} {c : E} {F'
   simp only [hg] at e1
   exact ⟨F'', ⟨e2.1.symm.trans hc'.1, e2.2.1.symm.trans hc'.2.1⟩, e1⟩
 
-/-- An accepted phase: one opening per position, each leading with the commitment's zeros and
-accepted at its position, at the positions, its leaves the rows. -/
+/-- An accepted phase: one opening per position, each of `width` words and accepted at its
+position, at the positions, its leaves the rows. -/
 theorem phase_of_some {root : Digest256} {height width : ℕ} {ps : List ℕ}
     {phase : List Opening} {rows : List (List K)}
     (h : Id.run (openPhaseWithHash (m := Id) keccak256 root height width ps phase) =
       some rows) :
-    phase.length = ps.length ∧ (∀ o ∈ phase, LeafShaped width row o.leaf) ∧
+    phase.length = ps.length ∧ (∀ o ∈ phase, o.leaf.length = width) ∧
       (∀ k (hk : k < ps.length) (ho : k < phase.length),
-        Id.run (Compile.openOneWithHash (m := Id) keccak256 root height (width - row + row) ps[k]
+        Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width ps[k]
           phase[k]) = true) ∧
       phase.map Opening.leafIndex = ps ∧ rows = phase.map (·.leaf) := by
   obtain ⟨hshape, hidx, hall⟩ := openPhase_some keccak256 h
@@ -86,7 +86,7 @@ theorem phase_of_some {root : Digest256} {height width : ℕ} {ps : List ℕ}
   have hlen : phase.length = ps.length := by simpa using hl.1
   have hok := openAll_openOne keccak256 ps phase rows [] hall
   refine ⟨hlen, fun o ho ↦ (hshape o ho).1, hok, hidx, ?_⟩
-  have := openPhase_eq_leaves keccak256 hlen (fun o ho ↦ (hshape o ho).1.2) hok hidx
+  have := openPhase_eq_leaves keccak256 hlen hok hidx
   rw [h] at this
   exact Option.some.inj this
 
@@ -126,13 +126,11 @@ def lam : E := (W.F3 F mu d Q).squeeze.1
 end NextW
 
 /-- **What a non-final level's run checks of its reads**: the root's halves have zero top limbs,
-the phase opens at the positions against commitment `index`'s root, its leaves leading with the
-commitment's zeros, and the query grind passes. -/
+the phase opens at the positions against commitment `index`'s root, and the query grind passes. -/
 structure NextOk (logN index : ℕ) (level : Whir.Level) (s : WhirState) (F : Fs)
     (R : List (Digest256 × ℕ × ℕ)) (W : NextW) : Prop where
   top : W.x0.limb 2 = 0 ∧ W.x1.limb 2 = 0
-  root : ∃ root height width row, R[index]? = some (root, height, width) ∧ row ≤ width ∧
-    (∀ o ∈ W.phase, o.leaf.take (width - row) = List.replicate (width - row) 0) ∧
+  root : ∃ root height width, R[index]? = some (root, height, width) ∧
     (∀ k (hk : k < (W.qs F (logN - s.alphas.length) (logN - s.alphas.length + level.logInvRate)
         level.queries).length) (ho : k < W.phase.length),
       Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width
@@ -151,20 +149,19 @@ def NextW.glued (W : NextW) (logN index : ℕ) (level : Whir.Level) (s : WhirSta
   let d := mu + level.logInvRate
   glueLevel s (W.lam F mu d level.queries) mu (W.ood F mu) W.y0 (W.qs F mu d level.queries)
     (powers (W.lam F mu d level.queries) (W.qs F mu d level.queries).length)
-    (levelBatched index alphas (W.phase.map (·.leaf)) (W.lam F mu d level.queries)
+    (levelBatched index level.fold alphas (W.phase.map (·.leaf)) (W.lam F mu d level.queries)
       (W.qs F mu d level.queries).length)
 
 /-- The roots after a non-final level. -/
 def NextW.roots (W : NextW) (mu : ℕ) (next : Whir.Level) (R : List (Digest256 × ℕ × ℕ)) :
     List (Digest256 × ℕ × ℕ) :=
-  R ++ [(digestFromHalves (W.x0, W.x1), (levelHeight mu next, 3 * 2 ^ next.fold, 3 * 2 ^ next.fold))]
+  R ++ [(digestFromHalves (W.x0, W.x1), (levelHeight mu next, 3 * 2 ^ next.fold))]
 
 /-- **A non-final level after its folds, backwards.** -/
 theorem levelNext_inv {logN index : ℕ} {level next : Whir.Level} {s : WhirState}
     {alphas : List E} {F G : Fs} {xs : List E} {os : List (List Opening)}
     {R : List (Digest256 × ℕ × ℕ)} {a : WhirState} {st1 : TSt}
     (hF : F.Sim G) (hR : index < R.length)
-    (hrow : ∀ root height width row, R[index]? = some (root, height, width) → row ≤ width)
     (hP : 1 ≤ 192 / (logN - s.alphas.length + level.logInvRate)) (hQ : 0 < level.queries)
     (h : runTc (levelNext logN index level next s alphas) ⟨F, none, xs, os, R⟩ = some (a, st1)) :
     ∃ (W : NextW) (xs' : List E) (orest : List (List Opening)),
@@ -194,7 +191,7 @@ theorem levelNext_inv {logN index : ℕ} {level next : Whir.Level} {s : WhirStat
   have hq2 := runTc_runT _ _ _ hq1
   rw [show xs3 = [] ++ xs3 from rfl] at hq2
   set R' := R ++ [(digestFromHalves (x0, x1),
-    (levelHeight mu next, 3 * 2 ^ next.fold, 3 * 2 ^ next.fold))] with hR'
+    (levelHeight mu next, 3 * 2 ^ next.fold))] with hR'
   obtain ⟨F2, hsimq, hfq⟩ := runT_of_runsFromG (sampleQueries_runG d level.queries hP hQ (W0.qS G mu)
     (challengeOf (W0.qS G mu))) ⟨⟨W0.qS G mu, [], some (challengeOf (W0.qS G mu))⟩, rfl, rfl, rfl⟩
     xs3 os R'
@@ -203,22 +200,16 @@ theorem levelNext_inv {logN index : ℕ} {level next : Whir.Level} {s : WhirStat
   obtain ⟨eqs, est2⟩ := hfq
   subst eqs est2
   have h := runTc_sampleE_none h rfl
-  obtain ⟨root, height, width, row, phase, orest, rows, hroot, hos, hop, h⟩ := runTc_queryB h
+  obtain ⟨root, height, width, phase, orest, rows, hroot, hos, hop, h⟩ := runTc_queryB h
   simp only at hos hroot
   set W : NextW := ⟨x0, x1, y0, nq, phase⟩ with hW
   have hqs : sqPositions d (fun j ↦ if j = 0 then challengeOf (W0.qS G mu) else
       ((⟨W0.qS G mu, []⟩ : Fs).squeezeN (j - 1)).2.squeeze.1) level.queries =
       W.qs G mu d level.queries := rfl
   rw [hqs] at hop h
-  obtain ⟨hl, hshape, hopen, hidx, hrows⟩ := phase_of_some hop
+  obtain ⟨hl, -, hopen, hidx, hrows⟩ := phase_of_some hop
   have hroot' : R[index]? = some (root, height, width) := by
     rw [List.getElem?_append_left hR] at hroot; exact hroot
-  have hrw : row ≤ width := hrow _ _ _ _ hroot'
-  have hopen' : ∀ k (hk : k < (W.qs G mu d level.queries).length) (ho : k < phase.length),
-      Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width
-        (W.qs G mu d level.queries)[k] phase[k]) = true := fun k hk ho ↦ by
-    have := hopen k hk ho
-    rwa [Nat.sub_add_cancel hrw] at this
   have hsq : F2.squeeze = (W.F3 G mu d level.queries).squeeze := hsimq.squeeze
   rw [hsq, hrows] at h
   have e := runTc_ret_inv h
@@ -226,8 +217,8 @@ theorem levelNext_inv {logN index : ℕ} {level next : Whir.Level} {s : WhirStat
   obtain ⟨rfl, rfl⟩ := e
   have hxs : xs = W.words ++ xs3 := by
     rw [hs1, hs2, hs3]; rfl
-  exact ⟨W, xs3, orest, hxs, hos, ⟨htop, ⟨root, height, width, row, hroot', hrw,
-    fun o ho ↦ (hshape o ho).2, hopen'⟩, hp1, hl, hidx⟩, rfl, Fs.Sim.refl _, rfl⟩
+  exact ⟨W, xs3, orest, hxs, hos, ⟨htop, ⟨root, height, width, hroot', hopen⟩, hp1, hl,
+    hidx⟩, rfl, Fs.Sim.refl _, rfl⟩
 
 end
 end LeanVM.Guest.B1.Whir

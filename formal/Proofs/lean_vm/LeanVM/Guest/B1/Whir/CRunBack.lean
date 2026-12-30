@@ -80,14 +80,12 @@ theorem whirLevelsOpen_inv (logN lane : ℕ) :
       (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ)) (w : WhirEnd)
       (R' : List (Digest256 × ℕ × ℕ)) (F F' : Fs), F.Sim ⟨S, []⟩ → (∃ sp, F.Carries sp) →
       R.length = index + 1 →
-      (∀ (i : ℕ) (root : Digest256) (height width row : ℕ),
-        R[i]? = some (root, height, width) → row ≤ width) →
       (∀ l ∈ levels, LvOk logN l) →
       runTc (whirLevelsOpen logN lane index levels s) ⟨F, none, xs, os, R⟩ =
         some (w, ⟨F', none, [], [], R'⟩) →
       LvsRun logN lane index levels s S R xs os w
-  | [], _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h => by simp [whirLevelsOpen, runTc] at h
-  | [level], index, s, S, xs, os, R, w, R', F, F', hF, hc, _, hRow, hok, h => by
+  | [], _, _, _, _, _, _, _, _, _, _, _, _, _, _, h => by simp [whirLevelsOpen, runTc] at h
+  | [level], index, s, S, xs, os, R, w, R', F, F', hF, hc, _, hok, h => by
     rw [whirLevelsOpen_last] at h
     obtain ⟨p, st1, h1, h2⟩ := runTc_bind_some h
     obtain ⟨pairs, xs1, hpl, hxs, rfl, hsim, est⟩ := levelFolds_inv level.fold hF hc h1
@@ -97,12 +95,12 @@ theorem whirLevelsOpen_inv (logN lane : ℕ) :
       exact ⟨sp, tcar_none.mp hsp⟩
     rw [est] at h2
     have hl := hok level (by simp)
-    obtain ⟨W, xs', orest, hxs1, hos, hfo, ea, -, est⟩ := levelLast_inv hsim hc1 (hRow index) hl.hP
+    obtain ⟨W, xs', orest, hxs1, hos, hfo, ea, -, est⟩ := levelLast_inv hsim hc1 hl.hP
       hl.2.2 h2
     simp only [TSt.mk.injEq] at est
     obtain ⟨-, -, rfl, rfl, -⟩ := est
     exact ⟨pairs, W, hpl, by rw [hxs, hxs1, List.append_nil], hos, hfo, ea⟩
-  | level :: next :: rest, index, s, S, xs, os, R, w, R', F, F', hF, hc, hRl, hRow, hok, h => by
+  | level :: next :: rest, index, s, S, xs, os, R, w, R', F, F', hF, hc, hRl, hok, h => by
     rw [whirLevelsOpen_next] at h
     obtain ⟨p, st1, h1, h2⟩ := runTc_bind_some h
     obtain ⟨pairs, xs1, hpl, hxs, rfl, hsim, est⟩ := levelFolds_inv level.fold hF hc h1
@@ -114,7 +112,7 @@ theorem whirLevelsOpen_inv (logN lane : ℕ) :
     have hl := hok level (by simp)
     obtain ⟨s2, st2, h3, h4⟩ := runTc_bind_some h2
     obtain ⟨W, xs', orest, hxs1, hos, hnext, rfl, hsim2, est⟩ := levelNext_inv hsim (by omega)
-      (hRow index) hl.hP hl.2.2 h3
+      hl.hP hl.2.2 h3
     have hc2 : ∃ sp, st2.sponge.Carries sp := by
       obtain ⟨sp, hsp⟩ := runTc_carries h3 (by obtain ⟨sp, h⟩ := hc1; exact ⟨sp, h⟩)
       rw [est] at hsp
@@ -122,16 +120,6 @@ theorem whirLevelsOpen_inv (logN lane : ℕ) :
     rw [est] at h4
     have ih := whirLevelsOpen_inv logN lane (next :: rest) (index + 1) _ _ xs' orest _ w R' _ F'
       hsim2 hc2 (by simp [NextW.roots, hRl])
-      (fun i root height width row hi ↦ by
-        simp only [NextW.roots] at hi
-        by_cases hlt : i < R.length
-        · rw [List.getElem?_append_left hlt] at hi
-          exact hRow i _ _ _ _ hi
-        · rw [List.getElem?_append_right (by omega)] at hi
-          have hmem := List.mem_of_getElem? hi
-          simp only [List.mem_singleton, Prod.mk.injEq] at hmem
-          obtain ⟨-, -, rfl, rfl⟩ := hmem
-          exact le_rfl)
       (fun l hl' ↦ hok l (List.mem_cons_of_mem _ hl')) h4
     exact ⟨pairs, W, xs', orest, hpl, by rw [hxs, hxs1, List.append_assoc], hos, hnext, ih⟩
 
@@ -162,8 +150,7 @@ theorem ladderOk_of {μ r : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 32) (h3 : 1 ≤ r
 /-- **An accepting run, level by level.** -/
 theorem whirOpen_inv {μ r lanes : ℕ} {target : E} {S : KeccakState} {xs : List E}
     {os : List (List Opening)} {root : Digest256} {w : WhirEnd} {s' : Fs}
-    {roots' : List (Digest256 × ℕ × ℕ)} (hlad : LadderOk μ r) (hfin : ladderFinOk μ r = true)
-    (hlanes : lanes ≤ 2 ^ Whir.initialFold)
+    {roots' : List (Digest256 × ℕ × ℕ)} (hlad : LadderOk μ r)
     (h : RunsWith (whirOpen μ r target) ⟨S, []⟩ xs os [(root, stackShape μ r lanes)] w s' roots') :
     ∃ cfg, Whir.ladder μ r = some cfg ∧
       LvsRun μ ((cfg.head?.map (·.fold)).getD 0) 0 cfg ⟨target, [], []⟩ S
@@ -173,33 +160,18 @@ theorem whirOpen_inv {μ r lanes : ℕ} {target : E} {S : KeccakState} {xs : Lis
   replace e : runTc _ _ = _ := (runTc_eq_runT _ _).trans e
   unfold whirOpen at e
   obtain ⟨cfg, hcfg, e⟩ := runTc_liftOption e
-  simp only [ladderFinOk, hcfg, decide_eq_true_eq] at hfin
   refine ⟨cfg, hcfg, whirLevelsOpen_inv μ _ cfg 0 _ _ xs os _ w roots' _ F'' (Fs.Sim.refl _)
-    (carries_state S) rfl (fun i root' height width row hi ↦ ?_) (hlad cfg hcfg) e⟩
-  obtain ⟨rfl, hi⟩ : i = 0 ∧ (root, stackShape μ r lanes) = (root', height, width) := by
-    rcases i with _ | i
-    · exact ⟨rfl, by simpa using hi⟩
-    · simp at hi
-  obtain ⟨level, rest, rfl⟩ : ∃ level rest, cfg = level :: rest := by
-    rcases cfg with _ | ⟨level, rest⟩
-    · simp at hfin
-    · exact ⟨level, rest, rfl⟩
-  simp only [stackShape, hcfg] at hi
-  obtain ⟨-, -, rfl, rfl⟩ := hi
-  simp only [List.head?_cons, Option.map_some, Option.some.injEq] at hfin
-  rw [hfin]
-  exact hlanes
+    (carries_state S) rfl (hlad cfg hcfg) e⟩
 
 /-- **An accepting run, level by level**, at every candidate. -/
 theorem whirOpen_honest {μ r lanes : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 32) (h3 : 1 ≤ r) (h4 : r ≤ 4)
     {target : E} {S : KeccakState} {xs : List E} {os : List (List Opening)} {root : Digest256}
     {w : WhirEnd} {s' : Fs} {roots' : List (Digest256 × ℕ × ℕ)}
-    (hlanes : lanes ≤ 2 ^ Whir.initialFold)
     (hrun : RunsWith (whirOpen μ r target) ⟨S, []⟩ xs os [(root, stackShape μ r lanes)] w s' roots') :
     ∃ cfg, Whir.ladder μ r = some cfg ∧
       LvsRun μ ((cfg.head?.map (·.fold)).getD 0) 0 cfg ⟨target, [], []⟩ S
         [(root, stackShape μ r lanes)] xs os w :=
-  whirOpen_inv (ladderOk_of h1 h2 h3 h4) (ladderFinOk_at h1 h2 h3 h4) hlanes hrun
+  whirOpen_inv (ladderOk_of h1 h2 h3 h4) hrun
 
 /-! ## The levels' records -/
 
@@ -212,7 +184,7 @@ def NextW.osRec (W : NextW) (logN index : ℕ) (level : Whir.Level) (s : WhirSta
   let qs := W.qs F mu d level.queries
   ⟨W.lam F mu d level.queries, s.alphas.length, mu, W.ood F mu, qs,
     (List.range qs.length).map fun k ↦
-      foldRow (specLanes index ((W.phase.map (·.leaf)).getD k [])) alphas⟩
+      foldRow (lanesOf index level.fold ((W.phase.map (·.leaf)).getD k [])) alphas⟩
 
 /-- **A non-final level glues its record's claims.** -/
 theorem NextW.glued_glued (W : NextW) (logN index : ℕ) (level : Whir.Level) (s : WhirState) (F : Fs)

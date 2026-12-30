@@ -129,8 +129,8 @@ theorem grindP (bits : ℕ) : Reads (VerifierProgram.grindProofOfWork bits) 1 fu
   · trivial
   · exact ⟨le_rfl, trivial⟩
 
-theorem commitP (ht w row : ℕ) :
-    Reads (VerifierProgram.readCommitment ht w row) 2 fun _ ↦ True := ⟨le_rfl, trivial⟩
+theorem commitP (ht w : ℕ) :
+    Reads (VerifierProgram.readCommitment ht w) 2 fun _ ↦ True := ⟨le_rfl, trivial⟩
 
 theorem queryP (i : ℕ) (ps : List ℕ) : Reads (VerifierProgram.queryOpenings i ps) 0 fun _ ↦ True :=
   ⟨le_rfl, fun _ ↦ trivial⟩
@@ -185,14 +185,14 @@ theorem run_reads (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakSta
   | commit ht w k ih =>
     intro n Q hp s r h
     obtain ⟨root, rest, -, -, h⟩ :=
-      (Compile.runWithHash_commit_eq_some_iff H F ht w row k s r).mp h
+      (Compile.runWithHash_commit_eq_some_iff H F ht w k s r).mp h
     have := ih hp.2 h
     have hn := hp.1
     simp only [List.length_append, List.length_cons, List.length_nil] at this
     omega
   | query i ps k ih =>
     intro n Q hp s r h
-    obtain ⟨_, _, _, _, ops, rest, -, -, h'⟩ :=
+    obtain ⟨_, _, _, ops, rest, -, -, h'⟩ :=
       (Compile.runWithHash_query_eq_some_iff H F i ps k s r).mp h
     have := ih _ (hp.2 _) h'
     exact this
@@ -630,7 +630,7 @@ theorem reads_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
     obtain ⟨alphas, claim⟩ := r
     simp only [List.length_replicate] at hr
     have hm : logN - (s.alphas.length + level.fold) = μ - level.fold := by omega
-    refine Reads.seq (Reads.commitP _ _ _) (fun _ _ ↦
+    refine Reads.seq (Reads.commitP _ _) (fun _ _ ↦
       Reads.seq (Reads.sampleN _) (fun _ _ ↦
       Reads.seq Reads.readE (fun _ _ ↦
       Reads.seq (Reads.grindP _) (fun _ _ ↦
@@ -659,7 +659,7 @@ theorem reads_verifyWhir (logN logInvRate : ℕ) (target : E) (evaluateBasis : L
 theorem reads_commitStack (logN logInvRate lanes : ℕ) :
     Reads (commitStack logN logInvRate lanes) 2 fun _ ↦ True := by
   rw [commitStack_eq]
-  exact Reads.seq (Reads.liftOption _ 0) (fun _ _ ↦ Reads.commitP _ _ _) (Nat.zero_le _)
+  exact Reads.seq (Reads.liftOption _ 0) (fun _ _ ↦ Reads.commitP _ _) (Nat.zero_le _)
 
 /-- **The stacked opening**: the batching challenge and WHIR. -/
 theorem reads_verifyStackedOpening (stackLog logInvRate : ℕ) (claims : List StackClaim)

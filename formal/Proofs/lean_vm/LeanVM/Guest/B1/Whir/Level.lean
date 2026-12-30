@@ -43,7 +43,8 @@ the `α`s stored in `fold_challenges`, the commitments so far and the level's ro
 the level's `α`s at `fold_challenges·g^foldsOff`: the witness's openings (`osLevelW`), one a
 sampled query, are at the positions, pass `openOneWithHash` against the level's root and agree
 where they meet; query `s`'s fold cell holds its row's fold at the `α`s; at level 0 every row
-leads with the zeros `zeros` names; at the final level `final_folds` is called; `λ^n` returned.
+holds the `2^folds - z` lanes the commitment holds, `zeros = g^z`, deeper the whole row; at the
+final level `final_folds` is called; `λ^n` returned.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -168,13 +169,13 @@ theorem sumE_zipWith_powers {α : Type} [Inhabited α] (f : α → E) (lam : E) 
       add_comm]
 
 /-- **The Spec's batch** as `Σ_k λ^k foldRow(row_k, α)`. -/
-theorem levelBatched_eq (index : ℕ) (alphas : List E) (words : List (List K)) (lam : E) (n : ℕ)
+theorem levelBatched_eq (index fold : ℕ) (alphas : List E) (words : List (List K)) (lam : E) (n : ℕ)
     (hl : words.length = n) :
-    levelBatched index alphas words lam n =
-      ∑ k ∈ Finset.range n, lam ^ k * foldRow (specLanes index (words.getD k [])) alphas := by
+    levelBatched index fold alphas words lam n =
+      ∑ k ∈ Finset.range n, lam ^ k * foldRow (lanesOf index fold (words.getD k [])) alphas := by
   subst hl
   unfold levelBatched powers
-  rw [sumE_zipWith_powers (fun row ↦ foldRow (specLanes index row) alphas) lam words 1]
+  rw [sumE_zipWith_powers (fun row ↦ foldRow (lanesOf index fold row) alphas) lam words 1]
   exact Finset.sum_congr rfl fun k _ ↦ by rw [one_mul]; rfl
 
 /-! ## A level's start -/
@@ -183,7 +184,8 @@ theorem levelBatched_eq (index : ℕ) (alphas : List E) (words : List (List K)) 
 def lvWidth (lvl : ℕ) (lv : OsLv) : ℕ := rowLen (if lvl = 0 then 1 else 0) lv.folds
 
 /-- **A level's start**: the guest's state against the Spec's, the level's commitment carrying
-`row` words a leaf: level 0's leaves lead with the zeros `zeros` names, the others are whole. -/
+`row` words a leaf: at level 0 the lanes the commitment holds, `zeros` naming the count of the
+others, deeper the whole row. -/
 structure LvIn (rd : Reader) (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) (st : OsSt) (ws : WhirState)
     (recs : List OsRec) (R : List (Digest256 × ℕ × ℕ)) (root : Digest256) (row : ℕ) : Prop where
   co : st.co ≤ 4
@@ -193,7 +195,7 @@ structure LvIn (rd : Reader) (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) (st 
   glen : ws.alphas.length = lv.foldsOff
   fch : ∀ j (h : j < ws.alphas.length), LoadHolds rd (σ (.n (osFch c))) j ws.alphas[j]
   rlen : R.length = lvl + 1
-  R : R[lvl]? = some (root, lv.depth, lvWidth lvl lv, row)
+  R : R[lvl]? = some (root, lv.depth, row)
   rowLe : row ≤ lvWidth lvl lv
   zeros : lvl = 0 → lvWidth lvl lv - row < l0Zeros ∧
     σ (.n (osZeros c)) = gen ^ (lvWidth lvl lv - row)
@@ -204,14 +206,15 @@ structure LvIn (rd : Reader) (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) (st 
   recF : ∀ r ∈ recs, r.F ≤ ws.alphas.length
   rtl : st.rts.length = lvl
 
-/-- **The level's openings lead with its commitment's zeros**: at level 0 the `z` zeros `zeros`
-names are the lanes the commitment leaves out, and a deeper level's leaves are whole. -/
+/-- **The level's openings have its commitment's width**: at level 0 the `2^folds - z` lanes the
+commitment holds, `zeros = g^z`, and a deeper level's leaves are whole. -/
 theorem LvIn.leaves {lvl row : ℕ} {lv : OsLv} {st : OsSt} {ws : WhirState} {recs : List OsRec}
     {R : List (Digest256 × ℕ × ℕ)} {root : Digest256}
     (hin : LvIn rd σ c lvl lv st ws recs R root row) {os : List Opening}
     (hz : lvBase lvl = 1 → ∀ o ∈ os, ∃ z < l0Zeros, σ (.n (osZeros c)) = gen ^ z ∧
-      o.leaf.take z = List.replicate z 0) :
-    ∀ o ∈ os, o.leaf.take (lvWidth lvl lv - row) = List.replicate (lvWidth lvl lv - row) 0 := by
+      o.leaf.length = 2 ^ lv.folds - z)
+    (hw : lvBase lvl ≠ 1 → ∀ o ∈ os, o.leaf.length = lvWidth lvl lv) :
+    ∀ o ∈ os, o.leaf.length = row := by
   intro o ho
   by_cases h0 : lvl = 0
   · obtain ⟨hlt, hzv⟩ := hin.zeros h0
@@ -219,9 +222,10 @@ theorem LvIn.leaves {lvl row : ℕ} {lv : OsLv} {st : OsSt} {ws : WhirState} {re
     have hl : l0Zeros < 2 ^ 64 - 1 := by decide
     obtain rfl : z = lvWidth lvl lv - row :=
       gen_pow_inj (lt_trans hz1 hl) (lt_trans hlt hl) (hz2.symm.trans hzv)
-    exact hz3
-  · rw [hin.whole h0, Nat.sub_self]
-    rfl
+    have hrl := hin.rowLe
+    simp only [lvWidth, h0, ↓reduceIte, rowLen] at hz3 hrl
+    omega
+  · rw [hw (by simp [lvBase, h0]) o ho, hin.whole h0]
 
 /-- A level's `level_rate` values `e` (`osRates`): its row's `g^posOff`, `g^squeezes`,
 `g^(n / resBatch)`, `g^(n % resBatch)`. -/
@@ -309,10 +313,6 @@ structure MidCalls (rd : Reader) (C : CallRel) (σ : Val) (c : OsCfg) (lvl : ℕ
   iz : ∀ a r, C fn_idx% «is_zero» a r → MeaningIsZero a r
   pr : ∀ a r, C fn_idx% «plain_round» a r → MeaningPlainRound rd a r
 
-theorem lanesOf_base (lvl : ℕ) : lanesOf (if lvl = 0 then 1 else 0) = specLanes lvl := by
-  funext row
-  by_cases h : lvl = 0 <;> simp [lanesOf, specLanes, h]
-
 theorem oqEntry_shape {name loop first : FnId} {sh : OqShape}
     (h : oqEntry name = some (name, loop, first, sh)) :
     oqShapeOf name = sh ∧ oqLoopOf name = loop ∧ oqFirstOf name = first := by
@@ -368,9 +368,9 @@ theorem lq_unfold_named {V : FrameMap} (hU : UnfoldsV rd C V) {name : FnId}
 /-- **A level's queries, opened.** The dispatch into `level_queries` on `osQArgs`, over the split
 tables, the positions `qs` the decodes wrote in the queries' cells and the level's `α`s at
 `fold_challenges·g^foldsOff`, its root in `level_roots`: the witness's openings (`osLevelW`), one
-a sampled query, are at `qs`, pass `openOneWithHash` against the root and agree where they meet;
-query `s`'s fold cell holds its row's fold at the `α`s; at level 0 every row leads with the zeros
-`zeros` names; at the final level `final_folds` is called on the queries and the polynomial;
+a sampled query, are at `qs`, pass `openOneWithHash` against the root at their width and agree
+where they meet; query `s`'s fold cell holds its row's fold at the `α`s; at level 0 every row holds
+`2^folds - z` lanes, `zeros = g^z`, deeper the whole row; at the final level `final_folds` is called on the queries and the polynomial;
 `λ^n` is `λ`'s power. -/
 theorem osLvQueries_sound {V : FrameMap} (hU : UnfoldsV rd C V) {c : OsCfg} {lvl : ℕ} {lv : OsLv}
     {st : OsSt} (hr : LvRate σ c lvl lv)
@@ -397,13 +397,14 @@ theorem osLvQueries_sound {V : FrameMap} (hU : UnfoldsV rd C V) {c : OsCfg} {lvl
     let os := osLevelW rd V c lvl lv A ((osQCallOf c lvl lv st).2.map σ)
     (osQCallOf c lvl lv st).1.map σ = A ∧
       os.map (·.leafIndex) = qs ∧
-      (∀ o ∈ os, Id.run (Compile.openOneWithHash (m := Id) keccak256 root lv.depth (lvWidth lvl lv)
+      (∀ o ∈ os, Id.run (Compile.openOneWithHash (m := Id) keccak256 root lv.depth o.leaf.length
         o.leafIndex o) = true) ∧
       PhaseAgrees keccak256 os ∧
       (∀ s < lv.queries, LoadHolds rd (σ (.n (osQpos c)) * gen ^ lv.posOff) (qFold + s)
-        (foldRow (specLanes lvl ((os.map (·.leaf)).getD s [])) alphas)) ∧
+        (foldRow (lanesOf lvl lv.folds ((os.map (·.leaf)).getD s [])) alphas)) ∧
       (lvBase lvl = 1 → ∀ o ∈ os, ∃ z < l0Zeros, σ (.n (osZeros c)) = gen ^ z ∧
-        o.leaf.take z = List.replicate z 0) ∧
+        o.leaf.length = 2 ^ lv.folds - z) ∧
+      (lvBase lvl ≠ 1 → ∀ o ∈ os, o.leaf.length = lvWidth lvl lv) ∧
       (lvl = c.yrLevel → C (finalFoldsName lv.logCols)
         [σ (.n (osQpos c)) * gen ^ lv.posOff, A.getD 2 0, gen ^ lv.queries] []) ∧
       σ (.n (osQueries c lvl lv st).2.lamPow) = A.getD 0 0 ^ lv.queries ∧
@@ -471,7 +472,7 @@ theorem osLvQueries_sound {V : FrameMap} (hU : UnfoldsV rd C V) {c : OsCfg} {lvl
   have hW : osOpenedW rd V lvl lv Vq = ws := by
     unfold osOpenedW
     simp only [← hA', hshape, hloop, hfirst, ← hN, ← hO, hws]
-  obtain ⟨hidx, hop, hag, hfold, hz⟩ :=
+  obtain ⟨hidx, hop, hag, hfold, hw, hz⟩ :=
     queries_open hm2 hcl hfl hcapM hroot hcd2 (by omega) (by rw [hbase]; exact hb1)
       (lt_of_le_of_lt hq11 (by decide)) hlen qs hqs hq64
       (fun s hs ↦ (hpos s hs).1) (by rw [hal, hsf]) (by rw [hbase]; exact heqw)
@@ -483,16 +484,19 @@ theorem osLvQueries_sound {V : FrameMap} (hU : UnfoldsV rd C V) {c : OsCfg} {lvl
     simp only [← hVq, hW, hpdd, ← hcapv]
     rfl
   rw [hLW]
-  refine ⟨ha, hidx, fun o ho ↦ ?_, hag, fun s hs ↦ ?_, fun hb ↦ ?_, fun hfin ↦ ?_, ?_, hm', hst'⟩
+  refine ⟨ha, hidx, fun o ho ↦ ?_, hag, fun s hs ↦ ?_, fun hb ↦ ?_, fun hb o ho ↦ ?_, fun hfin ↦ ?_, ?_,
+    hm', hst'⟩
   · have := (hop o ho).2
-    rw [hbase, hsf, hpdd] at this
+    rw [hpdd] at this
     exact this
   · have := hfold s hs
-    rw [hbase, lanesOf_base] at this
+    rw [hbase, hsf, lanesOf_baseIndex] at this
     exact this
   · have := hz (by rw [hbase]; exact hb)
-    rw [hA4] at this
+    rw [hA4, hsf] at this
     exact this
+  · rw [hw (by rw [hbase]; exact hb) o ho, hbase, hsf]
+    rfl
   · have h := hff (ite_eq_left hfin)
     rw [ite_eq_left hfin] at h
     exact h

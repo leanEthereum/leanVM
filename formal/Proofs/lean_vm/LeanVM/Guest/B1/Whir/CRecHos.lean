@@ -43,7 +43,7 @@ def NoQueryA {α : Type} : VerifierProgram α → Prop
   | .read k => ∀ x, NoQueryA (k x)
   | .sample k => ∀ c, NoQueryA (k c)
   | .grind _ k => NoQueryA k
-  | .commit _ _ _ k => NoQueryA k
+  | .commit _ _ k => NoQueryA k
   | .query _ _ _ => False
 
 theorem NoQueryA.bind {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β}
@@ -54,7 +54,7 @@ theorem NoQueryA.bind {α β : Type} {p : VerifierProgram α} {f : α → Verifi
   | read k ih => exact fun x ↦ ih x (hp x)
   | sample k ih => exact fun c ↦ ih c (hp c)
   | grind b k ih => exact ih hp
-  | commit _ _ _ _ ih => exact ih hp
+  | commit _ _ _ ih => exact ih hp
   | query _ _ _ _ => exact hp.elim
 
 /-- **No `query` on any path.** Irreducible, as `NoCommit`. -/
@@ -76,7 +76,7 @@ theorem noQueryA_of_nc {α : Type} {p : VerifierProgram α} (h : NoCommit p) : N
   | read k ih => exact fun x ↦ ih x (h' x)
   | sample k ih => exact fun c ↦ ih c (h' c)
   | grind b k ih => exact ih h'
-  | commit _ _ _ _ _ => exact h'.elim
+  | commit _ _ _ _ => exact h'.elim
   | query _ _ _ _ => exact h'.elim
 
 theorem noQuery_of_nc {α : Type} {p : VerifierProgram α} (h : NoCommit p) : NoQuery p :=
@@ -105,7 +105,7 @@ theorem queryStepsOf_nil_of_nq {α : Type} : ∀ (p : VerifierProgram α), NoQue
       split
       · exact queryStepsOf_nil_of_nq k hp _
       · rfl
-  | .commit _ _ _ k, hp, ⟨⟨S0, P0, g⟩, stream, os, R⟩ => by
+  | .commit _ _ k, hp, ⟨⟨S0, P0, g⟩, stream, os, R⟩ => by
     match stream, g with
     | [], _ => rfl
     | [_], _ => rfl
@@ -323,11 +323,10 @@ theorem child_merkle_sameStreams {bytecode : List K} {iv : Digest256} {c : Node.
         Whir.lvSteps S.layout.stackLog 0 Ls) :
     SameStreams ((List.range (Whir.osCfgR (S.layout.stackLog - Whir.minOpenLog) (S.rate - 1)).levels.length).flatMap
         (Whir.lvPops Ls S.layout.stackLog S.rate S.layout.stackLanes))
-      (Hints.merkleHints (2 ^ Whir.initialFold - S.layout.stackLanes)
-        (Coverage.childOpenings bytecode iv c)) := by
+      ((Coverage.childOpenings bytecode iv c).flatMap Hints.levelHints) := by
   obtain ⟨-, t, -, -, -, hrun, -, hto, -⟩ := child_accepts hvd
   subst ht
-  rw [Whir.childMerkleHints_eq _ hrun hto, hS, hst]
+  rw [Whir.childMerkleHints_eq hrun hto, hS, hst]
   exact hR.steps_sameStreams
 
 end

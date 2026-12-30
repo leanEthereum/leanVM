@@ -119,7 +119,7 @@ theorem open_generic {V : FrameMap}
     (hU : UnfoldsV rd C V)
     {c : OsCfg} {μ r lanes : ℕ} {cfg : List Whir.Level} (hdc : Whir.ladder μ r = some cfg)
     (hmu : c.nFolds + c.yrLog = μ)
-    (hshape : stackShape μ r = ((c.levels.headD default).depth, lvWidth 0 (c.levels.headD default)))
+    (hshape : stackShape μ r 1 = ((c.levels.headD default).depth, 1))
     (hoff0 : (c.levels.headD default).foldsOff = 0)
     (hlane : (cfg.head?.map (·.fold)).getD 0 = (c.levels.headD default).folds)
     (hw0 : lvWidth 0 (c.levels.headD default) = lanes0)
@@ -168,7 +168,7 @@ theorem open_generic {V : FrameMap}
       fun r hr ↦ absurd hr (by simp), rfl⟩
     · simp [recsDeficit, p5]
     · simp [hoff0]
-    · simp [stackShape, hshape]
+    · simp [stackShape_of_one hshape]
     · rw [p6] at hr0; rw [← hroot]; exact hr0
     · rw [p7] at hr1; rw [← hroot]; exact hr1
   rw [hlv] at hL hT hLOk

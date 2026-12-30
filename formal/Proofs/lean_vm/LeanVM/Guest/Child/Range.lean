@@ -177,7 +177,7 @@ theorem inRange_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E)
       dsimp only
       simp only [levelHeight]
       have hc : InRange (VerifierProgram.readCommitment (logN - (s.alphas ++ alphas).length -
-          next.fold + next.logInvRate) (3 * 2 ^ next.fold) (3 * 2 ^ next.fold)) hs
+          next.fold + next.logInvRate) (3 * 2 ^ next.fold)) hs
           (fun _ hs' ↦ hs' = hs ++ [logN - (s.alphas ++ alphas).length - next.fold +
             next.logInvRate]) :=
         rfl
@@ -212,13 +212,13 @@ theorem inRange_commitStack (μ r lanes : ℕ) (hs : List ℕ) :
     InRange (commitStack μ r lanes) hs fun _ hs' ↦ ∃ level rest,
       Whir.ladder μ r = some (level :: rest) ∧ hs' = hs ++ [μ - level.fold + level.logInvRate] := by
   rw [commitStack_eq]
-  refine InRange.nc_bind (noCommit_liftOption _) fun shape hc ↦ ?_
-  have hs' : commitShapeOf μ r = some shape := by
+  refine InRange.nc_bind (noCommit_liftOption _) fun height hc ↦ ?_
+  have hs' : commitHeightOf μ r = some height := by
     unfold Verifier.liftOption at hc
     split at hc
     · cases hc
     · next a ha => rw [VerifierProgram.returns_ret hc]; exact ha
-  obtain ⟨level, rest, hl, rfl⟩ := commitShapeOf_spec hs'
+  obtain ⟨level, rest, hl, rfl⟩ := commitHeightOf_spec hs'
   exact ⟨level, rest, hl, rfl⟩
 
 /-- The stacked opening opens in range, the stack committed at the ladder's first level. -/

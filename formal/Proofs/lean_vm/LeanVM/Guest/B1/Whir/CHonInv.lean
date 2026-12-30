@@ -53,8 +53,10 @@ structure HonRun (μ r lanes : ℕ) (target : E) (S : KeccakState) (root : Diges
   cand : CandOk (μ - minOpenLog) (r - 1) μ r cfg
   run : LvsAtRun μ ((cfg.head?.map (·.fold)).getD 0) 0 cfg ⟨target, [], []⟩ S
     [(root, stackShape μ r lanes)] xs os w Ls
-  agree : ∀ i < Ls.length, ∀ root height width row, (Ls.getD i default).R[i]? = some (root, height, width) →
+  agree : ∀ i < Ls.length, ∀ root height width, (Ls.getD i default).R[i]? = some (root, height, width) →
     Guest.Limits.OpeningsAgree height (((Ls.getD i default).qs μ).zip (Ls.getD i default).phase)
+  /-- The stack's lanes fit a level-0 row. -/
+  lanes_le : lanes ≤ 2 ^ Whir.initialFold
 
 end
 end LeanVM.Guest.B1.Whir

@@ -73,8 +73,8 @@ theorem RunsWith.of_eq {α : Type} {p : VerifierProgram α} {s s' t t' : Fs} {xs
 /-- **A commitment** reads the root's two halves, words of zero top limb, absorbs them, and appends
 the root they encode with its shape. -/
 theorem runsWith_commitP (s : Fs) (x0 x1 : E) (h0 : x0.limb 2 = 0) (h1 : x1.limb 2 = 0)
-    (height width row : ℕ) (roots : List (Digest256 × ℕ × ℕ)) :
-    RunsWith (VerifierProgram.readCommitment height width row) s [x0, x1] [] roots ()
+    (height width : ℕ) (roots : List (Digest256 × ℕ × ℕ)) :
+    RunsWith (VerifierProgram.readCommitment height width) s [x0, x1] [] roots ()
       ((s.absorb x0 dsObserve).absorb x1 dsObserve)
       (roots ++ [(digestFromHalves (x0, x1), height, width)]) := by
   intro sp hs rest orest
@@ -88,21 +88,18 @@ theorem runsWith_commitP (s : Fs) (x0 x1 : E) (h0 : x0.limb 2 = 0) (h1 : x1.limb
     and_self, ↓reduceIte]
   rfl
 
-/-- **A query** consumes one phase: one opening per position, at the position, each leading with
-the commitment's zeros and passing `openOneWithHash` against commitment `i`'s root; it returns
-their leaves. -/
+/-- **A query** consumes one phase: one opening per position, at the position, each passing
+`openOneWithHash` against commitment `i`'s root; it returns their leaves. -/
 theorem runsWith_queryP (s : Fs) (roots : List (Digest256 × ℕ × ℕ)) {i : ℕ} {root : Digest256}
-    {height width : ℕ} (hi : roots[i]? = some (root, height, width)) (hrow : row ≤ width)
+    {height width : ℕ} (hi : roots[i]? = some (root, height, width))
     (ps : List ℕ) (os : List Opening) (hl : os.length = ps.length)
-    (hz : ∀ o ∈ os, o.leaf.take (width - row) = List.replicate (width - row) 0)
     (hok : ∀ k (hk : k < ps.length) (ho : k < os.length),
       Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width ps[k] os[k]) = true)
     (hidx : os.map Opening.leafIndex = ps) :
     RunsWith (VerifierProgram.queryOpenings i ps) s [] [os] roots (os.map (·.leaf)) s roots := by
   intro sp hs rest orest
   refine ⟨sp, hs, ?_⟩
-  have := openPhase_eq_leaves keccak256 (row := row) hl hz
-    (by rwa [Nat.sub_add_cancel hrow]) hidx
+  have := openPhase_eq_leaves keccak256 hl hok hidx
   simp only [Id.run] at this
   simp only [runId, VerifierProgram.queryOpenings, runTyped, hi, List.nil_append,
       List.cons_append, bind, this]

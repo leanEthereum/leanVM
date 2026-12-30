@@ -349,33 +349,25 @@ def childProofNames : List String :=
 /-- The children's streams. -/
 def childNames : List String := childStmtNames ++ childProofNames
 
-theorem levelHintsAt_names (zeros depth count : ℕ) (phase : List Opening) :
-    ∀ p ∈ Hints.levelHintsAt zeros depth count phase, p.1 ∈ childProofNames := by
+theorem levelHintsAt_names (depth count : ℕ) (phase : List Opening) :
+    ∀ p ∈ Hints.levelHintsAt depth count phase, p.1 ∈ childProofNames := by
   intro p hp
   simp only [Hints.levelHintsAt, Hints.queryPushes, Hints.capPushes, List.mem_append, List.mem_flatMap,
     List.mem_cons, List.mem_map, List.not_mem_nil, or_false] at hp
   rcases hp with ⟨_, _, (rfl | rfl) | ⟨_, _, rfl⟩⟩ | rfl | rfl <;> simp [childProofNames]
-
-theorem merkleHints_names : ∀ (zeros : ℕ) (phases : List (List Opening)),
-    ∀ p ∈ Hints.merkleHints zeros phases, p.1 ∈ childProofNames
-  | zeros, ph :: phs, p, hp => by
-    rw [Hints.merkleHints] at hp
-    rcases List.mem_append.mp hp with hp | hp
-    · exact levelHintsAt_names zeros _ _ ph p hp
-    · exact merkleHints_names 0 phs p hp
-  | _, [], p, hp => by simp [Hints.merkleHints] at hp
 
 theorem childHints_names (bytecode : List K) (iv : Digest256) (c : Child) :
     ∀ p ∈ Hints.childHints bytecode iv c, p.1 ∈ childProofNames := by
   intro p hp
   unfold Hints.childHints at hp
   split at hp
-  · next layout _ read _ _ =>
+  · next _ _ _ _ _ =>
     dsimp only at hp
     rcases List.mem_append.mp hp with hp | hp
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl | rfl <;> simp [childProofNames]
-    · exact merkleHints_names _ read.openings p hp
+    · obtain ⟨ph, -, hp⟩ := List.mem_flatMap.mp hp
+      exact levelHintsAt_names _ _ ph p hp
   · simp at hp
 
 theorem childSlotPushes_names (offsets : List ℕ) :

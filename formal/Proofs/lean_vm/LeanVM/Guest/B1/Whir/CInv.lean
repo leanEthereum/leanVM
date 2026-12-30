@@ -281,8 +281,8 @@ theorem runTc_grind {b : ℕ} {k : VerifierProgram α} {st : TSt} {r : α × TSt
   split_ifs at h with hp
   exact ⟨n, xs, rfl, rfl, hp, h⟩
 
-theorem runTc_commit {hh ww rr : ℕ} {k : VerifierProgram α} {st : TSt} {r : α × TSt}
-    (h : runTc (.commit hh ww rr k) st = some r) :
+theorem runTc_commit {hh ww : ℕ} {k : VerifierProgram α} {st : TSt} {r : α × TSt}
+    (h : runTc (.commit hh ww k) st = some r) :
     ∃ x0 x1 xs, st.stream = x0 :: x1 :: xs ∧ st.ground = none ∧ (x0.limb 2 = 0 ∧ x1.limb 2 = 0) ∧
       runTc k ⟨(st.sponge.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, st.openings,
         st.roots ++ [(digestFromHalves (x0, x1), hh, ww)]⟩ = some r := by
@@ -294,7 +294,7 @@ theorem runTc_commit {hh ww rr : ℕ} {k : VerifierProgram α} {st : TSt} {r : �
 
 theorem runTc_query {i : ℕ} {ps : List ℕ} {k : List (List K) → VerifierProgram α} {st : TSt}
     {r : α × TSt} (h : runTc (.query i ps k) st = some r) :
-    ∃ root height width row phase rest rows, st.roots[i]? = some (root, height, width) ∧
+    ∃ root height width phase rest rows, st.roots[i]? = some (root, height, width) ∧
       st.openings = phase :: rest ∧
       Id.run (openPhaseWithHash (m := Id) keccak256 root height width ps phase) = some rows ∧
       runTc (k rows) ⟨st.sponge, st.ground, st.stream, rest, st.roots⟩ = some r := by
@@ -312,7 +312,7 @@ theorem runTc_query {i : ℕ} {ps : List ℕ} {k : List (List K) → VerifierPro
       | none => simp [hop] at h
       | some rows =>
         simp only [hop] at h
-        exact ⟨root, height, width, row, phase, rest, rows, rfl, rfl, hop, h⟩
+        exact ⟨root, height, width, phase, rest, rows, rfl, rfl, hop, h⟩
 
 theorem runTc_require {c : Prop} [Decidable c] {f : Unit → VerifierProgram α} {st : TSt}
     {r : α × TSt} (h : runTc ((VerifierProgram.require c).bind f) st = some r) :

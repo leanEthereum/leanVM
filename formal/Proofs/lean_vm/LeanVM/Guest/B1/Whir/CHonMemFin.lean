@@ -45,7 +45,7 @@ theorem LvAt.osRec_folds_length (L : LvAt) (logN : ℕ) :
 /-- A record's query `k`'s row's fold. -/
 theorem LvAt.osRec_fold (L : LvAt) (logN : ℕ) {k : ℕ} (hk : k < (L.osRec logN).qs.length) :
     (L.osRec logN).folds.getD k 0 =
-      foldRow (specLanes L.ix ((L.phase.map (·.leaf)).getD k [])) L.alphas := by
+      foldRow (lanesOf L.ix L.level.fold ((L.phase.map (·.leaf)).getD k [])) L.alphas := by
   rcases hd : L.d with ⟨rw, W⟩ | ⟨rw, W⟩
   · have hq : (L.osRec logN).qs = L.qs logN := by
       unfold LvAt.osRec LvAt.qs
@@ -53,7 +53,7 @@ theorem LvAt.osRec_fold (L : LvAt) (logN : ℕ) {k : ℕ} (hk : k < (L.osRec log
       rfl
     rw [hq] at hk
     have hf : (L.osRec logN).folds = (List.range (L.qs logN).length).map fun k ↦
-        foldRow (specLanes L.ix ((L.phase.map (·.leaf)).getD k [])) L.alphas := by
+        foldRow (lanesOf L.ix L.level.fold ((L.phase.map (·.leaf)).getD k [])) L.alphas := by
       unfold LvAt.osRec LvAt.qs LvAt.phase
       rw [hd]
       rfl
@@ -98,6 +98,7 @@ theorem recStored_of (hS : HonStatic h.c) (hm : OsMemA rd h.c b h.own) {σ : Val
     (h6 : σ (.n (osBetas h.c)) = osPtrA h.c b 3) (h7 : σ (.n (osMus h.c)) = osPtrA h.c b 4)
     (h11 : σ (.n (osQpos h.c)) = osPtrA h.c b 8)
     {i : ℕ} (hi : i < h.c.yrLevel) (hix : (h.L i).ix = i)
+    (hfold : (h.L i).level.fold = ((h.c.levels.getD i default)).folds)
     (hF : ((h.L i).osRec h.logN).F = ((h.c.levels.getD i default)).foldsOff + ((h.c.levels.getD i default)).folds)
     (hmu : ((h.L i).osRec h.logN).mu = ((h.c.levels.getD i default)).logCols)
     (hql : ((h.L i).osRec h.logN).qs.length = ((h.c.levels.getD i default)).queries)
@@ -131,7 +132,7 @@ theorem recStored_of (hS : HonStatic h.c) (hm : OsMemA rd h.c b h.own) {σ : Val
     have := qFold_eq
     have a := h.load_q hS hm (e := qFold + (h.c.levels.getD i default).posOff + k) (by omega) (by omega)
     rw [h.qry_fold hS (by omega) (by omega)] at a
-    rw [h11, LvAt.osRec_fold _ _ (by rw [hql]; exact hk), hix, ← lanesOf_base]
+    rw [h11, LvAt.osRec_fold _ _ (by rw [hql]; exact hk), hix, hfold, ← lanesOf_baseIndex]
     exact a
 
 /-! ## The finish's buffers -/

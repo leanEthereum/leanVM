@@ -89,8 +89,8 @@ theorem RunsW.toWith {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List
 /-- **A non-final level after its folds runs** (`levelNext`): the words `x0, x1` (the next root's
 halves), the OOD value `y0` and the query nonce `nn`; the OOD point the root's squeezes
 (`oodPt`); the query grind passing; the positions sampled from its challenge and `λ` the next
-squeeze; one phase of openings at the positions, each leading with the commitment's zeros and
-passing `openOneWithHash` against commitment `index`'s root. It returns the glued state. -/
+squeeze; one phase of openings at the positions, each passing `openOneWithHash` against commitment
+`index`'s root. It returns the glued state. -/
 theorem levelNext_run (logN index : ℕ) (level next : Whir.Level) (s : WhirState) (alphas : List E)
     (F : Fs) (R : List (Digest256 × ℕ × ℕ)) {root : Digest256}
     {height width : ℕ} (hi : R[index]? = some (root, height, width)) (x0 x1 y0 nn : E)
@@ -103,25 +103,24 @@ theorem levelNext_run (logN index : ℕ) (level next : Whir.Level) (s : WhirStat
         (oodQ F x0 x1 (logN - s.alphas.length) y0 nn)) level.queries)
     (F3 : Fs) (hF3 : F3 = ((⟨oodQ F x0 x1 (logN - s.alphas.length) y0 nn, []⟩ : Fs).squeezeN
         (sqCount (192 / (logN - s.alphas.length + level.logInvRate)) level.queries - 1)).2)
-    (os : List Opening) (hl : os.length = qs.length) (hrow : row ≤ width)
-    (hz : ∀ o ∈ os, o.leaf.take (width - row) = List.replicate (width - row) 0)
+    (os : List Opening) (hl : os.length = qs.length)
     (hopen : ∀ k (hk : k < qs.length) (ho : k < os.length),
       Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width qs[k] os[k]) = true)
     (hidx : os.map Opening.leafIndex = qs) :
     RunsWith (levelNext logN index level next s alphas) F [x0, x1, y0, nn] [os] R
       (glueLevel s F3.squeeze.1 (logN - s.alphas.length) (oodPt F x0 x1 (logN - s.alphas.length)).1
         y0 qs (powers F3.squeeze.1 qs.length)
-        (levelBatched index alphas (os.map (·.leaf)) F3.squeeze.1 qs.length))
+        (levelBatched index level.fold alphas (os.map (·.leaf)) F3.squeeze.1 qs.length))
       F3.squeeze.2
       (R ++ [(digestFromHalves (x0, x1),
-        (levelHeight (logN - s.alphas.length) next, 3 * 2 ^ next.fold, 3 * 2 ^ next.fold))]) := by
+        (levelHeight (logN - s.alphas.length) next, 3 * 2 ^ next.fold))]) := by
   set mu := logN - s.alphas.length with hmud
   set R' := R ++ [(digestFromHalves (x0, x1),
-    (levelHeight mu next, 3 * 2 ^ next.fold, 3 * 2 ^ next.fold))] with hR'
+    (levelHeight mu next, 3 * 2 ^ next.fold))] with hR'
   have hi' : R'[index]? = some (root, height, width) := by
     rw [hR', List.getElem?_append_left (List.getElem?_eq_some_iff.mp hi).1]; exact hi
   have h1 := RunsWith.toW (runsWith_commitP F x0 x1 hx0 hx1 (levelHeight mu next) (3 * 2 ^ next.fold)
-    (3 * 2 ^ next.fold) R)
+    R)
   have h2 := RunsTo.toW (runsTo_sampleN mu (F.absorbAll [x0, x1] dsObserve)) R'
   set G := (oodPt F x0 x1 mu).2 with hG
   have h3 := RunsTo.toW (runsTo_readE G y0) R'
@@ -136,10 +135,10 @@ theorem levelNext_run (logN index : ℕ) (level next : Whir.Level) (s : WhirStat
     exact RunsFromG.toW (sampleQueries_runG (mu + level.logInvRate) level.queries hP hQ
       S (challengeOf S)) R'
   have h6 := RunsTo.toW (runsTo_sampleE F3) R'
-  have h7 := RunsWith.toW (runsWith_queryP F3.squeeze.2 R' hi' hrow qs os hl hz hopen hidx)
+  have h7 := RunsWith.toW (runsWith_queryP F3.squeeze.2 R' hi' qs os hl hopen hidx)
   have h8 := RunsWith.toW (runsWith_ret (glueLevel s F3.squeeze.1 mu (oodPt F x0 x1 mu).1 y0 qs
     (powers F3.squeeze.1 qs.length)
-    (levelBatched index alphas (os.map (·.leaf)) F3.squeeze.1 qs.length)) F3.squeeze.2 R')
+    (levelBatched index level.fold alphas (os.map (·.leaf)) F3.squeeze.1 qs.length)) F3.squeeze.2 R')
   refine RunsW.toWith (RunsW.of_eq (h1.bind (h2.bind (h3.bind (h4.bind (h5.bind (h6.bind
     (h7.bind h8))))))) ?_ ?_ rfl rfl rfl)
   · simp

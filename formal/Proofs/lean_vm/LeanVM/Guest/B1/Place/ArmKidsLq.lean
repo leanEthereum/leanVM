@@ -177,7 +177,7 @@ theorem kidOk_lq (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) (name : FnI
         midLam_cl _ _ _ (H.lcl l)]
   -- `level_queries`' premises
   have hz : (oqSA (osCfgR m ri) l).base = 1 → H.z < l0Zeros ∧ gen ^ H.z = gen ^ H.z ∧
-      ∀ j < (osLvA (osCfgR m ri) l).queries, (H.rows l j).take H.z = List.replicate H.z 0 := by
+      ∀ j < (osLvA (osCfgR m ri) l).queries, (H.rows l j).length = 2 ^ (oqSA (osCfgR m ri) l).folds - H.z := by
     intro hb
     have hbase : (oqSA (osCfgR m ri) l).base = lvBase l := (lqTable_facts _ hlqE).2.1
     obtain rfl : l = 0 := by

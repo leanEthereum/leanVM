@@ -143,6 +143,14 @@ def stackShape (logN logInvRate lanes : ℕ) : ℕ × ℕ :=
   | some (level :: _) => (levelHeight logN level, lanes)
   | _ => (0, 0)
 
+/-- The stack's shape at any lane count, from its shape at one lane. -/
+theorem stackShape_of_one {logN logInvRate height : ℕ}
+    (e : stackShape logN logInvRate 1 = (height, 1)) (lanes : ℕ) :
+    stackShape logN logInvRate lanes = (height, lanes) := by
+  revert e
+  unfold stackShape
+  split <;> simp_all
+
 /-- **`commitStack` commits the stack's shape**, when the configuration has a level. -/
 theorem commitStack_eq {logN logInvRate : ℕ} (lanes : ℕ) {level : Whir.Level}
     {rest : List Whir.Level} (h : Whir.ladder logN logInvRate = some (level :: rest)) :

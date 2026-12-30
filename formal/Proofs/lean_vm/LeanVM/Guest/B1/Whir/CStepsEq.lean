@@ -54,7 +54,7 @@ theorem qstT_nil_of_nc : ∀ (p : VerifierProgram α), NoCommitA p → ∀ st, q
       split
       · exact qstT_nil_of_nc k hp _
       · rfl
-  | .commit _ _ _ _, hp, _ => hp.elim
+  | .commit _ _ _, hp, _ => hp.elim
   | .query _ _ _, hp, _ => hp.elim
 
 /-- **Past a run of a part with no commitment, a sequence's steps are its rest's.** -/
@@ -201,16 +201,16 @@ theorem rqe_grindPoW {b : ℕ} (hb : b ≠ 0) {f : Unit → VerifierProgram α} 
       exact hq
     · simp [hp] at h
 
-theorem rqe_commitB {hh ww rr : ℕ} {f : Unit → VerifierProgram α} {st : TSt} {r : α × TSt}
-    (h : runT ((VerifierProgram.readCommitment hh ww rr).bind f) st = some r)
-    (hq : qstT ((VerifierProgram.readCommitment hh ww rr).bind f) st = T) :
+theorem rqe_commitB {hh ww : ℕ} {f : Unit → VerifierProgram α} {st : TSt} {r : α × TSt}
+    (h : runT ((VerifierProgram.readCommitment hh ww).bind f) st = some r)
+    (hq : qstT ((VerifierProgram.readCommitment hh ww).bind f) st = T) :
     ∃ x0 x1 xs, st.stream = x0 :: x1 :: xs ∧ st.ground = none ∧ (x0.limb 2 = 0 ∧ x1.limb 2 = 0) ∧
       runT (f ()) ⟨(st.sponge.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, st.openings,
         st.roots ++ [(digestFromHalves (x0, x1), hh, ww)]⟩ = some r ∧
       qstT (f ()) ⟨(st.sponge.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, st.openings,
         st.roots ++ [(digestFromHalves (x0, x1), hh, ww)]⟩ = T := by
-  replace h : runT (.commit hh ww rr (f ())) st = some r := h
-  replace hq : qstT (.commit hh ww rr (f ())) st = T := hq
+  replace h : runT (.commit hh ww (f ())) st = some r := h
+  replace hq : qstT (.commit hh ww (f ())) st = T := hq
   obtain ⟨s, g, stream, os, R⟩ := st
   match stream, g, h, hq with
   | [], _, h, _ => simp [runT] at h
@@ -228,7 +228,7 @@ theorem rqe_commitB {hh ww rr : ℕ} {f : Unit → VerifierProgram α} {st : TSt
 theorem rqe_queryB {i : ℕ} {ps : List ℕ} {f : List (List K) → VerifierProgram α} {st : TSt}
     {r : α × TSt} (h : runT ((VerifierProgram.queryOpenings i ps).bind f) st = some r)
     (hq : qstT ((VerifierProgram.queryOpenings i ps).bind f) st = T) :
-    ∃ root height width row phase rest rows, st.roots[i]? = some (root, height, width) ∧
+    ∃ root height width phase rest rows, st.roots[i]? = some (root, height, width) ∧
       st.openings = phase :: rest ∧
       Id.run (openPhaseWithHash (m := Id) keccak256 root height width ps phase) = some rows ∧
       runT (f rows) ⟨st.sponge, st.ground, st.stream, rest, st.roots⟩ = some r ∧
@@ -248,7 +248,7 @@ theorem rqe_queryB {i : ℕ} {ps : List ℕ} {f : List (List K) → VerifierProg
       | none => simp [hop] at h
       | some rows =>
         simp only [hop] at h hq
-        exact ⟨root, height, width, row, phase, rest, rows, rfl, rfl, hop, h, hq.symm⟩
+        exact ⟨root, height, width, phase, rest, rows, rfl, rfl, hop, h, hq.symm⟩
 
 theorem rqe_readScalars {f : List E → VerifierProgram α} :
     ∀ (n : ℕ) (st : TSt) (r : α × TSt), st.ground = none →
@@ -381,7 +381,7 @@ theorem lvSteps_of_run (logN lane : ℕ) :
       have e := hq1.symm.trans hfq
       simp only [Option.some.injEq, Prod.mk.injEq] at e
       obtain ⟨rfl, rfl⟩ := e
-      obtain ⟨root', height', width', row', phase, orest, rows, hR', hos', -, h, hT'⟩ :=
+      obtain ⟨root', height', width', phase, orest, rows, hR', hos', -, h, hT'⟩ :=
         rqe_queryB h hq
       simp only at hR' hos'
       rw [hos] at hos'
@@ -436,13 +436,13 @@ theorem lvSteps_of_run (logN lane : ℕ) :
       obtain ⟨F'', hF'', hfq⟩ := runT_of_runsFromG (sampleQueries_runG d level.queries hl.hP hl.2.2
         (W.qS (rsF s S pairs) mu) (challengeOf (W.qS (rsF s S pairs) mu))) hcq
         xs' os (R ++ [(digestFromHalves (W.x0, W.x1),
-          (levelHeight mu next, 3 * 2 ^ next.fold, 3 * 2 ^ next.fold))])
+          (levelHeight mu next, 3 * 2 ^ next.fold))])
       have e := hq1.symm.trans hfq
       simp only [Option.some.injEq, Prod.mk.injEq] at e
       obtain ⟨rfl, rfl⟩ := e
       obtain ⟨h, hq⟩ := rqe_sampleE_none h hq rfl
       rw [hF''.squeeze] at h hq
-      obtain ⟨root', height', width', row', phase, orest, rows, hR', hos', hop, h, hT'⟩ :=
+      obtain ⟨root', height', width', phase, orest, rows, hR', hos', hop, h, hT'⟩ :=
         rqe_queryB h hq
       simp only at hos' hR'
       rw [hos] at hos'
@@ -455,7 +455,7 @@ theorem lvSteps_of_run (logN lane : ℕ) :
         (carries_state _) (fun l hl' ↦ hlv l (List.mem_cons_of_mem _ hl')) hD' h
       rw [hT']
       refine Eq.trans (congrArg (List.cons _) ih) ?_
-      obtain ⟨rt, ht, wd, rr, hRi, -⟩ := hnext.root
+      obtain ⟨rt, ht, wd, hRi, -⟩ := hnext.root
       rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp hRi).1, hRi] at hR'
       simp only [Option.some.injEq, Prod.mk.injEq] at hR'
       obtain ⟨-, rfl, -⟩ := hR'

@@ -51,14 +51,14 @@ end
 end LeanVM.Guest.B1.Whir
 
 /-!
-## The openings a typed run reads are its query steps' phases (`Limits.queryStepsOf`), so a child's Merkle hints (`Hints.merkleHints` of its openings) are its query steps' levels.
+## The openings a typed run reads are its query steps' phases (`Limits.queryStepsOf`), so a child's Merkle hints (`Hints.levelHints` of each level's openings) are its query steps' levels.
 -/
 
 /-!
 # The openings read are the query steps'
 
 * `queryStepsOf_openings`: on a run of `p` from `st` to `st'`, `st`'s openings are the query steps' phases, then `st'`'s;
-* `stepsHints`: `Hints.merkleHints` of the steps' phases;
+* `stepsHints`: `Hints.levelHints` of each step's phase;
 * `childMerkleHints_eq`: a child's Merkle hints are `stepsHints` of its query steps.
 -/
 
@@ -138,19 +138,17 @@ theorem queryStepsOf_openings : ∀ (p : VerifierProgram α) (st : TypedState) (
           rw [List.map_cons, List.cons_append, ← h4, List.map_snd_zip (by omega)]
         · exact absurd h (by rintro ⟨⟩)
 
-/-- The Merkle hints of query steps: each step's phase's level (`Hints.merkleHints`), the first's
-leaves led by `zeros` zero words. -/
-def stepsHints (zeros : ℕ) (steps : List (ℕ × List (ℕ × Opening))) :
-    List (String × Hints.Entry) :=
-  Hints.merkleHints zeros (steps.map fun s => s.2.map Prod.snd)
+/-- The Merkle hints of query steps: each step's phase's level (`Hints.levelHints`). -/
+def stepsHints (steps : List (ℕ × List (ℕ × Opening))) : List (String × Hints.Entry) :=
+  (steps.map fun s => s.2.map Prod.snd).flatMap Hints.levelHints
 
 /-- **A child's Merkle hints are its query steps' levels**, on a run that reads every opening. -/
 theorem childMerkleHints_eq {bytecode : List K} {iv : Digest256} {c : Child} {a : Bool}
-    {st' : TypedState} (zeros : ℕ)
+    {st' : TypedState}
     (h : runId (deferringVerifierProgram c.freshClaim bytecode (statementDigest iv c.statement))
       (Coverage.childVerifierStart bytecode iv c) = some (a, st')) (hst : st'.openings = []) :
-    Hints.merkleHints zeros (Coverage.childOpenings bytecode iv c) =
-      stepsHints zeros (Limits.queryStepsOf (deferringVerifierProgram c.freshClaim bytecode
+    (Coverage.childOpenings bytecode iv c).flatMap Hints.levelHints =
+      stepsHints (Limits.queryStepsOf (deferringVerifierProgram c.freshClaim bytecode
         (statementDigest iv c.statement)) (Coverage.childVerifierStart bytecode iv c)) := by
   have h4 := queryStepsOf_openings _ _ _ _ h
   have ho : Coverage.childOpenings bytecode iv c =
@@ -216,7 +214,7 @@ end LeanVM.Guest.B1.Whir
 * `lvSteps_eq_range`: the steps level by level;
 * `lvZeros lanes l`: the zero words leading level `l`'s leaves;
 * `lvPops Ls μ r lanes l`: level `l`'s `level_queries` entries at the honest witness (`osHonest`'s);
-* `HonRun.sameStreams`: they are `Hints.levelHintsAt` of the level's zeros, depth, query count and phase, stream by stream (`lq_sameStreams`);
+* `HonRun.sameStreams`: they are `Hints.levelHintsAt` of the level's depth, query count and phase, stream by stream (`lq_sameStreams`);
 * `HonRun.levelHints_eq`: a level's hints, its depth and query count named;
 * `HonRun.steps_sameStreams`: `stepsHints` of the levels' steps is, stream by stream, their entries in order.
 -/
@@ -251,7 +249,7 @@ theorem honRunS_of {μ r lanes : ℕ} (h1 : minOpenLog ≤ μ) (h2 : μ ≤ 32) 
     ∃ cfg Ls, HonRun μ r lanes target S root xs os w cfg Ls ∧
       Limits.queryStepsOf (whirOpen μ r target) ⟨⟨S, [], none⟩, xs, os, [(root, stackShape μ r lanes)]⟩ =
         lvSteps μ 0 Ls := by
-  obtain ⟨cfg, hcfg, hL⟩ := whirOpen_honest h1 h2 h3 h4 hlanes hrun
+  obtain ⟨cfg, hcfg, hL⟩ := whirOpen_honest h1 h2 h3 h4 hrun
   obtain ⟨ds, hD⟩ := LvsRun.data _ _ _ _ _ _ _ _ _ _ hL
   obtain ⟨cfg', hcfg', hC⟩ := candB_sound (candB_all (μ - minOpenLog) (r - 1)
     (by unfold ligNSizes minOpenLog at *; omega) (by unfold ligNRates; omega))
@@ -273,7 +271,7 @@ theorem honRunS_of {μ r lanes : ℕ} (h1 : minOpenLog ≤ μ) (h2 : μ ≤ 32) 
     exact lvSteps_of_run μ _ cfg 0 _ _ _ xs os w ds _ (carries_state S) (ladderOk_of h1 h2 h3 h4 cfg hcfg) hD e
   set Ls := lvsAt μ 0 cfg ⟨target, [], []⟩ S [(root, stackShape μ r lanes)] xs os ds
   refine ⟨cfg, Ls, ⟨by unfold minOpenLog at *; omega, by omega, hcfg, hC, lvsAt_run _ _ _ _ _ _ _ _ _ _ _ hD,
-    fun i hi root height width row hR ↦ ?_⟩, hsteps⟩
+    fun i hi root height width hR ↦ ?_, hlanes⟩, hsteps⟩
   -- level `i`'s step is among the run's, whose openings all agree
   have hmem : (((Ls.getD i default).R.getD (0 + i) default).2.1,
       ((Ls.getD i default).qs μ).zip (Ls.getD i default).phase) ∈ lvSteps μ 0 Ls := by
@@ -287,16 +285,11 @@ out of its `lanes`. -/
 def lvZeros (lanes l : ℕ) : ℕ := if l = 0 then 2 ^ Whir.initialFold - lanes else 0
 
 /-- The Merkle hints of steps `g k`, `g (k + 1)`, …: each one's level. -/
-theorem stepsHints_range' (lanes : ℕ) (g : ℕ → ℕ × List (ℕ × Opening)) : ∀ (n k : ℕ),
-    stepsHints (lvZeros lanes k) ((List.range' k n).map g) =
-      (List.range' k n).flatMap fun l ↦ Hints.levelHints (lvZeros lanes l)
-        ((g l).2.map Prod.snd)
-  | 0, _ => rfl
-  | n + 1, k => by
-    have ih := stepsHints_range' lanes g n (k + 1)
-    rw [show lvZeros lanes (k + 1) = 0 by simp [lvZeros]] at ih
-    unfold stepsHints at ih ⊢
-    rw [List.range'_succ, List.map_cons, List.map_cons, List.flatMap_cons, Hints.merkleHints, ih]
+theorem stepsHints_range' (g : ℕ → ℕ × List (ℕ × Opening)) (n k : ℕ) :
+    stepsHints ((List.range' k n).map g) =
+      (List.range' k n).flatMap fun l ↦ Hints.levelHints ((g l).2.map Prod.snd) := by
+  simp only [stepsHints, List.map_map, List.flatMap_map]
+  rfl
 
 /-- **Level `l`'s `level_queries` entries at the honest witness**: its cap and flags, then its
 paths' walks, their rows past the `lvZeros lanes l` leading zeros. -/
@@ -312,9 +305,9 @@ variable {μ r lanes : ℕ} {target : E} {S : KeccakState} {root : Digest256} {x
 
 /-- **A level's hints, its depth and its query count named.** -/
 theorem levelHints_eq (hR : HonRun μ r lanes target S root xs os w cfg Ls) {l : ℕ}
-    (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) (zeros : ℕ) :
-    Hints.levelHints zeros (Ls.getD l default).phase =
-      Hints.levelHintsAt zeros ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).depth
+    (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) :
+    Hints.levelHints (Ls.getD l default).phase =
+      Hints.levelHintsAt ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).depth
         ((Ls.getD l default).qs μ).length (Ls.getD l default).phase := by
   have hplen : (Ls.getD l default).phase.length = ((Ls.getD l default).qs μ).length := by
     rw [← hR.idx hl, List.length_map]
@@ -331,23 +324,41 @@ theorem levelHints_eq (hR : HonRun μ r lanes target S root xs os w cfg Ls) {l :
 theorem sameStreams (hR : HonRun μ r lanes target S root xs os w cfg Ls) {l : ℕ}
     (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) :
     SameStreams (lvPops Ls μ r lanes l)
-      (Hints.levelHintsAt (lvZeros lanes l)
+      (Hints.levelHintsAt
         ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).depth
         ((Ls.getD l default).qs μ).length (Ls.getD l default).phase) := by
   obtain ⟨hpd, -, hcdd, hbase⟩ := hR.cdpd hl
   have hsib : sibsW Ls μ r l = fun j ↦ (opPath (Ls.getD l default).phase j).take (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).pd := by
     funext j; rw [sibsW, hpd]
   rw [lvPops, hsib]
-  refine lq_sameStreams (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l) (fun hb ↦ ?_) (fun hb ↦ ?_) ?_ (hR.phase_length hl)
-    (fun j hj ↦ (hR.fld_op hl (by rwa [← hR.phase_length hl])).2.2.2) (fun j hj ↦ ?_) (hR.capHints hl)
-  · rcases (oqSide_all _ (oq_mem_of_entry (hR.lvb hl).qsh.1)).1 with ⟨-, h⟩ | ⟨h, -⟩
+  have hrs := (oqSide_all _ (oq_mem_of_entry (hR.lvb hl).qsh.1)).1
+  have h6 : (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).base = 1 →
+      (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).folds = 6 := fun hb ↦ by
+    rcases hrs with ⟨-, h⟩ | ⟨h, -⟩
     · exact h
     · exact absurd (hb.symm.trans h) (by omega)
+  have h64 : (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).folds = 6 ∨
+      (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).folds = 4 := by
+    rcases hrs with ⟨-, h⟩ | ⟨-, h⟩
+    exacts [Or.inl h, Or.inr h]
+  refine lq_sameStreams (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l) h6 (by omega) (fun hb ↦ ?_) ?_
+    (hR.phase_length hl) (fun j hj ↦ (hR.fld_op hl (by rwa [← hR.phase_length hl])).2.2.2)
+    (fun j hj hb ↦ ?_) (fun j hj ↦ ?_) (hR.capHints hl)
   · rw [hbase] at hb
     by_cases h : l = 0
     · exact absurd (by simp [lvBase, h]) hb
     · simp [lvZeros, h]
   · rw [← hR.capDepth_hints hl, hpd]
+  · have hb' := hb
+    rw [hbase] at hb'
+    obtain rfl : l = 0 := by
+      by_contra h
+      simp [lvBase, h] at hb'
+    obtain ⟨o, ho, -, -, -, e2, -⟩ := hR.opAt hl (by rwa [← hR.phase_length hl])
+    have hle := hR.lanes_le
+    rw [← e2, hR.phase_leaf hl o ho, ite_eq_left rfl, h6 hb, lvZeros, ite_eq_left rfl]
+    rw [show Whir.initialFold = 6 from rfl] at hle ⊢
+    omega
   · obtain ⟨o, ho, -, -, -, -, e3⟩ := hR.opAt hl (by rwa [← hR.phase_length hl])
     rw [← e3, (hR.phase_opens hl o ho).2, hpd]
     omega
@@ -355,9 +366,8 @@ theorem sameStreams (hR : HonRun μ r lanes target S root xs os w cfg Ls) {l : �
 /-- **The levels' steps' Merkle hints are their entries**, stream by stream, level 0 first. -/
 theorem steps_sameStreams (hR : HonRun μ r lanes target S root xs os w cfg Ls) :
     SameStreams ((List.range (osCfgR (μ - minOpenLog) (r - 1)).levels.length).flatMap (lvPops Ls μ r lanes))
-      (stepsHints (2 ^ Whir.initialFold - lanes) (lvSteps μ 0 Ls)) := by
-  rw [lvSteps_eq_range, hR.len, List.range_eq_range']
-  rw [show stepsHints (2 ^ Whir.initialFold - lanes) _ = _ from stepsHints_range' lanes _ _ 0]
+      (stepsHints (lvSteps μ 0 Ls)) := by
+  rw [lvSteps_eq_range, hR.len, List.range_eq_range', stepsHints_range' _ _ 0]
   refine Memory.sameStreams_flatMap fun l hl ↦ ?_
   have hl' : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length := by
     rw [List.mem_range'] at hl; omega
