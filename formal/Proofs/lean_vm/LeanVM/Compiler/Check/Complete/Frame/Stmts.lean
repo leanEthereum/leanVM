@@ -99,7 +99,8 @@ theorem siteN_ok {I : Inst} {Φ : PF} (hE : EnvOK e I) (h : Inv e I st Φ) {s : 
   unfold siteN at hc
   cases ht : s.tail
   · rw [ht] at hc
-    obtain ⟨hsf, hn⟩ := ife_some (show ife (isFp e st s.sfp) (news e [s.nfp, s.entry, s.back] st) none = some st1 from hc)
+    obtain ⟨hsf, hn⟩ := ife_some
+      (show ife (isFp e st s.sfp) (news e [s.nfp, s.entry, s.back] st) none = some st1 from hc)
     obtain ⟨Φ2, l, i2, e2⟩ := news_ok hE [ofK (addressOfIndex kfp), I.kw (.entry s.callee), I.kw (.local bk)] rfl h hn
     simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at e2
     exact ⟨Φ2, l, i2, e2.1, e2.2.1, fun _ => ⟨l _ _ (isFp_ok hE h hsf), e2.2.2⟩⟩

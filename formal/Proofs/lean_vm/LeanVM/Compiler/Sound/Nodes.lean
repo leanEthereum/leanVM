@@ -38,9 +38,6 @@ theorem segHolds_append {a b : List LOp} {pos : ℕ} :
       have : pos + 1 + os.length = pos + (os.length + 1) := by omega
       rw [this]
 
-theorem segHolds_pos {ops : List LOp} {pos pos' : ℕ} (h : SegHolds Γ fp ops pos)
-    (e : pos = pos') : SegHolds Γ fp ops pos' := e ▸ h
-
 /-- Instruction `k` of a run made of a list, one instruction an element. -/
 theorem segHolds_zipIdx {l : List ℕ} {f : ℕ × ℕ → LOp} {pos : ℕ}
     (h : SegHolds Γ fp (l.zipIdx.map f) pos) (k : ℕ) (hk : k < l.length) :
