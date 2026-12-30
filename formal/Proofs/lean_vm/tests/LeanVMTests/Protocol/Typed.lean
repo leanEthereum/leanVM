@@ -30,9 +30,8 @@ import LeanVM.Protocol.ToArkLib.Typed.SampleChallenge
 import LeanVM.Protocol.ToArkLib.Typed.Append
 import LeanVM.Protocol.ToVCVio.Rom.Potential
 import LeanVM.Protocol.ToVCVio.Rom.LoggedOracle
-import Security.Corollaries
-import LeanVM.Corollaries
 import LeanVM.Protocol.EndToEnd.Complete.Fixed
+import LeanVM.Aggregate.Experiment
 import LeanVM.Parameters.CleanField
 import LeanVM.Parameters.Whir
 import Common.LeanXmss.Codec
@@ -1224,44 +1223,6 @@ def mixed : List (LogEntry ℕ ℕ ℕ ℕ) := [.inr (1, 9), .inl (1, 2), .inr (
 end LeanVMTests.Protocol.Rom
 
 /-!
-## The guest's prover's completeness on a fixed choice
-
-`GuestProverCompleteVcv` at the adversary that outputs a choice without a query, at `Q = 0`: on a
-choice in scope, the guest's prover makes no proof, or the verifier rejects it, with probability at
-most `2^-256`.
--/
-
-namespace LeanVMTests.Guest.ProverComplete
-
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Node LeanVM.Core LeanVM.Guest LeanVM.Guest.Completeness
-open Common (runWithRandomPermutation queryPermutation)
-open OracleComp
-open scoped ENNReal
-
-/-- **On a fixed choice in scope, the guest's proof is rejected with probability at most
-`2^-256`.** -/
-theorem fixed (h : GuestProverCompleteVcv) {c : GuestChoice} (hc : c.Valid) :
-    Pr{let accepted ← runWithRandomPermutation (proveAndVerify queryPermutation guestProgram
-        (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) c.statement))
-        (guestProve queryPermutation guestProgram c.statement c.witness c.ρ))}[
-        accepted = false] ≤ (2 : ℝ≥0∞)⁻¹ ^ 256 := by
-  have hexp : guestCompletenessExperimentVcv (pure c) =
-      (fun v ↦ (c, v)) <$> runWithRandomPermutation
-        (proveAndVerify queryPermutation guestProgram
-          (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) c.statement))
-          (guestProve queryPermutation guestProgram c.statement c.witness c.ρ)) := by
-    unfold guestCompletenessExperimentVcv runWithRandomPermutation
-    rw [pure_bind, bind_pure_comp, simulateQ_map, StateT.run'_eq, StateT.run'_eq, StateT.run_map,
-      Functor.map_map, Functor.map_map]
-  have h0 := h (pure c) 0 trivial
-  rw [hexp, prEvent_map] at h0
-  refine le_trans (le_of_eq ?_) (h0.trans RpmVcv.completenessBound_zero_le)
-  simp only [hc, true_and]
-
-end LeanVMTests.Guest.ProverComplete
-
-/-!
 ## Clean's field interface, and kernel reduction of `E`
 
 A classic test for kernel evaluation. Guards on `instFiniteFieldK`; the check that instance
@@ -1553,3 +1514,24 @@ def root : Digest256 := keccak256 []
 #guard LeanVM.Da.membershipChallengeOf root != 0
 
 end LeanVMTests.Spec.Node
+
+/-!
+## Aggregation's completeness on a fixed request
+
+`AggregateCompletenessVcv` at the adversary that outputs a request without a query, at `Q = 0`: a
+valid request makes no root, or one the verifier rejects, with probability at most `2^-256`.
+-/
+
+namespace LeanVMTests.Aggregate.Complete
+
+open LeanVM LeanVM.Aggregate
+open OracleComp
+open scoped ENNReal
+
+/-- **On a fixed request, a valid one is rejected with probability at most `2^-256`.** -/
+theorem fixed (h : AggregateCompletenessVcv) (request : Request) :
+    Pr{let (r, accepted) ← aggregateCompletenessExperimentVcv (pure request)}[
+        r.Valid ∧ accepted = false] ≤ (2 : ℝ≥0∞)⁻¹ ^ 256 :=
+  (h (pure request) 0 trivial).trans RpmVcv.completenessBound_zero_le
+
+end LeanVMTests.Aggregate.Complete

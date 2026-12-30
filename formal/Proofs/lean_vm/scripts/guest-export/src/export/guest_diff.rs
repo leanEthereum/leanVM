@@ -213,6 +213,11 @@ fn export(
         Ok((&claims, &node)),
         &rejected,
     );
+    // A child whose claims are unsorted and whose VM proof verifies: only the check of its claims refuses it.
+    if let Some((_, claims, proof)) = rejected.iter().find(|(name, ..)| *name == "unsorted") {
+        let child = [(claims.clone(), proof.clone())];
+        refused("child_unsorted", &call(&child, &[], &[], None, None), AggregateError::InvalidChild);
+    }
     let stream = |name: &str| streams.iter().find(|(n, _)| n == name).map(|(_, e)| e.as_slice());
 
     let mut out = Out(format!("leanvm-guest-diff 7\ncase {name}"));
@@ -496,12 +501,11 @@ fn refused(name: &str, call: &Call, expected: AggregateError) {
     api_case(name, call, Err(error), &[]);
 }
 
-/// The calls `aggregate` refuses before proving, one per check in its order, over the leaves `left` (two claims of each
-/// scheme and a DA root) and `right` (no DA root), each failing only its check: a rate out of range, too many children,
-/// a requested DA root that is not the blobs' or a child's, a child's or the requested lists unsorted, a node past the
-/// size budget (its request not covered either), a requested claim not covered (past a requested DA root that is a
-/// child's), nothing to publish (with no input, and with a request for nothing), a leanXMSS signature whose digest is
-/// not a codeword, a leanSPHINCS signature that does not verify, and a child whose proof does not read.
+/// The calls `aggregate` refuses before proving, over the leaves `left` (two claims of each scheme and a DA root) and
+/// `right` (no DA root), each failing only its check, as Lean's `assemble` does not say which check fails: a rate out
+/// of range, too many children, a requested DA root that is not the blobs' or a child's, the requested lists unsorted, a
+/// requested claim not covered (past a requested DA root that is a child's), a leanXMSS signature whose digest is not a codeword, a leanSPHINCS signature that does not verify, and a
+/// child whose proof does not read.
 fn refusals(
     left: &(AggregateClaims, AggregateProof),
     right: &(AggregateClaims, AggregateProof),
@@ -534,7 +538,7 @@ fn refusals(
         },
         InvalidInput("log_inv_rate out of range"),
     );
-    let many = vec![unread.clone(); MAX_RECURSIONS + 1];
+    let many = vec![left.clone(); MAX_RECURSIONS + 1];
     refused(
         "recursions",
         &call(&many, &[], &[], None, None),
@@ -554,12 +558,6 @@ fn refusals(
         &call(std::slice::from_ref(right), &[], &[], None, Some(&elsewhere)),
         InvalidInput("the requested DA root is not a child's"),
     );
-    let unsorted_child = [(reversed(&left.0), left.1.clone())];
-    refused(
-        "child_unsorted",
-        &call(&unsorted_child, &[], &[], None, None),
-        InvalidChild,
-    );
     let unsorted = reversed(&left.0);
     refused(
         "only_unsorted",
@@ -570,31 +568,10 @@ fn refusals(
         lean_xmss: right.0.lean_xmss.clone(),
         ..left.0.clone()
     };
-    // 25 children and 48 raw leanPCS claims weigh past the budget; their one-byte opening proofs are never read.
-    let heavy = vec![unread.clone(); 25];
-    let raw = vec![(opening_proof(16, 3).0, vec![0]); 48];
-    refused(
-        "budget",
-        &Call {
-            raw_lean_pcs: &raw,
-            ..call(&heavy, &[], &[], None, Some(&uncovered))
-        },
-        InvalidInput("the node exceeds the size budget"),
-    );
     refused(
         "uncovered",
         &call(&one, &[], &[], None, Some(&uncovered)),
         InvalidInput("a requested claim is not covered by the inputs"),
-    );
-    refused(
-        "nothing",
-        &call(&[], &[], &[], None, None),
-        InvalidInput("nothing to publish"),
-    );
-    refused(
-        "only_nothing",
-        &call(std::slice::from_ref(right), &[], &[], None, Some(&none)),
-        InvalidInput("nothing to publish"),
     );
     // The carried value changed: it is no longer the bytecode's at the carried point.
     let mut defer = left.1.defer.clone();
@@ -716,7 +693,8 @@ fn repeats_a_position((claims, proof): &(AggregateClaims, AggregateProof)) -> bo
 /// leaves overlap in a claim of each scheme, so every coverage region of the node has duplicate slots, and its claims
 /// are held directly and through each child. A node over the first leaf publishing only some of its claims
 /// (`OutputClaims::Only`). Then a node over the same leaves the other way round, with no blob and no raw signature: it
-/// publishes its second child's DA digest (`da_pick` a child's slot, not the first). The first leaf's API case holds
+/// publishes its second child's DA digest (`da_pick` a child's slot, not the first). Last, two nodes that publish no
+/// claim: one of no input, one over the second leaf (`OutputClaims::Only` of nothing). The first leaf's API case holds
 /// the proofs `verify` must reject (`forgeries`).
 fn cases() {
     let wide = CLAIM_GROUP + 3;
@@ -736,7 +714,10 @@ fn cases() {
     };
     export("only", vec![left.clone()], vec![], vec![], vec![], &[], Some(&only), false);
     refusals(&left, &right, &xmss, &sphincs);
-    export("pass", vec![right, left], vec![], vec![], vec![], &[], None, false);
+    export("pass", vec![right.clone(), left], vec![], vec![], vec![], &[], None, false);
+    export("nothing", vec![], vec![], vec![], vec![], &[], None, false);
+    let none = AggregateClaims::default();
+    export("only_nothing", vec![right], vec![], vec![], vec![], &[], Some(&none), false);
 }
 
 /// A node over the first leaf of up to 16 leanXMSS signatures whose proof samples a position twice: its hints hold a
@@ -780,11 +761,12 @@ fn lean_pcs() {
     lean_pcs_refusals(&node, &xmss, &a, &bad);
 }
 
-/// The calls `aggregate` refuses before proving for their leanPCS statements: a raw statement of 17 claims, a child's
-/// or the requested list unsorted, a node past the size budget by its opening proofs, a requested statement not
-/// covered, a rejected opening proof after an accepted one, the same with a child whose proof does not read, and, a
-/// rejected signature being checked first, both. The opening proofs of a call refused before they are verified are one
-/// byte.
+/// The calls `aggregate` refuses before proving for their leanPCS statements: a raw statement of 65 claims, a child's
+/// or the requested list unsorted, a node past the size budget by its opening proofs, with a signature or with children,
+/// a requested statement not covered, a rejected opening proof after an accepted one, the same with a child whose proof does not read, and, a
+/// rejected signature being checked first, both. Each fails only its check but three: 65 opening proofs weigh past the
+/// budget too (they are one byte), a child's reversed list is not the one its proof proves, and the last two calls are
+/// about the order of the checks.
 fn lean_pcs_refusals(
     node: &(AggregateClaims, AggregateProof),
     xmss: &[(LeanXmssPublicKey, lean_xmss::Message, LeanXmssSignature)],
@@ -805,8 +787,17 @@ fn lean_pcs_refusals(
     refused(
         "lean_pcs_budget",
         &Call {
-            raw_lean_pcs: &vec![claim; lean_pcs::MAX_CLAIMS_PER_STATEMENT],
+            raw_lean_pcs: &vec![good.clone(); lean_pcs::MAX_CLAIMS_PER_STATEMENT],
             ..call(&[], xmss, &[], None, None)
+        },
+        InvalidInput("the node exceeds the size budget"),
+    );
+    // 25 children weigh 205000 and 48 opening proofs 600000.
+    refused(
+        "budget",
+        &Call {
+            raw_lean_pcs: &vec![good.clone(); 48],
+            ..call(&vec![node.clone(); 25], &[], &[], None, None)
         },
         InvalidInput("the node exceeds the size budget"),
     );

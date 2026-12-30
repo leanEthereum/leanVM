@@ -14,8 +14,7 @@ public import LeanVM.Prover.ExecuteComplete
 public import LeanVM.Guest.HonestChildren
 public import LeanVM.Guest.ExecBackendGuest
 public import Security.Theorems
-public import Security.Corollaries
-public import LeanVM.Corollaries
+public import LeanVM.Aggregate.Soundness
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.WithHash
 public import LeanVM.Ram.End.ExtractorFacts
@@ -32,10 +31,8 @@ public section
 /-! # The end theorems of leanVM
 
 `LeanVM.theorems_hold` proves `Security.Theorems` (`Security/Theorems.lean`) at
-the compiled extractor and decoder programs, and `LeanVM.corollaries_hold` proves
-`Security.Corollaries` from it (`LeanVM.corollaries_of_theorems`, `LeanVM/Corollaries.lean`);
-`LeanVM.theorems_iff_vcv` and `LeanVM.corollaries_iff_vcv` state both equivalent to their
-forms in VCVio's model. The build pins their axioms (here, and `theorems_iff_vcv`'s in
+the compiled extractor and decoder programs; `LeanVM.theorems_iff_vcv` states it equivalent to its
+form in VCVio's model. The build pins their axioms (here, and `theorems_iff_vcv`'s in
 `Ram/End/Theorems.lean`); CI's axiom check (`tools/axiom-footprint.sh`, `check-all.sh`) also
 checks the `lean_vm` theorems `axiom-pins.txt` lists, and that none of them still takes the checks of the
 guest's placed functions (`Guest.Compiled.Cpl.GuestChecks`), which `LeanVM.Checked` brings here proved. -/
@@ -59,22 +56,5 @@ theorem LeanVM.theorems_hold :
   Security.Theorems LeanVM.CostMachine.knowledgeExtractorProgram LeanVM.CostMachine.guestWitnessDecoderProgram -/
 #guard_msgs (whitespace := lax) in
 #check @LeanVM.theorems_hold
-
-/-- **Every corollary**, `Security/Corollaries.lean`, for the compiled extractor and decoder
-programs. -/
-theorem LeanVM.corollaries_hold :
-    Security.Corollaries (leanVmKnowledgeExtractor := LeanVM.CostMachine.knowledgeExtractorProgram)
-      (guestWitnessDecoder := LeanVM.CostMachine.guestWitnessDecoderProgram) :=
-  LeanVM.corollaries_of_theorems LeanVM.theorems_hold
-
-/-- info: 'LeanVM.corollaries_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.corollaries_hold
-
-/--
-info: 'LeanVM.corollaries_iff_vcv' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms LeanVM.corollaries_iff_vcv
 
 end

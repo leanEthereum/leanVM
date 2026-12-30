@@ -128,7 +128,7 @@ public final class LeanPq {
      * Proves the union of the children's claims and statements, the raw signatures' claims and the
      * statement ({@link #leanpcsStatement}) of the claims in {@code leanpcsOpeningProofs}, which are
      * those of at most one statement, in order. Raw signatures and opening proofs are verified first;
-     * at most 32 children are accepted, within the size budget, and the input must not be empty.
+     * at most 32 children are accepted, within the size budget.
      */
     public static Aggregate aggregate(
             List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs,

@@ -12,9 +12,9 @@ import Common.QueryCost
 `LeanVM.completeness_fixed`: `CompletenessVcv` at the adversary that outputs the statement, the
 execution and the rate without a query, at `Q = 0`, where `completenessBoundVcv` is at most `2^-256`
 (`RpmVcv.completenessBound_zero_le`). The bound is below `1` for `Q ≤ 2^252`
-(`RpmVcv.completenessBound_lt_one`). `LeanVM.completeness_of_choice`: `CompletenessVcv` for an
-adversary whose output a map turns into a choice, its prover the honest one where the output is in
-scope, as the guest's adversary's (`Security/Corollaries.lean`).
+(`RpmVcv.completenessBound_lt_one`). `LeanVM.completeness_of_game`: `CompletenessVcv` for an
+adversary whose output a map turns into a choice, its game the honest prover then the verifier where
+the output is in scope, as aggregation's adversary's (`Security/AggregateCompleteness.lean`).
 -/
 
 open OracleComp OracleSpec
@@ -91,22 +91,22 @@ private theorem prEvent_pair {α : Type} (a : α) (X : OracleComp RandomPermutat
   rw [bind_pure_comp, simulateQ_map, StateT.run'_eq, StateT.run'_eq, StateT.run_map,
     Functor.map_map, Functor.map_map, Functor.map_map]
 
-/-- **Completeness through a choice map**: an adversary of at most `Q` queries outputs `a`, which
-`choice` maps to a completeness choice; where `V a` holds, `choice a` is in scope and `prover a` is
-the honest prover on it. Then `V a` holds and yet `prover a` makes no proof, or the verifier rejects
-it, with probability at most `completenessBoundVcv Q`: `CompletenessVcv` at
-`choice <$> adversary`. -/
-theorem completeness_of_choice (h : CompletenessVcv) {α : Type}
+/-- **Completeness through a choice map and a game**: an adversary of at most `Q` queries outputs
+`a`, which `choice` maps to a completeness choice, then the game `game a` yields a verdict; where
+`V a` holds, `choice a` is in scope and `game a` is the honest prover on it, then the verifier.
+Then `V a` holds and yet `game a` rejects with probability at most `completenessBoundVcv Q`:
+`CompletenessVcv` at `choice <$> adversary`. -/
+theorem completeness_of_game (h : CompletenessVcv) {α : Type}
     {adversary : OracleComp RandomPermutationOracles α} {Q : ℕ}
     (hQ : Common.QueryCostAtMost adversary Common.permutationCallCost Q)
-    (choice : α → CompletenessChoice)
-    (prover : α → OracleComp RandomPermutationOracles (Option Proof)) (V : α → Prop)
-    (hV : ∀ a, V a → (choice a).Valid ∧ prover a = Prover.prove queryPermutation (choice a).program
-      (choice a).input (choice a).execution (choice a).ρ) :
+    (choice : α → CompletenessChoice) (game : α → OracleComp RandomPermutationOracles Bool)
+    (V : α → Prop)
+    (hV : ∀ a, V a → (choice a).Valid ∧ game a = proveAndVerify queryPermutation (choice a).program
+      (choice a).input (Prover.prove queryPermutation (choice a).program (choice a).input
+        (choice a).execution (choice a).ρ)) :
     Pr{let outcome ← runWithRandomPermutation do
         let a ← adversary
-        let accepted ←
-          proveAndVerify queryPermutation (choice a).program (choice a).input (prover a)
+        let accepted ← game a
         return (a, accepted)}[V outcome.1 ∧ outcome.2 = false] ≤ completenessBoundVcv Q := by
   refine le_trans ?_ (h (choice <$> adversary) Q (Common.isWeightBound_map choice hQ))
   rw [completenessExperimentVcv, bind_map_left, runWithRandomPermutation_bind,

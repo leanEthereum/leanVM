@@ -11,6 +11,8 @@ import LeanVM.Facts.BytecodeShape
 import LeanVM.Guest.Check
 import LeanVM.Guest.Hints
 import LeanVM.Guest.AcceptableChild
+import Security.GuestCompleteness
+import Security.AggregateCompleteness
 import LeanVM.Core.Logic
 import LeanVM.Guest.Packed.NatLit
 import LeanVM.Guest.B1.Merkle.CapLinks
@@ -570,6 +572,78 @@ example (claims : List LeanVM.Protocol.Compile.Bytes)
   Option.eq_none_iff_forall_ne_some.mpr fun _ hst ↦ by
     have := (LeanPcs.length_of_statement_eq_some hst).2
     omega
+
+/-- A zero row's inner product with any dual codeword is zero. -/
+private theorem innerProduct_zeroRow (L : Fin (2 ^ LeanDa.logM) → E) :
+    LeanDa.innerProduct L (fun _ ↦ 0) = 0 := by
+  have h : ((0 : LeanDa.Symbol).toE) = 0 := rfl
+  simp [LeanDa.innerProduct, h]
+
+private theorem sortDedup_nil {α : Type} (key : α → List UInt8) :
+    LeanVM.Aggregate.sortDedup key [] = [] := by
+  simp [LeanVM.Aggregate.sortDedup, LeanVM.Aggregate.sortDedup.dedup]
+
+/-- The all-zero blob row, `LeanDa.logM` bits wide. -/
+private def zeroRow : List LeanDa.Symbol := List.replicate (2 ^ LeanDa.logM) 0
+
+/-- The blob matrix of the one all-zero row (its commitment, a Keccak value, stays opaque). -/
+private def zeroMatrix : LeanVM.Aggregate.BlobMatrix := ⟨[zeroRow], ⟨le_rfl, by decide⟩⟩
+
+/-- A request of the one all-zero blob row and nothing else, publishing `output`, is valid when
+`output` is sorted, has no signature claim and no leanPCS statement, and holds the matrix's root. -/
+private theorem zeroMatrix_valid (output : Option LeanVM.Aggregate.AggregateClaims)
+    (ho : ∀ c ∈ output, c.Sorted = true ∧ c.xmss = [] ∧ c.sphincs = [] ∧ c.leanPcs = [] ∧
+      c.daCommitment = some (LeanVM.Aggregate.bytesOfDigest zeroMatrix.commitment)) :
+    LeanVM.Aggregate.Request.Valid ⟨[], [], [], [], some zeroMatrix, output, 1⟩ := by
+  open LeanVM.Aggregate in
+  have hrows : zeroMatrix.rows = [zeroRow] := rfl
+  have hxs : Request.xmssSignatures ⟨[], [], [], [], some zeroMatrix, output, 1⟩ = [] :=
+    sortDedup_nil _
+  have hsp : Request.sphincsSignatures ⟨[], [], [], [], some zeroMatrix, output, 1⟩ = [] :=
+    sortDedup_nil _
+  refine ⟨by simp, by simp, by simp, by simp [hxs], by simp [hsp], by simp, ?_, ?_, ?_⟩
+  · intro matrix hmem
+    obtain rfl : matrix = zeroMatrix := (Option.some.inj hmem).symm
+    refine ⟨by simp [BlobMatrix.witness, hrows], zeroMatrix.rowCount.2,
+      by simp [BlobMatrix.witness, hrows, zeroRow], rfl, ?_⟩
+    intro row hrow
+    have hr : row = zeroRow := by simpa [BlobMatrix.witness, hrows] using hrow
+    subst hr
+    have hzero : (fun b : Fin (2 ^ LeanDa.logM) ↦ (zeroRow : List LeanDa.Symbol).getD b 0) =
+        fun _ ↦ 0 := by
+      funext b
+      simp [zeroRow, List.getD_eq_getElem?_getD]
+    rw [hzero]
+    exact innerProduct_zeroRow _
+  · simp [Request.weight, hxs, hsp, hrows, nodeWeight, nodeBudget]
+  · intro c hc
+    obtain ⟨hs, hx, hsph, hl, hd⟩ := ho c hc
+    refine ⟨hs, by simp [hx], by simp [hsph], by simp [hl], ?_⟩
+    simp [Request.daRoots, hd]
+
+/-- `Request.Valid` is not vacuous: the request of one all-zero blob row and nothing else. -/
+example : LeanVM.Aggregate.Request.Valid ⟨[], [], [], [], some zeroMatrix, none, 1⟩ :=
+  zeroMatrix_valid none (by simp)
+
+/-- `Request.Valid` is not vacuous with a requested output: the same request publishing its DA
+root. -/
+example : LeanVM.Aggregate.Request.Valid
+    ⟨[], [], [], [], some zeroMatrix,
+      some ⟨[], [], [], some (LeanVM.Aggregate.bytesOfDigest zeroMatrix.commitment)⟩, 1⟩ :=
+  zeroMatrix_valid _
+    (by simp [LeanVM.Aggregate.AggregateClaims.Sorted, LeanVM.Aggregate.StrictlySorted])
+
+/-- The request of no input is valid: an aggregation may publish no claim. -/
+example : LeanVM.Aggregate.Request.Valid ⟨[], [], [], [], none, none, 1⟩ := by
+  open LeanVM.Aggregate in
+  have hxs : Request.xmssSignatures ⟨[], [], [], [], none, none, 1⟩ = [] := sortDedup_nil _
+  have hsp : Request.sphincsSignatures ⟨[], [], [], [], none, none, 1⟩ = [] := sortDedup_nil _
+  refine ⟨by simp, by simp, by simp, by simp [hxs], by simp [hsp], by simp, by simp, ?_, by simp⟩
+  simp [Request.weight, hxs, hsp, nodeWeight, nodeBudget]
+
+/-- `Request.Valid` fails on a log inverse rate of `0`. -/
+example : ¬ LeanVM.Aggregate.Request.Valid ⟨[], [], [], [], none, none, 0⟩ :=
+  fun h ↦ absurd h.rate.1 (by decide)
 
 /-- The budget admits thirty-two children of `16000` claims each and refuses ninety-eight children. -/
 example : nodeWeight 32 0 0 0 0 (32 * 16000) ≤ nodeBudget ∧ ¬ nodeWeight 98 0 0 0 0 0 ≤ nodeBudget := by

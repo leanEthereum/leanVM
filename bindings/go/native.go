@@ -650,8 +650,7 @@ func LeanpcsStatement(claims [][]byte) ([40]byte, error) {
 // AggregateSignatures proves the union of the children's claims and statements, the raw
 // signatures' claims and the statement (LeanpcsStatement) of the claims in leanpcsOpeningProofs,
 // which are those of at most one statement, in order. Raw signatures and opening proofs are verified
-// first; children are neither consumed nor closed. At least one input is required, and at most 32
-// children, within the size budget.
+// first; children are neither consumed nor closed. At most 32 children, within the size budget.
 func AggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, leanpcsOpeningProofs []LeanpcsOpenedClaim) (*Aggregate, error) {
 	return aggregateSignatures(children, xmss, sphincs, nil, nil, leanpcsOpeningProofs, nil, false)
 }

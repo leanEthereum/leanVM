@@ -547,11 +547,32 @@ func TestAggregateRecursively(t *testing.T) {
 	}
 }
 
-func TestRejectsEmptyAggregation(t *testing.T) {
-	if aggregate, err := AggregateSignatures(nil, nil, nil, nil); err == nil {
-		aggregate.Close()
-		t.Fatal("an aggregation of nothing must fail")
+func TestAggregatesNoInput(t *testing.T) {
+	aggregate, err := AggregateSignatures(nil, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
 	}
+	defer aggregate.Close()
+	xmssClaims, err := aggregate.XmssClaims()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sphincsClaims, err := aggregate.SphincsClaims()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(xmssClaims) != 0 || len(sphincsClaims) != 0 {
+		t.Fatalf("claims = %x and %x, want none", xmssClaims, sphincsClaims)
+	}
+	encoded, err := aggregate.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	received, err := AggregateFromBytes(encoded, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	received.Close()
 }
 
 func TestProtocolVersion(t *testing.T) {

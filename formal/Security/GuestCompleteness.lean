@@ -8,7 +8,7 @@ public import Spec.Guest.Prover
 
 The guest program's completeness on the nodes within the deployed limits (`DeployedLimits`) whose
 children the verifier accepts, its execution made from the statement and the witness
-(`GuestExecutionComplete`). The soundness side is `GuestSoundness.lean`.
+(`GuestCompleteness`). The soundness side is `GuestSoundness.lean`.
 -/
 
 @[expose] public section
@@ -46,7 +46,7 @@ executor's run of the guest program on the advice made from the statement and th
 (`LeanVM.Guest.guestExecution`, `Spec/Guest/Prover.lean`) returns a valid execution of the guest
 program on the statement's digest, of committed size at most `Prover.maxCommitted`, the sizes the
 honest prover proves. Proved by `LeanVM.Guest.EndExec.guestExecution_complete_holds`. -/
-def GuestExecutionComplete : Prop :=
+def GuestCompleteness : Prop :=
   ∀ (statement : NodeStatement) (witness : NodeWitness),
     NodeRelation (bytecodeWords guestProgram) (deployedIv guestProgram) statement witness →
     DeployedLimits statement witness →

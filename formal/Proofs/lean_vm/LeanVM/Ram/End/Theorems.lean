@@ -10,15 +10,21 @@ import LeanVM.Guest.Binding
 import LeanVM.Guest.ExecBackendGuest
 import LeanVM.Guest.Batch.End
 import LeanVM.Protocol.ExperimentRpm
+public import LeanVM.Aggregate.Experiment
+import LeanVM.Aggregate.Complete
+public import LeanVM.Aggregate.SoundnessVcv
+import LeanVM.Aggregate.Soundness
 
 /-!
 # The end theorems at the compiled programs
 
 `theorems_hold_of`: `Security.Theorems` at the compiled extractor and decoder, `compile PE` and
 `compile PD`, from their facts (`ExtractorFacts`, `DecoderFacts` for `decode`, whose obligations
-hold: `decoderObligations_hold`) and the stack's
-(`StackFacts`), the end statements of the random-permutation model from their VCVio forms
-(`Protocol/ExperimentRpm.lean`, `Guest/Batch/End.lean`).
+hold: `decoderObligations_hold`) and the stack's (`StackFacts`), `aggregateKnowledgeSoundness` from
+three of the others (`Aggregate/Soundness.lean`), the end statements of the random-permutation model
+from their VCVio forms (`Protocol/ExperimentRpm.lean`, `Guest/Batch/End.lean`,
+`Aggregate/Experiment.lean`), and `aggregate`'s completeness from the others
+(`Aggregate/Complete.lean`).
 The checks of the guest's placed functions
 (`GuestChecks`) are an instance argument here, so that no module below `LeanVM/Checked.lean` imports the generated ones.
 `LeanVM.theorems_hold` is this at the compiled programs and at the checks' instance. `LeanVM.theorems_iff_vcv`:
@@ -37,14 +43,18 @@ variable [Guest.Compiled.Cpl.GuestChecks]
 public theorem theorems_hold_of {PE PD : MachineProgram} (FE : ExtractorFacts PE)
     (hS : StackFacts) (FD : DecoderFacts PD fun t ↦ Guest.End.decode t.memory) :
     Security.Theorems (leanVmKnowledgeExtractor := compile PE)
-      (guestWitnessDecoder := compile PD) where
-  leanVmKnowledgeSoundness :=
-    LeanVM.knowledgeSoundness_extractorComputedBy (knowledgeSoundness_of_facts FE hS)
-  leanVmCompleteness := LeanVM.completeness_of_vcv LeanVM.completeness_holds_vcv
-  guestKnowledgeSoundness := guestKnowledge_of_decode decoderObligations_hold FD
-  statementDigestBinds := LeanVM.Guest.Binding.digest_binds
-  guestExecutionComplete := LeanVM.Guest.EndExec.guestExecution_complete_holds
-  batchingSound := LeanVM.Guest.Batch.batchingSound_holds
+      (guestWitnessDecoder := compile PD) :=
+  have hK := LeanVM.knowledgeSoundness_extractorComputedBy (knowledgeSoundness_of_facts FE hS)
+  have hG := guestKnowledge_of_decode decoderObligations_hold FD
+  { leanVmKnowledgeSoundness := hK
+    leanVmCompleteness := LeanVM.completeness_of_vcv LeanVM.completeness_holds_vcv
+    guestKnowledgeSoundness := hG
+    guestCompleteness := LeanVM.Guest.EndExec.guestExecution_complete_holds
+    statementDigestBinds := LeanVM.Guest.Binding.digest_binds
+    batchingSound := LeanVM.Guest.Batch.batchingSound_holds
+    aggregateKnowledgeSoundness :=
+      LeanVM.Aggregate.aggregateKnowledgeSoundness_of hK hG LeanVM.Guest.Binding.digest_binds
+    aggregateCompleteness := LeanVM.Aggregate.aggregateCompleteness_holds }
 
 /--
 info: 'LeanVM.Ram.End.theorems_hold_of' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -64,18 +74,25 @@ bridged to the libraries by the ring isomorphisms and lemmas `formal/AGENTS.md` 
 public theorem theorems_iff_vcv (PE PD : CostMachine.Program) :
     Security.Theorems PE PD ↔
       (LeanVM.KnowledgeSoundnessVcv (LeanVM.extractorComputedByVcv PE) ∧ LeanVM.CompletenessVcv ∧
-        LeanVM.Node.GuestKnowledgeSoundness PD ∧ LeanVM.Node.StatementDigestBinds ∧
-        LeanVM.Guest.Completeness.GuestExecutionComplete ∧ LeanVM.Guest.Batch.BatchingSoundVcv) := by
+        LeanVM.Node.GuestKnowledgeSoundness PD ∧ LeanVM.Guest.Completeness.GuestCompleteness ∧
+        LeanVM.Node.StatementDigestBinds ∧ LeanVM.Guest.Batch.BatchingSoundVcv ∧
+        LeanVM.Aggregate.AggregateKnowledgeSoundnessVcv PD (LeanVM.extractorComputedByVcv PE) ∧
+        LeanVM.Aggregate.AggregateCompletenessVcv) := by
   constructor
   · intro h
     exact ⟨(LeanVM.knowledgeSoundness_extractorComputedBy_iff_vcv PE).1
         h.leanVmKnowledgeSoundness,
       LeanVM.completeness_iff_vcv.1 h.leanVmCompleteness, h.guestKnowledgeSoundness,
-      h.statementDigestBinds, h.guestExecutionComplete,
-      LeanVM.Guest.Batch.batchingSound_iff_vcv.1 h.batchingSound⟩
-  · rintro ⟨h1, h2, h3, h4, h5, h6⟩
+      h.guestCompleteness, h.statementDigestBinds,
+      LeanVM.Guest.Batch.batchingSound_iff_vcv.1 h.batchingSound,
+      (LeanVM.Aggregate.aggregateKnowledgeSoundness_iff_vcv PD PE).1
+        h.aggregateKnowledgeSoundness,
+      LeanVM.Aggregate.aggregateCompleteness_iff_vcv.1 h.aggregateCompleteness⟩
+  · rintro ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
     exact ⟨(LeanVM.knowledgeSoundness_extractorComputedBy_iff_vcv PE).2 h1,
-      LeanVM.completeness_iff_vcv.2 h2, h3, h4, h5, LeanVM.Guest.Batch.batchingSound_iff_vcv.2 h6⟩
+      LeanVM.completeness_iff_vcv.2 h2, h3, h4, h5, LeanVM.Guest.Batch.batchingSound_iff_vcv.2 h6,
+      (LeanVM.Aggregate.aggregateKnowledgeSoundness_iff_vcv PD PE).2 h7,
+      LeanVM.Aggregate.aggregateCompleteness_iff_vcv.2 h8⟩
 
 /--
 info: 'LeanVM.theorems_iff_vcv' depends on axioms: [propext, Classical.choice, Quot.sound]

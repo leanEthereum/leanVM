@@ -274,7 +274,6 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
 ///   [`leanpcs::MAX_CLAIMS_PER_STATEMENT`](crate::leanpcs::MAX_CLAIMS_PER_STATEMENT) opening proofs.
 /// - Fails when a raw signature does not verify, naming its list and index.
 /// - Fails when a raw leanPCS opening proof does not verify, naming its index.
-/// - Fails when the prover rejects the input, for example when it is empty.
 /// - Fails in a process forked while or after its parent started the pool.
 /// - Fails when the library's thread does not start.
 pub fn aggregate(
@@ -292,7 +291,7 @@ pub fn aggregate(
 ///
 /// # Errors
 ///
-/// As [`aggregate`]'s, and the prover rejects no claims and no statements, or one the inputs do not cover.
+/// As [`aggregate`]'s, and the prover rejects a claim or a statement the inputs do not cover.
 pub fn aggregate_only(
     children: &[&Aggregate],
     xmss: &[(xmss::PublicKey, Message, xmss::Signature)],
@@ -366,22 +365,21 @@ fn prove(
         .map(|(claim, opening_proof)| (claim.0.clone(), opening_proof.clone()))
         .collect();
     // `start` fixes the thread count, so a request the prover refuses for its claims fails first.
-    let claims = published(
+    covered(
         xmss.iter().map(|(key, message, _)| (*key, *message)),
         children.iter().map(|(claims, _)| &claims.lean_xmss[..]),
         only.as_ref().map(|claims| &claims.lean_xmss[..]),
-    )? + published(
+    )?;
+    covered(
         sphincs.iter().map(|(key, message, _)| (*key, *message)),
         children.iter().map(|(claims, _)| &claims.lean_sphincs[..]),
         only.as_ref().map(|claims| &claims.lean_sphincs[..]),
-    )? + published(
+    )?;
+    covered(
         leanpcs_statement.into_iter(),
         children.iter().map(|(claims, _)| &claims.lean_pcs[..]),
         only.as_ref().map(|claims| &claims.lean_pcs[..]),
     )?;
-    if claims == 0 {
-        return Err(invalid_input("nothing to publish"));
-    }
     on_library_thread(move || {
         start(0)?;
         let _proving = Proving(memory());
@@ -473,21 +471,22 @@ pub(crate) fn on_own_thread<T: Send>(
     })
 }
 
-/// How many claims of one list a proof of the request publishes: `only`, which the inputs must
-/// cover, or every claim they cover. Fails as the prover does.
-fn published<'a, T: Ord + Copy + 'a>(
+/// Fails as the prover does unless the inputs cover every claim, or statement, of `only`.
+fn covered<'a, T: Ord + Copy + 'a>(
     raw: impl Iterator<Item = T>,
     children: impl Iterator<Item = &'a [T]>,
     only: Option<&[T]>,
-) -> Result<usize, Error> {
-    let covered: BTreeSet<_> = raw.chain(children.flatten().copied()).collect();
-    match only {
-        None => Ok(covered.len()),
-        Some(only) if only.iter().all(|claim| covered.contains(claim)) => Ok(only.len()),
-        Some(_) => Err(invalid_input(
+) -> Result<(), Error> {
+    let Some(only) = only else {
+        return Ok(());
+    };
+    let inputs: BTreeSet<_> = raw.chain(children.flatten().copied()).collect();
+    if !only.iter().all(|claim| inputs.contains(claim)) {
+        return Err(invalid_input(
             "a requested claim is not covered by the inputs",
-        )),
+        ));
     }
+    Ok(())
 }
 
 /// The error the prover returns for a request it refuses.
