@@ -14,17 +14,15 @@ open LeanVM LeanVM.Core LeanVM.Core.Memory LeanVM.Compiler LeanVM.Semantics Lean
 open Functions (n op verdict)
 
 def one : PStmt := op (.set 12 (.const 1 0 0))
-def self1 : PStmt := op (.deref 13 0 0 .fp)
-def self2 : PStmt := op (.deref 13 0 14 .cell)
 /-- An arm's way into the table `nf`, at the selector in the cell `x`. -/
-def into (x nf e : Nat) : List PStmt := [op (.slot x nf e), op (.jump 12 e 14)]
-def toJoin : List PStmt := [op (.jump 12 30 14)]
+def into (x nf e : Nat) : List PStmt := [op (.slot x nf e), op (.jump 12 e 5)]
+def toJoin : List PStmt := [op (.jump 12 30 5)]
 
 def pl : List (Nat × Nat) := [(2, 2), (3, 3), (10, 20), (11, 21), (12, 4), (13, 40), (14, 41)]
 
-/-- Two parameters, one word returned, in the cell `4`. -/
+/-- Two parameters, one word returned, in the cell `4`; the frame's own pointer in the cell `5`. -/
 noncomputable def ck (l : List (Nat × Nat)) (body : List Stmt) (pb : List PStmt) : Option Bool :=
-  verdict (l.map fun x => (x.1, .cell x.2)) body (one :: self1 :: self2 :: pb) 60
+  verdict (l.map fun x => (x.1, .cell x.2)) body (one :: pb) 60
 
 /-- The two stages of `f`: the first's arms set `10`, the second's `11`. -/
 def a0 : List Stmt := [.atom (.copy (n 10) (n 2))]
@@ -35,7 +33,7 @@ def pa0 : List PStmt := [op (.mul 2 12 20)]
 def pa1 : List PStmt := [op (.xor 2 3 20)]
 def pb0 : List PStmt := [op (.mul 20 2 21)]
 def pb1 : List PStmt := [op (.xor 20 2 21)]
-def chain (stages : List (List (List PStmt))) : PStmt := .chain [] 30 2 31 12 14 [0, 2, 4] stages
+def chain (stages : List (List (List PStmt))) : PStmt := .chain [] 30 2 31 12 5 [0, 2, 4] stages
 def fin : List Stmt := [.atom (.add (n 12) (n 11) (n 10)), .ret [n 12]]
 def pfin : List PStmt := [op (.xor 21 20 4), .ret [] 12]
 
@@ -88,7 +86,7 @@ example : ret1 fin13 pfin13 = some true := by decide +kernel
 -- another selector, another table, a jump to another cell, no way out, the way to the join
 example : f a0 (pa0 ++ into 2 2 32) b1 pb1 fin pfin = some false := by decide +kernel
 example : f a0 (pa0 ++ into 3 0 32) b1 pb1 fin pfin = some false := by decide +kernel
-example : f a0 (pa0 ++ [op (.slot 3 2 32), op (.jump 12 31 14)]) b1 pb1 fin pfin = some false := by decide +kernel
+example : f a0 (pa0 ++ [op (.slot 3 2 32), op (.jump 12 31 5)]) b1 pb1 fin pfin = some false := by decide +kernel
 example : f a0 pa0 b1 pb1 fin pfin = some false := by decide +kernel
 example : f a0 (pa0 ++ toJoin) b1 pb1 fin pfin = some false := by decide +kernel
 -- the entry's cell written before, by the arm or by the head
