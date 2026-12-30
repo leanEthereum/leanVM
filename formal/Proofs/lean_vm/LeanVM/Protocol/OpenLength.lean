@@ -13,9 +13,10 @@ import Mathlib.Tactic.Ring
 /-!
 # Lengths of the pruned bytes
 
-`length_prunedBytes_le`, **`length_prunedOfOpenings_le`**: a phase's pruned bytes are at most
-`8 * row + 32 * height` a query: `8 * row` a distinct position, `32` a sibling, at most one a level
-and a distinct position. In a tree of digests of `w` words a sibling is `8 * w` bytes.
+`length_prunedBytes_le`, **`length_prunedOfOpenings_le`**: a phase's pruned bytes, of leaves of at
+most `width` words, are at most `8 * width + 32 * height` a query: `8 * width` a distinct position,
+`32` a sibling, at most one a level and a distinct position. In a tree of digests of `w` words a
+sibling is `8 * w` bytes.
 -/
 
 @[expose] public section
@@ -63,33 +64,46 @@ theorem length_prunedSiblings_le (node : ℕ → ℕ → Digest w) : ∀ (h l : 
           Nat.add_le_add h1 (h2.trans (Nat.mul_le_mul_left _ h3))
       _ = 8 * w * ((h + 1) * is.length) := by ring
 
-/-- **A pruned opening's length**: at most `8 * row + 8 * w * height` bytes a position. -/
+/-- **A pruned opening's length**, its leaves of at most `width` words: at most
+`8 * width + 8 * w * height` bytes a position. -/
 theorem length_prunedBytes_le (node : ℕ → ℕ → Digest w) (leafAt : ℕ → List K)
-    (height row : ℕ) (positions : List ℕ) :
-    (prunedBytes node leafAt height row positions).length ≤
-      positions.length * (8 * row + 8 * w * height) := by
+    (height width : ℕ) (positions : List ℕ) (hleaf : ∀ q ∈ positions, (leafAt q).length ≤ width) :
+    (prunedBytes node leafAt height positions).length ≤
+      positions.length * (8 * width + 8 * w * height) := by
   have hd := length_distinctPositions_le positions
-  have h1 := length_flatMap_le
-    (fun q ↦ ((leafAt q).drop ((leafAt q).length - row)).flatMap K.toBytes) (8 * row)
-    (distinctPositions positions) fun q _ ↦ by
-      rw [length_flatMap_toBytes, List.length_drop]
+  have h1 := length_flatMap_le (fun q ↦ (leafAt q).flatMap K.toBytes) (8 * width)
+    (distinctPositions positions) fun q hq ↦ by
+      rw [length_flatMap_toBytes]
+      have := hleaf q (mem_distinctPositions.mp hq)
       omega
   have h2 := length_prunedSiblings_le node height 0 (distinctPositions positions)
   have hrev (l : List Bytes) : l.reverse.flatten.length = l.flatten.length := by simp
   unfold prunedBytes prunedTokens leafRows
   rw [hrev, List.flatten_append, List.length_append, ← List.flatMap_def]
-  calc _ ≤ 8 * row * (distinctPositions positions).length +
+  calc _ ≤ 8 * width * (distinctPositions positions).length +
         8 * w * (height * (distinctPositions positions).length) := Nat.add_le_add h1 h2
-    _ = (distinctPositions positions).length * (8 * row + 8 * w * height) := by ring
+    _ = (distinctPositions positions).length * (8 * width + 8 * w * height) := by ring
     _ ≤ _ := Nat.mul_le_mul_right _ hd
 
 variable (H : Bytes → Digest256)
 
-/-- **A phase's pruned bytes**: at most `8 * row + 32 * height` bytes a query. -/
-theorem length_prunedOfOpenings_le (root : Digest256) (height row : ℕ) (ops : List Opening) :
-    (prunedOfOpenings H root height row ops).length ≤ ops.length * (8 * row + 32 * height) := by
-  have h := length_prunedBytes_le (labelOf H root height ops) (leafOf ops) height row
-    (ops.map (·.leafIndex))
+/-- The leaf the openings give at one of their positions is one of theirs. -/
+theorem leafOf_mem {ops : List Opening} {q : ℕ} (hq : q ∈ ops.map (·.leafIndex)) :
+    ∃ o ∈ ops, leafOf ops q = o.leaf := by
+  obtain ⟨o, ho, rfl⟩ := List.mem_map.mp hq
+  cases hf : ops.find? (·.leafIndex = o.leafIndex) with
+  | none => exact absurd (List.find?_eq_none.mp hf o ho) (by simp)
+  | some o' => exact ⟨o', List.mem_of_find?_eq_some hf, by simp [leafOf, hf]⟩
+
+/-- **A phase's pruned bytes**, its leaves of at most `width` words: at most
+`8 * width + 32 * height` bytes a query. -/
+theorem length_prunedOfOpenings_le (root : Digest256) (height width : ℕ) (ops : List Opening)
+    (hleaf : ∀ o ∈ ops, o.leaf.length ≤ width) :
+    (prunedOfOpenings H root height ops).length ≤ ops.length * (8 * width + 32 * height) := by
+  have h := length_prunedBytes_le (labelOf H root height ops) (leafOf ops) height width
+    (ops.map (·.leafIndex)) fun q hq ↦ by
+      obtain ⟨o, ho, he⟩ := leafOf_mem hq
+      exact he ▸ hleaf o ho
   rwa [List.length_map] at h
 
 end LeanVM.Protocol.Compile

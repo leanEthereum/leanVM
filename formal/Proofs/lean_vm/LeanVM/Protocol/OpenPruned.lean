@@ -23,7 +23,7 @@ import Mathlib.Tactic.NormNum
 
 A labelling `node level index` of a tree's nodes, consistent along the paths of the positions
 opened (each node the hash of its two children, the leaves' the hashes of their leaves, the
-`height`-th the root), has a pruned opening, `prunedTokens`: the rows at the distinct positions,
+`height`-th the root), has a pruned opening, `prunedTokens`: the leaves at the distinct positions,
 then a level at a time the siblings no path gives (`prunedSiblings`), as `Tree.openingTokens` writes
 them (`Tree.openingTokens_eq`). Its bytes, `prunedBytes`, are the tokens last first, the verifier
 reading them from the back.
@@ -164,21 +164,21 @@ def prunedSiblings (node : ℕ → ℕ → Digest w) : ℕ → ℕ → List ℕ 
   | _, 0, _ => []
   | l, h + 1, is => levelSiblings (node l) is ++ prunedSiblings node (l + 1) h (parentsOf is)
 
-/-- The rows of the leaves at `qs`: the last `row` words of each. -/
-def leafRows (leafAt : ℕ → List K) (row : ℕ) (qs : List ℕ) : List Bytes :=
-  qs.map fun q ↦ ((leafAt q).drop ((leafAt q).length - row)).flatMap K.toBytes
+/-- The leaves at `qs`, as bytes. -/
+def leafRows (leafAt : ℕ → List K) (qs : List ℕ) : List Bytes :=
+  qs.map fun q ↦ (leafAt q).flatMap K.toBytes
 
-/-- **The pruned opening of a labelled tree** at `positions`, in the order it is read: the last
-`row` words of the leaf at each distinct position, ascending, then the siblings. -/
-def prunedTokens (node : ℕ → ℕ → Digest w) (leafAt : ℕ → List K) (height row : ℕ)
+/-- **The pruned opening of a labelled tree** at `positions`, in the order it is read: the leaf at
+each distinct position, ascending, then the siblings. -/
+def prunedTokens (node : ℕ → ℕ → Digest w) (leafAt : ℕ → List K) (height : ℕ)
     (positions : List ℕ) : List Bytes :=
-  leafRows leafAt row (distinctPositions positions) ++
+  leafRows leafAt (distinctPositions positions) ++
     prunedSiblings node 0 height (distinctPositions positions)
 
 /-- The pruned opening's bytes: its tokens, the last read first. -/
-def prunedBytes (node : ℕ → ℕ → Digest w) (leafAt : ℕ → List K) (height row : ℕ)
+def prunedBytes (node : ℕ → ℕ → Digest w) (leafAt : ℕ → List K) (height : ℕ)
     (positions : List ℕ) : Bytes :=
-  (prunedTokens node leafAt height row positions).reverse.flatten
+  (prunedTokens node leafAt height positions).reverse.flatten
 
 /-- The path of position `q` in a labelled tree: its nodes' siblings, from the leaf up. -/
 def pathAt (node : ℕ → ℕ → Digest w) (height q : ℕ) : List (Digest w) :=
@@ -198,10 +198,10 @@ private theorem foldl_siblings (node : ℕ → ℕ → Digest256) : ∀ (h l : �
     rfl
 
 /-- **A tree's pruned opening** is `prunedTokens` of its levels and its word. -/
-theorem Tree.openingTokens_eq (t : Tree) (row : ℕ) (positions : List ℕ) :
-    t.openingTokens row positions =
+theorem Tree.openingTokens_eq (t : Tree) (positions : List ℕ) :
+    t.openingTokens positions =
       prunedTokens (fun l i ↦ (t.levels.getD l #[]).getD i default)
-        (fun q ↦ t.word (q % 2 ^ t.height)) t.height row positions := by
+        (fun q ↦ t.word (q % 2 ^ t.height)) t.height positions := by
   unfold Tree.openingTokens prunedTokens
   dsimp only
   rw [List.range_eq_range', foldl_siblings (fun l i ↦ (t.levels.getD l #[]).getD i default),
@@ -209,10 +209,10 @@ theorem Tree.openingTokens_eq (t : Tree) (row : ℕ) (positions : List ℕ) :
   rfl
 
 /-- **A tree's pruned opening's bytes** are `prunedBytes` of its levels and its word. -/
-theorem Tree.openingBytes_eq (t : Tree) (row : ℕ) (positions : List ℕ) :
-    t.openingBytes row positions =
+theorem Tree.openingBytes_eq (t : Tree) (positions : List ℕ) :
+    t.openingBytes positions =
       prunedBytes (fun l i ↦ (t.levels.getD l #[]).getD i default)
-        (fun q ↦ t.word (q % 2 ^ t.height)) t.height row positions := by
+        (fun q ↦ t.word (q % 2 ^ t.height)) t.height positions := by
   rw [Tree.openingBytes, Tree.openingTokens_eq, prunedBytes]
 
 /-! ## One level -/
@@ -451,55 +451,46 @@ theorem siblingsOf_prunedLevels (node : ℕ → ℕ → Digest w) : ∀ (h l : �
 
 /-! ## The opening -/
 
-/-- The rows of the leaves of a labelled tree are read back. -/
-theorem readLeaves_pruned {width row : ℕ} (leafAt : ℕ → List K) : ∀ (qs : List ℕ)
-    (acc : List (ℕ × List K)) (rest : Bytes),
-    (∀ q ∈ qs, ∃ words : List K, words.length = row ∧
-      leafAt q = List.replicate (width - row) 0 ++ words) →
-    readLeaves width row qs acc (rest ++ (leafRows leafAt row qs).reverse.flatten) =
+/-- The leaves of a labelled tree are read back. -/
+theorem readLeaves_pruned {width : ℕ} (leafAt : ℕ → List K) : ∀ (qs : List ℕ)
+    (acc : List (ℕ × List K)) (rest : Bytes), (∀ q ∈ qs, (leafAt q).length = width) →
+    readLeaves width qs acc (rest ++ (leafRows leafAt qs).reverse.flatten) =
       some (acc ++ qs.map fun q ↦ (q, leafAt q), rest)
   | [], acc, rest, _ => by simp [readLeaves, leafRows]
   | q :: qs, acc, rest, hleaf => by
-    obtain ⟨words, hw, he⟩ := hleaf q List.mem_cons_self
-    have hd : (leafAt q).drop ((leafAt q).length - row) = words := by
-      rw [he, List.length_append, List.length_replicate, hw, Nat.add_sub_cancel,
-        List.drop_left' (List.length_replicate ..)]
-    have ht := takeRowBack_toBytes words (rest ++ (leafRows leafAt row qs).reverse.flatten)
-    rw [hw] at ht
+    have ht := takeRowBack_toBytes (leafAt q) (rest ++ (leafRows leafAt qs).reverse.flatten)
+    rw [hleaf q List.mem_cons_self] at ht
     have ih := readLeaves_pruned leafAt qs (acc ++ [(q, leafAt q)]) rest
       fun q' hq' ↦ hleaf q' (List.mem_cons_of_mem _ hq')
     unfold readLeaves at ih ⊢
-    have hr : leafRows leafAt row (q :: qs) =
-        ((leafAt q).drop ((leafAt q).length - row)).flatMap K.toBytes :: leafRows leafAt row qs :=
-      rfl
-    rw [hr, hd, List.reverse_cons, List.flatten_append,
-      List.flatten_singleton, ← List.append_assoc, List.foldlM_cons]
+    have hr : leafRows leafAt (q :: qs) = (leafAt q).flatMap K.toBytes :: leafRows leafAt qs := rfl
+    rw [hr, List.reverse_cons, List.flatten_append, List.flatten_singleton, ← List.append_assoc,
+      List.foldlM_cons]
     dsimp only
     rw [ht]
     simp only [Option.map_some, bind, Option.bind_some]
-    rw [← he, ih, List.append_assoc]
+    rw [ih, List.append_assoc]
     rfl
 
 /-- **The pruned opening of a labelled tree is accepted**: for a labelling consistent along the
 paths of the positions (the leaves' nodes the hashes of the leaves, each parent the hash of its
-children, the `height`-th nodes the root) and leaves of `width - row` zeros then `row` words,
-`openWithHash` reads `prunedBytes` and returns, at each position, the leaf and the labelling's
-path, with the bytes before them. -/
+children, the `height`-th nodes the root) and leaves of `width` words, `openWithHash` reads
+`prunedBytes` and returns, at each position, the leaf and the labelling's path, with the bytes
+before them. -/
 theorem openWithHash_pruned (node : ℕ → ℕ → Digest256) (leafAt : ℕ → List K) (root : Digest256)
-    (height width row : ℕ) (ps : List ℕ) (rest : Bytes)
-    (hleaf : ∀ q ∈ ps, ∃ words : List K, words.length = row ∧
-      leafAt q = List.replicate (width - row) 0 ++ words)
+    (height width : ℕ) (ps : List ℕ) (rest : Bytes)
+    (hleaf : ∀ q ∈ ps, (leafAt q).length = width)
     (h0 : ∀ q ∈ ps, node 0 q = H ((leafAt q).flatMap K.toBytes))
     (hnode : ∀ k < height, ∀ q ∈ ps, node (k + 1) (q / 2 ^ (k + 1)) =
       H (digestBytes (node k (2 * (q / 2 ^ (k + 1)))) ++
         digestBytes (node k (2 * (q / 2 ^ (k + 1)) + 1))))
     (hroot : ∀ q ∈ ps, node height (q / 2 ^ height) = root) :
-    openWithHash (m := Id) H root height width row ps
-        (rest ++ prunedBytes node leafAt height row ps) =
+    openWithHash (m := Id) H root height width ps
+        (rest ++ prunedBytes node leafAt height ps) =
       some (ps.map fun q ↦ ⟨q, leafAt q, pathAt node height q⟩, rest) := by
   have hasc := distinctPositions_pairwise ps
   have hmem {q : ℕ} : q ∈ distinctPositions ps ↔ q ∈ ps := mem_distinctPositions
-  have hleaves := readLeaves_pruned (width := width) (row := row) leafAt (distinctPositions ps) []
+  have hleaves := readLeaves_pruned (width := width) leafAt (distinctPositions ps) []
     (rest ++ (prunedSiblings node 0 height (distinctPositions ps)).reverse.flatten)
     fun q hq ↦ hleaf q (hmem.mp hq)
   have hnodes : ((distinctPositions ps).map fun q ↦ (q, leafAt q)).map

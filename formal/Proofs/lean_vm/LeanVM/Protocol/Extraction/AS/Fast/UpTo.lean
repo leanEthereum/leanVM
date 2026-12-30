@@ -57,21 +57,21 @@ def skelReplayUpToD (d : Dict) : List Op → List E → ReplayState → List EvP
         ((none, none) :: u.1, u.2)
       | none => ([], .grind b :: sk, s)
     | _, _ => ([], .grind b :: sk, s)
-  | .commit height width row :: sk, _, s => match takeDigest s.proof, s.sponge.ground with
+  | .commit height width :: sk, _, s => match takeDigest s.proof, s.sponge.ground with
     | some (root, rest), none =>
       match absorbD d s.sponge (digestHalves root).1 dsObserve with
       | some sp0 =>
         match absorbD d sp0 (digestHalves root).2 dsObserve with
         | some sp1 =>
-          let roots := s.roots ++ [(root, height, width, row)]
+          let roots := s.roots ++ [(root, height, width)]
           let u := skelReplayUpToD d sk [] ⟨sp1, rest, roots⟩
           ((none, none) :: u.1, u.2)
-        | none => ([], .commit height width row :: sk, s)
-      | none => ([], .commit height width row :: sk, s)
-    | _, _ => ([], .commit height width row :: sk, s)
+        | none => ([], .commit height width :: sk, s)
+      | none => ([], .commit height width :: sk, s)
+    | _, _ => ([], .commit height width :: sk, s)
   | .query i depth count :: sk, cs, s => match s.roots[i]? with
-    | some (_, height, _, row) =>
-      match skipOpeningBytes height row (positionsOf depth count count cs.reverse) s.proof with
+    | some (_, height, width) =>
+      match skipOpeningBytes height width (positionsOf depth count count cs.reverse) s.proof with
       | some rest =>
         let u := skelReplayUpToD d sk [] ⟨s.sponge, rest, s.roots⟩
         ((none, none) :: u.1, u.2)
@@ -121,7 +121,7 @@ theorem skelReplayUpToD_eq (d : Dict) : ∀ (sk : List Op) (cs : List E) (s : Ve
         simp only [ReplayState.of] at ih
         simp only [Option.map_some, ih, upToD, List.map_cons]
         rfl
-    | commit ht w row =>
+    | commit ht w =>
       rcases hs : takeDigest s.proof with _ | ⟨root, rest⟩ <;>
         rcases hg : s.sponge.ground with _ | g <;>
         simp only [skelReplayUpToD, skelReplayUpTo, opStep, ReplayState.of, hs, hg, absorbD_eq] <;>
@@ -132,15 +132,15 @@ theorem skelReplayUpToD_eq (d : Dict) : ∀ (sk : List Op) (cs : List E) (s : Ve
         rcases absorb (m := Option) (fwdD d) sp0 (digestHalves root).2 dsObserve with _ | sp1
         · rfl
         · have ih := skelReplayUpToD_eq d sk []
-            { s with sponge := sp1, proof := rest, roots := s.roots ++ [(root, ht, w, row)] }
+            { s with sponge := sp1, proof := rest, roots := s.roots ++ [(root, ht, w)] }
           simp only [ReplayState.of] at ih
           simp only [Option.map_some, ih, upToD, List.map_cons]
           rfl
     | query i depth count =>
-      rcases hr : s.roots[i]? with _ | ⟨root, height, width, row⟩ <;>
+      rcases hr : s.roots[i]? with _ | ⟨root, height, width⟩ <;>
         simp only [skelReplayUpToD, skelReplayUpTo, opStep, ReplayState.of, hr] <;> try rfl
-      rw [skipOpeningBytes_eq height width row]
-      rcases skipOpening height width row _ s.proof with _ | o
+      rw [skipOpeningBytes_eq height width]
+      rcases skipOpening height width _ s.proof with _ | o
       · rfl
       · have ih := skelReplayUpToD_eq d sk [] { s with proof := o.2 }
         simp only [ReplayState.of] at ih
@@ -150,8 +150,8 @@ theorem skelReplayUpToD_eq (d : Dict) : ∀ (sk : List Op) (cs : List E) (s : Ve
 /-! ## The data past the stuck point -/
 
 /-- **`skelBlind`, its events reduced to their values.** -/
-def skelBlindD : List Op → Bytes → List (Digest256 × ℕ × ℕ × ℕ) →
-    Option (List EvP × Bytes × List (Digest256 × ℕ × ℕ × ℕ))
+def skelBlindD : List Op → Bytes → List (Digest256 × ℕ × ℕ) →
+    Option (List EvP × Bytes × List (Digest256 × ℕ × ℕ))
   | [], b, roots => some ([], b, roots)
   | .read :: sk, b, roots => match takeScalar b with
     | some (x, rest) => (skelBlindD sk rest roots).map fun r ↦ ((some x, none) :: r.1, r.2)
@@ -161,16 +161,16 @@ def skelBlindD : List Op → Bytes → List (Digest256 × ℕ × ℕ × ℕ) →
   | .grind _ :: sk, b, roots => match takeScalar b with
     | some (_, rest) => (skelBlindD sk rest roots).map fun r ↦ ((none, none) :: r.1, r.2)
     | none => none
-  | .commit height width row :: sk, b, roots => match takeDigest b with
+  | .commit height width :: sk, b, roots => match takeDigest b with
     | some (root, rest) =>
-      (skelBlindD sk rest (roots ++ [(root, height, width, row)])).map fun r ↦
+      (skelBlindD sk rest (roots ++ [(root, height, width)])).map fun r ↦
         ((none, none) :: r.1, r.2)
     | none => none
   | .query _ _ _ :: sk, b, roots =>
     (skelBlindD sk b roots).map fun r ↦ ((none, none) :: r.1, r.2)
 
 /-- **The parse without the sponge, on values, is the parse's.** -/
-theorem skelBlindD_eq : ∀ (sk : List Op) (b : Bytes) (roots : List (Digest256 × ℕ × ℕ × ℕ)),
+theorem skelBlindD_eq : ∀ (sk : List Op) (b : Bytes) (roots : List (Digest256 × ℕ × ℕ)),
     skelBlindD sk b roots = (skelBlind sk b roots).map fun x ↦ (x.1.map Ev.pair, x.2)
   | [], _, _ => rfl
   | .read :: sk, b, roots => by
@@ -188,7 +188,7 @@ theorem skelBlindD_eq : ∀ (sk : List Op) (b : Bytes) (roots : List (Digest256 
     · rfl
     · simp only [Option.bind_some, skelBlindD_eq sk rest _, Option.map_map]
       rfl
-  | .commit height width row :: sk, b, roots => by
+  | .commit height width :: sk, b, roots => by
     simp only [skelBlindD, skelBlind]
     rcases takeDigest b with _ | ⟨root, rest⟩
     · rfl
@@ -201,8 +201,8 @@ theorem skelBlindD_eq : ∀ (sk : List Op) (b : Bytes) (roots : List (Digest256 
 /-! ## Reads only -/
 
 /-- **A parse of reads without the sponge reads the bytes' first scalars.** -/
-theorem skelBlindD_reads : ∀ (n : ℕ) (b : Bytes) (roots : List (Digest256 × ℕ × ℕ × ℕ))
-    {r : List EvP × Bytes × List (Digest256 × ℕ × ℕ × ℕ)},
+theorem skelBlindD_reads : ∀ (n : ℕ) (b : Bytes) (roots : List (Digest256 × ℕ × ℕ))
+    {r : List EvP × Bytes × List (Digest256 × ℕ × ℕ)},
     skelBlindD (List.replicate n .read) b roots = some r →
       r.1.mapM (fun p : EvP ↦ p.1) = takeScalars n b
   | 0, b, roots, r, h => by
@@ -221,7 +221,7 @@ theorem skelBlindD_reads : ∀ (n : ℕ) (b : Bytes) (roots : List (Digest256 ×
 /-- **The partial replay of reads, then the parse of their rest, reads the bytes' first
 scalars.** -/
 theorem skelReplayUpToD_reads (d : Dict) : ∀ (n : ℕ) (cs : List E) (s : ReplayState)
-    {b : List EvP × Bytes × List (Digest256 × ℕ × ℕ × ℕ)},
+    {b : List EvP × Bytes × List (Digest256 × ℕ × ℕ)},
     skelBlindD (skelReplayUpToD d (List.replicate n .read) cs s).2.1
       (skelReplayUpToD d (List.replicate n .read) cs s).2.2.proof
       (skelReplayUpToD d (List.replicate n .read) cs s).2.2.roots = some b →
@@ -232,7 +232,7 @@ theorem skelReplayUpToD_reads (d : Dict) : ∀ (n : ℕ) (cs : List E) (s : Repl
     subst h
     rfl
   | n + 1, cs, s, b, h => by
-    have hstuck : ∀ {b : List EvP × Bytes × List (Digest256 × ℕ × ℕ × ℕ)},
+    have hstuck : ∀ {b : List EvP × Bytes × List (Digest256 × ℕ × ℕ)},
         skelBlindD (.read :: List.replicate n .read) s.proof s.roots = some b →
         b.1.mapM (fun p : EvP ↦ p.1) = takeScalars (n + 1) s.proof := fun hb ↦
       skelBlindD_reads (n + 1) s.proof s.roots hb

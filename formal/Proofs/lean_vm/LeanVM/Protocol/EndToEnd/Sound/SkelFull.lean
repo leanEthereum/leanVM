@@ -152,7 +152,6 @@ theorem opFits_of_sameNode {α : Type} {cs : List E} {q q' : VerifierProgram α}
   all_goals first
     | trivial
     | (obtain rfl := (hs : _ = _); exact h)
-    | (obtain ⟨rfl, rfl, rfl⟩ := (hs : _ ∧ _ ∧ _); exact h)
     | (obtain ⟨rfl, rfl⟩ := (hs : _ ∧ _); exact h)
 
 /-- **Replacing continuations by ones that never return keeps the operations** along a history on

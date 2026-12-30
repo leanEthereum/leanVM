@@ -84,7 +84,7 @@ def SameNode : VerifierProgram β → VerifierProgram β → Prop
   | read _, read _ => True
   | sample _, sample _ => True
   | grind b _, grind b' _ => b = b'
-  | commit h w r _, commit h' w' r' _ => h = h' ∧ w = w' ∧ r = r'
+  | commit h w _, commit h' w' _ => h = h' ∧ w = w'
   | query i ps _, query i' ps' _ => i = i' ∧ ps = ps'
   | _, _ => False
 
@@ -94,7 +94,7 @@ theorem sameNode_refl : ∀ q : VerifierProgram β, SameNode q q
   | read _ => trivial
   | sample _ => trivial
   | grind _ _ => rfl
-  | commit _ _ _ _ => ⟨rfl, rfl, rfl⟩
+  | commit _ _ _ => ⟨rfl, rfl⟩
   | query _ _ _ => ⟨rfl, rfl⟩
 
 theorem SameNode.isMove {q q' : VerifierProgram β} (h : SameNode q' q) : q'.IsMove ↔ q.IsMove := by
@@ -143,7 +143,7 @@ theorem sameNode_of_not_badAt {l : List Ev} {q : VerifierProgram β} (hb : ¬ Ba
     | read _ => trivial
     | sample _ => trivial
     | grind _ _ => rfl
-    | commit _ _ _ _ => exact ⟨rfl, rfl, rfl⟩
+    | commit _ _ _ => exact ⟨rfl, rfl⟩
     | query _ _ _ => exact ⟨rfl, rfl⟩
   · have he : g a = f a := Classical.byContradiction fun hne ↦ hb ⟨a, l₁, l₂, hs, hne⟩
     refine ⟨q, ?_, sameNode_refl q⟩
@@ -184,12 +184,12 @@ theorem reach_of_not_badAt {h₀ l : List Ev} (hl : (p.bind g).Reach h₀ l) (hb
       obtain rfl : b' = b := hs
       exact .grind (ih hb') hq'
     | _ => exact (hs : False).elim
-  | @commit l ht w r k word _ ha hw ih =>
+  | @commit l ht w k word _ ha hw ih =>
     have hb' : ¬ BadAt p f g l := fun h ↦ hb (badAt_append _ h)
     obtain ⟨q', hq', hs⟩ := sameNode_of_not_badAt hb' ha
     cases q' with
-    | commit ht' w' r' _ =>
-      obtain ⟨rfl, rfl, rfl⟩ : ht' = ht ∧ w' = w ∧ r' = r := hs
+    | commit ht' w' _ =>
+      obtain ⟨rfl, rfl⟩ : ht' = ht ∧ w' = w := hs
       exact .commit word (ih hb') hq' hw
     | _ => exact (hs : False).elim
   | @query l i ps k rows _ ha hans ih =>
@@ -243,14 +243,14 @@ noncomputable def bindNeverRet (hfg : ∀ a, g a = f a ∨ (g a).NeverRet)
         obtain rfl : b' = b := hs
         exact .inl (S.grind (reach_of_not_badAt hl hb') hq' (hD.resolve_right hb'))
       | _ => exact (hs : False).elim
-  commit {h₀ l ht w r k} word hl ha hw hD := by
+  commit {h₀ l ht w k} word hl ha hw hD := by
     by_cases hb : BadAt p f g (l ++ [Ev.commit ht w word])
     · exact .inr hb
     · have hb' : ¬ BadAt p f g l := fun h ↦ hb (badAt_append _ h)
       obtain ⟨q', hq', hs⟩ := sameNode_of_not_badAt hb' ha
       cases q' with
-      | commit ht' w' r' _ =>
-        obtain ⟨rfl, rfl, rfl⟩ : ht' = ht ∧ w' = w ∧ r' = r := hs
+      | commit ht' w' _ =>
+        obtain ⟨rfl, rfl⟩ : ht' = ht ∧ w' = w := hs
         exact .inl (S.commit word (reach_of_not_badAt hl hb') hq' hw (hD.resolve_right hb'))
       | _ => exact (hs : False).elim
   sample {h₀ l k} hl ha := by

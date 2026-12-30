@@ -71,10 +71,10 @@ theorem climbLevels_eq_withHash : ∀ (height : ℕ) (nodes : List (ℕ × Diges
     · rfl
     · exact bind_congr fun up ↦ bind_congr fun r ↦ by rcases r with _ | ⟨levels, top, rest⟩ <;> rfl
 
-theorem openWith_eq_withHash (root : Digest256) (height width row : ℕ) (ps : List ℕ)
+theorem openWith_eq_withHash (root : Digest256) (height width : ℕ) (ps : List ℕ)
     (bytes : Bytes) :
-    openWith F root height width row ps bytes =
-      openWithHash (keccak256With F) root height width row ps bytes := by
+    openWith F root height width ps bytes =
+      openWithHash (keccak256With F) root height width ps bytes := by
   simp only [openWith, openWithHash, climbLevels_eq_withHash, siblingIn_eq_merkle]
   rfl
 
@@ -86,7 +86,7 @@ theorem run_eq_withHash {α : Type} (P : VerifierProgram α) : ∀ s : VerifierP
   | read k ih => intro s; simp only [run, runWithHash, ih]; rfl
   | sample k ih => intro s; simp only [run, runWithHash, ih]
   | grind bits k ih => intro s; simp only [run, runWithHash, ih]; rfl
-  | commit height width row k ih => intro s; simp only [run, runWithHash, ih]; rfl
+  | commit height width k ih => intro s; simp only [run, runWithHash, ih]; rfl
   | query i ps k ih => intro s; simp only [run, runWithHash, ih, openWith_eq_withHash]; rfl
 
 theorem runProofBool_eq_withHash (P : VerifierProgram Bool) (seed : KeccakState) (π : Proof) :
@@ -185,7 +185,7 @@ theorem buildTreeM_eq_withHash (height : ℕ) (word : Word) :
   simp only [buildTreeM, buildTreeWithHash, leafDigestsM_eq_withHash, levelsM_eq_withHash]
 
 theorem runFrom_eq_withHash {α β : Type} (P : VerifierProgram α) :
-    ∀ (S : Option (Script β)) (sp : Sponge) (cs : List (Tree × ℕ)),
+    ∀ (S : Option (Script β)) (sp : Sponge) (cs : List Tree),
       runFrom F P S sp cs = runFromWithHash (keccak256With F) F grindTries P S sp cs := by
   induction P with
   | ret a => intro S sp cs; rfl
@@ -193,13 +193,13 @@ theorem runFrom_eq_withHash {α β : Type} (P : VerifierProgram α) :
   | read k ih => intro S sp cs; simp only [runFrom, runFromWithHash, ih]
   | sample k ih => intro S sp cs; simp only [runFrom, runFromWithHash, ih]
   | grind bits k ih => intro S sp cs; simp only [runFrom, runFromWithHash, ih]; rfl
-  | commit ht w row k ih =>
+  | commit ht w k ih =>
     intro S sp cs; simp only [runFrom, runFromWithHash, ih, buildTreeM_eq_withHash]
   | query i ps k ih => intro S sp cs; simp only [runFrom, runFromWithHash, ih]; rfl
 
 /-- A program followed by a result moves as the program: the run ends where either ends. -/
 private theorem runFrom_bind_ret {α γ β : Type} (P : VerifierProgram α) (f : α → γ) :
-    ∀ (S : Option (Script β)) (sp : Sponge) (cs : List (Tree × ℕ)),
+    ∀ (S : Option (Script β)) (sp : Sponge) (cs : List Tree),
       runFrom F (P.bind fun a ↦ .ret (f a)) S sp cs = runFrom F P S sp cs := by
   induction P with
   | ret a => intro S sp cs; rfl
@@ -207,7 +207,7 @@ private theorem runFrom_bind_ret {α γ β : Type} (P : VerifierProgram α) (f :
   | read k ih => intro S sp cs; simp only [VerifierProgram.bind, runFrom, ih]
   | sample k ih => intro S sp cs; simp only [VerifierProgram.bind, runFrom, ih]
   | grind bits k ih => intro S sp cs; simp only [VerifierProgram.bind, runFrom, ih]
-  | commit ht w row k ih => intro S sp cs; simp only [VerifierProgram.bind, runFrom, ih]
+  | commit ht w k ih => intro S sp cs; simp only [VerifierProgram.bind, runFrom, ih]
   | query i ps k ih => intro S sp cs; simp only [VerifierProgram.bind, runFrom, ih]
 
 end Monadic

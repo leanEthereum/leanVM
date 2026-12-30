@@ -17,6 +17,7 @@ public import LeanVM.Protocol.Errors
 public import LeanVM.Protocol.Verifier.Cost
 public import LeanVM.Protocol.EndToEnd.Sound.Moves
 import LeanVM.Protocol.KeccakHash
+import LeanVM.Facts.Layout
 import Mathlib.Tactic.Basify
 import Common.QueryCost
 import Mathlib.Tactic.ReduceModChar
@@ -32,8 +33,8 @@ permutation, one per block of the padded message, and a direct permutation call 
 (`hashBlocks`). Every hash the verifier and the honest prover compute has at most `2^37 + 9`
 bytes (`Short`): the IV's preimage (the `9`-byte version tag, then the bytecode, `16 · 2^logSize`
 words of `8` bytes, `logSize ≤ 30`), Merkle nodes (`64` bytes) and Merkle leaves (at most
-`8 · (width + row)` bytes, every commitment of the leanVM verifier program having width at most
-`128`, `WidthsLE`, and rows of at most `64` words, `VerifierProgram.Costs`).
+`8 · width` bytes, every commitment of the leanVM verifier program having width at most `128`,
+`WidthsLE`).
 So every query costs at most `⌊(2^37 + 9) / 136⌋ + 1 ≤ 2^30` calls, and a computation of `N`
 queries at most `N · 2^30` (`isWeightBound_of_isTotalQueryBound`):
 
@@ -134,7 +135,7 @@ def WidthsLE (W : ℕ) {α : Type} : VerifierProgram α → Prop
   | .read k => ∀ x, WidthsLE W (k x)
   | .sample k => ∀ x, WidthsLE W (k x)
   | .grind _ k => WidthsLE W k
-  | .commit _ w _ k => w ≤ W ∧ WidthsLE W k
+  | .commit _ w k => w ≤ W ∧ WidthsLE W k
   | .query _ _ k => ∀ rows, WidthsLE W (k rows)
 
 namespace WidthsLE
@@ -150,7 +151,7 @@ theorem bind {p : VerifierProgram α} {f : α → VerifierProgram β} (hp : Widt
   | read k ih => exact fun x ↦ ih x (hp x)
   | sample k ih => exact fun x ↦ ih x (hp x)
   | grind b k ih => exact ih hp
-  | commit ht w r k ih => exact ⟨hp.1, ih hp.2⟩
+  | commit ht w k ih => exact ⟨hp.1, ih hp.2⟩
   | query i ps k ih => exact fun rows ↦ ih rows (hp rows)
 
 theorem seq {p : VerifierProgram α} {f : α → VerifierProgram β} (hp : WidthsLE W p) (hf : ∀ a,
@@ -167,13 +168,27 @@ theorem of_moves {g : ℕ → Prop} {Q G : α → Prop} {p : VerifierProgram α}
   | read k ih => exact fun x ↦ ih x (h x)
   | sample k ih => exact fun x ↦ ih x (h x)
   | grind b k ih => exact ih h.2.2
-  | commit ht w r k ih => exact h.1.elim
+  | commit ht w k ih => exact h.1.elim
+  | query i ps k ih => exact fun rows ↦ ih rows (h rows)
+
+/-- A program without commitments, then a continuation at every value it returns. -/
+theorem of_moves_seq {g : ℕ → Prop} {Q G : α → Prop} {p : VerifierProgram α}
+    {f : α → VerifierProgram β} (h : Moves g False Q G p) (hf : ∀ a, Q a → WidthsLE W (f a)) :
+    WidthsLE W (p >>= f) := by
+  show WidthsLE W (p.bind f)
+  induction p with
+  | ret a => exact hf a h
+  | fail => trivial
+  | read k ih => exact fun x ↦ ih x (h x)
+  | sample k ih => exact fun x ↦ ih x (h x)
+  | grind b k ih => exact ih h.2.2
+  | commit ht w k ih => exact h.1.elim
   | query i ps k ih => exact fun rows ↦ ih rows (h rows)
 
 theorem fail : WidthsLE W (VerifierProgram.fail : VerifierProgram α) := trivial
 
-theorem commitP {ht w r : ℕ} (hw : w ≤ W) :
-    WidthsLE W (VerifierProgram.readCommitment ht w r) := ⟨hw, trivial⟩
+theorem commitP {ht w : ℕ} (hw : w ≤ W) :
+    WidthsLE W (VerifierProgram.readCommitment ht w) := ⟨hw, trivial⟩
 
 /-- A pure step that may fail, then a continuation at its value. -/
 theorem liftOption_seq {o : Option α} {f : α → VerifierProgram β} (hf : ∀ a, o = some a → WidthsLE W
@@ -259,13 +274,12 @@ theorem widthsLE_verifyWhir (logN logInvRate : ℕ) (target : E) (evaluateBasis 
   WidthsLE.liftOption_seq fun config hc ↦
     widthsLE_whirLevels logN _ evaluateBasis config 0 _ (ladder_folds _ _ _ hc)
 
-theorem widthsLE_commitStack (logN logInvRate lanes : ℕ) :
+theorem widthsLE_commitStack (logN logInvRate : ℕ) {lanes : ℕ} (hl : lanes ≤ maxWidth) :
     WidthsLE maxWidth (commitStack logN logInvRate lanes) :=
-  WidthsLE.liftOption_seq fun config hc ↦ by
+  WidthsLE.liftOption_seq fun config _ ↦ by
     cases config with
     | nil => exact WidthsLE.fail
-    | cons level rest =>
-      exact WidthsLE.commitP (pow_le (ladder_folds _ _ _ hc level (by simp)))
+    | cons level rest => exact WidthsLE.commitP hl
 
 /-- The commitment's out-of-domain sample commits nothing. -/
 theorem widthsLE_readOod (n : ℕ) : WidthsLE maxWidth (readOod n) :=
@@ -275,9 +289,11 @@ theorem widthsLE_readOod (n : ℕ) : WidthsLE maxWidth (readOod n) :=
 
 theorem widthsLE_verifyExecution (bytecode : List K) (publicInput : Digest256) :
     WidthsLE maxWidth (verifyExecution computedBytecodeValue bytecode publicInput) := by
-  refine WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (moves_readSizes bytecode)) fun p ↦ ?_
+  refine WidthsLE.of_moves_seq (g := fun _ ↦ True) (moves_readSizes_le bytecode) fun p hp ↦ ?_
   obtain ⟨layout, logInverseRate⟩ := p
-  refine WidthsLE.seq (widthsLE_commitStack _ _ _) fun _ ↦
+  obtain ⟨-, -, logMemory, tableRows, hbuild⟩ := hp
+  refine WidthsLE.seq (widthsLE_commitStack _ _
+      ((buildLayout_stackLanes_le hbuild).trans (by decide))) fun _ ↦
     WidthsLE.seq (widthsLE_readOod _) fun _ ↦
     WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (moves_verifyBusBalance layout))
       fun bus ↦
@@ -327,26 +343,26 @@ theorem allQ_absorbNonce (sp : Sponge) (n : E) :
   allQueriesSatisfy_bind (allQ_absorb _ _ _) fun _ ↦
     allQueriesSatisfy_bind (allQ_duplex _) fun _ ↦ allQ_pure _
 
-/-- An opening of leaves of at most `maxWidth` words and rows of at most `64` hashes short
-inputs: its leaves and pairs of digests. -/
-theorem allQ_open (root : Digest256) (height : ℕ) {width row : ℕ} (hw : width ≤ maxWidth)
-    (hr : row ≤ 64) (ps : List ℕ) (bytes : Bytes) :
-    AllQueriesSatisfy (openWithHash callKeccak256 root height width row ps bytes) Short :=
+/-- An opening of leaves of at most `maxWidth` words hashes short inputs: its leaves and pairs of
+digests. -/
+theorem allQ_open (root : Digest256) (height : ℕ) {width : ℕ} (hw : width ≤ maxWidth)
+    (ps : List ℕ) (bytes : Bytes) :
+    AllQueriesSatisfy (openWithHash callKeccak256 root height width ps bytes) Short :=
   openWithHash_induction callKeccak256 (fun {_} c (_ : ℕ) ↦ AllQueriesSatisfy c Short)
     (fun a ↦ allQ_pure a) (fun _ _ _ _ hx hf ↦ allQueriesSatisfy_bind hx hf)
-    (fun _ _ _ _ h ↦ h) root height width row ps bytes
+    (fun _ _ _ _ h ↦ h) root height width ps bytes
     (fun leaf hl ↦ allQ_queryH₀ (by
       rw [flatMap_kBytes_length, hl]
       unfold maxWidth at hw
       omega))
     (fun l r ↦ allQ_queryH₀ (pair_length l r))
 
-/-- The compiled run of a program whose commitments have leaves of at most `maxWidth` words and
-rows of at most `64` queries short inputs. -/
+/-- The compiled run of a program whose commitments have leaves of at most `maxWidth` words
+queries short inputs. -/
 theorem allQ_run {α : Type} {height : ℕ} :
     ∀ (P : VerifierProgram α) (s : VerifierProgramState) (n : ℕ) (Q : α → Prop),
       WidthsLE maxWidth P → P.Costs height n Q →
-      (∀ r ∈ s.roots, r.2.2.1 ≤ maxWidth ∧ r.2.2.2 ≤ 64) →
+      (∀ r ∈ s.roots, r.2.2 ≤ maxWidth) →
       AllQueriesSatisfy (Compile.runWithHash callKeccak256 callKeccakF1600 P s) Short
   | .ret _, _, _, _, _, _, _ => allQueriesSatisfy_pure _ _
   | .fail, _, _, _, _, _, _ => allQueriesSatisfy_pure _ _
@@ -370,7 +386,7 @@ theorem allQ_run {α : Type} {height : ℕ} :
       · exact allQ_run _ _ _ Q hP hC.2 hr
       · exact allQueriesSatisfy_pure _ _
     · exact allQueriesSatisfy_pure _ _
-  | .commit ht width row k, s, n, Q, hP, hC, hr => by
+  | .commit ht width k, s, n, Q, hP, hC, hr => by
     simp only [Compile.runWithHash]
     split
     · refine allQueriesSatisfy_bind (allQ_absorb _ _ _) fun sp ↦
@@ -380,14 +396,14 @@ theorem allQ_run {α : Type} {height : ℕ} :
       · exact hr r h
       · simp only [List.mem_singleton] at h
         subst h
-        exact ⟨hP.1, hC.2.1⟩
+        exact hP.1
     · exact allQueriesSatisfy_pure _ _
   | .query i ps k, s, n, Q, hP, hC, hr => by
     simp only [Compile.runWithHash]
     split
-    · rename_i root ht width row hi
+    · rename_i root ht width hi
       have hroot := hr _ (List.mem_of_getElem? hi)
-      refine allQueriesSatisfy_bind (allQ_open root ht hroot.1 hroot.2 ps s.proof) fun o ↦ ?_
+      refine allQueriesSatisfy_bind (allQ_open root ht hroot ps s.proof) fun o ↦ ?_
       split
       · exact allQ_run _ _ _ Q (hP _) (hC.2 _) hr
       · exact allQueriesSatisfy_pure _ _
@@ -527,7 +543,7 @@ theorem shapedFrom_congr (S : Strategy) {chal₁ chal₂ : List Ev → E} {α : 
   | .grind _ k, h, hc => by
     simp only [Strategy.ShapedFrom]
     exact shapedFrom_congr S _ _ fun h' hh' ↦ hc h' ((List.prefix_append _ _).trans hh')
-  | .commit _ _ _ k, h, hc => by
+  | .commit _ _ k, h, hc => by
     simp only [Strategy.ShapedFrom]
     exact and_congr_right fun _ ↦
       shapedFrom_congr S _ _ fun h' hh' ↦ hc h' ((List.prefix_append _ _).trans hh')
@@ -566,25 +582,25 @@ theorem histOK_append_of_nil {h : List Ev} (e : Ev) (he : commits [e] = []) (hh 
 
 /-- The trees the prover carries are those of the history's commitments: the same heights and
 words, in order. -/
-def TreesOK (cs : List (Tree × ℕ)) (h : List Ev) : Prop :=
-  cs.map (fun t ↦ (t.1.height, t.1.word)) = (commits h).map fun c ↦ (c.1, c.2.2)
+def TreesOK (cs : List Tree) (h : List Ev) : Prop :=
+  cs.map (fun t ↦ (t.height, t.word)) = (commits h).map fun c ↦ (c.1, c.2.2)
 
-theorem treesOK_append_of_nil {cs : List (Tree × ℕ)} {h : List Ev} (e : Ev) (he : commits [e] = [])
+theorem treesOK_append_of_nil {cs : List Tree} {h : List Ev} (e : Ev) (he : commits [e] = [])
     (hT : TreesOK cs h) : TreesOK cs (h ++ [e]) := by
   unfold TreesOK
   rw [commits_append, he, List.append_nil]
   exact hT
 
-theorem treesOK_commit {cs : List (Tree × ℕ)} {h : List Ev} (hT : TreesOK cs h) (ht w : ℕ)
-    (W : Word) (lv : Array (Array Digest256)) (row : ℕ) :
-    TreesOK (cs ++ [(⟨ht, W, lv⟩, row)]) (h ++ [Ev.commit ht w W]) := by
+theorem treesOK_commit {cs : List Tree} {h : List Ev} (hT : TreesOK cs h) (ht w : ℕ)
+    (W : Word) (lv : Array (Array Digest256)) :
+    TreesOK (cs ++ [⟨ht, W, lv⟩]) (h ++ [Ev.commit ht w W]) := by
   unfold TreesOK at hT ⊢
   rw [commits_append, List.map_append, List.map_append, hT]
   rfl
 
 /-- An opening the prover reads off a tree is the history's answer. -/
-theorem answer_of_treesOK {cs : List (Tree × ℕ)} {h : List Ev} (hT : TreesOK cs h) {i : ℕ}
-    {tree : Tree} {row : ℕ} (hc : cs[i]? = some (tree, row)) (ps : List ℕ) :
+theorem answer_of_treesOK {cs : List Tree} {h : List Ev} (hT : TreesOK cs h) {i : ℕ}
+    {tree : Tree} (hc : cs[i]? = some tree) (ps : List ℕ) :
     answer h i ps = some (ps.map fun q ↦ tree.word (q % 2 ^ tree.height)) := by
   have e := congrArg (·[i]?) hT
   simp only [List.getElem?_map, hc, Option.map_some] at e
@@ -598,7 +614,7 @@ theorem answer_of_treesOK {cs : List (Tree × ℕ)} {h : List Ev} (hT : TreesOK 
     rfl
 
 theorem allQ_proveFromM (S : Strategy) (fuel : ℕ) {α : Type} :
-    ∀ (P : VerifierProgram α) (sp : Sponge) (h : List Ev) (cs : List (Tree × ℕ)),
+    ∀ (P : VerifierProgram α) (sp : Sponge) (h : List Ev) (cs : List Tree),
       WidthsLE maxWidth P → (∀ chal, S.ShapedFrom chal P h) → HistOK h → TreesOK cs h →
       AllQueriesSatisfy (proveFromM callKeccak256 callKeccakF1600 S fuel P sp h cs) Short
   | .ret _, _, _, _, _, _, _, _ => allQ_pure _
@@ -621,9 +637,9 @@ theorem allQ_proveFromM (S : Strategy) (fuel : ℕ) {α : Type} :
     · exact allQueriesSatisfy_bind (allQ_absorbNonce _ _) fun r ↦
         allQueriesSatisfy_bind (allQ_proveFromM S fuel k r.2 _ cs hP (fun chal ↦ hG chal)
           (histOK_append_of_nil _ rfl hh) (treesOK_append_of_nil _ rfl hT)) fun _ ↦ allQ_pure _
-  | .commit ht w row k, sp, h, cs, hP, hG, hh, hT => by
+  | .commit ht w k, sp, h, cs, hP, hG, hh, hT => by
     simp only [proveFromM, buildTreeWithHash, bind_assoc, pure_bind]
-    have hs : WellShaped w (S.word h) := (hG fun _ ↦ 0).1.wellShaped
+    have hs : WellShaped w (S.word h) := (hG fun _ ↦ 0).1
     have hrows : RowsLE (S.word h) := fun p ↦ (hs p).symm ▸ hP.1
     have hh' : HistOK (h ++ [Ev.commit ht w (S.word h)]) := by
       intro c hc
@@ -638,12 +654,12 @@ theorem allQ_proveFromM (S : Strategy) (fuel : ℕ) {α : Type} :
       allQueriesSatisfy_bind (allQ_absorb _ _ _) fun _ ↦
         allQueriesSatisfy_bind (allQ_absorb _ _ _) fun _ ↦
           allQueriesSatisfy_bind (allQ_proveFromM S fuel k _ _ _ hP.2 (fun chal ↦ (hG chal).2)
-            hh' (treesOK_commit hT ht w (S.word h) lv.toArray row)) fun _ ↦ allQ_pure _
+            hh' (treesOK_commit hT ht w (S.word h) lv.toArray)) fun _ ↦ allQ_pure _
   | .query i ps k, sp, h, cs, hP, hG, hh, hT => by
     simp only [proveFromM]
     split
     · exact allQ_pure _
-    · rename_i tree row hi
+    · rename_i tree hi
       have ha := answer_of_treesOK hT hi ps
       have hG' : ∀ chal, S.ShapedFrom chal (k (ps.map fun q ↦ tree.word (q % 2 ^ tree.height)))
           (h ++ [Ev.query (ps.map fun q ↦ tree.word (q % 2 ^ tree.height))]) := fun chal ↦ by

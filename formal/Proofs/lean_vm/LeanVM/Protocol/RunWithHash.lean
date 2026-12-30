@@ -103,13 +103,12 @@ def openOneWithHash (root : Digest256) (height width q : ℕ) (o : Opening) : m 
 `openWith`): the leaves at the distinct positions, ascending, then the siblings a level at a time;
 reject unless every node reached at the top is `root`. Each query's opening, in order, and the
 bytes left before those read. -/
-def openWithHash (root : Digest256) (height width row : ℕ) (positions : List ℕ) (bytes : Bytes) :
+def openWithHash (root : Digest256) (height width : ℕ) (positions : List ℕ) (bytes : Bytes) :
     m (Option (List Opening × Bytes)) := do
   let distinct := positions.eraseDups.mergeSort (· ≤ ·)
   let leaves? := distinct.foldlM (m := Option) (init := (([] : List (ℕ × List K)), bytes))
     fun (acc, bytes) q ↦
-    (takeRowBack row bytes).map fun (words, bytes) ↦
-      (acc ++ [(q, List.replicate (width - row) 0 ++ words)], bytes)
+    (takeRowBack width bytes).map fun (words, bytes) ↦ (acc ++ [(q, words)], bytes)
   match leaves? with
   | none => pure none
   | some (leaves, bytes) => do
@@ -147,18 +146,18 @@ def runWithHash {α : Type} : VerifierProgram α → VerifierProgramState → m 
       if powOk bits pow then runWithHash k { s with sponge := sponge, proof := rest, read := read }
       else pure none
     | _, _ => pure none
-  | .commit height width row k, s => match takeDigest s.proof, s.sponge.ground with
+  | .commit height width k, s => match takeDigest s.proof, s.sponge.ground with
     | some (root, rest), none => do
       let (x0, x1) := digestHalves root
       let sponge ← absorb F s.sponge x0 dsObserve
       let sponge ← absorb F sponge x1 dsObserve
       let read := { s.read with scalars := s.read.scalars ++ [x0, x1] }
-      let roots := s.roots ++ [(root, height, width, row)]
+      let roots := s.roots ++ [(root, height, width)]
       runWithHash k { s with sponge := sponge, proof := rest, roots := roots, read := read }
     | _, _ => pure none
   | .query i ps k, s => match s.roots[i]? with
-    | some (root, height, width, row) => do
-      match ← openWithHash H root height width row ps s.proof with
+    | some (root, height, width) => do
+      match ← openWithHash H root height width ps s.proof with
       | some (openings, rest) =>
         let read := { s.read with openings := s.read.openings ++ [openings] }
         runWithHash (k (openings.map (·.leaf))) { s with proof := rest, read := read }
@@ -199,7 +198,7 @@ theorem run_bind_ret [LawfulMonad m] {α β : Type} (P : VerifierProgram α) (f 
     intro s; simp only [VerifierProgram.bind, run]; split
     · simp only [map_bind]; congr 1; funext r; split <;> simp [ih]
     · simp
-  | commit height width row k ih =>
+  | commit height width k ih =>
     intro s; simp only [VerifierProgram.bind, run]; split
     · simp [ih]
     · simp
@@ -246,7 +245,7 @@ theorem runWithHash_bind {α β : Type} (p : VerifierProgram α) (f : α → Ver
       · exact ih _
       · rfl
     · rfl
-  | commit h w r k ih =>
+  | commit h w k ih =>
     simp only [VerifierProgram.bind, runWithHash]
     split
     · exact ih _
@@ -310,15 +309,15 @@ theorem runWithHash_grind_eq_some_iff {α : Type} (bits : ℕ) (k : VerifierProg
 /-- **A `commit` runs** exactly when the root's 32 bytes are read off the proof, no grind's
 challenge waits, and the continuation runs, the root's two halves absorbed and recorded and the
 root kept with its shape. -/
-theorem runWithHash_commit_eq_some_iff {α : Type} (height width row : ℕ) (k : VerifierProgram α)
+theorem runWithHash_commit_eq_some_iff {α : Type} (height width : ℕ) (k : VerifierProgram α)
     (s : VerifierProgramState) (r : α × VerifierProgramState) :
-    runWithHash (m := Id) H F (.commit height width row k) s = some r ↔
+    runWithHash (m := Id) H F (.commit height width k) s = some r ↔
       ∃ root rest, takeDigest s.proof = some (root, rest) ∧ s.sponge.ground = none ∧
         runWithHash (m := Id) H F k
           { s with sponge := absorb (m := Id) F (absorb (m := Id) F s.sponge (digestHalves root).1
                        dsObserve) (digestHalves root).2 dsObserve,
                    proof := rest,
-                   roots := s.roots ++ [(root, height, width, row)],
+                   roots := s.roots ++ [(root, height, width)],
                    read := { s.read with scalars := s.read.scalars ++
                      [(digestHalves root).1, (digestHalves root).2] } } = some r := by
   simp only [runWithHash]
@@ -338,23 +337,23 @@ theorem runWithHash_query_eq_some_iff {α : Type} (i : ℕ) (ps : List ℕ)
     (k : List (List K) → VerifierProgram α) (s : VerifierProgramState)
     (r : α × VerifierProgramState) :
     runWithHash (m := Id) H F (.query i ps k) s = some r ↔
-      ∃ root height width row openings rest, s.roots[i]? = some (root, height, width, row) ∧
-        openWithHash (m := Id) H root height width row ps s.proof = some (openings, rest) ∧
+      ∃ root height width openings rest, s.roots[i]? = some (root, height, width) ∧
+        openWithHash (m := Id) H root height width ps s.proof = some (openings, rest) ∧
         runWithHash (m := Id) H F (k (openings.map (·.leaf)))
           { s with proof := rest,
                    read := { s.read with openings := s.read.openings ++ [openings] } } = some r := by
   simp only [runWithHash]
-  rcases hr : s.roots[i]? with _ | ⟨root, height, width, row⟩
+  rcases hr : s.roots[i]? with _ | ⟨root, height, width⟩
   · simp [pure]
   · constructor
     · intro h
       simp only [bind] at h
       split at h
-      · next openings rest hp => exact ⟨root, height, width, row, openings, rest, rfl, hp, h⟩
+      · next openings rest hp => exact ⟨root, height, width, openings, rest, rfl, hp, h⟩
       · simp [pure] at h
-    · rintro ⟨root', height', width', row', openings, rest, h1, hp, h⟩
+    · rintro ⟨root', height', width', openings, rest, h1, hp, h⟩
       simp only [Option.some.injEq, Prod.mk.injEq] at h1
-      obtain ⟨rfl, rfl, rfl, rfl⟩ := h1
+      obtain ⟨rfl, rfl, rfl⟩ := h1
       simp only [bind]
       rw [hp]
       exact h

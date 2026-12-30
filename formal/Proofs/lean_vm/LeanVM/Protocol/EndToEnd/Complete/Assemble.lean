@@ -36,9 +36,9 @@ the WHIR rate, each the scalar `E::new(n, 0)`), then the stack's level-0 word.
 * `whirAdmissible`: the stack's size and the rate are in WHIR's window, so the opening's
   completeness (`Whir.Complete.follows_commitStack`, `follows_verifyStackedOpening`) applies at
   the verifier's layout.
-* `ZeroPastBlocks`, `follows_commitStack_leanIsa`: a stack that holds zeros past its blocks, as a
-  witness's does (`zeroPastBlocks_stackOf`), has its word follow `commitStack` at the layout's
-  committed lanes.
+* `ZeroPastBlocks`: a stack that holds zeros past its blocks, as a witness's does
+  (`zeroPastBlocks_stackOf`), so past the layout's committed lanes, which the opening reads as
+  zero; `follows_commitStack_leanIsa`: the stack's word of those lanes follows `commitStack`.
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Complete
@@ -127,16 +127,21 @@ theorem zeroPastBlocks_stackOf {prog : LeanIsaProgram} {s : Sizes} {κ : ℕ}
     exact (blocks prog s).stackAt_getElem_of_total_le _ 0 h hx
   · simp [Vector.getD, h]
 
-/-- **The honest commitment follows `commitStack`** at the layout's committed lanes, for a stack
-that holds zeros past its blocks. -/
+/-- **The honest commitment follows `commitStack`** at the layout's committed lanes. -/
 theorem follows_commitStack_leanIsa (prog : LeanIsaProgram) {s : Sizes} (hs : s.Admissible prog)
-    {ρ : ℕ} (hρ : validRate ρ) {q : Column (leanIsaμ prog s)} (hz : ZeroPastBlocks prog s q)
-    (cs : Commits) :
-    Follows (fun cs' _ _ ↦ cs' = cs ++ [stackCommit (leanIsaμ prog s) ρ q])
-      (Script.commitS (stackWord (leanIsaμ prog s) ρ q))
+    {ρ : ℕ} (hρ : validRate ρ) (q : Column (leanIsaμ prog s)) (cs : Commits) :
+    Follows (fun cs' _ _ ↦ cs' = cs ++
+        [stackCommit (leanIsaμ prog s) ρ (verifierLayout prog s).stackLanes q])
+      (Script.commitS (stackWord (leanIsaμ prog s) ρ (verifierLayout prog s).stackLanes q))
       (commitStack (leanIsaμ prog s) ρ (verifierLayout prog s).stackLanes) cs :=
-  follows_commitStack (whirAdmissible prog hs hρ) q (stackLanes_le prog s)
-    (fun x hx ↦ hz x ((total_le_stackLanes_mul prog s).trans hx)) cs
+  follows_commitStack (whirAdmissible prog hs hρ) q cs
+
+/-- A stack that holds zeros past its blocks holds zeros past the layout's committed lanes. -/
+theorem zeroPastLanes {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanIsaμ prog s)}
+    (hz : ZeroPastBlocks prog s q) :
+    ∀ x, (verifierLayout prog s).stackLanes * 2 ^ (leanIsaμ prog s - laneBits) ≤ x →
+      q.values.getD x 0 = 0 :=
+  fun x hx ↦ hz x ((total_le_stackLanes_mul prog s).trans hx)
 
 /-! ## The commitment's out-of-domain sample -/
 
@@ -180,7 +185,7 @@ sequence of the phases' honest scripts (`honestRun`), and the simulation compose
 | phase | honest script | fact handed on |
 | --- | --- | --- |
 | `readAnnouncedSizes` | `announce s ρ` | the layout is `verifierLayout prog s`, the rate `ρ` |
-| `commitStack` | the stack's word, zero past the blocks | the commitments are `[stackCommit μ ρ q]` |
+| `commitStack` | the stack's word of the committed lanes | the commitments are `[stackCommit μ ρ lanes q]` |
 | `readOod` | `hOod` | the out-of-domain claim holds and is multilinear |
 | `verifyBusBalance` | `Phases.bus` | `BusGood`; its claims are on the framework's columns |
 | `tablePhase` | `Phases.table` | the claims are true, the virtual columns' the honest ones |
@@ -199,8 +204,8 @@ at most `maxStackedClaims` claims (counted in `follows_verifyExecution`). The bu
 input's claims are on the framework's columns whatever the run (`retOK_busColumns`,
 `retOK_publicColumns`, through `follows_retOK`), so the claims on the virtual columns the Keccak
 phase checks are the table's. Between the commitment and
-the opening no phase commits, so the opening runs from the commitments `[stackCommit μ ρ q]` it
-needs.
+the opening no phase commits, so the opening runs from the commitments `[stackCommit μ ρ lanes q]`
+it needs, the stack zero past the committed lanes.
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Complete
@@ -267,7 +272,7 @@ noncomputable def honestRun (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ) (q : 
     prog s))
     (P : Phases) : Script Unit :=
   (Script.sendList (announce s ρ)).bind fun _ ↦
-  (Script.commitS (stackWord (leanIsaμ prog s) ρ q)).bind fun _ ↦
+  (Script.commitS (stackWord (leanIsaμ prog s) ρ (verifierLayout prog s).stackLanes q)).bind fun _ ↦
   (hOod q).bind fun ood ↦
   P.bus.bind fun bus ↦
   (P.table bus).bind fun claims ↦
@@ -282,7 +287,7 @@ and the stacked opening's completeness, the honest run follows the verifier prog
 commitment: every `require` passes, whatever the challenges. -/
 theorem follows_verifyExecution {prog : LeanIsaProgram} {s : Sizes}
     {input : PublicInput} {ρ : ℕ} {q : Column (leanIsaμ prog s)} (hs : s.Admissible prog)
-    (hρ : validRate ρ) (hq : M3Holds (inst prog s) input q) (hz : ZeroPastBlocks prog s q)
+    (hρ : validRate ρ) (hq : M3Holds (inst prog s) input q) (hzero : ZeroPastBlocks prog s q)
     (P : Phases) (hP : P.Honest prog s q) :
     Follows (fun _ _ _ ↦ True) (honestRun prog s ρ q P)
       (verifyExecutionClaims computedBytecodeValue (bytecodeWords prog) (publicInputDigest input))
@@ -293,7 +298,7 @@ theorem follows_verifyExecution {prog : LeanIsaProgram} {s : Sizes}
   refine Follows.bind (fun cs₁ _ b hb ↦ ?_) _ _ _ (follows_readSizes prog hs hρ [])
   obtain ⟨rfl, rfl⟩ := hb
   simp only [stackLog_verifierLayout]
-  refine Follows.bind (fun cs₂ _ _ hc ↦ ?_) _ _ _ (follows_commitStack_leanIsa prog hs hρ hz [])
+  refine Follows.bind (fun cs₂ _ _ hc ↦ ?_) _ _ _ (follows_commitStack_leanIsa prog hs hρ q [])
   subst hc
   refine Follows.bind (fun cs₂' ood ood' hc ↦ ?_) _ _ _ (follows_readOod q _)
   obtain ⟨rfl, rfl, hoh, hom⟩ := hc
@@ -314,7 +319,8 @@ theorem follows_verifyExecution {prog : LeanIsaProgram} {s : Sizes}
   obtain ⟨rfl, rfl, hrh, hrm⟩ := hc
   rw [← Script.bind_ret (honestOpening _ _ _ _)]
   refine Follows.bind (fun _ _ _ _ ↦ Follows.ret_require hbus.bytecodeValue.symm trivial) _ _ _
-    (follows_verifyStackedOpening Whir.Complete.openingComplete hadm q _ ?_ ?_ ?_)
+    (follows_verifyStackedOpening Whir.Complete.openingComplete hadm (stackLanes_le prog s) q
+      (zeroPastLanes hzero) _ ?_ ?_ ?_)
   · have hl : (openingClaims prog s rs kr.1 ood).length = kr.1.length + 2 := by
       simp [openingClaims]
     rw [hl]

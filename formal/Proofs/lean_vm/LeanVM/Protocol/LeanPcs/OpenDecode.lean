@@ -181,8 +181,8 @@ def leafOf (ops : List Opening) (q : ℕ) : List K :=
   ((ops.find? (·.leafIndex = q)).map (·.leaf)).getD []
 
 /-- **The pruned bytes of a phase of openings**: of the labelling the openings give. -/
-def prunedOfOpenings (root : Digest320) (height row : ℕ) (ops : List Opening) : Bytes :=
-  prunedBytes (labelOf H root height ops) (leafOf ops) height row (ops.map (·.leafIndex))
+def prunedOfOpenings (root : Digest320) (height : ℕ) (ops : List Opening) : Bytes :=
+  prunedBytes (labelOf H root height ops) (leafOf ops) height (ops.map (·.leafIndex))
 
 /-! ## The labelling of openings that agree -/
 
@@ -237,15 +237,13 @@ end Agree
 
 /-- **The pruned bytes of a phase of openings that agree are read back**: `openWithHash` accepts
 them at the openings' positions and returns the openings, with the bytes before them. -/
-theorem openWithHash_prunedOfOpenings {root : Digest320} {height width row : ℕ}
+theorem openWithHash_prunedOfOpenings {root : Digest320} {height width : ℕ}
     {ops : List Opening} (rest : Bytes)
     (hok : ∀ o ∈ ops,
-      openOneWithHash (m := Id) H root height (width - row + row) o.leafIndex o = true)
-    (hleaf : ∀ o ∈ ops, ∃ words : List K, words.length = row ∧
-      o.leaf = List.replicate (width - row) 0 ++ words)
+      openOneWithHash (m := Id) H root height width o.leafIndex o = true)
     (hag : PhaseAgrees H ops) :
-    openWithHash (m := Id) H root height width row (ops.map (·.leafIndex))
-        (rest ++ prunedOfOpenings H root height row ops) = some (ops, rest) := by
+    openWithHash (m := Id) H root height width (ops.map (·.leafIndex))
+        (rest ++ prunedOfOpenings H root height ops) = some (ops, rest) := by
   have hag' : ∀ o ∈ ops, ∀ o' ∈ ops, PairAgrees H height o o' := fun o ho o' ho' ↦ by
     have h := hag o ho o' ho'
     rwa [(ownAt_of_openOne H (hok o ho)).2.1] at h
@@ -260,11 +258,11 @@ theorem openWithHash_prunedOfOpenings {root : Digest320} {height width row : ℕ
     · obtain rfl : k = height := by omega
       rw [labelOf, ite_eq_right (Nat.lt_irrefl _), htop o ho]
   have hopen := openWithHash_pruned H (labelOf H root height ops) (leafOf ops) root height width
-    row (ops.map (·.leafIndex)) rest
+    (ops.map (·.leafIndex)) rest
     (fun q hq ↦ by
       obtain ⟨o, ho, rfl⟩ := hmem hq
       rw [leafOf_eq hag' ho]
-      exact hleaf o ho)
+      exact ((openOneWithHash_id_iff H).mp (hok o ho)).1)
     (fun q hq ↦ by
       obtain ⟨o, ho, rfl⟩ := hmem hq
       have := hown ho 0 (Nat.zero_le _)

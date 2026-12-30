@@ -53,8 +53,8 @@ inductive Le : VerifierProgram α → VerifierProgram α → Prop where
   /-- A proof of work. -/
   | grind (bits : ℕ) {k k' : VerifierProgram α} : Le k k' → Le (grind bits k) (grind bits k')
   /-- A commitment. -/
-  | commit (height width row : ℕ) {k k' : VerifierProgram α} : Le k k' →
-      Le (commit height width row k) (commit height width row k')
+  | commit (height width : ℕ) {k k' : VerifierProgram α} : Le k k' →
+      Le (commit height width k) (commit height width k')
   /-- An opening. -/
   | query (i : ℕ) (positions : List ℕ) {k k' : List (List K) → VerifierProgram α} :
       (∀ rows, Le (k rows) (k' rows)) → Le (query i positions k) (query i positions k')
@@ -70,8 +70,8 @@ inductive Returns : VerifierProgram α → α → Prop where
   /-- After a proof of work. -/
   | grind (bits : ℕ) {k : VerifierProgram α} {a : α} : Returns k a → Returns (grind bits k) a
   /-- After a commitment. -/
-  | commit (height width row : ℕ) {k : VerifierProgram α} {a : α} : Returns k a →
-      Returns (commit height width row k) a
+  | commit (height width : ℕ) {k : VerifierProgram α} {a : α} : Returns k a →
+      Returns (commit height width k) a
   /-- After an opening. -/
   | query (i : ℕ) (positions : List ℕ) {k : List (List K) → VerifierProgram α} {a : α} (rows : List
       (List K)) :
@@ -83,7 +83,7 @@ theorem Le.refl : ∀ p : VerifierProgram α, Le p p
   | .read k => .read fun x ↦ Le.refl (k x)
   | .sample k => .sample fun x ↦ Le.refl (k x)
   | .grind b k => .grind b (Le.refl k)
-  | .commit h w r k => .commit h w r (Le.refl k)
+  | .commit h w k => .commit h w (Le.refl k)
   | .query i ps k => .query i ps fun r ↦ Le.refl (k r)
 
 /-- Sequencing refines, the continuation at every value the first program may return. -/
@@ -95,7 +95,7 @@ theorem Le.bind_of {p p' : VerifierProgram α} {f g : α → VerifierProgram β}
   | read _ ih => exact .read fun x ↦ ih x fun a h ↦ hf a (.read x h)
   | sample _ ih => exact .sample fun x ↦ ih x fun a h ↦ hf a (.sample x h)
   | grind b _ ih => exact .grind b (ih fun a h ↦ hf a (.grind b h))
-  | commit h w r _ ih => exact .commit h w r (ih fun a h' ↦ hf a (.commit h w r h'))
+  | commit h w _ ih => exact .commit h w (ih fun a h' ↦ hf a (.commit h w h'))
   | query i ps _ ih => exact .query i ps fun r ↦ ih r fun a h ↦ hf a (.query i ps r h)
 
 theorem Le.bind {p p' : VerifierProgram α} {f g : α → VerifierProgram β} (hp : Le p p') (hf : ∀ a,
@@ -118,9 +118,9 @@ theorem returns_bind {p : VerifierProgram α} {f : α → VerifierProgram β} {b
   | grind b k ih =>
     cases h with
     | grind _ h => obtain ⟨a, ha, hb⟩ := ih h; exact ⟨a, .grind _ ha, hb⟩
-  | commit hh w r k ih =>
+  | commit hh w k ih =>
     cases h with
-    | commit _ _ _ h => obtain ⟨a, ha, hb⟩ := ih h; exact ⟨a, .commit _ _ _ ha, hb⟩
+    | commit _ _ h => obtain ⟨a, ha, hb⟩ := ih h; exact ⟨a, .commit _ _ ha, hb⟩
   | query i ps k ih =>
     cases h with
     | query _ _ r h => obtain ⟨a, ha, hb⟩ := ih r h; exact ⟨a, .query _ _ r ha, hb⟩
@@ -149,16 +149,16 @@ theorem run_of_le {α : Type} {p q : VerifierProgram α} (hpq : VerifierProgram.
     intro s r h
     obtain ⟨n, rest, ht, hg, hp, h⟩ := (runWithHash_grind_eq_some_iff H F bits _ s r).mp h
     exact (runWithHash_grind_eq_some_iff H F bits _ s r).mpr ⟨n, rest, ht, hg, hp, ih h⟩
-  | commit height width row _ ih =>
+  | commit height width _ ih =>
     intro s r h
-    obtain ⟨root, rest, ht, hg, h⟩ := (runWithHash_commit_eq_some_iff H F height width row _ s r).mp h
-    exact (runWithHash_commit_eq_some_iff H F height width row _ s r).mpr ⟨root, rest, ht, hg, ih h⟩
+    obtain ⟨root, rest, ht, hg, h⟩ := (runWithHash_commit_eq_some_iff H F height width _ s r).mp h
+    exact (runWithHash_commit_eq_some_iff H F height width _ s r).mpr ⟨root, rest, ht, hg, ih h⟩
   | query i ps _ ih =>
     intro s r h
-    obtain ⟨root, height, width, row, openings, rest, hr, ho, h⟩ :=
+    obtain ⟨root, height, width, openings, rest, hr, ho, h⟩ :=
       (runWithHash_query_eq_some_iff H F i ps _ s r).mp h
     exact (runWithHash_query_eq_some_iff H F i ps _ s r).mpr
-      ⟨root, height, width, row, openings, rest, hr, ho, ih _ h⟩
+      ⟨root, height, width, openings, rest, hr, ho, ih _ h⟩
 
 /-- A refining program's accepted proof is the refined program's. -/
 theorem runProof_of_le {P Q : VerifierProgram Bool} (hPQ : VerifierProgram.Le P Q) {seed :

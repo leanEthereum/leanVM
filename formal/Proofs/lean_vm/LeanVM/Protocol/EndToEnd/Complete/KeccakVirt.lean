@@ -78,7 +78,7 @@ theorem follows_retOK {α β : Type} {R : Commits → α → β → Prop} {Q : �
   | commit W k ih =>
     intro P cs h hq
     cases P with
-    | commit ht w r k' =>
+    | commit ht w k' =>
       simp only [Follows] at h ⊢
       exact ⟨h.1, ih _ _ h.2 fun l a hl ↦ hq (Ev.commit ht w W :: l) a
         (by simpa [VerifierProgram.after] using hl)⟩

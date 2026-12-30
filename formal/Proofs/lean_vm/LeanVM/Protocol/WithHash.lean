@@ -78,11 +78,10 @@ def findNonceBelow (bits : ℕ) (sp : Sponge) (fuel : ℕ) : m (Option E) :=
 theorem grindTries_eq : grindTries = 2 ^ 25 := rfl
 
 /-- **The script `S` against the program `P`**, from the sponge `sp` and the trees `cs` committed
-so far, each with its row width: the bytes the proof holds from there on, or `none` if a
-proof-of-work search finds no nonce below `fuel`. A rejection, and an opening of a missing
-commitment, end the proof. -/
+so far: the bytes the proof holds from there on, or `none` if a proof-of-work search finds no
+nonce below `fuel`. A rejection, and an opening of a missing commitment, end the proof. -/
 def runFromWithHash (fuel : ℕ) {α β : Type} :
-    VerifierProgram α → Option (Script β) → Sponge → List (Tree × ℕ) → m (Option Bytes)
+    VerifierProgram α → Option (Script β) → Sponge → List Tree → m (Option Bytes)
   | .ret _, _, _, _ => pure (some [])
   | .fail, _, _, _ => pure (some [])
   | .read k, S, sp, cs => do
@@ -99,18 +98,18 @@ def runFromWithHash (fuel : ℕ) {α β : Type} :
       let r ← absorbNonce F sp n
       let t ← runFromWithHash fuel k (Script.afterGrind S) r.2 cs
       pure (t.map (n.toBytes ++ ·))
-  | .commit ht _ row k, S, sp, cs => do
+  | .commit ht _ k, S, sp, cs => do
     let tree ← buildTreeWithHash H ht (Script.wordOf S)
     let sp0 ← absorb F sp (digestHalves tree.root).1 dsObserve
     let sp1 ← absorb F sp0 (digestHalves tree.root).2 dsObserve
-    let r ← runFromWithHash fuel k (Script.afterCommit S) sp1 (cs ++ [(tree, row)])
+    let r ← runFromWithHash fuel k (Script.afterCommit S) sp1 (cs ++ [tree])
     pure (r.map (digestBytes tree.root ++ ·))
   | .query i ps k, S, sp, cs => match cs[i]? with
     | none => pure (some [])
-    | some (tree, row) => do
+    | some tree => do
       let rows := ps.map fun q ↦ tree.word (q % 2 ^ tree.height)
       let r ← runFromWithHash fuel (k rows) (Script.afterQuery rows S) sp cs
-      pure (r.map (· ++ tree.openingBytes row ps))
+      pure (r.map (· ++ tree.openingBytes ps))
 
 /-- **A proof from a script**: the script run against the program from the seed, or `none` if a
 proof-of-work search finds no nonce below `fuel`. -/

@@ -185,7 +185,7 @@ theorem commits_length_le_of_costs {α : Type} {height : ℕ} :
       simp only [commits]
       omega
     · simp at ha
-  | .commit ht w r k, n, _, e :: es, _, hc, ha => by
+  | .commit ht w k, n, _, e :: es, _, hc, ha => by
     cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at ha
     split at ha
     · have := commits_length_le_of_costs hc.2.2.2 ha
@@ -360,7 +360,7 @@ theorem descend_good {μ R : ℕ} (h : Whir.Admissible μ R) (D : ExactDecoder)
 /-- The words of the roots `u` read, inverted through the hash answers `H`. -/
 noncomputable def rootWords (H : Bytes → Option Digest256) (keys : List Bytes) (u : UpTo) :
     List (ℕ × ℕ × Word) :=
-  u.roots.map fun x ↦ (x.2.1, x.2.2.1, Extraction.committedWordC H keys x.1 x.2.1 x.2.2.1)
+  u.roots.map fun x ↦ (x.2.1, x.2.2, Extraction.committedWordC H keys x.1 x.2.1 x.2.2)
 
 /-- **The agreement-set extractor**, over the tuple decoder `D`: from the adversary's
 Keccak-256 and Keccak-f answers `H`, `F` and the proof `π`, the extractor's replay, the roots'
@@ -433,7 +433,7 @@ theorem extractAS_valid (D : ExactDecoder) {ℓ ℓ₀ : Log} {prog : LeanIsaPro
   obtain ⟨seed, s, hseed, hx⟩ := xrun_of_verify hv
   obtain ⟨d, hxg⟩ := xrun_leanVmProgramG hx
   obtain ⟨s₁, h₁, -, hrep, hroot⟩ :=
-    replayU_cut (F' := lookF ℓ) hxg ⟨rfl, fun _ h ↦ by simp at h⟩ fun _ _ ↦ rfl
+    replayU_cut (F' := lookF ℓ) hxg ⟨rfl⟩ fun _ _ ↦ rfl
   -- The extractor's replay agrees with the run's in its known rounds.
   obtain ⟨u, t, hext, hua, hur, ht, hagree⟩ := extractorReplay_cut hpre hseed hrep
   have hcomm := hroot.commits_eq
@@ -463,7 +463,7 @@ theorem extractAS_valid (D : ExactDecoder) {ℓ ℓ₀ : Log} {prog : LeanIsaPro
     have hr : ∀ y, Sum.inl (y, x.1) ∉ ℓ.drop ℓ₀.length := fun y hy ↦
       hroots ⟨x.1, by rw [hRR]; exact List.mem_map_of_mem hx, y, hy⟩
     rw [Extraction.MerkleProofs.committedWordC_eq hinj hks, hℓ₀,
-      committedWord_eq hf hr x.2.1 x.2.2.1]
+      committedWord_eq hf hr x.2.1 x.2.2]
   rw [hwords keys hkeys] at hT
   -- The descent of the good trace.
   have hwadm' : Whir.Admissible (μs prog s0) d.1.2 := by rw [μs, ← hlay]; exact hwadm

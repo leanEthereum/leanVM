@@ -105,7 +105,7 @@ script ends at the runner's node, the run from there is the commit-once honest p
 script's replay, in every monad, for every hash and permutation. -/
 theorem runFrom_eq_proveFromM (fuel : ℕ) {α β : Type} (Hs : Script β) :
     ∀ (P : VerifierProgram α) (S : Option (Script β)) (sp : Sponge) (h : List Ev)
-      (cs : List (Tree × ℕ)),
+      (cs : List Tree),
       Hs.walk h = S →
       runFromWithHash H F fuel P S sp cs = proveFromM H F (Strategy.ofScript Hs 0) fuel P sp h cs := by
   intro P
@@ -134,7 +134,7 @@ theorem runFrom_eq_proveFromM (fuel : ℕ) {α β : Type} (Hs : Script β) :
     · simp only
       congr 1; funext r; congr 1
       exact ih _ _ _ _ (by rw [Script.walk_append, hw, Script.afterGrind_eq _ bits])
-  | commit ht w row k ih =>
+  | commit ht w k ih =>
     intro S sp h cs hw
     have hm := ofScript_word Hs h
     rw [hw] at hm

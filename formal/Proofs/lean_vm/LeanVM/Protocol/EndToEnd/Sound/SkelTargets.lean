@@ -79,7 +79,7 @@ theorem opChalIn_mono (hF : ∀ x v, F x = some v → F' x = some v) {op : Op}
     · cases h
   | sample => exact h
   | read => cases h
-  | commit _ _ _ => cases h
+  | commit _ _ => cases h
   | query _ _ _ => cases h
 
 /-- **A target persists on more answers.** -/
@@ -146,7 +146,7 @@ theorem opIn_eq_of_chalIn {op : Op} {cs : List E} {s : VerifierProgramState} {t 
     rcases hg : s.sponge.ground with _ | c <;> simp only [hg, reduceCtorEq] at h
     simp only [opIn, opPreIn, squeezeIn, hg, List.nil_append, Option.some.inj h]
   | read => cases h
-  | commit _ _ _ => cases h
+  | commit _ _ => cases h
   | query _ _ _ => cases h
 
 /-! ## A hit of a target -/
@@ -255,7 +255,7 @@ theorem hitPast_of_skTarget (hf : ¬ Fail σ ℓ) {ℓ₀ : Log} (hpre : ℓ₀ 
       exact ht
     | sample => exact ht
     | read => cases ht
-    | commit _ _ _ => cases ht
+    | commit _ _ => cases ht
     | query _ _ _ => cases ht
   have hTj : T (ℓ.take j) i = some ⟨t, opBits op, bad h₁⟩ := by
     rw [hT _ hpre' (List.take_prefix _ _) (by rw [List.length_take]; exact lt_min hi₀j (hi₀j.trans hj.1)),

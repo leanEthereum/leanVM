@@ -85,7 +85,7 @@ theorem xrun_after {α : Type} :
         exact hw _ _ _ hm
       · simp at hr
     · simp at hr
-  | .commit height width _ k, s, h, _, _, _, hr => by
+  | .commit height width k, s, h, _, _, _, hr => by
     simp only [xrun] at hr
     split at hr
     · simp only [Option.bind_eq_some_iff] at hr
@@ -140,7 +140,7 @@ level. -/
 theorem commitStack_after_ret {logN logInvRate lanes : ℕ} {m : List Ev}
     (h : (commitStack logN logInvRate lanes).after m = some (.ret ())) :
     ∃ level rest W, Whir.ladder logN logInvRate = some (level :: rest) ∧
-      m = [Ev.commit (levelHeight logN level) (2 ^ level.fold) W] := by
+      m = [Ev.commit (levelHeight logN level) lanes W] := by
   obtain ⟨cfg, l₁, l₂, rfl, h1, h2⟩ := after_bind_ret h
   rcases hc : Whir.ladder logN logInvRate with _ | c
   · rw [hc] at h1
