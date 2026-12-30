@@ -865,7 +865,7 @@ pub(crate) mod tests {
     /// own checks run on the way: every query's folded row is the folded polynomial's value there, and every level
     /// keeps the running claim.
     #[test]
-    fn a_commitment_of_the_data_lanes_opens() {
+    fn commits_of_few_lanes_open() {
         for (log_n, lanes) in [(16usize, &[1usize, 5, 64][..]), (18, &[5, 64][..])] {
             let pc = verifier::derive_config(log_n, MIN_LOG_INV_RATE).unwrap();
             let lane_block = 1usize << (log_n - pc.folds[0]);

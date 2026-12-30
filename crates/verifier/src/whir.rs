@@ -358,7 +358,6 @@ pub fn verify_whir<T: Tree>(
         // Level 0 committed the K witness, one leaf word for each lane it commits, lane 0 first: the lanes it leaves
         // out are zero. Every deeper level committed a folded E one, three words per lane.
         let leaf_words = if level == 0 { lanes } else { 3 << fold_count };
-        let lanes_of = |row: &[K]| lanes_of(level, fold_count, row);
 
         if final_level {
             let residual = transcript.next_scalars(1 << mu)?;
@@ -369,7 +368,8 @@ pub fn verify_whir<T: Tree>(
                 let subspace = Subspace::new(mu);
                 for (&query, row) in queries.iter().zip(words) {
                     require(
-                        fold_row(lanes_of(&row), &level_folds) == novel_eval(&residual, &subspace.at(K(query))),
+                        fold_row(lanes_of(level, fold_count, &row), &level_folds)
+                            == novel_eval(&residual, &subspace.at(K(query))),
                         VerifierError::WhirFinalQuery,
                     )?;
                 }
@@ -401,7 +401,7 @@ pub fn verify_whir<T: Tree>(
         let batched: E = words
             .iter()
             .zip(&query_weights)
-            .map(|(row, &query_weight)| query_weight * fold_row(lanes_of(row), &level_folds))
+            .map(|(row, &query_weight)| query_weight * fold_row(lanes_of(level, fold_count, row), &level_folds))
             .sum();
         // The OOD claim takes lambda, the query batch lambda^2 times its own powers of lambda.
         claim += lambda * ood_value;
