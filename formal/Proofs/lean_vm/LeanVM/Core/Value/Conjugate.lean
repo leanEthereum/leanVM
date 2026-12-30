@@ -20,9 +20,6 @@ over `K` with `s(y) = y²` (`conjK`), and `s² = s⁻¹` takes `y` to `y² + y` 
 guest's `conjugate` computes either from the word's limbs, `x₀ + r·(x₁ + r·x₂)` for the root `r`
 (`conjK_eq`, `unconjK_eq`): it hints `x₀` and `x₁`, derives the top limb and checks all three in `K`
 (`limbs_iff`).
-
-`conjK_fold`: a pair of words of `K` weighed by `α` and `1 + α` is `A·p + s(B'·p)` in the cell
-`p = a + y·b` that holds it, for two constants of `α`.
 -/
 
 namespace LeanVM.Core.Value
@@ -119,27 +116,6 @@ theorem limbs_top (x : E) :
   rw [← eq_ofLimbs x] at key
   rw [key, ofK_eq_ofLimbs]
   simp only [k_add_self, zero_add]
-
-/-! ## A cell's two lanes, weighed -/
-
-/-- The factor of a cell in a fold by `α`: `y³ + y²·α`. -/
-def cellWeight (α : E) : E := E.ofLimbs 1 1 0 + E.ofLimbs 0 0 1 * α
-
-/-- The factor of a cell under the conjugation, `s⁻¹(y³ + y⁶·α)`, from `β = s⁻¹(α)`: `y⁵ + y³·β`. -/
-def cellConjWeight (β : E) : E := E.ofLimbs 1 1 1 + E.ofLimbs 1 1 0 * β
-
-/-- **A cell's two lanes, folded by `α`**: the cell `a + y·b` holds the odd lane `a` and the even lane `b`. -/
-theorem conjK_fold (a b : K) (α : E) :
-    α * ofK a + (1 + α) * ofK b =
-      cellWeight α * E.ofLimbs a b 0 + conjK (cellConjWeight (unconjK α) * E.ofLimbs a b 0) := by
-  rw [conjK_mul, cellConjWeight, conjK_add, conjK_mul, conjK_unconjK, cellWeight]
-  conv_lhs => rw [eq_ofLimbs α]
-  conv_rhs => rw [eq_ofLimbs α]
-  generalize α.limb 0 = c0, α.limb 1 = c1, α.limb 2 = c2
-  simp only [conjK, one_eq_ofLimbs, ofK_eq_ofLimbs, ofLimbs_limb0, ofLimbs_limb1, ofLimbs_limb2, mul_limbs,
-    add_limbs, ofLimbs_inj]
-  exact ⟨by linear_combination (-a - a * c1 - c1 * b - c2 * b) * k_two, by linear_combination (-(c1 * a) - c1 * b - 2 * c2 * b - 2 * b - c0 * b - a - a * c2) * k_two,
-    by linear_combination (-(c2 * a) - c2 * b - 2 * b - c0 * a - c0 * b - c1 * b - a) * k_two⟩
 
 end
 end LeanVM.Core.Value
