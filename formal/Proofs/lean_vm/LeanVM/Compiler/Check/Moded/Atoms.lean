@@ -341,7 +341,6 @@ theorem rhintK_ok (hE : EnvOk E cx) (hz : z ≠ .no) (h : Rel B f s) {fired : Li
   | inverse v dst =>
       obtain ⟨h1, f', h2, h3⟩ := needC_ok hz h hk
       exact ⟨_, f', need_of h1, h2, h3⟩
-  | cellAddress ptr _ => rw [rhintK, setC_eq] at hk; exact ⟨_, _, rfl, h.ins _, hk⟩
 
 theorem lhintK_ok (hE : EnvOk E cx) (hz : z ≠ .no) (h : Rel B f s) {fired : List Core.Hint} {lh : LHint} {k : St → R}
     (hk : lhintK E fired f lh k = z) : ∃ s' f', lhintIn cx fired s lh = some s' ∧ Rel B f' s' ∧ k f' = z := by
@@ -456,12 +455,11 @@ theorem fireHs_ok (hE : EnvOk E cx) (hz : z ≠ .no) (h : Rel B f s) {hs : List 
     (hk : fireHs E hs f k = z) :
     ∃ s' f', fireH cx s hs = some s' ∧ Rel B f' s' ∧ k f' = z := by
   obtain ⟨h1, h2⟩ := chk_ok hz hk
-  obtain ⟨h3, h2⟩ := chk_ok hz h2
   obtain ⟨s1, f1, h4, h5, h6⟩ := fireK_ok hE hz h h2
   obtain ⟨h7, h6⟩ := chk_ok hz h6
-  rw [allL_eq] at h1 h3
+  rw [allL_eq] at h1
   rw [isNil_eq, h5.hq] at h7
-  exact ⟨s1, f1, by simp [fireH, h1, h3, h4, need_of h7], h5, h6⟩
+  exact ⟨s1, f1, by simp [fireH, h1, h4, need_of h7], h5, h6⟩
 
 theorem fireP_ok (hE : EnvOk E cx) (hz : z ≠ .no) (h : Rel B f s) {pos : ℕ} {k : St → R} (hk : fireP E pos f k = z) :
     ∃ s' f', fireH cx s (ModedWalk.hk E pos) = some s' ∧ Rel B f' s' ∧ k f' = z := by
