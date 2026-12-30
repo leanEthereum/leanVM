@@ -68,7 +68,7 @@ Each instruction has its own table. Write $\rdf{\sep,\addr,\cnt,\val_0,\val_1, \
 \item the \emph{target} $v_2$, at the dereferenced address $p\cdot o_2$;
 \item the \emph{local} value $v_3$, at $\fp\cdot o_3$.
 \end{itemize}
-The store asserts $v_2=v_3$, so the row holds one value for both.
+The instruction asserts $v_2=v_3$, so the row holds one value for both.
 \begin{itemize}
 \item \textbf{Columns:} $\pc,\fp$; operands $o_1,o_2,o_3$; pointer $p$ (a single $\K$-limb); the local value $(v_{3,i})_{i\in\{0,1,2\}}$; memory counts $r_1,r_2,r_3$; bytecode count $r_{\mathrm{bc}}$.
 \item \textbf{Flushes:}
