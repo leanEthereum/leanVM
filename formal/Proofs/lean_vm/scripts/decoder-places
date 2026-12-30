@@ -3,10 +3,9 @@
 back end's place of each value of each compiled function, as the decoder reads it.
 
 For each compiled function `j < nFns` (`0` is `__jump_tables`, function `j ≥ 1` entry `j - 1` of the back end's
-input): whether it is a registered loop helper (`guestRegistered`, `1` or `0`) and the back end's place of each of its
-values (`guestPlaces`, one code per value index: the cell `c` as `c`, the cell `c` shifted by `g^e` as
-`c + 2^20 * (e + 1)`, no place as `0`). Read off the back end's tables, the file
-`lake exe guest-tables --decoder-inputs FILE` writes (its lines `registered …` and `row j …`).
+input): the back end's place of each of its values (`guestPlaces`, one code per value index: the cell `c` as `c`, the
+cell `c` shifted by `g^e` as `c + 2^20 * (e + 1)`, no place as `0`). Read off the back end's tables, the file
+`lake exe guest-tables --decoder-inputs FILE` writes (its lines `row j …`).
 `python3 -I scripts/decoder-places --backend FILE`, from any directory (the paths are lean_vm's); `--check` fails when
 a file differs.
 """
@@ -28,18 +27,14 @@ NS = "LeanVM.Guest.DecoderTables"
 
 
 def backend(path):
-    """The back end's registered flags and place codes, by function."""
-    reg, rows = None, {}
+    """The back end's place codes, by function."""
+    rows = {}
     for line in open(path).read().splitlines():
         w = line.split()
-        if not w:
-            continue
-        if w[0] == "registered":
-            reg = [int(x) for x in w[1:]]
-        elif w[0] == "row":
+        if w and w[0] == "row":
             rows[int(w[1])] = [int(x) for x in w[2:]]
-    assert reg is not None and rows, path
-    return reg, [rows[j] for j in range(len(rows))]
+    assert rows, path
+    return [rows[j] for j in range(len(rows))]
 
 
 def nat_list(xs):
@@ -68,7 +63,7 @@ end {NS}
 '''
 
 
-def places_files(reg, rows):
+def places_files(rows):
     """`GuestPlaces.lean` and its row modules `GuestPlaces/Rows{m}.lean`, path to text."""
     n = len(rows)
     mods = []  # each row module's [first function, last function, definitions' text, codes]
@@ -105,8 +100,7 @@ module
 # The guest decoder's places
 
 For each of the guest's {n} compiled functions `j` (`0` is `__jump_tables`, function `j ≥ 1` entry
-`j - 1` of the back end's input): whether it is a registered loop helper, whose self pointer is
-the cell past its arguments, and the back end's place of each of its values, one code per value
+`j - 1` of the back end's input): the back end's place of each of its values, one code per value
 index: the cell `c` as `c`, the cell `c` shifted by `g^e` (`Loc.shifted c e`) as
 `c + 2^20 * (e + 1)`; an index of no place as `0`. The codes are defined by runs of {ROW}, a function's last
 of at most {ROW}, in the modules `GuestPlaces/Rows*.lean`: the windows the kernel's checks of the decoder's frame
@@ -117,7 +111,6 @@ namespace {NS}
 
 @[expose] public section
 
-{genfiles.nat_array("guestRegistered", "Each function's registered flag: `1` for a registered loop helper, else `0`.", reg, "Nat")}
 {runs_parts}/-- Each function's place codes, by runs. -/
 def guestPlacesRuns : List (List (List Nat)) :=
     {" ++ ".join(f"guestPlacesRunsList{i}" for i in range(len(parts)))}
@@ -146,10 +139,9 @@ def main():
     ap.add_argument("--backend", required=True)
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
-    reg, rows = backend(os.path.abspath(a.backend))
+    rows = backend(os.path.abspath(a.backend))
     os.chdir(Path(__file__).resolve().parent.parent)
-    assert len(reg) == len(rows), (len(reg), len(rows))
-    files = places_files(reg, rows)
+    files = places_files(rows)
     stale = genfiles.sync(files, glob.glob(f"{ROWS_DIR}/Rows*.lean"), a.check)
     genfiles.fail_if_stale(stale, a.check)
     if not a.check:

@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.Located.Basic
 public import LeanVM.Guest.PlaceCode
 public import LeanVM.Guest.Compiled.DecoderTables
+public import LeanVM.Guest.DecoderTables.GuestPlaces
 public import LeanVM.Guest.DecoderTables.GuestTablesCheck
 public import LeanVM.Protocol.Extraction.Extractor
 import LeanVM.Semantics.Lemmas
