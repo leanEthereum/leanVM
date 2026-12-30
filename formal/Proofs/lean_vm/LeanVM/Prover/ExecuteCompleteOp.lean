@@ -249,12 +249,13 @@ theorem deref_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} 
   obtain ⟨a2u, hM2⟩ := hrd b v2 (by rw [maxCells_eq] at hb; omega) h2
   have hpK : IsInK p := hu
   obtain ⟨D', eD, hD1, hD2⟩ := St.derefCell_complete hs.dl hs.small (f := .wildPointer p) hb hpb
-  have fin : ∀ m0, s.mem ≤ m0 → Agree m0 M →
+  -- It is enough to find the store's memory `m0`: the written cell's put, or the two cells' link.
+  suffices h : ∃ m0, s.mem ≤ m0 ∧ Agree m0 M ∧
       runOp C s (.deref o1 o2 o3) = .ok { s with
         mem := ((m0.ensure (s.fp + o1)).ensure b).ensure (s.fp + o3), dl := D',
-        pc := s.pc + 1 } →
-      ∃ s', runOp C s (.deref o1 o2 o3) = .ok s' ∧ OpDone C M s s' r' := fun m0 le h e ↦
-    ⟨_, e, next_done ⟨((h.ensure a1u).ensure a2u).ensure a3u, hD1, hD2, hs.fp⟩
+        pc := s.pc + 1 } by
+    obtain ⟨m0, le, h, e⟩ := h
+    exact ⟨_, e, next_done ⟨((h.ensure a1u).ensure a2u).ensure a3u, hD1, hD2, hs.fp⟩
       (Mem.le_trans le (Mem.le_trans (Mem.le_trans (Mem.le_ensure _ _) (Mem.le_ensure _ _))
         (Mem.le_ensure _ _))) rfl rfl rfl hr.symm hnext hpc hsz⟩
   have hpre : ∀ X (F : Mem → Except Fault Mem), F s.mem = .ok X →
@@ -264,40 +265,27 @@ theorem deref_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} 
         .ok { s with mem := X, dl := D', pc := s.pc + 1 } := fun X F hF ↦ by
     rw [St.withMem_eq (s := { s with dl := D' }) (m := X) hF, ok_bind]; rfl
   have hM23 : M b = M (s.fp + o3) := by rw [hM2, hM3]; exact hv
+  -- The run up to the store.
+  simp only [runOp]
+  rw [cellAt_eq a1u, ok_bind, hs.agree.read w1, hM1, ok_bind]
+  simp only [hpK, not_true_eq_false, ↓reduceIte]
+  rw [eD, ok_bind]
+  dsimp only
+  rw [cellAt_eq a3u, ok_bind]
   by_cases w2 : s.mem.written b = true
   · obtain ⟨m0, e0, h0, le0, -⟩ := hs.agree.put (v := s.mem.peek b)
       (by rw [hs.agree.peek w2, hM23]) a3u
-    refine fin m0 le0 h0 ?_
-    simp only [runOp]
-    rw [cellAt_eq a1u, ok_bind, hs.agree.read w1, hM1, ok_bind]
-    simp only [hpK, not_true_eq_false, ↓reduceIte]
-    rw [eD, ok_bind]
-    dsimp only
-    rw [cellAt_eq a3u, ok_bind]
-    refine hpre _ _ ?_
+    refine ⟨m0, le0, h0, hpre _ _ ?_⟩
     simp only [w2, ↓reduceIte]; rw [e0, ok_bind]; rfl
   · by_cases w3 : s.mem.written (s.fp + o3) = true
     · obtain ⟨m0, e0, h0, le0, -⟩ := hs.agree.put (v := s.mem.peek (s.fp + o3))
         (by rw [hs.agree.peek w3, hM23]) a2u
-      refine fin m0 le0 h0 ?_
-      simp only [runOp]
-      rw [cellAt_eq a1u, ok_bind, hs.agree.read w1, hM1, ok_bind]
-      simp only [hpK, not_true_eq_false, ↓reduceIte]
-      rw [eD, ok_bind]
-      dsimp only
-      rw [cellAt_eq a3u, ok_bind]
-      refine hpre _ _ ?_
+      refine ⟨m0, le0, h0, hpre _ _ ?_⟩
       simp only [w2, w3, Bool.false_eq_true, ↓reduceIte]; rw [e0, ok_bind]; rfl
     · have g2 := Mem.get_of_not_written w2
       have g3 := Mem.get_of_not_written w3
-      refine fin _ (Mem.link_ok hs.agree.wf g2 g3).1 (hs.agree.link g2 g3 hM23 a2u a3u) ?_
-      simp only [runOp]
-      rw [cellAt_eq a1u, ok_bind, hs.agree.read w1, hM1, ok_bind]
-      simp only [hpK, not_true_eq_false, ↓reduceIte]
-      rw [eD, ok_bind]
-      dsimp only
-      rw [cellAt_eq a3u, ok_bind]
-      refine hpre _ _ ?_
+      refine ⟨_, (Mem.link_ok hs.agree.wf g2 g3).1, hs.agree.link g2 g3 hM23 a2u a3u,
+        hpre _ _ ?_⟩
       simp only [w2, w3, Bool.false_eq_true, ↓reduceIte]; rfl
 
 theorem inK_of {what : String} {v : E} (h : IsInK v) : inK what v = .ok (v.limb 0) := by
