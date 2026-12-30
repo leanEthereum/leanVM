@@ -124,7 +124,7 @@ theorem τ_eq : S.τ = Tables.vtHt S.rowsN 5 := by
 /-- **The `KECCAK` claims' point is a prefix of `chi`**: claim `113`'s, `chi` cut to the table's height. -/
 theorem kPt_eq (hbl : bytecode.length = 2 ^ 23) : S.kPt = S.H.chiW.take S.τ := by
   have hl := S.claims_length hbl
-  have h115 : S.claims[113].point = S.H.chiW.take (Tables.vtHt S.H.rows (Tables.vsEvTab 108)) := by
+  have h113 : S.claims[113].point = S.H.chiW.take (Tables.vtHt S.H.rows (Tables.vsEvTab 108)) := by
     have e : (S.claims.map (·.point))[113]? = _ := congrArg (·[113]?)
       (Tables.VtHonest.vtH_points (S.H_run (congrArg Fs.pend (S.gkr_inv hbl).2.1)).1 S.hrowsL hbl)
     rw [List.getElem?_map, List.getElem?_eq_getElem (show 113 < S.claims.length by omega), Option.map_some,
@@ -132,9 +132,9 @@ theorem kPt_eq (hbl : bytecode.length = 2 ^ 23) : S.kPt = S.H.chiW.take S.τ := 
     simpa using e
   have h5 : Tables.vtHt S.H.rows (Tables.vsEvTab 108) = S.τ := by
     rw [S.τ_eq, show Tables.vsEvTab 108 = 5 by decide +kernel]; rfl
-  rw [h5] at h115
+  rw [h5] at h113
   show ((keccakVirt S.claims).headD default).point = _
-  rw [S.virt_eq hbl, List.drop_eq_getElem_cons (by omega), List.take_succ_cons, List.headD_cons, h115]
+  rw [S.virt_eq hbl, List.drop_eq_getElem_cons (by omega), List.take_succ_cons, List.headD_cons, h113]
 
 theorem kPt_take (hbl : bytecode.length = 2 ^ 23) : S.kPt.take S.τ = S.H.chiW.take S.τ := by
   rw [S.kPt_eq hbl, List.take_take, Nat.min_self]

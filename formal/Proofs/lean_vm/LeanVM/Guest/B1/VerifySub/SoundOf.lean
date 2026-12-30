@@ -411,9 +411,9 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
   obtain ⟨hreq, hhead, hwords⟩ := lanes_facts hvirt F.hcl hcol hpts' F.hcew
   -- the `KECCAK` table's height is at most the table point's length
   have hτc : τ ≤ chis.length := by
-    have h115 : 113 < (F.claims.map (·.point)).length := by
+    have h113 : 113 < (F.claims.map (·.point)).length := by
       rw [List.length_map, F.hcl]; decide
-    obtain ⟨hl, -, ht, -⟩ := hpts 113 _ (List.getElem?_eq_getElem h115)
+    obtain ⟨hl, -, ht, -⟩ := hpts 113 _ (List.getElem?_eq_getElem h113)
     have e1 := hl (by decide)
     rw [show lay.logMemory = F.logMem from rfl,
       show lay.tableLogHeights = Tables.tableHeightsOf F.rowsN from rfl, claimLowDim_lane] at e1
