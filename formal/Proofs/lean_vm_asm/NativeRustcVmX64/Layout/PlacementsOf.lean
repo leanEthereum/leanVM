@@ -64,7 +64,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
   set P := sumF (κ m0) 0 with hP
   have hL44 : L ≤ 44 := hF.L_le
   have hP' : P ≤ 208 * 2 ^ 36 := hF.sumF_le' 0
-  have hrdx0 : (reg st.data .rdx).toNat = P := by rw [hI.rdx, psum_full]
+  have hrdx0 : (reg st.data .rdx).toNat = P := by rw [hI.rdx, psum_all]
   set sl := max 16 L with hsl
   -- `b34`: the shift `sl - 6`
   obtain ⟨hok4, hmem4, hcx4, hK4⟩ := ok_b34

@@ -22,18 +22,6 @@ open NativeRustcVm.Layout.PlacementsOf
 
 public section
 
-theorem plF_slot {κ : Nat → Nat} {c s : Nat} (h : slotF c = some s) :
-    plF κ c = some ⟨κ c, sumF κ (keyF κ qkeccak) + s * 2 ^ κ c⟩ := by
-  unfold plF; rw [h]
-
-theorem plF_block {κ : Nat → Nat} {c : Nat} (h : slotF c = none) (ho : virtualF c = false) :
-    plF κ c = some ⟨κ c, sumF κ (keyF κ c)⟩ := by
-  unfold plF; rw [h]; simp [ho]
-
-theorem plF_out {κ : Nat → Nat} {c : Nat} (h : slotF c = none) (ho : virtualF c = true) :
-    plF κ c = none := by
-  unfold plF; rw [h]; simp [ho]
-
 /-- `lslv`'s value without overflow. -/
 theorem shl_toNat {x y : BitVec 64} {a b : Nat} (hx : x.toNat = a) (hy : y.toNat = b)
     (hb : b < 64) (hlt : a * 2 ^ b < 2 ^ 64) :

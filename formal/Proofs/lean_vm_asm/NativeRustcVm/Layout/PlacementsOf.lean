@@ -12,7 +12,8 @@ public import NativeRustcVm.Layout.Values
   slot (`slotF`), `1` for a virtual column (`virtualF`).
 - The offsets `stack_offsets` gives the stacked columns' sizes (`ow_getD`, `ow_snd`) and their
   bounds (`sumF_le`, `fit`).
-- The committed lanes, from the stacked columns' sizes (`placementsOf_lanes`).
+- The sizes of the first `j` stacked columns (`psum`), all of them the stack's (`psum_all`), and the
+  committed lanes, from them (`placementsOf_lanes`).
 -/
 
 namespace NativeRustcVm.Layout.PlacementsOf
@@ -170,6 +171,30 @@ theorem placed_eq (κ : Nat → Nat) :
     (blockList.map fun c ↦ 2 ^ κ c).sum = sumF κ 0 := by
   rw [sumF_eq, ← blockList, List.filter_eq_self.mpr fun c hc ↦ by
     have := lt_of_mem_blockList hc; simp [keyF]; omega]
+
+/-- The sizes `2^κ` of the first `j` stacked columns. -/
+@[expose] def psum (κ : Nat → Nat) (j : Nat) : Nat := ((blockList.take j).map fun c ↦ 2 ^ κ c).sum
+
+theorem psum_succ (κ : Nat → Nat) {j : Nat} (hj : j < 106) :
+    psum κ (j + 1) = psum κ j + 2 ^ κ (blockList[j]'(by rw [blockList_length]; exact hj)) := by
+  unfold psum
+  rw [List.take_add_one, List.getElem?_eq_getElem (by rw [blockList_length]; exact hj)]
+  simp only [Option.toList_some, List.map_append, List.sum_append, List.map_cons, List.map_nil,
+    List.sum_cons, List.sum_nil, Nat.add_zero]
+
+theorem psum_all (κ : Nat → Nat) : psum κ 106 = sumF κ 0 := by
+  rw [← placed_eq]
+  unfold psum
+  rw [show 106 = blockList.length from blockList_length.symm, List.take_length]
+
+theorem psum_le (κ : Nat → Nat) (j : Nat) : psum κ j ≤ sumF κ 0 := by
+  rw [← psum_all]
+  unfold psum
+  have h := congrArg (fun l ↦ (l.map fun c ↦ 2 ^ κ c).sum) (List.take_append_drop j blockList)
+  simp only [List.map_append, List.sum_append] at h
+  rw [show blockList.take 106 = blockList from by
+    rw [show 106 = blockList.length from blockList_length.symm, List.take_length]]
+  omega
 
 /-- **The committed lanes**: the stacked columns' sizes, rounded up to a lane of `2^(stackLog - 6)`
 words. -/

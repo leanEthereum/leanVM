@@ -270,6 +270,18 @@ def plF (κ : Nat → Nat) (c : Nat) : Option Placement :=
   | some s => some ⟨κ c, sumF κ (keyF κ qkeccak) + s * 2 ^ κ c⟩
   | none => if virtualF c then none else some ⟨κ c, sumF κ (keyF κ c)⟩
 
+theorem plF_slot {κ : Nat → Nat} {c s : Nat} (h : slotF c = some s) :
+    plF κ c = some ⟨κ c, sumF κ (keyF κ qkeccak) + s * 2 ^ κ c⟩ := by
+  unfold plF; rw [h]
+
+theorem plF_block {κ : Nat → Nat} {c : Nat} (h : slotF c = none) (ho : virtualF c = false) :
+    plF κ c = some ⟨κ c, sumF κ (keyF κ c)⟩ := by
+  unfold plF; rw [h]; simp [ho]
+
+theorem plF_out {κ : Nat → Nat} {c : Nat} (h : slotF c = none) (ho : virtualF c = true) :
+    plF κ c = none := by
+  unfold plF; rw [h]; simp [ho]
+
 theorem mem_blockList {c : Nat} (hc : c < 208) (h : (slotF c).isNone = true) (h' : virtualF c = false) :
     c ∈ blockList :=
   List.mem_filter.mpr ⟨List.mem_range.mpr hc, by rw [isBlockF_eq c hc, h, h']; rfl⟩

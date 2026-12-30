@@ -18,18 +18,6 @@ open NativeRustcVm (WordAt WordsAt wordOf)
 
 public section
 
-theorem plF_slot {κ : Nat → Nat} {c s : Nat} (h : slotF c = some s) :
-    plF κ c = some ⟨κ c, sumF κ (keyF κ 5) + s * 2 ^ κ c⟩ := by
-  unfold plF; rw [h]; rfl
-
-theorem plF_block {κ : Nat → Nat} {c : Nat} (h : slotF c = none) (ho : virtualF c = false) :
-    plF κ c = some ⟨κ c, sumF κ (keyF κ c)⟩ := by
-  unfold plF; rw [h]; simp [ho]
-
-theorem plF_out {κ : Nat → Nat} {c : Nat} (h : slotF c = none) (ho : virtualF c = true) :
-    plF κ c = none := by
-  unfold plF; rw [h]; simp [ho]
-
 section
 variable [Labels] {m0 : MachineData}
 

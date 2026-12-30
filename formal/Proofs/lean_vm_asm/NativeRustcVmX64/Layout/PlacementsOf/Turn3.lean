@@ -63,7 +63,7 @@ theorem turn3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 208) {st 
       I3 m0 (c + 1) s.data) ∨ (c + 1 = 208 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b29Offset) ∧ I3 m0 208 s.data))
       st := by
   have hκ := hF.κ_le hc
-  have hsum := hF.sumF_le' (keyF (κ m0) 5)
+  have hsum := hF.sumF_le' (keyF (κ m0) qkeccak)
   -- `b22a`: `kappas[c]`
   have hkr : NativeRustcVm.Mapped m0.dmem (kk m0 + BitVec.ofNat 64 (8 * c)) 8 :=
     mapped_off (N := 1664) hF.kr.1 (by omega)
@@ -149,11 +149,11 @@ theorem turn3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 208) {st 
         show (reg st3.data .rcx).toNat = _
         rw [hK3' .rcx (by simp), hcx2]) (by omega) (by omega)
     have h15 : ((Sym.reg .rbx).eval (frameEnv m0 st3.data 4288 [] (fun _ ↦ 0) 0)).toNat =
-        sumF (κ m0) (keyF (κ m0) 5) := by
+        sumF (κ m0) (keyF (κ m0) qkeccak) := by
       show (reg st3.data .rbx).toNat = _
       rw [hK3' .rbx (by simp [cs])]; exact hI2.rbx
     simp only [PcOk] at hpc4
-    obtain ⟨hy4, -⟩ := pc_of (P := ¬ 2 ^ 64 ≤ sumF (κ m0) (keyF (κ m0) 5) + s * 2 ^ κ m0 c) hpc4
+    obtain ⟨hy4, -⟩ := pc_of (P := ¬ 2 ^ 64 ≤ sumF (κ m0) (keyF (κ m0) qkeccak) + s * 2 ^ κ m0 c) hpc4
       (by rw [SBool.eval, addC_eval, h15, hshl, decide_not])
     have hI4 : I3 m0 c st4.data := (hI2.of hb3 hd3 fun r hr ↦ hK3' r (m_axd r hr)).of hb4 hd4
       fun r hr ↦ kreg hm4 hK4 (m_ax r hr)

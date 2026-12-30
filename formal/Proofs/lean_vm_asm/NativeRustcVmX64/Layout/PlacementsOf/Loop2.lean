@@ -29,7 +29,7 @@ structure I3 (m0 : MachineData) (c : Nat) (d : MachineData) : Prop where
   le : c ≤ 208
   rax : (reg d .rax).toNat = c
   r15 : reg d .r15 = off (pp m0) (24 * c + 16)
-  rbx : (reg d .rbx).toNat = sumF (κ m0) (keyF (κ m0) 5)
+  rbx : (reg d .rbx).toNat = sumF (κ m0) (keyF (κ m0) qkeccak)
   rbp : reg d .rbp = rodataAddr .keccakSlot
   r13 : reg d .r13 = rodataAddr .keccakVirtual
   r12 : reg d .r12 = kk m0
@@ -214,13 +214,13 @@ theorem to3 (hp : Placed code k) (hF : Facts m0) {st : MachineState}
     hmem18 fun st1 hm1 hpc1 hb1 hd1 ↦ ?_
   have h5 : (5 : Nat) < 106 := by decide
   have hw5 := hI.done 5 h5 h5
-  rw [show blockList[5]'(by rw [blockList_length]; exact h5) = 5 from blockList_qkeccak] at hw5
-  have hr15 : (reg st1.data .rbx).toNat = sumF (κ m0) (keyF (κ m0) 5) := by
+  rw [blockList_qkeccak] at hw5
+  have hr15 : (reg st1.data .rbx).toNat = sumF (κ m0) (keyF (κ m0) qkeccak) := by
     show (st1.data.regs.get64 .rbx).toNat = _
     rw [hm1.regs .rbx _ h3]
     show ((frameEnv m0 st.data 4288 [] (fun _ ↦ 0) 0).load 0 2616 8).toNat = _
     rw [load_ofMachine (o := 2616) rfl hw5, UInt64.toNat_toBitVec, toNat_toUInt64 (by
-      have := Facts.sumF_le' hF (keyF (κ m0) 5); omega)]
+      have := Facts.sumF_le' hF (keyF (κ m0) qkeccak); omega)]
   obtain ⟨hok19, hmem19, hax19, h15, hK19⟩ := ok_b19
   refine step0 hF (b19_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b19 nofun (hpc1.trans rfl)
     hb1 hok19 hmem19 fun st2 hm2 hpc2 hb2 hd2 ↦ .done _

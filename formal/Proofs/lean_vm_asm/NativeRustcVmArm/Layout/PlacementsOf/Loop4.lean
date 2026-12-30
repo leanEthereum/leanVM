@@ -22,9 +22,6 @@ open NativeRustcVm.Layout.PlacementsOf
 
 @[expose] public section
 
-/-- The sizes `2^κ` of the first `j` stacked columns. -/
-def psum (κ : Nat → Nat) (j : Nat) : Nat := ((blockList.take j).map fun c ↦ 2 ^ κ c).sum
-
 section
 variable [Labels]
 
@@ -47,27 +44,6 @@ end
 end
 
 public section
-
-theorem psum_succ (κ : Nat → Nat) {j : Nat} (hj : j < 106) :
-    psum κ (j + 1) = psum κ j + 2 ^ κ (blockList[j]'(by rw [blockList_length]; exact hj)) := by
-  unfold psum
-  rw [List.take_add_one, List.getElem?_eq_getElem (by rw [blockList_length]; exact hj)]
-  simp only [Option.toList_some, List.map_append, List.sum_append, List.map_cons, List.map_nil,
-    List.sum_cons, List.sum_nil, Nat.add_zero]
-
-theorem psum_all (κ : Nat → Nat) : psum κ 106 = sumF κ 0 := by
-  rw [← placed_eq]
-  unfold psum
-  rw [show 106 = blockList.length from blockList_length.symm, List.take_length]
-
-theorem psum_le (κ : Nat → Nat) (j : Nat) : psum κ j ≤ sumF κ 0 := by
-  rw [← psum_all]
-  unfold psum
-  have h := congrArg (fun l ↦ (l.map fun c ↦ 2 ^ κ c).sum) (List.take_append_drop j blockList)
-  simp only [List.map_append, List.sum_append] at h
-  rw [show blockList.take 106 = blockList from by
-    rw [show 106 = blockList.length from blockList_length.symm, List.take_length]]
-  omega
 
 /-- `~(-1 << s)`, the mask of `s` ones. -/
 theorem mask_toNat (s : Nat) (hs : s < 64) :
