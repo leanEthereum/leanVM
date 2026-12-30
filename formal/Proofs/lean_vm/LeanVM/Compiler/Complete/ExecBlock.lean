@@ -238,11 +238,9 @@ theorem entryS_queues (tf : TracedFn) : (entryS tf).bq = [] ∧ (entryS tf).cq =
   unfold entryS
   split
   · exact ⟨h1.1, h1.2.1⟩
-  · have h2 := h1.trans (qeq_addRun _ 2 tf.core.params.length)
-    split
-    · have h3 := h2.trans (qeq_add _ (2 + tf.core.params.length))
-      exact ⟨h3.1, h3.2.1⟩
-    · exact ⟨h2.1, h2.2.1⟩
+  · have h3 := (h1.trans (qeq_addRun _ 2 tf.core.params.length)).trans
+      (qeq_add _ (2 + tf.core.params.length + tf.rets))
+    exact ⟨h3.1, h3.2.1⟩
 
 /-- **The `HeapBuf` hints of the body pair with the path's `HeapBuf` atoms** (`bufs_pair` from the
 entry state), the start of the body's tracked walk. -/
@@ -313,19 +311,17 @@ theorem opIn_hq {cx : MCx} {cur : Option Atom} {st st' : MSt} : ∀ {o : LOp}, o
       split at h <;> (simp only [Option.some.injEq] at h; subst h; rfl)
   | .xor .., h => by obtain ⟨-, rfl⟩ := need_some h; rfl
   | .mul .., h => by obtain ⟨-, rfl⟩ := need_some h; rfl
-  | .deref o1 o2 o3 mode, h => by
+  | .deref o1 o2 o3, h => by
       simp only [opIn] at h
       split at h
       · cases h
       · split at h
+        · simp only [Option.some.injEq] at h; subst h; rfl
         · split at h
           · simp only [Option.some.injEq] at h; subst h; rfl
           · split at h
             · simp only [Option.some.injEq] at h; subst h; rfl
-            · split at h
-              · simp only [Option.some.injEq] at h; subst h; rfl
-              · simp only [Option.some.injEq] at h; subst h; rfl
-        · simp only [Option.some.injEq] at h; subst h; rfl
+            · simp only [Option.some.injEq] at h; subst h; rfl
   | .jump .., h => by obtain ⟨-, rfl⟩ := need_some h; rfl
   | .slot .., h => by obtain ⟨-, rfl⟩ := need_some h; rfl
   | .keccak .., h => by
@@ -371,7 +367,7 @@ theorem chkL_exits_hq {cx : MCx} : ∀ (ss : List PStmt) (pos ex : ℕ) (st st' 
                 rw [← finish_hq hf, ← opIn_hq h3, this]
         | call hh c =>
             simp only [chkS] at h1
-            obtain ⟨-, h1⟩ := ite_none h1
+            replace h1 := (ite_none (ite_none h1).2).2
             split at h1
             · cases h1
             · cases hf : finish cx st <;> simp [drain, hf] at h1
@@ -404,7 +400,7 @@ theorem chkL_exit_ops {cx : MCx} : ∀ (ss : List PStmt) (pos ex : ℕ) (st st' 
             · cases h1
         | call hh c =>
             simp only [chkS] at h1
-            obtain ⟨-, h1⟩ := ite_none h1
+            replace h1 := (ite_none (ite_none h1).2).2
             split at h1
             · cases h1
             · cases hf : finish cx st <;> simp [drain, hf] at h1

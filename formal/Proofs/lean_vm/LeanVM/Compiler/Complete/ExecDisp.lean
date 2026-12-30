@@ -59,7 +59,7 @@ end IW
 /-- **What the check gives of a fused dispatch.** -/
 theorem disp_parse {cx : MCx} {h : List LHint} {callees : List FnId} {nfp joinCell x entry one : Cell}
     {first : ℕ} {args rets : List Cell} {pos : ℕ} {exit : Bool} {cs cs' : List Stmt} {st st' : MSt}
-    (hc : chkS cx (.dispatch h callees nfp joinCell x entry one first args rets) pos exit cs st =
+    (hc : chkS cx (.dispatch h callees nfp joinCell x entry one sfp first args rets) pos exit cs st =
       some (st', cs')) :
     ∃ st1 xv as rs s2 st3, noHints cx (pos + 1) (args.length + 4 + rets.length) = true ∧
       (hintsAt cx pos).getLast? = some (.allocFrameSel nfp x callees) ∧
@@ -160,7 +160,7 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
     {nfp joinCell x entry one : Cell} {first : ℕ} {args rets : List Cell}
     (hds : (callees, nfp, x) ∈ dispatchSites X.pf.fn.body)
     (htb : (first, callees.map some) ∈ tablesOf X.pf.fn.body) (hct : ∀ g ∈ callees, X.CallTab none g) :
-    X.TS ck X.Fin kret khalt (.dispatch h callees nfp joinCell x entry one first args rets) := by
+    X.TS ck X.Fin kret khalt (.dispatch h callees nfp joinCell x entry one sfp first args rets) := by
   intro pos exit cs csk csk' st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr hlen hF1 hF2
     hex hsl hsk
   obtain ⟨st1, xv, as1, rs, s2, st3, hnh, hlast, h1, h2, hs2x, hcx, hcin, hal, hrl, hz, h3, hxS, honeS, rfl⟩ :=
@@ -181,7 +181,7 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
   cases hofJ
   simp only [OpSmall] at hsmJ
   -- the head: the hints but the last fire, then the shared frame's reservation
-  have hpb : pbS X.cx X.σ (.dispatch h callees nfp joinCell x entry one first args rets) csk pos =
+  have hpb : pbS X.cx X.σ (.dispatch h callees nfp joinCell x entry one sfp first args rets) csk pos =
       IW.bufsOf (hintsAt X.cx pos) := rfl
   have hpairs : X.PairsAt pos nb := by rw [hpb] at hpr; exact hpr.take
   have hbl : IW.bufsOf (hintsAt X.cx pos) = IW.bufsOf (hintsAt X.cx pos).dropLast := bufsOf_of_last hlast rfl
@@ -207,10 +207,10 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
   have hcs' : ctrlSplit (as0.map Stmt.atom ++ (as.map Stmt.atom ++ Stmt.dispatch xv callees as1 rs :: csk')) =
       some (.dispatch xv callees as1 rs, csk') := by
     rw [ctrlSplit_atoms]; exact hcsk
-  have hopsT : (opsS X.σ (.dispatch h callees nfp joinCell x entry one first args rets)
+  have hopsT : (opsS X.σ (.dispatch h callees nfp joinCell x entry one sfp first args rets)
       (as.map Stmt.atom ++ Stmt.dispatch xv callees as1 rs :: csk')).2.2 = true := by
     simp [opsS, hcsk]
-  have hopsC : (opsS X.σ (.dispatch h callees nfp joinCell x entry one first args rets)
+  have hopsC : (opsS X.σ (.dispatch h callees nfp joinCell x entry one sfp first args rets)
       (as0.map Stmt.atom ++ (as.map Stmt.atom ++ Stmt.dispatch xv callees as1 rs :: csk'))).2.1 = csk' := by
     simp [opsS, hcs']
   obtain ⟨hS3, hR3, hC3, hH3⟩ := storeArgs_spec h3
@@ -566,11 +566,11 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
         simp only [beq_iff_eq, Option.some.injEq] at this
         rw [this]
         exact List.getElem_mem _)
-  have hnbX : nb + (pbS X.cx X.σ (.dispatch h callees nfp joinCell x entry one first args rets)
+  have hnbX : nb + (pbS X.cx X.σ (.dispatch h callees nfp joinCell x entry one sfp first args rets)
       (as.map Stmt.atom ++ Stmt.dispatch xv callees as1 rs :: csk') pos).length = X.bufs.length := by
     rw [hpb, hbl]; exact hnbF
   refine ⟨os.length + 1 + (1 + (nJ + cS.rets.length)),
-    X.pc0 + (pos + stmtSize (.dispatch h callees nfp joinCell x entry one first args rets)), X.fp, aR,
+    X.pc0 + (pos + stmtSize (.dispatch h callees nfp joinCell x entry one sfp first args rets)), X.fp, aR,
     ?_, fun x' hx => hgR _ (hpost.grows _ (hg4 _ (hg3 _ (hg2 _ hx)))),
     Or.inl ⟨rfl, rfl, hopsT, ⟨[], by rw [hopsC]; rfl⟩, en1 ++ [e], nc + 1,
       ⟨?_, by rw [calls_snoc_call he, List.length_append, hcl1]; rfl, fun _ => hres', ?_⟩, hpk,
@@ -578,7 +578,7 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
   · rw [show X.pc0 + (pos + 1 + os.length) = X.pc0 + (pos + (args.length + 4)) by omega] at hs4
     have := hs4.trans (TJ.trans (TSJ.trans hsR))
     rwa [show pos + args.length + 5 + cS.rets.length =
-      pos + stmtSize (.dispatch h callees nfp joinCell x entry one first args rets) by
+      pos + stmtSize (.dispatch h callees nfp joinCell x entry one sfp first args rets) by
         simp [stmtSize, hcS]; omega] at this
   · rw [hnbX]; rw [hnbF] at hIR; exact hIR
   · intro hl hn
