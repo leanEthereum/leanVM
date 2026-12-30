@@ -24,8 +24,7 @@ memory (`Memory/Retemp.lean`), so the completeness proof needs their cells to be
 cell of its own (no two temporaries share one), no other value the body or the parameters name is
 placed at a temporary's cell, each temporary's cell is named by exactly one instruction of the
 placed body, and every instruction naming a temporary's cell is a `DEREF` into it at offset `0`
-through a cell that is no temporary's and through which no `DEREF` stores the frame pointer.
-`tmpsApartB` decides it.
+through a cell that is no temporary's. `tmpsApartB` decides it.
 -/
 
 namespace LeanVM.Compiler.Complete
@@ -41,7 +40,7 @@ def opCells : LOp → List Cell
   | .set o _ => [o]
   | .xor a b c => [a, b, c]
   | .mul a b c => [a, b, c]
-  | .deref o1 _ o3 _ => [o1, o3]
+  | .deref o1 _ o3 => [o1, o3]
   | .jump oc od of => [oc, od, of]
   | .slot x _ dst => [x, dst]
   | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
@@ -110,17 +109,11 @@ def distinctCells (locs : VMap Loc) : List V → NMap Unit → Bool
     | some n => !m.contains n && distinctCells locs ts (m.insert n ())
     | none => distinctCells locs ts m
 
-/-- The pointer cells of the `DEREF`s that store the frame pointer. -/
-def fpPtrs (ops : List LOp) : NMap Unit :=
-  ops.foldl (fun m o => match o with
-    | .deref p _ _ .fp => m.insert p ()
-    | _ => m) {}
-
 /-- Each instruction naming a cell of `set` is a `DEREF` into it at offset `0` through a cell
-neither in `set` nor in `fps`. -/
-def tmpOpsB (set fps : NMap Unit) (ops : List LOp) : Bool :=
+not in `set`. -/
+def tmpOpsB (set : NMap Unit) (ops : List LOp) : Bool :=
   ops.all fun o => (opCells o).all fun c => !set.contains c || match o with
-    | .deref p 0 d .cell => d == c && !set.contains p && !fps.contains p
+    | .deref p 0 d => d == c && !set.contains p
     | _ => false
 
 /-- The values of a trie. -/
@@ -142,9 +135,7 @@ def tmpsApartB (tf : TracedFn) (pf : Placed) : Bool :=
         apartWith tf pf (Stmt.tmpsList tf.core.body) set counts &&
           distinctCells pf.locs (Stmt.tmpsList tf.core.body) {} &&
           !set.contains (2 + tf.core.params.length + tf.rets) &&
-          noShift0 pf.locs &&
-          nmapSeq (fpPtrs (blockOps pf.fn.body 0)) fun fps =>
-            tmpOpsB set fps (blockOps pf.fn.body 0)
+          noShift0 pf.locs && tmpOpsB set (blockOps pf.fn.body 0)
 
 theorem freshOnce_eq (tf : TracedFn) : freshOnce tf (Stmt.tmpsList tf.core.body) = tf.core.freshB := by
   rw [freshOnce, natSeq_eq]

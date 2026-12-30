@@ -58,8 +58,7 @@ def Defs.op (d : Defs) (o : LOp) : Defs :=
       d.put c (8 * i + 5)
   | .mul a b c => d.put c (enc 0 a b)
   | .xor a b c => d.put c (enc 2 a b)
-  | .deref q _ _ .fp => (d.put q 6).put (q + 1) 3
-  | .deref p o c .cell =>
+  | .deref p o c =>
       let v := enc 4 p o
       { d.put c v with loads := d.loads.insert (c, v) (d.loads.getD (c, v) 0 + 1) }
   | _ => d
@@ -106,17 +105,17 @@ partial def loadsB (P : PlaceTable) (acc : Array (Nat × Nat)) (b : List Stmt) :
   b.foldl (loadsS P) acc
 end
 
-/-- The table of the function's defining instructions, with a registered loop helper's own pointer. The walk lists
+/-- The table of the function's defining instructions, with the frame's own pointer (but in `main`). The walk lists
 no load into a written cell it does not find marked: if a later core statement repeats it without an instruction, the
 table has it. -/
-def tabsOf (loops : Loops) (f : FnData) : Tabs := Id.run do
+def tabsOf (f : FnData) : Tabs := Id.run do
   let mut d := defsB {} f.pf.fn.body
   let mut left := d.loads
   for (c, v) in loadsB f.tab #[] f.tf.core.body do
     match left.getD (c, v) 0 with
     | 0 => if d.loads.contains (c, v) && ((d.code.getD c []).lookup v).isNone then d := d.add c v tabled
     | n + 1 => left := left.insert (c, v) n
-  if (loops[f.tf.core.id]?).any (·.registered) then d := d.add (2 + f.tf.core.params.length) 3 1
+  if f.tf.core.id != 1 then d := d.add (2 + f.tf.core.params.length + f.tf.rets) 3 1
   let d1 := d
   return ⟨tableTree (d1.at) f.pf.fn.frameSize 68 256,
     tableTree (fun i => d1.words.getD i 0) d1.words.size 192 32⟩
@@ -137,7 +136,6 @@ def pDef : Def → String
   | .xor a b => s!".xor {a} {b}"
   | .load p o => s!".load {p} {o}"
   | .fpw => ".fpw"
-  | .self => ".self"
 def pSm : Sm → String
   | .ret => ".ret"
   | .fall W L K => s!"(.fall ({nhex W}) ({nhex L}) ({nhex K}))"
@@ -383,7 +381,7 @@ def completePieces (loops : Loops) (slots : List KVal) (shared : List (List FnId
     Except String (List Chunk) := do
   let j := f.j
   let fn := f.tf.core
-  let c : PieceCtx := ⟨j, f.parts, envOf (givenOf loops slots shared f t) fn f.pf.fn⟩
+  let c : PieceCtx := ⟨j, f.parts, envOf (givenOf loops slots shared f t) fn f.tf.rets f.pf.fn⟩
   let e := c.e
   let some W := tmpSet e (Stmt.tmpsList fn.body) header | throw "temporaries"
   let some s := initC e fn.params W | throw "parameters"
@@ -395,14 +393,14 @@ def completePieces (loops : Loops) (slots : List KVal) (shared : List (List FnId
     return (s!"theorem bl{j}_all : blB {e.size} body{j} = true :=\n  {bl}\n\n" ++
       s!"theorem ad{j}_all : addrL e{j} (cb{j}.drop 0) = true :=\n  {ad}\n\n" ++
       s!"theorem tm{j} : TmpsL e{j} (cb{j}.drop 0) header ({nhex W}) :=\n  {tm}\n\n" ++
-      s!"theorem ck{j} : Checked G{j} tf{j}.core pf{j}.fn :=\n  check_of (e := e{j}) (by kernel_rfl) (by kernel_rfl) \
+      s!"theorem ck{j} : Checked G{j} tf{j}.core tf{j}.rets pf{j}.fn :=\n  check_of (e := e{j}) (by kernel_rfl) (by kernel_rfl) \
         bl{j}_all ad{j}_all tm{j} (by kernel_rfl) en{u}\n\n")
   let (fin, o) ← all.run {}
   let ctx := s!"/-! ## Function {j}, `{f.name}` -/\n\n" ++ pTabs j t ++
     inPieces (s!"/-- What the check of function {j} is given. -/\nnoncomputable def G{j} : Given :=\n  \
       Complete.givenOf loopsG slotsG.vals (tablesEnd outsG) tf{j}.core.id tab{j} tD{j}\n\n" ++
       s!"noncomputable def e{j} : CheckC.Env :=\n  \
-        ⟨tab{j}, tD{j}, {e.size}, {e.id}, {e.nargs}, G{j}.reg, G{j}.shared, G{j}.kcs, G{j}.tabs⟩\n\n" ++
+        ⟨tab{j}, tD{j}, {e.size}, {e.id}, {e.nargs}, {e.nrets}, G{j}.reg, G{j}.shared, G{j}.kcs, G{j}.tabs⟩\n\n" ++
       s!"noncomputable def cb{j} : List Stmt := tf{j}.core.body\n\n" ++ o.states)
   let checks := o.checks.toList.map fun (n, s) => (⟨j, n, inPieces s, false⟩ : Chunk)
   return ⟨j, 0, ctx, false⟩ :: checks ++
@@ -415,13 +413,13 @@ def completePieces (loops : Loops) (slots : List KVal) (shared : List (List FnId
 def completeChunks (loops : Loops) (slots : List KVal) (shared : List (List FnId × Nat)) (run : Bool) (f : FnData) :
     Except String (List Chunk) :=
   let j := f.j
-  let t := tabsOf loops f
+  let t := tabsOf f
   if maxWhole < f.size then completePieces loops slots shared f t else
-  if run && !checkC (givenOf loops slots shared f t) f.tf.core f.pf.fn then
+  if run && !checkC (givenOf loops slots shared f t) f.tf.core f.tf.rets f.pf.fn then
     .error s!"{f.name}: the completeness check of function {j}: `--one {j}` writes it, for explain-check.py" else
   .ok [⟨j, f.size, tmpsApartText j ++ pTabs j t ++
     s!"kernel_rfl ck{j} : CheckC.checkC (givenOf loopsG slotsG.vals (tablesEnd outsG) tf{j}.core.id tab{j} tD{j}) \
-        tf{j}.core pf{j}.fn = true\n\n" ++
+        tf{j}.core tf{j}.rets pf{j}.fn = true\n\n" ++
     s!"theorem complete{j} : CompleteE ⟨{j}, tf{j}, pf{j}⟩ :=\n  \
       cplChecked_of_check (tf := tf{j}) (pf := pf{j}) (tb := tD{j}) ta{j} rfl ck{j}\n\n", true⟩]
 

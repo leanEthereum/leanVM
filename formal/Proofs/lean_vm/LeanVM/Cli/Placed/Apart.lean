@@ -30,7 +30,7 @@ def apartNums (f : FnData) : Nat × Nat × Nat := Id.run do
   let (ts, rs) := apartL (#[], #[]) f.tf.core.body
   let T := ts.foldl (fun m t => match cell t with | some c => m ||| 1 <<< c | none => m) 0
   let P := (blockOps f.pf.fn.body 0).foldl (fun m o => match o with
-    | .deref p 0 d .cell => if T.testBit d then m ||| 1 <<< p else m
+    | .deref p 0 d => if T.testBit d then m ||| 1 <<< p else m
     | _ => m) 0
   let mut seen : Std.HashMap Nat Nat := {}
   let mut I := 0
@@ -44,7 +44,7 @@ def apartNums (f : FnData) : Nat × Nat × Nat := Id.run do
 /-- The cells of `T` a run of placed statements names. -/
 def metOps (T : Nat) (b : List PStmt) : Nat :=
   (blockOps b 0).foldl (fun m o => match o with
-    | .deref _ 0 d .cell => if T.testBit d then m ||| 1 <<< d else m
+    | .deref _ 0 d => if T.testBit d then m ||| 1 <<< d else m
     | _ => m) 0
 
 mutual

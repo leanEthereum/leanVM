@@ -56,7 +56,7 @@ noncomputable def meet (c M : ℕ) (k : ℕ → ℕ) : ℕ :=
 noncomputable def cells (l : List Cell) : ℕ := orL (Nat.shiftRight T) l
 
 /-- An instruction: a temporary's cell only as the target of a load at offset `0` through a cell of `P` that is no
-temporary's, and no cell of `P` the pointer of a store of the frame pointer. -/
+temporary's. -/
 noncomputable def opW (o : LOp) (M : ℕ) (k : ℕ → ℕ) : ℕ :=
   LOp.rec (motive := fun _ => ℕ)
     (fun a b _ => ife (off (Nat.lor (Nat.shiftRight T a) (Nat.shiftRight T b))) (k M) 0)
@@ -64,11 +64,8 @@ noncomputable def opW (o : LOp) (M : ℕ) (k : ℕ → ℕ) : ℕ :=
     (fun o _ => ife (off (Nat.shiftRight T o)) (k M) 0)
     (fun a b c => ife (off (Nat.lor (Nat.lor (Nat.shiftRight T a) (Nat.shiftRight T b)) (Nat.shiftRight T c))) (k M) 0)
     (fun a b c => ife (off (Nat.lor (Nat.lor (Nat.shiftRight T a) (Nat.shiftRight T b)) (Nat.shiftRight T c))) (k M) 0)
-    (fun p j d m => LeanVM.Semantics.DerefMode.rec (motive := fun _ => ℕ)
-      (ife (off (Nat.lor (Nat.shiftRight T p) (Nat.shiftRight T d))) (k M)
-        (ife (band (Nat.beq j 0) (band (off (Nat.shiftRight T p)) (on (Nat.shiftRight P p)))) (meet d M k) 0))
-      (ife (off (Nat.lor (Nat.shiftRight T p) (Nat.shiftRight T d))) (k M) 0)
-      (ife (off (Nat.lor (Nat.lor (Nat.shiftRight T p) (Nat.shiftRight P p)) (Nat.shiftRight T d))) (k M) 0) m)
+    (fun p j d => ife (off (Nat.lor (Nat.shiftRight T p) (Nat.shiftRight T d))) (k M)
+      (ife (band (Nat.beq j 0) (band (off (Nat.shiftRight T p)) (on (Nat.shiftRight P p)))) (meet d M k) 0))
     (fun a b c => ife (off (Nat.lor (Nat.lor (Nat.shiftRight T a) (Nat.shiftRight T b)) (Nat.shiftRight T c))) (k M) 0)
     (fun x _ d => ife (off (Nat.lor (Nat.shiftRight T x) (Nat.shiftRight T d))) (k M) 0)
     (fun m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
@@ -97,16 +94,17 @@ noncomputable def wChain (_ : List LHint) (join x entry one sfp : Cell) (_ : Lis
     (s : W) : W := fun M k => ife (five T join x entry one sfp) (s M k) 0
 /-- A call's cells, the pointer `nfp` of its frame no temporary's pointer. -/
 noncomputable def wCall (_ : List LHint) (c : CallSite) : W := fun M k =>
-  CallSite.rec (motive := fun _ => ℕ) (fun _ nfp entry oc args rets _ _ =>
+  CallSite.rec (motive := fun _ => ℕ) (fun _ nfp entry oc sfp back args rets _ _ =>
     ife (off (Nat.lor (Nat.lor (Nat.lor (Nat.shiftRight T nfp) (Nat.shiftRight P nfp))
-      (Nat.lor (Nat.shiftRight T entry) (Nat.shiftRight T oc))) (Nat.lor (cells T args) (cells T rets)))) (k M) 0) c
+      (Nat.lor (Nat.shiftRight T entry) (Nat.shiftRight T oc))) (Nat.lor (Nat.lor (Nat.shiftRight T sfp)
+        (Nat.shiftRight T back)) (Nat.lor (cells T args) (cells T rets))))) (k M) 0) c
 noncomputable def wNext (_ : List LHint) (_ : FnId) (nfp entry oc one : Cell) (args : List Cell)
     (_ : List (ℕ × ℕ × ℕ × ℕ)) : W := fun M k =>
   ife (off (Nat.lor (Nat.lor (Nat.lor (Nat.shiftRight T nfp) (Nat.shiftRight T entry))
     (Nat.lor (Nat.shiftRight T oc) (Nat.shiftRight T one))) (cells T args))) (k M) 0
-noncomputable def wDisp (_ : List LHint) (_ : List FnId) (nfp join x entry one : Cell) (_ : ℕ) (args rets : List Cell) :
-    W := fun M k =>
-  ife (band (five T nfp join x entry one) (off (Nat.lor (Nat.shiftRight P nfp)
+noncomputable def wDisp (_ : List LHint) (_ : List FnId) (nfp join x entry one sfp : Cell) (_ : ℕ)
+    (args rets : List Cell) : W := fun M k =>
+  ife (band (five T nfp join x entry one) (off (Nat.lor (Nat.lor (Nat.shiftRight P nfp) (Nat.shiftRight T sfp))
     (Nat.lor (cells T args) (cells T rets)))))
     (k M) 0
 noncomputable def wRet (_ : List LHint) (one : Cell) : W := fun M k => ife (off (Nat.shiftRight T one)) (k M) 0

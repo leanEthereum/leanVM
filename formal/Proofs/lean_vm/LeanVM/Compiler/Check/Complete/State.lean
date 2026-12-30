@@ -60,8 +60,6 @@ inductive Def where
   | load (p off : Nat)
   /-- The frame pointer. -/
   | fpw
-  /-- The address of the next cell. -/
-  | self
   deriving DecidableEq
 
 /-- A table of numbers: a tree on the low bits of an index divided by 256, each leaf 256 entries packed. -/
@@ -106,8 +104,7 @@ def Tabs.dec (tb : Tabs) (x : Nat) : Option Def :=
     (ife (Nat.beq t 3) (some .fpw)
     (ife (Nat.beq t 4) (some (.load (Nat.land p 1048575) (Nat.shiftRight p 20)))
     (ife (Nat.beq t 5) (natSeqK (tb.wat p) fun w => some (.const (Nat.land w 18446744073709551615)
-        (Nat.land (Nat.shiftRight w 64) 18446744073709551615) (Nat.shiftRight w 128)))
-    (ife (Nat.beq t 6) (some .self) none))))))
+        (Nat.land (Nat.shiftRight w 64) 18446744073709551615) (Nat.shiftRight w 128))) none)))))
 
 /-- The cell `n` has the code of `d`. -/
 def Tabs.has (tb : Tabs) (n : Nat) (d : Def) : Bool :=
@@ -120,7 +117,6 @@ def Tabs.has (tb : Tabs) (n : Nat) (d : Def) : Bool :=
   | .mul a b => Nat.blt a 1048576 &. Nat.beq (tb.at n) (enc 0 a b)
   | .load p off => Nat.blt p 1048576 &. Nat.beq (tb.at n) (enc 4 p off)
   | .fpw => Nat.beq (tb.at n) 3
-  | .self => Nat.beq (tb.at n) 6
 
 def Def.eqB : Def → Def → Bool
   | .const a b c, .const x y z => Nat.beq a x &. (Nat.beq b y &. Nat.beq c z)
@@ -128,7 +124,6 @@ def Def.eqB : Def → Def → Bool
   | .mul a b, .mul x y => Nat.beq a x &. Nat.beq b y
   | .load a b, .load x y => Nat.beq a x &. Nat.beq b y
   | .fpw, .fpw => true
-  | .self, .self => true
   | _, _ => false
 
 /-- A definition of the cell `n` in the list satisfies `p`. -/
@@ -156,6 +151,7 @@ structure Env where
   size : Nat
   id : FnId
   nargs : Nat
+  nrets : Nat
   reg : FnId → Bool
   /-- The jump tables of callees the program is given, each with its first slot. -/
   shared : List (List FnId × Nat)
