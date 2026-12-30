@@ -8,8 +8,8 @@ public meta import NativeRustcVmArm.Arrays.Common
 /-!
 # `placements_of`'s blocks, run by the symbolic executor
 
-The frame: 4352 bytes below the entry's SP, `block_cols` (`0`), `block_sizes` (`864`),
-`block_offsets` (`1728`), `offsets` (`2592`), the saved registers (`4272`).
+The frame: 4288 bytes below the entry's SP, `block_cols` (`0`), `block_sizes` (`848`),
+`block_offsets` (`1696`), `offsets` (`2544`), the saved registers (`4208`).
 
 - `entryS`: region 0 the frame. `b0` saves X19-X30, opens the frame, calls `memset`.
 - `regsS`: blocks without memory.
@@ -41,7 +41,7 @@ def idxB (p i : XReg) : Sym :=
   mkBin .add .W64 (.reg p) (mkUn (.memExtend ⟨.UXTX, .E0⟩) .W64 (.reg i))
 
 /-- The frame, its size. -/
-def frameN : Nat := 4352
+def frameN : Nat := 4288
 
 def entryS : SState := init [(frameN, true)] (.ptr 0 frameN)
 def regsS : SState := init [] .sp
@@ -62,8 +62,8 @@ def exitS : SState := init [(frameN, true)] (.ptr 0 0)
 
 /-- The prologue's slots. -/
 def slots : List (Nat × XReg) :=
-  [(4272, .X29), (4280, .X30), (4288, .X26), (4296, .X25), (4304, .X24),
-    (4312, .X23), (4320, .X22), (4328, .X21), (4336, .X20), (4344, .X19)]
+  [(4208, .X29), (4216, .X30), (4224, .X26), (4232, .X25), (4240, .X24),
+    (4248, .X23), (4256, .X22), (4264, .X21), (4272, .X20), (4280, .X19)]
 
 /-- The callee-saved registers no slot holds. -/
 def keptRegs : List XReg := calleeRegs.filter fun r ↦ !inSlots slots r
