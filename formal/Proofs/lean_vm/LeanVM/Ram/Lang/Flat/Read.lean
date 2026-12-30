@@ -473,13 +473,8 @@ theorem readKeccak_at {i : ℕ} {om : Fin 4 → K} {t b c o : K} {x : Fin 2 → 
 theorem readInstr_at {i : ℕ} {x : LeanIsaInstruction} (h : At A i (CostMachine.encode x)) :
     readInstr A i = some (x, i + (CostMachine.encode x).length) := by
   cases x with
-  | xor x y z =>
-    change At A i (0 :: CostMachine.encode (((x, y), z) : (K × K) × K)) at h
-    rw [At.cons] at h
-    simp only [readInstr, h.1, readK3_at h.2]
-    rfl
-  | mulNative x y z =>
-    change At A i (1 :: CostMachine.encode (((x, y), z) : (K × K) × K)) at h
+  | xor x y z | mulNative x y z | deref x y z | jump x y z =>
+    change At A i (_ :: CostMachine.encode (((x, y), z) : (K × K) × K)) at h
     rw [At.cons] at h
     simp only [readInstr, h.1, readK3_at h.2]
     rfl
@@ -488,16 +483,6 @@ theorem readInstr_at {i : ℕ} {x : LeanIsaInstruction} (h : At A i (CostMachine
     rw [At.cons, At.append, len_k] at h
     simp only [readInstr, h.1, readK_at h.2.1, len_k, readE_at h.2.2]
     cursor_eq
-  | deref x y z =>
-    change At A i (3 :: CostMachine.encode (((x, y), z) : (K × K) × K)) at h
-    rw [At.cons] at h
-    simp only [readInstr, h.1, readK3_at h.2]
-    rfl
-  | jump x y z =>
-    change At A i (4 :: CostMachine.encode (((x, y), z) : (K × K) × K)) at h
-    rw [At.cons] at h
-    simp only [readInstr, h.1, readK3_at h.2]
-    rfl
   | keccak om t b c o x f =>
     change At A i (5 :: (CostMachine.encode om ++ (CostMachine.encode t ++ (CostMachine.encode b ++
       (CostMachine.encode c ++ (CostMachine.encode o ++ (CostMachine.encode x ++
