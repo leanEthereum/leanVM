@@ -41,14 +41,12 @@ attribute [local instance] lexOrd
 
 /-! ## The self test -/
 
-/-- **Function `j`'s self test at the frame `fp`** (`selfTest`): a callee, and a registered loop
-helper's frame holding its own pointer past its arguments, the power `g^o` read off `Pw`
-(`genPows`). -/
+/-- **Function `j`'s self test at the frame `fp`** (`selfTest`): a callee, its frame holding its
+own pointer past its arguments and returns, the power `g^o` read off `Pw` (`genPows`). -/
 def selfR (d : Dict) {κ : ℕ} (L : MemoryImage κ) (Pw : Array E) (fp : K) (j : ℕ) : Bool :=
   decide (2 ≤ j) && decide (j < nFns) &&
-    if Guest.DecoderTables.guestRegistered.getD j 0 = 1 then
-      decide (wordR d L (fp * gpowAt Pw (2 + Guest.DecoderTables.guestArgCounts.getD j 0)) = ofK fp)
-    else true
+    decide (wordR d L (fp * gpowAt Pw (2 + Guest.DecoderTables.guestArgCounts.getD j 0 +
+      Guest.DecoderTables.guestRetCounts.getD j 0)) = ofK fp)
 
 /-! ## The algorithm -/
 
