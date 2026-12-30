@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Ram.Price.Extractor.LinkParts
 import LeanVM.Ram.Price.Extractor.LinkAsmWords
+import LeanVM.Facts.LanesOf
 public import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
@@ -48,15 +49,6 @@ theorem rowsOK_mono {μ R : ℕ} : ∀ {i : ℕ} {ss ss' : List (ℕ × ℕ)}, S
     · simp only [hi, ↓reduceIte]
       exact Nat.div_le_div_right hw
 
-theorem extRow_length_third : ∀ l : List K, (Verifier.extRow l).length ≤ l.length / 3
-  | [] => by simp [Verifier.extRow]
-  | [_] => by simp [Verifier.extRow]
-  | [_, _] => by simp [Verifier.extRow]
-  | a :: b :: c :: l => by
-    have := extRow_length_third l
-    simp only [Verifier.extRow, List.length_cons]
-    omega
-
 /-- A row of word `i` of a root of width `w`. -/
 theorem laneRow_size_le (d : LeanVM.Ram.Dict) (i : ℕ) (x : Digest256 × ℕ × ℕ) (v : ℕ) :
     (AS.laneRow i (leavesD d x) x.2.1 x.2.2 v).size ≤
@@ -67,7 +59,7 @@ theorem laneRow_size_le (d : LeanVM.Ram.Dict) (i : ℕ) (x : Digest256 × ℕ ×
   · simp only [hi, ↓reduceIte, List.size_toArray, List.length_append, List.length_map,
       List.length_replicate, hl]
     omega
-  · simpa [hi, hl] using extRow_length_third (leafAt (leavesD d x) x.2.1 x.2.2 v)
+  · simpa [hi, hl] using (Verifier.length_extRow (leafAt (leavesD d x) x.2.1 x.2.2 v)).le
 
 /-- **The words' rows**, from root `i` on. -/
 theorem wordsGoD_rows_le (d : LeanVM.Ram.Dict) (μ R : ℕ) : ∀ (i : ℕ)

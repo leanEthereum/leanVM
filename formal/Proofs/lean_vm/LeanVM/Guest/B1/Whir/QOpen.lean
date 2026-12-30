@@ -159,7 +159,7 @@ sampled queries (each the first path at its position, with the cap's siblings) a
 path length `pd + cd`, pass `openOneWithHash` against the root at their leaves' lengths and agree
 where they meet; at challenges `alphas` whose weights `eqw` holds, query `s`'s fold cell holds its
 row's fold; a deeper leaf is `rowLen` words, a level-0 leaf `2^folds - z` words, `zeros = g^z`. -/
-theorem queries_open {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
+theorem queries_open {sh : Oq} {cd n N odd : ℕ} {ws : List QW}
     {cap flags capL flagsL eqw queries tabs nG oddG nLast zeros r0 r1 : E}
     {rets : List E} {root : Digest256}
     (hm : MeaningOpeningQueries sh cd n N odd rd ws
@@ -181,7 +181,7 @@ theorem queries_open {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
       (∀ s < n, LoadHolds rd queries (qFold + s)
         (foldRow (lanesOf (baseIndex sh.base) sh.folds ((os.map (·.leaf)).getD s [])) alphas)) ∧
       (sh.base ≠ 1 → ∀ o ∈ os, o.leaf.length = rowLen sh.base sh.folds) ∧
-      (sh.base = 1 → ∀ o ∈ os, ∃ z < l0Zeros, zeros = gen ^ z ∧ o.leaf.length = 2 ^ sh.folds - z) := by
+      (sh.base = 1 → ∀ o ∈ os, ∃ z < zeroLanesCap, zeros = gen ^ z ∧ o.leaf.length = 2 ^ sh.folds - z) := by
   intro os
   have hodd : odd ≤ 1 := by obtain ⟨-, -, -, -, h, -⟩ := hm; exact le_trans h hb
   obtain ⟨slots, -, hop, hnb, hsl, hw, hz⟩ := level_opened hm hcapL hflagsL hcap hroot hcd

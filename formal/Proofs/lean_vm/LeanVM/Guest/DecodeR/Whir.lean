@@ -122,7 +122,7 @@ def openingsR (d : Dict) (L : MemoryImage κ) (cap : E) (cd depth : ℕ) (ws : L
 position's off its function's frame when `odd = 1`, then the loop's `N` iterations'. -/
 def openedR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (c : OsCall) (fq : Option K)
     (odd N : ℕ) : List QW :=
-  let s := (oqShapeAt c.sh).oq
+  let s := oqShapeAt c.sh
   (if odd = 1 then
       [oqOddR T d L s c.sh (frR d c.first (fwList d L fq (siteRun T.oqFnFirst (c.sh * 8) 8)) [])]
     else []) ++
@@ -240,15 +240,15 @@ theorem queryR_eq (d : Dict) (L : MemoryImage κ) {σ : Val} {fo : Option K}
   have e2 : A + oqSibVal (2 * l + 1) = oqSib A l + 1 := by unfold oqSibVal oqSib; omega
   rw [getD_toArray_map_range _ _ (by omega), getD_toArray_map_range _ _ (by omega), e1, e2]
 
-/-- **A level-0 row off the sites is `l0Row`**: the first `64 - z` words of its `32` cells at the
+/-- **A level-0 row off the sites is `l0Row`**: the first `l0Lanes z` words of its `32` cells at the
 function `f`'s cells, of which the leaf's `l0N z` come first. -/
 theorem l0RowOfWords_eq (d : Dict) (L : MemoryImage κ) {σ : Val} {fr : Option K} {f : ℕ}
     (hσ : ∀ v, σ (.n v) = fwR d L fr (cellOf f v)) (z b : ℕ) {rowC : List ℕ}
     (hr : rowC = (List.range 32).map fun j ↦ cellOf f (b + j)) :
     (rowOfWords (fwList d L fr rowC)).take (l0Lanes z) = l0Row z b σ := by
   subst hr
-  have hN : l0N z ≤ 32 := by unfold l0N l0Lanes; omega
-  have hL : l0Lanes z ≤ 2 * l0N z := by unfold l0N; omega
+  have hN := l0N_le z
+  have hL := l0Lanes_le_two_mul_l0N z
   have hlen := length_l0Limbs z b σ
   unfold rowOfWords l0Row
   rw [fwList_map, List.flatMap_map]
@@ -435,7 +435,7 @@ callee's cells. -/
 theorem openedR_eq (d : Dict) (hl : Lanes256 d) (L : MemoryImage κ) {c : OsCall} (hc : CallOk c)
     (args rets : List E) (odd N : ℕ) :
     openedR cellTabs d L c (frR d c.fn args rets) odd N =
-      oqsOfA (oqShapeAt c.sh).oq gLanes odd c.first c.loop N (rdR d L)
+      oqsOfA (oqShapeAt c.sh) gLanes odd c.first c.loop N (rdR d L)
         (framesR d L c.fn args rets) (framesR d L) := by
   have hσq : ∀ v, framesR d L c.fn args rets (.n v) =
       fwR d L (frR d c.fn args rets) (cellOf c.fn v) :=
@@ -456,7 +456,7 @@ theorem openedR_eq (d : Dict) (hl : Lanes256 d) (L : MemoryImage κ) {c : OsCall
     rfl
   unfold openedR oqsOfA
   dsimp only
-  rw [show (oqShapeAt c.sh).oq = oqS c.sh from rfl, hla, hfa, oqItersR_eq d hl L hc]
+  rw [show oqShapeAt c.sh = oqS c.sh from rfl, hla, hfa, oqItersR_eq d hl L hc]
   rw [oqOddR_eq d hl L hc]
 
 section Level

@@ -70,7 +70,7 @@ def osLqBody (c : OsCfg) (lvl : ℕ) (lv : OsLv) : List Stmt :=
     (if fin then lv.logCols else 0) (if fin then 1 else 0)
 
 /-- A deployed `opening_queries` specialization's entry `(name, loop, first, shape)`. -/
-def oqEntry (name : FnId) : Option (FnId × FnId × FnId × OqShape) :=
+def oqEntry (name : FnId) : Option (FnId × FnId × FnId × Oq) :=
   openingQueriesLoops.find? (·.1 == name)
 
 /-- The loop helper of the specialization `name`. -/
@@ -80,13 +80,13 @@ def oqLoopOf (name : FnId) : FnId := ((oqEntry name).map (·.2.1)).getD 0
 def oqFirstOf (name : FnId) : FnId := ((oqEntry name).map (·.2.2.1)).getD 0
 
 /-- The shape of no specialization. -/
-def oqShapeZero : OqShape := ⟨0, 0, 0⟩
+def oqShapeZero : Oq := ⟨0, 0, 0⟩
 
 /-- The shape of the specialization `name`. -/
-def oqShapeOf (name : FnId) : OqShape := ((oqEntry name).map (·.2.2.2)).getD oqShapeZero
+def oqShapeOf (name : FnId) : Oq := ((oqEntry name).map (·.2.2.2)).getD oqShapeZero
 
 /-- The shape of entry `i` of `openingQueriesLoops`. -/
-def oqShapeAt (i : ℕ) : OqShape := (openingQueriesLoops[i]?.map (·.2.2.2)).getD oqShapeZero
+def oqShapeAt (i : ℕ) : Oq := (openingQueriesLoops[i]?.map (·.2.2.2)).getD oqShapeZero
 
 end
 end LeanVM.Guest.B1.Whir

@@ -686,8 +686,8 @@ theorem fld_qs_eqA (fs0 : E) : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels
   rw [e1, e2, sqSample_word]
   exact hR.fld_qs_eq l hl k hk
 
-/-- **OsHonestA's `rows0`**: level 0's rows hold the stack's lanes, those `lanes0 - lanes` absent
-aside. -/
+/-- **OsHonestA's `rows0`**: level 0's rows hold the stack's lanes, without the `lanes0 - lanes`
+lanes the commitment leaves out. -/
 theorem fld_rows0 (hle : lanes ≤ lanes0) :
     ∀ j < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD 0 default).queries,
       (opRow (Ls.getD 0 default).phase j).length =
@@ -704,7 +704,7 @@ theorem fld_rows0 (hle : lanes ≤ lanes0) :
     simp [List.getD_eq_getElem?_getD]
   rw [e] at hw
   simp only [lvWidth, ↓reduceIte, rowLen] at hw
-  rw [← e2, hR.phase_leaf hl o ho, ite_eq_left rfl, oqSA, oq_folds, hfolds, hw]
+  rw [← e2, hR.phase_leaf hl o ho, ite_eq_left rfl, oqSA, hfolds, hw]
   omega
 
 /-- **`fold_final_msg` returns the run's residual**, on every memory holding the buffers. -/

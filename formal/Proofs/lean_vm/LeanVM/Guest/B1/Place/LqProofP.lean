@@ -541,7 +541,7 @@ def OqCompleteDEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (name loop fi
     (zeros : E) (alphas : List E) (slot tie qs eb : ℕ → ℕ) (rows : ℕ → List K)
     (sibs : ℕ → List Digest256), 8 ≤ κ → 1 ≤ n → n ≤ 2 ^ κ → cd ≤ 8 → odd ≤ s.base →
     2 * N + 2 < ordG → alphas.length = s.folds →
-    (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧
+    (s.base = 1 → z < zeroLanesCap ∧ zeros = gen ^ z ∧
       ∀ k < oqCount odd s.base N, (rows k).length = 2 ^ s.folds - z) →
     OqStatic s cd n slot tie qs rows sibs (oqCount odd s.base N) →
     OqLinReg (RegionL Lin) s cd ecap eflags eeqw equeries etabs slot tie qs eb (oqCount odd s.base N) →
@@ -573,7 +573,7 @@ def LqAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : Fn
     (rows : ℕ → List K) (sibs : ℕ → List Digest256) (capW flW : List E) (r0 r1 : E) (z : ℕ)
     (zeros : E),
     alphas.length = s.folds →
-    (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧ ∀ j < q, (rows j).length = 2 ^ s.folds - z) →
+    (s.base = 1 → z < zeroLanesCap ∧ zeros = gen ^ z ∧ ∀ j < q, (rows j).length = 2 ^ s.folds - z) →
     LqStatic s cd q mu fin alphas hsv pq mk fd slot tie qs rows sibs →
     LqCaps s cd q capW flW r0 r1 qs rows sibs →
     LqReg (RegionL Lin) s cd q mu fin ealphas ehs equeries etabs eb →
@@ -595,7 +595,7 @@ def LqAtEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : F
     (rows : ℕ → List K) (sibs : ℕ → List Digest256) (capW flW : List E) (r0 r1 : E) (z : ℕ)
     (zeros : E),
     alphas.length = s.folds →
-    (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧ ∀ j < q, (rows j).length = 2 ^ s.folds - z) →
+    (s.base = 1 → z < zeroLanesCap ∧ zeros = gen ^ z ∧ ∀ j < q, (rows j).length = 2 ^ s.folds - z) →
     LqStatic s cd q mu fin alphas hsv pq mk fd slot tie qs rows sibs →
     LqCaps s cd q capW flW r0 r1 qs rows sibs →
     LqReg (RegionL Lin) s cd q mu fin ealphas ehs equeries etabs eb →
@@ -641,7 +641,7 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
     LqAtEPE fs cert κ name q base folds d cd mu fin Qn := by
   unfold LqAtEPE
   simp only [lqOqS, lqOqN] at hoq hbase hsf ⊢
-  generalize hsh : (oqShapeOf (oqName base folds (d - cd))).oq = s at hoq hbase hsf ⊢
+  generalize hsh : oqShapeOf (oqName base folds (d - cd)) = s at hoq hbase hsf ⊢
   intro Lin lam ealphas ehs equeries etabs alphas hsv eb pq mk fd slot tie qs rows sibs
     capW flW r0 r1 z zeros hrl hz hst hcaps hreg hmem
   refine CompleteAtEPE.of_eq fun fp ↦ ?_
@@ -1092,7 +1092,7 @@ words, every node satisfying `Qn`**, its `opening_queries` placed so: `Qn` at it
 valid tree of `verify_merkle_cap` on its meaning and of `final_folds`. -/
 theorem level_queries_completeAtEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} (hκ : 11 ≤ κ)
     {Qn : FnId → Val → Prop}
-    (hOQ : ∀ p ∈ openingQueriesLoops, OqCompleteDEPE fs cert p.1 p.2.1 p.2.2.1 p.2.2.2.oq Qn)
+    (hOQ : ∀ p ∈ openingQueriesLoops, OqCompleteDEPE fs cert p.1 p.2.1 p.2.2.1 p.2.2.2 Qn)
     (hqn : ∀ e ∈ lqTable, ∀ σ, Qn e.1 σ)
     (hqc : ∀ p ∈ merkleCapNames, ∀ rd args rets, MeaningVerifyMerkleCap p.2 rd args rets → ∀ t : Tree,
       t.name = p.1 → t.Valid coreProgram rd args rets → t.Every Qn)
@@ -1114,7 +1114,7 @@ theorem level_queries_completeAtEPE (fs : FnId → ℕ) (cert : FnId → V → �
 /-- **`level_queries` is complete placed with its pops at every specialization, by exactly `lqN`
 words**, its `opening_queries` placed. -/
 theorem level_queries_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} (hκ : 11 ≤ κ)
-    (hOQ : ∀ p ∈ openingQueriesLoops, OqCompleteDEP fs cert p.1 p.2.1 p.2.2.1 p.2.2.2.oq) :
+    (hOQ : ∀ p ∈ openingQueriesLoops, OqCompleteDEP fs cert p.1 p.2.1 p.2.2.1 p.2.2.2) :
     ∀ e ∈ lqTable,
       LqAtEP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1
         e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2 := fun e he ↦

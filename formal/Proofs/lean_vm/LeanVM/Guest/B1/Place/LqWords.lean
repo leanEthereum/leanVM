@@ -48,7 +48,7 @@ def lqN (fs : FnId → ℕ) (name : FnId) (q base folds d cd mu fin z : ℕ) : �
 
 /-- The largest frame of level 0's row functions `fns`, over the counts of lanes the commitment leaves out. -/
 def l0RowMax (fs : FnId → ℕ) (fns : List FnId) : ℕ :=
-  ((List.range l0Zeros).map fun z ↦ fs (fns.getD z 1)).foldr max 0
+  ((List.range zeroLanesCap).map fun z ↦ fs (fns.getD z 1)).foldr max 0
 
 theorem le_foldr_max : ∀ {l : List ℕ} {a : ℕ}, a ∈ l → a ≤ l.foldr max 0
   | b :: l, a, h => by
@@ -56,7 +56,7 @@ theorem le_foldr_max : ∀ {l : List ℕ} {a : ℕ}, a ∈ l → a ≤ l.foldr m
     · exact le_max_left _ _
     · exact le_trans (le_foldr_max h) (le_max_right _ _)
 
-theorem le_l0RowMax (fs : FnId → ℕ) (fns : List FnId) {z : ℕ} (hz : z < l0Zeros) :
+theorem le_l0RowMax (fs : FnId → ℕ) (fns : List FnId) {z : ℕ} (hz : z < zeroLanesCap) :
     fs (fns.getD z 1) ≤ l0RowMax fs fns :=
   le_foldr_max (List.mem_map.mpr ⟨z, List.mem_range.mpr hz, rfl⟩)
 
@@ -73,7 +73,7 @@ def lqNB (fs : FnId → ℕ) (name : FnId) (q base folds d cd mu fin : ℕ) : �
     lqFfN fs q mu fin))
 
 theorem lqN_le {fs : FnId → ℕ} {name : FnId} {q base folds d cd mu fin z : ℕ}
-    (hz : base = 1 → z < l0Zeros) :
+    (hz : base = 1 → z < zeroLanesCap) :
     lqN fs name q base folds d cd mu fin z ≤
       lqNB fs name q base folds d cd mu fin := by
   unfold lqN lqNB oqRowsB

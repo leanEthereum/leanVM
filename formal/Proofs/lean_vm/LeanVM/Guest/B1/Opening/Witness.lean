@@ -113,9 +113,9 @@ queries: on the memory `rd` of a memory image of at most `2^32` words, under a c
 `C ≤ Rel` unfolding at `V`, a valuation `σ` holding its body on `args` returning `rets`, with
 `n_last = g^(n - 1)`, the records naming positions of depth `pd + cd` and the split tables at
 `tabs`, its meaning holds for some iterations `N` and odd count `odd`, with the positions
-`oqsOf sh.oq odd row rows first loop N rd σ V`. -/
+`oqsOf sh odd row rows first loop N rd σ V`. -/
 def opening_queries_sound_SpecP (P : Program) (row rows : List FnId) (name loop first : FnId)
-    (sh : OqShape) : Prop :=
+    (sh : Oq) : Prop :=
   ∀ (cd n : ℕ), 2 ≤ cd → cd ≤ 8 → 1 ≤ n → n < 2 ^ 32 → ∀ {κ : ℕ}, κ ≤ 32 →
     ∀ (L : MemoryImage κ) (rd : Reader), rd = L.read → ∀ (C : CallRel) (V : FrameMap), UnfoldsVP P rd C V → CallRel.Le C (P.Rel rd) →
     ∀ (fm : Fn) (σ : Val) (args rets : List E), P.find? name = some fm →
@@ -123,7 +123,7 @@ def opening_queries_sound_SpecP (P : Program) (row rows : List FnId) (name loop 
       args.getD 7 0 = gen ^ (n - 1) → QueryRecsOk rd (args.getD 3 0) n (sh.pd + cd) cd →
       SplitTabs rd (args.getD 4 0) →
       ∃ N odd, MeaningOpeningQueries sh cd n N odd rd
-        (oqsOf sh.oq odd row rows first loop N rd σ V) args rets
+        (oqsOf sh odd row rows first loop N rd σ V) args rets
 
 /-- Every deployed specialization of `opening_queries` is sound with its opened positions
 named. -/

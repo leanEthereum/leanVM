@@ -161,10 +161,10 @@ theorem openWith_length {root : Digest256} {height width : ℕ} {ps : List ℕ}
 def RootsSmall (height : ℕ) (roots : List (Digest256 × ℕ × ℕ)) : Prop :=
   ∀ e ∈ roots, e.2.1 ≤ height ∧ e.2.2 ≤ 64
 
-/-- **What a run reads**: a run of a program of cost `n`, its commitments at most `height ≥ 14`
-high with leaves of at most `64` words, reads at most `24 n` bytes: a scalar is `24` bytes at a
-cost of at least `1`, a root `32` bytes at a cost of `2`, and a position's leaf and path are at most `512 + 32 height` bytes at a cost
-of `4 (1 + height)`. -/
+/-- **What a run reads**: a run of a program of cost `n`, its commitments at most `height ≥ 14` high
+with leaves of at most `64` words, reads at most `24 n` bytes: a scalar is `24` bytes at a cost of
+at least `1`, a root `32` bytes at a cost of `2`, and a position's leaf and path are at most
+`512 + 32 height` bytes at a cost of `4 (1 + height)`. -/
 theorem run_consumes {α : Type} {height : ℕ} (hh : 14 ≤ height) :
     ∀ (p : VerifierProgram α) (s : VerifierProgramState) (n : ℕ) {Q : α → Prop} {a : α}
       {s' : VerifierProgramState}, VerifierProgram.Costs height p n Q →

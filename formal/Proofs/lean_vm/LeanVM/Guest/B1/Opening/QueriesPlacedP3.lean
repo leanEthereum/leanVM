@@ -67,12 +67,12 @@ theorem oqFirst_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
     {first : FnId} {ff : Fn} (hff : coreProgram.find? first = some ff)
     (hpf : ff.params = oqFirstParams) (hbf : ff.body = oqFirstT s level0RowFns)
     (hlf : coreProgram.loop first = false) {κ : ℕ} (hl : LowDef κ rd) (hκ : 8 ≤ κ) {n cd : ℕ}
-    (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) {R : ℕ → Prop} {fp z : ℕ} (hz : z < l0Zeros)
+    (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) {R : ℕ → Prop} {fp z : ℕ} (hz : z < zeroLanesCap)
     {links queries eqw tabs cap flags : E} {alphas : List E} {slot tie : ℕ} {w pw : QW}
     {prev bp : E}
     (H : PosOk rd R s cd n queries tabs cap flags links 0 alphas slot tie 0 w pw
       (ofK (Parameters.addressOfIndex (fp + cert first (.n 15)))) prev bp)
-    (hrl : alphas.length = s.folds) (hrow : w.2.1.length = 64 - z) (hR : FoldTabAt rd 1 eqw alphas)
+    (hrl : alphas.length = s.folds) (hrow : w.2.1.length = l0Lanes z) (hR : FoldTabAt rd 1 eqw alphas)
     (hRc : ∀ l < 24, InR R eqw l) :
     RelAtInP coreProgram fs cert rd R (runCells cert first fp (.n 15) (4 * s.pd + oqNpw s + 4)) fp
       (fs first + fs (level0RowFns.getD z 1)) first

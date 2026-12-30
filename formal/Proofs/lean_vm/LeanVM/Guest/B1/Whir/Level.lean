@@ -197,7 +197,7 @@ structure LvIn (rd : Reader) (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) (st 
   rlen : R.length = lvl + 1
   R : R[lvl]? = some (root, lv.depth, row)
   rowLe : row ≤ lvWidth lvl lv
-  zeros : lvl = 0 → lvWidth lvl lv - row < l0Zeros ∧
+  zeros : lvl = 0 → lvWidth lvl lv - row < zeroLanesCap ∧
     σ (.n (osZeros c)) = gen ^ (lvWidth lvl lv - row)
   whole : lvl ≠ 0 → row = lvWidth lvl lv
   r0 : LoadHolds rd (σ (.n (osRoots c))) (2 * lvl) (digestHalves root).1
@@ -211,7 +211,7 @@ commitment holds, `zeros = g^z`, and a deeper level's leaves are whole. -/
 theorem LvIn.leaves {lvl row : ℕ} {lv : OsLv} {st : OsSt} {ws : WhirState} {recs : List OsRec}
     {R : List (Digest256 × ℕ × ℕ)} {root : Digest256}
     (hin : LvIn rd σ c lvl lv st ws recs R root row) {os : List Opening}
-    (hz : lvBase lvl = 1 → ∀ o ∈ os, ∃ z < l0Zeros, σ (.n (osZeros c)) = gen ^ z ∧
+    (hz : lvBase lvl = 1 → ∀ o ∈ os, ∃ z < zeroLanesCap, σ (.n (osZeros c)) = gen ^ z ∧
       o.leaf.length = 2 ^ lv.folds - z)
     (hw : lvBase lvl ≠ 1 → ∀ o ∈ os, o.leaf.length = lvWidth lvl lv) :
     ∀ o ∈ os, o.leaf.length = row := by
@@ -219,7 +219,7 @@ theorem LvIn.leaves {lvl row : ℕ} {lv : OsLv} {st : OsSt} {ws : WhirState} {re
   by_cases h0 : lvl = 0
   · obtain ⟨hlt, hzv⟩ := hin.zeros h0
     obtain ⟨z, hz1, hz2, hz3⟩ := hz (by simp [lvBase, h0]) o ho
-    have hl : l0Zeros < 2 ^ 64 - 1 := by decide
+    have hl : zeroLanesCap < 2 ^ 64 - 1 := by decide
     obtain rfl : z = lvWidth lvl lv - row :=
       gen_pow_inj (lt_trans hz1 hl) (lt_trans hlt hl) (hz2.symm.trans hzv)
     have hrl := hin.rowLe
@@ -250,7 +250,7 @@ structure RecStored (rd : Reader) (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv)
 
 /-- The level's `opening_queries` specialization: its entry (its loop and its first position's
 function) and its shape against the row, and the row's cap depth in range. -/
-def QShapeOk (lvl : ℕ) (lv : OsLv) (loop first : FnId) (sh : OqShape) : Prop :=
+def QShapeOk (lvl : ℕ) (lv : OsLv) (loop first : FnId) (sh : Oq) : Prop :=
   (osOqName lvl lv, loop, first, sh) ∈ openingQueriesLoops ∧
     oqEntry (osOqName lvl lv) = some (osOqName lvl lv, loop, first, sh) ∧
     sh.base = lvBase lvl ∧ sh.folds = lv.folds ∧ sh.pd = lv.depth - lv.capDepth ∧
@@ -296,7 +296,7 @@ structure QCalls (rd : Reader) (C : CallRel) (lvl : ℕ) (lv : OsLv) : Prop wher
       QueryRecsOk rd (args.getD 3 0) lv.queries lv.depth lv.capDepth →
       SplitTabs rd (args.getD 4 0) →
       ∃ N odd, MeaningOpeningQueries sh lv.capDepth lv.queries N odd rd
-        (oqsOf sh.oq odd level0RowFns level0RowsFns first loop N rd
+        (oqsOf sh odd level0RowFns level0RowsFns first loop N rd
           (V (osOqName lvl lv) args []) V) args []
 
 /-- A non-final level's callees, by their meanings. -/
@@ -313,7 +313,7 @@ structure MidCalls (rd : Reader) (C : CallRel) (σ : Val) (c : OsCfg) (lvl : ℕ
   iz : ∀ a r, C fn_idx% «is_zero» a r → MeaningIsZero a r
   pr : ∀ a r, C fn_idx% «plain_round» a r → MeaningPlainRound rd a r
 
-theorem oqEntry_shape {name loop first : FnId} {sh : OqShape}
+theorem oqEntry_shape {name loop first : FnId} {sh : Oq}
     (h : oqEntry name = some (name, loop, first, sh)) :
     oqShapeOf name = sh ∧ oqLoopOf name = loop ∧ oqFirstOf name = first := by
   simp [oqShapeOf, oqLoopOf, oqFirstOf, h]
@@ -367,15 +367,15 @@ theorem lq_unfold_named {V : FrameMap} (hU : UnfoldsV rd C V) {name : FnId}
 
 /-- **A level's queries, opened.** The dispatch into `level_queries` on `osQArgs`, over the split
 tables, the positions `qs` the decodes wrote in the queries' cells and the level's `α`s at
-`fold_challenges·g^foldsOff`, its root in `level_roots`: the witness's openings (`osLevelW`), one
-a sampled query, are at `qs`, pass `openOneWithHash` against the root at their width and agree
-where they meet; query `s`'s fold cell holds its row's fold at the `α`s; at level 0 every row holds
-`2^folds - z` lanes, `zeros = g^z`, deeper the whole row; at the final level `final_folds` is called on the queries and the polynomial;
-`λ^n` is `λ`'s power. -/
+`fold_challenges·g^foldsOff`, its root in `level_roots`: the witness's openings (`osLevelW`), one a
+sampled query, are at `qs`, pass `openOneWithHash` against the root at their width and agree where
+they meet; query `s`'s fold cell holds its row's fold at the `α`s; at level 0 every row holds
+`2^folds - z` lanes, `zeros = g^z`, deeper the whole row; at the final level `final_folds` is called
+on the queries and the polynomial; `λ^n` is `λ`'s power. -/
 theorem osLvQueries_sound {V : FrameMap} (hU : UnfoldsV rd C V) {c : OsCfg} {lvl : ℕ} {lv : OsLv}
     {st : OsSt} (hr : LvRate σ c lvl lv)
     (hlq : FnIs (osQueriesName c lvl lv) (osParams 6) (osLqBody c lvl lv))
-    {loop first : FnId} {sh : OqShape} (hsh : QShapeOk lvl lv loop first sh) (hcal : QCalls rd C lvl lv)
+    {loop first : FnId} {sh : Oq} (hsh : QShapeOk lvl lv loop first sh) (hcal : QCalls rd C lvl lv)
     (hqu : lv.queries < u128Bound) (hpwQ : digitsVal (osPowDigits lv.queries) 1 = lv.queries)
     (hq11 : lv.queries ≤ 2 ^ 11)
     (hq0 : 0 < lv.queries) (hd64 : lv.depth ≤ 64)
@@ -402,7 +402,7 @@ theorem osLvQueries_sound {V : FrameMap} (hU : UnfoldsV rd C V) {c : OsCfg} {lvl
       PhaseAgrees keccak256 os ∧
       (∀ s < lv.queries, LoadHolds rd (σ (.n (osQpos c)) * gen ^ lv.posOff) (qFold + s)
         (foldRow (lanesOf lvl lv.folds ((os.map (·.leaf)).getD s [])) alphas)) ∧
-      (lvBase lvl = 1 → ∀ o ∈ os, ∃ z < l0Zeros, σ (.n (osZeros c)) = gen ^ z ∧
+      (lvBase lvl = 1 → ∀ o ∈ os, ∃ z < zeroLanesCap, σ (.n (osZeros c)) = gen ^ z ∧
         o.leaf.length = 2 ^ lv.folds - z) ∧
       (lvBase lvl ≠ 1 → ∀ o ∈ os, o.leaf.length = lvWidth lvl lv) ∧
       (lvl = c.yrLevel → C (finalFoldsName lv.logCols)
@@ -454,7 +454,7 @@ theorem osLvQueries_sound {V : FrameMap} (hU : UnfoldsV rd C V) {c : OsCfg} {lvl
       refine ⟨_, hlt, h1, ?_⟩
       rw [loadHolds_unique hbp hbp']
       exact hfr) (by rw [hA'e, hA5]; exact hst)
-  set ws := oqsOf sh.oq odd level0RowFns level0RowsFns first loop N rd
+  set ws := oqsOf sh odd level0RowFns level0RowsFns first loop N rd
     (V (osOqName lvl lv) A' []) V with hws
   have hm2 : MeaningOpeningQueries sh lv.capDepth lv.queries N odd rd ws
       [capL, flagsL, eqw, A.getD 3 0, A.getD 5 0, nG, oddG, nLast, A.getD 4 0] [] := by

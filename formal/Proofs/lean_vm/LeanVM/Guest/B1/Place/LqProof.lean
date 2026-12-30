@@ -314,7 +314,6 @@ instance (q base folds d cd mu fin : ℕ) : Decidable (LqFacts q base folds d cd
   decidable_of_iff (LqFactsK (oqKey base folds (d - cd)) q base folds cd mu fin) <| by
     unfold LqFacts LqFactsK lqOqS lqOqN
     rw [oqEntry_name_iff', oqShapeOf_oqName]
-    exact Iff.rfl
 
 /-- **Every entry of `lqTable` has its facts**, by the kernel. -/
 theorem lqTable_facts : ∀ e ∈ lqTable,

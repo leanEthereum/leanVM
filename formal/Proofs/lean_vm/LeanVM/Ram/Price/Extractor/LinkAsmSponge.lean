@@ -5,6 +5,7 @@ public import LeanVM.Ram.Extractor.CompiledEntry
 public import LeanVM.Ram.Price.Extractor.AsmSponge
 import LeanVM.Ram.Price.Extractor.LinkAsmBytes
 import LeanVM.Ram.Price.Extractor.LinkAsmRead
+import LeanVM.Facts.LanesOf
 public import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
@@ -627,13 +628,6 @@ theorem seedInput_price_le (iv pd : Digest256) :
   rw [LeanVM.Ram.Auto.LeanVM.Protocol.Compile.seedInput.c0.lam0.price_eq]
   split_ifs <;> price_omega
 
-theorem flatMap_toBytes_length : ∀ l : List K, (l.flatMap K.toBytes).length = 8 * l.length
-  | [] => rfl
-  | a :: l => by
-    rw [List.flatMap_cons, List.length_append, flatMap_toBytes_length l, List.length_cons]
-    simp [K.toBytes, KeccakHash.wordBytes]
-    ring
-
 theorem bytecodeWordsF_length (prog : LeanIsaProgram) :
     (bytecodeWordsF prog).length = 16 * 2 ^ prog.logSize := by
   simp only [bytecodeWordsF, Array.getD_eq_getD_getElem?, Array.size_ofFn, Fin.is_lt,
@@ -654,7 +648,7 @@ theorem seedWords_le (N : ℕ) :
 
 theorem seedLen_eq (prog : LeanIsaProgram) :
     (versionTag ++ (bytecodeWordsF prog).flatMap K.toBytes).length = seedLen prog.logSize := by
-  rw [List.length_append, flatMap_toBytes_length, bytecodeWordsF_length, versionTag_eq, seedLen,
+  rw [List.length_append, Parameters.length_flatMap_toBytes, bytecodeWordsF_length, versionTag_eq, seedLen,
     pow_add]
   simp only [List.length_cons, List.length_nil]
   omega

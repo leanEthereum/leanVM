@@ -82,8 +82,8 @@ theorem oq_ne_main : ∀ p ∈ openingQueriesLoops, p.1 ≠ fn_idx% «main» ∧
 
 /-- **`opening_queries` enters its loop on the counter's start and the level, `opening_first` on the level.** -/
 theorem oq_main_sites : ∀ p ∈ openingQueriesLoops,
-    Res.sitesB (fun f args _ ↦ (f != p.2.1 || args == oqMCallArgs p.2.2.2.oq (oqMK p.2.2.2.oq)) &&
-      (f != p.2.2.1 || args == oqFirstArgsV)) (oqMainT p.2.2.2.oq p.2.2.1 p.2.1) = true := by
+    Res.sitesB (fun f args _ ↦ (f != p.2.1 || args == oqMCallArgs p.2.2.2 (oqMK p.2.2.2)) &&
+      (f != p.2.2.1 || args == oqFirstArgsV)) (oqMainT p.2.2.2 p.2.2.1 p.2.1) = true := by
   decide +kernel
 
 /-- **`level_queries` calls one `opening_queries`, its entry's, on its queries, tables and last query.** -/
@@ -269,7 +269,7 @@ theorem oqQ_step (hr : r.Ok) :
       have hbK' := hbK
       rw [hbm, oqMainT, holdsList_append] at hbK'
       rcases hb01 with hb0 | hb1
-      · have hb' : p.2.2.2.oq.base = 0 := hb0
+      · have hb' : p.2.2.2.base = 0 := hb0
         simp only [oqMainA, hb', Nat.zero_ne_one, ↓reduceIte, oqMK, oqMCallArgs, oqMLoopLinks, Stmt.HoldsList,
           Stmt.Holds,          List.map_cons, List.map_nil] at hbK'
         obtain ⟨-, -, -, h12, hl12, -, -, h15, -⟩ := hbK'
@@ -277,12 +277,12 @@ theorem oqQ_step (hr : r.Ok) :
         have h15' : σI (.n 15) = word 1 0 := h15
         have hl12' : LoadHolds r.img.read (σI (.n 11)) 0 (σI (.n 12)) := hl12
         rw [h12', word_zero] at hl12'
-        rw [show oqMK p.2.2.2.oq = 15 by simp [oqMK, hb']] at p0
-        rw [show oqMLoopLinks p.2.2.2.oq = 11 by simp [oqMLoopLinks, hb']] at p2
+        rw [show oqMK p.2.2.2 = 15 by simp [oqMK, hb']] at p0
+        rw [show oqMLoopLinks p.2.2.2 = 11 by simp [oqMLoopLinks, hb']] at p2
         rw [show oqPaths p.2.2.2 = 1 by simp [oqPaths, hb0], pow_one] at hv
         rw [p2, p0, h15', word_one, mul_one] at hv
         exact .inl (loadHolds_unique hv hl12')
-      · have hb' : p.2.2.2.oq.base = 1 := hb1
+      · have hb' : p.2.2.2.base = 1 := hb1
         simp only [oqMainA, hb', ↓reduceIte, oqMK, oqMCallArgs, oqMLoopLinks, Stmt.HoldsList, Stmt.Holds,
           List.map_cons, List.map_nil] at hbK'
         obtain ⟨-, -, -, -, -, -, h15, hl15, h16, h17, -, hzero, hnz⟩ := hbK'
@@ -291,8 +291,8 @@ theorem oqQ_step (hr : r.Ok) :
         have h17' : σI (.n 17) = σI (.n oqMOdd) + σI (.n 16) := h17
         have hl15' : LoadHolds r.img.read (σI (.n 14)) 0 (σI (.n 15)) := hl15
         rw [h15', word_zero] at hl15'
-        rw [show oqMK p.2.2.2.oq = 22 by simp [oqMK, hb']] at p0
-        rw [show oqMLoopLinks p.2.2.2.oq = 19 by simp [oqMLoopLinks, hb']] at p2
+        rw [show oqMK p.2.2.2 = 22 by simp [oqMK, hb']] at p0
+        rw [show oqMLoopLinks p.2.2.2 = 19 by simp [oqMLoopLinks, hb']] at p2
         rw [show oqPaths p.2.2.2 = 2 by simp [oqPaths, hb1]] at hv
         by_cases h0 : σI (.n 17) = 0
         · obtain ⟨h19, -, -, h22, -⟩ := hzero h0
@@ -332,9 +332,9 @@ theorem oqQ_step (hr : r.Ok) :
       unfold OqTail at htail
       rcases hb01 with hb0 | hb1
       · rw [hb0] at htail
-        have hbl : fnI.body = oqLoop0A p.2.2.2.oq ++ oqNextT (oqEnd p.2.2.2.oq (oqA0 p.2.2.2.oq) false) p.2.1 := htail
-        have hF := oqLoop0A_flat p.2.2.2.oq
-        have hA : BlockOkC (coreProgram.Rel r.img.read) r.img.read σI (oqLoop0A p.2.2.2.oq) := by
+        have hbl : fnI.body = oqLoop0A p.2.2.2 ++ oqNextT (oqEnd p.2.2.2 (oqA0 p.2.2.2) false) p.2.1 := htail
+        have hF := oqLoop0A_flat p.2.2.2
+        have hA : BlockOkC (coreProgram.Rel r.img.read) r.img.read σI (oqLoop0A p.2.2.2) := by
           have h := hbI
           rw [hbl, holdsList_append, holdsList_flatC (flatC_of_flat hF)] at h
           exact h.1
@@ -361,14 +361,14 @@ theorem oqQ_step (hr : r.Ok) :
         exact .inr ⟨_, _, hopen.2.1, hrun⟩
       · rw [hb1] at htail
         obtain ⟨htail, -⟩ := htail
-        have hbl : fnI.body = oqLoop1A p.2.2.2.oq level0RowsFns ++
-            oqNextT (oqEnd p.2.2.2.oq (oqAbt p.2.2.2.oq) false) p.2.1 := htail
-        have hF := oqLoop1A_flatC p.2.2.2.oq level0RowsFns
+        have hbl : fnI.body = oqLoop1A p.2.2.2 level0RowsFns ++
+            oqNextT (oqEnd p.2.2.2 (oqAbt p.2.2.2) false) p.2.1 := htail
+        have hF := oqLoop1A_flatC p.2.2.2 level0RowsFns
         have hf6 : p.2.2.2.folds = 6 := by
           rcases hs with ⟨-, h⟩ | ⟨h, -⟩
           · exact h
           · exact absurd ((show p.2.2.2.base = 0 from h).symm.trans hb1) (by decide)
-        have hA : BlockOkC (coreProgram.Rel r.img.read) r.img.read σI (oqLoop1A p.2.2.2.oq level0RowsFns) := by
+        have hA : BlockOkC (coreProgram.Rel r.img.read) r.img.read σI (oqLoop1A p.2.2.2 level0RowsFns) := by
           have h := hbI
           rw [hbl, holdsList_append, holdsList_flatC hF] at h
           exact h.1
@@ -416,7 +416,7 @@ theorem oqQ_step (hr : r.Ok) :
     refine ⟨n, cd, by rw [p3, p5, p6]; exact hq, ?_⟩
     have hbK' := hbK
     rw [hbm, oqMainT, holdsList_append] at hbK'
-    have hb' : p.2.2.2.oq.base = 1 := hb1
+    have hb' : p.2.2.2.base = 1 := hb1
     simp only [oqMainA, hb', ↓reduceIte, oqMK, oqMCallArgs, oqMLoopLinks, Stmt.HoldsList, Stmt.Holds,
       List.map_cons, List.map_nil] at hbK'
     obtain ⟨-, -, -, -, -, -, h15, hl15, -⟩ := hbK'

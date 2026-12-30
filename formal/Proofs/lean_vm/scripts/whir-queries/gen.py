@@ -67,7 +67,7 @@ def wrap(text, width=100):
 
 
 def shape(d):
-    """A specialization's `OqShape` literal."""
+    """A specialization's `Oq` literal."""
     return '⟨%d, %d, %d⟩' % (d['base'], d['folds'], d['pd'])
 
 
@@ -89,7 +89,7 @@ def oq_specs():
     out.sort(key=lambda d: d['idx'])
     return out
 
-L0_LANES, L0_ZEROS = 64, 32   # `LANES_0` and `ZERO_LANES_CAP` (`LeanVM/Guest/Program/Config.lean`)
+L0_LANES, L0_ZEROS = coredata.const('LANES_0'), coredata.const('ZERO_LANES_CAP')
 
 
 def l0_specs(fam):

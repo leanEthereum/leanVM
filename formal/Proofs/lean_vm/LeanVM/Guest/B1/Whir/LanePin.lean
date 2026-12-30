@@ -21,7 +21,7 @@ import Mathlib.Tactic.NormNum
 `open_stacked` takes `g_total = g^placed` and hints `lanes[0] = g^n`. With `L = 2^laneLog` the
 words of a lane, its head (`osLanes`, `osLanesChk`) asserts
 
-* `zeros = g^64 / lanes[0]` has `log(zeros) < ZERO_LANES_CAP`, so `n = 64 - z`, `z < 32`;
+* `zeros = g^LANES_0 / lanes[0]` has `log(zeros) < ZERO_LANES_CAP`, so `n = LANES_0 - z`;
 * `rest = g_total·g^(L - 1) / lanes[0]^L` and `over = lanes[0]^L / g_total` are small powers of `g`
   (`assert_small_g_power`), so `0 ≤ placed + L - 1 - n·L` and `0 ≤ n·L - placed`: every exponent is
   far below the order of `g`, and nothing wraps.
@@ -90,38 +90,37 @@ theorem osLanes_pin {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : MemoryIm
   simp only [osLanesChk, allOk_cons, allOk_nil, and_true, stmtOk_atom, stmtOk_call, holds_mul, osMul,
     List.map_cons, List.map_nil] at h2
   obtain ⟨a1, m7, a2⟩ := h2
-  -- `zeros = g^z`, `z < 32`, and `lanes[0] = g^(64 - z)`
+  -- `zeros = g^z`, `z < ZERO_LANES_CAP`, and `lanes[0] = g^(lanes0 - z)`
   obtain ⟨z, hz, hzeros⟩ := (rangeCheck_gen_iff hκ L (σ (.n (osZeros c))) (K := zeroLanesCap)
     (by decide) (le_trans (by decide) (Nat.pow_le_pow_right (by norm_num) hκ6)) (by decide)).mp
     ⟨_, _, _, by rw [← hrd]; exact rc1, by rw [← rc2, c6, gw_eq (by decide)]; exact word_two_pow (by decide),
       by rw [← hrd]; exact rc3⟩
-  have hz' : z < 32 := hz
-  have hlan : σ (.n osLanesV) = gen ^ (64 - z) := by
-    rw [c4, gw_eq (by decide), hzeros, show lanes0 = z + (64 - z) by simp only [lanes0]; omega,
-      pow_add] at m5
+  have hzl : z ≤ lanes0 := le_trans hz.le (by decide)
+  have hlan : σ (.n osLanesV) = gen ^ (lanes0 - z) := by
+    rw [c4, gw_eq (by decide), hzeros, ← Nat.add_sub_of_le hzl, pow_add] at m5
     exact (mul_left_cancel₀ (gen_pow_ne_zero z) m5).symm
   -- `spread = g^(n·L)`
-  have hsp : σ (.n (osSpread c)) = gen ^ ((64 - z) * 2 ^ c.laneLog) := by
+  have hsp : σ (.n (osSpread c)) = gen ^ ((lanes0 - z) * 2 ^ c.laneLog) := by
     rw [osSpread, osLanes_squares hsq c.laneLog le_rfl, hlan, ← pow_mul]
-  have hN : (64 - z) * 2 ^ c.laneLog ≤ 64 * 2 ^ 26 := Nat.mul_le_mul (by omega) hL
+  have hN : (lanes0 - z) * 2 ^ c.laneLog ≤ 64 * 2 ^ 26 := Nat.mul_le_mul (Nat.sub_le _ _) hL
   -- the two small powers
   obtain ⟨⟨e, he, hrest⟩, -⟩ :=
     (assert_small_g_power_holds hκ hκ6 L _ _ hexp rd hrd []).mp (hle _ _ _ a1)
   obtain ⟨⟨e', he', hover⟩, -⟩ :=
     (assert_small_g_power_holds hκ hκ6 L _ _ hexp rd hrd []).mp (hle _ _ _ a2)
-  have e1 : placed + 2 ^ c.laneLog - 1 = e + (64 - z) * 2 ^ c.laneLog := by
+  have e1 : placed + 2 ^ c.laneLog - 1 = e + (lanes0 - z) * 2 ^ c.laneLog := by
     rw [m2, c1, gw_eq (lt_of_le_of_lt (Nat.sub_le _ _) (lt_of_le_of_lt hL (by decide))), hg,
       hrest, hsp, ← pow_add, ← pow_add] at m3
     have := gen_pow_inj (by omega) (by omega) m3
     omega
-  have e2 : (64 - z) * 2 ^ c.laneLog = e' + placed := by
+  have e2 : (lanes0 - z) * 2 ^ c.laneLog = e' + placed := by
     rw [hsp, hover, hg, ← pow_add] at m7
     exact gen_pow_inj (by omega) (by omega) m7
-  have hcl : committedLanes placed μ = 64 - z := by
+  have hcl : committedLanes placed μ = lanes0 - z := by
     rw [committedLanes, ← hll]
     exact lanes_eq_div hLpos e1 e2
-  rw [hcl, show lanes0 = 64 from rfl, show 64 - (64 - z) = z by omega]
-  exact ⟨by omega, hz, hzeros⟩
+  rw [hcl, Nat.sub_sub_self hzl]
+  exact ⟨Nat.sub_le _ _, hz, hzeros⟩
 
 end
 end LeanVM.Guest.B1.Whir

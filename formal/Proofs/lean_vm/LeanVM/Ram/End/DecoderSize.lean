@@ -22,19 +22,19 @@ namespace LeanVM.Ram.End
 
 /-- **The evaluation.** -/
 theorem decoderProgram_eval :
-    ramSizeOf (densify 0 decoderBodies) = 470630 ∧
-      ramLengthOf (densify 0 decoderBodies) = 204477 ∧
+    ramSizeOf (densify 0 decoderBodies) = 470543 ∧
+      ramLengthOf (densify 0 decoderBodies) = 204442 ∧
       termsMax badLiteral (densify 0 decoderBodies) = 0 ∧
       (layoutOf ⟨densify 0 decoderBodies⟩).heapBase +
         (layoutOf ⟨densify 0 decoderBodies⟩).maxFrame = 55083 := by
   have h : Eval.evalK (densify 0 decoderBodies) =
-      (470630, 204477, 0, 55083) := by
+      (470543, 204442, 0, 55083) := by
     decide +kernel
   rw [Eval.evalK_eq] at h
   simpa only [Prod.mk.injEq] using h
 
 theorem decoderProgram_supported_size :
-    RamSupported decoderProgram = true ∧ (compile decoderProgram).size = 470630 :=
+    RamSupported decoderProgram = true ∧ (compile decoderProgram).size = 470543 :=
   eval_ofList decoderBodies_incr decoderBodies_ne decoderProgram_eval.1
     decoderProgram_eval.2.1 (by decide) decoderProgram_eval.2.2.1
 
@@ -43,7 +43,7 @@ theorem decoderProgram_supported : RamSupported decoderProgram = true :=
   decoderProgram_supported_size.1
 
 /-- **The size of the decoder's compilation.** -/
-theorem decoderProgram_size : (compile decoderProgram).size = 470630 :=
+theorem decoderProgram_size : (compile decoderProgram).size = 470543 :=
   decoderProgram_supported_size.2
 
 /-- The heap's base and the largest frame. -/

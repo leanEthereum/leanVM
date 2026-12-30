@@ -17,9 +17,9 @@ import LeanVM.Core.StmtsAppend
 
 `level0_row(eqw, query)` and `level0_rows(eqw, query0, query1)` (`LeanVM/Guest/Program/`, with
 `level0_leaf`, `level0_dot` and `level0_fold` inline) have a specialization `__L{n}` per count
-`n = 64 - z` of lanes a leaf holds, `z < 32` the lanes left out (`l0Lanes`). The templates are indexed by
-`z`. The function loads the level's `eqw0` weights through `eqw` (`l0LoadT`), then for a row hinted from
-the value `b`:
+`n = lanes0 - z` of lanes a leaf holds, `z < zeroLanesCap` the lanes left out (`l0Lanes`). The templates
+are indexed by `z`. The function loads the level's `eqw0` weights through `eqw` (`l0LoadT`), then for a
+row hinted from the value `b`:
 
 * the leaf (`l0PrepT`): its `(n + 1) / 2` cells `w_2j + y·w_(2j+1)` hinted at `b ..` (`l0N`), and for an
   odd `n` the last cell, one word, proved in `K` and its padding byte `0x01` added (with the `0x80` too
@@ -66,11 +66,33 @@ def conjT (v k : ℕ) (c : E) : List Stmt :=
 
 /-! ## The leaf's shape -/
 
-/-- The lanes a leaf holds, `z` left out: `n = 64 - z`. -/
-def l0Lanes (z : ℕ) : ℕ := 64 - z
+/-- The lanes a leaf holds, `z` left out: `n = lanes0 - z`. -/
+def l0Lanes (z : ℕ) : ℕ := lanes0 - z
 
 /-- The leaf's cells, two lanes each, an odd count's last one lane: `(n + 1) / 2`. -/
 def l0N (z : ℕ) : ℕ := (l0Lanes z + 1) / 2
+
+/-- A leaf holds at most `64` lanes. -/
+theorem l0Lanes_le (z : ℕ) : l0Lanes z ≤ 64 := Nat.sub_le _ _
+
+/-- A leaf holds more than half the lanes. -/
+theorem lt_l0Lanes {z : ℕ} (hz : z < zeroLanesCap) : 32 < l0Lanes z := by
+  unfold l0Lanes; simp only [lanes0, zeroLanesCap] at hz ⊢; omega
+
+/-- A leaf has at most `32` cells. -/
+theorem l0N_le (z : ℕ) : l0N z ≤ 32 := by
+  have := l0Lanes_le z; unfold l0N; omega
+
+/-- A leaf's cells cover its lanes. -/
+theorem l0Lanes_le_two_mul_l0N (z : ℕ) : l0Lanes z ≤ 2 * l0N z := by
+  unfold l0N; omega
+
+/-- A leaf with `lanes0 - n` lanes left out holds `n`. -/
+theorem l0Lanes_sub {n : ℕ} (h : n ≤ lanes0) : l0Lanes (lanes0 - n) = n := Nat.sub_sub_self h
+
+/-- A row of `2^folds` lanes at six folds, `z` left out, holds `l0Lanes z`. -/
+theorem two_pow_sub_eq_l0Lanes {folds : ℕ} (h : folds = 6) (z : ℕ) : 2 ^ folds - z = l0Lanes z := by
+  subst h; rfl
 
 /-- The leaf hash's blocks: `8n / 136 + 1`. -/
 def l0Bk (z : ℕ) : ℕ := 8 * l0Lanes z / rate + 1
@@ -113,7 +135,7 @@ def l0PrepT (z b : ℕ) : List Stmt :=
 /-! ## The leaf hash -/
 
 /-- Whether a block adds a value for message cell `m`: a hinted cell, or an even count's padding
-`0x01` alone in the cell after them, but at the `0x80` cell. -/
+`0x01` alone in the cell after them, except at the `0x80` cell. -/
 def l0Has (z m : ℕ) : Bool :=
   decide (m < l0N z) || (decide (m = l0N z) && decide (l0Lanes z % 2 = 0) && decide (m ≠ l0Lc z))
 
@@ -122,8 +144,7 @@ cell, or the padding alone, the zero/padding run's first value `pr`. -/
 def l0V (z b pr m : ℕ) : ℕ :=
   if m + 1 = l0N z ∧ l0Lanes z % 2 = 1 then l0Q z b else if m < l0N z then b + m else pr
 
-/-- The cells block `k` adds a value to among its first eight, a prefix: all eight but in the last
-block. -/
+/-- The cells block `k` adds a value to among its first eight, a prefix: all eight except in the last block. -/
 def l0E (z k : ℕ) : ℕ :=
   if k + 1 < l0Bk z then 8 else min 8 (l0N z + (if l0Lanes z % 2 = 0 then 1 else 0) - 17 * k / 2)
 

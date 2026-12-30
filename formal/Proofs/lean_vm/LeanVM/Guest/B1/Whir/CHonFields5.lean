@@ -176,7 +176,7 @@ theorem oqSA_folds {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels
     (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).folds =
       ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).folds := by
   obtain ⟨-, -, hfolds, -⟩ := (hR.lvb hl).qsh
-  rw [oqSA, oq_folds, hfolds]
+  rw [oqSA, hfolds]
 
 /-- **OsHonestA's `folds`.** -/
 theorem fld_folds {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) {j : ℕ} (hj : j < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries) :

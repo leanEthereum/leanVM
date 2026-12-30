@@ -170,7 +170,7 @@ def nShapes : ℕ := openingQueriesLoops.length
 def oqRep (sh : ℕ) : OsCall := (osCallsTab.flatten.find? (·.sh == sh)).getD osNone
 
 /-- Shape `sh`'s parameters. -/
-def oqS (sh : ℕ) : Oq := (oqShapeAt sh).oq
+def oqS (sh : ℕ) : Oq := oqShapeAt sh
 
 /-- The longest row and path, in values: rows of at most `64` values, paths of at most `24`
 levels. -/

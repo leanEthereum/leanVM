@@ -26,7 +26,7 @@ The bodies are atoms then `ret` (`B1.l0RowT z`, `B1.l0RowsT z`), so they have no
 
 * `l0Row_semF`, `l0Rows_semF`: the obligations of core data whose body is the template.
 * `l0Row_semAt`, `l0Rows_semAt`: at the deployed functions, from the registry's contracts.
-* `level0RowFns_idx`, `level0RowsFns_idx`: a listed function is an entry `z < 32`.
+* `level0RowFns_idx`, `level0RowsFns_idx`: a listed function is an entry `z < zeroLanesCap`.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.opening_queries
@@ -148,7 +148,7 @@ theorem l0Rows_semF {rd : Reader} {Cf : CFun} {σ : Val} {z : ℕ} (hbody : Cf.f
 
 /-- **`level0_row`'s obligations at its deployed specialization `z`**, for core data of it with the registry's
 contract and no exempt run. -/
-theorem l0Row_semAt {z : ℕ} (hz : z < 32) {Cf : CFun}
+theorem l0Row_semAt {z : ℕ} (hz : z < B1.zeroLanesCap) {Cf : CFun}
     (hfind : coreProgram.find? (B1.level0RowFns.getD z 1) = some Cf.fn)
     (hsm : Cf.sm (B1.level0RowFns.getD z 1) = some l0RowSem) (hxpre : ∀ q ∈ Cf.xpre, false = true)
     (hxpost : ∀ q ∈ Cf.xpost, false = true) {rd : Reader} {σ : Val} : SemF Cf rd σ := by
@@ -160,7 +160,7 @@ theorem l0Row_semAt {z : ℕ} (hz : z < 32) {Cf : CFun}
     (List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpost q hq))
 
 /-- **`level0_rows`' obligations at its deployed specialization `z`.** -/
-theorem l0Rows_semAt {z : ℕ} (hz : z < 32) {Cf : CFun}
+theorem l0Rows_semAt {z : ℕ} (hz : z < B1.zeroLanesCap) {Cf : CFun}
     (hfind : coreProgram.find? (B1.level0RowsFns.getD z 1) = some Cf.fn)
     (hsm : Cf.sm (B1.level0RowsFns.getD z 1) = some l0RowsSem) (hxpre : ∀ q ∈ Cf.xpre, false = true)
     (hxpost : ∀ q ∈ Cf.xpost, false = true) {rd : Reader} {σ : Val} : SemF Cf rd σ := by
@@ -171,16 +171,18 @@ theorem l0Rows_semAt {z : ℕ} (hz : z < 32) {Cf : CFun}
     (List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpre q hq))
     (List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpost q hq))
 
-/-- A listed `level0_row` specialization is an entry `z < 32`. -/
-theorem level0RowFns_idx : ∀ f ∈ B1.level0RowFns, ∃ z < 32, B1.level0RowFns.getD z 1 = f := fun f hf ↦ by
+/-- A listed `level0_row` specialization is an entry `z < zeroLanesCap`. -/
+theorem level0RowFns_idx : ∀ f ∈ B1.level0RowFns,
+    ∃ z < B1.zeroLanesCap, B1.level0RowFns.getD z 1 = f := fun f hf ↦ by
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hf
-  have hl : i < 32 := by have := B1.l0All.row_len; unfold B1.l0Zeros at this; omega
+  have hl : i < B1.zeroLanesCap := B1.l0All.row_len ▸ hi
   exact ⟨i, hl, by rw [List.getD_eq_getElem _ _ hi]⟩
 
-/-- A listed `level0_rows` specialization is an entry `z < 32`. -/
-theorem level0RowsFns_idx : ∀ f ∈ B1.level0RowsFns, ∃ z < 32, B1.level0RowsFns.getD z 1 = f := fun f hf ↦ by
+/-- A listed `level0_rows` specialization is an entry `z < zeroLanesCap`. -/
+theorem level0RowsFns_idx : ∀ f ∈ B1.level0RowsFns,
+    ∃ z < B1.zeroLanesCap, B1.level0RowsFns.getD z 1 = f := fun f hf ↦ by
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hf
-  have hl : i < 32 := by have := B1.l0All.rows_len; unfold B1.l0Zeros at this; omega
+  have hl : i < B1.zeroLanesCap := B1.l0All.rows_len ▸ hi
   exact ⟨i, hl, by rw [List.getD_eq_getElem _ _ hi]⟩
 
 end

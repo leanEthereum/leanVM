@@ -4,6 +4,7 @@ public import LeanVM.Ram.Price.Extractor.LinkKit
 public import LeanVM.Ram.Extractor.CompiledEntry
 public import LeanVM.Ram.Price.Extractor.AsmWords
 import LeanVM.Ram.Price.Extractor.LinkLevels
+import LeanVM.Facts.LanesOf
 
 /-!
 # Compiled prices within the models: the committed words
@@ -294,15 +295,6 @@ theorem extRow_le : ∀ l : List K,
     simp only [List.length_cons, show l.length < l.length + 1 + 1 + 1 by omega, ↓reduceIte]
     words_omega
 
-theorem extRow_length_le : ∀ l : List K, (Verifier.extRow l).length ≤ l.length
-  | [] => le_rfl
-  | [_] => by simp [Verifier.extRow]
-  | [_, _] => by simp [Verifier.extRow]
-  | a :: b :: c :: l => by
-    have := extRow_length_le l
-    simp only [Verifier.extRow, List.length_cons]
-    omega
-
 /-- `lanesOf i ℓ row`: lifted and padded to `2^ℓ` lanes, or paired. -/
 theorem lanesOf_le {i ℓ : ℕ} (hi : i < 2 ^ 64) (hℓ : ℓ < 64) (row : List K)
     (hr : row.length < 2 ^ 32) :
@@ -330,7 +322,8 @@ theorem lanesOf_length_le (i ℓ : ℕ) (row : List K) :
   split
   · simp only [List.length_append, List.length_map, List.length_replicate]
     exact Nat.add_le_add_left (Nat.sub_le _ _) _
-  · exact (extRow_length_le row).trans (Nat.le_add_right _ _)
+  · rw [Verifier.length_extRow]
+    exact (Nat.div_le_self _ _).trans (Nat.le_add_right _ _)
 
 /-- **`laneRows n i lv h w`**: `n` columns of rows of `w` words, padded to `64` lanes at level
 `0`. -/

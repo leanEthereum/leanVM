@@ -43,30 +43,30 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 
 /-- **Entry `p`'s loop helper and first position**: at base `1` the loop helper's body is
 `oqLoop1T` and `first` finds `opening_first` with its template; else the body is `oqLoop0T`. -/
-def OqTail (p : FnId × FnId × FnId × OqShape) (fl : Fn) : Prop :=
+def OqTail (p : FnId × FnId × FnId × Oq) (fl : Fn) : Prop :=
   match p.2.2.2.base with
-  | 1 => fl.body = oqLoop1T p.2.2.2.oq level0RowsFns p.2.1 ∧
+  | 1 => fl.body = oqLoop1T p.2.2.2 level0RowsFns p.2.1 ∧
       ∃ ff : Fn, coreProgram.find? p.2.2.1 = some ff ∧ ff.params = oqFirstParams ∧
-        ff.body = oqFirstT p.2.2.2.oq level0RowFns
-  | _ => fl.body = oqLoop0T p.2.2.2.oq p.2.1
+        ff.body = oqFirstT p.2.2.2 level0RowFns
+  | _ => fl.body = oqLoop0T p.2.2.2 p.2.1
 
 /-- **Entry `p`'s functions**: the function, its loop helper and, at level 0, `opening_first`,
 with the templates' parameters and bodies. -/
-def OqFns (p : FnId × FnId × FnId × OqShape) : Prop :=
+def OqFns (p : FnId × FnId × FnId × Oq) : Prop :=
   ∃ fm fl : Fn, coreProgram.find? p.1 = some fm ∧ fm.params = oqMainParams ∧
-    fm.body = oqMainT p.2.2.2.oq p.2.2.1 p.2.1 ∧
+    fm.body = oqMainT p.2.2.2 p.2.2.1 p.2.1 ∧
     coreProgram.find? p.2.1 = some fl ∧ fl.params = oqLoopParams ∧ OqTail p fl
 
 /-- **Entry `p`'s shape facts**: the row's shape, the base, and a path of whole windows. -/
-def OqSide (p : FnId × FnId × FnId × OqShape) : Prop :=
-  p.2.2.2.oq.RowShape ∧ (p.2.2.2.base = 0 ∨ p.2.2.2.base = 1) ∧
+def OqSide (p : FnId × FnId × FnId × Oq) : Prop :=
+  p.2.2.2.RowShape ∧ (p.2.2.2.base = 0 ∨ p.2.2.2.base = 1) ∧
     p.2.2.2.pd = 6 * (p.2.2.2.pd / 6) ∧ 0 < p.2.2.2.pd ∧ p.2.2.2.pd ≤ 24
 
-instance (p : FnId × FnId × FnId × OqShape) : Decidable (OqSide p) := by
+instance (p : FnId × FnId × FnId × Oq) : Decidable (OqSide p) := by
   unfold OqSide; infer_instance
 
 /-- No entry: `getD`'s fallback. -/
-def oqNone : FnId × FnId × FnId × OqShape := (0, 0, 0, ⟨0, 0, 0⟩)
+def oqNone : FnId × FnId × FnId × Oq := (0, 0, 0, ⟨0, 0, 0⟩)
 
 /-- **Every entry has its shape facts**, by the kernel. -/
 theorem oqSide_all : ∀ p ∈ openingQueriesLoops, OqSide p := by decide +kernel

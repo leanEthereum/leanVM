@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Opening.Interface
 public import LeanVM.Guest.B1.Opening.FoldAlg
 import LeanVM.Guest.B1.Opening.QueriesRow
 import LeanVM.Core.Value.Tower
+import LeanVM.Facts.LanesOf
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Data.List.GetD
 import Mathlib.Algebra.BigOperators.Ring.Finset
@@ -23,7 +24,7 @@ import Mathlib.Tactic.FinCases
 /-!
 # A level-0 row's leaf digest and fold (`level0_row`, `level0_rows`)
 
-A level-0 leaf is the `n = 64 - z` words of `K` of the lanes the commitment holds, lane 0 first, two a
+A level-0 leaf is the `n = lanes0 - z` words of `K` of the lanes the commitment holds, lane 0 first, two a
 cell, an odd count's last cell one word. `l0Row z b σ` is the leaf hinted from `b`: the limbs of its
 cells, its first `n`.
 
@@ -57,7 +58,7 @@ variable {rd : Reader} {σ : Val}
 def l0Limbs (z b : ℕ) (σ : Val) : List K :=
   (List.range (l0N z)).flatMap fun c ↦ [(σ (.n (b + c))).limb 0, (σ (.n (b + c))).limb 1]
 
-/-- **The leaf hinted from `b`**: its cells' two low limbs, its first `n = 64 - z` words. -/
+/-- **The leaf hinted from `b`**: its cells' two low limbs, its first `n = l0Lanes z` words. -/
 def l0Row (z b : ℕ) (σ : Val) : List K := (l0Limbs z b σ).take (l0Lanes z)
 
 /-- The leaf's message cells: the hinted values. -/
@@ -81,16 +82,12 @@ theorem getD_l0Row (z b : ℕ) (σ : Val) (j : ℕ) :
     have h := limbPairs_getD (l0N z) (fun c ↦ ((σ (.n (b + c))).limb 0, (σ (.n (b + c))).limb 1)) hj2
     rw [l0Row, List.getD_eq_getElem?_getD, List.getElem?_take_of_lt hj, ← List.getD_eq_getElem?_getD]
     exact h
-  · rename_i hj
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)]
-    rfl
+  · exact List.getD_eq_default _ _ (by omega)
 
 /-- A cell of the leaf past its words is zero. -/
 theorem rowCell_of_le {row : List K} {c : ℕ} (h : row.length ≤ 2 * c) : rowCell row c = 0 := by
-  have h0 : row.getD (2 * c) 0 = 0 := by
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)]; rfl
-  have h1 : row.getD (2 * c + 1) 0 = 0 := by
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)]; rfl
+  have h0 : row.getD (2 * c) 0 = 0 := List.getD_eq_default _ _ (by omega)
+  have h1 : row.getD (2 * c + 1) 0 = 0 := List.getD_eq_default _ _ (by omega)
   rw [rowCell, h0, h1]
   exact zero_eq_ofLimbs.symm
 
@@ -173,11 +170,11 @@ theorem l0RowsA_atoms (z : ℕ) : AllAtoms (l0RowsA z) := by
 
 /-! ## The leaf's shape -/
 
-/-- The leaf shapes at every count of lanes left out: at least two blocks, more than nine cells, the blocks
-before the last reading hinted cells only (an odd count's last one padded), the cells and the even count's padding cell before the `0x80`
-cell, the last block's first eight nonzero cells a prefix of `l0E`'s length, and the `0x80` cell the last
-block's last byte's. -/
-theorem l0_shape : ∀ z < 32, 2 ≤ l0Bk z ∧ 9 < l0N z ∧
+/-- The leaf shapes at every count of lanes left out: at least two blocks, more than nine cells, the
+blocks before the last reading hinted cells only (an odd count's last one padded), the cells and the
+even count's padding cell before the `0x80` cell, the last block's first eight nonzero cells a
+prefix of `l0E`'s length, and the `0x80` cell the last block's last byte's. -/
+theorem l0_shape : ∀ z < zeroLanesCap, 2 ≤ l0Bk z ∧ 9 < l0N z ∧
     (∀ k < l0Bk z - 1, 17 * k / 2 + 8 < l0N z) ∧ l0N z ≤ l0Lc z + 1 ∧
     (l0Lanes z % 2 = 0 → l0N z ≤ l0Lc z) ∧
     (∀ c < 8, (l0Has z (17 * (l0Bk z - 1) / 2 + c) = true ↔ c < l0E z (l0Bk z - 1))) ∧
@@ -200,7 +197,7 @@ theorem byteCell_01 (n : ℕ) : byteCell (8 * n) 1 = if n % 2 = 0 then word 1 0 
 
 /-- **The padded message cells of a leaf**: cell `m` up to the `0x80` cell is the cell plus its padding bytes,
 `0x01` at the cell of byte `8n` and `0x80` at the `0x80` cell. -/
-theorem getD_l0Pad {z : ℕ} (hz : z < 32) (cs : List E) (hcs : cs.length = l0N z) {m : ℕ} (hm : m ≤ l0Lc z) :
+theorem getD_l0Pad {z : ℕ} (hz : z < zeroLanesCap) (cs : List E) (hcs : cs.length = l0N z) {m : ℕ} (hm : m ≤ l0Lc z) :
     (padCells cs (8 * l0Lanes z)).getD m 0 = cs.getD m 0 +
       (if m = l0Lanes z / 2 then byteCell (8 * l0Lanes z) 1 else 0) + (if m = l0Lc z then l0W80 z else 0) := by
   obtain ⟨hB2, -, -, hle, -, -, hlc⟩ := l0_shape z hz
@@ -233,7 +230,7 @@ private theorem word_01_80 :
 /-- **The padded message cells' values**: a cell a block adds a value for is that value's word (the hinted
 cell, an odd count's last cell padded, or the padding alone), another before the `0x80` cell is zero, and
 the `0x80` cell without a value is the constant `l0W`. -/
-theorem l0Pad_vals {z b pr : ℕ} (hz : z < 32) (hP : ∀ a, Stmt.atom a ∈ l0PrepT z b → a.Holds rd σ)
+theorem l0Pad_vals {z b pr : ℕ} (hz : z < zeroLanesCap) (hP : ∀ a, Stmt.atom a ∈ l0PrepT z b → a.Holds rd σ)
     (hpad : σ (.n pr) = word 1 0) :
     (∀ m ≤ l0Lc z, l0Has z m = true →
       (padCells (l0Cs z b σ) (8 * l0Lanes z)).getD m 0 = σ (.n (l0V z b pr m))) ∧
@@ -394,7 +391,7 @@ theorem l0Out_tops {z b pr kL k : ℕ} (hk : k + 1 < l0Bk z)
 
 /-- **Block `k + 1`'s input cell `c < 9`**: the state cell before it plus the padded message cell, given the
 padded cells' values (`l0Pad_vals`). -/
-theorem l0In_val {z b pr kL : ℕ} (hz : z < 32) {k : ℕ} (hk : k + 1 < l0Bk z)
+theorem l0In_val {z b pr kL : ℕ} (hz : z < zeroLanesCap) {k : ℕ} (hk : k + 1 < l0Bk z)
     (hA : ∀ a, Stmt.atom a ∈ l0LeafT z b pr kL → a.Holds rd σ) {P : List E}
     (hP : ∀ m ≤ l0Lc z, l0Has z m = true → P.getD m 0 = σ (.n (l0V z b pr m)))
     (hP0 : ∀ m < l0Lc z, l0Has z m = false → P.getD m 0 = 0)
@@ -507,7 +504,7 @@ theorem l0In_val {z b pr kL : ℕ} (hz : z < 32) {k : ℕ} (hk : k + 1 < l0Bk z)
 
 /-- **The hinted cells' top limbs are zero**, and an odd count's last cell is in `K`: a block's `KECCAK`
 reads each cell, added to the state before it. -/
-theorem l0Leaf_tops {z b pr kL : ℕ} (hz : z < 32) (hP : ∀ a, Stmt.atom a ∈ l0PrepT z b → a.Holds rd σ)
+theorem l0Leaf_tops {z b pr kL : ℕ} (hz : z < zeroLanesCap) (hP : ∀ a, Stmt.atom a ∈ l0PrepT z b → a.Holds rd σ)
     (hL : ∀ a, Stmt.atom a ∈ l0LeafT z b pr kL → a.Holds rd σ) (hpad : σ (.n pr) = word 1 0) :
     (∀ m < l0N z, (σ (.n (b + m))).limb 2 = 0) ∧
       (l0Lanes z % 2 = 1 → (σ (.n (b + l0N z - 1))).limb 1 = 0) := by
@@ -543,14 +540,6 @@ theorem l0Leaf_tops {z b pr kL : ℕ} (hz : z < 32) (hP : ∀ a, Stmt.atom a ∈
   rw [hin, limb_add, l0Out_tops (by omega) hL (by omega), zero_add, hv] at ht
   exact ht
 
-/-- The bytes of `K` words: eight a word. -/
-private theorem length_flatMap_toBytes (row : List K) : (row.flatMap K.toBytes).length = 8 * row.length := by
-  induction row with
-  | nil => rfl
-  | cons w row ih =>
-    rw [List.flatMap_cons, List.length_append, ih, List.length_cons, show w.toBytes.length = 8 from rfl]
-    ring
-
 /-- The bytes of zero words are zero. -/
 private theorem flatMap_toBytes_zeros (k : ℕ) :
     (List.replicate k (0 : K)).flatMap K.toBytes = List.replicate (8 * k) 0 := by
@@ -562,7 +551,7 @@ private theorem flatMap_toBytes_zeros (k : ℕ) :
 
 /-- **The leaf hash** (`keccak_cells` of the leaf's cells at `8n` bytes): with the padding run
 `1, 0, 0, 0, 0` at `pr`, the digest is the leaf's, `digestHalves (merkleLeafDigest (l0Row z b σ))`. -/
-theorem l0Leaf_sound {z b pr kL : ℕ} (hz : z < 32)
+theorem l0Leaf_sound {z b pr kL : ℕ} (hz : z < zeroLanesCap)
     (hP : ∀ a, Stmt.atom a ∈ l0PrepT z b → a.Holds rd σ)
     (hL : ∀ a, Stmt.atom a ∈ l0LeafT z b pr kL → a.Holds rd σ)
     (hpad : σ (.n pr) = word 1 0) (hzr : ∀ i < 4, σ (.n (pr + 1 + i)) = 0) :
@@ -661,7 +650,7 @@ theorem l0Leaf_sound {z b pr kL : ℕ} (hz : z < 32)
       List.replicate (8 * (2 * l0N z - l0Lanes z)) 0 := by
     rw [hcsR, cellsBytes_packed row' (l0N z) (by simp [hrow', hlen]; omega), hrow', List.flatMap_append,
       flatMap_toBytes_zeros]
-  have hrb : (row.flatMap K.toBytes).length = 8 * l0Lanes z := by rw [length_flatMap_toBytes, hlen]
+  have hrb : (row.flatMap K.toBytes).length = 8 * l0Lanes z := by rw [Parameters.length_flatMap_toBytes, hlen]
   -- the chain is Keccak-256 of the leaf's bytes
   have key := final_chain (cells := l0Cs z b σ) (len := 8 * l0Lanes z) (pre := []) (n := 0) (O := O) rfl
     (by simp [l0Cs]; omega)
@@ -784,10 +773,10 @@ theorem l0Tot_sound {z w b D : ℕ} (hA : ∀ a, Stmt.atom a ∈ l0DotT z w b D 
       ih (by omega), hgrp (g + 1) hg, hf, show 8 * g + 8 = 8 * (g + 1) by ring, Finset.sum_range_add]
 
 /-- **A dot product of the leaf's cells**: over its `l0N z` cells. -/
-theorem l0Dot_sound {z w b D : ℕ} (hz : z < 32) (hA : ∀ a, Stmt.atom a ∈ l0DotT z w b D → a.Holds rd σ) :
+theorem l0Dot_sound {z w b D : ℕ} (hz : z < zeroLanesCap) (hA : ∀ a, Stmt.atom a ∈ l0DotT z w b D → a.Holds rd σ) :
     σ (.n (l0DotV z D)) = ∑ n ∈ Finset.range (l0N z),
       σ (.n (w + n % 8)) * σ (.n (w + 8 + n / 8)) * σ (.n (b + n)) := by
-  have hN : 17 ≤ l0N z := by unfold l0N l0Lanes; omega
+  have hN : 17 ≤ l0N z := by have := lt_l0Lanes hz; unfold l0N; omega
   rw [l0DotV, l0Tot_sound hA (l0Gs z - 1) (by unfold l0Gs; omega),
     show 8 * (l0Gs z - 1) + l0M z (l0Gs z - 1) = l0N z by unfold l0M l0Gs; omega]
 
@@ -805,13 +794,13 @@ theorem foldRow_lanesOf_zero {row : List K} (hrow : row.length ≤ 64) {alphas :
 /-- **The fold**: where the values from `w` are the weights of the level's six challenges `alphas` and the
 cells from `b` a leaf's of at most `2 · l0N z` words, its value is `foldRow` of the leaf's lanes at
 `alphas`. -/
-theorem l0Fold_sound {z w b D : ℕ} (hz : z < 32)
+theorem l0Fold_sound {z w b D : ℕ} (hz : z < zeroLanesCap)
     (hD : ∀ a, Stmt.atom a ∈ l0FoldT z w b D → a.Holds rd σ)
     {row : List K} (hrow : row.length ≤ 2 * l0N z) (hcell : ∀ c < l0N z, σ (.n (b + c)) = rowCell row c)
     {alphas : List E} (hal : alphas.length = 6)
     (hW : ∀ k < 24, σ (.n (w + k)) = (l0Weights alphas).getD k 0) :
     σ (.n (l0Val z D)) = foldRow (lanesOf 0 6 row) alphas := by
-  have hN32 : l0N z ≤ 32 := by unfold l0N l0Lanes; omega
+  have hN32 : l0N z ≤ 32 := l0N_le z
   have mem : ∀ {a}, (Stmt.atom a ∈ l0DotT z w b D ∨ Stmt.atom a ∈ l0DotT z (w + 12) b (l0D2 z D) ∨
       Stmt.atom a ∈ conjT (l0DotV z (l0D2 z D)) (l0Cj z D) (word 0 0 1) ∨
       a = .add (.n (l0Val z D)) (.n (l0DotV z D)) (.n (l0Cj z D + 13))) → a.Holds rd σ := fun h ↦ hD _ (by
@@ -855,7 +844,7 @@ theorem l0Load_sound {p : V} {k : ℕ} (hA : ∀ a, Stmt.atom a ∈ l0LoadT p k 
   exact loadHolds_unique h (hE' c (by rw [length_l0Weights hal]; exact hc))
 
 /-- A row's pieces give `L0RowOk`: its leaf, its leaf hash and its fold. -/
-theorem l0RowOk_of {z w D : ℕ} (hz : z < 32) {eqw : V} {b pr kL : ℕ}
+theorem l0RowOk_of {z w D : ℕ} (hz : z < zeroLanesCap) {eqw : V} {b pr kL : ℕ}
     (hW : ∀ a, Stmt.atom a ∈ l0LoadT eqw w eqw0 → a.Holds rd σ)
     (hP : ∀ a, Stmt.atom a ∈ l0PrepT z b → a.Holds rd σ)
     (hL : ∀ a, Stmt.atom a ∈ l0LeafT z b pr kL → a.Holds rd σ)
@@ -865,7 +854,7 @@ theorem l0RowOk_of {z w D : ℕ} (hz : z < 32) {eqw : V} {b pr kL : ℕ}
       (σ (.n (l0Val z D))) := by
   obtain ⟨htop, hodd⟩ := l0Leaf_tops hz hP hL hpad
   refine ⟨length_l0Row z b σ, l0Leaf_sound hz hP hL hpad hzr, fun _ hal hE ↦ ?_⟩
-  exact l0Fold_sound hz hD (by rw [length_l0Row]; unfold l0N; omega)
+  exact l0Fold_sound hz hD ((length_l0Row z b σ).trans_le (l0Lanes_le_two_mul_l0N z))
     (fun c hc ↦ (rowCell_l0Row hc (htop c hc) hodd).symm) hal (l0Load_sound hW hal hE)
 
 /-! ### Where a piece's atoms sit in the bodies -/
@@ -929,7 +918,7 @@ theorem mem_l0RowsA_store1 (z : ℕ) :
 
 /-- **`level0_row`'s atoms** at `z` lanes left out: the row's fold is stored at the query's cell
 `qFold`, and its leaf digest and fold are `L0RowOk`'s. -/
-theorem l0RowA_sound {z : ℕ} (hz : z < 32) (hA : ∀ a, Stmt.atom a ∈ l0RowA z → a.Holds rd σ) :
+theorem l0RowA_sound {z : ℕ} (hz : z < zeroLanesCap) (hA : ∀ a, Stmt.atom a ∈ l0RowA z → a.Holds rd σ) :
     LoadHolds rd (σ (.n 1)) qFold (σ (.n (l0Val z (l0F1 z)))) ∧
       L0RowOk rd z (σ (.n 0)) (l0Row z l0B σ) (σ (.n (l0Dig z (l0K1 z l0B + 5))))
         (σ (.n (l0Dig z (l0K1 z l0B + 5) + 1))) (σ (.n (l0Val z (l0F1 z)))) := by
@@ -941,7 +930,7 @@ theorem l0RowA_sound {z : ℕ} (hz : z < 32) (hA : ∀ a, Stmt.atom a ∈ l0RowA
 
 /-- **`level0_rows`' atoms** at `z` lanes left out: each row's fold is stored at its query's cell
 `qFold`, and its leaf digest and fold are `L0RowOk`'s. -/
-theorem l0RowsA_sound {z : ℕ} (hz : z < 32) (hA : ∀ a, Stmt.atom a ∈ l0RowsA z → a.Holds rd σ) :
+theorem l0RowsA_sound {z : ℕ} (hz : z < zeroLanesCap) (hA : ∀ a, Stmt.atom a ∈ l0RowsA z → a.Holds rd σ) :
     LoadHolds rd (σ (.n 1)) qFold (σ (.n (l0Val z (l0F2 z)))) ∧
       LoadHolds rd (σ (.n 2)) qFold (σ (.n (l0Val z (l0F3 z)))) ∧
       L0RowOk rd z (σ (.n 0)) (l0Row z l0B0 σ) (σ (.n (l0Dig z (l0K1 z l0B0 + 5))))
@@ -963,7 +952,7 @@ theorem l0RowsA_sound {z : ℕ} (hz : z < 32) (hA : ∀ a, Stmt.atom a ∈ l0Row
 
 /-- **`level0_row`'s body** at `z` lanes left out: it returns its row's leaf digest, the row's fold
 at the query's cell `qFold`. -/
-theorem l0Row_holds {C : CallRel} {z : ℕ} (hz : z < 32) {rets : List E}
+theorem l0Row_holds {C : CallRel} {z : ℕ} (hz : z < zeroLanesCap) {rets : List E}
     (h : Stmt.HoldsList C rd σ (l0RowT z) False (fun rs ↦ rs = rets)) :
     ∃ d0 d1 v, rets = [d0, d1] ∧ LoadHolds rd (σ (.n 1)) qFold v ∧
       L0RowOk rd z (σ (.n 0)) (l0Row z l0B σ) d0 d1 v := by
@@ -979,7 +968,7 @@ theorem l0Row_holds {C : CallRel} {z : ℕ} (hz : z < 32) {rets : List E}
 
 /-- **`level0_rows`' body** at `z` lanes left out: it returns each row's leaf digest, the row's fold
 at its query's cell `qFold`. -/
-theorem l0Rows_holds {C : CallRel} {z : ℕ} (hz : z < 32) {rets : List E}
+theorem l0Rows_holds {C : CallRel} {z : ℕ} (hz : z < zeroLanesCap) {rets : List E}
     (h : Stmt.HoldsList C rd σ (l0RowsT z) False (fun rs ↦ rs = rets)) :
     ∃ a0 a1 b0 b1 v0 v1, rets = [a0, a1, b0, b1] ∧
       LoadHolds rd (σ (.n 1)) qFold v0 ∧ LoadHolds rd (σ (.n 2)) qFold v1 ∧
@@ -1006,17 +995,17 @@ def L0FnsP (P : Program) (row rows : List FnId) (z : ℕ) : Prop :=
     P.find? (rows.getD z 1) = some frs ∧ frs.params = l0RowsParams ∧ frs.body = l0RowsT z
 
 /-- **The level-0 rows' functions of `P`**: `row` and `rows` list `level0_row`'s and
-`level0_rows`' `l0Zeros` specializations, each found with its template. -/
+`level0_rows`' `zeroLanesCap` specializations, each found with its template. -/
 structure L0All (P : Program) (row rows : List FnId) : Prop where
-  row_len : row.length = l0Zeros
-  rows_len : rows.length = l0Zeros
-  fns : ∀ z < l0Zeros, L0FnsP P row rows z
+  row_len : row.length = zeroLanesCap
+  rows_len : rows.length = zeroLanesCap
+  fns : ∀ z < zeroLanesCap, L0FnsP P row rows z
 
 /-- **A call of `level0_row`'s specialization at `z`**: under a call relation unfolding at `V`, on
 `[eqw, query]` returning `[d0, d1]` it stores the row's fold `v` at the query's cell `qFold`, with
 `L0RowOk` of the row in the callee's frame. -/
 theorem l0Row_call {P : Program} {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V)
-    {row rows : List FnId} {z : ℕ} (hz : z < 32) (hfn : L0FnsP P row rows z) {eqw query d0 d1 : E}
+    {row rows : List FnId} {z : ℕ} (hz : z < zeroLanesCap) (hfn : L0FnsP P row rows z) {eqw query d0 d1 : E}
     (h : C (row.getD z 1) [eqw, query] [d0, d1]) :
     ∃ v, LoadHolds rd query qFold v ∧
       L0RowOk rd z eqw (l0Row z l0B (V (row.getD z 1) [eqw, query] [d0, d1])) d0 d1 v := by
@@ -1037,7 +1026,7 @@ theorem l0Row_call {P : Program} {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P 
 `[eqw, qa, qb]` it stores each row's fold at its query's cell `qFold`, with `L0RowOk` of each leaf
 in the callee's frame. -/
 theorem l0Rows_call {P : Program} {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V)
-    {row rows : List FnId} {z : ℕ} (hz : z < 32) (hfn : L0FnsP P row rows z)
+    {row rows : List FnId} {z : ℕ} (hz : z < zeroLanesCap) (hfn : L0FnsP P row rows z)
     {eqw qa qb a0 a1 b0 b1 : E} (h : C (rows.getD z 1) [eqw, qa, qb] [a0, a1, b0, b1]) :
     ∃ v0 v1, LoadHolds rd qa qFold v0 ∧ LoadHolds rd qb qFold v1 ∧
       L0RowOk rd z eqw

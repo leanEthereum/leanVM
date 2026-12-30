@@ -156,7 +156,7 @@ def OqCompleteDEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (name loop fir
     (zeros : E) (alphas : List E) (slot tie qs eb : ℕ → ℕ) (rows : ℕ → List K)
     (sibs : ℕ → List Digest256), 8 ≤ κ → 1 ≤ n → n ≤ 2 ^ κ → cd ≤ 8 → odd ≤ s.base →
     2 * N + 2 < ordG → alphas.length = s.folds →
-    (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧
+    (s.base = 1 → z < zeroLanesCap ∧ zeros = gen ^ z ∧
       ∀ k < oqCount odd s.base N, (rows k).length = 2 ^ s.folds - z) →
     OqStatic s cd n slot tie qs rows sibs (oqCount odd s.base N) →
     OqLinReg (RegionL Lin) s cd ecap eflags eeqw equeries etabs slot tie qs eb

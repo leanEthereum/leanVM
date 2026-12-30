@@ -120,10 +120,6 @@ theorem tailRun_fst (p : List (E × E)) (S : KeccakState) (a b : E) :
   rw [show a + (a + b) = b by rw [← add_assoc, CharTwo.add_self_eq_zero, zero_add]] at this
   exact this.symm
 
-theorem oq_folds (sh : OqShape) : sh.oq.folds = sh.folds := rfl
-theorem oq_base (sh : OqShape) : sh.oq.base = sh.base := rfl
-theorem oq_pd (sh : OqShape) : sh.oq.pd = sh.pd := rfl
-
 namespace HonRun
 
 variable {μ r lanes : ℕ} {target : E} {S : KeccakState} {root : Digest256} {xs : List E}
@@ -232,7 +228,7 @@ theorem fld_alphas_len : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.lengt
   intro l hl
   have hB := hR.lvb hl
   obtain ⟨-, -, hfolds, -⟩ := hB.qsh
-  rw [oqSA, oq_folds, hfolds, ← hB.fold, ← hR.pairs_len hl]
+  rw [oqSA, hfolds, ← hB.fold, ← hR.pairs_len hl]
   exact tailRun_length _ _ _
 
 /-- **The normalized final polynomial** has `2 ^ logCols` coefficients. -/
@@ -465,7 +461,7 @@ theorem cdpd {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.lengt
       2 ≤ ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).capDepth ∧ ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).capDepth ≤ ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).depth ∧
       (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).base = lvBase l := by
   obtain ⟨-, hbase, -, hpd, hcd2, -, hcdd⟩ := (hR.lvb hl).qsh
-  exact ⟨by rw [oqSA, oq_pd, hpd], hcd2, hcdd, by rw [oqSA, oq_base, hbase]⟩
+  exact ⟨by rw [oqSA, hpd], hcd2, hcdd, by rw [oqSA, hbase]⟩
 
 /-- Level `l`'s phase has its queries' count. -/
 theorem phase_length {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) :
@@ -559,7 +555,7 @@ theorem fld_op {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.len
     omega
   · intro hb
     have hl0 : l ≠ 0 := fun h0 ↦ hb (by rw [hbase, h0]; rfl)
-    rw [← e2, hR.phase_leaf hl o ho, ite_eq_right hl0, hbase, oqSA, oq_folds, hfolds]
+    rw [← e2, hR.phase_leaf hl o ho, ite_eq_right hl0, hbase, oqSA, hfolds]
     rfl
 
 /-- **OsHonestA's `cover`.** -/
@@ -683,7 +679,7 @@ theorem fld_qMem : ∀ b (rd : Reader), OsMemA rd (osCfgR (μ - minOpenLog) (r -
   have hB := hR.lvb hl
   obtain ⟨-, -, hfolds, -⟩ := hB.qsh
   have hal : (Ls.getD l default).alphas.length = ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).folds := by
-    rw [hR.fld_alphas_len l hl, oqSA, oq_folds, hfolds]
+    rw [hR.fld_alphas_len l hl, oqSA, hfolds]
   exact (hdOf μ r lanes Ls).qMem_at hS hm hl hal (hR.br_G l hl)
 
 omit hR in

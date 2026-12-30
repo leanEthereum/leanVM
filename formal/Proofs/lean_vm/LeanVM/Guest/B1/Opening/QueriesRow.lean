@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.Opening.Interface
 public import LeanVM.Guest.B1.Common.Atoms
 public import LeanVM.Guest.B1.Opening.FoldAlg
 import LeanVM.Core.Value.Tower
+import LeanVM.Facts.LanesOf
 import Mathlib.Data.List.GetD
 
 /-!
@@ -142,15 +143,6 @@ theorem getD_extRow : ∀ (w : List K) (m : ℕ), 3 * m + 2 < w.length →
     simp only [show 3 * (m + 1) = 3 * m + 1 + 1 + 1 by omega,
       show 3 * m + 1 + 1 + 1 + 1 = 3 * m + 1 + 1 + 1 + 1 by omega, List.getD_cons_succ]
   | [], _, h | [_], _, h | [_, _], _, h => by simp at h
-
-theorem length_extRow : ∀ w : List K, (extRow w).length = w.length / 3
-  | c0 :: c1 :: c2 :: rest => by
-    rw [extRow, List.length_cons, length_extRow rest]
-    simp only [List.length_cons]
-    omega
-  | [] => by simp [extRow]
-  | [_] => by simp [extRow]
-  | [_, _] => by simp [extRow]
 
 /-! ## The lanes -/
 

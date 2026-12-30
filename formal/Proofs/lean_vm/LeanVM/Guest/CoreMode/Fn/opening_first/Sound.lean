@@ -43,11 +43,11 @@ theorem expFacts_ok : ∀ c ∈ expFacts, ExpOk c := by
 
 /-- Its first ghost word is its walk's previous run. -/
 theorem first_prev : ∀ p ∈ openingQueriesLoops, p.2.2.2.base = 1 →
-    V.n (CoreMode.Own.opening_queries.prevOf vgLoops p.2.2.1) = oqPv p.2.2.2.oq oqAf := by
+    V.n (CoreMode.Own.opening_queries.prevOf vgLoops p.2.2.1) = oqPv p.2.2.2 oqAf := by
   decide +kernel
 
 /-- **`opening_first` reads the run before from `links[0]`.** -/
-theorem first_prev_load {p : FnId × FnId × FnId × OqShape} (hp : p ∈ openingQueriesLoops) (hb1 : p.2.2.2.base = 1)
+theorem first_prev_load {p : FnId × FnId × FnId × Oq} (hp : p ∈ openingQueriesLoops) (hb1 : p.2.2.2.base = 1)
     {rd : Reader} {C : CallRel} {fn : Fn} (hf : coreProgram.find? p.2.2.1 = some fn) {σ : Val} {rets : List E}
     (hb : Stmt.HoldsList C rd σ fn.body False (· = rets)) :
     LoadHolds rd (σ (.n oqFLinks)) 0 (σ (.n (CoreMode.Own.opening_queries.prevOf vgLoops p.2.2.1))) := by
@@ -58,9 +58,9 @@ theorem first_prev_load {p : FnId × FnId × FnId × OqShape} (hp : p ∈ openin
   obtain rfl : fn = ff := Option.some.inj (hf.symm.trans hff)
   rw [hbf, oqFirstT_eq, holdsList_append, holdsList_flatC (oqFirstA_flatC _ _)] at hb
   rw [first_prev p hp hb1]
-  have hw : Stmt.atom (.load (oqPv p.2.2.2.oq oqAf) (.n oqFLinks) 0) ∈
-      oqWalkT p.2.2.2.oq (.n 13) (.n oqFLinks) (oqPv p.2.2.2.oq oqAf) (.n 9) (.n oqFTabs) (.n oqFCap) (.n oqFFlags)
-        true 0 15 (oqBd p.2.2.2.oq oqAf + 4) oqAf true := oqWalkT_mem_prev
+  have hw : Stmt.atom (.load (oqPv p.2.2.2 oqAf) (.n oqFLinks) 0) ∈
+      oqWalkT p.2.2.2 (.n 13) (.n oqFLinks) (oqPv p.2.2.2 oqAf) (.n 9) (.n oqFTabs) (.n oqFCap) (.n oqFFlags)
+        true 0 15 (oqBd p.2.2.2 oqAf + 4) oqAf true := oqWalkT_mem_prev
   exact hb.1.atom (by unfold oqFirstA; simp only [List.mem_append]; tauto)
 
 /-- **Its family**: its windows read through the run before, which is `0`, the links starting with `0`. -/
@@ -83,7 +83,7 @@ theorem fams_ok : ∀ c ∈ fams, OwnOk c := by
 
 /-- Its ghost words in the registry (`vgLoops`): the run before's pointer, the tie. -/
 theorem vg_first : ∀ p ∈ openingQueriesLoops, p.2.2.2.base = 1 →
-    FnReg.vgLoops.lookup p.2.2.1 = some [oqWp p.2.2.2.oq oqAf + 2, 9] := by
+    FnReg.vgLoops.lookup p.2.2.1 = some [oqWp p.2.2.2 oqAf + 2, 9] := by
   decide +kernel
 
 /-- **Its semantic contract's obligations** (`oqFirst_semAt`), with the level's marks at its instances (`oqM_all`). -/

@@ -70,11 +70,11 @@ theorem runWins_of_prevRun {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hrd : 
 
 /-- A loop's first ghost word is its first walk's previous run. -/
 theorem loop_prev : ∀ p ∈ openingQueriesLoops, V.n (prevOf vgLoops p.2.1) =
-    if p.2.2.2.base = 1 then oqPv p.2.2.2.oq oqAa else oqPv p.2.2.2.oq (oqA0 p.2.2.2.oq) := by
+    if p.2.2.2.base = 1 then oqPv p.2.2.2 oqAa else oqPv p.2.2.2 (oqA0 p.2.2.2) := by
   decide +kernel
 
 /-- **A loop iteration reads the run before from its link cell**, `links·x^paths`. -/
-theorem loop_prev_load {p : FnId × FnId × FnId × OqShape} (hp : p ∈ openingQueriesLoops) {rd : Reader}
+theorem loop_prev_load {p : FnId × FnId × FnId × Oq} (hp : p ∈ openingQueriesLoops) {rd : Reader}
     {C : CallRel} {fn : Fn} (hf : coreProgram.find? p.2.1 = some fn) {σ : Val} {rets : List E}
     (hb : Stmt.HoldsList C rd σ fn.body False (· = rets)) :
     LoadHolds rd (σ (.n oqLinks) * σ (.n oqX) ^ oqPaths p.2.2.2) 0 (σ (.n (prevOf vgLoops p.2.1))) := by
@@ -85,7 +85,7 @@ theorem loop_prev_load {p : FnId × FnId × FnId × OqShape} (hp : p ∈ opening
   unfold OqTail at htail
   rcases hb01 with hb0 | hb1
   · rw [hb0] at htail
-    have hbl : fn.body = oqLoop0A p.2.2.2.oq ++ oqNextT (oqEnd p.2.2.2.oq (oqA0 p.2.2.2.oq) false) p.2.1 := htail
+    have hbl : fn.body = oqLoop0A p.2.2.2 ++ oqNextT (oqEnd p.2.2.2 (oqA0 p.2.2.2) false) p.2.1 := htail
     rw [hbl, holdsList_append, holdsList_flatC (flatC_of_flat (oqLoop0A_flat _))] at hb
     have hA := hb.1
     have h10 : σ (.n 10) = σ (.n oqLinks) * σ (.n oqX) :=
@@ -95,17 +95,17 @@ theorem loop_prev_load {p : FnId × FnId × FnId × OqShape} (hp : p ∈ opening
     exact hA.atom (oqLoop0A_mem_walk oqWalkT_mem_prev)
   · rw [hb1] at htail
     obtain ⟨htail, -⟩ := htail
-    have hbl : fn.body = oqLoop1A p.2.2.2.oq level0RowsFns ++
-        oqNextT (oqEnd p.2.2.2.oq (oqAbt p.2.2.2.oq) false) p.2.1 := htail
+    have hbl : fn.body = oqLoop1A p.2.2.2 level0RowsFns ++
+        oqNextT (oqEnd p.2.2.2 (oqAbt p.2.2.2) false) p.2.1 := htail
     rw [hbl, holdsList_append, holdsList_flatC (oqLoop1A_flatC _ _)] at hb
     have hA := hb.1
     have h10 : σ (.n 10) = σ (.n oqLinks) * σ (.n oqX) :=
       hA.atom (a := .mul (.n 10) (.n oqLinks) (.n oqX)) (by unfold oqLoop1A; simp)
     have h11 : σ (.n 11) = σ (.n 10) * σ (.n oqX) :=
       hA.atom (a := .mul (.n 11) (.n 10) (.n oqX)) (by unfold oqLoop1A; simp)
-    have hw : Stmt.atom (.load (oqPv p.2.2.2.oq oqAa) (.n 11) 0) ∈
-        oqWalkT p.2.2.2.oq (.n 18) (.n 11) (oqPv p.2.2.2.oq oqAa) (.n 14) (.n oqTabs) (.n oqCap) (.n oqFlags)
-          true 0 27 (oqBd p.2.2.2.oq oqAa + 4) oqAa true := oqWalkT_mem_prev
+    have hw : Stmt.atom (.load (oqPv p.2.2.2 oqAa) (.n 11) 0) ∈
+        oqWalkT p.2.2.2 (.n 18) (.n 11) (oqPv p.2.2.2 oqAa) (.n 14) (.n oqTabs) (.n oqCap) (.n oqFlags)
+          true 0 27 (oqBd p.2.2.2 oqAa + 4) oqAa true := oqWalkT_mem_prev
     simp only [oqPaths, hb1, ↓reduceIte]
     rw [pow_two, ← mul_assoc, ← h10, ← h11]
     exact hA.atom (by unfold oqLoop1A; simp only [List.mem_append]; tauto)
@@ -133,7 +133,7 @@ theorem fams_ok : ∀ c ∈ fams, OwnOk c := by
 /-! ## The semantic contracts -/
 
 /-- A row's contracts in the registry: the specialization's, the loop's. -/
-theorem sems_main {p : FnId × FnId × FnId × OqShape} (hp : p ∈ openingQueriesLoops) :
+theorem sems_main {p : FnId × FnId × FnId × Oq} (hp : p ∈ openingQueriesLoops) :
     FnReg.semOf p.1 = some oqSem ∧ FnReg.semOf p.2.1 = some (oqLoopSem p.2.2.2.base p.2.2.2.pd) :=
   ⟨semOf_of_mem (FnReg.sems_of_opening_queries _ (by
       simp only [sems, List.mem_append, List.mem_map]; exact .inl (.inl (.inl ⟨p, hp, rfl⟩)))),
@@ -149,7 +149,7 @@ theorem sems_rows : (∀ f ∈ level0RowFns, FnReg.semOf f = some l0RowSem) ∧
       simp only [sems, List.mem_append, List.mem_map]; exact .inr ⟨f, hf, rfl⟩))⟩
 
 /-- `opening_first`'s contract in the registry, at level 0. -/
-theorem sems_first {p : FnId × FnId × FnId × OqShape} (hp : p ∈ openingQueriesLoops) (hb1 : p.2.2.2.base = 1) :
+theorem sems_first {p : FnId × FnId × FnId × Oq} (hp : p ∈ openingQueriesLoops) (hb1 : p.2.2.2.base = 1) :
     FnReg.semOf p.2.2.1 = some (oqFirstSem p.2.2.2.pd) :=
   semOf_of_mem (FnReg.sems_of_opening_first _ (List.mem_map.mpr
     ⟨p, List.mem_filter.mpr ⟨hp, by simp [hb1]⟩, rfl⟩))

@@ -55,7 +55,7 @@ def oqsOfN (s : Oq) (odd first loop N : ℕ) (rd : Reader) (σ : Val) (Vn : NFra
   oqsOf s odd level0RowFns level0RowsFns first loop N rd σ Vn
 
 /-- The shape of the call `c`'s callee. -/
-def OsCall.shape (c : OsCall) : OqShape := oqShapeAt c.sh
+def OsCall.shape (c : OsCall) : Oq := oqShapeAt c.sh
 
 /-- The call `c`'s `opening_queries` arguments in `level_queries`' frame `Vq` (`osOqArgs`). -/
 def lqArgsOf (c : OsCall) (Vq : Val) : List E := (lqOqArgsV c.queries c.base c.shape.folds c.cd).map Vq
@@ -66,7 +66,7 @@ one opening a sampled query, the first path at the query's position. -/
 def levelOsN (rd : Reader) (σ : Val) (Vn : NFrames) (c : OsCall) : List Opening :=
   let A := c.args.map fun k ↦ σ (.n k)
   let Vq := Vn c.lq A (c.rets.map fun k ↦ σ (.n k))
-  let ws := oqsOfN c.shape.oq (lqOdd c.queries c.base) c.first c.loop (lqIters c.queries c.base) rd
+  let ws := oqsOfN c.shape (lqOdd c.queries c.base) c.first c.loop (lqIters c.queries c.base) rd
     (Vn c.fn (lqArgsOf c Vq) []) Vn
   (List.range c.queries).map fun j ↦
     toOpening rd (Vq (.n (lqCap (lqTabEnd c.base c.shape.folds)))) c.cd c.depth
@@ -305,7 +305,7 @@ call's argument words `a` given (`levelOsN`). -/
 def levelOsAt (lanes : List ℕ) (rd : Reader) (fr : Val) (Vn : NFrames) (c : OsCall) (qs : E)
     (a : List E) : List Opening :=
   levelOsOf rd c (fr (.n (lqCap (lqTabEnd c.base c.shape.folds)))) qs
-    (oqsOfA c.shape.oq lanes (lqOdd c.queries c.base) c.first c.loop (lqIters c.queries c.base) rd
+    (oqsOfA c.shape lanes (lqOdd c.queries c.base) c.first c.loop (lqIters c.queries c.base) rd
       (Vn c.fn a []) Vn)
 
 /-- A level's openings, the `level_queries` dispatch's argument words `A` and the callee's frame

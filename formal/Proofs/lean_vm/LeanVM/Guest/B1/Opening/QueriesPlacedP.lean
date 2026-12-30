@@ -346,7 +346,7 @@ theorem oqIter1_relAtInCP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId
     {loop : FnId} {fl : Fn} (hfl : coreProgram.find? loop = some fl)
     (hpl : fl.params = oqLoopParams) (hbl : fl.body = oqLoop1T s level0RowsFns loop)
     (hlp : coreProgram.loop loop = true) {κ : ℕ} (hl : LowDef κ rd) (hκ : 8 ≤ κ) {n cd : ℕ}
-    (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) {R Rt : ℕ → Prop} {fp c Bt m j z : ℕ} (hz : z < l0Zeros)
+    (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) {R Rt : ℕ → Prop} {fp c Bt m j z : ℕ} (hz : z < zeroLanesCap)
     {N links queries eqw tabs cap flags : E} {alphas : List E}
     {slotA tieA slotB tieB : ℕ} {wA pwA wB : QW} {prevA bpA bpB : E}
     (HA : PosOk rd R s cd n queries tabs cap flags (links * gen ^ j * gen ^ j) 0 alphas slotA
@@ -356,7 +356,7 @@ theorem oqIter1_relAtInCP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId
       (links * gen ^ j * gen ^ j) 1 alphas slotB tieB (gen ^ j * gen ^ j * gen) wB wA
       (ofK (Parameters.addressOfIndex (fp + cert loop (.n 29))))
       (ofK (Parameters.addressOfIndex (fp + cert loop (.n 27)))) bpB)
-    (hrl : alphas.length = s.folds) (hrowA : wA.2.1.length = 64 - z) (hrowB : wB.2.1.length = 64 - z)
+    (hrl : alphas.length = s.folds) (hrowA : wA.2.1.length = l0Lanes z) (hrowB : wB.2.1.length = l0Lanes z)
     (hR : FoldTabAt rd 1 eqw alphas) (hRc : ∀ l < 24, InR R eqw l)
     (hRt : ∀ i, Rt i → R i ∨ (runCells cert loop fp (.n 27) (4 * s.pd + oqNpw s + 4) i ∨
       runCells cert loop fp (.n 29) (4 * s.pd + oqNpw s + 4) i))
@@ -457,7 +457,7 @@ theorem oqLoop1_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
     {loop : FnId} {fl : Fn} (hfl : coreProgram.find? loop = some fl)
     (hpl : fl.params = oqLoopParams) (hbl : fl.body = oqLoop1T s level0RowsFns loop)
     (hlp : coreProgram.loop loop = true) {κ : ℕ} (hl : LowDef κ rd) (hκ : 8 ≤ κ) {n cd : ℕ}
-    (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) {Rj : ℕ → ℕ → Prop} {fp N z : ℕ} (hz : z < l0Zeros)
+    (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) {Rj : ℕ → ℕ → Prop} {fp N z : ℕ} (hz : z < zeroLanesCap)
     (hN : N < ordG) (hN0 : 0 < N) {links queries eqw tabs cap flags : E}
     {alphas : List E} {slotA tieA slotB tieB : ℕ → ℕ} {wA pwA wB : ℕ → QW}
     {prevA bpA bpB : ℕ → E}
@@ -471,7 +471,7 @@ theorem oqLoop1_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
       (gen ^ j * gen ^ j * gen) (wB j) (wA j) (ofK (Parameters.addressOfIndex (fp + j * fs loop + cert loop (.n 29))))
       (ofK (Parameters.addressOfIndex (fp + j * fs loop + cert loop (.n 27)))) (bpB j))
     (hrl : alphas.length = s.folds)
-    (hrow : ∀ j < N, (wA j).2.1.length = 64 - z ∧ (wB j).2.1.length = 64 - z)
+    (hrow : ∀ j < N, (wA j).2.1.length = l0Lanes z ∧ (wB j).2.1.length = l0Lanes z)
     (hR : FoldTabAt rd 1 eqw alphas) (hRc : ∀ j < N, ∀ l < 24, InR (Rj j) eqw l)
     (hRj : ∀ j i, Rj (j + 1) i → Rj j i ∨
       (runCells cert loop (fp + j * fs loop) (.n 27) (4 * s.pd + oqNpw s + 4) i ∨

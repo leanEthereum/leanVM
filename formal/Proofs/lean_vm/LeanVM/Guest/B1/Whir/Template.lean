@@ -16,6 +16,7 @@ public import LeanVM.Guest.PowTree
 public import LeanVM.Core.Renumber
 public import LeanVM.Guest.GuestConst
 public import LeanVM.Guest.QueryRecord
+public import LeanVM.Guest.Level0Lanes
 public import LeanVM.Guest.B1.Bits.GrindT
 public import LeanVM.Guest.B1.Fs.Templates
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
@@ -302,12 +303,6 @@ abbrev osTabs : ℕ := 7
 
 /-- The parameter `g_squares`. -/
 abbrev osGSq : ℕ := 8
-
-/-- `LANES_0`: level 0's lanes. -/
-abbrev lanes0 : ℕ := guest_const% LANES_0
-
-/-- `ZERO_LANES_CAP`: the bound on level 0's zero lanes. -/
-abbrev zeroLanesCap : ℕ := guest_const% ZERO_LANES_CAP
 
 /-- The hinted `lanes[0]`, `g^n` for the `n` lanes level 0 commits. -/
 abbrev osLanesV : ℕ := 11

@@ -36,10 +36,10 @@ def vIdx (v : V) : ℕ := v.idx
 def isN (v : V) : Bool := v == .n v.idx
 
 /-- Two shapes, field by field. -/
-def shapeBEq (a b : OqShape) : Bool :=
+def shapeBEq (a b : Oq) : Bool :=
   a.base == b.base && a.folds == b.folds && a.pd == b.pd
 
-theorem eq_of_shapeBEq {a b : OqShape} (h : shapeBEq a b = true) : a = b := by
+theorem eq_of_shapeBEq {a b : Oq} (h : shapeBEq a b = true) : a = b := by
   obtain ⟨_, _, _⟩ := a
   obtain ⟨_, _, _⟩ := b
   simp only [shapeBEq, Bool.and_eq_true, beq_iff_eq] at h
@@ -75,7 +75,7 @@ theorem nameIs_spec {j : ℕ} {f : FnId} (h : nameIs j f = true) : canonIndex j 
   simp only [canonIndex, h1, ↓reduceIte]
 
 /-- Entry `i` of the specializations' table. -/
-def oqAt (i : ℕ) : Option (FnId × FnId × FnId × OqShape) := openingQueriesLoops[i]?
+def oqAt (i : ℕ) : Option (FnId × FnId × FnId × Oq) := openingQueriesLoops[i]?
 
 /-- The loop helper of entry `i`. -/
 def oqLoopAt (i : ℕ) : FnId := ((oqAt i).map (·.2.1)).getD 0

@@ -72,7 +72,7 @@ theorem oqRowE_eq (s : Oq) (hb : s.base ≠ 1) (hf1 : 1 ≤ s.folds) {row : List
   rw [show (3 * 2 ^ s.folds + 1) / 2 = 3 * 2 ^ s.folds / 2 by omega]
 
 /-- **A level-0 row's entry** is the generator's leaf cells. -/
-theorem l0RowPop_eq (z : ℕ) {row : List K} (hrow : row.length = 64 - z) :
+theorem l0RowPop_eq (z : ℕ) {row : List K} (hrow : row.length = l0Lanes z) :
     l0RowPop z row = ("merkle_leaf_rows", Hints.leafCells row) := by
   unfold l0RowPop Hints.leafCells
   rw [hrow]
@@ -114,7 +114,7 @@ theorem oqPops_sameStreams (s : Oq) (h6 : s.base = 1 → s.folds = 6) (hf1 : 1 �
   · have hP : ∀ j < nd, posEntries s.pd phase j =
         [oqSlotE (opSlot phase) (opTie phase s.pd) j, l0RowPop z (opRow phase j)] ++
           oqSibsE s.pd ((opPath phase j).take s.pd) := fun j hj ↦ by
-      have hlen : (opRow phase j).length = 64 - z := by rw [hrow0 j hj hb1, h6 hb1]; rfl
+      have hlen : (opRow phase j).length = l0Lanes z := (hrow0 j hj hb1).trans (two_pow_sub_eq_l0Lanes (h6 hb1) z)
       rw [oqSibsE_eq (hl j hj), l0RowPop_eq z hlen]
       rfl
     obtain ⟨odd, N, hodd, hQ, ho, hN⟩ : ∃ odd N, odd ≤ 1 ∧ nd = odd + 2 * N ∧

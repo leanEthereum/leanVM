@@ -28,10 +28,10 @@ structure CallFit (c : Guest.Fast.OsCall) : Prop where
   queries : c.queries ≤ 256
   baseLe : c.base ≤ 1
   depth : c.depth ≤ 40
-  pd : (Guest.B1.Whir.oqShapeAt c.sh).oq.pd + c.cd ≤ c.depth
-  pd6 : 6 ≤ (Guest.B1.Whir.oqShapeAt c.sh).oq.pd
-  folds : (Guest.B1.Whir.oqShapeAt c.sh).oq.folds ≤ 6
-  base : (Guest.B1.Whir.oqShapeAt c.sh).oq.base < 2 ^ 64
+  pd : (Guest.B1.Whir.oqShapeAt c.sh).pd + c.cd ≤ c.depth
+  pd6 : 6 ≤ (Guest.B1.Whir.oqShapeAt c.sh).pd
+  folds : (Guest.B1.Whir.oqShapeAt c.sh).folds ≤ 6
+  base : (Guest.B1.Whir.oqShapeAt c.sh).base < 2 ^ 64
 
 /-- The first path's bound: its five words, its row's call's frame, its row's `32` cells and its
 leaf's first words, the position. -/
@@ -49,8 +49,8 @@ def itersMax (c : Guest.Fast.OsCall) : ℕ := c.queries / (1 + c.base)
 /-- **A level's bound**: the call's words and two frames, the paths, an opening a
 sampled query after a scan of the paths. -/
 def levelM (cW : ℕ) (c : Guest.Fast.OsCall) : ℕ :=
-  30 * cW + 500000 + openedM cW (Guest.B1.Whir.oqShapeAt c.sh).oq (itersMax c) +
-    c.queries * (openM cW c.cd (Guest.B1.Whir.oqShapeAt c.sh).oq.pd +
+  30 * cW + 500000 + openedM cW (Guest.B1.Whir.oqShapeAt c.sh) (itersMax c) +
+    c.queries * (openM cW c.cd (Guest.B1.Whir.oqShapeAt c.sh).pd +
       (1 + 2 * itersMax c) * 300 + cW + 25000)
 
 variable {κ : ℕ} {d : Dict} {L : MemoryImage κ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {cW cL : ℕ}
@@ -110,7 +110,7 @@ theorem oqOddR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsS
   rw [Auto.LeanVM.Guest.DecodeR.oqOddR.c0.price_eq]
   generalize Guest.DecodeR.logGTR d
     ((fwList d L ff (siteRun T.oqFnOdd (sh * 5) 5)).toArray.getD 0 0) 128 = z at *
-  have hL : Guest.B1.l0Lanes z ≤ 64 := by unfold Guest.B1.l0Lanes; omega
+  have hL := Guest.B1.l0Lanes_le z
   have := Ext.op_le_word (o := .truncatedSubtract) (a := 64) (b := z) (by decide) (by omega)
     (by decide)
   simp only [Guest.Sites.oqSibMax] at *
@@ -182,10 +182,10 @@ theorem openedR_facts (T : CellTabs) (d : Dict) (L : MemoryImage κ) (c : Guest.
     (fq : Option K) (odd N : ℕ) :
     (openedR T d L c fq odd N).length ≤ 1 + 2 * N ∧
       ∀ w ∈ openedR T d L c fq odd N,
-        w.1 < 2 ^ 64 ∧ w.2.2.length ≤ (Guest.B1.Whir.oqShapeAt c.sh).oq.pd := by
+        w.1 < 2 ^ 64 ∧ w.2.2.length ≤ (Guest.B1.Whir.oqShapeAt c.sh).pd := by
   unfold openedR
   dsimp only
-  obtain ⟨hlen, hws⟩ := oqItersR_facts T d L c (Guest.B1.Whir.oqShapeAt c.sh).oq
+  obtain ⟨hlen, hws⟩ := oqItersR_facts T d L c (Guest.B1.Whir.oqShapeAt c.sh)
     (fwList d L fq (siteRun T.oqFnArgs (c.sh * 9) 9)) N 1
   refine ⟨?_, fun w hw ↦ ?_⟩
   · rw [List.length_append]
@@ -202,8 +202,8 @@ theorem openedR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tabs
     (c : Guest.Fast.OsCall) (hc : CallFit c) (fq : Option K) {odd : ℕ} (hodd : odd ≤ 1)
     {N M : ℕ} (hN : N ≤ M) (hM : M < 2 ^ 32) :
     Auto.LeanVM.Guest.DecodeR.openedR.c0.price T d L c fq odd N ≤
-      openedM cW (Guest.B1.Whir.oqShapeAt c.sh).oq M := by
-  have hD : (Guest.B1.Whir.oqShapeAt c.sh).oq.pd ≤ 40 := by
+      openedM cW (Guest.B1.Whir.oqShapeAt c.sh) M := by
+  have hD : (Guest.B1.Whir.oqShapeAt c.sh).pd ≤ 40 := by
     have := hc.pd; have := hc.depth; omega
   have hsh := hc.sh
   have l8 : (fwList d L fq (siteRun T.oqFnFirst (c.sh * 8) 8)).length = 8 := by
@@ -211,12 +211,11 @@ theorem openedR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tabs
   have hb := hc.base
   have hf := hc.folds
   have hmul := Nat.mul_le_mul_right
-    (iterM cW (Guest.B1.Whir.oqShapeAt c.sh).oq + 52000) hN
+    (iterM cW (Guest.B1.Whir.oqShapeAt c.sh) + 52000) hN
   rw [Auto.LeanVM.Guest.DecodeR.openedR.c0.price_eq]
   gen_apps LeanVM.Guest.DecodeR.frR
   unfold openedM
-  with_reducible generalize Guest.B1.Whir.oqShapeAt c.sh = S at *
-  with_reducible generalize S.oq = s at *
+  with_reducible generalize Guest.B1.Whir.oqShapeAt c.sh = s at *
   bound_with [siteRun_le hT.oqFnArgs.s, siteRun_le hT.oqFnFirst.s,
     fwList_siteRun_le h (ha := hT.oqFnArgs), fwList_siteRun_le h (ha := hT.oqFnFirst),
     frR_le8 h, oqOddR_le h hT s hsh hD, oqItersR_args_le h hT c s hb hf hsh hD, appendOdd_le]
@@ -229,11 +228,11 @@ theorem levelOpen_le (h : ReadOK d L dl₀ pdl₀ cW cL) (cap : E) (c : Guest.Fa
     (hc : CallFit c) (T : CellTabs) (fq : Option K) (odd : ℕ) {N M : ℕ} (hN : N ≤ M) (qs : E) :
     Auto.LeanVM.Guest.DecodeR.openingsR.c0.price d L cap c.cd c.depth
         (openedR T d L c fq odd N) qs c.queries 0 ≤
-      c.queries * (openM cW c.cd (Guest.B1.Whir.oqShapeAt c.sh).oq.pd + (1 + 2 * M) * 300 + cW +
+      c.queries * (openM cW c.cd (Guest.B1.Whir.oqShapeAt c.sh).pd + (1 + 2 * M) * 300 + cW +
         25000) + 100 := by
   obtain ⟨hlen, hws⟩ := openedR_facts T d L c fq odd N
   have := openingsR_le h cap (cd := c.cd) (depth := c.depth)
-    (P := (Guest.B1.Whir.oqShapeAt c.sh).oq.pd) hc.depth
+    (P := (Guest.B1.Whir.oqShapeAt c.sh).pd) hc.depth
     (by have := hc.pd; have := hc.pd6; omega) (openedR T d L c fq odd N) hws qs c.queries 0
     (by have := hc.queries; omega)
   refine this.trans (Nat.add_le_add_right (Nat.mul_le_mul_left _ ?_) _)

@@ -24,7 +24,7 @@ open LeanVM.Core LeanVM.Guest.B1
 @[expose] public section
 
 /-- A shape's numbers, as its stable name writes them. -/
-def _root_.LeanVM.Guest.B1.OqShape.key (s : OqShape) : List ℕ :=
+def _root_.LeanVM.Guest.B1.Oq.key (s : Oq) : List ℕ :=
   [s.base, s.folds, s.pd]
 
 /-- The numbers `oqName` looks up. -/
@@ -39,7 +39,7 @@ theorem oq_names : ∀ e ∈ openingQueriesLoops, e.2.2.2.key ∈ openingQueries
   decide +kernel
 
 /-- The entry of the numbers `k`. -/
-def oqEntryK (k : List ℕ) : Option (FnId × FnId × FnId × OqShape) :=
+def oqEntryK (k : List ℕ) : Option (FnId × FnId × FnId × Oq) :=
   openingQueriesLoops.find? fun e => e.2.2.2.key == k
 
 theorem oqEntry_oqName (base folds pd : ℕ) :
@@ -56,7 +56,7 @@ theorem oqEntry_osOqName (lvl : ℕ) (lv : OsLv) :
   oqEntry_oqName ..
 
 /-- The shape of the numbers `k`. -/
-def oqShapeK (k : List ℕ) : OqShape := ((oqEntryK k).map (·.2.2.2)).getD oqShapeZero
+def oqShapeK (k : List ℕ) : Oq := ((oqEntryK k).map (·.2.2.2)).getD oqShapeZero
 
 theorem oqShapeOf_osOqName (lvl : ℕ) (lv : OsLv) :
     oqShapeOf (osOqName lvl lv) = oqShapeK (osOqKey lvl lv) := by

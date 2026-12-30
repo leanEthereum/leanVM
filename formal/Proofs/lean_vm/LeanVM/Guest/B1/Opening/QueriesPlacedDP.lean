@@ -427,7 +427,7 @@ theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
     {Lin : Main.Layout} {N n odd z : ℕ} {ecap eflags eeqw equeries etabs : ℕ}
     {alphas : List E} {slot tie qs eb : ℕ → ℕ} {rows : ℕ → List K}
     {sibs : ℕ → List Digest256} (hκ : 8 ≤ κ) (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) (hodd : odd ≤ 1)
-    (hN : 2 * N + 2 < ordG) (hrl : alphas.length = s.folds) (hz : z < l0Zeros)
+    (hN : 2 * N + 2 < ordG) (hrl : alphas.length = s.folds) (hz : z < zeroLanesCap)
     (hzr : ∀ k < odd + 2 * N, (rows k).length = 2 ^ s.folds - z)
     (hst : OqStatic s cd n slot tie qs rows sibs (odd + 2 * N))
     (hreg : OqLinReg (RegionL Lin) s cd ecap eflags eeqw equeries etabs slot tie qs eb
@@ -547,7 +547,7 @@ theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
   refine RelAtInP.dmono (D := fun _ ↦ False) ?_ (fun i hi ↦ absurd hi regionL_nil)
   have hbase := fun j (hj : j < odd + 2 * N) ↦
     posOk_base (S := 2 * N + 2) hst hreg hm hl0 hlj hrun (by omega) hj
-  have h64 : 2 ^ s.folds - z = 64 - z := by rw [hf6]; rfl
+  have h64 : 2 ^ s.folds - z = l0Lanes z := two_pow_sub_eq_l0Lanes hf6 z
   have hRc : ∀ l < 24, RegionL Lin (eeqw + l) := fun l hl' ↦ hreg.1 l (by simpa [foldTabLen, hb1] using hl')
   set Links : ℕ → Prop := fun i ↦ lb ≤ i ∧ i < lb + (2 * N + 2) with hLinks
   set Df := runCells cert first kb (.n 15) (4 * s.pd + oqNpw s + 4) with hDf

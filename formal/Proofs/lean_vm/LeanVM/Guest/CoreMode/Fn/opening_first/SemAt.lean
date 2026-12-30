@@ -41,11 +41,11 @@ theorem first_notLoopB : ∀ p ∈ openingQueriesLoops, p.2.2.2.base = 1 →
 
 /-- **`opening_first`'s obligations at an honest instance**, for core data of the deployed function with the
 registry's contracts, its exempt runs those its entry allows, its ghost words the run before's pointer and the tie. -/
-theorem oqFirst_semAt {r : PRef} (hr : r.Ok) {I : Inst} (hM : OqM r I) {p : FnId × FnId × FnId × OqShape}
+theorem oqFirst_semAt {r : PRef} (hr : r.Ok) {I : Inst} (hM : OqM r I) {p : FnId × FnId × FnId × Oq}
     (hp : p ∈ openingQueriesLoops) (hb1 : p.2.2.2.base = 1) {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (hIt : I.t = .node p.2.2.1 σ bufs kids) {Cf : CFun} (hfind : coreProgram.find? p.2.2.1 = some Cf.fn)
     (hsm : Cf.sm p.2.2.1 = some (oqFirstSem p.2.2.2.pd)) (hsmR : ∀ f ∈ level0RowFns, Cf.sm f = some l0RowSem)
-    (hvk : vgK Cf.fn = some [oqWp p.2.2.2.oq oqAf + 2, 9])
+    (hvk : vgK Cf.fn = some [oqWp p.2.2.2 oqAf + 2, 9])
     (hxpre : ∀ q ∈ Cf.xpre, oqXpre 8 p.2.2.2.pd q = true) (hxpost : ∀ q ∈ Cf.xpost, false = true)
     (hfa : (Cf.fn.loop || !faTail Cf || faNeed Cf) = true)
     {σ' : Val} (hag : ∀ v : V, v.idx < GB → σ' v = σ v)
@@ -70,12 +70,12 @@ theorem oqFirst_semAt {r : PRef} (hr : r.Ok) {I : Inst} (hM : OqM r I) {p : FnId
   have hag' : ∀ k, k ≤ 24 → σ' (.n k) = σ (.n k) := fun k hk ↦ hag (.n k) (by show k < GB; unfold GB; omega)
   have hnl' : σ' (.n oqFNLast) = gen ^ (n - 1) := (hag' _ (by decide)).trans hnl
   have hQ' : σ' (.n oqFQueries) = σ (.n oqFQueries) := hag' _ (by decide)
-  have hg0 : σ' (.n GB) = σ' (oqPv p.2.2.2.oq oqAf) := (hσg 0 _ rfl).trans (hag (.n _) hvb).symm
+  have hg0 : σ' (.n GB) = σ' (oqPv p.2.2.2 oqAf) := (hσg 0 _ rfl).trans (hag (.n _) hvb).symm
   have hg1 : σ' (.n (GB + 1)) = σ' (.n 9) := (hσg 1 _ rfl).trans (hag' 9 (by decide)).symm
   -- its frame run cells are guaranteed at return
   have hloop : Cf.fn.loop = false := not_loop_of hnlb hfind
   have hfaT : faTail Cf = true := by
-    have hfa : Stmt.atom (.frameAddr (.n oqAf) (oqRun p.2.2.2.oq oqAf 15)) ∈ Cf.fn.body := by
+    have hfa : Stmt.atom (.frameAddr (.n oqAf) (oqRun p.2.2.2 oqAf 15)) ∈ Cf.fn.body := by
       rw [hbf, oqFirstT_eq]
       exact List.mem_append_left _ (oqFirstA_mem_walk (by simp [oqWalkT]))
     have hno : noFA Cf.fn.body = false := by
@@ -91,7 +91,7 @@ theorem oqFirst_semAt {r : PRef} (hr : r.Ok) {I : Inst} (hM : OqM r I) {p : FnId
       σ' (.n 13) = σ' (.n oqFQueries) * gen ^ j := by
     intro j hj hm
     obtain ⟨hA, -⟩ := first_walk (hbf ▸ hw0)
-    have hAC : BlockOkC (fun _ _ _ ↦ True) r.img.read σ' (oqFirstA p.2.2.2.oq level0RowFns) :=
+    have hAC : BlockOkC (fun _ _ _ ↦ True) r.img.read σ' (oqFirstA p.2.2.2 level0RowFns) :=
       blockOkC_of_walk (oqFirstA_flatC _ _) hA (hB.holds _ _ hw0) fun _ _ _ ↦ trivial
     obtain ⟨s, hs, h13, hms⟩ := oqSlotZ_sound (L := r.img) (k := 8) (by omega) rfl hn1 (by omega)
       (fun a ha ↦ hAC.atom (by unfold oqFirstA; simp only [List.mem_append]; tauto)) hnl'

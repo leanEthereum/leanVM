@@ -258,7 +258,7 @@ structure Callees (rd : Reader) (C : CallRel) (σ : Val) : Prop where
     1 ≤ n → n < 2 ^ 32 → ∀ args, C p.1 args [] → args.getD 7 0 = gen ^ (n - 1) →
       QueryRecsOk rd (args.getD 3 0) n (p.2.2.2.pd + cd) cd → SplitTabs rd (args.getD 4 0) →
       ∃ N odd, MeaningOpeningQueries p.2.2.2 cd n N odd rd
-        (oqsOf p.2.2.2.oq odd level0RowFns level0RowsFns p.2.2.1 p.2.1 N rd (V p.1 args []) V)
+        (oqsOf p.2.2.2 odd level0RowFns level0RowsFns p.2.2.1 p.2.1 N rd (V p.1 args []) V)
         args []
   ff : ∀ e ∈ ffTable, ∀ a r, C e.1 a r → MeaningFinalFolds e.2.1 rd a r
   pr : ∀ a r, C fn_idx% «plain_round» a r → MeaningPlainRound rd a r

@@ -60,8 +60,9 @@ configuration `c`:
   the final level's folds the final polynomial's values (`finals`);
 * on every memory holding the buffers at the base `b` (`OsMemA`): the fold challenges and the
   final polynomial where the queries read them (`qMem`);
-* `z`, `e1`, `e2`: level 0's absent lanes (`zeros = g^z`, its rows the other `2^folds - z`) and the exponents
-  of the two small powers the head asserts (`assert_small_g_power`, which the lift places apart);
+* `z`, `e1`, `e2`: the count of lanes level 0's commitment leaves out (`zeros = g^z`, its rows the other
+  `2^folds - z`) and the exponents of the two small powers the head asserts (`assert_small_g_power`,
+  which the lift places apart);
 * `tcl`: the claim entering the closing rounds; `fold_final_msg` returning `res` (`ffm_ok`); the named
   callees' reads at their honest values (`named_ok`, `OsNamedR`), the rounds' and the polynomial's
   lengths and the closing rounds' count (`pairs_len`, `poly_len`, `tw_len`);
@@ -174,7 +175,7 @@ def osSlowCalls (c : OsCfg) : List (List V × List V) :=
 /-! ## The honest data -/
 
 /-- Level `l`'s `opening_queries` shape. -/
-def oqSA (c : OsCfg) (l : ℕ) : Oq := (oqShapeOf (osOqName l (osLvA c l))).oq
+def oqSA (c : OsCfg) (l : ℕ) : Oq := oqShapeOf (osOqName l (osLvA c l))
 
 /-- The positions a level's squeezes decode per squeeze. -/
 abbrev osPerA (c : OsCfg) (l : ℕ) : ℕ := 192 / (osLvA c l).depth
@@ -593,12 +594,12 @@ structure OsHonestA (c : OsCfg) (args : List E) (cur tabs : E) (xs : List E) (tg
   slot : ℕ → ℕ → ℕ
   rows : ℕ → ℕ → List K
   sibs : ℕ → ℕ → List Digest256
-  /-- Level 0's absent lanes, its rows holding the others, and the exponents of the lane count's
-  two small powers. -/
+  /-- The count of lanes level 0's commitment leaves out, its rows holding the others, and the
+  exponents of the lane count's two small powers. -/
   z : ℕ
   e1 : ℕ
   e2 : ℕ
-  z_lt : z < l0Zeros
+  z_lt : z < zeroLanesCap
   e1_lt : e1 < 2 ^ 36
   e2_lt : e2 < 2 ^ 36
   rows0 : ∀ j < (osLvA c 0).queries, (rows 0 j).length = 2 ^ (oqSA c 0).folds - z

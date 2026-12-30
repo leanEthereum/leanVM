@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.Whir.CRecLevels
 
-  The stacked opening's query steps are its honest run's levels, and their Merkle hints are, stream by stream, what each level's `level_queries` pops at the honest witness, level 0 first.
+  The stacked opening's query steps are its honest run's levels, and their Merkle hints are, stream
+  by stream, what each level's `level_queries` pops at the honest witness, level 0 first.
 -/
 
 module
@@ -24,7 +25,8 @@ import LeanVM.Guest.B1.Place.LqProof
 import Mathlib.Data.List.GetD
 
 /-!
-## Every level's cap depth (`LIG_CAP_DEPTH`) is the hint generator's (`Hints.capDepthOf` of its query count and depth), at every size and rate.
+Every level's cap depth (`LIG_CAP_DEPTH`) is the hint generator's (`Hints.capDepthOf` of its query
+count and depth), at every size and rate.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -51,13 +53,15 @@ end
 end LeanVM.Guest.B1.Whir
 
 /-!
-## The openings a typed run reads are its query steps' phases (`Limits.queryStepsOf`), so a child's Merkle hints (`Hints.levelHints` of each level's openings) are its query steps' levels.
+The openings a typed run reads are its query steps' phases (`Limits.queryStepsOf`), so a child's
+Merkle hints (`Hints.levelHints` of each level's openings) are its query steps' levels.
 -/
 
 /-!
 # The openings read are the query steps'
 
-* `queryStepsOf_openings`: on a run of `p` from `st` to `st'`, `st`'s openings are the query steps' phases, then `st'`'s;
+* `queryStepsOf_openings`: on a run of `p` from `st` to `st'`, `st`'s openings are the query steps'
+  phases, then `st'`'s;
 * `stepsHints`: `Hints.levelHints` of each step's phase;
 * `childMerkleHints_eq`: a child's Merkle hints are `stepsHints` of its query steps.
 -/
@@ -159,7 +163,8 @@ end
 end LeanVM.Guest.B1.Whir
 
 /-!
-## On the honest run, each level's hinted cap and flags (`capW`, `flW`) are the hint generator's (`Hints.capPushes`) for its paths.
+On the honest run, each level's hinted cap and flags (`capW`, `flW`) are the hint generator's
+(`Hints.capPushes`) for its paths.
 -/
 
 /-!
@@ -210,11 +215,13 @@ end LeanVM.Guest.B1.Whir
 /-!
 # The levels' steps and their hints
 
-* `honRunS_of`: every accepting run with agreeing caps has honest data, with the run's query steps `lvSteps μ 0 Ls` of its levels;
+* `honRunS_of`: every accepting run with agreeing caps has honest data, with the run's query steps
+  `lvSteps μ 0 Ls` of its levels;
 * `lvSteps_eq_range`: the steps level by level;
 * `lvZeros lanes l`: the count of lanes level `l`'s commitment leaves out;
 * `lvPops Ls μ r lanes l`: level `l`'s `level_queries` entries at the honest witness (`osHonest`'s);
-* `HonRun.sameStreams`: they are `Hints.levelHintsAt` of the level's depth, query count and phase, stream by stream (`lq_sameStreams`);
+* `HonRun.sameStreams`: they are `Hints.levelHintsAt` of the level's depth, query count and phase,
+  stream by stream (`lq_sameStreams`);
 * `HonRun.levelHints_eq`: a level's hints, its depth and query count named;
 * `HonRun.steps_sameStreams`: `stepsHints` of the levels' steps is, stream by stream, their entries in order.
 -/
@@ -282,7 +289,10 @@ theorem honRunS_of {μ r lanes : ℕ} (h1 : minOpenLog ≤ μ) (h2 : μ ≤ 32) 
 
 /-- The count of lanes level `l`'s commitment leaves out: at level 0, those past the stack's
 `lanes`; none deeper. -/
-def lvZeros (lanes l : ℕ) : ℕ := if l = 0 then 2 ^ Whir.initialFold - lanes else 0
+def lvZeros (lanes l : ℕ) : ℕ := if l = 0 then lanes0 - lanes else 0
+
+/-- Level 0's lanes are a row's at the first level's folds. -/
+theorem lanes0_eq_two_pow : lanes0 = 2 ^ Whir.initialFold := rfl
 
 /-- The Merkle hints of steps `g k`, `g (k + 1)`, …: each one's level. -/
 theorem stepsHints_range' (g : ℕ → ℕ × List (ℕ × Opening)) (n k : ℕ) :
@@ -355,10 +365,9 @@ theorem sameStreams (hR : HonRun μ r lanes target S root xs os w cfg Ls) {l : �
       by_contra h
       simp [lvBase, h] at hb'
     obtain ⟨o, ho, -, -, -, e2, -⟩ := hR.opAt hl (by rwa [← hR.phase_length hl])
-    have hle := hR.lanes_le
-    rw [← e2, hR.phase_leaf hl o ho, ite_eq_left rfl, h6 hb, lvZeros, ite_eq_left rfl]
-    rw [show Whir.initialFold = 6 from rfl] at hle ⊢
-    omega
+    have hle : lanes ≤ lanes0 := lanes0_eq_two_pow ▸ hR.lanes_le
+    rw [← e2, hR.phase_leaf hl o ho, ite_eq_left rfl, lvZeros, ite_eq_left rfl, two_pow_sub_eq_l0Lanes (h6 hb),
+      l0Lanes_sub hle]
   · obtain ⟨o, ho, -, -, -, -, e3⟩ := hR.opAt hl (by rwa [← hR.phase_length hl])
     rw [← e3, (hR.phase_opens hl o ho).2, hpd]
     omega

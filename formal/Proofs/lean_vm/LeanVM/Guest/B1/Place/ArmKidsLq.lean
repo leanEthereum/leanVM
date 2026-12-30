@@ -176,7 +176,7 @@ theorem kidOk_lq (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) (name : FnI
         (osMidWA_r _ _ _).1, (osMidWA_r _ _ _).2, osLvStA_withP, osMidWA_lam, hlam, hD, osLvDA, ite_eq_right hy,
         midLam_cl _ _ _ (H.lcl l)]
   -- `level_queries`' premises
-  have hz : (oqSA (osCfgR m ri) l).base = 1 → H.z < l0Zeros ∧ gen ^ H.z = gen ^ H.z ∧
+  have hz : (oqSA (osCfgR m ri) l).base = 1 → H.z < zeroLanesCap ∧ gen ^ H.z = gen ^ H.z ∧
       ∀ j < (osLvA (osCfgR m ri) l).queries, (H.rows l j).length = 2 ^ (oqSA (osCfgR m ri) l).folds - H.z := by
     intro hb
     have hbase : (oqSA (osCfgR m ri) l).base = lvBase l := (lqTable_facts _ hlqE).2.1

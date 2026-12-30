@@ -461,7 +461,7 @@ openings agree, or at one position with one leaf digest, one fold and one path; 
 a query's, whose record holds its position, the mark `oqMark odd k` and the fold of its row at any
 challenges whose weights `eqw` holds; a deeper row is `rowLen` words, and at level 0 a row is
 `2^folds - z` words, `zeros = g^z`. -/
-theorem level_opened {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
+theorem level_opened {sh : Oq} {cd n N odd : ℕ} {ws : List QW}
     {cap flags capL flagsL eqw queries tabs nG oddG nLast zeros r0 r1 : E} {rets : List E}
     {root : Digest256}
     (hm : MeaningOpeningQueries sh cd n N odd rd ws
@@ -488,7 +488,7 @@ theorem level_opened {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
         ∀ alphas : List E, alphas.length = sh.folds → FoldTabAt rd sh.base eqw alphas →
           LoadHolds rd queries (qFold + slots.getD k 0) (qwFold sh.base alphas (ws.getD k default))) ∧
       (sh.base ≠ 1 → ∀ w ∈ ws, w.2.1.length = rowLen sh.base sh.folds) ∧
-      (sh.base = 1 → ∀ w ∈ ws, ∃ z < l0Zeros, zeros = gen ^ z ∧ w.2.1.length = 2 ^ sh.folds - z) := by
+      (sh.base = 1 → ∀ w ∈ ws, ∃ z < zeroLanesCap, zeros = gen ^ z ∧ w.2.1.length = 2 ^ sh.folds - z) := by
   obtain ⟨-, -, -, -, -, -, slots, hsl, h0, hopen, htie⟩ := hm
   subst hcapL hflagsL
   have hlen : ∀ k < ws.length, (ws.getD k default).2.2.length = sh.pd := fun k hk ↦

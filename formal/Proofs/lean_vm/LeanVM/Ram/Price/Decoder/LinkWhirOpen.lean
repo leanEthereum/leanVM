@@ -180,7 +180,7 @@ theorem oqIter1R_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tab
   rw [Auto.LeanVM.Guest.DecodeR.oqIter1R.c0.price_eq]
   generalize Guest.DecodeR.logGTR d
     ((fwList d L fl (siteRun T.oqLoopL0 (sh * 8) 8)).toArray.getD 0 0) 128 = z at *
-  have hL : Guest.B1.l0Lanes z ≤ 64 := by unfold Guest.B1.l0Lanes; omega
+  have hL := Guest.B1.l0Lanes_le z
   have := Ext.op_le_word (o := .truncatedSubtract) (a := 64) (b := z) (by decide) (by omega)
     (by decide)
   bound_by [hlq, hsr, hrow, hcl, hfr, hlg, hgd, htk]

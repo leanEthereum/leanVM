@@ -61,7 +61,8 @@ def climbRootWithHash (o : Opening) : m Digest256 := do
   climbWithHash H (← H (o.leaf.flatMap K.toBytes)) o.leafIndex o.path
 
 /-- Open one phase of a commitment of the given shape at `positions`: reject unless every leaf has
-`width` words and every path `height` siblings, then unless the phase's positions are `positions`, in order, then unless every path climbs to `root`. The leaves. -/
+`width` words and every path `height` siblings, then unless the phase's positions are `positions`,
+in order, then unless every path climbs to `root`. The leaves. -/
 def openPhaseWithHash (root : Digest256) (height width : ℕ) (positions : List ℕ)
     (phase : List Opening) : m (Option (List (List K))) :=
   if (∀ opening ∈ phase, opening.leaf.length = width ∧ opening.path.length = height) ∧
