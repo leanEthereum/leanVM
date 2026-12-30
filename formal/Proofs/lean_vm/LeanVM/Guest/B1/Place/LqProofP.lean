@@ -542,7 +542,7 @@ def OqCompleteDEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (name loop fi
     (sibs : ℕ → List Digest256), 8 ≤ κ → 1 ≤ n → n ≤ 2 ^ κ → cd ≤ 8 → odd ≤ s.base →
     2 * N + 2 < ordG → alphas.length = s.folds →
     (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧
-      ∀ k < oqCount odd s.base N, (rows k).take z = List.replicate z 0) →
+      ∀ k < oqCount odd s.base N, (rows k).length = 2 ^ s.folds - z) →
     OqStatic s cd n slot tie qs rows sibs (oqCount odd s.base N) →
     OqLinReg (RegionL Lin) s cd ecap eflags eeqw equeries etabs slot tie qs eb (oqCount odd s.base N) →
     (∀ rd, LowDef κ rd → MemL rd Lin →
@@ -573,7 +573,7 @@ def LqAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : Fn
     (rows : ℕ → List K) (sibs : ℕ → List Digest256) (capW flW : List E) (r0 r1 : E) (z : ℕ)
     (zeros : E),
     alphas.length = s.folds →
-    (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧ ∀ j < q, (rows j).take z = List.replicate z 0) →
+    (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧ ∀ j < q, (rows j).length = 2 ^ s.folds - z) →
     LqStatic s cd q mu fin alphas hsv pq mk fd slot tie qs rows sibs →
     LqCaps s cd q capW flW r0 r1 qs rows sibs →
     LqReg (RegionL Lin) s cd q mu fin ealphas ehs equeries etabs eb →
@@ -595,7 +595,7 @@ def LqAtEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : F
     (rows : ℕ → List K) (sibs : ℕ → List Digest256) (capW flW : List E) (r0 r1 : E) (z : ℕ)
     (zeros : E),
     alphas.length = s.folds →
-    (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧ ∀ j < q, (rows j).take z = List.replicate z 0) →
+    (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧ ∀ j < q, (rows j).length = 2 ^ s.folds - z) →
     LqStatic s cd q mu fin alphas hsv pq mk fd slot tie qs rows sibs →
     LqCaps s cd q capW flW r0 r1 qs rows sibs →
     LqReg (RegionL Lin) s cd q mu fin ealphas ehs equeries etabs eb →
