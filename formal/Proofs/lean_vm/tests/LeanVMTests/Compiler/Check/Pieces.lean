@@ -12,13 +12,13 @@ set_option maxRecDepth 20000
 namespace LeanVMTests.Compiler.Check.Pieces
 
 open LeanVM LeanVM.Core LeanVM.Core.Memory LeanVM.Compiler LeanVM.Semantics LeanVM.Compiler.CheckC
-open Functions (n one self1 self2 ret add mul rt xo mu br own table)
+open Functions (n one ret add mul rt xo mu br own table)
 
 /-- The walks of function `9`, cut after `0`, `1`, … statements: whether each returns, `none` for a cut whose first
 piece is refused or returns. -/
 noncomputable def cuts (l : List (Nat × Loc)) (body : List Stmt) (pb : List PStmt) : List (Option Bool) :=
-  let ps := one :: self1 :: self2 :: pb
-  let e := envOf { P := table (l ++ Functions.base), tb := own (blockOps ps 0) } ⟨9, [n 2, n 3], body⟩ ⟨9, ps, 40⟩
+  let ps := one :: pb
+  let e := envOf { P := table (l ++ Functions.base), tb := own (blockOps ps 0) } ⟨9, [n 2, n 3], body⟩ 1 ⟨9, ps, 40⟩
   match initC e [n 2, n 3] header with
   | none => []
   | some st => (List.range (body.length + 1)).map fun i =>

@@ -35,12 +35,12 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-theorem nGlobalCols_eq : nGlobalCols = 210 := by decide +kernel
+theorem nGlobalCols_eq : nGlobalCols = 208 := by decide +kernel
 
 /-- The committed columns: all but `KECCAK`'s columns with a `q_keccak` slot and its virtual
 columns. -/
 theorem committedCols_global :
-    committedCols nGlobalCols = List.range 73 ++ [87, 88, 89, 90] ++ (List.range 31).map (· + 179) := by
+    committedCols nGlobalCols = List.range 71 ++ [85, 86, 87, 88] ++ (List.range 31).map (· + 177) := by
   rw [nGlobalCols_eq, committedCols]; decide +kernel
 
 theorem committedCols_length : (committedCols nGlobalCols).length = nCommittedCols := by
@@ -130,11 +130,11 @@ theorem colKappaAdj_eq (c : ℕ) :
     colKappaAdj c = if c = 4 then guestLogBytecode else if c = 5 then qkeccakSlotBits else 0 := by
   by_cases h : c < nCommittedCols
   · exact (colKappa_upto c (by omega)).2
-  · have h108 : nCommittedCols = 108 := rfl
+  · have h106 : nCommittedCols = 106 := rfl
     have hadj : colKappaAdj c = colKappaAdj nCommittedCols := by
       unfold colKappaAdj; rw [colKappaKey_of_ge (by omega)]
     rw [hadj, (colKappa_upto nCommittedCols (by omega)).2]
-    simp [h108, show c ≠ 4 by omega, show c ≠ 5 by omega]
+    simp [h106, show c ≠ 4 by omega, show c ≠ 5 by omega]
 
 theorem colKappaSrc_four : colKappaSrc 4 = 0 := by decide +kernel
 

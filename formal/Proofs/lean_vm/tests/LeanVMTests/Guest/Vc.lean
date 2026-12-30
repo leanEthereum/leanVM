@@ -185,52 +185,52 @@ noncomputable abbrev spLayer : CompiledFunction := Data.functions[fn_idx% «sp_l
 
 theorem spLayer_mem : spLayer ∈ Data.functions := List.getElem_mem _
 
-example : spLayer.instructionCount = 12800 ∧ spLayer.chunks.length = 7 := by
+example : spLayer.instructionCount = 12798 ∧ spLayer.chunks.length = 7 := by
   decide +kernel
 
-/-- Its first instruction, `SET fp[16] = 9223372036854810629`, a constant in limb `0`. -/
-example : guestProgram.fetch (addressOfIndex spLayer.entryPc) = some (OffsetInstruction.set 16
+/-- Its first instruction, `SET fp[17] = 9223372036854810629`, a constant in limb `0`. -/
+example : guestProgram.fetch (addressOfIndex spLayer.entryPc) = some (OffsetInstruction.set 17
     9223372036854810629 0 0).toLeanIsaInstruction :=
   guest_fetch_of spLayer_mem (i := 0) (by decide +kernel) rfl (by decide +kernel)
 
-/-- Its last, the return `JUMP if fp[54] ≠ 0: pc = fp[0], fp = fp[1]`. -/
-example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12799)) = some (OffsetInstruction.jump 54 0
+/-- Its last, the return `JUMP if fp[55] ≠ 0: pc = fp[0], fp = fp[1]`. -/
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12797)) = some (OffsetInstruction.jump 55 0
     1).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 12799) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of spLayer_mem (i := 12797) (by decide +kernel) rfl (by decide +kernel)
 
-/-- A value step: the slots `fp[5]` and `fp[30]` read as the input's value bytes (`val`), its
-value placed at byte `0` of the fresh cells from `fp[49]`. -/
+/-- A value step: the slots `fp[5]` and `fp[31]` read as the input's value bytes (`val`), its
+value placed at byte `0` of the fresh cells from `fp[50]`. -/
 example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 41)) =
-    some (OffsetInstruction.keccak 2 52 4 55 55 53 55 49 5 30
+    some (OffsetInstruction.keccak 2 53 4 56 56 54 56 50 5 31
         (.mk { val := true, place := some 0 })).toLeanIsaInstruction :=
   guest_fetch_of spLayer_mem (i := 41) (by decide +kernel) rfl (by decide +kernel)
 
-/-- A step placing its value at byte `14` (`place := some 7`) of the cells from `fp[63]`. -/
-example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 1712)) =
-    some (OffsetInstruction.keccak 2 3 685 55 55 53 55 63 683 54
+/-- A step placing its value at byte `14` (`place := some 7`) of the cells from `fp[64]`. -/
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 1710)) =
+    some (OffsetInstruction.keccak 2 3 684 56 56 54 56 64 682 55
         (.mk { val := true, place := some 7 })).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 1712) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of spLayer_mem (i := 1710) (by decide +kernel) rfl (by decide +kernel)
 
-/-- A key's first block, its slots `fp[231]` and `fp[233]` feeding its input (`val`), writing its
-thirteen cells from `fp[2251]` in the odd layout (`state`, `outOdd`). -/
-example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12744)) =
-    some (OffsetInstruction.keccak 2 2330 4 55 59 63 55 2251 231 233
+/-- A key's first block, its slots `fp[232]` and `fp[234]` feeding its input (`val`), writing its
+thirteen cells from `fp[2250]` in the odd layout (`state`, `outOdd`). -/
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12742)) =
+    some (OffsetInstruction.keccak 2 2329 4 56 60 64 56 2250 232 234
         (.mk { outOdd := true, val := true, state := true })).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 12744) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of spLayer_mem (i := 12742) (by decide +kernel) rfl (by decide +kernel)
 
-/-- A later block, reading the odd layout over the zero slots at `fp[55]` and writing its
-thirteen cells from `fp[2316]` in the even layout. -/
-example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12794)) =
-    some (OffsetInstruction.keccak 2367 2368 2369 2370 2371 2375 2312 2316 55 55
+/-- A later block, reading the odd layout over the zero slots at `fp[56]` and writing its
+thirteen cells from `fp[2315]` in the even layout. -/
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12792)) =
+    some (OffsetInstruction.keccak 2366 2367 2368 2369 2370 2374 2311 2315 56 56
         (.mk { odd := true, state := true })).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 12794) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of spLayer_mem (i := 12792) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its last `KECCAK`, a placed digest in the even layout, its value placed at byte `0` of the
 cells from `fp[10]`. -/
-example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12798)) =
-    some (OffsetInstruction.keccak 2376 2377 2318 2319 2320 2378 2325 10 55 55
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12796)) =
+    some (OffsetInstruction.keccak 2375 2376 2317 2318 2319 2377 2324 10 56 56
         (.mk { place := some 0 })).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 12798) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of spLayer_mem (i := 12796) (by decide +kernel) rfl (by decide +kernel)
 
 /-- `statement_digest`, the function after `sp_layer`. -/
 noncomputable abbrev stmtDigest : CompiledFunction :=
@@ -241,27 +241,27 @@ theorem stmtDigest_mem : stmtDigest ∈ Data.functions := List.getElem_mem _
 example : stmtDigest.entryPc = spLayer.entryPc + spLayer.instructionCount ∧ stmtDigest.instructionCount = 181 := by
   decide +kernel
 
-/-- Its first instruction, `DEREF *(fp[12]·g^0) = fp[55]`. -/
-example : guestProgram.fetch (addressOfIndex stmtDigest.entryPc) = some (OffsetInstruction.deref 12 0 55
-    .cell).toLeanIsaInstruction :=
+/-- Its first instruction, `DEREF *(fp[12]·g^0) = fp[56]`. -/
+example : guestProgram.fetch (addressOfIndex stmtDigest.entryPc) = some (OffsetInstruction.deref 12 0
+    56).toLeanIsaInstruction :=
   guest_fetch_of stmtDigest_mem (i := 0) (by decide +kernel) rfl (by decide +kernel)
 
-/-- Its last, the return `JUMP if fp[154] ≠ 0: pc = fp[0], fp = fp[1]`. -/
-example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 180)) = some (OffsetInstruction.jump 154 0
+/-- Its last, the return `JUMP if fp[155] ≠ 0: pc = fp[0], fp = fp[1]`. -/
+example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 180)) = some (OffsetInstruction.jump 155 0
     1).toLeanIsaInstruction :=
   guest_fetch_of stmtDigest_mem (i := 180) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its first `KECCAK`, the sponge's first block, in the even layout, over the zero capacity and
-slots at `fp[15]`, writing its state from `fp[155]` in the odd layout (`state`, `outOdd`). -/
+slots at `fp[16]`, writing its state from `fp[156]` in the odd layout (`state`, `outOdd`). -/
 example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 128)) =
-    some (OffsetInstruction.keccak 2 3 4 5 6 10 15 155 15 15
+    some (OffsetInstruction.keccak 2 3 4 5 6 10 16 156 16 16
         (.mk { outOdd := true, state := true })).toLeanIsaInstruction :=
   guest_fetch_of stmtDigest_mem (i := 128) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its last, the sponge's last block, in the odd layout, reading the previous state's capacity at
-`fp[252]`, writing the digest's two cells from `fp[13]`. -/
+`fp[253]`, writing the digest's two cells from `fp[13]`. -/
 example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 179)) =
-    some (OffsetInstruction.keccak 256 257 258 259 260 265 252 13 15 15
+    some (OffsetInstruction.keccak 257 258 259 260 261 266 253 13 16 16
         (.mk { odd := true, two := true })).toLeanIsaInstruction :=
   guest_fetch_of stmtDigest_mem (i := 179) (by decide +kernel) rfl (by decide +kernel)
 
@@ -272,11 +272,11 @@ example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInst
     (by decide +kernel)
 
 /-- `main`'s `KECCAK`, a plain digest in the even layout: the DA claim it checks directly
-(`keccak([root_0, root_1], [z, 0], own_da[0:2])`), its two cells written from `fp[134]`. -/
-example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 12546)) =
-    some (OffsetInstruction.keccak 118 119 133 128 121 136 122 134 122 122
+(`keccak([root_0, root_1], [z, 0], own_da[0:2])`), its two cells written from `fp[146]`. -/
+example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 12563)) =
+    some (OffsetInstruction.keccak 129 130 145 140 132 148 133 146 133 133
         (.mk { two := true })).toLeanIsaInstruction :=
-  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 12546) (by decide +kernel) rfl
+  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 12563) (by decide +kernel) rfl
     (by decide +kernel)
 
 /-- The last slot is padding. -/
@@ -285,7 +285,7 @@ example : guestProgram.fetch (addressOfIndex (2 ^ 19 - 1)) = some
   guest_fetch_pad (by decide) (by decide)
 
 /-- The code list agrees with `instructionAt`. -/
-example : stmtDigest.code[180]? = some (OffsetInstruction.jump 154 0 1) := by
+example : stmtDigest.code[180]? = some (OffsetInstruction.jump 155 0 1) := by
   rw [CompiledFunction.getElem?_code (CompiledFunction.wellChunked_of_mem stmtDigest_mem)
       (by decide +kernel)]
   decide +kernel
@@ -293,17 +293,17 @@ example : stmtDigest.code[180]? = some (OffsetInstruction.jump 154 0 1) := by
 /-! ### `KECCAK`'s cells in offset form -/
 
 /-- `sp_layer`'s value step reads its cells at these offsets. -/
-example : keccakIns 2 52 4 55 55 53 55 5 30 =
-    [2, 52, 4, 55, 55, 56, 57, 58, 53, 55, 56, 57, 58, 5, 6, 30, 31] := by decide
+example : keccakIns 2 53 4 56 56 54 56 5 31 =
+    [2, 53, 4, 56, 56, 57, 58, 59, 54, 56, 57, 58, 59, 5, 6, 31, 32] := by decide
 
 /-- The instruction's read cell `c` is at the offset `keccakIns` lists, its written cell `k` at
 `out + k`. -/
 example (c : Fin 17) :
     keccakInputCellOffset
-        (quad (addressOfIndex 2) (addressOfIndex 52) (addressOfIndex 4) (addressOfIndex 55))
-        (addressOfIndex 55) (addressOfIndex 53) (addressOfIndex 55)
-        (pair (addressOfIndex 5) (addressOfIndex 30)) c =
-      addressOfIndex ((keccakIns 2 52 4 55 55 53 55 5 30).getD c 0) := by
+        (quad (addressOfIndex 2) (addressOfIndex 53) (addressOfIndex 4) (addressOfIndex 56))
+        (addressOfIndex 56) (addressOfIndex 54) (addressOfIndex 56)
+        (pair (addressOfIndex 5) (addressOfIndex 31)) c =
+      addressOfIndex ((keccakIns 2 53 4 56 56 54 56 5 31).getD c 0) := by
   rw [keccakInputCellOffset_gpow, keccakIns_getD _ _ _ _ _ _ _ _ _ c.isLt]
 
 example (k : ℕ) : g ^ k * addressOfIndex 57 = addressOfIndex (57 + k) := keccakOutOffset_gpow 57 k
@@ -663,18 +663,19 @@ end
 `tiny` lays out three functions the way the compiler does, in `2^5` slots:
 
 ```text
-main   0  SET fp[3] = 1                     seven  7  SET fp[2] = 7
-       1  SET fp[4] = g^7                          8  SET fp[3] = 1
-       2  DEREF *(fp[2]·g^1) = fp   [Fp]           9  JUMP fp[3]: fp[0], fp[1]
-       3  DEREF *(fp[2]·g^0) = g²pc [Pc]   loop  10  JUMP fp[2]: fp[0], fp[1]
-       4  JUMP fp[3]: fp[4], fp[2]                11  DEREF *(fp[3]·g^0) = fp[0]
-       5  SET fp[5] = g^31                        12  DEREF *(fp[3]·g^1) = fp[1]
-       6  JUMP fp[3]: fp[5], fp[3]                13  SET fp[4] = g^10
-                                                  14  SET fp[5] = 1
-                                                  15  JUMP fp[5]: fp[4], fp[3]
+main   0  SET fp[3] = 1                     seven  8  SET fp[2] = 7
+       1  SET fp[4] = g^8                          9  SET fp[3] = 1
+       2  SET fp[5] = g^6                         10  JUMP fp[3]: fp[0], fp[1]
+       3  DEREF *(fp[2]·g^1) = fp[3]        loop  11  JUMP fp[2]: fp[0], fp[1]
+       4  DEREF *(fp[2]·g^0) = fp[5]              12  DEREF *(fp[3]·g^0) = fp[0]
+       5  JUMP fp[3]: fp[4], fp[2]                13  DEREF *(fp[3]·g^1) = fp[1]
+       6  SET fp[6] = g^31                        14  SET fp[4] = g^11
+       7  JUMP fp[3]: fp[6], fp[3]                15  SET fp[5] = 1
+                                                  16  JUMP fp[5]: fp[4], fp[3]
 ```
 
-`main` calls `seven` at the frame `fp[2]`, which sets its `fp[2]` to `7` and returns; `loop`
+`main`, whose frame pointer is the `1` in its `fp[3]`, calls `seven` at the frame `fp[2]`: it stores there its frame
+pointer and the return address `g^6`, a constant. `seven` sets its `fp[2]` to `7` and returns; `loop`
 returns when `fp[2] ≠ 0` and otherwise tail calls itself at the frame `fp[3]`. Soundness:
 `seven`'s contract, `main` through the call, and `loop`'s contract by strong induction. Completeness:
 on a memory holding the cells an honest run writes, `main` reaches the final registers.
@@ -685,20 +686,20 @@ namespace LeanVMTests.Guest.Logic
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 
 def mainFn : CompiledFunction :=
-  ⟨"main", 0, 7, [[.set 3 1 0 0, .set 4 0x80 0 0, .deref 2 1 0 .fp, .deref 2 0 0 .pc,
-    .jump 3 4 2, .set 5 0x80000000 0 0, .jump 3 5 3]]⟩
+  ⟨"main", 0, 8, [[.set 3 1 0 0, .set 4 0x100 0 0, .set 5 0x40 0 0, .deref 2 1 3, .deref 2 0 5,
+    .jump 3 4 2, .set 6 0x80000000 0 0, .jump 3 6 3]]⟩
 
-def sevenFn : CompiledFunction := ⟨"seven", 7, 3, [[.set 2 7 0 0, .set 3 1 0 0, .jump 3 0 1]]⟩
+def sevenFn : CompiledFunction := ⟨"seven", 8, 3, [[.set 2 7 0 0, .set 3 1 0 0, .jump 3 0 1]]⟩
 
 def loopFn : CompiledFunction :=
-  ⟨"loop", 10, 6, [[.jump 2 0 1, .deref 3 0 0 .cell, .deref 3 1 1 .cell, .set 4 0x400 0 0,
+  ⟨"loop", 11, 6, [[.jump 2 0 1, .deref 3 0 0, .deref 3 1 1, .set 4 0x800 0 0,
     .set 5 1 0 0, .jump 5 4 3]]⟩
 
 def fns : List CompiledFunction := [mainFn, sevenFn, loopFn]
 
 def tiny : LeanIsaProgram := assemble fns 5 (by decide)
 
-theorem fns_consecutive : consecutive 0 fns 16 = true := by decide
+theorem fns_consecutive : consecutive 0 fns 17 = true := by decide
 
 theorem tiny_fetch {f : CompiledFunction} (hf : f ∈ fns) (pc : ℕ) (ins : OffsetInstruction) (hlo :
     f.entryPc ≤ pc)
@@ -718,12 +719,13 @@ theorem tiny_pc {pc : ℕ} (h : pc < 31) : pc < 2 ^ tiny.logSize - 1 := h
 
 /-! ### Constants -/
 
-theorem limb_imm_one : (OffsetInstruction.immediateWord 1 0 0).limb 0 = addressOfIndex 0 :=
-    by decide +kernel
+theorem limb_imm_one : (OffsetInstruction.immediateWord 1 0 0).limb 0 = 1 := by decide +kernel
 theorem imm_one_ne_zero : OffsetInstruction.immediateWord 1 0 0 ≠ 0 := by decide +kernel
-theorem limb_imm_seven : (OffsetInstruction.immediateWord 0x80 0 0).limb 0 = addressOfIndex 7 :=
+theorem limb_imm_six : (OffsetInstruction.immediateWord 0x40 0 0).limb 0 = addressOfIndex 6 :=
     by decide +kernel
-theorem limb_imm_ten : (OffsetInstruction.immediateWord 0x400 0 0).limb 0 = addressOfIndex 10 :=
+theorem limb_imm_eight : (OffsetInstruction.immediateWord 0x100 0 0).limb 0 = addressOfIndex 8 :=
+    by decide +kernel
+theorem limb_imm_eleven : (OffsetInstruction.immediateWord 0x800 0 0).limb 0 = addressOfIndex 11 :=
     by decide +kernel
 theorem limb_imm_final : (OffsetInstruction.immediateWord 0x80000000 0 0).limb 0 = tiny.pcFinal :=
     by decide +kernel
@@ -739,14 +741,14 @@ variable {κ : ℕ} {L : MemoryImage κ}
 
 /-- `seven` returns with `fp[2] = 7`. -/
 theorem seven_spec :
-    FunSpec tiny L 7 (fun _ ↦ True) (fun fp ↦ L.read (fp * addressOfIndex 2) = some
+    FunSpec tiny L 8 (fun _ ↦ True) (fun fp ↦ L.read (fp * addressOfIndex 2) = some
         (OffsetInstruction.immediateWord 7 0 0)) := by
   intro fp k _ h
-  obtain ⟨k, rfl, h7, h⟩ := h.fallThrough (fetch% seven_mem 7 (.set 2 7 0 0))
+  obtain ⟨k, rfl, h7, h⟩ := h.fallThrough (fetch% seven_mem 8 (.set 2 7 0 0))
       (tiny_pc (by decide)) rfl
-  obtain ⟨k, rfl, h3, h⟩ := h.fallThrough (fetch% seven_mem 8 (.set 3 1 0 0))
+  obtain ⟨k, rfl, h3, h⟩ := h.fallThrough (fetch% seven_mem 9 (.set 3 1 0 0))
       (tiny_pc (by decide)) rfl
-  obtain ⟨k, rfl, r, hr, h⟩ := h.ret (fetch% seven_mem 9 (.jump 3 0 1))
+  obtain ⟨k, rfl, r, hr, h⟩ := h.ret (fetch% seven_mem 10 (.jump 3 0 1))
       (tiny_pc (by decide)) h3 imm_one_ne_zero
   exact ⟨k, by omega, r, hr, h7, h⟩
 
@@ -756,58 +758,58 @@ theorem main_sound {k : ℕ} (h : Safe tiny L k ⟨addressOfIndex 0, 1⟩) :
         (OffsetInstruction.immediateWord 7 0 0) := by
   obtain ⟨k, rfl, h3, h⟩ := h.fallThrough (fetch% main_mem 0 (.set 3 1 0 0))
       (tiny_pc (by decide)) rfl
-  obtain ⟨k, rfl, h4, h⟩ := h.fallThrough (fetch% main_mem 1 (.set 4 0x80 0 0))
+  obtain ⟨k, rfl, h4, h⟩ := h.fallThrough (fetch% main_mem 1 (.set 4 0x100 0 0))
+      (tiny_pc (by decide)) rfl
+  obtain ⟨k, rfl, h5, h⟩ := h.fallThrough (fetch% main_mem 2 (.set 5 0x40 0 0))
       (tiny_pc (by decide)) rfl
   obtain ⟨k, rfl, ⟨p, _, hp, -, -, hfp⟩, h⟩ :=
-    h.fallThrough (fetch% main_mem 2 (.deref 2 1 0 .fp)) (tiny_pc (by decide)) rfl
+    h.fallThrough (fetch% main_mem 3 (.deref 2 1 3)) (tiny_pc (by decide)) rfl
   obtain ⟨k, rfl, ⟨p', _, hp', -, -, hpc⟩, h⟩ :=
-    h.fallThrough (fetch% main_mem 3 (.deref 2 0 0 .pc)) (tiny_pc (by decide)) rfl
+    h.fallThrough (fetch% main_mem 4 (.deref 2 0 5)) (tiny_pc (by decide)) rfl
   obtain rfl : p = p' := Option.some.inj (hp.symm.trans hp')
   obtain ⟨k, r, rfl, ⟨c, d, f, hc, hd, hf, -, -, -, rfl⟩, h⟩ :=
-    h.jump (fetch% main_mem 4 (.jump 3 4 2)) (tiny_pc (by decide))
+    h.jump (fetch% main_mem 5 (.jump 3 4 2)) (tiny_pc (by decide))
   obtain rfl : c = _ := Option.some.inj (hc.symm.trans h3)
   obtain rfl : d = _ := Option.some.inj (hd.symm.trans h4)
   obtain rfl : p = f := Option.some.inj (hp.symm.trans hf)
-  rw [ite_eq_right imm_one_ne_zero, limb_imm_seven] at h
-  rw [derefSource_pc] at hpc
-  have hret := retRegs_of_ofK hpc hfp
-  obtain ⟨_, _, h7, -⟩ := seven_spec.call trivial hret h
+  rw [ite_eq_right imm_one_ne_zero, limb_imm_eight] at h
+  obtain ⟨_, _, h7, -⟩ := seven_spec.call trivial (retRegs_eq_some_iff.mpr ⟨_, _, hpc, hfp, rfl⟩) h
   exact ⟨p, hp, h7⟩
 
 /-- A dispatch-shaped jump whose target comes from a precondition, not from the code before. -/
 example {fp p : K} {k : ℕ} (h3 : L.read (fp * addressOfIndex 3) = some
     (OffsetInstruction.immediateWord 1 0 0))
-    (h4 : L.read (fp * addressOfIndex 4) = some (ofK (addressOfIndex 7))) (h2 : L.read (fp *
+    (h4 : L.read (fp * addressOfIndex 4) = some (ofK (addressOfIndex 8))) (h2 : L.read (fp *
         addressOfIndex 2) = some (ofK p))
-    (h : Safe tiny L k ⟨addressOfIndex 4, fp⟩) : ∃ k', k = k' + 1 ∧ Safe tiny L k' ⟨addressOfIndex
-        7, p⟩ :=
-  h.jumpTo (fetch% main_mem 4 (.jump 3 4 2)) (tiny_pc (by decide)) h3 imm_one_ne_zero h4 h2
+    (h : Safe tiny L k ⟨addressOfIndex 5, fp⟩) : ∃ k', k = k' + 1 ∧ Safe tiny L k' ⟨addressOfIndex
+        8, p⟩ :=
+  h.jumpTo (fetch% main_mem 5 (.jump 3 4 2)) (tiny_pc (by decide)) h3 imm_one_ne_zero h4 h2
 
 /-- `loop` returns from every frame, by strong induction through its tail call. -/
-theorem loop_spec : FunSpec tiny L 10 (fun _ ↦ True) (fun _ ↦ True) := by
-  refine funSpec_induction (ι := Unit) (entry := fun _ ↦ 10) (P := fun _ _ ↦ True)
+theorem loop_spec : FunSpec tiny L 11 (fun _ ↦ True) (fun _ ↦ True) := by
+  refine funSpec_induction (ι := Unit) (entry := fun _ ↦ 11) (P := fun _ _ ↦ True)
     (Q := fun _ _ ↦ True) (fun n ih _ fp k hk _ h ↦ ?_) ()
   obtain ⟨k, r, rfl, ⟨c, d, f, hc, hd, hf, -, -, -, rfl⟩, h⟩ :=
-    h.jump (fetch% loop_mem 10 (.jump 2 0 1)) (tiny_pc (by decide))
+    h.jump (fetch% loop_mem 11 (.jump 2 0 1)) (tiny_pc (by decide))
   by_cases hc0 : c = 0
   · rw [ite_eq_left hc0] at h
     obtain ⟨k, rfl, ⟨q, v0, hq, -, h0, hq0⟩, h⟩ :=
-      h.fallThrough (fetch% loop_mem 11 (.deref 3 0 0 .cell)) (tiny_pc (by decide)) rfl
+      h.fallThrough (fetch% loop_mem 12 (.deref 3 0 0)) (tiny_pc (by decide)) rfl
     obtain ⟨k, rfl, ⟨q', v1, hq', -, h1, hq1⟩, h⟩ :=
-      h.fallThrough (fetch% loop_mem 12 (.deref 3 1 1 .cell)) (tiny_pc (by decide)) rfl
+      h.fallThrough (fetch% loop_mem 13 (.deref 3 1 1)) (tiny_pc (by decide)) rfl
     obtain rfl : q = q' := Option.some.inj (hq.symm.trans hq')
-    obtain ⟨k, rfl, h4, h⟩ := h.fallThrough (fetch% loop_mem 13 (.set 4 0x400 0 0))
+    obtain ⟨k, rfl, h4, h⟩ := h.fallThrough (fetch% loop_mem 14 (.set 4 0x800 0 0))
         (tiny_pc (by decide)) rfl
-    obtain ⟨k, rfl, h5, h⟩ := h.fallThrough (fetch% loop_mem 14 (.set 5 1 0 0))
+    obtain ⟨k, rfl, h5, h⟩ := h.fallThrough (fetch% loop_mem 15 (.set 5 1 0 0))
         (tiny_pc (by decide)) rfl
     obtain ⟨k, r, rfl, ⟨c, d, f, hc, hd, hf, -, -, -, rfl⟩, h⟩ :=
-      h.jump (fetch% loop_mem 15 (.jump 5 4 3)) (tiny_pc (by decide))
+      h.jump (fetch% loop_mem 16 (.jump 5 4 3)) (tiny_pc (by decide))
     obtain rfl : c = _ := Option.some.inj (hc.symm.trans h5)
     obtain rfl : d = _ := Option.some.inj (hd.symm.trans h4)
     obtain rfl : q = f := Option.some.inj (hq.symm.trans hf)
-    rw [ite_eq_right imm_one_ne_zero, limb_imm_ten] at h
+    rw [ite_eq_right imm_one_ne_zero, limb_imm_eleven] at h
     have hret : retRegs L (q.limb 0) = retRegs L fp := by
-      simp only [retRegs, hq0, hq1, h0, h1, derefSource]
+      simp only [retRegs, hq0, hq1, h0, h1]
     obtain ⟨k', hk', r, hr, -, hs⟩ := (ih ()).tail (by omega) trivial hret h
     exact ⟨k', by omega, r, hr, trivial, hs⟩
   · rw [ite_eq_right hc0] at h
@@ -817,44 +819,48 @@ theorem loop_spec : FunSpec tiny L 10 (fun _ ↦ True) (fun _ ↦ True) := by
 
 /-- On a memory holding what an honest run writes (`main`'s frame `1`, `seven`'s frame `p`),
 `main` reaches the final registers. -/
-theorem main_complete {p : K} {w : E} (h0 : L.read (1 * addressOfIndex 0) = some w)
-    (h2 : L.read (1 * addressOfIndex 2) = some (ofK p)) (h3 : L.read (1 * addressOfIndex 3) = some
-        (OffsetInstruction.immediateWord 1 0 0))
-    (h4 : L.read (1 * addressOfIndex 4) = some (OffsetInstruction.immediateWord 0x80 0 0))
-    (h5 : L.read (1 * addressOfIndex 5) = some (OffsetInstruction.immediateWord 0x80000000 0 0))
-    (hp0 : L.read (p * addressOfIndex 0) = some (ofK (addressOfIndex 5))) (hp1 : L.read (p *
-        addressOfIndex 1) = some (ofK 1))
+theorem main_complete {p : K} (h2 : L.read (1 * addressOfIndex 2) = some (ofK p))
+    (h3 : L.read (1 * addressOfIndex 3) = some (OffsetInstruction.immediateWord 1 0 0))
+    (h4 : L.read (1 * addressOfIndex 4) = some (OffsetInstruction.immediateWord 0x100 0 0))
+    (h5 : L.read (1 * addressOfIndex 5) = some (OffsetInstruction.immediateWord 0x40 0 0))
+    (h6 : L.read (1 * addressOfIndex 6) = some (OffsetInstruction.immediateWord 0x80000000 0 0))
+    (hp0 : L.read (p * addressOfIndex 0) = some (OffsetInstruction.immediateWord 0x40 0 0))
+    (hp1 : L.read (p * addressOfIndex 1) = some (OffsetInstruction.immediateWord 1 0 0))
     (hp2 : L.read (p * addressOfIndex 2) = some (OffsetInstruction.immediateWord 7 0 0))
     (hp3 : L.read (p * addressOfIndex 3) = some (OffsetInstruction.immediateWord 1 0 0)) :
     Reach tiny L ⟨addressOfIndex 0, 1⟩ (Registers.final tiny) := by
   have hK : ∀ a : K, IsInK (ofK a) := fun a ↦ (isInK_iff _).mpr ⟨a, rfl⟩
-  have hseven : Returns tiny L 7 p := by
-    refine ⟨⟨addressOfIndex 5, 1⟩, retRegs_of_ofK hp0 hp1, ?_⟩
-    refine (reach_fallThrough (fetch% seven_mem 7 (.set 2 7 0 0))
+  have hpl : (ofK p).limb 0 = p := by simp
+  have hret : retRegs L p = some ⟨addressOfIndex 6, 1⟩ :=
+    retRegs_eq_some_iff.mpr ⟨_, _, hp0, hp1, by rw [limb_imm_six, limb_imm_one]⟩
+  have hseven : Returns tiny L 8 p := by
+    refine ⟨_, hret, ?_⟩
+    refine (reach_fallThrough (fetch% seven_mem 8 (.set 2 7 0 0))
         (tiny_pc (by decide)) rfl hp2).trans ?_
-    refine (reach_fallThrough (fetch% seven_mem 8 (.set 3 1 0 0))
+    refine (reach_fallThrough (fetch% seven_mem 9 (.set 3 1 0 0))
         (tiny_pc (by decide)) rfl hp3).trans ?_
-    exact reach_ret (fetch% seven_mem 9 (.jump 3 0 1))
+    exact reach_ret (fetch% seven_mem 10 (.jump 3 0 1))
         (tiny_pc (by decide)) hp3 (isInK_imm 1) imm_one_ne_zero hp0
-      (hK _) hp1 (hK _) (retRegs_of_ofK hp0 hp1)
+      (isInK_imm _) hp1 (isInK_imm 1) hret
   refine (reach_fallThrough (fetch% main_mem 0 (.set 3 1 0 0))
       (tiny_pc (by decide)) rfl h3).trans ?_
-  refine (reach_fallThrough (fetch% main_mem 1 (.set 4 0x80 0 0))
+  refine (reach_fallThrough (fetch% main_mem 1 (.set 4 0x100 0 0))
       (tiny_pc (by decide)) rfl h4).trans ?_
-  refine (reach_fallThrough (fetch% main_mem 2 (.deref 2 1 0 .fp)) (tiny_pc (by decide)) rfl
-    ⟨ofK p, w, h2, hK p, h0, by simpa [derefSource] using hp1⟩).trans ?_
-  refine (reach_fallThrough (fetch% main_mem 3 (.deref 2 0 0 .pc)) (tiny_pc (by decide)) rfl
-    ⟨ofK p, w, h2, hK p, h0, by simpa [derefSource_pc] using hp0⟩).trans ?_
-  refine (reach_jump (fetch% main_mem 4 (.jump 3 4 2)) (tiny_pc (by decide))
-    ⟨_, _, _, h3, h4, h2, isInK_imm 1, isInK_imm _, hK p, rfl⟩).trans ?_
-  have hpl : (ofK p).limb 0 = p := by simp
-  rw [ite_eq_right imm_one_ne_zero, limb_imm_seven, hpl]
-  refine (hseven.reach (retRegs_of_ofK hp0 hp1)).trans ?_
-  refine (reach_fallThrough (fetch% main_mem 5 (.set 5 0x80000000 0 0))
+  refine (reach_fallThrough (fetch% main_mem 2 (.set 5 0x40 0 0))
       (tiny_pc (by decide)) rfl h5).trans ?_
-  refine (reach_jump (fetch% main_mem 6 (.jump 3 5 3)) (tiny_pc (by decide))
-    ⟨_, _, _, h3, h5, h3, isInK_imm 1, isInK_imm _, isInK_imm 1, rfl⟩).trans ?_
-  rw [ite_eq_right imm_one_ne_zero, limb_imm_final, limb_imm_one, addressOfIndex, pow_zero]
+  refine (reach_fallThrough (fetch% main_mem 3 (.deref 2 1 3)) (tiny_pc (by decide)) rfl
+    ⟨ofK p, _, h2, hK p, h3, by rw [hpl]; exact hp1⟩).trans ?_
+  refine (reach_fallThrough (fetch% main_mem 4 (.deref 2 0 5)) (tiny_pc (by decide)) rfl
+    ⟨ofK p, _, h2, hK p, h5, by rw [hpl]; exact hp0⟩).trans ?_
+  refine (reach_jump (fetch% main_mem 5 (.jump 3 4 2)) (tiny_pc (by decide))
+    ⟨_, _, _, h3, h4, h2, isInK_imm 1, isInK_imm _, hK p, rfl⟩).trans ?_
+  rw [ite_eq_right imm_one_ne_zero, limb_imm_eight, hpl]
+  refine (hseven.reach hret).trans ?_
+  refine (reach_fallThrough (fetch% main_mem 6 (.set 6 0x80000000 0 0))
+      (tiny_pc (by decide)) rfl h6).trans ?_
+  refine (reach_jump (fetch% main_mem 7 (.jump 3 6 3)) (tiny_pc (by decide))
+    ⟨_, _, _, h3, h6, h3, isInK_imm 1, isInK_imm _, isInK_imm 1, rfl⟩).trans ?_
+  rw [ite_eq_right imm_one_ne_zero, limb_imm_final, limb_imm_one]
   exact Reach.refl _
 
 end

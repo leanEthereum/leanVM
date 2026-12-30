@@ -24,9 +24,7 @@ guest's `guestU L.read` (`Obl/GuestU.lean`) and its loop helpers' constant param
   body holds at frame `1` (`guest_program_sound`, its obligations from `guest_obligations`);
 * `guest_main_body`: the same as `main`'s body `Data.core0.body` under the valuation by places at
   frame `1`, returning nothing, its calls located (`World.C`);
-* `guest_main_rel`: `coreProgram.Rel L.read 1 [] []`, `main` the function of index `1`;
-* `registered_tfOf`: function `j` is a registered loop helper of the guest's world exactly when
-  its name is a loop helper's and its loop entry (`TracedFn.loop`) says so.
+* `guest_main_rel`: `coreProgram.Rel L.read 1 [] []`, `main` the function of index `1`.
 -/
 
 namespace LeanVM.Guest.Compiled
@@ -107,14 +105,6 @@ theorem guest_main_rel (h : GuestCompiles placed slots) (hκ : minLogMem ≤ κ 
   simp only [sigOf, coreOf_one, core0_main.2, List.length_nil, frameWords, List.range_zero,
     List.map_nil] at hr
   exact hr
-
-theorem registered_tfOf {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
-    (guestEnd placed slots L).registered j ↔ (isLoopName (infoOf j).1 && (infoOf j).2.2.2.1.1) = true := by
-  have := registered_iff guestTraced_nodup (getElem_mem_guestTraced h1 h2)
-  dsimp only [tfOf] at this
-  rw [coreOf_id h1 h2] at this
-  show ((loopTable guestTraced)[j]?).any (·.registered) = true ↔ _
-  rw [this]
 
 end
 end LeanVM.Guest.Compiled

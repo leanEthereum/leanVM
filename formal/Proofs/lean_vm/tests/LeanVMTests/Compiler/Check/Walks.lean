@@ -17,7 +17,7 @@ set_option maxRecDepth 20000
 namespace LeanVMTests.Compiler.Check.Walks
 
 open LeanVM LeanVM.Core LeanVM.Compiler LeanVM.Guest.Compiled.Cpl
-open Functions (n one self1 self2 ret base table add mul rt xo mu st ld)
+open Functions (n one ret base table add mul rt xo mu st ld)
 
 /-- Function `9` with this body, its trace empty. -/
 def fn (body : List Stmt) : TracedFn :=
@@ -41,8 +41,9 @@ example : md [] [xo 2 3 20, mu 20 2 4, ret] 5 = false := by decide +kernel
 /-! ## Call sites -/
 
 /-- A call of `callee`, its frame reserved by `loop`; a dispatch to the functions `cs`, its slots from `first` on. -/
-def cs (callee : FnId) (loop : Option LoopCount) : PStmt := .call [] ⟨callee, 26, 27, 5, [2], [20], loop, false⟩
-def dis (cs : List FnId) (first : Nat) : PStmt := .dispatch [] cs 26 27 2 28 5 first [3] [20]
+def cs (callee : FnId) (loop : Option LoopCount) : PStmt :=
+  .call [] ⟨callee, 26, 27, 6, 5, 28, [2], [20], loop, false⟩
+def dis (cs : List FnId) (first : Nat) : PStmt := .dispatch [] cs 26 27 2 28 6 5 first [3] [20]
 /-- Whether the calls of function `9`, no loop, pass, in a program with the jump table `[11, 12]`. -/
 def sites (b : List PStmt) (S : Slots := .ofArray #[.entry 11, .entry 12]) : Bool :=
   ModedWalk.sitesOk {} 9 false [] S [.entry 11, .entry 12] 2 b
@@ -67,18 +68,23 @@ example : sites [cs 11 none, ret] (grouped (1 <<< 44)) = false := by decide +ker
 
 /-- `range_check`, its temporaries in the cells `t1` and `t2`, `T` the mask the certificate gives. -/
 noncomputable def tmp (T t1 t2 : Nat) (pb : List PStmt) : Bool :=
-  Apart.apartB T (2 ^ 2 + 2 ^ 21) 0 (table ([(13, .cell t1), (14, .cell t2)] ++ base))
+  Apart.apartB T 0 (table ([(13, .cell t1), (14, .cell t2)] ++ base))
     (fn [mul 10 2 3, .atom (.rangeCheck (n 2) (n 11) (n 13) (n 14) (n 10)), mul 9 11 2, rt])
-    (one :: self1 :: self2 :: mu 2 3 20 :: pb ++ [mu 21 2 4, ret])
+    (one :: mu 2 3 20 :: pb ++ [mu 21 2 4, ret])
 
 example : tmp (2 ^ 23 + 2 ^ 24) 23 24 [ld 2 0 23, mu 2 21 20, ld 21 0 24] = true := by decide +kernel
 /-- The mask misses a temporary, has another cell, has a cell of the header. -/
 example : tmp (2 ^ 23) 23 24 [ld 2 0 23, mu 2 21 20, ld 21 0 24] = false := by decide +kernel
 example : tmp (2 ^ 23 + 2 ^ 24 + 2 ^ 25) 23 24 [ld 2 0 23, mu 2 21 20, ld 21 0 24] = false := by decide +kernel
 example : tmp (2 ^ 23 + 2 ^ 24 + 1) 23 24 [ld 2 0 23, mu 2 21 20, ld 21 0 24] = false := by decide +kernel
-/-- Both temporaries in one cell; a temporary read by an instruction. -/
+/-- Both temporaries in one cell; a temporary read by an instruction; one loaded past its pointer, one through the
+other. -/
 example : tmp (2 ^ 23) 23 23 [ld 2 0 23, mu 2 21 20, ld 21 0 23] = false := by decide +kernel
 example : tmp (2 ^ 23 + 2 ^ 24) 23 24 [ld 2 0 23, mu 2 23 20, ld 21 0 24] = false := by decide +kernel
+example : tmp (2 ^ 23 + 2 ^ 24) 23 24 [ld 2 1 23, mu 2 21 20, ld 21 0 24] = false := by decide +kernel
+example : tmp (2 ^ 23 + 2 ^ 24) 23 24 [ld 2 0 23, mu 2 21 20, ld 23 0 24] = false := by decide +kernel
+/-- A temporary in the cell of the frame's own pointer. -/
+example : tmp (2 ^ 5 + 2 ^ 24) 5 24 [ld 2 0 5, mu 2 21 20, ld 21 0 24] = false := by decide +kernel
 
 /-! ## Hints written out -/
 
@@ -110,9 +116,13 @@ example : adv [ask "a", ret] [(101, [.witnessStack "a" 20 1]), (102, [.witnessSt
   decide +kernel
 example : adv [ask "a", ret] [(102, [.witnessStack "a" 20 1])] = false := by decide +kernel
 example : adv [ask "a", ret] [(101, [.witnessStack "a" 21 1])] = false := by decide +kernel
-/-- A call's reservation, after the hints of the call itself. -/
+/-- A call's reservation, at its first store: past the `SET`s of the entry and of the return address, a tail call's
+past the entry's alone. -/
 def res : PStmt := .op [.resolved (.alloc 22 3)] (.xor 2 3 21)
-example : adv [res, cs 11 none, ret] [(101, [.alloc 22 3]), (103, [.alloc 26 0])] = true := by decide +kernel
-example : adv [res, cs 11 none, ret] [(101, [.alloc 22 3]), (102, [.alloc 26 0])] = false := by decide +kernel
+def tl : PStmt := .call [] ⟨11, 26, 27, 6, 0, 0, [2], [], none, true⟩
+example : adv [res, cs 11 none, ret] [(101, [.alloc 22 3]), (104, [.alloc 26 0])] = true := by decide +kernel
+example : adv [res, cs 11 none, ret] [(101, [.alloc 22 3]), (103, [.alloc 26 0])] = false := by decide +kernel
+example : adv [res, tl, ret] [(101, [.alloc 22 3]), (103, [.alloc 26 0])] = true := by decide +kernel
+example : adv [res, tl, ret] [(101, [.alloc 22 3]), (104, [.alloc 26 0])] = false := by decide +kernel
 
 end LeanVMTests.Compiler.Check.Walks

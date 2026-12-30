@@ -27,7 +27,7 @@ def sitesS : PStmt → Bool
   | .chain _ _ _ _ _ _ firsts stages => sitesT stages firsts
   | .call _ c => pC c
   | .loopNext _ callee _ _ _ _ _ _ => pG callee
-  | .dispatch _ callees nfp _ x _ _ first _ _ => pD callees nfp x first
+  | .dispatch _ callees nfp _ x _ _ _ first _ _ => pD callees nfp x first
   | .ret _ _ => true
   | .halt _ _ _ => true
 
@@ -83,7 +83,7 @@ theorem sitesS_ok : ∀ (x : PStmt), sitesS pC pD pG pK x = true →
       by simp [loopNexts], by simp [tablesOf]⟩
   | .loopNext _ callee _ _ _ _ _ _, h => ⟨by simp [callSites], by simp [dispatchSites],
       by simpa [loopNexts] using (show pG callee = true from h), by simp [tablesOf]⟩
-  | .dispatch _ callees nfp _ x _ _ first _ _, h => by
+  | .dispatch _ callees nfp _ x _ _ _ first _ _, h => by
       obtain ⟨h1, h2⟩ := hD _ _ _ _ h
       exact ⟨by simp [callSites], by simpa [dispatchSites] using h1, by simp [loopNexts], by simpa [tablesOf] using h2⟩
   | .ite _ _ _ _ zero _ _ _ nonzero, h => by

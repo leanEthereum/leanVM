@@ -68,10 +68,10 @@ def vsFramesL : List (Option V × (FnId ⊕ (V × List FnId)) × List V × List 
     (none, .inl fn_idx% «verify_keccak», vsNsV [581, 566, 571, 574, 578, 582, 583, 572, 573, 25],
       vsNsV [584, 585, 586]),
     (none, .inl fn_idx% «ring_switch_target», vsNsV [573, 848], vsNsV [1362]),
-    (none, .inr (.n 341, vsOpenNames), vsNsV [114, 1977, 1976, 331, 334, 337, 585, 1979, 4],
-      vsNsV [1980, 1981, 1982, 1983, 1984]),
+    (none, .inr (.n 341, vsOpenNames), vsNsV [114, 1969, 1968, 331, 334, 337, 585, 1971, 4],
+      vsNsV [1972, 1973, 1974, 1975, 1976]),
     (none, .inl fn_idx% «check_opening_terminal», vsNsV [4, 317, 527, 569, 316, 567, 120, 571, 131, 1378, 338, 572,
-      849, 1981, 1982, 1983, 1984, 1980, 362, 339], [])]
+      849, 1973, 1974, 1975, 1976, 1972, 362, 339], [])]
 
 theorem vs_framesSk : vsCPre.filterMap vsFrameSk = vsFramesL := by decide +kernel
 
@@ -138,7 +138,7 @@ structure VsOracleVals (bs : List ℕ) (a : ℕ × ℕ × ℕ) (outs : List (Lis
   alloc : ∀ i < 17, σ (.n (vsAllocVars.getD i 0)) = ptr (vb bs i)
   run1 : σ (.n 363) = ptr a.1
   run2 : σ (.n 521) = ptr a.2.1
-  run3 : σ (.n 1977) = ptr a.2.2
+  run3 : σ (.n 1969) = ptr a.2.2
 
 /-- **The body's values the frames pass** on an honest child, own buffers at `bs`, exponent tables at
 `sqE`, the callees' results `outs` (of `verify_tables`' results, its state's run and cursor). -/

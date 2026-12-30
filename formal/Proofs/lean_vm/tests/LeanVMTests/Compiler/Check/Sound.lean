@@ -23,7 +23,8 @@ def loops : Loops := ({} : Loops).insert 7 ⟨true, none, []⟩
 def R : V → Nat := fun ⟨_, _, k⟩ => bif Nat.blt k 100 then k else 0
 
 /-- The verdict on a function of `n` parameters and `r` returned words, in one piece, every fact learned: with the codes
-and with none. `none` if they differ. -/
+and with none. `none` if they differ. The frame's own pointer is in the cell `2 + n + r`, but in `main`, function
+`1`. -/
 noncomputable def ck (id : FnId) (n r : Nat) (b : List Stmt) (p : List PStmt) (sh : List (List FnId × Nat) := [])
     (sigs := sigs) : Option Bool :=
   let W := 2 ^ 100 - 1
@@ -34,8 +35,6 @@ noncomputable def ck (id : FnId) (n r : Nat) (b : List Stmt) (p : List PStmt) (s
 
 abbrev set (o c : Nat) : PStmt := .op [] (.set o (.const c 0 0))
 abbrev one : PStmt := set 12 1
-abbrev self1 : PStmt := .op [] (.deref 13 0 0 .fp)
-abbrev self2 : PStmt := .op [] (.deref 13 0 14 .cell)
 
 /-! `assert_in_k`: the zero. -/
 noncomputable def inK := fun c => ck 9 2 0 [.atom (.assertInK (.n 2) (.n 3)), .ret []]
@@ -57,23 +56,23 @@ example : ck 9 2 0 [.atom (.assertEq (.n 2) (.n 3)), .ret []] [.op [] (.mul 2 12
 example : ck 9 2 0 [.atom (.assertEq (.n 2) (.n 3)), .ret []] [one, .ret [] 12] = some false := by decide +kernel
 
 /-! A shifted pointer: a load's offset is the sum, and a cell made for the pointer holds the power of its shift. -/
-noncomputable def ld := fun e => ck 9 1 0 [.atom (.load (.n 20) (.n 302) 1), .ret []] [.op [] (.deref 2 e 20 .cell),
+noncomputable def ld := fun e => ck 9 1 0 [.atom (.load (.n 20) (.n 302) 1), .ret []] [.op [] (.deref 2 e 20),
     one, .ret [] 12]
 example : ld 4 = some true := by decide +kernel
 example : ld 3 = some false := by decide +kernel
 noncomputable def mt := fun c => ck 9 1 1 [.call 5 [.n 302] [.n 20], .atom (.copy (.n 3) (.n 20)), .ret [.n 3]]
-  [one, set 10 c, .op [] (.mul 2 10 11), .call [] ⟨5, 30, 31, 12, [11], [20], none, false⟩, .op [] (.mul 20 12 3),
-    .ret [] 12]
+  [one, set 10 c, .op [] (.mul 2 10 11), .call [] ⟨5, 30, 31, 12, 4, 32, [11], [20], none, false⟩,
+    .op [] (.mul 20 12 3), .ret [] 12]
 example : mt 8 = some true := by decide +kernel
 example : mt 16 = some false := by decide +kernel
 
 /-! `touch`, and a load the facts hold already. -/
 example : ck 9 1 0 [.atom (.load (.n 20) (.n 2) 1), .atom (.load (.n 20) (.n 2) 1), .atom (.touch (.n 21) (.n 2)),
     .ret []]
-  [.op [] (.deref 2 1 20 .cell), .op [] (.deref 2 0 21 .cell), one, .ret [] 12] = some true := by decide +kernel
+  [.op [] (.deref 2 1 20), .op [] (.deref 2 0 21), one, .ret [] 12] = some true := by decide +kernel
 example : ck 9 1 0 [.atom (.load (.n 20) (.n 2) 1), .atom (.load (.n 20) (.n 2) 2), .atom (.touch (.n 21) (.n 2)),
     .ret []]
-  [.op [] (.deref 2 1 20 .cell), .op [] (.deref 2 0 21 .cell), one, .ret [] 12] = some false := by decide +kernel
+  [.op [] (.deref 2 1 20), .op [] (.deref 2 0 21), one, .ret [] 12] = some false := by decide +kernel
 
 /-! A sum computed once, its value used by two; two sums, one instruction, refused where the operands differ. -/
 noncomputable def cse := fun b => ck 9 3 0 [.atom (.add (.n 20) (.n 2) (.n 3)), .atom (.add (.n 20) (.n 2) (.n b)),
@@ -82,22 +81,20 @@ noncomputable def cse := fun b => ck 9 3 0 [.atom (.add (.n 20) (.n 2) (.n 3)), 
 example : cse 3 = some true := by decide +kernel
 example : cse 4 = some false := by decide +kernel
 
-/-! `frame_addr`: the run's cells and the pointer's shift from the frame's own. -/
-noncomputable def fa := fun p r => ck 9 0 0 [.atom (.frameAddr (.n p) [.n 40, .n r]), .ret []] [self1, self2, one,
-    .ret [] 12]
-example : fa 4014 41 = some true := by decide +kernel
-example : fa 3914 41 = some false := by decide +kernel
-example : fa 4014 42 = some false := by decide +kernel
+/-! `frame_addr`: the run's cells and the pointer's shift from the frame's own, in the cell `2`. -/
+noncomputable def fa := fun p r => ck 9 0 0 [.atom (.frameAddr (.n p) [.n 40, .n r]), .ret []] [one, .ret [] 12]
+example : fa 4002 41 = some true := by decide +kernel
+example : fa 3902 41 = some false := by decide +kernel
+example : fa 4002 42 = some false := by decide +kernel
 example : fa 4012 41 = some false := by decide +kernel
 
 /-! What a block computes is not known after it. -/
 noncomputable def leak := fun (b : Bool) => ck 9 1 0 [.ite (.n 2) [] [], .ret []]
-  (if b then [one, self1, self2, .ite [] 2 30 14 [] false 0 0 [], .ret [] 12]
-   else [self1, self2, .ite [] 2 30 14 [one] false 0 0 [], .ret [] 12])
+  (if b then [one, .ite [] 2 30 3 [] false 0 0 [], .ret [] 12] else [.ite [] 2 30 3 [one] false 0 0 [], .ret [] 12])
 example : leak true = some true := by decide +kernel
 example : leak false = some false := by decide +kernel
 
-/-! A registered loop's closing call: the frame's own pointer times the frame's size, and the self cell. -/
+/-! A registered loop's closing call: the frame's own pointer, in the cell `3`, times the frame's size. -/
 noncomputable def lp := fun (id : FnId) (fs : PStmt) (a t : Nat) (rest : List Stmt) => ck id 1 0 ([.callIf (.n 2) 7
     [.n 2]] ++ rest)
   [one, fs, .op [] (.mul a 10 11), .loopNext [] 7 11 30 2 12 [2] [], .ret [] t]
@@ -112,48 +109,53 @@ example : ck 7 1 0 [.callIf (.n 2) 7 [.n 2], .ret []]
   [one, fsz, .op [] (.mul 3 10 11), .loopNext [] 7 11 30 2 12 [2] [(0, 1, 0, 0)], .ret [] 12] = some false :=
     by decide +kernel
 
-/-! A tail call: only before a bare `return`. A registered loop is entered with its frames' count. -/
+/-! A tail call: only before a bare `return`. A call that returns has the frame's own pointer, in `main` the `1`. -/
 def sigs9 : FMap (Nat × Nat) := sigs.insert 9 (1, 0)
 example : ck 9 1 0 [.callIf (.n 2) 9 [.n 2], .ret []]
-    [one, .call [] ⟨9, 30, 31, 2, [2], [], none, true⟩, .ret [] 12] (sigs := sigs9) = some true := by decide +kernel
-example : ck 9 1 0 [.callIf (.n 2) 9 [.n 2], .atom (.touch (.n 2) (.n 2)), .ret []]
-    [one, .call [] ⟨9, 30, 31, 2, [2], [], none, true⟩, .op [] (.deref 2 0 2 .cell), .ret [] 12] (sigs := sigs9) =
-    some false := by decide +kernel
-example : ck 9 1 0 [.call 7 [.n 2] [], .ret []] [one, .call [] ⟨7, 30, 31, 12, [2], [], none, false⟩, .ret [] 12]
-    = some false := by
+    [one, .call [] ⟨9, 30, 31, 2, 0, 0, [2], [], none, true⟩, .ret [] 12] (sigs := sigs9) = some true := by
   decide +kernel
+example : ck 9 1 0 [.callIf (.n 2) 9 [.n 2], .atom (.touch (.n 2) (.n 2)), .ret []]
+    [one, .call [] ⟨9, 30, 31, 2, 0, 0, [2], [], none, true⟩, .op [] (.deref 2 0 2), .ret [] 12] (sigs := sigs9) =
+    some false := by decide +kernel
+noncomputable def cl := fun (id : FnId) (sfp : Nat) (last : PStmt) =>
+  ck id 1 0 [.call 7 [.n 2] [], .ret []] [one, .call [] ⟨7, 30, 31, 12, sfp, 32, [2], [], none, false⟩, last]
+example : cl 9 3 (.ret [] 12) = some true := by decide +kernel
+example : cl 9 12 (.ret [] 12) = some false := by decide +kernel
+example : cl 9 2 (.ret [] 12) = some false := by decide +kernel
+example : cl 1 12 (.halt [] 12 33) = some true := by decide +kernel
+example : cl 1 3 (.halt [] 12 33) = some false := by decide +kernel
 
 /-! A `match`: selector, the arms' jumps to the join, the last arm's end, their number. -/
 noncomputable def mc := fun (lx j : Nat) (last : List PStmt) (n : Nat) =>
   ck 9 1 0 [.match_ (.n 2) (List.replicate n []), .ret []]
-    [one, self1, self2, .chain [] 30 lx 31 12 14 [0] [[[.op [] (.jump 12 j 14)], [.op [] (.jump 12 j 14)], last]],
-    .ret [] 12]
+    [one, .chain [] 30 lx 31 12 3 [0] [[[.op [] (.jump 12 j 3)], [.op [] (.jump 12 j 3)], last]], .ret [] 12]
 example : mc 2 30 [] 3 = some true := by decide +kernel
 example : mc 3 30 [] 3 = some false := by decide +kernel
 example : mc 2 31 [] 3 = some false := by decide +kernel
-example : mc 2 30 [.op [] (.jump 12 30 14)] 3 = some false := by decide +kernel
+example : mc 2 30 [.op [] (.jump 12 30 3)] 3 = some false := by decide +kernel
 example : mc 2 30 [] 2 = some false := by decide +kernel
 
 /-! Two `match`es, one chain: the first's arms read the second's table at its selector. -/
 noncomputable def ch := fun (x nf e e' : Nat) (stages : Nat) =>
   ck 9 2 0 [.match_ (.n 2) [[]], .match_ (.n 3) [[], []], .ret []]
-    [one, self1, self2, .chain [] 30 2 31 12 14 [0, 1]
-      ([[[.op [] (.slot x nf e), .op [] (.jump 12 e' 14)]], [[.op [] (.jump 12 30 14)], []]].take stages), .ret [] 12]
+    [one, .chain [] 30 2 31 12 4 [0, 1]
+      ([[[.op [] (.slot x nf e), .op [] (.jump 12 e' 4)]], [[.op [] (.jump 12 30 4)], []]].take stages), .ret [] 12]
 example : ch 3 1 32 32 2 = some true := by decide +kernel
 example : ch 2 1 32 32 2 = some false := by decide +kernel
 example : ch 3 0 32 32 2 = some false := by decide +kernel
 example : ch 3 1 32 33 2 = some false := by decide +kernel
 example : ch 3 1 32 32 1 = some false := by decide +kernel
 
-/-! `dispatch`: the shared table, the callees, the selector. -/
-noncomputable def ds := fun (sh : List (List FnId × Nat)) (cs : List FnId) (x : Nat) =>
+/-! `dispatch`: the shared table, the callees, the selector, the frame's own pointer, in the cell `4`. -/
+noncomputable def ds := fun (sh : List (List FnId × Nat)) (cs : List FnId) (x sfp : Nat) =>
   ck 9 2 0 [.dispatch (.n 2) [5, 5] [.n 3] [.n 20], .ret []]
-    [one, .dispatch [] cs 30 31 x 32 12 4 [3] [20], .ret [] 12] sh
-example : ds [([5, 5], 4)] [5, 5] 2 = some true := by decide +kernel
-example : ds [([5, 5], 3)] [5, 5] 2 = some false := by decide +kernel
-example : ds [] [5, 5] 2 = some false := by decide +kernel
-example : ds [([5, 5], 4)] [5] 2 = some false := by decide +kernel
-example : ds [([5, 5], 4)] [5, 5] 3 = some false := by decide +kernel
+    [one, .dispatch [] cs 30 31 x 32 12 sfp 7 [3] [20], .ret [] 12] sh
+example : ds [([5, 5], 7)] [5, 5] 2 4 = some true := by decide +kernel
+example : ds [([5, 5], 6)] [5, 5] 2 4 = some false := by decide +kernel
+example : ds [] [5, 5] 2 4 = some false := by decide +kernel
+example : ds [([5, 5], 7)] [5] 2 4 = some false := by decide +kernel
+example : ds [([5, 5], 7)] [5, 5] 3 4 = some false := by decide +kernel
+example : ds [([5, 5], 7)] [5, 5] 2 12 = some false := by decide +kernel
 
 /-! `KECCAK`: the inputs in order, the outputs consecutive, the flags. -/
 def fl : KeccakFlags := { state := true }
@@ -197,19 +199,19 @@ example : [winOk tab ⟨64, 1, leafAt tab 0⟩, winOk tab ⟨1, 1, leafAt tab 0�
 example : [rRec [⟨64, 1, leafAt tab 1⟩, ⟨0, 1, leafAt tab 0⟩] (.n 70), rRec [⟨0, 1, leafAt tab 0⟩] (.n 7),
     rRec [⟨64, 1, leafAt tab 1⟩] (.n 7)] = [72, 9, 0] := by decide +kernel
 
-/-- The piece `one; r10 = r2 + r3` ends with the facts `k`. -/
+/-- The piece `one; r10 = r2 + r3; r11 = [r2 + 1]` ends with the facts `k`. -/
 noncomputable def piece (k : CheckT.Known) : Bool :=
   let cx := ctxT loops sigs 9 2 0
   chkBT.kc cx [] R P (2 ^ 100 - 1) [.atom (.add (.n 10) (.n 2) (.n 3)), .atom (.load (.n 11) (.n 2) 1)] none
-    [one, .op [] (.xor 2 3 10), .op [] (.deref 2 1 11 .cell)] (initFacts cx) (pieceEnd.kc (2 ^ 100 - 1) k)
+    [one, .op [] (.xor 2 3 10), .op [] (.deref 2 1 11)] (initFacts cx) (pieceEnd.kc (2 ^ 100 - 1) k)
 
-example : [(⟨[], []⟩ : CheckT.Known), ⟨[(12, .const 1 0 0), (10, .xor 2 3)], [(2, 1, 11)]⟩].map piece = [true,
-    true] := by
+example : [(⟨[], []⟩ : CheckT.Known), ⟨[(12, .const 1 0 0), (10, .xor 2 3)], [(2, 1, 11)]⟩,
+    ⟨[(4, .self)], []⟩].map piece = [true, true, true] := by
   decide +kernel
 /-- Facts the piece does not have. -/
 example : [(⟨[(12, .const 2 0 0)], []⟩ : CheckT.Known), ⟨[(10, .mul 2 3)], []⟩, ⟨[(11, .const 1 0 0)], []⟩, ⟨[], [(2,
     1, 12)]⟩,
-    ⟨[], [(2, 2, 11)]⟩].map piece = [false, false, false, false, false] := by decide +kernel
+    ⟨[], [(2, 2, 11)]⟩, ⟨[(5, .self)], []⟩].map piece = [false, false, false, false, false, false] := by decide +kernel
 
 end LeanVMTests.Compiler.Check.Sound
 
