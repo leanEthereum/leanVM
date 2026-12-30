@@ -157,16 +157,17 @@ theorem length_leanPcsLevelOf (rd : Reader) (V : FrameMap) (n : ℕ) (σo : Val)
   split <;> simp [LeanPcs.leanPcsPhaseOf]
 
 /-- **A claim of `2^n` words with a proof written from any scalars and `openQueryCount n`
-openings, encoded**: at most `1011140` numbers. The claim has at most `834` bytes; the proof at most
+openings of leaves of at most `96` words, encoded**: at most `1011140` numbers. The claim has at most `834` bytes; the proof at most
 `24` bytes a scalar of at most `131` and `1848` a query of at most `545`
 (`LeanPcs.length_proofOfRead_count_le`). -/
 theorem length_encode_claimProof_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
     (claim : LeanPcs.Claim) (hsz : claim.point.length = n) (root : LeanPcs.Digest320)
     (xs : List E) (os : List (List LeanPcs.Opening))
-    (hos : (os.map List.length).sum = LeanPcs.openQueryCount n) :
+    (hos : (os.map List.length).sum = LeanPcs.openQueryCount n)
+    (hleaf : ∀ ph ∈ os, ∀ o ∈ ph, o.leaf.length ≤ 96) :
     (encode (⟨claim.encode, LeanPcs.proofOfRead n root xs os⟩ : OpenedLeanPcsClaim)).length ≤
       1011140 := by
-  have hp := LeanPcs.length_proofOfRead_count_le h16 h32 root xs os
+  have hp := LeanPcs.length_proofOfRead_count_le h16 h32 root xs os hleaf
   have hs := LeanPcs.openScalars_le h16 h32
   have hc := LeanPcs.openQueryCount_le h16 h32
   rw [hos] at hp
@@ -187,16 +188,19 @@ theorem length_encode_leanPcsOpeningProof_le (rd : Reader) (V : FrameMap) (hl ta
   unfold LeanPcs.leanPcsOpeningProofOf
   dsimp only
   refine length_encode_claimProof_le (key _).1 (key _).2 _ (LeanPcs.length_point_claimAt _ _ _ _)
-    _ _ _ ?_
-  rw [List.map_map]
-  unfold LeanPcs.openQueryCount
-  exact congrArg List.sum (List.map_congr_left fun i _ ↦ length_leanPcsLevelOf rd V _ _ tabs i)
+    _ _ _ ?_ ?_
+  · rw [List.map_map]
+    unfold LeanPcs.openQueryCount
+    exact congrArg List.sum (List.map_congr_left fun i _ ↦ length_leanPcsLevelOf rd V _ _ tabs i)
+  · intro ph hph
+    obtain ⟨i, -, rfl⟩ := List.mem_map.1 hph
+    exact LeanPcs.leaf_length_leanPcsLevelOf_le rd V _ _ tabs i
 
 /-! ## A child's proof -/
 
 /-- A level-0 row has at most `127` words. -/
 theorem length_l0Row_le (z b : ℕ) (σ : Val) : (l0Row z b σ).length ≤ 127 := by
-  rw [length_l0Row]; omega
+  rw [length_l0Row]; unfold l0Lanes; omega
 
 /-- An opened position's row: at most `127` words at level 0, two limbs a cell deeper. -/
 def rowMax (s : Oq) : ℕ := if s.base = 1 then 127 else 2 * s.ncells

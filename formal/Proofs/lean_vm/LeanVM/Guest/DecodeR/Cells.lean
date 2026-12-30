@@ -371,14 +371,14 @@ theorem oqLoopSibs_at {sh q j : ℕ} (hsh : sh < nShapes) (hq : q < 2) (hj : j <
 
 /-- The first position's row value `j` in the frame of `level0_row`'s arm `z`. -/
 theorem l0Row_at {z j : ℕ} (hz : z < 128) (hj : j < 32) :
-    siteAt cellTabs.l0Row (z * 32 + j) = cellOf (level0RowFns.getD z 1) (l0Cell z l0B j) := by
+    siteAt cellTabs.l0Row (z * 32 + j) = cellOf (level0RowFns.getD z 1) (l0B + j) := by
   refine (siteAt_rows (l0RowCells_ok conts) hz hj).trans ?_
   rw [row_val, List.getD_map_range _ hj, Nat.zero_add]
 
 /-- A level-0 iteration's row `q`'s value `j` in the frame of `level0_rows`' arm `z`. -/
 theorem l0Rows_at {z q j : ℕ} (hz : z < 128) (hq : q < 2) (hj : j < 32) :
     siteAt cellTabs.l0Rows ((z * 2 + q) * 32 + j) =
-      cellOf (level0RowsFns.getD z 1) (l0Cell z (l0Base z q) j) := by
+      cellOf (level0RowsFns.getD z 1) (l0Base z q + j) := by
   obtain ⟨h3, h4⟩ := key_div (j := z) hq
   refine (siteAt_rows (l0RowsCells_ok conts) (key_lt hz hq) hj).trans ?_
   simp only [natSeq_eq, h3, h4, row_val, List.getD_map_range _ hj, Nat.zero_add]

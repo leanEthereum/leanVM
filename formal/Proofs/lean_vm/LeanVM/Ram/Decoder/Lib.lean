@@ -134,8 +134,7 @@ ram_rewrite osMaxCalls_eq
 
 /-- The shapes of `openingQueriesLoops`, without their names (strings have no encoding). -/
 def oqShapeTab : Array B1.OqShape :=
-  #[⟨1, 6, 32, 12⟩, ⟨0, 4, 24, 12⟩, ⟨0, 4, 24, 6⟩, ⟨1, 6, 32, 18⟩, ⟨0, 4, 24, 18⟩,
-    ⟨1, 6, 32, 24⟩, ⟨0, 4, 24, 24⟩]
+  #[⟨1, 6, 12⟩, ⟨0, 4, 12⟩, ⟨0, 4, 6⟩, ⟨1, 6, 18⟩, ⟨0, 4, 18⟩, ⟨1, 6, 24⟩, ⟨0, 4, 24⟩]
 
 /-- A query shape, from the table. -/
 theorem oqShapeAt_eq (i : ℕ) : B1.Whir.oqShapeAt i = oqShapeTab.getD i B1.Whir.oqShapeZero := by

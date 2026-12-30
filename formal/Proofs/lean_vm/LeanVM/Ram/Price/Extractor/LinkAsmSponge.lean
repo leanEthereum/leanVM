@@ -327,9 +327,9 @@ theorem digestHalves_price_le (dg : Digest256) :
     KeccakHash.digestHalves.c0.price dg ≤ 1000 := by
   rw [KeccakHash.digestHalves.c0.price_eq]; kit_omega [sponge_atoms]
 
-/-- The roots a replay's price reads: at most `64` high, rows of at most `64` words. -/
-def RootsSmall (roots : List (Digest256 × ℕ × ℕ × ℕ)) : Prop :=
-  ∀ x ∈ roots, x.2.1 ≤ 64 ∧ x.2.2.2 ≤ 64
+/-- The roots a replay's price reads: at most `64` high, leaves of at most `64` words. -/
+def RootsSmall (roots : List (Digest256 × ℕ × ℕ)) : Prop :=
+  ∀ x ∈ roots, x.2.1 ≤ 64 ∧ x.2.2 ≤ 64
 
 /-- **A replay keeps the sponge reachable.** -/
 theorem skelReplayD_spOK {d : Dict} : ∀ (sk : List Op) (cs : List E) (s : ReplayState)
@@ -368,7 +368,7 @@ theorem skelReplayD_spOK {d : Dict} : ∀ (sk : List Op) (cs : List E) (s : Repl
           obtain ⟨r', h', rfl⟩ := h
           exact skelReplayD_spOK sk _ _ r' h' (spOK_of_absorbNonceD hv)
       · simp [skelReplayD, ht, hg] at h
-    | commit ht w row =>
+    | commit ht w =>
       rcases ht0 : takeDigest proof with _ | ⟨root, rest⟩
       · simp [skelReplayD, ht0] at h
       rcases hg : sp.ground with _ | g
@@ -382,9 +382,9 @@ theorem skelReplayD_spOK {d : Dict} : ∀ (sk : List Op) (cs : List E) (s : Repl
           (spOK_of_absorbD (spOK_of_absorbD h0 (by decide) hv) (by decide) hu)
       · simp [skelReplayD, ht0, hg] at h
     | query i depth count =>
-      rcases hri : roots[i]? with _ | ⟨root, height, width, row⟩
+      rcases hri : roots[i]? with _ | ⟨root, height, width⟩
       · simp [skelReplayD, hri] at h
-      rcases hsk : skipOpeningBytes height row (positionsOf depth count count cs.reverse) proof
+      rcases hsk : skipOpeningBytes height width (positionsOf depth count count cs.reverse) proof
         with _ | rest
       · simp [skelReplayD, hri, hsk] at h
       simp only [skelReplayD, hri, hsk, Option.map_eq_some_iff] at h
@@ -395,9 +395,8 @@ theorem skelReplayD_spOK {d : Dict} : ∀ (sk : List Op) (cs : List E) (s : Repl
 theorem skelReplayD_roots {d : Dict} {sk : List Op} {cs : List E} {s : ReplayState}
     {r : List EvP × ReplayState} (h : skelReplayD d sk cs s = some r) :
     r.2.roots.map rootShape = s.roots.map rootShape ++ commitShapes sk := by
-  have e := congrArg (List.map fun t : ℕ × ℕ × ℕ ↦ (t.1, t.2.1)) (skelReplayD_spec sk cs s h).2.1
-  rw [List.map_append, ← commitShapes_eq_skelShapes, List.map_map, List.map_map] at e
-  exact e
+  rw [commitShapes_eq_skelShapes]
+  exact (skelReplayD_spec sk cs s h).2.1
 
 theorem commitShapes_skSizes : commitShapes skSizes = [] := by
   unfold skSizes
@@ -406,7 +405,7 @@ theorem commitShapes_skSizes : commitShapes skSizes = [] := by
   | zero => rfl
   | succ n ih =>
     rw [List.replicate_succ, commitShapes, ih]
-    intro _ _ _ h
+    intro _ _ h
     cases h
 
 theorem queryShapes_skSizes : queryShapes skSizes = [] := by

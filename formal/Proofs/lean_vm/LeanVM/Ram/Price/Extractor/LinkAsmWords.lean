@@ -170,14 +170,14 @@ theorem leavesGo_rows (d : LeanVM.Ram.Dict) (w : ℕ) : ∀ (h : ℕ) (dg : Dige
       · exact .inr hr
 
 /-- A row of a root's leaves has `w` words. -/
-theorem leafAt_leavesD_length (d : LeanVM.Ram.Dict) (x : Digest256 × ℕ × ℕ × ℕ) (v : ℕ) :
-    (leafAt (leavesD d x) x.2.1 x.2.2.1 v).length = x.2.2.1 := by
+theorem leafAt_leavesD_length (d : LeanVM.Ram.Dict) (x : Digest256 × ℕ × ℕ) (v : ℕ) :
+    (leafAt (leavesD d x) x.2.1 x.2.2 v).length = x.2.2 := by
   unfold leafAt leavesD
   rw [Array.getD_eq_getD_getElem?]
-  cases hg : (leavesGo d x.2.2.1 x.2.1 x.1 []).toArray[v % 2 ^ x.2.1]? with
+  cases hg : (leavesGo d x.2.2 x.2.1 x.1 []).toArray[v % 2 ^ x.2.1]? with
   | none => simp
   | some r =>
-    have hm : r ∈ leavesGo d x.2.2.1 x.2.1 x.1 [] := by
+    have hm : r ∈ leavesGo d x.2.2 x.2.1 x.1 [] := by
       rw [← List.mem_toArray]; exact Array.mem_of_getElem? hg
     rcases leavesGo_rows d _ _ _ _ r hm with h | h
     · simp at h
@@ -261,9 +261,9 @@ theorem leavesGo_le {w : ℕ} (hw : w < 2 ^ 32) :
       omega
 
 /-- **`leavesD d x`**: the leaves within `leavesGoM`, the array. -/
-theorem leavesD_le (x : Digest256 × ℕ × ℕ × ℕ) (hh : x.2.1 < 64)
-    (hw : x.2.2.1 < 2 ^ 32) :
-    leavesD.c0.price d x ≤ leavesGoM x.2.2.1 x.2.1 + 25 * 2 ^ x.2.1 + 260 := by
+theorem leavesD_le (x : Digest256 × ℕ × ℕ) (hh : x.2.1 < 64)
+    (hw : x.2.2 < 2 ^ 32) :
+    leavesD.c0.price d x ≤ leavesGoM x.2.2 x.2.1 + 25 * 2 ^ x.2.1 + 260 := by
   have := leavesGo_le hpre hw x.2.1 hh x.1 []
   rw [leavesD.c0.price_eq, leavesGo_length, List.length_nil, Nat.add_zero]
   words_omega
@@ -303,38 +303,48 @@ theorem extRow_length_le : ∀ l : List K, (Verifier.extRow l).length ≤ l.leng
     simp only [Verifier.extRow, List.length_cons]
     omega
 
-/-- `lanesOf i row`: reversed and lifted, or paired. -/
-theorem lanesOf_le {i : ℕ} (hi : i < 2 ^ 64) (row : List K) :
-    LeanVM.Protocol.Whir.Sound.lanesOf.c0.price i row ≤ 878 * row.length + 684 := by
+/-- `lanesOf i ℓ row`: lifted and padded to `2^ℓ` lanes, or paired. -/
+theorem lanesOf_le {i ℓ : ℕ} (hi : i < 2 ^ 64) (hℓ : ℓ < 64) (row : List K)
+    (hr : row.length < 2 ^ 32) :
+    LeanVM.Protocol.Verifier.lanesOf.c0.price i ℓ row ≤ 1500 * row.length + 439 * 2 ^ ℓ + 1500 := by
+  have hp : 2 ^ ℓ < 2 ^ 64 := Nat.pow_lt_pow_right (by omega) hℓ
   have := op_eq0_le_word hi
-  rw [LeanVM.Protocol.Whir.Sound.lanesOf.c0.price_eq]
+  rw [LeanVM.Protocol.Verifier.lanesOf.c0.price_eq]
   split
-  · have := reverseAux_le row []
-    have := map_le ofK (fun a ↦ LeanVM.Protocol.Whir.Sound.lanesOf.c0.lam0.price a + capture 0)
-      (c := 0) row.reverse fun y _ ↦ by
-        rw [LeanVM.Protocol.Whir.Sound.lanesOf.c0.lam0.price_eq]; words_omega
-    rw [List.length_reverse] at this
+  · have := map_le ofK (fun a ↦ LeanVM.Protocol.Verifier.lanesOf.c0.lam0.price a + capture 0)
+      (c := 0) row fun y _ ↦ by
+        rw [LeanVM.Protocol.Verifier.lanesOf.c0.lam0.price_eq]; words_omega
+    have := op_shl_one_le_word hℓ
+    have := length_le row (by omega)
+    have := op_le_word (o := .truncatedSubtract) hp (b := row.length) (by omega) (by decide)
+    have := replicate_le (0 : E) (2 ^ ℓ - row.length) (by omega)
+    have := append_le (List.replicate (2 ^ ℓ - row.length) (0 : E)) (List.map ofK row)
+    rw [List.length_map] at this
     words_omega
   · have := extRow_le row
     words_omega
 
-theorem lanesOf_length_le (i : ℕ) (row : List K) :
-    (Whir.Sound.lanesOf i row).length ≤ row.length := by
-  unfold Whir.Sound.lanesOf
+theorem lanesOf_length_le (i ℓ : ℕ) (row : List K) :
+    (LeanVM.Protocol.Verifier.lanesOf i ℓ row).length ≤ row.length + 2 ^ ℓ := by
+  unfold LeanVM.Protocol.Verifier.lanesOf
   split
-  · simp
-  · exact extRow_length_le row
+  · simp only [List.length_append, List.length_map, List.length_replicate]
+    exact Nat.add_le_add_left (Nat.sub_le _ _) _
+  · exact (extRow_length_le row).trans (Nat.le_add_right _ _)
 
-/-- **`laneRows n i lv h w`**: `n` columns of rows of `w` words. -/
+/-- **`laneRows n i lv h w`**: `n` columns of rows of `w` words, padded to `64` lanes at level
+`0`. -/
 theorem laneRows_le {n i h w : ℕ} (lv : Array (List K)) (hn : n < 2 ^ 64) (hi : i < 2 ^ 64)
     (hh : h < 64) (hw : w < 2 ^ 32) (hrow : ∀ v, (leafAt lv h w v).length = w) :
-    AS.laneRows.c0.price n i lv h w ≤ n * (1342 * w + 1674) + 445 := by
+    AS.laneRows.c0.price n i lv h w ≤ n * (2000 * w + 40464) + 445 := by
   have hl := ofFnFrom_zero_le (n := n) (fun v ↦ AS.laneRow i lv h w ↑v)
-    (fun v ↦ AS.laneRows.c0.lam0.price n i lv h w v + capture 5) (c := 1342 * w + 1210) hn
+    (fun v ↦ AS.laneRows.c0.lam0.price n i lv h w v + capture 5) (c := 2000 * w + 40000) hn
     fun v ↦ by
       have := leafAt_le lv hh hw (v := v) (by omega)
-      have := lanesOf_le hi (leafAt lv h w v)
-      have := lanesOf_length_le i (leafAt lv h w v)
+      have := lanesOf_le hi (ℓ := LeanVM.Protocol.EndToEnd.laneBits) (by decide)
+        (leafAt lv h w v) (by rw [hrow]; omega)
+      have := lanesOf_length_le i LeanVM.Protocol.EndToEnd.laneBits (leafAt lv h w v)
+      have : 2 ^ LeanVM.Protocol.EndToEnd.laneBits = 64 := rfl
       rw [hrow] at *
       rw [AS.laneRows.c0.lam0.price_eq]
       words_omega
@@ -344,7 +354,7 @@ theorem laneRows_le {n i h w : ℕ} (lv : Array (List K)) (hn : n < 2 ^ 64) (hi 
   rw [AS.laneRows.c0.price_eq, hn']
   rw [loop_eq] at hl
   have := kit_atoms; have := words_link_atoms
-  have e : n * (1342 * w + 1674) = n * (1342 * w + 1210 + 439) + 25 * n := by ring
+  have e : n * (2000 * w + 40464) = n * (2000 * w + 40000 + 439) + 25 * n := by ring
   rw [arrOfList_eq]
   omega
 
@@ -357,8 +367,21 @@ abbrev lvN (μ R i : ℕ) : ℕ := (Whir.Sound.lvC μ R i).1 + (Whir.Sound.lvC �
 words, its `2^(κ + R)` columns, `2^20`. -/
 def wordsCostM (μ R : ℕ) : ℕ → List (ℕ × ℕ) → ℕ
   | _, [] => 54
-  | i, (h, w) :: ss => 2 ^ h * (35587 * w + 1895236) + 2 ^ lvN μ R i * (1342 * w + 1674) +
+  | i, (h, w) :: ss => 2 ^ h * (35587 * w + 1895236) + 2 ^ lvN μ R i * (2000 * w + 40464) +
       2 ^ 20 + wordsCostM μ R (i + 1) ss
+
+/-- A narrower root costs at most as much. -/
+theorem wordsCostM_mono {μ R : ℕ} : ∀ {i : ℕ} {ss ss' : List (ℕ × ℕ)}, ShapesLE ss ss' →
+    wordsCostM μ R i ss ≤ wordsCostM μ R i ss'
+  | _, [], [], .nil => le_rfl
+  | i, (h, w) :: ss, (h', w') :: ss', .cons ⟨e, hw⟩ hs => by
+    simp only at e hw
+    subst e
+    have h0 := wordsCostM_mono (μ := μ) (R := R) (i := i + 1) hs
+    have h1 := Nat.mul_le_mul_left (2 ^ h) (show 35587 * w + 1895236 ≤ 35587 * w' + 1895236 by omega)
+    have h2 := Nat.mul_le_mul_left (2 ^ lvN μ R i) (show 2000 * w + 40464 ≤ 2000 * w' + 40464 by omega)
+    simp only [wordsCostM]
+    exact Nat.add_le_add (Nat.add_le_add_right (Nat.add_le_add h1 h2) _) h0
 
 /-- The shapes the price bounds need: at most `64` roots, heights and levels below `64`, widths
 at most `64`. -/
@@ -374,13 +397,13 @@ include hpre
 
 /-- **`wordArrD d μ R i x`**: the leaves, level `i`'s shape twice, the columns. -/
 theorem wordArrD_le {μ R i : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 32)
-    (hR : 1 ≤ R ∧ R ≤ 4) (hi : i ≤ 63) (x : Digest256 × ℕ × ℕ × ℕ) (hh : x.2.1 < 64)
-    (hw : x.2.2.1 < 2 ^ 32) (hN : lvN μ R i < 64) :
-    wordArrD.c0.price d μ R i x ≤ 2 ^ x.2.1 * (35587 * x.2.2.1 + 1895236) +
-      2 ^ lvN μ R i * (1342 * x.2.2.1 + 1674) + 911524 := by
+    (hR : 1 ≤ R ∧ R ≤ 4) (hi : i ≤ 63) (x : Digest256 × ℕ × ℕ) (hh : x.2.1 < 64)
+    (hw : x.2.2 < 2 ^ 32) (hN : lvN μ R i < 64) :
+    wordArrD.c0.price d μ R i x ≤ 2 ^ x.2.1 * (35587 * x.2.2 + 1895236) +
+      2 ^ lvN μ R i * (2000 * x.2.2 + 40464) + 911524 := by
   have hl := leavesD_le hpre x hh hw
-  have hg := (leavesGoM_le x.2.2.1 x.2.1).trans' (Nat.le_add_right _ (nodeM x.2.2.1))
-  have hu := Nat.mul_le_mul_left (2 ^ x.2.1) (leafUnitM_le x.2.2.1)
+  have hg := (leavesGoM_le x.2.2 x.2.1).trans' (Nat.le_add_right _ (nodeM x.2.2))
+  have hu := Nat.mul_le_mul_left (2 ^ x.2.1) (leafUnitM_le x.2.2)
   have hc := lvC_price_le hμ hR hi
   have hn : 2 ^ lvN μ R i < 2 ^ 64 := Nat.pow_lt_pow_right (by omega) hN
   have hr := laneRows_le (n := 2 ^ lvN μ R i) (i := i) (leavesD d x) hn (by omega) hh hw
@@ -391,7 +414,7 @@ theorem wordArrD_le {μ R i : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 32)
     (b := (Whir.Sound.lvC μ R i).2.1) (by omega) (by omega) (by decide)
   have := op_shl_one_le_word hN
   rw [wordArrD.c0.price_eq]
-  have e : 2 ^ x.2.1 * (35587 * x.2.2.1 + 1895236) = 2 ^ x.2.1 * (x.2.2.1 * 35587 + 1895211) +
+  have e : 2 ^ x.2.1 * (35587 * x.2.2 + 1895236) = 2 ^ x.2.1 * (x.2.2 * 35587 + 1895211) +
     25 * 2 ^ x.2.1 := by ring
   have := kit_atoms; have := words_link_atoms
   simp only [lvN] at *
@@ -399,16 +422,16 @@ theorem wordArrD_le {μ R i : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 32)
 
 /-- **`wordsGoD d μ R i roots`**: within `wordsCostM` of the roots' shapes. -/
 theorem wordsGoD_le_cost {μ R : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 32)
-    (hR : 1 ≤ R ∧ R ≤ 4) : ∀ (i : ℕ) (roots : List (Digest256 × ℕ × ℕ × ℕ)),
+    (hR : 1 ≤ R ∧ R ≤ 4) : ∀ (i : ℕ) (roots : List (Digest256 × ℕ × ℕ)),
       shapesOK μ R i (roots.map rootShape) = true →
       wordsGoDC.price d μ R i roots ≤ wordsCostM μ R i (roots.map rootShape)
   | i, [], _ => by rw [wordsGoDC.price_eq]; simp only [List.map_nil, wordsCostM]; words_omega
   | i, x :: xs, hok => by
-    obtain ⟨g, h, w, r⟩ := x
+    obtain ⟨g, h, w⟩ := x
     simp only [List.map_cons, rootShape, shapesOK, Bool.and_eq_true, decide_eq_true_eq] at hok
     obtain ⟨⟨⟨⟨hi, hh⟩, hw⟩, hN⟩, hok⟩ := hok
     have ih := wordsGoD_le_cost hμ hR (i + 1) xs hok
-    have := wordArrD_le hpre hμ hR hi (g, h, w, r) hh (by simp only; omega) hN
+    have := wordArrD_le hpre hμ hR hi (g, h, w) hh (by simp only; omega) hN
     have := op_le_word (o := .add) (a := i) (b := 1) (by omega) (by decide) (by decide)
     rw [wordsGoDC.price_eq]
     simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, List.map_cons, rootShape,
@@ -420,20 +443,20 @@ end Words
 /-! ## The roots' longest lookup -/
 
 /-- **`capOf roots`**, widths below `2^32`. -/
-theorem capOf_price_le : ∀ roots : List (Digest256 × ℕ × ℕ × ℕ), (∀ x ∈ roots, x.2.2.1 < 2 ^ 32) →
+theorem capOf_price_le : ∀ roots : List (Digest256 × ℕ × ℕ), (∀ x ∈ roots, x.2.2 < 2 ^ 32) →
     AS.capOf.c0.price roots ≤ 356 * roots.length + 54
   | [], _ => by rw [AS.capOf.c0.price_eq]; words_omega
   | x :: xs, hw => by
     have ih := capOf_price_le xs fun y hy ↦ hw y (List.mem_cons_of_mem _ hy)
     have hx := hw x List.mem_cons_self
-    have := op_le_word (o := .multiply) (a := 8) (b := x.2.2.1) (by decide) (by omega) (by decide)
-    have := op_lt_le_word (a := AS.capOf xs) (b := 8 * x.2.2.1) (by omega)
+    have := op_le_word (o := .multiply) (a := 8) (b := x.2.2) (by decide) (by omega) (by decide)
+    have := op_lt_le_word (a := AS.capOf xs) (b := 8 * x.2.2) (by omega)
     rw [AS.capOf.c0.price_eq]
     simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]
     split <;> words_omega
 
 /-- `capOf roots`: the longest lookup, at most `8·w` for widths at most `w` (and `64`). -/
-theorem capOf_le {w : ℕ} : ∀ roots : List (Digest256 × ℕ × ℕ × ℕ), (∀ x ∈ roots, x.2.2.1 ≤ w) →
+theorem capOf_le {w : ℕ} : ∀ roots : List (Digest256 × ℕ × ℕ), (∀ x ∈ roots, x.2.2 ≤ w) →
     AS.capOf roots ≤ max 64 (8 * w)
   | [], _ => le_max_left _ _
   | x :: xs, hw => by
@@ -456,11 +479,11 @@ theorem commitShapes_append : ∀ a b : List SkOp,
   | [], _ => rfl
   | o :: a, b => by cases o <;> simp [commitShapes, commitShapes_append a b]
 
-theorem commitShapes_replicate {o : SkOp} (ho : ∀ h w r, o ≠ .commit h w r) :
+theorem commitShapes_replicate {o : SkOp} (ho : ∀ h w, o ≠ .commit h w) :
     ∀ n, commitShapes (List.replicate n o) = []
   | 0 => rfl
   | n + 1 => by
-    cases o <;> first | exact absurd rfl (ho _ _ _) |
+    cases o <;> first | exact absurd rfl (ho _ _) |
       simp [List.replicate_succ, commitShapes, commitShapes_replicate ho n]
 
 theorem commitShapes_flatMap {α : Type} (f : α → List SkOp) (hf : ∀ x, commitShapes (f x) = []) :
@@ -497,22 +520,24 @@ theorem commitShapes_front (lay : Fast.LayoutLite) :
     commitShapes_append, commitShapes_replicate, commitShapes_skSum, commitShapes_skGkrLayers,
     commitShapes_flatMap _ (fun _ ↦ hl _), ht, commitShapes]
 
-/-- The stack's commitment's height and width do not depend on its row. -/
-theorem commitShapes_skCommitStack (μ ρ lanes : ℕ) :
-    commitShapes (skCommitStack μ ρ lanes) = commitShapes (skCommitStack μ ρ 0) := by
-  unfold skCommitStack
-  split <;> rfl
-
 /-- **The body's commitments are the stack's and the WHIR levels'**, their heights and widths
-functions of `(μ, ρ)`. -/
+functions of `(μ, ρ)` and the stack's lanes. -/
 theorem commitShapes_skBodyL (lay : Fast.LayoutLite) (ρ : ℕ) :
     commitShapes (AS.skBodyL lay ρ) =
-      commitShapes (skCommitStack lay.stackLog ρ 0 ++ skWhir lay.stackLog ρ) := by
+      commitShapes (skCommitStack lay.stackLog ρ lay.stackLanes ++ skWhir lay.stackLog ρ) := by
   have h := commitShapes_front lay
   simp only [commitShapes_append, List.append_eq_nil_iff] at h
   unfold AS.skBodyL
-  simp only [commitShapes_append, h, commitShapes_skCommitStack lay.stackLog ρ lay.stackLanes]
+  simp only [commitShapes_append, h]
   simp
+
+/-- The stack's commitment at most `64` lanes wide is at most as wide as at `64`. -/
+theorem commitShapes_skCommitStack_le (μ ρ : ℕ) {lanes : ℕ} (hl : lanes ≤ 64) :
+    ShapesLE (commitShapes (skCommitStack μ ρ lanes)) (commitShapes (skCommitStack μ ρ 64)) := by
+  unfold skCommitStack
+  split
+  · exact .cons ⟨rfl, hl⟩ .nil
+  · exact .nil
 
 end Commits
 
@@ -538,6 +563,17 @@ theorem shapesOK_height {μ R : ℕ} : ∀ (i : ℕ) (ss : List (ℕ × ℕ)), s
     rintro p (_ | ⟨_, hp⟩)
     · exact hh
     · exact shapesOK_height (i + 1) ss hok p hp
+
+/-- Narrower roots pass the shapes' check where wider ones do. -/
+theorem shapesOK_mono {μ R : ℕ} : ∀ {i : ℕ} {ss ss' : List (ℕ × ℕ)}, ShapesLE ss ss' →
+    shapesOK μ R i ss' = true → shapesOK μ R i ss = true
+  | _, [], [], .nil, _ => rfl
+  | i, (h, w) :: ss, (h', w') :: ss', .cons ⟨e, hw⟩ hs, hok => by
+    simp only at e hw
+    subst e
+    simp only [shapesOK, Bool.and_eq_true, decide_eq_true_eq] at hok ⊢
+    obtain ⟨⟨⟨⟨hi, hh⟩, hw'⟩, hN⟩, hok⟩ := hok
+    exact ⟨⟨⟨⟨hi, hh⟩, hw.trans hw'⟩, hN⟩, shapesOK_mono hs hok⟩
 
 end
 

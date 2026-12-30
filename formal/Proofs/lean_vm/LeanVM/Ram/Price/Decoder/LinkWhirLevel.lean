@@ -33,7 +33,8 @@ structure CallFit (c : Guest.Fast.OsCall) : Prop where
   folds : (Guest.B1.Whir.oqShapeAt c.sh).oq.folds ≤ 6
   base : (Guest.B1.Whir.oqShapeAt c.sh).oq.base < 2 ^ 64
 
-/-- The first path's bound: its five words, its row's call's frame, its row's `32` cells, the position. -/
+/-- The first path's bound: its five words, its row's call's frame, its row's `32` cells and its
+leaf's first words, the position. -/
 def oddM (cW : ℕ) (s : Guest.B1.Oq) : ℕ :=
   queryM cW (2 * s.pd) s.pd + 2400 * s.pd + 71 * cW + 400000
 
@@ -72,11 +73,6 @@ theorem frR_le9' (h : ReadOK d L dl₀ pdl₀ cW cL) (j : ℕ) (x₁ x₂ x₃ x
     frRC.price d j [x₁, x₂, x₃, x₄, x₅, x₆, x₇, x₈, x₉] [] ≤ 42620 :=
   frR_le9 h j rfl
 
-theorem oqShapeZero_le : Auto.LeanVM.Guest.B1.Whir.oqShapeZero.c0.price ≤ 200 := by
-  rw [Auto.LeanVM.Guest.B1.Whir.oqShapeZero.c0.price_eq]
-  link_norm
-  omega
-
 /-- **The first path of level 0**, off its function's frame: within `oddM`. -/
 theorem oqOddR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T)
     (s : Guest.B1.Oq) {sh : ℕ} (hsh : sh < 2 ^ 20) (hD : s.pd ≤ 40) (ff : Option K) :
@@ -102,6 +98,8 @@ theorem oqOddR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsS
     fun x ↦ logGTR_le h x (by omega)
   have hgd : ∀ (l : List ℕ) i, i < 128 → List.getD.c0.price l i 1 ≤ 300 * i + 420 :=
     fun l i hi ↦ Sharp.getD_le l (by omega) 1
+  have htk : ∀ (n : ℕ) (l : List K), n < 2 ^ 64 → List.take.c0.price n l ≤ loop n 0 :=
+    fun n l hn ↦ Ext.take_le n l hn
   have e0 := level0RowFns_le
   have e1 := siteRun_le hT.oqFnOdd.s (k := sh * 5) (n := 5) (by omega)
   have e2 := fwList_siteRun_le h ff hT.oqFnOdd (sh * 5) 5
@@ -112,8 +110,11 @@ theorem oqOddR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsS
   rw [Auto.LeanVM.Guest.DecodeR.oqOddR.c0.price_eq]
   generalize Guest.DecodeR.logGTR d
     ((fwList d L ff (siteRun T.oqFnOdd (sh * 5) 5)).toArray.getD 0 0) 128 = z at *
+  have hL : Guest.B1.l0Lanes z ≤ 64 := by unfold Guest.B1.l0Lanes; omega
+  have := Ext.op_le_word (o := .truncatedSubtract) (a := 64) (b := z) (by decide) (by omega)
+    (by decide)
   simp only [Guest.Sites.oqSibMax] at *
-  bound_with [hq, hsr, hrow, hcl, hfr, hlg, hgd]
+  bound_with [hq, hsr, hrow, hcl, hfr, hlg, hgd, htk]
   bound_ops
   unfold oddM
   simp only [length_fwList, length_siteRun] at *
@@ -207,7 +208,6 @@ theorem openedR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tabs
   have hsh := hc.sh
   have l8 : (fwList d L fq (siteRun T.oqFnFirst (c.sh * 8) 8)).length = 8 := by
     rw [length_fwList, length_siteRun]
-  have hsz := oqShapeZero_le
   have hb := hc.base
   have hf := hc.folds
   have hmul := Nat.mul_le_mul_right

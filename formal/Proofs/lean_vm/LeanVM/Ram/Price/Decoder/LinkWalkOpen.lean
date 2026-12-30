@@ -233,32 +233,26 @@ theorem siblingsFL_price_le : ∀ (h : ℕ) (reps : List (ℕ × Rep 4)) (acc : 
     simp only [Nat.mul_add, Nat.add_mul] at *
     omega
 
-/-- **The rows at the positions `qs`**: each's leaf found and its words' bytes put before the
+/-- **The leaves at the positions `qs`**: each's leaf found and its words' bytes put before the
 back. -/
 theorem rowsOnto_price_le (ops : List Opening) (hops : ∀ o ∈ ops, o.leafIndex < 2 ^ 64)
-    (hl : ∀ o ∈ ops, o.leaf.length ≤ 128) {row : ℕ} (hrow : row < 2 ^ 64) :
+    (hl : ∀ o ∈ ops, o.leaf.length ≤ 128) :
     ∀ (qs : List ℕ) (tl : Bytes),
     (∀ q ∈ qs, q < 2 ^ 64) →
-      rowsOntoC.price ops row qs tl ≤ qs.length * (ops.length * 300 + 256500) + 54
+      rowsOntoC.price ops qs tl ≤ qs.length * (ops.length * 300 + 256500) + 54
   | [], tl, _ => by
     rw [rowsOntoC.price_eq]
     link_norm
     omega
   | q :: qs, tl, hq => by
-    have ih := rowsOnto_price_le ops hops hl hrow qs
-      (ksBytesOnto ((leafOf ops q).drop ((leafOf ops q).length - row)) tl) fun x hx ↦
+    have ih := rowsOnto_price_le ops hops hl qs (ksBytesOnto (leafOf ops q) tl) fun x hx ↦
       hq x (List.mem_cons_of_mem _ hx)
     have e1 := leafOf_price_le ops hops (hq q List.mem_cons_self)
     have e2 := length_leafOf_le ops hl q
-    have e3 := length_le (leafOf ops q) (by omega)
-    have e4 := drop_le ((leafOf ops q).length - row) (leafOf ops q) (by omega)
-    have e5 := ksBytesOnto_price_le ((leafOf ops q).drop ((leafOf ops q).length - row)) tl
-    have e6 : ((leafOf ops q).drop ((leafOf ops q).length - row)).length ≤ 128 := by
-      rw [List.length_drop]; omega
+    have e5 := ksBytesOnto_price_le (leafOf ops q) tl
     rw [rowsOntoC.price_eq]
-    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, loop] at *
+    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte] at *
     rw [Nat.succ_mul]
-    dl_ops
     link_norm
     omega
 
@@ -305,11 +299,11 @@ theorem distinctPositions_price_le_len (ps : List ℕ) (hl : ps.length ≤ 512)
 
 /-- **A phase's pruned bytes**, at most `512` openings, their leaves of at most `128` words:
 quadratic in the openings for the scans, linear for the rows and for each level's pass. -/
-theorem prunedK_price_le (height row : ℕ) (hh : height < 2 ^ 64) (hrow : row < 2 ^ 64)
+theorem prunedK_price_le (height : ℕ) (hh : height < 2 ^ 64)
     (ops : List Opening)
     (hn : ops.length ≤ 512) (hops : ∀ o ∈ ops, o.leafIndex < 2 ^ 64)
     (hl : ∀ o ∈ ops, o.leaf.length ≤ 128) (acc : Bytes) :
-    prunedKC.price height row ops acc ≤
+    prunedKC.price height ops acc ≤
       ops.length * (ops.length * 1300 + 327500 + height * 10400) + height * 500 + 6000 := by
   have hps : ∀ p ∈ ops.map (·.leafIndex), p < 2 ^ 64 := fun p hp ↦ by
     obtain ⟨o, ho, rfl⟩ := List.mem_map.1 hp
@@ -331,8 +325,8 @@ theorem prunedK_price_le (height row : ℕ) (hh : height < 2 ^ 64) (hrow : row <
       omega
   have hreps := repsOK_rep0 ops (by omega) hops
   have e4 := siblingsFL_price_le height _
-    (rowsOnto ops row (distinctPositions (ops.map (·.leafIndex))) acc) hh hreps
-  have e5 := rowsOnto_price_le ops hops hl hrow (distinctPositions (ops.map (·.leafIndex))) acc
+    (rowsOnto ops (distinctPositions (ops.map (·.leafIndex))) acc) hh hreps
+  have e5 := rowsOnto_price_le ops hops hl (distinctPositions (ops.map (·.leafIndex))) acc
     hqs
   rw [prunedKC.price_eq]
   simp only [List.length_map, loop] at *

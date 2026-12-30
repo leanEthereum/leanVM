@@ -13,8 +13,8 @@ import LeanVM.Ram.Price.Decoder.LinkConst
 extractor's own compiled `sizesOfN` (`sizesOfN_le`), the final level's operations
 (`finalExtraFrom_le`), the whole body (`skBodyFullL_price_le`). **`decoderSkelN_price_le`**, and
 what the walk reads of the skeleton (`SkelFit`, **`decoderSkelN_fit`**): at most `2^15 + 2^12`
-operations, `64` commitments and `7` openings, each commitment of height at most `28` and row at
-most `64`, each opening of a commitment among the first `65`.
+operations, `64` commitments and `7` openings, each commitment of height at most `28`, each opening
+of a commitment among the first `65`.
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -158,10 +158,10 @@ theorem skBodyFullL_price_le {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ) :
   link_norm
   omega
 
-/-- What the walk reads of an operation: a commitment's height at most `costHeight` and its row at
-most `64`; an opening's commitment at most the `64`th. -/
+/-- What the walk reads of an operation: a commitment's height at most `costHeight`; an opening's
+commitment at most the `64`th. -/
 def OpFit : Op → Prop
-  | .commit h _ r => h ≤ Protocol.Verifier.costHeight ∧ r ≤ 64
+  | .commit h _ => h ≤ Protocol.Verifier.costHeight
   | .query i _ _ => i ≤ 64
   | _ => True
 
@@ -176,16 +176,10 @@ theorem opFit_skBodyL {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ) :
     ∀ op ∈ skBodyL lay ρ, OpFit op := by
   intro op hop
   cases op with
-  | commit ht w r =>
+  | commit ht w =>
     have hs := mem_commitShapes_of_mem hop
     rw [commitShapes_skBodyL] at hs
-    obtain ⟨-, hok, -⟩ := shapeOK_of_admissible ⟨h.adm.1, h.adm.2.1⟩ ⟨h.adm.2.2.1, h.adm.2.2.2⟩
-    have hw := (shapesOK_spec 0 _ hok).2 _ hs
-    have hh := bodyShapes_height_le ⟨h.adm.1, h.adm.2.1⟩ ⟨h.adm.2.2.1, h.adm.2.2.2⟩ _ hs
-    refine ⟨hh, ?_⟩
-    rcases commit_row_skBodyL hop with rfl | rfl
-    · exact h.lanes
-    · exact hw
+    exact bodyShapes_height_le ⟨h.adm.1, h.adm.2.1⟩ ⟨h.adm.2.2.1, h.adm.2.2.2⟩ h.lanes _ hs
   | query i dp c =>
     exact ((queryShapes_skBodyL h).2 _ (mem_queryShapes_of_mem hop)).1
   | _ => trivial
@@ -202,7 +196,7 @@ theorem opFit_skBodyFullL {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ) :
     rcases List.mem_append.1 hop with hop | hop
     · exact opFit_skBodyL h op hop
     · cases op with
-      | commit ht w r =>
+      | commit ht w =>
         have := mem_commitShapes_of_mem hop
         rw [cs_finalExtraFrom] at this
         cases this

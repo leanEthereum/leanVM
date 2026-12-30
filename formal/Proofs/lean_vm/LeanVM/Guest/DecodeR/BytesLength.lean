@@ -45,15 +45,15 @@ theorem length_toBytes (x : E) : x.toBytes.length = 24 := by
     show (K.toBytes (x.limb 1)).length = 8 from wordBytes_length _,
     show (K.toBytes (x.limb 2)).length = 8 from wordBytes_length _]
 
-/-- A phase of openings of one shape is at least `8 * row + 32 * height` bytes an opening. -/
-theorem le_phaseBytes {width row height : ℕ} : ∀ {phase : List Opening},
-    (∀ o ∈ phase, LeafShaped width row o.leaf ∧ o.path.length = height) →
-    phase.length * (8 * row + 32 * height) ≤ phaseBytes phase
+/-- A phase of openings of one shape is at least `8 * width + 32 * height` bytes an opening. -/
+theorem le_phaseBytes {width height : ℕ} : ∀ {phase : List Opening},
+    (∀ o ∈ phase, o.leaf.length = width ∧ o.path.length = height) →
+    phase.length * (8 * width + 32 * height) ≤ phaseBytes phase
   | [], _ => by simp
   | o :: phase, h => by
     have ho := h o List.mem_cons_self
     have ih := le_phaseBytes (phase := phase) fun o' ho' ↦ h o' (List.mem_cons_of_mem _ ho')
-    have hl := ho.1.1
+    have hl := ho.1
     have hp := ho.2
     unfold phaseBytes at ih ⊢
     rw [List.map_cons, List.sum_cons, List.length_cons, Nat.succ_mul]
@@ -144,7 +144,7 @@ theorem length_skelBytes_le {α : Type} (p : VerifierProgram α) : ∀ (st : Typ
           omega
       · cases h
     · cases h
-  | commit ht w r k ih =>
+  | commit ht w k ih =>
     intro st sk cs a st' h hf
     simp only [runTyped] at h
     rcases hs : st.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩ <;>
@@ -157,12 +157,12 @@ theorem length_skelBytes_le {α : Type} (p : VerifierProgram α) : ∀ (st : Typ
     · rw [Fits] at hf
       obtain ⟨hop, p', hp', hf⟩ := hf
       cases op <;> simp only [opFits] at hop
-      obtain ⟨rfl, rfl, rfl⟩ := hop
+      obtain ⟨rfl, rfl⟩ := hop
       simp only [VerifierProgram.after, and_self, ↓reduceIte, Option.some.injEq] at hp'
       subst hp'
-      have ih' : (skelBytes H sk (st.roots ++ [(digestFromHalves (x0, x1), ht, w, r)]) xs
+      have ih' : (skelBytes H sk (st.roots ++ [(digestFromHalves (x0, x1), ht, w)]) xs
           st.openings).1.length +
-          (skelBytes H sk (st.roots ++ [(digestFromHalves (x0, x1), ht, w, r)]) xs
+          (skelBytes H sk (st.roots ++ [(digestFromHalves (x0, x1), ht, w)]) xs
             st.openings).2.length + 24 * st'.stream.length + phasesBytes st'.openings ≤
           24 * xs.length + phasesBytes st.openings := ih _ sk _ a st' h hf
       rw [skelBytes]
@@ -171,7 +171,7 @@ theorem length_skelBytes_le {α : Type} (p : VerifierProgram α) : ∀ (st : Typ
       omega
   | query i ps k ih =>
     intro st sk cs a st' h hf
-    obtain ⟨root, height, width, row, phase, restO, rows, hroot, hop, hphase, hrun⟩ :=
+    obtain ⟨root, height, width, phase, restO, rows, hroot, hop, hphase, hrun⟩ :=
       (runTyped_query_eq_some_iff H F i ps k st _).mp h
     obtain ⟨hshape, -, -⟩ := openPhase_some H hphase
     have hrows : rows = phase.map (·.leaf) := by
@@ -195,7 +195,8 @@ theorem length_skelBytes_le {α : Type} (p : VerifierProgram α) : ∀ (st : Typ
           (skelBytes H sk st.roots st.stream restO).2.length + 24 * st'.stream.length +
           phasesBytes st'.openings ≤ 24 * st.stream.length + phasesBytes restO :=
         ih _ _ sk _ a st' hrun hf
-      have h1 := length_prunedOfOpenings_le H root height row phase
+      have h1 := length_prunedOfOpenings_le H root height width phase fun o ho ↦
+        (hshape o ho).1.le
       have h2 := le_phaseBytes hshape
       rw [hop, skelBytes, hroot]
       dsimp only
