@@ -73,9 +73,9 @@ def vcol (j : ℕ) : ℕ := globalColumnBases.getD opKeccak 0 + keccakOut + j
 theorem keccakVirtualColumns_eq : keccakVirtualColumns = (List.range 63).map vcol := by
   decide +kernel
 
-theorem vcol_lt (j : ℕ) : vcol j = 116 + j := by
+theorem vcol_lt (j : ℕ) : vcol j = 114 + j := by
   unfold vcol
-  rw [show globalColumnBases.getD opKeccak 0 + keccakOut = 116 by decide +kernel]
+  rw [show globalColumnBases.getD opKeccak 0 + keccakOut = 114 by decide +kernel]
 
 variable (h : ℕ)
 

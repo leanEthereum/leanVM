@@ -283,7 +283,7 @@ def Decodable : LeanIsaInstruction → Prop
   | .xor a b c => IsOff a ∧ IsOff b ∧ IsOff c
   | .mulNative a b c => IsOff a ∧ IsOff b ∧ IsOff c
   | .setConstant o _ => IsOff o
-  | .deref o1 o2 o3 _ => IsOff o1 ∧ IsOff o2 ∧ IsOff o3
+  | .deref o1 o2 o3 => IsOff o1 ∧ IsOff o2 ∧ IsOff o3
   | .jump c d f => IsOff c ∧ IsOff d ∧ IsOff f
   | .keccak om otail ob8 ocap oout ox _ =>
     (∀ c, IsOff (keccakInputCellOffset om otail ob8 ocap ox c)) ∧ IsOff oout
@@ -293,7 +293,7 @@ def OpSmall : Op → Prop
   | .xor a b c => a < maxCells ∧ b < maxCells ∧ c < maxCells
   | .mul a b c => a < maxCells ∧ b < maxCells ∧ c < maxCells
   | .set o _ => o < maxCells
-  | .deref a b c _ => a < maxCells ∧ b < maxCells ∧ c < maxCells
+  | .deref a b c => a < maxCells ∧ b < maxCells ∧ c < maxCells
   | .jump a b c => a < maxCells ∧ b < maxCells ∧ c < maxCells
   | .keccak ins out _ => (∀ i ∈ ins.toList, i < maxCells) ∧ out < maxCells
 
@@ -356,7 +356,7 @@ theorem decode_complete {ins : LeanIsaInstruction} (h : Decodable ins) :
     obtain ⟨x, hx⟩ := offOf_complete h
     exact ⟨_, by
       simp only [decode, hx, Option.bind_eq_bind, Option.bind_some, Option.pure_def]; rfl⟩
-  | deref a b c mode =>
+  | deref a b c =>
     obtain ⟨⟨x, hx⟩, ⟨y, hy⟩, ⟨z, hz⟩⟩ :=
       And.imp offOf_complete (And.imp offOf_complete offOf_complete) h
     exact ⟨_, by simp only [decode, hx, hy, hz, Option.bind_eq_bind, Option.bind_some,

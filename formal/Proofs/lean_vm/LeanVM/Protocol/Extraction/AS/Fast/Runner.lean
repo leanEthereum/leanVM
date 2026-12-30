@@ -224,14 +224,14 @@ def execD (d : Dict) (kc : KConsts) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Re
     match readD d κ mem (r.fp * o) with
     | some v => if v = k then some r.next else none
     | none => none
-  | .deref o1 o2 o3 mode =>
+  | .deref o1 o2 o3 =>
     match readD d κ mem (r.fp * o1) with
     | some p =>
       if IsInK p then
         match readD d κ mem (r.fp * o3) with
         | some v3 =>
           match readD d κ mem (derefAddr p o2) with
-          | some v2 => if v2 = derefSource mode r v3 then some r.next else none
+          | some v2 => if v2 = v3 then some r.next else none
           | none => none
         | none => none
       else none
@@ -267,7 +267,7 @@ theorem execD_eq (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Registers 
   | setConstant o k =>
     simp only [execD, executeWith]
     cases readD d κ mem (r.fp * o) <;> simp [guard_bind]
-  | deref o1 o2 o3 mode =>
+  | deref o1 o2 o3 =>
     simp only [execD, executeWith, derefAddr]
     cases readD d κ mem (r.fp * o1) with
     | none => rfl
