@@ -121,6 +121,8 @@ fn proves_only_the_claims_asked_for() {
         uncovered.to_string().contains("not covered by the inputs"),
         "{uncovered}"
     );
+    // The prefix is the binding's; the reason after it is the prover's wording.
+    assert!(uncovered.to_string().starts_with("aggregation failed: "));
 }
 
 #[test]
@@ -194,12 +196,10 @@ fn rejects_more_children_than_one_proof_recurses_over() {
 }
 
 #[test]
-fn rejects_empty_input() {
-    // Nothing to prove: no children, no raw signatures.
-    let error = aggregate(&[], &[], &[], &[]).unwrap_err();
-    assert!(matches!(error, Error::Aggregation { .. }), "{error:?}");
-    // Bindings match on this prefix; the reason after it is the prover's wording.
-    assert!(error.to_string().starts_with("aggregation failed: "));
+fn aggregates_no_input() {
+    // No children, no raw signatures or opening proofs: a proof of no claims.
+    let bytes = aggregate(&[], &[], &[], &[]).unwrap().to_bytes();
+    Aggregate::from_bytes(&bytes, &[], &[], &[]).unwrap();
 }
 
 #[test]
@@ -252,8 +252,6 @@ fn refused_calls_leave_the_thread_count_to_setup() {
             Err(Error::WarmMemory { bytes: usize::MAX })
         );
     }
-    let empty = aggregate(&[], &[], &[], &[]).unwrap_err();
-    assert!(empty.to_string().contains("nothing to publish"), "{empty}");
     let key = xmss::PublicKey::from_bytes(&[7; 40]).unwrap();
     let uncovered = aggregate_only(&[], &[], &[], &[(key, FIRST)], &[], &[], &[]).unwrap_err();
     assert!(

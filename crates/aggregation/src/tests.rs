@@ -2035,7 +2035,8 @@ fn a_child_at_every_rate_aggregates() {
 }
 
 /// Claims left undeclared take duplicate slots. The first narrowing drops every
-/// claim on one message, the second all but one claim.
+/// claim on one message, the second all but one claim, the third every claim. A
+/// node of no input publishes no claim either, and is a child like any other.
 #[test]
 fn a_node_may_publish_less_than_it_covers() {
     let at_a = get_signers(3);
@@ -2074,11 +2075,12 @@ fn a_node_may_publish_less_than_it_covers() {
     assert!(part.1.verify(&part.0), "the one-claim narrowing verifies");
     assert_eq!(part.0.lean_xmss, one);
 
-    assert_eq!(
-        narrowed(&AggregateClaims::default()).err(),
-        Some(AggregateError::InvalidInput("nothing to publish")),
-        "a declaration has to publish something"
-    );
+    let nothing = narrowed(&AggregateClaims::default()).expect("narrows to no claim");
+    assert!(nothing.1.verify(&nothing.0), "the narrowing to no claim verifies");
+    assert_eq!(nothing.0, AggregateClaims::default());
+    let empty = prove(&[], &[], &[]);
+    assert_eq!(empty.0, AggregateClaims::default());
+    prove(&[empty, nothing], &[], &[]);
     let uncovered = Some(AggregateError::InvalidInput(
         "a requested claim is not covered by the inputs",
     ));

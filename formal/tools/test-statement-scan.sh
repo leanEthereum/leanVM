@@ -72,7 +72,7 @@ EOF
   echo "module" > "$d/Proofs/elf/Elf/X64/Sym/Run.lean"
   printf 'module\npublic import Std.Data.HashMap\n' > "$d/Spec/LeanSphincs.lean"
   printf 'module\npublic import Spec.LeanSphincs\n' > "$d/Security/LeanSphincs.lean"
-  for m in LeanVmSoundness CostMachine GuestSoundness; do
+  for m in LeanVmSoundness CostMachine GuestSoundness AggregateSoundness; do
     printf 'module\npublic import Spec.LeanSphincs\n' > "$d/Security/$m.lean"
   done
 }
@@ -169,6 +169,14 @@ printf 'module\npublic import Spec.Guest\n' > "$TMP/sound_prover_via/Security/Gu
 NAME="soundness imports the honest prover transitively" \
   EXPECT="soundness statement \`Security.GuestSoundness\` imports \`Spec.Prover.Run\` (via Security.GuestSoundness -> Spec.Guest)" \
   expect_reject statement-scan.py "$TMP/sound_prover_via"
+
+make_tree "$TMP/sound_aggregate"
+mkdir -p "$TMP/sound_aggregate/Spec/Aggregate"
+printf 'module\npublic import Spec.LeanSphincs\n' > "$TMP/sound_aggregate/Spec/Aggregate/Prover.lean"
+printf 'module\npublic import Spec.Aggregate.Prover\n' > "$TMP/sound_aggregate/Security/AggregateSoundness.lean"
+NAME="soundness imports the aggregation's prover" \
+  EXPECT="Security/AggregateSoundness.lean:2: soundness statement \`Security.AggregateSoundness\` imports \`Spec.Aggregate.Prover\`" \
+  expect_reject statement-scan.py "$TMP/sound_aggregate"
 
 make_tree "$TMP/sound_missing"
 rm "$TMP/sound_missing/Security/CostMachine.lean"

@@ -410,11 +410,11 @@ pub fn leanpcsStatement(claims: []const []const u8) (Error || std.mem.Allocator.
 pub const Aggregate = struct {
     handle: *c.lpq_aggregate,
 
-    /// Verifies the raw signatures and leanPCS opening proofs, then proves the union of their claims and
-    /// statements and the children's. At least one input is required. Children are neither consumed
-    /// nor retained. `leanpcs_opening_proofs` holds the claims of at most one statement, in order,
-    /// each with its opening proof, or `&.{}` for none: the result proves their `leanpcsStatement`. It
-    /// is encoded in memory of `std.heap.c_allocator`.
+    /// Verifies the raw signatures and leanPCS opening proofs, then proves the union of their claims
+    /// and statements and the children's. Children are neither consumed nor retained.
+    /// `leanpcs_opening_proofs` holds the claims of at most one statement, in order, each with its
+    /// opening proof, or `&.{}` for none: the result proves their `leanpcsStatement`. It is encoded in
+    /// memory of `std.heap.c_allocator`.
     pub fn create(
         children: []const *const Aggregate,
         xmss: []const XmssSignedMessage,

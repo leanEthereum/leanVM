@@ -187,7 +187,7 @@ public static unsafe class LeanPq
     /// <summary>
     /// Proves the union of the children's claims and statements, the raw signatures' claims and the statement of the
     /// claims in <paramref name="leanpcsOpeningProofs"/>. Raw signatures and opening proofs are verified first; at most
-    /// 32 children are accepted, within the size budget, and the input must not be empty.
+    /// 32 children are accepted, within the size budget.
     /// </summary>
     /// <param name="children">Aggregates to fold in; they stay owned by the caller.</param>
     /// <param name="xmss">leanXMSS signatures, each 2264 bytes.</param>

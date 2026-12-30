@@ -3,7 +3,7 @@
 
   A moded evaluation: in execution order, every load of a value not yet known reads a written
   address, every heap cell a hint reads is written, every back-solved product has a nonzero
-  factor. The core half of the executor's completeness (`GuestExecutionComplete`, hypothesis (a)).
+  factor. The core half of the executor's completeness (`GuestCompleteness`, hypothesis (a)).
 -/
 
 module

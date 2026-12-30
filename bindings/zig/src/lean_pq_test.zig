@@ -255,7 +255,21 @@ test "aggregates recursively and round trips through bytes" {
     try std.testing.expectError(error.NativeFailure, lpq.Aggregate.fromBytes(tampered, &.{ xmss_claim, extra_claim }, &.{sphincs_claim}, &.{}));
     try std.testing.expectError(error.NativeFailure, lpq.Aggregate.fromBytes(encoded[0 .. encoded.len - 1], &.{ xmss_claim, extra_claim }, &.{sphincs_claim}, &.{}));
     try std.testing.expectError(error.NativeFailure, lpq.Aggregate.fromBytes(&.{}, &.{ xmss_claim, extra_claim }, &.{sphincs_claim}, &.{}));
-    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{}));
+}
+
+test "aggregates no input" {
+    const allocator = std.testing.allocator;
+    var empty = try lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{});
+    defer empty.deinit();
+    const xmss_claims = try empty.xmssClaims(allocator);
+    defer allocator.free(xmss_claims);
+    const sphincs_claims = try empty.sphincsClaims(allocator);
+    defer allocator.free(sphincs_claims);
+    try std.testing.expectEqual(0, xmss_claims.len + sphincs_claims.len);
+    const encoded = try empty.toBytes(allocator);
+    defer allocator.free(encoded);
+    var received = try lpq.Aggregate.fromBytes(encoded, &.{}, &.{}, &.{});
+    received.deinit();
 }
 
 test "exports the protocol version" {

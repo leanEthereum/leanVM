@@ -287,12 +287,20 @@ suite "lean_pq":
       LeanPqAggregate.fromBytes(
         encoded.toOpenArray(0, encoded.len - 2), expectedXmss, expectedSphincs).isErr()
       LeanPqAggregate.fromBytes([0'u8]).isErr()
-      LeanPqAggregate.init().isErr()
 
     restored.close()
     check:
       restored.toBytes().isErr()
       LeanPqAggregate.init([root, restored]).error() == "aggregate is closed"
+
+  test "aggregates no input":
+    let
+      empty = LeanPqAggregate.init().expect("empty")
+      encoded = empty.toBytes().expect("bytes")
+    check:
+      empty.xmssClaims().expect("claims").len == 0
+      empty.sphincsClaims().expect("claims").len == 0
+      LeanPqAggregate.fromBytes(encoded).isOk()
 
   test "refuses too many children":
     let

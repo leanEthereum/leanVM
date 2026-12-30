@@ -129,9 +129,9 @@ name = "guest-run"
 root = "GuestRun"
 srcDir = "cli"
 
-# leanVM's aggregation API against the Rust's (cli/AggregateDiff.lean): `Spec/Aggregate.lean`'s
-# `aggregate` on a Rust call's inputs gives its claims and proof, byte for byte, and `verify` accepts
-# them; not a default target.
+# leanVM's aggregation API against the Rust's (cli/AggregateDiff.lean):
+# `Spec/Aggregate/Prover.lean`'s `aggregate` on a Rust call's inputs gives its claims and proof,
+# byte for byte, and `Spec/Aggregate/Verifier.lean`'s `verify` accepts them; not a default target.
 [[lean_exe]]
 name = "aggregate-diff"
 root = "AggregateDiff"

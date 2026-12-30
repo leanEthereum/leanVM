@@ -314,8 +314,14 @@ public class LeanPqTests
     }
 
     [Test]
-    public void RejectsAnEmptyAggregation() =>
-        Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [], []));
+    public void AggregatesNoInput()
+    {
+        using Aggregate empty = LeanPq.Aggregate([], [], []);
+        Assert.That(empty.GetXmssClaims(), Is.Empty);
+        Assert.That(empty.GetSphincsClaims(), Is.Empty);
+        using Aggregate received = Aggregate.FromBytes(empty.ToBytes(), [], []);
+        Assert.That(received.ToBytes(), Is.EqualTo(empty.ToBytes()));
+    }
 
     [Test]
     public void ExportsTheProtocolVersion()

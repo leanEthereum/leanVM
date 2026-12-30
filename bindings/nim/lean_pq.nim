@@ -648,8 +648,7 @@ proc init*(
     leanpcsOpeningProofs: openArray[LeanpcsOpenedClaim] = [],
 ): Result[LeanPqAggregate, string] =
   ## Verifies the raw signatures and leanPCS opening proofs, then proves the union of their claims and
-  ## statements and the children's. At least one input is required. Children are neither consumed
-  ## nor closed.
+  ## statements and the children's. Children are neither consumed nor closed.
   ##
   ## `leanpcsOpeningProofs` holds the claims of at most one statement, in order, each with its
   ## opening proof: the result proves their `leanpcsStatement`.
