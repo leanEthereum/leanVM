@@ -92,7 +92,6 @@ def execHint : RHint → XHint
   | .windowsExp v d skip start width count => .windowsExp v (destOf d) skip start width count
   | .fieldLimbs v base len => .fieldLimbs v base len
   | .inverse v dst => .inverse v dst
-  | .cellAddress ptr cell => .cellAddress ptr cell
 
 /-- **The advice of an assembled program**: `main`'s frame, its hints by pc, the streams. -/
 def advOf (a : Assembled) (streams : List (String × List (List E))) : LeanVM.Prover.Exec.Advice :=

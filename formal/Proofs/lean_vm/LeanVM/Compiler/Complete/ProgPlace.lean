@@ -20,7 +20,7 @@ public import LeanVM.Core.Memory.SizeTotal
   jump tables after it from `tablesBase`.
 * `placed_params`, `placed_rets`, `placed_size`: a placed function has its parameters in the
   argument cells, every `return`'s values in the return cells, and a frame that holds the calling
-  convention's cells (with a registered loop helper's own pointer), from `PlacedOk`.
+  convention's cells (with its own pointer, but in `main`), from `PlacedOk`.
 * `no_main_call`: no path calls `main`.
 -/
 
@@ -166,11 +166,10 @@ theorem placed_rets (hW : W.Compiled) {tf : TracedFn} {pf : Placed} (htf : tf �
 theorem placed_size (hW : W.Compiled) {tf : TracedFn} {pf : Placed} (htf : tf ∈ W.p)
     (hpa : World.PlacedAs W tf pf) :
     2 + tf.core.params.length ≤ pf.fn.frameSize ∧
-      (registered (loopTable W.p) tf.core.id → 2 + tf.core.params.length < pf.fn.frameSize) := by
+      (tf.core.id ≠ 1 → 2 + tf.core.params.length + tf.rets < pf.fn.frameSize) := by
   have := (hW.fn tf htf pf hpa).size
   refine ⟨by split at this <;> omega, fun hr => ?_⟩
-  have hr' : ((loopTable W.p)[tf.core.id]?).any (·.registered) = true := hr
-  simp only [hr', ↓reduceIte] at this
+  simp only [hr, ↓reduceIte] at this
   omega
 
 /-- A function of a compiled program names no call of `main`. -/

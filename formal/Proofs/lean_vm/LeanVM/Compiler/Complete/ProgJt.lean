@@ -78,8 +78,7 @@ theorem cellsB_node {I : Memory.Inst} {f : FnId} {σ : Val} {bufs : List ℕ} {k
 theorem cellsB_phantom {I : Memory.Inst} {f : FnId} {σ : Val} (ht : I.t = .phantom f σ) {tf : TracedFn}
     {pf : Placed} (hf : W.fnOf f = some (tf, pf)) :
     W.cellsB I = frameB (W.fsB (tailKey f)) (tf.core.params.mapIdx (fun k v => (2 + k, σ v)) ++
-      (if ((loopTable W.p)[f]?).any (·.registered) then
-        [(2 + tf.core.params.length, ofK (addressOfIndex I.fp))] else [])) := by
+      [(2 + tf.core.params.length, ofK (addressOfIndex I.fp))]) := by
   unfold World.cellsB
   rw [ht]
   simp only [hf]

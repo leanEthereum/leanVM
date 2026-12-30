@@ -28,7 +28,7 @@ open LeanVM.Compiler.CheckC (Checked Given GivenOk Tabs checkC)
 
 /-- **The completeness checks of a placed function**: its temporaries' cells apart, and the walk, rightly given. -/
 def CplChecked (loops : Loops) (slots : Array KVal) (tables : Tables) (tf : TracedFn) (pf : Placed) : Prop :=
-  tmpsApartB tf pf = true ∧ ∃ G, GivenOk loops slots tables tf pf G ∧ Checked G tf.core pf.fn
+  tmpsApartB tf pf = true ∧ ∃ G, GivenOk loops slots tables tf pf G ∧ Checked G tf.core tf.rets pf.fn
 
 variable {κ₀ : ℕ} {W : World κ₀} {tables : Tables}
 
@@ -72,8 +72,9 @@ variable {loops : Loops} {slots : Array KVal} {tf : TracedFn} {pf : Placed} {t :
 
 /-- **The completeness checks of a function whose places are the table `t`.** -/
 theorem cplChecked_of (hta : tmpsApartB tf pf = true) (hl : pf.locs = t.locs)
-    (h : Checked (givenOf loops slots tables tf.core.id t tb) tf.core pf.fn) : CplChecked loops slots tables tf pf :=
-  ⟨hta, _, ⟨fun v l h => by rw [hl, t.locs_get]; exact h, fun _ h => h, fun h => h, fun _ h => h, fun _ h => h,
+    (h : Checked (givenOf loops slots tables tf.core.id t tb) tf.core tf.rets pf.fn) :
+    CplChecked loops slots tables tf pf :=
+  ⟨hta, _, ⟨fun v l h => by rw [hl, t.locs_get]; exact h, fun _ h => h, fun _ h => h, fun _ h => h,
     fun s k h => by
       simp only [givenOf] at h
       cases hm : Nat.beq tf.core.id 1 with
@@ -82,7 +83,8 @@ theorem cplChecked_of (hta : tmpsApartB tf pf = true) (hl : pf.locs = t.locs)
 
 /-- The same, by one evaluation. -/
 theorem cplChecked_of_check (hta : tmpsApartB tf pf = true) (hl : pf.locs = t.locs)
-    (h : checkC (givenOf loops slots tables tf.core.id t tb) tf.core pf.fn = true) : CplChecked loops slots tables tf pf :=
+    (h : checkC (givenOf loops slots tables tf.core.id t tb) tf.core tf.rets pf.fn = true) :
+    CplChecked loops slots tables tf pf :=
   cplChecked_of hta hl (CheckC.checked_of_check h)
 
 end

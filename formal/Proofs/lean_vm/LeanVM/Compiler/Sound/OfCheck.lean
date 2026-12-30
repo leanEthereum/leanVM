@@ -49,12 +49,71 @@ theorem PlacedSound.of_soundFn {loops : Loops} {sigs : FMap (ℕ × ℕ)} {share
   fun Γ fp C U N kj kretP khalt kret env hfill hself hsem hobl hret =>
     h.placed Γ fp C U slots N kj kretP khalt kret env hfill hsh hself hsem hobl hret
 
+/-! ## The returned values' count
+
+A caller stores its callee's frame pointer past the return cells it reads back, and the callee reads it past its own
+return cells (`TracedFn.rets`): every `return` of a function has that many values. -/
+
+/-- Every `return` of a statement has `n` values, by the recursor. -/
+noncomputable def retsLenR (n : ℕ) (s : Stmt) : Bool :=
+  Stmt.rec (motive_1 := fun _ => Bool) (motive_2 := fun _ => Bool) (motive_3 := fun _ => Bool)
+    (fun _ => true) (fun _ _ _ rz rn => rz && rn) (fun _ _ ra => ra) (fun _ _ _ => true) (fun _ _ _ => true)
+    (fun _ _ _ _ => true) (fun vs => Nat.beq vs.length n) true (fun _ _ r rs => r && rs) true
+    (fun _ _ rb rbs => rb && rbs) s
+
+/-- Every `return` of a block has `n` values, by the recursor. -/
+noncomputable def retsLenLR (n : ℕ) (ss : List Stmt) : Bool :=
+  Stmt.rec_1 (motive_1 := fun _ => Bool) (motive_2 := fun _ => Bool) (motive_3 := fun _ => Bool)
+    (fun _ => true) (fun _ _ _ rz rn => rz && rn) (fun _ _ ra => ra) (fun _ _ _ => true) (fun _ _ _ => true)
+    (fun _ _ _ _ => true) (fun vs => Nat.beq vs.length n) true (fun _ _ r rs => r && rs) true
+    (fun _ _ rb rbs => rb && rbs) ss
+
+/-- Every `return` of arms has `n` values, by the recursor. -/
+noncomputable def retsLenAR (n : ℕ) (bs : List (List Stmt)) : Bool :=
+  Stmt.rec_2 (motive_1 := fun _ => Bool) (motive_2 := fun _ => Bool) (motive_3 := fun _ => Bool)
+    (fun _ => true) (fun _ _ _ rz rn => rz && rn) (fun _ _ ra => ra) (fun _ _ _ => true) (fun _ _ _ => true)
+    (fun _ _ _ _ => true) (fun vs => Nat.beq vs.length n) true (fun _ _ r rs => r && rs) true
+    (fun _ _ rb rbs => rb && rbs) bs
+
+mutual
+theorem retsLenR_ok (n : ℕ) : ∀ s : Stmt, retsLenR n s = true → ∀ vs ∈ retS s, vs.length = n
+  | .ret vs, h, vs', hv => by
+    simp only [retS, List.mem_singleton] at hv
+    subst hv
+    exact Nat.eq_of_beq_eq_true h
+  | .ite _ z nz, h, vs, hv => by
+    have h' : (retsLenLR n z && retsLenLR n nz) = true := h
+    rw [Bool.and_eq_true] at h'
+    simp only [retS, List.mem_append] at hv
+    exact hv.elim (retsLenLR_ok n z h'.1 vs) (retsLenLR_ok n nz h'.2 vs)
+  | .match_ _ arms, h, vs, hv => retsLenAR_ok n arms h vs (by simpa only [retS] using hv)
+  | .atom _, _, _, hv | .call _ _ _, _, _, hv | .callIf _ _ _, _, _, hv | .dispatch _ _ _ _, _, _, hv => by
+    simp [retS] at hv
+
+theorem retsLenLR_ok (n : ℕ) : ∀ ss : List Stmt, retsLenLR n ss = true → ∀ vs ∈ retL ss, vs.length = n
+  | [], _, _, hv => by simp [retL] at hv
+  | s :: ss, h, vs, hv => by
+    have h' : (retsLenR n s && retsLenLR n ss) = true := h
+    rw [Bool.and_eq_true] at h'
+    simp only [retL, List.mem_append] at hv
+    exact hv.elim (retsLenR_ok n s h'.1 vs) (retsLenLR_ok n ss h'.2 vs)
+
+theorem retsLenAR_ok (n : ℕ) : ∀ bs : List (List Stmt), retsLenAR n bs = true → ∀ vs ∈ retA bs, vs.length = n
+  | [], _, _, hv => by simp [retA] at hv
+  | b :: bs, h, vs, hv => by
+    have h' : (retsLenLR n b && retsLenAR n bs) = true := h
+    rw [Bool.and_eq_true] at h'
+    simp only [retA, List.mem_append] at hv
+    exact hv.elim (retsLenLR_ok n b h'.1 vs) (retsLenAR_ok n bs h'.2 vs)
+end
+
 /-- **What is read of a function's head and frame size**: `CheckS.checkHead`, the frame holding the calling convention's
-cells (`PlacedOk.size`), and no call of `main`. -/
+cells (`PlacedOk.size`), no call of `main`, and as many values at every `return` as return cells. -/
 noncomputable def headOk (tf : TracedFn) (pf : Placed) : Bool :=
   CheckS.checkHead tf pf &&
     (Nat.ble (2 + tf.core.params.length + tf.rets + bif Nat.beq tf.core.id 1 then 0 else 1)
-      pf.fn.frameSize && Memory.calleeOkLR (fun g => !Nat.beq g 1) tf.core.body)
+      pf.fn.frameSize && (Memory.calleeOkLR (fun g => !Nat.beq g 1) tf.core.body &&
+        retsLenLR tf.rets tf.core.body))
 
 /-- `headOk` of each function of two lists of one length. -/
 noncomputable def headsAll : List TracedFn → List Placed → Bool
@@ -95,8 +154,8 @@ theorem PlacedOk.of_head {loops : Loops} {sigs : FMap (ℕ × ℕ)} {slots : Arr
       pf.locs[vs[k]]? = some (.cell (2 + tf.core.params.length + k))) : PlacedOk loops sigs slots tf pf := by
   simp only [headOk, Memory.calleeOkLR_eq, Bool.and_eq_true, Nat.ble_eq, List.all_eq_true, Bool.not_eq_true',
     CheckS.checkHead, Nat.beq_eq, Nat.blt_eq] at hh
-  obtain ⟨⟨-, hlt, hret⟩, hsz, hcal⟩ := hh
-  refine ⟨hlt, ?_, hs, hp, hr, ?_, fun g hg he => ?_⟩
+  obtain ⟨⟨-, hlt, hret⟩, hsz, hcal, hrl⟩ := hh
+  refine ⟨hlt, ?_, hs, hp, hr, retsLenLR_ok _ _ hrl, ?_, fun g hg he => ?_⟩
   · split at hret
     · next vs hv => exact ⟨vs, hv⟩
     · cases hret

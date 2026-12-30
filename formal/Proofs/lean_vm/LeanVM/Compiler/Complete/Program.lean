@@ -34,8 +34,7 @@ its block, its `HeapBuf`s those of its paths, its `frameAddr`s at the back end's
 * an instance of `f` that runs holds in its frame the words of a frame family as
   `FSOk` asks one at its frame, callee frames and header (`World.famB`, chosen once
   for every memory), and `main`'s frame the jump tables' words past its own cells
-  (`World.cellsB`); a phantom holds what its caller writes: its arguments and a registered loop
-  helper's own pointer;
+  (`World.cellsB`); a phantom holds what its caller writes: its arguments and its own pointer;
 * the header of a callee is the frame family's (`World.hdrB`).
 
 **The budget** (`World.progCost`): each instance that runs costs its function's placed path
@@ -83,7 +82,7 @@ def fnOf (f : FnId) : Option (TracedFn × Placed) :=
   | _, _ => none
 
 /-- The words an untaken call of `tf` reserves (`emitCall`'s `allocLoopFrames` tail): its header,
-its arguments and a loop helper's own pointer. -/
+its arguments and its own pointer. -/
 def tailB (tf : TracedFn) : ℕ := 2 + tf.core.params.length + 1
 
 /-- **The back end's frame size** of `f`: a function's frame in the layout; at the tail key of a
@@ -201,8 +200,8 @@ def tableB : List (ℕ × E) :=
   W.slots.vals.toList.zipIdx.map fun q => (W.layout.tablesBase + q.2, W.slotWordB q.1)
 
 /-- **The cells of each frame of the honest memory**: an instance that runs, its frame family's
-words over its placed frame (`main`: then the jump tables); a phantom, its arguments and a
-registered loop helper's own pointer. -/
+words over its placed frame (`main`: then the jump tables); a phantom, its arguments and its own
+pointer. -/
 noncomputable def cellsB (I : Inst) : List (ℕ × E) :=
   match I.t with
   | .node f σ _ _ =>
@@ -216,8 +215,7 @@ noncomputable def cellsB (I : Inst) : List (ℕ × E) :=
       match W.fnOf f with
       | some (tf, _) =>
           frameB (W.fsB (tailKey f)) (tf.core.params.mapIdx (fun k v => (2 + k, σ v)) ++
-            (if ((loopTable W.p)[f]?).any (·.registered) then
-              [(2 + tf.core.params.length, ofK (addressOfIndex I.fp))] else []))
+            [(2 + tf.core.params.length, ofK (addressOfIndex I.fp))])
       | none => []
 
 /-! ## The budget -/
