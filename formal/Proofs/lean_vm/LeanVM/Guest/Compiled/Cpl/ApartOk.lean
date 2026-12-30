@@ -527,7 +527,7 @@ theorem takeR_eq {α : Type} : ∀ (l : List α) (n : ℕ), takeR l n = l.take n
   | x :: l, n + 1 => congrArg (x :: ·) (takeR_eq l n)
 
 /-- The placed statements from number `a` on, the cells `M` met before them, meet the others of `T`. -/
-def OpsFrom (T P : ℕ) (b : List PStmt) (a M : ℕ) : Prop := ∀ pos, Acc T P (blockOps (b.drop a) pos) M T
+def OpsFrom (T : ℕ) (b : List PStmt) (a M : ℕ) : Prop := ∀ pos, Acc T (blockOps (b.drop a) pos) M T
 
 /-- The core statements from number `a` on. -/
 def CoreFrom (T I : ℕ) (t : PlaceTable) (r : ℕ) (b : List Stmt) (a M : ℕ) : Prop :=
@@ -544,19 +544,18 @@ theorem low_of {ps : List V} {r nr : ℕ} (h : headOk T t ps r nr = true) :
     rwa [Nat.testBit_and, Nat.testBit_two_pow_sub_one, decide_eq_true hk, Bool.and_true, Nat.zero_testBit] at this
   exact ⟨this 0 (by decide), this 1 (by decide)⟩
 
-theorem ops_all (h0 : T.testBit 0 = false ∧ T.testBit 1 = false) {P : ℕ} {b : List PStmt}
-    (h : goes (opsW T P b) 0 T = true) :
-    OpsFrom T P b 0 0 := fun pos => (opsW_ok h0.1 h0.2 b pos).goes h
+theorem ops_all (h0 : T.testBit 0 = false ∧ T.testBit 1 = false) {b : List PStmt} (h : goes (opsW T b) 0 T = true) :
+    OpsFrom T b 0 0 := fun pos => (opsW_ok h0.1 h0.2 b pos).goes h
 
-theorem ops_last (h0 : T.testBit 0 = false ∧ T.testBit 1 = false) {P : ℕ} {b : List PStmt} {a M : ℕ}
-    (h : goes (opsW T P (dropR b a)) M T = true) : OpsFrom T P b a M := fun pos => by
+theorem ops_last (h0 : T.testBit 0 = false ∧ T.testBit 1 = false) {b : List PStmt} {a M : ℕ}
+    (h : goes (opsW T (dropR b a)) M T = true) : OpsFrom T b a M := fun pos => by
   rw [dropR_eq] at h
   exact (opsW_ok h0.1 h0.2 _ pos).goes h
 
 /-- `n` statements from number `a`, then the others. -/
-theorem ops_cut (h0 : T.testBit 0 = false ∧ T.testBit 1 = false) {P : ℕ} {b : List PStmt} {a n M M' : ℕ}
-    (h : goes (opsW T P (takeR (dropR b a) n)) M M' = true) (h' : OpsFrom T P b (a + n) M') :
-      OpsFrom T P b a M := fun pos => by
+theorem ops_cut (h0 : T.testBit 0 = false ∧ T.testBit 1 = false) {b : List PStmt} {a n M M' : ℕ}
+    (h : goes (opsW T (takeR (dropR b a) n)) M M' = true) (h' : OpsFrom T b (a + n) M') :
+      OpsFrom T b a M := fun pos => by
   rw [dropR_eq, takeR_eq] at h
   rw [← List.take_append_drop n (b.drop a), blockOps_append, List.drop_drop]
   exact ((opsW_ok h0.1 h0.2 _ pos).goes h).append (h' _)
@@ -640,25 +639,6 @@ theorem distinct_of : ∀ (l : List V) (m : NMap Unit), (l.map (cd t)).Nodup →
         exact this
       · exact distinct_of l m hn.2 hrest
 
-theorem fpPtrs_mem (q : ℕ) : ∀ (ops : List LOp) (m : NMap Unit),
-    (ops.foldl (fun m o => match o with | .deref p _ _ .fp => m.insert p () | _ => m) m).contains q = true →
-      m.contains q = true ∨ ∃ a b, LOp.deref q a b .fp ∈ ops
-  | [], _, h => Or.inl h
-  | o :: ops, m, h => by
-      rw [List.foldl_cons] at h
-      rcases fpPtrs_mem q ops _ h with h | ⟨a, b, h⟩
-      · by_cases ho : ∃ p a b, o = .deref p a b .fp
-        · obtain ⟨p, a, b, rfl⟩ := ho
-          change (m.insert p ()).contains q = true at h
-          rw [NMap.contains, NMap.get?_insert] at h
-          by_cases e : q = p
-          · subst e; exact Or.inr ⟨a, b, List.mem_cons_self⟩
-          · rw [ite_eq_right e] at h; exact Or.inl h
-        · split at h
-          · next => exact absurd ⟨_, _, _, rfl⟩ ho
-          · exact Or.inl h
-      · exact Or.inr ⟨a, b, List.mem_cons_of_mem _ h⟩
-
 /-- **What the check gives**: the temporaries apart; the parameters in the cells from `2` on, the words of each `ret` in
 those after them, and two values of frame runs in one cell one value. -/
 structure Facts (tf : TracedFn) (pf : Placed) : Prop where
@@ -668,11 +648,11 @@ structure Facts (tf : TracedFn) (pf : Placed) : Prop where
   runsFun : ∀ v ∈ runVals (blockAtoms tf.core.body), ∀ v' ∈ runVals (blockAtoms tf.core.body),
     ∀ c, cellP pf.locs v = some c → cellP pf.locs v' = some c → v = v'
 
-variable {P : ℕ} {tf : TracedFn} {pf : Placed}
+variable {tf : TracedFn} {pf : Placed}
 
 /-- **Temporaries apart, and the calling convention's cells**, from the head's checks and the two walks. -/
 theorem apart_of (hl : pf.locs = t.locs) (hh : headOk T t tf.core.params (retAt tf.core.params) tf.rets = true)
-    (ho : OpsFrom T P pf.fn.body 0 0) (hc : CoreFrom T I t (retAt tf.core.params) tf.core.body 0 0) :
+    (ho : OpsFrom T pf.fn.body 0 0) (hc : CoreFrom T I t (retAt tf.core.params) tf.core.body 0 0) :
     Facts tf pf := by
   have h0 := low_of hh
   unfold headOk at hh
@@ -752,24 +732,17 @@ theorem apart_of (hl : pf.locs = t.locs) (hh : headOk T t tf.core.params (retAt 
     cases hs : (tmpCellSet t.locs (Stmt.tmpsList tf.core.body)).contains c with
     | false => rfl
     | true =>
-      obtain ⟨p, rfl, hp, hP⟩ := (ho.ok o hm).tmp c hcm (hT c hs)
-      have hf : (fpPtrs (blockOps pf.fn.body 0)).contains p = false := by
-        rw [← Bool.not_eq_true]
-        intro h
-        rcases fpPtrs_mem p _ _ h with h | ⟨a, b, h⟩
-        · cases h
-        · rw [(ho.ok _ h).fp p a b rfl] at hP
-          cases hP
-      simp [hnT p hp, hf]
+      obtain ⟨p, rfl, hp⟩ := ho.ok o hm c hcm (hT c hs)
+      simp [hnT p hp]
 
 /-- `apart_of` for a placed function given as data. -/
 theorem facts_of {b : List PStmt} {id n : ℕ} (hh : headOk T t tf.core.params (retAt tf.core.params) tf.rets = true)
-    (ho : OpsFrom T P b 0 0) (hc : CoreFrom T I t (retAt tf.core.params) tf.core.body 0 0) :
+    (ho : OpsFrom T b 0 0) (hc : CoreFrom T I t (retAt tf.core.params) tf.core.body 0 0) :
       Facts tf ⟨⟨id, b, n⟩, t.locs⟩ :=
   apart_of rfl hh ho hc
 
 /-- **What `apartB` says.** -/
-theorem apartB_ok {b : List PStmt} {id n : ℕ} (h : apartB T P I t tf b = true) : Facts tf ⟨⟨id, b, n⟩, t.locs⟩ := by
+theorem apartB_ok {b : List PStmt} {id n : ℕ} (h : apartB T I t tf b = true) : Facts tf ⟨⟨id, b, n⟩, t.locs⟩ := by
   unfold apartB at h
   rw [band_iff, band_iff] at h
   have h0 := low_of h.1
