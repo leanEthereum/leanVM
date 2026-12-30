@@ -84,7 +84,6 @@ def factEq : Fact → Fact → Bool
   | .xor a b, .xor a' b' => Nat.beq a a' && Nat.beq b b'
   | .mul a b, .mul a' b' => Nat.beq a a' && Nat.beq b b'
   | .self, .self => true
-  | .atSelf, .atSelf => true
   | .frame, .frame => true
   | _, _ => false
 

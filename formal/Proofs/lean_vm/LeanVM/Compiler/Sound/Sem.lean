@@ -131,23 +131,23 @@ def PStmt.Sem : PStmt → ℕ → Prop → (E → E → Prop) → Prop → (E �
       Holds Γ.L (Γ.pc0 + pos + 1) fp (Γ.R (.slot x (firsts.headD 0) entry)) ∧
       JumpAt Γ fp one entry sfp True (PStmt.StagesJump stages (pos + 3) next kret khalt)
   | .call _ c, pos, next, _, kret, _ =>
-      SegHolds Γ fp (callPre c) pos ∧
+      SegHolds Γ fp (callPre pos c) pos ∧
       JumpAt Γ fp c.oc c.entry c.nfp
-        (SegHolds Γ fp (callRets c.nfp c.args.length c.rets) (pos + (callPre c).length + 1) ∧ next)
+        (SegHolds Γ fp (callRets c.nfp c.args.length c.rets) (pos + (callPre pos c).length + 1) ∧ next)
         (if c.tail then CallSem Γ c.callee (retRegs Γ.L fp) kret
          else CallSem Γ c.callee
-          (some ⟨addressOfIndex (Γ.pc0 + (pos + (callPre c).length + 1)), fp⟩)
-          (SegHolds Γ fp (callRets c.nfp c.args.length c.rets) (pos + (callPre c).length + 1) ∧
+          (some ⟨addressOfIndex (Γ.pc0 + (pos + (callPre pos c).length + 1)), fp⟩)
+          (SegHolds Γ fp (callRets c.nfp c.args.length c.rets) (pos + (callPre pos c).length + 1) ∧
             next))
   | .loopNext _ callee nfp entry oc one args consts, pos, next, _, kret, _ =>
       SegHolds Γ fp (loopPre callee nfp entry one args consts) pos ∧
       JumpAt Γ fp oc entry nfp next (CallSem Γ callee (retRegs Γ.L fp) kret)
-  | .dispatch _ callees nfp joinCell x entry one first args rets, pos, next, _, _, _ =>
-      SegHolds Γ fp (dispatchPre pos nfp joinCell x entry first args) pos ∧
+  | .dispatch _ callees nfp joinCell x entry one sfp first args rets, pos, next, _, _, _ =>
+      SegHolds Γ fp (dispatchPre pos nfp joinCell x entry sfp first args rets) pos ∧
       JumpAt Γ fp one entry nfp True
         (fun d f => ∀ callee ∈ callees, CallSem Γ callee
-          (some ⟨addressOfIndex (Γ.pc0 + (pos + args.length + 5)), fp⟩)
-          (SegHolds Γ fp (callRets nfp args.length rets) (pos + args.length + 5) ∧ next) d f)
+          (some ⟨addressOfIndex (Γ.pc0 + (pos + args.length + 6)), fp⟩)
+          (SegHolds Γ fp (callRets nfp args.length rets) (pos + args.length + 6) ∧ next) d f)
   | .ret _ one, _, _, _, kret, _ =>
       ∃ c, Γ.L.read (fp * addressOfIndex one) = some c ∧ (c ≠ 0 → kret)
   | .halt _ one dest, pos, _, _, _, khalt =>
