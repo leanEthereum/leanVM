@@ -13,7 +13,8 @@ public import LeanVM.Compiler.Complete.Tmps
 # What the walk of a placed block says
 
 `Runs w R`: a walk `w` that does not refuse hands on an `M'` with `R M M'`. `opsW_ok`: that of a placed block meets each
-temporary's cell its instructions name once, and by a load into it at offset `0` through a cell of `P` (`Acc`).
+temporary's cell its instructions name once, and by a load into it at offset `0` through a cell that is no temporary's
+(`Acc`).
 -/
 
 namespace LeanVM.Compiler.Apart

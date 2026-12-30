@@ -124,11 +124,11 @@ theorem has_addH (st : MSt) (o k c : ℕ) : (st.addH o k).has c = st.has c := rf
 
 theorem stores_fold (cx : MCx) (nfp : Cell) : ∀ (as : List Cell) (k0 : ℕ) (st : MSt),
     st.has nfp = true → (∀ a ∈ as, st.has a = true) →
-    ((as.zipIdx k0).map fun (a, k) => LOp.deref nfp (argBase + k) a .cell).foldlM (opIn cx none) st =
+    ((as.zipIdx k0).map fun (a, k) => LOp.deref nfp (argBase + k) a).foldlM (opIn cx none) st =
       some ((List.range' k0 as.length).foldl (fun st k => st.addH nfp (2 + k)) st)
   | [], _, st, _, _ => rfl
   | a :: as, k0, st, hn, ha => by
-      have hst : opIn cx none st (LOp.deref nfp (argBase + k0) a .cell) = some (st.addH nfp (2 + k0)) := by
+      have hst : opIn cx none st (LOp.deref nfp (argBase + k0) a) = some (st.addH nfp (2 + k0)) := by
         simp [opIn, hn, ha a List.mem_cons_self, argBase]
       simp only [List.zipIdx_cons, List.map_cons, List.foldlM_cons, hst, Option.bind_eq_bind,
         Option.bind_some, List.length_cons, List.range'_succ, List.foldl_cons]
@@ -140,31 +140,33 @@ theorem foldl_addH_S (o : ℕ) (f : ℕ → ℕ) : ∀ (l : List ℕ) (st : MSt)
   | [], _ => rfl
   | k :: l, st => by rw [List.foldl_cons, foldl_addH_S o f l]; rfl
 
-/-- A call's stores after its entry's `SET`. -/
+/-- A call's stores after its two `SET`s: the arguments, the callee's own frame pointer, the caller's
+frame pointer and the return address. -/
 def callTail (c : CallSite) : List LOp :=
-  (c.args.zipIdx.map fun (a, k) => LOp.deref c.nfp (argBase + k) a .cell) ++
-    ((if c.loop.isSome then [LOp.deref c.nfp (argBase + c.args.length) c.nfp .cell] else []) ++
-      [LOp.deref c.nfp 1 0 .fp, LOp.deref c.nfp 0 0 .pc])
+  (c.args.zipIdx.map fun (a, k) => LOp.deref c.nfp (argBase + k) a) ++
+    [LOp.deref c.nfp (argBase + c.args.length + c.rets.length) c.nfp, LOp.deref c.nfp 1 c.sfp,
+      LOp.deref c.nfp 0 c.back]
 
-theorem callPre_eq {c : CallSite} (h : c.tail = false) :
-    callPre c = LOp.set c.entry (.entry c.callee) :: callTail c := by
+theorem callPre_eq {c : CallSite} (pos : ℕ) (h : c.tail = false) :
+    callPre pos c = LOp.set c.entry (.entry c.callee) ::
+      LOp.set c.back (.local (pos + c.args.length + 6)) :: callTail c := by
   simp [callPre, callTail, h]
 
 /-- The state after a call's stores, from the state at its frame's reservation. -/
 def storesSt (c : CallSite) (st4 : MSt) : MSt :=
-  ((if c.loop.isSome then st4.addH c.nfp (2 + c.args.length) else st4).addH c.nfp 1).addH c.nfp 0
+  ((st4.addH c.nfp (2 + c.args.length + c.rets.length)).addH c.nfp 1).addH c.nfp 0
 
 theorem callTail_fold (cx : MCx) (c : CallSite) {st0 st4 : MSt} (hn : st0.has c.nfp = true)
-    (h4 : storeArgs st0 c.nfp c.args = some st4) :
+    (h4 : storeArgs st0 c.nfp c.args = some st4) (hsf : st4.has c.sfp = true) (hbk : st4.has c.back = true) :
     (callTail c).foldlM (opIn cx none) st0 = some (storesSt c st4) := by
   unfold storeArgs at h4
   obtain ⟨ha, rfl⟩ := need_some h4
-  have hn' : ((List.range c.args.length).foldl (fun st k => st.addH c.nfp (2 + k)) st0).has c.nfp = true := by
-    unfold MSt.has; rw [foldl_addH_S c.nfp (2 + ·)]; exact hn
+  have hS : ∀ x, ((List.range c.args.length).foldl (fun st k => st.addH c.nfp (2 + k)) st0).has x = st0.has x :=
+    fun x => by unfold MSt.has; rw [foldl_addH_S c.nfp (2 + ·)]
   unfold callTail storesSt
   rw [List.foldlM_append, stores_fold cx c.nfp c.args 0 st0 hn (fun a h => List.all_eq_true.mp ha a h),
     ← List.range_eq_range']
-  cases hl : c.loop.isSome <;> simp [opIn, hn', has_addH, argBase]
+  simp [opIn, hS, hn, has_addH, argBase, (hS _).symm.trans hsf, (hS _).symm.trans hbk]
 
 theorem hintsAt_append {C : LeanVM.Prover.Exec.Ctx} {M : ℕ → E} {U fp : ℕ} :
     ∀ (l1 l2 : List XHint) (a a1 a2 : Track), HintsAt C M U fp a l1 a1 → HintsAt C M U fp a1 l2 a2 →
@@ -214,17 +216,17 @@ theorem Ok.op_run_m (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.bo
   obtain ⟨op, hop, hof, hsm⟩ := hX.op ho
   have hspec := hX.opOf ho hop
   have hU := hX.U28
-  have hderefU : ∀ o1 o2 o3 m, op = .deref o1 o2 o3 m →
+  have hderefU : ∀ o1 o2 o3, op = .deref o1 o2 o3 →
       ∃ b < X.U, (X.M (X.fp + o1)).limb 0 * g ^ o2 = g ^ b := by
-    intro o1 o2 o3 m e
+    intro o1 o2 o3 e
     subst e
     obtain ⟨ho1, -, -⟩ := hsm
     cases hof with
     | deref =>
-        obtain ⟨e1, e2, -, -⟩ := hspec
+        obtain ⟨e1, e2, -⟩ := hspec
         exact hX.deref_addr hh e1 e2 ho1
     | slot =>
-        obtain ⟨e1, e2, -, -⟩ := hspec
+        obtain ⟨e1, e2, -⟩ := hspec
         exact hX.deref_addr hh e1 e2 ho1
   have hset : ∀ c k c0 c1 c2, op = .set c k → o = .set c (.const c0 c1 c2) →
       X.M (X.fp + c) = Core.word c0 c1 c2 := by
@@ -234,21 +236,21 @@ theorem Ok.op_run_m (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.bo
     have hh' : X.L.read (addressOfIndex X.fp * addressOfIndex c) =
         some (Core.word c0 c1 c2) := hh
     exact (hX.readF hc hh').2
-  have hderef : ∀ o1 o2 o3 m, op = .deref o1 o2 o3 m →
+  have hderef : ∀ o1 o2 o3, op = .deref o1 o2 o3 →
       ∃ b < maxCells, (X.M (X.fp + o1)).limb 0 * g ^ o2 = g ^ b := by
-    intro o1 o2 o3 m e
-    obtain ⟨b, hb, hbe⟩ := hderefU o1 o2 o3 m e
+    intro o1 o2 o3 e
+    obtain ⟨b, hb, hbe⟩ := hderefU o1 o2 o3 e
     exact ⟨b, lt_of_lt_of_le hb hU, hbe⟩
-  have hload' : ∀ o1 o2 o3, o = .deref o1 o2 o3 .cell → loadOk X.cx none o1 o2 o3 = true →
+  have hload' : ∀ o1 o2 o3, o = .deref o1 o2 o3 → loadOk X.cx none o1 o2 o3 = true →
       ∀ b, (X.M (X.fp + o1)).limb 0 * g ^ o2 = g ^ b → b < maxCells →
         a1.W b ∨ a1.W (X.fp + o3) := by
     intro o1 o2 o3 _ hl; simp [loadOk] at hl
-  have hslot : ∀ x first dst o2, o = .slot x first dst → op = .deref x o2 dst .cell →
+  have hslot : ∀ x first dst o2, o = .slot x first dst → op = .deref x o2 dst →
       ∀ b, (X.M (X.fp + x)).limb 0 * g ^ o2 = g ^ b → b < maxCells → a1.W b := by
     intro x first dst o2 e1 e2 b hb hbl
     subst e1 e2
     obtain ⟨j, hjx, hjl, hjt⟩ := hsel x first dst rfl
-    obtain ⟨-, e2', -, -⟩ := hspec
+    obtain ⟨-, e2', -⟩ := hspec
     have ht := hX.tablesU _ hjl
     have hge : g ^ b = g ^ (X.W.layout.tablesBase + (first + j)) := by
       rw [← hb, hjx, e2']
@@ -343,17 +345,13 @@ theorem Ok.seg_run_m (hX : X.Ok) : ∀ (o : LOp) (os : List LOp) (pos : ℕ) {a 
 /-! ## A call's instructions before its jump -/
 
 theorem fireH_spec {cx : MCx} {st st' : MSt} {hs : List LHint} (h : fireH cx st hs = some st') :
-    hs.all opHint = true ∧ fire cx st hs = some st' ∧ st'.hq = [] ∧ hs.all (caOn none) = true := by
+    hs.all opHint = true ∧ fire cx st hs = some st' ∧ st'.hq = [] := by
   unfold fireH at h
   by_cases h1 : hs.all opHint = true
   · simp only [h1, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
-    by_cases h2 : hs.all (caOn none) = true
-    · simp only [h2, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
-      cases hf : fire cx st hs with
-      | none => rw [hf] at h; cases h
-      | some s =>
-          rw [hf] at h; obtain ⟨hq, rfl⟩ := need_some h; exact ⟨h1, rfl, List.isEmpty_iff.mp hq, h2⟩
-    · simp [h2] at h
+    cases hf : fire cx st hs with
+    | none => rw [hf] at h; cases h
+    | some s => rw [hf] at h; obtain ⟨hq, rfl⟩ := need_some h; exact ⟨h1, rfl, List.isEmpty_iff.mp hq⟩
   · simp [h1] at h
 
 theorem callStoreHints_eq {hs moved : List LHint} {c : CallSite} (h : callStoreHints hs c = some moved) :
@@ -380,78 +378,90 @@ theorem foldlM_sameQ {cx : MCx} {cur : Option Atom} : ∀ (ops : List LOp) {st s
       obtain ⟨s1, h1, h2⟩ := h
       exact (opIn_sameQ h1).trans (foldlM_sameQ os h2)
 
-/-- **A call's instructions before its jump, tracked**: its entry's `SET`, its first store's hints
-(the `HeapBuf` hints moved there, then its callee frame's reservation `sz` words at the bump
-pointer), its stores through the frame pointer. -/
+/-- **A call's instructions before its jump, tracked**: its entry's and its return address's
+`SET`s, its first store's hints (the `HeapBuf` hints moved there, then its callee frame's reservation
+`sz` words at the bump pointer), its stores through the frame pointer. -/
 theorem Ok.call_pre (hX : X.Ok) {pos : ℕ} {c : CallSite} {a a1 : Track} {en : List Ev} {nb nxt sz : ℕ}
     {st2 st3 st4 : MSt} {moved : List LHint}
-    (hat : CodeAt (blockOps X.pf.fn.body 0) pos (callPre c)) (htl : c.tail = false)
-    (hnh : ∀ i < (callTail c).length - 1, (hintsAt X.cx (pos + 2 + i)).isEmpty = true)
-    (hseg : SegHolds X.Γ (addressOfIndex X.fp) (callPre c) pos)
+    (hat : CodeAt (blockOps X.pf.fn.body 0) pos (callPre pos c)) (htl : c.tail = false)
+    (hnh1 : (hintsAt X.cx (pos + 1)).isEmpty = true)
+    (hnh : ∀ i < (callTail c).length - 1, (hintsAt X.cx (pos + 3 + i)).isEmpty = true)
+    (hseg : SegHolds X.Γ (addressOfIndex X.fp) (callPre pos c) pos)
     (hH : HintsAt X.C X.M X.U X.fp a ((X.C.hints[X.pc0 + pos]?).getD []) a1)
     (hg : LeanVM.Compiler.Grows a a1) (hI : X.WInv en nb nxt st2 a1)
-    (hm : callStoreHints (hintsAt X.cx (pos + 1)) c = some moved)
-    (h3 : fireH X.cx (st2.add c.entry) moved = some st3)
+    (hm : callStoreHints (hintsAt X.cx (pos + 2)) c = some moved)
+    (h3 : fireH X.cx ((st2.add c.entry).add c.back) moved = some st3)
     (h4 : storeArgs ({ st3 with res := true }.add c.nfp) c.nfp c.args = some st4)
-    (hpair : X.PairsAt (pos + 1) nb) (hnx : IW.bufsOf moved ≠ [] → nxt = X.I.cur + (X.bufs.take nb).sum)
+    (hsf : st4.has c.sfp = true) (hbk : st4.has c.back = true)
+    (hpair : X.PairsAt (pos + 2) nb) (hnx : IW.bufsOf moved ≠ [] → nxt = X.I.cur + (X.bufs.take nb).sum)
     (hres : ResVal X.M X.U X.fp (nxt + ((X.bufs.drop nb).take (IW.bufsOf moved).length).sum) sz
       (X.xh (callRes c)))
     (hin : ∀ a' : Track, (∀ c', st3.has c' = true → a'.W (X.fp + c')) → HintIn X.M X.fp a' (X.xh (callRes c))) :
-    ∃ a4, TSeg X.prog X.L X.C (callPre c).length (X.pc0 + pos) X.fp a
-        (X.pc0 + (pos + (callPre c).length)) X.fp a4 ∧ LeanVM.Compiler.Grows a a4 ∧
+    ∃ a4, TSeg X.prog X.L X.C (callPre pos c).length (X.pc0 + pos) X.fp a
+        (X.pc0 + (pos + (callPre pos c).length)) X.fp a4 ∧ LeanVM.Compiler.Grows a a4 ∧
       X.WInv en (nb + (IW.bufsOf moved).length)
         (nxt + ((X.bufs.drop nb).take (IW.bufsOf moved).length).sum + sz) (storesSt c st4) a4 ∧
       a4.W (X.fp + c.nfp) ∧ LeanVM.Compiler.Grows a1 a4 ∧ a4.W (X.fp + c.entry) := by
-  rw [callPre_eq htl] at hat hseg ⊢
-  obtain ⟨h0, hat'⟩ := codeAt_cons.mp hat
-  obtain ⟨hh0, hseg'⟩ := LeanVM.Compiler.segHolds_cons.mp hseg
+  rw [callPre_eq pos htl] at hat hseg ⊢
+  obtain ⟨h0, hat1⟩ := codeAt_cons.mp hat
+  obtain ⟨hh0, hseg1⟩ := LeanVM.Compiler.segHolds_cons.mp hseg
+  obtain ⟨hb0, hat'⟩ := codeAt_cons.mp hat1
+  obtain ⟨hhb, hseg'⟩ := LeanVM.Compiler.segHolds_cons.mp hseg1
   have hset : opIn X.cx none st2 (.set c.entry (.entry c.callee)) = some (st2.add c.entry) := by
     simp [opIn]
   obtain ⟨a2, hs0, hg2, hn2, hc2, hm2, -⟩ := hX.op_run_m h0 rfl hh0 (fun _ _ _ h => by cases h) hH hI.minv
     hI.tables hset
-  have hI2 : X.WInv en nb nxt (st2.add c.entry) a2 :=
-    hI.bump rfl rfl rfl hI.hq hg2 (hn2.trans hI.next) hc2 hm2
+  have hpos1 : pos + 1 < X.l.code.size := (hX.code hb0).1
+  have hsetB : opIn X.cx none (st2.add c.entry) (.set c.back (.local (pos + c.args.length + 6))) =
+      some ((st2.add c.entry).add c.back) := by
+    simp [opIn]
+  obtain ⟨b2, hsb, hgb, hnb, hcb, hmb, -⟩ := hX.op_run_m hb0 rfl hhb (fun _ _ _ h => by cases h)
+    (hX.noHint hpos1 hnh1 a2) hm2 (fun s h ht => hg2 _ (hI.tables s h ht)) hsetB
+  have hI2 : X.WInv en nb nxt ((st2.add c.entry).add c.back) b2 :=
+    hI.bump rfl rfl rfl hI.hq (fun x h => hgb _ (hg2 _ h)) (by rw [hnb, hn2]; exact hI.next) (by rw [hcb, hc2]) hmb
   cases hct : callTail c with
   | nil => simp [callTail] at hct
   | cons o os =>
-  rw [hct] at hat' hseg'
-  have hpos1 : pos + 1 < X.l.code.size := (hX.code (codeAt_cons.mp hat').1).1
-  obtain ⟨hop3, hf3, hq3, hca3⟩ := fireH_spec h3
-  obtain ⟨a3, hH3, hg3, hI3⟩ := hX.fire_tracked_pre hI2 hpos1 (callStoreHints_eq hm) hf3 hq3 hop3
-    (IW.caOk_none X hca3) hpair hnx
+  rw [hct, show pos + 1 + 1 = pos + 2 from rfl] at hat' hseg'
+  have hpos2 : pos + 2 < X.l.code.size := (hX.code (codeAt_cons.mp hat').1).1
+  obtain ⟨hop3, hf3, hq3⟩ := fireH_spec h3
+  obtain ⟨a3, hH3, hg3, hI3⟩ := hX.fire_tracked_pre hI2 hpos2 (callStoreHints_eq hm) hf3 hq3 hop3 hpair hnx
   obtain ⟨a4, hat4, hn4, hW4, hg4, hc4⟩ := hX.res_hintAt hres hI3.next (hin a3 fun c' h => hI3.minv.S c' h)
-  have hH4 : HintsAt X.C X.M X.U X.fp a2 ((X.C.hints[X.pc0 + (pos + 1)]?).getD []) a4 := by
-    rw [hX.hints (pos + 1) hpos1, Option.getD_some, ← IW.hintsAt_eq X hpos1, ← callStoreHints_eq hm,
+  have hH4 : HintsAt X.C X.M X.U X.fp b2 ((X.C.hints[X.pc0 + (pos + 2)]?).getD []) a4 := by
+    rw [hX.hints (pos + 2) hpos2, Option.getD_some, ← IW.hintsAt_eq X hpos2, ← callStoreHints_eq hm,
       List.map_append]
-    exact hintsAt_append _ _ a2 a3 a4 hH3 ⟨a4, hat4, rfl⟩
+    exact hintsAt_append _ _ b2 a3 a4 hH3 ⟨a4, hat4, rfl⟩
   have hm4 : MInv X.M X.fp ({ st3 with res := true }.add c.nfp) a4 :=
     MInv.add (MInv.res (hI3.minv.mono hg4) true) (fun _ h => h) hW4
-  have hfold := callTail_fold X.cx c (MSt.has_add.mpr (Or.inl rfl)) h4
+  have hfold := callTail_fold X.cx c (MSt.has_add.mpr (Or.inl rfl)) h4 hsf hbk
   rw [hct] at hfold
-  obtain ⟨a5, hs5, hg5, hn5, hc5, hm5, -⟩ := hX.seg_run_m o os (pos + 1) hat'
+  obtain ⟨a5, hs5, hg5, hn5, hc5, hm5, -⟩ := hX.seg_run_m o os (pos + 2) hat'
     (fun o' h' => by
       have : o' ∈ callTail c := by rw [hct]; exact h'
-      simp only [callTail, List.mem_append, List.mem_map, List.mem_ite_nil_right,
-        List.mem_cons, List.not_mem_nil, or_false] at this
-      rcases this with ⟨_, _, rfl⟩ | ⟨_, rfl⟩ | rfl | rfl <;> rfl)
+      simp only [callTail, List.mem_append, List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at this
+      rcases this with ⟨_, _, rfl⟩ | rfl | rfl | rfl <;> rfl)
     hseg' (fun i hi => by
       have := hnh i (by rw [hct]; simpa using hi)
-      rwa [show pos + 2 + i = pos + 1 + 1 + i by omega] at this)
+      rwa [show pos + 3 + i = pos + 2 + 1 + i by omega] at this)
     (fun o' h' x first dst e => by
       have : o' ∈ callTail c := by rw [hct]; exact h'
       subst e
       simp [callTail] at this)
-    hfold hH4 (fun _ h => hg4 _ (hg3 _ h)) hm4 (fun s h ht => hg4 _ (hg3 _ (hI2.tables s h ht)))
+    hfold hH4 (fun _ h => hg4 _ (hg3 _ h)) hm4
+    (fun s h ht => hg4 _ (hg3 _ (hI2.tables s h ht)))
   have hq : SameQ st3 (storesSt c st4) :=
     (show SameQ st3 ({ st3 with res := true }.add c.nfp) from ⟨rfl, rfl, rfl, rfl⟩).trans
       (foldlM_sameQ _ hfold)
-  refine ⟨a5, ?_, fun x h => hg5 _ (hg4 _ (hg3 _ (hg2 _ (hg x h)))), ?_, hg5 _ hW4,
-    fun x h => hg5 _ (hg4 _ (hg3 _ (hg2 _ h))),
-    hg5 _ (hg4 _ (hg3 _ (hm2.S c.entry (MSt.has_add.mpr (Or.inl rfl)))))⟩
-  · have e1 : (LOp.set c.entry (.entry c.callee) :: o :: os).length = 1 + (os.length + 1) := by
+  refine ⟨a5, ?_, fun x h => hg5 _ (hg4 _ (hg3 _ (hgb _ (hg2 _ (hg x h))))), ?_, hg5 _ hW4,
+    fun x h => hg5 _ (hg4 _ (hg3 _ (hgb _ (hg2 _ h)))),
+    hg5 _ (hg4 _ (hg3 _ (hgb _ (hm2.S c.entry (MSt.has_add.mpr (Or.inl rfl))))))⟩
+  · have e1 : (LOp.set c.entry (.entry c.callee) :: LOp.set c.back (.local (pos + c.args.length + 6)) ::
+        o :: os).length = 1 + (1 + (os.length + 1)) := by
       simp only [List.length_cons]; omega
-    rw [e1, show X.pc0 + (pos + (1 + (os.length + 1))) = X.pc0 + (pos + 1 + 1 + os.length) by omega]
-    exact hs0.trans (by rw [show X.pc0 + pos + 1 = X.pc0 + (pos + 1) by omega]; exact hs5)
+    rw [e1, show X.pc0 + (pos + (1 + (1 + (os.length + 1)))) = X.pc0 + (pos + 2 + 1 + os.length) by omega]
+    exact hs0.trans ((by rw [show X.pc0 + pos + 1 = X.pc0 + (pos + 1) by omega]; exact hsb : TSeg X.prog X.L
+      X.C 1 (X.pc0 + pos + 1) X.fp a2 (X.pc0 + (pos + 1) + 1) X.fp b2).trans
+        (by rw [show X.pc0 + (pos + 1) + 1 = X.pc0 + (pos + 2) by omega]; exact hs5))
   · exact hI3.bump hq.2.1 hq.2.2.1 hq.2.2.2 (by rw [hq.1]; exact hq3) (fun x h => hg5 _ (hg4 _ h))
       (by rw [hn5, hn4]) (by rw [hc5, hc4]) hm5
 
@@ -496,14 +506,14 @@ end Rets
 
 theorem rets_fold (cx : MCx) (nfp n : ℕ) : ∀ (rs : List Cell) (i0 : ℕ) (st : MSt), st.has nfp = true →
     (∀ q ∈ rs.zipIdx i0, st.hasH nfp (2 + n + q.2) = true) →
-    ∃ st', ((rs.zipIdx i0).map fun (r, i) => LOp.deref nfp (argBase + n + i) r .cell).foldlM
+    ∃ st', ((rs.zipIdx i0).map fun (r, i) => LOp.deref nfp (argBase + n + i) r).foldlM
         (opIn cx none) st = some st' ∧ (∀ q ∈ rs.zipIdx i0, st'.has q.1 = true) ∧
       (∀ c, st.has c = true → st'.has c = true) ∧ (∀ o k, st.hasH o k = true → st'.hasH o k = true) ∧
       st'.ones = st.ones
   | [], _, st, _, _ => ⟨st, rfl, fun _ h => by simp at h, fun _ h => h, fun _ _ h => h, rfl⟩
   | r :: rs, i0, st, hn, hh => by
       have hh0 : st.hasH nfp (2 + n + i0) = true := hh (r, i0) (by simp [List.zipIdx_cons])
-      obtain ⟨st1, h1, hr1, hS1, hH1, hO1⟩ : ∃ st1, opIn cx none st (LOp.deref nfp (argBase + n + i0) r .cell) =
+      obtain ⟨st1, h1, hr1, hS1, hH1, hO1⟩ : ∃ st1, opIn cx none st (LOp.deref nfp (argBase + n + i0) r) =
           some st1 ∧ st1.has r = true ∧ (∀ c, st.has c = true → st1.has c = true) ∧
           (∀ o k, st.hasH o k = true → st1.hasH o k = true) ∧ st1.ones = st.ones := by
         by_cases hr : st.has r = true
