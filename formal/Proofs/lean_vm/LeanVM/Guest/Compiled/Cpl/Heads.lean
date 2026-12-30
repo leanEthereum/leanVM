@@ -36,7 +36,8 @@ set_option maxRecDepth 100000 in
 theorem guest_heads_drop : headsAll (guestTraced.drop headCut) (guestPlaced.drop headCut) = true := by
   decide +kernel
 
-/-- **The heads of the guest's functions**: their names, frame sizes and closing returns, and no call of `main`. -/
+/-- **The heads of the guest's functions**: their names, frame sizes and closing returns, no call of `main`, and as many
+values at every `return` as return cells. -/
 theorem guest_heads : headsAll guestTraced guestPlaced = true :=
   headsAll_of_cut guest_heads_take guest_heads_drop
 
