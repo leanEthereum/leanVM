@@ -107,8 +107,8 @@ partial def pStmt : PStmt → String
       let loop := match c.loop with
         | none => "none"
         | some l => s!"(some {pCount l})"
-      s!"(.call {pHints h} ⟨{c.callee}, {c.nfp}, {c.entry}, {c.oc}, {c.sfp}, {c.back}, {pNats c.args}, {pNats c.rets}, {loop}, \
-        {pBool c.tail}⟩)"
+      s!"(.call {pHints h} ⟨{c.callee}, {c.nfp}, {c.entry}, {c.oc}, {c.sfp}, {c.back}, {pNats c.args}, \
+        {pNats c.rets}, {loop}, {pBool c.tail}⟩)"
   | .loopNext h c n e oc one a k =>
       s!"(.loopNext {pHints h} {c} {n} {e} {oc} {one} {pNats a} \
         {pList (k.map fun (p, x, y, z) => s!"({p}, {x}, {y}, {z})")})"

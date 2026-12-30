@@ -393,8 +393,8 @@ def completePieces (loops : Loops) (slots : List KVal) (shared : List (List FnId
     return (s!"theorem bl{j}_all : blB {e.size} body{j} = true :=\n  {bl}\n\n" ++
       s!"theorem ad{j}_all : addrL e{j} (cb{j}.drop 0) = true :=\n  {ad}\n\n" ++
       s!"theorem tm{j} : TmpsL e{j} (cb{j}.drop 0) header ({nhex W}) :=\n  {tm}\n\n" ++
-      s!"theorem ck{j} : Checked G{j} tf{j}.core tf{j}.rets pf{j}.fn :=\n  check_of (e := e{j}) (by kernel_rfl) (by kernel_rfl) \
-        bl{j}_all ad{j}_all tm{j} (by kernel_rfl) en{u}\n\n")
+      s!"theorem ck{j} : Checked G{j} tf{j}.core tf{j}.rets pf{j}.fn :=\n  \
+        check_of (e := e{j}) (by kernel_rfl) (by kernel_rfl) bl{j}_all ad{j}_all tm{j} (by kernel_rfl) en{u}\n\n")
   let (fin, o) ← all.run {}
   let ctx := s!"/-! ## Function {j}, `{f.name}` -/\n\n" ++ pTabs j t ++
     inPieces (s!"/-- What the check of function {j} is given. -/\nnoncomputable def G{j} : Given :=\n  \

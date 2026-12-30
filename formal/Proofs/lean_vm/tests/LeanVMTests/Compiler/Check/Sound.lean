@@ -23,7 +23,8 @@ def loops : Loops := ({} : Loops).insert 7 ⟨true, none, []⟩
 def R : V → Nat := fun ⟨_, _, k⟩ => bif Nat.blt k 100 then k else 0
 
 /-- The verdict on a function of `n` parameters and `r` returned words, in one piece, every fact learned: with the codes
-and with none. `none` if they differ. The frame's own pointer is in the cell `2 + n + r`, but in `main`, function `1`. -/
+and with none. `none` if they differ. The frame's own pointer is in the cell `2 + n + r`, but in `main`, function
+`1`. -/
 noncomputable def ck (id : FnId) (n r : Nat) (b : List Stmt) (p : List PStmt) (sh : List (List FnId × Nat) := [])
     (sigs := sigs) : Option Bool :=
   let W := 2 ^ 100 - 1
@@ -60,8 +61,8 @@ noncomputable def ld := fun e => ck 9 1 0 [.atom (.load (.n 20) (.n 302) 1), .re
 example : ld 4 = some true := by decide +kernel
 example : ld 3 = some false := by decide +kernel
 noncomputable def mt := fun c => ck 9 1 1 [.call 5 [.n 302] [.n 20], .atom (.copy (.n 3) (.n 20)), .ret [.n 3]]
-  [one, set 10 c, .op [] (.mul 2 10 11), .call [] ⟨5, 30, 31, 12, 4, 32, [11], [20], none, false⟩, .op [] (.mul 20 12 3),
-    .ret [] 12]
+  [one, set 10 c, .op [] (.mul 2 10 11), .call [] ⟨5, 30, 31, 12, 4, 32, [11], [20], none, false⟩,
+    .op [] (.mul 20 12 3), .ret [] 12]
 example : mt 8 = some true := by decide +kernel
 example : mt 16 = some false := by decide +kernel
 
@@ -111,7 +112,8 @@ example : ck 7 1 0 [.callIf (.n 2) 7 [.n 2], .ret []]
 /-! A tail call: only before a bare `return`. A call that returns has the frame's own pointer, in `main` the `1`. -/
 def sigs9 : FMap (Nat × Nat) := sigs.insert 9 (1, 0)
 example : ck 9 1 0 [.callIf (.n 2) 9 [.n 2], .ret []]
-    [one, .call [] ⟨9, 30, 31, 2, 0, 0, [2], [], none, true⟩, .ret [] 12] (sigs := sigs9) = some true := by decide +kernel
+    [one, .call [] ⟨9, 30, 31, 2, 0, 0, [2], [], none, true⟩, .ret [] 12] (sigs := sigs9) = some true := by
+  decide +kernel
 example : ck 9 1 0 [.callIf (.n 2) 9 [.n 2], .atom (.touch (.n 2) (.n 2)), .ret []]
     [one, .call [] ⟨9, 30, 31, 2, 0, 0, [2], [], none, true⟩, .op [] (.deref 2 0 2), .ret [] 12] (sigs := sigs9) =
     some false := by decide +kernel
