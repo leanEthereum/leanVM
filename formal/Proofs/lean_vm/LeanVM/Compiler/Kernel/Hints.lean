@@ -155,26 +155,17 @@ theorem stmtHints_call (h : List LHint) (c : CallSite) :
     simp
   simp only [stmtHints, emitCall]
   cases c.tail <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> split
-  · next hn => simp at hn
-  · next s ss hn =>
-    refine ⟨ss.map (fun _ => []) ++ ([[]] ++ (callRets c.nfp c.args.length c.rets).map fun _ => []), ?_, ?_⟩
-    · simp only [bare, callRes, callRets, List.map_append, List.map_cons, List.map_map, List.map_nil,
-        Function.comp_def, List.cons_append, List.nil_append, List.cons.injEq, true_and, and_true]
-      cases c.loop <;> exact ⟨rfl, by simp⟩
-    · intro x hx
-      rcases List.mem_append.mp hx with hx | hx
-      · obtain ⟨_, _, rfl⟩ := List.mem_map.mp hx; rfl
-      · exact tl x hx
-  · next hn => simp at hn
-  · next s ss hn =>
-    refine ⟨ss.map (fun _ => []) ++ ([[]] ++ (callRets c.nfp c.args.length c.rets).map fun _ => []), ?_, ?_⟩
-    · simp only [bare, callRes, callRets, List.map_append, List.map_cons, List.map_map, List.map_nil,
-        Function.comp_def, List.cons_append, List.nil_append, List.cons.injEq, true_and, and_true]
-      cases c.loop <;> exact ⟨rfl, by simp⟩
-    · intro x hx
-      rcases List.mem_append.mp hx with hx | hx
-      · obtain ⟨_, _, rfl⟩ := List.mem_map.mp hx; rfl
-      · exact tl x hx
+  all_goals first
+    | next hn => simp at hn
+    | next s ss hn =>
+      refine ⟨ss.map (fun _ => []) ++ ([[]] ++ (callRets c.nfp c.args.length c.rets).map fun _ => []), ?_, ?_⟩
+      · simp only [bare, callRes, callRets, List.map_append, List.map_cons, List.map_map, List.map_nil,
+          Function.comp_def, List.cons_append, List.nil_append, List.cons.injEq, true_and, and_true]
+        cases c.loop <;> exact ⟨rfl, by simp⟩
+      · intro x hx
+        rcases List.mem_append.mp hx with hx | hx
+        · obtain ⟨_, _, rfl⟩ := List.mem_map.mp hx; rfl
+        · exact tl x hx
 
 theorem stmtHints_loopNext (h : List LHint) (callee : FnId) (nfp entry oc one : Cell) (args : List Cell)
     (consts : List (Nat × Nat × Nat × Nat)) :
