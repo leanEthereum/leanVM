@@ -57,37 +57,6 @@ theorem slotOf_eq {G : Array (Array FormW)} {o s : Nat} (ho : o < G.size) (hs : 
     slotOf G o s = G[o][s] := by
   simp [slotOf, Array.getD_eq_getD_getElem?, ho, hs]
 
-private theorem lowBit_mod64 (n k : Nat) (hk : k < 64) :
-    ((n % 2 ^ 64) >>> k) % 2 = (n >>> k) % 2 := by
-  have hd : 2 ^ k * 2 ∣ 2 ^ 64 := by
-    rw [← Nat.pow_succ]
-    exact Nat.pow_dvd_pow 2 (by omega)
-  simp only [Nat.shiftRight_eq_div_pow]
-  rw [← Nat.mod_mul_right_div_self, Nat.mod_mod_of_dvd n hd, Nat.mod_mul_right_div_self]
-
-/-- `paddingWeight` reads only the low 64 bits when the point has fewer than 64 coordinates. -/
-theorem paddingWeight_mod64 (point : Array EW) (n : Nat) (hp : point.size < 64) :
-    paddingWeight point (n % 2 ^ 64) = paddingWeight point n := by
-  have fold_eq (xs : List (EW × Nat)) (hx : ∀ x ∈ xs, x.2 < 64) (acc : EW) :
-      xs.foldl (fun pad (r, k) ↦
-        let b := EW.ofNat (((n % 2 ^ 64) >>> k) % 2)
-        (1 + b) * r + (1 + b + r) * pad) acc =
-      xs.foldl (fun pad (r, k) ↦
-        let b := EW.ofNat ((n >>> k) % 2)
-        (1 + b) * r + (1 + b + r) * pad) acc := by
-    apply List.foldl_ext
-    rintro pad ⟨r, k⟩ hm
-    simp only [lowBit_mod64 n k (hx (r, k) hm)]
-  unfold paddingWeight
-  rw [lowBit_mod64 n point.size hp]
-  congr 1
-  simp only [← Array.foldl_toList]
-  apply fold_eq
-  intro x hx
-  have hm : x ∈ point.zipIdx := Array.mem_toList_iff.mp hx
-  have hb := Array.mem_zipIdx hm
-  omega
-
 section
 variable [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
   {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData}

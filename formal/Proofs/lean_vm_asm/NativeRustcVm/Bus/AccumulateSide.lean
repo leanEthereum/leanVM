@@ -13,7 +13,8 @@ public import Mathlib.Data.List.GetD
 the table blocks (`onesF`, `onesT`), the table blocks' forms and padding rows (`stAt`, a turn
 `stepT`). `EW`'s sum limb by limb, commutative and associative. `TABLES`'
 padding spans read `PADDING` (`padding_read`). The forms only grow through the loop
-(`slot_size_mono`).
+(`slot_size_mono`). A padding row's weight reads the low 64 bits of the row count
+(`paddingWeight_mod64`).
 -/
 
 namespace NativeRustcVm.Bus.AccumulateSide
@@ -327,6 +328,39 @@ theorem stAt_size (F : Array (Array FormW)) (side : Nat) (B : Array BusBlockW)
     split
     · rw [Array.size_modify]; exact ih.2 o h1 (by rw [ih.1]; exact h1)
     · exact ih.2 o h1 (by rw [ih.1]; exact h1)
+
+/-! ## The padding weight -/
+
+private theorem lowBit_mod64 (n k : Nat) (hk : k < 64) :
+    ((n % 2 ^ 64) >>> k) % 2 = (n >>> k) % 2 := by
+  have hd : 2 ^ k * 2 ∣ 2 ^ 64 := by
+    rw [← Nat.pow_succ]
+    exact Nat.pow_dvd_pow 2 (by omega)
+  simp only [Nat.shiftRight_eq_div_pow]
+  rw [← Nat.mod_mul_right_div_self, Nat.mod_mod_of_dvd n hd, Nat.mod_mul_right_div_self]
+
+/-- `paddingWeight` reads only the low 64 bits when the point has fewer than 64 coordinates. -/
+theorem paddingWeight_mod64 (point : Array EW) (n : Nat) (hp : point.size < 64) :
+    paddingWeight point (n % 2 ^ 64) = paddingWeight point n := by
+  have fold_eq (xs : List (EW × Nat)) (hx : ∀ x ∈ xs, x.2 < 64) (acc : EW) :
+      xs.foldl (fun pad (r, k) ↦
+        let b := EW.ofNat (((n % 2 ^ 64) >>> k) % 2)
+        (1 + b) * r + (1 + b + r) * pad) acc =
+      xs.foldl (fun pad (r, k) ↦
+        let b := EW.ofNat ((n >>> k) % 2)
+        (1 + b) * r + (1 + b + r) * pad) acc := by
+    apply List.foldl_ext
+    rintro pad ⟨r, k⟩ hm
+    simp only [lowBit_mod64 n k (hx (r, k) hm)]
+  unfold paddingWeight
+  rw [lowBit_mod64 n point.size hp]
+  congr 1
+  simp only [← Array.foldl_toList]
+  apply fold_eq
+  intro x hx
+  have hm : x ∈ point.zipIdx := Array.mem_toList_iff.mp hx
+  have hb := Array.mem_zipIdx hm
+  omega
 
 end
 

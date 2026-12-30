@@ -466,7 +466,32 @@ theorem plF_congr {κ κ' : Nat → Nat} (h : ∀ c < 208, κ c = κ' c) {c : Na
   unfold plF
   simp only [keyF, h c hc, h qkeccak (by decide), sumF_congr h]
 
-/-! ## Bit lengths -/
+/-! ## Powers of two and bit lengths -/
+
+/-- **The power-of-two test** `n & (n - 1) = 0`, as the comparison `n - 1 < n ^ (n - 1)`. -/
+theorem pow2_iff : ∀ n, 0 < n → (n &&& (n - 1) = 0 ↔ n - 1 < n ^^^ (n - 1))
+  | n, hn => by
+    have hX : n ^^^ (n - 1) = 2 * (n / 2 ^^^ (n - 1) / 2) + 1 := by
+      have h1 : (n ^^^ (n - 1)) % 2 = 1 := by
+        rw [Nat.xor_mod_two_eq_one]; omega
+      have h2 := Nat.xor_div_two (a := n) (b := n - 1)
+      omega
+    have hA : n &&& (n - 1) = 2 * (n / 2 &&& (n - 1) / 2) := by
+      have h1 : (n &&& (n - 1)) % 2 = 0 := by
+        have := (Nat.and_mod_two_eq_one (a := n) (b := n - 1)).not
+        omega
+      have h2 := Nat.and_div_two (a := n) (b := n - 1)
+      omega
+    rcases Nat.even_or_odd' n with ⟨m, rfl | rfl⟩
+    · have hm : 0 < m := by omega
+      have ih := pow2_iff m hm
+      rw [hA, hX, show 2 * m / 2 = m by omega, show (2 * m - 1) / 2 = m - 1 by omega]
+      omega
+    · rw [hA, hX, show (2 * m + 1) / 2 = m by omega, show (2 * m + 1 - 1) / 2 = m by omega,
+        Nat.and_self, Nat.xor_self]
+      omega
+  termination_by n => n
+  decreasing_by omega
 
 theorem bitLength_le {n k : Nat} (h : n < 2 ^ k) : bitLength n ≤ k := by
   unfold bitLength
