@@ -3,7 +3,7 @@
 
   The templates of `verify_tables`' table evaluations: the `N_COL_EVALS` words read, each copied,
   the permutations between them (the first on the table sumcheck's sponge, read through its pointer),
-  the last, whose challenge is the public input's, taking the four evaluations past the last fourth, and
+  the last, whose challenge is the public input's, taking the evaluations past the last fourth, and
   the pointer to its state the function returns. `scripts/b1c-vt/all.py` writes the data `vtEvalData`,
   `vtPermData`, `vtSp`, `vtCapAt`, `vtCap0`, `vtZ`, `vtLastAt`, `vtLastOut`, `vtPtrAt` and `vtPtr`
   (`regen-guest.sh`, step `vt`).
@@ -27,7 +27,7 @@ import LeanVM.Guest.Data.Consts
 `cursor@2` (offset `k`, the words `col_eval_words` names), copied into `col_evals`.
 `vtPermData[j]`: the permutation before evaluation `4(j + 1)`, its statement and its output run's
 first value; its state cells `8 .. 12` are the previous one's outputs, the first's the five reads of
-the table sumcheck's sponge pointer `vtSp` (`vtCapT`). `vtLastT`: the permutation after the four
+the table sumcheck's sponge pointer `vtSp` (`vtCapT`). `vtLastT`: the permutation after the
 evaluations past the last fourth; its challenge is the public input's, and `vtPtrT` takes the address
 of its output run. Every
 permutation's value slots read the padding run's zero `vtZ`. The data is written by
@@ -129,7 +129,7 @@ abbrev vtNEv : ℕ := guest_const% N_COL_EVALS
 /-- The permutations between the evaluations: one before each fourth but the first. -/
 abbrev vtNPerm : ℕ := (vtNEv - 1) / 4
 
-/-- The evaluations past the last fourth, which the last permutation takes: four. -/
+/-- The evaluations past the last fourth, which the last permutation takes: one to four. -/
 abbrev vtNLast : ℕ := vtNEv - 4 * vtNPerm
 
 /-- The five reads of the table sumcheck's sponge pointer: its state's cells `8 .. 12`. -/
@@ -150,7 +150,7 @@ def vtRate (k n : ℕ) : List V := vtCells ((List.range n).map fun i ↦ vtEvB (
 def vtPermT (j : ℕ) : Stmt :=
   permA (rateIns 4 (vtRate (4 * j) 4) vtZ ++ vtStateIn j) (vRun (vtPermData.getD j (0, 0)).2 13) vtZ
 
-/-- The last permutation: the last four evaluations' rate cells; the public input's challenge at
+/-- The last permutation: the rate cells of the evaluations past the last fourth; the public input's challenge at
 `vtLastOut`. -/
 def vtLastT : Stmt :=
   permA (rateIns vtNLast (vtRate (4 * vtNPerm) vtNLast) vtZ ++ vtStateIn vtNPerm)
