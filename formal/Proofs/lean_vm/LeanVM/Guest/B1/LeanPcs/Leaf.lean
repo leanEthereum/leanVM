@@ -263,18 +263,11 @@ theorem leanPcsLeaf0R_atoms : AllAtoms leanPcsLeaf0R := by
 theorem leanPcsLeaf0A_atoms : AllAtoms leanPcsLeaf0A :=
   allAtoms_append leanPcsLeaf0R_atoms (leafEnd_atoms _ _)
 
-/-- With no zero lane, a level-0 row's statements are its hint alone. -/
-theorem l0Prep_zero {b : ℕ} : ∀ a, Stmt.atom a ∈ l0PrepT 0 b → a.Holds rd σ := fun a ha ↦ by
-  rw [show l0PrepT 0 b = oqRowT b 32 from rfl, oqRowT, List.mem_singleton, Stmt.atom.injEq] at ha
-  subst ha
-  trivial
-
-/-- A level-0 row off `lean_pcs_leaf0`'s frame is the row `level0_fold` folds, hinted from the value
-`2` with no zero lane. -/
+/-- A level-0 row off `lean_pcs_leaf0`'s frame is the leaf `level0_fold` folds, its `64` lanes
+hinted from the value `2`. -/
 private theorem leafRow_zero (σ : Val) : leafRow 0 σ = l0Row 0 2 σ := by
-  have e : ∀ c, l0Cell 0 2 c = leafRowVal 0 + c := fun c ↦ by simp [l0Cell, leafRowVal]
-  simp only [l0Row, e]
-  rfl
+  have h : leafRow 0 σ = l0Limbs 0 2 σ := rfl
+  rw [l0Row, ← h, List.take_of_length_le (by rw [h, length_l0Limbs]; decide)]
 
 /-- **`lean_pcs_leaf0`'s hash**: the last state's cells hold the state after the hinted cells and
 the padding, in the odd layout, and the hinted cells' top limbs are zero. -/
@@ -326,7 +319,7 @@ theorem leanPcsLeaf0A_sound (hA : ∀ a, Stmt.atom a ∈ leanPcsLeaf0A → a.Hol
     (by simp [leanPcsLeaf0A, leafEnd])
   obtain ⟨hS, htop⟩ := leanPcsLeaf0H_sound
     (sub leanPcsLeaf0H (fun s hs ↦ by simp only [leanPcsLeaf0R, List.mem_append]; tauto))
-  have hlen : (leafRow 0 σ).length = 64 := length_l0Row 0 2 σ
+  have hlen : (leafRow 0 σ).length = 64 := by rw [leafRow_zero]; exact length_l0Row 0 2 σ
   have hbytes : cellsBytes ((List.range 32).map fun j ↦ σ (.n (2 + j))) =
       (leafRow 0 σ).flatMap K.toBytes := by
     rw [cellsBytes_limbs, List.flatMap_map]
@@ -336,11 +329,12 @@ theorem leanPcsLeaf0A_sound (hA : ∀ a, Stmt.atom a ∈ leanPcsLeaf0A → a.Hol
   unfold LeafIf
   rw [hdig]
   refine ⟨⟨hlen, nodeIf_of_frameAddr hF hS, fun alphas hal hE ↦ ?_⟩, nodeOfCells_state hS⟩
-  have := l0Fold_sound (by decide) hfold l0Prep_zero (fun c hc ↦ htop c hc) hal
-    (l0Load_sound hload hal hE)
-  rw [show l0Val 0 (val% «lean_pcs_leaf0» "dot") = val% «lean_pcs_leaf0» "fold" from rfl,
-    ← leafRow_zero] at this
-  rw [← this]
+  have hcell : ∀ c < l0N 0, σ (.n (2 + c)) = rowCell (leafRow 0 σ) c := fun c hc ↦ by
+    rw [leafRow_zero]
+    exact (rowCell_l0Row hc (htop c hc) fun h ↦ absurd h (by decide)).symm
+  have := l0Fold_sound (by decide) hfold (by rw [hlen]; decide) hcell hal (l0Load_sound hload hal hE)
+  rw [show l0Val 0 (val% «lean_pcs_leaf0» "dot") = val% «lean_pcs_leaf0» "fold" from rfl] at this
+  rw [rowFold, baseIndex_one, hal, ← this]
   exact hst
 
 /-- **`lean_pcs_leaf0`'s body**: it returns a pointer through which its row's leaf node is read, the
@@ -442,7 +436,8 @@ theorem leanPcsLeaf1A_sound (hA : ∀ a, Stmt.atom a ∈ leanPcsLeaf1A → a.Hol
     omega)) hal hE
   rw [show dotAcc (val% «lean_pcs_leaf1» "dot") (pl1Oq.I - 1) = val% «lean_pcs_leaf1» "fold" from rfl,
     ← hrow] at this
-  rw [← this]
+  rw [show rowFold 0 alphas (leafRow 1 σ) = rowFold pl1Oq.base alphas (leafRow 1 σ) from rfl, rowFold,
+    ← this]
   exact hst
 
 /-- **`lean_pcs_leaf1`'s body**: it returns a pointer through which its row's leaf node is read, the

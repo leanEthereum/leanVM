@@ -214,7 +214,7 @@ theorem pqIter_pre (hκ : κ ≤ 32) (hrd : rd = L.read) {C : CallRel} {V : Fram
         LeanPcsPathOpens (levelBase i) (levelFolds i) n rd (τ pqQueries) (τ pqEqw) j slot p ∧
           ∀ alphas : List E, alphas.length = levelFolds i →
             FoldTabAt rd (levelBase i) (τ pqEqw) alphas →
-            τ pqFold = foldRow (lanesOf (levelBase i) p.leaf) alphas := by
+            τ pqFold = rowFold (levelBase i) alphas p.leaf := by
   obtain ⟨hn, hA, hnl, hrecs, hT, hx, hj, hfirst, hlen, hws, hin⟩ := h
   -- the record before the path's, and the path's
   have m0 : τ (.n pqT) = τ pqXi * τ pqXi :=
@@ -292,9 +292,8 @@ theorem pqIter_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {C : CallRel} {V : Fr
           (walkedOn rd V i w (τ pqLinks) (τ pqEqw) (τ pqTabs) (τ pqCap) (τ pqFlags) j τ) ∧
         (∀ alphas : List E, alphas.length = levelFolds i →
           FoldTabAt rd (levelBase i) (τ pqEqw) alphas →
-          τ pqFold = foldRow (lanesOf (levelBase i)
-            (walkedOn rd V i w (τ pqLinks) (τ pqEqw) (τ pqTabs) (τ pqCap) (τ pqFlags) j
-              τ).leaf) alphas) ∧
+          τ pqFold = rowFold (levelBase i) alphas
+            (walkedOn rd V i w (τ pqLinks) (τ pqEqw) (τ pqTabs) (τ pqCap) (τ pqFlags) j τ).leaf) ∧
         c < 3 + 6 * w ∧ τ pqTie = ofK (addressOfIndex c) ∧
         (walkedOn rd V i w (τ pqLinks) (τ pqEqw) (τ pqTabs) (τ pqCap) (τ pqFlags) j τ).tie =
           Tie.ofCode c := by
@@ -436,7 +435,7 @@ theorem lean_pcs_queries_sound (i : ℕ) {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 
         ((List.range n).map Fj) (Fj j) (Wj j) ∧
       ∀ alphas : List E, alphas.length = levelFolds i →
         FoldTabAt rd (levelBase i) eqw alphas →
-        Fj j = foldRow (lanesOf (levelBase i) (Wj j).leaf) alphas := by
+        Fj j = rowFold (levelBase i) alphas (Wj j).leaf := by
     intro j
     induction j using Nat.strong_induction_on with
     | _ j ih =>

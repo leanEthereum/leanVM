@@ -50,14 +50,14 @@ theorem agrees_of_run {α : Type} : ∀ (p : VerifierProgram α) (s : LeanPcsSta
     intro s r h hs
     obtain ⟨n, bytes, -, -, -, h⟩ := (runWithHash_grind_eq_some_iff H F bits k s r).mp h
     exact ih _ r h hs
-  | commit height width row k ih =>
+  | commit height width k ih =>
     intro s r h hs
     obtain ⟨root, low, high, bytes, -, -, h⟩ :=
-      (runWithHash_commit_eq_some_iff H F height width row k s r).mp h
+      (runWithHash_commit_eq_some_iff H F height width k s r).mp h
     exact ih _ r h hs
   | query i ps k ih =>
     intro s r h hs
-    obtain ⟨root, height, width, row, ops, bytes, -, hop, h⟩ :=
+    obtain ⟨root, height, width, ops, bytes, -, hop, h⟩ :=
       (runWithHash_query_eq_some_iff H F i ps k s r).mp h
     refine ih _ _ r h fun ph hph ↦ ?_
     rcases List.mem_append.mp hph with hph | hph

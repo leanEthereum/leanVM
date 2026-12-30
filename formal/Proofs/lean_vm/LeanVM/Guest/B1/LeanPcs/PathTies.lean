@@ -146,8 +146,8 @@ theorem meaningLeanPcsQueries_of_paths {base folds w cd n : ℕ} {rd : Reader} {
       (ws.getD j default))
     (hsame : ∀ j, j + 1 < n → (ws.getD (j + 1) default).tie = .same →
       ∀ alphas : List E, alphas.length = folds → FoldTabAt rd base eqw alphas →
-        foldRow (lanesOf base (ws.getD (j + 1) default).leaf) alphas =
-          foldRow (lanesOf base (ws.getD j default).leaf) alphas) :
+        rowFold base alphas (ws.getD (j + 1) default).leaf =
+          rowFold base alphas (ws.getD j default).leaf) :
     MeaningLeanPcsQueries base folds w cd n rd ws [leaves, reached, eqw, queries, tabs, gen ^ n]
       [0] :=
   ⟨rfl, rfl, hlen, fun j p hp ↦ by

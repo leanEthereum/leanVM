@@ -72,7 +72,7 @@ def LeanPcsPathOpens (base folds n : ℕ) (rd : Reader) (queries eqw : E) (j slo
   slot < n ∧ LoadHolds rd queries slot (eOfNat p.leafIndex) ∧
     LoadHolds rd queries (qMark + slot) (gen ^ j) ∧
     (∀ alphas : List E, alphas.length = folds → FoldTabAt rd base eqw alphas →
-      LoadHolds rd queries (qFold + slot) (foldRow (lanesOf base p.leaf) alphas)) ∧
+      LoadHolds rd queries (qFold + slot) (rowFold base alphas p.leaf)) ∧
     p.leaf.length = rowLen base folds
 
 /-- **`lean_pcs_queries(cap, flags, eqw, queries, tabs, n_g)`**: the `n` walked paths `ws` pass the
@@ -88,8 +88,8 @@ def MeaningLeanPcsQueries (base folds w cd n : ℕ) (rd : Reader) (ws : List Wal
             (ws.getD j default)) ∧
           ∀ j, j + 1 < n → (ws.getD (j + 1) default).tie = .same →
             ∀ alphas : List E, alphas.length = folds → FoldTabAt rd base eqw alphas →
-              foldRow (lanesOf base (ws.getD (j + 1) default).leaf) alphas =
-                foldRow (lanesOf base (ws.getD j default).leaf) alphas
+              rowFold base alphas (ws.getD (j + 1) default).leaf =
+                rowFold base alphas (ws.getD j default).leaf
   | _, _ => False
 
 /-! ## The level's paths -/
@@ -135,7 +135,7 @@ theorem pathsOut_of_queries_idx {base folds w cd n : ℕ} {rd : Reader} {ws : Li
   have key : ∀ s (hs : s < n), ∃ f : LeanPcs.Opening,
       (fullOpenings capK (qw * w) (qw * w + cd) ws).getD (sl.idxOf s) default = f ∧
       f.leafIndex = positions[s]'(by rw [hpl]; exact hs) ∧
-      LoadHolds rd queries (qFold + s) (foldRow (lanesOf base f.leaf) alphas) := fun s hs ↦ by
+      LoadHolds rd queries (qFold + s) (rowFold base alphas f.leaf) := fun s hs ↦ by
     obtain ⟨ht, hts⟩ := hidx s hs
     have hw : ws[sl.idxOf s]? = some (ws.getD (sl.idxOf s) default) := by
       rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hlen]; exact ht),
@@ -148,7 +148,7 @@ theorem pathsOut_of_queries_idx {base folds w cd n : ℕ} {rd : Reader} {ws : Li
       refine eOfNat_inj ?_ (hp64 _ (List.getElem_mem _))
         (loadHolds_unique hq (hpos s (by rw [hpl]; exact hs)))
       exact Nat.lt_of_lt_of_le (hwalk' _ _ hw).lt (Nat.pow_le_pow_right (by omega) hd)
-    · have hφ := hL.map_eq (fun l ↦ foldRow (lanesOf base l) alphas) (fun j p q hp hq hs ↦ by
+    · have hφ := hL.map_eq (fun l ↦ rowFold base alphas l) (fun j p q hp hq hs ↦ by
         have hj1 : j + 1 < n := by
           rw [← hlen]
           exact (List.getElem?_eq_some_iff.mp hq).1

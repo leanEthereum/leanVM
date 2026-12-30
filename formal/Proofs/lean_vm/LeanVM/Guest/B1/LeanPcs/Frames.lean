@@ -80,7 +80,7 @@ with the fold table `eqw` (`FoldTabAt`) is in the query's fold cell. -/
 def LeafIf (rd : Reader) (base folds : ℕ) (eqw query leaf : E) (row : List K) : Prop :=
   row.length = rowLen base folds ∧ NodeIf rd leaf (leafDigest row) ∧
     ∀ alphas : List E, alphas.length = folds → FoldTabAt rd base eqw alphas →
-      LoadHolds rd query qFold (foldRow (lanesOf base row) alphas)
+      LoadHolds rd query qFold (rowFold base alphas row)
 
 /-- **A path's first `w` windows walked along the siblings `sibs`**, from the node `d` at the
 position `q`: there are `QW · w` siblings, window `i`'s run is recorded in `rec`'s cell `i`, and

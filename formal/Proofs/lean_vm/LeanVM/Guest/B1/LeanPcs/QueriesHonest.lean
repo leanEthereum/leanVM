@@ -201,7 +201,7 @@ def queriesLq (i w cd : ℕ) (openings : List Opening) (alphas : List E) (sqE qu
   [(sqE, expTabAllWords),
     (queriesE + qWins, (List.range openings.length).map fun s ↦ ptr (winsE s)),
     (queriesE + qMark, (List.range openings.length).map fun s ↦ gen ^ placeOf openings s),
-    (queriesE + qFold, openings.map fun o ↦ foldRow (lanesOf (levelBase i) o.leaf) alphas)] ++
+    (queriesE + qFold, openings.map fun o ↦ rowFold (levelBase i) alphas o.leaf)] ++
   (List.range openings.length).map fun s ↦
     (winsE s, winsWords w cd (openings.getD s default).leafIndex)
 

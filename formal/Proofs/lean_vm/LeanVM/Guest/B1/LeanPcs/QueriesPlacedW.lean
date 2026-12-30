@@ -70,7 +70,7 @@ one's tie and owner (`walkedOf`), its query and its row's fold at the level's ch
 def lvlOf (i w cd : ℕ) (openings : List Opening) (alphas : List E) : Lvl :=
   ⟨i, w, cd, LeanPcs.walkedOf treeHash (qw * w) ((Prover.leanPcsOpenedQueries openings).map (·.1)),
     (Prover.leanPcsOpenedQueries openings).map (·.2),
-    (Prover.leanPcsOpenedQueries openings).map fun p ↦ foldRow (lanesOf (levelBase i) p.1.leaf) alphas⟩
+    (Prover.leanPcsOpenedQueries openings).map fun p ↦ rowFold (levelBase i) alphas p.1.leaf⟩
 
 variable {i w cd : ℕ} {openings : List Opening} {alphas : List E}
 
@@ -254,8 +254,8 @@ theorem prefix_of_getD {l m : List E} (hl : l.length ≤ m.length)
 
 theorem lvlOf_fold {k : ℕ} (hk : k < openings.length) :
     (lvlOf i w cd openings alphas).folds.getD k 0 =
-      foldRow (lanesOf (levelBase i) ((Prover.leanPcsOpenedQueries openings).getD k default).1.leaf)
-        alphas := by
+      rowFold (levelBase i) alphas
+        ((Prover.leanPcsOpenedQueries openings).getD k default).1.leaf := by
   have hk' : k < (Prover.leanPcsOpenedQueries openings).length := by rw [opened_length]; exact hk
   show ((Prover.leanPcsOpenedQueries openings).map _).getD k 0 = _
   rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getD_eq_getElem?_getD,
@@ -329,7 +329,7 @@ theorem lvlOf_leafHyp (hR : B1.VerifySub.DeployedRuns cert) (hal : alphas.length
   have hj' : j < openings.length := lt_of_lt_of_eq hj lvlOf_length
   have hrow := lvlOf_row (w := w) (cd := cd) (alphas := alphas) hrows hj'
   have hfold : (lvlOf i w cd openings alphas).folds.getD j 0 =
-      foldRow (lanesOf (levelBase i) ((lvlOf i w cd openings alphas).path j).leaf) alphas := by
+      rowFold (levelBase i) alphas ((lvlOf i w cd openings alphas).path j).leaf := by
     rw [lvlOf_fold hj', lvlOf_leaf_eq hj']
   rw [hfold] at hq
   exact lean_pcs_leaf_placedF hR i hrow hal eqwE queryE Lin heqw hq

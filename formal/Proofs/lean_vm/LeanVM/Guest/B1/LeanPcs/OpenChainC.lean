@@ -36,7 +36,7 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.C
 open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (Bytes Proof VerifierProgram Sponge dsObserve dsPowNonce challengeOf)
-open LeanVM.Guest.B1.Whir (levelBatched specLanes oodPt oodQ sqPositions sqSample sqCount
+open LeanVM.Guest.B1.Whir (levelBatched oodPt oodQ sqPositions sqSample sqCount
   fs_of_pend squeezeN_pend squeezeN_length WhirEnd)
 open _root_.LeanPcs
 
@@ -134,21 +134,19 @@ theorem levelWidth_eq_rowLen (i : ℕ) : levelWidth i = rowLen (levelBase i) (le
 at positions of the tree, they are in the order of the walk to its root. -/
 private theorem phase_walk {root : Digest320} {height width : ℕ} {qs : List ℕ}
     {phase : List LeanPcs.Opening}
-    (hopen : Id.run (LeanPcs.openPhaseWithHash (m := Id) treeHash root height width width qs
-      phase) = some (phase.map (·.leaf)))
+    (hopen : Id.run (LeanPcs.openPhaseWithHash (m := Id) treeHash root height width qs phase) =
+      some (phase.map (·.leaf)))
     (hag : PhaseAgrees treeHash phase) (hlt : ∀ o ∈ phase, o.leafIndex < 2 ^ height) :
     (∀ o ∈ phase, o.leaf.length = width) ∧
       Walk treeHash root height ((Prover.leanPcsOpenedQueries phase).map (·.1)) := by
   obtain ⟨hshape, rfl, hall⟩ := LeanPcs.openPhase_some treeHash hopen
-  refine ⟨fun o ho ↦ ?_, LeanPcs.walk_leanPcsOpenedQueries treeHash (width := width - width + width)
+  refine ⟨fun o ho ↦ (hshape o ho).1, LeanPcs.walk_leanPcsOpenedQueries treeHash (width := width)
     hag (fun o ho ↦ ?_) hlt⟩
-  · rw [(hshape o ho).1.1]
-    omega
-  · obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem ho
-    have h1 := LeanPcs.openAll_openOne treeHash _ _ _ _ hall k
-      (by rw [List.length_map]; exact hk) hk
-    rw [List.getElem_map] at h1
-    exact h1
+  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem ho
+  have h1 := LeanPcs.openAll_openOne treeHash _ _ _ _ hall k
+    (by rw [List.length_map]; exact hk) hk
+  rw [List.getElem_map] at h1
+  exact h1
 
 /-- **A level before the final one, backwards, in the guest's words**: an accepted run of level
 `i`'s step from a sponge the guest carries as `⟨S, []⟩`, on any Spec state `ws` whose folds leave
@@ -157,7 +155,7 @@ and `root`, whose words head the stream and whose openings head the phases. The 
 the folds is the guest's plus the deficit `(ws.claim - g)` times the challenges. -/
 theorem level_inv {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < levelCount n)
     {ws : WhirState} {S : KeccakState} {sp : Sponge} (hs : (⟨S, []⟩ : Fs).Carries sp)
-    {xs : List E} {os : List (List LeanPcs.Opening)} {R : List (Digest320 × ℕ × ℕ × ℕ)}
+    {xs : List E} {os : List (List LeanPcs.Opening)} {R : List (Digest320 × ℕ × ℕ)}
     {root : Digest320} (hR : R.length = i + 1) (hroot : R[i]? = some (levelRoot n i root))
     (hlen : ws.alphas.length + levelFold i + levelVars n i = n)
     (hag : ∀ ph ∈ os, PhaseAgrees treeHash ph) (g : E) {a : WhirState}
@@ -185,7 +183,7 @@ theorem level_inv {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < le
     rwa [show pairDepth (levelPair n i) = levelDepth n i from hPD] at this
   have hQpos := levelQueries_pos h16 h32 hin
   have hvars : n - (ws.alphas.length + levelFold i) = levelVars n i := by omega
-  obtain ⟨rounds, as, claim', S', root', height, width, row, x0, x1, y0, nn, mu, qs, F3, phase,
+  obtain ⟨rounds, as, claim', S', root', height, width, x0, x1, y0, nn, mu, qs, F3, phase,
     xs', orest, hrl, hfold, hrt, hx1, hmu, hok, hqs, hF3, hopen, hxs, hos, ha, hcar, hst⟩ :=
     levelStep_inv (level := levelAt n i) (next := (levelAt n (i + 1)).whir) hs
       (show i < R.length by omega)
@@ -202,7 +200,7 @@ theorem level_inv {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < le
   have er := Option.some.inj (hroot.symm.trans hrt)
   rw [levelRoot] at er
   simp only [Prod.mk.injEq] at er
-  obtain ⟨rfl, rfl, rfl, rfl⟩ := er
+  obtain ⟨rfl, rfl, rfl⟩ := er
   -- the out-of-domain point and the positions' state
   obtain ⟨m, hm⟩ : ∃ m, levelVars n i = m + 1 := ⟨levelVars n i - 1, by
     have : leanPcsMuMin = 6 := rfl
@@ -238,7 +236,7 @@ theorem level_inv {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < le
   have hql : qs.length = levelQueries n i := by
     rw [hqs', sqPositions, List.length_map, List.length_range]
   have hopen' : Id.run (LeanPcs.openPhaseWithHash (m := Id) treeHash root (levelDepth n i)
-      (levelWidth i) (levelWidth i) qs phase) = some (phase.map (·.leaf)) := hopen
+      (levelWidth i) qs phase) = some (phase.map (·.leaf)) := hopen
   have hidx : phase.map (·.leafIndex) = qs := (LeanPcs.openPhase_some treeHash hopen').2.1
   have hpl : phase.length = levelQueries n i := by rw [← hql, ← hidx, List.length_map]
   subst hF3'
@@ -262,14 +260,14 @@ theorem level_inv {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < le
     have e : ({ ws with claim := claim', alphas := ws.alphas ++ as } : WhirState) =
         { ws with claim := claim' + (g - ws.claim) * as.prod + (ws.claim - g) * as.prod,
                   alphas := ws.alphas ++ as } := by rw [hc]
-    rw [ha, ← hidx, levelBatched_eq_batched, e]
+    rw [ha, ← hidx, levelBatched_eq_batched (fold := (levelAt n i).whir.fold) i hal, e]
     rfl
   · refine hst.trans ?_
     have hroot' : (rootOfScalars (x0, x1), levelHeight (levelVars n i) (levelAt n (i + 1)).whir,
-        3 * 2 ^ (levelAt n (i + 1)).whir.fold, 3 * 2 ^ (levelAt n (i + 1)).whir.fold) =
+        3 * 2 ^ (levelAt n (i + 1)).whir.fold) =
         levelRoot n (i + 1) (rootOfScalars (x0, x1)) := by
       rw [levelRoot, levelHeight_succ]
-      exact congrArg (fun w ↦ (rootOfScalars (x0, x1), levelDepth n (i + 1), w, w))
+      exact congrArg (fun w ↦ (rootOfScalars (x0, x1), levelDepth n (i + 1), w))
         (levelWidth_succ i)
     rw [hroot']
 
@@ -286,7 +284,7 @@ returns has the final polynomial's value as its residual and, as its target, the
 claim plus the deficit `(ws.claim - g)` times the challenges. -/
 theorem final_inv {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 = levelCount n)
     {ws : WhirState} {S : KeccakState} {sp : Sponge} (hs : (⟨S, []⟩ : Fs).Carries sp)
-    {xs : List E} {os : List (List LeanPcs.Opening)} {R : List (Digest320 × ℕ × ℕ × ℕ)}
+    {xs : List E} {os : List (List LeanPcs.Opening)} {R : List (Digest320 × ℕ × ℕ)}
     {root : Digest320} (hroot : R[i]? = some (levelRoot n i root))
     (hlen : ws.alphas.length + levelFold i + levelVars n i = n)
     (hag : ∀ ph ∈ os, PhaseAgrees treeHash ph) (g : E) {e : WhirEnd}
@@ -315,7 +313,7 @@ theorem final_inv {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 = le
   have hvars : n - (ws.alphas.length + levelFold (levelCount n - 1)) =
       levelVars n (levelCount n - 1) := by omega
   have hres := (levelVars_last h16 h32).1
-  obtain ⟨rounds, as, claim1, S1, root', height, width, row, mu, fold, nn, qs, F3, phase, crounds,
+  obtain ⟨rounds, as, claim1, S1, root', height, width, mu, fold, nn, qs, F3, phase, crounds,
     tail, claimF, S2, xs', orest, hrl, hfold, hrt, hmu, hfl, hok, hqs, hF3, hpl, hopen, hreq, hcl,
     hclose, hxs, hos, he, -, hst⟩ :=
     finalStep_inv (level := levelAt n (levelCount n - 1)) hs
@@ -332,7 +330,7 @@ theorem final_inv {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 = le
   have er := Option.some.inj (hroot.symm.trans hrt)
   rw [levelRoot] at er
   simp only [Prod.mk.injEq] at er
-  obtain ⟨rfl, rfl, rfl, rfl⟩ := er
+  obtain ⟨rfl, rfl, rfl⟩ := er
   have hqs' : qs = sqPositions (levelDepth n (levelCount n - 1))
       (sqSample (challengeOf (((⟨S1, []⟩ : Fs).absorbAll fold dsObserve).nonceState nn))
         (((⟨S1, []⟩ : Fs).absorbAll fold dsObserve).nonceState nn))
@@ -344,8 +342,8 @@ theorem final_inv {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 = le
   have hql : qs.length = levelQueries n (levelCount n - 1) := by
     rw [hqs', sqPositions, List.length_map, List.length_range]
   have hopen' : Id.run (LeanPcs.openPhaseWithHash (m := Id) treeHash root
-      (levelDepth n (levelCount n - 1)) (levelWidth (levelCount n - 1))
-      (levelWidth (levelCount n - 1)) qs phase) = some (phase.map (·.leaf)) := hopen
+      (levelDepth n (levelCount n - 1)) (levelWidth (levelCount n - 1)) qs phase) =
+      some (phase.map (·.leaf)) := hopen
   have hidx : phase.map (·.leafIndex) = qs := (LeanPcs.openPhase_some treeHash hopen').2.1
   have hpl' : phase.length = levelQueries n (levelCount n - 1) := hpl.trans hql
   subst hF3'
@@ -371,7 +369,9 @@ theorem final_inv {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 = le
     have h2 : s < phase.length := by rw [hpl']; exact hs
     have hr := hreq s h1 h2
     rw [← List.getD_eq_getElem phase default h2, ← List.getD_eq_getElem qs 0 h1, hqs',
-      sqPositions_getD _ _ hs, hres] at hr
+      sqPositions_getD _ _ hs, hres,
+      show (levelAt n (levelCount n - 1)).whir.fold = as.length from hal.symm,
+      ← rowFold_levelBase] at hr
     exact hr
   · show claimF = claimF + (claim1 + (g - ws.claim) * as.prod - claim1) * tail.prod +
       (ws.claim - g) * (as ++ tail).prod
@@ -415,7 +415,7 @@ end is `LevelsRun.opens`'s, with the guest's closing claim and the deficit `ws.c
 theorem levels_inv {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
     ∀ (c i : ℕ), i + c + 1 = levelCount n → ∀ (ws : WhirState) (S : KeccakState) (sp : Sponge),
       (⟨S, []⟩ : Fs).Carries sp → ∀ (xs : List E) (os : List (List LeanPcs.Opening))
-        (R : List (Digest320 × ℕ × ℕ × ℕ)) (root : Digest320), R.length = i + 1 →
+        (R : List (Digest320 × ℕ × ℕ)) (root : Digest320), R.length = i + 1 →
         R[i]? = some (levelRoot n i root) →
         ws.alphas.length + levelFold i + levelVars n i = n →
         (∀ ph ∈ os, PhaseAgrees treeHash ph) →
@@ -687,10 +687,10 @@ theorem LevelHonest.folds_fn {H : LevelHonest} {n i : ℕ} (h16 : 16 ≤ n) (h32
     exact lt_of_lt_of_le (qwPosOf_lt _ _ _)
       (Nat.pow_le_pow_right (by norm_num) (levelDepth_le h32 (by omega)))
   refine ⟨fun x ↦ if h : ∃ o ∈ H.openings, eOfNat o.leafIndex = x then
-    foldRow (lanesOf (levelBase i) h.choose.leaf) H.alphas else 0, fun k hk ↦ ?_⟩
+    rowFold (levelBase i) H.alphas h.choose.leaf else 0, fun k hk ↦ ?_⟩
   have hkl : k < H.openings.length := by rw [hok.queries]; exact hk
   have e1 : ((H.data n i).folds i).getD k 0 =
-      foldRow (lanesOf (levelBase i) H.openings[k].leaf) H.alphas := by
+      rowFold (levelBase i) H.alphas H.openings[k].leaf := by
     show (H.openings.map _).getD k 0 = _
     rw [List.getD_eq_getElem _ _ (by rw [List.length_map]; exact hkl), List.getElem_map]
     rfl

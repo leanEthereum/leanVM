@@ -29,7 +29,6 @@ open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Protocol.Compile (dsObserve challengeOf)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Guest.B1.VerifySub (ptr)
-open LeanVM.Guest.B1.Whir (specLanes)
 open _root_.LeanPcs
 
 @[expose] public noncomputable section
@@ -80,7 +79,7 @@ structure Ok (n : ℕ) : Prop where
   at_pos : ∀ s < levelQueries n (levelCount n - 1),
     (H.openings.getD s default).leafIndex = sqPos H.Q (levelDepth n (levelCount n - 1)) s
   check : ∀ s < levelQueries n (levelCount n - 1),
-    foldRow (specLanes (levelCount n - 1) (H.openings.getD s default).leaf) H.alphas =
+    rowFold (levelBase (levelCount n - 1)) H.alphas (H.openings.getD s default).leaf =
       novelEval H.fold (subspaceAt (residualVars n)
         (K.ofBits (sqPos H.Q (levelDepth n (levelCount n - 1)) s)))
   crounds : H.crounds.length = residualVars n

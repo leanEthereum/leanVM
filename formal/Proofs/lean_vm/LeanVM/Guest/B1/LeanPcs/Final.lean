@@ -45,7 +45,7 @@ open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protoco
 open LeanVM.Protocol.Compile (dsObserve challengeOf)
 open LeanVM.Guest.B1.Whir (FnIs osParams queryGrind AllOk StmtOk allOk_append allOk_cons
   allOk_nil holdsList_flat_ret holdsList_of_allOk gcInlineT_flat MeaningFinalFolds
-  MeaningLevelPositions sqPositions sqSample sqCount sq_positions specLanes lanesOf_base)
+  MeaningLevelPositions sqPositions sqSample sqCount sq_positions)
 open _root_.LeanPcs
 
 @[expose] public section
@@ -366,11 +366,13 @@ theorem final_holds {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {rd : Reader} {C
   have hffM := lean_pcs_final_folds_sound _ (List.getElem_mem _) rd _ _ (hle _ _ _ hffc)
   rw [finalFoldsTable_idx, show Y - 1 + 1 = Y by omega, eQ] at hffM
   have hreq : ∀ k (_ : k < qs.length) (ho : k < phase.length),
-      foldRow (specLanes i phase[k].leaf) as = novelEval fold (subspaceAt Y (K.ofBits qs[k])) := by
+      foldRow (lanesOf i (levelAt n i).whir.fold phase[k].leaf) as =
+        novelEval fold (subspaceAt Y (K.ofBits qs[k])) := by
     intro k hk ho
     have hv : LoadHolds rd (σ (.n FinalV.queries)) (qFold + k)
-        (foldRow (lanesOf (if i = 0 then 1 else 0) phase[k].leaf) as) := hopens.fold k ho
-    rw [lanesOf_base i] at hv
+        (rowFold (levelBase i) as phase[k].leaf) := hopens.fold k ho
+    rw [rowFold_levelBase, show as.length = (levelAt n i).whir.fold from hasl.trans hfold.symm]
+      at hv
     exact final_check hy1 hy5 hQ0 (lt_of_lt_of_le hQlt (by decide)) hffM hfl hfO
       (by rw [← hqsl]; exact hk) (hposAt k hk) hv
   -- the closing rounds and the polynomial at their challenges
