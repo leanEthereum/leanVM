@@ -242,6 +242,9 @@ impl GPow {
 /// baby-step giant-step: a baby table of `g^j` for `j < 2^17`, built once per
 /// process, and the giant step `×g^(-2^17)`.
 pub(crate) fn bounded_dlog(x: F64, nbits: u32) -> Option<u128> {
+    if x == F64::ZERO {
+        return None;
+    }
     const LOG_BABY: u32 = 17;
     static TABLE: std::sync::OnceLock<(GPow, F64)> = std::sync::OnceLock::new();
     let (baby, giant) = TABLE.get_or_init(|| {
@@ -292,5 +295,23 @@ mod tests {
         assert_eq!(g.log_below(g.pow(100), 100), None);
         assert_eq!(g.log_below(g.pow(100), 101), Some(100));
         assert_eq!(g.log(F64::G.pow(MAX_CELLS as u128 + 5)), None);
+    }
+
+    /// Zero is no g-power and is fixed by the giant step, so `bounded_dlog` refuses it at once.
+    #[test]
+    fn bounded_dlog_refuses_zero_at_large_width() {
+        assert_eq!(bounded_dlog(F64::ZERO, 64), None);
+        let text = "size 2\nmain_frame 66\nF main 0 1\nS 0 0 0 0\nH 0 bitsexp 0 stack 2 64\n";
+        let program = isa::Program::__from_text(text).unwrap();
+        let err = crate::cpu::execute(&program, &[], [primitives::field::F192::ZERO; 2])
+            .err()
+            .expect("zero has no discrete log");
+        assert_eq!(
+            err.fault,
+            crate::cpu::Fault::NotAGPower {
+                what: "hint_decompose_bits_exponent value",
+                value: F64::ZERO,
+            }
+        );
     }
 }
