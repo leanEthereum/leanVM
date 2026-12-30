@@ -34,10 +34,10 @@ opcode table holds the run's rows of its opcode, as many as the instructions of 
 execution executes (`Execution.count_eq_runRows`). The stacked size counts every committed column
 at its table's height (`blocks_total_eq`):
 
-  `3·2^logMem + 2^logSize + 2^(τ₅ + 6) + 13·2^τ₀ + 13·2^τ₁ + 7·2^τ₂ + 14·2^τ₃ + 14·2^τ₄ +
+  `4·2^logMem + 2^logSize + 2^(τ₅ + 6) + 15·2^τ₀ + 15·2^τ₁ + 8·2^τ₂ + 13·2^τ₃ + 14·2^τ₄ +
   35·2^τ₅`
 
-(the three memory columns, `BYTECODE_FINAL_COUNTERS`, `q_keccak` of `2^6` rows per `KECCAK` row,
+(the four memory columns, `BYTECODE_FINAL_COUNTERS`, `q_keccak` of `2^6` rows per `KECCAK` row,
 and the committed columns of `XOR`, `MUL_NATIVE`, `SET_CONSTANT`, `DEREF`, `JUMP`, `KECCAK`,
 `KECCAK`'s without its twenty-five input lanes, its sixty-three virtual columns and the fourteen
 columns riding `q_keccak`'s spare slots), `τ_j = ⌈log₂ rows_j⌉`, and `τ₅` at least `9`
@@ -66,7 +66,7 @@ open Air.Flat (EnsembleWitness)
 
 /-! ## The stacked size -/
 
-/-- The committed columns, by table: three of the memory, `BYTECODE_FINAL_COUNTERS`, `QKECCAK`,
+/-- The committed columns, by table: four of the memory, `BYTECODE_FINAL_COUNTERS`, `QKECCAK`,
 then those of the six opcode tables (`15, 15, 8, 13, 14`, and `35` for `KECCAK`, whose input lanes
 are `q_keccak`'s, whose sixty-three virtual columns are not committed and whose columns `0 … 13`
 ride `q_keccak`'s spare slots). -/
