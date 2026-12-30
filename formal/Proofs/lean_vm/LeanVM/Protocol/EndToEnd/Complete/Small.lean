@@ -67,19 +67,19 @@ open Air.Flat (EnsembleWitness)
 /-! ## The stacked size -/
 
 /-- The committed columns, by table: three of the memory, `BYTECODE_FINAL_COUNTERS`, `QKECCAK`,
-then those of the six opcode tables (`13, 13, 7, 14, 14`, and `35` for `KECCAK`, whose input lanes
+then those of the six opcode tables (`15, 15, 8, 13, 14`, and `35` for `KECCAK`, whose input lanes
 are `q_keccak`'s, whose sixty-three virtual columns are not committed and whose columns `0 … 13`
 ride `q_keccak`'s spare slots). -/
 theorem committedColumns_tables : committedColumns.map (fun c ↦ c.1) =
     List.replicate 4 0 ++ [1, 2] ++ List.replicate 15 3 ++ List.replicate 15 4 ++
-      List.replicate 8 5 ++ List.replicate 15 6 ++ List.replicate 14 7 ++
+      List.replicate 8 5 ++ List.replicate 13 6 ++ List.replicate 14 7 ++
         List.replicate 35 8 := by
   decide +kernel
 
 /-- **The stacked size**: every committed column at its table's height. -/
 theorem blocks_total_eq (prog : LeanIsaProgram) (s : Sizes) : (LeanIsa.blocks prog s).total =
     4 * 2 ^ s.logMem + 2 ^ prog.logSize + 2 ^ (s.τ 5 + 6) + 15 * 2 ^ s.τ 0 +
-      15 * 2 ^ s.τ 1 + 8 * 2 ^ s.τ 2 + 15 * 2 ^ s.τ 3 + 14 * 2 ^ s.τ 4 + 35 * 2 ^ s.τ 5 := by
+      15 * 2 ^ s.τ 1 + 8 * 2 ^ s.τ 2 + 13 * 2 ^ s.τ 3 + 14 * 2 ^ s.τ 4 + 35 * 2 ^ s.τ 5 := by
   rw [Blocks.total_eq_sum]
   have h1 : ∑ b : Fin (LeanIsa.blocks prog s).n, 2 ^ (LeanIsa.blocks prog s).size b =
       ((LeanIsa.stackOrder prog s).map fun c ↦ 2 ^ kappa prog s c).sum :=

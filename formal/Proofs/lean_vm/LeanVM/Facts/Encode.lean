@@ -68,8 +68,6 @@ theorem encode_vector {n : ℕ} (v : Vector α n) : encode v = v.toList.flatMap 
 
 /-! ## The ISA -/
 
-theorem encode_derefMode (m : DerefMode) : encode m = [m.ctorIdx] := rfl
-
 theorem encode_keccakFlags (f : KeccakFlags) :
     encode f = [(LeanVM.Arithmetization.keccakFlagWord f).lane.toNat] := rfl
 
@@ -84,8 +82,8 @@ theorem encode_keccakFlags (f : KeccakFlags) :
 @[simp] theorem encode_setConstant (o : K) (k : E) :
     encode (LeanIsaInstruction.setConstant o k) = 2 :: encode (o, k) := rfl
 
-@[simp] theorem encode_deref (a b c : K) (m : DerefMode) :
-    encode (LeanIsaInstruction.deref a b c m) = 3 :: encode (a, b, c, m) := rfl
+@[simp] theorem encode_deref (a b c : K) :
+    encode (LeanIsaInstruction.deref a b c) = 3 :: encode (a, b, c) := rfl
 
 @[simp] theorem encode_jump (c d f : K) :
     encode (LeanIsaInstruction.jump c d f) = 4 :: encode (c, d, f) := rfl
