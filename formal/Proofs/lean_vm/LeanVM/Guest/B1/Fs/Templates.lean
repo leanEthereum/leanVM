@@ -242,6 +242,24 @@ theorem length_rateIns {k : ℕ} (hk : k ≤ 4) {rate : List V} (hr : 2 * k ≤ 
   | 3, _ => simp [rateIns]; omega
   | 4, _ => simp [rateIns]; omega
 
+/-- A value `rateIns` reads is one of the rate's or of the padding run's four from `z`. -/
+theorem mem_rateIns {k : ℕ} {rate : List V} {z : ℕ} {v : V} (h : v ∈ rateIns k rate z) :
+    v ∈ rate ∨ ∃ i < 4, v = .n (z + i) := by
+  have hz : ∀ {l : List V}, v ∈ l → (∀ u ∈ l, ∃ i < 4, u = V.n (z + i)) → ∃ i < 4, v = .n (z + i) :=
+    fun hv hl ↦ hl v hv
+  match k, h with
+  | 0, h =>
+    exact .inr (hz (l := [.n z, .n z, .n z, .n z, .n z, .n (z + 1), .n (z + 2), .n (z + 3)]) h (by simp))
+  | 1, h =>
+    rcases List.mem_append.mp h with h | h
+    · exact .inl (List.mem_of_mem_take h)
+    · exact .inr (hz h (by simp))
+  | 2, h | 3, h =>
+    rcases List.mem_append.mp h with h | h
+    · exact .inl (List.mem_of_mem_take h)
+    · exact .inr (hz h (by simp))
+  | _ + 4, h => exact .inl (List.mem_of_mem_take h)
+
 /-- `fs_perm(sp, rate, 3)`'s tail run from `t` (`tail=[rate[4], rate[5], 0, 0]`): copies of the
 third scalar's two cells `r4`, `r5`, then two zeros. -/
 def tail3T (r4 r5 : V) (t : ℕ) : List Stmt :=

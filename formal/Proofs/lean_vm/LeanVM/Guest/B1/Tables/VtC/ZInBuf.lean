@@ -76,7 +76,7 @@ theorem vtZt_inBuf {bufs : List (E × ℕ)} {N : ℕ} (b11 : (σv (.n (val% «ve
     LoadsInBuf σv bufs ((vtPre.drop vtZtLo).take (vtZtHi - vtZtLo)) := by
   intro d p off hm
   have hr := vt_load_rest zTail_rest hm
-  simp only [zTRest, List.mem_cons, Stmt.atom.injEq, Atom.load.injEq, reduceCtorEq, false_or,
+  simp only [zTRest, vtLastT, permA, List.mem_cons, Stmt.atom.injEq, Atom.load.injEq, reduceCtorEq, false_or,
     or_false, List.not_mem_nil] at hr
   rcases hr with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ <;> exact vt_inBuf_direct b11 (by omega)
 
