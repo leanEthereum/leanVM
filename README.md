@@ -143,7 +143,7 @@ aggregation, 32 blobs
 
 ### leanPCS
 
-Specification: [leanPCS](https://github.com/leanEthereum/leanPCS), at commit [`67e63be`](https://github.com/leanEthereum/leanPCS/tree/67e63be30398cc1df4e22c23dea1b7b01f6a5ade), except that a leaf of the commitment's tree lists its lanes from lane 0, where that commit lists them from the last: the same words have another root.
+Specification: [leanPCS](https://github.com/leanEthereum/leanPCS).
 
 ```bash
 cargo leanvm-bench aggregate --leanpcs 4 --leanpcs-variables 27 --log-inv-rate 1 --repeat 3
