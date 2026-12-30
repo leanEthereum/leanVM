@@ -95,25 +95,20 @@ theorem SafeAt.cast {k q q' : ℕ} (h : SafeAt prog Γ fp k q) (e : q = q') : Sa
 /-- Through a straight-line instruction. -/
 theorem step_op (hL : Loaded prog Γ code) {pos k : ℕ} {o : LOp} (hat : code[pos]? = some o)
     (hj : o.isJump = false) (hs : SafeAt prog Γ fp k pos) :
-    ∃ k', k = k' + 1 ∧ Holds Γ.L (Γ.pc0 + pos) fp (Γ.R o) ∧ SafeAt prog Γ fp k' (pos + 1) := by
+    ∃ k', k = k' + 1 ∧ Holds Γ.L fp (Γ.R o) ∧ SafeAt prog Γ fp k' (pos + 1) := by
   obtain ⟨hf, hpc⟩ := hL.at hat
   exact SafeReached.fallThrough hf hpc (by rw [Γ.R_isJump, hj]) hs
 
 /-- Through a run of straight-line instructions. -/
 theorem seg_run (hL : Loaded prog Γ code) : ∀ (ops : List LOp) (pos k : ℕ),
     (∀ o ∈ ops, o.isJump = false) → CodeAt code pos ops → SafeAt prog Γ fp k pos →
-    ∃ k', k = k' + ops.length ∧ SegHolds Γ fp ops pos ∧ SafeAt prog Γ fp k' (pos + ops.length)
+    ∃ k', k = k' + ops.length ∧ SegHolds Γ fp ops ∧ SafeAt prog Γ fp k' (pos + ops.length)
   | [], pos, k, _, _, hs => ⟨k, rfl, fun _ h => absurd h (Nat.not_lt_zero _), hs⟩
   | o :: os, pos, k, hj, hat, hs => by
       obtain ⟨h0, h1⟩ := codeAt_cons.mp hat
       obtain ⟨k1, rfl, ho, hs1⟩ := step_op hL h0 (hj o (by simp)) hs
       obtain ⟨k2, rfl, hos, hs2⟩ := seg_run hL os (pos + 1) k1 (fun o' h => hj o' (by simp [h])) h1 hs1
-      refine ⟨k2, by simp; omega, fun i hi => ?_, hs2.cast (by simp; omega)⟩
-      cases i with
-      | zero => simpa using ho
-      | succ i =>
-          have := hos i (by simpa using hi)
-          simpa [Nat.add_assoc, Nat.add_comm 1 i] using this
+      exact ⟨k2, by simp; omega, segHolds_cons.mpr ⟨ho, hos⟩, hs2.cast (by simp; omega)⟩
 
 /-- Through a `JUMP`. -/
 theorem jumpAt_of_run (hL : Loaded prog Γ code) {pos k oc od of : ℕ} {fall : Prop}
@@ -310,8 +305,7 @@ theorem PStmt.sem_of_run (hL : Loaded prog Γ code) {n : ℕ}
       obtain ⟨⟨hpre, hj, -⟩, hrets⟩ := hat
       obtain ⟨k1, rfl, hsegs, hs1⟩ := seg_run hL _ pos k (callPre_noJump pos c) hpre hs
       have hafter : ∀ k' ≤ k1, SafeAt prog Γ fp k' (pos + (callPre pos c).length + 1) →
-          SegHolds Γ fp (callRets c.nfp c.args.length c.rets) (pos + (callPre pos c).length + 1) ∧
-            next := by
+          SegHolds Γ fp (callRets c.nfp c.args.length c.rets) ∧ next := by
         intro k' hk' hs'
         obtain ⟨k'', rfl, hr, hs''⟩ := seg_run hL _ _ k' (callRets_noJump _ _ _)
           (by simpa [Nat.add_assoc] using hrets) hs'

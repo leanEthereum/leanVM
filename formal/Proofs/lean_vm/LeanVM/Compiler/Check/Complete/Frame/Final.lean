@@ -106,7 +106,7 @@ theorem opOK_check {κ₀ : ℕ} {W : World κ₀} {tf : TracedFn} {pf : Placed}
         intro κ L hA
         have := hA.2.2.2.2 s k w hk hsw
         rw [htb] at this
-        show Holds L _ (addressOfIndex 0) _
+        show Holds L (addressOfIndex 0) _
         cases k with
         | «at» f i | entry f =>
             cases hsw

@@ -216,8 +216,8 @@ theorem stage_run {ex exL : Exit} {x : V} {arms : List (List Stmt)} {rest : List
 /-! ## Chains -/
 
 /-- **A table read at a selector in range**: the cell holds the pc of the arm the slot names. -/
-theorem slot_entry (env : PlaceEnv Γ fp ctx C U slots B) {pc lx first e : ℕ} {x : V} {j i : ℕ}
-    (hslot : Holds Γ.L pc fp (Γ.R (.slot lx first e)))
+theorem slot_entry (env : PlaceEnv Γ fp ctx C U slots B) {lx first e : ℕ} {x : V} {j i : ℕ}
+    (hslot : Holds Γ.L fp (Γ.R (.slot lx first e)))
     (hlx : wd Γ.L fp lx = valP Γ.L fp F x) (hxj : valP Γ.L fp F x = ofK (addressOfIndex j))
     (hfill : slots[first + j]? = some (.at ctx.id i)) (hi : Γ.pc0 + i < 2 ^ 128) :
     wd Γ.L fp e = Γ.tgt i := by

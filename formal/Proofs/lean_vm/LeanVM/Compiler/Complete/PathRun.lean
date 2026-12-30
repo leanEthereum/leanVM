@@ -90,13 +90,13 @@ def ArW (xv : V) (pas : List (List PStmt)) : Prop :=
 variable {prog Γ₀ L fp σ hdr FS Ag cl KR}
 
 /-- A straight-line instruction on frame words holds on the memory. -/
-theorem hw_at (hA : Ag κ L) {pc : ℕ} {o : LOp} (h : HW Γ₀ fp Ag pc o) :
-    Holds L pc (addressOfIndex fp) ((onL Γ₀ L).R o) :=
+theorem hw_at (hA : Ag κ L) {o : LOp} (h : HW Γ₀ fp Ag o) :
+    Holds L (addressOfIndex fp) ((onL Γ₀ L).R o) :=
   h κ L hA
 
 /-- Straight-line instructions on frame words hold on the memory. -/
-theorem segW_at (hA : Ag κ L) {ops : List LOp} {pos : ℕ} (h : SegW Γ₀ fp Ag ops pos) :
-    SegHolds (onL Γ₀ L) (addressOfIndex fp) ops pos :=
+theorem segW_at (hA : Ag κ L) {ops : List LOp} (h : SegW Γ₀ fp Ag ops) :
+    SegHolds (onL Γ₀ L) (addressOfIndex fp) ops :=
   fun i hi => h i hi κ L hA
 
 theorem idx_mul (a b : ℕ) : addressOfIndex a * addressOfIndex b = addressOfIndex (a + b) := by

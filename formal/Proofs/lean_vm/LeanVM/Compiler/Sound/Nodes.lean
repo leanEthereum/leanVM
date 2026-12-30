@@ -27,47 +27,42 @@ variable {κ : ℕ} {Γ : Site κ} {fp : K}
 
 /-! ## Runs of instructions -/
 
-theorem segHolds_append {a b : List LOp} {pos : ℕ} :
-    SegHolds Γ fp (a ++ b) pos ↔ SegHolds Γ fp a pos ∧ SegHolds Γ fp b (pos + a.length) := by
-  induction a generalizing pos with
-  | nil =>
-      simp only [List.nil_append, List.length_nil, Nat.add_zero, iff_and_self]
-      exact fun _ _ h => absurd h (Nat.not_lt_zero _)
-  | cons o os ih =>
-      rw [List.cons_append, segHolds_cons, segHolds_cons, ih, List.length_cons, and_assoc]
-      have : pos + 1 + os.length = pos + (os.length + 1) := by omega
-      rw [this]
+theorem segHolds_append {a b : List LOp} :
+    SegHolds Γ fp (a ++ b) ↔ SegHolds Γ fp a ∧ SegHolds Γ fp b := by
+  induction a with
+  | nil => exact ⟨fun h => ⟨fun _ h => absurd h (Nat.not_lt_zero _), h⟩, fun h => h.2⟩
+  | cons o os ih => rw [List.cons_append, segHolds_cons, segHolds_cons, ih, and_assoc]
 
 /-- Instruction `k` of a run made of a list, one instruction an element. -/
-theorem segHolds_zipIdx {l : List ℕ} {f : ℕ × ℕ → LOp} {pos : ℕ}
-    (h : SegHolds Γ fp (l.zipIdx.map f) pos) (k : ℕ) (hk : k < l.length) :
-    Holds Γ.L (Γ.pc0 + pos + k) fp (Γ.R (f (l[k], k))) := by
+theorem segHolds_zipIdx {l : List ℕ} {f : ℕ × ℕ → LOp}
+    (h : SegHolds Γ fp (l.zipIdx.map f)) (k : ℕ) (hk : k < l.length) :
+    Holds Γ.L fp (Γ.R (f (l[k], k))) := by
   have := h k (by simpa using hk)
   simpa using this
 
 /-! ## What the instructions of a frame's plumbing say -/
 
-theorem holds_deref_read {pc p off o : ℕ} (h : Holds Γ.L pc fp (Γ.R (.deref p off o))) :
+theorem holds_deref_read {p off o : ℕ} (h : Holds Γ.L fp (Γ.R (.deref p off o))) :
     Γ.L.read ((wd Γ.L fp p).limb 0 * addressOfIndex off) = Γ.L.read (fp * addressOfIndex o) := by
   obtain ⟨pw, v, hp, _, ho, hr⟩ := h
   rw [wd_of_read hp, ho]
   exact hr
 
 /-- A `DEREF` of a cell whose word is known: the word it points at. -/
-theorem holds_deref_word {pc p off o : ℕ} {w : E} (h : Holds Γ.L pc fp (Γ.R (.deref p off o)))
+theorem holds_deref_word {p off o : ℕ} {w : E} (h : Holds Γ.L fp (Γ.R (.deref p off o)))
     (ho : wd Γ.L fp o = w) : Γ.L.read ((wd Γ.L fp p).limb 0 * addressOfIndex off) = some w :=
   ho ▸ (holds_deref h).2
 
 /-- **The callee's frame holds its own pointer**, by the caller's store of the cell `nfp` of that
 pointer through itself. -/
-theorem holds_deref_self {pc nfp off : ℕ} (h : Holds Γ.L pc fp (Γ.R (.deref nfp off nfp))) :
+theorem holds_deref_self {nfp off : ℕ} (h : Holds Γ.L fp (Γ.R (.deref nfp off nfp))) :
     wd Γ.L ((wd Γ.L fp nfp).limb 0) off = ofK ((wd Γ.L fp nfp).limb 0) := by
   obtain ⟨hK, hr⟩ := holds_deref h
   rw [wd, hr, ← eq_ofK_limb hK]
   rfl
 
 /-- A copy into the next frame: the cell there holds what this frame's cell does. -/
-theorem holds_mulNext {pc a one c : ℕ} (h : Holds Γ.L pc fp (Γ.R (.mulNextFrame a one c)))
+theorem holds_mulNext {a one c : ℕ} (h : Holds Γ.L fp (Γ.R (.mulNextFrame a one c)))
     (hone : wd Γ.L fp one = 1) :
     Γ.L.read (fp * addressOfIndex Γ.frame * addressOfIndex c) =
       Γ.L.read (fp * addressOfIndex a) := by
@@ -77,7 +72,7 @@ theorem holds_mulNext {pc a one c : ℕ} (h : Holds Γ.L pc fp (Γ.R (.mulNextFr
   rw [ha, ← hc, mul_assoc, addressOfIndex, addressOfIndex, addressOfIndex, ← pow_add]
 
 /-- A `SET` into the next frame: the cell there holds the word of the limbs. -/
-theorem holds_setNext {pc c c0 c1 c2 : ℕ} (h : Holds Γ.L pc fp (Γ.R (.setNextFrame c c0 c1 c2))) :
+theorem holds_setNext {c c0 c1 c2 : ℕ} (h : Holds Γ.L fp (Γ.R (.setNextFrame c c0 c1 c2))) :
     Γ.L.read (fp * addressOfIndex Γ.frame * addressOfIndex c) = some (Core.word c0 c1 c2) := by
   have h' : Γ.L.read (fp * addressOfIndex (Γ.frame + c)) = some (Core.word c0 c1 c2) := h
   rw [mul_assoc, addressOfIndex, addressOfIndex, ← pow_add]
@@ -85,8 +80,8 @@ theorem holds_setNext {pc c c0 c1 c2 : ℕ} (h : Holds Γ.L pc fp (Γ.R (.setNex
 
 /-- An argument of a loop helper's closing call (`nextArg`): the next frame's cell holds what this
 frame's argument cell does, where the limbs a `SET` writes are that cell's word. -/
-theorem holds_nextArg {pc a k one : ℕ} {consts : List (ℕ × ℕ × ℕ × ℕ)}
-    (h : Holds Γ.L pc fp (Γ.R (nextArg one consts (a, k)))) (hone : wd Γ.L fp one = 1)
+theorem holds_nextArg {a k one : ℕ} {consts : List (ℕ × ℕ × ℕ × ℕ)}
+    (h : Holds Γ.L fp (Γ.R (nextArg one consts (a, k)))) (hone : wd Γ.L fp one = 1)
     (hc : ∀ x ∈ consts, x.1 = k → wd Γ.L fp a = Core.word x.2.1 x.2.2.1 x.2.2.2) :
     wd Γ.L (fp * addressOfIndex Γ.frame) (argBase + k) = wd Γ.L fp a := by
   unfold nextArg at h
@@ -102,21 +97,21 @@ theorem holds_nextArg {pc a k one : ℕ} {consts : List (ℕ × ℕ × ℕ × �
       rw [wd, wd]
       exact congrArg (fun o => Option.getD o 0) (holds_mulNext h hone)
 
-theorem holds_set_entry {pc o : ℕ} {f : FnId} (hpow : Γ.l.PowOk) (hlt : Γ.ent f < 2 ^ 128)
-    (h : Holds Γ.L pc fp (Γ.R (.set o (.entry f)))) :
+theorem holds_set_entry {o : ℕ} {f : FnId} (hpow : Γ.l.PowOk) (hlt : Γ.ent f < 2 ^ 128)
+    (h : Holds Γ.L fp (Γ.R (.set o (.entry f)))) :
     wd Γ.L fp o = ofK (addressOfIndex (Γ.ent f)) :=
   (wd_of_read h).trans (Γ.l.immediateWord_pow hpow hlt)
 
-theorem holds_set_frame {pc o : ℕ} (hpow : Γ.l.PowOk) (hlt : Γ.frame < 2 ^ 128)
-    (h : Holds Γ.L pc fp (Γ.R (.set o .frameSize))) :
+theorem holds_set_frame {o : ℕ} (hpow : Γ.l.PowOk) (hlt : Γ.frame < 2 ^ 128)
+    (h : Holds Γ.L fp (Γ.R (.set o .frameSize))) :
     wd Γ.L fp o = ofK (addressOfIndex Γ.frame) :=
   (wd_of_read h).trans (Γ.l.immediateWord_pow hpow hlt)
 
 /-- A table read: the cell holds the slot at the selector. -/
-theorem holds_slot {pc x first dst : ℕ} (h : Holds Γ.L pc fp (Γ.R (.slot x first dst))) :
+theorem holds_slot {x first dst : ℕ} (h : Holds Γ.L fp (Γ.R (.slot x first dst))) :
     IsInK (wd Γ.L fp x) ∧ Γ.L.read ((wd Γ.L fp x).limb 0 *
       addressOfIndex (Γ.l.tablesBase + first)) = some (wd Γ.L fp dst) :=
-  holds_deref (pc := pc) (Γ := Γ) (p := x) (off := Γ.l.tablesBase + first) (o := dst) h
+  holds_deref (Γ := Γ) (p := x) (off := Γ.l.tablesBase + first) (o := dst) h
 
 /-- A jump, in the words of its cells. -/
 theorem jumpAt_wd {oc od of : ℕ} {fall : Prop} {taken : E → E → Prop}

@@ -185,8 +185,8 @@ theorem Ok.opOf (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.body 0
   rwa [Option.some.inj ((Array.getElem?_eq_getElem hc).symm.trans hop)] at hs
 
 /-- A `DEREF`'s address, through the executor's offsets, is a cell of the memory. -/
-theorem Ok.deref_addr (hX : X.Ok) {pc o1 o2 o1' o2' o3' : ℕ}
-    (hh : Holds X.L pc (addressOfIndex X.fp) (.deref o1' o2' o3'))
+theorem Ok.deref_addr (hX : X.Ok) {o1 o2 o1' o2' o3' : ℕ}
+    (hh : Holds X.L (addressOfIndex X.fp) (.deref o1' o2' o3'))
     (e1 : g ^ o1 = addressOfIndex o1') (e2 : g ^ o2 = addressOfIndex o2') (ho1 : o1 < maxCells) :
     ∃ b < X.U, (X.M (X.fp + o1)).limb 0 * g ^ o2 = g ^ b := by
   obtain ⟨p, v3, hp, -, -, hr⟩ := hh
@@ -407,7 +407,7 @@ theorem Ok.tie_solve (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st : MSt} {a : T
 holding the walk's invariant, one step to the next instruction (or a taken jump's target), the
 invariant at the check's state after it. -/
 theorem Ok.op_run (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.body 0)[pos]? = some o)
-    {P : Prop} {KJ : E → E → Prop} (hsem : OpSem X.Γ (addressOfIndex X.fp) o pos P KJ)
+    {P : Prop} {KJ : E → E → Prop} (hsem : OpSem X.Γ (addressOfIndex X.fp) o P KJ)
     (hKJ : ∀ d fv, KJ d fv → ∃ pc' fp', g ^ pc' = d.limb 0 ∧ g ^ fp' = fv.limb 0 ∧
       pc' < X.C.ops.size ∧ fp' < maxCells)
     (hsel : ∀ x first dst, o = .slot x first dst → X.SelIn x first)
@@ -439,7 +439,7 @@ theorem Ok.op_run (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.body
       · exact ⟨1, _, _, a1, hs, hg, Or.inl ⟨by omega, rfl, hP, hI⟩⟩
       · exact ⟨1, pc', fp', a1, hs, hg, Or.inr (Or.inl ⟨d, fv, hpc, hfp, hk, hI⟩)⟩
   | false =>
-      have hHP : Holds X.L (X.pc0 + pos) (addressOfIndex X.fp) (X.Γ.R o) ∧ P := by
+      have hHP : Holds X.L (addressOfIndex X.fp) (X.Γ.R o) ∧ P := by
         cases o <;> first | exact hsem | simp [LOp.isJump] at hj
       obtain ⟨hh, hP⟩ := hHP
       have hU := hX.U28

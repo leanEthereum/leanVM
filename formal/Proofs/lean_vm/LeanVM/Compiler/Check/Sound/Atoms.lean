@@ -54,15 +54,15 @@ def OpRel : LOp → Prop
   | .deref p off o => LoadSem Γ fp p off o
   | .jump z a b => wd Γ.L fp z = 0 → IsInK (wd Γ.L fp a) ∧ IsInK (wd Γ.L fp b)
   | .keccak m0 m1 m2 m3 t b8 cap out x0 x1 fl =>
-      ∃ pc, Holds Γ.L pc fp (.keccak m0 m1 m2 m3 t b8 cap out x0 x1 fl)
+      Holds Γ.L fp (.keccak m0 m1 m2 m3 t b8 cap out x0 x1 fl)
   | _ => True
 
 end
 
 variable {κ : ℕ} {Γ : Site κ} {fp : K}
 
-theorem opRel_of_holds (hpow : Γ.l.PowOk) (hfr : Γ.frame < 2 ^ 128) {pc : ℕ} {o : LOp}
-    (hj : plain o = true) (h : Holds Γ.L pc fp (Γ.R o)) : OpRel Γ fp o := by
+theorem opRel_of_holds (hpow : Γ.l.PowOk) (hfr : Γ.frame < 2 ^ 128) {o : LOp}
+    (hj : plain o = true) (h : Holds Γ.L fp (Γ.R o)) : OpRel Γ fp o := by
   cases o with
   | set o v => cases v with
     | const a b c => exact holds_set_const h
@@ -72,7 +72,7 @@ theorem opRel_of_holds (hpow : Γ.l.PowOk) (hfr : Γ.frame < 2 ^ 128) {pc : ℕ}
   | mul a b c => exact holds_mul h
   | deref p off o => exact holds_deref h
   | jump => cases hj
-  | keccak => exact ⟨pc, h⟩
+  | keccak => exact h
   | _ => trivial
 
 /-! ## Learning -/
@@ -382,8 +382,7 @@ theorem miOp_ok {f : Facts} {m : Mi} {o : LOp} (h : miOp F f m o = true) (hf : O
     · next m0 m1 m2 m3 t b8 cap out x0 x1 fl' =>
       simp only [Bool.and_eq_true, decide_eq_true_eq, Nat.beq_eq] at h
       obtain ⟨rfl, hins, hlen, houts⟩ := h
-      obtain ⟨pc, hk⟩ := ho
-      obtain ⟨ws, os, hwl, hol, hrd, hwr, hrel⟩ := keccakHolds_of_holds Γ.L hk
+      obtain ⟨ws, os, hwl, hol, hrd, hwr, hrel⟩ := keccakHolds_of_holds Γ.L ho
       rw [← keccakIns_eq] at hins
       have hi := cellsAre_ok hP hf hins
       have hil := (forall₂_getElem hi).1

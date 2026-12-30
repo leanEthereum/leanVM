@@ -205,7 +205,7 @@ theorem WInv.bump {en : List Ev} {nb nxt nxt' : ℕ} {st st' : MSt} {a a' : Trac
 
 /-- **A straight-line instruction the check runs plainly, on the check's state alone.** -/
 theorem Ok.op_run_m (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.body 0)[pos]? = some o)
-    (hj : o.isJump = false) (hh : Holds X.L (X.pc0 + pos) (addressOfIndex X.fp) (X.Γ.R o))
+    (hj : o.isJump = false) (hh : Holds X.L (addressOfIndex X.fp) (X.Γ.R o))
     (hsel : ∀ x first dst, o = .slot x first dst → X.SelIn x first)
     {a a1 : Track} (hH : HintsAt X.C X.M X.U X.fp a ((X.C.hints[X.pc0 + pos]?).getD []) a1)
     {st st' : MSt} (hm : MInv X.M X.fp st a1) (htab : ∀ s < X.W.slots.size, X.tab s → a1.W (X.W.layout.tablesBase + s))
@@ -284,7 +284,7 @@ theorem Ok.op_run_m (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.bo
 the first one's hints given, none at the others. -/
 theorem Ok.seg_run_m (hX : X.Ok) : ∀ (o : LOp) (os : List LOp) (pos : ℕ) {a a1 : Track} {st st' : MSt},
     CodeAt (blockOps X.pf.fn.body 0) pos (o :: os) → (∀ o' ∈ o :: os, o'.isJump = false) →
-    SegHolds X.Γ (addressOfIndex X.fp) (o :: os) pos →
+    SegHolds X.Γ (addressOfIndex X.fp) (o :: os) →
     (∀ i < os.length, (hintsAt X.cx (pos + 1 + i)).isEmpty = true) →
     (∀ o' ∈ o :: os, ∀ x first dst, o' = .slot x first dst → X.SelIn x first) →
     (o :: os).foldlM (opIn X.cx none) st = some st' →
@@ -386,7 +386,7 @@ theorem Ok.call_pre (hX : X.Ok) {pos : ℕ} {c : CallSite} {a a1 : Track} {en : 
     (hat : CodeAt (blockOps X.pf.fn.body 0) pos (callPre pos c)) (htl : c.tail = false)
     (hnh1 : (hintsAt X.cx (pos + 1)).isEmpty = true)
     (hnh : ∀ i < (callTail c).length - 1, (hintsAt X.cx (pos + 3 + i)).isEmpty = true)
-    (hseg : SegHolds X.Γ (addressOfIndex X.fp) (callPre pos c) pos)
+    (hseg : SegHolds X.Γ (addressOfIndex X.fp) (callPre pos c))
     (hH : HintsAt X.C X.M X.U X.fp a ((X.C.hints[X.pc0 + pos]?).getD []) a1)
     (hg : LeanVM.Compiler.Grows a a1) (hI : X.WInv en nb nxt st2 a1)
     (hm : callStoreHints (hintsAt X.cx (pos + 2)) c = some moved)
@@ -422,7 +422,8 @@ theorem Ok.call_pre (hX : X.Ok) {pos : ℕ} {c : CallSite} {a a1 : Track} {en : 
   cases hct : callTail c with
   | nil => simp [callTail] at hct
   | cons o os =>
-  rw [hct, show pos + 1 + 1 = pos + 2 from rfl] at hat' hseg'
+  rw [hct] at hseg'
+  rw [hct, show pos + 1 + 1 = pos + 2 from rfl] at hat'
   have hpos2 : pos + 2 < X.l.code.size := (hX.code (codeAt_cons.mp hat').1).1
   obtain ⟨hop3, hf3, hq3⟩ := fireH_spec h3
   obtain ⟨a3, hH3, hg3, hI3⟩ := hX.fire_tracked_pre hI2 hpos2 (callStoreHints_eq hm) hf3 hq3 hop3 hpair hnx
@@ -581,7 +582,7 @@ theorem Ok.call_post (hX : X.Ok) {c : CallSite} {pos' : ℕ} {en : List Ev} {e :
     (hpfx : en ++ [e] <+: X.es)
     (hat : CodeAt (blockOps X.pf.fn.body 0) pos' (callRets c.nfp c.args.length c.rets))
     (hnh : ∀ i < c.rets.length, (hintsAt X.cx (pos' + i)).isEmpty = true)
-    (hseg : SegHolds X.Γ (addressOfIndex X.fp) (callRets c.nfp c.args.length c.rets) pos')
+    (hseg : SegHolds X.Γ (addressOfIndex X.fp) (callRets c.nfp c.args.length c.rets))
     (hgJ : LeanVM.Compiler.Grows a aJ) (hnfp : st6.has c.nfp = true)
     (hkfp : X.M (X.fp + c.nfp) = ofK (g ^ kfp))
     (hheap : ∀ i < c.rets.length, kfp + (2 + c.args.length + i) < maxCells ∧

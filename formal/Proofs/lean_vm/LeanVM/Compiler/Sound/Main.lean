@@ -168,7 +168,7 @@ theorem World.tablesBase (hW : W.Compiled) {tf : TracedFn} {pf : Placed} (h : W.
   split <;> rfl
 
 /-- A slot's `SET` in `main`'s frame at `1` writes its word. -/
-theorem slot_of_set {Γ : Site κ} {pc b s : ℕ} {v : KVal} {w : E} (h : Holds Γ.L pc 1 (Γ.R (.set (b + s) v)))
+theorem slot_of_set {Γ : Site κ} {b s : ℕ} {v : KVal} {w : E} (h : Holds Γ.L 1 (Γ.R (.set (b + s) v)))
     (hw : SlotWord Γ.l v = some w) : Γ.L.read (addressOfIndex (b + s)) = some w := by
   cases v with
   | «at» f i | entry f =>

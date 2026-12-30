@@ -100,7 +100,7 @@ theorem callIf_words (hS : SiteOK Γ Ag cl ctx e I) (hi : Inv e I st Φ) {c : V}
       (hσ _ (hu _ (List.mem_cons_of_mem _ (List.getElem_mem _)))).symm⟩
   have hent1 : fwd I.hdr ⟨patchT I Ψ σ', kh⟩ s.entry = kwOf Γ (.entry s.callee) := by
     rw [hcal]; exact hfe.trans (hS.hkw _)
-  have hrs : SegW Γ I.fp (Ag σ' Ψ kh) (callRets s.nfp s.args.length s.rets) (pos + (callPre pos s).length + 1) := by
+  have hrs : SegW Γ I.fp (Ag σ' Ψ kh) (callRets s.nfp s.args.length s.rets) := by
     rw [hrets]
     exact callRets_segW hrd (hsz fn) hfn fun k hk => absurd hk (Nat.not_lt_zero _)
   simp only [wLc, wS, hcs]
