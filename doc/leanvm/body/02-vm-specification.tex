@@ -53,7 +53,7 @@ The memory log-size $\kmem$ (with $1\le\kmem\le 30$) and the memory witness (exc
 \begin{itemize}
   \item an fp-relative reference $o=\gen^{\,j}$, which names the memory word $\mem[\fp\cdot o]$;
   \item one $\K$-limb of an immediate value ($k_0,k_1,k_2$ in \texttt{SET\_CONSTANT});
-  \item flags: bits that select a variant (\texttt{DEREF}'s mode, \texttt{KECCAK}'s $F$).
+  \item flags: bits that select a variant (\texttt{KECCAK}'s $F$).
 \end{itemize}
 
 \paragraph{Instruction set.} The machine has six different instructions.
@@ -65,7 +65,7 @@ Instruction & Operands & Semantics\\
 \texttt{XOR}           & $[o_A,o_B,o_C]$ & $\loc{o_C}=\loc{o_A}+\loc{o_B}$ (addition in $\E$)\\
 \texttt{MUL\_NATIVE}   & $[o_A,o_B,o_C]$ & $\loc{o_C}=\loc{o_A}\cdot\loc{o_B}$ (multiplication in $\E$)\\
 \texttt{SET\_CONSTANT} & $[o,k_0,k_1,k_2]$ & $\loc{o}=k_0+k_1y+k_2y^2$\\
-\texttt{DEREF}         & $[o_1,o_2,o_3;\,\dmode]$ & $\mem[\loc{o_1}\cdot o_2]=\srcsel{\dmode}$ (see below)\\
+\texttt{DEREF}         & $[o_1,o_2,o_3]$ & $\mem[\loc{o_1}\cdot o_2]=\loc{o_3}$ (see below)\\
 \texttt{JUMP}          & $[o_c,o_d,o_f]$ & conditional jump (see below)\\
 \texttt{KECCAK}        & $\begin{array}[t]{@{}l@{}}[o_{m_0},\dots,o_{m_3},o_{\mathit{tail}},o_{\mathit{b8}},\\ \;\:o_{\mathit{cap}},o_{\mathit{out}},o_{x_0},o_{x_1};\,F]\end{array}$ & one Keccak permutation (see below)\\
 \hline
@@ -73,17 +73,7 @@ Instruction & Operands & Semantics\\
 \end{center}
 
 
-\texttt{DEREF} stores, at the dereferenced address $\loc{o_1}\cdot o_2$, a value chosen by a \emph{store mode} $\dmode\in\{\texttt{deref\_cell}[o_3],\texttt{deref\_pc},\texttt{deref\_fp}\}$:
-\[
-  \srcsel{\dmode}\;=\;
-  \begin{cases}
-    \loc{o_3} & \dmode=\texttt{deref\_cell}[o_3] \quad(\text{the local cell at offset }o_3 \in \K),\\
-    \gen^{2}\cdot\pc & \dmode=\texttt{deref\_pc} \quad(\text{the current program counter advanced by two}),\\
-    \fp & \dmode=\texttt{deref\_fp} \quad(\text{the current frame pointer}).
-  \end{cases}
-\]
-
-Additionally, it asserts $\loc{o_1} \in \K$.
+\texttt{DEREF} asserts that the word at the dereferenced address $\loc{o_1}\cdot o_2$ is the local word $\loc{o_3}$. Additionally, it asserts $\loc{o_1} \in \K$.
 
 \vspace{5mm}
 

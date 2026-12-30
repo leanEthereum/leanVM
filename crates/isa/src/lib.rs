@@ -111,7 +111,6 @@ pub enum Op {
         o1: u32,
         o2: u32,
         o3: u32,
-        mode: DerefMode,
     },
     Jump {
         oc: u32,
@@ -193,28 +192,6 @@ impl KeccakFlags {
     }
 }
 
-/// The source `DEREF` stores at `mem[loc_o1·o2]`: a local cell, the return
-/// address `g²·pc`, or the frame pointer. Encoded as two boolean flags `(f_pc,
-/// f_fp)`: `Cell=(0,0)`, `Pc=(1,0)`, `Fp=(0,1)`, keeping the store constraint degree 2.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DerefMode {
-    Cell,
-    Pc,
-    Fp,
-}
-
-impl DerefMode {
-    /// The `f_pc` flag.
-    pub const fn f_pc(self) -> bool {
-        matches!(self, Self::Pc)
-    }
-
-    /// The `f_fp` flag.
-    pub const fn f_fp(self) -> bool {
-        matches!(self, Self::Fp)
-    }
-}
-
 /// Where a computed-advice bit buffer lives. Frame cells are ordinary memory, so
 /// a run of them serves as well as a heap region and costs no `DEREF` to index at
 /// a compile-time offset; the heap form stays for a buffer indexed at run time.
@@ -248,8 +225,6 @@ pub enum RHint {
     /// `Alloc` of `sizes[k]` cells, where `m[fp+sel] = g^k`: a dispatched call's frame, sized
     /// by the arm it selects.
     AllocArm { ptr: Off, sel: Off, sizes: Vec<u32> },
-    /// Write the address of frame cell `cell`, `g^{fp+cell}`, to `fp+ptr`.
-    CellAddress { ptr: Off, cell: Off },
     /// Pop stream `name`'s next entry (`len` values) into frame cells `fp+base+k`.
     WitnessStack { name: String, base: Off, len: u32 },
     /// Pop stream `name`'s next entry (`len` values) into heap cells `m[fp+ptr]·g^{lo+k}`.

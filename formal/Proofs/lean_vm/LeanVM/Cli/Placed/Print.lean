@@ -65,7 +65,6 @@ def pRHint : RHint → String
   | .windowsExp v d a b c e => s!"(.windowsExp {v} {pDest d} {a} {b} {c} {e})"
   | .fieldLimbs v b l => s!"(.fieldLimbs {v} {b} {l})"
   | .inverse v d => s!"(.inverse {v} {d})"
-  | .cellAddress p c => s!"(.cellAddress {p} {c})"
 
 def pCount : LoopCount → String
   | .constant n => s!"(.constant {n})"
@@ -92,7 +91,7 @@ def pOp : LOp → String
   | .set o k => s!"(.set {o} {pKVal k})"
   | .xor a b c => s!"(.xor {a} {b} {c})"
   | .mul a b c => s!"(.mul {a} {b} {c})"
-  | .deref a b c m => s!"(.deref {a} {b} {c} {match m with | .cell => ".cell" | .pc => ".pc" | .fp => ".fp"})"
+  | .deref a b c => s!"(.deref {a} {b} {c})"
   | .jump a b c => s!"(.jump {a} {b} {c})"
   | .slot x f d => s!"(.slot {x} {f} {d})"
   | .keccak a b c d e f g h i j fl => s!"(.keccak {a} {b} {c} {d} {e} {f} {g} {h} {i} {j} {flagsName fl})"
@@ -108,13 +107,13 @@ partial def pStmt : PStmt → String
       let loop := match c.loop with
         | none => "none"
         | some l => s!"(some {pCount l})"
-      s!"(.call {pHints h} ⟨{c.callee}, {c.nfp}, {c.entry}, {c.oc}, {pNats c.args}, {pNats c.rets}, {loop}, \
+      s!"(.call {pHints h} ⟨{c.callee}, {c.nfp}, {c.entry}, {c.oc}, {c.sfp}, {c.back}, {pNats c.args}, {pNats c.rets}, {loop}, \
         {pBool c.tail}⟩)"
   | .loopNext h c n e oc one a k =>
       s!"(.loopNext {pHints h} {c} {n} {e} {oc} {one} {pNats a} \
         {pList (k.map fun (p, x, y, z) => s!"({p}, {x}, {y}, {z})")})"
-  | .dispatch h cs n j x e one f a r =>
-      s!"(.dispatch {pHints h} {pNats cs} {n} {j} {x} {e} {one} {f} {pNats a} {pNats r})"
+  | .dispatch h cs n j x e one sfp f a r =>
+      s!"(.dispatch {pHints h} {pNats cs} {n} {j} {x} {e} {one} {sfp} {f} {pNats a} {pNats r})"
   | .ret h o => s!"(.ret {pHints h} {o})"
   | .halt h o d => s!"(.halt {pHints h} {o} {d})"
 

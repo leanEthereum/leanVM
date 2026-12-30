@@ -38,7 +38,7 @@ def PStmt.callsB (ok : Option Cell → FnId → Bool) : PStmt → Bool
   | .chain _ _ _ _ _ _ _ stages => callsSg ok stages
   | .call _ c => ok (some c.oc) c.callee
   | .loopNext _ g _ _ _ _ _ _ => ok none g
-  | .dispatch _ gs _ _ _ _ _ _ _ _ => gs.all (ok none)
+  | .dispatch _ gs _ _ _ _ _ _ _ _ _ => gs.all (ok none)
   | .ret _ _ => true
   | .halt _ _ _ => true
 def callsL (ok : Option Cell → FnId → Bool) : List PStmt → Bool

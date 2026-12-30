@@ -36,7 +36,7 @@ def PStmt.callees : PStmt → List FnId
   | .chain _ _ _ _ _ _ _ stages => calleesSg stages
   | .call _ c => [c.callee]
   | .loopNext _ g _ _ _ _ _ _ => [g]
-  | .dispatch _ gs _ _ _ _ _ _ _ _ => gs
+  | .dispatch _ gs _ _ _ _ _ _ _ _ _ => gs
   | .ret _ _ => []
   | .halt _ _ _ => []
 def calleesL : List PStmt → List FnId
@@ -60,7 +60,7 @@ mutual
 def PStmt.tables : PStmt → List (Nat × Nat)
   | .ite _ _ _ _ z _ _ _ n => tablesL z ++ tablesL n
   | .chain _ _ _ _ _ _ firsts stages => stageTables firsts stages ++ tablesSg stages
-  | .dispatch _ gs _ _ _ _ _ first _ _ => [(first, gs.length)]
+  | .dispatch _ gs _ _ _ _ _ _ first _ _ => [(first, gs.length)]
   | _ => []
 def tablesL : List PStmt → List (Nat × Nat)
   | [] => []
@@ -79,7 +79,7 @@ def PStmt.renumber (r : Nat → Nat) : PStmt → PStmt
   | .op h (.slot x f d) => .op h (.slot x (r f) d)
   | .ite h c b s z e d o n => .ite h c b s (renumberL r z) e d o (renumberL r n)
   | .chain h j x e o s firsts stages => .chain h j x e o s (firsts.map r) (renumberSg r stages)
-  | .dispatch h gs p j x e o first as rs => .dispatch h gs p j x e o (r first) as rs
+  | .dispatch h gs p j x e o s first as rs => .dispatch h gs p j x e o s (r first) as rs
   | s => s
 def renumberL (r : Nat → Nat) : List PStmt → List PStmt
   | [] => []

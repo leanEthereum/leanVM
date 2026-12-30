@@ -63,16 +63,14 @@ def toOffset (e : Expr) : Except String Expr := do
   let isa := `LeanVM.Semantics.LeanIsaInstruction
   let off (c : Name) (xs : Array Expr) := mkAppN (mkConst (`LeanVM.Core.OffsetInstruction ++ c)) xs
   let .const n _ := e.getAppFn | throw s!"not an instruction of the guest's code: {e}"
-  if n == isa ++ `xor || n == isa ++ `mulNative || n == isa ++ `jump then
-    let c := if n == isa ++ `xor then `xor else if n == isa ++ `mulNative then `mul else `jump
+  if n == isa ++ `xor || n == isa ++ `mulNative || n == isa ++ `jump || n == isa ++ `deref then
+    let c := if n == isa ++ `xor then `xor else if n == isa ++ `mulNative then `mul
+      else if n == isa ++ `jump then `jump else `deref
     return off c (← (← argsOf n 3 e).mapM operand)
   if n == isa ++ `setConstant then
     let xs ← argsOf n 2 e
     let ks ← argsOf `LeanVM.Guest.Data.k 3 xs[1]!
     return off `set #[← operand xs[0]!, ks[0]!, ks[1]!, ks[2]!]
-  if n == isa ++ `deref then
-    let xs ← argsOf n 4 e
-    return off `deref ((← xs[0:3].toArray.mapM operand).push xs[3]!)
   if n == isa ++ `keccak then
     let xs ← argsOf n 7 e
     return off `keccak ((← appOperands `LeanVM.Semantics.quad 4 xs[0]!) ++

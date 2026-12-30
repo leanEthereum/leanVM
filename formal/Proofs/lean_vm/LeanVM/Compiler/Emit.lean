@@ -21,7 +21,7 @@ every target is known where its `SET` is written, with no backpatching.
 
 The calling convention: a frame's cells
 `0` and `1` hold the return pc and the caller's frame pointer, the arguments follow from cell
-`2`, then the return cells.
+`2`, then the return cells, then the frame's own pointer. The caller writes them all.
 
 Invariants: `(emitBlock f b acc).1.size = acc.size + blockSize b`
 (`size_emitBlock`, `Sound/Fills.lean`), which is what makes every `KVal.local` the index of the instruction meant;
@@ -47,9 +47,9 @@ def stmtSize : PStmt → Nat
   | .ite _ _ _ _ zero hasElse _ _ nonzero =>
       2 + blockSize zero + (if hasElse then 2 + blockSize nonzero else 0)
   | .chain _ _ _ _ _ _ _ stages => 3 + stagesSize stages
-  | .call _ c => 1 + c.args.length + (if c.loop.isSome then 1 else 0) + 3 + c.rets.length
+  | .call _ c => 1 + (if c.tail then 0 else 1) + c.args.length + 4 + c.rets.length
   | .loopNext _ _ _ _ _ _ args _ => 1 + args.length + 4
-  | .dispatch _ _ _ _ _ _ _ _ args rets => args.length + 5 + rets.length
+  | .dispatch _ _ _ _ _ _ _ _ _ args rets => args.length + 6 + rets.length
   | .ret _ _ => 1
   | .halt _ _ _ => 2
 
@@ -69,25 +69,27 @@ end
 /-- An instruction with no hint. -/
 def bare (o : LOp) : LInstr := ⟨o, []⟩
 
-/-- The instructions of a call: `SET entry`, the arguments stored through the
-callee's frame pointer (the frame's allocation hint on the first store), a registered loop's own
-frame pointer, the return target (this frame's own for a tail call), the jump, and the returned
-words read back. -/
-def emitCall (hints : List LHint) (c : CallSite) : List LInstr :=
+/-- The instructions of a call, the first at instruction `pos`: `SET entry`, the return address
+set to the instruction past the jump, the arguments stored through the callee's frame pointer (the
+frame's allocation hint on the first store), the callee's own frame pointer, the return target
+(this frame's own for a tail call), the jump, and the returned words read back. -/
+def emitCall (pos : Nat) (hints : List LHint) (c : CallSite) : List LInstr :=
   let n := c.args.length
   let alloc : LHint := match c.loop with
     | some count => .allocLoopFrames c.nfp c.callee count (argBase + n + 1)
     | none => .allocFrame c.nfp c.callee
   let stores : List LOp :=
-    (c.args.zipIdx.map fun (a, k) => LOp.deref c.nfp (argBase + k) a .cell) ++
-    (if c.loop.isSome then [LOp.deref c.nfp (argBase + n) c.nfp .cell] else []) ++
-    (if c.tail then [LOp.deref c.nfp 1 1 .cell, LOp.deref c.nfp 0 0 .cell]
-     else [LOp.deref c.nfp 1 0 .fp, LOp.deref c.nfp 0 0 .pc])
+    (c.args.zipIdx.map fun (a, k) => LOp.deref c.nfp (argBase + k) a) ++
+    [LOp.deref c.nfp (argBase + n + c.rets.length) c.nfp] ++
+    (if c.tail then [LOp.deref c.nfp 1 1, LOp.deref c.nfp 0 0]
+     else [LOp.deref c.nfp 1 c.sfp, LOp.deref c.nfp 0 c.back])
   let stores : List LInstr := match stores with
     | [] => []
     | s :: ss => ⟨s, [alloc]⟩ :: ss.map bare
-  [⟨.set c.entry (.entry c.callee), hints⟩] ++ stores ++ [bare (.jump c.oc c.entry c.nfp)] ++
-    c.rets.zipIdx.map fun (r, i) => bare (.deref c.nfp (argBase + n + i) r .cell)
+  [⟨.set c.entry (.entry c.callee), hints⟩] ++
+    (if c.tail then [] else [bare (.set c.back (.local (pos + n + 6)))]) ++
+    stores ++ [bare (.jump c.oc c.entry c.nfp)] ++
+    c.rets.zipIdx.map fun (r, i) => bare (.deref c.nfp (argBase + n + i) r)
 
 /-- Argument `k` of a loop helper's closing call, in cell `a`, into the next frame: a `SET` of the
 limbs `consts` names for position `k`, else a copy. -/
@@ -106,20 +108,22 @@ def emitLoopNext (hints : List LHint) (callee : FnId) (nfp entry oc one : Cell)
      bare (.mulNextFrame 0 one 0), bare (.jump oc entry nfp)]
 
 /-- The instructions of a fused `match` of calls, the first at
-instruction `pos`: the shared frame's arguments and return frame pointer, its return pc set to
-the join past the jump, the jump through the table, and the returned words read back. -/
+instruction `pos`: the shared frame's arguments, own frame pointer and return frame pointer, its
+return pc set to the join past the jump, the jump through the table, and the returned words read
+back. -/
 def emitDispatch (pos : Nat) (hints : List LHint) (callees : List FnId)
-    (nfp joinCell x entry one : Cell) (first : Nat) (args rets : List Cell) : List LInstr :=
+    (nfp joinCell x entry one sfp : Cell) (first : Nat) (args rets : List Cell) : List LInstr :=
   let n := args.length
   let stores : List LOp :=
-    (args.zipIdx.map fun (a, k) => LOp.deref nfp (argBase + k) a .cell) ++ [LOp.deref nfp 1 0 .fp]
+    (args.zipIdx.map fun (a, k) => LOp.deref nfp (argBase + k) a) ++
+      [LOp.deref nfp (argBase + n + rets.length) nfp, LOp.deref nfp 1 sfp]
   let stores : List LInstr := match stores with
     | [] => []
     | s :: ss => ⟨s, hints ++ [.allocFrameSel nfp x callees]⟩ :: ss.map bare
   stores ++
-    [bare (.set joinCell (.local (pos + n + 5))), bare (.deref nfp 0 joinCell .cell),
+    [bare (.set joinCell (.local (pos + n + 6))), bare (.deref nfp 0 joinCell),
      bare (.slot x first entry), bare (.jump one entry nfp)] ++
-    rets.zipIdx.map fun (r, i) => bare (.deref nfp (argBase + n + i) r .cell)
+    rets.zipIdx.map fun (r, i) => bare (.deref nfp (argBase + n + i) r)
 
 mutual
 /-- The code of a placed statement of the function `f`, onto the code so far, and the jump
@@ -142,11 +146,11 @@ def emitStmt (f : FnId) : PStmt → Rev LInstr × Rev Fill → Rev LInstr × Rev
       let code := ((code.push ⟨.set join (.local (pos + 3 + stagesSize stages)), hints⟩).push
         (bare (.slot x (firsts.headD 0) entry))).push (bare (.jump one entry sfp))
       emitStages f firsts stages (code, fills)
-  | .call hints c, (code, fills) => (code.appendList (emitCall hints c), fills)
+  | .call hints c, (code, fills) => (code.appendList (emitCall code.size hints c), fills)
   | .loopNext hints callee nfp entry oc one args consts, (code, fills) =>
       (code.appendList (emitLoopNext hints callee nfp entry oc one args consts), fills)
-  | .dispatch hints callees nfp joinCell x entry one first args rets, (code, fills) =>
-      (code.appendList (emitDispatch code.size hints callees nfp joinCell x entry one first args
+  | .dispatch hints callees nfp joinCell x entry one sfp first args rets, (code, fills) =>
+      (code.appendList (emitDispatch code.size hints callees nfp joinCell x entry one sfp first args
         rets), fills)
   | .ret hints one, (code, fills) => (code.push ⟨.jump one 0 1, hints⟩, fills)
   | .halt hints one dest, (code, fills) =>

@@ -351,15 +351,15 @@ impl Table for SetTable {
 
 struct DerefTable;
 
-/// The read counts' columns, after `pc`, `fp`, the three offsets, the two flags, the pointer and the local cell. The
-/// pointer word is a single K-lane, so its extension limbs are not committed and its read carries literal zeros there;
-/// the store target is derived from the local cell, the flags, `pc` and `fp`.
+/// The read counts' columns, after `pc`, `fp`, the three offsets, the pointer and the local cell. The pointer word is
+/// a single K-lane, so its extension limbs are not committed and its read carries literal zeros there; the store
+/// target holds the local cell's word.
 mod deref {
-    pub const R1: usize = 11;
-    pub const R2: usize = 12;
-    pub const R3: usize = 13;
-    pub const RBC: usize = 14;
-    pub const N: usize = 15;
+    pub const R1: usize = 9;
+    pub const R2: usize = 10;
+    pub const R3: usize = 11;
+    pub const RBC: usize = 12;
+    pub const N: usize = 13;
 }
 
 impl Table for DerefTable {
@@ -372,11 +372,10 @@ impl Table for DerefTable {
     }
     fn fill(&self, ctx: &FillCtx, out: &mut [ColumnOut]) {
         let rows = &ctx.trace.deref;
-        // Offsets and store mode are the instruction's. Neither the store target's
-        // address nor its value is committed.
+        // The offsets are the instruction's. Neither the store target's address nor its value is committed.
         ctx.cols(out, rows, |r| {
-            let (o1, o2, o3, mode) = match ctx.prog[r.pc as usize] {
-                Op::Deref { o1, o2, o3, mode } => (o1, o2, o3, mode),
+            let (o1, o2, o3) = match ctx.prog[r.pc as usize] {
+                Op::Deref { o1, o2, o3 } => (o1, o2, o3),
                 op => unreachable!("a DEREF row's pc {} holds {op:?}", r.pc),
             };
             let p = ctx.mem.word((r.fp + o1) as usize);
@@ -388,8 +387,6 @@ impl Table for DerefTable {
                 ctx.g_at(o1),
                 ctx.g_at(o2),
                 ctx.g_at(o3),
-                F64(u64::from(mode.f_pc())),
-                F64(u64::from(mode.f_fp())),
                 F64(p.c0),
                 v3[0],
                 v3[1],

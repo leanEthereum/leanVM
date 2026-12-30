@@ -62,7 +62,7 @@ def offsetsOkB : Core.OffsetInstruction → Bool
   | .xor a b c => decide (a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28)
   | .mul a b c => decide (a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28)
   | .set o _ _ _ => decide (o < 2 ^ 28)
-  | .deref a b c _ => decide (a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28)
+  | .deref a b c => decide (a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28)
   | .jump a b c => decide (a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28)
   | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 _ =>
       decide (m0 < 2 ^ 28 ∧ m1 < 2 ^ 28 ∧ m2 < 2 ^ 28 ∧ m3 < 2 ^ 28 ∧ tail + 3 < 2 ^ 28 ∧

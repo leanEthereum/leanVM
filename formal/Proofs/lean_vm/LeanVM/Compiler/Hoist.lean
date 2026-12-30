@@ -167,7 +167,7 @@ next loop frame writes no cell of this one. A `JUMP`'s cells are not counted, co
 def touched : LOp → List Cell
   | .set o _ => [o]
   | .xor a b c | .mul a b c => [a, b, c]
-  | .deref o1 _ _ _ => [o1]
+  | .deref o1 _ _ => [o1]
   | .slot x _ _ => [x]
   | .mulNextFrame a b _ => [a, b]
   | _ => []

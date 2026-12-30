@@ -67,13 +67,6 @@ open LeanVM.Semantics LeanVM.Arithmetization
 def opcodeOf? (c : K) : Option Opcode :=
   [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].find? (·.busCode = c)
 
-/-- The `DEREF` mode of its two flags. -/
-def derefModeOf? (fpc ffp : K) : Option DerefMode :=
-  if fpc = 0 ∧ ffp = 0 then some .cell
-  else if fpc = 1 ∧ ffp = 0 then some .pc
-  else if fpc = 0 ∧ ffp = 1 then some .fp
-  else none
-
 /-- The `KECCAK` flags of a flag word, `keccakFlagWord`'s inverse: none for a word with a bit
 past the thirteen flags, two `place` bits, or flags that are no valid combination. -/
 def keccakFlagsOf? (word : K) : Option KeccakFlags :=
@@ -94,9 +87,7 @@ def instrOf? (e : Array K) : Option LeanIsaInstruction := do
   | .xor => some (.xor (x 1) (x 2) (x 3))
   | .mulNative => some (.mulNative (x 1) (x 2) (x 3))
   | .setConstant => some (.setConstant (x 1) (E.ofLimbs (x 2) (x 3) (x 4)))
-  | .deref => do
-    let mode ← derefModeOf? (x 4) (x 5)
-    some (.deref (x 1) (x 2) (x 3) mode)
+  | .deref => some (.deref (x 1) (x 2) (x 3))
   | .jump => some (.jump (x 1) (x 2) (x 3))
   | .keccak => do
     let flags ← keccakFlagsOf? (x 11)

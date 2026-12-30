@@ -38,7 +38,6 @@ impl CompiledProgram {
                             let sizes: Vec<String> = sizes.iter().map(u32::to_string).collect();
                             format!("aa {ptr} {sel} {} {}", sizes.len(), sizes.join(" "))
                         }
-                        RHint::CellAddress { ptr, cell } => format!("ca {ptr} {cell}"),
                         RHint::WitnessStack { name, base, len } => format!("ws {name} {base} {len}"),
                         RHint::WitnessHeap { name, ptr, lo, len } => format!("wh {name} {ptr} {lo} {len}"),
                         RHint::Log2Ceil {

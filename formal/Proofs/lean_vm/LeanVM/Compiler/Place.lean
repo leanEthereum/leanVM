@@ -18,8 +18,8 @@ public import LeanVM.Compiler.Pow
 `placeFn` walks a core function once, with its allocation trace (`Trace`), and
 keeps: the next free cell (`next`, a bump allocator that
 a `match` rewinds for each arm), the place of every value made so far (`locs`), the pools of the
-current scope (`Scope`: constants, pure results, loads, shifted pointers, the frame's own
-pointer), which revert at the end of a branch or an arm, the hints waiting for the next
+current scope (`Scope`: constants, pure results, loads, shifted pointers), which revert at the
+end of a branch or an arm, the hints waiting for the next
 instruction, and the jump tables' length.
 
 **The walk.** The trace lists what the expansion did in order, so the two are read together: a
@@ -84,8 +84,6 @@ structure Scope where
   loads : Pool := {}
   /-- Shifted pointers by base cell: `(exp, cell)`, the cell holding the base's word times `g^exp`. -/
   mats : NMap (List (Nat × Cell)) := {}
-  /-- The cell holding this frame's pointer. -/
-  selfFp : Option Cell := none
   /-- The cells of the padding run not set yet, each with the constant it takes: the scope's next cells for those
   constants. A block inside does not use them, as it may not run. -/
   padCells : List ((Nat × Nat × Nat) × Cell) := []
@@ -281,31 +279,20 @@ def mulCell (a b : Cell) : P Cell := do
 
 /-- A `DEREF` of a cell: it is a load the scope remembers. -/
 def emitDeref (ptr : Cell) (off : Nat) (dst : Cell) : P Unit := do
-  emitOp (.deref ptr off dst .cell)
+  emitOp (.deref ptr off dst)
   modify fun s => { s with scope.loads := s.scope.loads.insertIfNew (ptr, off) dst }
 
-/-- A cell holding this frame's pointer: in `main` the cell holding `1`; else a fresh
-cell `o`, with a fresh `q` that a hint sets to the address of `o` (`RHint::CellAddress`): a `DEREF`
-through `q` writes `fp` there and a second reads it back into `o`, which pins `o` to `fp` whatever
-address the hint gave. Nothing is reserved. -/
+/-- The cell holding this frame's pointer: in `main` the cell holding `1`; else the cell past
+the return cells, which the caller wrote. -/
 def selfFp : P Cell := do
-  if (← read).isMain then return ← oneCell
-  match (← get).scope.selfFp with
-  | some o => pure o
-  | none =>
-      let q ← fresh
-      -- `o` is the next fresh cell, `q + 1`.
-      pushHint (.resolved (.cellAddress q (q + 1)))
-      emitOp (.deref q 0 0 .fp)
-      let o ← fresh
-      emitOp (.deref q 0 o .cell)
-      modify fun s => { s with scope.selfFp := some o }
-      pure o
+  let ctx ← read
+  if ctx.isMain then oneCell else pure (2 + ctx.argCells + ctx.retCells)
 
-/-- Whether cell `n` is the one the scope reads this frame's pointer from (`selfFp`). -/
+/-- Whether cell `n` is the one this frame's pointer is read from (`selfFp`). -/
 def isSelfFp (n : Cell) : P Bool := do
-  if (← read).isMain then return (← get).scope.consts.get? (1, 0, 0) == some n
-  return (← get).scope.selfFp == some n
+  let ctx ← read
+  if ctx.isMain then return (← get).scope.consts.get? (1, 0, 0) == some n
+  return n == 2 + ctx.argCells + ctx.retCells
 
 /-- The limbs of `g^e`. -/
 def gpowLimbs (e : Nat) : Nat × Nat × Nat := (gpowBits e, 0, 0)
@@ -600,7 +587,7 @@ def placeAtom (a : Atom) : P Unit := do
         let (ptr, o2) ← pointer p off
         pooled d (·.loads.get? (ptr, o2))
           (fun o sc => { sc with loads := sc.loads.insertIfNew (ptr, o2) o })
-          (fun o => .deref ptr o2 o .cell)
+          (fun o => .deref ptr o2 o)
       else
         -- A read into a cell given, or a store of the value `d`.
         let o ← cellOf d
@@ -740,9 +727,11 @@ def placeCall (f : FnId) (argVs : List V) (args rets : List Cell) (cond : Option
   let oc ← match cond with
     | some c => pure c
     | none => oneCell
+  -- The return target: this frame's pointer and the address past the jump.
+  let (sfp, back) ← if tail then pure (0, 0) else do pure (← selfFp, ← fresh)
   let hints ← takeHints
   let loop ← loopCount f argVs args
-  push (.call hints { callee := f, nfp, entry, oc, args, rets, loop, tail })
+  push (.call hints { callee := f, nfp, entry, oc, sfp, back, args, rets, loop, tail })
 
 /-- A callee is a function of the program other than `main`, of this many argument and return
 cells. -/
@@ -884,12 +873,13 @@ def placeStmt : Stmt → List Stmt → P Unit
       let lrs ← rets.mapM cellAt
       let lx ← cellOf x
       let one ← oneCell
+      let sfp ← selfFp
       let nfp ← fresh
       let hints ← takeHints
       let joinCell ← fresh
       let first ← sharedTable fs
       let entry ← fresh
-      push (.dispatch hints fs nfp joinCell lx entry one first las lrs)
+      push (.dispatch hints fs nfp joinCell lx entry one sfp first las lrs)
   | .ret vs, rest => do
       beginStmt (.ret vs :: rest)
       let ctx ← read
@@ -954,12 +944,10 @@ def ctxOf (loops : Loops) (sigs : FMap (Nat × Nat)) (tf : TracedFn) : Ctx :=
     retCells := (sigOf tf).2, loops, sigs, fuel := tf.trace.size }
 
 /-- The state a function's walk starts from: cells `0` and `1` hold the return target, then the
-arguments, then the return cells, then a registered loop's own frame pointer, then the locals. -/
-def initSt (loops : Loops) (tables : Tables) (tf : TracedFn) : St :=
-  let loopFrame := (loops[tf.core.id]?).any (·.registered)
+arguments, then the return cells, then the frame's own pointer (but in `main`), then the locals. -/
+def initSt (tables : Tables) (tf : TracedFn) : St :=
   let abiEnd := 2 + (sigOf tf).1 + (sigOf tf).2
-  { next := abiEnd + (if loopFrame then 1 else 0), tables, rest := tf.trace.toList,
-    scope := { selfFp := if loopFrame then some abiEnd else none } }
+  { next := abiEnd + (if tf.core.id == 1 then 0 else 1), tables, rest := tf.trace.toList }
 
 /-- Place a function. -/
 def placeFn (loops : Loops) (sigs : FMap (Nat × Nat)) (tables : Tables)
@@ -969,7 +957,7 @@ def placeFn (loops : Loops) (sigs : FMap (Nat × Nat)) (tables : Tables)
   else
     match tf.core.body.getLast? with
     | some (.ret _) =>
-        match placeBody tf (ctxOf loops sigs tf) (initSt loops tables tf) with
+        match placeBody tf (ctxOf loops sigs tf) (initSt tables tf) with
         | .error e => .error e
         | .ok ((), st) =>
             if 2 ^ 64 ≤ st.next then .error s!"in {tf.name}: a frame past the address space"

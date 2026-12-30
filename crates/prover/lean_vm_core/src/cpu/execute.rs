@@ -496,7 +496,7 @@ pub(super) trait Machine {
     fn put(&mut self, cell: u32, v: F192) -> Result<(), ExecError>;
     /// Read the running access count and advance it.
     fn bump(&mut self, cell: u32) -> u32;
-    /// `DEREF` in cell mode: the equality `m[a2] == m[a3]`.
+    /// `DEREF`: the equality `m[a2] == m[a3]`.
     fn deref_cell(&mut self, a2: u32, a3: u32) -> Result<(), ExecError>;
     /// The counts read since the last call went to row `row` of `table`.
     #[inline(always)]
@@ -999,7 +999,6 @@ pub(super) fn walk<M: Machine>(
                     RHint::Alloc { .. } => "Alloc",
                     RHint::AllocDyn { .. } => "AllocDyn",
                     RHint::AllocArm { .. } => "AllocArm",
-                    RHint::CellAddress { .. } => "CellAddress",
                     RHint::WitnessStack { .. } => "WitnessStack",
                     RHint::WitnessHeap { .. } => "WitnessHeap",
                     RHint::Log2Ceil { .. } => "Log2Ceil",
@@ -1014,12 +1013,6 @@ pub(super) fn walk<M: Machine>(
                 match h {
                     RHint::FrameAddress { offset } => {
                         m.g_note(at(fp, *offset)? as usize);
-                    }
-                    RHint::CellAddress { ptr, cell } => {
-                        let cell = at(fp, *cell)? as usize;
-                        m.g_grow(cell);
-                        let address = m.g_pow(cell);
-                        m.put(at(fp, *ptr)?, F192::from(address))?;
                     }
                     // A fresh region: write its base `g^{next_free}` into the
                     // pointer cell (once) and reserve `size` cells, the last below
@@ -1246,7 +1239,7 @@ pub(super) fn walk<M: Machine>(
                 m.hint(None);
             }
         }
-        // Cover the g-powers this step may index (g²·pc return target, g^fp).
+        // Cover the g-powers this step may index (the next pcs, g^fp).
         m.g_grow((pc as usize + 2).max(fp as usize));
 
         let bytecode_read = {
@@ -1320,7 +1313,7 @@ pub(super) fn walk<M: Machine>(
                 });
                 pc += 1;
             }
-            Op::Deref { o1, o2, o3, mode } => {
+            Op::Deref { o1, o2, o3 } => {
                 let a1 = at(fp, o1)?;
                 let (p, r1) = m.read(a1);
                 let p_addr = p.as_base().ok_or_else(|| fail(Fault::WildPointer { value: p }))?;
@@ -1334,21 +1327,7 @@ pub(super) fn walk<M: Machine>(
                         .ok_or_else(|| fail(Fault::WildPointer { value: p }))?,
                 };
                 let a3 = at(fp, o3)?;
-                match mode {
-                    DerefMode::Cell => m.deref_cell(a2, a3)?,
-                    DerefMode::Pc => {
-                        // The return target and the frame base are stored as
-                        // addresses, and JUMP reads them back.
-                        m.g_note(pc as usize + 2);
-                        let v = F192::from(m.g_pow(pc as usize + 2));
-                        m.put(a2, v)?;
-                    }
-                    DerefMode::Fp => {
-                        m.g_note(fp as usize);
-                        let v = F192::from(m.g_pow(fp as usize));
-                        m.put(a2, v)?;
-                    }
-                }
+                m.deref_cell(a2, a3)?;
                 let r2 = m.bump(a2);
                 let r3 = m.bump(a3);
                 m.row(Table::Deref, deref.len());

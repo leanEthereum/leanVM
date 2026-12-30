@@ -7,9 +7,9 @@
 //! main_frame <cells>
 //! F <name> <entry> <len>                      one line a function
 //! X <a> <b> <c>                               one line an instruction, in pc order:
-//! M <a> <b> <c>                               XOR, MUL, SET (three limbs, c0 first), DEREF (mode 0 cell, 1 pc,
-//! S <o> <c0> <c1> <c2>                        2 fp), JUMP, KECCAK (its flag word last, bit k the flag
-//! D <o1> <o2> <o3> <mode>                     `verifier::layout::KECCAK_FLAG_*` = k, a word
+//! M <a> <b> <c>                               XOR, MUL, SET (three limbs, c0 first), DEREF, JUMP,
+//! S <o> <c0> <c1> <c2>                        KECCAK (its flag word last, bit k the flag
+//! D <o1> <o2> <o3>                            `verifier::layout::KECCAK_FLAG_*` = k, a word
 //! J <oc> <od> <of>                            `verifier::keccak_flags_are_valid` accepts)
 //! K <m0> <m1> <m2> <m3> <tail> <b8> <cap> <out> <x0> <x1> <flags>
 //! H <pc> <kind> <fields>                      one line a hint, in pc order
@@ -21,7 +21,7 @@
 use std::collections::HashMap;
 use std::fmt::Write;
 
-use crate::{BitsDest, CompiledProgram, DerefMode, KeccakFlags, Op, Program, RHint};
+use crate::{BitsDest, CompiledProgram, KeccakFlags, Op, Program, RHint};
 use verifier::layout::{
     KECCAK_FLAG_IN_ODD, KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_PLACE, KECCAK_FLAG_STATE, KECCAK_FLAG_TWO, KECCAK_FLAG_VAL,
 };
@@ -68,7 +68,6 @@ fn hint_line(hint: &RHint) -> String {
             }
             line
         }
-        RHint::CellAddress { ptr, cell } => format!("celladdr {ptr} {cell}"),
         RHint::WitnessStack { name, base, len } => format!("wstack {name} {base} {len}"),
         RHint::WitnessHeap { name, ptr, lo, len } => format!("wheap {name} {ptr} {lo} {len}"),
         RHint::Log2Ceil {
@@ -153,12 +152,6 @@ impl<'a> Fields<'a> {
                 o1: self.num()?,
                 o2: self.num()?,
                 o3: self.num()?,
-                mode: match self.num::<u8>()? {
-                    0 => DerefMode::Cell,
-                    1 => DerefMode::Pc,
-                    2 => DerefMode::Fp,
-                    mode => return Err(format!("`{}` has no DEREF mode {mode}", self.line)),
-                },
             },
             "J" => Op::Jump {
                 oc: self.num()?,
@@ -209,10 +202,6 @@ impl<'a> Fields<'a> {
                     sizes: (0..n).map(|_| self.num()).collect::<Result<_, _>>()?,
                 }
             }
-            "celladdr" => RHint::CellAddress {
-                ptr: self.num()?,
-                cell: self.num()?,
-            },
             "wstack" => RHint::WitnessStack {
                 name: self.word()?.to_string(),
                 base: self.num()?,
@@ -297,7 +286,7 @@ impl CompiledProgram {
                 Op::Xor { a, b, c } => writeln!(out, "X {a} {b} {c}"),
                 Op::Mul { a, b, c } => writeln!(out, "M {a} {b} {c}"),
                 Op::Set { o, k } => writeln!(out, "S {o} {} {} {}", k.c0, k.c1, k.c2),
-                Op::Deref { o1, o2, o3, mode } => writeln!(out, "D {o1} {o2} {o3} {}", mode as u8),
+                Op::Deref { o1, o2, o3 } => writeln!(out, "D {o1} {o2} {o3}"),
                 Op::Jump { oc, od, of } => writeln!(out, "J {oc} {od} {of}"),
                 Op::Keccak {
                     m,
@@ -416,10 +405,9 @@ mod tests {
     #[test]
     fn text_round_trips() {
         let text = "size 16\nmain_frame 9\nF main 0 7\n\
-                    X 1 2 3\nM 1 2 3\nS 4 5 6 7\nD 1 2 3 2\nJ 1 2 3\nK 1 2 3 4 5 6 7 8 9 10 11\n\
+                    X 1 2 3\nM 1 2 3\nS 4 5 6 7\nD 1 2 3\nJ 1 2 3\nK 1 2 3 4 5 6 7 8 9 10 11\n\
                     K 1 2 3 4 5 6 7 8 9 10 4100\n\
                     H 0 frame 7\nH 0 frames 1 2 3 4 5\nH 1 alloc 1 2\nH 1 allocdyn 1 2\nH 1 allocarm 1 2 3 4 5 6\n\
-                    H 1 celladdr 1 2\n\
                     H 2 wstack s 1 2\n\
                     H 2 wheap s 1 2 3\nH 3 log2 stack 1 2 3 4\nH 3 bits 1 heap 2 3\nH 3 bitsexp 1 stack 2 3\n\
                     H 4 digits 1 stack 2 3 4 5 6 -\nH 4 digits 1 heap 2 3 4 5 6 7\nH 4 windows 1 stack 2 3 4 5 6\n\

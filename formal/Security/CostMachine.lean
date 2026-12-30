@@ -173,7 +173,6 @@ instance : Encode K := .via (·.lane)
 instance : Encode E := .via (·.limb)
 instance {n : Nat} : Encode (Vector α n) := .via (·.get)
 instance : Encode (Option α) := .via (·.toList)
-instance : Encode DerefMode := .via (·.ctorIdx)
 /-- A `KECCAK`'s flags as their flag word (`keccakFlagWord`). -/
 instance : Encode KeccakFlags := .via fun f ↦ (LeanVM.Arithmetization.keccakFlagWord f).lane
 /-- A call of the permutation: `π x` as `0` then `x`, `π⁻¹ y` as `1` then `y`. -/
@@ -187,7 +186,7 @@ instance : Encode LeanIsaInstruction where
     | .xor a b c => 0 :: encode (a, b, c)
     | .mulNative a b c => 1 :: encode (a, b, c)
     | .setConstant o k => 2 :: encode (o, k)
-    | .deref a b c m => 3 :: encode (a, b, c, m)
+    | .deref a b c => 3 :: encode (a, b, c)
     | .jump c d f => 4 :: encode (c, d, f)
     | .keccak om t b c o x f => 5 :: encode (om, t, b, c, o, x, f)
 

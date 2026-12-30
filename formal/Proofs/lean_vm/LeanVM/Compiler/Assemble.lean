@@ -80,9 +80,9 @@ def resolveOp (l : Layout) (pc0 frameSize : Nat) : LOp → OffsetInstruction
   | .set o k => let (c0, c1, c2) := resolveK l pc0 frameSize k; .set o c0 c1 c2
   | .xor a b c => .xor a b c
   | .mul a b c => .mul a b c
-  | .deref o1 o2 o3 mode => .deref o1 o2 o3 mode
+  | .deref o1 o2 o3 => .deref o1 o2 o3
   | .jump oc od of => .jump oc od of
-  | .slot x first dst => .deref x (l.tablesBase + first) dst .cell
+  | .slot x first dst => .deref x (l.tablesBase + first) dst
   | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags =>
       .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags
 

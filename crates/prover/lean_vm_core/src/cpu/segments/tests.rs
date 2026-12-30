@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use super::super::execute::{Execution, Lanes, execute_as};
-use super::super::{DerefMode, ExecError, Op, Program, to_scalar};
+use super::super::{ExecError, Op, Program, to_scalar};
 use super::{FIRST, LOOPS, LOW, may_be_loop};
 use isa::{KeccakFlags, RHint};
 use primitives::field::{F64, F192, g_pow};
@@ -42,12 +42,7 @@ fn set(o: usize, k: F192) -> Op {
 }
 
 fn deref(o1: u32, o3: u32) -> Op {
-    Op::Deref {
-        o1,
-        o2: 0,
-        o3,
-        mode: DerefMode::Cell,
-    }
+    Op::Deref { o1, o2: 0, o3 }
 }
 
 /// One iteration's witness: the cells its four `DEREF`s equate with frame cells 24..28, the cells three heap hints

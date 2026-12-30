@@ -170,8 +170,6 @@ inductive Hint where
   /-- Reserve `sizes[k]` cells, `k` the exponent of `[fp + sel]`, its base written to
   `fp + ptr`: a dispatched call's frame, sized by the arm it selects. -/
   | allocArm (ptr sel : Nat) (sizes : List Nat)
-  /-- Write the address of `fp + cell` to `fp + ptr`. -/
-  | cellAddress (ptr cell : Nat)
   /-- Pop `stream`'s next entry, of `len` words, into `fp + base + k`. -/
   | witnessStack (stream : String) (base len : Nat)
   /-- Pop `stream`'s next entry, of `len` words, into the heap from the pointer at `fp + ptr`,
@@ -322,7 +320,7 @@ inductive Op where
   | xor (a b c : Nat)
   | mul (a b c : Nat)
   | set (o : Nat) (k : E)
-  | deref (o1 o2 o3 : Nat) (mode : DerefMode)
+  | deref (o1 o2 o3 : Nat)
   | jump (c d f : Nat)
   | keccak (ins : Array Nat) (out : Nat) (flags : KeccakFlags)
   deriving Inhabited
@@ -335,7 +333,7 @@ def decode : LeanIsaInstruction → Option Op
   | .xor a b c => return .xor (← offOf a) (← offOf b) (← offOf c)
   | .mulNative a b c => return .mul (← offOf a) (← offOf b) (← offOf c)
   | .setConstant o k => return .set (← offOf o) k
-  | .deref o1 o2 o3 mode => return .deref (← offOf o1) (← offOf o2) (← offOf o3) mode
+  | .deref o1 o2 o3 => return .deref (← offOf o1) (← offOf o2) (← offOf o3)
   | .jump c d f => return .jump (← offOf c) (← offOf d) (← offOf f)
   | .keccak om otail ob8 ocap oout ox flags => do
     let ins ← (List.finRange 17).mapM fun c ↦ offOf (keccakInputCellOffset om otail ob8 ocap ox c)
@@ -471,10 +469,6 @@ def runHint (C : Ctx) (s : St) : Hint → Except Fault St
     let (k, s) ← s.logOr x maxCells (.notAGPower "dispatch selector" x)
     let some n := sizes[k]? | throw (.notAGPower "dispatch selector" x)
     allocate s ptr n
-  | .cellAddress ptr cell => do
-    let c ← cellAt s.fp cell
-    let p ← cellAt s.fp ptr
-    s.withMem (·.put p (ofK (g ^ c)))
   | .allocFrames ptr size stop startInverse tail => do
     let span := (← inK "loop bound" (s.mem.peek (← cellAt s.fp stop))) * startInverse
     if span = 0 then throw (.notAGPower "loop bound" span)
@@ -552,23 +546,19 @@ def runOp (C : Ctx) (s : St) : Op → Except Fault St
     let c ← cellAt s.fp o
     let s ← s.withMem (·.put c k)
     pure { s with pc := s.pc + 1 }
-  | .deref o1 o2 o3 mode => do
+  | .deref o1 o2 o3 => do
     let a1 ← cellAt s.fp o1
     let p ← s.mem.read a1
     if ¬ IsInK p then throw (.wildPointer p)
     let (a2, s) ← s.derefCell (p.limb 0) o2 (.wildPointer p)
     let a3 ← cellAt s.fp o3
-    let (pc, fp) := (s.pc, s.fp)
     let s ← s.withMem fun m ↦ do
-      let m ← match mode with
-        | .cell =>
-          if m.written a2 then m.put a3 (m.peek a2)
-          else if m.written a3 then m.put a2 (m.peek a3)
-          else pure (m.link a2 a3)
-        | .pc => m.put a2 (ofK (g ^ (pc + 2)))
-        | .fp => m.put a2 (ofK (g ^ fp))
+      let m ←
+        if m.written a2 then m.put a3 (m.peek a2)
+        else if m.written a3 then m.put a2 (m.peek a3)
+        else pure (m.link a2 a3)
       return ((m.ensure a1).ensure a2).ensure a3
-    pure { s with pc := pc + 1 }
+    pure { s with pc := s.pc + 1 }
   | .jump c d f => do
     let (ac, ad, af) := (← cellAt s.fp c, ← cellAt s.fp d, ← cellAt s.fp f)
     let vc ← inK "JUMP condition" (← s.mem.read ac)

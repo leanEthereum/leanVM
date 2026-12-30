@@ -72,10 +72,9 @@ impl Program {
 }
 
 /// An instruction's bytecode tuple after its pc: the opcode `g^op`, then the operand slots, offsets as g-powers, a
-/// `SET` immediate as its three limbs, a `DEREF`'s flags as 0 or 1 and a `KECCAK`'s as the bits of one word
+/// `SET` immediate as its three limbs and a `KECCAK`'s flags as the bits of one word
 /// (`verifier::layout::KECCAK_FLAG_*`). Unused slots are zero. `None` for flags no word encodes.
 fn encode(op: &Op) -> Option<[u64; 1 + BYTECODE_OPERANDS]> {
-    let flag = u64::from;
     let mut tuple = [0; 1 + BYTECODE_OPERANDS];
     let mut put = |opcode: usize, offsets: &[u32], words: &[u64]| {
         let operands = std::iter::once(opcode as u32).chain(offsets.iter().copied()).map(g_pow);
@@ -87,7 +86,7 @@ fn encode(op: &Op) -> Option<[u64; 1 + BYTECODE_OPERANDS]> {
         Op::Xor { a, b, c } => put(OP_XOR, &[a, b, c], &[]),
         Op::Mul { a, b, c } => put(OP_MUL, &[a, b, c], &[]),
         Op::Set { o, k } => put(OP_SET, &[o], &[k.c0, k.c1, k.c2]),
-        Op::Deref { o1, o2, o3, mode } => put(OP_DEREF, &[o1, o2, o3], &[flag(mode.f_pc()), flag(mode.f_fp())]),
+        Op::Deref { o1, o2, o3 } => put(OP_DEREF, &[o1, o2, o3], &[]),
         Op::Jump { oc, od, of } => put(OP_JUMP, &[oc, od, of], &[]),
         Op::Keccak { flags, .. } => put(OP_KECCAK, &KeccakOp::of(op).offsets, &[flags.word()?]),
     }

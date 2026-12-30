@@ -49,7 +49,7 @@ noncomputable def Semantics.Execution.committedSize {program : LeanIsaProgram}
   let height (op : Opcode) : Nat := 2 ^ log2Ceil (execution.opcodeCount op)
   let keccakHeight : Nat := 2 ^ max (log2Ceil (execution.opcodeCount .keccak)) 9
   4 * 2 ^ execution.logMemorySize + 2 ^ program.logSize +
-    15 * height .xor + 15 * height .mulNative + 8 * height .setConstant + 15 * height .deref +
+    15 * height .xor + 15 * height .mulNative + 8 * height .setConstant + 13 * height .deref +
     14 * height .jump + 35 * keccakHeight + 2 ^ 6 * keccakHeight
 
 end LeanVM

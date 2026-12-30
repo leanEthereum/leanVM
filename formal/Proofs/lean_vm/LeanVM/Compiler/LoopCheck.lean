@@ -88,7 +88,7 @@ mutual
 /-- The fused dispatches of a placed block: callees, frame pointer cell, selector cell. -/
 def dispatchSites : List PStmt → List (List FnId × Cell × Cell)
   | [] => []
-  | .dispatch _ callees nfp _ x _ _ _ _ _ :: ss => (callees, nfp, x) :: dispatchSites ss
+  | .dispatch _ callees nfp _ x _ _ _ _ _ _ :: ss => (callees, nfp, x) :: dispatchSites ss
   | .ite _ _ _ _ zero _ _ _ nonzero :: ss => dispatchSites zero ++ dispatchSites nonzero ++ dispatchSites ss
   | .chain _ _ _ _ _ _ _ stages :: ss => dispatchSitesStages stages ++ dispatchSites ss
   | _ :: ss => dispatchSites ss

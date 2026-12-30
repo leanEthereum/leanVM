@@ -237,7 +237,7 @@ def placeBodyL (tf : TracedFn) : L (List LTree) := do
 def placeFnL (loops : Loops) (sigs : FMap (Nat × Nat)) (tables : Tables) (tf : TracedFn)
     (marks : Array (Nat × SrcLine)) : Except String (PFn × List LTree × Tables) :=
   let lines := (lineTable marks tf.trace.size).toList
-  match (placeBodyL tf).run (lines, {}) (ctxOf loops sigs tf) (initSt loops tables tf) with
+  match (placeBodyL tf).run (lines, {}) (ctxOf loops sigs tf) (initSt tables tf) with
   | .error e => .error e
   | .ok ((trees, _), st) =>
       .ok ({ id := tf.core.id, body := st.out.toList, frameSize := st.next }, trees, st.tables)
