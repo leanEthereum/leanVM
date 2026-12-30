@@ -37,12 +37,13 @@ local macro "col_rec% " r:term:max b:term:max : term =>
         ife hasElse (natSeqK (Nat.add pos 2) fun pos => inz pos acc k) (k pos acc))
     (chain := fun hs _ _ _ _ _ _ _ ist pos acc k => putA hs pos acc fun acc =>
       natSeqK (Nat.add pos 3) fun pos => ist pos acc k)
-    (call := fun hs c pos acc k => putA hs pos acc fun acc => putA [callRes c] (Nat.succ pos) acc fun acc =>
+    (call := fun hs c pos acc k => putA hs pos acc fun acc =>
+      putA [callRes c] (ife c.tail (Nat.succ pos) (Nat.add pos 2)) acc fun acc =>
       natSeqK (Nat.add pos (stmtSize (.call hs c))) fun pos => k pos acc)
     (loopNext := fun hs _ _ _ _ _ args _ pos acc k => putA hs pos acc fun acc =>
       natSeqK (Nat.add pos (1 + args.length + 4)) fun pos => k pos acc)
-    (dispatch := fun hs gs nfp _ x _ _ _ args rets pos acc k => putA (hs ++ [.allocFrameSel nfp x gs]) pos acc
-      fun acc => natSeqK (Nat.add pos (args.length + 5 + rets.length)) fun pos => k pos acc)
+    (dispatch := fun hs gs nfp _ x _ _ _ _ args rets pos acc k => putA (hs ++ [.allocFrameSel nfp x gs]) pos acc
+      fun acc => natSeqK (Nat.add pos (args.length + 6 + rets.length)) fun pos => k pos acc)
     (ret := fun hs _ pos acc k => putA hs pos acc fun acc => natSeqK (Nat.succ pos) fun pos => k pos acc)
     (halt := fun hs _ _ pos acc k => putA hs pos acc fun acc => natSeqK (Nat.add pos 2) fun pos => k pos acc)
     (fun pos acc k => k pos acc)

@@ -251,7 +251,6 @@ def rhintK (fired : List Core.Hint) (st : St) (h : RHint) (k : St → R) : R :=
   | .windowsExp v d skip _ _ n => chk (bit st.S v) (destK st d skip n k)
   | .fieldLimbs v base n => chk (bit st.S v) (putS st (insRun st.S base n) k)
   | .inverse v dst => needC st v dst k
-  | .cellAddress ptr _ => setC st ptr k
 
 def lhintK (fired : List Core.Hint) (st : St) (h : LHint) (k : St → R) : R :=
   match h with
@@ -295,7 +294,7 @@ def hk (pos : ℕ) : List LHint := ife (bit E.HM pos) (hintsOf E.HT pos) []
 def noH (pos n : ℕ) : Bool := Nat.beq (Nat.land (Nat.shiftRight E.HM (Nat.add pos 64)) (onesN n)) 0
 
 def fireHs (hs : List LHint) (st : St) (k : St → R) : R :=
-  chk (allL opHint hs) (chk (allL (caOn none) hs) (fireK E hs st fun st => chk (isNil st.q.hq) (k st)))
+  chk (allL opHint hs) (fireK E hs st fun st => chk (isNil st.q.hq) (k st))
 
 /-- `fireH` at position `pos`. -/
 def fireP (pos : ℕ) (st : St) (k : St → R) : R :=
@@ -414,9 +413,8 @@ def oLd (S o1 o2 o3 : ℕ) : R :=
 def oRd (S o1 o2 o3 : ℕ) : R :=
   ife (bit (getH st.H o1) o2) (fS n st cs (ins S o3)) (ife (bit E.LC o3) (oLd E n st cs S o1 o2 o3) (nxt n st cs))
 def oSt (o1 o2 : ℕ) : R := putH st o1 (oneB o2) fun st => nxt n st cs
-def oDer (S o1 o2 o3 : ℕ) (m : DerefMode) : R :=
-  chk (bit S o1) (DerefMode.casesOn (motive := fun _ => R) m
-    (ife (bit S o3) (oSt n st cs o1 o2) (oRd E n st cs S o1 o2 o3)) (oSt n st cs o1 o2) (oSt n st cs o1 o2))
+def oDer (S o1 o2 o3 : ℕ) : R :=
+  chk (bit S o1) (ife (bit S o3) (oSt n st cs o1 o2) (oRd E n st cs S o1 o2 o3))
 def oKec (S m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ) (f : KeccakFlags) : R :=
   chk (bit S m0 &. bit S m1 &. bit S m2 &. bit S m3 &. runIn S tail 4 &. bit S b8 &. runIn S cap 4 &. runIn S x0 2 &.
       runIn S x1 2) (natSeqK (keccakOutCount f) fun c =>
@@ -431,7 +429,7 @@ def opK (o : LOp) : R :=
   | .set o k => oSet n st cs o k
   | .xor a b c => oXor n st cs st.S a b c
   | .mul x y z => oMul E n st cs st.S x y z
-  | .deref o1 o2 o3 m => oDer E n st cs st.S o1 o2 o3 m
+  | .deref o1 o2 o3 => oDer E n st cs st.S o1 o2 o3
   | .jump c d f => chk (bit st.S c) (chk (bit st.S d) (chk (bit st.S f) (nxt n st cs)))
   | .slot .. => .no
   | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f => oKec E n st cs st.S m0 m1 m2 m3 tail b8 cap out x0 x1 f
@@ -446,8 +444,8 @@ def exitK (o : LOp) : R :=
 end
 
 def opHs (hs : List LHint) (o : LOp) (n : ℕ) (cs : List Stmt) (st : St) : R :=
-  chk (allL opHint hs) (chk (allL (caOn (some o)) hs)
-    (natSeqK (nCore hs) fun c => fillK E c (fun cs st => fireK E hs st fun st => opK E n st cs o) cs st))
+  chk (allL opHint hs)
+    (natSeqK (nCore hs) fun c => fillK E c (fun cs st => fireK E hs st fun st => opK E n st cs o) cs st)
 
 /-- `chkS` of an instruction. -/
 def sOp (o : LOp) (pos : ℕ) (ex : Bool) (cs : List Stmt) (st : St) : R :=
@@ -583,21 +581,20 @@ def insL (S : ℕ) (cs : List ℕ) : ℕ :=
 def callK (pos : ℕ) (c : CallSite) (cs : List Stmt) (st : St) : R :=
   match cs with
   | s :: rest => chk (bnot c.tail) <| fireP E pos st fun st => chk (calleeB E c st.S s) <| setC st c.entry fun st =>
-      natSeqK (len c.args) fun n => natSeqK (len c.rets) fun m =>
-      let hs := hintsOf E.HT (Nat.succ pos)
-      chk (bit E.HM (Nat.succ pos)) <| chk (stHints c hs) <|
+      setC st c.back fun st => natSeqK (len c.args) fun n => natSeqK (len c.rets) fun m =>
+      natSeqK (Nat.add pos 2) fun p2 =>
+      let hs := hintsOf E.HT p2
+      chk (noH E (Nat.succ pos) 1) <| chk (bit E.HM p2) <| chk (stHints c hs) <|
       (fun k => match hs with
         | [_] => pr E st fun st => chk (isNil st.q.hq) (k st)
         | hs => fireHs E hs.dropLast st k) fun st =>
       chk (match c.loop with
         | some (.bound cell _) => bit st.S cell
         | _ => true) <| putRes st fun st => setC st c.nfp fun st => chk (allL (bit st.S) c.args) <|
-            chk (bit st.S c.oc) <|
-      natSeqK (match c.loop with | some _ => 1 | none => 0) fun l =>
-      putH st c.nfp (runB 0 (Nat.add 2 (Nat.add n (ife (Nat.beq m 0) l m)))) fun st =>
+            chk (bit st.S c.sfp) <| chk (bit st.S c.oc) <|
+      putH st c.nfp (runB 0 (Nat.add 3 (Nat.add n m))) fun st =>
         putS st (insL st.S c.rets) fun st =>
-        natSeqK (Nat.add pos (Nat.add 2 (Nat.add n (Nat.add l (Nat.add 2 m))))) fun p =>
-          chk (noH E (Nat.add pos 2) (Nat.sub p (Nat.add pos 2))) (.ok st rest p)
+          chk (noH E (Nat.add pos 3) (Nat.add n (Nat.add 3 m))) (nxt (Nat.add pos (Nat.add n (Nat.add 6 m))) st rest)
   | [] => .no
 
 def loopK (pos : ℕ) (g nfp entry oc one : ℕ) (args : List ℕ) (consts : List (ℕ × ℕ × ℕ × ℕ)) (cs : List Stmt)
@@ -610,17 +607,18 @@ def loopK (pos : ℕ) (g nfp entry oc one : ℕ) (args : List ℕ) (consts : Lis
         noH E (Nat.succ pos) (Nat.add (len args) 4)) (nxt (Nat.add pos (Nat.add (len args) 5)) st rest)
   | _ => .no
 
-def dispK (pos : ℕ) (gs : List FnId) (nfp jc x entry one : ℕ) (args rets : List ℕ) (cs : List Stmt) (st : St) : R :=
+def dispK (pos : ℕ) (gs : List FnId) (nfp jc x entry one sfp : ℕ) (args rets : List ℕ) (cs : List Stmt) (st : St) :
+    R :=
   match cs with
   | .dispatch xv fs as rs :: rest => chk (bit E.HM pos) <|
       let hs := hintsOf E.HT pos
       chk (hs.getLast? == some (.allocFrameSel nfp x gs)) <| fireHs E hs.dropLast st fun st => chk (bit st.S x) <|
       putRes st fun st => setC st nfp fun st =>
       chk (decide (fs = gs) &. isC (cod E xv) x &. nms E st.S as &. Nat.beq (len as) (len args) &.
-        Nat.beq (len rs) (len rets) &. cZip E rs rets &. allL (bit st.S) args) <| setC st jc fun st =>
-      chk (bit st.S one &. noH E (Nat.succ pos) (Nat.add (len args) (Nat.add 4 (len rets)))) <| setC st entry fun st =>
-      putS st (insL st.S rets) fun st => putH st nfp (runB 0 (Nat.add 2 (Nat.add (len args) (len rets)))) fun st =>
-        nxt (Nat.add pos (Nat.add (len args) (Nat.add 5 (len rets)))) st rest
+        Nat.beq (len rs) (len rets) &. cZip E rs rets &. allL (bit st.S) args &. bit st.S sfp) <| setC st jc fun st =>
+      chk (bit st.S one &. noH E (Nat.succ pos) (Nat.add (len args) (Nat.add 5 (len rets)))) <| setC st entry fun st =>
+      putS st (insL st.S rets) fun st => putH st nfp (runB 0 (Nat.add 3 (Nat.add (len args) (len rets)))) fun st =>
+        nxt (Nat.add pos (Nat.add (len args) (Nat.add 6 (len rets)))) st rest
   | _ => .no
 
 def retK (pos one : ℕ) (cs : List Stmt) (st : St) : R :=
@@ -653,8 +651,8 @@ def wS : PStmt → ℕ → Bool → List Stmt → St → R
   | .call _ c, pos, _, cs, st => drainK E (fun cs st => callK E pos c cs st) cs st
   | .loopNext _ g nfp entry oc one args consts, pos, _, cs, st =>
       drainK E (fun cs st => loopK E pos g nfp entry oc one args consts cs st) cs st
-  | .dispatch _ gs nfp jc x entry one _ args rets, pos, _, cs, st =>
-      drainK E (fun cs st => dispK E pos gs nfp jc x entry one args rets cs st) cs st
+  | .dispatch _ gs nfp jc x entry one sfp _ args rets, pos, _, cs, st =>
+      drainK E (fun cs st => dispK E pos gs nfp jc x entry one sfp args rets cs st) cs st
   | .ret _ one, pos, _, cs, st => drainK E (fun cs st => retK E pos one cs st) cs st
   | .halt _ one dest, pos, _, cs, st => drainK E (fun cs st => haltK E pos one dest cs st) cs st
 
@@ -737,7 +735,8 @@ def hintMask (hs : List (ℕ × List LHint)) (M : ℕ) (k : ℕ → R) : R :=
 
 /-- `entryS`. -/
 def entryN (tf : TracedFn) : ℕ :=
-  runB 0 (ife (Nat.beq tf.core.id 1) 2 (Nat.add 2 (Nat.add (len tf.core.params) (ife (registeredFn tf) 1 0))))
+  ife (Nat.beq tf.core.id 1) (runB 0 2) (natSeqK (len tf.core.params) fun n =>
+    ins (runB 0 (Nat.add 2 n)) (Nat.add 2 (Nat.add n tf.rets)))
 
 /-! ## Parts
 
