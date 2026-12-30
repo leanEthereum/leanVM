@@ -34,6 +34,7 @@ import LeanVM.Guest.Data.ValNames.verify_sub
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.LitRef
 
 /-!
 # The call of `open_stacked`, the Keccak phase, the stream
@@ -73,13 +74,13 @@ theorem vs_dispatch (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacked_osW)
     {V : FrameMap} {σ : Val} (hU : UnfoldsV rd C V) (hC : CallRel.Le C (coreProgram.Rel rd))
     {m lir : ℕ} (hm20 : Whir.minOpenLog ≤ m) (hm32 : m ≤ 32) (hl1 : 1 ≤ lir) (hl4 : lir ≤ 4)
     {placed : ℕ} (hplaced : placed ≤ 2 ^ m) {S : KeccakState}
-    (ht : PtrOf rd (σ (.n 1969)) S) (h114 : σ (.n 114) = Whir.rateSel lir)
+    (ht : PtrOf rd (σ (.n (val% «verify_sub» "sumcheck_target~1"))) S) (h114 : σ (.n 114) = Whir.rateSel lir)
     (h337 : σ (.n 337) = gen ^ placed) (hz331 : (σ (.n 331)).limb 2 = 0)
-    (hz334 : (σ (.n 334)).limb 2 = 0) (hwin : WinTabs rd (σ (.n 1971)))
-    (hsp : SplitTabs rd (σ (.n 1971))) (hexp : ExpTables rd (σ (.n 4)))
+    (hz334 : (σ (.n 334)).limb 2 = 0) (hwin : WinTabs rd (σ (.n (val% «verify_sub» "sumcheck_target~3"))))
+    (hsp : SplitTabs rd (σ (.n (val% «verify_sub» "sumcheck_target~3")))) (hexp : ExpTables rd (σ (.n 4)))
     (hc : C (Whir.openName m) (vsOsArgs σ) (vsOsRets σ)) :
     Whir.OpenOutW rd m lir (committedLanes placed m) (digestFromHalves (σ (.n 331), σ (.n 334))) S
-      (σ (.n 1968)) (σ (.n 585)) (vsOsRets σ)
+      (σ (.n (val% «verify_sub» "target@151"))) (σ (.n 585)) (vsOsRets σ)
       (vsOsW rd V (m - Whir.minOpenLog) lir (vsOsArgs σ) (vsOsRets σ)).1
       (vsOsW rd V (m - Whir.minOpenLog) lir (vsOsArgs σ) (vsOsRets σ)).2 := by
   have hn : Whir.openNames.getD (m - Whir.minOpenLog) 0 = Whir.openName m := by
@@ -92,7 +93,7 @@ theorem vs_dispatch (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacked_osW)
   rw [← hn] at hc
   obtain ⟨fn, hfind, hpar, hbody⟩ := hU _ _ _ hc
   refine hos hκ hκw L rd hrd C V hU hC m lir placed hm20 hm32 hl1 hl4 hplaced _
-    (σ (.n 1969)) S (σ (.n 1968)) (σ (.n 331)) (σ (.n 334)) (σ (.n 585)) (σ (.n 1971)) (σ (.n 4))
+    (σ (.n (val% «verify_sub» "sumcheck_target~1"))) S (σ (.n (val% «verify_sub» "target@151"))) (σ (.n 331)) (σ (.n 334)) (σ (.n 585)) (σ (.n (val% «verify_sub» "sumcheck_target~3"))) (σ (.n 4))
     _ fn _ ht (digestScalars_digestOfScalars _ hz331 hz334).symm hwin hsp hexp (hn ▸ hfind) ?_ hbody
   rw [hpar, vsOsArgs_eq, h114, h337]
 
@@ -156,9 +157,9 @@ theorem rho_reads {rd : Reader} {rho chi : E} {chis : List E} {τ : ℕ} (hτ : 
 
 /-- `claimLowDim` of the first virtual column's claim is the `KECCAK` table's log-height. -/
 theorem claimLowDim_lane (logMem : ℕ) (taus : List ℕ) :
-    Tables.claimLowDim logMem taus 113 = taus.getD opKeccak 0 := by
-  have h1 : Tables.claimKappaSrc.getD 113 0 = 7 := claimKappaSrc_lanes 0 (by decide)
-  have h2 : Tables.claimKappaAdj 113 = 0 := by decide +kernel
+    Tables.claimLowDim logMem taus lit% Tables.virtAt = taus.getD opKeccak 0 := by
+  have h1 : Tables.claimKappaSrc.getD lit% Tables.virtAt 0 = 7 := claimKappaSrc_lanes 0 (by decide)
+  have h2 : Tables.claimKappaAdj lit% Tables.virtAt = 0 := by decide +kernel
   simp only [Tables.claimLowDim, h1, h2, Nat.add_zero, List.getD_cons_succ]
   rfl
 
@@ -411,9 +412,9 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
   obtain ⟨hreq, hhead, hwords⟩ := lanes_facts hvirt F.hcl hcol hpts' F.hcew
   -- the `KECCAK` table's height is at most the table point's length
   have hτc : τ ≤ chis.length := by
-    have h113 : 113 < (F.claims.map (·.point)).length := by
+    have hlane : lit% Tables.virtAt < (F.claims.map (·.point)).length := by
       rw [List.length_map, F.hcl]; decide
-    obtain ⟨hl, -, ht, -⟩ := hpts 113 _ (List.getElem?_eq_getElem h113)
+    obtain ⟨hl, -, ht, -⟩ := hpts lit% Tables.virtAt _ (List.getElem?_eq_getElem hlane)
     have e1 := hl (by decide)
     rw [show lay.logMemory = F.logMem from rfl,
       show lay.tableLogHeights = Tables.tableHeightsOf F.rowsN from rfl, claimLowDim_lane] at e1
@@ -511,11 +512,11 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
     fun r ↦ ringWeight point r (ringCoefficients (chs.take ringMapWidth) (chs.drop ringMapWidth)))
     with hrs
   set ood : StackClaim := (fun x ↦ eqEval F.z x, F.v) with hood
-  have hcl8 : (stackClaims lay kc1 rs.1 rs.2 ood).length = 149 := by
+  have hcl8 : (stackClaims lay kc1 rs.1 rs.2 ood).length = lit% (vsBatched + 2) := by
     rw [hnl]
     simp [stackClaims, F.hcl, Tables.nClaims]
   have hvals : (stackClaims lay kc1 rs.1 rs.2 ood).map (·.2) =
-      σ (.n 1362) :: ((F.claims.take 113 ++ F.claims.drop 176).map (·.value) ++ [F.v]) := by
+      σ (.n 1362) :: ((F.claims.take lit% Tables.virtAt ++ F.claims.drop lit% Tables.virtEnd).map (·.value) ++ [F.v]) := by
     rw [hrs, hood, hnl, hrt]
     simp only [stackClaims, ringSwitchClaim, ColumnClaim.stackClaim, List.map_cons,
       List.map_append, List.map_map, Function.comp_def, List.map_nil, List.cons_append,

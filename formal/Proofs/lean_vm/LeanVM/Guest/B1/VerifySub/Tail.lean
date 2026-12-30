@@ -17,6 +17,7 @@ import LeanVM.Guest.B1.Bits.GPowerP
 import Mathlib.Algebra.CharP.Two
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.LitRef
 
 /-!
 # The calls and the tail of `verify_sub`
@@ -24,7 +25,7 @@ import LeanVM.Guest.Data.ValNames.«verify_sub»
 * `vsCallsT_holds`: the calls on their argument words, the bus's cursor `stream·g^11`, the index
   MLE's factors at `idx_tab` (`idxcList`), `fp_w` at `fp_tree·g^14`, the Keccak table's `g^τ` read off `dims_g`, the table's
   point copied into `rho` (`verify_sub_loop0`, from `1` while `1 + g^τ ≠ 0`), the output and input
-  words at `col_eval_words·g^108` for `keccak_claims`.
+  words at `col_eval_words·g^(KECCAK_OUT_POOL - N_BUS_CLAIMS)` for `keccak_claims`.
 * `vsTailT_holds`: the address of the batching challenge's run, `tabs`, the call of the stack size's
   `open_stacked` specialization (the dispatch on `size_sel`, the rate's selector its first
   argument), `check_opening_terminal`'s call, the deferred claim's words, and the return.
@@ -70,7 +71,7 @@ theorem vsCallsT_holds (h : Stmt.HoldsList C rd σ vsCallsT next kret) :
     LoadHolds rd (σ (.n (val% «verify_sub» "dims_g"))) 6 (σ (.n (val% «verify_sub» "tau_keccak_g"))) ∧
     σ (.n (val% «verify_sub» "s63#1")) = 1 + σ (.n (val% «verify_sub» "tau_keccak_g")) ∧ σ (.n (val% «verify_sub» "s63#2")) = 1 ∧
     (σ (.n (val% «verify_sub» "s63#1")) ≠ 0 → C fn_idx% «verify_sub_loop0» ([577, 571, 574, 527].map fun i ↦ σ (.n i)) []) ∧
-    σ (.n (val% «verify_sub» "fs0@4~4")) = σ (.n (val% «verify_sub» "col_eval_words")) * gen ^ 108 ∧
+    σ (.n (val% «verify_sub» "fs0@4~4")) = σ (.n (val% «verify_sub» "col_eval_words")) * gen ^ lit% Tables.virtEval ∧
     C fn_idx% «keccak_claims» ([565, 580, 578].map fun i ↦ σ (.n i)) ([581, 582, 583].map fun i ↦ σ (.n i)) ∧
     C fn_idx% «verify_keccak» ([581, 566, 571, 574, 578, 582, 583, 572, 573, 25].map
       fun i ↦ σ (.n i)) ([584, 585, 586].map fun i ↦ σ (.n i)) ∧ next := by
@@ -101,7 +102,7 @@ theorem vsTailT_holds {m : ℕ} (hm20 : Whir.minOpenLog ≤ m) (hm32 : m ≤ 32)
     {rets : List E} (h : Stmt.HoldsList C rd σ vsTailT False (fun rs ↦ rs = rets)) :
     rets = [] ∧ (Atom.frameAddr (.n (val% «verify_sub» "sumcheck_target~1")) (vRun 1363 13)).Holds rd σ ∧
     σ (.n (val% «verify_sub» "sumcheck_target~3")) = σ (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt ∧ C (Whir.openName m) (vsOsArgs σ) (vsOsRets σ) ∧
-    C fn_idx% «check_opening_terminal» ([4, 317, 527, 569, 316, 567, 120, 571, 131, 1378, 338, 572, 849, 1973, 1974, 1975, 1976, 1972, 362, 339].map fun i ↦ σ (.n i)) [] ∧
+    C fn_idx% «check_opening_terminal» ([4, 317, 527, 569, 316, 567, 120, 571, 131, 1378, 338, 572, 849, (val% «verify_sub» "point"), (val% «verify_sub» "point1"), (val% «verify_sub» "inner_total"), (val% «verify_sub» "yr_at_tail"), (val% «verify_sub» "sumcheck_target"), 362, 339].map fun i ↦ σ (.n i)) [] ∧
     (∀ k < 19, ∃ w, LoadHolds rd (σ (.n (val% «verify_sub» "zeta"))) k w ∧ LoadHolds rd (σ (.n (val% «verify_sub» "defer_out"))) k w) ∧
     (∀ k < 4, ∃ w, LoadHolds rd (σ (.n (val% «verify_sub» "bc_point"))) k w ∧ LoadHolds rd (σ (.n (val% «verify_sub» "defer_out"))) (19 + k) w) ∧
     LoadHolds rd (σ (.n (val% «verify_sub» "defer_out"))) 23 (σ (.n (val% «verify_sub» "bc_value"))) := by

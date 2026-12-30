@@ -18,7 +18,7 @@ import LeanVM.Guest.Data.ValNames.«verify_sub»
 # The honest valuation
 
 `vsσ rd w args`: `vsEvL` evaluated (`Fwd.ev`) on the memory `rd` and the oracle `w` from the
-arguments `args` (`vs_chk'`: `2000` values). `verify_sub` has no `ite` and no `assertNe`, so each
+arguments `args` (`vs_chk'` counts its values). `verify_sub` has no `ite` and no `assertNe`, so each
 statement of `vsCPre` satisfies its equations (`GoodS`) with the stores `vsSL` (`vs_goodS`); the
 parameters are the arguments (`vsC_param`), an allocation's, a `frameAddr`'s or a callee's value is the oracle's
 (`vs_w`). `vs_goodL`: the equations of a slice, by its position.
@@ -110,8 +110,8 @@ def vsDefW : Stmt → List V
 /-- The values the oracle defines, in order: the allocations, the `frameAddr`s and the callees' returns. -/
 def vsWVars : List ℕ :=
   [6, 25, 26, 112, 119, 120, 131, 316, 317, 337, 338, 339, 362, 363, 364, 401, 450, 521, 524, 525, 526, 527, 528,
-    565, 566, 567, 568, 569, 570, 572, 573, 574, 578, 581, 582, 583, 584, 585, 586, 848, 849, 1362, 1969, 1972, 1973,
-    1974, 1975, 1976]
+    565, 566, 567, 568, 569, 570, 572, 573, 574, 578, 581, 582, 583, 584, 585, 586, 848, 849, 1362, (val% «verify_sub» "sumcheck_target~1"), (val% «verify_sub» "sumcheck_target"), (val% «verify_sub» "point"),
+    (val% «verify_sub» "point1"), (val% «verify_sub» "inner_total"), (val% «verify_sub» "yr_at_tail")]
 
 theorem vs_defW : vsCPre.flatMap vsDefW = vsWVars.map V.n := by decide +kernel
 

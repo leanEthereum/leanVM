@@ -27,6 +27,7 @@ import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Fs.PlainRoundP
 import Clean.Circuit.Explicit
 import LeanVM.Guest.Data.ValNames.«verify_tables_loop0»
+import LeanVM.Guest.LitRef
 
 /-!
 # The table sumcheck's loops
@@ -199,7 +200,7 @@ theorem vtLQ_step_of (hQ : VtQAll) (hr : r.Ok) :
     rw [hargs] at hpar
     simp only [l10ArgsV, List.map_cons, List.map_nil, List.cons.injEq] at hpar
     obtain ⟨p0, p1, p2, -, -, -⟩ := hpar
-    have hcE : Tables.nColEvals = 202 := rfl
+    have hcE : Tables.nColEvals = lit% Tables.nColEvals := rfl
     refine ⟨I.fp, 0, n, p + 6, hhd, hlt22, by rw [p0, e2638, pow_zero], by rw [p1, e2545],
       Nat.zero_le _, hn, ?_, by omega⟩
     rw [p2, p0, e2638, one_pow, mul_one, hm22]

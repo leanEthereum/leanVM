@@ -21,6 +21,7 @@ public import LeanVM.Guest.CoreMode.Fam.PRef
 public import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Guest.B1.VerifySub.Body
 import Clean.Circuit.Basic
+import LeanVM.Guest.LitRef
 
 /-!
 # `verify_sub`'s values
@@ -128,9 +129,9 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs
   obtain ⟨-, -, hwords⟩ := VerifySub.lanes_facts hvirt F.hcl hcol hpts' F.hcew
   set τ := (Tables.tableHeightsOf F.rowsN).getD opKeccak 0 with hτdef
   have hτc : τ ≤ chis.length := by
-    have h113 : 113 < (F.claims.map (·.point)).length := by
+    have hlane : lit% Tables.virtAt < (F.claims.map (·.point)).length := by
       rw [List.length_map, F.hcl]; decide
-    obtain ⟨hl, -, ht, -⟩ := hpts 113 _ (List.getElem?_eq_getElem h113)
+    obtain ⟨hl, -, ht, -⟩ := hpts lit% Tables.virtAt _ (List.getElem?_eq_getElem hlane)
     have e1 := hl (by decide)
     rw [show (Tables.layoutOf bc F.logMem F.rowsN).logMemory = F.logMem from rfl,
       show (Tables.layoutOf bc F.logMem F.rowsN).tableLogHeights =

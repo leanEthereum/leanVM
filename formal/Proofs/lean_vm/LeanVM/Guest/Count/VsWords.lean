@@ -18,6 +18,7 @@ public import LeanVM.Guest.Count.Fn.check_opening_terminal
 public import LeanVM.Guest.B1.Terminal.TermWordsFs
 public import LeanVM.Guest.Count.RatioV
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.LitRef
 
 namespace LeanVM.Guest.Count
 
@@ -51,10 +52,10 @@ noncomputable def vsWords : B1.VerifySub.VsWords Deployed.fs where
   hrho := rho_totalLeOn_fs
   B14 := 3204
   hl14 := B1.VerifySub.l14_totalLeOn_fs
-  Beqc := 186
+  Beqc := lit% B1.VerifySub.eqcWords
   K15 := 19
   Bcs := 157
-  Brs := 8539
+  Brs := lit% B1.VerifySub.rsWords
   hEqc := B1.VerifySub.eqc_totalLe_fs
   hL15 := B1.VerifySub.l15_totalLeOn_fs
   hCsF := B1.VerifySub.cs_fs_le

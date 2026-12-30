@@ -187,7 +187,7 @@ structure VsSecData (rd : Reader) (w : ℕ → E) (args : List E) : Type where
   squeeze's permutation. -/
   hfr1 : ReadsAt rd (w 363) ((List.range 13).map fun k ↦ vsσ rd w args (.n ((val% «verify_sub» "nxt[0]@3") + k)))
   hfr2 : ReadsAt rd (w 521) ((List.range 13).map fun k ↦ vsσ rd w args (.n ((val% «verify_sub» "nxt[0]@8") + k)))
-  hfr3 : ReadsAt rd (w 1969) ((List.range 13).map fun k ↦ vsσ rd w args (.n ((val% «verify_sub» "nxt[0]@24") + k)))
+  hfr3 : ReadsAt rd (w (val% «verify_sub» "sumcheck_target~1")) ((List.range 13).map fun k ↦ vsσ rd w args (.n ((val% «verify_sub» "nxt[0]@24") + k)))
   /-- `bc_point`, the slot weights' tree `fp_tree` (level `t` the equality kernel of the slot point's
   first `t` coordinates); the capacities of the states `squeeze_point_from` and `verify_keccak`
   return. -/

@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.KeccakGkr.WinTab
 import LeanVM.Guest.Memory.Uniform
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.LitRef
 
 /-!
 # The loads' regions
@@ -37,7 +38,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- The pointers read through, each an oracle's word, and how many words each is read at. -/
 def vsReadPtrs : List (ℕ × ℕ) :=
   [(25, 11), (26, 6), (119, 7), (131, 8), (401, 4), (450, 30), (364, 13), (528, 34), (584, 13),
-    (848, 16), (849, 64), (6, 210), (570, 202), (317, 19)]
+    (848, 16), (849, 64), (6, lit% Tables.nClaims), (570, lit% Tables.nColEvals), (317, 19)]
 
 /-- A load's class: through an oracle's pointer, into the deferred claim's cells, a push block's
 square. -/
