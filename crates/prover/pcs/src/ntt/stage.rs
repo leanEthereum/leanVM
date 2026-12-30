@@ -176,8 +176,12 @@ fn fill_stage_tiles(
         return;
     }
     assert_eq!(stage.len(), rows * BATCH * 8);
-    assert!(8 * octet + 8 <= row_words && n_lanes <= row_words);
-    assert!(t0 + ((rows - 1) << log_step) + 8 <= msg_rows && n_lanes * msg_rows <= msg.len());
+    assert!(octet < row_words / 8 && n_lanes <= row_words);
+    // `t0 + ((rows - 1) << log_step) + 8 <= msg_rows` without a sum or a shift that wraps in a release build: the
+    // reads below are by raw pointers.
+    let last = msg_rows.checked_sub(8).and_then(|last| last.checked_sub(t0));
+    assert!(log_step < usize::BITS as usize && last.is_some_and(|last| rows - 1 <= last >> log_step));
+    assert!(n_lanes.checked_mul(msg_rows).is_some_and(|words| words <= msg.len()));
 
     let pad = row_words - n_lanes;
     // The lines of a tile that are padding lanes.

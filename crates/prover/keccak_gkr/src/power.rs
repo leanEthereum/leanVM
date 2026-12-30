@@ -166,9 +166,11 @@ impl PowerField {
         run: usize,
         sources: &[(usize, usize)],
     ) -> [[u64; 6]; 8] {
-        assert!(a.len() >= 9 * width && t.iter().chain([&c]).all(|row| row.len() >= 3 * width));
-        assert!(width.is_multiple_of(run));
-        assert!(sources.len() == width / run && sources.iter().all(|&(s1, s2)| s1.max(s2) + run <= width));
+        // The kernels index by raw pointers: the lengths are divided, so that no product wraps in a release build.
+        assert!(a.len() / 9 >= width && t.iter().chain([&c]).all(|row| row.len() / 3 >= width));
+        assert!(width.is_multiple_of(run) && sources.len() == width / run);
+        let in_row = |s: usize| s.checked_add(run).is_some_and(|end| end <= width);
+        assert!(sources.iter().all(|&(s1, s2)| in_row(s1) && in_row(s2)));
         row_kernel!(
             run,
             quad_sums(self, a, c, t, width, run, sources),
@@ -203,8 +205,9 @@ impl PowerField {
     /// `dst[j] = lo[j] + sum over others of weight * (lo[j] + row[j])`: the rows' sum at weights that sum to one,
     /// `lo` at the weight left out. The products are summed before they are reduced, once.
     pub fn fold_row<const N: usize>(&self, dst: &mut [u64], lo: &[u64], others: [(&[u64], &Element); N], width: usize) {
-        assert!(dst.len() >= 3 * width && lo.len() >= 3 * width);
-        assert!(others.iter().all(|(row, _)| row.len() >= 3 * width));
+        // Divided, as in [`Self::quad_sums`].
+        assert!(dst.len() / 3 >= width && lo.len() / 3 >= width);
+        assert!(others.iter().all(|(row, _)| row.len() / 3 >= width));
         row_kernel!(
             width,
             fold_row(self, dst, lo, others, width),
@@ -214,7 +217,8 @@ impl PowerField {
 
     /// `dst[j] = wide[j]` reduced, for a row of four-word polynomials laid out by word.
     pub fn reduce_row(&self, dst: &mut [u64], wide: &[u64], width: usize) {
-        assert!(dst.len() >= 3 * width && wide.len() >= 4 * width);
+        // Divided, as in [`Self::quad_sums`].
+        assert!(dst.len() / 3 >= width && wide.len() / 4 >= width);
         row_kernel!(
             width,
             reduce_row(self, dst, wide, width),
@@ -626,6 +630,23 @@ mod neon {
 mod tests {
     use super::*;
     use rand::{Rng, SeedableRng, rngs::StdRng};
+
+    /// `usize::MAX + 8` wraps to 7.
+    #[test]
+    #[should_panic(expected = "in_row")]
+    fn quad_sums_rejects_an_offset_that_wraps() {
+        let field = PowerField::new(StdRng::seed_from_u64(41).random()).unwrap();
+        let (a, row) = ([0; 9 * 16], [0; 3 * 16]);
+        field.quad_sums(&a, &row, [&row; 4], 16, 8, &[(usize::MAX, 0), (0, 0)]);
+    }
+
+    /// Three times this width wraps to 8.
+    #[test]
+    #[should_panic(expected = "dst.len() / 3 >= width")]
+    fn fold_row_rejects_a_width_that_wraps() {
+        let field = PowerField::new(StdRng::seed_from_u64(41).random()).unwrap();
+        field.fold_row(&mut [0; 8], &[0; 8], [], usize::MAX / 3 + 3);
+    }
 
     #[test]
     fn arithmetic_matches_the_standard_basis() {
