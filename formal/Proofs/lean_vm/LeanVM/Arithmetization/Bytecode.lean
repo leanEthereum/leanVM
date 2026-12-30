@@ -24,21 +24,17 @@ Transcribed from:
   elsewhere;
 * `crates/isa/src/program.rs` (`encode`): the thirteen public program columns, the opcode then
   twelve operand slots (`BYTECODE_OPERANDS = 12`), offsets as g-powers, a `SET` immediate as its
-  three limbs, the `DEREF` store-mode flags as `0` or `1`, `KECCAK`'s ten offsets and flag word,
-  unused slots zero; `Program::from` stacks them at slots `3..16` (`OPCODE_SLOT = 3`);
-* `crates/isa/src/lib.rs`: the `DEREF` store mode as the flag pair
-  `(f_pc, f_fp)`, `cell = (0, 0)`, `pc = (1, 0)`, `fp = (0, 1)`;
+  three limbs, `KECCAK`'s ten offsets and flag word, unused slots zero; `Program::from` stacks
+  them at slots `3..16` (`OPCODE_SLOT = 3`);
 * `crates/isa/src/lib.rs` (`KeccakFlags::word`): `KECCAK`'s flags as the bits of one word
   (`keccakFlagWord`).
 
 `entry i` is the bus entry of an instruction, the row `encode` gives; `instructionSlots i` is
 its sixteen-slot row, the entry at slots 3 to 15. Both are defined in `Spec.LeanIsa`, since
 the verifier receives a program through them; `decode`, here, consumes a thirteen-coordinate
-entry. It is exact: `decode v = some i ↔ v = entry i` (`decode_eq_some_iff`); on a `DEREF`
-tuple with free flags it names the mode whose flags they are (`decode_deref_eq_some_iff`).
-Unknown opcodes, invalid `DEREF` flag pairs, `KECCAK` flag words that are no valid combination's
-(`keccakFlags?`), and nonzero spare entry coordinates decode to `none`. These results establish the canonical entry
-boundary.
+entry. It is exact: `decode v = some i ↔ v = entry i` (`decode_eq_some_iff`). Unknown opcodes,
+`KECCAK` flag words that are no valid combination's (`keccakFlags?`), and nonzero spare entry
+coordinates decode to `none`. These results establish the canonical entry boundary.
 
 `Program` already contains typed `LeanIsaInstruction` values, and `LeanIsaProgram.fetch` looks them
 up by address; it does not invoke this decoder. `instructionSlots` constructs sixteen-slot vectors,
@@ -47,11 +43,9 @@ loading/correspondence theorem. Those interfaces require separate coverage or re
 
 ## Wrong readings excluded
 
-* `SET_CONSTANT`'s three limbs ride slots 5, 6 and 7, coordinates 2, 3 and 4 of the entry, the
-  last the slot `DEREF` uses for `f_pc`; `KECCAK`'s eleven operands ride slots 4 to 14
-  and its slot 15 is a spare zero (`decode_entry` on every constructor).
-* The flag pair `(1, 1)` decodes to nothing, and so does every pair that is not one of the
-  three.
+* `SET_CONSTANT`'s three limbs ride slots 5, 6 and 7, coordinates 2, 3 and 4 of the entry;
+  `KECCAK`'s eleven operands ride slots 4 to 14 and its slot 15 is a spare zero (`decode_entry`
+  on every constructor).
 * A `KECCAK` flag word is a valid combination's word: a word with a bit from the thirteenth on,
   two placed writes, or flags that are no valid combination (not exactly one write mode among
   `state`, `two` and a placed write, `outOdd` without `state`, `val` with `odd`) decode to nothing
@@ -67,15 +61,6 @@ namespace LeanVM.Arithmetization
 open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
-
-/-! ## The store-mode flags -/
-
-/-- The store mode of a flag pair, if it is one of the three. -/
-def derefMode? (fpc ffp : K) : Option DerefMode :=
-  if fpc = 0 ∧ ffp = 0 then some .cell
-  else if fpc = 1 ∧ ffp = 0 then some .pc
-  else if fpc = 0 ∧ ffp = 1 then some .fp
-  else none
 
 /-! ## The decoder -/
 
@@ -120,21 +105,15 @@ def Spare5 (v : Vector K 13) : Prop :=
 instance (v : Vector K 13) : Decidable (Spare5 v) := by unfold Spare5; infer_instance
 
 /-- Read an entry back as an instruction: the exact inverse of `entry` (`decode_eq_some_iff`);
-`none` on an unknown opcode, on a flag pair that is no mode, on a flag word that is no valid
-combination's word, or on a nonzero spare slot. -/
+`none` on an unknown opcode, on a flag word that is no valid combination's word, or on a nonzero
+spare slot. -/
 def decode (v : Vector K 13) : Option LeanIsaInstruction :=
   match opcode? v[0] with
   | some .xor => if v[4] = 0 ∧ Spare5 v then some (.xor v[1] v[2] v[3]) else none
   | some .mulNative => if v[4] = 0 ∧ Spare5 v then some (.mulNative v[1] v[2] v[3]) else none
   | some .setConstant =>
       if Spare5 v then some (.setConstant v[1] (E.ofLimbs v[2] v[3] v[4])) else none
-  | some .deref =>
-      match derefMode? v[4] v[5] with
-      | some mode =>
-        if v[6] = 0 ∧ v[7] = 0 ∧ v[8] = 0 ∧ v[9] = 0 ∧ v[10] = 0 ∧ v[11] = 0 ∧ v[12] = 0 then
-          some (.deref v[1] v[2] v[3] mode)
-        else none
-      | none => none
+  | some .deref => if v[4] = 0 ∧ Spare5 v then some (.deref v[1] v[2] v[3]) else none
   | some .jump => if v[4] = 0 ∧ Spare5 v then some (.jump v[1] v[2] v[3]) else none
   | some .keccak =>
       match keccakFlags? v[11] with
@@ -158,25 +137,6 @@ private theorem pair_self (ox : Fin 2 → K) : pair (ox 0) (ox 1) = ox := by
   fin_cases i <;> rfl
 
 /-! ## Load-bearing lemmas -/
-
-/-- The flags of a mode decode to that mode. -/
-theorem derefMode?_flags (m : DerefMode) :
-    derefMode? (derefFlags m).1 (derefFlags m).2 = some m := by
-  cases m <;> simp [derefMode?, derefFlags]
-
-/-- A flag pair decodes to a mode exactly when it is that mode's flags. -/
-theorem derefMode?_eq_some_iff {fpc ffp : K} {m : DerefMode} :
-    derefMode? fpc ffp = some m ↔ (fpc, ffp) = derefFlags m := by
-  constructor
-  · intro h
-    unfold derefMode? at h
-    split_ifs at h with h1 h2 h3 <;> cases h
-    · exact Prod.ext h1.1 h1.2
-    · exact Prod.ext h2.1 h2.2
-    · exact Prod.ext h3.1 h3.2
-  · intro h
-    cases m <;> simp only [derefFlags, Prod.mk.injEq] at h <;> obtain ⟨rfl, rfl⟩ := h <;>
-      simp [derefMode?]
 
 /-- The code of an opcode decodes to that opcode. -/
 theorem opcode?_code (o : Opcode) : opcode? o.busCode = some o := by
@@ -343,7 +303,7 @@ theorem decode_entry (i : LeanIsaInstruction) : decode (busEntry i) = some i := 
   cases i with
   | keccak om otail ob8 ocap oout ox flags =>
     simp [decode, busEntry, opcode?_code, quad_self, pair_self, keccakFlags?_word]
-  | _ => simp [decode, busEntry, opcode?_code, derefMode?_flags, ofLimbs_limb, Spare5]
+  | _ => simp [decode, busEntry, opcode?_code, ofLimbs_limb, Spare5]
 
 /-- `decode` is the exact inverse of `entry`: a vector decodes to an instruction only when it is
 that instruction's entry. -/
@@ -358,18 +318,6 @@ theorem decode_eq_some_iff {v : Vector K 13} {i : LeanIsaInstruction} : decode v
     · rw [hop] at h
       rw [opcode?_eq_some_iff] at hop
       cases op <;> dsimp only at h
-      case deref =>
-        rcases hm : derefMode? v[4] v[5] with _ | mode
-        · rw [hm] at h
-          cases h
-        · rw [hm] at h
-          dsimp only at h
-          rw [derefMode?_eq_some_iff, Prod.mk.injEq] at hm
-          split_ifs at h with hz
-          cases h
-          obtain ⟨z6, z7, z8, z9, z10, z11, z12⟩ := hz
-          refine Vector.ext fun j hj ↦ ?_
-          interval_cases j <;> simp [busEntry, hop, hm.1, hm.2, z6, z7, z8, z9, z10, z11, z12]
       case keccak =>
         rcases h11 : keccakFlags? v[11] with _ | flags <;> rw [h11] at h <;> try cases h
         dsimp only at h
@@ -390,23 +338,6 @@ theorem decode_eq_some_iff {v : Vector K 13} {i : LeanIsaInstruction} : decode v
 /-- A vector decodes to nothing exactly when it is no instruction's entry. -/
 theorem decode_eq_none_iff {v : Vector K 13} : decode v = none ↔ ∀ i, v ≠ busEntry i := by
   simp only [Option.eq_none_iff_forall_ne_some, ne_eq, decode_eq_some_iff]
-
-/-- A `DEREF` tuple with free flags decodes exactly to the `DEREF` with its operands and the store
-mode whose flags it carries; a pair that is no mode's decodes to nothing. -/
-theorem decode_deref_eq_some_iff {o1 o2 o3 fpc ffp : K} {i : LeanIsaInstruction} :
-    decode #v[Opcode.deref.busCode, o1, o2, o3, fpc, ffp, 0, 0, 0, 0, 0, 0, 0] = some i ↔
-      ∃ mode, i = .deref o1 o2 o3 mode ∧ (fpc, ffp) = derefFlags mode := by
-  simp only [decode, Vector.getElem_mk, List.getElem_toArray, List.getElem_cons_zero,
-    List.getElem_cons_succ, opcode?_code, and_self, ite_true]
-  constructor
-  · intro h
-    rcases hm : derefMode? fpc ffp with _ | mode
-    · rw [hm] at h
-      cases h
-    · rw [hm, Option.some.injEq] at h
-      exact ⟨mode, h.symm, derefMode?_eq_some_iff.mp hm⟩
-  · rintro ⟨mode, rfl, hf⟩
-    rw [derefMode?_eq_some_iff.mpr hf]
 
 /-- Distinct instructions have distinct entries. -/
 theorem entry_injective : Function.Injective busEntry := by

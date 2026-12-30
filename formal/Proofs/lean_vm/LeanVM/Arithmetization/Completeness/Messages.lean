@@ -217,21 +217,17 @@ theorem deref_sends_gen (x : Var DerefRow K) (env : Environment K) (n : ℕ) (r 
       (fun i ↦ (i.channel.name, i.msg)) =
       [(StatePull.name, #[r.pc, r.fp]), (StatePush.name, #[g * r.pc, r.fp]),
        (BytecodePull.name,
-        #[r.pc, r.rbc, Opcode.deref.busCode, r.o1, r.o2, r.o3, r.fpc, r.ffp, 0, 0, 0, 0, 0, 0, 0]),
+        #[r.pc, r.rbc, Opcode.deref.busCode, r.o1, r.o2, r.o3, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
        (BytecodePush.name,
-        #[r.pc, g * r.rbc, Opcode.deref.busCode, r.o1, r.o2, r.o3, r.fpc, r.ffp, 0, 0, 0, 0, 0, 0, 0]),
+        #[r.pc, g * r.rbc, Opcode.deref.busCode, r.o1, r.o2, r.o3, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
        (MemPull.name, #[r.fp * r.o1, r.r1, r.p, 0, 0]),
        (MemPush.name, #[r.fp * r.o1, g * r.r1, r.p, 0, 0]),
-       (MemPull.name, #[r.p * r.o2, r.r2,
-          (1 + r.fpc + r.ffp) * r.v3[0] + r.fpc * (g ^ 2 * r.pc) + r.ffp * r.fp,
-          (1 + r.fpc + r.ffp) * r.v3[1], (1 + r.fpc + r.ffp) * r.v3[2]]),
-       (MemPush.name, #[r.p * r.o2, g * r.r2,
-          (1 + r.fpc + r.ffp) * r.v3[0] + r.fpc * (g ^ 2 * r.pc) + r.ffp * r.fp,
-          (1 + r.fpc + r.ffp) * r.v3[1], (1 + r.fpc + r.ffp) * r.v3[2]]),
+       (MemPull.name, #[r.p * r.o2, r.r2, r.v3[0], r.v3[1], r.v3[2]]),
+       (MemPush.name, #[r.p * r.o2, g * r.r2, r.v3[0], r.v3[1], r.v3[2]]),
        (MemPull.name, #[r.fp * r.o3, r.r3, r.v3[0], r.v3[1], r.v3[2]]),
        (MemPush.name, #[r.fp * r.o3, g * r.r3, r.v3[0], r.v3[1], r.v3[2]])] := by
   subst hx
-  obtain ⟨pc, fp, o1, o2, o3, fpc, ffp, p, v3, r1, r2, r3, rbc⟩ := x
+  obtain ⟨pc, fp, o1, o2, o3, p, v3, r1, r2, r3, rbc⟩ := x
   simp only [Operations.interactionValues, circuit_norm, derefTable, memRead, bytecodeRead,
     AbstractInteraction.eval, Vector.toArray_map, regs_toArray, memMsg_toArray,
     bytecodeMsg_toArray, -BitVec.reduceNeg]

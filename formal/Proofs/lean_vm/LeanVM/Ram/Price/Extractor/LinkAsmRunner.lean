@@ -638,14 +638,6 @@ theorem keccakOutD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : Tabl
 
 /-! ### The step -/
 
-/-- `derefSource mode r v`. -/
-theorem derefSource_price_le (mode : DerefMode) (r : Registers K) (v : E) :
-    derefSource.c0.price mode r v ≤ 1800 := by
-  have := powSq_price_le g 2 2 (by decide) (by decide)
-  have := op_g_le
-  rw [derefSource.c0.price_eq]
-  cases mode <;> dsimp only <;> kit_omega [run_atoms]
-
 /-- A `KECCAK` step: its cells read, its input, Keccak-f, its output checked. -/
 theorem execKeccak_parts_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelow d tagMem B)
     (hκ : κ < 64) (mem : Vector E (2 ^ κ)) (r : Registers K)
@@ -698,12 +690,11 @@ theorem execD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelo
     have := hR (r.fp * o); have := op_g_le
     dsimp only
     cases_opts <;> (try split_ifs) <;> kit_omega [run_atoms]
-  | deref o1 o2 o3 mode =>
+  | deref o1 o2 o3 =>
     have := op_g_le
     dsimp only
     cases_opts <;> (try split_ifs) <;> (try simp only [derefAddr.c0.price_eq]) <;>
-      bound_by [hR] <;> bound_by [derefSource_price_le] <;>
-      kit_omega [run_atoms]
+      bound_by [hR] <;> kit_omega [run_atoms]
   | jump oc od of =>
     have := hR (r.fp * oc); have := hR (r.fp * od); have := hR (r.fp * of); have := op_g_le
     dsimp only

@@ -81,7 +81,7 @@ noncomputable def readAddrs {κ : ℕ} (mem : MemoryImage κ) (fp : K) : LeanIsa
   | .xor oA oB oC => [fp * oA, fp * oB, fp * oC]
   | .mulNative oA oB oC => [fp * oA, fp * oB, fp * oC]
   | .setConstant o _ => [fp * o]
-  | .deref o1 o2 o3 _ => [fp * o1, (mem.limbsAt (fp * o1))[0] * o2, fp * o3]
+  | .deref o1 o2 o3 => [fp * o1, (mem.limbsAt (fp * o1))[0] * o2, fp * o3]
   | .jump oc od of => [fp * oc, fp * od, fp * of]
   | .keccak om otail ob8 ocap oout ox f =>
       (((keccakGates f).zip (keccakAddrs fp om otail ob8 ocap oout ox)).filter (·.1)).map (·.2)
@@ -230,29 +230,27 @@ theorem set_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp o : K} {k : E} {
   simp [sendsOf, memMsgOf, bcMsgOf, busEntry, Registers.next]
 
 /-- The `DEREF` row of an execution sends the `DEREF` messages: the pointer cell carries
-`(p, 0, 0)`, the target `p·o₂` the limbs of the mode's source, and the local cell its word. -/
-theorem deref_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp o1 o2 o3 : K} {mode : DerefMode}
-    {next : Registers K} (hexec : execute mem ⟨pc, fp⟩ (.deref o1 o2 o3 mode) = some next)
+`(p, 0, 0)`, and the target `p·o₂` and the local cell the local word. -/
+theorem deref_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp o1 o2 o3 : K}
+    {next : Registers K} (hexec : execute mem ⟨pc, fp⟩ (.deref o1 o2 o3) = some next)
     (r1 r2 r3 rbc : K) (data : ProverData K) :
     rowSends (opcodeComponent derefTable)
-        (Environment.fromArray (rawRow (derefRowOf mem pc fp o1 o2 o3 mode r1 r2 r3 rbc)) data) =
-      sendsOf pc fp next rbc (busEntry (.deref o1 o2 o3 mode))
+        (Environment.fromArray (rawRow (derefRowOf mem pc fp o1 o2 o3 r1 r2 r3 rbc)) data) =
+      sendsOf pc fp next rbc (busEntry (.deref o1 o2 o3))
         [(fp * o1, r1, mem.limbsAt (fp * o1)),
           ((mem.limbsAt (fp * o1))[0] * o2, r2, mem.limbsAt ((mem.limbsAt (fp * o1))[0] * o2)),
           (fp * o3, r3, mem.limbsAt (fp * o3))] := by
-  obtain ⟨mode', ⟨hflags, h1, h3⟩, h2, rfl⟩ :=
+  obtain ⟨⟨h1, h3⟩, h2, rfl⟩ :=
     (deref_refines_iff _ _ _).mp (derefRowOf_refines hexec r1 r2 r3 rbc)
   rw [rowSends_mk, deref_sends_gen _ _ _ _ (eval_rowVar _ data)]
-  simp only [derefRowOf] at hflags h1 h3 h2 ⊢
-  obtain ⟨h4, h5⟩ := Prod.ext_iff.mp hflags
+  simp only [derefRowOf] at h1 h3 h2 ⊢
   -- the pointer cell holds `(p, 0, 0)`
   have e1 := MemImage.limbsAt_eq_of_read h1
   simp only [limb0_ofLimbs, limb1_ofLimbs, limb2_ofLimbs] at e1
   have e1' : (mem.limbsAt (fp * o1))[1] = 0 := by rw [e1]; rfl
   have e1'' : (mem.limbsAt (fp * o1))[2] = 0 := by rw [e1]; rfl
-  -- the target cell holds the limbs of the mode's source
+  -- the target cell holds the limbs of the local word
   have e2 := MemImage.limbsAt_eq_of_read h2
-  rw [← storeCoords_eval, h4, h5] at e2
   simp only [limb0_ofLimbs, limb1_ofLimbs, limb2_ofLimbs] at e2
   simp [sendsOf, memMsgOf, bcMsgOf, busEntry, Registers.next, e1', e1'', e2]
 
@@ -554,9 +552,8 @@ theorem readAddrs_valid_of_exec {κ : ℕ} {mem : MemoryImage κ} {pc fp : K}
     simp only [readAddrs, List.mem_cons, List.not_mem_nil, or_false]
     rintro a rfl
     exact ⟨_, hk⟩
-  | deref o1 o2 o3 mode =>
-    obtain ⟨mode', ⟨-, h1, h3⟩, h2, -⟩ :=
-      (deref_refines_iff _ _ _).mp (derefRowOf_refines hexec 1 1 1 1)
+  | deref o1 o2 o3 =>
+    obtain ⟨⟨h1, h3⟩, h2, -⟩ := (deref_refines_iff _ _ _).mp (derefRowOf_refines hexec 1 1 1 1)
     simp only [readAddrs, List.mem_cons, List.not_mem_nil, or_false]
     rintro a (rfl | rfl | rfl)
     exacts [⟨_, h1⟩, ⟨_, h2⟩, ⟨_, h3⟩]
@@ -596,8 +593,7 @@ noncomputable def rowOf {κ : ℕ} (mem : MemoryImage κ) (sk : Skel) (cnt : ℕ
   | .xor oA oB oC => rawRow (xorRowOf mem sk.pc sk.fp oA oB oC (cnt 0) (cnt 1) (cnt 2) rbc)
   | .mulNative oA oB oC => rawRow (mulRowOf mem sk.pc sk.fp oA oB oC (cnt 0) (cnt 1) (cnt 2) rbc)
   | .setConstant o k => rawRow (setRowOf sk.pc sk.fp o k (cnt 0) rbc)
-  | .deref o1 o2 o3 mode =>
-      rawRow (derefRowOf mem sk.pc sk.fp o1 o2 o3 mode (cnt 0) (cnt 1) (cnt 2) rbc)
+  | .deref o1 o2 o3 => rawRow (derefRowOf mem sk.pc sk.fp o1 o2 o3 (cnt 0) (cnt 1) (cnt 2) rbc)
   | .jump oc od of =>
       jumpRaw (jumpRowOf mem sk.pc sk.fp oc od of (cnt 0) (cnt 1) (cnt 2) rbc)
         (if (mem.limbsAt (sk.fp * oc))[0] = 0 then 0 else ((mem.limbsAt (sk.fp * oc))[0])⁻¹)
@@ -640,7 +636,7 @@ theorem rowOf_sends {κ : ℕ} {mem : MemoryImage κ} {sk : Skel} {next : Regist
     simp only [LeanIsaInstruction.opcode, opComponent, rowOf]
     rw [set_exec_sends hexec]
     simp [canonSends, readsOf, readAddrs, skipsOf, skipSends]
-  | deref o1 o2 o3 mode =>
+  | deref o1 o2 o3 =>
     refine List.Perm.of_eq (congrArg _ ?_)
     simp only [LeanIsaInstruction.opcode, opComponent, rowOf]
     rw [deref_exec_sends hexec]

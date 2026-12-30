@@ -52,8 +52,8 @@ back and is computable; `setRowOf_refines` and `set_exec_complete` are the `XOR`
 
 ## Wrong readings excluded
 
-* The immediate's three limbs are bytecode coordinates `4, 5, 6` of the entry, the slots `DEREF`
-  uses for `o₂, o₃, f_pc`; coordinate `7`, `DEREF`'s `f_fp`, is a spare zero (`entry`).
+* The immediate's three limbs are bytecode coordinates `4, 5, 6` of the entry, the first two
+  the slots `DEREF` uses for `o₂, o₃`; coordinate `7` is a spare zero (`entry`).
 * The word read at `fp·o` is the immediate itself, all three limbs: a row whose cell holds any
   other word fails `SetRefines` (the mutated row in the tests). A row whose immediate is not the
   program's at its counter is the bus's to reject (`Soundness.BytecodeChannel`), as it is for
