@@ -39,7 +39,7 @@ decoder tests need.
 
 def i0 : LeanIsaInstruction := .setConstant (addressOfIndex 2) (E.ofLimbs (K.ofBits 7) 0 0)
 def i1 : LeanIsaInstruction := .xor (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)
-def i2 : LeanIsaInstruction := .deref (addressOfIndex 4) 1 (addressOfIndex 5) .pc
+def i2 : LeanIsaInstruction := .deref (addressOfIndex 4) 1 (addressOfIndex 5)
 def i3 : LeanIsaInstruction := .jump (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)
 
 /-- Four instructions: `logSize = 2`. -/
@@ -87,8 +87,8 @@ def kc (om : Fin 4 → K) (flags : KeccakFlags) : LeanIsaInstruction :=
   (addressOfIndex 10) (addressOfIndex 13) (pair (addressOfIndex 17) (addressOfIndex 19)) flagsA
 #guard kc msg flagsA ≠ LeanIsaInstruction.keccak msg (addressOfIndex 4) (addressOfIndex 8)
   (addressOfIndex 9) (addressOfIndex 13) (pair (addressOfIndex 19) (addressOfIndex 17)) flagsA
-#guard LeanIsaInstruction.deref 1 g (addressOfIndex 2) .pc ≠ LeanIsaInstruction.deref 1 g
-    (addressOfIndex 2) .fp
+#guard LeanIsaInstruction.deref 1 g (addressOfIndex 2) ≠ LeanIsaInstruction.deref 1 g
+    (addressOfIndex 3)
 #guard LeanIsaInstruction.setConstant 1 (E.ofLimbs 1 (K.ofBits 3) 0) ≠ LeanIsaInstruction.setConstant 1 (E.ofLimbs 1 (K.ofBits 4) 0)
 
 /-! ### The bytecode cap -/
