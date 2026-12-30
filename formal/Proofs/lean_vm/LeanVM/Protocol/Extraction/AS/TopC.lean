@@ -4,6 +4,7 @@ public import LeanVM.Protocol.Extraction.Fast.Lookup
 public import LeanVM.Protocol.Rpm.ExtractF
 import LeanVM.Protocol.Rpm.Paths
 import LeanVM.Facts.Lanes
+import LeanVM.Facts.LanesOf
 public import LeanVM.Protocol.Extraction.Fast.Replay
 import LeanVM.Protocol.KeccakHash
 public import LeanVM.Protocol.Extraction.Fast.Transcript
@@ -124,9 +125,12 @@ def wordsA (μ R : ℕ) (qs : List (PermutationQuery KeccakState × KeccakState)
     Array.ofFn fun v : Fin (codesOf μ R i).n ↦ (lanesOf i laneBits (leafAt lv x.2.1 x.2.2 v)).toArray
 
 theorem getD_lanesOf_nil (i ℓ j : ℕ) : (lanesOf i ℓ []).getD j 0 = 0 := by
-  rw [getD_lanesOf i ℓ 0]
-  unfold lanesOf
-  split_ifs <;> simp [extRow]
+  by_cases hi : i = 0
+  · subst hi
+    rw [getD_lanesOf_zero]
+    simp
+  · rw [lanesOf_of_ne_zero hi]
+    rfl
 
 theorem laneO_wordsA (μ R : ℕ) (qs : List (PermutationQuery KeccakState × KeccakState))
     (roots : List (Digest256 × ℕ × ℕ)) (i j : ℕ) (v : Fin (codesOf μ R i).n) :

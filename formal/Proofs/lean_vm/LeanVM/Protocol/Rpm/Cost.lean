@@ -18,6 +18,7 @@ public import LeanVM.Protocol.Verifier.Cost
 public import LeanVM.Protocol.EndToEnd.Sound.Moves
 import LeanVM.Protocol.KeccakHash
 import LeanVM.Facts.Layout
+import LeanVM.Facts.LanesOf
 import Mathlib.Tactic.Basify
 import Common.QueryCost
 import Mathlib.Tactic.ReduceModChar
@@ -104,11 +105,6 @@ theorem allQ_queryH₀ {x : Bytes} (hx : x.length ≤ 2 ^ 37) : AllQueriesSatisf
 theorem allQ_pure {α : Type} (a : α) : AllQueriesSatisfy (pure a : OracleComp KeccakCalls α) Short :=
   allQueriesSatisfy_pure _ _
 
-theorem flatMap_kBytes_length (l : List K) : (l.flatMap K.toBytes).length = 8 * l.length := by
-  induction l with
-  | nil => rfl
-  | cons a l ih => simp [List.flatMap_cons, kBytes_length, ih]; ring
-
 theorem pair_length (a b : Digest256) : (digestBytes a ++ digestBytes b).length ≤ 2 ^ 37 := by
   simp [digestBytes_length]
 
@@ -119,7 +115,7 @@ theorem bytecodeWords_length (prog : LeanIsaProgram) :
 
 theorem bytecode_length (prog : LeanIsaProgram) :
     ((bytecodeWords prog).flatMap K.toBytes).length ≤ 2 ^ 37 := by
-  rw [flatMap_kBytes_length, bytecodeWords_length]
+  rw [length_flatMap_toBytes, bytecodeWords_length]
   have h1 : 2 ^ prog.logSize ≤ 2 ^ 30 :=
     Nat.pow_le_pow_right (by norm_num) prog.logSize_le
   have : (2 : ℕ) ^ 37 = 8 * (16 * 2 ^ 30) := by norm_num
@@ -348,7 +344,7 @@ theorem allQ_open (root : Digest256) (height : ℕ) {width : ℕ} (hw : width �
     (fun a ↦ allQ_pure a) (fun _ _ _ _ hx hf ↦ allQueriesSatisfy_bind hx hf)
     (fun _ _ _ _ h ↦ h) root height width ps bytes
     (fun leaf hl ↦ allQ_queryH₀ (by
-      rw [flatMap_kBytes_length, hl]
+      rw [length_flatMap_toBytes, hl]
       unfold maxWidth at hw
       omega))
     (fun l r ↦ allQ_queryH₀ (pair_length l r))
@@ -498,7 +494,7 @@ def RowsLE (word : Word) : Prop := ∀ p, (word p).length ≤ maxWidth
 
 theorem row_length {word : Word} (hw : RowsLE word) (p : ℕ) :
     ((word p).flatMap K.toBytes).length ≤ 2 ^ 37 := by
-  rw [flatMap_kBytes_length]
+  rw [length_flatMap_toBytes]
   have := hw p
   unfold maxWidth at this
   omega

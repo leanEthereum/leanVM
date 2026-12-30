@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Protocol.OpenDecode
 import LeanVM.Protocol.KeccakHash
+import LeanVM.Facts.LanesOf
 import Mathlib.Tactic.Ring
 
 /-!

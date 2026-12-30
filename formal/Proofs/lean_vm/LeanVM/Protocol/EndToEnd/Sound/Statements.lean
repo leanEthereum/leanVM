@@ -12,6 +12,7 @@ public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Compile.Rom.Sound
 import LeanVM.Protocol.EndToEnd.Execution
 import LeanVM.Protocol.KeccakHash
+import LeanVM.Facts.LanesOf
 
 /-!
 # Soundness for adversarially chosen statements
@@ -368,11 +369,6 @@ theorem stmt_eq_of_prefix {x x' : Statement} {h : List Ev} (hx : stmtHistory x <
 
 /-! ## The seedings -/
 
-theorem length_flatMap_kBytes (ws : List K) : (ws.flatMap K.toBytes).length = 8 * ws.length := by
-  induction ws with
-  | nil => rfl
-  | cons w ws ih => simp [List.flatMap_cons, kBytes_length, ih]; ring
-
 /-- The public digest of a seeding's permutation input: its lanes `4 … 7`. -/
 def pdOf (t : KeccakState) : Digest256 :=
   #v[Keccak.lane t 4, Keccak.lane t 5, Keccak.lane t 6, Keccak.lane t 7]
@@ -421,7 +417,7 @@ def leanVmSeeds : Seeds Statement where
     have hb := List.append_cancel_left (hH _ _ _ hH0 hH0')
     have hlen : (bytecodeWords x.1).length = (bytecodeWords x'.1).length := by
       have := congrArg List.length hb
-      rw [length_flatMap_kBytes, length_flatMap_kBytes] at this
+      rw [length_flatMap_toBytes, length_flatMap_toBytes] at this
       omega
     have hw := bytecodeWords_injective (flatMap_kBytes_inj hlen hb)
     exact Prod.ext hw (publicInputDigest_injective hpd)

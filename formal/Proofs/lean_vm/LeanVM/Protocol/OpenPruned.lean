@@ -12,6 +12,7 @@ public import Spec.Prover.Run
 import LeanVM.Protocol.KeccakHash
 import LeanVM.Parameters.Field
 import LeanVM.Facts.Lanes
+import LeanVM.Facts.LanesOf
 import LeanVM.Semantics.Lemmas
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Continuity
@@ -90,14 +91,6 @@ theorem takeBytesBack_append {pre : Bytes} {n : ℕ} (rest : Bytes) (h : pre.len
     takeBytesBack n (rest ++ pre) = some (pre, rest) := by
   subst h
   simp [takeBytesBack]
-
-theorem length_flatMap_toBytes (ws : List K) : (ws.flatMap K.toBytes).length = 8 * ws.length := by
-  induction ws with
-  | nil => rfl
-  | cons w ws ih =>
-    rw [List.flatMap_cons, List.length_append, ih, show (K.toBytes w).length = 8 from
-      wordBytes_length _, List.length_cons]
-    ring
 
 theorem takeRowBack_toBytes (ws : List K) (rest : Bytes) :
     takeRowBack ws.length (rest ++ ws.flatMap K.toBytes) = some (ws, rest) := by

@@ -12,6 +12,7 @@ public import LeanVM.Protocol.Whir.Complete.Script
 public import LeanVM.Protocol.Whir.Complete.Encoding
 public import LeanVM.Prover.WhirTables
 import LeanVM.Protocol.Whir.SubspaceAt
+import LeanVM.Facts.LanesOf
 import LeanVM.Protocol.Whir.Complete.Tables
 import LeanVM.Prover.Mle
 import LeanVM.Prover.Ntt
@@ -589,8 +590,7 @@ theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
       · exact batched_eq (lanesOf index level.fold) word αs p' hp' (by omega) queries _
           fun q hq' ↦ hrow0 q (hq q hq')
       · intro q hq'
-        simp only [lanesOf, Nat.add_one_ne_zero, ite_false]
-        rw [hwf, extRow_levelWord _ _ _ _ hq']
+        rw [lanesOf_of_ne_zero (Nat.add_one_ne_zero _), hwf, extRow_levelWord _ _ _ _ hq']
 
 end
 end LeanVM.Protocol.Whir.Complete

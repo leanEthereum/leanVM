@@ -157,7 +157,8 @@ def dropBytesBack (n : ℕ) (bytes : Bytes) : Option Bytes :=
   if n ≤ bytes.length then some (bytes.take (bytes.length - n)) else none
 
 /-- **A pruned opening, unchecked**: the leaves at `positions`, in their order, each the `width`
-words read at its position from the back, and the bytes before the opening's siblings. No hash and no root: where `openWithHash` returns, these are its leaves and its rest. -/
+words read at its position from the back, and the bytes before the opening's siblings. No hash
+and no root: where `openWithHash` returns, these are its leaves and its rest. -/
 def skipOpening (height width : ℕ) (positions : List ℕ) (bytes : Bytes) :
     Option (List (List K) × Bytes) :=
   match readLeaves width (distinctPositions positions) [] bytes with

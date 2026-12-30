@@ -11,6 +11,7 @@ module
 public import LeanVM.Protocol.Whir.Complete.Tables
 public import LeanVM.Protocol.EndToEnd.Candidates
 import LeanVM.Protocol.Whir.SubspaceAt
+import LeanVM.Facts.LanesOf
 public import LeanVM.Protocol.Compile.Prog
 import Mathlib.Algebra.CharP.Two
 
@@ -195,8 +196,7 @@ theorem readRow_stackWord {μ R lanes : ℕ} (hμ : laneBits ≤ μ) (hlanes : l
   have hsplit : List.range (2 ^ laneBits) =
       List.range lanes ++ (List.range (2 ^ laneBits - lanes)).map (lanes + ·) := by
     rw [← List.range_add, Nat.add_sub_cancel' hlanes]
-  simp only [lanesOf, ↓reduceIte]
-  rw [laneCodes_stackTable hμ q p, hsplit, List.map_append, List.map_map,
+  rw [lanesOf_zero, laneCodes_stackTable hμ q p, hsplit, List.map_append, List.map_map,
     show (stackWord μ R lanes q p).length = lanes from wellShaped_stackWord μ R lanes q p]
   congr 1
   · simp only [stackWord, hp, ite_true, List.map_map]

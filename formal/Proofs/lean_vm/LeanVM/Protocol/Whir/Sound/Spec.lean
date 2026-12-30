@@ -11,6 +11,7 @@ public import LeanVM.Protocol.Whir.Sound.FoldRound
 public import LeanVM.Protocol.Whir.Sound.Weights
 public import LeanVM.Protocol.Whir.Sound.Tuple
 import LeanVM.ToMathlib.List
+import LeanVM.Facts.LanesOf
 public import LeanVM.Protocol.Compile.SpecRules.Leaves
 import LeanVM.Protocol.Whir.NovelCode
 public import LeanVM.Protocol.Whir.Sound.Novel
@@ -52,9 +53,9 @@ namespace LeanVM.Protocol.Whir.Sound
 ## The level-0 list and the candidates
 
 The level-0 oracle of the deployed WHIR opening (`verify_whir` level `0`,
-`crates/verifier/src/whir.rs` at leanVM `40f877dc`)
-is the committed word read lane by lane: lane `u` of column `v` is `laneOf W u v`, word `u` of
-leaf `v`, zero past the committed lanes (the program's `lanesOf 0`), `laneWord μ R W`.
+`crates/verifier/src/whir.rs`) is the committed word read lane by lane: lane `u` of column `v` is
+`laneOf W u v`, word `u` of leaf `v`, zero past the committed lanes (the program's `lanesOf 0`),
+`laneWord μ R W`.
 
 `Whir.Sound.Candidates` proves the list members `K`-valued: `isInK_of_agree` for codewords and
 `exists_map_of_isInK` for polynomials, so a level-0 list member at a threshold above its degree is
@@ -385,46 +386,19 @@ appends at level `0` read as the lanes past the leaf, so the fold it is read at 
 def laneO (i : ℕ) (cs : List (ℕ × ℕ × Word)) (n : ℕ) : ℕ → Fin n → E :=
   fun j v ↦ (lanesOf i EndToEnd.laneBits (wordOf cs i v)).getD j 0
 
-/-- A list with zeros appended reads as the list. -/
-theorem getD_append_replicate_zero (l : List E) (n j : ℕ) :
-    (l ++ List.replicate n 0).getD j 0 = l.getD j 0 := by
-  rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_append]
-  split_ifs with h
-  · rfl
-  · rw [List.getElem?_eq_none (Nat.le_of_not_lt h), List.getElem?_replicate]
-    split_ifs <;> rfl
-
-/-- The verifier's lanes of a leaf, read lane by lane, at any fold. -/
-theorem getD_lanesOf (i ℓ ℓ' : ℕ) (row : List K) (j : ℕ) :
-    (lanesOf i ℓ row).getD j 0 = (lanesOf i ℓ' row).getD j 0 := by
-  unfold lanesOf
-  split_ifs
-  · rw [getD_append_replicate_zero, getD_append_replicate_zero]
-  · rfl
-
 /-- The widths of commitment `i`'s leaves for `2^ℓ` lanes: at most one word per lane at level `0`,
 three per lane deeper. -/
 def WdOK (i ℓ wd : ℕ) : Prop := if i = 0 then wd ≤ 2 ^ ℓ else wd = 3 * 2 ^ ℓ
 
-theorem length_extRow (m : ℕ) : ∀ (l : List K), l.length = 3 * m → (extRow l).length = m
-  | c0 :: c1 :: c2 :: rest, h => by
-    rw [extRow, List.length_cons]
-    cases m with
-    | zero => simp at h
-    | succ m => rw [length_extRow m rest (by simp at h; omega)]
-  | [c0, c1], h => by simp at h; omega
-  | [c0], h => by simp at h; omega
-  | [], h => by simp at h; subst h; rfl
-
 /-- The lanes of a well-shaped leaf: `2^ℓ` of them. -/
 theorem length_lanesOf {i ℓ wd : ℕ} (row : List K) (h : row.length = wd) (hwd : WdOK i ℓ wd) :
     (lanesOf i ℓ row).length = 2 ^ ℓ := by
-  unfold lanesOf
   unfold WdOK at hwd
-  split_ifs at hwd ⊢ with hi
-  · simp only [List.length_append, List.length_map, List.length_replicate]
+  split_ifs at hwd with hi
+  · subst hi
+    exact length_lanesOf_zero (by omega)
+  · rw [lanesOf_of_ne_zero hi, length_extRow, h, hwd]
     omega
-  · exact length_extRow _ row (h.trans hwd)
 
 /-- The word of a commitment that is present. -/
 theorem wordOf_eq {cs : List (ℕ × ℕ × Word)} {i ht wd : ℕ} {W : Word}
@@ -1855,17 +1829,13 @@ theorem sum_split (κ m : ℕ) (f : ℕ → E) :
 
 /-! ### The level-0 oracle -/
 
-theorem getD_map_ofK (l : List K) (j : ℕ) : (l.map ofK).getD j 0 = ofK (l.getD j 0) := by
-  simp only [List.getD_eq_getElem?_getD, List.getElem?_map]
-  cases l[j]? <;> simp
-
 /-- **The level-0 lane oracle** is the candidates' lane word. -/
 theorem rowsOf_laneO_zero (μ R : ℕ) (cs : List (ℕ × ℕ × Word)) :
     rowsOf laneBits (laneO 0 cs (2 ^ (μ - laneBits + R))) =
       fun u ↦ laneWord μ R (wordOf cs 0) (bitsEquiv laneBits u) := by
   funext u v
-  simp only [rowsOf, laneO, lanesOf, ↓reduceIte]
-  rw [getD_append_replicate_zero, getD_map_ofK]
+  simp only [rowsOf, laneO]
+  rw [getD_lanesOf_zero]
   simp [laneWord, laneOf, bitsEquiv_val]
 
 /-- **The running claim of a stack's encoding** is the stack claim: the verifier's rotated

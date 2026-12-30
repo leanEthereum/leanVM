@@ -29,9 +29,10 @@ level's word, the out-of-domain values, the final level's folded lane and the ta
 * `OpeningComplete`: **perfect completeness of the stacked opening as a simulation**: for an
   admissible `(μ, R)`, a stack whose cells past its first `lanes` lanes are zero and at most
   `maxStackedClaims` stack claims that hold of `q` with multilinear weights, `honestOpening`
-  follows `verifyStackedOpening` from the commitments `[stackCommit μ R lanes q]`. Every `require` holds: the claim count, each level's query check of the
-  final level, and the terminal check. Its proof is `openingComplete` (`OpeningProof.lean`); the
-  consequences below take it as a hypothesis.
+  follows `verifyStackedOpening` from the commitments `[stackCommit μ R lanes q]`. Every
+  `require` holds: the claim count, each level's query check of the final level, and the terminal
+  check. Its proof is `openingComplete` (`OpeningProof.lean`); the consequences below take it as a
+  hypothesis.
 * `follows_verifyStackedOpening`, `runFrom_verifyStackedOpening`: the simulation, and the
   interactive run it gives against every challenge function.
 -/
