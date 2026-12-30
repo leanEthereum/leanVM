@@ -30,7 +30,7 @@ partial def valsS : Stmt → List V
 partial def valsB (ss : List Stmt) : List V := ss.flatMap valsS
 end
 partial def dispsB (ps : List PStmt) : List (List FnId × Nat) := ps.flatMap fun
-  | .dispatch _ cs _ _ _ _ _ f _ _ => [(cs, f)]
+  | .dispatch _ cs _ _ _ _ _ _ f _ _ => [(cs, f)]
   | .ite _ _ _ _ z _ _ _ n => dispsB z ++ dispsB n
   | .chain _ _ _ _ _ _ _ st => st.flatMap (·.flatMap dispsB)
   | _ => []
