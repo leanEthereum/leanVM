@@ -71,7 +71,9 @@ theorem disp_parse {cx : MCx} {h : List LHint} {callees : List FnId} {nfp joinCe
       storeArgs ({ s2 with res := true }.add nfp) nfp args = some st3 ∧ st3.has sfp = true ∧
       ((((st3.addH nfp (2 + args.length + rets.length)).addH nfp 1).add joinCell).addH nfp 0).has x = true ∧
       ((((st3.addH nfp (2 + args.length + rets.length)).addH nfp 1).add joinCell).addH nfp 0).has one = true ∧
-      st' = readRets (((((st3.addH nfp (2 + args.length + rets.length)).addH nfp 1).add joinCell).addH nfp 0).add entry) nfp args.length rets := by
+      st' = readRets
+        (((((st3.addH nfp (2 + args.length + rets.length)).addH nfp 1).add joinCell).addH nfp 0).add entry) nfp
+        args.length rets := by
   simp only [chkS] at hc
   split at hc
   · cases hc

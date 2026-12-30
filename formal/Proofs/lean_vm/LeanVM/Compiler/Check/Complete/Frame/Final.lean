@@ -361,8 +361,8 @@ theorem Emitted.fillsIn (hEm : Emitted W tf pf) {fp : ℕ} {hdr : E × E} {es : 
 /-- The site of the walk. -/
 theorem site_ok (hEm : Emitted W tf pf) (hta : TmpsApart tf pf)
     (hG : GivenOk (loopTable W.p) W.slots.vals tables tf pf G)
-    (hsh : SharedIn W.slots.vals tables) (hck : Checked G tf.core tf.rets pf.fn) {fp : ℕ} (hfp : tf.core.id = 1 → fp = 0)
-    {hdr : E × E} {σ : Val} {es : List Ev} {vs : List V} (kfps : List ℕ)
+    (hsh : SharedIn W.slots.vals tables) (hck : Checked G tf.core tf.rets pf.fn) {fp : ℕ}
+    (hfp : tf.core.id = 1 → fp = 0) {hdr : E × E} {σ : Val} {es : List Ev} {vs : List V} (kfps : List ℕ)
     (hw : walk σ tf.core.body = .ret es vs)
     (hadr : ∀ q ∈ addrs es, σ q.1 = ofK (addressOfIndex (fp + (cellP pf.locs q.2).getD 0)))
     (hrd : ∃ rd, (instOf W tf pf fp hdr σ es).Rd rd) :
