@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Core.Value.KeccakSponge
 public import LeanVM.Guest.QueryRecord
+public import LeanVM.Guest.Level0Lanes
 public import LeanVM.Guest.ExpTables
 public import LeanVM.Core.StmtsAppend
 public import LeanVM.Core.Renumber
@@ -59,16 +60,8 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-! ## Shapes -/
 
-/-- The shape of a specialization: its compile-time parameters (`base`, `folds`, `leaf_cells`, the
-path depth below the cap `pd`). -/
-structure OqShape where
-  base : ℕ
-  folds : ℕ
-  leafCells : ℕ
-  pd : ℕ
-
-/-- A level's shape: `base` (`1` at level 0), the fold rounds `folds`, the path depth below the
-cap `pd = depth - cd`. -/
+/-- A level's shape, a specialization's compile-time parameters: `base` (`1` at level 0), the fold
+rounds `folds`, the path depth below the cap `pd = depth - cd`. -/
 structure Oq where
   base : ℕ
   folds : ℕ
@@ -91,10 +84,6 @@ the last XORs 9 with one padding constant and writes the digest's 2 (`out_cells`
 def chainLen (s : Oq) : ℕ := 13 + (s.B - 2) * 22 + 12
 
 end Oq
-
-/-- A level-0 row leads with fewer zero lanes than this (`ZERO_LANES_CAP`): the arms of the
-dispatch on `zeros`. -/
-def l0Zeros : ℕ := 32
 
 /-! ## The row -/
 
@@ -597,9 +586,6 @@ def oqLoopParams : List V := (List.range 10).map V.n
 
 /-- `opening_first`'s parameters. -/
 def oqFirstParams : List V := (List.range 8).map V.n
-
-/-- The template shape of a deployed specialization. -/
-def OqShape.oq (sh : OqShape) : Oq := ⟨sh.base, sh.folds, sh.pd⟩
 
 end
 end LeanVM.Guest.B1

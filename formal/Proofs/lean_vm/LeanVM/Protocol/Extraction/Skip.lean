@@ -95,11 +95,11 @@ def siblingCount : ℕ → List ℕ → ℕ
     let r := levelWalk false positions
     r.1 + siblingCount height r.2
 
-/-- The bytes of an opening at `positions`: `row` words at each distinct position, then the
+/-- The bytes of an opening at `positions`: `width` words at each distinct position, then the
 siblings. -/
-def openingLength (height row : ℕ) (positions : List ℕ) : ℕ :=
+def openingLength (height width : ℕ) (positions : List ℕ) : ℕ :=
   let distinct := distinctPositions positions
-  8 * row * distinct.length + 32 * siblingCount height distinct
+  8 * width * distinct.length + 32 * siblingCount height distinct
 
 theorem levelWalk_paired {i j : ℕ} (rest : List ℕ) (h : i % 2 = 0 ∧ j = i + 1) :
     levelWalk false (i :: j :: rest) =
@@ -136,17 +136,17 @@ theorem siblingCount_le : ∀ (height : ℕ) (is : List ℕ), siblingCount heigh
     simp only [siblingCount, Nat.add_mul, Nat.one_mul]
     omega
 
-/-- **An opening's bytes**: at most a row and a path a position. -/
-theorem openingLength_le (height row : ℕ) (positions : List ℕ) :
-    openingLength height row positions ≤ positions.length * (8 * row + 32 * height) := by
+/-- **An opening's bytes**: at most a leaf and a path a position. -/
+theorem openingLength_le (height width : ℕ) (positions : List ℕ) :
+    openingLength height width positions ≤ positions.length * (8 * width + 32 * height) := by
   have hd := length_distinctPositions_le positions
   have hs := siblingCount_le height (distinctPositions positions)
-  have h1 : 8 * row * (distinctPositions positions).length ≤ 8 * row * positions.length :=
+  have h1 : 8 * width * (distinctPositions positions).length ≤ 8 * width * positions.length :=
     Nat.mul_le_mul_left _ hd
   have h2 : height * (distinctPositions positions).length ≤ height * positions.length :=
     Nat.mul_le_mul_left _ hd
   simp only [openingLength, Nat.mul_add]
-  rw [Nat.mul_comm positions.length (8 * row), Nat.mul_comm positions.length (32 * height),
+  rw [Nat.mul_comm positions.length (8 * width), Nat.mul_comm positions.length (32 * height),
     Nat.mul_assoc 32 height]
   omega
 
@@ -156,20 +156,20 @@ theorem openingLength_le (height row : ℕ) (positions : List ℕ) :
 def dropBytesBack (n : ℕ) (bytes : Bytes) : Option Bytes :=
   if n ≤ bytes.length then some (bytes.take (bytes.length - n)) else none
 
-/-- **A pruned opening, unchecked**: the rows at `positions`, in their order, each `width - row`
-zeros then the `row` words read at its position from the back, and the bytes before the opening's
-siblings. No hash and no root: where `openWithHash` returns, these are its leaves and its rest. -/
-def skipOpening (height width row : ℕ) (positions : List ℕ) (bytes : Bytes) :
+/-- **A pruned opening, unchecked**: the leaves at `positions`, in their order, each the `width`
+words read at its position from the back, and the bytes before the opening's siblings. No hash
+and no root: where `openWithHash` returns, these are its leaves and its rest. -/
+def skipOpening (height width : ℕ) (positions : List ℕ) (bytes : Bytes) :
     Option (List (List K) × Bytes) :=
-  match readLeaves width row (distinctPositions positions) [] bytes with
+  match readLeaves width (distinctPositions positions) [] bytes with
   | none => none
   | some (leaves, bytes) =>
     (dropBytesBack (32 * siblingCount height (distinctPositions positions)) bytes).map fun rest ↦
       (positions.map fun q ↦ ((leaves.find? (·.1 = q)).map (·.2)).getD [], rest)
 
 /-- The bytes before an opening at `positions`, if it is whole. -/
-def skipOpeningBytes (height row : ℕ) (positions : List ℕ) (bytes : Bytes) : Option Bytes :=
-  dropBytesBack (openingLength height row positions) bytes
+def skipOpeningBytes (height width : ℕ) (positions : List ℕ) (bytes : Bytes) : Option Bytes :=
+  dropBytesBack (openingLength height width positions) bytes
 
 /-! ### Bytes taken -/
 
@@ -231,27 +231,25 @@ theorem takeRowBack_of_le (n : ℕ) (bytes : Bytes) (h : 8 * n ≤ bytes.length)
   refine ⟨ws, ?_⟩
   simp only [takeRowBack, hb, bind, Option.bind_some, hws, pure]
 
-theorem readLeaves_cons (width row q : ℕ) (qs : List ℕ) (acc : List (ℕ × List K)) (bytes : Bytes) :
-    readLeaves width row (q :: qs) acc bytes =
-      (takeRowBack row bytes).bind fun r ↦
-        readLeaves width row qs (acc ++ [(q, List.replicate (width - row) 0 ++ r.1)]) r.2 := by
+theorem readLeaves_cons (width q : ℕ) (qs : List ℕ) (acc : List (ℕ × List K)) (bytes : Bytes) :
+    readLeaves width (q :: qs) acc bytes =
+      (takeRowBack width bytes).bind fun r ↦ readLeaves width qs (acc ++ [(q, r.1)]) r.2 := by
   unfold readLeaves
   rw [List.foldlM_cons]
   dsimp only
-  cases takeRowBack row bytes <;> rfl
+  cases takeRowBack width bytes <;> rfl
 
-/-- The leaves are read where the bytes hold a row a position. -/
-theorem readLeaves_of_le {width row : ℕ} : ∀ (qs : List ℕ) (acc : List (ℕ × List K))
-    (bytes : Bytes), 8 * row * qs.length ≤ bytes.length →
-      ∃ leaves, readLeaves width row qs acc bytes =
-        some (leaves, bytes.take (bytes.length - 8 * row * qs.length))
+/-- The leaves are read where the bytes hold a leaf a position. -/
+theorem readLeaves_of_le {width : ℕ} : ∀ (qs : List ℕ) (acc : List (ℕ × List K))
+    (bytes : Bytes), 8 * width * qs.length ≤ bytes.length →
+      ∃ leaves, readLeaves width qs acc bytes =
+        some (leaves, bytes.take (bytes.length - 8 * width * qs.length))
   | [], acc, bytes, _ => ⟨acc, by simp [readLeaves]⟩
   | q :: qs, acc, bytes, h => by
     rw [List.length_cons, Nat.mul_add, Nat.mul_one] at h
-    obtain ⟨ws, hws⟩ := takeRowBack_of_le row bytes (by omega)
-    obtain ⟨leaves, hl⟩ := readLeaves_of_le (width := width) (row := row) qs
-      (acc ++ [(q, List.replicate (width - row) 0 ++ ws)])
-      (bytes.take (bytes.length - 8 * row)) (by simp only [List.length_take]; omega)
+    obtain ⟨ws, hws⟩ := takeRowBack_of_le width bytes (by omega)
+    obtain ⟨leaves, hl⟩ := readLeaves_of_le (width := width) qs (acc ++ [(q, ws)])
+      (bytes.take (bytes.length - 8 * width)) (by simp only [List.length_take]; omega)
     refine ⟨leaves, ?_⟩
     rw [readLeaves_cons, hws, Option.bind_some, hl, List.take_take, List.length_take,
       List.length_cons]
@@ -259,26 +257,26 @@ theorem readLeaves_of_le {width row : ℕ} : ∀ (qs : List ℕ) (acc : List (�
     rw [Nat.min_eq_left (Nat.sub_le _ _), Nat.mul_add, Nat.mul_one]
     omega
 
-theorem skipOpeningBytes_eq (height width row : ℕ) (positions : List ℕ) (bytes : Bytes) :
-    skipOpeningBytes height row positions bytes =
-      (skipOpening height width row positions bytes).map (·.2) := by
+theorem skipOpeningBytes_eq (height width : ℕ) (positions : List ℕ) (bytes : Bytes) :
+    skipOpeningBytes height width positions bytes =
+      (skipOpening height width positions bytes).map (·.2) := by
   unfold skipOpeningBytes skipOpening openingLength
   dsimp only
   generalize distinctPositions positions = ds
   generalize siblingCount height ds = n
   rw [dropBytesBack_add]
-  by_cases hl : 8 * row * ds.length ≤ bytes.length
+  by_cases hl : 8 * width * ds.length ≤ bytes.length
   · obtain ⟨leaves, hleaves⟩ := readLeaves_of_le (width := width) ds [] bytes hl
     simp only [hleaves, dropBytesBack, hl, ↓reduceIte, Option.bind_some]
     split <;> rfl
-  · rcases hr : readLeaves width row ds [] bytes with _ | ⟨leaves, rest⟩
+  · rcases hr : readLeaves width ds [] bytes with _ | ⟨leaves, rest⟩
     · simp only [dropBytesBack, hl, ↓reduceIte, Option.bind_none, Option.map_none]
     · obtain ⟨-, -, -, -, pre, hpre, rfl⟩ := readLeaves_eq_some ds hr
       exact absurd (by simp only [List.length_append]; omega) hl
 
 /-- **What an opening leaves is a prefix of the bytes.** -/
-theorem skipOpening_prefix {height width row : ℕ} {ps : List ℕ} {bytes : Bytes}
-    {o : List (List K) × Bytes} (h : skipOpening height width row ps bytes = some o) :
+theorem skipOpening_prefix {height width : ℕ} {ps : List ℕ} {bytes : Bytes}
+    {o : List (List K) × Bytes} (h : skipOpening height width ps bytes = some o) :
     ∃ e, bytes = o.2 ++ e := by
   unfold skipOpening at h
   split at h
@@ -289,8 +287,8 @@ theorem skipOpening_prefix {height width row : ℕ} {ps : List ℕ} {bytes : Byt
     obtain ⟨p1, -, rfl⟩ := dropBytesBack_eq_some hrest
     exact ⟨p1 ++ p0, by simp⟩
 
-theorem skipOpeningBytes_prefix {height row : ℕ} {ps : List ℕ} {bytes rest : Bytes}
-    (h : skipOpeningBytes height row ps bytes = some rest) : ∃ e, bytes = rest ++ e := by
+theorem skipOpeningBytes_prefix {height width : ℕ} {ps : List ℕ} {bytes rest : Bytes}
+    (h : skipOpeningBytes height width ps bytes = some rest) : ∃ e, bytes = rest ++ e := by
   obtain ⟨pre, -, rfl⟩ := dropBytesBack_eq_some h
   exact ⟨pre, rfl⟩
 
@@ -388,10 +386,10 @@ theorem climbLevelsWithHash_length : ∀ (height : ℕ) {nodes : List (ℕ × Di
         ring
 
 /-- **Where an opening is read and checked, skipping it gives its leaves and its rest.** -/
-theorem skipOpening_of_openWithHash {root : Digest256} {height width row : ℕ} {ps : List ℕ}
+theorem skipOpening_of_openWithHash {root : Digest256} {height width : ℕ} {ps : List ℕ}
     {bytes : Bytes} {ops : List Opening} {rest : Bytes}
-    (h : openWithHash H root height width row ps bytes = some (some (ops, rest))) :
-    skipOpening height width row ps bytes = some (ops.map (·.leaf), rest) := by
+    (h : openWithHash H root height width ps bytes = some (some (ops, rest))) :
+    skipOpening height width ps bytes = some (ops.map (·.leaf), rest) := by
   obtain ⟨leaves, b0, nodes, levels, top, hl, hnodes, hr, -, rfl⟩ := openWithHash_eq_some H h
   obtain ⟨new, hnew, hpos, -, -⟩ := readLeaves_eq_some _ hl
   rw [List.nil_append] at hnew

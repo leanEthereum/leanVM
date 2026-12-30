@@ -44,7 +44,7 @@ private theorem queryTag (hp : Placed code k) (c : PrefixInput a s level w m)
       Eventually (step1 Host.exe) (PrefixGoal a s level w alphas m) st') :
     Eventually (step1 Host.exe) (PrefixGoal a s level w alphas m) st2 := by
   have ctx := c.tailCtx
-  have hle : 256 + queryOpeningsStack ≤ nextLevelStack := by decide
+  have hle : 240 + queryOpeningsStack ≤ nextLevelStack := by decide
   have hsame : SameOutside st.data.dmem st2.data.dmem (fun p ↦
       InRange (prefixFrame m) 8 p ∨ InRange (atF m 16) rowsBytes p ∨
         InRange (trPtr m) tstateBytes p ∨ InRange (merklePtr m) merkleBytes p ∨
@@ -69,26 +69,26 @@ private theorem queryTag (hp : Placed code k) (c : PrefixInput a s level w m)
     · have hh := Transcript.inRange_callee hsp1 ctx.h8 ctx.hN hle hD
       exact not_inRange_of_apart c.workOut.2.2.2.2.1 c.workOut.2.1 (noWrap_stackBelow c.stack) hw
         (inRange_mono hh.1 (by omega))
-  have hlocalSame {o : Nat} (ho : 64 ≤ o) (ho' : o + 24 ≤ 256) :
+  have hlocalSame {o : Nat} (ho : 56 ≤ o) (ho' : o + 24 ≤ 240) :
       Same st.data.dmem st2.data.dmem (atF m o) 24 := by
     refine Same.of_sameOutside hsame fun j hj hp ↦ ?_
     have he : atF m o + BitVec.ofNat 64 j = atF m (o + j) := off_off ..
     rw [he] at hp
-    have hf : InRange (prefixFrame m) 264 (atF m (o + j)) := inRange_off_self (by omega) (by omega)
+    have hf : InRange (prefixFrame m) 248 (atF m (o + j)) := inRange_off_self (by omega) (by omega)
     rcases hp with hF | hR | hT | hM | hD
     · have hn : NativeRustcVm.NoWrap (prefixFrame m) 8 := ctx.fnw.mono (by decide)
       rw [Sym.inRange_iff hn, c.frameOff (by omega)] at hF
       omega
     · have hn : NativeRustcVm.NoWrap (atF m 16) rowsBytes := ctx.fnw.sub (by decide)
       rw [Sym.inRange_iff hn, c.frameOff (o := 16) (by decide), c.frameOff (by omega)] at hR
-      have hrow : rowsBytes = 48 := rfl
+      have hrow : rowsBytes = 40 := rfl
       omega
     · exact ctx.ofr _ (.inr hT) hf
     · exact ctx.ofr _ (.inl (Transcript.inRange_of_off c.workOut.2.1 (by decide) hM)) hf
     · exact (Transcript.inRange_callee hsp1 ctx.h8 ctx.hN hle hD).2 hf
   have staged : Staged m w ood qs v lam st2.data :=
     (Staged.mk h.work h.point h.queries h.oodValue h.challenge).keep c hworkSame
-      (hlocalSame (o := 88) (by decide) (by decide)) (hlocalSame (o := 184) (by decide) (by decide))
+      (hlocalSame (o := 80) (by decide) (by decide)) (hlocalSame (o := 168) (by decide) (by decide))
   have hwf2 := c.wf (ret := 0) hb2.fr.kept
   refine exec_at (infix_of b13_in_code (by decide) hp) run_b13 hwf2 nofun pc2 (tailMatch hb2) fun st3 hm3 pc3 ↦ ?_
   have hd3 := hm3.dmem_eq hwf2 (by decide +kernel)
@@ -173,7 +173,7 @@ theorem openings (hp : Placed code k) (c : PrefixInput a s level w m)
         unfold queryRegion off
         bv_omega, trivial⟩ trivial trivial trivial
   refine exec_at (infix_of b12_in_code (by decide) hp) run_b12 hwf (fun _ _ ↦ rfl) pc hm fun st1 hm1 pc1 ↦ ?_
-  have hmid : MidOk 256 0 slots (after b12 t12) = true := by decide +kernel
+  have hmid : MidOk 240 0 slots (after b12 t12) = true := by decide +kernel
   have hL : ∀ wr ∈ (after b12 t12).mem, wr.r = 0 ∧ wr.off + wr.n ≤ 8 := by decide +kernel
   rw [after_eq run_b12] at hmid hL
   have hf1 := Frame.of_blockA hb.fr hwf hm1 hmid nlSlots
@@ -208,16 +208,16 @@ theorem openings (hp : Placed code k) (c : PrefixInput a s level w m)
   have rcx : reg st1.data .rcx = queriesPtr m w := (hm1.regs _ qp rfl).trans eqp
   have r8 : reg st1.data .r8 = BitVec.ofNat 64 qs.size := (hm1.regs _ qn rfl).trans eqn
   have r8len : (reg st1.data .r8).toNat = qs.size := by rw [r8]; exact hqsz
-  have larg : env.load 0 280 8 = workPtr m := by
-    rw [load_of_wordAt (env := env) (r := 0) (o := 280) harg]
+  have larg : env.load 0 264 8 = workPtr m := by
+    rw [load_of_wordAt (env := env) (r := 0) (o := 264) harg]
   have r14 : reg st1.data .r14 = workPtr m :=
-    (hm1.regs _ (.load 0 280 8) rfl).trans larg
+    (hm1.regs _ (.load 0 264 8) rfl).trans larg
   have rd9 : reg st1.data .r9 = merklePtr m := by
     change st1.data.regs.get64 .r9 = _
-    rw [hm1.regs .r9 (.bin .add .W64 (.load 0 280 8) (.lit 18200)) rfl]
+    rw [hm1.regs .r9 (.bin .add .W64 (.load 0 264 8) (.lit 18200)) rfl]
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, larg]
     rfl
-  have hle : 256 + queryOpeningsStack ≤ nextLevelStack := by decide
+  have hle : 240 + queryOpeningsStack ≤ nextLevelStack := by decide
   have hQarea := hqueryEnd.trans (show merkleOff ≤ whirBytes by decide)
   have hQoff : qwOff w < whirBytes :=
     lt_of_le_of_lt (Nat.le_trans (Nat.le_add_right _ _) hqueryEnd) (by decide)
@@ -233,8 +233,8 @@ theorem openings (hp : Placed code k) (c : PrefixInput a s level w m)
     unfold Apart at hiMA ⊢
     rw [c.frameOff (by decide), c.workOff (o := merkleOff) (by decide)]
     change (workPtr m).toNat + whirBytes ≤ (prefixFrame m).toNat ∨
-      (prefixFrame m).toNat + 264 ≤ (workPtr m).toNat at hiMA
-    have : rowsBytes = 48 := rfl
+      (prefixFrame m).toNat + 248 ≤ (workPtr m).toNat at hiMA
+    have : rowsBytes = 40 := rfl
     omega
   have hqs1 : NativeRustcVm.WordsAt st1.data.dmem (queriesPtr m w) qs.toList :=
     h.queries.2.2.of_sameOutside hs1 fun i hi hq ↦ by
@@ -263,16 +263,16 @@ theorem openings (hp : Placed code k) (c : PrefixInput a s level w m)
     · exact c.gotWork (by simp) (o := merkleOff) (n := merkleBytes) (by decide) (by decide)
     · exact ⟨_, List.mem_cons_of_mem _ (List.mem_append_right _ rc_mem_rodata), le_rfl, le_rfl⟩
   simp only [PcOk, Nat.add_assoc, b12_next] at pc1
-  have hb256 : NativeRustcVm.NoWrap (prefixFrame m) 256 := ctx.fnw.mono (by decide)
-  have hslots_low : ∀ p ∈ slots, 208 ≤ p.1 := by decide
+  have hb240 : NativeRustcVm.NoWrap (prefixFrame m) 240 := ctx.fnw.mono (by decide)
+  have hslots_low : ∀ p ∈ slots, 192 ≤ p.1 := by decide
   have hLs : ∀ p ∈ slots, ∀ i < 8, ¬ InRange (atF m 16) rowsBytes (atF m (p.1 + i)) := by
     intro p hp i hi
     have hLo := hslots_low p hp
     have hHi := nlSlots p hp
-    have hrow : rowsBytes = 48 := rfl
+    have hrow : rowsBytes = 40 := rfl
     exact off_not_in (by exact ctx.fnw) (by omega) (by decide) (Or.inr (by omega))
   refine Whir.call0 ctx hf1 hc1 nlSlots hle (hqo a t qs) (Lf := InRange (atF m 16) rowsBytes)
-    (fun d hd ↦ ⟨hd.2.2.2, ?_⟩) (fun q hq ↦ Transcript.inRange_of_off hb256 (by decide) hq)
+    (fun d hd ↦ ⟨hd.2.2.2, ?_⟩) (fun q hq ↦ Transcript.inRange_of_off hb240 (by decide) hq)
     hLs pc1 hpre
     fun st2 pc2 hb2 hpost _ ↦ ?_
   · intro p hp

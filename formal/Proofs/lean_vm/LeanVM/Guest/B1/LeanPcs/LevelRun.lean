@@ -30,7 +30,7 @@ namespace LeanVM.Guest.B1.LeanPcs
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (Bytes VerifierProgram Sponge dsObserve challengeOf)
-open LeanVM.Guest.B1.Whir (levelNext levelBatched specLanes oodPt oodQ sqPositions sqSample sqCount
+open LeanVM.Guest.B1.Whir (levelNext levelBatched oodPt oodQ sqPositions sqSample sqCount
   sampleQueries_runG)
 open _root_.LeanPcs
 
@@ -63,15 +63,15 @@ theorem levelStep_eq (logN index : ℕ) (level : Level) (next : Whir.Level) (s :
       (foldRounds level.foldGrindingBits level.whir.fold s.claim).bind fun r ↦
         levelNext logN index level.whir next { s with claim := r.2, alphas := s.alphas ++ r.1 }
           r.1 := by
-  simp only [levelStep, levelNext, levelBatched, specLanes, VerifierProgram.bind_eq,
+  simp only [levelStep, levelNext, levelBatched, VerifierProgram.bind_eq,
     VerifierProgram.pure_eq]
 
 /-- **The rest of leanVM's level runs in leanPCS's tree** (`Whir.levelNext`) on the next root's two
 scalars `x0, x1`, the out-of-domain value `y0`, the query nonce `nn` and one phase of openings the
 tree's check accepts at the sampled positions. -/
 theorem levelNext_runs (logN index : ℕ) (level next : Whir.Level) (s : WhirState) (alphas : List E)
-    (F : Fs) (R : List (Digest320 × ℕ × ℕ × ℕ)) {root : Digest320} {height width row : ℕ}
-    (hi : R[index]? = some (root, height, width, row)) (x0 x1 y0 nn : E) (hx1 : x1.c2 = 0)
+    (F : Fs) (R : List (Digest320 × ℕ × ℕ)) {root : Digest320} {height width : ℕ}
+    (hi : R[index]? = some (root, height, width)) (x0 x1 y0 nn : E) (hx1 : x1.c2 = 0)
     (hP : 1 ≤ 192 / (logN - s.alphas.length + level.logInvRate)) (hQ : 0 < level.queries)
     (hok : ((oodPt F x0 x1 (logN - s.alphas.length)).2.absorb y0 dsObserve).GrindOk
       Whir.queryGrindingBits nn) (qs : List ℕ)
@@ -81,24 +81,23 @@ theorem levelNext_runs (logN index : ℕ) (level next : Whir.Level) (s : WhirSta
     (hF3 : F3 = ((⟨oodQ F x0 x1 (logN - s.alphas.length) y0 nn, []⟩ : Fs).squeezeN
         (sqCount (192 / (logN - s.alphas.length + level.logInvRate)) level.queries - 1)).2)
     (phase : List LeanPcs.Opening)
-    (hopen : LeanPcs.openPhaseWithHash (m := Id) treeHash root height width row qs phase =
+    (hopen : LeanPcs.openPhaseWithHash (m := Id) treeHash root height width qs phase =
       some (phase.map (·.leaf))) :
     RunsWith (levelNext logN index level next s alphas) F [x0, x1, y0, nn] [phase] R
       (glueLevel s F3.squeeze.1 (logN - s.alphas.length) (oodPt F x0 x1 (logN - s.alphas.length)).1
         y0 qs (powers F3.squeeze.1 qs.length)
-        (levelBatched index alphas (phase.map (·.leaf)) F3.squeeze.1 qs.length))
+        (levelBatched index level.fold alphas (phase.map (·.leaf)) F3.squeeze.1 qs.length))
       F3.squeeze.2
       (R ++ [(rootOfScalars (x0, x1),
-        (levelHeight (logN - s.alphas.length) next, 3 * 2 ^ next.fold, 3 * 2 ^ next.fold))]) := by
+        (levelHeight (logN - s.alphas.length) next, 3 * 2 ^ next.fold))]) := by
   set mu := logN - s.alphas.length with hmud
   set R' := R ++ [(rootOfScalars (x0, x1),
-    (levelHeight mu next, 3 * 2 ^ next.fold, 3 * 2 ^ next.fold))] with hR'
-  have hi' : R'[index]? = some (root, height, width, row) := by
+    (levelHeight mu next, 3 * 2 ^ next.fold))] with hR'
+  have hi' : R'[index]? = some (root, height, width) := by
     rw [hR', List.getElem?_append_left (List.getElem?_eq_some_iff.mp hi).1]; exact hi
   have h1 : RunsW F.Carries (VerifierProgram.readCommitment (levelHeight mu next)
-      (3 * 2 ^ next.fold) (3 * 2 ^ next.fold)) [x0, x1] [] R ()
-      (F.absorbAll [x0, x1] dsObserve).Carries R' :=
-    runsW_commit F x0 x1 hx1 (levelHeight mu next) (3 * 2 ^ next.fold) (3 * 2 ^ next.fold) R
+      (3 * 2 ^ next.fold)) [x0, x1] [] R () (F.absorbAll [x0, x1] dsObserve).Carries R' :=
+    runsW_commit F x0 x1 hx1 (levelHeight mu next) (3 * 2 ^ next.fold) R
   have h2 := (runsTo_sampleN mu (F.absorbAll [x0, x1] dsObserve)).toW
     (spongeOnly_sampleChallenges mu) R'
   set G := (oodPt F x0 x1 mu).2 with hG
@@ -118,7 +117,8 @@ theorem levelNext_runs (logN index : ℕ) (level next : Whir.Level) (s : WhirSta
   have h7 := runsW_query F3.squeeze.2.Carries R' hi' qs phase hopen
   have h8 := runsW_ret (glueLevel s F3.squeeze.1 mu (oodPt F x0 x1 mu).1 y0 qs
     (powers F3.squeeze.1 qs.length)
-    (levelBatched index alphas (phase.map (·.leaf)) F3.squeeze.1 qs.length)) F3.squeeze.2.Carries R'
+    (levelBatched index level.fold alphas (phase.map (·.leaf)) F3.squeeze.1 qs.length))
+    F3.squeeze.2.Carries R'
   refine RunsW.toWith (RunsW.of_eq (h1.bind (h2.bind (h3.bind (h4.bind (h5.bind (h6.bind
     (h7.bind h8))))))) ?_ ?_ rfl rfl rfl)
   · simp
@@ -131,8 +131,8 @@ theorem levelStep_runs (logN index : ℕ) (level : Level) (next : Whir.Level) (w
     {rounds : List (E × E × E)} (hrounds : rounds.length = level.whir.fold) {S S' : KeccakState}
     {claim claim' : E} {as : List E}
     (hfold : foldRun level.foldGrindingBits rounds S claim = some (as, claim', S'))
-    (R : List (Digest320 × ℕ × ℕ × ℕ)) {root : Digest320} {height width row : ℕ}
-    (hi : R[index]? = some (root, height, width, row)) (x0 x1 y0 nn : E) (hx1 : x1.c2 = 0) {mu : ℕ}
+    (R : List (Digest320 × ℕ × ℕ)) {root : Digest320} {height width : ℕ}
+    (hi : R[index]? = some (root, height, width)) (x0 x1 y0 nn : E) (hx1 : x1.c2 = 0) {mu : ℕ}
     (hmu : mu = logN - (ws.alphas ++ as).length) (hP : 1 ≤ 192 / (mu + level.whir.logInvRate))
     (hQ : 0 < level.whir.queries)
     (hok : ((oodPt ⟨S', []⟩ x0 x1 mu).2.absorb y0 dsObserve).GrindOk Whir.queryGrindingBits nn)
@@ -143,17 +143,17 @@ theorem levelStep_runs (logN index : ℕ) (level : Level) (next : Whir.Level) (w
     (hF3 : F3 = ((⟨oodQ ⟨S', []⟩ x0 x1 mu y0 nn, []⟩ : Fs).squeezeN
         (sqCount (192 / (mu + level.whir.logInvRate)) level.whir.queries - 1)).2)
     (phase : List LeanPcs.Opening)
-    (hopen : LeanPcs.openPhaseWithHash (m := Id) treeHash root height width row qs phase =
+    (hopen : LeanPcs.openPhaseWithHash (m := Id) treeHash root height width qs phase =
       some (phase.map (·.leaf))) :
     RunsWith (levelStep logN index level next ws) ⟨S, []⟩
       (foldWords level.foldGrindingBits rounds ++ [x0, x1, y0, nn]) [phase] R
       (glueLevel { ws with claim := claim' + (ws.claim - claim) * as.prod,
                            alphas := ws.alphas ++ as }
         F3.squeeze.1 mu (oodPt ⟨S', []⟩ x0 x1 mu).1 y0 qs (powers F3.squeeze.1 qs.length)
-        (levelBatched index as (phase.map (·.leaf)) F3.squeeze.1 qs.length))
+        (levelBatched index level.whir.fold as (phase.map (·.leaf)) F3.squeeze.1 qs.length))
       F3.squeeze.2
       (R ++ [(rootOfScalars (x0, x1),
-          (levelHeight mu next, 3 * 2 ^ next.fold, 3 * 2 ^ next.fold))]) := by
+          (levelHeight mu next, 3 * 2 ^ next.fold))]) := by
   subst hmu
   have hf := foldRounds_runsTo (foldRun_claim hfold ws.claim) R
   rw [hrounds] at hf

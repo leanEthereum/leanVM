@@ -28,8 +28,8 @@ The parts, in order:
   `foldsN` is load-bearing.
 * **Round polynomial.** The coefficient `c₁ = σ + c₂` that `sumcheck_round_poly` derives gives
   `q(0) + q(1) = σ` (`quadOK_roundPoly`); deriving `c₁ = σ + c₀` instead does not.
-* **Level-0 lanes.** Reading a level-0 leaf without the reversal gives a different enforced
-  value: the reversal of `whirLevels` (`row.reverse.map ofK`) is load-bearing.
+* **Level-0 lanes.** `lanesOf` reads a level-0 leaf lane `0` first, the lanes past it zero;
+  reading it reversed gives a different enforced value, so the order is load-bearing.
 * **Chunks.** `sample_queries`' shifted chunks are the base-`2^depth` digits
   (`chunk_eq_shiftRight`).
 * **Distinct powers.** The glued claim uses the powers `1, λ, λ², λ³, …`; with a repeated power
@@ -89,8 +89,9 @@ example : QuadOK [c₀, σ₀ + sumE [c₂], c₂] σ₀ := quadOK_roundPoly σ�
 
 private def leaf : List K := [K.ofBits 2, K.ofBits 3, K.ofBits 5, K.ofBits 7]
 
-#guard dot (leaf.reverse.map ofK) (eqKernel [a₀, b₀]) != dot (leaf.map ofK) (eqKernel [a₀, b₀])
-#guard lanesOf 0 leaf == leaf.reverse.map ofK
+#guard dot (lanesOf 0 2 leaf) (eqKernel [a₀, b₀]) != dot (leaf.reverse.map ofK) (eqKernel [a₀, b₀])
+#guard lanesOf 0 2 leaf == leaf.map ofK
+#guard lanesOf 0 3 leaf == leaf.map ofK ++ List.replicate 4 0
 
 /-! ### Query chunks -/
 
@@ -145,10 +146,11 @@ open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.
 
 /-! ### Statement locks -/
 
-example : OpeningComplete → ∀ {μ R : ℕ}, Whir.Admissible μ R → ∀ (q : Column μ)
-    (claims : List StackClaim), claims.length ≤ maxStackedClaims →
+example : OpeningComplete → ∀ {μ R lanes : ℕ}, Whir.Admissible μ R → lanes ≤ 2 ^ laneBits →
+    ∀ (q : Column μ), (∀ x, lanes * 2 ^ (μ - laneBits) ≤ x → q.values.getD x 0 = 0) →
+    ∀ (claims : List StackClaim), claims.length ≤ maxStackedClaims →
     (∀ c ∈ claims, StackClaim.Holds μ c q) → (∀ c ∈ claims, IsMultilinearFn μ c.1) →
-    ∀ (h : List Ev), commits h = [stackCommit μ R q] → ∀ (S : Strategy),
+    ∀ (h : List Ev), commits h = [stackCommit μ R lanes q] → ∀ (S : Strategy),
     (∀ e, S.msg (h ++ e) = (honestOpening μ R q claims).msgAt e ∧
       S.word (h ++ e) = (honestOpening μ R q claims).wordAt e) →
     ∀ (chal : List Ev → E),
@@ -162,7 +164,7 @@ example : OpeningComplete := openingComplete
 #guard_msgs in #print axioms openingComplete
 
 /-- The stack's commitment is opened at level `0` with the shape `commitStack` announces. -/
-example : stackCommit 15 1 ⟨Vector.replicate _ 0⟩ = (10, 64, stackWord 15 1 ⟨Vector.replicate _ 0⟩) :=
+example : stackCommit 15 1 5 ⟨Vector.replicate _ 0⟩ = (10, 5, stackWord 15 1 5 ⟨Vector.replicate _ 0⟩) :=
   rfl
 
 /-! ### The honest round polynomials -/

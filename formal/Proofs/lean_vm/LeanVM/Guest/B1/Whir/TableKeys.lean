@@ -32,7 +32,7 @@ theorem osResidualName_eq (lv : OsLv) : osResidualName lv = specId levelResidual
 
 theorem osQueriesName_eq (c : OsCfg) (lvl : ℕ) (lv : OsLv) :
     osQueriesName c lvl lv = specId levelQueriesS
-      [lv.queries, if lvl = 0 then 1 else 0, lv.folds, lv.leafCells, lv.depth, lv.capDepth,
+      [lv.queries, if lvl = 0 then 1 else 0, lv.folds, lv.depth, lv.capDepth,
         if lvl = c.yrLevel then lv.logCols else 0, if lvl = c.yrLevel then 1 else 0] := rfl
 
 theorem lp_mem (lv : OsLv) (loop : FnId) :
@@ -48,13 +48,13 @@ theorem lr_mem (lv : OsLv) (l1 l2 : FnId) :
   exact mem_name_key lrTable (specId levelResidualS) lrKey (fun e he ↦ (lr_names e he).2) (lv.logCols, l1, l2)
 
 theorem lq_mem (c : OsCfg) (lvl : ℕ) (lv : OsLv) :
-    (osQueriesName c lvl lv, lv.queries, (if lvl = 0 then 1 else 0), lv.folds, lv.leafCells, lv.depth,
+    (osQueriesName c lvl lv, lv.queries, (if lvl = 0 then 1 else 0), lv.folds, lv.depth,
       lv.capDepth, (if lvl = c.yrLevel then lv.logCols else 0), (if lvl = c.yrLevel then 1 else 0)) ∈ lqTable ↔
-    (lv.queries, (if lvl = 0 then 1 else 0), lv.folds, lv.leafCells, lv.depth, lv.capDepth,
+    (lv.queries, (if lvl = 0 then 1 else 0), lv.folds, lv.depth, lv.capDepth,
       (if lvl = c.yrLevel then lv.logCols else 0), (if lvl = c.yrLevel then 1 else 0)) ∈ lqTable.map (·.2) := by
   rw [osQueriesName_eq]
   exact mem_name_key lqTable (specId levelQueriesS) lqKey (fun e he ↦ (lq_names e he).2)
-    (lv.queries, (if lvl = 0 then 1 else 0), lv.folds, lv.leafCells, lv.depth, lv.capDepth,
+    (lv.queries, (if lvl = 0 then 1 else 0), lv.folds, lv.depth, lv.capDepth,
       (if lvl = c.yrLevel then lv.logCols else 0), (if lvl = c.yrLevel then 1 else 0))
 
 /-- An `ffTable` entry's numbers. -/

@@ -119,7 +119,7 @@ theorem open_generic {V : FrameMap}
     (hU : UnfoldsV rd C V)
     {c : OsCfg} {μ r lanes : ℕ} {cfg : List Whir.Level} (hdc : Whir.ladder μ r = some cfg)
     (hmu : c.nFolds + c.yrLog = μ)
-    (hshape : stackShape μ r = ((c.levels.headD default).depth, lvWidth 0 (c.levels.headD default)))
+    (hshape : stackShape μ r 1 = ((c.levels.headD default).depth, 1))
     (hoff0 : (c.levels.headD default).foldsOff = 0)
     (hlane : (cfg.head?.map (·.fold)).getD 0 = (c.levels.headD default).folds)
     (hw0 : lvWidth 0 (c.levels.headD default) = lanes0)
@@ -159,7 +159,7 @@ theorem open_generic {V : FrameMap}
   obtain ⟨hl1, hl2⟩ := osHead_lanes hH
   obtain ⟨hln, hlz, hzv⟩ := hpin hl1 hl2
   rw [hhead] at hw0
-  have hin : LvIn rd σ c 0 lv0 (osHead c).2 ⟨target, [], []⟩ [] [(root, stackRow μ r lanes)] root
+  have hin : LvIn rd σ c 0 lv0 (osHead c).2 ⟨target, [], []⟩ [] [(root, stackShape μ r lanes)] root
       lanes := by
     rw [osHead_st]
     refine ⟨Nat.zero_le _, (fun _ h ↦ by cases h), matsOk_nil σ, ?_, ?_,
@@ -168,7 +168,7 @@ theorem open_generic {V : FrameMap}
       fun r hr ↦ absurd hr (by simp), rfl⟩
     · simp [recsDeficit, p5]
     · simp [hoff0]
-    · simp [stackRow, hshape]
+    · simp [stackShape_of_one hshape]
     · rw [p6] at hr0; rw [← hroot]; exact hr0
     · rw [p7] at hr1; rw [← hroot]; exact hr1
   rw [hlv] at hL hT hLOk
@@ -212,7 +212,7 @@ theorem open_generic {V : FrameMap}
   rw [hwords, hlv]
   -- the run and the returns
   have hrun2 : RunsWith (whirOpen μ r target) ⟨S, []⟩ xs
-      (osLevelsW rd V σ c 0 (lv0 :: rest) (osHead c).2) [(root, stackRow μ r lanes)]
+      (osLevelsW rd V σ c 0 (lv0 :: rest) (osHead c).2) [(root, stackShape μ r lanes)]
       ⟨rotPt gs T lv0.folds,
         (recs'.flatMap recGlued).foldl (fun w g ↦ w + g.scalar * g.weightAt ((gs ++ T).drop g.foldStart)) 0,
         multilinearEval fold T,
@@ -258,7 +258,7 @@ structure Callees (rd : Reader) (C : CallRel) (σ : Val) : Prop where
     1 ≤ n → n < 2 ^ 32 → ∀ args, C p.1 args [] → args.getD 7 0 = gen ^ (n - 1) →
       QueryRecsOk rd (args.getD 3 0) n (p.2.2.2.pd + cd) cd → SplitTabs rd (args.getD 4 0) →
       ∃ N odd, MeaningOpeningQueries p.2.2.2 cd n N odd rd
-        (oqsOf p.2.2.2.oq odd level0RowFns level0RowsFns p.2.2.1 p.2.1 N rd (V p.1 args []) V)
+        (oqsOf p.2.2.2 odd level0RowFns level0RowsFns p.2.2.1 p.2.1 N rd (V p.1 args []) V)
         args []
   ff : ∀ e ∈ ffTable, ∀ a r, C e.1 a r → MeaningFinalFolds e.2.1 rd a r
   pr : ∀ a r, C fn_idx% «plain_round» a r → MeaningPlainRound rd a r

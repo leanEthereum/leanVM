@@ -107,7 +107,7 @@ private theorem afterVerify [Labels] {a : Entry.Areas} {bytes : List UInt8} {wor
     NativeRustcVm.noWrap_of_fits (hpre.2.2.1.checked hchk.1 hchk.2).fitWork
   have hk : SlotsIn slots 32 48 := by simp [SlotsIn, slots]
   apply (hc.body.mono (fun _ hp ↦ stackWrites hs hp)).call hk
-    (by have h := hs.2.1; rw [stack_size] at h; exact Nat.le_trans (by decide : 48 ≤ 19296) h)
+    (by have h := hs.2.1; rw [stack_size] at h; exact Nat.le_trans (by decide : 48 ≤ 19248) h)
     hpost.2.1 hpost.2.2
   intro q hq
   rw [hc.work] at hq

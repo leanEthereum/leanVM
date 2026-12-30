@@ -100,11 +100,11 @@ theorem step (hp : Placed code k)
   have hfnw : fb.toNat + 112 ≤ 2 ^ 64 := frame_noWrap (m := m0) (F := 112) (by omega)
   have honNat : o.toNat + 24 * n ≤ 2 ^ 64 := hon
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, -⟩ := hts.footprint
-  have hTn' : t.toNat + 784 ≤ 2 ^ 64 := hTn
+  have hTn' : t.toNat + 728 ≤ 2 ^ 64 := hTn
   have hsnw : NativeRustcVm.NoWrap (stackBelow m0 readScalarsStack) readScalarsStack := by
     show _ + readScalarsStack ≤ _
     rw [toNat_stackBelow hn]; have := m0.regs.SP.toNat_lt; omega
-  have hTF : NativeRustcVm.Apart t 784 fb 112 := apart_frame htok.1 hn (by decide)
+  have hTF : NativeRustcVm.Apart t 728 fb 112 := apart_frame htok.1 hn (by decide)
   have hoF : NativeRustcVm.Apart o (24 * n) fb 112 := apart_frame hoS hn (by decide)
   have hslot : ∀ p ∈ slots, ∀ j < 8, NativeRustcVm.InRange fb 112 (off fb (p.1 + j)) :=
     fun p hp j hj ↦ inRange_off_self (by have := slots_le p hp; omega) (by omega)
@@ -389,7 +389,7 @@ theorem readScalars_spec (hp : Placed code k)
   have hfnw : fb.toNat + 112 ≤ 2 ^ 64 :=
     frame_noWrap (m := m0) (F := 112) (by have : readScalarsStack = 656 := rfl; omega)
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, -⟩ := hts.footprint
-  have hTF : NativeRustcVm.Apart t 784 fb 112 := apart_frame htok.1 hn (by decide)
+  have hTF : NativeRustcVm.Apart t 728 fb 112 := apart_frame htok.1 hn (by decide)
   have hAF : NativeRustcVm.Apart a.addr (a.size) fb 112 := apart_frame htok.2.1 hn (by decide)
   -- `b0`: `n = 0`?
   unfold NativeRustcVmArm.Vm.TStateReadScalars.entryLabel

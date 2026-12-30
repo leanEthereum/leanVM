@@ -37,6 +37,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- What each non-final level's record holds on the run. -/
 structure RecRun (h : OsHD) (i : ℕ) : Prop where
   ix : (h.L i).ix = i
+  fold : (h.L i).level.fold = ((h.c.levels.getD i default)).folds
   F : ((h.L i).osRec h.logN).F = ((h.c.levels.getD i default)).foldsOff + ((h.c.levels.getD i default)).folds
   mu : ((h.L i).osRec h.logN).mu = ((h.c.levels.getD i default)).logCols
   ql : ((h.L i).osRec h.logN).qs.length = ((h.c.levels.getD i default)).queries
@@ -182,7 +183,7 @@ theorem recRun_run : ∀ i < (osCfgR (μ - minOpenLog) (r - 1)).yrLevel, RecRun 
   have hmu := hR.rec_mu hi
   have hdep' : (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD i default)).depth = (Ls.getD i default).dp μ := by
     rw [hdep]; show _ = μ - (Ls.getD i default).s1.alphas.length + _; rw [hmu]
-  refine ⟨hR.ix (by have := hR.yr; omega), hR.rec_F hi, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hR.ix (by have := hR.yr; omega), hf, hR.rec_F hi, ?_, ?_, ?_, ?_, ?_⟩
   · show ((Ls.getD i default).osRec μ).mu = _
     rw [he]; exact hmu
   · show ((Ls.getD i default).osRec μ).qs.length = _

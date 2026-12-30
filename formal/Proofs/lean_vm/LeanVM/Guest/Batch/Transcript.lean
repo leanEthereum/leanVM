@@ -112,7 +112,7 @@ theorem forIn_children (cs : List ChildClaims) (sp : Sponge) :
 
 /-- **The program's reads absorb the scalars read**, off their bytes. -/
 theorem run_reads {α : Type} : ∀ (xs : List E) (k : List E → VerifierProgram α) (sp : Sponge)
-    (rest : Bytes) (roots : List (Digest256 × ℕ × ℕ × ℕ)) (read : Read), sp.ground = none →
+    (rest : Bytes) (roots : List (Digest256 × ℕ × ℕ)) (read : Read), sp.ground = none →
     Compile.run F ((VerifierProgram.readScalars xs.length).bind k)
         ⟨sp, B1.streamBytes xs ++ rest, roots, read⟩ =
       absorbAll F sp xs >>= fun sp' ↦
@@ -136,7 +136,7 @@ theorem run_reads {α : Type} : ∀ (xs : List E) (k : List E → VerifierProgra
 /-- **The program's rounds are `batchRounds`**, from a sponge after a squeeze. -/
 theorem run_rounds {α : Type} :
     ∀ (K : List E × E → VerifierProgram α) (msgs : List (E × E)) (claim : E) (st : KeccakState)
-      (rest : Bytes) (roots : List (Digest256 × ℕ × ℕ × ℕ)) (read : Read),
+      (rest : Bytes) (roots : List (Digest256 × ℕ × ℕ)) (read : Read),
       Compile.run F ((sumcheckRoundsProgram claim msgs.length).bind K)
           ⟨⟨st, [], none⟩, B1.streamBytes (msgs.flatMap (fun g ↦ [g.1, g.2])) ++ rest, roots,
             read⟩ =

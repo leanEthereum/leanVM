@@ -12,6 +12,7 @@ public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Compile.Rom.Sound
 import LeanVM.Protocol.EndToEnd.Execution
 import LeanVM.Protocol.KeccakHash
+import LeanVM.Facts.LanesOf
 
 /-!
 # Soundness for adversarially chosen statements
@@ -127,7 +128,7 @@ theorem reachable_drop (ha : P.after h₀ = some p) (hc : commits h₀ = []) :
     obtain ⟨rfl, rfl⟩ := split_concat he
     rw [List.concat_eq_append]
     exact VerifierProgram.Reachable.grind (k := k) (ih h'' rfl) (hk' hk)
-  | @commit h ht w r k word hr hk hw ih =>
+  | @commit h ht w k word hr hk hw ih =>
     intro h' he
     rcases List.eq_nil_or_concat h' with rfl | ⟨h'', e, rfl⟩
     · exact VerifierProgram.Reachable.nil
@@ -180,7 +181,7 @@ theorem esc_drop (hc : commits h₀ = []) {D D' : List Ev → Prop}
     by_cases hd : D' h'
     · simp [hd, (hD h').mpr hd]
     · simp [hd, mt (hD h').mp hd]
-  | h', .commit ht w r k => by
+  | h', .commit ht w k => by
     simp only [esc]
     by_cases hd : D' h'
     · simp [hd, (hD h').mpr hd]
@@ -320,17 +321,6 @@ theorem rootOk_stmtHistory (x : Statement) : RootOk anyProgram (stmtHistory x) :
   exact ⟨reachable_of_after_reads _ ha, boundary_map_read (by simp [stmtScalars]),
     grindBits_map_read _, commits_map_read _, by simp [ha]⟩
 
-/-- Reading words, then a program whose commitments carry rows that fit. -/
-theorem rows_readWords {Q : Bool → Prop} : ∀ (n : ℕ) (k : List K → VerifierProgram Bool),
-    (∀ ws, Rows Q (k ws)) → Rows Q (readWords n k)
-  | 0, _, h => h []
-  | n + 1, _, h => fun _ ↦ rows_readWords n _ fun _ ↦ h _
-
-/-- **The rows of `anyProgram`'s commitments fit their leaves.** -/
-theorem rowsFit_anyProgram : RowsFit anyProgram :=
-  Rows.rowsFit (Q := fun _ ↦ True) fun _ ↦ rows_readWords _ _ fun _ ↦ rows_readWords _ _ fun _ ↦
-    rows_leanVmProgram _ _
-
 theorem wordE_injective : Function.Injective wordE := fun a b h ↦ by
   rw [← limb_wordE a, ← limb_wordE b, h]
 
@@ -378,11 +368,6 @@ theorem stmt_eq_of_prefix {x x' : Statement} {h : List Ev} (hx : stmtHistory x <
   exact Prod.ext h1 h2
 
 /-! ## The seedings -/
-
-theorem length_flatMap_kBytes (ws : List K) : (ws.flatMap K.toBytes).length = 8 * ws.length := by
-  induction ws with
-  | nil => rfl
-  | cons w ws ih => simp [List.flatMap_cons, kBytes_length, ih]; ring
 
 /-- The public digest of a seeding's permutation input: its lanes `4 … 7`. -/
 def pdOf (t : KeccakState) : Digest256 :=
@@ -432,7 +417,7 @@ def leanVmSeeds : Seeds Statement where
     have hb := List.append_cancel_left (hH _ _ _ hH0 hH0')
     have hlen : (bytecodeWords x.1).length = (bytecodeWords x'.1).length := by
       have := congrArg List.length hb
-      rw [length_flatMap_kBytes, length_flatMap_kBytes] at this
+      rw [length_flatMap_toBytes, length_flatMap_toBytes] at this
       omega
     have hw := bytecodeWords_injective (flatMap_kBytes_inj hlen hb)
     exact Prod.ext hw (publicInputDigest_injective hpd)
@@ -500,7 +485,7 @@ noncomputable def anyCert : CertG anyProgram (anyG O) where
     exact (stmtCert O x.1 x.2).grind
       (reachable_drop hax (commits_stmtHistory x) hr h' rfl) (by rwa [after_drop hax] at ha) hDx
   commit := by
-    intro h ht w r k word hr ha hw hD
+    intro h ht w k word hr ha hw hD
     obtain ⟨x, h', rfl, hDx⟩ := anyD_split O hD
     have hax := after_stmtHistory x
     rw [List.append_assoc, anyD_iff]
@@ -587,7 +572,7 @@ theorem xrun_append_hist (H : Bytes → Option Digest256) (F : KeccakState → O
         · rw [List.append_assoc]; exact xrun_append_hist H F _ _ h₀ _
         · rfl
     · rfl
-  | .commit height width row k, s, h₀, h => by
+  | .commit height width k, s, h₀, h => by
     simp only [xrun]
     split
     · rcases absorb (m := Option) F s.sponge _ _ with _ | sp0
@@ -669,8 +654,7 @@ theorem leanVm_knowledge (A : OracleComp KeccakCalls (Statement × Proof)) (QA :
     Pr{let z ← romExperiment A (verifierFam leanVmSeeds anyProgram)}[z.1.2 = true ∧
       ¬ Extracted O z.1.1.1.1 z.1.1.1.2 z.2 z.1.1.2] ≤
       ((QA + 13787 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 + failBound leanVmSeeds (QA + 13787) := by
-  have h := romSound_of_impG anyProgram (anyCert O) leanVmSeeds (fun x ↦ rootOk_stmtHistory x)
-    rowsFit_anyProgram εmsg
+  have h := romSound_of_impG anyProgram (anyCert O) leanVmSeeds (fun x ↦ rootOk_stmtHistory x) εmsg
     (anyCert_bound O) A QA hA leanVmQueryBound isTotalQueryBound_leanVmFam
     (fun z c ↦ ¬ Extracted O z.1.1 z.1.2 c z.2)
     (fun z c hv hb ↦ by
@@ -693,8 +677,7 @@ theorem leanVm_execution (A : OracleComp KeccakCalls (Statement × Proof)) (QA :
         ∃ t, AssignmentRepresents (witnessOf z.1.1.1.1 s q) t ∧
           ValidExecution z.1.1.1.1 z.1.1.1.2 t] ≤
       ((QA + 13787 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 + failBound leanVmSeeds (QA + 13787) := by
-  have h := romSound_of_impG anyProgram (anyCert O) leanVmSeeds (fun x ↦ rootOk_stmtHistory x)
-    rowsFit_anyProgram εmsg
+  have h := romSound_of_impG anyProgram (anyCert O) leanVmSeeds (fun x ↦ rootOk_stmtHistory x) εmsg
     (anyCert_bound O) A QA hA leanVmQueryBound isTotalQueryBound_leanVmFam
     (fun z c ↦ ¬ ∃ (s : Sizes) (q : Column (leanIsaμ z.1.1 s)),
         extractStack O z.1.1 z.1.2 c z.2 = some ⟨s, q⟩ ∧

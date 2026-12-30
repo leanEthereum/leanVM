@@ -59,13 +59,13 @@ theorem returns_of_run (H : Bytes → Id Digest256) (F : KeccakState → Id Kecc
     intro s a s' h
     obtain ⟨_, _, -, -, -, h⟩ := (runWithHash_grind_eq_some_iff H F bits k s _).mp h
     exact .grind bits (ih h)
-  | commit height width row k ih =>
+  | commit height width k ih =>
     intro s a s' h
-    obtain ⟨_, _, -, -, h⟩ := (runWithHash_commit_eq_some_iff H F height width row k s _).mp h
-    exact .commit height width row (ih h)
+    obtain ⟨_, _, -, -, h⟩ := (runWithHash_commit_eq_some_iff H F height width k s _).mp h
+    exact .commit height width (ih h)
   | query i ps k ih =>
     intro s a s' h
-    obtain ⟨_, _, _, _, openings, _, -, -, hk⟩ :=
+    obtain ⟨_, _, _, openings, _, -, -, hk⟩ :=
       (runWithHash_query_eq_some_iff H F i ps k s _).mp h
     exact .query i ps _ (ih _ hk)
 

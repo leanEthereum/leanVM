@@ -34,7 +34,7 @@ variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {
 
 /-- A frame byte is apart from both transcript areas. -/
 theorem frame_not_t (h : NextLevelPre a s level w m0) {q : BitVec 64}
-    (hq : InRange (base m0 272) 272 q) :
+    (hq : InRange (base m0 256) 256 q) :
     ¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.addr a.size q := by
   have c := ctx h
   exact ⟨fun ht ↦ c.frame_outs q (Or.inl ht) hq,
@@ -44,17 +44,17 @@ theorem frame_not_t (h : NextLevelPre a s level w m0) {q : BitVec 64}
 
 /-- **The `TState` across a block** writing the frame. -/
 theorem tsB (h : NextLevelPre a s level w m0) {d d' : Mem 64} {s' : TState}
-    (hk : Kept d d') (hs : SameOutside d d' (InRange (base m0 272) 272))
+    (hk : Kept d d') (hs : SameOutside d d' (InRange (base m0 256) 256))
     (hts : TStateAt d (tA m0) a s') : TStateAt d' (tA m0) a s' :=
   hts.frame hk (fun _ hq ↦ frame_not_t h hq) hs
 
 /-- **Frame bytes across a call** writing its stack, the frame's `n'` bytes at `o'` and the
 outputs. -/
-theorem keepC (c : TCtx m0 272 nextLevelStack (tA m0) a (outs m0)) {st : MachineData}
-    (hf : NFr m0 st) {N' o' n' : Nat} (hle : 272 + N' ≤ nextLevelStack) (ho' : o' + n' ≤ 272)
+theorem keepC (c : TCtx m0 256 nextLevelStack (tA m0) a (outs m0)) {st : MachineData}
+    (hf : NFr m0 st) {N' o' n' : Nat} (hle : 256 + N' ≤ nextLevelStack) (ho' : o' + n' ≤ 256)
     {d' : Mem 64} (hs : SameOutside st.dmem d' fun q ↦ InRange (stackBelow st N') N' q ∨
       InRange (loc m0 o') n' q ∨ outs m0 q)
-    {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 272)
+    {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 256)
     (hd : o + bs.length ≤ o' ∨ o' + n' ≤ o) (hb : NativeRustcVm.BytesAt st.dmem (loc m0 o) bs) :
     NativeRustcVm.BytesAt d' (loc m0 o) bs :=
   hf.bytes_keep c.hN c.frame_outs hle ho' hs ho hd hb
@@ -63,9 +63,9 @@ end
 
 /-- **Frame bytes across a block** whose writes miss them. -/
 theorem keepB [Labels] {m0 st m : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
-    (hm : Match (Env.ofMachine st ((base m0 272, 272) :: rs)) S m)
-    (hwf : (Env.ofMachine st ((base m0 272, 272) :: rs)).WF) {o n : Nat}
-    (hmiss : missFrame S o n = true) (ho : o + n ≤ 272) {bs : List UInt8} (hl : bs.length = n)
+    (hm : Match (Env.ofMachine st ((base m0 256, 256) :: rs)) S m)
+    (hwf : (Env.ofMachine st ((base m0 256, 256) :: rs)).WF) {o n : Nat}
+    (hmiss : missFrame S o n = true) (ho : o + n ≤ 256) {bs : List UInt8} (hl : bs.length = n)
     (hb : NativeRustcVm.BytesAt st.dmem (loc m0 o) bs) :
     NativeRustcVm.BytesAt m.dmem (loc m0 o) bs :=
   bytes_block hm hwf rfl hmiss ho hl hb

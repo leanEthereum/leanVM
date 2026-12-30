@@ -81,30 +81,25 @@ theorem siblingsFL_eq : ∀ (h : ℕ) (reps : List (ℕ × Rep 5)) (acc : Bytes)
     rw [siblingsFL, siblingsF, levelFL_eq, siblingsFL_eq h]
     simp
 
-/-- The rows at the positions `qs`, each put before `acc` in turn. -/
-def rowsOnto (ops : List Opening) (row : ℕ) : List ℕ → Bytes → Bytes
+/-- The leaves at the positions `qs`, each put before `acc` in turn. -/
+def rowsOnto (ops : List Opening) : List ℕ → Bytes → Bytes
   | [], acc => acc
-  | q :: qs, acc =>
-    let leaf := leafOf ops q
-    rowsOnto ops row qs (ksBytesOnto (leaf.drop (leaf.length - row)) acc)
+  | q :: qs, acc => rowsOnto ops qs (ksBytesOnto (leafOf ops q) acc)
 
-theorem rowsOnto_eq (ops : List Opening) (row : ℕ) : ∀ (qs : List ℕ) (acc : Bytes),
-    rowsOnto ops row qs acc =
-      (qs.map fun q ↦
-        ((leafOf ops q).drop ((leafOf ops q).length - row)).flatMap K.toBytes).reverse.flatten ++
-        acc
+theorem rowsOnto_eq (ops : List Opening) : ∀ (qs : List ℕ) (acc : Bytes),
+    rowsOnto ops qs acc = (qs.map fun q ↦ (leafOf ops q).flatMap K.toBytes).reverse.flatten ++ acc
   | [], _ => rfl
   | q :: qs, acc => by
-    rw [rowsOnto, rowsOnto_eq ops row qs, ksBytesOnto_eq]
+    rw [rowsOnto, rowsOnto_eq ops qs, ksBytesOnto_eq]
     simp
 
 /-- **`prunedOfOpeningsF` before `acc`, each part computed once.** -/
-def prunedK (height row : ℕ) (ops : List Opening) (acc : Bytes) : Bytes :=
+def prunedK (height : ℕ) (ops : List Opening) (acc : Bytes) : Bytes :=
   let qs := distinctPositions (ops.map (·.leafIndex))
-  siblingsFL height (qs.map fun q ↦ (q, rep0 ops q)) (rowsOnto ops row qs acc)
+  siblingsFL height (qs.map fun q ↦ (q, rep0 ops q)) (rowsOnto ops qs acc)
 
-theorem prunedK_eq (height row : ℕ) (ops : List Opening) (acc : Bytes) :
-    prunedK height row ops acc = prunedOfOpeningsF height row ops ++ acc := by
+theorem prunedK_eq (height : ℕ) (ops : List Opening) (acc : Bytes) :
+    prunedK height ops acc = prunedOfOpeningsF height ops ++ acc := by
   rw [prunedK, prunedOfOpeningsF, siblingsFL_eq, rowsOnto_eq]
   simp
 
@@ -113,20 +108,20 @@ theorem prunedK_eq (height row : ℕ) (ops : List Opening) (acc : Bytes) :
 /-- `skelBytesF`, its front before its back and `acc`: a phase's bytes by `prunedK`, a commitment's
 root as its two scalars. -/
 def skelBytesK :
-    List Op → List (Digest320 × ℕ × ℕ × ℕ) → List E → List (List Opening) → Bytes → Bytes
+    List Op → List (Digest320 × ℕ × ℕ) → List E → List (List Opening) → Bytes → Bytes
   | [], _, _, _, acc => acc
   | .read :: sk, roots, x :: xs, os, acc => eBytesOnto x (skelBytesK sk roots xs os acc)
   | .sample :: sk, roots, xs, os, acc => skelBytesK sk roots xs os acc
   | .grind _ :: sk, roots, n :: xs, os, acc => eBytesOnto n (skelBytesK sk roots xs os acc)
-  | .commit h w r :: sk, roots, x0 :: x1 :: xs, os, acc =>
+  | .commit h w :: sk, roots, x0 :: x1 :: xs, os, acc =>
     eBytesOnto x0 (eBytesOnto x1
-      (skelBytesK sk (roots ++ [(rootOfScalars (x0, x1), h, w, r)]) xs os acc))
+      (skelBytesK sk (roots ++ [(rootOfScalars (x0, x1), h, w)]) xs os acc))
   | .query i _ _ :: sk, roots, xs, phase :: os, acc => match roots[i]? with
-    | some (_, h, _, r) => skelBytesK sk roots xs os (prunedK h r phase acc)
+    | some (_, h, _) => skelBytesK sk roots xs os (prunedK h phase acc)
     | none => acc
   | _, _, _, _, acc => acc
 
-theorem skelBytesK_eq : ∀ (sk : List Op) (roots : List (Digest320 × ℕ × ℕ × ℕ)) (xs : List E)
+theorem skelBytesK_eq : ∀ (sk : List Op) (roots : List (Digest320 × ℕ × ℕ)) (xs : List E)
     (os : List (List Opening)) (acc : Bytes),
     skelBytesK sk roots xs os acc =
       (skelBytesF sk roots xs os).1 ++ ((skelBytesF sk roots xs os).2 ++ acc) := by
@@ -145,7 +140,7 @@ theorem skelBytesK_eq : ∀ (sk : List Op) (roots : List (Digest320 × ℕ × �
       rcases xs with _ | ⟨x, xs⟩
       · simp [skelBytesK, skelBytesF]
       · rw [skelBytesK, skelBytesF, eBytesOnto_eq, ih, List.append_assoc]
-    | commit ht w r =>
+    | commit ht w =>
       rcases xs with _ | ⟨x0, _ | ⟨x1, xs⟩⟩
       · simp [skelBytesK, skelBytesF]
       · simp [skelBytesK, skelBytesF]
@@ -155,7 +150,7 @@ theorem skelBytesK_eq : ∀ (sk : List Op) (roots : List (Digest320 × ℕ × �
       rcases os with _ | ⟨phase, os⟩
       · simp [skelBytesK, skelBytesF]
       · rw [skelBytesK, skelBytesF]
-        rcases roots[i]? with _ | ⟨root, ht, w, r⟩
+        rcases roots[i]? with _ | ⟨root, ht, w⟩
         · rfl
         · dsimp only
           rw [ih, prunedK_eq, List.append_assoc]
@@ -164,7 +159,7 @@ theorem skelBytesK_eq : ∀ (sk : List Op) (roots : List (Digest320 × ℕ × �
 
 /-- **`proofOfRead`**: the opening proof's skeleton built from `n`, then walked. -/
 def proofOfReadK (n : ℕ) (root : Digest320) (xs : List E) (os : List (List Opening)) : Bytes :=
-  skelBytesK (skOpen n) [(root, levelDepth n 0, 64, 64)] xs os []
+  skelBytesK (skOpen n) [(root, levelDepth n 0, 64)] xs os []
 
 theorem proofOfReadK_eq (n : ℕ) (root : Digest320) (xs : List E) (os : List (List Opening)) :
     proofOfReadK n root xs os = proofOfRead n root xs os := by
@@ -194,7 +189,7 @@ ram_compile levelFLC measure fun l _ ↦ l.length := levelFL
 
 ram_compile siblingsFLC measure fun h _ _ ↦ h := siblingsFL
 
-ram_compile rowsOntoC measure fun _ _ qs _ ↦ qs.length := rowsOnto
+ram_compile rowsOntoC measure fun _ qs _ ↦ qs.length := rowsOnto
 
 ram_compile prunedKC := prunedK
 

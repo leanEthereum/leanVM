@@ -56,7 +56,7 @@ theorem cp_step (hp : Placed code k) {m0 : MachineData} (hpre : LanesOfPre m0) {
     ⟨hfr, hl, (reg_kept hm' (r := .X1) rfl).trans hb.x1, (reg_kept hm' (r := .X3) rfl).trans hb.x3,
       (reg_kept hm' (r := .X30) rfl).trans hb.x30⟩
   have h8 : (st.regs.getXReg .X8).toBitVec.toNat = nOf m0 - i := hL.x8
-  have x2 : s.data.regs.X2 = st.regs.X2 := reg_kept hm' (r := .X2) rfl
+  have x0 : s.data.regs.X0 = st.regs.X0 := reg_kept hm' (r := .X0) rfl
   have hc : ((SBool.cmp .eq .W64 (.reg .X8) (.lit 1)).not.eval
       (Env.ofMachine st [(rowOf m0 + BitVec.ofNat 64 (8 * (3 * i)), 24),
         (outOf m0 + BitVec.ofNat 64 (24 * i), 24)])) = decide (i + 1 ≠ nOf m0) := by
@@ -65,11 +65,11 @@ theorem cp_step (hp : Placed code k) {m0 : MachineData} (hpre : LanesOfPre m0) {
     by_cases h : i + 1 = nOf m0 <;> simp [h] <;> omega
   by_cases hlast : i + 1 = nOf m0
   · have hpc' := pc_fall hpc (by rw [hc]; simp [hlast])
-    refine .done _ (.inl ⟨⟨by rw [← hlast]; exact hb', by rw [x2]; exact hL.x2⟩, ?_⟩)
+    refine .done _ (.inl ⟨⟨by rw [← hlast]; exact hb', by rw [x0]; exact hL.x0⟩, ?_⟩)
     rw [hpc', Nat.add_assoc, NativeRustcVmArm.Vm.LanesOf.b3_next]
   · have hpc' := pc_taken hpc (by rw [hc]; simp [hlast])
     rw [hp.label (j := NativeRustcVmArm.Vm.LanesOf.b3Offset) NativeRustcVmArm.Vm.LanesOf.label_3_at] at hpc'
-    refine .done _ (.inr ⟨⟨hb', by rw [x2]; exact hL.x2, ?_, ?_, ?_, by omega⟩, hpc'⟩)
+    refine .done _ (.inr ⟨⟨hb', by rw [x0]; exact hL.x0, ?_, ?_, ?_, by omega⟩, hpc'⟩)
     · have h := hm'.regs .X8 _ rfl
       sym_simp at h
       rw [Env.ofMachine_regs] at h

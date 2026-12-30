@@ -23,7 +23,7 @@ abbrev ctxWords : Nat := 10
 abbrev workWords : Nat := 100196
 
 /-- The stack bytes `leanvm_verify` and its callees use below the entry RSP on x86-64. -/
-abbrev leanvmStackSizeX64 : Nat := 18816
+abbrev leanvmStackSizeX64 : Nat := 18768
 
 end VmAsm.Statement
 

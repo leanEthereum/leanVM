@@ -256,10 +256,10 @@ theorem duplexP_absorbNonce {h : List KeccakState} {sp : Sponge} (hs : sp.state 
 /-! ## The verifier -/
 
 /-- An opening queries the hash only. -/
-theorem hOnly_open (root : Digest256) (height width row : ℕ) (ps : List ℕ) (bytes : Bytes) :
-    HOnly (openWithHash callKeccak256 root height width row ps bytes) :=
+theorem hOnly_open (root : Digest256) (height width : ℕ) (ps : List ℕ) (bytes : Bytes) :
+    HOnly (openWithHash callKeccak256 root height width ps bytes) :=
   openWithHash_induction callKeccak256 (fun {_} c (_ : ℕ) ↦ HOnly c) (fun _ ↦ trivial)
-    (fun _ _ _ _ hx hf ↦ hx.bind hf) (fun _ _ _ _ h ↦ h) root height width row ps bytes
+    (fun _ _ _ _ hx hf ↦ hx.bind hf) (fun _ _ _ _ h ↦ h) root height width ps bytes
     (fun _ _ ↦ hOnly_queryH _) (fun _ _ ↦ hOnly_queryH _)
 
 /-- **The compiled run keeps the discipline**, from a sponge whose state is an earlier answer. -/
@@ -288,7 +288,7 @@ theorem duplexP_run {α : Type} (P : VerifierProgram α) :
       · exact ih _ _ hr
       · trivial
     · trivial
-  | commit height width row k ih =>
+  | commit height width k ih =>
     intro s h hs
     simp only [Compile.runWithHash]
     split
@@ -299,7 +299,7 @@ theorem duplexP_run {α : Type} (P : VerifierProgram α) :
     intro s h hs
     simp only [Compile.runWithHash]
     split
-    · refine ((hOnly_open _ _ _ _ _ _).duplexP h).bind fun r h' hh ↦ ?_
+    · refine ((hOnly_open _ _ _ _ _).duplexP h).bind fun r h' hh ↦ ?_
       subst hh
       split
       · exact ih _ _ _ hs
@@ -380,7 +380,7 @@ theorem duplexP_findNonceBelow (bits : ℕ) {h : List KeccakState} {sp : Sponge}
 
 /-- **The honest prover keeps the discipline**, from a sponge whose state is an earlier answer. -/
 theorem duplexP_proveFromM (S : Strategy) (fuel : ℕ) {α : Type} (P : VerifierProgram α) :
-    ∀ (sp : Sponge) (ev : List Ev) (cs : List (Tree × ℕ)) (h : List KeccakState), sp.state ∈ h →
+    ∀ (sp : Sponge) (ev : List Ev) (cs : List Tree) (h : List KeccakState), sp.state ∈ h →
       DuplexP (proveFromM callKeccak256 callKeccakF1600 S fuel P sp ev cs) h fun _ _ ↦ True := by
   induction P with
   | ret a => intro sp ev cs h _; trivial
@@ -402,7 +402,7 @@ theorem duplexP_proveFromM (S : Strategy) (fuel : ℕ) {α : Type} (P : Verifier
     · trivial
     · exact (duplexP_absorbNonce hr _).bind fun r' h'' hr' ↦
         (ih _ _ _ _ hr').bind fun _ _ _ ↦ trivial
-  | commit height width row k ih =>
+  | commit height width k ih =>
     intro sp ev cs h hs
     simp only [proveFromM]
     refine ((hOnly_buildTreeM _ _).duplexP h).bind fun tree h' hh ↦ ?_

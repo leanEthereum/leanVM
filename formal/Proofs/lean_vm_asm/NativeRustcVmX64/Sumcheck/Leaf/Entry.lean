@@ -13,19 +13,18 @@ open NativeRustcVmX64.Sumcheck.RowsLeaf (ult_ofNat beq_ofNat toBitVec_toUInt64)
 
 @[expose] public section
 
-/-- The state after reading the row's dimensions, before computing the row's bounds. -/
+/-- The state after reading the leaf's width, before computing its bounds. -/
 structure Dimensions (rows : RowsW) (m0 d : MachineData) : Prop where
   cm : Cm m0 8 d
   ln : LanesAt d.dmem (fb m0) (Keccak.lane (wordBlocks (wv rows (kk m0)) 0))
-  nb : NativeRustcVm.WordAt d.dmem (off (fb m0) 16) (nbk rows).toUInt64
+  nb : NativeRustcVm.WordAt d.dmem (off (fb m0) 32) (nbk rows).toUInt64
   rbp : reg d .rbp = reg m0 .rcx
   r12 : reg d .r12 = reg m0 .rdi
   r13 : reg d .r13 = BitVec.ofNat 64 (kk m0)
   r14 : reg d .r14 = BitVec.ofNat 64 (8 * wid rows)
   r15 : reg d .r15 = BitVec.ofNat 64 (wid rows)
-  rbx : reg d .rbx = BitVec.ofNat 64 rows.zeros
   rsi : reg d .rsi = BitVec.ofNat 64 rows.bytes.length
-  rcx : reg d .rcx = BitVec.ofNat 64 rows.row
+  rcx : reg d .rcx = BitVec.ofNat 64 (wid rows)
 
 end
 
@@ -36,10 +35,10 @@ variable {a : NativeRustcVm.Region} {rows : RowsW} {m0 : MachineData} {P : BitVe
 section
 variable [Labels]
 
-/-- The four words used by the hash are mapped in the row descriptor. -/
+/-- The words used by the hash are mapped in the `Rows`. -/
 theorem Geo.rowsWF (g : Geo a rows m0 P) {d : MachineData} {ret : BitVec 64} (h : Cm m0 8 d) :
-    (frameEnv m0 d 336 [(reg m0 .rcx, 48)] (fun _ ↦ 0) ret).WF := by
-  have hm : NativeRustcVm.Mapped m0.dmem (reg m0 .rcx) 48 := by
+    (frameEnv m0 d 336 [(reg m0 .rcx, 40)] (fun _ ↦ 0) ret).WF := by
+  have hm : NativeRustcVm.Mapped m0.dmem (reg m0 .rcx) 40 := by
     -- Only these words are read, but the descriptor's symbolic region is the whole structure.
     exact g.mRows
   exact frame_wf ⟨Mapped.keeps (frame_mapped g.stk (by decide)) h.fr.kept, g.fnw⟩
@@ -48,8 +47,8 @@ theorem Geo.rowsWF (g : Geo a rows m0 P) {d : MachineData} {ret : BitVec 64} (h 
 
 /-- A load from the descriptor sees its entry value. -/
 theorem Geo.rowsLoad (g : Geo a rows m0 P) {d : MachineData} (h : Cm m0 8 d) {o : Nat}
-    {u : UInt64} (ho : o + 8 ≤ 48) (hw : NativeRustcVm.WordAt m0.dmem (off (reg m0 .rcx) o) u) :
-    (frameEnv m0 d 336 [(reg m0 .rcx, 48)]).load 1 o 8 = u.toBitVec := by
+    {u : UInt64} (ho : o + 8 ≤ 40) (hw : NativeRustcVm.WordAt m0.dmem (off (reg m0 .rcx) o) u) :
+    (frameEnv m0 d 336 [(reg m0 .rcx, 40)]).load 1 o 8 = u.toBitVec := by
   apply load_ofMachine rfl
   refine bytesAt_congr hw fun i hi ↦ ?_
   rw [off_add]
@@ -75,11 +74,11 @@ private theorem rowsS_some : ∀ r ∈ allRegs, (rowsS.reg r).isSome := by decid
 
 variable [Host] {c0 : Nat}
 
-/-- The prologue zeros all 25 lanes, then reads the width and row dimensions. -/
+/-- The prologue zeros all 25 lanes, then reads the width and the byte count. -/
 theorem dimensions (hp : Placed code c0) (g : Geo a rows m0 P)
     (hms : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost) :
     Eventually (step1 Host.exe) (fun st ↦
-      st.pc = Host.addrOf (c0 + if nbk rows = 0 then b2Offset else b4Offset) ∧
+      st.pc = Host.addrOf (c0 + if nbk rows = 0 then b2Offset else b3Offset) ∧
       Dimensions rows m0 st.data) ⟨m0, Labels.label entryLabel⟩ := by
   let ret := (Host.addrOf (c0 + b0Offset + b0.length)).toBitVec
   let env := frameEnv m0 m0 336 [(gotAddr "memset", 8)] (fun _ ↦ 0) ret
@@ -133,16 +132,16 @@ theorem dimensions (hp : Placed code c0) (g : Geo a rows m0 P)
       show reg st1.data .r14 = reg m0 .rdx from hm1.regs .r14 _ h14, ← g.rdx]
     simp
   have hwf2 := g.rowsWF (ret := 0) hc2
-  have hm2 : Match (frameEnv m0 st2.data 336 [(reg m0 .rcx, 48)]) rowsS st2.data :=
+  have hm2 : Match (frameEnv m0 st2.data 336 [(reg m0 .rcx, 40)]) rowsS st2.data :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hf2.rsp_eval, known_ptr rfl hrbp, trivial⟩ trivial trivial trivial
   have hpc2' : st2.pc = Host.addrOf (c0 + b1Offset) := by
     rw [hpc2, ← b0_next]; rfl
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) exit_b1 hwf2 nofun hpc2' hm2
     fun st3 hm3 hpc3 ↦ ?_
-  obtain ⟨hmid, hmem3, hk, hbx, hcx, hsi3⟩ := ok_b1
+  obtain ⟨hmid, hmem3, hk, hcx, hsi3⟩ := ok_b1
   have hr3 := keepR hm2 hm3 hk rowsS_some
   have hf3 := Frame.of_block hf2 hwf2 hm3 hmid slots_le
-  have hso3 := sameOutside_low hwf2 hm3 (r := 0) rfl (hi := 24) (by omega)
+  have hso3 := sameOutside_low hwf2 hm3 (r := 0) rfl (hi := 40) (by omega)
     (by rw [hmem3]; decide)
   have hc3 : Cm m0 8 st3.data := ⟨hf3, fun q hq ↦
     (hso3 q (fun h ↦ hq (g.stk_in (inRange_mono h (by omega))))).trans (hc2.so q hq)⟩
@@ -154,7 +153,7 @@ theorem dimensions (hp : Placed code c0) (g : Geo a rows m0 P)
     rw [hr14, ult_ofNat (by omega) (by omega), beq_ofNat (by omega) (by omega)]
     by_cases hlt : 8 * wid rows < 135 <;> by_cases he : 8 * wid rows = 135 <;> simp [hlt, he, hb] <;> omega)
   refine .done _ ⟨?_, hc3, ?_, ?_, (hr3 .rbp rfl).trans hrbp, ?_, ?_,
-    (hr3 .r14 rfl).trans hr14, ?_, ?_, ?_, ?_⟩
+    (hr3 .r14 rfl).trans hr14, ?_, ?_, ?_⟩
   · by_cases h : nbk rows = 0
     · simp [h] at htest ⊢
       exact next_pc b1_next htest
@@ -163,9 +162,9 @@ theorem dimensions (hp : Placed code c0) (g : Geo a rows m0 P)
   · refine lanes_keep (fun j hj hj' ↦ hso3 _ ?_) (lanes_zero hz)
     rw [show stackBelow m0 336 = off (fb m0) 0 from (off_zero _).symm]
     rw [inRange_off_iff (by omega) (by decide)]; omega
-  · have hw := wordAt_write hm3 (r := 0) (o := 16) rfl (by decide) (v := nbP)
+  · have hw := wordAt_write hm3 (r := 0) (o := 32) rfl (by decide) (v := nbP)
       (by rw [hmem3]; decide)
-    have hv : nbP.eval (frameEnv m0 st2.data 336 [(reg m0 .rcx, 48)]) = BitVec.ofNat 64 (nbk rows) := by
+    have hv : nbP.eval (frameEnv m0 st2.data 336 [(reg m0 .rcx, 40)]) = BitVec.ofNat 64 (nbk rows) := by
       show nbF (reg st2.data .r14) = _
       rw [hr14, nb_val _ (by omega)]
     rwa [hv, ← toBitVec_toUInt64, UInt64.ofBitVec_toBitVec] at hw
@@ -176,7 +175,6 @@ theorem dimensions (hp : Placed code c0) (g : Geo a rows m0 P)
   · rw [hr3 .r15 rfl, show reg st2.data .r15 = reg st1.data .r15 from hsv.1 .r15 rfl,
       show reg st1.data .r15 = reg m0 .rsi from hm1.regs .r15 _ h15, ← g.rsi]
     simp
-  · exact (hm3.regs .rbx _ hbx).trans (g.rowsLoad hc2 (by decide) g.w40)
   · exact (hm3.regs .rsi _ hsi3).trans (g.rowsLoad hc2 (by decide) g.w8)
   · exact (hm3.regs .rcx _ hcx).trans (g.rowsLoad hc2 (by decide) g.w32)
 

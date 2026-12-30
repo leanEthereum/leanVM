@@ -123,8 +123,8 @@ theorem leafNotArea (h : QueryOpeningsPre a s Q m0) {j : Nat} (hj : j < a.size) 
       (inRange_of_off hm.2.1 (o := 1784) (n := 8920) (by decide) hs) hp
 
 theorem rows_leaf_keep (h : QueryOpeningsPre a s Q m0) {rows : RowsW}
-    (hs : SameOutside d.dmem d'.dmem (LeafWrites m0)) (hr : RowsAt d.dmem (off (fb m0) 32) a (merkle m0) rows) :
-    RowsAt d'.dmem (off (fb m0) 32) a (merkle m0) rows := by
+    (hs : SameOutside d.dmem d'.dmem (LeafWrites m0)) (hr : RowsAt d.dmem (off (fb m0) 40) a (merkle m0) rows) :
+    RowsAt d'.dmem (off (fb m0) 40) a (merkle m0) rows := by
   have hF : Agree d.dmem d'.dmem (fb m0) frameBytes (fun j ↦ 80 ≤ j ∧ j < 112) :=
     fun j hj ho ↦ hs _ (leafNotFrame h hj (by omega))
   have hA : Agree d.dmem d'.dmem a.addr a.size (fun _ ↦ False) := fun j hj _ ↦ hs _ (leafNotArea h hj)
@@ -136,13 +136,12 @@ theorem rows_leaf_keep (h : QueryOpeningsPre a s Q m0) {rows : RowsW}
     have := hp.1
     have hcap : queryCap = 223 := rfl
     omega
-  refine ⟨SliceAt.agree hF hA (by decide) (by omega) hr.bytes, ?_, ?_, ⟨hp.1, ?_⟩, ?_, ?_,
+  refine ⟨SliceAt.agree hF hA (by decide) (by omega) hr.bytes, ?_, ?_, ⟨hp.1, ?_⟩, ?_,
     hr.width_le, hr.bytes_len⟩
   · rw [off_off]; exact hw (by decide) (by simpa only [off_off] using hr.positions_ptr)
   · rw [off_off]; exact hw (by decide) (by simpa only [off_off] using hr.positions_len)
   · exact bytesAt_congr hp.2 fun j hj ↦ hs _ (leafNotPos h (by rw [length_flatMap_wordBytes] at hj; omega))
-  · rw [off_off]; exact hw (by decide) (by simpa only [off_off] using hr.row)
-  · rw [off_off]; exact hw (by decide) (by simpa only [off_off] using hr.zeros)
+  · rw [off_off]; exact hw (by decide) (by simpa only [off_off] using hr.width)
 
 theorem leafWrites_work (h : QueryOpeningsPre a s Q m0) {p : BitVec 64} (hp : LeafWrites m0 p) : Work m0 p := by
   rcases hp with hp | hp | hp

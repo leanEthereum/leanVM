@@ -16,7 +16,7 @@ public import NativeRustcVmArm.Sumcheck.Common
 `b0` saves X30, X21, X20, X19 and calls `ladder` on the frame. Outside the window the ladder is `None`:
 `b1` branches to `b3`, which returns `0` (`commitStack` rejects, `run_none`). Inside, `b2` checks the
 level count, and `b4` reads level `0`'s fold (`6`) and rate (`r`), restores the registers and
-tail-calls `read_commitment` with the shape `(μ - 6 + r, 64)` and the lanes (`run_some`).
+tail-calls `read_commitment` with the shape `(μ - 6 + r, lanes)` (`run_some`).
 -/
 
 namespace NativeRustcVmArm.Layout.CommitStack
@@ -34,7 +34,7 @@ theorem stack_eq : commitStackStack = 672 := rfl
 
 /-- `commitStack` in the window: the root at level `0`'s shape. -/
 theorem run_some {μ lanes r : Nat} (h : Whir.Admissible μ r) (s : TState) :
-    (commitStack μ lanes r).run s = (readCommitment (μ - 6 + r) 64 lanes).run s := by
+    (commitStack μ lanes r).run s = (readCommitment (μ - 6 + r) lanes).run s := by
   have hn := nOf_le μ
   obtain ⟨n, hn'⟩ : ∃ n, nOf μ = n + 1 := ⟨nOf μ - 1, by omega⟩
   simp only [commitStack, ladder_eq h, ladderW, hn', List.range_succ_eq_map, List.map_cons,
@@ -223,7 +223,7 @@ theorem commitStack_spec (hp : Placed code k)
     rw [hp.label (j := NativeRustcVmArm.Vm.CommitStack.b4Offset) NativeRustcVmArm.Vm.CommitStack.label_3_at] at hpc4
     refine exec_at (infix_of b4_in_code (by simp [b4]) hp)
       (exec_after (exec_after run_b1 run_b2) run_b4) hwf1 hpc4 hm4 fun st5 hm5 hpc5 ↦ ?_
-    obtain ⟨oke, okmem, okx0, okx1, okx2, okx3⟩ := ok_b4
+    obtain ⟨oke, okmem, okx0, okx1, okx2⟩ := ok_b4
     rw [← after_eq (exec_after (exec_after run_b1 run_b2) run_b4)] at hm5
     obtain ⟨hs5, hsl5⟩ := Frame.epilogue hf1 hwf1 hm5 oke
     have hd5 : st5.data.dmem = st1.data.dmem := hm5.dmem_eq hwf1 okmem
@@ -261,14 +261,9 @@ theorem commitStack_spec (hp : Placed code k)
         rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt m0.regs.X1.toNat_lt]
         rfl]
       exact height_eq _ _ (by omega) (by omega)
-    have hy2 : st5.data.regs.X2.toNat = 64 := by
-      show (st5.data.regs.getXReg .X2).toBitVec.toNat = _
-      rw [hm5.regs _ _ okx2]
-      simp only [Sym.eval, hlf]
-      decide
-    have hy3 : st5.data.regs.X3 = m0.regs.X2 := by
+    have hy2 : st5.data.regs.X2 = m0.regs.X2 := by
       apply UInt64.toBitVec_inj.mp
-      rw [show st5.data.regs.X3 = st5.data.regs.getXReg .X3 from rfl, hm5.regs _ _ okx3]
+      rw [show st5.data.regs.X2 = st5.data.regs.getXReg .X2 from rfl, hm5.regs _ _ okx2]
       exact congrArg UInt64.toBitVec hY19
     -- `read_commitment`'s precondition.
     obtain ⟨hst5, hsp5⟩ := hst4 hs5 hd5
@@ -287,8 +282,8 @@ theorem commitStack_spec (hp : Placed code k)
     refine Eventually.mono (Spec.apply (hrc a s) hpc5 hpre5) fun st6 ⟨hpc6, hok, hnext, hso6, hsv6⟩ ↦
       ⟨?_, ?_, ?_, ?_, hs5.trans hsv6⟩
     · rw [hpc6]; simp only [retOf, h30]
-    · rw [hok, hy1, hy2, hy3, run_some hadm]
-    · rw [← hy0]; rw [hy1, hy2, hy3, ← run_some hadm] at hnext; exact hnext
+    · rw [hok, hy1, hy2, run_some hadm]
+    · rw [← hy0]; rw [hy1, hy2, ← run_some hadm] at hnext; exact hnext
     · intro q hq
       rw [hso6 q fun h ↦ hq (h.elim (fun h' ↦ .inl (by rw [hy0] at h'; exact h'))
         fun h' ↦ .inr (by rw [stack_eq, ← hsb5]; exact h'))]

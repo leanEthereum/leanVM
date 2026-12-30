@@ -50,8 +50,8 @@ theorem verifyExecution_spec (hp : Placed code k)
   intro m0 hpre
   rw [lbl_entry hp]
   refine Eventually.mono (readSizes hp hras hpre ?_) ?_
-  · intro L rate s' st g h hpc hrdx hr14 hbp hts hroots hL hsl hvc hheight hP
-    refine callCommit hp hcs hro hbb g h hpc hrdx hr14 hbp hts hroots hL hsl ?_
+  · intro L rate s' st g h hpc hrdx hr14 hbp hts hroots hL hsl hvc hheight hP hlanes
+    refine callCommit hp hcs hro hbb g h hpc hrdx hr14 hbp hts hroots hL hsl ?_ hlanes
     intro ood st h hpc hrate hrbp hr14 hn s hts hroots hop hL bus hbus hcl hcs hood
     refine callTables hp htp htc hpi g h hpc hrate hrbp hr14 hn hP hts hroots hop hL
       (Nat.le_succ_of_le hvc) hbus hcl hcs hood ?_

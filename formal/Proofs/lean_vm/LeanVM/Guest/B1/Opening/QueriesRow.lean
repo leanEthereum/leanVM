@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.Opening.Interface
 public import LeanVM.Guest.B1.Common.Atoms
 public import LeanVM.Guest.B1.Opening.FoldAlg
 import LeanVM.Core.Value.Tower
+import LeanVM.Facts.LanesOf
 import Mathlib.Data.List.GetD
 
 /-!
@@ -143,15 +144,6 @@ theorem getD_extRow : ∀ (w : List K) (m : ℕ), 3 * m + 2 < w.length →
       show 3 * m + 1 + 1 + 1 + 1 = 3 * m + 1 + 1 + 1 + 1 by omega, List.getD_cons_succ]
   | [], _, h | [_], _, h | [_, _], _, h => by simp at h
 
-theorem length_extRow : ∀ w : List K, (extRow w).length = w.length / 3
-  | c0 :: c1 :: c2 :: rest => by
-    rw [extRow, List.length_cons, length_extRow rest]
-    simp only [List.length_cons]
-    omega
-  | [] => by simp [extRow]
-  | [_] => by simp [extRow]
-  | [_, _] => by simp [extRow]
-
 /-! ## The lanes -/
 
 private theorem yInvW_eq : yInvW = y⁻¹ := by rw [y_inv]; rfl
@@ -255,12 +247,14 @@ theorem oqFold_sound {s : Oq} (hb : s.base ≠ 1) (hf : 1 ≤ s.folds) {eqw : V}
     (hD : ∀ a, Stmt.atom a ∈ dotT eqw D (oqLane S) s.I → a.Holds rd σ)
     (htop : ∀ j < s.ncells, (σ (.n (b + j))).limb 2 = 0)
     {alphas : List E} (hal : alphas.length = s.folds) (hE : EqwAt rd (σ eqw) alphas) :
-    σ (.n (dotAcc D (s.I - 1))) = foldRow (lanesOf 0 (oqRow s b σ)) alphas := by
+    σ (.n (dotAcc D (s.I - 1))) =
+      foldRow (lanesOf (baseIndex s.base) alphas.length (oqRow s b σ)) alphas := by
   have hI : s.I = 2 ^ alphas.length := by rw [hal]; rfl
   have hn : s.ncells = 3 * s.I / 2 := by simp [Oq.ncells, hb]
   have hev : 2 ∣ s.I := by
     rw [hI, hal, show s.folds = s.folds - 1 + 1 by omega, pow_succ]; exact dvd_mul_left _ _
-  rw [show lanesOf 0 (oqRow s b σ) = extRow (oqRow s b σ) by simp [lanesOf], hI]
+  rw [show lanesOf (baseIndex s.base) alphas.length (oqRow s b σ) = extRow (oqRow s b σ) by
+    simp [lanesOf, baseIndex, hb], hI]
   refine dot_foldRow (by rw [← hI]; exact hD) hE ?_ fun l hl ↦ ?_
   · rw [length_extRow, length_oqRow, hn, ← hI]; omega
   · exact oqLane_eq hb hf hSp htop (by rw [hI]; exact hl)

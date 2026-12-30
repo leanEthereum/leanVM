@@ -66,8 +66,8 @@ theorem getD_leafRunW {c : ℕ} (hc : c < 13) :
 /-- A row's cells, as the prover lays them out. -/
 theorem leafCells_eq {n : ℕ} (h : row.length = 2 * n) :
     LeanVM.Guest.Prover.leafCells row = (List.range n).map (rowCell row) := by
-  show (List.range (row.length / 2)).map _ = _
-  rw [h, Nat.mul_div_cancel_left _ (by decide)]
+  show (List.range ((row.length + 1) / 2)).map _ = _
+  rw [h, show (2 * n + 1) / 2 = n by omega]
   rfl
 
 /-- **The state's digest is the row's leaf digest.** -/
@@ -355,7 +355,7 @@ fold cell, a valuation from the row's cells satisfies every atom, and its last s
 row's. -/
 private theorem leaf0_late (h64 : row.length = 64) {alphas : List E} (hal : alphas.length = 6)
     {rd : Reader} {τ : Val} (hW : WordsAt rd (τ (.n 0)) (l0Weights alphas))
-    (hF : LoadHolds rd (τ (.n 1)) qFold (foldRow (lanesOf 1 row) alphas))
+    (hF : LoadHolds rd (τ (.n 1)) qFold (rowFold 1 alphas row))
     (hns : ∀ a, Stmt.atom a ∈ leanPcsLeaf0R → isLate [(1, qFold)] a = false → a.Holds rd τ)
     (hH : ∀ v ∈ (List.range 32).map (fun j ↦ V.n (2 + j)), τ v = leafHint row v)
     (hl : LimbsAt τ leanPcsLeaf0R) :
@@ -374,14 +374,13 @@ private theorem leaf0_late (h64 : row.length = 64) {alphas : List E} (hal : alph
     hns a (mL ha) (notLate_of leaf0_noLate (List.mem_append_right _ ha))
   have hFA : ∀ a, Stmt.atom a ∈ pl0Fold → a.Holds rd τ :=
     l0Fold_late (sts := [(1, qFold)]) (fun a ha ↦ hns a (mF ha)) fun w cells h ↦ hl w cells (mF h)
-  obtain ⟨hS, htop⟩ := leanPcsLeaf0H_sound hHA
+  obtain ⟨hS, -⟩ := leanPcsLeaf0H_sound hHA
   have hE : FoldTabAt rd 1 (τ (.n 0)) alphas := by
     rw [FoldTabAt, ite_eq_left rfl]
     exact hW
-  have hfold := l0Fold_sound (by decide) hFA l0Prep_zero (fun c hc' ↦ htop c hc') hal
-    (l0Load_sound hLA hal hE)
-  rw [l0Row_of_hint (rd := rd) (z := 0) (b := 2) (by decide) h64 rfl l0Prep_zero fun j hj ↦
-    (hc j (show j < 32 from hj)).trans (by rw [Nat.zero_div, Nat.zero_add])] at hfold
+  have hfold := l0Fold_sound (by decide) hFA (row := row) (by rw [h64]; decide)
+    (fun c hc' ↦ hc c hc') hal (l0Load_sound hLA hal hE)
+  rw [rowFold, baseIndex_one, hal] at hF
   refine ⟨fun a ha ↦ ?_, fun c hc13 ↦ ?_⟩
   · simp only [leanPcsLeaf0R, List.mem_append, List.mem_singleton, Stmt.atom.injEq] at ha
     rcases ha with ((h | h) | h) | rfl
@@ -461,7 +460,7 @@ private theorem oqSplits_late {rd : Reader} {τ : Val} {sts : List (ℕ × ℕ)}
 cell, a valuation from the row's cells satisfies every atom, and its last state is the row's. -/
 private theorem leaf1_late (h96 : row.length = 96) {alphas : List E} (hal : alphas.length = 5)
     {rd : Reader} {τ : Val} (hW : WordsAt rd (τ (.n 0)) (eqKernel alphas))
-    (hF : LoadHolds rd (τ (.n 1)) qFold (foldRow (lanesOf 0 row) alphas))
+    (hF : LoadHolds rd (τ (.n 1)) qFold (rowFold 0 alphas row))
     (hns : ∀ a, Stmt.atom a ∈ leanPcsLeaf1R → isLate [(1, qFold)] a = false → a.Holds rd τ)
     (hH : ∀ v ∈ (List.range 48).map (fun j ↦ V.n (2 + j)), τ v = leafHint row v)
     (hl : LimbsAt τ leanPcsLeaf1R) :
@@ -518,7 +517,7 @@ theorem lean_pcs_leaf_placedF (hR : B1.VerifySub.DeployedRuns cert) (i : ℕ) {r
     (hrow : row.length = rowLen (levelBase i) (levelFolds i)) {alphas : List E}
     (hal : alphas.length = levelFolds i) (eqwE queryE : ℕ) (Lin : Main.Layout)
     (heqw : (eqwE, foldTabW (levelBase i) alphas) ∈ Lin)
-    (hq : (queryE + qFold, [foldRow (lanesOf (levelBase i) row) alphas]) ∈ Lin) :
+    (hq : (queryE + qFold, [rowFold (levelBase i) alphas row]) ∈ Lin) :
     CompleteAtFBT Deployed.fs cert 16 (leafFn i) (fun _ ↦ Lin)
       [ofK (addressOfIndex eqwE), ofK (addressOfIndex queryE)]
       (fun fp rets Lout ↦
@@ -531,7 +530,7 @@ theorem lean_pcs_leaf_placedF (hR : B1.VerifySub.DeployedRuns cert) (i : ℕ) {r
     have h64 : row.length = 64 := hrow
     have hal6 : alphas.length = 6 := hal
     have heqw' : (eqwE, l0Weights alphas) ∈ Lin := heqw
-    have hq' : (queryE + qFold, [foldRow (lanesOf 1 row) alphas]) ∈ Lin := hq
+    have hq' : (queryE + qFold, [rowFold 1 alphas row]) ∈ Lin := hq
     rw [leafPops, leafCells_eq (n := 32) h64, ← map_leafHint]
     exact leaf_placedF_of hR (f := leafFn 0) hf hp (R := leanPcsLeaf0R)
       (P := val% «lean_pcs_leaf0» "node") (O := val% «lean_pcs_leaf0» "digest") (by rw [hb]; rfl) leaf0_run
@@ -542,7 +541,7 @@ theorem lean_pcs_leaf_placedF (hR : B1.VerifySub.DeployedRuns cert) (i : ℕ) {r
     have h96 : row.length = 96 := hrow
     have hal5 : alphas.length = 5 := hal
     have heqw' : (eqwE, eqKernel alphas) ∈ Lin := heqw
-    have hq' : (queryE + qFold, [foldRow (lanesOf 0 row) alphas]) ∈ Lin := hq
+    have hq' : (queryE + qFold, [rowFold 0 alphas row]) ∈ Lin := hq
     have eF : leafFn (i + 1) = leanPcsLeafNames.getD 1 0 := by
       rw [leafFn, ite_eq_right (Nat.succ_ne_zero i)]
       rfl

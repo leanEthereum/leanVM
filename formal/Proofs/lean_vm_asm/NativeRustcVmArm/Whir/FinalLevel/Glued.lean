@@ -22,8 +22,8 @@ private theorem loop (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     (done : ∀ u : MachineState, u.pc = Host.addrOf (k + b37Offset) →
       FinalData a m0 u.data w folded tail claim s5 →
       u.data.regs.X22 = (finalWeight m0.regs.X6.toNat b w tail).c0 →
-      WordAt u.data.dmem (loc m0 2168) (finalWeight m0.regs.X6.toNat b w tail).c1 →
-      WordAt u.data.dmem (loc m0 2176) (finalWeight m0.regs.X6.toNat b w tail).c2 →
+      WordAt u.data.dmem (loc m0 2152) (finalWeight m0.regs.X6.toNat b w tail).c1 →
+      WordAt u.data.dmem (loc m0 2160) (finalWeight m0.regs.X6.toNat b w tail).c2 →
       Eventually (step1 Host.exe) (Goal a s0 level b w m0) u) :
     ∀ n i (st : MachineState), i + n = w.glued.size → i < w.glued.size →
       st.pc = Host.addrOf (k + b32Offset) → GInv a m0 st.data b w folded tail claim s5 i →
@@ -42,12 +42,12 @@ theorem glued (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     {st : MachineState} {folded tail : Array EW} {claim : EW} {s5 : TState}
     (hpc : st.pc = Host.addrOf (k + b30Offset)) (h : FinalData a m0 st.data w folded tail claim s5)
     (h29 : st.data.regs.X29.toBitVec = pA m0) (h26 : st.data.regs.X26.toNat = (w.alphas ++ tail).size)
-    (hval : EWAt st.data.dmem (loc m0 2192) (weightAt m0.regs.X6.toNat b w tail 0))
+    (hval : EWAt st.data.dmem (loc m0 2176) (weightAt m0.regs.X6.toNat b w tail 0))
     (done : ∀ u : MachineState, u.pc = Host.addrOf (k + b37Offset) →
       FinalData a m0 u.data w folded tail claim s5 →
       u.data.regs.X22 = (finalWeight m0.regs.X6.toNat b w tail).c0 →
-      WordAt u.data.dmem (loc m0 2168) (finalWeight m0.regs.X6.toNat b w tail).c1 →
-      WordAt u.data.dmem (loc m0 2176) (finalWeight m0.regs.X6.toNat b w tail).c2 →
+      WordAt u.data.dmem (loc m0 2152) (finalWeight m0.regs.X6.toNat b w tail).c1 →
+      WordAt u.data.dmem (loc m0 2160) (finalWeight m0.regs.X6.toNat b w tail).c2 →
       Eventually (step1 Host.exe) (Goal a s0 level b w m0) u) :
     Eventually (step1 Host.exe) (Goal a s0 level b w m0) st := by
   let wt := weightAt m0.regs.X6.toNat b w tail 0
@@ -62,13 +62,13 @@ theorem glued (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     rw [lcount, UInt64.toNat_toBitVec, Nat.toUInt64, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
   refine exec_at (inf hp b30_in_code (by simp [b30])) run_b30 hwf hpc hm fun u hu hpu ↦ ?_
   have hu' : Match (fenv m0 st.data [(pA m0, 808)]) (after b30 (wS 808)) u.data := after_eq run_b30 ▸ hu
-  have wr : ∀ y ∈ (after b30 (wS 808)).mem, y.r = 0 ∧ y.off + y.n ≤ 2240 := by decide +kernel
+  have wr : ∀ y ∈ (after b30 (wS 808)).mem, y.r = 0 ∧ y.off + y.n ≤ 2224 := by decide +kernel
   have hfu := c.fr_block h.fr hm hu' hwf rfl wr
   have hs := c.suffix_stk hu' hwf wr
   have hmass : 24 * folded.size ≤ 768 := by
     rw [h.size]; have : 2 ^ mu m0 ≤ 32 := Nat.pow_le_pow_right (by decide) c.mu5; omega
   have du := h.saved hfu (fun r hr ↦ reg_of hu' (kept_of (by decide) r hr) rfl)
-    (NativeRustcVm.Layout.BytesAt.of_same h.fold (Ctx.same_block hu' hwf (o := 32) (len := 768)
+    (NativeRustcVm.Layout.BytesAt.of_same h.fold (Ctx.same_block hu' hwf (o := 24) (len := 768)
       (by decide) (by decide)) (by rwa [NativeRustcVm.length_ewsBytes, Array.length_toList]))
     (NativeRustcVm.Layout.BytesAt.of_same h.point (c.same_in hs c.point_in) (by
       have := c.alphas
@@ -79,14 +79,14 @@ theorem glued (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     (word_same h.claimHigh (Ctx.same_block hu' hwf (by decide) (by decide)))
     (c.ts_stk (hu'.kept hwf) hs h.ts)
   obtain ⟨l0, l1, l2⟩ := frame_load_ew (rs := [(pA m0, 808)]) hval
-  have x22 : u.data.regs.X22 = wt.c0 := reg_of hu (r := .X22) (v := .load 0 2192 8) rfl l0
-  have wm : WordAt u.data.dmem (loc m0 2168) wt.c1 := by
-    have hw := wordAt_write hu' (r := 0) (o := 2168) rfl (by decide : 2168 + 8 ≤ 2336)
-      (v := .load 0 2200 8) (by decide)
+  have x22 : u.data.regs.X22 = wt.c0 := reg_of hu (r := .X22) (v := .load 0 2176 8) rfl l0
+  have wm : WordAt u.data.dmem (loc m0 2152) wt.c1 := by
+    have hw := wordAt_write hu' (r := 0) (o := 2152) rfl (by decide : 2152 + 8 ≤ 2320)
+      (v := .load 0 2184 8) (by decide)
     simpa only [Sym.eval, l1, UInt64.ofBitVec_toBitVec] using hw
-  have wh : WordAt u.data.dmem (loc m0 2176) wt.c2 := by
-    have hw := wordAt_write hu' (r := 0) (o := 2176) rfl (by decide : 2176 + 8 ≤ 2336)
-      (v := .load 0 2208 8) (by decide)
+  have wh : WordAt u.data.dmem (loc m0 2160) wt.c2 := by
+    have hw := wordAt_write hu' (r := 0) (o := 2160) rfl (by decide : 2160 + 8 ≤ 2320)
+      (v := .load 0 2192 8) (by decide)
     simpa only [Sym.eval, l2, UInt64.ofBitVec_toBitVec] using hw
   let cnt := Sym.ite (.cmp .ult .W64 (.load 1 800 8) (.lit 7))
     (.bin .mul .W64 (.load 1 800 8) (.lit 2600)) (.lit 0)
@@ -121,9 +121,9 @@ theorem glued (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     refine c.fblock hp b31_in_code (by simp [b31]) run_b31 rfl rfl
       (hpu.trans (by rw [Nat.add_assoc, b30_next])) hfu fun v hv hpv hfv hdv hkv ↦ ?_
     have hpv' := hpv.trans (by rw [Nat.add_assoc, b31_next])
-    have v29 : v.data.regs.X29 = wt.c1 := reg_of hv (r := .X29) (v := .load 0 2168 8) rfl
+    have v29 : v.data.regs.X29 = wt.c1 := reg_of hv (r := .X29) (v := .load 0 2152 8) rfl
       (load_of_wordAt wm)
-    have v25 : v.data.regs.X25 = wt.c2 := reg_of hv (r := .X25) (v := .load 0 2176 8) rfl
+    have v25 : v.data.regs.X25 = wt.c2 := reg_of hv (r := .X25) (v := .load 0 2160 8) rfl
       (load_of_wordAt wh)
     exact loop hp c hge done n 0 v (Nat.zero_add _) (Nat.pos_of_ne_zero hz) hpv'
       ⟨du.regs hfv hdv (fun r hr ↦ hkv r (kept_of (by decide) r hr)),

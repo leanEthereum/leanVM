@@ -8,7 +8,7 @@ D = os.path.join(sys.argv[1], 'LeanVM') + '/' + 'Guest/B1/Opening/'
 sp = gen.oq_specs()
 
 def shape(d):
-    return '(%s : OqShape)' % gen.shape(d)
+    return '(%s : Oq)' % gen.shape(d)
 
 HEAD = '''/-
   LeanVM.Guest.B1.Opening.%s
@@ -39,17 +39,17 @@ for k, part in enumerate(parts):
         sh = shape(d)
         key, loop = gen.key_of(d['name']), gen.stable[d['loop']]
         first = 'fn_idx% «' + gen.stable[d['first']] + '»' if d['first'] else '1'
-        loopT = ('oqLoop1T %s.oq level0RowsFns fn_idx%% «%s»' % (sh, loop)) if d['base'] == 1 else \
-                ('oqLoop0T %s.oq fn_idx%% «%s»' % (sh, loop))
+        loopT = ('oqLoop1T %s level0RowsFns fn_idx%% «%s»' % (sh, loop)) if d['base'] == 1 else \
+                ('oqLoop0T %s fn_idx%% «%s»' % (sh, loop))
         out.append('''/-- `%s`. -/
-kernel_rfl oqBody_%s : (Fn.«%s».core).body = oqMainT %s.oq %s fn_idx%% «%s» on_copies
+kernel_rfl oqBody_%s : (Fn.«%s».core).body = oqMainT %s %s fn_idx%% «%s» on_copies
 
 /-- `%s`. -/
 kernel_rfl oqLoopBody_%s : (Fn.«%s».core).body = %s on_copies
 ''' % (d['name'], key, key, sh, first, loop, loop, key, loop, loopT))
         if d['first']:
             out.append('''/-- `%s`. -/
-kernel_rfl oqFirstBody_%s : (Fn.«%s».core).body = oqFirstT %s.oq level0RowFns on_copies
+kernel_rfl oqFirstBody_%s : (Fn.«%s».core).body = oqFirstT %s level0RowFns on_copies
 ''' % (d['first'], key, gen.stable[d['first']], sh))
     out.append('end\nend LeanVM.Guest.B1\n')
     genfiles.write(D + 'QueriesBody%d.lean' % k, gen.wrap('\n'.join(out)))

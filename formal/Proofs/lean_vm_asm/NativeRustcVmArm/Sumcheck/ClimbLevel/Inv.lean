@@ -76,7 +76,7 @@ structure Areas [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (n : Nat)
   xA : NativeRustcVm.Apart m0.regs.X3.toBitVec 8920 a.addr a.size
   xR : NativeRustcVm.Apart m0.regs.X3.toBitVec 8920 rcAddr 192
   tR : NativeRustcVm.Apart m0.regs.X0.toBitVec tstateBytes rcAddr 192
-  tnw : m0.regs.X0.toBitVec.toNat + 784 ≤ 2 ^ 64
+  tnw : m0.regs.X0.toBitVec.toNat + 728 ≤ 2 ^ 64
   anw : a.addr.toNat + a.size ≤ 2 ^ 64
   tS : NativeRustcVm.Apart m0.regs.X0.toBitVec tstateBytes (stackBelow m0 climbLevelStack)
     climbLevelStack

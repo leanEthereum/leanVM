@@ -714,11 +714,9 @@ impl OpeningShape {
             log_message_columns,
             tree_depths,
         };
+        // Level 0's rows are `LANES_0` lanes (`opening_placeholders`).
         assert!(
-            shape.per_level(Self::row_words).iter().enumerate().all(|(lv, &n)| {
-                let bytes = if lv == 0 { 8 * n } else { 24 * n };
-                bytes <= 1024 && n % 4 == 0
-            }),
+            shape.folds[1..].iter().all(|&f| f >= 2 && 24 << f <= 1024),
             "recursive WHIR guest supports Merkle rows of at most 1024 bytes, whole cells for every two lanes"
         );
         shape
@@ -735,11 +733,6 @@ impl OpeningShape {
 
     fn per_level(&self, f: Level) -> Vec<usize> {
         (0..self.levels()).map(|lv| f(self, lv)).collect()
-    }
-
-    /// A Merkle row's words, one a lane.
-    fn row_words(&self, lv: usize) -> usize {
-        1 << self.folds[lv]
     }
 
     fn cap_depth(&self, lv: usize) -> usize {
@@ -780,7 +773,7 @@ fn opening_placeholders(
     let (minm, maxm) = (verifier::min_execution_stacked_log(kbc), verifier::MAX_STACKED_LOG);
     let n_log_sizes = maxm - minm + 1;
     // Every execution stacks above the PCS floor, so its placed words fill more than half the stack, and more than half
-    // the level-0 lanes: the zero lanes a level-0 leaf leads with are fewer than half.
+    // the level-0 lanes: the lanes a level-0 leaf leaves out are fewer than half.
     assert!(
         minm > verifier::MIN_STACKED_LOG,
         "the guest's executions stack above the PCS floor"
@@ -800,7 +793,7 @@ fn opening_placeholders(
         cands.iter().all(|c| c.yr_log_len() <= c.folds[0]),
         "residual longer than the lane fold: the guest's point rotation has no room"
     );
-    // The guest's level-0 rows are `LANES_0` words.
+    // The guest's level-0 rows are `LANES_0` lanes.
     assert!(
         cands.iter().all(|c| c.folds[0] == verifier::INITIAL_FOLDING_FACTOR),
         "level 0 does not fold by INITIAL_FOLDING_FACTOR"
@@ -815,19 +808,9 @@ fn opening_placeholders(
         ("LIG_TOTAL_FOLDS", |c| c.folds.iter().sum()),
         ("LIG_POS_TOTAL", OpeningShape::positions_total),
     ];
-    let per_level: [(&str, Level); 11] = [
+    let per_level: [(&str, Level); 10] = [
         ("LIG_QUERIES", |c, lv| c.queries[lv]),
         ("LIG_FOLDS", |c, lv| c.folds[lv]),
-        // 16-byte cells per leaf row: level 0's committed rows are base-field
-        // F64 (8 bytes a lane, two lanes a cell); deeper levels are F192, three
-        // cells for every two lanes.
-        ("LIG_LEAF_CELLS", |c, lv| {
-            if lv == 0 {
-                c.row_words(lv) / 2
-            } else {
-                3 * c.row_words(lv) / 2
-            }
-        }),
         ("LIG_TREE_DEPTH", |c, lv| c.tree_depths[lv]),
         ("LIG_CAP_DEPTH", OpeningShape::cap_depth),
         ("LIG_SQUEEZES", OpeningShape::squeezes),
@@ -840,13 +823,12 @@ fn opening_placeholders(
         ("LIG_POS_OFF", OpeningShape::positions_before),
     ];
     // `open_stacked` has one arm per size and reads these at the size's first-rate row: a rate changes none of them.
-    const SIZE_ONLY: [&str; 8] = [
+    const SIZE_ONLY: [&str; 7] = [
         "LIG_N_LEVELS",
         "LIG_YR_LEVEL",
         "LIG_YR_LOG_LEN",
         "LIG_FOLDS",
         "LIG_LOG_MSG_COLS",
-        "LIG_LEAF_CELLS",
         "LIG_FOLDS_OFF",
         "LIG_RESIDUAL_FOLD_OFF",
     ];
@@ -907,7 +889,7 @@ fn opening_placeholders(
         most(|c, _| c.yr_log_len()).max(lean_pcs_opening_proofs::final_variables_cap(lean_pcs_shapes)),
     );
     // A deeper level's row, an E word a lane; level 0's is LANES_0.
-    ph.set("LIG_ROW_CAP", most(|c, lv| if lv == 0 { 0 } else { c.row_words(lv) }));
+    ph.set("LIG_ROW_CAP", most(|c, lv| if lv == 0 { 0 } else { 1 << c.folds[lv] }));
     ph.set("LIG_MAX_LEVELS", maxlev);
     ph.set("LIG_MIN_LOG_SIZE", minm);
     ph.set("LIG_N_LOG_SIZES", n_log_sizes);

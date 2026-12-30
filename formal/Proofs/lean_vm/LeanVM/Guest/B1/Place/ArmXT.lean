@@ -60,7 +60,7 @@ theorem lr_not_exactS : lrTable.all (fun e ↦ !armExactS e.1) = true := by deci
 
 theorem kind_not_exactS : osKindTable.all (fun e ↦ e.2.exactS || !armExactS e.1) = true := by decide +kernel
 
-theorem armExactS_lq {e : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ} (he : e ∈ lqTable) :
+theorem armExactS_lq {e : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ} (he : e ∈ lqTable) :
     armExactS e.1 = false := by
   simpa using List.all_eq_true.mp lq_not_exactS e he
 

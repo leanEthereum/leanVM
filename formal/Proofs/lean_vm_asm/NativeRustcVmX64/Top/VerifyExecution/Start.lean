@@ -4,6 +4,7 @@ public import NativeRustcVmX64.Spec.Layout
 public import NativeRustcVm.Top.Walk
 public import NativeRustcVmX64.Top.VerifyExecution.Flow
 public import NativeRustcVmX64.Spec.Program
+import NativeVm.Equiv.LayoutBuild
 
 /-! The `verify_execution` prologue reads the program header and the announced sizes. -/
 
@@ -49,6 +50,25 @@ private theorem programLen (m : MachineData) (h5 : 5 ≤ (reg m .rdx).toNat) :
 
 variable [Host] {k : Nat}
 
+omit [Host] in
+/-- An announced layout commits at most `2^initialFold` lanes of the stack. -/
+theorem readAnnouncedSizes_lanes {n : Nat} {s s' : TState} {L : LayoutW} {rate : Nat}
+    (h : (readAnnouncedSizes n).run s = some ((L, rate), s')) :
+    L.stackLanes ≤ 2 ^ LeanVM.Parameters.Whir.initialFold := by
+  rw [NativeVm.Math.Layout.readAnnouncedSizes_run] at h
+  rcases hr : (readScalars (2 + nTables)).run s with _ | ⟨a, t⟩
+  · rw [hr] at h
+    cases h
+  rw [hr, Option.bind_some] at h
+  have ha := NativeRustcVm.Sumcheck.readScalars_size hr
+  rw [nTables_eq_six] at ha
+  rw [NativeVm.Math.Layout.tailP_eq n a ha] at h
+  split_ifs at h
+  · simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨⟨rfl, -⟩, -⟩ := h
+    exact NativeVm.Math.Layout.placementsOf_lanes_le _
+  · cases h
+
 /-- The entry reaches the stack commitment if and only if it reads the announced sizes. -/
 theorem readSizes (hp : Placed code k)
     (hras : ∀ n a s, Spec (Labels.label NativeRustcVmX64.Vm.ReadAnnouncedSizes.entryLabel)
@@ -59,6 +79,7 @@ theorem readSizes (hp : Placed code k)
       TStateAt st.data.dmem (reg m0 .rdi) a s' → s'.roots.size = 0 →
       LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L → L.stackLog ≤ 32 →
       (L.placement memory0).variableCount ≤ 30 → 9 ≤ L.tableLogHeights.getD opKeccak 0 → WordsAt m0.dmem (reg m0 .rcx) (pubE m0).toList →
+      L.stackLanes ≤ 2 ^ LeanVM.Parameters.Whir.initialFold →
       Eventually (step1 Host.exe) (Done a m0 ((walkCommit (progOf m0 (reg m0 .rsi) (reg m0 .rdx))
         (pubE m0) L rate).run s')) st) :
     Eventually (step1 Host.exe)
@@ -173,7 +194,7 @@ theorem readSizes (hp : Placed code k)
       ((hkeep .r14 (by simp)).trans ((hsv.1 .r14 rfl).trans eR14))
       ((hkeep .rbp (by simp)).trans ((hsv.1 .rbp rfl).trans eRbp))
       (by rw [hd]; exact hts) (by rw [hr]; exact hroots) (by rw [hd]; exact hL) hsl hvc
-      (NativeRustcVm.Top.readAnnouncedSizes_keccakHeight he) (wordsAt_pubE g.mP)
+      (NativeRustcVm.Top.readAnnouncedSizes_keccakHeight he) (wordsAt_pubE g.mP) (readAnnouncedSizes_lanes he)
 
 end
 end NativeRustcVmX64.Top.VerifyExecution

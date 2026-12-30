@@ -1,4 +1,4 @@
-"""`opening_first`'s contracts (`sigc.py`): its specializations `opening_first__L{folds}_L{leaf_cells}_L{path_depth}`."""
+"""`opening_first`'s contracts (`sigc.py`): its specializations `opening_first__L{folds}_L{path_depth}`."""
 from sigseed import cell, num, run, prun, sig
 import fnrules
 _Q = fnrules.rule('opening_queries')
@@ -15,10 +15,10 @@ def _contract(folds, path_depth):
                postP=[prun(own, range(win(path_depth), win(path_depth) + n_win(path_depth)))])
 
 
-CONTRACTS = {k: _contract(f, d) for k, (f, _, d) in fnrules.shapes('opening_first').items()}
+CONTRACTS = {k: _contract(f, d) for k, (f, d) in fnrules.shapes('opening_first').items()}
 
 # its path's reads through `prev`, by the loops' hooks (`fn/opening_queries.py`: `sub`, `ghost`, `fam`, `fact`)
-for _k, (_, _, _d) in fnrules.shapes('opening_first').items():
+for _k, (_, _d) in fnrules.shapes('opening_first').items():
     _Q._DEPTHS[_k] = _d
 SEM_XPRE = {_k: (lambda _k=_k: _Q.xpre(_k)) for _k in fnrules.shapes('opening_first')}
 FA_STORES = set(fnrules.shapes('opening_first'))

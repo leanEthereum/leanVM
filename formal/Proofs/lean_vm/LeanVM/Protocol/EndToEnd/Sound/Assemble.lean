@@ -96,7 +96,7 @@ structure OpeningIface : Type where
   shape_word : ∀ {μ R cs}, ShapeOK₀ μ R cs → firstWordC cs = some (word₀ cs)
   /-- The stack's root, as `commitStack` reads it, has level 0's shape: what the knowledge
   statement needs for the root's doom to hold on a run. -/
-  shape_commitStack : ∀ {μ R lanes : ℕ}, Whir.Admissible μ R → ∀ {e : Ev},
+  shape_commitStack : ∀ {μ R lanes : ℕ}, Whir.Admissible μ R → lanes ≤ 2 ^ laneBits → ∀ {e : Ev},
     (∀ ht w W, e = Ev.commit ht w W → WellShaped w W) →
     (commitStack μ R lanes).after [e] = some (.ret ()) → ShapeOK₀ μ R (commits [e])
   candidates_finite : ∀ {μ R : ℕ} (W : Word), Whir.Admissible μ R →

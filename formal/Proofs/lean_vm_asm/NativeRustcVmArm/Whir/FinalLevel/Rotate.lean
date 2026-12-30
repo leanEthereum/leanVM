@@ -24,7 +24,7 @@ structure RotData [Labels] (a : NativeRustcVm.Region) (m0 m : MachineData) (w : 
   x21 : m.regs.X21.toBitVec = bA m0
   x22 : m.regs.X22.toNat = m0.regs.X6.toNat
   x23 : m.regs.X23.toBitVec = tailAddr m0 w
-  x24 : m.regs.X24.toBitVec = loc m0 1392
+  x24 : m.regs.X24.toBitVec = loc m0 1376
   x25 : m.regs.X25 = claim.c2
   x26 : m.regs.X26.toNat = (w.alphas ++ tail).size
   x27 : m.regs.X27 = claim.c1
@@ -32,9 +32,9 @@ structure RotData [Labels] (a : NativeRustcVm.Region) (m0 m : MachineData) (w : 
   x29 : m.regs.X29.toBitVec = pA m0
   size : folded.size = 2 ^ mu m0
   tail_size : tail.size = mu m0
-  fold : EWsAt m.dmem (loc m0 32) folded.toList
+  fold : EWsAt m.dmem (loc m0 24) folded.toList
   point : EWsAt m.dmem (pointAddr m0) (w.alphas ++ tail).toList
-  ptr : WordAt m.dmem (loc m0 16) (UInt64.ofBitVec (pointAddr m0))
+  ptr : WordAt m.dmem (loc m0 8) (UInt64.ofBitVec (pointAddr m0))
   ts : TStateAt m.dmem (tA m0) a s5
 
 @[expose] def rotRegs : List XReg := [.X19, .X20, .X21, .X22, .X23, .X24, .X25, .X26, .X27, .X28, .X29]
@@ -42,9 +42,9 @@ structure RotData [Labels] (a : NativeRustcVm.Region) (m0 m : MachineData) (w : 
 theorem RotData.saved [Labels] {a m0 m m' w folded tail claim s5}
     (h : RotData a m0 m w folded tail claim s5) (hf : FFr m0 m')
     (hk : ∀ r ∈ rotRegs, m'.regs.getXReg r = m.regs.getXReg r)
-    (hf' : EWsAt m'.dmem (loc m0 32) folded.toList)
+    (hf' : EWsAt m'.dmem (loc m0 24) folded.toList)
     (hp' : EWsAt m'.dmem (pointAddr m0) (w.alphas ++ tail).toList)
-    (hp : WordAt m'.dmem (loc m0 16) (UInt64.ofBitVec (pointAddr m0)))
+    (hp : WordAt m'.dmem (loc m0 8) (UInt64.ofBitVec (pointAddr m0)))
     (hs : TStateAt m'.dmem (tA m0) a s5) : RotData a m0 m' w folded tail claim s5 :=
   ⟨hf, (hk .X19 (by simp [rotRegs])).trans h.x19, (congrArg UInt64.toNat (hk .X20 (by simp [rotRegs]))).trans h.x20,
     (congrArg UInt64.toBitVec (hk .X21 (by simp [rotRegs]))).trans h.x21,
@@ -66,8 +66,8 @@ theorem RotData.regs {m m' : MachineData} {folded tail claim s5}
 private theorem RotData.keep (c : Ctx a s0 level ba b w m0) {m m' : MachineData} {folded tail claim s5}
     (h : RotData a m0 m w folded tail claim s5) (hf : FFr m0 m')
     (hk : ∀ r ∈ rotRegs, m'.regs.getXReg r = m.regs.getXReg r)
-    (hm : NativeRustcVm.Layout.Same m.dmem m'.dmem (loc m0 32) 768)
-    (hp : NativeRustcVm.Layout.Same m.dmem m'.dmem (loc m0 16) 8)
+    (hm : NativeRustcVm.Layout.Same m.dmem m'.dmem (loc m0 24) 768)
+    (hp : NativeRustcVm.Layout.Same m.dmem m'.dmem (loc m0 8) 8)
     (hkept : Keeps m.dmem m'.dmem) (hstk : SameOutside m.dmem m'.dmem (Ctx.Stk m0)) :
     RotData a m0 m' w folded tail claim s5 := by
   have hmass : 24 * folded.size ≤ 768 := by rw [h.size]; have := c.foldedCap; omega
@@ -82,15 +82,15 @@ private theorem RotData.keep (c : Ctx a s0 level ba b w m0) {m m' : MachineData}
 
 theorem RotData.call (c : Ctx a s0 level ba b w m0) {m m' : MachineData} {folded tail claim s5}
     (h : RotData a m0 m w folded tail claim s5) (hf : FFr m0 m') {N lo n : Nat}
-    (hle : 2336 + N ≤ finalLevelStack) (hr : lo + n ≤ 2240) (hlo : 800 ≤ lo)
+    (hle : 2320 + N ≤ finalLevelStack) (hr : lo + n ≤ 2224) (hlo : 792 ≤ lo)
     (hmem : SameOutside m.dmem m'.dmem (fun q ↦ InRange (stackBelow m N) N q ∨ InRange (loc m0 lo) n q))
     (hk : Saved m m') : RotData a m0 m' w folded tail claim s5 := by
   have hw : SameOutside m.dmem m'.dmem (fun q ↦
       InRange (stackBelow m N) N q ∨ InRange (loc m0 lo) n q ∨ outs m0 q) :=
     NativeRustcVm.SameOutside.mono hmem fun _ y ↦ y.elim .inl (fun x ↦ .inr (.inl x))
   exact h.keep c hf (fun r hr ↦ hk.1 r (by revert r; decide))
-    (c.same_call h.fr hle hw (o := 32) (len := 768) (by decide) (.inl hlo) (hr.trans (by decide)))
-    (c.same_call h.fr hle hw (o := 16) (len := 8) (by decide) (.inl (by omega)) (hr.trans (by decide)))
+    (c.same_call h.fr hle hw (o := 24) (len := 768) (by decide) (.inl hlo) (hr.trans (by decide)))
+    (c.same_call h.fr hle hw (o := 8) (len := 8) (by decide) (.inl (by omega)) (hr.trans (by decide)))
     hk.2.2 (c.call_stk h.fr hle (hr.trans (by decide)) hmem)
 
 omit [Host] in
@@ -106,16 +106,16 @@ private theorem rotate_extend (c : Ctx a s0 level ba b w m0)
     {st : MachineState} {next : Int64} {folded tail xs ys : Array EW} {claim : EW} {s5 : TState}
     {p : BitVec 64} (h : RotData a m0 st.data w folded tail claim s5)
     (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.BufEW32Extend.entryLabel ∧ retOf st.data = next)
-    (x0 : st.data.regs.X0.toBitVec = loc m0 1384) (x1 : st.data.regs.X1.toBitVec = p)
-    (x2 : st.data.regs.X2.toNat = ys.size) (hbuf : BufEWAt st.data.dmem (loc m0 1384) 32 xs.toList)
+    (x0 : st.data.regs.X0.toBitVec = loc m0 1368) (x1 : st.data.regs.X1.toBitVec = p)
+    (x2 : st.data.regs.X2.toNat = ys.size) (hbuf : BufEWAt st.data.dmem (loc m0 1368) 32 xs.toList)
     (hys : EWsAt st.data.dmem p ys.toList) (hin : WhirIn m0 p (24 * ys.size) finalLevelStack)
     (hsize : xs.size + ys.size ≤ 32)
     (cont : ∀ m', RotData a m0 m' w folded tail claim s5 → m'.regs.X0 = 1 →
-      BufEWAt m'.dmem (loc m0 1384) 32 (xs ++ ys).toList →
+      BufEWAt m'.dmem (loc m0 1368) 32 (xs ++ ys).toList →
       Eventually (step1 Host.exe) (Goal a s0 level b w m0) ⟨m', next⟩) :
     Eventually (step1 Host.exe) (Goal a s0 level b w m0) st := by
-  have hle : 2336 + bufExtendStack ≤ finalLevelStack := by decide
-  have hn : (NativeRustcVm.wordOf st.data.dmem (loc m0 1384)).toNat = xs.size := by
+  have hle : 2320 + bufExtendStack ≤ finalLevelStack := by decide
+  have hn : (NativeRustcVm.wordOf st.data.dmem (loc m0 1368)).toNat = xs.size := by
     rw [NativeRustcVm.wordOf_of_wordAt hbuf.2.1, Array.length_toList, Nat.toUInt64, UInt64.toNat_ofNat',
       Nat.mod_eq_of_lt (by omega)]
   have hpre : BufEWExtendPre 32 st.data := by
@@ -124,10 +124,10 @@ private theorem rotate_extend (c : Ctx a s0 level ba b w m0)
     exact ⟨by omega, (c.locIn h.fr hle (by decide)).1, (c.whirIn' h.fr hle hin).1,
       NativeRustcVm.Apart.symm (c.apart_loc hin (by decide))⟩
   have effect : ∀ m', BufEWExtendPost 32 st.data m' → SameOutside st.data.dmem m'.dmem (fun q ↦
-      InRange (stackBelow st.data bufExtendStack) bufExtendStack q ∨ InRange (loc m0 1384) 776 q) := by
+      InRange (stackBelow st.data bufExtendStack) bufExtendStack q ∨ InRange (loc m0 1368) 776 q) := by
     intro m' hq
     refine NativeRustcVm.SameOutside.mono (x0 ▸ hq.2.1) fun _ hh ↦ hh.elim .inr .inl
-  refine c.call h.fr (lo := 1384) (n := 776) hle (by decide) hext hpc hpre
+  refine c.call h.fr (lo := 1368) (n := 776) hle (by decide) hext hpc hpre
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono (effect m' hq) fun _ hh ↦ hh.elim .inl (fun gg ↦ .inr (.inl gg)),
        hq.2.2⟩) fun m' hf' hq _ ↦ ?_
   have hv := hq.1
@@ -138,12 +138,12 @@ private theorem basis_call (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     (hbw : ∀ ba' b', Spec (Labels.label NativeRustcVmArm.Vm.BasisWEval.entryLabel) (BasisWEvalPre ba' b') (BasisWEvalPost b'))
     {st : MachineState} {folded tail : Array EW} {claim : EW} {s5 : TState}
     (hpc : st.pc = Host.addrOf (k + b28Offset)) (h : RotData a m0 st.data w folded tail claim s5)
-    (hbuf : BufEWAt st.data.dmem (loc m0 1384) 32
+    (hbuf : BufEWAt st.data.dmem (loc m0 1368) 32
       (((w.alphas ++ tail).extract m0.regs.X6.toNat (w.alphas ++ tail).size) ++
         ((w.alphas ++ tail).extract 0 m0.regs.X6.toNat)).toList)
     (done : ∀ u : MachineState, u.pc = Host.addrOf (k + b30Offset) → FinalData a m0 u.data w folded tail claim s5 →
       u.data.regs.X29.toBitVec = pA m0 → u.data.regs.X26.toNat = (w.alphas ++ tail).size →
-      EWAt u.data.dmem (loc m0 2192) (weightAt m0.regs.X6.toNat b w tail 0) →
+      EWAt u.data.dmem (loc m0 2176) (weightAt m0.regs.X6.toNat b w tail 0) →
       Eventually (step1 Host.exe) (Goal a s0 level b w m0) u) :
     Eventually (step1 Host.exe) (Goal a s0 level b w m0) st := by
   let pt := w.alphas ++ tail
@@ -153,37 +153,37 @@ private theorem basis_call (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   have hm := c.fmatch h.fr
   refine exec_at (inf hp b28_in_code (by simp [b28])) run_b28 hwf hpc hm fun u hu hpu ↦ ?_
   have hu' : Match (fenv m0 st.data []) (after b28 fS) u.data := after_eq run_b28 ▸ hu
-  have wr : ∀ y ∈ (after b28 fS).mem, y.r = 0 ∧ y.off + y.n ≤ 2240 := by decide +kernel
+  have wr : ∀ y ∈ (after b28 fS).mem, y.r = 0 ∧ y.off + y.n ≤ 2224 := by decide +kernel
   have hfu := c.fr_block h.fr hm hu' hwf rfl wr
   have hs := c.suffix_stk hu' hwf wr
   have du := h.keep c hfu (fun r hr ↦ reg_of hu' (kept_of (by decide) r hr) rfl)
     (Ctx.same_block hu' hwf (by decide) (by decide)) (Ctx.same_block hu' hwf (by decide) (by decide)) (hu'.kept hwf) hs
-  have hcl := wordAt_write hu' (r := 0) (o := 24) rfl (by decide : 24 + 8 ≤ 2336)
+  have hcl := wordAt_write hu' (r := 0) (o := 16) rfl (by decide : 16 + 8 ≤ 2320)
     (v := .reg .X25) (by decide)
-  change WordAt u.data.dmem (loc m0 24) st.data.regs.X25 at hcl
+  change WordAt u.data.dmem (loc m0 16) st.data.regs.X25 at hcl
   rw [h.x25] at hcl
-  have lcount : (fenv m0 st.data []).load 0 1384 8 = rot.toList.length.toUInt64.toBitVec :=
-    load_ofMachine (r := 0) (o := 1384) rfl hbuf.2.1
-  have nc : ((fenv m0 st.data []).load 0 1384 8).toNat = rot.size := by
+  have lcount : (fenv m0 st.data []).load 0 1368 8 = rot.toList.length.toUInt64.toBitVec :=
+    load_ofMachine (r := 0) (o := 1368) rfl hbuf.2.1
+  have nc : ((fenv m0 st.data []).load 0 1368 8).toNat = rot.size := by
     rw [lcount, UInt64.toNat_toBitVec, Array.length_toList, Nat.toUInt64, UInt64.toNat_ofNat',
       Nat.mod_eq_of_lt (by omega)]
-  have x0 : u.data.regs.X0.toBitVec = loc m0 2184 := reg_val hu (r := .X0) (v := .ptr 0 2184) rfl
+  have x0 : u.data.regs.X0.toBitVec = loc m0 2168 := reg_val hu (r := .X0) (v := .ptr 0 2168) rfl
   have x1 : u.data.regs.X1.toBitVec = bA m0 := (reg_val hu (r := .X1) (v := .reg .X21) rfl).trans h.x21
-  have x2 : u.data.regs.X2.toBitVec = loc m0 1392 := by
+  have x2 : u.data.regs.X2.toBitVec = loc m0 1376 := by
     rw [show u.data.regs.X2.toBitVec = _ from hu.regs .X2
-      (.ite (.cmp .ult .W64 (.load 0 1384 8) (.lit 33)) (.reg .X24) (.lit 8)) rfl,
+      (.ite (.cmp .ult .W64 (.load 0 1368 8) (.lit 33)) (.reg .X24) (.lit 8)) rfl,
       ite_ult (by exact nc.trans_lt (by omega)) (by decide)]
     exact h.x24
   have x3 : u.data.regs.X3.toNat = rot.size := by
     rw [← UInt64.toNat_toBitVec, show u.data.regs.X3.toBitVec = _ from hu.regs .X3
-      (.ite (.cmp .ult .W64 (.load 0 1384 8) (.lit 33)) (.load 0 1384 8) (.lit 0)) rfl,
+      (.ite (.cmp .ult .W64 (.load 0 1368 8) (.lit 33)) (.load 0 1368 8) (.lit 0)) rfl,
       ite_ult (by exact nc.trans_lt (by omega)) (by decide)]
     exact nc
-  have hrot : EWsAt u.data.dmem (loc m0 1392) rot.toList := by
-    refine ewsAt_same ?_ (Ctx.same_block hu' hwf (o := 1392) (len := 768) (by decide) (by decide)) ?_
-    · rw [← loc_off m0 1384 8]; exact hbuf.2.2
+  have hrot : EWsAt u.data.dmem (loc m0 1376) rot.toList := by
+    refine ewsAt_same ?_ (Ctx.same_block hu' hwf (o := 1376) (len := 768) (by decide) (by decide)) ?_
+    · rw [← loc_off m0 1368 8]; exact hbuf.2.2
     · rw [Array.length_toList]; omega
-  have hle : 2336 + basisWEvalStack ≤ finalLevelStack := by decide
+  have hle : 2320 + basisWEvalStack ≤ finalLevelStack := by decide
   have hpre : BasisWEvalPre ba b u.data := by
     refine ⟨c.stackOk' hfu hle, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [x1]; exact c.basis_at hfu
@@ -192,15 +192,15 @@ private theorem basis_call (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
         ⟨c.whirIn' hfu hle (c.bp.2.2 r hr).1, c.apart_loc (c.bp.2.2 r hr).1 (by decide)⟩⟩
     · rw [x3]; exact hn
     · unfold SliceOk
-      rw [x2, x3]; exact c.locIn hfu hle (by change 1392 + 24 * rot.size ≤ 2336; omega)
+      rw [x2, x3]; exact c.locIn hfu hle (by change 1376 + 24 * rot.size ≤ 2320; omega)
     · rw [x0]; exact c.locIn hfu hle (by decide)
     · rw [x1]; exact c.bap
   have hpu' : PcOk (fenv m0 st.data []) (.call NativeRustcVmArm.Vm.BasisWEval.entryLabel)
       (Host.addrOf (k + b29Offset)) u := by simpa only [← b28_next, ← Nat.add_assoc] using hpu
-  refine c.call hfu (lo := 2184) (n := 32) hle (by decide) (hbw ba b) hpu' hpre
+  refine c.call hfu (lo := 2168) (n := 32) hle (by decide) (hbw ba b) hpu' hpre
     (fun m' hq ↦ ⟨optCall (x0 ▸ hq.2.1), hq.2.2⟩) fun m hfm hq _ ↦ ?_
   have eff : SameOutside u.data.dmem m.dmem (fun q ↦
-      InRange (stackBelow u.data basisWEvalStack) basisWEvalStack q ∨ InRange (loc m0 2184) 32 q) := by
+      InRange (stackBelow u.data basisWEvalStack) basisWEvalStack q ∨ InRange (loc m0 2168) 32 q) := by
     refine NativeRustcVm.SameOutside.mono (x0 ▸ hq.2.1) fun _ hh ↦ hh.elim ?_ .inl
     rintro ⟨r, hr, hp'⟩
     simp only [List.mem_singleton] at hr
@@ -208,7 +208,7 @@ private theorem basis_call (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     exact .inr hp'
   have dm := du.call c hfm hle (by decide) (by decide) eff hq.2.2
   have hcl' := word_same hcl
-    (c.same_call hfu hle (optCall (x0 ▸ hq.2.1)) (o := 24) (len := 8) (by decide) (by decide) (by decide))
+    (c.same_call hfu hle (optCall (x0 ▸ hq.2.1)) (o := 16) (len := 8) (by decide) (by decide) (by decide))
   have hval := hq.1
   rw [x0, slice_eq x2 x3 hrot, ← weightAt_zero] at hval
   refine c.fblock hp b29_in_code (by simp [b29]) run_b29 rfl rfl rfl hfm fun v hv hpv hfv hdv hkv ↦ ?_
@@ -218,7 +218,7 @@ private theorem basis_call (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   have dv := dm.regs hfv hdv (fun r hr ↦ hkv r (kept_of (by decide) r hr))
   exact done v (hpv.trans (by rw [Nat.add_assoc, b29_next]))
     ⟨dv.fr, dv.x19, dv.x20, dv.x23, dv.x28, dv.x27, dv.size, dv.tail_size, dv.fold, dv.point, dv.ptr,
-      hdv ▸ hcl', dv.ts⟩ dv.x29 dv.x26 (by rw [hdv, ← loc_off m0 2184 8]; exact hval.2)
+      hdv ▸ hcl', dv.ts⟩ dv.x29 dv.x26 (by rw [hdv, ← loc_off m0 2168 8]; exact hval.2)
 
 /-- Rotate by taking the suffix after the lane folds, then the prefix before them. -/
 theorem rotate (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
@@ -229,7 +229,7 @@ theorem rotate (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     (hdiff : st.data.regs.X2.toNat = (w.alphas ++ tail).size - m0.regs.X6.toNat)
     (done : ∀ u : MachineState, u.pc = Host.addrOf (k + b30Offset) → FinalData a m0 u.data w folded tail claim s5 →
       u.data.regs.X29.toBitVec = pA m0 → u.data.regs.X26.toNat = (w.alphas ++ tail).size →
-      EWAt u.data.dmem (loc m0 2192) (weightAt m0.regs.X6.toNat b w tail 0) →
+      EWAt u.data.dmem (loc m0 2176) (weightAt m0.regs.X6.toNat b w tail 0) →
       Eventually (step1 Host.exe) (Goal a s0 level b w m0) u) :
     Eventually (step1 Host.exe) (Goal a s0 level b w m0) st := by
   let pt := w.alphas ++ tail
@@ -245,16 +245,16 @@ theorem rotate (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   have hm := c.fmatch h.fr
   refine exec_at (inf hp b24_in_code (by simp [b24])) run_b24 hwf hpc hm fun u hu hpu ↦ ?_
   have hu' : Match (fenv m0 st.data []) (after b24 fS) u.data := after_eq run_b24 ▸ hu
-  have wr : ∀ y ∈ (after b24 fS).mem, y.r = 0 ∧ y.off + y.n ≤ 2240 := by decide +kernel
+  have wr : ∀ y ∈ (after b24 fS).mem, y.r = 0 ∧ y.off + y.n ≤ 2224 := by decide +kernel
   have hfu := c.fr_block h.fr hm hu' hwf rfl wr
   have hs := c.suffix_stk hu' hwf wr
   have du := h.keep c hfu (fun r hr ↦ reg_of hu' (kept_of (by decide) r hr) rfl)
     (Ctx.same_block hu' hwf (by decide) (by decide)) (Ctx.same_block hu' hwf (by decide) (by decide)) (hu'.kept hwf) hs
-  have hw0 : WordAt u.data.dmem (loc m0 1384) 0 := wordAt_write hu' (r := 0) (o := 1384) rfl (by decide)
+  have hw0 : WordAt u.data.dmem (loc m0 1368) 0 := wordAt_write hu' (r := 0) (o := 1368) rfl (by decide)
     (v := .lit 0) (by decide)
-  have hbuf : BufEWAt u.data.dmem (loc m0 1384) 32 (#[] : Array EW).toList :=
+  have hbuf : BufEWAt u.data.dmem (loc m0 1368) 32 (#[] : Array EW).toList :=
     ⟨by decide, hw0, NativeRustcVm.ewsAt_nil _ _⟩
-  have x0 : u.data.regs.X0.toBitVec = loc m0 1384 := reg_val hu (r := .X0) (v := .ptr 0 1384) rfl
+  have x0 : u.data.regs.X0.toBitVec = loc m0 1368 := reg_val hu (r := .X0) (v := .ptr 0 1368) rfl
   have x1 : u.data.regs.X1.toBitVec = off (pointAddr m0) (24 * lf) := by
     have hl : st.data.regs.X22.toBitVec = BitVec.ofNat 64 lf := by
       apply BitVec.eq_of_toNat_eq
@@ -274,7 +274,7 @@ theorem rotate (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   have hpu' : PcOk (fenv m0 st.data []) (.call NativeRustcVmArm.Vm.BufEW32Extend.entryLabel)
       (Host.addrOf (k + b25Offset)) u := by simpa only [← b24_next, ← Nat.add_assoc] using hpu
   refine rotate_extend c hext du hpu' x0 x1 x2 hbuf hys hIn (by simp; omega) fun m dm hm0 hmBuf ↦ ?_
-  have hmBuf' : BufEWAt m.dmem (loc m0 1384) 32 rest.toList := by simpa using hmBuf
+  have hmBuf' : BufEWAt m.dmem (loc m0 1368) 32 rest.toList := by simpa using hmBuf
   refine c.fblock hp b25_in_code (by simp [b25]) run_b25 rfl rfl rfl dm.fr fun v hv hpv hfv hdv hkv ↦ ?_
   simp only [PcOk] at hpv
   rw [cbz_ok (b := true) (congrArg UInt64.toBitVec hm0)] at hpv
@@ -283,7 +283,7 @@ theorem rotate (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   refine c.fblock hp b26_in_code (by simp [b26]) run_b26 rfl rfl
     (hpv.trans (by rw [Nat.add_assoc, b25_next])) hfv fun t ht hpt hft hdt hkt ↦ ?_
   have dt := dv.regs hft hdt (fun r hr ↦ hkt r (kept_of (by decide) r hr))
-  have t0 : t.data.regs.X0.toBitVec = loc m0 1384 := reg_val ht (r := .X0) (v := .ptr 0 1384) rfl
+  have t0 : t.data.regs.X0.toBitVec = loc m0 1368 := reg_val ht (r := .X0) (v := .ptr 0 1368) rfl
   have t1 : t.data.regs.X1.toBitVec = pointAddr m0 := by
     rw [show t.data.regs.X1.toBitVec = _ from ht.regs .X1 (.bin .add .W64 (.reg .X29) (.lit 32)) rfl]
     sym_simp

@@ -123,7 +123,7 @@ theorem skel_whirLevelsOpen (logN laneFolds : ℕ) : ∀ (index : ℕ) (levels :
     dsimp only at hlen ⊢
     have hA : (s.alphas ++ alphas).length = s.alphas.length + level.fold := by
       rw [List.length_append, hlen]
-    refine (Skel.bind (skel_readCommitment _ _ _).1 fun _ _ ↦
+    refine (Skel.bind (skel_readCommitment _ _).1 fun _ _ ↦
       Skel.bind (skel_sampleChallenges _).1 fun oodPoint _ ↦
       Skel.bind skel_readScalar.1 fun oodValue _ cs ↦
       SkelAt.grindProofOfWork_bind (by decide)

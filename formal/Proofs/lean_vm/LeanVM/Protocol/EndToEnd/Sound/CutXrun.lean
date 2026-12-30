@@ -6,7 +6,6 @@ import LeanVM.Protocol.EndToEnd.Sound.Extractor
 public import LeanVM.Protocol.Compile.Rom.Replay
 public import LeanVM.Protocol.Verifier.Deferred
 import LeanVM.Protocol.EndToEnd.Sound.Runs
-import LeanVM.Facts.Layout
 
 /-!
 # The verifier cut at the final polynomial
@@ -92,7 +91,7 @@ def NoCommitQ {α : Type} : VerifierProgram α → Prop
   | .read k => ∀ x, NoCommitQ (k x)
   | .sample k => ∀ c, NoCommitQ (k c)
   | .grind _ k => NoCommitQ k
-  | .commit _ _ _ _ => False
+  | .commit _ _ _ => False
   | .query _ _ k => ∀ rows, NoCommitQ (k rows)
 
 theorem NoCommitQ.bind {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β}
@@ -103,7 +102,7 @@ theorem NoCommitQ.bind {α β : Type} {p : VerifierProgram α} {f : α → Verif
   | read k ih => exact fun x ↦ ih x (hp x)
   | sample k ih => exact fun c ↦ ih c (hp c)
   | grind b k ih => exact ih hp
-  | commit _ _ _ _ _ => exact hp.elim
+  | commit _ _ _ _ => exact hp.elim
   | query _ _ k ih => exact fun rows ↦ ih rows (hp rows)
 
 /-- **A history along a program without commitments commits nothing.** -/
@@ -124,7 +123,7 @@ theorem NoCommitQ.commits_nil {α : Type} :
     split at ha
     · exact NoCommitQ.commits_nil (p := k) (h := es) hp ha
     · simp at ha
-  | .commit _ _ _ _, _, _, hp, _ => hp.elim
+  | .commit _ _ _, _, _, hp, _ => hp.elim
   | .query _ _ k, e :: es, _, hp, ha => by
     cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at ha
     exact NoCommitQ.commits_nil (h := es) (hp _) ha
@@ -208,10 +207,10 @@ theorem returns_of_after {α : Type} {a : α} : ∀ {p : VerifierProgram α} {l 
     split at h
     · exact .grind _ (returns_of_after h)
     · simp at h
-  | .commit ht w r k, e :: es, h => by
+  | .commit ht w k, e :: es, h => by
     cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at h
     split at h
-    · exact .commit _ _ _ (returns_of_after h)
+    · exact .commit _ _ (returns_of_after h)
     · simp at h
   | .query i ps k, e :: es, h => by
     cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at h
@@ -313,66 +312,6 @@ theorem xcut_leanVmProgramG (bytecode : List K) (pd : Digest256) :
   (XCut.bind _ fun (a : Verifier.Layout × ℕ) _ ↦ (xcut_veBodyG _ pd a.1 a.2).mapRet
     (fun tr ↦ (a, tr))).mapRet (fun d ↦ (true, d))
 
-/-! ### The rows of the cut verifier's commitments -/
-
-/-- A level with a next one: its commitment carries whole leaves. -/
-theorem rows_midTailC {α : Type} {Q : α → Prop} (logN index : ℕ) (level next : Whir.Level)
-    {k : WhirState → VerifierProgram α} (hk : ∀ s', Rows Q (k s'))
-    (s : WhirState) (alphas : List E) :
-    Rows Q (midTailC logN index level next k s alphas) :=
-  Rows.bind (Rows.commitP le_rfl) fun _ _ ↦
-    Rows.bind (Moves.rows (Moves.sampleN _)) fun _ _ ↦
-      Rows.bind (Moves.rows Moves.readE) fun _ _ ↦
-        Rows.bind (Rows.grindP _) fun _ _ ↦
-          Rows.bind (Moves.rows (moves_sampleQueriesAux _ _ _)) fun _ _ ↦
-            Rows.bind (Moves.rows Moves.sampleE) fun _ _ ↦
-              Rows.bind (Moves.rows (Moves.queryP _ _)) fun _ _ ↦ hk _
-
-/-- The cut levels: every level's commitment carries whole leaves. -/
-theorem rows_whirLevelsCut (logN : ℕ) :
-    ∀ (index : ℕ) (levels : List Whir.Level) (s : WhirState),
-      Rows (fun _ ↦ True) (whirLevelsGF logN (finCut logN) index levels s)
-  | _, [], _ => trivial
-  | _, [_], _ =>
-    Rows.bind (Moves.rows (moves_sumcheck _ _ _)) fun _ _ ↦
-      Rows.bind (Moves.rows (Moves.readN _)) fun _ _ ↦ Rows.ret trivial
-  | index, level :: next :: rest, _ =>
-    Rows.bind (Moves.rows (moves_sumcheck _ _ _)) fun r _ ↦
-      rows_midTailC logN index level next (fun s' ↦
-        Rows.bind (rows_whirLevelsCut logN (index + 1) (next :: rest) s') fun _ _ ↦
-          Rows.ret trivial) _ r.1
-
-theorem rows_verifyStackedOpeningCut (stackLog logInvRate : ℕ) (claims : List StackClaim) :
-    Rows (fun _ ↦ True) (verifyStackedOpeningCut stackLog logInvRate claims) :=
-  Rows.bind (Moves.rows (Moves.require _)) fun _ _ ↦
-    Rows.bind (Moves.rows Moves.sampleE) fun _ _ ↦
-      Rows.bind (Moves.rows (Moves.liftOption _)) fun _ _ ↦ rows_whirLevelsCut _ _ _ _
-
--- `Rows` and `Moves` are kept folded: unfolding them on the program would run the phases.
-attribute [local irreducible] Rows Moves in
-theorem rows_veBodyCut (pd : Digest256) {layout : Verifier.Layout} (ρ : ℕ)
-    (hl : layout.stackLanes ≤ 2 ^ Whir.initialFold) :
-    Rows (fun _ ↦ True) (veBodyCut computedBytecodeValue pd layout ρ) := by
-  refine Rows.bind (rows_commitStack _ _ hl) fun _ _ ↦
-    Rows.bind (Moves.rows (moves_readOod (g := G64) _)) fun _ _ ↦
-      Rows.bind (Moves.rows (moves_frontProg moves_computedBytecodeValue layout pd)) fun r _ ↦ ?_
-  obtain ⟨cl, kp, ks⟩ := r
-  refine Rows.bind (Moves.rows (moves_ringSwitch kp ks)) fun y _ ↦ ?_
-  obtain ⟨t, w⟩ := y
-  exact rows_verifyStackedOpeningCut _ _ _
-
-attribute [local irreducible] Rows Moves in
-/-- **The rows of the cut verifier's commitments fit their leaves.** -/
-theorem rowsFit_leanVmProgramCut (bytecode : List K) (pd : Digest256) :
-    RowsFit (leanVmProgramCut bytecode pd) := by
-  have hbody : Rows (fun _ ↦ True)
-      (verifyExecutionClaimsCut computedBytecodeValue bytecode pd) := by
-    refine Rows.bind (Moves.rows (moves_readSizes_le bytecode)) fun a ha ↦ ?_
-    obtain ⟨-, -, logMemory, tableRows, hbuild⟩ := ha
-    exact Rows.bind (rows_veBodyCut pd a.2 (buildLayout_stackLanes_le hbuild)) fun _ _ ↦
-      Rows.ret trivial
-  exact (Rows.bind (Q' := fun _ ↦ True) hbody fun _ _ ↦ Rows.ret trivial).rowsFit
-
 /-! ### The replay of the cut -/
 
 /-- **Where the extracted run of `p.bind g` returns, so does `p.bind f`'s**, every `g a` being
@@ -416,8 +355,8 @@ theorem replayU_cut {F' : KeccakState → Option KeccakState} {bytecode : List K
       replayU F' (leanVmProgramCut bytecode pd) s = some (a, { s₁ with read := s.read }) ∧
       RootsInv H s₁.roots hist := by
   obtain ⟨s₁, h₁, hc, l, rfl, hl⟩ := xcut_leanVmProgramG bytecode pd s h a s' hist hx
-  have hR₁ := xrun_rootsInv H F _ _ _ (rowsFit_leanVmProgramCut bytecode pd) hR hc
-  refine ⟨s₁, h₁, hc, ?_, ?_, hR₁.fit⟩
+  have hR₁ := xrun_rootsInv H F _ _ _ hR hc
+  refine ⟨s₁, h₁, hc, ?_, ⟨?_⟩⟩
   · rw [replayU_congr _ _ hF]
     exact replayU_of_xrun H F _ _ _ hc
   · rw [commits_append, hl, List.append_nil]

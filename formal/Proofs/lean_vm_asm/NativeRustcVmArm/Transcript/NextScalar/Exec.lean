@@ -23,11 +23,11 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.TStateNextScalar
 @[expose] public section
 
 /-- At `b0`, `b1`: the `TState` (region 0, X1). -/
-def tsS : SState := init [(784, false)] .sp [(.X1, .ptr 0 0)]
+def tsS : SState := init [(728, false)] .sp [(.X1, .ptr 0 0)]
 
 /-- At `b2`: the `TState` (region 0, X1), the output (region 1, X0), the scalar's bytes (region 2,
 at the address the `TState` holds at `368`). -/
-def bodyS : SState := init [(784, false), (32, false), (24, false)] .sp
+def bodyS : SState := init [(728, false), (32, false), (24, false)] .sp
   [(.X1, .ptr 0 0), (.X0, .ptr 1 0)] (aliases := [(.load 0 368 8, (2, 0))])
 
 /-- At `b3`: the output (region 0, X0). -/

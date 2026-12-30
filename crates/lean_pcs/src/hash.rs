@@ -72,11 +72,10 @@ impl Tree for ShakeTree {
         root: Digest,
         height: usize,
         queries: &[u64],
-        row_words: usize,
         leaf_words: usize,
     ) -> Result<Vec<Vec<K>>, VerifierError> {
-        let opening = transcript
-            .open_merkle::<Digest, DIGEST_BYTES>(root, height, queries, row_words, leaf_words, hash_leaf, hash_pair)?;
+        let opening =
+            transcript.open_merkle::<Digest, DIGEST_BYTES>(root, height, queries, leaf_words, hash_leaf, hash_pair)?;
         if let Some(opened) = &mut self.0 {
             opened.push(opening.paths(queries));
         }

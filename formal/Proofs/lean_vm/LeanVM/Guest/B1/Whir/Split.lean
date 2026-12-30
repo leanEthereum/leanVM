@@ -22,8 +22,8 @@ last `require`, the terminal's check, which `check_opening_terminal` makes.
   `require`, returning what the terminal reads (the final level's query checks stay);
 * `WhirEnd.Accepts`: the terminal's check, `(inner + evaluateBasis point) · residual = claim`;
 * `verifyWhir_split`: `verifyWhir` is `whirOpen`, then `require Accepts`;
-* `stackShape μ r`, `stackRow μ r lanes`, `commitStack_eq`: the shape `commitStack` gives the
-  stack's root, and the root's entry in a run;
+* `stackShape μ r lanes`, `commitStack_eq`: the shape `commitStack` gives the stack's root, as a
+  run keeps it;
 * `openArms`, `openNames`, `minOpenLog`, `openName`: `open_stacked`'s specializations, one per
   stack log from `minOpenLog`, as `verify_sub` dispatches them;
 * `rateSel`: the rate's selector, `open_stacked`'s argument;
@@ -61,8 +61,6 @@ def whirLevelsOpen (logN laneFolds : ℕ) : ℕ → List Whir.Level → WhirStat
     let s := { s with claim := claim, alphas := s.alphas ++ alphas }
     let mu := logN - s.alphas.length
     let depth := mu + level.logInvRate
-    let lanesOf : List K → List E := fun row ↦
-      if index = 0 then row.reverse.map ofK else extRow row
     match rest with
     | [] => do
       let folded ← VerifierProgram.readScalars (2 ^ mu)
@@ -70,14 +68,14 @@ def whirLevelsOpen (logN laneFolds : ℕ) : ℕ → List Whir.Level → WhirStat
       let queries ← sampleQueries depth level.queries
       let words ← VerifierProgram.queryOpenings index queries
       VerifierProgram.require ((List.zip queries words).all fun (query, row) ↦
-        foldRow (lanesOf row) alphas = novelEval folded (subspaceAt mu (K.ofBits query)))
+        foldRow (lanesOf index level.fold row) alphas = novelEval folded (subspaceAt mu (K.ofBits query)))
       let (tail, claim) ← sumcheck s.claim 3 (List.replicate mu none)
       let point := s.alphas ++ tail
       let inner := s.glued.foldl
         (fun weight glued ↦ weight + glued.scalar * glued.weightAt (point.drop glued.foldStart)) 0
       return ⟨point.drop laneFolds ++ point.take laneFolds, inner, multilinearEval folded tail, claim⟩
     | next :: _ => do
-      VerifierProgram.readCommitment (levelHeight mu next) (3 * 2 ^ next.fold) (3 * 2 ^ next.fold)
+      VerifierProgram.readCommitment (levelHeight mu next) (3 * 2 ^ next.fold)
       let oodPoint ← VerifierProgram.sampleChallenges mu
       let oodValue ← VerifierProgram.readScalar
       VerifierProgram.grindProofOfWork Whir.queryGrindingBits
@@ -86,7 +84,7 @@ def whirLevelsOpen (logN laneFolds : ℕ) : ℕ → List Whir.Level → WhirStat
       let queryWeights := powers lam queries.length
       let words ← VerifierProgram.queryOpenings index queries
       let batched := sumE (List.zipWith (fun row queryWeight ↦
-        queryWeight * foldRow (lanesOf row) alphas) words queryWeights)
+        queryWeight * foldRow (lanesOf index level.fold row) alphas) words queryWeights)
       let s := glueLevel s lam mu oodPoint oodValue queries queryWeights batched
       whirLevelsOpen logN laneFolds (index + 1) rest s
 
@@ -138,23 +136,27 @@ theorem verifyWhir_split (logN logInvRate : ℕ) (target : E) (eb : List E → E
   simp only [verifyWhir, whirOpen, VerifierProgram.bind_eq, VerifierProgram.bind_assoc,
     whirLevels_split]
 
-/-- The shape `commitStack` gives the stack's root: `(height, width)`. -/
-def stackShape (logN logInvRate : ℕ) : ℕ × ℕ :=
+/-- The shape `commitStack` gives the stack's root, `(height, width)`, a word a leaf for each of the
+`lanes` lanes the commitment holds: the root's entry in a run. -/
+def stackShape (logN logInvRate lanes : ℕ) : ℕ × ℕ :=
   match Whir.ladder logN logInvRate with
-  | some (level :: _) => (levelHeight logN level, 2 ^ level.fold)
+  | some (level :: _) => (levelHeight logN level, lanes)
   | _ => (0, 0)
 
-/-- The stack's root as a run keeps it: its shape, and the `lanes` words a leaf the proof
-carries. -/
-def stackRow (logN logInvRate lanes : ℕ) : ℕ × ℕ × ℕ :=
-  ((stackShape logN logInvRate).1, (stackShape logN logInvRate).2, lanes)
+/-- The stack's shape at any lane count, from its shape at one lane. -/
+theorem stackShape_of_one {logN logInvRate height : ℕ}
+    (e : stackShape logN logInvRate 1 = (height, 1)) (lanes : ℕ) :
+    stackShape logN logInvRate lanes = (height, lanes) := by
+  revert e
+  unfold stackShape
+  split <;> simp_all
 
 /-- **`commitStack` commits the stack's shape**, when the configuration has a level. -/
 theorem commitStack_eq {logN logInvRate : ℕ} (lanes : ℕ) {level : Whir.Level}
     {rest : List Whir.Level} (h : Whir.ladder logN logInvRate = some (level :: rest)) :
     commitStack logN logInvRate lanes =
-      VerifierProgram.readCommitment (stackShape logN logInvRate).1 (stackShape logN logInvRate).2
-        lanes := by
+      VerifierProgram.readCommitment (stackShape logN logInvRate lanes).1
+        (stackShape logN logInvRate lanes).2 := by
   simp only [commitStack, stackShape, h, VerifierProgram.bind_eq]
   rfl
 

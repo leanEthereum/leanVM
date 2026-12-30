@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Opening.Level0Placed
 
-  `level0_row` and `level0_rows` placed with their pops (`RelAtInP`): each row pops its cells past
-  those of its zero lanes.
+  `level0_row` and `level0_rows` placed with their pops (`RelAtInP`): each row pops its leaf's
+  cells.
 -/
 
 module
@@ -23,9 +23,9 @@ import LeanVM.Core.Value.Conjugate
   and its checks in `K` once its other atoms do;
 * `l0Prep_late`, `l0Fold_late`: the checks in `K` hold where the hinted cells are an honest row's and the
   hinted limbs their word's;
-* `l0Row_relAtInP`, `l0Rows_relAtInP`: a specialization on an honest row (`64` words, `z` leading
-  zeros), the weights at `eqw` and its fold at the query's cell `qFold`, returns the row's leaf
-  digest, popping its cells past those of the zeros (`l0RowPop`).
+* `l0Row_relAtInP`, `l0Rows_relAtInP`: a specialization on an honest leaf (`l0Lanes z` words), the weights
+  at `eqw` and its fold at the query's cell `qFold`, returns the leaf's digest, popping its cells
+  (`l0RowPop`).
 -/
 
 namespace LeanVM.Guest.B1
@@ -116,9 +116,8 @@ theorem relAtInP_of_run {P : Program} (hP : P.Wf) {f : FnId} {fn : Fn} (hf : P.f
 
 /-! ## The rows' pops -/
 
-/-- **A row's entry**: its cells past those of its `z` zeros alone, one `merkle_leaf_rows` entry. -/
-def l0RowPop (z : ℕ) (row : List K) : Pop :=
-  ("merkle_leaf_rows", (List.range (l0N z)).map fun j ↦ rowCell row (z / 2 + j))
+/-- **A leaf's entry**: its `l0N z` cells, one `merkle_leaf_rows` entry. -/
+def l0RowPop (z : ℕ) (row : List K) : Pop := ("merkle_leaf_rows", (List.range (l0N z)).map (rowCell row))
 
 theorem conjT_noWit (v k : ℕ) (c : E) : noWit (conjT v k c) = true := rfl
 
@@ -138,18 +137,34 @@ theorem l0FoldT_noWit (z w b D : ℕ) : noWit (l0FoldT z w b D) = true := by
 
 theorem l0PrepT_fallPops (z b : ℕ) : FallPops rd σ (l0PrepT z b) [rowPop σ b (l0N z)] := by
   unfold l0PrepT
-  refine Sig.FallPops.congr_pops (((FallPops.atom _).append (fallPops_noWit σ ?_)).append
-    (fallPops_noWit σ ?_)) ?_
-  · exact noWit_iff.mpr fun s hs ↦ by obtain ⟨c, -, rfl⟩ := List.mem_map.mp hs; rfl
-  · split <;> rfl
+  refine Sig.FallPops.congr_pops ((FallPops.atom _).append (fallPops_noWit σ ?_)) ?_
+  · split
+    · rw [noWit_append]
+      split <;> rfl
+    · rfl
   · simp [Atom.pops, Hint.pops, Dest.words, rowPop]
+
+theorem l0XorT_noWit (z b pr kL k : ℕ) : noWit (l0XorT z b pr kL k) = true := by
+  unfold l0XorT
+  rw [noWit_append, noWit_append, noWit_map fun _ ↦ rfl]
+  refine Bool.and_eq_true_iff.mpr ⟨Bool.and_eq_true_iff.mpr ⟨rfl, ?_⟩, by split <;> rfl⟩
+  split
+  · exact noWit_map fun j ↦ by cases l0Has z (17 * k / 2 + 4 + j) <;> rfl
+  · rfl
+
+theorem l0LeafT_noWit (z b pr kL : ℕ) : noWit (l0LeafT z b pr kL) = true :=
+  noWit_flatten_map fun k _ ↦ by
+    unfold l0BlockT
+    split
+    · rfl
+    · rw [noWit_append, l0XorT_noWit]; rfl
 
 theorem l0RowA_fallPops (z : ℕ) : FallPops rd σ (l0RowA z) [rowPop σ l0B (l0N z)] := by
   unfold l0RowA
   dsimp only
   exact Sig.FallPops.congr_pops ((((((fallPops_noWit σ (l0LoadT_noWit _ _ _)).append
     (l0PrepT_fallPops z l0B)).append (fallPops_noWit σ (ss := oqPadT _) rfl)).append
-    (fallPops_noWit σ (oqLeafT_noWit _ _ _ _))).append (fallPops_noWit σ (l0FoldT_noWit _ _ _ _))).append
+    (fallPops_noWit σ (l0LeafT_noWit _ _ _ _))).append (fallPops_noWit σ (l0FoldT_noWit _ _ _ _))).append
     (fallPops_noWit σ (ss := [_]) rfl)) (by simp)
 
 theorem l0RowsA_fallPops (z : ℕ) :
@@ -158,8 +173,8 @@ theorem l0RowsA_fallPops (z : ℕ) :
   dsimp only
   exact Sig.FallPops.congr_pops ((((((((((fallPops_noWit σ (l0LoadT_noWit _ _ _)).append
     (l0PrepT_fallPops z l0B0)).append (fallPops_noWit σ (ss := oqPadT _) rfl)).append
-    (fallPops_noWit σ (oqLeafT_noWit _ _ _ _))).append (l0PrepT_fallPops z (l0B1 z))).append
-    (fallPops_noWit σ (oqLeafT_noWit _ _ _ _))).append (fallPops_noWit σ (l0FoldT_noWit _ _ _ _))).append
+    (fallPops_noWit σ (l0LeafT_noWit _ _ _ _))).append (l0PrepT_fallPops z (l0B1 z))).append
+    (fallPops_noWit σ (l0LeafT_noWit _ _ _ _))).append (fallPops_noWit σ (l0FoldT_noWit _ _ _ _))).append
     (fallPops_noWit σ (ss := [_]) rfl)).append (fallPops_noWit σ (l0FoldT_noWit _ _ _ _))).append
     (fallPops_noWit σ (ss := [_]) rfl)) (by simp)
 
@@ -171,16 +186,20 @@ theorem mem_l0PrepT_row (z b : ℕ) : Stmt.atom (.hint (.witness "merkle_leaf_ro
 
 /-! ## The late atoms but the stores -/
 
-theorem oqXorT_noLate (s : Oq) (pk : ℕ → ℕ) (pr kL k c : ℕ) :
-    noLate (oqXorT s pk pr kL k c) = true := by
-  unfold oqXorT; dsimp only; split_ifs <;> rfl
+theorem l0XorT_noLate (z b pr kL k : ℕ) : noLate (l0XorT z b pr kL k) = true := by
+  unfold l0XorT
+  rw [noLate_append, noLate_append, noLate_map fun _ ↦ rfl]
+  refine Bool.and_eq_true_iff.mpr ⟨Bool.and_eq_true_iff.mpr ⟨rfl, ?_⟩, by split <;> rfl⟩
+  split
+  · exact noLate_map fun j ↦ by cases l0Has z (17 * k / 2 + 4 + j) <;> rfl
+  · rfl
 
-theorem oqLeafT_noLate (s : Oq) (pk : ℕ → ℕ) (pr kL : ℕ) : noLate (oqLeafT s pk pr kL) = true :=
+theorem l0LeafT_noLate (z b pr kL : ℕ) : noLate (l0LeafT z b pr kL) = true :=
   noLate_flatten_map fun k _ ↦ by
-    unfold oqBlockT
-    split_ifs
+    unfold l0BlockT
+    split
     · rfl
-    · rw [noLate_append, noLate_flatten_map fun c _ ↦ oqXorT_noLate s pk pr kL k c]; rfl
+    · rw [noLate_append, l0XorT_noLate]; rfl
 
 theorem l0DotT_noLate (z w b D : ℕ) : noLate (l0DotT z w b D) = true :=
   noLate_flatten_map fun g _ ↦ by
@@ -250,17 +269,17 @@ theorem l0Fold_late {sts : List (ℕ × ℕ)} {z w b D : ℕ}
 
 /-! ## An honest row in the frame -/
 
-/-- The words a row's hint gives the cells from `b`: the row's cells past those of its `z` zeros. -/
-def l0Hint (z b : ℕ) (row : List K) : Val := fun v ↦ rowCell row (z / 2 + (v.idx - b))
+/-- The words a leaf's hint gives the cells from `b`: the leaf's cells. -/
+def l0Hint (b : ℕ) (row : List K) : Val := fun v ↦ rowCell row (v.idx - b)
 
 theorem rowCell_limb2 (row : List K) (c : ℕ) : (rowCell row c).limb 2 = 0 := rfl
 
-/-- **The row's checks in `K` hold** where its hinted cells are an honest row's: an odd `z`'s last zero is the
-first one's low limb. -/
-theorem l0Prep_late {sts : List (ℕ × ℕ)} {z b : ℕ} {row : List K} (hz : z < 32)
-    (hlen : row.length = 64) (hzero : row.take z = List.replicate z 0)
+/-- **The leaf's checks in `K` hold** where its hinted cells are an honest leaf's: an odd count's last cell
+is one word. -/
+theorem l0Prep_late {sts : List (ℕ × ℕ)} {z b : ℕ} {row : List K}
+    (hlen : row.length = l0Lanes z)
     (hA : ∀ a, Stmt.atom a ∈ l0PrepT z b → isLate sts a = false → a.Holds rd σ)
-    (hσ : ∀ j < l0N z, σ (.n (b + j)) = rowCell row (z / 2 + j)) :
+    (hσ : ∀ j < l0N z, σ (.n (b + j)) = rowCell row j) :
     ∀ a, Stmt.atom a ∈ l0PrepT z b → a.Holds rd σ := by
   intro a ha
   by_cases hs : isLate sts a = false
@@ -268,66 +287,44 @@ theorem l0Prep_late {sts : List (ℕ × ℕ)} {z b : ℕ} {row : List K} (hz : z
   have ha' := ha
   unfold l0PrepT oqRowT at ha
   simp only [List.mem_append] at ha
-  rcases ha with (h | h) | h
+  rcases ha with h | h
   · exact absurd (not_late_of_noLate (ss := [_]) rfl _ h) hs
-  · obtain ⟨c, -, e⟩ := List.mem_map.mp h
-    obtain rfl := Stmt.atom.inj e
-    exact absurd rfl hs
-  · by_cases hodd : z % 2 = 1
-    · rw [ite_eq_left hodd] at h
-      have c0 := hA (.const (.n (b + 32)) (word 1 0 1)) (mem_l0PrepT_half hodd (by simp [l0HalfT])) rfl
-      have m1 := hA (.mul (.n (b + 33)) (.n b) (.n (b + 32))) (mem_l0PrepT_half hodd (by simp [l0HalfT])) rfl
-      simp only [Atom.Holds] at c0 m1
-      have h0 := hσ 0 (by unfold l0N; omega)
-      have hg : row.getD (2 * (z / 2)) 0 = 0 := by
-        have e : (row.take z)[2 * (z / 2)]'(by rw [hzero]; simp; omega) = 0 := by simp [hzero]
-        rw [List.getElem_take] at e
-        rw [List.getD_eq_getElem _ _ (by omega), e]
-      have hk : IsInK (σ (.n (b + 33))) := by
-        rw [m1, c0, word_y_inv, show σ (.n b) = rowCell row (z / 2) from h0, rowCell, ofLimbs_mul_y_inv,
-          isInK_ofLimbs_iff, hg]
-        exact ⟨rfl, rfl⟩
-      simp only [l0HalfT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at h
-      rcases h with rfl | rfl | rfl
-      · exact c0
-      · exact m1
-      · exact ⟨hk, hk⟩
-    · rw [ite_eq_right hodd] at h
-      exact absurd h (by simp)
+  · split at h
+    · rename_i hodd
+      simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at h
+      rcases h with (rfl | rfl | rfl) | h
+      · -- the last cell, its word `n - 1` and the zero past the leaf
+        have hN : l0N z = (l0Lanes z + 1) / 2 := rfl
+        have hN1 : 1 ≤ l0N z := by omega
+        have hnone : row.getD (2 * (l0N z - 1) + 1) 0 = 0 := List.getD_eq_default _ _ (by omega)
+        have hk : IsInK (σ (.n (b + l0N z - 1))) := by
+          rw [show b + l0N z - 1 = b + (l0N z - 1) by omega, hσ _ (by omega), rowCell, isInK_ofLimbs_iff, hnone]
+          exact ⟨rfl, rfl⟩
+        exact ⟨hk, hk⟩
+      · exact absurd rfl hs
+      · exact absurd rfl hs
+      · split at h
+        · simp only [List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at h
+          rcases h with rfl | rfl <;> exact absurd rfl hs
+        · simp at h
+    · simp at h
 
-/-- **The row a frame holds** is the row its hint gave. -/
-theorem l0Row_of_hint {z b : ℕ} {row : List K} (hz : z < 32) (hlen : row.length = 64)
-    (hzero : row.take z = List.replicate z 0) (hP : ∀ a, Stmt.atom a ∈ l0PrepT z b → a.Holds rd σ)
-    (hσ : ∀ j < l0N z, σ (.n (b + j)) = rowCell row (z / 2 + j)) : l0Row z b σ = row := by
-  have hc : ∀ c < 32, σ (.n (l0Cell z b c)) = rowCell row c := fun c hc ↦ by
-    unfold l0Cell
-    split
-    · rename_i h
-      have h0 := hP _ (mem_l0PrepT_zero (b := b) h)
-      simp only [Atom.Holds] at h0
-      have hg : ∀ i < z, row.getD i 0 = 0 := fun i hi ↦ by
-        have e : (row.take z)[i]'(by rw [hzero]; simpa using hi) = 0 := by simp [hzero]
-        rw [List.getElem_take] at e
-        rw [List.getD_eq_getElem _ _ (by omega), e]
-      rw [h0, word_zero, rowCell, hg _ (by omega), hg _ (by omega), zero_eq_ofLimbs]
-    · rename_i h
-      rw [hσ _ (by unfold l0N; omega), show z / 2 + (c - z / 2) = c by omega]
-  refine List.ext_getElem (by rw [length_l0Row, hlen]) fun j h1 h2 ↦ ?_
-  have hj : j < 64 := by rwa [length_l0Row] at h1
-  have hg := getD_l0Row z b σ hj
-  rw [List.getD_eq_getElem _ _ h1, hc _ (by omega)] at hg
-  rw [hg, ← List.getD_eq_getElem row 0 h2]
+/-- **The leaf a frame holds** is the leaf its hint gave. -/
+theorem l0Row_of_hint {z b : ℕ} {row : List K} (hlen : row.length = l0Lanes z)
+    (hσ : ∀ j < l0N z, σ (.n (b + j)) = rowCell row j) : l0Row z b σ = row := by
+  have hl := length_l0Row z b σ
+  refine List.ext_getElem (hl.trans hlen.symm) fun j h1 h2 ↦ ?_
+  have hj : j < l0Lanes z := by rwa [hl] at h1
+  have hg := getD_l0Row z b σ j
+  rw [List.getD_eq_getElem _ _ h1, ite_eq_left hj, hσ _ (by unfold l0N; omega)] at hg
+  rw [hg, ← List.getD_eq_getElem row 0 h2, rowCell]
   split
-  · rename_i h
-    show row.getD (2 * (j / 2)) 0 = _
-    rw [show 2 * (j / 2) = j by omega]
-  · rename_i h
-    show row.getD (2 * (j / 2) + 1) 0 = _
-    rw [show 2 * (j / 2) + 1 = j by omega]
+  · rw [ofLimbs_limb0, show 2 * (j / 2) = j by omega]
+  · rw [ofLimbs_limb1, show 2 * (j / 2) + 1 = j by omega]
 
 /-- **The entry a frame's row pops** is the row's. -/
 theorem rowPop_of_hint {z b : ℕ} {row : List K}
-    (hσ : ∀ j < l0N z, σ (.n (b + j)) = rowCell row (z / 2 + j)) :
+    (hσ : ∀ j < l0N z, σ (.n (b + j)) = rowCell row j) :
     rowPop σ b (l0N z) = l0RowPop z row := by
   unfold rowPop l0RowPop
   congr 1
@@ -339,9 +336,9 @@ theorem L0RowOk.honest {z : ℕ} {eqw d0 d1 v : E} {row rw : List K} {alphas : L
     (h : L0RowOk rd z eqw row d0 d1 v) (hrow : row = rw) (hE : FoldTabAt rd 1 eqw alphas)
     (hal : alphas.length = 6) :
     d0 = (digestHalves (merkleLeafDigest rw)).1 ∧ d1 = (digestHalves (merkleLeafDigest rw)).2 ∧
-      v = foldRow (lanesOf 1 rw) alphas := by
+      v = foldRow (lanesOf 0 6 rw) alphas := by
   obtain rfl := hrow
-  obtain ⟨-, -, hdig, hv⟩ := h
+  obtain ⟨-, hdig, hv⟩ := h
   exact ⟨congrArg Prod.fst hdig, congrArg Prod.snd hdig, hv alphas hal hE⟩
 
 /-- The weights' pointer of a row: in `K`, its words readable in the region. -/
@@ -358,29 +355,29 @@ theorem l0_ptr {R : ℕ → Prop} {eqw : E} {alphas : List E} (hE : FoldTabAt rd
 
 /-- **What a row's pieces give at an honest row**, from the atoms that are not late: every atom of its
 preparation and of its fold holds, and its leaf digest and its fold are the row's. -/
-theorem l0Row_honest {sts : List (ℕ × ℕ)} (hsts : ∀ s ∈ sts, s.1 ≠ 0) {z w b pr kL D : ℕ} (hz : z < 32)
-    {eqw : E} (h0 : σ (.n 0) = eqw) {rw : List K} (hlen : rw.length = 64)
-    (hzero : rw.take z = List.replicate z 0) {alphas : List E} (hE : FoldTabAt rd 1 eqw alphas)
+theorem l0Row_honest {sts : List (ℕ × ℕ)} (hsts : ∀ s ∈ sts, s.1 ≠ 0) {z w b pr kL D : ℕ} (hz : z < zeroLanesCap)
+    {eqw : E} (h0 : σ (.n 0) = eqw) {rw : List K} (hlen : rw.length = l0Lanes z)
+    {alphas : List E} (hE : FoldTabAt rd 1 eqw alphas)
     (hal : alphas.length = 6)
     (hW : ∀ a, Stmt.atom a ∈ l0LoadT (.n 0) w eqw0 → isLate sts a = false → a.Holds rd σ)
     (hP : ∀ a, Stmt.atom a ∈ l0PrepT z b → isLate sts a = false → a.Holds rd σ)
     (hO : ∀ a, Stmt.atom a ∈ oqPadT pr → isLate sts a = false → a.Holds rd σ)
-    (hL : ∀ a, Stmt.atom a ∈ oqLeafT l0Oq (l0Cell z b) pr kL → isLate sts a = false → a.Holds rd σ)
+    (hL : ∀ a, Stmt.atom a ∈ l0LeafT z b pr kL → isLate sts a = false → a.Holds rd σ)
     (hD : ∀ a, Stmt.atom a ∈ l0FoldT z w b D → isLate sts a = false → a.Holds rd σ)
     (hl : LimbsAt σ (l0FoldT z w b D))
-    (hσ : ∀ j < l0N z, σ (.n (b + j)) = rowCell rw (z / 2 + j)) :
+    (hσ : ∀ j < l0N z, σ (.n (b + j)) = rowCell rw j) :
     (∀ a, Stmt.atom a ∈ l0PrepT z b → a.Holds rd σ) ∧ (∀ a, Stmt.atom a ∈ l0FoldT z w b D → a.Holds rd σ) ∧
-      σ (.n (l0Dig kL)) = (digestHalves (merkleLeafDigest rw)).1 ∧
-      σ (.n (l0Dig kL + 1)) = (digestHalves (merkleLeafDigest rw)).2 ∧
-      σ (.n (l0Val z D)) = foldRow (lanesOf 1 rw) alphas := by
-  have hP' := l0Prep_late hz hlen hzero hP hσ
+      σ (.n (l0Dig z kL)) = (digestHalves (merkleLeafDigest rw)).1 ∧
+      σ (.n (l0Dig z kL + 1)) = (digestHalves (merkleLeafDigest rw)).2 ∧
+      σ (.n (l0Val z D)) = foldRow (lanesOf 0 6 rw) alphas := by
+  have hP' := l0Prep_late hlen hP hσ
   have hD' := l0Fold_late hD hl
   have hpad := oqPad_values (rd := rd) (σ := σ) (pr := pr) fun a ha ↦
     hO a ha (not_late_of_noLate (ss := oqPadT _) rfl _ ha)
   have hok := l0RowOk_of (rd := rd) (σ := σ) hz (eqw := .n 0) (fun a ha ↦ hW a ha (l0LoadT_notLate hsts ha)) hP'
-    (fun a ha ↦ hL a ha (not_late_of_noLate (oqLeafT_noLate _ _ _ _) _ ha)) hpad.1 hpad.2 hD'
+    (fun a ha ↦ hL a ha (not_late_of_noLate (l0LeafT_noLate _ _ _ _) _ ha)) hpad.1 hpad.2 hD'
   rw [h0] at hok
-  exact ⟨hP', hD', hok.honest (l0Row_of_hint hz hlen hzero hP' hσ) hE hal⟩
+  exact ⟨hP', hD', hok.honest (l0Row_of_hint hlen hσ) hE hal⟩
 
 /-! ## The rows' functions -/
 
@@ -403,38 +400,37 @@ theorem l0RowsT_eq (z : ℕ) : ∃ tl vs0, l0RowsT z = (l0RowsA z ++ tl) ++ [.re
 /-- **`level0_row`'s specialization at `z`, placed, popping its row**: on an honest row, the
 weights of the level's challenges at `eqw` and the row's fold at its query's cell `qFold`, the cells
 in the region, it returns the row's leaf digest. -/
-theorem l0Row_relAtInP (hP : coreProgram.Wf) (hrun : L0RunOk) (hz : z < l0Zeros)
-    (hfn : L0FnsP coreProgram row rows z) {query : E} {rw : List K} (hlen : rw.length = 64)
-    (hzero : rw.take z = List.replicate z 0) (hE : FoldTabAt rd 1 eqw alphas) (hal : alphas.length = 6)
+theorem l0Row_relAtInP (hP : coreProgram.Wf) (hrun : L0RunOk) (hz : z < zeroLanesCap)
+    (hfn : L0FnsP coreProgram row rows z) {query : E} {rw : List K} (hlen : rw.length = l0Lanes z)
+    (hE : FoldTabAt rd 1 eqw alphas) (hal : alphas.length = 6)
     (hreg : ∀ off < 24, ∃ i, eqw.limb 0 * addressOfIndex off = addressOfIndex i ∧ R i)
-    (hv : LoadHolds rd query qFold (foldRow (lanesOf 1 rw) alphas))
+    (hv : LoadHolds rd query qFold (foldRow (lanesOf 0 6 rw) alphas))
     (hqreg : ∃ i, query.limb 0 * addressOfIndex qFold = addressOfIndex i ∧ R i) (fp : ℕ) :
     RelAtInP coreProgram fs cert rd R (fun _ ↦ False) fp (fs (row.getD z 1)) (row.getD z 1)
       [eqw, query] [(digestHalves (merkleLeafDigest rw)).1, (digestHalves (merkleLeafDigest rw)).2]
       [l0RowPop z rw] := by
   obtain ⟨fr, -, hfr, hpr, hbr, -⟩ := hfn
-  have hz32 : z < 32 := hz
   have hmem : ∀ {s}, s ∈ l0RowA z → s ∈ l0RowT z := fun h ↦ List.mem_append_left _ h
   -- the frame's row is the honest one, at a valuation whose hints are the row's
   have hcells : ∀ τ : Val, (∀ s cells, Stmt.atom (.hint (.witness s (.stack cells))) ∈ l0RowT z →
-      ∀ v ∈ cells, τ v = l0Hint z l0B rw v) → ∀ j < l0N z, τ (.n (l0B + j)) = rowCell rw (z / 2 + j) :=
+      ∀ v ∈ cells, τ v = l0Hint l0B rw v) → ∀ j < l0N z, τ (.n (l0B + j)) = rowCell rw j :=
     fun τ hH j hj ↦ by
       rw [hH _ _ (hmem (mem_l0RowA_prep (mem_l0PrepT_row z l0B))) (.n (l0B + j))
         (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩)]
-      show rowCell rw (z / 2 + (l0B + j - l0B)) = _
+      show rowCell rw (l0B + j - l0B) = _
       rw [Nat.add_sub_cancel_left]
   -- what the atoms that are not late give
   have hval : ∀ τ : Val, τ (.n 0) = eqw →
       (∀ a, Stmt.atom a ∈ l0RowT z → isLate l0RowSts a = false → a.Holds rd τ) → LimbsAt τ (l0RowT z) →
-      (∀ j < l0N z, τ (.n (l0B + j)) = rowCell rw (z / 2 + j)) → _ := fun τ h0 hns hl hc ↦
-    l0Row_honest (rd := rd) (σ := τ) (sts := l0RowSts) (by decide) (D := l0F1 z) hz32 h0 hlen hzero hE hal
+      (∀ j < l0N z, τ (.n (l0B + j)) = rowCell rw j) → _ := fun τ h0 hns hl hc ↦
+    l0Row_honest (rd := rd) (σ := τ) (sts := l0RowSts) (by decide) (D := l0F1 z) hz h0 hlen hE hal
       (fun a ha ↦ hns a (hmem (mem_l0RowA_load ha))) (fun a ha ↦ hns a (hmem (mem_l0RowA_prep ha)))
       (fun a ha ↦ hns a (hmem (mem_l0RowA_pad ha))) (fun a ha ↦ hns a (hmem (mem_l0RowA_leaf ha)))
       (fun a ha ↦ hns a (hmem (mem_l0RowA_fold ha))) (fun w cells h ↦ hl w cells (hmem (mem_l0RowA_fold h))) hc
   obtain ⟨τ, es, vs, hp, hw, hA, hH, hrel⟩ := relAtInP_of_run (fs := fs) (cert := cert) (rd := rd)
     hP hfr (spec := l0RowSpec) (sts := l0RowSts) (k := 2) (by rw [hpr]; rfl)
     (by rw [hbr]; exact (hrun z hz).1) (by decide) (by decide) (R := R) (args := [eqw, query])
-    rfl (h := l0Hint z l0B rw) (fun _ ↦ rowCell_limb2 _ _)
+    rfl (h := l0Hint l0B rw) (fun _ ↦ rowCell_limb2 _ _)
     (fun q hq ↦ by
       obtain rfl : q = (0, 0, 24) := by simpa [l0RowSpec] using hq
       exact l0_ptr hE hal hreg)
@@ -452,7 +448,7 @@ theorem l0Row_relAtInP (hP : coreProgram.Wf) (hrun : L0RunOk) (hz : z < l0Zeros)
         · rw [l0LoadT_notLate (by decide) h] at hs; cases hs
         · exact hPr a h
         · rw [not_late_of_noLate (ss := oqPadT _) rfl _ h] at hs; cases hs
-        · rw [not_late_of_noLate (oqLeafT_noLate _ _ _ _) _ h] at hs; cases hs
+        · rw [not_late_of_noLate (l0LeafT_noLate _ _ _ _) _ h] at hs; cases hs
         · exact hFo a h
         · show LoadHolds rd (τ (.n 1)) qFold (τ (.n (l0Val z (l0F1 z))))
           rw [hp.2, hfold]
@@ -464,10 +460,10 @@ theorem l0Row_relAtInP (hP : coreProgram.Wf) (hrun : L0RunOk) (hz : z < l0Zeros)
   simp only [l0RowParams, List.map_cons, List.map_nil, List.cons.injEq, and_true] at hp
   rw [hbr] at hw hA hH
   have hc := hcells τ hH
-  have hok := (l0RowA_sound hz32 fun a ha ↦ hA a (hmem ha)).2
+  have hok := (l0RowA_sound hz fun a ha ↦ hA a (hmem ha)).2
   rw [hp.1] at hok
   obtain ⟨hd0, hd1, -⟩ := hok.honest
-    (l0Row_of_hint hz32 hlen hzero (fun a ha ↦ hA a (hmem (mem_l0RowA_prep ha))) hc) hE hal
+    (l0Row_of_hint hlen hc) hE hal
   -- the pops and the returned values
   obtain ⟨tl, vs0, hbody, hnw, hat⟩ := l0RowT_eq z
   obtain ⟨es', hw', -, hps⟩ := retPops_of_fallPops (rd := rd) (σ := τ) (vs := vs0)
@@ -486,18 +482,18 @@ theorem l0Row_relAtInP (hP : coreProgram.Wf) (hrun : L0RunOk) (hz : z < l0Zeros)
 
 /-- The words `level0_rows`' hints give: the first row's below `l0B1 z`, the second's from it. -/
 def l0Hint2 (z : ℕ) (r0 r1 : List K) : Val :=
-  fun v ↦ if v.idx < l0B1 z then l0Hint z l0B0 r0 v else l0Hint z (l0B1 z) r1 v
+  fun v ↦ if v.idx < l0B1 z then l0Hint l0B0 r0 v else l0Hint (l0B1 z) r1 v
 
 /-- **`level0_rows`' specialization at `z`, placed, popping its two rows**: on honest rows, the
 weights at `eqw` and each row's fold at its query's cell `qFold`, the cells in the region, it returns
 the rows' leaf digests. -/
-theorem l0Rows_relAtInP (hP : coreProgram.Wf) (hrun : L0RunOk) (hz : z < l0Zeros)
+theorem l0Rows_relAtInP (hP : coreProgram.Wf) (hrun : L0RunOk) (hz : z < zeroLanesCap)
     (hfn : L0FnsP coreProgram row rows z) {qa qb : E} {r0 r1 : List K}
-    (hl0 : r0.length = 64) (hz0 : r0.take z = List.replicate z 0) (hl1 : r1.length = 64)
-    (hz1 : r1.take z = List.replicate z 0) (hE : FoldTabAt rd 1 eqw alphas) (hal : alphas.length = 6)
+    (hl0 : r0.length = l0Lanes z) (hl1 : r1.length = l0Lanes z) (hE : FoldTabAt rd 1 eqw alphas)
+    (hal : alphas.length = 6)
     (hreg : ∀ off < 24, ∃ i, eqw.limb 0 * addressOfIndex off = addressOfIndex i ∧ R i)
-    (hv0 : LoadHolds rd qa qFold (foldRow (lanesOf 1 r0) alphas))
-    (hv1 : LoadHolds rd qb qFold (foldRow (lanesOf 1 r1) alphas))
+    (hv0 : LoadHolds rd qa qFold (foldRow (lanesOf 0 6 r0) alphas))
+    (hv1 : LoadHolds rd qb qFold (foldRow (lanesOf 0 6 r1) alphas))
     (hqa : ∃ i, qa.limb 0 * addressOfIndex qFold = addressOfIndex i ∧ R i)
     (hqb : ∃ i, qb.limb 0 * addressOfIndex qFold = addressOfIndex i ∧ R i) (fp : ℕ) :
     RelAtInP coreProgram fs cert rd R (fun _ ↦ False) fp (fs (rows.getD z 1)) (rows.getD z 1)
@@ -505,35 +501,34 @@ theorem l0Rows_relAtInP (hP : coreProgram.Wf) (hrun : L0RunOk) (hz : z < l0Zeros
         (digestHalves (merkleLeafDigest r0)).2, (digestHalves (merkleLeafDigest r1)).1,
         (digestHalves (merkleLeafDigest r1)).2] [l0RowPop z r0, l0RowPop z r1] := by
   obtain ⟨-, frs, -, -, -, hfr, hpr, hbr⟩ := hfn
-  have hz32 : z < 32 := hz
-  have hb1 : l0B0 + l0N z ≤ l0B1 z := by unfold l0B1 l0K1 l0N; omega
+  have hb1 : l0B0 + l0N z ≤ l0B1 z := by unfold l0B1 l0K1 l0Q; split <;> omega
   have hmem : ∀ {s}, s ∈ l0RowsA z → s ∈ l0RowsT z := fun h ↦ List.mem_append_left _ h
   -- the frame's rows are the honest ones, at a valuation whose hints are the rows'
   have hcells : ∀ τ : Val, (∀ s cells, Stmt.atom (.hint (.witness s (.stack cells))) ∈ l0RowsT z →
       ∀ v ∈ cells, τ v = l0Hint2 z r0 r1 v) →
-      (∀ j < l0N z, τ (.n (l0B0 + j)) = rowCell r0 (z / 2 + j)) ∧
-        ∀ j < l0N z, τ (.n (l0B1 z + j)) = rowCell r1 (z / 2 + j) := fun τ hH ↦ by
+      (∀ j < l0N z, τ (.n (l0B0 + j)) = rowCell r0 j) ∧
+        ∀ j < l0N z, τ (.n (l0B1 z + j)) = rowCell r1 j := fun τ hH ↦ by
     refine ⟨fun j hj ↦ ?_, fun j hj ↦ ?_⟩
     · rw [hH _ _ (hmem (mem_l0RowsA_prep0 (mem_l0PrepT_row z l0B0))) (.n (l0B0 + j))
         (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩)]
-      show (if l0B0 + j < l0B1 z then rowCell r0 (z / 2 + (l0B0 + j - l0B0)) else _) = _
+      show (if l0B0 + j < l0B1 z then rowCell r0 (l0B0 + j - l0B0) else _) = _
       rw [ite_eq_left (by omega), Nat.add_sub_cancel_left]
     · rw [hH _ _ (hmem (mem_l0RowsA_prep1 (mem_l0PrepT_row z (l0B1 z))))
         (.n (l0B1 z + j)) (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩)]
-      show (if l0B1 z + j < l0B1 z then _ else rowCell r1 (z / 2 + (l0B1 z + j - l0B1 z))) = _
+      show (if l0B1 z + j < l0B1 z then _ else rowCell r1 (l0B1 z + j - l0B1 z)) = _
       rw [ite_eq_right (by omega), Nat.add_sub_cancel_left]
   -- what the atoms that are not late give of each row
   have hval0 : ∀ τ : Val, τ (.n 0) = eqw →
       (∀ a, Stmt.atom a ∈ l0RowsT z → isLate l0RowsSts a = false → a.Holds rd τ) → LimbsAt τ (l0RowsT z) →
-      (∀ j < l0N z, τ (.n (l0B0 + j)) = rowCell r0 (z / 2 + j)) → _ := fun τ h0 hns hl hc ↦
-    l0Row_honest (rd := rd) (σ := τ) (sts := l0RowsSts) (by decide) (D := l0F2 z) hz32 h0 hl0 hz0 hE hal
+      (∀ j < l0N z, τ (.n (l0B0 + j)) = rowCell r0 j) → _ := fun τ h0 hns hl hc ↦
+    l0Row_honest (rd := rd) (σ := τ) (sts := l0RowsSts) (by decide) (D := l0F2 z) hz h0 hl0 hE hal
       (fun a ha ↦ hns a (hmem (mem_l0RowsA_load ha))) (fun a ha ↦ hns a (hmem (mem_l0RowsA_prep0 ha)))
       (fun a ha ↦ hns a (hmem (mem_l0RowsA_pad ha))) (fun a ha ↦ hns a (hmem (mem_l0RowsA_leaf0 ha)))
       (fun a ha ↦ hns a (hmem (mem_l0RowsA_fold0 ha))) (fun w cells h ↦ hl w cells (hmem (mem_l0RowsA_fold0 h))) hc
   have hval1 : ∀ τ : Val, τ (.n 0) = eqw →
       (∀ a, Stmt.atom a ∈ l0RowsT z → isLate l0RowsSts a = false → a.Holds rd τ) → LimbsAt τ (l0RowsT z) →
-      (∀ j < l0N z, τ (.n (l0B1 z + j)) = rowCell r1 (z / 2 + j)) → _ := fun τ h0 hns hl hc ↦
-    l0Row_honest (rd := rd) (σ := τ) (sts := l0RowsSts) (by decide) (D := l0F3 z) hz32 h0 hl1 hz1 hE hal
+      (∀ j < l0N z, τ (.n (l0B1 z + j)) = rowCell r1 j) → _ := fun τ h0 hns hl hc ↦
+    l0Row_honest (rd := rd) (σ := τ) (sts := l0RowsSts) (by decide) (D := l0F3 z) hz h0 hl1 hE hal
       (fun a ha ↦ hns a (hmem (mem_l0RowsA_load ha))) (fun a ha ↦ hns a (hmem (mem_l0RowsA_prep1 ha)))
       (fun a ha ↦ hns a (hmem (mem_l0RowsA_pad ha))) (fun a ha ↦ hns a (hmem (mem_l0RowsA_leaf1 ha)))
       (fun a ha ↦ hns a (hmem (mem_l0RowsA_fold1 ha))) (fun w cells h ↦ hl w cells (hmem (mem_l0RowsA_fold1 h))) hc
@@ -562,9 +557,9 @@ theorem l0Rows_relAtInP (hP : coreProgram.Wf) (hrun : L0RunOk) (hz : z < l0Zeros
         · rw [l0LoadT_notLate (by decide) h] at hs; cases hs
         · exact hP0 a h
         · rw [not_late_of_noLate (ss := oqPadT _) rfl _ h] at hs; cases hs
-        · rw [not_late_of_noLate (oqLeafT_noLate _ _ _ _) _ h] at hs; cases hs
+        · rw [not_late_of_noLate (l0LeafT_noLate _ _ _ _) _ h] at hs; cases hs
         · exact hP1 a h
-        · rw [not_late_of_noLate (oqLeafT_noLate _ _ _ _) _ h] at hs; cases hs
+        · rw [not_late_of_noLate (l0LeafT_noLate _ _ _ _) _ h] at hs; cases hs
         · exact hF0 a h
         · show LoadHolds rd (τ (.n 1)) qFold (τ (.n (l0Val z (l0F2 z))))
           rw [hp.2.1, hv0']
@@ -580,12 +575,12 @@ theorem l0Rows_relAtInP (hP : coreProgram.Wf) (hrun : L0RunOk) (hz : z < l0Zeros
   simp only [l0RowsParams, List.map_cons, List.map_nil, List.cons.injEq, and_true] at hp
   rw [hbr] at hw hA hH
   obtain ⟨hc0, hc1⟩ := hcells τ hH
-  obtain ⟨-, -, hok0, hok1⟩ := l0RowsA_sound hz32 fun a ha ↦ hA a (hmem ha)
+  obtain ⟨-, -, hok0, hok1⟩ := l0RowsA_sound hz fun a ha ↦ hA a (hmem ha)
   rw [hp.1] at hok0 hok1
   obtain ⟨ha0, ha1, -⟩ := hok0.honest
-    (l0Row_of_hint hz32 hl0 hz0 (fun a ha ↦ hA a (hmem (mem_l0RowsA_prep0 ha))) hc0) hE hal
+    (l0Row_of_hint hl0 hc0) hE hal
   obtain ⟨hb0, hb1', -⟩ := hok1.honest
-    (l0Row_of_hint hz32 hl1 hz1 (fun a ha ↦ hA a (hmem (mem_l0RowsA_prep1 ha))) hc1) hE hal
+    (l0Row_of_hint hl1 hc1) hE hal
   -- the pops and the returned values
   obtain ⟨tl, vs0, hbody, hnw, hat⟩ := l0RowsT_eq z
   obtain ⟨es', hw', -, hps⟩ := retPops_of_fallPops (rd := rd) (σ := τ) (vs := vs0)

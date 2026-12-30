@@ -404,8 +404,8 @@ theorem lean_pcs_final_folds_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) 
     rw [epos, levelFoldsW, List.getD_eq_getElem _ _ (by rw [List.length_map]; exact hso),
       List.getElem_map]
     have hch := hok.check s hs
-    rw [List.getD_eq_getElem _ _ hso, ← lanesOf_base] at hch
-    rw [show levelBase (levelCount n - 1) = (if levelCount n - 1 = 0 then 1 else 0) from rfl, hch]
+    rw [List.getD_eq_getElem _ _ hso] at hch
+    rw [hch]
     exact (ffVal_eq_novelEval (by omega) _ H.fold (scaledW (residualVars n) H.fold) hvals hok.fold
       (by rw [length_scaledW, hok.fold]) fun c hc' ↦
         scaledW_getD _ _ (by rw [← hok.fold]; exact hc')).symm

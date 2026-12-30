@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.Place.LqAtOP
 
-  `level_queries`' placed statement with its pops at an optional words bound, stated where `open_stacked`'s arm proof can take it.
+  `level_queries`' placed statement with its pops at an optional words bound, stated where
+  `open_stacked`'s arm proof can take it.
 -/
 
 module
@@ -15,7 +16,9 @@ public import LeanVM.Guest.B1.Place.HelperAtPE
 
 * `lqCapE`: the cap's and the flags' entries, the honest words;
 * `lqPopsE`: `level_queries`' entries: `lqCapE`, then its paths' (`oqPops`);
-* `LqAtOP`: `level_queries` at an entry of `lqTable`, placed at an optional words bound (`CompleteAtOP`), popping `lqPopsE`, level 0's rows leading with the `z` zeros `zeros` names;
+* `LqAtOP`: `level_queries` at an entry of `lqTable`, placed at an optional words bound
+  (`CompleteAtOP`), popping `lqPopsE`, level 0's rows without the `z` lanes the commitment leaves
+  out, which `zeros` names;
 * `CompleteAtOP.toDTBR`: within a bound, by a tree popping the entries.
 -/
 
@@ -40,14 +43,14 @@ noncomputable def lqPopsE (s : Oq) (q z : ℕ) (capW flW : List E) (slot tie qs 
 /-- **`level_queries` at an entry of `lqTable`, placed at an optional words bound, with its pops**: its third
 argument the normalized polynomial's pointer at the final level (`fin = 1`), else `0`. -/
 def LqAtOP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : FnId)
-    (q base folds leaf d cd mu fin : ℕ) (Bd : Option ℕ) : Prop :=
-  let s := lqOqS base folds leaf d cd
+    (q base folds d cd mu fin : ℕ) (Bd : Option ℕ) : Prop :=
+  let s := lqOqS base folds d cd
   ∀ (Lin : Layout) (lam : E) (ealphas ehs equeries etabs : ℕ) (alphas : List E)
     (hsv : List E) (eb pq : ℕ → ℕ) (mk fd : ℕ → E) (slot tie qs : ℕ → ℕ)
     (rows : ℕ → List K) (sibs : ℕ → List Digest256) (capW flW : List E) (r0 r1 : E) (z : ℕ)
     (zeros : E),
     alphas.length = s.folds →
-    (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧ ∀ j < q, (rows j).take z = List.replicate z 0) →
+    (s.base = 1 → z < zeroLanesCap ∧ zeros = gen ^ z ∧ ∀ j < q, (rows j).length = 2 ^ s.folds - z) →
     LqStatic s cd q mu fin alphas hsv pq mk fd slot tie qs rows sibs →
     LqCaps s cd q capW flW r0 r1 qs rows sibs →
     LqReg (RegionL Lin) s cd q mu fin ealphas ehs equeries etabs eb →

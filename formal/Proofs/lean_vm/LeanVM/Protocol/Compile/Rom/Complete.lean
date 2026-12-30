@@ -540,7 +540,7 @@ answered in `Option`, fails, then some proof-of-work search along the program fa
 the honest prover keeps, at a history on which the prover made its strategy's moves. -/
 theorem proveFromM_eq_some_none {H : Bytes → Option Digest256} (S : Strategy) (fuel : ℕ)
     {P : VerifierProgram Bool} :
-    ∀ (p : VerifierProgram Bool) (sp : Sponge) (h : List Ev) (cs : List (Tree × ℕ)),
+    ∀ (p : VerifierProgram Bool) (sp : Sponge) (h : List Ev) (cs : List Tree),
       P.after h = some p →
       ProverSp sp → S.Follows h → proveFromM H F S fuel p sp h cs = some none →
       ∃ h' bits k sp', P.after h' = some (.grind bits k) ∧ S.Follows h' ∧ ProverSp sp' ∧
@@ -577,7 +577,7 @@ theorem proveFromM_eq_some_none {H : Bytes → Option Digest256} (S : Strategy) 
       · exact proveFromM_eq_some_none S fuel _ _ _ _ ha' hsp'
           (hfo.snoc (fun _ hx ↦ by cases hx) (fun _ _ _ hx ↦ by cases hx)) ht
       · cases hp
-  | .commit ht w row k, sp, h, cs, ha, hsp, hfo, hp => by
+  | .commit ht w k, sp, h, cs, ha, hsp, hfo, hp => by
     have ha' := after_commit_step ha (S.word h)
     change (buildTreeWithHash H ht (S.word h)).bind _ = _ at hp
     obtain ⟨tree, -, hp⟩ := Option.bind_eq_some_iff.mp hp
@@ -595,7 +595,7 @@ theorem proveFromM_eq_some_none {H : Bytes → Option Digest256} (S : Strategy) 
     simp only [proveFromM] at hp
     split at hp
     · cases hp
-    · rename_i tree row hc
+    · rename_i tree hc
       have ha' := after_query_step ha (ps.map fun q ↦ tree.word (q % 2 ^ tree.height))
       obtain ⟨r, hr, hp⟩ := Option.bind_eq_some_iff.mp hp
       rcases r with _ | _

@@ -58,7 +58,7 @@ theorem runDefault_bind {α β : Type} (p : VerifierProgram α) (f : α → Veri
       · exact ih _
       · rfl
     · rfl
-  | commit h w r k ih =>
+  | commit h w k ih =>
     simp only [runDefault, VerifierProgram.bind, Compile.run]
     split
     · exact ih _

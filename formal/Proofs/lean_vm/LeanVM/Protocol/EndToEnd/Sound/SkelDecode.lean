@@ -68,7 +68,7 @@ inductive Op where
   | read
   | sample
   | grind (bits : ℕ)
-  | commit (height width row : ℕ)
+  | commit (height width : ℕ)
   | query (i depth count : ℕ)
   deriving DecidableEq
 
@@ -93,7 +93,7 @@ def opFits {α : Type} (cs : List E) : VerifierProgram α → Op → Prop
   | .read _, .read => True
   | .sample _, .sample => True
   | .grind b _, .grind b' => b = b'
-  | .commit h w r _, .commit h' w' r' => h = h' ∧ w = w' ∧ r = r'
+  | .commit h w _, .commit h' w' => h = h' ∧ w = w'
   | .query i ps _, .query i' depth count => i = i' ∧ ps = positionsOf depth count count cs.reverse
   | _, _ => False
 
@@ -209,8 +209,8 @@ theorem grind {bits : ℕ} {k : VerifierProgram α} (hk : SkelAt [] k sk) :
       exact ⟨rfl, k, by simp [VerifierProgram.after], hk h b hb⟩
     · simp at hb
 
-theorem commit {height width row : ℕ} {k : VerifierProgram α} (hk : SkelAt [] k sk) :
-    SkelAt cs (.commit height width row k) (.commit height width row :: sk) := by
+theorem commit {height width : ℕ} {k : VerifierProgram α} (hk : SkelAt [] k sk) :
+    SkelAt cs (.commit height width k) (.commit height width :: sk) := by
   intro h b hb
   rcases h with _ | ⟨e, h⟩
   · simp [VerifierProgram.after] at hb
@@ -219,7 +219,7 @@ theorem commit {height width row : ℕ} {k : VerifierProgram α} (hk : SkelAt []
     · rename_i hhw
       obtain ⟨rfl, rfl⟩ := hhw
       rw [Fits]
-      exact ⟨⟨rfl, rfl, rfl⟩, k, by simp [VerifierProgram.after], hk h b hb⟩
+      exact ⟨⟨rfl, rfl⟩, k, by simp [VerifierProgram.after], hk h b hb⟩
     · simp at hb
 
 /-- An opening at the positions its context gives. -/
@@ -262,8 +262,8 @@ theorem read {k : E → VerifierProgram α} {sk : List Op} (hk : ∀ x, Skel (k 
 theorem sample {k : E → VerifierProgram α} {sk : List Op} (hk : ∀ x, Skel (k x) sk) :
     Skel (.sample k) (.sample :: sk) := fun _ ↦ SkelAt.sample fun x ↦ hk x _
 
-theorem commit {height width row : ℕ} {k : VerifierProgram α} {sk : List Op} (hk : Skel k sk) :
-    Skel (.commit height width row k) (.commit height width row :: sk) :=
+theorem commit {height width : ℕ} {k : VerifierProgram α} {sk : List Op} (hk : Skel k sk) :
+    Skel (.commit height width k) (.commit height width :: sk) :=
   fun _ ↦ SkelAt.commit (hk [])
 
 /-- **Sequencing**: a skeleton, then a continuation of one skeleton at every value the first part
@@ -305,17 +305,17 @@ def skelReplay : List Op → List E → VerifierProgramState →
       (skelReplay sk [] { s with sponge := c.2, proof := rest }).map fun r ↦
         (.grind bits :: r.1, r.2)
     | _, _ => none
-  | .commit height width row :: sk, _, s => match takeDigest s.proof, s.sponge.ground with
+  | .commit height width :: sk, _, s => match takeDigest s.proof, s.sponge.ground with
     | some (root, rest), none =>
       (absorb (m := Option) F s.sponge (digestHalves root).1 dsObserve).bind fun sp0 ↦
         (absorb (m := Option) F sp0 (digestHalves root).2 dsObserve).bind fun sp1 ↦
-        let roots := s.roots ++ [(root, height, width, row)]
+        let roots := s.roots ++ [(root, height, width)]
         (skelReplay sk [] { s with sponge := sp1, proof := rest, roots := roots }).map fun r ↦
           (.commit height width (fun _ ↦ []) :: r.1, r.2)
     | _, _ => none
   | .query i depth count :: sk, cs, s => match s.roots[i]? with
-    | some (_, height, width, row) =>
-      match skipOpening height width row (positionsOf depth count count cs.reverse) s.proof with
+    | some (_, height, width) =>
+      match skipOpening height width (positionsOf depth count count cs.reverse) s.proof with
       | some (rows, rest) =>
         (skelReplay sk [] { s with proof := rest }).map fun r ↦ (.query rows :: r.1, r.2)
       | none => none
@@ -387,7 +387,7 @@ theorem skelReplay_of_replayU {α : Type} :
         subst hp'
         simp only [skelReplay, hs, hg, hc, Option.bind_some, hr sk hf, Option.map_some]
     · simp at hx
-  | .commit height width row k, s, cs, _, _, hx => by
+  | .commit height width k, s, cs, _, _, hx => by
     simp only [replayU] at hx
     split at hx
     · rename_i root rest hs hg
@@ -402,7 +402,7 @@ theorem skelReplay_of_replayU {α : Type} :
       · rw [Fits] at hf
         obtain ⟨hop, p', hp', hf⟩ := hf
         cases op <;> try exact hop.elim
-        obtain ⟨rfl, rfl, rfl⟩ : height = _ ∧ width = _ ∧ row = _ := hop
+        obtain ⟨rfl, rfl⟩ : height = _ ∧ width = _ := hop
         simp only [VerifierProgram.after, and_self, ↓reduceIte, Option.some.injEq] at hp'
         subst hp'
         simp only [skelReplay, hs, hg, hsp0, hsp1, Option.bind_some, hr sk hf, Option.map_some]
@@ -410,7 +410,7 @@ theorem skelReplay_of_replayU {α : Type} :
   | .query i ps k, s, cs, _, _, hx => by
     simp only [replayU] at hx
     split at hx
-    · rename_i root height width row hroot
+    · rename_i root height width hroot
       split at hx
       · rename_i rows rest ho
         obtain ⟨h, hh, hrep⟩ := skelReplay_of_replayU (k rows) _ [] hx
@@ -460,7 +460,7 @@ theorem skelReplay_append : ∀ (sk₁ sk₂ : List Op) (cs : List E) (s : Verif
         · simp only [Option.bind_some, skelReplay_append sk₁ sk₂]
           rcases skelReplay F sk₁ _ _ with _ | r <;> simp [Function.comp_def, ctxStep]
       · rfl
-    | commit ht w row =>
+    | commit ht w =>
       simp only [List.cons_append, skelReplay]
       split
       · rcases absorb (m := Option) F s.sponge _ dsObserve with _ | sp0
@@ -564,10 +564,10 @@ theorem sample {k : E → VerifierProgram α} {sk : List Op} {Q : α → Prop}
     (hk : ∀ x, SkelP (k x) sk Q) : SkelP (.sample k) (.sample :: sk) Q :=
   ⟨Skel.sample fun x ↦ (hk x).1, fun b hb ↦ by cases hb with | sample x h => exact (hk x).2 b h⟩
 
-theorem commit {height width row : ℕ} {k : VerifierProgram α} {sk : List Op} {Q : α → Prop}
+theorem commit {height width : ℕ} {k : VerifierProgram α} {sk : List Op} {Q : α → Prop}
     (hk : SkelP k sk Q) :
-    SkelP (.commit height width row k) (.commit height width row :: sk) Q :=
-  ⟨Skel.commit hk.1, fun b hb ↦ by cases hb with | commit _ _ _ h => exact hk.2 b h⟩
+    SkelP (.commit height width k) (.commit height width :: sk) Q :=
+  ⟨Skel.commit hk.1, fun b hb ↦ by cases hb with | commit _ _ h => exact hk.2 b h⟩
 
 theorem weaken {p : VerifierProgram α} {sk : List Op} {Q : α → Prop} (h : SkelP p sk Q) :
     SkelP p sk fun _ ↦ True := h.mono rfl fun _ _ ↦ trivial
@@ -617,8 +617,8 @@ theorem skel_liftOption {α : Type} (o : Option α) : SkelP (liftOption o) [] fu
   | none => exact SkelP.fail _ _
   | some a => exact SkelP.ret rfl
 
-theorem skel_readCommitment (height width row : ℕ) :
-    SkelP (VerifierProgram.readCommitment height width row) [.commit height width row]
+theorem skel_readCommitment (height width : ℕ) :
+    SkelP (VerifierProgram.readCommitment height width) [.commit height width]
       fun _ ↦ True :=
   SkelP.commit (SkelP.ret trivial)
 
@@ -1213,7 +1213,7 @@ theorem skel_folds (n : ℕ) (s : WhirState) :
 /-- The skeleton of level `index` with a next one, after its folds, `A` the folds made: its
 opening is of commitment `index`, at the positions its own samples give. -/
 def skMidTail (logN index A : ℕ) (level next : Whir.Level) : List Op :=
-  [Op.commit (logN - A - next.fold + next.logInvRate) (3 * 2 ^ next.fold) (3 * 2 ^ next.fold)] ++
+  [Op.commit (logN - A - next.fold + next.logInvRate) (3 * 2 ^ next.fold)] ++
     List.replicate (logN - A) Op.sample ++ [Op.read] ++ skGrind Whir.queryGrindingBits ++
     List.replicate (sqSamples (logN - A + level.logInvRate) level.queries level.queries) Op.sample ++
     [Op.sample, Op.query index (logN - A + level.logInvRate) level.queries]
@@ -1226,7 +1226,7 @@ theorem skel_midTailPre (logN index : ℕ) (level next : Whir.Level) (s : WhirSt
   simp only [VerifierProgram.bind_eq]
   refine ⟨?_, fun a ha ↦ ?_⟩
   · -- The query's proof of work empties the context, whatever it was.
-    exact (Skel.bind (skel_readCommitment _ _ _).1 fun _ _ ↦
+    exact (Skel.bind (skel_readCommitment _ _).1 fun _ _ ↦
       Skel.bind (skel_sampleChallenges _).1 fun _ _ ↦ Skel.bind skel_readScalar.1 fun _ _ _ ↦
       SkelAt.grindProofOfWork_bind (by decide)
         (SkelAt.queries _ _ _ fun _ _ _ ↦ SkelAt.ret [] _)).mono
@@ -1327,10 +1327,10 @@ theorem skel_verifyStackedOpeningCut (stackLog logInvRate : ℕ) (claims : List 
       (skel_whirLevelsGF stackLog 0 config ⟨_, [], []⟩).mono (sk' := skWhir stackLog logInvRate)
         (by rw [skWhir, hc]; rfl) fun _ h ↦ h).mono (by simp) fun _ h ↦ h
 
-/-- The skeleton of the stack's commitment, of which the proof carries `lanes` words a leaf. -/
+/-- The skeleton of the stack's commitment, a leaf `lanes` words. -/
 def skCommitStack (logN logInvRate lanes : ℕ) : List Op :=
   match Whir.ladder logN logInvRate with
-  | some (level :: _) => [Op.commit (levelHeight logN level) (2 ^ level.fold) lanes]
+  | some (level :: _) => [Op.commit (levelHeight logN level) lanes]
   | _ => []
 
 theorem skel_commitStack (logN logInvRate lanes : ℕ) :
@@ -1341,7 +1341,7 @@ theorem skel_commitStack (logN logInvRate lanes : ℕ) :
   exact ((skel_liftOption _).bind fun config hc ↦ (by
     rcases config with _ | ⟨level, rest⟩
     · exact SkelP.fail (skCommitStack logN logInvRate lanes) _
-    · exact (skel_readCommitment _ _ _).mono (sk' := skCommitStack logN logInvRate lanes)
+    · exact (skel_readCommitment _ _).mono (sk' := skCommitStack logN logInvRate lanes)
         (by rw [skCommitStack, hc]) fun _ h ↦ h)).mono (by simp) fun _ h ↦ h
 
 /-- The skeleton of the cut verifier's body at a layout and a rate. -/

@@ -75,14 +75,14 @@ theorem oqLoop_count {rd : Reader} {C : CallRel} (hCle : CallRel.Le C (P.Rel rd)
       rw [← gen_pow_mod_ordG, ← hm, one_mul]⟩
 
 /-- **`opening_queries` deeper is sound with its paths named** (`base = 0`). -/
-theorem oqMain0_sound {sh : OqShape} (hs : sh.oq.RowShape) (hb0 : sh.base = 0)
-    (hpd : sh.pd = 6 * (sh.pd / 6)) (hpd24 : sh.pd ≤ 24) {row rows : List FnId}
+theorem oqMain0_sound {s : Oq} (hs : s.RowShape) (hb0 : s.base = 0)
+    (hpd : s.pd = 6 * (s.pd / 6)) (hpd24 : s.pd ≤ 24) {row rows : List FnId}
     {name loop first : FnId} {fm fl : Fn}
     (hfm : P.find? name = some fm) (hpm : fm.params = oqMainParams)
-    (hbm : fm.body = oqMainT sh.oq first loop)
+    (hbm : fm.body = oqMainT s first loop)
     (hfl : P.find? loop = some fl) (hpl : fl.params = oqLoopParams)
-    (hbl : fl.body = oqLoop0T sh.oq loop) :
-    opening_queries_sound_SpecP P row rows name loop first sh := by
+    (hbl : fl.body = oqLoop0T s loop) :
+    opening_queries_sound_SpecP P row rows name loop first s := by
   intro cd n hcd hcd8 hn1 hn κ hκ L rd hrd C V hU hCle fm' σ args rets hfm' hp hh hnl
     hrecs hT
   rw [hfm] at hfm'
@@ -90,8 +90,7 @@ theorem oqMain0_sound {sh : OqShape} (hs : sh.oq.RowShape) (hb0 : sh.base = 0)
   have hargs := oqMain_args hpm hp
   subst hargs
   simp only [List.getD_cons_succ, List.getD_cons_zero] at hnl hrecs hT
-  set s := sh.oq with hsd
-  have hsb : s.base ≠ 1 := by show sh.base ≠ 1; omega
+  have hsb : s.base ≠ 1 := by omega
   -- the function's body
   rw [hbm, oqMainT, holdsList_append] at hh
   simp only [oqMainA, hsb, ↓reduceIte, oqMK, oqMCallArgs, oqMLoopLinks, Stmt.HoldsList,
@@ -130,7 +129,7 @@ theorem oqMain0_sound {sh : OqShape} (hs : sh.oq.RowShape) (hb0 : sh.base = 0)
   have hall : ∀ k < ((List.range N).map fun j ↦
       oqQueryW s rd (V loop (gen ^ j :: oqLoopArgs s σ) [])).length,
       ∃ slot : ℕ,
-        PathAt sh cd n rd (σ (.n oqMCap)) (σ (.n oqMFlags)) (σ (.n oqMQueries))
+        PathAt s cd n rd (σ (.n oqMCap)) (σ (.n oqMFlags)) (σ (.n oqMQueries))
           (σ (.n oqMZeros)) (σ (.n 11)) (σ (.n oqMEqw)) (oqMark 0 k) k slot
           (((List.range N).map fun j ↦
             oqQueryW s rd (V loop (gen ^ j :: oqLoopArgs s σ) [])).getD k default) := by
@@ -159,13 +158,13 @@ theorem oqMain0_sound {sh : OqShape} (hs : sh.oq.RowShape) (hb0 : sh.base = 0)
 
 /-- A dispatch on `zeros` over the level-0 rows' functions calls the arm `gLog7 zeros`. -/
 theorem l0_dispatch {C : CallRel} {σ : Val} {fs : List FnId}
-    (hlen : fs.length = l0Zeros) {x : V} {args rets : List V}
+    (hlen : fs.length = zeroLanesCap) {x : V} {args rets : List V}
     (h : ∃ (j : ℕ) (h : j < fs.length), σ x = ofK (addressOfIndex j) ∧
       C fs[j] (args.map σ) (rets.map σ)) :
-    gLog7 (σ x) < l0Zeros ∧ σ x = gen ^ gLog7 (σ x) ∧
+    gLog7 (σ x) < zeroLanesCap ∧ σ x = gen ^ gLog7 (σ x) ∧
       C (fs.getD (gLog7 (σ x)) 1) (args.map σ) (rets.map σ) := by
   obtain ⟨j, hj, hx, hc⟩ := h
-  have hj32 : j < l0Zeros := hlen ▸ hj
+  have hj32 : j < zeroLanesCap := hlen ▸ hj
   have hg : σ x = gen ^ j := by rw [hx, gen_pow_eq_ofK]
   have hl : gLog7 (σ x) = j := by
     rw [hg]; exact gLog7_gen_pow (lt_trans hj32 (by decide))
@@ -176,22 +175,21 @@ theorem l0_dispatch {C : CallRel} {σ : Val} {fs : List FnId}
 the indices `k` and `k + 1` of the links `lk`, its link `links·x² = lk·g^k`, marked `x²` and
 `x²·g`. -/
 theorem oqIter1_sound {κ : ℕ} {L : MemoryImage κ} {rd : Reader} {σ : Val} (hκ : κ ≤ 32)
-    (hrd : rd = L.read) {sh : OqShape}
-    (hb1 : sh.base = 1) (hf6 : sh.folds = 6) (hpd : sh.pd = 6 * (sh.pd / 6)) (hpd24 : sh.pd ≤ 24)
+    (hrd : rd = L.read) {s : Oq}
+    (hb1 : s.base = 1) (hf6 : s.folds = 6) (hpd : s.pd = 6 * (s.pd / 6)) (hpd24 : s.pd ≤ 24)
     {cd n : ℕ} (hcd8 : cd ≤ 8) (hn1 : 1 ≤ n) (hn : n < 2 ^ 32) {C : CallRel} {V : FrameMap}
     (hU : UnfoldsVP P rd C V) {row rows : List FnId} (hL0 : L0All P row rows)
-    (hA : BlockOkC C rd σ (oqLoop1A sh.oq rows)) (hnl : σ (.n oqNLast) = gen ^ (n - 1))
-    (hrecs : QueryRecsOk rd (σ (.n oqQueries)) n (sh.pd + cd) cd)
+    (hA : BlockOkC C rd σ (oqLoop1A s rows)) (hnl : σ (.n oqNLast) = gen ^ (n - 1))
+    (hrecs : QueryRecsOk rd (σ (.n oqQueries)) n (s.pd + cd) cd)
     (hT : SplitTabs rd (σ (.n oqTabs))) {lk : E} {k : ℕ}
     (hlk : σ (.n oqLinks) * σ (.n oqX) * σ (.n oqX) = lk * gen ^ k) :
     (∃ slot : ℕ,
-      PathAt sh cd n rd (σ (.n oqCap)) (σ (.n oqFlags)) (σ (.n oqQueries)) (σ (.n oqZeros)) lk
-        (σ (.n oqEqw)) (σ (.n oqX) * σ (.n oqX)) k slot ((oqIterOf sh.oq rows rd V σ).getD 0 default)) ∧
+      PathAt s cd n rd (σ (.n oqCap)) (σ (.n oqFlags)) (σ (.n oqQueries)) (σ (.n oqZeros)) lk
+        (σ (.n oqEqw)) (σ (.n oqX) * σ (.n oqX)) k slot ((oqIterOf s rows rd V σ).getD 0 default)) ∧
     ∃ slot : ℕ,
-      PathAt sh cd n rd (σ (.n oqCap)) (σ (.n oqFlags)) (σ (.n oqQueries)) (σ (.n oqZeros)) lk
+      PathAt s cd n rd (σ (.n oqCap)) (σ (.n oqFlags)) (σ (.n oqQueries)) (σ (.n oqZeros)) lk
         (σ (.n oqEqw)) (σ (.n oqX) * σ (.n oqX) * gen) (k + 1) slot
-        ((oqIterOf sh.oq rows rd V σ).getD 1 default) := by
-  set s := sh.oq with hsd
+        ((oqIterOf s rows rd V σ).getD 1 default) := by
   have hsb : s.base = 1 := hb1
   have hmem : ∀ {a : Stmt} {l : List Stmt}, a ∈ l → (∀ b, b ∈ l → b ∈ oqLoop1A s rows) →
       a ∈ oqLoop1A s rows := fun h hl ↦ hl _ h
@@ -235,20 +233,19 @@ theorem oqIter1_sound {κ : ℕ} {L : MemoryImage κ} {rd : Reader} {σ : Val} (
 /-- **`opening_first`** (level 0, the odd first query): a call of it gives its path at index `0`
 of its links, which mark its query. -/
 theorem oqFirst_sound {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 32)
-    (hrd : rd = L.read) {sh : OqShape}
-    (hb1 : sh.base = 1) (hf6 : sh.folds = 6) (hpd : sh.pd = 6 * (sh.pd / 6)) (hpd24 : sh.pd ≤ 24)
+    (hrd : rd = L.read) {s : Oq}
+    (hb1 : s.base = 1) (hf6 : s.folds = 6) (hpd : s.pd = 6 * (s.pd / 6)) (hpd24 : s.pd ≤ 24)
     {cd n : ℕ} (hcd8 : cd ≤ 8) (hn1 : 1 ≤ n) (hn : n < 2 ^ 32) {C : CallRel} {V : FrameMap}
     (hU : UnfoldsVP P rd C V) {row rows : List FnId} (hL0 : L0All P row rows) {first : FnId}
     {ff : Fn} (hff : P.find? first = some ff) (hpf : ff.params = oqFirstParams)
-    (hbf : ff.body = oqFirstT sh.oq row) {cap flags coefs queries links tabs nLast zeros : E}
+    (hbf : ff.body = oqFirstT s row) {cap flags coefs queries links tabs nLast zeros : E}
     (hc : C first [cap, flags, coefs, queries, links, tabs, nLast, zeros] [])
-    (hnl : nLast = gen ^ (n - 1)) (hrecs : QueryRecsOk rd queries n (sh.pd + cd) cd)
+    (hnl : nLast = gen ^ (n - 1)) (hrecs : QueryRecsOk rd queries n (s.pd + cd) cd)
     (hT : SplitTabs rd tabs) :
     ∃ slot : ℕ,
-      PathAt sh cd n rd cap flags queries zeros links coefs 0 0 slot
-        (oqFirstW sh.oq row rd V
+      PathAt s cd n rd cap flags queries zeros links coefs 0 0 slot
+        (oqFirstW s row rd V
           (V first [cap, flags, coefs, queries, links, tabs, nLast, zeros] [])) := by
-  set s := sh.oq with hsd
   obtain ⟨fn, hfn, hp, hh⟩ := hU _ _ _ hc
   rw [hff] at hfn
   cases hfn
@@ -320,16 +317,16 @@ theorem oqsOf_one_getD {s : Oq} (hb : s.base = 1) {odd : ℕ} (hodd : odd ≤ 1)
     · rw [g1]; rfl
 
 /-- **`opening_queries` at level 0 is sound with its paths named** (`base = 1`). -/
-theorem oqMain1_sound {sh : OqShape} (hb1 : sh.base = 1) (hf6 : sh.folds = 6)
-    (hpd : sh.pd = 6 * (sh.pd / 6)) (hpd24 : sh.pd ≤ 24) {row rows : List FnId}
+theorem oqMain1_sound {s : Oq} (hb1 : s.base = 1) (hf6 : s.folds = 6)
+    (hpd : s.pd = 6 * (s.pd / 6)) (hpd24 : s.pd ≤ 24) {row rows : List FnId}
     (hL0 : L0All P row rows) {name loop first : FnId} {fm fl ff : Fn}
     (hfm : P.find? name = some fm) (hpm : fm.params = oqMainParams)
-    (hbm : fm.body = oqMainT sh.oq first loop)
+    (hbm : fm.body = oqMainT s first loop)
     (hfl : P.find? loop = some fl) (hpl : fl.params = oqLoopParams)
-    (hbl : fl.body = oqLoop1T sh.oq rows loop)
+    (hbl : fl.body = oqLoop1T s rows loop)
     (hff : P.find? first = some ff) (hpf : ff.params = oqFirstParams)
-    (hbf : ff.body = oqFirstT sh.oq row) :
-    opening_queries_sound_SpecP P row rows name loop first sh := by
+    (hbf : ff.body = oqFirstT s row) :
+    opening_queries_sound_SpecP P row rows name loop first s := by
   intro cd n hcd hcd8 hn1 hn κ hκ L rd hrd C V hU hCle fm' σ args rets hfm' hp hh hnl
     hrecs hT
   rw [hfm] at hfm'
@@ -337,7 +334,6 @@ theorem oqMain1_sound {sh : OqShape} (hb1 : sh.base = 1) (hf6 : sh.folds = 6)
   have hargs := oqMain_args hpm hp
   subst hargs
   simp only [List.getD_cons_succ, List.getD_cons_zero] at hnl hrecs hT
-  set s := sh.oq with hsd
   have hsb : s.base = 1 := hb1
   -- the function's body
   rw [hbm, oqMainT, holdsList_append] at hh
@@ -384,7 +380,7 @@ theorem oqMain1_sound {sh : OqShape} (hb1 : sh.base = 1) (hf6 : sh.folds = 6)
   refine ⟨N, odd, ?_⟩
   have hall : ∀ k < (oqsOf s odd row rows first loop N rd σ V).length,
       ∃ slot : ℕ,
-        PathAt sh cd n rd (σ (.n oqMCap)) (σ (.n oqMFlags)) (σ (.n oqMQueries))
+        PathAt s cd n rd (σ (.n oqMCap)) (σ (.n oqMFlags)) (σ (.n oqMQueries))
           (σ (.n oqMZeros)) (σ (.n 14)) (σ (.n oqMEqw)) (oqMark odd k) k slot
           ((oqsOf s odd row rows first loop N rd σ V).getD k default) := by
     intro k hk

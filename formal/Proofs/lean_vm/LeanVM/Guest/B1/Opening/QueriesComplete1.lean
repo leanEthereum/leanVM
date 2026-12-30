@@ -230,7 +230,7 @@ theorem oqDot_block {Q : E → ℕ → Prop} {eqw : V} (hf1 : 1 ≤ d.s.folds) (
 theorem val_v_fold {eqw : V} (hb : d.s.base ≠ 1) (hf1 : 1 ≤ d.s.folds) (hv : d.Hv σ)
     (hrow : d.row.length = 2 * d.s.ncells) (hal : d.alphas.length = d.s.folds)
     (hE : EqwAt rd (σ eqw) d.alphas) :
-    σ (.n d.v) = foldRow (lanesOf 0 d.row) d.alphas := by
+    σ (.n d.v) = foldRow (lanesOf (baseIndex d.s.base) d.alphas.length d.row) d.alphas := by
   have hdot := d.oqDot_block (Q := fun _ _ ↦ True) (eqw := eqw) hf1 hv hal hE (fun _ _ ↦ trivial)
   have h := oqFold_sound (rd := rd) (σ := σ) hb hf1 (b := d.b) (S := d.ch) (D := d.D)
     (d.oqSplits_complete hb hv) (fun a ha ↦ (hdot _ ha).1)

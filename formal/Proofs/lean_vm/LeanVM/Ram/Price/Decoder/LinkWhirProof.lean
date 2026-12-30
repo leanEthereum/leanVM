@@ -127,10 +127,10 @@ theorem vsPiR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSm
 def callFitB (c : Guest.Fast.OsCall) : Bool :=
   decide (c.sh < 2 ^ 20) && decide (c.queries ≤ 256) && decide (c.base ≤ 1) &&
     decide (c.depth ≤ 40) &&
-    decide ((Guest.B1.Whir.oqShapeAt c.sh).oq.pd + c.cd ≤ c.depth) &&
-    decide (6 ≤ (Guest.B1.Whir.oqShapeAt c.sh).oq.pd) &&
-    decide ((Guest.B1.Whir.oqShapeAt c.sh).oq.folds ≤ 6) &&
-    decide ((Guest.B1.Whir.oqShapeAt c.sh).oq.base < 2 ^ 64)
+    decide ((Guest.B1.Whir.oqShapeAt c.sh).pd + c.cd ≤ c.depth) &&
+    decide (6 ≤ (Guest.B1.Whir.oqShapeAt c.sh).pd) &&
+    decide ((Guest.B1.Whir.oqShapeAt c.sh).folds ≤ 6) &&
+    decide ((Guest.B1.Whir.oqShapeAt c.sh).base < 2 ^ 64)
 
 theorem callFit_of {c : Guest.Fast.OsCall} (h : callFitB c = true) : CallFit c := by
   simp only [callFitB, Bool.and_eq_true, decide_eq_true_eq] at h

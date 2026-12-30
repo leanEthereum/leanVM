@@ -709,6 +709,13 @@ theorem noLate_flatten_map {α : Type} {f : α → List Stmt} : ∀ {l : List α
       noLate_flatten_map fun b hb ↦ h b (by simp [hb])]
     rfl
 
+/-- A mapped list of statements has no late atom when no image has one. -/
+theorem noLate_map {α : Type} {l : List α} {f : α → Stmt} (h : ∀ a, noLate [f a] = true) :
+    noLate (l.map f) = true :=
+  List.all_eq_true.mpr fun s hs ↦ by
+    obtain ⟨a, -, rfl⟩ := List.mem_map.mp hs
+    simpa [noLate] using h a
+
 /-- **An atom of a block without late atoms is not late.** -/
 theorem not_late_of_noLate {ss : List Stmt} (h : noLate ss = true) (sts : List (ℕ × ℕ))
     {a : Atom} (ha : Stmt.atom a ∈ ss) : isLate sts a = false := by

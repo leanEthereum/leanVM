@@ -322,6 +322,63 @@ noncomputable def leanPcsOpeningProofOf (rd : Reader) (V : FrameMap) (hl tabs : 
       (readN rd (σo (.n (val% «lean_pcs_open» "stream"))) (openScalars n))
       ((List.range (levelCount n)).map (leanPcsLevelOf rd V n σo tabs))⟩
 
+/-! ## The leaves' widths -/
+
+/-- An opening rebuilt from walked paths has one of their leaves, or none. -/
+theorem leaf_length_fullOpenings_le {cap : ℕ → ℕ → Digest320} {depth height b : ℕ}
+    {ws : List Walked} (h : ∀ w ∈ ws, w.leaf.length ≤ b) :
+    ∀ o ∈ fullOpenings cap depth height ws, o.leaf.length ≤ b := by
+  have hw : ∀ n, (ws.getD n default).leaf.length ≤ b := fun n ↦ by
+    rw [List.getD_eq_getElem?_getD]
+    cases hn : ws[n]? with
+    | none => exact Nat.zero_le _
+    | some w => exact h w (List.mem_of_getElem? hn)
+  suffices ∀ n, ∀ o ∈ fullUpTo cap depth height ws n, o.leaf.length ≤ b from this _
+  intro n
+  induction n with
+  | zero => simp [fullUpTo]
+  | succ n ih =>
+    intro o ho
+    rw [fullUpTo, List.mem_append, List.mem_singleton] at ho
+    rcases ho with ho | rfl
+    · exact ih o ho
+    · rw [fullStep]
+      cases (ws.getD n default).tie with
+      | same =>
+        rw [fullStepAt, List.getLastD_eq_getLast?]
+        cases hl : (fullUpTo cap depth height ws n).getLast? with
+        | none => exact Nat.zero_le _
+        | some o => exact ih o (List.mem_of_getLast? hl)
+      | _ => exact hw n
+
+/-- **A phase of the witness has leaves of at most `96` words**: a level's rows, `64` words at
+level `0` and `96` later, off their leaves' frames (`leafRow`). -/
+theorem leaf_length_leanPcsLevelOf_le (rd : Reader) (V : FrameMap) (n : ℕ) (σo : Val) (tabs : E)
+    (i : ℕ) : ∀ o ∈ leanPcsLevelOf rd V n σo tabs i, o.leaf.length ≤ 96 := by
+  have hrow : ∀ σ, (leafRow i σ).length ≤ 96 := fun σ ↦ by
+    have : leafRowCells i ≤ 48 := by unfold leafRowCells; split <;> decide
+    simp only [leafRow, List.length_flatMap, List.length_cons, List.length_nil, List.map_const',
+      List.length_range, List.sum_replicate, smul_eq_mul]
+    omega
+  have hphase : ∀ σt queries, ∀ o ∈ leanPcsPhaseOf rd V n i σt queries tabs,
+      o.leaf.length ≤ 96 := fun σt queries o ho ↦ by
+    obtain ⟨q, -, rfl⟩ := List.mem_map.mp ho
+    have hfull := leaf_length_fullOpenings_le (cap := capLevel (capNode rd (σt (.n (treeCapVal i))))
+        (qw * levelWindows n i) (levelCapDepth n i)) (depth := qw * levelWindows n i)
+        (height := qw * levelWindows n i + levelCapDepth n i)
+        (ws := leanPcsWalkOf rd V n i σt queries tabs) (b := 96) fun w hw ↦ by
+      obtain ⟨j, -, rfl⟩ := List.mem_map.mp hw
+      exact hrow _
+    rw [List.getD_eq_getElem?_getD]
+    cases hq : (fullOpenings _ _ _ _)[idxLog (memRead rd queries (qMark + q))]? with
+    | none => exact Nat.zero_le _
+    | some o => exact hfull o (List.mem_of_getElem? hq)
+  unfold leanPcsLevelOf
+  dsimp only
+  split
+  · exact hphase _ _
+  · exact hphase _ _
+
 /-! ## A statement -/
 
 /-- **The claims and opening proofs a `verify_lean_pcs_statement` call checked**, off its valuation

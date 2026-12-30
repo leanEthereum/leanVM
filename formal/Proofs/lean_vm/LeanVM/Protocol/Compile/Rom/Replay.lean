@@ -50,15 +50,15 @@ def replayU {α : Type} : VerifierProgram α → VerifierProgramState → Option
     | some (n, rest), none => (absorbNonce (m := Option) F s.sponge n).bind fun r ↦
       if powOk bits r.1 then replayU k { s with sponge := r.2, proof := rest } else none
     | _, _ => none
-  | .commit height width row k, s => match takeDigest s.proof, s.sponge.ground with
+  | .commit height width k, s => match takeDigest s.proof, s.sponge.ground with
     | some (root, rest), none =>
       (absorb (m := Option) F s.sponge (digestHalves root).1 dsObserve).bind fun sp0 ↦
         (absorb (m := Option) F sp0 (digestHalves root).2 dsObserve).bind fun sp1 ↦
         replayU k { s with sponge := sp1, proof := rest,
-                           roots := s.roots ++ [(root, height, width, row)] }
+                           roots := s.roots ++ [(root, height, width)] }
     | _, _ => none
   | .query i ps k, s => match s.roots[i]? with
-    | some (_, height, width, row) => match skipOpening height width row ps s.proof with
+    | some (_, height, width) => match skipOpening height width ps s.proof with
       | some (rows, rest) => replayU (k rows) { s with proof := rest }
       | none => none
     | none => none
@@ -96,19 +96,19 @@ def replayIn {α : Type} : VerifierProgram α → VerifierProgramState → List 
         | none => []
       | none => []
     | _, _ => []
-  | .commit height width row k, s => match takeDigest s.proof, s.sponge.ground with
+  | .commit height width k, s => match takeDigest s.proof, s.sponge.ground with
     | some (root, rest), none => absorbIn s.sponge ++
       match absorb (m := Option) F s.sponge (digestHalves root).1 dsObserve with
       | some sp0 => absorbIn sp0 ++
         match absorb (m := Option) F sp0 (digestHalves root).2 dsObserve with
         | some sp1 =>
           replayIn k { s with sponge := sp1, proof := rest,
-                              roots := s.roots ++ [(root, height, width, row)] }
+                              roots := s.roots ++ [(root, height, width)] }
         | none => []
       | none => []
     | _, _ => []
   | .query i ps k, s => match s.roots[i]? with
-    | some (_, height, width, row) => match skipOpening height width row ps s.proof with
+    | some (_, height, width) => match skipOpening height width ps s.proof with
       | some (rows, rest) => replayIn (k rows) { s with proof := rest }
       | none => []
     | none => []
@@ -186,7 +186,7 @@ private theorem replayU_of_xrun_read (H : Bytes → Option Digest256)
       split_ifs at hx ⊢ with hp
       exact replayU_of_xrun_read H F k _ _ read hx
     · simp at hx
-  | .commit height width row k, s, h, read, _, _, _, hx => by
+  | .commit height width k, s, h, read, _, _, _, hx => by
     simp only [xrun] at hx
     simp only [replayU]
     split at hx
@@ -201,7 +201,7 @@ private theorem replayU_of_xrun_read (H : Bytes → Option Digest256)
     simp only [xrun] at hx
     simp only [replayU]
     split at hx
-    · rename_i root height width row hr
+    · rename_i root height width hr
       simp only [hr]
       split at hx
       · rename_i openings rest ho
@@ -272,7 +272,7 @@ theorem replayU_congr {F F' : KeccakState → Option KeccakState} {α : Type} :
               h y (List.mem_append_right _ (List.mem_append_right _ hy))
           · rfl
     · rfl
-  | .commit height width row k, s, h => by
+  | .commit height width k, s, h => by
     simp only [replayU, replayIn] at h ⊢
     split
     · rename_i root rest hs hg
@@ -294,7 +294,7 @@ theorem replayU_congr {F F' : KeccakState → Option KeccakState} {α : Type} :
   | .query i ps k, s, h => by
     simp only [replayU, replayIn] at h ⊢
     split
-    · rename_i root height width row hr
+    · rename_i root height width hr
       simp only [hr] at h
       split
       · rename_i rows rest ho

@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Ram.Price.Extractor.LinkParts
 import LeanVM.Ram.Price.Extractor.LinkAsmWords
+import LeanVM.Facts.LanesOf
 public import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
@@ -11,8 +12,8 @@ What the descent's bound (`LinkParts.desc`) reads of its arguments, from the ext
 decoders, on a shape condition each (`rowsOK`, `ladderOK`) that `LinkAsmCertificates.lean` checks
 over the deployed shapes:
 
-* the words' rows (`WordsShaped`): word `i`'s rows are its root's leaves' lanes, `w` words at
-  level `0`, `w/2` pairs deeper (`wordsGoD_rows_le`);
+* the words' rows (`WordsShaped`): word `i`'s rows are its root's leaves' lanes, `w` words
+  padded to `64` lanes at level `0`, `w/3` triples deeper (`wordsGoD_rows_le`);
 * the body's trace (`TraceShaped`): level `i` folds `fold_i` rounds, its high part at most
   `fold_i` coefficients, the final polynomial at most `2^(μ - A) + fold` (`decLevelsP_shaped`).
 -/
@@ -26,34 +27,43 @@ open LeanVM.Protocol.EndToEnd.Sound
 
 /-! ## The words' rows -/
 
-/-- The roots' rows fit their levels: width `w ≤ 2^ℓ_i` at level `0`, `w ≤ 3·2^ℓ_i` deeper. -/
+/-- The roots' rows fit their levels: `max w 64 ≤ 2^ℓ_i` at level `0`, `w ≤ 3·2^ℓ_i` deeper. -/
 def rowsOK (μ R : ℕ) : ℕ → List (ℕ × ℕ) → Bool
   | _, [] => true
   | i, (_, w) :: ss =>
-    decide ((if i = 0 then w else w / 3) ≤ 2 ^ (Whir.Sound.lvC μ R i).2.2.1) &&
+    decide ((if i = 0 then max w (2 ^ EndToEnd.laneBits) else w / 3) ≤
+        2 ^ (Whir.Sound.lvC μ R i).2.2.1) &&
       rowsOK μ R (i + 1) ss
 
-theorem extRow_length_third : ∀ l : List K, (Verifier.extRow l).length ≤ l.length / 3
-  | [] => by simp [Verifier.extRow]
-  | [_] => by simp [Verifier.extRow]
-  | [_, _] => by simp [Verifier.extRow]
-  | a :: b :: c :: l => by
-    have := extRow_length_third l
-    simp only [Verifier.extRow, List.length_cons]
-    omega
+/-- Narrower roots fit where wider ones do. -/
+theorem rowsOK_mono {μ R : ℕ} : ∀ {i : ℕ} {ss ss' : List (ℕ × ℕ)}, ShapesLE ss ss' →
+    rowsOK μ R i ss' = true → rowsOK μ R i ss = true
+  | _, [], [], .nil, _ => rfl
+  | i, (_, w) :: ss, (_, w') :: ss', .cons ⟨_, hw⟩ hs, hok => by
+    simp only at hw
+    simp only [rowsOK, Bool.and_eq_true, decide_eq_true_eq] at hok ⊢
+    refine ⟨le_trans ?_ hok.1, rowsOK_mono hs hok.2⟩
+    by_cases hi : i = 0
+    · simp only [hi, ↓reduceIte]
+      exact max_le_max hw le_rfl
+    · simp only [hi, ↓reduceIte]
+      exact Nat.div_le_div_right hw
 
 /-- A row of word `i` of a root of width `w`. -/
-theorem laneRow_size_le (d : LeanVM.Ram.Dict) (i : ℕ) (x : Digest256 × ℕ × ℕ × ℕ) (v : ℕ) :
-    (AS.laneRow i (leavesD d x) x.2.1 x.2.2.1 v).size ≤ if i = 0 then x.2.2.1 else x.2.2.1 / 3 := by
+theorem laneRow_size_le (d : LeanVM.Ram.Dict) (i : ℕ) (x : Digest256 × ℕ × ℕ) (v : ℕ) :
+    (AS.laneRow i (leavesD d x) x.2.1 x.2.2 v).size ≤
+      if i = 0 then max x.2.2 (2 ^ EndToEnd.laneBits) else x.2.2 / 3 := by
   have hl := leafAt_leavesD_length d x v
-  unfold AS.laneRow Whir.Sound.lanesOf
-  split
-  · simp [hl]
-  · simpa [hl] using extRow_length_third (leafAt (leavesD d x) x.2.1 x.2.2.1 v)
+  unfold AS.laneRow Verifier.lanesOf
+  by_cases hi : i = 0
+  · simp only [hi, ↓reduceIte, List.size_toArray, List.length_append, List.length_map,
+      List.length_replicate, hl]
+    omega
+  · simpa [hi, hl] using (Verifier.length_extRow (leafAt (leavesD d x) x.2.1 x.2.2 v)).le
 
 /-- **The words' rows**, from root `i` on. -/
 theorem wordsGoD_rows_le (d : LeanVM.Ram.Dict) (μ R : ℕ) : ∀ (i : ℕ)
-    (roots : List (Digest256 × ℕ × ℕ × ℕ)), rowsOK μ R i (roots.map rootShape) = true →
+    (roots : List (Digest256 × ℕ × ℕ)), rowsOK μ R i (roots.map rootShape) = true →
     ∀ j x, (((wordsGoD d μ R i roots).getD j #[]).getD x #[]).size ≤
       2 ^ (Whir.Sound.lvC μ R (i + j)).2.2.1
   | i, [], _, j, x => by simp [wordsGoD]

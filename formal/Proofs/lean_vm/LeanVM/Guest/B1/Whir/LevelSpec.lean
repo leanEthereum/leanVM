@@ -29,20 +29,19 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-/-- The opened rows' lanes in `eq_kernel` order (V: `whirLevels`' `lanesOf`). -/
-def specLanes (index : ℕ) (row : List K) : List E :=
-  if index = 0 then row.reverse.map ofK else extRow row
-
 /-- A level's fold rounds (V: `whirLevels`' first `sumcheck`): the state with the folded claim and
 the alphas appended, and the alphas. -/
 def levelFolds (fold : ℕ) (s : WhirState) : VerifierProgram (WhirState × List E) := do
   let (alphas, claim) ← sumcheck s.claim 3 (List.replicate fold none)
   return ({ s with claim := claim, alphas := s.alphas ++ alphas }, alphas)
 
-/-- A non-final level's batched query values (V: `whirLevels`' `batched`). -/
-def levelBatched (index : ℕ) (alphas : List E) (words : List (List K)) (lam : E) (n : ℕ) : E :=
-  sumE (List.zipWith (fun row queryWeight ↦ queryWeight * foldRow (specLanes index row) alphas)
-    words (powers lam n))
+/-- A non-final level's batched query values (V: `whirLevels`' `batched`), the level of index
+`index` folding `fold` variables. -/
+def levelBatched (index fold : ℕ) (alphas : List E) (words : List (List K)) (lam : E) (n : ℕ) :
+    E :=
+  sumE (List.zipWith
+    (fun row queryWeight ↦ queryWeight * foldRow (lanesOf index fold row) alphas) words
+    (powers lam n))
 
 /-- A non-final level after its folds (V: `whirLevels`, the `next :: _` arm): from the state `s`
 and the level's alphas, up to the glued state. -/
@@ -50,7 +49,7 @@ def levelNext (logN index : ℕ) (level next : Whir.Level) (s : WhirState) (alph
     VerifierProgram WhirState := do
   let mu := logN - s.alphas.length
   let depth := mu + level.logInvRate
-  VerifierProgram.readCommitment (levelHeight mu next) (3 * 2 ^ next.fold) (3 * 2 ^ next.fold)
+  VerifierProgram.readCommitment (levelHeight mu next) (3 * 2 ^ next.fold)
   let oodPoint ← VerifierProgram.sampleChallenges mu
   let oodValue ← VerifierProgram.readScalar
   VerifierProgram.grindProofOfWork Whir.queryGrindingBits
@@ -58,7 +57,7 @@ def levelNext (logN index : ℕ) (level next : Whir.Level) (s : WhirState) (alph
   let lam ← VerifierProgram.sampleChallenge
   let words ← VerifierProgram.queryOpenings index queries
   return glueLevel s lam mu oodPoint oodValue queries (powers lam queries.length)
-    (levelBatched index alphas words lam queries.length)
+    (levelBatched index level.fold alphas words lam queries.length)
 
 /-- The final level after its folds (V: `whirLevels`, the `[]` arm), up to the terminal. -/
 def levelLast (logN laneFolds index : ℕ) (level : Whir.Level) (s : WhirState) (alphas : List E) :
@@ -70,7 +69,7 @@ def levelLast (logN laneFolds index : ℕ) (level : Whir.Level) (s : WhirState) 
   let queries ← sampleQueries depth level.queries
   let words ← VerifierProgram.queryOpenings index queries
   VerifierProgram.require ((List.zip queries words).all fun (query, row) ↦
-    foldRow (specLanes index row) alphas = novelEval folded (subspaceAt mu (K.ofBits query)))
+    foldRow (lanesOf index level.fold row) alphas = novelEval folded (subspaceAt mu (K.ofBits query)))
   let (tail, claim) ← sumcheck s.claim 3 (List.replicate mu none)
   let point := s.alphas ++ tail
   let inner := s.glued.foldl
@@ -85,7 +84,7 @@ theorem whirLevelsOpen_next (logN laneFolds index : ℕ) (level next : Whir.Leve
         (levelNext logN index level next p.1 p.2).bind fun s ↦
           whirLevelsOpen logN laneFolds (index + 1) (next :: rest) s := by
   rw [whirLevelsOpen]
-  simp only [levelFolds, levelNext, levelBatched, specLanes, levelHeight, VerifierProgram.bind_eq,
+  simp only [levelFolds, levelNext, levelBatched, levelHeight, VerifierProgram.bind_eq,
     VerifierProgram.pure_eq, VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
 
 /-- **The final level**: its folds, then `levelLast`. -/
@@ -93,9 +92,8 @@ theorem whirLevelsOpen_last (logN laneFolds index : ℕ) (level : Whir.Level) (s
     whirLevelsOpen logN laneFolds index [level] s =
       (levelFolds level.fold s).bind fun p ↦ levelLast logN laneFolds index level p.1 p.2 := by
   rw [whirLevelsOpen]
-  simp only [levelFolds, levelLast, specLanes, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
+  simp only [levelFolds, levelLast, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
     VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
-  rfl
 
 end
 end LeanVM.Guest.B1.Whir

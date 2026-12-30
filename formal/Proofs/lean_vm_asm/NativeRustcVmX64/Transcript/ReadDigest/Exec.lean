@@ -14,9 +14,9 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.TStateReadDigest
 /-- The caller return address is at byte 96; the scalar temporaries start at byte 16. -/
 def slots : Slots := [(88, .rbp), (80, .r15), (72, .r14), (64, .r13), (56, .r12), (48, .rbx)]
 
-def entryS : SState := init [104, 784] [(.rsp, .ptr 0 96), (.rsi, .ptr 1 0)]
-def countS : SState := init [104, 784] [(.rsp, .ptr 0 8), (.rsi, .ptr 1 0)]
-def parseS : SState := init [104, 784, 32] [(.rsp, .ptr 0 8), (.rsi, .ptr 1 0)]
+def entryS : SState := init [104, 728] [(.rsp, .ptr 0 96), (.rsi, .ptr 1 0)]
+def countS : SState := init [104, 728] [(.rsp, .ptr 0 8), (.rsi, .ptr 1 0)]
+def parseS : SState := init [104, 728, 32] [(.rsp, .ptr 0 8), (.rsi, .ptr 1 0)]
   (aliases := [(.load 1 368 8, (2, 0))])
 def callS : SState := init [104] [(.rsp, .ptr 0 8)]
 def storeS : SState := init [104, 40] [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)]

@@ -459,8 +459,9 @@ the root, at a cap depth `2 ≤ cd`, for some slots: each path's opening
 `openOneWithHash` against the root; two neighbours are at increasing positions, where their
 openings agree, or at one position with one leaf digest, one fold and one path; path `k`'s slot is
 a query's, whose record holds its position, the mark `oqMark odd k` and the fold of its row at any
-challenges whose weights `eqw` holds; at level 0 every row leads with the zeros `zeros` names. -/
-theorem level_opened {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
+challenges whose weights `eqw` holds; a deeper row is `rowLen` words, and at level 0 a row is
+`2^folds - z` words, `zeros = g^z`. -/
+theorem level_opened {sh : Oq} {cd n N odd : ℕ} {ws : List QW}
     {cap flags capL flagsL eqw queries tabs nG oddG nLast zeros r0 r1 : E} {rets : List E}
     {root : Digest256}
     (hm : MeaningOpeningQueries sh cd n N odd rd ws
@@ -472,7 +473,7 @@ theorem level_opened {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
       (∀ w ∈ ws, (toOpening rd cap cd (sh.pd + cd) w).path.length = sh.pd + cd ∧
         w.1 < 2 ^ (sh.pd + cd) ∧
         Id.run (Compile.openOneWithHash (m := Id) keccak256 root (sh.pd + cd)
-          (rowLen sh.base sh.folds) w.1 (toOpening rd cap cd (sh.pd + cd) w)) = true) ∧
+          w.2.1.length w.1 (toOpening rd cap cd (sh.pd + cd) w)) = true) ∧
       (∀ k, k + 1 < ws.length →
         (ws.getD k default).1 < (ws.getD (k + 1) default).1 ∧
           PairAgrees keccak256 (sh.pd + cd) (toOpening rd cap cd (sh.pd + cd) (ws.getD k default))
@@ -486,27 +487,30 @@ theorem level_opened {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
         LoadHolds rd queries (qMark + slots.getD k 0) (oqMark odd k) ∧
         ∀ alphas : List E, alphas.length = sh.folds → FoldTabAt rd sh.base eqw alphas →
           LoadHolds rd queries (qFold + slots.getD k 0) (qwFold sh.base alphas (ws.getD k default))) ∧
-      (sh.base = 1 → ∀ w ∈ ws, ∃ z < l0Zeros, zeros = gen ^ z ∧
-        w.2.1.take z = List.replicate z 0) := by
+      (sh.base ≠ 1 → ∀ w ∈ ws, w.2.1.length = rowLen sh.base sh.folds) ∧
+      (sh.base = 1 → ∀ w ∈ ws, ∃ z < zeroLanesCap, zeros = gen ^ z ∧ w.2.1.length = 2 ^ sh.folds - z) := by
   obtain ⟨-, -, -, -, -, -, slots, hsl, h0, hopen, htie⟩ := hm
   subst hcapL hflagsL
   have hlen : ∀ k < ws.length, (ws.getD k default).2.2.length = sh.pd := fun k hk ↦
     (hopen k hk).2.2.2.2.2.2.1
   have hpin := capPinned_all (P := fun a b ↦ ∀ alphas : List E, alphas.length = sh.folds →
       FoldTabAt rd sh.base eqw alphas → qwFold sh.base alphas b = qwFold sh.base alphas a) h0 hlen htie
-  refine ⟨slots, hsl, fun w hw ↦ ?_, fun k hk ↦ ?_, fun k hk ↦ ?_, fun hb w hw ↦ ?_⟩
+  refine ⟨slots, hsl, fun w hw ↦ ?_, fun k hk ↦ ?_, fun k hk ↦ ?_, fun hb w hw ↦ ?_, fun hb w hw ↦ ?_⟩
   · obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
     have hk' := hopen k hk
     have hp := hpin k hk
     rw [List.getD_eq_getElem _ _ hk] at hk' hp
     exact ⟨toOpening_path_length hk'.2.2.2.2.2.2.1, hk'.2.1,
-      openOne_toOpening hcd hcap hroot hk'.2.2.2.2.2.1 hk'.2.2.2.2.2.2.1 hk'.2.1 hp⟩
+      openOne_toOpening hcd hcap hroot rfl hk'.2.2.2.2.2.2.1 hk'.2.1 hp⟩
   · rcases htie k hk with ht | hs
     · exact Or.inl ⟨lt_of_tied ht, pairAgrees_tied hcd hcap (hlen k (by omega)) (hlen (k + 1) hk)
         (hopen k (by omega)).2.1 (hopen (k + 1) hk).2.1 (hpin k (by omega)) (hpin (k + 1) hk) ht⟩
     · exact Or.inr hs
   · obtain ⟨a, -, b, c, d, -⟩ := hopen k hk
     exact ⟨a, b, c, d⟩
+  · obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
+    have ht := (hopen k hk).2.2.2.2.2.1 hb
+    rwa [List.getD_eq_getElem _ _ hk] at ht
   · obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
     have ht := (hopen k hk).2.2.2.2.2.2.2 hb
     rwa [List.getD_eq_getElem _ _ hk] at ht

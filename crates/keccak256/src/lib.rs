@@ -7,7 +7,7 @@
 //! - [`hash`] / [`Hasher`], Keccak-256 over bytes, [`hash_many`], its batched form over equal-length inputs, and
 //!   [`pad`], a message as its blocks hold it.
 //! - [`shake256`], FIPS 202's SHAKE256 (the schemes' secrets), [`shake256_many`], over one-block inputs,
-//!   [`shake256_320_hash_many_from_state_uninit`], over public inputs, and [`hash_secret`], Keccak-256 of a secret.
+//!   [`shake256_320_hash_many_uninit`], over public inputs, and [`hash_secret`], Keccak-256 of a secret.
 //! - [`positions`], the permutation one bit position at a time, as `keccak_gkr` proves it.
 //! - [`th`], the tweakable hash of leanXMSS and leanSPHINCS, keyed by FIPS 205's compressed address [`adrs`], and
 //!   [`frame`], FIPS 205's pure framing of a context.
@@ -101,7 +101,7 @@ pub const END_BIT: u64 = (PAD_LAST as u64) << 56;
 mod lanes;
 pub mod positions;
 
-pub use lanes::{first_nonce, hash_many, hash_many_from_state, hash_many_from_state_uninit, keccak_f_many, lanes};
+pub use lanes::{first_nonce, hash_many, hash_many_uninit, keccak_f_many, lanes};
 
 #[cfg(all(target_arch = "x86_64", target_feature = "avx512f"))]
 mod single_avx512;
@@ -382,7 +382,13 @@ pub fn path_fold<const N: usize>(
 /// Keccak-256 of `data`, Ethereum's `keccak256`: FIPS 202's sponge over Keccak-f\[1600\] with
 /// rate [`RATE`] and Keccak's original padding.
 pub fn hash(data: &[u8]) -> [u8; OUT_LEN] {
-    hash_from_state(data, &[0; STATE_LANES])
+    let mut state = [0; STATE_LANES];
+    let (blocks, tail) = data.as_chunks::<RATE>();
+    for block in blocks {
+        absorb(&mut state, &block_of(block));
+    }
+    absorb(&mut state, &final_block(tail, PAD_FIRST));
+    digest_of(&state)
 }
 
 /// `message` padded as [`hash`] pads it: its bytes, then the padding to the end of the last block.
@@ -400,33 +406,8 @@ pub fn hash_pair(left: &[u8; OUT_LEN], right: &[u8; OUT_LEN]) -> [u8; OUT_LEN] {
     hash(&pair)
 }
 
-/// The state after absorbing `n_blocks` all-zero blocks.
-///
-/// A leaf image that starts with whole zero blocks (the PCS's absent interleaving lanes) shares that prefix with
-/// every other leaf, so the committer computes this once and starts each leaf's sponge here. Nothing about the digest
-/// changes: a prefix's permutations depend on nothing after them, so the result is still the hash of the whole image.
-pub fn zero_prefix_state(n_blocks: usize) -> [u64; STATE_LANES] {
-    let mut state = [0; STATE_LANES];
-    for _ in 0..n_blocks {
-        keccak_f(&mut state);
-    }
-    state
-}
-
-/// [`hash`] continued from a sponge state that has absorbed whole blocks (see [`zero_prefix_state`]): `data` is the
-/// rest of the message.
-fn hash_from_state(data: &[u8], state: &[u64; STATE_LANES]) -> [u8; OUT_LEN] {
-    let mut state = *state;
-    let (blocks, tail) = data.as_chunks::<RATE>();
-    for block in blocks {
-        absorb(&mut state, &block_of(block));
-    }
-    absorb(&mut state, &final_block(tail, PAD_FIRST));
-    digest_of(&state)
-}
-
 // Below the code that the pinned verifier assembly compiles, whose panic locations carry its line numbers.
-pub use lanes::shake256_320_hash_many_from_state_uninit;
+pub use lanes::shake256_320_hash_many_uninit;
 
 #[cfg(test)]
 mod tests {
@@ -523,7 +504,7 @@ mod tests {
             for n in [0, 1, MAX_WIDTH, 2 * MAX_WIDTH + 1] {
                 let data = pattern(n * len);
                 let mut got = vec![MaybeUninit::uninit(); n * 40];
-                shake256_320_hash_many_from_state_uninit(&data, len, &[0; STATE_LANES], &mut got);
+                shake256_320_hash_many_uninit(&data, len, &mut got);
                 // SAFETY: the hash writes every byte of its output.
                 let got = unsafe { got.assume_init_ref() };
                 for (i, got) in got.chunks(40).enumerate() {
@@ -535,31 +516,16 @@ mod tests {
         }
     }
 
-    /// The batched hash, whole groups and the remainder, from the zero state and from a zero prefix, against hashing
-    /// each whole image.
+    /// The batched hash, whole groups and the remainder, against the one-input form.
     #[test]
     fn batched_hash_matches_one_shot() {
-        for zero_blocks in [0usize, 1, 3] {
-            let state = zero_prefix_state(zero_blocks);
-            for len in [0usize, 8, 64, 135, 136, 137, 200, 408, 512] {
-                for n in [1, MAX_WIDTH, 2 * MAX_WIDTH + 1] {
-                    let data: Vec<u8> = (0..n * len).map(|i| (i * 31 + zero_blocks) as u8).collect();
-                    let mut got = vec![0u8; n * OUT_LEN];
-                    hash_many_from_state(&data, len, &state, &mut got);
-                    for i in 0..n {
-                        let mut whole = vec![0u8; zero_blocks * RATE];
-                        whole.extend_from_slice(&data[i * len..(i + 1) * len]);
-                        assert_eq!(
-                            &got[i * OUT_LEN..][..OUT_LEN],
-                            &hash(&whole)[..],
-                            "{zero_blocks} {len} {n}"
-                        );
-                    }
-                    if zero_blocks == 0 {
-                        let mut plain = vec![0u8; n * OUT_LEN];
-                        hash_many(&data, len, &mut plain);
-                        assert_eq!(plain, got);
-                    }
+        for len in [0usize, 8, 64, 135, 136, 137, 200, 408, 512] {
+            for n in [1, MAX_WIDTH, 2 * MAX_WIDTH + 1] {
+                let data = pattern(n * len);
+                let mut got = vec![0u8; n * OUT_LEN];
+                hash_many(&data, len, &mut got);
+                for (i, got) in got.chunks(OUT_LEN).enumerate() {
+                    assert_eq!(got, &hash(&data[i * len..][..len])[..], "{len} {n}");
                 }
             }
         }

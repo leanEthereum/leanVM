@@ -114,7 +114,7 @@ theorem rowsAt (h : Fr m d) (pre : EachRowFinalPre a q rows mu m) :
   · intro i hi u hu t ht
     have hl := NativeRustcVm.length_wordBytes u
     rw [hl] at ht
-    rw [off_add, argEq h pre pre.1.2.2.1 _ (by change 8 * i + t < 48; omega), ← off_add]
+    rw [off_add, argEq h pre pre.1.2.2.1 _ (by change 8 * i + t < 40; omega), ← off_add]
     exact hu t (by rwa [hl])
   · exact argEq h pre pre.1.2.2.2.1
   · exact argEq h pre pre.1.2.2.2.2.1

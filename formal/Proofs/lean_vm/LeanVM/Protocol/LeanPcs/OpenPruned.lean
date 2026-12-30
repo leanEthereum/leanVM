@@ -89,20 +89,19 @@ variable (H : Bytes → Id Digest320)
 paths of the positions, `openWithHash` reads `prunedBytes` and returns, at each position, the leaf
 and the labelling's path, with the bytes before them. -/
 theorem openWithHash_pruned (node : ℕ → ℕ → Digest320) (leafAt : ℕ → List K) (root : Digest320)
-    (height width row : ℕ) (ps : List ℕ) (rest : Bytes)
-    (hleaf : ∀ q ∈ ps, ∃ words : List K, words.length = row ∧
-      leafAt q = List.replicate (width - row) 0 ++ words)
+    (height width : ℕ) (ps : List ℕ) (rest : Bytes)
+    (hleaf : ∀ q ∈ ps, (leafAt q).length = width)
     (h0 : ∀ q ∈ ps, node 0 q = H ((leafAt q).flatMap K.toBytes))
     (hnode : ∀ k < height, ∀ q ∈ ps, node (k + 1) (q / 2 ^ (k + 1)) =
       H (digestBytes (node k (2 * (q / 2 ^ (k + 1)))) ++
         digestBytes (node k (2 * (q / 2 ^ (k + 1)) + 1))))
     (hroot : ∀ q ∈ ps, node height (q / 2 ^ height) = root) :
-    openWithHash (m := Id) H root height width row ps
-        (rest ++ prunedBytes node leafAt height row ps) =
+    openWithHash (m := Id) H root height width ps
+        (rest ++ prunedBytes node leafAt height ps) =
       some (ps.map fun q ↦ ⟨q, leafAt q, pathAt node height q⟩, rest) := by
   have hasc := distinctPositions_pairwise ps
   have hmem {q : ℕ} : q ∈ distinctPositions ps ↔ q ∈ ps := mem_distinctPositions
-  have hleaves := readLeaves_pruned (width := width) (row := row) leafAt (distinctPositions ps) []
+  have hleaves := readLeaves_pruned (width := width) leafAt (distinctPositions ps) []
     (rest ++ (prunedSiblings node 0 height (distinctPositions ps)).reverse.flatten)
     fun q hq ↦ hleaf q (hmem.mp hq)
   have hnodes : ((distinctPositions ps).map fun q ↦ (q, leafAt q)).map

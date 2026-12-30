@@ -83,7 +83,7 @@ theorem xrun_bind {α β : Type} (f : α → VerifierProgram β) :
         · exact xrun_bind f _ _ _
         · rfl
     · rfl
-  | .commit height width row k, s, h => by
+  | .commit height width k, s, h => by
     simp only [VerifierProgram.bind, xrun]
     split
     · rcases Compile.absorb (m := Option) F s.sponge _ _ with _ | sp0
@@ -102,63 +102,50 @@ theorem xrun_bind {α β : Type} (f : α → VerifierProgram β) :
     · rfl
 
 /-- **The roots of an extracted run are its history's commitments**, the words extracted under
-the roots, for a program whose commitments' rows fit their leaves. -/
+the roots. -/
 theorem xrun_rootsInv {α : Type} :
     ∀ (p : VerifierProgram α) (s : VerifierProgramState) (h : List Ev) {a : α} {s' :
         VerifierProgramState} {h' : List Ev},
-      RowsFit p → RootsInv H s.roots h → xrun H F p s h = some (a, s', h') →
-        RootsInv H s'.roots h'
-  | .ret a, s, h, _, _, _, _, hR, hr => by
+      RootsInv H s.roots h → xrun H F p s h = some (a, s', h') → RootsInv H s'.roots h'
+  | .ret a, s, h, _, _, _, hR, hr => by
     simp only [xrun, Option.some.injEq, Prod.mk.injEq] at hr
     obtain ⟨-, rfl, rfl⟩ := hr
     exact hR
-  | .fail, s, h, _, _, _, _, _, hr => by simp [xrun] at hr
-  | .read k, s, h, _, _, _, hfit, hR, hr => by
+  | .fail, s, h, _, _, _, _, hr => by simp [xrun] at hr
+  | .read k, s, h, _, _, _, hR, hr => by
     simp only [xrun] at hr
     split at hr
     · rename_i x rest hs _
       simp only [Option.bind_eq_some_iff] at hr
       obtain ⟨sp, -, hr⟩ := hr
-      refine xrun_rootsInv (k x) _ _ ?_ ?_ hr
-      · exact RowsFit.of_after hfit (h := [Ev.read x]) (by simp [VerifierProgram.after])
-      · exact rootsInv_append_read hR x
+      exact xrun_rootsInv (k x) _ _ (by exact rootsInv_append_read hR x) hr
     · simp at hr
-  | .sample k, s, h, _, _, _, hfit, hR, hr => by
+  | .sample k, s, h, _, _, _, hR, hr => by
     simp only [xrun, Option.bind_eq_some_iff] at hr
     obtain ⟨r, -, hr⟩ := hr
-    refine xrun_rootsInv (k r.1) _ _ ?_ ?_ hr
-    · exact RowsFit.of_after hfit (h := [Ev.sample r.1]) (by simp [VerifierProgram.after])
-    · exact rootsInv_append_sample hR _
-  | .grind bits k, s, h, _, _, _, hfit, hR, hr => by
+    exact xrun_rootsInv (k r.1) _ _ (by exact rootsInv_append_sample hR _) hr
+  | .grind bits k, s, h, _, _, _, hR, hr => by
     simp only [xrun] at hr
     split at hr
     · simp only [Option.bind_eq_some_iff] at hr
       obtain ⟨r, -, hr⟩ := hr
       split at hr
-      · refine xrun_rootsInv k _ _ ?_ ?_ hr
-        · exact RowsFit.of_after hfit (h := [Ev.grind bits]) (by simp [VerifierProgram.after])
-        · exact rootsInv_append_grind hR bits
+      · exact xrun_rootsInv k _ _ (by exact rootsInv_append_grind hR bits) hr
       · simp at hr
     · simp at hr
-  | .commit height width row k, s, h, _, _, _, hfit, hR, hr => by
+  | .commit height width k, s, h, _, _, _, hR, hr => by
     simp only [xrun] at hr
     split at hr
     · simp only [Option.bind_eq_some_iff] at hr
       obtain ⟨sp0, -, sp1, -, hr⟩ := hr
-      refine xrun_rootsInv k _ _ ?_ ?_ hr
-      · exact RowsFit.of_after hfit (h := [Ev.commit height width fun _ ↦ []])
-          (by simp [VerifierProgram.after])
-      · exact rootsInv_append_commit hR _ height (hfit [] height width row k rfl)
+      exact xrun_rootsInv k _ _ (by exact rootsInv_append_commit hR _ height) hr
     · simp at hr
-  | .query i ps k, s, h, _, _, _, hfit, hR, hr => by
+  | .query i ps k, s, h, _, _, _, hR, hr => by
     simp only [xrun] at hr
     split at hr
     · split at hr
       · next openings rest ho =>
-        refine xrun_rootsInv (k (openings.map (·.leaf))) _ _ ?_ ?_ hr
-        · exact RowsFit.of_after hfit (h := [Ev.query (openings.map (·.leaf))])
-            (by simp [VerifierProgram.after])
-        · exact rootsInv_append_query hR _
+        exact xrun_rootsInv (k (openings.map (·.leaf))) _ _ (by exact rootsInv_append_query hR _) hr
       · simp at hr
     · simp at hr
 

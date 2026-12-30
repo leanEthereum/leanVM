@@ -24,14 +24,15 @@ on the stack's table and the batched claims' weight table in the WHIR variable o
 level's word, the out-of-domain values, the final level's folded lane and the tail sumcheck.
 
 * `honestOpening μ R q claims`: the batching challenge, then those levels.
-* `stackCommit μ R q`, `follows_commitStack`: the stack's word, which `commitStack` reads, its
-  leaves carried from the first lane that holds a nonzero cell on.
+* `stackCommit μ R lanes q`, `follows_commitStack`: the stack's word, which `commitStack` reads,
+  its leaves the first `lanes` lanes, past which the stack's cells are zero.
 * `OpeningComplete`: **perfect completeness of the stacked opening as a simulation**: for an
-  admissible `(μ, R)` and at most `maxStackedClaims` stack claims that hold of `q` with
-  multilinear weights, `honestOpening` follows `verifyStackedOpening` from the commitments
-  `[stackCommit μ R q]`. Every `require` holds: the claim count, each level's query check of the
-  final level, and the terminal check. Its proof is `openingComplete` (`OpeningProof.lean`); the
-  consequences below take it as a hypothesis.
+  admissible `(μ, R)`, a stack whose cells past its first `lanes` lanes are zero and at most
+  `maxStackedClaims` stack claims that hold of `q` with multilinear weights, `honestOpening`
+  follows `verifyStackedOpening` from the commitments `[stackCommit μ R lanes q]`. Every
+  `require` holds: the claim count, each level's query check of the final level, and the terminal
+  check. Its proof is `openingComplete` (`OpeningProof.lean`); the consequences below take it as a
+  hypothesis.
 * `follows_verifyStackedOpening`, `runFrom_verifyStackedOpening`: the simulation, and the
   interactive run it gives against every challenge function.
 -/
@@ -157,54 +158,56 @@ def honestOpening (μ R : ℕ) (q : Column μ) (claims : List StackClaim) : Scri
   | none => return ()
   | some config => levelsA μ config (basisTable μ scales claims).toArray (stackTable μ q).toArray
 
-/-- The commitment the opening opens at level `0`: the stack's word, `2^(μ−6+R)` leaves of `64`
-words. -/
-def stackCommit (μ R : ℕ) (q : Column μ) : ℕ × ℕ × Word :=
-  (μ - laneBits + R, 2 ^ laneBits, stackWord μ R q)
+/-- The commitment the opening opens at level `0`: the stack's word, `2^(μ−6+R)` leaves of
+`lanes` words. -/
+def stackCommit (μ R lanes : ℕ) (q : Column μ) : ℕ × ℕ × Word :=
+  (μ - laneBits + R, lanes, stackWord μ R lanes q)
 
-/-- **The honest commitment follows `commitStack`**, where the stack's cells from lane `lanes`
-on are zero. -/
+/-- **The honest commitment follows `commitStack`.** -/
 theorem follows_commitStack {μ R lanes : ℕ} (hadm : Whir.Admissible μ R) (q : Column μ)
-    (hlanes : lanes ≤ 2 ^ laneBits)
-    (hq : ∀ x, lanes * 2 ^ (μ - laneBits) ≤ x → q.values.getD x 0 = 0) (cs : Commits) :
-    Follows (fun cs' _ _ ↦ cs' = cs ++ [stackCommit μ R q]) (Script.commitS (stackWord μ R q))
-      (commitStack μ R lanes) cs := by
+    (cs : Commits) :
+    Follows (fun cs' _ _ ↦ cs' = cs ++ [stackCommit μ R lanes q])
+      (Script.commitS (stackWord μ R lanes q)) (commitStack μ R lanes) cs := by
   obtain ⟨q₀, rest, hc, _⟩ := exists_ladder hadm
   simp only [commitStack, hc, Verifier.liftOption, VerifierProgram.bind_eq,
       VerifierProgram.ret_bind, levelHeight]
-  exact Follows.commitS_commitP ⟨hlanes, wellShaped_stackWord μ R q, take_stackWord q hq⟩ cs
+  exact Follows.commitS_commitP (wellShaped_stackWord μ R lanes q) cs
 
 /-- **Perfect completeness of the stacked opening, as a simulation**: see the module docstring. -/
 def OpeningComplete : Prop :=
-  ∀ {μ R : ℕ}, Whir.Admissible μ R → ∀ (q : Column μ) (claims : List StackClaim),
-    claims.length ≤ maxStackedClaims → (∀ c ∈ claims, StackClaim.Holds μ c q) →
-    (∀ c ∈ claims, IsMultilinearFn μ c.1) →
+  ∀ {μ R lanes : ℕ}, Whir.Admissible μ R → lanes ≤ 2 ^ laneBits → ∀ (q : Column μ),
+    (∀ x, lanes * 2 ^ (μ - laneBits) ≤ x → q.values.getD x 0 = 0) →
+    ∀ (claims : List StackClaim), claims.length ≤ maxStackedClaims →
+    (∀ c ∈ claims, StackClaim.Holds μ c q) → (∀ c ∈ claims, IsMultilinearFn μ c.1) →
     Follows (fun _ _ _ ↦ True) (honestOpening μ R q claims) (verifyStackedOpening μ R claims)
-      [stackCommit μ R q]
+      [stackCommit μ R lanes q]
 
 /-- The simulation, from `OpeningComplete`. -/
-theorem follows_verifyStackedOpening (hW : OpeningComplete) {μ R : ℕ} (hadm : Whir.Admissible μ R)
-    (q : Column μ) (claims : List StackClaim) (hlen : claims.length ≤ maxStackedClaims)
+theorem follows_verifyStackedOpening (hW : OpeningComplete) {μ R lanes : ℕ}
+    (hadm : Whir.Admissible μ R) (hlanes : lanes ≤ 2 ^ laneBits) (q : Column μ)
+    (hq : ∀ x, lanes * 2 ^ (μ - laneBits) ≤ x → q.values.getD x 0 = 0)
+    (claims : List StackClaim) (hlen : claims.length ≤ maxStackedClaims)
     (hholds : ∀ c ∈ claims, StackClaim.Holds μ c q) (hml : ∀ c ∈ claims, IsMultilinearFn μ c.1) :
     Follows (fun _ _ _ ↦ True) (honestOpening μ R q claims) (verifyStackedOpening μ R claims)
-      [stackCommit μ R q] :=
-  hW hadm q claims hlen hholds hml
+      [stackCommit μ R lanes q] :=
+  hW hadm hlanes q hq claims hlen hholds hml
 
 /-- **Perfect completeness of the stacked opening**, from `OpeningComplete`: from any history
 whose only commitment is the stack's honest word, every strategy that sends what the honest
 prover sends after that history makes the interactive run of `verifyStackedOpening` return `()`
 against every challenge function, its run shaped. -/
-theorem runFrom_verifyStackedOpening (hW : OpeningComplete) {μ R : ℕ}
-    (hadm : Whir.Admissible μ R) (q : Column μ) (claims : List StackClaim)
+theorem runFrom_verifyStackedOpening (hW : OpeningComplete) {μ R lanes : ℕ}
+    (hadm : Whir.Admissible μ R) (hlanes : lanes ≤ 2 ^ laneBits) (q : Column μ)
+    (hq : ∀ x, lanes * 2 ^ (μ - laneBits) ≤ x → q.values.getD x 0 = 0) (claims : List StackClaim)
     (hlen : claims.length ≤ maxStackedClaims) (hholds : ∀ c ∈ claims, StackClaim.Holds μ c q)
     (hml : ∀ c ∈ claims, IsMultilinearFn μ c.1) (h : List Ev)
-    (hcs : commits h = [stackCommit μ R q]) (S : Strategy)
+    (hcs : commits h = [stackCommit μ R lanes q]) (S : Strategy)
     (hS : ∀ e, S.msg (h ++ e) = (honestOpening μ R q claims).msgAt e ∧
       S.word (h ++ e) = (honestOpening μ R q claims).wordAt e) (chal : List Ev → E) :
     S.runFrom chal (verifyStackedOpening μ R claims) h = some () ∧
       S.ShapedFrom chal (verifyStackedOpening μ R claims) h := by
   obtain ⟨⟨b, hb, -⟩, hsh⟩ := runFrom_of_follows' S chal hS
-    (hcs ▸ follows_verifyStackedOpening hW hadm q claims hlen hholds hml)
+    (hcs ▸ follows_verifyStackedOpening hW hadm hlanes q hq claims hlen hholds hml)
   exact ⟨hb, hsh⟩
 
 end

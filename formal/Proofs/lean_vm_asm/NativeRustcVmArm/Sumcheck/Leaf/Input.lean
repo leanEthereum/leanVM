@@ -12,8 +12,8 @@ open NativeVm.Model NativeRustcVm.Transcript.RowsLeaf
 
 @[expose] public section
 
-abbrev rowEnd (r : RowsW) (k : Nat) := r.bytes.length - k * (8 * r.row)
-abbrev rowStart (r : RowsW) (k : Nat) := r.bytes.length - (k + 1) * (8 * r.row)
+abbrev rowEnd (r : RowsW) (k : Nat) := r.bytes.length - k * (8 * r.width)
+abbrev rowStart (r : RowsW) (k : Nat) := r.bytes.length - (k + 1) * (8 * r.width)
 
 /-- The selected row lies in the readable proof area, apart from the leaf hash's stack. -/
 structure Input (m : MachineData) (a : NativeRustcVm.Region) (r : RowsW) (P : BitVec 64) : Prop where
@@ -23,9 +23,9 @@ structure Input (m : MachineData) (a : NativeRustcVm.Region) (r : RowsW) (P : Bi
   bytes : NativeRustcVm.BytesAt m.dmem P r.bytes
   inside : InArea a P r.bytes.length
   aStack : NativeRustcVm.Apart a.addr a.size (stackBelow m keccak256WordsLeafStack) keccak256WordsLeafStack
-  rStack : NativeRustcVm.Apart (rowsPtr m) 48 (stackBelow m keccak256WordsLeafStack) keccak256WordsLeafStack
+  rStack : NativeRustcVm.Apart (rowsPtr m) 40 (stackBelow m keccak256WordsLeafStack) keccak256WordsLeafStack
   aWrap : NativeRustcVm.NoWrap a.addr a.size
-  rWrap : NativeRustcVm.NoWrap (rowsPtr m) 48
+  rWrap : NativeRustcVm.NoWrap (rowsPtr m) 40
   klt : m.regs.X4.toNat < r.positions.size
 
 end
@@ -41,33 +41,38 @@ theorem input {q : BitVec 64} (h : Keccak256WordsLeafPre a q r m) : ∃ P, Input
   exact ⟨P, ⟨⟨q, ha⟩, hP, hsz, hb, hi, hapA, hapR, hnA, hnR, hk⟩⟩
 
 omit [Labels] in
+theorem Input.width (g : Input m a r P) : r.width ≤ 64 := by
+  obtain ⟨_, hr⟩ := g.ra
+  exact hr.width_le
+
+omit [Labels] in
 theorem Input.len (g : Input m a r P) : r.bytes.length ≤ 114176 := by
   obtain ⟨_, hr⟩ := g.ra
-  have hw : r.zeros + r.row ≤ 64 := hr.width_le
+  have hw := g.width
   have hn : r.positions.size ≤ 223 := by
     have := hr.positions.1
     rwa [Array.length_toList] at this
   rw [hr.bytes_len]
-  calc 8 * r.row * r.positions.size ≤ 8 * 64 * 223 :=
-        Nat.mul_le_mul (Nat.mul_le_mul_left 8 (by omega)) hn
+  calc 8 * r.width * r.positions.size ≤ 8 * 64 * 223 :=
+        Nat.mul_le_mul (Nat.mul_le_mul_left 8 hw) hn
     _ = 114176 := rfl
 
 omit [Labels] in
 theorem Input.ends (g : Input m a r P) :
-    m.regs.X4.toNat * (8 * r.row) + 8 * r.row ≤ r.bytes.length := by
+    m.regs.X4.toNat * (8 * r.width) + 8 * r.width ≤ r.bytes.length := by
   obtain ⟨_, hr⟩ := g.ra
   simpa only [Nat.add_mul, Nat.one_mul] using rowEnd_le g.klt hr.bytes_len
 
 omit [Labels] in
 theorem Input.rowWord (g : Input m a r P) (h : StackOk m keccak256WordsLeafStack)
-    {d : MachineData} (hb : Body m d) {i : Nat} (hL : r.zeros ≤ i) (hU : i < width r) :
-    let p := off P (rowStart r m.regs.X4.toNat + 8 * (i - r.zeros))
+    {d : MachineData} (hb : Body m d) {i : Nat} (hU : i < r.width) :
+    let p := off P (rowStart r m.regs.X4.toNat + 8 * i)
     NativeRustcVm.NoWrap p 8 ∧ NativeRustcVm.Mapped d.dmem p 8 ∧
-      NativeRustcVm.WordAt d.dmem p (word r m.regs.X4.toNat i) := by
+      NativeRustcVm.WordAt d.dmem p (word r m.regs.X4.toNat i) ∧
+      NativeRustcVm.Apart p 8 (stackBelow m keccak256WordsLeafStack) keccak256WordsLeafStack := by
   obtain ⟨_, hr⟩ := g.ra
   have he := g.ends
-  change i < r.zeros + r.row at hU
-  let j := rowStart r m.regs.X4.toNat + 8 * (i - r.zeros)
+  let j := rowStart r m.regs.X4.toNat + 8 * i
   have hj : j + 8 ≤ r.bytes.length := by
     simp only [j, rowStart, Nat.add_mul, Nat.one_mul]
     omega
@@ -84,10 +89,10 @@ theorem Input.rowWord (g : Input m a r P) (h : StackOk m keccak256WordsLeafStack
     unfold NativeRustcVm.Apart
     omega
   have hw : NativeRustcVm.WordAt d.dmem (off P j) (word r m.regs.X4.toNat i) := by
-    rw [word, ite_eq_left hU, leafWord_row g.klt hr.bytes_len hL hU]
+    rw [word, ite_eq_left hU, leafWord_row g.klt hr.bytes_len hU]
     exact NativeRustcVm.BytesAt.of_sameOutside_apart (wordAt_of_bytesAt g.bytes hj)
       hb.same hApart' hn (stack_nw h)
-  exact ⟨hn, fun i hi ↦ by rw [hw i (by rwa [length_wordBytes])]; rfl, hw⟩
+  exact ⟨hn, fun i hi ↦ by rw [hw i (by rwa [length_wordBytes])]; rfl, hw, hApart'⟩
 
 end
 end NativeRustcVmArm.Sumcheck.Leaf

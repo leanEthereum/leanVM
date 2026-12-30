@@ -15,7 +15,7 @@ Region 0 the 224-byte frame and the return address (R15, R14, RBX pushed at `216
 `ladder`'s result at `16` to `200`; the call's return address at `0`). `entryS` at the entry (`b0`:
 the prologue, R14 the `TState`, R15 `μ`, RBX the lanes, `call ladder` on the frame); `retS` from
 the return (`b1`: the tag; `b2`: the count in `1..7`; `b3`: AL = `0`, the epilogue; `b4`: level
-`0`'s shape into RSI, RDX, the lanes into RCX, the registers restored, the tail call of
+`0`'s height into RSI, the lanes into RDX, the registers restored, the tail call of
 `read_commitment`).
 -/
 
@@ -79,8 +79,7 @@ public theorem end_b4 : slotsLoaded slots (after b4 S2) = true ∧
     keepsOthers slots (after b4 S2) = true ∧ (after b4 S2).reg .rsp = some (.ptr 0 224) ∧
     (after b4 S2).mem = [] ∧ (after b4 S2).reg .rdi = some (.reg .r14) ∧
     (after b4 S2).reg .rsi = some heightSym ∧
-    (after b4 S2).reg .rdx = some (.bin .shl .W64 (.lit 1) (.load 0 24 8)) ∧
-    (after b4 S2).reg .rcx = some (.reg .rbx) := by
+    (after b4 S2).reg .rdx = some (.reg .rbx) := by
   decide +kernel
 
 end NativeRustcVmX64.Layout.CommitStack

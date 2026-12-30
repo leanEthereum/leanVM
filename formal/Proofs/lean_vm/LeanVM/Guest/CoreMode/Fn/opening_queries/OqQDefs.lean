@@ -30,7 +30,7 @@ def PrevRun (rd : Reader) (pd cd : ℕ) (link : E) : Prop :=
   ∀ v, LoadHolds rd link 0 v → v = 0 ∨ ∃ (w0 : QW) (f0 : E), w0.1 < 2 ^ (pd + cd) ∧ RunHolds rd v pd cd w0 f0
 
 /-- The paths a loop iteration walks: two at level 0, one deeper. -/
-def oqPaths (sh : OqShape) : ℕ := if sh.base = 1 then 2 else 1
+def oqPaths (sh : Oq) : ℕ := if sh.base = 1 then 2 else 1
 
 /-- **The level at an instance of an opening function**, a row `(specialization, loop, first, shape)` of
 `openingQueriesLoops`: the level's records and tables at its parameters; at a loop iteration, the word at the link

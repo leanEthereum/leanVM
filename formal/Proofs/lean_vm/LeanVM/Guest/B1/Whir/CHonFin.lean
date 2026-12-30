@@ -188,7 +188,7 @@ theorem fin_of {h : OsHD} {Sp : OsSpD} {b : ℕ} {cur tabs : E} {xs : List E} {D
         fun i hi ↦ osH_special hH (hNm.2.2.2.1 i hi).2.2 _ _⟩
       · have r := hrun i hi
         rw [h.recs_getD hL hyr hi]
-        exact h.recStored_of hHS hm p9 p10 p6 p7 p11 hi r.ix r.F r.mu r.ql r.z0 r.Q r.qs
+        exact h.recStored_of hHS hm p9 p10 p6 p7 p11 hi r.ix r.fold r.F r.mu r.ql r.z0 r.Q r.qs
       · rw [p7]; exact (h.mid_glue hHS hm hi).2.2
       · rw [p4]; exact h.fch_all hHS hm hF.Gl
       · rw [htch]; exact h.tail_reads hHS hm hTl

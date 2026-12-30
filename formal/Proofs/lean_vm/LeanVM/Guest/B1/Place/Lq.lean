@@ -49,10 +49,10 @@ open LeanVM.Protocol.Verifier hiding Layout
 @[expose] public section
 
 /-- The `opening_queries` specialization of `level_queries` at the entry's numbers. -/
-abbrev lqOqN (base folds leaf d cd : ℕ) : FnId := oqName base folds leaf (d - cd)
+abbrev lqOqN (base folds d cd : ℕ) : FnId := oqName base folds (d - cd)
 
 /-- Its shape. -/
-abbrev lqOqS (base folds leaf d cd : ℕ) : Oq := (oqShapeOf (lqOqN base folds leaf d cd)).oq
+abbrev lqOqS (base folds d cd : ℕ) : Oq := oqShapeOf (lqOqN base folds d cd)
 
 /-- `opening_queries` opens every query: its first paths and its iterations' two (level 0) or
 one (deeper) are the `q` queries. -/

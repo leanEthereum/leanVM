@@ -141,7 +141,7 @@ theorem oqIterDR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tab
   link_omega
 
 /-- A level-0 iteration's bound: its eight words, its rows' call's frame, two rows of
-`32` cells, two positions. -/
+`32` cells and their leaves' first words, two positions. -/
 def iter1M (cW : ℕ) (s : Guest.B1.Oq) : ℕ :=
   2 * loopQM cW s + 138 * cW + 800000
 
@@ -170,6 +170,8 @@ theorem oqIter1R_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tab
     fun x ↦ logGTR_le h x (by omega)
   have hgd : ∀ (l : List ℕ) i, i < 128 → List.getD.c0.price l i 1 ≤ 300 * i + 420 :=
     fun l i hi ↦ Sharp.getD_le l (by omega) 1
+  have htk : ∀ (n : ℕ) (l : List K), n < 2 ^ 64 → List.take.c0.price n l ≤ loop n 0 :=
+    fun n l hn ↦ Ext.take_le n l hn
   have e0 := level0RowsFns_le
   have e1 := siteRun_le hT.oqLoopL0.s (k := sh * 8) (n := 8) (by omega)
   have e2 := fwList_siteRun_le h fl hT.oqLoopL0 (sh * 8) 8
@@ -178,7 +180,10 @@ theorem oqIter1R_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tab
   rw [Auto.LeanVM.Guest.DecodeR.oqIter1R.c0.price_eq]
   generalize Guest.DecodeR.logGTR d
     ((fwList d L fl (siteRun T.oqLoopL0 (sh * 8) 8)).toArray.getD 0 0) 128 = z at *
-  bound_by [hlq, hsr, hrow, hcl, hfr, hlg, hgd]
+  have hL := Guest.B1.l0Lanes_le z
+  have := Ext.op_le_word (o := .truncatedSubtract) (a := 64) (b := z) (by decide) (by omega)
+    (by decide)
+  bound_by [hlq, hsr, hrow, hcl, hfr, hlg, hgd, htk]
   bound_ops
   unfold iter1M
   simp only [length_fwList, length_siteRun] at *

@@ -69,7 +69,7 @@ end
 
 public section
 
-theorem stack_eq : verifyStackedOpeningStack = 6080 := by decide
+theorem stack_eq : verifyStackedOpeningStack = 6064 := by decide
 
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 608 := by decide
 
@@ -140,13 +140,13 @@ variable (h : Parts a s layout target coefficients point slices cs z value m0)
 include h
 
 /-- The stack, the stack arguments, as numbers. -/
-theorem Parts.rsp : 6080 ≤ R0 m0 ∧ R0 m0 + 32 ≤ 2 ^ 64 := by
+theorem Parts.rsp : 6064 ≤ R0 m0 ∧ R0 m0 + 32 ≤ 2 ^ 64 := by
   have h1 := h.wt.1.1
   have h2 := h.args.2
   rw [stack_eq] at h1
   exact ⟨h1, by omega⟩
 
-theorem Parts.sb : (stackBelow m0 verifyStackedOpeningStack).toNat = R0 m0 - 6080 := by
+theorem Parts.sb : (stackBelow m0 verifyStackedOpeningStack).toNat = R0 m0 - 6064 := by
   rw [stackBelow_toNat (by rw [stack_eq]; exact h.rsp.1), stack_eq]
 
 theorem Parts.fbn : (fb m0).toNat = R0 m0 - 608 :=
@@ -155,7 +155,7 @@ theorem Parts.fbn : (fb m0).toNat = R0 m0 - 608 :=
 /-- A byte of the stack, as a number. -/
 theorem Parts.inStack {q : BitVec 64} :
     NativeRustcVm.InRange (stackBelow m0 verifyStackedOpeningStack) verifyStackedOpeningStack q ↔
-      R0 m0 - 6080 ≤ q.toNat ∧ q.toNat < R0 m0 := by
+      R0 m0 - 6064 ≤ q.toNat ∧ q.toNat < R0 m0 := by
   have hs := h.sb
   have hr := h.rsp
   rw [inR (by unfold NativeRustcVm.NoWrap; rw [hs, stack_eq]; omega), hs, stack_eq]
@@ -172,7 +172,7 @@ theorem Parts.inFrame {q : BitVec 64} {n : Nat} (hn : n ≤ 616) :
 address. -/
 theorem Parts.off_nat {x : BitVec 64} {n : Nat}
     (hx : NativeRustcVm.Apart x n (stackBelow m0 verifyStackedOpeningStack) (verifyStackedOpeningStack + 8)) :
-    x.toNat + n ≤ R0 m0 - 6080 ∨ R0 m0 + 8 ≤ x.toNat := by
+    x.toNat + n ≤ R0 m0 - 6064 ∨ R0 m0 + 8 ≤ x.toNat := by
   have := h.sb
   unfold NativeRustcVm.Apart at hx
   rw [this, stack_eq] at hx
@@ -181,11 +181,11 @@ theorem Parts.off_nat {x : BitVec 64} {n : Nat}
 
 /-- The `TState` as numbers: below the stack or above the stack arguments. -/
 theorem Parts.t_nat : (tA m0).toNat + tstateBytes ≤ 2 ^ 64 ∧
-    ((tA m0).toNat + tstateBytes ≤ R0 m0 - 6080 ∨ R0 m0 + 32 ≤ (tA m0).toNat) := by
+    ((tA m0).toNat + tstateBytes ≤ R0 m0 - 6064 ∨ R0 m0 + 32 ≤ (tA m0).toNat) := by
   have h1 := h.off_nat h.wt.2.2.2.1.1
   have h2 := h.argt
   have h3 := h.ts.footprint.1.2
-  have ht : tstateBytes = 784 := rfl
+  have ht : tstateBytes = 728 := rfl
   unfold NativeRustcVm.Apart at h2
   unfold NativeRustcVm.NoWrap at h3
   have : (rspOf m0 + 8#64).toNat = R0 m0 + 8 := by
@@ -195,13 +195,13 @@ theorem Parts.t_nat : (tA m0).toNat + tstateBytes ≤ 2 ^ 64 ∧
 
 /-- The decoded area as numbers: below the stack or above the return address. -/
 theorem Parts.a_nat : a.addr.toNat + a.size ≤ 2 ^ 64 ∧
-    (a.addr.toNat + a.size ≤ R0 m0 - 6080 ∨ R0 m0 + 8 ≤ a.addr.toNat) :=
+    (a.addr.toNat + a.size ≤ R0 m0 - 6064 ∨ R0 m0 + 8 ≤ a.addr.toNat) :=
   ⟨h.ts.footprint.2.1.2, h.off_nat h.wt.2.2.2.1.2.1⟩
 
 /-- An output as numbers: below the stack or above the stack arguments. -/
 theorem Parts.out_nat {x : BitVec 64} {n : Nat} (hn : 0 < n) (ho : WhirOut m0 (tA m0) a x n verifyStackedOpeningStack)
     (ha : NativeRustcVm.Apart (rspOf m0 + 8#64) 24 x n) :
-    x.toNat + n ≤ 2 ^ 64 ∧ (x.toNat + n ≤ R0 m0 - 6080 ∨ R0 m0 + 32 ≤ x.toNat) := by
+    x.toNat + n ≤ 2 ^ 64 ∧ (x.toNat + n ≤ R0 m0 - 6064 ∨ R0 m0 + 32 ≤ x.toNat) := by
   have h1 := h.off_nat ho.1.2.2.2.2.1
   have h3 := ho.1.2.1
   unfold NativeRustcVm.Apart at ha
@@ -211,17 +211,17 @@ theorem Parts.out_nat {x : BitVec 64} {n : Nat} (hn : 0 < n) (ho : WhirOut m0 (t
   exact ⟨h3, by omega⟩
 
 theorem Parts.p_nat : (pA m0).toNat + whirBytes ≤ 2 ^ 64 ∧
-    ((pA m0).toNat + whirBytes ≤ R0 m0 - 6080 ∨ R0 m0 + 32 ≤ (pA m0).toNat) :=
+    ((pA m0).toNat + whirBytes ≤ R0 m0 - 6064 ∨ R0 m0 + 32 ≤ (pA m0).toNat) :=
   h.out_nat (by decide) h.po h.argp
 
 theorem Parts.sc_nat : (scA m0).toNat + scalesBytes ≤ 2 ^ 64 ∧
-    ((scA m0).toNat + scalesBytes ≤ R0 m0 - 6080 ∨ R0 m0 + 32 ≤ (scA m0).toNat) :=
+    ((scA m0).toNat + scalesBytes ≤ R0 m0 - 6064 ∨ R0 m0 + 32 ≤ (scA m0).toNat) :=
   h.out_nat (by decide) h.so h.argsc
 
 /-- An input as numbers: below the stack or above the return address. -/
 theorem Parts.in_nat {r : NativeRustcVm.Region} (hr : r ∈ vsoInputs m0) :
     r.addr.toNat + r.size ≤ 2 ^ 64 ∧
-      (r.addr.toNat + r.size ≤ R0 m0 - 6080 ∨ R0 m0 + 8 ≤ r.addr.toNat) :=
+      (r.addr.toNat + r.size ≤ R0 m0 - 6064 ∨ R0 m0 + 8 ≤ r.addr.toNat) :=
   ⟨(h.ins r hr).1.1.2, h.off_nat (h.ins r hr).1.2⟩
 
 /-- **The frame's bytes** are none of the outputs'. -/

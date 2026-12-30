@@ -100,7 +100,7 @@ private theorem readFolded (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   rw [Nat.add_assoc, b3_next] at hpc3
   have x0 : st3.data.regs.X0.toBitVec = tA m0 :=
     (reg_val hm3 (r := .X0) (v := .reg .X24) rfl).trans (congrArg UInt64.toBitVec h24)
-  have x1 : st3.data.regs.X1.toBitVec = loc m0 32 := reg_val hm3 (r := .X1) (v := .ptr 0 32) rfl
+  have x1 : st3.data.regs.X1.toBitVec = loc m0 24 := reg_val hm3 (r := .X1) (v := .ptr 0 24) rfl
   have hpow : ((Sym.bin .lslv .W64 (.lit 1) (.reg .X19)).eval (fenv m0 st.data [])).toNat = 2 ^ mu m0 := by
     change (BinOp.apply .lslv .W64 1 st.data.regs.X19.toBitVec).toNat = _
     rw [h19]
@@ -113,7 +113,7 @@ private theorem readFolded (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     exact hpow
   have hle : frameBytes + readScalarsStack ≤ finalLevelStack := by decide
   have hcap := c.foldedCap
-  have hn : 32 + 24 * 2 ^ mu m0 ≤ savedOff := by unfold savedOff; omega
+  have hn : 24 + 24 * 2 ^ mu m0 ≤ savedOff := by unfold savedOff; omega
   have hread : ReadScalarsPre a s0 st3.data := by
     refine ⟨c.stackOk' hf3 hle, c.rcAt' hf3 hle, ?_, ?_, ?_⟩
     · simpa only [x0, hd3] using hts
@@ -122,7 +122,7 @@ private theorem readFolded (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
       exact c.localOk' hf3 hle (Nat.le_trans hn (by decide))
   have hso : ∀ m', ReadScalarsPost a s0 st3.data m' → SameOutside st3.data.dmem m'.dmem fun q ↦
       InRange (stackBelow st3.data readScalarsStack) readScalarsStack q ∨
-      InRange (loc m0 32) (24 * 2 ^ mu m0) q ∨ InRange (tA m0) tstateBytes q := fun _ hq ↦
+      InRange (loc m0 24) (24 * 2 ^ mu m0) q ∨ InRange (tA m0) tstateBytes q := fun _ hq ↦
     NativeRustcVm.SameOutside.mono hq.2.2.2.1 fun _ h ↦ by
       rw [x0, x1, x2] at h
       rcases h with h | h | h
@@ -135,7 +135,7 @@ private theorem readFolded (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   have hs4 : SameOutside st3.data.dmem m4.dmem (fun q ↦ Ctx.Stk m0 q ∨ InRange (tA m0) tstateBytes q) :=
     NativeRustcVm.SameOutside.mono (hso m4 hq) fun _ h ↦ by
       rcases h with h | h | h
-      · exact .inl (c.in_stack hf3 hle (lo := 32) (n := 24 * 2 ^ mu m0) (Nat.le_trans hn (by decide)) (.inl h))
+      · exact .inl (c.in_stack hf3 hle (lo := 24) (n := 24 * 2 ^ mu m0) (Nat.le_trans hn (by decide)) (.inl h))
       · exact .inl (c.in_stack hf3 hle (Nat.le_trans hn (by decide)) (.inr h))
       · exact .inr h
   have ha4 : ArgAt m0 m4 := c.arg_keep hs4 (by simpa only [ArgAt, hd3] using ha)
@@ -204,17 +204,17 @@ theorem entry (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     rw [show BitVec.ofNat 64 (8 * 0) = 0#64 from rfl, BitVec.add_zero]
   have ha0 : ArgAt m0 st0.data := c.arg_keep (NativeRustcVm.SameOutside.mono (c.blk_stk hm0 hwf hmem)
     fun _ h ↦ Or.inl h) harg
-  have x0 : st0.data.regs.X0.toBitVec = loc m0 32 := reg_val hm0 (r := .X0) (v := .ptr 0 32) rfl
+  have x0 : st0.data.regs.X0.toBitVec = loc m0 24 := reg_val hm0 (r := .X0) (v := .ptr 0 24) rfl
   have x2 : st0.data.regs.X2.toNat = 768 := congrArg UInt64.toNat (reg_of hm0 (r := .X2) (v := .lit 768) rfl rfl)
   have hms : MemsetPre st0.data := by
     unfold MemsetPre; rw [x0, x2]
-    exact (c.locIn hf0 (N' := 0) (o := 32) (n := 768) (by decide) (by decide)).1
-  have hso : ∀ m', MemsetPost st0.data m' → SameOutside st0.data.dmem m'.dmem (InRange (loc m0 32) 768) :=
+    exact (c.locIn hf0 (N' := 0) (o := 24) (n := 768) (by decide) (by decide)).1
+  have hso : ∀ m', MemsetPost st0.data m' → SameOutside st0.data.dmem m'.dmem (InRange (loc m0 24) 768) :=
     fun _ hg ↦ by simpa only [x0, x2] using hg.2.2.1
-  refine c.call hf0 (N' := 0) (lo := 32) (n := 768) (by decide) (by decide) hmemset hpc0 hms
+  refine c.call hf0 (N' := 0) (lo := 24) (n := 768) (by decide) (by decide) hmemset hpc0 hms
     (fun m hg ↦ ⟨NativeRustcVm.SameOutside.mono (hso m hg) fun _ h ↦ Or.inr (Or.inl h), hg.2.2.2⟩)
     fun m1 hf1 hg hc ↦ ?_
-  have hstk := c.call_stk hf0 (N' := 0) (lo := 32) (n := 768) (by decide) (by decide)
+  have hstk := c.call_stk hf0 (N' := 0) (lo := 24) (n := 768) (by decide) (by decide)
     (NativeRustcVm.SameOutside.mono (hso m1 hg) fun _ h ↦ Or.inr h)
   have harg1 := c.arg_keep (NativeRustcVm.SameOutside.mono hstk fun _ h ↦ Or.inl h) ha0
   have hal0 := c.alpha_keep (NativeRustcVm.SameOutside.mono (c.blk_stk hm0 hwf hmem)

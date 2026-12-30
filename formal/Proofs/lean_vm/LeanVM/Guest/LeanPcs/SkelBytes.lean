@@ -35,47 +35,47 @@ open LeanVM.Guest.B1.Whir (WhirEnd)
 of openings left: the front, which holds the scalars, and the back, which holds each phase's pruned
 bytes before those of the phases read earlier. -/
 def skelBytes (H : Bytes → Digest320) :
-    List Op → List (Digest320 × ℕ × ℕ × ℕ) → List E → List (List Opening) → Bytes × Bytes
+    List Op → List (Digest320 × ℕ × ℕ) → List E → List (List Opening) → Bytes × Bytes
   | [], _, _, _ => ([], [])
   | .read :: sk, roots, x :: xs, os =>
     (x.toBytes ++ (skelBytes H sk roots xs os).1, (skelBytes H sk roots xs os).2)
   | .sample :: sk, roots, xs, os => skelBytes H sk roots xs os
   | .grind _ :: sk, roots, n :: xs, os =>
     (n.toBytes ++ (skelBytes H sk roots xs os).1, (skelBytes H sk roots xs os).2)
-  | .commit h w r :: sk, roots, x0 :: x1 :: xs, os =>
+  | .commit h w :: sk, roots, x0 :: x1 :: xs, os =>
     (x0.toBytes ++ (x1.toBytes ++
-        (skelBytes H sk (roots ++ [(rootOfScalars (x0, x1), h, w, r)]) xs os).1),
-      (skelBytes H sk (roots ++ [(rootOfScalars (x0, x1), h, w, r)]) xs os).2)
+        (skelBytes H sk (roots ++ [(rootOfScalars (x0, x1), h, w)]) xs os).1),
+      (skelBytes H sk (roots ++ [(rootOfScalars (x0, x1), h, w)]) xs os).2)
   | .query i _ _ :: sk, roots, xs, phase :: os => match roots[i]? with
-    | some (root, h, _, r) =>
+    | some (root, h, _) =>
       ((skelBytes H sk roots xs os).1,
-        (skelBytes H sk roots xs os).2 ++ prunedOfOpenings H root h r phase)
+        (skelBytes H sk roots xs os).2 ++ prunedOfOpenings H root h phase)
     | none => ([], [])
   | _, _, _, _ => ([], [])
 
 /-- **The proof's bytes along a skeleton, a phase's a level at a time** (`skelBytes`): no hash is
 computed. -/
 def skelBytesF :
-    List Op → List (Digest320 × ℕ × ℕ × ℕ) → List E → List (List Opening) → Bytes × Bytes
+    List Op → List (Digest320 × ℕ × ℕ) → List E → List (List Opening) → Bytes × Bytes
   | [], _, _, _ => ([], [])
   | .read :: sk, roots, x :: xs, os =>
     (x.toBytes ++ (skelBytesF sk roots xs os).1, (skelBytesF sk roots xs os).2)
   | .sample :: sk, roots, xs, os => skelBytesF sk roots xs os
   | .grind _ :: sk, roots, n :: xs, os =>
     (n.toBytes ++ (skelBytesF sk roots xs os).1, (skelBytesF sk roots xs os).2)
-  | .commit h w r :: sk, roots, x0 :: x1 :: xs, os =>
+  | .commit h w :: sk, roots, x0 :: x1 :: xs, os =>
     (x0.toBytes ++ (x1.toBytes ++
-        (skelBytesF sk (roots ++ [(rootOfScalars (x0, x1), h, w, r)]) xs os).1),
-      (skelBytesF sk (roots ++ [(rootOfScalars (x0, x1), h, w, r)]) xs os).2)
+        (skelBytesF sk (roots ++ [(rootOfScalars (x0, x1), h, w)]) xs os).1),
+      (skelBytesF sk (roots ++ [(rootOfScalars (x0, x1), h, w)]) xs os).2)
   | .query i _ _ :: sk, roots, xs, phase :: os => match roots[i]? with
-    | some (_, h, _, r) =>
-      ((skelBytesF sk roots xs os).1, (skelBytesF sk roots xs os).2 ++ prunedOfOpeningsF h r phase)
+    | some (_, h, _) =>
+      ((skelBytesF sk roots xs os).1, (skelBytesF sk roots xs os).2 ++ prunedOfOpeningsF h phase)
     | none => ([], [])
   | _, _, _, _ => ([], [])
 
 /-- **The walk a level at a time is the walk.** -/
 theorem skelBytesF_eq (H : Bytes → Digest320) : ∀ (sk : List Op)
-    (roots : List (Digest320 × ℕ × ℕ × ℕ)) (xs : List E) (os : List (List Opening)),
+    (roots : List (Digest320 × ℕ × ℕ)) (xs : List E) (os : List (List Opening)),
     skelBytesF sk roots xs os = skelBytes H sk roots xs os := by
   intro sk
   induction sk with
@@ -92,7 +92,7 @@ theorem skelBytesF_eq (H : Bytes → Digest320) : ∀ (sk : List Op)
       rcases xs with _ | ⟨x, xs⟩
       · simp [skelBytesF, skelBytes]
       · rw [skelBytesF, skelBytes, ih]
-    | commit ht w r =>
+    | commit ht w =>
       rcases xs with _ | ⟨x0, _ | ⟨x1, xs⟩⟩
       · simp [skelBytesF, skelBytes]
       · simp [skelBytesF, skelBytes]
@@ -101,7 +101,7 @@ theorem skelBytesF_eq (H : Bytes → Digest320) : ∀ (sk : List Op)
       rcases os with _ | ⟨phase, os⟩
       · simp [skelBytesF, skelBytes]
       · rw [skelBytesF, skelBytes]
-        rcases roots[i]? with _ | ⟨root, ht, w, r⟩
+        rcases roots[i]? with _ | ⟨root, ht, w⟩
         · rfl
         · dsimp only
           rw [prunedOfOpeningsF_eq H root, ih]
@@ -129,11 +129,11 @@ def typedHist {α : Type} : VerifierProgram α → TypedState → List Ev
     | n :: xs => Ev.grind bits ::
         typedHist k { s with sponge := (absorbNonce (m := Id) F s.sponge n).2, stream := xs }
     | [] => []
-  | .commit h w r k, s => match s.stream with
+  | .commit h w k, s => match s.stream with
     | x0 :: x1 :: xs => Ev.commit h w (fun _ ↦ []) ::
         typedHist k { s with
           sponge := absorb (m := Id) F (absorb (m := Id) F s.sponge x0 dsObserve) x1 dsObserve,
-          stream := xs, roots := s.roots ++ [(rootOfScalars (x0, x1), h, w, r)] }
+          stream := xs, roots := s.roots ++ [(rootOfScalars (x0, x1), h, w)] }
     | _ => []
   | .query _ _ k, s => match s.openings with
     | phase :: rest => Ev.query (phase.map (·.leaf)) ::
@@ -177,7 +177,7 @@ theorem after_typedHist {α : Type} (p : VerifierProgram α) : ∀ (st : TypedSt
         exact ih _ a st' h
       · cases h
     · cases h
-  | commit ht w r k ih =>
+  | commit ht w k ih =>
     intro st a st' h
     simp only [runTyped] at h
     rcases hs : st.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩ <;>
@@ -188,7 +188,7 @@ theorem after_typedHist {α : Type} (p : VerifierProgram α) : ∀ (st : TypedSt
     exact ih _ a st' h
   | query i ps k ih =>
     intro st a st' h
-    obtain ⟨root, height, width, row, phase, rest, rows, -, hop, hphase, hrun⟩ :=
+    obtain ⟨root, height, width, phase, rest, rows, -, hop, hphase, hrun⟩ :=
       (runTyped_query_eq_some_iff H F i ps k st _).mp h
     obtain rfl := openPhase_rows H hphase
     simp only [typedHist, hop, VerifierProgram.after]
@@ -270,7 +270,7 @@ theorem typedBytes_eq_skelBytes {α : Type} (p : VerifierProgram α) : ∀ (st :
           simp only [typedBytes, hs, skelBytes, ih']
       · cases h
     · cases h
-  | commit ht w r k ih =>
+  | commit ht w k ih =>
     intro st sk cs a st' h hf
     simp only [runTyped] at h
     rcases hs : st.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩ <;>
@@ -283,18 +283,18 @@ theorem typedBytes_eq_skelBytes {α : Type} (p : VerifierProgram α) : ∀ (st :
     · rw [Fits] at hf
       obtain ⟨hop, p', hp', hf⟩ := hf
       cases op <;> simp only [opFits] at hop
-      obtain ⟨rfl, rfl, rfl⟩ := hop
+      obtain ⟨rfl, rfl⟩ := hop
       simp only [VerifierProgram.after, and_self, ↓reduceIte, Option.some.injEq] at hp'
       subst hp'
       have ih' : typedBytes H F k { st with
             sponge := absorb (m := Id) F (absorb (m := Id) F st.sponge x0 dsObserve) x1 dsObserve,
-            stream := xs, roots := st.roots ++ [(rootOfScalars (x0, x1), ht, w, r)] } =
-          skelBytes H sk (st.roots ++ [(rootOfScalars (x0, x1), ht, w, r)]) xs st.openings :=
+            stream := xs, roots := st.roots ++ [(rootOfScalars (x0, x1), ht, w)] } =
+          skelBytes H sk (st.roots ++ [(rootOfScalars (x0, x1), ht, w)]) xs st.openings :=
         ih _ sk _ a st' h hf
       simp only [typedBytes, hs, skelBytes, ih']
   | query i ps k ih =>
     intro st sk cs a st' h hf
-    obtain ⟨root, height, width, row, phase, restO, rows, hroot, hop, hphase, hrun⟩ :=
+    obtain ⟨root, height, width, phase, restO, rows, hroot, hop, hphase, hrun⟩ :=
       (runTyped_query_eq_some_iff H F i ps k st _).mp h
     obtain rfl := openPhase_rows H hphase
     simp only [typedHist, hop] at hf
@@ -318,8 +318,8 @@ end Run
 skeleton from the commitment's root, the scalars and the phases of openings, its front then its
 back. -/
 def proofOfRead (n : ℕ) (root : Digest320) (xs : List E) (os : List (List Opening)) : Bytes :=
-  (skelBytesF (skOpen n) [(root, levelDepth n 0, 64, 64)] xs os).1 ++
-    (skelBytesF (skOpen n) [(root, levelDepth n 0, 64, 64)] xs os).2
+  (skelBytesF (skOpen n) [(root, levelDepth n 0, 64)] xs os).1 ++
+    (skelBytesF (skOpen n) [(root, levelDepth n 0, 64)] xs os).2
 
 section Verify
 
@@ -327,7 +327,7 @@ variable (F : KeccakState → Id KeccakState)
 
 /-- The roots an opening proof of `2^n` words starts from. -/
 theorem openRoots_eq (n : ℕ) (commitment : Commitment) :
-    openRoots n commitment (levelAt n 0) = [(commitment.root, levelDepth n 0, 64, 64)] := by
+    openRoots n commitment (levelAt n 0) = [(commitment.root, levelDepth n 0, 64)] := by
   rw [openRoots, levelHeight_zero]
   rfl
 

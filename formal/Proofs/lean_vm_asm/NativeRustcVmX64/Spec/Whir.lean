@@ -82,12 +82,12 @@ def basisWEvalStack : Nat :=
   336 + max ewMulStack (max ringClaimWeightStack (max columnWeightStack eqEvalStack))
 /-- The final level's frame and the deepest call. -/
 def finalLevelStack : Nat :=
-  2336 + max readScalarsStack (max grindStack (max sampleQueriesStack (max queryOpeningsStack
+  2320 + max readScalarsStack (max grindStack (max sampleQueriesStack (max queryOpeningsStack
     (max subspaceTableStack (max eachRowFinalStack (max sumcheckPlainStack (max basisWEvalStack
       (max gluedEvalStack (max ewMulStack mleStack)))))))))
 /-- The next level's frame and the deepest call. -/
 def nextLevelStack : Nat :=
-  256 + max readCommitmentStack (max grindStack (max sampleChallengesStack (max readScalarStack
+  240 + max readCommitmentStack (max grindStack (max sampleChallengesStack (max readScalarStack
     (max sampleQueriesStack (max squeezeStack (max queryOpeningsStack (max eachRowNextStack glueLevelStack)))))))
 /-- The level loop's frame, its outgoing arguments, and the deepest call. -/
 def whirLevelsStack : Nat := 144 + max foldRoundsStack (max nextLevelStack finalLevelStack)
@@ -127,7 +127,7 @@ def LanesOfPre (m : MachineData) : Prop :=
 
 /-- `lanes_of`'s postcondition. -/
 def LanesOfPost (m m' : MachineData) : Prop :=
-  let lanes := NativeVm.Model.lanesOf (reg m .rdi).toNat (wordSlice m (reg m .rsi) (reg m .rdx).toNat)
+  let lanes := lanesOf (reg m .rdi).toNat (wordSlice m (reg m .rsi) (reg m .rdx).toNat)
   (reg m' .rax).toNat = lanes.size ∧ NativeRustcVm.EWsAt m'.dmem (reg m .rcx) lanes.toList ∧
     ChangesIn m m' lanesOfStack [⟨reg m .rcx, lanesBytes⟩] ∧ Saved m m'
 

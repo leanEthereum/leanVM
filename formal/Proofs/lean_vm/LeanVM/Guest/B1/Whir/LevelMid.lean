@@ -82,7 +82,7 @@ structure FoldsOut (rd : Reader) (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) 
 /-- **A level's rates and fold rounds, soundly**, from its start and the sponge holding `S`. -/
 theorem osLvFolds_sound (hpr : ∀ a r, C fn_idx% «plain_round» a r → MeaningPlainRound rd a r)
     {lvl : ℕ} {lv : OsLv} (hr : LvRate σ c lvl lv) (hpo : lv.posOff < u128Bound) {st : OsSt}
-    {ws : WhirState} {recs : List OsRec} {R : List (Digest256 × ℕ × ℕ × ℕ)} {root : Digest256}
+    {ws : WhirState} {recs : List OsRec} {R : List (Digest256 × ℕ × ℕ)} {root : Digest256}
     {row : ℕ} (hin : LvIn rd σ c lvl lv st ws recs R root row) {S : KeccakState}
     (ht : SpOf rd σ st S) (hoR : AllOk C rd σ (osRates c lvl st).1)
     (hoF : AllOk C rd σ (osRounds c lv.foldsOff lv.folds (osRates c lvl st).2).1) :
@@ -119,7 +119,7 @@ theorem osLevelMid_sound {V : FrameMap}
     (hwt : WinTabs rd (σ (.n osTabs))) (hst : SplitTabs rd (σ (.n osTabs)))
     {c : OsCfg} {logN lvl : ℕ} {lv lv' : OsLv} {level next : Whir.Level}
     (hF : MidFacts c logN lvl lv level next lv') (hcal : MidCalls rd C σ c lvl lv)
-    {st : OsSt} {ws : WhirState} {recs : List OsRec} {R : List (Digest256 × ℕ × ℕ × ℕ)} {root : Digest256}
+    {st : OsSt} {ws : WhirState} {recs : List OsRec} {R : List (Digest256 × ℕ × ℕ)} {root : Digest256}
     {row : ℕ} (hin : LvIn rd σ c lvl lv st ws recs R root row) {S : KeccakState}
     (ht : SpOf rd σ st S)
     (hok : AllOk C rd σ (osLevel c lvl lv st).1) :
@@ -130,10 +130,10 @@ theorem osLevelMid_sound {V : FrameMap}
         [osLevelW rd V c lvl lv ((osQCallOf c lvl lv (osPreQ c lvl lv st)).1.map σ)
           ((osQCallOf c lvl lv (osPreQ c lvl lv st)).2.map σ)]
         R ws' ⟨S', []⟩
-        (R ++ [(root', lv'.depth, lvWidth (lvl + 1) lv', lvWidth (lvl + 1) lv')]) ∧
+        (R ++ [(root', lv'.depth, lvWidth (lvl + 1) lv')]) ∧
       SpOf rd σ (osLevel c lvl lv st).2 S' ∧
       LvIn rd σ c (lvl + 1) lv' (osLevel c lvl lv st).2 ws' (recs ++ [r])
-        (R ++ [(root', lv'.depth, lvWidth (lvl + 1) lv', lvWidth (lvl + 1) lv')]) root'
+        (R ++ [(root', lv'.depth, lvWidth (lvl + 1) lv')]) root'
         (lvWidth (lvl + 1) lv') ∧
       RecStored rd σ c lvl lv r ∧
       (osLevel c lvl lv st).2.cur σ = st.cur σ * gen ^ xs.length ∧
@@ -227,7 +227,7 @@ theorem osLevelMid_sound {V : FrameMap}
     rw [loadHolds_mul_gen_pow]
     have := hFo.fch k (by rw [← hFo.glen]; exact hk)
     rwa [List.getD_eq_getElem _ _ hk] at this
-  obtain ⟨hargs, hidx, hopen, hag, hfoldc, hzq, -, epow, hmq, hqe⟩ :=
+  obtain ⟨hargs, hidx, hopen, hag, hfoldc, hzq, hwq, -, epow, hmq, hqe⟩ :=
     osLvQueries_sound hU hcal.rate hcal.lq hsh hcal.q hF.qu hF.pwQ hF.q11 hF.q0 hF.d64
       hF.folds1 hF.folds7 hmh
       (lt_of_le_of_lt (by omega) hF.r3)
@@ -252,9 +252,7 @@ theorem osLevelMid_sound {V : FrameMap}
     rw [hge]; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   obtain ⟨egtok, egrun, egmats, egcb, egco, egpad, egrts⟩ := eq_g
   -- the Spec's level
-  have hlead : ∀ o ∈ os, o.leaf.take (lvWidth lvl lv - row) =
-      List.replicate (lvWidth lvl lv - row) 0 :=
-    hin.leaves (os := os) hzq
+  have hwid : ∀ o ∈ os, o.leaf.length = row := hin.leaves hzq hwq
   set ws1 : WhirState := { ws with claim := σ (.n f.2.claim) + gs.prod * D, alphas := ws.alphas ++ gs }
     with hws1
   have hg1 : ws1.alphas.length = lv.foldsOff + lv.folds := by simp [ws1, hin.glen, hFo.glen]
@@ -263,31 +261,31 @@ theorem osLevelMid_sound {V : FrameMap}
   have hrun1 := levelNext_run logN lvl level next ws1 gs F0 R hin.R x0 x1 y0 nn hC.top.1 hC.top.2
     (by rw [hmu, ← hF.depth]; exact hF.P1) (by rw [hF.queries]; exact hF.q0)
     (by rw [hmu]; exact hgok) qs (by rw [hmu, ← hF.depth, hF.queries])
-    F3 (by rw [hmu, ← hF.depth, hF.queries]) os hosl hin.rowLe hlead
+    F3 (by rw [hmu, ← hF.depth, hF.queries]) os hosl
     (open_at hidx (P := fun q o ↦ Id.run (Compile.openOneWithHash (m := Id) keccak256 root
-      lv.depth (lvWidth lvl lv) q o) = true) hopen) hidx
+      lv.depth row q o) = true) fun o ho ↦ hwid o ho ▸ hopen o ho) hidx
   rw [hmu] at hrun1
   -- the record
   set Z0 := (oodPt F0 x0 x1 lv.logCols).1 with hZ0
   set fds : List E := (List.range lv.queries).map fun k ↦
-    foldRow (specLanes lvl ((os.map (·.leaf)).getD k [])) gs with hfds
+    foldRow (lanesOf lvl lv.folds ((os.map (·.leaf)).getD k [])) gs with hfds
   have hfd : ∀ k < lv.queries, fds.getD k 0 =
-      foldRow (specLanes lvl ((os.map (·.leaf)).getD k [])) gs := fun k hk ↦ by
+      foldRow (lanesOf lvl lv.folds ((os.map (·.leaf)).getD k [])) gs := fun k hk ↦ by
     rw [List.getD_eq_getElem _ _ (by simpa [fds] using hk)]
     simp [fds]
   set r : OsRec := ⟨lam, lv.foldsOff + lv.folds, lv.logCols, Z0, qs, fds⟩ with hr
   set ws' := glueLevel ws1 lam lv.logCols Z0 y0 qs (powers lam qs.length)
-    (levelBatched lvl gs (os.map (·.leaf)) lam qs.length) with hws'
+    (levelBatched lvl level.fold gs (os.map (·.leaf)) lam qs.length) with hws'
   set root' := digestFromHalves (x0, x1) with hroot'
   have hwlen : (os.map (·.leaf)).length = qs.length := by rw [List.length_map, hosl]
-  have hB : levelBatched lvl gs (os.map (·.leaf)) lam qs.length = recH r := by
-    rw [levelBatched_eq lvl gs _ lam qs.length hwlen]
+  have hB : levelBatched lvl level.fold gs (os.map (·.leaf)) lam qs.length = recH r := by
+    rw [levelBatched_eq lvl level.fold gs _ lam qs.length hwlen, hF.fold]
     refine Finset.sum_congr rfl fun k hk ↦ ?_
     rw [hfd k (by rw [← hqsl]; exact Finset.mem_range.mp hk)]
   -- the claim
   have hclaim : ws'.claim = σ (.n g.2.claim) + recsDeficit (recs ++ [r]) (ws.alphas ++ gs) := by
     show ws1.claim + lam * y0 + lam * lam *
-      levelBatched lvl gs (os.map (·.leaf)) lam qs.length = _
+      levelBatched lvl level.fold gs (os.map (·.leaf)) lam qs.length = _
     rw [hB, recsDeficit_snoc _ _ _ (by simp [r, hin.glen, hFo.glen]),
       recsDeficit_append_alphas _ _ _ hin.recF, hcl]
     have e1 : σ (.n q.2.lam) = lam := by rw [eql, hlam]

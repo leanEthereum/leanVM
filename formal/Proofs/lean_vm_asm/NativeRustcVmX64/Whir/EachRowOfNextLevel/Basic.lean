@@ -117,7 +117,10 @@ theorem lanes_bound {ws : Array UInt64} (h : ws.size ≤ maxLeafWords) (j : Nat)
     (lanesOf j ws).size ≤ laneCap := by
   unfold lanesOf
   split
-  · simpa only [Array.size_map, Array.size_reverse, show maxLeafWords = laneCap by decide] using h
+  · rw [Array.size_append, Array.size_map, Array.size_replicate]
+    change ws.size ≤ 64 at h
+    change ws.size + (64 - ws.size) ≤ 64
+    omega
   · simp only [extRow, Array.size_map, Array.size_range]
     change ws.size ≤ 64 at h
     change ws.size / 3 ≤ 64

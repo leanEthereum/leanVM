@@ -22,6 +22,7 @@ import LeanVM.Protocol.EndToEnd.Front.RingFidelity
 import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 import LeanVM.Facts.Verifier
+import LeanVM.Facts.LanesOf
 public import LeanVM.Prover.Keccak.Reduction
 public import LeanVM.Protocol.EndToEnd.Complete.KeccakPhase
 public import Spec.Prover.Prove
@@ -93,11 +94,6 @@ theorem toList_ofFn_eq_map {α : Type} {n : ℕ} (f : Fin n → α) (g : ℕ →
 theorem getD_toArray_vec {α : Type} {n : ℕ} (v : Vector α n) (i : ℕ) (h : i < n) (d : α) :
     v.toArray.getD i d = v.get ⟨i, h⟩ := by
   simp [Array.getD_eq_getD_getElem?, h, Vector.get]
-
-/-- A list lifted to `E`, read anywhere. -/
-theorem getD_map_ofK (l : List K) (i : ℕ) : (l.map ofK).getD i 0 = ofK (l.getD i 0) := by
-  rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_map]
-  cases l[i]? <;> simp
 
 /-! ### Stacking -/
 

@@ -20,8 +20,6 @@ The crate's `#[repr(C)]` structs of `whir.rs` (offsets: `offset_of!`) represent 
 | `ScalesW = Buf<EW, 162>` | `3896` | `len` `0`, `items` `8` | the batching scales |
 
 The entries past a buffer's count are unconstrained.
-
-`lanesOf index row` is `whirLevels`' `lanesOf`: level `0`'s row reversed, a later level's triples.
 -/
 
 namespace NativeRustcVm.Whir
@@ -85,11 +83,6 @@ theorem merkleOff_eq : merkleOff = queriesOff + queryBufBytes := rfl
 theorem whirBytes_eq : whirBytes = merkleOff + NativeRustcVm.Transcript.merkleBytes := rfl
 
 /-! ## Values -/
-
-/-- `whirLevels`' `lanesOf`: level `0`'s words reversed as `K` elements, a later level's triples of
-words. -/
-def lanesOf (index : Nat) (row : Array UInt64) : Array EW :=
-  if index = 0 then row.reverse.map EW.ofK else extRow row
 
 /-- The words of `(u64, u64)` pairs, end to end. -/
 def pairWords (ps : List (UInt64 × UInt64)) : List UInt64 := ps.flatMap fun p ↦ [p.1, p.2]

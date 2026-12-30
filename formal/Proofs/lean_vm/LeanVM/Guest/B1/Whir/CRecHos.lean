@@ -43,7 +43,7 @@ def NoQueryA {α : Type} : VerifierProgram α → Prop
   | .read k => ∀ x, NoQueryA (k x)
   | .sample k => ∀ c, NoQueryA (k c)
   | .grind _ k => NoQueryA k
-  | .commit _ _ _ k => NoQueryA k
+  | .commit _ _ k => NoQueryA k
   | .query _ _ _ => False
 
 theorem NoQueryA.bind {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β}
@@ -54,7 +54,7 @@ theorem NoQueryA.bind {α β : Type} {p : VerifierProgram α} {f : α → Verifi
   | read k ih => exact fun x ↦ ih x (hp x)
   | sample k ih => exact fun c ↦ ih c (hp c)
   | grind b k ih => exact ih hp
-  | commit _ _ _ _ ih => exact ih hp
+  | commit _ _ _ ih => exact ih hp
   | query _ _ _ _ => exact hp.elim
 
 /-- **No `query` on any path.** Irreducible, as `NoCommit`. -/
@@ -76,7 +76,7 @@ theorem noQueryA_of_nc {α : Type} {p : VerifierProgram α} (h : NoCommit p) : N
   | read k ih => exact fun x ↦ ih x (h' x)
   | sample k ih => exact fun c ↦ ih c (h' c)
   | grind b k ih => exact ih h'
-  | commit _ _ _ _ _ => exact h'.elim
+  | commit _ _ _ _ => exact h'.elim
   | query _ _ _ _ => exact h'.elim
 
 theorem noQuery_of_nc {α : Type} {p : VerifierProgram α} (h : NoCommit p) : NoQuery p :=
@@ -105,7 +105,7 @@ theorem queryStepsOf_nil_of_nq {α : Type} : ∀ (p : VerifierProgram α), NoQue
       split
       · exact queryStepsOf_nil_of_nq k hp _
       · rfl
-  | .commit _ _ _ k, hp, ⟨⟨S0, P0, g⟩, stream, os, R⟩ => by
+  | .commit _ _ k, hp, ⟨⟨S0, P0, g⟩, stream, os, R⟩ => by
     match stream, g with
     | [], _ => rfl
     | [_], _ => rfl
@@ -149,7 +149,7 @@ def SegSteps {bytecode : List K} {iv : Digest256} {c : Node.Child} (S : ChildSeg
       (Coverage.childVerifierStart bytecode iv c) =
     Limits.queryStepsOf (Whir.whirOpen S.layout.stackLog S.rate
       (batchTarget (stackClaims S.layout S.kc.1 S.rs.1 S.rs.2 S.ood) S.s7.squeeze.1))
-      ⟨⟨S.s7.perm, [], none⟩, S.xsW, (Coverage.childOpenings bytecode iv c), [(S.root, Whir.stackRow S.layout.stackLog S.rate S.layout.stackLanes)]⟩
+      ⟨⟨S.s7.perm, [], none⟩, S.xsW, (Coverage.childOpenings bytecode iv c), [(S.root, Whir.stackShape S.layout.stackLog S.rate S.layout.stackLanes)]⟩
 
 /-- **An honest child's run, in segments, its query steps its stacked opening's** (`child_segments`). -/
 theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv : Digest256)
@@ -255,7 +255,7 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
   have hcS : (⟨s7.perm, []⟩ : Fs).Carries ⟨s7.perm, [], none⟩ := ⟨rfl, rfl, rfl⟩
   have hO : st8.openings = Coverage.childOpenings bytecode iv c := by
     rw [hO8, hO7, hO6, hO5, hO4, hO3, hoB, hO1]; rfl
-  have hR : st8.roots = [(digestFromHalves (x0, x1), Whir.stackRow L.stackLog r L.stackLanes)] := by
+  have hR : st8.roots = [(digestFromHalves (x0, x1), Whir.stackShape L.stackLog r L.stackLanes)] := by
     rw [hR8, hR7, hR6, hR5, hR4, hR3, hrB, hR1]; rfl
   obtain ⟨sp8, stream8, os8, roots8⟩ := st8
   simp only at hO hR hW hxsR
@@ -268,7 +268,7 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
       Limits.queryStepsOf (Whir.whirOpen L.stackLog r
         (batchTarget (stackClaims L kc.1 rs.1 rs.2 ood) s7.squeeze.1))
         ⟨⟨s7.perm, [], none⟩, stream8, (Coverage.childOpenings bytecode iv c), [(digestFromHalves (x0, x1),
-          Whir.stackRow L.stackLog r L.stackLanes)]⟩ := by
+          Whir.stackShape L.stackLog r L.stackLanes)]⟩ := by
     have hvs := hop
     rw [deferred_pre, queryStepsOf_bind _ _ _ _ _ hpre0,
       queryStepsOf_nil_of_nq _ ((noQuery_iff _).1 (noQuery_flatPre _ _)), List.nil_append]
@@ -278,9 +278,9 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
       List.append_nil]
     have hreq : runId (VerifierProgram.require (StackedOk (stackClaims L kc.1 rs.1 rs.2 ood)))
         ⟨sp8, stream8, (Coverage.childOpenings bytecode iv c), [(digestFromHalves (x0, x1),
-          Whir.stackRow L.stackLog r L.stackLanes)]⟩ =
+          Whir.stackShape L.stackLog r L.stackLanes)]⟩ =
         some ((), ⟨sp8, stream8, (Coverage.childOpenings bytecode iv c), [(digestFromHalves (x0, x1),
-          Whir.stackRow L.stackLog r L.stackLanes)]⟩) := by
+          Whir.stackShape L.stackLog r L.stackLanes)]⟩) := by
       unfold VerifierProgram.require
       simp only [stackedOk_of hcl, ↓reduceIte]
       rfl
@@ -319,15 +319,14 @@ theorem child_merkle_sameStreams {bytecode : List K} {iv : Digest256} {c : Node.
       (Coverage.childOpenings bytecode iv c) w cfg Ls)
     (ht : target = batchTarget (stackClaims S.layout S.kc.1 S.rs.1 S.rs.2 S.ood) S.s7.squeeze.1)
     (hst : Limits.queryStepsOf (Whir.whirOpen S.layout.stackLog S.rate target)
-      ⟨⟨S.s7.perm, [], none⟩, S.xsW, (Coverage.childOpenings bytecode iv c), [(S.root, Whir.stackRow S.layout.stackLog S.rate S.layout.stackLanes)]⟩ =
+      ⟨⟨S.s7.perm, [], none⟩, S.xsW, (Coverage.childOpenings bytecode iv c), [(S.root, Whir.stackShape S.layout.stackLog S.rate S.layout.stackLanes)]⟩ =
         Whir.lvSteps S.layout.stackLog 0 Ls) :
     SameStreams ((List.range (Whir.osCfgR (S.layout.stackLog - Whir.minOpenLog) (S.rate - 1)).levels.length).flatMap
         (Whir.lvPops Ls S.layout.stackLog S.rate S.layout.stackLanes))
-      (Hints.merkleHints (2 ^ Whir.initialFold - S.layout.stackLanes)
-        (Coverage.childOpenings bytecode iv c)) := by
+      ((Coverage.childOpenings bytecode iv c).flatMap Hints.levelHints) := by
   obtain ⟨-, t, -, -, -, hrun, -, hto, -⟩ := child_accepts hvd
   subst ht
-  rw [Whir.childMerkleHints_eq _ hrun hto, hS, hst]
+  rw [Whir.childMerkleHints_eq hrun hto, hS, hst]
   exact hR.steps_sameStreams
 
 end
@@ -353,7 +352,7 @@ levels of an honest run whose query steps are theirs. -/
 def OsPopsT (μ r lanes : ℕ) (target : E) (S : KeccakState) (root : Digest256) (xs : List E) (os : List (List Opening))
     (w : Whir.WhirEnd) (rd : Reader) (t : Tree) : Prop :=
   ∃ cfg Ls, Whir.HonRun μ r lanes target S root xs os w cfg Ls ∧
-    Limits.queryStepsOf (Whir.whirOpen μ r target) ⟨⟨S, [], none⟩, xs, os, [(root, Whir.stackRow μ r lanes)]⟩ =
+    Limits.queryStepsOf (Whir.whirOpen μ r target) ⟨⟨S, [], none⟩, xs, os, [(root, Whir.stackShape μ r lanes)]⟩ =
       Whir.lvSteps μ 0 Ls ∧
     SameStreams (t.pops coreProgram rd)
       ((List.range (Whir.osCfgR (μ - Whir.minOpenLog) (r - 1)).levels.length).flatMap (Whir.lvPops Ls μ r lanes))

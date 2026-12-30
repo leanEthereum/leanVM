@@ -27,18 +27,15 @@ open LeanVM.Protocol.Compile
 variable (H : Bytes → Id Digest320) (F : KeccakState → Id KeccakState)
 
 /-- **An opening read off the bytes is an opened phase**, of the commitment's shape. -/
-theorem openPhase_of_openWithHash {root : Digest320} {height width row : ℕ} {ps : List ℕ}
+theorem openPhase_of_openWithHash {root : Digest320} {height width : ℕ} {ps : List ℕ}
     {bytes rest : Bytes} {ops : List Opening}
-    (h : openWithHash (m := Id) H root height width row ps bytes = some (ops, rest)) :
-    Id.run (openPhaseWithHash (m := Id) H root height width row ps ops) =
+    (h : openWithHash (m := Id) H root height width ps bytes = some (ops, rest)) :
+    Id.run (openPhaseWithHash (m := Id) H root height width ps ops) =
       some (ops.map (·.leaf)) := by
   obtain ⟨⟨leafAt, pathAt, rfl⟩, -, hok⟩ := openWithHash_id H h
   have hidx : (ps.map fun q ↦ (⟨q, leafAt q, pathAt q⟩ : Opening)).map Opening.leafIndex = ps := by
     simp [Function.comp_def]
-  refine openPhase_eq_leaves H (by simp) (fun o ho ↦ ?_) (fun k hk ho ↦ ?_) hidx
-  · obtain ⟨words, -, hw⟩ := (hok o ho).1
-    rw [hw]
-    simp
+  refine openPhase_eq_leaves H (by simp) (fun k hk ho ↦ ?_) hidx
   have := (hok _ (List.getElem_mem ho)).2
   simp only [List.getElem_map] at this ⊢
   exact this
@@ -80,10 +77,10 @@ theorem runTyped_of_run {α : Type} : ∀ (p : VerifierProgram α) (s : LeanPcsS
     change (if powOk bits (absorbNonce (m := Id) F s.sponge n).1 = true then _ else _) = _
     rw [ite_eq_left hp]
     exact hrun rest orest
-  | commit height width row k ih =>
+  | commit height width k ih =>
     intro s r h
     obtain ⟨root, low, high, bytes, ht, hg, h⟩ :=
-      (runWithHash_commit_eq_some_iff H F height width row k s r).mp h
+      (runWithHash_commit_eq_some_iff H F height width k s r).mp h
     obtain ⟨rfl, -, hc, -⟩ := takeRoot_eq_some ht
     obtain ⟨xs, os, h1, h2, hrun⟩ := ih _ r h
     refine ⟨low :: high :: xs, os, by simpa using h1, h2, fun rest orest ↦ ?_⟩
@@ -92,14 +89,14 @@ theorem runTyped_of_run {α : Type} : ∀ (p : VerifierProgram α) (s : LeanPcsS
     exact hrun rest orest
   | query i ps k ih =>
     intro s r h
-    obtain ⟨root, height, width, row, ops, bytes, hr, hop, h⟩ :=
+    obtain ⟨root, height, width, ops, bytes, hr, hop, h⟩ :=
       (runWithHash_query_eq_some_iff H F i ps k s r).mp h
     obtain ⟨xs, os, h1, h2, hrun⟩ := ih _ _ r h
     refine ⟨xs, ops :: os, h1, by simpa using h2, fun rest orest ↦ ?_⟩
-    have hphase : openPhaseWithHash (m := Id) H root height width row ps ops =
+    have hphase : openPhaseWithHash (m := Id) H root height width ps ops =
         some (ops.map (·.leaf)) := openPhase_of_openWithHash H hop
     exact (runTyped_query_eq_some_iff H F i ps k _ _).mpr
-      ⟨root, height, width, row, ops, os ++ orest, _, hr, rfl, hphase, hrun rest orest⟩
+      ⟨root, height, width, ops, os ++ orest, _, hr, rfl, hphase, hrun rest orest⟩
 
 end LeanPcs
 

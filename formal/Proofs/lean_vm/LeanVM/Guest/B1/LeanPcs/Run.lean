@@ -85,7 +85,7 @@ theorem spongeOnly_foldRounds (bits : ℕ) :
 /-- leanPCS's grind, at any hash and permutation, as `B1.runWithHash_grind`. -/
 private theorem lean_pcs_grind (H : Bytes → Id Digest320) (F : KeccakState → KeccakState) (bits : ℕ)
     {α : Type} (k : VerifierProgram α) (st : KeccakState) (p : List (E × ℕ)) (n : E)
-    (rest : List E) (os : List (List LeanPcs.Opening)) (roots : List (Digest320 × ℕ × ℕ × ℕ)) :
+    (rest : List E) (os : List (List LeanPcs.Opening)) (roots : List (Digest320 × ℕ × ℕ)) :
     LeanPcs.runTyped (m := Id) H F (.grind bits k) ⟨⟨st, p, none⟩, n :: rest, os, roots⟩ =
       if powOk bits (Keccak.lane (F (Compile.duplexInput
           (Id.run (Compile.absorb (m := Id) F ⟨st, p, none⟩ n dsPowNonce)))) 3) = true then
@@ -101,8 +101,8 @@ step evaluates Keccak-f. -/
 theorem runTyped_spongeOnly (H : List UInt8 → Digest256) (H' : Bytes → Id Digest320)
     (F : KeccakState → KeccakState) {α : Type} {p : VerifierProgram α} (hp : SpongeOnly p) :
     ∀ (sp : Sponge) (xs : List E) (os : List (List Compile.Opening))
-      (roots : List (Digest256 × ℕ × ℕ × ℕ)) (os' : List (List LeanPcs.Opening))
-      (roots' : List (Digest320 × ℕ × ℕ × ℕ)),
+      (roots : List (Digest256 × ℕ × ℕ)) (os' : List (List LeanPcs.Opening))
+      (roots' : List (Digest320 × ℕ × ℕ)),
       LeanPcs.runTyped (m := Id) H' F p ⟨sp, xs, os', roots'⟩ =
         (B1.runTyped (m := Id) H F p ⟨sp, xs, os, roots⟩).map
           fun r ↦ (r.1, (⟨r.2.sponge, r.2.stream, os', roots'⟩ : LeanPcs.TypedState)) := by

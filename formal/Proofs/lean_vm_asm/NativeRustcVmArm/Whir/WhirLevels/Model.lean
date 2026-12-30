@@ -120,7 +120,7 @@ theorem nextLevelM_roots (index : Nat) (level next : Whir.Level) (mu : Nat) (w :
     (rounds : Array EW) : GrowsRoots 1 (nextLevelM index level next mu w rounds) := by
   unfold nextLevelM
   dsimp only [levelShape]
-  refine (GrowsRoots.bind (b := 0) (readCommitment_roots _ _ _) fun _ ↦ KeepsRoots.grows ?_).mono
+  refine (GrowsRoots.bind (b := 0) (readCommitment_roots _ _) fun _ ↦ KeepsRoots.grows ?_).mono
     (by omega)
   exact nextLevel_tail_keeps _ _ _ _ _
 
@@ -179,8 +179,8 @@ theorem KeepsNarrow.bind {α β : Type} {n : Nat} {m : VM α} {f : α → VM β}
     exact (hf p.1).narrow _ _ _ h (hm.narrow t p.1 p.2 hr hn)
 
 /-- A commitment at most `n` words wide. -/
-theorem readCommitment_narrow {height width row n : Nat} (hw : width ≤ n) :
-    KeepsNarrow n (readCommitment height width row) := by
+theorem readCommitment_narrow {height width n : Nat} (hw : width ≤ n) :
+    KeepsNarrow n (readCommitment height width) := by
   unfold readCommitment
   refine (narrow_of_keeps KeepsRoots.readDigest n).bind fun _ ↦ ⟨fun t x t' h hn ↦ ?_⟩
   simp at h

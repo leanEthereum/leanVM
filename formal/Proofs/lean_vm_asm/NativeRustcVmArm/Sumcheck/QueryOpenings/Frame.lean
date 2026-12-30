@@ -44,7 +44,7 @@ abbrev Fin [Host] (a : Region) (s : TState) (Q : Array UInt64) (m0 : MachineData
 
 /-- The successful back read consumes one token for the whole grid of rows. -/
 def rowsOf (root : RootW) (positions : List UInt64) (bytes : List UInt8) : RowsW :=
-  ⟨bytes, positions.toArray, root.row, root.width - root.row⟩
+  ⟨bytes, positions.toArray, root.width⟩
 
 /-- Nodes written by the leaf loop, in the order of the row descriptors' positions. -/
 def leavesOf (rows : RowsW) : List NodeW :=

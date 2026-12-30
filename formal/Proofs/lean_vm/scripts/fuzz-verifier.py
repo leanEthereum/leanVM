@@ -116,7 +116,7 @@ def layout(exe: Path, directory: Path) -> dict:
             out["roots"].append(at)
             at += 32
         else:
-            height, _, row, positions = fields
+            height, row, positions = fields
             distinct = sorted(set(positions))
             digests = sum(missing_siblings(distinct, level) for level in range(height))
             rows_at = back - 8 * row * len(distinct)

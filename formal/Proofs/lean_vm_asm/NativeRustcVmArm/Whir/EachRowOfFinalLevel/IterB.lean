@@ -106,7 +106,7 @@ theorem lanesStep (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
     rw [hd, hr, Array.toArray_toList]
   rw [e0, e1, e2, hws] at hcount
   rw [e0, e1, e2, e3, hws] at hlanes
-  have hcap : (lanesOf (idx m) ws).size ≤ laneCap := (EachRow.lanesOf_size_le _ _).trans hsize
+  have hcap : (lanesOf (idx m) ws).size ≤ laneCap := EachRow.lanesOf_size_le _ hsize
   exact atPC tp (fold hp pre hfold ht hcount hcap hlanes cont)
 
 /-- Fetch the actual authenticated row for the indexed query, or take the failure edge. -/

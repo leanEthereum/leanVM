@@ -32,7 +32,7 @@ open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.
 
 /-- **Perfect completeness of the stacked opening.** -/
 theorem openingComplete : OpeningComplete := by
-  intro μ R hadm q claims hlen hholds hml
+  intro μ R lanes hadm hlanes q hq claims hlen hholds hml
   obtain ⟨q₀, rest, hc, -⟩ := exists_ladder hadm
   have hμ6 : laneBits ≤ μ := le_trans (by decide) hadm.1
   have hμ32 : μ ≤ 32 := hadm.2.1
@@ -48,8 +48,8 @@ theorem openingComplete : OpeningComplete := by
     simp [← pow_add, Nat.add_sub_cancel' hμ6]
   have hbs : (basisTable μ scales claims).toArray.size = 2 ^ laneBits * 2 ^ (μ - laneBits) := by
     simp [basisTable, ← pow_add, Nat.add_sub_cancel' hμ6]
-  refine follows_levelsA μ laneBits _ (⟨laneBits, R, q₀⟩ :: rest) 0 μ _ _ _ _ (stackWord μ R q)
-    (2 ^ laneBits) (ladderOK_of_ladder hadm hc) rfl ?_
+  refine follows_levelsA μ laneBits _ (⟨laneBits, R, q₀⟩ :: rest) 0 μ _ _ _ _
+    (stackWord μ R lanes q) lanes (ladderOK_of_ladder hadm hc) rfl ?_
   intro level hl
   simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hl
   subst hl
@@ -64,8 +64,8 @@ theorem openingComplete : OpeningComplete := by
   · intro p hp
     have h := laneCodes_eq (μ - laneBits) laneBits (stackTable μ q)
       (by simp [← pow_add, Nat.sub_add_cancel hμ6]) p
-    simp only [lanesOfV, ite_true]
-    rw [readRow_stackWord hμ6 q hp]
+    dsimp only
+    rw [readRow_stackWord hμ6 hlanes q hq hp]
     exact h
 
 end

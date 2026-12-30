@@ -111,9 +111,11 @@ def foldLanes (alpha : EW) (values : Array EW) : Array EW :=
 def foldRow (values alphas : Array EW) : EW :=
   (alphas.foldl (fun values alpha ↦ foldLanes alpha values) values).getD 0 0
 
-/-- The input row's lanes in `eqKernel` order. -/
+/-- The input row's lanes in `eqKernel` order: level `0`'s words, then zeros up to the `2^ℓ_0`
+lanes; a deeper level's regrouped. -/
 def lanesOf (index : Nat) (row : Array UInt64) : Array EW :=
-  if index = 0 then row.reverse.map EW.ofK else extRow row
+  if index = 0 then row.map EW.ofK ++ Array.replicate (2 ^ Whir.initialFold - row.size) 0
+  else extRow row
 
 /-- Accumulate contributions weighted by successive powers of `lambda`, starting with one. -/
 def sumWithPowers {α : Type} (lambda : EW) (items : Array α) (term : EW → α → EW) : EW :=
@@ -209,7 +211,7 @@ def whirLevels (logN laneFolds : Nat) (basis : BasisW) :
       require (finalWeight laneFolds basis s tail * multilinearEval folded tail == claim)
     | next :: _ => do
       let (height, width) := levelShape mu next (3 * 2 ^ next.fold)
-      readCommitment height width width
+      readCommitment height width
       let oodPoint ← sampleChallenges mu
       let oodValue ← readScalar
       grind Whir.queryGrindingBits

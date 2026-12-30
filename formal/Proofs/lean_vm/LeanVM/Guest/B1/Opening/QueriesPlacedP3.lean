@@ -67,13 +67,12 @@ theorem oqFirst_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
     {first : FnId} {ff : Fn} (hff : coreProgram.find? first = some ff)
     (hpf : ff.params = oqFirstParams) (hbf : ff.body = oqFirstT s level0RowFns)
     (hlf : coreProgram.loop first = false) {κ : ℕ} (hl : LowDef κ rd) (hκ : 8 ≤ κ) {n cd : ℕ}
-    (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) {R : ℕ → Prop} {fp z : ℕ} (hz : z < l0Zeros)
+    (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) {R : ℕ → Prop} {fp z : ℕ} (hz : z < zeroLanesCap)
     {links queries eqw tabs cap flags : E} {alphas : List E} {slot tie : ℕ} {w pw : QW}
     {prev bp : E}
     (H : PosOk rd R s cd n queries tabs cap flags links 0 alphas slot tie 0 w pw
       (ofK (Parameters.addressOfIndex (fp + cert first (.n 15)))) prev bp)
-    (hrl : alphas.length = s.folds) (hrow : w.2.1.length = 64)
-    (hzr : w.2.1.take z = List.replicate z 0) (hR : FoldTabAt rd 1 eqw alphas)
+    (hrl : alphas.length = s.folds) (hrow : w.2.1.length = l0Lanes z) (hR : FoldTabAt rd 1 eqw alphas)
     (hRc : ∀ l < 24, InR R eqw l) :
     RelAtInP coreProgram fs cert rd R (runCells cert first fp (.n 15) (4 * s.pd + oqNpw s + 4)) fp
       (fs first + fs (level0RowFns.getD z 1)) first
@@ -95,7 +94,8 @@ theorem oqFirst_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
   have hw : walk σ ff.body = .ret (oqFirstEv s level0RowFns[z]! σ) [] := by
     rw [hbf, oqFirstT_eq]; exact hrun.ret []
   have h6 : alphas.length = 6 := hrl.trans hf6
-  have hfold : qwFold s.base alphas w = foldRow (lanesOf 1 w.2.1) alphas := by rw [qwFold, hb1]
+  have hfold : qwFold s.base alphas w = foldRow (lanesOf 0 6 w.2.1) alphas := by
+    rw [qwFold, hb1, baseIndex_one, h6]
   have hownD : ∀ bufs i, Own i →
       ownData cert fp (fp + fs first) first bufs (oqFirstEv s level0RowFns[z]! σ) i :=
     fun _ i hi ↦ Or.inr ⟨_, by rw [hruns]; exact List.mem_singleton_self _, hi.1, hi.2⟩
@@ -112,7 +112,7 @@ theorem oqFirst_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
       refine kidsFromInP_one (fun i hi ↦ hi) rfl ?_
       show RelAtInP coreProgram fs cert rd _ (fun _ ↦ False) _ _ level0RowFns[z]! _ _ _
       rw [hcargs, hcrets, getElem!_eq_getD hz']
-      exact l0Row_relAtInP (fs := fs) (cert := cert) hP l0RunOk hz (l0Fns_all z hz) hrow hzr hR
+      exact l0Row_relAtInP (fs := fs) (cert := cert) hP l0RunOk hz (l0Fns_all z hz) hrow hR
         h6 (fun off ho ↦ (hRc off ho).mono fun i hi ↦ Or.inl hi)
         (by rw [loadHolds_mul_gen_pow, Nat.add_comm, ← hfold]; exact H.fold)
         (by

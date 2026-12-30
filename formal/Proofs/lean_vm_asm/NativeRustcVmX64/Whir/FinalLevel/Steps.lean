@@ -21,16 +21,16 @@ abbrev cAl : SBool := .cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.reg .rax)) (.lit
 abbrev out42 : SState := after b42 body
 abbrev out41 : SState := after b41 body
 
-private theorem exit_b42 : exec b42 body = some (out42, .ret (.load 0 2336 8)) :=
+private theorem exit_b42 : exec b42 body = some (out42, .ret (.load 0 2320 8)) :=
   run_b42.trans (by unfold out42; rw [after_eq run_b42])
 
-private theorem ok_b42 : EpiOk 2336 slots out42 = true ∧ out42.mem = [] ∧
+private theorem ok_b42 : EpiOk 2320 slots out42 = true ∧ out42.mem = [] ∧
     out42.reg .rax = some (.un .trunc .W32 (.reg .r15)) := by decide +kernel
 
 private theorem exit_b41 : exec b41 body = some (out41, .fall) :=
   run_b41.trans (by unfold out41; rw [after_eq run_b41])
 
-private theorem ok_b41 : MidOk 2336 8 slots out41 = true ∧ out41.mem = [] ∧
+private theorem ok_b41 : MidOk 2320 8 slots out41 = true ∧ out41.mem = [] ∧
     out41.reg .r15 = some (.lit 0) := by decide +kernel
 
 theorem body_some (r : Reg64) : (body.reg r).isSome = true := by cases r <;> decide
@@ -68,7 +68,7 @@ theorem label_of_infix [Host] {F bl : List Directive} {k j : Nat} {l : Label} (h
 
 /-- The machine state of the body (RSP at `40`) is `body`'s. -/
 theorem match_body [Labels] {m0 d : MachineData} (hf : Fr m0 8 d) {ret : BitVec 64} :
-    Match (argEnv m0 d 2336 24 [] (fun _ ↦ 0) ret) body d :=
+    Match (argEnv m0 d 2320 24 [] (fun _ ↦ 0) ret) body d :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨Frame.rsp_evalA hf.frame, trivial⟩ trivial trivial trivial
 
 section
@@ -102,8 +102,8 @@ theorem got_bytes {d : MachineData} {o : Nat} (hf : Fr m0 o d) :
     · exact hq (.inr ⟨(tA m0, tstateBytes), by simp, ht⟩)
 
 /-- Transport the loader slots to a callee's contained stack and protected areas. -/
-theorem got_call {d : MachineData} {o N : Nat} (hf : Fr m0 o d) (ho : o ≤ 2336)
-    (hle : 2336 - o + N ≤ finalLevelStack) {areas : List (BitVec 64 × Nat)}
+theorem got_call {d : MachineData} {o N : Nat} (hf : Fr m0 o d) (ho : o ≤ 2320)
+    (hle : 2320 - o + N ≤ finalLevelStack) {areas : List (BitVec 64 × Nat)}
     {symbols : List Label} (hlabels : symbols.Sublist ["memcpy", "memset"])
     (hcover : ∀ ar ∈ areas, ∃ b ∈ (stackBelow m0 finalLevelStack, finalLevelStack + 8) ::
       ([(tA m0, tstateBytes), (a.addr, a.size), (pA m0, whirBytes),
@@ -111,18 +111,18 @@ theorem got_call {d : MachineData} {o N : Nat} (hf : Fr m0 o d) (ho : o ≤ 2336
       b.1.toNat ≤ ar.1.toNat ∧ ar.1.toNat + ar.2 ≤ b.1.toNat + b.2) :
     GotAt d N areas symbols := by
   have g := c.geo
-  have hsp : (rspOf d).toNat = (rspOf m0).toNat - 2336 + o := by
+  have hsp : (rspOf d).toNat = (rspOf m0).toNat - 2320 + o := by
     rw [hf.frame.sp]
     exact c.loc_toNat (by omega)
-  have hd : (stackBelow d N).toNat = (rspOf m0).toNat - 2336 + o - N := by
+  have hd : (stackBelow d N).toNat = (rspOf m0).toNat - 2320 + o - N := by
     rw [stackBelow_toNat (by rw [hsp]; rw [stack_eq] at hle; have := g.hN; omega), hsp]
   apply NativeRustcVmX64.GotAt.callee (c.got.symbols hlabels)
     (fun l hl i hi => c.got_bytes hf l (hlabels.subset hl) i hi) _ _ hcover <;>
     rw [hd, c.stk_toNat] <;> have := g.hN <;> rw [stack_eq] at * <;> omega
 
 /-- Local buffers are protected by the caller's stack separation. -/
-theorem got_loc {areas : List (BitVec 64 × Nat)} {j n : Nat} (hj : j < 2368)
-    (hn : j + n ≤ 2344) :
+theorem got_loc {areas : List (BitVec 64 × Nat)} {j n : Nat} (hj : j < 2352)
+    (hn : j + n ≤ 2328) :
     ∃ b ∈ (stackBelow m0 finalLevelStack, finalLevelStack + 8) :: areas,
       b.1.toNat ≤ (loc m0 j).toNat ∧ (loc m0 j).toNat + n ≤ b.1.toNat + b.2 := by
   have hN := c.geo.hN
@@ -181,7 +181,7 @@ theorem test_spec (hp : Placed code k) (c : Ctx a s level ba b w rounds m0) {bl 
   refine exec_at (infix_of hb (by intro h; rw [h] at hlen; cases hlen) hp) hx hwf nofun hpc hm
     fun st' hm' hpc' ↦ .done _ ⟨regs_same hm hm' hok.2, hm'.dmem_eq hwf hok.1, ?_⟩
   simp only [PcOk, cAl_eval] at hpc'
-  have h' : ((argEnv m0 st.data 2336 24 []).regs .rax).toNat % 256 = (okWord x).toNat := hal
+  have h' : ((argEnv m0 st.data 2320 24 []).regs .rax).toNat % 256 = (okWord x).toNat := hal
   rw [hpc', hlen, h']
   cases x <;> rfl
 
@@ -193,7 +193,7 @@ theorem cond_spec (hp : Placed code k) (c : Ctx a s level ba b w rounds m0) {bl 
     (hf : Fr m0 8 st.data) (hpc : st.pc = Host.addrOf (k + j)) :
     Eventually (step1 Host.exe) (fun st' ↦ (∀ r, reg st'.data r = reg st.data r) ∧
       st'.data.dmem = st.data.dmem ∧
-      st'.pc = if cnd.eval (argEnv m0 st.data 2336 24 [] (fun _ ↦ 0) 0) then Labels.label l
+      st'.pc = if cnd.eval (argEnv m0 st.data 2320 24 [] (fun _ ↦ 0) 0) then Labels.label l
         else Host.addrOf (k + j + bl.length)) st := by
   have hwf := c.wf0 hf.frame.kept (ret := 0)
   have hm := match_body hf (ret := 0)

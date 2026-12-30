@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Protocol.Extraction.Defs
 import Mathlib.Data.List.Basic
+import LeanVM.Facts.LanesOf
 public import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -191,10 +192,6 @@ theorem flatMap_kBytes (leaf : List K) :
     leaf.flatMap K.toBytes = (leaf.map K.lane).flatMap wordBytes := by
   rw [List.flatMap_map]
   rfl
-
-theorem length_flatMap_kBytes (leaf : List K) : (leaf.flatMap K.toBytes).length = 8 *
-    leaf.length := by
-  rw [flatMap_kBytes, length_flatMap_wordBytes, List.length_map]
 
 theorem length_bytesWords (w : ℕ) (b : Bytes) : (bytesWords w b).length = w := by
   rw [bytesWords, List.length_map, length_bytesLanes]
@@ -433,7 +430,7 @@ theorem descend_of_openOne {answers : Bytes → Option Digest256} {keys : List B
     rw [List.length_eq_zero_iff.mp hpath] at hclimb
     obtain rfl : ld = d := by simpa [climbWithHash] using hclimb
     rw [descend, ← hw, show 8 * o.leaf.length = (o.leaf.flatMap K.toBytes).length by
-      rw [length_flatMap_kBytes], preimage_of_answer hinj hc hld, Option.map_some,
+      rw [length_flatMap_toBytes], preimage_of_answer hinj hc hld, Option.map_some,
       bytesWords_flatMap_kBytes]
   | succ h ih =>
     obtain ⟨hw, hpath, ld, hld, hclimb⟩ := (openOne_eq_some_true ..).mp ho

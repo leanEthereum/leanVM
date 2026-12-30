@@ -47,9 +47,9 @@ def open_stacked_completeAtBPE_Spec : Prop :=
       Lift.RunsFit fs cert → RunsConsec cert → RunsInj cert → 11 ≤ κ → OsLeafBounds fs Bnd →
       OsLqBounds fs Bnd → (∀ f, fs f < 2 ^ 32) → (∀ f, fs (tailKey f) ≤ fs f) →
       ∀ (S : KeccakState) (root : Digest256) (fs0 target cur tabs : E) (sqE : ℕ) (xs : List E)
-        (os : List (List Opening)) (w : Whir.WhirEnd) (s' : Fs) (roots' : List (Digest256 × ℕ × ℕ × ℕ)),
+        (os : List (List Opening)) (w : Whir.WhirEnd) (s' : Fs) (roots' : List (Digest256 × ℕ × ℕ)),
         Whir.RunsWith (Whir.whirOpen μ r target) ⟨S, []⟩ xs os
-          [(root, Whir.stackRow μ r (committedLanes placed μ))] w s' roots' →
+          [(root, Whir.stackShape μ r (committedLanes placed μ))] w s' roots' →
         Whir.StepsAgree μ r (committedLanes placed μ) target S xs os root →
         ∀ Lin : Main.Layout, (∀ rd, LowDef κ rd → Main.MemL rd Lin →
             ReadsAt rd cur xs ∧ WinTabs rd tabs ∧ PtrAt rd fs0 S) →
@@ -71,9 +71,8 @@ its callees within their bounds by `osWithin_of_flatNodeT`. -/
 theorem open_stacked_completeAtBPE : open_stacked_completeAtBPE_Spec := by
   intro μ r placed h1 h2 h3 h4 hlo hhi fs cert κ Bnd hrf hcons hinj hκ hleaf hlq hfs htl S root fs0 target cur tabs
     sqE xs os w s' roots' hrun hcaps Lin hLin hfs0 etabs hTabs hLsq hRsq
-  have h20 : 20 ≤ μ := h1
   have hlanes : committedLanes placed μ ≤ 2 ^ Whir.initialFold :=
-    committedLanes_le hhi (le_trans (by decide) h20)
+    committedLanes_le hhi (le_trans (by decide) (show 20 ≤ μ from h1))
   obtain ⟨cfg, Ls, hR, hst⟩ := Whir.honRunS_of h1 h2 h3 h4 hlanes hrun hcaps
   have hm : μ - Whir.minOpenLog < 13 := hR.m13
   have hS0 := (hR.osHonest_sp (fs0 := fs0) (cur := cur) (tabs := tabs) (sq := ofK (addressOfIndex sqE)) h1 hlo hhi

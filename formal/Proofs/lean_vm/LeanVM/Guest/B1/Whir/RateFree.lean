@@ -34,7 +34,6 @@ namespace OsLv
 variable (lv : OsLv)
 @[simp] theorem rf_folds : lv.rf.folds = lv.folds := rfl
 @[simp] theorem rf_foldsOff : lv.rf.foldsOff = lv.foldsOff := rfl
-@[simp] theorem rf_leafCells : lv.rf.leafCells = lv.leafCells := rfl
 @[simp] theorem rf_logCols : lv.rf.logCols = lv.logCols := rfl
 @[simp] theorem rf_prefixLen : lv.rf.prefixLen = lv.prefixLen := rfl
 @[simp] theorem rf_resFoldOff : lv.rf.resFoldOff = lv.resFoldOff := rfl

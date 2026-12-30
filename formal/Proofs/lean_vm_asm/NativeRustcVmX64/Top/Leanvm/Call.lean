@@ -58,28 +58,28 @@ at the copied public input. -/
 def proofArea (a : NativeVm.Entry.Areas) (L : Nat) (m0 : MachineData) : NativeRustcVm.Region :=
   if 0 < L then ⟨a.proof.toBitVec, L⟩ else ⟨off (fb m0) 8, 0⟩
 
-/-- The stack's bottom: the `18816` bytes below the entry's RSP start here. -/
-def lsb (m0 : MachineData) : Nat := (stackBelow m0 18816).toNat
+/-- The stack's bottom: the `18768` bytes below the entry's RSP start here. -/
+def lsb (m0 : MachineData) : Nat := (stackBelow m0 18768).toNat
 
 /-- The checked areas as numbers, relative to the stack's bottom. -/
 structure Geo (a : NativeVm.Entry.Areas) (L n : Nat) (m0 : MachineData) : Prop where
-  R : (rspOf m0).toNat = lsb m0 + 18816
-  e8 : lsb m0 + 18824 ≤ 2 ^ 64
-  F : (fb m0).toNat = lsb m0 + 18768
+  R : (rspOf m0).toNat = lsb m0 + 18768
+  e8 : lsb m0 + 18776 ≤ 2 ^ 64
+  F : (fb m0).toNat = lsb m0 + 18720
   pN : a.program.toNat + 8 * n ≤ 2 ^ 64
-  pS : a.program.toNat + 8 * n ≤ lsb m0 ∨ lsb m0 + 18824 ≤ a.program.toNat
+  pS : a.program.toNat + 8 * n ≤ lsb m0 ∨ lsb m0 + 18776 ≤ a.program.toNat
   wN : a.work.toNat + 801568 ≤ 2 ^ 64
-  wS : a.work.toNat + 801568 ≤ lsb m0 ∨ lsb m0 + 18824 ≤ a.work.toNat
+  wS : a.work.toNat + 801568 ≤ lsb m0 ∨ lsb m0 + 18776 ≤ a.work.toNat
   pw : a.program.toNat + 8 * n ≤ a.work.toNat ∨ a.work.toNat + 801568 ≤ a.program.toNat
   qN : a.proof.toNat + L < 2 ^ 64
-  qS : 0 < L → a.proof.toNat + L ≤ lsb m0 ∨ lsb m0 + 18824 ≤ a.proof.toNat
+  qS : 0 < L → a.proof.toNat + L ≤ lsb m0 ∨ lsb m0 + 18776 ≤ a.proof.toNat
   qw : 0 < L → a.proof.toNat + L ≤ a.work.toNat ∨ a.work.toNat + 801568 ≤ a.proof.toNat
 
 end
 
 public section
 
-theorem lsb_eq (m0 : MachineData) : (stackBelow m0 18816).toNat = lsb m0 := rfl
+theorem lsb_eq (m0 : MachineData) : (stackBelow m0 18768).toNat = lsb m0 := rfl
 
 theorem workAreaBytes_eq : workAreaBytes = 801568 := by
   rw [workAreaBytes, NativeVm.Entry.workWords_val]
@@ -105,15 +105,15 @@ theorem geo_of [Labels] {a : NativeVm.Entry.Areas} {bytes : List UInt8} {words :
   obtain ⟨hst, -, hin, hapS, -⟩ := hpre
   have hc := hin.checked hchk.1 hchk.2
   have hS := leanvmVerifyStack_eq
-  have hs : 18816 ≤ (rspOf m0).toNat := by have := hst.1; omega
+  have hs : 18768 ≤ (rspOf m0).toNat := by have := hst.1; omega
   have h8 := hst.2.1
-  have hR : (rspOf m0).toNat = lsb m0 + 18816 := by rw [lsb, stackBelow_toNat hs]; omega
-  have hF : (fb m0).toNat = lsb m0 + 18768 := by rw [stackBelow_toNat (by omega)]; omega
+  have hR : (rspOf m0).toNat = lsb m0 + 18768 := by rw [lsb, stackBelow_toNat hs]; omega
+  have hF : (fb m0).toNat = lsb m0 + 18720 := by rw [stackBelow_toNat (by omega)]; omega
   have hww := NativeVm.Entry.workWords_val
   have hwc := hchk.1.2.2
   have ap : ∀ (x : UInt64) (sz : Nat),
       (⟨x.toBitVec, sz⟩ : NativeRustcVm.Region) ∈ entryRegions (ctxOf m0) a bytes.length words.length →
-      0 < sz → x.toNat + sz ≤ lsb m0 ∨ lsb m0 + 18824 ≤ x.toNat := fun x sz hr hp ↦ by
+      0 < sz → x.toNat + sz ≤ lsb m0 ∨ lsb m0 + 18776 ≤ x.toNat := fun x sz hr hp ↦ by
     have h := hapS _ hr hp
     unfold NativeRustcVm.Apart at h
     rw [hS, lsb_eq] at h
@@ -155,30 +155,30 @@ theorem pre_verify [Labels] {a : NativeVm.Entry.Areas} {bytes : List UInt8} {wor
   have gpw := g.pw
   have gqN := g.qN
   have hS := leanvmVerifyStack_eq
-  have hvs : verifyStack = 18768 := rfl
+  have hvs : verifyStack = 18720 := rfl
   have hwab := workAreaBytes_eq
   have hsp : rspOf d = fb m0 := by rw [hf.sp, off_zero]
   have hsbv : (stackBelow d verifyStack).toNat = lsb m0 := by
     rw [hvs, stackBelow_callee hsp (by omega), lsb_eq]
-  have hsbv' : (stackBelow d 18768).toNat = lsb m0 := by rw [← hvs]; exact hsbv
+  have hsbv' : (stackBelow d 18720).toNat = lsb m0 := by rw [← hvs]; exact hsbv
   have hn64 := hin.n64
   have hL64 := hin.L64
-  have hP8 : (off (fb m0) 8).toNat = lsb m0 + 18776 := by rw [toNat_off (by omega), hF]
+  have hP8 : (off (fb m0) 8).toNat = lsb m0 + 18728 := by rw [toNat_off (by omega), hF]
   have hfnw := frame_noWrap (F := 48) hst (by rw [hS]; omega)
   have hFm : NativeRustcVm.Mapped d.dmem (fb m0) (48 + 8) :=
     Mapped.keeps (frame_mapped hst (by rw [hS]; omega)) hf.kept
   have hstk : ∀ q, NativeRustcVm.InRange (fb m0) 48 q →
-      lsb m0 + 18768 ≤ q.toNat ∧ q.toNat < lsb m0 + 18816 := by
+      lsb m0 + 18720 ≤ q.toNat ∧ q.toNat < lsb m0 + 18768 := by
     intro q h
     rw [inR (by unfold NativeRustcVm.NoWrap; omega), hF] at h
     omega
   have rodS : ∀ t : NativeRustcVm.Data.Item, (rodataAddr t).toNat + t.bytes.length ≤ lsb m0 ∨
-      lsb m0 + 18824 ≤ (rodataAddr t).toNat := fun t ↦ by
+      lsb m0 + 18776 ≤ (rodataAddr t).toNat := fun t ↦ by
     have h := hrod.apart t
     unfold NativeRustcVm.Apart at h
     rw [hS, lsb_eq] at h
     omega
-  have stkRod : ∀ (p : BitVec 64) (sz : Nat), lsb m0 ≤ p.toNat → p.toNat + sz ≤ lsb m0 + 18824 →
+  have stkRod : ∀ (p : BitVec 64) (sz : Nat), lsb m0 ≤ p.toNat → p.toNat + sz ≤ lsb m0 + 18776 →
       RodataApart p sz := fun p sz h1 h2 t ↦ by
     have := rodS t
     unfold NativeRustcVm.Apart
@@ -189,7 +189,7 @@ theorem pre_verify [Labels] {a : NativeVm.Entry.Areas} {bytes : List UInt8} {wor
     refine hsame.mono fun q hq ↦ ?_
     have := hstk q hq
     rw [hS]
-    change NativeRustcVm.InRange (stackBelow m0 18816) 18816 q
+    change NativeRustcVm.InRange (stackBelow m0 18768) 18768 q
     rw [inR (by unfold NativeRustcVm.NoWrap; rw [lsb_eq]; omega), lsb_eq]
     omega
   have hso : StackOk d verifyStack := stackOk_callee hst hf.kept hsp (by rw [hS, hvs])
@@ -234,7 +234,7 @@ theorem pre_verify [Labels] {a : NativeVm.Entry.Areas} {bytes : List UInt8} {wor
     hapR ⟨a.program.toBitVec, 8 * words.length⟩ (by simp [entryRegions])
       (by show 0 < 8 * words.length; omega)
   have hrU : RodataApart (off (fb m0) 8) 32 := stkRod _ _ (by omega) (by omega)
-  have hcover : ∀ (x : BitVec 64) (sz : Nat), lsb m0 ≤ x.toNat → x.toNat + sz ≤ lsb m0 + 18824 →
+  have hcover : ∀ (x : BitVec 64) (sz : Nat), lsb m0 ≤ x.toNat → x.toNat + sz ≤ lsb m0 + 18776 →
       ∃ b ∈ (stackBelow m0 leanvmVerifyStack, leanvmVerifyStack + 8) ::
         ((entryRegions (ctxOf m0) a bytes.length words.length).map (fun r => (r.addr, r.size)) ++
           rodataAreas), b.1.toNat ≤ x.toNat ∧ x.toNat + sz ≤ b.1.toNat + b.2 :=

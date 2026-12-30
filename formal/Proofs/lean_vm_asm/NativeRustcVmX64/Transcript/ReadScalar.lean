@@ -49,9 +49,9 @@ theorem readScalar_spec (hp : Placed code k)
   have hfnw : NativeRustcVm.NoWrap fb (96 + 8) := frame_noWrap hst (by decide)
   have hfnw80 : NativeRustcVm.NoWrap fb 96 := by unfold NativeRustcVm.NoWrap at hfnw ⊢; omega
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, -⟩ := hts.footprint
-  have hTn' : t.toNat + 784 ≤ 2 ^ 64 := hTn
+  have hTn' : t.toNat + 728 ≤ 2 ^ 64 := hTn
   have hon' : o.toNat + 32 ≤ 2 ^ 64 := hon
-  have hTF : NativeRustcVm.Apart t 784 fb (96 + 8) := apart_frame htok.1 hn (by decide)
+  have hTF : NativeRustcVm.Apart t 728 fb (96 + 8) := apart_frame htok.1 hn (by decide)
   have hAF : NativeRustcVm.Apart a.addr a.size fb (96 + 8) :=
     apart_frame htok.2.1 hn (by decide)
   have hoF : NativeRustcVm.Apart o 32 fb (96 + 8) := apart_frame hoS hn (by decide)
@@ -122,7 +122,7 @@ theorem readScalar_spec (hp : Placed code k)
         (by exact Nat.lt_of_lt_of_le (Nat.add_lt_add_left hi _) (Nat.le_trans (slots_le p hp) (by decide))) _ rfl)
       (fun j hj ↦ hslot _ (by omega) (by omega) _ rfl)
   have hso2 : NativeRustcVm.SameOutside m0.dmem st2.data.dmem (fun q ↦
-      NativeRustcVm.InRange t 784 q ∨
+      NativeRustcVm.InRange t 728 q ∨
         NativeRustcVm.InRange (stackBelow m0 readScalarStack) readScalarStack q) := fun q hq ↦ by
     simp only [not_or] at hq
     have hqf : ¬ NativeRustcVm.InRange fb 96 q := fun h ↦ hq.2 (hfS q h)
@@ -226,11 +226,11 @@ theorem readScalar_spec (hp : Placed code k)
   have hfb8 : ∀ q, NativeRustcVm.InRange fb 40 q → NativeRustcVm.InRange fb 96 q :=
     fun q h ↦ inRange_mono h (by decide)
   have hso4 : NativeRustcVm.SameOutside m0.dmem st4.data.dmem (fun q ↦
-      NativeRustcVm.InRange t 784 q ∨
+      NativeRustcVm.InRange t 728 q ∨
         NativeRustcVm.InRange (stackBelow m0 readScalarStack) readScalarStack q) := fun q hq ↦ by
     rw [hs4 q fun h ↦ hq (Or.inr (hfS q (hfb8 q h)))]
     exact hso2 q hq
-  have hrcOut : ∀ q, (NativeRustcVm.InRange t 784 q ∨
+  have hrcOut : ∀ q, (NativeRustcVm.InRange t 728 q ∨
       NativeRustcVm.InRange (stackBelow m0 readScalarStack) readScalarStack q) →
       ¬ NativeRustcVm.InRange rcAddr 192 q := by
     rintro q (hq | hq) h
@@ -244,12 +244,12 @@ theorem readScalar_spec (hp : Placed code k)
   have hpre4 : AbsorbPre s1.sponge x st4.data := by
     unfold AbsorbPre
     rw [hX7₄, hX6₄]
-    have h1 : t.toNat + 784 ≤ (stackBelow m0 readScalarStack).toNat ∨
+    have h1 : t.toNat + 728 ≤ (stackBelow m0 readScalarStack).toNat ∨
         (stackBelow m0 readScalarStack).toNat + (readScalarStack + 8) ≤ t.toNat := htok.1
-    have h2 : t.toNat + 784 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ t.toNat := htok.2.2
+    have h2 : t.toNat + 728 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ t.toNat := htok.2.2
     refine ⟨stackOk_callee hst hf4.kept hsp4 (by decide),
       RcAt.callee hrc (rc_keep hso4 hrcOut) hsp4 hn (by decide),
-      ⟨fun i hi ↦ hts4.footprint.1.1 i (by simp only [spongeBytes] at hi; show i < 784; omega), ?_,
+      ⟨fun i hi ↦ hts4.footprint.1.1 i (by simp only [spongeBytes] at hi; show i < 728; omega), ?_,
         apart_callee (n := readScalarStack) (F := 96) ?_ hsp4 hn (by decide), ?_⟩,
       hts4.sponge, hx4, harg.2.1, Apart.sub harg.2.2.1 le_rfl (Nat.add_le_add_left (by decide) _),
       harg.2.2.2.2.1, ?_⟩
@@ -272,7 +272,7 @@ theorem readScalar_spec (hp : Placed code k)
       NativeRustcVm.InRange (stackBelow m0 readScalarStack) readScalarStack q ∧
         ¬ NativeRustcVm.InRange fb (96 + 8) q :=
     fun q hq ↦ inRange_callee hsp4 h8 hn (by decide) hq
-  have hT328 : ∀ q, NativeRustcVm.InRange t spongeBytes q → NativeRustcVm.InRange t 784 q :=
+  have hT328 : ∀ q, NativeRustcVm.InRange t spongeBytes q → NativeRustcVm.InRange t 728 q :=
     fun q h ↦ inRange_mono h (by simp only [spongeBytes]; omega)
   have hf5 : Frame m0 96 slots 8 st5.data := by
     refine Frame.call hf4 hsv5 hrsp5 hs5 (fun q hq ↦ ?_) hfnw slots_le
@@ -283,11 +283,11 @@ theorem readScalar_spec (hp : Placed code k)
     refine hts4.with_sponge hsv5.2 (fun q hq ↦ hRS q (hcal5 q hq).1) (fun q hq ↦ hs5 q ?_) hsp5
     rintro (h | h)
     · obtain ⟨j, hj, hw, hq'⟩ := touch_of_inRange (o := 0) (n := 368)
-        (hTn' : NativeRustcVm.NoWrap t 784) (by decide) (by rwa [off_zero])
+        (hTn' : NativeRustcVm.NoWrap t 728) (by decide) (by rwa [off_zero])
       exact hq (Or.inl ⟨j, hj, hw.2, hq'⟩)
     · exact hq (Or.inr h)
   have hso5 : NativeRustcVm.SameOutside m0.dmem st5.data.dmem (fun q ↦
-      NativeRustcVm.InRange t 784 q ∨
+      NativeRustcVm.InRange t 728 q ∨
         NativeRustcVm.InRange (stackBelow m0 readScalarStack) readScalarStack q) := fun q hq ↦ by
     simp only [not_or] at hq
     rw [hs5 q (by

@@ -54,12 +54,12 @@ def oqQW (qs : ℕ → ℕ) (rows : ℕ → List K) (sibs : ℕ → List Digest2
   (qs k, rows k, sibs k)
 
 /-- **The opening's static facts** of the paths `j < D`: the slot a query's, the position below
-`2^(pd + cd)`, the row's and the siblings' lengths; the first tied to nothing, each later one at a
+`2^(pd + cd)`, a deeper row's length and the siblings'; the first tied to nothing, each later one at a
 larger cap leaf than the one before it, parting from it below the cap (`TiedAt`), or the same
 path. -/
 def OqStatic (s : Oq) (cd n : ℕ) (slot tie qs : ℕ → ℕ) (rows : ℕ → List K)
     (sibs : ℕ → List Digest256) (D : ℕ) : Prop :=
-  (∀ j < D, slot j < n ∧ qs j < 2 ^ (s.pd + cd) ∧ (rows j).length = rowLen s.base s.folds ∧
+  (∀ j < D, slot j < n ∧ qs j < 2 ^ (s.pd + cd) ∧ (s.base ≠ 1 → (rows j).length = rowLen s.base s.folds) ∧
     (sibs j).length = s.pd) ∧
   (0 < D → tie 0 = 0) ∧
   ∀ j, j + 1 < D → (tie (j + 1) = 1 ∧ qs j / 2 ^ s.pd < qs (j + 1) / 2 ^ s.pd) ∨
@@ -138,7 +138,7 @@ links, its `N` iterations' frames and its last call's tail frame. -/
 def oqBound (fs : FnId → ℕ) (name loop : FnId) (base N : ℕ) : ℕ :=
   fs name + (if base = 1 then 2 * N + 2 else N + 2) + (N * fs loop + fs (tailKey loop))
 
-/-- Level 0's other frames, its rows leading with `z` zeros: `opening_first`'s and its row's when
+/-- Level 0's other frames, its rows without the `z` lanes the commitment leaves out: `opening_first`'s and its row's when
 the count is odd, and a pair of rows' an iteration. -/
 def oqRowsB (fs : FnId → ℕ) (first : FnId) (base z odd N : ℕ) : ℕ :=
   if base = 1 then
@@ -149,15 +149,15 @@ def oqRowsB (fs : FnId → ℕ) (first : FnId) (base z odd N : ℕ) : ℕ :=
 
 /-- **`opening_queries`, the specialization `name` of the shape `s`, is `CompleteAtEP`** by a
 tree of exactly `oqBound` words and level 0's other frames (`oqRowsB`), popping `oqPops`: on the
-honest data of a level of `n` queries, at level 0 its rows leading with `z` zeros and
+honest data of a level of `n` queries, at level 0 its rows of `2^folds - z` words and
 `zeros = g^z`. -/
 def OqCompleteDEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (name loop first : FnId) (s : Oq) : Prop :=
   ∀ (κ : ℕ) (Lin : Main.Layout) (N cd n odd z : ℕ) (ecap eflags eeqw equeries etabs : ℕ)
     (zeros : E) (alphas : List E) (slot tie qs eb : ℕ → ℕ) (rows : ℕ → List K)
     (sibs : ℕ → List Digest256), 8 ≤ κ → 1 ≤ n → n ≤ 2 ^ κ → cd ≤ 8 → odd ≤ s.base →
     2 * N + 2 < ordG → alphas.length = s.folds →
-    (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧
-      ∀ k < oqCount odd s.base N, (rows k).take z = List.replicate z 0) →
+    (s.base = 1 → z < zeroLanesCap ∧ zeros = gen ^ z ∧
+      ∀ k < oqCount odd s.base N, (rows k).length = 2 ^ s.folds - z) →
     OqStatic s cd n slot tie qs rows sibs (oqCount odd s.base N) →
     OqLinReg (RegionL Lin) s cd ecap eflags eeqw equeries etabs slot tie qs eb
       (oqCount odd s.base N) →

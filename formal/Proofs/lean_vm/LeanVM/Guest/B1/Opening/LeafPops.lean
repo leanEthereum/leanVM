@@ -67,6 +67,13 @@ theorem noWit_flatten_map {α : Type} {f : α → List Stmt} : ∀ {l : List α}
       noWit_flatten_map fun b hb => h b (by simp [hb])]
     rfl
 
+/-- A mapped list of statements has no witness hint when no image has one. -/
+theorem noWit_map {α : Type} {l : List α} {f : α → Stmt} (h : ∀ a, noWit [f a] = true) :
+    noWit (l.map f) = true :=
+  noWit_iff.mpr fun s hs ↦ by
+    obtain ⟨a, -, rfl⟩ := List.mem_map.mp hs
+    simpa [noWit] using h a
+
 theorem SplicePops.congr_ks {ss : List Stmt} {ks ks' : List (List Pop)} {p : List Pop}
     (h : SplicePops rd σ ss ks p) (e : ks = ks') : SplicePops rd σ ss ks' p := e ▸ h
 

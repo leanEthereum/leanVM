@@ -16,6 +16,7 @@ public import LeanVM.Guest.PowTree
 public import LeanVM.Core.Renumber
 public import LeanVM.Guest.GuestConst
 public import LeanVM.Guest.QueryRecord
+public import LeanVM.Guest.Level0Lanes
 public import LeanVM.Guest.B1.Bits.GrindT
 public import LeanVM.Guest.B1.Fs.Templates
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
@@ -303,12 +304,6 @@ abbrev osTabs : ℕ := 7
 /-- The parameter `g_squares`. -/
 abbrev osGSq : ℕ := 8
 
-/-- `LANES_0`: level 0's lanes. -/
-abbrev lanes0 : ℕ := guest_const% LANES_0
-
-/-- `ZERO_LANES_CAP`: the bound on level 0's zero lanes. -/
-abbrev zeroLanesCap : ℕ := guest_const% ZERO_LANES_CAP
-
 /-- The hinted `lanes[0]`, `g^n` for the `n` lanes level 0 commits. -/
 abbrev osLanesV : ℕ := 11
 
@@ -569,12 +564,12 @@ def osHsFinal (c : OsCfg) (lv : OsLv) (s : OsSt) : List Stmt × OsSt :=
   (osHeap c.yrLen s.k ++ r.1, { s with k := r.2, hs := hs })
 
 /-- The index of `level_queries`' specialization at a level's row: the queries, the base (`1` at
-level `0`), the folds, the leaf's cells, the tree and cap depths, and at the final level the
+level `0`), the folds, the tree and cap depths, and at the final level the
 message log and `1` (else zeros). -/
 def osQueriesName (c : OsCfg) (lvl : ℕ) (lv : OsLv) : FnId :=
   let base := if lvl = 0 then 1 else 0
   let fin := lvl = c.yrLevel
-  specId levelQueriesS [lv.queries, base, lv.folds, lv.leafCells, lv.depth, lv.capDepth,
+  specId levelQueriesS [lv.queries, base, lv.folds, lv.depth, lv.capDepth,
     if fin then lv.logCols else 0, if fin then 1 else 0]
 
 /-- The level's queries: `λ` (`0` at the final level), the level's alphas `fold_challenges·g^foldsOff`,

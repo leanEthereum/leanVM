@@ -17,13 +17,13 @@ public import LeanVM.Guest.B1.Whir.HelperTables
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.opening_queries__L_loop0
-import LeanVM.Guest.Data.ValNames.opening_queries__L0_L4_L24_L6_loop0
-import LeanVM.Guest.Data.ValNames.opening_queries__L0_L4_L24_L12_loop0
-import LeanVM.Guest.Data.ValNames.opening_queries__L0_L4_L24_L18_loop0
-import LeanVM.Guest.Data.ValNames.opening_queries__L0_L4_L24_L24_loop0
-import LeanVM.Guest.Data.ValNames.opening_queries__L1_L6_L32_L12_loop0
-import LeanVM.Guest.Data.ValNames.opening_queries__L1_L6_L32_L18_loop0
-import LeanVM.Guest.Data.ValNames.opening_queries__L1_L6_L32_L24_loop0
+import LeanVM.Guest.Data.ValNames.opening_queries__L0_L4_L6_loop0
+import LeanVM.Guest.Data.ValNames.opening_queries__L0_L4_L12_loop0
+import LeanVM.Guest.Data.ValNames.opening_queries__L0_L4_L18_loop0
+import LeanVM.Guest.Data.ValNames.opening_queries__L0_L4_L24_loop0
+import LeanVM.Guest.Data.ValNames.opening_queries__L1_L6_L12_loop0
+import LeanVM.Guest.Data.ValNames.opening_queries__L1_L6_L18_loop0
+import LeanVM.Guest.Data.ValNames.opening_queries__L1_L6_L24_loop0
 public import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.Program.StackedWhirOpening
 
@@ -36,17 +36,17 @@ open LeanVM.Guest.B1 (qFold)
 
 /-- Its specializations. -/
 def fns : List FnId :=
-  [fn_idx% «opening_queries__L0_L4_L24_L6», fn_idx% «opening_queries__L0_L4_L24_L12»,
-    fn_idx% «opening_queries__L0_L4_L24_L18», fn_idx% «opening_queries__L0_L4_L24_L24»,
-    fn_idx% «opening_queries__L1_L6_L32_L12», fn_idx% «opening_queries__L1_L6_L32_L18»,
-    fn_idx% «opening_queries__L1_L6_L32_L24»]
+  [fn_idx% «opening_queries__L0_L4_L6», fn_idx% «opening_queries__L0_L4_L12»,
+    fn_idx% «opening_queries__L0_L4_L18», fn_idx% «opening_queries__L0_L4_L24»,
+    fn_idx% «opening_queries__L1_L6_L12», fn_idx% «opening_queries__L1_L6_L18»,
+    fn_idx% «opening_queries__L1_L6_L24»]
 
 /-- Their loops. -/
 def loops : List FnId :=
-  [fn_idx% «opening_queries__L0_L4_L24_L6_loop0», fn_idx% «opening_queries__L0_L4_L24_L12_loop0»,
-    fn_idx% «opening_queries__L0_L4_L24_L18_loop0», fn_idx% «opening_queries__L0_L4_L24_L24_loop0»,
-    fn_idx% «opening_queries__L1_L6_L32_L12_loop0», fn_idx% «opening_queries__L1_L6_L32_L18_loop0»,
-    fn_idx% «opening_queries__L1_L6_L32_L24_loop0»]
+  [fn_idx% «opening_queries__L0_L4_L6_loop0», fn_idx% «opening_queries__L0_L4_L12_loop0»,
+    fn_idx% «opening_queries__L0_L4_L18_loop0», fn_idx% «opening_queries__L0_L4_L24_loop0»,
+    fn_idx% «opening_queries__L1_L6_L12_loop0», fn_idx% «opening_queries__L1_L6_L18_loop0»,
+    fn_idx% «opening_queries__L1_L6_L24_loop0»]
 
 /-- **Its carried exponent bounds**: callee, parameter, lower and upper bound, every call site passing a value its
 caller pins so (`level_queries`: constants) or its own parameter so bounded (the loops' tail calls). -/
@@ -66,27 +66,27 @@ def expFacts : List (FnId × ℕ × Option ℕ × ℕ) :=
 tied to the first's run, the frame's own). The cells its path reads through `prev` are its semantic precondition's
 (`CFun.xpre`): there where the tie's exponent is not `0`, as `prev` is `0` on a level's first path. -/
 def vgLoops : List (FnId × List ℕ) :=
-  [(fn_idx% «opening_queries__L0_L4_L24_L6_loop0»,
-      [val% «opening_queries__L0_L4_L24_L6_loop0» "s0.e.s1.i0:opening_query.s5#2",
-        val% «opening_queries__L0_L4_L24_L6_loop0» "slot[1]"]),
-    (fn_idx% «opening_queries__L0_L4_L24_L12_loop0»,
-      [val% «opening_queries__L0_L4_L24_L12_loop0» "s0.e.s1.i0:opening_query.s5#2",
-        val% «opening_queries__L0_L4_L24_L12_loop0» "slot[1]"]),
-    (fn_idx% «opening_queries__L0_L4_L24_L18_loop0»,
-      [val% «opening_queries__L0_L4_L24_L18_loop0» "s0.e.s1.i0:opening_query.s5#2",
-        val% «opening_queries__L0_L4_L24_L18_loop0» "slot[1]"]),
-    (fn_idx% «opening_queries__L0_L4_L24_L24_loop0»,
-      [val% «opening_queries__L0_L4_L24_L24_loop0» "s0.e.s1.i0:opening_query.s5#2",
-        val% «opening_queries__L0_L4_L24_L24_loop0» "slot[1]"]),
-    (fn_idx% «opening_queries__L1_L6_L32_L12_loop0»,
-      [val% «opening_queries__L1_L6_L32_L12_loop0» "s0.t.s9#2",
-        val% «opening_queries__L1_L6_L32_L12_loop0» "slot[1]@1"]),
-    (fn_idx% «opening_queries__L1_L6_L32_L18_loop0»,
-      [val% «opening_queries__L1_L6_L32_L18_loop0» "s0.t.s9#2",
-        val% «opening_queries__L1_L6_L32_L18_loop0» "slot[1]@1"]),
-    (fn_idx% «opening_queries__L1_L6_L32_L24_loop0»,
-      [val% «opening_queries__L1_L6_L32_L24_loop0» "s0.t.s9#2",
-        val% «opening_queries__L1_L6_L32_L24_loop0» "slot[1]@1"])]
+  [(fn_idx% «opening_queries__L0_L4_L6_loop0»,
+      [val% «opening_queries__L0_L4_L6_loop0» "s0.e.s1.i0:opening_query.s5#2",
+        val% «opening_queries__L0_L4_L6_loop0» "slot[1]"]),
+    (fn_idx% «opening_queries__L0_L4_L12_loop0»,
+      [val% «opening_queries__L0_L4_L12_loop0» "s0.e.s1.i0:opening_query.s5#2",
+        val% «opening_queries__L0_L4_L12_loop0» "slot[1]"]),
+    (fn_idx% «opening_queries__L0_L4_L18_loop0»,
+      [val% «opening_queries__L0_L4_L18_loop0» "s0.e.s1.i0:opening_query.s5#2",
+        val% «opening_queries__L0_L4_L18_loop0» "slot[1]"]),
+    (fn_idx% «opening_queries__L0_L4_L24_loop0»,
+      [val% «opening_queries__L0_L4_L24_loop0» "s0.e.s1.i0:opening_query.s5#2",
+        val% «opening_queries__L0_L4_L24_loop0» "slot[1]"]),
+    (fn_idx% «opening_queries__L1_L6_L12_loop0»,
+      [val% «opening_queries__L1_L6_L12_loop0» "s0.t.s9#2",
+        val% «opening_queries__L1_L6_L12_loop0» "slot[1]@1"]),
+    (fn_idx% «opening_queries__L1_L6_L18_loop0»,
+      [val% «opening_queries__L1_L6_L18_loop0» "s0.t.s9#2",
+        val% «opening_queries__L1_L6_L18_loop0» "slot[1]@1"]),
+    (fn_idx% «opening_queries__L1_L6_L24_loop0»,
+      [val% «opening_queries__L1_L6_L24_loop0» "s0.t.s9#2",
+        val% «opening_queries__L1_L6_L24_loop0» "slot[1]@1"])]
 
 /-- **Its callers and its loops'** (`Res.callersM`): the `level_queries` specializations call a specialization, which
 enters its loop. -/

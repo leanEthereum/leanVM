@@ -53,26 +53,26 @@ theorem leavesGo_eq (d : Dict) (w : ℕ) : ∀ (h : ℕ) (dg : Digest256)
     | none => simp
     | some x => simp only [leavesGo_eq d w h, Array.toList_append, List.append_assoc]
 
-/-- A root's leaves, `(root, height, width, row)`. -/
-def leavesD (d : Dict) (x : Digest256 × ℕ × ℕ × ℕ) : Array (List K) :=
-  (leavesGo d x.2.2.1 x.2.1 x.1 []).toArray
+/-- A root's leaves, `(root, height, width)`. -/
+def leavesD (d : Dict) (x : Digest256 × ℕ × ℕ) : Array (List K) :=
+  (leavesGo d x.2.2 x.2.1 x.1 []).toArray
 
-theorem leavesD_eq (d : Dict) (x : Digest256 × ℕ × ℕ × ℕ) :
-    leavesD d x = subtreeLeavesWith (preimageInD d) x.2.2.1 x.2.1 x.1 := by
+theorem leavesD_eq (d : Dict) (x : Digest256 × ℕ × ℕ) :
+    leavesD d x = subtreeLeavesWith (preimageInD d) x.2.2 x.2.1 x.1 := by
   rw [leavesD, leavesGo_eq, List.append_nil, Array.toArray_toList]
 
 /-- Root `i`'s word, column by column (`wordArrOf`). -/
-def wordArrD (d : Dict) (μ R i : ℕ) (x : Digest256 × ℕ × ℕ × ℕ) : AV :=
-  laneRows (2 ^ ((lvC μ R i).1 + (lvC μ R i).2.1)) i (leavesD d x) x.2.1 x.2.2.1
+def wordArrD (d : Dict) (μ R i : ℕ) (x : Digest256 × ℕ × ℕ) : AV :=
+  laneRows (2 ^ ((lvC μ R i).1 + (lvC μ R i).2.1)) i (leavesD d x) x.2.1 x.2.2
 
 /-- **Every root's word from root `i` on** (`wordsGo`). -/
-def wordsGoD (d : Dict) (μ R : ℕ) : ℕ → List (Digest256 × ℕ × ℕ × ℕ) → List AV
+def wordsGoD (d : Dict) (μ R : ℕ) : ℕ → List (Digest256 × ℕ × ℕ) → List AV
   | _, [] => []
   | i, x :: xs => wordArrD d μ R i x :: wordsGoD d μ R (i + 1) xs
 
 theorem wordsGoD_eq {d : Dict} {I : SortedMap (List UInt64 × ℕ) Hits}
     (hI : ∀ x, leavesD d x = leavesAt I x) (μ R : ℕ) :
-    ∀ (i : ℕ) (roots : List (Digest256 × ℕ × ℕ × ℕ)), wordsGoD d μ R i roots = wordsGo μ R I i roots
+    ∀ (i : ℕ) (roots : List (Digest256 × ℕ × ℕ)), wordsGoD d μ R i roots = wordsGo μ R I i roots
   | _, [] => rfl
   | i, x :: xs => by
     rw [wordsGoD, wordsGo, wordsGoD_eq hI μ R (i + 1) xs, wordArrD, wordArrOf, hI]

@@ -118,7 +118,7 @@ abbrev runD {α : Type} (p : VerifierProgram α) (s : B1.TypedState) : Option (�
 checked. -/
 theorem runD_grind {α : Type} (b : ℕ) (k : VerifierProgram α) (st : KeccakState)
     (pe : List (E × ℕ)) (n : E) (xs : List E) (os : List (List Opening))
-    (roots : List (Digest256 × ℕ × ℕ × ℕ)) :
+    (roots : List (Digest256 × ℕ × ℕ)) :
     runD (.grind b k) ⟨⟨st, pe, none⟩, n :: xs, os, roots⟩ =
       if powOk b (powStep keccakF1600 ⟨st, pe, none⟩ n).1 then
         runD k ⟨(powStep keccakF1600 ⟨st, pe, none⟩ n).2, xs, os, roots⟩
@@ -148,17 +148,17 @@ theorem runD_bind {α β : Type} (f : α → VerifierProgram β) :
     split
     · exact runD_bind f k _
     · rfl
-  | .commit ht w rr k, ⟨sp, [], os, roots⟩ => rfl
-  | .commit ht w rr k, ⟨sp, [x0], os, roots⟩ => rfl
-  | .commit ht w rr k, ⟨⟨st, pe, some c⟩, x0 :: x1 :: xs, os, roots⟩ => rfl
-  | .commit ht w rr k, ⟨⟨st, pe, none⟩, x0 :: x1 :: xs, os, roots⟩ => by
+  | .commit ht w k, ⟨sp, [], os, roots⟩ => rfl
+  | .commit ht w k, ⟨sp, [x0], os, roots⟩ => rfl
+  | .commit ht w k, ⟨⟨st, pe, some c⟩, x0 :: x1 :: xs, os, roots⟩ => rfl
+  | .commit ht w k, ⟨⟨st, pe, none⟩, x0 :: x1 :: xs, os, roots⟩ => by
     by_cases hk : x0.limb 2 = 0 ∧ x1.limb 2 = 0
     · simp only [runD, VerifierProgram.bind, B1.runTyped, hk, and_self, ↓reduceIte]
       exact runD_bind f k _
     · simp only [runD, VerifierProgram.bind, B1.runTyped, hk, ↓reduceIte]
       rfl
   | .query i ps k, s => by
-    rcases h : s.roots[i]? with _ | ⟨root, height, width, row⟩ <;>
+    rcases h : s.roots[i]? with _ | ⟨root, height, width⟩ <;>
       rcases hs : s.openings with _ | ⟨phase, rest⟩
     · simp only [runD, VerifierProgram.bind, B1.runTyped, h, hs]
       rfl
@@ -167,7 +167,7 @@ theorem runD_bind {α β : Type} (f : α → VerifierProgram β) :
     · simp only [runD, VerifierProgram.bind, B1.runTyped, h, hs]
       rfl
     · simp only [runD, VerifierProgram.bind, B1.runTyped, h, hs]
-      rcases ho : Id.run (B1.openPhaseWithHash keccak256 root height width row ps phase) with _ | rows
+      rcases ho : Id.run (B1.openPhaseWithHash keccak256 root height width ps phase) with _ | rows
       · simp only [Id.run] at ho
         simp only [id_bind, ho]
         rfl
@@ -179,7 +179,7 @@ theorem runD_bind {α β : Type} (f : α → VerifierProgram β) :
 whatever follows in the proof. -/
 def RunsTo {α : Type} (p : VerifierProgram α) (sp : Sponge) (xs : List E) (a : α) (sp' : Sponge) :
     Prop :=
-  ∀ (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ × ℕ)),
+  ∀ (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)),
     runD p ⟨sp, xs ++ rest, os, roots⟩ = some (a, ⟨sp', rest, os, roots⟩)
 
 theorem runsTo_ret {α : Type} (a : α) (sp : Sponge) : RunsTo (VerifierProgram.ret a) sp [] a sp :=
@@ -331,7 +331,7 @@ theorem runD_require_true (c : Prop) [Decidable c] (s : B1.TypedState) :
 theorem runD_bind_of_runsTo {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β} {sp sp'
     : Sponge}
     {xs : List E} {a : α} (hp : RunsTo p sp xs a sp') (rest : List E) (os : List (List Opening))
-    (roots : List (Digest256 × ℕ × ℕ × ℕ)) :
+    (roots : List (Digest256 × ℕ × ℕ)) :
     runD (p >>= f) ⟨sp, xs ++ rest, os, roots⟩ = runD (f a) ⟨sp', rest, os, roots⟩ := by
   show runD (p.bind f) _ = _
   rw [runD_bind, hp]

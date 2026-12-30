@@ -279,19 +279,19 @@ theorem skOpen_price_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : skOpenC.pr
 
 /-- What the walk reads of an operation. -/
 def OpFit : Op → Prop
-  | .commit h _ r => h ≤ 27 ∧ r ≤ 96
+  | .commit h _ => h ≤ 27
   | .query i _ _ => i ≤ 5
   | _ => True
 
 /-- `OpFit`, decided. -/
 def opFitB : Op → Bool
-  | .commit h _ r => decide (h ≤ 27 ∧ r ≤ 96)
+  | .commit h _ => decide (h ≤ 27)
   | .query i _ _ => decide (i ≤ 5)
   | _ => true
 
 theorem opFit_of_opFitB {op : Op} (h : opFitB op = true) : OpFit op := by
   cases op with
-  | commit ht w r => exact of_decide_eq_true (p := ht ≤ 27 ∧ r ≤ 96) h
+  | commit ht w => exact of_decide_eq_true (p := ht ≤ 27) h
   | query i d c => exact of_decide_eq_true (p := i ≤ 5) h
   | _ => trivial
 

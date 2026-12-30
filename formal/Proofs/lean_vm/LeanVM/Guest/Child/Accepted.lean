@@ -60,11 +60,11 @@ theorem runWithHash_of_allRet {α : Type} {P : α → Prop} (H : Bytes → Id Di
   | commit _ ih =>
     intro s r e
     obtain ⟨root, rest, -, -, e⟩ :=
-      (Compile.runWithHash_commit_eq_some_iff H F _ _ _ _ s r).mp e
+      (Compile.runWithHash_commit_eq_some_iff H F _ _ _ s r).mp e
     exact ih e
   | query _ ih =>
     intro s r e
-    obtain ⟨_, _, _, _, ops, rest, -, -, e⟩ :=
+    obtain ⟨_, _, _, ops, rest, -, -, e⟩ :=
       (Compile.runWithHash_query_eq_some_iff H F _ _ _ s r).mp e
     exact ih _ e
 

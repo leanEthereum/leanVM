@@ -23,7 +23,7 @@ structure RowCall (a : NativeRustcVm.Region) (m0 : MachineData) (w : WhirStateW)
     (point : Array EW) (v lam : EW) (qs : Array UInt64) (rws : RowsW) (s' : TState)
     (m : MachineData) : Prop where
   fr : NFr m0 m
-  work : m.regs.X20.toBitVec = pA m0
+  work : m.regs.X19.toBitVec = pA m0
   payload : Payload m0 w point qs m.dmem
   ood : EWAt m.dmem (loc m0 0) v
   lambda : EWAt m.dmem (loc m0 24) lam
@@ -32,12 +32,12 @@ structure RowCall (a : NativeRustcVm.Region) (m0 : MachineData) (w : WhirStateW)
   index : m.regs.X0 = m0.regs.X1
   queries : wordSlice m m.regs.X1.toBitVec m.regs.X2.toNat = qs
   alpha : slice m m.regs.X4 m.regs.X5 = alphas m0 w
-  batch : (eachRowEnv m 0).toBitVec = loc m0 144
-  weight : (eachRowEnv m 1).toBitVec = loc m0 168
+  batch : (eachRowEnv m 0).toBitVec = loc m0 128
+  weight : (eachRowEnv m 1).toBitVec = loc m0 152
   challenge : (eachRowEnv m 2).toBitVec = loc m0 24
 
 /-- Region 1 is the working area; the alpha length word is at 24. -/
-def alphaS : SState := init [(272, true), (37824, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
+def alphaS : SState := init [(256, true), (37824, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
 
 end
 
@@ -51,14 +51,14 @@ variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {
   {m0 : MachineData}
 
 theorem localApart (h : NextLevelPre a s level w m0) {o n o' n' : Nat}
-    (ho : o + n ≤ 272) (ho' : o' + n' ≤ 272) (ha : o + n ≤ o' ∨ o' + n' ≤ o) :
+    (ho : o + n ≤ 256) (ho' : o' + n' ≤ 256) (ha : o + n ≤ o' ∨ o' + n' ≤ o) :
     Apart (loc m0 o) n (loc m0 o') n' := by
   unfold Apart
   rw [loc_toNat (hN8 h) (by omega), loc_toNat (hN8 h) (by omega)]
   omega
 
 theorem localExternal (h : NextLevelPre a s level w m0) {o n : Nat} {p : BitVec 64} {k : Nat}
-    (ho : o + n ≤ 272) (ha : Apart p k (stackBelow m0 nextLevelStack) nextLevelStack) :
+    (ho : o + n ≤ 256) (ha : Apart p k (stackBelow m0 nextLevelStack) nextLevelStack) :
     Apart (loc m0 o) n p k :=
   apart_sub (apart_frame (ctx h).hN (ctx h).hF ha).symm (frNoWrap h) ho
 
@@ -87,11 +87,11 @@ theorem alpha_guard (hp : Placed code k) (h : NextLevelPre a s level w m0)
       st'.data.regs.X8.toNat = w.alphas.size → st'.data.regs.X5.toNat = (alphas m0 w).size →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have c := ctx h
-  let e := Env.ofMachine st.data [(base m0 272, 272), (pA m0, 37824)]
+  let e := Env.ofMachine st.data [(base m0 256, 256), (pA m0, 37824)]
   have hwf : e.WF := Bus.wf_frame2 c.stack c.hF ho.fr.kept (pIn h).1 (pIn h).2
   have hm : Match e alphaS st.data := by
-    have hh := Bus.match_frame2 (r := .X20) (n := 37824) c.stack c.hF c.h16 ho.fr.sp
-    rwa [show (st.data.regs.getXReg .X20).toBitVec = pA m0 from ho.regs.work] at hh
+    have hh := Bus.match_frame2 (r := .X19) (n := 37824) c.stack c.hF c.h16 ho.fr.sp
+    rwa [show (st.data.regs.getXReg .X19).toBitVec = pA m0 from ho.regs.work] at hh
   have hl : e.load 1 24 8 = w.alphas.size.toUInt64.toBitVec := by
     apply load_word
     change WordAt st.data.dmem (off (pA m0) alphasOff) w.alphas.size.toUInt64
@@ -159,7 +159,7 @@ theorem init_rows (hp : Placed code k) (h : NextLevelPre a s level w m0)
     rw [h8]; unfold stackCap at hsz; omega
   refine blk hp h b16_in_code (by simp [b16]) suffix_b16 hwf hm
     (by decide +kernel) rfl (by decide) ho.fr hpc fun st1 hm1 hpc1 hf1 hsF ↦ ?_
-  have h0 : st1.data.regs.X0 = m0.regs.X1 := (UInt64.toBitVec_inj.mp (hm1.regs .X0 (.reg .X19) rfl)).trans ho.regs.index
+  have h0 : st1.data.regs.X0 = m0.regs.X1 := (UInt64.toBitVec_inj.mp (hm1.regs .X0 (.reg .X20) rfl)).trans ho.regs.index
   have h1 : st1.data.regs.X1.toBitVec = queryA m0 w := (hm1.regs .X1 (.reg .X24) rfl).trans ho.regs.query
   have h2 : st1.data.regs.X2.toNat = qs.size := (congrArg BitVec.toNat (hm1.regs .X2 (.reg .X23) rfl)).trans ho.regs.count
   have h3 : st1.data.regs.X3.toBitVec = loc m0 48 := hm1.regs .X3 (.ptr 0 48) rfl
@@ -173,7 +173,7 @@ theorem init_rows (hp : Placed code k) (h : NextLevelPre a s level w m0)
       exact hcc
     rw [he]
     simp only [↓reduceIte]
-    change st.data.regs.X21.toBitVec * 24#64 + (st.data.regs.X20.toBitVec + 32#64) = _
+    change st.data.regs.X21.toBitVec * 24#64 + (st.data.regs.X19.toBitVec + 32#64) = _
     rw [ho.regs.start, ho.regs.work]
     have hmul : m0.regs.X6.toBitVec * 24#64 = BitVec.ofNat 64 (24 * m0.regs.X6.toNat) := by
       rw [BitVec.ofNat_mul, ← UInt64.toNat_toBitVec, BitVec.ofNat_toNat, BitVec.mul_comm]
@@ -183,53 +183,53 @@ theorem init_rows (hp : Placed code k) (h : NextLevelPre a s level w m0)
     rw [BitVec.add_comm, NativeRustcVm.addr_add_add]
   have h5' : st1.data.regs.X5.toNat = (alphas m0 w).size :=
     (congrArg BitVec.toNat (hm1.regs .X5 (.reg .X5) rfl)).trans h5
-  have h6 : st1.data.regs.X6.toBitVec = loc m0 96 := hm1.regs .X6 (.ptr 0 96) rfl
-  have h20 : st1.data.regs.X20.toBitVec = pA m0 := (hm1.regs .X20 (.reg .X20) rfl).trans ho.regs.work
-  have ww {o : Nat} {x : Sym} (ho : o + 8 ≤ 272)
+  have h6 : st1.data.regs.X6.toBitVec = loc m0 88 := hm1.regs .X6 (.ptr 0 88) rfl
+  have h20 : st1.data.regs.X19.toBitVec = pA m0 := (hm1.regs .X19 (.reg .X19) rfl).trans ho.regs.work
+  have ww {o : Nat} {x : Sym} (ho : o + 8 ≤ 256)
       (he : ∀ i < 8, findWrite 0 (o + i) (after b16 fS).mem = some (x, i)) :
       WordAt st1.data.dmem (loc m0 o) (UInt64.ofBitVec (x.eval (envF m0 st.data))) :=
     NativeRustcVmArm.Sumcheck.Match.wordAt_write hm1 (r := 0) (o := o) rfl ho
       (by rw [← after_eq suffix_b16]; exact he)
-  have wb := ww (o := 96) (x := .ptr 0 144) (by decide) (by rw [after_eq suffix_b16]; decide +kernel)
-  have ww' := ww (o := 104) (x := .ptr 0 168) (by decide) (by rw [after_eq suffix_b16]; decide +kernel)
-  have wl := ww (o := 112) (x := .ptr 0 24) (by decide) (by rw [after_eq suffix_b16]; decide +kernel)
-  have hb : (eachRowEnv st1.data 0).toBitVec = loc m0 144 := by
+  have wb := ww (o := 88) (x := .ptr 0 128) (by decide) (by rw [after_eq suffix_b16]; decide +kernel)
+  have ww' := ww (o := 96) (x := .ptr 0 152) (by decide) (by rw [after_eq suffix_b16]; decide +kernel)
+  have wl := ww (o := 104) (x := .ptr 0 24) (by decide) (by rw [after_eq suffix_b16]; decide +kernel)
+  have hb : (eachRowEnv st1.data 0).toBitVec = loc m0 128 := by
     unfold eachRowEnv; rw [h6, off_zero, NativeRustcVm.wordOf_of_wordAt wb]; rfl
-  have hw : (eachRowEnv st1.data 1).toBitVec = loc m0 168 := by
+  have hw : (eachRowEnv st1.data 1).toBitVec = loc m0 152 := by
     unfold eachRowEnv; rw [h6, off_off, NativeRustcVm.wordOf_of_wordAt ww']; rfl
   have hl : (eachRowEnv st1.data 2).toBitVec = loc m0 24 := by
     unfold eachRowEnv; rw [h6, off_off, NativeRustcVm.wordOf_of_wordAt wl]; rfl
-  have hzero : EWAt st1.data.dmem (loc m0 144) 0 := by
+  have hzero : EWAt st1.data.dmem (loc m0 128) 0 := by
     rw [NativeRustcVm.ewAt_iff]
     simp only [loc, off, NativeRustcVm.addr_add_add]
-    exact ⟨ww (o := 144) (x := .lit 0) (by decide) (by rw [after_eq suffix_b16]; decide +kernel),
-      ww (o := 152) (x := .lit 0) (by decide) (by rw [after_eq suffix_b16]; decide +kernel),
-      ww (o := 160) (x := .lit 0) (by decide) (by rw [after_eq suffix_b16]; decide +kernel)⟩
-  have hone : EWAt st1.data.dmem (loc m0 168) 1 := by
+    exact ⟨ww (o := 128) (x := .lit 0) (by decide) (by rw [after_eq suffix_b16]; decide +kernel),
+      ww (o := 136) (x := .lit 0) (by decide) (by rw [after_eq suffix_b16]; decide +kernel),
+      ww (o := 144) (x := .lit 0) (by decide) (by rw [after_eq suffix_b16]; decide +kernel)⟩
+  have hone : EWAt st1.data.dmem (loc m0 152) 1 := by
     rw [NativeRustcVm.ewAt_iff]
     simp only [loc, off, NativeRustcVm.addr_add_add]
-    exact ⟨ww (o := 168) (x := .lit 1) (by decide) (by rw [after_eq suffix_b16]; decide +kernel),
-      ww (o := 176) (x := .lit 0) (by decide) (by rw [after_eq suffix_b16]; decide +kernel),
-      ww (o := 184) (x := .lit 0) (by decide) (by rw [after_eq suffix_b16]; decide +kernel)⟩
+    exact ⟨ww (o := 152) (x := .lit 1) (by decide) (by rw [after_eq suffix_b16]; decide +kernel),
+      ww (o := 160) (x := .lit 0) (by decide) (by rw [after_eq suffix_b16]; decide +kernel),
+      ww (o := 168) (x := .lit 0) (by decide) (by rw [after_eq suffix_b16]; decide +kernel)⟩
   have hs := hm1.sameOutside hwf
-  have hmW : ∀ q, Written (envF m0 st.data) (after b16 fS) q → InRange (loc m0 96) 96 q := by
+  have hmW : ∀ q, Written (envF m0 st.data) (after b16 fS) q → InRange (loc m0 88) 88 q := by
     intro q hq
-    have hW : ∀ w ∈ (after b16 fS).mem, w.r = 0 ∧ 96 ≤ w.off ∧ w.off + w.n ≤ 192 := by
+    have hW : ∀ w ∈ (after b16 fS).mem, w.r = 0 ∧ 88 ≤ w.off ∧ w.off + w.n ≤ 176 := by
       rw [after_eq suffix_b16]; decide +kernel
-    have hb0 : (envF m0 st.data).regions[0]? = some (base m0 272, 272) := rfl
+    have hb0 : (envF m0 st.data).regions[0]? = some (base m0 256, 256) := rfl
     have hB := NativeRustcVmArm.Sumcheck.Written.toNat hb0 hW hq
-    rw [Sym.inRange_iff (NativeRustcVm.NoWrap.sub (frNoWrap h) (by decide : 96 + 96 ≤ 272)),
+    rw [Sym.inRange_iff (NativeRustcVm.NoWrap.sub (frNoWrap h) (by decide : 88 + 88 ≤ 256)),
       loc_toNat (hN8 h) (by decide)]
     rw [base_toNat (hN8 h)] at hB
     omega
   have hstack : ∀ q, Written (envF m0 st.data) (after b16 fS) q →
       InRange (stackBelow m0 nextLevelStack) nextLevelStack q :=
-    fun q hq ↦ suffixLocal h (by decide : 96 + 96 ≤ 272) (hmW q hq)
+    fun q hq ↦ suffixLocal h (by decide : 88 + 88 ≤ 256) (hmW q hq)
   have ht := ho.ts.frame (hm1.kept hwf) (fun q hq ↦ stackAway h (hstack q hq)) hs
   have hpay := payload_keep h hs (fun q hq ↦ .inl (hstack q hq)) ho.payload
-  have hV := localEW_keep h ho.fr (N := 0) (by decide) (by decide : 96 + 96 ≤ 272) (by decide : 0 + 24 ≤ 272)
+  have hV := localEW_keep h ho.fr (N := 0) (by decide) (by decide : 88 + 88 ≤ 256) (by decide : 0 + 24 ≤ 256)
     (by decide) hs (fun q hq ↦ .inr (.inl (hmW q hq))) ho.ood
-  have hL := localEW_keep h ho.fr (N := 0) (by decide) (by decide : 96 + 96 ≤ 272) (by decide : 24 + 24 ≤ 272)
+  have hL := localEW_keep h ho.fr (N := 0) (by decide) (by decide : 88 + 88 ≤ 256) (by decide : 24 + 24 ≤ 256)
     (by decide) hs (fun q hq ↦ .inr (.inl (hmW q hq))) ho.lambda
   have hsa : Same st.data.dmem st1.data.dmem a.addr a.size :=
     Same.of_sameOutside hs fun i hi hq ↦ (stackAway h (hstack _ hq)).2
@@ -238,8 +238,8 @@ theorem init_rows (hp : Placed code k) (h : NextLevelPre a s level w m0)
     Same.of_sameOutside hs fun i hi hq ↦ merkleAway h (hstack _ hq) (NativeRustcVm.inRange_add hi (by decide))
   have hor : Same st.data.dmem st1.data.dmem (loc m0 48) rowsBytes := by
     refine Same.of_sameOutside hs fun i hi hq ↦ ?_
-    have h48 := NativeRustcVm.NoWrap.sub (frNoWrap h) (by decide : 48 + rowsBytes ≤ 272)
-    have h96 := NativeRustcVm.NoWrap.sub (frNoWrap h) (by decide : 96 + 96 ≤ 272)
+    have h48 := NativeRustcVm.NoWrap.sub (frNoWrap h) (by decide : 48 + rowsBytes ≤ 256)
+    have h96 := NativeRustcVm.NoWrap.sub (frNoWrap h) (by decide : 88 + 88 ≤ 256)
     exact NativeRustcVm.Apart.not_inRange (localApart h (by decide) (by decide) (by decide)) h48 h96
       (NativeRustcVm.inRange_add hi (by decide)) (hmW _ hq)
   have hrAgree : Agree st.data.dmem st1.data.dmem (loc m0 48) rowsBytes (fun _ ↦ False) :=
@@ -247,23 +247,23 @@ theorem init_rows (hp : Placed code k) (h : NextLevelPre a s level w m0)
   have hrows := rowsAt_move ho.rows (fun i hi u hw ↦ by
     have hlen : 8 * i + 8 ≤ rowsBytes := by unfold rowsBytes; omega
     exact wordAt_of_agree (agree_sub hrAgree hlen (fun _ _ ↦ id)) le_rfl hw) hsa hsm
-  have hle : 272 + eachRowNextStack ≤ nextLevelStack := by decide
+  have hle : 256 + eachRowNextStack ≤ nextLevelStack := by decide
   have hqs : qs.size ≤ queryCap := by simpa using hpay.queries.1
   have hqi := queryIn h hqs
   have hai := alphaIn h (input h).state
   have hmi := whirIn_sub (pIn h) (o := merkleOff) (k := 8 * queryCap) (by decide)
   have hdi := decIn h
-  have hazard {o : Nat} (hlo : 120 ≤ o) (hhi : o + 24 ≤ 272) : ∀ r ∈
-      ([⟨loc m0 24, 24⟩, ⟨loc m0 96, 24⟩, ⟨loc m0 48, rowsBytes⟩,
+  have hazard {o : Nat} (hlo : 112 ≤ o) (hhi : o + 24 ≤ 256) : ∀ r ∈
+      ([⟨loc m0 24, 24⟩, ⟨loc m0 88, 24⟩, ⟨loc m0 48, rowsBytes⟩,
         a, ⟨merkleA m0, 8 * queryCap⟩, ⟨queryA m0 w, 8 * qs.size⟩,
         ⟨alphaA m0, 24 * (alphas m0 w).size⟩] : List NativeRustcVm.Region),
       Apart (loc m0 o) 24 r.addr r.size := by
     intro r hr
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact localApart h hhi (by decide : 24 + 24 ≤ 272) (.inr (by omega : 24 + 24 ≤ o))
-    · exact localApart h hhi (by decide : 96 + 24 ≤ 272) (.inr hlo)
-    · exact localApart h hhi (by decide : 48 + rowsBytes ≤ 272)
+    · exact localApart h hhi (by decide : 24 + 24 ≤ 256) (.inr (by omega : 24 + 24 ≤ o))
+    · exact localApart h hhi (by decide : 88 + 24 ≤ 256) (.inr hlo)
+    · exact localApart h hhi (by decide : 48 + rowsBytes ≤ 256)
         (.inr (by unfold rowsBytes; omega : 48 + rowsBytes ≤ o))
     · exact localExternal h hhi hdi.2
     · exact localExternal h hhi hmi.2

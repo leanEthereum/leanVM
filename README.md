@@ -60,9 +60,9 @@ leanVM is designed for security:
 
 | folder                           |         lines¹ | what                                    |
 | -------------------------------- | -------------: | --------------------------------------- |
-| [`Spec/`](/formal/Spec/)         |          4,756 | the full specification: leanVM (verifier: 1,390, prover: 1,535), aggregation (verifier: 262, prover: 604), leanPCS: 287, leanXMSS / leanSPHINCS: 148, leanDA: 64, leanISA: 278, Keccak: 80, finite fields: 108 |
+| [`Spec/`](/formal/Spec/)         |          4,745 | the full specification: leanVM (verifier: 1,389, prover: 1,534), aggregation (verifier: 262, prover: 598), leanPCS: 284, leanXMSS / leanSPHINCS: 148, leanDA: 64, leanISA: 278, Keccak: 80, finite fields: 108 |
 | [`Security/`](/formal/Security/) |            550 | proves soundness and completeness of the aggregation² |
-| [`Bridge/`](/formal/Bridge/)     |         10,816 | proves that the machine code of the Rust verifiers of leanVM, leanXMSS and leanSPHINCS (x86-64 and AArch64) complies with the spec |
+| [`Bridge/`](/formal/Bridge/)     |         10,825 | proves that the machine code of the Rust verifiers of leanVM, leanXMSS and leanSPHINCS (x86-64 and AArch64) complies with the spec |
 | [`Proofs/`](/formal/Proofs/)     | doesn't matter | the proofs, checked by Lean's kernel    |
 
 ¹ without counting comments and blank lines. `Spec/` and `Security/` are dependency-free. `Bridge/` relies on [Kraken](https://github.com/AeneasVerif/kraken).
@@ -143,7 +143,7 @@ aggregation, 32 blobs
 
 ### leanPCS
 
-Specification: [leanPCS](https://github.com/leanEthereum/leanPCS), at commit [`67e63be`](https://github.com/leanEthereum/leanPCS/tree/67e63be30398cc1df4e22c23dea1b7b01f6a5ade).
+Specification: [leanPCS](https://github.com/leanEthereum/leanPCS).
 
 ```bash
 cargo leanvm-bench aggregate --leanpcs 4 --leanpcs-variables 27 --log-inv-rate 1 --repeat 3

@@ -34,10 +34,10 @@ theorem slice_eq {m : MachineData} {u n : BitVec 64} {xs : List EW} (hn : n.toNa
 
 /-- Frame bytes from `8` kept but `[lo, lo + n)`: the form of a call's `hkeep` at RSP `0`. -/
 abbrev KeepF (m0 : MachineData) (d d' : Mem 64) (lo n : Nat) : Prop :=
-  ∀ j, 0 + 8 ≤ j → j < 2368 → (j < lo ∨ lo + n ≤ j) → d'.get? (loc m0 j) = d.get? (loc m0 j)
+  ∀ j, 0 + 8 ≤ j → j < 2352 → (j < lo ∨ lo + n ≤ j) → d'.get? (loc m0 j) = d.get? (loc m0 j)
 
 theorem KeepF.bytes {m0 : MachineData} {d d' : Mem 64} {lo n : Nat} (h : KeepF m0 d d' lo n)
-    {j : Nat} {bs : List UInt8} (hj : 8 ≤ j) (hjn : j + bs.length ≤ 2368)
+    {j : Nat} {bs : List UInt8} (hj : 8 ≤ j) (hjn : j + bs.length ≤ 2352)
     (hmiss : j + bs.length ≤ lo ∨ lo + n ≤ j) (hb : NativeRustcVm.BytesAt d (loc m0 j) bs) :
     NativeRustcVm.BytesAt d' (loc m0 j) bs := by
   intro i hi
@@ -47,20 +47,20 @@ theorem KeepF.bytes {m0 : MachineData} {d d' : Mem 64} {lo n : Nat} (h : KeepF m
   exact this
 
 theorem KeepF.word {m0 : MachineData} {d d' : Mem 64} {lo n : Nat} (h : KeepF m0 d d' lo n)
-    {j : Nat} {u : UInt64} (hj : 8 ≤ j) (hjn : j + 8 ≤ 2368) (hmiss : j + 8 ≤ lo ∨ lo + n ≤ j)
+    {j : Nat} {u : UInt64} (hj : 8 ≤ j) (hjn : j + 8 ≤ 2352) (hmiss : j + 8 ≤ lo ∨ lo + n ≤ j)
     (hb : NativeRustcVm.WordAt d (loc m0 j) u) : NativeRustcVm.WordAt d' (loc m0 j) u :=
   h.bytes hj (by simp [NativeRustcVm.length_wordBytes]; omega)
     (by simp [NativeRustcVm.length_wordBytes]; omega) hb
 
 theorem KeepF.ews {m0 : MachineData} {d d' : Mem 64} {lo n : Nat} (h : KeepF m0 d d' lo n)
-    {j : Nat} {xs : List EW} (hj : 8 ≤ j) (hjn : j + 24 * xs.length ≤ 2368)
+    {j : Nat} {xs : List EW} (hj : 8 ≤ j) (hjn : j + 24 * xs.length ≤ 2352)
     (hmiss : j + 24 * xs.length ≤ lo ∨ lo + n ≤ j) (hb : NativeRustcVm.EWsAt d (loc m0 j) xs) :
     NativeRustcVm.EWsAt d' (loc m0 j) xs :=
   h.bytes hj (by rw [NativeRustcVm.length_ewsBytes]; omega)
     (by rw [NativeRustcVm.length_ewsBytes]; omega) hb
 
 theorem KeepF.buf {m0 : MachineData} {d d' : Mem 64} {lo n : Nat} (h : KeepF m0 d d' lo n)
-    {j : Nat} {xs : List EW} (hj : 8 ≤ j) (hjn : j + 776 ≤ 2368)
+    {j : Nat} {xs : List EW} (hj : 8 ≤ j) (hjn : j + 776 ≤ 2352)
     (hmiss : j + 776 ≤ lo ∨ lo + n ≤ j) (hb : NativeRustcVm.BufEWAt d (loc m0 j) 32 xs) :
     NativeRustcVm.BufEWAt d' (loc m0 j) 32 xs := by
   have hl : xs.length ≤ 32 := hb.1
@@ -81,7 +81,7 @@ include c
 
 /-- A slice of the WHIR work area is readable and disjoint from a callee's stack. -/
 theorem workSlice {d : MachineData} (hf : Fr m0 0 d) {N j n : Nat}
-    (hle : 2336 + N ≤ finalLevelStack) (hstart : j < whirBytes) (hj : j + n ≤ whirBytes) :
+    (hle : 2320 + N ≤ finalLevelStack) (hstart : j < whirBytes) (hj : j + n ≤ whirBytes) :
     WhirIn d (off (pA m0) j) n N := by
   have g := c.geo
   have hp := c.whirOut (c.at_call (by decide) hf) hle c.pout
@@ -96,7 +96,7 @@ theorem workSlice {d : MachineData} (hf : Fr m0 0 d) {N j n : Nat}
   omega
 
 /-- The selected work slice and the point assembled in the local frame are apart. -/
-theorem workLocApart {j n o l : Nat} (hstart : j < whirBytes) (hj : j + n ≤ whirBytes) (ho : o + l ≤ 2288) :
+theorem workLocApart {j n o l : Nat} (hstart : j < whirBytes) (hj : j + n ≤ whirBytes) (ho : o + l ≤ 2272) :
     Apart (loc m0 o) l (off (pA m0) j) n := by
   have g := c.geo
   have he := NativeRustcVm.toNat_add_ofNat (a := pA m0) (i := j) (by unfold whirBytes at hstart; have := g.pW; omega)
@@ -106,7 +106,7 @@ theorem workLocApart {j n o l : Nat} (hstart : j < whirBytes) (hj : j + n ≤ wh
   rcases g.pS with h | h <;> have := g.hN <;> omega
 
 /-- Frame writes leave the work area unchanged. -/
-theorem workFrame {d d' : Mem 64} {hi : Nat} (hhi : hi ≤ 2288)
+theorem workFrame {d d' : Mem 64} {hi : Nat} (hhi : hi ≤ 2272)
     (hs : NativeRustcVm.SameOutside d d' (NativeRustcVm.InRange (fa m0) hi)) :
     NativeRustcVm.Layout.Same d d' (pA m0) whirBytes :=
   c.same_frame (by omega) hs c.geo.pW (by
@@ -116,7 +116,7 @@ theorem workFrame {d d' : Mem 64} {hi : Nat} (hhi : hi ≤ 2288)
 
 /-- A local-only call keeps the work area. -/
 theorem workCall {d d' : MachineData} (hf : Fr m0 0 d) {N j n : Nat}
-    (hle : 2336 + N ≤ finalLevelStack) (hj : j + n ≤ 2288)
+    (hle : 2320 + N ≤ finalLevelStack) (hj : j + n ≤ 2272)
     (hs : Changes d d' N (loc m0 j) n) :
     NativeRustcVm.Layout.Same d.dmem d'.dmem (pA m0) whirBytes :=
   c.same_call (o := 0) (by decide) hf hle hs c.geo.pW
@@ -142,7 +142,7 @@ theorem ext_call (hp : Placed code k) (c : Ctx a s level ba b w rounds m0)
     (hbt : bt.IsInfixAt code jt) (hlen : bt.length = 2)
     (hex : exec bt body = some (after bt body, .cond cAl label_25))
     (hcheck : (after bt body).mem = [] ∧ (after bt body).regs = body.regs)
-    (hf : Fr m0 0 st.data) {j : Nat} (hj : 8 ≤ j) (hjn : j + 776 ≤ 2288)
+    (hf : Fr m0 0 st.data) {j : Nat} (hj : 8 ≤ j) (hjn : j + 776 ≤ 2272)
     (hdi : reg st.data .rdi = loc m0 j) {xs ys : List EW}
     (hbuf : NativeRustcVm.BufEWAt st.data.dmem (loc m0 j) 32 xs) {src : BitVec 64}
     (hsi : reg st.data .rsi = src) (hdx : (reg st.data .rdx).toNat = ys.length)
@@ -160,7 +160,7 @@ theorem ext_call (hp : Placed code k) (c : Ctx a s level ba b w rounds m0)
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hat := c.at_call (o := 0) (by omega) hf
-  have hle : 2336 + bufEWExtendStack ≤ finalLevelStack := by decide
+  have hle : 2320 + bufEWExtendStack ≤ finalLevelStack := by decide
   have hbin := c.inLoc (o := 0) (by omega) hf hle (j := j) (n := 776) (by omega) (by omega)
   have hlx : xs.length ≤ 32 := hbuf.1
   have hw : (NativeRustcVm.wordOf st.data.dmem (loc m0 j)).toNat = xs.length := by

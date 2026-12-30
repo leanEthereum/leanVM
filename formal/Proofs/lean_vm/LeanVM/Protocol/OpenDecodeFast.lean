@@ -237,11 +237,10 @@ def rep0 (ops : List Opening) (q : ℕ) : Rep 4 :=
   | some (a, o) => (a, o.path)
   | none => (0, [])
 
-/-- **The pruned bytes of a phase of openings, a pass a level**: the rows at the distinct
+/-- **The pruned bytes of a phase of openings, a pass a level**: the leaves at the distinct
 positions, then the siblings, the last token first. -/
-def prunedOfOpeningsF (height row : ℕ) (ops : List Opening) : Bytes :=
-  (((distinctPositions (ops.map (·.leafIndex))).map fun q ↦
-      ((leafOf ops q).drop ((leafOf ops q).length - row)).flatMap K.toBytes) ++
+def prunedOfOpeningsF (height : ℕ) (ops : List Opening) : Bytes :=
+  (((distinctPositions (ops.map (·.leafIndex))).map fun q ↦ (leafOf ops q).flatMap K.toBytes) ++
     siblingsF height ((distinctPositions (ops.map (·.leafIndex))).map fun q ↦ (q, rep0 ops q))
     ).reverse.flatten
 
@@ -418,9 +417,9 @@ theorem siblingsF_eq (H : Bytes → Digest256) (root : Digest256) (height : ℕ)
       siblingsF_eq H root height ops h (l + 1) (by omega)]
 
 /-- **The pass a level writes the pruned bytes.** -/
-theorem prunedOfOpeningsF_eq (H : Bytes → Digest256) (root : Digest256) (height row : ℕ)
+theorem prunedOfOpeningsF_eq (H : Bytes → Digest256) (root : Digest256) (height : ℕ)
     (ops : List Opening) :
-    prunedOfOpeningsF height row ops = prunedOfOpenings H root height row ops := by
+    prunedOfOpeningsF height ops = prunedOfOpenings H root height ops := by
   have hn : distinctPositions (ops.map (·.leafIndex)) = nodesAt ops 0 := by
     unfold nodesAt
     congr 1

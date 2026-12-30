@@ -9,7 +9,7 @@ public import NativeRustcVm.MemLemmas
 # `TState::query_openings`: the frame, the layout, a block's step (x86-64)
 
 The function changes the output, the `TState`, the `MerkleW` and its stack only (`Chg`, its
-postcondition's), keeping the 208-byte frame below the entry's RSP (`QF`). The precondition's
+postcondition's), keeping the 192-byte frame below the entry's RSP (`QF`). The precondition's
 areas as numbers (`Lay`): every question of whether a byte lies in an area is then `omega`'s
 (`inR`). A block without writes keeps the memory (`stepR`); a block with writes in the frame
 or one more region (`step1`) keeps `QF` where the region is the function's to change; a call
@@ -24,7 +24,7 @@ open NativeRustcVmX64.Transcript NativeRustcVmX64.Sumcheck NativeVm.Model Native
 @[expose] public section
 
 /-- The frame. -/
-abbrev fQ (m0 : MachineData) : BitVec 64 := stackBelow m0 208
+abbrev fQ (m0 : MachineData) : BitVec 64 := stackBelow m0 192
 /-- The `TState`, the output, the queries, their count, the `MerkleW`, the root's index. -/
 abbrev tQ (m0 : MachineData) : BitVec 64 := reg m0 .rsi
 abbrev outQ (m0 : MachineData) : BitVec 64 := reg m0 .rdi
@@ -48,35 +48,35 @@ def Chg (m0 : MachineData) (q : BitVec 64) : Prop :=
 
 /-- **The function's frame**, RSP at offset `o`, the memory changed only where it may be. -/
 structure QF (m0 : MachineData) (o : Nat) (d : MachineData) : Prop where
-  frame : Frame m0 208 slots o d
+  frame : Frame m0 192 slots o d
   same : NativeRustcVm.SameOutside m0.dmem d.dmem (Chg m0)
 
 /-- The precondition's areas as numbers: the stack below RSP (and the return address), the
 `TState`, the output, the `MerkleW`, the proof area, the queries, the round constants, each not
 wrapping, apart from each other where the function needs it. -/
 structure Lay (m0 : MachineData) (a : NativeRustcVm.Region) : Prop where
-  sp : 1184 ≤ (rspOf m0).toNat
+  sp : 1168 ≤ (rspOf m0).toNat
   sp8 : (rspOf m0).toNat + 8 ≤ 2 ^ 64
-  nwT : (tQ m0).toNat + 784 ≤ 2 ^ 64
-  nwO : (outQ m0).toNat + 48 ≤ 2 ^ 64
+  nwT : (tQ m0).toNat + 728 ≤ 2 ^ 64
+  nwO : (outQ m0).toNat + 40 ≤ 2 ^ 64
   nwM : (mwQ m0).toNat + 19624 ≤ 2 ^ 64
   nwA : a.addr.toNat + a.size ≤ 2 ^ 64
   nwP : (posQ m0).toNat + 8 * nQ m0 ≤ 2 ^ 64
   nwRc : rcAddr.toNat + 192 ≤ 2 ^ 64
-  sT : (tQ m0).toNat + 784 ≤ (rspOf m0).toNat - 1184 ∨ (rspOf m0).toNat + 8 ≤ (tQ m0).toNat
-  sO : (outQ m0).toNat + 48 ≤ (rspOf m0).toNat - 1184 ∨ (rspOf m0).toNat + 8 ≤ (outQ m0).toNat
-  sM : (mwQ m0).toNat + 19624 ≤ (rspOf m0).toNat - 1184 ∨ (rspOf m0).toNat + 8 ≤ (mwQ m0).toNat
-  sA : a.addr.toNat + a.size ≤ (rspOf m0).toNat - 1184 ∨ (rspOf m0).toNat + 8 ≤ a.addr.toNat
-  sP : (posQ m0).toNat + 8 * nQ m0 ≤ (rspOf m0).toNat - 1184 ∨
+  sT : (tQ m0).toNat + 728 ≤ (rspOf m0).toNat - 1168 ∨ (rspOf m0).toNat + 8 ≤ (tQ m0).toNat
+  sO : (outQ m0).toNat + 40 ≤ (rspOf m0).toNat - 1168 ∨ (rspOf m0).toNat + 8 ≤ (outQ m0).toNat
+  sM : (mwQ m0).toNat + 19624 ≤ (rspOf m0).toNat - 1168 ∨ (rspOf m0).toNat + 8 ≤ (mwQ m0).toNat
+  sA : a.addr.toNat + a.size ≤ (rspOf m0).toNat - 1168 ∨ (rspOf m0).toNat + 8 ≤ a.addr.toNat
+  sP : (posQ m0).toNat + 8 * nQ m0 ≤ (rspOf m0).toNat - 1168 ∨
     (rspOf m0).toNat + 8 ≤ (posQ m0).toNat
-  sRc : rcAddr.toNat + 192 ≤ (rspOf m0).toNat - 1184 ∨ (rspOf m0).toNat + 8 ≤ rcAddr.toNat
-  tO : (tQ m0).toNat + 784 ≤ (outQ m0).toNat ∨ (outQ m0).toNat + 48 ≤ (tQ m0).toNat
-  tM : (tQ m0).toNat + 784 ≤ (mwQ m0).toNat ∨ (mwQ m0).toNat + 19624 ≤ (tQ m0).toNat
-  tA : (tQ m0).toNat + 784 ≤ a.addr.toNat ∨ a.addr.toNat + a.size ≤ (tQ m0).toNat
-  tRc : (tQ m0).toNat + 784 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (tQ m0).toNat
-  oM : (outQ m0).toNat + 48 ≤ (mwQ m0).toNat ∨ (mwQ m0).toNat + 19624 ≤ (outQ m0).toNat
-  oA : (outQ m0).toNat + 48 ≤ a.addr.toNat ∨ a.addr.toNat + a.size ≤ (outQ m0).toNat
-  oRc : (outQ m0).toNat + 48 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (outQ m0).toNat
+  sRc : rcAddr.toNat + 192 ≤ (rspOf m0).toNat - 1168 ∨ (rspOf m0).toNat + 8 ≤ rcAddr.toNat
+  tO : (tQ m0).toNat + 728 ≤ (outQ m0).toNat ∨ (outQ m0).toNat + 40 ≤ (tQ m0).toNat
+  tM : (tQ m0).toNat + 728 ≤ (mwQ m0).toNat ∨ (mwQ m0).toNat + 19624 ≤ (tQ m0).toNat
+  tA : (tQ m0).toNat + 728 ≤ a.addr.toNat ∨ a.addr.toNat + a.size ≤ (tQ m0).toNat
+  tRc : (tQ m0).toNat + 728 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (tQ m0).toNat
+  oM : (outQ m0).toNat + 40 ≤ (mwQ m0).toNat ∨ (mwQ m0).toNat + 19624 ≤ (outQ m0).toNat
+  oA : (outQ m0).toNat + 40 ≤ a.addr.toNat ∨ a.addr.toNat + a.size ≤ (outQ m0).toNat
+  oRc : (outQ m0).toNat + 40 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (outQ m0).toNat
   mA : (mwQ m0).toNat + 19624 ≤ a.addr.toNat ∨ a.addr.toNat + a.size ≤ (mwQ m0).toNat
   mRc : (mwQ m0).toNat + 19624 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (mwQ m0).toNat
   pM : (posQ m0).toNat + 8 * nQ m0 ≤ (mwQ m0).toNat ∨
@@ -86,20 +86,20 @@ end
 
 /-- The environment of a block in the body: the frame, and the regions `rest`. -/
 abbrev envQ (m0 d : MachineData) (rest : List (BitVec 64 × Nat)) (ret : BitVec 64 := 0) : Env :=
-  frameEnv m0 d 208 rest (fun _ ↦ 0) ret
+  frameEnv m0 d 192 rest (fun _ ↦ 0) ret
 
 end
 
 public section
 
-theorem stack_eq : queryOpeningsStack = 1184 := rfl
+theorem stack_eq : queryOpeningsStack = 1168 := rfl
 
-theorem le_insD : 208 + insDStack ≤ queryOpeningsStack := by decide
-theorem le_leaf : 208 + keccak256WordsLeafStack ≤ queryOpeningsStack := by decide
-theorem le_climb : 208 + climbLevelStack ≤ queryOpeningsStack := by decide
+theorem le_insD : 192 + insDStack ≤ queryOpeningsStack := by decide
+theorem le_leaf : 192 + keccak256WordsLeafStack ≤ queryOpeningsStack := by decide
+theorem le_climb : 192 + climbLevelStack ≤ queryOpeningsStack := by decide
 
-theorem fQ_toNat {m0 : MachineData} (h : 208 ≤ (rspOf m0).toNat) :
-    (fQ m0).toNat = (rspOf m0).toNat - 208 := stackBelow_toNat h
+theorem fQ_toNat {m0 : MachineData} (h : 192 ≤ (rspOf m0).toNat) :
+    (fQ m0).toNat = (rspOf m0).toNat - 192 := stackBelow_toNat h
 
 /-- **Bytes of an area**, when it does not wrap: an interval of addresses. -/
 theorem inR {x q : BitVec 64} {n : Nat} (h : x.toNat + n ≤ 2 ^ 64) :
@@ -160,20 +160,20 @@ theorem nodes_keep {d d' : Mem 64} {x : BitVec 64} {ns : List NodeW} {R : BitVec
 positions. -/
 theorem rows_keep {d d' : Mem 64} {r : BitVec 64} {a : NativeRustcVm.Region} {m : BitVec 64}
     {rows : RowsW} {R : BitVec 64 → Prop} (h : RowsAt d r a m rows)
-    (hs : NativeRustcVm.SameOutside d d' R) (hr : r.toNat + 48 ≤ 2 ^ 64)
+    (hs : NativeRustcVm.SameOutside d d' R) (hr : r.toNat + 40 ≤ 2 ^ 64)
     (ha : a.addr.toNat + a.size ≤ 2 ^ 64) (hm : m.toNat + 1784 ≤ 2 ^ 64)
-    (hR : ∀ q, R q → ¬ (r.toNat ≤ q.toNat ∧ q.toNat < r.toNat + 48) ∧
+    (hR : ∀ q, R q → ¬ (r.toNat ≤ q.toNat ∧ q.toNat < r.toNat + 40) ∧
       ¬ (a.addr.toNat ≤ q.toNat ∧ q.toNat < a.addr.toNat + a.size) ∧
       ¬ (m.toNat ≤ q.toNat ∧ q.toNat < m.toNat + 1784)) : RowsAt d' r a m rows := by
-  have hw : ∀ o, o + 8 ≤ 48 → ∀ {w : UInt64}, NativeRustcVm.WordAt d (off r o) w →
+  have hw : ∀ o, o + 8 ≤ 40 → ∀ {w : UInt64}, NativeRustcVm.WordAt d (off r o) w →
       NativeRustcVm.WordAt d' (off r o) w := fun o ho w hw' ↦ by
     have ho' : (off r o).toNat = r.toNat + o := toNat_off (by omega)
     exact word_keep hw' hs (by omega) fun q hq h' ↦ (hR q hq).1 (by omega)
   obtain ⟨q0, hq0, hp, hl, hb, hin⟩ := h.bytes
   have hpos := h.positions
   refine ⟨⟨q0, hq0, ?_, ?_, ?_, hin⟩, hw 16 (by omega) h.positions_ptr,
-    hw 24 (by omega) h.positions_len, ⟨hpos.1, ?_⟩, hw 32 (by omega) h.row,
-    hw 40 (by omega) h.zeros, h.width_le, h.bytes_len⟩
+    hw 24 (by omega) h.positions_len, ⟨hpos.1, ?_⟩, hw 32 (by omega) h.width, h.width_le,
+    h.bytes_len⟩
   · have := hw 0 (by omega) (w := UInt64.ofBitVec q0) (by rwa [off_zero]); rwa [off_zero] at this
   · exact hw 8 (by omega) hl
   · rcases Nat.eq_zero_or_pos rows.bytes.length with h0 | h0
@@ -207,14 +207,14 @@ theorem pre_got (h : QueryOpeningsPre a s Q m0) :
       (mwQ m0, merkleBytes), (rcAddr, 192)] ["memcpy", "memset"] :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
-theorem ctx (h : QueryOpeningsPre a s Q m0) : Ctx m0 (tQ m0) a queryOpeningsStack 208 :=
+theorem ctx (h : QueryOpeningsPre a s Q m0) : Ctx m0 (tQ m0) a queryOpeningsStack 192 :=
   ⟨pre_stack h, pre_rc h, pre_tok h, (pre_ts h).footprint, by decide⟩
 
 -- One `simp only` set unfolds each of the precondition's area facts.
 set_option linter.unusedSimpArgs false in
 /-- **The layout** the precondition gives. -/
 theorem lay (h : QueryOpeningsPre a s Q m0) : Lay m0 a := by
-  have hs : (stackBelow m0 1184).toNat = (rspOf m0).toNat - 1184 :=
+  have hs : (stackBelow m0 1168).toNat = (rspOf m0).toNat - 1168 :=
     stackBelow_toNat (by have := (pre_stack h).1; rw [stack_eq] at this; exact this)
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
     ?_, ?_⟩

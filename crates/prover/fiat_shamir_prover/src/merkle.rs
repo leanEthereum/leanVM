@@ -19,13 +19,13 @@ pub fn hash_words(words: impl IntoIterator<Item = u64>) -> Hash {
 pub use keccak256::hash_pair;
 
 /// The opening of `positions` in a tree of `num_leaves` leaves, as it sits at the proof's end: `verifier`'s transcript
-/// reads it from the back, a row or a sibling at a time, so the last token it reads comes first. `node(level, i)` is
+/// reads it from the back, a leaf or a sibling at a time, so the last token it reads comes first. `node(level, i)` is
 /// node `i` of `level`, leaves at level 0, a digest of the tree's hash.
 pub fn open<R: IntoIterator<Item = u64>, N: AsRef<[u8]>>(
     num_leaves: usize,
     positions: &[usize],
     node: impl Fn(usize, usize) -> N,
-    row: impl Fn(usize) -> R,
+    leaf: impl Fn(usize) -> R,
 ) -> Vec<u8> {
     assert!(num_leaves.is_power_of_two());
     let height = num_leaves.trailing_zeros() as usize;
@@ -35,7 +35,7 @@ pub fn open<R: IntoIterator<Item = u64>, N: AsRef<[u8]>>(
     // The tokens in the order they are read.
     let mut tokens: Vec<Vec<u8>> = nodes
         .iter()
-        .map(|&q| row(q).into_iter().flat_map(u64::to_le_bytes).collect())
+        .map(|&q| leaf(q).into_iter().flat_map(u64::to_le_bytes).collect())
         .collect();
     for level in 0..height {
         for &i in &nodes {

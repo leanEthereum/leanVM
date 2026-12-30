@@ -75,7 +75,7 @@ iterations, after `lqOdd` paths alone. -/
 def osOpenedW (rd : Reader) (V : FrameMap) (lvl : ℕ) (lv : OsLv) (Vq : Val) : List QW :=
   let n := osOqName lvl lv
   let base := lvBase lvl
-  oqsOf (oqShapeOf n).oq (lqOdd lv.queries base) level0RowFns level0RowsFns (oqFirstOf n) (oqLoopOf n)
+  oqsOf (oqShapeOf n) (lqOdd lv.queries base) level0RowFns level0RowsFns (oqFirstOf n) (oqLoopOf n)
     (lqIters lv.queries base) rd (V n (osOqArgs Vq lv base) []) V
 
 /-- Sampled query `j`'s position, from the queries' cells at `queries`: the bit pattern of its

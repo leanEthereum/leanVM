@@ -40,7 +40,7 @@ theorem Parts.squeeze (h : Parts a s layout target coefficients point slices cs 
   have hsp := hok.sp
   have htok := h.wt.2.2.2.1
   have hfp := hts.footprint
-  have hTn : (tA m0).toNat + 784 ≤ 2 ^ 64 := hfp.1.2
+  have hTn : (tA m0).toNat + 728 ≤ 2 ^ 64 := hfp.1.2
   have hbn := h.fbn
   have hR := h.rsp
   have hL : (off (fb m0) 368).toNat = (rspOf m0).toNat - 608 + 368 := by
@@ -50,13 +50,13 @@ theorem Parts.squeeze (h : Parts a s layout target coefficients point slices cs 
     unfold SqueezePre
     rw [hsi, hdi]
     have h1 := apart_callee htok.1 hsp h.wt.1.1 hN
-    have h2 : (tA m0).toNat + 784 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (tA m0).toNat := htok.2.2
+    have h2 : (tA m0).toNat + 728 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (tA m0).toNat := htok.2.2
     refine ⟨hok.stackOk h hN, hok.rcAt h hN,
-      ⟨fun j hj ↦ hfp.1.1 j (by change j < 368 at hj; change j < 784; omega), ?_, ?_, ?_⟩,
+      ⟨fun j hj ↦ hfp.1.1 j (by change j < 368 at hj; change j < 728; omega), ?_, ?_, ?_⟩,
       hts.sponge, hlm, hln, ?_, ?_, hla, ?_⟩
     · show (tA m0).toNat + 368 ≤ 2 ^ 64; omega
     · unfold NativeRustcVm.Apart at h1
-      have : tstateBytes = 784 := rfl
+      have : tstateBytes = 728 := rfl
       show (tA m0).toNat + 368 ≤ _ ∨ _ ≤ (tA m0).toNat
       omega
     · show (tA m0).toNat + 368 ≤ _ ∨ _ ≤ (tA m0).toNat; omega
@@ -72,7 +72,7 @@ theorem Parts.squeeze (h : Parts a s layout target coefficients point slices cs 
       intro ar har
       simp only [List.mem_cons, List.not_mem_nil, or_false] at har
       rcases har with rfl | rfl | rfl
-      · exact ⟨(tA m0, tstateBytes), by simp, le_rfl, by change (tA m0).toNat + 368 ≤ (tA m0).toNat + 784; omega⟩
+      · exact ⟨(tA m0, tstateBytes), by simp, le_rfl, by change (tA m0).toNat + 368 ≤ (tA m0).toNat + 728; omega⟩
       · refine ⟨(stackBelow m0 verifyStackedOpeningStack, verifyStackedOpeningStack + 8), by simp, ?_, ?_⟩
         all_goals
           dsimp only [Prod.fst, Prod.snd]
@@ -107,7 +107,7 @@ theorem Parts.squeeze (h : Parts a s layout target coefficients point slices cs 
     rintro (hl | h' | h')
     · exact hq (.inr (.inr hl))
     · obtain ⟨j, hj, hw, hq'⟩ := touch_of_inRange (o := 0) (n := 368)
-        (hTn : NativeRustcVm.NoWrap (tA m0) 784) (by decide) (by rwa [off_zero])
+        (hTn : NativeRustcVm.NoWrap (tA m0) 728) (by decide) (by rwa [off_zero])
       exact hq (Or.inl ⟨j, hj, hw.2, hq'⟩)
     · exact hq (.inr (.inl h'))
   exact cont st2 hpc2 hok2 hts2 hw hsv2 hfs

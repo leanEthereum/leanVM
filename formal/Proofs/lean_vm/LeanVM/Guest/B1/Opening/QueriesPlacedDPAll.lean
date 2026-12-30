@@ -57,50 +57,50 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 /-- **Every deployed `opening_queries` is `CompleteAtEP`.** -/
 theorem opening_queries_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ)
     (hfit : Lift.RunsFit fs cert) (hinj : RunsInj cert) :
-    ∀ p ∈ openingQueriesLoops, OqCompleteDEP fs cert p.1 p.2.1 p.2.2.1 p.2.2.2.oq := by
+    ∀ p ∈ openingQueriesLoops, OqCompleteDEP fs cert p.1 p.2.1 p.2.2.1 p.2.2.2 := by
   intro p hp
   obtain ⟨fm, fl, hfm, hpm, hbm, hfl, hpl, htail⟩ := oqFns_all p hp
   obtain ⟨hs, hb, hpd6, -, hpd24⟩ := oqSide_all p hp
   have hlm := oqMain_loop hfm hbm (oqLoop_ne p hp)
-  have hpd : p.2.2.2.oq.pd = 6 * oqNpw p.2.2.2.oq := hpd6
+  have hpd : p.2.2.2.pd = 6 * oqNpw p.2.2.2 := hpd6
   intro κ Lin N cd n odd z ecap eflags eeqw equeries etabs zeros alphas slot tie qs eb rows sibs
     hκ _ hn hcd hodd hN hrl hzz hst hreg hmem
   rcases hb with hb0 | hb1
-  · have hb0' : p.2.2.2.oq.base = 0 := hb0
-    have hbl : fl.body = oqLoop0T p.2.2.2.oq p.2.1 := by
+  · have hb0' : p.2.2.2.base = 0 := hb0
+    have hbl : fl.body = oqLoop0T p.2.2.2 p.2.1 := by
       unfold OqTail at htail
       rw [hb0] at htail
       exact htail
     obtain rfl : odd = 0 := by omega
-    have hQ : oqCount 0 p.2.2.2.oq.base N = N := by rw [oqCount, hb0']; rfl
+    have hQ : oqCount 0 p.2.2.2.base N = N := by rw [oqCount, hb0']; rfl
     rw [hQ] at hst hreg hmem
-    have hB : oqBound fs p.1 p.2.1 p.2.2.2.oq.base N + oqRowsB fs p.2.2.1 p.2.2.2.oq.base z 0 N =
+    have hB : oqBound fs p.1 p.2.1 p.2.2.2.base N + oqRowsB fs p.2.2.1 p.2.2.2.base z 0 N =
         fs p.1 + (N + 2) + (N * fs p.2.1 + fs (tailKey p.2.1)) := by
       rw [oqBound, oqRowsB, hb0']; rfl
-    have hP : (fun _ : Reader ↦ oqPops p.2.2.2.oq z slot tie (oqQW qs rows sibs) 0 N) =
-        fun _ ↦ (List.range N).flatMap (oqPosE p.2.2.2.oq slot tie (oqQW qs rows sibs)) := by
+    have hP : (fun _ : Reader ↦ oqPops p.2.2.2 z slot tie (oqQW qs rows sibs) 0 N) =
+        fun _ ↦ (List.range N).flatMap (oqPosE p.2.2.2 slot tie (oqQW qs rows sibs)) := by
       funext _
       rw [oqPops, hb0']
       rfl
     rw [hB, hP]
     exact oqMain0_completeAtEP fs cert hfit hs hb0' hpd hpd24 hfm hpm hbm hlm hfl hpl hbl
       (oqLoop_true hfl hbl) hκ hn hcd hN hrl hst hreg hmem
-  · have hb1' : p.2.2.2.oq.base = 1 := hb1
-    obtain ⟨hbl, ff, hff, hpf, hbf⟩ : fl.body = oqLoop1T p.2.2.2.oq level0RowsFns p.2.1 ∧
+  · have hb1' : p.2.2.2.base = 1 := hb1
+    obtain ⟨hbl, ff, hff, hpf, hbf⟩ : fl.body = oqLoop1T p.2.2.2 level0RowsFns p.2.1 ∧
         ∃ ff : Fn, coreProgram.find? p.2.2.1 = some ff ∧ ff.params = oqFirstParams ∧
-          ff.body = oqFirstT p.2.2.2.oq level0RowFns := by
+          ff.body = oqFirstT p.2.2.2 level0RowFns := by
       unfold OqTail at htail
       rw [hb1] at htail
       exact htail
-    have hf6 : p.2.2.2.oq.folds = 6 := by
+    have hf6 : p.2.2.2.folds = 6 := by
       rcases hs with ⟨-, h⟩ | ⟨h, -⟩
       · exact h
       · omega
     obtain ⟨hz, rfl, hzr⟩ := hzz hb1'
-    have hQ : oqCount odd p.2.2.2.oq.base N = odd + 2 * N := by rw [oqCount, hb1']; rfl
+    have hQ : oqCount odd p.2.2.2.base N = odd + 2 * N := by rw [oqCount, hb1']; rfl
     rw [hQ] at hst hreg hmem hzr
-    have hB : oqBound fs p.1 p.2.1 p.2.2.2.oq.base N +
-        oqRowsB fs p.2.2.1 p.2.2.2.oq.base z odd N =
+    have hB : oqBound fs p.1 p.2.1 p.2.2.2.base N +
+        oqRowsB fs p.2.2.1 p.2.2.2.base z odd N =
         fs p.1 + (2 * N + 2) + (odd * (fs p.2.2.1 + fs (level0RowFns.getD z 1)) +
           (N * fs p.2.1 + fs (tailKey p.2.1) + N * fs (level0RowsFns.getD z 1))) := by
       rw [oqBound, oqRowsB, hb1']

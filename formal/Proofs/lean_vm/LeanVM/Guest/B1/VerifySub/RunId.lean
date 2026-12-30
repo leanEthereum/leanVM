@@ -44,10 +44,10 @@ theorem runId_bind_some {p : VerifierProgram α} {f : α → VerifierProgram β}
 /-- A query's run, past its root and phase. -/
 theorem runId_query (i : ℕ) (ps : List ℕ) (k : List (List K) → VerifierProgram α) (sp : Sponge)
     (stream : List E) (phase : List Opening) (rest : List (List Opening))
-    (R : List (Digest256 × ℕ × ℕ × ℕ)) {root : Digest256} {height width row : ℕ}
-    (hR : R[i]? = some (root, height, width, row)) :
+    (R : List (Digest256 × ℕ × ℕ)) {root : Digest256} {height width : ℕ}
+    (hR : R[i]? = some (root, height, width)) :
     runId (VerifierProgram.query i ps k) ⟨sp, stream, phase :: rest, R⟩ =
-      match Id.run (openPhaseWithHash (m := Id) keccak256 root height width row ps phase) with
+      match Id.run (openPhaseWithHash (m := Id) keccak256 root height width ps phase) with
       | some rows => runId (k rows) ⟨sp, stream, rest, R⟩
       | none => none := by
   simp only [runId, runTyped, hR]
@@ -64,15 +64,15 @@ theorem runId_query_none (i : ℕ) (ps : List ℕ) (k : List (List K) → Verifi
   · simp only [runId, runTyped, h]
     rfl
   · simp only [runId, runTyped]
-    rcases R[i]? with _ | ⟨root, height, width, row⟩ <;> rfl
+    rcases R[i]? with _ | ⟨root, height, width⟩ <;> rfl
 
 /-- A query's steps, past its root and phase. -/
 theorem queryStepsOf_query (i : ℕ) (ps : List ℕ) (k : List (List K) → VerifierProgram α)
     (sp : Sponge) (stream : List E) (phase : List Opening) (rest : List (List Opening))
-    (R : List (Digest256 × ℕ × ℕ × ℕ)) {root : Digest256} {height width row : ℕ}
-    (hR : R[i]? = some (root, height, width, row)) :
+    (R : List (Digest256 × ℕ × ℕ)) {root : Digest256} {height width : ℕ}
+    (hR : R[i]? = some (root, height, width)) :
     Limits.queryStepsOf (VerifierProgram.query i ps k) ⟨sp, stream, phase :: rest, R⟩ =
-      match Id.run (openPhaseWithHash (m := Id) keccak256 root height width row ps phase) with
+      match Id.run (openPhaseWithHash (m := Id) keccak256 root height width ps phase) with
       | some rows => (height, ps.zip phase) :: Limits.queryStepsOf (k rows) ⟨sp, stream, rest, R⟩
       | none => [] := by
   simp only [Limits.queryStepsOf, hR]
@@ -111,7 +111,7 @@ theorem queryStepsOf_bind (f : α → VerifierProgram β) : ∀ (p : VerifierPro
         simp only [hp, ↓reduceIte]
         exact queryStepsOf_bind f k _ a st' h
       · exact absurd h (by rintro ⟨⟩)
-  | .commit hh ww rr k, ⟨⟨S0, P0, g⟩, stream, os, R⟩, a, st', h => by
+  | .commit hh ww k, ⟨⟨S0, P0, g⟩, stream, os, R⟩, a, st', h => by
     match stream, g, h with
     | [], _, h => exact absurd h (by rintro ⟨⟩)
     | [_], _, h => exact absurd h (by rintro ⟨⟩)
@@ -127,7 +127,7 @@ theorem queryStepsOf_bind (f : α → VerifierProgram β) : ∀ (p : VerifierPro
       rw [runId_query_none _ _ _ _ (Or.inl hR)] at h
       exact absurd h (by rintro ⟨⟩)
     | some v =>
-      obtain ⟨root, height, width, row⟩ := v
+      obtain ⟨root, height, width⟩ := v
       cases os with
       | nil =>
         rw [runId_query_none _ _ _ _ (Or.inr rfl)] at h
@@ -172,17 +172,17 @@ theorem returns_of_runTyped (H : Bytes → Id Digest256) (F : KeccakState → Id
       · exact .grind bits (ih h)
       · cases h
     · cases h
-  | commit height width row k ih =>
+  | commit height width k ih =>
     intro s a s' h
     simp only [runTyped] at h
     split at h
     · split at h
-      · exact .commit height width row (ih h)
+      · exact .commit height width (ih h)
       · cases h
     · cases h
   | query i ps k ih =>
     intro s a s' h
-    obtain ⟨_, _, _, _, _, _, rows, -, -, -, h⟩ := (runTyped_query_eq_some_iff H F i ps k s _).mp h
+    obtain ⟨_, _, _, _, _, rows, -, -, -, h⟩ := (runTyped_query_eq_some_iff H F i ps k s _).mp h
     exact .query i ps rows (ih rows h)
 
 /-- A program's successful deployed run returns what the program may return. -/
@@ -193,7 +193,7 @@ theorem returns_of_runId {p : VerifierProgram α} {s : TypedState} {a : α} {s' 
 /-- **A run reading all it is given is a `RunsWith`**: from a sponge the guest carries to one with
 no ground challenge. -/
 theorem runsWith_of_runId {p : VerifierProgram α} {s : Fs} {sp : Sponge} (hs : s.Carries sp)
-    {xs : List E} {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ × ℕ)} {a : α}
+    {xs : List E} {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ)} {a : α}
     {t : TypedState} (h : runId p ⟨sp, xs, os, R⟩ = some (a, t))
     (hst : t.stream = []) (hos : t.openings = []) (hg : t.sponge.ground = none) :
     Whir.RunsWith p s xs os R a (Tables.fsOfT t.sponge) t.roots := by

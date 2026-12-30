@@ -337,18 +337,18 @@ suite "lean_pq":
 const
   # The words are `i + seed`; the point's coordinate `j` is the element `(j + seed, 1, 2)`.
   leanpcsVectors = [
-    (commitment: "8ef755bb2e6a02a3dc65013b7588359d188752d2a3544619ebf65a0e3b8a3134f2b4bfa4b44751d4",
+    (commitment: "ecdcd3480e10308e55fc236bb1ee062c154da7b7f67ec513844035b7c5c6be2e2d8222a36a22789b",
      value: "0019894023964876000d628cda7e47f100802d6ed580eaaa",
-     openingProofLen: 258008,
-     openingProofFnv: 0xa08ea0809ae4e644'u64),
-    (commitment: "a7aa20bb59d24b4c116f2cb42c6233d2bf91ac0ce49932b8a7f929c15ab424ac974465764aa57116",
+     openingProofLen: 252576,
+     openingProofFnv: 0x81ab07413cf77a85'u64),
+    (commitment: "74238ad694a475af5b9872d97779b565501bdf69e2c944518bd894e4a6600056eb276416714ce495",
      value: "02d532bf6ba0c98e015825711195464303a11f9f6b027d42",
-     openingProofLen: 261656,
-     openingProofFnv: 0x10ad169bee614e92'u64)]
-  s12Hex = "056fcd4fc44ce0233a5e9a27b842f07e651a8db13ae6ed79af52acc58fc83e9fb9a74abf071f1847"
-  s21Hex = "efec83ddfc651cd0475f473edcbd5c2bd400a15e85fdb6ae0b36b6da4afd4c8364916c9ac6a65885"
-  s1Hex = "51478302ad654ef225cb10be344f1f0d46497ab69afa8f3eade69013dec65fed512dc80f616253e3"
-  s11Hex = "2865f40cefe136d8b68a04517817e64bb2d2bf9cac1d1d4e2a1dbf96a349a46d48f65217947f11c4"
+     openingProofLen: 257424,
+     openingProofFnv: 0xd1155e343d52302a'u64)]
+  s12Hex = "dfaa7275922e5c1652ba7ec791b13e6a8491e09177a1189f4767c3b91e762df777e1d9477df048f0"
+  s21Hex = "0113167a288664e2031ddee260645ff5e02a926c592a7e5f04ebb47a1a0056eb0fb6ebd657e347b4"
+  s1Hex = "0a60b6c51e6d179fb09bc5cd74df9ef77c58c65cf12457ea925a98a03c1319766c55a49610facd3d"
+  s11Hex = "02128962c53fcd755d0279186abd4addd9c7e3874abdaa2355aa8580a2bdd5a82e7d41f3461db520"
   notCovered = "not covered by the inputs"
   malformedClaim =
     "malformed leanPCS claim: the bytes are not a version 1 claim on 2^16 to 2^32 words"
@@ -494,10 +494,10 @@ suite "lean_pq leanPCS":
         signature: key.sign(message, 1).expect("signature"))], leanpcsOpeningProofs = [one]).expect("mixed")
       claim = LeanPqClaim(publicKey: publicKey, message: message)
     check:
-      mixed.leanpcsStatements().expect("statements") == @[s12, s1]
+      mixed.leanpcsStatements().expect("statements") == @[s1, s12]
       mixed.xmssClaims().expect("claims") == @[claim]
       LeanPqAggregate.fromBytes(
-        mixed.toBytes().expect("bytes"), [claim], leanpcsStatements = [s1, s12]).isOk()
+        mixed.toBytes().expect("bytes"), [claim], leanpcsStatements = [s12, s1]).isOk()
 
     let kept = LeanPqAggregate.initOnly([mixed], leanpcsStatements = [s1, s1]).expect("kept")
     check:

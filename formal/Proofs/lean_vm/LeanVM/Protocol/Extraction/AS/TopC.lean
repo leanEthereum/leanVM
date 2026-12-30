@@ -4,6 +4,7 @@ public import LeanVM.Protocol.Extraction.Fast.Lookup
 public import LeanVM.Protocol.Rpm.ExtractF
 import LeanVM.Protocol.Rpm.Paths
 import LeanVM.Facts.Lanes
+import LeanVM.Facts.LanesOf
 public import LeanVM.Protocol.Extraction.Fast.Replay
 import LeanVM.Protocol.KeccakHash
 public import LeanVM.Protocol.Extraction.Fast.Transcript
@@ -118,37 +119,44 @@ open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 
 /-- Every root's word, column by column: its leaves inverted once. -/
 def wordsA (μ R : ℕ) (qs : List (PermutationQuery KeccakState × KeccakState))
-    (roots : List (Digest256 × ℕ × ℕ × ℕ)) : List AV :=
+    (roots : List (Digest256 × ℕ × ℕ)) : List AV :=
   roots.mapIdx fun i x ↦
-    let lv := Fast.leavesOf qs x.2.2.1 x.2.1 x.1
-    Array.ofFn fun v : Fin (codesOf μ R i).n ↦ (lanesOf i (leafAt lv x.2.1 x.2.2.1 v)).toArray
+    let lv := Fast.leavesOf qs x.2.2 x.2.1 x.1
+    Array.ofFn fun v : Fin (codesOf μ R i).n ↦ (lanesOf i laneBits (leafAt lv x.2.1 x.2.2 v)).toArray
 
-theorem lanesOf_nil (i : ℕ) : lanesOf i [] = [] := by
-  unfold lanesOf; split <;> rfl
+theorem getD_lanesOf_nil (i ℓ j : ℕ) : (lanesOf i ℓ []).getD j 0 = 0 := by
+  by_cases hi : i = 0
+  · subst hi
+    rw [getD_lanesOf_zero]
+    simp
+  · rw [lanesOf_of_ne_zero hi]
+    rfl
 
 theorem laneO_wordsA (μ R : ℕ) (qs : List (PermutationQuery KeccakState × KeccakState))
-    (roots : List (Digest256 × ℕ × ℕ × ℕ)) (i j : ℕ) (v : Fin (codesOf μ R i).n) :
-    laneO i (roots.map fun x ↦ (x.2.1, x.2.2.1, wordM qs x.1 x.2.1 x.2.2.1)) (codesOf μ R i).n j v =
+    (roots : List (Digest256 × ℕ × ℕ)) (i j : ℕ) (v : Fin (codesOf μ R i).n) :
+    laneO i (roots.map fun x ↦ (x.2.1, x.2.2, wordM qs x.1 x.2.1 x.2.2)) (codesOf μ R i).n j v =
       (((wordsA μ R qs roots).getD i #[]).getD v #[]).getD j 0 := by
   unfold laneO Whir.Sound.wordOf wordsA
   by_cases hi : i < roots.length
   · have h1 : (roots.mapIdx fun i x ↦ Array.ofFn fun v : Fin (codesOf μ R i).n ↦
-        (lanesOf i (leafAt (Fast.leavesOf qs x.2.2.1 x.2.1 x.1) x.2.1 x.2.2.1 v)).toArray).getD i #[] =
-        Array.ofFn fun v : Fin (codesOf μ R i).n ↦ (lanesOf i (leafAt (Fast.leavesOf qs
-          roots[i].2.2.1 roots[i].2.1 roots[i].1) roots[i].2.1 roots[i].2.2.1 v)).toArray := by
+        (lanesOf i laneBits (leafAt (Fast.leavesOf qs x.2.2 x.2.1 x.1) x.2.1 x.2.2 v)).toArray).getD i #[] =
+        Array.ofFn fun v : Fin (codesOf μ R i).n ↦ (lanesOf i laneBits (leafAt (Fast.leavesOf qs
+          roots[i].2.2 roots[i].2.1 roots[i].1) roots[i].2.1 roots[i].2.2 v)).toArray := by
       rw [List.getD_eq_getElem?_getD, List.getElem?_mapIdx, List.getElem?_eq_getElem hi]
       rfl
     simp only at h1 ⊢
     rw [h1, Array.getD_ofFn _ v.isLt, List.getElem?_map, List.getElem?_eq_getElem hi]
     simp [wordM, Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
   · have h1 : (roots.mapIdx fun i x ↦ Array.ofFn fun v : Fin (codesOf μ R i).n ↦
-        (lanesOf i (leafAt (Fast.leavesOf qs x.2.2.1 x.2.1 x.1) x.2.1 x.2.2.1 v)).toArray).getD i #[] =
+        (lanesOf i laneBits (leafAt (Fast.leavesOf qs x.2.2 x.2.1 x.1) x.2.1 x.2.2 v)).toArray).getD i #[] =
         #[] := by
       rw [List.getD_eq_getElem?_getD, List.getElem?_mapIdx, List.getElem?_eq_none (by omega)]
       rfl
     simp only at h1 ⊢
     rw [h1, List.getElem?_map, List.getElem?_eq_none (by omega)]
-    simp [lanesOf_nil, Array.getD_eq_getD_getElem?]
+    simp [Array.getD_eq_getD_getElem?]
+    rw [← List.getD_eq_getElem?_getD]
+    exact getD_lanesOf_nil i _ j
 
 end
 
@@ -168,14 +176,14 @@ open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 
 /-- Every root's word, column by column, the levels' shapes as numbers. -/
 def wordsC (μ R : ℕ) (qs : List (PermutationQuery KeccakState × KeccakState))
-    (roots : List (Digest256 × ℕ × ℕ × ℕ)) : List AV :=
+    (roots : List (Digest256 × ℕ × ℕ)) : List AV :=
   roots.mapIdx fun i x ↦
-    let lv := Fast.leavesOf qs x.2.2.1 x.2.1 x.1
+    let lv := Fast.leavesOf qs x.2.2 x.2.1 x.1
     Array.ofFn fun v : Fin (2 ^ ((lvC μ R i).1 + (lvC μ R i).2.1)) ↦
-      (lanesOf i (leafAt lv x.2.1 x.2.2.1 v)).toArray
+      (lanesOf i laneBits (leafAt lv x.2.1 x.2.2 v)).toArray
 
 theorem wordsC_eq (μ R : ℕ) (qs : List (PermutationQuery KeccakState × KeccakState))
-    (roots : List (Digest256 × ℕ × ℕ × ℕ)) : wordsC μ R qs roots = wordsA μ R qs roots := by
+    (roots : List (Digest256 × ℕ × ℕ)) : wordsC μ R qs roots = wordsA μ R qs roots := by
   unfold wordsC wordsA
   exact List.mapIdx_eq_mapIdx_iff.mpr fun _ _ ↦ rfl
 

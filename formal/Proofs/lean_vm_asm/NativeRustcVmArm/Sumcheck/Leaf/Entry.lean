@@ -13,11 +13,11 @@ open NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings NativeVm.Model
 
 /-- The prologue's five arguments in callee-saved registers. -/
 structure Args (m d : MachineData) : Prop where
-  x20 : d.regs.X20 = m.regs.X0
+  x19 : d.regs.X19 = m.regs.X0
+  x20 : d.regs.X20 = m.regs.X2
   x21 : d.regs.X21 = m.regs.X1
   x22 : d.regs.X22 = m.regs.X4
   x23 : d.regs.X23 = m.regs.X3
-  x29 : d.regs.X29 = m.regs.X2
 
 end
 
@@ -32,20 +32,20 @@ theorem entry (hp : Placed code c) (h : StackOk m keccak256WordsLeafStack)
     (cont : ∀ st, st.pc = Host.addrOf (c + b1Offset) → Body m st.data → Args m st.data →
       LanesAt st.data.dmem m (fun _ ↦ 0) → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m, Labels.label entryLabel⟩ := by
-  let e := frameEnv m m 352 []
+  let e := frameEnv m m 336 []
   have hf : e.WF := Env.wf_of ⟨⟨frame_mapped h (by decide), frame_nw h⟩, trivial⟩
     (List.pairwise_singleton _ _)
   have hm : Match e entryS m := match_ofMachine
-    ⟨rfl, fun _ ↦ frame_al h, trivial⟩ (frameBase_add (m := m) (F := 352)).symm
+    ⟨rfl, fun _ ↦ frame_al h, trivial⟩ (frameBase_add (m := m) (F := 336)).symm
     trivial trivial trivial trivial
   have hpc : (⟨m, Labels.label entryLabel⟩ : MachineState).pc = Host.addrOf (c + b0Offset) :=
     hp.label entry_at
   refine exec_at (infix_of b0_in_code (by simp [b0]) hp) exit_b0 hf hpc hm fun st hm' hpc' ↦ ?_
-  obtain ⟨hok, hW, h0, h1, h2, h20, h21, h22, h23, h29⟩ := ok_b0
+  obtain ⟨hok, hW, h0, h1, h2, h19, h20, h21, h22, h23⟩ := ok_b0
   have fr := Frame.of_prologue hf hm' hok slots_le
   have hout : st.data.regs.X0.toBitVec = lb m := by
     have he := hm'.regs .X0 _ h0
-    change st.data.regs.X0.toBitVec = fb m + BitVec.ofInt 64 56 at he
+    change st.data.regs.X0.toBitVec = fb m + BitVec.ofInt 64 40 at he
     exact he
   have hz : st.data.regs.X1 = 0 := UInt64.toBitVec_inj.mp (hm'.regs .X1 _ h1)
   have hn : st.data.regs.X2.toNat = 200 := by
@@ -54,10 +54,10 @@ theorem entry (hp : Placed code c) (h : StackOk m keccak256WordsLeafStack)
   have hpre : MemsetPre st.data := by
     unfold MemsetPre
     rw [hout, hn]
-    have hb : (lb m).toNat = (fb m).toNat + 56 :=
+    have hb : (lb m).toNat = (fb m).toNat + 40 :=
       toNat_off (by have := frame_nw h; unfold NativeRustcVm.NoWrap at this; omega)
     exact ⟨mapped_off (frame_map h fr.kept) (by decide), by
-      have hN : (fb m).toNat + 352 ≤ 2 ^ 64 := frame_nw h
+      have hN : (fb m).toNat + 336 ≤ 2 ^ 64 := frame_nw h
       change (lb m).toNat + 200 ≤ 2 ^ 64
       omega⟩
   have hs := sameOutside_region hf hm' (r := 0) rfl fun w hw ↦
@@ -73,11 +73,11 @@ theorem entry (hp : Placed code c) (h : StackOk m keccak256WordsLeafStack)
       Or.inl (slots_hi p hp)), fun p hp ↦
       (hso p (fun hq ↦ hp (stk_lanes h hq))).trans (hs p (fun hq ↦ hp (stk_frame h hq)))⟩
   have args : Args m st'.data :=
-    ⟨(hsv.1 .X20 rfl).trans (UInt64.toBitVec_inj.mp (hm'.regs .X20 _ h20)),
+    ⟨(hsv.1 .X19 rfl).trans (UInt64.toBitVec_inj.mp (hm'.regs .X19 _ h19)),
+      (hsv.1 .X20 rfl).trans (UInt64.toBitVec_inj.mp (hm'.regs .X20 _ h20)),
       (hsv.1 .X21 rfl).trans (UInt64.toBitVec_inj.mp (hm'.regs .X21 _ h21)),
       (hsv.1 .X22 rfl).trans (UInt64.toBitVec_inj.mp (hm'.regs .X22 _ h22)),
-      (hsv.1 .X23 rfl).trans (UInt64.toBitVec_inj.mp (hm'.regs .X23 _ h23)),
-      (hsv.1 .X29 rfl).trans (UInt64.toBitVec_inj.mp (hm'.regs .X29 _ h29))⟩
+      (hsv.1 .X23 rfl).trans (UInt64.toBitVec_inj.mp (hm'.regs .X23 _ h23))⟩
   refine cont st' (by rw [hpc'', Nat.add_assoc, b0_next]) hbdy args ?_
   intro j hj
   change NativeRustcVm.BytesAt st'.data.dmem (off (lb m) (8 * j)) (NativeRustcVm.wordBytes 0)

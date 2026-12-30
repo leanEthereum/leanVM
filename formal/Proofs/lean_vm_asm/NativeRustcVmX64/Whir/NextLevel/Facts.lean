@@ -16,7 +16,7 @@ open LeanVM.Parameters
 
 @[expose] public section
 
-abbrev prefixFrame (m : MachineData) := stackBelow m 256
+abbrev prefixFrame (m : MachineData) := stackBelow m 240
 abbrev atF (m : MachineData) (o : Nat) := off (prefixFrame m) o
 abbrev pendingAddr (m : MachineData) (w : WhirStateW) :=
   off (stackArg m 2) (gluedOff + 8 + gluedBytes * w.glued.size)
@@ -27,7 +27,7 @@ abbrev pointRegion (m : MachineData) (w : WhirStateW) := off (pendingAddr m w) 3
 abbrev nlMu (m : MachineData) := (stackArg m 1).toNat
 abbrev nlWidth (m : MachineData) := 3 * 2 ^ (reg m .r8).toNat
 abbrev nlHeight (m : MachineData) := nlMu m - (reg m .r8).toNat + (reg m .r9).toNat
-abbrev nlCommit (m : MachineData) := readCommitment (nlHeight m) (nlWidth m) (nlWidth m)
+abbrev nlCommit (m : MachineData) := readCommitment (nlHeight m) (nlWidth m)
 
 abbrev nlGrind := grind Whir.queryGrindingBits
 
@@ -56,11 +56,11 @@ abbrev prefixOut (m : MachineData) (w : WhirStateW) (p : BitVec 64) :=
   NativeRustcVm.InRange (reg m .rdi) tstateBytes p
 
 abbrev PrefixBody (m : MachineData) (w : WhirStateW) (d : MachineData) :=
-  NativeRustcVmX64.Whir.WFr m 256 nextLevelStack slots (prefixOut m w) d
+  NativeRustcVmX64.Whir.WFr m 240 nextLevelStack slots (prefixOut m w) d
 
 abbrev PrefixCall (m : MachineData) (w : WhirStateW) (a : NativeRustcVm.Region)
     (s : TState) (d : MachineData) :=
-  NativeRustcVmX64.Whir.AtCall m 256 nextLevelStack slots (prefixOut m w) (reg m .rdi) a s d
+  NativeRustcVmX64.Whir.AtCall m 240 nextLevelStack slots (prefixOut m w) (reg m .rdi) a s d
 
 structure PrefixInput [Labels] (a : NativeRustcVm.Region) (s : TState) (level : Whir.Level)
     (w : WhirStateW) (m : MachineData) : Prop where
@@ -89,13 +89,13 @@ structure PrefixInput [Labels] (a : NativeRustcVm.Region) (s : TState) (level : 
 structure AfterSqueeze [Labels] (a : NativeRustcVm.Region) (s : TState) (level : Whir.Level)
     (w : WhirStateW) (alphas : Array EW) (m : MachineData) (ood : Array EW) (v : EW)
     (qs : Array UInt64) (lam : EW) (s' : TState) (d : MachineData) : Prop where
-  frame : Transcript.Frame m 256 slots 8 d
+  frame : Transcript.Frame m 240 slots 8 d
   changes : ChangesIn m d nextLevelStack [⟨stackArg m 2, whirBytes⟩, ⟨reg m .rdi, tstateBytes⟩]
   work : WhirAt d.dmem (stackArg m 2) w
   point : BufEWAt d.dmem (off (pendingAddr m w) 32) stackCap ood.toList
   queries : BufWordsAt d.dmem (off (pendingAddr m w) 808) queryCap qs.toList
-  oodValue : EWAt d.dmem (atF m 88) v
-  challenge : EWAt d.dmem (atF m 184) lam
+  oodValue : EWAt d.dmem (atF m 80) v
+  challenge : EWAt d.dmem (atF m 168) lam
   ts : TStateAt d.dmem (reg m .rdi) a s'
   openOk : OpenOk a s'
   index : reg d .rbx = reg m .rsi
@@ -156,11 +156,11 @@ theorem PrefixInput.gotBytes (c : PrefixInput a s level w m)
     · exact hp (.inl hf)
 
 theorem PrefixInput.context (c : PrefixInput a s level w m) :
-    TCtx m 256 nextLevelStack (reg m .rdi) a (prefixOut m w) := by
+    TCtx m 240 nextLevelStack (reg m .rdi) a (prefixOut m w) := by
   have ht := c.whir.2.2.2.1
   have hr := c.whir.2.1
   have hp := c.workOut
-  have hF : 256 ≤ nextLevelStack := by decide
+  have hF : 240 ≤ nextLevelStack := by decide
   have hn := Transcript.frame_noWrap c.stack hF
   have hf := c.ts.footprint
   refine ⟨c.stack, hr, ht, hf, hF, fun _ ↦ Or.inr, ?_, ?_, ?_, ?_, ?_⟩

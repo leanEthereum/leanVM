@@ -51,7 +51,7 @@ open LeanVM.Ram.Auto.LeanVM.Extraction.AS.Direct
 
 /-! ## The shapes the sizes' check admits -/
 
-/-- **The body's operations are small**: its commitments below `64` high with rows of at most
+/-- **The body's operations are small**: its commitments below `64` high with leaves of at most
 `64` words, its openings of the first roots at at most `256` positions of at most `64` bits. -/
 theorem opSmall_skBodyL {bc : List K} {h : List EvP} {lay : LayoutLite} {ρ : ℕ}
     (hd : decSizesL bc h = some (lay, ρ)) : ∀ op ∈ skBodyL lay ρ, OpSmall op := by
@@ -61,19 +61,15 @@ theorem opSmall_skBodyL {bc : List K} {h : List EvP} {lay : LayoutLite} {ρ : �
   | read => trivial
   | sample => trivial
   | grind b => trivial
-  | commit h w r =>
+  | commit h w =>
     have hs := mem_commitShapes_of_mem hop
-    have hh := commitShapes_height_le hd _ hs
-    have hw := commitShapes_width_le hd _ hs
-    rcases commit_row_skBodyL hop with rfl | rfl
-    · exact ⟨hh.le, hok.lanes⟩
-    · exact ⟨hh.le, hw⟩
+    exact ⟨(commitShapes_height_le hd _ hs).le, commitShapes_width_le hd _ hs⟩
   | query i d c => exact (queryShapes_skBodyL hok).2 _ (mem_queryShapes_of_mem hop)
 
 /-- **The sizes the replay up to the stuck point decodes** are decoded off the proof's first
 scalars. -/
 theorem upToF_sizes {d : Ram.Dict} {bc : List K} {s : ReplayState}
-    {u : (LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ × ℕ)}
+    {u : (LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ)}
     (hu : upToF d bc s = some u) :
     ∃ h : List EvP, takeScalars (2 + LeanVM.Protocol.Verifier.tables.length) s.proof =
       h.mapM (fun p : EvP ↦ p.1) ∧ decSizesL bc h = some u.1 := by
@@ -101,7 +97,7 @@ theorem upToF_sizes {d : Ram.Dict} {bc : List K} {s : ReplayState}
 /-- The extractor's replay: the replay up to the stuck point from the seed, or the one without
 the sponge. -/
 theorem replayXF_cases {d : Ram.Dict} {bc : List K} {pd : Digest256} {π : Proof}
-    {u : (LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ × ℕ)}
+    {u : (LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ)}
     (hu : replayXF d bc pd π = some u) :
     (∃ seed, upToF d bc ⟨⟨seed, [], none⟩, π, []⟩ = some u) ∨ blindF bc π = some u := by
   unfold replayXF at hu
@@ -112,7 +108,7 @@ theorem replayXF_cases {d : Ram.Dict} {bc : List K} {pd : Digest256} {π : Proof
 /-- **The sizes the replay without the sponge decodes** are decoded off the proof's first
 scalars. -/
 theorem blindF_sizes {bc : List K} {π : Proof}
-    {u : (LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ × ℕ)}
+    {u : (LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ)}
     (hu : blindF bc π = some u) :
     ∃ h : List EvP, takeScalars (2 + LeanVM.Protocol.Verifier.tables.length) π =
       h.mapM (fun p : EvP ↦ p.1) ∧ decSizesL bc h = some u.1 := by
@@ -128,7 +124,7 @@ theorem blindF_sizes {bc : List K} {π : Proof}
 
 /-- **The sizes the extractor's replay decodes** are decoded off the proof's first scalars. -/
 theorem replayXF_sizes {d : Ram.Dict} {bc : List K} {pd : Digest256} {π : Proof}
-    {u : (LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ × ℕ)}
+    {u : (LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ)}
     (hu : replayXF d bc pd π = some u) :
     ∃ h : List EvP, takeScalars (2 + LeanVM.Protocol.Verifier.tables.length) π =
       h.mapM (fun p : EvP ↦ p.1) ∧ decSizesL bc h = some u.1 := by
@@ -138,7 +134,7 @@ theorem replayXF_sizes {d : Ram.Dict} {bc : List K} {pd : Digest256} {π : Proof
 
 /-- **The stack the extractor's replay decodes is the one the budget reads.** -/
 theorem announced_of_replayXF {d : Ram.Dict} {prog : LeanIsaProgram} {pd : Digest256} {π : Proof}
-    {u : (LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ × ℕ)}
+    {u : (LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ)}
     (hu : replayXF d (bytecodeWordsF prog) pd π = some u) :
     CostMachine.announcedStackLog prog π = u.1.1.stackLog := by
   obtain ⟨h, hm, hd⟩ := replayXF_sizes hu
@@ -322,7 +318,7 @@ theorem upToF_price_le {d : Ram.Dict} {bc : List K} {s : ReplayState} (hd : FwdO
 /-- **The replay up to the stuck point's roots and known rounds**: from a state with no root, the
 roots are the body's commitments, the known rounds below `2^64`. -/
 theorem upToF_facts {d : Ram.Dict} {bc : List K} {s : ReplayState} (hr : s.roots = [])
-    {u : (LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ × ℕ)}
+    {u : (LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ)}
     (hu : upToF d bc s = some u) :
     u.2.2.2.map rootShape = commitShapes (skBodyL u.1.1 u.1.2) ∧ u.2.2.1 < 2 ^ 64 := by
   have hcs : ∀ n, commitShapes (skSizes.take n) = [] ∧ commitShapes (skSizes.drop n) = [] :=
@@ -398,7 +394,7 @@ theorem length_flatMap_queries (qs : List (PermutationQuery KeccakState × Kecca
 
 /-- **The replay without the sponge's roots**: the body's commitments, no round known. -/
 theorem blindF_facts {bc : List K} {π : Proof}
-    {u : (LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ × ℕ)}
+    {u : (LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ)}
     (hu : blindF bc π = some u) :
     u.2.2.2.map rootShape = commitShapes (skBodyL u.1.1 u.1.2) ∧ u.2.2.1 < 2 ^ 64 := by
   unfold blindF at hu
@@ -418,7 +414,7 @@ theorem blindF_facts {bc : List K} {π : Proof}
 
 /-- **The extractor's replay's roots and known rounds.** -/
 theorem replayXF_facts {d : Ram.Dict} {bc : List K} {pd : Digest256} {π : Proof}
-    {u : (LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ × ℕ)}
+    {u : (LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ)}
     (hu : replayXF d bc pd π = some u) :
     u.2.2.2.map rootShape = commitShapes (skBodyL u.1.1 u.1.2) ∧ u.2.2.1 < 2 ^ 64 := by
   rcases replayXF_cases hu with ⟨seed, h⟩ | h
@@ -473,7 +469,7 @@ theorem finishFL_price_le {cInp cInp₀ cRep cRep₀ cIdx cIdx₀ cDesc cDesc₀
     {cLv cCap cW cW₀ cRun cRun₀ : ℕ} (prog : LeanIsaProgram) (input : PublicInput)
     (qs : List (PermutationQuery KeccakState × KeccakState)) (hN : qs.length ≤ 2 ^ 128)
     {kn : ℕ} (hkn : kn < 2 ^ 64) (lay : LayoutLite) (ρ : ℕ) (tr : Whir.Sound.WhirTrace)
-    (roots : List (Digest256 × ℕ × ℕ × ℕ))
+    (roots : List (Digest256 × ℕ × ℕ))
     (hadm : LeanVM.Parameters.Whir.Admissible lay.stackLog ρ)
     (hts : TraceShaped lay.stackLog ρ tr 0)
     (hws : WordsShaped lay.stackLog ρ
@@ -539,7 +535,7 @@ theorem finishFL_price_le_path {cInp cInp₀ cRep cRep₀ cIdx cIdx₀ cDesc cDe
     (prog : LeanIsaProgram) (input : PublicInput)
     (qs : List (PermutationQuery KeccakState × KeccakState)) (hN : qs.length ≤ 2 ^ 128)
     (π : Proof) (pd : Digest256)
-    (u : (LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ × ℕ))
+    (u : (LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ))
     (tr : Whir.Sound.WhirTrace)
     (hu : replayXF (indexedD qs) (bytecodeWordsF prog) pd π = some u)
     (ht : decBodyL u.1.1 u.1.2 u.2.1 = some tr) :

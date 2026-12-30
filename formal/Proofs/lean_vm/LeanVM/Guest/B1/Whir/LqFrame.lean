@@ -56,13 +56,13 @@ theorem frameMap_at {P : Program} {rd : Reader} {f : FnId} {fn : Fn} (hf : P.fin
 /-- What an entry of `lqTable` fixes of its `opening_queries`: its path depth, the cap's, the tree's and its queries'
 bounds. -/
 theorem lq_shape : ∀ e ∈ lqTable,
-    (oqShapeK (oqKey e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 (e.2.2.2.2.2.1 - e.2.2.2.2.2.2.1))).pd + e.2.2.2.2.2.2.1 =
-        e.2.2.2.2.2.1 ∧
-      2 ≤ e.2.2.2.2.2.2.1 ∧ e.2.2.2.2.2.1 ≤ 64 ∧ e.2.1 ≤ 2 ^ 11 := by
+    (oqShapeK (oqKey e.2.2.1 e.2.2.2.1 (e.2.2.2.2.1 - e.2.2.2.2.2.1))).pd + e.2.2.2.2.2.1 =
+        e.2.2.2.2.1 ∧
+      2 ≤ e.2.2.2.2.2.1 ∧ e.2.2.2.2.1 ≤ 64 ∧ e.2.1 ≤ 2 ^ 11 := by
   decide +kernel
 
 /-- An entry's queries: at least one, at most `2^11`. -/
-theorem lq_queries {e : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ} (he : e ∈ lqTable) :
+theorem lq_queries {e : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ} (he : e ∈ lqTable) :
     1 ≤ e.2.1 ∧ e.2.1 ≤ 2 ^ 11 :=
   ⟨(lqTable_facts e he).2.2.2.2.2.2.2.1, ((lqTable_facts e he).2.2.2.2.2.2.2.2.1).le.trans (by decide)⟩
 

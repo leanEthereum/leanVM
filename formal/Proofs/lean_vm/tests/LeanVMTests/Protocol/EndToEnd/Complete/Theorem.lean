@@ -431,7 +431,7 @@ example : ¬ Moves G64 True (fun _ ↦ True) (fun _ ↦ False) (VerifierProgram.
   fun h ↦ h.2.1
 
 /-- A commitment is not allowed where commitments are excluded. -/
-example : ¬ MovesOK (fun _ ↦ False) False (VerifierProgram.readCommitment 1 1 1) := fun h ↦ h.1
+example : ¬ MovesOK (fun _ ↦ False) False (VerifierProgram.readCommitment 1 1) := fun h ↦ h.1
 
 /-- The stack's root is a commitment: `commitStack` is not commitment-free on an admissible
 stack. -/
