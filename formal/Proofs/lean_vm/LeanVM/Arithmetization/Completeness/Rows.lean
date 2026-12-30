@@ -240,10 +240,10 @@ theorem deref_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp o1 o2 o3 : K}
         [(fp * o1, r1, mem.limbsAt (fp * o1)),
           ((mem.limbsAt (fp * o1))[0] * o2, r2, mem.limbsAt ((mem.limbsAt (fp * o1))[0] * o2)),
           (fp * o3, r3, mem.limbsAt (fp * o3))] := by
-  obtain ⟨⟨h1, h3⟩, h2, rfl⟩ :=
+  obtain ⟨⟨h1, -⟩, h2, rfl⟩ :=
     (deref_refines_iff _ _ _).mp (derefRowOf_refines hexec r1 r2 r3 rbc)
   rw [rowSends_mk, deref_sends_gen _ _ _ _ (eval_rowVar _ data)]
-  simp only [derefRowOf] at h1 h3 h2 ⊢
+  simp only [derefRowOf] at h1 h2 ⊢
   -- the pointer cell holds `(p, 0, 0)`
   have e1 := MemImage.limbsAt_eq_of_read h1
   simp only [limb0_ofLimbs, limb1_ofLimbs, limb2_ofLimbs] at e1
