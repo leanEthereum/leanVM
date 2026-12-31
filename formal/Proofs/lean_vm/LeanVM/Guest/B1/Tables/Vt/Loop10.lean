@@ -150,7 +150,7 @@ theorem l10_step {rd : Reader} {N rounds rkb cprod : E} (d : ℕ) (x : E)
   simp only [Atom.Holds] at lnc lncl m76 lcp m78 m79 lcp1 c80 m81 a82 c83 m84
   -- the permutation: its words are `KECCAK` cells, its output the next state
   rw [holds_keccak_fs (by simp [rateIns]) (by simp)] at hk
-  obtain ⟨hlimb, hout⟩ := hk
+  obtain ⟨⟨hlimb, h8⟩, hout⟩ := hk
   have hl : ∀ i (hi : i < 13), (σ ((rateIns 3 [.n 17, .n 19, .n 26, .n 28, .n 35, .n 37] 44 ++
       vRun 38 5)[i]'(by simp [rateIns]; omega))).limb 2 = 0 := fun i hi ↦ hlimb ⟨i, hi⟩
   have z17 := hl 0 (by omega)

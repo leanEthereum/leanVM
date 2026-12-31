@@ -27,7 +27,7 @@ import Mathlib.Data.List.GetD
 * A permutation (`osPerm`) on the waiting scalars' rate cells, the padding run's zeros (`PadOk`,
   `osPad_ok`) and the five words of a state writes the run of the carried sponge's next state
   (`osPerm_run`), and its `KECCAK` pins the top limbs of the words it reads (`osPerm_two_limb2`,
-  `osPerm_cap_limb2`); `SpAt` says whether the sponge is a run or a pointer, `osPtr_ptrOf` that
+  `osPerm_capCells`); `SpAt` says whether the sponge is a run or a pointer, `osPtr_ptrOf` that
   `fs_ptr` names it.
 * `OsSt.cur`: the cursor through a valuation; `readsAt_append`, `osCurS_val`, `osMatS_val`.
 * `osCommit_sound`: the next root's halves read at the cursor and stored in `level_roots`, permuted
@@ -42,6 +42,7 @@ namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Core.Value.Keccak (cellsOfState)
 
 @[expose] public section
 
@@ -127,14 +128,15 @@ theorem stLoadT_cap {p : V} {b : ℕ} {S : KeccakState} (hok : AllOk C rd σ (st
     (hp : PtrOf rd (σ p) S) : (osRun b 5).map σ = capOf S :=
   stLoadT_capOf ((holds_stLoadT p b True _).mp (holdsList_of_allOk rfl hok)).1 hp
 
-/-- **The five loads through a pointer**, their top limbs zero, are the words a permutation reads
+/-- **The five loads through a pointer**, their words as the layout says, are the words a permutation reads
 there. -/
 theorem stLoadT_capAt {p : V} {b : ℕ} (hok : AllOk C rd σ (stLoadT p b))
-    (hz : ∀ j < 5, (σ (.n (b + j))).limb 2 = 0) : CapAt rd (σ p) ((osRun b 5).map σ) := by
+    (hz : (∀ j < 5, (σ (.n (b + j))).limb 2 = 0) ∧ (σ (.n b)).limb 1 = 0) :
+    CapAt rd (σ p) ((osRun b 5).map σ) := by
   have h' := ((holds_stLoadT p b True _).mp (holdsList_of_allOk rfl hok)).1
-  refine ⟨by simp [osRun], fun j hj ↦ ⟨?_, ?_⟩⟩
+  refine ⟨by simp [osRun], fun j hj ↦ ⟨?_, ?_⟩, by simpa [osRun] using hz.2⟩
   · simpa [osRun, List.getD_eq_getElem?_getD, hj] using h' j hj
-  · simpa [osRun, List.getD_eq_getElem?_getD, hj] using hz j hj
+  · simpa [osRun, List.getD_eq_getElem?_getD, hj] using hz.1 j hj
 
 /-- A permutation's output run read through `σ`: its cell `k`. -/
 theorem runOf_osRun {out : ℕ} {S : KeccakState} (h : RunOf σ (osRun out 13) S) (k : ℕ) (hk : k < 13) :
@@ -187,17 +189,21 @@ theorem osPerm_loaded {k : ℕ} {xs : List ℕ} {z cap out : ℕ} {ps : List (E 
   exact hx
 
 /-- **A permutation reads `KECCAK` cells**: the five state words it reads have their top limbs
-zero. -/
-theorem osPerm_cap_limb2 {k : ℕ} {xs : List ℕ} {z cap out : ℕ} (hk4 : k ≤ 4)
+zero, the first its limb `1` too. -/
+theorem osPerm_capCells {k : ℕ} {xs : List ℕ} {z cap out : ℕ} (hk4 : k ≤ 4)
     (hxl : xs.length = 2 * k)
-    (h : StmtOk C rd σ (osPerm k xs z cap out)) : ∀ j < 5, (σ (.n (cap + j))).limb 2 = 0 := by
+    (h : StmtOk C rd σ (osPerm k xs z cap out)) :
+    (∀ j < 5, (σ (.n (cap + j))).limb 2 = 0) ∧ (σ (.n cap)).limb 1 = 0 := by
   have ho := (holds_keccak_fs (rd := rd) (σ := σ) (osPerm_len hk4 hxl z cap) (by simp [osRun])).mp h
-  intro j hj
-  have := ho.1 ⟨8 + j, by omega⟩
   have h8 : (rateIns k (xs.map V.n) z).length = 8 := length_rateIns hk4 (by simp [hxl]) z
-  simp only at this
-  rw [List.getElem_append_right (by omega)] at this
-  simpa [osRun, h8] using this
+  refine ⟨fun j hj ↦ ?_, ?_⟩
+  · have := ho.1.1 ⟨8 + j, by omega⟩
+    simp only at this
+    rw [List.getElem_append_right (by omega)] at this
+    simpa [osRun, h8] using this
+  · have := ho.1.2
+    rw [List.getElem_append_right (by omega)] at this
+    simpa [osRun, h8] using this
 
 /-- **A two-scalar permutation reads `KECCAK` cells**: the scalars' first cells have their top
 limbs zero. -/
@@ -206,23 +212,7 @@ theorem osPerm_two_limb2 {a b c d z cap out : ℕ}
     (σ (.n a)).limb 2 = 0 ∧ (σ (.n c)).limb 2 = 0 := by
   have ho := (holds_keccak_fs (rd := rd) (σ := σ) (osPerm_len (k := 2) (by decide)
     (xs := [a, b, c, d]) rfl z cap) (by simp [osRun])).mp h
-  exact ⟨by simpa [rateIns] using ho.1 ⟨0, by decide⟩, by simpa [rateIns] using ho.1 ⟨2, by decide⟩⟩
-
-/-- **A permutation's read words have zero top limbs** when the words they hold do. -/
-theorem tops_of_map {ins : List V} {ws : List E} (hl : ins.length = 13) (hm : ins.map σ = ws)
-    (hz : ∀ w ∈ ws, w.limb 2 = 0) : ∀ k : Fin 13, (σ (ins[k.val]'(by omega))).limb 2 = 0 :=
-  fun _ ↦ hz _ (hm ▸ List.mem_map_of_mem (List.getElem_mem _))
-
-/-- A state's five words are `KECCAK` cells. -/
-theorem capOf_limb2 (S : KeccakState) : ∀ w ∈ capOf S, w.limb 2 = 0 := by
-  simp only [capOf, List.mem_cons, List.not_mem_nil, or_false]
-  rintro w (rfl | rfl | rfl | rfl | rfl) <;> exact cellsOfState_limb2 _ _ _
-
-/-- The rate cells of scalars waiting are `KECCAK` cells. -/
-theorem rateOf_limb2 (ps : List (E × ℕ)) : ∀ w ∈ rateOf ps, w.limb 2 = 0 := by
-  intro w hw
-  obtain ⟨i, -, rfl⟩ := List.mem_map.mp hw
-  rfl
+  exact ⟨by simpa [rateIns] using ho.1.1 ⟨0, by decide⟩, by simpa [rateIns] using ho.1.1 ⟨2, by decide⟩⟩
 
 /-- **`fs_ptr` of a permutation's output run** names its state. -/
 theorem addrT_ptrOf {d out : ℕ} {S : KeccakState} (h : StmtOk C rd σ (addrT d (osRun out 13)))

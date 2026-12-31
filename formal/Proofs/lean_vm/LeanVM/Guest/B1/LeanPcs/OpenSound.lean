@@ -41,6 +41,7 @@ open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protoco
 open LeanVM.Protocol.Compile (Bytes Proof)
 open LeanVM.Guest.B1.Whir (FnIs osParams)
 open _root_.LeanPcs
+open LeanVM.Core.Value.Keccak (stateOfCells)
 
 @[expose] public section
 

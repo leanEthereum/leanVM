@@ -29,7 +29,7 @@ open NativeRustcVmX64.Transcript NativeRustcVmX64.Tables.Body
 
 @[expose] public section
 
-def slots : Slots := [(264, .rbp), (256, .r15), (637, .r14), (240, .r13), (232, .r12), (224, .rbx)]
+def slots : Slots := [(264, .rbp), (256, .r15), (635, .r14), (240, .r13), (232, .r12), (224, .rbx)]
 
 abbrev tablesL : Label := NativeRustcVmX64.itemLabel .tables
 
@@ -45,10 +45,10 @@ def tabS : SState :=
   init [280, 32] [(.rsp, .ptr 0 8)] [] [] [(.bin .add .W64 (.reg .rsi) (.label tablesL), 1, 0)]
 
 /-- Table `i`'s evaluations' entry, at R13. -/
-def evS : SState := init [280, 5296] [(.rsp, .ptr 0 8)] [] [] [(.reg .r13, 1, 0)]
+def evS : SState := init [280, 5272] [(.rsp, .ptr 0 8)] [] [] [(.reg .r13, 1, 0)]
 
 /-- Table `i`'s three forms, RBX past the first two and the third's length. -/
-def formS : SState := init [280, 61080] [(.rsp, .ptr 0 8)] [] [] [(.reg .rbx, 1, 40728)]
+def formS : SState := init [280, 60888] [(.rsp, .ptr 0 8)] [] [] [(.reg .rbx, 1, 40600)]
 
 /-- RBX at the frame's second form value. -/
 def valS : SState := init [280] [(.rsp, .ptr 0 8)] [] [] [(.reg .rbx, 0, 176)]

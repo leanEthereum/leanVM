@@ -16,7 +16,7 @@ public section
 variable [Host] {ev : Array (Array EW × Array EW)} {cs : Array ColumnClaimW} {m0 : MachineData}
 
 private theorem guard_eval {R : Regs} {m : MachineData} {rs : List (BitVec 64 × Nat)} {b j : Nat}
-    (hr : reg m R.c = BitVec.ofNat 64 j) (hb : b < 100) (hj : j ≤ 190) :
+    (hr : reg m R.c = BitVec.ofNat 64 j) (hb : b < 100) (hj : j ≤ 189) :
     (overBitmap R b).eval (Env.ofMachine m rs) = decide (208 ≤ b + j) := by
   have hz : 207 - b < 2 ^ 64 := by omega
   have ht : j < 2 ^ 64 := by omega
@@ -51,7 +51,7 @@ theorem guard_step {R : Regs} {t j : Nat} {pc next : Int64} {lPush : Label}
   have hd := hm.dmem_eq (Env.wf_nil _) hmem
   have he : ∀ r, reg st'.data r = reg st.data r := fun r ↦ hk.reg_eq hm (by simp)
   refine cont st' (hL.congr (fun r _ ↦ he r) (he .rsp) hd) ?_
-  simpa only [PcOk, guard_eval hL.c (@base_lt t) (by omega : j ≤ 190),
+  simpa only [PcOk, guard_eval hL.c (@base_lt t) (by omega : j ≤ 189),
     decide_eq_true_eq] using hpc'
 
 omit [Host] in

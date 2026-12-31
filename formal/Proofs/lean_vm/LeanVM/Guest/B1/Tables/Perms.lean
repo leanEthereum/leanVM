@@ -83,7 +83,7 @@ theorem permLimbs_of {rd : Reader} {σ : Val} {C : CallRel} {ins : List V} {o : 
   rw [holds_keccak_fs hi (by simp)] at hk
   intro v hv
   obtain ⟨i, hi', rfl⟩ := List.getElem_of_mem hv
-  exact hk.1 ⟨i, by omega⟩
+  exact hk.1.1 ⟨i, by omega⟩
 
 /-- `perm_next_of` from a block holding the atom, the rate's words given its cells' zero top
 limbs. -/

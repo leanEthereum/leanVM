@@ -42,8 +42,8 @@ local column `keccakOut`). -/
 kernel_lit keccakOutAt : Nat := globalColumnBases.getD opKeccak 0 + keccakOut
 
 /-- The global column of the `KECCAK` table's first committed column (its local column
-`keccakCommitted`), past its virtual columns. -/
-kernel_lit keccakCommittedAt : Nat := globalColumnBases.getD opKeccak 0 + keccakCommitted
+`keccakCnt`), past its virtual columns. -/
+kernel_lit keccakCommittedAt : Nat := globalColumnBases.getD opKeccak 0 + keccakCnt
 
 /-- The `KECCAK` table's virtual columns: its output words, then its input words. -/
 kernel_lit nVirtualCols : Nat := keccakVirtualColumns.length

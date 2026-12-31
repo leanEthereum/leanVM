@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Tables.Vt.AsmForms
+import LeanVM.Guest.LitRef
 import LeanVM.Guest.B1.Tables.Vt.Air
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
@@ -173,9 +174,9 @@ theorem vt_tables_six : tables = [tables.getD 0 default, tables.getD 1 default,
 theorem vt_asm_final_acc {rd : Reader} {σ : Val} (hV : VtF rd σ) (bc : List K)
     (hbc : bc.length = 2 ^ 23) {point input : List E} {lm : ℕ} {rows : List ℕ} (hr : rows.length = 6)
     (hkbt : ∀ t < 6, σ (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ vtHt rows t)
-    (hP : ∀ i < 56, σ (.n (vtPushPadData.getD i default).2.2.1) =
+    (hP : ∀ i < lit% nTableBlocks, σ (.n (vtPushPadData.getD i default).2.2.1) =
       blockSel (vtSizesP lm (vtHt rows)) point.length (4 + i) point)
-    (hC : ∀ i < 49, σ (.n (vtCountPadData.getD i default).2.2.1) =
+    (hC : ∀ i < lit% nCountBlocks, σ (.n (vtCountPadData.getD i default).2.2.1) =
       blockSel (vtSizesC (vtHt rows)) point.length i point)
     (hpull : VtPullSelsH σ)
     (hz1 : ReadsAt rd (σ (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·)))

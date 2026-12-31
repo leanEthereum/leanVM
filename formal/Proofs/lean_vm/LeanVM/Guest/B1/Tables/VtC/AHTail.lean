@@ -7,6 +7,7 @@
 
 module
 
+import LeanVM.Guest.LitRef
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
 public import LeanVM.Guest.B1.Tables.VtC.APSec
@@ -68,12 +69,12 @@ namespace VtHonest
 variable (H : VtHonest) (B : VtBases)
 
 /-- **The own buffers' words but the records' do not depend on the records' pointers.** -/
-theorem ownW_getElem?_ne (tr tr' : ℕ → E) {j : ℕ} (hj : j ≠ 127) : (H.ownW B tr)[j]? = (H.ownW B tr')[j]? := by
+theorem ownW_getElem?_ne (tr tr' : ℕ → E) {j : ℕ} (hj : j ≠ lit% vtOwnZ) : (H.ownW B tr)[j]? = (H.ownW B tr')[j]? := by
   unfold VtHonest.ownW
   exact getElem?_append4 _ _ _ _ _ _ (by simp [VtHonest.shW_length]; omega)
 
 /-- **The last four own buffers' words**: the records, the running products, the challenges, `zc_peq`. -/
-theorem ownW_getD_tail (tr : ℕ → E) (i : ℕ) : (H.ownW B tr).getD (127 + i) [] =
+theorem ownW_getD_tail (tr : ℕ → E) (i : ℕ) : (H.ownW B tr).getD (lit% vtOwnZ + i) [] =
     [(zcRoundsW tr H.Sz H.target (vtCurZ B) H.xsR H.n).take 105 ++ List.replicate (105 - 3 * (H.n + 1)) 0,
       (zcCprodW H.Sz H.target H.xsR H.n).take 35 ++ List.replicate (35 - (H.n + 1)) 0,
       (zcRkW H.Sz H.target H.xsR H.n).take 34 ++ List.replicate (34 - H.n) 0,
@@ -84,36 +85,36 @@ theorem ownW_getD_tail (tr : ℕ → E) (i : ℕ) : (H.ownW B tr).getD (127 + i)
 
 variable {cert : FnId → V → ℕ} {fs : FnId → ℕ} {fp : ℕ} {fps : List ℕ}
 
-theorem ownF_length : (H.ownF B cert fs fp fps).length = 131 := H.ownW_length B _
+theorem ownF_length : (H.ownF B cert fs fp fps).length = lit% vtNOwn := H.ownW_length B _
 
 /-- **Own buffer `j`** in the own buffers' layout. -/
-theorem ownF_mem {j : ℕ} (hj : j < 131) :
+theorem ownF_mem {j : ℕ} (hj : j < lit% vtNOwn) :
     (H.ownJ fs fp j, (H.ownF B cert fs fp fps).getD j []) ∈
       bufL (fp + fs fn_idx% «verify_tables») H.sizes (H.ownF B cert fs fp fps) := by
   have hl := H.ownF_length B (cert := cert) (fs := fs) (fp := fp) (fps := fps)
-  have hb : (bases (fp + fs fn_idx% «verify_tables») H.sizes).length = 131 := by
+  have hb : (bases (fp + fs fn_idx% «verify_tables») H.sizes).length = lit% vtNOwn := by
     rw [length_bases, H.sizes_length]
   rw [bufL, VtHonest.ownJ, VtHonest.ownAt, List.getD_eq_getElem _ _ (by omega),
     List.getD_eq_getElem _ _ (by omega)]
   exact List.mem_iff_getElem.mpr ⟨j, by simp [hl, hb, hj], by simp⟩
 
 /-- Own buffer `j`, not the records, holds its honest words. -/
-theorem ownF_getD_ne {j : ℕ} (hj : j ≠ 127) : (H.ownF B cert fs fp fps).getD j [] = H.ownW0 B j := by
-  have := congrArg (fun o ↦ Option.getD o []) (H.ownW_getElem?_ne B (vtTr fs cert fp (fps.getD 125 0)) (fun _ ↦ 0) hj)
+theorem ownF_getD_ne {j : ℕ} (hj : j ≠ lit% vtOwnZ) : (H.ownF B cert fs fp fps).getD j [] = H.ownW0 B j := by
+  have := congrArg (fun o ↦ Option.getD o []) (H.ownW_getElem?_ne B (vtTr fs cert fp (fps.getD lit% vtNPre 0)) (fun _ ↦ 0) hj)
   simp only [← List.getD_eq_getElem?_getD] at this
   exact this
 
 /-- The records' buffer. -/
-theorem ownF_127 : (H.ownF B cert fs fp fps).getD 127 [] =
-    (zcRoundsW (vtTr fs cert fp (fps.getD 125 0)) H.Sz H.target (vtCurZ B) H.xsR H.n).take 105 ++
+theorem ownF_rounds : (H.ownF B cert fs fp fps).getD lit% vtOwnZ [] =
+    (zcRoundsW (vtTr fs cert fp (fps.getD lit% vtNPre 0)) H.Sz H.target (vtCurZ B) H.xsR H.n).take 105 ++
       List.replicate (105 - 3 * (H.n + 1)) 0 :=
   H.ownW_getD_tail B _ 0
 
-theorem ownF_128 : (H.ownF B cert fs fp fps).getD 128 [] =
+theorem ownF_cprod : (H.ownF B cert fs fp fps).getD lit% (vtOwnZ + 1) [] =
     (zcCprodW H.Sz H.target H.xsR H.n).take 35 ++ List.replicate (35 - (H.n + 1)) 0 :=
   H.ownW_getD_tail B _ 1
 
-theorem ownF_129 : (H.ownF B cert fs fp fps).getD 129 [] =
+theorem ownF_rk : (H.ownF B cert fs fp fps).getD lit% (vtOwnZ + 2) [] =
     (zcRkW H.Sz H.target H.xsR H.n).take 34 ++ List.replicate (34 - H.n) 0 :=
   H.ownW_getD_tail B _ 2
 
@@ -138,14 +139,14 @@ theorem linP_sub {q : ℕ × List E} (hq : q ∈ H.linP B fs S₀ fp) :
 /-- **`eq_prefix_chain_rev`'s words** are the caller's buffers or own buffers. -/
 theorem epcL_sub {q : ℕ × List E} (hq : q ∈ H.epcL B fs fp) :
     q ∈ H.linLAt B S₀ ∨ q ∈ bufL (fp + fs fn_idx% «verify_tables») H.sizes (H.ownF B cert fs fp fps) := by
-  have own : ∀ j < 131, j ≠ 127 → (H.ownJ fs fp j, H.ownW0 B j) ∈
+  have own : ∀ j < lit% vtNOwn, j ≠ lit% vtOwnZ → (H.ownJ fs fp j, H.ownW0 B j) ∈
       bufL (fp + fs fn_idx% «verify_tables») H.sizes (H.ownF B cert fs fp fps) := fun j hj h ↦ by
     rw [← H.ownF_getD_ne B h]; exact H.ownF_mem B hj
   simp only [VtHonest.epcL, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl
-  · exact Or.inr (own 130 (by norm_num) (by norm_num))
+  · exact Or.inr (own lit% (vtOwnZ + 3) (by norm_num) (by norm_num))
   · exact Or.inl (by simp [VtHonest.linLAt, VtHonest.linL])
-  · exact Or.inr (own 129 (by norm_num) (by norm_num))
+  · exact Or.inr (own lit% (vtOwnZ + 2) (by norm_num) (by norm_num))
   · have e : H.ownW0 B 16 = H.point.map (1 + ·) := H.ownW0_mid B (k := 0) (by norm_num)
     have := own 16 (by norm_num) (by norm_num)
     rw [e] at this
@@ -189,58 +190,58 @@ theorem recsW_zero {tr : ℕ → E} {S0 : KeccakState} {cl0 cur0 : E} {xs : List
   simp [recsW, zcRoundsW]
 
 /-- **The rounds loop's words**, its first record's state the run of `.n (val% «verify_tables» "nxt[0]@2")`, its frames from `fpL`. -/
-theorem vt_loopLin (h : H.Ok) (hn : H.n < 31) {rd : Reader} {fpL : ℕ} (hp : fps.getD 125 0 = fpL)
+theorem vt_loopLin (h : H.Ok) (hn : H.n < 31) {rd : Reader} {fpL : ℕ} (hp : fps.getD lit% vtNPre 0 = fpL)
     (hlin : MemL rd (H.linLAt B S₀)) (hfr : MemL rd (vtLret cert H.S' fp ++ vtLfr cert H.Sz fp))
     (hown : MemL rd (bufL (fp + fs fn_idx% «verify_tables») H.sizes (H.ownF B cert fs fp fps))) :
-    MemL rd (l10Lin fs cert H.Sz H.target H.xsR H.n (H.ownJ fs fp 127) (B.cur + 6) (H.ownJ fs fp 129)
-      (H.ownJ fs fp 128) 0 (vtRunAt cert (val% «verify_tables» "nxt[0]@2") fp) fpL) := by
-  have own := fun {j : ℕ} (hj : j < 131) ↦ hown _ (H.ownF_mem B (cert := cert) (fp := fp) (fps := fps) hj)
+    MemL rd (l10Lin fs cert H.Sz H.target H.xsR H.n (H.ownJ fs fp lit% vtOwnZ) (B.cur + 6) (H.ownJ fs fp lit% (vtOwnZ + 2))
+      (H.ownJ fs fp lit% (vtOwnZ + 1)) 0 (vtRunAt cert (val% «verify_tables» "nxt[0]@2") fp) fpL) := by
+  have own := fun {j : ℕ} (hj : j < lit% vtNOwn) ↦ hown _ (H.ownF_mem B (cert := cert) (fp := fp) (fps := fps) hj)
   intro q hq
   simp only [l10Lin, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl
-  · have r := own (j := 127) (by norm_num)
-    rw [H.ownF_127 B, hp, List.take_of_length_le (by rw [zcRoundsW_len]; omega)] at r
+  · have r := own (j := lit% vtOwnZ) (by norm_num)
+    rw [H.ownF_rounds B, hp, List.take_of_length_le (by rw [zcRoundsW_len]; omega)] at r
     have r := readsAt_left r
     rw [recsW_zero]
     exact r
   · exact hfr _ (List.mem_append_right _ (List.mem_singleton_self _))
   · exact H.vt_cur_rounds B h hlin
-  · have r := own (j := 129) (by norm_num)
-    rw [H.ownF_129 B, List.take_of_length_le (by rw [zcRkW_len]; omega)] at r
+  · have r := own (j := lit% (vtOwnZ + 2)) (by norm_num)
+    rw [H.ownF_rk B, List.take_of_length_le (by rw [zcRkW_len]; omega)] at r
     exact readsAt_left r
-  · have r := own (j := 128) (by norm_num)
-    rw [H.ownF_128 B, List.take_of_length_le (by rw [zcCprodW_len]; omega)] at r
+  · have r := own (j := lit% (vtOwnZ + 1)) (by norm_num)
+    rw [H.ownF_cprod B, List.take_of_length_le (by rw [zcCprodW_len]; omega)] at r
     exact readsAt_left r
 
-theorem ownF_len127 (hn : H.n < 31) : ((H.ownF B cert fs fp fps).getD 127 []).length = 105 := by
-  rw [H.ownF_127 B, List.length_append, List.length_take, List.length_replicate, zcRoundsW_len]; omega
+theorem ownF_len_rounds (hn : H.n < 31) : ((H.ownF B cert fs fp fps).getD lit% vtOwnZ []).length = 105 := by
+  rw [H.ownF_rounds B, List.length_append, List.length_take, List.length_replicate, zcRoundsW_len]; omega
 
-theorem ownF_len128 (hn : H.n < 31) : ((H.ownF B cert fs fp fps).getD 128 []).length = 35 := by
-  rw [H.ownF_128 B, List.length_append, List.length_take, List.length_replicate, zcCprodW_len]; omega
+theorem ownF_len_cprod (hn : H.n < 31) : ((H.ownF B cert fs fp fps).getD lit% (vtOwnZ + 1) []).length = 35 := by
+  rw [H.ownF_cprod B, List.length_append, List.length_take, List.length_replicate, zcCprodW_len]; omega
 
-theorem ownF_len129 (hn : H.n < 31) : ((H.ownF B cert fs fp fps).getD 129 []).length = 34 := by
-  rw [H.ownF_129 B, List.length_append, List.length_take, List.length_replicate, zcRkW_len]; omega
+theorem ownF_len_rk (hn : H.n < 31) : ((H.ownF B cert fs fp fps).getD lit% (vtOwnZ + 2) []).length = 34 := by
+  rw [H.ownF_rk B, List.length_append, List.length_take, List.length_replicate, zcRkW_len]; omega
 
 /-- **The rounds loop's words lie** in the caller's buffers, the frame runs or the own buffers. -/
 theorem vt_loopLin_region (h : H.Ok) (hn : H.n < 31) {fpL i : ℕ}
-    (hi : RegionL (l10Lin fs cert H.Sz H.target H.xsR H.n (H.ownJ fs fp 127) (B.cur + 6) (H.ownJ fs fp 129)
-      (H.ownJ fs fp 128) 0 (vtRunAt cert (val% «verify_tables» "nxt[0]@2") fp) fpL) i) :
+    (hi : RegionL (l10Lin fs cert H.Sz H.target H.xsR H.n (H.ownJ fs fp lit% vtOwnZ) (B.cur + 6) (H.ownJ fs fp lit% (vtOwnZ + 2))
+      (H.ownJ fs fp lit% (vtOwnZ + 1)) 0 (vtRunAt cert (val% «verify_tables» "nxt[0]@2") fp) fpL) i) :
     RegionL (H.linLAt B S₀) i ∨ RegionL (vtLret cert H.S' fp ++ vtLfr cert H.Sz fp) i ∨
       RegionL (bufL (fp + fs fn_idx% «verify_tables») H.sizes (H.ownF B cert fs fp fps)) i := by
   obtain ⟨q, hq, h1, h2⟩ := hi
   simp only [l10Lin, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl <;> dsimp only at h1 h2
-  · refine Or.inr (Or.inr (regionL_of_sub (H.ownF_mem B (j := 127) (by norm_num)) le_rfl ?_ h1 h2))
+  · refine Or.inr (Or.inr (regionL_of_sub (H.ownF_mem B (j := lit% vtOwnZ) (by norm_num)) le_rfl ?_ h1 h2))
     dsimp only
-    rw [H.ownF_len127 B hn, recsW_zero, zcRoundsW_len]; omega
+    rw [H.ownF_len_rounds B hn, recsW_zero, zcRoundsW_len]; omega
   · exact Or.inr (Or.inl (regionL_of_mem (List.mem_append_right _ (List.mem_singleton_self _)) h1 h2))
   · exact Or.inl (H.cur_region B h (j := 6) (m := H.xsR.length) (le_of_eq (by rw [h.hxR])) (by omega) (by omega))
-  · refine Or.inr (Or.inr (regionL_of_sub (H.ownF_mem B (j := 129) (by norm_num)) le_rfl ?_ h1 h2))
+  · refine Or.inr (Or.inr (regionL_of_sub (H.ownF_mem B (j := lit% (vtOwnZ + 2)) (by norm_num)) le_rfl ?_ h1 h2))
     dsimp only
-    rw [H.ownF_len129 B hn, zcRkW_len]; omega
-  · refine Or.inr (Or.inr (regionL_of_sub (H.ownF_mem B (j := 128) (by norm_num)) le_rfl ?_ h1 h2))
+    rw [H.ownF_len_rk B hn, zcRkW_len]; omega
+  · refine Or.inr (Or.inr (regionL_of_sub (H.ownF_mem B (j := lit% (vtOwnZ + 1)) (by norm_num)) le_rfl ?_ h1 h2))
     dsimp only
-    rw [H.ownF_len128 B hn, zcCprodW_len]; omega
+    rw [H.ownF_len_cprod B hn, zcCprodW_len]; omega
 
 end VtHonest
 
