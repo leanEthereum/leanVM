@@ -215,16 +215,16 @@ end
 theorem length_slot : (NativeRustcVm.Data.Item.bytes .keccakSlot).length = 208 := by
   simp [NativeRustcVm.Data.Item.bytes, NativeRustcVm.Data.keccakSlot, NativeVm.Math.Layout.columnCount_eq]
 
-theorem length_out : (NativeRustcVm.Data.Item.bytes .keccakVirtual).length = 208 := by
+theorem length_virtual : (NativeRustcVm.Data.Item.bytes .keccakVirtual).length = 208 := by
   simp [NativeRustcVm.Data.Item.bytes, NativeRustcVm.Data.keccakVirtual, NativeVm.Math.Layout.columnCount_eq]
 
 theorem slot_get {c : Nat} (hc : c < 208) :
     (NativeRustcVm.Data.Item.bytes .keccakSlot)[c]'(by rw [length_slot]; exact hc) =
       NativeRustcVm.Data.slotByte (slotF c) := slot_byte hc
 
-theorem out_get {c : Nat} (hc : c < 208) :
-    (NativeRustcVm.Data.Item.bytes .keccakVirtual)[c]'(by rw [length_out]; exact hc) =
-      if virtualF c then 1 else 0 := out_byte hc
+theorem virtual_get {c : Nat} (hc : c < 208) :
+    (NativeRustcVm.Data.Item.bytes .keccakVirtual)[c]'(by rw [length_virtual]; exact hc) =
+      if virtualF c then 1 else 0 := virtual_byte hc
 
 theorem slotByte_255 {c : Nat} :
     (NativeRustcVm.Data.slotByte (slotF c)).toNat = 255 ↔ slotF c = none := by

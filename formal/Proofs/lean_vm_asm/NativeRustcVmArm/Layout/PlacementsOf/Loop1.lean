@@ -110,7 +110,7 @@ theorem length_slot : (NativeRustcVm.Data.Item.bytes .keccakSlot).length = 208 :
   simp [NativeRustcVm.Data.Item.bytes, NativeRustcVm.Data.keccakSlot, NativeVm.Math.Layout.columnCount_eq]
 
 omit [Labels] in
-theorem length_out : (NativeRustcVm.Data.Item.bytes .keccakVirtual).length = 208 := by
+theorem length_virtual : (NativeRustcVm.Data.Item.bytes .keccakVirtual).length = 208 := by
   simp [NativeRustcVm.Data.Item.bytes, NativeRustcVm.Data.keccakVirtual, NativeVm.Math.Layout.columnCount_eq]
 
 omit [Labels] in
@@ -119,9 +119,9 @@ theorem slot_get {c : Nat} (hc : c < 208) :
       NativeRustcVm.Data.slotByte (slotF c) := slot_byte hc
 
 omit [Labels] in
-theorem out_get {c : Nat} (hc : c < 208) :
-    (NativeRustcVm.Data.Item.bytes .keccakVirtual)[c]'(by rw [length_out]; exact hc) =
-      if virtualF c then 1 else 0 := out_byte hc
+theorem virtual_get {c : Nat} (hc : c < 208) :
+    (NativeRustcVm.Data.Item.bytes .keccakVirtual)[c]'(by rw [length_virtual]; exact hc) =
+      if virtualF c then 1 else 0 := virtual_byte hc
 
 omit [Labels] in
 theorem slotByte_lt {c : Nat} : (NativeRustcVm.Data.slotByte (slotF c)).toNat < 256 :=
@@ -342,14 +342,14 @@ theorem turn1 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} 
   have hpc2 := pc_of (t1 (by rw [hs]; decide)) (show k + NativeRustcVmArm.Vm.PlacementsOf.b4Offset + b4.length = k + NativeRustcVmArm.Vm.PlacementsOf.b5Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b4_next])
   -- `b5`: the virtual byte
   refine byte_step (infix_of b5_in_code (by simp [b5]) hp) run_b5 b5_keep hF hb1 hpc2 .keccakVirtual
-    (by rw [length_out]; exact hc) hI1.x25 hI1.x8 (idxB_eval · .X25 .X8)
+    (by rw [length_virtual]; exact hc) hI1.x25 hI1.x8 (idxB_eval · .X25 .X8)
     fun st2 hpc3 hb2 hd2 hr2 hl2 _ ↦ ?_
   have hI2 : I1 m0 c c st2.data := hI1.mono hb2 hd2 (hr2 .X8 rfl) (hr2 .X9 rfl) (hr2 .X21 rfl)
     (hr2 .X20 rfl) (hr2 .X22 rfl) (hr2 .X24 rfl) (hr2 .X25 rfl) (hr2 .X23 rfl) (hr2 .X26 rfl)
     (hr2 .X19 rfl)
   simp only [PcOk] at hpc3
   sym_simp at hpc3
-  rw [hl2, sw32_beq _ (by decide), out_get hc] at hpc3
+  rw [hl2, sw32_beq _ (by decide), virtual_get hc] at hpc3
   obtain ⟨f2, t2⟩ := Arrays.pc_cond hpc3
   by_cases ho : virtualF c = false
   swap

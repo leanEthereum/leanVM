@@ -203,13 +203,13 @@ theorem turn1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 208) {st 
       hI1.skip hc ?_⟩
     rw [isBlockF_eq c hc]; simp [hs]
   -- `b6`: the virtual-column byte
-  obtain ⟨hwf6, hm6, hv6⟩ := tab_run hF hb1 .keccakVirtual length_out hI1.r13 hc hI1.rcx
+  obtain ⟨hwf6, hm6, hv6⟩ := tab_run hF hb1 .keccakVirtual length_virtual hI1.r13 hc hI1.rcx
   obtain ⟨hok6, hmem6, hK6⟩ := ok_b6
   refine stepR (b6_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b6 nofun
     (hno (by rw [slotByte_255]; exact not_not.mpr hs)) hb1 hwf6 hm6 hok6 hmem6
     fun st2 hm2 hpc2 hb2 hd2 ↦ ?_
   have hI2 : I1 m0 c c st2.data := hI1.of hb2 hd2 fun r hr ↦ kreg hm2 hK6 hr
-  rw [out_get hc] at hv6
+  rw [virtual_get hc] at hv6
   have hvo : ((if virtualF c then (1 : UInt8) else 0)).toNat < 256 := UInt8.toNat_lt _
   simp only [PcOk] at hpc2
   obtain ⟨hy2, hno2⟩ := pc_of (P := (if virtualF c then (1 : UInt8) else 0).toNat = 1) hpc2

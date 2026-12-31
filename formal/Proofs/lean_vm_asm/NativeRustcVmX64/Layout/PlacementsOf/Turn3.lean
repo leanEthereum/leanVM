@@ -176,8 +176,8 @@ theorem turn3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 208) {st 
       omega
   | none =>
     -- `b27`: the virtual byte
-    obtain ⟨hwfo, hmo, hvo⟩ := tab_run hF hb2 .keccakVirtual length_out hI2.r13 hc hI2.rax
-    rw [out_get hc] at hvo
+    obtain ⟨hwfo, hmo, hvo⟩ := tab_run hF hb2 .keccakVirtual length_virtual hI2.r13 hc hI2.rax
+    rw [virtual_get hc] at hvo
     obtain ⟨hok5, hmem5, hK5⟩ := ok_b27
     refine stepR (b27_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b27 nofun
       ((hy2 (by rw [hs]; rfl)).trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_13_at)) hb2 hwfo hmo hok5 hmem5
@@ -194,11 +194,11 @@ theorem turn3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 208) {st 
         (hno3 (by simp [ho])) hb3 hok6 hmem6 fun st4 hm4 hpc4 hb4 hd4 ↦
           store hp hF (hpc4.trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_27_at))
             ⟨hI3.of hb4 hd4 fun r hr ↦ kreg hm4 hK6 hr, hc, ?_, ?_, ?_⟩
-      · rw [plF_out hs ho]
+      · rw [plF_virtual hs ho]
         show (st4.data.regs.get64 .rsi).toNat = _
         rw [hm4.regs .rsi _ hsx6]; rfl
-      · intro p hp'; rw [plF_out hs ho] at hp'; cases hp'
-      · intro p hp'; rw [plF_out hs ho] at hp'; cases hp'
+      · intro p hp'; rw [plF_virtual hs ho] at hp'; cases hp'
+      · intro p hp'; rw [plF_virtual hs ho] at hp'; cases hp'
     · -- `b20`: a stacked column, its offset
       have ho' : virtualF c = false := by simpa using ho
       have hblk : c ∈ blockList := mem_blockList hc (by rw [hs]; rfl) ho'

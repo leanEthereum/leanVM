@@ -278,7 +278,7 @@ theorem plF_block {κ : Nat → Nat} {c : Nat} (h : slotF c = none) (ho : virtua
     plF κ c = some ⟨κ c, sumF κ (keyF κ c)⟩ := by
   unfold plF; rw [h]; simp [ho]
 
-theorem plF_out {κ : Nat → Nat} {c : Nat} (h : slotF c = none) (ho : virtualF c = true) :
+theorem plF_virtual {κ : Nat → Nat} {c : Nat} (h : slotF c = none) (ho : virtualF c = true) :
     plF κ c = none := by
   unfold plF; rw [h]; simp [ho]
 
