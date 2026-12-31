@@ -14,12 +14,13 @@ import LeanVM.Protocol.EndToEnd.Complete.BusLayout
 public import LeanVM.Protocol.EndToEnd.Front.KeccakVirtual
 public import LeanVM.Protocol.EndToEnd.Sound.Returns
 public import LeanVM.Protocol.EndToEnd.Front.RingFidelity
+import LeanVM.Facts.LayoutNumbers
 
 /-!
 # The virtual claims of the honest run
 
 Step 6 of `verify_execution` (`keccakPhaseClaims`, `crates/verifier/src/lib.rs`) takes the claims
-on the `63` virtual columns of `KECCAK` (the output words, the input words) out of the batch and
+on the virtual columns of `KECCAK` (the output words, the input words) out of the batch and
 checks that they are the virtual columns in order at one point.
 
 Against the honest prover the virtual claims are the table phase's honest claims (`honestVirt`,
@@ -154,13 +155,14 @@ def virtOf (claims : List Verifier.ColumnClaim) : List Verifier.ColumnClaim :=
 theorem honestVirt_columns (z : Vector E (s.τ 5)) :
     (honestVirt prog s q z).map (·.column) = keccakVirtualColumns := by
   rw [honestVirt, List.map_map]
-  show (List.finRange 63).map (fun j : Fin 63 ↦ globalColumnBases.getD 5 0 + 43 + j.val) = _
+  show (List.finRange lit% nVirtualCols).map
+    (fun j : Fin lit% nVirtualCols ↦ globalColumnBases.getD 5 0 + lit% keccakOut + j.val) = _
   decide +kernel
 
 /-- The honest virtual claims' point. -/
 theorem honestVirt_point (z : Vector E (s.τ 5)) :
     ((honestVirt prog s q z).headD default).point = z.toList := by
-  have h0 : (List.finRange 63).head? = some 0 := rfl
+  have h0 : (List.finRange lit% nVirtualCols).head? = some 0 := rfl
   simp [honestVirt, h0]
 
 /-- **The check on the honest virtual claims passes.** -/
@@ -172,19 +174,20 @@ theorem virtOk_honest (z : Vector E (s.τ 5)) :
   obtain ⟨l, -, rfl⟩ := List.mem_map.mp hc
   rfl
 
-/-- Claims on columns below `107` hold no virtual column. -/
-theorem filter_virt_of_lt {l : List Verifier.ColumnClaim} (h : ∀ c ∈ l, c.column < 107) :
-    virtOf l = [] := by
+/-- Claims on columns below `keccakOutAt` hold no virtual column. -/
+theorem filter_virt_of_lt {l : List Verifier.ColumnClaim}
+    (h : ∀ c ∈ l, c.column < lit% keccakOutAt) : virtOf l = [] := by
   refine List.filter_eq_nil_iff.mpr fun c hc ↦ ?_
   have := h c hc
-  have hv : ∀ v ∈ keccakVirtualColumns, 107 ≤ v := by decide +kernel
+  have hv : ∀ v ∈ keccakVirtualColumns, lit% keccakOutAt ≤ v := by decide +kernel
   simp only [decide_eq_true_eq]
   exact fun hm ↦ absurd (hv _ hm) (by omega)
 
 /-- **The honest run's virtual claims**: the bus's and the public input's claims, on the
 framework's columns, hold no virtual column, so they are the table's. -/
-theorem virtOf_honest {bc tc pc : List Verifier.ColumnClaim} (hb : ∀ c ∈ bc, c.column < 107)
-    (hp : ∀ c ∈ pc, c.column < 107) (z : Vector E (s.τ 5))
+theorem virtOf_honest {bc tc pc : List Verifier.ColumnClaim}
+    (hb : ∀ c ∈ bc, c.column < lit% keccakOutAt) (hp : ∀ c ∈ pc, c.column < lit% keccakOutAt)
+    (z : Vector E (s.τ 5))
     (ht : tc.filter (fun c ↦ c.column ∈ keccakVirtualColumns) = honestVirt prog s q z) :
     virtOf (bc ++ tc ++ pc) = honestVirt prog s q z := by
   have h1 := filter_virt_of_lt hb

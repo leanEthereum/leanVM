@@ -449,7 +449,7 @@ theorem zipIdx_map_eq {β : Type} (base : ℕ) (pt : List E) (vals : List E)
 theorem lanes_filter : ∀ i < tables.length,
     (List.range (tables.getD i default).width).filter
         (fun j ↦ decide (globalColumnBases.getD i 0 + j ∈ keccakVirtualColumns)) =
-      if i = opKeccak then (List.range 63).map (keccakOut + ·) else [] := by
+      if i = opKeccak then (List.range lit% nVirtualCols).map (keccakOut + ·) else [] := by
   decide +kernel
 
 theorem columns_lt : ∀ i < tables.length,
@@ -472,7 +472,7 @@ theorem tableClaims_range {rows : List (List E × List E)} (hlen : rows.length =
 
 /-- The virtual columns' claims of the `KECCAK` row, by column. -/
 abbrev laneClaims (row : List E × List E) : List ColumnClaim :=
-  (List.range 63).map fun lane ↦
+  (List.range lit% nVirtualCols).map fun lane ↦
     ⟨globalColumnBases.getD opKeccak 0 + (keccakOut + lane), row.1, row.2.getD (keccakOut + lane) 0⟩
 
 theorem rowClaims_filter {i : ℕ} (hi : i < tables.length) {row : List E × List E}
@@ -525,11 +525,16 @@ theorem lanes_eq {busClaims publicClaims : List ColumnClaim} {rows : List (List 
   rfl
 
 /-- The `KECCAK` columns the Keccak phase reads: the output words, then the input words. -/
-theorem keccakVirtual_cols : keccakOut = 43 ∧ keccakInw = 79 := by
+theorem keccakVirtual_cols : keccakOut = lit% keccakOut ∧ keccakInw = lit% keccakInw := by
+  decide +kernel
+
+/-- The words the Keccak phase reads. -/
+theorem keccakWord_counts : keccakOutputWords = lit% keccakOutputWords ∧
+    keccakInputWords = lit% keccakInputWords := by
   decide +kernel
 
 /-- The virtual columns' values, read off the claims, are the `KECCAK` row's. -/
-theorem laneClaims_values (row : List E × List E) {j : ℕ} (hj : j < 63) :
+theorem laneClaims_values (row : List E × List E) {j : ℕ} (hj : j < lit% nVirtualCols) :
     ((laneClaims row).map (·.value)).getD j 0 = row.2.getD (keccakOut + j) 0 := by
   rw [List.getD_eq_getElem _ _ (by simpa using hj)]
   simp
@@ -563,9 +568,9 @@ theorem keccakPhaseClaims_eq {layout : Layout} {busClaims publicClaims : List Co
       ((laneClaims (rows.getD opKeccak ([], []))).map (·.value)).getD (keccakInw - keccakOut + v) 0) =
       (List.range keccakInputWords).map fun v ↦ (rows.getD opKeccak ([], [])).2.getD (keccakInw + v) 0 :=
     List.map_congr_left fun v hv ↦ by
-      have hv' : v < 27 := List.mem_range.mp hv
+      have hv' : v < lit% keccakInputWords := List.mem_range.mp hv
       rw [laneClaims_values _ (by rw [h1, h3]; omega), h1, h3,
-        show 43 + (79 - 43 + v) = 79 + v by omega]
+        show lit% keccakOut + (lit% keccakInw - lit% keccakOut + v) = lit% keccakInw + v by omega]
   unfold VerifierProgram.require
   split
   · rw [VerifierProgram.ret_bind, hpt, hout, hinw]

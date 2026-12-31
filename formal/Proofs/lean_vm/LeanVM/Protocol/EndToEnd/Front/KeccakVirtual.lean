@@ -25,12 +25,12 @@ its `q_keccak` words by `qkOf` (`qkOf_eq`). Word `x` of slot `slot` of the Kecca
 `q_keccak`'s word `x + 2^τ · slot` (`word_eq_qkOf`), so the region's states are the reduction's
 `inState` (`state_eq_inState`).
 
-The `63` virtual columns of `KECCAK` (`derivedCol k`, global column `keccakOutAt + k`) hold, at step `x`
-(`virtCell`): output word `k` of twelve rounds from the committed middle state (`k < 36`), and
-input word `k - 36`, over the input lanes, `F`, `part_b` and `part_a` (`derived_getD`). So a virtual claim
-holds of a candidate exactly when the extension of `virtCell k` over the steps is its value
-(`virtHolds_iff`), and a claim on `QKECCAK` exactly when it is the extension of `q_keccak`. The instance's
-Keccak predicate is `RegionValid`, every step's committed middle state twelve rounds of its input
+The virtual columns of `KECCAK` (`derivedCol k`, global column `keccakOutAt + k`) hold, at step `x`
+(`virtCell`): output word `k` of twelve rounds from the committed middle state
+(`k < keccakOutputWords`), and input word `k - keccakOutputWords`, over the input lanes, `F`,
+`part_b` and `part_a` (`derived_getD`). So a virtual claim holds of a candidate exactly when the
+extension of `virtCell k` over the steps is its value (`virtHolds_iff`), and a claim on `QKECCAK`
+exactly when it is the extension of `q_keccak`. The instance's Keccak predicate is `RegionValid`, every step's committed middle state twelve rounds of its input
 (`aux_iff_regionValid`); along a point it is `midAgree` at the point's low `τ_KECCAK` coordinates
 (`auxAt_iff_midAgree`).
 -/
@@ -84,7 +84,7 @@ theorem wordOf_congr {f g : ℕ → UInt64} :
     exact ih (fun w' hw ↦ h w' (List.mem_cons_of_mem _ hw)) _
 
 /-- Output word `w` of the instance's words is the reduction's `outWord`. -/
-theorem outWordsOf_getElem (S : KeccakState) (w : Fin 36) :
+theorem outWordsOf_getElem (S : KeccakState) (w : Fin lit% keccakOutputWords) :
     (outWordsOf S)[w] = KeccakGkr.outWord S w.val := by
   rw [outWordsOf, Fin.getElem_fin, Vector.getElem_ofFn, KeccakGkr.outWord_eq S w.isLt, K.ofBits,
     UInt64.ofNat_toNat]
@@ -154,21 +154,22 @@ def outQ (q : Column (verifierLayout prog s).stackLog) (x w : ℕ) : K :=
     (KeccakGkr.inState (s.τ 5) (qkOf (verifierLayout prog s) q) 1 x)) w
 
 /-- What virtual column `k` holds at step `x` of a candidate: output word `k`, then input word
-`k - 36`. -/
+`k - keccakOutputWords`. -/
 def virtCell (q : Column (verifierLayout prog s).stackLog) (k x : ℕ) : K :=
-  if k < 36 then outQ prog s q x k
-  else KeccakGkr.inWord (s.τ 5) (qkOf (verifierLayout prog s) q) x (k - 36)
+  if k < lit% keccakOutputWords then outQ prog s q x k
+  else KeccakGkr.inWord (s.τ 5) (qkOf (verifierLayout prog s) q) x (k - lit% keccakOutputWords)
 
 /-- The global column of virtual column `k` is `keccakOutAt + k`. -/
-theorem refCol_derivedCol (k : Fin 63) : refCol (derivedCol k) = lit% keccakOutAt + k.val := by
+theorem refCol_derivedCol (k : Fin lit% nVirtualCols) :
+    refCol (derivedCol k) = lit% keccakOutAt + k.val := by
   rw [derivedCol, refCol_opIdx 5,
     show globalColumnBases.getD ((5 : Fin 6) : ℕ) 0 = lit% keccakBase from keccakBase_eq]
   dsimp only
   omega
 
 /-- The input words of a candidate's reading at step `x` are the reduction's `inWord`. -/
-theorem inWordsOf_getElem (q : Column (verifierLayout prog s).stackLog) (v : Fin 27)
-    (x : Fin (2 ^ s.τ 5)) :
+theorem inWordsOf_getElem (q : Column (verifierLayout prog s).stackLog)
+    (v : Fin lit% keccakInputWords) (x : Fin (2 ^ s.τ 5)) :
     (inWordsOf ((keccakRegion prog s).state
           ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) (toI prog s q)) 0 x)
         ((keccakRegion prog s).word
@@ -203,33 +204,34 @@ theorem inWordsOf_getElem (q : Column (verifierLayout prog s).stackLog) (v : Fin
       ↓reduceIte]
 
 /-- **The virtual columns of a candidate's reading** are its `virtCell`s. -/
-theorem derived_getD (q : Column (verifierLayout prog s).stackLog) (k : Fin 63) {x : ℕ}
-    (hx : x < 2 ^ s.τ 5) :
+theorem derived_getD (q : Column (verifierLayout prog s).stackLog) (k : Fin lit% nVirtualCols)
+    {x : ℕ} (hx : x < 2 ^ s.τ 5) :
     ((leanIsaInstance prog s).column (toI prog s q) (derivedCol k)).values.getD x 0 =
       virtCell prog s q k.val x := by
   unfold virtCell
-  by_cases h36 : k.val < 36
-  · simp only [h36, ↓reduceIte]
-    have hd : derivedCol k = outCol ⟨k.val, h36⟩ := rfl
+  by_cases hko : k.val < lit% keccakOutputWords
+  · simp only [hko, ↓reduceIte]
+    have hd : derivedCol k = outCol ⟨k.val, hko⟩ := rfl
     rw [hd, Vector.getD, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem
       (by rw [Vector.size_toArray]; exact hx), Option.getD_some]
-    refine (column_outCol prog s (toI prog s q) ⟨k.val, h36⟩ ⟨x, hx⟩).trans ?_
+    refine (column_outCol prog s (toI prog s q) ⟨k.val, hko⟩ ⟨x, hx⟩).trans ?_
     rw [segment_state, outWordsOf_getElem]
     rfl
-  simp only [h36, ↓reduceIte]
-  have hd : derivedCol k = inwCol ⟨k.val - 36, by omega⟩ := by
+  simp only [hko, ↓reduceIte]
+  have hd : derivedCol k = inwCol ⟨k.val - lit% keccakOutputWords, by omega⟩ := by
     simp only [derivedCol, inwCol, Sigma.mk.injEq, heq_eq_eq, true_and]
     ext; simp only; omega
   rw [hd, Vector.getD, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem
       (by rw [Vector.size_toArray]; exact hx), Option.getD_some]
-  exact (column_inwCol prog s (toI prog s q) ⟨k.val - 36, by omega⟩ ⟨x, hx⟩).trans
-    (inWordsOf_getElem prog s q ⟨k.val - 36, by omega⟩ ⟨x, hx⟩)
+  exact (column_inwCol prog s (toI prog s q) ⟨k.val - lit% keccakOutputWords, by omega⟩
+      ⟨x, hx⟩).trans
+    (inWordsOf_getElem prog s q ⟨k.val - lit% keccakOutputWords, by omega⟩ ⟨x, hx⟩)
 
 /-- **A virtual claim is the extension of the candidate's cells**: the program's claim on virtual
 column `k` at `pt` (`τ_KECCAK` coordinates) holds of a candidate exactly when the extension over
 the steps of `virtCell k` is the claimed value. -/
-theorem virtHolds_iff (q : Column (verifierLayout prog s).stackLog) (k : Fin 63) (pt : List E)
-    (hl : pt.length = s.τ 5) (v : E) :
+theorem virtHolds_iff (q : Column (verifierLayout prog s).stackLog) (k : Fin lit% nVirtualCols)
+    (pt : List E) (hl : pt.length = s.τ 5) (v : E) :
     WireHolds prog s ⟨lit% keccakOutAt + k.val, pt, v⟩ q ↔
       KeccakGkr.stepMle (s.τ 5) pt (virtCell prog s q k.val) = v := by
   let z : Vector E (s.τ 5) := ⟨pt.toArray, by simpa using hl⟩

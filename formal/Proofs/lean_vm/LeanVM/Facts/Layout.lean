@@ -105,7 +105,7 @@ theorem stackedColumns_eq :
 /-- `KECCAK`'s virtual columns (the output words, then the input words) are the global columns from
 `keccakOutAt` up to `keccakCntAt`. -/
 theorem keccakVirtualColumns_eq :
-    keccakVirtualColumns = (List.range lit% (keccakCnt - keccakOut)).map (lit% keccakOutAt + ·) := by
+    keccakVirtualColumns = (List.range lit% nVirtualCols).map (lit% keccakOutAt + ·) := by
   decide +kernel
 
 /-- A global column's `q_keccak` slot (`keccakSlot`) in closed form: lane `l`'s for input lane `l`

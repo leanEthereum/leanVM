@@ -17,6 +17,7 @@ import LeanVM.Guest.B1.VerifySub.H.Claims
 import LeanVM.Guest.B1.VerifySub.Lanes
 import LeanVM.Protocol.Verifier.EqKernel
 import LeanVM.Guest.LitRef
+import LeanVM.Facts.LayoutNumbers
 
 /-!
 # The callees' words
@@ -113,8 +114,8 @@ theorem claims_columns (hbl : bytecode.length = 2 ^ 23) : S.claims.map (·.colum
 theorem claims_length (hbl : bytecode.length = 2 ^ 23) : S.claims.length = lit% Tables.nClaims := by
   rw [← List.length_map (f := (·.column)), S.claims_columns hbl, claimColumns_length]
 
-/-- **The `KECCAK` virtual claims** are the `Tables.virtN` claims from `Tables.virtAt`. -/
-theorem virt_eq (hbl : bytecode.length = 2 ^ 23) : keccakVirt S.claims = (S.claims.drop lit% Tables.virtAt).take lit% Tables.virtN :=
+/-- **The `KECCAK` virtual claims** are the `nVirtualCols` claims from `Tables.virtAt`. -/
+theorem virt_eq (hbl : bytecode.length = 2 ^ 23) : keccakVirt S.claims = (S.claims.drop lit% Tables.virtAt).take lit% nVirtualCols :=
   filter_lanes_eq (S.claims_columns hbl)
 
 /-- The `KECCAK` table's height. -/
@@ -154,20 +155,21 @@ theorem kWords_in (hbl : bytecode.length = 2 ^ 23) : ∃ P R, S.xsT = P ++ (S.kO
   have hv : S.claims.map (·.value) = S.H.xs5 ++ S.H.sentW ++ S.H.pcW := by
     rw [show S.H.sentW = S.H.evsT.flatten from Tables.flatMap_snd_zip _ _ h.hevl.symm]
     exact Tables.VtHonest.vtH_values h
-  have hkv : S.kVals = (S.H.sentW.drop lit% Tables.virtEval).take lit% Tables.virtN := by
+  have hkv : S.kVals = (S.H.sentW.drop lit% Tables.virtEval).take lit% nVirtualCols := by
     have e : S.H.xs5 ++ S.H.sentW ++ S.H.pcW = S.H.xs5 ++ S.H.sentW.take lit% Tables.virtEval ++
-        ((S.H.sentW.drop lit% Tables.virtEval).take lit% Tables.virtN ++ (S.H.sentW.drop lit% (Tables.virtEval + Tables.virtN) ++ S.H.pcW)) := by
-      conv_lhs => rw [← List.take_append_drop lit% Tables.virtEval S.H.sentW, ← List.take_append_drop lit% Tables.virtN (S.H.sentW.drop lit% Tables.virtEval)]
+        ((S.H.sentW.drop lit% Tables.virtEval).take lit% nVirtualCols ++ (S.H.sentW.drop lit% (Tables.virtEval + nVirtualCols) ++ S.H.pcW)) := by
+      conv_lhs => rw [← List.take_append_drop lit% Tables.virtEval S.H.sentW, ← List.take_append_drop lit% nVirtualCols (S.H.sentW.drop lit% Tables.virtEval)]
       simp [List.drop_drop]
     show (keccakVirt S.claims).map (·.value) = _
     rw [S.virt_eq hbl, List.map_take, List.map_drop, hv, e,
       List.drop_left' (by simp [h.hx5]; omega), List.take_left' (by simp; omega)]
   have hk : S.kOuts ++ S.kIns = S.kVals := by
-    obtain ⟨c1, c3⟩ := keccakWord_counts
-    obtain ⟨k1, k3⟩ := LeanVM.Protocol.Verifier.Claims.keccakVirtual_cols
-    have hkl : S.kVals.length = lit% Tables.virtN := by rw [hkv]; simp; omega
-    have e : S.kOuts ++ S.kIns = (List.range lit% Tables.virtN).map (S.kVals.getD · 0) := by
-      rw [show (lit% Tables.virtN : ℕ) = 36 + 27 from rfl, List.range_add, List.map_append, List.map_map]
+    obtain ⟨c1, c3⟩ := Claims.keccakWord_counts
+    obtain ⟨k1, k3⟩ := Claims.keccakVirtual_cols
+    have hkl : S.kVals.length = lit% nVirtualCols := by rw [hkv]; simp; omega
+    have e : S.kOuts ++ S.kIns = (List.range lit% nVirtualCols).map (S.kVals.getD · 0) := by
+      rw [show (lit% nVirtualCols : ℕ) = lit% keccakOutputWords + lit% keccakInputWords from rfl,
+        List.range_add, List.map_append, List.map_map]
       unfold ChildSegs.kOuts ChildSegs.kIns
       rw [c1, c3, k1, k3]
       rfl
@@ -175,10 +177,10 @@ theorem kWords_in (hbl : bytecode.length = 2 ^ 23) : ∃ P R, S.xsT = P ++ (S.kO
     apply List.ext_getElem (by simp [hkl])
     intro i h1 h2
     rw [List.getElem_map, List.getElem_range, List.getD_eq_getElem _ _ h2]
-  refine ⟨S.H.xs5 ++ [S.H.bv] ++ S.H.xsR ++ S.H.sentW.take lit% Tables.virtEval, S.H.sentW.drop lit% (Tables.virtEval + Tables.virtN), ?_, ?_⟩
+  refine ⟨S.H.xs5 ++ [S.H.bv] ++ S.H.xsR ++ S.H.sentW.take lit% Tables.virtEval, S.H.sentW.drop lit% (Tables.virtEval + nVirtualCols), ?_, ?_⟩
   · rw [hk, hkv, hw]
     show S.H.xs5 ++ [S.H.bv] ++ S.H.xsR ++ S.H.sentW = _
-    conv_lhs => rw [← List.take_append_drop lit% Tables.virtEval S.H.sentW, ← List.take_append_drop lit% Tables.virtN (S.H.sentW.drop lit% Tables.virtEval)]
+    conv_lhs => rw [← List.take_append_drop lit% Tables.virtEval S.H.sentW, ← List.take_append_drop lit% nVirtualCols (S.H.sentW.drop lit% Tables.virtEval)]
     simp [List.drop_drop]
   · rw [show Tables.nColEvals = lit% Tables.nColEvals by decide +kernel,
       show (guest_const% KECCAK_OUT_POOL : ℕ) - Tables.nBusClaims = lit% Tables.virtEval by decide +kernel]
