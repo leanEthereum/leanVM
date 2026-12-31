@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Tables.Vt.Base
+public import LeanVM.Guest.B1.Tables.InterfaceP
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.LitRef
 import LeanVM.Guest.ValRef
@@ -17,7 +18,7 @@ import LeanVM.Guest.Data.ValNames.«verify_tables»
 
 `vtCallKindB`: a call is neither loop, the shared tables' calls are of six arguments and no
 return, a dispatch's arms are neither, and the one conditional call is the rounds loop's
-(`vt_callKinds`); there are `127` calls (`vt_ncalls`). `vtBs`: each call's
+(`vt_callKinds`); there are `vtNPre + 2` calls (`vt_ncalls`). `vtBs`: each call's
 bound, by its kind (`vtCallBnd`), what `vtWB` sums. Kept apart from the completeness proofs so
 that the budget reads them alone.
 -/
@@ -64,8 +65,8 @@ def vtCallKindB : Stmt → Bool
 theorem vt_callKinds : vtPre.all vtCallKindB = true := by decide +kernel
 
 /-- The calls before the rounds' loop: the padding weights' and the shared tables' twelve, `plus_one_run`, the
-three `index_mle`s, the four framework blocks' selectors, then a selector a table block. Two follow: the rounds'
-loop and `eq_prefix_chain_rev`. -/
+three `index_mle`s, the four framework blocks' selectors, then a selector per table and count
+block. Two follow: the rounds' loop and `eq_prefix_chain_rev`. -/
 abbrev vtNPre : ℕ := 20 + nTableBlocks + nCountBlocks
 
 theorem vt_ncalls : (vtPre.filter callB).length = lit% (vtNPre + 2) := by decide +kernel

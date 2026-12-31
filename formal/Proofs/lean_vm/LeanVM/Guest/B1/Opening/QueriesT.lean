@@ -98,11 +98,11 @@ def oqK1 (s : Oq) (b : ℕ) : ℕ := b + s.ncells
 /-- `Y⁻¹ = y² + 1`, by which `split_limbs` divides. -/
 def yInvW : E := word 1 0 1
 
-/-- The halves, from `t`, of the cell at `v` that an even block shares with the odd one after it: its low limb hinted at
-`t`, its high limb `(v + lo)·Y⁻¹` at `t + 3`. -/
+/-- The halves of the cell at `v` that an even block shares with the odd one after it, from `t`: its limbs hinted at `t`
+and `t + 1`, and the cell checked to be `lo + Y·hi`. -/
 def halfT (v t : ℕ) : List Stmt :=
-  [.atom (.hint (.limbs (.n v) [.n t])), .atom (.add (.n (t + 1)) (.n v) (.n t)),
-    .atom (.const (.n (t + 2)) yInvW), .atom (.mul (.n (t + 3)) (.n (t + 1)) (.n (t + 2)))]
+  [.atom (.hint (.limbs (.n v) [.n t, .n (t + 1)])), .atom (.const (.n (t + 2)) (word 0 1)),
+    .atom (.mul (.n (t + 3)) (.n (t + 2)) (.n (t + 1))), .atom (.add (.n v) (.n t) (.n (t + 3)))]
 
 /-- The halves, from `h`, of the first `n` cells a leaf hash's blocks share, the leaf's cell `m` at `pk m`. -/
 def halvesT (n : ℕ) (pk : ℕ → ℕ) (h : ℕ) : List Stmt :=
@@ -111,7 +111,7 @@ def halvesT (n : ℕ) (pk : ℕ → ℕ) (h : ℕ) : List Stmt :=
 /-- The value of word `c < 9` of block `k` among `B` of a leaf hash, its cell `m` at `pk m` (`chainWord`): the cell, or
 the half of a shared one, from `h`. -/
 def halfWord (B : ℕ) (pk : ℕ → ℕ) (h k c : ℕ) : ℕ :=
-  if k % 2 = 1 ∧ c = 0 then h + 4 * (k / 2) + 3
+  if k % 2 = 1 ∧ c = 0 then h + 4 * (k / 2) + 1
   else if k % 2 = 0 ∧ c = 8 ∧ k + 1 < B then h + 4 * (k / 2)
   else pk (17 * k / 2 + c)
 

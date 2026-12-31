@@ -22,7 +22,7 @@ import Clean.Circuit.Explicit
 
 `vt_sels`: when `kappa_base` (frame variables `18 .. 25`) holds `1`, `g^log_mem` and the tables'
 heights `g^τ`, the point fits the memory and bytecode blocks, the push side's four framework
-selectors and `56` table block selectors are `blockSel (vtSizesP log_mem τ)`, the count side's `49` are
+selectors and the table block selectors are `blockSel (vtSizesP log_mem τ)`, the count side's are
 `blockSel (vtSizesC τ)`, and `selector_sum` is each side's sum.
 -/
 
@@ -100,11 +100,11 @@ theorem vt_countSel_data : ∀ i < lit% nCountBlocks,
         (vtCountSel.getD (i - 1) default).2.2.2.1 (vtCountSel.getD (i - 1) default).2.2.2.2)) := by
   decide +kernel
 
-theorem vt_pushSel_last : vtSelSum (vtPushSel.getD 55 default).2.2.1
-    (vtPushSel.getD 55 default).2.2.2.1 (vtPushSel.getD 55 default).2.2.2.2 = val% «verify_tables» "selector_sum@58" := by decide
+theorem vt_pushSel_last : vtSelSum (vtPushSel.getD (lit% (nTableBlocks - 1)) default).2.2.1
+    (vtPushSel.getD (lit% (nTableBlocks - 1)) default).2.2.2.1 (vtPushSel.getD (lit% (nTableBlocks - 1)) default).2.2.2.2 = val% «verify_tables» "selector_sum@58" := by decide
 
-theorem vt_countSel_last : vtSelSum (vtCountSel.getD 48 default).2.2.1
-    (vtCountSel.getD 48 default).2.2.2.1 (vtCountSel.getD 48 default).2.2.2.2 = val% «verify_tables» "selector_sum@164" := by
+theorem vt_countSel_last : vtSelSum (vtCountSel.getD (lit% (nCountBlocks - 1)) default).2.2.1
+    (vtCountSel.getD (lit% (nCountBlocks - 1)) default).2.2.2.1 (vtCountSel.getD (lit% (nCountBlocks - 1)) default).2.2.2.2 = val% «verify_tables» "selector_sum@164" := by
   decide
 
 /-- A running sum: each step adds its term to the previous step's sum. -/
@@ -260,14 +260,14 @@ theorem vt_sels {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd σ)
       (vtPushSel.getD (i - 1) default).2.2.2.1 (vtPushSel.getD (i - 1) default).2.2.2.2)))
     (fun i ↦ σ (.n (vtPushPadData.getD i default).2.2.1)) (σ (.n (val% «verify_tables» "selector_sum@2"))) lit% nTableBlocks
     (fun i hi ↦ by rw [(hP i hi).2.2, (hP i hi).2.1]) (by simp)
-    (fun i h0 _ ↦ by simp [show i ≠ 0 by omega]) 55 (by norm_num)
+    (fun i h0 _ ↦ by simp [show i ≠ 0 by omega]) lit% (nTableBlocks - 1) (by norm_num)
   have hsumC := vt_running_sum (fun i ↦ σ (.n (vtSelSum (vtCountSel.getD i default).2.2.1
       (vtCountSel.getD i default).2.2.2.1 (vtCountSel.getD i default).2.2.2.2)))
     (fun i ↦ if i = 0 then 0 else σ (.n (vtSelSum (vtCountSel.getD (i - 1) default).2.2.1
       (vtCountSel.getD (i - 1) default).2.2.2.1 (vtCountSel.getD (i - 1) default).2.2.2.2)))
     (fun i ↦ σ (.n (vtCountPadData.getD i default).2.2.1)) 0 lit% nCountBlocks
     (fun i hi ↦ by rw [(hC i hi).2.2, (hC i hi).2.1]) (by simp)
-    (fun i h0 _ ↦ by simp [show i ≠ 0 by omega]) 48 (by norm_num)
+    (fun i h0 _ ↦ by simp [show i ≠ 0 by omega]) lit% (nCountBlocks - 1) (by norm_num)
   simp only [vt_pushSel_last] at hsumP
   simp only [vt_countSel_last] at hsumC
   refine ⟨l1, l2, l3, s0, s1, s2, s3, c0, c1, c2, c3,

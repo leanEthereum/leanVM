@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Eq.EqTree
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Data.Consts
 import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.LitRef
 
 /-!
 # `verify_keccak` as a template
@@ -557,7 +558,8 @@ def iwinT : List ℕ → ℕ → ℕ → List Stmt × ℕ × ℕ
       .atom (.mul (.n m) (.n s.2.2) (.n r)), .atom (.add (.n (m + 1)) (.n acc) (.n m))] ++ rest.1,
       rest.2.1, rest.2.2)
 
-/-- **The input words' sum** from `lit% totalT.2.1`: the flags times the flag slot's weight, then the
+set_option maxRecDepth 100000 in
+/-- **The input words' sum**, from the first value after `totalT`: the flags times the flag slot's weight, then the
 window groups. -/
 def inputsT : List Stmt × ℕ × ℕ :=
   let w := iwinT (List.range iwinFrom.length) (flagsV lit% totalT.2.1 + 2) (flagsV lit% totalT.2.1 + 1)

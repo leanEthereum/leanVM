@@ -158,7 +158,7 @@ def l0Has (z m : ℕ) : Bool :=
 /-- The value block `k` adds for its word `c < 9`, of message cell `17k/2 + c` (`l0Has`): the half of a shared cell, an
 odd count's last cell padded, a hinted cell, or the padding alone, the zero/padding run's first value `pr`. -/
 def l0V (z b pr k c : ℕ) : ℕ :=
-  if k % 2 = 1 ∧ c = 0 then (if k / 2 < l0Hs z then b + l0N z + 4 * (k / 2) + 3 else pr)
+  if k % 2 = 1 ∧ c = 0 then (if k / 2 < l0Hs z then b + l0N z + 4 * (k / 2) + 1 else pr)
   else if k % 2 = 0 ∧ c = 8 ∧ k / 2 < l0Hs z then b + l0N z + 4 * (k / 2)
   else if 17 * k / 2 + c + 1 = l0N z ∧ l0Lanes z % 2 = 1 ∧ ¬ l0Low z then l0Q z b
   else if 17 * k / 2 + c < l0N z then b + (17 * k / 2 + c) else pr
