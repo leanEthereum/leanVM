@@ -54,7 +54,7 @@ theorem dv_pad_sites : Res.sitesB (fun f args rets ↦ f != fn_idx% «da_pad» |
   decide +kernel
 
 theorem dv_shape : B1.stmtsEqb (fn% «da_verify»).body (B1.Da.dvP ⧺ [.ret [.n (val% «da_verify» "s11#0"),
-      .n (val% «da_verify» "s11#0[1]"), .n (val% «da_verify» "s11#0[2]")]]) = true ∧
+      .n (val% «da_verify» "s11#0[1]"), .n (val% «da_verify» "s11#0[2]"), .n (val% «da_verify» "s11#0[3]")]]) = true ∧
     B1.Da.dvP.all Stmt.flat = true ∧ B1.Main.hasCall B1.Da.dvP fn_idx% «da_padding» [.n (val% «da_verify» "n_blob_g")]
       [.n (val% «da_verify» "gap_g")] = true ∧
     (fn% «da_pad»).loop = false := by

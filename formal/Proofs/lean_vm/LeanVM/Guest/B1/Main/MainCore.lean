@@ -106,14 +106,15 @@ the IV's halves, the window tables and the fresh claims. -/
 def MainIn.kidPfArgs (m : MainIn) (x : E) : List E :=
   [x, gen ^ m.nc, m.a394, (digestHalves m.iv).1, (digestHalves m.iv).2, m.et, m.a400]
 
-/-- The cells the direct DA check hashes, of `da_verify`'s returns `[root_0, root_1, z]`: the root's
-two cells, `z`'s low limbs, its top limb. -/
+/-- The cells the direct DA check reads, of `da_verify`'s returns `[root_0, root_1, root_2, z]`: the root's
+three cells, `z`'s low limbs, its top limb. It hashes their bytes past the first `8`. -/
 def daPre (r : List E) : List E :=
-  [r.getD 0 0, r.getD 1 0, E.ofLimbs ((r.getD 2 0).limb 0) ((r.getD 2 0).limb 1) 0, ofK ((r.getD 2 0).limb 2)]
+  [r.getD 0 0, r.getD 1 0, r.getD 2 0, E.ofLimbs ((r.getD 3 0).limb 0) ((r.getD 3 0).limb 1) 0,
+    ofK ((r.getD 3 0).limb 2)]
 
 /-- The own DA digest's cells: the checked claim's digest, or zeros. -/
 noncomputable def MainIn.ownDa (m : MainIn) : List E :=
-  if m.nd = 1 then digestCells (keccak256 (cellsBytes (daPre m.daR))) else [0, 0]
+  if m.nd = 1 then digestCells (keccak256 ((cellsBytes (daPre m.daR)).drop 8)) else [0, 0]
 
 /-- **`main`'s oracle**: hints, `HeapBuf`s, calls' returns. -/
 noncomputable def mOrc (m : MainIn) (j : ℕ) : E :=
@@ -152,8 +153,8 @@ structure MainBounds (M : ℕ) (m : MainIn) : Prop where
   total : m.total < M
   pick : m.pick ≤ m.nc
   pickD : m.nd = 1 → m.pick = m.nc
-  daR : m.nd = 1 → m.daR.length = 3
-  daTop : (m.daR.getD 0 0).limb 2 = 0 ∧ (m.daR.getD 1 0).limb 2 = 0
+  daR : m.nd = 1 → m.daR.length = 4
+  daTop : (m.daR.getD 0 0).limb 2 = 0 ∧ (m.daR.getD 1 0).limb 2 = 0 ∧ (m.daR.getD 2 0).limb 2 = 0
 
 /-- **The words `main` stores or reads in its buffers and its header**: the first and last running counts, the
 own and the published DA digests, the leaf's deferred claim, the header. -/
@@ -169,7 +170,7 @@ structure MainMem (rd : Reader) (m : MainIn) : Prop where
 /-- The oracle's values, as `MVals.orc` lists them. -/
 def mOrcIdx : List ℕ := (List.range 11).map ((val% «main» "meta[0]") + ·) ++
   [(val% «main» "fiat_shamir_iv[0]"), (val% «main» "fiat_shamir_iv[1]"), (val% «main» "g_squares"), (val% «main» "lx_table"), (val% «main» "lean_sphincs_table"), (val% «main» "pc_table"), (val% «main» "xd_0"), (val% «main» "xd_1"), (val% «main» "sd_0"), (val% «main» "sd_1"), (val% «main» "pd_0"), (val% «main» "pd_1"), (val% «main» "da_digests"),
-  (val% «main» "root_0"), (val% «main» "root_1"), (val% «main» "z"), (val% «main» "child_pi"), (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "written"), (val% «main» "da_pick"), (val% «main» "defer_stmt"), (val% «main» "leaf_value"), (val% «main» "own_0"), (val% «main» "own_1")]
+  (val% «main» "root_0"), (val% «main» "root_1"), (val% «main» "root_2"), (val% «main» "z"), (val% «main» "child_pi"), (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "written"), (val% «main» "da_pick"), (val% «main» "defer_stmt"), (val% «main» "leaf_value"), (val% «main» "own_0"), (val% «main» "own_1")]
 
 /-- **What holds of `main`'s honest valuation**: its blocks' atoms, the oracle's values, and the words the proofs
 read: each region's slots and its table's size, the loops' guards and first counters (`gDupX`, `cDupX` to `gRawP`,

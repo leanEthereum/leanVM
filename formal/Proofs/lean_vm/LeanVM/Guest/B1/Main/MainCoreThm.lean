@@ -36,7 +36,6 @@ namespace LeanVM.Guest.B1.Main
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1.Da (pairHashVOk pairHashV_sound)
 
 @[expose] public section
 
@@ -278,16 +277,17 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
   have inDa : ∀ {a : Atom}, a ∈ atomsIn mDa → a ∈ atomsIn mFlat := fun ha => Digest.mem_atomsIn (by
     have h := Digest.atom_mem_of_atomsIn ha; clear * - h; simp only [mFlat, List.mem_append]; tauto)
   have hDa0 := da_ok
-  simp only [daOk, Bool.and_eq_true, decide_eq_true_eq] at hDa0
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, -⟩, -⟩, hc1⟩, hm1⟩, htl⟩, -⟩, hc2⟩, hm2⟩, ha⟩, -⟩ := hDa0
+  simp only [daOk, Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hDa0
+  obtain ⟨-, -, -, -, hc1, hm1, htl, -, hc2, hm2, ha, hcp, -, -, -, -, -, -, -, -, hkec, -, -⟩ := hDa0
   have v80 : σ (.n (val% «main» "root_0")) = m.daR.getD 0 0 := by rw [hO (by decide)]; simp [mOrc]
   have v81 : σ (.n (val% «main» "root_1")) = m.daR.getD 1 0 := by rw [hO (by decide)]; simp [mOrc]
-  have vz : σ (.n (val% «main» "z")) = m.daR.getD 2 0 := by rw [hO (by decide)]; simp [mOrc]
+  have v82 : σ (.n (val% «main» "root_2")) = m.daR.getD 2 0 := by rw [hO (by decide)]; simp [mOrc]
+  have vz : σ (.n (val% «main» "z")) = m.daR.getD 3 0 := by rw [hO (by decide)]; simp [mOrc]
   have c83 : σ (.n (val% «main» "s63.t.s1.i0:top_limb.s1#0")) = word 0 1 := hgA _ (inDa hc1)
   have m84 : σ (.n (val% «main» "s63.t.s1.i0:top_limb.s1#1")) =
       σ (.n (val% «main» "z")) * σ (.n (val% «main» "s63.t.s1.i0:top_limb.s1#0")) :=
     good_mul' (by norm_num) (by norm_num) (hgA _ (inDa hm1))
-  have vtop : σ (.n (val% «main» "top[0]")) = ofK ((m.daR.getD 2 0).limb 2) := by
+  have vtop : σ (.n (val% «main» "top[0]")) = ofK ((m.daR.getD 3 0).limb 2) := by
     have h : σ (.n (val% «main» "top[0]")) = limbAt (σ (.n (val% «main» "s63.t.s1.i0:top_limb.s1#1"))) 0 :=
       (hgA _ (inDa htl) : Good rd mStores (mOrc m) σ mTop) 0 (by decide)
     rw [h, m84, c83, vz]
@@ -296,24 +296,28 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
   have m87 : σ (.n (val% «main» "z_low~1")) = σ (.n (val% «main» "z_low~0")) * σ (.n (val% «main» "top[0]")) :=
     good_mul' (by norm_num) (by norm_num) (hgA _ (inDa hm2))
   have vlow : σ (.n (val% «main» "z_low")) =
-      E.ofLimbs ((m.daR.getD 2 0).limb 0) ((m.daR.getD 2 0).limb 1) 0 := by
+      E.ofLimbs ((m.daR.getD 3 0).limb 0) ((m.daR.getD 3 0).limb 1) 0 := by
     rw [(hgA _ (inDa ha) : σ _ = σ _ + σ _), m87, c86, vtop, vz, word_y_sq, top_pin_eq]
-  have z90 : σ (.n (val% «main» "s63.t.s3#1[1]")) = 0 := by rw [gC _ _ (mD rfl), word_zero]
-  have z91 : σ (.n (val% «main» "s63.t.s3#1[2]")) = 0 := by rw [gC _ _ (mD rfl), word_zero]
+  have vcp : σ (.n (val% «main» "da_top")) = σ (.n (val% «main» "top[0]")) := hgA _ (inDa hcp)
+  have vone : σ (.n (val% «main» "da_one")) = word 1 0 := gC _ _ (mD rfl)
+  have vclose : σ (.n (val% «main» "da_close")) = word 0 9223372036854775808 := gC _ _ (mD rfl)
+  have vz0 : σ (.n (val% «main» "da_zero0")) = word 0 0 := gC _ _ (mD rfl)
+  have vz1 : σ (.n (val% «main» "da_zero1")) = word 0 0 := gC _ _ (mD rfl)
+  have vc0 : σ (.n (val% «main» "da_cap0")) = word 0 0 := gC _ _ (mD rfl)
+  have vc1 : σ (.n (val% «main» "da_cap1")) = word 0 0 := gC _ _ (mD rfl)
+  have vc2 : σ (.n (val% «main» "da_cap2")) = word 0 0 := gC _ _ (mD rfl)
+  have vc3 : σ (.n (val% «main» "da_cap3")) = word 0 0 := gC _ _ (mD rfl)
   have hslots : ∀ v ∈ mDaIns.drop 13, σ v = 0 := by
     intro v hv
     simp only [mDaIns, List.drop, List.mem_cons, List.not_mem_nil, or_false] at hv
-    rcases hv with rfl | rfl | rfl | rfl <;> assumption
+    rcases hv with rfl | rfl | rfl | rfl <;> first
+      | rw [vc0, word_zero] | rw [vc1, word_zero]
   have htops : ∀ v ∈ mDaIns, (σ v).limb 2 = 0 := by
-    have t89 : (σ (.n (val% «main» "s63.t.s3#1"))).limb 2 = 0 := by rw [gC _ _ (mD rfl)]; rfl
-    have t92 : (σ (.n (val% «main» "s63.t.s3#1[3]"))).limb 2 = 0 := by rw [gC _ _ (mD rfl)]; rfl
-    have t93 : (σ (.n (val% «main» "s63.t.s3#1[4]"))).limb 2 = 0 := by rw [gC _ _ (mD rfl)]; rfl
-    have t94 : (σ (.n (val% «main» "s63.t.s3#2"))).limb 2 = 0 := by rw [gC _ _ (mD rfl)]; rfl
-    have t90 : (σ (.n (val% «main» "s63.t.s3#1[1]"))).limb 2 = 0 := by rw [z90]; rfl
-    have t91 : (σ (.n (val% «main» "s63.t.s3#1[2]"))).limb 2 = 0 := by rw [z91]; rfl
     simp only [mDaIns, List.forall_mem_cons]
-    exact ⟨by rw [v80]; exact hb.daTop.1, by rw [v81]; exact hb.daTop.2, by rw [vlow]; rfl,
-      by rw [vtop]; exact (ofK_isInK _).2, t89, t90, t91, t92, t94, t90, t91, t92, t93, t90, t91, t90, t91,
+    exact ⟨by rw [v80]; exact hb.daTop.1, by rw [v81]; exact hb.daTop.2.1, by rw [v82]; exact hb.daTop.2.2,
+      by rw [vlow]; rfl, by rw [vcp, vtop]; exact (ofK_isInK _).2, by rw [vone]; rfl, by rw [vz0]; rfl,
+      by rw [vz1]; rfl, by rw [vclose]; rfl, by rw [vc0]; rfl, by rw [vc1]; rfl, by rw [vc2]; rfl,
+      by rw [vc3]; rfl, by rw [vc0]; rfl, by rw [vc1]; rfl, by rw [vc0]; rfl, by rw [vc1]; rfl,
       by simp⟩
   -- the side conditions
   have hS : ∀ a ∈ atomsIn mFlat, a ∉ mStores → needsSide a = true →
@@ -464,20 +468,14 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
       (fun hns a ha haS => ?_)
     have hown := hm.own
     simp only [MainIn.ownDa, h1, ↓reduceIte] at hown
-    -- the pair hash's outputs, from the atoms but the stores
-    have hpv : pairHashVOk (noStores mDa) (.n (val% «main» "root_0")) (.n (val% «main» "root_1")) (.n (val% «main» "z_low"))
-        (.n (val% «main» "top[0]")) (.n (val% «main» "s63.t.s3#0")) (.n (val% «main» "s63.t.s3#0[1]")) = true := by
-      have := daSpec_ok
-      simp only [daSpec] at this
-      simp only [pairHashVOk, this.1, this.2, decide_true, Bool.and_self]
-    have hph := pairHashV_sound hpv fun x hx => by
-      obtain ⟨hx1, hx2⟩ := List.mem_filter.mp hx
-      exact hns x hx1 (by simpa using hx2)
-    rw [v80, v81, vlow, vtop] at hph
-    have e0 : σ (.n (val% «main» "s63.t.s3#0")) = (digestHalves (keccak256 (cellsBytes (daPre m.daR)))).1 :=
-      (Prod.ext_iff.mp hph).1
-    have e1 : σ (.n (val% «main» "s63.t.s3#0[1]")) = (digestHalves (keccak256 (cellsBytes (daPre m.daR)))).2 :=
-      (Prod.ext_iff.mp hph).2
+    -- the `KECCAK`'s outputs, from the atoms but the stores
+    have hK := hns _ hkec (by rw [mStores_eq]; simp [mStoresL])
+    simp only [Atom.Holds, mDaIns, List.map_cons, List.map_nil, v80, v81, v82, vlow, vcp, vtop, vone, vz0, vz1,
+      vclose, vc0, vc1, vc2, vc3] at hK
+    have hd := (daKeccak_sound hK.2.2).2
+    change _ = digestCells (keccak256 ((cellsBytes (daPre m.daR)).drop 8)) at hd
+    simp only [digestCells, List.cons.injEq, and_true] at hd
+    obtain ⟨e0, e1⟩ := hd
     have := mem_storesIn sDa ha haS
     simp only [List.mem_cons, List.not_mem_nil, or_false] at this
     rcases this with rfl | rfl

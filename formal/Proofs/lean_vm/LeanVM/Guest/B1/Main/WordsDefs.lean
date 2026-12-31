@@ -57,9 +57,9 @@ def dvC : ℕ :=
 (`iterK`). -/
 def dvS : ℕ := iterK fs SK fn_idx% «da_verify_loop0» - iterK fs SK fn_idx% «da_pad_loop0»
 
-/-- `da_verify`'s words per padded blob: the roots (`4`), the padding loop's iteration, the
+/-- `da_verify`'s words per padded blob: the roots (`6`), the padding loop's iteration, the
 levels. -/
-def dvP : ℕ := 4 + iterK fs SK fn_idx% «da_pad_loop0» + dlK SB
+def dvP : ℕ := 6 + iterK fs SK fn_idx% «da_pad_loop0» + dlK SB
 
 /-! ## The claim lists -/
 

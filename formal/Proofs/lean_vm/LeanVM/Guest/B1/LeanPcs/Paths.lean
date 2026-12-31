@@ -31,22 +31,6 @@ open _root_.LeanPcs
 
 /-! ## The cap's leaves -/
 
-/-- A node read off its three cells in the odd layout. -/
-def nodeOfCells (c0 c1 c2 : E) : Digest320 :=
-  #v[c0.c1.lane, c1.c0.lane, c1.c1.lane, c2.c0.lane, c2.c1.lane]
-
-theorem nodeOfCells_digestOdd (d : Digest320) :
-    nodeOfCells ((digestOdd d).getD 0 0) ((digestOdd d).getD 1 0) ((digestOdd d).getD 2 0) =
-      d := by
-  refine Vector.ext fun i hi ↦ ?_
-  rcases i with _ | _ | _ | _ | _ | i
-  · rfl
-  · rfl
-  · rfl
-  · rfl
-  · rfl
-  · omega
-
 /-- A node that lies at `p` is read off its cells. -/
 theorem NodeAt.nodeOfCells {rd : Reader} {p : E} {d : Digest320} (h : NodeAt rd p d) :
     nodeOfCells (memRead rd p 0) (memRead rd p 1) (memRead rd p 2) = d := by

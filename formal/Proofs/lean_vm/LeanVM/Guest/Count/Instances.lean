@@ -107,7 +107,7 @@ theorem cell_le : TotalLeOn coreProgram Deployed.fs fn_idx% «da_verify_blob_loo
     rw [hk]
     simpa [Aff.eval] using this
 
-theorem blob_le : Deployed.fs fn_idx% «da_verify_loop0» + (Deployed.fs fn_idx% «da_verify_blob» + 641 +
+theorem blob_le : Deployed.fs fn_idx% «da_verify_loop0» + (Deployed.fs fn_idx% «da_verify_blob» + guest_const% DA_REGION +
     (B1.Da.cellB Deployed.fs wSK + wSB fn_idx% «da_levels__L128_L7»)) ≤
       B1.Main.iterK Deployed.fs wSK fn_idx% «da_verify_loop0» := by
   unfold B1.Da.cellB B1.Main.iterK

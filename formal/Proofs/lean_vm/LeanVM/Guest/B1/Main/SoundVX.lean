@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Main.Aggregate
 public import LeanVM.Guest.B1.Da.Verify
+public import LeanVM.Guest.Value.KeccakConst
 public import LeanVM.Guest.B1.VerifySub.Interface
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef

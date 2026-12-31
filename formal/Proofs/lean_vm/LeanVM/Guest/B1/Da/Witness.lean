@@ -25,7 +25,7 @@ orthogonal to the dual codeword of `z`, cell by cell; `opens_eq`: the root it op
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -75,7 +75,7 @@ theorem wSyms_length (w : LeanVM.Da.MatrixWitness)
   · rw [List.length_replicate]
 
 /-- **A witness is its cells.** -/
-theorem witness_eq {w : LeanVM.Da.MatrixWitness} {root : Digest256} {z : E} (hw : w.Opens root z) :
+theorem witness_eq {w : LeanVM.Da.MatrixWitness} {root : LeanPcs.Digest320} {z : E} (hw : w.Opens root z) :
     w = ⟨daRows w.rows.length (wSyms w)⟩ := by
   obtain ⟨-, -, hrow, -, -⟩ := hw
   obtain ⟨rows⟩ := w
@@ -92,11 +92,11 @@ theorem witness_eq {w : LeanVM.Da.MatrixWitness} {root : Digest256} {z : E} (hw 
     List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1, Option.getD_some, mul_comm j 128,
     List.map_take, List.map_drop]
 
-theorem wSyms_len {w : LeanVM.Da.MatrixWitness} {root : Digest256} {z : E} (hw : w.Opens root z)
+theorem wSyms_len {w : LeanVM.Da.MatrixWitness} {root : LeanPcs.Digest320} {z : E} (hw : w.Opens root z)
     (i j : ℕ) : (wSyms w i j).length = 128 := wSyms_length w hw.2.2.1 i j
 
 /-- **A witness's rows are orthogonal to the dual codeword**, cell by cell. -/
-theorem wDot {w : LeanVM.Da.MatrixWitness} {root : Digest256} {z : E} (hw : w.Opens root z) :
+theorem wDot {w : LeanVM.Da.MatrixWitness} {root : LeanPcs.Digest320} {z : E} (hw : w.Opens root z) :
     ∀ i < w.rows.length, ∑ h ∈ Finset.range 128, ∑ e ∈ Finset.range 128,
       dualAt z (128 * h + e) * (wSyms w i h).getD e 0 = 0 := by
   intro i hi
@@ -121,7 +121,7 @@ theorem wDot {w : LeanVM.Da.MatrixWitness} {root : Digest256} {z : E} (hw : w.Op
   rw [flatMap_getD (wSyms w i) 128 (wSyms_len hw i) 0 128 j e hj' he']
 
 /-- **The root a witness opens** is the tree `da_verify` builds over its cells. -/
-theorem opens_eq {w : LeanVM.Da.MatrixWitness} {root : Digest256} {z : E} (hw : w.Opens root z) :
+theorem opens_eq {w : LeanVM.Da.MatrixWitness} {root : LeanPcs.Digest320} {z : E} (hw : w.Opens root z) :
     root = daRoot w.rows.length (wLog w) (wSyms w) := by
   have ho := opens_of (z := z) hw.1 hw.2.1 rfl (wSyms_len hw) (fun i _ h _ ↦ wSyms_top w i h) (wDot hw)
   rw [← witness_eq hw] at ho

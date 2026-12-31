@@ -16,6 +16,9 @@ public import LeanVM.Guest.B1.Digest.ClaimSpecs
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Core.Value.FieldBits
 import LeanVM.Core.Value.Tower
+import LeanVM.Protocol.KeccakPad
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.Set
 
 /-!
 # `main`'s body
@@ -25,8 +28,8 @@ checks (`assert_gpow`, a load through each; range checks for the raw leanPCS sta
 check), the exponent tables, the three lists' digests, the tables' sizes, the regions' last slots and first marks, the
 window table's address, the raw signatures' loops, the raw leanPCS statement's loop, the loop that pins the leanPCS
 table's padding cells, `da_digests`), the
-direct DA check behind `n_direct_da == g` (`mDa`: `da_verify`, `top_limb(z)` (`mTop`), then the claim's digest
-of `[root_0, root_1, z_low, z_top]` stored at `own_da`) or the zero digest stored there (`mDaZ`), a flat block (`mMid`: the children's
+direct DA check behind `n_direct_da == g` (`mDa`: `da_verify`, `top_limb(z)` (`mTop`), then the claim's digest,
+one `KECCAK` (`mDaIns`) of `[root_0, root_1, root_2, z_low, z_top]` read from lane `1`, stored at `own_da`) or the zero digest stored there (`mDaZ`), a flat block (`mMid`: the children's
 statements' loop, the final count, the children's proofs' loop, `da_pick` and its two checks), the leaf's deferred claim or the batching behind
 `n_children == 1` (`mLeaf`, `mAgg`), and a flat block (`mPost`: the statement's digest against
 the public input) (`main_shape`). `preOk`, `daOk`, `daZOk`, `midOk`, `leafOk`, `postOk` check
@@ -135,13 +138,26 @@ noncomputable def preOk : Bool :=
   A.any (isAddAt (.n (val% «main» "s63#1")) (.n (val% «main» "meta[10]")) (.n (val% «main» "s63#0"))) &&
   A.any (isConstAt (.n (val% «main» "s63#0")) 2 0)
 
+/-- The words the direct DA check's `KECCAK` reads: the root's three cells, `z`'s low limbs, its top limb, the
+padding's three constants, its last byte, the four zero capacity cells, then zero constants in its slots. -/
+def mDaIns : List V :=
+  [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "root_2"), .n (val% «main» "z_low"),
+    .n (val% «main» "da_top"), .n (val% «main» "da_one"), .n (val% «main» "da_zero0"), .n (val% «main» "da_zero1"),
+    .n (val% «main» "da_close"), .n (val% «main» "da_cap0"), .n (val% «main» "da_cap1"),
+    .n (val% «main» "da_cap2"), .n (val% «main» "da_cap3"), .n (val% «main» "da_cap0"),
+    .n (val% «main» "da_cap1"), .n (val% «main» "da_cap0"), .n (val% «main» "da_cap1")]
+
+/-- That `KECCAK`'s flags: it reads from lane `1` and writes its two digest cells. -/
+def daFlags : KeccakFlags := { odd := true, two := true }
+
 noncomputable def daOk : Bool :=
   let D := mDa
   let A := atomsIn mDa
   D.all Stmt.flat &&
   A.any (isConstAt (.n (val% «main» "root_0~3")) 133823759239872512 0) &&
   isMul A (.n (val% «main» "root_0~4")) (.n (val% «main» "g_squares")) (.n (val% «main» "root_0~3")) &&
-  hasCall D fn_idx% «da_verify» [.n (val% «main» "root_0~4")] [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")] &&
+  hasCall D fn_idx% «da_verify» [.n (val% «main» "root_0~4")]
+    [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "root_2"), .n (val% «main» "z")] &&
   decide (Atom.const (.n (val% «main» "s63.t.s1.i0:top_limb.s1#0")) (word 0 1) ∈ A) &&
   decide (Atom.mul (.n (val% «main» "s63.t.s1.i0:top_limb.s1#1")) (.n (val% «main» "z")) (.n (val% «main» "s63.t.s1.i0:top_limb.s1#0")) ∈ A) &&
   decide (mTop ∈ A) &&
@@ -149,7 +165,18 @@ noncomputable def daOk : Bool :=
   decide (Atom.const (.n (val% «main» "z_low~0")) (word 0 0 1) ∈ A) &&
   decide (Atom.mul (.n (val% «main» "z_low~1")) (.n (val% «main» "z_low~0")) (.n (val% «main» "top[0]")) ∈ A) &&
   decide (Atom.add (.n (val% «main» "z_low")) (.n (val% «main» "z")) (.n (val% «main» "z_low~1")) ∈ A) &&
-  pairHashOk A (.n (val% «main» "root_0")) (.n (val% «main» "root_1")) (.n (val% «main» "z_low")) (.n (val% «main» "top[0]")) (.n (val% «main» "own_da"))
+  decide (Atom.copy (.n (val% «main» "da_top")) (.n (val% «main» "top[0]")) ∈ A) &&
+  A.any (isConstAt (.n (val% «main» "da_one")) 1 0) &&
+  A.any (isConstAt (.n (val% «main» "da_zero0")) 0 0) &&
+  A.any (isConstAt (.n (val% «main» "da_zero1")) 0 0) &&
+  A.any (isConstAt (.n (val% «main» "da_close")) 0 9223372036854775808) &&
+  A.any (isConstAt (.n (val% «main» "da_cap0")) 0 0) &&
+  A.any (isConstAt (.n (val% «main» "da_cap1")) 0 0) &&
+  A.any (isConstAt (.n (val% «main» "da_cap2")) 0 0) &&
+  A.any (isConstAt (.n (val% «main» "da_cap3")) 0 0) &&
+  decide (Atom.keccak mDaIns [.n (val% «main» "s63.t.s3#0"), .n (val% «main» "s63.t.s3#0[1]")] daFlags ∈ A) &&
+  isLoad A (.n (val% «main» "s63.t.s3#0")) (.n (val% «main» "own_da")) 0 &&
+  isLoad A (.n (val% «main» "s63.t.s3#0[1]")) (.n (val% «main» "own_da")) 1
 
 noncomputable def daZOk : Bool :=
   let A := atomsIn mDaZ
@@ -220,20 +247,65 @@ theorem leaf_ok : leafOk = true := by decide +kernel
 
 theorem post_ok : postOk = true := by decide +kernel
 
+/-- A message of `72` bytes is padded by its `0x01`, zeros and the last byte's `0x80`. -/
+private theorem padBlock_72 (msg : List UInt8) (h : msg.length = 72) :
+    padBlock msg = msg ++ cellsBytes [word 1 0, word 0 0, word 0 0, word 0 9223372036854775808] := by
+  rw [show padBlock msg = padBlockWith padFirst msg from rfl,
+    padBlockWith_of_lt _ _ (by rw [h]; decide), h]
+  exact congrArg (msg ++ ·) (by decide +kernel)
+
+/-- **The direct DA check's `KECCAK`**: reading five cells from lane `1`, then the padding, it leaves the
+Keccak-256 digest of their bytes past the first `8`; `d`'s top limb is zero. -/
+theorem daKeccak_sound {a b c d e o0 o1 : E}
+    (h : KeccakHolds daFlags [a, b, c, d, e, word 1 0, word 0 0, word 0 0, word 0 9223372036854775808,
+      word 0 0, word 0 0, word 0 0, word 0 0, word 0 0, word 0 0, word 0 0, word 0 0] [o0, o1]) :
+    d.limb 2 = 0 ∧ [o0, o1] = digestCells (keccak256 ((cellsBytes [a, b, c, d, e]).drop 8)) := by
+  obtain ⟨input, hin, hw⟩ := h
+  obtain ⟨htop, -, rfl⟩ := (keccakInput_noVal rfl _ _).mp hin
+  refine ⟨htop 3, ?_⟩
+  set msg := (cellsBytes [a, b, c, d, e]).drop 8 with hmsg
+  have hlen : msg.length = 72 := by simp [hmsg]
+  have hperm : keccakF1600 (stateOfCells (Keccak.stateCells (cellsOf [a, b, c, d, e, word 1 0, word 0 0, word 0 0,
+      word 0 9223372036854775808, word 0 0, word 0 0, word 0 0, word 0 0, word 0 0, word 0 0, word 0 0,
+      word 0 0])) daFlags.odd) = absorbBlock zeroState (padBlock msg) := by
+    rw [keccak_block (S := zeroState)
+      (blk := [a, b, c, d, e, word 1 0, word 0 0, word 0 0, word 0 9223372036854775808])]
+    · refine congrArg (absorbBlock zeroState) ?_
+      rw [padBlock_72 _ hlen, show daFlags.odd = true from rfl, blockBytes, ite_eq_left rfl,
+        show [a, b, c, d, e, word 1 0, word 0 0, word 0 0, word 0 9223372036854775808] =
+          [a, b, c, d, e] ++ [word 1 0, word 0 0, word 0 0, word 0 9223372036854775808] from rfl,
+        cellsBytes_append, List.drop_append_of_le_length (by simp)]
+    · intro i
+      rw [cellsOfState_zero, zero_add]
+      fin_cases i <;> simp [Keccak.stateCells, cellsOf, word_zero]
+  have hk : keccak256 msg = digestOf (absorbBlock zeroState (padBlock msg)) := by
+    rw [keccak256_eq_absorbChunks, padBytes, show msg.length / rate = 0 by rw [hlen]; rfl]
+    simp [absorbChunks, absorbBlock_take]
+  simp only [KeccakWrites, daFlags] at hw
+  have h0 := hw 0 (by decide)
+  have h1 := hw 1 (by decide)
+  simp only [daFlags] at hperm
+  rw [hperm] at h0 h1
+  rw [hk, digestCells, digestHalves_digestOf]
+  exact congrArg₂ (fun x y ↦ [x, y]) h0 h1
+
 /-- **The direct DA check's digest**, on its atoms: `top_limb(z)` hints `z`'s top limb (the low limb of `z · Y_TOWER`),
-and the digest at `own_da` is of the root's two cells, then `z`'s low limbs and its top limb (`[z_low, z_top]`). -/
+and the digest at `own_da` is of the root's three cells, then `z`'s low limbs and its top limb (`[z_low, z_top]`),
+read from lane `1`. -/
 theorem mDa_digest {rd : Reader} {σ : Val} (hat : ∀ a ∈ atomsIn mDa, a.Holds rd σ) :
     σ (.n (val% «main» "top[0]")) = ofK ((σ (.n (val% «main» "s63.t.s1.i0:top_limb.s1#1"))).limb 0) ∧
       σ (.n (val% «main» "top[0]")) = ofK ((σ (.n (val% «main» "z"))).limb 2) ∧
-      LoadHolds rd (σ (.n (val% «main» "own_da"))) 0 (digestHalves (keccak256 (cellsBytes [σ (.n (val% «main» "root_0")),
-        σ (.n (val% «main» "root_1")), E.ofLimbs ((σ (.n (val% «main» "z"))).limb 0) ((σ (.n (val% «main» "z"))).limb 1) 0,
-        ofK ((σ (.n (val% «main» "z"))).limb 2)]))).1 ∧
-      LoadHolds rd (σ (.n (val% «main» "own_da"))) 1 (digestHalves (keccak256 (cellsBytes [σ (.n (val% «main» "root_0")),
-        σ (.n (val% «main» "root_1")), E.ofLimbs ((σ (.n (val% «main» "z"))).limb 0) ((σ (.n (val% «main» "z"))).limb 1) 0,
-        ofK ((σ (.n (val% «main» "z"))).limb 2)]))).2 := by
+      LoadHolds rd (σ (.n (val% «main» "own_da"))) 0 (digestHalves (keccak256 ((cellsBytes [σ (.n (val% «main» "root_0")),
+        σ (.n (val% «main» "root_1")), σ (.n (val% «main» "root_2")),
+        E.ofLimbs ((σ (.n (val% «main» "z"))).limb 0) ((σ (.n (val% «main» "z"))).limb 1) 0,
+        ofK ((σ (.n (val% «main» "z"))).limb 2)]).drop 8))).1 ∧
+      LoadHolds rd (σ (.n (val% «main» "own_da"))) 1 (digestHalves (keccak256 ((cellsBytes [σ (.n (val% «main» "root_0")),
+        σ (.n (val% «main» "root_1")), σ (.n (val% «main» "root_2")),
+        E.ofLimbs ((σ (.n (val% «main» "z"))).limb 0) ((σ (.n (val% «main» "z"))).limb 1) 0,
+        ofK ((σ (.n (val% «main» "z"))).limb 2)]).drop 8))).2 := by
   have hD := da_ok
-  simp only [daOk, Bool.and_eq_true, decide_eq_true_eq] at hD
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, -⟩, -⟩, hc1⟩, hm1⟩, -⟩, hk⟩, hc2⟩, hm2⟩, ha⟩, hph⟩ := hD
+  simp only [daOk, Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hD
+  obtain ⟨-, -, -, -, hc1, hm1, -, hk, hc2, hm2, ha, hcp, k1, z0, z1, kc, p0, p1, p2, p3, hkec, hl0, hl1⟩ := hD
   have c1 : σ (.n (val% «main» "s63.t.s1.i0:top_limb.s1#0")) = word 0 1 := hat _ hc1
   have m1 : σ (.n (val% «main» "s63.t.s1.i0:top_limb.s1#1")) =
       σ (.n (val% «main» "z")) * σ (.n (val% «main» "s63.t.s1.i0:top_limb.s1#0")) := hat _ hm1
@@ -242,15 +314,24 @@ theorem mDa_digest {rd : Reader} {σ : Val} (hat : ∀ a ∈ atomsIn mDa, a.Hold
   have m2 : σ (.n (val% «main» "z_low~1")) = σ (.n (val% «main» "z_low~0")) * σ (.n (val% «main» "top[0]")) :=
     hat _ hm2
   have a : σ (.n (val% «main» "z_low")) = σ (.n (val% «main» "z")) + σ (.n (val% «main» "z_low~1")) := hat _ ha
+  have cp : σ (.n (val% «main» "da_top")) = σ (.n (val% «main» "top[0]")) := hat _ hcp
+  have hK := hat _ hkec
+  simp only [Atom.Holds, mDaIns, List.map_cons, List.map_nil, cp, const_sound k1 hat, const_sound z0 hat,
+    const_sound z1 hat, const_sound kc hat, const_sound p0 hat, const_sound p1 hat, const_sound p2 hat,
+    const_sound p3 hat] at hK
+  obtain ⟨hz, hd⟩ := daKeccak_sound hK.2.2
   rw [m2, c2, word_y_sq] at a
-  have hz := pairHash_tops hph hat (σ (.n (val% «main» "z_low"))) (by simp)
   rw [a] at hz
   have htop := (top_pin_iff _ _).mp ⟨k.1, hz⟩
   have hlow : σ (.n (val% «main» "z_low")) =
       E.ofLimbs ((σ (.n (val% «main» "z"))).limb 0) ((σ (.n (val% «main» "z"))).limb 1) 0 := by
     rw [a, htop, top_pin_eq]
-  obtain ⟨l0, l1⟩ := pairHash_sound hph hat
-  rw [hlow, htop] at l0 l1
+  rw [hlow, htop] at hd
+  simp only [digestCells, List.cons.injEq, and_true] at hd
+  have l0 := load_sound hl0 hat
+  have l1 := load_sound hl1 hat
+  rw [hd.1] at l0
+  rw [hd.2] at l1
   refine ⟨?_, htop, l0, l1⟩
   rw [m1, c1, htop, word_y, eq_ofLimbs (σ (.n (val% «main» "z"))), ofLimbs_mul_y]
   rfl

@@ -1,7 +1,7 @@
 //! The guest's shapes and witness for a raw leanPCS statement (`verify_lean_pcs_statement` in the Lean guest,
 //! `formal/Proofs/lean_vm/LeanVM/Guest/Program/`) and each of its opening proofs (`lean_pcs_open`).
 
-use super::cells::{count, leaf_cells};
+use super::cells::{count, leaf_cells, node_cells};
 use super::child::{QUERY_WINDOW_BITS, whir_levels};
 use super::error::AggregateError;
 use super::hints::SubHints;
@@ -105,11 +105,6 @@ pub(super) fn stream_len(levels: &[LeanPcsLevel]) -> usize {
 /// The most scalars an opening proof reads, which the guest's stream is padded to.
 pub(super) fn stream_cap(shapes: &[Vec<LeanPcsLevel>]) -> usize {
     shapes.iter().map(|levels| stream_len(levels)).max().expect("a size")
-}
-
-/// A node of a tree as the guest holds it, in the odd layout: `(0, d0) (d1, d2) (d3, d4)`.
-fn node_cells([d0, d1, d2, d3, d4]: [u64; 5]) -> [F192; 3] {
-    [F192::new(0, d0, 0), F192::new(d1, d2, 0), F192::new(d3, d4, 0)]
 }
 
 /// A path's sibling as `shake_levels` pops it: its cells `(d0, d1) (d2, d3) (d4, 0)`, the last before the second.

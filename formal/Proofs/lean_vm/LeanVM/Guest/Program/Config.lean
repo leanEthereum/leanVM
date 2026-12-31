@@ -439,7 +439,7 @@ def STMT_CELLS : Nat := STMT_DEFER_OFF + 3 * STMT_PAIRS + 2 * (DEFER_STMT_CELLS 
 
 /-! ## The hash -/
 
-/-! Every hash but leanPCS's (SHAKE256-320, below) is Keccak-256 (primitives::hash::hash): a block is 136 bytes, eight and a half cells, one KECCAK, a block after the first XORed into the KECCAK_STATE-cell state its predecessor wrote, its rate cells then its capacity cells, and the last output's first two cells are the digest. A hash of runtime length carries its state through a heap run between loop frames, KECCAK_STATE cells a step (`claim_list_chain`). -/
+/-! Every hash but leanPCS's and LeanDA's commitment's (SHAKE256-320, below) is Keccak-256 (primitives::hash::hash): a block is 136 bytes, eight and a half cells, one KECCAK, a block after the first XORed into the KECCAK_STATE-cell state its predecessor wrote, its rate cells then its capacity cells, and the last output's first two cells are the digest. A hash of runtime length carries its state through a heap run between loop frames, KECCAK_STATE cells a step (`claim_list_chain`). -/
 
 def KECCAK_STATE : Nat := LeanVM.Guest.Placeholders.KECCAK_STATE
 
@@ -717,6 +717,7 @@ def DA_MAX_ROWS : Nat := LeanVM.Guest.Placeholders.DA_MAX_ROWS
 def DA_LOG_MAX_ROWS : Nat := LeanVM.Guest.Placeholders.DA_LOG_MAX_ROWS
 def DA_PAD_BLOB_0 : Nat := LeanVM.Guest.Placeholders.DA_PAD_BLOB_0
 def DA_PAD_BLOB_1 : Nat := LeanVM.Guest.Placeholders.DA_PAD_BLOB_1
+def DA_PAD_BLOB_2 : Nat := LeanVM.Guest.Placeholders.DA_PAD_BLOB_2
 
 /-! Vhat_j at the points the membership vector's product tree needs (da_factors): each parent node of the tree over a cell index, then of the tree inside a cell, at the bit j it splits; and Vhat_j(beta_(LOG_CELL_SYMBOLS + b)) at LOG_CELL_SYMBOLS * b + j, for each factor j inside a cell and bit b of the cell index. -/
 
@@ -726,12 +727,14 @@ def DA_VHAT_COLUMN : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.DA_VH
 def DA_LOG_M : Nat := LOG_BLOB_SYMBOLS + 1
 /-- symbols in a cell -/
 def DA_CELL : Nat := 2 ^ LOG_CELL_SYMBOLS
+/-- SHAKE256 blocks of a cell's digest: 16 bytes a symbol, then the padding's first byte -/
+def DA_CELL_BLOCKS : Nat := (16 * DA_CELL + 136) / 136
 /-- log of the cells per row -/
 def DA_BLOCK_BITS : Nat := DA_LOG_M - LOG_CELL_SYMBOLS
 /-- cells per row -/
 def DA_CELLS : Nat := 2 ^ DA_BLOCK_BITS
 /-- where a blob's running sum starts, past its tree -/
-def DA_SUM : Nat := 4 * DA_CELLS
+def DA_SUM : Nat := 6 * DA_CELLS
 /-- cells of one blob's tree and running sum -/
 def DA_REGION : Nat := DA_SUM + DA_CELLS + 1
 

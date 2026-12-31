@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.Da.Interface
 /-!
 # `da_verify`'s words bound
 
-`dvSizes r L`: `da_verify`'s `HeapBuf`, the roots (`4·2^L`). A static loop helper's run is charged
+`dvSizes r L`: `da_verify`'s `HeapBuf`, the roots (`6·2^L`). A static loop helper's run is charged
 `iterK fs SK g` per iteration and its phantom frame `fs g` once. `padB`: `da_pad`'s
 frame and its loop's (its frame alone when it does not run). `dvKBs`, `dvKB`: `da_verify`'s callees' bounds in call order, their
 total. `dvB`: `da_verify`'s frame, its buffers and `dvKB`.
@@ -29,7 +29,7 @@ open LeanVM.Guest.B1.Main (iterK)
 @[expose] public section
 
 /-- `da_verify`'s `HeapBuf` on `r` blobs padded to `2^L`: the roots. -/
-def dvSizes (_r L : ℕ) : List ℕ := [4 * 2 ^ L]
+def dvSizes (_r L : ℕ) : List ℕ := [6 * 2 ^ L]
 
 /-- **`da_pad`'s words bound** at the gap `g`: its frame, its loop's `g` iterations and phantom
 frame (its frame alone when it does not run). -/

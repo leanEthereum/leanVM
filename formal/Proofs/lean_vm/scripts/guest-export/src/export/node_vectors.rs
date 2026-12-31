@@ -32,11 +32,10 @@ fn es(xs: &[F192]) -> String {
     format!("[{}]", xs.iter().map(|&x| e(x)).collect::<Vec<_>>().join(",\n    "))
 }
 
-/// A 32-byte digest as the Spec's four little-endian lanes.
-fn digest(d: &[u8; 32]) -> String {
-    let lanes: Vec<String> = (0..4)
-        .map(|i| format!("0x{:016x}", u64::from_le_bytes(d[8 * i..8 * i + 8].try_into().unwrap())))
-        .collect();
+/// A digest as the Spec's little-endian lanes: four for Keccak-256, five for SHAKE256-320.
+fn digest<const N: usize>(d: &[u8; N]) -> String {
+    let lanes: Vec<String> =
+        d.as_chunks::<8>().0.iter().map(|lane| format!("0x{:016x}", u64::from_le_bytes(*lane))).collect();
     format!("#v[{}]", lanes.join(", "))
 }
 
@@ -96,7 +95,7 @@ pub fn file() -> File {
     let lean_pcs: Vec<[u8; 40]> = (0..3).map(|_| bytes(&mut rng)).collect();
     let lean_pcs_digest = claim_list_digest(lean_pcs.iter().map(lean_pcs_cells));
     let first_lean_pcs_cells = lean_pcs_cells(&lean_pcs[0]);
-    let root: [u8; 32] = bytes(&mut rng);
+    let root: [u8; 40] = bytes(&mut rng);
     let challenge = from_scalar(verifier::da::membership_challenge(&root));
     let da = verifier::da::digest(Some(root));
 

@@ -66,6 +66,8 @@ def bytesR : R (List UInt8) := do
 
 def digestR : R Digest256 := do return digestOfBytes (← bytesR)
 
+def rootR : R LeanPcs.Digest320 := do return LeanPcs.digestOfBytes (← bytesR)
+
 /-- Bytes read by `decode`, which gives `none` on bytes of the wrong length. -/
 def decodedR {α : Type} (decode : List UInt8 → Option α) : R α := do
   let bytes ← bytesR
@@ -157,7 +159,7 @@ root, the membership challenge, the rows; or `none`. -/
 def daR : R (Option (DaClaim × LeanVM.Da.MatrixWitness)) := do
   match ← tok with
   | "direct" =>
-    let claim := DaClaim.mk (← digestR) (← eR)
+    let claim := DaClaim.mk (← rootR) (← eR)
     return some (claim, ← daWitnessR)
   | "none" => return none
   | t => throw s!"`{t}` is no DA witness"
