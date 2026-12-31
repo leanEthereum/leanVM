@@ -16,21 +16,16 @@ mod stats;
 mod text;
 
 pub use disassemble::disassemble;
-pub use keccak::{
-    KECCAK_OPERAND_CAP, KECCAK_OPERAND_OUT, KeccakOp, Limbs, cells_of_state, keccak_input, keccak_writes,
-    state_of_cells,
-};
+pub use keccak::{KeccakOp, Limbs, keccak_input, keccak_writes};
 pub use pretty::{pretty_f64, pretty_integer};
 pub use program::{Program, g_pow};
 pub use stats::Stats;
 use std::collections::HashMap;
-pub use verifier::layout::{KECCAK_PACKED, Limb, RateLayout, WriteMode};
+pub use verifier::layout::{RateLayout, WriteMode};
 use verifier::{E, K};
 
 /// Message words a `KECCAK` reads: a block's nine, the rate's 136 bytes in a layout.
 pub const RATE_CELLS: usize = verifier::layout::KECCAK_READS;
-/// Capacity cells a `KECCAK` reads, lanes 17..25 two to a cell ([`Op::Keccak`]'s `cap`).
-pub const CAP_CELLS: usize = verifier::layout::KECCAK_CAP_CELLS;
 /// Cells a state takes in memory: its nine rate cells in a layout, then its four capacity cells. A `KECCAK` under
 /// `state` writes them at `out`.
 pub const STATE_CELLS: usize = verifier::layout::KECCAK_STATE_CELLS;
@@ -120,14 +115,9 @@ pub enum Op {
         od: u32,
         of: u32,
     },
-    /// `KECCAK`: the Keccak-f\[1600\] permutation of a state whose rate, its bytes 0..136, the nine message words at
-    /// the offsets `m` give in the layout `flags.read` (`verifier::layout::RateLayout`), each word holding a run of the
-    /// rate's bytes from its byte 0 and zero beyond, and whose capacity lanes 17..25 the four cells from `cap` give.
-    ///
-    /// The output, in the mode `flags.write` (`verifier::layout::WriteMode`), from `out` on: the state's thirteen
-    /// words, its rate in a layout; its first 32 bytes in two words; its first 20 bytes in one word; or those 20 bytes
-    /// cut in two words. Every write pins the whole of its words. The prover proves the relation by its Keccak
-    /// reduction.
+    /// `KECCAK`: the Keccak-f\[1600\] permutation of a state whose rate the nine message words at the offsets `m` give
+    /// in the layout `flags.read`, and whose capacity the four cells from `cap` give. The words `flags.write` names of
+    /// the output are written from `out` on. The prover proves the relation by its Keccak reduction.
     Keccak {
         m: [u32; RATE_CELLS],
         cap: u32,
@@ -136,8 +126,8 @@ pub enum Op {
     },
 }
 
-/// A `KECCAK`'s flags, the bits of one bytecode word (`verifier::layout::KECCAK_FLAG_*`): the layout of the message
-/// words it reads and what it writes.
+/// A `KECCAK`'s flags, the bits of one bytecode word (`verifier::layout::KECCAK_FLAGS`): the layout of the message words
+/// it reads and what it writes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct KeccakFlags {
     pub read: RateLayout,
@@ -145,29 +135,14 @@ pub struct KeccakFlags {
 }
 
 impl KeccakFlags {
-    /// The flags reading the even layout and writing `write`.
-    pub const fn even(write: WriteMode) -> Self {
-        Self {
-            read: RateLayout::Even,
-            write,
-        }
-    }
-
-    /// The bytecode word, or `None` if the flags name no word: a packed layout or a cut at an offset that is none of
-    /// `verifier::layout::KECCAK_PACKED`, or a state written in the head layout.
+    /// The bytecode word, or `None` for a layout or a write mode that has no flag.
     pub fn word(&self) -> Option<u64> {
-        verifier::layout::keccak_modes_are_valid(self.read, self.write)
-            .then(|| verifier::layout::keccak_flag_word(self.read, self.write))
+        verifier::layout::keccak_flag_word(self.read, self.write)
     }
 
-    /// The flags a flag word names, or `None` for a word the verifier refuses (`verifier::keccak_flags_are_valid`).
+    /// The flags a flag word names, or `None` for a word the verifier refuses.
     pub fn of_word(word: u64) -> Option<Self> {
         verifier::layout::keccak_modes(word).map(|(read, write)| Self { read, write })
-    }
-
-    /// The words written from `out`: the state's 13, 2, or a value's 1.
-    pub fn written(&self) -> usize {
-        self.write.words()
     }
 }
 

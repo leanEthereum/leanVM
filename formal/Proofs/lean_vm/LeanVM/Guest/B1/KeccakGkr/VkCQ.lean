@@ -18,11 +18,9 @@ import Mathlib.Tactic.IntervalCases
 
 On a valuation satisfying the equations of the body:
 
-* `step0_complete`: the first step, on the first claim (its segment weights at `161`, `162`, the
+* `step0_complete`: the first step, on the first claim (its segment weights at `169`, `170`, the
   output words' weights at `4`) and its frame run at `step0I`;
 * `step_complete`: step `s ≥ 1`, on claim `s`'s record at `claims·g^(22 s)`;
-* `steps_complete`: the twelve, each on its claim's record; the claims' records' pointers the
-  steps compute are `claims·g^(22 s)` and `claims·g^(22 (s + 1))` (`stepArgs`).
 
 Each gives its `ι` term and the arguments its call computes.
 -/
@@ -37,31 +35,13 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 variable {rd : Reader} {w : ℕ → E} {σ : Val}
 
-/-- Step `s ≥ 1`'s returned pointer and cursor of the step before, and its claims' records'
-pointers: `(tok, cur, cb, pn)` as `vkStepsT` lists them. -/
-def stepArgs (s : ℕ) : ℕ × ℕ × ℕ × ℕ :=
-  [(0, 0, 0, 0), (217, 218, 92, 216), (248, 249, 216, 247), (278, 279, 247, 277),
-    (317, 318, 277, 316), (354, 355, 316, 353), (393, 394, 353, 392), (422, 423, 392, 421),
-    (459, 460, 421, 458), (493, 494, 458, 492), (532, 533, 492, 531),
-    (569, 570, 531, 568)].getD s (0, 0, 0, 0)
-
-/-- Step `s ≥ 1` as `vkStepsT` lists it. -/
-abbrev stepS (s : ℕ) : List Stmt :=
-  stepT s (stepB s) (stepArgs s).1 (stepArgs s).2.1 (stepArgs s).2.2.1 (stepArgs s).2.2.2
-
-theorem vkStepsT_eq : vkStepsT = stepT0 ⧺ stepS 1 ⧺ stepS 2 ⧺ stepS 3 ⧺ stepS 4 ⧺ stepS 5 ⧺ stepS 6 ⧺
-    stepS 7 ⧺ stepS 8 ⧺ stepS 9 ⧺ stepS 10 ⧺ stepS 11 := rfl
-
-/-- The steps' numbers: where they start, their calls' bases, the pointers they pass on. -/
+/-- The steps' numbers: where they start, their calls' bases, past the pointers they compute from. -/
 theorem step_nums : ∀ s, 1 ≤ s → s < 12 →
-    13 ≤ stepB s ∧ 13 ≤ stepTI s (stepB s) ∧ (stepArgs s).2.2.1 < stepTI s (stepB s) ∧
-      (stepArgs s).2.2.2 < stepTI s (stepB s) ∧
-      (s + 1 < 12 → (stepArgs (s + 1)).2.2.1 = (stepArgs s).2.2.2 ∧
-        (stepArgs (s + 1)).2.2.2 = stepTI s (stepB s) + 7) := by
+    13 ≤ stepB s ∧ 13 ≤ stepTI s (stepB s) ∧ claimV (s - 1) < stepTI s (stepB s) ∧
+      claimV s < stepTI s (stepB s) := by
   decide +kernel
 
-theorem step_nums0 : (stepArgs 1).2.2.1 = 92 ∧ (stepArgs 1).2.2.2 = step0I + 6 ∧ 92 ≤ step0I := by
-  decide +kernel
+theorem step0I_le : 92 ≤ step0I := by decide +kernel
 
 /-- **Step `s ≥ 1`, completely**, on claim `s`'s record. -/
 theorem step_complete {s : ℕ} (hs1 : 1 ≤ s) (hs : s < 12) {tok cur cb pn : ℕ}
@@ -75,7 +55,7 @@ theorem step_complete {s : ℕ} (hs1 : 1 ≤ s) (hs : s < 12) {tok cur cb pn : �
       σ (.n (stepTI s (stepB s) + 7)) = σ (.n pn) * gen ^ 22 ∧
       ∀ {next : Prop} {kret : List E → Prop}, next →
         Stmt.HoldsList (fun _ _ _ ↦ True) rd σ (stepT s (stepB s) tok cur cb pn) next kret := by
-  obtain ⟨hb, hT, -, -, -⟩ := step_nums s hs1 hs
+  obtain ⟨hb, hT, -, -⟩ := step_nums s hs1 hs
   have hk := step_ker s hs1 hs
   obtain ⟨-, hptL, -, -, -, ⟨pp, hpp, hpt⟩, lp, lanes, -, -, hlater⟩ := hrec
   simp only [Bool.false_eq_true, ↓reduceIte] at hlater
@@ -105,7 +85,7 @@ theorem step0_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ st ∈ step
       σ (.n (step0I + 4)) = gen ^ (τ - 3) ∧ σ (.n (step0I + 6)) = σ (.n 92) * gen ^ (22 * 1) ∧
       ∀ {next : Prop} {kret : List E → Prop}, next →
         Stmt.HoldsList (fun _ _ _ ↦ True) rd σ stepT0 next kret := by
-  have hT : 93 ≤ step0I + 1 := by have := step_nums0.2.2; omega
+  have hT : 93 ≤ step0I + 1 := by have := step0I_le; omega
   have gC : ∀ st ∈ stepCore0, GoodS rd vkSt w σ st := fun st h ↦
     hg st (by rw [stepT0_split]; exact List.mem_append_left _ h)
   have gT : ∀ st ∈ stepTailT 0 (step0I + 1) step0I 0 0 0 (step0I - 1), GoodS rd vkSt w σ st :=

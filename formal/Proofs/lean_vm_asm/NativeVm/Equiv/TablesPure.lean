@@ -6,7 +6,7 @@ public import NativeVm.Model.Tables
 public import Spec.Verifier.Lib
 
 /-!
-# Phase 4's pure steps: the model's are the statement's
+# The table sumcheck's pure steps: the model's are the statement's
 
 Through `EW.toE`: the tables' weights at the point (`tableWeights_toSpec`) and the column claims of
 the tables' evaluations (`tableColumnClaims_filterMap_toSpec`), after dropping virtual claims with

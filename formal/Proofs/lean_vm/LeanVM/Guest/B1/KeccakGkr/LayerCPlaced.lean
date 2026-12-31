@@ -139,16 +139,16 @@ local macro "layerW_tac" : tactic => `(tactic| (
   generalize layOff first = o at *
   split_ifs <;> first | omega | rfl))
 
-theorem layerW_1003 {first : ℕ} (hf : first < 2) (D : LayerData) (fp : ℕ) :
+theorem layerW_Point {first : ℕ} (hf : first < 2) (D : LayerData) (fp : ℕ) :
     layerW fs cert D first fp (layOff first + 1004) = ptr (fp + fs (layerName first)) := by layerW_tac
 
-theorem layerW_1004 {first : ℕ} (hf : first < 2) (D : LayerData) (fp : ℕ) :
+theorem layerW_Rounds {first : ℕ} (hf : first < 2) (D : LayerData) (fp : ℕ) :
     layerW fs cert D first fp (layOff first + 1005) = ptr (fp + fs (layerName first) + D.y) := by layerW_tac
 
-theorem layerW_1005 {first : ℕ} (hf : first < 2) (D : LayerData) (fp : ℕ) :
+theorem layerW_RunAddr {first : ℕ} (hf : first < 2) (D : LayerData) (fp : ℕ) :
     layerW fs cert D first fp (layOff first + 1006) = ptr (sRunAt cert first fp) := by layerW_tac
 
-theorem layerW_1027 {first : ℕ} (hf : first < 2) (D : LayerData) (fp : ℕ) :
+theorem layerW_Local {first : ℕ} (hf : first < 2) (D : LayerData) (fp : ℕ) :
     layerW fs cert D first fp (layOff first + 1028) = ptr (fp + fs (layerName first) + D.y + 33) := by layerW_tac
 
 theorem layerW_Lanes {first : ℕ} (hf : first < 2) (D : LayerData) (fp : ℕ) :
@@ -570,10 +570,10 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
   · -- the honest valuation
     have hcr := ClaimLay.claimRec hCL mCL
     obtain ⟨hcwL, -, -, -, -, h2, h3, -, hwt⟩ := hCL
-    have w1003 := layerW_1003 (fs := fs) (cert := cert) hf D fp
-    have w1004 := layerW_1004 (fs := fs) (cert := cert) hf D fp
-    have w1005 := layerW_1005 (fs := fs) (cert := cert) hf D fp
-    have w1027 := layerW_1027 (fs := fs) (cert := cert) hf D fp
+    have w1003 := layerW_Point (fs := fs) (cert := cert) hf D fp
+    have w1004 := layerW_Rounds (fs := fs) (cert := cert) hf D fp
+    have w1005 := layerW_RunAddr (fs := fs) (cert := cert) hf D fp
+    have w1027 := layerW_Local (fs := fs) (cert := cert) hf D fp
     have wLan := layerW_Lanes (fs := fs) (cert := cert) hf D fp
     have wFl := layerW_Flips (fs := fs) (cert := cert) hf D fp
     have wBeta := layerW_Beta (fs := fs) (cert := cert) hf D fp

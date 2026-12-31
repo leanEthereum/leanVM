@@ -1,4 +1,4 @@
-//! Phase 3: the bus (`NativeVm/Model/Bus.lean`).
+//! The bus (`NativeVm/Model/Bus.lean`).
 
 use crate::buf::Buf;
 use crate::data::{COUNT_BLOCKS, PULL_BLOCKS, PUSH_BLOCKS, TABLES};
@@ -180,7 +180,7 @@ fn accumulate_side(
     Some(tree_value + known + ones_padding + padding_rows)
 }
 
-/// **Phase 3** (`verifyBusBalance`): the bus's result into `bus`, its five column claims appended
+/// **The bus** (`verifyBusBalance`): the bus's result into `bus`, its five column claims appended
 /// to `claims`.
 #[inline(never)]
 pub fn verify_bus_balance(

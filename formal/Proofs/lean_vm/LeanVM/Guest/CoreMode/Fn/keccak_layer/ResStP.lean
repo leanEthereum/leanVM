@@ -97,10 +97,10 @@ theorem stLoop_found {first : ℕ} (hf : first < 2) (rem : Bool) :
     ∃ fn, coreProgram.find? (stLoop first rem) = some fn ∧ fn.params = loopParams ∧ fn.loop = true ∧
       Res.endOfFn fn = some none ∧ Stmt.blockCallees (loopBody fn) = [] := by
   interval_cases first <;> cases rem
-  · exact ⟨_, find_pack8_458, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
-  · exact ⟨_, find_packRem_459, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
-  · exact ⟨_, find_pack8_456, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
-  · exact ⟨_, find_packRem_457, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
+  · exact ⟨_, find_pack8_L0, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
+  · exact ⟨_, find_packRem_L0, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
+  · exact ⟨_, find_pack8_L1, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
+  · exact ⟨_, find_packRem_L1, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
 
 /-- A loop returns nothing. -/
 theorem stLoop_rets {first : ℕ} (hf : first < 2) (rem : Bool) {args rets : List E}
@@ -159,8 +159,8 @@ variable {r : PRef}
 theorem lay_loop {first : ℕ} (hf : first < 2) {fn : Fn} (h : coreProgram.find? (layerName first) = some fn) :
     fn.loop = false := by
   interval_cases first
-  · obtain rfl := Option.some.inj (h.symm.trans B1.VerifySub.find_layer265); decide +kernel
-  · obtain rfl := Option.some.inj (h.symm.trans B1.VerifySub.find_layer264); decide +kernel
+  · obtain rfl := Option.some.inj (h.symm.trans B1.VerifySub.find_layer_L0); decide +kernel
+  · obtain rfl := Option.some.inj (h.symm.trans B1.VerifySub.find_layer_L1); decide +kernel
 
 /-- **The layer calls its loops only at their sites.** -/
 theorem lay_sites {first : ℕ} (hf : first < 2) : Res.sitesB (laySiteP first) (layerT first) = true := by

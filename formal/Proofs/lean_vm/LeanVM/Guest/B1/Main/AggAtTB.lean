@@ -556,16 +556,19 @@ theorem aggLfr_fit (hrf : LeanVM.Guest.Lift.RunsFit fs cert) (hri : RunsInj cert
       rw [hl, aggQN_eq]; omega
   · simp only [aggLfr, DisjL, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq,
       List.Pairwise.nil, and_true, hl, aggQ0_eq, aggQN_eq, IsEmpty.forall_iff, implies_true]
-    have hj := hri _ _ find_aggregate_claims (pv 27) (.n 16) ((List.range 12).map fun k => V.n (16 + 1 + k)) (pv 10) (.n 67) ((List.range 12).map fun k => V.n (67 + 1 + k)) agg_run16 agg_run67
+    have hj := hri _ _ find_aggregate_claims (pv 27) (.n 16) ((List.range 12).map fun k => V.n (16 + 1 + k)) (pv 10)
+      (.n 67) ((List.range 12).map fun k => V.n (67 + 1 + k)) agg_run16 agg_run67
     by_contra hc
     rcases Nat.le_total (cert fn_idx% «aggregate_claims» (.n 16)) (cert fn_idx% «aggregate_claims» (.n 67)) with h1 | h1
-    · obtain ⟨k, hk, he⟩ : ∃ k < 13, cert fn_idx% «aggregate_claims» (.n 16) + k = cert fn_idx% «aggregate_claims» (.n 67) + 0 :=
+    · obtain ⟨k, hk, he⟩ : ∃ k < 13, cert fn_idx% «aggregate_claims» (.n 16) + k =
+          cert fn_idx% «aggregate_claims» (.n 67) + 0 :=
         ⟨cert fn_idx% «aggregate_claims» (.n 67) - cert fn_idx% «aggregate_claims» (.n 16), by omega, by omega⟩
       have := hj k (by simpa using hk) 0 (by simp) he
       have e := (run13_get 16 k (by simp [run13]; omega)).symm.trans (this.trans (run13_get 67 0 (by simp [run13])))
       simp at e
       omega
-    · obtain ⟨k, hk, he⟩ : ∃ k < 13, cert fn_idx% «aggregate_claims» (.n 16) + 0 = cert fn_idx% «aggregate_claims» (.n 67) + k :=
+    · obtain ⟨k, hk, he⟩ : ∃ k < 13, cert fn_idx% «aggregate_claims» (.n 16) + 0 =
+          cert fn_idx% «aggregate_claims» (.n 67) + k :=
         ⟨cert fn_idx% «aggregate_claims» (.n 16) - cert fn_idx% «aggregate_claims» (.n 67), by omega, by omega⟩
       have := hj 0 (by simp) k (by simpa using hk) he
       have e := (run13_get 16 0 (by simp [run13])).symm.trans (this.trans (run13_get 67 k (by simp [run13]; omega)))

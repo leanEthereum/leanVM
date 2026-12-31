@@ -6,7 +6,7 @@ public import NativeVm.Model.RingSwitch
 /-!
 # Ring switching's output in memory
 
-The crate's `RingW` (`Bridge/rustc_vm/vm/src/ring_switch.rs`, `#[repr(C)]`, 1560 bytes) holds what phase 7a
+The crate's `RingW` (`Bridge/rustc_vm/vm/src/ring_switch.rs`, `#[repr(C)]`, 1560 bytes) holds what `ring_switch`
 hands on (`RingWAt`): the target `T` at byte `0`, the 64 Frobenius coefficients `c_k` from byte
 `24`, sixteen bytes each. The point of the ring-switched claim's weight is `KeccakOutW`'s.
 -/

@@ -80,7 +80,7 @@ theorem ct_claim12 (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     show (D.chain 12).1.point = _
     rw [D.layer_succ h (k := 11) (by norm_num)]
     rfl
-  have hC := ct_b84 hc
+  have hC := ct_b92 hc
   rw [List.take_of_length_le (by rw [claims_len h]), claims_split] at hC
   obtain ⟨hC1, hC2⟩ := readsAt_append.mp hC
   have hl : (D.cw0 A.rhoE A.wtsE ++ (List.range 11).flatMap (D.outWs fs fps)).length = 22 * 12 := by
@@ -98,7 +98,7 @@ theorem ct_claim12 (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     · exact hB _ _ (by rw [layerBufs_eq]; simp [firstOf])
     · rw [hw.2.2.2.2]; exact hB _ _ (by rw [layerBufs_eq]; simp [CL, firstOf])
   have hr := ClaimLay.claimRec hok hm
-  rw [ct_σ84, ptr_mul_gen_pow, ← D.layer_y h (k := 12) le_rfl]
+  rw [ct_σ92, ptr_mul_gen_pow, ← D.layer_y h (k := 12) le_rfl]
   exact hr
 
 set_option maxRecDepth 4000 in
@@ -117,8 +117,8 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
   have hny : D.ny = D.nm + 1 := by simp only [ny, nm]; omega
   obtain ⟨-, -, p2, p3, p4, -, -, p7, p8, -⟩ := σA_params (D := D) (fs := fs) (cert := cert) (rd := rd)
     (A := A) (fp := fp) (outs := outs)
-  have e53 := ct_σ54 (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
-  have e92 := ct_σ84 (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
+  have e53 := ct_σ53 (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
+  have e92 := ct_σ92 (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
   have hcr := ct_claim12 h hc
   -- the returns of the calls the opening reads
   have r651 := σA_ret (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
@@ -164,9 +164,9 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
   have h679 : StateAt rd (D.σA fs cert rd A fp outs (.n 633)) (⟨S2, []⟩ : Fs).perm := by
     rw [g668, show D.w fs cert fp outs 633 = ptr (fp + cert fn_idx% «verify_keccak» (.n 612)) by
       simp (config := { decide := true }) [w], ← hS4]
-    exact stateAt_of_readsAt (ct_r650 hc)
+    exact stateAt_of_readsAt (ct_r612 hc)
   -- the claims' buffer
-  have hC := ct_b84 hc
+  have hC := ct_b92 hc
   rw [List.take_of_length_le (by rw [claims_len h])] at hC
   have hv : LoadHolds rd (D.σA fs cert rd A fp outs (.n 92)) 264 ((D.claims fs A.rhoE A.wtsE fps).getD 264 0) := by
     rw [e92]; exact ClaimLay.getD_load hC (by rw [claims_len h]; norm_num)
@@ -197,7 +197,7 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     have hms := h.2.2.2.2.2.2.1
     simp only [rounds, nm, List.length_take, List.length_drop, hms, slotBits6]; omega
   rw [hr] at hwsL hwsD
-  have hb54 := ct_b54 hc
+  have hb54 := ct_b53 hc
   rw [hdem, List.headD_cons, List.take_of_length_le (by simp [rec0, hwsL, hny]; omega)] at hb54
   obtain ⟨hR0, hRw⟩ := readsAt_append.mp hb54
   have he0 : eqEval (rs.take 4) (D.point.take 4) = D.e0 := by
@@ -275,12 +275,12 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
       exact exV hrm (by rw [hwsD]; simp only [List.length_cons, List.length_nil]; omega)
     · rw [h719, p7]
       exact exV hsp (by rw [List.length_drop, hptL]; omega)
-    · rw [val1652 h hc, ← ptr_mul_gen_pow]
+    · rw [valLastPt h hc, ← ptr_mul_gen_pow]
       obtain ⟨v, hv⟩ := exV hB1 (off := D.τ - 4 + off) (by rw [hchs]; omega)
       exact ⟨v, (loadHolds_mul_gen_pow _ _ _ _ _).2 hv⟩
-    · rw [val1757 h hc]
+    · rw [valLastLocal h hc]
       exact exV hB3 (by rw [locPt_length h (by norm_num)]; omega)
-    · rw [val3010 h hc]
+    · rw [valLastLanes h hc]
       exact exV hB4 (by rw [lanesOut_length]; omega)
   have h706' : ReadsAt rd (D.σA fs cert rd A fp outs (.n 660)) (D.chain 12).1.point := by
     obtain ⟨-, -, -, -, -, ⟨pp', hpp', hR⟩, -⟩ := hcr

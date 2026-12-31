@@ -90,7 +90,7 @@ theorem cw0_length (h : D.Ok) (rhoE wtsE : ℕ) : (D.cw0 rhoE wtsE).length = 22 
 /-- The first claim's record, at the claims' buffer's start. -/
 theorem ct_cw0 (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) {j : ℕ} (hj : j < 22) :
     LoadHolds rd (ptr (D.b92 fs fp)) j ((D.cw0 A.rhoE A.wtsE).getD j 0) := by
-  have hC := ct_b84 hc
+  have hC := ct_b92 hc
   rw [List.take_of_length_le (by rw [claims_len h]), claims] at hC
   have := ClaimLay.getD_load hC (k := j) (by rw [List.length_append, cw0_length h]; omega)
   rwa [List.getD_append _ _ _ _ (by rw [cw0_length h]; exact hj)] at this
@@ -143,8 +143,8 @@ theorem ct_hf (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     (A := A) (fp := fp) (outs := outs)
   have gd : ∀ s ∈ vkT, pinB s = false →
       GoodS rd vkSt (D.w fs cert fp outs) (D.σA fs cert rd A fp outs) s := fun s hs hp ↦ σA_good hs hp
-  have e92 := ct_σ84 (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
-  have e96 := ct_σ88 (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
+  have e92 := ct_σ92 (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
+  have e96 := ct_σ96 (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
   set σ := D.σA fs cert rd A fp outs with hσd
   -- the bits of `y`
   have hbits : ∀ j < 5, σ (.n (14 + j)) = bitE ((D.τ - 3).testBit j) := by
@@ -179,7 +179,7 @@ theorem ct_hf (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
   have htab : ∀ t, 1 ≤ t → t ≤ 4 → ∀ i < 2 ^ t,
       LoadHolds rd (σ (.n 96)) (2 ^ t - 2 + i) ((eqKernel ((D.inst.take 4).take t)).getD i 0) := by
     intro t ht1 ht4 i hi
-    have hT := ct_b88 hc
+    have hT := ct_b96 hc
     rw [List.take_of_length_le (by rw [vkEqTab_len h])] at hT
     have hlt : 2 ^ t - 2 + i < 30 := by
       have : 2 ^ t ≤ 16 := by

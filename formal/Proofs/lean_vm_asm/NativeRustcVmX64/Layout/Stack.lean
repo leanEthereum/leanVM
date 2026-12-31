@@ -6,7 +6,7 @@ public import NativeRustcVmX64.Layout.CommitStack
 public import NativeRustcVmX64.Layout.ReadOod
 
 /-!
-# Phase 2 and the claims on x86-64: `push_claim`, `ladder`, `commit_stack`, `read_ood`
+# The stack's commitment and the claims on x86-64: `push_claim`, `ladder`, `commit_stack`, `read_ood`
 
 The contracts of `stack.rs`'s `push_claim`, `commit_stack` and `read_ood` and `whir.rs`'s `ladder`
 (`NativeRustcVmX64.Spec.Layout`), proved. The build fails if an axiom footprint grows beyond

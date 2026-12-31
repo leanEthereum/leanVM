@@ -138,7 +138,9 @@ pub(super) fn key_stream(values: &[[u8; lx::N]]) -> Vec<F192> {
 // are the guest's `cut` writes, at 2, 6, 10, 14 or 18 bytes.
 const _: () = assert!(PREFIX_LEN % 4 == 2 && lx::N.is_multiple_of(4) && keccak256::RATE.is_multiple_of(4));
 
-/// The first cell of a key's stream in 16-byte cells past its first two values. The guest no longer reads it.
+// `GRID0` to `SP_ROOTS_LAST`, a key's stream in 16-byte cells, are placeholders the guest's `Config.lean` defines and no
+// guest function reads.
+/// The first cell of a key's stream past its first two values.
 pub(super) const GRID0: usize = 5;
 
 /// The last cell of a key's stream of `values` bytes of values, 16 bytes a cell.
@@ -146,13 +148,12 @@ pub(super) const fn stream_last(values: usize) -> usize {
     (PREFIX_LEN + values - 1) / 16
 }
 
-/// leanXMSS's one-time public key's input: its blocks. The guest derives them from `V`, and no longer reads these.
+/// leanXMSS's one-time public key's input: its last cell and its blocks.
 pub(super) const LX_LAST: usize = stream_last(LX_ENDS);
 pub(super) const WOTS_BLOCKS: usize = keccak256::permutations(PREFIX_LEN + LX_ENDS);
 const LX_ENDS: usize = lx::V * lx::N;
 
-/// leanSPHINCS's one-time public key's input and the FORS key's: their blocks. The guest derives them from the
-/// counts of values, and no longer reads these.
+/// leanSPHINCS's one-time public key's input: its last cell and its blocks; and the FORS key's last cell.
 pub(super) const SP_LAST: usize = stream_last(SP_ENDS);
 pub(super) const SP_WOTS_BLOCKS: usize = keccak256::permutations(PREFIX_LEN + SP_ENDS);
 pub(super) const SP_ROOTS_LAST: usize = stream_last(SP_FORS_ROOTS);

@@ -92,7 +92,10 @@ fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, pr
             m: [1, 2, 3, 4, 8, 9, 10, 11, 5],
             cap: 8,
             out: 50,
-            flags: KeccakFlags::even(isa::WriteMode::Two),
+            flags: KeccakFlags {
+                read: isa::RateLayout::Even,
+                write: isa::WriteMode::Two,
+            },
         });
     }
     // To the extra path if cell 34 is nonzero, in this frame, whose address is cell 35.

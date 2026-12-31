@@ -1,4 +1,4 @@
-//! Phase 4, the table sumcheck (`NativeVm/Model/Tables.lean`).
+//! The table sumcheck (`NativeVm/Model/Tables.lean`).
 
 use crate::buf::Buf;
 use crate::bus::BusW;
@@ -88,7 +88,7 @@ fn table_sumcheck(
     require(final_sum == claim)
 }
 
-/// **Phase 4** (`tablePhase`): each table's point and evaluations into `evals`.
+/// **The table sumcheck** (`tablePhase`): each table's point and evaluations into `evals`.
 #[inline(never)]
 pub fn table_phase(t: &mut TState, layout: &LayoutW, bus: &BusW, evals: &mut [TableEvalW; N_TABLES]) -> Option<()> {
     let xi = t.sample_challenge();
@@ -98,7 +98,7 @@ pub fn table_phase(t: &mut TState, layout: &LayoutW, bus: &BusW, evals: &mut [Ta
     table_sumcheck(t, &layout.table_log_heights, bus, &form_powers, target, evals)
 }
 
-/// `tableColumnClaims`: append each table claim except the virtual words bound in phase 6.
+/// `tableColumnClaims`: append each table claim except the virtual words, which `keccak_phase` binds.
 #[inline(never)]
 pub fn table_column_claims(evals: &[TableEvalW; N_TABLES], claims: &mut ClaimsW) -> Option<()> {
     for (t, e) in evals.iter().enumerate() {

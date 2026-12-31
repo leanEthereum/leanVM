@@ -1,4 +1,4 @@
-//! Phase 3a: the bus's GKR walk (`NativeVm/Model/Gkr.lean`).
+//! The bus's GKR walk (`NativeVm/Model/Gkr.lean`).
 
 use crate::buf::Buf;
 use crate::field::{EW, ZERO, multilinear_eval, poly_eval, prod_e};

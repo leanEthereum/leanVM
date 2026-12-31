@@ -11,7 +11,7 @@ public import NativeRustcVmArm.KeccakGkr.KeccakOpen
 public import NativeRustcVmArm.KeccakGkr.VerifyKeccak
 
 /-!
-# `keccak_gkr.rs`'s functions on AArch64 (phase 6)
+# `keccak_gkr.rs`'s functions on AArch64
 
 The contracts (`NativeRustcVmArm.Spec.KeccakGkr`) of `keccak_pi`, `linear_transpose`,
 `instance_weights` and `slot_weights` met, each given its callees' contracts; their axioms checked

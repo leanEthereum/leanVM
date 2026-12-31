@@ -1,4 +1,4 @@
-//! Phase 1: the announced sizes and the layout (`NativeVm/Model/Layout.lean`), with the forms, the
+//! The announced sizes and the layout (`NativeVm/Model/Layout.lean`), with the forms, the
 //! instruction tables as data (`data.rs`, generated from `tablesW`), the placements and
 //! `stackOffsets`.
 
@@ -413,7 +413,7 @@ fn build_layout(bytecode_len: u64, log_memory: u64, table_rows: &[u64; N_TABLES]
     Some(())
 }
 
-/// **Phase 1** (`readAnnouncedSizes`): the memory log-size, the tables' row counts and the WHIR
+/// **The announced sizes** (`readAnnouncedSizes`): the memory log-size, the tables' row counts and the WHIR
 /// rate exponent, checked; the layout into `layout`, and the rate exponent.
 #[inline(never)]
 pub fn read_announced_sizes(t: &mut TState, bytecode_len: u64, layout: &mut LayoutW) -> Option<usize> {

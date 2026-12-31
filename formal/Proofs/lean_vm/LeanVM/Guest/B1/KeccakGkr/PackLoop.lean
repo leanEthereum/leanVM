@@ -307,16 +307,16 @@ open LeanVM.Guest.KernelLit in
 kernel_rfl packRem_body459 : (fn% «keccak_layer__L0_loop1»).body = packRemT
     fn_idx% «keccak_layer__L0_loop1»
 
-theorem find_pack8_456 : coreProgram.find? fn_idx% «keccak_layer__L1_loop0» = some
+theorem find_pack8_L1 : coreProgram.find? fn_idx% «keccak_layer__L1_loop0» = some
     fn% «keccak_layer__L1_loop0» :=
   find% «keccak_layer__L1_loop0»
-theorem find_packRem_457 : coreProgram.find? fn_idx% «keccak_layer__L1_loop1» = some
+theorem find_packRem_L1 : coreProgram.find? fn_idx% «keccak_layer__L1_loop1» = some
     fn% «keccak_layer__L1_loop1» :=
   find% «keccak_layer__L1_loop1»
-theorem find_pack8_458 : coreProgram.find? fn_idx% «keccak_layer__L0_loop0» = some
+theorem find_pack8_L0 : coreProgram.find? fn_idx% «keccak_layer__L0_loop0» = some
     fn% «keccak_layer__L0_loop0» :=
   find% «keccak_layer__L0_loop0»
-theorem find_packRem_459 : coreProgram.find? fn_idx% «keccak_layer__L0_loop1» = some
+theorem find_packRem_L0 : coreProgram.find? fn_idx% «keccak_layer__L0_loop1» = some
     fn% «keccak_layer__L0_loop1» :=
   find% «keccak_layer__L0_loop1»
 
@@ -327,15 +327,15 @@ theorem find_pack8 {first : ℕ} (hf : first < 2) :
     ∃ fn, coreProgram.find? (packLoopName first) = some fn ∧ fn.body = pack8T (packLoopName first) ∧
       fn.params = loopParams := by
   interval_cases first
-  · exact ⟨_, find_pack8_458, pack8_body458, rfl⟩
-  · exact ⟨_, find_pack8_456, pack8_body456, rfl⟩
+  · exact ⟨_, find_pack8_L0, pack8_body458, rfl⟩
+  · exact ⟨_, find_pack8_L1, pack8_body456, rfl⟩
 
 theorem find_packRem {first : ℕ} (hf : first < 2) :
     ∃ fn, coreProgram.find? (remLoopName first) = some fn ∧ fn.body = packRemT (remLoopName first) ∧
       fn.params = loopParams := by
   interval_cases first
-  · exact ⟨_, find_packRem_459, packRem_body459, rfl⟩
-  · exact ⟨_, find_packRem_457, packRem_body457, rfl⟩
+  · exact ⟨_, find_packRem_L0, packRem_body459, rfl⟩
+  · exact ⟨_, find_packRem_L1, packRem_body457, rfl⟩
 
 /-! ## The steps -/
 

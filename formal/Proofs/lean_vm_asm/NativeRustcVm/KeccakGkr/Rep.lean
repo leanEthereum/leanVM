@@ -4,7 +4,7 @@ public import NativeRustcVm.Arrays.Read
 public import NativeVm.Model.KeccakGkr
 
 /-!
-# Phase 6's working areas in memory
+# `keccak_phase`'s working areas in memory
 
 The crate's structs of `keccak_gkr.rs` (`#[repr(C)]`, offsets local to the crate's layout test):
 

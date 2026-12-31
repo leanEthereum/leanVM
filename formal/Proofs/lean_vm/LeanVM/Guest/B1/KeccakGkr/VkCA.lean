@@ -52,7 +52,7 @@ theorem div8_bits {y : ℕ} (hy : y < 32) : bitsVal (fun j ↦ y.testBit (j + 3)
 theorem mod8_bits {y : ℕ} (hy : y < 32) : bitsVal (fun j ↦ y.testBit j) 3 = y % 8 := by
   interval_cases y <;> rfl
 
-/-- **`y` in the exponent, completely**: `step_g = g^(y/8)` (`28`), `rem_g = g^(y%8)` (`42`). -/
+/-- **`y` in the exponent, completely**: `step_g = g^(y/8)` (`27`), `rem_g = g^(y%8)` (`41`). -/
 theorem vkBits_complete {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28)
     (hg : ∀ s ∈ vkBitsT, pinB s = false → GoodS rd S w σ s) (h2 : σ (.n 2) = gen ^ τ)
     (hbits : ∀ j < 5, σ (.n (14 + j)) = bitE ((τ - 3).testBit j)) :

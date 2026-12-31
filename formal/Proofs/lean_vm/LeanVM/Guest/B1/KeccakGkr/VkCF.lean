@@ -18,9 +18,9 @@ import Mathlib.Tactic.IntervalCases
 # The first claim's record, completely
 
 `vkFirst_complete`: on a valuation satisfying the equations of the body, with the instance's first
-four coordinates at `rho`, the segment `r0` at `57`, the instance's equality table at `88` and the
-record at `84` holding the claim's value, `1`, the pointer `rho·g^4`, the weights' pointer and the
-table's last level, the section holds and the segment's weights are `1 + r0`, `r0` (`161`, `162`).
+four coordinates at `rho`, the segment `r0` at `56`, the instance's equality table at `96` and the
+record at `92` holding the claim's value, `1`, the pointer `rho·g^4`, the weights' pointer and the
+table's last level, the section holds and the segment's weights are `1 + r0`, `r0` (`169`, `170`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub

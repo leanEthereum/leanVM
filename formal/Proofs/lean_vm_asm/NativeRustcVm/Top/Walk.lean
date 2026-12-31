@@ -7,7 +7,7 @@ public import NativeVm.Model.Verify
 # `verifyExecution` from each call of `verify_execution` on
 
 The walk's rest after each phase (`walkCommit`, …, `walkRing`, `walkBytecode`), each the phase's step bound to the
-next rest, so that `verifyExecution` is phase 1 bound to `walkCommit` (`verifyExecution_eq`) and a
+next rest, so that `verifyExecution` is `readAnnouncedSizes` bound to `walkCommit` (`verifyExecution_eq`) and a
 run of a bind is the step's run then the rest's (`run_bind_eq`).
 -/
 
@@ -17,12 +17,12 @@ open NativeVm.Model
 
 public section
 
-/-- Phase 8: the bus's bytecode claim, a pass over the program. -/
+/-- The bus's bytecode claim, a pass over the program. -/
 @[expose] def walkBytecode (program : Program) (bus : BusResultW) : VM Unit := do
   let value ← liftOpt (program.evaluate bus.bytecodePoint)
   require (value == bus.bytecodeValue)
 
-/-- Phase 7: ring switching, then the stacked opening. -/
+/-- From ring switching on: it, then the stacked opening. -/
 @[expose] def walkRing (program : Program) (bus : BusResultW) (L : LayoutW) (rate : Nat)
     (ood : StackClaimW) (cs : Array ColumnClaimW) (kp ks : Array EW) : VM Unit := do
   let (target, coefficients) ← ringSwitch ks
@@ -30,20 +30,20 @@ public section
     (#[ringSwitchClaim L target kp coefficients] ++ cs.filterMap (·.onStack L) ++ #[ood])
   walkBytecode program bus
 
-/-- From phase 6 on. -/
+/-- From `KECCAK`'s validity on. -/
 @[expose] def walkKeccak (program : Program) (bus : BusResultW) (L : LayoutW) (rate : Nat)
     (ood : StackClaimW) (cs : Array ColumnClaimW) (ev : Array (Array EW × Array EW)) :
     VM Unit := do
   let (kp, ks) ← keccakPhase L ev
   walkRing program bus L rate ood cs kp ks
 
-/-- From phase 4 on. -/
+/-- From the table sumcheck on. -/
 @[expose] def walkTables (program : Program) (L : LayoutW) (rate : Nat) (ood : StackClaimW)
     (bus : BusResultW) : VM Unit := do
   let ev ← tablePhase L bus
   walkKeccak program bus L rate ood (bus.claims ++ tableColumnClaims ev) ev
 
-/-- From phase 3 on. -/
+/-- From the bus on. -/
 @[expose] def walkBus (program : Program) (P : Vector UInt64 4) (L : LayoutW) (rate : Nat)
     (ood : StackClaimW) : VM Unit := do
   let bus ← verifyBusBalance L P
@@ -55,7 +55,7 @@ public section
   let ood ← readOod L.stackLog
   walkBus program P L rate ood
 
-/-- From phase 2 on. -/
+/-- From the stack's commitment on. -/
 @[expose] def walkCommit (program : Program) (P : Vector UInt64 4) (L : LayoutW) (rate : Nat) :
     VM Unit := do
   commitStack L.stackLog L.stackLanes rate

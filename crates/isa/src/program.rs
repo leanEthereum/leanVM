@@ -73,7 +73,7 @@ impl Program {
 
 /// An instruction's bytecode tuple after its pc: the opcode `g^op`, then the operand slots, offsets as g-powers, a
 /// `SET` immediate as its three limbs and a `KECCAK`'s flags as the bits of one word
-/// (`verifier::layout::KECCAK_FLAG_*`). Unused slots are zero. `None` for flags no word encodes.
+/// (`verifier::layout::KECCAK_FLAGS`). Unused slots are zero. `None` for flags no word encodes.
 fn encode(op: &Op) -> Option<[u64; 1 + BYTECODE_OPERANDS]> {
     let mut tuple = [0; 1 + BYTECODE_OPERANDS];
     let mut put = |opcode: usize, offsets: &[u32], words: &[u64]| {

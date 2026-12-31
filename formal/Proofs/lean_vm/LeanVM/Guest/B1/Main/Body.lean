@@ -252,8 +252,8 @@ private theorem padBlock_72 (msg : List UInt8) (h : msg.length = 72) :
     padBlockWith_of_lt _ _ (by rw [h]; decide), h]
   exact congrArg (msg ++ ·) (by decide +kernel)
 
-/-- **The message of a DA claim's digest**, of `da_verify`'s returns: the `8` bytes of the root's first word, those of its
-two others, then `z`'s low limbs and its top limb, a cell each. -/
+/-- **The message of a DA claim's digest**, of `da_verify`'s returns: the `8` bytes of the root's first word, those of
+its two others, then `z`'s low limbs and its top limb, a cell each. -/
 def daMsg (r0 r1 r2 z : E) : List UInt8 :=
   firstBytes 8 r0 ++ cellsBytes [r1, r2, E.ofLimbs (z.limb 0) (z.limb 1) 0, ofK (z.limb 2)]
 
@@ -262,7 +262,8 @@ private theorem firstBytes_eight (a : E) : firstBytes 8 a = K.toBytes (a.limb 0)
 
 /-- **A claim's digest is of `daMsg`** at its root's words and its challenge. -/
 theorem daMsg_digestOdd (root : LeanPcs.Digest320) (z : E) :
-    daMsg ((LeanPcs.digestOdd root).getD 0 0) ((LeanPcs.digestOdd root).getD 1 0) ((LeanPcs.digestOdd root).getD 2 0) z =
+    daMsg ((LeanPcs.digestOdd root).getD 0 0) ((LeanPcs.digestOdd root).getD 1 0)
+        ((LeanPcs.digestOdd root).getD 2 0) z =
       LeanPcs.digestBytes root ++ E.toBytes z ++ List.replicate 8 0 := by
   obtain ⟨⟨l⟩, hl⟩ := root
   match l, hl with
@@ -281,7 +282,8 @@ theorem daKeccak_sound {a b c d e o0 o1 : E}
   refine ⟨d2, ?_⟩
   have ha : a = E.ofLimbs (a.limb 0) 0 0 := by
     conv_lhs => rw [eq_ofLimbs a, a1, a2]
-  have hbytes : firstBytes 8 a ++ cellsBytes [b, c, d, e] = (cellsBytes [E.ofLimbs 0 (a.limb 0) 0, b, c, d, e]).drop 8 := by
+  have hbytes : firstBytes 8 a ++ cellsBytes [b, c, d, e] =
+      (cellsBytes [E.ofLimbs 0 (a.limb 0) 0, b, c, d, e]).drop 8 := by
     rw [firstBytes_eight]
     simp [cellsBytes, cellBytes]
   rw [hbytes]
@@ -326,8 +328,8 @@ theorem mDa_digest {rd : Reader} {σ : Val} (hat : ∀ a ∈ atomsIn mDa, a.Hold
     hat _ hm2
   have a : σ (.n (val% «main» "z_low")) = σ (.n (val% «main» "z")) + σ (.n (val% «main» "z_low~1")) := hat _ ha
   have hK := hat _ hkec
-  simp only [Atom.Holds, mDaIns, List.map_cons, List.map_nil, const_sound k1 hat, const_sound kc hat, const_sound p0 hat, const_sound p1 hat, const_sound p2 hat,
-    const_sound p3 hat] at hK
+  simp only [Atom.Holds, mDaIns, List.map_cons, List.map_nil, const_sound k1 hat, const_sound kc hat,
+    const_sound p0 hat, const_sound p1 hat, const_sound p2 hat, const_sound p3 hat] at hK
   obtain ⟨hz, hd⟩ := daKeccak_sound hK.2.2
   rw [m2, c2, word_y_sq] at a
   rw [a] at hz

@@ -20,7 +20,7 @@ public import Mathlib.Data.List.Forall2
 `verifyExecution computedBytecodeValue` on the bytecode, the phases' simulations composed in order
 (`Sim.bind`), the column claims carried through `ColumnClaimW.toSpec`, and the stacked opening's
 claims related one by one (the ring-switched claim, every column claim with a placement, the
-out-of-domain claim). Step 7 is the prepared program's evaluation (`Sim.computedBytecodeValue`),
+out-of-domain claim). The last step is the prepared program's evaluation (`Sim.computedBytecodeValue`),
 at a point of the bytecode's log-length, which the layout and the bus fix.
 -/
 
@@ -50,7 +50,7 @@ theorem forall₂_filterMap_onStack (layout : LayoutW) (bytecode : List K) :
     · exact .cons h ih
     · exact ih
 
-/-- **Step 7**: the prepared program's evaluation at the bus's bytecode point is the statement's
+/-- **The bytecode's claim**: the prepared program's evaluation at the bus's bytecode point is the statement's
 check of the bytecode's multilinear extension there. -/
 theorem Sim.computedBytecodeValue (bc : List UInt64) (bus : BusResultW)
     (hlen : bc.length = 2 ^ bus.bytecodePoint.size) (hpt : bus.bytecodePoint.size < 64) :
