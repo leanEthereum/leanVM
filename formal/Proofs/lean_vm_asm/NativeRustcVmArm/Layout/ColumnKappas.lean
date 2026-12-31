@@ -108,7 +108,7 @@ theorem slots_off {m0 : MachineData} (hS : StackOk m0 2144) {o n : Nat} (hon : o
   rw [addr_add_add]
   exact NativeRustcVm.not_inRange_sub (fb_noWrap hS) (by omega) (by omega) (by omega)
 
-/-- The frame as a region, with another off the stack, in a state that keeps the mapped bytes. -/
+/-- The frame is a region of every state that keeps the mapped bytes. -/
 theorem frame_wf {m0 st : MachineData} (hS : StackOk m0 2144) (hk : Kept m0.dmem st.dmem) :
     (Env.ofMachine st [(fb m0, 2144)]).WF :=
   Arrays.wf_one (fun i hi ↦ hk _ ((Arrays.frame_ok hS (Nat.le_refl _)).1 i hi)) (fb_noWrap hS)

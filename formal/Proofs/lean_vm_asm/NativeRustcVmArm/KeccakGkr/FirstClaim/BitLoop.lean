@@ -36,8 +36,9 @@ def Pass.back : Pass → Label | .first => ".LFirstClaim_6" | .second => ".LFirs
 def Pass.ptr : Pass → XReg | .first => .X25 | .second => .X23
 /-- The bit of the output word. -/
 def Pass.shift : Pass → XReg | .first => .X24 | .second => .X25
-/-- The scale's first limb at the head, its third. -/
+/-- The scale's first limb, at the loop's head. -/
 def Pass.lo : Pass → XReg | .first => .X10 | .second => .X28
+/-- The scale's third limb, at the loop's head. -/
 def Pass.last : Pass → XReg | .first => .X20 | .second => .X26
 def Pass.bit : Pass → Sym | .first => .lit 1 | .second => .reg .X13
 def Pass.old0 : Pass → XReg | .first => .X19 | .second => .X27
