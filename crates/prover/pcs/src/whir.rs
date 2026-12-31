@@ -730,7 +730,7 @@ pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N
         if level == r {
             let _span = tracing::info_span!("Final level").entered();
             ps.add_scalars(&p);
-            ps.grind(QUERY_GRINDING_BITS)?;
+            tracing::info_span!("Grind").in_scope(|| ps.grind(QUERY_GRINDING_BITS))?;
             let queries = sample_queries_ordered(ps, block_len, config.queries[level]);
             let wtns = wtns_prev.as_ref().expect("the final level is not level 0");
             let (rows, opening) = wtns.open::<H>(&queries);
@@ -771,7 +771,7 @@ pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N
         );
         ps.add_scalar(y);
 
-        ps.grind(QUERY_GRINDING_BITS)?;
+        tracing::info_span!("Grind").in_scope(|| ps.grind(QUERY_GRINDING_BITS))?;
         let queries = sample_queries_ordered(ps, block_len, config.queries[level]);
         let lambda = ps.sample();
         let weights = powers(lambda, queries.len());
