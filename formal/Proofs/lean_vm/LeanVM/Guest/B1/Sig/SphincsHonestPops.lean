@@ -331,12 +331,6 @@ theorem stream_forsWindows :
   unfold shFw
   split_ifs <;> rfl
 
-theorem stream_fq (ch : ℕ) :
-    (List.range (spHalf + 1)).map (fun j => sphHonest pk m σ rd bb p (.fq ch j)) =
-      (List.range (Sphincs.forsTreeHeight / 2 + 1)).map fun z =>
-        Prover.indexWord (shS pk m σ ch / 2 ^ (Sphincs.forsTreeHeight / 2) * 2 ^ (Sphincs.forsTreeHeight / 2) /
-          2 ^ z) := rfl
-
 theorem stream_topQ :
     (List.range 21).map (fun j => sphHonest pk m σ rd bb p (.q j)) =
       (Prover.spTopWindows.drop 1).flatMap fun w =>

@@ -28,9 +28,6 @@ open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Re
 
 @[expose] public section
 
-/-- A value written whole is its word. -/
-theorem cutWords_zero (v : List UInt8) : cutWords 0 v = [valueWord v] := rfl
-
 /-- **A hash of one value holds** when its output is the step's value. -/
 theorem value_sat {X : Type} {rd : Reader} {ρ : X → E} {c0 t a x : Tm X} {outs : List (Tm X)} {cut : ℕ}
     {pre W : List UInt8} (hpre : ThHolds (c0.eval ρ) (t.eval ρ) (a.eval ρ) ∧
@@ -38,7 +35,7 @@ theorem value_sat {X : Type} {rd : Reader} {ρ : X → E} {c0 t a x : Tm X} {out
     (hW : W.length = 20) (hx : x.eval ρ = valueWord W) (hc : cut = 0 ∨ ∃ p : Fin 5, cut = packOffset p)
     (ho : outs.length = if cut = 0 then 1 else 2) (hout : outs.map (Tm.eval ρ) = cutWords cut (kstep pre W)) :
     (thValue c0 t a x outs cut).Sat rd ρ := by
-  obtain ⟨h, hv⟩ := valueWord_facts hW
+  obtain ⟨h, hv⟩ := (eq_valueWord_iff hW).mp rfl
   refine (thValue_iff hc ho).mpr ⟨hpre.1, ?_, ?_⟩ <;> rw [hx]
   · exact h
   · rw [hpre.2, hv, hout]
@@ -52,8 +49,8 @@ theorem node_sat {rd : Reader} {ρ : SphName → E} {t a x s : Tm SphName} {outs
     (hc : cut = 0 ∨ ∃ p : Fin 5, cut = packOffset p) (ho : outs.length = if cut = 0 then 1 else 2)
     (hout : outs.map (Tm.eval ρ) = cutWords cut (kstep pre (nodeOrder bit W Y))) :
     (spNode t a bit x s outs cut).Sat rd ρ := by
-  obtain ⟨hw, hwv⟩ := valueWord_facts hW
-  obtain ⟨hy, hyv⟩ := valueWord_facts hY
+  obtain ⟨hw, hwv⟩ := (eq_valueWord_iff hW).mp rfl
+  obtain ⟨hy, hyv⟩ := (eq_valueWord_iff hY).mp rfl
   rw [spNode_iff hc ho, hx, hs, hpre.2, hwv, hyv, hout]
   exact ⟨hpre.1, ⟨hw, hy⟩, rfl⟩
 

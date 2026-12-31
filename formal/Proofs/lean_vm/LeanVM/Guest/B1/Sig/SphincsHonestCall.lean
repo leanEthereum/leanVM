@@ -113,7 +113,8 @@ theorem spLayer_sl (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome)
 /-- **A layer's call holds at the honest words** of a verifying signature: `sp_layer`'s commands hold
 at the call's data (`spLayer_sl`), and it returns the layer's key's word. -/
 theorem spLayerCall_sat (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome)
-    (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = true) {l : ℕ} (hl : l < 3) : (spLayerCall l).Sat rd (sphHonest pk m σ rd bb p) := by
+    (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = true) {l : ℕ} (hl : l < 3) :
+    (spLayerCall l).Sat rd (sphHonest pk m σ rd bb p) := by
   have hsl := spLayer_sl (bb := bb) (p := p) hm hv hl
   show spLayerR rd _ _
   refine ⟨slHonest rd (shSlData pk m σ l) (shArgs pk m σ rd bb p l), rfl, hsl, ?_⟩

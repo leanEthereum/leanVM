@@ -2,8 +2,8 @@
   LeanVM.Guest.B1.Sig.SharedSph
 
   What leanSPHINCS's honest words share with every module that builds them: bytes of numbers, the
-  hinted cells and slots of 20-byte values, the memory's words for range checks and table reads,
-  the nodes of a climb, and an addressed hash's step.
+  hinted cells, the memory's words for range checks and table reads, the nodes of a climb, and an
+  addressed hash's step.
 -/
 
 module
@@ -25,8 +25,8 @@ import Mathlib.Tactic.Ring
 * `lane_leNat`: a lane read from bytes is their number (`leBytes_leNat`, `Bytes.lean`: a number's
   little-endian bytes and back).
 * `cellOfBytes_eq`, `sph_lowBytesWord_eq`: the hints' cells (`Prover.cellOfBytes`, `Prover.lowBytesWord`)
-  as numbers; `valueWord_facts`: a 20-byte value's word holds it.
-* `rcWord`, `range_rc`, `loadHolds_mul_gen`: a range check and a table read at their words from
+  as numbers.
+* `shRcWord`, `sh_range_rc`, `sh_loadHolds_mul_gen`: a range check and a table read at their words from
   memory.
 * `climbAt`: the nodes of a climb.
 -/
@@ -81,7 +81,7 @@ theorem cellOfBytes_eq (b : List UInt8) :
   rw [Prover.cellOfBytes, littleEndianLane_eq_drop b 1, Nat.mul_one, lane_leNat, lane_leNat]
   rfl
 
-/-! ## Cells and words of values -/
+/-! ## Cells -/
 
 theorem leNat_take_lt (b : List UInt8) (n : ℕ) : leNat (b.take n) < 2 ^ (8 * n) := by
   have := leNat_lt (b.take n)
@@ -103,10 +103,6 @@ theorem sph_cellBytes_cellOfBytes {b : List UInt8} (hb : 16 ≤ b.length) :
     have := leBytes_leNat ((b.drop 8).take 8)
     rwa [List.length_take, List.length_drop, min_eq_left (by omega)] at this
   rw [e0, e1, ← List.take_add]
-
-/-- **The word of a 20-byte value** holds its bytes, and they are the value. -/
-theorem valueWord_facts {v : List UInt8} (hv : v.length = 20) :
-    WordHolds 20 (valueWord v) ∧ wordValue (valueWord v) = v := (eq_valueWord_iff hv).mp rfl
 
 /-! ## Memory -/
 
