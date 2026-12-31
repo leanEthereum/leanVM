@@ -528,7 +528,7 @@ theorem lanes_eq {busClaims publicClaims : List ColumnClaim} {rows : List (List 
 theorem keccakVirtual_cols : keccakOut = lit% keccakOut ∧ keccakInw = lit% keccakInw := by
   decide +kernel
 
-/-- The words the Keccak phase reads. -/
+/-- The output words' count and the input words'. -/
 theorem keccakWord_counts : keccakOutputWords = lit% keccakOutputWords ∧
     keccakInputWords = lit% keccakInputWords := by
   decide +kernel
