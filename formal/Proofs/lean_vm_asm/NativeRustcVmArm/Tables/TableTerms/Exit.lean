@@ -16,6 +16,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeRustcVm.Trans
 open NativeVm.Model NativeRustcVm.Tables NativeRustcVm.Layout NativeRustcVmArm.Vm.TableTerms
 open NativeRustcVm (wordOf ewsOf)
 open NativeRustcVmArm.Bus (after)
+open NativeRustcVm.Tables.TableTerms
 
 public section
 
@@ -95,7 +96,7 @@ theorem exit_some (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       InRange m0.regs.X0.toBitVec 32 q :=
     fun q hq ↦ Bus.Written.inRange (r := 1) rfl ho.2.1 hin hq
   have hrun : R heights forms m0 s = some (acc, si) := by
-    rw [R, run_full hh hf, H.run]
+    rw [R, run_full hh hf (wts_size m0), H.run]
   simp only [PcOk] at hpc
   refine Bus.Gkr.at_pc (hpc.trans (lbl_7 hp)) (exit14 hp h hfr1 fun m' hd ↦ ?_)
   rw [hrun, hd]

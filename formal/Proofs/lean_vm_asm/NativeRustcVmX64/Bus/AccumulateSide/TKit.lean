@@ -53,10 +53,6 @@ theorem BA_getD (L : LayoutW) (rows : Array Nat) (bl : List NativeRustcVm.Data.B
     (BA L rows bl).getD j default = blockW L.tableLogHeights rows (bl[j]'hj) := by
   simp [BA, Array.getD_eq_getD_getElem?, hj]
 
-theorem slotOf_eq {G : Array (Array FormW)} {o s : Nat} (ho : o < G.size) (hs : s < G[o].size) :
-    slotOf G o s = G[o][s] := by
-  simp [slotOf, Array.getD_eq_getD_getElem?, ho, hs]
-
 section
 variable [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
   {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData}

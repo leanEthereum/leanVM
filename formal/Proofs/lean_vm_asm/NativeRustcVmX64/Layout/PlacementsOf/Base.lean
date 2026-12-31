@@ -85,7 +85,6 @@ theorem cs_callee : ∀ r ∈ cs, calleeSaved r = true := by
   intro r hr
   simp only [cs, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
-theorem kappasBytes_eq : kappasBytes = 1664 := rfl
 
 section
 variable [Labels] {m0 : MachineData}
@@ -211,27 +210,6 @@ theorem rod_get (hF : Facts m0) {oo : Nat} {d : MachineData} (hb : B m0 oo d)
 end
 
 /-! ## Values -/
-
-theorem length_slot : (NativeRustcVm.Data.Item.bytes .keccakSlot).length = 208 := by
-  simp [NativeRustcVm.Data.Item.bytes, NativeRustcVm.Data.keccakSlot, NativeVm.Math.Layout.columnCount_eq]
-
-theorem length_virtual : (NativeRustcVm.Data.Item.bytes .keccakVirtual).length = 208 := by
-  simp [NativeRustcVm.Data.Item.bytes, NativeRustcVm.Data.keccakVirtual, NativeVm.Math.Layout.columnCount_eq]
-
-theorem slot_get {c : Nat} (hc : c < 208) :
-    (NativeRustcVm.Data.Item.bytes .keccakSlot)[c]'(by rw [length_slot]; exact hc) =
-      NativeRustcVm.Data.slotByte (slotF c) := slot_byte hc
-
-theorem virtual_get {c : Nat} (hc : c < 208) :
-    (NativeRustcVm.Data.Item.bytes .keccakVirtual)[c]'(by rw [length_virtual]; exact hc) =
-      if virtualF c then 1 else 0 := virtual_byte hc
-
-theorem slotByte_255 {c : Nat} :
-    (NativeRustcVm.Data.slotByte (slotF c)).toNat = 255 ↔ slotF c = none := by
-  rw [← slotByte_none]
-  constructor
-  · intro h; apply UInt8.toNat.inj; rw [h]; rfl
-  · intro h; rw [h]; rfl
 
 /-- A byte loaded from the environment's memory. -/
 theorem load_byte {env : Env} {r off : Nat} {b : UInt8}

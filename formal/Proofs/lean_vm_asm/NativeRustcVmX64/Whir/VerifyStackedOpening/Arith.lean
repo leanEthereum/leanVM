@@ -6,8 +6,8 @@ public import NativeRustcVmX64.Whir.VerifyStackedOpening.Exec
 /-!
 # `verify_stacked_opening`: the values its blocks compute (x86-64)
 
-The comparisons with `207` (`ja`/`jbe` on a column), the `present` bit `setne` leaves
-(`eval_bit`), the placement's index `24 c` (`toNat_idx`), the equality `je` tests
+The comparisons with a literal (`eval_gt`, `eval_le`: `ja`/`jbe` on a column), the `present` bit
+`setne` leaves (`eval_bit`), the placement's index `24 c` (`toNat_idx`), the equality `je` tests
 (`eval_eq64`).
 -/
 
@@ -34,41 +34,6 @@ variable [Labels] {env : Env}
 
 theorem eval_add64 (x y : Sym) : (Sym.bin .add .W64 x y).eval env = x.eval env + y.eval env := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
-
-/-- `ja` after `cmp $207`: above `207`. -/
-theorem eval_gt200 (X : Sym) :
-    (SBool.and (.not (.cmp .ult .W64 X (.lit 207))) (.not (.cmp .eq .W64 X (.lit 207)))).eval env =
-      decide (207 < (X.eval env).toNat) := by
-  simp only [SBool.eval, CmpOp.apply, low_W64, Sym.eval]
-  generalize X.eval env = x
-  rw [Bool.eq_iff_iff]
-  simp only [Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true, BitVec.ult, beq_eq_false_iff_ne,
-    ne_eq, decide_eq_true_eq, decide_eq_false_iff_not, Nat.not_lt]
-  rw [BitVec.toNat_ofNat, show (207 : Nat) % 2 ^ Width.W64.bits = 207 from rfl]
-  constructor
-  · rintro ⟨h1, h2⟩
-    have : x.toNat ≠ 207 := fun h ↦ h2 (BitVec.eq_of_toNat_eq (by rw [h]; rfl))
-    omega
-  · intro h
-    exact ⟨by omega, fun he ↦ by rw [he] at h; simp at h⟩
-
-/-- `jbe` after `cmp $207`: at most `207`. -/
-theorem eval_le200 (X : Sym) :
-    (SBool.or (.cmp .ult .W64 X (.lit 207)) (.cmp .eq .W64 X (.lit 207))).eval env =
-      decide ((X.eval env).toNat ≤ 207) := by
-  simp only [SBool.eval, CmpOp.apply, low_W64, Sym.eval]
-  generalize X.eval env = x
-  rw [Bool.eq_iff_iff]
-  simp only [Bool.or_eq_true, BitVec.ult, decide_eq_true_eq, beq_iff_eq]
-  rw [BitVec.toNat_ofNat, show (207 : Nat) % 2 ^ Width.W64.bits = 207 from rfl]
-  constructor
-  · rintro (h | h)
-    · omega
-    · rw [h]; decide
-  · intro h
-    by_cases he : x.toNat = 207
-    · exact .inr (BitVec.eq_of_toNat_eq (by rw [he]; rfl))
-    · exact .inl (by omega)
 
 /-- `setne` into a cleared register: the bit of a nonzero value. -/
 theorem eval_bit (Y : Sym) :
@@ -143,6 +108,25 @@ theorem eval_gt (X : Sym) {c : Nat} (hc : c < 2 ^ 64) :
     omega
   · intro h'
     exact ⟨by omega, fun he ↦ by rw [he, e] at h'; omega⟩
+
+/-- `jbe` after `cmp $c`: at most `c`. -/
+theorem eval_le (X : Sym) {c : Nat} (hc : c < 2 ^ 64) :
+    (SBool.or (.cmp .ult .W64 X (.lit c)) (.cmp .eq .W64 X (.lit c))).eval env =
+      decide ((X.eval env).toNat ≤ c) := by
+  simp only [SBool.eval, CmpOp.apply, low_W64, Sym.eval]
+  generalize X.eval env = x
+  have e : (BitVec.ofNat 64 c).toNat = c := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc]
+  rw [Bool.eq_iff_iff]
+  simp only [Bool.or_eq_true, BitVec.ult, decide_eq_true_eq, beq_iff_eq, e]
+  constructor
+  · rintro (h | h)
+    · omega
+    · have := congrArg BitVec.toNat h
+      omega
+  · intro h
+    by_cases he : x.toNat = c
+    · exact .inr (BitVec.eq_of_toNat_eq (by rw [he, e]))
+    · exact .inl (by omega)
 
 /-- `testb $1, %x; je`: even. -/
 theorem eval_even (X : Sym) :

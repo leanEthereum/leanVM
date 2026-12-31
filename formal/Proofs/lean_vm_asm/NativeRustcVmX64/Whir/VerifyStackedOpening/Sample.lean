@@ -155,7 +155,7 @@ theorem tail_b16 {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustc
     rw [toNat_add_small (by omega), hcx, hbx, ← hlast, placedOf_succ', hlast]
     omega
   simp only [PcOk] at hpc1
-  rw [eval_gt200, hcol] at hpc1
+  rw [eval_gt _ (by decide), hcol] at hpc1
   have hbx1 : (reg st1.data .r13).toNat = placedOf layout cs (cs.size - 1) := by
     rw [hk1 .r13 (by simp), hA.r13, ← hie]
   by_cases hgt : 207 < cs[cs.size - 1].column

@@ -18,11 +18,9 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.BuildLayout
 open NativeVm.Model NativeRustcVm.Layout LeanVM.Protocol.Verifier NativeVm.Math.Layout
 open NativeRustcVm (WordAt WordsAt addr_add_add addr_add_zero toNat_add_ofNat)
 open NativeRustcVmArm.Arrays (Body calleeRegs inSlots keepsAll restores)
+open NativeRustcVm.Layout.BuildLayout
 
 public section
-
-/-- A table's height word, from its row count. -/
-abbrev hgt (rows : Array Nat) (t : Nat) : UInt64 := (bitLength (rows.getD t 0 - 1)).toUInt64
 
 /-- The words `b9` to `b14` stored. -/
 abbrev wsL (lm lb : Nat) (rows : Array Nat) : List (Nat × UInt64) :=
@@ -60,21 +58,6 @@ theorem Facts.lay_apart {bc : Nat} {m0 : MachineData} (hF : Facts bc m0) {o n : 
   omega
 
 omit [Host] in
-/-- Height `t` of the stored words is the model's. -/
-theorem hgt_eq {rows : Array Nat} (hrs : rows.size = 6) {t : Nat} (ht : t < 5) :
-    hgt rows t = ((heightsF rows).getD t 0).toUInt64 := by
-  rw [heightsF_getD hrs (by omega)]
-  unfold floorF
-  simp only [show ¬t = 5 by omega, ↓reduceIte, Nat.max_zero]
-  rfl
-
-omit [Host] in
-theorem hgt5_eq {rows : Array Nat} (hrs : rows.size = 6) :
-    (max (bitLength (rows.getD 5 0 - 1)) 9).toUInt64 = ((heightsF rows).getD 5 0).toUInt64 := by
-  rw [heightsF_getD hrs (by omega)]
-  rfl
-
-omit [Host] in
 /-- **The heights in memory**, from the stored words. -/
 theorem heights_words {d : Mem 64} {a : BitVec 64} {lm lb : Nat} {rows : Array Nat}
     (hrs : rows.size = 6) (hW : Ws d a (wsK lm lb rows)) :
@@ -91,15 +74,6 @@ theorem heights_words {d : Mem 64} {a : BitVec 64} {lm lb : Nat} {rows : Array N
   · rw [← hgt_eq hrs (by omega)]; exact hW.get (by simp)
   · rw [← hgt_eq hrs (by omega)]; exact hW.get (by simp)
   · rw [← hgt5_eq hrs]; exact hW.get (by simp)
-
-omit [Host] in
-theorem heights_lt {rows : Array Nat} (hrs : rows.size = 6) (hr : ∀ t < 6, rows.getD t 0 ≤ 2 ^ 30) :
-    ∀ x ∈ heightsF rows, x < 2 ^ 64 := by
-  intro x hx
-  obtain ⟨i, hi, rfl⟩ := Array.getElem_of_mem hx
-  have := heights_le hrs hr (t := i) (by rw [heightsF_size hrs] at hi; exact hi)
-  simp [Array.getD, hi] at this
-  omega
 
 omit [Host] in
 theorem ite9 (x : BitVec 64) {inst : Decidable (((!x.ult (BitVec.ofNat 64 9)) &&

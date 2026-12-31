@@ -170,8 +170,8 @@ theorem turn4 (hp : Placed code k) (hF : Facts m0) {j : Nat} {st : MachineState}
   have hj' : j < 106 := by have := hI.le; omega
   have hbl : j < blockList.length := by rw [blockList_length]; exact hj'
   set c := blockList[j] with hc
-  have hc194 : c < 208 := lt_of_mem_blockList (List.getElem_mem _)
-  have hκ := hF.κ_le hc194
+  have hclt : c < 208 := lt_of_mem_blockList (List.getElem_mem _)
+  have hκ := hF.κ_le hclt
   -- `b31`: `block_sizes[j]`
   have hm2 : Match (frameEnv m0 st1.data 4288 [] (fun _ ↦ 0) 0) sizS st1.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hb1.fr.rsp_eval, trivial⟩ trivial

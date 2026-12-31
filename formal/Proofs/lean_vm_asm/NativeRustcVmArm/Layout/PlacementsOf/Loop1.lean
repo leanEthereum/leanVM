@@ -106,24 +106,6 @@ theorem I1.skip {m0 st : MachineData} {c : Nat} (h : I1 m0 c c st) (hc : c < 208
     e ▸ h.cols, e ▸ h.sizes, h.x19⟩
 
 omit [Labels] in
-theorem length_slot : (NativeRustcVm.Data.Item.bytes .keccakSlot).length = 208 := by
-  simp [NativeRustcVm.Data.Item.bytes, NativeRustcVm.Data.keccakSlot, NativeVm.Math.Layout.columnCount_eq]
-
-omit [Labels] in
-theorem length_virtual : (NativeRustcVm.Data.Item.bytes .keccakVirtual).length = 208 := by
-  simp [NativeRustcVm.Data.Item.bytes, NativeRustcVm.Data.keccakVirtual, NativeVm.Math.Layout.columnCount_eq]
-
-omit [Labels] in
-theorem slot_get {c : Nat} (hc : c < 208) :
-    (NativeRustcVm.Data.Item.bytes .keccakSlot)[c]'(by rw [length_slot]; exact hc) =
-      NativeRustcVm.Data.slotByte (slotF c) := slot_byte hc
-
-omit [Labels] in
-theorem virtual_get {c : Nat} (hc : c < 208) :
-    (NativeRustcVm.Data.Item.bytes .keccakVirtual)[c]'(by rw [length_virtual]; exact hc) =
-      if virtualF c then 1 else 0 := virtual_byte hc
-
-omit [Labels] in
 theorem slotByte_lt {c : Nat} : (NativeRustcVm.Data.slotByte (slotF c)).toNat < 256 :=
   UInt8.toNat_lt _
 
@@ -162,7 +144,7 @@ theorem append (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat}
       st := by
   have hb := hI.body
   set n := (below c).length with hn
-  have hn99 : n < 106 := by
+  have hnlt : n < 106 := by
     have hnext := below_length_le (c := c + 1) (by omega)
     rw [below_succ, hblk, ite_eq_left rfl, List.length_append, List.length_singleton] at hnext
     omega
@@ -303,18 +285,10 @@ theorem append (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat}
       exact new2
 
 omit [Host] in
-theorem slotByte_255 {c : Nat} :
-    (NativeRustcVm.Data.slotByte (slotF c)).toNat = 255 ↔ slotF c = none := by
-  rw [← slotByte_none]
-  constructor
-  · intro h; apply UInt8.toNat.inj; rw [h]; rfl
-  · intro h; rw [h]; rfl
-
-omit [Host] in
 /-- A block without memory keeps the registers no slot holds. -/
 theorem rk {b : List Directive} {S' : SState} {x : Exit} (hx : exec b regsS = some (S', x))
-    (hb : b ∈ [b1, b2, b3, b6, b8, b9, b10, b11, b12, b13, b14, b18, b19, b22, b23, b25, b28,
-      b29, b31, b32, b33, b34] := by simp only [List.mem_cons, true_or, or_true]) :
+    (hb : b ∈ [b1, b2, b3, b6, b8, b9, b10, b11, b12, b13, b14, b19, b22, b23, b25, b28, b29, b31,
+      b33, b34] := by simp only [List.mem_cons, true_or, or_true]) :
     keepsAll regsS S' keptRegs = true :=
   Arrays.after_eq hx ▸ regs_keep b hb
 

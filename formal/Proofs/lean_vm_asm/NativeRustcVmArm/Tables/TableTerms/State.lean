@@ -10,8 +10,8 @@ public import NativeRustcVmArm.Tables.Common
 
 From the entry state `m0`: the 272-byte frame at `base m0 272` with the saved registers (`slots`),
 the outputs (`outs`: `out`, the `TState`, the evaluations' entries), the frame's words (`fw`;
-`cws`: what `b0` stores), the model's rows and its fold over the first `i` (`preRun`), the loop
-head before table `i` (`Head`). The precondition's parts by name (`Pre.*`).
+`cws`: what `b0` stores), what the model reads (`wts`, `fpw`, `ptw`), the loop head before table
+`i` (`Head`). The precondition's parts by name (`Pre.*`).
 -/
 
 namespace NativeRustcVmArm.Tables.TableTerms
@@ -19,6 +19,7 @@ namespace NativeRustcVmArm.Tables.TableTerms
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeRustcVm.Transcript
 open NativeVm.Model NativeRustcVm.Tables NativeRustcVm.Layout NativeRustcVm.Bus
 open NativeRustcVm (wordOf ewsOf)
+open NativeRustcVm.Tables.TableTerms
 
 @[expose] public section
 
@@ -67,22 +68,8 @@ def fpw (m0 : MachineData) : Array EW := arrE m0 m0.regs.X2 3
 /-- The point. -/
 def ptw (m0 : MachineData) : Array EW := slice m0 m0.regs.X3 m0.regs.X4
 
-/-- The rows. -/
-def rowsL (heights : Array Nat) (forms : Array (Array FormW)) (m0 : MachineData) :
-    List (TableW × Nat × Array FormW × EW) :=
-  (tableRows heights forms (wts m0)).toList
-
-/-- The accumulator. -/
-abbrev Acc : Type := EW × Array (Array EW × Array EW)
-
-/-- One table. -/
-def stp (m0 : MachineData) : Acc → TableW × Nat × Array FormW × EW → VM Acc :=
-  tableTermsStep (fpw m0) (ptw m0)
-
-/-- The fold over the first `i` rows. -/
-def preRun (heights : Array Nat) (forms : Array (Array FormW)) (m0 : MachineData) (i : Nat)
-    (s : TState) : Option (Acc × TState) :=
-  (((rowsL heights forms m0).take i).foldlM (stp m0) (0, #[])).run s
+theorem wts_size (m0 : MachineData) : (wts m0).size = 6 := by
+  simp [wts, NativeRustcVm.ewsOf, nTables, NativeVm.Math.Tables.tablesW_size]
 
 section
 variable [Labels]
@@ -107,7 +94,7 @@ structure Head (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (fo
   x19 : m.regs.X19 = acc.1.c0
   x24 : m.regs.X24 = acc.1.c1
   x29 : m.regs.X29 = acc.1.c2
-  run : preRun heights forms m0 i s = some (acc, si)
+  run : preRun heights forms (wts m0) (fpw m0) (ptw m0) i s = some (acc, si)
   osz : acc.2.size = i
   ts : TStateAt m.dmem m0.regs.X1.toBitVec a si
   evs : ∀ j (h : j < acc.2.size), TableEvalAt m.dmem (evi m0 j) acc.2[j]

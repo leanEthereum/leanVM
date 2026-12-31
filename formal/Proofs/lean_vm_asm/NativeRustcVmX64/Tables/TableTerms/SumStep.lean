@@ -29,7 +29,7 @@ private theorem advanceAddr (a : BitVec 64) (init step i : Nat) :
 theorem sum_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     (hh : heights.size = 6) (hf : forms.size = 6)
     {i : Nat} (hi : i < 6) {acc : Acc} {si s' : TState} {xs : Array EW} {d : MachineData}
-    (hrun : preRun heights forms m0 i s = some (acc, si))
+    (hrun : preRun heights forms (wts m0) (fpw m0) (ptw m0) i s = some (acc, si))
     (hrs : (readScalars (tb i).width).run si = some (xs, s'))
     (H : PointDone a heights m0 i acc xs s' (summand m0 i (forms.getD i #[]) xs) d)
     (cont : ∀ acc' d', Head a s heights forms m0 (i + 1) acc' s' d' →
@@ -105,9 +105,9 @@ theorem sum_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
         ld0 (H.fw (120, acc.1.c2) (by simp [loopW, sumW])), eval_reg, H.rbx]
       exact (ew_xor2 _ _).symm
     · obtain ⟨f, o⟩ := acc
-      rw [preRun_succ hh hf hi, hrun]
-      change (stp m0 (f, o) _).run si = _
-      rw [stp_run, hrs]
+      rw [preRun_succ hh hf (wts_size m0) hi, hrun]
+      change (tableTermsStep (fpw m0) (ptw m0) (f, o) _).run si = _
+      rw [step_run, hrs]
       rfl
     · change (acc.2.push _).size = _
       rw [Array.size_push, it'.osz]
