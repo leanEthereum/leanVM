@@ -175,7 +175,7 @@ theorem turn3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 208) {st 
       rw [h15, hshl]
       omega
   | none =>
-    -- `b27`: the output byte
+    -- `b27`: the virtual byte
     obtain ⟨hwfo, hmo, hvo⟩ := tab_run hF hb2 .keccakVirtual length_out hI2.r13 hc hI2.rax
     rw [out_get hc] at hvo
     obtain ⟨hok5, hmem5, hK5⟩ := ok_b27

@@ -8,6 +8,8 @@ Writes `src/data.rs`: the model's fixed data (`NativeVm.Model`'s `tablesW` with 
 and `Whir.queryTable`), evaluated here so the Rust holds their values term for term, in order.
 
 From `formal/Proofs/lean_vm_asm`: `lake env lean --run gen/Data.lean ../../Bridge/rustc_vm/vm/src/data.rs`.
+Then format it, from the repository's root:
+`rustfmt --edition 2024 --config-path rustfmt.toml formal/Bridge/rustc_vm/vm/src/data.rs`.
 -/
 
 open NativeVm.Model LeanVM.Parameters LeanVM.Protocol.Verifier
