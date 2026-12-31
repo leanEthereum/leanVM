@@ -285,9 +285,8 @@ theorem vtAB_stTop (hs : VtShape H) (hn : H.n < 31) (h : H.Ok) (hS₀ : capOf S�
   intro v hv
   refine vtB_keccakOut (rd := rd) (wo := vtWb H cert fs fp) hl
     (ins := rateIns 4 (vtRate (4 * (vtNPerm - 1)) 4) vtZ ++ vtStateIn (vtNPerm - 1))
-    (outs := vRun (vtPermData.getD (vtNPerm - 1) (0, 0)).2 13) (z := vtZ) _ (vtPerm_check _ j1)
-    (by rw [List.length_append, length_rateIns (by norm_num) (by simp [vtRate, vtCells, List.range_succ])]
-        simp [vtStateIn]) (vtF_z hl) hin v ?_
+    (outs := vRun (vtPermData.getD (vtNPerm - 1) (0, 0)).2 13) _ (vtPerm_check _ j1)
+    (length_vtIns (by norm_num) _) (by simp) hin v ?_
   simp only [vtStateIn, show vtNPerm ≠ 0 by decide, ↓reduceIte, vRun, List.mem_map, List.mem_range] at hv ⊢
   obtain ⟨i, hi, rfl⟩ := hv
   exact ⟨8 + i, by omega, by rw [Nat.add_assoc]⟩
@@ -300,7 +299,7 @@ theorem vtAB_tail (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   have hl : (H.args B).length = 16 := rfl
   obtain ⟨-, hF, hevs⟩ := vtAB_window h hs hn hS₀ M
   have hS : VtHS 0 (pos% «verify_tables» "g_zc_n") rd σh := VtHS.of_vsh (by simpa using vtAB_bus h hs M)
-  have hz := vt_padRunS hS (by decide)
+  have hz : σh (.n vtZ) = 0 := (vt_padRunS hS (by decide)).2.1
   have hc := vt_cap_capOf hF (stateAt_of_readsAt (vtAB_spRun h hs hn hS₀ M)).ptrOf
   have hst := vtAB_stTop hs hn h hS₀ M
   have hK : VtHS vtLastAt vtPiHi rd σh := VtHS.of_vsh (vt_blockR hl vtLastAt (vtPiHi - vtLastAt)

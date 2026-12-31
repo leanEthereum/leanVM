@@ -20,16 +20,16 @@ import Mathlib.Tactic.Ring
 
 The honest words of each run a hint fills are the entry the signature's hints push
 (`xmssHints`, through `xmssHints_eq`): the claim's hint (`xh_claimHint`), the randomizer
-(`xh_randHint`), the index's shifts and windows (`xh_indexHint`,
-`xh_windowsHint`), the digit groups (`xh_digitsHint`), the chains' starts (`xh_startsHint`), the
-stream (`xh_streamHint`), the siblings (`xh_sibsHint`) and the Q cells (`xh_qHint`). The guest pops
+(`xh_randHint`), the index's shifts and windows (`xh_indexHint`, `xh_windowsHint`), the digit groups
+(`xh_digitsHint`), the chains' starts (`xh_startsHint`), the key's stream (`xh_streamHint`), the siblings (`xh_sibsHint`) and the Q cells (`xh_qHint`). The guest pops
 them in the order of `xmssHints`.
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Guest.Prover hiding valueWord
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Core.Memory
+open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Guest.Memory
 open HashSig LeanXmss
 
 @[expose] public section
@@ -105,6 +105,16 @@ theorem xh_digitsHint :
 theorem xh_streamHint :
     (List.range 92).map (fun k => xHonestAt rd p pk e m sig (.st k)) = keyStream (xdEnds pk e m sig) :=
   xp_map_getD_range _ 0 (by rw [length_keyStream, xdEnds, List.length_map, List.length_range]; rfl)
+
+/-- **The chains' starts** are their hint, a word a chain. -/
+theorem xh_startsHint :
+    (List.range 80).map (fun k => xHonestAt rd p pk e m sig (.start k)) =
+      (List.range 80).map fun i ↦ LeanVM.Core.Value.Keccak.valueWord (xdVal sig i) := rfl
+
+/-- **The siblings** are the path's, level by level. -/
+theorem xh_sibsHint :
+    (List.range 32).map (fun k => xHonestAt rd p pk e m sig (.sib k)) =
+      (List.range 32).map fun l ↦ LeanVM.Core.Value.Keccak.valueWord (xdSib sig l) := rfl
 
 theorem xh_qHint : (List.range 48).map (fun k => xHonestAt rd p pk e m sig (.q k)) = lxQ e.val :=
   xp_map_getD_range _ 0 (by simp [lxQ, lxWindow, LeanXmss.logLifetime, List.range'])

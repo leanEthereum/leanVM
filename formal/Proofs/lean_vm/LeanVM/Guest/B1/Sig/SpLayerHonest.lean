@@ -8,9 +8,8 @@ module
 
 public import LeanVM.Guest.B1.Sig.SpLayerMeaning
 public import LeanVM.Guest.B1.Sig.InterfaceP
-public import LeanVM.Guest.B1.Sig.KeyStreamHint
+public import LeanVM.Guest.B1.Sig.KeyStreamHonest
 public import LeanVM.Guest.B1.Sig.SpValues
-public import LeanVM.Guest.B1.Sig.SphincsHonest
 import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.Ring
@@ -151,26 +150,23 @@ theorem sl_counter_word {cb : List UInt8} (hcb : cb.length = 4) :
 
 /-! ## A chain's rows -/
 
-/-- **Chain `i`'s rows hold** when its words are its values' step by step, each a step over its
-address's prefix, and the key's stream holds its end. -/
-theorem sl_chain {rd : Reader} {ρ : LName → E} {i d : ℕ} {pre : ℕ → List UInt8} {v : ℕ → List UInt8}
+/-- **Chain `i`'s rows hold** when its words are its walk's values (`kWalk`), each a step over its address's
+prefix, and the key's stream holds its end. A digit at the top has no row. -/
+theorem sl_chain {rd : Reader} {ρ : LName → E} {i d : ℕ} {pre : ℕ → List UInt8} {v : List UInt8} (hv : v.length = 20)
     (hpre : ∀ j < spSteps, ThHolds (ρ .c0) (ρ .t) (wordN (adrsW i j)) ∧
       thPre (ρ .c0) (ρ .t) (wordN (adrsW i j)) = pre j)
-    (hv : ∀ k, (v k).length = 20) (hstep : ∀ k, v (k + 1) = kstep (pre (d + k)) (v k))
-    (hval : ∀ k, (slVal i d k).eval ρ = valueWord (v k))
-    (hend : (streamCells (fun k => lv (.st k)) i).map (Tm.eval ρ) = cutWords (streamCut i) (v (spSteps - d))) :
+    (hval : ∀ k, (slVal i d k).eval ρ = valueWord (kWalk pre d k v))
+    (hend : (streamCells (fun k => lv (.st k)) i).map (Tm.eval ρ) =
+      cutWords (streamCut i) (kWalk pre d (spSteps - d) v)) :
     Cmd.SatList rd ρ (slChain i d) := by
-  rw [slChain, wotsChain, spl_satList_map]
-  intro j hj
-  obtain ⟨hj1, hj2⟩ := List.mem_range'_1.mp hj
-  obtain ⟨k, rfl⟩ : ∃ k, j = d + k := ⟨j - d, by omega⟩
-  rw [Nat.add_sub_cancel_left]
-  split_ifs with hl
-  · refine value_sat (hpre _ (by omega)) (hv k) (hval k) (streamCut_eq i) (length_streamCells _ i) ?_
-    rw [hend, ← hstep, show spSteps - d = k + 1 by omega]
-  · refine value_sat (hpre _ (by omega)) (hv k) (hval k) (.inl rfl) rfl ?_
-    rw [← hstep, List.map_cons, List.map_nil, hval]
-    rfl
+  by_cases hd : d < spSteps
+  · obtain ⟨h0, hv0⟩ := valueWord_facts hv
+    have e0 : (slVal i d 0).eval ρ = valueWord v := hval 0
+    refine (wotsChain_iff hd (fun j hj => (hpre j hj).1) fun j hj => (hpre j hj).2).mpr ?_
+    rw [e0, hv0]
+    exact ⟨h0, fun k _ _ => hval k, hend⟩
+  · rw [slChain, wotsChain, Nat.sub_eq_zero_of_le (not_lt.mp hd)]
+    trivial
 
 /-! ## An honest call's data -/
 
@@ -422,27 +418,32 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
     intro v hv
     obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hv
     exact D.endAt_length hP hsig (List.mem_range.mp hi)
+  have hel40 : D.ends.length = 40 := by rw [hends]; simp
   have hcells : ∀ i < 40, (streamCells (fun k => (lv (.st k) : Tm LName)) i).map (Tm.eval ρ) =
       cutWords (streamCut i) (D.endAt i) := fun i hi => by
-    sorry
+    refine (streamCells_hinted hst (hel40.symm ▸ hi)).trans ?_
+    simp only [hends, List.getElem_map, List.getElem_range]
   -- the chains
   have hchain : ∀ i < spV, Cmd.SatList rd ρ (slChain i (D.d i)) := by
     intro i hi
     have hi40 : i < 40 := hi
-    refine sl_chain (v := D.chainAt i) (pre := fun j => D.P ++ HashSig.address D.layer D.tree
-      Sphincs.OverPermutation.AddressType.chain D.leaf i j) (fun j _ => ?_) (D.chainAt_length hP hsig hi40)
-      (fun k => ?_) (fun k => ?_) (hcells i hi40)
+    refine sl_chain (v := D.values.getD i []) (pre := fun j => D.P ++ HashSig.address D.layer D.tree
+      Sphincs.OverPermutation.AddressType.chain D.leaf i j) (SlData.value_length hsig hi40) (fun j _ => ?_) (fun k => ?_)
+      ((hcells i hi40).trans (by rw [SlData.endAt, D.chainAt_walk hP hsig hi40]))
     · exact thPre_adr hP hl htr (by norm_num) (by omega) hc0 ht rfl
-    · rw [D.chainAt_walk hP hsig hi40, D.chainAt_walk hP hsig hi40, kWalk_succ]
-    · unfold slVal
+    · rw [← D.chainAt_walk hP hsig hi40]
+      unfold slVal
       split_ifs with h0
       · subst h0
         rw [D.chainAt_zero hP hsig hi40]
         rfl
       · exact ite_eq_left rfl
   -- the key
-  have hkey : Cmd.SatList rd ρ slKey := by
-    sorry
+  have hkey : Cmd.SatList rd ρ slKey :=
+    streamHash_hinted streamOk_40 hel40 hel
+      (thPre_adr hP hl htr (type := Sphincs.OverPermutation.AddressType.wotsPublicKey) (by decide) (by norm_num) hc0
+        (hty _ (by decide)) wordN_zero)
+      hst (fun _ => rfl) rfl
   -- the body
   have hprod : ∀ j, ρ (.prod j) = slProdW D.d j := fun _ => rfl
   have e40 : D.digits = (List.range 40).map D.d := by

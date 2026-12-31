@@ -32,7 +32,7 @@ windows spell. -/
 theorem spg_fors (hs : Cmd.SatList rd ρ sphincsRef) :
     Id.run (Sphincs.OverPermutation.forsPublicKeyFromSignature (m := Id) LeanVM.Semantics.keccakF1600 (spHint ρ).pBytes
       (Sphincs.position (spIndexOf ρ) 0).1 (Sphincs.position (spIndexOf ρ) 0).2 (spIndicesOf ρ)
-      (spForsBytes ρ)) = slotValue (ρ (.signed 0 0)) (ρ (.signed 0 1)) :=
+      (spForsBytes ρ)) = wordValue (ρ (.signed 0)) :=
   (sp_fors_sound_ref hs (spg_forsAddr hs) (spg_edges hs).1).symm
 
 end
