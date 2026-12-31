@@ -19,18 +19,18 @@ import LeanVM.Guest.KernelLit
 The parameters are the values `0 .. 10`: the pointer `fs0`, the cursor, `tau_g`, `rho`, the weights
 `weights`, `in_value`, `out_value`, `z_vals`, `slices`, `tabs`, `stream`. The sections, in order:
 
-* `vkHeadT`: `pack_g` (`12`), `y_g`, the bits of `y` (pinned boolean), `step_g` (`28`) and
-  `rem_g` (`42`) (`assert step_g⁸·rem_g = y_g`); the opening's rounds (`54`); the segment
-  squeezed (`68`, one permutation from the five words loaded through `fs0`, a `0`-bit grind) and
-  stored at `rho·g^τ`; the committed outputs' value read (`81`, its cells `82`, `83` left
+* `vkHeadT`: `pack_g` (`11`), `y_g`, the bits of `y` (pinned boolean), `step_g` (`27`) and
+  `rem_g` (`41`) (`assert step_g⁸·rem_g = y_g`); the opening's rounds (`53`); the segment
+  squeezed (its run from `67`, one permutation from the five words loaded through `fs0`, a `0`-bit grind) and
+  stored at `rho·g^τ`; the committed outputs' value read (`83`, its cells `89`, `91` left
   waiting);
-* `vkFirstT`: the first claim's record (`claims`, `84`): `KC_KAPPA`, `KC_POINT`, the instance
-  weights (`eqtreeT`, `copyWordsT`), `KC_LANES = weights`, the segment weights (`161`, `162`), the
+* `vkFirstT`: the first claim's record (`claims`, `92`): `KC_KAPPA`, `KC_POINT`, the instance
+  weights (`eqtreeT`, `copyWordsT`), `KC_LANES = weights`, the segment weights (`169`, `170`), the
   value;
 * twelve steps: the claim's segment weights (`eqfLevel0T`, the first claim's from `vkFirstT`), its
   `ι` term (`flipsT`, `iotaSegT`), and `keccak_layer` (`stepTailT`), the first on the address of
   the segment's run (`stepT0`, `stepT`);
-* `vkOpenT`: the `0`-bit grind and `gamma` (`604`, from the five words loaded through the last
+* `vkOpenT`: the `0`-bit grind and `gamma` (`627`, from the five words loaded through the last
   layer's pointer), the batch, `keccak_plain_rounds` over the pack, `eq(rho, z)` on the pack's
   coordinates, the opening's first record and its loop (`verify_keccak_loop0`),
   `keccak_plain_rounds` over the slot;
@@ -196,7 +196,7 @@ def iotaSegT (s b c w0 w1 : ℕ) : List Stmt :=
 def iotaSegEnd (s c : ℕ) : ℕ := c + (iotaIdx s 0).length + (iotaIdx s 1).length + 1
 
 /-- The call of step `s` from `b`: `keccak_layer` on the pointer `tok`, the waiting cells (step
-`0`: the committed outputs' value, `82`, `83`), the cursor `cur` (step `0`: the stream's `1`, past
+`0`: the committed outputs' value, `89`, `91`), the cursor `cur` (step `0`: the stream's `1`, past
 the value), the `ι` term `io` and the window table `9`; the claim `claims·g^(22 s)` (step `0`:
 `claims`; else `cb·g^22`) and the next one `pn·g^22` (step `0`: `claims·g^22`); the returned
 pointer and cursor at `b + 6`, `b + 7` (step `0`) or `b + 8`, `b + 9`. -/
@@ -218,9 +218,6 @@ def stepTailT (s b tok cur cb pn io : ℕ) : List Stmt :=
           .n 9]
         [.n (b + 8), .n (b + 9)]]
 
-/-- The size of `stepTailT`'s values. -/
-def stepTailSz (s : ℕ) : ℕ := if s = 0 then 8 else 10
-
 /-- **Step `s ≥ 1`** from `b`: the claim's point, its segment weights (`eqtree_frame` of one
 coordinate, `1 + r` at `b + 4`, `r` at `b + 5`), the flips, the `ι` term, the call. -/
 def stepT (s b tok cur cb pn : ℕ) : List Stmt :=
@@ -230,13 +227,13 @@ def stepT (s b tok cur cb pn : ℕ) : List Stmt :=
   stepTailT s (iotaSegEnd s c) tok cur cb pn (iotaSegEnd s c - 1)
 
 /-- The value after step `s ≥ 1`. -/
-def stepEnd (s b : ℕ) : ℕ := iotaSegEnd s (flipsEnd s (b + 6)) + stepTailSz s
+def stepEnd (s b : ℕ) : ℕ := iotaSegEnd s (flipsEnd s (b + 6)) + 10
 
 /-- The value after the first step's `ι` term. -/
 def step0I : ℕ := iotaSegEnd 0 (flipsEnd 0 173)
 
-/-- **Step `0`** from `165`: the flips, the `ι` term on the first claim's segment weights (`161`,
-`162`), the address of the segment's run (`step0I`) and the call. -/
+/-- **Step `0`** from `173`: the flips, the `ι` term on the first claim's segment weights (`169`,
+`170`), the address of the segment's run (`step0I`) and the call. -/
 def stepT0 : List Stmt :=
   flipsT 0 173 ⧺ iotaSegT 0 173 (flipsEnd 0 173) 169 170 ⧺ [addrT step0I (vRun 67 13)] ⧺
   stepTailT 0 (step0I + 1) step0I 0 0 0 (step0I - 1)
@@ -276,9 +273,9 @@ def vkRoundsT : List Stmt :=
     .atom (.mul (.n 50) (.n 49) (.n 49)), .atom (.mul (.n 51) (.n 50) (.n 50)),
     .atom (.mul (.n 52) (.n 51) (.n 49)), .atom (.hint (.allocDyn (.n 53) (.n 52)))]
 
-/-- The point `rho·g^4` (`56`) and the segment `point·pack_g` (`57`), the five loads through
-`fs0` (`58`), the padding run at `63`, the permutation squeezing the segment coordinate (its run
-from `68`), stored; the committed outputs' value read (`81`, its cells `82`, `83`). -/
+/-- The point `rho·g^4` (`55`) and the segment `point·pack_g` (`56`), the five loads through
+`fs0` (from `57`), the padding run at `62`, the permutation squeezing the segment coordinate (its run
+from `67`), stored; the committed outputs' value read (`83`, its cells `89`, `91`). -/
 def vkSegT : List Stmt :=
   [.atom (.const (.n 54) (word 16 0)), .atom (.mul (.n 55) (.n 3) (.n 54)),
     .atom (.mul (.n 56) (.n 55) (.n 11))] ⧺ stLoadT (.n 0) 57 ⧺ padRunT 62 ⧺
@@ -289,7 +286,7 @@ def vkSegT : List Stmt :=
 def vkHeadT : List Stmt := vkBitsT ⧺ vkRoundsT ⧺ vkSegT
 
 /-- **The first claim's record**: `KC_VALUE` is `committed + segment_tree[1]·out_value`, the
-segment's weights `1 + r`, `r` at `161`, `162` (`eqtree_frame` of one coordinate). -/
+segment's weights `1 + r`, `r` at `169`, `170` (`eqtree_frame` of one coordinate). -/
 def vkFirstT : List Stmt :=
   [.atom (.hint (.alloc (.n 92) 286)), .atom (.const (.n 93) (word 1 0)),
     .atom (.load (.n 93) (.n 92) 1), .atom (.const (.n 94) (word 16 0)),
@@ -302,20 +299,31 @@ def vkFirstT : List Stmt :=
 
 /-! ## The twelve steps -/
 
+/-- Where step `s ≥ 1` starts: past step `s - 1`. -/
+def stepB : ℕ → ℕ
+  | 0 => 0
+  | 1 => step0I + 9
+  | s + 2 => stepEnd (s + 1) (stepB (s + 1))
+
+theorem stepB_succ : ∀ {s : ℕ}, 1 ≤ s → stepB (s + 1) = stepEnd s (stepB s)
+  | _ + 1, _ => rfl
+
+/-- The value a step's claim pointer is computed from: `claims` for step `0`, for step `s ≥ 1` the next claim's
+pointer in step `s - 1`, `claims·g^(22 s)`. -/
+def claimV (s : ℕ) : ℕ := if s = 0 then 92 else stepB s - 3
+
+/-- Step `s ≥ 1` on what step `s - 1` returns, the pointer and the cursor its last two values. -/
+def stepS (s : ℕ) : List Stmt :=
+  stepT s (stepB s) (stepB s - 2) (stepB s - 1) (claimV (s - 1)) (claimV s)
+
 /-- **The twelve steps.** -/
-def vkStepsT : List Stmt :=
-  stepT0 ⧺
-  stepT 1 219 217 218 92 216⧺
-  stepT 2 250 248 249 216 247⧺
-  stepT 3 280 278 279 247 277⧺
-  stepT 4 319 317 318 277 316⧺
-  stepT 5 356 354 355 316 353⧺
-  stepT 6 395 393 394 353 392⧺
-  stepT 7 424 422 423 392 421⧺
-  stepT 8 461 459 460 421 458⧺
-  stepT 9 495 493 494 458 492⧺
-  stepT 10 534 532 533 492 531⧺
-  stepT 11 571 569 570 531 568
+def vkStepsT : List Stmt := stepT0 ⧺ ((List.range' 1 11).map stepS).flatten
+
+theorem mem_stepT0 {st : Stmt} (h : st ∈ stepT0) : st ∈ vkStepsT := List.mem_append_left _ h
+
+theorem mem_stepS {s : ℕ} (h1 : 1 ≤ s) (hs : s < 12) {st : Stmt} (h : st ∈ stepS s) : st ∈ vkStepsT :=
+  List.mem_append_right _ (List.mem_flatten.2
+    ⟨_, List.mem_map.2 ⟨s, List.mem_range'_1.2 (by omega), rfl⟩, h⟩)
 
 /-! ## The opening -/
 
@@ -331,12 +339,12 @@ def eqLowT (b : ℕ) : List Stmt :=
       .atom (.add (.n (c + 4)) (.n (c + 2)) (.n (c + 3))),
       .atom (.mul (.n (c + 5)) (.n (if j = 0 then b + 4 else c - 1)) (.n (c + 4)))]).flatten
 
-/-- **The opening up to the slices**: the five loads through the last layer's pointer (`597`), the
-`0`-bit grind's permutation (`gamma` at `604`), the batch `last + gamma·(committed + gamma·in_value)`,
-the address of `gamma`'s run (`622`), `keccak_plain_rounds` over the pack (`623`), `eq(rho, z)`
-(`648`), the last claim's point (`649`), the first record, the loop over the pack coordinates
-(`verify_keccak_loop0`), the last record `opened` (`661`), the slot `z_vals·tau_g` (`662`) and
-`keccak_plain_rounds` over it (`666`). -/
+/-- **The opening up to the slices**: the five loads through the last layer's pointer (`605`), the
+`0`-bit grind's permutation (`gamma` at `627`), the batch `last + gamma·(committed + gamma·in_value)`,
+the address of `gamma`'s run (`633`), `keccak_plain_rounds` over the pack (from `634`), `eq(rho, z)`
+(`659`), the last claim's point (`660`), the first record, the loop over the pack coordinates
+(`verify_keccak_loop0`), the last record `opened` (`672`), the slot `z_vals·tau_g` (`673`) and
+`keccak_plain_rounds` over it (from `677`). -/
 def vkOpenT : List Stmt :=
   stLoadT (.n 605) 607 ⧺
   [permA (rateIns 0 [] 63 ++ vRun 607 5) (vRun 612 13)] ⧺ challengeT (.n 612) (.n 613) 625 ⧺
@@ -515,7 +523,7 @@ def owinLanesT : List ℕ → ℕ → ℕ → List Stmt × ℕ × ℕ
 /-- The lanes with windows. -/
 def owinLanes : List ℕ := (List.range 25).filter fun l ↦ owinsOf l ≠ []
 
-/-- **The committed outputs' total** from `3624`: the lane words times `prefix[8]`, then the
+/-- **The committed outputs' total** from `3568`: the lane words times `prefix[8]`, then the
 windows. -/
 def totalT : List Stmt × ℕ × ℕ :=
   let w := owinLanesT owinLanes 3569 3568

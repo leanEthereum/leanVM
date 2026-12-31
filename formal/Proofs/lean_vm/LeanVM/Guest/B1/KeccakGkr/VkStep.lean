@@ -367,7 +367,7 @@ theorem stepT_holdsL {s b : ℕ} (hs1 : 1 ≤ s)
   obtain ⟨xs, c', S', t', hxs, hrun, htok, hcr', hrets⟩ := hm S ht (τ - 3) s c 0
     (by omega) (by omega) rfl rfl rfl hcr0 (fun h ↦ absurd h (by decide)) rfl
   rw [show τ - 3 + 3 = τ by omega] at hrun
-  have hE : stepEnd s b = T + 10 := by simp only [stepEnd, ← hT, stepTailSz, hs0, ↓reduceIte]
+  have hE : stepEnd s b = T + 10 := by simp only [stepEnd, ← hT]
   simp only [List.cons.injEq, and_true] at hrets
   refine ⟨xs, c', S', hxs, by simpa [plainStart] using hrun, ?_, hcr', ?_, ?_, hn⟩
   · rw [hE, show T + 10 - 2 = T + 8 by omega, hrets.1]; exact htok

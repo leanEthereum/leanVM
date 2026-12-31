@@ -57,10 +57,10 @@ theorem vkFinA_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ vkFi
     ∀ {next : Prop} {kret : List E → Prop}, next → Stmt.HoldsList C rd σ vkFinA next kret :=
   vkFinA_completeS fin_st hσ hg hW
 
-theorem vkE_eq : vkE = 4287 := by decide +kernel
+theorem lt_vkE : 678 < vkE := by decide +kernel
 
 /-- The tail's product, on a variable for `vkE`, which the elaborator would evaluate to compare the values' numbers. -/
-private theorem finTail_mul {n : ℕ} (hn : n = 4287)
+private theorem finTail_mul {n : ℕ} (hn : 678 < n)
     (hg : ∀ a, Stmt.atom a ∈ vkFinTail → Good rd vkSt w σ a)
     (hm : Stmt.atom (.mul (.n (n + 9)) (.n 678) (.n (n + 8))) ∈ vkFinTail) :
     σ (.n (n + 9)) = σ (.n 678) * σ (.n (n + 8)) :=
@@ -80,7 +80,7 @@ theorem vkFinTail_complete (hg : ∀ s ∈ vkFinTail, GoodS rd vkSt w σ s)
   have p7 : σ (.n (vkE + 7)) = σ (.n (vkE + 6)) := gA (.copy (.n (vkE + 7)) (.n (vkE + 6))) (by simp [vkFinTail])
   have c8 : σ (.n (vkE + 8)) = word 27 0 := gA (.const (.n (vkE + 8)) (word 27 0)) (by simp [vkFinTail])
   have m9 : σ (.n (vkE + 9)) = σ (.n 678) * σ (.n (vkE + 8)) :=
-    finTail_mul vkE_eq gA (by simp [vkFinTail])
+    finTail_mul lt_vkE gA (by simp [vkFinTail])
   have p10 : σ (.n (vkE + 10)) = σ (.n (vkE + 9)) :=
     gA (.copy (.n (vkE + 10)) (.n (vkE + 9))) (by simp [vkFinTail])
   have e10 : σ (.n (vkE + 10)) = σ (.n 678) * gen ^ 64 := by rw [p10, m9, c8, word_g64]

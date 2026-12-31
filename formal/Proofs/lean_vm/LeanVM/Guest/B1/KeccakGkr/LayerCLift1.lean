@@ -61,8 +61,8 @@ theorem layer_fn {first : ℕ} (hf : first < 2) :
     ∃ fn, coreProgram.find? (layerName first) = some fn ∧ fn.body = layerT first ∧
       fn.params = (List.range 11).map V.n := by
   interval_cases first
-  · exact ⟨_, find_layer265, layer_body265, rfl⟩
-  · exact ⟨_, find_layer264, layer_body264, rfl⟩
+  · exact ⟨_, find_layer_L0, layer_body265, rfl⟩
+  · exact ⟨_, find_layer_L1, layer_body264, rfl⟩
 
 theorem layer_loop {first : ℕ} (hf : first < 2) :
     coreProgram.loop (layerName first) = false := by

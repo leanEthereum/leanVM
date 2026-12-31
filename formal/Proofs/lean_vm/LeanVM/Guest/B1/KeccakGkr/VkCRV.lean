@@ -25,10 +25,10 @@ import Mathlib.Tactic.IntervalCases
 # The computed pointers
 
 On the layout (`Ctx`), the honest valuation's pointers the body computes before loading through
-them: the challenge's cell `rho·g^τ` (`57`), the opening's last record (`661`), step `s ≥ 1`'s
+them: the challenge's cell `rho·g^τ` (`56`), the opening's last record (`672`), step `s ≥ 1`'s
 point at its `τ - 4`th coordinate (`stepB s + 1`) and flips (`stepB s + 6 + 2j`), loaded from
-claim `s`'s record, and the last claim's point at its `τ - 4`th coordinate (`1207`), local point
-(`1312`) and lanes (`2565`). Layer `k`'s buffers start at `layBase fs fps k`.
+claim `s`'s record, and the last claim's point at its `τ - 4`th coordinate (`1615`), local point
+(`1720`) and lanes (`2973`). Layer `k`'s buffers start at `layBase fs fps k`.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -88,13 +88,9 @@ private theorem bits_mem {s : Stmt} (hs : s ∈ vkBitsT) : s ∈ vkT := by
     (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hs)))))))
 
 private theorem stepS_mem {s : ℕ} (h1 : 1 ≤ s) (h2 : s < 12) {x : Stmt} (hx : x ∈ stepS s) : x ∈ vkT := by
-  have hV : x ∈ vkStepsT := by
-    rw [vkStepsT_eq]
-    simp only [List.mem_append]
-    interval_cases s <;> simp only [hx, true_or, or_true]
   unfold vkT
   exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-    (List.mem_append_right _ hV))))
+    (List.mem_append_right _ (mem_stepS h1 h2 hx)))))
 
 private theorem stepCore_mem {s : ℕ} (h1 : 1 ≤ s) (h2 : s < 12) {x : Stmt} (hx : x ∈ stepCore s (stepB s)) :
     x ∈ vkT :=
@@ -126,14 +122,14 @@ private theorem val11 (h : D.Ok) : D.σA fs cert rd A fp outs (.n 11) = gen ^ (D
   exact (vkBits_complete (C := fun _ _ _ ↦ True) h.1 h.2.1 (fun s hs hp ↦ σA_good (bits_mem hs) hp)
     σA_params.2.2.1 hbits).1
 
-private theorem w84 : D.w fs cert fp outs 92 = ptr (D.b92 fs fp) := by
+private theorem w92 : D.w fs cert fp outs 92 = ptr (D.b92 fs fp) := by
   simp (config := { decide := true }) [w]
 
-private theorem w54 : D.w fs cert fp outs 53 = ptr (vkB53 fs fp) := by
+private theorem w53 : D.w fs cert fp outs 53 = ptr (vkB53 fs fp) := by
   simp (config := { decide := true }) [w]
 
-private theorem σ84 : D.σA fs cert rd A fp outs (.n 92) = ptr (D.b92 fs fp) := by
-  rw [σA_alloc (n := 286) (rv_mem (by simp [rvList])), w84]
+private theorem σ92 : D.σA fs cert rd A fp outs (.n 92) = ptr (D.b92 fs fp) := by
+  rw [σA_alloc (n := 286) (rv_mem (by simp [rvList])), w92]
 
 private theorem claims_getD (h : D.Ok) (rhoE wtsE : ℕ) (pre : List ℕ) {s : ℕ} (h1 : 1 ≤ s)
     (h2 : s < 13) {i : ℕ} (hi : i < 22) :
@@ -155,7 +151,7 @@ private theorem claims_load (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs d
   rw [bufA_eq] at hm
   have hr := memL_entry hm (List.mem_cons_of_mem _ (List.mem_cons_self ..))
   rw [List.take_of_length_le (by rw [claims_len h])] at hr
-  rw [σ84, ← claims_getD h A.rhoE A.wtsE fps h1 h2 hi]
+  rw [σ92, ← claims_getD h A.rhoE A.wtsE fps h1 h2 hi]
   exact ClaimLay.getD_load hr (by rw [claims_len h]; omega)
 
 /-- A load of a claim's record word that is not a store reads it. -/
@@ -166,7 +162,7 @@ private theorem rec_val (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
   load_val (gA hm rfl) hS (claims_load h hc h1 h2 hi)
 
 /-- The challenge's cell, `rho·g^τ`. -/
-theorem val57 (h : D.Ok) (_hc : D.Ctx fs cert κ rd A fp fps outs dems) :
+theorem valSeg (h : D.Ok) (_hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     D.σA fs cert rd A fp outs (.n 56) = ptr (A.rhoE + D.τ) := by
   have G : ∀ {t : Atom}, Stmt.atom t ∈ vkT → pinB (.atom t) = false →
       Good rd vkSt (D.w fs cert fp outs) (D.σA fs cert rd A fp outs) t := fun ht hp ↦ σA_good ht hp
@@ -181,7 +177,7 @@ theorem val57 (h : D.Ok) (_hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     show 4 + (D.τ - 4) = D.τ by omega, ptr_mul_gen_pow]
 
 /-- The opening's last record, `records·g^(5m)`. -/
-theorem val718 (h : D.Ok) (_hc : D.Ctx fs cert κ rd A fp fps outs dems) :
+theorem valOpened (h : D.Ok) (_hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     D.σA fs cert rd A fp outs (.n 672) = ptr (vkB53 fs fp + 5 * D.nm) := by
   have G : ∀ {t : Atom}, Stmt.atom t ∈ vkT → pinB (.atom t) = false →
       Good rd vkSt (D.w fs cert fp outs) (D.σA fs cert rd A fp outs) t := fun ht hp ↦ σA_good ht hp
@@ -194,7 +190,7 @@ theorem val718 (h : D.Ok) (_hc : D.Ctx fs cert κ rd A fp fps outs dems) :
   have m718 := mulG (by norm_num) (by norm_num)
     (G (t := .mul (.n 672) (.n 53) (.n 671)) (rv_mem (by simp [rvList])) rfl)
   have e53 : D.σA fs cert rd A fp outs (.n 53) = ptr (vkB53 fs fp) := by
-    rw [σA_allocDyn (n := 52) (rv_mem (by simp [rvList])), w54]
+    rw [σA_allocDyn (n := 52) (rv_mem (by simp [rvList])), w53]
   calc D.σA fs cert rd A fp outs (.n 672) = ptr (vkB53 fs fp) * gen ^ (5 * D.nm) := by
         rw [m718, m717, m716, m715, e53, val11 h]; simp only [nm]; ring
     _ = _ := ptr_mul_gen_pow _ _
@@ -236,7 +232,7 @@ theorem valStepFl (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) {s : 
   rw [D.layer_y h (by omega)]
 
 /-- The last claim's point at its coordinate `τ - 4`. -/
-theorem val1652 (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
+theorem valLastPt (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     D.σA fs cert rd A fp outs (.n 1615) = ptr (layBase fs fps 11 + (D.τ - 4)) := by
   have G : ∀ {t : Atom}, Stmt.atom t ∈ vkT → pinB (.atom t) = false →
       Good rd vkSt (D.w fs cert fp outs) (D.σA fs cert rd A fp outs) t := fun ht hp ↦ σA_good ht hp
@@ -248,7 +244,7 @@ theorem val1652 (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
   exact ptr_mul_gen_pow (layBase fs fps 11) (D.τ - 4)
 
 /-- The last claim's local point. -/
-theorem val1757 (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
+theorem valLastLocal (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     D.σA fs cert rd A fp outs (.n 1720) = ptr (layBase fs fps 11 + (D.τ - 3) + 33) := by
   have e := rec_val (d := 1720) (s := 12) (i := 4) h hc (by norm_num) (by norm_num) (by norm_num)
     (rv_mem (by simp [rvList])) (not_mem_of_noneIn rv_st _ (by simp))
@@ -257,7 +253,7 @@ theorem val1757 (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
   rw [D.layer_y h (by norm_num)]
 
 /-- The last claim's lanes. -/
-theorem val3010 (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
+theorem valLastLanes (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     D.σA fs cert rd A fp outs (.n 2973) = ptr (layBase fs fps 11 + (D.τ - 3) + 44) := by
   have e := rec_val (d := 2973) (s := 12) (i := 3) h hc (by norm_num) (by norm_num) (by norm_num)
     (rv_mem (by simp [rvList])) (not_mem_of_noneIn rv_st _ (by simp))
