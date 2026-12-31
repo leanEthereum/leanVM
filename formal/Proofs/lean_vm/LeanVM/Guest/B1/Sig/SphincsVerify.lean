@@ -67,8 +67,8 @@ theorem length_spForsBytes (ρ : SphName → E) :
 
 theorem length_spLayerBytes (ρ : SphName → E) (ρl : ℕ → LName → E) (l : ℕ) :
     (spLayerBytes ρ ρl l).length = 4 + chainCount * valueBytes + layerHeights.getD l 0 * valueBytes := by
-  simp only [spLayerBytes, spChainBytes, spPathBytes, spCounterBytes, List.length_append, List.length_map,
-    List.length_range, length_flatMap_range (length_spChainValue (ρl l)),
+  simp only [spLayerBytes, spChainBytes, spPathBytes, length_spCounterBytes, List.length_append,
+    length_flatMap_range (length_spChainValue (ρl l)),
     length_flatMap_range (fun _ => length_wordValue _), valueBytes]
 
 /-- **`spSigOf` keeps its bytes**: `spSigBytes` has `signatureByteCount` of them. -/

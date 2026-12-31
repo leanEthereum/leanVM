@@ -98,7 +98,7 @@ theorem packRunF_chain (R G1 G2 CH CL : ℕ → E) (Inv : ℕ → KeccakState �
 /-! ## A round -/
 
 /-- The rate values of a squeeze of two words read at `b + 1`, `b + 10` (their cells at `b + 7`,
-`b + 9`, `b + 16`, `b + 18`), the zeros `z … z + 3` past them. -/
+`b + 9`, `b + 16`, `b + 18`), the padding run's zero `z` past them. -/
 def rate2 (b z : ℕ) : List V := rateIns 2 [.n (b + 7), .n (b + 9), .n (b + 16), .n (b + 18)] z
 
 /-- Round `q` reads its coordinate and two coefficients, then `pre` (the first round's loads through
@@ -107,7 +107,7 @@ the record's pointer and the padding run), permutes into the run from `c`, takes
 def packRoundT (pp cu pt : V) (q b c : ℕ) (pre : List Stmt) (cap : List V) (z : ℕ) (cl : V) :
     List Stmt :=
   [.atom (.load (.n b) pp q)] ⧺ fsNextT cu (2 * q) (b + 1) ⧺ fsNextT cu (2 * q + 1) (b + 10) ⧺
-    pre ⧺ [permA (rate2 b z ++ cap) (vRun c 13) z] ⧺ challengeT (.n c) (.n (c + 1)) (c + 13) ⧺
+    pre ⧺ [permA (rate2 b z ++ cap) (vRun c 13)] ⧺ challengeT (.n c) (.n (c + 1)) (c + 13) ⧺
   [.atom (.load (.n (c + 15)) pt q), .atom (.add (.n (c + 16)) (.n b) (.n (c + 15))),
     .atom (.mul (.n (c + 17)) (.n (c + 16)) (.n (b + 1))),
     .atom (.add (.n (c + 18)) cl (.n (c + 17))),
@@ -136,13 +136,13 @@ theorem fsNextT_facts {cu : V} {off b : ℕ} (H : ∀ a, Stmt.atom a ∈ fsNextT
   ((holds_fsNextT (C := fun _ _ _ ↦ True) cu off b True (fun _ ↦ False)).1
     ((holdsList_atoms (fsNextT_atoms cu off b) True _).2 ⟨H, trivial⟩)).1
 
-/-- **A squeeze of two packed words** on the zero cells and the capacity of `S`: the challenge
+/-- **A squeeze of two packed words** on the padding run's zero and the capacity of `S`: the challenge
 (`challengeT` on the run, at `d + 2`) is the squeeze's, the run is the state after. -/
 theorem sq2_run {b z c d : ℕ} {cap : List V} {S : KeccakState}
     (p1 : FsPackOk σ (.n (b + 1)) (b + 1 + 1) dsObserve)
-    (p2 : FsPackOk σ (.n (b + 10)) (b + 10 + 1) dsObserve) (hz : ∀ j < 4, σ (.n (z + j)) = 0)
+    (p2 : FsPackOk σ (.n (b + 10)) (b + 10 + 1) dsObserve) (hz : σ (.n z) = 0)
     (hc : CapV σ cap S)
-    (hk : (Atom.keccak (rate2 b z ++ cap ++ zeroSlots z) (vRun c 13) fsFlags).Holds rd σ)
+    (hk : (Atom.keccak (rate2 b z ++ cap) (vRun c 13) fsFlags).Holds rd σ)
     (hch : ChallengeOk σ (.n c) (.n (c + 1)) d) :
     σ (.n (d + 2)) = ((⟨S, []⟩ : Fs).absorbAll [σ (.n (b + 1)), σ (.n (b + 10))] dsObserve).squeeze.1 ∧
       RunOf σ (vRun c 13) ((⟨S, []⟩ : Fs).absorbAll [σ (.n (b + 1)), σ (.n (b + 10))]
@@ -152,20 +152,14 @@ theorem sq2_run {b z c d : ℕ} {cap : List V} {S : KeccakState}
       ⟨S, [(σ (.n (b + 1)), dsObserve), (σ (.n (b + 10)), dsObserve)]⟩ := by
     rw [absorbAll_short _ _ _ (by simp)]
     rfl
-  have h0 : σ (.n z) = 0 := hz 0 (by omega)
-  have h1 : σ (.n (z + 1)) = 0 := hz 1 (by omega)
-  have hcl := permV_cells (by simp [rate2, rateIns, hc.length]) ⟨h0, h1⟩ hk
+  have hcl := permV_cells (by simp [rate2, rateIns, hc.length]) hk
   have e1 := fsPackT_cells p1 (hcl _ (by simp [rate2, rateIns]))
   have e2 := fsPackT_cells p2 (hcl _ (by simp [rate2, rateIns]))
   simp only [Prod.ext_iff] at e1 e2
-  have h2 : σ (.n (z + 2)) = 0 := hz 2 (by omega)
-  have h3 : σ (.n (z + 3)) = 0 := hz 3 (by omega)
   have hr : (rate2 b z).map σ = rateOf [(σ (.n (b + 1)), dsObserve), (σ (.n (b + 10)), dsObserve)] := by
-    rw [rateOf_two]
-    simp only [rate2, rateIns, List.take, List.cons_append, List.nil_append, List.map_cons,
-      List.map_nil]
-    rw [← e1.1, ← e1.2, ← e2.1, ← e2.2, h0, h1, h2, h3]
-  have hrun := permV (s := ⟨S, _⟩) hr hc ⟨h0, h1⟩ hk
+    refine rateIns_words (ps := [(σ (.n (b + 1)), dsObserve), (σ (.n (b + 10)), dsObserve)]) (by simp) hz ?_
+    simp [pendCells, ← e1.1, ← e1.2, ← e2.1, ← e2.2]
+  have hrun := permV (s := ⟨S, _⟩) hr hc hk
   rw [habs]
   exact ⟨Tables.runOf_challenge hrun hch, hrun, rfl⟩
 
@@ -176,7 +170,7 @@ theorem packRound_run {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap : List
     {cl : V} (H : ∀ a, Stmt.atom a ∈ packRoundT pp cu pt q b c pre cap z cl → a.Holds rd σ) :
     LoadHolds rd (σ pp) q (σ (.n b)) ∧ LoadHolds rd (σ cu) (2 * q) (σ (.n (b + 1))) ∧
       LoadHolds rd (σ cu) (2 * q + 1) (σ (.n (b + 10))) ∧ LoadHolds rd (σ pt) q (σ (.n (c + 15))) ∧
-      ((∀ j < 4, σ (.n (z + j)) = 0) → ∀ S, CapV σ cap S →
+      (σ (.n z) = 0 → ∀ S, CapV σ cap S →
         σ (.n (c + 15)) = (eqRound ⟨S, []⟩ (σ (.n (b + 1))) (σ (.n (b + 10))) (σ (.n b)) (σ cl)).1 ∧
         σ (.n (c + 22)) =
           (eqRound ⟨S, []⟩ (σ (.n (b + 1))) (σ (.n (b + 10))) (σ (.n b)) (σ cl)).2.1 ∧
@@ -191,7 +185,7 @@ theorem packRound_run {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap : List
       (Or.inr ha)))))
   have mc : ∀ a, Stmt.atom a ∈ challengeT (.n c) (.n (c + 1)) (c + 13) → a.Holds rd σ := fun a ha ↦
     H a (by simp only [packRoundT, List.mem_append]; exact Or.inl (Or.inr ha))
-  have hk := H (.keccak (rate2 b z ++ cap ++ zeroSlots z) (vRun c 13) fsFlags) (by simp [packRoundT, permA])
+  have hk := H (.keccak (rate2 b z ++ cap) (vRun c 13) fsFlags) (by simp [packRoundT, permA])
   have l0 : LoadHolds rd (σ pp) q (σ (.n b)) := H (.load (.n b) pp q) (by simp [packRoundT])
   obtain ⟨l1, p1⟩ := fsNextT_facts m1
   obtain ⟨l2, p2⟩ := fsNextT_facts m2
@@ -272,7 +266,7 @@ def packRemPre : List Stmt :=
   [.atom (.mul (.n 5) (.n 2) (.n 0)), .atom (.mul (.n 6) (.n 3) (.n 0)),
     .atom (.load (.n 7) (.n 6) 0), .atom (.load (.n 8) (.n 5) 0), .atom (.load (.n 9) (.n 5) 11)] ⧺
     fsNextT (.n 9) 0 10 ⧺ fsNextT (.n 9) 1 19 ⧺ stLoadT (.n 8) 28 ⧺ padRunT 33 ⧺
-    [permA (rate2 9 34 ++ vRun 28 5) (vRun 38 13) 34] ⧺ challengeT (.n 38) (.n 39) 51 ⧺
+    [permA (rate2 9 34 ++ vRun 28 5) (vRun 38 13)] ⧺ challengeT (.n 38) (.n 39) 51 ⧺
     [.atom (.mul (.n 54) (.n 4) (.n 0)), .atom (.load (.n 53) (.n 54) 0),
       .atom (.add (.n 55) (.n 7) (.n 53)), addrT 56 (vRun 38 13),
       .atom (.load (.n 56) (.n 5) 1),
@@ -443,8 +437,8 @@ theorem pack8_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some f
   have e368 : σ (.n 368) = σ (.n 367) + σ (.n 1) := HT (.add (.n 368) (.n 367) (.n 1)) (by simp [pk8Tail])
   have e369 : σ (.n 369) = word 2 0 := HT (.const (.n 369) (word 2 0)) (by simp [pk8Tail])
   have e370 : σ (.n 370) = σ (.n 0) * σ (.n 369) := HT (.mul (.n 370) (.n 0) (.n 369)) (by simp [pk8Tail])
-  have hz : ∀ j < 4, σ (.n (42 + j)) = 0 := fun j hj ↦ HR 0 (by omega) (.const (.n (42 + j)) 0)
-    (by interval_cases j <;> simp [pkRound, packRoundT, pkPre, padRunT])
+  have hz : σ (.n 42) = 0 :=
+    HR 0 (by omega) (.const (.n 42) 0) (by simp [pkRound, packRoundT, pkPre, padRunT])
   have hst : StLoadOk rd σ (.n 14) 36 := fun j hj ↦ by
     exact HR 0 (by omega) (.load (.n (36 + j)) (.n 14) (8 + j))
       (by interval_cases j <;> simp [pkRound, packRoundT, pkPre, stLoadT])
@@ -543,9 +537,8 @@ theorem packRem_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some
     H a (by simp only [packRemPre, List.mem_append]; exact Or.inl (Or.inr ha))
   have hst : StLoadOk rd σ (.n 8) 28 := fun j hj ↦ by
     exact H (.load (.n (28 + j)) (.n 8) (8 + j)) (by interval_cases j <;> simp [packRemPre, stLoadT])
-  have hz : ∀ j < 4, σ (.n (34 + j)) = 0 := fun j hj ↦ H (.const (.n (34 + j)) 0)
-    (by interval_cases j <;> simp [packRemPre, padRunT])
-  have hk := H (.keccak (rate2 9 34 ++ vRun 28 5 ++ zeroSlots 34) (vRun 38 13) fsFlags)
+  have hz : σ (.n 34) = 0 := H (.const (.n 34) 0) (by simp [packRemPre, padRunT])
+  have hk := H (.keccak (rate2 9 34 ++ vRun 28 5) (vRun 38 13) fsFlags)
     (by simp [packRemPre, permA])
   have e54 : σ (.n 54) = σ (.n 4) * σ (.n 0) := H (.mul (.n 54) (.n 4) (.n 0)) (by simp [packRemPre])
   have L53 : LoadHolds rd (σ (.n 54)) 0 (σ (.n 53)) := H (.load (.n 53) (.n 54) 0) (by simp [packRemPre])

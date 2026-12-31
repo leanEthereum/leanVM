@@ -126,7 +126,7 @@ theorem openSeed_sound {σ : Val} {next : Prop} {kret : List E → Prop} {seed :
   have eSeed1 := hd 1 (by omega) _ lSeed1
   have eSeed2 := hd 2 (by omega) _ lSeed2
   have hk1' : Stmt.HoldsList C rd σ
-      [permA openSeedIns (vRun (val% «lean_pcs_open» "sp") 13) (val% «lean_pcs_open» "zero")] True
+      [permA openSeedIns (vRun (val% «lean_pcs_open» "sp") 13)] True
       fun _ ↦ True := by
     simpa only [permA, Stmt.HoldsList, Stmt.Holds, and_true] using hk1
   have hp1 := (Tables.permHolds_of (by simp) hk1').1

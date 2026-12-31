@@ -196,22 +196,12 @@ theorem vkHead_complete (hg : ∀ s ∈ vkHeadT, pinB s = false → GoodS rd vkS
     refine ⟨gx (.const (.n 62) _) (by simp [vkSegT, padRunT]), gx (.const (.n 63) _) (by simp [vkSegT, padRunT]),
       gx (.const (.n 64) _) (by simp [vkSegT, padRunT]), gx (.const (.n 65) _) (by simp [vkSegT, padRunT]),
       gx (.const (.n 66) _) (by simp [vkSegT, padRunT])⟩
-  have hz : σ (.n 63) = 0 ∧ σ (.n (63 + 1)) = 0 := ⟨hpad.2.1, hpad.2.2.1⟩
   -- the segment's squeeze
-  have hins : ∀ v ∈ rateIns 0 [] 63 ++ vRun 57 5, (σ v).limb 2 = 0 := by
-    intro v hv
-    rcases List.mem_append.mp hv with hv | hv
-    · simp only [rateIns, List.mem_cons, List.not_mem_nil, or_false] at hv
-      rcases hv with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      all_goals first
-        | exact zero_limb2 hpad.2.1 | exact zero_limb2 hpad.2.2.1 | exact zero_limb2 hpad.2.2.2.1
-        | exact zero_limb2 hpad.2.2.2.2
-    · exact capV_limb2 hcap v hv
-  have hk := keccakA_complete (ins := rateIns 0 [] 63 ++ vRun 57 5) (outs := vRun 67 13) (z := 63)
-    (by simp [rateIns]) (by simp) (gx _ (by simp [vkSegT, permA])) hz hins
   have hr : (rateIns 0 [] 63).map σ = rateOf (⟨S0, []⟩ : Fs).pend :=
-    rateIns_words (σ := σ) (ps := []) (rate := []) (z := 63) (by simp) (by simp) hpad (by omega) rfl
-  have hrun := permV (s := ⟨S0, []⟩) hr hcap hz hk
+    rateIns_words (σ := σ) (ps := []) (rate := []) (z := 63) (by simp) hpad.2.1 rfl
+  have hk := keccakA_complete (ins := rateIns 0 [] 63 ++ vRun 57 5) (outs := vRun 67 13)
+    (by simp [rateIns]) (by simp) (gx _ (by simp [vkSegT, permA])) (permV_even (s := ⟨S0, []⟩) hr hcap)
+  have hrun := permV (s := ⟨S0, []⟩) hr hcap hk
   -- `challenge_from_state`
   have gc : ∀ x, Stmt.atom x ∈ challengeT (.n 67) (.n 68) 80 → Good rd vkSt w σ x :=
     fun x hx ↦ gx x (by simp [vkSegT, hx])

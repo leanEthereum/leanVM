@@ -102,14 +102,14 @@ theorem tableCheck (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       rw [tableSub, hw]
       rfl
     have hw' : w.toNat = bl.length - 1 := hdec
-    let c := SBool.and (.not (.cmp .ult .W64 x (.lit 55))) (.not (.cmp .eq .W64 x (.lit 55)))
+    let c := SBool.and (.not (.cmp .ult .W64 x (.lit 51))) (.not (.cmp .eq .W64 x (.lit 51)))
     have hc : c.eval env = false := by
-      change (!(SBool.cmp .ult .W64 x (.lit 55)).eval env &&
-        !(SBool.cmp .eq .W64 x (.lit 55)).eval env) = false
+      change (!(SBool.cmp .ult .W64 x (.lit 51)).eval env &&
+        !(SBool.cmp .eq .W64 x (.lit 51)).eval env) = false
       rw [cmp_ult_lit env hx (by decide), cmp_eq_lit env hx (by decide), hw']
-      by_cases hl : bl.length - 1 < 55
+      by_cases hl : bl.length - 1 < 51
       · simp [hl]
-      · have : bl.length - 1 = 55 := by omega
+      · have : bl.length - 1 = 51 := by omega
         simp [this]
     change st.pc = (if c.eval env then _ else _) at pc
     rw [hc, ite_eq_right Bool.false_ne_true] at pc

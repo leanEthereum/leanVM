@@ -18,10 +18,10 @@ public import LeanVM.Guest.B1.Sig.SpDigestBits
 claim holds and the index and FORS leaves `(index, indices)` its digest spells:
 
 * the digest cells spell `(index, indices)` (`md`, the windows and the FORS dispatches);
-* the FORS signature (`spForsBytes`) reaches the bottom layer's signed slot (`fors`);
-* layer `l`'s WOTS+C signature, its counter and chains, reaches its leaf slot from its signed slot
+* the FORS signature (`spForsBytes`) reaches the value the bottom layer signs (`fors`);
+* layer `l`'s WOTS+C signature, its counter and chains, reaches its leaf from its signed value
   (`wots`, the layer's call);
-* the lower layers' paths climb from a leaf slot to the next layer's signed slot (`low`) and the top
+* the lower layers' paths climb from a leaf to the value the next layer signs (`low`) and the top
   layer's to the root (`top`).
 
 Each is the premise of one step of `Sphincs.OverPermutation.verifyBytes` (`SpVerifyParts.verifyBytes_of`), so
@@ -42,18 +42,18 @@ structure SpParts (ρ : SphName → E) (ρl : ℕ → LName → E) (P root : Lis
     (indices : List ℕ) : Prop where
   /-- The digest cells `d[0]`, `d[1]` spell the index and the FORS leaves. -/
   md : spMdOf (cellBytes (ρ (.d 0)) ++ cellBytes (ρ (.d 1))) = (index, indices)
-  /-- The FORS signature reaches the bottom layer's signed slot. -/
+  /-- The FORS signature reaches the value the bottom layer signs. -/
   fors : Id.run (forsPublicKeyFromSignature (m := Id) LeanVM.Semantics.keccakF1600 P (position index 0).1
     (position index 0).2 indices (spForsBytes ρ)) = wordValue (ρ (.signed 0))
-  /-- Layer `l`'s WOTS+C signature reaches its leaf slot from its signed slot. -/
+  /-- Layer `l`'s WOTS+C signature reaches its leaf from its signed value. -/
   wots : ∀ l < 3, Id.run (wotsPublicKeyFromSignature (m := Id) LeanVM.Semantics.keccakF1600 P l
     (position index l).1 (position index l).2 (wordValue (ρ (.signed l)))
     (spCounterBytes (ρ (.ctr l)) ++ spChainBytes (ρl l))) = some (wordValue (ρ (.leaf l)))
-  /-- A lower layer's path climbs from its leaf slot to the next layer's signed slot. -/
+  /-- A lower layer's path climbs from its leaf to the value the next layer signs. -/
   low : ∀ l < 2, Id.run (climb (m := Id) (treeNode (m := Id) LeanVM.Semantics.keccakF1600 P l
     (position index l).1) (wordValue (ρ (.leaf l))) (position index l).2
     (chunks (spPathBytes ρ l) valueBytes)) = wordValue (ρ (.signed (l + 1)))
-  /-- The top layer's path climbs from its leaf slot to the root. -/
+  /-- The top layer's path climbs from its leaf to the root. -/
   top : Id.run (climb (m := Id) (treeNode (m := Id) LeanVM.Semantics.keccakF1600 P 2
     (position index 2).1) (wordValue (ρ (.leaf 2))) (position index 2).2
     (chunks (spPathBytes ρ 2) valueBytes)) = root

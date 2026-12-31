@@ -476,10 +476,8 @@ private theorem open_disp (h : OpenSide rd I) {fs : List FnId} (hl : fs.length =
 
 /-- The seed's permutation. -/
 private theorem open_perm1 (h : OpenSide rd I) :
-    (Atom.keccak (openSeedIns ++ zeroSlots (val% «lean_pcs_open» "zero"))
-      (vRun (val% «lean_pcs_open» "sp") 13) fsFlags).Holds rd (openVal I) := by
-  refine (holds_keccak_permA rfl (length_vRun (val% «lean_pcs_open» "sp") 13) ⟨rfl, rfl⟩).mpr
-    ⟨fun k ↦ ?_, fun c ↦ ?_⟩
+    (Atom.keccak openSeedIns (vRun (val% «lean_pcs_open» "sp") 13) fsFlags).Holds rd (openVal I) := by
+  refine (holds_keccak_fs rfl (length_vRun (val% «lean_pcs_open» "sp") 13)).mpr ⟨⟨fun k ↦ ?_, rfl⟩, fun c ↦ ?_⟩
   · have e : ∀ j (hj : j < 13), (openVal I (openSeedIns[j]'hj)).limb 2 = 0 := by
       intro j hj
       interval_cases j <;> first | exact h.seedTop0 | exact h.seedTop1 | exact h.seedTop2 | rfl

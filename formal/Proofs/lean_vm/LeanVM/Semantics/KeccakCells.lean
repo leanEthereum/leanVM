@@ -529,8 +529,8 @@ theorem keccakWritten_getD (write : KeccakWrite) (S : KeccakState) {k : ℕ}
   rw [keccakWritten, List.getD_eq_getElem _ _ (by simpa using hk), List.getElem_map,
     List.getD_eq_getElem _ _ hk]
 
-/-- A limb of a word written past the capacity words' start, of a row whose columns `col` are its
-output's words, is the sum of its columns. -/
+/-- A limb of written word `k < 9`, of a row whose columns `col` are its output's words, is the sum of
+its columns. -/
 theorem keccakWritten_limb (S : KeccakState) (col : ℕ → K)
     (hl : ∀ l < 25, col (keccakOut + l) = laneK S l)
     (hr : ∀ r ∈ outputRuns, col (keccakOut + 25 + outputRuns.idxOf r) =

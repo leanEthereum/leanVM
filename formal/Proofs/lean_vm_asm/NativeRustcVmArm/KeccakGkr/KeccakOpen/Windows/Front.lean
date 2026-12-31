@@ -61,16 +61,16 @@ theorem frame_match (h : KeccakOpenPre a s inst first claim iw m) {st : MachineD
       (by rw [hb.sp]; simp [Sym.eval]) trivial trivial trivial trivial⟩
 
 omit [Host] in
-private theorem record_region [Labels] : inputWindowsRegion = (⟨inputWindowsAddr, 4224⟩ : Region) := by
+private theorem record_region [Labels] : inputWindowsRegion = (⟨inputWindowsAddr, 6336⟩ : Region) := by
   change (⟨inputWindowsAddr, (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length⟩ : Region) = _
   rw [tableBytes]
 
 theorem record_ok (h : KeccakOpenPre a s inst first claim iw m) {st : MachineData} (hb : Body m st)
-    (hv : v < 66) : Readable st (recordAddr v) 64 ∧ InputWindowsAt st := by
+    (hv : v < 99) : Readable st (recordAddr v) 64 ∧ InputWindowsAt st := by
   have hr : inputWindowsRegion ∈ rsOf a inst.size m := by simp
   have hreg := Areas.ok (pre_areas h) (Or.inr hr)
   rw [record_region] at hreg
-  have hsub := sub_ok hreg (o := 64 * v) (n := 64) (show 64 * v + 64 ≤ 4224 by omega)
+  have hsub := sub_ok hreg (o := 64 * v) (n := 64) (show 64 * v + 64 ≤ 6336 by omega)
   have ht := hb.bytesAt (pre_areas h) h.1 hr (o := 0)
     (bs := NativeRustcVm.Data.Item.bytes .keccakInputWindows)
     (show 0 + (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length ≤
@@ -82,7 +82,7 @@ theorem record_ok (h : KeccakOpenPre a s inst first claim iw m) {st : MachineDat
   exact ht
 
 theorem record_frame_wf (h : KeccakOpenPre a s inst first claim iw m) {st : MachineData} (hb : Body m st)
-    (hv : v < 66) : (Env.ofMachine st [(fbA m, 448), (recordAddr v, 64)]).WF := by
+    (hv : v < 99) : (Env.ofMachine st [(fbA m, 448), (recordAddr v, 64)]).WF := by
   have hs := (record_ok h hb hv).1
   obtain ⟨hm, hn, _⟩ := frame_ok h.1 frame_le
   have hr : inputWindowsRegion ∈ rsOf a inst.size m := by simp
@@ -97,7 +97,7 @@ theorem record_frame_wf (h : KeccakOpenPre a s inst first claim iw m) {st : Mach
     rw [← e]
     exact Apart.sub (o := keccakOpenStack - 448) (n := 448) (o' := 64 * v) (n' := 64)
       hstack (noWrap_stackBelow h.1) hread.2 (by decide)
-      (show 64 * v + 64 ≤ 4224 by omega)
+      (show 64 * v + 64 ≤ 6336 by omega)
       (by decide) (by decide)
   exact Env.wf_of ⟨⟨Mapped.kept' hm hb.kept, hn⟩, hs, trivial⟩
     (.cons (by simpa only [List.mem_singleton, forall_eq] using hsep) (.cons nofun .nil))
@@ -127,8 +127,8 @@ private theorem keep_readonly {st st' : MachineData} {env : Env} {S T : SState} 
   exact (hm'.dmem_eq hwf hm0).trans hd
 
 theorem front_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m) (hmul : MulSpec)
-    (hiw : iw.size = 66) (hslots : slots.size = 64) (hinputs : inputs.size = 64) (hrow : row.size = 64)
-    (hv : v < 66) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b18Offset))
+    (hiw : iw.size = 99) (hslots : slots.size = 64) (hinputs : inputs.size = 64) (hrow : row.size = 64)
+    (hv : v < 99) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b18Offset))
     (I : WordHead a m t p sl gamma value iw slots inputs row v st.data) :
     Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b21Offset) ∧
       FirstFactor a m t p sl gamma value iw slots inputs row v u.data ∧
@@ -167,7 +167,7 @@ theorem front_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim i
   have hok1 := local_mul_ok h bu (o := 328) (by decide)
   have hr : ewsRegion (iwA m) keccakInputWords ∈ rsOf a inst.size m := by simp
   have hok2 := external_mul_ok h bu (Areas.ok (pre_areas h) (.inr hr))
-    (Areas.stack_rs (pre_areas h) hr).symm (o := 24 * v) (by change 24 * v + 24 ≤ 24 * 66; omega)
+    (Areas.stack_rs (pre_areas h) hr).symm (o := 24 * v) (by change 24 * v + 24 ≤ 24 * 99; omega)
   have pre : EWMulPre u.data := by
     unfold EWMulPre
     rw [hx0, hx1, hx2]
