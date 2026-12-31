@@ -225,7 +225,7 @@ pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
 
     // 4. One WHIR over the full stack against the combined claim (the
     //    prover takes the stack; no copy).
-    super::whir::recursive_prover_with_prepared_basis(config, stack, initial_basis, target, prover_data, ps)
+    super::whir::recursive_prover_with_prepared_basis(config, stack, initial_basis, target, prover_data, None, ps)
 }
 
 /// Open the stack `stack`, committed in `prover_data`, at the point claim `claim`, in one WHIR opening on `config`, with
@@ -241,6 +241,23 @@ pub fn open_point<const N: usize, H: TreeHash<N>>(
     stack: Vec<F64>,
     claim: StackClaim,
 ) -> Result<(), GrindFailed> {
+    open_oracle(ps, config, prover_data, stack, claim, None)
+}
+
+/// [`open_point`] whose deeper levels keep no codeword of more than `keep_deeper` bytes where the opening can rebuild
+/// the rows a query reads, and with no `keep_deeper` every codeword.
+///
+/// # Errors
+///
+/// [`GrindFailed`] if a grind finds no nonce below [`fiat_shamir_prover::GRIND_TRIES`].
+pub(crate) fn open_oracle<const N: usize, H: TreeHash<N>>(
+    ps: &mut ProverState,
+    config: &WhirConfig,
+    oracle: ProverData<N, H>,
+    stack: Vec<F64>,
+    claim: StackClaim,
+    keep_deeper: Option<usize>,
+) -> Result<(), GrindFailed> {
     let log_n = config.log_n;
     assert!(claim.range().1 <= 1 << log_n, "the claim must live inside the stack");
     let target = claim.value();
@@ -249,10 +266,10 @@ pub fn open_point<const N: usize, H: TreeHash<N>>(
         claims: Vec::new(),
     };
     let lane_vars = log_n - config.folds[0];
-    let (claims, shapes) = (std::slice::from_ref(&claim), &prover_data.shapes);
+    let (claims, shapes) = (std::slice::from_ref(&claim), &oracle.shapes);
     let initial_basis = tracing::info_span!("Basis")
         .in_scope(|| basis::initial_basis(&stack, shapes, log_n, lane_vars, claims, &[F192::ONE], &ring, &[]));
-    super::whir::recursive_prover_with_prepared_basis(config, stack, initial_basis, target, prover_data, ps)
+    super::whir::recursive_prover_with_prepared_basis(config, stack, initial_basis, target, oracle, keep_deeper, ps)
 }
 
 // ---------------------------------------------------------------------------

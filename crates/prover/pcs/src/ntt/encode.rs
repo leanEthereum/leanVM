@@ -2,6 +2,7 @@
 
 use primitives::field::F64;
 use primitives::log2_strict_usize;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::deep::DeepPass;
 use super::gathered::GatheredPass;
@@ -10,6 +11,16 @@ use super::plan::Plan;
 use super::source::{Lanes, Source};
 use super::twiddles::AdditiveNttF64;
 use super::window::Window;
+
+/// [`hold_one_coset`]'s setting.
+static ONE_COSET: AtomicBool = AtomicBool::new(false);
+
+/// From now on, in the whole process, an encode that keeps only its message holds one coset at a time, as on iOS,
+/// not up to four: less memory in the openings' deeper commitments, the gathered pass run once a coset. The same
+/// codewords.
+pub fn hold_one_coset(on: bool) {
+    ONE_COSET.store(on, Ordering::Relaxed);
+}
 
 /// Receives a finished block of codeword rows, as `(first_row, rows)`.
 ///
@@ -42,13 +53,15 @@ pub(crate) enum Codeword {
     BeforeDeep(Vec<F64>, Plan),
     /// No buffer: each row is recomputed from the message of this many lane-major lanes.
     Nothing(Plan, usize),
+    /// No buffer: each row is recomputed from this row-major message.
+    Message(Vec<F64>, Plan),
 }
 
 impl Codeword {
     /// The plan of the encode.
     pub(crate) fn plan(&self) -> &Plan {
         match self {
-            Self::Whole(_, plan) | Self::BeforeDeep(_, plan) | Self::Nothing(plan, _) => plan,
+            Self::Whole(_, plan) | Self::BeforeDeep(_, plan) | Self::Nothing(plan, _) | Self::Message(_, plan) => plan,
         }
     }
 }
@@ -196,6 +209,39 @@ impl AdditiveNttF64 {
             (plan, true) => Codeword::BeforeDeep(data, plan),
             (plan, false) => Codeword::Whole(data, plan),
         }
+    }
+
+    /// [`Self::encode_interleaved_with`] with its deep pass deferred, which keeps only the message where a single
+    /// gathered pass covers the layers before the deep pass, [`Codeword::Message`]. The encode then runs once per half
+    /// of the cosets but at most four (one on iOS or with [`hold_one_coset`]), in a buffer of that many.
+    pub(crate) fn encode_interleaved_message(
+        &self,
+        msg: &[F64],
+        num_ntts: usize,
+        log_inv_rate: usize,
+        on_rows: &RowSink<'_>,
+    ) -> Codeword {
+        let msg_rows = msg.len() / num_ntts;
+        let plan = Plan::new(log2_strict_usize(msg_rows) + log_inv_rate, num_ntts, log_inv_rate);
+        if !(plan.single_gathered_pass() && plan.fuses_rows()) {
+            return self.encode_interleaved_with(msg, num_ntts, log_inv_rate, true, on_rows);
+        }
+        let one = cfg!(target_os = "ios") || ONE_COSET.load(Ordering::Relaxed);
+        let held = ((1usize << log_inv_rate) >> 1).min(if one { 1 } else { 4 });
+        // SAFETY: the fill writes every element before it reads any.
+        let cosets = unsafe {
+            primitives::filled_vec(held * msg.len(), |data| {
+                for first in (0..1usize << log_inv_rate).step_by(held).rev() {
+                    let mut win = Window::uninit(data, num_ntts, first * msg_rows);
+                    let (_, deferred) = self.transform(&mut win, log_inv_rate, Source::Rows(msg), Some(on_rows), true);
+                    assert!(deferred, "the deep pass hands every row over");
+                }
+            })
+        };
+        // The copy comes before the free, so that the freed buffer stays whole for the next large buffers.
+        let message = msg.to_vec();
+        drop(cosets);
+        Codeword::Message(message, plan)
     }
 
     /// Run layers `start..log_d` of a `2^log_d`-row transform in as few sweeps of the buffer as possible.

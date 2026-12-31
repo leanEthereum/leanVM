@@ -373,11 +373,14 @@ impl<const N: usize> LigeroWitness<N> {
 ///
 /// - Each lane of the row-major message is RS-encoded with base-field twiddles.
 /// - The codeword is then Merkle-committed, one leaf per row.
+/// - A codeword of more than `keep_max` bytes is not kept where the encode can rebuild the rows a query reads from the
+///   message, which is kept instead. With no `keep_max`, every codeword is kept.
 pub(crate) fn ligero_commit_ext<const N: usize, H: TreeHash<N>>(
     poly: &[F192],
     log_msg_cols: usize,
     log_num_interleaved: usize,
     log_inv_rate: usize,
+    keep_max: Option<usize>,
 ) -> LigeroWitness<N> {
     let ntt = AdditiveNttF64::standard(log_msg_cols + log_inv_rate);
     let msg_cols = 1usize << log_msg_cols;
@@ -397,6 +400,9 @@ pub(crate) fn ligero_commit_ext<const N: usize, H: TreeHash<N>>(
     )
     .in_scope(|| {
         let on_rows = |row, rows: &[F64]| builder.absorb(row, rows);
+        if keep_max.is_some_and(|max| block_len * row_words * size_of::<F64>() > max) {
+            return ntt.encode_interleaved_message(words(poly), row_words, log_inv_rate, &on_rows);
+        }
         let defer_deep = primitives::REBUILD_OVER_STORE;
         ntt.encode_interleaved_with(words(poly), row_words, log_inv_rate, defer_deep, &on_rows)
     });
@@ -801,12 +807,15 @@ fn fold_rounds(
 ///
 /// Scalars enter the shared transcript as they are transmitted. The caller has already bound the initial commitment
 /// and target.
+///
+/// A deeper level keeps its codeword as [`ligero_commit_ext`] does with `keep_deeper`.
 pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N>>(
     config: &WhirConfig,
     witness: Vec<F64>,
     b_initial: InitialBasis,
     target: F192,
     prover_data: ProverData<N, H>,
+    keep_deeper: Option<usize>,
     ps: &mut ProverState,
 ) -> Result<(), GrindFailed> {
     let r = config.folds.len() - 1;
@@ -902,7 +911,7 @@ pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N
         assert!(mu >= k_next);
         let span = tracing::info_span!("Commit", level = level + 1).entered();
         let wtns_next: LigeroWitness<N> =
-            ligero_commit_ext::<N, H>(&p, mu - k_next, k_next, config.log_inv_rates[level + 1]);
+            ligero_commit_ext::<N, H>(&p, mu - k_next, k_next, config.log_inv_rates[level + 1], keep_deeper);
         drop(span);
         H::add_root(ps, &wtns_next.root());
 
@@ -1133,12 +1142,13 @@ pub(crate) mod tests {
 
     /// [`commit_oracle_with`] of a table's lanes from a first lane on has the root of [`commit`] of the whole table,
     /// and an opening of those lanes gives the proof of [`open_point`] on the whole table: told the lanes' shapes or
-    /// not, keeping a codeword or not, in parts or not. At `log_n` 19 the plan of 34 or more dense lanes rebuilds
-    /// whatever the pool's size.
+    /// not, keeping a codeword or not, in parts or not, opened by [`open_point`] or with deeper levels that keep no
+    /// codeword. At `log_n` 19 the plan of 34 or more dense lanes rebuilds whatever the pool's size, and on a pool of
+    /// 32 threads or more level 1 keeps only its message.
     #[test]
     fn lanes_in_full_leaves_give_the_dense_root_and_proof() {
         let mut rng = StdRng::seed_from_u64(0x1EAD);
-        let mut split_rebuilt = 0;
+        let (mut split_rebuilt, mut opened) = (0, 0);
         for (log_n, first, n_lanes, layout) in [
             (16, 0, 1, 3),
             (16, 0, 43, 1),
@@ -1200,7 +1210,14 @@ pub(crate) mod tests {
                 assert_eq!(data.root(), root, "{context}");
                 split_rebuilt += usize::from(data.split.is_some() && matches!(data.codeword, Codeword::Nothing(..)));
                 let mut ps = ProverState::from_label(b"whir-test");
-                open_point(&mut ps, &pc, data, message.clone(), claim.clone()).unwrap();
+                match opened % 2 {
+                    0 => open_point(&mut ps, &pc, data, message.clone(), claim.clone()).unwrap(),
+                    _ => {
+                        let claim = claim.clone();
+                        crate::stack_open::open_oracle(&mut ps, &pc, data, message.clone(), claim, Some(0)).unwrap();
+                    }
+                }
+                opened += 1;
                 assert_eq!(ps.into_proof(), proof, "{context}");
             }
         }
@@ -1270,7 +1287,7 @@ pub(crate) mod tests {
         let mut rng = StdRng::seed_from_u64(0xC0DE);
         for (k, mu, log_inv_rate) in [(1usize, 4usize, 1usize), (2, 6, 2), (4, 8, 1), (4, 10, 3)] {
             let f: Vec<F192> = (0..1 << (mu + k)).map(|_| rng.random()).collect();
-            let wtns = ligero_commit_ext::<OUT_LEN, Keccak256>(&f, mu, k, log_inv_rate);
+            let wtns = ligero_commit_ext::<OUT_LEN, Keccak256>(&f, mu, k, log_inv_rate, None);
             let rs: Vec<F192> = (0..k).map(|_| rng.random()).collect();
             let p = rs.iter().fold(f, |p, &r| fold_ref(&p, r));
             let queries: Vec<usize> = (0..20).map(|_| rng.random_range(0..wtns.block_len)).collect();

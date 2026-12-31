@@ -72,6 +72,7 @@ mod tests;
 mod twiddles;
 mod window;
 
+pub use encode::hold_one_coset;
 pub(crate) use encode::{Codeword, Keep};
 pub(crate) use kernels::transpose_butterfly_lanes;
 pub use source::LaneShape;

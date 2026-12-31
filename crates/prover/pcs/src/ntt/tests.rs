@@ -482,6 +482,45 @@ fn shaped_and_split_lanes_give_the_plain_encode() {
     assert!(splits > 0, "some shapes split");
 }
 
+/// A row-major encode that keeps only its message hands over the rows of the one that keeps its codeword whole, and
+/// rebuilds the same rows from the message, at sizes whose plan runs one gathered pass and at rates where the encode
+/// holds one coset at a time, half of them or four of them.
+#[test]
+fn a_message_kept_alone_rebuilds_the_rows() {
+    let mut rng = StdRng::seed_from_u64(0xE55A);
+    let mut rebuilt = 0;
+    for (log_rows, lanes, log_inv_rate) in [
+        (14usize, 48usize, 1usize),
+        (14, 48, 2),
+        (13, 96, 1),
+        (15, 24, 3),
+        (13, 48, 3),
+        (13, 48, 4),
+    ] {
+        let log_d = log_rows + log_inv_rate;
+        let ntt = AdditiveNttF64::standard(log_d);
+        let msg: Vec<F64> = (0..lanes << log_rows).map(|_| rng.random()).collect();
+        let len = msg.len() << log_inv_rate;
+        let mut want = vec![F64::ZERO; len];
+        let sink = sink_into(&mut want, lanes);
+        let whole = ntt.encode_interleaved_with(&msg, lanes, log_inv_rate, false, &sink);
+        drop(sink);
+        let mut got = vec![F64::ZERO; len];
+        let sink = sink_into(&mut got, lanes);
+        let kept = ntt.encode_interleaved_message(&msg, lanes, log_inv_rate, &sink);
+        drop(sink);
+        let context = format!("log_rows={log_rows}, lanes={lanes}, rate={log_inv_rate}");
+        assert!(got == want, "handed-over rows, {context}");
+        rebuilt += usize::from(matches!(kept, Codeword::Message(..)));
+        let positions: Vec<usize> = (0..1 << log_d).step_by(37).collect();
+        assert!(
+            ntt.rows(&kept, &[], &positions) == ntt.rows(&whole, &[], &positions),
+            "rows, {context}"
+        );
+    }
+    assert!(rebuilt > 0, "some plan rebuilds from the message");
+}
+
 /// Without the deep writeback, the handed-over rows and the rows finished on demand
 /// must equal the full encode's, wherever the plan splits off a deep pass. Whether a shape
 /// splits depends on the cache budget and the pool, so only some shape must.
