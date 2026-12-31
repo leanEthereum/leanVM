@@ -29,10 +29,10 @@ structure AfterSc (a : Region) (s : TState) (inst : Array EW) (claim : KeccakCla
   body : Body m0 d
   out : SumcheckOut d.dmem (tA m0) a (valueA m0) (pointA m0) (scRun s inst claim m0)
   pointLen : NativeRustcVm.WordAt d.dmem (oA m0) (inst.size + qkeccakSlotBits).toUInt64
-  r14 : reg d .r14 = BitVec.ofNat 64 inst.size
-  r13 : reg d .r13 = tA m0
-  r15 : reg d .r15 = oA m0
-  rbx : reg d .rbx = pointA m0
+  r15 : reg d .r15 = BitVec.ofNat 64 inst.size
+  rbp : reg d .rbp = tA m0
+  rbx : reg d .rbx = oA m0
+  r14 : reg d .r14 = pointA m0
   locals : EntryLocals m0 d inst s
 
 
@@ -68,13 +68,12 @@ theorem sc_wf (h : PreOk a s inst first claim iw m0) {d : MachineData} (hb : Bod
     have : F ≤ N := by decide
     omega
 
-private theorem out_match (h : PreOk a s inst first claim iw m0) {d : MachineData} (hb : Body m0 d) {ret : BitVec 64} :
+private theorem out_match {d : MachineData} (hb : Body m0 d) (hbx : reg d .rbx = oA m0) {ret : BitVec 64} :
     Match (frameEnv m0 d F (argPairs m0 ++ [(oA m0, 2408)]) (fun _ ↦ 0) ret) outS d :=
   match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨hb.fr.rsp_eval, trivial⟩ trivial trivial
     ⟨arg_alias rfl rfl 0, arg_alias rfl rfl 1, arg_alias rfl rfl 2,
-      by change (frameEnv m0 d F (argPairs m0 ++ [(oA m0, 2408)]) (fun _ ↦ 0) ret).load 1 16 8 = oA m0 + 0#64
-         rw [BitVec.add_zero]
-         exact args_load h hb rfl rfl (i := 2) (by decide), trivial⟩
+      by change reg d .rbx = oA m0 + 0#64
+         rw [BitVec.add_zero, hbx], trivial⟩
 
 theorem got_sub {l : Label} {b : BitVec 64} {o n N₀ : Nat}
     (hn : 0 < n) (hl : o + n ≤ N₀) (hno : NativeRustcVm.NoWrap b N₀)
@@ -170,7 +169,7 @@ theorem sumcheck_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0
     (Host.addrOf (k + b3Offset + b3.length)).toBitVec
   have hwf : e.WF := sc_wf h hI.body
   refine exec_at (infix_of b3_in_code (by simp [b3]) hp) run_b3 hwf (fun _ _ ↦ rfl) hpc
-    (out_match h hI.body) fun m hm hpc' ↦ ?_
+    (out_match hI.body hI.out) fun m hm hpc' ↦ ?_
   have hw : ∀ w ∈ (after b3 outS).mem, scWrites w := by unfold scWrites; decide +kernel
   have hw' := after_eq run_b3 ▸ hw
   have hwn {q : BitVec 64} (hq : Written e _ q) :=
@@ -194,38 +193,37 @@ theorem sumcheck_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0
     rw [off_zero, hnS] at hlen
     exact hlen
   have ht : reg m.data .rsi = tA m0 :=
-    (hm.regs _ (.load 0 8 8) (by decide +kernel)).trans (frame_load (o := 0) hI.locals.transcript)
-  have ho : reg m.data .rdi = valueA m0 := hm.regs _ (.ptr 0 24) (by decide +kernel)
+    (hm.regs _ (.load 0 24 8) (by decide +kernel)).trans (frame_load (o := 16) hI.locals.transcript)
+  have ho : reg m.data .rdi = valueA m0 := hm.regs _ (.ptr 0 32) (by decide +kernel)
   have hc : reg m.data .rdx = scInputA m0 := hm.regs _ (.ptr 0 280) (by decide +kernel)
-  let ptS : Sym := .bin .add .W64 (.load 1 16 8) (.lit 8)
+  let ptS : Sym := .bin .add .W64 (.reg .rbx) (.lit 8)
   have hptS : ptS.eval e = pointA m0 := by
-    change e.load 1 16 8 + 8#64 = _
-    rw [args_load h hI.body (env := e) rfl rfl (i := 2) (by decide)]
-    rfl
+    change reg st.data .rbx + 8#64 = _
+    rw [hI.out]
   have h8 : reg m.data .r8 = pointA m0 := (hm.regs _ ptS (by decide +kernel)).trans hptS
   have h4 : reg m.data .rcx = 3#64 := hm.regs _ (.lit 3) (by decide +kernel)
   have h9 : (reg m.data .r9).toNat = ns := by
     rw [show reg m.data .r9 = nS.eval e from hm.regs _ nS (by decide +kernel),
       hnS, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   have hC : NativeRustcVm.EWAt m.data.dmem (scInputA m0) (scClaim s claim m0) := by
-    let v0 : Sym := .bin .xor .W64 (.reg .r15) (.load 0 24 8)
-    let v1 : Sym := .bin .xor .W64 (.reg .r13) (.load 0 32 8)
-    let v2 : Sym := .bin .xor .W64 (.reg .r14) (.load 0 40 8)
+    let v0 : Sym := .bin .xor .W64 (.reg .r15) (.load 0 32 8)
+    let v1 : Sym := .bin .xor .W64 (.reg .r13) (.load 0 40 8)
+    let v2 : Sym := .bin .xor .W64 (.reg .r14) (.load 0 48 8)
     have hz := Match.ewAt_write hm (r := 0) (o := 280) (v0 := v0) (v1 := v1) (v2 := v2) rfl
       (by decide) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     let x := gamma s * (openCommitted m0 + gamma s * openInputValue m0)
     obtain ⟨l0,l1,l2⟩ := NativeRustcVm.ewAt_iff.mp hI.product
-    have w0 : e.load 0 24 8 = x.c0.toBitVec := load_of_wordAt l0
-    have w1 : e.load 0 32 8 = x.c1.toBitVec := by
+    have w0 : e.load 0 32 8 = x.c0.toBitVec := load_of_wordAt l0
+    have w1 : e.load 0 40 8 = x.c1.toBitVec := by
       apply load_of_wordAt
-      change NativeRustcVm.WordAt st.data.dmem (off (fbA m0) 32) x.c1
-      exact off_add (fbA m0) 24 8 ▸ l1
-    have w2 : e.load 0 40 8 = x.c2.toBitVec := by
+      change NativeRustcVm.WordAt st.data.dmem (off (fbA m0) 40) x.c1
+      exact off_add (fbA m0) 32 8 ▸ l1
+    have w2 : e.load 0 48 8 = x.c2.toBitVec := by
       apply load_of_wordAt
-      change NativeRustcVm.WordAt st.data.dmem (off (fbA m0) 40) x.c2
-      exact off_add (fbA m0) 24 16 ▸ l2
-    change NativeRustcVm.EWAt _ _ ⟨UInt64.ofBitVec (reg st.data .r15 ^^^ e.load 0 24 8),
-      UInt64.ofBitVec (reg st.data .r13 ^^^ e.load 0 32 8), UInt64.ofBitVec (reg st.data .r14 ^^^ e.load 0 40 8)⟩ at hz
+      change NativeRustcVm.WordAt st.data.dmem (off (fbA m0) 48) x.c2
+      exact off_add (fbA m0) 32 16 ▸ l2
+    change NativeRustcVm.EWAt _ _ ⟨UInt64.ofBitVec (reg st.data .r15 ^^^ e.load 0 32 8),
+      UInt64.ofBitVec (reg st.data .r13 ^^^ e.load 0 40 8), UInt64.ofBitVec (reg st.data .r14 ^^^ e.load 0 48 8)⟩ at hz
     rw [hI.value.lo, hI.value.mid, hI.value.hi, w0, w1, w2, ← UInt64.toBitVec_xor, ← UInt64.toBitVec_xor,
       ← UInt64.toBitVec_xor, UInt64.ofBitVec_toBitVec, UInt64.ofBitVec_toBitVec, UInt64.ofBitVec_toBitVec] at hz
     exact hz
@@ -246,7 +244,7 @@ theorem sumcheck_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0
           rw [toNat_off (by have : (oA m0).toNat + 2408 ≤ 2 ^ 64 := hn; omega)]; omega)
   have localApart : NativeRustcVm.Apart (scInputA m0) 24 (valueA m0) 32 := by
     have hn' : (fbA m0).toNat + 456 ≤ 2 ^ 64 := cx.noWrap_frame
-    change (off (fbA m0) 280).toNat + 24 ≤ (off (fbA m0) 24).toNat ∨ _
+    change (off (fbA m0) 280).toNat + 24 ≤ (off (fbA m0) 32).toNat ∨ _
     rw [toNat_off (by omega), toNat_off (by omega)]
     omega
   have hpre : SumcheckPlainPre a (tAfter s) (scClaim s claim m0) m.data := by
@@ -262,7 +260,7 @@ theorem sumcheck_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0
     rcases hx with rfl | rfl | rfl | rfl | rfl | rfl
     · exact (h.got.1 l hl).2.2.2 _ (by simp [openWrites, tA])
     · exact (h.got.1 l hl).2.2.2 _ (by simp [reads])
-    · exact got_stack_sub h hl (o := 24) (n := 32) (by decide) (by decide)
+    · exact got_stack_sub h hl (o := 32) (n := 32) (by decide) (by decide)
     · exact got_sub hns' hnr hn
         ((h.got.1 l hl).2.2.2 (oA m0, 2408) (List.mem_map.mpr ⟨oRegion m0, List.mem_append_left _ o_mem, rfl⟩))
     · exact got_stack_sub h hl (o := 280) (n := 24) (by decide) (by decide)
@@ -296,7 +294,7 @@ theorem sumcheck_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0
     · exact hf0 (by decide) (by decide) hc
     · exact ⟨(qPt hp).1, fun hq ↦ (qPt hp).2 (protected_tail h.stack hq)⟩
     · exact ⟨(qT ht).1, fun hq ↦ (qT ht).2 (protected_tail h.stack hq)⟩)
-  have keep {j : Nat} (hj : j < F + 8) (hlo : 8 ≤ j) (h1 : j < 24 ∨ 56 ≤ j) (h2 : j < 280 ∨ 304 ≤ j) :
+  have keep {j : Nat} (hj : j < F + 8) (hlo : 8 ≤ j) (h1 : j < 32 ∨ 64 ≤ j) (h2 : j < 280 ∨ 304 ≤ j) :
       u.data.dmem.get? (off (fbA m0) j) = st.data.dmem.get? (off (fbA m0) j) := by
     refine (hs _ ?_).trans (hm.get?_mem0 hwf (not_written0 hwf hm (by decide +kernel) hj ?_))
     · have hJ : NativeRustcVm.InRange (fbA m0) (F + 8) (off (fbA m0) j) := inRange_off_self hj (by decide)
@@ -327,13 +325,14 @@ theorem sumcheck_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0
     · exact hmissFrame (off_in hfN (by decide) hi')
     · exact outTag_kept h hiR (by decide) hns' hnr hp
     · exact (out_not_t h hoR).1 ht'
-  have h15 : reg m.data .r15 = oA m0 := by
-    have hv := hm.regs .r15 (.load 1 16 8) (by decide +kernel)
-    exact hv.trans (args_load h hI.body (env := e) rfl rfl (i := 2) (by decide))
+  have h15 : reg m.data .r15 = BitVec.ofNat 64 inst.size :=
+    (hm.regs .r15 (.load 0 144 8) (by decide +kernel)).trans (frame_load (o := 136) hI.locals.instSize)
+  have hbp : reg m.data .rbp = tA m0 :=
+    (hm.regs .rbp (.load 0 24 8) (by decide +kernel)).trans (frame_load (o := 16) hI.locals.transcript)
   exact ⟨by rwa [Nat.add_assoc, b3_next] at hpu, hb', hout, hlen',
-    (hsv.1 .r14 rfl).trans ((hm.regs _ (.load 0 144 8) (by decide +kernel)).trans (frame_load (o := 136) hI.locals.instSize)),
-    (hsv.1 .r13 rfl).trans ((hm.regs _ (.load 0 8 8) (by decide +kernel)).trans (frame_load (o := 0) hI.locals.transcript)),
-    (hsv.1 .r15 rfl).trans h15, (hsv.1 .rbx rfl).trans ((hm.regs _ ptS (by decide +kernel)).trans hptS), hlocals⟩
+    (hsv.1 .r15 rfl).trans h15, (hsv.1 .rbp rfl).trans hbp,
+    (hsv.1 .rbx rfl).trans ((hm.regs _ (.reg .rbx) (by decide +kernel)).trans hI.out),
+    (hsv.1 .r14 rfl).trans ((hm.regs _ ptS (by decide +kernel)).trans hptS), hlocals⟩
 
 end
 

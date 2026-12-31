@@ -14,9 +14,8 @@ open NativeVm.Math.Keccak LeanVM.Protocol.Verifier
 
 abbrev firstWin (v : Nat) : Window := (inputWordWindows v).getD 0 default
 abbrev secondWin (v : Nat) : Window := (inputWordWindows v).getD 1 default
-/-- The input words whose run of value bytes meets two lanes, so has a second window: the value
-words of bytes `42…49`, `50…57`, `62…69`, `70…77` and `78…81` (`shapes`). -/
-abbrev splitWord (v : Nat) : Prop := v ∈ [15, 16, 18, 19, 20]
+/-- The input words whose run of value bytes meets two lanes, so has a second window. -/
+abbrev splitWord (v : Nat) : Prop := (secondWin v).len ≠ 0
 abbrev recordAddr [Labels] (v : Nat) : BitVec 64 := off inputWindowsAddr (64 * v)
 
 abbrev scale (gamma : EW) (iw weights : Array EW) (v : Nat) (win : Window) : EW :=
@@ -32,28 +31,28 @@ end
 
 public section
 
-theorem wordCount : keccakInputWords = 27 := rfl
+theorem wordCount : keccakInputWords = 66 := rfl
 
-private theorem shapes : ∀ v : Fin 27,
+private theorem shapes : ∀ v : Fin 66,
     inputWordWindows v = if splitWord v then [firstWin v, secondWin v] else [firstWin v] := by
   decide +kernel
 
-theorem first_fits {v : Nat} (hv : v < 27) :
+theorem first_fits {v : Nat} (hv : v < 66) :
     (firstWin v).slot < 64 ∧ 0 < (firstWin v).len ∧
       (firstWin v).fromBit + (firstWin v).len ≤ 64 ∧ (firstWin v).toBit + (firstWin v).len ≤ 64 := by
-  have h : ∀ v : Fin 27, (firstWin v).slot < 64 ∧ 0 < (firstWin v).len ∧
+  have h : ∀ v : Fin 66, (firstWin v).slot < 64 ∧ 0 < (firstWin v).len ∧
       (firstWin v).fromBit + (firstWin v).len ≤ 64 ∧ (firstWin v).toBit + (firstWin v).len ≤ 64 := by
     decide +kernel
   exact h ⟨v, hv⟩
 
-theorem second_fits {v : Nat} (hv : v < 27) (hs : splitWord v) :
+theorem second_fits {v : Nat} (hv : v < 66) (hs : splitWord v) :
     (secondWin v).slot < 64 ∧ 0 < (secondWin v).len ∧ (secondWin v).fromBit = 0 ∧
       (secondWin v).toBit + (secondWin v).len ≤ 64 := by
-  have h : ∀ v : Fin 27, splitWord v → (secondWin v).slot < 64 ∧ 0 < (secondWin v).len ∧
+  have h : ∀ v : Fin 66, splitWord v → (secondWin v).slot < 64 ∧ 0 < (secondWin v).len ∧
       (secondWin v).fromBit = 0 ∧ (secondWin v).toBit + (secondWin v).len ≤ 64 := by decide +kernel
   exact h ⟨v, hv⟩ hs
 
-theorem prefix_succ (gamma : EW) (iw weights row : Array EW) {v : Nat} (hv : v < 27) :
+theorem prefix_succ (gamma : EW) (iw weights row : Array EW) {v : Nat} (hv : v < 66) :
     wordPrefix gamma iw weights row (v + 1) =
       let lo := window (wordPrefix gamma iw weights row v) (firstWin v) (scale gamma iw weights v (firstWin v))
       if splitWord v then window lo (secondWin v) (scale gamma iw weights v (secondWin v)) else lo := by
@@ -64,15 +63,15 @@ theorem prefix_succ (gamma : EW) (iw weights row : Array EW) {v : Nat} (hv : v <
 private def record (v : Nat) : List UInt64 :=
   Data.windowWords (firstWin v) ++ Data.windowWords (secondWin v)
 
-private theorem tableWords : Data.keccakInputWindows.length = 216 := by decide +kernel
+private theorem tableWords : Data.keccakInputWindows.length = 528 := by decide +kernel
 
-theorem tableBytes : (Data.Item.bytes .keccakInputWindows).length = 1728 := by decide +kernel
+theorem tableBytes : (Data.Item.bytes .keccakInputWindows).length = 4224 := by decide +kernel
 
-private theorem record_exact : ∀ (v : Fin 27) (j : Fin 8),
+private theorem record_exact : ∀ (v : Fin 66) (j : Fin 8),
     Data.keccakInputWindows.getD (8 * v.val + j.val) 0 = (record v).getD j 0 := by
   decide +kernel
 
-private theorem record_word [Labels] {d : DataMem} {v j : Nat} (hv : v < 27) (hj : j < 8)
+private theorem record_word [Labels] {d : DataMem} {v j : Nat} (hv : v < 66) (hj : j < 8)
     (h : NativeRustcVm.BytesAt d inputWindowsAddr (Data.Item.bytes .keccakInputWindows)) :
     WordAt d (off (recordAddr v) (8 * j)) ((record v).getD j 0) := by
   have hj' : 8 * v + j < Data.keccakInputWindows.length := by rw [tableWords]; omega
@@ -85,7 +84,7 @@ private theorem record_word [Labels] {d : DataMem} {v j : Nat} (hv : v < 27) (hj
   rwa [show 8 * (8 * v + j) = 64 * v + 8 * j by omega, ← addr_add_add] at he
 
 /-- The first window descriptor's four words. -/
-theorem record_first [Labels] {d : DataMem} {v : Nat} (hv : v < 27)
+theorem record_first [Labels] {d : DataMem} {v : Nat} (hv : v < 66)
     (h : NativeRustcVm.BytesAt d inputWindowsAddr (Data.Item.bytes .keccakInputWindows)) :
     WordAt d (recordAddr v) (firstWin v).slot.toUInt64 ∧
     WordAt d (off (recordAddr v) 8) (firstWin v).fromBit.toUInt64 ∧
@@ -96,24 +95,15 @@ theorem record_first [Labels] {d : DataMem} {v : Nat} (hv : v < 27)
     record_word hv (j := 1) (by decide) h, record_word hv (j := 2) (by decide) h,
     record_word hv (j := 3) (by decide) h⟩
 
-/-- The second descriptor is read only for the two words that straddle lanes. -/
-theorem record_second [Labels] {d : DataMem} {v : Nat} (hv : v < 27)
+/-- The second descriptor's length is zero for a word with one window. -/
+theorem record_second [Labels] {d : DataMem} {v : Nat} (hv : v < 66)
     (h : NativeRustcVm.BytesAt d inputWindowsAddr (Data.Item.bytes .keccakInputWindows)) :
     WordAt d (off (recordAddr v) 32) (secondWin v).slot.toUInt64 ∧
+    WordAt d (off (recordAddr v) 40) (secondWin v).fromBit.toUInt64 ∧
     WordAt d (off (recordAddr v) 48) (secondWin v).len.toUInt64 ∧
     WordAt d (off (recordAddr v) 56) (secondWin v).toBit.toUInt64 :=
-  ⟨record_word hv (j := 4) (by decide) h, record_word hv (j := 6) (by decide) h,
-    record_word hv (j := 7) (by decide) h⟩
-
-/-- The words without a second window are the set bits of rustc's mask `0x7E27FFF`. -/
-theorem mask_second {v : Nat} (hv : v < 27) :
-    (BitVec.setWidth 32 ((132284415#64).ushiftRight ((BitVec.ofNat 64 v).toNat % RegWidth.W64.bits))).getLsbD 0 =
-      true ↔ ¬ splitWord v := by
-  have h : ∀ v : Fin 27,
-      (BitVec.setWidth 32 ((132284415#64).ushiftRight ((BitVec.ofNat 64 v.val).toNat % RegWidth.W64.bits))).getLsbD 0 =
-        true ↔ ¬ splitWord v := by
-    decide +kernel
-  exact h ⟨v, hv⟩
+  ⟨record_word hv (j := 4) (by decide) h, record_word hv (j := 5) (by decide) h,
+    record_word hv (j := 6) (by decide) h, record_word hv (j := 7) (by decide) h⟩
 
 end
 

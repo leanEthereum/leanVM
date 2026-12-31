@@ -39,7 +39,6 @@ public theorem data_eq : ∀ t : Item, dataAt (itemLabel t) Vm.rodata = some t.b
   | .queryLevels => data_queryLevels
   | .forms => data_forms
   | .terms => data_terms
-  | .keccakSlot => data_keccakSlot
   | .keccakVirtual => data_keccakVirtual
 
 end NativeRustcVmX64.Rodata

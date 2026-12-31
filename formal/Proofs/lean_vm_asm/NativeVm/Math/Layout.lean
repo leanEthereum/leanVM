@@ -40,7 +40,9 @@ theorem keccakVirtual_eq : ∀ c < 208, decide (c ∈ keccakVirtualColumns) = vi
 
 theorem isBlockF_eq (c : Nat) : isBlockF c = !virtualF c := by
   unfold isBlockF virtualF
-  by_cases h : c < 71 <;> by_cases h' : 173 ≤ c <;> simp [h, h'] <;> omega
+  rw [Bool.eq_iff_iff]
+  simp only [decide_eq_true_eq, Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not]
+  omega
 
 /-! ## Sums -/
 
@@ -445,7 +447,7 @@ theorem sumF_congr {κ κ' : Nat → Nat} (h : ∀ c < 208, κ c = κ' c) (kr : 
 theorem plF_congr {κ κ' : Nat → Nat} (h : ∀ c < 208, κ c = κ' c) {c : Nat} (hc : c < 208) :
     plF κ c = plF κ' c := by
   unfold plF
-  simp only [keyF, h c hc, h qkeccak (by decide), sumF_congr h]
+  simp only [keyF, h c hc, sumF_congr h]
 
 /-! ## Powers of two and bit lengths -/
 

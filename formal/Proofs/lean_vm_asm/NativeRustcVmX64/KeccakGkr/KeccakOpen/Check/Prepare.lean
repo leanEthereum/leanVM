@@ -123,22 +123,20 @@ theorem check_mle_step (hp : Placed code k) (h : PreOk a s inst first claim iw m
     (hmle : Spec (Labels.label NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
       MleOfMultilinearEvalPre MleOfMultilinearEvalPost)
     {st : MachineState} {R : MachineState → Prop}
-    (hpc : st.pc = Host.addrOf (k + b37Offset))
+    (hpc : st.pc = Host.addrOf (k + b39Offset))
     (hI : CheckInput a inst first claim iw x m0 st.data) (args : CheckPieces m0 st.data x inst first claim iw)
-    (cont : ∀ st', st'.pc = Host.addrOf (k + b38Offset) → Body m0 st'.data →
+    (cont : ∀ st', st'.pc = Host.addrOf (k + b40Offset) → Body m0 st'.data →
       CheckKeep m0 [144] st.data st'.data → SlotAt m0 st'.data 144 (mleInst x inst claim) →
       reg st'.data .rbx = slotA m0 144 → reg st'.data .r12 = off (oA m0) 8 →
-      reg st'.data .r15 = off (oA m0) 104 →
-      reg st'.data .rbp = x.value.c0.toBitVec → reg st'.data .r13 = x.value.c1.toBitVec →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
-  obtain ⟨hmid, hw, hr⟩ := check_ok37
+  obtain ⟨hmid, hw, hr⟩ := check_ok39
   let rest : List (BitVec 64 × Nat) := [(reg m0 .r8, 1144)]
   have hsize := args.muSize
   have hnat : claim.mu.size.toUInt64.toBitVec.toNat = claim.mu.size := by
     change (BitVec.ofNat 64 claim.mu.size).toNat = claim.mu.size
     exact toNat_ofNat_lt (by omega)
   have hle : F + mleStack ≤ N := by decide
-  let ret := (Host.addrOf (k + b37Offset + b37.length)).toBitVec
+  let ret := (Host.addrOf (k + b39Offset + b39.length)).toBitVec
   let e := checkEnv m0 st.data rest ret
   have hload : e.load 1 24 8 = claim.mu.size.toUInt64.toBitVec :=
     load_ofMachine (r := 1) (n := 1144) (b := reg m0 .r8) rfl args.muWord
@@ -147,9 +145,9 @@ theorem check_mle_step (hp : Placed code k) (h : PreOk a s inst first claim iw m
     change BitVec.ult claim.mu.size.toUInt64.toBitVec 17#64 = true
     rw [BitVec.ult, decide_eq_true_eq, hnat, show (17#64).toNat = 17 from rfl]
     omega
-  have hex : exec b37 claimS = some (after b37 claimS, .call NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel) :=
-    after_eq check_run37 ▸ check_run37
-  refine check_call h.stack hI.ready.body hle (infix_of b37_in_code (by simp [b37]) hp) hpc
+  have hex : exec b39 claimS = some (after b39 claimS, .call NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel) :=
+    after_eq check_run39 ▸ check_run39
+  refine check_call h.stack hI.ready.body hle (infix_of b39_in_code (by simp [b39]) hp) hpc
     hex hmid hw (claimEnv_wf h hI.ready.body) (claimEnv_match hI.ready.body hI.ready.claimPtr)
     (check_mle_spec hmle claim.mu (stepInst x inst)) (o := 144) (by decide)
     (fun _ hm ↦ arg_loc hm (hr (.rdi, loc 144) (by simp))) ?_ ?_
@@ -171,7 +169,7 @@ theorem check_mle_step (hp : Placed code k) (h : PreOk a s inst first claim iw m
       rw [show reg mc .rcx = _ from hm.regs .rcx _ (hr (.rcx, .ite muLt (.load 1 24 8) (.lit 0)) (by simp))]
       change (if muLt.eval e then e.load 1 24 8 else 0#64) = _
       rw [ite_eq_left hcond, hload]
-    have r8 : reg mc .r8 = off (oA m0) 8 := arg_word hm (hr (.r8, word 224) (by simp)) hI.ready.ptPtr
+    have r8 : reg mc .r8 = off (oA m0) 8 := arg_word hm (hr (.r8, word 120) (by simp)) hI.ready.ptPtr
     have r9 : reg mc .r9 = 4#64 := hm.regs .r9 _ (hr (.r9, .lit 4) (by simp))
     obtain ⟨hmapped, hn, ha⟩ := check_slot_ok h.stack hb hle (o := 144) (by decide)
     refine ⟨⟨hb.callStack h.stack hle, si.trans cx.symm, by rw [r9]; decide, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
@@ -183,12 +181,9 @@ theorem check_mle_step (hp : Placed code k) (h : PreOk a s inst first claim iw m
     · rw [dx, cx]; exact (args.mu.keep h.stack hk).slice
     · rw [r8, r9]; exact (args.pointLow.keep h.stack hk).slice
   · intro mc st' hpc' hb' hm hk hsv hv
-    refine cont st' (by rwa [Nat.add_assoc, b37_next] at hpc') hb' hk hv ?_ ?_ ?_ ?_ ?_
+    refine cont st' (by rwa [Nat.add_assoc, b39_next] at hpc') hb' hk hv ?_ ?_
     · exact (hsv.1 .rbx rfl).trans (arg_loc hm (hr (.rbx, loc 144) (by simp)))
-    · exact (hsv.1 .r12 rfl).trans (arg_word hm (hr (.r12, word 224) (by simp)) hI.ready.ptPtr)
-    · exact (hsv.1 .r15 rfl).trans ((arg_reg hm (hr (.r15, .reg .r15) (by simp))).trans hI.r15)
-    · exact (hsv.1 .rbp rfl).trans ((arg_reg hm (hr (.rbp, .reg .rbp) (by simp))).trans hI.rbp)
-    · exact (hsv.1 .r13 rfl).trans ((arg_reg hm (hr (.r13, .reg .r13) (by simp))).trans hI.r13)
+    · exact (hsv.1 .r12 rfl).trans (arg_word hm (hr (.r12, word 120) (by simp)) hI.ready.ptPtr)
 
 end
 

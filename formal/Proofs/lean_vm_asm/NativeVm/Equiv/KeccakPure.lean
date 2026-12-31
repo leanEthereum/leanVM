@@ -183,11 +183,23 @@ theorem keccakOutputWeights_eq (words : Array EW) :
     (fun w _ ↦ toE_getD words w)
   exact h.trans (congrFun outputWeights_fold _).symm
 
+-- State the unfolding as a function equality so the kernel does not evaluate the fold.
+private theorem inputWeights_fold : Verifier.keccakInputSliceWeights = fun rho slots ↦
+    ((List.range Verifier.keccakInputWords).foldl (fun (acc : Array E) v ↦
+      (Verifier.inputWordWindows v).foldl (fun acc win ↦
+        (List.range win.len).foldl (fun acc z ↦
+          acc.modify (win.fromBit + z)
+            (· + rho.getD v 0 * slots.getD win.slot 0 * Verifier.eOfNat (2 ^ (win.toBit + z)))) acc) acc)
+      (Array.replicate 64 0)).toList := rfl
+
 theorem keccakInputSliceWeights_eq (rho slots : Array EW) :
     (Model.keccakInputSliceWeights rho slots).toList.map EW.toE =
-      Verifier.keccakInputSliceWeights (rho.toList.map EW.toE) (slots.toList.map EW.toE) :=
-  keccakWindowWeights_eq _ _ _ _ _ _ fun v win ↦ by
-    rw [EW.toE_mul, toE_getD, toE_getD]
+      Verifier.keccakInputSliceWeights (rho.toList.map EW.toE) (slots.toList.map EW.toE) := by
+  have h := keccakWindowWeights_eq Verifier.keccakInputWords 64 Verifier.inputWordWindows
+    (·.fromBit) (fun v win ↦ rho.getD v 0 * slots.getD win.slot 0)
+    (fun v win ↦ (rho.toList.map EW.toE).getD v 0 * (slots.toList.map EW.toE).getD win.slot 0)
+    (fun v win ↦ by rw [EW.toE_mul, toE_getD, toE_getD])
+  exact h.trans (congrFun (congrFun inputWeights_fold _) _).symm
 
 /-! ## `keccakFirstClaim` -/
 

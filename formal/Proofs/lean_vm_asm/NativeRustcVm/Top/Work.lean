@@ -46,9 +46,9 @@ abbrev workWhirOff : Nat := 336136
 /-- `Work.scratch`. -/
 abbrev workScratchOff : Nat := 373960
 /-- `Work.low`. -/
-abbrev workLowOff : Nat := 541360
+abbrev workLowOff : Nat := 542296
 /-- `Work.scaled`. -/
-abbrev workScaledOff : Nat := 737968
+abbrev workScaledOff : Nat := 738904
 
 /-- The literal offsets are the starts computed from the exact layout. -/
 theorem workOffs_match :
