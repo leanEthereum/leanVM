@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.KeccakGkr.VkCT2
 public import LeanVM.Guest.B1.KeccakGkr.VkCO
 public import LeanVM.Guest.B1.KeccakGkr.VkCX
+import LeanVM.KernelRfl
 import LeanVM.Guest.B1.KeccakGkr.VkCRV
 import LeanVM.Guest.B1.KeccakGkr.VkChecks
 import LeanVM.Guest.B1.KeccakGkr.LayerCG
@@ -101,7 +102,6 @@ theorem ct_claim12 (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
   rw [ct_σ84, ptr_mul_gen_pow, ← D.layer_y h (k := 12) le_rfl]
   exact hr
 
-set_option maxRecDepth 4000 in
 /-- **The opening, the slices, their last challenge, the final check and the return, on the
 layout.** -/
 theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
@@ -163,7 +163,7 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     rfl
   have h679 : StateAt rd (D.σA fs cert rd A fp outs (.n 633)) (⟨S2, []⟩ : Fs).perm := by
     rw [g668, show D.w fs cert fp outs 633 = ptr (fp + cert fn_idx% «verify_keccak» (.n 612)) by
-      simp (config := { decide := true }) [w], ← hS4]
+      kernel_rfl, ← hS4]
     exact stateAt_of_readsAt (ct_r650 hc)
   -- the claims' buffer
   have hC := ct_b84 hc
