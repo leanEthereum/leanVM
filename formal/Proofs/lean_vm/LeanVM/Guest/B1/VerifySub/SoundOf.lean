@@ -60,7 +60,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 theorem vsWords_length (σ : Val) : (vsWords σ).length = 8 := by simp [vsWords]
 
-theorem vsOsArgs_eq (σ : Val) : vsOsArgs σ = [σ (.n (val% «verify_sub» "rate_sel")), σ (.n (val% «verify_sub» "sumcheck_target~1")), σ (.n (val% «verify_sub» "target@151")), σ (.n (val% «verify_sub» "x@9")),
+theorem vsOsArgs_eq (σ : Val) : vsOsArgs σ = [σ (.n (val% «verify_sub» "rate_sel")), σ (.n (val% «verify_sub» "sumcheck_target~1")), σ (.n (val% «verify_sub» "batch_target")), σ (.n (val% «verify_sub» "x@9")),
     σ (.n (val% «verify_sub» "x@10")), σ (.n (val% «verify_sub» "g_total")), σ (.n (val% «verify_sub» "cursor@3")), σ (.n (val% «verify_sub» "sumcheck_target~3")), σ (.n (val% «verify_sub» "g_squares"))] := rfl
 
 theorem vsOsRets_eq (σ : Val) :
@@ -80,7 +80,7 @@ theorem vs_dispatch (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacked_osW)
     (hsp : SplitTabs rd (σ (.n (val% «verify_sub» "sumcheck_target~3")))) (hexp : ExpTables rd (σ (.n 4)))
     (hc : C (Whir.openName m) (vsOsArgs σ) (vsOsRets σ)) :
     Whir.OpenOutW rd m lir (committedLanes placed m) (digestFromHalves (σ (.n 331), σ (.n 334))) S
-      (σ (.n (val% «verify_sub» "target@151"))) (σ (.n 585)) (vsOsRets σ)
+      (σ (.n (val% «verify_sub» "batch_target"))) (σ (.n 585)) (vsOsRets σ)
       (vsOsW rd V (m - Whir.minOpenLog) lir (vsOsArgs σ) (vsOsRets σ)).1
       (vsOsW rd V (m - Whir.minOpenLog) lir (vsOsArgs σ) (vsOsRets σ)).2 := by
   have hn : Whir.openNames.getD (m - Whir.minOpenLog) 0 = Whir.openName m := by
@@ -93,7 +93,7 @@ theorem vs_dispatch (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacked_osW)
   rw [← hn] at hc
   obtain ⟨fn, hfind, hpar, hbody⟩ := hU _ _ _ hc
   refine hos hκ hκw L rd hrd C V hU hC m lir placed hm20 hm32 hl1 hl4 hplaced _
-    (σ (.n (val% «verify_sub» "sumcheck_target~1"))) S (σ (.n (val% «verify_sub» "target@151"))) (σ (.n 331)) (σ (.n 334)) (σ (.n 585)) (σ (.n (val% «verify_sub» "sumcheck_target~3"))) (σ (.n 4))
+    (σ (.n (val% «verify_sub» "sumcheck_target~1"))) S (σ (.n (val% «verify_sub» "batch_target"))) (σ (.n 331)) (σ (.n 334)) (σ (.n 585)) (σ (.n (val% «verify_sub» "sumcheck_target~3"))) (σ (.n 4))
     _ fn _ ht (digestScalars_digestOfScalars _ hz331 hz334).symm hwin hsp hexp (hn ▸ hfind) ?_ hbody
   rw [hpar, vsOsArgs_eq, h114, h337]
 

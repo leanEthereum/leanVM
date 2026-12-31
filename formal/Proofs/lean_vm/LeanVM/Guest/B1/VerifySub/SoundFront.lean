@@ -355,7 +355,7 @@ theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤
   -- the tables
   have hTP : Tables.TablesPre pi logMem slots r.2.1 r.2.2 rd
       [σ (.n (val% «verify_sub» "fs0@2")), σ (.n (val% «verify_sub» "cursor@1")), σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1")), σ (.n (val% «verify_sub» "zeta")), σ (.n (val% «verify_sub» "g_bus_mu")), σ (.n (val% «verify_sub» "dims_g")), σ (.n (val% «verify_sub» "table_rows")),
-        σ (.n (val% «verify_sub» "g_squares")), σ (.n 564), σ (.n (val% «verify_sub» "challenge@6")), σ (.n (val% «verify_sub» "claim_pool")), σ (.n (val% «verify_sub» "chi")), σ (.n (val% «verify_sub» "idx_tab")), σ (.n (val% «verify_sub» "gkr_leaves")),
+        σ (.n (val% «verify_sub» "g_squares")), σ (.n (val% «verify_sub» "fs0@3~7")), σ (.n (val% «verify_sub» "challenge@6")), σ (.n (val% «verify_sub» "claim_pool")), σ (.n (val% «verify_sub» "chi")), σ (.n (val% «verify_sub» "idx_tab")), σ (.n (val% «verify_sub» "gkr_leaves")),
         σ (.n (val% «verify_sub» "stream"))] :=
     ⟨hpi, hzeta, by rw [h316, hrL, hμd], by rw [hrL]; exact hd33, hm1, by omega, ⟨ds, hdsL, hd119⟩,
       expTablesAt_of hexp hwin, hslL, by rw [h564]; exact hW, hidx, hvL', by rw [e526]; exact hleaves⟩

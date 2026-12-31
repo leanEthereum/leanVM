@@ -823,7 +823,7 @@ theorem skReduction_le {L : ℕ} (hL : L ≤ 64) : skReduction.c0.price L ≤ 40
 
 open LeanVM.Extraction.AS in
 theorem skTablePhaseL_length {heights : List ℕ} (hh : ∀ h ∈ heights, h ≤ 30) :
-    (skTablePhaseL heights).length ≤ 437 := by
+    (skTablePhaseL heights).length ≤ 435 := by
   have hM := List.foldl_max_le _ heights 0 (Nat.zero_le _) hh
   have := skSum_length 4 (List.replicate (heights.foldl max 0) false)
   have : (skTablesL (min heights.length 6)).length ≤ lit% nTableCols := by
@@ -980,7 +980,7 @@ theorem body_parts {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ) :
       (skCommitStack lay.stackLog ρ lay.stackLanes).length ≤ 1 ∧
       (skOod lay.stackLog).length ≤ 34 ∧
       (skBus (pushDepthL lay.logMemory lay.logBytecode lay.tableLogHeights)).length ≤ 19100 ∧
-      (skTablePhaseL lay.tableLogHeights).length ≤ 437 ∧
+      (skTablePhaseL lay.tableLogHeights).length ≤ 435 ∧
       (skKeccak (kLen lay.tableLogHeights)).length ≤ 7000 ∧ skRing.length ≤ 17 ∧
       (skWhir lay.stackLog ρ).length ≤ 2800 := by
   have hμ : lay.stackLog ≤ 32 := h.adm.2.1

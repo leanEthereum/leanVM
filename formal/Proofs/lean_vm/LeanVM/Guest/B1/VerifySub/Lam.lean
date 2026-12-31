@@ -151,7 +151,7 @@ theorem vsLamT_holds (hz : PadRunOk σ 7) {S : KeccakState} (hc : (vRun 839 5).m
     {v : E} (hv : σ (.n (val% «verify_sub» "x@11")) = v)
     (h : Stmt.HoldsList C rd σ vsLamT next kret) :
     σ (.n (val% «verify_sub» "challenge@22")) = (⟨S, []⟩ : Fs).squeeze.1 ∧ RunOf σ (vRun 1363 13) (⟨S, []⟩ : Fs).squeeze.2.state ∧
-      σ (.n (val% «verify_sub» "target@151")) = dot (powers (σ (.n (val% «verify_sub» "challenge@22"))) lit% (vsBatched + 2))
+      σ (.n (val% «verify_sub» "batch_target")) = dot (powers (σ (.n (val% «verify_sub» "challenge@22"))) lit% (vsBatched + 2))
         (σ (.n (val% «verify_sub» "target@1")) :: ((sc.take lit% Tables.virtAt ++ sc.drop lit% Tables.virtEnd).map (·.value) ++ [v])) ∧ next := by
   rw [vsLamT, holdsList_append, holdsList_append, holds_cons1] at h
   obtain ⟨hp, h⟩ := Tables.permHolds_of (by simp [vsZeroRate, rateIns]) h

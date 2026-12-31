@@ -26,7 +26,9 @@ namespace LeanVM.Guest.LitRef
 open Lean Elab Term Meta
 
 /-- `lit% t`: the natural number the closed term `t` evaluates to, as a literal. The definitions it
-names are unfolded, the bodies of privately imported ones too. -/
+names are unfolded, the bodies of privately imported ones too. Nothing trusts the evaluation: the
+term it leaves is the literal, as if written by hand, and the kernel checks every proof that reads
+it as such. The statement (`Spec/`, `Security/`, `Bridge/`) uses no `lit%`. -/
 elab:max "lit% " t:term:max : term => do
   let v ← withoutExporting do
     let e ← instantiateMVars (← elabTermAndSynthesize t (mkConst ``Nat))

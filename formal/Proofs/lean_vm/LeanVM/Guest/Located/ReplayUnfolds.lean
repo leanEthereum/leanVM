@@ -72,14 +72,14 @@ theorem unfoldsV_replay (hpa : PlacesAgree) {input : PublicInput} {t : Execution
   rw [hent, hprog] at hn
   have hargs : guestArgCounts.getD j 0 = (coreOf j).params.length := guestArgCounts_coreOf hj2
   have hrets : guestRetCounts.getD j 0 = (infoOf j).2.2.1 := guestRetCounts_eq j hj1 hj2
-  obtain ⟨tf', htf', hnm, hreg, hU⟩ := hpre.2.2
+  obtain ⟨tf', htf', hnm, hself, hU⟩ := hpre.2.2
   obtain rfl := tf_eq htf' hj1 hj2 hnm
   -- the run entered `j` at `fp`: a candidate
   have hmem : (⟨addressOfIndex (guestEntries.getD j 0), fp⟩ : Registers K) ∈ states :=
     mem_statesIn hS hn ((run_le_of_halts hT hn).trans hfuel)
   have htest : enteredTest L.read j args rets
       ⟨addressOfIndex (guestEntries.getD j 0), fp⟩ j = true := by
-    have hs : selfTest L.read j fp = true := (selfTest_iff hj1 hj2).mpr ⟨hj2', hreg⟩
+    have hs : selfTest L.read j fp = true := (selfTest_iff hj1 hj2).mpr ⟨hj2', hself⟩
     simp only [enteredTest, Bool.and_eq_true, decide_eq_true_eq, and_true, true_and, hs]
     exact ⟨by rw [hargs]; exact hw1.symm, by rw [hargs, hrets]; exact hw2.symm⟩
   -- the replay finds a frame

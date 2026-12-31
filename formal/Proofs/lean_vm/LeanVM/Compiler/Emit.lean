@@ -21,7 +21,8 @@ every target is known where its `SET` is written, with no backpatching.
 
 The calling convention: a frame's cells
 `0` and `1` hold the return pc and the caller's frame pointer, the arguments follow from cell
-`2`, then the return cells, then the frame's own pointer. The caller writes them all.
+`2`, then the return cells, then the frame's own pointer (`main`'s frame has none). The caller
+writes all but the return cells.
 
 Invariants: `(emitBlock f b acc).1.size = acc.size + blockSize b`
 (`size_emitBlock`, `Sound/Fills.lean`), which is what makes every `KVal.local` the index of the instruction meant;

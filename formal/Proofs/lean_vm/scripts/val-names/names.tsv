@@ -357,7 +357,7 @@ check_opening_terminal	gmv	0	e994f0e66f31:16/17	44629925517f
 check_opening_terminal	inner_total	0	e994f0e66f31:12/17	e994f0e66f31:15/17
 check_opening_terminal	kappa_base	0	e994f0e66f31:5/17	e994f0e66f31:8/17
 check_opening_terminal	lam_cl	0	e994f0e66f31:6/17	e994f0e66f31:9/17
-check_opening_terminal	lam_pow@149	0	851a1ede2b35:146/147	4099a2dbad0b
+check_opening_terminal	lam_out	0	851a1ede2b35:146/147	4099a2dbad0b
 check_opening_terminal	ood_chain	0	a91334039500	0faf8c710dd7
 check_opening_terminal	ood_z	0	e994f0e66f31:15/17	e8745cc3c159
 check_opening_terminal	pi_chain	0	97ec6789f3c1	449bf890fb1f
@@ -4467,6 +4467,7 @@ verify_lean_pcs_statement_loop0	cond	0	fc15db9d1859	7bcef865ece8
 verify_lean_pcs_statement_loop0	hl	0	7232cd7e745b	eebd221dcb41
 verify_lean_pcs_statement_loop0	tabs	0	e994f0e66f31	8ed4c6d743ff
 verify_lean_pcs_statement_loop0	xc	0	d76c7f65f70a	e994f0e66f31
+verify_sub	batch_target	0	090384570bff	47395271e46d
 verify_sub	bc_point	0	9374d1c99c26	0c014a64f7ba
 verify_sub	bc_value	3	731b8cee5350	89c7b8efeb73
 verify_sub	c_table	0	61be9119e36e	aa7e6ebee544
@@ -4584,7 +4585,6 @@ verify_sub	sumcheck_target~3	0	47395271e46d	6106a7957bfb
 verify_sub	table_rows	0	b6276e8cca57	a0661b2f6ac9
 verify_sub	tabs_at	0	161c4e67bc0d	dcd0fa3ee59d
 verify_sub	target@1	0	7c0fed50bea0	0cc03dae8ba0
-verify_sub	target@151	0	090384570bff	47395271e46d
 verify_sub	tau_keccak_g	0	3e062086a9e1	9859b6366b74
 verify_sub	word_weights	0	fb261ecc7dfc	def7a9917299
 verify_sub	x@1	0	13104c58d79a	7ab7c5497a1e

@@ -56,8 +56,8 @@ theorem termFound : ∃ fn : Fn, coreProgram.find? fn_idx% «check_opening_termi
     fn.params = termParams ∧ fn.body = termT := by
   exact fnIs_sound termCheck_eq
 
-/-- The template's claims end at value `slot_w`, the sum at `claims_sum`, `lam_out` at `lam_pow@149`. -/
-theorem termClaims_end : termClaims.2 = ((val% «check_opening_terminal» "slot_w"), (val% «check_opening_terminal» "claims_sum"), (val% «check_opening_terminal» "lam_pow@149")) := by
+/-- The template's claims end at value `slot_w`, the sum at `claims_sum`, the power of `λ` past them at `lam_out`. -/
+theorem termClaims_end : termClaims.2 = ((val% «check_opening_terminal» "slot_w"), (val% «check_opening_terminal» "claims_sum"), (val% «check_opening_terminal» "lam_out")) := by
   decide +kernel
 
 end
@@ -504,7 +504,7 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
   obtain ⟨hsum, hlamO, -⟩ := claimsT_sound (C := coreProgram.Rel rd) hkb (rk := poolRank)
     hlamC Tables.nClaims 0 claimsStart 15 9 (fun j hj ↦ poolRank_succ (by omega))
     (by rw [hlamC]; simp [poolRank]) hcl
-  rw [show (claimsT (List.range' 0 Tables.nClaims) claimsStart 15 9).2 = ((val% «check_opening_terminal» "slot_w"), (val% «check_opening_terminal» "claims_sum"), (val% «check_opening_terminal» "lam_pow@149")) by
+  rw [show (claimsT (List.range' 0 Tables.nClaims) claimsStart 15 9).2 = ((val% «check_opening_terminal» "slot_w"), (val% «check_opening_terminal» "claims_sum"), (val% «check_opening_terminal» "lam_out")) by
     rw [← termClaims_end, termClaims, List.range_eq_range']] at hsum hlamO
   simp only [zero_add] at hsum hlamO
   have hmem0 : (layout.placement memory0).variableCount = layout.logMemory := by
