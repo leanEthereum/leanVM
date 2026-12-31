@@ -273,11 +273,11 @@ example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInst
     (by decide +kernel)
 
 /-- `main`'s `KECCAK` of the DA claim it checks directly, a plain digest read in the odd layout (the root's three cells,
-`z`'s low limbs and its top limb, then the padding), its two cells written from `fp[137]`. -/
-example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 12549)) =
-    some (OffsetInstruction.keccak 118 119 120 136 130 139 122 137 122 122
+`z`'s low limbs and its top limb, then the padding), its two cells written from `fp[149]`. -/
+example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 12566)) =
+    some (OffsetInstruction.keccak 129 130 131 148 142 151 133 149 133 133
         (.mk { odd := true, two := true })).toLeanIsaInstruction :=
-  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 12549) (by decide +kernel) rfl
+  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 12566) (by decide +kernel) rfl
     (by decide +kernel)
 
 /-- The last slot is padding. -/
