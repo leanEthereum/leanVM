@@ -38,9 +38,11 @@ argument and return counts are the decoder's literal tables
   reaches, within the fuel. `steps_lt_replayFuel`: a halting run from `(g^0, 1)` takes fewer
   than `2^128` steps (it never repeats a state, `run_injective`), so the replay
   with `replayFuel = 2^128` sees every state of a valid execution.
-* `selfTest_iff`: the decided test is the back end's precondition `World.Pre` but for the jump
-  table, which the run writes first, and what callers are asked for (`guestUc`), which reads only
-  the argument words, so it carries over between frames of one call.
+* `selfTest_iff`: the decided test is the clause of the back end's precondition `World.Pre` on the
+  frame alone, that it holds its own frame pointer. That the function is not `main` and that the
+  jump table is written (the run writes it first) do not depend on the frame, and what callers are
+  asked for (`guestUc`) reads only the argument words, so `World.Pre` carries over between frames
+  of one call.
 * **`unfoldsV_replay`** (`Located/ReplayUnfolds.lean`, after the kernel's checks of the windows,
   which give the jump table): on a valid execution, the located relation `RLg` unfolds along the
   replayed frame map: the frame the replay finds is one the run entered, so the callee's contract
@@ -198,9 +200,9 @@ end Replay
 /-! ## The self test, decided -/
 
 /-- **The self test of the frame `fp`**: it holds its own frame pointer, in cell `Compiler.selfFp`.
-The back end's precondition `World.Pre` but for the jump table, which the run writes first, what
-the function's callers are asked for (`guestUc`), which reads only the argument words, and the
-function not being `main`, which no call names. -/
+Of the back end's precondition `World.Pre`, the one clause on the frame alone: that the function is
+not `main` and that its jump table is written do not depend on the frame, and what its callers are
+asked for (`guestUc`) reads only the argument words, which `enteredTest` compares. -/
 def selfTest (rd : K → Option E) (fp : K) : Bool :=
   decide (wordWith rd fp Compiler.selfFp = ofK fp)
 
