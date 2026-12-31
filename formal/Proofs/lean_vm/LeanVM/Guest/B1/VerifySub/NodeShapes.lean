@@ -120,7 +120,7 @@ def vsVtS : Stmt :=
 
 /-- `verify_sub`'s dispatch to `open_stacked`. -/
 def vsOsS : Stmt :=
-  .dispatch (.n (val% «verify_sub» "size_sel")) vsOpen ([val% «verify_sub» "rate_sel", val% «verify_sub» "sumcheck_target~1", val% «verify_sub» "target@151",
+  .dispatch (.n (val% «verify_sub» "size_sel")) vsOpen ([val% «verify_sub» "rate_sel", val% «verify_sub» "sumcheck_target~1", val% «verify_sub» "batch_target",
       val% «verify_sub» "x@9", val% «verify_sub» "x@10", val% «verify_sub» "g_total", val% «verify_sub» "cursor@3",
       val% «verify_sub» "sumcheck_target~3", val% «verify_sub» "g_squares"].map .n)
     ((List.range 5).map fun k => .n ((val% «verify_sub» "sumcheck_target") + k))

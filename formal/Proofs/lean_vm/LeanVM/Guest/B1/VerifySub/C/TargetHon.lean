@@ -25,7 +25,7 @@ import LeanVM.Guest.LitRef
 
 `vs_lamHolds`: the batching's statements (`vsLamT`) hold on the honest valuation when its loads read words
 (the claims' values where `vsClaimAt` puts them). `vs_targetHon`: on the oracle `vsWo 0` at the slots
-`honQ`, with the own buffers `S.ownW` in memory, the batching's target (`target@151`) is `S.target`:
+`honQ`, with the own buffers `S.ownW` in memory, the batching's target (`batch_target`) is `S.target`:
 `claim_pool` holds the bus's and the public input's claims' values (`VtHonest.poolW`), `col_eval_words` the
 tables' evaluations (the tables' segment's last words), the stream the out-of-domain value, and
 `ring_switch_target` returns the ring switch's target.
@@ -72,7 +72,7 @@ theorem vs_holdsLd {C : CallRel} (hl : args.length = 6) (hb : ∀ v ∈ vsKecBas
 
 /-- The batching's statements other than its steps. -/
 theorem vsLamT_auto : ∀ t ∈ (permA (vsZeroRate ++ vRun 839 5) (vRun 1363 13) 8 :: challengeT (.n 1363) (.n 1364) 1376) ++
-    [vsMul lit% (vsPw vsBatched + 1) lit% (vsPw vsBatched) 365, vsAdd (val% «verify_sub» "target@151") lit% (vsTg vsBatched) lit% (vsPw vsBatched + 1)], spAutoB t = true := by decide +kernel
+    [vsMul lit% (vsPw vsBatched + 1) lit% (vsPw vsBatched) 365, vsAdd (val% «verify_sub» "batch_target") lit% (vsTg vsBatched) lit% (vsPw vsBatched + 1)], spAutoB t = true := by decide +kernel
 
 /-- **The batching's statements hold** on the honest valuation whose claims' words are read. -/
 theorem vs_lamHolds (hl : args.length = 6) (hb : ∀ v ∈ vsKecBase, (ς (.n v)).limb 2 = 0)
@@ -83,7 +83,7 @@ theorem vs_lamHolds (hl : args.length = 6) (hb : ∀ v ∈ vsKecBase, (ς (.n v)
     Stmt.HoldsList (fun _ _ _ ↦ True) rd ς vsLamT True (fun _ ↦ True) := by
   refine vs_holdsLd hl hb vsLamT vsLamT_mem (fun s hs ↦ ?_) trivial
   have hs' : s ∈ (permA (vsZeroRate ++ vRun 839 5) (vRun 1363 13) 8 :: challengeT (.n (val% «verify_sub» "nxt[0]@24")) (.n (val% «verify_sub» "nxt[1]@24")) 1376) ++
-      [vsMul lit% (vsPw vsBatched + 1) lit% (vsPw vsBatched) 365, vsAdd (val% «verify_sub» "target@151") lit% (vsTg vsBatched) lit% (vsPw vsBatched + 1)] ∨ ∃ i < vsBatched, s ∈ vsLamStep i := by
+      [vsMul lit% (vsPw vsBatched + 1) lit% (vsPw vsBatched) 365, vsAdd (val% «verify_sub» "batch_target") lit% (vsTg vsBatched) lit% (vsPw vsBatched + 1)] ∨ ∃ i < vsBatched, s ∈ vsLamStep i := by
     rw [vsLamT, List.mem_append, List.mem_append] at hs
     rcases hs with (h | h) | h
     · exact Or.inl (List.mem_append_left _ h)
@@ -116,7 +116,7 @@ theorem vs_targetHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : 
     (hown : ∀ i < 17, ReadsAt rd (ptr (bs.getD i 0)) (S.ownW.getD i [])) {args : List E} (hl : args.length = 6)
     (hpi : (args.getD 0 0, args.getD 1 0) = digestHalves (statementDigest iv c.statement))
     (hiv : (args.getD 2 0, args.getD 3 0) = digestHalves iv) :
-    vsσ rd (vsWo 0 bs ra outs) args (.n (val% «verify_sub» "target@151")) = S.target := by
+    vsσ rd (vsWo 0 bs ra outs) args (.n (val% «verify_sub» "batch_target")) = S.target := by
   have F := S.vsSigFacts hbl
   -- the tables' segment: the claims' values are the bus's, the tables' evaluations and the public input's
   obtain ⟨hOk, hxsT, -, hlT⟩ := S.H_run (S.s4_pend hbl)

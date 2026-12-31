@@ -70,7 +70,7 @@ def vsFramesL : List (Option V × (FnId ⊕ (V × List FnId)) × List V × List 
     (none, .inl fn_idx% «verify_keccak», vsNsV [581, 566, 571, 574, 578, 582, 583, 572, 573, 25],
       vsNsV [584, 585, 586]),
     (none, .inl fn_idx% «ring_switch_target», vsNsV [573, 848], vsNsV [1362]),
-    (none, .inr (.n 341, vsOpenNames), vsNsV [114, (val% «verify_sub» "sumcheck_target~1"), (val% «verify_sub» "target@151"), 331, 334, 337, 585, (val% «verify_sub» "sumcheck_target~3"), 4],
+    (none, .inr (.n 341, vsOpenNames), vsNsV [114, (val% «verify_sub» "sumcheck_target~1"), (val% «verify_sub» "batch_target"), 331, 334, 337, 585, (val% «verify_sub» "sumcheck_target~3"), 4],
       vsNsV [(val% «verify_sub» "sumcheck_target"), (val% «verify_sub» "point"), (val% «verify_sub» "point1"), (val% «verify_sub» "inner_total"), (val% «verify_sub» "yr_at_tail")]),
     (none, .inl fn_idx% «check_opening_terminal», vsNsV [4, 317, 527, 569, 316, 567, 120, 571, 131, 1378, 338, 572,
       849, (val% «verify_sub» "point"), (val% «verify_sub» "point1"), (val% «verify_sub» "inner_total"), (val% «verify_sub» "yr_at_tail"), (val% «verify_sub» "sumcheck_target"), 362, 339], [])]

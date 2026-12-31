@@ -56,7 +56,7 @@ The sections, in order (G = `Guest/Program`), on raw value numbers (the paramete
   (`848`);
 * `vsCtabT`: their Frobenius coefficients `c_table` (`849`), and `ring_switch_target` (`1362`);
 * `vsLamT`: the batching challenge (`1378`) and the target: the claims but the `KECCAK` virtual
-  columns', read from `claim_pool` and `col_eval_words`, and the out-of-domain value last (`target@151`);
+  columns', read from `claim_pool` and `col_eval_words`, and the out-of-domain value last (`batch_target`);
 * `vsTailT`: the address of the batching challenge's run, the dispatch to `open_stacked` on the
   stack's size, the terminal, the deferred claim.
 -/
@@ -313,7 +313,7 @@ abbrev vsBatched : ℕ := Tables.nClaims - Tables.virtN
 target: the ring switch's, the `vsBatched` batched claims, the out-of-domain value. -/
 def vsLamT : List Stmt :=
   permA (vsZeroRate ++ vRun 839 5) (vRun 1363 13) 8 :: challengeT (.n (val% «verify_sub» "nxt[0]@24")) (.n (val% «verify_sub» "nxt[1]@24")) 1376 ⧺
-    (List.range vsBatched).flatMap vsLamStep ⧺ [vsMul lit% (vsPw vsBatched + 1) lit% (vsPw vsBatched) 365, vsAdd (val% «verify_sub» "target@151") lit% (vsTg vsBatched) lit% (vsPw vsBatched + 1)]
+    (List.range vsBatched).flatMap vsLamStep ⧺ [vsMul lit% (vsPw vsBatched + 1) lit% (vsPw vsBatched) 365, vsAdd (val% «verify_sub» "batch_target") lit% (vsTg vsBatched) lit% (vsPw vsBatched + 1)]
 
 /-- `open_stacked`'s specializations, in dispatch order. -/
 def vsOpenNames : List FnId :=
@@ -327,7 +327,7 @@ rate `rate_sel` its first argument, the terminal, the deferred claim. -/
 def vsTailT : List Stmt :=
   [addrT (val% «verify_sub» "sumcheck_target~1") (vRun 1363 13)] ⧺ vsTabsT (val% «verify_sub» "tabs_at") (val% «verify_sub» "sumcheck_target~3") ⧺
   [.dispatch (.n (val% «verify_sub» "size_sel")) vsOpenNames
-      [.n (val% «verify_sub» "rate_sel"), .n (val% «verify_sub» "sumcheck_target~1"), .n (val% «verify_sub» "target@151"), .n (val% «verify_sub» "x@9"), .n (val% «verify_sub» "x@10"), .n (val% «verify_sub» "g_total"), .n (val% «verify_sub» "cursor@3"), .n (val% «verify_sub» "sumcheck_target~3"), .n (val% «verify_sub» "g_squares")] (vsRun (val% «verify_sub» "sumcheck_target") 5),
+      [.n (val% «verify_sub» "rate_sel"), .n (val% «verify_sub» "sumcheck_target~1"), .n (val% «verify_sub» "batch_target"), .n (val% «verify_sub» "x@9"), .n (val% «verify_sub» "x@10"), .n (val% «verify_sub» "g_total"), .n (val% «verify_sub» "cursor@3"), .n (val% «verify_sub» "sumcheck_target~3"), .n (val% «verify_sub» "g_squares")] (vsRun (val% «verify_sub» "sumcheck_target") 5),
     vsCall fn_idx% «check_opening_terminal» [4, 317, 527, 569, 316, 567, 120, 571, 131, 1378, 338,
       572, 849, (val% «verify_sub» "point"), (val% «verify_sub» "point1"), (val% «verify_sub» "inner_total"), (val% «verify_sub» "yr_at_tail"), (val% «verify_sub» "sumcheck_target"), 362, 339] []] ⧺
   (List.range 19).flatMap (fun k ↦ [vsLd ((val% «verify_sub» "s83.u0.s0#0") + k) 317 k, vsLd ((val% «verify_sub» "s83.u0.s0#0") + k) 5 k]) ⧺
