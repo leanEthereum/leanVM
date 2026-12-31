@@ -135,29 +135,29 @@ theorem stores_fold (cx : MCx) (nfp : Cell) : ∀ (as : List Cell) (k0 : ℕ) (s
       exact stores_fold cx nfp as (k0 + 1) _ (by rw [has_addH]; exact hn)
         (fun a' h' => by rw [has_addH]; exact ha a' (List.mem_cons_of_mem _ h'))
 
-/-- A call's stores after its two `SET`s: the arguments, the callee's own pointer, the caller's
-frame pointer and the return address. -/
-def callTail (c : CallSite) : List LOp :=
+/-- A call's stores through its callee frame's pointer: the arguments, the callee's own pointer and the
+return target. -/
+def callStores (c : CallSite) : List LOp :=
   (c.args.zipIdx.map fun (a, k) => LOp.deref c.nfp (argBase + k) a) ++
     [LOp.deref c.nfp selfFp c.nfp, LOp.deref c.nfp 1 c.sfp, LOp.deref c.nfp 0 c.back]
 
 theorem callPre_eq {c : CallSite} (pos : ℕ) (h : c.tail = false) :
     callPre pos c = [LOp.set c.entry (.entry c.callee), LOp.set c.back (.local (pos + c.args.length + 6))] ++
-      callTail c := by
-  simp [callPre, callTail, h]
+      callStores c := by
+  simp [callPre, callStores, h]
 
 /-- The state after a call's stores, from the state at its frame's reservation. -/
 def storesSt (c : CallSite) (st4 : MSt) : MSt :=
   ((st4.addH c.nfp 2).addH c.nfp 1).addH c.nfp 0
 
-theorem callTail_fold (cx : MCx) (c : CallSite) {st0 st4 : MSt} (hn : st0.has c.nfp = true)
+theorem callStores_fold (cx : MCx) (c : CallSite) {st0 st4 : MSt} (hn : st0.has c.nfp = true)
     (h4 : storeArgs st0 c.nfp c.args = some st4) (hsf : st4.has c.sfp = true) (hbk : st4.has c.back = true) :
-    (callTail c).foldlM (opIn cx none) st0 = some (storesSt c st4) := by
+    (callStores c).foldlM (opIn cx none) st0 = some (storesSt c st4) := by
   unfold storeArgs at h4
   obtain ⟨ha, rfl⟩ := need_some h4
   have hS : ∀ x, ((List.range c.args.length).foldl (fun st k => st.addH c.nfp (3 + k)) st0).has x = st0.has x :=
     fun x => by unfold MSt.has; rw [MSt.foldAddH_S]
-  unfold callTail storesSt
+  unfold callStores storesSt
   rw [List.foldlM_append, stores_fold cx c.nfp c.args 0 st0 hn (fun a h => List.all_eq_true.mp ha a h),
     ← List.range_eq_range']
   simp [opIn, hS, hn, has_addH, selfFp, (hS _).symm.trans hsf, (hS _).symm.trans hbk]
@@ -377,7 +377,7 @@ theorem Ok.call_pre (hX : X.Ok) {pos : ℕ} {c : CallSite} {a a1 : Track} {en : 
     {st2 st3 st4 : MSt} {moved : List LHint}
     (hat : CodeAt (blockOps X.pf.fn.body 0) pos (callPre pos c)) (htl : c.tail = false)
     (hnh1 : (hintsAt X.cx (pos + 1)).isEmpty = true)
-    (hnh : ∀ i < (callTail c).length - 1, (hintsAt X.cx (pos + 3 + i)).isEmpty = true)
+    (hnh : ∀ i < (callStores c).length - 1, (hintsAt X.cx (pos + 3 + i)).isEmpty = true)
     (hseg : SegHolds X.Γ (addressOfIndex X.fp) (callPre pos c))
     (hH : HintsAt X.C X.M X.U X.fp a ((X.C.hints[X.pc0 + pos]?).getD []) a1)
     (hg : LeanVM.Compiler.Grows a a1) (hI : X.WInv en nb nxt st2 a1)
@@ -409,8 +409,8 @@ theorem Ok.call_pre (hX : X.Ok) {pos : ℕ} {c : CallSite} {a a1 : Track} {en : 
   have hI2 : X.WInv en nb nxt ((st2.add c.entry).add c.back) b2 :=
     hI.bump rfl rfl rfl hI.hq hgb (hnb.trans hI.next) hcb hmb
   -- the stores, the first one's hints fired
-  cases hct : callTail c with
-  | nil => simp [callTail] at hct
+  cases hct : callStores c with
+  | nil => simp [callStores] at hct
   | cons o os =>
   rw [hct] at hseg' hat'
   have hpos2 : pos + 2 < X.l.code.size := (hX.code (codeAt_cons.mp hat').1).1
@@ -423,10 +423,10 @@ theorem Ok.call_pre (hX : X.Ok) {pos : ℕ} {c : CallSite} {a a1 : Track} {en : 
     exact hintsAt_append _ _ b2 a3 a4 hH3 ⟨a4, hat4, rfl⟩
   have hm4 : MInv X.M X.fp ({ st3 with res := true }.add c.nfp) a4 :=
     MInv.add (MInv.res (hI3.minv.mono hg4) true) (fun _ h => h) hW4
-  have hfold := callTail_fold X.cx c (MSt.has_add.mpr (Or.inl rfl)) h4 hsf hbk
+  have hfold := callStores_fold X.cx c (MSt.has_add.mpr (Or.inl rfl)) h4 hsf hbk
   have hmemT : ∀ o' ∈ o :: os, ∃ off src, o' = LOp.deref c.nfp off src := fun o' h' => by
     rw [← hct] at h'
-    simp only [callTail, List.mem_append, List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at h'
+    simp only [callStores, List.mem_append, List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at h'
     rcases h' with ⟨_, _, rfl⟩ | rfl | rfl | rfl <;> exact ⟨_, _, rfl⟩
   rw [hct] at hfold
   obtain ⟨a5, hs5, hg5, hn5, hc5, hm5, -⟩ := hX.seg_run_m o os (pos + 2) hat'

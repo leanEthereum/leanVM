@@ -424,11 +424,7 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
   have hWst : ∀ off src, LOp.deref nfp off src ∈ dispatchPre pos nfp back x entry sfp first args →
       st5.hasH nfp off = true → J.fp + off < X.U ∧ a4.W (J.fp + off) := by
     intro off src hmem hH
-    obtain ⟨i, hat1⟩ := codeAt_mem hatP0 hmem
-    obtain ⟨op, -, hof, hsm⟩ := hX.op hat1
-    cases hof
-    simp only [OpSmall] at hsm
-    have hlt := (hX.deref_kid (hseg0 _ hmem) hkf hsm.2.1 hkle).1
+    have hlt := (hX.deref_kid hatP0 hseg0 hkf hkle hmem).2.1
     exact ⟨hlt, hm4.H nfp off hH (J.fp + off) (by rw [hnfpM]; simp [pow_add]) (by omega)⟩
   have hfpI : LOp.deref nfp 1 sfp ∈ dispatchPre pos nfp back x entry sfp first args := by
     simp [dispatchPre]
