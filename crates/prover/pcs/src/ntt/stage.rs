@@ -298,8 +298,37 @@ unsafe fn fill_tile<const HAS_ZEROS: bool>(stage: *mut F64, bases: &[*const F64;
     }
 }
 
+/// [`fill_tile`] on NEON: two lines at a time, each loaded whole, their words zipped in pairs into the tile's rows.
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+unsafe fn fill_tile<const HAS_ZEROS: bool>(stage: *mut F64, bases: &[*const F64; 8], off: usize, zeros: u8) {
+    use core::arch::aarch64::*;
+    let stage = stage.cast::<u64>();
+    for k in (0..8).step_by(2) {
+        let line = |k: usize| -> [uint64x2_t; 4] {
+            if HAS_ZEROS && (zeros >> k & 1 == 1) {
+                // SAFETY: NEON is baseline on aarch64.
+                [unsafe { vdupq_n_u64(0) }; 4]
+            } else {
+                // SAFETY: caller verified `bases[k].add(off)` has 8 readable F64s.
+                let x = unsafe { vld1q_u64_x4(bases[k].add(off).cast()) };
+                [x.0, x.1, x.2, x.3]
+            }
+        };
+        let (a, b) = (line(k), line(k + 1));
+        for j in 0..4 {
+            // SAFETY: caller verified `stage` has `BATCH * 8` writable F64s.
+            unsafe {
+                vst1q_u64(stage.add(2 * j * 8 + k), vzip1q_u64(a[j], b[j]));
+                vst1q_u64(stage.add((2 * j + 1) * 8 + k), vzip2q_u64(a[j], b[j]));
+            }
+        }
+    }
+}
+
 /// [`fill_tile`] word by word.
 #[cfg(not(any(
+    target_arch = "aarch64",
     all(target_arch = "x86_64", target_feature = "avx512f"),
     all(target_arch = "x86_64", target_feature = "avx2", not(target_feature = "avx512f"))
 )))]
