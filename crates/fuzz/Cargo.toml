@@ -17,8 +17,7 @@ doc = false
 
 # Each group of targets is a feature, all on by default, so a group builds alone.
 [features]
-# Empty while the groups are ported; each group joins once it compiles.
-default = ["isa", "soundness", "decoders", "aggregation"]
+default = ["isa", "soundness", "decoders", "aggregation", "kernels"]
 # Random and edge-case bytecode straight into the VM: every valid run must prove, verify, and prove alike in every tier.
 isa = []
 # A malicious prover: mutated proofs, forged transcript messages, wrong statements.

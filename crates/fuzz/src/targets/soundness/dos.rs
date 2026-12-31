@@ -42,16 +42,40 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         .chain([honest.log_inv_rate as u64])
         .collect();
     let last = sizes.len() - 1;
-    for _ in 0..src.range(1, sizes.len()) {
-        let i = src.below(sizes.len());
-        sizes[i] = match i {
-            0 if src.chance(3, 4) => MAX_LOG_MEMORY as u64 - src.below(4) as u64,
-            0 => big(src, 6),
-            _ if i == last => src.below(6) as u64,
-            _ => big(src, MAX_TABLE_LOG),
+    let announce =
+        |sizes: &[u64]| -> Vec<u8> { sizes.iter().flat_map(|&size| E::new(size, 0, 0).to_bytes()).collect() };
+    if src.bool() {
+        // Each of some sizes in turn, grown to the largest the verifier admits with the others: an admitted
+        // announcement walks on to read the root, which an announcement alone lacks.
+        let admitted = |sizes: &[u64]| {
+            catch(|| verifier::replay_unchecked(bytecode, &honest.public_input, &announce(sizes)))
+                .map(|walk| walk == Err(VerifierError::ProofExhausted))
+                .map_err(|(m, l)| Finding::panic(&m, &l).in_context(&format!("replay_unchecked: sizes {sizes:?}")))
         };
+        for _ in 0..src.range(1, last) {
+            let i = src.below(last);
+            let mut hi = if i == 0 { 64 } else { 1 << 40 };
+            while sizes[i] + 1 < hi {
+                let lo = sizes[i];
+                sizes[i] = lo + (hi - lo) / 2;
+                if !admitted(&sizes)? {
+                    (sizes[i], hi) = (lo, sizes[i]);
+                }
+            }
+        }
+        ctx.note("dos: sizes grown to the door");
+    } else {
+        for _ in 0..src.range(1, sizes.len()) {
+            let i = src.below(sizes.len());
+            sizes[i] = match i {
+                0 if src.chance(3, 4) => MAX_LOG_MEMORY as u64 - src.below(4) as u64,
+                0 => big(src, 6),
+                _ if i == last => src.below(6) as u64,
+                _ => big(src, MAX_TABLE_LOG),
+            };
+        }
     }
-    let front: Vec<u8> = sizes.iter().flat_map(|&size| E::new(size, 0, 0).to_bytes()).collect();
+    let front = announce(&sizes);
     let max = 1usize << src.range(12, 24);
     let mut tail = vec![0u8; max];
     src.rng().fill(&mut tail);

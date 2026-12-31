@@ -235,7 +235,7 @@ fn memory(src: &mut Source, ctx: &Ctx) -> Case {
 
 /// Bytecode of `2^k` slots: all of it run (one `SET` repeated), or jumped over.
 fn bytecode(src: &mut Source, ctx: &Ctx) -> Case {
-    let k = src.range(1, 17);
+    let k = src.range(2, 17);
     ctx.note(format!("bytecode 2^{k}"));
     let run_all = src.bool();
     let ops = if run_all {

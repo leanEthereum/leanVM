@@ -1,12 +1,12 @@
 //! `aggregate-forge`: a small honest node with one edit to its hint streams (a cell, an entry moved, dropped or
-//! repeated). The guest must refuse it, or prove exactly the honest proof, which it does when no memory cell changes.
-//! Another proof of the same statement means the guest took a witness the honest host would not give: Critical, but for
-//! the cells [`benign`] names, which the guest never reads.
+//! repeated), its statement the honest one. The guest must refuse it, or prove exactly the honest proof, which it does
+//! when no memory cell changes: any other accepted edit is a witness the honest host would not give, Critical. Edits of
+//! the cells [`free`] names are never drawn: the guest leaves them unconstrained, by design.
 
 use super::{Inputs, distinct, fixtures, openings};
 use crate::{Ctx, Finding, Outcome, Rng, Source};
 use aggregation::fuzzing::{forge_next, take_refusal};
-use primitives::field::F192;
+use primitives::field::{F192, g_pow};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -17,13 +17,11 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         ..Default::default()
     };
     let n_xmss = src.size(3);
-    inputs.xmss = distinct(src, f.xmss.len(), n_xmss)
-        .into_iter()
+    inputs.xmss = (distinct(src, f.xmss.len(), n_xmss).into_iter())
         .map(|i| f.xmss[i].clone())
         .collect();
     let n_sphincs = src.size(2);
-    inputs.sphincs = distinct(src, f.sphincs.len(), n_sphincs)
-        .into_iter()
+    inputs.sphincs = (distinct(src, f.sphincs.len(), n_sphincs).into_iter())
         .map(|i| f.sphincs[i].clone())
         .collect();
     let n_pcs = if src.chance(1, 4) { src.range(1, 2) } else { 0 };
@@ -35,22 +33,24 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     for _ in 0..src.size(2) {
         inputs.children.push(f.children[src.below(f.children.len())].clone());
     }
+    let read = Read::of(&inputs);
     let mut rng = src.rng();
     let edit = Rc::new(RefCell::new(None));
     let report = edit.clone();
-    forge_next(move |streams| *report.borrow_mut() = forge(&mut rng, streams));
+    forge_next(move |streams| *report.borrow_mut() = forge(&mut rng, streams, &read));
     let result = inputs.aggregate();
     let Some(edit) = edit.borrow_mut().take() else {
         ctx.note("no edit");
         return Ok(());
     };
+    let stream = edit.split(':').next().unwrap_or_default().to_string();
     let (claims, proof) = match result {
         Err(e) => {
             let refusal = take_refusal().unwrap_or_else(|| format!("{e}"));
             // The function that refused, for coverage: `(in function (path:line))`.
             let at = refusal.rsplit(" (in ").next().unwrap_or_default();
             let at = at.split(" (").next().unwrap_or_default();
-            ctx.note(format!("{}: refused in {at}", edit.stream));
+            ctx.note(format!("{stream}: refused in {at}"));
             return Ok(());
         }
         Ok(node) => node,
@@ -59,91 +59,151 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         .aggregate()
         .map_err(|e| Finding::high("forge: an honest node fails", format!("{e}: {}", inputs.describe())))?;
     if proof.to_bytes() == honest.1.to_bytes() {
-        ctx.note(format!("{}: unread", edit.stream));
+        ctx.note(format!("{stream}: unread"));
         return Ok(());
     }
-    let detail = format!(
-        "{}; the forged proof verifies: {}; {}",
-        edit.what,
-        proof.verify(&claims),
-        inputs.describe()
-    );
-    match benign(&edit) {
-        Some(Benign::Known(why)) => {
-            ctx.note(format!("{}: accepted, {why}", edit.stream));
-            Ok(())
-        }
-        Some(Benign::Documented(why)) => Err(Finding::low(
-            format!("forge: the guest accepts an edited {} hint ({why})", edit.stream),
-            detail,
-        )),
-        None => Err(Finding::critical(
-            format!("forge: the guest accepts an edited {} hint", edit.stream),
-            detail,
-        )),
+    Err(Finding::critical(
+        format!("forge: the guest accepts an edited {stream} hint"),
+        format!(
+            "{edit}; the forged proof verifies: {}; {}",
+            proof.verify(&claims),
+            inputs.describe()
+        ),
+    ))
+}
+
+/// How many scalars the guest reads of each zero-padded proof stream: each child's (`stream`), each opening proof's
+/// (`lean_pcs_stream`), in the order the node hints them. `None` where the replay fails: nothing is then free.
+struct Read {
+    children: Vec<Option<usize>>,
+    lean_pcs: Vec<Option<usize>>,
+}
+
+impl Read {
+    fn of(inputs: &Inputs) -> Self {
+        let guest = aggregation::unified_guest();
+        // `AggregateProof::to_bytes`: the deferred claim's point and value, 24 bytes a word, then the VM proof.
+        let claim_bytes = (guest.stacked_bytecode().len().trailing_zeros() as usize + 1) * 24;
+        // The count of scalars a proof's replay reads follows from its shape, not from the statement.
+        let children = (inputs.children.iter())
+            .map(|(_, proof)| {
+                let bytes = proof.to_bytes();
+                let summary = verifier::replay_unchecked(guest.bytecode(), &[0; 32], bytes.get(claim_bytes..)?);
+                summary.ok().map(|s| s.read.scalars.len())
+            })
+            .collect();
+        let lean_pcs = (inputs.lean_pcs.iter())
+            .map(|(claim, proof)| lean_pcs::replay(claim, proof).ok().map(|r| r.scalars.len()))
+            .collect();
+        Self { children, lean_pcs }
     }
 }
 
-/// One edit of the hint streams.
-struct Edit {
-    stream: String,
-    what: String,
-    /// A single cell's edit: whether its honest value was zero, and whether it sits past the entry's last nonzero cell.
-    cell: Option<(bool, bool)>,
-}
-
-enum Benign {
-    /// Cells the guest never reads: the edit changes the memory the proof commits, not what the guest computes.
-    Known(&'static str),
-    /// Cells `aggregation` documents as unconstrained and harmless, kept as Low to triage.
-    Documented(&'static str),
-}
-
-/// Whether an accepted edit touches only cells the guest does not read, or that `aggregation` documents as free.
-fn benign(edit: &Edit) -> Option<Benign> {
-    let (zero, past_data) = edit.cell?;
-    match edit.stream.as_str() {
-        // A proof's scalars, zero-padded to the guest's fixed capacity.
-        "stream" | "lean_pcs_stream" if past_data => Some(Benign::Known("the stream's zero padding")),
-        // Cap nodes no query reaches are hinted as zero (`merkle_hints`, `tree_hints`).
-        "merkle_caps" | "lean_pcs_caps" if zero => Some(Benign::Known("an unreached cap node")),
-        "merkle_caps" | "lean_pcs_caps" | "merkle_cap_active" | "lean_pcs_cap_active" => {
-            Some(Benign::Documented("a cap cell no path needs"))
-        }
-        // The guest certifies the push and count sides' order and never reads the pull side's.
-        "block_group_order" => Some(Benign::Documented("the pull side's order")),
-        _ => None,
+/// Whether setting cell `c` of entry `e` of stream `name` to `new` leaves the guest's checks as they were, by design:
+/// - `stream`, `lean_pcs_stream`: the zero padding past the scalars the proof's replay reads. The guest reads a proof's
+///   scalars by a cursor in protocol order (`verify_sub`, `InnerProofVerification.lean`; `lean_pcs_open`), and never
+///   past them.
+/// - `block_group_order`: the pull side's ranks. `verify_sub` certifies the push and count sides' ranks only
+///   (`InnerProofVerification.lean`, `for cert in [0:2]`), the pull side aliasing push's, whose blocks match it
+///   (`placeholders.rs`, "push/pull kappa sources must match"); `groupOrder` is read nowhere else.
+/// - a Merkle cap's node whose parent is not hashed (`verifyMerkleCap`, `MerklePaths.lean`; `leanPcsCap`), and node 0;
+///   a cap flag no path reaches: cells 0 and 1, an unflagged cap leaf under a hashed parent; and a flagged internal
+///   node's flag set to another nonzero value, since the guest reads a flag only as zero or not.
+fn free(streams: &[(String, Vec<Vec<F192>>)], read: &Read, name: &str, e: usize, c: usize, new: F192) -> bool {
+    let entry = |stream: &str| Some(&streams.iter().find(|(n, _)| n == stream)?.1[e]);
+    match name {
+        "stream" => read.children.get(e).copied().flatten().is_some_and(|len| c >= len),
+        "lean_pcs_stream" => read.lean_pcs.get(e).copied().flatten().is_some_and(|len| c >= len),
+        "block_group_order" => entry(name).and_then(|entry| pull_side(entry)).is_some_and(|pull| pull.contains(&c)),
+        // Two cells a node, node 0 first; flags one a node.
+        "merkle_caps" => entry("merkle_cap_active").is_some_and(|flags| cap_node_free(flags, c / 2)),
+        "merkle_cap_active" => entry(name).is_some_and(|flags| cap_flag_free(flags, c, new)),
+        // Three cells a node from node 1; flags from node 2.
+        "lean_pcs_caps" => entry("lean_pcs_cap_active").is_some_and(|flags| cap_node_free(&shifted(flags), 1 + c / 3)),
+        "lean_pcs_cap_active" => entry(name).is_some_and(|flags| cap_flag_free(&shifted(flags), c + 2, new)),
+        _ => false,
     }
 }
 
-/// An edit of `streams`, `None` if it changed nothing.
-fn forge(rng: &mut Rng, streams: &mut [(String, Vec<Vec<F192>>)]) -> Option<Edit> {
+/// leanPCS's cap flags from node 2 as a flag per node from node 0, the root's set.
+fn shifted(flags: &[F192]) -> Vec<F192> {
+    [F192::ZERO, F192::ONE]
+        .into_iter()
+        .chain(flags.iter().copied())
+        .collect()
+}
+
+/// Whether the guest hashes node `k` of a cap: the root always, another node when flagged.
+fn hashed(flags: &[F192], k: usize) -> bool {
+    k == 1 || flags[k] != F192::ZERO
+}
+
+fn cap_node_free(flags: &[F192], k: usize) -> bool {
+    k == 0 || (k >= 2 && !hashed(flags, k / 2))
+}
+
+fn cap_flag_free(flags: &[F192], k: usize, new: F192) -> bool {
+    let leaves = flags.len() / 2;
+    k < 2
+        || (k >= leaves && flags[k] == F192::ZERO && hashed(flags, k / 2))
+        || (k < leaves && flags[k] != F192::ZERO && new != F192::ZERO)
+}
+
+/// The cells of the pull side's ranks in an honest `block_group_order` entry: the push side's ranks are `count` of
+/// `0..P`, the first `P` cells, and the pull side's the next `P`.
+fn pull_side(entry: &[F192]) -> Option<std::ops::Range<usize>> {
+    let ranks: Vec<usize> = (entry.iter())
+        .map(|&x| (0..entry.len()).find(|&i| F192::from(g_pow(i)) == x))
+        .collect::<Option<_>>()?;
+    let p = (1..=entry.len() / 2).find(|&p| {
+        let mut push = ranks[..p].to_vec();
+        push.sort_unstable();
+        push.iter().copied().eq(0..p)
+    })?;
+    let mut pull = ranks[p..2 * p].to_vec();
+    pull.sort_unstable();
+    pull.iter().copied().eq(p..2 * p).then_some(p..2 * p)
+}
+
+/// An edit of `streams` that changes a cell [`free`] does not name, `None` if none was drawn.
+fn forge(rng: &mut Rng, streams: &mut [(String, Vec<Vec<F192>>)], read: &Read) -> Option<String> {
     let live: Vec<usize> = (0..streams.len()).filter(|&s| !streams[s].1.is_empty()).collect();
     if live.is_empty() {
         return None;
     }
-    let (name, entries) = &mut streams[live[rng.below(live.len() as u64) as usize]];
     let below = |rng: &mut Rng, n: usize| rng.below(n as u64) as usize;
-    let e = below(rng, entries.len());
-    let before = entries.clone();
-    let mut cell = None;
-    let what = match rng.below(8) {
-        0..=4 if !entries[e].is_empty() => {
-            let c = below(rng, entries[e].len());
-            let honest = entries[e][c];
-            let last = entries[e].iter().rposition(|&x| x != F192::ZERO);
-            cell = Some((honest == F192::ZERO, last.is_none_or(|last| c > last)));
-            let mut limbs = honest.to_limbs();
+    let s = live[below(rng, live.len())];
+    let e = below(rng, streams[s].1.len());
+    let kind = rng.below(8);
+    if kind <= 4 {
+        // A cell, redrawn while it is free.
+        for _ in 0..16 {
+            let entry = &streams[s].1[e];
+            if entry.is_empty() {
+                return None;
+            }
+            let c = below(rng, entry.len());
+            let mut limbs = entry[c].to_limbs();
             match rng.below(5) {
                 0 => limbs[below(rng, 3)] ^= 1 << rng.below(64),
                 1 => limbs = [rng.next_u64(), rng.next_u64(), rng.next_u64()],
                 2 => limbs = [rng.below(4), 0, 0],
-                3 => limbs = [limbs[0].wrapping_add(1), limbs[1], limbs[2]],
+                3 => limbs[0] = limbs[0].wrapping_add(1),
                 _ => limbs = [0; 3],
             }
-            entries[e][c] = F192::from_limbs(limbs);
-            format!("entry {e} of {} cell {c} of {}", entries.len(), entries[e].len())
+            let new = F192::from_limbs(limbs);
+            if new == entry[c] || free(streams, read, &streams[s].0, e, c, new) {
+                continue;
+            }
+            let len = entry.len();
+            streams[s].1[e][c] = new;
+            return Some(format!("{}: entry {e} cell {c} of {len}", streams[s].0));
         }
+        return None;
+    }
+    let (name, entries) = &mut streams[s];
+    let before = entries.clone();
+    let what = match kind {
         5 => {
             let other = below(rng, entries.len());
             entries.swap(e, other);
@@ -159,9 +219,5 @@ fn forge(rng: &mut Rng, streams: &mut [(String, Vec<Vec<F192>>)]) -> Option<Edit
             format!("entry {e} repeated")
         }
     };
-    (*entries != before).then(|| Edit {
-        stream: name.clone(),
-        what: format!("{name}: {what}"),
-        cell,
-    })
+    (*entries != before).then(|| format!("{name}: {what}"))
 }

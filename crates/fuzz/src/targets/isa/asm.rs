@@ -609,11 +609,11 @@ impl Frame {
 
     /// A hint that computes advice from a cell: bits, limbs, digits, windows, a log.
     fn computed_hint(&mut self, src: &mut Source) {
-        let (dest, base) = self.bits_dest(src);
         match src.below(6) {
             0 => {
                 let (value, iv) = self.pick(src, |_| true).unwrap();
                 let nbits = src.range(1, 192) as u32;
+                let (dest, base) = self.bits_dest(src);
                 self.hint(RHint::BitDecompose {
                     value,
                     bits: dest,
@@ -631,6 +631,7 @@ impl Frame {
                 let nbits = src.range(1, 22) as u32;
                 let n = src.below(1 << nbits) as u32;
                 let value = self.set(addr(n));
+                let (dest, base) = self.bits_dest(src);
                 self.hint(RHint::BitDecomposeExp {
                     value,
                     bits: dest,
@@ -651,6 +652,7 @@ impl Frame {
                     (0, Some((s, self.set(addr(s)))))
                 };
                 let s = start_cell.map_or(start, |(s, _)| s);
+                let (dest, base) = self.bits_dest(src);
                 self.hint(RHint::DigitDecomposeExp {
                     value,
                     dst: dest,
@@ -679,6 +681,7 @@ impl Frame {
                 let count = src.range(1, (192 / width).min(8) as usize) as u32;
                 let start = src.below((192 - width * count) as usize + 1) as u32;
                 let at = src.below(4) as u32;
+                let (dest, base) = self.bits_dest(src);
                 self.hint(RHint::WindowsExp {
                     value,
                     dest,
@@ -715,7 +718,6 @@ impl Frame {
                         .map_or(Kind::K.info(), |v| Info::of(word(v.to_limbs()[j as usize])));
                     self.wrote(base + j, info);
                 }
-                self.unwrite(dest, 0, 0);
             }
             _ => {
                 // The log of the integer whose bits are the run's nonzero cells.
@@ -754,7 +756,6 @@ impl Frame {
                     None => Kind::NzK.info(),
                 };
                 self.wrote(dst, info);
-                self.unwrite(dest, 0, 0);
             }
         }
         // A hint runs before an instruction.

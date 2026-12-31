@@ -42,6 +42,9 @@ struct TargetStats {
     peak: u64,
 }
 
+/// A target's share of worker time when `--weights` does not name it.
+const DEFAULT_WEIGHT: u32 = 3;
+
 /// How much worker time a new note is worth in power scheduling, in seconds, and the most a target's weight grows.
 const NOTE_VALUE: f64 = 60.0;
 const MAX_BOOST: f64 = 5.0;
@@ -146,7 +149,7 @@ pub fn run(store: &Store, args: CampaignArgs) {
     let weights: Vec<u32> = args
         .targets
         .iter()
-        .map(|t| *args.weights.get(t.name).unwrap_or(&1))
+        .map(|t| *args.weights.get(t.name).unwrap_or(&DEFAULT_WEIGHT))
         .collect();
     // Time share per target: the target with the least worker time so far, scaled by its weight, goes next.
     let mut busy_secs: BTreeMap<&'static str, f64> = BTreeMap::new();

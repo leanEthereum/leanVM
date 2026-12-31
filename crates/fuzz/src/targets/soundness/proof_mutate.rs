@@ -10,10 +10,10 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     let Some(honest) = draw(src, ctx)? else {
         return Ok(());
     };
-    let other = if src.chance(1, 4) {
-        draw(src, ctx)?.map(|o| o.proof)
-    } else {
-        None
+    // A proof to splice from, of another statement: one of this statement is honest whatever its rate.
+    let other = match src.chance(1, 4) {
+        true => draw(src, ctx)?.filter(|o| !o.same_statement(honest)).map(|o| o.proof),
+        false => None,
     };
     let mut proof = honest.proof.to_vec();
     let mut edits = Vec::new();

@@ -159,6 +159,8 @@ fn read_scalar(bytes: &[u8]) -> E {
 /// One edit of `proof`, named for the case's notes. `other` is another proof to splice from.
 pub fn mutate(proof: &[u8], tokens: &[Token], src: &mut Source, other: Option<&[u8]>) -> (Vec<u8>, String) {
     let mut out = proof.to_vec();
+    // An earlier edit may have moved or cut the bytes the tokens name.
+    let tokens: Vec<Token> = tokens.iter().filter(|t| t.at + t.len <= proof.len()).copied().collect();
     if tokens.is_empty() || src.chance(1, 12) {
         let mut rng = src.rng();
         return (crate::source::mutate(proof, &mut rng, other), "havoc".into());

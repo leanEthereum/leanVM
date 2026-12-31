@@ -59,8 +59,9 @@ enum Command {
         /// Multiply every target's per-case timeout.
         #[arg(long, default_value_t = 1.0)]
         timeout_scale: f64,
-        /// `target=weight,...`: a larger share of worker time for some targets (default weight 1).
-        #[arg(long, default_value = "")]
+        /// `target=weight,...`: shares of worker time, 3 for a target not listed. The guest's forgeries weigh least: the
+        /// guest is proved correct in Lean, the Rust is not.
+        #[arg(long, default_value = "aggregate-forge=1")]
         weights: String,
         /// Comma-separated CPU tiers, each worker in one of them (`LEANVM_TIER`). Default: every tier this build runs
         /// on this CPU.

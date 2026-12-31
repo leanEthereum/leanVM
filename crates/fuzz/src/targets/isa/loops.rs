@@ -23,6 +23,8 @@ const SELF: u32 = 1;
 const NEXT: u32 = 2;
 const MORE: u32 = 3;
 const EXTRA: u32 = 4;
+/// The host frame's `g^fp`, which every iteration passes on to the next and the exit jumps to.
+const HOST: u32 = 5;
 
 /// How an iteration finds its frames.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -60,30 +62,57 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
 fn build(src: &mut Source, ctx: &Ctx) -> Case {
     let public_input = src.public_input();
     let mut prog = Prog::new(STATIC_BASE);
-    let funcs = src.below(3);
-    let mut main = start(src, &mut prog, public_input, funcs);
+    // Functions, the last one now and then with a loop of its own: a loop nested in the loop that calls it.
+    let funcs = src.below(4);
+    let nested = funcs > 0 && src.bool();
+    let mut notes = Vec::new();
+    let mut main = start(src, &mut prog, public_input, funcs, |src, prog, f| {
+        (nested && f + 1 == funcs).then(|| {
+            Box::new(|src: &mut Source, prog: &mut Prog, host: &mut Frame| one_loop(src, &mut Vec::new(), prog, host, f, true))
+                as Box<dyn FnMut(&mut Source, &mut Prog, &mut Frame) -> Option<LoopRun>>
+        })
+    });
+    if nested {
+        ctx.note("nested loop");
+    }
     for _ in 0..src.size(8) {
         main.step(src, &mut prog);
     }
     for _ in 0..1 + usize::from(src.chance(1, 4)) {
-        one_loop(src, ctx, &mut prog, &mut main, funcs);
+        one_loop(src, &mut notes, &mut prog, &mut main, funcs, false);
         for _ in 0..src.size(4) {
             main.step(src, &mut prog);
         }
     }
+    for n in notes {
+        ctx.note(n);
+    }
     finish(src, prog, main, public_input, false)
 }
 
-fn one_loop(src: &mut Source, ctx: &Ctx, prog: &mut Prog, main: &mut Frame, funcs: usize) {
+/// A loop run from `host`, which goes on past it: in `main`, its entries drawn here; in a function (`in_fn`), whose
+/// every call runs it, what one run pops. It calls functions below `funcs`.
+pub fn one_loop(
+    src: &mut Source,
+    notes: &mut Vec<String>,
+    prog: &mut Prog,
+    host: &mut Frame,
+    funcs: usize,
+    in_fn: bool,
+) -> Option<LoopRun> {
     let n = match src.below(4) {
         0 => src.range(2, 24),
         1 => src.range(22, 30),
         2 => src.range(30, 80),
         _ => src.range(80, 400),
     };
-    let frames = if src.bool() { Frames::Hinted } else { Frames::Computed };
-    let arg = *src.pick(&[Arg::None, Arg::Geometric, Arg::Hinted]);
-    ctx.note(format!("loop {frames:?} arg {arg:?}"));
+    let frames = if src.bool() && !in_fn { Frames::Hinted } else { Frames::Computed };
+    let arg = if in_fn {
+        *src.pick(&[Arg::None, Arg::Geometric])
+    } else {
+        *src.pick(&[Arg::None, Arg::Geometric, Arg::Hinted])
+    };
+    notes.push(format!("loop {frames:?} arg {arg:?}"));
     // Iterations taking the extra path: none, one, or many.
     let extra: Vec<bool> = match src.below(4) {
         0 | 1 => vec![false; n],
@@ -97,49 +126,51 @@ fn one_loop(src: &mut Source, ctx: &Ctx, prog: &mut Prog, main: &mut Frame, func
     // An iteration in a spare frame past the others.
     let detour = (frames == Frames::Hinted && src.chance(1, 4)).then(|| src.range(1, n - 1).max(1));
 
-    // `main`: reserve or point to the first frame, write its argument, enter.
+    // The host: reserve or point to the first frame, write its argument, enter.
     let a0 = src.edgy_u64().max(1);
-    let a0_cell = main.set(word(a0));
+    let a0_cell = host.set(word(a0));
     let (p, patch) = match frames {
         Frames::Hinted => {
-            let p = main.fresh(1);
-            let at = main.base as usize + main.code.len();
-            main.set_at(p, F192::ZERO);
+            let p = host.fresh(1);
+            let at = host.base as usize + host.code.len();
+            // Patched to the first frame once the stride is known.
+            host.set_at(p, F192::ZERO);
+            host.wrote(p, Kind::NzK.info());
             (p, Some(at))
         }
         Frames::Computed => {
-            let end = main.set(addr(n as u32 + 2));
-            let p = main.fresh(1);
-            main.hint(RHint::AllocFrames {
+            let end = host.set(addr(n as u32 + 2));
+            let p = host.fresh(1);
+            host.hint(RHint::AllocFrames {
                 ptr: p,
                 size: 0,
                 end,
                 start_inverse: verifier::K(1),
                 tail: src.below(64) as u32,
             });
-            main.wrote(p, Kind::NzK.info());
+            host.wrote(p, Kind::NzK.info());
             (p, None)
         }
     };
-    let alloc_pc = main.pc();
+    let alloc_pc = host.pc();
     if arg != Arg::None {
-        main.op(Op::Deref {
+        host.op(Op::Deref {
             o1: p,
             o2: ARG,
             o3: a0_cell,
         });
     }
     if frames == Frames::Computed {
-        main.op(Op::Deref { o1: p, o2: SELF, o3: p });
+        host.op(Op::Deref { o1: p, o2: SELF, o3: p });
     }
-    let t = main.set(addr(main.pc() + 2));
-    main.op(Op::Jump { oc: ONE, od: t, of: p });
+    let t = host.set(addr(host.pc() + 2));
+    host.op(Op::Jump { oc: ONE, od: t, of: p });
     prog.flush(main);
 
     // The body.
     let head = prog.code.len() as u32;
     let loop_stream = prog.stream();
-    let mut body = Frame::new(head, EXTRA + 1, SELF, 1 << 12);
+    let mut body = Frame::new(head, HOST + 1, SELF, 1 << 12);
     match frames {
         Frames::Hinted => body.hint(RHint::WitnessStack {
             name: loop_stream.clone(),
@@ -159,11 +190,14 @@ fn one_loop(src: &mut Source, ctx: &Ctx, prog: &mut Prog, main: &mut Frame, func
     }
     body.wrote(MORE, Kind::Bit.info());
     body.wrote(EXTRA, Kind::Bit.info());
+    body.wrote(HOST, Kind::NzK.info());
     if frames == Frames::Computed {
         body.cells.remove(&NEXT);
         let s = body.fresh(1);
         stride_set = Some((body.code.len(), s));
+        // Patched to `g^stride` once it is known.
         body.set_at(s, F192::ONE);
+        body.wrote(s, Kind::NzK.info());
         body.op(Op::Mul { a: SELF, b: s, c: NEXT });
         body.wrote(NEXT, Kind::NzK.info());
         body.op(Op::Deref {
@@ -172,7 +206,25 @@ fn one_loop(src: &mut Source, ctx: &Ctx, prog: &mut Prog, main: &mut Frame, func
             o3: NEXT,
         });
     }
+    body.op(Op::Deref {
+        o1: NEXT,
+        o2: HOST,
+        o3: HOST,
+    });
     let one = body.set(F192::ONE);
+    // A cell of the next frame this one writes, beyond its argument, and a cell of the previous frame it reads.
+    let ahead = src.chance(1, 4).then(|| body.fresh(1));
+    let behind = src.chance(1, 4).then(|| {
+        let s = body.fresh(1);
+        let at = body.code.len();
+        // Patched to `g^-stride` once it is known.
+        body.set_at(s, F192::ONE);
+        body.wrote(s, Kind::NzK.info());
+        let prev = body.fresh(1);
+        body.op(Op::Mul { a: SELF, b: s, c: prev });
+        body.wrote(prev, Kind::NzK.info());
+        (at, s, prev)
+    });
     if arg != Arg::None {
         body.wrote(ARG, Kind::NzK.info());
         let a = match arg {
@@ -211,7 +263,7 @@ fn one_loop(src: &mut Source, ctx: &Ctx, prog: &mut Prog, main: &mut Frame, func
         });
     }
     // Pointers to cells of the iteration's own, in a static scratch area.
-    if src.bool() {
+    if src.bool() && !in_fn {
         let width = src.range(1, 4) as u32;
         let base = prog.static_frame(width * n as u32 + 8);
         let name = prog.stream();
@@ -239,6 +291,19 @@ fn one_loop(src: &mut Source, ctx: &Ctx, prog: &mut Prog, main: &mut Frame, func
             body.step(src, prog);
         }
     }
+    if let Some(x) = ahead {
+        let (w, _) = body.pick(src, |_| true).unwrap();
+        body.op(Op::Deref { o1: NEXT, o2: x, o3: w });
+        notes.push("loop writes ahead".into());
+    }
+    if let Some((_, _, prev)) = behind {
+        // Linked to an unwritten cell, or a copy of a written one: never read.
+        let o2 = src.below(body.next as usize) as u32;
+        let f = body.fresh(1);
+        body.op(Op::Deref { o1: prev, o2, o3: f });
+        body.linked.push(f);
+        notes.push("loop reads behind".into());
+    }
     // To the extra path, and back.
     let to_extra = body.fresh(1);
     let to_extra_at = body.code.len();
@@ -255,15 +320,14 @@ fn one_loop(src: &mut Source, ctx: &Ctx, prog: &mut Prog, main: &mut Frame, func
         od: to_head,
         of: NEXT,
     });
-    // The exit, to `main`'s frame past the body.
-    let main_fp = body.set(F192::ONE);
+    // The exit, to the host's frame past the body.
     let exit = body.fresh(1);
     let exit_at = body.code.len();
     body.set_at(exit, F192::ZERO);
     body.op(Op::Jump {
-        oc: main_fp,
+        oc: one,
         od: exit,
-        of: main_fp,
+        of: HOST,
     });
     let extra_pc = body.pc();
     let extra_stream = prog.stream();
@@ -297,6 +361,12 @@ fn one_loop(src: &mut Source, ctx: &Ctx, prog: &mut Prog, main: &mut Frame, func
         o: exit,
         k: addr(end).into(),
     };
+    if let Some((at, o, _)) = behind {
+        body.code[at] = Op::Set {
+            o,
+            k: addr(stride).inv().into(),
+        };
+    }
     if let Some((at, o)) = stride_set {
         body.code[at] = Op::Set {
             o,

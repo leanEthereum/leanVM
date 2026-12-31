@@ -90,7 +90,11 @@ pub fn finish(src: &mut Source, mut prog: Prog, mut main: Frame, public_input: [
             }
         }
     });
-    let used = main.next.max(prog.static_next);
+    let used = if prog.static_next == STATIC_BASE {
+        main.next
+    } else {
+        main.next.max(prog.static_next)
+    };
     let main_frame = match src.below(5) {
         0 => used,
         1 => {

@@ -93,7 +93,9 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     if (root_edit, n_edit, b_edit, c_edit, cell, path) == original {
         return Ok(());
     }
-    if verify(&root_edit, n_edit, b_edit, c_edit, &cell, &path)? {
+    // An edit can leave a true statement: a cell equal to the one at the edited index, in a blob list with repeats.
+    let true_statement = root_edit == root && n_edit == n && matrix.cell(b_edit, c_edit) == Some(&cell);
+    if !true_statement && verify(&root_edit, n_edit, b_edit, c_edit, &cell, &path)? {
         return Err(Finding::critical(
             format!("lean_da: a cell verifies with an edited {what}"),
             format!("cell {c} of blob {b} of {n} blobs, edited to cell {c_edit} of blob {b_edit} of {n_edit}"),

@@ -51,6 +51,14 @@ pub struct Honest {
     pub tokens: Vec<Token>,
 }
 
+impl Honest {
+    /// Whether `other` proves the same statement: the same bytecode and public input.
+    pub fn same_statement(&self, other: &Honest) -> bool {
+        self.public_input == other.public_input
+            && self.fixture.program.stacked_bytecode() == other.fixture.program.stacked_bytecode()
+    }
+}
+
 /// The proof of a drawn fixture at a drawn rate, its walks checked once: it verifies, replays to the same summary,
 /// and tokenizes. `None` if there is no fixture.
 pub fn draw(src: &mut Source, ctx: &Ctx) -> Result<Option<&'static Honest>, Finding> {
