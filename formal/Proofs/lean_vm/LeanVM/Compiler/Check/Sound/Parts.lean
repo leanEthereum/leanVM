@@ -40,14 +40,17 @@ def sameFlags (f g : KeccakFlags) : Bool :=
   Nat.beq (flagBitOfRead f.read) (flagBitOfRead g.read) && Nat.beq (flagBitOfWrite f.write) (flagBitOfWrite g.write)
 
 theorem sameFlags_eq {f g : KeccakFlags} (h : sameFlags f g = true) : f = g := by
-  revert f g
-  rintro ⟨r, w⟩ ⟨r', w'⟩ h
+  obtain ⟨r, w⟩ := f
+  obtain ⟨r', w'⟩ := g
   simp only [sameFlags, Bool.and_eq_true, Nat.beq_eq] at h
   obtain ⟨h1, h2⟩ := h
   congr 1
-  · cases r <;> cases r' <;> simp only [flagBitOfRead] at h1 <;> first | rfl | omega | exact congrArg _ (Fin.ext (by omega))
-  · rcases w with (_ | _ | _) | _ | _ | _ <;> rcases w' with (_ | _ | _) | _ | _ | _ <;> simp only [flagBitOfWrite] at h2 <;>
-      first | rfl | omega | exact congrArg _ (Fin.ext (by omega)) | exact congrArg (.state <| .packed ·) (Fin.ext (by omega))
+  · cases r <;> cases r' <;> simp only [flagBitOfRead] at h1 <;>
+      first | rfl | omega | (simp only [KeccakLayout.packed.injEq, Fin.ext_iff]; omega)
+  · rcases w with (_ | _ | _) | _ | _ | _ <;> rcases w' with (_ | _ | _) | _ | _ | _ <;>
+      simp only [flagBitOfWrite] at h2 <;>
+      first | rfl | omega | (simp only [KeccakWrite.state.injEq, KeccakOutLayout.packed.injEq,
+        KeccakWrite.cut.injEq, Fin.ext_iff]; omega)
 
 /-- What the first instruction that defines a cell says of it. -/
 inductive Fact where
