@@ -71,7 +71,7 @@ def msg : Fin 9 → K := fun c ↦ addressOfIndex c.val
 def flagsA : KeccakFlags := ⟨.even, .two⟩
 
 /-- A `KECCAK` with fixed capacity and output offsets. -/
-def kc (om : Fin 9 → K) (flags : KeccakFlags) : LeanIsaInstruction :=
+def kc (om : Vector K 9) (flags : KeccakFlags) : LeanIsaInstruction :=
   .keccak om (addressOfIndex 9) (addressOfIndex 13) flags
 
 #guard (kc msg flagsA).opcode = .keccak

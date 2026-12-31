@@ -1,5 +1,5 @@
 import Fast.FieldCopy
-import Spec.LeanIsa
+import LeanVM.Facts.KeccakWords
 
 /-!
 # Tests: the `KECCAK` step
@@ -8,6 +8,8 @@ import Spec.LeanIsa
 specification's description (§2): a word is `24` bytes.
 
 * The flag word of every layout and write mode.
+* The bytes `[a, b)` that each word holds, the prefix sums of the statement's tables, in closed form
+  (`closedRange`, `closedRanges`).
 * Every layout: the words that hold a state read back as that state (`keccakInput`), and a byte set where
   the layout holds none, of any word, is refused. Read in another layout they are refused or another
   state.
@@ -35,6 +37,43 @@ def writes : List KeccakWrite :=
 #guard layouts.zipIdx.all fun (read, i) ↦ writes.zipIdx.all fun (write, j) ↦
   (keccakFlagWord ⟨read, write⟩).lane.toNat == 2 ^ i + 2 ^ (8 + j)
 
+/-! ## The bytes of each word -/
+
+/-- The bytes `[a, b)` of the state that word `c < 13` holds in a layout, in closed form: message word `c`, or, from
+`c = 9` on, capacity word `c − 9`. -/
+def closedRange (l : KeccakLayout) (c : Nat) : Nat × Nat :=
+  if 9 ≤ c then (16 * c - 8, 16 * c + 8) else
+  match l with
+  | .even => (16 * c, min (16 * c + 16) 136)
+  | .odd => (16 * c - 8, 16 * c + 8)
+  | .head =>
+      if c = 0 then (0, 16) else if c = 1 then (16, 34) else if c = 2 then (34, 42)
+      else (min (42 + 20 * (c - 3)) 136, min (62 + 20 * (c - 3)) 136)
+  | packed =>
+      let s := 2 + 4 * (packed.val - 3)
+      if c = 0 then (0, s) else (min (s + 20 * (c - 1)) 136, min (s + 20 * c) 136)
+
+/-- The bytes `[a, b)` of the output state that each word written holds, in closed form. -/
+def closedRanges (w : KeccakWrite) : List (Nat × Nat) :=
+  let state := fun l ↦ (List.range 13).map (closedRange l)
+  match w with
+  | 0 => state .even
+  | 1 => state .odd
+  | 7 => [(0, 16), (16, 32)]
+  | 8 => [(0, 20)]
+  | w =>
+      if w.val < 7 then state (.packed ⟨(w.val - 2) % 5, Nat.mod_lt _ (by decide)⟩)
+      else [(0, 2 + 4 * (w.val - 9)), (2 + 4 * (w.val - 9), 20)]
+
+/-- **The tables' prefix sums are the closed forms**, for the eight layouts and the fourteen write modes. -/
+theorem range_eq_closedRange : ∀ l : KeccakLayout, ∀ c < 13, l.range c = closedRange l c := by decide
+
+theorem ranges_eq_closedRanges : ∀ w : KeccakWrite, w.ranges = closedRanges w := by decide
+
+-- A row of the layouts' table has nine words, which hold the rate; a state is read whole.
+example : ∀ row ∈ keccakLayouts, row.length = 9 ∧ row.sum = 136 := by decide
+example : ∀ l : KeccakLayout, l.sizes.length = 13 ∧ l.sizes.sum = 200 := by decide
+
 /-! ## The model -/
 
 /-- The word of `24` bytes. -/
@@ -51,29 +90,16 @@ def cutInto (bytes : List UInt8) : List Nat → List (List UInt8)
   | [] => []
   | n :: ns => bytes.take n :: cutInto (bytes.drop n) ns
 
-/-- The bytes that each of the nine message words holds. -/
-def sizes : KeccakLayout → List Nat
-  | .even => List.replicate 8 16 ++ [8]
-  | .odd => 8 :: List.replicate 8 16
-  | .head => [16, 18, 8, 20, 20, 20, 20, 14, 0]
-  | .packed 0 => [2, 20, 20, 20, 20, 20, 20, 14, 0]
-  | .packed 1 => [6, 20, 20, 20, 20, 20, 20, 10, 0]
-  | .packed 2 => [10, 20, 20, 20, 20, 20, 20, 6, 0]
-  | .packed 3 => [14, 20, 20, 20, 20, 20, 20, 2, 0]
-  | .packed 4 => [18, 20, 20, 20, 20, 20, 18, 0, 0]
-
-/-- The bytes that each of the thirteen words of a state holds: the message words, then the capacity's. -/
-def allSizes (l : KeccakLayout) : List Nat := sizes l ++ [16, 16, 16, 16]
+/-- The number of bytes that each of the thirteen words of a state holds. -/
+def allSizes (l : KeccakLayout) : List Nat :=
+  (List.range 13).map fun c ↦ (closedRange l c).2 - (closedRange l c).1
 
 /-- The thirteen words that hold a state of bytes `s`, `24` bytes each. -/
 def model (l : KeccakLayout) (s : List UInt8) : List (List UInt8) := (cutInto s (allSizes l)).map pad
 
 /-- The words a write mode writes of an output of bytes `h`, `24` bytes each. -/
-def modelWrites (h : List UInt8) : KeccakWrite → List (List UInt8)
-  | .state out => model out.layout h
-  | .two => [pad (h.take 16), pad ((h.drop 16).take 16)]
-  | .value => [pad (h.take 20)]
-  | .cut p => [pad (h.take (2 + 4 * p)), pad ((h.take 20).drop (2 + 4 * p))]
+def modelWrites (h : List UInt8) (w : KeccakWrite) : List (List UInt8) :=
+  (closedRanges w).map fun (a, b) ↦ pad ((h.take b).drop a)
 
 def bytesOf (s : KeccakState) : List UInt8 :=
   s.toList.flatMap fun x ↦ (List.range 8).map fun i ↦ (x >>> (8 * i).toUInt64).toUInt8
@@ -115,7 +141,7 @@ indices `skip`: `some (g^2, g^3)` when it holds. -/
 def holds (f : KeccakFlags) (ins out : List E) (skip : List Nat := []) : Bool :=
   let memory := (ins.zipIdx.map fun (x, c) ↦ (if c < 9 then 5 + 3 * c else 31 + c, x)) ++
     out.zipIdx.map fun (x, k) ↦ (50 + k, x)
-  let ins := LeanIsaInstruction.keccak (fun c ↦ addressOfIndex (2 + 3 * c.val)) (addressOfIndex 37)
+  let ins := LeanIsaInstruction.keccak (.ofFn fun c ↦ addressOfIndex (2 + 3 * c.val)) (addressOfIndex 37)
     (addressOfIndex 47) f
   match executeWith (memoryOf (memory.filter fun p ↦ p.1 ∉ skip)) ⟨g, addressOfIndex 3⟩ ins with
   | some r => r = ⟨addressOfIndex 2, addressOfIndex 3⟩

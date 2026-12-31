@@ -217,7 +217,7 @@ theorem powSq_price_le (a : K) : ∀ (k n : ℕ), n < 2 ^ k → k ≤ 64 →
 
 /-- Cell `c`'s offset (`keccakInputCellOffset`): an operand, read at a price `pom i` of at most
 `100`, or a power of `g` times one. -/
-theorem cellOffset_price_le (om : Fin 9 → K) {pom : Fin 9 → ℕ} (ocap : K) (hm : ∀ i, pom i ≤ 100)
+theorem cellOffset_price_le (om : Vector K 9) {pom : Fin 9 → ℕ} (ocap : K) (hm : ∀ i, pom i ≤ 100)
     (c : Fin 13) : keccakInputCellOffset.c0.price om pom ocap c ≤ 3600 := by
   have hc := c.isLt
   have h1 := powSq_price_le g 4 (c.val - 9) (by omega) (by omega)
@@ -535,7 +535,7 @@ theorem keccakOutD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : Tabl
 
 /-- A `KECCAK` step: its words read, its input, Keccak-f, the words written checked. -/
 theorem execKeccak_parts_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelow d tagMem B)
-    (hκ : κ < 64) (mem : Vector E (2 ^ κ)) (r : Registers K) (om : Fin 9 → K) (ocap oout : K)
+    (hκ : κ < 64) (mem : Vector E (2 ^ κ)) (r : Registers K) (om : Vector K 9) (ocap oout : K)
     (flags : KeccakFlags) (cells : Fin 13 → E) (s : KeccakState) :
     readCellsD.c0.price d κ mem r.fp (keccakInputCellOffset om ocap)
           (fun c ↦ execDC.lam0.price om ocap c + capture 2) KConsts.std.cells ≤ 250000 ∧

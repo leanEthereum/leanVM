@@ -18,7 +18,6 @@ namespace LeanVM.Protocol.Verifier
 
 open LeanVM.Parameters
 open LeanVM.Semantics
-open LeanVM.Arithmetization (flagBitOfRead flagBitOfWrite)
 
 /-! ### Constants -/
 
@@ -37,7 +36,7 @@ def memoryFinalCounters : Nat := 3
 def bytecodeFinalCounters : Nat := 4
 /-- Global column `QKECCAK`, the Keccak reduction's committed column: per step, its input state's
 lanes and the state after every `keccakDepth` rounds but the last, a lane per slot, and in the
-slots left over the `KECCAK` table's first head columns (`keccakHead`). -/
+slots left over the `KECCAK` table's head columns (`keccakHead`). -/
 def qkeccak : Nat := 5
 
 def kBits : Nat := 64
@@ -143,22 +142,11 @@ def Form.col (index : Nat) (exponent : Nat := 0) : Form := ⟨[([index], gpow ex
 
 def Form.prod (a b : Nat) (exponent : Nat := 0) : Form := ⟨[([min a b, max a b], gpow exponent)]⟩
 
-/-! ### The words a `KECCAK` reads and writes -/
-
-/-- The layouts a `KECCAK`'s message words are read in, in the order of their flags
-(`flagBitOfRead`). -/
-def keccakLayouts : List KeccakLayout :=
-  [.even, .odd, .head] ++ (List.finRange 5).map .packed
-
-/-- A `KECCAK`'s write modes, in the order of their flags (`flagBitOfWrite`). -/
-def keccakWrites : List KeccakWrite :=
-  [.state .even, .state .odd] ++ (List.finRange 5).map (fun p ↦ .state (.packed p)) ++
-    [.two, .value] ++ (List.finRange 5).map .cut
-
-/-- The flags, each a bit of the flag word `F`: one a read layout, one a write mode. -/
-def keccakFlagCount : Nat := keccakLayouts.length + keccakWrites.length
-
 /-! ### The `KECCAK` table's words -/
+
+/-- The flags, the bits of the flag word `F` (`keccakFlagWord`): one a layout, then one a write
+mode. -/
+def keccakFlagCount : Nat := keccakLayouts.length + keccakWrites.length
 
 /-- A word's run of bits: `len` bits of `slot` (a lane, or a committed slot of `q_keccak`) from bit
 `fromBit`, placed at bit `toBit` of the word. -/
@@ -257,15 +245,15 @@ def runWords (lanes : KeccakState) (flags : UInt64) : List UInt64 :=
   let slot := fun s ↦ if s = flagSlot then flags else Keccak.lane lanes s
   (List.range keccakRunWords).map fun v ↦ wordOf (inputWordWindows v) slot
 
-/-- The message words a `KECCAK` reads, the capacity words it reads, and the words a state takes in
-memory, which it reads, and writes under `state`: its rate in a layout, then its capacity. -/
-def keccakReads : Nat := 9
-def keccakCapCells : Nat := 4
-def keccakStateCells : Nat := keccakReads + keccakCapCells
+/-- The message words that hold a state's rate, the capacity words that hold its other bytes, and
+all the words of a state: those a `KECCAK` reads, and the most that it writes. -/
+def keccakMessageWords : Nat := 9
+def keccakCapacityWords : Nat := 4
+def keccakStateWords : Nat := keccakMessageWords + keccakCapacityWords
 
 /-- The read counts: the words read (the message words, the capacity words), then a state's words
 written. -/
-def keccakCounts : Nat := 2 * keccakStateCells
+def keccakCounts : Nat := 2 * keccakStateWords
 
 /-! ### Flushes -/
 
@@ -341,25 +329,14 @@ def jumpColumns : List String :=
   ["pc", "fp", "o_c", "o_d", "o_f", "v_cond", "v_pc", "v_fp", "cnt_c", "cnt_d", "cnt_f", "cnt_bc",
     "w", "b"]
 
-/-- The decimal numeral of `n`: its digits below `100`, the column names' numbers (`toString`
-past them). -/
-def decimalNumeral (n : Nat) : String :=
-  if n < 10 then (Char.ofNat (48 + n)).toString
-  else if n < 100 then (Char.ofNat (48 + n / 10)).toString ++ (Char.ofNat (48 + n % 10)).toString
-  else toString n
-
-def laneNames (namePrefix : String) : List String :=
-  (List.range 25).map fun l ↦ namePrefix ++ "_" ++ decimalNumeral l
-
-/-- The `KECCAK` table's columns: the output words (`out_w`, `outputWords`), the input words (the
-run words `inw_v`, `runWords`, then the input lanes `in_l` and the head, `keccakHead`, each a whole
-slot of `q_keccak`), the read counts (`keccakCounts`), then `cnt_bc`. The output and input words are
-committed nowhere: their claims go to the Keccak reduction (`keccakClaims`). -/
+/-- The `KECCAK` table's columns: the output words (`outputWords`), the run words (`runWords`), the
+input lanes and the head (`keccakHead`), each of these two a whole slot of `q_keccak`, the read
+counts (`keccakCounts`), then the bytecode's. The output and input words are committed nowhere: their
+claims go to the Keccak reduction (`keccakClaims`). Columns alike share a name: only the head's are
+looked up by name, in `keccakHead`. -/
 def keccakColumns : List String :=
-  (List.range keccakOutputWords).map (fun w ↦ "out_" ++ decimalNumeral w) ++
-    (List.range keccakRunWords).map (fun v ↦ "inw_" ++ decimalNumeral v) ++
-    laneNames "in" ++ keccakHead ++
-    (List.range keccakCounts).map (fun c ↦ "cnt_" ++ decimalNumeral c) ++ ["cnt_bc"]
+  List.replicate keccakOutputWords "out" ++ List.replicate keccakRunWords "inw" ++
+    List.replicate 25 "in" ++ keccakHead ++ List.replicate (keccakCounts + 1) "cnt"
 
 def keccakOut : Nat := 0
 
@@ -447,9 +424,9 @@ def flushesJump : Flushes :=
 /-- The columns whose sum, each times `x^shift`, is limb `i < 3` of the word that holds `[a, b)`,
 the bytes `[a + 8i, a + 8i + 8)` cut at `b`, as pairs `(column, shift)`: the lane that they are, the
 lanes' columns starting at `lanesAt`; else the longest of `runs`, whose columns start at `runsAt`,
-that starts there, then the one of the bytes left, if any. Every limb of a word that a `KECCAK`
-reads or writes is so made of at most two columns, so the case of no run starting there never
-arises. -/
+that starts there, then the one of the bytes left, if any. Every limb of a message word read or of a
+word written is so made of at most two columns: the cases of no run starting there, and of the bytes
+left being no run, never arise (`LeanVMTests.Protocol.EndToEnd.Front.Layout` checks every limb). -/
 def limbColumns (lanesAt runsAt : Nat) (runs : List (Nat × Nat)) (range : Nat × Nat) (i : Nat) :
     List (Nat × Nat) :=
   let fromByte := range.1 + 8 * i
@@ -470,43 +447,41 @@ def selectedLimb (limbs : List (Nat × List (Nat × Nat))) : Form :=
     columns.map fun (column, shift) ↦ Form.prod flag column shift)
 
 /-- The `KECCAK` table's flushes (`sec:tab-keccak`): the state step; the bytecode read (the eleven
-offsets and the flag word `F`); the thirteen words read, message word `c` at `fp·o_c`, each of its
-limbs `Σ_L F_L·m^L` over the read layouts `L`, `m^L` what the limb holds in `L` and `F_L` the flag
-of `L`, then capacity word `k` at `g^k·fp·o_cap`; the words written, word `k` at `g^k·fp·o_out`,
-each of its limbs `Σ_M F_M·d^M` over the write modes `M` that write word `k`, a capacity word its
-two lanes. The write of word `0` is not gated, every write mode writing it; that of word `k ≥ 1` is,
-by the flags of the write modes that write it (`memoryIfAny`). The bytecode sets one read layout's
+offsets and the flag word `F`); the words read, message word `k` at `fp·o_k`, then capacity word `k`
+at `g^k·fp·o_cap`; the words written, word `k` at `g^k·fp·o_out`. A limb of a message word is
+`Σ_L F_L·m^L` over the layouts `L`, `F_L` the flag of `L` and `m^L` what the limb holds in `L`, and
+one of a word written the same over the write modes that write it; a capacity word is its two lanes,
+under no flag. The write of word `0` is not gated, every write mode writing it; that of word `k ≥ 1`
+is, by the flags of the write modes that write it (`memoryIfAny`). The bytecode sets one layout's
 flag and one write mode's (`keccakFlagWord`), so each sum is the limb under that flag. -/
 def flushesKeccak : Flushes :=
   let c := fun name ↦ keccakHeadAt + columnIndexByName keccakHead name
   let fp := c "fp"
-  let flag := fun (bit : Nat) ↦ keccakInw + bit
+  -- word `k` of the rows `modes`, pairs of the words' sizes and a flag's bit
+  let word := fun (lanesAt runsAt : Nat) runs (modes : List (List Nat × Nat)) (k : Nat) ↦
+    (List.range 3).map fun i ↦ selectedLimb (modes.map fun (sizes, bit) ↦
+      (keccakInw + bit, limbColumns lanesAt runsAt runs (wordRun sizes k) i))
   let capacity := fun (lanesAt k : Nat) ↦
     [Form.col (lanesAt + 17 + 2 * k), Form.col (lanesAt + 18 + 2 * k), Form.const 0]
   let f : Flushes := {}
   let f := f.stateStep (c "pc") fp
   let f := f.bytecode (c "pc") (keccakCnt + keccakCounts) opKeccak
-    ((List.range keccakReads).map (fun w ↦ Form.col (c "o_0" + w)) ++
+    ((List.range keccakMessageWords).map (fun k ↦ Form.col (c "o_0" + k)) ++
       [Form.col (c "o_cap"), Form.col (c "o_out"), Form.col (c "F")])
-  let f := (List.range keccakReads).foldl (fun f w ↦
-    f.memory (Form.prod fp (c "o_0" + w)) (keccakCnt + w)
-      ((List.range 3).map fun i ↦ selectedLimb (keccakLayouts.map fun layout ↦
-        (flag (flagBitOfRead layout),
-          limbColumns keccakIn (keccakInw + keccakFlagCount) inputRuns (layout.range w) i)))) f
-  let f := (List.range keccakCapCells).foldl (fun f k ↦
-    f.memory (Form.prod fp (c "o_cap") k) (keccakCnt + keccakReads + k) (capacity keccakIn k)) f
-  (List.range keccakStateCells).foldl (fun f k ↦
-    let modes := keccakWrites.filter (k < ·.ranges.length)
+  let f := (List.range keccakMessageWords).foldl (fun f k ↦
+    f.memory (Form.prod fp (c "o_0" + k)) (keccakCnt + k)
+      (word keccakIn (keccakInw + keccakFlagCount) inputRuns keccakReads.zipIdx k)) f
+  let f := (List.range keccakCapacityWords).foldl (fun f k ↦
+    f.memory (Form.prod fp (c "o_cap") k) (keccakCnt + keccakMessageWords + k)
+      (capacity keccakIn k)) f
+  (List.range keccakStateWords).foldl (fun f k ↦
+    let modes := (keccakWrites.zipIdx keccakLayouts.length).filter (k < ·.1.length)
     let address := Form.prod fp (c "o_out") k
-    let count := keccakCnt + keccakStateCells + k
-    let values :=
-      if k < keccakReads then
-        (List.range 3).map fun i ↦ selectedLimb (modes.map fun mode ↦
-          (flag (flagBitOfWrite mode),
-            limbColumns keccakOut (keccakOut + 25) outputRuns (mode.ranges.getD k (0, 0)) i))
-      else capacity keccakOut (k - keccakReads)
+    let count := keccakCnt + keccakStateWords + k
+    let values := if k < keccakMessageWords then word keccakOut (keccakOut + 25) outputRuns modes k
+      else capacity keccakOut (k - keccakMessageWords)
     if k = 0 then f.memory address count values
-    else f.memoryIfAny (modes.map fun mode ↦ flag (flagBitOfWrite mode)) address count values) f
+    else f.memoryIfAny (modes.map (keccakInw + ·.2)) address count values) f
 
 /-- One instruction's table: its columns and its bus flushes. -/
 structure Table where

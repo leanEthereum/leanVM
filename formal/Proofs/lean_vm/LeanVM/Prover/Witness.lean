@@ -330,7 +330,7 @@ theorem ofFn_runWordK (L : KeccakState) (F : K) :
 
 /-- **A `KECCAK`'s row through the index** is `keccakRowOf`'s, its counts `c 0, …, c 25`. -/
 theorem rowIn_keccak (hκ : κ < 64) (img : MemoryImage κ) (pc fp : K) (c : ℕ → K) (rbc : K)
-    (om : Fin 9 → K) (ocap oout : K) (f : KeccakFlags) :
+    (om : Vector K 9) (ocap oout : K) (f : KeccakFlags) :
     rowIn (powIndex κ) img pc fp c rbc (.keccak om ocap oout f) =
       rawRow (keccakRowOf img pc fp om ocap oout f (Vector.ofFn fun j ↦ c j) rbc) := by
   have hcells : (readCells (readIn (powIndex κ) img) fp (keccakInputCellOffset om ocap)).getD

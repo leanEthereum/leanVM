@@ -89,12 +89,11 @@ def consecutive : ℕ → List CompiledFunction → ℕ → Bool
 `toLeanIsaInstruction` gives is at the frame offset `keccakInOff … c`. -/
 theorem keccakInputCellOffset_gpow (o0 o1 o2 o3 o4 o5 o6 o7 o8 cap : ℕ) (c : Fin 13) :
     keccakInputCellOffset
-        (nine (addressOfIndex o0) (addressOfIndex o1) (addressOfIndex o2) (addressOfIndex o3)
-          (addressOfIndex o4) (addressOfIndex o5) (addressOfIndex o6) (addressOfIndex o7)
-          (addressOfIndex o8))
+        #v[addressOfIndex o0, addressOfIndex o1, addressOfIndex o2, addressOfIndex o3, addressOfIndex o4,
+          addressOfIndex o5, addressOfIndex o6, addressOfIndex o7, addressOfIndex o8]
         (addressOfIndex cap) c =
       addressOfIndex (keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 cap c.val) := by
-  fin_cases c <;> simp [keccakInputCellOffset, nine, keccakInOff, addressOfIndex, ← pow_succ',
+  fin_cases c <;> simp [keccakInputCellOffset, keccakInOff, addressOfIndex, ← pow_succ',
     ← pow_add, Nat.add_comm]
 
 /-- `KECCAK`'s write offsets in offset form: written word `k` is at `out + k`. -/

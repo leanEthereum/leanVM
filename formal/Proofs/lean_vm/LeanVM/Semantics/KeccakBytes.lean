@@ -7,7 +7,7 @@
 
 module
 
-public import Spec.LeanIsa
+public import LeanVM.Facts.KeccakWords
 import Common.Lanes
 import LeanVM.Protocol.KeccakHash
 import LeanVM.Parameters.Field

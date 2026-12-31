@@ -330,7 +330,7 @@ theorem get_at {i n : ℕ} {l : List ℕ} (h : At A i (n :: l)) : A[i]? = some n
 @[simp] theorem len_e (x : E) : (CostMachine.encode x).length = 3 := rfl
 @[simp] theorem len_kflags (x : KeccakFlags) : (CostMachine.encode x).length = 1 := rfl
 @[simp] theorem len_k4 (x : Fin 4 → K) : (CostMachine.encode x).length = 4 := rfl
-@[simp] theorem len_k9 (x : Fin 9 → K) : (CostMachine.encode x).length = 9 := rfl
+@[simp] theorem len_k9 (x : Vector K 9) : (CostMachine.encode x).length = 9 := rfl
 @[simp] theorem len_k3 (x : (K × K) × K) : (CostMachine.encode x).length = 3 := rfl
 @[simp] theorem len_state (x : KeccakState) : (CostMachine.encode x).length = 25 := by
   rw [CostMachine.encode_vector]
@@ -447,7 +447,7 @@ theorem readK3_at {i : ℕ} {x : (K × K) × K} (h : At A i (CostMachine.encode 
     Nat.reduceAdd]
   rfl
 
-theorem readKeccak_at {i : ℕ} {om : Fin 9 → K} {c o : K} {f : KeccakFlags}
+theorem readKeccak_at {i : ℕ} {om : Vector K 9} {c o : K} {f : KeccakFlags}
     (h : At A i (CostMachine.encode om ++ (CostMachine.encode c ++ (CostMachine.encode o ++
       CostMachine.encode f)))) :
     readKeccak A i = some (.keccak om c o f, i + (CostMachine.encode om ++

@@ -43,7 +43,7 @@ theorem keccakCount_append (l l' : List LeanIsaInstruction) :
   List.countP_append
 
 /-- A `KECCAK` instruction is `13` numbers. -/
-theorem length_encode_keccak (om : Fin 9 → K) (c o : K) (f : KeccakFlags) :
+theorem length_encode_keccak (om : Vector K 9) (c o : K) (f : KeccakFlags) :
     (CostMachine.encode (LeanIsaInstruction.keccak om c o f)).length = 13 := rfl
 
 /-- At most one `KECCAK` per `13` numbers. -/

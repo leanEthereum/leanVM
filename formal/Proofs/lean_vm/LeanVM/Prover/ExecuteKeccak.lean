@@ -204,7 +204,7 @@ theorem readCells_eq {read : K → Option E} {fp : K} {offset : Fin 13 → K} {f
 
 /-- **A `KECCAK` is a step of the ISA** on a reader that reads its cells' words `cells`, which
 form an input, and that reads its output back. -/
-theorem keccak_exec {rd : K → Option E} {pc fp out : ℕ} {om : Fin 9 → K} {ocap : K}
+theorem keccak_exec {rd : K → Option E} {pc fp out : ℕ} {om : Vector K 9} {ocap : K}
     {f : KeccakFlags} {cells : Fin 13 → E} {output : KeccakState}
     (hc : readCells rd (g ^ fp) (keccakInputCellOffset om ocap) = some cells)
     (hin : kOutput cells f = some output) (hout : KOut rd fp out f output) :
@@ -220,7 +220,7 @@ theorem keccak_exec {rd : K → Option E} {pc fp out : ℕ} {om : Fin 9 → K} {
     ← pow_succ', guard_some h, Option.pure_def]
 
 /-- A `KECCAK` step moves to the next instruction. -/
-theorem executeWith_keccak_next {rd : K → Option E} {r r' : Registers K} {om : Fin 9 → K}
+theorem executeWith_keccak_next {rd : K → Option E} {r r' : Registers K} {om : Vector K 9}
     {ocap oout : K} {f : KeccakFlags}
     (h : executeWith rd r (.keccak om ocap oout f) = some r') : r' = r.next := by
   simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def] at h
@@ -245,7 +245,7 @@ theorem keccak_mem {C : Ctx} {s s' : St} {ins : Array ℕ} {out : ℕ} {f : Kecc
     fun x hx ↦ hle2.get _ _ (hW.2.2 x hx), rfl, rfl, rfl⟩
 
 /-- **A successful `KECCAK` is a step of the ISA.** -/
-theorem keccak_spec {C : Ctx} {s s' : St} {out : ℕ} {f : KeccakFlags} {om : Fin 9 → K}
+theorem keccak_spec {C : Ctx} {s s' : St} {out : ℕ} {f : KeccakFlags} {om : Vector K 9}
     {ocap : K} {l : List ℕ}
     (hl : List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset om ocap c)
       (List.finRange 13) l)

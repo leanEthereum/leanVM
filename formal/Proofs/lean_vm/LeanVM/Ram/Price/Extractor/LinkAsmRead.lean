@@ -374,7 +374,7 @@ theorem readK3_price {i : ℕ} {x : (K × K) × K} (h : At A i (CostMachine.enco
   simp only [readK_at h1, readK_at h2, readK_at h3, len_k, Nat.add_assoc, Nat.reduceAdd]
   kit_omega [read_atoms]
 
-theorem readKeccak_price {i : ℕ} {om : Fin 9 → K} {c o : K} {f : KeccakFlags}
+theorem readKeccak_price {i : ℕ} {om : Vector K 9} {c o : K} {f : KeccakFlags}
     (h : At A i (CostMachine.encode om ++ (CostMachine.encode c ++ (CostMachine.encode o ++
       CostMachine.encode f))))
     (hA : A.size < 2 ^ 190) : readKeccak.c0.price A i ≤ 18000 := by

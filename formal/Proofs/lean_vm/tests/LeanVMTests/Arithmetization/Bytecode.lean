@@ -104,8 +104,8 @@ example : (instructionSlots setI)[6] = K.ofBits 8 ∧ (instructionSlots setI)[7]
 #guard decode (busEntry jumpI) = some jumpI
 #guard decode (busEntry keccakI) = some keccakI
 -- Every layout with every write mode round-trips through its word.
-#guard keccakLayouts.length = 8 ∧ keccakWrites.length = 14
-#guard keccakLayouts.all fun read ↦ keccakWrites.all fun write ↦
+#guard KeccakLayout.all.length = 8 ∧ KeccakWrite.all.length = 14
+#guard KeccakLayout.all.all fun read ↦ KeccakWrite.all.all fun write ↦
   keccakFlags? (keccakFlagWord ⟨read, write⟩) == some ⟨read, write⟩
 
 /-- The literal entry of `SET_CONSTANT` decodes to it: `decode` is exact. -/

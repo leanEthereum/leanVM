@@ -1,6 +1,6 @@
 module
 
-public import Spec.LeanIsa
+public import LeanVM.Facts.KeccakWords
 import Mathlib.Data.Nat.Notation
 
 /-!
@@ -38,20 +38,20 @@ inductive OffsetInstruction
   deriving DecidableEq
 
 /-- A `KECCAK`'s flags as the Lean term the generated data writes where the expected type is
-`KeccakFlags`: `(.mk .head .value)`, `(.mk (.packed 1) (.state (.packed 2)))`. -/
+`KeccakFlags`, by the names of the tables' rows: `(.mk .head .value)`, `(.mk (.packed 1) (.state (.packed 2)))`. -/
 def keccakFlagsTerm (f : KeccakFlags) : String :=
+  let packed := fun p ↦ s!"(.packed {p})"
   let read := match f.read with
-    | .even => ".even"
-    | .odd => ".odd"
-    | .head => ".head"
-    | .packed p => s!"(.packed {p.val})"
+    | 0 => ".even"
+    | 1 => ".odd"
+    | 2 => ".head"
+    | l => packed (l.val - 3)
   let write := match f.write with
-    | .state .even => "(.state .even)"
-    | .state .odd => "(.state .odd)"
-    | .state (.packed p) => s!"(.state (.packed {p.val}))"
-    | .two => ".two"
-    | .value => ".value"
-    | .cut p => s!"(.cut {p.val})"
+    | 0 => "(.state .even)"
+    | 1 => "(.state .odd)"
+    | 7 => ".two"
+    | 8 => ".value"
+    | w => if w.val < 7 then s!"(.state {packed (w.val - 2)})" else s!"(.cut {w.val - 9})"
   s!"(.mk {read} {write})"
 
 /-- The padding instruction, `SET fp[0] = 0`. -/
@@ -70,9 +70,8 @@ def OffsetInstruction.toLeanIsaInstruction : OffsetInstruction → LeanIsaInstru
   | .jump oc od of => .jump (addressOfIndex oc) (addressOfIndex od) (addressOfIndex of)
   | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out flags =>
       .keccak
-        (nine (addressOfIndex o0) (addressOfIndex o1) (addressOfIndex o2) (addressOfIndex o3)
-          (addressOfIndex o4) (addressOfIndex o5) (addressOfIndex o6) (addressOfIndex o7)
-          (addressOfIndex o8))
+        #v[addressOfIndex o0, addressOfIndex o1, addressOfIndex o2, addressOfIndex o3, addressOfIndex o4,
+          addressOfIndex o5, addressOfIndex o6, addressOfIndex o7, addressOfIndex o8]
         (addressOfIndex cap) (addressOfIndex out) flags
 
 /-- The padding is the statement's: `SET fp[0] = 0`. -/

@@ -405,9 +405,7 @@ def elementBytes (x : E) : Bytes := x.toBytes.reverse
 
 /-- The element of `E` whose `elementBytes` are the last 24 bytes of `bytes`, with zeros on the left
 if `bytes` is shorter. -/
-def elementOfBytes (bytes : Bytes) : E :=
-  let limb := fun index ↦ K.ofLane (littleEndianLane bytes.reverse index)
-  E.ofLimbs (limb 0) (limb 1) (limb 2)
+def elementOfBytes (bytes : Bytes) : E := E.ofBytes bytes.reverse
 
 /-- **The bytes of a claim**: the header `[version, n]` of one byte each, the commitment's root,
 then the elements: the point and the value. -/

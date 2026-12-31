@@ -70,7 +70,7 @@ def opcodeOf? (c : K) : Option Opcode :=
 
 /-- The `KECCAK` flags of a flag word, `keccakFlagWord`'s inverse: none for a word that names no flags. -/
 def keccakFlagsOf? (word : K) : Option KeccakFlags :=
-  (Verifier.keccakLayouts.flatMap fun read ↦ Verifier.keccakWrites.map (⟨read, ·⟩)).find?
+  (KeccakLayout.all.flatMap fun read ↦ KeccakWrite.all.map (⟨read, ·⟩)).find?
     (keccakFlagWord · = word)
 
 /-- The instruction of a bus entry (the inverse of `entry`, where it is one). -/
@@ -85,7 +85,7 @@ def instrOf? (e : Array K) : Option LeanIsaInstruction := do
   | .jump => some (.jump (x 1) (x 2) (x 3))
   | .keccak => do
     let flags ← keccakFlagsOf? (x 12)
-    some (.keccak (fun c ↦ x (1 + c.val)) (x 10) (x 11) flags)
+    some (.keccak (.ofFn fun c ↦ x (1 + c.val)) (x 10) (x 11) flags)
 
 /-- The program a bytecode table encodes: `16 · 2^logSize` words, word `i + 2^logSize · s` slot
 `s` of instruction `i`; checked to re-encode to the same words. -/

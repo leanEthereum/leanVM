@@ -148,19 +148,20 @@ def eE (w : E) : Expr :=
 
 /-- The term of a `KECCAK`'s flags: `KeccakFlags.mk` of its read layout and its write mode. -/
 def flagsE (f : LeanVM.Semantics.KeccakFlags) : Expr :=
+  let split (n : Name) (p : Nat) : Expr := mkApp (mkConst n) (toExpr (Fin.ofNat 5 p))
   let read : Expr := match f.read with
-    | .even => mkConst ``LeanVM.Semantics.KeccakLayout.even
-    | .odd => mkConst ``LeanVM.Semantics.KeccakLayout.odd
-    | .head => mkConst ``LeanVM.Semantics.KeccakLayout.head
-    | .packed p => mkApp (mkConst ``LeanVM.Semantics.KeccakLayout.packed) (toExpr p)
+    | 0 => mkConst ``LeanVM.Semantics.KeccakLayout.even
+    | 1 => mkConst ``LeanVM.Semantics.KeccakLayout.odd
+    | 2 => mkConst ``LeanVM.Semantics.KeccakLayout.head
+    | l => split ``LeanVM.Semantics.KeccakLayout.packed (l.val - 3)
+  let state (out : Expr) : Expr := mkApp (mkConst ``LeanVM.Semantics.KeccakWrite.state) out
   let write : Expr := match f.write with
-    | .state .even => mkApp (mkConst ``LeanVM.Semantics.KeccakWrite.state) (mkConst ``LeanVM.Semantics.KeccakOutLayout.even)
-    | .state .odd => mkApp (mkConst ``LeanVM.Semantics.KeccakWrite.state) (mkConst ``LeanVM.Semantics.KeccakOutLayout.odd)
-    | .state (.packed p) => mkApp (mkConst ``LeanVM.Semantics.KeccakWrite.state)
-        (mkApp (mkConst ``LeanVM.Semantics.KeccakOutLayout.packed) (toExpr p))
-    | .two => mkConst ``LeanVM.Semantics.KeccakWrite.two
-    | .value => mkConst ``LeanVM.Semantics.KeccakWrite.value
-    | .cut p => mkApp (mkConst ``LeanVM.Semantics.KeccakWrite.cut) (toExpr p)
+    | 0 => state (mkConst ``LeanVM.Semantics.KeccakOutLayout.even)
+    | 1 => state (mkConst ``LeanVM.Semantics.KeccakOutLayout.odd)
+    | 7 => mkConst ``LeanVM.Semantics.KeccakWrite.two
+    | 8 => mkConst ``LeanVM.Semantics.KeccakWrite.value
+    | w => if w.val < 7 then state (split ``LeanVM.Semantics.KeccakOutLayout.packed (w.val - 2))
+        else split ``LeanVM.Semantics.KeccakWrite.cut (w.val - 9)
   mkApp2 (mkConst ``LeanVM.Semantics.KeccakFlags.mk) read write
 
 /-- The term of a term over names. -/

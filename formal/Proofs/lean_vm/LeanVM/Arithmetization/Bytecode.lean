@@ -7,7 +7,7 @@
 
 module
 
-public import Spec.LeanIsa
+public import LeanVM.Facts.KeccakWords
 public import Spec.Verifier.Layout
 import LeanVM.Parameters.Isa
 import LeanVM.Parameters.Field
@@ -58,7 +58,6 @@ loading/correspondence theorem. Those interfaces require separate coverage or re
 namespace LeanVM.Arithmetization
 
 open LeanVM.Parameters LeanVM.Semantics
-open LeanVM.Protocol.Verifier (keccakLayouts keccakWrites)
 
 @[expose] public section
 
@@ -80,8 +79,8 @@ def wordBit (n k : ℕ) : Bool := n / 2 ^ k % 2 = 1
 /-- The `KECCAK` flags whose word `w` is, if any (`keccakFlagWord`): the first read layout and the
 first write mode whose bits are set, if their word is `w`. -/
 def keccakFlags? (w : K) : Option KeccakFlags := do
-  let read ← keccakLayouts.find? fun l ↦ wordBit w.lane.toNat (flagBitOfRead l)
-  let write ← keccakWrites.find? fun m ↦ wordBit w.lane.toNat (flagBitOfWrite m)
+  let read ← KeccakLayout.all.find? fun l ↦ wordBit w.lane.toNat l.val
+  let write ← KeccakWrite.all.find? fun m ↦ wordBit w.lane.toNat (8 + m.val)
   if keccakFlagWord ⟨read, write⟩ = w then some ⟨read, write⟩ else none
 
 /-- The spare coordinates `5..12` of an entry are zero. -/
@@ -102,16 +101,16 @@ def decode (v : Vector K 13) : Option LeanIsaInstruction :=
   | some .jump => if v[4] = 0 ∧ Spare5 v then some (.jump v[1] v[2] v[3]) else none
   | some .keccak =>
       (keccakFlags? v[12]).map fun flags ↦
-        .keccak (nine v[1] v[2] v[3] v[4] v[5] v[6] v[7] v[8] v[9]) v[10] v[11] flags
+        .keccak #v[v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9]] v[10] v[11] flags
   | none => none
 
 /-! ## Proof helpers -/
 
 /-- A nine-vector is its nine entries. -/
-private theorem nine_self (om : Fin 9 → K) :
-    nine (om 0) (om 1) (om 2) (om 3) (om 4) (om 5) (om 6) (om 7) (om 8) = om := by
-  funext i
-  fin_cases i <;> rfl
+private theorem nine_self (om : Vector K 9) :
+    #v[om[0], om[1], om[2], om[3], om[4], om[5], om[6], om[7], om[8]] = om := by
+  refine Vector.ext fun i hi ↦ ?_
+  interval_cases i <;> rfl
 
 /-! ## Load-bearing lemmas -/
 
@@ -134,46 +133,18 @@ theorem entry_getElem_zero (i : LeanIsaInstruction) : (busEntry i)[0] = i.opcode
 
 /-! ### The flag word -/
 
-theorem mem_keccakLayouts (l : KeccakLayout) : l ∈ keccakLayouts := by
-  cases l <;> simp [keccakLayouts]
-
-theorem mem_keccakWrites (m : KeccakWrite) : m ∈ keccakWrites := by
-  rcases m with (_ | _ | _) | _ | _ | _ <;> simp [keccakWrites]
-
-theorem flagBitOfRead_lt (l : KeccakLayout) : flagBitOfRead l < 8 := by
-  cases l <;> simp only [flagBitOfRead] <;> omega
-
-theorem flagBitOfWrite_mem (m : KeccakWrite) : 8 ≤ flagBitOfWrite m ∧ flagBitOfWrite m < 22 := by
-  rcases m with (_ | _ | _) | _ | _ | _ <;> simp only [flagBitOfWrite] <;> omega
-
-theorem flagBitOfRead_injective : Function.Injective flagBitOfRead := by
-  intro a b h
-  cases a <;> cases b <;> simp only [flagBitOfRead] at h <;>
-    first | rfl | omega | exact congrArg _ (Fin.ext (by omega))
-
-theorem flagBitOfWrite_injective : Function.Injective flagBitOfWrite := by
-  intro a b h
-  rcases a with (_ | _ | _) | _ | _ | _ <;> rcases b with (_ | _ | _) | _ | _ | _ <;>
-    simp only [flagBitOfWrite] at h <;>
-    first
-      | rfl | omega | exact congrArg _ (Fin.ext (by omega))
-      | exact congrArg (KeccakWrite.state <| KeccakOutLayout.packed ·) (Fin.ext (by omega))
-
-/-- Bit `k` of the flag word of the flags `f`: set for their read layout's bit and their write
-mode's. -/
+/-- Bit `k` of the flag word of the flags `f`: set for their layout's bit and their write mode's. -/
 def keccakFlagBit (f : KeccakFlags) (k : ℕ) : Bool :=
-  k = flagBitOfRead f.read || k = flagBitOfWrite f.write
+  k = f.read.val || k = 8 + f.write.val
 
-/-- **The bits of a flag word** are its read layout's and its write mode's. -/
+/-- **The bits of a flag word** are its layout's and its write mode's. -/
 theorem wordBit_keccakFlagWord (f : KeccakFlags) (k : ℕ) :
     wordBit (keccakFlagWord f).lane.toNat k = keccakFlagBit f k := by
-  have hr := flagBitOfRead_lt f.read
-  have hw := flagBitOfWrite_mem f.write
-  have hlt : 2 ^ flagBitOfRead f.read < 2 ^ flagBitOfWrite f.write :=
-    Nat.pow_lt_pow_right (by decide) (by omega)
-  have hn : (keccakFlagWord f).lane.toNat =
-      2 ^ flagBitOfWrite f.write ||| 2 ^ flagBitOfRead f.read := by
-    have h22 : 2 ^ flagBitOfWrite f.write ≤ 2 ^ 21 := Nat.pow_le_pow_right (by decide) (by omega)
+  have hr := f.read.isLt
+  have hw := f.write.isLt
+  have hlt : 2 ^ f.read.val < 2 ^ (8 + f.write.val) := Nat.pow_lt_pow_right (by decide) (by omega)
+  have hn : (keccakFlagWord f).lane.toNat = 2 ^ (8 + f.write.val) ||| 2 ^ f.read.val := by
+    have h22 : 2 ^ (8 + f.write.val) ≤ 2 ^ 21 := Nat.pow_le_pow_right (by decide) (by omega)
     have h := Nat.two_pow_add_eq_or_of_lt hlt 1
     rw [mul_one] at h
     rw [← h, Nat.add_comm]
@@ -182,23 +153,21 @@ theorem wordBit_keccakFlagWord (f : KeccakFlags) (k : ℕ) :
     Nat.testBit_two_pow, keccakFlagBit, Bool.or_comm]
   simp only [eq_comm]
 
-/-- The bit of a read layout is set for it alone. -/
+/-- The bit of a layout is set for it alone. -/
 theorem keccakFlagBit_read (f : KeccakFlags) (l : KeccakLayout) :
-    keccakFlagBit f (flagBitOfRead l) = decide (l = f.read) := by
-  have := flagBitOfRead_lt l
-  have := flagBitOfWrite_mem f.write
-  rw [keccakFlagBit, show decide (flagBitOfRead l = flagBitOfWrite f.write) = false by simp; omega,
-    Bool.or_false, decide_eq_decide]
-  exact flagBitOfRead_injective.eq_iff
+    keccakFlagBit f l.val = decide (l = f.read) := by
+  have := l.isLt
+  rw [keccakFlagBit, show decide (l.val = 8 + f.write.val) = false by simp; omega, Bool.or_false,
+    decide_eq_decide]
+  exact Fin.val_inj
 
 /-- The bit of a write mode is set for it alone. -/
 theorem keccakFlagBit_write (f : KeccakFlags) (m : KeccakWrite) :
-    keccakFlagBit f (flagBitOfWrite m) = decide (m = f.write) := by
-  have := flagBitOfWrite_mem m
-  have := flagBitOfRead_lt f.read
-  rw [keccakFlagBit, show decide (flagBitOfWrite m = flagBitOfRead f.read) = false by simp; omega,
-    Bool.false_or, decide_eq_decide]
-  exact flagBitOfWrite_injective.eq_iff
+    keccakFlagBit f (8 + m.val) = decide (m = f.write) := by
+  have := f.read.isLt
+  rw [keccakFlagBit, show decide (8 + m.val = f.read.val) = false by simp; omega, Bool.false_or,
+    decide_eq_decide, Nat.add_left_cancel_iff]
+  exact Fin.val_inj
 
 /-- In a list that holds `a`, the first element equal to `a` is `a`. -/
 private theorem find?_decide_eq {α : Type} [DecidableEq α] {a : α} {xs : List α} (h : a ∈ xs) :
@@ -212,8 +181,8 @@ private theorem find?_decide_eq {α : Type} [DecidableEq α] {a : α} {xs : List
 /-- The word of flags decodes to them. -/
 theorem keccakFlags?_word (f : KeccakFlags) : keccakFlags? (keccakFlagWord f) = some f := by
   simp only [keccakFlags?, wordBit_keccakFlagWord, keccakFlagBit_read, keccakFlagBit_write]
-  rw [find?_decide_eq (mem_keccakLayouts _), Option.bind_eq_bind, Option.bind_some,
-    find?_decide_eq (mem_keccakWrites _), Option.bind_eq_bind, Option.bind_some, ite_eq_left rfl]
+  rw [find?_decide_eq (List.mem_finRange _), Option.bind_eq_bind, Option.bind_some,
+    find?_decide_eq (List.mem_finRange _), Option.bind_eq_bind, Option.bind_some, ite_eq_left rfl]
 
 /-- A word decodes to flags exactly when it is their word. -/
 theorem keccakFlags?_eq_some_iff {w : K} {f : KeccakFlags} :
@@ -252,7 +221,7 @@ theorem decode_eq_some_iff {v : Vector K 13} {i : LeanIsaInstruction} : decode v
         obtain ⟨flags, hf, rfl⟩ := Option.map_eq_some_iff.mp h
         rw [keccakFlags?_eq_some_iff] at hf
         refine Vector.ext fun j hj ↦ ?_
-        interval_cases j <;> simp [busEntry, hop, hf, nine]
+        interval_cases j <;> simp [busEntry, hop, hf]
       all_goals
         split_ifs at h with hz
         cases h

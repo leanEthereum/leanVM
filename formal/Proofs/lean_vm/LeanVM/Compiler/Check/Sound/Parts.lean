@@ -37,20 +37,13 @@ def plain (o : LOp) : Bool :=
 
 /-- Two `KECCAK`s have the same flags: the flag words set the same bits. -/
 def sameFlags (f g : KeccakFlags) : Bool :=
-  Nat.beq (flagBitOfRead f.read) (flagBitOfRead g.read) && Nat.beq (flagBitOfWrite f.write) (flagBitOfWrite g.write)
+  Nat.beq f.read.val g.read.val && Nat.beq f.write.val g.write.val
 
 theorem sameFlags_eq {f g : KeccakFlags} (h : sameFlags f g = true) : f = g := by
   obtain ⟨r, w⟩ := f
   obtain ⟨r', w'⟩ := g
   simp only [sameFlags, Bool.and_eq_true, Nat.beq_eq] at h
-  obtain ⟨h1, h2⟩ := h
-  congr 1
-  · cases r <;> cases r' <;> simp only [flagBitOfRead] at h1 <;>
-      first | rfl | omega | (simp only [KeccakLayout.packed.injEq, Fin.ext_iff]; omega)
-  · rcases w with (_ | _ | _) | _ | _ | _ <;> rcases w' with (_ | _ | _) | _ | _ | _ <;>
-      simp only [flagBitOfWrite] at h2 <;>
-      first | rfl | omega | (simp only [KeccakWrite.state.injEq, KeccakOutLayout.packed.injEq,
-        KeccakWrite.cut.injEq, Fin.ext_iff]; omega)
+  exact congrArg₂ KeccakFlags.mk (Fin.ext h.1) (Fin.ext h.2)
 
 /-- What the first instruction that defines a cell says of it. -/
 inductive Fact where

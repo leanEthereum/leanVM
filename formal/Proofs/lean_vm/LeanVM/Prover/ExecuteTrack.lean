@@ -761,7 +761,7 @@ theorem foldlM_inv {α : Type} (f : Mem → α → Except Fault Mem) (P : Mem �
       (hf m x m1 (by simp) h e1) e
 
 /-- The reference reads a `KECCAK`'s output run: a step of it that holds finds each of its cells. -/
-theorem keccak_out_reads {om : Fin 9 → K} {ocap : K} {f : KeccakFlags} {out : ℕ} {r r' : Registers K}
+theorem keccak_out_reads {om : Vector K 9} {ocap : K} {f : KeccakFlags} {out : ℕ} {r r' : Registers K}
     (hex : executeWith img.read r (.keccak om ocap (g ^ out) f) = some r') :
     ∀ k < f.write.words, ∃ v, img.read (r.fp * (g ^ k * g ^ out)) = some v := by
   simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at hex
@@ -776,7 +776,7 @@ theorem keccak_out_reads {om : Fin 9 → K} {ocap : K} {f : KeccakFlags} {out : 
   have hk13 : k < 13 := Nat.lt_of_lt_of_le hk (by cases f.write <;> simp [KeccakWrite.words])
   exact ⟨_, h ⟨k, hk13⟩ (by rw [length_keccakWritten]; exact hk)⟩
 
-theorem keccak_keeps (hκ : κ ≤ 28) (hk : Keeps (2 ^ κ) a s) (hwf : s.mem.WF) {om : Fin 9 → K}
+theorem keccak_keeps (hκ : κ ≤ 28) (hk : Keeps (2 ^ κ) a s) (hwf : s.mem.WF) {om : Vector K 9}
     {ocap : K} {f : KeccakFlags} {L : List ℕ} {out : ℕ}
     (hL : List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset om ocap c) (List.finRange 13) L)
     {r' : Registers K}

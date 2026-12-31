@@ -229,26 +229,6 @@ instance {α : Type} [MachineEncoding α] {n : ℕ} : MachineEncoding (Fin n →
 
 instance : MachineEncoding PublicInput := ⟨fun p ↦ .constructor 0 [encodeFiniteFunction p.lanes]⟩
 
-instance : MachineEncoding KeccakLayout where
-  encodeValue
-    | .even => .constructor 0 []
-    | .odd => .constructor 1 []
-    | .head => .constructor 2 []
-    | .packed p => .constructor 3 [encodeValue p]
-
-instance : MachineEncoding KeccakOutLayout where
-  encodeValue
-    | .even => .constructor 0 []
-    | .odd => .constructor 1 []
-    | .packed p => .constructor 2 [encodeValue p]
-
-instance : MachineEncoding KeccakWrite where
-  encodeValue
-    | .state out => .constructor 0 [encodeValue out]
-    | .two => .constructor 1 []
-    | .value => .constructor 2 []
-    | .cut p => .constructor 3 [encodeValue p]
-
 instance : MachineEncoding KeccakFlags :=
   ⟨fun f ↦ .constructor 0 [encodeValue f.read, encodeValue f.write]⟩
 

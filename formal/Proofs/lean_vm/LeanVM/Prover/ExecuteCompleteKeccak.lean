@@ -56,7 +56,7 @@ theorem readCells_some {read : K → Option E} {fp : K} {offset : Fin 13 → K} 
 
 /-- **A `KECCAK` completes** where its cells are written. -/
 theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} {r' : Registers K}
-    {om : Fin 9 → K} {ocap : K} {f : KeccakFlags} {L : List ℕ}
+    {om : Vector K 9} {ocap : K} {f : KeccakFlags} {L : List ℕ}
     {out : ℕ} (hs : Fine M s) (hrd : RefRd rd M)
     (hL : List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset om ocap c)
       (List.finRange 13) L)
