@@ -623,6 +623,15 @@ fn accumulate_form(c: &Coord, w: F192, base: usize, form: &mut BusForm) {
     }
 }
 
+/// Leaves out of each table's form the products with a column of `zero`, which are zero at every point: the table
+/// sumcheck does without them. A form numbers its table's columns from 0, `zero` every column, the table's from its base
+/// in `tables`.
+fn drop_zero_products(forms: &mut [BusForm], tables: &[(usize, usize)], zero: &[bool]) {
+    for (form, &(base, _)) in forms.iter_mut().zip(tables) {
+        form.prods.retain(|&(a, b, _)| !zero[base + a] && !zero[base + b]);
+    }
+}
+
 /// Look up an already-recorded claim on `(col, point)`. Push and pull share
 /// their GKR point, so a column read by both sides (or by two same-κ blocks of
 /// one side) is streamed and opened ONCE.
@@ -799,9 +808,8 @@ pub(crate) fn prove_balance(
         }
         prove_bytecode_share(push, &bus_gkr.point, &w, &public, ps);
     });
-    // A product with a zero column is zero at every point: the table sumcheck does without it.
-    for (form, &(base, _)) in forms.iter_mut().flat_map(|forms| forms.iter_mut().zip(tables)) {
-        form.prods.retain(|&(a, b, _)| !zero[base + a] && !zero[base + b]);
+    for forms in &mut forms {
+        drop_zero_products(forms, tables, &zero);
     }
 
     BusProof {
@@ -832,6 +840,20 @@ mod tests {
             };
             assert_eq!(got, want, "{len} leaves");
         }
+    }
+
+    /// A form's products are dropped by its own table's zero columns: global column 0, zero, is no table's, and column
+    /// 4 is the second table's first.
+    #[test]
+    fn a_tables_zero_columns_drop_its_products() {
+        let prods = [(0, 1, F192::ONE), (1, 1, F192::ONE)];
+        let mut forms = [2, 2].map(BusForm::new);
+        for form in &mut forms {
+            form.prods = prods.to_vec();
+        }
+        drop_zero_products(&mut forms, &[(2, 2), (4, 2)], &[true, false, false, false, true, false]);
+        assert_eq!(forms[0].prods, prods);
+        assert_eq!(forms[1].prods, prods[1..]);
     }
 
     /// A coordinate's value at row `z`, from its definition.
