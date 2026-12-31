@@ -91,8 +91,8 @@ theorem Ext.stores (s : MSt) (nfp n : ℕ) :
 /-- `Ext.readRets`, from return cell `i` on. -/
 theorem Ext.readRetsFrom (nfp n : ℕ) : ∀ (rets : List ℕ) (i : ℕ) {s s' : MSt} {C},
     Ext s s' C (fun o j => o = nfp ∧ j < argBase + n + i) →
-    Ext s ((rets.zipIdx i).foldl (fun st (r, i) => (st.add r).addH nfp (argBase + n + i)) s') (fun c => C c ∨ c ∈ rets)
-      (fun o j => o = nfp ∧ j < argBase + n + i + rets.length)
+    Ext s ((rets.zipIdx i).foldl (fun st (r, i) => (st.add r).addH nfp (argBase + n + i)) s')
+      (fun c => C c ∨ c ∈ rets) (fun o j => o = nfp ∧ j < argBase + n + i + rets.length)
   | [], i, _, _, _, h => h.congr (by simp) (by simp)
   | r :: rets, i, _, _, _, h =>
       (readRetsFrom nfp n rets (i + 1) (((h.add r).addH nfp (argBase + n + i)).congr (fun _ => Iff.rfl) fun o j => by
