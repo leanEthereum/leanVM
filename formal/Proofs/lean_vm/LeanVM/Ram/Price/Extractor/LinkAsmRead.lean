@@ -575,15 +575,15 @@ theorem readProof_price {i : ℕ} {π : Proof} (h : At A i (CostMachine.encode �
   ops3
   kit_omega [read_atoms]
 
-/-- **Reading the extractor's input**: at most `3250` per number of the program (a `KECCAK`
-instruction's `12` numbers bear its flag word's decoding), `1000` of the queries, `600` of the
+/-- **Reading the extractor's input**: at most `1750` per number of the program (a `KECCAK`
+instruction's `13` numbers bear its flag word's decoding), `1000` of the queries, `600` of the
 proof. -/
 theorem readExtractorInput_price_le (prog : LeanIsaProgram) (input : PublicInput)
     (T : OracleQueryLog) (π : Proof)
     (hA : (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).length < 2 ^ 190) :
     LeanVM.Ram.Extractor.readExtractorInputC.price
         (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray ≤
-      3250 * (CostMachine.encode prog).length +
+      1750 * (CostMachine.encode prog).length +
         1000 * ((permutationQueriesVcv T).flatMap CostMachine.encode).length +
         600 * (CostMachine.encode π).length + 7000 := by
   have h := at_whole (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π)

@@ -21,8 +21,8 @@ meta import LeanVM.Guest.B1.Sig.SpNameToExpr
 
 The link check (`LeanVM.Guest.Ref.Link`) of `sp_layer` against `spLayerRef`, too large for one
 kernel evaluation, in pieces (`Map.Pieces`): the prologue with the first four digits' `match`es,
-then four digits a piece, the last four with the unread constant the compiler leaves before them,
-and the rest (`slCuts`), the commands likewise (`slRefCuts`), all against one map, `slMap`.
+then four digits a piece, the unread constant the compiler leaves before digit `32` with the four
+after it, and the rest (`slCuts`), the commands likewise (`slRefCuts`), all against one map, `slMap`.
 The map is computed when this module is elaborated (`sp_layer_map%`: the inference `inferA` on the
 core function read off its definition), unverified: a wrong entry can only make a piece's check
 fail. Each piece but the first starts from the values the first leaves known (`slKc`,
@@ -84,9 +84,9 @@ attribute [local term_elab spLayerKcStx] elabSpLayerKc
 /-- `sp_layer`'s map, computed at elaboration. -/
 noncomputable def slMap : Map LName := sp_layer_map%
 
-/-- The body's pieces: the encoding, the hints and the digits' range checks with
-the first four digits; four digits a piece; the last four with the constant before them; the rest,
-the encoding's cells, the target and the key's blocks. -/
+/-- The body's pieces: the encoding, the hints and the digits' range checks with the first four digits;
+four digits a piece, the constant the compiler leaves unread before digit `32` with the four after it;
+the rest, the encoding's word and the key's blocks. -/
 def slCuts : List ℕ := 141 :: List.replicate 7 4 ++ [5, 4]
 
 /-- The commands' pieces, cut as the body. -/

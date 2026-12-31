@@ -35,8 +35,6 @@ open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash LeanV
 /-- A byte list read to `n` bytes, missing ones zero. -/
 def padN (c : List UInt8) (n : ℕ) : List UInt8 := (List.range n).map fun k ↦ c.getD k 0
 
-theorem length_padN (c : List UInt8) (n : ℕ) : (padN c n).length = n := by simp [padN]
-
 theorem padN_of_length {c : List UInt8} {n : ℕ} (h : c.length = n) : padN c n = c := by
   subst h
   refine List.ext_getElem (by simp [padN]) fun i h1 h2 ↦ ?_
@@ -48,11 +46,6 @@ theorem wordBytes_leLane0 (c : List UInt8) : wordBytes (littleEndianLane c 0) = 
   rw [wordBytes_eq_map]
   refine List.map_congr_left fun k hk ↦ ?_
   rw [byteOf_lane c 0 (List.mem_range.mp hk), Nat.mul_zero, Nat.zero_add]
-
-theorem padN_eq_take {c : List UInt8} {n : ℕ} (h : n ≤ c.length) : padN c n = c.take n := by
-  refine List.ext_getElem (by simp [padN]; omega) fun i h1 h2 ↦ ?_
-  simp only [padN, List.getElem_map, List.getElem_range, List.getElem_take]
-  rw [List.getD_eq_getElem _ _ (by simp [padN] at h1; omega)]
 
 theorem padN_add (c : List UInt8) (a b : ℕ) : padN c (a + b) = padN c a ++ padN (c.drop a) b := by
   simp only [padN, List.range_add, List.map_append, List.map_map]
@@ -69,8 +62,6 @@ theorem cellBytes_cellOfBytes (c : List UInt8) : cellBytes (cellOfBytes c) = pad
   simp only [cellBytes, cellOfBytes, ofLimbs_limb0, ofLimbs_limb1, K.toBytes, lane_ofLane]
   rw [show (1 : ℕ) = 0 + 1 from rfl, leLane_succ, wordBytes_leLane0, wordBytes_leLane0,
     show (16 : ℕ) = 8 + 8 from rfl, padN_add]
-
-theorem cellOfBytes_limb2 (c : List UInt8) : (cellOfBytes c).limb 2 = 0 := rfl
 
 /-! ## Words of `K` -/
 

@@ -82,8 +82,9 @@ theorem perm_blk {σ : Val} {k : ℕ} {xs : List ℕ} {z cap out : ℕ} (hk : k 
     rw [List.length_append, length_rateIns hk (by simp [hxl]) z]; simp [osRun]
   refine ⟨?_, fun c hc ↦ ?_⟩
   · simp only [allOk_cons, allOk_nil, and_true, osPerm, permA, stmtOk_atom]
-    refine holds_keccak_fs_of hl (by simp [osRun]) (hin ▸ hcells) fun c ↦ ?_
-    simp only [hin, osRun, List.getElem_map, List.getElem_range]
+    refine holds_keccak_fs_of hl (by simp [osRun]) (by rw [hin]; exact hcells) fun c ↦ ?_
+    rw [hin]
+    simp only [osRun, List.getElem_map, List.getElem_range]
     exact hout c.val c.isLt
   · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp [osRun]; omega),
       Option.getD_some]

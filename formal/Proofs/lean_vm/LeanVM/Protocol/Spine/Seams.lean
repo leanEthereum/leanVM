@@ -28,10 +28,10 @@ check this with challenges of its own: the Keccak reduction's first claim compar
 point `inst` of the `KECCAK` table's claims, which the table sumcheck draws. So the predicate is
 carried through the table sumcheck as a zero test that the sumcheck's challenges evaluate one
 coordinate at a time, and after the table sumcheck it is the predicate at `inst`
-(`KeccakRegion.HoldsOn`): for every output word (`outputWords`: the lanes, the piece, the value
-windows), the multilinear extension of the difference (`KeccakRegion.delta`) over the steps
+(`KeccakRegion.HoldsOn`): for every output word (`outputWords`: the lanes, then runs of the state's
+bytes), the multilinear extension of the difference (`KeccakRegion.delta`) over the steps
 vanishes at `inst`. The test is per output word, not per lane: the reduction weighs the middle
-state's bits by the output words, and a word that is a window of a lane is not an `E`-linear
+state's bits by the output words, and a word that is a run of a lane's bytes is not an `E`-linear
 function of the lane.
 
 The table sumcheck binds the variables highest first (its point is its challenges reversed), so
