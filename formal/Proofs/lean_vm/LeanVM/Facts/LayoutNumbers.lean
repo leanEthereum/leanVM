@@ -17,8 +17,8 @@ The global columns' counts and the `KECCAK` table's positions among them, each t
 kernel computes from the verifier's tables (`kernel_lit`, which also adds `x_eq`: the expression is
 `x`). A proof that states one writes `lit% nGlobalCols` (`Guest/LitRef.lean`), or an expression of
 them and of the layout's own definitions (`lit% (keccakBase + qkeccakSpare)`): the site elaborates to
-the numeral, which `omega` and `decide +kernel` read as before, and a change to a table's columns
-reaches it by itself.
+the numeral, which `omega` and `decide +kernel` read, and a change to a table's columns reaches it by
+itself.
 -/
 
 namespace LeanVM.Protocol.Verifier
