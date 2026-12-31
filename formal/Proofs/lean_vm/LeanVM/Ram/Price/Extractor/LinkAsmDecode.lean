@@ -1472,7 +1472,7 @@ theorem placementsOf_le {kappas : List ℕ} (hl : kappas.length = lit% nGlobalCo
   have hbm : ∀ c ∈ List.filter (fun c ↦ decide (c ∉ keccakVirtualColumns)) (List.range kappas.length), c < lit% nGlobalCols := fun c hc ↦ by
     have := (List.mem_filter.mp hc).1; simp at this; omega
   have hmap := map_le (fun x ↦ kappas.getD x 0)
-    (fun x ↦ placementsOf.c0.lam1.price kappas x + capture 1) (c := 115200)
+    (fun x ↦ placementsOf.c0.lam1.price kappas x + capture 1) (c := 120000)
     (List.filter (fun c ↦ decide (c ∉ keccakVirtualColumns))
       (List.range kappas.length)) fun x hx ↦ by
       have := (getD_le kappas (i := x) (by have := hbm x hx; omega) 0).trans
@@ -1482,7 +1482,7 @@ theorem placementsOf_le {kappas : List ℕ} (hl : kappas.length = lit% nGlobalCo
       kit_omega [dec_atoms]
   rw [hbl] at hmap
   have hpow := map_le (fun c ↦ 2 ^ kappas.getD c 0)
-    (fun c ↦ placementsOf.c0.lam3.price kappas c + capture 1) (c := 115300)
+    (fun c ↦ placementsOf.c0.lam3.price kappas c + capture 1) (c := 120200)
     (List.filter (fun c ↦ decide (c ∉ keccakVirtualColumns))
       (List.range kappas.length)) fun x hx ↦ by
       have hg := (getD_le kappas (i := x) (by have := hbm x hx; omega) 0).trans
