@@ -40,14 +40,6 @@ variable {C : CallRel} {rd : Reader} {σ : Val}
 
 theorem range8 : List.range 8 = [0, 1, 2, 3, 4, 5, 6, 7] := rfl
 
-theorem rateCell_fst (ps : List (E × ℕ)) (k : ℕ) (hk : k < ps.length) :
-    Keccak.rateCell ps (2 * k) = (Keccak.scalarCells ps[k].1 ps[k].2).1 :=
-  congrArg Prod.fst (Keccak.rateCell_scalar ps k hk)
-
-theorem rateCell_snd (ps : List (E × ℕ)) (k : ℕ) (hk : k < ps.length) :
-    Keccak.rateCell ps (2 * k + 1) = (Keccak.scalarCells ps[k].1 ps[k].2).2 :=
-  congrArg Prod.snd (Keccak.rateCell_scalar ps k hk)
-
 theorem rateOf_nil : rateOf [] = [0, 0, 0, 0, 0, 0, 0, 0] := by
   simp only [rateOf, range8, List.map_cons, List.map_nil,
     Keccak.rateCell_past [] (Nat.zero_le _)]
