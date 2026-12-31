@@ -61,12 +61,10 @@ where the condition meets the composed proof. The words are tracked as terms of 
 where generalizing would tell apart two terms that are one word of the body, `vc` computes again
 without generalizing (`trace.vc` says so).
 
-A `KECCAK`'s flags, `KeccakFlags.mk` of literal bits, reduce field by field, and its relation is
-rewritten by `Vc.lean`'s rules: its input the state its state cells hold, both slots zero
-(`keccakHolds_plain`), or under `val` the state `valCells` hold (`keccakHolds_val`), and its
-written cells' words substituted (`keccakWrites_one`, `keccakWrites_two`, `keccakWrites_all`), so a
-chain of permutations is a deep word; a placed write stays an equation of bytes
-(`keccakWrites_placed`).
+A `KECCAK`'s flags, `KeccakFlags.mk` of a read layout and a write mode, reduce field by field, and its relation is
+rewritten by `Vc.lean`'s rules: its input the state its words hold (`keccakHolds_even`, `keccakHolds_odd`,
+`keccakHolds_words`), and its written words substituted (`keccakWrites_two`, `keccakWrites_value`, `keccakWrites_cut`,
+`keccakWrites_even`, `keccakWrites_odd`, `keccakWrites_packed`), so a chain of permutations is a deep word.
 
 The auxiliary declarations bind a cut's variables, the goal's let-variables with their values, so a
 let-variable may stand anywhere in the goal (the function, a statement, an argument, `rets`, a
@@ -585,9 +583,10 @@ syntax (name := vcTac) "vc"
     true_and, and_assoc, false_and, and_false, exists_false, false_implies, implies_true,
     true_implies, not_false_eq_true, or_false, List.cons.injEq, List.length_cons, List.length_nil,
     List.take_succ_cons, List.take_zero, List.drop_succ_cons, List.drop_zero, reduceCtorEq,
-    Nat.reduceAdd, ↓reduceIte, LeanVM.Semantics.KeccakFlagBits.written,
-    keccakOutCount, keccakHolds_plain, keccakHolds_val, keccakWrites_one, keccakWrites_two,
-    keccakWrites_all, keccakWrites_placed, word_zero_eq_zero, List.getD_cons_zero, List.getD_cons_succ,
+    Nat.reduceAdd, ↓reduceIte, LeanVM.Semantics.KeccakWrite.words, keccakOutCount, keccakHolds_even,
+    keccakHolds_odd, keccakHolds_words (l := .head), keccakHolds_words (l := .packed _), keccakWrites_two,
+    keccakWrites_value, keccakWrites_cut, keccakWrites_even, keccakWrites_odd, keccakWrites_packed,
+    List.getD_cons_zero, List.getD_cons_succ,
     Bool.false_eq_true, Option.isNone_none, Option.isNone_some, Bool.not_false, Bool.not_true,
     Bool.and_true, Bool.true_and, Bool.or_false, Bool.false_or, exists_const, $rules,*])
   let { ctx, simprocs, .. } ← mkSimpContext simpStx (eraseLocal := false)

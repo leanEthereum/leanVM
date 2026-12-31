@@ -87,23 +87,23 @@ def Tm.powF (t : Tm X) : Nat → Nat → Tm X
 bits from the top. -/
 def Tm.powC (t : Tm X) (k : Nat) : Tm X := t.powF k k
 
-/-- One `KECCAK` on words (`Atom.keccak`'s relation): seventeen read words, its output run of
+/-- One `KECCAK` on words (`Atom.keccak`'s relation): thirteen read words, its output run of
 `keccakOutCount flags` words, holding (`KeccakHolds`). -/
 def KeccakWords (ins outs : List E) (flags : KeccakFlags) : Prop :=
-  ins.length = 17 ∧ outs.length = keccakOutCount flags ∧ KeccakHolds flags ins outs
+  ins.length = 13 ∧ outs.length = keccakOutCount flags ∧ KeccakHolds flags ins outs
 
 /-- The message words of `keccak l r out` on two-cell runs, the 64 bytes then their padding:
 the `0x01`, zeros, and the last rate byte's `0x80`. -/
 def hash2Msgs (l0 l1 r0 r1 : E) : List E :=
   [l0, l1, r0, r1, LeanVM.Core.word 1 0, 0, 0, 0, LeanVM.Core.word 9223372036854775808 0]
 
-/-- The seventeen words `keccak l r out` on two-cell runs reads: its message words, the zero
-capacity, then the zero slots. -/
-def hash2Ins (l0 l1 r0 r1 : E) : List E := hash2Msgs l0 l1 r0 r1 ++ [0, 0, 0, 0] ++ [0, 0, 0, 0]
+/-- The thirteen words `keccak l r out` on two-cell runs reads: its message words, then the zero
+capacity. -/
+def hash2Ins (l0 l1 r0 r1 : E) : List E := hash2Msgs l0 l1 r0 r1 ++ [0, 0, 0, 0]
 
 /-- The flags of `keccak l r out`: a fresh block in the even layout, the digest's two cells
 written. -/
-def hash2Flags : KeccakFlags := { two := true }
+def hash2Flags : KeccakFlags := ⟨.even, .two⟩
 
 /-- A runtime command. -/
 inductive Cmd (X : Type) where
@@ -118,7 +118,7 @@ inductive Cmd (X : Type) where
   /-- `assert log x < n`, `k = g^(n-1)`: `x` and its complement `y`, `k = x·y`, are pointers to the
   words `t1` and `t2`. -/
   | range (x y t1 t2 k : Tm X)
-  /-- One `KECCAK`: its seventeen read cells, its output run and its flags. -/
+  /-- One `KECCAK`: its thirteen read words, its output run and its flags. -/
   | keccak (ins outs : List (Tm X)) (flags : KeccakFlags)
   /-- `match log c`: arm `j` at `c = g^j`. -/
   | match_ (c : Tm X) (arms : List (List (Cmd X)))
