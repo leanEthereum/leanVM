@@ -119,7 +119,7 @@ theorem InB.cons {s : PStmt} {ss : List PStmt} (h : X.InB (s :: ss)) : X.InB [s]
       fun t ht => h.2.2.2 t (by rw [tablesOf_cons]; exact List.mem_append_right _ ht)⟩⟩
 
 theorem InB.ite {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasElse : Bool} {edest one : Cell}
-    {nonzero : List PStmt} (hb : X.InB [.ite h c bdest sfp zero hasElse edest one nonzero]) :
+    {nonzero : List PStmt} (hb : X.InB [.ite h c bdest zero hasElse edest one nonzero]) :
     X.InB zero ∧ X.InB nonzero :=
   ⟨⟨fun c hc => hb.1 c (by simp [callSites, hc]), fun d hd => hb.2.1 d (by simp [dispatchSites, hd]),
       fun g hg => hb.2.2.1 g (by simp [loopNexts, hg]), fun t ht => hb.2.2.2 t (by simp [tablesOf, ht])⟩,
@@ -127,7 +127,7 @@ theorem InB.ite {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasEl
       fun g hg => hb.2.2.1 g (by simp [loopNexts, hg]), fun t ht => hb.2.2.2 t (by simp [tablesOf, ht])⟩⟩
 
 theorem InB.chain {h : List LHint} {join x entry one sfp : Cell} {firsts : List ℕ}
-    {stages : List (List (List PStmt))} (hb : X.InB [.chain h join x entry one sfp firsts stages]) :
+    {stages : List (List (List PStmt))} (hb : X.InB [.chain h join x entry one firsts stages]) :
     ∀ st ∈ stages, ∀ pa ∈ st, X.InB pa := fun _ hst _ hpa =>
   ⟨fun c hc => hb.1 c (by simp [callSites, callSitesStages_sub hst c (callSitesArms_sub hpa c hc)]),
     fun d hd => hb.2.1 d (by
@@ -164,12 +164,12 @@ structure BodyHyps : Prop where
   frets : ∀ k (hk : k < X.vs.length), cellP X.pf.locs X.vs[k] = some (3 + X.tf.core.params.length + k)
   ite : ∀ (h : List LHint) (c bdest sfp : Cell) (zero : List PStmt) (hasElse : Bool) (edest one : Cell)
     (nonzero : List PStmt), X.TL ck X.Fin kret khalt zero → X.TL ck X.Fin kret khalt nonzero →
-    X.TS ck X.Fin kret khalt (.ite h c bdest sfp zero hasElse edest one nonzero)
+    X.TS ck X.Fin kret khalt (.ite h c bdest zero hasElse edest one nonzero)
   chain : ∀ (h : List LHint) (join x entry one sfp : Cell) (firsts : List ℕ)
     (stages : List (List (List PStmt))),
-    (∀ t ∈ tablesOf [.chain h join x entry one sfp firsts stages], t ∈ tablesOf X.pf.fn.body) →
+    (∀ t ∈ tablesOf [.chain h join x entry one firsts stages], t ∈ tablesOf X.pf.fn.body) →
     (∀ st ∈ stages, ∀ pa ∈ st, X.TL ck X.Fin kret khalt pa) →
-    X.TS ck X.Fin kret khalt (.chain h join x entry one sfp firsts stages)
+    X.TS ck X.Fin kret khalt (.chain h join x entry one firsts stages)
   call : ∀ (h : List LHint) (c : CallSite), c ∈ callSites X.pf.fn.body → X.CallTab (some c.oc) c.callee →
     X.TS ck X.Fin kret khalt (.call h c)
   loop : ∀ (h : List LHint) (callee : FnId) (nfp entry oc one : Cell) (args : List Cell)
@@ -178,7 +178,7 @@ structure BodyHyps : Prop where
   disp : ∀ (h : List LHint) (callees : List FnId) (nfp back x entry one sfp : Cell) (first : ℕ)
     (args rets : List Cell), (callees, nfp, x) ∈ dispatchSites X.pf.fn.body →
     (first, callees.map some) ∈ tablesOf X.pf.fn.body → (∀ g ∈ callees, X.CallTab none g) →
-    X.TS ck X.Fin kret khalt (.dispatch h callees nfp back x entry one sfp first args rets)
+    X.TS ck X.Fin kret khalt (.dispatch h callees nfp back x entry one first args rets)
   halt : ∀ (h : List LHint) (one dest : Cell), X.TS ck X.Fin kret khalt (.halt h one dest)
 
 variable {X ck kret khalt}
@@ -188,16 +188,16 @@ mutual
 theorem stmt_tracked (H : X.BodyHyps ck kret khalt) : ∀ s : PStmt, X.InB [s] → s.callsB X.okT = true →
     X.TS ck X.Fin kret khalt s
   | .op h o, _, _ => ts_op X H.ok H.op ck X.Fin kret khalt h o
-  | .ite h c bdest sfp zero hasElse edest one nonzero, hb, hc => by
+  | .ite h c bdest zero hasElse edest one nonzero, hb, hc => by
       simp only [PStmt.callsB, Bool.and_eq_true] at hc
       exact H.ite h c bdest sfp zero hasElse edest one nonzero (block_tracked H zero hb.ite.1 hc.1)
         (block_tracked H nonzero hb.ite.2 hc.2)
-  | .chain h join x entry one sfp firsts stages, hb, hc =>
+  | .chain h join x entry one firsts stages, hb, hc =>
       H.chain h join x entry one sfp firsts stages hb.2.2.2 (stages_tracked H stages hb.chain hc)
   | .call h c, hb, hc => H.call h c (hb.1 c (by simp [callSites])) (okT_iff.mp hc)
   | .loopNext h callee nfp entry oc one args consts, hb, _ =>
       H.loop h callee nfp entry oc one args consts (hb.2.2.1 _ (by simp [loopNexts]))
-  | .dispatch h callees nfp back x entry one sfp first args rets, hb, hc =>
+  | .dispatch h callees nfp back x entry one first args rets, hb, hc =>
       H.disp h callees nfp back x entry one sfp first args rets (hb.2.1 _ (by simp [dispatchSites]))
         (hb.2.2.2 _ (by simp [tablesOf])) fun g hg => okT_iff.mp (List.all_eq_true.mp hc g hg)
   | .ret h one, _, _ => ts_ret X H.ok H.head H.jump ck kret khalt H.ret H.fnx H.frets h one

@@ -201,7 +201,7 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
     (hz : X.M (X.fp + c) = 0 → X.TLTo (X.withTab t).Mid ck X.Fin kret khalt zero)
     (hn : X.M (X.fp + c) ≠ 0 → X.TLTo (X.withTab t).Mid ck X.Fin kret khalt nonzero)
     (hne : hasElse = false → ∀ s, t s → X.tab s) :
-    X.TSTo (X.withTab t).Mid ck X.Fin kret khalt (.ite h c bdest sfp zero hasElse edest one nonzero) := by
+    X.TSTo (X.withTab t).Mid ck X.Fin kret khalt (.ite h c bdest zero hasElse edest one nonzero) := by
   intro pos exit cs csk csk' st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr hlen hF1
     hF2 hex hsl hsk
   have hall := codeAt_le hat (by simp [stmtOps])
@@ -272,7 +272,7 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
   have hop : (hintsAt X.cx pos).all opHint = true := by
     unfold fireH at h2; simpa using (ite_none h2).1
   obtain ⟨as', hcsk', hbd⟩ := drain_bq h1d
-  have hpb0 : ∃ R, pbS X.cx X.σ (.ite h c bdest sfp zero hasElse edest one nonzero) csk pos =
+  have hpb0 : ∃ R, pbS X.cx X.σ (.ite h c bdest zero hasElse edest one nonzero) csk pos =
       bufsAt X.cx pos ++ R := by
     rw [hcsk']; simp only [pbS, ctrlSplit_atoms, ctrlSplit]
     split_ifs
@@ -325,7 +325,7 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
     fun cc hcc => Or.inl (hI2.minv.S cc hcc)
   have hnoh1 := hX.noHint hpos1 (by simpa using noHints_at hnh1 (i := 0) (by omega))
     (a2.add (· = X.fp + bdest))
-  have hbelse : elseAt pos zero hasElse ≤ pos + stmtSize (.ite h c bdest sfp zero hasElse edest one nonzero) := by
+  have hbelse : elseAt pos zero hasElse ≤ pos + stmtSize (.ite h c bdest zero hasElse edest one nonzero) := by
     cases hasElse <;> simp [elseAt, stmtSize] <;> omega
   have hjc : ∀ ws : List MSt, (joinAll (st2.add bdest) ws).cur = none := fun ws => by
     cases ws <;> exact hcur2
@@ -353,14 +353,14 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
     rw [show X.pc0 + (pos + 1) + 1 = X.pc0 + (pos + 2) by omega,
       show X.pc0 + (pos + 1) = X.pc0 + pos + 1 by omega] at T1
     simp only [hcv, ↓reduceIte] at hpb hcont
-    have hopsS : opsS X.σ (.ite h c bdest sfp zero hasElse edest one nonzero)
+    have hopsS : opsS X.σ (.ite h c bdest zero hasElse edest one nonzero)
         (as.map Stmt.atom ++ Stmt.ite cv z n :: rest) = (setJump + (opsL X.σ zero z).1 +
           (if hasElse && (opsL X.σ zero z).2 then setJump else 0), rest, (opsL X.σ zero z).2) := by
       simp only [opsS, hcsk, hcv, ↓reduceIte]
-    have hopsS' : (opsS X.σ (.ite h c bdest sfp zero hasElse edest one nonzero)
+    have hopsS' : (opsS X.σ (.ite h c bdest zero hasElse edest one nonzero)
         (as0.map Stmt.atom ++ (as.map Stmt.atom ++ Stmt.ite cv z n :: rest))).2.1 = rest := by
       simp only [opsS, hcs, hcv, ↓reduceIte]
-    have hpbS : pbS X.cx X.σ (.ite h c bdest sfp zero hasElse edest one nonzero)
+    have hpbS : pbS X.cx X.σ (.ite h c bdest zero hasElse edest one nonzero)
         (as.map Stmt.atom ++ Stmt.ite cv z n :: rest) pos = bufsAt X.cx pos ++ pbL X.cx X.σ zero z (pos + 2) := by
       simp only [pbS, hcsk, hcv, ↓reduceIte]
     have TZ := hz hM0 (pos + 2) 0 z z ((st2.add bdest).fresh) stZ _ (fun _ _ _ => False)
@@ -382,7 +382,7 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
     obtain ⟨Ez, hEz, -⟩ := ((look_block zero (pos + 2) 0 z _ stZ hZ hpb.ns).1 hoz)
     have hrest : X.PathK enZ rest K := hcont Ez hEz enZ hpZ'
     have hnbe : nb + (IW.bufsOf (hintsAt X.cx pos)).length + (pbL X.cx X.σ zero z (pos + 2)).length =
-        nb + (pbS X.cx X.σ (.ite h c bdest sfp zero hasElse edest one nonzero)
+        nb + (pbS X.cx X.σ (.ite h c bdest zero hasElse edest one nonzero)
           (as.map Stmt.atom ++ Stmt.ite cv z n :: rest) pos).length := by
       rw [hpbS, List.length_append]; simp only [bufsAt]; omega
     rw [hnbe] at hAZ
@@ -437,13 +437,13 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
     | false =>
       obtain ⟨-, rfl, rfl⟩ := hZn rfl
       simp only [Bool.false_eq_true, ↓reduceIte] at hk
-      have hopsS : opsS X.σ (.ite h c bdest sfp zero false edest one nonzero)
+      have hopsS : opsS X.σ (.ite h c bdest zero false edest one nonzero)
           (as.map Stmt.atom ++ Stmt.ite cv z [] :: rest) = (setJump, rest, true) := by
         simp only [opsS, hcsk, hcv, ↓reduceIte, Bool.false_eq_true]
-      have hopsS' : (opsS X.σ (.ite h c bdest sfp zero false edest one nonzero)
+      have hopsS' : (opsS X.σ (.ite h c bdest zero false edest one nonzero)
           (as0.map Stmt.atom ++ (as.map Stmt.atom ++ Stmt.ite cv z [] :: rest))).2.1 = rest := by
         simp only [opsS, hcs, hcv, ↓reduceIte, Bool.false_eq_true]
-      have hpbS : pbS X.cx X.σ (.ite h c bdest sfp zero false edest one nonzero)
+      have hpbS : pbS X.cx X.σ (.ite h c bdest zero false edest one nonzero)
           (as.map Stmt.atom ++ Stmt.ite cv z [] :: rest) pos = bufsAt X.cx pos := by
         simp only [pbS, hcsk, hcv, ↓reduceIte, Bool.false_eq_true]
       have hpn := hpb.nil_eq
@@ -464,14 +464,14 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
       obtain ⟨-, -, hnzat⟩ := hnat
       have hel' : pos + 1 + 1 + blockSize zero + 1 + 1 = elseAt pos zero true := by simp [elseAt]
       rw [hel'] at hnzat
-      have hopsS : opsS X.σ (.ite h c bdest sfp zero true edest one nonzero)
+      have hopsS : opsS X.σ (.ite h c bdest zero true edest one nonzero)
           (as.map Stmt.atom ++ Stmt.ite cv z n :: rest) = (setJump + (opsL X.σ nonzero n).1, rest,
             (opsL X.σ nonzero n).2) := by
         simp only [opsS, hcsk, hcv, ↓reduceIte]
-      have hopsS' : (opsS X.σ (.ite h c bdest sfp zero true edest one nonzero)
+      have hopsS' : (opsS X.σ (.ite h c bdest zero true edest one nonzero)
           (as0.map Stmt.atom ++ (as.map Stmt.atom ++ Stmt.ite cv z n :: rest))).2.1 = rest := by
         simp only [opsS, hcs, hcv, ↓reduceIte]
-      have hpbS : pbS X.cx X.σ (.ite h c bdest sfp zero true edest one nonzero)
+      have hpbS : pbS X.cx X.σ (.ite h c bdest zero true edest one nonzero)
           (as.map Stmt.atom ++ Stmt.ite cv z n :: rest) pos =
             bufsAt X.cx pos ++ pbL X.cx X.σ nonzero n (elseAt pos zero true) := by
         simp only [pbS, hcsk, hcv, ↓reduceIte]
@@ -487,7 +487,7 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
         (fun v hv => hsk v (by
           rw [pathSels_atoms]
           exact sels1_pathSels X.σ _ _ v (by simp only [sels1, hcv, ↓reduceIte]; exact hv)))
-      refine TN.bindG (e2 := pos + stmtSize (.ite h c bdest sfp zero true edest one nonzero))
+      refine TN.bindG (e2 := pos + stmtSize (.ite h c bdest zero true edest one nonzero))
         (fun a1 hga1 hN1 => ?_) (fun d f a1 hk => ?_)
       swap
       · obtain ⟨_, _, _, _, _, hf⟩ := hk; exact hf.elim
@@ -496,7 +496,7 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
       have hrest : X.PathK enN rest K := hcont En hEn' enN hpN.nil_eq
       have hnbe : nb + (IW.bufsOf (hintsAt X.cx pos)).length +
           (pbL X.cx X.σ nonzero n (elseAt pos zero true)).length =
-          nb + (pbS X.cx X.σ (.ite h c bdest sfp zero true edest one nonzero)
+          nb + (pbS X.cx X.σ (.ite h c bdest zero true edest one nonzero)
             (as.map Stmt.atom ++ Stmt.ite cv z n :: rest) pos).length := by
         rw [hpbS, List.length_append]; simp only [bufsAt]; omega
       rw [hnbe] at hAN
@@ -509,7 +509,7 @@ theorem ts_ite (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List (
     {kret khalt : Prop} {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasElse : Bool}
     {edest one : Cell} {nonzero : List PStmt} (hz : X.TL ck X.Fin kret khalt zero)
     (hn : X.TL ck X.Fin kret khalt nonzero) :
-    X.TS ck X.Fin kret khalt (.ite h c bdest sfp zero hasElse edest one nonzero) :=
+    X.TS ck X.Fin kret khalt (.ite h c bdest zero hasElse edest one nonzero) :=
   ts_iteTo hX hH hEn (t := X.tab) (fun _ => hz) (fun _ => hn) fun _ _ h => h
 
 end IW

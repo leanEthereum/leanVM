@@ -14,15 +14,14 @@ public import LeanVM.Compiler.Moded
 # The hints of the emitted code
 
 `emitFn` builds the code in arrays the kernel evaluates as lists. Only a statement's first
-instruction carries its hints (and a call's first store its frame's reservation, a fused `match`'s
-first store being its first instruction), so the hints of the emitted code are a function of the
-placed statements alone:
+instruction carries its hints (and the first store of a call or of a fused `match` its frame's reservation), so the
+hints of the emitted code are a function of the placed statements alone:
 
 * `stmtHints`, `blockHints`, `armsHints`, `stagesHints`: the hints of each instruction of a
   statement, block, arms, stages; `emitBlock_hints`: a block's emitted code has the hints `blockHints`;
 * `hintsSparse k hs`: the nonempty hint lists of `hs`, each with its position from `k`;
 * `stmtHints_call`, `stmtHints_loopNext`, `stmtHints_dispatch`: the hints of a statement of many instructions are at
-  its first, and a call's reservation at its first store, past its `SET`s;
+  its first, and the frame's reservation of a call or of a fused `match` at its first store, past its `SET`s;
 * the lengths (`blockHints_length` and the like) and `hintsSparse_append`.
 -/
 
@@ -36,14 +35,14 @@ mutual
 /-- The hints of each instruction of a placed statement. -/
 def stmtHints : PStmt → List (List LHint)
   | .op hints _ => [hints]
-  | .ite hints _ _ _ zero hasElse _ _ nonzero =>
+  | .ite hints _ _ zero hasElse _ _ nonzero =>
       [hints, []] ++ blockHints zero ++ (if hasElse then [[], []] ++ blockHints nonzero else [])
-  | .chain hints _ _ _ _ _ _ stages => [hints, [], []] ++ stagesHints stages
+  | .chain hints _ _ _ _ _ stages => [hints, [], []] ++ stagesHints stages
   | .call hints c => (emitCall 0 hints c).map (·.hints)
   | .loopNext hints callee nfp entry oc one args consts =>
       (emitLoopNext hints callee nfp entry oc one args consts).map (·.hints)
-  | .dispatch hints callees nfp back x entry one sfp first args rets =>
-      (emitDispatch 0 hints callees nfp back x entry one sfp first args rets).map (·.hints)
+  | .dispatch hints callees nfp back x entry one first args rets =>
+      (emitDispatch 0 hints callees nfp back x entry one first args rets).map (·.hints)
   | .ret hints _ => [hints]
   | .halt hints _ _ => [hints, []]
 
@@ -75,22 +74,21 @@ theorem hintsR_appendList (code : Rev LInstr) (is : List LInstr) :
 
 theorem emitCall_hints (pos : Nat) (hints : List LHint) (c : CallSite) :
     (emitCall pos hints c).map (·.hints) = (emitCall 0 hints c).map (·.hints) := by
-  simp only [emitCall]
-  cases c.tail <;> simp [bare]
+  simp [emitCall, bare]
 
 theorem emitDispatch_hints (pos : Nat) (hints : List LHint) (callees : List FnId)
-    (nfp back x entry one sfp : Cell) (first : Nat) (args rets : List Cell) :
-    (emitDispatch pos hints callees nfp back x entry one sfp first args rets).map (·.hints) =
-      (emitDispatch 0 hints callees nfp back x entry one sfp first args rets).map (·.hints) := by
+    (nfp back x entry one : Cell) (first : Nat) (args rets : List Cell) :
+    (emitDispatch pos hints callees nfp back x entry one first args rets).map (·.hints) =
+      (emitDispatch 0 hints callees nfp back x entry one first args rets).map (·.hints) := by
   simp [emitDispatch, bare]
 
 mutual
 theorem emitStmt_hints (f : FnId) : ∀ (s : PStmt) (acc : Rev LInstr × Rev Fill),
     hintsR (emitStmt f s acc).1 = hintsR acc.1 ++ stmtHints s
   | .op _ _, (code, fills) => by simp [emitStmt, stmtHints, hintsR_push]
-  | .ite hints c bdest sfp zero hasElse edest one nonzero, (code, fills) => by
+  | .ite hints c bdest zero hasElse edest one nonzero, (code, fills) => by
       cases hasElse <;> simp [emitStmt, stmtHints, emitBlock_hints, hintsR_push, bare]
-  | .chain _ join x entry one sfp firsts stages, (code, fills) => by
+  | .chain _ join x entry one firsts stages, (code, fills) => by
       simp only [emitStmt, stmtHints]
       rw [emitStages_hints]
       simp [hintsR_push, bare]
@@ -99,7 +97,7 @@ theorem emitStmt_hints (f : FnId) : ∀ (s : PStmt) (acc : Rev LInstr × Rev Fil
       rw [hintsR_appendList, emitCall_hints]
   | .loopNext _ _ _ _ _ _ _ _, (code, fills) => by
       simp [emitStmt, stmtHints, hintsR_appendList]
-  | .dispatch _ _ _ _ _ _ _ _ _ _ _, (code, fills) => by
+  | .dispatch _ _ _ _ _ _ _ _ _ _, (code, fills) => by
       simp only [emitStmt, stmtHints]
       rw [hintsR_appendList, emitDispatch_hints]
   | .ret _ _, (code, fills) => by simp [emitStmt, stmtHints, hintsR_push]
@@ -147,25 +145,29 @@ theorem armsHints_length : ∀ (as : List (List PStmt)), (armsHints as).length =
 
 /-! ## Where a statement's hints are -/
 
-/-- A call's hints: its own at its first instruction, none at the `SET` of the return address (of a call that returns
-here), its frame's reservation at its first store. -/
+theorem callStores_ne_nil (nfp back : Cell) (args : List Cell) : callStores nfp back args ≠ [] := by
+  simp [callStores]
+
+/-- The hints of a callee's stores: the frame's reservation at the first, none at the others. -/
+theorem hintFirst_callStores (hs : List LHint) (nfp back : Cell) (args : List Cell) :
+    ∃ tl, (hintFirst hs (callStores nfp back args)).map (·.hints) = hs :: tl ∧ ∀ l ∈ tl, l = [] := by
+  obtain ⟨o, os, e⟩ := List.exists_cons_of_ne_nil (callStores_ne_nil nfp back args)
+  refine ⟨os.map fun _ => [], by simp [e, hintFirst, bare, Function.comp_def], fun l hl => ?_⟩
+  obtain ⟨_, _, rfl⟩ := List.mem_map.mp hl
+  rfl
+
+/-- A call's hints: its own at its first instruction, none at the `SET` of the return address, its frame's reservation
+at its first store. -/
 theorem stmtHints_call (h : List LHint) (c : CallSite) :
-    ∃ tl, stmtHints (.call h c) = h :: ((if c.tail then [] else [[]]) ++ [callRes c] :: tl) ∧ ∀ l ∈ tl, l = [] := by
-  have tl : ∀ x ∈ ([[]] : List (List LHint)) ++ (callRets c.nfp c.args.length c.rets).map fun _ => [], x = [] := by
-    simp
-  simp only [stmtHints, emitCall]
-  cases c.tail <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> split
-  all_goals first
-    | next hn => simp at hn
-    | next s ss hn =>
-      refine ⟨ss.map (fun _ => []) ++ ([[]] ++ (callRets c.nfp c.args.length c.rets).map fun _ => []), ?_, ?_⟩
-      · simp only [bare, callRes, callRets, List.map_append, List.map_cons, List.map_map, List.map_nil,
-          Function.comp_def, List.cons_append, List.nil_append, List.cons.injEq, true_and, and_true]
-        cases c.loop <;> exact ⟨rfl, by simp⟩
-      · intro x hx
-        rcases List.mem_append.mp hx with hx | hx
-        · obtain ⟨_, _, rfl⟩ := List.mem_map.mp hx; rfl
-        · exact tl x hx
+    ∃ tl, stmtHints (.call h c) = h :: [] :: [callRes c] :: tl ∧ ∀ l ∈ tl, l = [] := by
+  obtain ⟨tl, e, htl⟩ := hintFirst_callStores [callRes c] c.nfp c.back c.args
+  refine ⟨tl ++ ([[]] ++ (callRets c.nfp c.args.length c.rets).map fun _ => []), ?_, fun l hl => ?_⟩
+  · simp [stmtHints, emitCall, e, bare, Function.comp_def]
+  · simp only [List.mem_append, List.mem_singleton, List.mem_map] at hl
+    rcases hl with hl | rfl | ⟨_, _, rfl⟩
+    · exact htl l hl
+    · rfl
+    · rfl
 
 theorem stmtHints_loopNext (h : List LHint) (callee : FnId) (nfp entry oc one : Cell) (args : List Cell)
     (consts : List (Nat × Nat × Nat × Nat)) :
@@ -176,20 +178,18 @@ theorem stmtHints_loopNext (h : List LHint) (callee : FnId) (nfp entry oc one : 
     List.mem_cons, List.not_mem_nil, or_false, bare, Function.comp_apply] at hl
   rcases hl with ⟨_, _, rfl⟩ | rfl | rfl | rfl | rfl <;> rfl
 
-theorem stmtHints_dispatch (h : List LHint) (callees : List FnId) (nfp back x entry one sfp : Cell)
+/-- A fused `match`'s hints: its own at its first instruction, its frame's reservation at its first store. -/
+theorem stmtHints_dispatch (h : List LHint) (callees : List FnId) (nfp back x entry one : Cell)
     (first : Nat) (args rets : List Cell) :
-    ∃ tl, stmtHints (.dispatch h callees nfp back x entry one sfp first args rets) =
-      (h ++ [.allocFrameSel nfp x callees]) :: tl ∧ ∀ l ∈ tl, l = [] := by
-  simp only [stmtHints]
-  unfold emitDispatch
-  dsimp only
-  split
-  · next he => simp at he
-  · refine ⟨_, by simp only [List.cons_append, List.map_cons]; rfl, ?_⟩
-    intro l hl
-    simp only [List.map_append, List.mem_append, List.map_map, List.mem_map, List.map_cons, List.map_nil,
-      List.mem_cons, List.not_mem_nil, or_false, bare, Function.comp_apply] at hl
-    rcases hl with (⟨_, _, rfl⟩ | rfl | rfl | rfl | rfl) | ⟨_, _, rfl⟩ <;> rfl
+    ∃ tl, stmtHints (.dispatch h callees nfp back x entry one first args rets) =
+      h :: [.allocFrameSel nfp x callees] :: tl ∧ ∀ l ∈ tl, l = [] := by
+  obtain ⟨tl, e, htl⟩ := hintFirst_callStores [.allocFrameSel nfp x callees] nfp back args
+  refine ⟨tl ++ ([[], []] ++ (callRets nfp args.length rets).map fun _ => []), ?_, fun l hl => ?_⟩
+  · simp [stmtHints, emitDispatch, e, bare, Function.comp_def]
+  · simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map] at hl
+    rcases hl with hl | (rfl | rfl) | ⟨_, _, rfl⟩
+    · exact htl l hl
+    all_goals rfl
 
 /-! ## The hints by position -/
 

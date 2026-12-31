@@ -83,12 +83,12 @@ end CodeShape
 mutual
 /-- The shape of a placed statement's instructions on the path `p`. -/
 def shapeStmt (p : CodePath) : PStmt → CodeShape → CodeShape
-  | .ite _ _ _ _ zero hasElse _ _ nonzero, s =>
+  | .ite _ _ _ zero hasElse _ _ nonzero, s =>
       let (b, s) := (s.push p 2).branch 2
       let s := shapeBlock (p ++ [(b, 0)]) zero s
       -- The jump over the `else` block is the first block's.
       if hasElse then shapeBlock (p ++ [(b, 1)]) nonzero (s.push (p ++ [(b, 0)]) 2) else s
-  | .chain _ _ _ _ _ _ _ stages, s => shapeStages p stages (s.push p 3)
+  | .chain _ _ _ _ _ _ stages, s => shapeStages p stages (s.push p 3)
   | .ret _ _, s => ({ s with rets := s.rets.push s.paths.size }).push p 1
   | .halt _ _ _, s => ({ s with rets := s.rets.push (s.paths.size + 1) }).push p 2
   | st, s => s.push p (stmtSize st)
@@ -285,7 +285,7 @@ def moveLate (s : CodeShape) (argCells : Nat) (code : Array LInstr) (hs : Array 
   -- The cells every run reaching `at_` has written: the arguments, then what the code before it
   -- surely writes, and the hints before it there.
   let written := writtenIn s code (s.paths.foldl (fun n p => max n p.length) 0 + 1) 0 at_.1 0 ++
-    cellRun 2 argCells ++ ((hs.getD at_.1 []).take at_.2).flatMap hintWrites
+    cellRun argBase argCells ++ ((hs.getD at_.1 []).take at_.2).flatMap hintWrites
   let mut moved : List LHint := []
   for x in late do
     let reached := (s.path x.i).isEmpty && !s.rets.any fun r => at_.1 ≤ r && r < x.i

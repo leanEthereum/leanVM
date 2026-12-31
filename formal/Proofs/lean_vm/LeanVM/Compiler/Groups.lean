@@ -32,11 +32,11 @@ mutual
 /-- The functions a placed statement calls. -/
 def PStmt.callees : PStmt → List FnId
   | .op _ _ => []
-  | .ite _ _ _ _ z _ _ _ n => calleesL z ++ calleesL n
-  | .chain _ _ _ _ _ _ _ stages => calleesSg stages
+  | .ite _ _ _ z _ _ _ n => calleesL z ++ calleesL n
+  | .chain _ _ _ _ _ _ stages => calleesSg stages
   | .call _ c => [c.callee]
   | .loopNext _ g _ _ _ _ _ _ => [g]
-  | .dispatch _ gs _ _ _ _ _ _ _ _ _ => gs
+  | .dispatch _ gs _ _ _ _ _ _ _ _ => gs
   | .ret _ _ => []
   | .halt _ _ _ => []
 def calleesL : List PStmt → List FnId
@@ -58,9 +58,9 @@ def stageTables : List Nat → List (List (List PStmt)) → List (Nat × Nat)
 mutual
 /-- The jump tables a placed statement reads: first slot and length. -/
 def PStmt.tables : PStmt → List (Nat × Nat)
-  | .ite _ _ _ _ z _ _ _ n => tablesL z ++ tablesL n
-  | .chain _ _ _ _ _ _ firsts stages => stageTables firsts stages ++ tablesSg stages
-  | .dispatch _ gs _ _ _ _ _ _ first _ _ => [(first, gs.length)]
+  | .ite _ _ _ z _ _ _ n => tablesL z ++ tablesL n
+  | .chain _ _ _ _ _ firsts stages => stageTables firsts stages ++ tablesSg stages
+  | .dispatch _ gs _ _ _ _ _ first _ _ => [(first, gs.length)]
   | _ => []
 def tablesL : List PStmt → List (Nat × Nat)
   | [] => []
@@ -77,9 +77,9 @@ mutual
 /-- The statement with its jump tables renumbered: the one at `f` to `r f`. -/
 def PStmt.renumber (r : Nat → Nat) : PStmt → PStmt
   | .op h (.slot x f d) => .op h (.slot x (r f) d)
-  | .ite h c b s z e d o n => .ite h c b s (renumberL r z) e d o (renumberL r n)
-  | .chain h j x e o s firsts stages => .chain h j x e o s (firsts.map r) (renumberSg r stages)
-  | .dispatch h gs p j x e o s first as rs => .dispatch h gs p j x e o s (r first) as rs
+  | .ite h c b z e d o n => .ite h c b (renumberL r z) e d o (renumberL r n)
+  | .chain h j x e o firsts stages => .chain h j x e o (firsts.map r) (renumberSg r stages)
+  | .dispatch h gs p j x e o first as rs => .dispatch h gs p j x e o (r first) as rs
   | s => s
 def renumberL (r : Nat → Nat) : List PStmt → List PStmt
   | [] => []
@@ -95,14 +95,14 @@ end
 /-- The cells of the markers of `main`'s body: its `ite`s with two empty blocks. -/
 def markerCells (body : List PStmt) : List Cell :=
   body.filterMap fun
-    | .ite _ c _ _ [] true _ _ [] => some c
+    | .ite _ c _ [] true _ _ [] => some c
     | _ => none
 
 /-- `main`'s body with the block `blk k` in its `k`-th marker, from the `k`-th on. -/
 def fillMarkers (blk : Nat → List PStmt) : Nat → List PStmt → List PStmt
   | _, [] => []
   | k, s :: ss => match s with
-    | .ite h c b sf [] true d o [] => .ite h c b sf [] true d o (blk k) :: fillMarkers blk (k + 1) ss
+    | .ite h c b [] true d o [] => .ite h c b [] true d o (blk k) :: fillMarkers blk (k + 1) ss
     | s => s :: fillMarkers blk k ss
 
 /-- The functions reached from `todo`. -/

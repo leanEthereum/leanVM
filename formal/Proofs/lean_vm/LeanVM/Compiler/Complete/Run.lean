@@ -324,7 +324,7 @@ theorem setJump_runC (hL : Loaded prog Γ code) {pos o oc od of : ℕ} {k : KVal
 theorem ite_runs (hL : Loaded prog Γ code) {h : List LHint} {c bdest sfp : Cell}
     {zero : List PStmt} {hasElse : Bool} {edest one : Cell} {nonzero : List PStmt}
     (hz : LRuns prog Γ fp code σ zero) (hn : LRuns prog Γ fp code σ nonzero) :
-    SRuns prog Γ fp code σ (.ite h c bdest sfp zero hasElse edest one nonzero) := by
+    SRuns prog Γ fp code σ (.ite h c bdest zero hasElse edest one nonzero) := by
   intro cs pos ks next kj kret khalt hat hc
   simp only [stmtOps, List.cons_append, List.nil_append, codeAt_cons, codeAt_append,
     blockOps_length] at hat
@@ -351,7 +351,7 @@ theorem ite_runs (hL : Loaded prog Γ code) {h : List LHint} {c bdest sfp : Cell
             JumpAt Γ fp one edest sfp False (fun d f =>
               d = Γ.tgt (elseAt pos zero true + blockSize nonzero) ∧ f = ofK fp ∧ next rest ks')) →
             Outc prog Γ fp ⟨addressOfIndex (Γ.pc0 + (pos + 2 + blockSize zero)), fp⟩
-              (pos + stmtSize (.ite h c bdest sfp zero true edest one nonzero)) (setJump, true) ks'
+              (pos + stmtSize (.ite h c bdest zero true edest one nonzero)) (setJump, true) ks'
               (next rest) (fun _ _ _ => False) kret khalt := by
           rintro ks' ⟨hs', hj'⟩
           rcases setJump_runC hL h2' h3 hs' hj' with ⟨hfalse, -⟩ | ⟨d, f, ⟨hd, hf, hk⟩, r⟩
@@ -525,7 +525,7 @@ theorem opsCnt_dispatchPre (pos : ℕ) (nfp back x entry sfp : Cell) (first : �
 /-- **A fused dispatch.** -/
 theorem dispatch_runs (hL : Loaded prog Γ code) (h : List LHint) (callees : List FnId)
     (nfp back x entry one sfp : Cell) (first : ℕ) (args rets : List Cell) :
-    SRuns prog Γ fp code σ (.dispatch h callees nfp back x entry one sfp first args rets) := by
+    SRuns prog Γ fp code σ (.dispatch h callees nfp back x entry one first args rets) := by
   intro cs pos ks next kj kret khalt hat hc
   simp only [stmtOps, codeAt_append, codeAt_cons] at hat
   obtain ⟨⟨hpre, hj, -⟩, hrets⟩ := hat
@@ -660,7 +660,7 @@ theorem stagesCons_runs {st : List (List PStmt)} {sts : List (List (List PStmt))
 /-- **A chain of `match`es.** -/
 theorem chain_runs (hL : Loaded prog Γ code) {h : List LHint} {join x entry one sfp : Cell}
     {firsts : List ℕ} {stages : List (List (List PStmt))} (hst : StRuns prog Γ fp code σ stages) :
-    SRuns prog Γ fp code σ (.chain h join x entry one sfp firsts stages) := by
+    SRuns prog Γ fp code σ (.chain h join x entry one firsts stages) := by
   intro cs pos ks next kj kret khalt hat hc
   simp only [stmtOps, List.cons_append, List.nil_append, codeAt_cons] at hat
   obtain ⟨h0, h1, h2, hsat⟩ := hat
@@ -685,12 +685,12 @@ mutual
 /-- **A placed statement's instructions run where they hold.** -/
 theorem stmt_runs (hL : Loaded prog Γ code) : ∀ s : PStmt, SRuns prog Γ fp code σ s
   | .op h o => op_runs hL h o
-  | .ite _ _ _ _ zero _ _ _ nonzero => ite_runs hL (block_runs hL zero) (block_runs hL nonzero)
-  | .chain _ _ _ _ _ _ _ stages => chain_runs hL (stages_runs hL stages)
+  | .ite _ _ _ zero _ _ _ nonzero => ite_runs hL (block_runs hL zero) (block_runs hL nonzero)
+  | .chain _ _ _ _ _ _ stages => chain_runs hL (stages_runs hL stages)
   | .call h c => call_runs hL h c
   | .loopNext h callee nfp entry oc one args consts =>
       loopNext_runs hL h callee nfp entry oc one args consts
-  | .dispatch h callees nfp back x entry one sfp first args rets =>
+  | .dispatch h callees nfp back x entry one first args rets =>
       dispatch_runs hL h callees nfp back x entry one sfp first args rets
   | .ret h one => ret_runs hL h one
   | .halt h one dest => halt_runs hL h one dest

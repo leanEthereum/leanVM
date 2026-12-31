@@ -39,7 +39,7 @@ include env
 theorem ite_sem_else (hlc : wd Γ.L fp lc = valP Γ.L fp F c) (hsfp : wd Γ.L fp sfp = ofK fp)
     (hone : wd Γ.L fp one = 1) (hbz : BlockSem Γ fp ctx slots B zero (OB Γ fp F C U z) (HB Γ fp F C z))
     (hbnz : BlockSem Γ fp ctx slots B nonzero (OB Γ fp F C U nz) (HB Γ fp F C nz)) :
-    BlockSem Γ fp ctx slots B [.ite hints lc bdest sfp zero true edest one nonzero]
+    BlockSem Γ fp ctx slots B [.ite hints lc bdest zero true edest one nonzero]
       (Obl C U Γ.L.read (valP Γ.L fp F) (.ite c z nz)) (StmtS C Γ.L.read (valP Γ.L fp F) (.ite c z nz) rest) := by
   intro pos N kj kretP khalt g next kret hB hfill hsem hG hnext hret _
   simp only [PStmt.SemList, PStmt.Sem, ↓reduceIte] at hsem
@@ -65,7 +65,7 @@ theorem ite_sem_else (hlc : wd Γ.L fp lc = valP Γ.L fp F c) (hsfp : wd Γ.L fp
 /-- A branch with no `else` block, whatever the fields of one hold. -/
 theorem ite_sem (hlc : wd Γ.L fp lc = valP Γ.L fp F c) (hsfp : wd Γ.L fp sfp = ofK fp)
     (hbz : BlockSem Γ fp ctx slots B zero (OB Γ fp F C U z) (HB Γ fp F C z)) :
-    BlockSem Γ fp ctx slots B [.ite hints lc bdest sfp zero false edest one nonzero]
+    BlockSem Γ fp ctx slots B [.ite hints lc bdest zero false edest one nonzero]
       (Obl C U Γ.L.read (valP Γ.L fp F) (.ite c z [])) (StmtS C Γ.L.read (valP Γ.L fp F) (.ite c z []) rest) := by
   intro pos N kj kretP khalt g next kret hB hfill hsem hG hnext hret _
   simp only [PStmt.SemList, PStmt.Sem, Bool.false_eq_true, ↓reduceIte] at hsem
@@ -303,7 +303,7 @@ theorem tail_open {nf' : ℕ} {x' : V} {arms' : List (List Stmt)} {ms : List Stm
 /-- **A chain of `match`es**: the table jump at the first selector enters the stages. -/
 theorem chain_sem {ms : List Stmt} {hints : List LHint} {F' : List ℕ} {Sg : List (List (List PStmt))}
     (hlx : wd Γ.L fp lx = valP Γ.L fp F x) (htail : TailOK Γ fp F ctx C U slots B join nf x arms ms F' blocks Sg) :
-    BlockSem Γ fp ctx slots B [.chain hints join lx entry one sfp (nf :: F') (blocks :: Sg)]
+    BlockSem Γ fp ctx slots B [.chain hints join lx entry one (nf :: F') (blocks :: Sg)]
       (OB Γ fp F C U (.match_ x arms :: ms)) (HB Γ fp F C (.match_ x arms :: ms)) := by
   intro pos N kj kretP khalt g next kret hB hfill hsem hG hnext hret
   simp only [PStmt.SemList, PStmt.Sem, List.headD_cons] at hsem

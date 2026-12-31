@@ -198,7 +198,7 @@ def FillsAs (f g : FnId) (l : List Fill) (l' : List Fill) : Prop :=
 mutual
 theorem stmtFills_as (f g : FnId) : ∀ (s : PStmt) (pos : ℕ),
     FillsAs f g (stmtFills f s pos) (stmtFills g s pos)
-  | .ite _ _ _ _ zero hasElse _ _ nonzero, pos, x, hx => by
+  | .ite _ _ _ zero hasElse _ _ nonzero, pos, x, hx => by
       simp only [stmtFills, List.mem_append] at hx ⊢
       rcases hx with hx | hx
       · obtain ⟨i, h1, h2⟩ := blockFills_as f g zero _ x hx
@@ -207,11 +207,11 @@ theorem stmtFills_as (f g : FnId) : ∀ (s : PStmt) (pos : ℕ),
         · simp at hx
         · obtain ⟨i, h1, h2⟩ := blockFills_as f g nonzero _ x (by simpa using hx)
           exact ⟨i, h1, Or.inr (by simpa using h2)⟩
-  | .chain _ _ _ _ _ _ firsts stages, pos, x, hx => stagesFills_as f g firsts stages _ x hx
+  | .chain _ _ _ _ _ firsts stages, pos, x, hx => stagesFills_as f g firsts stages _ x hx
   | .op _ _, _, x, hx => by simp [stmtFills] at hx
   | .call _ _, _, x, hx => by simp [stmtFills] at hx
   | .loopNext _ _ _ _ _ _ _ _, _, x, hx => by simp [stmtFills] at hx
-  | .dispatch _ _ _ _ _ _ _ _ _ _ _, _, x, hx => by simp [stmtFills] at hx
+  | .dispatch _ _ _ _ _ _ _ _ _ _, _, x, hx => by simp [stmtFills] at hx
   | .ret _ _, _, x, hx => by simp [stmtFills] at hx
   | .halt _ _ _, _, x, hx => by simp [stmtFills] at hx
 
@@ -708,7 +708,7 @@ def agK {κ₀ : ℕ} (W : World κ₀) (tf : TracedFn) (pf : Placed) (fp : ℕ)
 mutual
 theorem stmtFills_lt (f : FnId) : ∀ (s : PStmt) (pos k i : ℕ), (k, KVal.at f i) ∈ stmtFills f s pos →
     i ≤ pos + stmtSize s
-  | .ite _ _ _ _ zero hasElse _ _ nonzero, pos, k, i, h => by
+  | .ite _ _ _ zero hasElse _ _ nonzero, pos, k, i, h => by
       simp only [stmtFills, List.mem_append] at h
       simp only [stmtSize]
       rcases h with h | h
@@ -721,7 +721,7 @@ theorem stmtFills_lt (f : FnId) : ∀ (s : PStmt) (pos k i : ℕ), (k, KVal.at f
           simp only [elseAt, ↓reduceIte] at this
           simp only [↓reduceIte]
           omega
-  | .chain _ _ _ _ _ _ firsts stages, pos, k, i, h => by
+  | .chain _ _ _ _ _ firsts stages, pos, k, i, h => by
       simp only [stmtFills] at h
       simp only [stmtSize]
       have := stagesFills_lt f firsts stages (pos + 3) k i h

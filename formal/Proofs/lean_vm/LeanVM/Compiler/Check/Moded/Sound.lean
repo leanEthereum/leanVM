@@ -105,7 +105,7 @@ theorem storeArgs_ok {s : MSt} {nfp : ℕ} {args : List ℕ} (h : args.all s.has
 
 theorem dispK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs gs nfp back x entry one sfp a0 args rets ex}
     (hk : drainK E (fun cs st => dispK E pos gs nfp back x entry one sfp args rets cs st) cs f = .ok f' cs' n') :
-    Out B (chkS cx (.dispatch hs gs nfp back x entry one sfp a0 args rets) pos ex cs s)
+    Out B (chkS cx (.dispatch hs gs nfp back x entry one a0 args rets) pos ex cs s)
       (pos + (args.length + 6 + rets.length)) f' cs' n' := by
   obtain ⟨s1, cs1, f1, h1, h2, h3⟩ := drainK_ok hE ok_ne h hk
   unfold chkS

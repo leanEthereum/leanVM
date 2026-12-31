@@ -74,7 +74,7 @@ theorem derefs_below {size n off k : Nat} {l : List Nat} (hn : n < size) (hl : a
 mutual
 theorem stB_below {size : Nat} : ∀ {s : PStmt}, stB size s = true → ∀ p, OpsBelow size (stmtOps s p)
   | .op _ o, h, _ => .cons (opB_below h) .nil
-  | .ite _ c bd sfp z hasElse ed one n, h, p => by
+  | .ite _ c bd z hasElse ed one n, h, p => by
     simp only [stB, band_iff, lt3_iff, ife_eq] at h
     obtain ⟨⟨h1, h2, h3⟩, hz, hn⟩ := h
     refine .append (.append (.cons (by simp [opCells, h2]) (.cons (by simp [opCells, h1, h2, h3]) .nil))
@@ -84,7 +84,7 @@ theorem stB_below {size : Nat} : ∀ {s : PStmt}, stB size s = true → ∀ p, O
     | true =>
       simp only [Bool.cond_true, band_iff, lt3_iff] at hn
       exact .append (.cons (by simp [opCells, hn.1]) (.cons (by simp [opCells, hn.1, h3]) .nil)) (blB_below hn.2 _)
-  | .chain _ jn x entry one sfp _ sg, h, p => by
+  | .chain _ jn x entry one _ sg, h, p => by
     simp only [stB, band_iff, lt3_iff] at h
     obtain ⟨⟨h1, h2, h3⟩, ⟨h4, h5, _⟩, hs⟩ := h
     exact .append (.cons (by simp [opCells, h1]) (.cons (by simp [opCells, h2, h3])
@@ -112,7 +112,7 @@ theorem stB_below {size : Nat} : ∀ {s : PStmt}, stB size s = true → ∀ p, O
       split <;> simp [opCells, h4, this]
     · exact .cons (by simp [opCells, h1, h4]) (.cons (by simp [opCells, h4, h5])
         (.cons (by simp [opCells, h4, h0]) .nil))
-  | .dispatch _ _ nfp back x entry one sfp _ args rets, h, p => by
+  | .dispatch _ _ nfp back x entry one _ args rets, h, p => by
     simp only [stB, band_iff, lt3_iff] at h
     obtain ⟨⟨h1, h2, h3⟩, ⟨h4, h5, h6⟩, ha, hr⟩ := h
     refine .append (.append ?_ (.cons (by simp [opCells, h1, h4, h5]) .nil)) (derefs_below h1 hr)

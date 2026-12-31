@@ -40,9 +40,9 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 /-- What a function asks of its callers and promises them, as bounds on exponents: argument
 `i` is `g^e` with `e < n` (`pre`), the word at argument `i` times `g^c` is `g^e` with `e < n`
-(`mem`), and after the call frame cell `3 + i` (an argument for `i` below the arity, else a
+(`mem`), and after the call frame cell `argBase + i` (an argument for `i` below the arity, else a
 return) is `g^e` with `e < n` (`post`); argument `i` is in the relation tagged `t` (`xpre`,
-`(i, t)`), and after the call frame cell `3 + i` is (`xpost`, the relations' meaning a parameter
+`(i, t)`), and after the call frame cell `argBase + i` is (`xpost`, the relations' meaning a parameter
 of the soundness theorems, `xpost` taken from outside the analysis); `ext`: the function asks more
 than that, and the analysis never accepts a call of it. -/
 structure Sig where

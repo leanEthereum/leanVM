@@ -115,8 +115,8 @@ theorem iteK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs c b sfp zero hasElse ed on
     (hwz : WOk cx wz zero 0) (hwn : WOk cx wn nonzero 0)
     (hk : chk (noH E (Nat.succ pos) 1) (drainK E (fun cs st => iteK E pos c b sfp hasElse ed one wz wn cs st) cs f) =
     .ok f' cs' n') :
-    Out B (chkS cx (.ite hs c b sfp zero hasElse ed one nonzero) pos ex cs s)
-      (pos + stmtSize (.ite hs c b sfp zero hasElse ed one nonzero)) f' cs' n' := by
+    Out B (chkS cx (.ite hs c b zero hasElse ed one nonzero) pos ex cs s)
+      (pos + stmtSize (.ite hs c b zero hasElse ed one nonzero)) f' cs' n' := by
   obtain ⟨b0, hk⟩ := chk_ok ok_ne hk
   have b0 : noHints cx (pos + 1) 1 = true := noH_ok hE b0
   obtain ⟨s1, cs1, f1, h1, h2, h3⟩ := drainK_ok hE ok_ne h hk
@@ -216,8 +216,8 @@ theorem chainK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs join x entry one sfp fir
     (hk : chk (noH E (Nat.succ pos) 2)
     (drainK E (fun cs st => chainK E pos join x entry one sfp firsts stages w cs st) cs f) =
       .ok f' cs' n') :
-    Out B (chkS cx (.chain hs join x entry one sfp firsts stages) pos ex cs s)
-      (pos + stmtSize (.chain hs join x entry one sfp firsts stages)) f' cs' n' := by
+    Out B (chkS cx (.chain hs join x entry one firsts stages) pos ex cs s)
+      (pos + stmtSize (.chain hs join x entry one firsts stages)) f' cs' n' := by
   obtain ⟨b0, hk⟩ := chk_ok ok_ne hk
   have b0 : noHints cx (pos + 1) 2 = true := noH_ok hE b0
   obtain ⟨s1, cs1, f1, h1, h2, h3⟩ := drainK_ok hE ok_ne h hk
@@ -254,16 +254,16 @@ theorem wS_ok (hE : EnvOk E cx) : ∀ (st : PStmt) {B f s pos ex cs f' cs' n'}, 
     .ok f' cs' n' →
     Out B (chkS cx st pos ex cs s) (pos + stmtSize st) f' cs' n'
   | .op _ o, _, _, _, _, _, _, _, _, _, h, hk => Out.mono (sOp_ok hE h (by rw [wS] at hk; exact hk)) (by rw [stmtSize])
-  | .ite _ c b sfp zero hasElse ed one nonzero, _, _, _, _, _, _, _, _, _, h, hk =>
+  | .ite _ c b zero hasElse ed one nonzero, _, _, _, _, _, _, _, _, _, h, hk =>
       iteK_ok hE h (wz := fun p cs st => wL E zero 0 p cs st) (wn := fun p cs st => wL E nonzero 0 p cs st)
         (fun h hk => wL_ok hE zero h hk) (fun h hk => wL_ok hE nonzero h hk) (by rw [wS] at hk; exact hk)
-  | .chain _ join x entry one sfp firsts stages, _, _, _, _, _, _, _, _, _, h, hk =>
+  | .chain _ join x entry one firsts stages, _, _, _, _, _, _, _, _, _, h, hk =>
       chainK_ok hE h (w := fun p cs st => wSts E stages p cs st) (fun h hk => wSts_ok hE stages h hk)
         (by rw [wS] at hk; exact hk)
   | .call _ c, _, _, _, _, _, _, _, _, _, h, hk => callK_ok hE h (by rw [wS] at hk; exact hk)
   | .loopNext _ g nfp entry oc one args consts, _, _, _, _, _, _, _, _, _, h, hk =>
       Out.mono (loopK_ok hE h (by rw [wS] at hk; exact hk)) (by rw [stmtSize])
-  | .dispatch _ gs nfp back x entry one sfp _ args rets, _, _, _, _, _, _, _, _, _, h, hk =>
+  | .dispatch _ gs nfp back x entry one _ args rets, _, _, _, _, _, _, _, _, _, h, hk =>
       Out.mono (dispK_ok hE h (by rw [wS] at hk; exact hk)) (by rw [stmtSize])
   | .ret _ one, _, _, _, _, _, _, _, _, _, h, hk => Out.mono (retK_ok hE h (by rw [wS] at hk; exact hk))
       (by rw [stmtSize])

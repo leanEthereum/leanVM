@@ -34,11 +34,11 @@ mutual
 /-- Every call of a placed statement is one `ok` allows, of the callee's and, for a `.call`, its condition cell. -/
 def PStmt.callsB (ok : Option Cell → FnId → Bool) : PStmt → Bool
   | .op _ _ => true
-  | .ite _ _ _ _ z _ _ _ n => callsL ok z && callsL ok n
-  | .chain _ _ _ _ _ _ _ stages => callsSg ok stages
+  | .ite _ _ _ z _ _ _ n => callsL ok z && callsL ok n
+  | .chain _ _ _ _ _ _ stages => callsSg ok stages
   | .call _ c => ok (some c.oc) c.callee
   | .loopNext _ g _ _ _ _ _ _ => ok none g
-  | .dispatch _ gs _ _ _ _ _ _ _ _ _ => gs.all (ok none)
+  | .dispatch _ gs _ _ _ _ _ _ _ _ => gs.all (ok none)
   | .ret _ _ => true
   | .halt _ _ _ => true
 def callsL (ok : Option Cell → FnId → Bool) : List PStmt → Bool
@@ -88,8 +88,8 @@ def guardsB (S : Slots) (base : Nat) : Option Cell → List (Cell × Nat × Nat)
   | one, (c, a, b) :: gs, s :: ss => match s with
     | .op _ (.set o (.const 1 0 0)) => guardsB S base (some o) ((c, a, b) :: gs) ss
     | .op _ o => !o.isJump && guardsB S base one ((c, a, b) :: gs) ss
-    | .ite _ c' _ sfp [] true _ _ nz =>
-        Nat.beq c' c && (decide (one = some sfp) &&
+    | .ite _ c' _ [] true _ _ nz =>
+        Nat.beq c' c && (decide (one = some selfFp) &&
           (setsB (base + a) nz ((S.vals.toList.drop a).take (b - a)) && guardsB S base one gs ss))
     | _ => false
 

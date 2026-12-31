@@ -58,7 +58,7 @@ inductive Def where
   | mul (a b : Nat)
   /-- The word at the pointer in the cell `p` past `off`. -/
   | load (p off : Nat)
-  /-- The frame's own pointer (`selffp`). -/
+  /-- The frame's own frame pointer (`selffp`). -/
   | selfFp
   deriving DecidableEq
 
@@ -150,7 +150,6 @@ structure Env where
   tb : Tabs
   size : Nat
   id : FnId
-  nargs : Nat
   /-- The function is a loop helper whose frames are reserved in one run. -/
   reg : Bool
   /-- The jump tables of callees the program is given, each with its first slot. -/
@@ -193,7 +192,7 @@ def isDef (e : Env) (st : CSt) (n : Nat) (d : Def) : Bool := (bit st.F n &. e.tb
 
 def isOne (e : Env) (st : CSt) (n : Nat) : Bool := isDef e st n (.const 1 0 0)
 
-/-- The cell holds the frame's own pointer (`main`, at frame `0`: `1`). -/
+/-- The cell holds the frame's own frame pointer (`main`, at frame `0`: `1`). -/
 def isSelfFp (e : Env) (st : CSt) (n : Nat) : Bool := isDef e st n .selfFp |. (Nat.beq e.id 1 &. isOne e st n)
 
 /-! ## Values and their places -/

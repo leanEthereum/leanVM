@@ -84,28 +84,28 @@ noncomputable def five (a b c d e : ℕ) : Bool :=
 abbrev W : Type := ℕ → (ℕ → ℕ) → ℕ
 
 noncomputable def wOp (_ : List LHint) (o : LOp) : W := fun M k => opW T o M k
-noncomputable def wIte (_ : List LHint) (c bd sfp : Cell) (_ : List PStmt) (els : Bool) (ed one : Cell) (_ : List PStmt)
+noncomputable def wIte (_ : List LHint) (c bd : Cell) (_ : List PStmt) (els : Bool) (ed one : Cell) (_ : List PStmt)
     (z n : W) : W := fun M k =>
-  ife (off (Nat.lor (Nat.lor (Nat.shiftRight T c) (Nat.shiftRight T bd)) (Nat.shiftRight T sfp)))
+  ife (off (Nat.lor (Nat.shiftRight T c) (Nat.shiftRight T bd)))
     (z M fun M => Bool.rec (motive := fun _ => ℕ) (k M)
       (ife (off (Nat.lor (Nat.shiftRight T ed) (Nat.shiftRight T one))) (n M k) 0) els) 0
-noncomputable def wChain (_ : List LHint) (join x entry one sfp : Cell) (_ : List ℕ) (_ : List (List (List PStmt)))
-    (s : W) : W := fun M k => ife (five T join x entry one sfp) (s M k) 0
+noncomputable def wChain (_ : List LHint) (join x entry one : Cell) (_ : List ℕ) (_ : List (List (List PStmt)))
+    (s : W) : W := fun M k =>
+  ife (off (Nat.lor (Nat.lor (Nat.shiftRight T join) (Nat.shiftRight T x))
+    (Nat.lor (Nat.shiftRight T entry) (Nat.shiftRight T one)))) (s M k) 0
 /-- A call's cells. -/
 noncomputable def wCall (_ : List LHint) (c : CallSite) : W := fun M k =>
-  CallSite.rec (motive := fun _ => ℕ) (fun _ nfp entry oc sfp back args rets _ _ =>
+  CallSite.rec (motive := fun _ => ℕ) (fun _ nfp entry oc back args rets _ =>
     ife (off (Nat.lor (Nat.lor (Nat.shiftRight T nfp)
-      (Nat.lor (Nat.shiftRight T entry) (Nat.shiftRight T oc))) (Nat.lor (Nat.lor (Nat.shiftRight T sfp)
-        (Nat.shiftRight T back)) (Nat.lor (cells T args) (cells T rets))))) (k M) 0) c
+      (Nat.lor (Nat.shiftRight T entry) (Nat.shiftRight T oc))) (Nat.lor (Nat.shiftRight T back)
+        (Nat.lor (cells T args) (cells T rets))))) (k M) 0) c
 noncomputable def wNext (_ : List LHint) (_ : FnId) (nfp entry oc one : Cell) (args : List Cell)
     (_ : List (ℕ × ℕ × ℕ × ℕ)) : W := fun M k =>
   ife (off (Nat.lor (Nat.lor (Nat.lor (Nat.shiftRight T nfp) (Nat.shiftRight T entry))
     (Nat.lor (Nat.shiftRight T oc) (Nat.shiftRight T one))) (cells T args))) (k M) 0
-noncomputable def wDisp (_ : List LHint) (_ : List FnId) (nfp back x entry one sfp : Cell) (_ : ℕ)
+noncomputable def wDisp (_ : List LHint) (_ : List FnId) (nfp back x entry one : Cell) (_ : ℕ)
     (args rets : List Cell) : W := fun M k =>
-  ife (band (five T nfp back x entry one) (off (Nat.lor (Nat.shiftRight T sfp)
-    (Nat.lor (cells T args) (cells T rets)))))
-    (k M) 0
+  ife (band (five T nfp back x entry one) (off (Nat.lor (cells T args) (cells T rets)))) (k M) 0
 noncomputable def wRet (_ : List LHint) (one : Cell) : W := fun M k => ife (off (Nat.shiftRight T one)) (k M) 0
 noncomputable def wHalt (_ : List LHint) (one dest : Cell) : W := fun M k =>
   ife (off (Nat.lor (Nat.shiftRight T one) (Nat.shiftRight T dest))) (k M) 0
@@ -235,10 +235,11 @@ noncomputable def noShiftT (t : PlaceTable) : Bool :=
 
 /-! ## The whole check -/
 
-/-- What is asked beside the two walks: no temporary in the header's first two cells, the parameters `ps` in the cells
-from `3` on, no place a shift by `g^0`. -/
+/-- What is asked beside the two walks: no temporary in the cells below `argBase`, the return pc's, the caller's frame
+pointer's and the frame's own frame pointer's (the walks test the other cells of the instructions, those a statement
+names), the parameters `ps` in the cells from `argBase` on, no place a shift by `g^0`. -/
 noncomputable def headOk (T : ℕ) (t : PlaceTable) (ps : List V) : Bool :=
-  band (Nat.beq (Nat.land T 3) 0) (band (fromW T t ps 3) (noShiftT t))
+  band (Nat.beq (Nat.land T (Nat.pred (Nat.shiftLeft 1 argBase))) 0) (band (fromW T t ps argBase) (noShiftT t))
 
 /-- The walk goes from the cells `M` met to `M'`. -/
 noncomputable def goes (w : W) (M M' : ℕ) : Bool := Nat.beq (w M Nat.succ) (Nat.succ M')
@@ -251,7 +252,7 @@ noncomputable def takeR {α : Type} (l : List α) (n : ℕ) : List α :=
 noncomputable def len {α : Type} (l : List α) : ℕ := List.rec (motive := fun _ => ℕ) 0 (fun _ _ r => Nat.succ r) l
 
 /-- The cell of the first returned word of a function of parameters `ps`. -/
-noncomputable def retAt (ps : List V) : ℕ := Nat.add 3 (len ps)
+noncomputable def retAt (ps : List V) : ℕ := Nat.add argBase (len ps)
 
 /-- **The check of function `tf`**, its places the table `t`, its placed body `b`. -/
 noncomputable def apartB (T I : ℕ) (t : PlaceTable) (tf : TracedFn) (b : List PStmt) : Bool :=

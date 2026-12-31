@@ -48,7 +48,7 @@ theorem shorter_zero {α : Type} (l : List α) : shorter l 0 = false := by
 
 /-- What a chain's head checks, before its stages: the state its stages start from and the core
 statements from its first `match` on. -/
-def chainHead (cx : MCx) (join x entry one sfp : Cell) (firsts : List ℕ)
+def chainHead (cx : MCx) (join x entry one : Cell) (firsts : List ℕ)
     (stages : List (List (List PStmt))) (pos : ℕ) (cs : List Stmt) (st : MSt) :
     Option (MSt × List Stmt) :=
   if !noHints cx (pos + 1) 2 then none else
@@ -56,7 +56,7 @@ def chainHead (cx : MCx) (join x entry one sfp : Cell) (firsts : List ℕ)
   | some (st, cs@(.match_ xv _ :: _)) =>
       match fireH cx st (hintsAt cx pos) with
       | some st =>
-          if !(st.has x && st.has one && st.has sfp && isCell cx xv x &&
+          if !(st.has x && st.has one && st.has selfFp && isCell cx xv x &&
               chainTied cx firsts stages cs) then none else
           some ((st.add join).add entry, cs)
       | none => none
@@ -64,14 +64,14 @@ def chainHead (cx : MCx) (join x entry one sfp : Cell) (firsts : List ℕ)
 
 /-- A placed chain's stages. -/
 def stagesOfP : PStmt → List (List (List PStmt))
-  | .chain _ _ _ _ _ _ _ stages => stages
+  | .chain _ _ _ _ _ _ stages => stages
   | _ => []
 
-theorem chkS_chain_eq (cx : MCx) (hs : List LHint) (join x entry one sfp : Cell)
+theorem chkS_chain_eq (cx : MCx) (hs : List LHint) (join x entry one : Cell)
     (firsts : List ℕ) (stages : List (List (List PStmt))) (pos : ℕ) (ex : Bool) (cs : List Stmt)
     (st : MSt) :
-    chkS cx (.chain hs join x entry one sfp firsts stages) pos ex cs st =
-      (chainHead cx join x entry one sfp firsts stages pos cs st).bind
+    chkS cx (.chain hs join x entry one firsts stages) pos ex cs st =
+      (chainHead cx join x entry one firsts stages pos cs st).bind
         (fun q => chkStages cx stages (pos + 3) q.2 q.1) := by
   simp only [chkS, chainHead]
   by_cases hn : (!noHints cx (pos + 1) 2) = true
@@ -149,7 +149,7 @@ theorem good_run {ps rest : List PStmt} {pos p' : ℕ} {cs cs' : List Stmt} {f f
 
 theorem chainT0_ok (hE : EnvOk E cx) {hs join x entry one sfp firsts stages} {B f s} {pos p' : ℕ}
     {cs cs' : List Stmt} {f' : St}
-    (h : Rel B f s) (hk : chainT0 E (.chain hs join x entry one sfp firsts stages) pos cs f = .ok f' cs' p') :
+    (h : Rel B f s) (hk : chainT0 E (.chain hs join x entry one firsts stages) pos cs f = .ok f' cs' p') :
     ∃ s', chainHead cx join x entry one sfp firsts stages pos cs s = some (s', cs') ∧ Rel B f' s' ∧
     p' = pos + 3 := by
   obtain ⟨b0, hk⟩ := chk_ok ok_ne hk
@@ -175,14 +175,14 @@ theorem chainT0_ok (hE : EnvOk E cx) {hs join x entry one sfp firsts stages} {B 
 
 theorem good_chain' {hs join x entry one sfp firsts stages} {rest : List PStmt} {pos p' : ℕ}
     {cs cs' : List Stmt} {f f' : St}
-    (h : cut (chainT0 E (.chain hs join x entry one sfp firsts stages) pos cs f) = .ok f' cs' p')
+    (h : cut (chainT0 E (.chain hs join x entry one firsts stages) pos cs f) = .ok f' cs' p')
     (hr : GoodS E n stages rest p' cs' f') :
-    GoodL E n (.chain hs join x entry one sfp firsts stages :: rest) pos cs f := by
+    GoodL E n (.chain hs join x entry one firsts stages :: rest) pos cs f := by
   intro cx hE B s hs'
   obtain ⟨f1, h1, rfl⟩ := cut_ok h
   obtain ⟨s1, h2, h3, rfl⟩ := chainT0_ok hE hs' h1
   obtain ⟨s2, cs2, s3, h4, h5, h6⟩ := hr cx hE _ _ h3.base
-  have e : pos + stmtSize (.chain hs join x entry one sfp firsts stages) = pos + 3 + stagesSize stages := by
+  have e : pos + stmtSize (.chain hs join x entry one firsts stages) = pos + 3 + stagesSize stages := by
     rw [stmtSize]; omega
   refine ⟨s3, ?_, by rw [blockSize, ← Nat.add_assoc, e, h6]⟩
   rw [chkL, shorter_zero, chkS_chain_eq, h2]

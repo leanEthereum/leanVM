@@ -153,16 +153,19 @@ theorem JumpOK.mono {k k' : ℕ} {kj : E → E → Prop} (h : JumpOK prog Γ k k
 theorem RetOK.mono {k k' : ℕ} {kret : Prop} (h : RetOK prog Γ fp k kret) (hk : k' ≤ k) :
     RetOK prog Γ fp k' kret := fun k'' hk'' => h k'' (Nat.lt_of_lt_of_le hk'' hk)
 
+theorem callStores_noJump (nfp back : Cell) (args : List Cell) :
+    ∀ o ∈ callStores nfp back args, o.isJump = false := by
+  intro o ho
+  simp only [callStores, List.mem_append, List.mem_cons, List.mem_map, List.not_mem_nil, or_false] at ho
+  rcases ho with ⟨_, _, rfl⟩ | rfl | rfl | rfl <;> rfl
+
 theorem callPre_noJump (pos : ℕ) (c : CallSite) : ∀ o ∈ callPre pos c, o.isJump = false := by
   intro o ho
-  unfold callPre at ho
-  simp only [List.mem_append, List.mem_cons, List.mem_map, List.not_mem_nil, or_false] at ho
-  rcases ho with (rfl | ho) | ⟨_, _, rfl⟩ | rfl | rfl | rfl
+  simp only [callPre, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at ho
+  rcases ho with (rfl | rfl) | ho
   · rfl
-  · split at ho
-    · simp at ho
-    · obtain rfl := List.mem_singleton.mp ho; rfl
-  all_goals rfl
+  · rfl
+  · exact callStores_noJump _ _ _ o ho
 
 theorem callRets_noJump (nfp : Cell) (nargs : ℕ) (rets : List Cell) :
     ∀ o ∈ callRets nfp nargs rets, o.isJump = false := by
@@ -187,12 +190,14 @@ theorem loopPre_noJump (callee : FnId) (nfp entry one : Cell) (args : List Cell)
   · exact nextArg_noJump _ _ _
   all_goals rfl
 
-theorem dispatchPre_noJump (pos : ℕ) (nfp back x entry sfp : Cell) (first : ℕ) (args : List Cell) :
-    ∀ o ∈ dispatchPre pos nfp back x entry sfp first args, o.isJump = false := by
+theorem dispatchPre_noJump (pos : ℕ) (nfp back x entry : Cell) (first : ℕ) (args : List Cell) :
+    ∀ o ∈ dispatchPre pos nfp back x entry first args, o.isJump = false := by
   intro o ho
-  simp only [dispatchPre, List.mem_append, List.mem_cons, List.mem_map, List.not_mem_nil, or_false]
-    at ho
-  rcases ho with (⟨_, _, rfl⟩ | rfl | rfl) | rfl | rfl | rfl <;> rfl
+  simp only [dispatchPre, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at ho
+  rcases ho with (rfl | ho) | rfl
+  · rfl
+  · exact callStores_noJump _ _ _ o ho
+  · rfl
 
 /-! ## The statements -/
 
@@ -237,7 +242,7 @@ theorem PStmt.sem_of_run (hL : Loaded prog Γ code) {n : ℕ}
       | _ =>
           obtain ⟨k', rfl, ho, hs'⟩ := step_op hL h0 rfl hs
           exact ⟨ho, hnext k' (by omega) hs'⟩
-  | .ite _ c bdest sfp zero hasElse edest one nonzero, pos, k, next, kj, kret, khalt, hat, hk, hs,
+  | .ite _ c bdest zero hasElse edest one nonzero, pos, k, next, kj, kret, khalt, hat, hk, hs,
       hnext, hjump, hret, hhalt => by
       simp only [stmtOps, List.cons_append, List.nil_append, codeAt_cons, codeAt_append,
         blockOps_length] at hat
@@ -283,7 +288,7 @@ theorem PStmt.sem_of_run (hL : Loaded prog Γ code) {n : ℕ}
               (by simpa [elseAt, Nat.add_assoc] using hnz.2.2) (by omega) hs3
               ((hnext.mono (by omega)).cast (by sz))
               (hjump.mono (by omega)) (hret.mono (by omega)) (hhalt.mono (by omega))
-  | .chain _ join x entry one sfp firsts stages, pos, k, next, kj, kret, khalt, hat, hk, hs,
+  | .chain _ join x entry one firsts stages, pos, k, next, kj, kret, khalt, hat, hk, hs,
       hnext, hjump, hret, hhalt => by
       simp only [stmtOps, List.cons_append, List.nil_append, codeAt_cons] at hat
       obtain ⟨h0, h1, h2, hst⟩ := hat
@@ -299,10 +304,11 @@ theorem PStmt.sem_of_run (hL : Loaded prog Γ code) {n : ℕ}
         (hhalt.mono (by omega)) d f hs3
   | .call _ c, pos, k, next, kj, kret, khalt, hat, hk, hs, hnext, hjump, hret, hhalt => by
       simp only [stmtOps, codeAt_append, codeAt_cons, List.length_append, List.length_cons,
-        List.length_nil] at hat
+        List.length_nil, callPre_length] at hat
       obtain ⟨⟨hpre, hj, -⟩, hrets⟩ := hat
       obtain ⟨k1, rfl, hsegs, hs1⟩ := seg_run hL _ pos k (callPre_noJump pos c) hpre hs
-      have hafter : ∀ k' ≤ k1, SafeAt prog Γ fp k' (pos + (callPre pos c).length + 1) →
+      rw [callPre_length] at hs1
+      have hafter : ∀ k' ≤ k1, SafeAt prog Γ fp k' (pos + c.args.length + 6) →
           SegHolds Γ fp (callRets c.nfp c.args.length c.rets) ∧ next := by
         intro k' hk' hs'
         obtain ⟨k'', rfl, hr, hs''⟩ := seg_run hL _ _ k' (callRets_noJump _ _ _)
@@ -312,12 +318,9 @@ theorem PStmt.sem_of_run (hL : Loaded prog Γ code) {n : ℕ}
       refine ⟨hsegs, jumpAt_of_run hL hj hs1 (fun k2 hk2 hs2 => hafter k2 (by omega) hs2)
         (fun k2 d f hk2 hs2 => ?_)⟩
       subst hk2
-      split
-      · exact callSem_of_run hC (by omega) hs2
-          (fun k' hk' r hr hs' => hret k' (by omega) r hr hs')
-      · exact callSem_of_run hC (by omega) hs2 (fun k' hk' r hr hs' => by
-          obtain rfl := Option.some.inj hr
-          exact hafter k' (by omega) hs')
+      exact callSem_of_run hC (by omega) hs2 (fun k' hk' r hr hs' => by
+        obtain rfl := Option.some.inj hr
+        exact hafter k' (by omega) hs')
   | .loopNext _ callee nfp entry oc one args consts, pos, k, next, kj, kret, khalt, hat, hk, hs,
       hnext, hjump, hret, hhalt => by
       simp only [stmtOps, codeAt_append, codeAt_cons] at hat
@@ -330,12 +333,12 @@ theorem PStmt.sem_of_run (hL : Loaded prog Γ code) {n : ℕ}
       subst hk2
       exact callSem_of_run hC (by omega) hs2
         (fun k' hk' r hr hs' => hret k' (by omega) r hr hs')
-  | .dispatch _ callees nfp back x entry one sfp first args rets, pos, k, next, kj, kret, khalt,
+  | .dispatch _ callees nfp back x entry one first args rets, pos, k, next, kj, kret, khalt,
       hat, hk, hs, hnext, hjump, hret, hhalt => by
       simp only [stmtOps, codeAt_append, codeAt_cons, List.length_append, List.length_cons,
         List.length_nil, dispatchPre_length] at hat
       obtain ⟨⟨hpre, hj, -⟩, hrets⟩ := hat
-      obtain ⟨k1, rfl, hsegs, hs1⟩ := seg_run hL _ pos k (dispatchPre_noJump _ _ _ _ _ _ _ _) hpre hs
+      obtain ⟨k1, rfl, hsegs, hs1⟩ := seg_run hL _ pos k (dispatchPre_noJump _ _ _ _ _ _ _) hpre hs
       rw [dispatchPre_length] at hs1
       simp only [PStmt.Sem]
       refine ⟨hsegs, jumpAt_of_run hL hj hs1 (fun _ _ _ => trivial)

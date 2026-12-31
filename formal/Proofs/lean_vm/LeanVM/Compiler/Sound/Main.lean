@@ -106,15 +106,15 @@ theorem World.layout_frame_fn (hW : W.Compiled) {tf : TracedFn} {pf : Placed}
 
 /-- **A function's precondition but for the jump tables**: what a caller itself shows of the callee's frame. -/
 def World.PreArgs (W : World κ) (g : FnId) (fp : K) : Prop :=
-  g ≠ 1 ∧ ∃ tf ∈ W.p, tf.core.id = g ∧ wd W.L fp 2 = ofK fp ∧
-    W.U g (frameWords W.L fp 3 (sigOf tf).1)
+  g ≠ 1 ∧ ∃ tf ∈ W.p, tf.core.id = g ∧ wd W.L fp selfFp = ofK fp ∧
+    W.U g (frameWords W.L fp argBase (sigOf tf).1)
 
 /-- **What a function's code is given of the program around it** (`PlaceEnv`), the jump tables it
 reads written and its constant parameters holding their words. -/
 theorem placeEnv_of (hW : W.Compiled) {tf : TracedFn} {pf : Placed} {pre post : List Lowered}
     {f : Lowered} (hat : FnAt W tf pf pre post f) (hjt : JTHolds W.L W.layout (W.slots.forFn tf.core.id))
     {fp : K} (hfp : tf.core.id = 1 → fp = 1)
-    (hc : ∀ x ∈ constsOf (loopTable W.p) tf.core.id, wd W.L fp (3 + x.1) = x.2) :
+    (hc : ∀ x ∈ constsOf (loopTable W.p) tf.core.id, wd W.L fp (argBase + x.1) = x.2) :
     PlaceEnv (siteOf W.L W.fns W.slots pre f W.PreArgs W.Post) fp
       (ctxOf (loopTable W.p) (sigTable W.p) tf) W.C W.U (W.slots.forFn tf.core.id) (blockSize pf.fn.body) := by
   obtain ⟨hn, hnd, -, -⟩ := World.names hW
@@ -239,9 +239,9 @@ theorem semList_preArgs (hW : W.Compiled) {tf : TracedFn} {pf : Placed} {pre pos
     (fun oc g hok hoc fp' ⟨hne, hrest⟩ => ⟨hne, jt_callee hW hat hjt hfp hsem oc g hok hoc, hrest⟩) _ (hat.placed.calls hW)
     id (fun _ _ => id) hsem
 
-/-- **Parameter `k` of a function is the word of its frame's cell `3 + k`**, at every frame. -/
+/-- **Parameter `k` of a function is the word of its frame's cell `argBase + k`**, at every frame. -/
 theorem World.params_vf (hW : W.Compiled) {tf : TracedFn} (htf : tf ∈ W.p) (fp : K) :
-    tf.core.params.map (W.vf tf.core.id fp) = frameWords W.L fp 3 (sigOf tf).1 := by
+    tf.core.params.map (W.vf tf.core.id fp) = frameWords W.L fp argBase (sigOf tf).1 := by
   obtain ⟨pf, pre, post, f, hat⟩ := fnAt_of_mem hW htf
   rw [World.vf, hat.locs]
   apply List.ext_getElem (by simp [frameWords, sigOf])
@@ -250,9 +250,9 @@ theorem World.params_vf (hW : W.Compiled) {tf : TracedFn} (htf : tf ∈ W.p) (fp
   simp only [List.getElem_map, frameWords, List.getElem_range]
   simp only [valP, hat.ok.params k hk, locVal]
 
-/-- A word the frame's arguments hold at position `k` is the word of its cell `3 + k`. -/
+/-- A word the frame's arguments hold at position `k` is the word of its cell `argBase + k`. -/
 theorem frameWords_cell {L : MemoryImage κ} {fp : K} {n : ℕ} {x : ℕ × E}
-    (h : (frameWords L fp 3 n)[x.1]? = some x.2) : wd L fp (3 + x.1) = x.2 := by
+    (h : (frameWords L fp argBase n)[x.1]? = some x.2) : wd L fp (argBase + x.1) = x.2 := by
   simp only [frameWords, List.getElem?_map] at h
   cases hr : (List.range n)[x.1]? with
   | none => rw [hr] at h; cases h
@@ -273,13 +273,13 @@ on from the frame's return registers. -/
 theorem body_of_run (hW : W.Compiled) (hUc : W.ConstsIn) {tf : TracedFn} (htf : tf ∈ W.p)
     (hobl : W.Obligations tf) (hjt : JTHolds W.L W.layout (W.slots.forFn tf.core.id)) {fp : K}
     (hfp : tf.core.id = 1 → fp = 1)
-    (hself : tf.core.id ≠ 1 → wd W.L fp 2 = ofK fp)
-    (hU : W.U tf.core.id (frameWords W.L fp 3 (sigOf tf).1)) {n : ℕ}
+    (hself : tf.core.id ≠ 1 → wd W.L fp selfFp = ofK fp)
+    (hU : W.U tf.core.id (frameWords W.L fp argBase (sigOf tf).1)) {n : ℕ}
     (hC : ∀ g, FunSpecLtReached W.prog W.L n (W.ent g) (W.Pre g) (W.Post g)) {k : ℕ} (hk : k ≤ n)
     (hs : SafeReached W.prog W.L k ⟨addressOfIndex (W.ent tf.core.id), fp⟩) :
-    tf.core.params.map (W.vf tf.core.id fp) = frameWords W.L fp 3 (sigOf tf).1 ∧
+    tf.core.params.map (W.vf tf.core.id fp) = frameWords W.L fp argBase (sigOf tf).1 ∧
       Stmt.HoldsList W.C W.L.read (W.vf tf.core.id fp) tf.core.body False
-        (fun rs => rs = frameWords W.L fp (3 + (sigOf tf).1) (sigOf tf).2 ∧
+        (fun rs => rs = frameWords W.L fp (argBase + (sigOf tf).1) (sigOf tf).2 ∧
           (tf.core.id = 1 ∨ ∃ k' < k, ∃ rg, retRegs W.L fp = some rg ∧
             SafeReached W.prog W.L k' rg)) := by
   obtain ⟨pf, pre, post, f, hat⟩ := fnAt_of_mem hW htf
@@ -295,7 +295,7 @@ theorem body_of_run (hW : W.Compiled) (hUc : W.ConstsIn) {tf : TracedFn} (htf : 
   rw [hvf]
   obtain ⟨hparams, hbody⟩ := hat.ok.sound _ fp W.C W.U True
     (fun _ _ => True) _ (fun _ _ => True)
-    (fun rs => rs = frameWords W.L fp (3 + (sigOf tf).1) (sigOf tf).2 ∧
+    (fun rs => rs = frameWords W.L fp (argBase + (sigOf tf).1) (sigOf tf).2 ∧
       (tf.core.id = 1 ∨ ∃ k' < k, ∃ rg, retRegs W.L fp = some rg ∧
         SafeReached W.prog W.L k' rg)) env hat.fills hself (semList_preArgs hW hat hjt hfp hsem)
     (hvf ▸ hobl fp hfp hU) (fun h => ⟨rfl, h⟩)
@@ -412,7 +412,7 @@ every function's obligations holding, `main`'s core body holds at frame `1` unde
 by places, its calls located. `program_sound` (`Consts.lean`) asks no such precondition. -/
 theorem program_sound_of (hW : W.Compiled) (hκ : κ < 64) (hUc : W.ConstsIn)
     (hobl : ∀ tf ∈ W.p, W.Obligations tf)
-    (hU : ∀ tf ∈ W.p, tf.core.id = 1 → W.U 1 (frameWords W.L 1 3 (sigOf tf).1))
+    (hU : ∀ tf ∈ W.p, tf.core.id = 1 → W.U 1 (frameWords W.L 1 argBase (sigOf tf).1))
     {k : ℕ} (hs : Safe W.prog W.L k ⟨addressOfIndex 0, 1⟩) : W.MainHolds := by
   obtain ⟨-, -, -, hmain⟩ := World.names hW
   obtain ⟨tf, htf, hname⟩ : ∃ tf ∈ W.p, tf.core.id = 1 := by
@@ -435,7 +435,7 @@ theorem program_sound_of (hW : W.Compiled) (hκ : κ < 64) (hUc : W.ConstsIn)
 argument and return words of its frame, in the core IR's own semantics (`Core.Program.Rel`). -/
 theorem program_rel (hW : W.Compiled) (h : W.MainHolds) :
     ∃ tf ∈ W.p, tf.core.id = 1 ∧ W.core.Rel W.L.read 1
-      (frameWords W.L 1 3 (sigOf tf).1) (frameWords W.L 1 (3 + (sigOf tf).1) (sigOf tf).2) := by
+      (frameWords W.L 1 argBase (sigOf tf).1) (frameWords W.L 1 (argBase + (sigOf tf).1) (sigOf tf).2) := by
   obtain ⟨tf, htf, hname, hparams, hbody⟩ := h
   refine ⟨tf, htf, hname, ?_⟩
   have hfind : W.core.find? 1 = some tf.core := by

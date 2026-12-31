@@ -271,7 +271,7 @@ theorem loopNext_ok (h : List LHint) (callee : FnId) (nfp entry oc one : Cell)
 
 theorem dispatch_ok (h : List LHint) (callees : List FnId) (nfp back x entry one sfp : Cell)
     (first : ℕ) (args rets : List Cell) :
-    SOk keyed σ (.dispatch h callees nfp back x entry one sfp first args rets) := by
+    SOk keyed σ (.dispatch h callees nfp back x entry one first args rets) := by
   intro cs k hal hns
   obtain ⟨s, rest, hcs⟩ := ctrl_of hal (fun _ _ => nofun)
   obtain ⟨es0, hw⟩ := walk_ctrlSplit_some σ hcs
@@ -289,7 +289,7 @@ theorem dispatch_ok (h : List LHint) (callees : List FnId) (nfp back x entry one
 
 theorem ite_ok {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasElse : Bool}
     {edest one : Cell} {nonzero : List PStmt} (hz : LOk keyed σ zero) (hn : LOk keyed σ nonzero) :
-    SOk keyed σ (.ite h c bdest sfp zero hasElse edest one nonzero) := by
+    SOk keyed σ (.ite h c bdest zero hasElse edest one nonzero) := by
   intro cs k hal hns
   obtain ⟨s, rest, hcs⟩ := ctrl_of hal (fun _ _ => nofun)
   obtain ⟨es0, hw⟩ := walk_ctrlSplit_some σ hcs
@@ -333,7 +333,7 @@ theorem ite_ok {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasEls
 
 theorem chain_ok {h : List LHint} {join x entry one sfp : Cell} {firsts : List ℕ}
     {stages : List (List (List PStmt))} (hst : StOk keyed σ stages) :
-    SOk keyed σ (.chain h join x entry one sfp firsts stages) := by
+    SOk keyed σ (.chain h join x entry one firsts stages) := by
   intro cs k hal hns
   obtain ⟨s, rest, hcs⟩ := ctrl_of hal (fun _ _ => nofun)
   obtain ⟨es0, hw⟩ := walk_ctrlSplit_some σ hcs
@@ -442,12 +442,12 @@ theorem scons_ok {st : List (List PStmt)} {sts : List (List (List PStmt))}
 mutual
 theorem stmt_ok : ∀ s : PStmt, SOk keyed σ s
   | .op h o => op_ok h o
-  | .ite _ _ _ _ zero _ _ _ nonzero => ite_ok (block_ok zero) (block_ok nonzero)
-  | .chain _ _ _ _ _ _ _ stages => chain_ok (stages_ok stages)
+  | .ite _ _ _ zero _ _ _ nonzero => ite_ok (block_ok zero) (block_ok nonzero)
+  | .chain _ _ _ _ _ _ stages => chain_ok (stages_ok stages)
   | .call h c => call_ok h c
   | .loopNext h callee nfp entry oc one args consts =>
       loopNext_ok h callee nfp entry oc one args consts
-  | .dispatch h callees nfp back x entry one sfp first args rets =>
+  | .dispatch h callees nfp back x entry one first args rets =>
       dispatch_ok h callees nfp back x entry one sfp first args rets
   | .ret h one => ret_ok h one
   | .halt h one dest => halt_ok h one dest
@@ -711,7 +711,7 @@ theorem stA : ∀ sts : List (List (List PStmt)), StA (σ := σ) acs sts
           all_goals simp [alStages] at hal
 
 /-- A non-chain statement's maxima do not depend on whether it is at the top. -/
-theorem pmS_true_top {s : PStmt} (hs : ∀ h j x e o sf f st, s ≠ .chain h j x e o sf f st) :
+theorem pmS_true_top {s : PStmt} (hs : ∀ h j x e o sf f st, s ≠ .chain h j x e o f st) :
     pmS true true s = pmS true false s := by
   cases s
   case chain h j x e o sf f st => exact absurd rfl (hs h j x e o sf f st)
@@ -719,7 +719,7 @@ theorem pmS_true_top {s : PStmt} (hs : ∀ h j x e o sf f st, s ≠ .chain h j x
 
 /-- A control statement other than a chain passes exactly one core control statement. -/
 theorem opsS_rest {s : PStmt} {cs : List Stmt} {c0 : Stmt} {rest : List Stmt}
-    (hs : ∀ h j x e o sf f st, s ≠ .chain h j x e o sf f st) (hop : ∀ h o, s ≠ .op h o)
+    (hs : ∀ h j x e o sf f st, s ≠ .chain h j x e o f st) (hop : ∀ h o, s ≠ .op h o)
     (hcs : ctrlSplit cs = some (c0, rest)) (hb : (opsS σ s cs).2.2 = true) :
     (opsS σ s cs).2.1 = rest := by
   cases s
@@ -741,7 +741,7 @@ theorem opsS_rest {s : PStmt} {cs : List Stmt} {c0 : Stmt} {rest : List Stmt}
   case halt => simp [opsS] at hb
 
 theorem armsGo_cons_ctrl {s : PStmt} {ss : List PStmt} {cs : List Stmt} {c : Stmt} {rest : List Stmt}
-    (hs : ∀ h j x e o sf f st, s ≠ .chain h j x e o sf f st) (hop : ∀ h o, s ≠ .op h o)
+    (hs : ∀ h j x e o sf f st, s ≠ .chain h j x e o f st) (hop : ∀ h o, s ≠ .op h o)
     (hcs : ctrlSplit cs = some (c, rest)) : armsGo true (s :: ss) cs = armsGo true ss rest := by
   cases s
   case op h o => exact absurd rfl (hop h o)
@@ -792,7 +792,7 @@ theorem tOk : ∀ ps : List PStmt, TOk (σ := σ) acs ps
       exact ⟨fun _ => ⟨⟨es, hes⟩, cleA_of_cle _ (cle_refl _)⟩, tf⟩
   | s :: ss, cs, hal, hns, hH => by
       refine tcons acs (tOk ss) (fun cs hal hns hH => ?_) cs hal hns hH
-      by_cases hch : ∃ h j x e o sf f st, s = .chain h j x e o sf f st
+      by_cases hch : ∃ h j x e o sf f st, s = .chain h j x e o f st
       · obtain ⟨h, j, x, e, o, sf, f, stages, rfl⟩ := hch
         obtain ⟨c0, rest, hcs⟩ := ctrl_of hal (fun _ _ => nofun)
         obtain ⟨es0, hw⟩ := walk_ctrlSplit_some σ hcs
@@ -821,7 +821,7 @@ theorem tOk : ∀ ps : List PStmt, TOk (σ := σ) acs ps
           rw [hw, hsplit, hest]
           show ((walk σ _).pre est).pre es0 = _
           rw [pre_pre]
-      · have hnc : ∀ h j x e o sf f st, s ≠ .chain h j x e o sf f st :=
+      · have hnc : ∀ h j x e o sf f st, s ≠ .chain h j x e o f st :=
           fun h j x e o sf f st he => hch ⟨h, j, x, e, o, sf, f, st, he⟩
         rw [pmS_true_top hnc]
         obtain ⟨hst, hsf⟩ := stmt_ok (keyed := true) s cs _ hal hns

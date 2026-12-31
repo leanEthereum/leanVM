@@ -247,7 +247,7 @@ theorem dispatch_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint
     (hx : wd Γ.L fp x = ofK (addressOfIndex j))
     (hslot : slots[first + j]? = some (.entry callees[j]))
     (hU : U callees[j] (args.map (wd Γ.L fp)))
-    (hsem : PStmt.Sem Γ fp (.dispatch hints callees nfp back x entry one sfp first args rets) pos N
+    (hsem : PStmt.Sem Γ fp (.dispatch hints callees nfp back x entry one first args rets) pos N
       kj kretP khalt) :
     C callees[j] (args.map (wd Γ.L fp)) (rets.map (wd Γ.L fp)) ∧ N := by
   simp only [PStmt.Sem] at hsem

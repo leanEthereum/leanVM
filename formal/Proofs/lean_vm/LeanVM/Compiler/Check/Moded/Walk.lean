@@ -508,13 +508,13 @@ def onR (r : R) (k : St → ℕ → R) : R := R.casesOn (motive := fun _ => R) r
 
 abbrev WL := ℕ → List Stmt → St → R
 
-def iteK (pos : ℕ) (c b sfp : ℕ) (hasElse : Bool) (ed one : ℕ) (wz wn : WL) (cs : List Stmt) (st : St) : R :=
+def iteK (pos : ℕ) (c b : ℕ) (hasElse : Bool) (ed one : ℕ) (wz wn : WL) (cs : List Stmt) (st : St) : R :=
   match cs with
   | .ite cv z n :: rest => fireP E pos st fun st =>
-      chk (bit st.S c &. bit st.S sfp &. nm E st.S cv) <| setC st b fun st0 => fresh st0 fun sf =>
+      chk (bit st.S c &. bit st.S selfFp &. nm E st.S cv) <| setC st b fun st0 => fresh st0 fun sf =>
         onR (wz (Nat.add pos 2) z sf) fun wZ p =>
           chk (sameQ E st0.q wZ.q) <| ife hasElse
-            (chk (bit wZ.S one &. bit wZ.S sfp &. noH E p 2) <| setC wZ ed fun wZ =>
+            (chk (bit wZ.S one &. bit wZ.S selfFp &. noH E p 2) <| setC wZ ed fun wZ =>
               onR (wn (Nat.add p 2) n sf) fun wN p =>
                 chk (sameQ E st0.q wN.q) (j2 (j1 wZ) wN fun j => joinK st0 j fun st => nxt p st rest))
             (chk (isNil n) (j2 (j1 wZ) sf fun j => joinK st0 j fun st => nxt p st rest))
@@ -538,11 +538,11 @@ def chainT : List (List (List PStmt)) → List ℕ → List Stmt → Bool
               (.match_ xv a :: cs)
           | _, _ => false
 
-def chainK (pos : ℕ) (join x entry one sfp : ℕ) (firsts : List ℕ) (stages : List (List (List PStmt)))
+def chainK (pos : ℕ) (join x entry one : ℕ) (firsts : List ℕ) (stages : List (List (List PStmt)))
     (w : WL) (cs : List Stmt) (st : St) : R :=
   match cs with
   | .match_ xv _ :: _ => fireP E pos st fun st =>
-      chk (bit st.S x &. bit st.S one &. bit st.S sfp &. isC (cod E xv) x &. chainT E stages firsts cs)
+      chk (bit st.S x &. bit st.S one &. bit st.S selfFp &. isC (cod E xv) x &. chainT E stages firsts cs)
         (putS st (ins (ins st.S join) entry) fun st => w (Nat.add pos 3) cs st)
   | _ => .no
 
@@ -550,22 +550,22 @@ def chainK (pos : ℕ) (join x entry one sfp : ℕ) (firsts : List ℕ) (stages 
 def resOf (c : CallSite) (h : LHint) : Bool :=
   match h with
   | .allocLoopFrames p f n t => match c.loop with
-      | some m => Nat.beq p c.nfp &. Nat.beq f c.callee &. n == m &. Nat.beq t (Nat.add (len c.args) 3)
+      | some m => Nat.beq p c.nfp &. Nat.beq f c.callee &. n == m &. Nat.beq t (Nat.add argBase (len c.args))
       | none => false
   | .allocFrame p f => match c.loop with
       | none => Nat.beq p c.nfp &. Nat.beq f c.callee
       | some _ => false
   | _ => false
 
-/-- `callStoreHints`. -/
-def stHints (c : CallSite) : List LHint → Bool
+/-- `storeHints`: `HeapBuf` hints, then the reservation `res` accepts. -/
+def stHints (res : LHint → Bool) : List LHint → Bool
   | [] => false
   | h :: hs => match hs with
-      | [] => resOf c h
+      | [] => res h
       | _ :: _ => (match h with
           | .resolved (.alloc ..) => true
           | .resolved (.allocDyn ..) => true
-          | _ => false) &. stHints c hs
+          | _ => false) &. stHints res hs
 
 def calleeB (c : CallSite) (S : ℕ) (s : Stmt) : Bool :=
   match s with
@@ -578,22 +578,29 @@ def calleeB (c : CallSite) (S : ℕ) (s : Stmt) : Bool :=
 def insL (S : ℕ) (cs : List ℕ) : ℕ :=
   List.rec (motive := fun _ => ℕ → ℕ) (fun S => S) (fun c _ r S => natSeqK (ins S c) r) cs S
 
+/-- `storesSt` with the hints at the first store, position `p`: the `HeapBuf` hints moved there fire, then the
+reservation, one `res` accepts, of the frame whose pointer is in `nfp`, what it reads written (`need`); the stores'
+cells are written. The slots written through `nfp` are the caller's to add, with those of the returned words. -/
+def storesK (p : ℕ) (res : LHint → Bool) (need : St → Bool) (nfp back : ℕ) (args : List ℕ) (st : St)
+    (k : St → R) : R :=
+  let hs := hintsOf E.HT p
+  chk (bit E.HM p) <| chk (stHints res hs) <|
+  (fun k => match hs with
+    | [_] => pr E st fun st => chk (isNil st.q.hq) (k st)
+    | hs => fireHs E hs.dropLast st k) fun st =>
+  chk (need st) <| putRes st fun st => setC st nfp fun st =>
+    chk (allL (bit st.S) args &. bit st.S selfFp &. bit st.S back) (k st)
+
 def callK (pos : ℕ) (c : CallSite) (cs : List Stmt) (st : St) : R :=
   match cs with
-  | s :: rest => chk (bnot c.tail) <| fireP E pos st fun st => chk (calleeB E c st.S s) <| setC st c.entry fun st =>
+  | s :: rest => fireP E pos st fun st => chk (calleeB E c st.S s) <| setC st c.entry fun st =>
       setC st c.back fun st => natSeqK (len c.args) fun n => natSeqK (len c.rets) fun m =>
-      natSeqK (Nat.add pos 2) fun p2 =>
-      let hs := hintsOf E.HT p2
-      chk (noH E (Nat.succ pos) 1) <| chk (bit E.HM p2) <| chk (stHints c hs) <|
-      (fun k => match hs with
-        | [_] => pr E st fun st => chk (isNil st.q.hq) (k st)
-        | hs => fireHs E hs.dropLast st k) fun st =>
-      chk (match c.loop with
+      natSeqK (Nat.add pos 2) fun p2 => chk (noH E (Nat.succ pos) 1) <|
+      storesK E p2 (resOf c) (fun st => match c.loop with
         | some (.bound cell _) => bit st.S cell
-        | _ => true) <| putRes st fun st => setC st c.nfp fun st => chk (allL (bit st.S) c.args) <|
-            chk (bit st.S c.sfp) <| chk (bit st.S c.oc) <|
-      -- Through `nfp`: the return target, the own pointer and the arguments stored, the returned words read back.
-      putH st c.nfp (runB 0 (Nat.add 3 (Nat.add n m))) fun st =>
+        | _ => true) c.nfp c.back c.args st fun st => chk (bit st.S c.oc) <|
+      -- Through `nfp`: the callee's header and arguments stored, the returned words read back.
+      putH st c.nfp (runB 0 (Nat.add argBase (Nat.add n m))) fun st =>
         putS st (insL st.S c.rets) fun st =>
           chk (noH E (Nat.add pos 3) (Nat.add n (Nat.add 3 m))) (nxt (Nat.add pos (Nat.add n (Nat.add 6 m))) st rest)
   | [] => .no
@@ -608,19 +615,19 @@ def loopK (pos : ℕ) (g nfp entry oc one : ℕ) (args : List ℕ) (consts : Lis
         noH E (Nat.succ pos) (Nat.add (len args) 4)) (nxt (Nat.add pos (Nat.add (len args) 5)) st rest)
   | _ => .no
 
-def dispK (pos : ℕ) (gs : List FnId) (nfp back x entry one sfp : ℕ) (args rets : List ℕ) (cs : List Stmt) (st : St) :
+def dispK (pos : ℕ) (gs : List FnId) (nfp back x entry one : ℕ) (args rets : List ℕ) (cs : List Stmt) (st : St) :
     R :=
   match cs with
-  | .dispatch xv fs as rs :: rest => chk (bit E.HM pos) <|
-      let hs := hintsOf E.HT pos
-      chk (hs.getLast? == some (.allocFrameSel nfp x gs)) <| fireHs E hs.dropLast st fun st => chk (bit st.S x) <|
-      putRes st fun st => setC st nfp fun st =>
+  | .dispatch xv fs as rs :: rest => fireP E pos st fun st =>
       chk (decide (fs = gs) &. isC (cod E xv) x &. nms E st.S as &. Nat.beq (len as) (len args) &.
-        Nat.beq (len rs) (len rets) &. cZip E rs rets &. allL (bit st.S) args &. bit st.S sfp) <| setC st back fun st =>
-      chk (bit st.S one &. noH E (Nat.succ pos) (Nat.add (len args) (Nat.add 5 (len rets)))) <| setC st entry fun st =>
-      -- Through `nfp`: the return target, the own pointer and the arguments stored, the returned words read back.
-      putS st (insL st.S rets) fun st => putH st nfp (runB 0 (Nat.add 3 (Nat.add (len args) (len rets)))) fun st =>
-        nxt (Nat.add pos (Nat.add (len args) (Nat.add 6 (len rets)))) st rest
+        Nat.beq (len rs) (len rets) &. cZip E rs rets) <| setC st back fun st => natSeqK (Nat.succ pos) fun p1 =>
+      storesK E p1 (fun h => h == .allocFrameSel nfp x gs) (fun st => bit st.S x) nfp back args st fun st =>
+      chk (bit st.S x &. bit st.S one &. noH E (Nat.add pos 2) (Nat.add (len args) (Nat.add 4 (len rets)))) <|
+      setC st entry fun st =>
+      -- Through `nfp`: the shared frame's header and arguments stored, the returned words read back.
+      putS st (insL st.S rets) fun st =>
+        putH st nfp (runB 0 (Nat.add argBase (Nat.add (len args) (len rets)))) fun st =>
+          nxt (Nat.add pos (Nat.add (len args) (Nat.add 6 (len rets)))) st rest
   | _ => .no
 
 def retK (pos one : ℕ) (cs : List Stmt) (st : St) : R :=
@@ -644,17 +651,17 @@ mutual
 /-- `chkS`. -/
 def wS : PStmt → ℕ → Bool → List Stmt → St → R
   | .op _ o, pos, ex, cs, st => sOp E o pos ex cs st
-  | .ite _ c b sfp zero hasElse ed one nonzero, pos, _, cs, st => chk (noH E (Nat.succ pos) 1)
-      (drainK E (fun cs st => iteK E pos c b sfp hasElse ed one (fun p cs st => wL zero 0 p cs st)
+  | .ite _ c b zero hasElse ed one nonzero, pos, _, cs, st => chk (noH E (Nat.succ pos) 1)
+      (drainK E (fun cs st => iteK E pos c b hasElse ed one (fun p cs st => wL zero 0 p cs st)
         (fun p cs st => wL nonzero 0 p cs st) cs st) cs st)
-  | .chain _ join x entry one sfp firsts stages, pos, _, cs, st => chk (noH E (Nat.succ pos) 2)
-      (drainK E (fun cs st => chainK E pos join x entry one sfp firsts stages (fun p cs st => wSts stages p cs st)
+  | .chain _ join x entry one firsts stages, pos, _, cs, st => chk (noH E (Nat.succ pos) 2)
+      (drainK E (fun cs st => chainK E pos join x entry one firsts stages (fun p cs st => wSts stages p cs st)
         cs st) cs st)
   | .call _ c, pos, _, cs, st => drainK E (fun cs st => callK E pos c cs st) cs st
   | .loopNext _ g nfp entry oc one args consts, pos, _, cs, st =>
       drainK E (fun cs st => loopK E pos g nfp entry oc one args consts cs st) cs st
-  | .dispatch _ gs nfp back x entry one sfp _ args rets, pos, _, cs, st =>
-      drainK E (fun cs st => dispK E pos gs nfp back x entry one sfp args rets cs st) cs st
+  | .dispatch _ gs nfp back x entry one _ args rets, pos, _, cs, st =>
+      drainK E (fun cs st => dispK E pos gs nfp back x entry one args rets cs st) cs st
   | .ret _ one, pos, _, cs, st => drainK E (fun cs st => retK E pos one cs st) cs st
   | .halt _ one dest, pos, _, cs, st => drainK E (fun cs st => haltK E pos one dest cs st) cs st
 
@@ -736,7 +743,8 @@ def hintMask (hs : List (ℕ × List LHint)) (M : ℕ) (k : ℕ → R) : R :=
   List.rec (motive := fun _ => ℕ → R) k (fun x _ r M => natSeqK (ins M x.1) r) hs M
 
 /-- `entryS`. -/
-def entryN (tf : TracedFn) : ℕ := runB 0 (ife (Nat.beq tf.core.id 1) 2 (Nat.add 3 (len tf.core.params)))
+def entryN (tf : TracedFn) : ℕ :=
+  runB 0 (ife (Nat.beq tf.core.id 1) selfFp (Nat.add argBase (len tf.core.params)))
 
 /-! ## Parts
 
@@ -756,8 +764,8 @@ def runT (E : Env) : List PStmt → ℕ → List Stmt → St → R
 /-- The head of a chain. -/
 def chainT0 (E : Env) (s : PStmt) (pos : ℕ) (cs : List Stmt) (st : St) : R :=
   match s with
-  | .chain _ join x entry one sfp firsts stages => chk (noH E (Nat.succ pos) 2)
-      (drainK E (fun cs st => chainK E pos join x entry one sfp firsts stages (fun p cs st => .ok st cs p) cs st) cs st)
+  | .chain _ join x entry one firsts stages => chk (noH E (Nat.succ pos) 2)
+      (drainK E (fun cs st => chainK E pos join x entry one firsts stages (fun p cs st => .ok st cs p) cs st) cs st)
   | _ => .no
 
 /-- The meet `j` as a state. -/

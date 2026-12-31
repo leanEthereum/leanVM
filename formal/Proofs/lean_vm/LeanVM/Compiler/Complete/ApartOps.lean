@@ -232,7 +232,7 @@ theorem call_ok (c : CallSite) (hs : List LHint) (pos : ℕ) :
 theorem disp_ok (hs : List LHint) (cs : List FnId) (nfp back x entry one sfp : Cell) (first : ℕ)
     (args rets : List Cell) (pos : ℕ) :
     Runs (wDisp T hs cs nfp back x entry one sfp first args rets)
-      (Acc T (stmtOps (.dispatch hs cs nfp back x entry one sfp first args rets) pos)) := by
+      (Acc T (stmtOps (.dispatch hs cs nfp back x entry one first args rets) pos)) := by
   refine runs_quiet fun M k z hz h => ?_
   obtain ⟨h2, h3⟩ := ife_ne hz h
   simp only [band_iff, five_iff, off_lor, off_shr, off_cells] at h2
@@ -279,7 +279,7 @@ mutual
 theorem stmtW_ok (h0 : T.testBit 0 = false) (h1 : T.testBit 1 = false) :
     ∀ (s : PStmt) (pos : ℕ), Runs (stmtW T s) (Acc T (stmtOps s pos))
   | .op _ o, _ => opW_ok o
-  | .ite hs c bd sfp z els ed one n, pos => by
+  | .ite hs c bd z els ed one n, pos => by
       intro M k y hy h
       change ife _ (opsW T z M _) 0 = y at h
       obtain ⟨h2, h3⟩ := ife_ne hy h
@@ -300,7 +300,7 @@ theorem stmtW_ok (h0 : T.testBit 0 = false) (h1 : T.testBit 1 = false) :
         refine ⟨M'', (a1.append hM).append (Acc.append (.quiet ?_ M') hM'), h7⟩
         simp only [List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
         exact ⟨by simp [opCells, h5], by simp [opCells, h5, hs]⟩
-  | .chain hs join x entry one sfp fs sts, pos => by
+  | .chain hs join x entry one fs sts, pos => by
       intro M k y hy h
       change ife _ (stagesW T sts M k) 0 = y at h
       obtain ⟨h2, h3⟩ := ife_ne hy h
@@ -312,7 +312,7 @@ theorem stmtW_ok (h0 : T.testBit 0 = false) (h1 : T.testBit 1 = false) :
       exact ⟨by simp [opCells, hj], by simp [opCells, hx, he], by simp [opCells, ho, he, hs]⟩
   | .call hs c, pos => call_ok c hs pos
   | .loopNext hs c n e oc one a ks, pos => next_ok h0 h1 hs c n e oc one a ks pos
-  | .dispatch hs cs n b x e one sfp f a r, pos => disp_ok hs cs n b x e one sfp f a r pos
+  | .dispatch hs cs n b x e one f a r, pos => disp_ok hs cs n b x e one sfp f a r pos
   | .ret _ one, _ => runs_quiet fun M k z hz h => by
       obtain ⟨h2, h3⟩ := ife_ne hz h
       rw [off_shr] at h2

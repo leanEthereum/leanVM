@@ -112,8 +112,8 @@ def pieceEnd (W : Nat) (k : Known) : Cont := fun ps f =>
     | _ :: _ => false) && hasFacts f k
 
 /-- What the check asks of the head of a chain. -/
-def headOk (ctx : Ctx) (F : Places) (f : Facts) (x : V) (lx one sfp : Cell) : Bool :=
-  cellIs F f x lx && (isSelfFp f ctx.isMain sfp && isOne f one)
+def headOk (ctx : Ctx) (F : Places) (f : Facts) (x : V) (lx one : Cell) : Bool :=
+  cellIs F f x lx && (isSelfFp f ctx.isMain selfFp && isOne f one)
 
 end
 end LeanVM.Compiler.CheckT
