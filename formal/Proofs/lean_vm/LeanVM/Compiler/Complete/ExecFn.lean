@@ -414,7 +414,6 @@ theorem IW.ok_of_env {X : IW} {ck : List (Opcode → ℕ)} (hE : X.Env ck)
       rw [he] at this
       simp at this
     moded := hE.moded
-    placed := hE.placed
     exactI := by
       have hxI : X.I.t.Exact X.W.core X.rd :=
         insts_closed (fs := X.W.fsB) (lp := X.W.core.loop) (H := X.W.hdrB)
