@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Ref.Link
+public import LeanVM.Guest.Ref.Lang
 public import LeanVM.Guest.B1.Sig.Names
 
 /-!

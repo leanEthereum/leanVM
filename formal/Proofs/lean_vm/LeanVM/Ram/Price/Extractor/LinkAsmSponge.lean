@@ -437,18 +437,16 @@ theorem busEntry_price_le (i : LeanIsaInstruction) :
     LeanVM.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price i ≤ 6200 := by
   rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price_eq]
   cases i with
-  | keccak om otail ob8 ocap oout ox flags =>
-    have h2 (a : ℕ) (ha : a < 2) : Fin.ofNat.c1.price a ≤ 47 := by
-      have := op_le_word (o := .modulo) (a := a) (b := 2) (by omega) (by decide)
+  | keccak om ocap oout flags =>
+    have h9 (a : ℕ) (ha : a < 9) : Fin.ofNat.c1.price a ≤ 47 := by
+      have := op_le_word (o := .modulo) (a := a) (b := 9) (by omega) (by decide)
       rw [Fin.ofNat.c1.price_eq]; price_omega
-    have := h2 0 (by decide); have := h2 1 (by decide)
-    have := finOfNat4_price_le (a := 0) (by decide)
-    have := finOfNat4_price_le (a := 1) (by decide)
-    have := finOfNat4_price_le (a := 2) (by decide)
-    have := finOfNat4_price_le (a := 3) (by decide)
-    have := flagBitsNat_price_le flags.toKeccakFlagBits
+    have := h9 0 (by decide); have := h9 1 (by decide); have := h9 2 (by decide)
+    have := h9 3 (by decide); have := h9 4 (by decide); have := h9 5 (by decide)
+    have := h9 6 (by decide); have := h9 7 (by decide); have := h9 8 (by decide)
+    have := flagsNat_price_le flags
     have := op_le_word (o := .bitwiseAnd)
-      ((LeanVM.Ram.Extractor.flagBitsNat_lt flags.toKeccakFlagBits).trans (by norm_num))
+      ((LeanVM.Ram.Extractor.flagsNat_lt flags).trans (by norm_num))
       (b := 18446744073709551615) (by norm_num)
     dsimp only; price_omega
   | _ => dsimp only; price_omega

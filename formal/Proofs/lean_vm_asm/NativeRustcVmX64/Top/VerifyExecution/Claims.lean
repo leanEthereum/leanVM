@@ -70,7 +70,7 @@ theorem callClaims (hp : Placed code k)
     fun r hr ↦ hm1.regs r (.reg r) (by simpa using List.all_eq_true.mp hkr r hr)
   have eRdi : reg st1.data .rdi = off (reg m0 .r8) workEvalsOff := (hm1.regs .rdi _ hrdi).trans hrbp
   have eRsi : reg st1.data .rsi = off (reg m0 .r8) workClaimsOff := (hm1.regs .rsi _ hrsi).trans (wptr workClaimsOff)
-  have hsW : ∀ {o n : Nat}, o + n ≤ 801568 →
+  have hsW : ∀ {o n : Nat}, o + n ≤ 1040000 →
       NativeRustcVm.Layout.Same st.data.dmem st1.data.dmem (off (reg m0 .r8) o) n :=
     fun hle ↦ g.keep (hs1.mono fun _ hq ↦ hq.chg) (by decide) hle (Or.inr (Nat.zero_le _))
   have hev1 := NativeRustcVm.Top.TableEvalsAt.of_same hev (hsW (by decide +kernel))

@@ -302,6 +302,18 @@ theorem stateOfWords_cells (odd : Bool) (cells : Fin 13 → E) :
       · show 1 = _; omega
     rw [hc, hl]
 
+/-- The bytes that limb `i < 2` of a cell holds are its lane's (`cellLanes`). -/
+private theorem limb_cells : ∀ odd : Bool, ∀ c < 9, ∀ i < 2,
+    (cellLayout odd).limb c i = (if i = 0 then (cellLanes odd c).1 else (cellLanes odd c).2).map
+      (fun l ↦ (8 * l, 8 * l + 8)) ∧
+    ∀ l ∈ (if i = 0 then (cellLanes odd c).1 else (cellLanes odd c).2), l < 25 := by decide
+
+/-- Limb `2` of a cell holds no byte. -/
+private theorem limb_cells_two (odd : Bool) (c : ℕ) (hc : c < 9) : ∃ a, (cellLayout odd).limb c 2 = some (a, a) := by
+  refine ⟨(((cellLayout odd).limb c 2).getD (0, 0)).1, ?_⟩
+  revert odd c
+  decide
+
 /-- **A state's words in either layout of cells are its cells.** -/
 theorem stateWord_cells (odd : Bool) (S : KeccakState) (c : Fin 13) :
     stateWord (cellLayout odd) S c = cellsOfState S odd c := by
@@ -314,31 +326,27 @@ theorem stateWord_cells (odd : Bool) (S : KeccakState) (c : Fin 13) :
   have z : ∀ a, limbOfBytes (stateBytes S) a a = 0 := fun a ↦ by
     rw [limbOfBytes, List.drop_eq_nil_of_le (by simp)]
     exact congrArg K.ofLane (leLane_nil 0)
-  have h := fun i (hi : i < 25) ↦ (e i hi).symm
-  apply E.ext
-  intro i
   by_cases h9 : c.val < 9
-  · rw [stateWord, ite_eq_left h9, limb_word]
-    obtain ⟨c, hc⟩ := c
-    simp only at h9
-    interval_cases c <;> cases odd <;> fin_cases i <;> first | exact e _ (by decide) | exact z _ | rfl
-  · rw [stateWord, ite_eq_right h9]
-    obtain ⟨c, hc⟩ := c
-    simp only at h9
-    interval_cases c <;> first | omega | (cases odd <;> rfl)
+  · obtain ⟨h0, l0⟩ := limb_cells odd c.val h9 0 (by omega)
+    obtain ⟨h1, l1⟩ := limb_cells odd c.val h9 1 (by omega)
+    obtain ⟨a, h2⟩ := limb_cells_two odd c.val h9
+    simp only [one_ne_zero, ↓reduceIte] at h0 l0 h1 l1
+    simp only [stateWord, h9, ↓reduceIte, KeccakLayout.word, h0, h1, h2, z, cellsOfState]
+    rcases (cellLanes odd c.val).1 with _ | l <;> rcases (cellLanes odd c.val).2 with _ | l' <;>
+      simp only [Option.map_none, Option.map_some]
+    · rw [e l' (l1 l' rfl)]
+    · rw [e l (l0 l rfl)]
+    · rw [e l (l0 l rfl), e l' (l1 l' rfl)]
+  · simp only [stateWord, h9, ↓reduceIte, capacityWord, cellsOfState, cellLanes, show 9 ≤ c.val by omega, true_or,
+      show 17 + 2 * (c.val - 9) = 2 * c.val - 1 by omega, show 18 + 2 * (c.val - 9) = 2 * c.val by omega]
 
 /-- The words are as a layout of cells says when their limbs `2` are zero. -/
 theorem readsHold_cells {odd : Bool} {cells : Fin 13 → E} : ReadsHold (cellLayout odd) cells ↔ TopsZero cells := by
-  have h2 : ∀ odd : Bool, ∀ c < 9, ∃ a, (cellLayout odd).limb c 2 = some (a, a) := by
-    intro odd c hc
-    refine ⟨(((cellLayout odd).limb c 2).getD (0, 0)).1, ?_⟩
-    revert odd c
-    decide
   have h01 : ∀ odd : Bool, ∀ c < 9, ∀ i < 2, ∀ r ∈ (cellLayout odd).limb c i, r.2 - r.1 = 8 := by decide
   constructor
   · rintro ⟨hm, hc⟩ c
     by_cases h9 : c.val < 9
-    · obtain ⟨a, ha⟩ := h2 odd c.val h9
+    · obtain ⟨a, ha⟩ := limb_cells_two odd c.val h9
       have := holds_eq_true_iff.mp hm ⟨c.val, h9⟩ 2 a a ha
       rw [Nat.sub_self, List.drop_zero] at this
       exact kToBytes_inj (List.eq_replicate_iff.mpr ⟨length_kToBytes _, this⟩)

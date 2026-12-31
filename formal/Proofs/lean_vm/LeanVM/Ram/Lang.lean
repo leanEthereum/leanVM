@@ -229,12 +229,28 @@ instance {α : Type} [MachineEncoding α] {n : ℕ} : MachineEncoding (Fin n →
 
 instance : MachineEncoding PublicInput := ⟨fun p ↦ .constructor 0 [encodeFiniteFunction p.lanes]⟩
 
-instance : MachineEncoding KeccakFlagBits := ⟨fun f ↦ .constructor 0 [encodeValue f.odd,
-  encodeValue f.outOdd, encodeValue f.val, encodeValue f.state, encodeValue f.two,
-  encodeValue f.place]⟩
+instance : MachineEncoding KeccakLayout where
+  encodeValue
+    | .even => .constructor 0 []
+    | .odd => .constructor 1 []
+    | .head => .constructor 2 []
+    | .packed p => .constructor 3 [encodeValue p]
 
-/-- A `KECCAK`'s flags: their bits (the proof of validity dropped). -/
-instance : MachineEncoding KeccakFlags := ⟨fun f ↦ .constructor 0 [encodeValue f.toKeccakFlagBits]⟩
+instance : MachineEncoding KeccakOutLayout where
+  encodeValue
+    | .even => .constructor 0 []
+    | .odd => .constructor 1 []
+    | .packed p => .constructor 2 [encodeValue p]
+
+instance : MachineEncoding KeccakWrite where
+  encodeValue
+    | .state out => .constructor 0 [encodeValue out]
+    | .two => .constructor 1 []
+    | .value => .constructor 2 []
+    | .cut p => .constructor 3 [encodeValue p]
+
+instance : MachineEncoding KeccakFlags :=
+  ⟨fun f ↦ .constructor 0 [encodeValue f.read, encodeValue f.write]⟩
 
 instance : MachineEncoding LeanIsaInstruction where
   encodeValue
@@ -243,9 +259,8 @@ instance : MachineEncoding LeanIsaInstruction where
     | .setConstant o k => .constructor 2 [encodeValue o, encodeValue k]
     | .deref a b c => .constructor 3 [encodeValue a, encodeValue b, encodeValue c]
     | .jump c d f => .constructor 4 [encodeValue c, encodeValue d, encodeValue f]
-    | .keccak om t b c o x f =>
-      .constructor 5 [encodeValue om, encodeValue t, encodeValue b, encodeValue c, encodeValue o,
-        encodeValue x, encodeValue f]
+    | .keccak om c o f =>
+      .constructor 5 [encodeValue om, encodeValue c, encodeValue o, encodeValue f]
 
 instance : MachineEncoding Semantics.LeanIsaProgram :=
   ⟨fun p ↦ .constructor 0 [encodeValue p.logSize, encodeFiniteFunction p.instructions]⟩

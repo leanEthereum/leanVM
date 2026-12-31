@@ -88,7 +88,7 @@ theorem call4 (hp : Placed code k)
   have k28 : st1.data.regs.X28 = 5920 := UInt64.toBitVec_inj.mp (hm1.regs .X28 _ rfl)
   rw [← hd1] at hts hL hood
   have hR := h1.rodataAt g hN
-  have hpub : ∀ {o n : Nat}, o < 801568 → o + n ≤ 801568 → _ := fun ho hn ↦
+  have hpub : ∀ {o n : Nat}, o < 1040000 → o + n ≤ 1040000 → _ := fun ho hn ↦
     h1.pubIn g (N := verifyBusBalanceStack) ho hn hN
   have hpre : VerifyBusBalancePre a s L P st1.data := by
     unfold VerifyBusBalancePre InOk
