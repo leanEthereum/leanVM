@@ -1437,18 +1437,18 @@ theorem keccakSlot_price_le {c : ℕ} (hc : c < 2 ^ 64) : keccakSlot.c0.price c 
   · kit_omega [dec_atoms]
 
 theorem virtCols_facts :
-    keccakVirtualColumns.length = 63 ∧ ∀ c ∈ keccakVirtualColumns, c < 2 ^ 64 := by
+    keccakVirtualColumns.length = lit% nVirtualCols ∧ ∀ c ∈ keccakVirtualColumns, c < 2 ^ 64 := by
   rw [LeanVM.Protocol.Verifier.keccakVirtualColumns_eq]
   decide
 
-/-- The `KECCAK` table's `63` virtual columns, built, and a column looked up among them. -/
+/-- The `KECCAK` table's virtual columns, built, and a column looked up among them. -/
 theorem virtCols_le {c : ℕ} (hc : c < 2 ^ 64) :
-    List.range.loop.c0.price 63 [] + List.map.c0.price (fun x ↦ lit% keccakOutAt + x)
-      (fun x ↦ placementsOf.c0.lam0.lam0.price x + capture 0) (List.range 63) +
-      List.elem.c0.price c keccakVirtualColumns ≤ 3 * loop 63 0 := by
-  have := rangeLoop_le 63 [] (by decide)
+    List.range.loop.c0.price lit% nVirtualCols [] + List.map.c0.price (fun x ↦ lit% keccakOutAt + x)
+      (fun x ↦ placementsOf.c0.lam0.lam0.price x + capture 0) (List.range lit% nVirtualCols) +
+      List.elem.c0.price c keccakVirtualColumns ≤ 3 * loop lit% nVirtualCols 0 := by
+  have := rangeLoop_le lit% nVirtualCols [] (by decide)
   have := map_le (fun x ↦ lit% keccakOutAt + x) (fun x ↦ placementsOf.c0.lam0.lam0.price x + capture 0)
-    (c := 0) (List.range 63) fun x hx ↦ by
+    (c := 0) (List.range lit% nVirtualCols) fun x hx ↦ by
       have := op_le_word (o := .add) (a := lit% keccakOutAt) (b := x) (by decide)
         (by simp at hx; omega)
       rw [placementsOf.c0.lam0.lam0.price_eq]; kit_omega [dec_atoms]

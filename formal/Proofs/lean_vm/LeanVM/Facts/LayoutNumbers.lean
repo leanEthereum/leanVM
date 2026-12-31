@@ -45,6 +45,9 @@ kernel_lit keccakOutAt : Nat := globalColumnBases.getD opKeccak 0 + keccakOut
 past its virtual columns. -/
 kernel_lit keccakCntAt : Nat := globalColumnBases.getD opKeccak 0 + keccakCnt
 
+/-- The `KECCAK` table's virtual columns: its output words, then its input words. -/
+kernel_lit nVirtualCols : Nat := keccakVirtualColumns.length
+
 /-- The stacked columns: every global column but those with a `q_keccak` slot and the `KECCAK`
 virtual columns (`placementsOf`'s blocks). -/
 kernel_lit nStackedCols : Nat :=

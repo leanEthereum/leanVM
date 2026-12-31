@@ -24,6 +24,7 @@ import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 import LeanVM.Guest.Data.ValNames.«verify_sub»
 import LeanVM.Guest.LitRef
+import LeanVM.Facts.LayoutNumbers
 
 /-!
 # `verify_sub` as a template
@@ -285,9 +286,9 @@ def vsCtabT : List Stmt :=
   vsAlloc 849 64 :: (List.range 8).flatMap vsCtabBlock ⧺
     [vsCall fn_idx% «ring_switch_target» [573, 848] [1362]]
 
-/-- The claim of the `i`-th batched one: the `KECCAK` virtual columns' (`Tables.virtN` from
+/-- The claim of the `i`-th batched one: the `KECCAK` virtual columns' (`nVirtualCols` from
 `Tables.virtAt`) are left out. -/
-def vsKept (i : ℕ) : ℕ := if i < Tables.virtAt then i else i + Tables.virtN
+def vsKept (i : ℕ) : ℕ := if i < Tables.virtAt then i else i + lit% nVirtualCols
 
 /-- Where claim `j`'s value is: the bus's and the public input's in `claim_pool` (`6`), the
 tables' column evaluations at `col_eval_words` (`570`), from `j - N_BUS_CLAIMS`. -/
@@ -307,7 +308,7 @@ def vsLamStep (i : ℕ) : List Stmt :=
     vsMul (1382 + 4 * i) (vsPw i) 1378]
 
 /-- The batched claims: all but the virtual columns'. -/
-abbrev vsBatched : ℕ := Tables.nClaims - Tables.virtN
+abbrev vsBatched : ℕ := Tables.nClaims - lit% nVirtualCols
 
 /-- The batching challenge, squeezed from the state the ring map's last permutation wrote, and the
 target: the ring switch's, the `vsBatched` batched claims, the out-of-domain value. -/

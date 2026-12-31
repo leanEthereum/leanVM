@@ -40,7 +40,7 @@ vector:
 * `stackLog_verifierLayout`: its stacked size is the instance's `μ`.
 * `placement_committed`, `placement_slot`: every committed column at its block's offset, every
   `KECCAK` input lane and column riding a spare slot at its slot of `QKECCAK` (`qSlot`, the
-  verifier's `keccakSlot`); a derived column (an output, previous-row or input word, the index) has no
+  verifier's `keccakSlot`); a derived column (an output or input word) has no
   placement (`placements_derived`), as the instance commits none.
 * `stackPoint_eq_extend`: a point placed by the verifier's layout is the instance layout's lift
   of that point; hence `onStack_holds_iff`: a verifier column claim on a column that is not

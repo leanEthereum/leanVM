@@ -550,21 +550,24 @@ theorem claimOf_split (fp : List E) (bus : BusResult) (ext : List E)
 
 /-! ## The virtual columns' claims -/
 
-/-- `KECCAK`'s virtual column `j` (`j < 63`: the output words, then the input words): its column
-`43 + j`. -/
-def virtIdx (j : Fin 63) : Fin (width (opIdx 5)) := ⟨43 + j, by rw [width_keccak]; omega⟩
+/-- `KECCAK`'s virtual column `j` (the output words, then the input words): its column
+`keccakOut + j`. -/
+def virtIdx (j : Fin lit% nVirtualCols) : Fin (width (opIdx 5)) :=
+  ⟨lit% keccakOut + j, by rw [width_keccak]; omega⟩
 
-/-- **The honest claims on the virtual columns**: column `43 + j` of `KECCAK` on its global
+/-- **The honest claims on the virtual columns**: column `keccakOut + j` of `KECCAK` on its global
 column, at the point `z` of the table's coordinates, with its true value. -/
 def honestVirt (z : Vector E (s.τ 5)) : List Verifier.ColumnClaim :=
-  (List.finRange 63).map fun j ↦
-    ⟨globalColumnBases.getD 5 0 + 43 + j.val, z.toList, colEval prog s q ⟨opIdx 5, virtIdx j⟩ z⟩
+  (List.finRange lit% nVirtualCols).map fun j ↦
+    ⟨globalColumnBases.getD 5 0 + lit% keccakOut + j.val, z.toList,
+      colEval prog s q ⟨opIdx 5, virtIdx j⟩ z⟩
 
-/-- The virtual columns are, among the `KECCAK` table's columns, its `43`rd to `105`th. -/
+/-- The virtual columns are, among the `KECCAK` table's columns, those from `keccakOut` up to
+`keccakCnt`. -/
 theorem finRange_filter_virt :
     (List.finRange (width (opIdx 5))).filter
         (fun i ↦ globalColumnBases.getD 5 0 + i.val ∈ keccakVirtualColumns) =
-      (List.finRange 63).map virtIdx := by
+      (List.finRange lit% nVirtualCols).map virtIdx := by
   decide +kernel
 
 /-- The indexed entries of a list over `Fin n`. -/
