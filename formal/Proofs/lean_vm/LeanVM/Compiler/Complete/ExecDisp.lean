@@ -56,8 +56,8 @@ theorem ts_chain_env (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) {kret kh
 
 end IW
 
-/-- The state after a fused dispatch's stores and its return address's `SET`, from the state at its frame's
-reservation. -/
+/-- The state after a fused dispatch's stores and its return address's `SET`, from the state at its
+frame's reservation. -/
 def dispSt (nfp back : Cell) (st3 : MSt) : MSt :=
   (((st3.addH nfp 2).addH nfp 1).add back).addH nfp 0
 

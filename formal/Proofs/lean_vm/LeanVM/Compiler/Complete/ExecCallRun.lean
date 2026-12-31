@@ -14,9 +14,10 @@ public import LeanVM.Compiler.Complete.ExecEnv
 # Straight-line runs
 
 A call's instructions before its jump store the arguments, the callee's own pointer and the return
-target through the callee's frame pointer, and after the callee its returned words are read back. Each is a `DEREF`
-(or a `SET`) the check runs plainly (`opIn` of no atom). `op_run_m` runs one on the check's state
-alone (`MInv`): after the callee the walk's invariant holds only once the returned words are read.
+target through the callee's frame pointer, and after the callee its returned words are read back.
+Each is a `DEREF` (or a `SET`) the check runs plainly (`opIn` of no atom). `op_run_m` runs one on the
+check's state alone (`MInv`): after the callee the walk's invariant holds only once the returned
+words are read.
 `seg_run` runs a list of them under the walk's invariant, the first instruction's hints given.
 -/
 
@@ -135,8 +136,8 @@ theorem stores_fold (cx : MCx) (nfp : Cell) : ∀ (as : List Cell) (k0 : ℕ) (s
       exact stores_fold cx nfp as (k0 + 1) _ (by rw [has_addH]; exact hn)
         (fun a' h' => by rw [has_addH]; exact ha a' (List.mem_cons_of_mem _ h'))
 
-/-- A call's stores through its callee frame's pointer: the arguments, the callee's own pointer and the
-return target. -/
+/-- A call's stores through its callee frame's pointer: the arguments, the callee's own pointer and
+the return target. -/
 def callStores (c : CallSite) : List LOp :=
   (c.args.zipIdx.map fun (a, k) => LOp.deref c.nfp (argBase + k) a) ++
     [LOp.deref c.nfp selfFp c.nfp, LOp.deref c.nfp 1 c.sfp, LOp.deref c.nfp 0 c.back]

@@ -47,16 +47,17 @@ open LeanVM.Guest.Memory (Covers)
 
 @[expose] public section
 
-/-- **A function's entry cells** are a run from cell `0`: `main`'s return target; any other function's return target,
-own pointer and arguments. -/
+/-- **A function's entry cells** are a run from cell `0`: `main`'s return target; any other
+function's return target, own pointer and arguments. -/
 theorem entryS_has {tf : TracedFn} {c : ℕ} :
     (entryS tf).has c = true ↔ c < if tf.core.id == 1 then 2 else 3 + tf.core.params.length := by
   unfold entryS
   rw [MSt.has_addRun, show ({} : MSt).has c = false from rfl]
   simp
 
-/-- **A function's entry cells are those its caller writes**: what holds of the return target's cells `0` and `1`, of
-the own pointer's cell `2` and of the argument cells holds of every entry cell. -/
+/-- **A function's entry cells are those its caller writes**: what holds of the return target's
+cells `0` and `1`, of the own pointer's cell `2` and of the argument cells holds of every entry
+cell. -/
 theorem entryS_of {tf : TracedFn} {P : ℕ → Prop} (h0 : P 0) (h1 : P 1) (h2 : P 2)
     (ha : ∀ i < tf.core.params.length, P (3 + i)) {c : ℕ} (h : (entryS tf).has c = true) : P c := by
   have hc : c < 3 + tf.core.params.length := by
