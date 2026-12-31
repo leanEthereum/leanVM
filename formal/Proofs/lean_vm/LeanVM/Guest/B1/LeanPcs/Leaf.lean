@@ -12,12 +12,12 @@ public import LeanVM.Guest.B1.LeanPcs.Witness
 public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.B1.Common.Atoms
 public import LeanVM.Guest.B1.Opening.QueriesRow
+public import LeanVM.Guest.B1.Digest.Chain
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«lean_pcs_leaf0»
 import LeanVM.Guest.Data.ValNames.«lean_pcs_leaf1»
 import LeanVM.Guest.B1.Opening.Level0
 import LeanVM.Guest.B1.Opening.QueriesLeaf
-import LeanVM.Guest.B1.Digest.Chain
 import LeanVM.Core.Value.Tower
 import LeanVM.ToMathlib.List
 import LeanVM.Core.Lemmas
@@ -165,7 +165,8 @@ theorem leafHash_chainR (hB : 2 ≤ B) (hB2 : B % 2 = 0) (hm : 17 * (B - 1) / 2 
       rw [← hword k c h1, lfIn, ite_eq_left h1]
       exact hs (a := .add _ _ _) (by simp [lfSumT, h1, hoff])
     -- past the row: the last block
-    have hcw : chainWord P lo hi B k c = P.getD (17 * k / 2 + c) 0 := by
+    obtain rfl : k = B - 1 := by omega
+    have hcw : chainWord P lo hi B (B - 1) c = P.getD (17 * (B - 1) / 2 + c) 0 := by
       rw [chainWord, ite_eq_right (by omega), ite_eq_right (by omega)]
     by_cases h2 : 17 * k / 2 + c = m ∨ c = 8
     · have hc : σ (.n (oqBs kL k + lfOff m k c)) = if 17 * k / 2 + c = m then word 31 0 else word 0 (2 ^ 63) :=
