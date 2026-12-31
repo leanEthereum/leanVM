@@ -708,7 +708,7 @@ theorem constPow_holds {rd : Reader} {σ : Val} {v : V} {k : ℕ} :
             exact (hnot e es1 hwi.1 he hv).elim
         | stuck => simp [hw1, Out.seq] at hw
 
-/-- info: 'LeanVM.Compiler.constPow_holds' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'LeanVM.Compiler.constPow_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms constPow_holds
 
