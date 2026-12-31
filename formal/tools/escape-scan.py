@@ -132,8 +132,6 @@ ALLOWED = {
     ("formal/Proofs/lean_vm/LeanVM/Guest/PerIndex.lean", "elabCommand"):
         "`per_index` and `per_index_all` elaborate `theorem` commands built from their own quotations, the "
         "command's own terms and numerals: no option, each theorem checked by the kernel",
-    ("formal/Proofs/lean_vm/LeanVM/Guest/KernelVal.lean", "addDecl"):
-        "`kernel_val` adds a safe definition of a computed literal, checked by the kernel",
     ("formal/Proofs/lean_vm/LeanVM/Guest/KernelCopy.lean", "addDecl"):
         "`kernel_copy` adds safe copies of definitions and their equations, checked by the kernel",
     ("formal/Proofs/fast/Fast/Copy.lean", "addDecl"):
