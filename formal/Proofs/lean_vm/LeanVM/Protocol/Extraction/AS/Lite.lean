@@ -36,10 +36,10 @@ open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 attribute [local instance] lexOrd
 
 /-- The tables' widths. -/
-def tableWidthsL : List ℕ := [15, 15, 8, 13, 14, 137]
+def tableWidthsL : List ℕ := [15, 15, 8, 13, 14, 189]
 
 /-- The tables' push counts. -/
-def pushCountsL : List ℕ := [5, 5, 3, 5, 6, 32]
+def pushCountsL : List ℕ := [5, 5, 3, 5, 6, 28]
 
 theorem tableWidthsL_eq : tables.map Table.width = tableWidthsL := by decide +kernel
 
