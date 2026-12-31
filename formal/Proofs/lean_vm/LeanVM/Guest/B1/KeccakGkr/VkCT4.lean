@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.KeccakGkr.VkCT2
 public import LeanVM.Guest.B1.KeccakGkr.VkCO
 public import LeanVM.Guest.B1.KeccakGkr.VkCX
+import LeanVM.KernelRfl
 import LeanVM.Guest.B1.KeccakGkr.VkCRV
 import LeanVM.Guest.B1.KeccakGkr.VkChecks
 import LeanVM.Guest.B1.KeccakGkr.LayerCG
@@ -101,7 +102,6 @@ theorem ct_claim12 (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
   rw [ct_σ92, ptr_mul_gen_pow, ← D.layer_y h (k := 12) le_rfl]
   exact hr
 
-set_option maxRecDepth 4000 in
 /-- **The opening, the slices, their last challenge, the final check and the return, on the
 layout.** -/
 theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
@@ -135,13 +135,13 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     (k := 14) (j := 1) (by norm_num) (by decide)
   have r725 := σA_ret (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
     (k := 14) (j := 2) (by norm_num) (by decide)
-  rw [show (vkCalls.getD 11 default).2.2.2.getD 0 (.n 0) = .n 605 by decide] at r651
-  rw [show (vkCalls.getD 12 default).2.2.2.getD 0 (.n 0) = .n 634 by decide] at r680
-  rw [show (vkCalls.getD 12 default).2.2.2.getD 1 (.n 0) = .n 635 by decide] at r681
-  rw [show (vkCalls.getD 12 default).2.2.2.getD 2 (.n 0) = .n 636 by decide] at r682
-  rw [show (vkCalls.getD 14 default).2.2.2.getD 0 (.n 0) = .n 677 by decide] at r723
-  rw [show (vkCalls.getD 14 default).2.2.2.getD 1 (.n 0) = .n 678 by decide] at r724
-  rw [show (vkCalls.getD 14 default).2.2.2.getD 2 (.n 0) = .n 679 by decide] at r725
+  rw [show (vkCalls.getD 11 default).2.2.2.getD 0 (.n 0) = .n 605 by kernel_rfl] at r651
+  rw [show (vkCalls.getD 12 default).2.2.2.getD 0 (.n 0) = .n 634 by kernel_rfl] at r680
+  rw [show (vkCalls.getD 12 default).2.2.2.getD 1 (.n 0) = .n 635 by kernel_rfl] at r681
+  rw [show (vkCalls.getD 12 default).2.2.2.getD 2 (.n 0) = .n 636 by kernel_rfl] at r682
+  rw [show (vkCalls.getD 14 default).2.2.2.getD 0 (.n 0) = .n 677 by kernel_rfl] at r723
+  rw [show (vkCalls.getD 14 default).2.2.2.getD 1 (.n 0) = .n 678 by kernel_rfl] at r724
+  rw [show (vkCalls.getD 14 default).2.2.2.getD 2 (.n 0) = .n 679 by kernel_rfl] at r725
   have gO : ∀ s ∈ vkOpenT, pinB s = false →
       GoodS rd vkSt (D.w fs cert fp outs) (D.σA fs cert rd A fp outs) s := fun s hs hp ↦
     σA_good (mem_vkT_open hs) hp
@@ -163,7 +163,7 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     rfl
   have h679 : StateAt rd (D.σA fs cert rd A fp outs (.n 633)) (⟨S2, []⟩ : Fs).perm := by
     rw [g668, show D.w fs cert fp outs 633 = ptr (fp + cert fn_idx% «verify_keccak» (.n 612)) by
-      simp (config := { decide := true }) [w], ← hS4]
+      kernel_rfl, ← hS4]
     exact stateAt_of_readsAt (ct_r612 hc)
   -- the claims' buffer
   have hC := ct_b92 hc
@@ -288,7 +288,7 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     rw [h706, loadHolds_unique hpp hpp']
     exact hR
   have wE6 : D.w fs cert fp outs (vkE + 6) = ptr (fp + cert fn_idx% «verify_keccak» (.n (slP 680 15))) := by
-    simp (config := { decide := true }) [w]
+    kernel_rfl
   have hA : (Atom.frameAddr (.n (vkE + 6)) (vRun (slP 680 15) 13)).Holds rd (D.σA fs cert rd A fp outs) := by
     refine frameAddr_of_stateAt (by simp) ?_ (runOf_cells hrunS)
     rw [gE6, wE6]
