@@ -56,7 +56,7 @@ private structure Desc [Labels] (m0 : MachineData) (words : Array EW) (j : Nat) 
   len : reg d .rax = BitVec.ofNat 64 (win2 j).len
 
 private theorem second_desc (hp : Placed code k) (h : PreOk inst segment words m0)
-    {j : Nat} (hj : j < 36) {s : MachineState} (hc : s.pc = Host.addrOf (k + b13Offset))
+    {j : Nat} (hj : j < 63) {s : MachineState} (hc : s.pc = Host.addrOf (k + b13Offset))
     (hi : AfterFirst m0 words j s.data) :
     Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b15Offset) ∧ Desc m0 words j u.data) s := by
   let env := windowEnv m0 s.data [(tableA j, 64)]
@@ -123,7 +123,7 @@ private theorem second_desc (hp : Placed code k) (h : PreOk inst segment words m
     (a .rdx (by simp)).trans ((hu.regs _ _ hb).trans eb), (a .rax (by simp)).trans ((hu.regs _ _ hl).trans l.len2)⟩
 
 private theorem enter_second (hp : Placed code k) (h : PreOk inst segment words m0)
-    {j : Nat} (hj : j < 36) (hj' : twoWin j = true) {s : MachineState} (hc : s.pc = Host.addrOf (k + b13Offset))
+    {j : Nat} (hj : j < 63) (hj' : twoWin j = true) {s : MachineState} (hc : s.pc = Host.addrOf (k + b13Offset))
     (hi : AfterFirst m0 words j s.data) :
     Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b16Offset) ∧ SecondStart m0 words j u.data) s := by
   refine (second_desc hp h hj hc hi).bind fun u ⟨hpu, hi⟩ ↦ ?_
@@ -179,7 +179,7 @@ private theorem enter_second (hp : Placed code k) (h : PreOk inst segment words 
 
 /-- The window table has a second window exactly for the two-window output words (`twoWin`). -/
 theorem setup_second (hp : Placed code k) (h : PreOk inst segment words m0)
-    {j : Nat} (hj : j < 36) {s : MachineState} (hc : s.pc = Host.addrOf (k + b12Offset))
+    {j : Nat} (hj : j < 63) {s : MachineState} (hc : s.pc = Host.addrOf (k + b12Offset))
     (hi : AfterFirst m0 words j s.data) :
     Eventually (step1 Host.exe) (fun u ↦
       (u.pc = Host.addrOf (k + b4Offset) ∧ Restart m0 words j u.data) ∨

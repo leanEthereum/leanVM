@@ -99,18 +99,18 @@ theorem part_keep16 {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : Mac
     (hbl : bl.length ≤ 52) (hi : i ≤ nf m0 + bl.length) (h : Part d L bl m0 i)
     (hs : NativeRustcVm.SameOutside d d' (fun q ↦ NativeRustcVm.InRange (off (fb m0) 0) 8 q ∨
       NativeRustcVm.InRange (off (fb m0) 16) 8 q)) : Part d' L bl m0 i := by
-  have hN : 2000 ≤ busLayoutStack := by decide
+  have hN : 1872 ≤ busLayoutStack := by decide
   have hrsp := hst.1
   have htop := hst.2.1
-  have hb : (fb m0).toNat = (rspOf m0).toNat - 2000 := stackBelow_toNat (by omega)
-  have kw : ∀ {o : Nat} {w : UInt64}, 8 ≤ o ∧ o + 8 ≤ 16 ∨ 24 ≤ o ∧ o + 8 ≤ 2000 →
+  have hb : (fb m0).toNat = (rspOf m0).toNat - 1872 := stackBelow_toNat (by omega)
+  have kw : ∀ {o : Nat} {w : UInt64}, 8 ≤ o ∧ o + 8 ≤ 16 ∨ 24 ≤ o ∧ o + 8 ≤ 1872 →
       NativeRustcVm.WordAt d (off (fb m0) o) w → NativeRustcVm.WordAt d' (off (fb m0) o) w :=
     fun {o} {w} ho h ↦ bytesAt_congr h fun t ht ↦ by
       have ht' : t < 8 := by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using ht
       rw [off_add]
       refine hs _ fun hq ↦ ?_
       rcases hq with hq | hq <;> rw [inRange_off_iff (by omega) (by omega)] at hq <;> omega
-  have kp : ∀ {o : Nat} {p : Placement}, 24 ≤ o → o + 16 ≤ 2000 →
+  have kp : ∀ {o : Nat} {p : Placement}, 24 ≤ o → o + 16 ≤ 1872 →
       PlacementAt d (off (fb m0) o) p → PlacementAt d' (off (fb m0) o) p :=
     fun {o} {p} h1 h2 h ↦ ⟨h.1, h.2.1, kw (.inr ⟨h1, by omega⟩) h.2.2.1, by
       rw [off_off]
@@ -130,18 +130,18 @@ theorem finish (hp : Placed code k)
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ BusLayoutPost L bl m0 st'.data) st := by
   have hst := hpre.1
-  have hN : 2000 ≤ busLayoutStack := by decide
+  have hN : 1872 ≤ busLayoutStack := by decide
   have hnf3 : nf m0 ≤ 4 := hpre.2.1
   have hmb : bl.length ≤ 52 := hpre.2.2.2.2.2.1
   have hrsp := hst.1
   have htop := hst.2.1
-  have hbase : (fb m0).toNat = (rspOf m0).toNat - 2000 := stackBelow_toNat (by omega)
+  have hbase : (fb m0).toNat = (rspOf m0).toNat - 1872 := stackBelow_toNat (by omega)
   have hO : InOk m0 (reg m0 .rdi) optBusLayoutBytes busLayoutStack :=
     hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hOB : optBusLayoutBytes = 992 := by decide
+  have hOB : optBusLayoutBytes = 928 := by decide
   rw [hOB] at hO
-  have hOn : (reg m0 .rdi).toNat + 992 ≤ 2 ^ 64 := hO.1.2
-  have hA : NativeRustcVm.Apart (reg m0 .rdi) 992 (fb m0) (2000 + 8) :=
+  have hOn : (reg m0 .rdi).toNat + 928 ≤ 2 ^ 64 := hO.1.2
+  have hA : NativeRustcVm.Apart (reg m0 .rdi) 928 (fb m0) (1872 + 8) :=
     apart_frame hO.2 (by omega) hN
   unfold NativeRustcVm.Apart at hA
   have ho8 : (off (reg m0 .rdi) 8).toNat = (reg m0 .rdi).toNat + 8 := toNat_off (by omega)
@@ -199,7 +199,7 @@ theorem finish (hp : Placed code k)
     · show NativeRustcVm.Apart _ _ _ _
       unfold NativeRustcVm.Apart; rw [edi1, esi1, edx1, ho8, hf8]; omega
     · show NativeRustcVm.Apart _ _ _ _
-      have hfb : (stackBelow m0 2000).toNat = (fb m0).toNat := rfl
+      have hfb : (stackBelow m0 1872).toNat = (fb m0).toNat := rfl
       unfold NativeRustcVm.Apart
       rw [edi1, edx1, ho8, bd1.sp0, hfb]
       omega
@@ -207,14 +207,14 @@ theorem finish (hp : Placed code k)
   rw [edi1, esi1, edx1] at hcp2
   rw [edi1, edx1] at hso2
   have hout : ∀ q, NativeRustcVm.InRange (off (reg m0 .rdi) 8) 920 q →
-      NativeRustcVm.InRange (reg m0 .rdi) 992 q := fun q h ↦ inRange_of_off hOn (by omega) h
-  have hnwF : NativeRustcVm.NoWrap (fb m0) (2000 + 8) := frame_noWrap hst hN
-  have hOF : ∀ q, NativeRustcVm.InRange (reg m0 .rdi) 992 q →
-      ¬NativeRustcVm.InRange (fb m0) (2000 + 8) q := fun q h1 h2 ↦ by
+      NativeRustcVm.InRange (reg m0 .rdi) 928 q := fun q h ↦ inRange_of_off hOn (by omega) h
+  have hnwF : NativeRustcVm.NoWrap (fb m0) (1872 + 8) := frame_noWrap hst hN
+  have hOF : ∀ q, NativeRustcVm.InRange (reg m0 .rdi) 928 q →
+      ¬NativeRustcVm.InRange (fb m0) (1872 + 8) q := fun q h1 h2 ↦ by
     rw [inRange_iff' (show NativeRustcVm.NoWrap _ _ from hOn)] at h1
     rw [inRange_iff' hnwF] at h2
     omega
-  have hfr2 : Frame m0 2000 slots 8 st2.data :=
+  have hfr2 : Frame m0 1872 slots 8 st2.data :=
     Frame.call bd1.fr hsv2 hrsp2 hso2 (fun q hq ↦ hOF q (hout q hq)) hnwF slots_le
   have hBL2 : ∀ rows, BusLayoutWAt st2.data.dmem (off (reg m0 .rdi) 8)
       (busLayout (fws m0) (bl.map (blockW L.tableLogHeights rows)).toArray) := fun rows ↦

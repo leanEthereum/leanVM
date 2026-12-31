@@ -41,7 +41,7 @@ structure I1 (m0 : MachineData) (c p : Nat) (d : MachineData) : Prop where
   r12 : reg d .r12 = kk m0
   r15 : reg d .r15 = pp m0
   cols : ∀ q (h : q < (below c).length),
-    WordAt d.dmem (off (fb m0) (864 + 8 * q)) ((below c)[q]).toUInt64
+    WordAt d.dmem (off (fb m0) (800 + 8 * q)) ((below c)[q]).toUInt64
   sizes : ∀ q (h : q < (below c).length),
     WordAt d.dmem (off (fb m0) (16 + 8 * q)) (κ m0 (below c)[q]).toUInt64
 
@@ -84,7 +84,7 @@ theorem I1.skip {c p : Nat} {d : MachineData} (h : I1 m0 c p d) (hc : c < 260) (
 /-- **`memset` on a part of the frame**: its precondition. -/
 theorem memset_pre (hF : Facts m0) {d : MachineData} (hb : B m0 0 d) {o n : Nat}
     (hrdi : reg d .rdi = off (fb m0) o) (hrdx : (reg d .rdx).toNat = n) (h8 : 8 ≤ o)
-    (hon : o + n ≤ 4224) : MemsetPre d := by
+    (hon : o + n ≤ 4448) : MemsetPre d := by
   have hsp := hb.rsp0
   have hp := hF.part (o := o) (l := n) hb (by omega)
   unfold MemsetPre
@@ -97,11 +97,11 @@ theorem memset_pre (hF : Facts m0) {d : MachineData} (hb : B m0 0 d) {o n : Nat}
 /-- **`memset` on a part of the frame**: the body after it. -/
 theorem memset_post (hF : Facts m0) {d d' : MachineData} (hb : B m0 0 d) {o n : Nat}
     (hrdi : reg d .rdi = off (fb m0) o) (hrdx : (reg d .rdx).toNat = n)
-    (hon : o + n ≤ 4224) (hpost : MemsetPost d d') (hrsp : rspOf d' = rspOf d + 8#64) :
+    (hon : o + n ≤ 4448) (hpost : MemsetPost d d') (hrsp : rspOf d' = rspOf d + 8#64) :
     B m0 8 d' := by
   obtain ⟨-, -, hso, hsv⟩ := hpost
   rw [show reg d .rdi = off (fb m0) o from hrdi, show (reg d .rdx).toNat = n from hrdx] at hso
-  have hnot : ∀ j, 4224 ≤ j → j < 4280 → ¬ NativeRustcVm.InRange (off (fb m0) o) n
+  have hnot : ∀ j, 4448 ≤ j → j < 4504 → ¬ NativeRustcVm.InRange (off (fb m0) o) n
       (off (fb m0) j) := fun j h1 h2 h ↦ by
     rw [inRange_off_iff (by omega) (by omega)] at h; omega
   exact hb.call hsv hrsp hso
@@ -121,13 +121,13 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
       ⟨m0, Labels.label NativeRustcVmX64.Vm.PlacementsOf.entryLabel⟩ := by
   rw [show Labels.label NativeRustcVmX64.Vm.PlacementsOf.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b0Offset) from hp.label NativeRustcVmX64.Vm.PlacementsOf.entry_at]
   have hslot := hF.got.1 "memset" (by simp)
-  have hwf0 : (frameEnv m0 m0 4272 [(gotAddr "memset", 8)] (fun _ ↦ 0)
+  have hwf0 : (frameEnv m0 m0 4496 [(gotAddr "memset", 8)] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b0Offset + b0.length)).toBitVec).WF :=
     frame_wf ⟨frame_mapped hF.stack (by decide), frame_noWrap hF.stack (by decide)⟩
       (by intro x hx; simp only [List.mem_singleton] at hx; subst x
           exact ⟨hF.got.mapped (by simp), hslot.2.1⟩)
       (List.pairwise_pair.mpr (apart_frame hslot.2.2.1 hF.stack.1 (by decide)).symm)
-  have hm0 : Match (frameEnv m0 m0 4272 [(gotAddr "memset", 8)] (fun _ ↦ 0)
+  have hm0 : Match (frameEnv m0 m0 4496 [(gotAddr "memset", 8)] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b0Offset + b0.length)).toBitVec)
       entryS m0 := by
     apply Match.withKnownBytes
@@ -140,8 +140,8 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
   obtain ⟨hpro, h7, h6, h2, h12, h15, h14, hbx, h13⟩ := ok_b0
   have hb1 : B m0 0 st1.data := Bd.entry_frame hF.stack (by decide) hwf0 hm1 hpro slots_le slots_cs
     b0_mem
-  have hrdi1 : reg st1.data .rdi = off (fb m0) 864 := (hm1.regs .rdi _ h7).trans (eval_ptr0 864)
-  have hrdx1 : (reg st1.data .rdx).toNat = 848 := by
+  have hrdi1 : reg st1.data .rdi = off (fb m0) 800 := (hm1.regs .rdi _ h7).trans (eval_ptr0 800)
+  have hrdx1 : (reg st1.data .rdx).toNat = 784 := by
     show (st1.data.regs.get64 .rdx).toNat = _; rw [hm1.regs .rdx _ h2]; rfl
   refine call_then hpc1 hms (memset_pre hF hb1 hrdi1 hrdx1 (by omega) (by omega))
     fun st2 hpc2 hrsp2 hpost2 ↦ ?_
@@ -152,7 +152,7 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
   have hwf1 := fr_wf0 (vars := fun _ ↦ 0)
     (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b1Offset + b1.length)).toBitVec)
     hb2 hF.stack (by decide)
-  have hmCached : Match (frameEnv m0 st2.data 4272 [] (fun _ ↦ 0)
+  have hmCached : Match (frameEnv m0 st2.data 4496 [] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b1Offset + b1.length)).toBitVec)
       cachedS st2.data :=
     match_ofMachine ⟨rfl, trivial⟩
@@ -162,7 +162,7 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
     (fun _ _ ↦ rfl) (hpc2.trans rfl) hmCached fun st3 hm3 hpc3 ↦ ?_
   have hb3 := hb2.of_block0 hF.stack (by decide) hm3 hok1 slots_le
   have hrdi3 : reg st3.data .rdi = off (fb m0) 16 := (hm3.regs .rdi _ h17).trans (eval_ptr0 16)
-  have hrdx3 : (reg st3.data .rdx).toNat = 848 := by
+  have hrdx3 : (reg st3.data .rdx).toNat = 784 := by
     show (st3.data.regs.get64 .rdx).toNat = _; rw [hm3.regs .rdx _ h12']; rfl
   refine call_then hpc3 hms (memset_pre hF hb3 hrdi3 hrdx3 (by omega) (by omega))
     fun st4 hpc4 hrsp4 hpost4 ↦ ?_

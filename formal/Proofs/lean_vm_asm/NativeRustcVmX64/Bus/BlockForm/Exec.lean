@@ -37,11 +37,11 @@ def midS : SState := init [120] [(.rsp, .ptr 0 8)]
 def wS : SState := init [120, 24] [(.rsp, .ptr 0 8), (.r15, .ptr 1 0)]
 
 /-- A span word of `TUPLES`, at the tuple RDI. -/
-def spanWord (o : Nat) : Sym := slotLoad [] 1 o 16 8 (.reg .rdi) 0 160
+def spanWord (o : Nat) : Sym := slotLoad [] 1 o 16 8 (.reg .rdi) 0 148
 
 /-- `b0`'s exit condition: past `TUPLES`. -/
 def c0 : SBool :=
-  (SBool.cmp .ult .W64 (.reg .rdi) (.lit 160)).not.and (SBool.cmp .eq .W64 (.reg .rdi) (.lit 160)).not
+  (SBool.cmp .ult .W64 (.reg .rdi) (.lit 148)).not.and (SBool.cmp .eq .W64 (.reg .rdi) (.lit 148)).not
 
 end
 

@@ -96,11 +96,11 @@ private theorem fr_ok (hb : BodyAt m0 o d) :
   ⟨Mapped.keeps (frame_mapped h.stack (by decide)) hb.fr.kept, frame_noWrap h.stack (by decide)⟩
 
 include h in
-theorem wf_table (hb : Body m0 d) {v : Nat} (hv : v < 66) {ret : BitVec 64} :
+theorem wf_table (hb : Body m0 d) {v : Nat} (hv : v < 99) {ret : BitVec 64} :
     (frameEnv m0 d F [(tableA v, 64)] (fun _ ↦ 0) ret).WF := by
   have hr := windows_ok h
-  have hn : inputWindowsRegion.addr.toNat + 4224 ≤ 2 ^ 64 := hr.2
-  have hl : 64 * v + 64 ≤ 4224 := by omega
+  have hn : inputWindowsRegion.addr.toNat + 6336 ≤ 2 ^ 64 := hr.2
+  have hl : 64 * v + 64 ≤ 6336 := by omega
   have e := toNat_off (b := inputWindowsRegion.addr) (j := 64 * v) (by omega)
   apply frame_wf (fr_ok h hb)
   · intro p hp
@@ -109,17 +109,17 @@ theorem wf_table (hb : Body m0 d) {v : Nat} (hv : v < 66) {ret : BitVec 64} :
     exact ⟨Mapped.keeps (mapped_off hr.1 hl) hb.fr.kept, hr.2.sub hl⟩
   · apply List.pairwise_pair.mpr
     have ha := apart_frame h (Areas.stack_read h.areas tab_mem)
-    change Apart (fbA m0) 456 inputWindowsRegion.addr 4224 at ha
+    change Apart (fbA m0) 456 inputWindowsRegion.addr 6336 at ha
     exact ha.mono_right (by rw [e]; omega) (by rw [e]; omega)
 
 include h in
 theorem windows_kept (hb : BodyAt m0 o d) : InputWindowsAt d := by
   apply bytesAt_congr h.windows
   intro i hi
-  have hlen : (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length = 4224 := by decide +kernel
+  have hlen : (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length = 6336 := by decide +kernel
   rw [hlen] at hi
-  have hn : inputWindowsRegion.addr.toNat + 4224 ≤ 2 ^ 64 := (windows_ok h).2
-  have hq : InRange inputWindowsRegion.addr 4224 (off inputWindowsRegion.addr i) :=
+  have hn : inputWindowsRegion.addr.toNat + 6336 ≤ 2 ^ 64 := (windows_ok h).2
+  have hq : InRange inputWindowsRegion.addr 6336 (off inputWindowsRegion.addr i) :=
     inRange_off_self hi (by omega)
   exact read_kept h hb.same tab_mem hq
 
