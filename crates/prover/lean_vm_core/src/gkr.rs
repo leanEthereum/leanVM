@@ -818,7 +818,108 @@ pub struct Products {
 /// Per layer: the combiner `λ`, the sumcheck rounds (each its coefficients `c1..c4`, then its challenge), the trees'
 /// children, then `y`.
 pub(crate) fn prove_products(leaves: [Leaves; N_BUS_TREES], ps: &mut ProverState) -> Products {
-    prove_products_with(leaves, ps, true)
+    prove_products_with(leaves, ps, true, None)
+}
+
+/// A leaf level that is not stored: each tree's leaf count, and the leaves of a range of leaf indices, every tree's
+/// cut at its count, built again on each call.
+pub(crate) struct Rebuilt<'a> {
+    pub lens: [usize; N_BUS_TREES],
+    /// The leaves the leaf layer builds at a time, a power of two.
+    pub window: usize,
+    pub leaves: &'a dyn Fn(Range<usize>) -> [Vec<F192>; N_BUS_TREES],
+}
+
+impl Rebuilt<'_> {
+    /// The least tree height [`prove_products_rebuilt`] takes: a leaf layer of three rounds or more.
+    pub(crate) const MIN_MU: usize = 5;
+
+    /// The leaf layer's first two rounds, on `width` rows weighted by `point`, and the layer folded by both
+    /// challenges, which it pushes onto `round_point`. Each round and the fold build the level again a window at a
+    /// time, each window folded by the challenges before them: a round's challenge follows the sum over all windows.
+    fn leaf_layer(
+        &self,
+        identities: &[Vec<Range<usize>>; N_BUS_TREES],
+        point: &[F192],
+        width: usize,
+        lambda: F192,
+        ps: &mut ProverState,
+        round_point: &mut Vec<F192>,
+    ) -> [QuaternaryLayerState; N_BUS_TREES] {
+        let rows = (self.window / 4).min(width);
+        assert!(rows >= 8, "a window holds two pairs of pairs");
+        // A window's pairs are weighted by the low variables of `point`, the window by the high ones.
+        let low = (rows / 2).ilog2() as usize;
+        let high = eq_table(&point[1 + low..]);
+        // Each tree's state of each window with leaves there, folded by `challenges`, and the window's weight. A
+        // tree's leaves are a prefix of the level: past them, its rows are the identity, which adds nothing.
+        let pass = |challenges: &[F192], f: &mut dyn FnMut(usize, F192, QuaternaryLayerState)| {
+            for (j, &weight) in high.iter().enumerate() {
+                let leaves = 4 * rows * j..4 * rows * (j + 1);
+                let built = tracing::info_span!("Rebuild").in_scope(|| (self.leaves)(leaves.clone()));
+                if built.iter().all(Vec::is_empty) {
+                    break;
+                }
+                for (tree, (values, ones)) in built.into_iter().zip(identities).enumerate() {
+                    if values.is_empty() {
+                        continue;
+                    }
+                    let mut state = QuaternaryLayerState::new(values, rows);
+                    let inside: Vec<Range<usize>> = (ones.iter())
+                        .map(|r| r.start.max(leaves.start)..r.end.min(leaves.end))
+                        .filter(|r| !r.is_empty())
+                        .map(|r| r.start - leaves.start..r.end - leaves.start)
+                        .collect();
+                    state.ones = coarsen(&inside, 2);
+                    for &challenge in challenges {
+                        state.fold(challenge);
+                    }
+                    f(tree, weight, state);
+                }
+            }
+        };
+        let mut challenges = Vec::with_capacity(2);
+        for round in 0..2 {
+            let eq = SplitEq::new(&point[1 + round..1 + low]);
+            let mut messages = [[F192::ZERO; 4]; N_BUS_TREES];
+            pass(&challenges, &mut |tree, weight, state| {
+                messages[tree] = add4(messages[tree], mul4([weight; 4], state.round_message(&eq)));
+            });
+            let mut coeffs = batch(messages, lambda);
+            // The wire carries `c1`, as in the rounds of `prove_products_with`.
+            coeffs[0] = coeffs[0] + coeffs[1] + coeffs[2] + coeffs[3];
+            ps.add_scalars(&coeffs);
+            challenges.push(ps.sample());
+        }
+        let mut folded = self.lens.map(|n| Vec::with_capacity(n.div_ceil(16) * 4 + 4));
+        tracing::info_span!("Fold").in_scope(|| {
+            pass(&challenges, &mut |tree, _, state| {
+                folded[tree].extend_from_slice(&state.values)
+            });
+        });
+        round_point.extend_from_slice(&challenges);
+        let mut trees = folded.into_iter().zip(identities);
+        std::array::from_fn(|_| {
+            let (values, ones) = trees.next().expect("one per tree");
+            let mut state = QuaternaryLayerState::new(values, width / 4);
+            state.ones = coarsen(ones, 4);
+            state
+        })
+    }
+}
+
+/// [`prove_products`] on `leaves` without their leaf level (`values` empty), which `rebuilt` builds where the leaf
+/// layer reads it: the same proof.
+pub(crate) fn prove_products_rebuilt(
+    leaves: [Leaves; N_BUS_TREES],
+    rebuilt: &Rebuilt<'_>,
+    ps: &mut ProverState,
+) -> Products {
+    assert!(
+        leaves.iter().all(|lane| lane.values.is_empty()) && crate::log2_ceil_usize(rebuilt.lens[0]) >= Rebuilt::MIN_MU,
+        "a leaf level that is not stored, of a layer of three rounds or more"
+    );
+    prove_products_with(leaves, ps, true, Some(rebuilt))
 }
 
 /// `Σ_t λ^t message_t`, by Horner.
@@ -832,14 +933,22 @@ fn batch(messages: [[F192; 4]; N_BUS_TREES], lambda: F192) -> [F192; 4] {
 }
 
 /// The products' proof, a tall layer's rounds two per pass when `two_rounds` is set. Either way the proof is the same.
-fn prove_products_with(leaves: [Leaves; N_BUS_TREES], ps: &mut ProverState, two_rounds: bool) -> Products {
+/// The leaf level is `rebuilt`'s if it is not stored.
+fn prove_products_with(
+    leaves: [Leaves; N_BUS_TREES],
+    ps: &mut ProverState,
+    two_rounds: bool,
+    rebuilt: Option<&Rebuilt<'_>>,
+) -> Products {
     #[cfg(not(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq")))]
     let _ = two_rounds;
-    let mu = crate::log2_ceil_usize(leaves[0].values.len());
+    let lens = rebuilt.map_or_else(
+        || leaves.each_ref().map(|lane| lane.values.len()),
+        |rebuilt| rebuilt.lens,
+    );
+    let mu = crate::log2_ceil_usize(lens[0]);
     assert!(
-        leaves
-            .iter()
-            .all(|lane| !lane.values.is_empty() && lane.values.len() <= 1 << mu),
+        lens.iter().all(|&n| n != 0 && n <= 1 << mu),
         "batched trees must be nonempty prefixes of the first tree's logical tree"
     );
     // In leaves; a layer's rows over level `l` are runs of `2^(l + 2)` leaves.
@@ -886,8 +995,12 @@ fn prove_products_with(leaves: [Leaves; N_BUS_TREES], ps: &mut ProverState, two_
             tree.ones = coarsen(ones, layer);
         }
         let mut round_point = Vec::with_capacity(round_count);
+        // A leaf level that is not stored gives empty states above: the first two rounds and the fold run on windows.
+        if let (2, Some(rebuilt)) = (layer, rebuilt) {
+            trees = rebuilt.leaf_layer(&identities, &point, width, lambda, ps, &mut round_point);
+        }
         #[cfg(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"))]
-        if two_rounds {
+        if two_rounds && round_point.is_empty() {
             two_rounds::prove(&mut trees, &point, lambda, ps, &mut round_point);
         }
         let first = round_point.len();
@@ -1131,7 +1244,7 @@ mod tests {
             };
             let [paired, single] = [true, false].map(|two_rounds| {
                 let mut ps = ProverState::from_label(b"two-round-radix-four-gkr-test");
-                let proved = prove_products_with(leaves.each_ref().map(tree), &mut ps, two_rounds);
+                let proved = prove_products_with(leaves.each_ref().map(tree), &mut ps, two_rounds, None);
                 (proved.point, proved.values, ps.into_proof())
             });
             assert!(paired == single, "two rounds per pass changed the proof, mu={mu}");

@@ -513,6 +513,260 @@ pub(crate) fn build_leaves(
     })
 }
 
+/// The leaves the low memory mode builds at a time ([`LeafWindows`]): 6 MiB a tree.
+const LOW_MEMORY_WINDOW: usize = 1 << 18;
+
+/// Rows staged at a time: one block's chunk stays in L1 while its products are formed.
+const CHUNK: usize = 1 << 11;
+/// Leaves per task, whatever the group's block count, so that tasks balance.
+const TASK_LEAVES: usize = 1 << 15;
+/// Blocks below this height are left to a serial pass, being too small to own
+/// whole sixteen-tuples.
+const CHUNKED: usize = 4;
+
+/// The trees' leaf blocks, each side's leaf count, the groups the blocks of height [`CHUNKED`] or more are built in,
+/// and their tasks: how [`LeafWindows`] builds the leaves, as [`build_leaves`] plans them.
+struct LeafPlan {
+    blocks: Vec<LeafBlock>,
+    lens: [usize; N_BUS_TREES],
+    groups: Vec<Vec<LeafBlock>>,
+    /// A group and its rows.
+    tasks: Vec<(usize, Range<usize>)>,
+}
+
+impl LeafPlan {
+    /// The plan of `sides`, whose terms read the stacked bytecode's columns after the `committed` ones.
+    fn new(sides: &[(&[Block], &Layout, &[F192], F192); N_BUS_TREES], committed: usize) -> Self {
+        let mut blocks: Vec<LeafBlock> = Vec::new();
+        let mut lens = [1usize; N_BUS_TREES];
+        for (side, &(side_blocks, lay, w, beta)) in sides.iter().enumerate() {
+            // `verifier::stack_offsets` packs the power-of-two blocks contiguously from zero,
+            // largest first, so they tile `0..len`, and the blocks of height `CHUNKED` or
+            // more precede the smaller ones.
+            if !side_blocks.is_empty() {
+                lens[side] = side_blocks.iter().map(|blk| 1usize << blk.kappa).sum();
+            }
+            for (b, blk) in side_blocks.iter().enumerate() {
+                assert!(
+                    lay.offsets[b] + (1 << blk.kappa) <= lens[side],
+                    "the blocks tile the leaves"
+                );
+                let mut const_part = beta;
+                let mut terms: Vec<Term> = Vec::with_capacity(blk.coords.len());
+                for (i, c) in blk.coords.iter().enumerate() {
+                    push_terms(c, w[i], committed, &mut terms, &mut const_part);
+                }
+                blocks.push(LeafBlock {
+                    side,
+                    offset: lay.offsets[b],
+                    kappa: blk.kappa,
+                    rows: blk.rows,
+                    const_part,
+                    terms,
+                    onto: false,
+                });
+            }
+            debug_assert!(lens[side] <= 1usize << lay.mu);
+        }
+
+        let mut shapes: Vec<(usize, usize)> = blocks
+            .iter()
+            .filter(|b| b.kappa >= CHUNKED)
+            .map(|b| (b.kappa, b.rows))
+            .collect();
+        shapes.sort_unstable();
+        shapes.dedup();
+        let groups: Vec<Vec<LeafBlock>> = shapes
+            .iter()
+            .map(|&shape| {
+                let mut group: Vec<&LeafBlock> = blocks.iter().filter(|b| (b.kappa, b.rows) == shape).collect();
+                // By offset, an interaction's pull block follows its push block, laid out alike, whose
+                // formula differs from its own in a coordinate or two: filled onto the push's leaves as
+                // their delta, it forms the products they share once.
+                group.sort_by_key(|b| b.offset);
+                let mut filled = vec![group[0].clone()];
+                for pair in group.windows(2) {
+                    let delta = pair[0].delta(pair[1]);
+                    let cheaper = delta.terms.len() < pair[1].terms.len();
+                    filled.push(if cheaper { delta } else { pair[1].clone() });
+                }
+                filled
+            })
+            .collect();
+        let tasks: Vec<(usize, Range<usize>)> = shapes
+            .iter()
+            .zip(&groups)
+            .enumerate()
+            .flat_map(|(g, (&(kappa, _), group))| {
+                let height = 1usize << kappa;
+                // At least one sixteen per task, or its `sixteens` would go unwritten.
+                let rows = (TASK_LEAVES / group.len()).next_power_of_two().clamp(16, height);
+                (0..height).step_by(rows).map(move |z| (g, z..z + rows))
+            })
+            .collect();
+        Self {
+            blocks,
+            lens,
+            groups,
+            tasks,
+        }
+    }
+
+    /// The runs of identity leaves of `side`: the padding rows of its chunked blocks, by offset.
+    fn ones(&self, side: usize) -> Vec<Range<usize>> {
+        let mut ones: Vec<_> = self
+            .blocks
+            .iter()
+            .filter(|blk| blk.side == side && blk.kappa >= CHUNKED && blk.rows < 1 << blk.kappa)
+            .map(|blk| blk.offset + blk.rows..blk.offset + (1 << blk.kappa))
+            .collect();
+        ones.sort_unstable_by_key(|r| r.start);
+        ones
+    }
+}
+
+/// The leaves a window of leaf indices at a time, for the low memory mode: [`build_leaves`]
+/// keeps the leaf level, the largest of the bus, which [`gkr::prove_products_rebuilt`] instead builds again where it
+/// reads it.
+pub(crate) struct LeafWindows<'a> {
+    plan: LeafPlan,
+    sides: [(&'a [Block], &'a Layout, &'a [F192], F192); N_BUS_TREES],
+    /// The committed columns, then the stacked bytecode's.
+    cols: Vec<&'a [F64]>,
+}
+
+impl<'a> LeafWindows<'a> {
+    pub(crate) fn new(
+        sides: [(&'a [Block], &'a Layout, &'a [F192], F192); N_BUS_TREES],
+        cols: &[&'a [F64]],
+        public: &[&'a [F64]],
+    ) -> Self {
+        Self {
+            plan: LeafPlan::new(&sides, cols.len()),
+            sides,
+            cols: [cols, public].concat(),
+        }
+    }
+
+    /// Each side's leaf count.
+    pub(crate) fn lens(&self) -> [usize; N_BUS_TREES] {
+        self.plan.lens
+    }
+
+    /// The leaves `window` of every side, as [`build_leaves`] writes them, each cut at its side's count (none past
+    /// it). `window` starts at a multiple of sixteen.
+    pub(crate) fn build(&self, window: Range<usize>) -> [Vec<F192>; N_BUS_TREES] {
+        let LeafPlan {
+            ref blocks,
+            lens,
+            ref groups,
+            ref tasks,
+        } = self.plan;
+        let cols = &self.cols[..];
+        let mut values: [Vec<MaybeUninit<F192>>; N_BUS_TREES] =
+            lens.map(|n| primitives::uninit_vec(n.min(window.end).saturating_sub(window.start)));
+        let ptrs = values.each_mut().map(|v| parallel::SendPtr(v.as_mut_ptr()));
+        // The part of the leaves `at..at + len` of `side` inside the window, as (offset in them, offset in the
+        // window, count).
+        let clip = |side: usize, at: usize, len: usize| -> Option<(usize, usize, usize)> {
+            let (start, end) = (at.max(window.start), (at + len).min(window.end).min(lens[side]));
+            (start < end).then(|| (start - at, start - window.start, end - start))
+        };
+        // One task a chunk of a group's rows with leaves in the window: a window holds the leaves of a few of the
+        // plan's tasks, and a task a thread would leave the others idle.
+        let chunks: Vec<(usize, usize, usize)> = (tasks.iter())
+            .flat_map(|(group, rows)| {
+                let members = &groups[*group];
+                let len = CHUNK.min(rows.len());
+                (rows.clone().step_by(CHUNK))
+                    .filter(move |&z0| members.iter().any(|blk| clip(blk.side, blk.offset + z0, len).is_some()))
+                    .map(move |z0| (*group, z0, len))
+            })
+            .collect();
+        parallel::for_each(chunks.len(), |chunk| {
+            let (group, z0, len) = chunks[chunk];
+            let group = &groups[group];
+            let mut stage = [MaybeUninit::uninit(); CHUNK];
+            // The blocks with leaves in the window, and each block an `onto` one so wanted adds onto.
+            let mut wanted = vec![false; group.len()];
+            let mut onto_wanted = false;
+            for (i, blk) in group.iter().enumerate().rev() {
+                wanted[i] = onto_wanted || clip(blk.side, blk.offset + z0, len).is_some();
+                onto_wanted = wanted[i] && blk.onto;
+            }
+            for (blk, _) in group.iter().zip(&wanted).filter(|(_, wanted)| **wanted) {
+                // SAFETY: a group's first block is not `onto`, and an `onto` block wanted has its predecessor
+                // wanted, filled just before into `stage`.
+                let leaves = unsafe { blk.fill(z0, &mut stage[..len], cols) };
+                if let Some((from, to, n)) = clip(blk.side, blk.offset + z0, len) {
+                    // SAFETY: blocks tile each side's leaves disjointly, and a chunk of a block is one task's.
+                    unsafe { ptrs[blk.side].slice(to, n) }.write_copy_of_slice(&leaves[from..from + n]);
+                }
+            }
+        });
+        for (side, v) in values.iter_mut().enumerate() {
+            for blk in blocks.iter().filter(|b| b.side == side && b.kappa < CHUNKED) {
+                let mut stage = [MaybeUninit::uninit(); 1 << CHUNKED];
+                // SAFETY: a block of the layout is not `onto`.
+                let leaves = unsafe { blk.fill(0, &mut stage[..1 << blk.kappa], cols) };
+                if let Some((from, to, n)) = clip(side, blk.offset, 1 << blk.kappa) {
+                    v[to..to + n].write_copy_of_slice(&leaves[from..from + n]);
+                }
+            }
+            if self.sides[side].0.is_empty() && !v.is_empty() {
+                v[0].write(F192::ONE);
+            }
+        }
+        // SAFETY: the blocks tile `0..lens[side]`, so every leaf of the window is written, or the one identity leaf.
+        values.map(|v| unsafe { primitives::assume_init_vec(v) })
+    }
+
+    /// Every tree's leaves without their leaf level (`values` empty): levels two and four, from leaves built
+    /// `window` at a time, a power of two of at least sixteen.
+    pub(crate) fn levels(&self, window: usize) -> [gkr::Leaves; N_BUS_TREES] {
+        assert!(
+            window.is_power_of_two() && window >= 16,
+            "windows of whole sixteen-tuples"
+        );
+        let lens = self.plan.lens;
+        let mut fours: [Vec<MaybeUninit<F192>>; N_BUS_TREES] = lens.map(|n| gkr::level(n.div_ceil(4)));
+        let mut sixteens: [Vec<MaybeUninit<F192>>; N_BUS_TREES] = lens.map(|n| gkr::level(n.div_ceil(16)));
+        for start in (0..lens.into_iter().max().expect("three sides")).step_by(window) {
+            let leaves = self.build(start..start + window);
+            for (side, leaves) in leaves.iter().enumerate().filter(|(_, leaves)| !leaves.is_empty()) {
+                let four = &mut fours[side][start / 4..][..leaves.len().div_ceil(4)];
+                let four = par_padded_products(leaves, four);
+                par_padded_products(four, &mut sixteens[side][start / 16..][..four.len().div_ceil(4)]);
+            }
+        }
+        std::array::from_fn(|side| {
+            // SAFETY: the windows cover each side's leaves, and each wrote the products of its tuples.
+            let (fours, sixteens) = unsafe {
+                (
+                    primitives::assume_init_vec(std::mem::take(&mut fours[side])),
+                    primitives::assume_init_vec(std::mem::take(&mut sixteens[side])),
+                )
+            };
+            gkr::Leaves {
+                values: Vec::new(),
+                fours,
+                sixteens,
+                ones: self.plan.ones(side),
+            }
+        })
+    }
+}
+
+/// [`padded_products`] in parallel pieces.
+fn par_padded_products<'d>(src: &[F192], dst: &'d mut [MaybeUninit<F192>]) -> &'d mut [F192] {
+    const PIECE: usize = 1 << 14;
+    parallel::chunks_mut(dst, PIECE / 4, |i, dst| {
+        padded_products(&src[i * PIECE..(i * PIECE + PIECE).min(src.len())], dst);
+    });
+    // SAFETY: each piece wrote its slots.
+    unsafe { dst.assume_init_mut() }
+}
+
 /// One table's bus contribution on one side, as a form over that table's committed
 /// columns: `Σ_c coeffs[c]·col_c(z) + Σ (a,b,c) c·col_a(z)·col_b(z) + constant`.
 /// Every coefficient is a public function of `α`, `β` and the block selectors at
@@ -753,10 +1007,27 @@ pub(crate) fn prove_balance(
     let blocks = [push, pull, count];
     let lays = [&push_lay, &pull_lay, &count_lay];
     let sides = sides(blocks, lays, &w, &count_w, beta);
-    let leaves = crate::stage!("Bus leaves", || build_leaves(sides, cols, &public));
+    // The low memory mode keeps no leaf level, the bus's largest: the GKR builds it again a window at a time.
+    let windows = (::pcs::whir::memory() == crate::Memory::Low)
+        .then(|| LeafWindows::new(sides, cols, &public))
+        .filter(|windows| crate::log2_ceil_usize(windows.lens()[0]) >= gkr::Rebuilt::MIN_MU);
+    let leaves = crate::stage!("Bus leaves", || match &windows {
+        Some(windows) => windows.levels(LOW_MEMORY_WINDOW),
+        None => build_leaves(sides, cols, &public),
+    });
     // All three trees run as ONE RLC-batched GKR (equal μ: push/pull match
     // block-for-block, count is padded), so every claim lands on ONE point ζ.
-    let bus_gkr = crate::stage!("Bus GKR", || gkr::prove_products(leaves, ps));
+    let bus_gkr = crate::stage!("Bus GKR", || match &windows {
+        Some(windows) => {
+            let rebuilt = gkr::Rebuilt {
+                lens: windows.lens(),
+                window: LOW_MEMORY_WINDOW,
+                leaves: &|range| windows.build(range),
+            };
+            gkr::prove_products_rebuilt(leaves, &rebuilt, ps)
+        }
+        None => gkr::prove_products(leaves, ps),
+    });
 
     // Framework blocks keep their per-column claims (deduped: push/pull share ζ);
     // every table block becomes a form for the table sumcheck instead.
@@ -917,6 +1188,72 @@ mod tests {
             assert_eq!((planned.point, planned.values), (reference.point, reference.values));
             let [a, b] = proofs.map(|ps| ps.into_proof());
             assert_eq!(a, b);
+        }
+
+        // The low memory mode's windows: the same leaves and levels, and the leaf layer's rounds on windows the same
+        // proof.
+        let windows = LeafWindows::new(sides, &cols, &public);
+        assert_eq!(windows.lens(), built.each_ref().map(|leaves| leaves.values.len()));
+        for window in [16, 32, 64, 1 << 10, 1 << 13, 1 << 14] {
+            for (side, leaves) in built.iter().enumerate() {
+                let got: Vec<F192> = (0..leaves.values.len())
+                    .step_by(window)
+                    .flat_map(|start| windows.build(start..start + window)[side].clone())
+                    .collect();
+                assert_eq!(got, leaves.values, "window {window}, side {side}");
+            }
+            for (got, want) in windows.levels(window).iter().zip(&built) {
+                assert!(got.values.is_empty());
+                assert_eq!(
+                    (&got.fours, &got.sixteens, &got.ones),
+                    (&want.fours, &want.sixteens, &want.ones)
+                );
+            }
+            if window < 32 {
+                continue;
+            }
+            for side in [0, 1] {
+                let picked = [&built[side], &built[side], &built[2]];
+                let cut = |values: &[F192], range: &Range<usize>| {
+                    values[range.start.min(values.len())..range.end.min(values.len())].to_vec()
+                };
+                let rebuilt = gkr::Rebuilt {
+                    lens: picked.map(|leaves| leaves.values.len()),
+                    window,
+                    leaves: &|range| picked.map(|leaves| cut(&leaves.values, &range)),
+                };
+                let stripped = picked.map(|leaves| Leaves {
+                    values: Vec::new(),
+                    ..leaves.clone()
+                });
+                let mut proofs = [ProverState::from_label(b"leaves"), ProverState::from_label(b"leaves")];
+                let [ps0, ps1] = &mut proofs;
+                let low = gkr::prove_products_rebuilt(stripped, &rebuilt, ps0);
+                let stored = prove_products(picked.map(Clone::clone), ps1);
+                assert_eq!((low.point, low.values), (stored.point, stored.values));
+                let [a, b] = proofs.map(|ps| ps.into_proof());
+                assert!(
+                    a == b,
+                    "window {window}, side {side}: the leaf layer on windows changed the proof"
+                );
+            }
+        }
+
+        // Blocks of one shape at two offsets, each filled onto the one before: a window of the last fills them all.
+        // The count side has no blocks, so its one leaf is the identity.
+        let twins = [block(4, 10, wide(Col(1))), block(4, 10, wide(Scaled(1, F64::G)))];
+        let (lay, empty) = (layout(&twins), layout(&[]));
+        let twin_sides = [
+            (&twins[..], &lay, &w[..], beta),
+            (&twins[..], &lay, &w[..], beta),
+            (&[][..], &empty, &count_w[..], F192::ZERO),
+        ];
+        let windows = LeafWindows::new(twin_sides, &cols, &public);
+        for (side, leaves) in build_leaves(twin_sides, &cols, &public).iter().enumerate() {
+            let got = [0..16, 16..32]
+                .map(|window| windows.build(window)[side].clone())
+                .concat();
+            assert_eq!(got, leaves.values, "side {side}");
         }
     }
 }
