@@ -54,6 +54,7 @@ use std::borrow::Cow;
 use fiat_shamir_prover::{GrindFailed, ProverState};
 use primitives::field::{F64, F192, powers};
 
+use super::ntt::LaneShape;
 use super::ring_switch;
 use super::whir::{Memory, Oracle, ProverData, TreeHash, memory};
 use verifier::{MAX_STACKED_CLAIMS, WhirConfig};
@@ -222,8 +223,19 @@ pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
     let lane_vars = log_n - config.folds[0];
     let rings: Vec<_> = rs_outputs.into_iter().map(|output| output.weight).collect();
     let shapes = &prover_data.shapes;
-    let initial_basis = tracing::info_span!("Basis")
-        .in_scope(|| basis::initial_basis(&stack, shapes, log_n, lane_vars, point_claims, lambdas_pd, ring, &rings));
+    let initial_basis = tracing::info_span!("Basis").in_scope(|| {
+        basis::initial_basis(
+            &[],
+            &stack,
+            shapes,
+            log_n,
+            lane_vars,
+            point_claims,
+            lambdas_pd,
+            ring,
+            &rings,
+        )
+    });
 
     // 4. One WHIR over the full stack against the combined claim (the
     //    prover takes the stack; no copy).
@@ -246,12 +258,15 @@ pub fn open_point<const N: usize, H: TreeHash<N>>(
     stack: Vec<F64>,
     claim: StackClaim,
 ) -> Result<(), GrindFailed> {
-    open_oracle(ps, config, prover_data, stack, claim, None)
+    open_oracle(ps, config, prover_data, stack, claim, None, None)
 }
 
 /// [`open_point`] of a commitment owned or lent, and its stack owned or lent. A deeper level keeps no codeword of more
 /// than `keep_deeper` bytes where the opening can rebuild the rows a query reads, and with no `keep_deeper` it keeps
 /// every codeword.
+///
+/// `projection`, if given, is the claim's projection onto each lane of `stack` ([`project_claims`]), which the opening
+/// then does not compute. Another projection gives a proof that does not verify.
 ///
 /// # Errors
 ///
@@ -262,6 +277,7 @@ pub fn open_oracle<'a, const N: usize, H: TreeHash<N>>(
     oracle: impl Into<Oracle<'a, N, H>>,
     stack: impl Into<Cow<'a, [F64]>>,
     claim: StackClaim,
+    projection: Option<&[F192]>,
     keep_deeper: Option<usize>,
 ) -> Result<(), GrindFailed> {
     let (oracle, stack) = (oracle.into(), stack.into());
@@ -273,10 +289,32 @@ pub fn open_oracle<'a, const N: usize, H: TreeHash<N>>(
         claims: Vec::new(),
     };
     let lane_vars = log_n - config.folds[0];
-    let (claims, shapes) = (std::slice::from_ref(&claim), &oracle.shapes);
+    let (claims, ones, known, shapes) = (std::slice::from_ref(&claim), [F192::ONE], [projection], &oracle.shapes);
     let initial_basis = tracing::info_span!("Basis")
-        .in_scope(|| basis::initial_basis(&stack, shapes, log_n, lane_vars, claims, &[F192::ONE], &ring, &[]));
+        .in_scope(|| basis::initial_basis(&known, &stack, shapes, log_n, lane_vars, claims, &ones, &ring, &[]));
     super::whir::recursive_prover_with_prepared_basis(config, stack, initial_basis, target, oracle, keep_deeper, ps)
+}
+
+/// The projection of each claim's weight onto each lane of `stack`: what [`open_oracle`] takes as known. It depends on
+/// the stack and the claim alone, so it serves every opening of them. The sweeps do not read what `shapes` (the
+/// commitment's, [`ProverData::shapes`], or none) say is zero.
+pub fn project_claims(
+    stack: &[F64],
+    shapes: &[LaneShape],
+    config: &WhirConfig,
+    claims: &[StackClaim],
+) -> Vec<Vec<F192>> {
+    let lane_vars = config.log_n - config.folds[0];
+    let ring = RingSwitchOpen {
+        offset: 0,
+        claims: Vec::new(),
+    };
+    let ones = vec![F192::ONE; claims.len()];
+    let basis = basis::initial_basis(&[], stack, shapes, config.log_n, lane_vars, claims, &ones, &ring, &[]);
+    let rows = basis.terms.project(stack);
+    (0..claims.len())
+        .map(|c| rows.chunks_exact(claims.len()).map(|row| row[c]).collect())
+        .collect()
 }
 
 // ---------------------------------------------------------------------------
@@ -288,7 +326,6 @@ mod tests {
     use super::*;
     use rand::{Rng, SeedableRng, rngs::StdRng};
 
-    use crate::ntt::LaneShape;
     use crate::whir::tests::{fold_ref, msg_ref};
     use crate::whir_lanes::LaneRounds;
 
@@ -413,6 +450,7 @@ mod tests {
 
                 let rings: Vec<_> = rs_outputs.iter().map(|output| output.weight.clone()).collect();
                 let projected = basis::initial_basis(
+                    &[],
                     &stack,
                     &lane_shapes,
                     lane_vars + LANE_ROUNDS,

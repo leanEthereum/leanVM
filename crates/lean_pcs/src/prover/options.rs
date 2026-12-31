@@ -9,10 +9,10 @@ use std::borrow::Cow;
 
 use fiat_shamir_prover::ProverState;
 use pcs::merkle::Shake256_320;
-use pcs::stack_open::{StackClaim, open_oracle};
+use pcs::stack_open::{StackClaim, open_oracle, project_claims};
 use pcs::whir::{Oracle, ProverData, commit_oracle_with};
 use primitives::field::{F64, F192};
-use primitives::multilinear::{eq_table, mle_eval_par};
+use primitives::multilinear::eq_table;
 use verifier::{E, INITIAL_FOLDING_FACTOR, WhirConfig};
 
 pub use pcs::ntt::{LaneShape, hold_one_coset};
@@ -143,15 +143,14 @@ fn commit_words(words: &[F64], n: usize, options: &CommitOptions<'_>) -> Committ
 /// If `point` does not have `n` coordinates, or if a grind finds no nonce below `fiat_shamir_prover::GRIND_TRIES`.
 pub fn open(committed: Committed, point: &[E]) -> (LeanPcsClaim, Vec<u8>) {
     let Committed { oracle, words } = committed;
-    assert_eq!(point.len(), oracle.config.log_n, "a point of n coordinates");
-    let value = tracing::info_span!("Evaluate").in_scope(|| value(&words, oracle.first_lane, point));
+    let (projection, value) = project(&oracle, &words, point);
     let claim = LeanPcsClaim {
         commitment: oracle.commitment,
         point: point.to_vec(),
         value: E::from(value),
     };
     let CommittedOracle { config, prover, .. } = oracle;
-    let proof = prove(&config, prover.into(), words.into(), &claim);
+    let proof = prove(&config, prover.into(), words.into(), &claim, &projection);
     (claim, proof)
 }
 
@@ -176,31 +175,43 @@ pub fn open_claim(committed: &Committed, claim: &LeanPcsClaim) -> Vec<u8> {
 pub fn open_claim_parts(oracle: &CommittedOracle, words: &[F64], claim: &LeanPcsClaim) -> Vec<u8> {
     assert_eq!(claim.commitment, oracle.commitment, "a claim on this commitment");
     assert_eq!(words.len(), oracle.len, "the committed words");
-    assert_eq!(claim.point.len(), oracle.config.log_n, "a point of n coordinates");
-    debug_assert_eq!(
-        value(words, oracle.first_lane, &claim.point),
-        F192::from(claim.value),
-        "the claim's value"
-    );
-    prove(&oracle.config, (&oracle.prover).into(), words.into(), claim)
+    let (projection, value) = project(oracle, words, &claim.point);
+    debug_assert_eq!(value, F192::from(claim.value), "the claim's value");
+    let CommittedOracle { config, prover, .. } = oracle;
+    prove(config, prover.into(), words.into(), claim, &projection)
 }
 
-/// The value at `point` of the table that is zero except for `words`, from lane `first_lane` on: each lane's value at
-/// the low coordinates, weighted by the lane's at the others.
-fn value(words: &[F64], first_lane: usize, point: &[E]) -> F192 {
+/// The projection of the weight of `point` onto each lane of `words`, and the value at `point` of the table that is
+/// zero except for `words`: the projections weighted by the point's lane coordinates.
+///
+/// # Panics
+///
+/// If `point` does not have `n` coordinates.
+fn project(oracle: &CommittedOracle, words: &[F64], point: &[E]) -> (Vec<F192>, F192) {
+    assert_eq!(point.len(), oracle.config.log_n, "a point of n coordinates");
     let point: Vec<F192> = point.iter().map(|&x| F192::from(x)).collect();
-    let (low, high) = point.split_at(point.len() - INITIAL_FOLDING_FACTOR);
-    let weights = eq_table(high);
-    let lanes = words.chunks_exact(1 << low.len()).zip(&weights[first_lane..]);
-    lanes.map(|(lane, &w)| w * mle_eval_par(lane, low)).sum()
+    let lanes = eq_table(&point[point.len() - INITIAL_FOLDING_FACTOR..]);
+    let claim = StackClaim::Point {
+        offset: 0,
+        low_point: point,
+        value: F192::ZERO,
+    };
+    let shapes = oracle.prover.shapes();
+    let projection = tracing::info_span!("Project")
+        .in_scope(|| project_claims(words, shapes, &oracle.config, &[claim]))
+        .remove(0);
+    let lanes = &lanes[oracle.first_lane..];
+    let value = lanes.iter().zip(&projection).map(|(&l, &p)| l * p).sum();
+    (projection, value)
 }
 
-/// The opening proof of `claim` on `oracle` and its words.
+/// The opening proof of `claim` on `oracle` and its words, whose projection onto the point of `claim` is `projection`.
 fn prove(
     config: &WhirConfig,
     oracle: Oracle<'_, DIGEST_BYTES, Shake256_320>,
     words: Cow<'_, [F64]>,
     claim: &LeanPcsClaim,
+    projection: &[F192],
 ) -> Vec<u8> {
     let [iv, public_input] = claim_seed(claim).map(|half| half.words());
     let mut ps = ProverState::new(iv, public_input);
@@ -209,6 +220,7 @@ fn prove(
         low_point: claim.point.iter().map(|&x| F192::from(x)).collect(),
         value: F192::from(claim.value),
     };
-    open_oracle(&mut ps, config, oracle, words, claim, Some(KEEP_DEEPER_MAX_BYTES)).expect("a grind finds a nonce");
+    let keep_deeper = Some(KEEP_DEEPER_MAX_BYTES);
+    open_oracle(&mut ps, config, oracle, words, claim, Some(projection), keep_deeper).expect("a grind finds a nonce");
     ps.into_proof()
 }

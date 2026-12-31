@@ -96,6 +96,11 @@ impl<const N: usize, H> ProverData<N, H> {
         self.merkle_tree.root()
     }
 
+    /// The shape of each lane of the message that [`commit_oracle_with`] was told, or none.
+    pub fn shapes(&self) -> &[LaneShape] {
+        &self.shapes
+    }
+
     /// The codeword rows at the sorted `positions`, back to back, kept or rebuilt from the stack, split lanes filled.
     fn rows(&self, stack: &[F64], positions: &[usize]) -> Vec<F64> {
         let Some(split) = &self.split else {
@@ -1074,7 +1079,8 @@ pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::stack_open::{RingSwitchOpen, StackClaim, open_batch_mixed_whir_stacked, open_point};
+    use crate::stack_open::{RingSwitchOpen, StackClaim, open_batch_mixed_whir_stacked};
+    use crate::stack_open::{open_oracle, open_point, project_claims};
     use rand::{Rng, SeedableRng, rngs::StdRng};
     use verifier::MIN_LOG_INV_RATE;
 
@@ -1211,11 +1217,11 @@ pub(crate) mod tests {
     /// [`commit_oracle_with`] of a table's lanes from a first lane on has the root of [`commit`] of the whole table,
     /// and an opening of those lanes gives the proof of [`open_point`] on the whole table: told the lanes' shapes or
     /// not, keeping a codeword or not, in parts or not, opened by [`open_point`], by [`open_oracle`] on lent words, or
-    /// lent and opened twice, once with deeper levels that keep no codeword. At `log_n` 19 the plan of 34 or more dense
-    /// lanes rebuilds whatever the pool's size, and on a pool of 32 threads or more level 1 keeps only its message. In
-    /// the medium and low memory modes, set for the commit alone, a commitment asked to keep its codeword keeps none
-    /// where the opening can rebuild the rows. Each mode gives the same proofs, so the tests that run meanwhile check
-    /// the same values.
+    /// lent and opened twice, once with deeper levels that keep no codeword and the claim's projection known. At
+    /// `log_n` 19 the plan of 34 or more dense lanes rebuilds whatever the pool's size, and on a pool of 32 threads or
+    /// more level 1 keeps only its message. In the medium and low memory modes, set for the commit alone, a commitment
+    /// asked to keep its codeword keeps none where the opening can rebuild the rows. Each mode gives the same proofs,
+    /// so the tests that run meanwhile check the same values.
     #[test]
     fn lanes_in_full_leaves_give_the_dense_root_and_proof() {
         let mut rng = StdRng::seed_from_u64(0x1EAD);
@@ -1249,6 +1255,7 @@ pub(crate) mod tests {
             table.resize(1 << log_n, F64::ZERO);
             let low_point: Vec<F192> = (0..log_n).map(|_| rng.random()).collect();
             let value = inner_product_base_ext(&table, &eq_table(&low_point));
+            let lane_weights = eq_table(&low_point[log_rows..]);
             let claim = StackClaim::Point {
                 offset: 0,
                 low_point,
@@ -1289,14 +1296,21 @@ pub(crate) mod tests {
                 let (claim, lent) = (claim.clone(), &message[..]);
                 match opened % 4 {
                     0 => open_point(&mut ps, &pc, data, message.clone(), claim).unwrap(),
-                    1 => crate::stack_open::open_oracle(&mut ps, &pc, data, lent, claim, None).unwrap(),
+                    1 => open_oracle(&mut ps, &pc, data, lent, claim, None, None).unwrap(),
                     way => {
-                        // A lent commitment opens again: twice, with deeper levels that keep their codewords or not.
-                        crate::stack_open::open_oracle(&mut ps, &pc, &data, lent, claim.clone(), Some(0)).unwrap();
+                        // A lent commitment opens again: twice, with deeper levels that keep their codewords or not,
+                        // the first time with the claim's projection known. The lanes' projections weighted by the
+                        // point's lane coordinates give the claim's value.
+                        let claims = std::slice::from_ref(&claim);
+                        let projection = project_claims(lent, data.shapes(), &pc, claims).remove(0);
+                        let lanes = lane_weights[first..].iter().zip(&projection);
+                        assert_eq!(lanes.map(|(&l, &p)| l * p).sum::<F192>(), value, "{context}, value");
+                        let known = Some(&projection[..]);
+                        open_oracle(&mut ps, &pc, &data, lent, claim.clone(), known, Some(0)).unwrap();
                         assert_eq!(ps.into_proof(), proof, "{context}, keeping none");
                         ps = ProverState::from_label(b"whir-test");
                         let keep_deeper = [None, Some(1 << 26)][way - 2];
-                        crate::stack_open::open_oracle(&mut ps, &pc, data, lent, claim, keep_deeper).unwrap();
+                        open_oracle(&mut ps, &pc, data, lent, claim, None, keep_deeper).unwrap();
                     }
                 }
                 opened += 1;

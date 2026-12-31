@@ -92,6 +92,7 @@ struct Pattern {
     claims: Vec<usize>,
     low: Low,
     /// The blocks where some claim of the pattern is nonzero.
+    /// No block if the projection of each claim of the pattern is known.
     active: Vec<bool>,
 }
 
@@ -174,6 +175,8 @@ pub(crate) struct Terms {
     rings: Vec<Ring>,
     /// Tags the stack's blocks of `2^low_vars` words that equal their predecessor, or is empty.
     repeats: Vec<bool>,
+    /// The claims whose projection onto each lane of the stack is known, which the sweep does not compute.
+    known: Vec<(usize, Vec<F192>)>,
     /// The shape of each lane of the stack, or none: what they say is zero is not read.
     shapes: Vec<LaneShape>,
 }
@@ -225,6 +228,11 @@ impl Terms {
         for (t, part) in parts.iter().enumerate() {
             let row = &mut rows[t / n_ranges * n_terms..][..n_terms];
             row.iter_mut().zip(part).for_each(|(r, &p)| *r += p);
+        }
+        for (c, known) in &self.known {
+            for (row, &value) in rows.chunks_exact_mut(n_terms).zip(known) {
+                row[*c] = value;
+            }
         }
         rows
     }
@@ -428,7 +436,10 @@ impl Projection {
 ///
 /// `stack` is the committed lanes, `lane_vars` must be at least 6, and every claim must lie inside `2^log_n` words.
 /// `shapes` (one a lane of `stack`, or none) say what is zero, which no sweep reads.
+/// `known[c]`, if given, is the projection of claim `c` onto each lane of `stack` ([`Terms::project`] of the claim
+/// alone), which the sweep then does not compute.
 pub(super) fn initial_basis(
+    known: &[Option<&[F192]>],
     stack: &[F64],
     shapes: &[LaneShape],
     log_n: usize,
@@ -440,6 +451,13 @@ pub(super) fn initial_basis(
 ) -> InitialBasis {
     assert_eq!(claims.len(), lambdas.len());
     assert_eq!(rings.len(), ring.claims.len());
+    assert!(
+        known.is_empty() || known.len() == claims.len(),
+        "a projection or none for each claim"
+    );
+    // A sweep reads the stack unless the projection of each claim is known and there is no ring.
+    let is_known = |c: usize| known.get(c).is_some_and(Option::is_some);
+    let reads = !rings.is_empty() || !(0..claims.len()).all(is_known);
     assert!(
         lane_vars >= ROWS.ilog2() as usize,
         "a lane block holds at least one row of bits"
@@ -458,11 +476,16 @@ pub(super) fn initial_basis(
         patterns: Vec::new(),
         rings: Vec::new(),
         // Padding repeats blocks, which the stack's projection skips.
-        repeats: if low_vars == LOW_VARS {
+        repeats: if low_vars == LOW_VARS && reads {
             tracing::info_span!("Repeats").in_scope(|| equal_blocks(stack, block, shapes))
         } else {
             Vec::new()
         },
+        known: known
+            .iter()
+            .enumerate()
+            .filter_map(|(c, k)| k.map(|k| (c, k.to_vec())))
+            .collect(),
         shapes: shapes.to_vec(),
     };
     // The claims' lane weights, then the rings', each `1 << lane_bits` long.
@@ -498,6 +521,11 @@ pub(super) fn initial_basis(
         pattern.active = (0..n_blocks)
             .map(|h| pattern.claims.iter().any(|&c| gamma(c)[h] != F192::ZERO))
             .collect();
+    }
+    for pattern in &mut terms.patterns {
+        if pattern.claims.iter().all(|&c| is_known(c)) {
+            pattern.active.fill(false);
+        }
     }
     for (i, weight) in rings.iter().enumerate() {
         let factors = point_factors(weight.point(), ring.offset, bits);

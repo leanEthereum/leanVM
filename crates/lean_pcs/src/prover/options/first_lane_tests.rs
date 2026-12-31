@@ -93,6 +93,15 @@ fn case(n: usize, first: usize, lanes: usize, layout: usize) {
         assert_eq!(committed.commitment(), root, "{context}");
         assert_eq!(committed.first_lane(), first, "{context}");
         assert_eq!(open_claim(&committed, &want[1].0), want[1].1, "{context}");
+        // Without debug assertions, a claim of a wrong value gets a proof that does not verify.
+        if !cfg!(debug_assertions) {
+            let wrong = LeanPcsClaim {
+                value: want[1].0.value + E::ONE,
+                ..want[1].0.clone()
+            };
+            let proof = open_claim(&committed, &wrong);
+            assert!(!verify(&wrong, &proof), "{context}: a wrong value");
+        }
         let (oracle, words) = committed.into_parts();
         let committed = Committed::from_parts(oracle, words);
         assert_eq!(open(committed, &points[0]), want[0], "{context}");
