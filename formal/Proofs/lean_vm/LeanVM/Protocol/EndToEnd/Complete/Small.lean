@@ -66,9 +66,8 @@ open Air.Flat (EnsembleWitness)
 /-! ## The stacked size -/
 
 /-- The committed columns, by table: four of the memory, `BYTECODE_FINAL_COUNTERS`, `QKECCAK`,
-then those of the six opcode tables (`15, 15, 8, 13, 14`, and `27` for `KECCAK`, whose virtual columns,
-are `q_keccak`'s, whose virtual columns are not committed and whose columns `0 … 13`
-ride `q_keccak`'s spare slots). -/
+then those of the six opcode tables (`15, 15, 8, 13, 14`, and `27` for `KECCAK`, whose virtual
+columns are not committed). -/
 theorem committedColumns_tables : committedColumns.map (fun c ↦ c.1) =
     List.replicate 4 0 ++ [1, 2] ++ List.replicate 15 3 ++ List.replicate 15 4 ++
       List.replicate 8 5 ++ List.replicate 13 6 ++ List.replicate 14 7 ++
