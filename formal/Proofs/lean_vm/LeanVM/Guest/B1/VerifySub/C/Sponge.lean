@@ -437,8 +437,9 @@ theorem sp_busRun0 (H : VsSpongeIn S rd w args) : RunOf ς (vRun 370 13) S.busSt
       sp_head8 2 (by omega)]
     rfl
   have hcells := fsPackT_cells hn (z _ (by simp [rateIns]))
+  have hz : ς (.n 8) = 0 := PadRunOk.zero (z := 8) (sp_padRun H) (by decide)
   have hrate : (rateIns 1 [.n 362, .n 364] 8).map ς = rateOf [(S.oodV, dsObserve)] := by
-    refine rateIns_words (ps := [(S.oodV, dsObserve)]) (by simp) ((sp_padRun H).zero (by decide)) ?_
+    refine rateIns_words (ps := [(S.oodV, dsObserve)]) (by simp) hz ?_
     simp only [pendCells, List.take, List.map_cons, List.map_nil, List.flatMap_cons,
       List.flatMap_nil, List.append_nil, List.length_cons, List.length_nil]
     rw [← e365, show Keccak.scalarCells (ς (.n 356)) dsObserve = (ς (.n 362), ς (.n 364)) from hcells.symm]
