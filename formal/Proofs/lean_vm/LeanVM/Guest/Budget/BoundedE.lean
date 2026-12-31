@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Main.CompleteE
 public import LeanVM.Guest.Budget.Bounded
+public import LeanVM.Guest.Exact.State
 import LeanVM.Guest.B1.Main.RelAtInE
 import LeanVM.Guest.Memory.GuestWf
 
@@ -19,7 +20,8 @@ The tree-predicate forms carry any predicate through their composition (`kidsFro
 `kidsFromInT_of_kidsDTBR`), and `RelAtInT.every_of_walk` puts a node satisfying `Every Q` on
 its callees' trees satisfying `T ∧ Every Q`. At a callee all of whose valid trees satisfy it, `andEvery` adds it:
 on every memory (`EveryAll`) for the forms whose predicate does not read the memory, on the memory served (`EveryOn`)
-for the others. `everyAll_exact`: a function passing `exactFree` is exact on every memory.
+for the others. `everyAll_exact`: a function passing `exactFree` is exact on every memory; `everyOn_exactWhen`: one whose every
+valid tree is exact (`ExactWhen`), on the memory served.
 -/
 
 namespace LeanVM.Guest.B1
@@ -41,6 +43,11 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId} {L
 /-- **A function passing `exactFree` is exact**, on every memory. -/
 theorem everyAll_exact (hg : ExactFreeG f) : EveryAll k f Lin args fun rd => ExactAt coreProgram rd :=
   fun _ _ _ _ _ hn hv rd' => every_exact_of_free hg hv hn rd'
+
+/-- **A function whose every valid tree is exact** is so on the memory it is valid on. -/
+theorem everyOn_exactWhen (hg : ExactWhen f fun _ _ => True) :
+    EveryOn k f Lin args fun rd => ExactAt coreProgram rd :=
+  fun rd _ _ t _ hn hv => hg rd t _ _ hv hn trivial
 
 theorem EveryAll.everyOn (h : EveryAll k f Lin args Q) : EveryOn k f Lin args Q :=
   fun rd hl hm t rets hn hv => h rd hl hm t rets hn hv rd
