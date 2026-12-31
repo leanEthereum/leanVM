@@ -41,7 +41,7 @@ private abbrev keccakRead (a : Region) (m : MachineData) : List Region :=
 
 private abbrev keccakWritten (m : MachineData) : List Region :=
   let w := m.regs.X4.toBitVec
-  [⟨m.regs.X0.toBitVec, 784⟩, ⟨off w 373960, 167400⟩, ⟨off w 328272, 2408⟩]
+  [⟨m.regs.X0.toBitVec, 728⟩, ⟨off w 373960, 167400⟩, ⟨off w 328272, 2408⟩]
 
 private theorem keccakRead_eq (a : Region) (m : MachineData) :
     keccakRead a m =
