@@ -89,7 +89,7 @@ abbrev nPush : ℕ := Tables.sideBlockStart.getD 1 0
 theorem nPush_eq : nPush = 56 := by decide +kernel
 
 theorem tables_push_lengths :
-    tables.map (fun t ↦ t.flushes.push.length) = [5, 5, 3, 5, 6, 32] := by decide +kernel
+    tables.map (fun t ↦ t.flushes.push.length) = [5, 5, 3, 5, 6, 28] := by decide +kernel
 
 theorem busLayout_depth (fw : List ℕ) (blocks : List BusBlock) :
     (busLayout fw blocks).depth = log2Ceil (((fw ++ blocks.map (·.logRows)).map (2 ^ ·)).sum) := by
