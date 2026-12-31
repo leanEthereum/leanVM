@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.Program.StatementsAndClaimLists
+public import LeanVM.Guest.Program.LeanPcsClaim
 
 /-!
 # LeanDA
@@ -92,69 +93,91 @@ guest_fn daWeights (topLeaves cellFactors zs offsets : Word) : Word := do
     weights[GEN ^ h] := (← daExpand.call (LOG_CELL_SYMBOLS - 1) LOG_CELL_SYMBOLS topLeaves[GEN ^ h] cellFactors zs (offsets * GEN ^ (LOG_CELL_SYMBOLS * h)))
   return weights
 
-/-- A symbol is a word of E whose top limb is zero, 16 bytes, so the hash and the inner product read the hinted cell as is: the hash pins its top limb. Returns the cell's digest, two cells, and its inner product with the weights at `lvals`. -/
-guest_fn daVerifyCell (lvals : Word) : Word × Word × Ex := do
-  let sym ← B.stackBuf DA_CELL
-  hint_witness sym "da_symbols"
+/-- A symbol is a word of E whose top limb is zero, 16 bytes, so the hash and the inner product read the hinted cell as is: the hash pins its top limb. Returns the cell's digest, three cells in the odd layout, and its inner product with the weights at `lvals`. -/
+guest_fn daVerifyCell (lvals : Word) : Word × Word × Word × Ex := do
+  -- The cell is 2048 bytes, 128 cells: sixteen blocks, 136 cells, the padding's first byte in the cell after the symbols' and its last at the end of the last.
+  let sym ← B.stackBuf (DA_CELL + 8)
+  hint_witness sym[0:DA_CELL] "da_symbols"
+  sym[DA_CELL] := LEAN_PCS_PAD
+  for j in [1:7] do
+    sym[DA_CELL + j] := 0
+  sym[DA_CELL + 7] := LEAN_PCS_CLOSE_HI
   let mut s : FW := 0
   for e in [0:DA_CELL] do
     s ← fold (s + lvals[GEN ^ e] * sym[e])
-  let st ← B.stackBuf 2
-  keccak_cells sym st
-  return (st[0], st[1], s)
+  let st ← spongeBlocks sym DA_CELL_BLOCKS 1
+  return (st[0], st[1], st[2], s)
 
-/-- The internal levels of a Merkle tree whose leaves already sit at level 0 of `tree` (2 cells a node, level lvl at 4n - 4n//2**lvl). Returns the root pair. -/
-guest_fn daLevels (n logN : Nat) (tree : Word) : Ex × Ex := do
+/-- The internal levels of a Merkle tree whose leaves already sit at level 0 of `tree` (3 cells a node, a digest in the odd layout, level lvl at 6n - 6n//2**lvl). A node is H(left ‖ right), read from lane 1: the left child's cells as they lie, then the right child's lanes a lane earlier, its last two cells split into their limbs, then the padding. Returns the root's three cells. -/
+guest_fn daLevels (n logN : Nat) (tree : Word) : Ex × Ex × Ex := do
   for lvl in [0:logN] do
     for xp in mul_range 1 (val (GEN ^ (n / 2 ^ (lvl + 1)))) carrying tree do
-      let children ← val (tree * GEN ^ (4 * n - 4 * n / 2 ^ lvl) * xp ^ 4)
-      let parent ← val (tree * GEN ^ (4 * n - 4 * n / 2 ^ (lvl + 1)) * (xp * xp))
-      keccak children[0:2] children[2:4] parent[0:2]
-  return (tree[GEN ^ (4 * n - 4)], tree[GEN ^ (4 * n - 3)])
+      let children ← val (tree * GEN ^ (6 * n - 6 * n / 2 ^ lvl) * xp ^ 6)
+      let parent ← val (tree * GEN ^ (6 * n - 6 * n / 2 ^ (lvl + 1)) * xp ^ 3)
+      let blk ← B.stackBuf 9
+      for j in [0:3] do
+        blk[j] := children[GEN ^ j]
+      -- The right child (0, b0) (b1, b2) (b3, b4) as (b0, b1) (b2, b3) (b4, 0x1F).
+      let (b1, b2) ← splitLimbs (← val children[GEN ^ 4])
+      let (b3, b4) ← splitLimbs (← val children[GEN ^ 5])
+      blk[3] := children[GEN ^ 3] * Y_INV + Y_TOWER * b1
+      blk[4] := b2 + Y_TOWER * b3
+      blk[5] := b4 + LEAN_PCS_PAD_HI
+      blk[6] := 0
+      blk[7] := 0
+      blk[8] := LEAN_PCS_CLOSE_HI
+      let st ← B.stackBuf KECCAK_STATE
+      keccak_row blk[0:9] st (odd := 1) (out_odd := 1) (state := 1)
+      for j in [0:3] do
+        parent[GEN ^ j] := st[j]
+  return (tree[GEN ^ (6 * n - 6)], tree[GEN ^ (6 * n - 5)], tree[GEN ^ (6 * n - 4)])
 
 /-- One blob, cell by cell: cell log(xb)'s digest is leaf log(xb) of the blob's tree, and its inner product with the column's weights joins the running sum, which must end at zero. Returns the blob's root. Its region: its tree, then its running sum, a fresh write-once cell per column. -/
-guest_fn daVerifyBlob (weights : Word) : Word × Word := do
+guest_fn daVerifyBlob (weights : Word) : Word × Word × Word := do
   let base ← B.heapBuf DA_REGION
   base[GEN ^ DA_SUM] := 0
   for xb in mul_range 1 (GEN ^ DA_CELLS) carrying weights, base do
-    let (d0, d1, s) ← daVerifyCell.call weights[xb]
+    let (d0, d1, d2, s) ← daVerifyCell.call weights[xb]
     let chain ← val (base * xb)
     chain[GEN ^ (DA_SUM + 1)] := chain[GEN ^ DA_SUM] + s
-    let leaf ← val (base * (xb * xb))
+    let leaf ← val (base * xb ^ 3)
     leaf[GEN ^ 0] := d0
     leaf[GEN ^ 1] := d1
+    leaf[GEN ^ 2] := d2
   assert base[GEN ^ (DA_SUM + DA_CELLS)] == 0
-  let (b0, b1) ← daLevels.call DA_CELLS DA_BLOCK_BITS base
-  return (b0, b1)
+  let (b0, b1, b2) ← daLevels.call DA_CELLS DA_BLOCK_BITS base
+  return (b0, b1, b2)
 
-/-- The padding rows' roots, past the n blobs' own: a constant root pair each, written without hashing anything. -/
+/-- The padding rows' roots, past the n blobs' own: a constant root each, three cells, written without hashing anything. -/
 guest_fn daPad (roots nBlobG gapG : Word) : Unit := do
   for xd in mul_range 1 gapG carrying roots, nBlobG do
-    let pad ← val (roots * nBlobG ^ 2 * xd ^ 2)
+    let pad ← val (roots * nBlobG ^ 3 * xd ^ 3)
     pad[GEN ^ 0] := DA_PAD_BLOB_0
     pad[GEN ^ 1] := DA_PAD_BLOB_1
+    pad[GEN ^ 2] := DA_PAD_BLOB_2
 
-/-- Returns the commitment H(tree root, n), two cells, and the membership challenge, one. The matrix always has DA_MAX_ROWS rows: a padding row's root is a constant, which the gap loop writes without hashing anything. The blob count and the challenge are advice: the count is range checked by `da_padding` and hashed into the commitment, the challenge bound by the external verifier, which derives it from the root. -/
-guest_fn daVerify (tabs : Word) : Word × Word × Word := do
+/-- Returns the commitment H(tree root ‖ n), n a 32-byte word, three cells in the odd layout, and the membership challenge, one. The matrix always has DA_MAX_ROWS rows: a padding row's root is a constant, which the gap loop writes without hashing anything. The blob count and the challenge are advice: the count is range checked by `da_padding` and hashed into the commitment, the challenge bound by the external verifier, which derives it from the root. -/
+guest_fn daVerify (tabs : Word) : Word × Word × Word × Word := do
   let nBlobG ← hint_witness "da_n_blobs"
   let gapG ← daPadding.call nBlobG
-  -- The challenge, hashed below as its three lanes and a zero one.
+  -- The challenge, which `main` hashes into the DA claim's digest as its three lanes and a zero one.
   let z ← hint_witness "da_challenge"
   let (zs, topLeaves, cellFactors, offsets) ← daVector.call z
   let weights ← daWeights.call topLeaves cellFactors zs offsets
-  -- The rows' roots: the tree over DA_MAX_ROWS leaves, two cells a node.
-  let roots ← B.heapBufDyn (← val (GEN ^ (4 * DA_MAX_ROWS)))
+  -- The rows' roots: the tree over DA_MAX_ROWS leaves, three cells a node.
+  let roots ← B.heapBufDyn (← val (GEN ^ (6 * DA_MAX_ROWS)))
   for xi in mul_range 1 nBlobG carrying weights, roots do
-    let (b0, b1) ← daVerifyBlob.call weights
-    let slot ← val (roots * xi ^ 2)
+    let (b0, b1, b2) ← daVerifyBlob.call weights
+    let slot ← val (roots * xi ^ 3)
     slot[GEN ^ 0] := b0
     slot[GEN ^ 1] := b1
+    slot[GEN ^ 2] := b2
   daPad.call roots nBlobG gapG
-  let (r0, r1) ← daLevels.call DA_MAX_ROWS DA_LOG_MAX_ROWS roots
-  let commitment ← B.stackBuf 2
-  -- The count n's bits, the window table's entry: n <= DA_MAX_ROWS (`da_padding`).
-  keccak [r0, r1] [tabs[nBlobG], 0] commitment
-  return (commitment[0], commitment[1], z)
+  let (r0, r1, r2) ← daLevels.call DA_MAX_ROWS DA_LOG_MAX_ROWS roots
+  let commitment ← B.stackBuf KECCAK_STATE
+  -- The root read from lane 1, then the count n's bits, the window table's entry (n <= DA_MAX_ROWS, `da_padding`), its 24 zero bytes and the padding.
+  keccak_row [r0, r1, r2, tabs[nBlobG], 0, LEAN_PCS_PAD, 0, 0, LEAN_PCS_CLOSE_HI] commitment (odd := 1) (out_odd := 1) (state := 1)
+  return (commitment[0], commitment[1], commitment[2], z)
 
 end
 end LeanVM.Guest.Program

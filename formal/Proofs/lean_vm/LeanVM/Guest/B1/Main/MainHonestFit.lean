@@ -49,8 +49,8 @@ theorem forall₂_of_map_length : ∀ (l : List (List E)) (ss : List ℕ), l.map
     simp only [List.map_cons, List.cons.injEq] at h
     exact .cons h.1.le (forall₂_of_map_length l ss h.2)
 
-theorem length_daCells (c : DaClaim) : (daCells c).length = 3 := by
-  simp [daCells, digestCells]
+theorem length_daCells (c : DaClaim) : (daCells c).length = 4 := by
+  simp [daCells, LeanPcs.digestOdd]
 
 theorem length_flatMap_const {α : Type} (l : List α) (f : α → List E) (k : ℕ)
     (h : ∀ a ∈ l, (f a).length = k) : (l.flatMap f).length = k * l.length := by
@@ -173,14 +173,6 @@ theorem daPick_digest (hr : NodeRelation bytecode iv s w) :
           List.getElem_append_left (by simp; omega), List.getElem_map]
         exact beq_iff_eq.mp hp
 
-/-- The direct DA check's hashed cells are the bytes `daClaimDigest` hashes. -/
-theorem daPre_bytes (c : DaClaim) :
-    cellsBytes (daPre (daCells c)) = digestBytes c.daRoot ++ E.toBytes c.membershipChallenge ++
-      List.replicate 8 0 := by
-  rw [digestBytes_eq_cells]
-  simp [daPre, daCells, digestCells, cellsBytes, Keccak.cellBytes, E.toBytes, List.append_assoc]
-  decide +kernel
-
 /-- A run of digests' cells: digest `k`'s at `2k`. -/
 theorem readsAt_digests {rd : Reader} {p : E} {L : List Digest256}
     (h : ReadsAt rd p (L.flatMap digestCells)) {k : ℕ} (hk : k < L.length) :
@@ -225,13 +217,14 @@ theorem hData_bounds (hl : GuestLimits s w) (fs : FnId → ℕ) (fp : ℕ) :
     | none => simp [hw] at h'
     | some p => exact daPick_da (by simp [hw])
   · have h' : (w.daMatrix.map fun _ => 1).getD 0 = 1 := h
-    show ((w.daMatrix.map fun p => daCells p.1).getD [0, 0, 0]).length = 3
+    show ((w.daMatrix.map fun p => daCells p.1).getD [0, 0, 0, 0]).length = 4
     cases hw : w.daMatrix with
     | none => simp [hw] at h'
     | some p => exact length_daCells _
-  · show (((w.daMatrix.map fun p => daCells p.1).getD [0, 0, 0]).getD 0 0).limb 2 = 0 ∧
-      (((w.daMatrix.map fun p => daCells p.1).getD [0, 0, 0]).getD 1 0).limb 2 = 0
-    cases w.daMatrix <;> exact ⟨rfl, rfl⟩
+  · show (((w.daMatrix.map fun p => daCells p.1).getD [0, 0, 0, 0]).getD 0 0).limb 2 = 0 ∧
+      (((w.daMatrix.map fun p => daCells p.1).getD [0, 0, 0, 0]).getD 1 0).limb 2 = 0 ∧
+      (((w.daMatrix.map fun p => daCells p.1).getD [0, 0, 0, 0]).getD 2 0).limb 2 = 0
+    cases w.daMatrix <;> exact ⟨rfl, rfl, rfl⟩
 
 /-! ## `main`'s words on an honest memory -/
 
@@ -285,9 +278,9 @@ theorem hMainMem (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytec
     | some p =>
       have e1 : hOwnDa w = daClaimDigest p.1 := by simp [hOwnDa, hw]
       have e2 : MainIn.ownDa ((hData iv s w).toIn fs fp) =
-          digestCells (keccak256 (cellsBytes (daPre (daCells p.1)))) := by
+          digestCells (keccak256 ((cellsBytes (daPre (daCells p.1))).drop 8)) := by
         simp [MainIn.ownDa, hData, MainData.toIn, hw]
-      rw [e1, daClaimDigest, ← daPre_bytes] at this
+      rw [e1, daClaimDigest, ← daBytes_eq p.1.daRoot p.1.membershipChallenge] at this
       rw [e2]; exact this
     | none =>
       have e1 : hOwnDa w = zeroDigest := by simp [hOwnDa, hw]

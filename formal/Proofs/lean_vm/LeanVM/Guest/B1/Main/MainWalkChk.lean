@@ -77,7 +77,7 @@ theorem mPre_calls : mPre.filterMap Main.Stmt.callS =
   decide +kernel
 
 theorem mDa_calls : mDa.filterMap Main.Stmt.callS =
-    [(none, fn_idx% «da_verify», [.n (val% «main» "root_0~4")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")])] := by
+    [(none, fn_idx% «da_verify», [.n (val% «main» "root_0~4")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "root_2"), .n (val% «main» "z")])] := by
   decide +kernel
 
 theorem mDaZ_calls : mDaZ.filterMap Main.Stmt.callS = [] := by decide +kernel

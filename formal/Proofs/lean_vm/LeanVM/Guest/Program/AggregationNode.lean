@@ -235,11 +235,14 @@ guest_fn main : Unit := do
   let daDigests ← B.heapBufDyn daDigestsSize
   let ownDa ← val (daDigests * nChildrenG ^ 2)
   vm_if nDirectDaG == GEN then
-    let (root0, root1, z) ← daVerify.call tabs
-    -- The challenge as its three limbs and a zero lane: z less its top limb, then that limb (`top_limb`).
+    let (root0, root1, root2, z) ← daVerify.call tabs
+    -- The root read from lane 1, then the challenge as its three limbs and a zero lane: z less its top limb, then that limb (`top_limb`); then Keccak-256's padding.
     let zTop ← topLimb z
     let zLow ← val (z + Y_SQ * zTop)
-    keccak [root0, root1] [zLow, zTop] ownDa[0:2]
+    let digest ← B.stackBuf 2
+    keccak_row [root0, root1, root2, zLow, zTop, 1, 0, 0, LEAN_PCS_CLOSE_HI] digest (odd := 1) (two := 1)
+    ownDa[GEN ^ 0] := digest[0]
+    ownDa[GEN ^ 1] := digest[1]
   else
     ownDa[GEN ^ 0] := 0
     ownDa[GEN ^ 1] := 0

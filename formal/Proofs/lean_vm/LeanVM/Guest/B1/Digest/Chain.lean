@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Digest.Chain
 
   A chain of `KECCAK`s over message cells (what `keccak` and `keccak_cells` emit), as a relation on words, its digest
-  and its state, and a checker, by kernel evaluation, that a straight-line list of atoms holds one.
+  and its state.
 -/
 
 module
@@ -35,8 +35,6 @@ blocks' flags.
   `ChainR.pad_tops`, `HashR.tops`: the message words a chain reads have zero top limbs.
 * `ChainR.of_writes`, `ChainR.honest_digest`, `ChainR.honest_state`, `HashR.honest`: the honest
   words hold the chain.
-* `ChainSpec.check`: a Boolean the kernel evaluates (`decide +kernel`) that a list of atoms holds a
-  chain, sound for every valuation satisfying the atoms (`ChainSpec.chainR`).
 * `sponge_hashR`, `sponge_of_hashR`: the reference functions' `sponge` (`LeanVM.Guest.Ref`) is
   `HashR`.
 -/
@@ -65,11 +63,6 @@ def isAddAt (x y z : V) : Atom → Bool
 /-- `x = y`. -/
 def isCopyAt (x y : V) : Atom → Bool
   | .copy d s => decide (d = x) && decide (s = y)
-  | _ => false
-
-/-- The `KECCAK` of these read and output values and flags. -/
-def isKeccakAt (ins outs : List V) (fl : KeccakFlags) : Atom → Bool
-  | .keccak a b f => decide (a = ins) && decide (b = outs) && decide (f = fl)
   | _ => false
 
 /-- The operands of the first `XOR` into `x`. -/
@@ -108,15 +101,6 @@ theorem copy_sound {atoms : List Atom} {x y : V} (h : atoms.any (isCopyAt x y) =
   obtain ⟨rfl, rfl⟩ := hp
   exact ha
 
-theorem keccak_sound {atoms : List Atom} {ins outs : List V} {fl : KeccakFlags}
-    (h : atoms.any (isKeccakAt ins outs fl) = true) (hat : ∀ a ∈ atoms, a.Holds rd σ) :
-    Ref.KeccakWords (ins.map σ) (outs.map σ) fl := by
-  obtain ⟨a, hp, ha⟩ := any_holds h hat
-  cases a <;> simp only [isKeccakAt, Bool.false_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hp
-  obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hp
-  obtain ⟨h1, h2, h3⟩ := ha
-  exact ⟨by rw [List.length_map]; exact h1, by rw [List.length_map]; exact h2, h3⟩
-
 theorem addOf_sound {atoms : List Atom} {x p q : V} (h : addOf atoms x = some (p, q))
     (hat : ∀ a ∈ atoms, a.Holds rd σ) : σ x = σ p + σ q := by
   obtain ⟨a, ha, hs⟩ := List.exists_of_findSome?_eq_some h
@@ -129,82 +113,6 @@ theorem addOf_sound {atoms : List Atom} {x p q : V} (h : addOf atoms x = some (p
     subst hd
     exact this
   · exact absurd hs (by simp)
-
-/-! ## The padded message cell -/
-
-/-- A message cell's value: the value, or zero. -/
-def srcVal (σ : Val) : Option V → E
-  | some v => σ v
-  | none => 0
-
-/-- Some `XOR` into `x` of operands passing `f`. -/
-def addWith (atoms : List Atom) (x : V) (f : V → V → Bool) : Bool :=
-  atoms.any fun a => match a with
-    | .add d p q => decide (d = x) && f p q
-    | _ => false
-
-theorem addWith_sound {atoms : List Atom} {x : V} {f : V → V → Bool} (h : addWith atoms x f = true)
-    (hat : ∀ a ∈ atoms, a.Holds rd σ) : ∃ p q, f p q = true ∧ σ x = σ p + σ q := by
-  obtain ⟨a, hp, ha⟩ := any_holds h hat
-  cases a <;> simp only [Bool.false_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hp
-  obtain ⟨rfl, hf⟩ := hp
-  exact ⟨_, _, hf, ha⟩
-
-/-- **`x` is the message cell `src` plus the padding constant** `word lo hi`. -/
-def evalP (atoms : List Atom) (x : V) (src : Option V) (lo hi : ℕ) : Bool :=
-  match src with
-  | some v => (lo == 0 && hi == 0 && decide (x = v)) ||
-      addWith atoms x fun p q => (decide (p = v) && atoms.any (isConstAt q lo hi)) ||
-        (decide (q = v) && atoms.any (isConstAt p lo hi))
-  | none => atoms.any (isConstAt x lo hi)
-
-theorem evalP_sound {atoms : List Atom} {x : V} {src : Option V} {lo hi : ℕ}
-    (h : evalP atoms x src lo hi = true) (hat : ∀ a ∈ atoms, a.Holds rd σ) :
-    σ x = srcVal σ src + word lo hi := by
-  cases src with
-  | none =>
-    simp only [evalP] at h
-    rw [const_sound h hat, srcVal, zero_add]
-  | some v =>
-    simp only [evalP, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
-    rcases h with ⟨⟨rfl, rfl⟩, rfl⟩ | h
-    · rw [srcVal, word_zero, add_zero]
-    · obtain ⟨p, q, h, hx⟩ := addWith_sound h hat
-      simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
-      rcases h with ⟨rfl, hc⟩ | ⟨rfl, hc⟩
-      · rw [hx, const_sound hc hat, srcVal]
-      · rw [hx, const_sound hc hat, srcVal, add_comm]
-
-/-- **The rate cell `x` is the previous output's cell `y` (`none`: zero) plus the padded
-message cell.** -/
-def rateOk (atoms : List Atom) (x : V) (y : Option V) (src : Option V) (lo hi : ℕ) : Bool :=
-  match y with
-  | none => evalP atoms x src lo hi
-  | some y =>
-    (src.isNone && lo == 0 && hi == 0 && (decide (x = y) || atoms.any (isCopyAt x y))) ||
-    addWith atoms x fun p q => (decide (p = y) && evalP atoms q src lo hi) ||
-      (decide (q = y) && evalP atoms p src lo hi)
-
-theorem rateOk_sound {atoms : List Atom} {x : V} {y src : Option V} {lo hi : ℕ}
-    (h : rateOk atoms x y src lo hi = true) (hat : ∀ a ∈ atoms, a.Holds rd σ) :
-    σ x = srcVal σ y + (srcVal σ src + word lo hi) := by
-  cases y with
-  | none =>
-    simp only [rateOk] at h
-    rw [evalP_sound h hat, srcVal, zero_add]
-  | some y =>
-    simp only [rateOk, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq,
-      Option.isNone_iff_eq_none] at h
-    rcases h with ⟨⟨⟨rfl, rfl⟩, rfl⟩, h⟩ | h
-    · rw [srcVal, srcVal, word_zero, add_zero, add_zero]
-      rcases h with rfl | h
-      · rfl
-      · exact copy_sound h hat
-    · obtain ⟨p, q, h, hx⟩ := addWith_sound h hat
-      simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
-      rcases h with ⟨rfl, he⟩ | ⟨rfl, he⟩
-      · rw [hx, evalP_sound he hat, srcVal]
-      · rw [hx, evalP_sound he hat, srcVal, add_comm]
 
 /-! ## The padding constants -/
 
@@ -632,195 +540,6 @@ theorem HashR.honest (cs : List E) (hcs : ∀ c ∈ cs, c.limb 2 = 0) {m : ℕ} 
     le_rfl (getD_cellsBytes_of_le le_rfl) hm
   rwa [List.nil_append, List.take_of_length_le (show (cellsBytes cs).length ≤ 16 * cs.length by simp)]
     at this
-
-/-! ## The checker -/
-
-/-- A `KECCAK` chain over message cells, on values. -/
-structure ChainSpec where
-  /-- The message cells: a value, or a zero cell. -/
-  msg : List (Option V)
-  /-- The message's length in bytes (`final`). -/
-  len : ℕ
-  /-- Whether the chain pads (`final`, the default). -/
-  final : Bool
-  /-- The thirteen values of the state the chain continues (`state=`), or none: a fresh chain. -/
-  init : Option (List V)
-  /-- Each block's seventeen read values and its output values. -/
-  blocks : List (List V × List V)
-
-namespace ChainSpec
-
-variable (s : ChainSpec)
-
-/-- The number of blocks. -/
-def nb : ℕ := s.blocks.length
-
-/-- Block `k`'s values, read by `dropR`: a window's blocks cost a step each beyond the first. -/
-noncomputable def blk (k : ℕ) : List V × List V := (B2C.dropR s.blocks k).headD ([], [])
-
-/-- Read value `c` of block `k`. -/
-noncomputable def inV (k c : ℕ) : V := (s.blk k).1.getD c default
-
-/-- Block `k`'s output values. -/
-noncomputable def outsV (k : ℕ) : List V := (s.blk k).2
-
-/-- Output value `c` of block `k`. -/
-noncomputable def outV (k c : ℕ) : V := (s.outsV k).getD c default
-
-/-- The last block's output values. -/
-noncomputable def lastOuts : List V := s.outsV (s.nb - 1)
-
-/-- The value of the state's cell `c` block `k` continues (`none`: the zero state). -/
-noncomputable def prevV (k c : ℕ) : Option V :=
-  if k = 0 then s.init.map fun st => st.getD c default else some (s.outV (k - 1) c)
-
-/-- The padding of message cell `i`. -/
-def pad (i : ℕ) : ℕ × ℕ := if s.final then padNat s.len i else (0, 0)
-
-/-- Block `k` is a `KECCAK` of the list in its flags, on seventeen read values; a block before the
-last writes thirteen. -/
-noncomputable def blockOk (atoms : List Atom) (k : ℕ) : Bool :=
-  (s.blk k).1.length == 17 && (k + 1 == s.nb || (s.outsV k).length == 13) &&
-    atoms.any (isKeccakAt (s.blk k).1 (s.outsV k) (chainFlags s.final s.lastOuts.length s.nb k))
-
-/-- Rate cell `c < 9` of block `k`, its message cell read past the block's first by `dropR`. -/
-noncomputable def rateAt (atoms : List Atom) (k c : ℕ) : Bool :=
-  rateOk atoms (s.inV k c) (s.prevV k c) ((B2C.dropR s.msg (17 * k / 2)).getD c none)
-    (s.pad (17 * k / 2 + c)).1 (s.pad (17 * k / 2 + c)).2
-
-/-- Capacity cell `c ≥ 9` of block `k`. -/
-noncomputable def capAt (atoms : List Atom) (k c : ℕ) : Bool :=
-  match s.prevV k c with
-  | none => atoms.any (isConstAt (s.inV k c) 0 0)
-  | some y => decide (s.inV k c = y)
-
-/-- The shape: a padded chain's block count and whole-cell length, or whole blocks. -/
-def shapeOk : Bool :=
-  (match s.init with | none => true | some st => st.length == 13) &&
-  if s.final then
-    s.nb == s.len / rate + 1 && s.len % 16 == 0 && decide (s.len ≤ 16 * s.msg.length) &&
-      (s.msg.drop (s.len / 16)).all Option.isNone
-  else 16 * s.msg.length == rate * s.nb && decide (0 < s.nb)
-
-/-- Value slot cell `c ≥ 13` of block `k`: zero. -/
-noncomputable def slotAt (atoms : List Atom) (k c : ℕ) : Bool := atoms.any (isConstAt (s.inV k c) 0 0)
-
-/-- **The checker.** -/
-noncomputable def check (atoms : List Atom) : Bool :=
-  s.shapeOk && (List.range s.nb).all fun k =>
-    s.blockOk atoms k && (List.range 9).all (s.rateAt atoms k) &&
-      (List.range 4).all (fun j => s.capAt atoms k (9 + j)) &&
-      (List.range 4).all fun j => s.slotAt atoms k (13 + j)
-
-/-- The message's values. -/
-def vals (σ : Val) : List E := s.msg.map (srcVal σ)
-
-/-- The words the chain absorbs: the message's, padded if `final`. -/
-def words (σ : Val) : List E := if s.final then padCells (s.vals σ) s.len else s.vals σ
-
-/-- The words of the state the chain continues: none for a fresh chain. -/
-def initVals (σ : Val) : List E := (s.init.getD []).map σ
-
-end ChainSpec
-
-theorem srcVal_getD (σ : Val) (msg : List (Option V)) (i : ℕ) :
-    srcVal σ (msg.getD i none) = (msg.map (srcVal σ)).getD i 0 := by
-  rcases Nat.lt_or_ge i msg.length with h | h
-  · simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
-  · simp [List.getD_eq_getElem?_getD, List.getElem?_eq_none h, srcVal]
-
-theorem getD_map_lt {vs : List V} (σ : Val) {c : ℕ} (hc : c < vs.length) :
-    σ (vs.getD c default) = (vs.map σ).getD c 0 := by
-  simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hc]
-
-namespace ChainSpec
-
-variable {s : ChainSpec} {atoms : List Atom} {rd : Reader} {σ : Val}
-
-theorem check_parts (h : s.check atoms = true) :
-    s.shapeOk = true ∧ ∀ k < s.nb, s.blockOk atoms k = true ∧
-      (∀ c < 9, s.rateAt atoms k c = true) ∧ (∀ j < 4, s.capAt atoms k (9 + j) = true) ∧
-        ∀ j < 4, s.slotAt atoms k (13 + j) = true := by
-  simp only [check, Bool.and_eq_true, List.all_eq_true, List.mem_range] at h
-  exact ⟨h.1, fun k hk => ⟨(h.2 k hk).1.1.1, (h.2 k hk).1.1.2, (h.2 k hk).1.2, (h.2 k hk).2⟩⟩
-
-/-- The state's cell `c < 13` block `k` continues is `prevCell` of the values' words. -/
-theorem prevV_val (h : s.check atoms = true) {k : ℕ} (hk : k < s.nb) {c : ℕ} (hc : c < 13) :
-    srcVal σ (s.prevV k c) = prevCell (s.initVals σ) (fun j => (s.outsV j).map σ) k c := by
-  obtain ⟨hs, hb⟩ := check_parts h
-  unfold prevV prevCell
-  by_cases hk0 : k = 0
-  · rw [ite_eq_left hk0, ite_eq_left hk0, initVals]
-    simp only [shapeOk, Bool.and_eq_true] at hs
-    cases hi : s.init with
-    | none => simp [srcVal]
-    | some st =>
-      rw [hi] at hs
-      simp only [beq_iff_eq] at hs
-      simp only [Option.map_some, srcVal, Option.getD_some]
-      exact getD_map_lt σ (by rw [hs.1]; exact hc)
-  · rw [ite_eq_right hk0, ite_eq_right hk0, srcVal, outV]
-    obtain ⟨hbk, -, -⟩ := hb (k - 1) (by omega)
-    simp only [blockOk, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hbk
-    rcases hbk.1.2 with he | h13
-    · omega
-    · exact getD_map_lt σ (by rw [h13]; exact hc)
-
-/-- Message word `c < 9` of block `k`, its padding added. -/
-theorem msg_val (h : s.check atoms = true) {k : ℕ} (hk : k < s.nb) {c : ℕ} (hc : c < 9) :
-    srcVal σ ((B2C.dropR s.msg (17 * k / 2)).getD c none) +
-      word (s.pad (17 * k / 2 + c)).1 (s.pad (17 * k / 2 + c)).2 =
-        (s.words σ).getD (17 * k / 2 + c) 0 := by
-  obtain ⟨hs, -⟩ := check_parts h
-  rw [B2C.getD_dropR, srcVal_getD, words, vals, pad]
-  cases hf : s.final
-  · simp [word_zero]
-  · simp only [shapeOk, hf, ↓reduceIte, Bool.and_eq_true, beq_iff_eq] at hs
-    obtain ⟨-, ⟨⟨hnb, -⟩, -⟩, -⟩ := hs
-    simp only [↓reduceIte]
-    rw [padCells_getD _ _ (by unfold padRead; omega)]
-
-/-- **A checked list of atoms holds a chain**: over the absorbed words, continuing the state's
-words, to the last block's output words. -/
-theorem chainR (h : s.check atoms = true) (hat : ∀ a ∈ atoms, a.Holds rd σ) :
-    ChainR (s.initVals σ) (s.words σ) s.nb s.final (s.lastOuts.map σ) := by
-  obtain ⟨-, hb⟩ := check_parts h
-  refine ⟨fun k => (s.outsV k).map σ, fun k hk => ?_⟩
-  obtain ⟨hbk, hr, hc, hsl⟩ := hb k hk
-  simp only [blockOk, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hbk
-  obtain ⟨⟨h17, -⟩, hK⟩ := hbk
-  have hR := keccak_sound hK hat
-  have hins : (s.blk k).1.map σ = blockIns (s.initVals σ) (s.words σ) (fun k => (s.outsV k).map σ) k := by
-    refine List.ext_getElem (by simp [h17, length_blockIns]) fun c h1 h2 => ?_
-    have hc17 : c < 17 := by simpa [h17] using h1
-    rw [List.getElem_map, ← List.getD_eq_getElem _ 0 h2]
-    by_cases hc13 : 13 ≤ c
-    · have hz := hsl (c - 13) (by omega)
-      rw [show 13 + (c - 13) = c by omega] at hz
-      rw [getD_blockIns_slot _ _ _ _ hc13, ← List.getD_eq_getElem _ default]
-      show σ (s.inV k c) = 0
-      rw [const_sound hz hat, word_zero]
-    rw [getD_blockIns _ _ _ _ (by omega), ← prevV_val h hk (by omega), ← List.getD_eq_getElem _ default]
-    show σ (s.inV k c) = _
-    by_cases h9 : c < 9
-    · rw [ite_eq_left h9, rateOk_sound (hr c h9) hat, msg_val h hk h9]
-    · rw [ite_eq_right h9, add_zero]
-      have hcap := hc (c - 9) (by omega)
-      rw [show 9 + (c - 9) = c by omega] at hcap
-      unfold capAt at hcap
-      split at hcap
-      · rename_i hp
-        rw [hp, srcVal, const_sound hcap hat, word_zero]
-      · rename_i y hp
-        rw [hp, srcVal, of_decide_eq_true hcap]
-  have hout : (if k + 1 = s.nb then s.lastOuts.map σ else (s.outsV k).map σ) = (s.outsV k).map σ := by
-    split
-    · rename_i he; rw [lastOuts, show s.nb - 1 = k by omega]
-    · rfl
-  rw [hout, ← hins, List.length_map]
-  exact hR
-
-end ChainSpec
 
 /-! ## The reference functions' sponge -/
 

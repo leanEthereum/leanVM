@@ -13,6 +13,9 @@ module
 public import LeanVM.Guest.B1.Da.VerifyMath
 public import LeanVM.Guest.B1.Da.AtBase
 public import LeanVM.Guest.B1.Da.CellComplete
+public import LeanVM.Guest.GuestConst
+-- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
+import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.B1.Da.LevelsComplete
 import LeanVM.Guest.B1.Da.Help
 import LeanVM.ToMathlib.Finset
@@ -27,7 +30,7 @@ For `r` blobs of cells `syms i h` (`128` symbols each) padded to `2^L`, the chal
   `cellDot syms z i h`: cell `(i, h)`'s dot product with them; `runSum syms z i h`: blob `i`'s
   running sum after `h` columns.
 * `blobLeaves syms i`: blob `i`'s leaves, its cells' digests; `regionCells syms z i`: its region,
-  `641` words: the tree over its leaves (`510`), two zeros, the running sums `0 … 128`.
+  `DA_REGION` words: the tree over its leaves (`765`), three zeros, the running sums `0 … 128`.
 * `rootsCells`: `da_verify`'s buffer of the tree over the blob roots and the padding blobs' roots.
 * `runSum_succ`, `runSum_zero`,
   `runSum_full` (orthogonality).
@@ -35,7 +38,7 @@ For `r` blobs of cells `syms i h` (`128` symbols each) padded to `2^L`, the chal
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Value.Keccak LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest
 
@@ -55,17 +58,17 @@ def cellDot (i h : ℕ) : E :=
 def runSum (i h : ℕ) : E := ((List.range h).map (cellDot syms z i)).sum
 
 /-- Blob `i`'s leaves: its cells' digests. -/
-def blobLeaves (i : ℕ) : List (E × E) := (List.range 128).map fun h => digestHalves (cellD syms i h)
+def blobLeaves (i : ℕ) : List LeanPcs.Digest320 := (List.range 128).map (cellD syms i)
 
-/-- **Blob `i`'s region**: the tree over its leaves, two zeros, its running sums. -/
+/-- **Blob `i`'s region**: the tree over its leaves, three zeros, its running sums. -/
 def regionCells (i : ℕ) : List E :=
-  treeCells (blobLeaves syms i) 7 ++ [0, 0] ++ (List.range 129).map (runSum syms z i)
+  levelCells (blobLeaves syms i) 7 ++ [0, 0, 0] ++ (List.range 129).map (runSum syms z i)
 
 /-- The blob roots and the padding blobs' roots. -/
-def rootLeaves : List (E × E) := (List.range (2 ^ L)).map fun i => digestHalves (blobLeaf r syms i)
+def rootLeaves : List LeanPcs.Digest320 := (List.range (2 ^ L)).map (blobLeaf r syms)
 
-/-- **The tree over the blob roots**, `4·2^L` words. -/
-def rootsCells : List E := treeCells (rootLeaves r L syms) L ++ [0, 0]
+/-- **The tree over the blob roots**, `6·2^L` words. -/
+def rootsCells : List E := levelCells (rootLeaves r L syms) L ++ [0, 0, 0]
 
 end
 
@@ -73,16 +76,16 @@ theorem length_blobLeaves (syms : ℕ → ℕ → List E) (i : ℕ) : (blobLeave
   simp [blobLeaves]
 
 theorem length_regionCells (syms : ℕ → ℕ → List E) (z : E) (i : ℕ) :
-    (regionCells syms z i).length = 641 := by
+    (regionCells syms z i).length = guest_const% DA_REGION := by
   rw [regionCells, List.length_append, List.length_append,
-    length_treeCells (by rw [length_blobLeaves]; norm_num)]
+    length_levelCells (by rw [length_blobLeaves]; norm_num)]
   simp
 
 theorem length_rootLeaves (r L : ℕ) (syms : ℕ → ℕ → List E) : (rootLeaves r L syms).length = 2 ^ L := by
   simp [rootLeaves]
 
-theorem length_rootsCells (r L : ℕ) (syms : ℕ → ℕ → List E) : (rootsCells r L syms).length = 4 * 2 ^ L := by
-  rw [rootsCells, List.length_append, length_treeCells (length_rootLeaves r L syms)]
+theorem length_rootsCells (r L : ℕ) (syms : ℕ → ℕ → List E) : (rootsCells r L syms).length = 6 * 2 ^ L := by
+  rw [rootsCells, List.length_append, length_levelCells (length_rootLeaves r L syms)]
   have := Nat.one_le_two_pow (n := L)
   simp only [List.length_cons, List.length_nil]
   omega
@@ -119,30 +122,18 @@ theorem runSum_full {i : ℕ}
 
 /-- **A cell's check returns its digest's cells and its dot product.** -/
 theorem cellRets_eq (i h : ℕ) :
-    cellRets (syms i h) (colWs z h) = digestCells (cellD syms i h) ++ [cellDot syms z i h] := rfl
+    cellRets (syms i h) (colWs z h) = digestOdd (cellD syms i h) ++ [cellDot syms z i h] := rfl
 
 /-! ## Words of a region -/
 
-theorem regionCells_leaf {i h : ℕ} (hh : h < 128) :
-    (regionCells syms z i).getD (2 * h) 0 = (digestHalves (cellD syms i h)).1 ∧
-      (regionCells syms z i).getD (2 * h + 1) 0 = (digestHalves (cellD syms i h)).2 := by
-  have hl := length_treeCells (k := 7) (length_blobLeaves syms i)
-  have hp : (pairCells (blobLeaves syms i)).length = 256 := by
-    rw [length_pairCells, length_blobLeaves]
-  have htree : treeCells (blobLeaves syms i) 7 = pairCells (blobLeaves syms i) ++
-      (List.range 7).flatMap fun l => pairCells (treeLvl (blobLeaves syms i) (l + 1)) := by
-    rw [treeCells, List.range_succ_eq_map, List.flatMap_cons, List.flatMap_map]
-    rfl
-  have e : ∀ j < 256, (regionCells syms z i).getD j 0 = (pairCells (blobLeaves syms i)).getD j 0 := by
-    intro j hj
-    rw [regionCells, List.append_assoc, List.getD_append _ _ _ _ (by rw [hl]; omega), htree,
-      List.getD_append _ _ _ _ (by rw [hp]; exact hj)]
-  rw [e _ (by omega), e _ (by omega), (pairCells_getD _ h).1, (pairCells_getD _ h).2]
+theorem regionCells_leaf {i h j : ℕ} (hh : h < 128) (hj : j < 3) :
+    (regionCells syms z i).getD (3 * h + j) 0 = (digestOdd (cellD syms i h)).getD j 0 := by
+  rw [regionCells, List.append_assoc, levelCells_leaf _ _ _ (by rw [length_blobLeaves]; exact hh) hj]
   simp [blobLeaves, hh]
 
 theorem regionCells_sum {i h : ℕ} (hh : h ≤ 128) :
-    (regionCells syms z i).getD (512 + h) 0 = runSum syms z i h := by
-  have hl := length_treeCells (k := 7) (length_blobLeaves syms i)
+    (regionCells syms z i).getD (guest_const% DA_SUM + h) 0 = runSum syms z i h := by
+  have hl := length_levelCells (k := 7) (length_blobLeaves syms i)
   rw [regionCells, List.getD_append_right _ _ _ _ (by simp [hl])]
   simp [hl, List.getD_eq_getElem?_getD, show h < 129 by omega]
 

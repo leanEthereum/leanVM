@@ -80,9 +80,6 @@ theorem dropR_eq (l : List α) : ∀ k : Nat, dropR l k = l.drop k
   | 0 => rfl
   | k + 1 => by show (dropR l k).tail = _; rw [dropR_eq l k, List.tail_drop]
 
-theorem getD_dropR (l : List α) (a c : Nat) (d : α) : (dropR l a).getD c d = l.getD (a + c) d := by
-  rw [dropR_eq, List.getD_eq_getElem?_getD, List.getElem?_drop, ← List.getD_eq_getElem?_getD]
-
 end
 end LeanVM.Guest.B2C
 

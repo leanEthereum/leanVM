@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.LeanPcs.Shape
 public import LeanVM.Guest.B1.Common.Basic
+public import LeanVM.Guest.B1.LeanPcs.NodeCells
 public import LeanVM.Guest.LeanPcs.Hashes
 public import LeanVM.Protocol.LeanPcs.RunWithHash
 import LeanVM.Guest.GuestConst
@@ -97,11 +98,6 @@ abbrev recLeaf : ℕ := guest_const% REC_LEAF
 abbrev recRest : ℕ := guest_const% REC_REST
 
 /-! ## A digest's cells -/
-
-/-- A digest in the odd layout, `(0, d0) (d1, d2) (d3, d4)`: a node as a `KECCAK` leaves it. -/
-def digestOdd (d : Digest320) : List E :=
-  [E.ofLimbs 0 (K.ofLane d[0]) 0, E.ofLimbs (K.ofLane d[1]) (K.ofLane d[2]) 0,
-    E.ofLimbs (K.ofLane d[3]) (K.ofLane d[4]) 0]
 
 /-- A digest in the even layout, `(d0, d1) (d2, d3) (d4, 0)`. -/
 def digestEven (d : Digest320) : List E :=

@@ -89,12 +89,5 @@ theorem mem_storesIn {P : List Stmt} {L : List Atom}
 theorem mDaZC_ok : (atomsIn mDaZ).any (atomEqb (.const (.n (val% «main» "s63.e.s0#0")) (word 0 0))) = true ∧
     (atomsIn mDaZ).any (atomEqb (.const (.n (val% «main» "s63.e.s1#0")) (word 0 0))) = true := by decide +kernel
 
-/-- The own DA claim's digest, its chain on `mDa`'s atoms but the stores. -/
-noncomputable def daSpec : ChainSpec := pairSpec (.n (val% «main» "root_0")) (.n (val% «main» "root_1")) (.n (val% «main» "z_low")) (.n (val% «main» "top[0]")) (noStores mDa)
-
-theorem daSpec_ok : daSpec.check (noStores mDa) = true ∧
-    daSpec.lastOuts = [.n (val% «main» "s63.t.s3#0"), .n (val% «main» "s63.t.s3#0[1]")] := by
-  decide +kernel
-
 end
 end LeanVM.Guest.B1.Main

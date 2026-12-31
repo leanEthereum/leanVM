@@ -1509,7 +1509,7 @@ def vectorStatement : NodeStatement :=
 /-! ### The DA claim -/
 
 /-- A root. -/
-def root : Digest256 := keccak256 []
+def root : LeanPcs.Digest320 := LeanDa.shakeOver keccakF1600 []
 
 #guard LeanVM.Da.membershipChallengeOf root != 0
 

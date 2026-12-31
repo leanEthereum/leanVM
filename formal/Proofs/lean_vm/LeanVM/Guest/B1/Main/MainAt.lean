@@ -298,7 +298,7 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
     rfl
   -- the calls
   have cDa : (if m.nd = 1 then mDa else mDaZ).filterMap Main.Stmt.callS =
-      if m.nd = 1 then [(none, fn_idx% «da_verify», [.n (val% «main» "root_0~4")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")])]
+      if m.nd = 1 then [(none, fn_idx% «da_verify», [.n (val% «main» "root_0~4")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "root_2"), .n (val% «main» "z")])]
       else [] := by
     split
     · exact mDa_calls
@@ -420,13 +420,14 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
         refine ⟨rfl, rfl, fun _ => ⟨?_, ?_⟩, trivial⟩
         · show [σ (.n (val% «main» "root_0~4"))] = _
           rw [hv.tabsDa]
-        · rw [(r1 rfl).1]; show [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z"))] = _
-          rw [hO (by decide), hO (by decide), hO (by decide)]
+        · rw [(r1 rfl).1]; show [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "root_2")), σ (.n (val% «main» "z"))] = _
+          rw [hO (by decide), hO (by decide), hO (by decide), hO (by decide)]
           have hl4 := hb.daR hnd1
           obtain ⟨x0, u0, h0', l0⟩ := exists_of_length_succ hl4
           obtain ⟨x1, u1, rfl, l1⟩ := exists_of_length_succ l0
           obtain ⟨x2, u2, rfl, l2⟩ := exists_of_length_succ l1
-          obtain rfl := List.eq_nil_of_length_eq_zero l2
+          obtain ⟨x3, u3, rfl, l3⟩ := exists_of_length_succ l2
+          obtain rfl := List.eq_nil_of_length_eq_zero l3
           simp [mOrc, h0']
       · rename_i hnd1
         rw [ite_neg' hnd1] at hoB

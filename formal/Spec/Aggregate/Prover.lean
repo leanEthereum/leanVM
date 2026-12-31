@@ -100,7 +100,7 @@ structure BlobMatrix where
 /-- The matrix as the node's witness holds it. -/
 def BlobMatrix.witness (matrix : BlobMatrix) : Da.MatrixWitness := ⟨matrix.rows⟩
 
-def BlobMatrix.commitment (matrix : BlobMatrix) : Digest256 :=
+def BlobMatrix.commitment (matrix : BlobMatrix) : LeanPcs.Digest320 :=
   LeanDa.commitCells keccakF1600 (LeanDa.cellsOfRows matrix.rows)
 
 /-- The list sorted by `key`, the first of equal keys kept: stable. -/
@@ -124,9 +124,9 @@ structure Request where
   logInvRate : Nat
 
 /-- The DA roots the node may publish, the default first: its blobs', else a child's or none. -/
-def Request.daRoots (request : Request) : List (Option (Vector UInt8 32)) :=
+def Request.daRoots (request : Request) : List (Option (Vector UInt8 40)) :=
   match request.blobs with
-  | some matrix => [some (bytesOfDigest matrix.commitment)]
+  | some matrix => [some (bytesOfRoot matrix.commitment)]
   | none => (request.children.map fun (claims, _) ↦ claims.daCommitment).filter (·.isSome) ++ [none]
 
 /-- The raw signatures the node proves: sorted by claim, of several on one claim the first given,

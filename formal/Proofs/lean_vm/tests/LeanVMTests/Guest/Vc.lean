@@ -21,6 +21,7 @@ import LeanVM.Core.Renumber
 import LeanVM.Core.Value.Pigeonhole
 import LeanVM.Core
 import LeanVM.Guest.Batch.Def
+import LeanVM.Guest.B1.Da.Nodes
 import LeanVM.Core.Value.Tower
 import LeanVM.Guest.Data.Functions
 import LeanVM.Core.Code
@@ -271,12 +272,12 @@ example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInst
   guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 0) (by decide +kernel) rfl
     (by decide +kernel)
 
-/-- `main`'s `KECCAK`, a plain digest in the even layout: the DA claim it checks directly
-(`keccak([root_0, root_1], [z, 0], own_da[0:2])`), its two cells written from `fp[146]`. -/
-example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 12563)) =
-    some (OffsetInstruction.keccak 129 130 145 140 132 148 133 146 133 133
-        (.mk { two := true })).toLeanIsaInstruction :=
-  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 12563) (by decide +kernel) rfl
+/-- `main`'s `KECCAK` of the DA claim it checks directly, a plain digest read in the odd layout (the root's three cells,
+`z`'s low limbs and its top limb, then the padding), its two cells written from `fp[137]`. -/
+example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 12549)) =
+    some (OffsetInstruction.keccak 118 119 120 136 130 139 122 137 122 122
+        (.mk { odd := true, two := true })).toLeanIsaInstruction :=
+  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 12549) (by decide +kernel) rfl
     (by decide +kernel)
 
 /-- The last slot is padding. -/
@@ -593,7 +594,7 @@ private def zeroMatrix : LeanVM.Aggregate.BlobMatrix := ⟨[zeroRow], ⟨le_rfl,
 `output` is sorted, has no signature claim and no leanPCS statement, and holds the matrix's root. -/
 private theorem zeroMatrix_valid (output : Option LeanVM.Aggregate.AggregateClaims)
     (ho : ∀ c ∈ output, c.Sorted = true ∧ c.xmss = [] ∧ c.sphincs = [] ∧ c.leanPcs = [] ∧
-      c.daCommitment = some (LeanVM.Aggregate.bytesOfDigest zeroMatrix.commitment)) :
+      c.daCommitment = some (LeanVM.Aggregate.bytesOfRoot zeroMatrix.commitment)) :
     LeanVM.Aggregate.Request.Valid ⟨[], [], [], [], some zeroMatrix, output, 1⟩ := by
   open LeanVM.Aggregate in
   have hrows : zeroMatrix.rows = [zeroRow] := rfl
@@ -629,7 +630,7 @@ example : LeanVM.Aggregate.Request.Valid ⟨[], [], [], [], some zeroMatrix, non
 root. -/
 example : LeanVM.Aggregate.Request.Valid
     ⟨[], [], [], [], some zeroMatrix,
-      some ⟨[], [], [], some (LeanVM.Aggregate.bytesOfDigest zeroMatrix.commitment)⟩, 1⟩ :=
+      some ⟨[], [], [], some (LeanVM.Aggregate.bytesOfRoot zeroMatrix.commitment)⟩, 1⟩ :=
   zeroMatrix_valid _
     (by simp [LeanVM.Aggregate.AggregateClaims.Sorted, LeanVM.Aggregate.StrictlySorted])
 
@@ -1614,9 +1615,9 @@ example {S : KeccakState} {x : E} {outs : List E}
 #guard_msgs in
 #print axioms LeanVM.Guest.Ref.hash2_pair
 
-/-- info: 'LeanVM.Guest.Value.Keccak.paddingBlobRoot_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.B1.Da.paddingBlobRoot_eq_daPadRoot' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms paddingBlobRoot_eq
+#print axioms LeanVM.Guest.B1.Da.paddingBlobRoot_eq_daPadRoot
 
 /-- info: 'LeanVM.Guest.Value.Keccak.keccakF_zero' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

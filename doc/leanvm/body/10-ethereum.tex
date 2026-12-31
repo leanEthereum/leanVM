@@ -33,7 +33,7 @@ $32$ bytes & Fiat-Shamir IV\\
 $32$ bytes & leanXMSS claim list digest\\
 $32$ bytes & leanSPHINCS claim list digest\\
 $32$ bytes & leanPCS statement list digest\\
-$32$ bytes & DA digest $H(\daroot,\dachal)$ (zeros if none)\\
+$32$ bytes & DA digest $H(\daroot,\dachal)$, \S\ref{sec:da-membership} (zeros if none)\\
 $(\kbc+5)\times24$ bytes & deferred bytecode point and value\\
 \hline
 \end{tabular}
@@ -66,7 +66,7 @@ A node with $n$ children ($n\le32$) combines the claim each child carries with t
 
 Erasure coding makes data recoverable from a subset of its encoded symbols. Sampling checks whether those symbols can be retrieved, but does not establish that they form a valid encoding. An approach using leanVM was introduced in \href{https://frisitano.github.io/slides/presentations/leanvm-fold-in-circuit-das-2026-05-08/index.html}{Risitano's presentation} and developed in LeanDA~\cite{LeanDA} by Meng, Wagner, Kadianakis and Risitano: commit to an encoded matrix and prove every row is a codeword, then sample authenticated cells. A formal security proof can be found in \cite{LeanDASecurity}.
 
-Our construction uses Keccak-256 and the additive Reed-Solomon encoder of the PCS, on symbols of $\E$, one VM word each, with a different commitment (\S\ref{sec:da-commit}) and codeword membership test (\S\ref{sec:da-membership}) from LeanDA's. The polynomial basis, transform, and membership lemmas are collected in Annex~\ref{app:ntt}.
+Our construction uses SHAKE256 and the additive Reed-Solomon encoder of the PCS, on symbols of $\E$, one VM word each, with a different commitment (\S\ref{sec:da-commit}) and codeword membership test (\S\ref{sec:da-membership}) from LeanDA's. The polynomial basis, transform, and membership lemmas are collected in Annex~\ref{app:ntt}.
 
 
 \subsubsection{The commitment}\label{sec:da-commit}
@@ -89,7 +89,7 @@ $\nblob$ & $1$ to $32$ & dynamic parameter\\
 \end{center}
 The matrix always has $32$ rows: zero codewords pad the $\nblob$ blobs, and the root binds this padded matrix.
 
-Let $H$ denote the hash and $e_{i,j}$ the hash of cell $j$ in row $i$, its symbols in order, each as its two little-endian $64$-bit limbs. Each row has a Merkle tree of its own: its leaves are $e_{i,0},\ldots,e_{i,127}$, each inner node is the hash of its two children, and its root is $\dablob{i}$. The left child of $\dablob{i}$ covers the first $\kdim/\cellsz$ cells, the original blob. Let $\datree$ be the root of the Merkle tree whose leaves are the row roots of the padded matrix, each padding row having the zero codeword's root. The commitment is $\daroot=H(\datree,\nblob)$, $\nblob$ serialized as a $32$-byte little-endian integer (Figure~\ref{fig:da-hashing}). A sampled cell is authenticated by its path to its row's root, then that root's path to $\datree$: $7+5=12$ siblings, whatever $\nblob$, the verifier hashing the end of the path with $\nblob$.
+Let $\hda$ denote SHAKE256 read to $320$ bits ($160$-bit collision resistance). Let $e_{i,j}$ be the hash $\hda$ of cell $j$ in row $i$, its symbols in order, each as its two little-endian $64$-bit limbs. Each row has a Merkle tree of its own: its leaves are $e_{i,0},\ldots,e_{i,127}$, each inner node is the hash of its two children, and its root is $\dablob{i}$. The left child of $\dablob{i}$ covers the first $\kdim/\cellsz$ cells, the original blob. Let $\datree$ be the root of the Merkle tree whose leaves are the row roots of the padded matrix, each padding row having the zero codeword's root. The commitment is $\daroot=\hda(\datree,\nblob)$, $\nblob$ serialized as a $32$-byte little-endian integer (Figure~\ref{fig:da-hashing}). A sampled cell is authenticated by its path to its row's root, then that root's path to $\datree$: $7+5=12$ siblings, whatever $\nblob$, the verifier hashing the end of the path with $\nblob$.
 
 \begin{figure}[htbp]
 \centering
@@ -133,7 +133,7 @@ Let $H$ denote the hash and $e_{i,j}$ the hash of cell $j$ in row $i$, its symbo
 \draw[edge] (row0.west) -- (row01) -- (row1.west);
 \draw[edge] (row2.west) -- (row23) -- (row3.west);
 \draw[edge] (row01) -- (root) -- (row23);
-\node[align=center] at (4,-3.05) {Each rectangle: one $2$ KiB cell, labelled by\\its digest $e_{i,j}=H(\text{cell}_{i,j})$.};
+\node[align=center] at (4,-3.05) {Each rectangle: one $2$ KiB cell, labelled by\\its digest $e_{i,j}=\hda(\text{cell}_{i,j})$.};
 
 \node[anchor=west,font=\small\bfseries,orange!85!black] at (-0.3,-3.85) {Expand row $3$};
 \node[anchor=west] at (2.6,-3.85) {The same tree is built for every row.};
@@ -161,7 +161,7 @@ Let $H$ denote the hash and $e_{i,j}$ the hash of cell $j$ in row $i$, its symbo
 
 A row is valid exactly when it consists of evaluations of a polynomial of degree less than $\kdim$. On our additive domain at rate $1/2$, such rows are orthogonal to every codeword, and this condition also characterizes them: the code is self-dual (Corollary~\ref{cor:rs-dual}). This gives an efficient membership test.
 
-The challenge is one element $\dachal\in\E$, drawn from the VM's transcript (\S\ref{sec:e2e-fiat-shamir}) with the hash of \texttt{leanDA/rs-membership/v1} as IV and $\daroot$ as public input, as its first challenge. It defines $\dual$ by \eqref{eq:dual-product} and $\davec=(\dual(x))_{x\in\dom}$. The statement carries $H(\daroot,\dachal)$, $\dachal$ serialized as its three little-endian $64$-bit limbs and $8$ zero bytes.
+The challenge is one element $\dachal\in\E$, drawn from the VM's transcript (\S\ref{sec:e2e-fiat-shamir}) with the hashes of \texttt{leanDA/rs-membership/v1} as IV and of $\daroot$ as public input, as its first challenge. It defines $\dual$ by \eqref{eq:dual-product} and $\davec=(\dual(x))_{x\in\dom}$. The statement carries $H(\daroot,\dachal)$, $\dachal$ serialized as its three little-endian $64$-bit limbs and $8$ zero bytes.
 
 The guest recomputes $\daroot$, takes $\dachal$ as a hint, computes $\davec$ and checks
 \[

@@ -44,7 +44,7 @@ evaluation). `off_block`: its block at the counter `x` holds when, for each `j <
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
 
@@ -87,7 +87,7 @@ theorem off_block {b : ℕ} (hb : b < 7) {x N off st : E} (sv tv : ℕ → E)
   have hok := offLoop_ok b hb
   simp only [offLoopOk, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨hs, hl⟩, -⟩ := hok
-  refine ⟨Val.ofArgs (offVals x N off st sv tv), by rw [params_of_shape hs hl]; rfl, ?_⟩
+  refine ⟨Val.ofArgs (offVals x N off st sv tv), by rw [Main.loopShapeF_params hs hl]; rfl, ?_⟩
   rw [loopPre_of_body (stmtsEqb_sound (offLoops_body b hb)) (by
     simp only [List.all_map, List.all_eq_true]; intro a _; rfl)]
   intro s hs'
@@ -177,7 +177,7 @@ arguments are theirs and whose results are none.
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1 (CompleteAtDTB KidsDTB kidsBoundL Kid CallsMatch OutsOk RegionsOk Returns)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
@@ -230,7 +230,7 @@ end LeanVM.Guest.B1.Da
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen eOfNat)
 open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
 open LeanVM.Guest.B1 (CompleteAtDTB completeAt_flatOutDTB flatCalls flatMap_loadsEv Kid Returns)

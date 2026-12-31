@@ -14,6 +14,11 @@ import LeanVM.Guest.B1.Da.CellLink
 public import LeanVM.Guest.B1.Digest.Steps
 public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.B1.Da.DualMath
+public import LeanVM.Guest.B1.Da.Interface
+import LeanVM.Guest.B1.Da.CellRef
+public import LeanVM.Guest.GuestConst
+-- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
+import LeanVM.Guest.Data.Consts
 
 /-!
 # `da_verify_cell`, sound
@@ -51,9 +56,7 @@ theorem da_verify_cell_val {C : CallRel} {rd : Reader} {σ : Val} {args rets : L
     ∃ lv, args = [lv] ∧ (cellSymsOf σ).length = LeanDa.cellSymbols ∧
       ReadsAt rd lv (memRun rd lv 128) ∧ (memRun rd lv 128).length = LeanDa.cellSymbols ∧
       (∀ c ∈ cellSymsOf σ, c.limb 2 = 0) ∧
-      rets = digestCells (keccak256 (Value.Keccak.cellsBytes (cellSymsOf σ))) ++
-        [((List.range LeanDa.cellSymbols).map fun e ↦
-          (memRun rd lv 128).getD e 0 * (cellSymsOf σ).getD e 0).sum] := by
+      rets = cellRets (cellSymsOf σ) (memRun rd lv 128) := by
   obtain ⟨ep, hpos, hsat, hret⟩ := check_fwd_at cell_linked cell_owners hb
   obtain ⟨hr, ht, hd⟩ := cellRef_sat hsat
   have hlv : σ (.n 0) = cellMap.rho σ .lvals := List.head_eq_of_cons_eq ep
@@ -81,15 +84,16 @@ open LeanVM.Guest.B1.Digest
 /-! ## The bodies -/
 
 /-- `da_verify_blob_loop0(x, weights, base)`'s body: cell `log x`, `da_verify_cell` on
-`weights[x]`, its sum added to the running sum (words `512`, `513` through `base·x`), its digest
-the leaf at `base·x²`; then the next cell while `x·g ≠ g^128`. -/
+`weights[x]`, its sum added to the running sum (words `DA_SUM`, `DA_SUM + 1` through `base·x`), its digest's
+three cells the leaf at `base·x³`; then the next cell while `x·g ≠ g^128`. -/
 def cBody : List Stmt :=
   [.atom (.mul (.n (val% «da_verify_blob_loop0» "d0~3")) (.n (val% «da_verify_blob_loop0» "weights")) (.n (val% «da_verify_blob_loop0» "xb"))), .atom (.load (.n (val% «da_verify_blob_loop0» "d0~4")) (.n (val% «da_verify_blob_loop0» "d0~3")) 0),
-    .call fn_idx% «da_verify_cell» [.n (val% «da_verify_blob_loop0» "d0~4")] [.n (val% «da_verify_blob_loop0» "d0"), .n (val% «da_verify_blob_loop0» "d1"), .n (val% «da_verify_blob_loop0» "s")],
-    .atom (.mul (.n (val% «da_verify_blob_loop0» "chain")) (.n (val% «da_verify_blob_loop0» "base")) (.n (val% «da_verify_blob_loop0» "xb"))), .atom (.load (.n (val% «da_verify_blob_loop0» "s2#0")) (.n (val% «da_verify_blob_loop0» "chain")) 512),
-    .atom (.add (.n (val% «da_verify_blob_loop0» "s2#1")) (.n (val% «da_verify_blob_loop0» "s2#0")) (.n (val% «da_verify_blob_loop0» "s"))), .atom (.load (.n (val% «da_verify_blob_loop0» "s2#1")) (.n (val% «da_verify_blob_loop0» "chain")) 513),
-    .atom (.mul (.n (val% «da_verify_blob_loop0» "leaf~0")) (.n (val% «da_verify_blob_loop0» "xb")) (.n (val% «da_verify_blob_loop0» "xb"))), .atom (.mul (.n (val% «da_verify_blob_loop0» "leaf")) (.n (val% «da_verify_blob_loop0» "base")) (.n (val% «da_verify_blob_loop0» "leaf~0"))),
-    .atom (.load (.n (val% «da_verify_blob_loop0» "d0")) (.n (val% «da_verify_blob_loop0» "leaf")) 0), .atom (.load (.n (val% «da_verify_blob_loop0» "d1")) (.n (val% «da_verify_blob_loop0» "leaf")) 1),
+    .call fn_idx% «da_verify_cell» [.n (val% «da_verify_blob_loop0» "d0~4")] [.n (val% «da_verify_blob_loop0» "d0"), .n (val% «da_verify_blob_loop0» "d1"), .n (val% «da_verify_blob_loop0» "d2"), .n (val% «da_verify_blob_loop0» "s")],
+    .atom (.mul (.n (val% «da_verify_blob_loop0» "chain")) (.n (val% «da_verify_blob_loop0» "base")) (.n (val% «da_verify_blob_loop0» "xb"))), .atom (.load (.n (val% «da_verify_blob_loop0» "s2#0")) (.n (val% «da_verify_blob_loop0» "chain")) (guest_const% DA_SUM)),
+    .atom (.add (.n (val% «da_verify_blob_loop0» "s2#1")) (.n (val% «da_verify_blob_loop0» "s2#0")) (.n (val% «da_verify_blob_loop0» "s"))), .atom (.load (.n (val% «da_verify_blob_loop0» "s2#1")) (.n (val% «da_verify_blob_loop0» "chain")) (guest_const% DA_SUM + 1)),
+    .atom (.mul (.n (val% «da_verify_blob_loop0» "leaf~0")) (.n (val% «da_verify_blob_loop0» "xb")) (.n (val% «da_verify_blob_loop0» "xb"))), .atom (.mul (.n (val% «da_verify_blob_loop0» "leaf~1")) (.n (val% «da_verify_blob_loop0» "leaf~0")) (.n (val% «da_verify_blob_loop0» "xb"))),
+    .atom (.mul (.n (val% «da_verify_blob_loop0» "leaf")) (.n (val% «da_verify_blob_loop0» "base")) (.n (val% «da_verify_blob_loop0» "leaf~1"))),
+    .atom (.load (.n (val% «da_verify_blob_loop0» "d0")) (.n (val% «da_verify_blob_loop0» "leaf")) 0), .atom (.load (.n (val% «da_verify_blob_loop0» "d1")) (.n (val% «da_verify_blob_loop0» "leaf")) 1), .atom (.load (.n (val% «da_verify_blob_loop0» "d2")) (.n (val% «da_verify_blob_loop0» "leaf")) 2),
     .atom (.const (.n (val% «da_verify_blob_loop0» "s7#0")) (word 2 0)), .atom (.mul (.n (val% «da_verify_blob_loop0» "s7#1")) (.n (val% «da_verify_blob_loop0» "xb")) (.n (val% «da_verify_blob_loop0» "s7#0"))),
     .atom (.const (.n (val% «da_verify_blob_loop0» "s7#2")) (word 325 0)), .atom (.add (.n (val% «da_verify_blob_loop0» "s7#3")) (.n (val% «da_verify_blob_loop0» "s7#1")) (.n (val% «da_verify_blob_loop0» "s7#2"))),
     .atom (.const (.n (val% «da_verify_blob_loop0» "s7#4")) (word 2 0)), .atom (.mul (.n (val% «da_verify_blob_loop0» "s7#5")) (.n (val% «da_verify_blob_loop0» "xb")) (.n (val% «da_verify_blob_loop0» "s7#4"))),
@@ -98,32 +102,33 @@ def cBody : List Stmt :=
 /-- `da_verify_blob_loop0`, checked. -/
 def cOk (fn : Fn) : Bool := decide (fn.params = [.n (val% «da_verify_blob_loop0» "xb"), .n (val% «da_verify_blob_loop0» "weights"), .n (val% «da_verify_blob_loop0» "base")]) && stmtsEqb fn.body cBody
 
-/-- `da_verify_blob(weights)`'s body: its region (`HeapBuf(641)`), the running sum's first word
+/-- `da_verify_blob(weights)`'s body: its region (`HeapBuf(DA_REGION)`), the running sum's first word
 `0`, the cell loop from `1`, the sum's last word `0`, the root of the region's tree. -/
 def blobBody : List Stmt :=
-  [.atom (.hint (.alloc (.n (val% «da_verify_blob» "base")) 641)), .atom (.const (.n (val% «da_verify_blob» "s1#0")) (word 0 0)), .atom (.load (.n (val% «da_verify_blob» "s1#0")) (.n (val% «da_verify_blob» "base")) 512),
+  [.atom (.hint (.alloc (.n (val% «da_verify_blob» "base")) guest_const% DA_REGION)), .atom (.const (.n (val% «da_verify_blob» "s1#0")) (word 0 0)), .atom (.load (.n (val% «da_verify_blob» "s1#0")) (.n (val% «da_verify_blob» "base")) (guest_const% DA_SUM)),
     .atom (.const (.n (val% «da_verify_blob» "s2#0")) (word 1 0)), .call fn_idx% «da_verify_blob_loop0» [.n (val% «da_verify_blob» "s2#0"), .n (val% «da_verify_blob» "weights"), .n (val% «da_verify_blob» "base")] [],
-    .atom (.load (.n (val% «da_verify_blob» "s3#0")) (.n (val% «da_verify_blob» "base")) 640), .atom (.const (.n (val% «da_verify_blob» "s3#1")) (word 0 0)), .atom (.assertEq (.n (val% «da_verify_blob» "s3#0")) (.n (val% «da_verify_blob» "s3#1"))),
-    .call fn_idx% «da_levels__L128_L7» [.n (val% «da_verify_blob» "base")] [.n (val% «da_verify_blob» "b0"), .n (val% «da_verify_blob» "b1")], .atom (.copy (.n (val% «da_verify_blob» "s5#0")) (.n (val% «da_verify_blob» "b0"))),
-    .atom (.copy (.n (val% «da_verify_blob» "s5#0[1]")) (.n (val% «da_verify_blob» "b1"))), .ret [.n (val% «da_verify_blob» "s5#0"), .n (val% «da_verify_blob» "s5#0[1]")]]
+    .atom (.load (.n (val% «da_verify_blob» "s3#0")) (.n (val% «da_verify_blob» "base")) (guest_const% DA_SUM + guest_const% DA_CELLS)), .atom (.const (.n (val% «da_verify_blob» "s3#1")) (word 0 0)), .atom (.assertEq (.n (val% «da_verify_blob» "s3#0")) (.n (val% «da_verify_blob» "s3#1"))),
+    .call fn_idx% «da_levels__L128_L7» [.n (val% «da_verify_blob» "base")] [.n (val% «da_verify_blob» "b0"), .n (val% «da_verify_blob» "b1"), .n (val% «da_verify_blob» "b2")], .atom (.copy (.n (val% «da_verify_blob» "s5#0")) (.n (val% «da_verify_blob» "b0"))),
+    .atom (.copy (.n (val% «da_verify_blob» "s5#0[1]")) (.n (val% «da_verify_blob» "b1"))), .atom (.copy (.n (val% «da_verify_blob» "s5#0[2]")) (.n (val% «da_verify_blob» "b2"))), .ret [.n (val% «da_verify_blob» "s5#0"), .n (val% «da_verify_blob» "s5#0[1]"), .n (val% «da_verify_blob» "s5#0[2]")]]
 
 /-- `da_verify_blob`, checked. -/
 def blobOk (fn : Fn) : Bool := decide (fn.params = [.n (val% «da_verify_blob» "weights")]) && stmtsEqb fn.body blobBody
 
 /-! ## The frames -/
 
-/-- The valuation of `da_verify_blob`'s call on the weights at `w` returning `c0, c1`, at the frame
-map `Vm`. -/
-def blobV (Vm : FrameMap) (w c0 c1 : E) : Val := Vm fn_idx% «da_verify_blob» [w] [c0, c1]
+/-- The valuation of `da_verify_blob`'s call on the weights at `w` returning `c0, c1, c2`, at the
+frame map `Vm`. -/
+def blobV (Vm : FrameMap) (w c0 c1 c2 : E) : Val := Vm fn_idx% «da_verify_blob» [w] [c0, c1, c2]
 
 /-- The valuation of cell `h`'s iteration of that call's cell loop. -/
-def blobCellV (Vm : FrameMap) (w c0 c1 : E) (h : ℕ) : Val :=
-  Vm fn_idx% «da_verify_blob_loop0» [gen ^ h, w, blobV Vm w c0 c1 (.n (val% «da_verify_blob» "base"))] []
+def blobCellV (Vm : FrameMap) (w c0 c1 c2 : E) (h : ℕ) : Val :=
+  Vm fn_idx% «da_verify_blob_loop0» [gen ^ h, w, blobV Vm w c0 c1 c2 (.n (val% «da_verify_blob» "base"))] []
 
 /-- The symbols of cell `h` of that blob: its cell check's. -/
-def blobSyms (Vm : FrameMap) (w c0 c1 : E) (h : ℕ) : List E :=
-  cellSymsOf (Vm fn_idx% «da_verify_cell» [blobCellV Vm w c0 c1 h (.n (val% «da_verify_blob_loop0» "d0~4"))]
-    [blobCellV Vm w c0 c1 h (.n (val% «da_verify_blob_loop0» "d0")), blobCellV Vm w c0 c1 h (.n (val% «da_verify_blob_loop0» "d1")), blobCellV Vm w c0 c1 h (.n (val% «da_verify_blob_loop0» "s"))])
+def blobSyms (Vm : FrameMap) (w c0 c1 c2 : E) (h : ℕ) : List E :=
+  cellSymsOf (Vm fn_idx% «da_verify_cell» [blobCellV Vm w c0 c1 c2 h (.n (val% «da_verify_blob_loop0» "d0~4"))]
+    [blobCellV Vm w c0 c1 c2 h (.n (val% «da_verify_blob_loop0» "d0")), blobCellV Vm w c0 c1 c2 h (.n (val% «da_verify_blob_loop0» "d1")), blobCellV Vm w c0 c1 c2 h (.n (val% «da_verify_blob_loop0» "d2")),
+      blobCellV Vm w c0 c1 c2 h (.n (val% «da_verify_blob_loop0» "s"))])
 
 /-- **The weights at `w` are the dual codeword of `z`**, column by column: `weights[h]` is a
 pointer to the entries `128 h + e`. -/

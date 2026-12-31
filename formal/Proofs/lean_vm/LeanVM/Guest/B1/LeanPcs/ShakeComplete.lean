@@ -74,9 +74,6 @@ theorem keccakHolds_pairEven {f : KeccakFlags} (hv : f.val = false) (hodd : f.od
 def shState (k r : ℕ) (dr sr : Digest320) : KeccakState :=
   keccakF1600 (if k / 2 ^ r % 2 = 0 then pairBlock dr sr else pairBlock sr dr)
 
-/-- A state's cell `c` in the odd layout, zero past its thirteen. -/
-def stateCell (S : KeccakState) (c : ℕ) : E := if h : c < 13 then cellsOfState S true ⟨c, h⟩ else 0
-
 /-- The words of level `r`'s values before its `KECCAK`'s: the sibling's cells, then the cells the
 block reads beside the node's and the sibling's. -/
 def shPrepW (k r : ℕ) (dr sr : Digest320) : List E :=
@@ -148,10 +145,6 @@ theorem length_shPrepW (k r : ℕ) (dr sr : Digest320) :
   · rename_i h
     rw [show k / 2 ^ r % 2 = 1 by omega]
     rfl
-
-theorem stateCell_of_lt (S : KeccakState) {c : ℕ} (h : c < 13) :
-    stateCell S c = cellsOfState S true ⟨c, h⟩ := by
-  simp [stateCell, h]
 
 /-! ### Reading the frame -/
 

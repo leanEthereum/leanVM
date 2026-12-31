@@ -95,6 +95,15 @@ theorem flatDigest_eq (d : Digest256) (tail : List ℕ) : flatDigest d tail = en
   match l, hl with
   | [a, b, c, e], _ => rfl
 
+/-- A DA root: its five lanes. -/
+def flatRoot (d : LeanPcs.Digest320) (tail : List ℕ) : List ℕ :=
+  d[0].toNat :: d[1].toNat :: d[2].toNat :: d[3].toNat :: d[4].toNat :: tail
+
+theorem flatRoot_eq (d : LeanPcs.Digest320) (tail : List ℕ) : flatRoot d tail = encode d ++ tail := by
+  obtain ⟨⟨l⟩, hl⟩ := d
+  match l, hl with
+  | [a, b, c, e, f], _ => rfl
+
 /-! ## The execution -/
 
 /-- **An execution, flat**: its memory's log-size `κ`, its `2^κ` words' limbs, its steps. -/
@@ -317,14 +326,14 @@ theorem flatLeanPcsOpeningProofs_eq (l : List OpenedLeanPcsClaim) (tail : List �
 def flatDaMatrix : Option (DaClaim × Da.MatrixWitness) → List ℕ → List ℕ
   | none, tail => 0 :: tail
   | some (c, m), tail =>
-    1 :: flatDigest c.daRoot (flatE c.membershipChallenge (m.rows.length :: flatRows m.rows tail))
+    1 :: flatRoot c.daRoot (flatE c.membershipChallenge (m.rows.length :: flatRows m.rows tail))
 
 theorem flatDaMatrix_eq (o : Option (DaClaim × Da.MatrixWitness)) (tail : List ℕ) :
     flatDaMatrix o tail = encode o ++ tail := by
   match o with
   | none => rfl
   | some (c, m) =>
-    rw [flatDaMatrix, flatRows_eq, flatE_eq, flatDigest_eq]
+    rw [flatDaMatrix, flatRows_eq, flatE_eq, flatRoot_eq]
     rw [encode_some, encode_prod, encode_daClaim, encode_matrixWitness]
     simp only [List.append_assoc, List.cons_append]
 
