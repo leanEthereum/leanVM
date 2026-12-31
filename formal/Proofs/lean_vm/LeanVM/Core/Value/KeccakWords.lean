@@ -103,7 +103,7 @@ theorem firstBytes_wordOfBytes {bs : List UInt8} {a b : ℕ} (hb : b ≤ bs.leng
     firstBytes (b - a) (wordOfBytes bs a b) = (bs.take b).drop a := by
   refine List.ext_getD 0 (by rw [length_firstBytes hab]; simp; omega) fun k hk ↦ ?_
   rw [length_firstBytes hab] at hk
-  have h := getD_toBytes_wordOfBytes bs a b (k := k) (by omega)
+  have h := getD_toBytes_wordOfBytes bs a b (j := k) (by omega)
   rw [ite_eq_left (by omega)] at h
   simp only [firstBytes, List.getD_eq_getElem?_getD, List.getElem?_take, List.getElem?_drop, hk, ↓reduceIte] at h ⊢
   rw [h, ite_eq_left (by omega)]
@@ -257,22 +257,22 @@ theorem size_le (l : KeccakLayout) {c : ℕ} (hc : c < 13) : l.size c ≤ 24 :=
 /-- **A `KECCAK`'s input** exists when its words are as its layout says, and is the state they hold. -/
 theorem keccakInput_eq_some_iff {l : KeccakLayout} {cells : Fin 13 → E} {input : KeccakState} :
     keccakInput l cells = some input ↔ ReadsHold l cells ∧ input = stateOfWords l cells := by
-  have h : (∀ c : Fin 13, (((cells c).toBytes.drop ((l.range c).2 - (l.range c).1)).all (· == 0)) = true) ↔
+  have checks : (∀ c : Fin 13, (((cells c).toBytes.drop ((l.range c).2 - (l.range c).1)).all (· == 0)) = true) ↔
       ReadsHold l cells := by
     refine forall_congr' fun c ↦ ?_
     rw [WordHolds, List.eq_replicate_iff]
     simp [KeccakLayout.size]
   unfold keccakInput
-  simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq, h]
+  simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq]
   constructor
   · rintro ⟨_, h, rfl⟩
-    refine ⟨?_, rfl⟩
+    refine ⟨checks.mp ?_, rfl⟩
     unfold guard at h
     split at h
     · assumption
     · exact absurd h (by simp)
   · rintro ⟨h, rfl⟩
-    exact ⟨(), ite_eq_left h, rfl⟩
+    exact ⟨(), ite_eq_left (checks.mpr h), rfl⟩
 
 /-! ### The bytes of the ranges -/
 
