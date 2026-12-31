@@ -16,7 +16,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Top NativeRustcVmArm.Vm.
 def evalS : SState := init [(144, true), (375728, false)] (.ptr 0 0) [(.X21, .ptr 1 0)]
 
 /-- The frame and the bus claim prefix, with X22 pointing into the latter. -/
-def cmpS : SState := init [(144, true), (375728, false)] (.ptr 0 0) [(.X22, .ptr 1 374088)]
+def cmpS : SState := init [(144, true), (375728, false)] (.ptr 0 0) [(.X22, .ptr 1 372736)]
 
 end
 
