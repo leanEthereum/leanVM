@@ -65,8 +65,6 @@ ram_rewrite LeanVM.Ram.Extractor.tableWidthsLit
 ram_rewrite LeanVM.Ram.Extractor.globalColumnBasesLit
 ram_rewrite LeanVM.Protocol.Verifier.keccakVirtualColumns_eq
 ram_rewrite LeanVM.Ram.Extractor.columnKappasLit
-ram_rewrite LeanVM.Ram.Extractor.keccakSlotOfLit
-ram_rewrite LeanVM.Ram.Extractor.keccakInLit
 ram_rewrite LeanVM.Ram.Extractor.opcodeCodeLit
 
 /-- A level's shape `(κ, R, ℓ, A)` from its certificate and folds, as `mkCode` builds its code. -/
