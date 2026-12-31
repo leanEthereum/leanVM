@@ -161,7 +161,7 @@ theorem WalksO.last (hd : ss = .match_ x arms :: ss1) (h : Runs e (.join jn one 
 theorem Walks.into {hh : List LHint} {lx entry : Nat} (hd : ss = .match_ x arms :: ss1)
     (hb : isSt st1 (headC e x st jn lx entry one sfp) = true) (hl : leLen Sg ss1 = true)
     (h : WalksO e ss ⟨jn, one, sfp, fs, b :: Sg⟩ st1 ps r) :
-    Walks e ss st (.chain hh jn lx entry one sfp fs (b :: Sg) :: ps) r := by
+    Walks e ss st (.chain hh jn lx entry one fs (b :: Sg) :: ps) r := by
   unfold isSt at hb
   split at hb
   · next st2 hc =>
@@ -205,7 +205,7 @@ theorem arB_cons (n : Nat) {b : List (List PStmt)} {bs : List (List (List PStmt)
 theorem sgB_cons (n : Nat) (h : arB n b = true) (h1 : sgB n Sg = true) : sgB n (b :: Sg) = true := band_iff.mpr ⟨h, h1⟩
 
 theorem blB_chain (n : Nat) {hs : List LHint} {lx entry : Nat} (h : (lt3 n jn lx entry && lt3 n one sfp sfp) = true)
-    (h1 : sgB n Sg = true) : blB n [.chain hs jn lx entry one sfp fs Sg] = true := by
+    (h1 : sgB n Sg = true) : blB n [.chain hs jn lx entry one fs Sg] = true := by
   rw [Bool.and_eq_true] at h
   simp only [blB, stB, band_iff, h.1, h.2, h1, true_and]
 

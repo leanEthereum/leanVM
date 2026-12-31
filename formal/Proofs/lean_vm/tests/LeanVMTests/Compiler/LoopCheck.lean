@@ -35,7 +35,7 @@ def counts (t : TestProgram) : List LoopCount :=
 
 /-- A call of `f` reserving a constant run of two frames. -/
 def loopCall (f : String) : PStmt :=
-  .call [] ⟨LeanVM.Dsl.fnCode f, 0, 0, 0, 0, 0, [], [], some (.constant 2), false⟩
+  .call [] ⟨LeanVM.Dsl.fnCode f, 0, 0, 0, 0, [], [], some (.constant 2)⟩
 
 #guard programs.all fun t => (placed t).all fun (tf, pf, _) =>
   !Complete.loopB (loops t) tf { pf with fn := { pf.fn with body := loopCall "f" :: pf.fn.body } }
@@ -49,7 +49,7 @@ def runSites (pf : Placed) : List CallSite := (Complete.callSites pf.fn.body).fi
 -- A call of a loop helper that reserves one frame, no run, is rejected, and so is a fused dispatch into a loop helper.
 #guard programs.all fun t => (placed t).all fun (tf, pf, _) => (runSites pf).all fun cs =>
   !Complete.loopB (loops t) tf (withFirst pf (.call [] { cs with loop := none })) &&
-    !Complete.loopB (loops t) tf (withFirst pf (.dispatch [] [cs.callee] 0 0 0 0 0 0 0 [] []))
+    !Complete.loopB (loops t) tf (withFirst pf (.dispatch [] [cs.callee] 0 0 0 0 0 0 [] []))
 
 /-- A conditional call of each callee of a loop count of `pf`, its guard no sum of its start and
 its end. -/

@@ -43,14 +43,14 @@ mutual
 instruction at `pos`, the core block from it on being `cs`. -/
 noncomputable def pbS : PStmt → List Stmt → ℕ → List RHint
   | .op _ _, _, pos => bufsAt cx pos
-  | .ite _ _ _ _ zero hasElse _ _ nonzero, cs, pos =>
+  | .ite _ _ _ zero hasElse _ _ nonzero, cs, pos =>
       match ctrlSplit cs with
       | some (.ite cv z n, _) =>
           if σ cv = 0 then bufsAt cx pos ++ pbL zero z (pos + 2)
           else if hasElse then bufsAt cx pos ++ pbL nonzero n (elseAt pos zero true)
           else bufsAt cx pos
       | _ => []
-  | .chain _ _ _ _ _ _ _ stages, cs, pos =>
+  | .chain _ _ _ _ _ _ stages, cs, pos =>
       match ctrlSplit cs with
       | some (s, rest) => bufsAt cx pos ++ pbStages stages ((s :: rest).take stages.length) (pos + 3)
       | none => []
@@ -1009,7 +1009,7 @@ theorem look_loopNext (h : List LHint) (callee : FnId) (nfp entry oc one : Cell)
     · cases hc
 
 theorem look_dispatch (h : List LHint) (callees : List FnId) (nfp back x entry one sfp : Cell) (first : ℕ)
-    (args rets : List Cell) : LS cx σ (.dispatch h callees nfp back x entry one sfp first args rets) := by
+    (args rets : List Cell) : LS cx σ (.dispatch h callees nfp back x entry one first args rets) := by
   intro pos exit cs st st' cs' hc hns
   simp only [chkS] at hc
   split at hc
@@ -1035,7 +1035,7 @@ theorem look_dispatch (h : List LHint) (callees : List FnId) (nfp back x entry o
                 obtain ⟨as, rfl, hb⟩ := drain_bq h1
                 have hcs : ctrlSplit (as.map Stmt.atom ++ Stmt.dispatch xv fs as' rs :: rest) =
                     some (.dispatch xv fs as' rs, rest) := by rw [ctrlSplit_atoms]; rfl
-                have eo : (opsS σ (.dispatch h callees nfp back x entry one sfp first args rets)
+                have eo : (opsS σ (.dispatch h callees nfp back x entry one first args rets)
                     (as.map Stmt.atom ++ Stmt.dispatch xv fs as' rs :: rest)).2 = (rest, true) := by
                   simp only [opsS, hcs]
                 rw [eo]
@@ -1178,7 +1178,7 @@ theorem look_call (h : List LHint) (c : CallSite) : LS cx σ (.call h c) := by
 
 theorem look_ite {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasElse : Bool}
     {edest one : Cell} {nonzero : List PStmt} (hz : LL cx σ zero) (hn : LL cx σ nonzero) :
-    LS cx σ (.ite h c bdest sfp zero hasElse edest one nonzero) := by
+    LS cx σ (.ite h c bdest zero hasElse edest one nonzero) := by
   intro pos exit cs st st' cs' hc hns
   simp only [chkS] at hc
   split at hc
@@ -1229,11 +1229,11 @@ theorem look_ite {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasE
           subst hne
           by_cases hcv : σ cv = 0
           · simp only [hcv, ↓reduceIte] at hnsb hwalk hwret hwf
-            have eo : opsS σ (.ite h c bdest sfp zero false edest one nonzero)
+            have eo : opsS σ (.ite h c bdest zero false edest one nonzero)
                 (as.map Stmt.atom ++ Stmt.ite cv z [] :: rest) =
                 (setJump + (opsL σ zero z).1 + (if false && (opsL σ zero z).2 then setJump else 0), rest,
                   (opsL σ zero z).2) := by simp only [opsS, hcs, hcv, ↓reduceIte]
-            have ep : pbS cx σ (.ite h c bdest sfp zero false edest one nonzero)
+            have ep : pbS cx σ (.ite h c bdest zero false edest one nonzero)
                 (as.map Stmt.atom ++ Stmt.ite cv z [] :: rest) pos =
                 bufsAt cx pos ++ pbL cx σ zero z (pos + 2) := by simp only [pbS, hcs, hcv, ↓reduceIte]
             rw [eo, ep]
@@ -1248,10 +1248,10 @@ theorem look_ite {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasE
               rw [bufHints_append, bufHints_inK_cons]
               exact hb0.close hcz
           · simp only [hcv, ↓reduceIte] at hnsb hwalk hwret hwf
-            have eo : opsS σ (.ite h c bdest sfp zero false edest one nonzero)
+            have eo : opsS σ (.ite h c bdest zero false edest one nonzero)
                 (as.map Stmt.atom ++ Stmt.ite cv z [] :: rest) = (setJump, rest, true) := by
               simp only [opsS, hcs, hcv, ↓reduceIte, Bool.false_eq_true]
-            have ep : pbS cx σ (.ite h c bdest sfp zero false edest one nonzero)
+            have ep : pbS cx σ (.ite h c bdest zero false edest one nonzero)
                 (as.map Stmt.atom ++ Stmt.ite cv z [] :: rest) pos = bufsAt cx pos := by
               simp only [pbS, hcs, hcv, ↓reduceIte, Bool.false_eq_true]
             rw [eo, ep]
@@ -1271,11 +1271,11 @@ theorem look_ite {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasE
             simp only [Bool.not_eq_true', Bool.not_eq_false, Bool.and_eq_true] at hsZ
             by_cases hcv : σ cv = 0
             · simp only [hcv, ↓reduceIte] at hnsb hwalk hwret hwf
-              have eo : opsS σ (.ite h c bdest sfp zero true edest one nonzero)
+              have eo : opsS σ (.ite h c bdest zero true edest one nonzero)
                   (as.map Stmt.atom ++ Stmt.ite cv z n :: rest) =
                   (setJump + (opsL σ zero z).1 + (if true && (opsL σ zero z).2 then setJump else 0), rest,
                     (opsL σ zero z).2) := by simp only [opsS, hcs, hcv, ↓reduceIte]
-              have ep : pbS cx σ (.ite h c bdest sfp zero true edest one nonzero)
+              have ep : pbS cx σ (.ite h c bdest zero true edest one nonzero)
                   (as.map Stmt.atom ++ Stmt.ite cv z n :: rest) pos =
                   bufsAt cx pos ++ pbL cx σ zero z (pos + 2) := by simp only [pbS, hcs, hcv, ↓reduceIte]
               rw [eo, ep]
@@ -1292,11 +1292,11 @@ theorem look_ite {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasE
                 rw [bufHints_append, bufHints_inK_cons]
                 exact hb0.close hcz
             · simp only [hcv, ↓reduceIte] at hnsb hwalk hwret hwf
-              have eo : opsS σ (.ite h c bdest sfp zero true edest one nonzero)
+              have eo : opsS σ (.ite h c bdest zero true edest one nonzero)
                   (as.map Stmt.atom ++ Stmt.ite cv z n :: rest) =
                   (setJump + (opsL σ nonzero n).1, rest, (opsL σ nonzero n).2) := by
                 simp only [opsS, hcs, hcv, ↓reduceIte]
-              have ep : pbS cx σ (.ite h c bdest sfp zero true edest one nonzero)
+              have ep : pbS cx σ (.ite h c bdest zero true edest one nonzero)
                   (as.map Stmt.atom ++ Stmt.ite cv z n :: rest) pos =
                   bufsAt cx pos ++ pbL cx σ nonzero n (elseAt pos zero true) := by
                 simp only [pbS, hcs, hcv, ↓reduceIte]
@@ -1436,7 +1436,7 @@ theorem look_stagesCons {pas : List (List PStmt)} {sts : List (List (List PStmt)
 
 theorem look_chain {h : List LHint} {join x entry one sfp : Cell} {firsts : List ℕ}
     {stages : List (List (List PStmt))} (hst : LSt cx σ stages) :
-    LS cx σ (.chain h join x entry one sfp firsts stages) := by
+    LS cx σ (.chain h join x entry one firsts stages) := by
   intro pos exit cs st st' cs' hc hns
   simp only [chkS] at hc
   split at hc
@@ -1455,12 +1455,12 @@ theorem look_chain {h : List LHint} {join x entry one sfp : Cell} {firsts : List
         simpa using ((hb.trans (fireH_bq h2)).qeq_right (qeq_add _ _)).qeq_right (qeq_add _ _)
       have hns1 : NS (walk σ (Stmt.match_ xv arms :: rest)) := by rw [walk_atoms, ns_pre] at hns; exact hns
       obtain ⟨hsf, hsr⟩ := hst (pos + 3) _ _ st' cs' hc hns1
-      have eo : opsS σ (.chain h join x entry one sfp firsts stages) (as.map Stmt.atom ++ Stmt.match_ xv arms :: rest) =
+      have eo : opsS σ (.chain h join x entry one firsts stages) (as.map Stmt.atom ++ Stmt.match_ xv arms :: rest) =
           (chainHead + (opsStages σ stages ((Stmt.match_ xv arms :: rest).take stages.length)).1,
             (Stmt.match_ xv arms :: rest).drop stages.length,
             (opsStages σ stages ((Stmt.match_ xv arms :: rest).take stages.length)).2) := by
         simp only [opsS, hcs]
-      have ep : pbS cx σ (.chain h join x entry one sfp firsts stages)
+      have ep : pbS cx σ (.chain h join x entry one firsts stages)
           (as.map Stmt.atom ++ Stmt.match_ xv arms :: rest) pos =
           bufsAt cx pos ++ pbStages cx σ stages ((Stmt.match_ xv arms :: rest).take stages.length) (pos + 3) := by
         simp only [pbS, hcs]
@@ -1482,11 +1482,11 @@ mutual
 /-- **The lookahead through a placed statement.** -/
 theorem look_stmt : ∀ s : PStmt, LS cx σ s
   | .op h o => look_op h o
-  | .ite _ _ _ _ zero _ _ _ nonzero => look_ite (look_block zero) (look_block nonzero)
-  | .chain _ _ _ _ _ _ _ stages => look_chain (look_stages stages)
+  | .ite _ _ _ zero _ _ _ nonzero => look_ite (look_block zero) (look_block nonzero)
+  | .chain _ _ _ _ _ _ stages => look_chain (look_stages stages)
   | .call h c => look_call h c
   | .loopNext h callee nfp entry oc one args consts => look_loopNext h callee nfp entry oc one args consts
-  | .dispatch h callees nfp back x entry one sfp first args rets =>
+  | .dispatch h callees nfp back x entry one first args rets =>
       look_dispatch h callees nfp back x entry one sfp first args rets
   | .ret h one => look_ret h one
   | .halt h one dest => look_halt h one dest

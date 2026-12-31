@@ -87,7 +87,8 @@ end
 
 /-! ## Lengths -/
 
-theorem callStores_length (nfp back : Cell) (args : List Cell) : (callStores nfp back args).length = args.length + 3 := by
+theorem callStores_length (nfp back : Cell) (args : List Cell) :
+    (callStores nfp back args).length = args.length + 3 := by
   simp [callStores]
 
 theorem callPre_length (pos : Nat) (c : CallSite) : (callPre pos c).length = c.args.length + 5 := by

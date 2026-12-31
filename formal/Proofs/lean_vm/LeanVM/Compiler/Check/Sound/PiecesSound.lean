@@ -296,7 +296,7 @@ theorem ChainSeg.cons {x' : V} {arms' : List (List Stmt)} {ms : List Stmt} {lx :
 theorem Seg.of_chain {ms : List Stmt} {firsts : List ℕ} {stages : List (List (List PStmt))} {hints : List LHint}
     {lx entry : Cell} (hP : ∀ v l, F v = some l → G[v]? = some l) (hd : headOk ctx F f x lx one sfp = true)
     (h : ChainSeg ctx shared G f x arms ms ⟨join, one, sfp, firsts, stages⟩) :
-    Seg ctx shared G f f (.match_ x arms :: ms) [.chain hints join lx entry one sfp firsts stages] := by
+    Seg ctx shared G f f (.match_ x arms :: ms) [.chain hints join lx entry one firsts stages] := by
   intro κ Γ fp C U slots B env hsh
   simp only [headOk, Bool.and_eq_true] at hd
   refine MeansF.of_block fun hf => ?_

@@ -154,7 +154,7 @@ def sameCell (e : Env) (st : CSt) (a b : V) : Bool :=
     | some A => st.known a &. atCell e st b A
     | none => false
 
-/-- The place of `p` is the address of the frame's cell `c`: the frame's own pointer shifted by it, or that made a
+/-- The place of `p` is the address of the frame's cell `c`: the frame's own frame pointer shifted by it, or that made a
 product. -/
 def isAddr (e : Env) (st : CSt) (p : V) (c : Nat) : Bool :=
   pl e.P p false fun _ y => ife (isCell y) (mat e st (isSelfFp e st) c matFuel y 1)

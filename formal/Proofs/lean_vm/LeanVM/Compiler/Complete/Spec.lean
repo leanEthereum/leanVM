@@ -380,7 +380,7 @@ noncomputable def opsS (σ : Val) : PStmt → List Stmt → (Opcode → ℕ) × 
       | none => (0, [], false)
   | .call _ c, cs =>
       match ctrlSplit cs with
-      | some (s, rest) =>
+      | some (_, rest) =>
           (opsCnt (callPre 0 c) + jumpCnt + opsCnt (callRets c.nfp c.args.length c.rets), rest, true)
       | none => (0, [], false)
   | .loopNext _ callee nfp entry _ one args consts, cs =>

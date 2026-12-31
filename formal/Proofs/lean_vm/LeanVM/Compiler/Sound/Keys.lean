@@ -66,8 +66,9 @@ theorem opSem_split {o : LOp} (hj : o.isJump = false) {N : Prop} {kj : E → E �
 
 /-- The branch of a group: past it the run goes on, and where the guard is not zero the `nonzero` block's cells are
 written. -/
-theorem guard_sem (hl : Γ.l.PowOk) {hs : List LHint} {c bdest edest one : Cell} {nz : List PStmt} {vs : List KVal} {base pos : ℕ}
-    {N : Prop} {kj : E → E → Prop} {kret : Prop} {khalt : E → E → Prop} (hsfp : wd Γ.L fp selfFp = ofK fp)
+theorem guard_sem (hl : Γ.l.PowOk) {hs : List LHint} {c bdest edest one : Cell} {nz : List PStmt} {vs : List KVal}
+    {base pos : ℕ} {N : Prop} {kj : E → E → Prop} {kret : Prop} {khalt : E → E → Prop}
+    (hsfp : wd Γ.L fp selfFp = ofK fp)
     (hpc : Γ.pc0 + (pos + 4 + blockSize nz) < 2 ^ 128) (hb : setsB base nz vs = true)
     (h : PStmt.Sem Γ fp (.ite hs c bdest [] true edest one nz) pos N kj kret khalt) :
     N ∧ (wd Γ.L fp c ≠ 0 → SetsHold Γ fp base vs) := by

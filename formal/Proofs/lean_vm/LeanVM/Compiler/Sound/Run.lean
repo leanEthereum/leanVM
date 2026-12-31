@@ -153,7 +153,8 @@ theorem JumpOK.mono {k k' : ℕ} {kj : E → E → Prop} (h : JumpOK prog Γ k k
 theorem RetOK.mono {k k' : ℕ} {kret : Prop} (h : RetOK prog Γ fp k kret) (hk : k' ≤ k) :
     RetOK prog Γ fp k' kret := fun k'' hk'' => h k'' (Nat.lt_of_lt_of_le hk'' hk)
 
-theorem callStores_noJump (nfp back : Cell) (args : List Cell) : ∀ o ∈ callStores nfp back args, o.isJump = false := by
+theorem callStores_noJump (nfp back : Cell) (args : List Cell) :
+    ∀ o ∈ callStores nfp back args, o.isJump = false := by
   intro o ho
   simp only [callStores, List.mem_append, List.mem_cons, List.mem_map, List.not_mem_nil, or_false] at ho
   rcases ho with ⟨_, _, rfl⟩ | rfl | rfl | rfl <;> rfl

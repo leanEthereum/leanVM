@@ -53,7 +53,7 @@ theorem PlacedSound.of_soundFn {loops : Loops} {sigs : FMap (ℕ × ℕ)} {share
 cells (`PlacedOk.size`), and no call of `main`. -/
 noncomputable def headOk (tf : TracedFn) (pf : Placed) : Bool :=
   CheckS.checkHead tf pf &&
-    (Nat.ble (3 + tf.core.params.length + tf.rets) pf.fn.frameSize &&
+    (Nat.ble (argBase + tf.core.params.length + tf.rets) pf.fn.frameSize &&
       Memory.calleeOkLR (fun g => !Nat.beq g 1) tf.core.body)
 
 /-- `headOk` of each function of two lists of one length. -/
@@ -90,9 +90,9 @@ theorem headsAll_get : ∀ {tfs : List TracedFn} {pfs : List Placed}, headsAll t
 is `PlacedOk`.** -/
 theorem PlacedOk.of_head {loops : Loops} {sigs : FMap (ℕ × ℕ)} {slots : Array KVal} {tf : TracedFn} {pf : Placed}
     (hh : headOk tf pf = true) (hs : PlacedSound loops sigs slots tf pf)
-    (hp : ∀ k (hk : k < tf.core.params.length), pf.locs[tf.core.params[k]]? = some (.cell (3 + k)))
+    (hp : ∀ k (hk : k < tf.core.params.length), pf.locs[tf.core.params[k]]? = some (.cell (argBase + k)))
     (hr : ∀ vs ∈ retL tf.core.body, ∀ k (hk : k < vs.length),
-      pf.locs[vs[k]]? = some (.cell (3 + tf.core.params.length + k))) : PlacedOk loops sigs slots tf pf := by
+      pf.locs[vs[k]]? = some (.cell (argBase + tf.core.params.length + k))) : PlacedOk loops sigs slots tf pf := by
   simp only [headOk, Memory.calleeOkLR_eq, Bool.and_eq_true, Nat.ble_eq, List.all_eq_true, Bool.not_eq_true',
     CheckS.checkHead, Nat.beq_eq, Nat.blt_eq] at hh
   obtain ⟨⟨-, hlt, hret⟩, hsz, hcal⟩ := hh

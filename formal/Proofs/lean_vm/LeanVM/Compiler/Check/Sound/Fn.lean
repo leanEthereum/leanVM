@@ -599,7 +599,7 @@ theorem match_ok {x : V} {arms : List (List Stmt)} {k : Cont}
       stage_ok (x := x) hP env ih ihB ihO hst
     obtain ⟨he, rfl⟩ := List.cons.inj he
     cases he
-    refine ⟨ps2, f2, h2, qs ++ ([.chain hints join lx entry one sfp firsts stages] ++ q2),
+    refine ⟨ps2, f2, h2, qs ++ ([.chain hints join lx entry one firsts stages] ++ q2),
       by simp, hs.means fun _ => ?_⟩
     refine MeansF.append (xs := .match_ x arms :: ms) (ys := rest) (MeansF.of_block fun hf => ?_) m2
     have hone := isOne_ok ho hf

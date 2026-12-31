@@ -219,13 +219,13 @@ mutual
 theorem callsB_mono {ok ok' : Option Cell → FnId → Bool} (H : ∀ oc g, ok oc g = true → ok' oc g = true) :
     ∀ s : PStmt, s.callsB ok = true → s.callsB ok' = true
   | .op _ _, h => h
-  | .ite _ _ _ _ z _ _ _ n, h => by
+  | .ite _ _ _ z _ _ _ n, h => by
       simp only [PStmt.callsB, Bool.and_eq_true] at h ⊢
       exact ⟨callsL_mono H z h.1, callsL_mono H n h.2⟩
-  | .chain _ _ _ _ _ _ _ st, h => callsSg_mono H st h
+  | .chain _ _ _ _ _ _ st, h => callsSg_mono H st h
   | .call _ _, h => H _ _ h
   | .loopNext _ _ _ _ _ _ _ _, h => H _ _ h
-  | .dispatch _ gs _ _ _ _ _ _ _ _ _, h => by
+  | .dispatch _ gs _ _ _ _ _ _ _ _, h => by
       simp only [PStmt.callsB, List.all_eq_true] at h ⊢
       exact fun g hg => H _ _ (h g hg)
   | .ret _ _, h => h
@@ -331,7 +331,7 @@ theorem guards_tracked (hH : HeadTrackedStmt) (hEn : EnterStmt) {base : ℕ}
       exact tl_consTo (X.withTab t) HB.drain (t := t) HB.ok (fun _ h => h) h0
         (ts_op (X.withTab t) HB.ok HB.op ck X.Fin kret khalt hh o)
         (guards_tracked hH hEn hbase H hok ss one' (g :: gs) t h0 hg h hb.cons.2 hc.2)
-  | .ite hh c' bd sfp z he ed oe nz :: ss, one, (c, a, b) :: gs, t, h0, hg, h, hb, hc => by
+  | .ite hh c' bd z he ed oe nz :: ss, one, (c, a, b) :: gs, t, h0, hg, h, hb, hc => by
       unfold guardsB at h
       split at h
       · next h1 => cases h1

@@ -368,7 +368,7 @@ theorem headC_ok {lx entry : ℕ} (h : headC e x st jn lx entry one sfp = some s
 theorem Walks.chain {hs : List LHint} {lx entry : ℕ} {b : List (List PStmt)} {rest : List Stmt}
     (hb : headC e x st jn lx entry one sfp = some st1) (hlen : leLen Sg ss = true)
     (hO : WalksO e (.match_ x arms :: ss) ⟨jn, one, sfp, firsts, b :: Sg⟩ st1 ps r) :
-    Walks e (.match_ x arms :: ss) st (.chain hs jn lx entry one sfp firsts (b :: Sg) :: ps) r rest := by
+    Walks e (.match_ x arms :: ss) st (.chain hs jn lx entry one firsts (b :: Sg) :: ps) r rest := by
   intro κ₀ Γ Ag cl ctx I hS Φ tl i₀ pos hi _ hp
   have hE := hS.toEnvOK
   obtain ⟨hlx, hone, hsf, hn⟩ := headC_ok hb
@@ -385,16 +385,16 @@ theorem Walks.chain {hs : List LHint} {lx entry : ℕ} {b : List (List PStmt)} {
   have hx2 := l2 _ _ hx0
   have ho2 := l2 _ _ (isOne_ok hi hone)
   have hs2 := l2 _ _ (isSelfFp_ok hE hi hsf)
-  have hsz : pos + blockSize [PStmt.chain hs jn lx entry one sfp firsts (b :: Sg)] =
+  have hsz : pos + blockSize [PStmt.chain hs jn lx entry one firsts (b :: Sg)] =
       pos + 3 + stagesSize o.stages := by simp [blockSize, stmtSize, ho]; omega
-  have hp1 := Pre.drained (ops := [PStmt.chain hs jn lx entry one sfp firsts (b :: Sg)]) hp
+  have hp1 := Pre.drained (ops := [PStmt.chain hs jn lx entry one firsts (b :: Sg)]) hp
   rw [hsz] at hp1
   have hfl : ∀ f k i, (k, KVal.at f i) ∈ stagesFills f o.firsts o.stages (pos + 3) → ∀ σ' Ψ kh κ
       (L : MemoryImage κ), Ag σ' Ψ kh κ L → L.read (addressOfIndex (Γ.l.tablesBase + k)) = some (Γ.tgt i) :=
     fun f k i hm => hF f k i (by simpa [blockFills, stmtFills] using hm)
   obtain ⟨hjb, blk, ps2, Φ3, rfl, l3, b3, g3, f3, d3⟩ := hO hS tl i₀ (pos + 3) rfl i2 ⟨hj2, ho2, hs2⟩
     { hp1 with sops := hAo, sfills := hfl, len := Nat.succ_le_succ (leLen_ok hlen), le := hle } (gx.mono l2) ⟨hxj, hne⟩
-  refine ⟨[PStmt.chain hs jn lx entry one sfp firsts (b :: Sg)] ++ blk, ps2, Φ3, rfl, l2.trans l3,
+  refine ⟨[PStmt.chain hs jn lx entry one firsts (b :: Sg)] ++ blk, ps2, Φ3, rfl, l2.trans l3,
     blkW_chainS (Nat.succ_le_succ (leLen_ok hlen)) b3 fun _ Ψ hΨ σ' _ kh _ => ?_, g3, f3, d3⟩
   have hf : ∀ {n w}, Φ2 n = some w → n < I.size ∧ Complete.fwd I.hdr ⟨patchT I Ψ σ', kh⟩ n = w := fun hn =>
     fixed_fwd i2 l3 hn hΨ σ' kh

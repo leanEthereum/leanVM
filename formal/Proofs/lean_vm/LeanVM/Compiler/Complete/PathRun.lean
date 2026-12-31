@@ -164,7 +164,7 @@ theorem cons_w {s : PStmt} {ss : List PStmt} (hs : SW prog Γ₀ L fp σ hdr FS 
 theorem ite_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) {h : List LHint} {c bdest sfp : Cell}
     {zero nonzero : List PStmt} {hasElse : Bool} {edest one : Cell}
     (hz : LW prog Γ₀ L fp σ hdr FS Ag cl KR zero) (hnz : LW prog Γ₀ L fp σ hdr FS Ag cl KR nonzero) :
-    SW prog Γ₀ L fp σ hdr FS Ag cl KR (.ite h c bdest sfp zero hasElse edest one nonzero) := by
+    SW prog Γ₀ L fp σ hdr FS Ag cl KR (.ite h c bdest zero hasElse edest one nonzero) := by
   intro cs pos ks kids next next' kj kj' kret khalt hK hn hj hw
   rcases hcs : ctrlSplit cs with _ | ⟨s, rest⟩
   · simp [wS, hcs] at hw
@@ -257,7 +257,7 @@ theorem loopNext_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint
 theorem dispatch_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint)
     (callees : List FnId) (nfp back x entry one sfp : Cell) (first : ℕ) (args rets : List Cell) :
     SW prog Γ₀ L fp σ hdr FS Ag cl KR
-      (.dispatch h callees nfp back x entry one sfp first args rets) := by
+      (.dispatch h callees nfp back x entry one first args rets) := by
   intro cs pos ks kids next next' kj kj' kret khalt hK hn hj hw
   rcases hcs : ctrlSplit cs with _ | ⟨s, rest⟩
   · simp [wS, hcs] at hw
@@ -323,7 +323,7 @@ theorem stagesCons_w {st : List (List PStmt)} {sts : List (List (List PStmt))}
 theorem chain_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) {h : List LHint}
     {join x entry one sfp : Cell} {firsts : List ℕ} {stages : List (List (List PStmt))}
     (hst : StW prog Γ₀ L fp σ hdr FS Ag cl KR stages) :
-    SW prog Γ₀ L fp σ hdr FS Ag cl KR (.chain h join x entry one sfp firsts stages) := by
+    SW prog Γ₀ L fp σ hdr FS Ag cl KR (.chain h join x entry one firsts stages) := by
   intro cs pos ks kids next next' kj kj' kret khalt hK hn hj hw
   rcases hcs : ctrlSplit cs with _ | ⟨s, rest⟩
   · simp [wS, hcs] at hw
@@ -340,12 +340,12 @@ mutual
 theorem stmt_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) :
     ∀ s : PStmt, SW prog Γ₀ L fp σ hdr FS Ag cl KR s
   | .op h o => op_w hx h o
-  | .ite _ _ _ _ zero _ _ _ nonzero => ite_w hx (block_w hx zero) (block_w hx nonzero)
-  | .chain _ _ _ _ _ _ _ stages => chain_w hx (stages_w hx stages)
+  | .ite _ _ _ zero _ _ _ nonzero => ite_w hx (block_w hx zero) (block_w hx nonzero)
+  | .chain _ _ _ _ _ _ stages => chain_w hx (stages_w hx stages)
   | .call h c => call_w hx h c
   | .loopNext h callee nfp entry oc one args consts =>
       loopNext_w hx h callee nfp entry oc one args consts
-  | .dispatch h callees nfp back x entry one sfp first args rets =>
+  | .dispatch h callees nfp back x entry one first args rets =>
       dispatch_w hx h callees nfp back x entry one sfp first args rets
   | .ret h one => ret_w hx h one
   | .halt h one dest => halt_w hx h one dest

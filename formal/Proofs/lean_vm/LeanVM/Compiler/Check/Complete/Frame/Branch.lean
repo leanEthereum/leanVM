@@ -119,14 +119,14 @@ theorem blkW_iteZ1 (hI : I.Ok) (hAg : AgOwn I Ag) (hkw : ∀ k, I.kw k = kwOf Γ
     {h : List LHint} {lc bdest sfp edest one : ℕ} {zb nb : List PStmt} {e : Bool}
     (hσ0 : I.σ c = 0) (hu : c ∉ I.tmps) (hcK : IsInK (I.σ c)) (hns : walk I.σ z ≠ .stuck)
     (hbz : BlkW Γ I ctx Ag cl C zb z [] (walk I.σ z) i₀ (pos + 2))
-    (hO : OpsIn I pos (stmtOps (.ite h lc bdest sfp zb e edest one nb) pos))
+    (hO : OpsIn I pos (stmtOps (.ite h lc bdest zb e edest one nb) pos))
     (hlc : 2 ≤ lc ∧ lc < I.size ∧ ∀ Ψ, C Ψ → Ψ lc = I.σ c)
     (hbd : 2 ≤ bdest ∧ bdest < I.size ∧ ∀ Ψ, C Ψ → Ψ bdest = setW I pos)
     (hsf : 2 ≤ sfp ∧ sfp < I.size ∧ ∀ Ψ, C Ψ → Ψ sfp = I.fpw)
     (hel : (∃ es, walk I.σ z = .fall es) → e = true → (2 ≤ edest ∧ edest < I.size ∧
       ∀ Ψ, C Ψ → Ψ edest = setW I (pos + 2 + blockSize zb)) ∧
       (2 ≤ one ∧ one < I.size ∧ ∀ Ψ, C Ψ → Ψ one = 1)) :
-    BlkW Γ I ctx Ag cl C [.ite h lc bdest sfp zb e edest one nb] [.ite c z nz] (rest ++ tl)
+    BlkW Γ I ctx Ag cl C [.ite h lc bdest zb e edest one nb] [.ite c z nz] (rest ++ tl)
       ((walk I.σ z).pre [.inK c]) i₀ pos := by
   obtain ⟨hset, hjmp, -, hOe⟩ := opsIn_ite hO
   obtain ⟨hs, hl, hh, hW⟩ := hbz
@@ -137,7 +137,7 @@ theorem blkW_iteZ1 (hI : I.Ok) (hAg : AgOwn I Ag) (hkw : ∀ k, I.kw k = kwOf Γ
   have hr : Rds (Ag σ' Ψ kh) I.fp I.size (fwd I.hdr ⟨patchT I Ψ σ', kh⟩) :=
     fun κ L hL n hn => hAg σ' Ψ kh κ L hL n hn
   obtain ⟨hfc, hfb, hfs⟩ := ite_fwd hI hkw hΨ σ' kh hjmp hset hlc hbd hsf
-  have hlen : pos + stmtSize (.ite h lc bdest sfp zb e edest one nb) ≤ I.ops.length := by
+  have hlen : pos + stmtSize (.ite h lc bdest zb e edest one nb) ≤ I.ops.length := by
     have := hO.len (by simp [stmtOps])
     rwa [stmtOps_length] at this
   have hloc₀ := hlocB (elseAt pos zb e) (by
@@ -207,7 +207,7 @@ theorem Walks.ite {e : Env} {st : CSt} {c : V} {z n : List Stmt} {h : List LHint
     (hm : (if he = true then Leave.exit ed else .fall).out e rz = some m)
     (hn : Walks e n (st.wr bd) (if he = true then nb else []) rn) (hm1 : Leave.fall.out e rn = some m1)
     (hr : ∀ W L K, m.join m1 = .fall W L K → r = .fall ⟨W, L, K, st.F, st.D⟩ ps) :
-    Walks e [.ite c z n] st (.ite h lc bd sfp zb he ed one nb :: ps) r rest := by
+    Walks e [.ite c z n] st (.ite h lc bd zb he ed one nb :: ps) r rest := by
   refine Walks.single fun {κ₀ Γ Ag cl ctx I} hS {Φ} tl i₀ pos hi _ hp => ?_
   have hE := hS.toEnvOK
   have hw : walk1 I.σ (.ite c z n) = (if I.σ c = 0 then walk I.σ z else walk I.σ n).pre [.inK c] := rfl

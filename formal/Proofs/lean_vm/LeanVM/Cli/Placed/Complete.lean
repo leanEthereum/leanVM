@@ -105,9 +105,9 @@ partial def loadsB (P : PlaceTable) (acc : Array (Nat × Nat)) (b : List Stmt) :
   b.foldl (loadsS P) acc
 end
 
-/-- The table of the function's defining instructions, with the frame's own pointer (but in `main`). The walk lists
-no load into a written cell it does not find marked: if a later core statement repeats it without an instruction, the
-table has it. -/
+/-- The table of the function's defining instructions, with the frame's own frame pointer (but in `main`). The walk
+lists no load into a written cell it does not find marked: if a later core statement repeats it without an instruction,
+the table has it. -/
 def tabsOf (f : FnData) : Tabs := Id.run do
   let mut d := defsB {} f.pf.fn.body
   let mut left := d.loads

@@ -579,10 +579,10 @@ def insL (S : ℕ) (cs : List ℕ) : ℕ :=
   List.rec (motive := fun _ => ℕ → ℕ) (fun S => S) (fun c _ r S => natSeqK (ins S c) r) cs S
 
 /-- `storesSt` with the hints at the first store, position `p`: the `HeapBuf` hints moved there fire, then the
-reservation, one `res` accepts, of the frame whose pointer is in `nfp`, what it reads written (`need`); the stores' cells
-are written. The slots written through `nfp` are the caller's to add, with those of the returned words. -/
-def storesK (p : ℕ) (res : LHint → Bool) (need : St → Bool) (nfp back : ℕ) (args : List ℕ) (st : St) (k : St → R) :
-    R :=
+reservation, one `res` accepts, of the frame whose pointer is in `nfp`, what it reads written (`need`); the stores'
+cells are written. The slots written through `nfp` are the caller's to add, with those of the returned words. -/
+def storesK (p : ℕ) (res : LHint → Bool) (need : St → Bool) (nfp back : ℕ) (args : List ℕ) (st : St)
+    (k : St → R) : R :=
   let hs := hintsOf E.HT p
   chk (bit E.HM p) <| chk (stHints res hs) <|
   (fun k => match hs with
@@ -615,7 +615,8 @@ def loopK (pos : ℕ) (g nfp entry oc one : ℕ) (args : List ℕ) (consts : Lis
         noH E (Nat.succ pos) (Nat.add (len args) 4)) (nxt (Nat.add pos (Nat.add (len args) 5)) st rest)
   | _ => .no
 
-def dispK (pos : ℕ) (gs : List FnId) (nfp back x entry one : ℕ) (args rets : List ℕ) (cs : List Stmt) (st : St) : R :=
+def dispK (pos : ℕ) (gs : List FnId) (nfp back x entry one : ℕ) (args rets : List ℕ) (cs : List Stmt) (st : St) :
+    R :=
   match cs with
   | .dispatch xv fs as rs :: rest => fireP E pos st fun st =>
       chk (decide (fs = gs) &. isC (cod E xv) x &. nms E st.S as &. Nat.beq (len as) (len args) &.

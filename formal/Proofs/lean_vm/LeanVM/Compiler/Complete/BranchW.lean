@@ -63,7 +63,7 @@ theorem setW_of {pos o : ℕ} {k : KVal} (h : I.ops[pos]? = some (.set o k)) :
 /-- A branch's instructions: the `SET` of the `else` target, the `JUMP`, the `zero` block, and
 with an `else` block its exit's `SET` and `JUMP` and the block. -/
 theorem opsIn_ite {pos : ℕ} {h : List LHint} {lc bdest sfp edest one : ℕ} {zb nb : List PStmt}
-    {e : Bool} (hO : OpsIn I pos (stmtOps (.ite h lc bdest sfp zb e edest one nb) pos)) :
+    {e : Bool} (hO : OpsIn I pos (stmtOps (.ite h lc bdest zb e edest one nb) pos)) :
     I.ops[pos]? = some (.set bdest (.local (elseAt pos zb e))) ∧ LOp.jump lc bdest sfp ∈ I.ops ∧
     OpsIn I (pos + 2) (blockOps zb (pos + 2)) ∧
     (e = true → I.ops[pos + 2 + blockSize zb]? =
@@ -89,7 +89,7 @@ theorem opsIn_ite {pos : ℕ} {h : List LHint} {lc bdest sfp edest one : ℕ} {z
     exact ⟨by simpa using hR0, hR.mem _ (by simp), hRr⟩
 
 theorem fillsIn_ite {pos : ℕ} {h : List LHint} {lc bdest sfp edest one : ℕ} {zb nb : List PStmt}
-    {e : Bool} (hF : FillsIn Γ Ag pos [.ite h lc bdest sfp zb e edest one nb]) :
+    {e : Bool} (hF : FillsIn Γ Ag pos [.ite h lc bdest zb e edest one nb]) :
     FillsIn Γ Ag (pos + 2) zb ∧ (e = true → FillsIn Γ Ag (elseAt pos zb e) nb) :=
   ⟨fun f k i hm => hF f k i (by simp [blockFills, stmtFills, hm]),
     fun he f k i hm => hF f k i (by subst he; simp [blockFills, stmtFills, hm])⟩
@@ -161,15 +161,15 @@ theorem blkW_iteN (hI : I.Ok) (hAg : AgOwn I Ag) (hkw : ∀ k, I.kw k = kwOf Γ 
     (hσ0 : I.σ c ≠ 0) (hu : c ∉ I.tmps) (hcK : IsInK (I.σ c)) (hns : walk I.σ nz ≠ .stuck)
     (hbn : e = true → BlkW Γ I ctx Ag cl C nb nz [] (walk I.σ nz) i₀ (elseAt pos zb e))
     (hne : e = false → nz = [])
-    (hO : OpsIn I pos (stmtOps (.ite h lc bdest sfp zb e edest one nb) pos))
+    (hO : OpsIn I pos (stmtOps (.ite h lc bdest zb e edest one nb) pos))
     (hlc : 2 ≤ lc ∧ lc < I.size ∧ ∀ Ψ, C Ψ → Ψ lc = I.σ c)
     (hbd : 2 ≤ bdest ∧ bdest < I.size ∧ ∀ Ψ, C Ψ → Ψ bdest = setW I pos)
     (hsf : 2 ≤ sfp ∧ sfp < I.size ∧ ∀ Ψ, C Ψ → Ψ sfp = I.fpw) :
-    BlkW Γ I ctx Ag cl C [.ite h lc bdest sfp zb e edest one nb] [.ite c z nz] (rest ++ tl)
+    BlkW Γ I ctx Ag cl C [.ite h lc bdest zb e edest one nb] [.ite c z nz] (rest ++ tl)
       ((walk I.σ nz).pre [.inK c]) i₀ pos := by
   obtain ⟨hset, hjmp, -, -⟩ := opsIn_ite hO
   have hcalls := calls_inK (c := c) hns
-  have hlen : pos + stmtSize (.ite h lc bdest sfp zb e edest one nb) ≤ I.ops.length := by
+  have hlen : pos + stmtSize (.ite h lc bdest zb e edest one nb) ≤ I.ops.length := by
     have := hO.len (by simp [stmtOps])
     rwa [stmtOps_length] at this
   have hloc₀ := hlocB (elseAt pos zb e) (by
@@ -345,7 +345,7 @@ theorem wS_chain {h : List LHint} {join lx entry one sfp : ℕ} {firsts : List �
     (hhead : JumpTo Γ fp hdr FS Ag one entry sfp T)
     (hst : wStages Γ fp σ hdr FS Ag cl stages ((s :: rest).take stages.length) (pos + 3)
       (next ((s :: rest).drop stages.length)) kret khalt ks (Γ.tgt T) (ofK (addressOfIndex fp))) :
-    wS Γ fp σ hdr FS Ag cl (.chain h join lx entry one sfp firsts stages) cs pos ks next kj
+    wS Γ fp σ hdr FS Ag cl (.chain h join lx entry one firsts stages) cs pos ks next kj
       kret khalt := by
   simp only [wS, hcs]
   exact ⟨hset, hslot, hhead _ _ hst⟩
@@ -710,7 +710,7 @@ theorem pick_unique {σ : Val} {x : V} {j j' : ℕ} (h : σ x = ofK (addressOfIn
 final placement. -/
 theorem opsIn_chain {h : List LHint} {join lx entry one sfp pos : ℕ} {firsts : List ℕ}
     {stages : List (List (List PStmt))}
-    (hO : OpsIn I pos (stmtOps (.chain h join lx entry one sfp firsts stages) pos)) :
+    (hO : OpsIn I pos (stmtOps (.chain h join lx entry one firsts stages) pos)) :
     I.ops[pos]? = some (.set join (.local (pos + 3 + stagesSize stages))) ∧
       LOp.slot lx (firsts.headD 0) entry ∈ I.ops ∧ LOp.jump one entry sfp ∈ I.ops ∧
       OpsIn I (pos + 3) (stagesOps stages (pos + 3)) ∧
@@ -733,17 +733,17 @@ theorem blkW_chainS {C : (ℕ → E) → Prop} {h : List LHint} {join lx entry o
     (hS : StagesW (Γ := Γ) (Ag := Ag) (cl := cl) (ctx := ctx) (I := I) C stages blk
       (.match_ x arms :: rest) tl o i₀ (pos + 3) T)
     (hhead : PremW I ctx → ∀ Ψ, C Ψ → ∀ σ', I.Same σ' → ∀ kh : ℕ → E × E,
-      (∀ o' ∈ blockOps [PStmt.chain h join lx entry one sfp firsts stages] pos, o' ∈ I.ops) →
+      (∀ o' ∈ blockOps [PStmt.chain h join lx entry one firsts stages] pos, o' ∈ I.ops) →
       HW Γ I.fp (Ag σ' Ψ kh) (.set join (.local (pos + 3 + stagesSize stages))) ∧
       HW Γ I.fp (Ag σ' Ψ kh) (.slot lx (firsts.headD 0) entry) ∧
       JumpTo Γ I.fp I.hdr ⟨patchT I Ψ σ', kh⟩ (Ag σ' Ψ kh) one entry sfp T) :
-    BlkW Γ I ctx Ag cl C ([PStmt.chain h join lx entry one sfp firsts stages] ++ blk)
+    BlkW Γ I ctx Ag cl C ([PStmt.chain h join lx entry one firsts stages] ++ blk)
       (.match_ x arms :: rest) tl o i₀ pos := by
   obtain ⟨hs, hl, hh, hW⟩ := hS
   refine ⟨hs, hl, hh, fun hP hK Ψ hΨ σ' hσ kh cs ks next kj kret khalt hops hcs hks hk => ?_⟩
-  have hpX : pos + blockSize [PStmt.chain h join lx entry one sfp firsts stages] =
+  have hpX : pos + blockSize [PStmt.chain h join lx entry one firsts stages] =
       pos + 3 + stagesSize stages := by simp [blockSize, stmtSize]; omega
-  have hops₀ : ∀ o' ∈ blockOps [PStmt.chain h join lx entry one sfp firsts stages] pos,
+  have hops₀ : ∀ o' ∈ blockOps [PStmt.chain h join lx entry one firsts stages] pos,
       o' ∈ I.ops := fun o' ho => hops o' (by rw [bops_append]; exact List.mem_append_left _ ho)
   have hopsS : ∀ o' ∈ stagesOps stages (pos + 3) ++ blockOps blk (pos + 3 + stagesSize stages),
       o' ∈ I.ops := fun o' ho => hops o' (by
@@ -761,7 +761,7 @@ theorem blkW_chainS {C : (ℕ → E) → Prop} {h : List LHint} {join lx entry o
   refine wS_chain hcs' hset hslot hhd ?_
   rw [← List.cons_append, List.take_append_of_le_length hlen,
     List.drop_append_of_le_length hlen]
-  have hpX' : pos + stmtSize (PStmt.chain h join lx entry one sfp firsts stages) =
+  have hpX' : pos + stmtSize (PStmt.chain h join lx entry one firsts stages) =
       pos + 3 + stagesSize stages := by simp [stmtSize]; omega
   rw [hpX']
   exact this
