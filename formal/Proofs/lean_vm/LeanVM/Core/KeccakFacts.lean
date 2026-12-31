@@ -49,9 +49,7 @@ theorem keccakHolds_of_holds {o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out : ℕ} {fp : K}
   obtain ⟨cells, hr, input, hin, hw⟩ := h
   have hc : ∀ c (hc : c < 13), ((List.finRange 13).map cells).getD c 0 = cells ⟨c, hc⟩ := fun c hc ↦ by
     simp [List.getD_eq_getElem?_getD, hc]
-  have hle : keccakOutCount f ≤ 13 := by
-    unfold keccakOutCount KeccakWrite.words
-    split <;> decide
+  have hle : keccakOutCount f ≤ 13 := f.write.words_le
   refine ⟨(List.finRange 13).map cells, keccakWritten f.write (keccakF1600 input), by simp, length_keccakWritten _ _,
     fun c h ↦ by rw [hc c h]; exact hr ⟨c, h⟩, fun k hk ↦ ?_, input, ?_, fun _ _ ↦ rfl⟩
   · exact hw ⟨k, Nat.lt_of_lt_of_le hk hle⟩ (by rwa [length_keccakWritten])

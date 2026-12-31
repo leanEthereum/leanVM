@@ -563,7 +563,7 @@ theorem keccakHolds_head (hr : f.read = .head) {h0 h1 h2 v0 v1 v2 v3 e z : E} :
 /-- **The state written**: the thirteen words of the output layout. -/
 theorem keccakWrites_state {o : KeccakOutLayout} (hw : f.write = .state o) :
     KeccakWrites f O outs ↔ ∀ c : Fin 13, outs.getD c.val 0 = stateWord o.layout O c := by
-  simp only [KeccakWrites, hw, length_keccakWritten, KeccakWrite.words, getD_keccakWritten_state]
+  simp only [KeccakWrites, hw, length_keccakWritten, KeccakWrite.words_state, getD_keccakWritten_state]
   exact forall_congr' fun c ↦ ⟨fun h ↦ h c.isLt, fun h _ ↦ h⟩
 
 section Words
@@ -632,7 +632,7 @@ theorem keccakWrites_cut {p : Fin 5} (hw : f.write = .cut p) :
       y1 = wordOfBytes (outputValue O) (packOffset p) 20 :=
   keccakWrites_pair (by
     rw [hw, outputValue, wordOfBytes_take _ _ (by unfold packOffset keccakValueBytes; omega),
-      wordOfBytes_take _ _ (by decide)]
+      wordOfBytes_take _ _ (by decide), keccakWritten, KeccakWrite.ranges_cut]
     rfl)
 
 end Words

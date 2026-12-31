@@ -25,7 +25,7 @@ so they build beside the instance.
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Parameters LeanVM.Arithmetization LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol LeanVM.Protocol.Verifier
 open CompPoly CPoly
 
 @[expose] public section

@@ -307,19 +307,16 @@ theorem keccak_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Ve
           #v[keccakLimb id (keccakRowOf mem pc fp om ocap oout f (keccakCnt f cnt) rbc) j 0,
             keccakLimb id (keccakRowOf mem pc fp om ocap oout f (keccakCnt f cnt) rbc) j 1,
             keccakLimb id (keccakRowOf mem pc fp om ocap oout f (keccakCnt f cnt) rbc) j 2]) := rfl
-  have hom : (Vector.ofFn om).get = om := funext fun c ↦ by
-    show (Vector.ofFn om)[c.val] = om c
-    simp
   obtain ⟨hpc, hfp, hrom, hcap, hout, hrbc, hF, hcnt⟩ :
       (keccakRowOf mem pc fp om ocap oout f (keccakCnt f cnt) rbc).pc = pc ∧
       (keccakRowOf mem pc fp om ocap oout f (keccakCnt f cnt) rbc).fp = fp ∧
-      (keccakRowOf mem pc fp om ocap oout f (keccakCnt f cnt) rbc).om.get = om ∧
+      (keccakRowOf mem pc fp om ocap oout f (keccakCnt f cnt) rbc).om = om ∧
       (keccakRowOf mem pc fp om ocap oout f (keccakCnt f cnt) rbc).ocap = ocap ∧
       (keccakRowOf mem pc fp om ocap oout f (keccakCnt f cnt) rbc).oout = oout ∧
       (keccakRowOf mem pc fp om ocap oout f (keccakCnt f cnt) rbc).rbc = rbc ∧
       (keccakRowOf mem pc fp om ocap oout f (keccakCnt f cnt) rbc).fword = keccakFlagWord f ∧
       (keccakRowOf mem pc fp om ocap oout f (keccakCnt f cnt) rbc).cnt = keccakCnt f cnt :=
-    ⟨rfl, rfl, hom, rfl, rfl, rfl, rfl, rfl⟩
+    ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   rw [canonSends, hskip, rowSends_mk, keccakRowOfSk]
   dsimp only
   generalize keccakRowOf mem pc fp om ocap oout f (keccakCnt f cnt) rbc = r at *

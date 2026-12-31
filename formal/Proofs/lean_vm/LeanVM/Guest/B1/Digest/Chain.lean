@@ -436,7 +436,7 @@ theorem ChainR.of_writes {init P : List E} {B : ℕ} {last : KeccakWrite} {out :
   let hi j := highHalf (P.getD (17 * j + 8) 0)
   refine ⟨fun k => List.ofFn (cellsOfState (chainOut S0 P k) (inLayout (k + 1))), lo, hi, fun j _ =>
     (split_cell (wordHolds_lowHalf _) (wordHolds_highHalf _)).mpr ⟨rfl, rfl, hP _⟩, fun k hk => ⟨by simp [blockIns], ?_, ?_⟩⟩
-  · by_cases he : k + 1 = B <;> simp [keccakOutCount, Ref.absorbFlags, he, hl, KeccakWrite.words]
+  · by_cases he : k + 1 = B <;> simp [keccakOutCount, Ref.absorbFlags, he, hl]
   · refine KeccakHolds.of_block (odd := inLayout k) rfl (S := chainPrev S0 (chainOut S0 P) k)
       (blk := P.drop (17 * k / 2)) (fun c _ => by rw [List.getD_drop]; exact hP _) (fun c => ?_) ?_
     · refine (getD_blockIns _ _ _ _ _ _ _ c.isLt).trans (congrArg₂ (· + ·) ?_ ?_)
@@ -577,7 +577,7 @@ theorem absorbCmds_of_chainR (hv : SplitVars P B) {init Pw os : List E} (h : Cha
       intro b hb
       obtain ⟨-, hl13, -⟩ := hw b (by omega)
       have h13 : (ws b).length = 13 := by
-        simpa [show ¬ b + 1 = B by omega, keccakOutCount, absorbFlags, KeccakWrite.words] using hl13
+        simpa [show ¬ b + 1 = B by omega, keccakOutCount, absorbFlags] using hl13
       refine List.ext_getElem (by simp [spongeState, h13]) fun i h1 h2 => ?_
       have hi : i < 13 := by simpa [spongeState] using h1
       simp only [spongeState, List.getElem_map, List.getElem_range, hf]

@@ -764,7 +764,7 @@ theorem foldlM_inv {α : Type} (f : Mem → α → Except Fault Mem) (P : Mem �
 theorem keccak_out_reads {om : Vector K 9} {ocap : K} {f : KeccakFlags} {out : ℕ} {r r' : Registers K}
     (hex : executeWith img.read r (.keccak om ocap (g ^ out) f) = some r') :
     ∀ k < f.write.words, ∃ v, img.read (r.fp * (g ^ k * g ^ out)) = some v := by
-  simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at hex
+  simp only [executeWith_keccak, Option.bind_eq_bind, Option.bind_eq_some_iff] at hex
   obtain ⟨cells, -, input, -, hrest⟩ := hex
   intro k hk
   have h : ∀ c : Fin 13, c.val < (keccakWritten f.write (keccakF1600 input)).length →
@@ -773,7 +773,7 @@ theorem keccak_out_reads {om : Vector K 9} {ocap : K} {f : KeccakFlags} {out : �
     split_ifs at hrest with hw
     · exact hw
     · simp at hrest
-  have hk13 : k < 13 := Nat.lt_of_lt_of_le hk (by cases f.write <;> simp [KeccakWrite.words])
+  have hk13 : k < 13 := Nat.lt_of_lt_of_le hk f.write.words_le
   exact ⟨_, h ⟨k, hk13⟩ (by rw [length_keccakWritten]; exact hk)⟩
 
 theorem keccak_keeps (hκ : κ ≤ 28) (hk : Keeps (2 ^ κ) a s) (hwf : s.mem.WF) {om : Vector K 9}
@@ -785,11 +785,11 @@ theorem keccak_keeps (hκ : κ ≤ 28) (hk : Keeps (2 ^ κ) a s) (hwf : s.mem.WF
     {s' : St} (e : runOp C s (.keccak L.toArray out f) = .ok s') :
     Keeps (2 ^ κ) (a.add fun c ↦ ∃ k < f.write.words, c = s.fp + (out + k)) s' := by
   have hout := keccak_out_reads hex
-  simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at hex
+  simp only [executeWith_keccak, Option.bind_eq_bind, Option.bind_eq_some_iff] at hex
   obtain ⟨inp, hinp, -⟩ := hex
   have hinp := readCells_some hinp
-  obtain ⟨cells, output, m1, hrlt, -, -, -, hwlt, hm1, rfl⟩ := keccak_ok e
   have hlL : L.length = 13 := by rw [← hL.length_eq, List.length_finRange]
+  obtain ⟨cells, output, m1, hrlt, -, -, hwlt, hm1, rfl⟩ := keccak_ok e
   have hreadsU : ∀ x ∈ kReads s.fp L.toArray, x < 2 ^ κ := by
     intro x hx
     have hxl := hrlt x hx

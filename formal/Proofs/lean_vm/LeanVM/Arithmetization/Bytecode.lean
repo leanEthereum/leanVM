@@ -180,7 +180,7 @@ private theorem find?_decide_eq {α : Type} [DecidableEq α] {a : α} {xs : List
 
 /-- The word of flags decodes to them. -/
 theorem keccakFlags?_word (f : KeccakFlags) : keccakFlags? (keccakFlagWord f) = some f := by
-  simp only [keccakFlags?, wordBit_keccakFlagWord, keccakFlagBit_read, keccakFlagBit_write]
+  simp only [keccakFlags?, wordBit_keccakFlagWord, keccakFlagBit_read, keccakFlagBit_write, KeccakLayout.all, KeccakWrite.all]
   rw [find?_decide_eq (List.mem_finRange _), Option.bind_eq_bind, Option.bind_some,
     find?_decide_eq (List.mem_finRange _), Option.bind_eq_bind, Option.bind_some, ite_eq_left rfl]
 

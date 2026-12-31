@@ -190,7 +190,7 @@ theorem cellRef_honest {rd : Reader} {lv : E} {syms ws : List E}
   -- the honest chain, its output the state's cells in the odd layout
   have hch : ChainR [] (syms ++ cellPad) (guest_const% DA_CELL_BLOCKS) (.state .odd)
       (List.ofFn (cellsOfState (cellState syms) true)) := by
-    refine ChainR.of_writes (by decide) InitR.nil htop (fun h => absurd h (by decide)) (by simp [KeccakWrite.words])
+    refine ChainR.of_writes (by decide) InitR.nil htop (fun h => absurd h (by decide)) (by simp)
       ((keccakWrites_state (o := .odd) (absorbFlags_last _ (by decide))).mpr fun c => ?_)
     rw [getD_ofFn13, show KeccakOutLayout.odd.layout = cellLayout true from rfl, stateWord_cells]
     rfl

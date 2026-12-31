@@ -458,7 +458,7 @@ def KeccakRow.entry (r : KeccakRow K) : Vector K 13 :=
 
 /-- The bytecode tuple of a row is its instruction's entry. -/
 theorem KeccakRow.entry_eq {r : KeccakRow K} {f : KeccakFlags} (hF : r.fword = keccakFlagWord f) :
-    r.entry = busEntry (.keccak r.om.get r.ocap r.oout f) := by
+    r.entry = busEntry (.keccak r.om r.ocap r.oout f) := by
   rw [KeccakRow.entry, hF]
   rfl
 

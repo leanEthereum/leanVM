@@ -44,7 +44,7 @@ noncomputable def keccakRowOf {κ : ℕ} (mem : MemoryImage κ) (pc fp : K) (om 
   ⟨Vector.ofFn fun w : Fin 63 ↦ outputWordK (keccakF1600 input) w,
     Vector.ofFn fun v : Fin 60 ↦ runWordK input (keccakFlagWord f) v,
     Vector.ofFn fun l : Fin 25 ↦ laneK input l,
-    pc, fp, keccakFlagWord f, Vector.ofFn om, ocap, oout, cnt, rbc⟩
+    pc, fp, keccakFlagWord f, om, ocap, oout, cnt, rbc⟩
 
 section Row
 
@@ -74,7 +74,7 @@ theorem keccak_exec_facts {read : K → Option E} {pc fp : K} {om : Vector K 9} 
       keccakInput f.read cells = some input ∧ r' = Registers.next ⟨pc, fp⟩ ∧
       ∀ k < f.write.ranges.length, read (fp * (g ^ k * oout)) =
         some ((keccakWritten f.write (keccakF1600 input)).getD k 0) := by
-  simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+  simp only [executeWith_keccak, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
     Option.some.injEq] at h
   obtain ⟨cells, hc, input, hi, u, hg, rfl⟩ := h
   refine ⟨cells, input, hc, hi, rfl, fun k hk ↦ ?_⟩
@@ -92,13 +92,10 @@ theorem keccakRowOf_bound {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Ve
   obtain ⟨cells, input, hc, hi, -, hw⟩ := keccak_exec_facts h
   have hat : keccakCellsAt mem fp om ocap = cells := by simp [keccakCellsAt, hc]
   have hin : keccakInputAt mem fp om ocap f.read = input := by simp [keccakInputAt, hat, hi]
-  have hom : (Vector.ofFn om).get = om := funext fun c ↦ by
-    show (Vector.ofFn om)[c.val] = om c
-    simp
   refine ⟨f, rfl, fun c ↦ ?_, fun k hk ↦ ?_⟩
   · rw [keccakRowOf_lanes, hin]
-    show mem.read (fp * keccakInputCellOffset (Vector.ofFn om).get ocap c) = _
-    rw [hom, ← keccakInput_eq_some_iff.mp hi c]
+    show mem.read (fp * keccakInputCellOffset om ocap c) = _
+    rw [← keccakInput_eq_some_iff.mp hi c]
     exact (readCells_eq_some_iff _ _ _ _).mp hc c
   · rw [keccakRowOf_lanes, hin]
     exact hw k hk

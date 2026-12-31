@@ -306,7 +306,9 @@ theorem limbsIn_powIndex (hκ : κ < 64) (img : MemoryImage κ) :
 theorem addrsIn_powIndex (hκ : κ < 64) (img : MemoryImage κ) (fp : K) (ins : LeanIsaInstruction) :
     addrsIn (powIndex κ) img fp ins = readAddrs img fp ins := by
   cases ins with
-  | keccak om ocap oout f => rfl
+  | keccak om ocap oout f =>
+    simp only [addrsIn, readAddrs, keccakReadOffsets_eq, List.map_map, f.write.length_ranges, KeccakWrite.words]
+    rfl
   | _ => simp [addrsIn, readAddrs, limbsIn_powIndex hκ]
 
 /-- A state's output words, as `keccakRowOf` lists them, are `outputWordsK`. -/
@@ -333,17 +335,18 @@ theorem rowIn_keccak (hκ : κ < 64) (img : MemoryImage κ) (pc fp : K) (c : ℕ
     (om : Vector K 9) (ocap oout : K) (f : KeccakFlags) :
     rowIn (powIndex κ) img pc fp c rbc (.keccak om ocap oout f) =
       rawRow (keccakRowOf img pc fp om ocap oout f (Vector.ofFn fun j ↦ c j) rbc) := by
-  have hcells : (readCells (readIn (powIndex κ) img) fp (keccakInputCellOffset om ocap)).getD
-      (fun _ ↦ 0) = keccakCellsAt img fp om ocap := by
-    rw [readIn_powIndex hκ]
-    rfl
   generalize hI : keccakInputAt img fp om ocap f.read = I
-  have hI' : (keccakInput f.read (keccakCellsAt img fp om ocap)).getD
-      (Vector.replicate 25 0) = I := hI
+  have hI' : (((keccakReadOffsets om ocap).mapM fun o ↦ readIn (powIndex κ) img (fp * o)).bind
+      (stateOfWords f.read.sizes)).getD (Vector.replicate 25 0) = I := by
+    have h0 : ∀ read : KeccakLayout, keccakInput read (fun _ ↦ 0) = some (Vector.replicate 25 0) := by decide +kernel
+    rw [← hI, keccakInputAt, keccakCellsAt, readIn_powIndex hκ, mapM_keccakReadOffsets]
+    cases readCells img.read fp (keccakInputCellOffset om ocap) with
+    | none => simp [h0]
+    | some cells => simp only [Option.map_some, Option.bind_some, stateOfWords_ofFn, Option.getD_some]
   rw [rawRow, keccakRow_toArray, keccakRowOf]
   simp only [hI]
   rw [ofFn_outputWordK, ofFn_runWordK]
-  simp only [rowIn, hcells, hI', Vector.toArray_ofFn]
+  simp only [rowIn, hI', Vector.toArray_ofFn]
   apply Array.toList_inj.mp
   simp only [Array.toList_append, List.append_assoc]
   rfl

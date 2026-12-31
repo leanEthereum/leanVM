@@ -271,7 +271,7 @@ theorem absorbCmds_complete (hst : ∀ c : Fin 13, (st.getD c (.const 0)).eval �
     exact (split_cell (wordHolds_lowHalf _) (wordHolds_highHalf _)).mpr ⟨rfl, rfl, hP _⟩
   · by_cases hB : b + 1 = B
     · simp [keccakOutCount, absorbFlags, hB, hlen]
-    · simp [keccakOutCount, absorbFlags, hB, spongeState, KeccakWrite.words]
+    · simp [keccakOutCount, absorbFlags, hB, spongeState]
   · have hprev : absorbBlock (absorbChunks b S0 (cellsBytes (P.map (Tm.eval ρ))))
         (blockBytes (inLayout b) ((P.map (Tm.eval ρ)).drop (17 * b / 2))) =
           absorbChunks (b + 1) S0 (cellsBytes (P.map (Tm.eval ρ))) := by

@@ -158,6 +158,8 @@ def KeccakWrite.words (w : KeccakWrite) : Nat := w.sizes.length
 
 @[simp] theorem KeccakWrite.words_cut (p : Fin 5) : (KeccakWrite.cut p).words = 2 := by revert p; decide
 
+theorem KeccakWrite.words_le (w : KeccakWrite) : w.words ≤ 13 := by revert w; decide
+
 theorem KeccakWrite.length_ranges (w : KeccakWrite) : w.ranges.length = w.words := by
   simp [KeccakWrite.ranges, KeccakWrite.words]
 
@@ -250,6 +252,13 @@ theorem stateOfWords_ofFn (read : KeccakLayout) (cells : Fin 13 → E) :
     rfl
   simp only [stateOfWords, keccakInput, h, List.forall_mem_map, List.flatMap_map, List.mem_finRange, true_imp_iff]
 
+/-- `stateOfWords_ofFn`, on a list of thirteen words. -/
+theorem stateOfWords_getD (read : KeccakLayout) {words : List E} (h : words.length = 13) :
+    stateOfWords read.sizes words = keccakInput read fun c ↦ words.getD c.val 0 := by
+  rw [← stateOfWords_ofFn]
+  refine congrArg _ (List.ext_getElem (by simp [h]) fun c h1 h2 ↦ ?_)
+  rw [List.getElem_ofFn, List.getD_eq_getElem _ _ h1]
+
 /-- **A `KECCAK` step**, on the thirteen words read. -/
 theorem executeWith_keccak (read : K → Option E) (r : Registers K) (om : Vector K 9) (ocap oout : K)
     (f : KeccakFlags) : executeWith read r (.keccak om ocap oout f) = (do
@@ -266,8 +275,7 @@ theorem executeWith_keccak (read : K → Option E) (r : Registers K) (om : Vecto
     intro output
     have h13 : (keccakWritten f.write output).length ≤ 13 := by
       rw [length_keccakWritten]
-      generalize f.write = w
-      revert w; decide
+      exact f.write.words_le
     constructor
     · intro h k hk
       rw [List.getD_eq_getElem _ _ hk]

@@ -405,7 +405,7 @@ theorem streamCmd_iff (hn : StreamOk n) {b : ℕ} (hb : b < streamBlocks n)
   have houts : ((streamOuts states out (streamBlocks n) b).map (Tm.eval ρ)).length =
       keccakOutCount (streamFlags (streamBlocks n) b) := by
     unfold streamOuts streamFlags keccakOutCount
-    split <;> simp [KeccakWrite.words]
+    split <;> simp
   have hS := absorbChunks_succ b zeroState (padBytes (keyInputOf ρ c0 t st n))
   rw [← rate_streamMsg hn hb] at hS
   refine (and_iff_right hins).trans ((and_iff_right houts).trans ?_)
