@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChainRef
+public import LeanVM.Guest.B1.Digest.Chain
 public import LeanVM.Guest.B1.Digest.ClaimSpecs
 public import LeanVM.Guest.Ref.Link
 import Mathlib.Data.List.GetD

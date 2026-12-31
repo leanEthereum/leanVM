@@ -16,7 +16,7 @@ import LeanVM.Ram.Price.Extractor.LinkTransforms
 
 The compiled run (`candidateDC`, `Ram/Extractor/CompiledRunner.lean`) within the model's closed
 form (`AsmRunner.lean`): `runStepM` per step, `memPerM` per memory word,
-`codePerM` per instruction, `candBaseM` (**`candidateD_price_le`**), hence `2665000·2^μ` with
+`codePerM` per instruction, `candBaseM` (**`candidateD_price_le`**), hence `2375000·2^μ` with
 the layout's bounds (`RunShape`, from the sizes' check: **`runShape_of_decSizesL`**).
 
 A `KECCAK` step is the dearest (**`execD_price_le`**): its thirteen words read and kept as an
@@ -577,7 +577,7 @@ theorem execKeccak_parts_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : Tabl
 /-- An instruction's execution, `KECCAK` the dearest: Keccak-f and its cells. -/
 theorem execD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelow d tagMem B)
     (hκ : κ < 64) (mem : Vector E (2 ^ κ)) (r : Registers K)
-    (i : LeanIsaInstruction) : execDC.price d KConsts.std κ mem r i ≤ 2790000 := by
+    (i : LeanIsaInstruction) : execDC.price d KConsts.std κ mem r i ≤ 2370000 := by
   have hR := readD_price_le hB hd hκ mem
   rw [execDC.price_eq]
   cases i with
@@ -622,7 +622,7 @@ theorem execD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelo
 theorem stepD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelow d tagMem B)
     (hκ : κ < 64) {C : ℕ} (hC : C < 2 ^ 64) (hc : TableBelow d tagCode C)
     (prog : LeanIsaProgram) (mem : Vector E (2 ^ κ)) (r : Registers K) :
-    stepD.c0.price d KConsts.std prog κ mem r ≤ 2791398 := by
+    stepD.c0.price d KConsts.std prog κ mem r ≤ 2371398 := by
   have hℓ : prog.logSize < 64 := by have := prog.logSize_le; unfold maxLogBytecode at this; omega
   have := gLogD_price_le (by decide) hC hc hℓ r.pc
   rw [stepD.c0.price_eq]
@@ -633,7 +633,7 @@ theorem stepD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelo
     kit_omega [run_atoms]
 
 /-- A round of the halting loop. -/
-def loopRoundC : ℕ := 2791981
+def loopRoundC : ℕ := 2371981
 
 /-- The halting loop, `fuel` steps from step `n`. -/
 theorem haltLoopD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelow d tagMem B)
@@ -846,18 +846,18 @@ theorem candidateD_price_le {lay : LayoutLite} (hs : RunShape lay) {d : Dict}
   split_ifs <;> cases_opts <;> kit_omega [run_atoms]
 
 /-- **The run in the stack's size**: with the step cap, the memory and the program within the
-stack, within `2795000` per stack word. -/
+stack, within `2375000` per stack word. -/
 theorem candidateD_price_le_stack {lay : LayoutLite} (hs : RunShape lay) {d : Dict}
     (hm : Fresh d tagMem) (hc : Fresh d tagCode) (prog : LeanIsaProgram)
     (input : PublicInput) (q : Vector K (2 ^ lay.stackLog)) (hS : stepCapLite lay ≤ 2 ^ lay.stackLog)
     (hκ : lay.logMemory ≤ lay.stackLog) (hℓ : prog.logSize ≤ lay.stackLog) :
-    candidateDC.price d KConsts.std prog input lay q ≤ 2 ^ lay.stackLog * 2795000 + 666479 := by
+    candidateDC.price d KConsts.std prog input lay q ≤ 2 ^ lay.stackLog * 2375000 + 666479 := by
   obtain ⟨e₁, e₂, e₃, e₄, e₅⟩ := runner_eq
   have h1 := Nat.pow_le_pow_right (show 0 < 2 by omega) hκ
   have h2 := Nat.pow_le_pow_right (show 0 < 2 by omega) hℓ
   have h := candidateD_price_le hs hm hc prog input q
   rw [e₂, e₃, e₄, e₅] at h
-  have : stepCapLite lay * 2791981 ≤ 2 ^ lay.stackLog * 2791981 := Nat.mul_le_mul_right _ hS
+  have : stepCapLite lay * 2371981 ≤ 2 ^ lay.stackLog * 2371981 := Nat.mul_le_mul_right _ hS
   have : 2 ^ lay.logMemory * 1671 ≤ 2 ^ lay.stackLog * 1671 := Nat.mul_le_mul_right _ h1
   have : 2 ^ prog.logSize * 1266 ≤ 2 ^ lay.stackLog * 1266 := Nat.mul_le_mul_right _ h2
   -- `omega` reaches the recursion limit on these products of `2 ^ lay.stackLog`
@@ -887,13 +887,13 @@ theorem runShape_of_decSizesL {prog : LeanIsaProgram}
   refine ⟨⟨hf, hS.trans (Nat.pow_le_pow_right (by omega) h32')⟩, hS, hκ.le, by omega, h32'⟩
 
 open LeanVM.Extraction.AS in
-/-- **The run after the sizes' check**, from empty address tables: within `2795000` per stack
+/-- **The run after the sizes' check**, from empty address tables: within `2375000` per stack
 word. -/
 theorem candidateD_price_le_of_decSizesL {prog : LeanIsaProgram}
     {h : List LeanVM.Protocol.EndToEnd.Sound.EvP} {lay : LayoutLite} {ρ : ℕ}
     (hd : decSizesL (bytecodeWordsF prog) h = some (lay, ρ)) {d : Dict} (hm : Fresh d tagMem)
     (hc : Fresh d tagCode) (input : PublicInput) (q : Vector K (2 ^ lay.stackLog)) :
-    candidateDC.price d KConsts.std prog input lay q ≤ 2 ^ lay.stackLog * 2795000 + 666479 :=
+    candidateDC.price d KConsts.std prog input lay q ≤ 2 ^ lay.stackLog * 2375000 + 666479 :=
   have ⟨hs, hS, hκ, hℓ, _⟩ := runShape_of_decSizesL hd
   candidateD_price_le_stack hs hm hc prog input q hS hκ hℓ
 

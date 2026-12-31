@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Tables.VtC.BSels
 
-  All `verify_tables`' block selectors complete: the push side's four framework blocks and `56`
-  table blocks, the count side's `49`, each on its honest offset, digits or bits and returns.
+  All `verify_tables`' block selectors complete: the push side's four framework blocks and
+  its table blocks, the count side's blocks, each on its honest offset, digits or bits and returns.
 -/
 
 module
@@ -242,14 +242,14 @@ theorem vtc_sels (hl : args.length = 16) (hlow : LowDefB 14 rd) {point : List E}
       (vtPushSel.getD (i - 1) default).2.2.2.1 (vtPushSel.getD (i - 1) default).2.2.2.2)))
     (fun i ↦ σv (.n (vtPushPadData.getD i default).2.2.1)) (σv (.n (val% «verify_tables» "selector_sum@2"))) lit% nTableBlocks
     (fun i hi ↦ by rw [(hP i hi).2.2.2, (hP i hi).2.2.1]) (by simp)
-    (fun i h0 _ ↦ by simp [show i ≠ 0 by omega]) 55 (by norm_num)
+    (fun i h0 _ ↦ by simp [show i ≠ 0 by omega]) lit% (nTableBlocks - 1) (by norm_num)
   have hsumC := vt_running_sum (fun i ↦ σv (.n (vtSelSum (vtCountSel.getD i default).2.2.1
       (vtCountSel.getD i default).2.2.2.1 (vtCountSel.getD i default).2.2.2.2)))
     (fun i ↦ if i = 0 then 0 else σv (.n (vtSelSum (vtCountSel.getD (i - 1) default).2.2.1
       (vtCountSel.getD (i - 1) default).2.2.2.1 (vtCountSel.getD (i - 1) default).2.2.2.2)))
     (fun i ↦ σv (.n (vtCountPadData.getD i default).2.2.1)) 0 lit% nCountBlocks
     (fun i hi ↦ by rw [(hC i hi).2.2.2, (hC i hi).2.2.1]) (by simp)
-    (fun i h0 _ ↦ by simp [show i ≠ 0 by omega]) 48 (by norm_num)
+    (fun i h0 _ ↦ by simp [show i ≠ 0 by omega]) lit% (nCountBlocks - 1) (by norm_num)
   simp only [vt_pushSel_last] at hsumP
   simp only [vt_countSel_last] at hsumC
   refine ⟨a0, a1, a2, a3, fun i hi ↦ (hP i hi).1, fun i hi ↦ (hC i hi).1, s0, s1, s2, s3, c0, c1, c2, c3,

@@ -174,13 +174,6 @@ theorem spX_used {N0 N1 : ℕ} {q r : ℕ} (hq : q < 2) (hr : r < 128) (hj : spJ
   rw [Nat.testBit_mod_two_pow, Nat.testBit_div_two_pow, decide_eq_true (by omega), Bool.true_and,
     show spTpos q r - spE s + spE s = spTpos q r by omega]
 
-theorem spX_lt {kv : ℕ → ℕ} (hk : ∀ s < 39, kv s < 2 ^ spN s) {q : ℕ} (hq : q < 2) :
-    spX kv q < 2 ^ 128 := by
-  unfold spX
-  refine xorL_lt fun x hx => ?_
-  obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hx
-  exact (spCst_place s (List.mem_range.mp hs) _ (hk s (List.mem_range.mp hs)) q hq).2
-
 /-- **A bit of a digest cell**: the constants' sum and the junk. -/
 theorem sp_cells_bit {N0 N1 : ℕ} (h1 : N1 < 2 ^ 128) {q r : ℕ} (hq : q < 2)
     (hr : r < 128) :

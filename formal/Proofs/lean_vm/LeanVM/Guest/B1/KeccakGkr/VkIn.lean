@@ -158,7 +158,7 @@ theorem slicesT_holds {cur dst ptr : V} {b : ℕ} {S : KeccakState} (ht : PtrOf 
     rwa [Nat.div_add_mod] at this
   obtain ⟨X, hX, hc⟩ := inv 15 (by omega)
   have hrun := permV (s := ⟨X, (slWords σ b 15).map (·, dsObserve)⟩)
-    (slGroup_rate (fun j hj ↦ ((G 15 (by omega)).1 j hj).1.2) (T 15 (by omega))) hc hz (G 15 (by omega)).2.2
+    (slGroup_rate (fun j hj ↦ ((G 15 (by omega)).1 j hj).1.2) (T 15 (by omega))) hc (G 15 (by omega)).2.2
   rw [← hX] at hrun
   simp only [show 4 * (15 + 1) = 64 from rfl] at hX hrun
   refine ⟨fun z hz' ↦ ?_, fun z hz' ↦ (hZ z (by simpa using hz')).2, ?_, hrun, hn⟩

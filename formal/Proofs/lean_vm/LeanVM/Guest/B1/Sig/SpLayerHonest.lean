@@ -160,7 +160,7 @@ theorem sl_chain {rd : Reader} {ρ : LName → E} {i d : ℕ} {pre : ℕ → Lis
       cutWords (streamCut i) (kWalk pre d (spSteps - d) v)) :
     Cmd.SatList rd ρ (slChain i d) := by
   by_cases hd : d < spSteps
-  · obtain ⟨h0, hv0⟩ := valueWord_facts hv
+  · obtain ⟨h0, hv0⟩ := (eq_valueWord_iff hv).mp rfl
     have e0 : (slVal i d 0).eval ρ = valueWord v := hval 0
     have h := (wotsChain_iff (rd := rd) (ρ := ρ) (c0 := lv .c0) (tc := lv .t) (val := slVal i d)
       (st := fun k => lv (.st k)) (i := i) hd (fun j hj => (hpre j hj).1) fun j hj => (hpre j hj).2).mpr
@@ -430,7 +430,8 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
     intro i hi
     have hi40 : i < 40 := hi
     refine sl_chain (v := D.values.getD i []) (pre := fun j => D.P ++ HashSig.address D.layer D.tree
-      Sphincs.OverPermutation.AddressType.chain D.leaf i j) (SlData.value_length hsig hi40) (fun j _ => ?_) (fun k => ?_)
+      Sphincs.OverPermutation.AddressType.chain D.leaf i j) (SlData.value_length hsig hi40)
+      (fun j _ => ?_) (fun k => ?_)
       ((hcells i hi40).trans (by rw [SlData.endAt, D.chainAt_walk hP hsig hi40]))
     · exact thPre_adr hP hl htr (by decide) (by omega) hc0 ht rfl
     · rw [← D.chainAt_walk hP hsig hi40]
@@ -465,7 +466,7 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
   obtain ⟨hth, hpre⟩ := thPre_adr (a := (0 : E)) (w2 := 0) (w3 := 0) hP hl htr
     (type := Sphincs.OverPermutation.AddressType.encoding) (by decide) (by norm_num) hc0
     (hty Sphincs.OverPermutation.AddressType.encoding (by decide)) wordN_zero
-  obtain ⟨hw, hwv⟩ := valueWord_facts hMl
+  obtain ⟨hw, hwv⟩ := (eq_valueWord_iff hMl).mp rfl
   have hx : (lv .m : Tm LName).eval ρ = valueWord D.signed := hM
   have hyc : (Tm.add (lv .ctr) (kn (2 ^ 32)) : Tm LName).eval ρ = Prover.lowBytesWord D.ctr + word (2 ^ 32) 0 := by
     show args.getD 3 0 + _ = _

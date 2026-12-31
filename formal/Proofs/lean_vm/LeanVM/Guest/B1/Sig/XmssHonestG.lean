@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.XmssHonestP
 public import LeanVM.Guest.B1.Sig.XmssSoundG
-public import LeanVM.Guest.B1.Sig.KeyStreamHint
+public import LeanVM.Guest.B1.Sig.KeyStreamHonest
 import LeanVM.Core.Value.Tower
 import LeanVM.Parameters.Generator
 import Mathlib.Data.List.GetD
@@ -21,7 +21,7 @@ import Mathlib.Tactic.Ring
 
 Chain `i` in the arm its group's byte takes starts from its digit `d` (`xDigit`): its words between
 the steps are the walk's values, and the key's stream holds its end (`wotsChain_iff`,
-`streamCells_keyStream`); at the top digit it has no row. `xGroups_holds` is the groups' dispatches,
+`streamCells_hinted`); at the top digit it has no row. `xGroups_holds` is the groups' dispatches,
 the digest and the digit sum, from a verifying signature, `xGroupRanges_holds` their range checks,
 `xKey_holds` the key's rows.
 -/
@@ -147,12 +147,6 @@ theorem wordN_encN {D : List UInt8} (hD : D.length = 20) : wordN (encN D 19) = v
 
 /-! ## The chains -/
 
-/-- **The honest stream holds the chains' ends.** -/
-theorem xh_stream {i : ℕ} (hi : i < 80) : streamCells (fun k ↦ xHonestAt rd p pk e m sig (.st k)) i =
-    cutWords (streamCut i) (xdEnd pk e m sig i) := by
-  refine (streamCells_keyStream (vs := xdEnds pk e m sig) (i := i) (by simpa [xdEnds] using hi)).trans ?_
-  simp [xdEnds]
-
 /-- **Chain `i` in the arm its group's byte takes**, from its digit. -/
 theorem xh_chain_arm {i : ℕ} (hi : i < 80) : Cmd.SatList rd (xHonestAt rd p pk e m sig)
     (xChain i (xdByte pk e m sig (i / 4)) (xDigit (xdD pk e m sig) i)) := by
@@ -170,9 +164,8 @@ theorem xh_chain_arm {i : ℕ} (hi : i < 80) : Cmd.SatList rd (xHonestAt rd p pk
         exact ite_eq_left rfl
       rw [this, xdHint_pBytes]
       exact congrArg (fun v ↦ valueWord (kWalk _ _ k v)) hv.symm
-    · rw [streamCells_map]
-      refine (xh_stream hi).trans ?_
-      rw [xdHint_pBytes]
+    · refine (streamCells_hinted (values := xdEnds pk e m sig) (fun _ ↦ rfl) (by simpa [xdEnds] using hi)).trans ?_
+      rw [xdHint_pBytes, show (xdEnds pk e m sig)[i]'(by simpa [xdEnds] using hi) = xdEnd pk e m sig i by simp [xdEnds]]
       exact congrArg (fun v ↦ cutWords _ (kWalk _ _ _ v)) hv.symm
 
 /-! ## A group -/
@@ -214,18 +207,12 @@ theorem xGroups_holds (hv : verifyWithKeccak pk m sig = true) (hidx : sig.fields
 leaf is its hash. -/
 theorem xKey_holds : Cmd.SatList rd (xHonestAt rd p pk e m sig) xKey := by
   have c := xdWords (rd := rd) (p := p) (pk := pk) (e := e) (m := m) (sig := sig)
-  have hst : ∀ i < 80, streamValue (fun k ↦ xHonestAt rd p pk e m sig (.st k)) i = xdEnd pk e m sig i := fun i hi ↦ by
-    rw [streamValue, xh_stream hi, cutValue_cutWords (streamCut_le i) (length_xdEnd pk e m sig hi)]
-  have hin : keyInput (xC0.eval (xHonestAt rd p pk e m sig)) (xTpk.eval (xHonestAt rd p pk e m sig))
-      (fun k ↦ (xSt k).eval (xHonestAt rd p pk e m sig)) 80 = xdKeyInput pk e m sig := by
-    rw [keyInput, c.leaf_pre, xdHint_pBytes, xdKeyInput]
-    exact congrArg _ (List.flatMap_congr fun i hi ↦ hst i (List.mem_range.mp hi))
-  refine streamHash_complete streamOk_80 c.c0_holds c.tpk_holds (fun i hi ↦ ⟨_, length_xdEnd pk e m sig hi, ?_⟩)
-    (fun j _ ↦ ?_) ?_
-  · rw [streamCells_map]
-    exact xh_stream hi
-  · rw [hin]; rfl
-  · rw [hin]; rfl
+  refine streamHash_hinted (values := xdEnds pk e m sig) (pre := xLeafPre (xdP pk) e.val) streamOk_80 (by simp [xdEnds])
+    (fun v hv ↦ ?_) ⟨⟨c.c0_holds, c.tpk_holds, by decide +kernel⟩, xdHint_pBytes (m := m) ▸ c.leaf_pre⟩ (fun _ ↦ rfl)
+    (fun _ ↦ rfl) rfl
+  simp only [xdEnds, List.mem_map, List.mem_range] at hv
+  obtain ⟨i, hi, rfl⟩ := hv
+  exact length_xdEnd pk e m sig hi
 
 end
 end LeanVM.Guest.B1.Sig

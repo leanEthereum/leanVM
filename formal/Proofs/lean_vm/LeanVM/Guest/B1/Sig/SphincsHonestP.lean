@@ -22,8 +22,10 @@ import Mathlib.Data.List.GetD
 # The prologue, honestly
 
 The hinted words are in `K` (`spInK_holds`), the two range rows hold (`spRangeRows_holds`), the
-window, junk and FORS range checks hold on a memory holding its first `256` words (`spWinRanges_holds`, `spJunkRanges_holds`), and the claim's stores hold when the
-words at the pointer are the claim's cells (`spStores_holds`).
+window, junk and FORS range checks hold on a memory holding its first `256` words
+(`spWinRanges_holds`, `spJunkRanges_holds`, `spForsRanges_holds`), and the claim's stores hold when
+the words at the pointer are the claim's cells (`spStores_holds`). `H_msg`'s row writes the digest
+(`spDigCmd_holds`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -220,7 +222,8 @@ theorem shHint_msgBytes : (shHint pk m).msgBytes = shMsg m := by
 theorem shClaim_cells :
     Prover.cellsOfBytes (Node.LeanSphincsClaim.bytes (pk, m)) = (shHint pk m).claimCells := by
   have e : Node.LeanSphincsClaim.bytes (pk, m) = shRoot pk ++ shP pk ++ shMsg m := rfl
-  rw [e, ← shHint_rootBytes, ← shHint_pBytes, ← shHint_msgBytes, ← Hint.claimCells_bytes (shHint_ok (pk := pk) (m := m))]
+  rw [e, ← shHint_rootBytes, ← shHint_pBytes, ← shHint_msgBytes,
+    ← Hint.claimCells_bytes (shHint_ok (pk := pk) (m := m))]
   exact cellsOfBytes_cellsBytes _ fun c hc => by
     simp only [Hint.claimCells, List.mem_cons, List.not_mem_nil, or_false] at hc
     rcases hc with rfl | rfl | rfl | rfl | rfl <;> rfl
@@ -272,8 +275,8 @@ theorem spDigCmd_holds : Cmd.Sat rd (sphHonest pk m σ rd bb p) spDigCmd := by
         HashSig.frame, Sphincs.contextString]
     rw [← xorRate_take, show rate = 136 from rfl, hblk]
     refine (keccakWrites_two rfl).mpr (Prod.mk.inj ?_)
-    rw [← digestHalves_digestOf, show padBlock _ = padBlock (shInput pk m σ) from rfl, ← keccak256_one _ hd]
-    rfl
+    rw [← digestHalves_digestOf]
+    exact congrArg digestHalves (keccak256_one _ hd)
 
 end P
 

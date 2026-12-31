@@ -39,8 +39,7 @@ at its table's height (`blocks_total_eq`):
 
 (the four memory columns, `BYTECODE_FINAL_COUNTERS`, `q_keccak` of `2^6` rows per `KECCAK` row,
 and the committed columns of `XOR`, `MUL_NATIVE`, `SET_CONSTANT`, `DEREF`, `JUMP`, `KECCAK`,
-`KECCAK`'s without its twenty-five input lanes, its sixty-three virtual columns and the fourteen
-columns riding `q_keccak`'s spare slots), `τ_j = ⌈log₂ rows_j⌉`, and `τ₅` at least `9`
+`KECCAK`'s without its `162` virtual columns, the output and input words), `τ_j = ⌈log₂ rows_j⌉`, and `τ₅` at least `9`
 (`TABLE_LOG_FLOORS`). At the witness's sizes it is the execution's committed size
 (`Execution.committedSize`), so it is within the verifier's cap exactly when that is at most
 `maxCommitted`. Every table then has at most `2^29` rows and the memory at most `2^30` words, since
@@ -67,9 +66,8 @@ open Air.Flat (EnsembleWitness)
 /-! ## The stacked size -/
 
 /-- The committed columns, by table: four of the memory, `BYTECODE_FINAL_COUNTERS`, `QKECCAK`,
-then those of the six opcode tables (`15, 15, 8, 13, 14`, and `27` for `KECCAK`, whose virtual columns,
-are `q_keccak`'s, whose virtual columns are not committed and whose columns `0 … 13`
-ride `q_keccak`'s spare slots). -/
+then those of the six opcode tables (`15, 15, 8, 13, 14`, and `27` for `KECCAK`, whose virtual
+columns are not committed). -/
 theorem committedColumns_tables : committedColumns.map (fun c ↦ c.1) =
     List.replicate 4 0 ++ [1, 2] ++ List.replicate 15 3 ++ List.replicate 15 4 ++
       List.replicate 8 5 ++ List.replicate 13 6 ++ List.replicate 14 7 ++

@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Eq.EqTree
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Data.Consts
 import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.KernelLit
 
 /-!
 # `verify_keccak` as a template
@@ -557,12 +558,15 @@ def iwinT : List ℕ → ℕ → ℕ → List Stmt × ℕ × ℕ
       .atom (.mul (.n m) (.n s.2.2) (.n r)), .atom (.add (.n (m + 1)) (.n acc) (.n m))] ++ rest.1,
       rest.2.1, rest.2.2)
 
-/-- **The input words' sum** from `lit% totalT.2.1`: the flags times the flag slot's weight, then the
+/-- The first value after `totalT`. -/
+kernel_lit vkTotalEnd : ℕ := totalT.2.1
+
+/-- **The input words' sum**, from `vkTotalEnd`: the flags times the flag slot's weight, then the
 window groups. -/
 def inputsT : List Stmt × ℕ × ℕ :=
-  let w := iwinT (List.range iwinFrom.length) (flagsV lit% totalT.2.1 + 2) (flagsV lit% totalT.2.1 + 1)
-  (flagsT lit% totalT.2.1 ++
-      .atom (.mul (.n (flagsV lit% totalT.2.1 + 1)) (.n (vkSlotW flagSlotG)) (.n (flagsV lit% totalT.2.1))) :: w.1,
+  let w := iwinT (List.range iwinFrom.length) (flagsV vkTotalEnd + 2) (flagsV vkTotalEnd + 1)
+  (flagsT vkTotalEnd ++
+      .atom (.mul (.n (flagsV vkTotalEnd + 1)) (.n (vkSlotW flagSlotG)) (.n (flagsV vkTotalEnd))) :: w.1,
     w.2.1, w.2.2)
 
 /-- The first value after the input words' sum. -/

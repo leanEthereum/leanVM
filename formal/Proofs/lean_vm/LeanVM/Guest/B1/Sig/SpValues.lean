@@ -78,20 +78,11 @@ theorem word_eq {a b : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) : word a b = eOf
   rw [eOfNat192, e2, e3, ← K.ofBits_mod (a + 2 ^ 64 * b), e1]
   rfl
 
-theorem eOfNat192_limb2 {n : ℕ} (h : n < 2 ^ 128) : (eOfNat192 n).limb 2 = 0 := by
-  rw [eOfNat192, ofLimbs_limb2, Nat.div_eq_of_lt h]
-  rfl
-
-theorem cellBytes_eOfNat192_lt {n : ℕ} (h : n < 2 ^ 128) : cellBytes (eOfNat192 n) = leBytes n 16 := by
-  rw [cellBytes_eq_leBytes, cellNat_eOfNat192 h]
-
 /-- **`y` times a `K` word** shifts its number by `64` bits. -/
 theorem y_mul_eOfNat192 {N : ℕ} (h : N < 2 ^ 64) : y * eOfNat192 N = eOfNat192 (2 ^ 64 * N) := by
   rw [eOfNat192_two_pow_64_mul h, eOfNat192_of_lt h, eOfNat]
   have := ofK_add_y_mul_ofK 0 (K.ofBits N)
   rwa [ofK_zero, zero_add] at this
-
-theorem leNat_nil : leNat ([] : List UInt8) = 0 := rfl
 
 theorem leNat_append (a b : List UInt8) : leNat (a ++ b) = leNat a + 256 ^ a.length * leNat b := by
   induction a with
@@ -396,7 +387,8 @@ theorem tl2_eval {p4 : ℕ} (hp4 : ρ (.h 4) = eOfNat192 p4) (hp : p4 < 2 ^ 32) 
   have e : (spTl 2 : Tm SphName).eval ρ = ρ (.h 4) + word (2 ^ 33) 0 + wordN spTreeType := rfl
   have h : p4 ^^^ 2 ^ 33 = spWord1 p4 2 0 0 0 := by
     rw [xor_pow (by omega), spWord1, be4_zero]; ring
-  rw [e, hp4, word_eq0 (by norm_num), ← eOfNat192_xor, h, show spTreeType = 2 * 2 ^ 104 from rfl, addType hp (by norm_num) (by norm_num)]
+  rw [e, hp4, word_eq0 (by norm_num), ← eOfNat192_xor, h, show spTreeType = 2 * 2 ^ 104 from rfl,
+    addType hp (by norm_num) (by norm_num)]
 
 /-! ## A node's address words -/
 
