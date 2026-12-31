@@ -3,8 +3,8 @@ it, the frame cells and heap facts it needs at entry and guarantees at return, a
 (`callc.py`, `loopcc.py`) reads it, a contract its heap signature is inferred to meet. A contract is a target of the
 inference only: the kernel checks the certificates found (`heapOkC`), not the contracts.
 
-Every function keeps its contract: given by hand in its rule file (`fn/<f>.py`'s `CONTRACTS`, written with
-`sigseed.py`'s literals), or else as written in `contracts.tsv` (a line `key<TAB>fields` per function). A contract
+Every function keeps its contract, in one place: given by hand in its rule file (`fn/<f>.py`'s `CONTRACTS`, written
+with `sigseed.py`'s literals), or else as written in `contracts.tsv` (a line `key<TAB>fields` per function). A contract
 numbers a frame's cells in its own way (`layout`, `layout_ok`), which these scripts and the rule files alone read, and
 which is not the compiled frame's layout: the header cells `0`, `1`, then the parameters, the returned words after the
 parameters, and for a loop helper one more cell past its returned words (none), its mark (`self`). The certificates
@@ -123,7 +123,12 @@ def signatures():
     out, kept, need = {}, 0, []
     stale = sorted(set(old) - set(D['core']))
     if stale:
-        raise SystemExit('sigc: contracts.tsv holds contracts of functions the guest does not have: ' + ', '.join(stale))
+        raise SystemExit('sigc: contracts.tsv holds contracts of functions the guest does not have: ' +
+                         ', '.join(stale))
+    twice = sorted(set(old) & set(SEEDS))
+    if twice:
+        raise SystemExit('sigc: contracts.tsv holds contracts of functions whose rule file gives one: ' +
+                         ', '.join(twice))
     for k in sorted(D['core']):
         if k in SEEDS:
             out[k] = ' '.join(SEEDS[k].split())
@@ -133,8 +138,8 @@ def signatures():
         else:
             need.append(k)
     if need:
-        raise SystemExit('sigc: no contract of its layout in contracts.tsv or its rule file (fn/<f>.py CONTRACTS) for: ' +
-                         ', '.join(need))
+        raise SystemExit('sigc: no contract of its layout in contracts.tsv or its rule file (fn/<f>.py CONTRACTS) '
+                         'for: ' + ', '.join(need))
     for k in out:
         sp = SPONGE.get(k)
         if sp is not None:
