@@ -41,7 +41,7 @@ theorem verify_lean_sphincs_complete_end {pk : Sphincs.PublicKey} {m : HashSig.M
       σ'' = sphPatch σ' (sphHonest pk m σ rd bb p) ∧ ∀ σ''', AgreeBelow sphHi σ'' σ''' →
         SplicePops rd σ''' sphSeg [spLayerPops pk m σ 0, spLayerPops pk m σ 1, spLayerPops pk m σ 2]
           (sphSegPops pk m σ) :=
-  verify_lean_sphincs_complete_honest hC hm hbbL hc hv (fun _ hl => spLayerCall_sat hm hbbL hv hl) hsg hbb
+  verify_lean_sphincs_complete_honest hC hm hbbL hc hv (fun _ hl => spLayerCall_sat hm hv hl) hsg hbb
     (honestPops hv)
 
 end

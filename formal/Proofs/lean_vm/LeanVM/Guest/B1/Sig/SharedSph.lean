@@ -24,7 +24,7 @@ import Mathlib.Tactic.Ring
 * `lane_leNat`: a lane read from bytes is their number (`leBytes_leNat`, `Bytes.lean`: a number's
   little-endian bytes and back).
 * `cellOfBytes_eq`, `sph_lowBytesWord_eq`: the hints' cells (`Prover.cellOfBytes`, `Prover.lowBytesWord`)
-  as numbers; `bytesCells_slot`: a 20-byte value's two cells are a canonical slot holding it.
+  as numbers; `valueWord_facts`: a 20-byte value's word holds it.
 * `rcWord`, `range_rc`, `loadHolds_mul_gen`: a range check and a table read at their words from
   memory.
 * `climbAt`: the nodes of a climb.
@@ -80,7 +80,7 @@ theorem cellOfBytes_eq (b : List UInt8) :
   rw [Prover.cellOfBytes, littleEndianLane_eq_drop b 1, Nat.mul_one, lane_leNat, lane_leNat]
   rfl
 
-/-! ## Cells and slots of values -/
+/-! ## Cells and words of values -/
 
 theorem leNat_take_lt (b : List UInt8) (n : ℕ) : leNat (b.take n) < 2 ^ (8 * n) := by
   have := leNat_lt (b.take n)
@@ -103,67 +103,9 @@ theorem sph_cellBytes_cellOfBytes {b : List UInt8} (hb : 16 ≤ b.length) :
     rwa [List.length_take, List.length_drop, min_eq_left (by omega)] at this
   rw [e0, e1, ← List.take_add]
 
-/-- The slot cell `j` of a 20-byte value, as the hints give it (`Prover.bytesCells`). -/
-def slotCell (v : List UInt8) (j : ℕ) : E := (Prover.bytesCells v).getD j 0
-
-theorem slotCell_zero (v : List UInt8) : slotCell v 0 = Prover.cellOfBytes (v.take 16) := rfl
-
-theorem slotCell_one (v : List UInt8) : slotCell v 1 = Prover.lowBytesWord ((v.drop 16).take 4) := rfl
-
-theorem slotCell_limb2 (v : List UInt8) (j : ℕ) : (slotCell v j).limb 2 = 0 := by
-  unfold slotCell Prover.bytesCells
-  rcases j with _ | _ | j
-  · rfl
-  · rfl
-  · rw [List.getD_eq_getElem?_getD]
-    simp
-    exact limb_zero 2
-
-theorem cellNat_word {n : ℕ} (hn : n < 2 ^ 64) : cellNat (word n 0) = n := by
-  simp only [cellNat, word, ofLimbs_limb0, ofLimbs_limb1, kToNat_ofBits, K.ofBits_zero,
-    Nat.mod_eq_of_lt hn]
-  rfl
-
-/-- Four bytes then twelve zeros are the sixteen bytes of their number. -/
-theorem leBytes_four {L : List UInt8} (hL : L.length = 4) :
-    leBytes (leNat L) 16 = L ++ List.replicate 12 0 := by
-  have hlt : leNat L < 256 ^ 4 := by simpa [hL] using leNat_lt L
-  have := leBytes_leNat L
-  rw [hL] at this
-  rw [show (16 : ℕ) = 4 + 12 from rfl, ← leBytes_append, Nat.div_eq_of_lt hlt, this]
-  congr 1
-
-/-- A hinted cell of a 20-byte value's last four bytes: its bytes are them then zeros. -/
-theorem cellBytes_slotCell_one {v : List UInt8} (hv : v.length = 20) :
-    cellBytes (slotCell v 1) = (v.drop 16).take 4 ++ List.replicate 12 0 := by
-  have h4 : ((v.drop 16).take 4).length = 4 := by simp [hv]
-  have hlt : leNat ((v.drop 16).take 4) < 256 ^ 4 := by simpa [h4] using leNat_lt ((v.drop 16).take 4)
-  rw [slotCell_one, sph_lowBytesWord_eq, List.take_of_length_le (by omega), cellBytes_eq_leBytes,
-    cellNat_word (by omega), leBytes_four h4]
-
-/-- **A 20-byte value's two hinted cells are a canonical slot holding it.** -/
-theorem bytesCells_slot {v : List UInt8} (hv : v.length = 20) :
-    slotValue (slotCell v 0) (slotCell v 1) = v ∧ SlotTail (slotCell v 1) := by
-  have h4 : ((v.drop 16).take 4).length = 4 := by simp [hv]
-  have hlt : leNat ((v.drop 16).take 4) < 256 ^ 4 := by simpa [h4] using leNat_lt ((v.drop 16).take 4)
-  refine ⟨?_, ?_⟩
-  · rw [slotValue, placedBytes, keccakValueBytes]
-    show ((cellsBytes [slotCell v 0, slotCell v 1]).drop (2 * (0 : Fin 8).val)).take 20 = v
-    simp only [cellsBytes, List.flatMap_cons, List.flatMap_nil, List.append_nil, Fin.val_zero,
-      Nat.mul_zero, List.drop_zero]
-    rw [slotCell_zero, sph_cellBytes_cellOfBytes (by simp [hv]), cellBytes_slotCell_one hv,
-      List.take_take, min_self, ← List.append_assoc,
-      show (v.drop 16).take 4 = v.drop 16 by rw [List.take_of_length_le (by simp [hv])]]
-    simp only [List.take_append_drop]
-    exact List.take_left' hv
-  · rw [slotCell_one, sph_lowBytesWord_eq, List.take_of_length_le (by omega)]
-    refine ⟨?_, rfl⟩
-    show (UInt64.ofNat (leNat ((v.drop 16).take 4))) >>> 32 = 0
-    apply UInt64.toNat_inj.mp
-    rw [UInt64.toNat_shiftRight, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega),
-      show (32 : UInt64).toNat % 64 = 32 from rfl, Nat.shiftRight_eq_div_pow,
-      Nat.div_eq_of_lt (by omega)]
-    rfl
+/-- **The word of a 20-byte value** holds its bytes, and they are the value. -/
+theorem valueWord_facts {v : List UInt8} (hv : v.length = 20) :
+    WordHolds 20 (valueWord v) ∧ wordValue (valueWord v) = v := (eq_valueWord_iff hv).mp rfl
 
 /-! ## Memory -/
 
