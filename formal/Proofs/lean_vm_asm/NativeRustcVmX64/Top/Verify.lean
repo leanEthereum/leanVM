@@ -135,7 +135,7 @@ structure SB (a : NativeRustcVm.Region) (bytes : List UInt8) (m0 d : MachineData
   frame : Frame m0 1056 Verify.slots 8 d
   same : NativeRustcVm.SameOutside m0.dmem d.dmem
     (fun q ↦ NativeRustcVm.InRange (stackBelow m0 18720) 18720 q ∨
-      NativeRustcVm.InRange (reg m0 .r9) 801568 q)
+      NativeRustcVm.InRange (reg m0 .r9) 1040000 q)
   ok : OkAl d (run m0 bytes).isSome
   next : NextAt d.dmem (tOf m0) a (run m0 bytes)
 
@@ -231,8 +231,8 @@ theorem stageA (hp : Placed code k)
   have hT : (tOf m0).toNat = sb m0 + 17720 := by rw [hoff 56 (by decide)]
   have hpN' : (reg m0 .rdi).toNat + 8 * (reg m0 .rsi).toNat ≤ 2 ^ 64 := hpN
   have hpubN' : (reg m0 .rdx).toNat + 32 ≤ 2 ^ 64 := hpubN
-  have hwab : workAreaBytes = 801568 := by rw [workAreaBytes, NativeVm.Entry.workWords_val]
-  have hwN' : (reg m0 .r9).toNat + 801568 ≤ 2 ^ 64 := hwab ▸ hwN
+  have hwab : workAreaBytes = 1040000 := by rw [workAreaBytes, NativeVm.Entry.workWords_val]
+  have hwN' : (reg m0 .r9).toNat + 1040000 ≤ 2 ^ 64 := hwab ▸ hwN
   have haN' : a.addr.toNat + a.size ≤ 2 ^ 64 := haN
   simp only [NativeRustcVm.disjoint_cons_iff, List.forall_mem_cons, List.mem_nil_iff,
     false_implies, implies_true, NativeRustcVm.disjoint_nil, and_true, NativeRustcVm.Apart, stackR,
@@ -548,8 +548,8 @@ theorem stageB1 (hp : Placed code k)
   have hT : (tOf m0).toNat = sb m0 + 17720 := by rw [hoff 56 (by decide)]
   have hpN' : (reg m0 .rdi).toNat + 8 * (reg m0 .rsi).toNat ≤ 2 ^ 64 := hpN
   have hpubN' : (reg m0 .rdx).toNat + 32 ≤ 2 ^ 64 := hpubN
-  have hwab : workAreaBytes = 801568 := by rw [workAreaBytes, NativeVm.Entry.workWords_val]
-  have hwN' : (reg m0 .r9).toNat + 801568 ≤ 2 ^ 64 := hwab ▸ hwN
+  have hwab : workAreaBytes = 1040000 := by rw [workAreaBytes, NativeVm.Entry.workWords_val]
+  have hwN' : (reg m0 .r9).toNat + 1040000 ≤ 2 ^ 64 := hwab ▸ hwN
   have haN' : a.addr.toNat + a.size ≤ 2 ^ 64 := haN
   simp only [NativeRustcVm.disjoint_cons_iff, List.forall_mem_cons, List.mem_nil_iff,
     false_implies, implies_true, NativeRustcVm.disjoint_nil, and_true, NativeRustcVm.Apart, stackR,
@@ -668,8 +668,8 @@ theorem pre3 {a : NativeRustcVm.Region} {bytes : List UInt8} {m0 d : MachineData
   have hT : (tOf m0).toNat = sb m0 + 17720 := by rw [hoff 56 (by decide)]
   have hpN' : (reg m0 .rdi).toNat + 8 * (reg m0 .rsi).toNat ≤ 2 ^ 64 := hpN
   have hpubN' : (reg m0 .rdx).toNat + 32 ≤ 2 ^ 64 := hpubN
-  have hwab : workAreaBytes = 801568 := by rw [workAreaBytes, NativeVm.Entry.workWords_val]
-  have hwN' : (reg m0 .r9).toNat + 801568 ≤ 2 ^ 64 := hwab ▸ hwN
+  have hwab : workAreaBytes = 1040000 := by rw [workAreaBytes, NativeVm.Entry.workWords_val]
+  have hwN' : (reg m0 .r9).toNat + 1040000 ≤ 2 ^ 64 := hwab ▸ hwN
   have haN' : a.addr.toNat + a.size ≤ 2 ^ 64 := haN
   simp only [NativeRustcVm.disjoint_cons_iff, List.forall_mem_cons, List.mem_nil_iff,
     false_implies, implies_true, NativeRustcVm.disjoint_nil, and_true, NativeRustcVm.Apart, stackR,
@@ -807,8 +807,8 @@ theorem stageB2
   have hT : (tOf m0).toNat = sb m0 + 17720 := by rw [hoff 56 (by decide)]
   have hpN' : (reg m0 .rdi).toNat + 8 * (reg m0 .rsi).toNat ≤ 2 ^ 64 := hpN
   have hpubN' : (reg m0 .rdx).toNat + 32 ≤ 2 ^ 64 := hpubN
-  have hwab : workAreaBytes = 801568 := by rw [workAreaBytes, NativeVm.Entry.workWords_val]
-  have hwN' : (reg m0 .r9).toNat + 801568 ≤ 2 ^ 64 := hwab ▸ hwN
+  have hwab : workAreaBytes = 1040000 := by rw [workAreaBytes, NativeVm.Entry.workWords_val]
+  have hwN' : (reg m0 .r9).toNat + 1040000 ≤ 2 ^ 64 := hwab ▸ hwN
   have haN' : a.addr.toNat + a.size ≤ 2 ^ 64 := haN
   simp only [NativeRustcVm.disjoint_cons_iff, List.forall_mem_cons, List.mem_nil_iff,
     false_implies, implies_true, NativeRustcVm.disjoint_nil, and_true, NativeRustcVm.Apart, stackR,
@@ -915,7 +915,7 @@ theorem verify_spec (hp : Placed code k)
   have hFm : ∀ d : MachineData, Kept m0.dmem d.dmem →
       NativeRustcVm.Mapped d.dmem (fb m0) (1056 + 8) :=
     fun d hk ↦ Mapped.keeps (frame_mapped hst (by omega)) hk
-  have hwab : workAreaBytes = 801568 := by rw [workAreaBytes, NativeVm.Entry.workWords_val]
+  have hwab : workAreaBytes = 1040000 := by rw [workAreaBytes, NativeVm.Entry.workWords_val]
   -- `b3`: the verdict, the epilogue.
   have hwf4 := frame_wf (m0 := m0) (d := st4.data) (F := 1056) (rest := []) (vars := fun _ ↦ 0)
     (ret := 0) ⟨hFm _ hf4.kept, hfnw⟩ (by simp) (List.pairwise_singleton _ _)

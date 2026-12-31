@@ -23,7 +23,7 @@ variable [Host] {k : Nat}
 
 /-- A working-area range a callee writes, as `WhirOut`. -/
 private theorem At.whirOut {a : Region} {m0 st : MachineData} (h : At m0 st) (g : Geo a m0)
-    {o n N : Nat} (ho : o < 801568) (hn : o + n ≤ 801568) (hN : N ≤ 17984) :
+    {o n N : Nat} (ho : o < 1040000) (hn : o + n ≤ 1040000) (hN : N ≤ 17984) :
     WhirOut st m0.regs.X0.toBitVec a (off m0.regs.X4.toBitVec o) n N :=
   ⟨h.outOk g ho hn hN, g.rodataApart ho hn⟩
 
@@ -72,7 +72,7 @@ theorem call10 (hp : Placed code k)
     rw [verifyExecutionStack_eq, stackBelow, inRange_below hs]
     omega
   have hs1 := hm1'.sameOutside hwf
-  have hsW : ∀ {o n : Nat}, o < 801568 → o + n ≤ 801568 →
+  have hsW : ∀ {o n : Nat}, o < 1040000 → o + n ≤ 1040000 →
       NativeRustcVm.Layout.Same st.data.dmem st1.data.dmem (off m0.regs.X4.toBitVec o) n :=
     fun ho hn ↦ g.sameW hs1 ho hn fun q hq ↦ by
       have := hWr q hq
@@ -133,7 +133,7 @@ theorem call10 (hp : Placed code k)
   have hcl1 := NativeRustcVm.Tables.ClaimsWAt.of_same hcl (hsW (by decide) (by decide))
   obtain ⟨z, hz, hood1⟩ := NativeRustcVm.Top.OodAt.of_same hood (hsW (by decide) (by decide))
   have hpre : VerifyStackedOpeningPre a s L target coeffs kp ks cs z ood.value st1.data := by
-    have hin : ∀ {o n : Nat}, o < 801568 → o + n ≤ 332240 →
+    have hin : ∀ {o n : Nat}, o < 1040000 → o + n ≤ 332240 →
         WhirIn st1.data (off m0.regs.X4.toBitVec o) n verifyStackedOpeningStack ∧
         NativeRustcVm.Apart (off m0.regs.X4.toBitVec o) n m0.regs.X0.toBitVec tstateBytes ∧
         NativeRustcVm.Apart (off m0.regs.X4.toBitVec o) n (off m0.regs.X4.toBitVec 336136) whirBytes ∧

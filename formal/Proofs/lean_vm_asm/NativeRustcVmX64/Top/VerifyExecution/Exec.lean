@@ -42,7 +42,7 @@ def slots : Slots := [(120, .rbp), (112, .r15), (104, .r14), (96, .r13), (88, .r
 def entryS : SState := init [136, 40] [(.rsp, .ptr 0 128), (.rsi, .ptr 1 0)]
 def bodyAt (o : Nat) : SState := init [136] [(.rsp, .ptr 0 (o : Int))]
 abbrev bodyS : SState := bodyAt 40
-def workS : SState := init [136, 801568] [(.rsp, .ptr 0 40), (.rbx, .ptr 1 0)]
+def workS : SState := init [136, 1040000] [(.rsp, .ptr 0 40), (.rbx, .ptr 1 0)]
 
 /-- A block ending in a call: RSP at offset `o`, writes in the frame below offset `hi`,
 RBX the working area, R12 the `TState`, R15 the program. -/
