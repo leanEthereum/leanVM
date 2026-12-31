@@ -313,12 +313,9 @@ theorem y2_word : word 0 0 1 = y * y := by
 theorem groot_eq_eOfNat192 {l0 l1 rt : ℕ} (h0 : l0 < 2 ^ 64) (h1 : l1 < 2 ^ 64) (e6 : hv 6 = word l0 0)
     (e7 : hv 7 = word l1 0) (e5 : hv 5 = word rt 0) :
     groot hv = eOfNat192 (l0 + 256 ^ 8 * (l1 + 256 ^ 8 * rt)) := by
-  have e1 : (l0 + 256 ^ 8 * (l1 + 256 ^ 8 * rt)) % 2 ^ 64 = l0 := by omega
-  have e2 : (l0 + 256 ^ 8 * (l1 + 256 ^ 8 * rt)) / 2 ^ 64 % 2 ^ 64 = l1 := by omega
-  have e3 : (l0 + 256 ^ 8 * (l1 + 256 ^ 8 * rt)) / 2 ^ 128 = rt := by omega
-  rw [groot, e6, e7, e5, pack_y, y2_word, show word rt 0 = ofK (K.ofBits rt) from rfl, add_y_mul_y_mul_ofK,
-    eOfNat192, ← K.ofBits_mod (l0 + _), ← K.ofBits_mod ((l0 + _) / 2 ^ 64), e1, e2, e3]
+  rw [groot, e6, e7, e5, pack_y, y2_word, show word rt 0 = ofK (K.ofBits rt) from rfl, add_y_mul_y_mul_ofK]
   simp only [cellOf, ofLimbs_limb0, ofLimbs_limb1, ofLimbs_limb2, zero_add]
+  exact ofLimbs_ofBits h0 h1 rt
 
 /-- **The root's word** is the word of the root. -/
 theorem Hint.Words.groot_eq (hw : h.Words hv r rn) (ho : h.Ok) : groot hv = valueWord h.rootBytes := by
@@ -366,7 +363,7 @@ theorem rangeRow_iff {rd : Reader} {ρ : X → E} {vs : List (Tm X)} {spare : Tm
   set xs := vs.map (Tm.eval ρ) with hxs
   have hxl : xs.length = vs.length := by simp [hxs]
   have hr : (rangeWords xs).length = 9 := by simp [rangeWords, hxl]; omega
-  have hins : ([kn 0] ++ vs.map (.mul y2T) ++ List.replicate (8 - vs.length) (kn 0) ++ zeroRun).map (Tm.eval ρ) =
+  have hins : ([kn 0] ++ vs.map (Tm.mul y2T) ++ List.replicate (8 - vs.length) (kn 0) ++ zeroRun).map (Tm.eval ρ) =
       rangeWords xs ++ [0, 0, 0, 0] := by
     simp only [rangeWords, zeroRun, List.map_append, List.map_map, List.map_replicate, hxs, List.length_map]
     rfl
@@ -408,7 +405,8 @@ theorem rangeRow_iff {rd : Reader} {ρ : X → E} {vs : List (Tm X)} {spare : Tm
           exact wordHolds_zero _
   refine (and_iff_right (by rw [hins, List.length_append, hr]; rfl)).trans ((and_iff_right rfl).trans ?_)
   rw [hins]
-  refine (keccakHolds_block (f := ⟨.packed 0, .value⟩) hcells).trans ?_
+  refine (keccakHolds_block (f := ⟨.packed 0, .value⟩) (S := zeroState)
+    (blk := fun c ↦ (rangeWords xs).getD c 0) hcells).trans ?_
   rw [hhold]
   exact and_congr_right fun _ ↦ keccakWrites_value rfl
 
