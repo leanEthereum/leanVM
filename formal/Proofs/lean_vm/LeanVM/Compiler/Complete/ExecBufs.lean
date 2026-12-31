@@ -637,7 +637,7 @@ theorem storesSt_bq {st st' : MSt} {hs : List LHint} {res : LHint} {nfp back : C
   obtain ⟨moved, st1, st2, st3, rfl, h1, h2, h3, -, -, -, rfl⟩ := storesSt_spec h
   obtain ⟨b2, c2, r2⟩ := res_lhintIn h2
   have hb := ((fireH_bq h1).trans (bq_res b2 c2 r2)).qeq_right
-    ((qeq_storeArgs h3).trans (((qeq_addH _ _ _).trans (qeq_addH _ _ _)).trans (qeq_addH _ _ _)))
+    ((qeq_storeArgs h3).trans (((qeq_addH _ nfp selfFp).trans (qeq_addH _ nfp 1)).trans (qeq_addH _ nfp 0)))
   simpa [IW.bufsOf, List.filterMap_append, bufHint?_res hr] using hb
 
 /-- A function's exit: the queues pair up exactly. -/
@@ -727,7 +727,7 @@ theorem call_parse {h : List LHint} {c : CallSite} {pos : ℕ} {exit : Bool} {cs
   obtain ⟨hoc, hc⟩ := ite_none hc
   simp only [Option.some.injEq, Prod.mk.injEq] at hc
   obtain ⟨rfl, rfl⟩ := hc
-  refine ⟨st1, s, st2, st3, hnh'.1, hnh'.2, rfl, rfl, ?_, h3, by simpa using hoc, rfl⟩
+  refine ⟨st1, s, st2, st3, hnh'.1, hnh'.2, rfl, h2, ?_, h3, by simpa using hoc, rfl⟩
   cases s with
   | call f args rets =>
       simp only [Bool.not_eq_true', Bool.not_eq_false, Bool.and_eq_true, beq_iff_eq] at hok
@@ -1125,8 +1125,8 @@ theorem look_dispatch (h : List LHint) (callees : List FnId) (nfp back x entry o
   have hw1 : walk1 σ (.dispatch xv callees as' rs) = .fall es := by rw [walk1]; exact hes
   refine ⟨rfl, sels_tail σ hw1, atomsEv as ++ es, by rw [walk_atoms, walk_fall_cons hw1, pre_pre], ?_⟩
   rw [bufHints_append, pick_bufs σ xv as' rs callees 0 es hes]
-  have := (((hb.trans (fireH_bq h2)).trans (BQ.of_qeq (qeq_add _ back))).trans (storesSt_bq rfl h3)).qeq_right
-    ((qeq_add _ entry).trans (qeq_readRets _ _ _ _))
+  have := (((hb.trans (fireH_bq h2)).trans (BQ.of_qeq (qeq_add st2 back))).trans (storesSt_bq rfl h3)).qeq_right
+    ((qeq_add st3 entry).trans (qeq_readRets _ nfp args.length rets))
   simpa [pbS, bufsAt] using this
 
 theorem look_call (h : List LHint) (c : CallSite) : LS cx σ (.call h c) := by
@@ -1148,8 +1148,8 @@ theorem look_call (h : List LHint) (c : CallSite) : LS cx σ (.call h c) := by
   refine ⟨fun _ => ⟨rfl, sels_tail σ hw1, atomsEv as ++ evs, by rw [walk_atoms, walk_fall_cons hw1, pre_pre], ?_⟩,
     fun h => by simp at h⟩
   rw [bufHints_append, hbe]
-  have := (((hb.trans (fireH_bq h2)).trans (BQ.of_qeq ((qeq_add _ c.entry).trans (qeq_add _ c.back)))).trans
-    (storesSt_bq (callRes_opHint c) h3)).qeq_right (qeq_readRets _ _ _ _)
+  have := (((hb.trans (fireH_bq h2)).trans (BQ.of_qeq ((qeq_add st2 c.entry).trans (qeq_add _ c.back)))).trans
+    (storesSt_bq (callRes_opHint c) h3)).qeq_right (qeq_readRets st3 c.nfp c.args.length c.rets)
   simpa [pbS, bufsAt] using this
 
 theorem look_ite {h : List LHint} {c bdest : Cell} {zero : List PStmt} {hasElse : Bool}

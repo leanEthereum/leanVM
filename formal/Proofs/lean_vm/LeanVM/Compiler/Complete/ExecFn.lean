@@ -473,7 +473,7 @@ theorem main_root {κ₀ : ℕ} {W : World κ₀} (hW : W.Compiled) {fs : FnId �
 
 /-- A function's start state has its arguments' cells, but in `main`. -/
 theorem entryS_param (tf : TracedFn) (hm : tf.core.id ≠ 1) {k : ℕ} (hk : k < tf.core.params.length) :
-    (entryS tf).has (3 + k) = true := by
+    (entryS tf).has (argBase + k) = true := by
   have hb : (tf.core.id == 1) = false := by simpa using hm
   rw [entryS_has, hb]
   simpa using hk
@@ -523,7 +523,7 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
       I.kidFps[i']? = some kfp → c.taken = true →
         (∃ r, KidRuns W.prog L (W.ent c.f) kfp ci r) ∧
         ∀ k (hk : k < c.rets.length),
-          L.read (addressOfIndex (kfp + (3 + c.args.length + k))) = some (σ c.rets[k]) := by
+          L.read (addressOfIndex (kfp + (argBase + c.args.length + k))) = some (σ c.rets[k]) := by
     intro i'
     cases hc : (calls es)[i']? with
     | none => exact ⟨0, fun c _ h' => absurd h' (by simp)⟩
@@ -628,7 +628,7 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
     ret := hE.ret
     fnx := hfnx
     frets := placed_rets hWc htf hpa hw
-    ite := fun _ _ _ _ _ _ _ _ _ hz hn => IW.ts_ite (X := X.withTab t) (hXt t ht) head_tracked IW.enter_stmt hz hn
+    ite := fun _ _ _ _ _ _ _ _ hz hn => IW.ts_ite (X := X.withTab t) (hXt t ht) head_tracked IW.enter_stmt hz hn
     chain := (hctl (X.withTab t) ck (hXt t ht) (hEt t)).1
     call := (hctl (X.withTab t) ck (hXt t ht) (hEt t)).2.1
     loop := (hctl (X.withTab t) ck (hXt t ht) (hEt t)).2.2.1
@@ -644,11 +644,11 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
         intro v c hN hc
         rcases hN with hv | ⟨e, he, -⟩ | ⟨k, hk, -⟩
         · obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hv
-          have hc2 : cellP pf.locs tf.core.params[k] = some (3 + k) := placed_params hWc htf hpa k hk
+          have hc2 : cellP pf.locs tf.core.params[k] = some (argBase + k) := placed_params hWc htf hpa k hk
           rw [IW.vcell_eq] at hc
           rw [hc2] at hc
           obtain rfl := Option.some.inj hc
-          refine hpre.entry tf htf (by rw [hIt]; rfl) (3 + k) ?_
+          refine hpre.entry tf htf (by rw [hIt]; rfl) (argBase + k) ?_
           by_cases hmn : tf.core.id = 1
           · exact absurd hk (by rw [hmain_params hmn]; simp)
           · exact entryS_param tf hmn hk
