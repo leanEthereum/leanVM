@@ -62,13 +62,13 @@ theorem setW_of {pos o : ℕ} {k : KVal} (h : I.ops[pos]? = some (.set o k)) :
 
 /-- A branch's instructions: the `SET` of the `else` target, the `JUMP`, the `zero` block, and
 with an `else` block its exit's `SET` and `JUMP` and the block. -/
-theorem opsIn_ite {pos : ℕ} {h : List LHint} {lc bdest sfp edest one : ℕ} {zb nb : List PStmt}
+theorem opsIn_ite {pos : ℕ} {h : List LHint} {lc bdest edest one : ℕ} {zb nb : List PStmt}
     {e : Bool} (hO : OpsIn I pos (stmtOps (.ite h lc bdest zb e edest one nb) pos)) :
-    I.ops[pos]? = some (.set bdest (.local (elseAt pos zb e))) ∧ LOp.jump lc bdest sfp ∈ I.ops ∧
+    I.ops[pos]? = some (.set bdest (.local (elseAt pos zb e))) ∧ LOp.jump lc bdest selfFp ∈ I.ops ∧
     OpsIn I (pos + 2) (blockOps zb (pos + 2)) ∧
     (e = true → I.ops[pos + 2 + blockSize zb]? =
         some (.set edest (.local (elseAt pos zb e + blockSize nb))) ∧
-      LOp.jump one edest sfp ∈ I.ops ∧ OpsIn I (elseAt pos zb e) (blockOps nb (elseAt pos zb e))) := by
+      LOp.jump one edest selfFp ∈ I.ops ∧ OpsIn I (elseAt pos zb e) (blockOps nb (elseAt pos zb e))) := by
   simp only [stmtOps] at hO
   have hL := hO.left
   have h0 := hO 0 (by simp)
@@ -84,11 +84,11 @@ theorem opsIn_ite {pos : ℕ} {h : List LHint} {lc bdest sfp edest one : ℕ} {z
     have hR0 := hR 0 (by simp)
     have hRr := hR.right
     have e2 : pos + 2 + blockSize zb + [LOp.set edest (.local (elseAt pos zb true + blockSize nb)),
-        LOp.jump one edest sfp].length = elseAt pos zb true := by simp [elseAt]
+        LOp.jump one edest selfFp].length = elseAt pos zb true := by simp [elseAt]
     rw [e2] at hRr
     exact ⟨by simpa using hR0, hR.mem _ (by simp), hRr⟩
 
-theorem fillsIn_ite {pos : ℕ} {h : List LHint} {lc bdest sfp edest one : ℕ} {zb nb : List PStmt}
+theorem fillsIn_ite {pos : ℕ} {h : List LHint} {lc bdest edest one : ℕ} {zb nb : List PStmt}
     {e : Bool} (hF : FillsIn Γ Ag pos [.ite h lc bdest zb e edest one nb]) :
     FillsIn Γ Ag (pos + 2) zb ∧ (e = true → FillsIn Γ Ag (elseAt pos zb e) nb) :=
   ⟨fun f k i hm => hF f k i (by simp [blockFills, stmtFills, hm]),
@@ -135,36 +135,36 @@ theorem pathVals_ite {σ : Val} {c : V} {z nz : List Stmt} {ob : Out} (hns : ob 
   simp only [pathVals, outEs_pre hns, hsel, hr, sels1] at hv ⊢
   by_cases h : σ c = 0 <;> simp_all [Ev.uses]
 
-/-- The frame words of a branch's condition, `else` target and frame pointer cells. -/
+/-- The frame words of a branch's condition and `else` target cells and of the cell `selfFp`. -/
 theorem ite_fwd (hI : I.Ok) (hkw : ∀ k, I.kw k = kwOf Γ k) {C : (ℕ → E) → Prop}
-    {Ψ : ℕ → E} (hΨ : C Ψ) (σ' : Val) (kh : ℕ → E × E) {c : V} {lc bdest sfp pos q : ℕ}
-    (hjmp : LOp.jump lc bdest sfp ∈ I.ops) (hset : I.ops[pos]? = some (.set bdest (.local q)))
+    {Ψ : ℕ → E} (hΨ : C Ψ) (σ' : Val) (kh : ℕ → E × E) {c : V} {lc bdest pos q : ℕ}
+    (hjmp : LOp.jump lc bdest selfFp ∈ I.ops) (hset : I.ops[pos]? = some (.set bdest (.local q)))
     (hlc : 2 ≤ lc ∧ lc < I.size ∧ ∀ Ψ, C Ψ → Ψ lc = I.σ c)
     (hbd : 2 ≤ bdest ∧ bdest < I.size ∧ ∀ Ψ, C Ψ → Ψ bdest = setW I pos)
-    (hsf : 2 ≤ sfp ∧ sfp < I.size ∧ ∀ Ψ, C Ψ → Ψ sfp = I.fpw) :
+    (hsf : selfFp < I.size ∧ ∀ Ψ, C Ψ → Ψ selfFp = I.fpw) :
     fwd I.hdr ⟨patchT I Ψ σ', kh⟩ lc = I.σ c ∧
       fwd I.hdr ⟨patchT I Ψ σ', kh⟩ bdest = kwOf Γ (.local q) ∧
-      fwd I.hdr ⟨patchT I Ψ σ', kh⟩ sfp = ofK (addressOfIndex I.fp) :=
+      fwd I.hdr ⟨patchT I Ψ σ', kh⟩ selfFp = ofK (addressOfIndex I.fp) :=
   ⟨(fwd_patchT hlc.1 (not_tc_of hI hjmp (by simp [opCells]) fun _ h => nomatch h)).trans
       (hlc.2.2 Ψ hΨ),
     (fwd_patchT hbd.1 (not_tc_of hI hjmp (by simp [opCells]) fun _ h => nomatch h)).trans
       ((hbd.2.2 Ψ hΨ).trans ((setW_of hset).trans (hkw _))),
-    (fwd_patchT hsf.1 (not_tc_of hI hjmp (by simp [opCells]) fun _ h => nomatch h)).trans
-      (hsf.2.2 Ψ hΨ)⟩
+    (fwd_patchT (by decide) (not_tc_of hI hjmp (by simp [opCells]) fun _ h => nomatch h)).trans
+      (hsf.2 Ψ hΨ)⟩
 
 /-- **The words of a branch whose condition is not `0`**: the `SET` of the `else` target, the
 `JUMP` to it, the `else` block's words there (or the join, without one). -/
 theorem blkW_iteN (hI : I.Ok) (hAg : AgOwn I Ag) (hkw : ∀ k, I.kw k = kwOf Γ k)
     (hlocB : ∀ q, q ≤ I.ops.length → kwOf Γ (.local q) = Γ.tgt q)
     {C : (ℕ → E) → Prop} {c : V} {z nz rest tl : List Stmt} {i₀ pos : ℕ}
-    {h : List LHint} {lc bdest sfp edest one : ℕ} {zb nb : List PStmt} {e : Bool}
+    {h : List LHint} {lc bdest edest one : ℕ} {zb nb : List PStmt} {e : Bool}
     (hσ0 : I.σ c ≠ 0) (hu : c ∉ I.tmps) (hcK : IsInK (I.σ c)) (hns : walk I.σ nz ≠ .stuck)
     (hbn : e = true → BlkW Γ I ctx Ag cl C nb nz [] (walk I.σ nz) i₀ (elseAt pos zb e))
     (hne : e = false → nz = [])
     (hO : OpsIn I pos (stmtOps (.ite h lc bdest zb e edest one nb) pos))
     (hlc : 2 ≤ lc ∧ lc < I.size ∧ ∀ Ψ, C Ψ → Ψ lc = I.σ c)
     (hbd : 2 ≤ bdest ∧ bdest < I.size ∧ ∀ Ψ, C Ψ → Ψ bdest = setW I pos)
-    (hsf : 2 ≤ sfp ∧ sfp < I.size ∧ ∀ Ψ, C Ψ → Ψ sfp = I.fpw) :
+    (hsf : selfFp < I.size ∧ ∀ Ψ, C Ψ → Ψ selfFp = I.fpw) :
     BlkW Γ I ctx Ag cl C [.ite h lc bdest zb e edest one nb] [.ite c z nz] (rest ++ tl)
       ((walk I.σ nz).pre [.inK c]) i₀ pos := by
   obtain ⟨hset, hjmp, -, -⟩ := opsIn_ite hO
@@ -186,7 +186,7 @@ theorem blkW_iteN (hI : I.Ok) (hAg : AgOwn I Ag) (hkw : ∀ k, I.kw k = kwOf Γ 
       fun κ L hL n hn => hAg σ' Ψ kh κ L hL n hn
     obtain ⟨hfc, hfb, hfs⟩ := ite_fwd hI hkw hΨ σ' kh hjmp hset hlc hbd hsf
     simp only [wLc, wS, hcs']
-    refine ⟨set_hw hr hbd.2.1 hfb, jw_of hr hlc.2.1 hbd.2.1 hsf.2.1
+    refine ⟨set_hw hr hbd.2.1 hfb, jw_of hr hlc.2.1 hbd.2.1 hsf.1
       (by rw [hfc]; exact hcK) (by rw [hfb, hloc₀]; exact isInK_ofK _)
       (by rw [hfs]; exact isInK_ofK _) (fun h0 => absurd (hfc.symm.trans h0) hσ0)
       fun _ => ⟨by rw [hσ c hu]; exact hσ0, by rw [hfb, hloc₀], hfs, ?_⟩⟩
@@ -204,7 +204,7 @@ theorem blkW_iteN (hI : I.Ok) (hAg : AgOwn I Ag) (hkw : ∀ k, I.kw k = kwOf Γ 
       fun κ L hL n hn => hAg σ' Ψ kh κ L hL n hn
     obtain ⟨hfc, hfb, hfs⟩ := ite_fwd hI hkw hΨ σ' kh hjmp hset hlc hbd hsf
     simp only [wLc, wS, hcs']
-    refine ⟨set_hw hr hbd.2.1 hfb, jw_of hr hlc.2.1 hbd.2.1 hsf.2.1
+    refine ⟨set_hw hr hbd.2.1 hfb, jw_of hr hlc.2.1 hbd.2.1 hsf.1
       (by rw [hfc]; exact hcK) (by rw [hfb, hloc₀]; exact isInK_ofK _)
       (by rw [hfs]; exact isInK_ofK _) (fun h0 => absurd (hfc.symm.trans h0) hσ0)
       fun _ => ⟨by rw [hσ c hu]; exact hσ0, by rw [hfb, hloc₀], hfs, ?_⟩⟩
@@ -278,16 +278,16 @@ def JumpTo (oc od of t : ℕ) : Prop :=
 
 /-- **The words of the picked arm of a last stage**: its block's words given how its path ends,
 then the jump to the join (an arm but the last) or the fall into it (the last arm). -/
-theorem wL_arm_join {o : Out} {blk : List PStmt} {a : List Stmt} {p T j n join one sfp : ℕ}
+theorem wL_arm_join {o : Out} {blk : List PStmt} {a : List Stmt} {p T j n join one : ℕ}
     {ks : List (ℕ × ℕ)} {N : List (ℕ × ℕ) → Prop} {K kret khalt : Prop}
     (hblk : ∀ (next : List Stmt → List (ℕ × ℕ) → Prop) (kj : List (ℕ × ℕ) → E → E → Prop),
       OutK o [] next K ks → wLc Γ fp σ hdr FS Ag cl blk a p ks next kj kret khalt)
     (hout : OutK o [] (fun _ ks' => N ks') K ks)
     (hlast : j + 1 = n → p + blockSize blk = T)
-    (hjump : j + 1 ≠ n → JumpTo Γ fp hdr FS Ag one join sfp T) :
-    wL Γ fp σ hdr FS Ag cl (blk ++ (if j + 1 != n then [PStmt.op [] (.jump one join sfp)] else []))
+    (hjump : j + 1 ≠ n → JumpTo Γ fp hdr FS Ag one join selfFp T) :
+    wL Γ fp σ hdr FS Ag cl (blk ++ (if j + 1 != n then [PStmt.op [] (.jump one join selfFp)] else []))
       a p ks (fun ks' => Γ.tgt (p + blockSize (blk ++
-        (if j + 1 != n then [PStmt.op [] (.jump one join sfp)] else []))) = Γ.tgt T ∧ N ks')
+        (if j + 1 != n then [PStmt.op [] (.jump one join selfFp)] else []))) = Γ.tgt T ∧ N ks')
       (fun ks' d f => d = Γ.tgt T ∧ f = ofK (addressOfIndex fp) ∧ N ks') kret khalt := by
   rw [wL_eq_wLc]
   by_cases hl : j + 1 = n
@@ -313,15 +313,15 @@ theorem wL_arm_join {o : Out} {blk : List PStmt} {a : List Stmt} {p T j n join o
 /-- **The words of the picked arm of a stage that dispatches into the next**: its block's words
 given how its path ends, then the read of the next stage's table and the jump to the arm `T` it
 names, where the next stage's words `kj` hold. -/
-theorem wL_arm_next {o : Out} {blk : List PStmt} {a : List Stmt} {p T lx nf e one sfp : ℕ}
+theorem wL_arm_next {o : Out} {blk : List PStmt} {a : List Stmt} {p T lx nf e one : ℕ}
     {ks : List (ℕ × ℕ)} {Nf : List (ℕ × ℕ) → Prop} {kj : List (ℕ × ℕ) → E → E → Prop}
     {K kret khalt : Prop}
     (hblk : ∀ (next : List Stmt → List (ℕ × ℕ) → Prop) (kj : List (ℕ × ℕ) → E → E → Prop),
       OutK o [] next K ks → wLc Γ fp σ hdr FS Ag cl blk a p ks next kj kret khalt)
     (hout : OutK o [] (fun _ ks' => kj ks' (Γ.tgt T) (ofK (addressOfIndex fp))) K ks)
     (hslot : HW Γ fp Ag (.slot lx nf e))
-    (hjump : JumpTo Γ fp hdr FS Ag one e sfp T) :
-    wL Γ fp σ hdr FS Ag cl (blk ++ [PStmt.op [] (.slot lx nf e), .op [] (.jump one e sfp)])
+    (hjump : JumpTo Γ fp hdr FS Ag one e selfFp T) :
+    wL Γ fp σ hdr FS Ag cl (blk ++ [PStmt.op [] (.slot lx nf e), .op [] (.jump one e selfFp)])
       a p ks Nf kj kret khalt := by
   rw [wL_eq_wLc, wLc_append Γ fp σ hdr FS Ag cl _ _ (List.cons_ne_nil _ _)]
   refine hblk _ _ ?_
@@ -335,14 +335,14 @@ theorem wL_arm_next {o : Out} {blk : List PStmt} {a : List Stmt} {p T lx nf e on
 
 /-- **The words of a chain** from its head (the join's `SET`, the first table read, the jump into
 the arm `T` the first selector names) and its stages' words from there. -/
-theorem wS_chain {h : List LHint} {join lx entry one sfp : ℕ} {firsts : List ℕ}
+theorem wS_chain {h : List LHint} {join lx entry one : ℕ} {firsts : List ℕ}
     {stages : List (List (List PStmt))} {cs rest : List Stmt} {s : Stmt} {pos T : ℕ}
     {ks : List (ℕ × ℕ)} {next : List Stmt → List (ℕ × ℕ) → Prop}
     {kj : List (ℕ × ℕ) → E → E → Prop} {kret khalt : Prop}
     (hcs : ctrlSplit cs = some (s, rest))
     (hset : HW Γ fp Ag (.set join (.local (pos + 3 + stagesSize stages))))
     (hslot : HW Γ fp Ag (.slot lx (firsts.headD 0) entry))
-    (hhead : JumpTo Γ fp hdr FS Ag one entry sfp T)
+    (hhead : JumpTo Γ fp hdr FS Ag one entry selfFp T)
     (hst : wStages Γ fp σ hdr FS Ag cl stages ((s :: rest).take stages.length) (pos + 3)
       (next ((s :: rest).drop stages.length)) kret khalt ks (Γ.tgt T) (ofK (addressOfIndex fp))) :
     wS Γ fp σ hdr FS Ag cl (.chain h join lx entry one firsts stages) cs pos ks next kj
@@ -502,16 +502,16 @@ theorem calls_pre {es₁ : List Ev} {o₂ : Out} (h : o₂ ≠ .stuck) :
 jump to the join (or the fall into it), then the block after the chain. -/
 theorem stagesW_join {C : (ℕ → E) → Prop} {blocks : List (List PStmt)} {x : V}
     {arms : List (List Stmt)} {rest tl : List Stmt} {o o₁ o₂ : Out} {i₀ q j : ℕ}
-    {blk blkj : List PStmt} {join one sfp : ℕ} (hj : j < blocks.length) (ha : j < arms.length)
+    {blk blkj : List PStmt} {join one : ℕ} (hj : j < blocks.length) (ha : j < arms.length)
     (hbj : blocks[j] = blkj ++
-      (if j + 1 != blocks.length then [PStmt.op [] (.jump one join sfp)] else []))
+      (if j + 1 != blocks.length then [PStmt.op [] (.jump one join selfFp)] else []))
     (hx : I.σ x = ofK (addressOfIndex j)) (hne : ∀ i < j, I.σ x ≠ ofK (addressOfIndex i))
     (hxS : ∀ σ', I.Same σ' → σ' x = I.σ x) (ho : o = o₁.seq o₂)
     (hB₁ : BlkW Γ I ctx Ag cl C blkj arms[j] [] o₁ i₀ (q + armsSize (blocks.take j)))
     (hB₂ : ∀ es₁, o₁ = .fall es₁ →
       BlkW Γ I ctx Ag cl C blk rest tl o₂ (i₀ + (calls es₁).length) (q + armsSize blocks))
     (hjn : PremW I ctx → ∀ Ψ, C Ψ → ∀ σ', I.Same σ' → ∀ kh : ℕ → E × E,
-      j + 1 ≠ blocks.length → JumpTo Γ I.fp I.hdr ⟨patchT I Ψ σ', kh⟩ (Ag σ' Ψ kh) one join sfp
+      j + 1 ≠ blocks.length → JumpTo Γ I.fp I.hdr ⟨patchT I Ψ σ', kh⟩ (Ag σ' Ψ kh) one join selfFp
         (q + armsSize blocks)) :
     StagesW (Γ := Γ) (Ag := Ag) (cl := cl) (ctx := ctx) (I := I) C [blocks] blk
       (.match_ x arms :: rest) tl o i₀ q (q + armsSize (blocks.take j)) := by
@@ -598,9 +598,9 @@ theorem stagesW_join {C : (ℕ → E) → Prop} {blocks : List (List PStmt)} {x 
 the next stage's table and the jump to its picked arm `T'`, where the next stages' words hold. -/
 theorem stagesW_next {C : (ℕ → E) → Prop} {blocks : List (List PStmt)}
     {stagesN : List (List (List PStmt))} {x : V} {arms : List (List Stmt)} {rest tl : List Stmt}
-    {o o₁ o₂ : Out} {i₀ q j T' : ℕ} {blk blkj : List PStmt} {lx' nf e one sfp : ℕ}
+    {o o₁ o₂ : Out} {i₀ q j T' : ℕ} {blk blkj : List PStmt} {lx' nf e one : ℕ}
     (hj : j < blocks.length) (ha : j < arms.length)
-    (hbj : blocks[j] = blkj ++ [PStmt.op [] (.slot lx' nf e), .op [] (.jump one e sfp)])
+    (hbj : blocks[j] = blkj ++ [PStmt.op [] (.slot lx' nf e), .op [] (.jump one e selfFp)])
     (hx : I.σ x = ofK (addressOfIndex j)) (hne : ∀ i < j, I.σ x ≠ ofK (addressOfIndex i))
     (hxS : ∀ σ', I.Same σ' → σ' x = I.σ x) (ho : o = o₁.seq o₂)
     (hB₁ : BlkW Γ I ctx Ag cl C blkj arms[j] [] o₁ i₀ (q + armsSize (blocks.take j)))
@@ -610,7 +610,7 @@ theorem stagesW_next {C : (ℕ → E) → Prop} {blocks : List (List PStmt)}
     (hsl : ∀ es₁, o₁ = .fall es₁ → PremW I ctx → ∀ Ψ, C Ψ → ∀ σ', I.Same σ' →
       ∀ kh : ℕ → E × E,
       HW Γ I.fp (Ag σ' Ψ kh) (.slot lx' nf e) ∧
-      JumpTo Γ I.fp I.hdr ⟨patchT I Ψ σ', kh⟩ (Ag σ' Ψ kh) one e sfp T') :
+      JumpTo Γ I.fp I.hdr ⟨patchT I Ψ σ', kh⟩ (Ag σ' Ψ kh) one e selfFp T') :
     StagesW (Γ := Γ) (Ag := Ag) (cl := cl) (ctx := ctx) (I := I) C (blocks :: stagesN) blk
       (.match_ x arms :: rest) tl o i₀ q (q + armsSize (blocks.take j)) := by
   have hpos : q + stagesSize (blocks :: stagesN) = q + armsSize blocks + stagesSize stagesN := by
@@ -708,11 +708,11 @@ theorem pick_unique {σ : Val} {x : V} {j j' : ℕ} (h : σ x = ofK (addressOfIn
 
 /-- A chain's instructions: the join's `SET`, the `SLOT`, the `JUMP`, the stages, all in the
 final placement. -/
-theorem opsIn_chain {h : List LHint} {join lx entry one sfp pos : ℕ} {firsts : List ℕ}
+theorem opsIn_chain {h : List LHint} {join lx entry one pos : ℕ} {firsts : List ℕ}
     {stages : List (List (List PStmt))}
     (hO : OpsIn I pos (stmtOps (.chain h join lx entry one firsts stages) pos)) :
     I.ops[pos]? = some (.set join (.local (pos + 3 + stagesSize stages))) ∧
-      LOp.slot lx (firsts.headD 0) entry ∈ I.ops ∧ LOp.jump one entry sfp ∈ I.ops ∧
+      LOp.slot lx (firsts.headD 0) entry ∈ I.ops ∧ LOp.jump one entry selfFp ∈ I.ops ∧
       OpsIn I (pos + 3) (stagesOps stages (pos + 3)) ∧
       pos + 3 + stagesSize stages ≤ I.ops.length := by
   simp only [stmtOps] at hO
@@ -726,7 +726,7 @@ theorem opsIn_chain {h : List LHint} {join lx entry one sfp pos : ℕ} {firsts :
 
 /-- **A chain's words from its stages' words** (`StagesW` from its start `pos + 3`): its head's
 words, the join's `SET`, the first table read and the jump into the first stage's picked arm. -/
-theorem blkW_chainS {C : (ℕ → E) → Prop} {h : List LHint} {join lx entry one sfp : ℕ}
+theorem blkW_chainS {C : (ℕ → E) → Prop} {h : List LHint} {join lx entry one : ℕ}
     {firsts : List ℕ} {stages : List (List (List PStmt))} {blk : List PStmt} {x : V}
     {arms : List (List Stmt)} {rest tl : List Stmt} {o : Out} {i₀ pos T : ℕ}
     (hlen : stages.length ≤ (Stmt.match_ x arms :: rest).length)
@@ -736,7 +736,7 @@ theorem blkW_chainS {C : (ℕ → E) → Prop} {h : List LHint} {join lx entry o
       (∀ o' ∈ blockOps [PStmt.chain h join lx entry one firsts stages] pos, o' ∈ I.ops) →
       HW Γ I.fp (Ag σ' Ψ kh) (.set join (.local (pos + 3 + stagesSize stages))) ∧
       HW Γ I.fp (Ag σ' Ψ kh) (.slot lx (firsts.headD 0) entry) ∧
-      JumpTo Γ I.fp I.hdr ⟨patchT I Ψ σ', kh⟩ (Ag σ' Ψ kh) one entry sfp T) :
+      JumpTo Γ I.fp I.hdr ⟨patchT I Ψ σ', kh⟩ (Ag σ' Ψ kh) one entry selfFp T) :
     BlkW Γ I ctx Ag cl C ([PStmt.chain h join lx entry one firsts stages] ++ blk)
       (.match_ x arms :: rest) tl o i₀ pos := by
   obtain ⟨hs, hl, hh, hW⟩ := hS
