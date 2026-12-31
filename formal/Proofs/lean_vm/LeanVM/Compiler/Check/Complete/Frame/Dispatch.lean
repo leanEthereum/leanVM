@@ -91,7 +91,7 @@ theorem Walks.dispatch {x : V} {fs : List FnId} {args rets : List V} {e : Env} {
   have fb := l4 _ _ e3.2.1
   have fe := l4 _ _ e3.2.2
   have fo := l04 _ _ (isOne_ok hi hone)
-  have fs := l04 _ _ (isFp_ok hE hi hsf)
+  have fs := l04 _ _ (isSelfFp_ok hE hi hsf)
   have fx := l04 _ _ hlx
   have hu : ∀ v ∈ args ++ rets, v ∉ I.tmps := fun v hv => hp.uses v (by
     simp only [Stmt.usesList, Stmt.uses, List.append_nil, List.mem_cons, List.mem_append] at hv ⊢

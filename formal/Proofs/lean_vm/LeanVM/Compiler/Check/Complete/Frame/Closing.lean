@@ -223,8 +223,8 @@ theorem Walks.closing {c : V} {f : FnId} {args : List V} (hc : closingC c f args
           show Complete.fw I Ψ nfp = _
           rw [i4.fw (l24 _ _ e2) hΨ]
           rcases hab with ⟨ha, rfl⟩ | ⟨hb, rfl⟩
-          · rw [i4.fw (l14 _ _ (l1 _ _ (isFp_ok hE hi ha))) hΨ, i4.fw (l14 _ _ e1) hΨ]
-          · rw [i4.fw (l14 _ _ (l1 _ _ (isFp_ok hE hi hb))) hΨ, i4.fw (l14 _ _ e1) hΨ, mul_comm]
+          · rw [i4.fw (l14 _ _ (l1 _ _ (isSelfFp_ok hE hi ha))) hΨ, i4.fw (l14 _ _ e1) hΨ]
+          · rw [i4.fw (l14 _ _ (l1 _ _ (isSelfFp_ok hE hi hb))) hΨ, i4.fw (l14 _ _ e1) hΨ, mul_comm]
         have hsplit : PStmt.op h1 (.set k .frameSize) :: .op h2 (.mul a b nfp) :: ps1 =
             ((.op h1 (.set k .frameSize) :: .op h2 (.mul a b nfp) :: ops) ++
               [.loopNext h3 e.id nfp entry oc one las cs0]) ++ ps4 := by rw [hps]; simp
