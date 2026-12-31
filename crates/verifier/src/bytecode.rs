@@ -185,7 +185,7 @@ mod tests {
     fn an_invalid_flag_word_is_refused() {
         let (mut stacked_bytecode, _) = one_instruction(OP_KECCAK);
         let output = 1 << KECCAK_FLAG_OUTPUT;
-        for word in [0, 1, output, 3 | output, 1 | 3 * output, 1 | output | 1 << KECCAK_FLAGS] {
+        for word in [0, 1, output, 3 | output, 1 | (3 * output), 1 | output | 1 << KECCAK_FLAGS] {
             stacked_bytecode[KECCAK_BYTECODE_FLAG_SLOT] = word;
             assert!(is_refused(&stacked_bytecode), "{word:#x}");
         }
