@@ -1178,11 +1178,11 @@ def kFlags1 : KeccakFlags := { two := true }
 /-- The row's lanes, as a state. -/
 def kLanes : KeccakState := Vector.ofFn fun l : Fin 25 ↦ kLin[l].lane
 
-/-- The row's input words (`inputWords`) under `kFlags1`'s word and no partial fills. -/
+/-- The row's run words (`runWords`) under `kFlags1`'s word and no partial fills. -/
 def kInw1 : Vector K 27 :=
   Vector.ofFn fun i : Fin 27 ↦ runWordK kLanes (keccakFlagWord kFlags1) 0 0 i
 
--- The input words, pinned: the thirteen flag bits (bit `4`, `two`), the eight value words over
+-- The run words, pinned: the thirteen flag bits (bit `4`, `two`), the eight value words over
 -- input bytes `(42, 48, 2), (80, 82, 0), (42, 50, 0), (50, 58, 0), (58, 62, 0), (62, 70, 0),
 -- (70, 78, 0), (78, 82, 0)` of the lanes, the six partial-fill words zero.
 #guard kInw1.toList = [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0].map K.ofBits ++
@@ -1199,8 +1199,8 @@ def kOx : Vector K 2 := #v[addressOfIndex 15, addressOfIndex 17]
 limb `fill = 0x5555`: its capacity cells at `11..14`, its slots at `15..18`, its outputs at
 `19, 20`. -/
 def kRowOf (O : Vector K 36) : KeccakRow K :=
-  ⟨addressOfIndex 5, 1, keccakFlagWord kFlags1, 0, 0, kOm, addressOfIndex 6, addressOfIndex 10,
-    addressOfIndex 11, addressOfIndex 19, kOx, K.ofBits 0x5555, 0, 0, kLin, O, kInw1,
+  ⟨O, kInw1, kLin, addressOfIndex 5, 1, keccakFlagWord kFlags1, 0, 0, kOm, addressOfIndex 6,
+    addressOfIndex 10, addressOfIndex 11, addressOfIndex 19, kOx, K.ofBits 0x5555, 0, 0,
     Vector.replicate 30 1, 1⟩
 
 /-- The honest row. -/
