@@ -1,5 +1,6 @@
 import LeanVM.Compiler.Check.Sound.PiecesSound
 import LeanVM.Compiler.Complete.OfCheck
+import LeanVM.Compiler.Sound.OfCheck
 import LeanVMTests.Programs.Basic
 
 /-!
@@ -7,7 +8,7 @@ import LeanVMTests.Programs.Basic
 
 `match_arms` (two `match`es whose arms call) and `conditionals` (branches and a loop) are elaborated and placed by the
 compiler while this file is elaborated. The placed functions are literals, and the kernel checks that each is sound and
-complete, with the checks and the theorems the guest's generated modules use.
+complete and that its head passes, with the checks and the theorems the guest's generated modules use.
 -/
 
 set_option maxRecDepth 100000
@@ -110,6 +111,21 @@ example : [matchArms, conditionals].all (fun (l, tables) =>
     l.all fun (c, pf, row) =>
       let o := (c, { pf with body := pf.body.drop 1 }, row)
       !soundB (loopTable fs) (sigTable fs) tables o && !completeB (loopTable fs) tables o) = true := by
+  decide +kernel
+
+/-! ## The heads -/
+
+/-- `o` with one return cell more. -/
+def oneMoreRet (o : Out) : Out := let (core, rets, rest) := o.1; ((core, rets + 1, rest), o.2)
+
+/-- Each function's head passes (`headOk`), and is refused with one return cell more than its `return`s have values:
+its caller would store its frame pointer one cell past where it reads it. -/
+example : [matchArms, conditionals].all (fun (l, _) => l.all fun o =>
+    headOk (tfOf o) (pfOf o) && !headOk (tfOf (oneMoreRet o)) (pfOf (oneMoreRet o))) = true := by decide +kernel
+/-- A `return` of another count than the return cells: the last one, one in a branch, one in an arm. -/
+example : [retsLenLR 1 [.ret [.n 0]], retsLenLR 1 [.ret []],
+    retsLenLR 1 [.ite (.n 0) [.ret [.n 0, .n 0]] [], .ret [.n 0]],
+    retsLenLR 1 [.match_ (.n 0) [[.ret [.n 0]], [.ret []]], .ret [.n 0]]] = [true, false, false, false] := by
   decide +kernel
 
 end LeanVMTests.Compiler.Check.Compiled
