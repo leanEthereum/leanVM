@@ -189,8 +189,6 @@ theorem xdWords : XmssWords (xHonestAt rd p pk e m sig) (xdHint pk m) (xdRn sig)
 
 /-! ### The hinted words are in `K` -/
 
-theorem isInK_zero' : IsInK (0 : E) := (isInK_iff _).mpr ⟨0, ofK_zero.symm⟩
-
 theorem isInK_lowBytesWord (c : List UInt8) : IsInK (lowBytesWord c) := ofK_isInK _
 
 theorem xdH_inK (i : ℕ) : IsInK (xdH pk m i) := by
