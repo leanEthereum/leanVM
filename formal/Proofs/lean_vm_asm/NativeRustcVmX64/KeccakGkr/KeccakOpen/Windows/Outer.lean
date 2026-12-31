@@ -25,14 +25,14 @@ theorem slots_size (h0 : Ready a inst claim x m d0) : (x.slotWeights inst).size 
     qkeccakSlotBits_eq, Nat.add_sub_cancel_left]
   rfl
 
-/-- `b17`: jump to the final check at 66, or start the next word. -/
+/-- `b17`: jump to the final check at 99, or start the next word. -/
 theorem next_turn (hp : Placed code k) (h : PreOk a s inst first claim rho m)
-    {st : MachineState} {v : Nat} (hv : v ≤ 66) (hpc : st.pc = Host.addrOf (k + b17Offset))
+    {st : MachineState} {v : Nat} (hv : v ≤ 99) (hpc : st.pc = Host.addrOf (k + b17Offset))
     (hb : Body m st.data) (hn : frameWord m st.data 208 (wnat v))
     (h0 : WindowInput a inst first claim x m d0)
     (hs : SameOutside d0.dmem st.data.dmem (Changed m temporaries)) :
     WinRun (fun u ↦ Body m u.data ∧ u.data.dmem = st.data.dmem ∧
-      if v = 66 then u.pc = Host.addrOf (k + b39Offset)
+      if v = 99 then u.pc = Host.addrOf (k + b39Offset)
       else u.pc = Host.addrOf (k + b18Offset) ∧ EntryRegs m u.data v) st := by
   let E := frameEnv m st.data F [] (fun _ ↦ 0) 0
   have hwf : E.WF := frame_only_wf h.stack hb.fr.kept
@@ -42,14 +42,14 @@ theorem next_turn (hp : Placed code k) (h : PreOk a s inst first claim rho m)
   refine exec_at (infix_of b17_in_code (by simp [b17]) hp) e17 hwf nofun hpc hm fun u hu hpu ↦ .done _ ?_
   have huv := hb.frameBlock (o' := 8) h.stack hwf hu (by decide) (by decide +kernel)
   have he : u.data.dmem = st.data.dmem := hu.dmem_eq hwf rfl
-  have hpu' : u.pc = if v = 66 then Host.addrOf (k + b39Offset) else Host.addrOf (k + b18Offset) := by
+  have hpu' : u.pc = if v = 99 then Host.addrOf (k + b39Offset) else Host.addrOf (k + b18Offset) := by
     have hl := label_of_infix hp b39_in_code (by rfl : b39.head? = some (.label label_26))
     simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, low_W64, hload,
-      beq_ofNat (show v < 2 ^ 64 by omega) (by decide : 66 < 2 ^ 64), decide_eq_true_iff,
+      beq_ofNat (show v < 2 ^ 64 by omega) (by decide : 99 < 2 ^ 64), decide_eq_true_iff,
       hl, Nat.add_assoc, b17_next] at hpu
     exact hpu
   refine ⟨huv, he, ?_⟩
-  by_cases hv' : v = 66
+  by_cases hv' : v = 99
   · rw [ite_eq_left hv']
     simpa only [hv', ite_true] using hpu'
   · rw [ite_eq_right hv']
@@ -59,7 +59,7 @@ theorem next_turn (hp : Placed code k) (h : PreOk a s inst first claim rho m)
 
 /-- Finish the first window starting at the outer loop's head. -/
 theorem run_first (hp : Placed code k) (hmul : MulSpec) (hkmul : KmulSpec) (h : PreOk a s inst first claim rho m)
-    {st : MachineState} {v : Nat} (hv : v < 66) (hpc : st.pc = Host.addrOf (k + b18Offset))
+    {st : MachineState} {v : Nat} (hv : v < 99) (hpc : st.pc = Host.addrOf (k + b18Offset))
     (hb : Body m st.data) (hr : EntryRegs m st.data v) (h0 : WindowInput a inst first claim x m d0)
     (hs : SameOutside d0.dmem st.data.dmem (Changed m temporaries))
     {row : Array EW} (hn : row.size = 64) (hrow : EWsAt st.data.dmem (committedA m) row.toList) :

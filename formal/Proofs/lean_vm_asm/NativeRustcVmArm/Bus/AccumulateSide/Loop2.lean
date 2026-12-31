@@ -34,7 +34,7 @@ theorem tableSelector (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm j).1)
     {R : MachineState → Prop}
     (cont : ∀ m', St m0 (TV SL m0 L rows bl Fm j) tableEqKept m' →
-      NativeRustcVm.EWAt m'.dmem (frameWord m0 635) (tsl SL m0 j) →
+      NativeRustcVm.EWAt m'.dmem (frameWord m0 248) (tsl SL m0 j) →
       FormsAt m'.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm j).1 →
       Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b25Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b24Offset)⟩ := by
@@ -80,7 +80,7 @@ theorem tableSelector (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   · intro st hm' pc hs'
     have hkeep : St m0 (TV SL m0 L rows bl Fm j) tableEqKept st.data :=
       ⟨hs'.fr, Holds.sub hs'.hd (by decide)⟩
-    have h0 : st.data.regs.X0.toBitVec = frameWord m0 635 := hm'.regs .X0 _ rfl
+    have h0 : st.data.regs.X0.toBitVec = frameWord m0 248 := hm'.regs .X0 _ rfl
     have h1 : st.data.regs.X1.toNat = (stackArg m0 48).toNat - SL.tables[j].variableCount := by
       change (st.data.regs.getXReg .X1).toBitVec.toNat = _
       rw [hm'.regs .X1 _ rfl, ev_satSub, hn, hc]

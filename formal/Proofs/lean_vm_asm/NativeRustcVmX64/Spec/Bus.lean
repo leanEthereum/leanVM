@@ -202,9 +202,9 @@ def FingerprintsPost (m m' : MachineData) : Prop :=
 /-! ## The sides' layouts, forms and totals -/
 
 
-/-- The stack `bus_layout` uses: 6 pushes, its 1944-byte frame, `stack_offsets`'s return address
+/-- The stack `bus_layout` uses: 6 pushes, its 1816-byte frame, `stack_offsets`'s return address
 and stack (`memset`'s and `memcpy`'s only their return address). -/
-def busLayoutStack : Nat := 2000 + stackOffsetsStack
+def busLayoutStack : Nat := 1872 + stackOffsetsStack
 /-- The stack `block_form` uses: 6 pushes, a 56-byte frame, and the return address and stack
 of its callees. -/
 def blockFormStack : Nat := 112 + max formTermsStack formBufAddScaledStack
@@ -213,11 +213,11 @@ stack. The scratch `FormBuf` is caller-owned. -/
 def accumulateSideStack : Nat :=
   288 + maxOf [eqEvalFnStack, ewMulStack, formBufAddScaledStack, blockFormStack,
     paddingWeightStack, evaluateStack]
-/-- The stack `verify_bus_balance` uses: 6 pushes, a 7128-byte frame, a callee's return address
+/-- The stack `verify_bus_balance` uses: 6 pushes, a 6936-byte frame, a callee's return address
 and stack; `fingerprints` uses 48 bytes and `accumulate_side` 80 bytes of caller arguments above
 their return addresses. -/
 def verifyBusBalanceStack : Nat :=
-  7184 + maxOf [busLayoutStack, sampleChallengesStack, eqKernelStack, squeezeStack,
+  6992 + maxOf [busLayoutStack, sampleChallengesStack, eqKernelStack, squeezeStack,
     verifyGkrStack, readScalarsStack, readScalarStack, pushClaimStack, indexMleFromStack,
     kpowStack, inputLimbsStack, 48 + fingerprintsStack, 80 + accumulateSideStack, bufEWExtendStack]
 

@@ -65,7 +65,7 @@ private theorem arm_node {w b s : ℕ} (h : Cmd.SatList rd ρ (xWindowArm w b)) 
 the node's address word its window gives. -/
 private theorem arm_pin {w b z : ℕ} (h : Cmd.SatList rd ρ (xWindowArm w b)) (hw : w ≠ 0) (h1 : 1 ≤ z)
     (h8 : z ≤ 8 * w) : ρ (.q (4 * w * (w - 1) + z - 1)) = wordN (adrsW 0 (b * 2 ^ (8 * w - z))) := by
-  rw [xWindowArm, Cmd.satList_append, lxLevels, Cmd.satList_append, ite_eq_right hw, Cmd.satList_unroll] at h
+  rw [xWindowArm, Cmd.satList_append, lxLevels, Cmd.satList_append, ite_eq_right hw, Cmd.satList_unroll, Cmd.satList_unroll] at h
   exact (h.1.2 z h1 (by omega)).1
 
 /-! ## The index -/
@@ -108,7 +108,7 @@ theorem xRoot_holds {b : ℕ} (h : Cmd.SatList rd ρ (xWindowArm 3 b)) : WordHol
     fun hs ↦ ((eq_valueWord_iff (length_kstep _ _)).mp
       (List.cons.inj ((thNode_iff (.inl rfl) rfl).mp hs).2.2).1).1
   have hrow := arm_node h (s := 8) (by decide) (by decide)
-  simp only [xNodeCmd] at hrow
+  simp only [xNodeCmd, xNode, Nat.reduceMul, Nat.reduceAdd, ↓reduceIte] at hrow
   split at hrow <;> exact key hrow
 
 /-- **leanXMSS's path**: node `z + 1`'s value is the step over its prefix of node `z`'s value and
@@ -134,9 +134,9 @@ theorem xWindows_nodes {h : Hint} {rn e : ℕ} (c : XmssWords ρ h rn e)
   rw [show xNodeVal ρ z = wordValue (ρ (.cur z)) from congrArg wordValue hcur, xSibl]
   split at hrow
   · rw [ite_eq_right (by rw [hbit]; omega)]
-    exact key hrow
+    simpa only [Tm.eval] using key hrow
   · rw [ite_eq_left (hbit.mpr (by omega))]
-    exact key hrow
+    simpa only [Tm.eval] using key hrow
 
 end
 end LeanVM.Guest.B1.Sig

@@ -75,7 +75,7 @@ private theorem nextMul (hmul : MulSpec) (hst : StackOk m0 tableWeightsStack)
   have hfac := ewAt_fw (fmap hst f.frame.kept) (o := factorOff) (by decide : factorOff + 24 ≤ F)
     (v := if c < (H m0).getD j 0 then fac m0 c else ch m0 c) fun l ↦ by
       have hb : factorOff + 8 * l.val + 8 ≤ F := by
-        change 635 + 8 * l.val + 8 ≤ 368
+        change 248 + 8 * l.val + 8 ≤ 368
         have := l.isLt
         omega
       rw [wordAfter hm hwf hb, ks l]

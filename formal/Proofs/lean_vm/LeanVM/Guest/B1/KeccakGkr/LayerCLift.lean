@@ -101,11 +101,11 @@ end ClaimLay
 def LayerData.betaSt (D : LayerData) (first : ℕ) : KeccakState := (D.beta first).2.state
 
 /-- The cell of the frame at `fp` where `β`'s run starts. -/
-def layRunAt (cert : FnId → V → ℕ) (first fp : ℕ) : ℕ := fp + cert (layerName first) (.n (tW first + 9))
+def layRunAt (cert : FnId → V → ℕ) (first fp : ℕ) : ℕ := fp + cert (layerName first) (.n (tW first + 5))
 
 /-- The cell of the frame at `fp` where `s`'s run starts. -/
 def sRunAt (cert : FnId → V → ℕ) (first fp : ℕ) : ℕ :=
-  fp + cert (layerName first) (.n (layOff first + 813))
+  fp + cert (layerName first) (.n (layOff first + 808))
 
 /-- The sizes of the layer's buffers. -/
 def layerSizes (D : LayerData) : List ℕ := [D.y, 33, 11, 25, 7]

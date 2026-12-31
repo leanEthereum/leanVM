@@ -31,7 +31,7 @@ Everything here unfolds to the builder (`Dsl/Builder`, `Dsl/Control`, `Dsl/Place
   `HeapBuf` its pointer, an action `B Word` `.act`. `GEN ^ k` is the constant `g^k` (`.g k`) and `GEN` is `g`. An `FW`
   is also written as a number (`NatCast`, `OfNat`) or a word.
 * **Memory.** `r[i]` is cell `i` of a frame run `r : List V`, `r[lo:hi]` its cells `lo ..< hi`, `noValue` past the run's end; `p[i]` is the heap word at `p` indexed by the expression `i` (a word, `Shifted` or `HeapBuf`), read where the expression is lowered: the `g`-power factor of `i` folds into the offset and the rest multiplies the pointer, so `p[GEN ^ k]` is `B.load p k` and `p[GEN ^ k * d]` is `B.load (p · d) k`; `p[lo:hi]` is the heap run of words `lo ..< hi` (`HeapRun`). `x[i] := e` writes `e` into the frame cell (`Ex.into`) or stores it in the heap (`B.store`, the address first).
-* **Keccak.** `keccak a b out (tail := t) (len := n)`, or with `(state := s)` the duplex step, is `B.keccak`, `keccak_row words out`, with every operand and flag named (the read layout, even, `(odd := 1)`, `(head := 1)` or `(packed := s)`; the write mode `(state := 1)`, `(two := 1)`, `(value := 1)` or `(cut := t)`), `B.keccakRow`, `keccak_cells cells out (state := s) (len := n) (final := false)` `B.keccakCells`. An operand written `[x, y]` is message words (`ToMsg`, lowered in order before the hash: a word, an `FW`, a number, `0` the padding run's zero, any other term an `Ex`); any other operand is a frame run or a heap run.
+* **Keccak.** `keccak a b out (tail := t) (len := n)`, or with `(state := s)` the duplex step, is `B.keccak`, `keccak_row words out`, with every operand and flag named (the read layout, even, `(odd := 1)`, `(head := 1)` or `(packed := s)`; the write mode `(state := 1)`, `(two := 1)`, `(value := 1)` or `(cut := t)`), `B.keccakRow`, `keccak_cells cells out (state := s) (len := n) (final := false) (pad := b) (out_odd := true)` `B.keccakCells`. An operand written `[x, y]` is message words (`ToMsg`, lowered in order before the hash: a word, an `FW`, a number, `0` the padding run's zero, any other term an `Ex`); any other operand is a frame run or a heap run.
 * **Hints** (advice, unconstrained until a check pins them): `hint_witness "s"` (a fresh cell), `hint_witness dest "s"`, `hint_bits`, `hint_bits_exp`, `hint_log2_ceil`, `hint_limbs`. **Checks**: `assert a == b` (`B.assertEq`), `assert a != b` (`B.assertNe`), `assert log x < n` (a range check at the constant bound `n`: the bound set first, then `x` lowered), `assert log x < log b` (at the runtime bound `b`, `B.rangeCheckRt`), `assert log x ≤ log b` (at the runtime bound `b` itself, `B.rangeCheckK`: the bound lowered first, then `x`), `assert_gpow x`, `assert_in_k a b`.
 -/
 
@@ -573,7 +573,8 @@ macro_rules (kind := vmDispatchInto)
           (← args [$as,*]) $t
         pure $t))
 
-/-- An option of a Keccak statement: `(tail := t)`, `(len := n)`, `(state := s)`, `(final := b)`; of a
+/-- An option of a Keccak statement: `(tail := t)`, `(len := n)`, `(state := s)`, `(final := b)`, `(pad := b)`,
+`(out_odd := b)`; of a
 `keccak_row`, `(cap := c)`, the read layout `(odd := 1)`, `(head := 1)` or `(packed := s)`, and the write mode
 `(state := 1)`, with `(out_odd := 1)` or `(out_packed := s)`, `(two := 1)`, `(value := 1)` or `(cut := t)`. -/
 syntax keccakOpt := "(" ident " := " term ")"
@@ -607,7 +608,9 @@ meta def optsOf (os : Array (TSyntax ``keccakOpt)) : MacroM (Array Term) :=
         | `len => `(Lean.Parser.Term.namedArgument| (len := some $v))
         | `state => `(Lean.Parser.Term.namedArgument| (state := some (ToState.cells $v)))
         | `final => `(Lean.Parser.Term.namedArgument| (final := $v))
-        | _ => Macro.throwErrorAt n "a Keccak option is `tail`, `len`, `state` or `final`"
+        | `pad => `(Lean.Parser.Term.namedArgument| (padFirst := $v))
+        | `out_odd => `(Lean.Parser.Term.namedArgument| (outOdd := $v))
+        | _ => Macro.throwErrorAt n "a Keccak option is `tail`, `len`, `state`, `final`, `pad` or `out_odd`"
       pure ⟨a.raw⟩
     | _ => Macro.throwUnsupported
 

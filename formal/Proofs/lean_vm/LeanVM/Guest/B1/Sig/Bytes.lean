@@ -247,10 +247,6 @@ theorem wordHolds_eOfNat192_iff {n k : ℕ} (hk : k ≤ 24) (hn : n < 256 ^ 24) 
 theorem wordHolds_eOfNat192 {n k : ℕ} (hk : k ≤ 24) (h : n < 256 ^ k) : WordHolds k (eOfNat192 n) :=
   (wordHolds_eOfNat192_iff hk (h.trans_le (Nat.pow_le_pow_right (by norm_num) hk))).mpr h
 
-/-- The zero word holds any number of bytes. -/
-theorem wordHolds_zero (n : ℕ) : WordHolds n 0 := by
-  rw [WordHolds, show E.toBytes 0 = List.replicate 24 0 by decide, List.drop_replicate]
-
 /-! ## Cells as words -/
 
 theorem firstBytes_sixteen (x : E) : firstBytes 16 x = cellBytes x := by

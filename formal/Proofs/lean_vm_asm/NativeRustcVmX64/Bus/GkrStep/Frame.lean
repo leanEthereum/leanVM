@@ -554,7 +554,7 @@ theorem exit_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : MachineD
     rw [hmem] at hw
     cases hw
   · unfold OkAl boolRet at hal ⊢
-    exact (congrArg (fun x : BitVec 64 ↦ x.toNat % 255) (hm.regs _ _ hrax)).trans hal
+    exact (congrArg (fun x : BitVec 64 ↦ x.toNat % 256) (hm.regs _ _ hrax)).trans hal
   · intro g' s' he
     rw [hm.dmem_eq hwf hmem]
     exact hok g' s' he

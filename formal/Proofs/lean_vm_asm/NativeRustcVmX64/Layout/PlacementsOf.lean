@@ -72,7 +72,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
   refine step0 hF (b35_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b35 nofun hpc hI.b hok4
     hmem4 fun st1 hm1 hpc1 hb1 hd1 ↦ ?_
   have hsh : ((Sym.bin .add .W64 (.reg .rax) (.lit 18446744073709551610)).eval
-      (frameEnv m0 st.data 4272 [] (fun _ ↦ 0) 0)).toNat = sl - 6 :=
+      (frameEnv m0 st.data 4496 [] (fun _ ↦ 0) 0)).toNat = sl - 6 :=
     (sub6_eval (reg st.data .rax) (by rw [hI.rax]; omega)).trans (by rw [hI.rax])
   have hcx1 : (reg st1.data .rcx).toNat = sl - 6 := by
     show (st1.data.regs.get64 .rcx).toNat = _; rw [hm1.regs .rcx _ hcx4]; exact hsh
@@ -85,9 +85,9 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
   refine step0 hF (b36_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b36 nofun
     ((hno1 (by omega)).trans rfl) hb1 hok5 hmem5 fun st2 hm2 hpc2 hb2 hd2 ↦ ?_
   have hmask : ((Sym.un .not .W64 (.bin .shl .W64 (.lit 18446744073709551615) (.reg .rcx))).eval
-      (frameEnv m0 st1.data 4272 [] (fun _ ↦ 0) 0)).toNat = 2 ^ (sl - 6) - 1 :=
+      (frameEnv m0 st1.data 4496 [] (fun _ ↦ 0) 0)).toNat = 2 ^ (sl - 6) - 1 :=
     mask_eval (reg st1.data .rcx) hcx1 (by omega)
-  have hdx1 : ((Sym.reg .rdx).eval (frameEnv m0 st1.data 4272 [] (fun _ ↦ 0) 0)).toNat = P := by
+  have hdx1 : ((Sym.reg .rdx).eval (frameEnv m0 st1.data 4496 [] (fun _ ↦ 0) 0)).toNat = P := by
     show (reg st1.data .rdx).toNat = _; rw [hK1 .rdx (by simp)]; exact hrdx0
   have hpow : 2 ^ (sl - 6) ≤ 2 ^ 38 := Nat.pow_le_pow_right (by decide) (by omega)
   simp only [PcOk] at hpc2
@@ -130,7 +130,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
       simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb'
       obtain ⟨rfl, rfl⟩ := hb'
       exact hq
-  have hb4 : B m0 8 st4.data := hb2.of_written hF.stack (by decide) hwf hm4 hok7 (L := 4224)
+  have hb4 : B m0 8 st4.data := hb2.of_written hF.stack (by decide) hwf hm4 hok7 (L := 4448)
     (by decide) slots_ge slots_le fun q h ↦ Or.inl ⟨Or.inr (hin q h), hF.R_frame (Or.inr (hin q h))⟩
   have hsame : NativeRustcVm.SameOutside st2.data.dmem st4.data.dmem (NativeRustcVm.InRange (oo m0) 24) :=
     fun q hq ↦ hm4.get?_mem0 hwf fun h ↦ hq (hin q h)

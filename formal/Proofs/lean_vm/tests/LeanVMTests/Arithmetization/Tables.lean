@@ -1209,7 +1209,9 @@ def kInw1 : Vector K 60 := Vector.ofFn fun i : Fin 60 ↦ runWordK kLanes (kecca
      K.ofBits 0x3210, K.ofBits 0xbabe, K.ofBits 0xcdef]
 
 /-- The message words' offsets, at `2..10`. -/
-def kOm : Vector K 9 := Vector.ofFn fun c ↦ addressOfIndex (2 + c.val)
+def kOm : Vector K 9 :=
+  #v[addressOfIndex 2, addressOfIndex 3, addressOfIndex 4, addressOfIndex 5, addressOfIndex 6, addressOfIndex 7,
+    addressOfIndex 8, addressOfIndex 9, addressOfIndex 10]
 
 /-- The `KECCAK` row at `pc = g^5`, `fp = 1` with the output words `O`, every count `1`: its capacity
 words at `11..14`, its outputs at `15, 16`. -/
@@ -1263,7 +1265,7 @@ theorem keccak_bindings_of (O : Vector K 63) (mem : Array (Vector K 3)) (hs : me
         rowCells .even keccakRow.lanes c)
     (hw : ∀ k : Fin 2, E.ofLimbs (mem[k.val + 15]'(by rw [hs]; omega))[0]
       (mem[k.val + 15]'(by rw [hs]; omega))[1] (mem[k.val + 15]'(by rw [hs]; omega))[2] =
-        writeCell .two (keccakF1600 keccakRow.lanes) k) :
+        (keccakWritten .two (keccakF1600 keccakRow.lanes)).getD k 0) :
     KeccakBindings (imageOf (dataOf mem)).2 (kRowOf O) kFlags1 where
   cells c := by
     show (imageOf (dataOf mem)).2.read (1 * keccakInputCellOffset kOm.get (addressOfIndex 11) c) = _
@@ -1288,7 +1290,7 @@ theorem keccak_spec : KeccakSpec keccakRow ⟨g * addressOfIndex 5, 1⟩ (dataOf
 example : ConstraintsHold.Completeness (rowEnv (dataOf kMem))
     ((keccakTable.main (const keccakRow)).operations 0) :=
   (keccakTable.completeness 0 (rowEnv (dataOf kMem)) (const _)
-    (by simp only [circuit_norm, keccakTable, memRead, memReadIf, bytecodeRead, -BitVec.reduceNeg])
+    (by simp only [circuit_norm, keccakTable, keccakRead, memReadIf, bytecodeRead, -BitVec.reduceNeg])
     _ ProvableType.eval_const_prover ⟨keccak_valid, kFlags1, rfl, keccak_bindings⟩).1
 
 /-- A changed output cell is rejected: an image whose first output cell holds a wrong word does
@@ -1308,7 +1310,7 @@ example (get : ℕ → K) :
   obtain rfl : kFlags1 = f := Option.some.inj ((keccakFlags?_word kFlags1).symm.trans h1)
   have h0 := hb.writes 0 (by decide)
   change (imageOf (dataOf badMem)).2.read (1 * (g ^ 0 * addressOfIndex 15)) =
-    some (writeCell .two (keccakF1600 keccakRow.lanes) 0) at h0
+    some ((keccakWritten .two (keccakF1600 keccakRow.lanes)).getD 0 0) at h0
   rw [one_mul, pow_zero, one_mul, readMem badMem (by decide +kernel) 15 (by decide) _ rfl, keccak_golden] at h0
   exact absurd (Option.some.inj h0) (by decide +kernel)
 
