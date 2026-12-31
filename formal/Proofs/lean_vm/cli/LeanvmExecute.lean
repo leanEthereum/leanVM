@@ -42,7 +42,7 @@ def describe : Fault → String
   | .haltOutsideMain fp => s!"halt outside main (fp {fp})"
   | .stepLimit => "step limit"
   | .badInstruction => "instruction does not decode"
-  | .keccakInput => "KECCAK: a cell holds bits its form pins otherwise"
+  | .keccakInput => "KECCAK: a word holds a bit past the bytes its layout gives it"
 
 /-- The program a bytecode file decodes to, `decodeProgram` of its words. -/
 def programOf (bytes : ByteArray) : IO LeanIsaProgram := do
