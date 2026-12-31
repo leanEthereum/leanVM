@@ -466,16 +466,13 @@ def MONO_REC : Nat := KECCAK_STATE + 1
 
 /-! ## Hashes over values -/
 
-/-! Every hash of either scheme is Th(P, A, x) = Keccak-256(P | A | x), 20-byte values: P, FIPS 205's 22-byte compressed address A, then the values from byte STREAM_HEAD, VALUE_BYTES each, one KECCAK row a block (`keccak_row`), the first in the `head` layout. Word 0 is P[0..16]; word 1 the next 18 bytes: P[16..20], the layer, the tree (big endian), the type and the key pair, whose last two bytes are its top limb; word 2 the address words w2 and w3, eight bytes, a compile-time constant where the hash's place in its key or tree is; words 3 to 6 the values, one word each, then the padding's first byte, a word 1; word 7 the block's last fourteen bytes, the closing byte CLOSE_HEAD at its byte 13; the capacity zero. A hash's value is one word (`value`). A many-valued input (a one-time key, the FORS key) is a stream of words, a value across two blocks two words, its later blocks in the `packed` layouts (`stream_hash`). CLOSE is the closing byte in the even layout's cell 8, and PAD_NODE, GRID0 and GRID_AT are unused. -/
+/-! Every hash of either scheme is Th(P, A, x) = Keccak-256(P | A | x), 20-byte values: P, FIPS 205's 22-byte compressed address A, then the values from byte STREAM_HEAD, VALUE_BYTES each, one KECCAK row a block (`keccak_row`), the first in the `head` layout. Word 0 is P[0..16]; word 1 the next 18 bytes: P[16..20], the layer, the tree (big endian), the type and the key pair, whose last two bytes are its top limb; word 2 the address words w2 and w3, eight bytes, a compile-time constant where the hash's place in its key or tree is; words 3 to 6 the values, one word each, then the padding's first byte, a word 1; word 7 the block's last fourteen bytes, the closing byte CLOSE_HEAD at its byte 13; the capacity zero. A hash's value is one word (`value`). A many-valued input (a one-time key, the FORS key) is a stream of words, a value across two blocks two words, its later blocks in the `packed` layouts (`stream_hash`). CLOSE is the closing byte in the even layout's cell 8. -/
 
-def PAD_NODE : Nat := 2 ^ 16
 def CLOSE : Nat := 2 ^ 63
 def CLOSE_HEAD : Nat := 2 ^ 111
 def KECCAK_RATE : Nat := 136
 def STREAM_HEAD : Nat := 42
 def VALUE_BYTES : Nat := 20
-def GRID0 : Nat := LeanVM.Guest.Placeholders.GRID0
-def GRID_AT : Nat := GRID0 - 1
 
 /-! The address words' places: w2's last byte at word 2's bit 24, w3's last at bit 56. -/
 
@@ -511,11 +508,6 @@ def LX_FRAME : Nat := LeanVM.Guest.Placeholders.LX_FRAME
 def SP_FRAME0 : Nat := LeanVM.Guest.Placeholders.SP_FRAME0
 def SP_FRAME : Nat := LeanVM.Guest.Placeholders.SP_FRAME
 
-/-! leanXMSS's one-time public key's input: its last cell LX_LAST, WOTS_BLOCKS blocks. -/
-
-def LX_LAST : Nat := LeanVM.Guest.Placeholders.LX_LAST
-def WOTS_BLOCKS : Nat := LeanVM.Guest.Placeholders.WOTS_BLOCKS
-
 /-! ## LeanXMSS (host-supplied) -/
 
 /-! One tree of height LX_HEIGHT over keys of V chains, one per digit of the digest, which is a codeword when they sum to LX_TARGET_SUM. The path is dispatched LX_WINDOW index bits at a time (`lx_window`). -/
@@ -549,12 +541,6 @@ def SP_TREE_TYPE : Nat := LeanVM.Guest.Placeholders.SP_TREE_TYPE
 def SP_FORS_TYPE : Nat := LeanVM.Guest.Placeholders.SP_FORS_TYPE
 def SP_ROOTS_TYPE : Nat := LeanVM.Guest.Placeholders.SP_ROOTS_TYPE
 def SP_ENC_TYPE : Nat := LeanVM.Guest.Placeholders.SP_ENC_TYPE
-
-/-! The one-time public key's input ends in stream cell SP_LAST, SP_WOTS_BLOCKS blocks; the FORS key's in SP_ROOTS_LAST, three blocks. -/
-
-def SP_LAST : Nat := LeanVM.Guest.Placeholders.SP_LAST
-def SP_WOTS_BLOCKS : Nat := LeanVM.Guest.Placeholders.SP_WOTS_BLOCKS
-def SP_ROOTS_LAST : Nat := LeanVM.Guest.Placeholders.SP_ROOTS_LAST
 
 /-! The top layer's leaf, 20 bits, is dispatched in SP_TOP_WINDOWS windows. -/
 
@@ -730,8 +716,6 @@ def DA_VHAT_COLUMN : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.DA_VH
 def DA_LOG_M : Nat := LOG_BLOB_SYMBOLS + 1
 /-- symbols in a cell -/
 def DA_CELL : Nat := 2 ^ LOG_CELL_SYMBOLS
-/-- SHAKE256 blocks of a cell's digest: 16 bytes a symbol, then the padding's first byte -/
-def DA_CELL_BLOCKS : Nat := (16 * DA_CELL + 136) / 136
 /-- log of the cells per row -/
 def DA_BLOCK_BITS : Nat := DA_LOG_M - LOG_CELL_SYMBOLS
 /-- cells per row -/

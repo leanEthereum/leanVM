@@ -5,7 +5,7 @@ use super::cells::{node_cells, pack_16_bytes};
 use super::child::{MU_CAP, QUERY_WINDOW_BITS, STREAM_CAP, block_groups, col_groups, merkle_cap_depth, whir_levels};
 use super::claim_pool::{ClaimSite, claim_pool, coord_difference, coord_kind, coord_scale, push_coord_terms};
 use super::deferred::RECURSION_AGG_LABEL;
-use super::hints::{DIGIT_GROUP, GRID0, LX_LAST, LX_WINDOW, SP_LAST, SP_ROOTS_LAST, SP_WOTS_BLOCKS, WOTS_BLOCKS};
+use super::hints::{DIGIT_GROUP, LX_WINDOW};
 use super::lean_pcs_opening_proofs;
 use super::statement::{BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_HINT, STATEMENT_HEADER, frame_parts};
 use super::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
@@ -308,9 +308,6 @@ fn constants(ph: &mut Placeholders) {
         ("DIGIT_GROUP", &DIGIT_GROUP),
         ("V", &lx::V),
         ("CLAIM_HINT", &CLAIM_HINT),
-        ("GRID0", &GRID0),
-        ("LX_LAST", &LX_LAST),
-        ("WOTS_BLOCKS", &WOTS_BLOCKS),
         ("LX_TARGET_SUM", &lx::TARGET_SUM),
         ("LX_HEIGHT", &lean_xmss::LOG_LIFETIME),
         ("LX_WINDOW", &LX_WINDOW),
@@ -321,11 +318,8 @@ fn constants(ph: &mut Placeholders) {
         ("SP_TARGET_SUM", &sp::TARGET_SUM),
         ("SP_V", &sp::V),
         ("SP_CHAIN_STEPS", &(sp::CHAIN_LEN - 1)),
-        ("SP_LAST", &SP_LAST),
-        ("SP_WOTS_BLOCKS", &SP_WOTS_BLOCKS),
         ("SP_FORS_TREES", &sp::FORS_TREES),
         ("SP_FORS_HEIGHT", &sp::FORS_HEIGHT),
-        ("SP_ROOTS_LAST", &SP_ROOTS_LAST),
     ];
     for &(name, value) in constants {
         ph.set(name, value);
