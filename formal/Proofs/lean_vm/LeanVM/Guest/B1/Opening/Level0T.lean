@@ -184,7 +184,7 @@ def l0In (z kL k c : ℕ) : ℕ :=
 the next block's layout, the last block the digest's two cells. -/
 def l0Flags (z k : ℕ) : KeccakFlags :=
   ⟨Keccak.cellLayout (Keccak.inLayout k),
-    if k + 1 = l0Bk z then .two else .state (Keccak.cellOutLayout (Keccak.inLayout (k + 1)))⟩
+    if k + 1 = l0Bk z then .two else .state (Keccak.cellLayout (Keccak.inLayout (k + 1)))⟩
 
 /-- Block `k ≥ 1`'s sums: the state's cell plus the value of each of the first eight cells it adds to, and cell `8`'s,
 the `0x80` constant set when no value holds it. -/

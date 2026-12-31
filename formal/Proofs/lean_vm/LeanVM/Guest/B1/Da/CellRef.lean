@@ -196,7 +196,7 @@ theorem cellRef_honest {rd : Reader} {lv : E} {syms ws : List E}
       (List.ofFn (cellsOfState (cellState syms) true)) := by
     refine ChainR.of_writes (by decide) InitR.nil htop (fun h => absurd h (by decide)) (by simp)
       ((keccakWrites_state (o := .odd) (absorbFlags_last _ (by decide))).mpr fun c => ?_)
-    rw [getD_ofFn13, show KeccakOutLayout.odd.layout = cellLayout true from rfl, stateWord_cells]
+    rw [getD_ofFn13, show KeccakLayout.odd = cellLayout true from rfl, stateWord_cells]
     rfl
   obtain ⟨f, g, hf⟩ := absorbCmds_of_chainR (rd := rd) (st := []) (tk := fun j => .v (.state j))
     (sp := fun j => .v (.half j)) (out := cellOuts) cellMsg_vars hch

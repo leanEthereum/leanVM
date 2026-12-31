@@ -64,18 +64,18 @@ def keccakI : LeanIsaInstruction :=
     0, 0, 0, 0, 0, 0, 0, 0, 0]
 #guard (busEntry jumpI).toList = [Opcode.jump.busCode, addressOfIndex 2, addressOfIndex 3,
     addressOfIndex 4, 0, 0, 0, 0, 0, 0, 0, 0, 0]
--- `head` is bit `2`, the write cut at byte `2 + 4 · 3 = 14` bit `17 + 3`.
+-- `head` is bit `2`, the write cut at byte `2 + 4 · 3 = 14` bit `18 + 3`.
 #guard (busEntry keccakI).toList =
   [Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 8, addressOfIndex 9,
       addressOfIndex 10, addressOfIndex 11, addressOfIndex 12, addressOfIndex 13, addressOfIndex 14,
-      addressOfIndex 15, addressOfIndex 19, K.ofBits (2 ^ 2 + 2 ^ 20)]
+      addressOfIndex 15, addressOfIndex 19, K.ofBits (2 ^ 2 + 2 ^ 21)]
 -- The flags' bits, in the specification's order: `even` `0`, `odd` `1`, `head` `2`, `packed_s` `3` to `7`; `state` in
--- each layout but `head`, `8` to `14`; `two` `15`, `value` `16`, `cut_t` `17` to `21`.
+-- each layout, `8` to `15`; `two` `16`, `value` `17`, `cut_t` `18` to `22`.
 #guard ([.even, .odd, .head, .packed 0, .packed 1, .packed 2, .packed 3, .packed 4].map fun read ↦
-    keccakFlagWord ⟨read, .two⟩) = (List.range 8).map fun k ↦ K.ofBits (2 ^ k + 2 ^ 15)
-#guard ([.state .even, .state .odd, .state (.packed 0), .state (.packed 1), .state (.packed 2), .state (.packed 3),
-    .state (.packed 4), .two, .value, .cut 0, .cut 1, .cut 2, .cut 3, .cut 4].map fun write ↦
-    keccakFlagWord ⟨.even, write⟩) = (List.range' 8 14).map fun k ↦ K.ofBits (1 + 2 ^ k)
+    keccakFlagWord ⟨read, .two⟩) = (List.range 8).map fun k ↦ K.ofBits (2 ^ k + 2 ^ 16)
+#guard ([.state .even, .state .odd, .state .head, .state (.packed 0), .state (.packed 1), .state (.packed 2),
+    .state (.packed 3), .state (.packed 4), .two, .value, .cut 0, .cut 1, .cut 2, .cut 3, .cut 4].map fun write ↦
+    keccakFlagWord ⟨.even, write⟩) = (List.range' 8 15).map fun k ↦ K.ofBits (1 + 2 ^ k)
 
 -- The sixteen slots: the opcode at 3, the operands at 4 to 15, zero at 0 to 2.
 #guard (instructionSlots setI).toList =
@@ -84,7 +84,7 @@ def keccakI : LeanIsaInstruction :=
 #guard (instructionSlots keccakI).toList =
   [0, 0, 0, Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 8, addressOfIndex 9,
       addressOfIndex 10, addressOfIndex 11, addressOfIndex 12, addressOfIndex 13, addressOfIndex 14,
-      addressOfIndex 15, addressOfIndex 19, K.ofBits (2 ^ 2 + 2 ^ 20)]
+      addressOfIndex 15, addressOfIndex 19, K.ofBits (2 ^ 2 + 2 ^ 21)]
 
 /-- Slot 3 is the opcode, through `encodeSlots_getElem` and `entry_getElem_zero`. -/
 example : (instructionSlots setI)[3] = Opcode.setConstant.busCode := by
@@ -104,7 +104,7 @@ example : (instructionSlots setI)[6] = K.ofBits 8 ∧ (instructionSlots setI)[7]
 #guard decode (busEntry jumpI) = some jumpI
 #guard decode (busEntry keccakI) = some keccakI
 -- Every layout with every write mode round-trips through its word.
-#guard KeccakLayout.all.length = 8 ∧ KeccakWrite.all.length = 14
+#guard KeccakLayout.all.length = 8 ∧ KeccakWrite.all.length = 15
 #guard KeccakLayout.all.all fun read ↦ KeccakWrite.all.all fun write ↦
   keccakFlags? (keccakFlagWord ⟨read, write⟩) == some ⟨read, write⟩
 

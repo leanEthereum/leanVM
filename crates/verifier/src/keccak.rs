@@ -53,9 +53,8 @@ const fn byte_runs<const H: usize, const N: usize>(heads: [usize; H]) -> [(usize
 /// The runs of the input's bytes that are input words. The heads start the last limb of a packed layout's first word, or
 /// of the head layout's second.
 pub const INPUT_RUNS: [(usize, usize); 38] = byte_runs([0, 8, 16, 32]);
-/// The runs of the output's bytes that are output words. The heads start the last limb of a packed layout's or a cut
-/// write's first word, or of the head layout's second, or end a value.
-pub const OUTPUT_RUNS: [(usize, usize); 39] = byte_runs([0, 8, 16, 18, 32]);
+/// The runs of the output's bytes that are output words: the input's ([`INPUT_RUNS`]), then a value's last two bytes.
+pub const OUTPUT_RUNS: [(usize, usize); 39] = byte_runs([0, 8, 16, 32, 18]);
 
 /// A word's run of bits: `len` bits of `slot` (a lane, or a committed slot of q_keccak) from bit `from`, placed at bit
 /// `to` of the word.

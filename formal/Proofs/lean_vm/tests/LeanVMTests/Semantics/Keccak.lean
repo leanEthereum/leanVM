@@ -25,15 +25,15 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 /-- The eight layouts. -/
 def layouts : List KeccakLayout := [.even, .odd, .head] ++ (List.finRange 5).map .packed
 
-/-- The fourteen write modes. -/
+/-- The fifteen write modes. -/
 def writes : List KeccakWrite :=
-  [.state .even, .state .odd] ++ (List.finRange 5).map (.state <| .packed ·) ++ [.two, .value] ++
+  [.state .even, .state .odd, .state .head] ++ (List.finRange 5).map (.state <| .packed ·) ++ [.two, .value] ++
     (List.finRange 5).map .cut
 
 /-! ## The flags -/
 
 -- A layout's bit is its place in the table, a write mode's `8` more.
-#guard layouts.length = 8 ∧ writes.length = 14
+#guard layouts.length = 8 ∧ writes.length = 15
 #guard layouts.zipIdx.all fun (read, i) ↦ writes.zipIdx.all fun (write, j) ↦
   (keccakFlagWord ⟨read, write⟩).lane.toNat == 2 ^ i + 2 ^ (8 + j)
 
@@ -59,13 +59,14 @@ def closedRanges (w : KeccakWrite) : List (Nat × Nat) :=
   match w with
   | 0 => state .even
   | 1 => state .odd
-  | 7 => [(0, 16), (16, 32)]
-  | 8 => [(0, 20)]
+  | 2 => state .head
+  | 8 => [(0, 16), (16, 32)]
+  | 9 => [(0, 20)]
   | w =>
-      if w.val < 7 then state (.packed ⟨(w.val - 2) % 5, Nat.mod_lt _ (by decide)⟩)
-      else [(0, 2 + 4 * (w.val - 9)), (2 + 4 * (w.val - 9), 20)]
+      if w.val < 8 then state (.packed ⟨(w.val - 3) % 5, Nat.mod_lt _ (by decide)⟩)
+      else [(0, 2 + 4 * (w.val - 10)), (2 + 4 * (w.val - 10), 20)]
 
-/-- **The tables' prefix sums are the closed forms**, for the eight layouts and the fourteen write modes. -/
+/-- **The tables' prefix sums are the closed forms**, for the eight layouts and the fifteen write modes. -/
 theorem range_eq_closedRange : ∀ l : KeccakLayout, ∀ c < 13, l.range c = closedRange l c := by decide
 
 theorem ranges_eq_closedRanges : ∀ w : KeccakWrite, w.ranges = closedRanges w := by decide

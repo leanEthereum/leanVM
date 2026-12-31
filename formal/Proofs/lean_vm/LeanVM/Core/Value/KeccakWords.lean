@@ -431,8 +431,8 @@ theorem stateWord_zero (l : KeccakLayout) (c : ℕ) : stateWord l zeroState c = 
   rw [stateWord, hb, getD_toBytes_wordOfBytes _ _ _ hk, hr, ite_self, show E.toBytes 0 = List.replicate 24 0 from rfl, hr]
 
 /-- **The state written** in an output layout is its thirteen words. -/
-theorem getD_keccakWritten_state (o : KeccakOutLayout) (O : KeccakState) (c : Fin 13) :
-    (keccakWritten (.state o) O).getD c 0 = stateWord o.layout O c := by
+theorem getD_keccakWritten_state (o : KeccakLayout) (O : KeccakState) (c : Fin 13) :
+    (keccakWritten (.state o) O).getD c 0 = stateWord o O c := by
   rw [keccakWritten, KeccakWrite.ranges_state, List.map_map, List.getD_map_range _ c.isLt]
   rfl
 

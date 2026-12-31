@@ -262,7 +262,7 @@ def IsLane (c : Col) : Prop := c.1 = opIdx 5 ∧ 123 ≤ c.2.val ∧ c.2.val < 1
 
 instance (c : Col) : Decidable (IsLane c) := inferInstanceAs (Decidable (_ ∧ _))
 
-/-- The column is one of the `KECCAK` head's first fourteen columns (its columns `148 … 161`: `pc`,
+/-- The column is one of the `KECCAK` head's first fourteen columns (its columns `150 … 163`: `pc`,
 `fp`, `F` and the eleven offsets), the input words of the spare slots `50 … 63`
 of `QKECCAK` (`wholeSlot`, `Spec/Verifier/Layout.lean`). -/
 def IsSpare (c : Col) : Prop := c.1 = opIdx 5 ∧ 148 ≤ c.2.val ∧ c.2.val < 162
@@ -374,7 +374,7 @@ theorem size_keccakBlock : (blocks prog s).size (keccakBlock prog s) = s.τ 5 + 
   size_blockOf prog s _ _
 
 /-- The slot of `QKECCAK` a virtual column is routed to, a reading no one makes (`derived`): input
-lane `l`'s is `l`, the spare columns `148 … 161` are slots `50 … 63`, the slots whose words they are
+lane `l`'s is `l`, the spare columns `150 … 163` are slots `50 … 63`, the slots whose words they are
 (`wholeSlot`), and the other words a slot of the input lanes. -/
 def qSlot (c : Col) : Fin 64 :=
   ⟨if 148 ≤ c.2.val ∧ c.2.val < 162 then c.2.val - 98 else (c.2.val - 123) % 25,

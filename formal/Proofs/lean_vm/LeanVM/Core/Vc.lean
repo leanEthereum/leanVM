@@ -561,8 +561,8 @@ theorem keccakHolds_head (hr : f.read = .head) {h0 h1 h2 v0 v1 v2 v3 e z : E} :
 /-! ### The words written -/
 
 /-- **The state written**: the thirteen words of the output layout. -/
-theorem keccakWrites_state {o : KeccakOutLayout} (hw : f.write = .state o) :
-    KeccakWrites f O outs ↔ ∀ c : Fin 13, outs.getD c.val 0 = stateWord o.layout O c := by
+theorem keccakWrites_state {o : KeccakLayout} (hw : f.write = .state o) :
+    KeccakWrites f O outs ↔ ∀ c : Fin 13, outs.getD c.val 0 = stateWord o O c := by
   simp only [KeccakWrites, hw, length_keccakWritten, KeccakWrite.words_state, getD_keccakWritten_state]
   exact forall_congr' fun c ↦ ⟨fun h ↦ h c.isLt, fun h _ ↦ h⟩
 
@@ -577,7 +577,7 @@ theorem keccakWrites_even (hw : f.write = .state .even) :
       y0 = F 0 ∧ y1 = F 1 ∧ y2 = F 2 ∧ y3 = F 3 ∧ y4 = F 4 ∧ y5 = F 5 ∧ y6 = F 6 ∧ y7 = F 7 ∧
         y8 = F 8 ∧ y9 = F 9 ∧ y10 = F 10 ∧ y11 = F 11 ∧ y12 = F 12 := by
   rw [keccakWrites_state hw]
-  simp only [show KeccakOutLayout.even.layout = cellLayout false from rfl, stateWord_cells]
+  simp only [show KeccakLayout.even = cellLayout false from rfl, stateWord_cells]
   exact forall_fin_thirteen
 
 /-- **The state written in the odd layout**, all thirteen cells. -/
@@ -587,7 +587,7 @@ theorem keccakWrites_odd (hw : f.write = .state .odd) :
       y0 = F 0 ∧ y1 = F 1 ∧ y2 = F 2 ∧ y3 = F 3 ∧ y4 = F 4 ∧ y5 = F 5 ∧ y6 = F 6 ∧ y7 = F 7 ∧
         y8 = F 8 ∧ y9 = F 9 ∧ y10 = F 10 ∧ y11 = F 11 ∧ y12 = F 12 := by
   rw [keccakWrites_state hw]
-  simp only [show KeccakOutLayout.odd.layout = cellLayout true from rfl, stateWord_cells]
+  simp only [show KeccakLayout.odd = cellLayout true from rfl, stateWord_cells]
   exact forall_fin_thirteen
 
 /-- **The state written in a packed layout**, all thirteen words. -/

@@ -164,7 +164,7 @@ def oqIn (s : Oq) (kL k c : ℕ) : ℕ :=
 the next block's layout, the last block the digest's two cells. -/
 def oqBlockFlags (s : Oq) (k : ℕ) : KeccakFlags :=
   ⟨Keccak.cellLayout (Keccak.inLayout k),
-    if k + 1 = s.B then .two else .state (Keccak.cellOutLayout (Keccak.inLayout (k + 1)))⟩
+    if k + 1 = s.B then .two else .state (Keccak.cellLayout (Keccak.inLayout (k + 1)))⟩
 
 /-- Block `k` of the leaf hash: block `0` reads the leaf's first nine words over the zero capacity
 (the run's cells `1` to `4`), a later block the previous output's cells plus its own. -/

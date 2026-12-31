@@ -30,7 +30,7 @@ instance : ToExpr LeanVM.Parameters.E where
 local macro "terms_of " ts:ident+ : command => do
   return ⟨Lean.mkNullNode (← ts.mapM fun t => `(deriving instance ToExpr for $t))⟩
 
-terms_of KeccakLayout KeccakOutLayout KeccakWrite KeccakFlags
+terms_of KeccakLayout KeccakWrite KeccakFlags
 terms_of Core.Seg V Dest Hint Atom Stmt Core.Fn
 terms_of KVal BitsDest RHint LoopCount LHint LOp CallSite PStmt PFn Tables
 

@@ -49,18 +49,8 @@ def packOffset (p : Fin 5) : Nat := 2 + 4 * p.val
 /-- Packed `s`, `s = packOffset p`. -/
 def KeccakLayout.packed (p : Fin 5) : KeccakLayout := ⟨3 + p.val, by omega⟩
 
-/-- The layouts that a state is written in: all of them. -/
-abbrev KeccakOutLayout : Type := KeccakLayout
-
-@[match_pattern] abbrev KeccakOutLayout.even : KeccakOutLayout := KeccakLayout.even
-@[match_pattern] abbrev KeccakOutLayout.odd : KeccakOutLayout := KeccakLayout.odd
-@[match_pattern] abbrev KeccakOutLayout.head : KeccakOutLayout := KeccakLayout.head
-abbrev KeccakOutLayout.packed (p : Fin 5) : KeccakOutLayout := KeccakLayout.packed p
-
-def KeccakOutLayout.layout (out : KeccakOutLayout) : KeccakLayout := out
-
-/-- The whole state, in the layout `out`. -/
-def KeccakWrite.state (out : KeccakOutLayout) : KeccakWrite := ⟨out.val, by omega⟩
+/-- The whole state, in the layout `l`: the words written are those read in `l`. -/
+def KeccakWrite.state (l : KeccakLayout) : KeccakWrite := ⟨l.val, by omega⟩
 /-- The first `32` bytes, in two words. -/
 @[match_pattern] def KeccakWrite.two : KeccakWrite := 8
 /-- The first `20` bytes, in one word. -/
@@ -82,7 +72,7 @@ def KeccakWrite.cut (p : Fin 5) : KeccakWrite := ⟨10 + p.val, by omega⟩
 
 /-- `cases` on a write mode, by the rows' names. -/
 @[elab_as_elim, cases_eliminator] theorem KeccakWrite.byName {motive : KeccakWrite → Prop}
-    (state : ∀ out, motive (.state out)) (two : motive .two) (value : motive .value) (cut : ∀ p, motive (.cut p)) :
+    (state : ∀ l, motive (.state l)) (two : motive .two) (value : motive .value) (cut : ∀ p, motive (.cut p)) :
     ∀ w, motive w
   | 0 => state .even
   | 1 => state .odd
@@ -150,9 +140,9 @@ theorem flatMap_wordRun {α : Type} (sizes : List Nat) (bs : List α) (n : Nat) 
     rw [List.range_succ, List.flatMap_append, ih, List.flatMap_cons, List.flatMap_nil, List.append_nil, wordRun, e,
       List.take_append_drop]
 
-theorem KeccakWrite.ranges_state (out : KeccakOutLayout) :
-    (KeccakWrite.state out).ranges = (List.range 13).map out.layout.range := by
-  revert out; decide
+theorem KeccakWrite.ranges_state (l : KeccakLayout) :
+    (KeccakWrite.state l).ranges = (List.range 13).map l.range := by
+  revert l; decide
 
 theorem KeccakWrite.ranges_two : KeccakWrite.two.ranges = [(0, 16), (16, 32)] := by decide
 
@@ -165,8 +155,8 @@ theorem KeccakWrite.ranges_cut (p : Fin 5) :
 /-- The number of words a write mode writes from `[o_out]` on. -/
 def KeccakWrite.words (w : KeccakWrite) : Nat := w.sizes.length
 
-@[simp] theorem KeccakWrite.words_state (out : KeccakOutLayout) : (KeccakWrite.state out).words = 13 := by
-  revert out; decide
+@[simp] theorem KeccakWrite.words_state (l : KeccakLayout) : (KeccakWrite.state l).words = 13 := by
+  revert l; decide
 
 @[simp] theorem KeccakWrite.words_two : KeccakWrite.two.words = 2 := by decide
 

@@ -119,7 +119,7 @@ theorem keccakHolds_fs {ins outs : List E} :
       ((∀ k : Fin 13, (ins.getD k.val 0).limb 2 = 0) ∧ (ins.getD 8 0).limb 1 = 0) ∧
       ∀ c : Fin 13, outs.getD c.val 0 = cellsOfState (permOf ins) false c := by
   rw [keccakHolds_cells (odd := false) rfl, keccakWrites_state (o := .even) rfl]
-  simp only [show KeccakOutLayout.even.layout = Value.Keccak.cellLayout false from rfl, Value.Keccak.stateWord_cells]
+  simp only [show KeccakLayout.even = Value.Keccak.cellLayout false from rfl, Value.Keccak.stateWord_cells]
   rfl
 
 /-- **`fs_perm`'s atom holds** exactly when its thirteen input values have a zero top limb, the ninth's limb `1` is zero

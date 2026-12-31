@@ -303,9 +303,9 @@ theorem plainB_read {f : KeccakFlags} (h : plainB f = true) : f.read = Value.Kec
   exact key f.read f.write h
 
 theorem plainB_write {f : KeccakFlags} (h : plainB f = true) :
-    f.write = .two ∧ outOdd f = false ∨ f.write = .state (Value.Keccak.cellOutLayout (outOdd f)) := by
+    f.write = .two ∧ outOdd f = false ∨ f.write = .state (Value.Keccak.cellLayout (outOdd f)) := by
   have key : ∀ r w, plainB ⟨r, w⟩ = true →
-      w = .two ∧ outOdd ⟨r, w⟩ = false ∨ w = .state (Value.Keccak.cellOutLayout (outOdd ⟨r, w⟩)) := by decide
+      w = .two ∧ outOdd ⟨r, w⟩ = false ∨ w = .state (Value.Keccak.cellLayout (outOdd ⟨r, w⟩)) := by decide
   exact key f.read f.write h
 
 /-- Output word `c` of a `KECCAK` in layouts of cells (`plainB`) whose output is `O`: the state's cell `c` in the layout
@@ -333,8 +333,7 @@ theorem keccak_holds_plain {rd : Reader} {σ : Val} {ins outs : List V} {f : Kec
   · refine (keccakWrites_state hs).mpr fun c ↦ ?_
     have hc : c.val < outs.length := by rw [hol, keccakOutCount, hs, KeccakWrite.words_state]; exact c.isLt
     rw [getD_lt (by rw [List.length_map]; exact hc), List.getElem_map, hw c hc, leafOutCell,
-      show Fin.ofNat 13 c.val = c from Fin.ext (Nat.mod_eq_of_lt c.isLt), Value.Keccak.layout_cellOutLayout,
-      Value.Keccak.stateWord_cells]
+      show Fin.ofNat 13 c.val = c from Fin.ext (Nat.mod_eq_of_lt c.isLt), Value.Keccak.stateWord_cells]
 
 /-- Limb `j` of a word, as a hint of its limbs writes it. -/
 def limbWord (x : E) (j : ℕ) : E := ofK ([x.limb 0, x.limb 1, x.limb 2].getD j 0)

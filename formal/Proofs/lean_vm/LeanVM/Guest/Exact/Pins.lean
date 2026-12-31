@@ -362,7 +362,7 @@ theorem outCell_top {rd : Reader} {σ : Val} {o : V} {b : Atom} (hr : outCell o 
     obtain ⟨w, hw', rfl⟩ := hr
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw'
     simpa [List.getD_eq_getElem?_getD, hi] using hf _ _ hw i (hlen ▸ hi)
-  have state : ∀ {f : KeccakFlags} (odd : Bool), f.write = .state (Keccak.cellOutLayout odd) →
+  have state : ∀ {f : KeccakFlags} (odd : Bool), f.write = .state (Keccak.cellLayout odd) →
       ∀ (O : KeccakState) (os : List E), KeccakWrites f O os → ∀ i < keccakOutCount f, (os.getD i 0).limb 2 = 0 := by
     intro f odd hf O os h i hi
     rw [keccakOutCount, hf, KeccakWrite.words_state] at hi
@@ -412,12 +412,12 @@ theorem readsHalf_holds {rd : Reader} {σ : Val} {u : V} {b : Atom} (hr : readsH
 /-- The word a holding `KECCAK` writes in its layout's word of `8` bytes holds `8`. -/
 theorem outHalf_holds {rd : Reader} {σ : Val} {o : V} {b : Atom} (hr : outHalf o b = true) (hb : b.Holds rd σ) :
     WordHolds 8 (σ o) := by
-  have key : ∀ {ins outs : List V} {r : KeccakLayout} {l : KeccakOutLayout} (c : Fin 13), l.layout.size c = 8 →
+  have key : ∀ {ins outs : List V} {r : KeccakLayout} {l : KeccakLayout} (c : Fin 13), l.size c = 8 →
       (Atom.keccak ins outs (.mk r (.state l))).Holds rd σ → outs[c.val]? = some o → WordHolds 8 (σ o) := by
     rintro ins outs r l c hs ⟨-, -, input, -, h⟩ ho
     have hc := h c (by rw [length_keccakWritten, KeccakWrite.words_state]; exact c.isLt)
     rw [getD_keccakWritten_state] at hc
-    have : σ o = stateWord l.layout (keccakF1600 input) c := by
+    have : σ o = stateWord l (keccakF1600 input) c := by
       simpa [List.getD_eq_getElem?_getD, ho] using hc
     rw [this, ← hs]
     exact wordHolds_wordOfBytes _ _ _

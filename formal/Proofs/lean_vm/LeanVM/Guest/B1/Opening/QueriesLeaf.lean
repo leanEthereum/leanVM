@@ -120,7 +120,7 @@ share summing to it or being its own, the last block's two words are the digest 
 theorem chain_digest {cs : List E} {len B : ℕ} {L H : ℕ → E} {fl : ℕ → KeccakFlags} {is os : ℕ → List E}
     (hB : len / rate + 1 = B) (hlen : len ≤ 16 * cs.length) (hz : ∀ j, len ≤ j → (cellsBytes cs).getD j 0 = 0)
     (hr : ∀ k < B, (fl k).read = cellLayout (Keccak.inLayout k))
-    (hw : ∀ k < B, (fl k).write = if k + 1 = B then .two else .state (cellOutLayout (Keccak.inLayout (k + 1))))
+    (hw : ∀ k < B, (fl k).write = if k + 1 = B then .two else .state (cellLayout (Keccak.inLayout (k + 1))))
     (hK : ∀ k < B, KeccakHolds (fl k) (is k) (os k))
     (hs : ∀ j, 2 * j + 1 < B → L j + y * H j = (padCells cs len).getD (17 * j + 8) 0 ∨
       L j = lowHalf ((padCells cs len).getD (17 * j + 8) 0) ∧ H j = highHalf ((padCells cs len).getD (17 * j + 8) 0))

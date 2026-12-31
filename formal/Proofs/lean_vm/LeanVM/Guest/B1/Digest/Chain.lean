@@ -421,9 +421,9 @@ theorem ChainR.of_writes {init P : List E} {B : ℕ} {last : KeccakWrite} {out :
         rw [ite_eq_left rfl]
         exact hw
       · rw [ite_eq_right he]
-        refine (keccakWrites_state (o := cellOutLayout (inLayout (k + 1))) (by
+        refine (keccakWrites_state (o := cellLayout (inLayout (k + 1))) (by
           simp only [Ref.absorbFlags, he, ↓reduceIte])).mpr fun c => ?_
-        rw [layout_cellOutLayout, stateWord_cells, getD_ofFn13]
+        rw [stateWord_cells, getD_ofFn13]
 
 /-- **The honest padded chain**: continuing the state after the whole blocks `pre`, its digest's two cells. -/
 theorem ChainR.honest_digest {init : List E} {pre : List UInt8} {n : ℕ} (hpre : pre.length = rate * n)
@@ -453,7 +453,7 @@ theorem ChainR.honest_state {init : List E} {pre : List UInt8} {n : ℕ} (hpre :
   refine ChainR.of_writes hB0 h0 hP (fun h2 => by unfold rate at hB; omega) (length_stateCells _) ?_
   rw [absorbChunks_append _ _ _ _ _ hpre]
   refine (keccakWrites_state (o := .even) (absorbFlags_last _ hB0)).mpr fun c => ?_
-  rw [show KeccakOutLayout.even.layout = cellLayout false from rfl, stateWord_cells]
+  rw [show KeccakLayout.even = cellLayout false from rfl, stateWord_cells]
   exact getD_ofFn13 _ c
 
 /-- **The honest hash**: the digest's two cells. -/

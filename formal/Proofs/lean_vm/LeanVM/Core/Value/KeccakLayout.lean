@@ -144,11 +144,6 @@ theorem leLane_cellsBytes (cs : List E) (l : ℕ) :
 /-- The layout of `16`-byte cells, even or odd. -/
 def cellLayout (odd : Bool) : KeccakLayout := if odd then .odd else .even
 
-/-- The output layout of `16`-byte cells, even or odd. -/
-def cellOutLayout (odd : Bool) : KeccakOutLayout := if odd then .odd else .even
-
-theorem layout_cellOutLayout (odd : Bool) : (cellOutLayout odd).layout = cellLayout odd := by cases odd <;> rfl
-
 /-- The cell holding lane `l` in the layout `odd`. -/
 def laneCellIdx (odd : Bool) (l : ℕ) : ℕ := if odd ∨ 17 ≤ l then (l + 1) / 2 else l / 2
 

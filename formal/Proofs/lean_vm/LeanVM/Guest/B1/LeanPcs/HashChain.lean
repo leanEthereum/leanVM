@@ -76,7 +76,7 @@ theorem ChainR.of_stateFrom {init cells : List E} {S0 : KeccakState} {B : ℕ} (
     cases hx : cells[i]? with
     | none => exact limb_zero 2
     | some a => exact hc a (List.mem_of_getElem? hx)
-  · rw [show KeccakOutLayout.even.layout = cellLayout false from rfl, stateWord_cells]
+  · rw [show KeccakLayout.even = cellLayout false from rfl, stateWord_cells]
     exact getD_ofFn13 _ c
 
 /-- A record of thirteen words holding a state is that state's record. -/

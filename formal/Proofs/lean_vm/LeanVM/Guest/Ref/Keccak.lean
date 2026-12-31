@@ -99,7 +99,7 @@ def absorbIns (tk sp : Nat → Tm X) (st P : List (Tm X)) (B b : Nat) : List (Tm
 /-- Block `b`'s flags among `B`: its layout; each block but the last writes its state in the next
 block's layout, the last under the mode `last`. -/
 def absorbFlags (last : KeccakWrite) (B b : Nat) : KeccakFlags :=
-  ⟨cellLayout (inLayout b), if b + 1 = B then last else .state (cellOutLayout (inLayout (b + 1)))⟩
+  ⟨cellLayout (inLayout b), if b + 1 = B then last else .state (cellLayout (inLayout (b + 1)))⟩
 
 /-- **A chain over the cells `P`** in `B` blocks from the state `st`: the shared cells split, then one `KECCAK` a block,
 the last into `out` under the mode `last`, the others into their states' cells `tk`. -/

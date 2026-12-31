@@ -76,9 +76,9 @@ theorem KeccakHolds.out_duplex (h : KeccakHolds flags ins outs) (hr : flags.read
   rwa [stateOfCells_duplex hrate hcap] at this
 
 /-- A state written in a layout of cells is its thirteen cells. -/
-theorem KeccakWrites.cell_all (h : KeccakWrites flags O outs) (hw : flags.write = .state (cellOutLayout odd))
+theorem KeccakWrites.cell_all (h : KeccakWrites flags O outs) (hw : flags.write = .state (cellLayout odd))
     (c : Fin 13) : outs.getD c.val 0 = cellsOfState O odd c := by
-  rw [(keccakWrites_state hw).mp h c, layout_cellOutLayout, stateWord_cells]
+  rw [(keccakWrites_state hw).mp h c, stateWord_cells]
 
 /-- The first output word of a digest, or of a state in the even layout, is the digest's first cell. -/
 theorem KeccakWrites.first (h : KeccakWrites flags O outs) (hw : flags.write = .two ∨ flags.write = .state .even) :
@@ -138,7 +138,7 @@ or the state the block before wrote, plus its words of `P`, the halves of each s
 of the state after the first `k + 1` blocks of the cells' bytes. -/
 theorem chain_writes {P : List E} {L H : ℕ → E} {B : ℕ} {S0 : KeccakState} {fl : ℕ → KeccakFlags} {is os : ℕ → List E}
     (hr : ∀ k < B, (fl k).read = cellLayout (inLayout k))
-    (hw : ∀ k, k + 1 < B → (fl k).write = .state (cellOutLayout (inLayout (k + 1))))
+    (hw : ∀ k, k + 1 < B → (fl k).write = .state (cellLayout (inLayout (k + 1))))
     (hK : ∀ k < B, KeccakHolds (fl k) (is k) (os k))
     (hs : ∀ j, 2 * j + 1 < B → L j + y * H j = P.getD (17 * j + 8) 0 ∨
       L j = lowHalf (P.getD (17 * j + 8) 0) ∧ H j = highHalf (P.getD (17 * j + 8) 0))
@@ -192,7 +192,7 @@ theorem chain_writes {P : List E} {L H : ℕ → E} {B : ℕ} {S0 : KeccakState}
 the state's plus the message's, and a shared cell is the sum of two halves, each a word of eight bytes. -/
 theorem chain_tops {P : List E} {B : ℕ} {L H : ℕ → E} {S0 : KeccakState} {fl : ℕ → KeccakFlags} {is os : ℕ → List E}
     (hr : ∀ k < B, (fl k).read = cellLayout (inLayout k))
-    (hw : ∀ k, k + 1 < B → (fl k).write = .state (cellOutLayout (inLayout (k + 1))))
+    (hw : ∀ k, k + 1 < B → (fl k).write = .state (cellLayout (inLayout (k + 1))))
     (hK : ∀ k < B, KeccakHolds (fl k) (is k) (os k))
     (hs : ∀ j, 2 * j + 1 < B → L j + y * H j = P.getD (17 * j + 8) 0)
     (hi : ∀ k < B, ∀ c : Fin 13, cellsOf (is k) c =
