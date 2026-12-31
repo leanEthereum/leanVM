@@ -218,18 +218,11 @@ theorem ptrsB_path {tf : TracedFn} {pf : Placed} (h : ptrsB tf pf = true) {σ : 
 
 /-! ## The walk's assumptions at an instance -/
 
-theorem addRun_rest (st : MSt) (b len : ℕ) : (st.addRun b len).H = st.H ∧
-    (st.addRun b len).ones = st.ones ∧ (st.addRun b len).hq = st.hq ∧ (st.addRun b len).cur = st.cur := by
-  unfold MSt.addRun
-  generalize List.range len = l
-  induction l generalizing st with
-  | nil => exact ⟨rfl, rfl, rfl, rfl⟩
-  | cons k l ih => exact ih (st.add (b + k))
-
 /-- A function's start state names no heap slot, no `1`, no hint, no atom. -/
 theorem entryS_rest (tf : TracedFn) : (entryS tf).H = {} ∧ (entryS tf).ones = {} ∧
     (entryS tf).hq = [] ∧ (entryS tf).cur = none :=
-  addRun_rest ({} : MSt) 0 (if tf.core.id == 1 then 2 else 3 + tf.core.params.length)
+  have h := sameQ_addRun ({} : MSt) 0 (if tf.core.id == 1 then 2 else 3 + tf.core.params.length)
+  ⟨MSt.addRun_H _ _ _, MSt.addRun_ones _ _ _, h.1, h.2.1⟩
 
 /-- **The walk's assumptions at an instance in its run**, at its place in the run's steps and
 pops. -/
