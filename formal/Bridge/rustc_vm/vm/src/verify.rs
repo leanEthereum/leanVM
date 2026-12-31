@@ -23,8 +23,8 @@ pub fn seed(iv: &[u64; 4], public_input: &[u64; 4]) -> State {
     state
 }
 
-/// The working area's regions (`Bridge/NativeVm/Entry/Data.lean`'s, but the transcript's, which lives on
-/// the stack, and `rowsR`: the opened rows are read in place in the proof), and `scaled`, the
+/// The working area: the regions of `workRegionWords` (`Bridge/NativeVm/Entry/Data.lean`), in its order. The
+/// transcript lives on the stack and the opened rows are read in place in the proof; `scaled` is the
 /// table of the products by one scalar.
 #[repr(C)]
 pub struct Work {
