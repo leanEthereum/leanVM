@@ -5,7 +5,7 @@ import Mathlib.Algebra.BigOperators.Ring.Finset
 import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
 
 /-!
-# Phase 6's model values, entry by entry
+# The model values of `KECCAK`'s validity, entry by entry
 
 The arrays `Model.verifyKeccak` builds, each as a closed form of its entries' values (`EW.toE`), the
 form the code tabulates them in: `eqKernel` (`eqKernel_getD`), `keccakInstanceWeights`

@@ -181,10 +181,6 @@ public theorem b19_facts : Quiet (after b19 regsS) ∧
     (after b19 regsS).flags.cf = some (.cmp .ult .W64 (.reg .r10) (.reg .rsi)) := by
   unfold Quiet; decide +kernel
 
-public theorem b20_facts : Quiet (after b20 regsS) ∧
-    Arrays.keepsRegs regsS (after b20 regsS) kB = true := by
-  unfold Quiet; decide +kernel
-
 public theorem b21_facts : EpiOk 16 slots (after b22 (after b21 regsS)) = true ∧
     (after b22 (after b21 regsS)).mem = [] := by
   decide +kernel

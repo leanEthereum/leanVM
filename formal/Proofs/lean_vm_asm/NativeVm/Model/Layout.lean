@@ -4,7 +4,7 @@ public import NativeVm.Model.Transcript
 public import Spec.Verifier.Layout
 
 /-!
-# Phase 1: the announced sizes and the layout
+# The announced sizes and the layout
 
 Models `readAnnouncedSizes` and `buildLayout` (`Spec/Verifier/Lib.lean`,
 `Spec/Verifier/Layout.lean`, `layout.rs`).
@@ -215,7 +215,7 @@ def buildLayout (bytecodeLen logMemory : Nat) (tableRows : Array Nat) : Option L
       some ⟨logMemory, logBytecode, push, pull, count, placements, stackLog, stackLanes, heights⟩
     else none
 
-/-- **Phase 1** (`readAnnouncedSizes`): the memory log-size, the tables' row counts and the WHIR
+/-- **The announced sizes** (`readAnnouncedSizes`): the memory log-size, the tables' row counts and the WHIR
 rate exponent, each a scalar in `K`, checked; the layout and the rate exponent. -/
 def readAnnouncedSizes (bytecodeLen : Nat) : VM (LayoutW × Nat) := do
   let announced ← readScalars (2 + nTables)

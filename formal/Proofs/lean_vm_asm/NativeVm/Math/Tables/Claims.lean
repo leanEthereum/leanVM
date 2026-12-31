@@ -98,7 +98,7 @@ theorem committedWidths_prefix_six : (committedWidths.take 6).sum = 92 := by
   rw [committedWidths_eq]
   decide
 
-/-- Phase 4 returns one claim per committed table column. -/
+/-- The table sumcheck leaves one claim per committed table column. -/
 theorem tableColumnClaims_size {ev : Array (Array EW × Array EW)} (hev : ev.size = 6)
     (hwid : ∀ t < 6, (ev.getD t (#[], #[])).2.size = widths.getD t 0) :
     (tableColumnClaims ev).size = 92 := by

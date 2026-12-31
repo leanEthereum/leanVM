@@ -13,7 +13,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.TableTerms.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.TableWeights.Names
 
 /-!
-# The contracts of `tables.rs`'s functions on x86-64 (phase 4)
+# The contracts of `tables.rs`'s functions on x86-64
 
 The AArch64 contracts (`NativeRustcVmArm.Spec.Tables`) with the System V registers: arguments in
 RDI, RSI, RDX, RCX, R8, R9, then on the stack above the return address (`stackArg`, mapped by

@@ -4,7 +4,7 @@ public import NativeVm.Equiv.WhirPure
 public import NativeVm.Equiv.Opening
 
 /-!
-# Phase 7b: the stacked opening, the model against the statement
+# The stacked opening, the model against the statement
 
 `Sim.sampleQueries` reads the statement's positions when `depth ≤ 64`. `Sim.foldRounds`
 advances the plain sumcheck and appends the same challenges. `Sim.whirLevels` uses these
@@ -252,7 +252,7 @@ theorem Sim.whirLevels {logN laneFolds : ℕ} {basis : BasisW} {evaluateBasis : 
         (glueLevel_rel h1 hl _ hp hm hv hq ?_)
       rw [toE_batchedOf index hfold, hw, ha, hl, hsize, ← hq, List.length_map, Array.length_toList]
 
-/-! ## The phase -/
+/-! ## The opening -/
 
 theorem Sim.verifyWhir {logN logInvRate : ℕ} {target : EW} {target' : E} (ht : target.toE = target')
     {basis : BasisW} {evaluateBasis : List E → E} (hb : basis.Rel evaluateBasis) :
@@ -273,7 +273,7 @@ theorem Sim.verifyWhir {logN logInvRate : ℕ} {target : EW} {target' : E} (ht :
       exact ladder_head_fold hl
   exact Sim.whirLevels hb config 0 (ladder_depth hl) (fun _ ↦ hhead) ⟨ht, rfl, rfl⟩
 
-/-- **Phase 7b.** -/
+/-- **The stacked opening**, on related claims. -/
 theorem Sim.verifyStackedOpening (stackLog logInvRate : ℕ) {claims : Array StackClaimW}
     {claims' : List Verifier.StackClaim} (hc : List.Forall₂ StackClaimW.Rel claims.toList claims') :
     Sim (Model.verifyStackedOpening stackLog logInvRate claims)
