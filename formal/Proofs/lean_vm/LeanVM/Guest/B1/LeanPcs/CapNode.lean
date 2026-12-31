@@ -33,7 +33,6 @@ open _root_.LeanPcs
 
 /-! ## Words whose limbs are lanes -/
 
-
 theorem word_limb2 (a b : ℕ) : (word a b).limb 2 = 0 := K.ofBits_zero
 
 /-- A node's three cells, with the limbs of the odd layout, and the node read off them. -/

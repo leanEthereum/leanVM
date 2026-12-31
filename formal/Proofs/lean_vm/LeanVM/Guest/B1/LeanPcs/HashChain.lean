@@ -67,7 +67,8 @@ theorem ChainR.stateFrom {init cells out : List E} {S0 : KeccakState} {B : ℕ} 
 /-- **The cells of the state after a chain's words hold it** from the state `S0`: words with zero top limbs, the half word
 of an even last block eight bytes. -/
 theorem ChainR.of_stateFrom {init cells : List E} {S0 : KeccakState} {B : ℕ} (h0 : InitR init S0)
-    (hc : ∀ c ∈ cells, c.limb 2 = 0) (hB : 0 < B) (h8 : (B - 1) % 2 = 0 → WordHolds 8 (cells.getD (17 * (B - 1) / 2 + 8) 0)) :
+    (hc : ∀ c ∈ cells, c.limb 2 = 0) (hB : 0 < B)
+    (h8 : (B - 1) % 2 = 0 → WordHolds 8 (cells.getD (17 * (B - 1) / 2 + 8) 0)) :
     ChainR init cells B (.state .even) (stateCells (absorbChunks B S0 (cellsBytes cells))) := by
   refine ChainR.of_writes hB h0 (fun i => ?_) h8 (length_stateCells _)
     ((keccakWrites_state (o := .even) (absorbFlags_last _ hB)).mpr fun c => ?_)
@@ -115,6 +116,7 @@ theorem wordHolds_eight {x : E} (h2 : x.limb 2 = 0) (h1 : x.limb 1 = 0) : WordHo
 def cellN (S : KeccakState) (odd : Bool) (c : ℕ) : E :=
   if h : c < 13 then cellsOfState S odd ⟨c, h⟩ else 0
 
+/-- `cellN` at a cell number of the layout. -/
 theorem cellN_fin (S : KeccakState) (odd : Bool) (c : Fin 13) :
     cellN S odd c = cellsOfState S odd c := by
   unfold cellN
