@@ -200,7 +200,11 @@ theorem W0_agree : Complete.AgreeOn coreProgram Deployed.fs W0.fsB W0.cellB W0.c
   have hnd := (Complete.placed_names W0_compiled).2
   have ht := Complete.fsB_tailKey hnd (fun _ htf => guest_id_short htf) (tf_mem hi')
   rw [traced_core hi] at ht
-  rw [Deployed.fs_tailKey hix, ht, World.tailB, traced_core hi, tailN, coreProgram_getElem hi]
+  have hp := congrArg (·.params.length) (coreProgram_getElem hi)
+  rw [Deployed.fs_tailKey hix, ht]
+  unfold World.tailB tailN
+  rw [traced_core hi]
+  omega
 
 /-- `main`'s frame is below `2^23` words. -/
 theorem fsB_main_lt : W0.fsB fn_idx% «main» < 2 ^ 23 := by
