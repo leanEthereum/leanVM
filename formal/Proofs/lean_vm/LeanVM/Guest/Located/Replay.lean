@@ -11,7 +11,7 @@ import LeanVM.Protocol.Extraction.Run
 public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.Located.Basic
 public import LeanVM.Guest.PlaceCode
-public import LeanVM.Guest.Compiled.DecoderTables
+public import LeanVM.Guest.DecoderTables.GuestPlaces
 public import LeanVM.Guest.DecoderTables.GuestTablesCheck
 public import LeanVM.Protocol.Extraction.Extractor
 import LeanVM.Semantics.Lemmas
@@ -31,16 +31,18 @@ by places (`placeWith`, the back end's places of `f`'s values, `DecoderTables.gu
 first state that is the entry of function `f`, whose self test passes at the state's frame
 (`selfTest`, decided) and whose frame's argument and return words are `args` and `rets`
 (`enteredTest`). It chooses nothing: every test is decided by evaluation. The functions' entries,
-argument and return counts and registered flags are the decoder's literal tables
-(`DecoderTables.guestEntries`, `guestArgCounts`, `guestRetCounts`, `guestRegistered`).
+argument and return counts are the decoder's literal tables
+(`DecoderTables.guestEntries`, `guestArgCounts`, `guestRetCounts`).
 
 * `statesIn`: the run's states; `mem_statesIn`, `run_of_mem_statesIn`: they are the states the run
   reaches, within the fuel. `steps_lt_replayFuel`: a halting run from `(g^0, 1)` takes fewer
   than `2^128` steps (it never repeats a state, `run_injective`), so the replay
   with `replayFuel = 2^128` sees every state of a valid execution.
-* `selfTest_iff`: the decided test is the back end's precondition `World.Pre` but for the jump
-  table, which the run writes first, and what callers are asked for (`guestUc`), which reads only
-  the argument words, so it carries over between frames of one call.
+* `selfTest_iff`: the decided test is the clause of the back end's precondition `World.Pre` on the
+  frame alone, that it holds its own frame pointer. That the function is not `main` and that the
+  jump table is written (the run writes it first) do not depend on the frame, and what callers are
+  asked for (`guestUc`) reads only the argument words, so `World.Pre` carries over between frames
+  of one call.
 * **`unfoldsV_replay`** (`Located/ReplayUnfolds.lean`, after the kernel's checks of the windows,
   which give the jump table): on a valid execution, the located relation `RLg` unfolds along the
   replayed frame map: the frame the replay finds is one the run entered, so the callee's contract
@@ -197,39 +199,21 @@ end Replay
 
 /-! ## The self test, decided -/
 
-/-- **Function `j`'s self test at frame `fp`**: `j` is a callee (`2 ≤ j < nFns`), and if it is a
-registered loop helper (`guestRegistered`), its frame holds its own pointer in the cell past its
-arguments. The back end's precondition `World.Pre` but for the jump table, which the run writes
-first, and what its callers are asked for (`guestUc`), which reads only the argument words. -/
-def selfTest (rd : K → Option E) (j : ℕ) (fp : K) : Bool :=
-  decide (2 ≤ j) && decide (j < nFns) &&
-    if guestRegistered.getD j 0 = 1 then decide (wordWith rd fp (2 + guestArgCounts.getD j 0) = ofK fp)
-    else true
+/-- **The self test of the frame `fp`**: it holds its own frame pointer, in cell `Compiler.selfFp`.
+Of the back end's precondition `World.Pre`, the one clause on the frame alone: that the function is
+not `main` and that its jump table is written do not depend on the frame, and what its callers are
+asked for (`guestUc`) reads only the argument words, which `enteredTest` compares. -/
+def selfTest (rd : K → Option E) (fp : K) : Bool :=
+  decide (wordWith rd fp Compiler.selfFp = ofK fp)
 
 section Tests
 
 variable {κ : ℕ} {L : MemoryImage κ} {fp : K}
 
-/-- **The decided test is the back end's self pointer**, for a function `1 ≤ j < nFns`. -/
-theorem selfTest_iff {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
-    selfTest L.read j fp = true ↔ 2 ≤ j ∧ ((guestW L).registered j →
-      Compiler.wd L fp (2 + (coreOf j).params.length) = ofK fp) := by
-  have hg : guestRegistered.getD j 0 = 1 ↔
-      (Compiler.isLoopName (infoOf j).1 && (infoOf j).2.2.2.1.1) = true := by
-    rw [← guestRegistered_eq j h1 h2, beq_iff_eq]
-  have hr := Compiled.registered_tfOf (placed := Compiled.Cpl.guestPlaced) (slots := Compiled.GuestPiece.slotsG) (L := L) h1 h2
-  rw [← hg] at hr
-  unfold selfTest
-  rw [guestArgCounts_coreOf h2]
-  by_cases hx : guestRegistered.getD j 0 = 1
-  · have hreg : (guestW L).registered j := hr.mpr hx
-    rw [ite_eq_left hx]
-    simp only [Bool.and_eq_true, decide_eq_true_eq, h2, and_true]
-    exact ⟨fun ⟨a, b⟩ => ⟨a, fun _ => b⟩, fun ⟨a, b⟩ => ⟨a, b hreg⟩⟩
-  · have hreg : ¬ (guestW L).registered j := fun h => hx (hr.mp h)
-    rw [ite_eq_right hx]
-    simp only [Bool.and_true, Bool.and_eq_true, decide_eq_true_eq, h2, and_true]
-    exact ⟨fun a => ⟨a, fun h => absurd h hreg⟩, fun ⟨a, _⟩ => a⟩
+/-- **The decided test is the back end's**: the frame holds its own frame pointer. -/
+theorem selfTest_iff : selfTest L.read fp = true ↔ Compiler.wd L fp Compiler.selfFp = ofK fp := by
+  simp only [selfTest, decide_eq_true_eq]
+  rfl
 
 end Tests
 
@@ -240,9 +224,10 @@ end Tests
 words are `args` and `rets`. -/
 def enteredTest (rd : K → Option E) (f : FnId) (args rets : List E) (r : Registers K)
     (j : ℕ) : Bool :=
-  decide (r.pc = addressOfIndex (guestEntries.getD j 0)) && decide (j = f) && selfTest rd j r.fp &&
-    decide (wordsWith rd r.fp 2 (guestArgCounts.getD j 0) = args) &&
-    decide (wordsWith rd r.fp (2 + guestArgCounts.getD j 0) (guestRetCounts.getD j 0) = rets)
+  decide (r.pc = addressOfIndex (guestEntries.getD j 0)) && decide (j = f) && selfTest rd r.fp &&
+    decide (wordsWith rd r.fp Compiler.argBase (guestArgCounts.getD j 0) = args) &&
+    decide
+      (wordsWith rd r.fp (Compiler.argBase + guestArgCounts.getD j 0) (guestRetCounts.getD j 0) = rets)
 
 /-- **The first frame of `states` at which function `f` was entered on `args`, `rets`**. -/
 def firstEntered (states : List (Registers K)) (rd : K → Option E) (f : FnId)

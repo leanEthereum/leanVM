@@ -68,12 +68,9 @@ structure CFun where
 /-- **The heap signatures the heap check reads**: its own at its own index, its callees' (`cs`). -/
 def CFun.sigOf (Cf : CFun) (f : FnId) : HSig := sigOfL Cf.fn.id Cf.H.sig Cf.cs f
 
-/-- Frame cell `o`'s word in the reference image at frame `fp`. -/
-noncomputable abbrev Rd (img : MemoryImage κ) (fp o : ℕ) : Option E := img.read (g ^ fp * addressOfIndex o)
-
-/-- **The words of frame `fp`'s cells `os` in the reference are powers of `g`** of exponents below `2 ^ 62`. -/
-def ExpW (img : MemoryImage κ) (os : List ℕ) (fp : ℕ) : Prop :=
-  ∀ o ∈ os, ∃ e, e < 2 ^ 62 ∧ Rd img fp o = some (ofK (g ^ e))
+/-- **The parameters `xc` are powers of `g`** of exponents below `2 ^ 62`, at the valuation `σ`. -/
+def ExpP (σ : Val) (xc : List ℕ) : Prop :=
+  ∀ x ∈ xc, ∃ e, e < 2 ^ 62 ∧ σ (V.n x) = ofK (g ^ e)
 
 /-- **The own parameter words** (`HSig.gw`) at the valuation `σ`: ghost `j` the reference's word at the address of
 the cell `c` of each `(c, j)` (`0` past the image). -/

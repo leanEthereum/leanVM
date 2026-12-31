@@ -23,8 +23,8 @@ mutual
 call's callee, `pK` a chain's table, its first slot and its length. -/
 def sitesS : PStmt → Bool
   | .op _ _ => true
-  | .ite _ _ _ _ zero _ _ _ nonzero => and (sitesB zero) (sitesB nonzero)
-  | .chain _ _ _ _ _ _ firsts stages => sitesT stages firsts
+  | .ite _ _ _ zero _ _ _ nonzero => and (sitesB zero) (sitesB nonzero)
+  | .chain _ _ _ _ _ firsts stages => sitesT stages firsts
   | .call _ c => pC c
   | .loopNext _ callee _ _ _ _ _ _ => pG callee
   | .dispatch _ callees nfp _ x _ _ first _ _ => pD callees nfp x first
@@ -86,10 +86,10 @@ theorem sitesS_ok : ∀ (x : PStmt), sitesS pC pD pG pK x = true →
   | .dispatch _ callees nfp _ x _ _ first _ _, h => by
       obtain ⟨h1, h2⟩ := hD _ _ _ _ h
       exact ⟨by simp [callSites], by simpa [dispatchSites] using h1, by simp [loopNexts], by simpa [tablesOf] using h2⟩
-  | .ite _ _ _ _ zero _ _ _ nonzero, h => by
+  | .ite _ _ _ zero _ _ _ nonzero, h => by
       obtain ⟨h1, h2⟩ := Bool.and_eq_true_iff.mp h
       simpa [callSites, dispatchSites, loopNexts, tablesOf] using (sitesB_ok zero h1).append (sitesB_ok nonzero h2)
-  | .chain _ _ _ _ _ _ firsts stages, h => by
+  | .chain _ _ _ _ _ firsts stages, h => by
       simpa [callSites, dispatchSites, loopNexts, tablesOf] using sitesT_ok stages firsts h
 
 theorem sitesB_ok : ∀ (b : List PStmt), sitesB pC pD pG pK b = true →
@@ -130,10 +130,10 @@ theorem sitesS_calls {ok : Option Cell → FnId → Bool} (hC : ∀ c, pC c = tr
   | .call _ c, h => hC c h
   | .loopNext _ g _ _ _ _ _ _, h => hG g h
   | .dispatch .., h => hD _ _ _ _ h
-  | .ite _ _ _ _ zero _ _ _ nonzero, h => by
+  | .ite _ _ _ zero _ _ _ nonzero, h => by
       obtain ⟨h1, h2⟩ := Bool.and_eq_true_iff.mp h
       exact Bool.and_eq_true_iff.mpr ⟨sitesB_calls hC hG hD zero h1, sitesB_calls hC hG hD nonzero h2⟩
-  | .chain _ _ _ _ _ _ firsts stages, h => sitesT_calls hC hG hD stages firsts h
+  | .chain _ _ _ _ _ firsts stages, h => sitesT_calls hC hG hD stages firsts h
 theorem sitesB_calls {ok : Option Cell → FnId → Bool} (hC : ∀ c, pC c = true → ok (some c.oc) c.callee = true)
     (hG : ∀ g, pG g = true → ok none g = true) (hD : ∀ cs n x f, pD cs n x f = true → cs.all (ok none) = true) :
     ∀ (b : List PStmt), sitesB pC pD pG pK b = true → callsL ok b = true

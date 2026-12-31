@@ -1,5 +1,5 @@
 """`final_folds`' contracts (`sigc.py`): its specializations `final_folds__L{mu}` and their loops, the query count
-runtime (`n_g`, cell 4)."""
+runtime (`n_g`, cell 5)."""
 from sigseed import cell, num, ex, run, lt, sig
 import fnrules
 Q_FOLD = fnrules.guest_const('Q_FOLD')
@@ -13,13 +13,13 @@ def _queries(o, lo, hi):
 # `final_folds(queries, hs, n_g)`: the final polynomial's coefficients `hs·g^j`, `j < n_hs = 2^mu`, and every query's
 # position and fold read.
 def _main(n_hs):
-    return sig(range(5), None, [], pre=[cell(j, [(3, 1)]) for j in range(n_hs)], preR=_queries(2, num(0), ex(4)))
+    return sig(3, 0, pre=[cell(j, [(4, 1)]) for j in range(n_hs)], preR=_queries(3, num(0), ex(5)))
 
 
 # its loop (`xq, n_g, queries, hs`): the query `queries·xq` read.
 def _loop(n_hs):
-    return sig(range(6), 6, [], pre=[cell(j, [(5, 1)]) for j in range(n_hs)], preR=_queries(4, ex(2), ex(3)),
-               term=[lt(ex(2), ex(3))])
+    return sig(4, 0, pre=[cell(j, [(6, 1)]) for j in range(n_hs)], preR=_queries(5, ex(3), ex(4)),
+               term=[lt(ex(3), ex(4))])
 
 
 CONTRACTS = {}

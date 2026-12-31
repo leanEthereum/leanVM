@@ -63,7 +63,7 @@ program's loop table and jump tables say of it. -/
 def givenOf (loops : Loops) (slots : Array KVal) (tables : Tables) (g : FnId) (t : PlaceTable) (tb : Tabs) : Given where
   P := t
   tb := tb
-  reg f := (loops[f]?).any (·.registered)
+  reg := (loops[g]?).any (·.registered)
   shared := tables.shared
   kcs := (constsOf loops g).map fun y => (y.1, limbsOf y.2)
   tabs := bif Nat.beq g 1 then slots.toList else []
@@ -72,8 +72,9 @@ variable {loops : Loops} {slots : Array KVal} {tf : TracedFn} {pf : Placed} {t :
 
 /-- **The completeness checks of a function whose places are the table `t`.** -/
 theorem cplChecked_of (hta : tmpsApartB tf pf = true) (hl : pf.locs = t.locs)
-    (h : Checked (givenOf loops slots tables tf.core.id t tb) tf.core pf.fn) : CplChecked loops slots tables tf pf :=
-  ⟨hta, _, ⟨fun v l h => by rw [hl, t.locs_get]; exact h, fun _ h => h, fun h => h, fun _ h => h, fun _ h => h,
+    (h : Checked (givenOf loops slots tables tf.core.id t tb) tf.core pf.fn) :
+    CplChecked loops slots tables tf pf :=
+  ⟨hta, _, ⟨fun v l h => by rw [hl, t.locs_get]; exact h, fun h => h, fun _ h => h, fun _ h => h,
     fun s k h => by
       simp only [givenOf] at h
       cases hm : Nat.beq tf.core.id 1 with
@@ -82,7 +83,8 @@ theorem cplChecked_of (hta : tmpsApartB tf pf = true) (hl : pf.locs = t.locs)
 
 /-- The same, by one evaluation. -/
 theorem cplChecked_of_check (hta : tmpsApartB tf pf = true) (hl : pf.locs = t.locs)
-    (h : checkC (givenOf loops slots tables tf.core.id t tb) tf.core pf.fn = true) : CplChecked loops slots tables tf pf :=
+    (h : checkC (givenOf loops slots tables tf.core.id t tb) tf.core pf.fn = true) :
+    CplChecked loops slots tables tf pf :=
   cplChecked_of hta hl (CheckC.checked_of_check h)
 
 end

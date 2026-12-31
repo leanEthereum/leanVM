@@ -10,9 +10,9 @@ _tabs = fnrules.rule('lean_pcs_level').tabs
 # `verify_lean_pcs_statement(slot, tabs)` and its loop over the claims (`xc, n_claims, hl, tabs`): the tables read at
 # `tabs`, the statement's three cells written at `slot`; the loop writes each claim's five hash cells at `hl·xc^5`.
 CONTRACTS = {
-    'verify_lean_pcs_statement': sig(range(4), None, [], preR=_tabs(3), post=[cell(j, [(2, 1)]) for j in range(3)]),
-    'verify_lean_pcs_statement_loop0': sig(range(6), 6, [], preR=_tabs(5), term=[lt(ex(2), ex(3))],
-                                           postL=[run(cell(j, [(4, 1)]), ex(2), ex(3), 5, 0) for j in range(5)]),
+    'verify_lean_pcs_statement': sig(2, 0, preR=_tabs(4), post=[cell(j, [(3, 1)]) for j in range(3)]),
+    'verify_lean_pcs_statement_loop0': sig(4, 0, preR=_tabs(6), term=[lt(ex(3), ex(4))],
+                                           postL=[run(cell(j, [(5, 1)]), ex(3), ex(4), 5, 0) for j in range(5)]),
 }
 
 

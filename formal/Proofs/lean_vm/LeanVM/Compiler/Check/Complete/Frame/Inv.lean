@@ -121,11 +121,10 @@ def DefOK (I : Inst) (Φ : PF) (n : ℕ) : Def → Prop
   | .xor a b => ∃ wa wb, Φ a = some wa ∧ Φ b = some wb ∧ Φ n = some (wa + wb)
   | .mul a b => ∃ wa wb, Φ a = some wa ∧ Φ b = some wb ∧ Φ n = some (wa * wb)
   | .load p off => ∃ wp w, Φ p = some wp ∧ Φ n = some w ∧ ∀ rd, I.Rd rd → LoadHolds rd wp off w
-  | .fpw => Φ n = some I.fpw
-  | .self => Φ n = some (ofK (addressOfIndex (I.fp + (n + 1))))
+  | .selfFp => Φ n = some I.fpw
 
 theorem DefOK.mono {I : Inst} {Φ Φ1 : PF} (hl : Le Φ Φ1) {n : ℕ} : ∀ {x : Def}, DefOK I Φ n x → DefOK I Φ1 n x
-  | .const _ _ _, h | .fpw, h | .self, h => hl _ _ h
+  | .const _ _ _, h | .selfFp, h => hl _ _ h
   | .xor _ _, ⟨a, b, h1, h2, h3⟩ | .mul _ _, ⟨a, b, h1, h2, h3⟩ => ⟨a, b, hl _ _ h1, hl _ _ h2, hl _ _ h3⟩
   | .load _ _, ⟨a, b, h1, h2, h3⟩ => ⟨a, b, hl _ _ h1, hl _ _ h2, h3⟩
 
@@ -200,7 +199,7 @@ theorem dec_of_has {n : ℕ} {x : Def} (h : tb.has n x = true) : tb.dec (tb.at n
   | xor | mul | load =>
     refine dec_enc (by decide) h fun c h1 h2 h3 => ?_
     simp only [Tabs.dec, natSeqK_eq, h1, h2, h3]; rfl
-  | fpw | self =>
+  | selfFp =>
     rw [show tb.at n = _ from Nat.eq_of_beq_eq_true h]; rfl
 
 theorem Def.eqB_eq {x y : Def} (h : x.eqB y = true) : x = y := by
@@ -312,7 +311,7 @@ theorem Inv.fw (h : Inv e I st Φ) {n : ℕ} {w : E} (hn : Φ n = some w) {Ψ : 
 theorem isOne_ok (h : Inv e I st Φ) {n : ℕ} (hc : isOne e st n = true) : Φ n = some 1 :=
   (isDef_ok h hc).trans (congrArg some word_one)
 
-theorem isFp_ok (hE : EnvOK e I) (h : Inv e I st Φ) {n : ℕ} (hc : isFp e st n = true) : Φ n = some I.fpw := by
+theorem isSelfFp_ok (hE : EnvOK e I) (h : Inv e I st Φ) {n : ℕ} (hc : isSelfFp e st n = true) : Φ n = some I.fpw := by
   rcases bor_iff.mp hc with hc | hc
   · exact isDef_ok h hc
   · obtain ⟨hi, hc⟩ := band_iff.mp hc
@@ -477,21 +476,6 @@ theorem atCell_ok (hE : EnvOK e I) (h : Inv e I st Φ) {v : V} {n : ℕ} (hc : a
   obtain ⟨i, y, rfl, hp, hc⟩ := pl_true hE.P hc
   obtain ⟨hk, hc⟩ := band_iff.mp hc
   exact ⟨h.k i hk, isAt_ok h hp (h.k i hk) hc⟩
-
-theorem atRun_ok (hE : EnvOK e I) (h : Inv e I st Φ) : ∀ {vs : List V} {c : ℕ}, atRun e st vs c = true →
-    ∀ k (hk : k < vs.length), I.locs[vs[k]]? = some (.cell (c + k)) ∧ Φ (c + k) = some (I.σ vs[k])
-  | [], _, _, _, hk => absurd hk (Nat.not_lt_zero _)
-  | v :: vs, c, hc, k, hk => by
-    obtain ⟨h1, h2⟩ := band_iff.mp hc
-    cases k with
-    | zero =>
-      obtain ⟨i, y, rfl, hp, h1⟩ := pl_true hE.P h1
-      simp only [band_iff, Nat.beq_eq] at h1
-      obtain ⟨hk, hy, rfl⟩ := h1
-      exact ⟨hp.cell hy, (h.k i hk).held (hp.cell hy)⟩
-    | succ k =>
-      have := atRun_ok hE h h2 k (Nat.lt_of_succ_lt_succ hk)
-      rwa [Nat.succ_add_eq_add_succ] at this
 
 theorem pair_ok (hE : EnvOK e I) (h : Inv e I st Φ) {a b : V} {x y : ℕ} (hc : pair e st a b x y = true) :
     Good I Φ a ∧ Good I Φ b ∧ ((Φ x = some (I.σ a) ∧ Φ y = some (I.σ b)) ∨

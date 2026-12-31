@@ -16,6 +16,7 @@ public import LeanVM.Protocol.LeanIsa
 public import LeanVM.Protocol.EndToEnd.Claims
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 import Common.Log2Ceil
+import LeanVM.Facts.LayoutNumbers
 
 /-!
 # The verifier's layout is the instance's
@@ -39,7 +40,7 @@ vector:
 * `stackLog_verifierLayout`: its stacked size is the instance's `μ`.
 * `placement_committed`, `placement_slot`: every committed column at its block's offset, every
   `KECCAK` input lane and column riding a spare slot at its slot of `QKECCAK` (`qSlot`, the
-  verifier's `keccakSlot`); a derived column (an output, previous-row or input word, the index) has no
+  verifier's `keccakSlot`); a derived column (an output or input word) has no
   placement (`placements_derived`), as the instance commits none.
 * `stackPoint_eq_extend`: a point placed by the verifier's layout is the instance layout's lift
   of that point; hence `onStack_holds_iff`: a verifier column claim on a column that is not
@@ -130,16 +131,16 @@ theorem logHeights_tableRows (s : Sizes) :
 order. -/
 def refCol (c : Col) : ℕ := columns.idxOf c
 
-/-- The instance has `210` columns, as the verifier. -/
-theorem length_columns : columns.length = 210 := by decide +kernel
+/-- The instance has the verifier's `nGlobalCols` columns. -/
+theorem length_columns : columns.length = lit% nGlobalCols := by decide +kernel
 
 /-- Every column is in the global order. -/
 theorem mem_columns (c : Col) : c ∈ columns := by
   simp only [columns, List.mem_flatMap, List.mem_finRange, List.mem_map, true_and]
   exact ⟨c.1, c.2, rfl⟩
 
-/-- A global column number is below `210`. -/
-theorem refCol_lt (c : Col) : refCol c < 210 :=
+/-- A global column number is below `nGlobalCols`. -/
+theorem refCol_lt (c : Col) : refCol c < lit% nGlobalCols :=
   length_columns ▸ List.idxOf_lt_length_of_mem (mem_columns c)
 
 /-- The column at a global number. -/
@@ -265,7 +266,7 @@ theorem buildLayout_eq (prog : LeanIsaProgram) (s : Sizes) :
 
 /-- The instance's widths, table by table. -/
 theorem width_vals : width 0 = 4 ∧ width 1 = 1 ∧ width 2 = 1 ∧ width 3 = 15 ∧ width 4 = 15 ∧
-    width 5 = 8 ∧ width 6 = 15 ∧ width 7 = 14 ∧ width 8 = 137 := by
+    width 5 = 8 ∧ width 6 = 13 ∧ width 7 = 14 ∧ width 8 = 137 := by
   decide +kernel
 
 /-- A function of the table, along the global order. -/
@@ -301,29 +302,18 @@ theorem getD_pyKappas (prog : LeanIsaProgram) (s : Sizes) (c : Col) :
     exact refCol_lt c
   rw [refKappas_eq, List.getD_eq_getElem _ _ h, List.getElem_map, getElem_columns_pyCol]
 
-/-- The verifier has `210` columns. -/
-theorem length_pyKappas (prog : LeanIsaProgram) (s : Sizes) : (refKappas prog s).length = 210 := by
+/-- The verifier has `nGlobalCols` columns. -/
+theorem length_pyKappas (prog : LeanIsaProgram) (s : Sizes) :
+    (refKappas prog s).length = lit% nGlobalCols := by
   rw [refKappas_eq, List.length_map, length_columns]
 
-/-- The `q_keccak` slot of a global column below `210`: lane `l`'s for input lane `l` (global
-columns `91 … 115`), `50 + k` for the `KECCAK` table's column `k < 14` (global `73 … 86`), none
-otherwise. Checked in the kernel. -/
-theorem keccakSlot_lt : ∀ c : Fin 210,
-    keccakSlot c = if 91 ≤ c.val ∧ c.val < 116 then some (c.val - 91)
-      else if 73 ≤ c.val ∧ c.val < 87 then some (c.val - 23) else none := by
-  decide +kernel
-
-/-- The derived columns are global columns `116 … 178`. -/
-theorem keccakVirtualColumns_eq_global :
-    keccakVirtualColumns = (List.range 63).map (116 + ·) := by
-  decide +kernel
-
-/-- The instance's input lanes are global columns `91 … 115`, its derived columns `116 … 178`,
-its spare columns `73 … 86`. -/
-theorem refCol_lanes : ∀ c : Col, (IsLane c ↔ 91 ≤ refCol c ∧ refCol c < 116) ∧
-    (IsDerived c ↔ 116 ≤ refCol c ∧ refCol c < 179) ∧
-    (IsSpare c ↔ 73 ≤ refCol c ∧ refCol c < 87) ∧
-    (IsVirtual c → refCol c = 73 + c.2.val) := by
+/-- The instance's input lanes are the global columns from `keccakInAt` up to `keccakOutAt`, its
+derived columns those from `keccakOutAt` up to `keccakCntAt`, its spare columns the first
+`qkeccakSpare` from `keccakBase`. -/
+theorem refCol_lanes : ∀ c : Col, (IsLane c ↔ lit% keccakInAt ≤ refCol c ∧ refCol c < lit% keccakOutAt) ∧
+    (IsDerived c ↔ lit% keccakOutAt ≤ refCol c ∧ refCol c < lit% keccakCntAt) ∧
+    (IsSpare c ↔ lit% keccakBase ≤ refCol c ∧ refCol c < lit% (keccakBase + qkeccakSpare)) ∧
+    (IsVirtual c → refCol c = lit% keccakBase + c.2.val) := by
   rintro ⟨j, i⟩
   rw [refCol_mk]
   revert j i
@@ -333,10 +323,8 @@ theorem refCol_lanes : ∀ c : Col, (IsLane c ↔ 91 ≤ refCol c ∧ refCol c <
 (an input lane or a spare column), none otherwise. -/
 theorem keccakSlot_pyCol (c : Col) :
     keccakSlot (refCol c) = if IsVirtual c ∧ ¬ IsDerived c then some (qSlot c).val else none := by
-  have h1 := keccakSlot_lt ⟨refCol c, refCol_lt c⟩
   obtain ⟨hin, hder, hsp, hval⟩ := refCol_lanes c
-  simp only at h1
-  rw [h1]
+  rw [keccakSlot_eq, slotOfCol]
   by_cases h : IsVirtual c ∧ ¬ IsDerived c
   · rw [ite_eq_left h]
     have hv := hval h.1
@@ -361,16 +349,16 @@ theorem keccakSlot_pyCol (c : Col) :
 /-- A global column is derived exactly when its instance column is. -/
 theorem mem_keccakVirtualColumns_pyCol (c : Col) :
     refCol c ∈ keccakVirtualColumns ↔ IsDerived c := by
-  rw [keccakVirtualColumns_eq_global, (refCol_lanes c).2.1]
+  rw [keccakVirtualColumns_eq, (refCol_lanes c).2.1]
   simp only [List.mem_map, List.mem_range]
   constructor
   · rintro ⟨l, hl, he⟩; omega
-  · intro h; exact ⟨refCol c - 116, by omega, by omega⟩
+  · intro h; exact ⟨refCol c - lit% keccakOutAt, by omega, by omega⟩
 
 /-- The verifier's committed columns (`blocks` in `build_layout`) are the instance's, in global
 order. -/
 theorem blockCols_eq :
-    (List.range 210).filter (fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakVirtualColumns) =
+    (List.range lit% nGlobalCols).filter (fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakVirtualColumns) =
       committedColumns.map refCol := by
   decide +kernel
 

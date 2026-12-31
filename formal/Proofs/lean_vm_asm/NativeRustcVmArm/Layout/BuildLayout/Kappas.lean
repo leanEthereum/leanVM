@@ -18,11 +18,9 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.BuildLayout
 open NativeVm.Model NativeRustcVm.Layout LeanVM.Protocol.Verifier NativeVm.Math.Layout
 open NativeRustcVm (WordAt WordsAt addr_add_add addr_add_zero toNat_add_ofNat)
 open NativeRustcVmArm.Arrays (Body calleeRegs inSlots keepsAll restores)
+open NativeRustcVm.Layout.BuildLayout
 
 public section
-
-/-- A table's height word, from its row count. -/
-abbrev hgt (rows : Array Nat) (t : Nat) : UInt64 := (bitLength (rows.getD t 0 - 1)).toUInt64
 
 /-- The words `b9` to `b14` stored. -/
 abbrev wsL (lm lb : Nat) (rows : Array Nat) : List (Nat × UInt64) :=
@@ -46,7 +44,7 @@ theorem Facts.lay_toNat {bc : Nat} {m0 : MachineData} (hF : Facts bc m0) {o : Na
     (ho : o < layoutBytes) : (ll m0 + BitVec.ofNat 64 o).toNat = (ll m0).toNat + o := by
   have := hF.lr.2
   unfold NoWrap at this
-  have : layoutBytes = 5168 := rfl
+  have : layoutBytes = 5120 := rfl
   exact toNat_add_ofNat (by omega)
 
 /-- A part of the layout is apart from the stack. -/
@@ -58,21 +56,6 @@ theorem Facts.lay_apart {bc : Nat} {m0 : MachineData} (hF : Facts bc m0) {o n : 
   unfold OffStack Apart at *
   rw [e]
   omega
-
-omit [Host] in
-/-- Height `t` of the stored words is the model's. -/
-theorem hgt_eq {rows : Array Nat} (hrs : rows.size = 6) {t : Nat} (ht : t < 5) :
-    hgt rows t = ((heightsF rows).getD t 0).toUInt64 := by
-  rw [heightsF_getD hrs (by omega)]
-  unfold floorF
-  simp only [show ¬t = 5 by omega, ↓reduceIte, Nat.max_zero]
-  rfl
-
-omit [Host] in
-theorem hgt5_eq {rows : Array Nat} (hrs : rows.size = 6) :
-    (max (bitLength (rows.getD 5 0 - 1)) 9).toUInt64 = ((heightsF rows).getD 5 0).toUInt64 := by
-  rw [heightsF_getD hrs (by omega)]
-  rfl
 
 omit [Host] in
 /-- **The heights in memory**, from the stored words. -/
@@ -91,15 +74,6 @@ theorem heights_words {d : Mem 64} {a : BitVec 64} {lm lb : Nat} {rows : Array N
   · rw [← hgt_eq hrs (by omega)]; exact hW.get (by simp)
   · rw [← hgt_eq hrs (by omega)]; exact hW.get (by simp)
   · rw [← hgt5_eq hrs]; exact hW.get (by simp)
-
-omit [Host] in
-theorem heights_lt {rows : Array Nat} (hrs : rows.size = 6) (hr : ∀ t < 6, rows.getD t 0 ≤ 2 ^ 30) :
-    ∀ x ∈ heightsF rows, x < 2 ^ 64 := by
-  intro x hx
-  obtain ⟨i, hi, rfl⟩ := Array.getElem_of_mem hx
-  have := heights_le hrs hr (t := i) (by rw [heightsF_size hrs] at hi; exact hi)
-  simp [Array.getD, hi] at this
-  omega
 
 omit [Host] in
 theorem ite9 (x : BitVec 64) {inst : Decidable (((!x.ult (BitVec.ofNat 64 9)) &&
@@ -178,14 +152,14 @@ theorem kappas (hp : Placed code k)
     heights_words hrs hW1
   have hnat : natsOf st1.data st1.data.regs.X3 nTables = heightsF rows :=
     natsOf_of_words (by rw [hx3]; exact hhw) (heights_lt hrs hr) (by rw [table_count]; exact heightsF_size hrs)
-  have hfr := Arrays.frame_ok hS (F := 1808) (by decide)
+  have hfr := Arrays.frame_ok hS (F := 1792) (by decide)
   have hpre : ColumnKappasPre st1.data := by
     refine ⟨?_, ?_, ?_, ?_⟩
     · rw [hx0']
       exact Layout.readable_sub (o := 8) (j := kappasBytes) ⟨hfr.1, hfr.2.1⟩ hb1.kept (by decide)
     · rw [hx3, table_count]; exact Layout.readable_sub hF.lr hb1.kept (by decide)
     · rw [hx0', hx3, table_count]
-      exact apart_frame_sub hS (F := 1808) (by decide)
+      exact apart_frame_sub hS (F := 1792) (by decide)
         (hF.lay_apart (o := 32) (n := 48) (by decide) (by decide)) (o := 8) (k := kappasBytes) (by decide)
     · rw [hnat, heightsF_getD hrs (by decide)]
       have := log2Ceil_le (hr opKeccak (by decide))
@@ -200,7 +174,7 @@ theorem kappas (hp : Placed code k)
     intro p hp
     rcases hp with hp | hp
     · rw [hx0'] at hp
-      exact kap_in hS (F := 1808) (K := 8 + kappasBytes) (by decide) (by decide)
+      exact kap_in hS (F := 1792) (K := 8 + kappasBytes) (by decide) (by decide)
         (NativeRustcVm.InRange.of_sub hp (NativeRustcVm.NoWrap.mono hfr.2.1 (by decide)) (Nat.le_refl _))
     · exact absurd hp (by unfold InRange columnKappasStack; omega)
   have hb2 : Bd m0 st2.data := Body.of_call_stack (G := 96) hb1 hch

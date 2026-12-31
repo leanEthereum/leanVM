@@ -16,7 +16,7 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # The gap walk's table reads
 
-`child_claim_list_mono` holds `entries`, `limit` in its parameters `0`, `2` (its frame's cells `2`, `4`), and calls its frame loops and its last claims at fixed arguments
+`child_claim_list_mono` holds `entries`, `limit` in its parameters `0`, `2`, and calls its frame loops and its last claims at fixed arguments
 (`monoOriginB`): the big frames' loop (`_loop0`) on `chain`, the groups' (`_loop1`) on `mid`, and the
 last claims on `last` (`monoMlArgs`). Its callees are called only by it or, a loop, by itself, and it
 only by `child_claim_list_digest` (`monoCallers`, the callers' check `callersG`).

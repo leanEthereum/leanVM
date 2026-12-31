@@ -12,12 +12,12 @@ SPLIT_TAB, SPLIT_TAB_LEN = fnrules.guest_const('SPLIT_TAB'), fnrules.guest_const
 # polynomial's `2^mu` coefficients, the queries' positions and their windows read; every query's fold written, the root
 # and `lam^n_queries` returned.
 def _contract(n, folds, path_depth, n_hs, final):
-    q = lambda k: run(cell(k, [(5, 1)]), num(0), num(n), 1, 0)
-    return sig(range(8), None, [8, 9, 10],
-               pre=[cell(j, [(3, 1)]) for j in range(folds)] + [cell(j, [(4, 1)]) for j in range(n_hs * final)],
-               preR=[q(0), q(Q_WINS), run(cell(SPLIT_TAB, [(7, 1)]), num(0), num(SPLIT_TAB_LEN), 1, 0)],
+    q = lambda k: run(cell(k, [(6, 1)]), num(0), num(n), 1, 0)
+    return sig(6, 3,
+               pre=[cell(j, [(4, 1)]) for j in range(folds)] + [cell(j, [(5, 1)]) for j in range(n_hs * final)],
+               preR=[q(0), q(Q_WINS), run(cell(SPLIT_TAB, [(8, 1)]), num(0), num(SPLIT_TAB_LEN), 1, 0)],
                preP=[prun(q(Q_WINS), range(n_win(path_depth)))], postR=[q(Q_FOLD)],
-               retV=['(10, %s)' % cell(0, [(2, n)])])
+               retV=['(11, %s)' % cell(0, [(3, n)])])
 
 
 CONTRACTS = {k: _contract(n, folds, depth - cap, 2 ** mu, final)

@@ -84,7 +84,7 @@ def mSteps : List Part → List MStep
       | _ => mSteps ps
     | .chain n s _ sts =>
       let names := (List.range sts.length).map fun k => s!"g{n}_{k}"
-      let arms := match s with | .chain _ _ _ _ _ _ _ ss => ss | _ => []
+      let arms := match s with | .chain _ _ _ _ _ _ ss => ss | _ => []
       .head s!"c{n}" s rest :: (arms.zipIdx.map fun (as, k) => .stage (names.getD k "") as (names.drop (k + 1)) rest) ++
         .after :: mSteps ps
 

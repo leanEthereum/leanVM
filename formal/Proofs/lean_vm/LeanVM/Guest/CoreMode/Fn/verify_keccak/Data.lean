@@ -28,10 +28,10 @@ def vkTauMax : ℕ := 28
 def expFacts : List (FnId × ℕ × Option ℕ × ℕ) :=
   [(fn_idx% «verify_keccak», param% verify_keccak "tau_g", none, vkTauMax + 1)]
 
-/-- **Its loop reads the proof stream past its record's cursor** (`CoreMode.stLoops`): the stream its caller's cell (`2 +`
-the value `stream`), the cursor its value `cur`, two words an iteration. -/
+/-- **Its loop reads the proof stream past its record's cursor** (`CoreMode.stLoops`): the stream its caller's parameter
+`stream`, the cursor its value `cur`, two words an iteration. -/
 def stLoops : List (FnId × ℕ × ℕ × ℕ) :=
-  [(fn_idx% «verify_keccak_loop0», 2 + val% «verify_keccak» "stream", val% «verify_keccak_loop0» "cur", 2)]
+  [(fn_idx% «verify_keccak_loop0», val% «verify_keccak» "stream", val% «verify_keccak_loop0» "cur", 2)]
 
 /-- **Its callers and its loop's** (`Res.callersG`): `verify_sub`, and itself. -/
 def stCallers : List (FnId × FnId) :=

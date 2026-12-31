@@ -9,8 +9,8 @@ pub use isa::{BitsDest, RHint};
 /// so one of this many cells fills the largest stack alone.
 pub(crate) const MAX_CELLS: u32 = 1 << (verifier::MAX_STACKED_LOG - 2);
 
-/// The exponents the [`GPow`] table can cover: an address below [`MAX_CELLS`], or a `pc` (a return
-/// target `pc + 2` too) of a bytecode a stack commits, below `2^30`.
+/// The exponents the [`GPow`] table can cover: an address below [`MAX_CELLS`], or a `pc` of a
+/// bytecode a stack commits, below `2^30`.
 pub(crate) const MAX_INDEX: usize = 1 << verifier::MAX_LOG_BYTECODE;
 
 /// The powers `g^k` paired with a reverse index `g^k ↦ k`, both grown on demand
@@ -166,14 +166,15 @@ impl GPow {
         }
     }
 
-    /// Announce that `g^k` may come back for inversion, because the interpreter
+    /// `g^k`, announced: it may come back for inversion, because the interpreter
     /// is about to store it in memory as an address. Covers `k` first. Idempotent.
-    pub fn note(&mut self, k: usize) {
+    pub fn note(&mut self, k: usize) -> F64 {
         self.grow_to(k);
         let x = self.pow(k);
         if self.index.find(x).is_none() {
             self.index.insert(x, k as u32);
         }
+        x
     }
 
     /// The discrete log of `x`, if it is a g-power below `MAX_CELLS`, covering it.
@@ -283,8 +284,8 @@ mod tests {
         assert_eq!(g.log(F64::ZERO), None);
     }
 
-    /// An announced exponent at or past the bound is refused, so a return target past `MAX_CELLS`
-    /// never reads as an address.
+    /// An announced exponent at or past the bound is refused, so an address past the bytecode
+    /// never reads as a jump target.
     #[test]
     fn log_below_refuses_exponents_past_its_bound() {
         let mut g = GPow::new(200);

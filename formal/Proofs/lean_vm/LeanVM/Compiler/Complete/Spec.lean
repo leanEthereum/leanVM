@@ -35,10 +35,11 @@ memory that holds the right words. As for soundness, the proof is split at the i
   agree. The callees' frames and counts are consumed in call order from a list of kids.
 * **The frame** (`FrameSpec`, `FrameOK`, placement's side). Placement fixes the words of the
   instance's own frame (`Ψ`, its cells from `2` to the frame size: values, constants, jump
-  targets, frame pointers and their products, the self pointer buffer) and the headers its callees
-  get (`kh`). `FrameOK` says a memory holds them, with the header, the callees' frames and the loop
-  helper's tail frame. The check of a placed function (`Check/Complete/Frame/Final.lean`) gives
-  it: there is such a frame family,
+  targets, frame pointers and their products) and the headers its callees
+  get (`kh`). `FrameOK` says a memory holds them, with the header, the callees' frames (each its
+  header in cells `0` and `1`, its own frame pointer in the cell `selfFp`, its arguments from the cell `argBase`) and
+  the loop helper's tail frame. The check of a placed function (`Check/Complete/Frame/Final.lean`) gives it: there is
+  such a frame family,
   the words of the values the path reads are the values' words, and on every memory holding it whose reads agree with
   the path's events the instructions' meaning holds.
 * **The run** (`FnCompleteStmt`): from the instructions' meaning, a counted run from the entry to
@@ -80,14 +81,6 @@ section Cpl
 
 variable {κ : ℕ} (prog : LeanIsaProgram) (Γ : Site κ) (fp : K) (σ : Val)
 
-/-- **The frame's own pointer** (`selfFp`, the only fp-`DEREF` placement emits as a straight-line
-instruction): its pointer cell holds the address of the next cell, as its `cellAddress` hint
-writes it. -/
-def FpSem (o : LOp) : Prop :=
-  match o with
-  | .deref p _ _ .fp => Γ.L.read (fp * addressOfIndex p) = some (ofK (fp * addressOfIndex (p + 1)))
-  | _ => True
-
 mutual
 /-- **What the instructions of the placed statement `s`, the first at instruction `pos`, need of
 the memory** on `σ`'s path, the core block from `s` on being `cs`: `next cs' ks'` after its last
@@ -97,17 +90,16 @@ closing jump. Only the last statement of a block may leave by `kj` (an arm's exi
 table or to the join); a straight-line jump elsewhere, and in an `ite`'s blocks, falls through. -/
 def cplS : PStmt → List Stmt → ℕ → List Kid → (List Stmt → List Kid → Prop) →
     (List Kid → E → E → Prop) → Prop → Prop → Prop
-  | .op _ o, cs, pos, ks, next, kj, _, _ => FpSem Γ fp o ∧ OpSem Γ fp o pos (next cs ks) (kj ks)
-  | .ite _ c bdest sfp zero hasElse edest one nonzero, cs, pos, ks, next, _, kret, khalt =>
+  | .op _ o, cs, _, ks, next, kj, _, _ => OpSem Γ fp o (next cs ks) (kj ks)
+  | .ite _ c bdest zero hasElse edest one nonzero, cs, pos, ks, next, _, kret, khalt =>
       match ctrlSplit cs with
       | some (.ite cv z n, rest) =>
-          Holds Γ.L (Γ.pc0 + pos) fp (Γ.R (.set bdest (.local (elseAt pos zero hasElse)))) ∧
-          JumpAt Γ fp c bdest sfp
+          Holds Γ.L fp (Γ.R (.set bdest (.local (elseAt pos zero hasElse)))) ∧
+          JumpAt Γ fp c bdest selfFp
             (σ cv = 0 ∧ cplL zero z (pos + 2) ks
               (fun ks' => if hasElse then
-                  Holds Γ.L (Γ.pc0 + (pos + 2 + blockSize zero)) fp
-                    (Γ.R (.set edest (.local (elseAt pos zero hasElse + blockSize nonzero)))) ∧
-                  JumpAt Γ fp one edest sfp False (fun d f =>
+                  Holds Γ.L fp (Γ.R (.set edest (.local (elseAt pos zero hasElse + blockSize nonzero)))) ∧
+                  JumpAt Γ fp one edest selfFp False (fun d f =>
                     d = Γ.tgt (elseAt pos zero hasElse + blockSize nonzero) ∧ f = ofK fp ∧
                       next rest ks')
                 else next rest ks') (fun _ _ _ => False) kret khalt)
@@ -117,53 +109,49 @@ def cplS : PStmt → List Stmt → ℕ → List Kid → (List Stmt → List Kid 
                   khalt
               else next rest ks)
       | _ => False
-  | .chain _ join x entry one sfp firsts stages, cs, pos, ks, next, _, kret, khalt =>
+  | .chain _ join x entry one firsts stages, cs, pos, ks, next, _, kret, khalt =>
       match ctrlSplit cs with
       | some (s, rest) =>
-          Holds Γ.L (Γ.pc0 + pos) fp (Γ.R (.set join (.local (pos + 3 + stagesSize stages)))) ∧
-          Holds Γ.L (Γ.pc0 + pos + 1) fp (Γ.R (.slot x (firsts.headD 0) entry)) ∧
-          JumpAt Γ fp one entry sfp False (fun d f =>
+          Holds Γ.L fp (Γ.R (.set join (.local (pos + 3 + stagesSize stages)))) ∧
+          Holds Γ.L fp (Γ.R (.slot x (firsts.headD 0) entry)) ∧
+          JumpAt Γ fp one entry selfFp False (fun d f =>
             cplStages stages ((s :: rest).take stages.length) (pos + 3)
               (next ((s :: rest).drop stages.length)) kret khalt ks d f)
       | none => False
-  | .call _ c, cs, pos, ks, next, _, kret, _ =>
+  | .call _ c, cs, pos, ks, next, _, _, _ =>
       match ctrlSplit cs, ks with
       | some (s, rest), (kfp, ck) :: ks' =>
           Γ.L.read (fp * addressOfIndex c.nfp) = some (ofK (addressOfIndex kfp)) ∧
-          SegHolds Γ fp (callPre c) pos ∧
+          SegHolds Γ fp (callPre pos c) ∧
           JumpAt Γ fp c.oc c.entry c.nfp
-            (¬ callTaken σ s ∧
-              SegHolds Γ fp (callRets c.nfp c.args.length c.rets) (pos + (callPre c).length + 1) ∧
-              next rest ks')
+            (¬ callTaken σ s ∧ SegHolds Γ fp (callRets c.nfp c.args.length c.rets) ∧ next rest ks')
             (fun d f => callTaken σ s ∧ d = ofK (addressOfIndex (Γ.ent c.callee)) ∧
               f = ofK (addressOfIndex kfp) ∧ ∃ r, KidRuns prog Γ.L (Γ.ent c.callee) kfp ck r ∧
-                if c.tail then retRegs Γ.L fp = some r ∧ kret
-                else r = ⟨addressOfIndex (Γ.pc0 + (pos + (callPre c).length + 1)), fp⟩ ∧
-                  SegHolds Γ fp (callRets c.nfp c.args.length c.rets)
-                    (pos + (callPre c).length + 1) ∧ next rest ks')
+                r = ⟨addressOfIndex (Γ.pc0 + (pos + c.args.length + 6)), fp⟩ ∧
+                SegHolds Γ fp (callRets c.nfp c.args.length c.rets) ∧ next rest ks')
       | _, _ => False
-  | .loopNext _ callee nfp entry oc one args consts, cs, pos, ks, next, _, kret, _ =>
+  | .loopNext _ callee nfp entry oc one args consts, cs, _, ks, next, _, kret, _ =>
       match ctrlSplit cs, ks with
       | some (s, rest), (kfp, ck) :: ks' =>
           Γ.L.read (fp * addressOfIndex nfp) = some (ofK (addressOfIndex kfp)) ∧
-          SegHolds Γ fp (loopPre callee nfp entry one args consts) pos ∧
+          SegHolds Γ fp (loopPre callee nfp entry one args consts) ∧
           JumpAt Γ fp oc entry nfp (¬ callTaken σ s ∧ next rest ks')
             (fun d f => callTaken σ s ∧ d = ofK (addressOfIndex (Γ.ent callee)) ∧
               f = ofK (addressOfIndex kfp) ∧ ∃ r, KidRuns prog Γ.L (Γ.ent callee) kfp ck r ∧
                 retRegs Γ.L fp = some r ∧ kret)
       | _, _ => False
-  | .dispatch _ callees nfp joinCell x entry one first args rets, cs, pos, ks, next, _, _, _ =>
+  | .dispatch _ callees nfp back x entry one first args rets, cs, pos, ks, next, _, _, _ =>
       match ctrlSplit cs, ks with
       | some (_, rest), (kfp, ck) :: ks' =>
-          SegHolds Γ fp (dispatchPre pos nfp joinCell x entry first args) pos ∧
+          SegHolds Γ fp (dispatchPre pos nfp back x entry first args) ∧
           JumpAt Γ fp one entry nfp False (fun d f => f = ofK (addressOfIndex kfp) ∧
             ∃ g ∈ callees, d = ofK (addressOfIndex (Γ.ent g)) ∧ ∃ r, KidRuns prog Γ.L (Γ.ent g) kfp ck r ∧
-              r = ⟨addressOfIndex (Γ.pc0 + (pos + args.length + 5)), fp⟩ ∧
-              SegHolds Γ fp (callRets nfp args.length rets) (pos + args.length + 5) ∧ next rest ks')
+              r = ⟨addressOfIndex (Γ.pc0 + (pos + args.length + 6)), fp⟩ ∧
+              SegHolds Γ fp (callRets nfp args.length rets) ∧ next rest ks')
       | _, _ => False
   | .ret _ one, _, _, _, _, _, kret, _ => JumpAt Γ fp one 0 1 False (fun _ _ => kret)
-  | .halt _ one dest, _, pos, _, _, _, _, khalt =>
-      Holds Γ.L (Γ.pc0 + pos) fp (Γ.R (.set dest .endSentinel)) ∧
+  | .halt _ one dest, _, _, _, _, _, _, khalt =>
+      Holds Γ.L fp (Γ.R (.set dest .endSentinel)) ∧
       JumpAt Γ fp one dest one False (fun _ f => f = ofK fp ∧ khalt)
 
 /-- What the instructions of a placed block need of the memory, the core block being `cs`;
@@ -271,7 +259,7 @@ def KidsRunP (σ : Val) (es : List Ev) (kfps : List ℕ) (ck : List (Opcode → 
     kfps[i]? = some kfp → c.taken = true →
       (∃ r, KidRuns W.prog W.L (W.ent c.f) kfp (ck.getD i 0) r) ∧
       ∀ k (hk : k < c.rets.length),
-        W.L.read (addressOfIndex (kfp + (2 + c.args.length + k))) = some (σ c.rets[k])
+        W.L.read (addressOfIndex (kfp + (argBase + c.args.length + k))) = some (σ c.rets[k])
 
 end World
 
@@ -283,14 +271,13 @@ structure FrameSpec where
   Ψ : ℕ → E
   kh : ℕ → E × E
 
-/-- A registered loop helper: its frames are reserved in one run, its own pointer past its
-arguments. -/
+/-- A registered loop helper: its frames are reserved in one run. -/
 def registered (loops : Loops) (g : FnId) : Prop := ((loops[g]?).any (·.registered)) = true
 
 /-- **A memory holds an instance's frame**: function `tf` (frame size `size`) at frame `fp` with
 header `hdr`, frame words `FS`, path `es` of `σ`, its callees' frames at `kfps`: the header, the own
-cells, one callee frame per call with its header, arguments and (a registered loop helper's) self
-pointer, and a loop helper's last callee frame right after its own. -/
+cells, one callee frame per call with its header, own frame pointer and arguments, and a loop helper's last
+callee frame right after its own. -/
 structure FrameOK {κ : ℕ} (L : MemoryImage κ) (loops : Loops) (tf : TracedFn) (size fp : ℕ)
     (FS : FrameSpec) (σ : Val) (es : List Ev) (kfps : List ℕ) (hdr : E × E) : Prop where
   hdr0 : L.read (addressOfIndex (fp + 0)) = some hdr.1
@@ -301,9 +288,8 @@ structure FrameOK {κ : ℕ} (L : MemoryImage κ) (loops : Loops) (tf : TracedFn
   kid : ∀ (i : ℕ) (c : Call) (kfp : ℕ), (calls es)[i]? = some c → kfps[i]? = some kfp →
     L.read (addressOfIndex (kfp + 0)) = some (FS.kh i).1 ∧
     L.read (addressOfIndex (kfp + 1)) = some (FS.kh i).2 ∧
-    (∀ k (hk : k < c.args.length), L.read (addressOfIndex (kfp + (2 + k))) = some (σ c.args[k])) ∧
-    (registered loops c.f → L.read (addressOfIndex (kfp + (2 + c.args.length))) =
-      some (ofK (addressOfIndex kfp)))
+    L.read (addressOfIndex (kfp + selfFp)) = some (ofK (addressOfIndex kfp)) ∧
+    ∀ k (hk : k < c.args.length), L.read (addressOfIndex (kfp + (argBase + k))) = some (σ c.args[k])
   tail : isLoopName tf.name = true → ∀ kfp, kfps.getLast? = some kfp → kfp = fp + size
   /-- Each call passes its callee's constant parameters (`constsOf loops`) as their words. -/
   kcs : ∀ c ∈ calls es, ∀ x ∈ constsOf loops c.f, ∀ hk : x.1 < c.args.length, σ c.args[x.1] = x.2
@@ -341,7 +327,7 @@ noncomputable def readsP (params : List V) (body : List Stmt) (σ : Val) (es : L
 frame `fp` with header `hdr`, on the path `es`, `vs` of `σ`. A value the path reads is in its
 cell's word, or (a frame address or a product kept shifted) a cell's word times `g^e`; every
 range check temporary of the body, on the path or not, is in its cell's word (`TmpsApart` keeps
-its cell from every other use); a registered loop helper's self pointer cell holds its frame; a
+its cell from every other use); the cell `selfFp` holds the frame's own frame pointer (but in `main`); a
 callee's header is in `K`, and a self call (a loop's last) gets this frame's header. -/
 structure FrameClauses (loops : Loops) (tf : TracedFn)
     (pf : Placed) (fp : ℕ) (σ : Val) (es : List Ev) (vs : List V) (hdr : E × E)
@@ -352,8 +338,7 @@ structure FrameClauses (loops : Loops) (tf : TracedFn)
     pf.locs[v]? = some (.shifted n e) → σ v = FS.Ψ n * ofK (addressOfIndex e)
   tmp : TmpsApart tf pf → ∀ t ∈ Stmt.tmpsList tf.core.body, ∀ n, cellP pf.locs t = some n →
     2 ≤ n ∧ n < pf.fn.frameSize ∧ FS.Ψ n = σ t
-  self : registered loops tf.core.id →
-    FS.Ψ (2 + tf.core.params.length) = ofK (addressOfIndex fp)
+  self : tf.core.id ≠ 1 → FS.Ψ selfFp = ofK (addressOfIndex fp)
   khK : ∀ (i : ℕ) (c : Call), (calls es)[i]? = some c →
     (tf.core.id ≠ 1 → IsInK hdr.1 ∧ IsInK hdr.2) → IsInK (FS.kh i).1 ∧ IsInK (FS.kh i).2
   khSelf : ∀ (i : ℕ) (c : Call), (calls es)[i]? = some c → c.f = tf.core.id → FS.kh i = hdr
@@ -377,7 +362,7 @@ mutual
 block from it on being `cs`; the core statements after it; whether the path falls through it. -/
 noncomputable def opsS (σ : Val) : PStmt → List Stmt → (Opcode → ℕ) × List Stmt × Bool
   | .op _ o, cs => (lopCnt o, cs, true)
-  | .ite _ _ _ _ zero hasElse _ _ nonzero, cs =>
+  | .ite _ _ _ zero hasElse _ _ nonzero, cs =>
       match ctrlSplit cs with
       | some (.ite cv z n, rest) =>
           if σ cv = 0 then
@@ -386,7 +371,7 @@ noncomputable def opsS (σ : Val) : PStmt → List Stmt → (Opcode → ℕ) × 
           else if hasElse then (setJump + (opsL σ nonzero n).1, rest, (opsL σ nonzero n).2)
           else (setJump, rest, true)
       | _ => (0, [], false)
-  | .chain _ _ _ _ _ _ _ stages, cs =>
+  | .chain _ _ _ _ _ _ stages, cs =>
       match ctrlSplit cs with
       | some (s, rest) =>
           (chainHead + (opsStages σ stages ((s :: rest).take stages.length)).1,
@@ -394,10 +379,8 @@ noncomputable def opsS (σ : Val) : PStmt → List Stmt → (Opcode → ℕ) × 
       | none => (0, [], false)
   | .call _ c, cs =>
       match ctrlSplit cs with
-      | some (s, rest) =>
-          if c.tail = true ∧ callTaken σ s then (opsCnt (callPre c) + jumpCnt, rest, false)
-          else (opsCnt (callPre c) + jumpCnt + opsCnt (callRets c.nfp c.args.length c.rets), rest,
-            true)
+      | some (_, rest) =>
+          (opsCnt (callPre 0 c) + jumpCnt + opsCnt (callRets c.nfp c.args.length c.rets), rest, true)
       | none => (0, [], false)
   | .loopNext _ callee nfp entry _ one args consts, cs =>
       match ctrlSplit cs with
@@ -405,10 +388,10 @@ noncomputable def opsS (σ : Val) : PStmt → List Stmt → (Opcode → ℕ) × 
           (opsCnt (loopPre callee nfp entry one args consts) + jumpCnt, rest,
             if callTaken σ s then false else true)
       | none => (0, [], false)
-  | .dispatch _ _ nfp joinCell x entry _ first args rets, cs =>
+  | .dispatch _ _ nfp back x entry _ first args rets, cs =>
       match ctrlSplit cs with
       | some (_, rest) =>
-          (opsCnt (dispatchPre 0 nfp joinCell x entry first args) + jumpCnt +
+          (opsCnt (dispatchPre 0 nfp back x entry first args) + jumpCnt +
             opsCnt (callRets nfp args.length rets), rest, true)
       | none => (0, [], false)
   | .ret _ _, cs => (jumpCnt, cs, false)
@@ -517,9 +500,9 @@ statement on `σ`'s path, its straight-line instructions hold on every memory `A
 the frame words, the frame and the callees' frames as `FrameOK` has them, the entered callees'
 returns, the path's events, the jump tables), and its jumps read, on every such memory, frame words
 of `K` that go the way the core path goes: conditions and selectors are `σ`'s, targets are the pcs
-meant, frame pointer cells hold `g^fp`, a call of index `i` is the path's call `i`, entered, of
+meant, the cell `selfFp` holds `g^fp`, a call of index `i` is the path's call `i`, entered, of
 that callee, and jumps to the callee's entry at the callee frame `kfps[i]` and gives it the header
-`kh i` (the return pc and this frame, or this frame's header for a tail call). The frame side
+`kh i` (the return pc and this frame, or this frame's header for a loop's closing call). The frame side
 proves `PathWords` of a function that passes the check; with the path's run it gives `FSOk`. -/
 
 section Words
@@ -531,18 +514,12 @@ variable {κ₀ : ℕ} (Γ : Site κ₀) (fp : ℕ) (σ : Val) (hdr : E × E) (F
 def fwd (n : ℕ) : E := if n = 0 then hdr.1 else if n = 1 then hdr.2 else FS.Ψ n
 
 /-- A straight-line instruction holds on every memory `Ag` admits. -/
-def HW (pc : ℕ) (o : LOp) : Prop :=
-  ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L → Holds L pc (addressOfIndex fp) (Γ.R o)
+def HW (o : LOp) : Prop :=
+  ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L → Holds L (addressOfIndex fp) (Γ.R o)
 
-/-- Straight-line instructions from `pos`. -/
-def SegW (ops : List LOp) (pos : ℕ) : Prop :=
-  ∀ i (h : i < ops.length), HW Γ fp Ag (Γ.pc0 + pos + i) ops[i]
-
-/-- The frame's own pointer (`FpSem`) on every memory `Ag` admits: the pointer cell `p` of the
-frame pointer's `DEREF` holds the address of the next cell. -/
-def FpW (p : ℕ) : Prop :=
-  ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
-    L.read (addressOfIndex (fp + p)) = some (ofK (addressOfIndex (fp + (p + 1))))
+/-- Straight-line instructions. -/
+def SegW (ops : List LOp) : Prop :=
+  ∀ o ∈ ops, HW Γ fp Ag o
 
 /-- A call's next frame pointer cell `n` holds its callee frame `kfp`'s address on every memory
 `Ag` admits, the call entered or not. -/
@@ -568,22 +545,19 @@ mutual
 its calls taking `(index, callee frame)` from `ks`. -/
 def wS : PStmt → List Stmt → ℕ → List (ℕ × ℕ) → (List Stmt → List (ℕ × ℕ) → Prop) →
     (List (ℕ × ℕ) → E → E → Prop) → Prop → Prop → Prop
-  | .op _ o, cs, pos, ks, next, kj, _, _ =>
+  | .op _ o, cs, _, ks, next, kj, _, _ =>
       match o with
       | .jump oc od of => JW fp hdr FS Ag oc od of (next cs ks) (kj ks)
-      | .deref p off d .fp =>
-          HW Γ fp Ag (Γ.pc0 + pos) (.deref p off d .fp) ∧ FpW fp Ag p ∧ next cs ks
-      | o => HW Γ fp Ag (Γ.pc0 + pos) o ∧ next cs ks
-  | .ite _ c bdest sfp zero hasElse edest one nonzero, cs, pos, ks, next, _, kret, khalt =>
+      | o => HW Γ fp Ag o ∧ next cs ks
+  | .ite _ c bdest zero hasElse edest one nonzero, cs, pos, ks, next, _, kret, khalt =>
       match ctrlSplit cs with
       | some (.ite cv z n, rest) =>
-          HW Γ fp Ag (Γ.pc0 + pos) (.set bdest (.local (elseAt pos zero hasElse))) ∧
-          JW fp hdr FS Ag c bdest sfp
+          HW Γ fp Ag (.set bdest (.local (elseAt pos zero hasElse))) ∧
+          JW fp hdr FS Ag c bdest selfFp
             (σ cv = 0 ∧ wL zero z (pos + 2) ks
               (fun ks' => if hasElse then
-                  HW Γ fp Ag (Γ.pc0 + (pos + 2 + blockSize zero))
-                    (.set edest (.local (elseAt pos zero hasElse + blockSize nonzero))) ∧
-                  JW fp hdr FS Ag one edest sfp False (fun d f =>
+                  HW Γ fp Ag (.set edest (.local (elseAt pos zero hasElse + blockSize nonzero))) ∧
+                  JW fp hdr FS Ag one edest selfFp False (fun d f =>
                     d = Γ.tgt (elseAt pos zero hasElse + blockSize nonzero) ∧
                       f = ofK (addressOfIndex fp) ∧ next rest ks')
                 else next rest ks') (fun _ _ _ => False) kret khalt)
@@ -593,48 +567,43 @@ def wS : PStmt → List Stmt → ℕ → List (ℕ × ℕ) → (List Stmt → Li
                 (fun _ _ _ => False) kret khalt
               else next rest ks)
       | _ => False
-  | .chain _ join x entry one sfp firsts stages, cs, pos, ks, next, _, kret, khalt =>
+  | .chain _ join x entry one firsts stages, cs, pos, ks, next, _, kret, khalt =>
       match ctrlSplit cs with
       | some (s, rest) =>
-          HW Γ fp Ag (Γ.pc0 + pos) (.set join (.local (pos + 3 + stagesSize stages))) ∧
-          HW Γ fp Ag (Γ.pc0 + pos + 1) (.slot x (firsts.headD 0) entry) ∧
-          JW fp hdr FS Ag one entry sfp False (fun d f =>
+          HW Γ fp Ag (.set join (.local (pos + 3 + stagesSize stages))) ∧
+          HW Γ fp Ag (.slot x (firsts.headD 0) entry) ∧
+          JW fp hdr FS Ag one entry selfFp False (fun d f =>
             wStages stages ((s :: rest).take stages.length) (pos + 3)
               (next ((s :: rest).drop stages.length)) kret khalt ks d f)
       | none => False
-  | .call _ c, cs, pos, ks, next, _, kret, _ =>
+  | .call _ c, cs, pos, ks, next, _, _, _ =>
       match ctrlSplit cs, ks with
       | some (s, rest), (i, kfp) :: ks' =>
-          KfW fp Ag c.nfp kfp ∧ SegW Γ fp Ag (callPre c) pos ∧
+          KfW fp Ag c.nfp kfp ∧ SegW Γ fp Ag (callPre pos c) ∧
           JW fp hdr FS Ag c.oc c.entry c.nfp
-            (¬ callTaken σ s ∧
-              SegW Γ fp Ag (callRets c.nfp c.args.length c.rets) (pos + (callPre c).length + 1) ∧
-              next rest ks')
+            (¬ callTaken σ s ∧ SegW Γ fp Ag (callRets c.nfp c.args.length c.rets) ∧ next rest ks')
             (fun d f => callTaken σ s ∧
-              if c.tail then CallW Γ FS cl c.callee kfp i hdr d f ∧ kret
-              else CallW Γ FS cl c.callee kfp i
-                  (Γ.tgt (pos + (callPre c).length + 1), ofK (addressOfIndex fp)) d f ∧
-                SegW Γ fp Ag (callRets c.nfp c.args.length c.rets) (pos + (callPre c).length + 1) ∧
-                next rest ks')
+              CallW Γ FS cl c.callee kfp i (Γ.tgt (pos + c.args.length + 6), ofK (addressOfIndex fp)) d f ∧
+              SegW Γ fp Ag (callRets c.nfp c.args.length c.rets) ∧ next rest ks')
       | _, _ => False
-  | .loopNext _ callee nfp entry oc one args consts, cs, pos, ks, next, _, kret, _ =>
+  | .loopNext _ callee nfp entry oc one args consts, cs, _, ks, next, _, kret, _ =>
       match ctrlSplit cs, ks with
       | some (s, rest), (i, kfp) :: ks' =>
-          KfW fp Ag nfp kfp ∧ SegW Γ fp Ag (loopPre callee nfp entry one args consts) pos ∧
+          KfW fp Ag nfp kfp ∧ SegW Γ fp Ag (loopPre callee nfp entry one args consts) ∧
           JW fp hdr FS Ag oc entry nfp (¬ callTaken σ s ∧ next rest ks')
             (fun d f => callTaken σ s ∧ CallW Γ FS cl callee kfp i hdr d f ∧ kret)
       | _, _ => False
-  | .dispatch _ callees nfp joinCell x entry one first args rets, cs, pos, ks, next, _, _, _ =>
+  | .dispatch _ callees nfp back x entry one first args rets, cs, pos, ks, next, _, _, _ =>
       match ctrlSplit cs, ks with
       | some (_, rest), (i, kfp) :: ks' =>
-          SegW Γ fp Ag (dispatchPre pos nfp joinCell x entry first args) pos ∧
+          SegW Γ fp Ag (dispatchPre pos nfp back x entry first args) ∧
           JW fp hdr FS Ag one entry nfp False (fun d f => ∃ g ∈ callees,
-            CallW Γ FS cl g kfp i (Γ.tgt (pos + args.length + 5), ofK (addressOfIndex fp)) d f ∧
-            SegW Γ fp Ag (callRets nfp args.length rets) (pos + args.length + 5) ∧ next rest ks')
+            CallW Γ FS cl g kfp i (Γ.tgt (pos + args.length + 6), ofK (addressOfIndex fp)) d f ∧
+            SegW Γ fp Ag (callRets nfp args.length rets) ∧ next rest ks')
       | _, _ => False
   | .ret _ one, _, _, _, _, _, kret, _ => JW fp hdr FS Ag one 0 1 False (fun _ _ => kret)
-  | .halt _ one dest, _, pos, _, _, _, _, khalt =>
-      HW Γ fp Ag (Γ.pc0 + pos) (.set dest .endSentinel) ∧
+  | .halt _ one dest, _, _, _, _, _, _, khalt =>
+      HW Γ fp Ag (.set dest .endSentinel) ∧
       JW fp hdr FS Ag one dest one False (fun _ f => f = ofK (addressOfIndex fp) ∧ khalt)
 
 /-- The frame words of a placed block on `σ`'s path. -/
@@ -682,7 +651,7 @@ def AgOf {κ₀ : ℕ} (W : World κ₀) (tf : TracedFn) (fp : ℕ) (σ : Val) (
     FrameOK L (loopTable W.p) tf size fp FS σ es kfps hdr ∧
     (∀ (i : ℕ) (c : Call) (kfp : ℕ), (calls es)[i]? = some c → kfps[i]? = some kfp →
       c.taken = true → ∀ k (hk : k < c.rets.length),
-        L.read (addressOfIndex (kfp + (2 + c.args.length + k))) = some (σ c.rets[k])) ∧
+        L.read (addressOfIndex (kfp + (argBase + c.args.length + k))) = some (σ c.rets[k])) ∧
     (∀ e ∈ es, e.Holds L.read σ) ∧ JTHolds L W.layout W.slots.vals
 
 /-- **`PathWords`**: the frame words of an instance's whole path; `main` ends at its closing

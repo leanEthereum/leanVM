@@ -10,10 +10,10 @@ def _rounds(n):
     """`batch_sumcheck(fs0, msgs, running, point)`, `n` rounds: two message words a round from `msgs`, the point's
     first `n` cells written; it returns the sponge and the claim."""
     return sig(
-        range(6), None, [6, 7],
-        pre=[cell(k, [(3, 1)]) for k in range(2 * n)],
-        post=[cell(k, [(5, 1)]) for k in range(n)],
-        postR=[run(cell(0, [(3, 1)]), num(0), num(2 * n), 1, 0), run(cell(0, [(5, 1)]), num(0), num(n), 1, 0)])
+        4, 2,
+        pre=[cell(k, [(4, 1)]) for k in range(2 * n)],
+        post=[cell(k, [(6, 1)]) for k in range(n)],
+        postR=[run(cell(0, [(4, 1)]), num(0), num(2 * n), 1, 0), run(cell(0, [(6, 1)]), num(0), num(n), 1, 0)])
 
 
 CONTRACTS = {k: _rounds(n) for k, n in ROUNDS.items()}

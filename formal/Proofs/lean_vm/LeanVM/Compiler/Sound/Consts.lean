@@ -220,7 +220,7 @@ preconditions carry the constant parameters, whose obligations and `main`'s prec
 from the world's. -/
 theorem program_sound {κ : ℕ} {W : World κ} (hW : W.Compiled) (hκ : κ < 64)
     (hobl : ∀ tf ∈ W.p, W.Obligations tf)
-    (hU : ∀ tf ∈ W.p, tf.core.id = 1 → W.U 1 (frameWords W.L 1 2 (sigOf tf).1))
+    (hU : ∀ tf ∈ W.p, tf.core.id = 1 → W.U 1 (frameWords W.L 1 3 (sigOf tf).1))
     {k : ℕ} (hs : Safe W.prog W.L k ⟨addressOfIndex 0, 1⟩) : W.MainHolds := by
   have hT := hW.consts
   obtain ⟨tf, htf, hn, hp, hb⟩ := program_sound_of (W := W.withConsts (constsOf (loopTable W.p)))

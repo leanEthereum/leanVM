@@ -233,16 +233,9 @@ theorem PairsL.take {nb : ℕ} {A B : List RHint} (h : X.PairsL nb (A ++ B)) : X
   exact h k rh (by rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp hk).1]; exact hk)
 
 /-- The function's entry state has empty `HeapBuf` queues. -/
-theorem entryS_queues (tf : TracedFn) : (entryS tf).bq = [] ∧ (entryS tf).cq = [] := by
-  have h1 := qeq_addRun ({} : MSt) 0 2
-  unfold entryS
-  split
-  · exact ⟨h1.1, h1.2.1⟩
-  · have h2 := h1.trans (qeq_addRun _ 2 tf.core.params.length)
-    split
-    · have h3 := h2.trans (qeq_add _ (2 + tf.core.params.length))
-      exact ⟨h3.1, h3.2.1⟩
-    · exact ⟨h2.1, h2.2.1⟩
+theorem entryS_queues (tf : TracedFn) : (entryS tf).bq = [] ∧ (entryS tf).cq = [] :=
+  have h := qeq_addRun ({} : MSt) 0 (if tf.core.id == 1 then selfFp else argBase + tf.core.params.length)
+  ⟨h.1, h.2.1⟩
 
 /-- **The `HeapBuf` hints of the body pair with the path's `HeapBuf` atoms** (`bufs_pair` from the
 entry state), the start of the body's tracked walk. -/
@@ -313,19 +306,17 @@ theorem opIn_hq {cx : MCx} {cur : Option Atom} {st st' : MSt} : ∀ {o : LOp}, o
       split at h <;> (simp only [Option.some.injEq] at h; subst h; rfl)
   | .xor .., h => by obtain ⟨-, rfl⟩ := need_some h; rfl
   | .mul .., h => by obtain ⟨-, rfl⟩ := need_some h; rfl
-  | .deref o1 o2 o3 mode, h => by
+  | .deref o1 o2 o3, h => by
       simp only [opIn] at h
       split at h
       · cases h
       · split at h
+        · simp only [Option.some.injEq] at h; subst h; rfl
         · split at h
           · simp only [Option.some.injEq] at h; subst h; rfl
           · split at h
             · simp only [Option.some.injEq] at h; subst h; rfl
-            · split at h
-              · simp only [Option.some.injEq] at h; subst h; rfl
-              · simp only [Option.some.injEq] at h; subst h; rfl
-        · simp only [Option.some.injEq] at h; subst h; rfl
+            · simp only [Option.some.injEq] at h; subst h; rfl
   | .jump .., h => by obtain ⟨-, rfl⟩ := need_some h; rfl
   | .slot .., h => by obtain ⟨-, rfl⟩ := need_some h; rfl
   | .keccak .., h => by
@@ -369,12 +360,6 @@ theorem chkL_exits_hq {cx : MCx} : ∀ (ss : List PStmt) (pos ex : ℕ) (st st' 
                 obtain ⟨st3, h3, rfl, rfl⟩ := h1
                 have := chkL_exits_hq ss _ ex _ st' (by simp at hl; omega) h
                 rw [← finish_hq hf, ← opIn_hq h3, this]
-        | call hh c =>
-            simp only [chkS] at h1
-            obtain ⟨-, h1⟩ := ite_none h1
-            split at h1
-            · cases h1
-            · cases hf : finish cx st <;> simp [drain, hf] at h1
         | _ =>
             simp only [chkS] at h1
             cases hf : finish cx st <;> simp [drain, hf] at h1
@@ -402,12 +387,6 @@ theorem chkL_exit_ops {cx : MCx} : ∀ (ss : List PStmt) (pos ex : ℕ) (st st' 
               · exact ⟨hh, o, rfl⟩
               · exact chkL_exit_ops ss _ ex _ st' (by simp at hl; omega) h s' hs'
             · cases h1
-        | call hh c =>
-            simp only [chkS] at h1
-            obtain ⟨-, h1⟩ := ite_none h1
-            split at h1
-            · cases h1
-            · cases hf : finish cx st <;> simp [drain, hf] at h1
         | _ =>
             simp only [chkS] at h1
             cases hf : finish cx st <;> simp [drain, hf] at h1

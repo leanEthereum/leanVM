@@ -13,9 +13,9 @@ def run_cells(levels):
 
 
 def contract(levels):
-    """`node`'s three cells read; the run's address returned in frame cell `3`, the run's cells behind it."""
-    return sig(range(3), None, [3], pre=[cell(j, [(2, 1)]) for j in range(3)],
-               post=[cell(o, [(3, 1)]) for o in run_cells(levels)])
+    """`node`'s three cells read; the run's address returned in frame cell `4`, the run's cells behind it."""
+    return sig(1, 1, pre=[cell(j, [(3, 1)]) for j in range(3)],
+               post=[cell(o, [(4, 1)]) for o in run_cells(levels)])
 
 
 # `shake_window(node)`: `QW` levels, whatever the order bits.

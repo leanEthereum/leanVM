@@ -49,10 +49,11 @@ theorem vt_absorbAll_full {s : Fs} (h : s.pend.length = 4) (x : E) (xs : List E)
   exact (Fs.absorbAll_cons s x xs t).trans ((congrArg (fun s' ↦ Fs.absorbAll s' xs t) e).trans
     (Fs.absorbAll_cons _ x xs t).symm)
 
-/-- Absorbing four scalars on a full queue: one permutation, the four waiting. -/
-theorem vt_absorb_four (s : Fs) (hs : s.pend.length = 4) (a b c d : E) (t : ℕ) :
-    s.absorbAll [a, b, c, d] t = ⟨s.perm, [a, b, c, d].map (·, t)⟩ := by
-  rw [vt_absorbAll_full hs, absorbAll_short _ _ _ (by simp)]
+/-- Absorbing one to four scalars on a full queue: one permutation, the scalars waiting. -/
+theorem vt_absorb_full (s : Fs) (hs : s.pend.length = 4) {l : List E} (h0 : l ≠ [])
+    (hl : l.length ≤ 4) (t : ℕ) : s.absorbAll l t = ⟨s.perm, l.map (·, t)⟩ := by
+  obtain ⟨x, xs, rfl⟩ := List.exists_cons_of_ne_nil h0
+  rw [vt_absorbAll_full hs, absorbAll_short _ _ _ (by simpa using hl)]
   rfl
 
 /-- The padding run, whose zeros `vtZ`, `vtZ + 1` the short messages read. -/

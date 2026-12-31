@@ -13,19 +13,19 @@ VS_LES = lean_def('verify_sub', 'Fam', 'vsLes')
 VS_CURS = lean_def('verify_sub', 'Fam', 'vsCurs')
 VS_STREAM, VS_ROOM = val('verify_sub', 'stream'), 208
 
-# its contract: the exponent table at `g_squares` (frame cell 6) that `exponent_tables` writes (`expTabN` words, and its
-# words below `g_squares`), which it reads and holds at return; `defer_out` (frame cell 7) written
-_G = cell(0, [(6, 1)])
+# its contract: the exponent table at `g_squares` (frame cell 7) that `exponent_tables` writes (`expTabN` words, and its
+# words below `g_squares`), which it reads and holds at return; `defer_out` (frame cell 8) written
+_G = cell(0, [(7, 1)])
 _EXP_N = lean_def_at('B1/Bits/Tables.lean', 'expTabN')
 CONTRACTS = {'verify_sub': sig(
-    range(8), None, [], pre=[cell(0, [(6, 1)])],
+    6, 0, pre=[cell(0, [(7, 1)])],
     preR=[run(_G, num(0), num(_EXP_N), 1, 0), run(_G, num(1), num(34), 1, 2 ** 64 - 2)],
     postR=[run(_G, num(0), num(_EXP_N), 1, 0), run(_G, num(2 ** 64 - 1), num(2 ** 64 + 32), 1, 0),
-           run(cell(0, [(7, 1)]), num(0), num(24), 1, 0)]),
+           run(cell(0, [(8, 1)]), num(0), num(24), 1, 0)]),
     # its loop (`xk, tau_keccak_g, rho, chi`): the table's point `chi` read and copied into `rho` from `xk` to
     # `tau_keccak_g`
-    'verify_sub_loop0': sig(range(6), 6, [], preR=[run(cell(0, [(5, 1)]), ex(2), ex(3), 1, 0)],
-                            term=[lt(ex(2), ex(3))], postL=[run(cell(0, [(4, 1)]), ex(2), ex(3), 1, 0)])}
+    'verify_sub_loop0': sig(4, 0, preR=[run(cell(0, [(6, 1)]), ex(3), ex(4), 1, 0)],
+                            term=[lt(ex(3), ex(4))], postL=[run(cell(0, [(5, 1)]), ex(3), ex(4), 1, 0)])}
 
 
 def vs_iv(i):

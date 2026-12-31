@@ -50,7 +50,7 @@ attribute [local instance] lexOrd
 
 /-- **The replayed frame map, keyed by index** (`frameVFast`): the call of function
 `canonIndex j` looked up in the entry table, its frame read through its place codes. -/
-def frameVFastN (pre : ℕ → K → Bool) (states : List (Registers K)) (rd : Reader) :
+def frameVFastN (pre : K → Bool) (states : List (Registers K)) (rd : Reader) :
     NFrames :=
   let table := entryTable pre states rd
   fun j args rets ↦ match table.get? (callKey (canonIndex j) args rets) with
@@ -58,7 +58,7 @@ def frameVFastN (pre : ℕ → K → Bool) (states : List (Registers K)) (rd : R
     | none => fun _ ↦ 0
 
 /-- **Through `canonIndex`, the replayed frame map is `frameVFast`.** -/
-theorem frameVFastN_eq (pre : ℕ → K → Bool) (states : List (Registers K)) (rd : Reader) (j : ℕ) :
+theorem frameVFastN_eq (pre : K → Bool) (states : List (Registers K)) (rd : Reader) (j : ℕ) :
     frameVFastN pre states rd j = frameVFast pre states rd (canonIndex j) := by
   rfl
 
@@ -114,7 +114,7 @@ theorem decode_eq_numbered {dl : K → Option ℕ} (hdl : DiscreteLogSpec dl) {�
       let Vn := frameVFastN (selfTest rdr) states rdr
       let σ := End.mainValWith rdr
       ⟨B1.Main.decIv σ, B1.Main.decStmt σ rdr, decWitN End.bytecode σ rdr Vn (cursorLenWith dl)⟩ := by
-  have hV (pre : ℕ → K → Bool) (states : List (Registers K)) (rd : Reader) :
+  have hV (pre : K → Bool) (states : List (Registers K)) (rd : Reader) :
       frameVFastN pre states rd = fun j ↦ frameVFast pre states rd (canonIndex j) :=
     funext (frameVFastN_eq pre states rd)
   simp only [End.decode, hV, cursorLenWith_eq hdl, decWitN_eq]

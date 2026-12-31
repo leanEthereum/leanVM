@@ -38,7 +38,7 @@ def Fin (a : Track) : Prop :=
   a.next = X.I.cur + (X.I.t.total X.W.fsB - X.I.t.block X.W.fsB X.W.core.loop) ∧
   (∀ s, a.cur s = ((X.pops ++ X.popsOf X.es).filter (·.1 == s)).length) ∧
   (∀ x b, Written (X.pre ++ X.stepsOf X.es) x → x = addressOfIndex b → b < X.U → a.W b) ∧
-  ∀ k < X.vs.length, a.W (X.fp + (2 + X.tf.core.params.length + k))
+  ∀ k < X.vs.length, a.W (X.fp + (argBase + X.tf.core.params.length + k))
 
 variable {X}
 
@@ -69,7 +69,7 @@ theorem fin_of_at (hX : X.Ok) {nc : ℕ} {st : MSt} {a : Track} (hA : X.At X.es 
     (hc : cellsIn X.cx st X.vs = true) (hcur : st.cur = none)
     (hnx : X.nxtOf X.bufs.length nc =
       X.I.cur + (X.I.t.total X.W.fsB - X.I.t.block X.W.fsB X.W.core.loop))
-    (hrc : ∀ k (hk : k < X.vs.length), cellP X.pf.locs X.vs[k] = some (2 + X.tf.core.params.length + k)) :
+    (hrc : ∀ k (hk : k < X.vs.length), cellP X.pf.locs X.vs[k] = some (argBase + X.tf.core.params.length + k)) :
     X.Fin a := by
   refine ⟨hA.inv.next.trans hnx, hA.inv.cur, fun x b hx hxb hb => hA.inv.written x b ?_ hxb hb,
     fun k hk => ?_⟩
@@ -79,7 +79,7 @@ theorem fin_of_at (hX : X.Ok) {nc : ℕ} {st : MSt} {a : Track} (hA : X.At X.es 
     rw [hX.keep_all]
     exact hx
   · have h1 := List.all_eq_true.mp hc X.vs[k] (List.getElem_mem hk)
-    have hv : vcell X.cx.locs X.vs[k] = some (2 + X.tf.core.params.length + k) := hrc k hk
+    have hv : vcell X.cx.locs X.vs[k] = some (argBase + X.tf.core.params.length + k) := hrc k hk
     rw [hv] at h1
     exact hA.inv.minv.S _ h1
 

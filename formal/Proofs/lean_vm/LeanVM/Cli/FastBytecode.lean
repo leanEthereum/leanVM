@@ -53,9 +53,7 @@ def busEntryFast : LeanIsaInstruction → Vector K 13
   | .mulNative oA oB oC => #v[Opcode.mulNative.busCode, oA, oB, oC, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   | .setConstant o k =>
       #v[Opcode.setConstant.busCode, o, k.limb 0, k.limb 1, k.limb 2, 0, 0, 0, 0, 0, 0, 0, 0]
-  | .deref o1 o2 o3 mode =>
-      #v[Opcode.deref.busCode, o1, o2, o3, (derefFlags mode).1, (derefFlags mode).2, 0, 0, 0, 0,
-        0, 0, 0]
+  | .deref o1 o2 o3 => #v[Opcode.deref.busCode, o1, o2, o3, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   | .jump oc od of => #v[Opcode.jump.busCode, oc, od, of, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   | .keccak om otail ob8 ocap oout ox flags =>
       #v[Opcode.keccak.busCode, om 0, om 1, om 2, om 3, otail, ob8, ocap, oout, ox 0, ox 1,

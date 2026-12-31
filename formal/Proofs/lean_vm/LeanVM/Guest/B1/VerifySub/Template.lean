@@ -23,6 +23,8 @@ import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.LitRef
+import LeanVM.Facts.LayoutNumbers
 
 /-!
 # `verify_sub` as a template
@@ -55,7 +57,7 @@ The sections, in order (G = `Guest/Program`), on raw value numbers (the paramete
   (`848`);
 * `vsCtabT`: their Frobenius coefficients `c_table` (`849`), and `ring_switch_target` (`1362`);
 * `vsLamT`: the batching challenge (`1378`) and the target: the claims but the `KECCAK` virtual
-  columns', read from `claim_pool` and `col_eval_words`, and the out-of-domain value last (`1976`);
+  columns', read from `claim_pool` and `col_eval_words`, and the out-of-domain value last (`batch_target`);
 * `vsTailT`: the address of the batching challenge's run, the dispatch to `open_stacked` on the
   stack's size, the terminal, the deferred claim.
 -/
@@ -212,7 +214,7 @@ def vsFpwT : List Stmt :=
   [vsAlloc 401 busBits, vsLd 394 401 0] ⧺
   (List.range (busBits - 1)).flatMap (fun i ↦ [permA (vsZeroRate ++ vRun (vsFpPrev i + 8) 5) (vRun (402 + 16 * i) 13) 8] ⧺
     challengeT (.n (402 + 16 * i)) (.n (403 + 16 * i)) (415 + 16 * i) ⧺ [vsLd (417 + 16 * i) 401 (i + 1)]) ⧺
-  [vsAlloc 450 (2 * 2 ^ busBits - 2)] ⧺ eqtreeT (.n 401) (.n 450) 0 451 busBits ⧺
+  [vsAlloc 450 (2 * 2 ^ busBits - 2)] ⧺ eqtreeT (.n (val% «verify_sub» "bc_point")) (.n (val% «verify_sub» "fp_tree")) 0 451 busBits ⧺
   [permA (vsZeroRate ++ vRun 442 5) (vRun 505 13) 8] ⧺ challengeT (.n (val% «verify_sub» "nxt[0]@8")) (.n (val% «verify_sub» "nxt[1]@8")) 518 ⧺
     [addrT 521 (vRun 505 13)]
 
@@ -228,8 +230,8 @@ def vsIdxWords : List ℕ :=
 /-- `g^(N_TUPLE_SLOTS - 2) = g^14`, `fp_w`'s offset in `fp_tree`. -/
 def vsFpwWord : E := word 16384 0
 
-/-- `g^(KECCAK_OUT_POOL - N_BUS_CLAIMS) = g^110`. -/
-def vsOutWord : E := word 1899956092796928 0
+/-- `g^(KECCAK_OUT_POOL - N_BUS_CLAIMS)` (`vsOutWord_eq`). -/
+def vsOutWord : E := word 474989023199232 0
 
 /-- The bus's GKR at the cursor past the eleven words read, `idx_tab`, the tables, the table's point
 copied into `rho` (`verify_sub_loop0`), the Keccak reduction's claims (`keccak_claims`) and the
@@ -284,15 +286,9 @@ def vsCtabT : List Stmt :=
   vsAlloc 849 64 :: (List.range 8).flatMap vsCtabBlock ⧺
     [vsCall fn_idx% «ring_switch_target» [573, 848] [1362]]
 
-/-- The virtual claims' first slot, `KECCAK_OUT_POOL`. -/
-abbrev vsVirtAt : ℕ := guest_const% KECCAK_OUT_POOL
-
-/-- The virtual claims (the `KECCAK` virtual columns'). -/
-abbrev vsVirtN : ℕ := keccakVirtualColumns.length
-
-/-- The claim of the `i`-th batched one: the `KECCAK` virtual columns' (`vsVirtN` from `vsVirtAt`)
-are left out. -/
-def vsKept (i : ℕ) : ℕ := if i < vsVirtAt then i else i + vsVirtN
+/-- The claim of the `i`-th batched one: the `KECCAK` virtual columns' (`nVirtualCols` from
+`Tables.virtAt`) are left out. -/
+def vsKept (i : ℕ) : ℕ := if i < Tables.virtAt then i else i + lit% nVirtualCols
 
 /-- Where claim `j`'s value is: the bus's and the public input's in `claim_pool` (`6`), the
 tables' column evaluations at `col_eval_words` (`570`), from `j - N_BUS_CLAIMS`. -/
@@ -312,13 +308,13 @@ def vsLamStep (i : ℕ) : List Stmt :=
     vsMul (1382 + 4 * i) (vsPw i) 1378]
 
 /-- The batched claims: all but the virtual columns'. -/
-abbrev vsBatched : ℕ := Tables.nClaims - vsVirtN
+abbrev vsBatched : ℕ := Tables.nClaims - lit% nVirtualCols
 
 /-- The batching challenge, squeezed from the state the ring map's last permutation wrote, and the
 target: the ring switch's, the `vsBatched` batched claims, the out-of-domain value. -/
 def vsLamT : List Stmt :=
   permA (vsZeroRate ++ vRun 839 5) (vRun 1363 13) 8 :: challengeT (.n (val% «verify_sub» "nxt[0]@24")) (.n (val% «verify_sub» "nxt[1]@24")) 1376 ⧺
-    (List.range vsBatched).flatMap vsLamStep ⧺ [vsMul 1975 1974 365, vsAdd 1976 1973 1975]
+    (List.range vsBatched).flatMap vsLamStep ⧺ [vsMul lit% (vsPw vsBatched + 1) lit% (vsPw vsBatched) 365, vsAdd (val% «verify_sub» "batch_target") lit% (vsTg vsBatched) lit% (vsPw vsBatched + 1)]
 
 /-- `open_stacked`'s specializations, in dispatch order. -/
 def vsOpenNames : List FnId :=
@@ -330,13 +326,13 @@ def vsOpenNames : List FnId :=
 /-- The address of `λ`'s run, the dispatch to `open_stacked` on the stack's size `size_sel`, the
 rate `rate_sel` its first argument, the terminal, the deferred claim. -/
 def vsTailT : List Stmt :=
-  [addrT 1977 (vRun 1363 13)] ⧺ vsTabsT 1978 1979 ⧺
+  [addrT (val% «verify_sub» "sumcheck_target~1") (vRun 1363 13)] ⧺ vsTabsT (val% «verify_sub» "tabs_at") (val% «verify_sub» "sumcheck_target~3") ⧺
   [.dispatch (.n (val% «verify_sub» "size_sel")) vsOpenNames
-      [.n (val% «verify_sub» "rate_sel"), .n (val% «verify_sub» "sumcheck_target~1"), .n (val% «verify_sub» "target@151"), .n (val% «verify_sub» "x@9"), .n (val% «verify_sub» "x@10"), .n (val% «verify_sub» "g_total"), .n (val% «verify_sub» "cursor@3"), .n (val% «verify_sub» "sumcheck_target~3"), .n (val% «verify_sub» "g_squares")] (vsRun 1980 5),
+      [.n (val% «verify_sub» "rate_sel"), .n (val% «verify_sub» "sumcheck_target~1"), .n (val% «verify_sub» "batch_target"), .n (val% «verify_sub» "x@9"), .n (val% «verify_sub» "x@10"), .n (val% «verify_sub» "g_total"), .n (val% «verify_sub» "cursor@3"), .n (val% «verify_sub» "sumcheck_target~3"), .n (val% «verify_sub» "g_squares")] (vsRun (val% «verify_sub» "sumcheck_target") 5),
     vsCall fn_idx% «check_opening_terminal» [4, 317, 527, 569, 316, 567, 120, 571, 131, 1378, 338,
-      572, 849, 1981, 1982, 1983, 1984, 1980, 362, 339] []] ⧺
-  (List.range 19).flatMap (fun k ↦ [vsLd (1985 + k) 317 k, vsLd (1985 + k) 5 k]) ⧺
-  (List.range 4).flatMap (fun k ↦ [vsLd (2004 + k) 401 k, vsLd (2004 + k) 5 (19 + k)]) ⧺
+      572, 849, (val% «verify_sub» "point"), (val% «verify_sub» "point1"), (val% «verify_sub» "inner_total"), (val% «verify_sub» "yr_at_tail"), (val% «verify_sub» "sumcheck_target"), 362, 339] []] ⧺
+  (List.range 19).flatMap (fun k ↦ [vsLd ((val% «verify_sub» "s83.u0.s0#0") + k) 317 k, vsLd ((val% «verify_sub» "s83.u0.s0#0") + k) 5 k]) ⧺
+  (List.range 4).flatMap (fun k ↦ [vsLd ((val% «verify_sub» "s84.u0.s0#0") + k) 401 k, vsLd ((val% «verify_sub» "s84.u0.s0#0") + k) 5 (19 + k)]) ⧺
   [vsLd 568 5 23, .ret []]
 
 /-- **`verify_sub`'s body as a template.** -/
@@ -346,7 +342,7 @@ def vsT : List Stmt :=
 
 set_option maxRecDepth 100000 in
 /-- `g^(KECCAK_OUT_POOL - N_BUS_CLAIMS)`'s word. -/
-theorem vsOutWord_eq : vsOutWord = gen ^ 110 := by
+theorem vsOutWord_eq : vsOutWord = gen ^ lit% Tables.virtEval := by
   rw [vsOutWord, word_eOfNat, gen_pow_eq_ofK, eOfNat, ← gpowK_eq (by unfold u128Bound; omega)]
   congr 1
 

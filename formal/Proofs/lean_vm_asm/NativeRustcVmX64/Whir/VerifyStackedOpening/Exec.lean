@@ -41,20 +41,20 @@ def copyS : SState :=
     1 0 8 (.label "memcpy")
 /-- The counting loop: the layout from `RAX − 128`, the pair of claims at RSI. -/
 def cntS : SState :=
-  init [616, 5168, 1808] [(.rsp, .ptr 0 8)] [] [] [(.reg .rax, 1, 128), (.reg .rsi, 2, 0)]
+  init [616, 5120, 1808] [(.rsp, .ptr 0 8)] [] [] [(.reg .rax, 1, 128), (.reg .rsi, 2, 0)]
 /-- The first claim of a pair has an in-range column in RDI. -/
 def cntAS : SState :=
-  init [616, 5168, 1808] [(.rsp, .ptr 0 8)] [] [(t3 (.reg .rdi), 628)]
+  init [616, 5120, 1808] [(.rsp, .ptr 0 8)] [] [(t3 (.reg .rdi), 622)]
     [(.reg .rax, 1, 128), (.reg .rsi, 2, 0)]
 /-- The second claim of a pair has an in-range column in R9. -/
 def cntBS : SState :=
-  init [616, 5168, 1808] [(.rsp, .ptr 0 8)] [] [(t3 (.reg .r9), 628)]
+  init [616, 5120, 1808] [(.rsp, .ptr 0 8)] [] [(t3 (.reg .r9), 622)]
     [(.reg .rax, 1, 128), (.reg .rsi, 2, 0)]
 /-- `b16`: the claims from R14 and the last one's index in RCX. -/
 def tailS : SState := init [616, 144640] [(.rsp, .ptr 0 8)] [] [(.reg .rcx, 160)] [(.reg .r14, 1, 0)]
 /-- `b17`: the layout from `RAX − 128`, with the last claim's in-range column in RCX. -/
 def tail2S : SState :=
-  init [616, 5168, 1808] [(.rsp, .ptr 0 8)] [] [(t3 (.reg .rcx), 628)] [(.reg .rax, 1, 128)]
+  init [616, 5120, 1808] [(.rsp, .ptr 0 8)] [] [(t3 (.reg .rcx), 622)] [(.reg .rax, 1, 128)]
 /-- `b23`: the stack arguments and the scales' count word. -/
 def argScS : SState := init [616, 24, 8] [(.rsp, .ptr 0 8)] [] [] (argAl ++ [(.load 1 8 8, 2, 0)])
 /-- `b24`: the scales' count word at R15. -/
@@ -65,7 +65,7 @@ def sc0S : SState := init [616, 24] [(.rsp, .ptr 0 8)] [] [] [(.reg .rsi, 1, 0)]
 def claimS : SState := init [616, 904] [(.rsp, .ptr 0 8)] [] [] [(.reg .r14, 1, 880)]
 /-- `b35`: the placements from the spilled pointer, with an in-range column in RAX. -/
 def place2S : SState :=
-  init [616, 5168] [(.rsp, .ptr 0 8)] [] [(t3 (.reg .rax), 628)] [(.load 0 120 8, 1, 128)]
+  init [616, 5120] [(.rsp, .ptr 0 8)] [] [(t3 (.reg .rax), 622)] [(.load 0 120 8, 1, 128)]
 /-- `b37`, `b40`: the next scale at R15. -/
 def scaleS : SState := init [616, 24] [(.rsp, .ptr 0 8)] [] [] [(.reg .r15, 1, 0)]
 /-- `b39`, `b47`: the stack argument words. -/
@@ -74,9 +74,6 @@ def argS : SState := init [616, 24] [(.rsp, .ptr 0 8)] [] [] argAl
 def layS : SState := init [616, 24] [(.rsp, .ptr 0 8)] [] [] [(.reg .r15, 1, 0)]
 /-- `b49`: the WHIR claim and the two array lengths. -/
 def whirS : SState := init [616, 808] [(.rsp, .ptr 0 8)] [] [] [(.reg .rax, 1, 0)]
-
-/-- The state after `b0`. -/
-abbrev S0 : SState := after b0 entryS
 
 end
 
@@ -101,16 +98,13 @@ sym_block run_b17 := exec b17 tail2S
 sym_block run_b18 := exec b18 regS
 sym_block run_b19 := exec b19 regS
 sym_block run_b20 := exec b20 regS
-sym_block run_b21 := exec b21 regS
 sym_block run_b22 := exec b22 regS
 sym_block run_b23 := exec b23 argScS
 sym_block run_b24 := exec b24 scS
 sym_block run_b25 := exec b25 sc0S
-sym_block run_b26 := exec b26 regS
 sym_block run_b27 := exec b27 regS
 sym_block run_b28 := exec b28 regS
 sym_block run_b29 := exec b29 regS
-sym_block run_b30 := exec b30 regS
 sym_block run_b31 := exec b31 regS
 sym_block run_b32 := exec b32 regS
 sym_block run_b33 := exec b33 regS
@@ -121,7 +115,6 @@ sym_block run_b37 := exec b37 scaleS
 sym_block run_b38 := exec b38 regS
 sym_block run_b39 := exec b39 argS
 sym_block run_b40 := exec b40 scaleS
-sym_block run_b41 := exec b41 regS
 sym_block run_b42 := exec b42 regS
 sym_block run_b43 := exec b43 layS
 sym_block run_b44 := exec b44 regS

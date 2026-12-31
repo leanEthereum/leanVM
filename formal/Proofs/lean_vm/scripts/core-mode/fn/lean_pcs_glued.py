@@ -10,10 +10,10 @@ B, Q_FOLD = fnrules.guest_const('RES_BATCH'), fnrules.guest_const('Q_FOLD')
 
 # `lean_pcs_glued(lv, ls, pts, pts1, acc)`: the level's glued part read through `lv`, its counts through `ls`, the running
 # weight and claim at `acc`'s cells `0`, `1`, the new ones written at `2`, `3`.
-CONTRACTS = {'lean_pcs_glued': sig(range(7), None, [],
-                              pre=[cell(k, [(2, 1)]) for k in LV] + [cell(k, [(3, 1)]) for k in LS] +
-                              [cell(k, [(6, 1)]) for k in (0, 1)],
-                              post=[cell(k, [(6, 1)]) for k in (2, 3)])}
+CONTRACTS = {'lean_pcs_glued': sig(5, 0,
+                              pre=[cell(k, [(3, 1)]) for k in LV] + [cell(k, [(4, 1)]) for k in LS] +
+                              [cell(k, [(7, 1)]) for k in (0, 1)],
+                              post=[cell(k, [(7, 1)]) for k in (2, 3)])}
 
 # ---- the runs read at loaded counts, through loaded pointers
 

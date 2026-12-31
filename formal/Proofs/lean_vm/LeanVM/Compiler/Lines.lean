@@ -140,7 +140,6 @@ def placeStmtL : Stmt → List Stmt → Array LTree → L (Array LTree)
       let head ← lineHere
       let n0 ← placedCount
       let lc ← cellOf c
-      let sfp ← selfFp
       let one ← oneCell
       let bdest ← fresh
       let hints ← takeHints
@@ -152,12 +151,12 @@ def placeStmtL : Stmt → List Stmt → Array LTree → L (Array LTree)
           let edest ← fresh
           let (nonzero, nt) ← inBlockL (placeBlockL nz #[])
           expectL isEmit "a branch"
-          push (.ite hints lc bdest sfp zeroBlk true edest one nonzero)
+          push (.ite hints lc bdest zeroBlk true edest one nonzero)
           return acc.push (.ite head zt els nt)
       | _ =>
           if !nz.isEmpty then failP "an else block the trace does not enter"
           expectL isEmit "a branch"
-          push (.ite hints lc bdest sfp zeroBlk false 0 0 [])
+          push (.ite hints lc bdest zeroBlk false 0 0 [])
           return acc.push (.ite head zt els [])
   | .match_ x arms, rest, acc => do
       let acc ← flushL (.match_ x arms :: rest) acc
@@ -166,7 +165,7 @@ def placeStmtL : Stmt → List Stmt → Array LTree → L (Array LTree)
       let (entered, chained) := (st.chainIn, st.chain)
       let head ← lineHere
       let n0 ← placedCount
-      let (lx, nextSel, sfp, one) ← matchCells x rest chained
+      let (lx, nextSel, one) ← matchCells x rest chained
       let (join, first, top) ← match entered with
         | some (first, join) => pure (join, first, none)
         | none => do
@@ -176,26 +175,26 @@ def placeStmtL : Stmt → List Stmt → Array LTree → L (Array LTree)
             let entry ← fresh
             pure (join, first, some (hints, entry))
       let exit ← match nextSel with
-        | some (x', n') => do pure (ArmExit.next x' (← allocTable n') one sfp)
-        | none => pure (ArmExit.join join one sfp)
+        | some (x', n') => do pure (ArmExit.next x' (← allocTable n') one)
+        | none => pure (ArmExit.join join one)
       let acc := acc ++ Array.replicate ((← placedCount) - n0) (.flat head)
       let base := (← getThe St).next
       let (blocks, trees) ← placeArmsL arms 0 arms.length base exit
       expectL isEmit "a match"
       let acc ← match top with
         | some (hints, entry) => do
-            push (.chain hints join lx entry one sfp [first] [blocks])
+            push (.chain hints join lx entry one [first] [blocks])
             pure (acc.push (.chain head [trees]))
         | none => do
             let out := (← getThe St).out
             match out.back?, acc.back? with
-            | some (.chain h j x e o s firsts stages), some (.chain th tstages) =>
-                let node := PStmt.chain h j x e o s (firsts ++ [first]) (stages ++ [blocks])
+            | some (.chain h j x e o firsts stages), some (.chain th tstages) =>
+                let node := PStmt.chain h j x e o (firsts ++ [first]) (stages ++ [blocks])
                 modifyThe St fun st => { st with out := out.pop.push node }
                 pure (acc.pop.push (.chain th (tstages ++ [trees])))
             | _, _ => failP "a chained match follows no match"
       match exit with
-      | .next _ nf _ _ => modifyThe St fun s => { s with chainIn := some (nf, join) }
+      | .next _ nf _ => modifyThe St fun s => { s with chainIn := some (nf, join) }
       | .join .. => pure ()
       return acc
   | s, rest, acc => do
@@ -214,11 +213,11 @@ def placeArmsL : List (List Stmt) → Nat → Nat → Cell → ArmExit →
       let (blk, bt) ← inBlockL (placeBlockL arm #[])
       let atEnd ← lineHere 1
       let leave ← match exit with
-        | .next x first one sfp => do
+        | .next x first one => do
             let e ← fresh
-            pure [PStmt.op [] (.slot x first e), .op [] (.jump one e sfp)]
-        | .join join one sfp =>
-            pure (if j + 1 != n then [PStmt.op [] (.jump one join sfp)] else [])
+            pure [PStmt.op [] (.slot x first e), .op [] (.jump one e selfFp)]
+        | .join join one =>
+            pure (if j + 1 != n then [PStmt.op [] (.jump one join selfFp)] else [])
       let top := (← getThe St).next
       let (blocks, trees) ← placeArmsL more (j + 1) n base exit
       modifyThe St fun s => { s with next := max s.next top }
@@ -227,8 +226,8 @@ end
 
 /-- `placeBody`, with the lines of the function's statements. -/
 def placeBodyL (tf : TracedFn) : L (List LTree) := do
-  tf.core.params.zipIdx.forM fun (v, k) => bindTo v (.cell (2 + k))
-  let acc ← placeBlockL tf.core.body #[]
+  let acc ← tracked (← lineHere) (placeHead tf) #[]
+  let acc ← placeBlockL tf.core.body acc
   let acc ← flushL [] acc
   if !(← getThe St).rest.isEmpty then failP "the trace goes on past the function"
   return acc.toList
@@ -237,7 +236,7 @@ def placeBodyL (tf : TracedFn) : L (List LTree) := do
 def placeFnL (loops : Loops) (sigs : FMap (Nat × Nat)) (tables : Tables) (tf : TracedFn)
     (marks : Array (Nat × SrcLine)) : Except String (PFn × List LTree × Tables) :=
   let lines := (lineTable marks tf.trace.size).toList
-  match (placeBodyL tf).run (lines, {}) (ctxOf loops sigs tf) (initSt loops tables tf) with
+  match (placeBodyL tf).run (lines, {}) (ctxOf loops sigs tf) (initSt tables tf) with
   | .error e => .error e
   | .ok ((trees, _), st) =>
       .ok ({ id := tf.core.id, body := st.out.toList, frameSize := st.next }, trees, st.tables)
@@ -245,10 +244,10 @@ def placeFnL (loops : Loops) (sigs : FMap (Nat × Nat)) (tables : Tables) (tf : 
 mutual
 /-- The lines of a placed statement's instructions, as `emitStmt` lays them out. -/
 def stmtLines : PStmt → LTree → Array SrcLine → Array SrcLine
-  | .ite _ _ _ _ zero hasElse _ _ nonzero, .ite h zt e nt, acc =>
+  | .ite _ _ _ zero hasElse _ _ nonzero, .ite h zt e nt, acc =>
       let acc := blockLines zero zt ((acc.push h).push h)
       if hasElse then blockLines nonzero nt ((acc.push e).push e) else acc
-  | .chain _ _ _ _ _ _ _ stages, .chain h ts, acc =>
+  | .chain _ _ _ _ _ _ stages, .chain h ts, acc =>
       stagesLines stages ts (((acc.push h).push h).push h)
   | p, .flat l, acc => acc ++ Array.replicate (stmtSize p) l
   | p, _, acc => acc ++ Array.replicate (stmtSize p) {}

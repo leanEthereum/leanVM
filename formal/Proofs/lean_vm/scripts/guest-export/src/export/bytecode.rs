@@ -11,7 +11,7 @@
 //! functions' names, entry pcs and lengths (`headers`) and the statement's blocks.
 
 use super::*;
-use isa::{DerefMode, Op};
+use isa::Op;
 use std::fmt::Write as _;
 
 /// Where the data modules go, relative to `lean_vm/`: the statement's generated data.
@@ -59,14 +59,7 @@ pub fn lean_op(op: &Op) -> String {
         Op::Xor { a, b, c } => format!("LeanIsaInstruction.xor (a {a}) (a {b}) (a {c})"),
         Op::Mul { a, b, c } => format!("LeanIsaInstruction.mulNative (a {a}) (a {b}) (a {c})"),
         Op::Set { o, k } => format!("LeanIsaInstruction.setConstant (a {o}) (k {} {} {})", k.c0, k.c1, k.c2),
-        Op::Deref { o1, o2, o3, mode } => {
-            let mode = match mode {
-                DerefMode::Cell => "cell",
-                DerefMode::Pc => "pc",
-                DerefMode::Fp => "fp",
-            };
-            format!("LeanIsaInstruction.deref (a {o1}) (a {o2}) (a {o3}) DerefMode.{mode}")
-        }
+        Op::Deref { o1, o2, o3 } => format!("LeanIsaInstruction.deref (a {o1}) (a {o2}) (a {o3})"),
         Op::Jump { oc, od, of } => format!("LeanIsaInstruction.jump (a {oc}) (a {od}) (a {of})"),
         Op::Keccak {
             m: [m0, m1, m2, m3],

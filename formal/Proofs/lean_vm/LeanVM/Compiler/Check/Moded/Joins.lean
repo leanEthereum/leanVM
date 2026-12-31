@@ -71,31 +71,41 @@ theorem Ext.foldAddH (o lo : ℕ) : ∀ (l : List ℕ) {s s' : MSt} {C D}, Ext s
       simp only [List.mem_cons, exists_eq_or_imp]
       tauto)
 
-theorem Ext.readRets (nfp n : ℕ) : ∀ (rets : List ℕ) (i : ℕ) {s s' : MSt} {C D}, Ext s s' C D →
-    Ext s ((rets.zipIdx i).foldl (fun st (r, i) => (st.add r).addH nfp (2 + n + i)) s') (fun c => C c ∨ c ∈ rets)
-      (fun o' j' => D o' j' ∨ (o' = nfp ∧ 2 + n + i ≤ j' ∧ j' < 2 + n + i + rets.length))
-  | [], i, _, _, _, _, h => h.congr (by simp) (by
-      intro o' j'
-      simp only [List.length_nil, Nat.add_zero]
+/-- **A callee frame's stores** (`callStores`): the arguments from slot `argBase`, then the callee's own frame pointer
+and its return target, in the slots `selfFp`, `1` and `0`. Through `nfp`, the slots below `argBase + n`. -/
+theorem Ext.stores (s : MSt) (nfp n : ℕ) :
+    Ext s ((((s.addHRun nfp argBase n).addH nfp selfFp).addH nfp 1).addH nfp 0) (fun _ => False)
+      (fun o j => o = nfp ∧ j < argBase + n) :=
+  (((((Ext.refl s).foldAddH nfp argBase (List.range n)).addH nfp selfFp).addH nfp 1).addH nfp 0).congr
+    (fun _ => Iff.rfl) fun o j => by
+      -- The header's three slots are those below the first argument's.
+      simp only [false_or, List.mem_range, argBase, selfFp]
       constructor
-      · exact Or.inl
-      · rintro (h | ⟨-, h1, h2⟩)
-        · exact h
-        · omega)
-  | r :: rets, i, _, _, _, _, h => (readRets nfp n rets (i + 1) ((h.add r).addH nfp (2 + n + i))).congr
-      (by intro c; simp only [List.mem_cons]; tauto) (by
-      intro o' j'
-      simp only [List.length_cons]
-      constructor
-      · rintro ((h | ⟨h1, h2⟩) | ⟨h1, h2, h3⟩)
-        · exact Or.inl h
-        · exact Or.inr ⟨h1, by omega, by omega⟩
-        · exact Or.inr ⟨h1, by omega, by omega⟩
-      · rintro (h | ⟨h1, h2, h3⟩)
-        · exact Or.inl (Or.inl h)
-        · by_cases e : j' = 2 + n + i
-          · exact Or.inl (Or.inr ⟨h1, e⟩)
-          · exact Or.inr ⟨h1, by omega, by omega⟩)
+      · rintro (((⟨rfl, k, hk, rfl⟩ | ⟨rfl, rfl⟩) | ⟨rfl, rfl⟩) | ⟨rfl, rfl⟩) <;> exact ⟨rfl, by omega⟩
+      · rintro ⟨rfl, h⟩
+        by_cases h3 : 3 ≤ j
+        · exact Or.inl (Or.inl (Or.inl ⟨rfl, j - 3, by omega, by omega⟩))
+        · have h2 : j = 2 ∨ j = 1 ∨ j = 0 := by omega
+          rcases h2 with rfl | rfl | rfl <;> simp
+
+/-- `Ext.readRets`, from return cell `i` on. -/
+theorem Ext.readRetsFrom (nfp n : ℕ) : ∀ (rets : List ℕ) (i : ℕ) {s s' : MSt} {C},
+    Ext s s' C (fun o j => o = nfp ∧ j < argBase + n + i) →
+    Ext s ((rets.zipIdx i).foldl (fun st (r, i) => (st.add r).addH nfp (argBase + n + i)) s')
+      (fun c => C c ∨ c ∈ rets) (fun o j => o = nfp ∧ j < argBase + n + i + rets.length)
+  | [], i, _, _, _, h => h.congr (by simp) (by simp)
+  | r :: rets, i, _, _, _, h =>
+      (readRetsFrom nfp n rets (i + 1) (((h.add r).addH nfp (argBase + n + i)).congr (fun _ => Iff.rfl) fun o j => by
+        omega)).congr (by intro c; simp only [List.mem_cons]; tauto) fun o j => by
+          simp only [List.length_cons]; omega
+
+/-- **The returned words read back** through `nfp`, after the callee frame's stores (`Ext.stores`): the cells `rets`,
+and through `nfp` the slots below `argBase + n + rets.length`, the callee's whole signature. -/
+theorem Ext.readRets (nfp n : ℕ) (rets : List ℕ) {s s' : MSt} {C}
+    (h : Ext s s' C (fun o j => o = nfp ∧ j < argBase + n)) :
+    Ext s (readRets s' nfp n rets) (fun c => C c ∨ c ∈ rets)
+      (fun o j => o = nfp ∧ j < argBase + n + rets.length) :=
+  Ext.readRetsFrom nfp n rets 0 h
 
 /-- **A run of writes, in any order.** -/
 theorem Rel.ext (h : Rel B f s) {s' : MSt} {f' : St} {C D} (e : Ext s s' C D)
@@ -134,7 +144,13 @@ theorem setH_H (f : St) (o m o' k : ℕ) :
 theorem setH_G (f : St) (o m o' k : ℕ) : (Rel.setH f o m).G.mem o' k ↔ f.G.mem o' k ∨ (o' = o ∧ bit m k = true) := by
   change (_ ∨ _) ↔ _; tauto
 
-theorem bit_run0 (n k : ℕ) : bit (runB 0 n) k = true ↔ k < n := by rw [bit_runB]; simp
+/-- The mask of the slots a call writes through its callee's frame pointer, the callee's whole signature: its return
+target, its own frame pointer, its `n` arguments and its `m` returned words. -/
+theorem bit_frame (n m k : ℕ) : bit (runB 0 (Nat.add argBase (Nat.add n m))) k = true ↔ k < argBase + n + m := by
+  rw [bit_runB]
+  change (decide (0 ≤ k) && decide (k - 0 < argBase + (n + m))) = true ↔ _
+  simp only [Nat.zero_le, decide_true, Bool.true_and, decide_eq_true_eq]
+  omega
 
 /-! ## Queues -/
 
@@ -435,37 +451,37 @@ theorem names_cons (hE : EnvOk E cx) (h : Rel B f s) (v : V) (vs : List V) :
     (nm E f.S v && nms E f.S vs) = cellsIn cx s (v :: vs) := by
   rw [nm_eq hE h, nms_eq hE h]; exact (namesIn_cons v vs).symm
 
-theorem stHints_ok {c : CallSite} : ∀ {hs : List LHint}, stHints c hs = true →
-    callStoreHints hs c = some hs.dropLast := by
-  have hr : ∀ {h : LHint}, resOf c h = true → (h == callRes c) = true := by
-    intro h hh
-    unfold resOf at hh
-    unfold callRes
-    split at hh
-    · split at hh
-      · next m hm =>
-          rw [hm]
-          simp only [band_eq, beq_eq', len_eq, Bool.and_eq_true] at hh
-          obtain ⟨h1, h2, h3, h4⟩ := hh
-          have h1 := beq_iff_eq.mp h1; have h2 := beq_iff_eq.mp h2; have h4 := beq_iff_eq.mp h4
-          subst h1 h2 h4
-          show (_ == _ && (_ == _ && (_ == m && _ == _))) = true
-          rw [h3]
-          simp [argBase]
-          omega
-      · cases hh
-    · split at hh
-      · next hm =>
-          rw [hm]
-          simp only [band_eq, beq_eq', Bool.and_eq_true] at hh
-          have h1 := beq_iff_eq.mp hh.1; have h2 := beq_iff_eq.mp hh.2
-          subst h1 h2
-          show (_ == _ && _ == _) = true
-          simp
-      · cases hh
+/-- The reservation `resOf` accepts is the call's. -/
+theorem resOf_ok {c : CallSite} {h : LHint} (hh : resOf c h = true) : (h == callRes c) = true := by
+  unfold resOf at hh
+  unfold callRes
+  split at hh
+  · split at hh
+    · next m hm =>
+        rw [hm]
+        simp only [band_eq, beq_eq', len_eq, Bool.and_eq_true] at hh
+        obtain ⟨h1, h2, h3, h4⟩ := hh
+        have h1 := beq_iff_eq.mp h1; have h2 := beq_iff_eq.mp h2; have h4 := beq_iff_eq.mp h4
+        subst h1 h2 h4
+        show (_ == _ && (_ == _ && (_ == m && _ == _))) = true
+        rw [h3]
+        simp
     · cases hh
-  have key : ∀ {hs : List LHint}, stHints c hs = true →
-      ∃ r, hs.getLast? = some r ∧ resOf c r = true ∧ (hs.dropLast.all fun h => (bufHint? h).isSome) = true := by
+  · split at hh
+    · next hm =>
+        rw [hm]
+        simp only [band_eq, beq_eq', Bool.and_eq_true] at hh
+        have h1 := beq_iff_eq.mp hh.1; have h2 := beq_iff_eq.mp hh.2
+        subst h1 h2
+        show (_ == _ && _ == _) = true
+        simp
+    · cases hh
+  · cases hh
+
+theorem stHints_ok {res : LHint → Bool} {r : LHint} (hr : ∀ {h}, res h = true → (h == r) = true) {hs : List LHint}
+    (h : stHints res hs = true) : storeHints hs r = some hs.dropLast := by
+  have key : ∀ {hs : List LHint}, stHints res hs = true →
+      ∃ r, hs.getLast? = some r ∧ res r = true ∧ (hs.dropLast.all fun h => (bufHint? h).isSome) = true := by
     intro hs
     induction hs with
     | nil => intro h; cases h
@@ -474,16 +490,15 @@ theorem stHints_ok {c : CallSite} : ∀ {hs : List LHint}, stHints c hs = true �
         cases hs with
         | nil => exact ⟨h, rfl, hh, rfl⟩
         | cons h' hs =>
-            change band _ (stHints c (h' :: hs)) = true at hh
+            change band _ (stHints res (h' :: hs)) = true at hh
             rw [band_eq, Bool.and_eq_true] at hh
             obtain ⟨r, h1, h2, h3⟩ := ih hh.2
             refine ⟨r, by rw [List.getLast?_cons_cons]; exact h1, h2, ?_⟩
             rw [List.dropLast_cons_cons, List.all_cons, h3, Bool.and_true]
             have := hh.1
             split at this <;> first | rfl | cases this
-  intro hs h
-  obtain ⟨r, h1, h2, h3⟩ := key h
-  unfold callStoreHints
+  obtain ⟨r', h1, h2, h3⟩ := key h
+  unfold storeHints
   rw [h1]
   simp only [hr h2, h3, Bool.and_self, ↓reduceIte]
 
@@ -519,6 +534,43 @@ theorem fire0_ok (hE : EnvOk E cx) (hz : z ≠ .no) (h : Rel B f s) {k : St → 
 
 theorem allS (h : Rel B f s) (l : List ℕ) : allL (bit f.S) l = l.all s.has := by
   rw [allL_eq]; congr 1; funext c; exact h.S c
+
+theorem storeArgs_ok {s : MSt} {nfp : ℕ} {args : List ℕ} (h : args.all s.has = true) : storeArgs s nfp args =
+    some (s.addHRun nfp argBase args.length) := need_of h
+
+/-- **A callee's frame stored**: what `storesK` accepts, `storesSt` accepts, for a reservation `res` that `resB` tests
+(`hres`) and that, what it reads written (`need`), writes `nfp` (`hneed`). The walk's state `f0` after it is `s0`'s,
+to which `storesSt` adds the stores' slots, those of `Ext.stores`. -/
+theorem storesK_ok (hE : EnvOk E cx) (hz : z ≠ .no) (h : Rel B f s) {p nfp back : ℕ} {args : List ℕ}
+    {resB : LHint → Bool} {res : LHint} {need : St → Bool} {k : St → R}
+    (hres : ∀ {h}, resB h = true → (h == res) = true)
+    (hneed : ∀ {f1 : St} {s1 : MSt}, Rel B f1 s1 → need f1 = true →
+      lhintIn cx [] s1 res = some (({ s1 with res := true } : MSt).add nfp))
+    (hw : storesK E p resB need nfp back args f k = z) :
+    ∃ s0 f0, storesSt cx s (hk E p) res nfp back args =
+        some ((((s0.addHRun nfp argBase args.length).addH nfp selfFp).addH nfp 1).addH nfp 0) ∧
+      Rel B f0 s0 ∧ k f0 = z := by
+  obtain ⟨b1, hw⟩ := chk_ok hz hw
+  obtain ⟨b2, hw⟩ := chk_ok hz hw
+  have e : hk E p = hintsOf E.HT p := by unfold hk; rw [ife_eq, ite_eq_left b1]
+  have key : ∀ (k : St → R), (match hintsOf E.HT p with
+        | [_] => pr E f fun st => chk (isNil st.q.hq) (k st)
+        | hs => fireHs E hs.dropLast f k) = z →
+      ∃ s1 f1, fireH cx s (hintsOf E.HT p).dropLast = some s1 ∧ Rel B f1 s1 ∧ k f1 = z := by
+    intro k hw
+    split at hw
+    · next h0 => rw [h0]; exact fire0_ok hE hz h hw
+    · exact fireHs_ok hE hz h hw
+  obtain ⟨s1, f1, h1, r1, hw⟩ := key _ hw
+  obtain ⟨b3, hw⟩ := chk_ok hz hw
+  rw [putRes_eq, setC_eq] at hw
+  have r2 := (r1.setRes true).ins nfp
+  obtain ⟨b4, hw⟩ := chk_ok hz hw
+  simp only [band_eq, allS r2, r2.S, Bool.and_eq_true] at b4
+  refine ⟨_, _, ?_, r2, hw⟩
+  have hn : (({ s1 with res := true } : MSt).add nfp).has nfp = true := MSt.has_add.mpr (Or.inl rfl)
+  simp only [storesSt, e, stHints_ok hres b2, h1, hneed r1 b3, Option.bind_some, storeArgs_ok b4.1]
+  exact need_of (by simp only [MSt.has, MSt.addHRun_S] at hn b4 ⊢; rw [hn, b4.2.1, b4.2.2]; rfl)
 
 end
 end LeanVM.Compiler.ModedWalk

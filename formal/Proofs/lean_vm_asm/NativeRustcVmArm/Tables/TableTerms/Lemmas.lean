@@ -18,6 +18,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeRustcVm.Trans
 open NativeVm.Model NativeRustcVm.Tables NativeRustcVm.Layout
 open NativeRustcVmArm.Sumcheck (Ctx At)
 open NativeRustcVm (wordOf ewsOf)
+open NativeRustcVm.Tables.TableTerms
 
 @[expose] public section
 

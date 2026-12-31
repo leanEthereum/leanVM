@@ -54,7 +54,7 @@ def tokens(s):
 
 
 def parse(s):
-    """A printed Lean term of `Mode.Sig`'s parts as Python: anonymous constructors as tuples, lists as
+    """A printed Lean term of a contract's parts (`sigc.py`) as Python: anonymous constructors as tuples, lists as
     lists, `.c a b` as `('c', a, b)`, `List.flatten l` flattened."""
     ts = tokens(s); pos = [0]
 

@@ -10,8 +10,8 @@ def _tup(x):
 
 
 # its chain is its own HeapBuf: it reads `z_vals` and `point1` over the count `count_g`, and returns the final row
-CONTRACTS = {'rs_eq_run': sig(range(5), None, [5], preR=[run(cell(0, [(c, 1)]), num(0), ex(4), 1, 0) for c in (2, 3)],
-                              postR=[run(cell(0, [(5, 1)]), num(0), num(64), 1, 0)])}
+CONTRACTS = {'rs_eq_run': sig(3, 1, preR=[run(cell(0, [(c, 1)]), num(0), ex(5), 1, 0) for c in (3, 4)],
+                              postR=[run(cell(0, [(6, 1)]), num(0), num(64), 1, 0)])}
 
 # as its Lean data says (`CoreMode.spRs`)
 SPLITS = {'rs_eq_run': _tup(lean_def('rs_eq_run', 'Fam', 'spRs'))}

@@ -92,15 +92,6 @@ def PublicInput.word1 (p : PublicInput) : E := E.ofLimbs (p.lanes 2) (p.lanes 3)
 
 An operand `o` names the word at `fp · o`, written `[o]`. -/
 
-/-- What a `DEREF` stores: a local word, the return address, or the frame pointer. -/
-inductive DerefMode
-  /-- A local word, `[o₃]`. -/
-  | cell
-  /-- The return address, `g² · pc`: two instructions on. -/
-  | pc
-  | fp
-  deriving DecidableEq
-
 /-- The bytes of a value: an output's first `20`. -/
 def keccakValueBytes : Nat := 20
 
@@ -163,9 +154,8 @@ inductive LeanIsaInstruction
   | mulNative (oA oB oC : K)
   /-- `[o] = k`. -/
   | setConstant (o : K) (k : E)
-  /-- `[o₁]` is in `K`, and the word at address `[o₁] · o₂` is the source `mode` selects
-  (`derefSource`); `[o₃]` is read in every mode. -/
-  | deref (o1 o2 o3 : K) (mode : DerefMode)
+  /-- `[o₁]` is in `K`, and the word at address `[o₁] · o₂` is `[o₃]`. -/
+  | deref (o1 o2 o3 : K)
   /-- `[o_c]`, `[o_d]`, `[o_f]` are in `K`; jump to `([o_d], [o_f])` if `[o_c] ≠ 0`. -/
   | jump (oc od of : K)
   /-- One Keccak-f[1600] permutation of the input its seventeen cells form
@@ -306,11 +296,6 @@ instance {F : Type} [DecidableEq F] : DecidableEq (Registers F) := fun x y ↦
 
 def Registers.next (registers : Registers K) : Registers K := ⟨g * registers.pc, registers.fp⟩
 
-def derefSource : DerefMode → Registers K → E → E
-  | .cell, _, v3 => v3
-  | .pc, registers, _ => ofK (g ^ 2 * registers.pc)
-  | .fp, registers, _ => ofK registers.fp
-
 /-- Execute an instruction with the memory reader `read`: read its words, check its relation, and
 return the next registers; `none` if a read or a check fails. A taken `JUMP` moves to any elements
 `(d, f)` of `K`, as in the specification and the verifier. The deployed executor also requires
@@ -335,12 +320,12 @@ def executeWith (read : K → Option E) (registers : Registers K) :
     let v ← read (registers.fp * o)
     guard (v = k)
     pure registers.next
-  | .deref o1 o2 o3 mode => do
+  | .deref o1 o2 o3 => do
     let p ← read (registers.fp * o1)
     guard (IsInK p)
     let v3 ← read (registers.fp * o3)
     let v2 ← read (p.limb 0 * o2)
-    guard (v2 = derefSource mode registers v3)
+    guard (v2 = v3)
     pure registers.next
   | .jump oc od of => do
     let c ← read (registers.fp * oc)
@@ -438,13 +423,6 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-! ## The bytecode encoding (specification §8.1) -/
 
-/-- The `DEREF` store-mode flags `(f_pc, f_fp)`: `cell ↦ (0, 0)`, `pc ↦ (1, 0)`, `fp ↦ (0, 1)`
-(specification §7.4). -/
-def derefFlags : DerefMode → K × K
-  | .cell => (0, 0)
-  | .pc => (1, 0)
-  | .fp => (0, 1)
-
 /-- `KECCAK`'s flag word: bit `0` `odd`, `1` `outOdd`, `2` `val`, `3` `state`, `4` `two`, `5 + c`
 under `place = some c`. -/
 def keccakFlagWord (f : KeccakFlags) : K :=
@@ -452,16 +430,14 @@ def keccakFlagWord (f : KeccakFlags) : K :=
     16 * f.two.toNat + (f.place.map fun c ↦ 2 ^ (5 + c.val)).getD 0)
 
 /-- The bus entry of an instruction, `(opcode, op₁, …, op₁₂)`: slots 3 to 15 of specification
-§8.1, the thirteen public columns: offsets as g-powers, a `SET` immediate as its three limbs, the
-`DEREF` store-mode flags as `0` or `1`, `KECCAK`'s ten offsets and flag word, unused slots zero. -/
+§8.1, the thirteen public columns: offsets as g-powers, a `SET` immediate as its three limbs,
+`KECCAK`'s ten offsets and flag word, unused slots zero. -/
 def busEntry : LeanIsaInstruction → Vector K 13
   | .xor oA oB oC => #v[Opcode.xor.busCode, oA, oB, oC, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   | .mulNative oA oB oC => #v[Opcode.mulNative.busCode, oA, oB, oC, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   | .setConstant o k =>
       #v[Opcode.setConstant.busCode, o, k.limb 0, k.limb 1, k.limb 2, 0, 0, 0, 0, 0, 0, 0, 0]
-  | .deref o1 o2 o3 mode =>
-      #v[Opcode.deref.busCode, o1, o2, o3, (derefFlags mode).1, (derefFlags mode).2, 0, 0, 0, 0,
-        0, 0, 0]
+  | .deref o1 o2 o3 => #v[Opcode.deref.busCode, o1, o2, o3, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   | .jump oc od of => #v[Opcode.jump.busCode, oc, od, of, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   | .keccak om otail ob8 ocap oout ox flags =>
       #v[Opcode.keccak.busCode, om 0, om 1, om 2, om 3, otail, ob8, ocap, oout, ox 0, ox 1,

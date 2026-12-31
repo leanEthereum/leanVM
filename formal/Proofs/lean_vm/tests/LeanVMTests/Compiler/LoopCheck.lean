@@ -5,7 +5,8 @@ import LeanVMTests.Compiler.Moded
 # The loop-shape check on the test programs
 
 `Compiler.Complete.loopB` (a clause of `Compiled.Cpl.ModedFacts`) accepts every function of the compiler's
-test programs as placed, and rejects a loop count at a call of a function that is no loop helper.
+test programs as placed, and rejects a loop count at a call of a function that is no loop helper, and a call or a fused
+dispatch that reserves one frame for a loop helper.
 -/
 
 open LeanVM.Core LeanVM.Compiler LeanVMTests.Programs LeanVMTests.Compiler.Moded
@@ -34,10 +35,21 @@ def counts (t : TestProgram) : List LoopCount :=
 
 /-- A call of `f` reserving a constant run of two frames. -/
 def loopCall (f : String) : PStmt :=
-  .call [] ⟨LeanVM.Dsl.fnCode f, 0, 0, 0, [], [], some (.constant 2), false⟩
+  .call [] ⟨LeanVM.Dsl.fnCode f, 0, 0, 0, 0, [], [], some (.constant 2)⟩
 
 #guard programs.all fun t => (placed t).all fun (tf, pf, _) =>
   !Complete.loopB (loops t) tf { pf with fn := { pf.fn with body := loopCall "f" :: pf.fn.body } }
+
+/-- `pf` with the placed statement `s` in front. -/
+def withFirst (pf : Placed) (s : PStmt) : Placed := { pf with fn := { pf.fn with body := s :: pf.fn.body } }
+
+/-- The call sites of `pf` that reserve a run of frames: their callees are loop helpers. -/
+def runSites (pf : Placed) : List CallSite := (Complete.callSites pf.fn.body).filter (·.loop.isSome)
+
+-- A call of a loop helper that reserves one frame, no run, is rejected, and so is a fused dispatch into a loop helper.
+#guard programs.all fun t => (placed t).all fun (tf, pf, _) => (runSites pf).all fun cs =>
+  !Complete.loopB (loops t) tf (withFirst pf (.call [] { cs with loop := none })) &&
+    !Complete.loopB (loops t) tf (withFirst pf (.dispatch [] [cs.callee] 0 0 0 0 0 0 [] []))
 
 /-- A conditional call of each callee of a loop count of `pf`, its guard no sum of its start and
 its end. -/

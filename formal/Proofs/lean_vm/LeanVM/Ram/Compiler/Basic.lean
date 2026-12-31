@@ -74,8 +74,7 @@ def rules : List (Name × Name) := [
   -- the guest decoder's tables (`Guest/DecoderTables/GuestTables.lean`), as literals
   (`LeanVM.Guest.DecoderTables.guestEntries, ``Rule.literalNats),
   (`LeanVM.Guest.DecoderTables.guestArgCounts, ``Rule.literalNats),
-  (`LeanVM.Guest.DecoderTables.guestRetCounts, ``Rule.literalNats),
-  (`LeanVM.Guest.DecoderTables.guestRegistered, ``Rule.literalNats)
+  (`LeanVM.Guest.DecoderTables.guestRetCounts, ``Rule.literalNats)
 ]
 
 /-- The rules that thread the dictionary (`RunsS`), by head constant: its reads and writes, and

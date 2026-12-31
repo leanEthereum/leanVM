@@ -67,7 +67,7 @@ theorem cp_pops (hv : (Memory.Tree.node fn_idx% «certify_placement» σ bufs ki
   have h0 := Memory.Tree.retKids hv find_cp
   rw [← List.drop_zero (l := Fn.body _)] at h0
   obtain ⟨k1, h0, -⟩ := h0.dropMute noWitS_mute (segOk_parts h1)
-  obtain ⟨k2, p2, h0, e, -⟩ := h0.dropAtom (a := 138) (stmtAt_sound h2)
+  obtain ⟨k2, p2, h0, e, -⟩ := h0.dropAtom (a := pos% «certify_placement» "group_order" + 1) (stmtAt_sound h2)
   rw [e, h0.endMute noWitS_mute (Arm.noWitBlockG_mute h3)]
   rfl
 
@@ -109,7 +109,7 @@ theorem vs_pops (hv : (Memory.Tree.node fn_idx% «verify_sub» σ bufs kids).Val
         (((List.range 6).map fun k => V.n ((val% «verify_sub» "fs0@3") + k)).map σ) ∧
       tos.name = vsOpen[i] ∧
       tos.Valid coreProgram rd
-        (([val% «verify_sub» "rate_sel", val% «verify_sub» "sumcheck_target~1", val% «verify_sub» "target@151",
+        (([val% «verify_sub» "rate_sel", val% «verify_sub» "sumcheck_target~1", val% «verify_sub» "batch_target",
           val% «verify_sub» "x@9", val% «verify_sub» "x@10", val% «verify_sub» "g_total", val% «verify_sub» "cursor@3",
           val% «verify_sub» "sumcheck_target~3", val% «verify_sub» "g_squares"].map V.n).map σ)
         (((List.range 5).map fun k => V.n ((val% «verify_sub» "sumcheck_target") + k)).map σ) ∧ tcp ∈ kids ∧ tvt ∈ kids ∧ tos ∈ kids ∧

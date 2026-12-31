@@ -125,12 +125,6 @@ noncomputable def popsOf (ed : List Ev) : List Pop := splice X.rd X.σ ed X.kps
 /-- The values the path reads (`readsP`), whose words the frame holds. -/
 noncomputable def reads : List V := readsP X.tf.core.params X.tf.core.body X.σ X.es X.vs
 
-/-- **The `cellAddress` hints of `H` find their words**: each pointer cell holds the address of
-its cell (the frame pointer's `DEREF` they sit on, `FpSem`, gives it). -/
-def CAOk (H : List LHint) : Prop :=
-  ∀ q c, LHint.resolved (.cellAddress q c) ∈ H →
-    X.fp + c < maxCells ∧ X.fp + q < X.U ∧ X.M (X.fp + q) = ofK (g ^ (X.fp + c))
-
 /-! ## What the walk assumes -/
 
 /-- **What the walk of one instance assumes**: the executor's table at the function's code
@@ -323,7 +317,7 @@ end IW
 /-- **One instruction of the placed body** (`PStmt.op`), its hints firing first (`stepOp`), or an
 arm's exit (`exit`): from the track `a` holding `WInv` and the instructions' meaning on the honest
 memory (`OpSem`, a taken jump's target in the table, an exit's jump table read's selector in
-range, the frame pointer's `DEREF`'s pointer cell, `FpSem`), a tracked segment to the next
+range), a tracked segment to the next
 instruction (or the jump's words), the check's atoms passed `as`
 entered, its `HeapBuf` hints fired (paired with the path's, the bump pointer at the instance's
 next `HeapBuf`, no callee reserved yet). -/
@@ -332,8 +326,7 @@ def OpTrackedStmt : Prop :=
     (st st' : MSt), chkS X.cx (.op h o) pos exit cs st = some (st', cs') →
     (exit = true → st'.hq = []) →
     (blockOps X.pf.fn.body 0)[pos]? = some o →
-    ∀ (P : Prop) (KJ : E → E → Prop), OpSem X.Γ (addressOfIndex X.fp) o pos P KJ →
-    FpSem X.Γ (addressOfIndex X.fp) o →
+    ∀ (P : Prop) (KJ : E → E → Prop), OpSem X.Γ (addressOfIndex X.fp) o P KJ →
     (∀ d fv, KJ d fv → ∃ pc' fp', g ^ pc' = d.limb 0 ∧ g ^ fp' = fv.limb 0 ∧
       pc' < X.C.ops.size ∧ fp' < maxCells) →
     (exit = true → ∀ x first dst, o = .slot x first dst → X.SelIn x first) →
@@ -370,7 +363,7 @@ def HeadTrackedStmt : Prop :=
 after its hints: one tracked step to the next instruction. -/
 def InstrTrackedStmt : Prop :=
   ∀ (X : IW), X.Ok → ∀ (pos : ℕ) (o : LOp), (blockOps X.pf.fn.body 0)[pos]? = some o →
-    o.isJump = false → Holds X.L (X.pc0 + pos) (addressOfIndex X.fp) (X.Γ.R o) →
+    o.isJump = false → Holds X.L (addressOfIndex X.fp) (X.Γ.R o) →
     ∀ (a a1 a2 : Track),
       LeanVM.Prover.Exec.HintsAt X.C X.M X.U X.fp a ((X.C.hints[X.pc0 + pos]?).getD []) a1 →
       (∀ op, LeanVM.Compiler.OpOf o op → LeanVM.Prover.Exec.OpAt X.M X.fp a1 op a2) →

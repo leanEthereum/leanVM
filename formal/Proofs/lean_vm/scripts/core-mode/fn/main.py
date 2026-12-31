@@ -9,41 +9,42 @@ _TABS_LEN = guest_const('SPLIT_TAB') + 2 * guest_const('SPLIT_TAB_LEN')
 def _dup(o_tab, o_n):
     """`main_loop0`, `main_loop1`, `main_loop2` `(x, n, table, declared)`: from `x` to `n`, the entries in the slots
     `table·(declared·x)^SLOT_CELLS` hinted, the first `CLAIM_CELLS` cells of each."""
-    return sig(range(6), 6, [], term=['(%s, %s)' % (ex(2), ex(3))],
-               postL=[run(cell(0, [(o_tab, 1), (o_n, _SL)]), ex(2), ex(3), _SL, d) for d in range(_CC)])
+    return sig(4, 0, term=['(%s, %s)' % (ex(3), ex(4))],
+               postL=[run(cell(0, [(o_tab, 1), (o_n, _SL)]), ex(3), ex(4), _SL, d) for d in range(_CC)])
 
 
 def _bytes(o):
-    """`tabs[g^v] = v` for each byte `v`, read at hinted bytes' exponents (`byte_value`), `tabs` the parameter at `o`."""
+    """`tabs[g^v] = v` for each byte `v`, read at hinted bytes' exponents (`byte_value`), `tabs` the parameter in frame
+    cell `o`."""
     return run(cell(0, [(o, 1)]), num(0), num(guest_const('BYTE_VALUES')), 1, 0)
 
 
 # `main_loop3(xi, bound, lx_last_g, lx_table)`: from `xi` to `bound`
-CONTRACTS = {'main_loop0': _dup(4, 5), 'main_loop1': _dup(4, 5), 'main_loop2': _dup(4, 5),
-             'main_loop3': sig(range(6), 6, [], term=['(%s, %s)' % (ex(2), ex(3))]),
+CONTRACTS = {'main_loop0': _dup(5, 6), 'main_loop1': _dup(5, 6), 'main_loop2': _dup(5, 6),
+             'main_loop3': sig(4, 0, term=['(%s, %s)' % (ex(3), ex(4))]),
              # `main_loop4(xj, bound, lean_sphincs_last_g, sp_marks, lean_sphincs_table, tabs)`: the same over the
              # leanSPHINCS table
-             'main_loop4': sig(range(8), 8, [], preR=[_bytes(7)], term=['(%s, %s)' % (ex(2), ex(3))])}
+             'main_loop4': sig(6, 0, preR=[_bytes(8)], term=['(%s, %s)' % (ex(3), ex(4))])}
 
 
 def _out(o, s):
-    """The `s` cells a child writes at `x^s` into the buffer at parameter `o`, from `xc` to `n`."""
-    return [run(cell(0, [(o, 1)]), ex(2), ex(3), s, d) for d in range(s)]
+    """The `s` cells a child writes at `x^s` into the buffer at the parameter in frame cell `o`, from `xc` to `n`."""
+    return [run(cell(0, [(o, 1)]), ex(3), ex(4), s, d) for d in range(s)]
 
 
 def _raw_lean_pcs():
     """`main_loop5(xp, bound, pc_last_g, pc_marks, pc_table, tabs)`: from `xp` to `bound`, with, through `tabs`, the
     window table and the two split tables past it. A statement's cells in `pc_table` are written at a hinted offset,
     so no run here names them."""
-    return sig(range(8), 8, [], preR=[run(cell(0, [(7, 1)]), num(0), num(_TABS_LEN), 1, 0)],
-               term=['(%s, %s)' % (ex(2), ex(3))])
+    return sig(6, 0, preR=[run(cell(0, [(8, 1)]), num(0), num(_TABS_LEN), 1, 0)],
+               term=['(%s, %s)' % (ex(3), ex(4))])
 
 
 def _pin():
     """`main_loop6(xs, bound, pc_table)`: from `xs` to `bound`, the third, fourth and fifth cells of the slots of
     `pc_table`, `SLOT_CELLS` cells a slot."""
-    return sig(range(5), 5, [], preR=[run(cell(0, [(4, 1)]), ex(2), ex(3), _SL, d) for d in (2, 3, 4)],
-               term=['(%s, %s)' % (ex(2), ex(3))])
+    return sig(3, 0, preR=[run(cell(0, [(5, 1)]), ex(3), ex(4), _SL, d) for d in (2, 3, 4)],
+               term=['(%s, %s)' % (ex(3), ex(4))])
 
 
 def _kids():
@@ -52,21 +53,21 @@ def _kids():
     in the three tables' slots; it writes each child's next mark `written[xc·g]`, its `DEFER_STMT_CELLS` carried cells,
     its two DA digest cells and its two statement digest cells."""
     tab = lambda o, hi: [run(cell(0, [(o, 1)]), num(0), ex(hi), _SL, d) for d in range(_CC)]
-    return sig(range(16), 16, [], pre=[cell(0, [(2, 1), (4, 1)])], preR=tab(5, 6) + tab(7, 8) + tab(9, 10),
-               term=['(%s, %s)' % (ex(2), ex(3))],
-               postR=[run(cell(0, [(4, 1)]), ex(2), ex(3), 1, 1)] + _out(11, guest_const('DEFER_STMT_CELLS'))
-               + _out(12, 2) + _out(15, 2))
+    return sig(14, 0, pre=[cell(0, [(3, 1), (5, 1)])], preR=tab(6, 7) + tab(8, 9) + tab(10, 11),
+               term=['(%s, %s)' % (ex(3), ex(4))],
+               postR=[run(cell(0, [(5, 1)]), ex(3), ex(4), 1, 1)] + _out(12, guest_const('DEFER_STMT_CELLS'))
+               + _out(13, 2) + _out(16, 2))
 
 
 def _proofs():
     """`main_loop8(xc, n, child_pi, iv_0, iv_1, g_squares, child_fresh)`: from `xc` to `n`, with each child's two
     statement digest cells and `verify_sub`'s exponent table at `g_squares`; it writes each child's `DEFER_SIZE` fresh
     cells."""
-    g = cell(0, [(7, 1)])
-    return sig(range(9), 9, [], pre=[g],
-               preR=_out(4, 2) + [run(g, num(0), num(lean_def_at('B1/Bits/Tables.lean', 'expTabN')), 1, 0),
+    g = cell(0, [(8, 1)])
+    return sig(7, 0, pre=[g],
+               preR=_out(5, 2) + [run(g, num(0), num(lean_def_at('B1/Bits/Tables.lean', 'expTabN')), 1, 0),
                                   run(g, num(1), num(34), 1, 2 ** 64 - 2)],
-               term=['(%s, %s)' % (ex(2), ex(3))], postR=_out(8, guest_const('DEFER_SIZE')))
+               term=['(%s, %s)' % (ex(3), ex(4))], postR=_out(9, guest_const('DEFER_SIZE')))
 
 
 CONTRACTS['main_loop5'] = _raw_lean_pcs()
@@ -136,9 +137,9 @@ def count_parts(g, OPS):
 # ---- its deployed words and instructions (`scripts/count/deployed.py`, `B1.Main.mainWords`, `Budget.mainInstrs`)
 
 def tail_words(W, stable):
-    """`Deployed.tailN` of `stable`: the words the back end's skipped call reserves, its header, parameters and
-    self cell."""
-    return 2 + len(W.g.fns[W.g.by[W.L(stable)]]['params']) + 1
+    """`Deployed.tailN` of `stable`: the words the back end's skipped call reserves, its header, the frame's own frame
+    pointer and its parameters."""
+    return 3 + len(W.g.fns[W.g.by[W.L(stable)]]['params'])
 
 
 def deployed_value(W, name):

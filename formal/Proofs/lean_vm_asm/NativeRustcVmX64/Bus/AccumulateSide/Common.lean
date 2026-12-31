@@ -2,7 +2,7 @@ module
 
 public import NativeRustcVmX64.Bus.AccumulateSide.Exec
 public import NativeRustcVmX64.Bus.AccumulateSide.Track
-public import NativeRustcVmX64.Bus.AccumulateSide.Model
+public import NativeRustcVm.Bus.AccumulateSide
 public import NativeRustcVmX64.Bus.Common
 
 /-!
@@ -141,15 +141,7 @@ theorem le_ev : F + evaluateStack ≤ N := by decide
 
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by decide
 theorem slots_ge : ∀ p ∈ slots, 240 ≤ p.1 := by decide
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
-
 theorem isLoc_of_loc0 {s : Sym} (h : loc0 s = true) : isLoc s = true := by
-  match s, h with
-  | .reg _, _ => rfl
-  | .lit _, _ => rfl
-  | .load 0 _ 8, _ => rfl
-
-theorem loc0_of_callOk {lo n : Nat} {s : Sym} (h : callOk lo n s = true) : loc0 s = true := by
   match s, h with
   | .reg _, _ => rfl
   | .lit _, _ => rfl
@@ -183,11 +175,6 @@ theorem Pre.outs_frame (h : Pre L rows bl Fm SL m0) {q : BitVec 64} (hq : outs m
       h.forms_nw h.frame_nw hq
   · exact NativeRustcVm.Apart.not_inRange (apart_frame h.scratchOk.2 h.spN le_F)
       h.scratchOk.1.2 h.frame_nw hq
-
-/-- A frame byte is no byte of the forms. -/
-theorem Pre.frame_not_outs (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < F + 8) :
-    ¬ outs m0 (off (fb m0) j) := fun hq ↦
-  h.outs_frame hq (inRange_off_self hj (by have := h.frame_nw; unfold NativeRustcVm.NoWrap at this; omega))
 
 /-- A frame byte outside `[lo, lo + n)`. -/
 theorem Pre.not_loc (h : Pre L rows bl Fm SL m0) {lo n j : Nat} (hj : j < F + 8)

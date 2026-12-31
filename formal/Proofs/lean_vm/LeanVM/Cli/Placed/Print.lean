@@ -65,7 +65,6 @@ def pRHint : RHint → String
   | .windowsExp v d a b c e => s!"(.windowsExp {v} {pDest d} {a} {b} {c} {e})"
   | .fieldLimbs v b l => s!"(.fieldLimbs {v} {b} {l})"
   | .inverse v d => s!"(.inverse {v} {d})"
-  | .cellAddress p c => s!"(.cellAddress {p} {c})"
 
 def pCount : LoopCount → String
   | .constant n => s!"(.constant {n})"
@@ -92,24 +91,24 @@ def pOp : LOp → String
   | .set o k => s!"(.set {o} {pKVal k})"
   | .xor a b c => s!"(.xor {a} {b} {c})"
   | .mul a b c => s!"(.mul {a} {b} {c})"
-  | .deref a b c m => s!"(.deref {a} {b} {c} {match m with | .cell => ".cell" | .pc => ".pc" | .fp => ".fp"})"
+  | .deref a b c => s!"(.deref {a} {b} {c})"
   | .jump a b c => s!"(.jump {a} {b} {c})"
   | .slot x f d => s!"(.slot {x} {f} {d})"
   | .keccak a b c d e f g h i j fl => s!"(.keccak {a} {b} {c} {d} {e} {f} {g} {h} {i} {j} {flagsName fl})"
 
 partial def pStmt : PStmt → String
   | .op h o => s!"(.op {pHints h} {pOp o})"
-  | .ite h c b s z e ed one n =>
-      s!"(.ite {pHints h} {c} {b} {s} {pList (z.map pStmt)} {pBool e} {ed} {one} {pList (n.map pStmt)})"
-  | .chain h j x e one s fs st =>
-      s!"(.chain {pHints h} {j} {x} {e} {one} {s} {pNats fs} \
+  | .ite h c b z e ed one n =>
+      s!"(.ite {pHints h} {c} {b} {pList (z.map pStmt)} {pBool e} {ed} {one} {pList (n.map pStmt)})"
+  | .chain h j x e one fs st =>
+      s!"(.chain {pHints h} {j} {x} {e} {one} {pNats fs} \
         {pList (st.map fun a => pList (a.map fun b => pList (b.map pStmt)))})"
   | .call h c =>
       let loop := match c.loop with
         | none => "none"
         | some l => s!"(some {pCount l})"
-      s!"(.call {pHints h} ⟨{c.callee}, {c.nfp}, {c.entry}, {c.oc}, {pNats c.args}, {pNats c.rets}, {loop}, \
-        {pBool c.tail}⟩)"
+      s!"(.call {pHints h} ⟨{c.callee}, {c.nfp}, {c.entry}, {c.oc}, {c.back}, {pNats c.args}, {pNats c.rets}, \
+        {loop}⟩)"
   | .loopNext h c n e oc one a k =>
       s!"(.loopNext {pHints h} {c} {n} {e} {oc} {one} {pNats a} \
         {pList (k.map fun (p, x, y, z) => s!"({p}, {x}, {y}, {z})")})"
@@ -129,8 +128,8 @@ mutual
 partial def flagsS (acc : List (String × KeccakFlags)) : PStmt → List (String × KeccakFlags)
   | .op _ (.keccak _ _ _ _ _ _ _ _ _ _ fl) =>
       if acc.any (·.1 == flagsName fl) then acc else acc ++ [(flagsName fl, fl)]
-  | .ite _ _ _ _ z _ _ _ n => flagsB (flagsB acc z) n
-  | .chain _ _ _ _ _ _ _ st => st.foldl (fun acc as => as.foldl flagsB acc) acc
+  | .ite _ _ _ z _ _ _ n => flagsB (flagsB acc z) n
+  | .chain _ _ _ _ _ _ st => st.foldl (fun acc as => as.foldl flagsB acc) acc
   | _ => acc
 partial def flagsB (acc : List (String × KeccakFlags)) (b : List PStmt) : List (String × KeccakFlags) :=
   b.foldl flagsS acc
@@ -178,7 +177,7 @@ inductive Slice where
   /-- Arms `j` on of the `match` whose table is at `first`. -/
   | arms (first j : Nat) (as : List (List PStmt))
   /-- The three first instructions of the chain, whose stages have `n` instructions. -/
-  | head (join x entry one sfp first n : Nat)
+  | head (join x entry one first n : Nat)
 
 /-- A slice with its name in its function and its first instruction. -/
 structure Piece where
@@ -208,7 +207,7 @@ def partsOf (j : Nat) (body : List PStmt) : List Part := Id.run do
     let name := s!"{j}_{out.size}"
     let size := blockSize r
     let mut part := Part.block ⟨name, pos, size, .block r⟩
-    if let [s@(.chain _ join x entry one sfp firsts stages)] := r then
+    if let [s@(.chain _ join x entry one firsts stages)] := r then
       if maxSlice < size then
         let mut q := pos + 3
         let mut sts : Array (List Piece) := #[]
@@ -218,7 +217,7 @@ def partsOf (j : Nat) (body : List PStmt) : List Part := Id.run do
             ps := ps.push ⟨s!"{name}_{k}_{ps.size}", q, armsSize as, .arms (firsts.getD k 0) a as⟩
             q := q + armsSize as
           sts := sts.push ps.toList
-        part := .chain name s ⟨s!"{name}_h", pos, 3, .head join x entry one sfp (firsts.headD 0) (stagesSize stages)⟩
+        part := .chain name s ⟨s!"{name}_h", pos, 3, .head join x entry one (firsts.headD 0) (stagesSize stages)⟩
           sts.toList
     out := out.push part
     pos := pos + size

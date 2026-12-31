@@ -64,7 +64,6 @@ def hintEqB : EHint → EHint → Bool
   | .alloc a1 a2, .alloc b1 b2 => a1 == b1 && a2 == b2
   | .allocDyn a1 a2, .allocDyn b1 b2 => a1 == b1 && a2 == b2
   | .allocArm a1 a2 a3, .allocArm b1 b2 b3 => a1 == b1 && a2 == b2 && a3 == b3
-  | .cellAddress a1 a2, .cellAddress b1 b2 => a1 == b1 && a2 == b2
   | .witnessStack a1 a2 a3, .witnessStack b1 b2 b3 => a1 == b1 && a2 == b2 && a3 == b3
   | .witnessHeap a1 a2 a3 a4, .witnessHeap b1 b2 b3 b4 => a1 == b1 && a2 == b2 && a3 == b3 && a4 == b4
   | .log2Ceil a1 a2 a3 a4, .log2Ceil b1 b2 b3 b4 => bitsEqB a1 b1 && a2 == b2 && a3 == b3 && a4 == b4

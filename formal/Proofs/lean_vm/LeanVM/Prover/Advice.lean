@@ -80,7 +80,6 @@ def hint : P Hint := do
     let sel ← nat
     let n ← nat
     return .allocArm ptr sel (← many n nat)
-  | "ca" => return .cellAddress (← nat) (← nat)
   | "ws" => return .witnessStack (← tok) (← nat) (← nat)
   | "wh" => return .witnessHeap (← tok) (← nat) (← nat) (← nat)
   | "lc" => return .log2Ceil (← dest) (← nat) (← nat) (← nat)

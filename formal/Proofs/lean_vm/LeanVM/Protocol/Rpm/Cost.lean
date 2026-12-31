@@ -41,7 +41,7 @@ queries at most `N · 2^30` (`isWeightBound_of_isTotalQueryBound`):
 
 * `isWeightBound_verifier`: the verifier, `13787` queries, at most `verifierPermCalls`;
 * `isWeightBound_romHonest`: the honest prover then the verifier, `completenessQueries fuel =
-  13789 + 55143 · (2^31 + 2·fuel + 2)` queries, at most `completenessPermCalls fuel`.
+  13789 + 55141 · (2^31 + 2·fuel + 2)` queries, at most `completenessPermCalls fuel`.
 -/
 
 namespace LeanVM.RpmVcv
@@ -689,11 +689,11 @@ theorem shaped_of {prog : LeanIsaProgram} {input : PublicInput} {t : Execution p
 
 end Prover
 
-/-- **A prover of at most `2 + 55143 · (2^31 + 2·fuel + 2)` short queries and the verifier make
+/-- **A prover of at most `2 + 55141 · (2^31 + 2·fuel + 2)` short queries and the verifier make
 at most `completenessPermCalls fuel` permutation calls.** -/
 theorem isWeightBound_proverVerifier {X : OracleComp KeccakCalls Proof} (prog : LeanIsaProgram)
     (input : PublicInput) {fuel : ℕ}
-    (hX : IsTotalQueryBound X (2 + 55143 * (2 ^ 31 + 2 * fuel + 2)))
+    (hX : IsTotalQueryBound X (2 + 55141 * (2 ^ 31 + 2 * fuel + 2)))
     (hXq : AllQueriesSatisfy X Short) :
     Common.QueryCostAtMost (X >>= fun proof ↦ verifierWithHash callKeccak256 callKeccakF1600 prog input proof) hashBlocks
       (completenessPermCalls fuel) := by
@@ -711,17 +711,16 @@ theorem isWeightBound_proverVerifier {X : OracleComp KeccakCalls Proof} (prog : 
       allQ_verifier prog input proof).mono fun _ h ↦ hashBlocks_le_of_short h)
 
 /-- The specification's honest prover of any strategy makes at most
-`2 + 55143 · (2^31 + 2·fuel + 2)` queries. -/
+`2 + 55141 · (2^31 + 2·fuel + 2)` queries. -/
 theorem isTotalQueryBound_romHonestComp (prog : LeanIsaProgram) (input : PublicInput) (S : Strategy)
     (fuel : ℕ) :
     IsTotalQueryBound (Rom.honestComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S fuel)
-      (2 + 55143 * (2 ^ 31 + 2 * fuel + 2)) := by
+      (2 + 55141 * (2 ^ 31 + 2 * fuel + 2)) := by
   have h := Rom.isTotalQueryBound_honestComp
     (costLE_leanVmProgram (bytecodeWords prog) (publicInputDigest input)) S fuel
     (σ := leanVmSeed (bytecodeWords prog) (publicInputDigest input))
-  have hc : leanVmCost = 55143 := by decide +kernel
-  rw [hc] at h
+  rw [leanVmCost_eq] at h
   exact h
 
 /-- **The specification's honest prover at an honest witness, then the verifier, make at most

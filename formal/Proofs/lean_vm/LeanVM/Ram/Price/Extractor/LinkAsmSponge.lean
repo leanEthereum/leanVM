@@ -435,13 +435,8 @@ theorem publicInputDigest_price_le (input : PublicInput) :
 
 theorem busEntry_price_le (i : LeanIsaInstruction) :
     LeanVM.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price i ≤ 6200 := by
-  have hd (m : DerefMode) :
-      LeanVM.Ram.Auto.LeanVM.Arithmetization.derefFlags.c0.price m ≤ 91 := by
-    rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.derefFlags.c0.price_eq]
-    cases m <;> dsimp only <;> price_omega
   rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price_eq]
   cases i with
-  | deref o1 o2 o3 mode => have := hd mode; dsimp only; price_omega
   | keccak om otail ob8 ocap oout ox flags =>
     have h2 (a : ℕ) (ha : a < 2) : Fin.ofNat.c1.price a ≤ 47 := by
       have := op_le_word (o := .modulo) (a := a) (b := 2) (by omega) (by decide)

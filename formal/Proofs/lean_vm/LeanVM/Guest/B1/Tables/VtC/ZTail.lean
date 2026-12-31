@@ -47,13 +47,7 @@ abbrev vtZtHi : ℕ := pos% «verify_tables» "s73#0[5]" + 1
 
 /-- The tail's statements evaluation alone does not settle. -/
 noncomputable def zTRest : List Stmt := [
-    .atom (.keccak ([.n (val% «verify_tables» "rate[0]@53"), .n (val% «verify_tables» "rate[1]@53"),
-        .n (val% «verify_tables» "rate[2]@53"), .n (val% «verify_tables» "rate[3]@53"),
-        .n (val% «verify_tables» "rate[4]@52"), .n (val% «verify_tables» "rate[5]@52"),
-        .n (val% «verify_tables» "rate[6]@52"), .n (val% «verify_tables» "rate[7]@52"),
-        .n (val% «verify_tables» "nxt[8]@52"), .n (val% «verify_tables» "nxt[9]@52"),
-      .n (val% «verify_tables» "nxt[10]@52"), .n (val% «verify_tables» "nxt[11]@52"),
-          .n (val% «verify_tables» "nxt[12]@52")] ++ zeroSlots vtZ) (vRun vtLastOut 13) fsFlags),
+    vtLastT,
     .atom (.assertInK (.n (val% «verify_tables» "lo[0]@1")) (.n (val% «verify_tables» "hi@1"))),
     .atom (.assertInK (.n (val% «verify_tables» "lo[0]@2")) (.n (val% «verify_tables» "hi@2"))),
     .atom (.load (.n (val% «verify_tables» "s67#2")) (.n (val% «verify_tables» "claim_pool")) nPooled),
@@ -81,54 +75,17 @@ local notation "σv" => vtσ rd w args
 
 /-- **The last permutation holds** by evaluation, the state cells it reads `KECCAK` cells. -/
 theorem vtZt_perm (hl : args.length = 16) (hst : ∀ v ∈ vtStateIn vtNPerm, (σv v).limb 2 = 0) :
-    VSH (coreProgram.Rel rd) rd σv (.atom (.keccak ([.n (val% «verify_tables» "rate[0]@53"),
-    .n (val% «verify_tables» "rate[1]@53"), .n (val% «verify_tables» "rate[2]@53"),
-    .n (val% «verify_tables» "rate[3]@53"), .n (val% «verify_tables» "rate[4]@52"),
-    .n (val% «verify_tables» "rate[5]@52"),
-      .n (val% «verify_tables» "rate[6]@52"), .n (val% «verify_tables» "rate[7]@52"),
-          .n (val% «verify_tables» "nxt[8]@52"), .n (val% «verify_tables» "nxt[9]@52"),
-          .n (val% «verify_tables» "nxt[10]@52"), .n (val% «verify_tables» "nxt[11]@52"),
-          .n (val% «verify_tables» "nxt[12]@52")] ++ zeroSlots vtZ) (vRun vtLastOut 13) fsFlags)) := by
+    VSH (coreProgram.Rel rd) rd σv vtLastT := by
   have hzs := vt_zeros (rd := rd) (w := w) (args := args) hl
-  have q0 := vtc_packTop (rd := rd) (wo := w) hl (x := .n (val% «verify_tables» "x@207")) (b :=
-      (val% «verify_tables» "x@207") + 1) (t := dsObserve)
-    (pos := (pos% «verify_tables» "x@207") + 1) (by simp) (by decide +kernel)
-  have q1 := vtc_packTop (rd := rd) (wo := w) hl (x := .n (val% «verify_tables» "x@208")) (b :=
-      (val% «verify_tables» "x@208") + 1) (t := dsObserve)
-    (pos := (pos% «verify_tables» "x@208") + 1) (by simp) (by decide +kernel)
-  have q2 := vtc_packTop (rd := rd) (wo := w) hl (x := .n (val% «verify_tables» "x@209")) (b :=
-      (val% «verify_tables» "x@209") + 1) (t := dsObserve)
-    (pos := (pos% «verify_tables» "x@209") + 1) (by simp) (by decide +kernel)
-  have q3 := vtc_packTop (rd := rd) (wo := w) hl (x := .n (val% «verify_tables» "x@210")) (b :=
-      (val% «verify_tables» "x@210") + 1) (t := dsObserve)
-    (pos := (pos% «verify_tables» "x@210") + 1) (by simp) (by decide +kernel)
-  exact vtB_keccakAt (rd := rd) (wo := w) (ins := [.n (val% «verify_tables» "rate[0]@53"),
-      .n (val% «verify_tables» "rate[1]@53"), .n (val% «verify_tables» "rate[2]@53"),
-      .n (val% «verify_tables» "rate[3]@53"), .n (val% «verify_tables» "rate[4]@52"),
-      .n (val% «verify_tables» "rate[5]@52"),
-    .n (val% «verify_tables» "rate[6]@52"), .n (val% «verify_tables» "rate[7]@52"),
-        .n (val% «verify_tables» "nxt[8]@52"), .n (val% «verify_tables» "nxt[9]@52"),
-        .n (val% «verify_tables» "nxt[10]@52"), .n (val% «verify_tables» "nxt[11]@52"),
-        .n (val% «verify_tables» "nxt[12]@52")]) (outs := vRun vtLastOut 13) (z := vtZ) hl vtLastAt
-    (by decide +kernel) rfl (by simp) ⟨hzs 0 (by norm_num), hzs 1 (by norm_num)⟩ (by
-      have hsv : vtStateIn vtNPerm = vRun (val% «verify_tables» "nxt[8]@52") 5 := by decide +kernel
-      have hs : ∀ k < 5, (σv (.n ((val% «verify_tables» "nxt[8]@52") + k))).limb 2 = 0 := fun k hk ↦
-        hst _ (by rw [hsv]; simp only [vRun, List.mem_map, List.mem_range]; exact ⟨k, hk, rfl⟩)
-      simp only [List.mem_cons, List.not_mem_nil, or_false]
-      rintro v (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl)
-      · exact q0.1
-      · exact q0.2
-      · exact q1.1
-      · exact q1.2
-      · exact q2.1
-      · exact q2.2
-      · exact q3.1
-      · exact q3.2
-      · exact hs 0 (by norm_num)
-      · exact hs 1 (by norm_num)
-      · exact hs 2 (by norm_num)
-      · exact hs 3 (by norm_num)
-      · exact hs 4 (by norm_num))
+  refine vtB_keccakAt (rd := rd) (wo := w)
+    (ins := rateIns vtNLast (vtRate (4 * vtNPerm) vtNLast) vtZ ++ vtStateIn vtNPerm)
+    (outs := vRun vtLastOut 13) (z := vtZ) hl vtLastAt vtLast_check (length_vtIns (by decide) _)
+    (by simp) ⟨hzs 0 (by norm_num), hzs 1 (by norm_num)⟩ fun v hv ↦ ?_
+  rcases List.mem_append.mp hv with h | h
+  · rcases mem_rateIns h with h | ⟨i, hi, rfl⟩
+    · exact vtc_rateTop hl (by decide) v h
+    · rw [hzs i hi]; rfl
+  · exact hst v h
 
 /-- **The tail's statements, completely.** -/
 theorem vtZt_complete (hl : args.length = 16)
@@ -246,7 +203,7 @@ theorem vtZt_complete (hl : args.length = 16)
   (by decide +kernel),
       zM hl (pos% «verify_tables» "s73#3") (val% «verify_tables» "s73#3") (val% «verify_tables» "cursor@2")
       (val% «verify_tables» "s73#2") (by omega) (by omega) (by decide +kernel),
-      zK hl (pos% «verify_tables» "s73#2") (val% «verify_tables» "s73#2") (word 31158272 0) (by decide +kernel), vtWNEv]
+      zK hl (pos% «verify_tables» "s73#2") (val% «verify_tables» "s73#2") (word vtGNEv 0) (by decide +kernel), vtWNEv]
 
 end
 

@@ -19,8 +19,8 @@ asks (`FrameOK`), and its `frameAddr`s point at their cells. `famB_ok`: under th
 conditions, `famB` is a frame family `FnConds.frame` gives. `frame_covers`: on any memory covering the honest writes at
 the back end's data (the honest memory, or an extension of it), every running instance holds `FHB`: its own cells are
 the family's words, its header the caller's `hdrB` (of `K` but for `main`), each callee's frame its header, its
-arguments (a running callee's family words at its parameters' cells, a phantom's written ones) and a registered loop
-helper's own pointer, and a loop helper's last callee frame right after its own.
+own frame pointer and its arguments (a running callee's family words at the cell `selfFp` and at its parameters'
+cells, a phantom's written ones), and a loop helper's last callee frame right after its own.
 -/
 
 namespace LeanVM.Compiler.Complete
@@ -140,63 +140,48 @@ theorem own_cell (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree}
   have := hL.read_C hH.toHonest hI hc
   rwa [← addr_add] at this
 
-/-- A phantom's written cells. -/
+/-- A phantom's written cells: its own frame pointer and its arguments. -/
 theorem phantom_cell {hdr : E × E} {rd : Reader} {T : Tree}
     (hH : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] []) {κ : ℕ} {L : MemoryImage κ}
     (hL : Covers W.core W.fsB W.hdrB W.cellsB hdr T L)
     {J : Memory.Inst} (hJ : J ∈ honestInsts W.core W.fsB W.hdrB hdr T) {f : FnId} {σ : Val}
     (ht : J.t = .phantom f σ) {tf : TracedFn} {pf : Placed} (hfo : W.fnOf f = some (tf, pf))
-    (hsz : 2 + tf.core.params.length ≤ W.fsB (tailKey f))
-    (hreg : registered (loopTable W.p) f → 2 + tf.core.params.length < W.fsB (tailKey f)) :
-    (∀ k (hk : k < tf.core.params.length), L.read
-      (addressOfIndex (J.fp + (2 + k))) = some (σ tf.core.params[k])) ∧
-    (registered (loopTable W.p) f → L.read
-      (addressOfIndex (J.fp + (2 + tf.core.params.length))) = some (ofK (addressOfIndex J.fp))) := by
-  have hmem : ∀ q ∈ (tf.core.params.mapIdx (fun k v => (2 + k, σ v)) ++
-      (if ((loopTable W.p)[f]?).any (·.registered) then
-        [(2 + tf.core.params.length, ofK (addressOfIndex J.fp))] else [])),
-      2 ≤ q.1 → q.1 < W.fsB (tailKey f) → (∀ q' ∈ (tf.core.params.mapIdx (fun k v => (2 + k, σ v)) ++
-      (if ((loopTable W.p)[f]?).any (·.registered) then
-        [(2 + tf.core.params.length, ofK (addressOfIndex J.fp))] else [])), q'.1 = q.1 → q' = q) →
-      L.read (addressOfIndex (J.fp + q.1)) = some q.2 := by
-    intro q hq h2 hlt hu
-    have hc : q ∈ W.cellsB J := by
-      rw [cellsB_phantom ht hfo]
-      exact mem_frameB hq h2 hlt hu
-    have := hL.read_C hH.toHonest hJ hc
-    rwa [← addr_add] at this
-  have hparam : ∀ q' ∈ tf.core.params.mapIdx (fun k v => (2 + k, σ v)),
-      ∃ (k : ℕ) (hk : k < tf.core.params.length), q' = (2 + k, σ tf.core.params[k]) := by
+    (hsz : argBase + tf.core.params.length ≤ W.fsB (tailKey f)) :
+    L.read (addressOfIndex (J.fp + selfFp)) = some (ofK (addressOfIndex J.fp)) ∧
+    ∀ k (hk : k < tf.core.params.length), L.read
+      (addressOfIndex (J.fp + (argBase + k))) = some (σ tf.core.params[k]) := by
+  have hs : (2 : ℕ) ≤ selfFp ∧ argBase = selfFp + 1 := by decide
+  have hparam : ∀ q' ∈ tf.core.params.mapIdx (fun k v => (argBase + k, σ v)),
+      ∃ (k : ℕ) (hk : k < tf.core.params.length), q' = (argBase + k, σ tf.core.params[k]) := by
     intro q' hq'
     obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hq'
     simp only [List.length_mapIdx] at hk
     exact ⟨k, hk, by simp⟩
-  refine ⟨fun k hk => ?_, fun hr => ?_⟩
-  · have hq : (2 + k, σ tf.core.params[k]) ∈ tf.core.params.mapIdx (fun k v => (2 + k, σ v)) :=
-      List.mem_iff_getElem.mpr ⟨k, by simpa using hk, by simp⟩
-    exact hmem _ (List.mem_append_left _ hq) (by simp only; omega) (by simp only; omega)
-      fun q' hq' he => by
-        rcases List.mem_append.mp hq' with hq' | hq'
-        · obtain ⟨k', hk', rfl⟩ := hparam q' hq'
+  have hmem : ∀ q ∈ (selfFp, ofK (addressOfIndex J.fp)) :: tf.core.params.mapIdx (fun k v => (argBase + k, σ v)),
+      L.read (addressOfIndex (J.fp + q.1)) = some q.2 := by
+    intro q hq
+    have hc : q ∈ W.cellsB J := by
+      rw [cellsB_phantom ht hfo]
+      rcases List.mem_cons.mp hq with rfl | hq1
+      · refine mem_frameB hq hs.1 (by simp only; omega) fun q' hq' he => ?_
+        rcases List.mem_cons.mp hq' with rfl | hq'
+        · rfl
+        · obtain ⟨k', _, rfl⟩ := hparam q' hq'
+          simp only at he
+          omega
+      · obtain ⟨k, hk, rfl⟩ := hparam q hq1
+        refine mem_frameB hq (by simp only; omega) (by simp only; omega) fun q' hq' he => ?_
+        rcases List.mem_cons.mp hq' with rfl | hq'
+        · simp only at he
+          omega
+        · obtain ⟨k', _, rfl⟩ := hparam q' hq'
           simp only at he
           obtain rfl : k' = k := by omega
           rfl
-        · split at hq'
-          · simp only [List.mem_singleton] at hq'
-            subst hq'
-            simp only at he
-            omega
-          · exact absurd hq' List.not_mem_nil
-  · have hr' : ((loopTable W.p)[f]?).any (·.registered) = true := hr
-    have hlt := hreg hr
-    refine hmem _ (List.mem_append_right _ (by simp only [hr', ↓reduceIte]; exact List.mem_singleton_self _))
-      (by simp only; omega) (by simp only; omega) fun q' hq' he => ?_
-    rcases List.mem_append.mp hq' with hq' | hq'
-    · obtain ⟨k', hk', rfl⟩ := hparam q' hq'
-      simp only at he
-      omega
-    · simp only [hr', ↓reduceIte] at hq'
-      exact List.mem_singleton.mp hq'
+    have := hL.read_C hH.toHonest hJ hc
+    rwa [← addr_add] at this
+  exact ⟨hmem _ List.mem_cons_self, fun k hk => hmem (argBase + k, σ tf.core.params[k])
+    (List.mem_cons_of_mem _ (List.mem_iff_getElem.mpr ⟨k, by simpa using hk, by simp⟩))⟩
 
 /-- The callees of the frames set up: one per call, of its function, valid when entered, a
 phantom on the words written when not. -/
@@ -316,21 +301,20 @@ theorem frame_covers (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
         rw [← hcore'] at hpar'
         have hal : c.args.length = tf'.core.params.length := by
           simpa using (congrArg List.length hpar').symm
-        have hsz := placed_size hW htf' hpa'
-        refine ⟨fun k' hk'' => ?_, fun hreg => ?_⟩
+        have hne' : tf'.core.id ≠ 1 := by rw [hcore', hfn']; exact hne
+        have hsz := (hW.fn tf' htf' pf' hpa').size
+        have hs : (2 : ℕ) ≤ selfFp ∧ argBase = selfFp + 1 := by decide
+        refine ⟨?_, fun k' hk'' => ?_⟩
+        · rw [own_cell hW hH hL hJ htf' hJt' hfo' hpa' hs.1 (by omega), hclJ.self hne']
         · have hk3 : k' < tf'.core.params.length := hal ▸ hk''
           rw [own_cell hW hH hL hJ htf' hJt' hfo' hpa' (by omega) (by omega)]
           have hcell := (hclJ.cell tf'.core.params[k'] (by simp [readsP])
-            (2 + k') (placed_params hW htf' hpa' k' hk3)).2.2
+            (argBase + k') (placed_params hW htf' hpa' k' hk3)).2.2
           rw [hcell]
           have := congrArg (·[k']?) hpar'
           simp only [List.getElem?_map] at this
           rw [List.getElem?_eq_getElem hk3, List.getElem?_eq_getElem hk''] at this
           simpa using this
-        · have hreg' : registered (loopTable W.p) tf'.core.id := by
-            rw [hcore', hfn']; exact hreg
-          rw [hal, own_cell hW hH hL hJ htf' hJt' hfo' hpa' (by omega) (hsz.2 hreg')]
-          rw [hclJ.self hreg']
       · rw [hJt'] at hv
         exact hv.elim
     | false =>
@@ -346,20 +330,17 @@ theorem frame_covers (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
       have htl : W.fsB (tailKey c.f) = World.tailB tf' := by
         rw [← hname]
         exact fsB_tailKey hnd (fun g hg => (hC g hg).short) htf'
-      obtain ⟨hpc, hsc⟩ := phantom_cell hH hL hJ hJt hfo'
-        (by rw [htl, World.tailB]; omega) (fun _ => by rw [htl, World.tailB]; omega)
+      obtain ⟨hsc, hpc⟩ := phantom_cell hH hL hJ hJt hfo' (by rw [htl, World.tailB])
       rw [← hcore'] at hpar'
       have hal : c.args.length = tf'.core.params.length := by
         simpa using (congrArg List.length hpar').symm
-      refine ⟨fun k' hk'' => ?_, fun hreg => ?_⟩
-      · have hk3 : k' < tf'.core.params.length := hal ▸ hk''
-        rw [hpc k' hk3]
-        have := congrArg (·[k']?) hpar'
-        simp only [List.getElem?_map] at this
-        rw [List.getElem?_eq_getElem hk3, List.getElem?_eq_getElem hk''] at this
-        simpa using this
-      · rw [hal]
-        exact hsc hreg
+      refine ⟨hsc, fun k' hk'' => ?_⟩
+      have hk3 : k' < tf'.core.params.length := hal ▸ hk''
+      rw [hpc k' hk3]
+      have := congrArg (·[k']?) hpar'
+      simp only [List.getElem?_map] at this
+      rw [List.getElem?_eq_getElem hk3, List.getElem?_eq_getElem hk''] at this
+      simpa using this
   · intro hloop kfp hlast
     have hmn : tf.core.id ≠ 1 :=
       loop_ne_main hW htf ((hC tf htf).loopNamed ▸ hloop)

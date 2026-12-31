@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.Located.Replay
 public import LeanVM.Guest.B1.Main.Frames
 public import LeanVM.Guest.EndLoc
+import LeanVM.Guest.Compiled.DecoderTables
 import LeanVM.Protocol.Extraction.Run
 import LeanVM.Guest.B1.Sig.Frame
 import Clean.Circuit.Expression
@@ -61,10 +62,6 @@ theorem unfoldsV_replay (hpa : PlacesAgree) {input : PublicInput} {t : Execution
     (relL_iff coreProgram f args rets).mp h
   obtain ⟨j, hj1, hj2, rfl⟩ := mem_guestTraced htf
   obtain rfl : j = f := (coreOf_id hj1 hj2).symm.trans hname
-  have hj2' : 2 ≤ j := by
-    by_contra hlt
-    obtain rfl : j = 1 := by omega
-    exact hpre.1 rfl
   have hent : (guestW L).ent j = guestEntries.getD j 0 := by
     rw [guestEntries_fnOf hj2]
     exact ent_fnOf Compiled.Cpl.guest_compiles hj2
@@ -72,14 +69,14 @@ theorem unfoldsV_replay (hpa : PlacesAgree) {input : PublicInput} {t : Execution
   rw [hent, hprog] at hn
   have hargs : guestArgCounts.getD j 0 = (coreOf j).params.length := guestArgCounts_coreOf hj2
   have hrets : guestRetCounts.getD j 0 = (infoOf j).2.2.1 := guestRetCounts_eq j hj1 hj2
-  obtain ⟨tf', htf', hnm, hreg, hU⟩ := hpre.2.2
+  obtain ⟨tf', htf', hnm, hself, hU⟩ := hpre.2.2
   obtain rfl := tf_eq htf' hj1 hj2 hnm
   -- the run entered `j` at `fp`: a candidate
   have hmem : (⟨addressOfIndex (guestEntries.getD j 0), fp⟩ : Registers K) ∈ states :=
     mem_statesIn hS hn ((run_le_of_halts hT hn).trans hfuel)
   have htest : enteredTest L.read j args rets
       ⟨addressOfIndex (guestEntries.getD j 0), fp⟩ j = true := by
-    have hs : selfTest L.read j fp = true := (selfTest_iff hj1 hj2).mpr ⟨hj2', hreg⟩
+    have hs : selfTest L.read fp = true := selfTest_iff.mpr hself
     simp only [enteredTest, Bool.and_eq_true, decide_eq_true_eq, and_true, true_and, hs]
     exact ⟨by rw [hargs]; exact hw1.symm, by rw [hargs, hrets]; exact hw2.symm⟩
   -- the replay finds a frame
@@ -95,22 +92,18 @@ theorem unfoldsV_replay (hpa : PlacesAgree) {input : PublicInput} {t : Execution
   split at hsome
   · rename_i hany
     obtain rfl := Option.some.inj hsome
-    obtain ⟨j', hj', htest'⟩ := List.any_eq_true.mp hany
-    have hj'2 : j' < nFns := List.mem_range.mp hj'
+    obtain ⟨j', -, htest'⟩ := List.any_eq_true.mp hany
     simp only [enteredTest, Bool.and_eq_true, decide_eq_true_eq] at htest'
     obtain ⟨⟨⟨⟨hpc, hname'⟩, hself'⟩, hw1'⟩, hw2'⟩ := htest'
-    have hj'1 : 2 ≤ j' := by
-      simp only [selfTest, Bool.and_eq_true, decide_eq_true_eq] at hself'
-      exact hself'.1.1
     obtain rfl : j = j' := hname'.symm
     rw [hargs] at hw1'
     rw [hargs, hrets] at hw2'
-    have hself := ((selfTest_iff hj1 hj2).mp hself').2
+    have hself := selfTest_iff.mp hself'
     have hpre' : (guestW L).Pre j r.fp := by
       refine ⟨hpre.1, hpre.2.1, tfOf j, getElem_mem_guestTraced hj1 hj2, coreOf_id hj1 hj2, hself, ?_⟩
-      have hw : LeanVM.Compiler.frameWords L r.fp 2 (coreOf j).params.length =
-          LeanVM.Compiler.frameWords L fp 2 (coreOf j).params.length := hw1'.trans hw1
-      show (guestW L).U j (LeanVM.Compiler.frameWords L r.fp 2 (coreOf j).params.length)
+      have hw : Compiler.frameWords L r.fp Compiler.argBase (coreOf j).params.length =
+          Compiler.frameWords L fp Compiler.argBase (coreOf j).params.length := hw1'.trans hw1
+      show (guestW L).U j (Compiler.frameWords L r.fp Compiler.argBase (coreOf j).params.length)
       rw [hw]
       exact hU
     obtain ⟨n', hrun⟩ := run_of_mem_statesIn hS hr

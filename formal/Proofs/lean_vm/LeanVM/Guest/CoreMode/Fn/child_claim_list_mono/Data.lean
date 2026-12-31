@@ -34,10 +34,10 @@ def cmStride : ℕ := val% «child_claim_list_mono_loop0» «child_claim_list_mo
 
 /-- **Its frame loops** (`CoreMode.cmK`): the big frames' loop (`CLAIM_BIG` claims a frame) and the groups'
 (`CLAIM_GROUP`); claim `jj`'s slot `[cmSlot]·Π_{i ≤ jj}[cmGap + cmStride·i]·g^(SLOT_CELLS jj)`;
-its frame's cells `2` (the entries) and `4` (`limit`) their two ghost slots. -/
+its parameters `0` (the entries) and `2` (`limit`) their two ghost slots. -/
 def cmLoops : List (FnId × CmReads × List ℕ) :=
-  [(fn_idx% «child_claim_list_mono_loop0», .walk (guest_const% CLAIM_BIG) cmSlot cmGap cmStride, [2, 4]),
-    (fn_idx% «child_claim_list_mono_loop1», .walk (guest_const% CLAIM_GROUP) cmSlot cmGap cmStride, [2, 4])]
+  [(fn_idx% «child_claim_list_mono_loop0», .walk (guest_const% CLAIM_BIG) cmSlot cmGap cmStride, [0, 2]),
+    (fn_idx% «child_claim_list_mono_loop1», .walk (guest_const% CLAIM_GROUP) cmSlot cmGap cmStride, [0, 2])]
 
 /-- **Its count of slots' exponent bound**, carried from `main`'s product of two addresses. -/
 def expCarry : List (FnId × ℕ × ℕ × ℕ) :=

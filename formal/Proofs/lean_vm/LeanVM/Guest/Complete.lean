@@ -72,14 +72,10 @@ structure Budget where
   /-- The instructions of each opcode executed. -/
   instrs : Opcode → Linear
 
-/-- `Execution.committedSize`'s formula for a run of the guest allocating `words` words, on
+/-- The committed size (`committedSizeOf`) of a run of the guest allocating `words` words, on
 `2^logMem words` of memory, and executing `instrs op` instructions of each opcode `op`. -/
 def sizeOf (words : ℕ) (instrs : Opcode → ℕ) : ℕ :=
-  let height (op : Opcode) : ℕ := 2 ^ Nat.clog 2 (instrs op)
-  let keccakHeight : ℕ := 2 ^ max (Nat.clog 2 (instrs .keccak)) 9
-  4 * 2 ^ Memory.logMem words + 2 ^ guestProgram.logSize +
-    15 * height .xor + 15 * height .mulNative + 8 * height .setConstant + 15 * height .deref +
-    14 * height .jump + 35 * keccakHeight + 2 ^ 6 * keccakHeight
+  committedSizeOf guestProgram.logSize (Memory.logMem words) instrs
 
 /-- The committed size of a run within the budget at the work `u`. -/
 def Budget.size (b : Budget) (u : Work) : ℕ := sizeOf (b.words.eval u) fun op ↦ (b.instrs op).eval u
@@ -88,24 +84,16 @@ theorem logMem_mono {m n : ℕ} (h : m ≤ n) : Memory.logMem m ≤ Memory.logMe
   max_le_max le_rfl (Nat.clog_mono_right 2 h)
 
 theorem sizeOf_mono {w w' : ℕ} {i i' : Opcode → ℕ} (hw : w ≤ w') (hi : ∀ op, i op ≤ i' op) :
-    sizeOf w i ≤ sizeOf w' i' := by
-  have hh : ∀ op, 2 ^ Nat.clog 2 (i op) ≤ 2 ^ Nat.clog 2 (i' op) := fun op ↦
-    Nat.pow_le_pow_right (by norm_num) (Nat.clog_mono_right 2 (hi op))
-  have hk : 2 ^ max (Nat.clog 2 (i .keccak)) 9 ≤ 2 ^ max (Nat.clog 2 (i' .keccak)) 9 :=
-    Nat.pow_le_pow_right (by norm_num) (max_le_max (Nat.clog_mono_right 2 (hi .keccak)) le_rfl)
-  have hm : 2 ^ Memory.logMem w ≤ 2 ^ Memory.logMem w' :=
-    Nat.pow_le_pow_right (by norm_num) (logMem_mono hw)
-  dsimp only [sizeOf]
-  have := hh .xor; have := hh .mulNative; have := hh .setConstant; have := hh .deref
-  have := hh .jump
-  omega
+    sizeOf w i ≤ sizeOf w' i' :=
+  committedSizeOf_mono (logMem_mono hw) hi
 
 /-- **A budget's words within its size**: the memory alone commits `4` words per word. -/
 theorem words_le_of_size {b : Budget} {u : Work} (h : b.size u ≤ 2 ^ 32) :
     b.words.eval u ≤ 2 ^ 30 := by
   have hm := Memory.le_two_pow_logMem (b.words.eval u)
   have : 4 * 2 ^ Memory.logMem (b.words.eval u) ≤ b.size u := by
-    unfold Budget.size; dsimp only [sizeOf]; simp only [Nat.add_assoc]; exact Nat.le_add_right _ _
+    unfold Budget.size; rw [sizeOf, committedSizeOf_eq_clog]; simp only [Nat.add_assoc]
+    exact Nat.le_add_right _ _
   omega
 
 end

@@ -11,6 +11,7 @@ module
 public import Spec.LeanIsa
 public import LeanVM.Core
 public import LeanVM.Compiler.Lib
+public import LeanVM.Compiler.Frame
 
 /-!
 # The back end's intermediate forms
@@ -36,9 +37,6 @@ namespace LeanVM.Compiler
 open LeanVM.Core LeanVM.Semantics
 
 @[expose] public section
-
-/-- A frame cell, as its offset from the frame pointer. -/
-abbrev Cell := Nat
 
 /-! ## Labelled code -/
 
@@ -83,8 +81,6 @@ inductive RHint where
   | windowsExp (value : Cell) (dest : BitsDest) (skip start width count : Nat)
   | fieldLimbs (value base : Cell) (len : Nat)
   | inverse (value dst : Cell)
-  /-- Write the address of frame cell `cell`, `g^(fp+cell)`, to `fp+ptr` (`RHint::CellAddress`): no reservation. -/
-  | cellAddress (ptr cell : Cell)
   deriving Repr, BEq, Inhabited
 
 /-- The iterations a loop's frames are reserved for (`LoopCount`). -/
@@ -113,7 +109,7 @@ inductive LOp where
   | set (o : Cell) (k : KVal)
   | xor (a b c : Cell)
   | mul (a b c : Cell)
-  | deref (o1 : Cell) (o2 : Nat) (o3 : Cell) (mode : DerefMode)
+  | deref (o1 : Cell) (o2 : Nat) (o3 : Cell)
   | jump (oc od of : Cell)
   /-- `dst` is slot `x = g^j` of the jump table at `first`. -/
   | slot (x : Cell) (first : Nat) (dst : Cell)
@@ -141,34 +137,35 @@ structure Lowered where
 /-! ## The placed IR -/
 
 /-- A call's cells: the callee's frame pointer `nfp`, the cell holding its entry, the jump's
-condition `oc`, and the caller's cells of its arguments and returns, in the callee's order. -/
+condition `oc`, the cell `back` holding the return address, and the caller's cells of its arguments and
+returns, in the callee's order. -/
 structure CallSite where
   callee : FnId
   nfp : Cell
   entry : Cell
   oc : Cell
+  back : Cell
   args : List Cell
   rets : List Cell
   /-- The callee is a loop helper whose frames are reserved in one run. -/
   loop : Option LoopCount
-  /-- The callee takes over this frame's return target. -/
-  tail : Bool
   deriving Inhabited
 
 /-- A placed statement: a core statement on frame cells. Every constructor is a fixed run of
-instructions (`Emit`), and `hints` fire before its first. -/
+instructions (`Emit`), and `hints` fire before its first. A jump that stays in the frame takes its frame pointer from
+the cell `selfFp`. -/
 inductive PStmt where
   /-- One instruction, never a taken jump. -/
   | op (hints : List LHint) (o : LOp)
-  /-- A forward branch on `c`: `SET bdest; JUMP c bdest sfp; zero; [SET edest; JUMP one edest sfp;
+  /-- A forward branch on `c`: `SET bdest; JUMP c bdest selfFp; zero; [SET edest; JUMP one edest selfFp;
   nonzero]`, the bracket when the source has an `else` block (`hasElse`), which may emit
   nothing. -/
-  | ite (hints : List LHint) (c bdest sfp : Cell) (zero : List PStmt) (hasElse : Bool)
+  | ite (hints : List LHint) (c bdest : Cell) (zero : List PStmt) (hasElse : Bool)
       (edest one : Cell) (nonzero : List PStmt)
-  /-- A chain of `match`es: `SET join; DEREF entry from slot x of table firsts[0]; JUMP one entry sfp`,
+  /-- A chain of `match`es: `SET join; DEREF entry from slot x of table firsts[0]; JUMP one entry selfFp`,
   then the arms of each, arm `j` of `match` `k` filling slot `firsts[k] + j`. An arm's block
   holds its exit: the jump to the join, or through the next table. -/
-  | chain (hints : List LHint) (join x entry one sfp : Cell) (firsts : List Nat)
+  | chain (hints : List LHint) (join x entry one : Cell) (firsts : List Nat)
       (stages : List (List (List PStmt)))
   /-- A call. -/
   | call (hints : List LHint) (c : CallSite)
@@ -177,8 +174,9 @@ inductive PStmt where
   pointer `nfp` and of the return registers, then the jump on `oc`. -/
   | loopNext (hints : List LHint) (callee : FnId) (nfp entry oc one : Cell) (args : List Cell)
       (consts : List (Nat × Nat × Nat × Nat))
-  /-- A fused `match` of calls on one shared frame, through the shared table at `first`. -/
-  | dispatch (hints : List LHint) (callees : List FnId) (nfp joinCell x entry one : Cell)
+  /-- A fused `match` of calls on one shared frame, through the shared table at `first`; `back` holds the return
+  address. -/
+  | dispatch (hints : List LHint) (callees : List FnId) (nfp back x entry one : Cell)
       (first : Nat) (args rets : List Cell)
   /-- `return`: `JUMP one 0 1`. -/
   | ret (hints : List LHint) (one : Cell)

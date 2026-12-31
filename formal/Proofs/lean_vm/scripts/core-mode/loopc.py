@@ -8,12 +8,13 @@ sys.path.append(os.path.join(HERE, '..'))
 import infer as I  # noqa: E402
 sys.modules.setdefault('infer', I)
 import callc  # noqa: E402
+from sigseed import ARG, par  # noqa: E402
 
 No = callc.No
 
 
 def par_cell(G, np, o):
-    return 2 <= o and o - 2 < np and o < 2 ** 28 and o in G['entry']
+    return par(o, np) is not None and o in G['entry']
 
 
 def idx(G, np, i):
@@ -24,7 +25,7 @@ def idx(G, np, i):
         return I.num(i[1])
     if i[0] == 'ex' and i[1][0] == 'fr' and i[2] < 2 ** 28 and par_cell(G, np, i[1][1]):
         # (the parameter's word times `g^c`)
-        return I.shift(I.base(i[1][1] - 2), i[2])
+        return I.shift(I.base(par(i[1][1], np)), i[2])
     raise No('bound')
 
 
@@ -109,7 +110,7 @@ def own_sig(G, np, ps=None, gl=None):
     if len(G['term']) != 1:
         raise No('term')
     lo, hi = G['term'][0]
-    if lo != ('ex', ('fr', 2), 0) or not par_cell(G, np, 2):
+    if lo != ('ex', ('fr', ARG), 0) or not par_cell(G, np, ARG):
         raise No('counter')
     if hi[0] == 'ex' and hi[2] != 0:
         # the termination fact's bounds have no offset
@@ -123,8 +124,8 @@ def own_sig(G, np, ps=None, gl=None):
     h.preR = [run(G, np, r, ps, gl, off=ps is not None) for r in G['preR']]
     if gl:
         # the caller's cells linked to ghosts or to parameters the tail call passes on,
-        # each cell a run's base or upper bound; ghost `j` (slot `np + j`) the caller's parameter `d - 2`'s
-        # word, which its parent's call passes as its `gargs` and its tail call as its own ghost
+        # each cell a run's base or upper bound; ghost `j` (slot `np + j`) the word of the caller's parameter at its
+        # cell `d`, which its parent's call passes as its `gargs` and its tail call as its own ghost
         links = sorted((b, d, kk) for d, (b, kk) in gl.items() if b >= np)
         h.ghosts = [('link', d) for _, d, _ in links]
         if [b for b, _, _ in links] != list(range(np, np + len(links))) or any(kk for _, _, kk in links):
@@ -132,7 +133,7 @@ def own_sig(G, np, ps=None, gl=None):
         if any(not any(r[0][2] == [(('hp', 1, d), 1)] or r[2] == ('ex', ('hp', 1, d), 0) for r in G['preR'])
                for d in gl):
             raise No('link not a base')
-        if any(b < np and (ps is None or 2 + b not in ps) for d, (b, _) in gl.items()):
+        if any(b < np and (ps is None or ARG + b not in ps) for d, (b, _) in gl.items()):
             raise No('link not passed on')
     h.post = [mono(G, np, m) for m in G['post']]
     h.postR = [run(G, np, r, post_ps) for r in G['postR'] + G['postL']]

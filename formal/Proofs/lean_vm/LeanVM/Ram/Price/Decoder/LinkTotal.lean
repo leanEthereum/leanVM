@@ -29,8 +29,7 @@ import LeanVM.Ram.Price.Decoder.LinkSigsXmss
 * **the pc table's fill** (`fillPcs_c0_le`): `14900` a function, each function's word read at most
   `nFns` as filled so far (`PcsUpTo`: at most one function at a pc);
 * **the tables** (`tablesRC_le`): the lane table of `2^max(κ, ℓ)` powers (`698` a power,
-  `powTableD_price_le`) and the pc table;
-* the powers table (`genPows_c0_le`): `34` squarings and `128` products.
+  `powTableD_price_le`) and the pc table.
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -234,7 +233,7 @@ words, its obligations holding, an input of `n` numbers and an output of `o`, th
   `1100·n + 600·o + 217700·S + (698 + readersWord)·2^κ + decConst`:
 
 the input read (`1100` a number, `25000` each of the guest's at most `140000` `KECCAK` instructions,
-`keccakCount_guest_le`), the baby-step tables (`2^33`, once), the powers table, the lane table
+`keccakCount_guest_le`), the baby-step tables (`2^33`, once), the lane table
 (`698` a power, `2^max(κ, 19)` of them) and the pc table, the replay (`217700` a step, every bound
 off the lane table), the sites' cells, the readers and the children's walks with the node's raw
 leanPCS statement (`readers_valid_le`, `112` fallback logarithms of `dlB` each), the decoding
@@ -273,9 +272,8 @@ theorem decoderPrice_le (hD : End.DecoderObligations) {input : PublicInput}
   have c1 := readDecoderInputC_le guestProgram t (by omega) (by omega)
   have c0 : keccakCount (List.ofFn guestProgram.instructions) ≤ 140000 := keccakCount_guest_le
   have c2 := discreteLogTablesC_le
-  have c3 := genPows_c0_le
   have c4 := tablesRC_le (d := Dict.empty) (fresh_empty tagEntries) hm
-  have c5 := replayR_c0_le guestProgram (by omega) (by omega) t.memory Fast.genPows
+  have c5 := replayR_c0_le guestProgram (by omega) (by omega) t.memory
     t.stepCount Registers.initial hS
     (replayOK_tablesR (fresh_empty tagLanes) (fresh_empty tagEntries) hm)
   have c6 := cellTabs_c0_le

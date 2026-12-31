@@ -46,7 +46,7 @@ theorem callClaims (hp : Placed code k)
     Eventually (step1 Host.exe) (Done a m0
       ((walkPublic (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) P bus L rate ood (cs ++ tableColumnClaims ev) ev).run s)) st := by
   have hN : tableColumnClaimsStack ≤ 17568 := by decide
-  have hsz := NativeRustcVm.Top.tableColumnClaims_size hsh.1 fun t ht ↦ (hsh.2 t ht).1
+  have hsz := NativeVm.Math.Tables.tableColumnClaims_size hsh.1 fun t ht ↦ (hsh.2 t ht).1
   have hfits : cs.size + (tableColumnClaims ev).size ≤ claimCap := by rw [hcs, hsz]; decide
   refine callBlock hp g h b10_in_code (by simp [b10]) exit_b10 ok_b10.1 (by decide) (by decide) hpc
     fun st1 hm1 hC hk1 hs1 hpc1 ↦ ?_

@@ -104,7 +104,7 @@ theorem prologue : PrologueStmt := by
   have hget : ∀ s < W.slots.early, W.slots.vals[s]? = some (W.slots.vals.getD s default) := fun s hs => by
     have : s < W.slots.vals.size := lt_of_lt_of_le hs hel
     simp [Array.getD_eq_getD_getElem?, this]
-  have hset : ∀ s (hs : s < W.slots.early), Holds L s (addressOfIndex 0)
+  have hset : ∀ s (hs : s < W.slots.early), Holds L (addressOfIndex 0)
       (slotSet W s (W.slots.vals.getD s default)) := by
     intro s hs
     show L.read (addressOfIndex 0 * addressOfIndex (W.layout.tablesBase + s)) = _

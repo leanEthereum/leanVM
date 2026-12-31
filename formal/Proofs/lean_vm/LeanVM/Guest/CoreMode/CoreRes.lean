@@ -31,7 +31,7 @@ function's own code whose soundness at its honest instances is proved once, in `
   the instance's path;
 * `sel`: the same, `x` a top-level selector of `m ≤ n` arms (`Res.topSels`), from its path; and
   `e(x·g^c) < n` (`.lt (.mono ⟨[(x, 1)], c⟩) (.num n)`) for such a selector of `m` arms, `m + c ≤ n`;
-* `exp`: the same, `n ≥ 2^28`, `x` a parameter an entry run bounds (so `g^e`, `e < 2^62`, `ExpW`) and
+* `exp`: the same, `n ≥ 2^28`, `x` a parameter an entry run bounds (so `g^e`, `e < 2^62`, `ExpP`) and
   `q = b·x` with `b` and `q` dereferenced on every returning path: `e` is the difference of two
   addresses, below `2^28` (the emitter's `e(x) < 2^62 - 1` for a run's root, `opening_queries__*`);
 * `addr`: the same, `x = g^e` with `e` at most a bound `expM` reads off the top-level atoms: products of
@@ -59,7 +59,7 @@ These name no ghost value (`CRes.vals`, below `GB`), so they hold at an honest v
 ghost words (`CRes.holds_congr`). These name ghosts:
 * `ml` (`mlSub`): a ghost family specialization's read in claim `jj`'s slot `[slot]·Π[gap_i]·g^(S jj+d)`,
   `S = slotStride`, lies in its caller's claim table, the run `[ghost₀]·g^(S j+d)`, `j` below the exponent of its
-  parameter `limit` (its ghost the caller's cell `2`), its shape and its soundness its function's own
+  parameter `limit` (its ghost the caller's parameter `0`), its shape and its soundness its function's own
   (`FnReg.mlLoops`, `EndExec.MlLoopOk`);
 * `cm` (`cmSub`): the same for a callee whose ghosts are its caller's table and count of slots, the slots it reads named
   by gaps or by offsets (`CmReads`), its shape and its soundness its function's own (`FnReg.cmLoops`,
@@ -280,8 +280,8 @@ def pathRc (fn : Fn) (cs : List CCond) : CRes → Bool
       | none => false
   | _ => false
 
-/-- **A residual of a family**, read off the function's code and the frame cells `xc` known to hold powers of
-`g`, of `np` parameters: an exponent bound of a value range checked (`rc`) or a selector (`sel`, also of its
+/-- **A residual of a family**, read off the function's code and its parameters `xc` known to be powers of
+`g`: an exponent bound of a value range checked (`rc`) or a selector (`sel`, also of its
 word times a constant power of `g`) on every returning path, of a parameter an entry run bounds and the
 quotient of two addresses the path dereferences (`exp`, a bound `≥ 2^28`), or such a residual under branch
 conditions. -/
@@ -291,8 +291,7 @@ noncomputable def resFam (fn : Fn) (as : List Atom) (xc : List ℕ) : CRes → B
         | some N => decide (N ≤ n)
         | none => false) ||
         ((Res.topSels fn.body).any fun p ↦ decide (p.1 = V.n x) && decide (p.2 ≤ n)) ||
-        (decide (2 ^ 28 ≤ n) && decide (x < fn.params.length) && xc.contains (2 + x) &&
-          expDiff as (V.n x)) ||
+        (decide (2 ^ 28 ≤ n) && xc.contains x && expDiff as (V.n x)) ||
         (expM as expFuel (V.n x)).any (· < n))
   | .lt (.val x) (.mono c) => match c.bases, c.off with
     | [(p, 1)], 1 => as.any fun
@@ -412,8 +411,8 @@ def mlSub (fn : Fn) : CRes → Bool
 
 /-! ## The proof stream's cursor loops -/
 
-/-- **The loops reading the proof stream past a cursor** (`st`): `(name, D, v, S)`, a loop whose caller's cell `D`
-holds the stream, whose body loads the cursor `v`, reading at most `S` words past it an iteration; each its function's
+/-- **The loops reading the proof stream past a cursor** (`st`): `(name, D, v, S)`, a loop whose caller's parameter `D`
+is the stream, whose body loads the cursor `v`, reading at most `S` words past it an iteration; each its function's
 own (`FnReg.stLoops`). -/
 def stLoops : List (FnId × ℕ × ℕ × ℕ) := FnReg.stLoops
 
@@ -446,8 +445,8 @@ def lkSrcK (fn : Fn) : Option ℕ := FnReg.lkSrc.lookup fn.id
 
 /-! ## The callees over a caller's claim table -/
 
-/-- **The callees over a caller's claim table** (`cm`): how they name the slots they read, the caller's cells linked
-(`FnReg.cmLoops`). -/
+/-- **The callees over a caller's claim table** (`cm`): how they name the slots they read, the caller's parameters
+that are their ghost words (`FnReg.cmLoops`). -/
 def cmK (fn : Fn) : Option (CmReads × List ℕ) := FnReg.cmLoops.lookup fn.id
 
 /-- **A cell in a slot a callee names** (`CmReads`): past the slots before it (`walkCell`), or in the slot at one of the

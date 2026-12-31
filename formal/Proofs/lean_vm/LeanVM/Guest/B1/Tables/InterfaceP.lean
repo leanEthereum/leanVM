@@ -16,6 +16,7 @@ public import LeanVM.Guest.B1.Common.Sponge
 public import LeanVM.Guest.GuestConst
 public import LeanVM.Guest.Data.Consts
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Facts.LayoutNumbers
 
 /-!
 # `verify_tables`: the interface
@@ -163,6 +164,15 @@ abbrev nBusClaims : ℕ := guest_const% N_BUS_CLAIMS
 
 /-- `N_COL_EVALS`: the tables' column evaluations, read where the stream holds them. -/
 abbrev nColEvals : ℕ := nPooled - nBusClaims
+
+/-- `KECCAK_OUT_POOL`: the pool's slot of the first `KECCAK` virtual column's claim. -/
+abbrev virtAt : ℕ := guest_const% KECCAK_OUT_POOL
+
+/-- The pool's slot past the `KECCAK` virtual columns' claims. -/
+abbrev virtEnd : ℕ := virtAt + lit% nVirtualCols
+
+/-- The first `KECCAK` virtual column's evaluation among the tables': `KECCAK_OUT_POOL - N_BUS_CLAIMS`. -/
+abbrev virtEval : ℕ := virtAt - nBusClaims
 
 /-- `N_TABLES`: the tables. -/
 abbrev nTables : ℕ := guest_const% N_TABLES

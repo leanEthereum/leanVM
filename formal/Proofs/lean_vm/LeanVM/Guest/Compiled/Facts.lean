@@ -26,8 +26,6 @@ Function `j` of the bytecode (`fnOf j`, `Data.functions`) is the back end's func
   `0, 1, …` (`layout_ids`).
 * `guestTraced_getElem`, `mem_guestTraced`: entry `j - 1` of the back end's input is `coreOf j`
   with `infoOf j` (`tfOf j`, `tf_eq`).
-* `registered_iff`: a function is a registered loop helper exactly when its name is a loop
-  helper's and its loop entry (`TracedFn.loop`) says so.
 
 The names live in `LeanVM.Guest`, beside `fnOf` and `coreOf`: `LeanVM.Compiler.infoOf` is the
 placement's (`Compiler/Piece.lean`).
@@ -135,47 +133,6 @@ theorem guestTraced_nodup : (guestTraced.map (·.core.id)).Nodup := by
 theorem tf_eq {tf : TracedFn} (htf : tf ∈ guestTraced) {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns)
     (hn : tf.core.id = j) : tf = tfOf j :=
   eq_of_name guestTraced_nodup htf (getElem_mem_guestTraced h1 h2) (hn.trans (coreOf_id h1 h2).symm)
-
-/-! ## The loop table -/
-
-theorem loopTable_fold_other {g : FnId} :
-    ∀ (l : List TracedFn) (t : Loops), (∀ x ∈ l, x.core.id ≠ g) →
-      (l.foldl (fun table tf => if isLoopName tf.name then
-        table.insert tf.core.id ⟨tf.loop.1, tf.loop.2, tf.consts⟩ else table) t)[g]? = t[g]?
-  | [], _, _ => rfl
-  | x :: l, t, h => by
-      rw [List.foldl_cons, loopTable_fold_other l _ (fun y hy => h y (List.mem_cons_of_mem _ hy))]
-      split
-      · rw [KMap.getElem?_insert, ite_eq_right (Ne.symm (h x List.mem_cons_self))]
-      · rfl
-
-/-- **A function's entry in the loop table**: it is a loop helper's name, with its loop entry
-(`TracedFn.loop`) and its constant parameters. -/
-theorem loopTable_get {p : List TracedFn} (hnd : (p.map (·.core.id)).Nodup) {tf : TracedFn}
-    (htf : tf ∈ p) :
-    (loopTable p)[tf.core.id]? =
-      if isLoopName tf.name then some ⟨tf.loop.1, tf.loop.2, tf.consts⟩ else none := by
-  obtain ⟨s, t, rfl⟩ := List.append_of_mem htf
-  have hnd' := hnd
-  simp only [List.map_append, List.map_cons] at hnd'
-  have hs : ∀ x ∈ s, x.core.id ≠ tf.core.id := fun x hx he =>
-    (List.nodup_append.mp hnd').2.2 _ (List.mem_map_of_mem hx) _ List.mem_cons_self he
-  have ht : ∀ x ∈ t, x.core.id ≠ tf.core.id := fun x hx he =>
-    (List.nodup_cons.mp (List.nodup_append.mp hnd').2.1).1 (he ▸ List.mem_map_of_mem hx)
-  unfold loopTable
-  rw [List.foldl_append, List.foldl_cons, loopTable_fold_other t _ ht]
-  split
-  · rw [KMap.getElem?_insert, ite_eq_left rfl]
-  · rw [loopTable_fold_other s _ hs]
-    rfl
-
-/-- **A registered loop helper** is one whose name is a loop helper's and whose loop entry
-(`TracedFn.loop`) says its frames are reserved in one run. -/
-theorem registered_iff {p : List TracedFn} (hnd : (p.map (·.core.id)).Nodup) {tf : TracedFn}
-    (htf : tf ∈ p) :
-    ((loopTable p)[tf.core.id]?).any (·.registered) = (isLoopName tf.name && tf.loop.1) := by
-  rw [loopTable_get hnd htf]
-  split <;> simp [*]
 
 /-! ## Entries -/
 

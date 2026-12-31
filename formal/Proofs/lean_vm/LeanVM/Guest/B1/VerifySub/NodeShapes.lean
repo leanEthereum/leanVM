@@ -120,7 +120,7 @@ def vsVtS : Stmt :=
 
 /-- `verify_sub`'s dispatch to `open_stacked`. -/
 def vsOsS : Stmt :=
-  .dispatch (.n (val% «verify_sub» "size_sel")) vsOpen ([val% «verify_sub» "rate_sel", val% «verify_sub» "sumcheck_target~1", val% «verify_sub» "target@151",
+  .dispatch (.n (val% «verify_sub» "size_sel")) vsOpen ([val% «verify_sub» "rate_sel", val% «verify_sub» "sumcheck_target~1", val% «verify_sub» "batch_target",
       val% «verify_sub» "x@9", val% «verify_sub» "x@10", val% «verify_sub» "g_total", val% «verify_sub» "cursor@3",
       val% «verify_sub» "sumcheck_target~3", val% «verify_sub» "g_squares"].map .n)
     ((List.range 5).map fun k => .n ((val% «verify_sub» "sumcheck_target") + k))
@@ -151,7 +151,9 @@ noncomputable def cpShapeOk : Bool :=
   let l := (fn% «certify_placement»).body
   let j := idx% «certify_placement»
   let G := Arm.nwBits (Data.calleesJ j)
-  segOk j G l 0 138 && stmtAt l 138 (.atom cpOrdA) && Arm.noWitBlockG j G (l.drop 139)
+  segOk j G l 0 (pos% «certify_placement» "group_order" + 1) &&
+    stmtAt l (pos% «certify_placement» "group_order" + 1) (.atom cpOrdA) &&
+    Arm.noWitBlockG j G (l.drop (pos% «certify_placement» "group_order" + 2))
 
 theorem cpShape_ok : cpShapeOk = true := by decide +kernel
 

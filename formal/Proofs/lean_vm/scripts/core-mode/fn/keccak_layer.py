@@ -1,5 +1,5 @@
 """`keccak_layer`'s rules: its loops' and its own reads of the proof stream."""
-from sigseed import sig, cell, num, ex, run, prun
+from sigseed import ARG, sig, cell, num, ex, run, prun, caller_stream
 import fnrules
 from fnrules import val, valf, lean_def
 
@@ -46,17 +46,17 @@ LOOP_PARAMS = 5
 def _loop(bound, rounds, prev, point, step):
     """Its pack loop over the frame cells of its parameters `bound`, `rounds`, `prev`, `point` (its counter `x` the
     parameter `0`, `loopcc.py`): the record `rounds·x` read, the next one `rounds·x·g` written; the previous point
-    `prev·x^step·g^q` read and the point `point·x^step·g^q` written, `q < step`; the stream its caller's cell
-    `2 + stream` (`CoreMode.stLoops`). The record's sponge pointer has the sponge's cells past it, at entry and in the
-    records written."""
-    x, b = ex(2), ex(bound)
-    fs = run(cell(KR_CAP * KR_FS, [(2, 1), (rounds, 1)]), num(0), num(1), 1, 0)
+    `prev·x^step·g^q` read and the point `point·x^step·g^q` written, `q < step`; the stream its caller's
+    parameter `stream` (`CoreMode.stLoops`). The record's sponge pointer has the sponge's cells past
+    it, at entry and in the records written."""
+    x, b = ex(3), ex(bound)
+    fs = run(cell(KR_CAP * KR_FS, [(3, 1), (rounds, 1)]), num(0), num(1), 1, 0)
     fs1 = run(cell(0, [(rounds, 1)]), x, b, 1, KR_CAP * KR_FS + 1)
     return sig(
-        range(2 + LOOP_PARAMS), 2 + LOOP_PARAMS, [],
-        pre=[cell(KR_CAP * s, [(2, 1), (rounds, 1)]) for s in range(KR_SLOTS)],
+        LOOP_PARAMS, 0,
+        pre=[cell(KR_CAP * s, [(3, 1), (rounds, 1)]) for s in range(KR_SLOTS)],
         preR=[run(cell(0, [(prev, 1)]), x, b, step, q) for q in range(step)] +
-        ['⟨⟨0, 0, [((.hp 1 %d), 1)]⟩, (.num 0), (.num 4096), 1, 0⟩' % (2 + STREAM), fs],
+        [caller_stream(STREAM), fs],
         term=['(%s, %s)' % (x, b)],
         postL=[run(cell(0, [(rounds, 1)]), x, b, 1, KR_CAP * s + 1) for s in range(KR_SLOTS)] +
         [run(cell(0, [(point, 1)]), x, b, step, q) for q in range(step)],
@@ -66,11 +66,11 @@ def _loop(bound, rounds, prev, point, step):
 CONTRACTS = {}
 for _f in range(2):
     CONTRACTS['keccak_layer__L%d_loop0' % _f] = _loop(
-        2 + valf('keccak_layer', '_loop0', 'bound'), 2 + valf('keccak_layer', '_loop0', 'rounds'),
-        2 + valf('keccak_layer', '_loop0', 'prev_point'), 2 + valf('keccak_layer', '_loop0', 'point'), 8)
+        ARG + valf('keccak_layer', '_loop0', 'bound'), ARG + valf('keccak_layer', '_loop0', 'rounds'),
+        ARG + valf('keccak_layer', '_loop0', 'prev_point'), ARG + valf('keccak_layer', '_loop0', 'point'), 8)
     CONTRACTS['keccak_layer__L%d_loop1' % _f] = _loop(
-        2 + valf('keccak_layer', '_loop1', 'bound'), 2 + valf('keccak_layer', '_loop1', 'rem_rounds'),
-        2 + valf('keccak_layer', '_loop1', 'rem_prev'), 2 + valf('keccak_layer', '_loop1', 'rem_point'), 1)
+        ARG + valf('keccak_layer', '_loop1', 'bound'), ARG + valf('keccak_layer', '_loop1', 'rem_rounds'),
+        ARG + valf('keccak_layer', '_loop1', 'rem_prev'), ARG + valf('keccak_layer', '_loop1', 'rem_point'), 1)
 
 
 # `keccak_layer__L1`'s contract, the first layer's (`keccak_layer(fs0, p0, p1, cursor, y_g, step_g, rem_g, claim, out, iota,
@@ -86,21 +86,21 @@ def _hp(k, q, d, bs=()):
 
 
 def _layer1():
-    point = [run(_hp(0, 9, 2), num(0), ex(7), 8, q) for q in range(8)]
-    out_point = [run(_hp(0, 10, 2), num(0), ex(7), 8, q) for q in range(8)]
-    tab = [run(cell(0, [(12, 1)]), num(0), num(4096), 1, 0)]
+    point = [run(_hp(0, 10, 2), num(0), ex(8), 8, q) for q in range(8)]
+    out_point = [run(_hp(0, 11, 2), num(0), ex(8), 8, q) for q in range(8)]
+    tab = [run(cell(0, [(13, 1)]), num(0), num(4096), 1, 0)]
     return sig(
-        range(13), None, [13, 14],
-        pre=[cell(k, [(5, 1)]) for k in range(48)] + [cell(k, [(9, 1)]) for k in list(range(4)) + list(range(6, 22))] +
-        [_hp(k, 9, 3) for k in range(OUT_WORDS)],
-        preR=[run(_hp(0, 9, 2, [(7, 8)]), num(0), ex(8), 1, 0)] + tab + point,
-        post=[cell(k, [(9, 1)]) for k in range(4)] + [_hp(k, 10, 5) for k in range(7)],
-        postR=[run(cell(0, [(5, 1)]), num(0), num(48), 1, 0), run(_hp(0, 9, 2, [(7, 8)]), num(0), ex(8), 1, 0),
-               run(_hp(0, 10, 2, [(7, 8)]), num(0), ex(8), 1, 0), run(cell(0, [(9, 1)]), num(6), num(22), 1, 0),
-               run(cell(0, [(10, 1)]), num(0), num(22), 1, 0)] + tab + point +
-        [run(_hp(0, 9, 3), num(0), num(25), 1, 0)] + out_point +
-        [run(_hp(0, 10, 3), num(0), num(25), 1, 0), run(_hp(0, 10, 4), num(0), num(11), 1, 0)],
-        postP=[prun(run(cell(0, [(10, 1)]), num(3), num(6), 1, 0), range(7))])
+        11, 2,
+        pre=[cell(k, [(6, 1)]) for k in range(48)] + [cell(k, [(10, 1)]) for k in list(range(4)) + list(range(6, 22))] +
+        [_hp(k, 10, 3) for k in range(OUT_WORDS)],
+        preR=[run(_hp(0, 10, 2, [(8, 8)]), num(0), ex(9), 1, 0)] + tab + point,
+        post=[cell(k, [(10, 1)]) for k in range(4)] + [_hp(k, 11, 5) for k in range(7)],
+        postR=[run(cell(0, [(6, 1)]), num(0), num(48), 1, 0), run(_hp(0, 10, 2, [(8, 8)]), num(0), ex(9), 1, 0),
+               run(_hp(0, 11, 2, [(8, 8)]), num(0), ex(9), 1, 0), run(cell(0, [(10, 1)]), num(6), num(22), 1, 0),
+               run(cell(0, [(11, 1)]), num(0), num(22), 1, 0)] + tab + point +
+        [run(_hp(0, 10, 3), num(0), num(25), 1, 0)] + out_point +
+        [run(_hp(0, 11, 3), num(0), num(25), 1, 0), run(_hp(0, 11, 4), num(0), num(11), 1, 0)],
+        postP=[prun(run(cell(0, [(11, 1)]), num(3), num(6), 1, 0), range(7))])
 
 
 CONTRACTS['keccak_layer__L1'] = _layer1()

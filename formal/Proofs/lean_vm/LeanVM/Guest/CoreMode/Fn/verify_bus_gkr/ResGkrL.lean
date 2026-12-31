@@ -30,7 +30,7 @@ import Mathlib.Tactic.IntervalCases
 # A layer's loop's cursor
 
 `GlLQ r J`: at an instance of `gkr_layer__L{p}_L{o}_loop0` at `y = g^k` below `x_m = g^m` (`m < 4`), its
-header names a frame `a` whose cell `8` (the layer's stream) holds `st`, and its record `head·g^(3k)`
+header names a frame `a` whose parameter `stream` (the layer's) holds `st`, and its record `head·g^(3k)`
 (`ROUND_SLOTS = 3` words) holds at `1` the cursor `st·g^q` with room for its `32 (m - k)` words.
 
 `glLQ_all`: the loop's callers are its layer and its own tail (`Res.glCallers_all`). The layer calls it
@@ -48,15 +48,18 @@ open LeanVM.Core.Value (gen_pow_eq_ofK gen_pow_inj)
 open LeanVM.Guest.Res (topAtoms)
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Prover.Exec
+open LeanVM.Compiler (argBase)
 
 @[expose] public section
 
 /-- **A layer's loop's cursor in the layer's stream.** -/
 def GlLQ (r : PRef) (J : Inst) : Prop :=
   ∀ p < 4, ∀ o < 2, ∀ σ bufs kids, J.t = .node (glLoopName p o) σ bufs kids →
-    ∃ a k m q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + 8 < maxCells ∧ σ (.n (valf% «gkr_layer» «_loop0» "y")) = gen ^ k ∧
+    ∃ a k m q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + (argBase + valf% «gkr_layer» "stream") < maxCells ∧
+      σ (.n (valf% «gkr_layer» «_loop0» "y")) = gen ^ k ∧
       σ (.n (valf% «gkr_layer» «_loop0» "bound")) = gen ^ m ∧ k < m ∧ m < 4 ∧
-      LoadHolds r.img.read (σ (.n (valf% «gkr_layer» «_loop0» "head")) * σ (.n (valf% «gkr_layer» «_loop0» "y")) ^ 3) 1 (refMem r.img (a + 8) * gen ^ q) ∧
+      LoadHolds r.img.read (σ (.n (valf% «gkr_layer» «_loop0» "head")) * σ (.n (valf% «gkr_layer» «_loop0» "y")) ^ 3) 1
+        (refMem r.img (a + (argBase + valf% «gkr_layer» "stream")) * gen ^ q) ∧
       q + 32 * (m - k) ≤ 4096
 
 end
@@ -111,9 +114,11 @@ theorem glLQ_step (hr : r.Ok) :
   rw [hp', glLoopParams_eq] at hpar
   have hκ : r.κ ≤ 28 := hr.log28
   -- the counter below the bound, at the callee
-  suffices H : ∃ a k m q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + 8 < maxCells ∧ σ (.n 0) = gen ^ k ∧
+  suffices H : ∃ a k m q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + (argBase + valf% «gkr_layer» "stream") < maxCells ∧
+      σ (.n 0) = gen ^ k ∧
       σ (.n 1) = gen ^ m ∧ k ≤ m ∧ m < 4 ∧
-      LoadHolds r.img.read (σ (.n 2) * σ (.n 0) ^ 3) 1 (refMem r.img (a + 8) * gen ^ q) ∧
+      LoadHolds r.img.read (σ (.n 2) * σ (.n 0) ^ 3) 1
+        (refMem r.img (a + (argBase + valf% «gkr_layer» "stream")) * gen ^ q) ∧
       q + 32 * (m - k) ≤ 4096 by
     obtain ⟨a, k, m, q, h1, h2, h3, h4, hkm, h6, h7, h8⟩ := H
     obtain ⟨k', hk', h0'⟩ := loop_ctr_lt hr hJS hJt hfn hlp hend (hp'.trans glLoopParams_eq) h4 (by omega)
@@ -134,9 +139,9 @@ theorem glLQ_step (hr : r.Ok) :
     have hH := (hr.kidHdr I hI _ σI bufsI kidsI hIt _ hfI es vs hw i c hci).2
       (by rw [not_loop_of (gl_loopsB.2 p hp o ho).1 hfI]; simp)
     -- the stream at the layer's frame, its parameter `6`
-    obtain ⟨hlt8, hm8⟩ := param_mem hr hI hIt hfI (k := 6) (by rw [hpL, glParams_eq]; simp)
-    simp only [hpL, glParams_eq, List.getElem_cons_succ, List.getElem_cons_zero] at hm8
-    rw [show (2 + 6 : ℕ) = 8 from rfl] at hlt8 hm8
+    obtain ⟨hstLt, hstW⟩ :=
+      param_mem hr hI hIt hfI (k := valf% «gkr_layer» "stream") (by rw [hpL, glParams_eq]; simp)
+    simp only [hpL, glParams_eq, List.getElem_cons_succ, List.getElem_cons_zero] at hstW
     -- the layer's slot and its head record
     obtain ⟨m, q, h3, hm, h4, h5, hsl, hroom⟩ := glQ_all hr I hI p hp o ho σI bufsI kidsI hIt
     obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
@@ -153,12 +158,12 @@ theorem glLQ_step (hr : r.Ok) :
     rw [hargs, hrest] at hpar
     simp only [List.map_cons, List.cons.injEq] at hpar
     obtain ⟨p0, p1, p2, -⟩ := hpar
-    refine ⟨I.fp, 0, m, q + 8 * p, hhd, hlt8, by rw [p0, hc0, pow_zero], by rw [p1, h3], Nat.zero_le _, hm,
+    refine ⟨I.fp, 0, m, q + 8 * p, hhd, hstLt, by rw [p0, hc0, pow_zero], by rw [p1, h3], Nat.zero_le _, hm,
       ?_, by omega⟩
     have h0 := hrec 0 (Nat.zero_le _)
     simp only [Nat.mul_zero, Nat.zero_add, Nat.add_zero] at h0
     rw [mul_assoc, ← pow_add] at h0
-    rw [p2, p0, hc0, one_pow, mul_one, hm8]
+    rw [p2, p0, hc0, one_pow, mul_one, hstW]
     exact h0
   · -- the loop's tail call
     subst h
@@ -170,11 +175,12 @@ theorem glLQ_step (hr : r.Ok) :
     simp only [List.map_cons, List.map_nil, List.cons.injEq] at hpar
     obtain ⟨p0, p1, p2, -⟩ := hpar
     -- the iteration's cursor
-    obtain ⟨a, kI, m, q, hhdI, ha8, h0I, h1I, hkm, hm, hldI, hroomI⟩ := hQI p hp o ho σI bufsI kidsI hIt
+    obtain ⟨a, kI, m, q, hhdI, haLt, h0I, h1I, hkm, hm, hldI, hroomI⟩ := hQI p hp o ho σI bufsI kidsI hIt
     obtain ⟨-, hnext⟩ := gll_next hp ho hb' hw hh hldI
-    refine ⟨a, kI + 1, m, q + 32, by rw [hhdr, hH, hhdI], ha8, ?_, by rw [p1, h1I], by omega, hm, ?_, by omega⟩
+    refine ⟨a, kI + 1, m, q + 32, by rw [hhdr, hH, hhdI], haLt, ?_, by rw [p1, h1I], by omega, hm, ?_, by omega⟩
     · rw [p0, hi0, h0I, ← gen_pow_eq_ofK, ← pow_add]
-    · rw [p2, p0, hi0, ← gen_pow_eq_ofK, pow_one, pow_add, ← mul_assoc (refMem r.img (a + 8))]
+    · rw [p2, p0, hi0, ← gen_pow_eq_ofK, pow_one, pow_add,
+        ← mul_assoc (refMem r.img (a + (argBase + valf% «gkr_layer» "stream")))]
       exact hnext
 
 /-- **A layer's loop's cursor at every honest instance.** -/

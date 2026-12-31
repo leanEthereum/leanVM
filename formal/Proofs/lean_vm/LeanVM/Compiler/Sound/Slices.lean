@@ -163,12 +163,12 @@ theorem StagesAt.cons {first : Nat} {firsts : List Nat} {s : List (List PStmt)} 
   · rw [stagesFills, h.size, List.headD_cons, List.tail_cons, h.fills, h'.fills, fillsAt_append]
 
 /-- **A chain of `match`es**, from its three first instructions and its stages. -/
-theorem BlockAt.chain {hints : List LHint} {join x entry one sfp : Cell} {first : Nat} {firsts : List Nat}
+theorem BlockAt.chain {hints : List LHint} {join x entry one : Cell} {first : Nat} {firsts : List Nat}
     {ss : List (List (List PStmt))} {q q' n : Nat} {fl : List (Nat × Nat)}
-    (hhead : [R (.set join (.local (q' + n))), R (.slot x first entry), R (.jump one entry sfp)] ++ codeFrom cs q' =
+    (hhead : [R (.set join (.local (q' + n))), R (.slot x first entry), R (.jump one entry selfFp)] ++ codeFrom cs q' =
       codeFrom cs q)
     (hq : q + 3 = q') (h : StagesAt R f cs (first :: firsts) ss q' n fl) :
-    BlockAt R f cs [.chain hints join x entry one sfp (first :: firsts) ss] q (3 + n) fl := by
+    BlockAt R f cs [.chain hints join x entry one (first :: firsts) ss] q (3 + n) fl := by
   subst hq
   refine ⟨?_, by simp [blockSize, stmtSize, h.size], ?_⟩
   · rw [← hhead, ← h.ops]

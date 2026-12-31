@@ -92,7 +92,7 @@ theorem runC_step {pc : ℕ} {fp : K} {ins : OffsetInstruction} {r : Registers K
 theorem runC_fallThrough {pc : ℕ} {fp : K} {ins : OffsetInstruction}
     (hf : prog.fetch (addressOfIndex pc) = some ins.toLeanIsaInstruction) (hpc : pc < 2 ^
         prog.logSize - 1)
-    (hj : ins.isJump = false) (h : Holds L pc fp ins) :
+    (hj : ins.isJump = false) (h : Holds L fp ins) :
     RunC prog L ⟨addressOfIndex pc, fp⟩ ⟨addressOfIndex (pc + 1), fp⟩ (fun op ↦ if op = ins.toLeanIsaInstruction.opcode then 1 else 0) :=
   runC_step hf hpc ((execute_iff_holds hj).mpr ⟨h, rfl⟩)
 

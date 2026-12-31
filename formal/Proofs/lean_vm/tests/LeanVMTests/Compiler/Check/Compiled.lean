@@ -1,5 +1,6 @@
 import LeanVM.Compiler.Check.Sound.PiecesSound
 import LeanVM.Compiler.Complete.OfCheck
+import LeanVM.Compiler.Sound.OfCheck
 import LeanVMTests.Programs.Basic
 
 /-!
@@ -7,7 +8,7 @@ import LeanVMTests.Programs.Basic
 
 `match_arms` (two `match`es whose arms call) and `conditionals` (branches and a loop) are elaborated and placed by the
 compiler while this file is elaborated. The placed functions are literals, and the kernel checks that each is sound and
-complete, with the checks and the theorems the guest's generated modules use.
+complete and that its head passes, with the checks and the theorems the guest's generated modules use.
 -/
 
 set_option maxRecDepth 100000
@@ -39,7 +40,7 @@ instance : ToExpr KeccakFlags where
     (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``true))
 
 terms_of Core.Seg V Dest Hint Atom Stmt Core.Fn
-terms_of KVal BitsDest RHint LoopCount LHint DerefMode LOp CallSite PStmt PFn Tables
+terms_of KVal BitsDest RHint LoopCount LHint LOp CallSite PStmt PFn Tables
 
 /-- A compiled function: its core function, its values numbered, its returned words, its loop entry, its constant
 parameters and its name; its placed code; and the codes of its values' places. -/
@@ -72,7 +73,7 @@ noncomputable def soundB (o : Out) : Bool :=
   let fn := (tfOf o).core
   let cx := ctxT loops sigs fn.id fn.params.length (tfOf o).rets
   let W := 2 ^ o.2.1.frameSize - 1
-  runAt (tabOf o).places fn.params 2 &&
+  runAt (tabOf o).places fn.params argBase &&
     chkBT.kc cx tables.shared (fun _ => 0) (tabOf o).places W fn.body none o.2.1.body (initFacts cx)
       (pieceEnd.kc W ⟨[], []⟩)
 
@@ -111,5 +112,17 @@ example : [matchArms, conditionals].all (fun (l, tables) =>
       let o := (c, { pf with body := pf.body.drop 1 }, row)
       !soundB (loopTable fs) (sigTable fs) tables o && !completeB (loopTable fs) tables o) = true := by
   decide +kernel
+
+/-! ## The heads -/
+
+/-- `o` with a frame of `n` cells. -/
+def withFrame (o : Out) (n : Nat) : Out := (o.1, { o.2.1 with frameSize := n }, o.2.2)
+
+/-- Each function's head passes (`headOk`), as it does with a frame of the calling convention's cells alone, and is
+refused with one cell fewer. -/
+example : [matchArms, conditionals].all (fun (l, _) => l.all fun o =>
+    let n := argBase + (tfOf o).core.params.length + (tfOf o).rets
+    headOk (tfOf o) (pfOf o) && headOk (tfOf o) (pfOf (withFrame o n)) &&
+      !headOk (tfOf o) (pfOf (withFrame o (n - 1)))) = true := by decide +kernel
 
 end LeanVMTests.Compiler.Check.Compiled

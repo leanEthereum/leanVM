@@ -18,6 +18,7 @@ public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
 public import LeanVM.Guest.B1.Tables.Vt.SpecPhase
 public import LeanVM.Guest.B1.Tables.Vt.EvalsT
 public import LeanVM.Guest.B1.Tables.Vt.SpecBus
+import LeanVM.Guest.LitRef
 
 /-!
 # The column claims
@@ -39,8 +40,8 @@ open LeanVM.Protocol.EndToEnd.Complete (termsPure termsPure_snd length_tableWeig
 
 /-- Evaluation `k`'s table. -/
 def vtTabOf (k : ℕ) : ℕ :=
-  if k < 15 then 0 else if k < 30 then 1 else if k < 38 then 2 else if k < 53 then 3
-  else if k < 67 then 4 else 5
+  if k < 15 then 0 else if k < 30 then 1 else if k < 38 then 2 else if k < 51 then 3
+  else if k < 65 then 4 else 5
 
 /-- Evaluation `k`'s column in its table. -/
 def vtLocOf (k : ℕ) : ℕ := k - vtB7.getD (vtTabOf k) 0
@@ -142,9 +143,9 @@ theorem vt_tab_claims {rows : List ℕ} (hr : rows.length = 6) {forms3 : List (L
     vt_piece_claims rows _ σ (t := 2) (by norm_num), vt_piece_claims rows _ σ (t := 3) (by norm_num),
     vt_piece_claims rows _ σ (t := 4) (by norm_num), vt_piece_claims rows _ σ (t := 5) (by norm_num)]
   have hsplit : List.range vtNEv = List.range 15 ++ ((List.range 15).map (15 + ·) ++
-      ((List.range 8).map (30 + ·) ++ ((List.range 15).map (38 + ·) ++
-      ((List.range 14).map (53 + ·) ++ (List.range 137).map (67 + ·))))) := by
-    rw [show vtNEv = 15 + (15 + (8 + (15 + (14 + 137)))) from rfl]
+      ((List.range 8).map (30 + ·) ++ ((List.range 13).map (38 + ·) ++
+      ((List.range 14).map (51 + ·) ++ (List.range 137).map (65 + ·))))) := by
+    rw [show vtNEv = 15 + (15 + (8 + (13 + (14 + 137)))) from rfl]
     simp only [List.range_add, List.map_append, List.map_map, Function.comp_def]
     simp only [← Nat.add_assoc, Nat.reduceAdd]
   rw [vtTabClaims, hsplit]
@@ -206,7 +207,7 @@ theorem vt_asm_claims {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd 
           (·.value)) ∧
       TCtx rd (layoutOf bc lm rows) bus (vtAllClaims bc lm rows pi point pts fp
         forms3 σ) [σ (.n (val% «verify_tables» "zeta")), σ (.n (val% «verify_tables» "chi")), σ (.n (val% «verify_tables» "challenge@2")), σ (.n (val% «verify_tables» "g_bus_mu")), σ (.n (val% «verify_tables» "g_zc_n"))] := by
-  have hNE : vtNEv = 204 := vtNEv_eq
+  have hNE : vtNEv = lit% vtNEv := vtNEv_eq
   obtain ⟨hl1, hl2, -⟩ := vt_sels hμ Lm hrd h hz hmu hml hE hidxc hlm hτ hkb
   have hk1 : σ (.n (val% «verify_tables» "kb[1]")) = gen ^ lm := by simpa using hkb 1 (by norm_num)
   have hk2 : σ (.n (val% «verify_tables» "kappa_g@2")) = gen ^ 19 := by
@@ -245,9 +246,9 @@ theorem vt_asm_claims {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd 
     rw [vtAllClaims, hB, hP, hT]
   rw [hS]
   have hNB : nBusClaims = 5 := rfl
-  have hNC : nColEvals = 204 := rfl
-  have hNP : nPooled = 209 := rfl
-  have hTl : (vtTabClaims rows pts.reverse σ).length = 204 := by simp [vtTabClaims, vtNEv_eq]
+  have hNC : nColEvals = lit% nColEvals := rfl
+  have hNP : nPooled = lit% nPooled := rfl
+  have hTl : (vtTabClaims rows pts.reverse σ).length = lit% nColEvals := by simp [vtTabClaims, vtNEv_eq]
   refine ⟨by simp [vtTabClaims, vtNEv_eq], ?_, ?_, ?_, ?_⟩
   · -- the bus's values in the pool
     rw [hNB, List.append_assoc, List.take_append_of_le_length (by simp)]
@@ -315,7 +316,7 @@ theorem vt_asm_claims {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd 
           · rw [hlm']; rfl
           · rw [h19']; rfl
         · interval_cases j <;> simp at hp <;> subst hp <;> rw [hbp] <;> simp
-      rcases Nat.lt_or_ge j 209 with hj' | hj'
+      rcases Nat.lt_or_ge j lit% nPooled with hj' | hj'
       · rw [List.getElem?_append_left (by simp; omega), List.getElem?_append_right (by simp; omega)]
           at hp
         simp only [List.length_cons, List.length_nil, List.getElem?_map, List.getElem?_range

@@ -6,6 +6,7 @@ namespace NativeRustcVmX64.Bus.AccumulateSide
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm.Transcript
 open NativeVm.Model NativeRustcVm.Bus NativeRustcVm.Layout
+open NativeRustcVm.Bus.AccumulateSide
 
 @[expose] public section
 
@@ -21,9 +22,6 @@ theorem apart_sub {a b : BitVec 64} {n N o l : Nat} (h : Apart a n b N)
   unfold Apart at h ⊢
   rw [toNat_off (by omega)]
   omega
-
-theorem not_inRange_nil {a q : BitVec 64} : ¬ NativeRustcVm.InRange a 0 q := fun h ↦ by
-  unfold NativeRustcVm.InRange at h; omega
 
 variable [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
   {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData}

@@ -22,6 +22,7 @@ public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 public import LeanVM.Guest.Memory.DeadGuest
 public import LeanVM.Core.Memory.CanonKeep
 import LeanVM.Guest.Bridge.CanonKeep
+import LeanVM.Facts.CommittedSize
 import LeanVM.Guest.Start
 import LeanVM.Core.Memory.Atoms
 import LeanVM.Guest.B1.Main.VerifySubGoals
@@ -299,7 +300,7 @@ theorem instrs_le_maxSteps {words : ℕ} {c : Opcode → ℕ} (h : End.sizeOf wo
   have := hp .xor; have := hp .mulNative; have := hp .setConstant; have := hp .deref
   have := hp .jump; have := hp .keccak
   have : 1 ≤ 2 ^ guestProgram.logSize := Nat.one_le_two_pow
-  dsimp only [End.sizeOf] at h
+  rw [End.sizeOf, committedSizeOf_eq_clog] at h
   rw [show LeanVM.Prover.Exec.maxSteps = 536870912 by decide]
   rw [show (2 : ℕ) ^ 32 = 4294967296 by norm_num] at h
   omega

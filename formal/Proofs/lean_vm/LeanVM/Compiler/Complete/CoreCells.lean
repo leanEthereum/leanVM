@@ -110,8 +110,9 @@ theorem two_le_fsB (hW : W.Compiled) {f : FnId} {fn : Fn} (hf : W.core.find? f =
     2 ≤ W.fsB f := by
   obtain ⟨tf, htf, rfl, rfl⟩ := core_find hf
   obtain ⟨pf, -, hpa⟩ := fnOf_of_mem hW htf
-  have := (placed_size hW htf hpa).1
+  have := (hW.fn tf htf pf hpa).size
   have := frame_le_fsB hW htf hpa
+  have : 2 ≤ argBase := by decide
   omega
 
 /-- **An instance of a function of the program has a frame past its header**, a phantom's its
@@ -126,7 +127,7 @@ theorem two_le_fsz (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {t : Tr
     obtain ⟨tf, htf, rfl, hname⟩ := core_find hf
     show 2 ≤ W.fsB (tailKey f)
     rw [← hname, fsB_tailKey (placed_names hW).2 (fun g hg => (hC g hg).short) htf, World.tailB]
-    omega
+    exact Nat.le_add_right_of_le (by decide)
 
 /-! ## The temporaries -/
 

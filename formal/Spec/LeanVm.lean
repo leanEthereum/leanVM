@@ -34,23 +34,28 @@ abbrev ProgramAndInput : Type := LeanIsaProgram × PublicInput
 
 /-! ### The committed size -/
 
-/-- **The committed size of an execution**: the number of cells the honest prover commits to, every
-committed column at its table's height, the least power of two holding the table's rows (`1` for no
-row), and at least `2^9` for the `KECCAK` table (`tableLogFloors`, `Verifier/Layout.lean`). The
-memory has four columns of `2^κ` rows (its three limbs and its final counts), and the bytecode's
-counts one of `2^logSize` rows (`columnKappas`). Each opcode has a table of one row per instruction
-of that opcode the execution executes (`Execution.opcodeCount`), with `15, 15, 8, 15, 14, 35`
-committed columns for `XOR`, `MUL_NATIVE`, `SET_CONSTANT`, `DEREF`, `JUMP`, `KECCAK` (of the
-`KECCAK` table's `137` columns, the `25` input lanes and `14` more ride `q_keccak`'s slots and the
-`36` output words and `27` input words are not committed); and `q_keccak` has `2^6` rows per row
-of the `KECCAK` table. -/
+/-- **The committed size** of a run of a program of `2^logSize` instructions on a memory of `2^κ`
+words that executes `count op` instructions of each opcode `op`: the number of cells the honest
+prover commits to, every committed column at its table's height, the least power of two holding the
+table's rows (`1` for no row), and at least `2^9` for the `KECCAK` table (`tableLogFloors`,
+`Verifier/Layout.lean`). The memory has four columns of `2^κ` rows (its three limbs and its final
+counts), and the bytecode's counts one of `2^logSize` rows (`columnKappas`). Each opcode has a table
+of one row per instruction of that opcode, with `15, 15, 8, 13, 14, 35` committed columns for `XOR`,
+`MUL_NATIVE`, `SET_CONSTANT`, `DEREF`, `JUMP`, `KECCAK` (of the `KECCAK` table's `137` columns, the
+`25` input lanes and `14` more ride `q_keccak`'s slots and the `36` output words and `27` input
+words are not committed); and `q_keccak` has `2^6` rows per row of the `KECCAK` table. -/
+def committedSizeOf (logSize κ : Nat) (count : Opcode → Nat) : Nat :=
+  let height (op : Opcode) : Nat := 2 ^ log2Ceil (count op)
+  let keccakHeight : Nat := 2 ^ max (log2Ceil (count .keccak)) 9
+  4 * 2 ^ κ + 2 ^ logSize +
+    15 * height .xor + 15 * height .mulNative + 8 * height .setConstant + 13 * height .deref +
+    14 * height .jump + 35 * keccakHeight + 2 ^ 6 * keccakHeight
+
+/-- **The committed size of an execution**: `committedSizeOf` at its program's and its memory's
+log-sizes and the instructions of each opcode it executes (`Execution.opcodeCount`). -/
 noncomputable def Semantics.Execution.committedSize {program : LeanIsaProgram}
     (execution : Execution program) : Nat :=
-  let height (op : Opcode) : Nat := 2 ^ log2Ceil (execution.opcodeCount op)
-  let keccakHeight : Nat := 2 ^ max (log2Ceil (execution.opcodeCount .keccak)) 9
-  4 * 2 ^ execution.logMemorySize + 2 ^ program.logSize +
-    15 * height .xor + 15 * height .mulNative + 8 * height .setConstant + 15 * height .deref +
-    14 * height .jump + 35 * keccakHeight + 2 ^ 6 * keccakHeight
+  committedSizeOf program.logSize execution.logMemorySize execution.opcodeCount
 
 end LeanVM
 

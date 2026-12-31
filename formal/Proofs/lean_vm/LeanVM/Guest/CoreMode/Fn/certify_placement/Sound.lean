@@ -29,6 +29,8 @@ import LeanVM.Guest.B1.Placement.Common
 import LeanVM.Guest.B1.Tables.Basic
 import Clean.Circuit.Explicit
 import Mathlib.RingTheory.SimpleRing.Principal
+import LeanVM.Guest.GuestConst
+import LeanVM.Guest.Data.Consts
 
 /-!
 # `certify_placement`'s residuals
@@ -106,10 +108,10 @@ theorem cp_keys {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader}
 
 /-! ## The order -/
 
-/-- **Strictly descending keys**: each key `g^(e+1)` times the next, `e < 9350`, so an earlier
+/-- **Strictly descending keys**: each key `g^(e+1)` times the next, `e < RANK_KEY_BOUND`, so an earlier
 key is `g^D` times a later one, `1 ≤ D`. -/
-theorem cp_desc {k : ℕ → E} (hd : ∀ r, r + 1 < 9 → ∃ e < 9350, k r = gen ^ (e + 1) * k (r + 1)) :
-    ∀ r s, r < s → s < 9 → ∃ D, 1 ≤ D ∧ D ≤ 9350 * s ∧ k r = gen ^ D * k s := by
+theorem cp_desc {k : ℕ → E} (hd : ∀ r, r + 1 < 9 → ∃ e < (guest_const% RANK_KEY_BOUND), k r = gen ^ (e + 1) * k (r + 1)) :
+    ∀ r s, r < s → s < 9 → ∃ D, 1 ≤ D ∧ D ≤ (guest_const% RANK_KEY_BOUND) * s ∧ k r = gen ^ D * k s := by
   intro r s hrs hs
   induction s with
   | zero => omega
@@ -123,7 +125,7 @@ theorem cp_desc {k : ℕ → E} (hd : ∀ r, r + 1 < 9 → ∃ e < 9350, k r = g
 
 /-- **The keys are distinct**: nonzero and strictly descending. -/
 theorem cp_distinct {k : ℕ → E} (hnz : ∀ r < 9, k r ≠ 0)
-    (hd : ∀ r, r + 1 < 9 → ∃ e < 9350, k r = gen ^ (e + 1) * k (r + 1)) :
+    (hd : ∀ r, r + 1 < 9 → ∃ e < (guest_const% RANK_KEY_BOUND), k r = gen ^ (e + 1) * k (r + 1)) :
     ∀ r < 9, ∀ s < 9, k r = k s → r = s := by
   have key : ∀ r s, r < s → s < 9 → k r ≠ k s := fun r s hrs hs he ↦ by
     obtain ⟨D, hD1, hD2, hD⟩ := cp_desc hd r s hrs hs
@@ -176,7 +178,7 @@ theorem nzVal_cpKey2 : NzVal fn_idx% «certify_placement» (.n (val% «certify_p
       (by rw [hps]; rfl)).1
   obtain ⟨hK, hf, -⟩ := cp_keys (by omega) r.img rfl hb.1 htab
   obtain ⟨⟨gi, hgi, hg⟩, hld, -⟩ := hf 1 (by omega)
-  have eK : cpRK 1 = 158 := rfl
+  have eK : cpRK 1 = val% «certify_placement» "key@2" := rfl
   rw [eK, hg, LeanVM.Guest.B1.loadHolds_mul_gen_pow, Nat.add_zero] at hld
   obtain ⟨K, hK0, hKl⟩ := hK gi hgi
   rw [LeanVM.Guest.B1.loadHolds_unique hld hKl]

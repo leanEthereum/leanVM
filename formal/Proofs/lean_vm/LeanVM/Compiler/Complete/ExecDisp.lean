@@ -15,10 +15,9 @@ public import LeanVM.Compiler.Complete.ExecCallTS
 `Env.tables`: every jump table the function reads is within the slots, a fused dispatch's slots
 its callees' entries. `ts_chain_env`: CtlStmt's chain clause, `ts_chain` with its stages' tables
 so bounded. `ts_disp`: CtlStmt's dispatch clause: the check's state through the dispatch
-(`disp_parse`), its head's hints then the shared frame's reservation (`Ok.resSel_hintAt`, C's
-dispatch part), its stores, header and table read (`dispatchPre_fold`), the jump to the picked
-callee's entry (its slot's word on the honest memory), the callee's run (its
-`InstTracked` from the instance's environment) and the returned words read back (`Ok.call_post`).
+(`disp_parse`), its return address's `SET`, the shared frame stored (`Ok.stores_run`, its reservation C's
+dispatch part), the table read, the jump to the picked callee's entry (its slot's word on the honest memory), the
+callee's run (its `InstTracked` from the instance's environment) and the returned words read back (`Ok.call_post`).
 -/
 
 namespace LeanVM.Compiler.Complete
@@ -46,160 +45,69 @@ theorem Env.tables (hX : X.Ok) (hE : X.Env ck) {t : ℕ × List (Option FnId)} (
 /-- **A chain of `match`es at an instance in its run runs tracked**, given its arms' blocks: its
 stages' tables are written. -/
 theorem ts_chain_env (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) {kret khalt : Prop}
-    {h : List LHint} {join x entry one sfp : Cell} {firsts : List ℕ} {stages : List (List (List PStmt))}
-    (hm : ∀ t ∈ tablesOf [.chain h join x entry one sfp firsts stages], t ∈ tablesOf X.pf.fn.body)
+    {h : List LHint} {join x entry one : Cell} {firsts : List ℕ} {stages : List (List (List PStmt))}
+    (hm : ∀ t ∈ tablesOf [.chain h join x entry one firsts stages], t ∈ tablesOf X.pf.fn.body)
     (hT : ∀ st ∈ stages, ∀ pa ∈ st, X.TL ck X.Fin kret khalt pa) :
-    X.TS ck X.Fin kret khalt (.chain h join x entry one sfp firsts stages) :=
+    X.TS ck X.Fin kret khalt (.chain h join x entry one firsts stages) :=
   ts_chain hX hH hT fun i hi => by
     have := (Env.tables hX hE (hm _ (by simpa [tablesOf] using tablesStages_get firsts stages i hi))).1
     simpa using this
 
 end IW
 
-/-- **What the check gives of a fused dispatch.** -/
-theorem disp_parse {cx : MCx} {h : List LHint} {callees : List FnId} {nfp joinCell x entry one : Cell}
-    {first : ℕ} {args rets : List Cell} {pos : ℕ} {exit : Bool} {cs cs' : List Stmt} {st st' : MSt}
-    (hc : chkS cx (.dispatch h callees nfp joinCell x entry one first args rets) pos exit cs st =
-      some (st', cs')) :
-    ∃ st1 xv as rs s2 st3, noHints cx (pos + 1) (args.length + 4 + rets.length) = true ∧
-      (hintsAt cx pos).getLast? = some (.allocFrameSel nfp x callees) ∧
-      drain cx st cs = some (st1, .dispatch xv callees as rs :: cs') ∧
-      fireH cx st1 (hintsAt cx pos).dropLast = some s2 ∧ s2.has x = true ∧
-      isCell cx xv x = true ∧ cellsIn cx ({ s2 with res := true }.add nfp) as = true ∧
-      as.length = args.length ∧ rs.length = rets.length ∧
-      (rs.zip rets).all (fun q => isCell cx q.1 q.2) = true ∧
-      storeArgs ({ s2 with res := true }.add nfp) nfp args = some st3 ∧
-      (((st3.addH nfp 1).add joinCell).addH nfp 0).has x = true ∧
-      (((st3.addH nfp 1).add joinCell).addH nfp 0).has one = true ∧
-      st' = readRets ((((st3.addH nfp 1).add joinCell).addH nfp 0).add entry) nfp args.length rets := by
-  simp only [chkS] at hc
-  split at hc
-  · cases hc
-  next hne =>
-  simp only [Bool.not_eq_true', Bool.not_eq_false, Bool.and_eq_true, beq_iff_eq] at hne
-  split at hc
-  · next st1 xv fs as rs rest h1 =>
-    split at hc
-    · next st2 h2 =>
-      split at hc
-      · cases hc
-      next hcnd =>
-      simp only [Bool.not_eq_true', Bool.not_eq_false, Bool.and_eq_true, beq_iff_eq] at hcnd
-      obtain ⟨⟨⟨⟨⟨rfl, hcx⟩, hcin⟩, hal⟩, hrl⟩, hz⟩ := hcnd
-      split at hc
-      · next st3 h3 =>
-        split at hc
-        · cases hc
-        next hxo =>
-        simp only [Bool.not_eq_true', Bool.not_eq_false, Bool.and_eq_true] at hxo
-        simp only [Option.some.injEq, Prod.mk.injEq] at hc
-        obtain ⟨rfl, rfl⟩ := hc
-        unfold fireHD at h2
-        split at h2
-        · next s2 hs2 =>
-          obtain ⟨hsx, rfl⟩ := need_some h2
-          exact ⟨st1, xv, as, rs, s2, st3, hne.1, hne.2, h1, hs2, hsx, hcx, hcin, hal, hrl, hz, h3, hxo.1,
-            hxo.2, rfl⟩
-        · cases h2
-      · cases hc
-    · cases hc
-  · cases hc
-
-theorem dispatchPre_length (pos nfp joinCell x entry first : ℕ) (args : List Cell) :
-    (dispatchPre pos nfp joinCell x entry first args).length = args.length + 4 := by
-  simp [dispatchPre]
-
-/-- **A dispatch's instructions before its jump, on the check's state**: the stores, the header,
-the join's `SET`, the table read. -/
-theorem dispatchPre_fold (cx : MCx) {pos nfp joinCell x entry first : ℕ} {args : List Cell}
-    {st0 st3 : MSt} (hn : st0.has nfp = true) (h3 : storeArgs st0 nfp args = some st3)
-    (hx : (((st3.addH nfp 1).add joinCell).addH nfp 0).has x = true) :
-    (dispatchPre pos nfp joinCell x entry first args).foldlM (opIn cx none) st0 =
-      some ((((st3.addH nfp 1).add joinCell).addH nfp 0).add entry) := by
-  unfold storeArgs at h3
-  obtain ⟨ha, rfl⟩ := need_some h3
-  have hn' : ((List.range args.length).foldl (fun st k => st.addH nfp (2 + k)) st0).has nfp = true := by
-    unfold MSt.has; rw [foldl_addH_S nfp (2 + ·)]; exact hn
-  generalize hS : (List.range args.length).foldl (fun st k => st.addH nfp (2 + k)) st0 = S at hn' hx
-  unfold dispatchPre
-  rw [List.foldlM_append, List.foldlM_append,
-    stores_fold cx nfp args 0 st0 hn (fun a h => List.all_eq_true.mp ha a h), ← List.range_eq_range', hS]
-  have e1 : opIn cx none S (.deref nfp 1 0 .fp) = some (S.addH nfp 1) := by simp [opIn, hn']
-  have e2 : opIn cx none (S.addH nfp 1) (.set joinCell (.local (pos + args.length + 5))) =
-      some ((S.addH nfp 1).add joinCell) := by simp [opIn]
-  have e3 : opIn cx none ((S.addH nfp 1).add joinCell) (.deref nfp 0 joinCell .cell) =
-      some (((S.addH nfp 1).add joinCell).addH nfp 0) := by
-    simp [opIn, has_addH, MSt.has_add, hn']
-  have e4 : opIn cx none (((S.addH nfp 1).add joinCell).addH nfp 0) (.slot x first entry) =
-      some ((((S.addH nfp 1).add joinCell).addH nfp 0).add entry) := by
-    simp [opIn, need, hx]
-  simp only [List.foldlM_cons, List.foldlM_nil, e1, Option.pure_def, Option.bind_eq_bind, Option.bind_some,
-    e2, e3, e4]
-
 namespace IW
 
 variable {X : IW} {ck : List (Opcode → ℕ)}
 
-/-- **A fused dispatch's shared frame reserved on the track**, from C's reservation at the bump
-pointer: its base written to the frame pointer's cell. -/
-theorem Ok.resSel_hintAt (_hX : X.Ok) {a : Track} {nfp x : Cell} {callees : List FnId} {n sz : ℕ}
-    (hres : ResVal X.M X.U X.fp n sz (X.xh (.allocFrameSel nfp x callees))) (hn : a.next = n)
-    (hin : a.W (X.fp + x)) :
-    ∃ a', HintAt X.C X.M X.U X.fp a (X.xh (.allocFrameSel nfp x callees)) a' ∧ a'.next = n + sz ∧
-      a'.W (X.fp + nfp) ∧ LeanVM.Compiler.Grows a a' ∧ a'.cur = a.cur := by
-  subst hn
-  obtain ⟨a', hat, hn', hc'⟩ := hintAt_of_res (C := X.C) (h := X.xh (.allocFrameSel nfp x callees))
-    (by simpa [IW.xh, resolveHint, execHint, HintIn] using hin) hres
-  refine ⟨a', hat, hn', ?_, hintAt_grows hat, hc'⟩
-  simp only [IW.xh, resolveHint, execHint, HintAt] at hat
-  obtain ⟨_, _, _, _, _, rfl⟩ := hat
-  exact Or.inr rfl
-
 /-- **A fused dispatch, tracked.** -/
-theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint} {callees : List FnId}
-    {nfp joinCell x entry one : Cell} {first : ℕ} {args rets : List Cell}
+theorem ts_disp (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) {kret khalt : Prop} {h : List LHint}
+    {callees : List FnId} {nfp back x entry one : Cell} {first : ℕ} {args rets : List Cell}
     (hds : (callees, nfp, x) ∈ dispatchSites X.pf.fn.body)
     (htb : (first, callees.map some) ∈ tablesOf X.pf.fn.body) (hct : ∀ g ∈ callees, X.CallTab none g) :
-    X.TS ck X.Fin kret khalt (.dispatch h callees nfp joinCell x entry one first args rets) := by
+    X.TS ck X.Fin kret khalt (.dispatch h callees nfp back x entry one first args rets) := by
   intro pos exit cs csk csk' st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr hlen hF1 hF2
     hex hsl hsk
-  obtain ⟨st1, xv, as1, rs, s2, st3, hnh, hlast, h1, h2, hs2x, hcx, hcin, hal, hrl, hz, h3, hxS, honeS, rfl⟩ :=
-    disp_parse hc
-  obtain ⟨hop, hf2, hq2, hca2⟩ := fireH_spec h2
+  obtain ⟨st1, xv, as1, rs, st2, st3, hnh, h1, h2, hcx, hcin, hal, hrl, hz, h3, hxS, honeS, rfl⟩ := disp_parse hc
+  have hr3 : opHint (.allocFrameSel nfp x callees) = false := rfl
+  obtain ⟨hK3, hnfp3, hres3, hcur3, -⟩ := storesSt_gives hr3 h3
+  obtain ⟨hop, -, -⟩ := fireH_spec h2
   -- the instructions
-  have hlenP := dispatchPre_length pos nfp joinCell x entry first args
   have hat' : CodeAt (blockOps X.pf.fn.body 0) pos
-      (dispatchPre pos nfp joinCell x entry first args ++
+      (dispatchPre pos nfp back x entry first args ++
         (LOp.jump one entry nfp :: callRets nfp args.length rets)) := by
     simpa [stmtOps] using hat
   obtain ⟨hatP, hatJR⟩ := codeAt_append.mp hat'
   obtain ⟨hatJ, hatR⟩ := codeAt_cons.mp hatJR
-  rw [hlenP] at hatJ hatR
+  rw [dispatchPre_length] at hatJ hatR
+  obtain ⟨hatBT, hatS⟩ := codeAt_append.mp hatP
+  obtain ⟨hatB, hatT⟩ : CodeAt (blockOps X.pf.fn.body 0) pos [LOp.set back (.local (pos + args.length + 6))] ∧
+      CodeAt (blockOps X.pf.fn.body 0) (pos + 1) (callStores nfp back args) := codeAt_append.mp hatBT
+  replace hatS : (blockOps X.pf.fn.body 0)[pos + (args.length + 4)]? = some (LOp.slot x first entry) := by
+    have := (codeAt_cons.mp hatS).1
+    rwa [List.length_append, callStores_length, List.length_singleton,
+      show pos + (1 + (args.length + 3)) = pos + (args.length + 4) by omega] at this
+  obtain ⟨hpos, -⟩ := hX.code (codeAt_cons.mp hatB).1
+  obtain ⟨hposS, -⟩ := hX.code hatS
   obtain ⟨hposJ, -⟩ := hX.code hatJ
-  have hpos : pos < X.l.code.size := by omega
   obtain ⟨opJ, -, hofJ, hsmJ⟩ := hX.op hatJ
   cases hofJ
   simp only [OpSmall] at hsmJ
-  -- the head: the hints but the last fire, then the shared frame's reservation
-  have hpb : pbS X.cx X.σ (.dispatch h callees nfp joinCell x entry one first args rets) csk pos =
-      IW.bufsOf (hintsAt X.cx pos) := rfl
-  have hpairs : X.PairsAt pos nb := by rw [hpb] at hpr; exact hpr.take
-  have hbl : IW.bufsOf (hintsAt X.cx pos) = IW.bufsOf (hintsAt X.cx pos).dropLast := bufsOf_of_last hlast rfl
+  -- the head
+  have hpb : pbS X.cx X.σ (.dispatch h callees nfp back x entry one first args rets) csk pos =
+      IW.bufsOf (hintsAt X.cx pos) ++ IW.bufsOf (hintsAt X.cx (pos + 1)) := rfl
+  have hpairs : X.PairsAt pos nb := by rw [hpb, List.append_assoc] at hpr; exact hpr.take
+  have hpairs1 : X.PairsAt (pos + 1) (nb + (IW.bufsOf (hintsAt X.cx pos)).length) := by
+    rw [hpb, List.append_assoc] at hpr; exact hpr.drop.take
   obtain ⟨as', hcsk', hbd⟩ := drain_bq h1
-  have hres2 : st.res = true → s2.res = true ∧ IW.bufsOf (hintsAt X.cx pos).dropLast = [] := fun r =>
+  have hres2 : st.res = true → st2.res = true ∧ IW.bufsOf (hintsAt X.cx pos) = [] := fun r =>
     ⟨((fireH_bq h2).2 ((hbd.2 r).2)).2, ((fireH_bq h2).2 ((hbd.2 r).2)).1⟩
-  have hnxt : IW.bufsOf (hintsAt X.cx pos).dropLast ≠ [] → X.nxtOf nb nc = X.I.cur + (X.bufs.take nb).sum :=
+  have hnxt : IW.bufsOf (hintsAt X.cx pos) ≠ [] → X.nxtOf nb nc = X.I.cur + (X.bufs.take nb).sum :=
     fun hne => nxtOf_nil (hA.take_nil fun r => hne (hres2 r).2) nb
-  obtain ⟨as, rfl, hpass⟩ := drain_pass h1
-  have hpfx0 : en ++ as.map Ev.atom <+: X.es :=
-    List.IsPrefix.trans ⟨(IW.leadAtoms (Stmt.dispatch xv callees as1 rs :: csk')).map Ev.atom, by
-      simp [IW.leadAtoms_append, List.append_assoc]⟩ hp.lead
-  obtain ⟨a2, hH2, hg2, hI2⟩ := hX.fire_tracked_of hA.inv hpass hpfx0 hpos
-    (fun _ hm => List.mem_of_mem_dropLast hm) hf2 hq2 hop (IW.caOk_none X hca2)
-    (fun k rh hk => hpairs k rh (by rw [hbl]; exact hk)) hnxt
+  obtain ⟨as, a2, rfl, hhint, hg2, hI2⟩ := hH X hX pos hpos _ _ st st1 st2 h1 h2 hop en nb _ a hA.inv
+    hp.lead hpairs hnxt
   rw [nxtOf_add] at hI2
   obtain ⟨as0, rfl⟩ := hcur
-  set nb1 := nb + (IW.bufsOf (hintsAt X.cx pos).dropLast).length with hnb1
+  set nb1 := nb + (IW.bufsOf (hintsAt X.cx pos)).length with hnb1
   -- the state after the dispatch, every `HeapBuf` hint fired
   have hcsk : ctrlSplit (as.map Stmt.atom ++ Stmt.dispatch xv callees as1 rs :: csk') =
       some (.dispatch xv callees as1 rs, csk') := by
@@ -207,21 +115,19 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
   have hcs' : ctrlSplit (as0.map Stmt.atom ++ (as.map Stmt.atom ++ Stmt.dispatch xv callees as1 rs :: csk')) =
       some (.dispatch xv callees as1 rs, csk') := by
     rw [ctrlSplit_atoms]; exact hcsk
-  have hopsT : (opsS X.σ (.dispatch h callees nfp joinCell x entry one first args rets)
+  have hopsT : (opsS X.σ (.dispatch h callees nfp back x entry one first args rets)
       (as.map Stmt.atom ++ Stmt.dispatch xv callees as1 rs :: csk')).2.2 = true := by
     simp [opsS, hcsk]
-  have hopsC : (opsS X.σ (.dispatch h callees nfp joinCell x entry one first args rets)
+  have hopsC : (opsS X.σ (.dispatch h callees nfp back x entry one first args rets)
       (as0.map Stmt.atom ++ (as.map Stmt.atom ++ Stmt.dispatch xv callees as1 rs :: csk'))).2.1 = csk' := by
     simp [opsS, hcs']
-  obtain ⟨hS3, hR3, hC3, hH3⟩ := storeArgs_spec h3
-  set st5 := (((st3.addH nfp 1).add joinCell).addH nfp 0).add entry with hst5
-  have hres' : (readRets st5 nfp args.length rets).res = true := by
+  have hres' : (readRets (st3.add entry) nfp args.length rets).res = true := by
     unfold readRets
     rw [readRets_res]
-    exact hR3
+    exact hres3
   have hFp : Fpost = [] := hF1 hopsT hres'
-  have hnbF : nb1 = X.bufs.length := by
-    rw [hFp, hpb, hbl] at hlen
+  have hnbF : nb1 + (IW.bufsOf (hintsAt X.cx (pos + 1))).length = X.bufs.length := by
+    rw [hFp, hpb, List.length_append] at hlen
     simp only [List.length_nil] at hlen
     omega
   -- the call event
@@ -247,17 +153,19 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
   · simp [cplS, hcs', hks] at hcpl
   simp only [cplS, hcs', hks] at hcpl
   obtain ⟨hseg, hjmp⟩ := hcpl
+  obtain ⟨hsegBT, hsegS⟩ := List.forall_mem_append.mp hseg
+  obtain ⟨hsegB, hsegT⟩ : SegHolds X.Γ (addressOfIndex X.fp) [LOp.set back (.local (pos + args.length + 6))] ∧
+      SegHolds X.Γ (addressOfIndex X.fp) (callStores nfp back args) := List.forall_mem_append.mp hsegBT
   obtain ⟨hkfp, hks1⟩ := ksOf_cons hks
   obtain ⟨k, hkk, hkn, hkv⟩ := (kidsValid_getW hE.kidsValid).2 _ cl hcj
   obtain ⟨htfX, hname, hpa, -⟩ := fnOf_spec hE.fnOf
   have hW0 := hE.chk
   have hWc := hW0.compiled
   have hstat := dispatch_static hW0 htfX hpa hds
-  obtain ⟨hdok, hncont⟩ : dispatchOk (loopTable X.W.p) (callees, nfp, x) = true ∧
-      callees.contains X.tf.core.id = false := by
+  have hncont : callees.contains X.tf.core.id = false := by
     have hl := hE.loopOk
     simp only [loopB, Bool.and_eq_true, List.all_eq_true] at hl
-    simpa using hl.1.2 _ hds
+    simpa using (hl.1.2 _ hds).2
   have hneq : cl.f ≠ X.f := by
     intro he'
     have : callees.contains X.tf.core.id = true := by
@@ -316,50 +224,45 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
     (List.getElem?_eq_getElem hj) (hstat.1 _ (List.getElem_mem hj)) (by have := hstat.2; simp only at this; omega)
     (by rw [← hJfp]; exact hnfpM) hMx
   rw [← hJfp, hkfpE] at hresv
-  obtain ⟨a3, hat3, hn3, hW3, hg3, hc3⟩ := hX.resSel_hintAt hresv (by rw [hI2.next, ← hnbF])
-    (hI2.minv.S x hs2x)
-  have hHd : LeanVM.Prover.Exec.HintsAt X.C X.M X.U X.fp a ((X.C.hints[X.pc0 + pos]?).getD []) a3 := by
-    rw [hX.hints pos hpos, Option.getD_some, ← IW.hintsAt_eq X hpos,
-      ← List.dropLast_append_getLast? _ hlast, List.map_append]
-    exact hintsAt_append _ _ a a2 a3 hH2 ⟨a3, hat3, rfl⟩
-  have hm3 : MInv X.M X.fp ({ s2 with res := true }.add nfp) a3 :=
-    MInv.add (MInv.res (hI2.minv.mono hg3) true) (fun _ h => h) hW3
-  have hI3 : X.WInv en1 nb1 (X.nxtOf X.bufs.length nc + k.block X.W.fsB X.W.core.loop)
-      ({ s2 with res := true }.add nfp) a3 :=
-    hI2.bump rfl rfl rfl hq2 hg3 hn3 hc3 hm3
-  -- the instructions before the jump
-  have hfold := dispatchPre_fold X.cx (pos := pos) (entry := entry) (first := first)
-    (MSt.has_add.mpr (Or.inl rfl)) h3 hxS
-  have hseg0 := hseg
-  have hatP0 := hatP
-  cases hdp : dispatchPre pos nfp joinCell x entry first args with
-  | nil => simp [dispatchPre] at hdp
-  | cons o os =>
-  have hlos : os.length = args.length + 3 := by
-    have := congrArg List.length hdp; rw [hlenP] at this; simp at this; omega
-  rw [hdp] at hatP hseg hfold
-  obtain ⟨a4, hs4, hg4, hn4, hc4, hm4, -⟩ := hX.seg_run_m o os pos hatP
-    (fun o' h' => by
-      rw [← hdp] at h'
-      simp only [dispatchPre, List.mem_append, List.mem_map, List.mem_cons, List.not_mem_nil,
-        or_false] at h'
-      rcases h' with ((⟨_, -, rfl⟩ | rfl) | rfl | rfl | rfl) <;> rfl)
-    hseg (fun i hi => noHints_at hnh (by omega))
-    (fun o' h' x' first' dst' e' => by
-      rw [← hdp] at h'
-      subst e'
-      simp only [dispatchPre, List.mem_append, List.mem_map, List.mem_cons, List.not_mem_nil,
-        or_false] at h'
-      rcases h' with ((⟨_, -, h'⟩ | h') | h' | h' | h')
-      · cases h'
-      · cases h'
-      · cases h'
-      · cases h'
-      · cases h'; exact hsel)
-    hfold hHd (fun x h => hg3 _ (hg2 _ h)) hm3 (fun s h ht => hg3 _ (hI2.tables s h ht))
-  have hq5 := foldlM_sameQ _ hfold
-  have hI4 : X.WInv en1 nb1 (X.nxtOf X.bufs.length nc + k.block X.W.fsB X.W.core.loop) st5 a4 :=
-    hI3.bump hq5.2.1 hq5.2.2.1 hq5.2.2.2 (by rw [hq5.1]; exact hq2) hg4 (by rw [hn4, hn3]) (by rw [hc4, hc3]) hm4
+  -- the return address's `SET`
+  obtain ⟨b2, hsb, hgb, hnb, hcb, hmb, -⟩ := hX.seg_run_m _ [] pos hatB
+    (fun o' h' => by obtain rfl := List.mem_singleton.mp h'; rfl) hsegB
+    (fun i hi => absurd hi (Nat.not_lt_zero _)) (fun o' h' x' first' dst' e' => by subst e'; simp at h')
+    (show [LOp.set back (.local (pos + args.length + 6))].foldlM (opIn X.cx none) st2 = some (st2.add back) by
+      simp [opIn]) hhint hg2 hI2.minv hI2.tables
+  have hIS : X.WInv en1 nb1 (X.nxtOf nb1 nc) (st2.add back) b2 :=
+    hI2.bump rfl rfl rfl hI2.hq hgb (hnb.trans hI2.next) hcb hmb
+  -- the shared frame stored
+  have hnxP : IW.bufsOf (hintsAt X.cx (pos + 1)) ≠ [] → X.nxtOf nb1 nc = X.I.cur + (X.bufs.take nb1).sum := by
+    intro hne
+    have hr2 : st2.res = false := by
+      by_contra hr'
+      exact hne ((storesSt_bq hr3 h3).2 (by simpa [MSt.add] using hr')).1
+    exact nxtOf_nil (hA.take_nil fun r => by rw [(hres2 r).1] at hr2; cases hr2) nb1
+  obtain ⟨a4, hs4, hgb4, hI4⟩ := hX.stores_run hr3 hatT
+    (fun i hi => by
+      have := noHints_at hnh (i := i) (by omega)
+      rwa [show pos + 2 + i = pos + 1 + 1 + i by omega] at this)
+    hsegT hIS h3 hpairs1 hnxP (by rw [nxtOf_add, hnbF]; exact hresv)
+  rw [nxtOf_add, hnbF] at hI4
+  -- the table read
+  obtain ⟨a5, hs5, hg5, hn5, hc5, hm5, -⟩ := hX.op_run_m hatS rfl (hsegS _ (List.mem_singleton_self _))
+    (fun x' f' d' e' => by cases e'; exact hsel)
+    (hX.noHint hposS (by
+      have := noHints_at hnh (i := args.length + 2) (by omega)
+      rwa [show pos + 2 + (args.length + 2) = pos + (args.length + 4) by omega] at this) a4)
+    hI4.minv hI4.tables (show opIn X.cx none st3 (.slot x first entry) = some (st3.add entry) by
+      simp [opIn, need, hxS])
+  have hI5 : X.WInv en1 X.bufs.length (X.nxtOf X.bufs.length nc + k.block X.W.fsB X.W.core.loop)
+      (st3.add entry) a5 :=
+    hI4.bump rfl rfl rfl hI4.hq hg5 (hn5.trans hI4.next) hc5 hm5
+  have hsP : TSeg X.prog X.L X.C (args.length + 5) (X.pc0 + pos) X.fp a (X.pc0 + (pos + (args.length + 5)))
+      X.fp a5 := by
+    rw [show X.pc0 + (pos + 1 + (args.length + 3)) = X.pc0 + (pos + (args.length + 4)) by omega] at hs4
+    rw [show X.pc0 + (pos + (args.length + 4)) + 1 = X.pc0 + (pos + (args.length + 5)) by omega] at hs5
+    have := (TSeg.trans (n := 1) (pc1 := X.pc0 + (pos + 1)) hsb hs4).trans hs5
+    rwa [show 1 + (args.length + 3) + 1 = args.length + 5 by omega] at this
+  have hg5a : LeanVM.Compiler.Grows a a5 := fun c' hc' => hg5 _ (hgb4 _ (hgb _ (hg2 _ hc')))
   -- the slot read: the entry cell holds the picked callee's entry
   obtain ⟨tfg, fn, htfg, hfn, hgn, hfind⟩ : ∃ tfg fn, tfg ∈ X.W.p ∧ tfg.core = fn ∧ fn.id = callees[j] ∧
       X.W.core.find? callees[j] = some fn := by
@@ -378,16 +281,10 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
   have hops := hX.ops_le
   have hentry : X.L.read (addressOfIndex X.fp * addressOfIndex entry) =
       some (ofK (addressOfIndex (X.W.ent callees[j]))) := by
-    have hsl : (dispatchPre pos nfp joinCell x entry first args)[args.length + 3]'(by rw [hlenP]; omega) =
-        LOp.slot x first entry := by simp [dispatchPre]
-    have hh := hseg0 (args.length + 3) (by rw [hlenP]; omega)
-    rw [hsl] at hh
-    have hatS := hatP0 (args.length + 3) (by rw [hlenP]; omega)
-    rw [hsl] at hatS
     obtain ⟨opS, -, hofS, hsmS⟩ := hX.op hatS
     cases hofS
     simp only [OpSmall] at hsmS
-    obtain ⟨p, v3, hpR, -, hv3, hrd⟩ := hh
+    obtain ⟨p, v3, hpR, -, hv3, hrd⟩ := hsegS _ (List.mem_singleton_self _)
     have hp' := (hX.readF hsmS.1 hpR).2
     rw [hMx] at hp'
     subst hp'
@@ -400,45 +297,25 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
       omega
     rw [e] at hrd
     have hw := Option.some.inj (hjt.symm.trans hrd)
-    simp only [derefSource] at hw
     refine hv3.trans (congrArg some ?_)
     rw [← hw]
     have hb : X.W.ent callees[j] < u128Bound := by unfold u128Bound; omega
     exact Layout.immediateWord_pow (l := X.W.layout) (layout_gpow _ _) hb
   -- the jump
-  have hnfp5 : st5.has nfp = true :=
-    MSt.has_add.mpr (Or.inr (by
-      rw [has_addH]
-      exact MSt.has_add.mpr (Or.inr (by rw [has_addH, hS3]; exact MSt.has_add.mpr (Or.inl rfl)))))
-  have hW5 : ∀ c', st5.has c' = true → a4.W (X.fp + c') := fun c' h => hm4.S c' h
+  have hW5 : ∀ c', (st3.add entry).has c' = true → a5.W (X.fp + c') := fun c' h => hm5.S c' h
   have hnoJ := hX.noHint hposJ (by
     have := noHints_at hnh (i := args.length + 3) (by omega)
-    rwa [show pos + 1 + (args.length + 3) = pos + (args.length + 4) by omega] at this) a4
+    rwa [show pos + 2 + (args.length + 3) = pos + (args.length + 5) by omega] at this) a5
   have hmax : maxCells ≤ 2 ^ 63 := maxCells_le
-  have hWst : ∀ i (hi : i < (dispatchPre pos nfp joinCell x entry first args).length) off src mode,
-      (dispatchPre pos nfp joinCell x entry first args)[i] = LOp.deref nfp off src mode →
-      st5.hasH nfp off = true → J.fp + off < X.U ∧ a4.W (J.fp + off) := by
-    intro i hi off src mode heq hH
-    have hh := hseg0 i hi
-    rw [heq] at hh
-    have hat1 := hatP0 i hi
-    rw [heq] at hat1
-    obtain ⟨op, -, hof, hsm⟩ := hX.op hat1
-    cases hof
-    simp only [OpSmall] at hsm
-    have hlt := (hX.deref_kid hh hkf hsm.2.1 hkle).1
-    exact ⟨hlt, hm4.H nfp off hH (J.fp + off) (by rw [hnfpM]; simp [pow_add]) (by omega)⟩
-  have hfpI : (dispatchPre pos nfp joinCell x entry first args)[args.length]'(by rw [hlenP]; omega) =
-      LOp.deref nfp 1 0 .fp := by simp [dispatchPre]
-  have hH51 : st5.hasH nfp 1 = true :=
-    MSt.hasH_addH.mpr (Or.inr (MSt.hasH_addH.mpr (Or.inl ⟨rfl, rfl⟩)))
-  have hJU := (hWst _ _ _ _ _ hfpI hH51).1
+  have hJU : J.fp < X.U := by
+    have := (hX.deref_kid hatT hsegT hkf hkle (off := 0) (src := back) (by simp [callStores])).2.1
+    omega
   rcases jump_tracked X hX _ one entry nfp hatJ _ _ (jumpAt_reads hjmp)
       (fun d fv ⟨⟨hfv, _⟩, hd, _⟩ => ⟨X.W.ent callees[j], J.fp,
         by rw [Option.some.inj (hd.symm.trans hentry), limb_ofK], by rw [hfv, limb_ofK], hentg,
         by omega⟩)
-      a4 a4 hnoJ (hW5 _ (MSt.has_add.mpr (Or.inr honeS))) (hW5 _ (MSt.has_add.mpr (Or.inl rfl)))
-      (hW5 _ hnfp5) with
+      a5 a5 hnoJ (hW5 _ (MSt.has_add.mpr (Or.inr honeS))) (hW5 _ (MSt.has_add.mpr (Or.inl rfl)))
+      (hW5 _ (MSt.has_add.mpr (Or.inr hnfp3))) with
     ⟨⟨⟨⟩, -⟩, -⟩ | ⟨d, fv, pc', fp', ⟨⟨hfv, gq, hgq, hdq, r, hkr, hrr, hsegR, hnext⟩, hdR', -⟩, e1, e2, TJ⟩
   have hd := Option.some.inj (hdR'.symm.trans hentry)
   obtain ⟨hpc', hfp'⟩ := TSeg.bound TJ one_pos
@@ -466,50 +343,30 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
   have hJm : J.t.name ≠ 1 := by
     rw [hJn]; exact no_main_call hWc htfX hX.walk cl (List.mem_of_getElem? hcj)
   have hnd := hWc.nodup
-  have hcur5 : st5.cur = none := by
-    have := (show SameQ s2 ({ s2 with res := true }.add nfp) from ⟨rfl, rfl, rfl, rfl⟩).trans hq5
-    rw [this.2.1, (fireH_cur h2).1]; exact drain_cur h1
+  have hcur5 : (st3.add entry).cur = none := by
+    show st3.cur = none
+    rw [hcur3]
+    exact (fireH_cur h2).1.trans (drain_cur h1)
   have hnb6 : (bufHints en1).length ≤ X.bufs.length := by
     rw [← hX.nbufs]
     obtain ⟨r', hr'⟩ := hpfx1
     rw [← hr']; simp [bufHints, List.filterMap_append]
-  have hpre' : ∀ x' b, Written (X.pre ++ X.stepsOf en1) x' → x' = addressOfIndex b → b < X.U → a4.W b := by
+  have hpre' : ∀ x' b, Written (X.pre ++ X.stepsOf en1) x' → x' = addressOfIndex b → b < X.U → a5.W b := by
     intro x' b hx hxb hb
-    apply hI4.written x' b _ hxb hb
+    apply hI5.written x' b _ hxb hb
     rw [dsteps_all hX hcur5 (by omega)]
     exact hx
-  have hpreJ : InstPre X.W X.T X.L X.C J (X.pre ++ X.stepsOf en1) (X.pops ++ X.popsOf en1) a4 := {
-    next := by rw [hn4, hn3, hJcur, nxtOf_all]; rfl
-    cur := hI4.cur
+  have hpreJ : InstPre X.W X.T X.L X.C J (X.pre ++ X.stepsOf en1) (X.pops ++ X.popsOf en1) a5 := {
+    next := by rw [hI5.next, hJcur, nxtOf_all]; rfl
+    cur := hI5.cur
     entry := by
-      intro tf htf hname' c' hc'
+      intro tf htf hname'
       obtain rfl : tf = tfg := eq_of_name hnd htf htfg (by rw [hname', hJn, ← hgn, ← hfn])
-      rcases entryS_cases hc' with hlt | ⟨-, h2', h3'⟩ | ⟨hreg, -⟩
-      · have h01 : c' = 0 ∨ c' = 1 := by
-          match c', hlt with
-          | 0, _ => exact Or.inl rfl
-          | 1, _ => exact Or.inr rfl
-          | n + 2, h => exact absurd h (by simp)
-        rcases h01 with rfl | rfl
-        · exact (hWst (args.length + 2) (by rw [hlenP]; omega) 0 joinCell .cell (by simp [dispatchPre])
-            (MSt.hasH_addH.mpr (Or.inl ⟨rfl, rfl⟩))).2
-        · exact (hWst _ _ _ _ _ hfpI hH51).2
-      · obtain ⟨i, rfl⟩ := Nat.exists_eq_add_of_le h2'
-        rw [hfn, hpl] at h3'
-        have hi : i < args.length := by omega
-        exact (hWst i (by rw [hlenP]; omega) (argBase + i) args[i] .cell (by simp [dispatchPre, hi])
-          (MSt.hasH_addH.mpr (Or.inr (MSt.hasH_addH.mpr (Or.inr (hH3 i hi)))))).2
-      · exfalso
-        simp only [dispatchOk, Bool.and_eq_true, List.all_eq_true] at hdok
-        have := hdok.1 callees[j] (List.getElem_mem hj)
-        simp only [registeredFn, Bool.and_eq_true] at hreg
-        have hcon := loopTable_contains.mpr ⟨tf, htf, rfl, hreg.1⟩
-        rw [hfn, hgn] at hcon
-        simp [hcon] at this
-    tables := fun s hs h => hI4.tables s hs
+      exact hX.stored_entry hr3 h3 hatT hsegT hkf hkle hnfpM (hI4.minv.mono hg5) (by rw [hfn]; exact hpl)
+    tables := fun s hs h => hI5.tables s hs
       (hct callees[j] (List.getElem_mem hj) (fun _ h => nomatch h) s (hJn ▸ h))
     written := hpre'
-    ret := fun _ => ⟨X.pc0 + (pos + args.length + 5), X.fp, by
+    ret := fun _ => ⟨X.pc0 + (pos + args.length + 6), X.fp, by
         rw [show retRegs X.L (addressOfIndex J.fp) = some r from hkr.1, hrr]; rfl,
       by have := hX.next_lt hatJ; omega, hX.fp_lt⟩ }
   obtain ⟨post1, hplace⟩ := hX.kid_place he hpfx1 (by rw [hcl1]; exact hkk)
@@ -519,41 +376,39 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
   rw [hcl1] at hpid
   obtain ⟨nJ, pcJ, fpJ, aJ, TSJ, hretJ, hpost⟩ := hE.kids _ _ J hkk hJ hJt hJfp'
     ⟨callees[j], σ', bufs', kids', rfl⟩ (X.pre ++ X.stepsOf en1) (X.pops ++ X.popsOf en1)
-    hpid ⟨post1, by rw [hJt]; exact hplace⟩ ⟨post2, by rw [hJt]; exact hpplace⟩ a4 hpreJ
+    hpid ⟨post1, by rw [hJt]; exact hplace⟩ ⟨post2, by rw [hJt]; exact hpplace⟩ a5 hpreJ
   simp only [hJm, ↓reduceIte] at hretJ
   rw [show retRegs X.L (addressOfIndex J.fp) = some r from hkr.1] at hretJ
   rw [hJn] at TSJ
   obtain ⟨hpcJ, hfpJ⟩ := TSeg.bound' TSJ hentg (by omega)
   rw [hrr] at hretJ
   simp only [Option.some.injEq, Registers.mk.injEq] at hretJ
-  obtain rfl : pcJ = X.pc0 + (pos + args.length + 5) :=
+  obtain rfl : pcJ = X.pc0 + (pos + args.length + 6) :=
     gpow_inj (by omega) (by have := hX.next_lt hatJ; omega) hretJ.1.symm
   obtain rfl : fpJ = X.fp := gpow_inj (by omega) (by have := hX.fp_lt; omega) hretJ.2.symm
   -- the returned words read back
-  set cS : CallSite := ⟨callees[j], nfp, entry, one, args, rets, none, false⟩ with hcS
-  have hatR' : CodeAt (blockOps X.pf.fn.body 0) (pos + args.length + 5)
-      (callRets cS.nfp cS.args.length cS.rets) := by
-    rw [show pos + args.length + 5 = pos + (args.length + 4) + 1 by omega]; exact hatR
+  have hatR' : CodeAt (blockOps X.pf.fn.body 0) (pos + args.length + 6) (callRets nfp args.length rets) := by
+    rw [show pos + args.length + 6 = pos + (args.length + 5) + 1 by omega]; exact hatR
   have hnxJ : aJ.next = X.nxtOf X.bufs.length (nc + 1) := by
     rw [hpost.next, hJcur, nxtOf_succ hkB, nxtOf_all, hJt]
     have := block_le_total (fs := X.W.fsB) (lp := X.W.core.loop) (Memory.Tree.node callees[j] σ' bufs' kids')
     unfold kidsB
     omega
-  obtain ⟨aR, hsR, hgR, hIR⟩ := hX.call_post (c := cS) hI4 hcur5 he hpfx1 hatR'
+  obtain ⟨aR, hsR, hgR, hIR⟩ := hX.call_post hI5 hcur5 he hpfx1 hatR'
     (fun i hi => by
-      have := noHints_at hnh (i := args.length + 4 + i) (by simp only [hcS] at hi; omega)
-      rwa [show pos + 1 + (args.length + 4 + i) = pos + args.length + 5 + i by omega] at this)
-    hsegR hpost.grows hnfp5 hnfpM
+      have := noHints_at hnh (i := args.length + 4 + i) (by omega)
+      rwa [show pos + 2 + (args.length + 4 + i) = pos + args.length + 6 + i by omega] at this)
+    hsegR hpost.grows (MSt.has_add.mpr (Or.inr hnfp3)) hnfpM
     (fun i hi => ⟨by have := Ok.rets_read hX hatR' hsegR hkf hkle hi; omega, by
-        have := hpost.rets fn (by rw [hJn]; exact hfind) es' vs' (by rw [hJt]; exact hw') i
-          (by simp only [hcS] at hi; omega)
+        have := hpost.rets fn (by rw [hJn]; exact hfind) es' vs' (by rw [hJt]; exact hw') i (by omega)
         rwa [hpl] at this⟩)
     (fun s' => by rw [hcl1, kps_headD hkk, ← hJt]; exact hpost.cur s')
     (fun x' b hx hxb hb => by rw [hcl1, kss_headD hkk, ← hJt] at hx; exact hpost.written x' b hx hxb hb)
-    hnxJ (by omega) (by
+    hnxJ hnb6 (by
       intro v hv cc hcc
       rcases List.mem_append.mp hv with hv | hv
-      · exact Or.inl (hg4 _ (hm3.S cc (cellsIn_mem hcin hv hcc)))
+      · exact Or.inl (hW5 cc (MSt.has_add.mpr (Or.inr (hK3 cc (MSt.has_add.mpr (Or.inr
+          (cellsIn_mem hcin hv hcc)))))))
       · right
         obtain ⟨i, hi⟩ := List.getElem?_of_mem hv
         have hi1 : i < rs.length := (List.getElem?_eq_some_iff.mp hi).1
@@ -566,21 +421,20 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
         simp only [beq_iff_eq, Option.some.injEq] at this
         rw [this]
         exact List.getElem_mem _)
-  have hnbX : nb + (pbS X.cx X.σ (.dispatch h callees nfp joinCell x entry one first args rets)
+  have hnbX : nb + (pbS X.cx X.σ (.dispatch h callees nfp back x entry one first args rets)
       (as.map Stmt.atom ++ Stmt.dispatch xv callees as1 rs :: csk') pos).length = X.bufs.length := by
-    rw [hpb, hbl]; exact hnbF
-  refine ⟨os.length + 1 + (1 + (nJ + cS.rets.length)),
-    X.pc0 + (pos + stmtSize (.dispatch h callees nfp joinCell x entry one first args rets)), X.fp, aR,
-    ?_, fun x' hx => hgR _ (hpost.grows _ (hg4 _ (hg3 _ (hg2 _ hx)))),
+    rw [hpb, List.length_append]; omega
+  refine ⟨args.length + 5 + (1 + (nJ + rets.length)),
+    X.pc0 + (pos + stmtSize (.dispatch h callees nfp back x entry one first args rets)), X.fp, aR,
+    ?_, fun x' hx => hgR _ (hpost.grows _ (hg5a _ hx)),
     Or.inl ⟨rfl, rfl, hopsT, ⟨[], by rw [hopsC]; rfl⟩, en1 ++ [e], nc + 1,
       ⟨?_, by rw [calls_snoc_call he, List.length_append, hcl1]; rfl, fun _ => hres', ?_⟩, hpk,
       by simp only [hopsC, hks1]; exact hnext⟩⟩
-  · rw [show X.pc0 + (pos + 1 + os.length) = X.pc0 + (pos + (args.length + 4)) by omega] at hs4
-    have := hs4.trans (TJ.trans (TSJ.trans hsR))
-    rwa [show pos + args.length + 5 + cS.rets.length =
-      pos + stmtSize (.dispatch h callees nfp joinCell x entry one first args rets) by
-        simp [stmtSize, hcS]; omega] at this
-  · rw [hnbX]; rw [hnbF] at hIR; exact hIR
+  · have := hsP.trans (TJ.trans (TSJ.trans hsR))
+    rwa [show pos + args.length + 6 + rets.length =
+      pos + stmtSize (.dispatch h callees nfp back x entry one first args rets) by
+        simp only [stmtSize]; omega] at this
+  · rw [hnbX]; exact hIR
   · intro hl hn
     exfalso
     have := hnl hl

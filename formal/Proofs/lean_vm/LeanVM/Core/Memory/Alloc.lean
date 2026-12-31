@@ -73,7 +73,8 @@ theorem _root_.LeanVM.Core.Program.id_of_find? {P : Core.Program} {f : FnId} {fn
   simpa using List.find?_some h
 
 /-- The size key of `f`'s phantom (`fs (tailKey f)`): the words an untaken call of a loop helper
-reserves, its frame's header, parameters and self cell (`RHint::AllocFrames`' `tail`). It is past
+reserves, its frame's return pc, caller's frame pointer, own frame pointer and parameters (`RHint::AllocFrames`'
+`tail`). It is past
 every function's index (`B2C.idxOf_tailKey`, from `nFns ≤ 2048`). The offset stays small: the kernel
 unrolls arithmetic between a variable and a literal one unit at a time. -/
 @[irreducible] def tailKey (f : FnId) : FnId := f + 2048
