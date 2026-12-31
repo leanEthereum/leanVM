@@ -1,6 +1,8 @@
 module
 
 public import LeanVM.Semantics.Lemmas
+public import LeanVM.Facts.KeccakWords
+meta import LeanVM.Facts.KeccakWords
 meta import Fast.FieldCopy
 meta import Spec.LeanIsa
 import Mathlib.Data.Fin.VecNotation

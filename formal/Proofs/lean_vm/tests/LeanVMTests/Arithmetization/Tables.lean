@@ -1240,8 +1240,8 @@ theorem readMem (mem : Array (Vector K 3)) (hs : mem.size = 32) (k : ℕ) (hk : 
 
 /-- Word `c` read is at `c + 2`. -/
 theorem kCellOffset (c : Fin 13) :
-    keccakInputCellOffset kOm.get (addressOfIndex 11) c = addressOfIndex (c.val + 2) := by
-  fin_cases c <;> simp [keccakInputCellOffset, kOm, Vector.get, addressOfIndex, ← pow_add, ← pow_succ']
+    keccakInputCellOffset kOm (addressOfIndex 11) c = addressOfIndex (c.val + 2) := by
+  fin_cases c <;> simp [keccakInputCellOffset, kOm, addressOfIndex, ← pow_add, ← pow_succ']
 
 /-- The permutation of the row's lanes, as a state: one kernel evaluation of Keccak-f[1600], in its
 scalar form (`keccakF_eq_keccakFScalar`). -/
@@ -1268,7 +1268,7 @@ theorem keccak_bindings_of (O : Vector K 63) (mem : Array (Vector K 3)) (hs : me
         (keccakWritten .two (keccakF1600 keccakRow.lanes)).getD k 0) :
     KeccakBindings (imageOf (dataOf mem)).2 (kRowOf O) kFlags1 where
   cells c := by
-    show (imageOf (dataOf mem)).2.read (1 * keccakInputCellOffset kOm.get (addressOfIndex 11) c) = _
+    show (imageOf (dataOf mem)).2.read (1 * keccakInputCellOffset kOm (addressOfIndex 11) c) = _
     rw [one_mul, kCellOffset]
     exact readMem _ hs _ (by omega) _ (hc c)
   writes k hk := by
@@ -1319,7 +1319,7 @@ def badCap : Array (Vector K 3) := kMem.set! 11 #v[1, 0, 0]
 
 example : ¬ KeccakBindings (imageOf (dataOf badCap)).2 keccakRow kFlags1 := fun h ↦ by
   have h9 := h.cells 9
-  change (imageOf (dataOf badCap)).2.read (1 * keccakInputCellOffset kOm.get (addressOfIndex 11) 9) =
+  change (imageOf (dataOf badCap)).2.read (1 * keccakInputCellOffset kOm (addressOfIndex 11) 9) =
     some (rowCells .even keccakRow.lanes 9) at h9
   rw [one_mul, kCellOffset, show ((9 : Fin 13) : ℕ) + 2 = 11 from rfl,
     readMem badCap (by decide +kernel) 11 (by decide) _ rfl] at h9

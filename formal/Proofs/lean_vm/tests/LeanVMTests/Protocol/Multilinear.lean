@@ -2,6 +2,8 @@ module
 
 public import LeanVM.Protocol.ToCompPoly.BitProductTable
 public import LeanVM.Parameters.Field
+public import LeanVM.Facts.KeccakWords
+meta import LeanVM.Facts.KeccakWords
 meta import Fast.FieldCopy
 meta import LeanVM.Protocol.ToCompPoly.BitProductTable
 meta import LeanVM.Parameters.Field

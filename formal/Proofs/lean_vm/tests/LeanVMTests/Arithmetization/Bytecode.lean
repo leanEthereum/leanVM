@@ -37,7 +37,7 @@ def setI : LeanIsaInstruction :=
 def derefI : LeanIsaInstruction := .deref (addressOfIndex 4) 1 (addressOfIndex 5)
 def jumpI : LeanIsaInstruction := .jump (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)
 def keccakI : LeanIsaInstruction :=
-  .keccak (fun c ↦ addressOfIndex (6 + c.val)) (addressOfIndex 15) (addressOfIndex 19) ⟨.head, .cut 3⟩
+  .keccak (.ofFn fun c ↦ addressOfIndex (6 + c.val)) (addressOfIndex 15) (addressOfIndex 19) ⟨.head, .cut 3⟩
 
 /-! ## The codes -/
 

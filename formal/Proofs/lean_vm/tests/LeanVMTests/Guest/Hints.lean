@@ -88,10 +88,10 @@ test_runs runs := [
   -- The chains' starts, chain `i`'s value `i`, in chain order, one push.
   ("the randomizer and the chain starts", fun _ ↦
     get "lx_rand" == [[cellOfBytes [7], 0]] &&
-    get "wots_chain" == [(List.range LeanXmss.chainCount).map fun i ↦ valueWord (le20 i)]),
+    get "wots_chain" == [(List.range LeanXmss.chainCount).map fun i ↦ LeanVM.Core.Value.Keccak.valueWord (le20 i)]),
   -- The sibling of every node on the path, from the leaf up, `100 + l` at level `l`, one push.
   ("the path", fun _ ↦
-    get "lx_sibs" == [(List.range 32).map fun l ↦ valueWord (le20 (100 + l))]),
+    get "lx_sibs" == [(List.range 32).map fun l ↦ LeanVM.Core.Value.Keccak.valueWord (le20 (100 + l))]),
   -- The digits in one push, a group of `digitGroup` digits per entry; the one-time public key's
   -- stream, 80 values of which 12 lie across two blocks.
   ("the digits and the stream", fun _ ↦
@@ -102,9 +102,9 @@ test_runs runs := [
   ("the key stream", fun _ ↦
     let value := fun i ↦ (List.range 20).map fun j ↦ (7 * i + j + 1).toUInt8
     let stream := keyStream ((List.range 12).map value)
-    stream == (List.range 4).map (valueWord ∘ value) ++
+    stream == (List.range 4).map (LeanVM.Core.Value.Keccak.valueWord ∘ value) ++
       [cellOfBytes ((value 4).take 14), lowBytesWord ((value 4).drop 14)] ++
-      (List.range' 5 6).map (valueWord ∘ value) ++
+      (List.range' 5 6).map (LeanVM.Core.Value.Keccak.valueWord ∘ value) ++
       [cellOfBytes ((value 11).take 10), cellOfBytes ((value 11).drop 10)]),
   -- A digit group's index: its digits in base 4, the first most significant, in the exponent.
   ("a digit group's index", fun _ ↦
