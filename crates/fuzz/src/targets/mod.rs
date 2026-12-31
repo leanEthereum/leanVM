@@ -43,6 +43,7 @@ pub fn disarm_all() {
     {
         fiat_shamir_prover::tamper::disarm();
         lean_vm_core::cpu::tamper::disarm();
+        pcs::whir::__corrupt_final_level(None);
     }
     ::aggregation::fuzzing::disarm();
 }
