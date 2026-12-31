@@ -21,6 +21,7 @@ import LeanVM.ToMathlib.List
 import LeanVM.ToMathlib.Finset
 import LeanVM.Protocol.EndToEnd.Complete.Flushes
 import LeanVM.Protocol.EndToEnd.Complete.FlushesCount
+import LeanVM.Protocol.EndToEnd.Complete.Public
 import LeanVM.Protocol.Whir.Complete.Tables
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 import CompPoly.Multivariate.Operations
@@ -1022,11 +1023,6 @@ theorem bytecode_entries {alphas : List E} (input : PublicInput) (p : List E)
   simp only [vecOf, Bus.coordValue, Fin.cast_mk, Fin.getElem_fin, Vector.getElem_ofFn]
   rw [show 3 + k.val = k.val + 3 by omega]
 
-/-- The digest's two halves are the public input's two memory words. -/
-theorem digestHalves_publicInputDigest (input : PublicInput) :
-    KeccakHash.digestHalves (publicInputDigest input) = (input.word0, input.word1) := by
-  simp [KeccakHash.digestHalves, publicInputDigest, PublicInput.word0, PublicInput.word1, K.ofLane_lane]
-
 /-- An input column's extension at a point is the verifier's line through the public input's two
 halves, limb by limb. -/
 theorem eval_inputColumn (i : Fin 2) (input : PublicInput) (p : List E) (hp : 1 ≤ p.length) :
@@ -1036,7 +1032,7 @@ theorem eval_inputColumn (i : Fin 2) (input : PublicInput) (p : List E) (hp : 1 
   rw [eval₂Mle, CMlPolynomialEval.evalMle_succ, CMlPolynomialEval.evalMle_zero,
     CMlPolynomialEval.evalMleLayer_get]
   fin_cases i <;>
-    simp [Complete.inputLineLimbs, digestHalves_publicInputDigest, inputColumn, vecOf,
+    simp [Complete.inputLineLimbs, Complete.digestScalars_publicDigest, inputColumn, vecOf,
       PublicInput.word0, PublicInput.word1, CMlPolynomialEval.map, Vector.head,
       CharTwo.sub_eq_add]
 
@@ -1068,7 +1064,7 @@ theorem bnd_pushWith (input : PublicInput) (w : BusWit) (ha : w.alphas.length = 
     congrArg (w.beta + ·) ?_⟩
   · simp [Bus.coordValue, channelSep_state.1, sepState, Verifier.gpow]
   · simp [Bus.coordValue, channelSep_mem.1, sepMem, ← indexMle_take w.point h1,
-      eval_inputColumn _ input _ h1, Complete.inputLineLimbs, digestHalves_publicInputDigest,
+      eval_inputColumn _ input _ h1, Complete.inputLineLimbs, Complete.digestScalars_publicDigest,
       PublicInput.word0, PublicInput.word1, ← Complete.gen_eq_ofK, Verifier.gpow]
   · simp [Bus.coordValue, channelSep_mem.1, v0, v1, v2, sepMem,
       ← indexMle_take w.point hlm, habc, ← Complete.gen_eq_ofK]
@@ -1124,7 +1120,7 @@ theorem bnd_pull (input : PublicInput) (w : BusWit) (ha : w.alphas.length = 16) 
       Complete.ofK_gpow]
     rfl
   · simp [Bus.coordValue, channelSep_mem.2, sepMem, ← indexMle_take w.point h1,
-      eval_inputColumn _ input _ h1, Complete.inputLineLimbs, digestHalves_publicInputDigest,
+      eval_inputColumn _ input _ h1, Complete.inputLineLimbs, Complete.digestScalars_publicDigest,
       PublicInput.word0, PublicInput.word1, ← Complete.gen_eq_ofK]
   · simp [Bus.coordValue, channelSep_mem.2, v0, v1, v2, v3, sepMem,
       ← indexMle_take w.point hlm, habc, ← Complete.gen_eq_ofK]

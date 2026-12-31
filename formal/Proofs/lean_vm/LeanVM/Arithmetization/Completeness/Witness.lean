@@ -32,7 +32,7 @@ The tables are built while `κ ≤ maxLogMem` and every opcode has at most `2^ma
 hypotheses `hκ` and `hrows`), which bound every table by `UInt64.size` rows (Clean's `length_le`).
 
 What the bus carries (`skelWitness_sends`, `messagesOn_skelWitness` in `Completeness.Satisfied`) is
-the verifier's two messages, then each table's, in the ensemble's order, as the list of
+the verifier's six messages, then each table's, in the ensemble's order, as the list of
 `(channel, message)` pairs the rows send. The witness is never evaluated: the memory block has
 `2^κ` rows, and every statement about it is about its rows generically.
 
