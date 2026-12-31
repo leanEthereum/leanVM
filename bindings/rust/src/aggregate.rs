@@ -225,10 +225,16 @@ fn build_guest() -> Result<(), Error> {
     target_endian = "little",
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
-/// The aggregation guest's program, prepared once for the proved verifier (`proved_vm::prepare`).
-fn prepared_guest() -> &'static proved_vm::Prepared {
+/// The aggregation guest's program, prepared once for the proved verifier (`proved_vm::prepare`),
+/// unless another process is preparing it.
+fn prepared_guest() -> Result<&'static proved_vm::Prepared, Error> {
+    static OWNER: AtomicU32 = AtomicU32::new(0);
     static PREPARED: OnceLock<proved_vm::Prepared> = OnceLock::new();
-    PREPARED.get_or_init(|| proved_vm::prepare(aggregation::unified_guest().stacked_bytecode()))
+    claim(&OWNER)?;
+    let prepared = PREPARED
+        .get_or_init(|| proved_vm::prepare(aggregation::unified_guest().stacked_bytecode()));
+    OWNER.store(BUILT, Ordering::Release);
+    Ok(prepared)
 }
 
 /// Fails in a process forked from the one that claimed `owner`.
@@ -600,9 +606,12 @@ impl Aggregate {
                 target_endian = "little",
                 any(target_arch = "x86_64", target_arch = "aarch64")
             ))]
-            let accepted = proof.__verify_with(&claims, |_, public_input, bytes| {
-                proved_vm::verify_execution(prepared_guest(), public_input, bytes)
-            });
+            let accepted = {
+                let guest = prepared_guest()?;
+                proof.__verify_with(&claims, |_, public_input, bytes| {
+                    proved_vm::verify_execution(guest, public_input, bytes)
+                })
+            };
             #[cfg(not(all(
                 target_os = "linux",
                 target_pointer_width = "64",

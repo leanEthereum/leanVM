@@ -457,6 +457,118 @@ fn native_abi_signs_verifies_and_aggregates() {
         .expect("test thread completes");
 }
 
+/// Children forked while a thread runs the first verification of a process verify the same proof, or
+/// fail with an error. None waits for a thread that only the parent has.
+#[cfg(unix)]
+#[test]
+fn a_child_forked_during_the_first_verification_returns() {
+    // The first verification builds what every later one reads: it runs in a process of its own.
+    const PROOF: &str = "LEAN_PQ_TEST_FORK_PROOF";
+    const TEST: &str = "a_child_forked_during_the_first_verification_returns";
+    /// Seconds after which the kernel kills a child: far more than a first verification takes.
+    const LIMIT: u32 = 30;
+
+    extern "C" {
+        fn fork() -> i32;
+        fn alarm(seconds: u32) -> u32;
+        fn waitpid(pid: i32, status: *mut i32, options: i32) -> i32;
+        fn _exit(code: i32) -> !;
+    }
+
+    // SAFETY: `bytes` is an 80-byte claim and a proof, and the result is destroyed once.
+    unsafe fn verify(bytes: &[u8]) -> i32 {
+        let (claim, proof) = bytes.split_at(80);
+        let mut aggregate = ptr::null_mut();
+        let code = lpq_aggregate_from_bytes(
+            proof.as_ptr(),
+            proof.len(),
+            claim.as_ptr(),
+            1,
+            ptr::null(),
+            0,
+            ptr::null(),
+            0,
+            ptr::null(),
+            0,
+            &mut aggregate,
+        );
+        lpq_aggregate_destroy(aggregate);
+        code
+    }
+
+    if let Some(path) = std::env::var_os(PROOF) {
+        let bytes = std::fs::read(path).unwrap();
+        let mut children = Vec::new();
+        std::thread::scope(|scope| {
+            let first = scope.spawn(|| unsafe { verify(&bytes) });
+            while !first.is_finished() {
+                // SAFETY: the child calls the library, which states what it does after a fork, and
+                // leaves without returning into the test harness.
+                let child = unsafe { fork() };
+                if child == 0 {
+                    unsafe {
+                        alarm(LIMIT);
+                        _exit(verify(&bytes));
+                    }
+                }
+                assert!(child > 0, "fork failed");
+                children.push(child);
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            assert_eq!(first.join().unwrap(), OK);
+        });
+        for (at, &child) in children.iter().enumerate() {
+            let mut status = 0;
+            // SAFETY: `child` is an unreaped child of this process.
+            assert_eq!(unsafe { waitpid(child, &mut status, 0) }, child);
+            // An exit with `OK` or `ERROR` is status `code << 8`. A signal is in the low bits.
+            assert!(
+                status == OK << 8 || status == ERROR << 8,
+                "child {at} of {} did not return: status {status}",
+                children.len()
+            );
+        }
+        return;
+    }
+
+    let _prover = prover();
+    let bytes = unsafe {
+        let message = [0x42; 40];
+        let (public_key, signature) = xmss_key_and_signature(9, 1, &message);
+        let record = [&public_key[..], &message, &signature].concat();
+        let mut aggregate = ptr::null_mut();
+        assert_eq!(
+            lpq_aggregate_create(
+                ptr::null(),
+                0,
+                record.as_ptr(),
+                1,
+                ptr::null(),
+                0,
+                ptr::null(),
+                0,
+                ptr::null_mut(),
+                LOG_INV_RATE,
+                &mut aggregate
+            ),
+            OK
+        );
+        let mut buffer = LpqBuffer::default();
+        assert_eq!(lpq_aggregate_to_bytes(aggregate, &mut buffer), OK);
+        lpq_aggregate_destroy(aggregate);
+        [&record[..80], &take(buffer)].concat()
+    };
+    let path = std::env::temp_dir().join(format!("lean-pq-fork-{}", std::process::id()));
+    std::fs::write(&path, bytes).unwrap();
+    let status = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", TEST, "--nocapture"])
+        .env(PROOF, &path)
+        .status()
+        .unwrap();
+    std::fs::remove_file(&path).unwrap();
+    assert!(status.success());
+}
+
 // The known answer's leaf index needs four bytes and has bit 31 set: it must survive the signature's bytes. The
 // thread has 64 KiB of stack: aggregation proves on a thread of its own.
 #[test]
