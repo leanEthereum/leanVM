@@ -30,20 +30,23 @@ noncomputable def md (l : List (Nat × Loc)) (pb : List PStmt) (size : Nat := 4)
   let b := one :: pb
   ModedWalk.walkN (table (l ++ base)) (ModedWalk.hintsN b) size (fn [add 10 2 3, mul 9 10 2, rt]) b
 
-example : md [] [xo 2 3 20, mu 20 2 4, ret] = true := by decide +kernel
+example : md [] [xo 3 4 20, mu 20 3 5, ret] = true := by decide +kernel
 /-- The two instructions exchanged; the first missing; a cell nothing writes. -/
-example : md [] [mu 20 2 4, xo 2 3 20, ret] = false := by decide +kernel
-example : md [] [mu 20 2 4, ret] 3 = false := by decide +kernel
-example : md [] [xo 2 24 20, mu 20 2 4, ret] = false := by decide +kernel
+example : md [] [mu 20 3 5, xo 3 4 20, ret] = false := by decide +kernel
+example : md [] [mu 20 3 5, ret] 3 = false := by decide +kernel
+example : md [] [xo 3 24 20, mu 20 3 5, ret] = false := by decide +kernel
 /-- The number of instructions is another. -/
-example : md [] [xo 2 3 20, mu 20 2 4, ret] 5 = false := by decide +kernel
+example : md [] [xo 3 4 20, mu 20 3 5, ret] 5 = false := by decide +kernel
+/-- When the function starts its own pointer is written, its return cell is not. -/
+example : md [] [xo 2 4 20, mu 20 3 5, ret] = true := by decide +kernel
+example : md [] [xo 5 4 20, mu 20 3 5, ret] = false := by decide +kernel
 
 /-! ## Call sites -/
 
 /-- A call of `callee`, its frame reserved by `loop`; a dispatch to the functions `cs`, its slots from `first` on. -/
 def cs (callee : FnId) (loop : Option LoopCount) : PStmt :=
-  .call [] ⟨callee, 26, 27, 6, 5, 28, [2], [20], loop, false⟩
-def dis (cs : List FnId) (first : Nat) : PStmt := .dispatch [] cs 26 27 2 28 6 5 first [3] [20]
+  .call [] ⟨callee, 26, 27, 6, 2, 28, [3], [20], loop, false⟩
+def dis (cs : List FnId) (first : Nat) : PStmt := .dispatch [] cs 26 27 3 28 6 2 first [4] [20]
 /-- Whether the calls of function `9`, no loop, pass, in a program with the jump table `[11, 12]`. -/
 def sites (b : List PStmt) (S : Slots := .ofArray #[.entry 11, .entry 12]) : Bool :=
   ModedWalk.sitesOk {} 9 false [] S [.entry 11, .entry 12] 2 b
@@ -78,21 +81,19 @@ example : sites [cs 11 none, ret] (grouped (1 <<< 44)) = false := by decide +ker
 noncomputable def tmp (T t1 t2 : Nat) (pb : List PStmt) : Bool :=
   Apart.apartB T 0 (table ([(13, .cell t1), (14, .cell t2)] ++ base))
     (fn [mul 10 2 3, .atom (.rangeCheck (n 2) (n 11) (n 13) (n 14) (n 10)), mul 9 11 2, rt])
-    (one :: mu 2 3 20 :: pb ++ [mu 21 2 4, ret])
+    (one :: mu 3 4 20 :: pb ++ [mu 21 3 5, ret])
 
-example : tmp (2 ^ 23 + 2 ^ 24) 23 24 [ld 2 0 23, mu 2 21 20, ld 21 0 24] = true := by decide +kernel
+example : tmp (2 ^ 23 + 2 ^ 24) 23 24 [ld 3 0 23, mu 3 21 20, ld 21 0 24] = true := by decide +kernel
 /-- The mask misses a temporary, has another cell, has a cell of the header. -/
-example : tmp (2 ^ 23) 23 24 [ld 2 0 23, mu 2 21 20, ld 21 0 24] = false := by decide +kernel
-example : tmp (2 ^ 23 + 2 ^ 24 + 2 ^ 25) 23 24 [ld 2 0 23, mu 2 21 20, ld 21 0 24] = false := by decide +kernel
-example : tmp (2 ^ 23 + 2 ^ 24 + 1) 23 24 [ld 2 0 23, mu 2 21 20, ld 21 0 24] = false := by decide +kernel
+example : tmp (2 ^ 23) 23 24 [ld 3 0 23, mu 3 21 20, ld 21 0 24] = false := by decide +kernel
+example : tmp (2 ^ 23 + 2 ^ 24 + 2 ^ 25) 23 24 [ld 3 0 23, mu 3 21 20, ld 21 0 24] = false := by decide +kernel
+example : tmp (2 ^ 23 + 2 ^ 24 + 1) 23 24 [ld 3 0 23, mu 3 21 20, ld 21 0 24] = false := by decide +kernel
 /-- Both temporaries in one cell; a temporary read by an instruction; one loaded past its pointer, one through the
 other. -/
-example : tmp (2 ^ 23) 23 23 [ld 2 0 23, mu 2 21 20, ld 21 0 23] = false := by decide +kernel
-example : tmp (2 ^ 23 + 2 ^ 24) 23 24 [ld 2 0 23, mu 2 23 20, ld 21 0 24] = false := by decide +kernel
-example : tmp (2 ^ 23 + 2 ^ 24) 23 24 [ld 2 1 23, mu 2 21 20, ld 21 0 24] = false := by decide +kernel
-example : tmp (2 ^ 23 + 2 ^ 24) 23 24 [ld 2 0 23, mu 2 21 20, ld 23 0 24] = false := by decide +kernel
-/-- A temporary in the cell of the frame's own pointer. -/
-example : tmp (2 ^ 5 + 2 ^ 24) 5 24 [ld 2 0 5, mu 2 21 20, ld 21 0 24] = false := by decide +kernel
+example : tmp (2 ^ 23) 23 23 [ld 3 0 23, mu 3 21 20, ld 21 0 23] = false := by decide +kernel
+example : tmp (2 ^ 23 + 2 ^ 24) 23 24 [ld 3 0 23, mu 3 23 20, ld 21 0 24] = false := by decide +kernel
+example : tmp (2 ^ 23 + 2 ^ 24) 23 24 [ld 3 1 23, mu 3 21 20, ld 21 0 24] = false := by decide +kernel
+example : tmp (2 ^ 23 + 2 ^ 24) 23 24 [ld 3 0 23, mu 3 21 20, ld 23 0 24] = false := by decide +kernel
 
 /-! ## Hints written out -/
 
@@ -110,7 +111,7 @@ example : out [(0, [.allocFrame 26 11]), (1, [])] = false := by decide +kernel
 
 def lay : Layout := ⟨{}, {}, 0, 0, #[]⟩
 /-- An instruction with a hint that pops one word of the stream `s`. -/
-def ask (s : String) : PStmt := .op [.resolved (.witnessStack s 20 1)] (.xor 2 3 21)
+def ask (s : String) : PStmt := .op [.resolved (.witnessStack s 20 1)] (.xor 3 4 21)
 /-- Whether the hints of the body `b`, its first instruction at the pc `100`, are the advice `A`. -/
 noncomputable def adv (b : List PStmt) (A : Adv) : Bool := sparseAre lay 40 100 (ModedWalk.hintsN (one :: b)) A
 
@@ -126,8 +127,8 @@ example : adv [ask "a", ret] [(102, [.witnessStack "a" 20 1])] = false := by dec
 example : adv [ask "a", ret] [(101, [.witnessStack "a" 21 1])] = false := by decide +kernel
 /-- A call's reservation, at its first store: past the `SET`s of the entry and of the return address, a tail call's
 past the entry's alone. -/
-def res : PStmt := .op [.resolved (.alloc 22 3)] (.xor 2 3 21)
-def tl : PStmt := .call [] ⟨11, 26, 27, 6, 0, 0, [2], [], none, true⟩
+def res : PStmt := .op [.resolved (.alloc 22 3)] (.xor 3 4 21)
+def tl : PStmt := .call [] ⟨11, 26, 27, 6, 1, 0, [3], [], none, true⟩
 example : adv [res, cs 11 none, ret] [(101, [.alloc 22 3]), (104, [.alloc 26 0])] = true := by decide +kernel
 example : adv [res, cs 11 none, ret] [(101, [.alloc 22 3]), (103, [.alloc 26 0])] = false := by decide +kernel
 example : adv [res, tl, ret] [(101, [.alloc 22 3]), (103, [.alloc 26 0])] = true := by decide +kernel
