@@ -20,7 +20,7 @@ use core::mem::MaybeUninit;
 /// stores' memory traffic costs more than the products that rebuild their contents, and every
 /// other target but Apple silicon follows it; on Apple silicon a store-only pass is as cheap as a
 /// read, so the prover stores there.
-pub const REBUILD_OVER_STORE: bool = !cfg!(all(target_arch = "aarch64", target_os = "macos"));
+pub const REBUILD_OVER_STORE: bool = !cfg!(all(target_arch = "aarch64", target_vendor = "apple"));
 
 /// `log2` of a power of two (panics otherwise).
 pub fn log2_strict_usize(n: usize) -> usize {

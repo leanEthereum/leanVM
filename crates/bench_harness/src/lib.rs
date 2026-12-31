@@ -235,8 +235,8 @@ pub fn peak_rss_bytes() -> u64 {
     let mut usage: libc::rusage = unsafe { std::mem::zeroed() };
     unsafe { libc::getrusage(libc::RUSAGE_SELF, &raw mut usage) };
     let max = usage.ru_maxrss as u64;
-    // `ru_maxrss` is bytes on macOS and KiB on Linux.
-    if cfg!(target_os = "macos") { max } else { max * 1024 }
+    // `ru_maxrss` is bytes on macOS and iOS and KiB on Linux.
+    if cfg!(target_vendor = "apple") { max } else { max * 1024 }
 }
 
 /// Read a `usize` benchmark knob from the environment, defaulting when unset.

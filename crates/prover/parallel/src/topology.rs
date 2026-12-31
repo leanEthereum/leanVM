@@ -73,7 +73,7 @@ fn default_topology() -> Topology {
 /// The prover is DRAM-bound once every core runs: a second SMT thread per core adds
 /// cache and bandwidth contention, not throughput.
 fn perf_cores() -> usize {
-    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    #[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
     if let Some(n) = sysctl_usize(c"hw.perflevel0.logicalcpu") {
         return n;
     }
@@ -121,7 +121,7 @@ fn cpu_list(list: &str) -> Option<Vec<usize>> {
 
 /// Efficiency-core count on Apple silicon, else `0`.
 fn efficiency_cores() -> usize {
-    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    #[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
     if let Some(n) = sysctl_usize(c"hw.perflevel1.logicalcpu") {
         return n;
     }
@@ -130,7 +130,7 @@ fn efficiency_cores() -> usize {
 
 /// Read an integer `sysctl` by name through the syscall, never a spawned
 /// `sysctl` process. Any failure reads as "unknown".
-#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
 fn sysctl_usize(name: &core::ffi::CStr) -> Option<usize> {
     let mut value: i32 = 0;
     let mut len = core::mem::size_of::<i32>();
@@ -160,9 +160,9 @@ pub(crate) enum Qos {
 }
 
 /// Tag the calling thread with `qos`. Best-effort, since QoS is a scheduling hint
-/// and a failure must not affect correctness, only placement. No-op off macOS.
+/// and a failure must not affect correctness, only placement. No-op off Apple targets.
 pub(crate) fn set_qos(qos: Qos) {
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     {
         const QOS_CLASS_USER_INTERACTIVE: u32 = 0x21;
         const QOS_CLASS_UTILITY: u32 = 0x11;
@@ -178,7 +178,7 @@ pub(crate) fn set_qos(qos: Qos) {
             let _ = pthread_set_qos_class_self_np(class, 0);
         }
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(target_vendor = "apple"))]
     {
         let _ = qos;
     }
