@@ -43,10 +43,10 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 theorem vk_mems :
     Stmt.atom (.hint (.allocDyn (.n 53) (.n 52))) ∈ vkT ∧ Stmt.atom (.hint (.alloc (.n 92) 286)) ∈ vkT ∧
     Stmt.atom (.hint (.alloc (.n 96) 30)) ∈ vkT ∧ addrT step0I (vRun 67 13) ∈ vkT ∧
-    addrT 679 (vRun 658 13) ∈ vkT ∧ addrT (vkE + 6) (vRun (slP 726 15) 13) ∈ vkT := by
+    addrT 633 (vRun 612 13) ∈ vkT ∧ addrT (vkE + 6) (vRun (slP 680 15) 13) ∈ vkT := by
   have h : [Stmt.atom (.hint (.allocDyn (.n 53) (.n 52))), .atom (.hint (.alloc (.n 92) 286)),
-      .atom (.hint (.alloc (.n 96) 30)), addrT step0I (vRun 67 13), addrT 679 (vRun 658 13),
-      addrT (vkE + 6) (vRun (slP 726 15) 13)].all (fun t ↦ vkT.any fun s ↦ stmtEqb s t) = true := by
+      .atom (.hint (.alloc (.n 96) 30)), addrT step0I (vRun 67 13), addrT 633 (vRun 612 13),
+      addrT (vkE + 6) (vRun (slP 680 15) 13)].all (fun t ↦ vkT.any fun s ↦ stmtEqb s t) = true := by
     decide +kernel
   simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at h
   exact ⟨mem_of_any h.1, mem_of_any h.2.1, mem_of_any h.2.2.1, mem_of_any h.2.2.2.1,
@@ -69,8 +69,8 @@ theorem w_eq {fp : ℕ} {outs : List (List E × Main.Layout)} :
     D.w fs cert fp outs 53 = ptr (vkB53 fs fp) ∧ D.w fs cert fp outs 92 = ptr (D.b92 fs fp) ∧
     D.w fs cert fp outs 96 = ptr (D.b96 fs fp) ∧
     D.w fs cert fp outs step0I = ptr (fp + cert fn_idx% «verify_keccak» (.n 67)) ∧
-    D.w fs cert fp outs 679 = ptr (fp + cert fn_idx% «verify_keccak» (.n 658)) ∧
-    D.w fs cert fp outs (vkE + 6) = ptr (fp + cert fn_idx% «verify_keccak» (.n (slP 726 15))) := by
+    D.w fs cert fp outs 633 = ptr (fp + cert fn_idx% «verify_keccak» (.n 612)) ∧
+    D.w fs cert fp outs (vkE + 6) = ptr (fp + cert fn_idx% «verify_keccak» (.n (slP 680 15))) := by
   simp (config := { decide := true }) [w]
 
 /-- **`verify_keccak` on the honest data**, complete with no demand, by the node at the honest
@@ -132,7 +132,7 @@ theorem vk_completeAtDem (h : D.Ok) (hfit : Lift.RunsFit fs cert)
     simp only [w54, w84, w88, vkB53, b92, b96, ptr, Nat.add_assoc]
   · rw [vkPre_kernel.2.2.1]
     have e68 : D.σA fs cert rd A fp outs (.n step0I) = _ := gd m68 rfl
-    have e650 : D.σA fs cert rd A fp outs (.n 679) = _ := gd m650 rfl
+    have e650 : D.σA fs cert rd A fp outs (.n 633) = _ := gd m650 rfl
     have eL : D.σA fs cert rd A fp outs (.n (vkE + 6)) = _ := gd mL rfl
     simp only [vkAddrs, List.mem_cons, List.not_mem_nil, or_false]
     rintro q (rfl | rfl | rfl)
