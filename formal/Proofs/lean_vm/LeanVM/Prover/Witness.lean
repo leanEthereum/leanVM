@@ -11,6 +11,7 @@ public import LeanVM.Protocol.EndToEnd.Complete.Claims
 public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 public import LeanVM.Protocol.EndToEnd.Front.LayoutSizes
 public import LeanVM.Protocol.EndToEnd.Complete.Small
+import LeanVM.Core.Value.KeccakWords
 import LeanVM.Arithmetization.Completeness.Satisfied
 import LeanVM.Parameters.Generator
 import LeanVM.Facts.LayoutNumbers
@@ -338,7 +339,8 @@ theorem rowIn_keccak (hκ : κ < 64) (img : MemoryImage κ) (pc fp : K) (c : ℕ
   generalize hI : keccakInputAt img fp om ocap f.read = I
   have hI' : (((keccakReadOffsets om ocap).mapM fun o ↦ readIn (powIndex κ) img (fp * o)).bind
       (stateOfWords f.read.sizes)).getD (Vector.replicate 25 0) = I := by
-    have h0 : ∀ read : KeccakLayout, keccakInput read (fun _ ↦ 0) = some (Vector.replicate 25 0) := by decide +kernel
+    have h0 (read : KeccakLayout) : keccakInput read (fun _ ↦ 0) = some (Vector.replicate 25 0) :=
+      Core.Value.Keccak.keccakInput_eq_some_iff_stateWord.mpr fun c ↦ (Core.Value.Keccak.stateWord_zero read c).symm
     rw [← hI, keccakInputAt, keccakCellsAt, readIn_powIndex hκ, mapM_keccakReadOffsets]
     cases readCells img.read fp (keccakInputCellOffset om ocap) with
     | none => simp [h0]
