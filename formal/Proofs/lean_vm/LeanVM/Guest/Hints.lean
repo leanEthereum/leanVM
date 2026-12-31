@@ -55,7 +55,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 export LeanVM.Guest.Prover (Entry Streams group slotCells claimGroup claimBig digitGroup lxWindow count
-  cellOfBytes cellsOfBytes exponentBytes listSplit listPushes digitHints bytesCells
+  cellOfBytes cellsOfBytes listSplit listPushes digitHints valueWord
   randomizerHint indexWord treeWord keyStream lxQ claimHint xmssHints lowWord lowBytesWord
   sphincsLayer spTopWindows sphincsHints leanPcsStatementCells leanPcsStreamCap leanPcsCapMin leanPcsRead
   leanPcsClaimHints leanPcsNodeCells leanPcsSiblingCells leanPcsCapDepth leanPcsOpenedQueries LeanPcsTie LeanPcsTie.code
