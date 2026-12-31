@@ -1,6 +1,7 @@
 module
 
 public import Spec.Prover.Witness
+public import Spec.LeanVm
 
 /-!
 # The columns and the stack of an execution, executable

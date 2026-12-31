@@ -104,15 +104,6 @@ def runSteps (memIdx codeIdx : Std.HashMap UInt64 Nat) (prog : LeanIsaProgram)
 def opCount (steps : Array Step) (op : Opcode) : Nat :=
   steps.countP fun st ↦ decide (st.ins.opcode = op)
 
-/-- The committed size of an execution from its memory log-size and its counts
-(`Execution.committedSize`). -/
-def committedSizeOf (logSize κ : Nat) (count : Opcode → Nat) : Nat :=
-  let height (op : Opcode) : Nat := 2 ^ log2Ceil (count op)
-  let keccakHeight : Nat := 2 ^ max (log2Ceil (count .keccak)) 9
-  4 * 2 ^ κ + 2 ^ logSize +
-    15 * height .xor + 15 * height .mulNative + 8 * height .setConstant + 13 * height .deref +
-    14 * height .jump + 35 * keccakHeight + 2 ^ 6 * keccakHeight
-
 /-- The greatest committed size the verifier admits, the largest stack. -/
 def maxCommitted : Nat := 2 ^ Whir.maxLogStack
 

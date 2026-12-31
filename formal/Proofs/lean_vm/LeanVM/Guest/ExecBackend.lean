@@ -66,17 +66,8 @@ theorem budget_of_limits {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
 its counts within `instrs`. -/
 theorem committedSize_le {t : Execution guestProgram} {words : ℕ} {instrs : Opcode → ℕ}
     (hm : t.logMemorySize ≤ logMem words) (hi : ∀ op, t.opcodeCount op ≤ instrs op) :
-    t.committedSize ≤ End.sizeOf words instrs := by
-  have hh : ∀ op, 2 ^ Nat.clog 2 (t.opcodeCount op) ≤ 2 ^ Nat.clog 2 (instrs op) := fun op ↦
-    Nat.pow_le_pow_right (by norm_num) (Nat.clog_mono_right 2 (hi op))
-  have hk : 2 ^ max (Nat.clog 2 (t.opcodeCount .keccak)) 9 ≤ 2 ^ max (Nat.clog 2 (instrs .keccak)) 9 :=
-    Nat.pow_le_pow_right (by norm_num) (max_le_max (Nat.clog_mono_right 2 (hi .keccak)) le_rfl)
-  have hm' : 2 ^ t.logMemorySize ≤ 2 ^ logMem words := Nat.pow_le_pow_right (by norm_num) hm
-  rw [Execution.committedSize_eq_clog]
-  simp only [End.sizeOf]
-  have := hh .xor; have := hh .mulNative; have := hh .setConstant; have := hh .deref
-  have := hh .jump
-  omega
+    t.committedSize ≤ End.sizeOf words instrs :=
+  committedSizeOf_mono hm hi
 
 /-! ## What the executor theorem needs at the guest -/
 

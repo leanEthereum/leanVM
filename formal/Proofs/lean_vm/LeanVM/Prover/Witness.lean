@@ -180,8 +180,8 @@ theorem opCount_traceSteps {t : Execution prog}
 /-- The executable committed size is `Execution.committedSize` at the trace's counts. -/
 theorem committedSizeOf_eq (t : Execution prog) {count : Opcode → ℕ}
     (h : ∀ op, count op = t.opcodeCount op) :
-    committedSizeOf prog.logSize t.logMemorySize count = t.committedSize := by
-  simp only [committedSizeOf, Execution.committedSize, log2Ceil_eq_clog, h]
+    committedSizeOf prog.logSize t.logMemorySize count = t.committedSize :=
+  congrArg (committedSizeOf prog.logSize t.logMemorySize) (funext h)
 
 end
 
