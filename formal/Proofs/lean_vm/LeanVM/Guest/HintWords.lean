@@ -73,6 +73,12 @@ theorem cellsOfBytes_eq (b : List UInt8) :
   rw [cellsOfBytes, HashSig.chunks, List.map_map]
   exact List.map_congr_left fun i _ ↦ ofBytes_take_sixteen _
 
+/-- A cell of `cellsOfBytes` has a zero top limb. -/
+theorem cellsOfBytes_top (b : List UInt8) : ∀ x ∈ cellsOfBytes b, x.limb 2 = 0 := fun x hx ↦ by
+  rw [cellsOfBytes_eq] at hx
+  obtain ⟨i, -, rfl⟩ := List.mem_map.mp hx
+  rfl
+
 theorem randomizerHint_eq {r : List UInt8} (h : r.length ≤ 20) :
     randomizerHint r = [cellOfBytes (r.take 16), lowBytesWord (r.drop 16)] := by
   rw [randomizerHint, ofBytes_cell (by simp), ofBytes_low (by simp; omega)]

@@ -65,7 +65,7 @@ example : prog.fetch 0 = none := prog.fetch_zero
 /-! ### Equality -/
 
 /-- The nine message offsets of a `KECCAK`. -/
-def msg : Fin 9 → K := fun c ↦ addressOfIndex c.val
+def msg : Vector K 9 := .ofFn fun c ↦ addressOfIndex c.val
 
 /-- A block in the even layout, writing two words. -/
 def flagsA : KeccakFlags := ⟨.even, .two⟩
@@ -76,7 +76,7 @@ def kc (om : Vector K 9) (flags : KeccakFlags) : LeanIsaInstruction :=
 
 #guard (kc msg flagsA).opcode = .keccak
 #guard kc msg flagsA = kc msg flagsA
-#guard ∀ c, kc msg flagsA ≠ kc (Function.update msg c (addressOfIndex 17)) flagsA
+#guard ∀ c : Fin 9, kc msg flagsA ≠ kc (msg.set c (addressOfIndex 17)) flagsA
 #guard kc msg flagsA ≠ kc msg ⟨.odd, .two⟩
 #guard kc msg flagsA ≠ kc msg ⟨.even, .value⟩
 #guard kc msg ⟨.packed 0, .two⟩ ≠ kc msg ⟨.packed 1, .two⟩

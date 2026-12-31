@@ -619,7 +619,7 @@ theorem kRow_bindings : KeccakBindings (walkImage kOut) (kRow kOut) kFlags where
 /-- The closed walk's `KECCAK` is a step: the row is bound and valid. -/
 theorem walk_keccakStep :
     executeWith (walkImage kOut).read ⟨(kRow kOut).pc, (kRow kOut).fp⟩
-        (.keccak (kRow kOut).om.get (kRow kOut).ocap (kRow kOut).oout kFlags) = some (Registers.next ⟨(kRow kOut).pc, (kRow kOut).fp⟩) :=
+        (.keccak (kRow kOut).om (kRow kOut).ocap (kRow kOut).oout kFlags) = some (Registers.next ⟨(kRow kOut).pc, (kRow kOut).fp⟩) :=
   executeWith_keccak_of_row kRow_bindings
 
 /-- The extended program is a valid execution of the executor's on the same input. -/

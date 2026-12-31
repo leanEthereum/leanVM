@@ -264,6 +264,7 @@ theorem sphincsHints_eq (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ =
       refine congrArg (fun x => (("sp_index", _ ++ x) : Pop)) (List.flatMap_congr fun w _ => ?_)
       dsimp only
       rw [Prover.ofBytes_low (by simp), Prover.ofBytes_low (by simp)]
+      rfl
     case f => exact rfl
     case g => exact rfl
   · exact fors_hints_eq
@@ -273,9 +274,8 @@ theorem sphincsHints_eq (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ =
     obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hx
     dsimp only [shLayerPops3]
     rw [Prover.map_ofBytes_chunks, Prover.map_ofBytes_value fun b hb => ?_]
-    · rfl
-    · obtain ⟨z, hz, rfl⟩ := List.mem_map.mp hb
-      exact (length_shPathSib (List.mem_range.mp hl) (List.mem_range.mp hz)).le
+    obtain ⟨z, hz, rfl⟩ := List.mem_map.mp hb
+    exact (length_shPathSib (List.mem_range.mp hl) (List.mem_range.mp hz)).le
   · rfl
 
 /-! ## Streams -/
