@@ -21,8 +21,8 @@ import LeanVM.Parameters.Field
 
 At Clean pin `b41c196b`. The columns
 are `crates/lean_vm_core/src/tables.rs` (`mod set`, in that order) and the flushes
-`tables.rs` (`SetTable::flushes`), matching specification §7.3
-(`doc/leanvm/body/07-instruction-tables.tex`). There is no constraint.
+`tables.rs` (`SetTable::flushes`), matching specification §sec:tab-set
+(`doc/leanvm/body/04-leanvm-arithmetization.tex`). There is no constraint.
 
 **The row** `SetRow` is the column list: `pc, fp`; the operand `o`; the immediate `k` as three
 limbs (`k_0, k_1, k_2`, the bytecode's spare slots); the memory count `r`; the bytecode
@@ -117,7 +117,7 @@ private theorem set_entry (o k0 k1 k2 : K) :
 
 /-! ## The table -/
 
-/-- The `SET` table (specification §7.3; `tables.rs`): state step, bytecode
+/-- The `SET` table (specification §sec:tab-set; `tables.rs`): state step, bytecode
 read of `(SET, o, k₀, k₁, k₂, 0, 0, 0)`, and the read of `fp·o` carrying the immediate. Returns
 the pushed successor `(g·pc, fp)`. -/
 def setTable : GeneralFormalCircuit K SetRow Registers where

@@ -17,7 +17,7 @@ import Mathlib.FieldTheory.Finite.Basic
 /-!
 # The fields `K` and `E`
 
-The moduli and the limb order are transcribed from specification §2,
+The moduli and the limb order are transcribed from specification §sec:vm,
 `doc/leanvm/body/02-vm-specification.tex`; `Common.FieldLaws` makes them fields, `K`'s laws
 read through its isomorphism with CompPoly's `BF64` and `E`'s on its limbs, and
 `Common.FieldBridge` proves `E` isomorphic to CompPoly's extension of `BF64` at `BF64.ext3Params`:
@@ -174,13 +174,13 @@ theorem ofLimbs_eq_zero_iff (c : K) : E.ofLimbs c 0 0 = 0 ↔ c = 0 := by
     exact E.ext fun i ↦ by rw [limb_zero]; fin_cases i <;> simp
 
 /-- The sum of two words, limb by limb: addition in `E` is bitwise `XOR` in each limb, never
-integer addition with carries (the `XOR` table's result coordinates, specification §7.1). -/
+integer addition with carries (the `XOR` table's result coordinates, specification §sec:tab-xor). -/
 theorem add_limbs (a0 a1 a2 b0 b1 b2 : K) :
     E.ofLimbs a0 a1 a2 + E.ofLimbs b0 b1 b2 = E.ofLimbs (a0 + b0) (a1 + b1) (a2 + b2) :=
   E.ext fun i ↦ by rw [limb_add]; fin_cases i <;> simp
 
 /-- The product of two words, limb by limb: the nine limb products folded by `y^3 = y + 1` and
-`y^4 = y^2 + y` into three lanes (the `GFMUL` table's result coordinates, specification §7.2;
+`y^4 = y^2 + y` into three lanes (the `GFMUL` table's result coordinates, specification §sec:tab-mul;
 `TOWER_LANES`, `crates/verifier/src/layout.rs`). -/
 theorem mul_limbs (a0 a1 a2 b0 b1 b2 : K) :
     E.ofLimbs a0 a1 a2 * E.ofLimbs b0 b1 b2 =

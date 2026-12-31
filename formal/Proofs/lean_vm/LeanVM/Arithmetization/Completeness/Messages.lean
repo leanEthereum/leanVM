@@ -34,7 +34,7 @@ after the row's twelve columns.
 * The sends of a row are not its columns: the third read of an `XOR` row carries the sums
   `v_A + v_B`, the `GFMUL` row's the nine limb products folded by `y^3 = y + 1`; neither is
   a column.
-* The pull of a bus read carries the count `r`, the push `g·r` (specification §6.2): a message
+* The pull of a bus read carries the count `r`, the push `g·r` (specification §sec:lookup): a message
   is `(addr, count, v)`, never `(addr, v, count)`.
 * The local witnesses of a `JUMP` row are in the raw row, after the columns: reading the
   successor at a row without them would read `0` and push the fall-through for a taken jump.

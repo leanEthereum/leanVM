@@ -43,11 +43,11 @@ def opcodeComponent : Fin 6 → Component K
   | 4 => Arithmetization.opcodeComponent jumpTable
   | 5 => Arithmetization.opcodeComponent keccakTable
 
-/-- The channels whose coordinate `1` is a read count: the memory and bytecode pulls (§6.2). -/
+/-- The channels whose coordinate `1` is a read count: the memory and bytecode pulls (§sec:lookup). -/
 def counted (c : RawChannel K) : Bool :=
   c.name = MemPull.name || c.name = BytecodePull.name
 
-/-- The domain separator of the constraints, `g^3` (§6, "Constraints", `sec:constraints`;
+/-- The domain separator of the constraints, `g^3` (§sec:constraints;
 `sepConstraint`): no channel's. -/
 def consSep : K := addressOfIndex 3
 

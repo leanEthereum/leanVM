@@ -22,7 +22,7 @@ from admissibility, or from how the witness is read:
 * the Clean constraints, the three channel pairs' balances and the nonzero read counts from the bus
   and the count clauses, through the witness agreeing with its stack (`agrees_witnessOf`, with
   `LeanIsa/Relation.lean`): balance gives the opcode tables' constraints, whose `assert` expressions
-  their constraint pairs carry (`opcode_constraints_of_balanced`, §6 `sec:constraints`), and with
+  their constraint pairs carry (`opcode_constraints_of_balanced`, §sec:constraints), and with
   them, the pairs cancelling, the three channel pairs;
 * the public input and the two public words from the three public lines, which fix the first two
   cells of the memory columns (`publicLines_cells`), and the image the data names, which is the

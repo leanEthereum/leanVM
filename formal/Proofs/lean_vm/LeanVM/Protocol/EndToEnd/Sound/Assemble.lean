@@ -30,7 +30,7 @@ form of `Spec/Verifier/Lib.lean`'s `verifyExecution` (`LeanVM.Protocol.Verifier.
 returning its data, with the bytecode claim checked right after the bus phase
 (`verifyBusBalanceEv`), from no doom, rejecting where it returns in doom, every group of
 challenges at most `εmsg = 2^-128` after the grind before it. The stack's root is followed
-by one out-of-domain sample (`readOod`, Annex B's `lem:ood`), which leaves at most one candidate
+by one out-of-domain sample (`readOod`, Annex C's `lem:ood`), which leaves at most one candidate
 of level 0's list of at most `listMax₀ ≤ 2^12` (`left`, `OpeningIface.listMax₀_le`). It composes:
 
 1. the announced sizes (dead): no doom. Unless the announced value is the verifier's layout at

@@ -20,9 +20,9 @@ oracle and every witness is trivial, so it is round-by-round soundness: a stack 
 reaches `Seam.bus` only through a bad challenge. The verifier program's doom reads them
 (`EndToEnd.Front.TablePhase`):
 
-* **The challenges `(a, β)`** (`challengeSecurity`), at `2^{μ_bus + 2}/|E|` (Theorem 5.1 and
-  Proposition `prop:pad`, `doc/leanvm/body/05-arithmetization.tex` and
-  `08-end-to-end-protocol.tex`). The state after them is `afterChallenge`: the push and pull
+* **The challenges `(a, β)`** (`challengeSecurity`), at `2^{μ_bus + 2}/|E|` (Theorem `th:product_check` and
+  Proposition `prop:pad`, `doc/leanvm/body/05-proving.tex` and
+  `06-end-to-end-protocol.tex`). The state after them is `afterChallenge`: the push and pull
   products agree at the weights `eq(a, ·)` and `β`, the count product is nonzero, and the public
   lines and the Keccak predicate hold. It asks the products to agree, not the multisets, since a
   collision of the products could be charged to no later challenge. A stack outside `M3Holds`
@@ -36,7 +36,7 @@ reaches `Seam.bus` only through a bad challenge. The verifier program's doom rea
 * **The roots** (`rootsSecurity`), at no error: a root that passes the check `R_c ≠ 0` and is
   the product of its leaves makes the count product nonzero, and one root for push and pull makes
   their products agree. This is where the check is load-bearing: a zero count is otherwise
-  balanced on the bus (§6.2, `06-bus-interactions.tex`; the deployed verifier's check is
+  balanced on the bus (§sec:lookup, `03-m3-model.tex`; the deployed verifier's check is
   `crates/verifier/src/bus.rs`).
 * **The boundary values** (`valuesSecurity`), at no error: the claims of `Seam.bus` force the
   values sent to be the boundary columns' extensions, and then the forms sum to the totals
@@ -113,7 +113,7 @@ private theorem challenge_error_eq :
   rw [mul_comm ((Nat.card E : ℝ≥0) ^ 4) (Nat.card E : ℝ≥0),
     mul_div_mul_right _ _ (pow_ne_zero 4 hE)]
 
-/-- The challenges' typed security half, at `2^{μ_bus + 2}/|E|` (Theorem 5.1). -/
+/-- The challenges' typed security half, at `2^{μ_bus + 2}/|E|` (Theorem `th:product_check`). -/
 def challengeSecurity (h : Conditions I) :
     Typed.Security (challengeStep I) (Seam.commit I) (afterChallenge I)
       (Typed.drawErrors _ (overE (2 ^ (I.μBus + 2)))) :=

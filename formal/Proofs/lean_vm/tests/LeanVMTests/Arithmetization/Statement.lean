@@ -862,7 +862,7 @@ theorem mkW_constraints (ts : List (Air.Flat.Table K)) (hc)
   exact h t₀ ht₀ row hrow _
 
 /-- Every component's constraints hold, for every count and every output word: the counts are
-never constrained, only balanced (§6.2), and only the `JUMP` table has constraints, so the
+never constrained, only balanced (§sec:lookup), and only the `JUMP` table has constraints, so the
 rejections below fail on their conjunct alone. The `JUMP` residuals hold with `w = b = 1`. -/
 theorem walk_constraints (L : Vector K 36) (c rA : K) (cnt : ℕ → K) :
     (walkW L c rA cnt).Constraints := by
@@ -1002,7 +1002,7 @@ every witness now (`indexColumnsAreRowIndices`, `seedRowsAreTheImage`,
 `bytecodeRowsAreTheProgram`); here they are on the fixture, and the rejections below show the
 fixed columns, not a hypothesis, carrying them. -/
 
-/-- The index column is the row index (§6.5), for every count and lane. -/
+/-- The index column is the row index (§sec:idxcol), for every count and lane. -/
 theorem walk_indexColumns (L : Vector K 36) (c rA : K) (cnt : ℕ → K) :
     IndexColumnsAreRowIndices (walkW L c rA cnt) :=
   indexColumnsAreRowIndices _ (by decide)
@@ -1015,12 +1015,12 @@ example (L : Vector K 36) (c rA : K) (cnt : ℕ → K) :
   rw [List.getElem_ofFn, memRowArr, rawRow, memRowAt_toElements]
   rfl
 
-/-- The memory block's rows are the image the data names (§6.2), for every count and lane. -/
+/-- The memory block's rows are the image the data names (§sec:lookup), for every count and lane. -/
 theorem walk_seedRows (L : Vector K 36) (c rA : K) (cnt : ℕ → K) :
     SeedRowsAreTheImage (walkW L c rA cnt) :=
   seedRowsAreTheImage _ (by decide)
 
-/-- The bytecode block's rows are the program's (§8.6). -/
+/-- The bytecode block's rows are the program's (§sec:e2e-unrolled). -/
 theorem walk_bytecodeRows (L : Vector K 36) (c rA : K) (cnt : ℕ → K) :
     BytecodeRowsAreTheProgram walkProg (walkW L c rA cnt) :=
   bytecodeRowsAreTheProgram _

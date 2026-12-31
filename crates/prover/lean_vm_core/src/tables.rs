@@ -1,4 +1,4 @@
-//! Per-instruction tables (`doc/leanvm/body/07-instruction-tables.tex`). Each opcode is one [`Table`] impl that declares
+//! Per-instruction tables (`doc/leanvm/body/04-leanvm-arithmetization.tex`). Each opcode is one [`Table`] impl that declares
 //! its committed columns, how to fill them from the trace and the read-count columns that feed the count channel; its
 //! bus interactions (flushes) are the verifier's (`flushes`). Column indices here are *local*
 //! (`0..n_committed_columns`); `cpu`'s schema offsets them to global witness columns.
@@ -407,15 +407,14 @@ struct JumpTable;
 mod jump {
     // After `pc`, `fp` and the three offsets: the condition, destination and frame words, all K-valued, so each a
     // single lane: bus balance forces the stored words into K, exactly as for the DEREF pointer. A guest branches on
-    // g-powers, never on an arbitrary word: `assert a != b` takes an inverse hint instead of a branch
-    // (§sec:prog-div-ne).
+    // g-powers, never on an arbitrary word: `assert a != b` takes an inverse hint instead of a branch.
     pub const V_COND: usize = 5;
     pub const RC: usize = 8;
     pub const RD: usize = 9;
     pub const RF: usize = 10;
     pub const RBC: usize = 11;
     // Then the inverse hint `w = c⁻¹` and the taken indicator `b = [c ≠ 0]` it certifies, which two constraints
-    // pin (the `JUMP` table in `doc/leanvm/body/07-instruction-tables.tex`). Both are single K lanes.
+    // pin (the `JUMP` table in `doc/leanvm/body/04-leanvm-arithmetization.tex`). Both are single K lanes.
     pub const W: usize = 12;
     pub const N: usize = 14;
 }

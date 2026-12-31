@@ -1,9 +1,64 @@
-% !TeX root = ../drafts/07-instruction-tables.tex
-\section{The instruction tables}\label{sec:tables}
+% !TeX root = ../drafts/04-leanvm-arithmetization.tex
+\section{leanVM's arithmetization}\label{sec:omc}
+
+The machine runs four interactions on the bus, differentiated by their domain separators (\S\ref{sec:m3}): the VM state, the read-only memory, the public bytecode and the constraints. The memory and the bytecode are lookups using offline memory checking~\cite{BEGKN94}.
+
+\subsection{VM State}\label{sec:state}
+
+The state interaction uses domain separator $\dsep{ST} = \gen^{0}$, and carries the 2 registers, program counter and frame pointer: $\tup{\dsep{ST},\pc,\fp}$. Each instruction row pulls its current state and pushes its successor $\tup{\dsep{ST},\nxt{\pc},\nxt{\fp}}$; the bus is preseeded by pushing the initial state $\tup{\dsep{ST},\pc_{\mathrm{initial}},\fp_{\mathrm{initial}}} = \tup{\dsep{ST},\gen^0,\gen^0}$ and pulling the final state $\tup{\dsep{ST},\pc_{\mathrm{final}},\fp_{\mathrm{final}}} = \tup{\dsep{ST},\gen^{2^{\kbc}-1},\gen^0}$ (boundary conditions).
+\begin{proposition}[Balance implies the existence of a valid execution]\label{prop:walk}
+Let $\mathcal R$ be a finite multiset of rows, each pulling a state $\bpull(r)$ and pushing a state $\bpush(r)$, and suppose the state channel balances:
+\[
+  \mset{\bpush(r):r\in\mathcal R}\uplus\mset{(\pc_{\mathrm{initial}},\fp_{\mathrm{initial}})}
+  \;=\;\mset{\bpull(r):r\in\mathcal R}\uplus\mset{(\pc_{\mathrm{final}},\fp_{\mathrm{final}})} .
+\]
+Then $\mathcal R$ splits into rows $r_1,\dots,r_L$ with
+\[
+  \bpull(r_1)=(\pc_{\mathrm{initial}},\fp_{\mathrm{initial}}),\qquad \bpush(r_i)=\bpull(r_{i+1}),\qquad \bpush(r_L)=(\pc_{\mathrm{final}},\fp_{\mathrm{final}}),
+\]
+$\bpush(r_i)\neq(\pc_{\mathrm{final}},\fp_{\mathrm{final}})$ for $i<L$, and rows forming closed walks.
+\end{proposition}
+
+\begin{proof}
+Build the directed multigraph $G$ on the states: one edge $\bpull(r)\to \bpush(r)$ per row, plus one edge $e$ from $(\pc_{\mathrm{final}},\fp_{\mathrm{final}})$ to $(\pc_{\mathrm{initial}},\fp_{\mathrm{initial}})$.
+
+Fix a state $x$. Its in-degree in $G$ counts the rows with $\bpush(r)=x$, plus $e$ if $x=(\pc_{\mathrm{initial}},\fp_{\mathrm{initial}})$. Its out-degree counts the rows with $\bpull(r)=x$, plus $e$ if $x=(\pc_{\mathrm{final}},\fp_{\mathrm{final}})$. Those two counts are the multiplicities of $x$ on the two sides of the hypothesis, so they are equal: $G$ is balanced at every state.
+
+A finite balanced multigraph is a union of edge-disjoint closed walks: follow unused edges from any vertex, which balance always permits on entering one, until a vertex repeats; remove the closed walk found and repeat. Deleting $e$ from the closed walk that contains it leaves $r_1,\dots,r_L$, cut at its first visit of the final state (what follows that visit is a closed walk of its own).
+\end{proof}
+
+\subsection{Memory}\label{sec:memchan}
+
+The memory is an array of $2^{\kmem}$ cells, $1\le\kmem\le30$ (\S\ref{sec:vm}). Bus interaction uses domain separation $\sep=\dsep{MEM} = \gen^{1}$. A memory word is $192$-bit (i.e. one $\E$-element), so $\ncomp=3$: memory is committed as its three limbs, the $\K$-valued multilinears $\mem_0,\mem_1,\mem_2$ in $\kmem$ variables, with
+\[
+  \mem=\mem_0+y\,\mem_1+y^2\,\mem_2 .
+\]
+
+\subsection{Bytecode}\label{sec:bytecode}
+
+The bytecode is an array of $2^{\kbc}$ instructions, $\kbc \le 30$ (\S\ref{sec:e2e-bc}). Bus interaction uses domain separation $\sep=\dsep{BC} = \gen^{2}$. An instruction is an opcode plus twelve operand slots (\S\ref{sec:e2e-bc}), so $\ncomp=13$: with the separator, the address and the count ahead of them, an entry has $16$ coordinates. \texttt{KECCAK}'s, the widest, uses $15$, which forces the four index bits, hence the $m=16$ slots of \S\ref{sec:m3}. Coordinate $3$ is the opcode, naming the instruction:
+\[
+  \opc{XOR}=\gen^{0},\ \ \opc{MUL}=\gen^{1},\ \ \opc{SET}=\gen^{2},\ \ \opc{DRF}=\gen^{3},\ \ \opc{JMP}=\gen^{4},\ \ \opc{KEC}=\gen^{5}.
+\]
+The program is public, i.e.\ not committed: the verifier evaluates it directly.
+
+\subsection{Constraints}\label{sec:constraints}
+
+The constraint interaction uses domain separator $\dsep{CONS}=\gen^{3}$. A row whose columns must satisfy the constraints $C_1=\dots=C_k=0$, each $C_i$ a polynomial of degree at most $d$ and $k<m$ so that the tuple fits the bus, pushes $\tup{\dsep{CONS},C_1,\dots,C_k}$ and pulls $\tup{\dsep{CONS},0,\dots,0}$. No other flush carries $\dsep{CONS}$, so balance makes every pushed tuple $\tup{\dsep{CONS},0,\dots,0}$: each $C_i$ vanishes on every executed row. Only \texttt{JUMP} has constraints (\S\ref{sec:tab-jump}).
+
+\subsection{Meeting the lookup's hypotheses}\label{sec:lookup-caps}
+
+\paragraph{Checking the hypotheses.} The proof checks balance with a grand product (\S\ref{sec:gp}) and that every count is nonzero with the count product (\S\ref{sec:count-product}). The read bound follows from the instance caps.
+
+\paragraph{Instance caps.} The verifier checks the announced sizes against public caps (\S\ref{sec:e2e-unrolled}): at most $2^{30}$ rows per table, at most $2^{30}$ memory cells (\S\ref{sec:memchan}) and at most $2^{30}$ bytecode instructions (\S\ref{sec:bytecode}). A row reads at most $31$ times (\texttt{KECCAK}: $17$ cells read, $13$ written and its bytecode entry), so the six tables flush $\nread\le31\cdot6\cdot2^{30}<2^{38}$ reads, far under the $2^{64}-1$ that Lemma~\ref{lem:invcnt} requires.
+
+\paragraph{Gated reads.} A \texttt{KECCAK} write may be gated by a sum $F'$ of bytecode flags (\S\ref{sec:tab-keccak}): its push counter is $\cnt\,(1+F'(\gen+1))$. At $F'=1$ it is a read; at $F'=0$ its push and pull are the same tuple, so it flushes nothing. The theorem therefore covers it when $F'\in\{0,1\}$: the flags are bits of the flag word, and a valid program sets at most one flag of each sum (\S\ref{sec:vm}), which the verifier checks on the public bytecode (\S\ref{sec:e2e-bc}). Any other value of $F'$ would make it a read with a step other than $\gen$, which Lemma~\ref{lem:invcnt} does not cover.
+
+\subsection{The instruction tables}\label{sec:tables}
 
 Each instruction has its own table. Write $\rdf{\sep,\addr,\cnt,\val_0,\val_1, \dots}$ for the pair \pull\ $\tup{\sep,\addr,\cnt,\val_0,\val_1, \dots }$, \push\ $\tup{\sep,\addr,\gen\cdot\cnt,\val_0,\val_1, \dots}$: every flush below but the state's and the constraints'.
 
-\subsection{\texttt{XOR}}\label{sec:tab-xor}
+\subsubsection{\texttt{XOR}}\label{sec:tab-xor}
 
 \texttt{XOR}\ $[o_A,o_B,o_C]$ asserts $\loc{o_C}=\loc{o_A}+\loc{o_B}$, the $192$-bit field sum (in $\E$).
 \begin{itemize}
@@ -20,7 +75,7 @@ Each instruction has its own table. Write $\rdf{\sep,\addr,\cnt,\val_0,\val_1, \
   \end{itemize}
 \end{itemize}
 
-\subsection{\texttt{GFMUL}}\label{sec:tab-mul}
+\subsubsection{\texttt{GFMUL}}\label{sec:tab-mul}
 
 \texttt{GFMUL}\ $[o_A,o_B,o_C]$ asserts $\loc{o_C}=\loc{o_A} \cdot \loc{o_B}$, the $192$-bit field multiplication (in $\E$).
 \begin{itemize}
@@ -47,7 +102,7 @@ Each instruction has its own table. Write $\rdf{\sep,\addr,\cnt,\val_0,\val_1, \
   \end{itemize}
 \end{itemize}
 
-\subsection{\texttt{SET}}\label{sec:tab-set}
+\subsubsection{\texttt{SET}}\label{sec:tab-set}
 
 \texttt{SET}\ $[o,k_0,k_1,k_2]$ asserts $\loc{o}=k_0+k_1y+k_2y^2$.
 \begin{itemize}
@@ -60,7 +115,7 @@ Each instruction has its own table. Write $\rdf{\sep,\addr,\cnt,\val_0,\val_1, \
   \end{itemize}
 \end{itemize}
 
-\subsection{\texttt{DEREF}}\label{sec:tab-deref}
+\subsubsection{\texttt{DEREF}}\label{sec:tab-deref}
 
 \texttt{DEREF}\ $[o_1,o_2,o_3]$ reads a pointer and asserts the cell it points to. The row reads three cells:
 \begin{itemize}
@@ -84,7 +139,7 @@ The instruction asserts $v_2=v_3$, so the row holds one value for both.
   \end{itemize}
 \end{itemize}
 
-\subsection{\texttt{JUMP}}\label{sec:tab-jump}
+\subsubsection{\texttt{JUMP}}\label{sec:tab-jump}
 
 \texttt{JUMP}\ $[o_c,o_d,o_f]$ performs a conditional jump on whether the condition $v_{\mathrm{cond}}=\loc{o_c}$ is nonzero. It transfers to $\pc\gets v_{\pc} = \loc{o_d}$, $\fp\gets v_{\fp} = \loc{o_f}$ when $v_{\mathrm{cond}}\neq0$, and defaults to $\pc\gets\gen\cdot\pc$, $\fp\gets\fp$ otherwise. $v_{\mathrm{cond}}, v_{\fp}, v_{\pc}$ must be $\K$-valued. The branch follows a boolean indicator column $b=[\,v_{\mathrm{cond}}\neq0\,]$, pinned through a prover-supplied inverse $w$ by the two constraints below (\S\ref{sec:constraints}): $v_{\mathrm{cond}}\neq0$ gives $b=1$ by the second, and $v_{\mathrm{cond}}=0$ gives $b=0$ by the first.
 
@@ -104,7 +159,7 @@ The instruction asserts $v_2=v_3$, so the row holds one value for both.
   \end{itemize}
 \end{itemize}
 
-\subsection{\texttt{KECCAK}}\label{sec:tab-keccak}
+\subsubsection{\texttt{KECCAK}}\label{sec:tab-keccak}
 
 One row is one permutation (\S\ref{sec:vm}), proved by the GKR of Annex~\ref{annex:keccak}. The \emph{window} $\kwin{s} \in \K$ has for byte $b<8$ the output's byte $s+b$ if $0\le s+b<20$, and zero otherwise; the input window $\kiwin{s} \in \K$ has for byte $b<8$ the input's byte $s+b$. For $y \in \K$ and $0\le b\le8$, $\mathrm{lo}_b(y)=y\bmod x^{8b}$ is its low $b$ bytes and $\mathrm{hi}_b(y)=y+\mathrm{lo}_{8-b}(y)$ its high $b$ bytes, in place.
 

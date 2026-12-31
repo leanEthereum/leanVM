@@ -18,8 +18,8 @@ import Mathlib.Tactic.LinearCombination
 /-!
 # Subspace vanishing polynomials
 
-Annex D ("Novel polynomial basis and additive NTT", `app:ntt`; Annex B §B.6 until `127510d1`) of
-the leanVM specification, `doc/leanvm/body/d-novel-basis.tex` at leanVM pin
+Annex B ("Novel polynomial basis and additive NTT", `app:ntt`; §B.6 of the PCS annex until `127510d1`) of
+the leanVM specification, `doc/leanvm/body/b-novel-basis.tex` at leanVM pin
 `127510d14c98ade4e8a97646c44fa7f1ff5e752d`. The definitions are the Annex's, and the
 lemma is its Lemma `lem:subspace`, parts (i) and (ii) proved here; its first sentence, added at
 `127510d1` (each `W_i` has only the monomials `X^(2^j)`), is not formalized.

@@ -311,10 +311,10 @@ Two kinds of claim, each a statement about an extension read off `q` at a point 
 * a `ColumnClaim`: one column's extension at a point equals a value;
 * a `WeightedClaim`: `Σ_x W(x)·q(x)` over the stack equals a value, with `W` a weight of the
   stack's oracle interface (`LeanVM.Protocol.Field`): its cube values and an evaluator the
-  verifier can run (§3, Definition 3.13).
+  verifier can run (§sec:prelim, Definition `def:ipcs`).
 
 The bus phase hands on more than claims: the point `ζ` it ended at, since the table sumcheck
-runs at it (§5.5), and the *forms* it built, one per side and sumcheck table, each a weighted
+runs at it (§sec:air), and the *forms* it built, one per side and sumcheck table, each a weighted
 sum of row polynomials of the table (`Form`); the forms' values at `ζ` must add up, side by
 side, to the totals the bus phase computed (`totals`). A row polynomial is one of the instance's
 degree, at most `d` by type: the table sumcheck's round polynomials have degree `d + 1`, so its

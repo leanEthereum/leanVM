@@ -18,7 +18,7 @@ import Mathlib.Tactic.FinCases
 /-!
 # The rows of a satisfying witness
 
-Specification §7 (the six AIRs, `doc/leanvm/body/07-*`) and §6 (their bus interactions): the
+Specification §sec:tables (the six AIRs, `doc/leanvm/body/04-leanvm-arithmetization.tex`) and §sec:omc (their bus interactions): the
 per-row soundness of the opcode tables, from the tables of `Arithmetization.Tables` and their Clean
 soundness theorems; the bus is `Soundness.Bus`'s.
 

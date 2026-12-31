@@ -18,7 +18,7 @@ import Mathlib.Tactic.ReduceModChar
 # The Johnson bound for interleaved codes
 
 Annex B of the leanVM specification (leanVM `127510d1`,
-`doc/leanvm/body/b-polynomial-commitment-scheme.tex`), `thm:johnson-general` and its interleaved
+`doc/leanvm/body/c-polynomial-commitment-scheme.tex`), `thm:johnson-general` and its interleaved
 corollary `thm:johnson-interleaved`: if distinct codewords agree on at most `r n` of `n`
 coordinates, at most `1 / (2 η √r)` codewords agree with a word on `(√r + η) n` coordinates.
 
@@ -117,7 +117,7 @@ theorem card_mul_johnson_le_of_nonempty (L : Finset β) (T : β → Finset ι) {
   have hn2 : (0 : ℝ) < n ^ 2 := by positivity
   exact le_of_mul_le_mul_right (by rw [mul_assoc]; exact hkey) hn2
 
-/-- **Johnson bound** (Annex B, `thm:johnson-general`, set-system form): with `r > 0` and
+/-- **Johnson bound** (Annex C, `thm:johnson-general`, set-system form): with `r > 0` and
 `η > 0`, at most `1 / (2 η √r)` sets of at least `(√r + η) n` points meet pairwise in at most
 `r n` points. -/
 theorem card_le_johnson (L : Finset β) (T : β → Finset ι) {r η : ℝ}
@@ -170,7 +170,7 @@ private theorem iList_johnson_hyps (C : Submodule F (ι → F)) (d A : ℕ) {r �
     (hdist U V ((mem_iList C A O U).mp hU).1 ((mem_iList C A O V).mp hV).1 hne)
   exact (by exact_mod_cast hc : ((agreeSet O U ∩ agreeSet O V).card : ℝ) ≤ d).trans hd
 
-/-- **Johnson bound for lists** (Annex B, `thm:johnson-general`): if distinct interleaved
+/-- **Johnson bound for lists** (Annex C, `thm:johnson-general`): if distinct interleaved
 codewords of `C` agree on at most `d ≤ r n` coordinates, with `r > 0`, `η > 0` and the threshold
 `A ≥ (√r + η) n`, the list of every interleaved word has at most `1 / (2 η √r)` members. -/
 theorem card_iList_le_johnson (C : Submodule F (ι → F)) (d A : ℕ) {r η : ℝ}
@@ -183,7 +183,7 @@ theorem card_iList_le_johnson (C : Submodule F (ι → F)) (d A : ℕ) {r η : �
   let h := iList_johnson_hyps C d A hd hdist hA O
   card_le_johnson _ (agreeSet O) hn hr0 hη h.1 h.2
 
-/-- **Johnson bound for interleaved Reed-Solomon codes** (Annex B, `thm:johnson-interleaved`).
+/-- **Johnson bound for interleaved Reed-Solomon codes** (Annex C, `thm:johnson-interleaved`).
 For the code of polynomials of degree at most `D ≥ 1` on `n > 0` points, with the reduced rate
 `ρ₋ = D / n`, every interleaved word has at most `1 / (2 η √ρ₋)` interleaved codewords agreeing
 with it on a common set of `A ≥ (√ρ₋ + η) n` coordinates. -/

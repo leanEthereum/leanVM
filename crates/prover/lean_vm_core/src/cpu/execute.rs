@@ -1341,7 +1341,7 @@ pub(super) fn walk<M: Machine>(
                 // literal zeros above it (§sec:tab-jump), which the bus would
                 // otherwise not balance. A guest branches on g-powers; the one
                 // idiom that once branched on a word, `assert a != b`, takes an
-                // inverse hint instead (§sec:prog-div-ne).
+                // inverse hint instead.
                 let mut read = |what, cell| {
                     let (v, count) = m.read(cell);
                     Ok::<_, Fault>((in_k(what, v)?, count))

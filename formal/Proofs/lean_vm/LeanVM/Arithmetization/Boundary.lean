@@ -24,9 +24,9 @@ import LeanVM.Parameters.Field
 
 At leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d` and Clean pin `b41c196b`. The three
 blocks are `crates/lean_vm_core/src/cpu/layout.rs` (the "shared blocks" of `layout`),
-matching specification §6.1 (`doc/leanvm/body/06-bus-interactions.tex`, the state boundary),
-§6.2 "Flush rules" (seed and finalize), §6.4 (the bytecode array), §6.5 (the
-index column), and §8.6 (`08-end-to-end-protocol.tex`: "three blocks per side belong to no
+matching specification §sec:state (`doc/leanvm/body/04-leanvm-arithmetization.tex`, the state boundary),
+§sec:lookup "Flush rules" (seed and finalize), §sec:bytecode (the bytecode array), §sec:idxcol (the
+index column), and §sec:e2e-unrolled (`06-end-to-end-protocol.tex`: "three blocks per side belong to no
 table"). The committed
 columns are `MEMORY_0, MEMORY_1, MEMORY_2, MEMORY_FINAL_COUNTERS` and `BYTECODE_FINAL_COUNTERS`
 (`layout.rs`); the bytecode entry
@@ -35,7 +35,7 @@ sentinel counter `g^(N_prog - 1)` is derived from the public program's length an
 state block as a constant (`layout.rs`, `final_pc`, `Const(g_pow(final_pc))`).
 
 **The three blocks.** Every row of an opcode table pulls its state and pushes its successor,
-and reads its cells and its instruction through the counted lookup of §6.2. What closes the
+and reads its cells and its instruction through the counted lookup of §sec:lookup. What closes the
 three channel pairs are the boundary blocks: the *memory block* pushes each word of the image
 once, as `(g^i, 1, mem[i])`, and pulls it back with its final count, `(g^i, g^(A[i]), mem[i])`;
 the *bytecode block* does the same for each slot of the public program; the *verifier* pushes
@@ -44,16 +44,16 @@ constraint: each is its two flushes.
 
 **The rows.** `MemRow` is the memory block's row: the word's three limbs `m`, first, as the
 committed columns are, so that the prover data Clean derives from the block is the image, the
-address `idx` (the index column of §6.5, which the verifier computes: a fixed column), and the
+address `idx` (the index column of §sec:idxcol, which the verifier computes: a fixed column), and the
 finalize count `cntFin`; `BytecodeRow` is the bytecode block's: the counter `idx`, the finalize
 count, and the entry as the opcode and the twelve operand slots, in the order of `BytecodeMsg`.
 
 **The blocks as components.** Both blocks are preallocated (`memComponent κ`, `bytecodeComponent
 prog`): one row per word of a memory of `2^κ` words and one per slot of the program, in order. Their
 index columns are fixed to `g^i`, and the bytecode block's entry columns to the program's
-(`fixedColumn`), which is what the verifier computes itself (§6.5; §8.6 Bus 4, `Coord::Public`);
+(`fixedColumn`), which is what the verifier computes itself (§sec:idxcol; §sec:e2e-unrolled Bus 4, `Coord::Public`);
 `memMode_fixedAt` and `bytecodeMode_fixedAt` read the fixed cells of a row. `PublicIO` is what the verifier reads off the public data:
-the four lanes of the public input (§2, §8.2), and `PublicIO.ofInput input` is the public input
+the four lanes of the public input (§sec:vm, §sec:e2e-pi), and `PublicIO.ofInput input` is the public input
 of a run, which `SatisfiedBy` requires of the witness. The verifier is a `Verifier.Program` of the
 public program, `leanIsaVerifier prog`, and pulls `Expression.const prog.pcFinal`: leanVM's
 `layout(prog, …)` derives the counter from the program and writes it into the block as a
@@ -65,7 +65,7 @@ data` says the row is bound to the image the data names, `MemBindings (imageOf d
 cell at `idx` holding the row's word `E.ofLimbs m[0] m[1] m[2]`; `BytecodeDecodes r` says the
 row's entry decodes to an instruction (`decode`), the program-free guarantee of the bytecode
 pull, which reads no data. The program is not the circuit's to name: the block's rows are the
-public program's entries because its fixed columns are (§8.6, Bus 4; `Coord::Public`), which the
+public program's entries because its fixed columns are (§sec:e2e-unrolled, Bus 4; `Coord::Public`), which the
 statement reads as `BytecodeRowsAreTheProgram prog`, a theorem, that the block's rows are
 `bytecodeRowOf prog i cntFin` for every slot `i` with some finalize count.
 `BytecodeBindings prog r` is its per-row reading, the program fetching at `idx` an instruction the
@@ -76,7 +76,7 @@ never prover data. The verifier's
 reachable (a closed walk balances), and what the state boundary yields, a run from `(1, 1)` to
 `(g^(N_prog - 1), 1)` inside a balanced bus, is `exists_run_of_balanced`, stated once, from
 balance, never per component. Access counts are outside every specification: nothing checks a
-finalize count (§6.2, "Nothing checks the finalize counts"), and a wrong one can only unbalance
+finalize count (§sec:lookup, "Nothing checks the finalize counts"), and a wrong one can only unbalance
 the bus.
 
 **Soundness and completeness.** Soundness assumes the guarantee of the block's pull and
@@ -97,7 +97,7 @@ states as `Registers.initial` and `Registers.final prog`.
 * The seed count is the literal `1 = g^0` and the finalize count a column: a block whose seed
   carried the finalize count, or whose finalize pulled `1`, would let a read go unbalanced;
   `main` transcribes `Const(one)` on the push and `Col(MFCNT)`/`Col(BFCNT)` on the pull.
-* The verifier pulls `fp = 1` as a literal (§6.1, the final frame pointer is `g^0`), never a
+* The verifier pulls `fp = 1` as a literal (§sec:state, the final frame pointer is `g^0`), never a
   public coordinate: a run ending with `fp ≠ 1` cannot balance the state pair.
 * The counter it pulls is the program's constant, never a public coordinate or a column: the
   Rust derives `final_pc` and neither reads nor checks one. A verifier reading the counter off
@@ -114,7 +114,7 @@ states as `Registers.initial` and `Registers.final prog`.
 * The bytecode entry carries all twelve operand slots, spare slots as literal zeros, so that the
   seed of a slot and a table's read of it are the same tuple; `decode` rejects a nonzero spare
   slot, and so do `BytecodeDecodes` and `BytecodeBindings` (tests).
-* The public words are not on the bus: §8.2 checks them against the committed memory by an
+* The public words are not on the bus: §sec:e2e-pi checks them against the committed memory by an
   evaluation claim, which the statement makes a conjunct of `SatisfiedBy` over `imageOf w.data`,
   and the verifier reads `lanes` for nothing.
 -/
@@ -126,7 +126,7 @@ open LeanVM.Parameters LeanVM.Semantics
 /-! ## The public input of the constraint system -/
 
 /-- What the verifier circuit reads off the public data: the four lanes of the public input
-(specification §2, §8.2). The sentinel counter is not here: it is a constant of the public
+(specification §sec:vm, §sec:e2e-pi). The sentinel counter is not here: it is a constant of the public
 program (`leanIsaVerifier`). -/
 structure PublicIO (F : Type) where
   /-- `input₀, …, input₃`. -/
@@ -140,7 +140,7 @@ def PublicIO.ofInput (input : PublicInput) : PublicIO K :=
 /-! ## The memory block -/
 
 /-- A row of the memory block: the word's three limbs (`MEMORY_0, MEMORY_1, MEMORY_2`;
-`layout.rs`), the address `g^i` (the index column of §6.5, a fixed column), and the finalize
+`layout.rs`), the address `g^i` (the index column of §sec:idxcol, a fixed column), and the finalize
 count `g^(A[i])` (`MEMORY_FINAL_COUNTERS`). The limbs come first, as the committed columns do, so
 that the prover data Clean derives from the block, its rows cut at three cells (`memRows`), is the
 image. -/
@@ -163,7 +163,7 @@ structure MemBindings {κ : ℕ} (mem : MemoryImage κ) (r : MemRow K) : Prop wh
 def MemSpec (r : MemRow K) (data : ProverData K) : Prop :=
   MemBindings (imageOf data).2 r
 
-/-- The memory block (specification §6.2, seed and finalize; `layout.rs`): push
+/-- The memory block (specification §sec:lookup, seed and finalize; `layout.rs`): push
 `(idx, 1, m)`, pull `(idx, cntFin, m)`. -/
 def memTable : GeneralFormalCircuit K MemRow unit where
   -- Clean keys the prover data by component name: the block's rows are the `"mem"` table.
@@ -249,7 +249,7 @@ structure BytecodeBindings (prog : LeanIsaProgram) (r : BytecodeRow K) : Prop wh
   /-- The program fetches at `idx` the instruction the row's entry decodes to. -/
   entry_eq : ∃ ins, prog.fetch r.idx = some ins ∧ decode (#v[r.opcode] ++ r.op) = some ins
 
-/-- The bytecode block (specification §6.2 and §6.4, seed and finalize; `layout.rs`):
+/-- The bytecode block (specification §sec:lookup and §sec:bytecode, seed and finalize; `layout.rs`):
 push `(idx, 1, opcode, op)`, pull `(idx, cntFin, opcode, op)`. Program-free: the entry columns
 are the program's by the statement's conjunct, not by anything here. -/
 def bytecodeTable : GeneralFormalCircuit K BytecodeRow unit where
@@ -331,7 +331,7 @@ theorem bytecode_entry_complete {data : ProverData K} (prog : LeanIsaProgram)
 The two blocks are preallocated: one row per word of the image and one per slot of the program,
 in order, so their index columns, and the bytecode block's entry columns, are *fixed columns*,
 which the verifier computes and the prover does not choose (Clean's `PreallocatedMode`; leanVM's
-index column of §6.5 and its `Coord::Public` entry columns). A fixed cell is a witness-IR
+index column of §sec:idxcol and its `Coord::Public` entry columns). A fixed cell is a witness-IR
 expression of the row index; `fixedColumn n f` is `f j` at row `j < n`. Clean's witness generator
 is not run on this ensemble (the prover is leanVM's, and in Lean `Arithmetization.Completeness`):
 the committed cells' expressions are placeholders (`committedCell`), and no demand is routed to a
@@ -399,7 +399,7 @@ def bytecodeComponent (prog : LeanIsaProgram) : Air.Flat.Component K where
   generation := .preallocated (bytecodeMode prog)
 
 /-- A row of the memory block agrees with the fixed cells of row `i` exactly when its address is
-`g^i`: the index column, which the verifier computes (§6.5). -/
+`g^i`: the index column, which the verifier computes (§sec:idxcol). -/
 theorem memMode_fixedAt {κ : ℕ} {i : UInt64} (hi : i.toNat < 2 ^ κ) (r : MemRow K) :
     (memMode κ).FixedAt i r ↔ r.idx = addressOfIndex i.toNat := by
   obtain ⟨⟨⟨l⟩, hl⟩, idx, c⟩ := r
@@ -412,7 +412,7 @@ theorem memMode_fixedAt {κ : ℕ} {i : UInt64} (hi : i.toNat < 2 ^ κ) (r : Mem
 
 /-- A row of the bytecode block agrees with the fixed cells of row `i` exactly when it is the
 program's row of slot `i` (`bytecodeRowOf`), with its own finalize count: the counter and the entry
-are the verifier's (§8.6, Bus 4; `Coord::Public`). -/
+are the verifier's (§sec:e2e-unrolled, Bus 4; `Coord::Public`). -/
 theorem bytecodeMode_fixedAt (prog : LeanIsaProgram) {i : UInt64} (hi : i.toNat < 2 ^ prog.logSize)
     (r : BytecodeRow K) :
     (bytecodeMode prog).FixedAt i r ↔ r = bytecodeRowOf prog ⟨i.toNat, hi⟩ r.cntFin := by
@@ -426,7 +426,7 @@ theorem bytecodeMode_fixedAt (prog : LeanIsaProgram) {i : UInt64} (hi : i.toNat 
 
 /-! ## The verifier -/
 
-/-- The verifier's state boundary for the public program `prog` (specification §6.1;
+/-- The verifier's state boundary for the public program `prog` (specification §sec:state;
 `layout.rs`): push the initial state `(1, 1)`, pull the final state
 `(g^(N_prog - 1), 1)`, the counter a constant of the program as `Const(g_pow(final_pc))` is
 (`layout.rs`). `Spec` is `True`: the state pull carries no guarantee, and the

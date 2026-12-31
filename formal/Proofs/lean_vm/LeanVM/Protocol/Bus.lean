@@ -22,15 +22,15 @@ public import LeanVM.Protocol.ToCompPoly.AmbientStacking
 /-!
 # The bus phase
 
-Specification §5.2 to §5.4 and §8.3 (`doc/leanvm/body/05-arithmetization.tex`,
-`08-end-to-end-protocol.tex` at leanVM `3a37fb6e1c7423e36b67d1cac4eda70c3ad4dd45`), over an
+Specification §sec:gp to §sec:leafstack and §sec:e2e-pad (`doc/leanvm/body/05-proving.tex`,
+`06-end-to-end-protocol.tex` at leanVM `3a37fb6e1c7423e36b67d1cac4eda70c3ad4dd45`), over an
 abstract instance `I`.
 
 The bus has three sides: the pushed tuples, the pulled tuples, and the count columns. Each side's
 tuples come in *blocks*: a boundary block's `2 ^ κ` tuples, one flush of one table (a tuple per
 row), one count column (a cell per row) (`Source`). A block's *leaves* are `β − π_α(t)` for its
 tuples `t`, with `π_α` the fingerprint at the slot weights `α`, and a count column's leaves are its
-cells; on a padding row of a table (§8.3) a leaf is `φ(x) + 1 − φ(p)` instead, `φ` the executed
+cells; on a padding row of a table (§sec:e2e-pad) a leaf is `φ(x) + 1 − φ(p)` instead, `φ` the executed
 leaf and `p` the public padding row, so `1` on an honest one and in general `1 − π_α(t − t(p))`,
 `t` the row's tuple: zero in slot `0`, the flush's domain separator (`Conditions.separator`), so
 never zero as a polynomial in the challenge `a`, whatever the row holds (Proposition `prop:pad`).
@@ -53,10 +53,10 @@ The phase (`busPhase`), a typed front component at the slot `busSlot I`:
 4. the prover sends the values at `ζ` of the boundary columns (`I.boundaryColumns`), and the
    verifier hands on (`busOut`): the point `ζ_{<τ_max}`, the boundary columns' claims, and per
    side the *forms* and their *total*. By the stacking identity at `ζ` (`leaf_decomposition`,
-   equation (2) of §5.4) a side's claim is the sum over its blocks of the selector weight
+   equation (2) of §sec:leafstack) a side's claim is the sum over its blocks of the selector weight
    `eq(sel_b, ζ_{≥κ_b})` times the block's leaf extension at `ζ_{<κ_b}`, plus the pad's weight.
    The verifier evaluates the boundary blocks' part from the values sent and subtracts it and the
-   pad's from `v_s`: the remainder is the total, `rem_s` of §5.4. The tables' blocks are owed as
+   pad's from `v_s`: the remainder is the total, `rem_s` of §sec:leafstack. The tables' blocks are owed as
    forms, one per side and sumcheck table: for a flush block, the weight times `β` against the
    constant row polynomial `1` and the weight times `−α_i` against coordinate `i`'s flush
    polynomial; for a count column, the weight against the column's variable.
@@ -136,7 +136,7 @@ def padInd (j : Fin I.ntab) (x : Fin (2 ^ I.τ j)) : E := if I.rows j ≤ x.val 
 def padTuple (j : Fin I.ntab) (f : Fin (I.flushes j).length) : Vector K 16 :=
   (flushPolys j f).map fun P ↦ P.eval (I.padRow j)
 
-/-- A block's leaf at row `x` (§5.4, the leaves `L_b`): on an executed row, `φ(x) = β − π_α(t)` for
+/-- A block's leaf at row `x` (§sec:leafstack, the leaves `L_b`): on an executed row, `φ(x) = β − π_α(t)` for
 the row's tuple `t`, or the count cell; on a padding row of a table, `φ(x) + 1 − φ(p)` with `p` the
 public padding row, whatever the row holds, so `1` on an honest one. -/
 def Source.leaf (α : Fin 16 → E) (β : E) (q : Column I.μ) : (src : Source I) → Fin (2 ^ src.κ) → E
@@ -222,7 +222,7 @@ structure Conditions : Prop where
   pull_fits : leafCount I 1 ≤ 2 ^ I.μBus
   /-- The count side fits in the push side's depth. -/
   count_fits : leafCount I 2 ≤ 2 ^ I.μBus
-  /-- A flush's first coordinate, its domain separator, takes one value on every row (§5.1):
+  /-- A flush's first coordinate, its domain separator, takes one value on every row (§sec:m3):
   a padding row's difference with the public padding row is zero in slot `0`, so its leaf is a
   nonzero polynomial in the challenge (Proposition `prop:pad`). -/
   separator : ∀ j (f : Fin (I.flushes j).length) (r r' : Fin (I.width j) → K),
@@ -230,7 +230,7 @@ structure Conditions : Prop where
 
 end Bus
 
-/-- The push side's leaf stack (§5.3, §5.4). -/
+/-- The push side's leaf stack (§sec:gkr, §sec:leafstack). -/
 abbrev pushLeaves (I : M3Instance) (α : Fin 16 → E) (β : E) (q : Column I.μ) :
     CMlPolynomialEval E I.μBus :=
   Bus.sideLeaves I 0 α β q
@@ -660,7 +660,7 @@ private theorem prod_leaf_of_mem_sideSources {s : Side} {src : Source I}
   | flush j f => exact prod_leaf_flush α β q j f
   | count j c => simp [sideSources] at hs
 
-/-- The product of a push or pull side's leaves is the side's product at `(α, β)` (§5.2) times
+/-- The product of a push or pull side's leaves is the side's product at `(α, β)` (§sec:gp) times
 the product of its padding leaves (Proposition `prop:pad`). -/
 theorem prod_sideLeaves_eq {k : Fin 3} {s : Side} (hk : sources I k = sideSources I s)
     (α : Fin 16 → E) (β : E) (q : Column I.μ) (hfit : (blocks I k).total ≤ 2 ^ I.μBus) :
@@ -735,7 +735,7 @@ theorem length_side {k : Fin 3} {s : Side} (hk : sources I k = sideSources I s)
     exact length_rows j
   | count j c => simp [sideSources] at hs
 
-/-- The count side's product is zero when an executed count cell is (§6.2): a nonzero count root
+/-- The count side's product is zero when an executed count cell is (§sec:lookup): a nonzero count root
 makes every executed count cell nonzero. -/
 theorem countsNonzero_of_prod (h : Conditions I) (α : Fin 16 → E) (β : E) (q : Column I.μ)
     (hnz : ∏ x : Fin (2 ^ I.μBus), (sideLeaves I 2 α β q)[x] ≠ 0) : I.CountsNonzero q := by
@@ -930,7 +930,7 @@ def valuesStep (h : Conditions I) :
 end Bus
 
 open Bus in
-/-- **The leaves at a point** (§5.4, equation (2)): a side's leaf stack at `ζ` is the sum over
+/-- **The leaves at a point** (§sec:leafstack, equation (2)): a side's leaf stack at `ζ` is the sum over
 its blocks of the selector weight `eq(sel_b, ζ_{≥κ_b})` times the block's leaf extension at
 `ζ_{<κ_b}`, plus the pad's weight `1 + Σ_b eq(sel_b, ζ_{≥κ_b})`. -/
 theorem leaf_decomposition {I : M3Instance} (h : Conditions I) (k : Fin 3) (α : Fin 16 → E)

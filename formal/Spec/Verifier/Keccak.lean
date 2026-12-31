@@ -5,7 +5,7 @@ public import Spec.Verifier.Bus
 /-!
 # Keccak, by GKR over its rounds
 
-The protocol is `doc/leanvm/body/c-keccak-gkr.tex`; the round constants, rotations and lane
+The protocol is `doc/leanvm/body/d-keccak-gkr.tex`; the round constants, rotations and lane
 permutation are `keccakRC`, `keccakRho`, `keccakPi` of `Keccak.lean`. A claim is a weighted sum of
 the bits of one state per segment, the weight of bit `j` of instance `i` of pack `y` (sixteen
 consecutive steps) in segment `m` being `eq(point, (y, m)) · weights[j] · mu[i]`; each layer turns
@@ -92,7 +92,7 @@ def keccakPointOffset : E := eOfNat (2 ^ 61)
 def yInv : E := ⟨1, 0, 1⟩
 
 /-- A layer's point `s = (t^2 + t + x^61) / y` from its challenge `t`, a two-to-one map
-(`doc/leanvm`, Annex C, "2. Random point"). `y s` has absolute trace one, while `y u` has trace
+(`doc/leanvm`, Annex D, "2. Random point"). `y s` has absolute trace one, while `y u` has trace
 zero for `u` in `K` or `GF(2^96)`, which hold every proper subfield of `E`; so `s` generates `E`. -/
 def keccakLayerPoint (t : E) : E := (t * t + t + keccakPointOffset) * yInv
 

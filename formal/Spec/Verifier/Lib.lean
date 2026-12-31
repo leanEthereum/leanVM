@@ -36,7 +36,7 @@ def readAnnouncedSizes (bytecode : List K) : VerifierProgram (Layout × Nat) := 
   return (layout, logInverseRate)
 
 /-- Step 2's out-of-domain sample, read right after the stack's root, which makes the opening
-binding (Annex B, `lem:ood`): a point `z` of the stack's variables, then the stack's multilinear at
+binding (Annex C, `lem:ood`): a point `z` of the stack's variables, then the stack's multilinear at
 `z`; its claim `eq(z, ·)` is the last of the stacked opening's. Two candidates of the list agree at
 a random `z` with probability at most `stackLog / |E|`, so it takes no grind. -/
 def readOod (stackLog : Nat) : VerifierProgram StackClaim := do

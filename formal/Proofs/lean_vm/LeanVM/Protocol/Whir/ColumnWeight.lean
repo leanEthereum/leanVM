@@ -16,7 +16,7 @@ import Mathlib.Algebra.CharP.Two
 /-!
 # Column weights
 
-Annex D, Lemma `lem:colweight` (`doc/leanvm/body/d-novel-basis.tex`): for `x ∈ D_{κ,R}` the weight
+Annex B, Lemma `lem:colweight` (`doc/leanvm/body/b-novel-basis.tex`): for `x ∈ D_{κ,R}` the weight
 `W_x(u) = ∏_i Ŵ_i(x)^{u_i}` (`colWeight`) satisfies
 
 * `Enc_{κ,R}(g)[x] = ⟨W_x, g⟩ = Σ_u W_x(u)·g(u)` (`enc_eq_sum_colWeight`, for `κ ≤ 64`), and

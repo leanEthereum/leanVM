@@ -1,5 +1,5 @@
 //! The one-time signature: `v` hash chains of `w - 1` steps, and the target-sum code that replaces the Winternitz
-//! checksum (WOTS+C), hashed as FIPS 205's WOTS+ is (§5).
+//! checksum (WOTS+C), hashed as FIPS 205's WOTS+ is (§sec:arith).
 //!
 //! A codeword is `v` digits summing to `T`. Two distinct words of equal sum cannot be ordered componentwise, so
 //! revealing chain position `x_i` on every chain gives a forger nothing: any other codeword needs a position below one

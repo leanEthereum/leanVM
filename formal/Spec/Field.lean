@@ -5,7 +5,7 @@ public import Spec.Keccak
 /-!
 # The fields
 
-`K = GF(2^64)`, `E = GF(2^192)` and the generator `g` of leanVM (specification §2,
+`K = GF(2^64)`, `E = GF(2^192)` and the generator `g` of leanVM (specification §sec:vm,
 `doc/leanvm/body/02-vm-specification.tex`), on machine words:
 
 ```text

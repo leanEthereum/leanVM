@@ -14,7 +14,7 @@ public import ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.Lin
 /-!
 # Folding by exact line agreement
 
-Annex B of the leanVM specification (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`),
+Annex C of the leanVM specification (`doc/leanvm/body/c-polynomial-commitment-scheme.tex`),
 `lem:fold-list`, in the per-agreement-set form the agreement-set extractor descends by. An
 interleaved word with lanes `ρ` and halves `f`, `g` folds at `s` to `(1 − s) f + s g`, lane by
 lane.
@@ -52,7 +52,7 @@ theorem lineExactAgreementBound_mono_threshold {domain : ι ↪ F} {k A A' : ℕ
     ReedSolomon.LineExactAgreementBound domain k A' B := fun f g ↦
   (h f g).imp fun _ hex ↦ ⟨hex.1, fun z hz P hP hagree ↦ hex.2 z hz P hP (hA.trans hagree)⟩
 
-/-- **The fold by exact line agreement, per agreement set** (Annex B, `lem:fold-list`): outside at
+/-- **The fold by exact line agreement, per agreement set** (Annex C, `lem:fold-list`): outside at
 most `|ρ| ⌊B⌋₊` challenges, a tuple of degree below `k` agreeing with the fold `(1 − s) f + s g`
 on a set of at least `A` columns is the fold of a pair of degree below `k` agreeing with `(f, g)`
 on that set. -/

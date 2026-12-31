@@ -24,9 +24,9 @@ At Clean pin `b41c196b`. The columns
 are `crates/lean_vm_core/src/tables.rs` (`mod arith`, shared with `XOR`, in that order), the
 flushes `tables.rs` (`Arith::flushes` with `is_xor = false`), the result coordinates
 `tables.rs` (`TOWER_LANES`, `arith_result`; the verifier's
-`crates/verifier/src/layout.rs`), all matching specification §7.2
-(`doc/leanvm/body/07-instruction-tables.tex`). There is no constraint: the bus
-balance is the assertion `[o_C] = [o_A] · [o_B]` (§5, "M3").
+`crates/verifier/src/layout.rs`), all matching specification §sec:tab-mul
+(`doc/leanvm/body/04-leanvm-arithmetization.tex`). There is no constraint: the bus
+balance is the assertion `[o_C] = [o_A] · [o_B]` (§sec:arith, "M3").
 
 **The row** `MulRow` is the column list: `pc, fp`; the operands `o_A, o_B, o_C`; the two read
 words `v_A, v_B` as three limbs each; the memory counts `r_A, r_B, r_C`; the bytecode count
@@ -155,7 +155,7 @@ private theorem gfmul_entry (a b c : K) :
 
 /-! ## The table -/
 
-/-- The `GFMUL` table (specification §7.2; `tables.rs`): state step, bytecode read
+/-- The `GFMUL` table (specification §sec:tab-mul; `tables.rs`): state step, bytecode read
 of `(GFMUL, o_A, o_B, o_C, 0, 0, 0, 0)`, the two operand reads, and the result read carrying the
 tower product's two lanes. Returns the pushed successor `(g·pc, fp)`. -/
 def mulTable : GeneralFormalCircuit K MulRow Registers where

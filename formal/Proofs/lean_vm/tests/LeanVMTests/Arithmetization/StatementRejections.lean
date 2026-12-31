@@ -4,16 +4,16 @@ import LeanVMTests.Arithmetization.Statement
 # Tests: the constraint statement, rejections
 
 The rejections, each the honest witness of `Statement.lean` with one thing changed, and each failing exactly the
-conjunct named. A wrong finalize count unbalances the memory pair (§6.2 "Nothing checks the
+conjunct named. A wrong finalize count unbalances the memory pair (§sec:lookup "Nothing checks the
 finalize counts"): cell `4`'s finalize count `1` instead of `g`. A read count of `0` that
-*balances* fails `CountsNonzero` alone (§6.2 "The count product"): the first `SET`
+*balances* fails `CountsNonzero` alone (§sec:count-product "The count product"): the first `SET`
 row reads `x` with count `0`, a pull and a push of one tuple, the product row then reads `x`
 first, and every other conjunct still holds (`zero_count_witness`). A wrong output word, written
 consistently in the `KECCAK` row and in the image, fails `KeccakTableValid` alone
 (`wrong_lane_witness`): the bus binds the output words to the cells, not the permutation, and no
 constraint enters them; the permutation is the Keccak reduction's. A memory block whose index column
-is shifted fails `IndexColumnsAreRowIndices` (§6.5). A wrong public word fails `word0_eq`
-(§8.2). A three-row table and a four-row `KECCAK` table are within `Caps`: a table's row count
+is shifted fails `IndexColumnsAreRowIndices` (§sec:idxcol). A wrong public word fails `word0_eq`
+(§sec:e2e-pi). A three-row table and a four-row `KECCAK` table are within `Caps`: a table's row count
 need not be a power of two, and there is no `KECCAK` floor (`Caps` bounds the memory log-size and
 each table's rows by `2^MAX_LOG_ROWS` only; the protocol pads every table with public padding
 rows, `doc/leanvm` §`sec:e2e-pad`).
@@ -36,7 +36,7 @@ theorem wrongCnt_of_ge {i : ℕ} (h : 44 ≤ i) : wrongCnt i = 1 := by
   unfold wrongCnt
   rw [ite_eq_right (by omega), memCnt_of_ge h]
 
-/-- Nothing checks the finalize counts (§6.2): the block accepts the row, and the bus does not
+/-- Nothing checks the finalize counts (§sec:lookup): the block accepts the row, and the bus does not
 balance. -/
 example : ¬ BalancedPair (walkW kOut 1 g wrongCnt) MemPull.toRaw MemPush.toRaw := by
   rw [mem_balanced_iff kOut 1 g wrongCnt fun _ ↦ wrongCnt_of_ge]
@@ -53,7 +53,7 @@ theorem zeroCnt_of_ge {i : ℕ} (h : 44 ≤ i) : zeroCnt i = 1 := by
   rw [ite_eq_right (by omega), memCnt_of_ge h]
 
 /-- The zero-count witness balances the memory pair: a pull and a push of one tuple cancel,
-which is what the count product exists to reject (§6.2 "The count product", Theorem 6.4). -/
+which is what the count product exists to reject (§sec:count-product "The count product", Theorem `thm:omc`). -/
 theorem zero_mem_balanced :
     BalancedPair (walkW kOut 0 1 zeroCnt) MemPull.toRaw MemPush.toRaw := by
   rw [mem_balanced_iff kOut 0 1 zeroCnt fun _ ↦ zeroCnt_of_ge]
@@ -86,7 +86,7 @@ theorem zero_bytecode_balanced :
   decide +kernel
 
 /-- The count product is load-bearing: the zero-count witness satisfies every other conjunct
-of `SatisfiedBy` and fails `CountsNonzero` (§6.2 "The count product"). -/
+of `SatisfiedBy` and fails `CountsNonzero` (§sec:count-product "The count product"). -/
 theorem zero_count_witness :
     (walkW kOut 0 1 zeroCnt).publicInput = PublicIO.ofInput mulInput ∧
     (walkW kOut 0 1 zeroCnt).Constraints ∧
@@ -124,7 +124,7 @@ theorem kRow_wrong_not_valid : ¬ KeccakRowValid (kRow wrongOut) := by
   rw [keccak_golden] at h0
   exact absurd h0 (by decide +kernel)
 
-/-- The permutation is checked (§8.6): the wrong output word fails `KeccakTableValid`. -/
+/-- The permutation is checked (§sec:e2e-unrolled): the wrong output word fails `KeccakTableValid`. -/
 theorem wrong_lane_not_valid : ¬ KeccakTableValid (walkW wrongOut 1 g memCnt) := fun h ↦
   kRow_wrong_not_valid (by
     have hv := h 0 (by rw [keccakRows, walk_table5]; decide)
@@ -163,7 +163,7 @@ theorem wrong_bytecode_balanced :
   perm_as_lists
   decide +kernel
 
-/-- The permutation is the Keccak reduction's alone (§8.6): the witness with the wrong output
+/-- The permutation is the Keccak reduction's alone (§sec:e2e-unrolled): the witness with the wrong output
 word, consistent in the row and in the image, satisfies every other conjunct of `SatisfiedBy`
 and fails `KeccakTableValid`. It fails no constraint: no constraint enters the output words
 (`walk_constraints`), and the bus binds them to the cells, which hold the wrong word too. -/
@@ -195,7 +195,7 @@ def memRowArrShift (i : Fin (2 ^ 16)) : Array K :=
   rawRow (⟨#v[(walkImage kOut i).limb 0, (walkImage kOut i).limb 1, (walkImage kOut i).limb 2],
     addressOfIndex (i + 1), memCnt i⟩ : MemRow K)
 
-/-- The index column is fixed (§6.5): rows whose row `0` carries `g^1` disagree with the memory
+/-- The index column is fixed (§sec:idxcol): rows whose row `0` carries `g^1` disagree with the memory
 block's fixed column, so they are the rows of no witness's memory block (Clean's
 `fixed_rows_match`; a hypothesis of the statement, `IndexColumnsAreRowIndices`, before Clean's
 fixed columns). -/
@@ -214,7 +214,7 @@ def bcRowsWrong : List (Array K) :=
   List.ofFn fun i : Fin (2 ^ walkProg.logSize) ↦
     rawRow (bytecodeRowOf walkProg (if (i : ℕ) = 0 then 1 else i) (bcCntFin i))
 
-/-- The bytecode block is fixed to the program (§8.6): a block whose slot `0` holds slot `1`'s
+/-- The bytecode block is fixed to the program (§sec:e2e-unrolled): a block whose slot `0` holds slot `1`'s
 entry disagrees with the fixed counter and entry columns (a hypothesis of the statement,
 `BytecodeRowsAreTheProgram`, before Clean's fixed columns). -/
 example : ¬ (bytecodeComponent walkProg).FixedRowsMatch bcRowsWrong := fun h ↦ by
@@ -232,7 +232,7 @@ example : ¬ (bytecodeComponent walkProg).FixedRowsMatch bcRowsWrong := fun h �
   revert this
   decide +kernel
 
-/-- The public words are checked (§8.2): `input₀ = 3` in place of `1` fails `word0_eq`. -/
+/-- The public words are checked (§sec:e2e-pi): `input₀ = 3` in place of `1` fails `word0_eq`. -/
 example : ¬ SatisfiedBy walkProg ⟨![K.ofBits 3, 0, K.ofBits 2, 0]⟩ (walkW kOut 1 g memCnt) :=
   fun h ↦ by
     have h0 := h.word0_eq

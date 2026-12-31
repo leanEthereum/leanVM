@@ -19,7 +19,7 @@ import Mathlib.Tactic.Ring
 
 Transcribed from:
 
-* specification §8.1 (`doc/leanvm/body/08-end-to-end-protocol.tex`): instruction `z` is sixteen
+* specification §sec:e2e-bc (`doc/leanvm/body/06-end-to-end-protocol.tex`): instruction `z` is sixteen
   `K` slots, the opcode in slot 3, the operands, immediate lanes and flags after it, zero
   elsewhere;
 * `crates/isa/src/program.rs` (`encode`): the thirteen public program columns, the opcode then
@@ -346,7 +346,7 @@ theorem entry_injective : Function.Injective busEntry := by
   rw [h, decode_entry] at hi
   exact (Option.some.inj hi).symm
 
-/-- The sixteen slots: the entry at slots 3 to 15, zero elsewhere (specification §8.1). -/
+/-- The sixteen slots: the entry at slots 3 to 15, zero elsewhere (specification §sec:e2e-bc). -/
 theorem encodeSlots_getElem (i : LeanIsaInstruction) (j : ℕ) (hj : j < 16) :
     (instructionSlots i)[j] = if h : 3 ≤ j ∧ j < 16 then (busEntry i)[j - 3] else 0 := by
   interval_cases j <;> simp [instructionSlots]

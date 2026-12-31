@@ -11,7 +11,7 @@ meta import Fast.FieldCopy
 
 One instruction per constructor, laid out by `entry` and read back by `decode` under compiled
 evaluation. The slot positions are
-pinned against the table of specification §8.1 (`08-end-to-end-protocol.tex`):
+pinned against the table of specification §sec:e2e-bc (`06-end-to-end-protocol.tex`):
 `SET`'s `k₁` at slot 6, `k₂` at slot 7, slot 8 spare, `KECCAK`'s ten offsets at slots 4
 to 13
 (`o_{m₀..m₃}, o_tail, o_b8, o_cap, o_out, o_{x₀}, o_{x₁}`), its flag word at slot 14 and slot 15
@@ -63,7 +63,7 @@ def sampleFlags : List KeccakFlags :=
 #guard opcode? (K.ofBits 0x40) = none
 #guard opcode? 0 = none
 
-/-! ## Slots 3 to 15 (specification §8.1) -/
+/-! ## Slots 3 to 15 (specification §sec:e2e-bc) -/
 
 #guard (busEntry xorI).toList = [Opcode.xor.busCode, addressOfIndex 2, addressOfIndex 3,
     addressOfIndex 4, 0, 0, 0, 0, 0, 0, 0, 0, 0]

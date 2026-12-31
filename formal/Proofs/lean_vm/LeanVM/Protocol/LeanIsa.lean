@@ -40,7 +40,7 @@ bytecode finalize count `BYTECODE_FINAL_COUNTERS` at `2^prog.logSize`; the Kecca
 log-heights, each `Component.toM3` of its Clean component with leanISA's separators, directions and
 counted channels (`channelSep`, `channelDir`, the memory and bytecode pulls), and the constraint
 pair of a component with `assert` expressions: its constraints pushed and zeros pulled under
-`consSep` (§6, "Constraints", `sec:constraints`; only `JUMP` has any). The first three are column
+`consSep` (§sec:constraints; only `JUMP` has any). The first three are column
 groups: no flush or count, so the table sumcheck never visits them.
 
 **The bus.** The opcode tables' flushes, and six boundary blocks equal to the interactions of
@@ -74,7 +74,7 @@ layout is `Layout.piecewise` of the blocks and the slices, renamed to the instan
 derived column is routed to an input lane's slice, a reading no one makes, since the instance reads
 a derived column through `derived`.
 
-**The public lines** (§8.2). Three: cells `0, 1` of `MEMORY_0` are `input₀, input₂`, of
+**The public lines** (§sec:e2e-pi). Three: cells `0, 1` of `MEMORY_0` are `input₀, input₂`, of
 `MEMORY_1` are `input₁, input₃`, of `MEMORY_2` are zero. None is sent: the verifier computes every
 limb's value on its line itself (`publicInputPhase`).
 
@@ -510,7 +510,7 @@ def boundary : List (BoundaryBlock (shape prog s)) :=
     ⟨prog.logSize, .pull, coords ([.const (channelSep BytecodePull.toRaw),
       .known (idxColumn prog.logSize), .committed bfcntCol rfl] ++ entries)⟩]
 
-/-- The three public lines (§8.2): `MEMORY_0` holds `input₀, input₂` at cells `0, 1`, `MEMORY_1`
+/-- The three public lines (§sec:e2e-pi): `MEMORY_0` holds `input₀, input₂` at cells `0, 1`, `MEMORY_1`
 holds `input₁, input₃`, `MEMORY_2` zeros; none is sent. -/
 def publicLines (input : PublicInput) : Vector (PublicLine (shape prog s)) 3 :=
   #v[⟨memCol 0, input.lanes 0, input.lanes 2, false, s.logMem_pos⟩,

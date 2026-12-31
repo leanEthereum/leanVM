@@ -243,7 +243,7 @@ private def fixedColumnAnswer {n : ℕ} (q : Column n) (z : Vector E n) : E :=
 #guard fixedColumnAnswer (idxColumn 2) #v[0, 1] = ofK (g ^ 2)
 #guard fixedColumnAnswer (idxColumn 2) #v[y, y ^ 2] = idxColumnEval #v[y, y ^ 2]
 
--- The specification's characteristic-two form (§6.5) at `κ = 2`, written out: coordinate `k`
+-- The specification's characteristic-two form (§sec:idxcol) at `κ = 2`, written out: coordinate `k`
 -- carries `g ^ (2 ^ k)`.
 #guard fixedColumnAnswer (idxColumn 2) #v[y, y ^ 2] =
   (1 + y * (1 + ofK g)) * (1 + y ^ 2 * (1 + ofK (g ^ 2)))

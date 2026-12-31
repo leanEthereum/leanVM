@@ -17,7 +17,7 @@ import Mathlib.Algebra.BigOperators.Fin
 /-!
 # The table sumcheck phase
 
-Specification §5.5 (`doc/leanvm/body/05-arithmetization.tex` at leanVM
+Specification §sec:air (`doc/leanvm/body/05-proving.tex` at leanVM
 `127510d14c98ade4e8a97646c44fa7f1ff5e752d`), over an abstract instance `I`.
 
 The bus phase ends at a point `ζ` and leaves one claim per side `s` of the bus on the rows of the
@@ -32,7 +32,7 @@ proves the three:
 2. a plain sumcheck of degree three on `τ_max` variables, highest first, of the virtual polynomial
    `tableSummand`: its tables are the sumcheck tables' columns, each read on `τ_max` variables as
    the same in every slice of the coordinates its table does not have (`table`), and its formula
-   is §5.5's `F`, `Σ_t eq(ζ_{<τ_t}, X_{<τ_t}) · ∏_{k ≥ τ_t} X_k · Σ_s ξ^s B^s_t` at the tables'
+   is §sec:air's `F`, `Σ_t eq(ζ_{<τ_t}, X_{<τ_t}) · ∏_{k ≥ τ_t} X_k · Σ_s ξ^s B^s_t` at the tables'
    values (`formula`), the factor of table `t` the multilinear weight of its coordinates
    (`tableWeights`), `eq` below `τ_t` and the padding `X_k` above, so that table `t` joins at
    round `τ_max − τ_t`;
@@ -163,7 +163,7 @@ log-height, and the padding's, `(0, 1)`, above it. -/
 def tableWeights (ζ : Vector E I.τmax) (t : I.SumcheckTables) : Fin I.τmax → E × E :=
   fun b ↦ if b.val < I.τ t.1 then (1 - ζ[b], ζ[b]) else (0, 1)
 
-/-- The formula of the table sumcheck, §5.5's `F` at a point and at the columns' values there:
+/-- The formula of the table sumcheck, §sec:air's `F` at a point and at the columns' values there:
 table by table, the multilinear weight of its coordinates times what it owes. -/
 def formula (x : Data I) (z : Vector E I.τmax) (v : Vector E I.tableColumns) : E :=
   ∑ t : I.SumcheckTables,

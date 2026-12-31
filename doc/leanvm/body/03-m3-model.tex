@@ -1,0 +1,58 @@
+% !TeX root = ../drafts/03-m3-model.tex
+\section{The M3 model}\label{sec:arith}
+
+Our arithmetization is inspired by the M3 model (multi-multiset matching)~\cite{m3}. Executed rows are unordered. An instance is accepted exactly when the bus balances.
+
+\subsection{Tables and the bus}\label{sec:m3}
+
+\paragraph{Tables and columns.} A column of height $2^{\kappa}$ is a function $\cube{\kappa}\to\K$. A table is a group of columns of equal height. The arithmetization fixes the number of tables $\ntab$ and, for each table $T_j$, its number of columns $\ncol{j}$ and its $\nfl{j}$ bus flushes. The table heights are not fixed: the prover announces each table's row count $\nexec{j}$ at the beginning of the proof, and $T_j$ has height $2^{\tau_j}$, $\tau_j$ the least with $\nexec{j}\le2^{\tau_j}$ ($\kbatch\ge9$ for \texttt{KECCAK}, see Annex~\ref{annex:keccak}). Reading a row $x$ as an integer, low bit first, the rows $x<\nexec{j}$ are the \emph{executed} rows, and the others are \emph{padding} rows (\S\ref{sec:e2e-pad}).
+
+\paragraph{The bus.} All interactions (between tables) share a single \emph{bus}, a channel carrying tuples of up to $m=16$ $\K$-elements (shorter ones are zero-padded). Table $T_j$ has $\nfl{j}$ flushes $\btup_{j,1},\dots,\btup_{j,\nfl{j}}$, each is either a \emph{push} or a \emph{pull}. Each one of the $m$ coordinates in each tuple is a fixed polynomial over $\K$ of degree at most $d$ ($d=2$ throughout) in the table's columns, so every executed row emits one tuple $\btup_{j,f}(x)$ per flush. A few \emph{boundary} tuples are pushed (resp. pulled) by default to the bus (for instance for the VM state $(\dsep{ST}, \pc, \fp)$, the initial $(\dsep{ST}, \gen^0, \gen^0)$ is pushed and the final $(\dsep{ST}, \gen^{2^{\kbc}-1}, \gen^{0})$ is pulled).
+
+\paragraph{Balance.} The bus balances when its pushed tuples and its pulled tuples form the same multiset (\ref{def:multiset}).
+
+\paragraph{Domain separation.} When several interactions share the bus, the first coordinate of every tuple is a \emph{domain separator}, a fixed constant naming its interaction: $\dsep{ST}=\gen^{0}$ for VM state, $\dsep{MEM}=\gen^{1}$ for memory, $\dsep{BC}=\gen^{2}$ for bytecode, $\dsep{CONS}=\gen^{3}$ for constraints (\S\ref{sec:constraints}). (They are needed since all interactions share a common bus.)
+
+\subsection{The lookup protocol}\label{sec:lookup}
+
+We use a similar idea to~\cite[Protocol~4.27]{DP23}.
+
+\paragraph{Setting.} A \emph{lookup array} $\lut$ holds $2^{\kappa}$ entries, entry $\lut[i]$ being a tuple of $\ncomp$ elements of $\K$. Its \emph{components} $\lut_0,\dots,\lut_{\ncomp-1}$ are the multilinears of height $2^{\kappa}$ holding one coordinate of the entry each: they are either committed or public. A \emph{read} is a row of a table (\S\ref{sec:m3}) naming an address $a\in\K$ and a value $v\in\K^{\ncomp}$, and is correct when $a=\gen^{i}$ and $v=\lut[i]$ for some $i<2^{\kappa}$.
+
+\paragraph{Tuple and columns.} The bus interaction uses a tuple of the form $\tup{\sep,\addr,\cnt,\val}$: a domain separator naming the array, the address, the count, then the entry in coordinates $3,\dots,\ncomp+2$. Every higher coordinate is zero, so $\ncomp\le m-3$ for the bus width $m$ (\S\ref{sec:m3}). Take every part of a read to be a committed $\K$-valued column of the reading table: its address, its count, and the $\ncomp$ components of the value read. Committed on top of $\lut$ is one finalize-count $\K$-valued column $\cntfin$ of height $2^{\kappa}$.
+
+\paragraph{Flush rules.} With $A[i]$ the number of reads of address $\gen^{i}$:
+\begin{itemize}
+\item \textbf{Seed:} for each $i<2^{\kappa}$, \push\ $\tup{\sep,\gen^{i},1,\lut[i]}$. A boundary block owned by no table, its address coordinate the index column of \S\ref{sec:idxcol}.
+\item \textbf{Read} of $v$ at $a$ with count $\cnt$: \pull\ $\tup{\sep,a,\cnt,v}$ and \push\ $\tup{\sep,a,\gen\cdot\cnt,v}$, both flushes of the reading row.
+\item \textbf{Finalize:} for each $i$, \pull\ $\tup{\sep,\gen^{i},\cntfin[i],\lut[i]}$. An honest prover commits $\cntfin[i]=\gen^{A[i]}$, the count the address has reached.
+\end{itemize}
+
+\paragraph{Completeness.} An honest prover gives the $t$-th read of $\gen^{i}$ the count $\gen^{t}$ and commits $\cntfin[i]=\gen^{A[i]}$: both sides then carry the counts $\gen^{0},\dots,\gen^{A[i]}$ at that address, so the bus balances.
+
+\begin{lemma}[Invariant count multisets]\label{lem:invcnt}
+Let $\rcnts$ be a finite multiset over $\K$ with $\gen\cdot\rcnts=\rcnts$. If $|\rcnts|<2^{64}-1$, every element of $\rcnts$ is $0$.
+\end{lemma}
+
+\begin{proof}
+Let $\mathrm{mult}:\K\to\mathbb{N}$ be the multiplicity function of $\rcnts$ (Definition~\ref{def:multiset}). Multiplication by $\gen$ is a bijection of $\K$ and $\gen\cdot\rcnts$ has multiplicity function $c\mapsto\mathrm{mult}(\gen^{-1}c)$, so the hypothesis reads $\mathrm{mult}(\gen c)=\mathrm{mult}(c)$ for all $c$. Every nonzero $c$ is a power of $\gen$, so iterating this gives one value $\mathrm{mult}_1$ on all of $\K^{\times}$, which has $2^{64}-1$ elements. Then $|\rcnts|=\mathrm{mult}(0)+\mathrm{mult}_1(2^{64}-1)<2^{64}-1$ forces $\mathrm{mult}_1=0$.
+\end{proof}
+
+\begin{theorem}[Lookup correctness]\label{thm:omc}
+Let the flush rules above be the only flushes carrying $\lut$'s separator, and write $(a_j,c_j,v_j)$ for the address, count and value that read $j$ evaluates to. If the bus balances, every $c_j\neq0$, and there are fewer than $2^{64}-1$ reads, then every read is correct: $(a_j,v_j)=(\gen^{i},\lut[i])$ for some $i<2^{\kappa}$.
+\end{theorem}
+
+\begin{proof}
+Fix a read pair $(a,v)$ that is \emph{not} an entry of the array, so $(a,v)\neq(\gen^{i},\lut[i])$ for every $i<2^{\kappa}$. Balance equates the multiset of pushed tuples with the multiset of pulled ones; keep in each only the tuples carrying $\lut$'s separator, address $a$ and entry $v$, and the two are still equal. A seed and a finalization sit at the pairs $(\gen^{i},\lut[i])$, different from $(a,v)$, so neither survives. A read at $(a,v)$ does, on both sides at once: it pulls its count $c$ and pushes $\gen c$. So the survivors are exactly the reads at $(a,v)$.
+
+Writing $\rcnts$ for the multiset of counts of the reads at $(a,v)$, balance therefore says $\gen\cdot\rcnts=\rcnts$. There are fewer than $2^{64}-1$ of them, so Lemma~\ref{lem:invcnt} makes every count in $\rcnts$ zero; every count is nonzero by hypothesis, so $\rcnts$ is empty. No read happens at such an invalid $(a,v)$.
+
+\end{proof}
+
+\begin{corollary}[Addresses are in range]\label{cor:addrrange}
+Under the same hypotheses every read address is an entry address $\gen^{i}$, $i<2^{\kappa}$: no read at any other address, $0$ included, occurs in an accepted proof (except with negligible soundness error).
+\end{corollary}
+
+\paragraph{Nothing checks the finalize counts.} $\cntfin$ appears nowhere in Theorem~\ref{thm:omc} or its proof. A wrong value (such as $0$ for instance) cannot make a bad read pass; it can only unbalance the bus at that entry, making the proof invalid.
+
+\paragraph{Relaxing the hypotheses.} A bus entry may be any polynomial of degree at most $d = 2$ in the row's columns (\S\ref{sec:m3}), so none of the three (address, count, value) need be committed. Example 1: we don't need to commit memory addresses of the form $\fp\cdot o$ (\S\ref{sec:memchan}) when $\fp$ and $o$ are already committed. Example 2: once the pull counter $\cnt$ is committed, no need to commit to the corresponding push counter $\gen\cdot\cnt$.

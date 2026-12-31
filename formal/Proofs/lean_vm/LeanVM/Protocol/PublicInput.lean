@@ -17,7 +17,7 @@ import Mathlib.Algebra.CharP.Two
 /-!
 # The public-input phase
 
-Specification §8.2 (`doc/leanvm/body/08-end-to-end-protocol.tex`, and the paragraph
+Specification §sec:e2e-pi (`doc/leanvm/body/06-end-to-end-protocol.tex`, and the paragraph
 "Public input" of the unrolled protocol, at leanVM
 `127510d14c98ade4e8a97646c44fa7f1ff5e752d`): the public input is the first two memory cells,
 both parties know them, and
@@ -68,7 +68,7 @@ namespace PublicInput
 
 /-! ## The line through cells 0 and 1 -/
 
-/-- The point `(r, 0, …, 0)` of `E^n`, at which §8.2 evaluates the memory limbs. -/
+/-- The point `(r, 0, …, 0)` of `E^n`, at which §sec:e2e-pi evaluates the memory limbs. -/
 def linePoint {n : ℕ} (hn : 0 < n) (r : E) : Vector E n :=
   Vector.cast (by omega : 1 + (n - 1) = n) (#v[r] ++ Vector.replicate (n - 1) (0 : E))
 
