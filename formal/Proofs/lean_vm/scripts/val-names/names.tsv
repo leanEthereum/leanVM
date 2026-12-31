@@ -3449,8 +3449,6 @@ main_loop2	s3#3	0	b42ddb9022f2	bd5f5bf1a61d
 main_loop2	s3#4	0	5d1110535df0	2314a332caac
 main_loop2	xd	0	d76c7f65f70a	e994f0e66f31
 main_loop3	bound	0	17a5f29a100f	6e4f0a3eaaac
-main_loop3	edge[0]	0	10e2c2ce30d1	70fe2b90da4e
-main_loop3	grid[0]	0	60ab568df006	d032587f5e21
 main_loop3	groups[0]	0	4a06ffdeb2ba	cd6df562f1e5
 main_loop3	h[0]	0	6933d3b7e912	a3f83b0c4d5c
 main_loop3	his[0]	0	7f49d0ec078e	2424ab7e4641
@@ -3472,11 +3470,8 @@ main_loop3	s5#3	0	b42ddb9022f2	b5fc50867b2e
 main_loop3	s5#4	0	5d1110535df0	ee8f8609581b
 main_loop3	sib[0]	0	f442ac4cd549	321684c815b1
 main_loop3	slot	0	7aaea9f26757	e0819aa5f52e
-main_loop3	spare[1]@1	1	91c02b931c9a	0902650e6d8d:0/2
-main_loop3	spare[1]@2	1	f22e005ac04c:0/3	0902650e6d8d:1/2
-main_loop3	spare[1]@3	1	f22e005ac04c:1/3	9df22227e971
-main_loop3	spare[1]@4	1	f22e005ac04c:2/3	bb78abddc8fd
 main_loop3	starts[0]	0	6bcc5b515771	ba41a9049537
+main_loop3	stream[0]	0	4c88849d64bf	d78f6beded80
 main_loop3	windows[0]	0	c38e6770fa50	90cae3dae6f3
 main_loop3	xi	0	d76c7f65f70a	e994f0e66f31
 main_loop4	bound	0	17a5f29a100f	e994f0e66f31:1/3
@@ -3519,11 +3514,7 @@ main_loop4	s5#3	0	b42ddb9022f2	08092fe79a79
 main_loop4	s5#4	0	5d1110535df0:1/2	d7fa5e29d7de
 main_loop4	slot	0	181c203631c4	b0ab9a6f038f
 main_loop4	sp_marks	0	e994f0e66f31:0/3	49b0fc6cb964
-main_loop4	spare[1]@2	1	8dbb0b13a9a2:0/2	8dbb0b13a9a2:1/2
-main_loop4	spare[1]@3	1	8dbb0b13a9a2:1/2	312e1199424e
-main_loop4	spare[1]@4	1	937b82f0cbea	b893aa3434a9
 main_loop4	tabs	0	e994f0e66f31:2/3	181c203631c4
-main_loop4	verify_lean_sphincs.spare[1]	1	1b673075542c	8dbb0b13a9a2:0/2
 main_loop4	xj	0	d76c7f65f70a	e994f0e66f31:0/3
 main_loop5	bound	0	17a5f29a100f	e994f0e66f31:1/3
 main_loop5	mark	0	7df495c6fca7	6a475bd7d2eb
@@ -4634,7 +4625,6 @@ verify_tables	s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0
 verify_tables	s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[4]	0	256bc5d3201a:0/2	5dec0fcc972e:0/2
 verify_tables	s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1	0	75e159cfbad0	4d898afbc6c5:1/2
 verify_tables	s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[1]	0	e93bdb0e0b5d	cb6c40d64bc4:20/21
-verify_tables	s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[2]	0	70fde80cffbd	8df297ddec94
 verify_tables	s32.u0.s5#0	0	e61874652041	ea2c98ef85ad
 verify_tables	s32.u1.s5#0	0	018b923c8c55	87368caf49f1
 verify_tables	s32.u2.s5#0	0	df35ee1410b0	18d44a5cb30a

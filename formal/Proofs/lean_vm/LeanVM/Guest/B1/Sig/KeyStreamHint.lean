@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.Names
 public import Spec.Guest.Prover
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # The hinted stream

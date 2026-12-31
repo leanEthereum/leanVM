@@ -15,9 +15,8 @@ public import LeanVM.Guest.B1.Sig.SharedSpp
 # What `sp_layer` reads off its names
 
 In a layer's call (a valuation `ρl` of `LName`): chain `i`'s digit is the arm its dispatch takes
-(`spDigit`), the counter's four bytes are its word's (`spCounterBytes`), and chain `i`'s value is the
-signature's: its hinted start, or at its top digit, which the call does not walk, the end the key reads
-in its stream (`spChainValue`).
+(`spDigit`), and chain `i`'s value is the signature's: its hinted start, or at its top digit, which the call does not walk, the end the key reads
+in its stream (`spChainValue`). The counter's four bytes are its word's (`spCounterBytes`).
 
 The call's words `c0` and `t` spell `P ‖ ADRS` (`SpCells`), so the encoding's, the key's and each chain
 step's prefixes are the scheme's (`sl_preE`, `sl_prePk`, `SpCells.pre_chain`).
@@ -43,8 +42,8 @@ which the call does not walk, its end the key reads. -/
 noncomputable def spChainValue (ρl : LName → E) (i : ℕ) : List UInt8 :=
   if spDigit ρl i = 15 then slEnd ρl i else wordValue (ρl (.start i))
 
-/-- In a layer's call, the counter's four bytes. -/
-def spCounterBytes (ρl : LName → E) : List UInt8 := firstBytes 4 (ρl .ctr)
+/-- The four bytes of a counter's word. -/
+def spCounterBytes (ctr : E) : List UInt8 := firstBytes 4 ctr
 
 /-- Layer `l`'s chains' values. -/
 noncomputable def spChainBytes (ρl : LName → E) : HashSig.HashInput :=
@@ -56,20 +55,20 @@ theorem length_spChainValue (ρl : LName → E) (i : ℕ) : (spChainValue ρl i)
   · exact length_streamValue _ _
   · exact length_wordValue _
 
-theorem length_spCounterBytes (ρl : LName → E) : (spCounterBytes ρl).length = 4 :=
+theorem length_spCounterBytes (ctr : E) : (spCounterBytes ctr).length = 4 :=
   length_firstBytes (by norm_num) _
 
 /-- **The counter and the padding** `ctr + 2^32`, a counter below `2^32`: its four bytes, `0x01`, zeros. -/
-theorem spl_counter {ρl : LName → E} (h : ∃ n < 2 ^ 32, ρl .ctr = word n 0) :
-    wordValue (ρl .ctr + word (2 ^ 32) 0) = spCounterBytes ρl ++ 1 :: List.replicate 15 0 := by
-  obtain ⟨n, hn, e⟩ := h
+theorem spl_counter {ctr : E} (h : ∃ n < 2 ^ 32, ctr = word n 0) :
+    wordValue (ctr + word (2 ^ 32) 0) = spCounterBytes ctr ++ 1 :: List.replicate 15 0 := by
+  obtain ⟨n, hn, rfl⟩ := h
   have h4 : (256 : ℕ) ^ 4 = 2 ^ 32 := by norm_num
   have hx : n ^^^ 2 ^ 32 = n + 256 ^ 4 * 1 := by
     have := Value.two_pow_mul_xor (s := 32) (q := 1) hn
     rw [Nat.mul_one] at this
     rw [Nat.xor_comm, this, h4]
     omega
-  rw [spCounterBytes, e, word_eq_wordN (by omega), word_eq_wordN (by norm_num), wordN_add, hx, wordValue,
+  rw [spCounterBytes, word_eq_wordN (by omega), word_eq_wordN (by norm_num), wordN_add, hx, wordValue,
     firstBytes_wordN _ (by norm_num), firstBytes_wordN _ (by norm_num), show 20 = 4 + 16 from rfl,
     leBytes_add_mul _ _ _ _ (by omega)]
   exact congrArg _ (by decide)

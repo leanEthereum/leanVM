@@ -9,7 +9,11 @@ module
 
 public import LeanVM.Guest.B1.Sig.ThRow
 import Mathlib.Data.List.GetD
+import LeanVM.Core.Value.Tower
 import LeanVM.ToMathlib.List
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Set
 import Mathlib.Tactic.SplitIfs
 
 /-!
@@ -44,7 +48,11 @@ def keyInput (c0 t : E) (st : ℕ → E) (n : ℕ) : List UInt8 :=
   thPre c0 t 0 ++ (List.range n).flatMap (streamValue st)
 
 theorem length_values (st : ℕ → E) (n : ℕ) : ((List.range n).flatMap (streamValue st)).length = 20 * n := by
-  simp [List.length_flatMap, Nat.mul_comm]
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [List.range_succ, List.flatMap_append, List.length_append, ih, List.flatMap_singleton, length_streamValue,
+      Nat.mul_succ]
 
 @[simp] theorem length_keyInput (c0 t : E) (st : ℕ → E) (n : ℕ) : (keyInput c0 t st n).length = 42 + 20 * n := by
   rw [keyInput, List.length_append, length_thPre, length_values]
@@ -73,8 +81,8 @@ theorem padBytes_eq {I : List UInt8} {B : ℕ} (hlo : 136 * (B - 1) ≤ I.length
       simp
     · by_cases h2 : j = I.length
       · subst h2
-        rw [getD_append_right' (le_refl _), Nat.sub_self, ite_eq_left rfl,
-          ite_eq_right (by simp only [rate]; omega), getD_of_length_le (le_refl _)]
+        rw [getD_append_right' (Nat.le_refl _), Nat.sub_self, ite_eq_left rfl,
+          ite_eq_right (by simp only [rate]; omega), getD_of_length_le (Nat.le_refl _)]
         rfl
       · rw [getD_append_right' (by omega), ite_eq_right h2, getD_of_length_le (by omega)]
         have h3 : j - I.length - 1 < 136 * B - I.length - 2 + 1 := by simp only [rate] at hj; omega
@@ -178,7 +186,7 @@ theorem Covers.bytes {w a b : ℕ} (h : Covers n w a b) (R : List UInt8) :
   have hv : streamValue st i = cutValue (streamCut i) (streamCells st i) := rfl
   have hcl := streamCut_le i
   rcases h with ⟨h0, rfl, rfl, rfl⟩ | ⟨h0, rfl, rfl, rfl⟩ | ⟨h0, rfl, rfl, rfl⟩
-  · have := keyInput_value c0 t st (x := 0) hi (le_refl 20) R
+  · have := keyInput_value c0 t st (x := 0) hi (Nat.le_refl 20) R
     rw [Nat.add_zero] at this
     rw [this, List.drop_zero, List.take_of_length_le (by simp), hv, cutValue, streamCells, ite_eq_left h0,
       ite_eq_left h0, Nat.add_sub_cancel_left]
@@ -188,7 +196,7 @@ theorem Covers.bytes {w a b : ℕ} (h : Covers n w a b) (R : List UInt8) :
     rw [this, List.drop_zero, hv, cutValue, streamCells, ite_eq_right h0, ite_eq_right h0, Nat.add_sub_cancel_left,
       List.take_left' (length_firstBytes (by omega) _)]
     rfl
-  · rw [keyInput_value c0 t st hi (le_refl 20) R, List.take_of_length_le (by simp), hv, cutValue, streamCells,
+  · rw [keyInput_value c0 t st hi (Nat.le_refl 20) R, List.take_of_length_le (by simp), hv, cutValue, streamCells,
       ite_eq_right h0, ite_eq_right h0, List.drop_left' (length_firstBytes (by omega) _),
       Nat.add_sub_add_left]
     rfl
@@ -217,10 +225,12 @@ theorem Covers.holds {w a b : ℕ} (h : Covers n w a b)
 theorem PadsAt.bytes {w : E} {a b : ℕ} (h : PadsAt n w a b) (hab : a ≤ b) :
     firstBytes (b - a) w = ((keyInput c0 t st n ++ padTail n).take b).drop a := by
   obtain ⟨-, rfl | ha, h⟩ := h
-  · rw [Nat.sub_self, List.drop_eq_nil_of_le (by simp)]
+  · rw [Nat.sub_self, List.drop_eq_nil_of_le (by rw [List.length_take]; exact Nat.min_le_left _ _)]
     rfl
-  · rw [h, List.take_append, List.take_of_length_le (by simp; omega), length_keyInput, List.drop_append,
-      List.drop_eq_nil_of_le (by simp; omega), length_keyInput, List.nil_append]
+  · have hl : ((keyInput c0 t st n).take b).length = 42 + 20 * n := by
+      rw [List.length_take, length_keyInput, Nat.min_eq_right (by omega)]
+    have hnil : ((keyInput c0 t st n).take b).drop a = [] := List.drop_eq_nil_of_le (by omega)
+    rw [h, List.take_append, length_keyInput, List.drop_append, hnil, hl, List.nil_append]
 
 theorem length_padded (hn : StreamOk n) :
     (keyInput c0 t st n ++ padTail n).length = 136 * streamBlocks n := by
@@ -281,8 +291,10 @@ theorem rate_streamMsg (hn : StreamOk n) {b : ℕ} (hb : b < streamBlocks n) :
       have := (hcov j hj).bytes (c0 := c0) (t := t) (st := st) (padTail n)
       simp only [hw, streamLayout, ↓reduceIte, Nat.mul_zero, Nat.zero_add]
       exact this
-    · show [] = (T.take 136).drop 136
-      rw [List.drop_eq_nil_of_le (by simp)]
+    · have hr : (streamLayout 0).range 8 = (136, 136) := by decide
+      simp only [hr, Nat.sub_self]
+      rw [List.drop_eq_nil_of_le (by rw [List.length_take]; exact Nat.min_le_left _ _)]
+      exact List.take_zero
   · have h := hn.2.2.2.2 b hb hb0 c hc
     rw [streamMsg, ite_eq_right hb0]
     split_ifs at h ⊢
@@ -310,7 +322,9 @@ theorem holds_streamMsg (hn : StreamOk n) {b : ℕ} (hb : b < streamBlocks n) (h
     · have hw : streamMsg c0 t st n 0 (3 + j) = st j := by interval_cases j <;> rfl
       simp only [hw]
       exact (hcov j hj).holds hst
-    · exact wordHolds_zero_iff.mpr rfl
+    · have hs : (streamLayout 0).size 8 = 0 := by decide
+      simp only [hs]
+      exact wordHolds_zero_iff.mpr rfl
   · have h := hn.2.2.2.2 b hb hb0 c hc
     simp only [streamMsg, hb0, ↓reduceIte]
     rw [KeccakLayout.size, ← Nat.add_sub_add_left (136 * b)]
@@ -351,8 +365,8 @@ theorem eval_streamX (b j : ℕ) : (streamX st states n b j).eval ρ =
     (states (13 * (b - 1) + j)).eval ρ +
       if streamHolds n b j then (st (streamFirst b + j)).eval ρ else wordN (streamPadding n b j) := by
   unfold streamX
-  split_ifs with h1 h2 h2
-  · simp only [Tm.eval, add_comm]
+  split_ifs with h1 h2
+  · exact add_comm _ _
   · rfl
   · rw [show streamPadding n b j = 0 by simpa using h2, show wordN 0 = 0 from rfl, add_zero]
 
@@ -374,11 +388,11 @@ theorem cellsOf_streamIns {b : ℕ} (hb : b < streamBlocks n)
         (states (13 * (b - 1) + c)).eval ρ := (hw c c.isLt).symm
     rw [hs, cellsOf, streamIns, ite_eq_right hb0, List.map_append, List.map_map, List.map_map]
     by_cases hc : c.val < 9
-    · rw [List.getD_append _ _ _ _ (by simpa using hc), List.getD_map_range _ hc, dite_cond_eq_true (eq_true hc)]
+    · rw [List.getD_append _ _ _ _ (by simpa using hc), List.getD_map_range _ hc, dite_eq_left_of_eq_true (eq_true hc)]
       simp only [Function.comp, eval_streamX, streamMsg, hb0, ↓reduceIte]
     · have := c.isLt
       rw [List.getD_append_right _ _ _ _ (by simpa using hc), List.length_map, List.length_range,
-        List.getD_map_range _ (by omega), dite_cond_eq_false (eq_false hc), add_zero]
+        List.getD_map_range _ (by omega), dite_eq_right_of_eq_false (eq_false hc), add_zero]
       simp only [Function.comp, show 13 * (b - 1) + 9 + (c.val - 9) = 13 * (b - 1) + c.val by omega]
 
 /-- **Block `b`'s command**, over the state before it: its words hold their bytes and it writes the next
@@ -400,7 +414,9 @@ theorem streamCmd_iff (hn : StreamOk n) {b : ℕ} (hb : b < streamBlocks n)
   have hS := absorbChunks_succ b zeroState (padBytes (keyInputOf ρ c0 t st n))
   rw [← rate_streamMsg hn hb] at hS
   refine (and_iff_right hins).trans ((and_iff_right houts).trans ?_)
-  refine (keccakHolds_block (f := streamFlags (streamBlocks n) b) (cellsOf_streamIns hb hprev)).trans ?_
+  refine (keccakHolds_block (f := streamFlags (streamBlocks n) b)
+    (S := absorbChunks b zeroState (padBytes (keyInputOf ρ c0 t st n)))
+    (blk := fun c ↦ streamMsg (c0.eval ρ) (t.eval ρ) (fun k ↦ (st k).eval ρ) n b c) (cellsOf_streamIns hb hprev)).trans ?_
   refine and_congr_right fun _ ↦ ?_
   rw [show (streamFlags (streamBlocks n) b).read = streamLayout b from rfl, ← hS]
   by_cases hl : b + 1 = streamBlocks n
@@ -418,16 +434,19 @@ theorem streamCmd_iff (hn : StreamOk n) {b : ℕ} (hb : b < streamBlocks n)
     simp only [streamState, streamLayout, Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte]
     rfl
 
-/-- The command of block `b` in a stream's. -/
+/-- Every command of a mapped list holds. -/
+theorem satList_mapCmd {α : Type} {F : α → Cmd X} :
+    ∀ {l : List α}, Cmd.SatList rd ρ (l.map F) ↔ ∀ a ∈ l, (F a).Sat rd ρ
+  | [] => by simp [Cmd.SatList]
+  | a :: l => by
+    rw [List.map_cons, Cmd.satList_cons, satList_mapCmd]
+    simp
+
+/-- `stream_hash`'s commands hold when every block's does. -/
 theorem satList_streamHash : Cmd.SatList rd ρ (streamHash c0 t st states out n) ↔
     ∀ b < streamBlocks n, (Cmd.keccak (streamIns c0 t st states n b) (streamOuts states out (streamBlocks n) b)
       (streamFlags (streamBlocks n) b)).Sat rd ρ := by
-  have key {α : Type} (F : α → Cmd X) : ∀ l : List α, Cmd.SatList rd ρ (l.map F) ↔ ∀ a ∈ l, (F a).Sat rd ρ := by
-    intro l
-    induction l with
-    | nil => simp [Cmd.SatList]
-    | cons a l ih => rw [List.map_cons, Cmd.satList_cons, ih]; simp
-  rw [streamHash, key]
+  rw [streamHash, satList_mapCmd]
   simp only [List.mem_range]
 
 /-- **`stream_hash`, sound**: its commands write the truncated hash of the key's input. -/
