@@ -89,7 +89,7 @@ stored in the next record. -/
 def caFrame (G nb : ℕ) : List (Cmd CaName) :=
   unroll 0 G (caClaim G) ++ recLoads .rc caSt 0 ++
     absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
-          (caMsg (claimCells * G)) nb (recTms .out) (.state .even) ++
+      (caMsg (claimCells * G)) nb (recTms .out) (.state .even) ++
     recLoads .out caSt keccakState
 
 /-- The next counter, `x · g`. -/
@@ -192,12 +192,14 @@ theorem caFrame_bwdAt {G nb : ℕ} (hG : 1 ≤ G) (hB : 17 * nb ≤ 2 * (claimCe
   let ry : ℕ → E := fun j => if hj : j < G then y j hj else 0
   let rt1 : ℕ → E := fun j => if hj : j < G then t1 j hj else 0
   let rt2 : ℕ → E := fun j => if hj : j < G then t2 j hj else 0
-  obtain ⟨f, hw, hf⟩ := absorbCmds_of_chainR (rd := rd) (st := recTms CaName.rc) (tk := fun j => .v (.run j)) (sp := fun j => .v (CaName.half j))
-    (P := caMsg (claimCells * G)) (out := recTms CaName.out) (splitVars_of (by simpa [caMsg] using hB) (by simp [caMsg])) hch
+  obtain ⟨f, w, hf⟩ := absorbCmds_of_chainR (rd := rd) (st := recTms CaName.rc)
+    (tk := fun j => .v (.run j)) (sp := fun j => .v (CaName.half j))
+    (P := caMsg (claimCells * G)) (out := recTms CaName.out)
+    (splitVars_of (by simpa [caMsg] using hB) (by simp [caMsg])) hch
   let ρ : CaName → E := fun
     | .x => x | .n => n | .chain => chain | .ent => ent | .base => base
     | .lastg => lastg | .rc c => init.getD c 0 | .off j => offs.getD j 0 | .ry j => ry j | .rt1 j => rt1 j
-    | .rt2 j => rt2 j | .cell i => cells.getD i 0 | .run j => f j | .half j => hw j | .out j => out.getD j 0
+    | .rt2 j => rt2 j | .cell i => cells.getD i 0 | .run j => f j | .half j => w j | .out j => out.getD j 0
   have hi : (recTms CaName.rc).map (Tm.eval ρ) = init := recTms_of hinit.1 fun _ => rfl
   have ho : (recTms CaName.out).map (Tm.eval ρ) = out := recTms_of hst.1 fun _ => rfl
   refine ⟨ρ, rfl, rfl, rfl, rfl, rfl, rfl, fun _ => rfl, ?_⟩

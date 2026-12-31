@@ -92,7 +92,7 @@ def mlFrame (G nb : ℕ) (cS : E) : List (Cmd MlName) :=
     [.load (.mul (mlSlot G) (.const cS)) mlRec (monoRec + keccakState)] ++
     recLoads .rc mlRec 0 ++
     absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
-          (mlMsg (claimCells * G)) nb (recTms .out) (.state .even) ++
+      (mlMsg (claimCells * G)) nb (recTms .out) (.state .even) ++
     recLoads .out mlRec monoRec
 
 /-- **A gap walk's frame loop's body**, `G` claims a frame, calling itself (`self`, relation `R`). -/
@@ -239,12 +239,14 @@ theorem mlFrame_bwdAt {G nb : ℕ} {cS : E} {chain mark x slot0 : E} {init gaps 
   obtain ⟨hc0, cells, hlg, hl, hcl, hcG, hst, out, hch, hout⟩ := h
   choose gt hgt using fun j (hj : j < G) => (hcl j hj).1
   let gtw : ℕ → E := fun j => if hj : j < G then gt j hj else 0
-  obtain ⟨g, hw, hg⟩ := absorbCmds_of_chainR (rd := rd) (st := recTms MlName.rc) (tk := fun j => .v (MlName.run j)) (sp := fun j => .v (MlName.half j))
-    (P := mlMsg (claimCells * G)) (out := recTms MlName.out) (splitVars_of (by simpa [mlMsg] using hB) (by simp [mlMsg])) hch
+  obtain ⟨g, w, hg⟩ := absorbCmds_of_chainR (rd := rd) (st := recTms MlName.rc)
+    (tk := fun j => .v (MlName.run j)) (sp := fun j => .v (MlName.half j))
+    (P := mlMsg (claimCells * G)) (out := recTms MlName.out)
+    (splitVars_of (by simpa [mlMsg] using hB) (by simp [mlMsg])) hch
   let ρ : MlName → E := fun
     | .x => x | .n => n | .chain => chain | .mark => mark | .slot0 => slot0
     | .rc c => init.getD c 0 | .gap j => gaps.getD j 0 | .gt j => gtw j | .cell i => cells.getD i 0
-    | .run j => g j | .half j => hw j | .out j => out.getD j 0
+    | .run j => g j | .half j => w j | .out j => out.getD j 0
   have hi : (recTms MlName.rc).map (Tm.eval ρ) = init := recTms_of hst.1 fun _ => rfl
   have ho : (recTms MlName.out).map (Tm.eval ρ) = out := recTms_of hout.1 fun _ => rfl
   refine ⟨ρ, rfl, rfl, rfl, rfl, rfl, fun _ => rfl, fun _ => rfl, ?_⟩
@@ -276,8 +278,8 @@ private theorem mlFrame_bwd {G nb : ℕ} {cS : E} {chain mark x : E}
 
 /-- **A gap walk's loop body, its self-call under `C`**: frame `x`, then the call at `x · g` unless
 `x · g = n`. -/
-theorem mlpRef_semC (G nb : ℕ) (hB : 17 * nb ≤ 2 * (claimCells * G)) (cS : E) (self : FnId) (R : Reader → List E → List E → Prop)
-    (x n c m : E) :
+theorem mlpRef_semC (G nb : ℕ) (hB : 17 * nb ≤ 2 * (claimCells * G)) (cS : E) (self : FnId)
+    (R : Reader → List E → List E → Prop) (x n c m : E) :
     (mlpRef G nb cS self R).SemC C rd [x, n, c, m] [] ↔
       MonoFrameM G nb cS rd c m x ∧ IsInK (x * gen + n) ∧
         (x * gen + n ≠ 0 → C self [x * gen, n, c, m] []) := by

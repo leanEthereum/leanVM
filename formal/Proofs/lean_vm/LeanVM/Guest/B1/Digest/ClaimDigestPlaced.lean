@@ -214,7 +214,8 @@ theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V �
         (HashR.honest [] (by simp))
       have hc0 : cells = [] := List.eq_nil_of_length_eq_zero (by rw [hl, h0, Nat.mul_zero])
       exact ⟨f, w, 0, 0, 0, fun _ => ⟨rfl, rfl, rfl⟩, fun h => absurd h0 h, fun _ => hf' _ rfl
-        (by rw [hc0] at hd; simp only [List.map_cons, List.map_nil, Tm.eval, cdRho]; rw [hd]) (fun _ => rfl) fun _ => rfl⟩
+        (by rw [hc0] at hd; simp only [List.map_cons, List.map_nil, Tm.eval, cdRho]; rw [hd])
+        (fun _ => rfl) fun _ => rfl⟩
     · exact ⟨fun _ => 0, fun _ => 0, _, _, _, fun h => absurd h h0, fun _ => ⟨rfl, rfl, rfl⟩, fun h => absurd h h0⟩
   set ρ := cdRho (gen ^ eP) (gen ^ n) b g r d0 d1 tn run half with hρ
   obtain ⟨s0, s1, s3, s10, s11, s12, s13, s14⟩ := cdσ ρ

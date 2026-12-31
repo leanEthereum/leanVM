@@ -73,7 +73,7 @@ def lpFrame (G nb : ℕ) : List (Cmd LpName) :=
   unroll 0 (claimCells * G) (fun i => [.load (.v (.cell i)) (lpBlk G) (slotAt i)]) ++
     recLoads .rc lpSt 0 ++
     absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
-          (lpMsg (claimCells * G)) nb (recTms .out) (.state .even) ++
+      (lpMsg (claimCells * G)) nb (recTms .out) (.state .even) ++
     recLoads .out lpSt keccakState
 
 /-- The next counter, `x · g`. -/
@@ -141,11 +141,13 @@ private theorem lpFrame_bwd {G nb : ℕ} (hG : 1 ≤ G) (hB : 17 * nb ≤ 2 * (c
     ∃ ρ : LpName → E, ρ .x = x ∧ ρ .n = n ∧ ρ .chain = chain ∧ ρ .ent = ent ∧
       Cmd.SatList rd ρ (lpFrame G nb) := by
   obtain ⟨init, hinit, cells, hl, hrd, out, hch, hst⟩ := h
-  obtain ⟨f, hw, hf⟩ := absorbCmds_of_chainR (rd := rd) (st := recTms LpName.rc) (tk := fun j => .v (.run j)) (sp := fun j => .v (LpName.half j))
-    (P := lpMsg (claimCells * G)) (out := recTms LpName.out) (splitVars_of (by simpa [lpMsg] using hB) (by simp [lpMsg])) hch
+  obtain ⟨f, w, hf⟩ := absorbCmds_of_chainR (rd := rd) (st := recTms LpName.rc)
+    (tk := fun j => .v (.run j)) (sp := fun j => .v (LpName.half j))
+    (P := lpMsg (claimCells * G)) (out := recTms LpName.out)
+    (splitVars_of (by simpa [lpMsg] using hB) (by simp [lpMsg])) hch
   let ρ : LpName → E := fun
     | .x => x | .n => n | .chain => chain | .ent => ent
-    | .cell i => cells.getD i 0 | .rc c => init.getD c 0 | .run j => f j | .half j => hw j | .out j => out.getD j 0
+    | .cell i => cells.getD i 0 | .rc c => init.getD c 0 | .run j => f j | .half j => w j | .out j => out.getD j 0
   have hi : (recTms LpName.rc).map (Tm.eval ρ) = init := recTms_of hinit.1 fun _ => rfl
   have ho : (recTms LpName.out).map (Tm.eval ρ) = out := recTms_of hst.1 fun _ => rfl
   refine ⟨ρ, rfl, rfl, rfl, rfl, ?_⟩

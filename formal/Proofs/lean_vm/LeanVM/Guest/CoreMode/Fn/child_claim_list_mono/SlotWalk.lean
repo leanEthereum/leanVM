@@ -148,8 +148,8 @@ theorem walk_reads {rd : Reader} (hm : MemOk rd) {k s : ℕ} {slot0 mark entries
 the chain `ch`, whose records `q` to `n` all hold offsets at most `slotCells·N`, a record `q` at a slot puts every one
 at a slot at most `N`. -/
 theorem loop_slots {rd : Reader} (hm : MemOk rd) {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
-    {m : Map MlName} {G nb : ℕ} {cS : E} (hcS : cS = gen ^ (slotCells * G)) (hG : 0 < G) (hGb : G ≤ 256) (hB : 17 * nb ≤ 2 * (claimCells * G))
-    {R : Reader → List E → List E → Prop} (hlink : m.checkC fn (mlpRef G nb cS f R) = true)
+    {m : Map MlName} {G nb : ℕ} {cS : E} (hcS : cS = gen ^ (slotCells * G)) (hG : 0 < G) (hGb : G ≤ 256)
+    (hB : 17 * nb ≤ 2 * (claimCells * G)) {R : Reader → List E → List E → Prop} (hlink : m.checkC fn (mlpRef G nb cS f R) = true)
     (hpos : ownersAt m ((List.range G).map fun i => (cmGap + cmStride * i, .gap i)) = true)
     (hgap : gapHints fn = (List.range G).map fun i => .n (cmGap + cmStride * i)) {n N : ℕ} {ch mk entries : E}
     (hn : n < 2 ^ 32) (hN : N < 2 ^ 33) :
