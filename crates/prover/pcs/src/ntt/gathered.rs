@@ -5,6 +5,7 @@ use primitives::stream::Stream;
 
 use super::plan::Plan;
 use super::scratch::{Line, with_scratch};
+use super::scratch::{PREFETCH_ROWS, prefetch};
 use super::source::Source;
 use super::stage::{BATCH, Stage, octet_runs, octet_tasks};
 use super::twiddles::AdditiveNttF64;
@@ -228,7 +229,11 @@ impl<'a> GatheredPass<'a> {
     #[inline(always)]
     fn gather(&self, dst: &mut [F64], src: *const F64) {
         let (num_ntts, step) = (self.num_ntts, self.step);
+        let rows = dst.len() / num_ntts;
         for (i, dst) in dst.chunks_exact_mut(num_ntts).enumerate() {
+            if i + PREFETCH_ROWS < rows {
+                prefetch(src.wrapping_add((i + PREFETCH_ROWS) * step * num_ntts), num_ntts);
+            }
             // SAFETY:
             // - The message and the buffer both cover every row addressed here.
             // - Tasks own disjoint residues, so no other task writes these rows.

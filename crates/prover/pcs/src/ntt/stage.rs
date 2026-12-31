@@ -7,6 +7,7 @@ use primitives::field::F64;
 use primitives::stream::Stream;
 
 use super::scratch::with_scratch;
+use super::scratch::{PREFETCH_ROWS, prefetch};
 use super::source::Lanes;
 use super::window::STREAM_MIN_WORDS;
 
@@ -215,13 +216,28 @@ fn fill_stage_tiles(stage: &mut [F64], lanes: &Lanes<'_>, t0: usize, log_step: u
     let dst = stage.as_mut_ptr();
     if pad_lines == 0 {
         for i in 0..rows {
+            prefetch_ahead(&bases, i, rows, step, 0);
             // SAFETY: bounds checked above for every `i < rows` and `pad_lines == 0`.
             unsafe { fill_tile::<false>(dst.add(i * BATCH * 8), &bases, i * step, 0) };
         }
     } else {
         for i in 0..rows {
+            prefetch_ahead(&bases, i, rows, step, pad_lines);
             // SAFETY: bounds checked above for every `i < rows`, and zero lanes are masked by `pad_lines`.
             unsafe { fill_tile::<true>(dst.add(i * BATCH * 8), &bases, i * step, pad_lines) };
+        }
+    }
+}
+
+/// Prefetch the lines row `i + PREFETCH_ROWS` of a fill reads: its eight lines a row are `2^log_step` words apart in
+/// each lane block.
+#[inline(always)]
+fn prefetch_ahead(bases: &[*const F64; 8], i: usize, rows: usize, step: usize, zeros: u8) {
+    if i + PREFETCH_ROWS < rows {
+        for (k, base) in bases.iter().enumerate() {
+            if zeros >> k & 1 == 0 {
+                prefetch(base.wrapping_add((i + PREFETCH_ROWS) * step), 8);
+            }
         }
     }
 }
