@@ -124,17 +124,13 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
 /// The bytecode slot of a `KECCAK`'s flag word, the tuple's last: after the opcode and the eleven offsets.
 pub const KECCAK_BYTECODE_FLAG_SLOT: usize = 15;
 
-/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): no bit from `KECCAK_FLAGS` on; at most one layout of the
-/// message words; exactly one write mode; at most one layout of the written state, and only under `state`.
+/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): no bit from `KECCAK_FLAGS` on; exactly one layout of the
+/// message words; exactly one write mode.
 pub fn keccak_flags_are_valid(word: u64) -> bool {
     let set = |from: usize, to: usize| (word >> from & ((1 << (to - from)) - 1)).count_ones();
-    let read_layouts = set(KECCAK_FLAG_ODD, KECCAK_FLAG_OUT_ODD);
-    let out_layouts = set(KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_STATE);
-    let modes = set(KECCAK_FLAG_STATE, KECCAK_FLAGS);
     word >> KECCAK_FLAGS == 0
-        && read_layouts <= 1
-        && modes == 1
-        && out_layouts <= set(KECCAK_FLAG_STATE, KECCAK_FLAG_TWO)
+        && set(KECCAK_FLAG_EVEN, KECCAK_FLAG_STATE_EVEN) == 1
+        && set(KECCAK_FLAG_STATE_EVEN, KECCAK_FLAGS) == 1
 }
 
 #[cfg(test)]
@@ -155,7 +151,7 @@ mod tests {
         stacked_bytecode[3] = 1 << op;
         stacked_bytecode[4..operands_end].fill(1);
         if op == OP_KECCAK {
-            stacked_bytecode[KECCAK_BYTECODE_FLAG_SLOT] = 1 << KECCAK_FLAG_STATE;
+            stacked_bytecode[KECCAK_BYTECODE_FLAG_SLOT] = 1 << KECCAK_FLAG_EVEN | 1 << KECCAK_FLAG_STATE_EVEN;
         }
         assert!(Bytecode::new(&stacked_bytecode).is_ok());
         (stacked_bytecode, operands_end)

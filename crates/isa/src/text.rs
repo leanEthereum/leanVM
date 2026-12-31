@@ -384,8 +384,8 @@ mod tests {
 
     /// Every instruction, every hint kind, the source files and the source lines.
     const TEXT: &str = "size 16\nmain_frame 9\nF main 0 7\n\
-                        X 1 2 3\nM 1 2 3\nS 4 5 6 7\nD 1 2 3\nJ 1 2 3\nK 1 2 3 4 5 6 7 8 9 10 11 8321\n\
-                        K 1 2 3 4 5 6 7 8 9 10 11 1048578\n\
+                        X 1 2 3\nM 1 2 3\nS 4 5 6 7\nD 1 2 3\nJ 1 2 3\nK 1 2 3 4 5 6 7 8 9 10 11 514\n\
+                        K 1 2 3 4 5 6 7 8 9 10 11 2097156\n\
                         H 0 frame 7\nH 0 frames 1 2 3 4 5\nH 1 alloc 1 2\nH 1 allocdyn 1 2\nH 1 allocarm 1 2 3 4 5 6\n\
                         H 2 wstack s 1 2\n\
                         H 2 wheap s 1 2 3\nH 3 log2 stack 1 2 3 4\nH 3 bits 1 heap 2 3\nH 3 bitsexp 1 stack 2 3\n\
@@ -438,18 +438,11 @@ mod tests {
         }
     }
 
-    /// A flag word the verifier refuses, here no write mode, two of them, two read layouts, an output layout without
-    /// `state` or a bit past the flags, is no `K` line.
+    /// A flag word the verifier refuses, here no flag, no write mode, no read layout, two write modes, two read layouts
+    /// or a bit past the flags, is no `K` line.
     #[test]
     fn an_invalid_flag_word_is_refused() {
-        for word in [
-            0,
-            1,
-            1 << 13 | 1 << 14,
-            1 << 13 | 3,
-            1 << 14 | 1 << 7,
-            1 << 13 | 1 << 21,
-        ] {
+        for word in [0, 1, 1 << 8, 1 | 1 << 8 | 1 << 15, 3 | 1 << 8, 1 | 1 << 8 | 1 << 22] {
             let text = format!("size 2\nmain_frame 1\nK 0 0 0 0 0 0 0 0 0 0 0 {word}\n");
             assert!(Program::__from_text(&text).is_err(), "{word}");
         }
