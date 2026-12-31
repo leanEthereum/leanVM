@@ -282,7 +282,7 @@ theorem sp_junks (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader rd) (hb :
 
 /-! ## The digest's cells -/
 
-theorem sp_wordN_split (lo hi : ℕ) (h : lo < 2 ^ 64) : wordN (2 ^ 64 * hi + lo) = word lo hi := by
+theorem sp_wordN_split {lo hi : ℕ} (h : lo < 2 ^ 64) (h' : hi < 2 ^ 64) : wordN (2 ^ 64 * hi + lo) = word lo hi := by
   unfold wordN
   congr 1 <;> omega
 
@@ -328,6 +328,8 @@ theorem sp_digest_cells (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader rd
   set jhi : ℕ := (2 ^ 21 * j4 ^^^ 2 ^ 24 * n0) ^^^ 2 ^ 56 * j1 with hjhi
   have hlo : jlo < 2 ^ 64 :=
     Nat.xor_lt_two_pow (by omega) (by omega)
+  have hhi : jhi < 2 ^ 64 :=
+    Nat.xor_lt_two_pow (Nat.xor_lt_two_pow (by omega) (by omega)) (by omega)
   refine ⟨fun q => if q = 1 then 2 ^ 64 * jhi + jlo else 0, ?_, ?_, ?_⟩
   · intro s hs t ht h1 h2
     have hu := spUsed s hs t ht h1 h2
@@ -363,23 +365,13 @@ theorem sp_digest_cells (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader rd
       rw [mul_comm]; exact spw_two_pow_mul (by omega)
     have m1 : word j1 0 * word (2 ^ 56) 0 = word (2 ^ 56 * j1) 0 := by
       rw [mul_comm]; exact spw_two_pow_mul (by omega)
-    rw [hd1, c1, e1, e2, e3, e4, e0, m2, m3, m4, m0, m1, spw_add3, spy_mul, spCellN]
+    rw [hd1, c1, e1, e2, e3, e4, e0, m2, m3, m4, m0, m1, spw_add3, ← y_word, spy_mul, spCellN]
     simp only [Nat.reduceAdd, ↓reduceIte]
-    rw [← wordN_add, sp_wordN_split jlo jhi hlo, add_assoc, add_assoc, spw_add, spw_add]
+    rw [← wordN_add, sp_wordN_split hlo hhi, add_assoc, add_assoc, spw_add, spw_add]
     simp only [Nat.xor_zero, Nat.zero_xor]
     rfl
 
 /-! ## From the cells to the index and the FORS leaves -/
-
-/-- Byte `t < 16` of a word: its limb `t / 8`'s byte `t mod 8`. -/
-def spEB (w : E) (t : ℕ) : UInt8 := byteOf (w.limb (if t < 8 then 0 else 1)).lane (t % 8)
-
-theorem spEB_wordN (n : ℕ) {t : ℕ} (ht : t < 16) : spEB (wordN n) t = UInt8.ofNat (n / 256 ^ t) := by
-  apply UInt8.toNat_inj.mp
-  unfold spEB
-  rw [byteOf_toNat _ _ (Nat.mod_lt _ (by norm_num)), UInt8.toNat_ofNat']
-  simp only [wordN, word]
-  interval_cases t <;> simp <;> omega
 
 theorem spU8 (N k : ℕ) : UInt8.ofNat (N / 256 ^ k) = UInt8.ofNat (N / 2 ^ (8 * k) % 256) := by
   apply UInt8.toNat_inj.mp
@@ -389,21 +381,18 @@ theorem spU8 (N k : ℕ) : UInt8.ofNat (N / 256 ^ k) = UInt8.ofNat (N / 2 ^ (8 *
 /-- **The two cells of numbers spell the digest's bytes**. -/
 theorem cellBytes_wordN_pair (N0 N1 : ℕ) :
     (cellBytes (wordN N0)) ++ (cellBytes (wordN N1)) = spDigestBytes N0 N1 := by
-  have hc : ∀ w : E, cellBytes w = (List.range 16).map (spEB w) := fun w => rfl
-  rw [hc, hc]
-  rw [show spDigestBytes N0 N1 = (List.range 32).map (fun k =>
+  have hc : ∀ n, cellBytes (wordN n) = leBytes n 16 := fun n => by
+    rw [← firstBytes_sixteen, firstBytes_wordN _ (by norm_num)]
+  rw [hc, hc, show spDigestBytes N0 N1 = (List.range 32).map (fun k =>
     UInt8.ofNat ((if k < 16 then N0 else N1) / 2 ^ (8 * (k % 16)) % 256)) from rfl]
   refine List.ext_getElem (by simp) fun k h1 h2 => ?_
+  have hk32 : k < 32 := by simpa using h2
   simp only [List.getElem_map, List.getElem_range]
   by_cases hk : k < 16
-  · rw [List.getElem_append_left (by simpa using hk)]
-    simp only [List.getElem_map, List.getElem_range]
-    rw [spEB_wordN _ hk, ite_eq_left hk, Nat.mod_eq_of_lt hk]
+  · rw [List.getElem_append_left (by simpa using hk), getElem_leBytes, ite_eq_left hk, Nat.mod_eq_of_lt hk]
     exact spU8 N0 k
-  · have h1' : k < 32 := by simpa using h2
-    rw [List.getElem_append_right (by simpa using hk)]
-    simp only [List.getElem_map, List.getElem_range, List.length_map, List.length_range]
-    rw [spEB_wordN _ (by omega), ite_eq_right hk, show k % 16 = k - 16 by omega]
+  · rw [List.getElem_append_right (by simpa using hk), getElem_leBytes, ite_eq_right hk,
+      length_leBytes, show k % 16 = k - 16 by omega]
     exact spU8 N1 (k - 16)
 
 /-- **The digest's cells give the windows' index and the FORS trees' leaves.** -/

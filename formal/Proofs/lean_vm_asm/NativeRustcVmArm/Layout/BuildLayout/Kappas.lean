@@ -96,6 +96,21 @@ theorem ite9 (x : BitVec 64) {inst : Decidable (((!x.ult (BitVec.ofNat 64 9)) &&
     rw [this, Bool.cond_false, Nat.max_eq_right (by omega)]
     rfl
 
+omit [Host] in
+/-- The callee's stack below the frame is off the stack's top `96` bytes. -/
+theorem callee_not_top {m0 st : MachineData} {n' : Nat} (hsp1 : 2208 ≤ m0.regs.SP.toNat)
+    (hn : 2208 + n' ≤ m0.regs.SP.toNat)
+    (hsp : st.regs.SP.toBitVec = m0.regs.SP.toBitVec - BitVec.ofNat 64 2208) {p : BitVec 64}
+    (h : InRange (stackBelow st n') n' p) :
+    ¬InRange (m0.regs.SP.toBitVec - BitVec.ofNat 64 96) 96 p := by
+  have e1 := sp_toNat_sub (m0 := m0) hsp1
+  have e2 : (stackBelow st n').toNat = m0.regs.SP.toNat - 2208 - n' := by
+    unfold stackBelow
+    rw [hsp, Arrays.toNat_sub_ofNat (by rw [e1]; omega), e1]
+  have hnw : NoWrap (stackBelow st n') n' := by
+    unfold NoWrap; rw [e2]; have := m0.regs.SP.toNat_lt; omega
+  exact not_top_of_low (by omega) hnw (by rw [e2]; omega) h
+
 /-- **`b15` and `column_kappas`.** -/
 theorem kappas (hp : Placed code k)
     (hck : Spec (Labels.label NativeRustcVmArm.Vm.ColumnKappas.entryLabel) ColumnKappasPre ColumnKappasPost)
@@ -153,19 +168,16 @@ theorem kappas (hp : Placed code k)
   have hnat : natsOf st1.data st1.data.regs.X3 nTables = heightsF rows :=
     natsOf_of_words (by rw [hx3]; exact hhw) (heights_lt hrs hr) (by rw [table_count]; exact heightsF_size hrs)
   have hfr := Arrays.frame_ok hS (F := 2208) (by decide)
+  have hle : 2208 + columnKappasStack ≤ SS := by decide
   have hpre : ColumnKappasPre st1.data := by
-    refine ⟨?_, ?_, ?_, ?_⟩
+    refine ⟨hb1.stackOk hS (by decide) hle, ?_, ?_, ?_, ?_⟩
     · rw [hx0']
       exact Layout.readable_sub (o := 8) (j := kappasBytes) ⟨hfr.1, hfr.2.1⟩ hb1.kept (by decide)
+    · rw [hx0']
+      exact frame_apart_callee hS hb1.sp hle (o := 8) (k := kappasBytes) (by decide)
     · rw [hx3, table_count]; exact Layout.readable_sub hF.lr hb1.kept (by decide)
-    · rw [hx0', hx3, table_count]
-      exact apart_frame_sub hS (F := 2208) (by decide)
-        (hF.lay_apart (o := 32) (n := 48) (by decide) (by decide)) (o := 8) (k := kappasBytes) (by decide)
-    · rw [hnat, heightsF_getD hrs (by decide)]
-      have := log2Ceil_le (hr opKeccak (by decide))
-      have hq : qkeccakSlotBits < 64 := by decide
-      have h9 : floorF opKeccak ≤ 30 := by decide
-      omega
+    · rw [hx3, table_count]
+      exact apart_callee hS hb1.sp hle (hF.lay_apart (o := 32) (n := 48) (by decide) (by decide))
   refine call_then hpc1 hck hpre fun st2 hpc2 hpost ↦ ?_
   obtain ⟨hwk, hch, hs2⟩ := hpost
   have hR : ∀ p, (InRange st1.data.regs.X0.toBitVec kappasBytes p ∨
@@ -176,7 +188,7 @@ theorem kappas (hp : Placed code k)
     · rw [hx0'] at hp
       exact kap_in hS (F := 2208) (K := 8 + kappasBytes) (by decide) (by decide)
         (NativeRustcVm.InRange.of_sub hp (NativeRustcVm.NoWrap.mono hfr.2.1 (by decide)) (Nat.le_refl _))
-    · exact absurd hp (by unfold InRange columnKappasStack; omega)
+    · exact ⟨callee_stack hS hb1.sp hle hp, callee_not_top hsp (by have := hS.2.1; omega) hb1.sp hp⟩
   have hb2 : Bd m0 st2.data := Body.of_call_stack (G := 96) hb1 hch
     (fun p hp ↦ ⟨.inr (hR p hp).1, (hR p hp).2⟩) hs2 slots_top (by decide) hsp
   refine cont st2 (pc_of hpc2 rfl) hb2 ?_ ?_ ?_ ?_

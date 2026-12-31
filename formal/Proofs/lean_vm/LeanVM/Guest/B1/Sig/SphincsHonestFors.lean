@@ -109,6 +109,7 @@ theorem forsNode_row {ch z : ℕ} (hch : ch < 17) (hz1 : 1 ≤ z) (hz10 : z ≤ 
   rw [Nat.add_sub_cancel] at hbit ⊢
   refine node_sat (forsPre (by omega) ha) (length_forsAt z) (length_shFsib hch (by omega)) rfl rfl hc ho ?_
   rw [hout, shFors_succ_kstep hch (by omega), hbit]
+  rfl
 
 /-- **A FORS leaf's row holds.** -/
 theorem forsLeaf_row {ch : ℕ} (hch : ch < 17) {a : Tm SphName}

@@ -21,6 +21,7 @@ the bottom position (`spg_key_cells`); the leaf indices its arms spell are the w
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Core.Value.Keccak
 
 @[expose] public section
 

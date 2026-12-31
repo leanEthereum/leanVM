@@ -201,8 +201,8 @@ structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : T
   h120 : σ (.n (val% «verify_sub» "g_log_mem")) = gen ^ logMem
   hw : ∀ k < 8, WordAt rd σ k (vsRB k)
   hwords : vsWords σ = eOfNat logMem :: rowsN.map eOfNat ++ [eOfNat lir]
-  h331 : HalfAt rd σ 8 334
-  h334 : HalfAt rd σ 9 337
+  h331 : HalfAt rd σ 8 322
+  h334 : HalfAt rd σ 9 325
   hz331 : (σ (.n (val% «verify_sub» "x@9"))).limb 2 = 0
   hz334 : (σ (.n (val% «verify_sub» "x@10"))).limb 2 = 0
   hkb : ReadsAt rd (σ (.n (val% «verify_sub» "kappa_base"))) (1 :: gen ^ logMem :: (Tables.tableHeightsOf rowsN).map (gen ^ ·))
@@ -248,7 +248,7 @@ structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : T
   hzeta : ReadsAt rd (σ (.n (val% «verify_sub» "zeta"))) r.2.1
   h525 : σ (.n (val% «verify_sub» "cursor@1")) = σ (.n (val% «verify_sub» "fs0@2~6")) * gen ^ xsG.length
   hTP : Tables.TablesPre pi logMem slots r.2.1 r.2.2 rd
-    ([527, 528, 0, 1, 320, 319, 119, 26, 4, 567, 523, 6, 530, 531, 529, 25].map fun i ↦ σ (.n i))
+    ([515, 516, 0, 1, 308, 307, 119, 26, 4, 555, 511, 6, 518, 519, 517, 25].map fun i ↦ σ (.n i))
   -- the tables
   xsT : List E
   bus : BusResult
@@ -256,7 +256,7 @@ structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : T
   /-- The sponge after the tables' evaluations, and the state after `keccak_claims`' challenge. -/
   sT : Fs
   S4 : KeccakState
-  hsq : sT.squeeze = (σ (.n 572), ⟨S4, []⟩)
+  hsq : sT.squeeze = (σ (.n 560), ⟨S4, []⟩)
   hbp : bus.bytecodePoint = r.2.1.take 19 ++ slots
   hxsT : ReadsAt rd (σ (.n (val% «verify_sub» "cursor@1"))) xsT
   hT : RunsTo (Tables.tablesSeg (claimedBytecodeValue ⟨bus.bytecodePoint, σ (.n (val% «verify_sub» "bc_value"))⟩)
@@ -273,12 +273,12 @@ structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : T
   h571 : σ (.n (val% «verify_sub» "tau_keccak_g")) = gen ^ (Tables.tableHeightsOf rowsN).getD opKeccak 0
   h576 : σ (.n (val% «verify_sub» "s63#1")) = 1 + σ (.n (val% «verify_sub» "tau_keccak_g"))
   h577 : σ (.n (val% «verify_sub» "s63#2")) = 1
-  hloop : σ (.n (val% «verify_sub» "s63#1")) ≠ 0 → C fn_idx% «verify_sub_loop0» ([580, 574, 577, 530].map fun i ↦ σ (.n i)) []
+  hloop : σ (.n (val% «verify_sub» "s63#1")) ≠ 0 → C fn_idx% «verify_sub_loop0» ([568, 562, 565, 518].map fun i ↦ σ (.n i)) []
   h580 : σ (.n (val% «verify_sub» "fs0@4~4")) = σ (.n (val% «verify_sub» "col_eval_words")) * gen ^ lit% Tables.virtEval
-  hkcc : C fn_idx% «keccak_claims» ([572, 583, 581].map fun i ↦ σ (.n i))
-    ([584, 585].map fun i ↦ σ (.n i))
-  hvkc : C fn_idx% «verify_keccak» ([568, 569, 574, 577, 581, 584, 585, 575, 576, 25].map
-    fun i ↦ σ (.n i)) ([586, 587, 588].map fun i ↦ σ (.n i))
+  hkcc : C fn_idx% «keccak_claims» ([560, 571, 569].map fun i ↦ σ (.n i))
+    ([572, 573].map fun i ↦ σ (.n i))
+  hvkc : C fn_idx% «verify_keccak» ([556, 557, 562, 565, 569, 572, 573, 563, 564, 25].map
+    fun i ↦ σ (.n i)) ([574, 575, 576].map fun i ↦ σ (.n i))
 
 /-- **`verify_sub`'s front.** -/
 theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ)
@@ -316,7 +316,7 @@ theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤
   dsimp only at hr63 hpend
   subst hpend
   have hlen4 : (vsChunk σ 1).length = rateScalars := by simp [vsChunk, vsWords, rateScalars]
-  have hr318 : RunOf σ (vRun 321 13) (⟨S1, vsChunk σ 1⟩ : Fs).perm :=
+  have hr318 : RunOf σ (vRun 309 13) (⟨S1, vsChunk σ 1⟩ : Fs).perm :=
     Tables.perm_next_of (b := 63) (vsRateOf_eq hw (i := 1) (by decide) z1) hr63 p1
   -- the placement and the stack's log
   rw [holdsList_append] at hb
