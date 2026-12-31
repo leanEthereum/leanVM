@@ -35,6 +35,8 @@ inductive CdName where
   | entries | ng | bigs | groups | rest | c0 | c1 | d0 | d1 | tn
   /-- Cell `j` of the empty message's blocks' states. -/
   | run (j : ℕ)
+  /-- The halves of the cells two blocks share: cell `j` of them `half (2 j)` and `half (2 j + 1)`. -/
+  | half (j : ℕ)
   deriving DecidableEq
 
 instance : Coded CdName where
@@ -49,7 +51,8 @@ instance : Coded CdName where
     | .d0 => 7
     | .d1 => 8
     | .tn => 9
-    | .run j => 10 + j
+    | .run j => 10 + 2 * j
+    | .half j => 11 + 2 * j
 
 /-- **`claim_list_digest(entries, n_g)`.** -/
 def cdRef : Func CdName where
