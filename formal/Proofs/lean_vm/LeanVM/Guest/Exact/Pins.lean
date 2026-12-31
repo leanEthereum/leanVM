@@ -14,7 +14,7 @@ import LeanVM.Core.Value.Bits
 import LeanVM.Core.Value.Tower
 import LeanVM.Core.Value.Conjugate
 public import LeanVM.Parameters.Field
-public import LeanVM.Core.Value.KeccakLayout
+public import LeanVM.Core.Vc
 import LeanVM.Guest.Value.KeccakChain
 
 /-!
@@ -195,14 +195,14 @@ def hasConst (run : List Atom) (c : V) (w : E) : Bool :=
 /-- A `KECCAK` in a layout of `16`-byte cells reading `u` as its word of `8` bytes: the ninth of the even layout, the
 first of the odd one. -/
 def readsHalf (u : V) : Atom → Bool
-  | .keccak ins _ (.mk .even _) => decide (ins[8]? = some u)
-  | .keccak ins _ (.mk .odd _) => decide (ins[0]? = some u)
+  | .keccak ins _ (.mk .even _) => ins[8]?.any (V.beq u)
+  | .keccak ins _ (.mk .odd _) => ins[0]?.any (V.beq u)
   | _ => false
 
 /-- A `KECCAK` writing `o` as its state's word of `8` bytes. -/
 def outHalf (o : V) : Atom → Bool
-  | .keccak _ outs (.mk _ (.state .even)) => decide (outs[8]? = some o)
-  | .keccak _ outs (.mk _ (.state .odd)) => decide (outs[0]? = some o)
+  | .keccak _ outs (.mk _ (.state .even)) => outs[8]?.any (V.beq o)
+  | .keccak _ outs (.mk _ (.state .odd)) => outs[0]?.any (V.beq o)
   | _ => false
 
 /-- **`u` holds `8` bytes by the run**, the values `ws` holding `8`: a `KECCAK` of it reads `u` as its word of `8`
@@ -211,16 +211,16 @@ bytes. One pass of the run a step, which ends at the first atom that shows it. -
 def holds8 (ws : List V) (run : List Atom) : ℕ → V → Bool
   | 0, _ => false
   | n + 1, u => run.any fun b ↦ readsHalf u b || match b with
-    | .copy d u' => decide (u' = u) && holds8 ws run n d
-    | .add d a b => (decide (a = u) && (decide (b ∈ ws) || run.any (outHalf b)) && holds8 ws run n d) ||
-        (decide (b = u) && (decide (a ∈ ws) || run.any (outHalf a)) && holds8 ws run n d)
+    | .copy d u' => V.beq u' u && holds8 ws run n d
+    | .add d a b => (V.beq a u && (decide (b ∈ ws) || run.any (outHalf b)) && holds8 ws run n d) ||
+        (V.beq b u && (decide (a ∈ ws) || run.any (outHalf a)) && holds8 ws run n d)
     | _ => false
 
 /-- **`c` is split into `lo` and `hi`** in the run: `c = lo + t`, `t = y·hi`, both halves of `8` bytes. -/
 def isSplit (ws : List V) (run : List Atom) (c lo hi : V) : Bool :=
   run.any fun b ↦ match b with
-    | .add c' lo' t => decide (c' = c) && decide (lo' = lo) && holds8 ws run 4 lo && run.any fun b ↦ match b with
-      | .mul t' k hi' => decide (t' = t) && decide (hi' = hi) && hasConst run k (word 0 1) && holds8 ws run 4 hi
+    | .add c' lo' t => V.beq c' c && V.beq lo' lo && holds8 ws run 4 lo && run.any fun b ↦ match b with
+      | .mul t' k hi' => V.beq t' t && V.beq hi' hi && hasConst run k (word 0 1) && holds8 ws run 4 hi
       | _ => false
     | _ => false
 
@@ -389,6 +389,11 @@ theorem hasConst_eq {rd : Reader} {σ : Val} {run : List Atom} {c : V} {w : E} (
     exact hh _ hb
   | _ => simp at h
 
+private theorem some_of_beq {o : Option V} {u : V} (h : o.any (V.beq u) = true) : o = some u := by
+  cases o with
+  | none => simp at h
+  | some v => rw [V.beq_iff.mp h]
+
 /-- The word a holding `KECCAK` reads in its layout's half word holds `8` bytes. -/
 theorem readsHalf_holds {rd : Reader} {σ : Val} {u : V} {b : Atom} (hr : readsHalf u b = true) (hb : b.Holds rd σ) :
     WordHolds 8 (σ u) := by
@@ -400,8 +405,8 @@ theorem readsHalf_holds {rd : Reader} {σ : Val} {u : V} {b : Atom} (hr : readsH
     simpa [cellsOf, List.getD_eq_getElem?_getD, hu] using this
   unfold readsHalf at hr
   split at hr
-  · exact key 8 (by decide) hb (of_decide_eq_true hr)
-  · exact key 0 (by decide) hb (of_decide_eq_true hr)
+  · exact key 8 (by decide) hb (some_of_beq hr)
+  · exact key 0 (by decide) hb (some_of_beq hr)
   · simp at hr
 
 /-- The word a holding `KECCAK` writes in its layout's half word holds `8` bytes. -/
@@ -418,8 +423,8 @@ theorem outHalf_holds {rd : Reader} {σ : Val} {o : V} {b : Atom} (hr : outHalf 
     exact wordHolds_wordOfBytes _ _ _
   unfold outHalf at hr
   split at hr
-  · exact key 8 (by decide) hb (of_decide_eq_true hr)
-  · exact key 0 (by decide) hb (of_decide_eq_true hr)
+  · exact key 8 (by decide) hb (some_of_beq hr)
+  · exact key 0 (by decide) hb (some_of_beq hr)
   · simp at hr
 
 /-- A word `holds8` names holds `8` bytes, the atoms of the run holding, those of `ws` holding `8`. -/
@@ -440,13 +445,13 @@ theorem holds8_holds {rd : Reader} {σ : Val} {ws : List V} {run : List Atom} (h
         · exact outHalf_holds ho (hh b' hb')
       cases b with
       | copy d u' =>
-        simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+        simp only [Bool.and_eq_true, V.beq_iff] at h
         obtain ⟨rfl, h⟩ := h
         have hc : σ d = σ u' := hh _ hb
         exact hc ▸ holds8_holds hh h8 n h
       | add d x z =>
         have e : σ d = σ x + σ z := hh _ hb
-        simp only [Bool.or_eq_true (decide _ && _ && _), Bool.and_eq_true, decide_eq_true_eq] at h
+        simp only [Bool.or_eq_true (V.beq _ _ && _ && _), Bool.and_eq_true, V.beq_iff] at h
         rcases h with ⟨⟨rfl, ho⟩, hd⟩ | ⟨⟨rfl, ho⟩, hd⟩
         · have := (holds8_holds hh h8 n hd).add (known ho)
           rwa [e, add_assoc, e_add_self, add_zero] at this
@@ -462,11 +467,11 @@ theorem isSplit_eq {rd : Reader} {σ : Val} {ws : List V} {run : List Atom} {c l
   obtain ⟨b, hb, h⟩ := h
   cases b with
   | add c' lo' t =>
-    simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at h
+    simp only [Bool.and_eq_true, V.beq_iff, List.any_eq_true] at h
     obtain ⟨⟨⟨rfl, rfl⟩, hl⟩, b, hb2, h⟩ := h
     cases b with
     | mul t' k hi' =>
-      simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+      simp only [Bool.and_eq_true, V.beq_iff] at h
       obtain ⟨⟨⟨rfl, rfl⟩, hk⟩, hr⟩ := h
       have e1 : σ c' = σ lo' + σ t' := hh _ hb
       have e2 : σ t' = σ k * σ hi' := hh _ hb2
