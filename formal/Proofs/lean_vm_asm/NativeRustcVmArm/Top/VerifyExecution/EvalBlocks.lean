@@ -20,10 +20,10 @@ def cmpS : SState := init [(144, true), (151616, false)] (.ptr 0 0) [(.X22, .ptr
 
 end
 
-sym_block run_evalCall := exec b19 evalS
-sym_block run_evalTag := exec b20 cmpS
-sym_block run_cmp0 := exec b21 cmpS
-sym_block run_cmp1 := exec b22 cmpS
-sym_block run_cmp2 := exec b23 cmpS
+sym_block run_evalCall := exec b17 evalS
+sym_block run_evalTag := exec b18 cmpS
+sym_block run_cmp0 := exec b19 cmpS
+sym_block run_cmp1 := exec b20 cmpS
+sym_block run_cmp2 := exec b21 cmpS
 
 end NativeRustcVmArm.Top.VerifyExecution

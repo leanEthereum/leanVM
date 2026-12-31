@@ -45,8 +45,8 @@ contain the callee's stack). The results are the model's (`NativeVm.Model`):
   past `formCap`.
 - `FormBuf::add_scaled(self, other, weight)` (RDI; RSI, RDX; weight by address at RCX): `FormW.addScaled`, AL = `0`
   past `formCap`.
-- `LayoutW::placement(self, column)` (RDI, RSI; rustc dropped the bounds check: `column < 210`):
-  `LayoutW.placement` in RAX, RDX.
+- `LayoutW::placement(self, column)` (RDI; rustc specialized it to the column `qkeccak`, its only
+  call's): `LayoutW.placement` in RAX, RDX.
 - `stack_point`: its contract is `NativeRustcVmX64.Spec.Ring`'s (`StackPointPre`,
   `StackPointPost`).
 - `insertion_sort(order, |i, j| …)` (RDI, RSI; the closure's `sizes` RDX, RCX): `insertionSort`.
@@ -203,15 +203,14 @@ def FormBufAddScaledPost (f other : FormW) (m m' : MachineData) : Prop :=
 
 /-! ## Placements -/
 
-/-- `LayoutW::placement`'s precondition: the layout at RDI represents `L`, readable, a column
-below `210`. -/
+/-- `LayoutW::placement`'s precondition: the layout at RDI represents `L`, readable. -/
 def LayoutWPlacementPre (L : LayoutW) (m : MachineData) : Prop :=
-  StackOk m layoutWPlacementStack ∧ (reg m .rsi).toNat < columnCountW ∧
+  StackOk m layoutWPlacementStack ∧
     LayoutWAt m.dmem (reg m .rdi) L ∧ Readable m (reg m .rdi) layoutBytes
 
 /-- `LayoutW::placement`'s postcondition. -/
 def LayoutWPlacementPost (L : LayoutW) (m m' : MachineData) : Prop :=
-  let p := L.placement (reg m .rsi).toNat
+  let p := L.placement LeanVM.Protocol.Verifier.qkeccak
   reg m' .rax = p.variableCount.toUInt64.toBitVec ∧ reg m' .rdx = p.index.toUInt64.toBitVec ∧
     SameOutside m.dmem m'.dmem (fun _ ↦ False) ∧ Saved m m'
 

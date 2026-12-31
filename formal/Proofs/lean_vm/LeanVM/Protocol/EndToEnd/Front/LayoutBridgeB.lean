@@ -1,29 +1,27 @@
 /-
   LeanVM.Protocol.EndToEnd.Front.LayoutBridgeB
 
-  The layout facts the public-input bridge assumes, proved at the verifier's layout and the
-  leanISA instance: the reading of a candidate as the instance's stack, the memory claims at the
-  public point, and the `KECCAK` height.
+  Layout facts at the verifier's layout and the leanISA instance: the reading of a candidate as
+  the instance's stack, a claim's reading, and the `KECCAK` height.
 -/
 
 module
 
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
-public import LeanVM.Protocol.EndToEnd.Front.PubPhase
+public import LeanVM.Protocol.EndToEnd.Front.InstanceWith
 import LeanVM.Protocol.LeanIsa.Read
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 
 /-!
-# Layout facts for the public input
+# Layout facts
 
-The public-input bridge (`PubPhase`) takes facts about the verifier's layout as hypotheses. At
-`layout = verifierLayout prog s` and the leanISA instance at `s`:
+At `layout = verifierLayout prog s` and the leanISA instance at `s`:
 
 * `toI`: a stack on the layout's `stackLog` variables read on the instance's `μ`, the cast along
   `stackLog_verifierLayout`;
-* `pubLayoutHyp_verifierLayout`: the program's claim on memory column `j < 2` at `(r, 0, …, 0)` is
-  the instance's claim on `MEM_j` at `linePoint r`;
+* `WireHolds`: the program's claim holding of a candidate, a claim on a virtual column read on the
+  instance's derived column;
 * `tableLogHeights_keccak`: the layout's `KECCAK` height is `τ_KECCAK`.
 
 The memory columns are committed columns.
@@ -142,43 +140,6 @@ theorem tableLogHeights_keccak :
 /-- The memory columns are committed. -/
 theorem not_isVirtual_memCol (i : Fin 4) : ¬ IsVirtual (memCol i) := by
   revert i; decide
-
-/-- The public point of the program is the instance's line point. -/
-theorem pubPoint_eq (r : E) :
-    pubPoint (verifierLayout prog s) r = (PublicInput.linePoint s.logMem_pos r).toList := by
-  have hv : ((verifierLayout prog s).placement memory0).variableCount = s.logMem := by
-    have h := placement_committed prog s (memCol 0) (not_isVirtual_memCol 0)
-    rw [refCol_memCol] at h
-    simp only [Fin.val_zero] at h
-    rw [show memory0 = 0 from rfl, h]
-    rfl
-  rw [pubPoint, hv]
-  apply List.ext_getElem (by simp; have := s.logMem_pos; omega)
-  intro i h1 h2
-  simp only [PublicInput.linePoint, Vector.toList_cast, Vector.toList_append]
-  rcases i with _ | i
-  · simp
-  · simp
-
-/-- `wireHolds_iff` on a memory column, at a point of the memory's own variables, its global
-number `n` given by an equation. -/
-theorem wireHolds_memCol (i : Fin 4) (z : Vector E s.logMem) (v : E)
-    (q : Column (verifierLayout prog s).stackLog) (n : ℕ) (hn : n = refCol (memCol i)) :
-    WireHolds prog s ⟨n, z.toList, v⟩ q ↔
-      (⟨memCol i, z, v⟩ : LeanVM.Protocol.ColumnClaim (leanIsaInstance prog s)).Holds
-        (toI prog s q) := by
-  subst hn
-  exact wireHolds_iff prog s (memCol i) z v q
-
-/-- **The memory claims at the public point** (`pubLayoutHyp`): the program's claim on memory
-column `j < 3` at `(r, 0, …, 0)` holding of a candidate is the instance's claim on `MEM_j` at
-`linePoint r` holding of its reading. -/
-theorem pubLayoutHyp_verifierLayout :
-    pubLayoutHyp prog s (verifierLayout prog s) (toI prog s) (WireHolds prog s) := by
-  intro j r v q h
-  rw [pubPoint_eq] at h
-  exact (holds_leanIsaWith_some prog s (toI prog s q) (memCol j.castSucc) _ v).mpr
-    ((wireHolds_memCol prog s j.castSucc _ v q j.val (by rw [refCol_memCol]; rfl)).mp h)
 
 end
 end LeanVM.Protocol.EndToEnd.Front

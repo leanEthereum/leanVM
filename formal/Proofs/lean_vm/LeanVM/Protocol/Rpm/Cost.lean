@@ -39,9 +39,9 @@ words of `8` bytes, `logSize ≤ 30`), Merkle nodes (`64` bytes) and Merkle leav
 So every query costs at most `⌊(2^37 + 9) / 136⌋ + 1 ≤ 2^30` calls, and a computation of `N`
 queries at most `N · 2^30` (`isWeightBound_of_isTotalQueryBound`):
 
-* `isWeightBound_verifier`: the verifier, `13787` queries, at most `verifierPermCalls`;
+* `isWeightBound_verifier`: the verifier, `13786` queries, at most `verifierPermCalls`;
 * `isWeightBound_romHonest`: the honest prover then the verifier, `completenessQueries fuel =
-  13789 + 55143 · (2^31 + 2·fuel + 2)` queries, at most `completenessPermCalls fuel`.
+  13788 + 55139 · (2^31 + 2·fuel + 2)` queries, at most `completenessPermCalls fuel`.
 -/
 
 namespace LeanVM.RpmVcv
@@ -287,10 +287,9 @@ theorem widthsLE_verifyExecution (bytecode : List K) (publicInput : Digest256) :
   refine WidthsLE.seq (widthsLE_commitStack _ _
       ((buildLayout_stackLanes_le hbuild).trans (by decide))) fun _ ↦
     WidthsLE.seq (widthsLE_readOod _) fun _ ↦
-    WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (moves_verifyBusBalance layout))
+    WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (moves_verifyBusBalance layout publicInput))
       fun bus ↦
       WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (moves_tablePhase layout bus)) fun _ ↦
-        WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (moves_publicInputPhase layout publicInput)) fun _ ↦
           WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (moves_keccakPhase _ _)) fun r ↦ ?_
   obtain ⟨keccakPoint, keccakSlices⟩ := r
   refine WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (moves_ringSwitch keccakPoint keccakSlices)) fun r ↦ ?_
@@ -681,7 +680,7 @@ theorem shaped_of {prog : LeanIsaProgram} {input : PublicInput} {t : Execution p
     {w : Air.Flat.EnsembleWitness (Arithmetization.leanIsaEnsemble prog t.logMemorySize)}
     (hw : Complete.HonestFor prog input t ρ w s) (chal : List Ev → E) :
     shapedI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
-      (Complete.leanVmProver prog s ρ (LeanIsa.stackOf prog s w)) chal := by
+      (Complete.leanVmProver prog s ρ input (LeanIsa.stackOf prog s w)) chal := by
   -- Destructuring `hw` or elaborating against the goal would unfold the strategy's run.
   unfold Complete.HonestFor at hw
   with_reducible exact (Complete.runI_leanVmProgram (input := input) hw.2.2.2.1 hw.1
@@ -689,11 +688,11 @@ theorem shaped_of {prog : LeanIsaProgram} {input : PublicInput} {t : Execution p
 
 end Prover
 
-/-- **A prover of at most `2 + 55143 · (2^31 + 2·fuel + 2)` short queries and the verifier make
+/-- **A prover of at most `2 + 55139 · (2^31 + 2·fuel + 2)` short queries and the verifier make
 at most `completenessPermCalls fuel` permutation calls.** -/
 theorem isWeightBound_proverVerifier {X : OracleComp KeccakCalls Proof} (prog : LeanIsaProgram)
     (input : PublicInput) {fuel : ℕ}
-    (hX : IsTotalQueryBound X (2 + 55143 * (2 ^ 31 + 2 * fuel + 2)))
+    (hX : IsTotalQueryBound X (2 + 55139 * (2 ^ 31 + 2 * fuel + 2)))
     (hXq : AllQueriesSatisfy X Short) :
     Common.QueryCostAtMost (X >>= fun proof ↦ verifierWithHash callKeccak256 callKeccakF1600 prog input proof) hashBlocks
       (completenessPermCalls fuel) := by
@@ -711,16 +710,16 @@ theorem isWeightBound_proverVerifier {X : OracleComp KeccakCalls Proof} (prog : 
       allQ_verifier prog input proof).mono fun _ h ↦ hashBlocks_le_of_short h)
 
 /-- The specification's honest prover of any strategy makes at most
-`2 + 55143 · (2^31 + 2·fuel + 2)` queries. -/
+`2 + 55139 · (2^31 + 2·fuel + 2)` queries. -/
 theorem isTotalQueryBound_romHonestComp (prog : LeanIsaProgram) (input : PublicInput) (S : Strategy)
     (fuel : ℕ) :
     IsTotalQueryBound (Rom.honestComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S fuel)
-      (2 + 55143 * (2 ^ 31 + 2 * fuel + 2)) := by
+      (2 + 55139 * (2 ^ 31 + 2 * fuel + 2)) := by
   have h := Rom.isTotalQueryBound_honestComp
     (costLE_leanVmProgram (bytecodeWords prog) (publicInputDigest input)) S fuel
     (σ := leanVmSeed (bytecodeWords prog) (publicInputDigest input))
-  have hc : leanVmCost = 55143 := by decide +kernel
+  have hc : leanVmCost = 55139 := by decide +kernel
   rw [hc] at h
   exact h
 
@@ -733,7 +732,7 @@ theorem isWeightBound_romHonest {prog : LeanIsaProgram} {input : PublicInput} {t
     Common.QueryCostAtMost
       (Rom.honestComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
         (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
-        (Complete.leanVmProver prog s ρ (LeanIsa.stackOf prog s w)) fuel >>= fun proof ↦
+        (Complete.leanVmProver prog s ρ input (LeanIsa.stackOf prog s w)) fuel >>= fun proof ↦
           verifierWithHash callKeccak256 callKeccakF1600 prog input proof) hashBlocks (completenessPermCalls fuel) :=
   isWeightBound_proverVerifier prog input (isTotalQueryBound_romHonestComp prog input _ fuel)
     (allQ_romHonestComp prog input _ fuel (by with_reducible exact shaped_of hw))

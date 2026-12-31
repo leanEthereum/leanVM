@@ -17,7 +17,7 @@ fast_copy_modules LeanVM.Protocol.EndToEnd.Complete.Gkr
 
 The parts, in order:
 
-* Completeness of the verifier program: the wire rounds, the sizes, the public input
+* Completeness of the verifier program: the wire rounds, the sizes, the public input's digest
 * The honest GKR prover: tests
 * Perfect completeness of the leanVM verifier: statement locks
 * The prover moves' tests
@@ -26,10 +26,10 @@ The parts, in order:
 -/
 
 /-!
-## Completeness of the verifier program: the wire rounds, the sizes, the public input
+## Completeness of the verifier program: the wire rounds, the sizes, the public input's digest
 
 * **Statement locks** of the generic wire sumcheck (`follows_sumcheck`), the announcement
-  (`follows_readSizes`), the public-input step (`follows_publicInputPhase`) and the assembly
+  (`follows_readSizes`) and the assembly
   (`follows_verifyExecution`, `runI_leanVmProgram_of`): a change of a hypothesis or of the
   conclusion fails here.
 * **The wire round** (`#guard`, compiled): fed the honest wire (`wire`) of a coefficient list, the
@@ -67,16 +67,9 @@ example : ∀ (prog : LeanIsaProgram) {s : Sizes}, s.Admissible prog → ∀ {ρ
       (Script.sendList (announce s ρ)) (readAnnouncedSizes (bytecodeWords prog)) cs :=
   follows_readSizes
 
-example : ∀ {prog : LeanIsaProgram} {s : Sizes} {input : PublicInput} {q : Column (leanIsaμ
-    prog s)},
-    M3Holds (inst prog s) input q → ∀ (cs : Commits),
-    Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ TrueClaims prog s q b ∧ b.length = 3) (hPub prog s q)
-      (Verifier.publicInputPhase (verifierLayout prog s) (publicInputDigest input)) cs :=
-  follows_publicInputPhase
-
 example : ∀ {prog : LeanIsaProgram} {s : Sizes} {input : PublicInput} {ρ : ℕ}
     {q : Column (leanIsaμ prog s)}, s.Admissible prog → validRate ρ →
-    M3Holds (inst prog s) input q → ZeroPastBlocks prog s q → ∀ (P : Phases), P.Honest prog s q →
+    ZeroPastBlocks prog s q → ∀ (P : Phases), P.Honest prog s input q →
     ∀ (chal : List Ev → E),
       runI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
           (honestStrategy prog s ρ q P) chal = some true ∧
@@ -268,8 +261,8 @@ attribute [local irreducible] Follows
 example : ∀ {prog : LeanIsaProgram} {s : Sizes} {input : PublicInput} {q : Column (leanIsaμ
     prog s)},
     M3Honest (inst prog s) input q → ∀ (cs : Commits),
-    Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ BusGood prog s q b) (hBus prog s q)
-      (verifyBusBalance (verifierLayout prog s)) cs :=
+    Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ BusGood prog s q b) (hBus prog s input q)
+      (verifyBusBalance (verifierLayout prog s) (publicInputDigest input)) cs :=
   follows_verifyBusBalance
 
 example : ∀ {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanIsaμ prog s)}
@@ -453,8 +446,7 @@ end LeanVMTests.Protocol.EndToEnd.Sound.Moves
 /-!
 ## The return invariant's tests
 
-* **Statement locks** of the bounds on the claims the bus and table phases and the public-input
-  phase return.
+* **Statement locks** of the bound on the claims the bus and table phases return.
 * **The trust audit**: the bounds depend on `propext`, `Classical.choice` and `Quot.sound` only.
 * **What is load-bearing**: the predicate constrains the returns (a program returning `3` does not
   return at most `2`), and a rejecting program satisfies every predicate.
@@ -467,16 +459,12 @@ open LeanVM.Protocol.EndToEnd.Sound
 
 /-! ### Statement locks -/
 
-example (layout : LeanVM.Protocol.Verifier.Layout) :
-    RetOK (fun claims : List LeanVM.Protocol.Verifier.ColumnClaim ↦ claims.length ≤ 209)
-      ((LeanVM.Protocol.Verifier.verifyBusBalanceEv LeanVM.Protocol.Verifier.computedBytecodeValue layout).bind
-        (LeanVM.Protocol.Verifier.tablePhaseClaims layout)) :=
-  retOK_busTable _ layout
-
 example (layout : LeanVM.Protocol.Verifier.Layout) (publicInput : Digest256) :
-    RetOK (fun claims : List LeanVM.Protocol.Verifier.ColumnClaim ↦ claims.length ≤ 3)
-      (LeanVM.Protocol.Verifier.publicInputPhase layout publicInput) :=
-  retOK_publicInputPhase layout publicInput
+    RetOK (fun claims : List LeanVM.Protocol.Verifier.ColumnClaim ↦ claims.length ≤ 209)
+      ((LeanVM.Protocol.Verifier.verifyBusBalanceEv LeanVM.Protocol.Verifier.computedBytecodeValue
+        layout publicInput).bind
+        (LeanVM.Protocol.Verifier.tablePhaseClaims layout)) :=
+  retOK_busTable _ layout publicInput
 
 /-! ### The trust audit -/
 
@@ -486,13 +474,6 @@ info: 'LeanVM.Protocol.EndToEnd.Sound.retOK_busTable' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms retOK_busTable
-
-/--
-info: 'LeanVM.Protocol.EndToEnd.Sound.retOK_publicInputPhase' depends on axioms:
-  [propext, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms retOK_publicInputPhase
 
 /-! ### What is load-bearing -/
 
@@ -552,7 +533,7 @@ example (O : OpeningIface) (A : OracleComp KeccakCalls (Statement × Proof)) (QA
     (hA : IsTotalQueryBound A QA) :
     Pr{let z ← romExperiment A (verifierFam leanVmSeeds anyProgram)}[z.1.2 = true ∧
       ¬ Extracted O z.1.1.1.1 z.1.1.1.2 z.2 z.1.1.2] ≤
-      ((QA + 13787 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 + failBound leanVmSeeds (QA + 13787) :=
+      ((QA + 13786 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 + failBound leanVmSeeds (QA + 13786) :=
   leanVm_knowledge O A QA hA
 
 example (O : OpeningIface) (A : OracleComp KeccakCalls (Statement × Proof)) (QA : ℕ)
@@ -563,11 +544,11 @@ example (O : OpeningIface) (A : OracleComp KeccakCalls (Statement × Proof)) (QA
           some (⟨s, q⟩ : Σ s : Sizes, Column (leanIsaμ z.1.1.1.1 s)) ∧
         ∃ t, AssignmentRepresents (witnessOf z.1.1.1.1 s q) t ∧
           ValidExecution z.1.1.1.1 z.1.1.1.2 t] ≤
-      ((QA + 13787 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 + failBound leanVmSeeds (QA + 13787) :=
+      ((QA + 13786 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 + failBound leanVmSeeds (QA + 13786) :=
   leanVm_execution O A QA hA
 
 example (QA : ℕ) (hQ : QA ≤ 2 ^ 64) :
-    ((QA + 13787 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 + failBound leanVmSeeds (QA + 13787) ≤
+    ((QA + 13786 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 + failBound leanVmSeeds (QA + 13786) ≤
       (2 : ℝ≥0∞)⁻¹ ^ 60 :=
   leanVm_bound_le hQ
 

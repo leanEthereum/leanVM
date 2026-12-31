@@ -27,7 +27,7 @@ private theorem At.whirOut {a : Region} {m0 st : MachineData} (h : At m0 st) (g 
     WhirOut st m0.regs.X0.toBitVec a (off m0.regs.X4.toBitVec o) n N :=
   ⟨h.outOk g ho hn hN, g.rodataApart ho hn⟩
 
-/-- From `b17`, reject a failed stacked opening or continue with the bytecode claim. -/
+/-- From `b15`, reject a failed stacked opening or continue with the bytecode claim. -/
 theorem call10 (hp : Placed code k)
     (hvso : ∀ a s layout target coefficients point slices cs z value,
       Spec (Labels.label NativeRustcVmArm.Vm.VerifyStackedOpening.entryLabel)
@@ -36,7 +36,7 @@ theorem call10 (hp : Placed code k)
     (hpe : Spec (Labels.label NativeRustcVmArm.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
       ProgramEvaluatePost)
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
-    (hpc : st.pc = Host.addrOf (k + b17Offset)) {rate : Nat} (h23 : st.data.regs.X23.toNat = rate)
+    (hpc : st.pc = Host.addrOf (k + b15Offset)) {rate : Nat} (h23 : st.data.regs.X23.toNat = rate)
     (h22 : st.data.regs.X22 = m0.regs.X0) (h24 : st.data.regs.X24 = 328320)
     (h25 : st.data.regs.X25 = 183672) (h26 : st.data.regs.X26 = 5168)
     (h27 : st.data.regs.X27 = 330728) {s : TState}
@@ -55,17 +55,17 @@ theorem call10 (hp : Placed code k)
   have hF := frame_toNat g
   have hN : verifyStackedOpeningStack ≤ 17984 := by decide
   obtain ⟨hwf, hm⟩ := h.env g
-  refine exec_at (hb17 hp) run_b17 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
-  have hm1' : Match (envOf m0 st.data) (after b17 callS) st1.data := by
-    rw [after_eq run_b17]; exact hm1
-  have hWr : ∀ q, Written (envOf m0 st.data) (after b17 callS) q →
+  refine exec_at (hb15 hp) run_b15 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
+  have hm1' : Match (envOf m0 st.data) (after b15 callS) st1.data := by
+    rw [after_eq run_b15]; exact hm1
+  have hWr : ∀ q, Written (envOf m0 st.data) (after b15 callS) q →
       m0.regs.SP.toBitVec.toNat - 144 ≤ q.toNat ∧ q.toNat < m0.regs.SP.toBitVec.toNat - 144 + 8 := by
     intro q hq
     have hb := written_sub (r := 0) (lo := 0) (hi := 8) rfl
-      (fun w hw ↦ ⟨(b17_keeps.2 w hw).1, Nat.zero_le _, (b17_keeps.2 w hw).2⟩) hq
+      (fun w hw ↦ ⟨(b15_keeps.2 w hw).1, Nat.zero_le _, (b15_keeps.2 w hw).2⟩) hq
     rw [hF] at hb
     simpa only [Nat.add_zero] using hb
-  have h1 : At m0 st1.data := h.blockW g hm1' b17_keeps.1 fun q hq ↦ by
+  have h1 : At m0 st1.data := h.blockW g hm1' b15_keeps.1 fun q hq ↦ by
     have hb := hWr q hq
     refine ⟨⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self), ?_⟩, by omega⟩
     show InRange (stackBelow m0 verifyExecutionStack) verifyExecutionStack q
@@ -110,7 +110,7 @@ theorem call10 (hp : Placed code k)
   have r7 : st1.data.regs.X7.toBitVec = off m0.regs.X4.toBitVec 332288 := hm1.regs .X7 (.ptr 1 332288) rfl
   have harg : (whirStackArg st1.data 0).toBitVec = off m0.regs.X4.toBitVec 336184 := by
     have hb := Match.bytesAt_write hm1' (r := 0) (o := 0) (n := 8) rfl (by decide)
-      (v := .ptr 1 336184) fun i hi ↦ by rw [Nat.zero_add]; exact b17_arg i hi
+      (v := .ptr 1 336184) fun i hi ↦ by rw [Nat.zero_add]; exact b15_arg i hi
     rw [eval_ptrW, ← wordBytes_byteOf (UInt64.ofBitVec _)] at hb
     unfold whirStackArg
     rw [h1.body.sp, NativeRustcVm.wordOf_of_wordAt hb]
@@ -185,13 +185,13 @@ theorem call10 (hp : Placed code k)
   rw [run_bind_eq]
   generalize he : (verifyStackedOpening L.stackLog rate (#[ringSwitchClaim L target kp coeffs] ++
     cs.filterMap (·.onStack L) ++ #[ood])).run s = r at hx0 hnext ⊢
-  have hpc18 : st2.pc = Host.addrOf (k + b18Offset) := hpc2.trans (by rw [Nat.add_assoc, b17_next])
-  refine branch hp g (hb18 hp) run_b18 (by decide) (by decide) h2 hpc18 (cbz_eval hx0) hx0
+  have hpc18 : st2.pc = Host.addrOf (k + b16Offset) := hpc2.trans (by rw [Nat.add_assoc, b15_next])
+  refine branch hp g (hb16 hp) run_b16 (by decide) (by decide) h2 hpc18 (cbz_eval hx0) hx0
     (fun hb ↦ by cases r with | none => rfl | some _ => cases hb) ?_
   intro hb st3 h3 _ hd hpc3
   obtain ⟨⟨⟨⟩, s'⟩, hr'⟩ := Option.isSome_iff_exists.mp hb
   rw [hr', Option.bind_some]
-  exact callEval hp hpe g h3 (hpc3.trans (by rw [Nat.add_assoc, b18_next]))
+  exact callEval hp hpe g h3 (hpc3.trans (by rw [Nat.add_assoc, b16_next]))
     (by rw [hd]; exact hnext _ _ hr') (by rw [hd]; exact hbus2)
 
 end

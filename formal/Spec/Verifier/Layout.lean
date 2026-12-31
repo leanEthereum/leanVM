@@ -722,8 +722,7 @@ structure Layout where
   /-- The tables' log-heights, each the least `h` with `rows ≤ 2 ^ h`, at least its floor. -/
   tableLogHeights : List Nat
 
-/-- The placement of a committed column, which the verifier reads of `memory0` and
-`qkeccak`. -/
+/-- The placement of a committed column, which the verifier reads of `qkeccak`. -/
 def Layout.placement (layout : Layout) (column : Nat) : Placement :=
   (layout.placements.getD column none).getD default
 

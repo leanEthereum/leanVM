@@ -37,7 +37,7 @@ the game makes at most `Q + verifierPermCalls` permutation calls (`isWeightBound
 a cost of `q² / 2^508`; there, the adversary's cached Keccak-256 answers are the evaluations of its
 transcript (`transcriptHashes_eq_of_mem_support`, `Extract.lean`) and the random-oracle adversary
 `romAdv` makes at most `Q` oracle queries (`isWeightBound_romAdv`). The bound is
-`soundnessErrorAS Q + (Q + 13787 · 2^30)² / 2^508`, within the end statement's
+`soundnessErrorAS Q + (Q + 13786 · 2^30)² / 2^508`, within the end statement's
 (`soundnessRpmAS_le_statement`, `LeanVM.Protocol.LeanVMSoundAS`).
 
 **Completeness** (`completenessRpm`): the same game with no adversary and, after it, the honest
@@ -235,7 +235,7 @@ theorem completenessRpm_at {prog : LeanIsaProgram} {input : PublicInput} {t : Ex
     Pr{let v ← (simulateQ keccakCallsOverRandomPermutation
         (Rom.honestComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
           (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
-          (EndToEnd.Complete.leanVmProver prog s ρ (LeanIsa.stackOf prog s w)) fuel >>= fun proof ↦
+          (EndToEnd.Complete.leanVmProver prog s ρ input (LeanIsa.stackOf prog s w)) fuel >>= fun proof ↦
             verifierWithHash callKeccak256 callKeccakF1600 prog input proof)).run' []}[v = false] ≤
       completenessError fuel + rpmError (completenessPermCalls fuel) := by
   refine rpm_le_of_rom _ _ ((duplexVm_romHonestComp prog input _ fuel).bind fun proof ↦

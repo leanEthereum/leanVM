@@ -2,7 +2,8 @@ module
 
 public import NativeRustcVmX64.Spec.Tables
 public import NativeRustcVmX64.Spec.Whir
-public import NativeRustcVmX64.Top.VerifyExecution.Public
+public import NativeRustcVm.Top.Same
+public import NativeRustcVmX64.Top.VerifyExecution.Eval
 
 /-! `verify_execution` appends the tables' column claims at `b10` and tests success at `b11`. -/
 
@@ -11,14 +12,32 @@ namespace NativeRustcVmX64.Top.VerifyExecution
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyExecution NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Top NativeRustcVm.Transcript NativeVm.Model
 open NativeRustcVm (Region WordAt)
-open NativeRustcVm.Top (walkPublic)
+open NativeRustcVm.Top (walkKeccak)
 open NativeRustcVm.Top (workLayoutOff workOodOff workBusOff workEvalsOff workClaimsOff
   workKeccakOff workRingOff workScalesOff workWhirOff workScratchOff)
 open NativeRustcVm.Layout (LayoutWAt ClaimsWAt OodAt claimCap claimsBytes)
 open NativeRustcVm.Tables (TableEvalsAt tableEvalsBytes)
-open LeanVM.Protocol.Verifier (opKeccak keccakInw keccakInputWords memory0)
+open LeanVM.Protocol.Verifier (opKeccak keccakInw keccakInputWords)
 
 public section
+
+/-- The state handed to the Keccak check, the tables' column claims appended. -/
+abbrev KeccakCont [Host] (k : Nat) (a : Region) (m0 : MachineData) (bus : BusResultW)
+    (L : LayoutW) (rate : Nat) (ood : StackClaimW) : Prop :=
+  ∀ {st : MachineState}, At m0 st.data → st.pc = Host.addrOf (k + b12Offset) →
+    (reg st.data .r13).toNat = rate → reg st.data .rbp = off (reg m0 .r8) workEvalsOff →
+    WordAt st.data.dmem (off (fb m0) 40) (UInt64.ofBitVec (reg m0 .rdx)) →
+    BytecodeClaimAt st.data.dmem (reg m0 .r8) bus →
+    ∀ {s : TState}, TStateAt st.data.dmem (reg m0 .rdi) a s → s.roots.size ≤ 1 → OpenOk a s →
+    LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L →
+    ∀ {ev : Array (Array EW × Array EW)},
+      TableEvalsAt st.data.dmem (off (reg m0 .r8) workEvalsOff) ev →
+      (ev.getD opKeccak (#[], #[])).1.size = L.tableLogHeights.getD opKeccak 0 →
+      keccakInw + keccakInputWords ≤ (ev.getD opKeccak (#[], #[])).2.size →
+      ∀ {cs : Array ColumnClaimW}, ClaimsWAt st.data.dmem (off (reg m0 .r8) workClaimsOff) cs →
+        OodAt st.data.dmem (off (reg m0 .r8) workOodOff) ood →
+        Eventually (step1 Host.exe)
+          (Done a m0 ((walkKeccak (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) bus L rate ood cs ev).run s)) st
 
 variable [Host] {k : Nat}
 
@@ -26,16 +45,12 @@ variable [Host] {k : Nat}
 theorem callClaims (hp : Placed code k)
     (htc : ∀ evals cs, Spec (Labels.label NativeRustcVmX64.Vm.TableColumnClaims.entryLabel)
       (TableColumnClaimsPre evals cs) (TableColumnClaimsPost evals cs))
-    (hpi : ∀ a s layout pub cs, Spec (Labels.label NativeRustcVmX64.Vm.PublicInputPhase.entryLabel)
-      (PublicInputPhasePre a s layout pub cs) (PublicInputPhasePost a s layout pub cs))
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b10Offset)) {rate : Nat} (hrate : (reg st.data .r13).toNat = rate)
-    (hrbp : reg st.data .rbp = reg m0 .rcx) (hr14 : reg st.data .r14 = off (reg m0 .r8) workEvalsOff)
+    (hrbp : reg st.data .rbp = off (reg m0 .r8) workEvalsOff)
     (hn : WordAt st.data.dmem (off (fb m0) 40) (UInt64.ofBitVec (reg m0 .rdx)))
-    {P : Vector UInt64 4} (hP : NativeRustcVm.WordsAt m0.dmem (reg m0 .rcx) P.toList)
     {s : TState} (hts : TStateAt st.data.dmem (reg m0 .rdi) a s) (hroots : s.roots.size ≤ 1)
     (hop : OpenOk a s) {L : LayoutW} (hL : LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L)
-    (hvc : (L.placement memory0).variableCount ≤ 31)
     {bus : BusResultW} (hbus : BytecodeClaimAt st.data.dmem (reg m0 .r8) bus)
     {ev : Array (Array EW × Array EW)} (hev : TableEvalsAt st.data.dmem (off (reg m0 .r8) workEvalsOff) ev)
     (hsh : ev.size = 6 ∧ ∀ t < 6, (ev.getD t (#[], #[])).2.size = NativeVm.Math.Tables.widths.getD t 0 ∧
@@ -44,18 +59,17 @@ theorem callClaims (hp : Placed code k)
     {ood : StackClaimW} (hood : OodAt st.data.dmem (off (reg m0 .r8) workOodOff) ood)
     (cont : KeccakCont k a m0 bus L rate ood) :
     Eventually (step1 Host.exe) (Done a m0
-      ((walkPublic (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) P bus L rate ood (cs ++ tableColumnClaims ev) ev).run s)) st := by
+      ((walkKeccak (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) bus L rate ood (cs ++ tableColumnClaims ev) ev).run s)) st := by
   have hN : tableColumnClaimsStack ≤ 17568 := by decide
   have hsz := NativeRustcVm.Top.tableColumnClaims_size hsh.1 fun t ht ↦ (hsh.2 t ht).1
   have hfits : cs.size + (tableColumnClaims ev).size ≤ claimCap := by rw [hcs, hsz]; decide
   refine callBlock hp g h b10_in_code (by simp [b10]) exit_b10 ok_b10.1 (by decide) (by decide) hpc
     fun st1 hm1 hC hk1 hs1 hpc1 ↦ ?_
-  obtain ⟨-, hrdi, hrsi, hr14', hkr⟩ := ok_b10
+  obtain ⟨-, hrdi, hrsi, hkr⟩ := ok_b10
   have kr : ∀ r ∈ [Reg64.r13, .rbp], reg st1.data r = reg st.data r :=
     fun r hr ↦ hm1.regs r (.reg r) (by simpa using List.all_eq_true.mp hkr r hr)
-  have eRdi : reg st1.data .rdi = off (reg m0 .r8) workEvalsOff := (hm1.regs .rdi _ hrdi).trans hr14
+  have eRdi : reg st1.data .rdi = off (reg m0 .r8) workEvalsOff := (hm1.regs .rdi _ hrdi).trans hrbp
   have eRsi : reg st1.data .rsi = off (reg m0 .r8) workClaimsOff := (hm1.regs .rsi _ hrsi).trans (wptr workClaimsOff)
-  have eR14 : reg st1.data .r14 = off (reg m0 .r8) workClaimsOff := (hm1.regs .r14 _ hr14').trans (wptr workClaimsOff)
   have hsW : ∀ {o n : Nat}, o + n ≤ 801568 →
       NativeRustcVm.Layout.Same st.data.dmem st1.data.dmem (off (reg m0 .r8) o) n :=
     fun hle ↦ g.keep (hs1.mono fun _ hq ↦ hq.chg) (by decide) hle (Or.inr (Nat.zero_le _))
@@ -100,19 +114,18 @@ theorem callClaims (hp : Placed code k)
     ((hk .r13 (by simp)).trans (hsv.1 .r13 rfl)).trans (kr .r13 (by simp))
   have hrate3 := (congrArg BitVec.toNat krate).trans hrate
   have hrbp3 := ((hk .rbp (by simp)).trans (hsv.1 .rbp rfl)).trans ((kr .rbp (by simp)).trans hrbp)
-  have hr14' := ((hk .r14 (by simp)).trans (hsv.1 .r14 rfl)).trans eR14
   have hk5 := hsh.2 opKeccak (by decide)
   have hk2 : keccakInw + keccakInputWords ≤ (ev.getD opKeccak (#[], #[])).2.size := by
     rw [hk5.1]
     decide
-  exact callPublic hp hpi g h3 (hpc3.trans (by rw [Nat.add_assoc, b11_next])) hrate3 hrbp3 hr14'
+  exact cont h3 (hpc3.trans (by rw [Nat.add_assoc, b11_next])) hrate3 hrbp3
     (by rw [hd]; exact g.keepFrame hs2' (by decide) (by decide) (by decide) hn)
-    hP (by rw [hd]; exact hts2) hroots hop
-    (by rw [hd]; exact NativeRustcVm.Tables.LayoutWAt.of_same hL (hsW2 (by decide))) hvc
     (by rw [hd]; exact hbus.of_same (hsW2 (by decide +kernel)))
+    (by rw [hd]; exact hts2) hroots hop
+    (by rw [hd]; exact NativeRustcVm.Tables.LayoutWAt.of_same hL (hsW2 (by decide)))
     (by rw [hd]; exact NativeRustcVm.Top.TableEvalsAt.of_same hev (hsW2 (by decide +kernel))) hk5.2 hk2
-    (by rw [hd]; exact hres hfits) (by rw [Array.size_append, hcs, hsz]; decide)
-    (by rw [hd]; exact NativeRustcVm.Top.OodAt.of_same hood (hsW2 (by decide))) cont
+    (by rw [hd]; exact hres hfits)
+    (by rw [hd]; exact NativeRustcVm.Top.OodAt.of_same hood (hsW2 (by decide)))
 
 end
 end NativeRustcVmX64.Top.VerifyExecution

@@ -34,7 +34,7 @@ theorem tableLocalApart [Labels] {m' m'' : MachineData} (h : Pre L rows bl Fm SL
   exact EWAt.of_same hx (same_call hsp (hs.trans (N_le h)) (outs_frame h)
     (NativeRustcVm.SameOutside.mono hchg fun _ hq ↦ hq.elim (fun hq ↦ .inr (.inl hq)) .inl) ha ho hap) le_rfl
 
-/-- `b29`: advance the two cursors, accumulate all selector limbs and read the row count. -/
+/-- `b30`: advance the two cursors, accumulate all selector limbs and read the row count. -/
 theorem tablePaddingWeight (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (hpw : Spec (Labels.label NativeRustcVmArm.Vm.PaddingWeight.entryLabel) PaddingWeightPre PaddingWeightPost)
     {j : Nat} (hj : j < bl.length) {m : MachineData}
@@ -48,8 +48,8 @@ theorem tablePaddingWeight (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       NativeRustcVm.EWAt m'.dmem (frameWord m0 248) (tsl SL m0 j) →
       NativeRustcVm.EWAt m'.dmem (frameWord m0 224) (pw m0 (BA L rows bl) j) →
       FormsAt m'.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm (j + 1)).1 →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b30Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b29Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b31Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b30Offset)⟩ := by
   let rs := [(m0.regs.X6.toBitVec, 128)]
   let env := Env.ofMachine m ((base m0 F, F + 0) :: rs)
   let B := BA L rows bl
@@ -80,10 +80,10 @@ theorem tablePaddingWeight (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hlen' : b.logRows.toUInt64.toNat = b.logRows :=
     UInt64.toNat_ofNat_of_lt' (by change b.logRows < 2 ^ 64; omega)
   let E : List (Sym × Nat) := [(.load 0 168 8, 127), (.reg .X29, 128), (.load 0 160 8, 129),
-    (.reg .X25, 134), (.reg .X21, 135), (.reg .X26, 36), (.reg .X22, 48), (.reg .X20, 45)]
+    (.reg .X21, 134), (.reg .X25, 135), (.reg .X26, 36), (.reg .X22, 48), (.reg .X20, 45)]
   let D := tablePadKept.filter (fun p ↦ !(E.contains p))
   refine St.run (A := 0) (rs := rs) (sz := [368, 128]) h.stack rfl
-    (b29_in_code.trans hp.1 (by simp [b29])) run_b29 hst.fr hh hwf hm rfl (by decide)
+    (b30_in_code.trans hp.1 (by simp [b30])) run_b30 hst.fr hh hwf hm rfl (by decide)
     (D' := D) (E := E) (by decide) (by decide) ?_ ?_
   · intro st hs p hp
     simp only [E, List.mem_cons, List.mem_nil_iff, or_false] at hp
@@ -103,8 +103,8 @@ theorem tablePaddingWeight (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       rw [onesT_succ, add_c2, UInt64.xor_comm]
       rfl
     · rw [tval_reg_of hs rfl, tableAdd, Holds.evc hh (i := 34) (by decide)]
-      change UInt64.ofBitVec ((m0.regs.X7.toBitVec + BitVec.ofNat 64 (80 + 16 * j)) + BitVec.ofNat 64 16) = _
-      rw [NativeRustcVm.addr_add_add, show 80 + 16 * j + 16 = 80 + 16 * (j + 1) by omega]
+      change UInt64.ofBitVec ((m0.regs.X7.toBitVec + BitVec.ofNat 64 (96 + 16 * j)) + BitVec.ofNat 64 16) = _
+      rw [NativeRustcVm.addr_add_add, show 96 + 16 * j + 16 = 96 + 16 * (j + 1) by omega]
       rfl
     · rw [tval_reg_of hs rfl, tableAdd, Holds.evc hh (i := 35) (by decide)]
       change UInt64.ofBitVec ((m0.regs.X4.toBitVec + BitVec.ofNat 64 (8 + 16 * j)) + BitVec.ofNat 64 16) = _
@@ -149,7 +149,7 @@ theorem tablePaddingWeight (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       refine ⟨stc.fr.stackOk h.stack (by decide) le_pw, lt_of_le_of_lt hp2le h.pn, ?_, hp0 ▸ hmaps.1, hp0 ▸ hmaps.2⟩
       rw [show st.data.regs.X1 = stackArg m0 40 from hp1]
       exact ⟨Bus.Fr.readable stc.fr hsmall.1, Bus.Fr.offStack stc.fr h.stack hsmall.2 le_pw⟩
-    rw [show k + b29Offset + b29.length = k + b30Offset by rw [Nat.add_assoc, b29_next]] at pc
+    rw [show k + b30Offset + b30.length = k + b31Offset by rw [Nat.add_assoc, b30_next]] at pc
     refine St.call h stc le_pw (lo := 224) (n := 24) (by decide) (by decide) hpw pc hPre ?_ ?_
     · intro m' hq
       have hc : Changes st.data m' paddingWeightStack (frameWord m0 224) 24 := hp0 ▸ hq.2.1

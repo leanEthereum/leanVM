@@ -800,21 +800,39 @@ theorem getD_side_mem {l : List BusBlock} {b : ℕ} (hb : b < l.length) : l.getD
 abbrev powsOf (prog : LeanIsaProgram) (s : Sizes) : Array E :=
   powsA gen (2 ^ max (verifierLayout prog s).logMemory (verifierLayout prog s).logBytecode)
 
+/-- The public input's block is the specification's. -/
+theorem toList_inputTabA (input : PublicInput) {n : ℕ} (hn : 2 ≤ n) (β : E) (alphas : List E)
+    (count : E) :
+    (inputTabA (publicInputDigest input) (powsA gen n) β alphas count).toList =
+      inputTab input β alphas count := by
+  rw [inputTabA, inputTab, Array.toList_ofFn, List.ofFn_eq_map]
+  refine List.map_congr_left fun x _ ↦ ?_
+  simp only [Protocol.KeccakHash.digestCells, digestScalars_publicDigest,
+    getD_powsA_gen (lt_of_lt_of_le x.isLt hn)]
+  fin_cases x <;> rfl
+
+theorem two_le_size_powsOf (prog : LeanIsaProgram) (s : Sizes) :
+    2 ≤ 2 ^ max (verifierLayout prog s).logMemory (verifierLayout prog s).logBytecode :=
+  Nat.le_self_pow (Nat.ne_of_gt (lt_of_lt_of_le s.logMem_pos
+    ((layout_logMemory prog s).ge.trans (le_max_left _ _)))) 2
+
 /-- **The push side's leaves** are the specification's. -/
-theorem toList_pushLeaves (hcols : ColsOk prog s q cols) (alphas : List E) (β : E) :
-    (stackA (sideLogs [0, (verifierLayout prog s).logMemory, (verifierLayout prog s).logBytecode]
+theorem toList_pushLeaves (hcols : ColsOk prog s q cols) (input : PublicInput) (alphas : List E)
+    (β : E) :
+    (stackA (sideLogs [0, 1, (verifierLayout prog s).logMemory, (verifierLayout prog s).logBytecode]
         (verifierLayout prog s).push)
-      (pushTabA cols (verifierLayout prog s) (powsOf prog s) β alphas)
-      (busDepth prog s)).toList = pushLeaves prog s q alphas β := by
+      (pushTabA cols (verifierLayout prog s) (publicInputDigest input) (powsOf prog s) β alphas)
+      (busDepth prog s)).toList = pushLeaves prog s q input alphas β := by
   rw [toList_stackA, pushLeaves]
-  have hsz : sideLogs [0, (verifierLayout prog s).logMemory, (verifierLayout prog s).logBytecode]
+  have hsz : sideLogs [0, 1, (verifierLayout prog s).logMemory, (verifierLayout prog s).logBytecode]
       (verifierLayout prog s).push = sideSizes (fwLogs prog s) (pushBlocks s) := by
     rw [layout_push]; rfl
   rw [hsz]
   refine stackLeaves_congr _ fun b hb ↦ ?_
   match b, hb with
   | 0, _ => rfl
-  | 1, _ =>
+  | 1, _ => exact toList_inputTabA input (two_le_size_powsOf prog s) β alphas _
+  | 2, _ =>
     show (memTabA cols (verifierLayout prog s).logMemory
       (powsA gen (2 ^ max (verifierLayout prog s).logMemory (verifierLayout prog s).logBytecode))
       β alphas
@@ -822,7 +840,7 @@ theorem toList_pushLeaves (hcols : ColsOk prog s q cols) (alphas : List E) (β :
     rw [layout_logMemory, layout_logBytecode]
     exact toList_memTabA hcols (Nat.pow_le_pow_right (by norm_num) (le_max_left _ _)) β _ _ _
       fun y hy ↦ (getD_onesList_one _ y hy).symm
-  | 2, _ =>
+  | 3, _ =>
     show (bcTabA (verifierLayout prog s).bytecode.toArray (verifierLayout prog s).logBytecode
       (powsA gen (2 ^ max (verifierLayout prog s).logMemory (verifierLayout prog s).logBytecode))
       β alphas
@@ -830,20 +848,21 @@ theorem toList_pushLeaves (hcols : ColsOk prog s q cols) (alphas : List E) (β :
     rw [layout_logMemory, layout_logBytecode, layout_bytecode]
     exact toList_bcTabA (Nat.pow_le_pow_right (by norm_num) (le_max_right _ _)) β _ _ _
       fun y hy ↦ (getD_onesList_one _ y hy).symm
-  | b + 3, hb =>
+  | b + 4, hb =>
     have hb' : b < (pushBlocks s).length := by simp [sideSizes, fwLogs] at hb; omega
     show (tableTabA cols β _ ((verifierLayout prog s).push.getD b default)).toList = _
     rw [layout_push]
     exact toList_tableTabA_owned hcols _ _ (pushBlocks_owned s _ (getD_side_mem hb'))
 
 /-- **The pull side's leaves** are the specification's. -/
-theorem toList_pullLeaves (hcols : ColsOk prog s q cols) (alphas : List E) (β : E) :
-    (stackA (sideLogs [0, (verifierLayout prog s).logMemory, (verifierLayout prog s).logBytecode]
+theorem toList_pullLeaves (hcols : ColsOk prog s q cols) (input : PublicInput) (alphas : List E)
+    (β : E) :
+    (stackA (sideLogs [0, 1, (verifierLayout prog s).logMemory, (verifierLayout prog s).logBytecode]
         (verifierLayout prog s).pull)
-      (pullTabA cols (verifierLayout prog s) (powsOf prog s) β alphas)
-      (busDepth prog s)).toList = pullLeaves prog s q alphas β := by
+      (pullTabA cols (verifierLayout prog s) (publicInputDigest input) (powsOf prog s) β alphas)
+      (busDepth prog s)).toList = pullLeaves prog s q input alphas β := by
   rw [toList_stackA, pullLeaves]
-  have hsz : sideLogs [0, (verifierLayout prog s).logMemory, (verifierLayout prog s).logBytecode]
+  have hsz : sideLogs [0, 1, (verifierLayout prog s).logMemory, (verifierLayout prog s).logBytecode]
       (verifierLayout prog s).pull = sideSizes (fwLogs prog s) (pullBlocks s) := by
     rw [layout_pull]; rfl
   rw [hsz]
@@ -855,7 +874,8 @@ theorem toList_pullLeaves (hcols : ColsOk prog s q cols) (alphas : List E) (β :
       stateTab β alphas (Protocol.Verifier.gpow (2 ^ prog.logSize - 1))
     rw [layout_logBytecode]
     rfl
-  | 1, _ =>
+  | 1, _ => exact toList_inputTabA input (two_le_size_powsOf prog s) β alphas _
+  | 2, _ =>
     show (memTabA cols (verifierLayout prog s).logMemory
       (powsA gen (2 ^ max (verifierLayout prog s).logMemory (verifierLayout prog s).logBytecode))
       β alphas
@@ -867,7 +887,7 @@ theorem toList_pullLeaves (hcols : ColsOk prog s q cols) (alphas : List E) (β :
       have h := cell_eq hcols (memCol 3) (y := y) hy
       rw [refCol_memCol] at h
       exact h
-  | 2, _ =>
+  | 3, _ =>
     show (bcTabA (verifierLayout prog s).bytecode.toArray (verifierLayout prog s).logBytecode
       (powsA gen (2 ^ max (verifierLayout prog s).logMemory (verifierLayout prog s).logBytecode))
       β alphas
@@ -879,7 +899,7 @@ theorem toList_pullLeaves (hcols : ColsOk prog s q cols) (alphas : List E) (β :
       have h := cell_eq hcols bfcntCol (y := y) hy
       rw [refCol_bfcntCol] at h
       exact h
-  | b + 3, hb =>
+  | b + 4, hb =>
     have hb' : b < (pullBlocks s).length := by simp [sideSizes, fwLogs] at hb; omega
     show (tableTabA cols β _ ((verifierLayout prog s).pull.getD b default)).toList = _
     rw [layout_pull]
@@ -956,8 +976,9 @@ end Share
 attribute [local irreducible] Corr in
 /-- **The bus phase makes the moves of `hBus`**, from the instance's columns as arrays. -/
 theorem corr_busFast {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanIsaμ prog s)}
-    {cols : Array (Array K)} (hcols : ColsOk prog s q cols) :
-    Corr (fun _ _ ↦ True) (busFast (verifierLayout prog s) cols) (hBus prog s q) := by
+    {cols : Array (Array K)} (hcols : ColsOk prog s q cols) (input : PublicInput) :
+    Corr (fun _ _ ↦ True) (busFast (verifierLayout prog s) cols (publicInputDigest input))
+      (hBus prog s input q) := by
   unfold busFast hBus
   dsimp only
   rw [busLayout_depth_verifier]
@@ -967,11 +988,11 @@ theorem corr_busFast {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanIsaμ 
   refine Corr.bind_same _ fun beta ↦ ?_
   have hD : 0 < busDepth prog s := lt_of_lt_of_le s.logMem_pos (logMem_le_busDepth prog s)
   refine Corr.bind (fun g g' hg ↦ ?_) _ _
-    (corr_gkrA hD (length_pushLeaves prog s q (eqKernel a) beta)
-      (length_pullLeaves prog s q (eqKernel a) beta)
+    (corr_gkrA hD (length_pushLeaves prog s q input (eqKernel a) beta)
+      (length_pullLeaves prog s q input (eqKernel a) beta)
       (length_countLeaves prog s q)
-      (fun k hk ↦ by rw [getD_treeLayers _ _ k hk, toList_pushLeaves hcols])
-      (fun k hk ↦ by rw [getD_treeLayers _ _ k hk, toList_pullLeaves hcols])
+      (fun k hk ↦ by rw [getD_treeLayers _ _ k hk, toList_pushLeaves hcols input])
+      (fun k hk ↦ by rw [getD_treeLayers _ _ k hk, toList_pullLeaves hcols input])
       (fun k hk ↦ by rw [getD_treeLayers _ _ k hk, toList_countLeaves hcols]))
   obtain ⟨rfl, hpl, -⟩ := hg
   have hm : ∀ (i : Fin 4) (z : List E),
@@ -1612,7 +1633,6 @@ theorem getD_tableInit (cols : Array (Array K))
   rw [ofFn_getD _ t t.isLt _, ofFn_getD _ i hwi _]
   simp only
   rw [← refCol_opIdx t i, hcols]
-  rfl
 
 /-- A table's size, read off the instance's columns. -/
 theorem size_tableInit (cols : Array (Array K)) (t : Fin 6) :
@@ -2359,8 +2379,8 @@ theorem noQuery_hGkr (D : ℕ) (L₀ L₁ L₂ : List E) : Script.NoQuery (hGkr 
 
 attribute [local irreducible] hGkr EndToEnd.Complete.hLayers
 
-theorem noQuery_hBus (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) :
-    Script.NoQuery (hBus prog s q) := by
+theorem noQuery_hBus (prog : LeanIsaProgram) (s : Sizes) (input : PublicInput)
+    (q : Column (leanIsaμ prog s)) : Script.NoQuery (hBus prog s input q) := by
   unfold hBus
   repeat' (first | exact noQuery_hGkr _ _ _ _ | nqstep)
 
@@ -2368,11 +2388,6 @@ theorem noQuery_hTable (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsa�
     (bus : BusResult) : Script.NoQuery (hTable prog s q bus) := by
   unfold hTable
   repeat' (first | exact noQuery_hSumcheck _ _ _ _ | nqstep)
-
-theorem noQuery_hPub (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) :
-    Script.NoQuery (hPub prog s q) := by
-  unfold hPub
-  repeat' nqstep
 
 /-! ### The Keccak phase's honest script opens nothing -/
 
@@ -2507,10 +2522,6 @@ theorem follows_and_allRet {α β : Type} {R : Commits → α → β → Prop} {
     obtain ⟨rows, h1, hr, h2⟩ := h
     cases hq with | query hk => exact ⟨rows, h1, hr, ih _ _ _ h2 (hk rows)⟩
 
-/-- The public-input phase's executable script receives the challenge `hPub` receives. -/
-theorem corr_sampleE_hPub (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) :
-    Corr (fun _ _ ↦ True) Script.sampleE (hPub prog s q) := fun _ ↦ trivial
-
 /-- The verifier's layout satisfies what the claim-list form of the verifier uses. -/
 theorem layoutOk_verifierLayout {prog : LeanIsaProgram} {s : Sizes} (h : LayoutOk s) :
     Claims.LayoutOk (verifierLayout prog s) := by
@@ -2551,7 +2562,7 @@ variable {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
 theorem getD_tableLogs_keccak (s : Sizes) : (tableLogs s).getD opKeccak 0 = s.τ 5 := by
   simp [tableLogs, opKeccak]
 
-attribute [local irreducible] Corr Script.bind Script.NoQuery Script.alongside hBus hTable hPub
+attribute [local irreducible] Corr Script.bind Script.NoQuery Script.alongside hBus hTable
   hKeccakPhase hRing honestOpening busFast tableFast KeccakGkr.keccakPhaseProve ringFast
   openingFast hOod oodFast in
 /-- **The honest script makes the specification's moves** at the execution's witness, its
@@ -2561,7 +2572,7 @@ theorem corr_honestScript (hv : ValidExecution prog input t) (hcap : t.committed
     Corr (fun _ _ ↦ True) (honestScript W ρ (publicInputDigest input))
       (LeanVM.Protocol.EndToEnd.Complete.honestProver prog (traceSizes prog input t) ρ
         (stackOf prog (traceSizes prog input t) (traceWitness prog input t))
-        (leanVmPhases prog (traceSizes prog input t)
+        (leanVmPhases prog (traceSizes prog input t) input
           (stackOf prog (traceSizes prog input t) (traceWitness prog input t)))) := by
   obtain ⟨⟨-, hw, hs, hadm, -⟩, -⟩ := childFor_trace hv hcap hρ
   obtain ⟨-, hWL, hWcols, hWstack, hWann⟩ := hW
@@ -2584,9 +2595,10 @@ theorem corr_honestScript (hv : ValidExecution prog input t) (hcap : t.committed
   refine Corr.bind (fun ood ood' hood ↦ ?_) _ _ (corr_oodFast q)
   subst hood
   -- the bus, beside `verifyBusBalance`
-  refine Corr.bind (fun _ bus hb ↦ ?_) _ _ (corr_alongside _ _ _ [] (noQuery_hBus prog s q)
-    (corr_busFast hcols) (follows_and_allRet _ _ _
-      (follows_retOK _ _ _ (hP.bus []) (retOK_busColumns _)) (Claims.allRet_verifyBusBalance _)))
+  refine Corr.bind (fun _ bus hb ↦ ?_) _ _ (corr_alongside _ _ _ [] (noQuery_hBus prog s input q)
+    (corr_busFast hcols input) (follows_and_allRet _ _ _
+      (follows_retOK _ _ _ (hP.bus []) (retOK_busColumns _ _))
+      (Claims.allRet_verifyBusBalance _ _)))
   obtain ⟨_, ⟨⟨-, rfl, hbg⟩, hbcol⟩, hbok⟩ := hb
   -- the table sumcheck, beside `tablePhase`
   have htab := hP.table bus hbg []
@@ -2596,25 +2608,18 @@ theorem corr_honestScript (hv : ValidExecution prog input t) (hcap : t.committed
     (follows_and_allRet _ _ _ (follows_of_bind_ret _ _ _ htab) (Claims.allRet_tablePhase hl hbok)))
   obtain ⟨_, ⟨-, rfl, htrue, tc, htc, -, z, hz⟩, hrows⟩ := hc
   obtain rfl := List.append_cancel_left htc
-  -- the public input, beside `publicInputPhase`
-  refine Corr.bind (fun _ pub hp ↦ ?_) _ _ (corr_alongside _ _ _ [] (noQuery_hPub prog s q)
-    (corr_sampleE_hPub prog s q) (follows_and_allRet _ _ _ (follows_retOK _ _ _
-      (follows_publicInputPhase hq.1 []) (retOK_publicColumns _ _))
-      (Claims.allRet_publicInputPhase _ _)))
-  obtain ⟨_, ⟨⟨-, rfl, hpub, -⟩, hpcol⟩, hpmem⟩ := hp
   -- the Keccak phase, beside `keccakPhase`
-  have hvirt : virtOf (bus.claims ++ tableColumnClaims rows ++ pub) =
-      Claims.laneClaims (rows.getD opKeccak ([], [])) := Claims.lanes_eq hbok.2 hpmem hrows
-  have hhon : virtOf (bus.claims ++ tableColumnClaims rows ++ pub) = honestVirt prog s q z :=
-    virtOf_honest prog s q (fun c hc ↦ (hbcol c hc).trans (by norm_num))
-      (fun c hc ↦ (hpcol c hc).trans (by norm_num)) z hz
-  have hpt : ((virtOf (bus.claims ++ tableColumnClaims rows ++ pub)).headD default).point =
+  have hvirt : virtOf (bus.claims ++ tableColumnClaims rows) =
+      Claims.laneClaims (rows.getD opKeccak ([], [])) := Claims.lanes_eq hbok.2 hrows
+  have hhon : virtOf (bus.claims ++ tableColumnClaims rows) = honestVirt prog s q z :=
+    virtOf_honest prog s q (fun c hc ↦ (hbcol c hc).trans (by norm_num)) z hz
+  have hpt : ((virtOf (bus.claims ++ tableColumnClaims rows)).headD default).point =
       (rows.getD opKeccak ([], [])).1 := by rw [hvirt]; rfl
   have hlen : (rows.getD opKeccak ([], [])).1.length = s.τ 5 := by
     rw [← hpt, hhon, honestVirt_point]
     simp
-  have hk := hP.keccak _ (trueClaims_append htrue hpub) z hhon []
-  rw [Claims.keccakPhaseClaims_eq hbok.2 hpmem hrows] at hk
+  have hk := hP.keccak _ htrue z hhon []
+  rw [Claims.keccakPhaseClaims_eq hbok.2 hrows] at hk
   rw [verifierLayout_tableLogHeights, getD_tableLogs_keccak]
   refine Corr.bind (fun kr kr' hk' ↦ ?_) _ _ (corr_alongside _ _ _ []
     (noQuery_hKeccakPhase prog s q _)

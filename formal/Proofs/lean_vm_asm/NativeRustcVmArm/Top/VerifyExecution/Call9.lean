@@ -8,7 +8,7 @@ public import NativeRustcVmArm.Spec.Ring
 /-!
 # `verify_execution`: ring switching
 
-`b16` calls `ring_switch` on the Keccak output's slices. It always succeeds and returns to
+`b14` calls `ring_switch` on the Keccak output's slices. It always succeeds and returns to
 the stacked opening (`call10`).
 -/
 
@@ -26,7 +26,7 @@ public section
 
 variable [Host] {k : Nat}
 
-/-- **Ring switching**, from `b16`: the function returns the walk's rest. -/
+/-- **Ring switching**, from `b14`: the function returns the walk's rest. -/
 theorem call9 (hp : Placed code k)
     (hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.RingSwitch.entryLabel) (RingSwitchPre a s)
       (RingSwitchPost a s))
@@ -37,7 +37,7 @@ theorem call9 (hp : Placed code k)
     (hpe : Spec (Labels.label NativeRustcVmArm.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
       ProgramEvaluatePost)
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
-    (hpc : st.pc = Host.addrOf (k + b16Offset)) {rate : Nat} (h23 : st.data.regs.X23.toNat = rate)
+    (hpc : st.pc = Host.addrOf (k + b14Offset)) {rate : Nat} (h23 : st.data.regs.X23.toNat = rate)
     (h22 : st.data.regs.X22 = m0.regs.X0) (h24 : st.data.regs.X24 = 328320)
     (h25 : st.data.regs.X25 = 183672) (h26 : st.data.regs.X26 = 5168) {s : TState}
     (hts : TStateAt st.data.dmem m0.regs.X0.toBitVec a s) (hroots : s.roots.size ≤ 1) (hop : OpenOk a s)
@@ -52,9 +52,9 @@ theorem call9 (hp : Placed code k)
       ((walkRing (progOf m0 m0.regs.X1 m0.regs.X2) bus L rate ood cs kp ks).run s)) st := by
   have hN : ringSwitchStack ≤ 17984 := by decide
   obtain ⟨hwf, hm⟩ := h.env g
-  refine exec_at (hb16 hp) run_b16 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
-  have hk := call_keeps b16 (by simp)
-  rw [after_eq run_b16] at hk
+  refine exec_at (hb14 hp) run_b14 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
+  have hk := call_keeps b14 (by simp)
+  rw [after_eq run_b14] at hk
   obtain ⟨h1, hd1⟩ := h.block g hm1 hk.1 hk.2
   have r0 : st1.data.regs.X0.toBitVec = m0.regs.X0.toBitVec := by
     have := hm1.regs .X0 _ rfl
@@ -106,8 +106,8 @@ theorem call9 (hp : Placed code k)
       · rw [r2] at hq; have := g.inW (o := 330728) (n := 1560) (by omega) (by omega) hq; omega
       · rw [r0] at hq; have := g.inT hq; have := g.tw; omega
       · have := h1.inStk g hN hq; have := g.wS; omega
-  have hpc17 : st2.pc = Host.addrOf (k + b17Offset) :=
-    hpc2.trans (by rw [Nat.add_assoc, b16_next])
+  have hpc17 : st2.pc = Host.addrOf (k + b15Offset) :=
+    hpc2.trans (by rw [Nat.add_assoc, b14_next])
   have hroots' : s'.roots = s.roots := (ringSwitch_roots ks).keeps _ _ _ hr
   rw [walkRing, run_bind_eq, hr, Option.bind_some]
   have e22 : st2.data.regs.X22 = m0.regs.X0 := (hsv.1 .X22 rfl).trans (k22.trans h22)

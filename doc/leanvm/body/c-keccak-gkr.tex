@@ -212,11 +212,11 @@ A round message counts as a whole polynomial of bounded degree, of which the com
 If \eqref{keccak:eq:chain} fails at bit $z+64\ell$ of permutation $\kperm$, the lane word $\Delta^{\ell}=\sum_{z'<64}\Delta_{z'+64\ell}\,x^{z'}$ is nonzero at $\kperm$, so $\mle{\Delta^{\ell}}$ is a nonzero polynomial. The $\kwc^{w}$ are linearly independent, so $H$ is a nonzero polynomial too, of degree one in each coordinate of $\tau$ and $35$ in $\kwc$. When the chain fails, the round-by-round invariant (Definition~\ref{def:rbr}) holds while $H$, the challenges drawn so far substituted, is nonzero. A verifier message breaks the invariant only by making each of its false parts true, so its error is at most the largest part's:
 \begin{itemize}
 \item a table-sumcheck round whose challenge is a coordinate of $\tau$ zeroes $H$ with probability at most $1/|\E|$, $H$ having degree one in it: the round's error stays within the $4/|\E|$ of \S\ref{sec:air};
-\item the public input's challenge $r_m$ (\S\ref{sec:e2e-pi}), then $\kwc$ and $r_{\mathrm{seg}}$, are drawn with no prover message between: one verifier message. The prover's $c_{\mathrm{st}}$ comes after it, and can make both the first claim and the middle state's claim of the opening true only if
+\item $\kwc$ and $r_{\mathrm{seg}}$ are drawn with no prover message between: one verifier message. The prover's $c_{\mathrm{st}}$ comes after it, and can make both the first claim and the middle state's claim of the opening true only if
 \[
   G(\kwc,r_{\mathrm{seg}})=\eq(r_{\mathrm{seg}},0)\,H(\tau,\kwc)+\eq(r_{\mathrm{seg}},1)\sum_{w<36}\kwc^{w}\bigl(\mle{o'_w}(\tau)-\bar o_w\bigr)
 \]
-vanishes, $o'_w$ being word $w$ of half $1$'s output, which is $\kout{w}$ when the chain holds. $G$ is nonzero when $H(\tau,\cdot)$ is, or when the chain holds and some $\bar o_w$ is wrong, and has degree $35+1=36$. A wrong $\bar\iota_v$ survives only where $\sum_{v<27}\kwc^{36+v}\bigl(\mle{\kinw{v}}(\tau)-\bar\iota_v\bigr)$, of degree $62$, vanishes, and a wrong public input where a polynomial of degree one in $r_m$ does. The message's error is thus $62/|\E|$ (Lemma~\ref{lem:sz}).
+vanishes, $o'_w$ being word $w$ of half $1$'s output, which is $\kout{w}$ when the chain holds. $G$ is nonzero when $H(\tau,\cdot)$ is, or when the chain holds and some $\bar o_w$ is wrong, and has degree $35+1=36$. A wrong $\bar\iota_v$ survives only where $\sum_{v<27}\kwc^{36+v}\bigl(\mle{\kinw{v}}(\tau)-\bar\iota_v\bigr)$, of degree $62$, vanishes. The message's error is thus $62/|\E|$ (Lemma~\ref{lem:sz}).
 \end{itemize}
 
 \subsection{Proof of the embedding lemma}\label{keccak:rmfe-proof}

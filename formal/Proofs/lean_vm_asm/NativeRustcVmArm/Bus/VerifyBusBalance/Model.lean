@@ -20,8 +20,8 @@ open LeanVM.Protocol.Verifier (memory0 memory1 memory2 memoryFinalCounters
 
 @[expose] public section
 
-/-- `[0, log_memory, log_bytecode]`. -/
-def fwRows (L : LayoutW) : Array Nat := #[0, L.logMemory, L.logBytecode]
+/-- `[0, 1, log_memory, log_bytecode]`. -/
+def fwRows (L : LayoutW) : Array Nat := #[0, 1, L.logMemory, L.logBytecode]
 
 /-- The push side's layout. -/
 abbrev pushL (L : LayoutW) : BusLayoutW := busLayout (fwRows L) L.push
@@ -41,50 +41,54 @@ def claimsOf (L : LayoutW) (pt mem : Array EW) (mf bf : EW) : Array ColumnClaimW
 /-- The empty forms. -/
 def forms0 : Array (Array FormW) := tablesW.map fun _ ↦ #[#[], #[], #[]]
 
+/-- The fingerprints at a side's state and counts: the public input's reads at the GKR point's first
+coordinate, the memory's and the bytecode's indices at its prefixes. -/
+def fpsOf (L : LayoutW) (pub : Vector UInt64 4) (w pt mem : Array EW) (value pc inputCount
+    memoryCount bytecodeCount : EW) : Array EW :=
+  fingerprints w (inputLimbs pub (pt.getD 0 0)) (pt.extract 0 1) mem (pt.extract 0 L.logMemory)
+    (pt.extract 0 L.logBytecode) value pc inputCount memoryCount bytecodeCount
+
 /-- The push side's forms and total. -/
-def acc0 (L : LayoutW) (w : Array EW) (beta : EW) (pt tv mem : Array EW) (value : EW) :
-    Array (Array FormW) × EW :=
-  accumulateSide forms0 0 L.push (pushL L)
-    (fingerprints w mem (pt.extract 0 L.logMemory) (pt.extract 0 L.logBytecode) value (gpow 0) 1 1)
+def acc0 (L : LayoutW) (pub : Vector UInt64 4) (w : Array EW) (beta : EW) (pt tv mem : Array EW)
+    (value : EW) : Array (Array FormW) × EW :=
+  accumulateSide forms0 0 L.push (pushL L) (fpsOf L pub w pt mem value (gpow 0) (gpow 1) 1 1)
     w beta pt (tv.getD 0 0)
 
 /-- The pull side's forms and total. -/
-def acc1 (L : LayoutW) (w : Array EW) (beta : EW) (pt tv mem : Array EW) (mf bf value : EW) :
-    Array (Array FormW) × EW :=
-  accumulateSide (acc0 L w beta pt tv mem value).1 1 L.pull (pullL L)
-    (fingerprints w mem (pt.extract 0 L.logMemory) (pt.extract 0 L.logBytecode) value
-      (gpow (2 ^ L.logBytecode - 1)) mf bf)
-    w beta pt (tv.getD 1 0)
+def acc1 (L : LayoutW) (pub : Vector UInt64 4) (w : Array EW) (beta : EW) (pt tv mem : Array EW)
+    (mf bf value : EW) : Array (Array FormW) × EW :=
+  accumulateSide (acc0 L pub w beta pt tv mem value).1 1 L.pull (pullL L)
+    (fpsOf L pub w pt mem value (gpow (2 ^ L.logBytecode - 1)) 1 mf bf) w beta pt (tv.getD 1 0)
 
 /-- The count side's forms and total. -/
-def acc2 (L : LayoutW) (w : Array EW) (beta : EW) (pt tv mem : Array EW) (mf bf value : EW) :
-    Array (Array FormW) × EW :=
-  accumulateSide (acc1 L w beta pt tv mem mf bf value).1 2 L.count (countL L) #[] #[1] 0 pt
+def acc2 (L : LayoutW) (pub : Vector UInt64 4) (w : Array EW) (beta : EW) (pt tv mem : Array EW)
+    (mf bf value : EW) : Array (Array FormW) × EW :=
+  accumulateSide (acc1 L pub w beta pt tv mem mf bf value).1 2 L.count (countL L) #[] #[1] 0 pt
     (tv.getD 2 0)
 
 /-- **The bus's result**: `sp` is the slot point, `value` the bytecode's claimed value. -/
-def resultOf (L : LayoutW) (sp w : Array EW) (beta : EW) (pt tv mem : Array EW)
-    (mf bf value : EW) : BusResultW :=
+def resultOf (L : LayoutW) (pub : Vector UInt64 4) (sp w : Array EW) (beta : EW)
+    (pt tv mem : Array EW) (mf bf value : EW) : BusResultW :=
   ⟨claimsOf L pt mem mf bf, pt.extract 0 L.logBytecode ++ sp, value, pt,
-    (acc2 L w beta pt tv mem mf bf value).1,
-    #[(acc0 L w beta pt tv mem value).2, (acc1 L w beta pt tv mem mf bf value).2,
-      (acc2 L w beta pt tv mem mf bf value).2]⟩
+    (acc2 L pub w beta pt tv mem mf bf value).1,
+    #[(acc0 L pub w beta pt tv mem value).2, (acc1 L pub w beta pt tv mem mf bf value).2,
+      (acc2 L pub w beta pt tv mem mf bf value).2]⟩
 
 /-- **The run from the memory's scalars on.** -/
-def tailRun (L : LayoutW) (sp w : Array EW) (beta : EW) (pt tv : Array EW) (s : TState) :
+def tailRun (L : LayoutW) (pub : Vector UInt64 4) (sp w : Array EW) (beta : EW) (pt tv : Array EW) (s : TState) :
     Option (BusResultW × TState) :=
   ((readScalars 3).run s).bind fun y1 ↦ (readScalar.run y1.2).bind fun y2 ↦
     (readScalar.run y2.2).bind fun y3 ↦ (readScalar.run y3.2).bind fun y4 ↦
-      some (resultOf L sp w beta pt tv y1.1 y2.1 y3.1 y4.1, y4.2)
+      some (resultOf L pub sp w beta pt tv y1.1 y2.1 y3.1 y4.1, y4.2)
 
 /-- **`verifyBusBalance` step by step.** -/
-theorem vbb_run (L : LayoutW) (s0 : TState) :
-    (verifyBusBalance L).run s0 =
+theorem vbb_run (L : LayoutW) (pub : Vector UInt64 4) (s0 : TState) :
+    (verifyBusBalance L pub).run s0 =
       ((sampleChallenges 4).run s0).bind fun ws ↦
         (sampleChallenge.run ws.2).bind fun beta ↦
           ((verifyGkrGrandProducts (pushL L).depth).run beta.2).bind fun gkr ↦
             if gkr.1.1 = 0 then none
-            else tailRun L ws.1 (eqKernel ws.1) beta.1 gkr.1.2.1 gkr.1.2.2 gkr.2 := by
+            else tailRun L pub ws.1 (eqKernel ws.1) beta.1 gkr.1.2.1 gkr.1.2.2 gkr.2 := by
   simp only [verifyBusBalance, StateT.run_bind, pushL, fwRows,
     show LeanVM.Protocol.Verifier.busBits = 4 from rfl, Option.bind_eq_bind]
   refine congrArg ((sampleChallenges 4).run s0).bind ?_

@@ -3,7 +3,7 @@ module
 public import NativeRustcVmArm.Bus.AccumulateSide.Loop4
 public import NativeRustcVmArm.Bus.AccumulateSide.Padding
 
-/-! Indexed layout reads and the cubic padding span at `b29`. -/
+/-! Indexed layout reads and the cubic padding span at `b30`. -/
 
 namespace NativeRustcVmArm.Bus.AccumulateSide
 

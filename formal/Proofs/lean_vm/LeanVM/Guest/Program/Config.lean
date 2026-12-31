@@ -112,7 +112,7 @@ def N_GKR_SIDES : Nat := 3
 def N_GKR_TREES : Nat := N_GKR_SIDES
 def MU_CAP : Nat := LeanVM.Guest.Placeholders.MU_CAP
 
-/-! Bus blocks, flattened across the 3 sides (side s covers blocks [SIDE_BLOCK_START[s], SIDE_BLOCK_START[s+1])). The block STRUCTURE is protocol-fixed and baked: each block's coord range [BLOCK_COORD_OFF, +BLOCK_COORD_COUNT), per coord its COORD_TYPE kind (leaf.rs::Coord's, read on framework blocks only), COORD_CONST (a const's value, a product's or scaled column's K, else 0), and the kappa SOURCE map (BLOCK_KAPPA_SRC/ADJ: 0 = const adj, 1 = log_mem, 2+t = tau_t). The block SHAPES are all reconstructed at runtime from the certified logs: kappa directly, the selector bits by pinned advice-decompositions. BLOCK_TABLE names the table a block's flush belongs to, or NO_TABLE for the framework blocks (boundary, memory seed/finalize, bytecode seed/finalize); it is also what marks a block as owned, an owned block's fingerprint being settled by the table sumcheck off its table's column evaluations. -/
+/-! Bus blocks, flattened across the 3 sides (side s covers blocks [SIDE_BLOCK_START[s], SIDE_BLOCK_START[s+1])). The block STRUCTURE is protocol-fixed and baked: each block's coord range [BLOCK_COORD_OFF, +BLOCK_COORD_COUNT), per coord its COORD_TYPE kind (leaf.rs::Coord's, read on framework blocks only), COORD_CONST (a const's value, a product's or scaled column's K, a public-input coordinate's limb, else 0), and the kappa SOURCE map (BLOCK_KAPPA_SRC/ADJ: 0 = const adj, 1 = log_mem, 2+t = tau_t). The block SHAPES are all reconstructed at runtime from the certified logs: kappa directly, the selector bits by pinned advice-decompositions. BLOCK_TABLE names the table a block's flush belongs to, or NO_TABLE for the framework blocks (boundary, public input, memory seed/finalize, bytecode seed/finalize); it is also what marks a block as owned, an owned block's fingerprint being settled by the table sumcheck off its table's column evaluations. -/
 
 def COORD_KIND_CONST : Nat := 0
 def COORD_KIND_COL : Nat := 1
@@ -120,6 +120,8 @@ def COORD_KIND_SCALED : Nat := 2
 def COORD_KIND_INDEX : Nat := 3
 def COORD_KIND_PUBLIC : Nat := 4
 def COORD_KIND_PROD : Nat := 5
+/-- Limb COORD_CONST of the public-input word a leaf reads: in_0 at leaf 0, in_1 at leaf 1 (a framework coordinate). -/
+def COORD_KIND_PUBLIC_INPUT : Nat := 7
 def NO_TABLE : Nat := LeanVM.Guest.Placeholders.NO_TABLE
 def SIDE_BLOCK_START : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.SIDE_BLOCK_START
 def N_BLOCKS : Nat := LeanVM.Guest.Placeholders.N_BLOCKS
@@ -396,7 +398,6 @@ def LIG_MIN_SHIFT_INV : Nat := LeanVM.Guest.Placeholders.LIG_MIN_SHIFT_INV
 
 def POINT_BUF_ZETA : Nat := 0
 def POINT_BUF_RHO : Nat := 1
-def POINT_BUF_PI : Nat := 2
 def POINT_BUF_QKECCAK_RHO : Nat := 3
 def POINT_BUF_KECCAK_OUT : Nat := 4
 def KECCAK_OUT_POOL : Nat := LeanVM.Guest.Placeholders.KECCAK_OUT_POOL

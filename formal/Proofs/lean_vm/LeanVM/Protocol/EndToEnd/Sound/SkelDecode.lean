@@ -835,9 +835,9 @@ theorem skel_claimedBytecodeValue (claim : BytecodeClaim) (w : List K) (p : List
 
 /-- **The bus phase's skeleton**, at the push side's depth: its forms one per table, its claims on
 no `KECCAK` virtual column. -/
-theorem skel_verifyBusBalance (layout : Verifier.Layout) :
-    SkelP (verifyBusBalance layout)
-      (skBus (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth)
+theorem skel_verifyBusBalance (layout : Verifier.Layout) (publicInput : Digest256) :
+    SkelP (verifyBusBalance layout publicInput)
+      (skBus (busLayout [0, 1, layout.logMemory, layout.logBytecode] layout.push).depth)
       fun r ↦ r.forms.length = tables.length ∧ OffKeccak r.claims := by
   unfold verifyBusBalance
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
@@ -866,13 +866,14 @@ theorem skel_verifyBusBalance (layout : Verifier.Layout) :
 /-- The bus phase's skeleton with its bytecode value checked by `ev` without a transcript
 operation. -/
 theorem skel_verifyBusBalanceEv (ev : List K → List E → E → VerifierProgram Unit)
-    (hev : ∀ w p v, SkelP (ev w p v) [] fun _ ↦ True) (layout : Verifier.Layout) :
-    SkelP (verifyBusBalanceEv ev layout)
-      (skBus (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth)
+    (hev : ∀ w p v, SkelP (ev w p v) [] fun _ ↦ True) (layout : Verifier.Layout)
+    (publicInput : Digest256) :
+    SkelP (verifyBusBalanceEv ev layout publicInput)
+      (skBus (busLayout [0, 1, layout.logMemory, layout.logBytecode] layout.push).depth)
       fun r ↦ r.forms.length = tables.length ∧ OffKeccak r.claims := by
   unfold verifyBusBalanceEv
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  exact ((skel_verifyBusBalance layout).bind fun _ hr ↦ (hev _ _ _).bind fun _ _ ↦
+  exact ((skel_verifyBusBalance layout publicInput).bind fun _ hr ↦ (hev _ _ _).bind fun _ _ ↦
     SkelP.ret (Q := fun r : BusResult ↦ r.forms.length = tables.length ∧ OffKeccak r.claims)
       hr).mono (by simp) fun _ h ↦ h
 
@@ -1026,23 +1027,6 @@ theorem skel_tablePhaseClaims (layout : Verifier.Layout) (bus : BusResult)
         (KL.append (KL.of_off hbus.2) hcl)).mono (by simp [skTablePhase])
     fun _ h ↦ h
 
-/-! ### The public input -/
-
-theorem skel_publicInputPhase (layout : Verifier.Layout) (publicInput : Digest256) :
-    SkelP (publicInputPhase layout publicInput) [.sample] OffKeccak := by
-  rw [publicInputPhase_eq]
-  refine (skel_sampleChallenge.bind fun c _ ↦ (skel_liftOption _).mono rfl fun cl hcl ↦ ?_).mono
-    rfl fun _ h ↦ h
-  rw [publicClaimsOf_spec hcl]
-  obtain ⟨h0, h1, h2, -, -⟩ := bus_columns_off
-  intro c hc
-  simp only [publicClaims, List.zipWith_cons_cons, List.zipWith_nil_left, List.map_cons,
-    List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hc
-  rcases hc with rfl | rfl | rfl
-  · exact h0
-  · exact h1
-  · exact h2
-
 /-! ### The Keccak reduction -/
 
 /-- The skeleton of a Keccak layer at a point of `P` coordinates. -/
@@ -1159,8 +1143,8 @@ theorem skel_ringSwitch (point s : List E) : SkelP (ringSwitch point s) skRing f
 
 /-- The skeleton of the front phases. -/
 def skFront (layout : Verifier.Layout) : List Op :=
-  skBus (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth ++
-    skTablePhase layout.tableLogHeights ++ [Op.sample] ++ skKeccak (kLen layout.tableLogHeights)
+  skBus (busLayout [0, 1, layout.logMemory, layout.logBytecode] layout.push).depth ++
+    skTablePhase layout.tableLogHeights ++ skKeccak (kLen layout.tableLogHeights)
 
 /-- **The front phases' skeleton**, fixed by the layout. -/
 theorem skel_frontProg (ev : List K → List E → E → VerifierProgram Unit)
@@ -1169,11 +1153,9 @@ theorem skel_frontProg (ev : List K → List E → E → VerifierProgram Unit)
       fun _ ↦ True := by
   unfold EndToEnd.Front.frontProg
   simp only [VerifierProgram.bind_eq]
-  exact ((skel_verifyBusBalanceEv ev hev layout).bind fun bus hbus ↦
+  exact ((skel_verifyBusBalanceEv ev hev layout pd).bind fun bus hbus ↦
     (skel_tablePhaseClaims layout bus hbus).bind fun cl hcl ↦
-    (skel_publicInputPhase layout pd).bind fun pc hpc ↦
-    skel_keccakPhaseClaims layout _ (KL.append hcl (KL.of_off hpc))
-      (kLen_eq layout.tableLogHeights).symm).mono
+    skel_keccakPhaseClaims layout _ hcl (kLen_eq layout.tableLogHeights).symm).mono
     (by simp [skFront, List.append_assoc]) fun _ h ↦ h
 
 end

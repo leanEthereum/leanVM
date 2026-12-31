@@ -124,29 +124,39 @@ example (r : Var BytecodeRow K) : (bytecodeTable.main r).operations 0 =
   rfl
 
 /-- The verifier of `prog`: push `(1, 1)`, pull `(prog.pcFinal, 1)`, both constants, on the state
-pair (specification §6.1; `layout.rs`). -/
+pair (specification §6.1; `layout.rs`), then per cell `g^x`, `x < 2`, pull `(g^x, 1, in_x)` and
+push `(g^x, g, in_x)` on the memory pair (`sec:memchan`). -/
 example (prog : LeanIsaProgram) (pi : Var PublicIO K) :
     ((leanIsaVerifier prog).main pi).operations.interactions =
     [⟨StatePush.toRaw, .push, 1, toElements (⟨1, 1⟩ : Registers (Expression K))⟩,
      ⟨StatePull.toRaw, .pull, 1,
-       toElements (⟨Expression.const prog.pcFinal, 1⟩ : Registers (Expression K))⟩] :=
+       toElements (⟨Expression.const prog.pcFinal, 1⟩ : Registers (Expression K))⟩,
+     ⟨MemPull.toRaw, .pull, 1, toElements (⟨Expression.const (addressOfIndex 0), 1,
+       #v[pi.lanes[0], pi.lanes[1], 0]⟩ : MemMsg (Expression K))⟩,
+     ⟨MemPush.toRaw, .push, 1, toElements (⟨Expression.const (addressOfIndex 0), Expression.const g,
+       #v[pi.lanes[0], pi.lanes[1], 0]⟩ : MemMsg (Expression K))⟩,
+     ⟨MemPull.toRaw, .pull, 1, toElements (⟨Expression.const (addressOfIndex 1), 1,
+       #v[pi.lanes[2], pi.lanes[3], 0]⟩ : MemMsg (Expression K))⟩,
+     ⟨MemPush.toRaw, .push, 1, toElements (⟨Expression.const (addressOfIndex 1), Expression.const g,
+       #v[pi.lanes[2], pi.lanes[3], 0]⟩ : MemMsg (Expression K))⟩] :=
   rfl
 
 /-- The seed count is the word `1 = g^0`. -/
 example (env : Environment K) : Expression.eval env (1 : Expression K) = addressOfIndex 0 := by
   simp only [circuit_norm]; rfl
 
-/-- The verifier has no local witness: its circuit operations, the two interactions, allocate
-no cell. -/
+/-- The verifier has no local witness: its circuit operations, its interactions, allocate no
+cell. -/
 example (prog : LeanIsaProgram) (pi : Var PublicIO K) :
     Operations.localLength ((leanIsaVerifier prog).main pi).circuitOperations = 0 := by
   simp only [circuit_norm, leanIsaVerifier]
 
-/-- The verifier's constraints hold for every program and public input over every data. -/
+/-- The verifier asserts nothing: its constraints hold for every program and public input over
+every data. -/
 example (prog : LeanIsaProgram) (pi : PublicIO K) (data : ProverData K) :
-    ConstraintsHold.Completeness (rowEnv data)
+    Operations.ConstraintsHold (rowEnv data).toEnvironment
       ((leanIsaVerifier prog).main (const pi)).circuitOperations := by
-  simp only [circuit_norm, leanIsaVerifier, StatePull, -BitVec.reduceNeg]
+  simp only [circuit_norm, leanIsaVerifier, -BitVec.reduceNeg]
 
 /-- The two boundary states are the run's: `(1, 1)`, and `(g^(N_prog - 1), 1)`, which is
 `(g^1, 1)` for the fixture's two-slot program. -/

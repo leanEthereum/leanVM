@@ -14,7 +14,7 @@ public import NativeRustcVm.Sumcheck.RoundPoly
 `Gives.foldlM`). Phase 1's layout holds the bytecode, its stack's log-size and memory column `0`'s
 variable count are at most `30`, and it reads no root (`readAnnouncedSizes_some`); phase 2's
 commitment adds one root (`commitStack_roots`), ring switching none (`ringSwitch_roots`). The bus
-returns five claims (`verifyBusBalance_claims`), the public input three (`publicInputPhase_size`);
+returns five claims (`verifyBusBalance_claims`);
 the table sumcheck six tables' points and evaluations, table `t`'s evaluations `widths[t]` long at
 its point's first `heights[t]` coordinates (`tablePhase_shape`), then one claim per committed table
 column (`tableColumnClaims_size`).
@@ -154,20 +154,16 @@ theorem commitStack_roots (logN lanes rate : Nat) : GrowsRoots 1 (commitStack lo
 theorem ringSwitch_roots (s : Array EW) : KeepsRoots (ringSwitch s) := by
   unfold ringSwitch; keeps
 
-/-! ## Phases 3 and 5: the claims' counts -/
+/-! ## Phase 3: the claims' count -/
 
 /-- **The bus** returns five claims. -/
-theorem verifyBusBalance_claims (L : LayoutW) : Gives (verifyBusBalance L) (·.claims.size = 5) := by
+theorem verifyBusBalance_claims (L : LayoutW) (P : Vector UInt64 4) :
+    Gives (verifyBusBalance L P) (·.claims.size = 5) := by
   unfold verifyBusBalance
   refine Gives.bind fun _ ↦ Gives.bind fun _ ↦ Gives.bind fun _ ↦ Gives.bind fun _ ↦ ?_
   refine (readScalars_gives 3).bind' fun _ hmem ↦ ?_
   gives
   simp [hmem]
-
-/-- **The public input** returns three claims. -/
-theorem publicInputPhase_size (L : LayoutW) (P : Vector UInt64 4) :
-    Gives (publicInputPhase L P) (·.size = 3) := by
-  unfold publicInputPhase; gives
 
 /-! ## Phase 4: the tables' evaluations -/
 

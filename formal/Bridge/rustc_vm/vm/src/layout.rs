@@ -261,7 +261,7 @@ pub fn log2_ceil(value: u64) -> usize {
     crate::field::bit_length(value.saturating_sub(1))
 }
 
-/// The most sizes `stackOffsets` takes: a bus side's three framework blocks and its blocks, or the
+/// The most sizes `stackOffsets` takes: a bus side's four framework blocks and its blocks, or the
 /// committed columns.
 pub const MAX_SIZES: usize = crate::data::STACKED_COLUMN_COUNT;
 

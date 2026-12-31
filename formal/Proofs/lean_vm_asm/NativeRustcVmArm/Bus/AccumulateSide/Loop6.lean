@@ -28,19 +28,19 @@ theorem tablePaddingMul (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       FormBufAt m'.dmem m0.regs.X2.toBitVec (gf m0 (BA L rows bl) j) →
       NativeRustcVm.EWAt m'.dmem (frameWord m0 176) (sp1 SL m0 (BA L rows bl) j) →
       FormsAt m'.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm (j + 1)).1 →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b31Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b30Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b32Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b31Offset)⟩ := by
   have hwf := wf0 h hst.fr.kept
   have hh := hst.lift (by decide) 0 []
   refine St.run (A := 0) (rs := []) (sz := [368]) h.stack rfl
-    (b30_in_code.trans hp.1 (by simp [b30])) run_b30 hst.fr hh hwf (matchF h hst.fr.sp)
+    (b31_in_code.trans hp.1 (by simp [b31])) run_b31 hst.fr hh hwf (matchF h hst.fr.sp)
     rfl (by decide) (D' := tablePadKept) (E := []) (by decide) (by decide)
     (fun _ _ ↦ holds_nil _ _ _) ?_
   intro st hs pc hf
   have hm : st.data.dmem = m.dmem := hs.dmem_eq hwf rfl
   have hs' : St m0 (TV SL m0 L rows bl Fm j) tablePadKept st.data := by
     simpa only [List.append_nil] using hf
-  rw [show k + b30Offset + b30.length = k + b31Offset by rw [Nat.add_assoc, b30_next]] at pc
+  rw [show k + b31Offset + b31.length = k + b32Offset by rw [Nat.add_assoc, b31_next]] at pc
   refine St.mulLocalFrame h hmul hs' (o := 176) (a := 248) (b := 224)
     (by decide) (by decide) (by decide) (by decide) pc
     (hs.regs .X0 _ rfl) (hs.regs .X1 _ rfl) (hs.regs .X2 _ rfl) (hm.symm ▸ hsel) (hm.symm ▸ hpw)
@@ -55,24 +55,24 @@ theorem tableEvaluate (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (hmul : NativeRustcVm.EWAt m.dmem (frameWord m0 176) (sp1 SL m0 (BA L rows bl) j))
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm (j + 1)).1)
     {R : MachineState → Prop}
-    (cont : ∀ m', St m0 (TV SL m0 L rows bl Fm j) tablePadKept m' →
+    (cont : ∀ m', St m0 (TV SL m0 L rows bl Fm j) tableLatchKept m' →
       NativeRustcVm.EWAt m'.dmem (frameWord m0 176) (sp1 SL m0 (BA L rows bl) j) →
       NativeRustcVm.EWAt m'.dmem (frameWord m0 224) (ev m0 (BA L rows bl) j) →
       FormsAt m'.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm (j + 1)).1 →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b32Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b31Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b33Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b32Offset)⟩ := by
   let f := gf m0 (BA L rows bl) j
   let o := (blk (BA L rows bl) j).owner
   have hown : o < 6 := blockOwner h hj
   have hwf := wf0 h hst.fr.kept
   have hh := hst.lift (by decide) 0 []
   refine St.run (A := 0) (rs := []) (sz := [368]) h.stack rfl
-    (b31_in_code.trans hp.1 (by simp [b31])) run_b31 hst.fr hh hwf (matchF h hst.fr.sp)
-    rfl (by decide) (D' := tablePadKept) (E := []) (by decide) (by decide)
+    (b32_in_code.trans hp.1 (by simp [b32])) run_b32 hst.fr hh hwf (matchF h hst.fr.sp)
+    rfl (by decide) (D' := tableLatchKept) (E := []) (by decide) (by decide)
     (fun _ _ ↦ holds_nil _ _ _) ?_
   intro st hs pc hf
   have hm : st.data.dmem = m.dmem := hs.dmem_eq hwf rfl
-  have hs' : St m0 (TV SL m0 L rows bl Fm j) tablePadKept st.data := by
+  have hs' : St m0 (TV SL m0 L rows bl Fm j) tableLatchKept st.data := by
     simpa only [List.append_nil] using hf
   have h0 : st.data.regs.X0.toBitVec = frameWord m0 224 := hs.regs .X0 _ rfl
   have h1 : st.data.regs.X1.toBitVec = off m0.regs.X2.toBitVec 8 := by
@@ -102,7 +102,7 @@ theorem tableEvaluate (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     · rw [h1, hm]; exact hg.terms
     · rw [h1, h2]; exact Bus.Fr.readable hs'.fr ht.1
     · rw [h1, h2]; exact Bus.Fr.offStack hs'.fr h.stack ht.2 le_ev
-  rw [show k + b31Offset + b31.length = k + b32Offset by rw [Nat.add_assoc, b31_next]] at pc
+  rw [show k + b32Offset + b32.length = k + b33Offset by rw [Nat.add_assoc, b32_next]] at pc
   refine St.call h hs' le_ev (lo := 224) (n := 24) (by decide) (by decide) (hev f) pc hpre ?_ ?_
   · intro m' hq
     have hc : Changes st.data m' evaluateStack (frameWord m0 224) 24 := h0 ▸ hq.2.1

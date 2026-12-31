@@ -96,8 +96,8 @@ type BlockOwners = [Vec<Option<(usize, usize)>>; 3];
 /// Each table's `(column base, committed column count)` in the global schema.
 type TableSpans = Vec<(usize, usize)>;
 
-/// Blocks sourced from a table's height belong to it; the boundary, memory and
-/// bytecode blocks belong to none and keep their own column claims at ζ.
+/// Blocks sourced from a table's height belong to it; the boundary, public input, memory
+/// and bytecode blocks belong to none and keep their own column claims at ζ.
 fn block_owners(log_bytecode: usize, sides: [usize; 3]) -> BlockOwners {
     let src = block_kappa_sources(log_bytecode);
     let mut it = src
@@ -261,6 +261,7 @@ fn prove_execution(
                 &l.count,
                 &cols,
                 program.stacked_bytecode(),
+                public_input,
                 &owners,
                 &spans,
                 &mut ps,
@@ -277,17 +278,12 @@ fn prove_execution(
     // The table sumcheck was the virtual columns' last reader.
     drop(std::mem::take(&mut w.virt));
 
-    // The PI binding (§sec:e2e-pi) transmits nothing: its claims are the public
-    // input's limb lines at `r_pi`, which the verifier evaluates itself. `r_pi`
-    // is still a challenge, squeezed after the commitment so the memory cannot
-    // be chosen to fit it.
-    let r_pi = ps.sample();
     let output = keccak_output_claim(&mut ps, &table_claims);
     let l = &w.layout;
     // Memory binds every step's input and output words. Their value columns have no
     // placement: the input lanes route to q_keccak through `slot_claims`, the virtual
     // columns' claims are the Keccak reduction's.
-    let slots = finish_claims(l, bus.claims, &table_claims, r_pi, public_input);
+    let slots = finish_claims(l, bus.claims, &table_claims);
 
     // Run the Keccak reduction over the witness rebuilt from q_keccak's input
     // states; it ends on a ring-switched claim on the committed `q_keccak`,
@@ -314,15 +310,12 @@ fn prove_execution(
 
 /// Everything the PCS has to open, in the ORDER that feeds the batch's weights:
 /// the bus's framework claims, then the table sumcheck's per-table column claims (less the
-/// virtual `KECCAK` columns', which go to the Keccak reduction), then the three public-input limb
-/// claims, each located in its committed slot. Every verifier assembles the same list in
-/// the same order.
+/// virtual `KECCAK` columns', which go to the Keccak reduction), each located in its committed slot.
+/// Every verifier assembles the same list in the same order.
 fn finish_claims(
     l: &Layout,
     bus_claims: Vec<ColumnClaim>,
     table_claims: &[table_sumcheck::Claims],
-    r_pi: F192,
-    public_input: [F192; 2],
 ) -> Vec<pcs::StackClaim> {
     let mut claims = bus_claims;
     claims.reserve(N_COLUMNS - NUM_GLOBAL_COLUMNS);
@@ -339,28 +332,7 @@ fn finish_claims(
             });
         }
     }
-    claims.extend(bind_pi_claim(r_pi, public_input, l));
     slot_claims(l, claims)
-}
-
-/// The public-input binding (§sec:e2e-pi): each committed `MEM` limb at
-/// `(r, 0,…,0)` must equal the line through that limb of `public_input[0]` and `public_input[1]`.
-/// The public input is the statement, so both sides evaluate the lines
-/// themselves and build byte-identical claims from their layouts; the prover
-/// sends nothing.
-fn bind_pi_claim(r: F192, public_input: [F192; 2], l: &Layout) -> [ColumnClaim; 3] {
-    let [a, b] = public_input;
-    let limbs = [(a.c0, b.c0), (a.c1, b.c1), (a.c2, b.c2)];
-    let mut point = vec![F192::ZERO; l.window(MEMORY_0).1];
-    point[0] = r;
-    [MEMORY_0, MEMORY_1, MEMORY_2].map(|col| {
-        let (x, y) = limbs[col - MEMORY_0];
-        ColumnClaim {
-            col,
-            point: point.clone(),
-            value: primitives::multilinear::interp_k(F64(x), F64(y), r),
-        }
-    })
 }
 
 /// A field element in the `verifier` crate's type, and back: the same limbs, no arithmetic.

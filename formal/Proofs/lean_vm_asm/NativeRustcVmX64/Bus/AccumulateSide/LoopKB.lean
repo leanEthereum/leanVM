@@ -31,7 +31,7 @@ private theorem known_select (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (
   let V := frontV SL m0 i 0
   let p := fpl SL i
   have hpl := fw_place h hif
-  have hinP : In m0 pa 16 := In.sub h.slIn (by change 16 + 16 * i + 16 ≤ 968; omega) (by decide)
+  have hinP : In m0 pa 16 := In.sub h.slIn (by change 16 + 16 * i + 16 ≤ 984; omega) (by decide)
   have hfp := h.fp (by omega : 0 < nA m0)
   have hinF : In m0 fa 24 := In.sub hfp (by omega) (by decide)
   have hwf : e.WFRo := wfRo h hst.fr.kept (by
@@ -57,10 +57,10 @@ private theorem known_select (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (
       rw [off_off, Nat.add_comm (24 * i) 16], trivial⟩⟩)
   have x0 : e.load 2 0 8 = BitVec.ofNat 64 p.variableCount :=
     St.load h hst noWrites_outs h.slIn (rest := rs) (ret := ret) (r := 2)
-      (j := 16 + 16 * i) (o' := 0) rfl (by change 16 + 16 * i + 0 + 8 ≤ 968; omega) hpl.2.2.1
+      (j := 16 + 16 * i) (o' := 0) rfl (by change 16 + 16 * i + 0 + 8 ≤ 984; omega) hpl.2.2.1
   have x1 : e.load 2 8 8 = BitVec.ofNat 64 p.index :=
     St.load h hst noWrites_outs h.slIn (rest := rs) (ret := ret) (r := 2)
-      (j := 16 + 16 * i) (o' := 8) rfl (by change 16 + 16 * i + 8 + 8 ≤ 968; omega)
+      (j := 16 + 16 * i) (o' := 8) rfl (by change 16 + 16 * i + 8 + 8 ≤ 984; omega)
       (by rw [← off_off]; exact hpl.2.2.2)
   have hx : NativeRustcVm.EWAt m0.dmem fa ((fpsA m0).getD i 0) := by
     have hl : i < (NativeRustcVm.ewsOf m0.dmem (stackArg m0 2) (nA m0)).length := by simpa using hip
@@ -194,7 +194,7 @@ private theorem known_add (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (by decide) (wfRo h hst.fr.kept (by intro q hq; cases List.mem_singleton.mp hq; exact h.argsIn.1))
     (hst.mt ⟨rfl, rfl, trivial⟩ trivial trivial argAliases_ok) (by decide +kernel) (by decide +kernel)
     (by decide) (by decide +kernel) fun st _ hpc hh hfresh ↦ ?_
-  have hlim : cA SL m0 ≤ 3 := Nat.le_trans (Nat.min_le_right _ _) h.fw.1
+  have hlim : cA SL m0 ≤ 4 := Nat.le_trans (Nat.min_le_right _ _) h.fw.1
   have h13 := hst.hd.reg (r := .r13) (i := 21) (by decide)
   have h14 := hst.hd.reg (r := .r14) (i := 22) (by decide)
   have hb : (Lw 8).eval e = BitVec.ofNat 64 (16 * cA SL m0) := hst.hd.load (r := 0) (o := 16) (i := 19) (by decide)

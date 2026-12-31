@@ -7,7 +7,7 @@ public import NativeRustcVm.Bus.Rep
 /-!
 # `verify_execution`: the bytecode's claim
 
-`b19` calls `Program::evaluate` on the bus's bytecode point, with `Work.low` and `Work.scaled` as
+`b17` calls `Program::evaluate` on the bus's bytecode point, with `Work.low` and `Work.scaled` as
 scratch and its result at SP + 16. The following blocks reject `None` and compare the three limbs
 with the bus's claimed value. This last phase leaves the transcript unchanged.
 -/
@@ -133,7 +133,7 @@ private theorem ew_beq (c v : EW) :
   simp only [Bool.and_eq_true, beq_iff_eq, EW.mk.injEq, and_assoc]
 
 private theorem compareValue (hp : Placed code k) (g : Geo a m0) {st : MachineState}
-    (h : At m0 st.data) (hpc : st.pc = Host.addrOf (k + b21Offset))
+    (h : At m0 st.data) (hpc : st.pc = Host.addrOf (k + b19Offset))
     (hx : st.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 149976)
     {s : TState} (hts : TStateAt st.data.dmem m0.regs.X0.toBitVec a s) (c v : EW)
     (hc : EWAt st.data.dmem (off (evalFrame m0) 24) c)
@@ -149,28 +149,28 @@ private theorem compareValue (hp : Placed code k) (g : Geo a m0) {st : MachineSt
     from off_off _ 151592 16] at hv2
   rw [ew_beq]
   have hm := cmpEnv_match h g hx
-  refine exec_at (hb21 hp) run_cmp0 (evalEnv_ok h g) hpc hm fun st1 hm1 hpc1 ↦ ?_
+  refine exec_at (hb19 hp) run_cmp0 (evalEnv_ok h g) hpc hm fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨h1, hd1⟩ := evalBlock h g hm hm1 (by decide) rfl
   have hz1 : st1.data.regs.X0 = 0 := UInt64.toBitVec_inj.mp (hm1.regs .X0 (.lit 0) rfl)
   have hx1 : st1.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 149976 :=
     hm1.regs .X22 (.ptr 1 149976) rfl
   change st1.pc = (if (limbEq 24 151592).not.eval (evalEnv m0 st.data) then
-    Labels.label label_14 else Host.addrOf (k + b21Offset + b21.length)) at hpc1
+    Labels.label label_13 else Host.addrOf (k + b19Offset + b19.length)) at hpc1
   rw [show (limbEq 24 151592).not.eval (evalEnv m0 st.data) = !(c.c0 == v.c0) from
     congrArg Bool.not (limbEq_eval hc0 hv0)] at hpc1
   cases h0 : c.c0 == v.c0 with
   | false =>
     simp only [h0, Bool.not_false, ↓reduceIte] at hpc1
-    exact exitNone hp g h1 (hpc1.trans (lbl_14 hp)) hz1
+    exact exitNone hp g h1 (hpc1.trans (lbl_13 hp)) hz1
   | true =>
-    simp only [h0, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b21_next] at hpc1
+    simp only [h0, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b19_next] at hpc1
     have hm := cmpEnv_match h1 g hx1
-    refine exec_at (hb22 hp) run_cmp1 (evalEnv_ok h1 g) hpc1 hm fun st2 hm2 hpc2 ↦ ?_
+    refine exec_at (hb20 hp) run_cmp1 (evalEnv_ok h1 g) hpc1 hm fun st2 hm2 hpc2 ↦ ?_
     obtain ⟨h2, hd2⟩ := evalBlock h1 g hm hm2 (by decide) rfl
     have hx2 : st2.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 149976 :=
       hm2.regs .X22 (.ptr 1 149976) rfl
     change st2.pc = (if (limbEq 32 151600).not.eval (evalEnv m0 st1.data) then
-      Labels.label label_14 else Host.addrOf (k + b22Offset + b22.length)) at hpc2
+      Labels.label label_13 else Host.addrOf (k + b20Offset + b20.length)) at hpc2
     rw [show (limbEq 32 151600).not.eval (evalEnv m0 st1.data) = !(c.c1 == v.c1) from
       congrArg Bool.not (limbEq_eval (hd1 ▸ hc1) (hd1 ▸ hv1))] at hpc2
     cases h1eq : c.c1 == v.c1 with
@@ -178,11 +178,11 @@ private theorem compareValue (hp : Placed code k) (g : Geo a m0) {st : MachineSt
       simp only [h1eq, Bool.not_false, ↓reduceIte] at hpc2
       have hz2 : st2.data.regs.X0 = 0 :=
         (UInt64.toBitVec_inj.mp (hm2.regs .X0 (.reg .X0) rfl)).trans hz1
-      exact exitNone hp g h2 (hpc2.trans (lbl_14 hp)) hz2
+      exact exitNone hp g h2 (hpc2.trans (lbl_13 hp)) hz2
     | true =>
-      simp only [h1eq, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b22_next] at hpc2
+      simp only [h1eq, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b20_next] at hpc2
       have hm := cmpEnv_match h2 g hx2
-      refine exec_at (hb23 hp) run_cmp2 (evalEnv_ok h2 g) hpc2 hm fun st3 hm3 hpc3 ↦ ?_
+      refine exec_at (hb21 hp) run_cmp2 (evalEnv_ok h2 g) hpc2 hm fun st3 hm3 hpc3 ↦ ?_
       obtain ⟨h3, hd3⟩ := evalBlock h2 g hm hm3 (by decide) rfl
       have he := limbEq_eval (st := st2.data) (i := 40) (j := 151608)
         (hd2 ▸ hd1 ▸ hc2) (hd2 ▸ hd1 ▸ hv2)
@@ -192,7 +192,7 @@ private theorem compareValue (hp : Placed code k) (g : Geo a m0) {st : MachineSt
         refine hr.trans ?_
         simp only [Sym.eval, SBool.eval, he]
         cases c.c2 == v.c2 <;> rfl
-      refine Eventually.mono (exitRet hp g h3 (hpc3.trans (lbl_14 hp)))
+      refine Eventually.mono (exitRet hp g h3 (hpc3.trans (lbl_13 hp)))
         fun u ⟨e1, e2, e3, es⟩ ↦ ⟨e1, ?_, ?_, by rw [e3]; exact h3.body.same, es⟩
       · rw [e2, hv']
         cases c.c2 == v.c2 <;> rfl
@@ -204,14 +204,14 @@ private theorem compareValue (hp : Placed code k) (g : Geo a m0) {st : MachineSt
         · cases hs'
 
 private theorem evalResult (hp : Placed code k) (g : Geo a m0) {st : MachineState}
-    (h : At m0 st.data) (hpc : st.pc = Host.addrOf (k + b20Offset))
+    (h : At m0 st.data) (hpc : st.pc = Host.addrOf (k + b18Offset))
     (hx : st.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 149976)
     {s : TState} (hts : TStateAt st.data.dmem m0.regs.X0.toBitVec a s) (v : EW) (ev : Option EW)
     (hout : OptEWAt st.data.dmem (off (evalFrame m0) 16) ev)
     (hv : EWAt st.data.dmem (off m0.regs.X4.toBitVec 151592) v) :
     Eventually (step1 Host.exe) (Done a m0 (ev.bind fun c ↦ if c == v then some ((), s) else none)) st := by
   have hm := cmpEnv_match h g hx
-  refine exec_at (hb20 hp) run_evalTag (evalEnv_ok h g) hpc hm fun st' hm' hpc' ↦ ?_
+  refine exec_at (hb18 hp) run_evalTag (evalEnv_ok h g) hpc hm fun st' hm' hpc' ↦ ?_
   obtain ⟨h', hd⟩ := evalBlock h g hm hm' (by decide) rfl
   have hx' : st'.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 149976 :=
     hm'.regs .X22 (.ptr 1 149976) rfl
@@ -224,11 +224,11 @@ private theorem evalResult (hp : Placed code k) (g : Geo a m0) {st : MachineStat
   cases ev with
   | none =>
     simp only [htag hout, show ((0 : UInt64) == 0) = true from rfl, ↓reduceIte] at hpc'
-    exact fail hp g h' (hpc'.trans (lbl_13 hp))
+    exact fail hp g h' (hpc'.trans (lbl_12 hp))
   | some c =>
     obtain ⟨ht, hc⟩ := hout
     simp only [htag ht, show ((1 : UInt64) == 0) = false from rfl, Bool.false_eq_true, ↓reduceIte,
-      Nat.add_assoc, b20_next] at hpc'
+      Nat.add_assoc, b18_next] at hpc'
     rw [off_off] at hc
     exact compareValue hp g h' hpc' hx' (hd ▸ hts) c v (hd ▸ hc) (hd ▸ hv)
 
@@ -318,12 +318,12 @@ private theorem evalWrites_where (g : Geo a m0) {st : MachineData} (h : At m0 st
   · have hr := h.inStk g hN hq
     exact Or.inl (by clear * - hs hN hr; omega)
 
-/-- From `b19`, evaluate the bytecode at the bus's point and return its claim's verdict. -/
+/-- From `b17`, evaluate the bytecode at the bus's point and return its claim's verdict. -/
 theorem callEval (hp : Placed code k)
     (hpe : Spec (Labels.label NativeRustcVmArm.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
       ProgramEvaluatePost)
     (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
-    (hpc : st.pc = Host.addrOf (k + b19Offset))
+    (hpc : st.pc = Host.addrOf (k + b17Offset))
     {s : TState} (hts : TStateAt st.data.dmem m0.regs.X0.toBitVec a s)
     {bus : BusResultW} (hbus : BytecodeClaimAt st.data.dmem m0.regs.X4.toBitVec bus) :
     Eventually (step1 Host.exe)
@@ -335,7 +335,7 @@ theorem callEval (hp : Placed code k)
     evalEnv_match h g ⟨by
       show st.data.regs.X21.toBitVec = m0.regs.X4.toBitVec + 0#64
       rw [h.x21, BitVec.add_zero], trivial⟩
-  refine exec_at (hb19 hp) run_evalCall (evalEnv_ok h g) hpc hm fun st1 hm1 hpc1 ↦ ?_
+  refine exec_at (hb17 hp) run_evalCall (evalEnv_ok h g) hpc hm fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨h1, hd1⟩ := evalBlock h g hm hm1 (by decide) rfl
   have hsz : bus.bytecodePoint.size ≤ 67 := by simpa only [Array.length_toList] using hbound
   have hdCount : bus.bytecodePoint.toList.length.toUInt64.toNat = bus.bytecodePoint.size := by
@@ -405,7 +405,7 @@ theorem callEval (hp : Placed code k)
       omega
     · have := g.inW (by decide) (by decide) hw
       omega)) (n := 24) le_rfl
-  have hpc2' : st2.pc = Host.addrOf (k + b20Offset) := hpc2.trans (by rw [Nat.add_assoc, b19_next])
+  have hpc2' : st2.pc = Host.addrOf (k + b18Offset) := hpc2.trans (by rw [Nat.add_assoc, b17_next])
   have h22 : st2.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 149976 := by
     rw [show st2.data.regs.X22 = st1.data.regs.X22 from hsv.1 .X22 rfl]
     exact e22

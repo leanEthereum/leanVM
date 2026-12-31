@@ -40,20 +40,20 @@ private theorem advanceHead {m : MachineData} {j : Nat}
     (show tableHead.all (fun p ↦ decide (p.2 < 38 ∨ p.2 = 47)) = true by decide) p hp)
   exact he.trans (advanceValue hsmall)
 
-/-- `b33` performs the three XORs, reloads the scratch and beta cursors, and decides whether
+/-- `b34` performs the three XORs, reloads the scratch and beta cursors, and decides whether
 another input block remains. -/
 theorem tableLatch (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    {j : Nat} (hj : j < bl.length) {m : MachineData} (hst : St m0 (TV SL m0 L rows bl Fm j) tablePadKept m)
+    {j : Nat} (hj : j < bl.length) {m : MachineData} (hst : St m0 (TV SL m0 L rows bl Fm j) tableLatchKept m)
     (ht : NativeRustcVm.EWAt m.dmem (frameWord m0 224) (pterm SL m0 (BA L rows bl) j))
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm (j + 1)).1)
     {R : MachineState → Prop}
     (again : ∀ m', j + 1 < bl.length → St m0 (TV SL m0 L rows bl Fm (j + 1)) tableHead m' →
       FormsAt m'.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm (j + 1)).1 →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b23Offset)⟩)
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b24Offset)⟩)
     (done : ∀ m', j + 1 = bl.length → St m0 (TV SL m0 L rows bl Fm j) tableExit m' →
       FormsAt m'.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm (j + 1)).1 →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b34Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b33Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b35Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b34Offset)⟩ := by
   let B := BA L rows bl
   let env := Env.ofMachine m [(base m0 F, F)]
   have hwf := wf0 h hst.fr.kept
@@ -70,11 +70,11 @@ theorem tableLatch (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     rw [BitVec.toNat_sub_of_le (by show 1 ≤ (bl.length - j) % 18446744073709551616; omega)]
     change (bl.length - j) % 18446744073709551616 - 1 = (bl.length - (j + 1)) % 18446744073709551616
     omega
-  let E : List (Sym × Nat) := [(.reg .X11, 130), (.reg .X23, 131), (.reg .X22, 132),
+  let E : List (Sym × Nat) := [(.reg .X11, 130), (.reg .X21, 131), (.reg .X22, 132),
     (.reg .X12, 133), (.reg .X13, 37)]
   let D := nextHead.filter (fun p ↦ !(E.contains p))
   refine St.run (A := 0) (rs := []) (sz := [368]) h.stack rfl
-    (b33_in_code.trans hp.1 (by simp [b33])) run_b33 hst.fr hh hwf (matchF h hst.fr.sp)
+    (b34_in_code.trans hp.1 (by simp [b34])) run_b34 hst.fr hh hwf (matchF h hst.fr.sp)
     rfl (by decide) (D' := D) (E := E) (by decide) (by decide) ?_ ?_
   · intro st hs p hp
     have h0 := tableLocalWord ht.limb0
@@ -122,12 +122,12 @@ theorem tableLatch (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     change st.pc = (if c.eval env then _ else _) at pc
     rw [he] at pc
     by_cases hj' : j + 1 < bl.length
-    · rw [ite_eq_left (by simp [hj']), hp.label (j := b23Offset) label_14_at] at pc
+    · rw [ite_eq_left (by simp [hj']), hp.label (j := b24Offset) label_15_at] at pc
       cases st with | mk data ptr =>
         dsimp at pc
         subst ptr
         exact again data hj' (advanceHead ⟨hf.fr, Holds.sub hf.hd (by decide)⟩) hG'
-    · rw [ite_eq_right (by simp [hj']), Nat.add_assoc, b33_next] at pc
+    · rw [ite_eq_right (by simp [hj']), Nat.add_assoc, b34_next] at pc
       cases st with | mk data ptr =>
         dsimp at pc
         subst ptr
@@ -138,17 +138,17 @@ theorem tableExitJump (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     {j : Nat} {m : MachineData} (hst : St m0 (TV SL m0 L rows bl Fm j) tableExit m)
     {R : MachineState → Prop}
     (cont : ∀ m', St m0 (TV SL m0 L rows bl Fm j) tableExit m' → m'.dmem = m.dmem →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b36Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b34Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b37Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b35Offset)⟩ := by
   have hwf := wf0 h hst.fr.kept
   have hh := hst.lift (by decide) 0 []
   refine St.run (A := 0) (rs := []) (sz := [368]) h.stack rfl
-    (b34_in_code.trans hp.1 (by simp [b34])) run_b34 hst.fr hh hwf (matchF h hst.fr.sp)
+    (b35_in_code.trans hp.1 (by simp [b35])) run_b35 hst.fr hh hwf (matchF h hst.fr.sp)
     rfl (by decide) (D' := tableExit) (E := []) (by decide) (by decide)
     (fun _ _ ↦ holds_nil _ _ _) ?_
   intro st hs pc hf
-  change st.pc = Labels.label ".LAccumulateSide_19" at pc
-  rw [hp.label (j := b36Offset) label_19_at] at pc
+  change st.pc = Labels.label ".LAccumulateSide_20" at pc
+  rw [hp.label (j := b37Offset) label_20_at] at pc
   have hm := hs.dmem_eq hwf rfl
   cases st with | mk data ptr =>
     dsimp at pc

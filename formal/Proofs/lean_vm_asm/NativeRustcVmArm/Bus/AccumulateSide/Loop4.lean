@@ -47,7 +47,7 @@ private theorem tableLookup_eval [Labels] {env : Env} {o c : Nat} (ho : o < 6)
   rw [hi, Nat.add_comm]
 
 set_option maxHeartbeats 800000 in
-/-- `b27`: add the current form into its slot, retaining scratch and the selector. -/
+/-- `b28`: add the current form into its slot, retaining scratch and the selector. -/
 theorem tableAddForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (has : ∀ f g, Spec (Labels.label NativeRustcVmArm.Vm.FormBufAddScaled.entryLabel)
       (FormBufAddScaledPre f g) (FormBufAddScaledPost f g))
@@ -61,8 +61,8 @@ theorem tableAddForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       FormBufAt m'.dmem m0.regs.X2.toBitVec (gf m0 (BA L rows bl) j) →
       NativeRustcVm.EWAt m'.dmem (frameWord m0 248) (tsl SL m0 j) →
       FormsAt m'.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm (j + 1)).1 →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b28Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b27Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b29Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b28Offset)⟩ := by
   let a := NativeRustcVmArm.rodataAddr .tables
   let b := m0.regs.X2.toBitVec
   let rs := [(a, 192), (b, 8)]
@@ -118,7 +118,7 @@ theorem tableAddForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   let E : List (Sym × Nat) := [(.reg .X23, 47), (.reg .X24, 46), (.reg .X29, 44), (.reg .X28, 45)]
   let D := tableAddKept.filter (fun p ↦ !(E.contains p))
   refine St.run (A := 0) (rs := rs) (sz := [368, 192, 8]) h.stack rfl
-    (b27_in_code.trans hp.1 (by simp [b27])) run_b27 hst.fr hh hwf hm rfl (by decide)
+    (b28_in_code.trans hp.1 (by simp [b28])) run_b28 hst.fr hh hwf hm rfl (by decide)
     (D' := D) (E := E) (by decide) (by decide) ?_ ?_
   · intro st hs p hp
     simp only [E, List.mem_cons, List.mem_nil_iff, or_false] at hp
@@ -159,7 +159,7 @@ theorem tableAddForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
           not_inRange_of_apart hs.1.2 hs.1.1.2 (Bus.stack_noWrap h.stack) hi)
     have hsel' := EWAt.of_same hsel
       (same_block (F_le h) hm' hwf (o := 248) (n := 24) (by decide) (by decide)) le_rfl
-    rw [show k + b27Offset + b27.length = k + b28Offset by rw [Nat.add_assoc, b27_next]] at pc
+    rw [show k + b28Offset + b28.length = k + b29Offset by rw [Nat.add_assoc, b28_next]] at pc
     have hd := slot_ok h hol
     have ht := formScratchTerms h hg.len_le
     have hmaps := frame_operand h stc.fr (o := 248) (n := 24) (by decide) (by decide) le_as
@@ -206,13 +206,13 @@ theorem tableAddForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       exact cont m' ⟨hf.fr, Holds.cons hf.hd htag⟩ hg''
         (EWAt.of_same hsel' hkeep le_rfl) hG''
 
-/-- `b28` checks the slot update's success word. -/
+/-- `b29` checks the slot update's success word. -/
 theorem tableAddTag (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     {j : Nat} {m : MachineData} (hst : St m0 (TV SL m0 L rows bl Fm j) tablePadReady m)
     {R : MachineState → Prop}
     (cont : ∀ m', St m0 (TV SL m0 L rows bl Fm j) tableAddKept m' → m'.dmem = m.dmem →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b29Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b28Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b30Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b29Offset)⟩ := by
   let env := Env.ofMachine m [(base m0 F, F)]
   have hwf := wf0 h hst.fr.kept
   have hh := hst.lift (by decide) 0 []
@@ -221,12 +221,12 @@ theorem tableAddTag (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     simp only [SBool.eval, Sym.eval, hv]
     decide
   refine St.run (A := 0) (rs := []) (sz := [368]) h.stack rfl
-    (b28_in_code.trans hp.1 (by simp [b28])) run_b28 hst.fr hh hwf (matchF h hst.fr.sp)
+    (b29_in_code.trans hp.1 (by simp [b29])) run_b29 hst.fr hh hwf (matchF h hst.fr.sp)
     rfl (by decide) (D' := tableAddKept) (E := []) (by decide) (by decide)
     (fun _ _ ↦ holds_nil _ _ _) ?_
   intro st hs pc hf
   change st.pc = (if (SBool.cmp .eq .W32 (.reg .X0) (.lit 0)).eval env then _ else _) at pc
-  rw [hc, ite_eq_right Bool.false_ne_true, Nat.add_assoc, b28_next] at pc
+  rw [hc, ite_eq_right Bool.false_ne_true, Nat.add_assoc, b29_next] at pc
   have hm := hs.dmem_eq hwf rfl
   cases st with | mk data ptr =>
     dsimp at pc

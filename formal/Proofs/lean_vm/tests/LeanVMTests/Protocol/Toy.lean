@@ -2,7 +2,7 @@
   LeanVMTests.Protocol.Toy
 
   The toy instance: one table of width three and height two on a stack of height eight, with one
-  push, one boundary pull, one count column and one public line. Every phase is tested on it.
+  push, one boundary pull and one count column. Every phase is tested on it.
 -/
 
 module
@@ -16,11 +16,10 @@ import Mathlib.Algebra.MvPolynomial.CommRing
 # The toy instance
 
 One table of width 3 and height 2 on a stack of height 8: column `i` at cells `2i, 2i + 1`, cells
-6 and 7 padding. Column 2 is the public line: its cell 0 is the public statement, its cell 1 is
-`0`, and its value on the line is sent. The table pushes `(0, X₀, 0, …)`
+6 and 7 padding. No clause reads column 2. The table pushes `(0, X₀, 0, …)`
 on every row, slot 0 its constant domain separator, and one boundary block pulls
-`(0, [1, 1], 0, …)`, the known column `[1, 1]` in slot 1, so the bus balances exactly when
-column 0 is `[1, 1]` in some order; column 1 is a count column; there is no Keccak region and no derived column;
+`(0, [v, v], 0, …)`, `v` the public statement, a stated column in slot 1, so the bus balances
+exactly when column 0 is `[v, v]` in some order; column 1 is a count column; there is no Keccak region and no derived column;
 the degree bound is 2.
 `M3Holds` on it is decided by evaluation, and each of its clauses can be made to fail alone
 (`tests/LeanVMTests/Protocol/TableSumcheck.lean`).
@@ -33,7 +32,7 @@ open LeanVM.Parameters LeanVM.Protocol CompPoly CPoly CMlPolynomialEval
 @[expose] public section
 
 /-- The tables of the toy: one table of height two and width three. -/
-abbrev shape : Shape := ⟨1, fun _ ↦ 1, fun _ ↦ 3⟩
+abbrev shape : Shape := ⟨1, fun _ ↦ 1, fun _ ↦ 3, K⟩
 
 /-- The columns of the toy: one table, three columns. -/
 abbrev Col : Type := shape.ColumnId
@@ -81,16 +80,15 @@ private theorem flush_totalDegree (k : Fin 16) : (flush.2.get k).totalDegree ≤
   · simp [CMvPolynomial.fromCMvPolynomial_X]
   · simp
 
-/-- The one boundary block: pulls `(0, [1, 1], 0, …)`. -/
+/-- The one boundary block: pulls `(0, [v, v], 0, …)`, `v` the statement. -/
 def boundary : BoundaryBlock shape where
   κ := 1
   side := .pull
-  coords := Vector.ofFn fun k ↦ if k.val = 1 then .known ⟨#v[1, 1]⟩ else .const 0
+  coords := Vector.ofFn fun k ↦ if k.val = 1 then .stated fun v ↦ ⟨#v[v, v]⟩ else .const 0
 
 /-- The toy instance. An `abbrev`, so that its fields reduce wherever a test names it. -/
 abbrev toy : M3Instance where
   toShape := shape
-  Stmt := K
   flushes := fun _ ↦ [flush]
   d := 2
   flushes_degree := fun _ f h k ↦ by
@@ -102,8 +100,6 @@ abbrev toy : M3Instance where
   boundary := [boundary]
   μ := 3
   layout := layout
-  nLines := 1
-  publicLines := fun v ↦ #v[⟨⟨0, 2⟩, v, 0, true, by decide⟩]
   derived := fun _ ↦ none
   keccak := none
 

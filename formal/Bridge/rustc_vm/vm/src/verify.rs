@@ -9,7 +9,7 @@ use crate::layout::{LayoutW, N_TABLES, read_announced_sizes};
 use crate::program::{BLOCK_LOG, Program};
 use crate::ring_switch::{RingW, ring_switch};
 use crate::stack::{ClaimsW, EqClaimW, commit_stack, read_ood};
-use crate::tables::{TableEvalW, public_input_phase, table_column_claims, table_phase};
+use crate::tables::{TableEvalW, table_column_claims, table_phase};
 use crate::transcript::{TState, require};
 use crate::whir::{ScalesW, WhirW, verify_stacked_opening};
 
@@ -54,15 +54,13 @@ fn verify_execution(t: &mut TState, program: Program, public_input: &[u64; 4], w
     commit_stack(t, layout.stack_log, layout.stack_lanes, log_inverse_rate)?;
     read_ood(t, layout.stack_log, &mut w.ood)?;
     // 3] the bus
-    verify_bus_balance(t, layout, &mut w.bus, &mut w.claims)?;
+    verify_bus_balance(t, layout, public_input, &mut w.bus, &mut w.claims)?;
     // 4] the table sumcheck, and the tables' column claims
     table_phase(t, layout, &w.bus, &mut w.evals)?;
     table_column_claims(&w.evals, &mut w.claims)?;
-    // 5] the public input
-    public_input_phase(t, layout, public_input, &mut w.claims)?;
-    // 6] KECCAK validity, by GKR over the rounds
+    // 5] KECCAK validity, by GKR over the rounds
     keccak_phase(t, layout, &w.evals, &mut w.scratch, &mut w.scaled, &mut w.keccak)?;
-    // 7] ring switching, then one opening of the stack for every claim with a placement
+    // 6] ring switching, then one opening of the stack for every claim with a placement
     ring_switch(t, &w.keccak.slices, &mut w.ring)?;
     verify_stacked_opening(
         t,
@@ -75,7 +73,7 @@ fn verify_execution(t: &mut TState, program: Program, public_input: &[u64; 4], w
         &mut w.scales,
         &mut w.whir,
     )?;
-    // 8] the bus's bytecode claim, last: a pass over the bytecode
+    // 7] the bus's bytecode claim, last: a pass over the bytecode
     require(program.evaluate(w.bus.bytecode_point.as_slice(), &mut w.low, &mut w.scaled)? == w.bus.bytecode_value)
 }
 

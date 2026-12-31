@@ -20,27 +20,27 @@ theorem tableLocalWord [Labels] {m : MachineData} {o : Nat} {w : UInt64}
     (Sym.load 0 o 8).eval (Env.ofMachine m [(base m0 F, F)]) = w.toBitVec := by
   rw [load_rk (m := m) (b := base m0 F) (n := F) rfl, NativeRustcVm.wordOf_of_wordAt hw]
 
-/-- `b32`: pack the three limbs of `evaluate(f, padding) + 1` into the input slot. -/
+/-- `b33`: pack the three limbs of `evaluate(f, padding) + 1` into the input slot. -/
 theorem tableTerm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    {j : Nat} {m : MachineData} (hst : St m0 (TV SL m0 L rows bl Fm j) tablePadKept m)
+    {j : Nat} {m : MachineData} (hst : St m0 (TV SL m0 L rows bl Fm j) tableLatchKept m)
     (hsp : NativeRustcVm.EWAt m.dmem (frameWord m0 176) (sp1 SL m0 (BA L rows bl) j))
     (hev : NativeRustcVm.EWAt m.dmem (frameWord m0 224) (ev m0 (BA L rows bl) j))
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm (j + 1)).1)
     {R : MachineState → Prop}
-    (cont : ∀ m', St m0 (TV SL m0 L rows bl Fm j) tablePadKept m' →
+    (cont : ∀ m', St m0 (TV SL m0 L rows bl Fm j) tableLatchKept m' →
       NativeRustcVm.EWAt m'.dmem (frameWord m0 224) (pterm SL m0 (BA L rows bl) j) →
       FormsAt m'.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm (j + 1)).1 →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b33Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b32Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b34Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b33Offset)⟩ := by
   have hwf := wf0 h hst.fr.kept
   have hh := hst.lift (by decide) 0 []
   refine St.run (A := 0) (rs := []) (sz := [368]) h.stack rfl
-    (b32_in_code.trans hp.1 (by simp [b32])) run_b32 hst.fr hh hwf (matchF h hst.fr.sp)
-    rfl (by decide) (D' := tablePadKept) (E := []) (by decide) (by decide)
+    (b33_in_code.trans hp.1 (by simp [b33])) run_b33 hst.fr hh hwf (matchF h hst.fr.sp)
+    rfl (by decide) (D' := tableLatchKept) (E := []) (by decide) (by decide)
     (fun _ _ ↦ holds_nil _ _ _) ?_
   intro st hs pc hf
-  have hs' : St m0 (TV SL m0 L rows bl Fm j) tablePadKept st.data := by
+  have hs' : St m0 (TV SL m0 L rows bl Fm j) tableLatchKept st.data := by
     simpa only [List.append_nil] using hf
   let e := ev m0 (BA L rows bl) j
   have h0 := tableLocalWord hev.limb0
@@ -66,7 +66,7 @@ theorem tableTerm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       rw [frameWord, NativeRustcVm.addr_add_add]
       simpa only [add_c2, c2_one, UInt64.xor_zero] using hwrite
   have hsp' := EWAt.of_same hsp (same_block (F_le h) hs hwf (o := 176) (n := 24) (by decide) (by decide)) le_rfl
-  rw [show k + b32Offset + b32.length = k + b33Offset by rw [Nat.add_assoc, b32_next]] at pc
+  rw [show k + b33Offset + b33.length = k + b34Offset by rw [Nat.add_assoc, b33_next]] at pc
   refine St.mulLocalFrame h hmul hs' (o := 224) (a := 176) (b := 200) (by decide) (by decide) (by decide)
     (by decide) pc (hs.regs .X0 _ rfl) (hs.regs .X1 _ rfl) (hs.regs .X2 _ rfl) hsp' hE fun m' hs'' hv hc ↦ ?_
   exact cont m' hs'' hv (tableFormsOnStack h (sameLocalCall h.stack hs'.fr.sp le_mul (by decide) hc)

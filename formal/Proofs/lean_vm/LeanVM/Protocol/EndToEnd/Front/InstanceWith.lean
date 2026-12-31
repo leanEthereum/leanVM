@@ -18,11 +18,11 @@ instance at `kr = some (keccakRegion prog s)` (by `rfl`), and the
 reduction-blind instance at `kr = none`, whose relation has no Keccak predicate
 (`M3Instance.aux` holds of every stack, `aux_none`).
 
-The region is read only by the Keccak predicate: the bus, the table sumcheck's claims and the
-public input read the same fields at every `kr`. The statements about them that the front phases
-prove at the deployed instance are stated at every `kr` (`TableFidLeanIsa`, `PubPhase`,
-`BusTable`); here, the bus phase's side conditions (`leanIsaWith_conditions`), whose leaf counts
-are the same at every region (`leafCount_leanIsaWith`).
+The region is read only by the Keccak predicate: the bus and the table sumcheck's claims read the
+same fields at every `kr`. The statements about them that the front phases prove at the deployed
+instance are stated at every `kr` (`TableFidLeanIsa`, `BusTable`); here, the bus phase's side
+conditions (`leanIsaWith_conditions`), whose leaf counts are the same at every region
+(`leafCount_leanIsaWith`).
 -/
 
 namespace LeanVM.Protocol
@@ -36,7 +36,6 @@ region. -/
 abbrev leanIsaWith (prog : LeanIsaProgram) (s : Sizes)
     (fl : Option (KeccakRegion (shape prog s))) : M3Instance where
   toShape := shape prog s
-  Stmt := PublicInput
   flushes := flushes
   d := 2
   flushes_degree := flushes_degree
@@ -48,8 +47,6 @@ abbrev leanIsaWith (prog : LeanIsaProgram) (s : Sizes)
   μ := leanIsaμ prog s
   layout := layout prog s
   derived := derived prog s
-  nLines := 3
-  publicLines := publicLines prog s
   keccak := fl
 
 variable (prog : LeanIsaProgram) (s : Sizes)

@@ -2,8 +2,8 @@
   LeanVM.Protocol.EndToEnd.Complete.Assemble
 
   The honest run of the whole verifier program assembled from honest phases: the announcement,
-  the stack's commitment, the bus, the table sumcheck, the public input, the Keccak reduction, ring
-  switching and the stacked opening, each following its sub-program to true data, compose into a
+  the stack's commitment, the bus, the table sumcheck, the Keccak reduction, ring switching and
+  the stacked opening, each following its sub-program to true data, compose into a
   run that accepts, the bytecode's value checked last.
 
   The honest prover of the verifier program's first two steps: it announces the sizes and the
@@ -189,7 +189,6 @@ sequence of the phases' honest scripts (`honestRun`), and the simulation compose
 | `readOod` | `hOod` | the out-of-domain claim holds and is multilinear |
 | `verifyBusBalance` | `Phases.bus` | `BusGood`; its claims are on the framework's columns |
 | `tablePhase` | `Phases.table` | the claims are true, the virtual columns' the honest ones |
-| `publicInputPhase` | `hPub` | the claims are true, on the memory columns |
 | `keccakPhase` | `Phases.keccak` | true claims on no virtual column, the true slices of `q_keccak` |
 | `ringSwitch` | `Phases.ring` | the ring-switching claim holds and is multilinear |
 | `verifyStackedOpening` | `Whir.Complete.honestOpening` | accepts (`openingComplete`) |
@@ -198,12 +197,11 @@ sequence of the phases' honest scripts (`honestRun`), and the simulation compose
 `Phases` packages the four phase scripts whose proofs live in their own modules, and
 `Phases.Honest` their simulation statements; `follows_verifyExecution` composes them with the
 proved steps (`follows_readSizes`, `follows_commitStack_leanIsa`, `follows_readOod`,
-`follows_publicInputPhase`, `follows_verifyStackedOpening`). The stacked opening's completeness is
+`follows_verifyStackedOpening`). The stacked opening's completeness is
 `Whir.Complete.openingComplete` (`Whir.Complete.OpeningProof`); the opening receives
-at most `maxStackedClaims` claims (counted in `follows_verifyExecution`). The bus's and the public
-input's claims are on the framework's columns whatever the run (`retOK_busColumns`,
-`retOK_publicColumns`, through `follows_retOK`), so the claims on the virtual columns the Keccak
-phase checks are the table's. Between the commitment and
+at most `maxStackedClaims` claims (counted in `follows_verifyExecution`). The bus's claims are on
+the framework's columns whatever the run (`retOK_busColumns`, through `follows_retOK`), so the
+claims on the virtual columns the Keccak phase checks are the table's. Between the commitment and
 the opening no phase commits, so the opening runs from the commitments `[stackCommit μ ρ lanes q]`
 it needs, the stack zero past the committed lanes.
 -/
@@ -231,11 +229,11 @@ structure Phases where
 
 /-- **The phases are honest** for the stack `q`: each follows its sub-program of the verifier
 program, at the verifier's layout, to true data. -/
-structure Phases.Honest (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s))
-    (P : Phases) : Prop where
+structure Phases.Honest (prog : LeanIsaProgram) (s : Sizes) (input : PublicInput)
+    (q : Column (leanIsaμ prog s)) (P : Phases) : Prop where
   /-- The bus phase ends in a true result. -/
   bus : ∀ cs, Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ BusGood prog s q b) P.bus
-    (verifyBusBalance (verifierLayout prog s)) cs
+    (verifyBusBalance (verifierLayout prog s) (publicInputDigest input)) cs
   /-- The table sumcheck, from a true bus result, ends in true claims, its claims on the virtual
   columns the honest ones. -/
   table : ∀ bus, BusGood prog s q bus → ∀ cs,
@@ -276,19 +274,18 @@ noncomputable def honestRun (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ) (q : 
   (hOod q).bind fun ood ↦
   P.bus.bind fun bus ↦
   (P.table bus).bind fun claims ↦
-  (hPub prog s q).bind fun pub ↦
-  (P.keccak (claims ++ pub)).bind fun kr ↦
+  (P.keccak claims).bind fun kr ↦
   (P.ring kr.2.1 kr.2.2).bind fun rs ↦
   honestOpening (leanIsaμ prog s) ρ q (openingClaims prog s rs kr.1 ood)
 
 /-- **The honest run follows `verify_execution`.** For sizes admissible for the program, a valid
-rate, a stack satisfying `M3Holds` of the leanISA instance and zero past its blocks, honest phases
-and the stacked opening's completeness, the honest run follows the verifier program from no
-commitment: every `require` passes, whatever the challenges. -/
+rate, a stack zero past its blocks, honest phases (which a stack satisfying `M3Honest` of the
+leanISA instance has) and the stacked opening's completeness, the honest run follows the verifier
+program from no commitment: every `require` passes, whatever the challenges. -/
 theorem follows_verifyExecution {prog : LeanIsaProgram} {s : Sizes}
     {input : PublicInput} {ρ : ℕ} {q : Column (leanIsaμ prog s)} (hs : s.Admissible prog)
-    (hρ : validRate ρ) (hq : M3Holds (inst prog s) input q) (hzero : ZeroPastBlocks prog s q)
-    (P : Phases) (hP : P.Honest prog s q) :
+    (hρ : validRate ρ) (hzero : ZeroPastBlocks prog s q) (P : Phases)
+    (hP : P.Honest prog s input q) :
     Follows (fun _ _ _ ↦ True) (honestRun prog s ρ q P)
       (verifyExecutionClaims computedBytecodeValue (bytecodeWords prog) (publicInputDigest input))
           [] := by
@@ -303,17 +300,13 @@ theorem follows_verifyExecution {prog : LeanIsaProgram} {s : Sizes}
   refine Follows.bind (fun cs₂' ood ood' hc ↦ ?_) _ _ _ (follows_readOod q _)
   obtain ⟨rfl, rfl, hoh, hom⟩ := hc
   refine Follows.bind (fun cs₃ bus bus' hb ↦ ?_) _ _ _
-    (follows_retOK _ _ _ (hP.bus _) (retOK_busColumns _))
+    (follows_retOK _ _ _ (hP.bus _) (retOK_busColumns _ _))
   obtain ⟨⟨rfl, rfl, hbus⟩, hbcol⟩ := hb
   refine Follows.bind (fun cs₄ cl cl' hc ↦ ?_) _ _ _ (hP.table bus hbus _)
   obtain ⟨rfl, rfl, htab, tc, rfl, htc, z, hz⟩ := hc
-  refine Follows.bind (fun cs₅ pub pub' hc ↦ ?_) _ _ _
-    (follows_retOK _ _ _ (follows_publicInputPhase hq _) (retOK_publicColumns _ _))
-  obtain ⟨⟨rfl, rfl, hpub, hpl⟩, hpcol⟩ := hc
   refine Follows.bind (fun cs₆ kr kr' hc ↦ ?_) _ _ _
-    (hP.keccak _ (trueClaims_append htab hpub) z
-      (virtOf_honest prog s q (fun c hc ↦ (hbcol c hc).trans (by norm_num))
-        (fun c hc ↦ (hpcol c hc).trans (by norm_num)) z hz) _)
+    (hP.keccak _ htab z
+      (virtOf_honest prog s q (fun c hc ↦ (hbcol c hc).trans (by norm_num)) z hz) _)
   obtain ⟨rfl, rfl, hkc, hsl, hkl⟩ := hc
   refine Follows.bind (fun cs₇ rs rs' hc ↦ ?_) _ _ _ (hP.ring (kr.2.1, kr.2.2) hsl _)
   obtain ⟨rfl, rfl, hrh, hrm⟩ := hc
@@ -324,7 +317,7 @@ theorem follows_verifyExecution {prog : LeanIsaProgram} {s : Sizes}
   · have hl : (openingClaims prog s rs kr.1 ood).length = kr.1.length + 2 := by
       simp [openingClaims]
     rw [hl]
-    simp only [List.length_append, hbus.claims_length, htc, hpl] at hkl
+    simp only [List.length_append, hbus.claims_length, htc] at hkl
     simp only [maxStackedClaims]
     omega
   · intro c hc
@@ -365,20 +358,19 @@ attribute [local irreducible] Follows in
 theorem follows_leanVmProgram {prog : LeanIsaProgram} {s : Sizes}
     {input : PublicInput} {ρ : ℕ}
     {q : Column (leanIsaμ prog s)} (hs : s.Admissible prog) (hρ : validRate ρ)
-    (hq : M3Holds (inst prog s) input q) (hz : ZeroPastBlocks prog s q) (P : Phases)
-    (hP : P.Honest prog s q) :
+    (hz : ZeroPastBlocks prog s q) (P : Phases) (hP : P.Honest prog s input q) :
     Follows (fun _ _ b ↦ b = true) (honestProver prog s ρ q P)
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) [] := by
   rw [leanVmProgram_eq]
-  exact Follows.bind_of (follows_verifyExecution hs hρ hq hz P hP) fun _ _ _ _ ↦ follows_ret rfl
+  exact Follows.bind_of (follows_verifyExecution hs hρ hz P hP) fun _ _ _ _ ↦ follows_ret rfl
 
 /-- **The honest strategy wins every interactive run** of the verifier program, its run shaped,
 from honest phases. -/
 theorem runI_leanVmProgram_of {prog : LeanIsaProgram} {s : Sizes}
     {input : PublicInput} {ρ : ℕ}
     {q : Column (leanIsaμ prog s)} (hs : s.Admissible prog) (hρ : validRate ρ)
-    (hq : M3Holds (inst prog s) input q) (hz : ZeroPastBlocks prog s q) (P : Phases)
-    (hP : P.Honest prog s q) (chal : List Ev → E) :
+    (hz : ZeroPastBlocks prog s q) (P : Phases) (hP : P.Honest prog s input q)
+    (chal : List Ev → E) :
     runI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
         (honestStrategy prog s ρ q P) chal = some true ∧
       shapedI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
@@ -387,7 +379,7 @@ theorem runI_leanVmProgram_of {prog : LeanIsaProgram} {s : Sizes}
   -- No local of type `ShapedFrom …`: under 4.35 the elaborator and the linters would unfold the run.
   have h := runFrom_of_follows' (h₀ := []) (H := honestProver prog s ρ q P)
     (honestStrategy prog s ρ q P) chal (ofScript_agrees (honestProver prog s ρ q P) [])
-    (follows_leanVmProgram hs hρ hq hz P hP)
+    (follows_leanVmProgram hs hρ hz P hP)
   refine ⟨?_, by with_reducible exact h.2⟩
   obtain ⟨b, hb, -, -, hbt⟩ := h.1
   rw [← hbt]
