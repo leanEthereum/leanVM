@@ -11,21 +11,36 @@ use crate::xmss::LeafIndex;
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum Error {
-    /// A byte encoding does not have its fixed length.
+    /// A byte encoding does not have the one length it is decoded at.
     #[error("{encoding} must be {expected} bytes, got {actual}")]
     InvalidLength {
         /// The encoding that was being decoded.
         encoding: Encoding,
-        /// The only length that encoding has.
+        /// That length: a leanPCS point's is the one its commitment gives.
         expected: usize,
         /// The length that was supplied.
         actual: usize,
     },
 
+    /// A pruned leanXMSS key was asked for with `b` above 32.
+    #[error("leanXMSS pruning b = {b} is above 32")]
+    InvalidXmssPruning {
+        /// The requested `b`.
+        b: u32,
+    },
+
     /// Bytes handed to [`SecretKey::from_cache_bytes`](crate::xmss::SecretKey::from_cache_bytes)
-    /// are not this key's tree cache: a wrong length, or trees that do not match its public key.
+    /// are not this key's tree cache: a wrong length, leaf indices that are not `0..=2^b - 1`, or
+    /// nodes that do not match its public key.
     #[error("not this leanXMSS key's tree cache")]
     InvalidXmssCache,
+
+    /// A leanXMSS signature was asked for outside the key's range.
+    #[error("leanXMSS leaf index {leaf_index} is outside the key's range")]
+    XmssLeafIndex {
+        /// The leaf index.
+        leaf_index: LeafIndex,
+    },
 
     /// A leanXMSS signature does not verify.
     #[error("leanXMSS signature at leaf index {leaf_index} does not verify")]
@@ -38,13 +53,13 @@ pub enum Error {
     #[error("leanSPHINCS signature does not verify")]
     SphincsVerify,
 
-    /// A VRF range is empty or ends past `2^31`.
-    #[error("VRF range {start}..{end} is empty or ends past 2^31")]
+    /// A pruned VRF key was asked for over an empty range of slots.
+    #[error("VRF slot range from {first} to {last} is empty")]
     InvalidVrfRange {
         /// The range's first slot.
-        start: Slot,
-        /// One past the range's last slot.
-        end: Slot,
+        first: Slot,
+        /// The range's last slot.
+        last: Slot,
     },
 
     /// Bytes handed to [`Key::from_cache_bytes`](crate::vrf::Key::from_cache_bytes) are not this
@@ -100,6 +115,40 @@ pub enum Error {
         index: usize,
     },
 
+    /// leanPCS was asked to commit to a number of words that is not `2^n` with `16 <= n <= 32`.
+    #[error("leanPCS commits to 2^n words with 16 <= n <= 32, got {count} words")]
+    InvalidLeanpcsWords {
+        /// The number of words supplied.
+        count: usize,
+    },
+
+    /// The bytes are not a leanPCS claim: another version, a number of variables outside 16 to
+    /// 32, or a length other than the one they give.
+    #[error("malformed leanPCS claim: the bytes are not a version 1 claim on 2^16 to 2^32 words")]
+    MalformedLeanpcsClaim,
+
+    /// A leanPCS opening proof does not verify.
+    #[error("leanPCS opening proof does not verify")]
+    LeanpcsVerify,
+
+    /// A leanPCS commitment was opened a second time: `leanpcs::Committed::open` opens once.
+    #[error("this leanPCS commitment is already opened")]
+    LeanpcsOpened,
+
+    /// A leanPCS statement was asked for over no claim or more than 64.
+    #[error("a leanPCS statement takes 1 to 64 claims, got {count}")]
+    LeanpcsClaimCount {
+        /// The number of claims supplied.
+        count: usize,
+    },
+
+    /// A raw leanPCS opening proof handed to aggregation does not verify.
+    #[error("leanPCS opening proof {index} does not verify")]
+    InvalidLeanpcsInput {
+        /// Position of the opening proof in `leanpcs_opening_proofs`.
+        index: usize,
+    },
+
     /// One aggregation was given more children than one proof can recurse over.
     #[error("aggregation takes at most {max} children, got {count}")]
     TooManyChildren {
@@ -111,14 +160,21 @@ pub enum Error {
 
     /// The prover refused to aggregate, and says why.
     ///
-    /// Empty input and too many signers for one proof both land here.
+    /// A node past the size budget and a requested claim the inputs do not cover both land here.
     #[error("aggregation failed: {reason}")]
     Aggregation {
         /// The prover's reason.
         reason: String,
     },
 
-    /// The bytes are not an aggregate proof.
+    /// `warm_memory` could not reserve the memory.
+    #[error("cannot allocate {bytes} bytes to warm memory")]
+    WarmMemory {
+        /// The bytes asked for.
+        bytes: usize,
+    },
+
+    /// The bytes do not start with an aggregate proof's deferred claim. A damaged proof past it is [`Error::AggregateRejected`].
     #[error("malformed aggregate: the bytes are not a leanVM aggregate proof")]
     MalformedAggregate,
 
@@ -126,29 +182,38 @@ pub enum Error {
     #[error("the aggregate does not prove the given claims")]
     AggregateRejected,
 
+    /// The thread that proves or verifies an aggregate did not start.
+    #[error("cannot start a thread: {reason}")]
+    Thread {
+        /// The operating system's reason.
+        reason: String,
+    },
+
     /// The process was forked while or after its parent started the prover or built the aggregation guest.
     #[error("this process was forked while or after its parent started the prover or built its guest: prove in the parent, or in a process started without forking")]
     ForkedAfterSetup,
 }
 
-/// A fixed-length byte encoding this crate decodes.
+/// A byte encoding this crate decodes at one length.
 ///
 /// It names the culprit of a length error.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Encoding {
-    /// A 32-byte leanXMSS public key.
+    /// A 40-byte leanXMSS public key.
     XmssPublicKey,
     /// A 32-byte leanXMSS secret key, its seed.
     XmssSecretKey,
-    /// A 2404-byte leanXMSS signature.
+    /// A 2264-byte leanXMSS signature.
     XmssSignature,
-    /// A 32-byte leanSPHINCS public key.
+    /// A 40-byte leanSPHINCS public key.
     SphincsPublicKey,
     /// A 32-byte leanSPHINCS secret key, its seed.
     SphincsSecretKey,
-    /// A 7740-byte leanSPHINCS signature.
+    /// A 6772-byte leanSPHINCS signature.
     SphincsSignature,
+    /// A leanPCS point: 24 bytes for each of the `n` variables of its commitment.
+    LeanpcsPoint,
 }
 
 impl fmt::Display for Encoding {
@@ -161,6 +226,7 @@ impl fmt::Display for Encoding {
             Self::SphincsPublicKey => "leanSPHINCS public key",
             Self::SphincsSecretKey => "leanSPHINCS secret key",
             Self::SphincsSignature => "leanSPHINCS signature",
+            Self::LeanpcsPoint => "leanPCS point",
         })
     }
 }

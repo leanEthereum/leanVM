@@ -2,22 +2,43 @@
 # Fails unless each library, archive or wheel holds the CPU tiers' code (scripts/tier-rustc): GFNI instructions on
 # x86_64, the AES extension's PMULL on aarch64, which the portable baselines lack (not EOR3, which keccak256 holds in
 # every build with `std`). objdump must read the file's architecture.
+# Fails on the `.rlib` of a tier's crate that defines an instance of a generic function naming no crate of the tier:
+# rustc shares it, compiled with the tier's features, with the crates outside the tier (crates/tiers/generate.sh).
+# Built with one codegen unit, as the workspace is: with more, instances that are not shared look the same.
+# It reads the crate with llvm-nm, of rustup's `llvm-tools`.
 set -eu
+[ $# -gt 0 ] || { echo "usage: $0 FILE..." >&2 && exit 1; }
+tiers=$(cd "$(dirname "$0")/../crates/tiers" && echo */ | tr -d / | tr ' ' '|')
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 for file in "$@"; do
     libs=$file
     case "$file" in
+    *.rlib)
+        rlibs=${rlibs:-none}
+        echo "${file##*/}" | grep -qE "_($tiers)-" || continue
+        rlibs=tiers
+        nm=$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin/llvm-nm
+        [ -x "$nm" ] || { echo "no $nm: rustup component add llvm-tools" >&2 && exit 1; }
+        # rustc's v0 names, the instantiating crate last; Mach-O adds an underscore.
+        symbols=$("$nm" --defined-only --extern-only "$file" 2> /dev/null | sed -nE 's/.* _?(_R[A-Za-z0-9_]*)$/\1/p')
+        [ -n "$symbols" ] || { echo "$file: llvm-nm reads no symbol of rustc's v0 mangling" >&2 && exit 1; }
+        shared=$(echo "$symbols" | grep -E "_($tiers)\$" | grep -vE "_($tiers).+_($tiers)\$") || continue
+        echo "$shared" >&2
+        echo "$file: a CPU tier's crate defines these, which a crate outside the tier would share" >&2
+        exit 1
+        ;;
     *.whl)
         unzip -q -o -d "$work" "$file" '*.so'
         libs=$(find "$work" -name '*.so')
         ;;
     esac
     for lib in $libs; do
-        if ! objdump -d "$lib" | grep -qE 'gf2p8|pmull'; then
+        if ! objdump -d "$lib" | grep -qwE 'v?gf2p8[a-z]+|pmull2?'; then
             echo "$file: built without the CPU tiers" >&2
             exit 1
         fi
     done
     rm -rf "${work:?}"/*
 done
+[ "${rlibs:-}" != none ] || { echo "no .rlib is a CPU tier's" >&2 && exit 1; }

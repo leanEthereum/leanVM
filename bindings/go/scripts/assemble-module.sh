@@ -21,12 +21,11 @@ script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 repo_dir=$(CDPATH= cd -- "$script_dir/../../.." && pwd)
 module=leanvm.org/go
 
-case $version in
-    *[!0-9.]* | '' | .* | *. | *..*)
-        echo "version must look like 1.2.3, got '$version'" >&2
-        exit 64
-        ;;
-esac
+# A release (1.2.3) or a prerelease (1.2.3-beta.1), as bindings/RELEASING.md names them.
+if [ -z "$version" ] || [ "$(printf '%s\n' "$version" | grep -Ex '[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?')" != "$version" ]; then
+    echo "version must look like 1.2.3 or 1.2.3-beta.1, got '$version'" >&2
+    exit 64
+fi
 
 if [ -e "$output" ]; then
     echo "$output already exists" >&2

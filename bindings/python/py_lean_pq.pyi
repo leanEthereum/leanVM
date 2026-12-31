@@ -1,7 +1,9 @@
-"""Python bindings for leanXMSS and leanSPHINCS signatures, their aggregation, and the consensus VRF."""
+"""Python bindings for leanXMSS and leanSPHINCS signatures, leanPCS, their aggregation, and the consensus VRF."""
 
 from collections.abc import Sequence
 from typing import final
+
+from typing_extensions import Buffer
 
 __all__ = [
     "__version__",
@@ -11,16 +13,35 @@ __all__ = [
     "SphincsSecretKey",
     "VrfKey",
     "Aggregate",
+    "LeanpcsCommitted",
+    "LEANPCS_MIN_VARIABLES",
+    "LEANPCS_MAX_VARIABLES",
+    "LEANPCS_MAX_CLAIMS_PER_STATEMENT",
+    "LEANPCS_ELEMENT_LEN",
+    "LEANPCS_COMMITMENT_LEN",
+    "LEANPCS_STATEMENT_LEN",
     "setup",
+    "set_low_memory",
+    "warm_memory",
     "xmss_verify",
     "sphincs_verify",
     "vrf_verify",
     "aggregate",
+    "leanpcs_commit",
+    "leanpcs_verify",
+    "leanpcs_statement",
 ]
 
 __version__: str
 # Proofs and signatures are compatible only between builds with the same protocol version.
 PROTOCOL_VERSION: int
+# A commitment binds 2^n words, LEANPCS_MIN_VARIABLES <= n <= LEANPCS_MAX_VARIABLES.
+LEANPCS_MIN_VARIABLES: int
+LEANPCS_MAX_VARIABLES: int
+LEANPCS_MAX_CLAIMS_PER_STATEMENT: int
+LEANPCS_ELEMENT_LEN: int
+LEANPCS_COMMITMENT_LEN: int
+LEANPCS_STATEMENT_LEN: int
 
 class LeanPqError(Exception): ...
 
@@ -31,6 +52,8 @@ class XmssSecretKey:
     @classmethod
     def from_seed(cls, seed: bytes) -> "XmssSecretKey": ...
     @classmethod
+    def from_seed_pruned(cls, seed: bytes, b: int) -> "XmssSecretKey": ...
+    @classmethod
     def from_bytes(cls, data: bytes) -> "XmssSecretKey": ...
     @classmethod
     def from_cache_bytes(cls, seed: bytes, public_key: bytes, cache: bytes) -> "XmssSecretKey": ...
@@ -38,8 +61,8 @@ class XmssSecretKey:
     def cache_to_bytes(self) -> bytes: ...
     @property
     def public_key(self) -> bytes: ...
-    def prepare(self, leaf_index: int) -> None: ...
-    def set_bottom_tree_cache_size(self, size: int) -> None: ...
+    @property
+    def leaf_indices(self) -> tuple[int, int]: ...
     def sign(self, message: bytes, leaf_index: int) -> bytes: ...
 
 @final
@@ -60,7 +83,7 @@ class VrfKey:
     @classmethod
     def from_seed(cls, seed: bytes) -> "VrfKey": ...
     @classmethod
-    def from_seed_pruned(cls, seed: bytes, start: int, end: int) -> "VrfKey": ...
+    def from_seed_pruned(cls, seed: bytes, first: int, last: int) -> "VrfKey": ...
     @classmethod
     def from_cache_bytes(cls, seed: bytes, root: bytes, cache: bytes) -> "VrfKey": ...
     def cache_to_bytes(self) -> bytes: ...
@@ -75,14 +98,34 @@ class Aggregate:
         data: bytes,
         xmss_claims: Sequence[tuple[bytes, bytes]] = (),
         sphincs_claims: Sequence[tuple[bytes, bytes]] = (),
+        leanpcs_statements: Sequence[bytes] = (),
     ) -> "Aggregate": ...
     def to_bytes(self) -> bytes: ...
     @property
     def xmss_claims(self) -> list[tuple[bytes, bytes]]: ...
     @property
     def sphincs_claims(self) -> list[tuple[bytes, bytes]]: ...
+    @property
+    def leanpcs_statements(self) -> list[bytes]: ...
+
+@final
+class LeanpcsCommitted:
+    def commitment(self) -> bytes: ...
+    def open(self, point: bytes) -> tuple[bytes, bytes]:
+        """Returns (claim, opening_proof). A commitment opens once."""
+
+def leanpcs_commit(words: Buffer) -> LeanpcsCommitted:
+    """Commits to 2^n words, 16 <= n <= 32: a one-dimensional buffer of unsigned 64-bit integers."""
+
+def leanpcs_verify(claim: bytes, opening_proof: bytes) -> None: ...
+def leanpcs_statement(claims: Sequence[bytes]) -> bytes:
+    """The statement of 1 to `LEANPCS_MAX_CLAIMS_PER_STATEMENT` claims, in their order and with their repeats.
+
+    Checks no opening proof."""
 
 def setup(threads: int = 0) -> None: ...
+def set_low_memory(on: bool) -> None: ...
+def warm_memory(bytes: int) -> None: ...
 def xmss_verify(public_key: bytes, message: bytes, signature: bytes) -> None: ...
 def sphincs_verify(public_key: bytes, message: bytes, signature: bytes) -> None: ...
 def vrf_verify(root: bytes, slot: int, proof: bytes) -> None: ...
@@ -92,4 +135,9 @@ def aggregate(
     sphincs: Sequence[tuple[bytes, bytes, bytes]] = (),
     xmss_claims: Sequence[tuple[bytes, bytes]] | None = None,
     sphincs_claims: Sequence[tuple[bytes, bytes]] | None = None,
-) -> Aggregate: ...
+    leanpcs_opening_proofs: Sequence[tuple[bytes, bytes]] = (),
+    leanpcs_statements: Sequence[bytes] | None = None,
+) -> Aggregate:
+    """`leanpcs_opening_proofs` is the (claim, opening_proof) pairs of at most one statement.
+
+    None, or 1 to `LEANPCS_MAX_CLAIMS_PER_STATEMENT` of them, in order."""

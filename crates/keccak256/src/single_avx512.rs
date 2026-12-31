@@ -230,7 +230,8 @@ fn round<const P: usize>(mut s: [__m512i; 5], rc: u64) -> [__m512i; 5] {
 /// A row of five lanes, the vector's top three zero.
 #[inline(always)]
 fn load_row(row: &[u64]) -> __m512i {
-    assert_eq!(row.len(), 5);
+    // Not `assert_eq!`: its failure path would be code that crates outside a CPU tier share (`scripts/check-tiers`).
+    assert!(row.len() == 5);
     // SAFETY: this module requires AVX-512F; the mask reads the row's five words and no others.
     unsafe { _mm512_maskz_loadu_epi64(0x1f, row.as_ptr().cast()) }
 }
@@ -238,7 +239,7 @@ fn load_row(row: &[u64]) -> __m512i {
 /// The vector's low five lanes over `row`.
 #[inline(always)]
 fn store_row(row: &mut [u64], v: __m512i) {
-    assert_eq!(row.len(), 5);
+    assert!(row.len() == 5); // as in `load_row`
     // SAFETY: this module requires AVX-512F; the mask writes the row's five words and no others.
     unsafe { _mm512_mask_storeu_epi64(row.as_mut_ptr().cast(), 0x1f, v) }
 }

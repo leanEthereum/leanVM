@@ -1,0 +1,11 @@
+size 8
+main_frame 6
+F main 0 5
+S 2 1 0 0
+D 2 0 4
+D 2 1 2
+S 5 128 0 0
+J 2 5 2
+H 1 alloc 3 8
+H 1 wheap bits 3 0 8
+H 1 log2 heap 3 4 8 0

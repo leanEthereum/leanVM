@@ -1,0 +1,56 @@
+/-
+  LeanVM.Guest.B1.Da.CellComplete
+
+  `da_verify_cell`, completely: `128` symbols (the hint) and the weights in memory give its core
+  IR relation, its returns the cell's digest and the dot product.
+-/
+
+module
+
+import LeanVM.Guest.B1.Da.CellLink
+import LeanVM.Guest.B1.Da.CellRef
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.da_verify_cell
+public import LeanVM.Guest.B1.Common.Basic
+public import LeanVM.Guest.Pack.P7.Core
+public import Spec.Schemes.LeanDa
+import LeanVM.Guest.CoreRef
+public import LeanVM.Guest.B1.Da.Interface
+
+/-!
+# `da_verify_cell`, completely
+
+The honest valuation of the reference function's names (`cellRef_honest`), carried to the body
+through the link (`cell_linked`, `cell_owners`), returns `cellRets` with the hinted values holding
+the symbols (`da_verify_cell_complete_vals`).
+-/
+
+namespace LeanVM.Guest.B1.Da
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Ref
+open LeanVM.Protocol.KeccakHash
+
+@[expose] public section
+
+/-- **`da_verify_cell` is complete, its hinted symbols exposed**: a valuation of its parameter `lv`
+holding the symbols at `.n 1 ..= .n 128`, on which its body holds under every call relation,
+returning `cellRets syms ws`. -/
+theorem da_verify_cell_complete_vals (rd : Reader) (lv : E) (syms : List E) (ws : List E)
+    (hsl : syms.length = LeanDa.cellSymbols) (hst : ∀ c ∈ syms, c.limb 2 = 0)
+    (hwl : ws.length = LeanDa.cellSymbols) (hreads : ReadsAt rd lv ws) :
+    ∃ σ : Val, σ (.n (val% «da_verify_cell» "lvals")) = lv ∧
+      (∀ j < 128, σ (.n (j + (val% «da_verify_cell» "sym[0]"))) = syms.getD j 0) ∧ ∀ C : CallRel,
+      Stmt.HoldsList C rd σ (Fn.body fn% «da_verify_cell») False (fun rs => rs = cellRets syms ws) := by
+  obtain ⟨ρ, hp, hs, hr, hsym⟩ := cellRef_honest hsl hst hreads hwl
+  have h := fun C => Map.check_bwd_at (C := C) cell_linked cell_owners hs (kret := (· = cellRets syms ws)) hr
+  refine ⟨cellMap.sig ρ, ?_, fun j hj => ?_, fun C => (h C).2.2⟩
+  · have e : [cellMap.sig ρ (.n 0)] = [lv] := ((h fun _ _ _ => True).1).trans hp
+    exact List.head_eq_of_cons_eq e
+  · exact ((h fun _ _ _ => True).2.1 (j + 1, .sym j)
+      (List.mem_map_of_mem (List.mem_range.mpr hj))).trans (hsym j)
+
+theorem da_verify_cell_params : (fn% «da_verify_cell»).params = [.n (val% «da_verify_cell» "lvals")] :=
+  rfl
+
+end
+end LeanVM.Guest.B1.Da

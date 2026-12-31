@@ -1,0 +1,39 @@
+name: Nightly re-run
+
+# A nightly job that GitHub never gave a runner (macOS capacity) is not a failure of the code. When every failed job of a
+# nightly run's first attempt is one, this re-runs them once, so `nightly-status.yml` reads the second attempt. A run
+# with any other failure is left as it is.
+on:
+  workflow_run:
+    workflows: [Lean, Rust, Bindings CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  rerun:
+    name: Re-run jobs without a runner
+    if: >-
+      github.event.workflow_run.event == 'schedule' && github.event.workflow_run.run_attempt == 1 &&
+      github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Re-run the failed jobs if none of them got a runner
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          jobs=$(gh api --paginate "repos/$GH_REPO/actions/runs/$RUN/attempts/1/jobs" \
+            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | .id')
+          if [ -z "$jobs" ]; then echo "No failed job."; exit 0; fi
+          for job in $jobs; do
+            if ! gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message' |
+                grep -q 'was not acquired by Runner'; then
+              echo "Job $job failed after it got a runner: no re-run."; exit 0
+            fi
+          done
+          gh run rerun "$RUN" --failed

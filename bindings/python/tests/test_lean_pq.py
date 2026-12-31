@@ -4,25 +4,44 @@ import sys
 import py_lean_pq as lpq
 import pytest
 
-MESSAGE = b"\x42" * 32
-OTHER_MESSAGE = b"\x43" * 32
+MESSAGE = b"\x42" * 40
+OTHER_MESSAGE = b"\x43" * 40
 
 
 def test_xmss_signs_and_verifies():
-    key = lpq.XmssSecretKey.from_seed(b"\x01" * 32)
-    key.set_bottom_tree_cache_size(2)
-    key.prepare(3)
-    signature = key.sign(MESSAGE, 3)
+    key = lpq.XmssSecretKey.from_seed_pruned(b"\x01" * 32, 4)
+    signature = key.sign(MESSAGE, 7)
+    assert len(signature) == 2264
 
     assert lpq.xmss_verify(key.public_key, MESSAGE, signature) is None
     with pytest.raises(lpq.LeanPqError):
         lpq.xmss_verify(key.public_key, OTHER_MESSAGE, signature)
+    # The signature's first four bytes are its leaf index, big-endian: another one does not verify.
+    assert int.from_bytes(signature[:4], "big") == 7
+    moved = (8).to_bytes(4, "big") + signature[4:]
+    with pytest.raises(lpq.LeanPqError, match="at leaf index 8 does not verify"):
+        lpq.xmss_verify(key.public_key, MESSAGE, moved)
+
+    # The key signs up to 2^b - 1 only, and b = 33 is refused.
+    assert key.leaf_indices == (0, 15)
+    lpq.xmss_verify(key.public_key, MESSAGE, key.sign(MESSAGE, 15))
+    for outside in (16, 2**32 - 1):
+        with pytest.raises(lpq.LeanPqError, match=f"leaf index {outside} is outside the key's range"):
+            key.sign(MESSAGE, outside)
+    with pytest.raises(lpq.LeanPqError, match="pruning b = 33 is above 32"):
+        lpq.XmssSecretKey.from_seed_pruned(b"\x01" * 32, 33)
+
+    # A b or a leaf index that does not fit 32 bits raises OverflowError.
+    with pytest.raises(OverflowError):
+        lpq.XmssSecretKey.from_seed_pruned(b"\x01" * 32, 2**32)
+    with pytest.raises(OverflowError):
+        key.sign(MESSAGE, -1)
 
 
 def test_sphincs_signs_and_verifies():
     key = lpq.SphincsSecretKey.from_seed(b"\x02" * 32)
     signature = key.sign(MESSAGE)
-    assert len(signature) == 7740
+    assert len(signature) == 6772
 
     assert lpq.sphincs_verify(key.public_key, MESSAGE, signature) is None
     with pytest.raises(lpq.LeanPqError):
@@ -30,8 +49,8 @@ def test_sphincs_signs_and_verifies():
 
 
 def test_secret_keys_round_trip_through_bytes():
-    xmss_key = lpq.XmssSecretKey.from_seed(b"\x03" * 32)
-    restored_xmss = lpq.XmssSecretKey.from_bytes(xmss_key.to_bytes())
+    xmss_key = lpq.XmssSecretKey.from_seed_pruned(b"\x03" * 32, 4)
+    restored_xmss = lpq.XmssSecretKey.from_seed_pruned(xmss_key.to_bytes(), 4)
     assert restored_xmss.public_key == xmss_key.public_key
     lpq.xmss_verify(xmss_key.public_key, MESSAGE, restored_xmss.sign(MESSAGE, 9))
 
@@ -49,20 +68,20 @@ def test_secret_keys_round_trip_through_bytes():
 
 def test_xmss_key_loads_from_its_tree_cache():
     seed = b"\x07" * 32
-    key = lpq.XmssSecretKey.from_seed(seed)
-    key.prepare(3)
+    key = lpq.XmssSecretKey.from_seed_pruned(seed, 4)
     cache = key.cache_to_bytes()
 
     loaded = lpq.XmssSecretKey.from_cache_bytes(seed, key.public_key, cache)
     assert loaded.public_key == key.public_key
+    assert loaded.leaf_indices == (0, 15)
     assert loaded.cache_to_bytes() == cache
     signature = loaded.sign(MESSAGE, 3)
     assert signature == key.sign(MESSAGE, 3)
     lpq.xmss_verify(key.public_key, MESSAGE, signature)
 
     # A truncated cache, a tampered one, or another key's is refused.
-    tampered = bytes([cache[0] ^ 1]) + cache[1:]
-    other = lpq.XmssSecretKey.from_seed(b"\x08" * 32).public_key
+    tampered = cache[:-1] + bytes([cache[-1] ^ 1])
+    other = lpq.XmssSecretKey.from_seed_pruned(b"\x08" * 32, 4).public_key
     for public_key, data in [(key.public_key, cache[1:]), (key.public_key, tampered), (other, cache)]:
         with pytest.raises(ValueError, match="not this leanXMSS key's tree cache"):
             lpq.XmssSecretKey.from_cache_bytes(seed, public_key, data)
@@ -71,9 +90,9 @@ def test_xmss_key_loads_from_its_tree_cache():
 
 
 def test_aggregates_both_schemes_recursively():
-    first = b"\x11" * 32
-    second = b"\x22" * 32
-    xmss_key = lpq.XmssSecretKey.from_seed(b"\x05" * 32)
+    first = b"\x11" * 40
+    second = b"\x22" * 40
+    xmss_key = lpq.XmssSecretKey.from_seed_pruned(b"\x05" * 32, 4)
     sphincs_key = lpq.SphincsSecretKey.from_seed(b"\x06" * 32)
 
     left = lpq.aggregate(
@@ -125,23 +144,41 @@ def test_aggregates_both_schemes_recursively():
     assert only.xmss_claims == [xmss_claims[0]]
     assert only.sphincs_claims == []
     with pytest.raises(lpq.LeanPqError, match="not covered by the inputs"):
-        lpq.aggregate(children=[root], xmss_claims=[(xmss_key.public_key, b"\x33" * 32)])
+        lpq.aggregate(children=[root], xmss_claims=[(xmss_key.public_key, b"\x33" * 40)])
 
-    with pytest.raises(ValueError, match="message must be exactly 32 bytes"):
+    with pytest.raises(ValueError, match="message must be exactly 40 bytes"):
         lpq.Aggregate.from_bytes(proof, [(xmss_key.public_key, b"\x11")])
 
 
-def test_aggregating_nothing_fails():
-    with pytest.raises(lpq.LeanPqError, match="aggregation failed"):
-        lpq.aggregate()
+def test_aggregates_no_input():
+    empty = lpq.aggregate()
+    assert empty.xmss_claims == [] and empty.sphincs_claims == []
+    assert lpq.Aggregate.from_bytes(empty.to_bytes()).to_bytes() == empty.to_bytes()
 
 
 def test_exports_the_protocol_version():
     assert isinstance(lpq.PROTOCOL_VERSION, int) and lpq.PROTOCOL_VERSION >= 1
 
 
+def test_version_is_the_distributions():
+    from importlib.metadata import version
+
+    assert lpq.__version__ == version("py-lean-pq")
+
+
+def test_warms_memory():
+    lpq.warm_memory(1 << 20)
+    with pytest.raises(ValueError, match="bytes must be a non-negative integer"):
+        lpq.warm_memory(-1)
+    # Warming does nothing on Windows.
+    if sys.platform != "win32":
+        with pytest.raises(lpq.LeanPqError, match="cannot allocate"):
+            lpq.warm_memory(2**64 - 1)
+
+
 def test_setup_keeps_its_first_thread_count():
     lpq.setup()
+    lpq.set_low_memory(False)
     with pytest.raises(lpq.LeanPqError, match="already started with 0 threads, not 1"):
         lpq.setup(1)
 
@@ -150,12 +187,14 @@ def test_setup_keeps_its_first_thread_count():
 @pytest.mark.filterwarnings("ignore:This process .* is multi-threaded")
 def test_aggregating_in_a_child_forked_after_setup_fails():
     lpq.setup()
+    key = lpq.XmssSecretKey.from_seed_pruned(b"\x08" * 32, 4).public_key
     pid = os.fork()
     if pid == 0:
         # Whatever happens, the child must not return into pytest.
         code = 1
         try:
-            lpq.aggregate()
+            # No input covers this claim: past the fork check, the child is refused, not left to prove.
+            lpq.aggregate(xmss_claims=[(key, MESSAGE)])
         except lpq.LeanPqError as error:
             code = 0 if "forked" in str(error) else 3
         finally:

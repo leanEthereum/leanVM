@@ -1,0 +1,361 @@
+/-
+  LeanVM.Guest.B1.Main.RawAt
+
+  `main`'s raw-signature loop `main_loop3` (leanXMSS) in the uniform placed form, over the raw
+  signatures' honest data; the leanSPHINCS raw signatures' data (`main_loop4`).
+-/
+
+module
+
+public import LeanVM.Guest.B1.Main.RawCChk
+public import LeanVM.Guest.B1.Main.Loops2
+public import LeanVM.Guest.Lift.XmssLeaf
+public import LeanVM.Guest.Memory.LiftPure
+public import LeanVM.Guest.B1.Da.AtBase
+public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.main_loop3
+public import LeanVM.Guest.B1.Sig.InterfaceP
+public import LeanVM.Guest.B1.Sig.XmssComplete
+import LeanVM.Guest.B1.Sig.XmssVerify
+import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Digest.LoopComplete
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
+import LeanVM.KernelRfl
+import LeanVM.Core.StmtsAppend
+import Mathlib.Tactic.Ring
+
+/-!
+# The raw-signature loops, placed
+
+`RawXData nrx X tb Lin`: per raw leanXMSS signature `i < nrx`, its slot below `X` (the
+leanXMSS region's slots), the public key, message and signature (verifying), and on every memory
+defined below `2^23` holding the caller's words `Lin`: the claim's cells at
+`tb + SLOT_CELLS · slot i`, the mark `MARK · g^i` after them, those words among `Lin`'s.
+`RawSData nrs Y nrx tb bb Lin`: per raw leanSPHINCS signature `j < nrs`, its slot below `Y`,
+the claim at `tb + SLOT_CELLS · slot j`, the mark `MARK · g^(nrx + j)` after it, the window table
+at `bb`.
+
+`main_loop3` places nothing (`rawX_pure`: its prelude and epilogue by evaluation, its inline
+leanXMSS check `Sig.xSeg` a leaf); on such a memory it runs by a tree loading from `Lin` only
+(`rawX_relIn`, by induction from the last iteration and `relIn_of_walk`), from every counter below
+the count, with the arguments `main` passes (`rawXArgsAt`).
+
+An iteration (`rawX_step`) starts from `rawXσ`, every value outside the check (parameters, prelude
+`rawXPreT`, epilogue `rawXPostT`: `Guest/Program`); the check's completeness
+(`Sig.verify_lean_xmss_complete`) changes only its own values, `xLo ..< xHi`, so the prelude and
+the epilogue still hold (`offSeg`); its loads are the mark and the claim's words
+(`rawX_loads`, by `Lift.rawXSeg_leafOk` for the check),
+its one call the next iteration (`rawX_relIn_of_body`).
+-/
+
+namespace LeanVM.Guest.B1.Main
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Protocol.Verifier (gen)
+open LeanVM.Guest.B1.Digest
+open LeanVM.Guest.B1 (LowDef)
+open LeanVM.Guest.B1.Da (limb0_gen_pow_mul)
+
+@[expose] public section
+
+/-! ## The data -/
+
+/-- **The raw leanXMSS signatures' honest data.** -/
+structure RawXData (nrx X tb : ℕ) (Lin : Layout) where
+  slot : ℕ → ℕ
+  pk : ℕ → LeanXmss.PublicKey
+  msg : ℕ → HashSig.Message
+  sig : ℕ → LeanXmss.Signature
+  slot_lt : ∀ i < nrx, slot i < X
+  verify : ∀ i < nrx, LeanXmss.verifyWithKeccak (pk i) (msg i) (sig i) = true
+  mark : ∀ rd, LowDef 23 rd → MemL rd Lin → ∀ i < nrx,
+    LoadHolds rd (gen ^ (tb + slotCells * slot i)) claimCells (markE * gen ^ i)
+  claim : ∀ rd, LowDef 23 rd → MemL rd Lin → ∀ i < nrx,
+    Sig.ClaimAt rd (gen ^ (tb + slotCells * slot i))
+      (Node.LeanXmssClaim.toClaim (pk i, msg i))
+  regSlot : ∀ i < nrx, ∀ k < slotCells, RegionL Lin (tb + slotCells * slot i + k)
+
+/-- **The raw leanSPHINCS signatures' honest data.** -/
+structure RawSData (nrs Y nrx tb bb : ℕ) (Lin : Layout) where
+  slot : ℕ → ℕ
+  pk : ℕ → Sphincs.PublicKey
+  msg : ℕ → HashSig.Message
+  sig : ℕ → Sphincs.Signature
+  slot_lt : ∀ j < nrs, slot j < Y
+  verify : ∀ j < nrs, Sphincs.OverPermutation.verifyWithKeccak (pk j) (msg j) (sig j) = true
+  mark : ∀ rd, LowDef 23 rd → MemL rd Lin → ∀ j < nrs,
+    LoadHolds rd (gen ^ (tb + slotCells * slot j)) claimCells (markE * gen ^ (nrx + j))
+  claim : ∀ rd, LowDef 23 rd → MemL rd Lin → ∀ j < nrs,
+    Sig.ClaimAt rd (gen ^ (tb + slotCells * slot j))
+      (Node.LeanSphincsClaim.toClaim (pk j, msg j))
+  bytes : ∀ rd, LowDef 23 rd → MemL rd Lin → Sig.ByteBits rd (gen ^ bb)
+  regSlot : ∀ j < nrs, ∀ k < slotCells, RegionL Lin (tb + slotCells * slot j + k)
+  regBytes : ∀ v < 256, RegionL Lin (bb + v)
+
+/-! ## Shared -/
+
+theorem low_read {rd : Reader} (hl : LowDef 23 rd) {e : ℕ} (he : e < 2 ^ 23) :
+    LoadHolds rd (gen ^ e) 0 ((rd (addressOfIndex e)).getD 0) := by
+  rw [gen_pow_eq_ofK]; exact B1.loadHolds_low hl he
+
+/-- A count's pushed word is the generator's power. -/
+theorem gen_pow_count' {n : ℕ} : gen ^ n = LeanVM.Guest.Prover.count n := by
+  rw [LeanVM.Guest.Prover.count, LeanVM.Protocol.Verifier.gpow]
+
+theorem guard_taken {i n : ℕ} (hn : n < 2 ^ 34) (hi : i + 1 ≤ n) :
+    decide (gen ^ i * word 2 0 + gen ^ n ≠ 0) = decide (i + 1 ≠ n) := by
+  rw [word_gen, gen_pow_mul_gen]
+  refine decide_eq_decide.mpr ⟨fun h he => h (by rw [he]; exact e_add_eq_zero_iff.mpr rfl),
+    fun h he => h ?_⟩
+  exact gen_pow_inj' (by omega) (by omega) (e_add_eq_zero_iff.mp he)
+
+/-! ## `main_loop3` -/
+
+theorem rawX_params : (fn% «main_loop3»).params = (List.range 4).map V.n := by decide +kernel
+
+/-- `main_loop3`'s prelude (`rawXPre`): the slot's offset hinted, range-checked at most the region's
+last, the slot `lx_table · g^o`, its sixth cell the mark `MARK · x`. -/
+def rawXPreT : List Stmt := [
+  .atom (.hint (.witness "raw_index" (.stack [.n (val% «main_loop3» "idx")]))),
+  .atom (.rangeCheck (.n (val% «main_loop3» "idx")) (.n (val% «main_loop3» "s1#0")) (.n (val% «main_loop3» "s1#1"))
+    (.n (val% «main_loop3» "s1#2")) (.n (val% «main_loop3» "lx_last_g"))),
+  .atom (.mul (.n (val% «main_loop3» "slot")) (.n (val% «main_loop3» "lx_table")) (.n (val% «main_loop3» "idx"))),
+  .atom (.const (.n (val% «main_loop3» "mark~0")) markE),
+  .atom (.mul (.n (val% «main_loop3» "mark")) (.n (val% «main_loop3» "mark~0")) (.n (val% «main_loop3» "xi"))),
+  .atom (.load (.n (val% «main_loop3» "mark")) (.n (val% «main_loop3» "slot")) claimCells)]
+
+/-- `main_loop3`'s epilogue (`rawXPost`): the next counter and the self-call. -/
+def rawXPostT : List Stmt := [
+  .atom (.const (.n (val% «main_loop3» "s5#0")) (word 2 0)),
+  .atom (.mul (.n (val% «main_loop3» "s5#1")) (.n (val% «main_loop3» "xi")) (.n (val% «main_loop3» "s5#0"))),
+  .atom (.add (.n (val% «main_loop3» "s5#2")) (.n (val% «main_loop3» "s5#1")) (.n (val% «main_loop3» "bound"))),
+  .atom (.const (.n (val% «main_loop3» "s5#3")) (word 2 0)),
+  .atom (.mul (.n (val% «main_loop3» "s5#4")) (.n (val% «main_loop3» "xi")) (.n (val% «main_loop3» "s5#3"))),
+  .callIf (.n (val% «main_loop3» "s5#2")) fn_idx% «main_loop3»
+    [.n (val% «main_loop3» "s5#4"), .n (val% «main_loop3» "bound"), .n (val% «main_loop3» "lx_last_g"),
+      .n (val% «main_loop3» "lx_table")],
+  .ret []]
+
+theorem rawXPre_eq : rawXPre = rawXPreT := by kernel_rfl
+
+theorem rawXPost_eq : rawXPost = rawXPostT := by kernel_rfl
+
+theorem rawXSeg_eq : rawXSeg = Sig.xSeg := rfl
+
+/-- The arguments `main` passes `main_loop3` at the counter `g^i`. -/
+def rawXArgsAt (i nrx X tb : ℕ) : List E :=
+  [gen ^ i, gen ^ nrx, gen ^ (slotCells * (X - 1)), gen ^ tb]
+
+/-- `main_loop3`'s valuation at the counter `g^i`, outside the check (`xLo ..< xHi`): its
+parameters, its prelude's values (slot `s`'s offset, its range check, the slot's pointer, the
+mark), its epilogue's (the next counter and the self-call's guard). -/
+noncomputable def rawXσ (rd : Reader) (i nrx X tb s : ℕ) : Val := fun v =>
+  if v.idx < 4 then [gen ^ i, gen ^ nrx, gen ^ (slotCells * (X - 1)), gen ^ tb].getD v.idx 0
+  else if v.idx < Sig.xLo then
+    [gen ^ (slotCells * s), gen ^ (slotCells * (X - 1 - s)), (rd (addressOfIndex (slotCells * s))).getD 0,
+      (rd (addressOfIndex (slotCells * (X - 1 - s)))).getD 0, gen ^ tb * gen ^ (slotCells * s), markE,
+      markE * gen ^ i].getD (v.idx - 4) 0
+  else if Sig.xHi ≤ v.idx then
+    [word 2 0, gen ^ i * word 2 0, gen ^ i * word 2 0 + gen ^ nrx, word 2 0,
+      gen ^ i * word 2 0].getD (v.idx - Sig.xHi) 0
+  else 0
+
+theorem rawXσ_params (rd : Reader) (i nrx X tb s : ℕ) :
+    (fn% «main_loop3»).params.map (rawXσ rd i nrx X tb s) = rawXArgsAt i nrx X tb := by
+  rw [rawX_params]; rfl
+
+/-- The values of a block lie off the check's, `xLo ..< xHi`. -/
+def offSeg (ss : List Stmt) : Bool :=
+  (Stmt.valsList ss).all fun v => decide (v.idx < Sig.xLo) || decide (Sig.xHi ≤ v.idx)
+
+/-- `main_loop3`'s epilogue holds at `rawXσ`, the self-call's next iteration in `C`. -/
+theorem rawXPost_holds {C : CallRel} {rd : Reader} {i nrx X tb s : ℕ} (hnrx : nrx < 2 ^ 34)
+    (hi : i < nrx) (hnext : i + 1 < nrx → C fn_idx% «main_loop3» (rawXArgsAt (i + 1) nrx X tb) []) :
+    Stmt.HoldsList C rd (rawXσ rd i nrx X tb s) rawXPostT False (fun rs => rs = []) := by
+  simp only [rawXPostT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil, rawXσ,
+    Sig.xLo, Sig.xHi]
+  simp only [Nat.reduceLT, Nat.reduceLeDiff, Nat.reduceSub, ite_false, ite_true,
+    List.getD_cons_zero, List.getD_cons_succ, le_refl, true_and, and_true]
+  refine ⟨by rw [word_gen, gen_pow_mul_gen]; exact gen_pow_add_isInK _ _, fun hne => ?_⟩
+  have hne' := of_decide_eq_true ((guard_taken hnrx (by omega)).symm.trans (decide_eq_true hne))
+  have := hnext (by omega)
+  rw [rawXArgsAt] at this
+  rw [word_gen, gen_pow_mul_gen]
+  exact this
+
+/-- `main_loop3`'s prelude holds at `rawXσ`: the slot's range check, its mark. -/
+theorem rawXPre_holds {C : CallRel} {nrx X tb : ℕ} {Lin : Layout} (D : RawXData nrx X tb Lin)
+    (hX : slotCells * X ≤ 2 ^ 23) {rd : Reader} (hl : LowDef 23 rd) (hL : MemL rd Lin) {i : ℕ} (hi : i < nrx)
+    {next : Prop} (hn : next) :
+    Stmt.HoldsList C rd (rawXσ rd i nrx X tb (D.slot i)) rawXPreT next (fun rs => rs = []) := by
+  have hs := D.slot_lt i hi
+  simp only [rawXPreT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, rawXσ, Sig.xLo]
+  simp only [Nat.reduceLT, Nat.reduceSub, ite_false, ite_true,
+    List.getD_cons_zero, List.getD_cons_succ, true_and]
+  simp only [slotCells] at hX
+  refine ⟨⟨low_read hl (by simp only [slotCells]; omega), ?_, low_read hl (by simp only [slotCells]; omega)⟩, ?_, hn⟩
+  · rw [← pow_add]; congr 1; simp only [slotCells]; omega
+  · rw [← pow_add]; exact D.mark rd hl hL i hi
+
+/-- The loads of `main_loop3`'s body (`fn`, its check `S` kept abstract, so that no step evaluates
+the walk): the slot's cells. -/
+theorem rawX_loads {Lin : Layout} {σ : Val} {p : ℕ} {fn : Fn} {S : List Stmt}
+    (hb : fn.body = rawXPreT ++ (S ++ rawXPostT)) (hleaf : Lift.Stmt.leafOkList Lift.segLoad S = true)
+    (hsg : σ Sig.xSigner = gen ^ p) (hp : ∀ k < slotCells, RegionL Lin (p + k)) :
+    (walk σ fn.body).All fun e => ∀ A, e.loadAddr? σ = some A →
+      ∃ k, A = addressOfIndex k ∧ RegionL Lin k := by
+  rw [hb, walk_append, walk_append]
+  refine Out.all_seq (Out.all_seq ?_ ?_) ?_
+  · simp only [rawXPostT, walk, walk1, Out.seq, Out.pre]
+    split_ifs <;> simp [Out.All, Ev.loadAddr?]
+  · have hw := Lift.walk_leafOk (σ := σ) S hleaf
+    have hP : ∀ e, Lift.EvLeafOk Lift.segLoad e → ∀ A, e.loadAddr? σ = some A →
+        ∃ k, A = addressOfIndex k ∧ RegionL Lin k := by
+      intro e hok A hA
+      obtain ⟨off, hoff, rfl⟩ := Lift.loads_seg (σ := σ) (es := [e])
+        (fun e' he' => by rw [List.mem_singleton.mp he']; exact hok) A
+        (by simp [loadAddrs, hA])
+      exact ⟨p + off, by rw [show σ (.n (val% «main_loop3» "slot")) = gen ^ p from hsg,
+        limb0_gen_pow_mul], hp off (hoff.trans (by decide))⟩
+    cases hwx : walk σ S with
+    | fall es => rw [hwx] at hw; exact fun e he => hP e (hw e he)
+    | ret es vs => rw [hwx] at hw; exact fun e he => hP e (hw e he)
+    | stuck => trivial
+  · simp only [rawXPreT, walk, walk1, Out.seq, Out.pre, Out.All, List.append_nil, List.singleton_append]
+    intro e he
+    simp only [List.mem_cons, List.mem_nil_iff, or_false] at he
+    rcases he with rfl | rfl | rfl | rfl | rfl | rfl <;>
+      simp only [Ev.loadAddr?, Option.some.injEq, reduceCtorEq, false_imp_iff, forall_const]
+    intro A hA
+    refine ⟨p + claimCells, ?_, hp _ (by decide)⟩
+    rw [← hA, show σ (.n (val% «main_loop3» "slot")) = gen ^ p from hsg, limb0_gen_pow_mul]
+
+/-- `main_loop3`'s relation in the region from a run of its body there, loading from the region. -/
+theorem rawX_relIn_of_body {rd : Reader} {R : ℕ → Prop} {σ : Val} {args : List E} {fn : Fn}
+    (hf : coreProgram.find? fn_idx% «main_loop3» = some fn) (hpar : fn.params.map σ = args)
+    (hbody : Stmt.HoldsList (coreProgram.RelIn rd R) rd σ fn.body False (fun rs => rs = []))
+    (hall : (walk σ fn.body).All fun e => ∀ A, e.loadAddr? σ = some A →
+      ∃ k, A = addressOfIndex k ∧ R k) :
+    coreProgram.RelIn rd R fn_idx% «main_loop3» args [] := by
+  have hsat := walk_sat (P := coreProgram) fn.body
+    (coreProgram_wf fn (List.mem_of_find?_eq_some hf)) hbody
+  cases hw : walk σ fn.body with
+  | fall es => rw [hw] at hsat; exact hsat.2.elim
+  | stuck => rw [hw] at hsat; exact hsat.elim
+  | ret es vs =>
+    rw [hw] at hsat hall
+    obtain ⟨hok, hr⟩ := hsat
+    refine relIn_of_walk coreProgram_wf hf hpar hw hr (fun e he => (hok e he).1)
+      (fun A hA => ?_) (fun c hc ht => ?_)
+    · obtain ⟨e, he, hea⟩ := List.mem_filterMap.mp hA
+      exact hall e he A hea
+    · obtain ⟨e, he, hec⟩ := List.mem_filterMap.mp hc
+      cases e with
+      | call f args rets =>
+        simp only [Ev.call?, Option.some.injEq] at hec
+        subst hec
+        exact (hok _ he).2 f args rets rfl
+      | skip f args =>
+        simp only [Ev.call?, Option.some.injEq] at hec
+        subst hec
+        cases ht
+      | _ => simp [Ev.call?] at hec
+
+/-- **One iteration of `main_loop3` loads from the caller's words**, given the next one's. -/
+theorem rawX_step {nrx X tb : ℕ} {Lin : Layout}
+    (D : RawXData nrx X tb Lin) (hX : slotCells * X ≤ 2 ^ 23) (hnrx : nrx < 2 ^ 34) {rd : Reader}
+    (hl : LowDef 23 rd) (hL : MemL rd Lin) {i : ℕ} (hi : i < nrx)
+    (hnext : i + 1 < nrx →
+      coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop3» (rawXArgsAt (i + 1) nrx X tb) []) :
+    coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop3» (rawXArgsAt i nrx X tb) [] := by
+  have hs := D.slot_lt i hi
+  have hsg : rawXσ rd i nrx X tb (D.slot i) Sig.xSigner = gen ^ (tb + slotCells * D.slot i) := (pow_add ..).symm
+  have hv := D.verify i hi
+  have hc : ∀ k < 5, LoadHolds rd (rawXσ rd i nrx X tb (D.slot i) Sig.xSigner) k
+      ((Prover.cellsOfBytes (Node.LeanXmssClaim.bytes (D.pk i, D.msg i))).getD k 0) := by
+    intro k hk
+    have := D.claim rd hl hL i hi k hk
+    rw [Node.LeanXmssClaim.toList_toClaim] at this
+    rw [hsg]; exact this
+  obtain ⟨σ', hext, ⟨hσ', -⟩, hseg⟩ := Sig.verify_lean_xmss_complete (C := coreProgram.RelIn rd (RegionL Lin))
+    (fun j hj => hl j (by omega)) hc hv
+  have hoff : ∀ ss, offSeg ss = true →
+      ∀ v ∈ Stmt.valsList ss, rawXσ rd i nrx X tb (D.slot i) v = σ' v := by
+    intro ss h v hv
+    have := List.all_eq_true.mp h v hv
+    refine (hext v fun k h1 h2 e => ?_).symm
+    subst e
+    simp only [Bool.or_eq_true, decide_eq_true_eq] at this
+    simp only [Sig.xLo, Sig.xHi] at h1 h2 this
+    omega
+  have hpar : (fn% «main_loop3»).params.map σ' = rawXArgsAt i nrx X tb := by
+    rw [← rawXσ_params rd i nrx X tb (D.slot i), rawX_params, List.map_map, List.map_map]
+    refine List.map_congr_left fun k hk => ?_
+    simp only [Function.comp_apply]
+    exact hext.apply (Or.inl (by simp only [List.mem_range] at hk; simp only [Sig.xLo]; omega))
+  have hpost := (Sig.holdsList_congr _ (hoff _ (by decide +kernel)) _ _).mp
+    (rawXPost_holds (C := coreProgram.RelIn rd (RegionL Lin)) (rd := rd) (X := X) (tb := tb) (s := D.slot i) hnrx hi hnext)
+  have hpre := (Sig.holdsList_congr _ (hoff _ (by decide +kernel)) _ _).mp
+    (rawXPre_holds (C := coreProgram.RelIn rd (RegionL Lin)) D hX hl hL hi
+      (next := Stmt.HoldsList (coreProgram.RelIn rd (RegionL Lin)) rd σ' (Sig.xSeg ++ rawXPostT)
+        False (fun rs => rs = [])) (by rw [holdsList_append]; exact hseg _ _ hpost))
+  have hbody : Stmt.HoldsList (coreProgram.RelIn rd (RegionL Lin)) rd σ' (fn% «main_loop3»).body
+      False (fun rs => rs = []) := by
+    rw [rawX_split, rawXPre_eq, rawXPost_eq, rawXSeg_eq]
+    generalize Sig.xSeg = S at hpre
+    rw [holdsList_append]
+    exact hpre
+  have h2 : σ' Sig.xSigner = gen ^ (tb + slotCells * D.slot i) := by
+    rw [show Sig.xSigner = .n (val% «main_loop3» "slot") from rfl,
+      hext.apply (k := val% «main_loop3» "slot") (by simp only [Sig.xLo]; omega)]
+    exact hsg
+  have hfb : (fn% «main_loop3»).body = rawXPreT ++ (rawXSeg ++ rawXPostT) := by
+    rw [rawX_split, rawXPre_eq, rawXPost_eq]
+  have hS : Lift.Stmt.leafOkList Lift.segLoad rawXSeg = true := Lift.rawXSeg_leafOk
+  have hf := find% «main_loop3»
+  generalize fn% «main_loop3» = fn at hf hfb hpar hbody
+  generalize rawXSeg = S at hfb hS
+  exact rawX_relIn_of_body hf hpar hbody
+    (rawX_loads hfb hS h2 (D.regSlot i hi))
+
+/-- **`main_loop3` loads from the caller's words**, from every counter below the count. -/
+theorem rawX_relIn {nrx X tb : ℕ} {Lin : Layout}
+    (D : RawXData nrx X tb Lin) (hX : slotCells * X ≤ 2 ^ 23) (hnrx : nrx < 2 ^ 34) {rd : Reader}
+    (hl : LowDef 23 rd) (hL : MemL rd Lin) :
+    ∀ i < nrx, coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop3»
+      [gen ^ i, gen ^ nrx, gen ^ (slotCells * (X - 1)), gen ^ tb] [] := by
+  have key : ∀ t i, i + 1 + t = nrx →
+      coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop3» (rawXArgsAt i nrx X tb) [] := by
+    intro t
+    induction t with
+    | zero => intro i hi; exact rawX_step D hX hnrx hl hL (by omega) fun h => absurd h (by omega)
+    | succ t ih =>
+      intro i hi; exact rawX_step D hX hnrx hl hL (by omega) fun _ => ih (i + 1) (by omega)
+  intro i hi
+  exact key (nrx - i - 1) i (by omega)
+
+/-- **`main_loop3` places nothing**: its prelude and epilogue by evaluation, the check a leaf. -/
+theorem rawX_pure : coreProgram.PureIn [fn_idx% «main_loop3»] := by
+  intro g hg fn hf
+  rw [List.mem_singleton] at hg
+  subst hg
+  have hfn : fn% «main_loop3» = fn := Option.some.inj ((find% «main_loop3»).symm.trans hf)
+  have hb : fn.body = rawXPreT ++ (rawXSeg ++ rawXPostT) := by
+    rw [← hfn, rawX_split, rawXPre_eq, rawXPost_eq]
+  rw [hb]
+  have hp : ∀ xs ys : List Stmt, Stmt.pureList [fn_idx% «main_loop3»] (xs ++ ys) =
+      (Stmt.pureList [fn_idx% «main_loop3»] xs && Stmt.pureList [fn_idx% «main_loop3»] ys) := by
+    intro xs ys
+    induction xs with
+    | nil => simp [Stmt.pureList]
+    | cons x xs ih => simp only [List.cons_append, Stmt.pureList, ih, Bool.and_assoc]
+  rw [hp, hp, show Stmt.pureList [fn_idx% «main_loop3»] rawXSeg = true from
+    Lift.leafOkList_pure _ _ Lift.rawXSeg_leafOk]
+  decide +kernel
+
+end
+end LeanVM.Guest.B1.Main

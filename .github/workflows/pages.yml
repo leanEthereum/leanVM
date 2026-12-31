@@ -26,7 +26,8 @@ jobs:
         with:
           persist-credentials: false
       # The Go module leanvm.org/go (doc/site/go/index.html): every version's proxy files, from the
-      # release assets of every bindings-vX.Y.Z release, so the archives they hold never enter git.
+      # release assets of every bindings-vX.Y.Z release, prereleases included (`go get @latest` skips
+      # them), so the archives they hold never enter git.
       # Every deploy replaces the whole site, so each one rebuilds this from all releases.
       - name: Add the Go module proxy
         env:
@@ -34,7 +35,7 @@ jobs:
         run: |
           versions=doc/site/goproxy/leanvm.org/go/@v
           mkdir -p "$versions"
-          gh release list -R "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1000 \
+          gh release list -R "$GITHUB_REPOSITORY" --exclude-drafts --limit 1000 \
             --json tagName -q '.[].tagName' | { grep '^bindings-v' || true; } | while read -r tag; do
             version=v${tag#bindings-v}
             gh release download "$tag" -R "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/$tag" --pattern 'go-module-*' || continue

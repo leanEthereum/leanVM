@@ -6,7 +6,7 @@ use verifier::E;
 
 impl CompiledProgram {
     /// What an execution needs besides the bytecode, as text for the Lean executor
-    /// (`formal/lean_vm/cli/LeanvmExecute.lean` reads it): `main`'s frame size, the hints by pc
+    /// (`formal/Proofs/lean_vm/cli/LeanvmExecute.lean` reads it): `main`'s frame size, the hints by pc
     /// (`Print` left out), and the witness streams by name, each entry's words as hex limbs.
     pub fn export_hints(&self, witness: &[(String, Vec<Vec<E>>)]) -> String {
         let dest = |d: &BitsDest| match d {
@@ -38,7 +38,6 @@ impl CompiledProgram {
                             let sizes: Vec<String> = sizes.iter().map(u32::to_string).collect();
                             format!("aa {ptr} {sel} {} {}", sizes.len(), sizes.join(" "))
                         }
-                        RHint::CellAddress { ptr, cell } => format!("ca {ptr} {cell}"),
                         RHint::WitnessStack { name, base, len } => format!("ws {name} {base} {len}"),
                         RHint::WitnessHeap { name, ptr, lo, len } => format!("wh {name} {ptr} {lo} {len}"),
                         RHint::Log2Ceil {
@@ -95,7 +94,7 @@ impl CompiledProgram {
             for e in entries {
                 write!(out, " {}", e.len()).unwrap();
                 for w in e {
-                    write!(out, " {:x} {:x}", w.c0, w.c1).unwrap();
+                    write!(out, " {:x} {:x} {:x}", w.c0, w.c1, w.c2).unwrap();
                 }
             }
             out.push('\n');

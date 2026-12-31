@@ -9,7 +9,3 @@ workspace = true
 
 [dependencies]
 verifier.workspace = true
-
-[features]
-# The fuzzer's malicious prover (`crates/fuzz`), never enabled outside it.
-fuzzing = []

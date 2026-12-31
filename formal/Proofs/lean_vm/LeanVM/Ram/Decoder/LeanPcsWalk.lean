@@ -1,0 +1,204 @@
+module
+
+public import LeanVM.Guest.LeanPcs.SkelBytes
+public import LeanVM.Ram.Decoder.CompiledWalk
+import LeanVM.Ram.Compiler
+import LeanVM.Ram.Decoder.CompiledLog
+import LeanVM.Ram.Decoder.CompiledReplay
+
+/-!
+# A leanPCS opening proof's walk, as the decoder's program runs it
+
+The sibling of `Ram/Decoder/CompiledWalk.lean` for leanPCS's tree of five-word digests. The program
+runs `proofOfReadK`, a form of `LeanPcs.proofOfRead` (`proofOfReadK_eq`) that flattens no list of
+lists and accumulates the back of the proof, each position's leaf and each level's pass computed
+once. No hash is computed.
+-/
+
+namespace LeanVM.Ram.Decoder.LeanPcs
+
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open LeanVM.Protocol.Compile (Bytes distinctPositions Rep levelF siblingsF)
+open LeanVM.Protocol.EndToEnd.Sound (Op)
+open _root_.LeanPcs
+
+@[expose] public section
+
+/-! ## Bytes, written out -/
+
+/-- A digest's bytes before `tl`, its five words' written out. -/
+def digestBytesOnto (d : Digest320) (tl : Bytes) : Bytes :=
+  wordBytesOnto (d.toArray.getD 0 0) (wordBytesOnto (d.toArray.getD 1 0)
+    (wordBytesOnto (d.toArray.getD 2 0) (wordBytesOnto (d.toArray.getD 3 0)
+      (wordBytesOnto (d.toArray.getD 4 0) tl))))
+
+theorem digestBytesOnto_eq (d : Digest320) (tl : Bytes) :
+    digestBytesOnto d tl = digestBytes d ++ tl := by
+  obtain ⟨⟨l⟩, hl⟩ := d
+  match l, hl with
+  | [a, b, c, e, f], _ => rfl
+
+/-! ## A phase's pruned bytes before the back, each part computed once -/
+
+/-- `levelF`, its siblings put before `acc` in turn, the rest of the level computed once. -/
+def levelFL : List (ℕ × Rep 5) → Bytes → Bytes × List (ℕ × Rep 5)
+  | [], acc => (acc, [])
+  | [(i, r)], acc => (digestBytesOnto (r.2.headD default) acc, [(i / 2, r.1, r.2.tail)])
+  | (i, r) :: (j, s) :: tl, acc =>
+    if i % 2 = 0 ∧ j = i + 1 then
+      let rest := levelFL tl acc
+      (rest.1, (i / 2, if r.1 ≤ s.1 then (r.1, r.2.tail) else (s.1, s.2.tail)) :: rest.2)
+    else
+      let rest := levelFL ((j, s) :: tl) (digestBytesOnto (r.2.headD default) acc)
+      (rest.1, (i / 2, r.1, r.2.tail) :: rest.2)
+termination_by l => l.length
+
+theorem levelFL_eq : ∀ (l : List (ℕ × Rep 5)) (acc : Bytes),
+    levelFL l acc = ((levelF l).1.reverse.flatten ++ acc, (levelF l).2)
+  | [], acc => by rw [levelFL, levelF]; rfl
+  | [(i, r)], acc => by
+    rw [levelFL, levelF, digestBytesOnto_eq]
+    simp [digestBytes_eq_merkle]
+  | (i, r) :: (j, s) :: tl, acc => by
+    by_cases h : i % 2 = 0 ∧ j = i + 1
+    · rw [levelFL, levelF, ite_eq_left h, ite_eq_left h, levelFL_eq tl acc]
+    · rw [levelFL, levelF, ite_eq_right h, ite_eq_right h, levelFL_eq ((j, s) :: tl),
+        digestBytesOnto_eq]
+      simp [digestBytes_eq_merkle]
+termination_by l => l.length
+
+/-- `siblingsF` before `acc`, a level's pass computed once. -/
+def siblingsFL : ℕ → List (ℕ × Rep 5) → Bytes → Bytes
+  | 0, _, acc => acc
+  | h + 1, reps, acc =>
+    let lv := levelFL reps acc
+    siblingsFL h lv.2 lv.1
+
+theorem siblingsFL_eq : ∀ (h : ℕ) (reps : List (ℕ × Rep 5)) (acc : Bytes),
+    siblingsFL h reps acc = (siblingsF h reps).reverse.flatten ++ acc
+  | 0, _, _ => rfl
+  | h + 1, reps, acc => by
+    rw [siblingsFL, siblingsF, levelFL_eq, siblingsFL_eq h]
+    simp
+
+/-- The leaves at the positions `qs`, each put before `acc` in turn. -/
+def rowsOnto (ops : List Opening) : List ℕ → Bytes → Bytes
+  | [], acc => acc
+  | q :: qs, acc => rowsOnto ops qs (ksBytesOnto (leafOf ops q) acc)
+
+theorem rowsOnto_eq (ops : List Opening) : ∀ (qs : List ℕ) (acc : Bytes),
+    rowsOnto ops qs acc = (qs.map fun q ↦ (leafOf ops q).flatMap K.toBytes).reverse.flatten ++ acc
+  | [], _ => rfl
+  | q :: qs, acc => by
+    rw [rowsOnto, rowsOnto_eq ops qs, ksBytesOnto_eq]
+    simp
+
+/-- **`prunedOfOpeningsF` before `acc`, each part computed once.** -/
+def prunedK (height : ℕ) (ops : List Opening) (acc : Bytes) : Bytes :=
+  let qs := distinctPositions (ops.map (·.leafIndex))
+  siblingsFL height (qs.map fun q ↦ (q, rep0 ops q)) (rowsOnto ops qs acc)
+
+theorem prunedK_eq (height : ℕ) (ops : List Opening) (acc : Bytes) :
+    prunedK height ops acc = prunedOfOpeningsF height ops ++ acc := by
+  rw [prunedK, prunedOfOpeningsF, siblingsFL_eq, rowsOnto_eq]
+  simp
+
+/-! ## The walk -/
+
+/-- `skelBytesF`, its front before its back and `acc`: a phase's bytes by `prunedK`, a commitment's
+root as its two scalars. -/
+def skelBytesK :
+    List Op → List (Digest320 × ℕ × ℕ) → List E → List (List Opening) → Bytes → Bytes
+  | [], _, _, _, acc => acc
+  | .read :: sk, roots, x :: xs, os, acc => eBytesOnto x (skelBytesK sk roots xs os acc)
+  | .sample :: sk, roots, xs, os, acc => skelBytesK sk roots xs os acc
+  | .grind _ :: sk, roots, n :: xs, os, acc => eBytesOnto n (skelBytesK sk roots xs os acc)
+  | .commit h w :: sk, roots, x0 :: x1 :: xs, os, acc =>
+    eBytesOnto x0 (eBytesOnto x1
+      (skelBytesK sk (roots ++ [(rootOfScalars (x0, x1), h, w)]) xs os acc))
+  | .query i _ _ :: sk, roots, xs, phase :: os, acc => match roots[i]? with
+    | some (_, h, _) => skelBytesK sk roots xs os (prunedK h phase acc)
+    | none => acc
+  | _, _, _, _, acc => acc
+
+theorem skelBytesK_eq : ∀ (sk : List Op) (roots : List (Digest320 × ℕ × ℕ)) (xs : List E)
+    (os : List (List Opening)) (acc : Bytes),
+    skelBytesK sk roots xs os acc =
+      (skelBytesF sk roots xs os).1 ++ ((skelBytesF sk roots xs os).2 ++ acc) := by
+  intro sk
+  induction sk with
+  | nil => intro roots xs os acc; rw [skelBytesK, skelBytesF]; rfl
+  | cons op sk ih =>
+    intro roots xs os acc
+    cases op with
+    | read =>
+      rcases xs with _ | ⟨x, xs⟩
+      · simp [skelBytesK, skelBytesF]
+      · rw [skelBytesK, skelBytesF, eBytesOnto_eq, ih, List.append_assoc]
+    | sample => rw [skelBytesK, skelBytesF, ih]
+    | grind bits =>
+      rcases xs with _ | ⟨x, xs⟩
+      · simp [skelBytesK, skelBytesF]
+      · rw [skelBytesK, skelBytesF, eBytesOnto_eq, ih, List.append_assoc]
+    | commit ht w =>
+      rcases xs with _ | ⟨x0, _ | ⟨x1, xs⟩⟩
+      · simp [skelBytesK, skelBytesF]
+      · simp [skelBytesK, skelBytesF]
+      · rw [skelBytesK, skelBytesF, eBytesOnto_eq, eBytesOnto_eq, ih]
+        simp only [List.append_assoc]
+    | query i depth count =>
+      rcases os with _ | ⟨phase, os⟩
+      · simp [skelBytesK, skelBytesF]
+      · rw [skelBytesK, skelBytesF]
+        rcases roots[i]? with _ | ⟨root, ht, w⟩
+        · rfl
+        · dsimp only
+          rw [ih, prunedK_eq, List.append_assoc]
+
+/-! ## The opening proof -/
+
+/-- **`proofOfRead`**: the opening proof's skeleton built from `n`, then walked. -/
+def proofOfReadK (n : ℕ) (root : Digest320) (xs : List E) (os : List (List Opening)) : Bytes :=
+  skelBytesK (skOpen n) [(root, levelDepth n 0, 64)] xs os []
+
+theorem proofOfReadK_eq (n : ℕ) (root : Digest320) (xs : List E) (os : List (List Opening)) :
+    proofOfReadK n root xs os = proofOfRead n root xs os := by
+  rw [proofOfReadK, proofOfRead, skelBytesK_eq, List.append_nil]
+
+end
+
+end LeanVM.Ram.Decoder.LeanPcs
+
+/-! # The fast decoder compiled: a leanPCS opening proof's walk -/
+
+namespace LeanVM.Ram.Decoder.LeanPcs
+
+open LeanVM.Parameters LeanVM.Semantics
+
+@[expose] public section
+
+ram_enc LeanPcs.Opening
+ram_enc LeanPcs.Level
+
+ram_measure LeanPcs.firstFrom := fun _ ops _ ↦ ops.length
+ram_measure LeanPcs.skLevels := fun _ _ _ ls ↦ ls.length
+
+ram_compile digestBytesOntoC := digestBytesOnto
+
+ram_compile levelFLC measure fun l _ ↦ l.length := levelFL
+
+ram_compile siblingsFLC measure fun h _ _ ↦ h := siblingsFL
+
+ram_compile rowsOntoC measure fun _ qs _ ↦ qs.length := rowsOnto
+
+ram_compile prunedKC := prunedK
+
+ram_compile skOpenC := LeanPcs.skOpen
+
+ram_compile skelBytesKC measure fun sk _ _ _ _ ↦ sk.length := skelBytesK
+
+ram_compile proofOfReadKC := proofOfReadK
+
+end
+
+end LeanVM.Ram.Decoder.LeanPcs

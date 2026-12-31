@@ -1,0 +1,56 @@
+name = "common"
+version = "0.1.0"
+defaultTargets = ["Common"]
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+pp.unicode.fun = true
+# Batteries' `unreachableTactic` and `unnecessarySeqFocus` linters, which run interpreted, replaced by
+# the core's compiled copies of them.
+weak.linter.unreachableTactic = false
+weak.linter.unnecessarySeqFocus = false
+linter.extra.unreachableTactic = true
+linter.extra.unnecessarySeqFocus = true
+
+# The statement: what an implementation computes (`Spec/`) and the security proved of it
+# (`Security/`), definitions and end statements only.
+[[require]]
+name = "spec"
+path = "../../Spec"
+
+[[require]]
+name = "security"
+path = "../../Security"
+
+# The proved fast forms of the statement's Keccak and `K`'s product, and the copier (`Proofs/fast`).
+[[require]]
+name = "fast"
+path = "../fast"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.36.0"
+
+[[require]]
+name = "VCVio"
+git = "https://github.com/Verified-zkEVM/VCVio.git"
+rev = "de1c84d6a948a3f7f6b379d94dd4358904188b34"
+
+[[require]]
+name = "PolyFun"
+git = "https://github.com/Verified-zkEVM/PolyFun"
+rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
+
+# The fields' bridge (`Common.FieldBridgeK`, `Common.FieldBridge`): CompPoly's `GF(2^64)` and its
+# extension.
+[[require]]
+name = "CompPoly"
+git = "https://github.com/Verified-zkEVM/CompPoly"
+rev = "afb9b1363984a70f10e24bd597f6ff40ebc8afbb"
+
+[[lean_lib]]
+name = "Common"

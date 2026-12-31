@@ -1,0 +1,175 @@
+/-
+  LeanVM.Protocol.ToArkLib.Typed.Component
+
+  A front component of an interactive oracle proof on ArkLib's typed interaction trees: its
+  definition, its completeness, and its round-by-round knowledge soundness at a given error with
+  a named extractor. Candidate for ArkLib.
+-/
+
+module
+
+public import LeanVM.Protocol.ToArkLib.Typed.Front
+
+/-!
+# Front components
+
+A `Typed.Def O StmtIn WitIn StmtOut WitOut σ` is a reduction at the slot `σ` (a typed interaction
+tree with its roles, oracle interfaces and challenge samplers) whose verifier is front: it samples
+its challenges with the component's samplers, reads the prover's moves, and returns a verdict of the
+branch path, an `Option` (`none` rejects). The oracles `O` are the input oracles: the honest prover
+receives their contents with the witness, the verifier would reach them only through queries, which
+a front verifier does not make, and they are handed on unchanged.
+
+* `Complete D relIn relOut`: from the input relation, every honest run (`Runs`: the paths the honest
+  prover reaches against fresh challenges, with its output) is accepted with the prover's statement,
+  keeps the oracles, and is in the output relation. The executions are probabilistic computations
+  with no failure, so this is perfect completeness.
+* `Security D relIn relOut err`: round-by-round knowledge soundness in the worst case over
+  prefixes at the errors `err`, for a named extractor. For each input statement and oracles it
+  gives backward witness maps (`RoundExtractor`) from the input relation, that prover moves cannot
+  make knowledge appear (`IsProverPreserving`), that at every verifier prefix a fresh challenge
+  makes it appear with probability at most the error there (`IsLocallyBounded`, at the
+  component's samplers), and that after the last move the state is the output relation at the
+  verdict (`TerminalRelation`): the fields of ArkLib's `KnowledgeCertificate`, at the component's
+  schedule of challenges.
+
+A security holds no real number: the errors are in its type and its propositions, so a security,
+its extractor included, computes.
+-/
+
+namespace LeanVM.Protocol.Typed
+
+open Interaction Interaction.TwoParty Interaction.Oracle Interaction.Oracle.Security
+open OracleComp OracleSpec
+open scoped NNReal ENNReal
+
+@[expose] public section
+
+/-- The values satisfying `p`, counted as a subtype, are those of the filtered universe: errors
+count bad challenges with `Nat.card`, which needs no `Fintype` instance, and proofs count them
+with `Finset`. -/
+theorem _root_.LeanVM.Protocol.natCard_subtype_eq_card_filter {α : Type} [Fintype α]
+    (p : α → Prop) [DecidablePred p] : Nat.card {a // p a} = (Finset.univ.filter p).card := by
+  rw [Nat.card_eq_fintype_card, Fintype.card_subtype]
+
+variable {ι : Type} (O : ι → Type)
+
+/-! ## The relations as knowledge states -/
+
+/-- The verdicts of a component, one claim per context. -/
+abbrev verdictFamily (StmtOut : Type) : ClaimFamily.{0, 0} Unit :=
+  ⟨fun _ ↦ Option StmtOut⟩
+
+/-- The output problem at oracles `o`: a verdict and a witness are related when the verdict
+accepts a statement which, with `o` and the witness, is in the output relation. -/
+def outProblem {StmtOut W : Type} (relOut : Set ((StmtOut × ∀ i, O i) × W)) (o : ∀ i, O i) :
+    Problem.{0, 0, 0} (verdictFamily StmtOut) where
+  Witness _ _ := W
+  admissible _ _ := True
+  rel _ v w := ∃ t, v = some t ∧ ((t, o), w) ∈ relOut
+  rel_admissible _ _ _ _ := trivial
+
+/-- The input relation at a statement and oracles, as a knowledge state. -/
+def inState {StmtIn W : Type} (relIn : Set ((StmtIn × ∀ i, O i) × W)) (s : StmtIn)
+    (o : ∀ i, O i) : KnowledgeState.{0} :=
+  ⟨W, fun w ↦ ((s, o), w) ∈ relIn⟩
+
+/-- A terminal relation reflects the output relation into the terminal knowledge state. -/
+theorem terminal_holds_of_rel {tree : Oracle.TypeTree.{0}} {state : KnowledgeState.{0}}
+    {X : RoundExtractor tree state} {Context : Type} {family : ClaimFamily.{0, 0} Context}
+    {P : Problem.{0, 0, 0} family} {context : tree.ExecutionPath → Context}
+    {claim : (path : tree.ExecutionPath) → family.Claim (context path)}
+    (T : TerminalRelation X P context claim) (path : tree.ExecutionPath)
+    (w : P.Witness (context path) (claim path)) (h : P.rel (context path) (claim path) w) :
+    (X.terminalState path).holds ((T.witnessEquiv path).symm w) :=
+  (T.knowledge_iff path _).mpr (by rwa [Equiv.apply_symm_apply])
+
+/-! ## Components -/
+
+/-- A front component at a slot: the verdict of a branch path, and the honest prover, which
+receives the statement, the oracles' contents and the witness and outputs the next statement, the
+oracles and the next witness. The slot is part of the type, so a component fills a slot only when
+its schedule is the one written down. -/
+structure Def (StmtIn WitIn StmtOut WitOut : Type) (σ : Slot) where
+  /-- The verdict on a branch path; `none` rejects. -/
+  verdict : StmtIn → σ.tree.BranchPath → Option StmtOut
+  /-- The honest prover, a strategy with no setup. -/
+  prover : StmtIn × (∀ i, O i) → WitIn →
+    Prover.Strategy unifSpec σ.tree σ.roles fun _ ↦ (StmtOut × ∀ i, O i) × WitOut
+
+variable {O} {StmtIn WitIn StmtOut WitOut : Type} {σ : Slot}
+
+/-- The component's tree. -/
+abbrev Def.tree (_ : Def O StmtIn WitIn StmtOut WitOut σ) : Oracle.TypeTree.{0} := σ.tree
+
+/-- The component's roles. -/
+abbrev Def.roles (_ : Def O StmtIn WitIn StmtOut WitOut σ) : σ.tree.RoleDecoration := σ.roles
+
+/-- The component's samplers. -/
+abbrev Def.samplers (_ : Def O StmtIn WitIn StmtOut WitOut σ) : Samplers σ.tree σ.roles :=
+  σ.samplers
+
+/-- **Completeness**: from the input relation, every honest run of the prover against fresh
+challenges from the samplers is accepted with the prover's statement, keeps the oracles, and is
+in the output relation. -/
+def Complete (D : Def O StmtIn WitIn StmtOut WitOut σ) (relIn : Set ((StmtIn × ∀ i, O i) × WitIn))
+    (relOut : Set ((StmtOut × ∀ i, O i) × WitOut)) : Prop :=
+  ∀ s o w, ((s, o), w) ∈ relIn → ∀ path a,
+    Runs D.tree D.roles D.samplers (D.prover (s, o) w) path a →
+      D.verdict s path.toBranchPath = some a.1.1 ∧ a.1.2 = o ∧ a ∈ relOut
+
+/-- **Round-by-round knowledge soundness** at the errors `err`, worst case over prefixes, for a
+named extractor: for each input statement and oracles, backward witness maps from the input
+relation that prover moves keep, that a fresh challenge at any verifier prefix breaks with
+probability at most the error there, and whose state after the last move is the output relation
+at the verdict. -/
+structure Security (D : Def O StmtIn WitIn StmtOut WitOut σ)
+    (relIn : Set ((StmtIn × ∀ i, O i) × WitIn)) (relOut : Set ((StmtOut × ∀ i, O i) × WitOut))
+    (err : Errors D.tree D.roles) where
+  /-- The backward witness maps. -/
+  extractor : (s : StmtIn) → (o : ∀ i, O i) → RoundExtractor D.tree (inState O relIn s o)
+  /-- A prover move cannot make knowledge appear. -/
+  prover_preserving : ∀ s o, (extractor s o).IsProverPreserving D.roles
+  /-- A fresh challenge makes it appear with probability at most the error. -/
+  local_bound : ∀ s o,
+    (extractor s o).IsLocallyBounded D.roles (schedule D.tree D.roles D.samplers err)
+  /-- After the last move, the state is the output relation at the verdict. -/
+  terminal : ∀ s o, TerminalRelation (extractor s o) (outProblem O relOut o) (fun _ ↦ ())
+    fun path ↦ D.verdict s path.toBranchPath
+
+/-! ## Raising the errors -/
+
+/-- A locally bounded extractor stays bounded at larger errors. -/
+theorem isLocallyBounded_mono : (tree : Oracle.TypeTree.{0}) → (roles : tree.RoleDecoration) →
+    (s : Samplers tree roles) → (e e' : Errors tree roles) → Errors.Le tree roles e e' →
+    {state : KnowledgeState.{0}} → (X : RoundExtractor tree state) →
+    X.IsLocallyBounded roles (schedule tree roles s e) →
+    X.IsLocallyBounded roles (schedule tree roles s e')
+  | .done, _, _, _, _, _, _, _, _ => trivial
+  | .public _ next, ⟨.sender, roles⟩, s, e, e', h, _, X, hX => fun move ↦
+      isLocallyBounded_mono (next move) (roles move) (s move) (e move) (e' move) (h move)
+        (X move).2.2 (hX move)
+  | .public _ next, ⟨.receiver, roles⟩, s, e, e', h, _, X, ⟨hb, hX⟩ => by
+      refine ⟨?_, fun move ↦ isLocallyBounded_mono (next move) (roles move) (s.2 move)
+        (e.2 move) (e'.2 move) (h.2 move) (X move).2.2 (hX move)⟩
+      rw [_root_.RoundByRound.GameFamily.isBounded_iff] at hb ⊢
+      exact fun r c ↦ (hb r c).trans (ENNReal.coe_le_coe.mpr h.1)
+  | .oracle _ next, roles, s, e, e', h, _, X, hX => fun message ↦
+      isLocallyBounded_mono (next PUnit.unit) (roles.2 PUnit.unit) s e e' h
+        (X message).2.2 (hX message)
+
+/-- Security at errors is security at any larger errors. Inlined before compilation, so the
+errors, real numbers, never reach compiled code and a security built with it computes. -/
+@[macro_inline]
+def Security.mono {D : Def O StmtIn WitIn StmtOut WitOut σ}
+    {relIn : Set ((StmtIn × ∀ i, O i) × WitIn)} {relOut : Set ((StmtOut × ∀ i, O i) × WitOut)}
+    {err err' : Errors D.tree D.roles} (h : Errors.Le D.tree D.roles err err')
+    (S : Security D relIn relOut err) : Security D relIn relOut err' where
+  extractor := S.extractor
+  prover_preserving := S.prover_preserving
+  local_bound s o := isLocallyBounded_mono D.tree D.roles D.samplers err err' h _
+    (S.local_bound s o)
+  terminal := S.terminal
+
+end
+end LeanVM.Protocol.Typed

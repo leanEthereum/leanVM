@@ -7,28 +7,48 @@ const MSG_2: lean_xmss::Message = [2; lean_xmss::MESSAGE_LEN];
 #[test]
 fn public_api_end_to_end() {
     setup(0);
+    set_low_memory(false);
 
     // 1. Eight leanXMSS signatures over three messages, three of the first, four of the second, one of the third,
-    //    by four keys. A key signs each message at its own leaf index, which the statement does not record.
+    //    by four keys pruned at `b = 4` (the full key, `lean_xmss::key_gen`, is too slow). A key signs each message at
+    //    its own leaf index, which the statement does not record.
+    let _: fn(&lean_xmss::SecretKey) -> _ = lean_xmss::key_gen;
     let keys: Vec<_> = (0..4u8)
-        .map(|k| lean_xmss::key_gen(&[k; lean_xmss::SECRET_KEY_LEN]))
+        .map(|k| lean_xmss::LeanXmssExpandedSecretKey::pruned(&[k; lean_xmss::SECRET_KEY_LEN], 4).unwrap())
         .collect();
-    // The first signature in a bottom tree builds it, so a signer prepares the tree ahead of time. Leaves 7 to 9
-    // share one tree.
-    for (secret_key, _) in &keys {
-        secret_key.set_bottom_tree_cache_size(4);
-        secret_key.prepare(7);
-    }
+    assert_eq!(keys[0].leaf_indices(), 0..=15);
     let mut lean_xmss_input = Vec::new();
     for (leaf_index, (message, count)) in (7..).zip([(MSG_0, 3), (MSG_1, 4), (MSG_2, 1)]) {
-        for (secret_key, pub_key) in &keys[..count] {
+        for secret_key in &keys[..count] {
             let signature = lean_xmss::sign(secret_key, &message, leaf_index);
-            lean_xmss_input.push((*pub_key, message, signature));
+            lean_xmss_input.push((secret_key.public_key(), message, signature));
         }
     }
+    // A leanXMSS signature starts with its leaf index, 4 bytes big-endian.
+    assert_eq!((lean_xmss::PUB_KEY_SIZE, lean_xmss::SIG_SIZE), (40, 2264));
+    let (pk, message, signature): &(lean_xmss::LeanXmssPublicKey, _, lean_xmss::LeanXmssSignature) =
+        &lean_xmss_input[0];
+    assert!(lean_xmss::verify(pk, message, signature));
+    let mut bytes = signature.to_bytes();
+    assert_eq!(bytes[..4], 7u32.to_be_bytes());
+    // A raw signature the native verifier refuses is refused before proving.
+    bytes[lean_xmss::SIG_SIZE - 1] ^= 1;
+    let forged = lean_xmss::LeanXmssSignature::from_bytes(&bytes);
+    assert!(!lean_xmss::verify(pk, message, &forged));
+    let refused = aggregate(
+        &[],
+        vec![(*pk, *message, forged)],
+        vec![],
+        vec![],
+        None,
+        OutputClaims::All,
+        MIN_LOG_INV_RATE,
+    );
+    assert_eq!(refused.err(), Some(AggregateError::InvalidSignature));
 
-    // 2. Three leanSPHINCS signatures, each on its own message
+    // 2. Three leanSPHINCS signatures, each on its own message, far below a key's limit
     let mut lean_sphincs_input = Vec::new();
+    assert_eq!(lean_sphincs::SIGNATURE_LIMIT, 130_687);
     for signer in 0..3u8 {
         let secret_key = [signer; lean_sphincs::SECRET_KEY_LEN];
         let pub_key = lean_sphincs::key_gen(&secret_key);
@@ -36,15 +56,37 @@ fn public_api_end_to_end() {
         let signature = lean_sphincs::sign(&secret_key, &message);
         lean_sphincs_input.push((pub_key, message, signature));
     }
+    // An expanded key builds the kept part of the top tree once, and signs as `sign` does.
+    let expanded = lean_sphincs::LeanSphincsExpandedSecretKey::new(&[1; lean_sphincs::SECRET_KEY_LEN]);
+    let (pub_key, message, signature) = &lean_sphincs_input[1];
+    assert_eq!(expanded.secret_key(), &[1; lean_sphincs::SECRET_KEY_LEN]);
+    assert_eq!(
+        (expanded.public_key(), expanded.sign(message)),
+        (*pub_key, signature.clone())
+    );
+    assert_eq!((lean_sphincs::PUB_KEY_SIZE, lean_sphincs::SIG_SIZE), (40, 6772));
+    let (pk, message, signature): &(
+        lean_sphincs::LeanSphincsPublicKey,
+        _,
+        lean_sphincs::LeanSphincsSignature,
+    ) = &lean_sphincs_input[0];
+    assert!(lean_sphincs::verify(pk, message, signature));
 
     // 3. Two leaves, then a root over both. Both leaves hold claims on the second message; the root's claims are the union.
     let blobs: Vec<lean_da::Blob> = vec![std::array::from_fn(|i| i as u128)];
     let matrix = lean_da::BlobMatrix::build(&blobs).unwrap();
-    let commitment = matrix.commitment();
+    let commitment: lean_da::Digest = matrix.commitment();
+    assert_eq!(commitment.len(), lean_da::DIGEST_BYTES);
+    // A cell checks against the commitment alone.
+    let cell: &[lean_da::Symbol; lean_da::CELL_SYMBOLS] = matrix.cell(0, 1).unwrap();
+    let path: [lean_da::Digest; lean_da::MERKLE_PATH_LEN] = matrix.merkle_path_for_cell(0, 1).unwrap();
+    assert!(lean_da::verify_cell(&commitment, 1, 0, 1, cell, &path));
+    assert!(!lean_da::verify_cell(&commitment, 1, 0, 2, cell, &path));
     let left = aggregate(
         &[],
         lean_xmss_input[..4].to_vec(),
         lean_sphincs_input[..1].to_vec(),
+        vec![],
         Some(&matrix),
         OutputClaims::All,
         2,
@@ -59,16 +101,29 @@ fn public_api_end_to_end() {
         &[],
         lean_xmss_input[4..7].to_vec(),
         lean_sphincs_input[1..].to_vec(),
+        vec![],
         Some(&other_matrix),
         OutputClaims::All,
         2,
     )
     .unwrap();
     assert_eq!(right.0.da_commitment, Some(other_commitment));
+    let too_many = vec![right.clone(); MAX_RECURSIONS + 1];
+    let refused = aggregate(
+        &too_many,
+        vec![],
+        vec![],
+        vec![],
+        None,
+        OutputClaims::All,
+        MAX_LOG_INV_RATE,
+    );
+    assert!(matches!(refused, Err(AggregateError::InvalidInput(_))));
     // A proof carries one blob matrix: the root passes on one child's, by default the first's.
     let (claims, proof) = aggregate(
         &[left, right],
         lean_xmss_input[7..].to_vec(),
+        vec![],
         vec![],
         None,
         OutputClaims::All,
@@ -83,6 +138,8 @@ fn public_api_end_to_end() {
     const { assert!(PROTOCOL_VERSION >= 1) };
     let received = AggregateProof::from_bytes(&proof.to_bytes()).unwrap();
     assert!(received.verify(&claims));
+    // The bindings check the stark proof with the proved machine code of the verifier, through `__verify_with`.
+    assert!(!received.__verify_with(&claims, |_, _, _| false));
     let on = |message| claims.lean_xmss.iter().filter(|(_, m)| *m == message).count();
     assert_eq!((on(MSG_0), on(MSG_1), on(MSG_2)), (3, 4, 1));
     // Claims the proof does not prove fail, here one signature claim short.
@@ -95,10 +152,12 @@ fn public_api_end_to_end() {
     let retained = AggregateClaims {
         lean_xmss: claims.lean_xmss.iter().filter(|(_, m)| *m != MSG_1).cloned().collect(),
         lean_sphincs: claims.lean_sphincs[1..].to_vec(),
+        lean_pcs: vec![],
         da_commitment: Some(commitment),
     };
     let narrowed = aggregate(
         &[(claims, received)],
+        vec![],
         vec![],
         vec![],
         None,
@@ -115,13 +174,80 @@ fn public_api_end_to_end() {
         da_commitment: None,
         ..retained
     };
-    let dropped = aggregate(&[narrowed], vec![], vec![], None, OutputClaims::Only(&without_blobs), 2).unwrap();
+    let dropped = aggregate(
+        &[narrowed],
+        vec![],
+        vec![],
+        vec![],
+        None,
+        OutputClaims::Only(&without_blobs),
+        2,
+    )
+    .unwrap();
     assert!(dropped.1.verify(&dropped.0));
     assert_eq!(dropped.0, without_blobs);
 }
 
 #[test]
+fn public_api_lean_pcs() {
+    use lean_vm::lean_pcs::{Commitment, Committed, E, LeanPcsClaim, commit, open, statement};
+    setup(0);
+    let opening_proof = |seed: u64| -> (LeanPcsClaim, Vec<u8>) {
+        let words: Vec<u64> = (0..1u64 << 16).map(|i| i + seed).collect();
+        let committed: Committed = commit(words);
+        let commitment: Commitment = committed.commitment();
+        let point: Vec<_> = (0..16).map(|i| E::new(i + seed, 1, 2)).collect();
+        let (claim, proof) = open(committed, &point);
+        assert_eq!(claim.commitment, commitment);
+        (claim, proof)
+    };
+    let opening_proofs = vec![opening_proof(1), opening_proof(2)];
+    assert!(lean_pcs::verify(&opening_proofs[0].0, &opening_proofs[0].1));
+    let wanted: LeanPcsStatement = statement(&[opening_proofs[0].0.clone(), opening_proofs[1].0.clone()]).unwrap();
+    // An opening proof the native verifier refuses is refused before proving.
+    let mut forged = opening_proofs[0].clone();
+    *forged.1.last_mut().unwrap() ^= 1;
+    let refused = aggregate(
+        &[],
+        vec![],
+        vec![],
+        vec![forged],
+        None,
+        OutputClaims::All,
+        MIN_LOG_INV_RATE,
+    );
+    assert_eq!(refused.err(), Some(AggregateError::InvalidOpeningProof));
+    // A leaf verifies the opening proofs, and a parent carries the statement up.
+    let leaf = aggregate(
+        &[],
+        vec![],
+        vec![],
+        opening_proofs,
+        None,
+        OutputClaims::All,
+        MIN_LOG_INV_RATE,
+    )
+    .unwrap();
+    assert!(leaf.1.verify(&leaf.0));
+    assert_eq!(leaf.0.lean_pcs, vec![wanted]);
+    let (claims, proof) = aggregate(
+        &[leaf],
+        vec![],
+        vec![],
+        vec![],
+        None,
+        OutputClaims::All,
+        MIN_LOG_INV_RATE,
+    )
+    .unwrap();
+    assert_eq!(claims.lean_pcs, vec![wanted]);
+    assert!(proof.verify(&claims));
+}
+
+#[test]
 fn vrf_reveal() {
-    let key = lean_vrf::VrfKey::pruned([7; 32], 100..200).unwrap();
-    assert!(lean_vrf::verify_vrf_proof(&key.root(), 150, &key.proof(150).unwrap()));
+    let key = lean_vrf::VrfKey::pruned([7; 32], 100..=199).unwrap();
+    let root: lean_vrf::VrfValue = key.root();
+    assert_eq!(root.len(), lean_vrf::VRF_VALUE_LEN);
+    assert!(lean_vrf::verify_vrf_proof(&root, 150, &key.proof(150).unwrap()));
 }

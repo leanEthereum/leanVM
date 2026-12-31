@@ -1,0 +1,42 @@
+/-
+  LeanVM.Guest.B1.Da.VerifyChk
+
+  `da_verify`'s body, its loops and `da_pad`'s, checked by kernel evaluation.
+-/
+
+module
+
+public import LeanVM.Guest.B1.Da.VerifyDefs
+import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Digest.Lists
+public import LeanVM.Guest.Data.NameStrings
+
+namespace LeanVM.Guest.B1.Da
+
+open LeanVM.Core LeanVM.Guest.B1.Digest
+
+@[expose] public section
+
+theorem dv_ok : dvOk = true := by decide +kernel
+
+theorem ws_ok : wsOk = true := by decide +kernel
+
+theorem b_ok : bOk (fn% «da_verify_loop0») = true := by decide +kernel
+
+theorem padL_ok : padLOk (fn% «da_pad_loop0») = true := by decide +kernel
+
+theorem dpad_ok : dpadOk fn% «da_pad» = true := by decide +kernel
+
+theorem dv_loops_idx :
+    coreProgram.find? fn_idx% «da_verify_loop0» = some (fn% «da_verify_loop0») ∧
+      coreProgram.find? fn_idx% «da_pad_loop0» = some (fn% «da_pad_loop0») :=
+  ⟨find% «da_verify_loop0», find% «da_pad_loop0»⟩
+
+theorem find_da_weights : coreProgram.find? fn_idx% «da_weights» = some fn% «da_weights» :=
+  find% «da_weights»
+
+theorem find_da_pad : coreProgram.find? fn_idx% «da_pad» = some fn% «da_pad» :=
+  find% «da_pad»
+
+end
+end LeanVM.Guest.B1.Da

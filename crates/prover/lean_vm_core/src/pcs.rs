@@ -1,0 +1,123 @@
+//! Witness commitment: an inner-product PCS committing over `K = F_{2^64}` and
+//! opening over `E = F_{2^192}` (doc §sec:stacking, §annex:pcs), through **WHIR**. An
+//! opening proves `Σ_x q(x)·W(x) = C` against any verifier-evaluable `E`-valued
+//! weight `W` (a point evaluation `q̂(r)` is `W = eq(r,·)`). A batch of claims
+//! `q̂(point_j) = value_j` folds with random `γ`s into one weight and target,
+//! opened in a single WHIR run: the verifier evaluates the weight itself,
+//! so it never travels. The Keccak reduction's ring-switched `q_keccak` claim joins the same batch
+//! ([`::pcs::stack_open`]).
+//!
+//! The stacked witness is `2^μ` words, but its tail past the placed columns is
+//! zero, and the L0 interleaving makes that tail whole lanes: lane `l` is the
+//! contiguous block `q[l·2^(μ-LOG_BATCH) ..)`, so only
+//! [`crate::cpu::StackShape::n_lanes`] of them are ever encoded, and the
+//! opening's dense weight, its first `LOG_BATCH` rounds and the stack allocation
+//! shrink with them. A level-0 leaf is one word of each of those lanes, lane 0 first.
+//!
+//! Security: every supported rate ([`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`]) uses
+//! list decoding with OOD binding and round-by-round soundness ([`verifier::SECURITY_BITS`]). L0 takes its OOD sample
+//! right after its root ([`::pcs::ood`]); each deeper commitment takes one inside the opening. The base-field
+//! commitment only shrinks the level-0 symbols to 8 bytes; every random
+//! ingredient is sampled from `E`.
+
+use fiat_shamir_prover::{GrindFailed, ProverState};
+use primitives::field::F64;
+
+use ::pcs::ood::ood_sample;
+use ::pcs::stack_open::open_batch_mixed_whir_stacked;
+pub use ::pcs::stack_open::{RingSwitchClaim, RingSwitchOpen, StackClaim};
+use ::pcs::whir::{ProverData, commit as whir_commit};
+
+/// Row-batch lanes `2^LOG_BATCH`: the most words a level-0 Merkle leaf holds. It IS WHIR's INITIAL folding factor: the
+/// L0 commit is reused, so the two are one knob ([`verifier::INITIAL_FOLDING_FACTOR`]).
+/// Larger ⇒ far fewer Merkle nodes to hash at the cost of fatter query openings.
+pub(crate) const LOG_BATCH: usize = verifier::INITIAL_FOLDING_FACTOR;
+/// The rate the test suite and the benchmarks prove at. Not a default: every
+/// entry point takes `log_inv_rate` explicitly, and a caller has to choose.
+pub const TEST_LOG_INV_RATE: usize = 1;
+/// The protocol's bounds on `log_inv_rate` and on the committed stack's log-size.
+pub use verifier::{MAX_LOG_INV_RATE, MAX_STACKED_LOG, MIN_LOG_INV_RATE, MIN_STACKED_LOG};
+
+/// A committed `K`-valued witness plus the data needed to open it. The witness
+/// itself is not retained (the caller still owns it and passes it back to
+/// [`open`]), so committing costs no extra full-trace copy.
+pub struct Committed {
+    /// Codeword + Merkle tree retained for opening. Public so the single stacked
+    /// WHIR opening (which also discharges the Keccak reduction's claims on
+    /// this same commitment, §keccak) can reuse it.
+    pub prover_data: ProverData,
+    /// `log2` of the witness length in F64 words.
+    pub mu: usize,
+    /// L0 inverse-rate logarithm bound into the transcript before this commitment.
+    pub log_inv_rate: usize,
+    /// The OOD sample's claim ([`::pcs::ood`]), which the opening discharges after the caller's.
+    pub ood: StackClaim,
+}
+
+/// Commit a `K`-valued witness of `2^μ` words (`μ ≥ MIN_STACKED_LOG`, from
+/// `verifier::layout::stacked_placements`), bind its root into the transcript
+/// before any challenge is sampled, and take its OOD sample ([`::pcs::ood`]).
+///
+/// `witness` is the stack truncated to the lane blocks that carry data
+/// ([`crate::cpu::StackShape::committed_len`]); the zero tail past them is
+/// neither encoded nor hashed.
+pub fn commit(ps: &mut ProverState, witness: &[F64], shape: crate::cpu::StackShape, log_inv_rate: usize) -> Committed {
+    let mu = shape.mu;
+    assert!(
+        mu >= MIN_STACKED_LOG,
+        "witness must be ≥ 2^{MIN_STACKED_LOG} elements (padded by the stack layout)"
+    );
+    assert_eq!(
+        witness.len(),
+        shape.committed_len(),
+        "witness must be the committed lanes"
+    );
+    let (commitment, prover_data) = whir_commit(witness, mu, log_inv_rate);
+    ps.add_root(&commitment.root);
+    let ood = ood_sample(ps, witness, mu);
+    Committed {
+        prover_data,
+        mu,
+        log_inv_rate,
+        ood,
+    }
+}
+
+// The batching challenges are just `sample()`d inside the stacked opener: every
+// claim they combine is already bound: the values entered the proof
+// (`add_scalar`) during the bus and table sumchecks, the points are prior
+// challenges, and the offsets are public
+// (reconstructed identically from the announced layout).
+
+/// Open the committed witness: discharge the `points` (leanVM's bus and table sumcheck
+/// claims and the Keccak reduction's point claim, as block-sparse
+/// slot evaluations) AND the reduction's ring-switched claim (`ring`) in ONE stacked WHIR.
+/// The points become the opener's `point_claims`; the opening's Merkle data
+/// is in the proof but not observed. The commitment root
+/// was already bound by [`commit`], and the point *values* are in the proof,
+/// so nothing extra is bound here.
+///
+/// There is no plain (non-ring-switch) path: the witness ALWAYS carries a `q_keccak`
+/// sub-block (§cpu), so every opening is stacked.
+///
+/// The OOD sample's claim follows `points`. The opening consumes the commitment: it frees the codeword and tree once
+/// the L0 queries are answered.
+///
+/// # Errors
+///
+/// [`GrindFailed`] if a query grind finds no nonce below [`fiat_shamir_prover::GRIND_TRIES`].
+pub fn open(
+    ps: &mut ProverState,
+    c: Committed,
+    q: Vec<F64>,
+    points: &[StackClaim],
+    ring: &RingSwitchOpen,
+) -> Result<(), GrindFailed> {
+    let lane_block = 1usize << (c.mu - LOG_BATCH);
+    assert_eq!(q.len() % lane_block, 0, "witness must be whole committed lanes");
+    assert!(q.len() <= 1usize << c.mu, "witness must fit the announced size");
+    let cfg = verifier::derive_config(c.mu, c.log_inv_rate)
+        .unwrap_or_else(|e| panic!("whir config for mu={}, log_inv_rate={}: {e}", c.mu, c.log_inv_rate));
+    let points = [points, &[c.ood]].concat();
+    open_batch_mixed_whir_stacked(ps, q, c.prover_data, &cfg, &points, ring)
+}

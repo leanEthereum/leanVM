@@ -1,0 +1,432 @@
+/-
+  LeanVM.Guest.B1.LeanPcs.ClaimParts
+
+  What `lean_pcs_claim`'s placed lemma takes of a claim's honest words: its hints, its hashes'
+  calls, the words of its observed values, and the pieces of its buffers its callees read.
+-/
+
+module
+
+public import LeanVM.Guest.B1.LeanPcs.ClaimMem
+public import LeanVM.Guest.B1.LeanPcs.ClaimKids
+public import LeanVM.Guest.B1.LeanPcs.HashPlaced
+public import LeanVM.Guest.B1.LeanPcs.GluedLeaves
+public import LeanVM.Guest.B1.VerifySub.H.SubOf
+public import LeanVM.Protocol.LeanPcs.Claim
+import LeanVM.Facts.Lanes
+import LeanVM.Core.Value.FieldBits
+import LeanVM.Protocol.LeanPcs.Shake
+import LeanVM.Protocol.LeanPcs.OpenPruned
+
+/-!
+# The parts of a claim's honest memory
+
+A claim's hints, its two hashes placed at the words of the size's row, the words of
+`lean_pcs_claim`'s observed values, and its two buffers with the slices its callees read.
+-/
+
+namespace LeanVM.Guest.B1.LeanPcs
+
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Memory
+open LeanVM.Core.Memory LeanVM.Guest.B1 LeanVM.Guest.Budget LeanVM.Guest.Count
+open LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile (Bytes)
+open LeanVM.Protocol.Verifier (gen kToNat)
+open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.B1.VerifySub (ptr SubOf subOf_self subOf_memL subOf_region subOf_sub subOf_take
+  subOf_mid)
+open _root_.LeanPcs
+
+@[expose] public section
+
+variable {cert : FnId → V → ℕ}
+
+/-! ## The hints -/
+
+/-- Lane `i` of a root, read off a claim's bytes. -/
+theorem claim_root_lane (v nb : UInt8) (root : Digest320) (rest : Bytes) {i : ℕ} (hi : i < 5) :
+    LeanVM.Guest.Prover.lowBytesWord
+        (((v :: nb :: (digestBytes root ++ rest)).drop (2 + 8 * i)).take 8) =
+      word ((rootNats root).getD i 0) 0 := by
+  have e1 : (v :: nb :: (digestBytes root ++ rest)).drop (2 + 8 * i) =
+      (digestBytes root ++ rest).drop (8 * i) := by
+    rw [show 2 + 8 * i = 8 * i + 1 + 1 by omega, List.drop_succ_cons, List.drop_succ_cons]
+  have hlen : 8 * i ≤ (digestBytes root).length := by
+    rw [LeanPcs.digestBytes_length]
+    omega
+  obtain ⟨w, ws, hw⟩ : ∃ w ws, root.toList.drop i = w :: ws := by
+    rcases h : root.toList.drop i with _ | ⟨w, ws⟩
+    · have hl := congrArg List.length h
+      simp only [List.length_drop, Vector.length_toList, List.length_nil] at hl
+      omega
+    · exact ⟨w, ws, rfl⟩
+  have hwi : root.toList[i]? = some w := by
+    rw [← List.head?_drop]
+    simp only [hw, List.head?_cons]
+  have e2 : (rootNats root).getD i 0 = w.toNat := by
+    simp [rootNats, List.getD_eq_getElem?_getD, hwi]
+  rw [e1, List.drop_append_of_le_length hlen, LeanPcs.digestBytes, drop_flatMap_wordBytes, hw,
+    List.flatMap_cons, List.append_assoc, List.take_left' (wordBytes_length w), e2, word_toNat]
+  show ofK (K.ofLane (littleEndianLane (wordBytes w) 0)) = _
+  rw [← List.append_nil (wordBytes w), littleEndianLane_wordBytes_append]
+
+/-- Element `k`, read off a claim's bytes. -/
+theorem claim_elem_at (v nb : UInt8) (root : Digest320) (xs : List E) {k : ℕ}
+    (hk : k < xs.length) :
+    elementOfBytes
+        (((v :: nb :: (digestBytes root ++ xs.flatMap elementBytes)).drop (42 + 24 * k)).take 24) =
+      xs[k] := by
+  have e1 : (v :: nb :: (digestBytes root ++ xs.flatMap elementBytes)).drop (42 + 24 * k) =
+      (xs.flatMap elementBytes).drop (24 * k) := by
+    rw [show 42 + 24 * k = (digestBytes root).length + 24 * k + 1 + 1 by
+      rw [LeanPcs.digestBytes_length]; omega, List.drop_succ_cons, List.drop_succ_cons,
+      ← List.drop_drop, List.drop_left]
+  rw [e1]
+  exact elementAt_flatMap xs k hk
+
+/-- **A claim's hints**: its root's five lanes, an entry, then its elements, an entry each. -/
+theorem claimHints_eq {n : ℕ} (claim : LeanPcs.Claim) (hsz : claim.point.length = n) :
+    LeanVM.Guest.Prover.leanPcsClaimHints n claim.encode =
+      ("lean_pcs_root", (rootNats claim.commitment.root).map (word · 0)) ::
+        (claimElements claim).map fun x ↦ ("lean_pcs_elem", [x]) := by
+  rw [LeanVM.Guest.Prover.leanPcsClaimHints, claim.encode_eq]
+  refine congrArg₂ List.cons (congrArg (Prod.mk "lean_pcs_root") ?_) ?_
+  · refine List.ext_getElem (by simp [length_rootNats]) fun i h1 h2 ↦ ?_
+    have hi : i < 5 := by simpa using h1
+    simp only [List.getElem_map, List.getElem_range]
+    rw [claim_root_lane _ _ _ _ hi,
+      List.getD_eq_getElem _ _ (by rw [length_rootNats]; exact hi)]
+  · refine List.ext_getElem (by simp [length_claimElements claim hsz]) fun k h1 h2 ↦ ?_
+    have hk : k < (claimElements claim).length := by simpa using h2
+    simp only [List.getElem_map, List.getElem_range]
+    exact congrArg (fun x ↦ ("lean_pcs_elem", [x])) (claim_elem_at _ _ _ _ hk)
+
+/-! ## The hashes -/
+
+private theorem tag32_len : (tag32 claimTag).length = 32 := by decide +kernel
+
+/-- **The last five words of a size's row**: the block pairs and tails of the two hashes, and
+their pad. -/
+theorem rowAt_tail {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {b : Bytes}
+    (hb : b.length = 66 + 24 * n) :
+    rowAt (n - 16) 3 = gen ^ (claimWhole n / 2) ∧ rowAt (n - 16) 4 = gen ^ claimSel n ∧
+      rowAt (n - 16) 5 = gen ^ (seedWhole n / 2) ∧ rowAt (n - 16) 6 = gen ^ seedSel n ∧
+      rowAt (n - 16) 7 = byteCell b.length 0x1F := by
+  obtain ⟨i, rfl⟩ : ∃ i, n = 16 + i := ⟨n - 16, by omega⟩
+  have h := claimShape_words h16 h32 hb
+  rw [← rowAt_shape (i := i) (by omega)] at h
+  rw [Nat.add_sub_cancel_left]
+  simpa only [List.drop_succ_cons, List.drop_zero, List.cons.injEq, and_true] using h
+
+theorem length_claimCells (n : ℕ) (claim : LeanPcs.Claim) :
+    (claimCells n claim).length = (8 + 3 * n) / 2 + 1 :=
+  length_cellsOfDigits _ _
+
+theorem length_claimMsg (n : ℕ) (claim : LeanPcs.Claim) :
+    (claimTagCells ++ claimCells n claim).length = (8 + 3 * n) / 2 + 3 := by
+  rw [List.length_append, length_claimCells]
+  show 2 + _ = _
+  omega
+
+theorem length_claimCarries (n : ℕ) (claim : LeanPcs.Claim) :
+    (claimCarries n claim).length = (n + 1) / 2 + 1 := by
+  rw [claimCarries, length_carryCells]
+
+/-- **A claim's hash, placed**, at the words of the size's row, the tag's cells then the claim's
+an entry of the caller's words. -/
+theorem claim_hash_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (claim : LeanPcs.Claim)
+    (hsz : claim.point.length = n) {s0 s1 s2 k0 k1 k2 : E}
+    (hw : claimHashWords claim.encode = [s0, s1, s2, k0, k1, k2])
+    (msgE : ℕ) (L : Layout) (hmsg : (msgE, claimTagCells ++ claimCells n claim) ∈ L) :
+    PlacedAt cert fn_idx% «lean_pcs_shake» L
+      [ptr msgE, rowAt (n - 16) 3, rowAt (n - 16) 4, rowAt (n - 16) 7]
+      (Returns [k0, k1, k2]) (.leaf fn_idx% «lean_pcs_shake» [(1, (98 + 24 * n) / 136 / 2)]) [] := by
+  have hb : claim.encode.length = 66 + 24 * n := claim.encode_length hsz
+  obtain ⟨e3, e4, -, -, e7⟩ := rowAt_tail h16 h32 hb
+  obtain ⟨hK, hKl, -⟩ := claimShape_ok h16 h32
+  have hD : (tag32 claimTag ++ claim.encode).length = 98 + 24 * n := by
+    rw [List.length_append, tag32_len, hb]
+    omega
+  simp only [claimHashWords, List.cons.injEq, and_true] at hw
+  obtain ⟨-, -, -, rfl, rfl, rfl⟩ := hw
+  rw [e3, e4, e7, ← claimPad_eq]
+  exact lean_pcs_shake_sponge_placed (by rw [hD]; exact hK)
+    (by simp only [claimWhole, leanPcsMaxBlockPairs]; omega)
+    (by
+      rw [List.length_append, length_cellsOfDigits, hKl]
+      simp only [claimTagCells, claimLast, List.length_cons, List.length_nil]
+      omega)
+    (fun c hm ↦ (List.mem_append.mp hm).elim (claimTagCells_tops c) (cellsOfDigits_limb2 _ _ c))
+    (claim_holdsBytes (claimCells_holdsBytes (by omega) claim hsz)
+      (by rw [hb, length_cellsOfDigits]; omega))
+    msgE L hmsg
+
+/-- **A claim's seed, placed**, at the words of the size's row, the claim's cells an entry of the
+caller's words. -/
+theorem claim_seed_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (claim : LeanPcs.Claim)
+    (hsz : claim.point.length = n) {s0 s1 s2 k0 k1 k2 : E}
+    (hw : claimHashWords claim.encode = [s0, s1, s2, k0, k1, k2])
+    (cellsE : ℕ) (L : Layout) (hmsg : (cellsE, claimCells n claim) ∈ L) :
+    PlacedAt cert fn_idx% «lean_pcs_shake» L
+      [ptr cellsE, rowAt (n - 16) 5, rowAt (n - 16) 6, rowAt (n - 16) 7]
+      (Returns [s0, s1, s2]) (.leaf fn_idx% «lean_pcs_shake» [(1, (66 + 24 * n) / 136 / 2)]) [] := by
+  have hb : claim.encode.length = 66 + 24 * n := claim.encode_length hsz
+  obtain ⟨-, -, e5, e6, e7⟩ := rowAt_tail h16 h32 hb
+  obtain ⟨-, -, hS, hSl, -⟩ := claimShape_ok h16 h32
+  simp only [claimHashWords, List.cons.injEq, and_true] at hw
+  obtain ⟨rfl, rfl, rfl, -, -, -⟩ := hw
+  rw [e5, e6, e7]
+  exact lean_pcs_shake_sponge_placed (by rw [hb]; exact hS)
+    (by simp only [seedWhole, leanPcsMaxBlockPairs]; omega)
+    (by rw [length_cellsOfDigits, hSl]; rfl)
+    (cellsOfDigits_limb2 _ _) (claimCells_holdsBytes (by omega) claim hsz) cellsE L hmsg
+
+/-! ## The observed values' words -/
+
+/-- **`lean_pcs_claim`'s pointers and powers**: the loop's start and bound, the pointers into the
+point (at `P`), its buffers `msg` (at `M`) and `carry` (at `C`), and the pointer of the value's cell
+of the record (at `O`), as the body computes them. -/
+theorem claim_ptrs {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (P M C O : ℕ) :
+    word 1 0 = gen ^ 0 ∧ rowAt (n - 16) 0 = gen ^ ((n + 1) / 2) ∧
+      ptr M * word 4 0 = ptr (M + 2) ∧
+      ptr O * word 32 0 = ptr (O + 5) ∧
+      ptr C * rowAt (n - 16) 0 = ptr (C + (n + 1) / 2) ∧
+      ptr M * rowAt (n - 16) 2 = ptr (M + (8 + 3 * n) / 2) ∧
+      ptr P * (gen ^ (n - 16) * word 65536 0) = ptr (P + n) ∧
+      gen ^ (n - 16) * word 65536 0 = gen ^ n := by
+  have hs := gen_sel_mul h16
+  obtain ⟨i, rfl⟩ : ∃ i, n = 16 + i := ⟨n - 16, by omega⟩
+  obtain ⟨p0, -, p2⟩ := rowAt_head (i := i) (by omega)
+  rw [Nat.add_sub_cancel_left] at hs ⊢
+  refine ⟨by rw [word_one, pow_zero], p0, ?_, ?_, ?_, ?_, ?_, hs⟩
+  · rw [show word 4 0 = gen ^ 2 from word_two_pow (a := 2) (by norm_num), ← VerifySub.ptr_add]
+  · rw [show word 32 0 = gen ^ 5 from word_two_pow (a := 5) (by norm_num), ← VerifySub.ptr_add]
+  · rw [p0, ← VerifySub.ptr_add]
+  · rw [p2, ← VerifySub.ptr_add]
+  · rw [hs, ← VerifySub.ptr_add]
+
+/-- A nonzero power of `g` is not one. -/
+theorem word_one_add_pow_ne {m : ℕ} (h0 : 0 < m) (hm : m < 2 ^ 64 - 1) :
+    word 1 0 + gen ^ m ≠ 0 := fun h ↦ by
+  rw [word_one, e_add_eq_zero_iff] at h
+  have := (gen_pow_eq_one_iff hm).mp h.symm
+  omega
+
+/-- **`lean_pcs_claim`'s conditions**: the loop runs, and the branch's condition vanishes exactly at
+an even size. -/
+theorem claim_conds {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
+    word 1 0 + rowAt (n - 16) 0 ≠ 0 ∧ (rowAt (n - 16) 1 + word 1 0 = 0 ↔ n % 2 = 0) := by
+  obtain ⟨i, rfl⟩ : ∃ i, n = 16 + i := ⟨n - 16, by omega⟩
+  obtain ⟨p0, p1, -⟩ := rowAt_head (i := i) (by omega)
+  rw [Nat.add_sub_cancel_left]
+  refine ⟨?_, ?_⟩
+  · rw [p0]
+    exact word_one_add_pow_ne (by omega) (by omega)
+  · rw [p1, word_one]
+    exact parity_succ_word _
+
+/-! ## The cells the callees write -/
+
+section Cells
+
+variable {n : ℕ} (claim : LeanPcs.Claim) (hsz : claim.point.length = n) {r0 r1 r2 r3 r4 : ℕ}
+  (hrs : rootNats claim.commitment.root = [r0, r1, r2, r3, r4])
+
+include hsz hrs
+
+omit hsz in
+theorem claimDigitsOf_eq : claimDigitsOf n claim =
+    claimDigits n [r0, r1, r2, r3, r4] (claimElements claim) := by
+  rw [claimDigitsOf, hrs]
+
+/-- **The cells and carries of the pairs' loop**: pair `j`'s three cells, from the claim's third,
+and its next carry, of its two elements and its carry. -/
+theorem claim_pairs : ∀ j < (n + 1) / 2,
+    (((claimCells n claim).drop 2).take (3 * ((n + 1) / 2))).getD (3 * j) 0 =
+        (claimCarries n claim).getD j 0 + word 0 1 * word (2 ^ 16 *
+          pNat (((claimElements claim).take (2 * ((n + 1) / 2))).getD (2 * j) 0)) 0 ∧
+      (((claimCells n claim).drop 2).take (3 * ((n + 1) / 2))).getD (3 * j + 1) 0 =
+        Sig.cellOf (qNat (((claimElements claim).take (2 * ((n + 1) / 2))).getD (2 * j) 0))
+          (rNat (((claimElements claim).take (2 * ((n + 1) / 2))).getD (2 * j) 0)) ∧
+      (((claimCells n claim).drop 2).take (3 * ((n + 1) / 2))).getD (3 * j + 2) 0 =
+        Sig.cellOf
+          (sNat (((claimElements claim).take (2 * ((n + 1) / 2))).getD (2 * j) 0) +
+            2 ^ 16 *
+              pNat (((claimElements claim).take (2 * ((n + 1) / 2))).getD (2 * j + 1) 0))
+          (qNat (((claimElements claim).take (2 * ((n + 1) / 2))).getD (2 * j + 1) 0)) ∧
+      (claimCarries n claim).getD (j + 1) 0 =
+        Sig.cellOf
+          (rNat (((claimElements claim).take (2 * ((n + 1) / 2))).getD (2 * j + 1) 0))
+          (sNat
+            (((claimElements claim).take (2 * ((n + 1) / 2))).getD (2 * j + 1) 0)) := by
+  intro j hj
+  have hlt := rootNats_lt claim.commitment.root
+  rw [hrs] at hlt
+  have hxs := length_claimElements claim hsz
+  obtain ⟨p1, p2, p3, p4⟩ := pair_cells (hlt r0 (by simp)) (hlt r1 (by simp)) (hlt r2 (by simp))
+    (hlt r3 (by simp)) (hlt r4 (by simp)) n (claimElements claim) (j := j)
+    (by omega)
+  have hw : ((claimCells n claim).drop 2).take (3 * ((n + 1) / 2)) =
+      (List.range (3 * ((n + 1) / 2))).map fun i ↦
+        cellAt (claimDigitsOf n claim) (2 + i) := by
+    rw [claimCells, cellsOfDigits_eq]
+    exact slice_map_range _ (by omega)
+  have hc : claimCarries n claim =
+      (List.range ((n + 1) / 2 + 1)).map (carryCell (claimDigitsOf n claim)) := rfl
+  have hx : ∀ k, k < 2 * ((n + 1) / 2) → ∀ hk : k < (claimElements claim).length,
+      ((claimElements claim).take (2 * ((n + 1) / 2))).getD k 0 =
+        (claimElements claim)[k] := fun k h1 hk ↦ by
+    rw [List.getD_eq_getElem _ _ (by rw [List.length_take]; omega), List.getElem_take]
+  have e0 := List.getD_map_range (fun i ↦ cellAt (claimDigitsOf n claim) (2 + i))
+    (n := 3 * ((n + 1) / 2)) (i := 3 * j) (d := 0) (by omega)
+  have e1 := List.getD_map_range (fun i ↦ cellAt (claimDigitsOf n claim) (2 + i))
+    (n := 3 * ((n + 1) / 2)) (i := 3 * j + 1) (d := 0) (by omega)
+  have e2 := List.getD_map_range (fun i ↦ cellAt (claimDigitsOf n claim) (2 + i))
+    (n := 3 * ((n + 1) / 2)) (i := 3 * j + 2) (d := 0) (by omega)
+  have c0 := List.getD_map_range (carryCell (claimDigitsOf n claim)) (n := (n + 1) / 2 + 1)
+    (i := j) (d := 0) (by omega)
+  have c1 := List.getD_map_range (carryCell (claimDigitsOf n claim)) (n := (n + 1) / 2 + 1)
+    (i := j + 1) (d := 0) (by omega)
+  rw [hw, hc, e0, e1, e2, c0, c1, hx (2 * j) (by omega) (by omega),
+    hx (2 * j + 1) (by omega) (by omega), claimDigitsOf_eq claim hrs,
+    show 2 + (3 * j + 1) = 3 + 3 * j by omega, show 2 + (3 * j + 2) = 4 + 3 * j by omega]
+  exact ⟨p1.symm, p2.symm, p3.symm, p4.symm⟩
+
+omit hrs in
+/-- The value of a claim is its last element. -/
+theorem claimElements_drop : (claimElements claim).drop n = [claim.value] :=
+  List.drop_left' hsz
+
+omit hrs in
+/-- The pairs pop all the elements at an odd size, all but the value at an even one. -/
+theorem length_claimElements_take :
+    ((claimElements claim).take (2 * ((n + 1) / 2))).length = 2 * ((n + 1) / 2) := by
+  rw [List.length_take, length_claimElements claim hsz]
+  omega
+
+omit hsz hrs in
+/-- The value's cell of a claim's record. -/
+theorem claimRec_value :
+    (claimRecOf claim).cells =
+      digestLanes claim.commitment.root ++ [claim.value] ++
+        (digestEven (claimRecOf claim).seed ++ digestLanes (claimRecOf claim).hash) := by
+  rw [ClaimRec.cells, List.append_assoc _ (digestEven _)]
+  rfl
+
+/-- **The last three cells of a claim of an even size**, as `lean_pcs_odd_value` writes them from
+the last carry and the value. -/
+theorem claim_even (heven : n % 2 = 0) :
+    ((claimCells n claim).drop (2 + 3 * ((n + 1) / 2))).take 3 =
+      [carryCell (claimDigitsOf n claim) ((n + 1) / 2) +
+          word 0 1 * word (2 ^ 16 * pNat claim.value) 0,
+        Sig.cellOf (qNat claim.value) (rNat claim.value), word (sNat claim.value) 0] := by
+  have hlt := rootNats_lt claim.commitment.root
+  rw [hrs] at hlt
+  have hxs := length_claimElements claim hsz
+  obtain ⟨q1, q2, q3⟩ := odd_cells (hlt r0 (by simp)) (hlt r1 (by simp)) (hlt r2 (by simp))
+    (hlt r3 (by simp)) (hlt r4 (by simp)) n (claimElements claim) (p := (n + 1) / 2)
+    (by omega)
+  have hv : ∀ (k : ℕ) (hk : k < (claimElements claim).length), k = n →
+      (claimElements claim)[k] = claim.value := by
+    rintro k hk rfl
+    simp [claimElements, ← hsz]
+  rw [hv _ _ (by omega)] at q1 q2 q3
+  rw [claimCells, cellsOfDigits_eq, slice_map_range _ (by omega),
+    claimDigitsOf_eq claim hrs, q1, q2, q3]
+  simp only [List.range_succ, List.range_zero, List.nil_append, List.cons_append, List.map_cons,
+    List.map_nil, Nat.add_zero]
+  rw [show 2 + 3 * ((n + 1) / 2) + 1 = 3 + 3 * ((n + 1) / 2) by omega,
+    show 2 + 3 * ((n + 1) / 2) + 2 = 4 + 3 * ((n + 1) / 2) by omega]
+
+end Cells
+
+/-! ## The buffers and their slices -/
+
+/-- The sizes of `lean_pcs_claim`'s two buffers: the message and the carries. -/
+def claimSizes : List ℕ := [guest_const% LEAN_PCS_MSG_CELLS, guest_const% LEAN_PCS_PAIRS_CAP + 1]
+
+/-- **What `lean_pcs_claim`'s buffers hold**: the tag's cells then the claim's, and the carries. -/
+def claimOwnBufs (n : ℕ) (claim : LeanPcs.Claim) : List (List E) :=
+  [claimTagCells ++ claimCells n claim, claimCarries n claim]
+
+/-- **The slices its callees read, of `lean_pcs_claim`'s buffers, at `B`, and of the caller's
+record, at `outE`**: the pairs' cells and carries, the message, the claim's cells, and, at an even
+size (`b`), the record's value cell, the last carry and the last three cells. -/
+noncomputable def claimLay (b : Bool) (n : ℕ) (claim : LeanPcs.Claim) (B outE : ℕ) : Layout :=
+  [(B + 2 + 2, ((claimCells n claim).drop 2).take (3 * ((n + 1) / 2))),
+    (B + 55, claimCarries n claim),
+    (B, claimTagCells ++ claimCells n claim),
+    (B + 2, claimCells n claim)] ++
+  bif b then [(outE + 5, [claim.value]),
+    (B + 55 + ((n + 1) / 2), [carryCell (claimDigitsOf n claim) ((n + 1) / 2)]),
+    (B + (8 + 3 * n) / 2, [carryCell (claimDigitsOf n claim) ((n + 1) / 2) +
+        word 0 1 * word (2 ^ 16 * pNat claim.value) 0,
+      Sig.cellOf (qNat claim.value) (rNat claim.value), word (sNat claim.value) 0])] else []
+
+/-- A slice of a slice, by its offset and its length. -/
+theorem subOf_drop_take {L : Layout} {e : ℕ} {xs : List E} (h : SubOf L (e, xs)) (off k : ℕ)
+    (hl : off + k ≤ xs.length) : SubOf L (e + off, (xs.drop off).take k) :=
+  subOf_sub h off _ (by rw [List.length_take, List.length_drop]; omega)
+    (by rw [List.length_take]; exact List.take_eq_take_min)
+
+/-- **The callees' slices lie in `lean_pcs_claim`'s buffers or in the caller's words**, which hold
+the claim's record at `outE`. -/
+theorem claimLay_sub {n : ℕ} (b : Bool) (hb : b = true → n % 2 = 0) (claim : LeanPcs.Claim)
+    (hsz : claim.point.length = n) {r0 r1 r2 r3 r4 : ℕ}
+    (hrs : rootNats claim.commitment.root = [r0, r1, r2, r3, r4]) (B : ℕ) {outE : ℕ} {Lin : Layout}
+    (hout : (outE, (claimRecOf claim).cells) ∈ Lin) :
+    ∀ q ∈ claimLay b n claim B outE,
+      SubOf (bufL B claimSizes (claimOwnBufs n claim)) q ∨ SubOf Lin q := by
+  have hlc := length_claimCells n claim
+  have hlk := length_claimCarries n claim
+  have hM : (B, claimTagCells ++ claimCells n claim) ∈
+      bufL B claimSizes (claimOwnBufs n claim) := mem_bufL_head _ _ _ _ _
+  have hC : (B + 55, claimCarries n claim) ∈
+      bufL B claimSizes (claimOwnBufs n claim) := mem_bufL_tail (mem_bufL_head _ _ _ _ _)
+  have hcells : SubOf (bufL B claimSizes (claimOwnBufs n claim))
+      (B + 2, claimCells n claim) :=
+    subOf_mid (P := claimTagCells) (X := claimCells n claim) (R := [])
+      (by rw [List.append_nil]; exact hM)
+  intro q hq
+  simp only [claimLay, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with (rfl | rfl | rfl | rfl) | hq
+  · exact Or.inl (subOf_drop_take hcells 2 _ (by omega))
+  · exact Or.inl (subOf_self hC)
+  · exact Or.inl (subOf_self hM)
+  · exact Or.inl hcells
+  · cases b with
+    | false => simp at hq
+    | true =>
+      have heven := hb rfl
+      simp only [Bool.cond_true, List.mem_cons, List.not_mem_nil, or_false] at hq
+      rcases hq with rfl | rfl | rfl
+      · rw [claimRec_value claim] at hout
+        have h := subOf_mid hout
+        rw [show (digestLanes claim.commitment.root).length = 5 by simp [digestLanes]] at h
+        exact Or.inr h
+      · have h := subOf_drop_take (subOf_self hC) ((n + 1) / 2) 1 (by omega)
+        rw [show ((claimCarries n claim).drop ((n + 1) / 2)).take 1 =
+          [carryCell (claimDigitsOf n claim) ((n + 1) / 2)] from
+            slice_map_range _ (len := (n + 1) / 2 + 1) (by omega)] at h
+        exact Or.inl h
+      · have h := subOf_drop_take hcells (2 + 3 * ((n + 1) / 2)) 3 (by omega)
+        rw [claim_even claim hsz hrs heven,
+          show B + 2 + (2 + 3 * ((n + 1) / 2)) = B + (8 + 3 * n) / 2 by omega] at h
+        exact Or.inl h
+
+/-- **Words that are slices of the buffers or of the caller's, then the caller's, lie in the two
+regions.** -/
+theorem region_subs {LB Lin K : Layout} (hK : ∀ q ∈ K, SubOf LB q ∨ SubOf Lin q) {i : ℕ}
+    (h : RegionL (K ++ Lin) i) : RegionL Lin i ∨ RegionL LB i := by
+  obtain ⟨q, hq, h1, h2⟩ := h
+  rcases List.mem_append.mp hq with hk | hl
+  · exact (hK q hk).symm.imp (subOf_region · h1 h2) (subOf_region · h1 h2)
+  · exact Or.inl ⟨q, hl, h1, h2⟩
+
+/-- **A memory holding the buffers and the caller's words holds the slices.** -/
+theorem memL_subs {rd : Reader} {LB Lin K : Layout} (hK : ∀ q ∈ K, SubOf LB q ∨ SubOf Lin q)
+    (hB : MemL rd LB) (hL : MemL rd Lin) : MemL rd (K ++ Lin) :=
+  Main.memL_append.mpr ⟨fun q hq ↦ (hK q hq).elim (subOf_memL hB) (subOf_memL hL), hL⟩
+
+end
+end LeanVM.Guest.B1.LeanPcs

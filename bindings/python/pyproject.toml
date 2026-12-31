@@ -6,7 +6,7 @@ build-backend = "maturin"
 name = "py-lean-pq"
 # The version is bindings/Cargo.toml's workspace version, which release-please sets.
 dynamic = ["version"]
-description = "Python bindings for leanXMSS and leanSPHINCS post-quantum signatures and their leanVM aggregation"
+description = "Python bindings for leanXMSS and leanSPHINCS post-quantum signatures, leanPCS, and their leanVM aggregation"
 readme = "README.md"
 license = "MIT OR Apache-2.0"
 authors = [{ name = "Kevaundray Wedderburn" }]

@@ -1,0 +1,10 @@
+size 8
+main_frame 6
+F main 0 7
+S 2 1 0 0
+S 3 5 0 0
+S 4 7 0 0
+D 2 0 3
+D 2 1 4
+S 5 128 0 0
+J 2 5 2

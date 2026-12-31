@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   # The repository stays light: a pull request adds no file over 1 MiB, in any of its commits, and
-  # commits no file a generator writes (`formal/.gitignore`).
+  # commits no file a generator writes (`.gitignore`).
   size:
     runs-on: ubuntu-latest
     steps:

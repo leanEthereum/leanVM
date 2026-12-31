@@ -12,23 +12,26 @@ isa.workspace = true
 verifier.workspace = true
 keccak256.workspace = true
 fiat_shamir_prover.workspace = true
-zkdsl_compiler.workspace = true
 claims.workspace = true
 lean_xmss.workspace = true
 lean_sphincs.workspace = true
 lean_da.workspace = true
-# The protocol's structure (bus blocks, stacking, grinds, the stacked bytecode), from the reference prover.
-lean_vm_core = { package = "stable_lean_vm_core", path = "../stable_prover/lean_vm_core" }
-pcs = { package = "stable_pcs", path = "../stable_prover/pcs" }
-primitives = { package = "stable_primitives", path = "../stable_prover/primitives" }
+lean_pcs.workspace = true
+# The protocol's structure (bus blocks, stacking, the stacked bytecode), from the prover.
+lean_vm_core.workspace = true
+# The prover, in the fastest CPU tier the build holds.
+dispatch.workspace = true
+pcs.workspace = true
+primitives.workspace = true
 rand = { workspace = true, optional = true }
 tracing.workspace = true
 
 [features]
 # `signers_cache`: cached benchmark signers, for tests and the CLI.
 signers-cache = ["dep:rand"]
-# `fuzzing`: the fuzzer's way into a node ([`fuzzing`]): a forgery hook on the guest's hints. Never in a real build.
-fuzzing = ["lean_vm_core/fuzzing"]
+
+[build-dependencies]
+keccak256.workspace = true
 
 [dev-dependencies]
 rand.workspace = true

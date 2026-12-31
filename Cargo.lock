@@ -7,26 +7,27 @@ name = "aggregation"
 version = "0.1.0"
 dependencies = [
  "claims",
+ "dispatch",
  "fiat_shamir_prover",
  "isa",
  "keccak256",
  "lean_da",
+ "lean_pcs",
  "lean_sphincs",
+ "lean_vm_core",
  "lean_xmss",
+ "pcs",
+ "primitives",
  "rand",
- "stable_lean_vm_core",
- "stable_pcs",
- "stable_primitives",
  "tracing",
  "verifier",
- "zkdsl_compiler",
 ]
 
 [[package]]
 name = "aho-corasick"
-version = "1.1.5"
+version = "1.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c982642fa9e8606056828ee9a8505737230110bb1099153c79efe865c59d12ba"
+checksum = "ddd31a130427c27518df266943a5308ed92d4b226cc639f5a8f1002816174301"
 dependencies = [
  "memchr",
 ]
@@ -35,6 +36,7 @@ dependencies = [
 name = "allocator"
 version = "0.1.0"
 dependencies = [
+ "tikv-jemalloc-sys",
  "tikv-jemallocator",
 ]
 
@@ -118,9 +120,9 @@ dependencies = [
 
 [[package]]
 name = "cc"
-version = "1.11.2"
+version = "1.4.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "33ef9e3e8154a45c7a95cff4c1299702106ad94062d7bb85fdc5d3a5afd91d45"
+checksum = "0ad534f4357a5264cce5019c989cf66a4f0dc4e0d1b1d15f8aacec0ff7360273"
 dependencies = [
  "find-msvc-tools",
  "shlex",
@@ -128,9 +130,9 @@ dependencies = [
 
 [[package]]
 name = "cfg-if"
-version = "1.0.5"
+version = "1.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
+checksum = "9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801"
 
 [[package]]
 name = "claims"
@@ -142,9 +144,9 @@ dependencies = [
 
 [[package]]
 name = "clap"
-version = "4.6.7"
+version = "4.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aa8876b300ab35ba921adea3dfd70157a46249b33f95c9084ae5709785478946"
+checksum = "1ddb117e43bbf7dacf0a4190fef4d345b9bad68dfc649cb349e7d17d28428e51"
 dependencies = [
  "clap_builder",
  "clap_derive",
@@ -152,9 +154,9 @@ dependencies = [
 
 [[package]]
 name = "clap_builder"
-version = "4.6.7"
+version = "4.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ec0797fb7aeb1406c84efac526901f7ec3ead2124f946b494e72879d4b54704d"
+checksum = "714a53001bf66416adb0e2ef5ac857140e7dc3a0c48fb28b2f10762fc4b5069f"
 dependencies = [
  "anstream",
  "anstyle",
@@ -164,21 +166,21 @@ dependencies = [
 
 [[package]]
 name = "clap_derive"
-version = "4.6.7"
+version = "4.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f9c751b79415d4e559e3d1fcf128e09e720eb673a06d26cf6f392d37d75b66e0"
+checksum = "f2ce8604710f6733aa641a2b3731eaa1e8b3d9973d5e3565da11800813f997a9"
 dependencies = [
  "heck",
  "proc-macro2",
  "quote",
- "syn 3.0.10",
+ "syn",
 ]
 
 [[package]]
 name = "clap_lex"
-version = "1.1.1"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1c133bc6a41be0d194c306b5506d15e6feeea7b1d6604bd3f8310dfb2ca96486"
+checksum = "c8d4a3bb8b1e0c1050499d1815f5ab16d04f0959b233085fb31653fbfc9d98f9"
 
 [[package]]
 name = "colorchoice"
@@ -188,9 +190,9 @@ checksum = "1d07550c9036bf2ae0c684c4297d503f838287c83c53686d05370d0e139ae570"
 
 [[package]]
 name = "const-oid"
-version = "0.10.3"
+version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
+checksum = "a6ef517f0926dd24a1582492c791b6a4818a4d94e789a334894aa15b0d12f55c"
 
 [[package]]
 name = "cpufeatures"
@@ -222,395 +224,19 @@ dependencies = [
 ]
 
 [[package]]
-name = "experimental_dispatch"
+name = "dispatch"
 version = "0.1.0"
 dependencies = [
- "experimental_lean_vm_core",
- "experimental_lean_vm_core_armaes",
- "experimental_lean_vm_core_armsha3",
- "experimental_lean_vm_core_x86avx2",
- "experimental_lean_vm_core_x86v3clmul",
- "experimental_lean_vm_core_x86v3gfni",
- "experimental_lean_vm_core_x86v4",
- "experimental_lean_vm_core_x86v4gfni",
  "isa",
+ "lean_vm_core",
+ "lean_vm_core_armaes",
+ "lean_vm_core_armsha3",
+ "lean_vm_core_x86avx2",
+ "lean_vm_core_x86v3clmul",
+ "lean_vm_core_x86v3gfni",
+ "lean_vm_core_x86v4",
+ "lean_vm_core_x86v4gfni",
  "verifier",
-]
-
-[[package]]
-name = "experimental_keccak_gkr"
-version = "0.1.0"
-dependencies = [
- "allocator",
- "bench_harness",
- "experimental_keccak_gkr",
- "experimental_parallel",
- "experimental_pcs",
- "experimental_primitives",
- "fiat_shamir_prover",
- "isa",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "experimental_keccak_gkr_armaes"
-version = "0.1.0"
-dependencies = [
- "experimental_parallel",
- "experimental_pcs_armaes",
- "experimental_primitives_armaes",
- "fiat_shamir_prover_armaes",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "experimental_keccak_gkr_armsha3"
-version = "0.1.0"
-dependencies = [
- "experimental_parallel",
- "experimental_pcs_armsha3",
- "experimental_primitives_armsha3",
- "fiat_shamir_prover_armsha3",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "experimental_keccak_gkr_x86avx2"
-version = "0.1.0"
-dependencies = [
- "experimental_parallel",
- "experimental_pcs_x86avx2",
- "experimental_primitives_x86avx2",
- "fiat_shamir_prover_x86avx2",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "experimental_keccak_gkr_x86v3clmul"
-version = "0.1.0"
-dependencies = [
- "experimental_parallel",
- "experimental_pcs_x86v3clmul",
- "experimental_primitives_x86v3clmul",
- "fiat_shamir_prover_x86v3clmul",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "experimental_keccak_gkr_x86v3gfni"
-version = "0.1.0"
-dependencies = [
- "experimental_parallel",
- "experimental_pcs_x86v3gfni",
- "experimental_primitives_x86v3gfni",
- "fiat_shamir_prover_x86v3gfni",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "experimental_keccak_gkr_x86v4"
-version = "0.1.0"
-dependencies = [
- "experimental_parallel",
- "experimental_pcs_x86v4",
- "experimental_primitives_x86v4",
- "fiat_shamir_prover_x86v4",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "experimental_keccak_gkr_x86v4gfni"
-version = "0.1.0"
-dependencies = [
- "experimental_parallel",
- "experimental_pcs_x86v4gfni",
- "experimental_primitives_x86v4gfni",
- "fiat_shamir_prover_x86v4gfni",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "experimental_lean_vm_core"
-version = "0.1.0"
-dependencies = [
- "experimental_keccak_gkr",
- "experimental_parallel",
- "experimental_pcs",
- "experimental_primitives",
- "isa",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "experimental_lean_vm_core_armaes"
-version = "0.1.0"
-dependencies = [
- "experimental_keccak_gkr_armaes",
- "experimental_parallel",
- "experimental_pcs_armaes",
- "experimental_primitives_armaes",
- "isa",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "experimental_lean_vm_core_armsha3"
-version = "0.1.0"
-dependencies = [
- "experimental_keccak_gkr_armsha3",
- "experimental_parallel",
- "experimental_pcs_armsha3",
- "experimental_primitives_armsha3",
- "isa",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "experimental_lean_vm_core_x86avx2"
-version = "0.1.0"
-dependencies = [
- "experimental_keccak_gkr_x86avx2",
- "experimental_parallel",
- "experimental_pcs_x86avx2",
- "experimental_primitives_x86avx2",
- "isa",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "experimental_lean_vm_core_x86v3clmul"
-version = "0.1.0"
-dependencies = [
- "experimental_keccak_gkr_x86v3clmul",
- "experimental_parallel",
- "experimental_pcs_x86v3clmul",
- "experimental_primitives_x86v3clmul",
- "isa",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "experimental_lean_vm_core_x86v3gfni"
-version = "0.1.0"
-dependencies = [
- "experimental_keccak_gkr_x86v3gfni",
- "experimental_parallel",
- "experimental_pcs_x86v3gfni",
- "experimental_primitives_x86v3gfni",
- "isa",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "experimental_lean_vm_core_x86v4"
-version = "0.1.0"
-dependencies = [
- "experimental_keccak_gkr_x86v4",
- "experimental_parallel",
- "experimental_pcs_x86v4",
- "experimental_primitives_x86v4",
- "isa",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "experimental_lean_vm_core_x86v4gfni"
-version = "0.1.0"
-dependencies = [
- "experimental_keccak_gkr_x86v4gfni",
- "experimental_parallel",
- "experimental_pcs_x86v4gfni",
- "experimental_primitives_x86v4gfni",
- "isa",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "experimental_parallel"
-version = "0.1.0"
-dependencies = [
- "libc",
-]
-
-[[package]]
-name = "experimental_pcs"
-version = "0.1.0"
-dependencies = [
- "allocator",
- "bench_harness",
- "experimental_parallel",
- "experimental_primitives",
- "fiat_shamir_prover",
- "isa",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "experimental_pcs_armaes"
-version = "0.1.0"
-dependencies = [
- "experimental_parallel",
- "experimental_primitives_armaes",
- "fiat_shamir_prover_armaes",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "experimental_pcs_armsha3"
-version = "0.1.0"
-dependencies = [
- "experimental_parallel",
- "experimental_primitives_armsha3",
- "fiat_shamir_prover_armsha3",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "experimental_pcs_x86avx2"
-version = "0.1.0"
-dependencies = [
- "experimental_parallel",
- "experimental_primitives_x86avx2",
- "fiat_shamir_prover_x86avx2",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "experimental_pcs_x86v3clmul"
-version = "0.1.0"
-dependencies = [
- "experimental_parallel",
- "experimental_primitives_x86v3clmul",
- "fiat_shamir_prover_x86v3clmul",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "experimental_pcs_x86v3gfni"
-version = "0.1.0"
-dependencies = [
- "experimental_parallel",
- "experimental_primitives_x86v3gfni",
- "fiat_shamir_prover_x86v3gfni",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "experimental_pcs_x86v4"
-version = "0.1.0"
-dependencies = [
- "experimental_parallel",
- "experimental_primitives_x86v4",
- "fiat_shamir_prover_x86v4",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "experimental_pcs_x86v4gfni"
-version = "0.1.0"
-dependencies = [
- "experimental_parallel",
- "experimental_primitives_x86v4gfni",
- "fiat_shamir_prover_x86v4gfni",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "experimental_primitives"
-version = "0.1.0"
-dependencies = [
- "experimental_parallel",
- "experimental_primitives",
- "fiat_shamir_prover",
- "keccak256",
- "rand",
-]
-
-[[package]]
-name = "experimental_primitives_armaes"
-version = "0.1.0"
-dependencies = [
- "experimental_parallel",
- "fiat_shamir_prover_armaes",
- "keccak256_armaes",
-]
-
-[[package]]
-name = "experimental_primitives_armsha3"
-version = "0.1.0"
-dependencies = [
- "experimental_parallel",
- "fiat_shamir_prover_armsha3",
- "keccak256_armsha3",
-]
-
-[[package]]
-name = "experimental_primitives_x86avx2"
-version = "0.1.0"
-dependencies = [
- "experimental_parallel",
- "fiat_shamir_prover_x86avx2",
- "keccak256_x86avx2",
-]
-
-[[package]]
-name = "experimental_primitives_x86v3clmul"
-version = "0.1.0"
-dependencies = [
- "experimental_parallel",
- "fiat_shamir_prover_x86v3clmul",
- "keccak256_x86v3clmul",
-]
-
-[[package]]
-name = "experimental_primitives_x86v3gfni"
-version = "0.1.0"
-dependencies = [
- "experimental_parallel",
- "fiat_shamir_prover_x86v3gfni",
- "keccak256_x86v3gfni",
-]
-
-[[package]]
-name = "experimental_primitives_x86v4"
-version = "0.1.0"
-dependencies = [
- "experimental_parallel",
- "fiat_shamir_prover_x86v4",
- "keccak256_x86v4",
-]
-
-[[package]]
-name = "experimental_primitives_x86v4gfni"
-version = "0.1.0"
-dependencies = [
- "experimental_parallel",
- "fiat_shamir_prover_x86v4gfni",
- "keccak256_x86v4gfni",
 ]
 
 [[package]]
@@ -618,6 +244,8 @@ name = "fiat_shamir_prover"
 version = "0.1.0"
 dependencies = [
  "keccak256",
+ "parallel",
+ "primitives",
  "verifier",
 ]
 
@@ -625,7 +253,10 @@ dependencies = [
 name = "fiat_shamir_prover_armaes"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover",
  "keccak256_armaes",
+ "parallel",
+ "primitives_armaes",
  "verifier",
 ]
 
@@ -633,7 +264,10 @@ dependencies = [
 name = "fiat_shamir_prover_armsha3"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover",
  "keccak256_armsha3",
+ "parallel",
+ "primitives_armsha3",
  "verifier",
 ]
 
@@ -641,7 +275,10 @@ dependencies = [
 name = "fiat_shamir_prover_x86avx2"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover",
  "keccak256_x86avx2",
+ "parallel",
+ "primitives_x86avx2",
  "verifier",
 ]
 
@@ -649,7 +286,10 @@ dependencies = [
 name = "fiat_shamir_prover_x86v3clmul"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover",
  "keccak256_x86v3clmul",
+ "parallel",
+ "primitives_x86v3clmul",
  "verifier",
 ]
 
@@ -657,7 +297,10 @@ dependencies = [
 name = "fiat_shamir_prover_x86v3gfni"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover",
  "keccak256_x86v3gfni",
+ "parallel",
+ "primitives_x86v3gfni",
  "verifier",
 ]
 
@@ -665,7 +308,10 @@ dependencies = [
 name = "fiat_shamir_prover_x86v4"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover",
  "keccak256_x86v4",
+ "parallel",
+ "primitives_x86v4",
  "verifier",
 ]
 
@@ -673,43 +319,18 @@ dependencies = [
 name = "fiat_shamir_prover_x86v4gfni"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover",
  "keccak256_x86v4gfni",
+ "parallel",
+ "primitives_x86v4gfni",
  "verifier",
 ]
 
 [[package]]
 name = "find-msvc-tools"
-version = "0.1.15"
+version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48"
-
-[[package]]
-name = "fuzz"
-version = "0.1.0"
-dependencies = [
- "aggregation",
- "experimental_dispatch",
- "experimental_keccak_gkr",
- "experimental_lean_vm_core",
- "experimental_parallel",
- "experimental_pcs",
- "experimental_primitives",
- "fiat_shamir_prover",
- "isa",
- "keccak256",
- "lean_da",
- "lean_sphincs",
- "lean_vrf",
- "lean_xmss",
- "sha3",
- "stable_keccak_gkr",
- "stable_lean_vm_core",
- "stable_parallel",
- "stable_pcs",
- "stable_primitives",
- "verifier",
- "zkdsl_compiler",
-]
+checksum = "d45db016d36b838f563236e9193d0ee6ce38f3f68b6c94e914b4929c96bbb890"
 
 [[package]]
 name = "getrandom"
@@ -731,9 +352,9 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
 name = "hybrid-array"
-version = "0.4.15"
+version = "0.4.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "27f864f10dfb56725ce5ce5472bc52252c8f93a4ab86327122cebf62c5f59a17"
+checksum = "707114b52a152fa7bdb290cd7cd5912d9467273b6d74e21b8d81aca1f8533f6b"
 dependencies = [
  "typenum",
 ]
@@ -766,53 +387,191 @@ name = "keccak256"
 version = "0.1.0"
 dependencies = [
  "bench_harness",
+ "parallel",
  "sha3",
- "stable_parallel",
  "verifier",
 ]
 
 [[package]]
 name = "keccak256_armaes"
 version = "0.1.0"
+dependencies = [
+ "keccak256",
+]
 
 [[package]]
 name = "keccak256_armsha3"
 version = "0.1.0"
+dependencies = [
+ "keccak256",
+]
 
 [[package]]
 name = "keccak256_x86avx2"
 version = "0.1.0"
+dependencies = [
+ "keccak256",
+]
 
 [[package]]
 name = "keccak256_x86v3clmul"
 version = "0.1.0"
+dependencies = [
+ "keccak256",
+]
 
 [[package]]
 name = "keccak256_x86v3gfni"
 version = "0.1.0"
+dependencies = [
+ "keccak256",
+]
 
 [[package]]
 name = "keccak256_x86v4"
 version = "0.1.0"
+dependencies = [
+ "keccak256",
+]
 
 [[package]]
 name = "keccak256_x86v4gfni"
 version = "0.1.0"
+dependencies = [
+ "keccak256",
+]
+
+[[package]]
+name = "keccak_gkr"
+version = "0.1.0"
+dependencies = [
+ "allocator",
+ "bench_harness",
+ "fiat_shamir_prover",
+ "isa",
+ "parallel",
+ "pcs",
+ "primitives",
+ "rand",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
+name = "keccak_gkr_armaes"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover_armaes",
+ "keccak_gkr",
+ "parallel",
+ "pcs_armaes",
+ "primitives_armaes",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
+name = "keccak_gkr_armsha3"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover_armsha3",
+ "keccak_gkr",
+ "parallel",
+ "pcs_armsha3",
+ "primitives_armsha3",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
+name = "keccak_gkr_x86avx2"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover_x86avx2",
+ "keccak_gkr",
+ "parallel",
+ "pcs_x86avx2",
+ "primitives_x86avx2",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
+name = "keccak_gkr_x86v3clmul"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover_x86v3clmul",
+ "keccak_gkr",
+ "parallel",
+ "pcs_x86v3clmul",
+ "primitives_x86v3clmul",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
+name = "keccak_gkr_x86v3gfni"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover_x86v3gfni",
+ "keccak_gkr",
+ "parallel",
+ "pcs_x86v3gfni",
+ "primitives_x86v3gfni",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
+name = "keccak_gkr_x86v4"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover_x86v4",
+ "keccak_gkr",
+ "parallel",
+ "pcs_x86v4",
+ "primitives_x86v4",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
+name = "keccak_gkr_x86v4gfni"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover_x86v4gfni",
+ "keccak_gkr",
+ "parallel",
+ "pcs_x86v4gfni",
+ "primitives_x86v4gfni",
+ "tracing",
+ "verifier",
+]
 
 [[package]]
 name = "lazy_static"
-version = "1.5.1"
+version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
+checksum = "bbd2bcb4c963f2ddae06a2efc7e9f3591312473c50c6685e1f298068316e66fe"
 
 [[package]]
 name = "lean_da"
 version = "0.1.0"
 dependencies = [
  "keccak256",
+ "pcs",
+ "primitives",
  "rand",
- "stable_pcs",
- "stable_primitives",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
+name = "lean_pcs"
+version = "0.1.0"
+dependencies = [
+ "dispatch",
+ "rand",
  "tracing",
  "verifier",
 ]
@@ -830,13 +589,133 @@ version = "0.1.0"
 dependencies = [
  "aggregation",
  "claims",
- "experimental_dispatch",
- "isa",
+ "dispatch",
  "lean_da",
+ "lean_pcs",
  "lean_sphincs",
  "lean_vrf",
  "lean_xmss",
- "stable_lean_vm_core",
+ "verifier",
+]
+
+[[package]]
+name = "lean_vm_core"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover",
+ "isa",
+ "keccak256",
+ "keccak_gkr",
+ "parallel",
+ "pcs",
+ "primitives",
+ "rand",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
+name = "lean_vm_core_armaes"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover_armaes",
+ "isa",
+ "keccak_gkr_armaes",
+ "lean_vm_core",
+ "parallel",
+ "pcs_armaes",
+ "primitives_armaes",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
+name = "lean_vm_core_armsha3"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover_armsha3",
+ "isa",
+ "keccak_gkr_armsha3",
+ "lean_vm_core",
+ "parallel",
+ "pcs_armsha3",
+ "primitives_armsha3",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
+name = "lean_vm_core_x86avx2"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover_x86avx2",
+ "isa",
+ "keccak_gkr_x86avx2",
+ "lean_vm_core",
+ "parallel",
+ "pcs_x86avx2",
+ "primitives_x86avx2",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
+name = "lean_vm_core_x86v3clmul"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover_x86v3clmul",
+ "isa",
+ "keccak_gkr_x86v3clmul",
+ "lean_vm_core",
+ "parallel",
+ "pcs_x86v3clmul",
+ "primitives_x86v3clmul",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
+name = "lean_vm_core_x86v3gfni"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover_x86v3gfni",
+ "isa",
+ "keccak_gkr_x86v3gfni",
+ "lean_vm_core",
+ "parallel",
+ "pcs_x86v3gfni",
+ "primitives_x86v3gfni",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
+name = "lean_vm_core_x86v4"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover_x86v4",
+ "isa",
+ "keccak_gkr_x86v4",
+ "lean_vm_core",
+ "parallel",
+ "pcs_x86v4",
+ "primitives_x86v4",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
+name = "lean_vm_core_x86v4gfni"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover_x86v4gfni",
+ "isa",
+ "keccak_gkr_x86v4gfni",
+ "lean_vm_core",
+ "parallel",
+ "pcs_x86v4gfni",
+ "primitives_x86v4gfni",
+ "tracing",
  "verifier",
 ]
 
@@ -863,43 +742,30 @@ dependencies = [
  "allocator",
  "bench_harness",
  "clap",
- "experimental_dispatch",
- "isa",
- "lean_da",
- "lean_sphincs",
- "lean_xmss",
- "rand",
- "stable_lean_vm_core",
- "tracing",
- "verifier",
- "zkdsl_compiler",
-]
-
-[[package]]
-name = "leanvm-fuzz"
-version = "0.1.0"
-dependencies = [
- "clap",
- "experimental_lean_vm_core",
- "fuzz",
+ "dispatch",
  "isa",
  "keccak256",
- "stable_lean_vm_core",
- "stable_primitives",
+ "lean_da",
+ "lean_pcs",
+ "lean_sphincs",
+ "lean_vm_core",
+ "lean_xmss",
+ "rand",
+ "tracing",
  "verifier",
 ]
 
 [[package]]
 name = "libc"
-version = "0.2.191"
+version = "0.2.186"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+checksum = "68ab91017fe16c622486840e4c83c9a37afeff978bd239b5293d61ece587de66"
 
 [[package]]
 name = "log"
-version = "0.4.35"
+version = "0.4.33"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
+checksum = "0ceec5bc11778974d1bcb055b18002eba7f4b3518b6a0081b3af5f21666da9ad"
 
 [[package]]
 name = "matchers"
@@ -938,6 +804,112 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
+name = "parallel"
+version = "0.1.0"
+dependencies = [
+ "libc",
+]
+
+[[package]]
+name = "pcs"
+version = "0.1.0"
+dependencies = [
+ "allocator",
+ "bench_harness",
+ "fiat_shamir_prover",
+ "isa",
+ "parallel",
+ "primitives",
+ "rand",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
+name = "pcs_armaes"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover_armaes",
+ "parallel",
+ "pcs",
+ "primitives_armaes",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
+name = "pcs_armsha3"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover_armsha3",
+ "parallel",
+ "pcs",
+ "primitives_armsha3",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
+name = "pcs_x86avx2"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover_x86avx2",
+ "parallel",
+ "pcs",
+ "primitives_x86avx2",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
+name = "pcs_x86v3clmul"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover_x86v3clmul",
+ "parallel",
+ "pcs",
+ "primitives_x86v3clmul",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
+name = "pcs_x86v3gfni"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover_x86v3gfni",
+ "parallel",
+ "pcs",
+ "primitives_x86v3gfni",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
+name = "pcs_x86v4"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover_x86v4",
+ "parallel",
+ "pcs",
+ "primitives_x86v4",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
+name = "pcs_x86v4gfni"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover_x86v4gfni",
+ "parallel",
+ "pcs",
+ "primitives_x86v4gfni",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
 name = "pin-project-lite"
 version = "0.2.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -953,19 +925,100 @@ dependencies = [
 ]
 
 [[package]]
+name = "primitives"
+version = "0.1.0"
+dependencies = [
+ "keccak256",
+ "parallel",
+ "primitives",
+ "rand",
+ "verifier",
+]
+
+[[package]]
+name = "primitives_armaes"
+version = "0.1.0"
+dependencies = [
+ "keccak256_armaes",
+ "parallel",
+ "primitives",
+ "verifier",
+]
+
+[[package]]
+name = "primitives_armsha3"
+version = "0.1.0"
+dependencies = [
+ "keccak256_armsha3",
+ "parallel",
+ "primitives",
+ "verifier",
+]
+
+[[package]]
+name = "primitives_x86avx2"
+version = "0.1.0"
+dependencies = [
+ "keccak256_x86avx2",
+ "parallel",
+ "primitives",
+ "verifier",
+]
+
+[[package]]
+name = "primitives_x86v3clmul"
+version = "0.1.0"
+dependencies = [
+ "keccak256_x86v3clmul",
+ "parallel",
+ "primitives",
+ "verifier",
+]
+
+[[package]]
+name = "primitives_x86v3gfni"
+version = "0.1.0"
+dependencies = [
+ "keccak256_x86v3gfni",
+ "parallel",
+ "primitives",
+ "verifier",
+]
+
+[[package]]
+name = "primitives_x86v4"
+version = "0.1.0"
+dependencies = [
+ "keccak256_x86v4",
+ "parallel",
+ "primitives",
+ "verifier",
+]
+
+[[package]]
+name = "primitives_x86v4gfni"
+version = "0.1.0"
+dependencies = [
+ "keccak256_x86v4gfni",
+ "parallel",
+ "primitives",
+ "verifier",
+]
+
+[[package]]
 name = "proc-macro2"
-version = "1.0.107"
+version = "1.0.106"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
+checksum = "8fd00f0bb2e90d81d1044c2b32617f68fcb9fa3bb7640c23e9c748e53fb30934"
 dependencies = [
  "unicode-ident",
 ]
 
 [[package]]
 name = "quote"
-version = "1.0.47"
+version = "1.0.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001"
+checksum = "dfbc457d0c7a0759a614551b11a6409e5951f6c7537be1f1b7682b9ae9230368"
 dependencies = [
  "proc-macro2",
 ]
@@ -978,9 +1031,9 @@ checksum = "69cdb34c158ceb288df11e18b4bd39de994f6657d83847bdffdbd7f346754b0f"
 
 [[package]]
 name = "rand"
-version = "0.9.5"
+version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b9ef1d0d795eb7d84685bca4f72f3649f064e6641543d3a8c415898726a57b41"
+checksum = "44c5af06bb1b7d3216d91932aed5265164bf384dc89cd6ba05cf59a35f5f76ea"
 dependencies = [
  "rand_chacha",
  "rand_core",
@@ -1007,9 +1060,9 @@ dependencies = [
 
 [[package]]
 name = "regex-automata"
-version = "0.4.18"
+version = "0.4.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ad8553b9b26413251cbf30e620595c7a41b3887f03da04579c0e6b0d6a06b4b2"
+checksum = "8fcfdb36bda0c880c5931cdc7a2bcdc8ba4556847b9d912bca70bc94708711ad"
 dependencies = [
  "aho-corasick",
  "memchr",
@@ -1049,68 +1102,9 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "smallvec"
-version = "1.16.5"
+version = "1.15.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "149309498a5f7334b12ddae0cad8aba81ce785fe91755068867e017cf98fee46"
-
-[[package]]
-name = "stable_keccak_gkr"
-version = "0.1.0"
-dependencies = [
- "allocator",
- "bench_harness",
- "fiat_shamir_prover",
- "isa",
- "stable_keccak_gkr",
- "stable_parallel",
- "stable_pcs",
- "stable_primitives",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "stable_lean_vm_core"
-version = "0.1.0"
-dependencies = [
- "isa",
- "stable_keccak_gkr",
- "stable_parallel",
- "stable_pcs",
- "stable_primitives",
- "tracing",
- "verifier",
- "zkdsl_compiler",
-]
-
-[[package]]
-name = "stable_parallel"
-version = "0.1.0"
-
-[[package]]
-name = "stable_pcs"
-version = "0.1.0"
-dependencies = [
- "allocator",
- "bench_harness",
- "fiat_shamir_prover",
- "isa",
- "stable_parallel",
- "stable_primitives",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "stable_primitives"
-version = "0.1.0"
-dependencies = [
- "fiat_shamir_prover",
- "keccak256",
- "rand",
- "stable_parallel",
- "verifier",
-]
+checksum = "8ed6a63f02c8539c91a8685a86f4099661ba3da017932f6ebbea6de3f0fa7c90"
 
 [[package]]
 name = "strsim"
@@ -1120,20 +1114,9 @@ checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 
 [[package]]
 name = "syn"
-version = "2.0.119"
+version = "2.0.118"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "872831b642d1a07999a962a351ed35b955ea2cfc8f3862091e2a240a84f17297"
-dependencies = [
- "proc-macro2",
- "quote",
- "unicode-ident",
-]
-
-[[package]]
-name = "syn"
-version = "3.0.10"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ae9ccbea3a7b0b09443036490c8f34a8b1b760fd345e5c0dae0aac718faea79"
+checksum = "1b9ae57f904213ebb649ce6895b8a66c66f0203b9319718f69a5612a065b1422"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1142,22 +1125,22 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.21"
+version = "2.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e"
+checksum = "4288b5bcbc7920c07a1149a35cf9590a2aa808e0bc1eafaade0b80947865fbc4"
 dependencies = [
  "thiserror-impl",
 ]
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.21"
+version = "2.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe5197923287db20a58125f0bc85c062f7f2c892de97b18c356f9efb14b28524"
+checksum = "ebc4ee7f67670e9b64d05fa4253e753e016c6c95ff35b89b7941d6b856dec1d5"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.10",
+ "syn",
 ]
 
 [[package]]
@@ -1208,7 +1191,7 @@ checksum = "7490cfa5ec963746568740651ac6781f701c9c5ea257c58e057f3ba8cf69e8da"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 2.0.119",
+ "syn",
 ]
 
 [[package]]
@@ -1271,9 +1254,9 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
 name = "unicode-ident"
-version = "1.0.27"
+version = "1.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+checksum = "e6e4313cd5fcd3dad5cafa179702e2b244f760991f45397d14d4ebf38247da75"
 
 [[package]]
 name = "utf8parse"
@@ -1345,33 +1328,20 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 
 [[package]]
 name = "zerocopy"
-version = "0.8.63"
+version = "0.8.52"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e5fe1f8f1b06191a00962174c61aa5005e0bb391a6d80d07e24d115c01a92ed8"
+checksum = "ce1022995ff5ff5d841ad7d994facc23098cd40152f2c1d11cd607c6f530653f"
 dependencies = [
  "zerocopy-derive",
 ]
 
 [[package]]
 name = "zerocopy-derive"
-version = "0.8.63"
+version = "0.8.52"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "863ad3ac83293fb4d740aedbfdc9240dd8d1a50c1099acd76ce80ce7c7230c7f"
+checksum = "1ae7f38b72ec2a254e2b87ef277cf2cd4fb97cbebf944faa6f33354da0867930"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "zkdsl_compiler"
-version = "0.1.0"
-dependencies = [
- "fiat_shamir_prover",
- "isa",
- "keccak256",
- "stable_lean_vm_core",
- "stable_parallel",
- "stable_primitives",
- "verifier",
+ "syn",
 ]
