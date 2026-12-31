@@ -257,6 +257,11 @@ fn runs<'a>(range: Range<usize>, ones: &'a [Range<usize>]) -> impl Iterator<Item
     })
 }
 
+/// The least folded layer [`QuaternaryLayerState::fold_scalar`] writes with streaming stores, in bytes: a smaller one is
+/// read again from the cache.
+#[cfg(target_arch = "x86_64")]
+const STREAM_MIN_BYTES: usize = 1 << 25;
+
 /// Below this logical height a layer runs the scalar kernels.
 #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "vpclmulqdq"))]
 const VERTICAL_ROWS: usize = 1 << 10;
@@ -394,7 +399,7 @@ impl QuaternaryLayerState {
         // Where it does not, the stage buys nothing and costs a real call, the
         // `slot.len()` being one the compiler cannot fold away.
         #[cfg(target_arch = "x86_64")]
-        let window = |base: usize, destination: &mut [MaybeUninit<F192>]| {
+        let streamed_window = |base: usize, destination: &mut [MaybeUninit<F192>]| {
             // SAFETY: the region drops at the end of this scope, before anything else accesses what it copies.
             let stream = unsafe { Stream::new() };
             let mut rows = folded(base, destination.len() / 4);
@@ -406,11 +411,20 @@ impl QuaternaryLayerState {
                 stream.copy(slot, &both[..slot.len()]);
             }
         };
-        #[cfg(not(target_arch = "x86_64"))]
         let window = |base: usize, destination: &mut [MaybeUninit<F192>]| {
             let rows = folded(base, destination.len() / 4);
             for (slot, row) in destination.chunks_mut(4).zip(rows) {
                 slot.write_copy_of_slice(&row);
+            }
+        };
+        // A layer that fits the cache, as a low-memory leaf window's (`Rebuilt::leaf_layer`), is read again while it
+        // is still there: it is stored as usual.
+        #[cfg(target_arch = "x86_64")]
+        let window = |base: usize, destination: &mut [MaybeUninit<F192>]| {
+            if 4 * rows * size_of::<F192>() >= STREAM_MIN_BYTES {
+                streamed_window(base, destination);
+            } else {
+                window(base, destination);
             }
         };
         if full_rows >= PAR_THRESHOLD {
@@ -1138,6 +1152,18 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A folded layer of [`STREAM_MIN_BYTES`] or more, which x86 writes with streaming stores, has the rows of the fold
+    /// of its first rows alone, which it stores as usual.
+    #[test]
+    fn a_large_fold_matches_the_fold_of_its_first_rows() {
+        let (width, first) = (1 << 20, 1 << 10);
+        let mut large = QuaternaryLayerState::new((0..4 * width).map(|i| element(i, 0)).collect(), width);
+        let mut small = QuaternaryLayerState::new(large.values[..4 * first].to_vec(), first);
+        large.fold_scalar(F192::Y);
+        small.fold_scalar(F192::Y);
+        assert_eq!(large.values[..2 * first], small.values);
     }
 
     /// A layer of `n` stored children whose rows `ones` are the identity, and known to be.
