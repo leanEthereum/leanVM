@@ -220,11 +220,6 @@ fn word(w: F192) -> String {
     format!("{:x}:{:x}:{:x}", w.c2, w.c1, w.c0)
 }
 
-/// A word a `KECCAK` writes, from its limbs.
-fn cell_word([c0, c1, c2]: isa::Limbs) -> F192 {
-    F192::new(c0, c1, c2)
-}
-
 /// Bit `j` of a word read as a 192-bit integer, `c0` its low limb.
 fn word_bit(w: F192, j: u32) -> u64 {
     w.to_limbs()[j as usize / 64] >> (j % 64) & 1
@@ -1379,7 +1374,7 @@ pub(super) fn walk<M: Machine>(
                 let k = isa::KeccakOp::of(&op);
                 let fl = k.flags;
                 // The counts in flush order, so a cell two operands alias still pairs each access with its own count.
-                // A cell not written keeps count 0.
+                // A word not written keeps count 0.
                 let mut r = [0; ROW_CELLS];
                 // The message words, then the capacity cells.
                 let mut reads = [[0; 3]; isa::STATE_CELLS];
@@ -1398,9 +1393,8 @@ pub(super) fn walk<M: Machine>(
                 primitives::hash::keccak_f(&mut lanes);
                 // The written words' counts follow the reads'.
                 let base = at(fp, k.out())?;
-                let words = isa::keccak_writes(fl.write, &lanes);
-                for (j, word) in words.into_iter().take(fl.written()).enumerate() {
-                    r[isa::STATE_CELLS + j] = m.put_counted(at(base, j as u32)?, cell_word(word))?;
+                for (j, word) in isa::keccak_writes(fl.write, &lanes).enumerate() {
+                    r[isa::STATE_CELLS + j] = m.put_counted(at(base, j as u32)?, F192::from_limbs(word))?;
                 }
                 m.row(Table::Keccak, keccak.len());
                 keccak.push(Krow {

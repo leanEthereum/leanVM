@@ -42,7 +42,7 @@ pub fn disassemble(prog: &[Op]) -> String {
                 let words = m.map(|o| format!("fp[{o}]")).join(",");
                 format!(
                     "KECCAK fp[{out}..+{}] = keccak_f({words}, cap=fp[{cap}..+4]) {:?} {:?}",
-                    flags.written(),
+                    flags.write.words(),
                     flags.read,
                     flags.write,
                 )
@@ -56,7 +56,7 @@ pub fn disassemble(prog: &[Op]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::KeccakFlags;
+    use crate::{KeccakFlags, RateLayout, WriteMode};
 
     /// A failed guest `assert` surfaces as a write-once conflict at a pc, which only the disassembly explains: it renders
     /// each opcode, one line an instruction.
@@ -79,7 +79,10 @@ mod tests {
                 m: [1, 2, 3, 4, 5, 6, 7, 8, 9],
                 cap: 10,
                 out: 11,
-                flags: KeccakFlags::even(crate::WriteMode::Two),
+                flags: KeccakFlags {
+                    read: RateLayout::Even,
+                    write: WriteMode::Two,
+                },
             },
         ];
         let text = disassemble(&prog);

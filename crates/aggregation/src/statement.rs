@@ -54,8 +54,7 @@ pub(super) fn lean_pcs_cells(statement: &LeanPcsStatement) -> [F192; CLAIM_CELLS
         zero,
     ]
 }
-/// The cells the guest hints for a raw signature's claim ([`claim_hint`]). The guest reads `h[0..6]`, the 32-bit
-/// values, each as a value slot's second cell, and `h[6..13]` in `K`, in pairs and the last beside an edge cell.
+/// The cells the guest hints for a raw signature's claim ([`claim_hint`]), each in `K`.
 pub(super) const CLAIM_HINT: usize = 13;
 
 /// A hash value's bytes, a root or a public parameter.

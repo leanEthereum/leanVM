@@ -1,8 +1,8 @@
 //! Keccak, by GKR over its rounds: a claim on the permutation's output, `depth` layers down to one opening of the
 //! committed states.
 //!
-//! The claim on the output weighs its bits. The VM's weighs its words ([`output_words`]): the 25 lanes, then the
-//! 4-byte chunks of its rate from byte 2, its two-byte heads and the tail of its first 20 bytes.
+//! The claim on the output weighs its bits. The VM's weighs its words ([`output_words`]): the 25 lanes, then short runs
+//! of its bytes ([`OUTPUT_RUNS`]).
 //!
 //! A claim is a weighted sum of the bits of one state per segment: the weight of bit `j` of instance `i` of pack `y`
 //! in segment `m` is `eq(point, (y, m)) * weights[j] * mu[i]`. A pack is sixteen consecutive steps.
@@ -31,16 +31,29 @@ pub const LANE_BITS: usize = 5;
 pub const RATE_BYTES: usize = 136;
 /// A value's bytes: one memory word holds them, in its three limbs.
 pub const VALUE_BYTES: usize = 20;
-/// The chunks of the rate: chunk `i` is its bytes `[2 + 4 i, min(6 + 4 i, RATE_BYTES))`, the last one two bytes. A value
-/// of a signature hash starts at a byte that is 2 modulo 4, so a limb of it is two chunks.
-pub const CHUNKS: usize = (RATE_BYTES - 2).div_ceil(4);
-/// The two-byte heads of the input, each `[b, b + 2)` for a byte `b` here: what a word holds before the first chunk
-/// of its limb, in a packed layout's word 0, or after its lanes, in the header's second word.
-pub const INPUT_HEADS: [usize; 4] = [0, 8, 16, 32];
-/// The output's heads, for a packed output layout's word 0 and a cut write.
-pub const OUTPUT_HEADS: [usize; 3] = [0, 8, 16];
-/// The output's tail, its bytes `[18, 20)`: a value's last two.
-pub const OUTPUT_TAIL: usize = 18;
+
+/// The state's runs of bytes `[a, b)` that are words: the rate from byte 2 on, four bytes a run, the last one two (a
+/// value of a signature hash starts at a byte that is 2 modulo 4), then two bytes from each of `heads`.
+const fn byte_runs(heads: [usize; 4]) -> [(usize, usize); 38] {
+    let mut runs = [(0, 0); 38];
+    let mut k = 0;
+    while k < runs.len() {
+        runs[k] = match k {
+            0..33 => (4 * k + 2, 4 * k + 6),
+            33 => (134, RATE_BYTES),
+            _ => (heads[k - 34], heads[k - 34] + 2),
+        };
+        k += 1;
+    }
+    runs
+}
+
+/// The runs of the input's bytes that are input words. The heads start the last limb of a packed layout's first word, or
+/// of the head layout's second.
+pub const INPUT_RUNS: [(usize, usize); 38] = byte_runs([0, 8, 16, 32]);
+/// The runs of the output's bytes that are output words. The heads start the last limb of a packed layout's or a cut
+/// write's first word, or end a value.
+pub const OUTPUT_RUNS: [(usize, usize); 38] = byte_runs([0, 8, 16, 18]);
 
 /// A word's run of bits: `len` bits of `slot` (a lane, or a committed slot of q_keccak) from bit `from`, placed at bit
 /// `to` of the word.
@@ -52,181 +65,57 @@ pub struct Window {
     pub to: usize,
 }
 
-const fn window(slot: usize, from: usize, len: usize, to: usize) -> Window {
-    Window { slot, from, len, to }
+/// The word that is `slot`.
+fn whole(slot: usize) -> Vec<Window> {
+    vec![Window {
+        slot,
+        from: 0,
+        len: 64,
+        to: 0,
+    }]
 }
 
-/// The windows of state bytes `[from, to)`, a run over at most two lanes, placed from byte `at` of a word.
-const fn byte_windows(from: usize, to: usize, at: usize) -> [Option<Window>; 2] {
-    let mut out = [None; 2];
-    let (mut k, mut b) = (0, from);
-    while b < to {
-        let lane_end = (b / 8 + 1) * 8;
-        let end = if lane_end < to { lane_end } else { to };
-        out[k] = Some(window(b / 8, 8 * (b % 8), 8 * (end - b), 8 * (at + b - from)));
-        k += 1;
-        b = end;
-    }
-    out
+/// The windows of the word holding the state's bytes `[from, to)`, at most eight, from its byte 0.
+fn byte_windows((from, to): (usize, usize)) -> Vec<Window> {
+    let lane_end = to.min(from / 8 * 8 + 8);
+    let runs = [(from, lane_end), (lane_end, to)].into_iter().filter(|(a, b)| a < b);
+    runs.map(|(a, b)| Window {
+        slot: a / 8,
+        from: 8 * (a % 8),
+        len: 8 * (b - a),
+        to: 8 * (a - from),
+    })
+    .collect()
 }
 
-/// The bytes `[from, to)` of chunk `i`.
-pub const fn chunk_bytes(i: usize) -> (usize, usize) {
-    let from = 2 + 4 * i;
-    (from, if from + 4 < RATE_BYTES { from + 4 } else { RATE_BYTES })
-}
-
-/// The output words: the 25 lanes, the chunks from [`OW_CHUNK`], the heads from [`OW_HEAD`], the tail at [`OW_TAIL`].
-pub const OW_CHUNK: usize = STATE_LANES;
-pub const OW_HEAD: usize = OW_CHUNK + CHUNKS;
-pub const OW_TAIL: usize = OW_HEAD + OUTPUT_HEADS.len();
-/// The words a claim on the output weighs.
-pub const OUTPUT_WORDS: usize = OW_TAIL + 1;
-/// The run words, the input words of runs of a slot's bits: the flags, bits of `F`, the chunks from [`IW_CHUNK`], the
-/// heads from [`IW_HEAD`].
-pub const IW_CHUNK: usize = KECCAK_FLAGS;
-pub const IW_HEAD: usize = IW_CHUNK + CHUNKS;
-pub const RUN_WORDS: usize = IW_HEAD + INPUT_HEADS.len();
+/// The words a claim on the output weighs: the 25 lanes, then the runs [`OUTPUT_RUNS`].
+pub const OUTPUT_WORDS: usize = STATE_LANES + OUTPUT_RUNS.len();
+/// The run words, the input words that are runs of a slot's bits: the flags, bits of `F`, then the runs [`INPUT_RUNS`].
+pub const RUN_WORDS: usize = KECCAK_FLAGS + INPUT_RUNS.len();
 /// The input words: the run words, then the whole slots, the input lanes and the spare slots ([`whole_slot`]).
 pub const INPUT_WORDS: usize = RUN_WORDS + STATE_LANES + QKECCAK_SPARE;
 
-/// The index of `b` in `heads`.
-const fn head_index(heads: &[usize], b: usize) -> Option<usize> {
-    let mut k = 0;
-    while k < heads.len() {
-        if heads[k] == b {
-            return Some(k);
-        }
-        k += 1;
-    }
-    None
-}
-
-/// The output word (`output`) or the input word holding exactly the state's bytes `[from, to)` at its byte 0, if one
-/// does and it is no lane: a chunk, a head or the output's tail.
-pub const fn bytes_word(output: bool, from: usize, to: usize) -> Option<usize> {
-    let (chunk, head) = if output {
-        (OW_CHUNK, OW_HEAD)
-    } else {
-        (IW_CHUNK, IW_HEAD)
-    };
-    if from % 4 == 2 && from < RATE_BYTES && to == chunk_bytes((from - 2) / 4).1 {
-        return Some(chunk + (from - 2) / 4);
-    }
-    if to != from + 2 {
-        return None;
-    }
-    if output && from == OUTPUT_TAIL {
-        return Some(OW_TAIL);
-    }
-    let heads: &[usize] = if output { &OUTPUT_HEADS } else { &INPUT_HEADS };
-    match head_index(heads, from) {
-        Some(k) => Some(head + k),
-        None => None,
-    }
-}
-
-/// `N` words as runs of at most `M` windows each: word `w`'s are `windows[w][..len[w]]`.
-struct WordWindows<const N: usize, const M: usize> {
-    windows: [[Window; M]; N],
-    len: [usize; N],
-}
-
-impl<const N: usize, const M: usize> WordWindows<N, M> {
-    const fn new() -> Self {
-        Self {
-            windows: [[window(0, 0, 0, 0); M]; N],
-            len: [0; N],
-        }
-    }
-
-    const fn push(&mut self, w: usize, win: Window) {
-        self.windows[w][self.len[w]] = win;
-        self.len[w] += 1;
-    }
-
-    const fn push_all(&mut self, w: usize, wins: [Option<Window>; 2]) {
-        let mut k = 0;
-        while k < wins.len() {
-            if let Some(win) = wins[k] {
-                self.push(w, win);
-            }
-            k += 1;
-        }
-    }
-
-    fn get(&self, w: usize) -> &[Window] {
-        &self.windows[w][..self.len[w]]
-    }
-}
-
-static OUTPUT_WINDOWS: WordWindows<OUTPUT_WORDS, 2> = {
-    let mut t = WordWindows::new();
-    let mut w = 0;
-    while w < OUTPUT_WORDS {
-        if w < OW_CHUNK {
-            t.push(w, window(w, 0, 64, 0));
-        } else if w < OW_HEAD {
-            let (from, to) = chunk_bytes(w - OW_CHUNK);
-            t.push_all(w, byte_windows(from, to, 0));
-        } else if w < OW_TAIL {
-            let from = OUTPUT_HEADS[w - OW_HEAD];
-            t.push_all(w, byte_windows(from, from + 2, 0));
-        } else {
-            t.push_all(w, byte_windows(OUTPUT_TAIL, OUTPUT_TAIL + 2, 0));
-        }
-        w += 1;
-    }
-    t
-};
-
 /// Output word `w`'s windows over the output's lanes.
-pub fn output_word_windows(w: usize) -> &'static [Window] {
-    OUTPUT_WINDOWS.get(w)
+pub fn output_word_windows(w: usize) -> Vec<Window> {
+    match w.checked_sub(STATE_LANES) {
+        None => whole(w),
+        Some(k) => byte_windows(OUTPUT_RUNS[k]),
+    }
 }
 
-/// The value of a word of windows over `slots`.
-pub fn word_of<'a>(windows: impl IntoIterator<Item = &'a Window>, slots: impl Fn(usize) -> u64) -> u64 {
-    windows.into_iter().fold(0, |acc, w| {
-        let bits = slots(w.slot) >> w.from;
-        let bits = if w.len < 64 { bits & ((1 << w.len) - 1) } else { bits };
-        acc ^ bits << w.to
-    })
-}
-
-/// The state's bytes `[from, to)`, at most eight, from a word's byte 0.
+/// The word holding the state's bytes `[from, to)`, at most four and none of the last lane.
 #[inline(always)]
-const fn state_bytes(lanes: &[u64; STATE_LANES], from: usize, to: usize) -> u64 {
-    let (lane, shift) = (from / 8, 8 * (from % 8));
-    let mut word = lanes[lane] >> shift;
-    if shift != 0 && to > 8 * (lane + 1) {
-        word |= lanes[lane + 1] << (64 - shift);
-    }
-    if to - from < 8 {
-        word &= (1 << (8 * (to - from))) - 1;
-    }
-    word
-}
-
-/// A state's chunks, then its two-byte runs from the bytes `heads`.
-#[inline(always)]
-fn chunks_and_heads(lanes: &[u64; STATE_LANES], heads: &[usize], words: &mut [u64]) {
-    for (i, word) in words[..CHUNKS].iter_mut().enumerate() {
-        let (from, to) = chunk_bytes(i);
-        *word = state_bytes(lanes, from, to);
-    }
-    for (word, &from) in words[CHUNKS..].iter_mut().zip(heads) {
-        *word = state_bytes(lanes, from, from + 2);
-    }
+fn run_word(lanes: &[u64; STATE_LANES], (from, to): (usize, usize)) -> u64 {
+    let pair = u128::from(lanes[from / 8]) | u128::from(lanes[from / 8 + 1]) << 64;
+    (pair >> (8 * (from % 8))) as u64 & ((1 << (8 * (to - from))) - 1)
 }
 
 /// A step's output words, as field words: each the word of its windows ([`output_word_windows`]).
 pub fn output_words(output: &[u64; STATE_LANES]) -> [u64; OUTPUT_WORDS] {
-    let mut words = [0; OUTPUT_WORDS];
-    words[..OW_CHUNK].copy_from_slice(output);
-    chunks_and_heads(output, &OUTPUT_HEADS, &mut words[OW_CHUNK..OW_TAIL]);
-    words[OW_TAIL] = state_bytes(output, OUTPUT_TAIL, OUTPUT_TAIL + 2);
-    words
+    std::array::from_fn(|w| match w.checked_sub(STATE_LANES) {
+        None => output[w],
+        Some(k) => run_word(output, OUTPUT_RUNS[k]),
+    })
 }
 
 /// q_keccak's slot holding the KECCAK flag word `F`: the spare slots carry the table's head columns in order.
@@ -243,39 +132,26 @@ pub const fn whole_slot(v: usize) -> usize {
     }
 }
 
-static INPUT_WINDOWS: WordWindows<INPUT_WORDS, 2> = {
-    let mut t = WordWindows::new();
-    let mut v = 0;
-    while v < INPUT_WORDS {
-        if v < IW_CHUNK {
-            t.push(v, window(FLAG_SLOT, v, 1, 0));
-        } else if v < IW_HEAD {
-            let (from, to) = chunk_bytes(v - IW_CHUNK);
-            t.push_all(v, byte_windows(from, to, 0));
-        } else if v >= RUN_WORDS {
-            t.push(v, window(whole_slot(v), 0, 64, 0));
-        } else {
-            let from = INPUT_HEADS[v - IW_HEAD];
-            t.push_all(v, byte_windows(from, from + 2, 0));
-        }
-        v += 1;
-    }
-    t
-};
-
 /// Input word `v`'s windows over q_keccak's slots.
-pub fn input_word_windows(v: usize) -> &'static [Window] {
-    INPUT_WINDOWS.get(v)
+pub fn input_word_windows(v: usize) -> Vec<Window> {
+    match v {
+        0..KECCAK_FLAGS => vec![Window {
+            slot: FLAG_SLOT,
+            from: v,
+            len: 1,
+            to: 0,
+        }],
+        KECCAK_FLAGS..RUN_WORDS => byte_windows(INPUT_RUNS[v - KECCAK_FLAGS]),
+        _ => whole(whole_slot(v)),
+    }
 }
 
 /// A row's run words, from its input lanes and its flag word.
 pub fn run_words(lanes: &[u64; STATE_LANES], flags: u64) -> [u64; RUN_WORDS] {
-    let mut words = [0; RUN_WORDS];
-    for (v, word) in words[..IW_CHUNK].iter_mut().enumerate() {
-        *word = flags >> v & 1;
-    }
-    chunks_and_heads(lanes, &INPUT_HEADS, &mut words[IW_CHUNK..]);
-    words
+    std::array::from_fn(|v| match v.checked_sub(KECCAK_FLAGS) {
+        None => flags >> v & 1,
+        Some(k) => run_word(lanes, INPUT_RUNS[k]),
+    })
 }
 
 /// Sixteen bits embed in a binary polynomial of degree at most 23, and a product of two embeddings projects to the
@@ -484,7 +360,7 @@ fn slot_row(shape: KeccakShape, claim: &Claim, first: usize, count: usize, slots
 
 /// The weights per `64 slot + bit` of a claim combining by `words` the words of `windows`: bit `z` of a word weighs
 /// `x^z`.
-fn weights_of(windows: fn(usize) -> &'static [Window], words: &[E], len: usize) -> Vec<E> {
+fn weights_of(windows: fn(usize) -> Vec<Window>, words: &[E], len: usize) -> Vec<E> {
     let mut weights = vec![E::ZERO; len];
     for (w, &weight) in words.iter().enumerate() {
         for win in windows(w) {
@@ -634,6 +510,13 @@ mod tests {
         for t in challenges {
             assert!(generates(layer_point(t)), "{t:?}");
         }
+    }
+
+    /// The value of a word of windows over `slots`.
+    fn word_of(windows: Vec<Window>, slots: impl Fn(usize) -> u64) -> u64 {
+        windows.iter().fold(0, |acc, w| {
+            acc ^ (slots(w.slot) >> w.from & (u64::MAX >> (64 - w.len))) << w.to
+        })
     }
 
     /// The words computed from the lanes are the words of their windows.

@@ -19,10 +19,9 @@ use primitives::field::{F64, F192, g_pow};
 use std::collections::BTreeMap;
 use std::fmt::Write;
 use verifier::QUERY_GRINDING_BITS;
-use verifier::layout::{self, BUS_BITS};
 use verifier::layout::{
-    GLOBAL_COLUMN_BASES, N_TABLES, NUM_GLOBAL_COLUMNS, QKECCAK, TABLE_LOG_FLOORS, TABLE_WIDTHS, block_kappa_sources,
-    column_kappa_sources, keccak_virtual, tables,
+    BUS_BITS, GLOBAL_COLUMN_BASES, N_TABLES, NUM_GLOBAL_COLUMNS, QKECCAK, TABLE_LOG_FLOORS, TABLE_WIDTHS,
+    block_kappa_sources, column_kappa_sources, keccak_virtual, tables,
 };
 
 /// Where each range starts when ranges of these lengths are laid end to end from 0.
@@ -491,13 +490,7 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
         .iter()
         .position(|c| c.buffer == POINT_BUF_KECCAK_OUT)
         .expect("the output words' claims");
-    let virtual_words = layout::KECCAK_COMMITTED - layout::KECCAK_OUT;
-    const {
-        assert!(
-            layout::KECCAK_INW == layout::KECCAK_OUT + verifier::keccak::OUTPUT_WORDS
-                && layout::KECCAK_INW + verifier::keccak::INPUT_WORDS == layout::KECCAK_COMMITTED
-        )
-    };
+    let virtual_words = verifier::keccak::OUTPUT_WORDS + verifier::keccak::INPUT_WORDS;
     assert!(
         (0..claims.len())
             .all(|j| (claims[j].buffer == POINT_BUF_KECCAK_OUT) == (out_pool..out_pool + virtual_words).contains(&j))
@@ -611,7 +604,7 @@ fn keccak_window_placeholders(ph: &mut Placeholders, segments: usize) {
     };
     assert!((0..STATE_LANES).all(|w| output_word_windows(w) == [whole(w)]));
     let output: Vec<(usize, Window)> = (STATE_LANES..OUTPUT_WORDS)
-        .flat_map(|w| output_word_windows(w).iter().map(move |&win| (w, win)))
+        .flat_map(|w| output_word_windows(w).into_iter().map(move |win| (w, win)))
         .collect();
     assert!(output.iter().all(|(_, w)| w.from % 16 == 0 && w.len % 16 == 0));
     ph.list("KECCAK_OWIN_WORD", output.iter().map(|(w, _)| *w));

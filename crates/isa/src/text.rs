@@ -8,9 +8,9 @@
 //! F <name> <entry> <len>                      one line a function
 //! X <a> <b> <c>                               one line an instruction, in pc order:
 //! M <a> <b> <c>                               XOR, MUL, SET (three limbs, c0 first), DEREF, JUMP,
-//! S <o> <c0> <c1> <c2>                        KECCAK (its flag word last, bit k the flag
-//! D <o1> <o2> <o3>                            `verifier::layout::KECCAK_FLAG_*` = k, a word
-//! J <oc> <od> <of>                            `verifier::keccak_flags_are_valid` accepts)
+//! S <o> <c0> <c1> <c2>                        KECCAK (its flag word, `KeccakFlags::word`, last)
+//! D <o1> <o2> <o3>
+//! J <oc> <od> <of>
 //! K <o0> <o1> <o2> <o3> <o4> <o5> <o6> <o7> <o8> <cap> <out> <flags>
 //! H <pc> <kind> <fields>                      one line a hint, in pc order
 //! P <k> <file>                                source file `k` (`src_files`), numbered from 1, before the `L` lines
