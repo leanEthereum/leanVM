@@ -24,10 +24,10 @@ import LeanVM.Facts.LayoutNumbers
 * `columnKappas_eq`: the columns' log-sizes over the heights `[h₀, …, h₅]`: the memory's
   four, the bytecode's, `q_keccak`'s (`h₅ + 6`), then each table's columns (`tables_shape`).
 * `stackedColumns_eq`: the stacked columns, all but `KECCAK`'s virtual columns: global columns
-  `0 … 70` and `173 … 207`.
+  `0 … 70` and `233 … 260`.
 * `keccakVirtualColumns_eq`: the virtual columns, by the layout's positions.
 * **`stackLog_columnKappas`**: the stack's log-size is `log2Ceil` of
-  `4·2^ℓ_m + 2^ℓ_b + 2^(h₅+6) + 15·2^h₀ + 15·2^h₁ + 8·2^h₂ + 13·2^h₃ + 14·2^h₄ + 35·2^h₅`
+  `4·2^ℓ_m + 2^ℓ_b + 2^(h₅+6) + 15·2^h₀ + 15·2^h₁ + 8·2^h₂ + 13·2^h₃ + 14·2^h₄ + 28·2^h₅`
   (`stackSum_columnKappas`), at least `2^16`.
 * `committedLanes_le`, `placementsOf_lanes_le`, `buildLayout_stackLanes_le`: the committed lanes
   fit a level-`0` leaf, `2^ℓ_0` words.
@@ -68,13 +68,13 @@ theorem le_two_pow_log2Ceil (n : ℕ) : n ≤ 2 ^ log2Ceil n := by
 
 theorem tables_shape :
     tables.map (fun t ↦ (t.width, t.opcode)) =
-      [(15, 0), (15, 1), (8, 2), (13, 3), (14, 4), (137, 5)] := by
+      [(15, 0), (15, 1), (8, 2), (13, 3), (14, 4), (190, 5)] := by
   decide +kernel
 
 theorem columnKappas_eq (lm lb h0 h1 h2 h3 h4 h5 : ℕ) :
     columnKappas lm lb [h0, h1, h2, h3, h4, h5] = [lm, lm, lm, lm, lb, h5 + 6] ++
       List.replicate 15 h0 ++ List.replicate 15 h1 ++ List.replicate 8 h2 ++
-      List.replicate 13 h3 ++ List.replicate 14 h4 ++ List.replicate 137 h5 := by
+      List.replicate 13 h3 ++ List.replicate 14 h4 ++ List.replicate 190 h5 := by
   have e (hs : List ℕ) : tables.flatMap (fun t ↦ List.replicate t.width (hs.getD t.opcode 0)) =
       (tables.map fun t ↦ (t.width, t.opcode)).flatMap
         fun p ↦ List.replicate p.1 (hs.getD p.2 0) := by
@@ -95,7 +95,7 @@ theorem columnKappas_length (lm lb : ℕ) (hs : List ℕ) :
 /-- The stacked columns: all but `KECCAK`'s virtual columns (the output and input words). -/
 theorem stackedColumns_eq :
     (List.range lit% nGlobalCols).filter (fun c ↦ c ∉ keccakVirtualColumns) =
-      List.range 71 ++ (List.range 35).map (· + 173) := by
+      List.range 71 ++ (List.range 28).map (· + 233) := by
   decide +kernel
 
 /-! ## The `KECCAK` columns off the stack -/
@@ -111,22 +111,22 @@ theorem keccakVirtualColumns_eq :
 /-- Column `c`'s log-size is entry `colSrc[c]` of `[ℓ_m, ℓ_b, h₅ + 6, h₀, …, h₅]`. -/
 private def colSrc : List ℕ :=
   [0, 0, 0, 0, 1, 2] ++ List.replicate 15 3 ++ List.replicate 15 4 ++ List.replicate 8 5 ++
-    List.replicate 13 6 ++ List.replicate 14 7 ++ List.replicate 137 8
+    List.replicate 13 6 ++ List.replicate 14 7 ++ List.replicate 190 8
 
 /-- The stacked columns' entries of `colSrc`, `9` (out of range) past it. -/
 private theorem stackSrc :
-    (List.range 71 ++ (List.range 35).map (· + 173)).map (colSrc.getD · 9) =
+    (List.range 71 ++ (List.range 28).map (· + 233)).map (colSrc.getD · 9) =
       [0, 0, 0, 0, 1, 2] ++ List.replicate 15 3 ++ List.replicate 15 4 ++ List.replicate 8 5 ++
-        List.replicate 13 6 ++ List.replicate 14 7 ++ List.replicate 35 8 := by
+        List.replicate 13 6 ++ List.replicate 14 7 ++ List.replicate 28 8 := by
   decide +kernel
 
 /-- **The stacked columns' total**: the memory's four columns, the bytecode's, `q_keccak`, and
-`15`, `15`, `8`, `13`, `14`, `35` columns of the tables. -/
+`15`, `15`, `8`, `13`, `14`, `28` columns of the tables. -/
 theorem stackSum_columnKappas (lm lb h0 h1 h2 h3 h4 h5 : ℕ) :
     ((((List.range lit% nGlobalCols).filter fun c ↦ c ∉ keccakVirtualColumns).map
         ((columnKappas lm lb [h0, h1, h2, h3, h4, h5]).getD · 0)).map (2 ^ ·)).sum =
       4 * 2 ^ lm + 2 ^ lb + 2 ^ (h5 + 6) + 15 * 2 ^ h0 + 15 * 2 ^ h1 + 8 * 2 ^ h2 +
-        13 * 2 ^ h3 + 14 * 2 ^ h4 + 35 * 2 ^ h5 := by
+        13 * 2 ^ h3 + 14 * 2 ^ h4 + 28 * 2 ^ h5 := by
   set val : ℕ → ℕ := ([lm, lb, h5 + 6, h0, h1, h2, h3, h4, h5].getD · 0)
   have hk : columnKappas lm lb [h0, h1, h2, h3, h4, h5] = colSrc.map val := by
     rw [columnKappas_eq]
@@ -148,7 +148,7 @@ theorem stackSum_columnKappas (lm lb h0 h1 h2 h3 h4 h5 : ℕ) :
 theorem stackLog_columnKappas (lm lb h0 h1 h2 h3 h4 h5 : ℕ) :
     (placementsOf (columnKappas lm lb [h0, h1, h2, h3, h4, h5])).2.1 =
       max Whir.minLogStack (log2Ceil (4 * 2 ^ lm + 2 ^ lb + 2 ^ (h5 + 6) +
-        15 * 2 ^ h0 + 15 * 2 ^ h1 + 8 * 2 ^ h2 + 13 * 2 ^ h3 + 14 * 2 ^ h4 + 35 * 2 ^ h5)) := by
+        15 * 2 ^ h0 + 15 * 2 ^ h1 + 8 * 2 ^ h2 + 13 * 2 ^ h3 + 14 * 2 ^ h4 + 28 * 2 ^ h5)) := by
   rw [← stackSum_columnKappas, ← stackOffsets_snd,
     ← columnKappas_length lm lb [h0, h1, h2, h3, h4, h5]]
   rfl
