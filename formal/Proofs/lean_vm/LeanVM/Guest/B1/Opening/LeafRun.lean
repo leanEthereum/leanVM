@@ -42,6 +42,7 @@ namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B1.Sig
+open LeanVM.Core.Value.Keccak (cellsOfState stateOfCells)
 
 /-- `c && t` by the recursor, `t` evaluated only at `c`. -/
 local macro "andK% " c:term:max t:term:max : term =>

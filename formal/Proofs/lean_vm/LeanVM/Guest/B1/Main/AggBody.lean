@@ -49,6 +49,7 @@ namespace LeanVM.Guest.B1.Main
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest
+open LeanVM.Core.Value.Keccak (cellsOfState stateOfCells)
 
 @[expose] public section
 
@@ -115,7 +116,7 @@ def AggTailV (rd : Reader) (ncg dst msgs s lf lc : E) (N : KeccakState) (rets : 
 zero, its run's address (`fs_store`), row `0` of the absorbing table, the guarded loop `aggregate_claims_loop0`, the last
 row's permutation, the tail. -/
 def AggV (rd : Reader) (ncg cpi cf cc dst msgs s : E) (rets : List E) : Prop :=
-  topsZero seedWords <| RetRun rd seedState fun q ↦
+  readsEven (seedWords.take 8) (seedWords.drop 8) <| RetRun rd seedState fun q ↦
   ∃ ab, LoadHolds rd ab 0 q ∧ LoadHolds rd ab 1 ncg ∧ LoadHolds rd ab 2 (word 0 1) ∧
     LoadHolds rd ab 3 0 ∧ LoadHolds rd ab 4 (word 0 1) ∧ LoadHolds rd ab 5 0 ∧
     LoadHolds rd ab 6 (word 0 1) ∧ LoadHolds rd ab 7 0 ∧ LoadHolds rd ab 8 (word 0 1) ∧
