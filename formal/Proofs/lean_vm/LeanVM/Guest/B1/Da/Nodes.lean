@@ -111,7 +111,7 @@ def countBlock (t : Digest320) (n : ℕ) : KeccakState :=
 
 /-- The cells `da_verify` hashes last, in the odd layout, the tree root `t` and the count `n`. -/
 def countCells (t : Digest320) (n : ℕ) : List E :=
-  digestOdd t ++ [word n 0, 0, LeanPcs.padLo, 0, 0, LeanPcs.closeHi, 0, 0, 0, 0, 0, 0, 0, 0]
+  digestOdd t ++ [word n 0, 0, LeanPcs.padLo, 0, 0, LeanPcs.closeHi, 0, 0, 0, 0]
 
 theorem stateOfCells_countCells (t : Digest320) (n : ℕ) :
     stateOfCells (cellsOf (countCells t n)) true = countBlock t n := by
