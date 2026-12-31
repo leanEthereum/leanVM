@@ -146,9 +146,9 @@ theorem VtMem.runRet (M : VtMem H B cert fs S₀ fp fps rd) :
 /-- **The rounds loop's frames' runs.** -/
 theorem VtMem.loopR (M : VtMem H B cert fs S₀ fp fps rd) {j : ℕ} (hj : j < H.n) :
     ReadsAt rd (ptr (fps.getD lit% vtNPre 0 + j * fs fn_idx% «verify_tables_loop0» +
-      cert fn_idx% «verify_tables_loop0» (.n 52))) (cellsList (zcRec H.Sz H.target H.xsR (j + 1)).1) := by
+      cert fn_idx% «verify_tables_loop0» (.n 48))) (cellsList (zcRec H.Sz H.target H.xsR (j + 1)).1) := by
   have := M.outs (fps.getD lit% vtNPre 0 + j * fs fn_idx% «verify_tables_loop0» +
-      cert fn_idx% «verify_tables_loop0» (.n 52), cellsList (zcRec H.Sz H.target H.xsR (0 + j + 1)).1)
+      cert fn_idx% «verify_tables_loop0» (.n 48), cellsList (zcRec H.Sz H.target H.xsR (0 + j + 1)).1)
     (List.mem_map.mpr ⟨j, List.mem_range.mpr (by omega), rfl⟩)
   simpa using this
 
