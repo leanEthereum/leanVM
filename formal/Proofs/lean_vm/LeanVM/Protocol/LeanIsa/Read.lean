@@ -196,8 +196,9 @@ theorem column_inwCol (v : Fin 27) (x : Fin (2 ^ s.τ 5)) :
   refine (Vector.get_ofFn _ _).trans ?_
   simp [inwCol, inWords, inState_eq, slotWord_eq, h1, h2]
 
-/-- A whole-slot input word's column at row `x` is word `x` of its slot. -/
-private theorem column_whole (c : Col) (h : IsVirtual c) (h63 : 63 ≤ c.2.val)
+/-- **A whole-slot input word is its slot**: cell `x` of a virtual column past the run words
+(`63 ≤ c`) is word `x` of its slot (`wholeSlot`) of the Keccak region. -/
+theorem column_wholeSlot (c : Col) (h : IsVirtual c) (h63 : 63 ≤ c.2.val)
     (x : Fin (2 ^ s.τ 5)) :
     ((leanIsaInstance prog s).column q c).values.get
         (Fin.cast (congrArg (2 ^ ·) (kappa_of_isVirtual prog s h).symm) x) =
@@ -220,9 +221,10 @@ theorem column_inCol (l : Fin 25) (x : Fin (2 ^ s.τ 5)) :
   have hw : Verifier.wholeSlot ((inCol l).2.val - 36) = l.val := by
     have hr : Verifier.keccakRunWords = 27 := by decide
     simp only [inCol, Verifier.wholeSlot, hr]
-    split_ifs <;> omega
+    split_ifs
+    all_goals omega
   rw [← hw]
-  exact column_whole prog s q (inCol l) hl (by simp only [inCol]; omega) x
+  exact column_wholeSlot prog s q (inCol l) hl (by simp only [inCol]; omega) x
 
 /-- **The spare columns are the region's spare slots**: cell `x` of a spare column (`IsSpare`) is
 word `x` of its slot `qSlot c`, one of `50 … 63`. -/
@@ -236,9 +238,10 @@ theorem column_spare (c : Col) (h : IsSpare c) (x : Fin (2 ^ s.τ 5)) :
     have hs : Verifier.qkeccakSlots = 50 := by decide
     have h' := h.2
     simp only [qSlot, Verifier.wholeSlot, hr, hs]
-    split_ifs <;> omega
+    split_ifs
+    all_goals omega
   rw [← hw]
-  exact column_whole prog s q c h.isVirtual (by have := h.2; omega) x
+  exact column_wholeSlot prog s q c h.isVirtual (by have := h.2; omega) x
 
 /-- **With the Keccak predicate, the output words are those of the permutation of the input
 slots**: cell `x` of output word `w` is word `w` of Keccak-f[1600] of the state the region's
