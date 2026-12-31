@@ -146,7 +146,7 @@ theorem sph_forsKey :
         Sphincs.OverPermutation.climb (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) x.2)
           lh x.1.1 (Sphincs.OverPermutation.chunks (x.1.2.drop HashSig.valueBytes) HashSig.valueBytes)) =
       (List.range 17).map fun ch => shFors pk m σ ch 10 := by
-    rw [shFors_chunks, shIndices_eq, zip_map_range', zipIdx_map_range', mapM_id', List.map_map]
+    rw [shFors_chunks, shIndices_eq, zip_map_range', zipIdx_map_range, mapM_id, List.map_map]
     refine List.map_congr_left fun ch hc => ?_
     show Id.run (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) ch 0
       (shS pk m σ ch) ((shOpen σ ch).take HashSig.valueBytes) >>= fun lh =>

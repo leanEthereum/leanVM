@@ -55,26 +55,15 @@ theorem spg_top (hs : Cmd.SatList rd ρ sphincsRef) :
       (Sphincs.position (spIndexOf ρ) 2).1) (wordValue (ρ (.leaf 2)))
       (Sphincs.position (spIndexOf ρ) 2).2 (Sphincs.OverPermutation.chunks (spPathBytes ρ 2) HashSig.valueBytes)) =
       (spHint ρ).rootBytes := by
-  obtain ⟨hl', ht⟩ := sp_layers_arms (sp_ref_parts hs).2.2.2.1
-  obtain ⟨hI, -⟩ := sp_hx_pins (sp_ref_parts hs).2.2.2.1
-  obtain ⟨a2, h2⟩ := ht 0 (by omega)
-  obtain ⟨a3, h3⟩ := ht 1 (by omega)
-  obtain ⟨a4, h4⟩ := ht 2 (by omega)
-  have p2 := sp_position2 hI
-  have a0 := (hl' 0 (by omega)).1
-  have a1 := (hl' 1 (by omega)).1
+  have hL := (sp_ref_parts hs).2.2.2.1
+  obtain ⟨hI, -⟩ := sp_hx_idx hL
   have hc := spg_tree_cells hs (l := 2) (by omega)
-  rw [p2] at hc
-  have h5 : Sphincs.layerHeights.getD 2 0 = 20 := rfl
-  rw [p2, chunks_spPathBytes, h5]
-  have hleaf : spTopLeaf (spWinArm ρ 2) (spWinArm ρ 3) (spWinArm ρ 4) = spIndexOf ρ / 2 ^ 10 := by
-    rw [spIndexOf_eq]
-    simp only [spWinArms] at a2 a3 a4
-    unfold spTopLeaf
-    omega
-  have := sp_top_path (b0 := spWinArm ρ 2) (b1 := spWinArm ρ 3) (b2 := spWinArm ρ 4)
-    (by simpa [spWinArms] using a2) (by simpa [spWinArms] using a3) hc h2 h3 h4
-  rw [hleaf, spRoot_eq hs, wordValue_valueWord (length_rootBytes _)] at this
+  rw [sp_position2 hI] at hc ⊢
+  rw [chunks_spPathBytes, show Sphincs.layerHeights.getD 2 0 = 20 from rfl]
+  have := sp_top_path (top := spIndexOf ρ / 2 ^ 10) (by omega) hc fun w hw => by
+    rw [sp_topArm hL hw]
+    exact ((sp_layers_arms hL).2 w hw).2
+  rw [spRoot_eq hs, wordValue_valueWord (length_rootBytes _)] at this
   exact this
 
 end

@@ -42,8 +42,8 @@ theorem sl_chain_end {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : SpCells (
     have hd : spDigit ρ i < spSteps := by simp only [spSteps]; omega
     have h := ((wotsChain_iff (rd := rd) (ρ := ρ) (c0 := lv .c0) (tc := lv .t) (val := slVal i (spDigit ρ i))
       (st := fun k => lv (.st k)) (pre := fun j => P ++ HashSig.address l tree
-        Sphincs.OverPermutation.AddressType.chain leaf i j) hd (fun j _ => hc.holds_chain hi j)
-      (fun j _ => hc.pre_chain hi j)).mp hs).2.2
+        Sphincs.OverPermutation.AddressType.chain leaf i j) hd (fun j _ => (hc.row_chain hi j).1)
+      (fun j _ => (hc.row_chain hi j).2)).mp hs).2.2
     have e := sp_chain_kWalk hc.len l tree leaf i (15 - spDigit ρ i) (spDigit ρ i) (wordValue (ρ (.start i)))
       (length_wordValue _)
     rw [show spDigit ρ i + (15 - spDigit ρ i) = 15 by omega] at e

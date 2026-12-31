@@ -1,33 +1,22 @@
 /-
   LeanVM.Guest.B1.Sig.SharedSph
 
-  What leanSPHINCS's honest words share with every module that builds them: bytes of numbers, the
-  hinted cells, the memory's words for range checks and table reads, the nodes of a climb, and an
-  addressed hash's step.
+  What leanSPHINCS's honest words share with every module that builds them: a range check's words and the
+  nodes of a climb.
 -/
 
 module
 
 public import LeanVM.Guest.B1.Sig.KeyStream
-public import LeanVM.Guest.B1.Sig.ClaimHint
-public import LeanVM.Guest.B1.Sig.SpToNat
+public import LeanVM.Guest.B1.Sig.RowHonest
+public import LeanVM.Guest.B1.Sig.SpTop
 public import LeanVM.Guest.HintWords
-import LeanVM.Core.Value.Tower
-import LeanVM.Facts.Lanes
 import LeanVM.Core.Value.Bits
-import Mathlib.Data.List.GetD
-import Mathlib.Tactic.IntervalCases
-import Mathlib.Tactic.Ring
 
 /-!
 # Shared helpers of the honest words
 
-* `lane_leNat`: a lane read from bytes is their number (`leBytes_leNat`, `Bytes.lean`: a number's
-  little-endian bytes and back).
-* `cellOfBytes_eq`, `sph_lowBytesWord_eq`: the hints' cells (`Prover.cellOfBytes`, `Prover.lowBytesWord`)
-  as numbers.
-* `shRcWord`, `sh_range_rc`, `sh_loadHolds_mul_gen`: a range check and a table read at their words from
-  memory.
+* `shRcWord`, `sh_range_rc`: a range check at its words from memory.
 * `climbAt`: the nodes of a climb.
 -/
 
@@ -38,112 +27,13 @@ open LeanVM.Protocol.Verifier LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.C
 
 @[expose] public section
 
-/-! ## Little-endian numbers -/
-
-/-- Byte `k` of a number of bytes. -/
-theorem leNat_div_mod (c : List UInt8) (k : ℕ) : leNat c / 256 ^ k % 256 = (c.getD k 0).toNat := by
-  induction c generalizing k with
-  | nil => simp [leNat]
-  | cons x c ih =>
-    have hx := x.toNat_lt
-    cases k with
-    | zero =>
-      simp only [leNat_cons, pow_zero, Nat.div_one, List.getD_cons_zero]
-      omega
-    | succ k =>
-      rw [List.getD_cons_succ, ← ih k, pow_succ', ← Nat.div_div_eq_div_mul,
-        show leNat (x :: c) / 256 = leNat c by rw [leNat_cons]; omega]
-
-/-- **A lane read from bytes is the number of its first eight.** -/
-theorem lane_leNat (b : List UInt8) : littleEndianLane b 0 = UInt64.ofNat (leNat (b.take 8)) := by
-  have hl : leNat (b.take 8) < 2 ^ 64 := by
-    have := leNat_lt (b.take 8)
-    have h8 : (b.take 8).length ≤ 8 := by simp
-    calc _ < 256 ^ (b.take 8).length := this
-      _ ≤ 256 ^ 8 := Nat.pow_le_pow_right (by norm_num) h8
-      _ = 2 ^ 64 := by norm_num
-  refine eq_of_bytes fun k hk => ?_
-  rw [byteOf_littleEndianLane _ hk]
-  apply UInt8.toNat_inj.mp
-  rw [byteOf_toNat _ _ hk, UInt64.toNat_ofNat', Nat.mod_eq_of_lt hl,
-    show 2 ^ (8 * k) = 256 ^ k by rw [pow_mul]; norm_num, leNat_div_mod,
-    show (b.take 8).getD k 0 = b.getD k 0 by
-      simp [List.getD_eq_getElem?_getD, hk]]
-
-/-- A hint's `K` word of up to eight bytes is the word of their number. -/
-theorem sph_lowBytesWord_eq (b : List UInt8) : Prover.lowBytesWord b = word (leNat (b.take 8)) 0 := by
-  rw [Prover.lowBytesWord, lane_leNat]
-  rfl
-
-/-- A hint's cell of bytes is the cell of the numbers of its two halves. -/
-theorem cellOfBytes_eq (b : List UInt8) :
-    Prover.cellOfBytes b = cellOf (leNat (b.take 8)) (leNat ((b.drop 8).take 8)) := by
-  rw [Prover.cellOfBytes, littleEndianLane_eq_drop b 1, Nat.mul_one, lane_leNat, lane_leNat]
-  rfl
-
-/-! ## Cells -/
-
-theorem leNat_take_lt (b : List UInt8) (n : ℕ) : leNat (b.take n) < 2 ^ (8 * n) := by
-  have := leNat_lt (b.take n)
-  have h : (b.take n).length ≤ n := by simp
-  calc _ < 256 ^ (b.take n).length := this
-    _ ≤ 256 ^ n := Nat.pow_le_pow_right (by norm_num) h
-    _ = 2 ^ (8 * n) := by rw [pow_mul]; norm_num
-
-/-- **A cell of sixteen bytes or more holds them.** -/
-theorem sph_cellBytes_cellOfBytes {b : List UInt8} (hb : 16 ≤ b.length) :
-    cellBytes (Prover.cellOfBytes b) = b.take 16 := by
-  have h0 := leNat_take_lt b 8
-  have h1 := leNat_take_lt (b.drop 8) 8
-  rw [cellOfBytes_eq, cellBytes_cellOf (by simpa using h0) (by simpa using h1)]
-  have e0 : leBytes (leNat (b.take 8)) 8 = b.take 8 := by
-    have := leBytes_leNat (b.take 8)
-    rwa [List.length_take, min_eq_left (by omega)] at this
-  have e1 : leBytes (leNat ((b.drop 8).take 8)) 8 = (b.drop 8).take 8 := by
-    have := leBytes_leNat ((b.drop 8).take 8)
-    rwa [List.length_take, List.length_drop, min_eq_left (by omega)] at this
-  rw [e0, e1, ← List.take_add]
-
-/-! ## Memory -/
-
-/-- The word memory holds at `g^i`, `0` where it holds none. -/
-def shMemWord (rd : Reader) (i : ℕ) : E := (rd (addressOfIndex i)).getD 0
-
-theorem sh_loadHolds_memWord {rd : Reader} {i : ℕ} (h : (rd (addressOfIndex i)).isSome = true) :
-    LoadHolds rd (ofK (addressOfIndex i)) 0 (shMemWord rd i) := by
-  obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp h
-  refine ⟨(isInK_iff _).mpr ⟨_, rfl⟩, ?_⟩
-  simp only [limb_ofK, shMemWord, hw, Option.getD_some]
-  simpa [addressOfIndex] using hw
-
-/-- **A range check of `g^a` under `g^n`**, `a ≤ n`, its witnesses read from a memory defined at
-`g^a` and `g^(n - a)`. -/
-theorem sh_range_honest {X : Type} {rd : Reader} {ρ : X → E} {x y t1 t2 k : Tm X} {a n : ℕ}
-    (ha : a ≤ n) (h1 : (rd (addressOfIndex a)).isSome = true)
-    (h2 : (rd (addressOfIndex (n - a))).isSome = true)
-    (hx : x.eval ρ = ofK (addressOfIndex a)) (hy : y.eval ρ = ofK (addressOfIndex (n - a)))
-    (ht1 : t1.eval ρ = shMemWord rd a) (ht2 : t2.eval ρ = shMemWord rd (n - a))
-    (hk : k.eval ρ = ofK (addressOfIndex n)) : Cmd.Sat rd ρ (.range x y t1 t2 k) := by
-  refine ⟨?_, ?_, ?_⟩
-  · rw [hx, ht1]; exact sh_loadHolds_memWord h1
-  · rw [hk, hx, hy, ← gen_pow_eq_ofK, ← gen_pow_eq_ofK, ← gen_pow_eq_ofK, ← pow_add,
-      Nat.add_sub_cancel' ha]
-  · rw [hy, ht2]; exact sh_loadHolds_memWord h2
-
-/-- **A load of table entry `v`**: a table at `p` holding `d` at offset `v`, read at `p · g^v`. -/
-theorem sh_loadHolds_mul_gen {rd : Reader} {p d : E} {v : ℕ} (h : LoadHolds rd p v d) :
-    LoadHolds rd (p * ofK (addressOfIndex v)) 0 d := by
-  obtain ⟨hp, hr⟩ := h
-  obtain ⟨a, rfl⟩ := (isInK_iff _).mp hp
-  refine ⟨(isInK_iff _).mpr ⟨a * addressOfIndex v, (ofK_mul _ _).symm⟩, ?_⟩
-  rw [← ofK_mul]
-  simpa using hr
+/-! ## Range checks -/
 
 /-- The words of a range check of `g^a` below `g^n`: the complement, then the two words read. -/
 def shRcWord (rd : Reader) (n a : ℕ) : ℕ → E
   | 0 => Prover.count (n - a)
-  | 1 => shMemWord rd a
-  | _ => shMemWord rd (n - a)
+  | 1 => memWord rd a
+  | _ => memWord rd (n - a)
 
 theorem count_eq (a : ℕ) : Prover.count a = ofK (addressOfIndex a) := gen_pow_eq_ofK a
 
@@ -155,53 +45,19 @@ theorem sh_range_rc {X : Type} {rd : Reader} {ρ : X → E} (hm : ∀ i < 256, (
     (hk : k.eval ρ = Prover.count n) :
     Cmd.Sat rd ρ (.range (.v x) (.v y) (.v t1) (.v t2) k) := by
   simp only [shRcWord] at hy h1 h2
-  exact sh_range_honest ha (hm a (by omega)) (hm _ (by omega)) (by rw [Tm.eval, hx, count_eq])
+  exact range_honest ha (hm a (by omega)) (hm _ (by omega)) (by rw [Tm.eval, hx, count_eq])
     (by rw [Tm.eval, hy, count_eq]) h1 h2 (by rw [hk, count_eq])
 
-/-! ## An addressed hash's step -/
-
-/-- **`Th(P, ADRS, x)` of the scheme is a step**: the output value of `P ‖ ADRS ‖ x`'s padded block. -/
-theorem sph_th_kstep {P adr x : List UInt8} (h : (P ++ adr ++ x).length < 136) :
-    Id.run (Sphincs.OverPermutation.tweakableHash (m := Id) keccakF1600 P adr x) = kstep (P ++ adr) x := by
-  show kHash (P ++ adr ++ x) = _
-  rw [kstep_eq_kHash (by simpa using h), List.append_assoc]
+/-! ## A climb's nodes -/
 
 theorem length_tweakableHash (P adr x : List UInt8) :
     (Id.run (Sphincs.OverPermutation.tweakableHash (m := Id) keccakF1600 P adr x)).length = 20 :=
   length_kHash _
 
-theorem mapM_id' {α β : Type} (f : α → Id β) : ∀ l : List α, Id.run (l.mapM f) = l.map fun a => Id.run (f a)
-  | [] => rfl
-  | a :: l => by
-    rw [List.mapM_cons, List.map_cons, ← mapM_id' f l]
-    rfl
-
 theorem zip_map_range' {α β : Type} (n : ℕ) (f : ℕ → α) (g : ℕ → β) :
     ((List.range n).map f).zip ((List.range n).map g) = (List.range n).map fun i => (f i, g i) := by
   refine List.ext_getElem (by simp) fun i h1 h2 => ?_
   simp
-
-theorem zipIdx_map_range' {α : Type} (n : ℕ) (g : ℕ → α) :
-    ((List.range n).map g).zipIdx = (List.range n).map fun i => (g i, i) := by
-  refine List.ext_getElem (by simp) fun i h1 h2 => ?_
-  simp
-
-/-- **A climb is its nodes**: when node `z + 1` is the hash of node `z` and the sibling `z` in the
-order of the index's bit `z`, the climb from node `0` over the first `n` siblings reaches node `n`. -/
-theorem climb_of_nodes' {node : ℕ → ℕ → List UInt8 → Id (List UInt8)} {index : ℕ}
-    {sib cur : ℕ → List UInt8} :
-    ∀ n, (∀ z < n, cur (z + 1) = Id.run (node (z + 1) (index / 2 ^ (z + 1))
-        (if index / 2 ^ z % 2 = 0 then cur z ++ sib z else sib z ++ cur z))) →
-      Id.run (Sphincs.OverPermutation.climb node (cur 0) index ((List.range n).map sib)) = cur n
-  | 0, _ => rfl
-  | n + 1, h => by
-    have ih := climb_of_nodes' n fun z hz => h z (by omega)
-    unfold Sphincs.OverPermutation.climb at ih ⊢
-    rw [zipIdx_map_range'] at ih ⊢
-    rw [List.range_succ, List.map_append, List.foldlM_append]
-    simp only [List.map_cons, List.map_nil, List.foldlM_cons, List.foldlM_nil, bind_pure, Id.run_bind]
-    rw [ih]
-    exact (h n (by omega)).symm
 
 /-- Node `z` of the climb from `v` at the index `s` over the siblings `sib`. -/
 def climbAt (node : ℕ → ℕ → List UInt8 → Id (List UInt8)) (v : List UInt8) (s : ℕ)
@@ -214,7 +70,7 @@ def climbAt (node : ℕ → ℕ → List UInt8 → Id (List UInt8)) (v : List UI
 theorem climb_climbAt (node : ℕ → ℕ → List UInt8 → Id (List UInt8)) (v : List UInt8) (s : ℕ)
     (sib : ℕ → List UInt8) (n : ℕ) :
     Id.run (Sphincs.OverPermutation.climb node v s ((List.range n).map sib)) = climbAt node v s sib n :=
-  climb_of_nodes' (cur := climbAt node v s sib) n fun _ _ => rfl
+  climb_of_nodes (cur := climbAt node v s sib) n fun _ _ => rfl
 
 end
 end LeanVM.Guest.B1.Sig

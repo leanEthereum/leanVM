@@ -94,7 +94,7 @@ theorem climb_stmt (node : ℕ → ℕ → List UInt8 → Id (List UInt8)) (v : 
 /-- The roots as `Prover.sphincsHints` computes them are the FORS trees' top nodes. -/
 theorem shRootsRaw_eq : shRootsRaw pk m σ = shRoots pk m σ := by
   unfold shRootsRaw
-  rw [forsOpenings_eq, shIndices_eq, zip_map_range', zipIdx_map_range', List.map_map]
+  rw [forsOpenings_eq, shIndices_eq, zip_map_range', zipIdx_map_range, List.map_map]
   refine List.map_congr_left fun ch hc => ?_
   show HashSig.climb (Sphincs.forsNode (shP pk) (shTree pk m σ) (shLeaf pk m σ) ch)
     (Sphincs.forsNode (shP pk) (shTree pk m σ) (shLeaf pk m σ) ch 0 (shS pk m σ ch)

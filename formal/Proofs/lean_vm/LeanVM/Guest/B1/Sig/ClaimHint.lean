@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Sig.Bytes
 public import LeanVM.Guest.B1.Sig.ThRow
 public import LeanVM.Guest.HintWords
 import LeanVM.Core.Value.Tower
+import LeanVM.Facts.Lanes
 import LeanVM.Core.Value.FieldBits
 import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.NormNum
@@ -82,6 +83,77 @@ theorem pack_y (a b : ℕ) :
 
 /-- The tower generator `y`, as a word. -/
 theorem y_word : y = word 0 1 := rfl
+
+/-! ## A hint's words, from bytes -/
+
+section HintWords
+
+open LeanVM.Protocol.KeccakHash
+
+/-- Byte `k` of a number of bytes. -/
+theorem leNat_div_mod (c : List UInt8) (k : ℕ) : leNat c / 256 ^ k % 256 = (c.getD k 0).toNat := by
+  induction c generalizing k with
+  | nil => simp [leNat]
+  | cons x c ih =>
+    have hx := x.toNat_lt
+    cases k with
+    | zero =>
+      simp only [leNat_cons, pow_zero, Nat.div_one, List.getD_cons_zero]
+      omega
+    | succ k =>
+      rw [List.getD_cons_succ, ← ih k, pow_succ', ← Nat.div_div_eq_div_mul,
+        show leNat (x :: c) / 256 = leNat c by rw [leNat_cons]; omega]
+
+/-- **A lane read from bytes is the number of its first eight.** -/
+theorem lane_leNat (b : List UInt8) : littleEndianLane b 0 = UInt64.ofNat (leNat (b.take 8)) := by
+  have hl : leNat (b.take 8) < 2 ^ 64 := by
+    have := leNat_lt (b.take 8)
+    have h8 : (b.take 8).length ≤ 8 := by simp
+    calc _ < 256 ^ (b.take 8).length := this
+      _ ≤ 256 ^ 8 := Nat.pow_le_pow_right (by norm_num) h8
+      _ = 2 ^ 64 := by norm_num
+  refine eq_of_bytes fun k hk => ?_
+  rw [byteOf_littleEndianLane _ hk]
+  apply UInt8.toNat_inj.mp
+  rw [byteOf_toNat _ _ hk, UInt64.toNat_ofNat', Nat.mod_eq_of_lt hl,
+    show 2 ^ (8 * k) = 256 ^ k by rw [pow_mul]; norm_num, leNat_div_mod,
+    show (b.take 8).getD k 0 = b.getD k 0 by
+      simp [List.getD_eq_getElem?_getD, hk]]
+
+/-- A hint's `K` word of up to eight bytes is the word of their number. -/
+theorem sph_lowBytesWord_eq (b : List UInt8) : Prover.lowBytesWord b = word (leNat (b.take 8)) 0 := by
+  rw [Prover.lowBytesWord, lane_leNat]
+  rfl
+
+/-- A hint's cell of bytes is the cell of the numbers of its two halves. -/
+theorem cellOfBytes_eq (b : List UInt8) :
+    Prover.cellOfBytes b = cellOf (leNat (b.take 8)) (leNat ((b.drop 8).take 8)) := by
+  rw [Prover.cellOfBytes, littleEndianLane_eq_drop b 1, Nat.mul_one, lane_leNat, lane_leNat]
+  rfl
+
+/-- The number of at most `n` bytes. -/
+theorem leNat_take_lt (b : List UInt8) (n : ℕ) : leNat (b.take n) < 2 ^ (8 * n) := by
+  have := leNat_lt (b.take n)
+  have h : (b.take n).length ≤ n := by simp
+  calc _ < 256 ^ (b.take n).length := this
+    _ ≤ 256 ^ n := Nat.pow_le_pow_right (by norm_num) h
+    _ = 2 ^ (8 * n) := by rw [pow_mul]; norm_num
+
+/-- **A cell of sixteen bytes or more holds them.** -/
+theorem sph_cellBytes_cellOfBytes {b : List UInt8} (hb : 16 ≤ b.length) :
+    cellBytes (Prover.cellOfBytes b) = b.take 16 := by
+  have h0 := leNat_take_lt b 8
+  have h1 := leNat_take_lt (b.drop 8) 8
+  rw [cellOfBytes_eq, cellBytes_cellOf (by simpa using h0) (by simpa using h1)]
+  have e0 : leBytes (leNat (b.take 8)) 8 = b.take 8 := by
+    have := leBytes_leNat (b.take 8)
+    rwa [List.length_take, min_eq_left (by omega)] at this
+  have e1 : leBytes (leNat ((b.drop 8).take 8)) 8 = (b.drop 8).take 8 := by
+    have := leBytes_leNat ((b.drop 8).take 8)
+    rwa [List.length_take, List.length_drop, min_eq_left (by omega)] at this
+  rw [e0, e1, ← List.take_add]
+
+end HintWords
 
 /-! ## The claim's cells -/
 
@@ -162,6 +234,12 @@ def Hint.claimCells (h : Hint) : List E :=
   [cellOf h.l0 h.l1, cellOf (h.rt + 2 ^ 32 * h.p 0) (h.p 1 + 2 ^ 32 * h.p 2),
     cellOf (h.p 3 + 2 ^ 32 * h.p 4) (h.m 0), cellOf (h.m 1) (h.m 2), cellOf (h.m 3) (h.m 4)]
 
+/-- The claim's cells hold sixteen bytes each. -/
+theorem Hint.claimCells_limb2 (h : Hint) : ∀ c ∈ h.claimCells, c.limb 2 = 0 := by
+  intro c hc
+  simp only [Hint.claimCells, List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl | rfl | rfl | rfl <;> rfl
+
 /-- **The claim's cells hold the claim's bytes**: the root, `P`, the message. -/
 theorem Hint.claimCells_bytes {h : Hint} (ho : h.Ok) :
     cellsBytes h.claimCells = h.rootBytes ++ h.pBytes ++ h.msgBytes := by
@@ -222,7 +300,8 @@ theorem Hint.Words.gsig_eq (hw : h.Words hv r rn) (ho : h.Ok) : gsig hv r = h.cl
   have h1 : gdg1 hv r + r + hv 5 = (hv 5 + word (2 ^ 32) 0 * hv 0) + y * (hv 1 + word (2 ^ 32) 0 * hv 2) := by
     unfold gdg1
     linear_combination r * e_two
-  have h2 : hv 1 + word (2 ^ 32) 0 * hv 2 = word (h.p 1 + 2 ^ 32 * h.p 2) 0 := hw.pack_p ho (i := 1) (j := 2) (by decide) (by decide)
+  have h2 : hv 1 + word (2 ^ 32) 0 * hv 2 = word (h.p 1 + 2 ^ 32 * h.p 2) 0 :=
+    hw.pack_p ho (i := 1) (j := 2) (by decide) (by decide)
   have h3 : hv 5 + word (2 ^ 32) 0 * hv 0 = word (h.rt + 2 ^ 32 * h.p 0) 0 := by
     rw [hw.rt, hw.p 0 (by decide), pack32 ho.rt (ho.p 0 (by decide))]
   simp only [gsig, Hint.claimCells, h1, h2, h3, hq, hw.l0, hw.l1,
