@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.SphincsHonestVerify
 public import LeanVM.Guest.B1.Sig.KeyStreamHonest
+public import LeanVM.Guest.B1.Sig.SpTop
 
 /-!
 # The hashes' rows, honestly
@@ -49,16 +50,12 @@ theorem node_sat {rd : Reader} {ρ : SphName → E} {t a x s : Tm SphName} {outs
       thPre (spC0.eval ρ) (t.eval ρ) (a.eval ρ) = pre)
     (hW : W.length = 20) (hY : Y.length = 20) (hx : x.eval ρ = valueWord W) (hs : s.eval ρ = valueWord Y)
     (hc : cut = 0 ∨ ∃ p : Fin 5, cut = packOffset p) (ho : outs.length = if cut = 0 then 1 else 2)
-    (hout : outs.map (Tm.eval ρ) = cutWords cut (kstep pre (if bit = 0 then W ++ Y else Y ++ W))) :
+    (hout : outs.map (Tm.eval ρ) = cutWords cut (kstep pre (nodeOrder bit W Y))) :
     (spNode t a bit x s outs cut).Sat rd ρ := by
   obtain ⟨hw, hwv⟩ := valueWord_facts hW
   obtain ⟨hy, hyv⟩ := valueWord_facts hY
-  unfold spNode
-  split_ifs at hout ⊢ <;> refine (thNode_iff hc ho).mpr ⟨hpre.1, ?_, ?_⟩ <;> rw [hx, hs]
-  · exact ⟨hw, hy⟩
-  · rw [hpre.2, hwv, hyv, hout]
-  · exact ⟨hy, hw⟩
-  · rw [hpre.2, hwv, hyv, hout]
+  rw [spNode_iff hc ho, hx, hs, hpre.2, hwv, hyv, hout]
+  exact ⟨hpre.1, ⟨hw, hy⟩, rfl⟩
 
 end
 end LeanVM.Guest.B1.Sig

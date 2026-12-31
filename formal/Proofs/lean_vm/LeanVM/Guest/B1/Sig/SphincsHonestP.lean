@@ -356,7 +356,7 @@ theorem spDigCmd_holds : Cmd.Sat rd (sphHonest pk m σ rd bb p) spDigCmd := by
   have hblk := shd_digest_block ho hrn (ρ (.rnd 0))
   have hr0 : ρ (.rnd 0) = shRndE σ 0 := rfl
   rw [hr0, hR, shHint_pBytes, shHint_rootBytes, shHint_msgBytes] at hblk
-  refine (evenRow_iff rfl).mpr ⟨?_, ?_⟩
+  refine (evenRow_iff rfl).mpr ⟨⟨?_, rfl⟩, ?_⟩
   · intro x hx
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
