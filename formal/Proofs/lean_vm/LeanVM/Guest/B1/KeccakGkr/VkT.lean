@@ -559,7 +559,7 @@ def iwinT : List ℕ → ℕ → ℕ → List Stmt × ℕ × ℕ
       rest.2.1, rest.2.2)
 
 /-- The first value after `totalT`. -/
-kernel_lit vkTotalEnd : ℕ := totalT.2.1
+kernel_lit compiled vkTotalEnd : ℕ := totalT.2.1
 
 /-- **The input words' sum**, from `vkTotalEnd`: the flags times the flag slot's weight, then the
 window groups. -/

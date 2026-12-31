@@ -435,6 +435,9 @@ theorem allAtoms_of_forall {ss : List Stmt} (h : ∀ s ∈ ss, ∃ a, s = .atom 
 theorem oqPadT_atoms (pr : ℕ) : AllAtoms (oqPadT pr) :=
   allAtoms_of_forall fun x hx => by simp [oqPadT] at hx; rcases hx with h | h | h | h | h <;> exact ⟨_, h⟩
 
+theorem halvesT_atoms (n : ℕ) (pk : ℕ → ℕ) (h : ℕ) : AllAtoms (halvesT n pk h) :=
+  allAtoms_map_flatten fun _ _ ↦ allAtoms_cons (allAtoms_cons (allAtoms_cons (allAtoms_cons allAtoms_nil)))
+
 theorem oqXorT_atoms (s : Oq) (pk : ℕ → ℕ) (h pr kL k c : ℕ) :
     AllAtoms (oqXorT s pk h pr kL k c) := by
   unfold oqXorT

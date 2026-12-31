@@ -1964,7 +1964,6 @@ lean_pcs_leaf0	dot	0	2da3eb99c9d8	851a1ede2b35:0/8
 lean_pcs_leaf0	eqw	0	d76c7f65f70a	3a65f73207dc
 lean_pcs_leaf0	fold	0	35bcc4a8c3ce	7364dc962443
 lean_pcs_leaf0	node	0	7a6a85295cb5	715e214eff4c
-lean_pcs_leaf0	pad_lo	0	dd8fd890ef1d	1e0bb85a2c69
 lean_pcs_leaf0	pad_run	0	4306a2d8541e	4d898afbc6c5
 lean_pcs_leaf0	query	0	17a5f29a100f	3360c930db70
 lean_pcs_leaf0	sponge	0	8df297ddec94	b4c7877183e1:0/3
@@ -1976,7 +1975,6 @@ lean_pcs_leaf1	eqw	0	d76c7f65f70a	550eddb809dc
 lean_pcs_leaf1	fold	0	960c9635b8bd	7364dc962443
 lean_pcs_leaf1	lanes	0	ea086799252c	731ed7271016:0/16
 lean_pcs_leaf1	node	0	54df038502ca	715e214eff4c
-lean_pcs_leaf1	pad_lo	0	dd8fd890ef1d	1e0bb85a2c69
 lean_pcs_leaf1	pad_run	0	4306a2d8541e	4d898afbc6c5
 lean_pcs_leaf1	query	0	17a5f29a100f	051e044be37d
 lean_pcs_leaf1	sponge	0	8df297ddec94	b4c7877183e1:0/5
@@ -3265,9 +3263,6 @@ main	da_digests_size~0	0	4028bbedaa5a	2568101d3cd1
 main	da_digests_size~1	0	08415706dda8	e253b81f5ad1:8/18
 main	da_one	0	cfd0e50b1a67	ff2a6dc40498
 main	da_pick	0	4fb5605fbec3	4190bbe08f31
-main	da_top	0	ad9897fe253f	a43d5d699748
-main	da_zero0	0	77fe02bef6e8	5e91c461e703
-main	da_zero1	0	a43d5d699748	3c73dade9671
 main	da~0	0	072e4f538371	71f79dd41b11
 main	defer_stmt	0	f53182f9b626	bcad22b64610
 main	fiat_shamir_iv[0]	0	991dcc4fd5c0	3b769be48cfa

@@ -42,7 +42,7 @@ theorem vtBsW_getD (W : VtWords fs) (n i : ℕ) :
     (vtBsW W n).getD i 0 = ((vtPre.filter callB)[i]?.map (vtCallBnd W.Kf W.Ksh (vtRunB fs W.K10 n))).getD 0 := by
   rw [vtBsW, vtBs, List.getD_eq_getElem?_getD, List.getElem?_map]
 
-theorem vt_tag_at {k : ℕ} (hk : k < 2) : ∃ s, (vtPre.filter callB)[125 + k]? = some s ∧
+theorem vt_tag_at {k : ℕ} (hk : k < 2) : ∃ s, (vtPre.filter callB)[lit% vtNPre + k]? = some s ∧
     callTag s = ([(2, fn_idx% «verify_tables_loop0»),
       (0, fn_idx% «eq_prefix_chain_rev»)] : List (ℕ × FnId)).getD k (3, 0) := by
   have hl : ((vtPre.filter callB).drop lit% vtNPre).length = 2 := by
