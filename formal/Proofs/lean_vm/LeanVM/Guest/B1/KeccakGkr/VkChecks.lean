@@ -633,9 +633,9 @@ def vkFinTail : List Stmt :=
 theorem vkFinT_split : vkFinT = vkFinA ⧺ vkFinTail := by
   simp only [vkFinT, vkFinA, vkFinTail, List.append_assoc, List.cons_append, List.nil_append]
 
-/-- **The final check's value** `vkE + 5`, on the slot point `sp` at `662`, the last claim `c`, the
+/-- **The final check's value** `vkE + 5`, on the slot point `sp` at `673`, the last claim `c`, the
 slices `s` at `slices`, the pack's coordinates `zA` at `z_vals`, the segment's weight `1 + r0` at
-`161`. -/
+`169`. -/
 theorem vkFinA_holds {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h12 : σ (.n 11) = gen ^ (τ - 4))
     {sp : List E} (hspL : sp.length = 6) (hsp : ReadsAt rd (σ (.n 673)) sp) {c : KeccakClaim}
     (hcr : ClaimRec rd ((0 : ℕ) = 1) (σ (.n 92) * gen ^ (22 * 12)) c (τ - 3))
@@ -790,7 +790,7 @@ theorem vkFinA_holds {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h12 : σ (
   refine ⟨lanes, loc, hlen, hlocL, hw, l2609, lE, ?_, hn⟩
   rw [eE5, eE4, eE3, eE2, eE1, e2826, e2610, hA, hB, hC, hD]
 
-/-- **The final check and the return**, on the slot point `sp` at `662`, the last claim `c`, the
+/-- **The final check and the return**, on the slot point `sp` at `673`, the last claim `c`, the
 slices `s` at `slices`, the pack's coordinates `zA` at `z_vals`, the segment's weight `1 + r0` at
 `169`, the slices' last run holding `S'`: the returned pointer names `S'`, the third return the
 value `slP 680 15 + 15` (the ring switch's first challenge). -/
