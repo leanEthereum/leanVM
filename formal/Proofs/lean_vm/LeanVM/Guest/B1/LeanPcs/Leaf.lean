@@ -86,9 +86,11 @@ blocks. -/
 def leafMsg (m B : ℕ) (σ : Val) : List E :=
   (List.range m).map (fun j ↦ σ (.n (2 + j))) ++ leafPad (17 * B / 2 - m - 2)
 
+/-- A leaf's splits are atoms. -/
 theorem halvesT_atoms (n : ℕ) (pk : ℕ → ℕ) (h : ℕ) : AllAtoms (halvesT n pk h) :=
   allAtoms_map_flatten fun _ _ ↦ by unfold halfT; lf_atoms
 
+/-- A leaf's hash is atoms. -/
 theorem leafHashT_atoms (m B pr kL : ℕ) : AllAtoms (leafHashT m B pr kL) := by
   unfold leafHashT
   refine allAtoms_append (allAtoms_append (allAtoms_append (by lf_atoms) (halvesT_atoms _ _ _)) (oqPadT_atoms _))
@@ -103,16 +105,19 @@ section Hash
 
 variable {m B pr kL : ℕ}
 
+/-- Block `k`'s statements are in the hash. -/
 theorem mem_leafHashT_block {k : ℕ} (hk : k < B) {s : Stmt} (hs : s ∈ lfBlockT m B (2 + m) pr kL k) :
     s ∈ leafHashT m B pr kL :=
   List.mem_append_right _ (List.mem_flatten.mpr ⟨_, List.mem_map.mpr ⟨k, List.mem_range.mpr hk, rfl⟩, hs⟩)
 
+/-- The sum of word `c` of block `k ≥ 1` is in the hash. -/
 theorem mem_leafHashT_sum {k c : ℕ} (hk : k < B) (hk0 : k ≠ 0) (hc : c < 9) {s : Stmt}
     (hs : s ∈ lfSumT m B (2 + m) kL k c) : s ∈ leafHashT m B pr kL := by
   refine mem_leafHashT_block hk ?_
   rw [lfBlockT, ite_eq_right hk0]
   exact List.mem_append_left _ (List.mem_flatten.mpr ⟨_, List.mem_map.mpr ⟨c, List.mem_range.mpr hc, rfl⟩, hs⟩)
 
+/-- The split of the cell that blocks `2 j` and `2 j + 1` share is in the hash. -/
 theorem mem_leafHashT_half {j : ℕ} (hj : 2 * j + 1 < B) {s : Stmt}
     (hs : s ∈ halfT (2 + (17 * j + 8)) (2 + m + 4 * j)) : s ∈ leafHashT m B pr kL := by
   have : s ∈ halvesT (B / 2) (2 + ·) (2 + m) :=

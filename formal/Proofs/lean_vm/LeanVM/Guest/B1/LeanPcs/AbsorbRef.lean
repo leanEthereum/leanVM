@@ -123,7 +123,8 @@ theorem apRef_sem (args rets : List E) : apRef.Sem rd args rets ↔ AbsorbPairM 
   · rcases args with _ | ⟨blk, _ | ⟨st, _ | ⟨_, _⟩⟩⟩ <;> try exact fun h => h.elim
     rintro ⟨rfl, init, hinit, cells, hl, hrd, out, hch, hst⟩
     obtain ⟨f, hw, hf⟩ := absorbCmds_of_chainR (rd := rd) (st := recTms ApName.rc)
-      (tk := fun j => .v (.run j)) (sp := fun j => .v (ApName.half j)) (P := apMsg) (out := recTms ApName.out) (splitVars_of (by decide) (by simp [apMsg])) hch
+      (tk := fun j => .v (.run j)) (sp := fun j => .v (ApName.half j)) (P := apMsg)
+      (out := recTms ApName.out) (splitVars_of (by decide) (by simp [apMsg])) hch
     let ρ : ApName → E := fun
       | .blk => blk | .st => st
       | .cell i => cells.getD i 0 | .rc c => init.getD c 0 | .run j => f j | .half j => hw j | .out j => out.getD j 0
