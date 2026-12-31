@@ -32,11 +32,11 @@ variable {κ : ℕ} {Γ : Site κ} {fp : K} {F : VMap Loc} {ctx : Ctx} {C : Call
 section
 
 variable (env : PlaceEnv Γ fp ctx C U slots B) {c : V} {z nz rest : List Stmt} {hints : List LHint}
-  {lc bdest sfp edest one : Cell} {zero nonzero : List PStmt}
+  {lc bdest edest one : Cell} {zero nonzero : List PStmt}
 include env
 
 /-- A branch with an `else` block: the block the condition selects runs, then the code after. -/
-theorem ite_sem_else (hlc : wd Γ.L fp lc = valP Γ.L fp F c) (hsfp : wd Γ.L fp sfp = ofK fp)
+theorem ite_sem_else (hlc : wd Γ.L fp lc = valP Γ.L fp F c) (hself : wd Γ.L fp selfFp = ofK fp)
     (hone : wd Γ.L fp one = 1) (hbz : BlockSem Γ fp ctx slots B zero (OB Γ fp F C U z) (HB Γ fp F C z))
     (hbnz : BlockSem Γ fp ctx slots B nonzero (OB Γ fp F C U nz) (HB Γ fp F C nz)) :
     BlockSem Γ fp ctx slots B [.ite hints lc bdest zero true edest one nonzero]
@@ -58,12 +58,12 @@ theorem ite_sem_else (hlc : wd Γ.L fp lc = valP Γ.L fp F c) (hsfp : wd Γ.L fp
     obtain ⟨hset', hj'⟩ := hN'
     obtain ⟨-, -, -, htk⟩ := jumpAt_wd hj'
     exact hnext (htk (by rw [hone]; exact one_ne_zero)
-      (holds_set_local env.pow (by simp only [elseAt, ↓reduceIte]; omega) hset') hsfp) hg
+      (holds_set_local env.pow (by simp only [elseAt, ↓reduceIte]; omega) hset') hself) hg
   · exact hbnz _ N kj kretP khalt g next kret (by simp only [elseAt, ↓reduceIte]; omega)
-      hfill.right (htaken hne hbd hsfp) (hGnz hne) hnext hret
+      hfill.right (htaken hne hbd hself) (hGnz hne) hnext hret
 
 /-- A branch with no `else` block, whatever the fields of one hold. -/
-theorem ite_sem (hlc : wd Γ.L fp lc = valP Γ.L fp F c) (hsfp : wd Γ.L fp sfp = ofK fp)
+theorem ite_sem (hlc : wd Γ.L fp lc = valP Γ.L fp F c) (hself : wd Γ.L fp selfFp = ofK fp)
     (hbz : BlockSem Γ fp ctx slots B zero (OB Γ fp F C U z) (HB Γ fp F C z)) :
     BlockSem Γ fp ctx slots B [.ite hints lc bdest zero false edest one nonzero]
       (Obl C U Γ.L.read (valP Γ.L fp F) (.ite c z [])) (StmtS C Γ.L.read (valP Γ.L fp F) (.ite c z []) rest) := by
@@ -78,7 +78,7 @@ theorem ite_sem (hlc : wd Γ.L fp lc = valP Γ.L fp F c) (hsfp : wd Γ.L fp sfp 
   rw [hlc] at hK hfall htaken
   obtain ⟨hGz, hGnz⟩ := hG hK
   exact ⟨hK, fun h0 => hbz (pos + 2) _ kj kretP khalt g next kret (by omega) hfill (hfall h0) (hGz h0) hnext hret,
-    fun hne => hnext (htaken hne hbd hsfp) (hGnz hne)⟩
+    fun hne => hnext (htaken hne hbd hself) (hGnz hne)⟩
 
 end
 
@@ -87,8 +87,8 @@ end
 /-- The statements of an exit. -/
 def ExitTail : Exit → List PStmt → Prop
   | .last, t => t = []
-  | .join j one sfp, t => t = [.op [] (.jump one j sfp)]
-  | .next lx nf one sfp, t => ∃ e, t = [.op [] (.slot lx nf e), .op [] (.jump one e sfp)]
+  | .join j one, t => t = [.op [] (.jump one j selfFp)]
+  | .next lx nf one, t => ∃ e, t = [.op [] (.slot lx nf e), .op [] (.jump one e selfFp)]
 
 section
 
@@ -221,14 +221,8 @@ theorem slot_entry (env : PlaceEnv Γ fp ctx C U slots B) {lx first e : ℕ} {x 
     (hlx : wd Γ.L fp lx = valP Γ.L fp F x) (hxj : valP Γ.L fp F x = ofK (addressOfIndex j))
     (hfill : slots[first + j]? = some (.at ctx.id i)) (hi : Γ.pc0 + i < 2 ^ 128) :
     wd Γ.L fp e = Γ.tgt i := by
-  have hread := (holds_slot hslot).2
-  rw [hlx, hxj] at hread
-  have e' : (ofK (addressOfIndex j)).limb 0 * addressOfIndex (Γ.l.tablesBase + first) =
-      addressOfIndex (Γ.l.tablesBase + (first + j)) := by
-    simp only [limb_ofK, Fin.val_zero, ↓reduceIte, addressOfIndex, ← pow_add]
-    congr 1
-    omega
-  rw [e', env.jt _ _ _ hfill rfl, env.self] at hread
+  have hread := holds_slot hslot (hlx.trans hxj)
+  rw [env.jt _ _ _ hfill rfl, env.self] at hread
   exact (Option.some.inj hread).symm.trans (Γ.l.immediateWord_pow env.pow hi)
 
 /-- **What the stages of a chain from one `match` on mean**: a jump into them at the arm the selector of `match x arms`
@@ -248,12 +242,12 @@ def TailOK (Γ : Site κ) (fp : K) (F : VMap Loc) (ctx : Ctx) (C : CallRel) (U :
 
 section
 
-variable {join one sfp lx entry : Cell} {nf : ℕ} {x : V} {arms : List (List Stmt)} {blocks : List (List PStmt)}
-  (hone : wd Γ.L fp one = 1) (hsfp : wd Γ.L fp sfp = ofK fp)
-include hone hsfp
+variable {join one lx entry : Cell} {nf : ℕ} {x : V} {arms : List (List Stmt)} {blocks : List (List PStmt)}
+  (hone : wd Γ.L fp one = 1) (hself : wd Γ.L fp selfFp = ofK fp)
+include hone hself
 
 /-- **The last stage of a chain**: its arms jump to the join. -/
-theorem tail_closed (harms : ArmsP Γ fp F ctx C U slots B (.join join one sfp) .last arms blocks) :
+theorem tail_closed (harms : ArmsP Γ fp F ctx C U slots B (.join join one) .last arms blocks) :
     TailOK Γ fp F ctx C U slots B join nf x arms [] [] blocks [] := by
   refine ⟨harms.get.1, fun pos N kretP khalt g next kret d f hB hfill hjoin hgo hf hd hG hnext hret => ?_⟩
   simp only [stagesSize, Nat.add_zero] at hB hjoin
@@ -266,7 +260,7 @@ theorem tail_closed (harms : ArmsP Γ fp F ctx C U slots B (.join join one sfp) 
     rw [h, harms.get.1, List.take_length] at hp
     exact hs (by rw [hp]) rfl
   · obtain rfl : t = _ := ht
-    exact (jumpAt_wd hs).2.2.2 (by rw [hone]; exact one_ne_zero) hjoin hsfp
+    exact (jumpAt_wd hs).2.2.2 (by rw [hone]; exact one_ne_zero) hjoin hself
 
 variable (env : PlaceEnv Γ fp ctx C U slots B)
 include env
@@ -275,7 +269,7 @@ include env
 next selector and jumps into the stages after it. -/
 theorem tail_open {nf' : ℕ} {x' : V} {arms' : List (List Stmt)} {ms : List Stmt} {F' : List ℕ}
     {blocks' : List (List PStmt)} {Sg : List (List (List PStmt))} (hlx : wd Γ.L fp lx = valP Γ.L fp F x')
-    (harms : ArmsP Γ fp F ctx C U slots B (.next lx nf' one sfp) (.next lx nf' one sfp) arms blocks)
+    (harms : ArmsP Γ fp F ctx C U slots B (.next lx nf' one) (.next lx nf' one) arms blocks)
     (htail : TailOK Γ fp F ctx C U slots B join nf' x' arms' ms F' blocks' Sg) :
     TailOK Γ fp F ctx C U slots B join nf x arms (.match_ x' arms' :: ms) (nf' :: F') blocks (blocks' :: Sg) := by
   refine ⟨harms.get.1, fun pos N kretP khalt g next kret d f hB hfill hjoin hgo hf hd hG hnext hret => ?_⟩
@@ -291,7 +285,7 @@ theorem tail_open {nf' : ℕ} {x' : V} {arms' : List (List Stmt)} {ms : List Stm
   obtain ⟨e₁, rfl⟩ := ht
   obtain ⟨hsl, hjmp⟩ := hs
   refine htail.2 (pos + armsSize blocks) N kretP khalt g next kret _ _ hB hfill.right hjoin
-    ((jumpAt_wd hjmp).2.2.2 (by rw [hone]; exact one_ne_zero)) hsfp (fun j' hj' hx' => ?_) hg hnext hret
+    ((jumpAt_wd hjmp).2.2.2 (by rw [hone]; exact one_ne_zero)) hself (fun j' hj' hx' => ?_) hg hnext hret
   have hjb : j' < blocks'.length := htail.1 ▸ hj'
   have hle := armsSize_take_le blocks' j'
   have hss : stagesSize (blocks' :: Sg) = armsSize blocks' + stagesSize Sg := rfl
@@ -315,7 +309,7 @@ theorem chain_sem {ms : List Stmt} {hints : List LHint} {F' : List ℕ} {Sg : Li
   simp only [blockFills, stmtFills, List.append_nil] at hfill
   have hss : stagesSize (blocks :: Sg) = armsSize blocks + stagesSize Sg := rfl
   refine htail.2 (pos + 3) N kretP khalt g next kret _ _ hBs hfill (holds_set_local env.pow (by omega) hsetj)
-    ((jumpAt_wd hj).2.2.2 (by rw [hone]; exact one_ne_zero)) hsfp (fun j hj hxj => ?_) hG hnext hret
+    ((jumpAt_wd hj).2.2.2 (by rw [hone]; exact one_ne_zero)) hself (fun j hj hxj => ?_) hG hnext hret
   have hjb : j < blocks.length := htail.1 ▸ hj
   have hle := armsSize_take_le blocks j
   rw [stagesFills] at hfill

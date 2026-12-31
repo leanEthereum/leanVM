@@ -276,36 +276,36 @@ def ChainSeg (ctx : Ctx) (shared : List (List FnId × Nat)) (G : VMap Loc) (f : 
     (∀ p ∈ shared, ∀ j (h : j < p.1.length), slots[p.2 + j]? = some (.entry p.1[j])) →
     ChainT Γ fp G ctx C U slots B x arms ms f o
 
-variable {f : Facts} {x : V} {arms : List (List Stmt)} {blocks : List (List PStmt)} {join one sfp : Cell}
+variable {f : Facts} {x : V} {arms : List (List Stmt)} {blocks : List (List PStmt)} {join one : Cell}
 
 /-- **The last stage.** -/
-theorem ChainSeg.last {nf : ℕ} (h : ArmsSeg ctx shared G f (.join join one sfp) .last arms blocks) :
-    ChainSeg ctx shared G f x arms [] ⟨join, one, sfp, [nf], [blocks]⟩ :=
+theorem ChainSeg.last {nf : ℕ} (h : ArmsSeg ctx shared G f (.join join one) .last arms blocks) :
+    ChainSeg ctx shared G f x arms [] ⟨join, one, [nf], [blocks]⟩ :=
   fun Γ fp C U slots B env hsh => chain_last (h Γ fp C U slots B env hsh)
 
 /-- **A stage, then the rest of its chain.** -/
 theorem ChainSeg.cons {x' : V} {arms' : List (List Stmt)} {ms : List Stmt} {lx : Cell} {nf0 nf : ℕ} {fs : List ℕ}
     {stages : List (List (List PStmt))} (hP : ∀ v l, F v = some l → G[v]? = some l) (hx : isAt F x' lx = true)
-    (h : ArmsSeg ctx shared G f (.next lx nf one sfp) (.next lx nf one sfp) arms blocks)
-    (h' : ChainSeg ctx shared G f x' arms' ms ⟨join, one, sfp, nf :: fs, stages⟩) :
-    ChainSeg ctx shared G f x arms (.match_ x' arms' :: ms) ⟨join, one, sfp, nf0 :: nf :: fs, blocks :: stages⟩ :=
+    (h : ArmsSeg ctx shared G f (.next lx nf one) (.next lx nf one) arms blocks)
+    (h' : ChainSeg ctx shared G f x' arms' ms ⟨join, one, nf :: fs, stages⟩) :
+    ChainSeg ctx shared G f x arms (.match_ x' arms' :: ms) ⟨join, one, nf0 :: nf :: fs, blocks :: stages⟩ :=
   fun Γ fp C U slots B env hsh => chain_cons env (isAt_ok hP hx)
     (h Γ fp C U slots B env hsh) (h' Γ fp C U slots B env hsh)
 
 /-- **A chain is a piece of the body.** -/
 theorem Seg.of_chain {ms : List Stmt} {firsts : List ℕ} {stages : List (List (List PStmt))} {hints : List LHint}
-    {lx entry : Cell} (hP : ∀ v l, F v = some l → G[v]? = some l) (hd : headOk ctx F f x lx one sfp = true)
-    (h : ChainSeg ctx shared G f x arms ms ⟨join, one, sfp, firsts, stages⟩) :
+    {lx entry : Cell} (hP : ∀ v l, F v = some l → G[v]? = some l) (hd : headOk ctx F f x lx one = true)
+    (h : ChainSeg ctx shared G f x arms ms ⟨join, one, firsts, stages⟩) :
     Seg ctx shared G f f (.match_ x arms :: ms) [.chain hints join lx entry one firsts stages] := by
   intro κ Γ fp C U slots B env hsh
   simp only [headOk, Bool.and_eq_true] at hd
   refine MeansF.of_block fun hf => ?_
   have hone := isOne_ok hd.2.2 hf
-  have hsfp := isSelfFp_ok env.main hd.2.1 hf
-  obtain ⟨nf, F', blocks, Sg, h1, h2, ht⟩ := h Γ fp C U slots B env hsh hf hone hsfp
+  have hself := isSelfFp_ok env.main hd.2.1 hf
+  obtain ⟨nf, F', blocks, Sg, h1, h2, ht⟩ := h Γ fp C U slots B env hsh hf hone hself
   dsimp only at h1 h2 ht
   subst h1 h2
-  exact chain_sem hone hsfp env (cellIs_ok hP hd.1 hf) ht
+  exact chain_sem hone hself env (cellIs_ok hP hd.1 hf) ht
 
 end
 
@@ -317,11 +317,11 @@ theorem SoundFn.placed {loops : Loops} {sigs : FMap (Nat × Nat)} {shared : List
     (kret : List E → Prop) (env : PlaceEnv Γ fp (ctxOf loops sigs tf) C U slots (blockSize body))
     (hfill : FillsIn slots (blockFills tf.core.id body 0))
     (hsh : ∀ p ∈ shared, ∀ j (h : j < p.1.length), slots[p.2 + j]? = some (.entry p.1[j]))
-    (hself : tf.core.id ≠ 1 → wd Γ.L fp 2 = ofK fp)
+    (hself : tf.core.id ≠ 1 → wd Γ.L fp selfFp = ofK fp)
     (hsem : PStmt.SemList Γ fp body 0 N kj kretP khalt)
     (hobl : OblList C U Γ.L.read (valP Γ.L fp G) tf.core.body True)
-    (hret : tf.core.id = 1 ∨ kretP → kret (frameWords Γ.L fp (3 + (sigOf tf).1) (sigOf tf).2)) :
-    tf.core.params.map (valP Γ.L fp G) = frameWords Γ.L fp 3 (sigOf tf).1 ∧
+    (hret : tf.core.id = 1 ∨ kretP → kret (frameWords Γ.L fp (argBase + (sigOf tf).1) (sigOf tf).2)) :
+    tf.core.params.map (valP Γ.L fp G) = frameWords Γ.L fp argBase (sigOf tf).1 ∧
       Stmt.HoldsList C Γ.L.read (valP Γ.L fp G) tf.core.body True kret :=
   h Γ fp C U slots N kj kretP khalt kret
     ⟨env.pow, env.jt, env.self, env.pcLt, env.frameLt, env.main, env.entLt, env.pre, env.post, env.consts⟩
