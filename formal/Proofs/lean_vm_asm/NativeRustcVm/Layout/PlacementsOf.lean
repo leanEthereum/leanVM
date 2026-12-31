@@ -8,7 +8,7 @@ public import NativeRustcVm.Layout.Values
 # `placements_of`'s model facts
 
 - The stacked columns `blockList` (`106` of them), those below `c` (`below c`).
-- `KECCAK_SLOT` and `KECCAK_VIRTUAL`'s bytes at column `c` (`slot_byte`, `out_byte`): `255` for no
+- `KECCAK_SLOT` and `KECCAK_VIRTUAL`'s bytes at column `c` (`slot_byte`, `virtual_byte`): `255` for no
   slot (`slotF`), `1` for a virtual column (`virtualF`).
 - The offsets `stack_offsets` gives the stacked columns' sizes (`ow_getD`, `ow_snd`) and their
   bounds (`sumF_le`, `fit`).
@@ -59,7 +59,7 @@ theorem slot_byte {c : Nat} (hc : c < 208) :
   simp only [NativeRustcVm.Data.keccakSlot, List.getElem_map, List.getElem_range]
   rw [keccakSlot_eq c hc]
 
-theorem out_byte {c : Nat} (hc : c < 208) :
+theorem virtual_byte {c : Nat} (hc : c < 208) :
     (NativeRustcVm.Data.keccakVirtual.map fun b ↦ if b then (1 : UInt8) else 0)[c]'(by
       simp [NativeRustcVm.Data.keccakVirtual, NativeVm.Math.Layout.columnCount_eq, hc]) =
       if virtualF c then 1 else 0 := by
