@@ -54,7 +54,7 @@ def leafState (i : ℕ) (row : List K) : KeccakState :=
     absorbChunks 6 zeroState
       (cellsBytes (LeanVM.Guest.Prover.leafCells row ++ [padLo, 0, closeHi]))
 
-/-- **The thirteen cells of that state**, in the odd layout: the run a leaf's call returns. -/
+/-- **The thirteen cells of that state**, in layout `1`: the run a leaf's call returns. -/
 def leafRunW (i : ℕ) (row : List K) : List E :=
   (List.range 13).map fun c ↦ cellsOfState (leafState i row) true (Fin.ofNat 13 c)
 
@@ -87,7 +87,7 @@ theorem leafState_digest (hrow : row.length = rowLen (levelBase i) (levelFolds i
     rw [leafState, ite_eq_right (Nat.succ_ne_zero i), leafCells_eq (n := 48) h96]
     exact hdig.symm
 
-/-- **The run starts with the row's leaf digest**, in the odd layout. -/
+/-- **The run starts with the row's leaf digest**, in layout `1`. -/
 theorem leafRunW_node (hrow : row.length = rowLen (levelBase i) (levelFolds i)) {j : ℕ}
     (hj : j < 3) : (leafRunW i row).getD j 0 = (digestOdd (leafDigest row)).getD j 0 := by
   rw [getD_leafRunW (by omega), ← leafState_digest hrow]

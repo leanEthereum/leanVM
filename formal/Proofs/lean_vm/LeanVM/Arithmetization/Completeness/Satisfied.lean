@@ -657,7 +657,7 @@ theorem skelWitness_keccakTableValid (prog : LeanIsaProgram) (input : PublicInpu
   have h := (List.mem_filter.mp hr).2
   simp only [decide_eq_true_eq] at h
   cases ins with
-  | keccak om ocap oout f =>
+  | keccak om o9 oout f =>
     simp only [PRow.raw, rowOf, rawRow, keccakRowAt_toElements]
     exact keccakRowOf_valid ..
   | _ => simp [LeanIsaInstruction.opcode] at h

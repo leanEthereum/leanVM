@@ -1187,8 +1187,8 @@ def kOut1 : Vector K 64 :=
     K.ofBits 0x3dcf3e20, K.ofBits 0x8dc9e22c, K.ofBits 0x8a92, K.ofBits 0x6d45, K.ofBits 0xb935,
     K.ofBits 0x2a5a, K.ofBits 0x2e62, K.ofBits 0x851a]
 
-/-- The row's flags: the even layout, writing two words. -/
-def kFlags1 : KeccakFlags := ⟨.even, .two⟩
+/-- The row's flags: layout `0`, writing two words. -/
+def kFlags1 : KeccakFlags := ⟨0, 8⟩
 
 /-- The row's lanes, as a state. -/
 def kLanes : KeccakState := Vector.ofFn fun l : Fin 25 ↦ kLin[l].lane
@@ -1196,7 +1196,7 @@ def kLanes : KeccakState := Vector.ofFn fun l : Fin 25 ↦ kLin[l].lane
 /-- The row's run words (`runWords`) under `kFlags1`'s word. -/
 def kInw1 : Vector K 61 := Vector.ofFn fun i : Fin 61 ↦ runWordK kLanes (keccakFlagWord kFlags1) i
 
--- The run words, computed outside Lean: the flag bits (`0`, `even`, and `16`, `two`), the 34 chunks, the four heads
+-- The run words, computed outside Lean: the flag bits (`0`, input layout `0`, and `16`, output layout `8`), the 34 chunks, the four heads
 -- (two bytes at `0`, `8`, `16`, `32`).
 #guard kInw1.toList = (List.range 23).map (fun k ↦ if k = 0 ∨ k = 16 then 1 else 0) ++
     [K.ofBits 0x456789ab, K.ofBits 0x32100123, K.ofBits 0xba987654, K.ofBits 0xbabefedc,
@@ -1208,7 +1208,7 @@ def kInw1 : Vector K 61 := Vector.ofFn fun i : Fin 61 ↦ runWordK kLanes (kecca
      K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x8000, K.ofBits 0xcdef,
      K.ofBits 0x3210, K.ofBits 0xbabe, K.ofBits 0xcdef]
 
-/-- The message words' offsets, at `2..10`. -/
+/-- The offsets `o_0` to `o_8`, at `2..10`. -/
 def kOm : Vector K 9 :=
   #v[addressOfIndex 2, addressOfIndex 3, addressOfIndex 4, addressOfIndex 5, addressOfIndex 6, addressOfIndex 7,
     addressOfIndex 8, addressOfIndex 9, addressOfIndex 10]
@@ -1222,7 +1222,7 @@ def kRowOf (O : Vector K 64) : KeccakRow K :=
 /-- The honest row. -/
 def keccakRow : KeccakRow K := kRowOf kOut1
 
-/-- The image: the nine message words at `2..10`, sixteen bytes each but the last, which holds lane
+/-- The image: words `0` to `8` at `2..10`, sixteen bytes each but the last, which holds lane
 `16`, the zero capacity at `11..14`, the two output words at `15, 16`. -/
 def kMem : Array (Vector K 3) :=
   #[(#v[0, 0, 0] : Vector K 3), #v[0, 0, 0], #v[kLin[0], kLin[1], 0], #v[kLin[2], kLin[3], 0],
@@ -1265,7 +1265,7 @@ theorem keccak_bindings_of (O : Vector K 64) (mem : Array (Vector K 3)) (hs : me
         stateWord .even keccakRow.lanes c)
     (hw : ∀ k : Fin 2, E.ofLimbs (mem[k.val + 15]'(by rw [hs]; omega))[0]
       (mem[k.val + 15]'(by rw [hs]; omega))[1] (mem[k.val + 15]'(by rw [hs]; omega))[2] =
-        (keccakWritten .two (keccakF1600 keccakRow.lanes)).getD k 0) :
+        (keccakWritten 8 (keccakF1600 keccakRow.lanes)).getD k 0) :
     KeccakBindings (imageOf (dataOf mem)).2 (kRowOf O) kFlags1 where
   cells c := by
     show (imageOf (dataOf mem)).2.read (1 * keccakInputCellOffset kOm (addressOfIndex 11) c) = _
@@ -1310,11 +1310,11 @@ example (get : ℕ → K) :
   obtain rfl : kFlags1 = f := Option.some.inj ((keccakFlags?_word kFlags1).symm.trans h1)
   have h0 := hb.writes 0 (by decide)
   change (imageOf (dataOf badMem)).2.read (1 * (g ^ 0 * addressOfIndex 15)) =
-    some ((keccakWritten .two (keccakF1600 keccakRow.lanes)).getD 0 0) at h0
+    some ((keccakWritten 8 (keccakF1600 keccakRow.lanes)).getD 0 0) at h0
   rw [one_mul, pow_zero, one_mul, readMem badMem (by decide +kernel) 15 (by decide) _ rfl, keccak_golden] at h0
   exact absurd (Option.some.inj h0) (by decide +kernel)
 
-/-- A changed capacity word is rejected: the row's capacity lanes are the words it reads. -/
+/-- A changed word `9` to `12` is rejected: the row's last lanes are the words it reads. -/
 def badCap : Array (Vector K 3) := kMem.set! 11 #v[1, 0, 0]
 
 example : ¬ KeccakBindings (imageOf (dataOf badCap)).2 keccakRow kFlags1 := fun h ↦ by
@@ -1325,8 +1325,8 @@ example : ¬ KeccakBindings (imageOf (dataOf badCap)).2 keccakRow kFlags1 := fun
     readMem badCap (by decide +kernel) 11 (by decide) _ rfl] at h9
   exact absurd (Option.some.inj h9) (by decide +kernel)
 
-/-- A flag word that names no flags binds the row under none: `even` with the write modes `two` and
-`value`. -/
+/-- A flag word that names no flags binds the row under none: input layout `0` with output layouts `8` and
+`9`. -/
 example (m : MemoryImage 5) : ¬ KeccakBound m { keccakRow with fword := K.ofBits (2 ^ 0 + 2 ^ 15 + 2 ^ 16) } := by
   rintro ⟨f, hf, -⟩
   have h := keccakFlags?_word f

@@ -99,7 +99,7 @@ abbrev recRest : ℕ := guest_const% REC_REST
 
 /-! ## A digest's cells -/
 
-/-- A digest in the even layout, `(d0, d1) (d2, d3) (d4, 0)`. -/
+/-- A digest in layout `0`, `(d0, d1) (d2, d3) (d4, 0)`. -/
 def digestEven (d : Digest320) : List E :=
   [E.ofLimbs (K.ofLane d[0]) (K.ofLane d[1]) 0, E.ofLimbs (K.ofLane d[2]) (K.ofLane d[3]) 0,
     E.ofLimbs (K.ofLane d[4]) 0 0]
@@ -112,7 +112,7 @@ def digestSib (d : Digest320) : List E :=
 /-- A digest as five words of `K`. -/
 def digestLanes (d : Digest320) : List E := d.toList.map fun w ↦ ofK (K.ofLane w)
 
-/-- **The node `d` lies at `p`**, in the odd layout. -/
+/-- **The node `d` lies at `p`**, in layout `1`. -/
 def NodeAt (rd : Reader) (p : E) (d : Digest320) : Prop := ReadsAt rd p (digestOdd d)
 
 /-- A leaf's digest: SHAKE256-320 of its words' bytes. -/
@@ -135,8 +135,8 @@ structure ClaimRec where
   /-- The claim's `40`-byte hash, tagged `leanPCS-claim`, as five words. -/
   hash : Digest320
 
-/-- A claim record's `LEAN_PCS_CLAIM_REC` cells: the root's five lanes, the value, the seed in the
-even layout, the hash's five lanes. -/
+/-- A claim record's `LEAN_PCS_CLAIM_REC` cells: the root's five lanes, the value, the seed in layout
+`0`, the hash's five lanes. -/
 def ClaimRec.cells (c : ClaimRec) : List E :=
   digestLanes c.root ++ [c.value] ++ digestEven c.seed ++ digestLanes c.hash
 

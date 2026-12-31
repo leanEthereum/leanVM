@@ -90,7 +90,7 @@ inline_fn verifyLeanXmss (signer : Word) : Unit := do
   let tt ← val (h[4] + LX_NODE_TYPE)
   -- The digest Keccak-256(R | P | root | FRAME | M | BE32(e)), one even row, its first 20 bytes the codeword's digits, one word.
   let digest ← B.stackBuf 1
-  keccak_row [rnd[0], dg[1], dg[2], dg[3], dg[4], dg[5], dg[6], dg[7], dg[8]] digest (value := 1)
+  keccak_row [rnd[0], dg[1], dg[2], dg[3], dg[4], dg[5], dg[6], dg[7], dg[8]] digest (output := 9)
   -- The codeword: its digits a byte at a time, each byte hinted in the exponent, range checked and dispatched on, the arm walking its chains' remaining steps; the digits' sum must be the target, and the bytes the digest's.
   let groups ← B.stackBuf (V_CHAINS / DIGIT_GROUP)
   hint_witness groups "lx_digits"

@@ -257,8 +257,8 @@ theorem jumpRow_toArray {F : Type} (r : JumpRow F) : (toElements r).toArray =
 
 theorem keccakRow_toArray {F : Type} (r : KeccakRow F) : (toElements r).toArray =
     r.out.toArray ++ r.inw.toArray ++ r.lin.toArray ++ #[r.pc, r.fp, r.fword] ++ r.om.toArray ++
-      #[r.ocap, r.oout] ++ r.cnt.toArray ++ #[r.rbc] := by
-  obtain ⟨out, inw, lin, pc, fp, fword, om, ocap, oout, cnt, rbc⟩ := r
+      #[r.o9, r.oout] ++ r.cnt.toArray ++ #[r.rbc] := by
+  obtain ⟨out, inw, lin, pc, fp, fword, om, o9, oout, cnt, rbc⟩ := r
   simp [circuit_norm, explicit_provable_type, ProvableStruct.toComponents]
   apply Array.toList_inj.mp
   rw [Vector.toList_toArray]
@@ -307,8 +307,8 @@ theorem limbsIn_powIndex (hκ : κ < 64) (img : MemoryImage κ) :
 theorem addrsIn_powIndex (hκ : κ < 64) (img : MemoryImage κ) (fp : K) (ins : LeanIsaInstruction) :
     addrsIn (powIndex κ) img fp ins = readAddrs img fp ins := by
   cases ins with
-  | keccak om ocap oout f =>
-    simp only [addrsIn, readAddrs, keccakReadOffsets_eq, List.map_map, f.write.length_ranges, KeccakWrite.words]
+  | keccak om o9 oout f =>
+    simp only [addrsIn, readAddrs, keccakReadOffsets_eq, List.map_map, f.output.length_ranges, KeccakOutputLayout.words]
     rfl
   | _ => simp [addrsIn, readAddrs, limbsIn_powIndex hκ]
 
@@ -333,16 +333,16 @@ theorem ofFn_runWordK (L : KeccakState) (F : K) :
 
 /-- **A `KECCAK`'s row through the index** is `keccakRowOf`'s, its counts `c 0, …, c 25`. -/
 theorem rowIn_keccak (hκ : κ < 64) (img : MemoryImage κ) (pc fp : K) (c : ℕ → K) (rbc : K)
-    (om : Vector K 9) (ocap oout : K) (f : KeccakFlags) :
-    rowIn (powIndex κ) img pc fp c rbc (.keccak om ocap oout f) =
-      rawRow (keccakRowOf img pc fp om ocap oout f (Vector.ofFn fun j ↦ c j) rbc) := by
-  generalize hI : keccakInputAt img fp om ocap f.read = I
-  have hI' : (((keccakReadOffsets om ocap).mapM fun o ↦ readIn (powIndex κ) img (fp * o)).bind
-      (stateOfWords f.read.sizes)).getD (Vector.replicate 25 0) = I := by
-    have h0 (read : KeccakLayout) : keccakInput read (fun _ ↦ 0) = some (Vector.replicate 25 0) :=
+    (om : Vector K 9) (o9 oout : K) (f : KeccakFlags) :
+    rowIn (powIndex κ) img pc fp c rbc (.keccak om o9 oout f) =
+      rawRow (keccakRowOf img pc fp om o9 oout f (Vector.ofFn fun j ↦ c j) rbc) := by
+  generalize hI : keccakInputAt img fp om o9 f.input = I
+  have hI' : (((keccakReadOffsets om o9).mapM fun o ↦ readIn (powIndex κ) img (fp * o)).bind
+      (stateOfWords f.input.sizes)).getD (Vector.replicate 25 0) = I := by
+    have h0 (read : KeccakInputLayout) : keccakInput read (fun _ ↦ 0) = some (Vector.replicate 25 0) :=
       Core.Value.Keccak.keccakInput_eq_some_iff_stateWord.mpr fun c ↦ (Core.Value.Keccak.stateWord_zero read c).symm
     rw [← hI, keccakInputAt, keccakCellsAt, readIn_powIndex hκ, mapM_keccakReadOffsets]
-    cases readCells img.read fp (keccakInputCellOffset om ocap) with
+    cases readCells img.read fp (keccakInputCellOffset om o9) with
     | none => simp [h0]
     | some cells => simp only [Option.map_some, Option.bind_some, stateOfWords_ofFn, Option.getD_some]
   rw [rawRow, keccakRow_toArray, keccakRowOf]
@@ -355,7 +355,7 @@ theorem rowIn_keccak (hκ : κ < 64) (img : MemoryImage κ) (pc fp : K) (c : ℕ
 
 /-- **A `KECCAK`'s counts in the circuit's order** are its counts, given `1` past its reads. -/
 theorem keccakCnt_eq (f : KeccakFlags) (c : ℕ → K)
-    (hc : ∀ j, 13 + f.write.ranges.length ≤ j → c j = 1) :
+    (hc : ∀ j, 13 + f.output.ranges.length ≤ j → c j = 1) :
     LeanVM.Arithmetization.keccakCnt f c = Vector.ofFn fun j ↦ c j := by
   refine Vector.ext fun j hj ↦ ?_
   simp only [LeanVM.Arithmetization.keccakCnt, Vector.getElem_ofFn]
@@ -381,11 +381,11 @@ theorem rowIn_powIndex (hκ : κ < 64) (img : MemoryImage κ) (sk : Skel) (c : �
   | jump oc od of =>
     simp only [rowIn, rowOf, jumpRaw, rawRow, jumpRow_toArray, jumpRowOf, limbsIn_powIndex hκ]
     simp
-  | keccak om ocap oout f =>
-    have hc' : ∀ j, 13 + f.write.ranges.length ≤ j → c j = 1 := fun j hj ↦ hc j (by
+  | keccak om o9 oout f =>
+    have hc' : ∀ j, 13 + f.output.ranges.length ≤ j → c j = 1 := fun j hj ↦ hc j (by
       simpa [readAddrs] using hj)
     simp only [rowOf, keccakRowOfSk, keccakCnt_eq f c hc']
-    exact rowIn_keccak hκ img pc fp c rbc om ocap oout f
+    exact rowIn_keccak hκ img pc fp c rbc om o9 oout f
 
 /-! ### The counters -/
 

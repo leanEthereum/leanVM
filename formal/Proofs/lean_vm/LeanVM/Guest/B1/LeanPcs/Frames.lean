@@ -63,7 +63,7 @@ theorem ReadsIf.load_add {j : ℕ} (h : ReadsIf rd (p * gen ^ j) xs) {k : ℕ} {
 
 /-! ## Nodes and runs -/
 
-/-- **The node `d` is what is read through `p`**, in the odd layout. -/
+/-- **The node `d` is what is read through `p`**, in layout `1`. -/
 def NodeIf (rd : Reader) (p : E) (d : Digest320) : Prop := ReadsIf rd p (digestOdd d)
 
 /-- **A window's run is what is read through `run`** (`RunAt` on `ReadsIf`): block `r` reads the

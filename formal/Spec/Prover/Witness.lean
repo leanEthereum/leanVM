@@ -117,16 +117,16 @@ def limbsIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) 
   | none => #v[0, 0, 0]
 
 /-- The cells an instruction reads, in the order its row's reads carry them: a `KECCAK`'s thirteen
-words read, then the words from `[o_out]` that its write mode writes (the count of a word it does
+words read, then the words from `[o_out]` that its output layout gives (the count of a word it does
 not write is `1`). -/
 def addrsIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (fp : K) :
     LeanIsaInstruction → List K
   | .xor oA oB oC | .mulNative oA oB oC | .jump oA oB oC => [fp * oA, fp * oB, fp * oC]
   | .setConstant o _ => [fp * o]
   | .deref o1 o2 o3 => [fp * o1, (limbsIn memIdx img (fp * o1))[0] * o2, fp * o3]
-  | .keccak om ocap oout flags =>
-      (keccakReadOffsets om ocap).map (fp * ·) ++
-        (List.range flags.write.sizes.length).map fun k ↦ fp * (g ^ k * oout)
+  | .keccak os o9 oout flags =>
+      (keccakReadOffsets os o9).map (fp * ·) ++
+        (List.range flags.output.sizes.length).map fun k ↦ fp * (g ^ k * oout)
 
 /-- The counts of a sequence of reads: each read gets its cell's counter, which then steps by
 `g`, in place; the counts are pushed on `cs`. -/
@@ -162,13 +162,13 @@ def rowIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (p
     #[pc, fp, oc, od, of, vc, (limbsIn memIdx img (fp * od))[0],
       (limbsIn memIdx img (fp * of))[0], c 0, c 1, c 2, rbc,
       if vc = 0 then 0 else vc⁻¹, if vc = 0 then 0 else 1]
-  | .keccak om ocap oout f =>
-    let words := (keccakReadOffsets om ocap).mapM fun o ↦ readIn memIdx img (fp * o)
-    let input := (words.bind (stateOfWords f.read.sizes)).getD (Vector.replicate 25 0)
+  | .keccak os o9 oout f =>
+    let words := (keccakReadOffsets os o9).mapM fun o ↦ readIn memIdx img (fp * o)
+    let input := (words.bind (stateOfWords f.input.sizes)).getD (Vector.replicate 25 0)
     outputWordsK (keccakF1600 input) ++
       ((runWords input (keccakFlagWord f).lane).map K.ofLane).toArray ++
       Array.ofFn (fun l : Fin 25 ↦ laneK input l) ++
-      #[pc, fp, keccakFlagWord f] ++ om.toArray ++ #[ocap, oout] ++
+      #[pc, fp, keccakFlagWord f] ++ os.toArray ++ #[o9, oout] ++
       Array.ofFn (fun j : Fin keccakCounts ↦ c j) ++ #[rbc]
 
 /-- The table of an opcode, in the ensemble's order. -/

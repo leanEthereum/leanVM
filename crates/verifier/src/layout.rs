@@ -552,7 +552,8 @@ const JUMP_COLUMNS: &[&str] = &["pc", "fp", "o_c", "o_d", "o_f", "v_cond", "v_pc
 // KECCAK's columns: the output words (`keccak::output_words`), the input words (`keccak::INPUT_WORDS`: the run words
 // `inw_v`, then the input lanes `in_l` and the head, each a whole slot of q_keccak), a read count `cnt_c` for each word
 // read then each written, and `cnt_bc`. The output and input words are virtual: their claims go to the Keccak reduction,
-// and only the counts are committed. The head's 14 columns ride q_keccak's spare slots, `F` at `keccak::FLAG_SLOT`.
+// and only the counts are committed. The head's fourteen columns are each held by one of the slots of
+// q_keccak that the permutation leaves free, `F` by `keccak::FLAG_SLOT`.
 #[rustfmt::skip]
 const KECCAK_HEAD: &[&str] = &[
     "pc", "fp", "F", "o_0", "o_1", "o_2", "o_3", "o_4", "o_5", "o_6", "o_7", "o_8", "o_9", "o_out",

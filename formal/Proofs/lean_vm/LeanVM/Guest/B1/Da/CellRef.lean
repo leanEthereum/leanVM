@@ -28,7 +28,7 @@ weights are commands and its arithmetic the returned term `dotTm`; `keccak_cells
 SHAKE256's padding is a chain of sixteen `KECCAK`s over `cellMsg` (`Ref.absorbCmds`), its states the names
 `state j`, the halves of the symbols two blocks share `half j`, its output `out c`.
 `cellRef_sat` is what its commands give, `cellRef_honest` its honest run: the returns are
-`cellRets`, the symbols' SHAKE256-320 digest in the odd layout and their dot product with the
+`cellRets`, the symbols' SHAKE256-320 digest in layout `1` and their dot product with the
 weights. `CellLink.lean` ties the compiled function to it.
 -/
 
@@ -89,7 +89,7 @@ def cellOuts : List (Tm CellName) := (List.range 13).map fun c => .v (.out c)
 /-- The hash's commands. -/
 def cellHash : List (Cmd CellName) :=
   absorbCmds (fun j => .v (.state j)) (fun j => .v (.half j)) [] cellMsg lit% cellBlocks cellOuts
-    (.state .odd)
+    1
 
 /-- **`da_verify_cell(lvals)`.** -/
 def cellRef : Func CellName where
@@ -191,12 +191,12 @@ theorem cellRef_honest {rd : Reader} {lv : E} {syms ws : List E}
       · exact hst a hm
       · simp only [cellPad, List.mem_cons, List.not_mem_nil, or_false] at hm
         rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
-  -- the honest chain, its output the state's cells in the odd layout
-  have hch : ChainR [] (syms ++ cellPad) lit% cellBlocks (.state .odd)
+  -- the honest chain, its output the state's cells in layout `1`
+  have hch : ChainR [] (syms ++ cellPad) lit% cellBlocks 1
       (List.ofFn (cellsOfState (cellState syms) true)) := by
     refine ChainR.of_writes (by decide) InitR.nil htop (fun h => absurd h (by decide)) (by simp)
-      ((keccakWrites_state (o := .odd) (absorbFlags_last _ (by decide))).mpr fun c => ?_)
-    rw [getD_ofFn13, show KeccakLayout.odd = cellLayout true from rfl, stateWord_cells]
+      ((keccakWrites_asInput (o := 1) (absorbFlags_last _ (by decide))).mpr fun c => ?_)
+    rw [getD_ofFn13, show (1 : KeccakInputLayout) = cellLayout true from rfl, stateWord_cells]
     rfl
   obtain ⟨f, g, hf⟩ := absorbCmds_of_chainR (rd := rd) (st := []) (tk := fun j => .v (.state j))
     (sp := fun j => .v (.half j)) (out := cellOuts) cellMsg_vars hch

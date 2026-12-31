@@ -56,13 +56,13 @@ theorem readCells_some {read : K → Option E} {fp : K} {offset : Fin 13 → K} 
 
 /-- **A `KECCAK` completes** where its cells are written. -/
 theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} {r' : Registers K}
-    {om : Vector K 9} {ocap : K} {f : KeccakFlags} {L : List ℕ}
+    {om : Vector K 9} {o9 : K} {f : KeccakFlags} {L : List ℕ}
     {out : ℕ} (hs : Fine M s) (hrd : RefRd rd M)
-    (hL : List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset om ocap c)
+    (hL : List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset om o9 c)
       (List.finRange 13) L)
     (hsm : OpSmall (.keccak L.toArray out f))
     (hpc : s.pc < C.ops.size) (hsz : C.ops.size ≤ 2 ^ 30) (hnext : NextOk C r')
-    (hex : executeWith rd ⟨g ^ s.pc, g ^ s.fp⟩ (.keccak om ocap (g ^ out) f) = some r')
+    (hex : executeWith rd ⟨g ^ s.pc, g ^ s.fp⟩ (.keccak om o9 (g ^ out) f) = some r')
     (hmo : OpModed M s (.keccak L.toArray out f)) :
     ∃ s', runOp C s (.keccak L.toArray out f) = .ok s' ∧ OpDone C M s s' r' := by
   have hr := executeWith_keccak_next hex
@@ -100,8 +100,8 @@ theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E}
     rw [List.mem_zipIdx_iff_getElem?] at hk
     have hlt := (List.getElem?_eq_some_iff.mp hk).1
     have hk13 : k < 13 := by
-      have := length_keccakWritten f.write O ▸ hlt
-      exact this.trans_le f.write.words_le
+      have := length_keccakWritten f.output O ▸ hlt
+      exact this.trans_le f.output.words_le
     refine hrdo k w (by rw [maxCells_eq]; omega) ((guard_of hw ⟨k, hk13⟩ hlt).trans ?_)
     simp only [List.getD_eq_getElem?_getD, hk, Option.getD_some]
   have hcells : L.toArray.toList.mapM (cellAt s.fp) = .ok (L.map (s.fp + ·)) := by
@@ -121,7 +121,7 @@ theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E}
     obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hc; exact hcu i hi
   have h2 := h1.foldl_ensure _ m1 hall
   obtain ⟨le2, -⟩ := Mem.foldl_ensure (L.map (s.fp + ·)) m1 h1.wf
-  have hwrites := foldlM_cellAt_eq (fp := s.fp) (out := out) (keccakWritten f.write O).zipIdx s.mem
+  have hwrites := foldlM_cellAt_eq (fp := s.fp) (out := out) (keccakWritten f.output O).zipIdx s.mem
     fun x hx ↦ (hwr _ (List.mem_map_of_mem hx)).1
   refine ⟨{ s with mem := (L.map (s.fp + ·)).foldl Mem.ensure m1, pc := s.pc + 1 }, ?_,
     next_done ⟨h2, hs.dl, hs.small, hs.fp⟩ (Mem.le_trans le1 le2) rfl rfl rfl hr hnext hpc hsz⟩

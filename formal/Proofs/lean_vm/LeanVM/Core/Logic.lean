@@ -74,10 +74,10 @@ def Holds (fp : K) : OffsetInstruction → Prop
   | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out f => ∃ cells : Fin 13 → E,
       (∀ c : Fin 13,
         L.read (fp * addressOfIndex (keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 cap c.val)) = some (cells c)) ∧
-      ∃ input, keccakInput f.read cells = some input ∧
-        ∀ k : Fin 13, k.val < (keccakWritten f.write (keccakF1600 input)).length →
+      ∃ input, keccakInput f.input cells = some input ∧
+        ∀ k : Fin 13, k.val < (keccakWritten f.output (keccakF1600 input)).length →
           L.read (fp * addressOfIndex (out + k.val)) =
-            some ((keccakWritten f.write (keccakF1600 input)).getD k.val 0)
+            some ((keccakWritten f.output (keccakF1600 input)).getD k.val 0)
 
 /-- What a `JUMP fp[oc], fp[od], fp[of]` at `(g^pc, fp)` checks, and where it goes. -/
 def JumpsTo (pc : ℕ) (fp : K) (oc od of : ℕ) (r : Registers K) : Prop :=

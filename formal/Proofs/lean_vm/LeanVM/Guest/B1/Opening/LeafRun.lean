@@ -132,25 +132,25 @@ def _root_.LeanVM.Core.Atom.defs (sts : List (ℕ × ℕ)) : Atom → List V
   | .hint (.limbs _ cells) => cells
   | _ => []
 
-/-- A `KECCAK` that reads its words in the odd layout. -/
-def inOdd (f : KeccakFlags) : Bool := match f.read with
-  | .odd => true
-  | _ => false
-
-/-- A `KECCAK` that writes its state in the odd layout. -/
-def outOdd (f : KeccakFlags) : Bool := match f.write with
+/-- A `KECCAK` that reads its words in layout `1`. -/
+def inOdd (f : KeccakFlags) : Bool := match f.input with
   | 1 => true
   | _ => false
 
-/-- A `KECCAK` that writes its state: the states are the rows before `two`. -/
-def stateOut (f : KeccakFlags) : Bool := Nat.blt f.write.val KeccakWrite.two.val
+/-- A `KECCAK` that writes its state in layout `1`. -/
+def outOdd (f : KeccakFlags) : Bool := match f.output with
+  | 1 => true
+  | _ => false
+
+/-- A `KECCAK` that writes its state: the first output layouts are the input layouts. -/
+def stateOut (f : KeccakFlags) : Bool := Nat.blt f.output.val (lit% keccakInputLayouts.length)
 
 /-- A `KECCAK` in layouts of `16`-byte cells, its output the state or the digest's two cells. -/
 def plainB (f : KeccakFlags) : Bool :=
-  (match f.read with
-    | .even | .odd => true
+  (match f.input with
+    | 0 | 1 => true
     | _ => false) &&
-  match f.write with
+  match f.output with
     | 0 | 1 | 8 => true
     | _ => false
 
@@ -298,15 +298,15 @@ theorem storeAt_eq {sts : List (ℕ × ℕ)} {p : V} {off : ℕ} (h : storeAt st
 theorem getD_lt {l : List E} {n : ℕ} (h : n < l.length) : l.getD n 0 = l[n] := by
   simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
 
-theorem plainB_read {f : KeccakFlags} (h : plainB f = true) : f.read = Value.Keccak.cellLayout (inOdd f) := by
+theorem plainB_read {f : KeccakFlags} (h : plainB f = true) : f.input = Value.Keccak.cellLayout (inOdd f) := by
   have key : ∀ r w, plainB ⟨r, w⟩ = true → r = Value.Keccak.cellLayout (inOdd ⟨r, w⟩) := by decide
-  exact key f.read f.write h
+  exact key f.input f.output h
 
 theorem plainB_write {f : KeccakFlags} (h : plainB f = true) :
-    f.write = .two ∧ outOdd f = false ∨ f.write = .state (Value.Keccak.cellLayout (outOdd f)) := by
+    f.output = 8 ∧ outOdd f = false ∨ f.output = .asInput (Value.Keccak.cellLayout (outOdd f)) := by
   have key : ∀ r w, plainB ⟨r, w⟩ = true →
-      w = .two ∧ outOdd ⟨r, w⟩ = false ∨ w = .state (Value.Keccak.cellLayout (outOdd ⟨r, w⟩)) := by decide
-  exact key f.read f.write h
+      w = 8 ∧ outOdd ⟨r, w⟩ = false ∨ w = .asInput (Value.Keccak.cellLayout (outOdd ⟨r, w⟩)) := by decide
+  exact key f.input f.output h
 
 /-- Output word `c` of a `KECCAK` in layouts of cells (`plainB`) whose output is `O`: the state's cell `c` in the layout
 it is written in, the even one for a digest. -/
@@ -328,10 +328,10 @@ theorem keccak_holds_plain {rd : Reader} {σ : Val} {ins outs : List V} {f : Kec
   · rw [keccakOutCount, h2] at hol
     match outs, hol, hw with
     | [a, b], _, hw =>
-      exact (keccakWrites_two h2).mpr
+      exact (keccakWrites_8 h2).mpr
         ⟨(hw 0 (by simp)).trans (by rw [leafOutCell, ho]; rfl), (hw 1 (by simp)).trans (by rw [leafOutCell, ho]; rfl)⟩
-  · refine (keccakWrites_state hs).mpr fun c ↦ ?_
-    have hc : c.val < outs.length := by rw [hol, keccakOutCount, hs, KeccakWrite.words_state]; exact c.isLt
+  · refine (keccakWrites_asInput hs).mpr fun c ↦ ?_
+    have hc : c.val < outs.length := by rw [hol, keccakOutCount, hs, KeccakOutputLayout.words_asInput]; exact c.isLt
     rw [getD_lt (by rw [List.length_map]; exact hc), List.getElem_map, hw c hc, leafOutCell,
       show Fin.ofNat 13 c.val = c from Fin.ext (Nat.mod_eq_of_lt c.isLt), Value.Keccak.stateWord_cells]
 
@@ -632,7 +632,7 @@ theorem _root_.LeanVM.Core.Atom.run_facts {a : Atom} (hok : atomOk spec sts k ks
     · exact old hr
     · have hol : outs.length = keccakOutCount f := Nat.eq_of_beq_eq_true hok.1.1.1.1.1.2
       have h13 : outs.length = 13 := by
-        have key : ∀ w : KeccakWrite, Nat.blt w.val KeccakWrite.two.val = true → w.words = 13 := by decide
+        have key : ∀ w : KeccakOutputLayout, Nat.blt w.val (lit% keccakInputLayouts.length) = true → w.words = 13 := by decide
         rw [hol, keccakOutCount]
         exact key _ hc
       have hlt : (Value.Keccak.halfCell (outOdd f)).val < outs.length := by

@@ -13,7 +13,7 @@ One instruction per constructor, laid out by `entry` and read back by `decode` u
 evaluation. The slot positions are
 pinned against the table of specification §8.1 (`08-end-to-end-protocol.tex`):
 `SET_CONSTANT`'s `k₁` at slot 6, `k₂` at slot 7, slot 8 spare, `KECCAK`'s eleven offsets at slots 4 to
-14 (`o_0, …, o_8, o_cap, o_out`) and its flag word at slot 15. The flag word's bits and the opcode words are pinned against the specification's tables.
+14 (`o_0, …, o_8, o_9, o_out`) and its flag word at slot 15. The flag word's bits and the opcode words are pinned against the specification's tables.
 The mutations at the end reject a `KECCAK` flag word of no valid combination, an unknown opcode,
 and a nonzero spare slot; `DEREF`'s slot 7 is also derived
 from `decode_eq_none_iff`, so the rejection is a theorem and not only an evaluation.
@@ -37,7 +37,7 @@ def setI : LeanIsaInstruction :=
 def derefI : LeanIsaInstruction := .deref (addressOfIndex 4) 1 (addressOfIndex 5)
 def jumpI : LeanIsaInstruction := .jump (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)
 def keccakI : LeanIsaInstruction :=
-  .keccak (.ofFn fun c ↦ addressOfIndex (6 + c.val)) (addressOfIndex 15) (addressOfIndex 19) ⟨.head, .cut 3⟩
+  .keccak (.ofFn fun c ↦ addressOfIndex (6 + c.val)) (addressOfIndex 15) (addressOfIndex 19) ⟨2, 13⟩
 
 /-! ## The codes -/
 
@@ -64,18 +64,14 @@ def keccakI : LeanIsaInstruction :=
     0, 0, 0, 0, 0, 0, 0, 0, 0]
 #guard (busEntry jumpI).toList = [Opcode.jump.busCode, addressOfIndex 2, addressOfIndex 3,
     addressOfIndex 4, 0, 0, 0, 0, 0, 0, 0, 0, 0]
--- `head` is bit `2`, the write cut at byte `2 + 4 · 3 = 14` bit `18 + 3`.
+-- Input layout `2` is bit `2`, output layout `13` bit `8 + 13`.
 #guard (busEntry keccakI).toList =
   [Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 8, addressOfIndex 9,
       addressOfIndex 10, addressOfIndex 11, addressOfIndex 12, addressOfIndex 13, addressOfIndex 14,
       addressOfIndex 15, addressOfIndex 19, K.ofBits (2 ^ 2 + 2 ^ 21)]
--- The flags' bits, in the specification's order: `even` `0`, `odd` `1`, `head` `2`, `packed_s` `3` to `7`; `state` in
--- each layout, `8` to `15`; `two` `16`, `value` `17`, `cut_t` `18` to `22`.
-#guard ([.even, .odd, .head, .packed 0, .packed 1, .packed 2, .packed 3, .packed 4].map fun read ↦
-    keccakFlagWord ⟨read, .two⟩) = (List.range 8).map fun k ↦ K.ofBits (2 ^ k + 2 ^ 16)
-#guard ([.state .even, .state .odd, .state .head, .state (.packed 0), .state (.packed 1), .state (.packed 2),
-    .state (.packed 3), .state (.packed 4), .two, .value, .cut 0, .cut 1, .cut 2, .cut 3, .cut 4].map fun write ↦
-    keccakFlagWord ⟨.even, write⟩) = (List.range' 8 15).map fun k ↦ K.ofBits (1 + 2 ^ k)
+-- The flags' bits: `i` for input layout `i`, `8 + j` for output layout `j`.
+#guard ([0, 1, 2, 3, 4, 5, 6, 7].map fun input ↦ keccakFlagWord ⟨input, 8⟩) = (List.range 8).map fun k ↦ K.ofBits (2 ^ k + 2 ^ 16)
+#guard ([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map fun output ↦ keccakFlagWord ⟨0, output⟩) = (List.range' 8 15).map fun k ↦ K.ofBits (1 + 2 ^ k)
 
 -- The sixteen slots: the opcode at 3, the operands at 4 to 15, zero at 0 to 2.
 #guard (instructionSlots setI).toList =
@@ -103,10 +99,10 @@ example : (instructionSlots setI)[6] = K.ofBits 8 ∧ (instructionSlots setI)[7]
 #guard decode (busEntry derefI) = some derefI
 #guard decode (busEntry jumpI) = some jumpI
 #guard decode (busEntry keccakI) = some keccakI
--- Every layout with every write mode round-trips through its word.
-#guard KeccakLayout.all.length = 8 ∧ KeccakWrite.all.length = 15
-#guard KeccakLayout.all.all fun read ↦ KeccakWrite.all.all fun write ↦
-  keccakFlags? (keccakFlagWord ⟨read, write⟩) == some ⟨read, write⟩
+-- Every layout with every output layout round-trips through its word.
+#guard KeccakInputLayout.all.length = 8 ∧ KeccakOutputLayout.all.length = 15
+#guard KeccakInputLayout.all.all fun input ↦ KeccakOutputLayout.all.all fun output ↦
+  keccakFlags? (keccakFlagWord ⟨input, output⟩) == some ⟨input, output⟩
 
 /-- The literal entry of `SET_CONSTANT` decodes to it: `decode` is exact. -/
 example : decode #v[Opcode.setConstant.busCode, addressOfIndex 2, K.ofBits 7, K.ofBits 8, K.ofBits 9,
@@ -137,8 +133,8 @@ example : decode #v[Opcode.setConstant.busCode, addressOfIndex 2, K.ofBits 7, K.
     1, 0, 0, 0, 0, 0] = none
 #guard decode #v[Opcode.jump.busCode, addressOfIndex 2, addressOfIndex 3, addressOfIndex 4, 0, 0, 0,
     0, 0, 0, 1, 0, 0] = none
--- A `KECCAK` flag word names one read layout and one write mode, no more: none, no write mode, no
--- layout, two layouts, two write modes, and a bit past the flags are no flags' word.
+-- A `KECCAK` flag word names one input layout and one output layout, no more: none, no output layout, no
+-- layout, two layouts, two output layouts, and a bit past the flags are no flags' word.
 #guard keccakFlags? 0 = none
 #guard keccakFlags? (K.ofBits (2 ^ 2)) = none
 #guard keccakFlags? (K.ofBits (2 ^ 15)) = none

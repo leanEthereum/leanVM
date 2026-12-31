@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Digest.Chain
 /-!
 # Joining chains
 
-A chain of whole blocks without padding (`last = .state .even`) ends on the thirteen cells of its state;
+A chain of whole blocks without padding (`last = 0`) ends on the thirteen cells of its state;
 a chain continuing that state reads on where it stopped. When the first chain's blocks are an even
 number `B1`, its cells are `17 B1 / 2` and the second chain's block `k` lies at block `B1 + k` of
 the joined cells, in the same layout (`ChainR.append`), so frames hashed one after the other are one
@@ -37,8 +37,8 @@ private theorem getD_append_ge {l l' : List E} {i : ℕ} (h : l.length ≤ i) :
 
 /-- **Two chains joined**: `B1 > 0` even blocks over the `17 B1 / 2` cells `P1` without padding,
 then a chain continuing the state they wrote. -/
-theorem ChainR.append {init P1 P2 : List E} {B1 B2 : ℕ} {last : KeccakWrite} {o1 o2 : List E}
-    (h1 : ChainR init P1 B1 (.state .even) o1) (h2 : ChainR o1 P2 B2 last o2)
+theorem ChainR.append {init P1 P2 : List E} {B1 B2 : ℕ} {last : KeccakOutputLayout} {o1 o2 : List E}
+    (h1 : ChainR init P1 B1 0 o1) (h2 : ChainR o1 P2 B2 last o2)
     (hB1 : 0 < B1) (hB2 : 0 < B2) (hev : B1 % 2 = 0) (hlen : 2 * P1.length = 17 * B1) :
     ChainR init (P1 ++ P2) (B1 + B2) last o2 := by
   obtain ⟨ws1, lo1, hi1, hs1, hw1⟩ := h1
@@ -74,7 +74,7 @@ theorem ChainR.append {init P1 P2 : List E} {B1 B2 : ℕ} {last : KeccakWrite} {
     have e3 : (if k + 1 = B1 + B2 then o2 else ws k) = (if k + 1 = B1 then o1 else ws1 k) := by
       rw [ite_neg' (by omega)]
       simp only [ws, ite_pos' hk1]
-    have e4 : Ref.absorbFlags last (B1 + B2) k = Ref.absorbFlags (.state .even) B1 k := by
+    have e4 : Ref.absorbFlags last (B1 + B2) k = Ref.absorbFlags 0 B1 k := by
       simp only [Ref.absorbFlags, show ¬ k + 1 = B1 + B2 by omega, ↓reduceIte]
       split
       · rw [show inLayout (k + 1) = false by simp [inLayout, show (k + 1) % 2 = 0 by omega]]
@@ -116,9 +116,9 @@ theorem ChainR.append {init P1 P2 : List E} {B1 B2 : ℕ} {last : KeccakWrite} {
 /-- **Frames joined**: `N` chains of `Bf > 0` even blocks over the `17 Bf / 2` cells `F j`, each
 continuing the state the one before wrote (`t (j + 1)`), then a chain continuing the last. -/
 theorem ChainR.frames {Bf : ℕ} (hBf : 0 < Bf) (hev : Bf % 2 = 0) {P out : List E} {B : ℕ}
-    {last : KeccakWrite} (hB : 0 < B) :
+    {last : KeccakOutputLayout} (hB : 0 < B) :
     ∀ (N : ℕ) (t : ℕ → List E) (F : ℕ → List E),
-      (∀ j < N, 2 * (F j).length = 17 * Bf ∧ ChainR (t j) (F j) Bf (.state .even) (t (j + 1))) →
+      (∀ j < N, 2 * (F j).length = 17 * Bf ∧ ChainR (t j) (F j) Bf 0 (t (j + 1))) →
       ChainR (t N) P B last out →
       ChainR (t 0) ((List.range N).flatMap F ++ P) (N * Bf + B) last out
   | 0, t, F, _, h => by simpa using h
@@ -132,7 +132,7 @@ theorem ChainR.frames {Bf : ℕ} (hBf : 0 < Bf) (hev : Bf % 2 = 0) {P out : List
     exact this
 
 /-- **A chain from thirteen zero words is the fresh chain**: both read the zero state. -/
-theorem ChainR.replicate_zero {P : List E} {B : ℕ} {last : KeccakWrite} {out : List E} :
+theorem ChainR.replicate_zero {P : List E} {B : ℕ} {last : KeccakOutputLayout} {out : List E} :
     ChainR (List.replicate 13 0) P B last out ↔ ChainR [] P B last out := by
   have h : ∀ lo hi ws k, blockIns (List.replicate 13 0) P lo hi B ws k = blockIns [] P lo hi B ws k :=
     fun lo hi ws k => List.map_congr_left fun c _ => by

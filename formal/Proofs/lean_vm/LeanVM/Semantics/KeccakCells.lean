@@ -1,8 +1,8 @@
 /-
   LeanVM.Semantics.KeccakCells
 
-  The words of a `KECCAK` as the table holds them: the thirteen words a row's input lanes give in a read layout, the
-  input `keccakInput` forms from them, the words a write mode writes, and the columns whose sums are their limbs.
+  The words of a `KECCAK` as the table holds them: the thirteen words a row's input lanes give in an input layout, the
+  input `keccakInput` forms from them, the words an output layout writes, and the columns whose sums are their limbs.
 -/
 
 module
@@ -21,13 +21,13 @@ import Mathlib.Tactic.IntervalCases
 # The words of `KECCAK`
 
 `KECCAK` reads the thirteen words of its input state, each a run of its bytes that the layout gives
-(`KeccakLayout.range`), and writes runs of its output's bytes (`KeccakWrite.ranges`). The table holds
+(`KeccakInputLayout.range`), and writes runs of its output's bytes (`KeccakOutputLayout.ranges`). The table holds
 the input's and the output's lanes and their runs of bytes (`runWords`, `outputWords`), and a limb is
 the sum of one or two of these, each times a power of `x` (`limbColumns`). Nothing here goes layout
 by layout but finite tables of byte ranges, which `decide` checks:
 
 * `stateWord_limb`, `keccakWritten_limb`: a limb of a word read or written is the sum of its columns,
-  and `stateWord_capacity`, `keccakWritten_capacity` a capacity word's two lanes;
+  and `stateWord_last`, `keccakWritten_last` the two lanes of words `9` to `12`;
 * `readCells_eq_some_iff`: reading the thirteen words succeeds exactly when each reads.
 -/
 
@@ -322,12 +322,12 @@ private theorem limbColumns_sum (S : KeccakState) (col : ℕ → K) {lanesAt run
           one_mul]
         rw [hr _ hmem, hr _ hmem', runLimb_split _ ham hmb h8]
 
-private theorem range_covered (l : KeccakLayout) : ∀ c < 9, ∀ i < 3,
+private theorem range_covered (l : KeccakInputLayout) : ∀ c < 9, ∀ i < 3,
     Covered inputRuns ((l.range c).1 + 8 * i) (min ((l.range c).1 + 8 * i + 8) (l.range c).2) =
       true := by
   revert l; decide +kernel
 
-private theorem ranges_covered (m : KeccakWrite) : ∀ k < 9, k < m.ranges.length →
+private theorem ranges_covered (m : KeccakOutputLayout) : ∀ k < 9, k < m.ranges.length →
     (m.ranges.getD k (0, 0)).2 ≤ 200 ∧ ∀ i < 3,
       Covered outputRuns ((m.ranges.getD k (0, 0)).1 + 8 * i)
         (min ((m.ranges.getD k (0, 0)).1 + 8 * i + 8) (m.ranges.getD k (0, 0)).2) = true := by
@@ -335,18 +335,18 @@ private theorem ranges_covered (m : KeccakWrite) : ∀ k < 9, k < m.ranges.lengt
 
 /-! ## The words read -/
 
-/-- A limb of a message word of a row whose columns `col` are its input's words is the sum of its
+/-- A limb of word `c < 9` of a row whose columns `col` are its input's words is the sum of its
 columns. -/
 theorem stateWord_limb (L : KeccakState) (col : ℕ → K)
     (hl : ∀ l < 25, col (keccakIn + l) = laneK L l)
     (hr : ∀ r ∈ inputRuns, col (keccakInw + keccakFlagCount + inputRuns.idxOf r) =
-      runLimb (stateBytes L) r.1 r.2) (l : KeccakLayout) {c : ℕ} (hc : c < 9) (i : Fin 3) :
+      runLimb (stateBytes L) r.1 r.2) (l : KeccakInputLayout) {c : ℕ} (hc : c < 9) (i : Fin 3) :
     ((limbColumns keccakIn (keccakInw + keccakFlagCount) inputRuns (l.range c) i).map
       fun x ↦ g ^ x.2 * col x.1).sum = (stateWord l L c).limb i :=
   limbColumns_sum L col hl hr i (l.range_le c (by omega)).2.2.1 (range_covered l c hc i i.isLt)
 
-/-- The word that holds the bytes of capacity word `k` of a state, limb by limb: its two lanes. -/
-private theorem capacity_limb (S : KeccakState) {c : ℕ} (hc : 9 ≤ c) (hc' : c < 13) (i : Fin 3) :
+/-- The word that holds the bytes of word `c ≥ 9` of a state, limb by limb: its two lanes. -/
+private theorem last_limb (S : KeccakState) {c : ℕ} (hc : 9 ≤ c) (hc' : c < 13) (i : Fin 3) :
     (wordOfBytes (stateBytes S) (16 * c - 8) (16 * c + 8)).limb i =
       if i.val = 0 then laneK S (17 + 2 * (c - 9))
       else if i.val = 1 then laneK S (18 + 2 * (c - 9)) else 0 := by
@@ -365,21 +365,21 @@ private theorem capacity_limb (S : KeccakState) {c : ℕ} (hc : 9 ≤ c) (hc' : 
   · omega
   · simp
 
-/-- A limb of a capacity word of a row: its two lanes, then zero. -/
-theorem stateWord_capacity (l : KeccakLayout) (L : KeccakState) {c : ℕ} (hc : 9 ≤ c) (hc' : c < 13)
+/-- A limb of word `c ≥ 9` of a row: its two lanes, then zero. -/
+theorem stateWord_last (l : KeccakInputLayout) (L : KeccakState) {c : ℕ} (hc : 9 ≤ c) (hc' : c < 13)
     (i : Fin 3) : (stateWord l L c).limb i =
       if i.val = 0 then laneK L (17 + 2 * (c - 9))
       else if i.val = 1 then laneK L (18 + 2 * (c - 9)) else 0 := by
-  rw [stateWord, l.range_capacity c hc' hc]
-  exact capacity_limb L hc hc' i
+  rw [stateWord, l.range_last c hc' hc]
+  exact last_limb L hc hc' i
 
 /-! ## The words written -/
 
-/-- The word a write mode writes at `g^k · o_out`: the bytes of the output its range gives. -/
-theorem keccakWritten_getD (write : KeccakWrite) (S : KeccakState) {k : ℕ}
-    (hk : k < write.ranges.length) :
-    (keccakWritten write S).getD k 0 = wordOfBytes (stateBytes S) (write.ranges.getD k (0, 0)).1
-      (write.ranges.getD k (0, 0)).2 := by
+/-- The word an output layout writes at `g^k · o_out`: the bytes of the output its range gives. -/
+theorem keccakWritten_getD (j : KeccakOutputLayout) (S : KeccakState) {k : ℕ}
+    (hk : k < j.ranges.length) :
+    (keccakWritten j S).getD k 0 = wordOfBytes (stateBytes S) (j.ranges.getD k (0, 0)).1
+      (j.ranges.getD k (0, 0)).2 := by
   rw [keccakWritten, List.getD_eq_getElem _ _ (by simpa using hk), List.getElem_map,
     List.getD_eq_getElem _ _ hk]
 
@@ -388,7 +388,7 @@ its columns. -/
 theorem keccakWritten_limb (S : KeccakState) (col : ℕ → K)
     (hl : ∀ l < 25, col (keccakOut + l) = laneK S l)
     (hr : ∀ r ∈ outputRuns, col (keccakOut + 25 + outputRuns.idxOf r) =
-      runLimb (stateBytes S) r.1 r.2) (m : KeccakWrite) {k : ℕ} (hk : k < 9)
+      runLimb (stateBytes S) r.1 r.2) (m : KeccakOutputLayout) {k : ℕ} (hk : k < 9)
     (hkm : k < m.ranges.length) (i : Fin 3) :
     ((limbColumns keccakOut (keccakOut + 25) outputRuns (m.ranges.getD k (0, 0)) i).map
       fun x ↦ g ^ x.2 * col x.1).sum = ((keccakWritten m S).getD k 0).limb i := by
@@ -396,18 +396,18 @@ theorem keccakWritten_limb (S : KeccakState) (col : ℕ → K)
   rw [keccakWritten_getD m S hkm]
   exact limbColumns_sum S col hl hr i h2 (hc i i.isLt)
 
-/-- A limb of a capacity word written: its two lanes, then zero. -/
-theorem keccakWritten_capacity (m : KeccakWrite) (S : KeccakState) {k : ℕ} (hk : 9 ≤ k)
+/-- A limb of written word `k ≥ 9`: its two lanes, then zero. -/
+theorem keccakWritten_last (m : KeccakOutputLayout) (S : KeccakState) {k : ℕ} (hk : 9 ≤ k)
     (hkm : k < m.ranges.length) (i : Fin 3) : ((keccakWritten m S).getD k 0).limb i =
       if i.val = 0 then laneK S (17 + 2 * (k - 9))
       else if i.val = 1 then laneK S (18 + 2 * (k - 9)) else 0 := by
   rw [keccakWritten_getD m S hkm]
-  have hrange : ∀ m : KeccakWrite, ∀ k < 13, 9 ≤ k → k < m.ranges.length →
+  have hrange : ∀ m : KeccakOutputLayout, ∀ k < 13, 9 ≤ k → k < m.ranges.length →
       m.ranges.getD k (0, 0) = (16 * k - 8, 16 * k + 8) := by decide +kernel
-  have h13 : ∀ m : KeccakWrite, m.ranges.length ≤ 13 := by decide
+  have h13 : ∀ m : KeccakOutputLayout, m.ranges.length ≤ 13 := by decide
   have hk' : k < 13 := hkm.trans_le (h13 m)
   rw [hrange m k hk' hk hkm]
-  exact capacity_limb S hk hk' i
+  exact last_limb S hk hk' i
 
 /-! ## Reading the words -/
 

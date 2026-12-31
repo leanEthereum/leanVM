@@ -1,7 +1,7 @@
 //! The compiled aggregation guest as Lean data (paths here are relative to `lean_vm/`). The
 //! statement's `Spec/Data/Bytecode*.lean`: the guest's code from pc `0` as blocks of at most
 //! `CHUNK` instructions (`Data.blocks`), written with the ISA's constructors (`lean_op`), an operand `i` as `a i`,
-//! a `SET` immediate as `k k0 k1 k2` (its limbs) and a `KECCAK`'s nine message operands as `messageOperands i0 … i8`, which `LeanVM.Guest.guestProgram`
+//! a `SET` immediate as `k k0 k1 k2` (its limbs) and a `KECCAK`'s nine message operands as `keccakOperands i0 … i8`, which `LeanVM.Guest.guestProgram`
 //! (`Spec/Guest/Node.lean`) joins. The proofs' `LeanVM/Guest/Data/Offsets*.lean`: the same
 //! blocks in offset form, read off the statement's by `offset_blocks`, so that no proof evaluates a
 //! power of `g`; and `LeanVM/Guest/Data/Functions.lean`: each compiled function as a definition
@@ -63,11 +63,11 @@ pub fn lean_op(op: &Op) -> String {
         Op::Jump { oc, od, of } => format!("LeanIsaInstruction.jump (a {oc}) (a {od}) (a {of})"),
         Op::Keccak { o, o9, out, flags } => {
             let (input, output) = (flags.input, flags.output);
-            // `messageOperands`, not a vector literal: Lean elaborates nine numerals several times faster than
+            // `keccakOperands`, not a vector literal: Lean elaborates nine numerals several times faster than
             // `#v[a i0, …]`, and the guest has tens of thousands of `KECCAK`s.
             let words = o.map(|o| o.to_string()).join(" ");
             format!(
-                "LeanIsaInstruction.keccak (messageOperands {words}) (a {o9}) (a {out}) (KeccakFlags.mk {input} {output})"
+                "LeanIsaInstruction.keccak (keccakOperands {words}) (a {o9}) (a {out}) (KeccakFlags.mk {input} {output})"
             )
         }
     }

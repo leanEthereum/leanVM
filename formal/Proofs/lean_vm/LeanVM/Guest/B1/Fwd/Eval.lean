@@ -138,7 +138,7 @@ def orc (w : Nat → E) (c n : Nat) : List E := (List.range n).map fun j => w (c
 /-- Output word `c` of a `KECCAK` with the flags `f` reading the words `ws`: the word it writes when its input exists,
 else the oracle's `o`. -/
 def kecOut (ws : List E) (f : KeccakFlags) (o : E) (c : Nat) : E :=
-  (keccakInput f.read (cellsOf ws)).elim o fun input ↦ (keccakWritten f.write (keccakF1600 input)).getD c 0
+  (keccakInput f.input (cellsOf ws)).elim o fun input ↦ (keccakWritten f.output (keccakF1600 input)).getD c 0
 
 /-- The words an atom defines, after the words `l`. -/
 noncomputable def newA (rd : Reader) (w : Nat → E) (l : List E) (a : Atom) : List E :=
@@ -206,9 +206,9 @@ def Good (rd : Reader) (S : List Atom) (w : Nat → E) (σ : Val) : Atom → Pro
   | .hint (.log2Ceil _ _ _ d) | .hint (.alloc d _) | .hint (.allocDyn d _) => σ d = w d.idx
   | .hint _ => True
 
-/-- The side condition of a `KECCAK`: its input exists, and its output run is as long as its write mode's. -/
+/-- The side condition of a `KECCAK`: its input exists, and its output run is as long as its output layout's. -/
 def KecSide (σ : Val) (ins outs : List V) (f : KeccakFlags) : Prop :=
-  (keccakInput f.read (cellsOf (ins.map σ))).isSome ∧ outs.length = keccakOutCount f
+  (keccakInput f.input (cellsOf (ins.map σ))).isSome ∧ outs.length = keccakOutCount f
 
 /-- **The side condition of an atom**: what its relation asks beyond `Good`. -/
 def Side (rd : Reader) (S : List Atom) (σ : Val) : Atom → Prop

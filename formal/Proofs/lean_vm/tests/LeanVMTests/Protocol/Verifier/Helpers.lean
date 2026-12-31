@@ -585,7 +585,7 @@ On each input the driver ran `build_layout` and recorded whether it rejected. -/
      ["pc", "fp", "o1", "o2", "o3", "ptr", "v3_0", "v3_1", "v3_2", "cnt_ptr", "cnt_target", "cnt_local", "cnt_bc"],
      ["pc", "fp", "o_c", "o_d", "o_f", "v_cond", "v_pc", "v_fp", "cnt_c", "cnt_d", "cnt_f", "cnt_bc", "w", "b"],
      List.replicate 64 "out" ++ List.replicate 61 "inw" ++ List.replicate 25 "in" ++
-       ["pc", "fp", "F", "o_0", "o_1", "o_2", "o_3", "o_4", "o_5", "o_6", "o_7", "o_8", "o_cap", "o_out"] ++
+       ["pc", "fp", "F", "o_0", "o_1", "o_2", "o_3", "o_4", "o_5", "o_6", "o_7", "o_8", "o_9", "o_out"] ++
        List.replicate 27 "cnt"]
 
 #guard (tableWidths) =

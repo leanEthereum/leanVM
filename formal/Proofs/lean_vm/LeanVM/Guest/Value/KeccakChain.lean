@@ -16,8 +16,8 @@ import LeanVM.ToMathlib.List
 /-!
 # `KECCAK` atoms as sponge steps
 
-A `KECCAK` atom holds (`KeccakHolds`, `Core.lean`) when its output words are those its write mode writes of
-Keccak-f[1600] of its input (`KeccakWrites`), in the even or the odd layout the state its thirteen cells hold
+A `KECCAK` atom holds (`KeccakHolds`, `Core.lean`) when its output words are those its output layout writes of
+Keccak-f[1600] of its input (`KeccakWrites`), in layout `0` or `1` the state its thirteen cells hold
 (`KeccakHolds.out_plain`). With its cells a state's plus a block's nine, a block is `absorbBlock` of that state
 (`KeccakHolds.out_block`, and back, `KeccakHolds.of_block`), the zero state's for a fresh block over the zero capacity;
 with its rate cells a sponge's waiting scalars and its cells `8..12` a state's, the duplex step is the sponge's
@@ -40,13 +40,13 @@ open LeanVM.Core.Value.Keccak
 variable {ins outs : List E} {flags : KeccakFlags} {O : KeccakState} {odd : Bool}
 
 /-- **A block of cells**: its output words are those of Keccak-f[1600] of the state its thirteen cells hold. -/
-theorem KeccakHolds.out_plain (h : KeccakHolds flags ins outs) (hr : flags.read = cellLayout odd) :
+theorem KeccakHolds.out_plain (h : KeccakHolds flags ins outs) (hr : flags.input = cellLayout odd) :
     KeccakWrites flags (keccakF1600 (stateOfCells (cellsOf ins) odd)) outs :=
   ((keccakHolds_cells hr).mp h).2
 
 /-- **A block absorbs its cells into a state**: cells that are those of `S` in the block's layout plus the block's nine
 words (the capacity cells `S`'s) write `absorbBlock S` of the block. -/
-theorem KeccakHolds.out_block (h : KeccakHolds flags ins outs) (hr : flags.read = cellLayout odd)
+theorem KeccakHolds.out_block (h : KeccakHolds flags ins outs) (hr : flags.input = cellLayout odd)
     {S : KeccakState} {blk : List E}
     (hI : ∀ c : Fin 13, cellsOf ins c = cellsOfState S odd c + if c.val < 9 then blockWord odd blk c else 0) :
     KeccakWrites flags (absorbBlock S (blockBytes odd blk)) outs := by
@@ -54,7 +54,7 @@ theorem KeccakHolds.out_block (h : KeccakHolds flags ins outs) (hr : flags.read 
   rwa [keccak_block hI] at this
 
 /-- **A block that absorbs its cells holds**: `out_block` back. -/
-theorem KeccakHolds.of_block (hr : flags.read = cellLayout odd) {S : KeccakState} {blk : List E}
+theorem KeccakHolds.of_block (hr : flags.input = cellLayout odd) {S : KeccakState} {blk : List E}
     (hb : ∀ c < 9, (blk.getD c 0).limb 2 = 0)
     (hI : ∀ c : Fin 13, cellsOf ins c = cellsOfState S odd c + if c.val < 9 then blockWord odd blk c else 0)
     (hw : KeccakWrites flags (absorbBlock S (blockBytes odd blk)) outs) :
@@ -65,9 +65,9 @@ theorem KeccakHolds.of_block (hr : flags.read = cellLayout odd) {S : KeccakState
     (holds_blockWord hb), ?_⟩
   rwa [stateOfWords_cells, keccak_block hI]
 
-/-- **The duplex step is the sponge's `duplex`**: a block in the even layout whose rate cells
+/-- **The duplex step is the sponge's `duplex`**: a block in layout `0` whose rate cells
 `0..7` are the waiting scalars' rate cells and whose cells `8..12` are those of `S`. -/
-theorem KeccakHolds.out_duplex (h : KeccakHolds flags ins outs) (hr : flags.read = .even)
+theorem KeccakHolds.out_duplex (h : KeccakHolds flags ins outs) (hr : flags.input = 0)
     {S : KeccakState} {pending : List (E × Nat)}
     (hrate : ∀ c : Fin 13, c.val < 8 → cellsOf ins c = rateCell pending c)
     (hcap : ∀ c : Fin 13, 8 ≤ c.val → cellsOf ins c = cellsOfState S false c) :
@@ -76,12 +76,12 @@ theorem KeccakHolds.out_duplex (h : KeccakHolds flags ins outs) (hr : flags.read
   rwa [stateOfCells_duplex hrate hcap] at this
 
 /-- A state written in a layout of cells is its thirteen cells. -/
-theorem KeccakWrites.cell_all (h : KeccakWrites flags O outs) (hw : flags.write = .state (cellLayout odd))
+theorem KeccakWrites.cell_all (h : KeccakWrites flags O outs) (hw : flags.output = .asInput (cellLayout odd))
     (c : Fin 13) : outs.getD c.val 0 = cellsOfState O odd c := by
-  rw [(keccakWrites_state hw).mp h c, stateWord_cells]
+  rw [(keccakWrites_asInput hw).mp h c, stateWord_cells]
 
-/-- The first output word of a digest, or of a state in the even layout, is the digest's first cell. -/
-theorem KeccakWrites.first (h : KeccakWrites flags O outs) (hw : flags.write = .two ∨ flags.write = .state .even) :
+/-- The first output word of a digest, or of a state in layout `0`, is the digest's first cell. -/
+theorem KeccakWrites.first (h : KeccakWrites flags O outs) (hw : flags.output = 8 ∨ flags.output = 0) :
     outs.getD 0 0 = (digestHalves (digestOf O)).1 := by
   rw [digestHalves_digestOf]
   rcases hw with hw | hw
@@ -90,8 +90,8 @@ theorem KeccakWrites.first (h : KeccakWrites flags O outs) (hw : flags.write = .
     exact this.trans (wordOfBytes_cell O (c := 0) (by decide))
   · exact h.cell_all (odd := false) hw 0
 
-/-- The second output word of a digest, or of a state in the even layout, is the digest's second cell. -/
-theorem KeccakWrites.second (h : KeccakWrites flags O outs) (hw : flags.write = .two ∨ flags.write = .state .even) :
+/-- The second output word of a digest, or of a state in layout `0`, is the digest's second cell. -/
+theorem KeccakWrites.second (h : KeccakWrites flags O outs) (hw : flags.output = 8 ∨ flags.output = 0) :
     outs.getD 1 0 = (digestHalves (digestOf O)).2 := by
   rw [digestHalves_digestOf]
   rcases hw with hw | hw
@@ -137,8 +137,8 @@ theorem chainWord_eq {P : List E} {L H : ℕ → E} {B k c : ℕ} (hk : k < B)
 or the state the block before wrote, plus its words of `P`, the halves of each shared cell summing to it, block `k` writes
 of the state after the first `k + 1` blocks of the cells' bytes. -/
 theorem chain_writes {P : List E} {L H : ℕ → E} {B : ℕ} {S0 : KeccakState} {fl : ℕ → KeccakFlags} {is os : ℕ → List E}
-    (hr : ∀ k < B, (fl k).read = cellLayout (inLayout k))
-    (hw : ∀ k, k + 1 < B → (fl k).write = .state (cellLayout (inLayout (k + 1))))
+    (hr : ∀ k < B, (fl k).input = cellLayout (inLayout k))
+    (hw : ∀ k, k + 1 < B → (fl k).output = .asInput (cellLayout (inLayout (k + 1))))
     (hK : ∀ k < B, KeccakHolds (fl k) (is k) (os k))
     (hs : ∀ j, 2 * j + 1 < B → L j + y * H j = P.getD (17 * j + 8) 0 ∨
       L j = lowHalf (P.getD (17 * j + 8) 0) ∧ H j = highHalf (P.getD (17 * j + 8) 0))
@@ -191,8 +191,8 @@ theorem chain_writes {P : List E} {L H : ℕ → E} {B : ℕ} {S0 : KeccakState}
 /-- **A chain's message cells have zero top limbs**: each block's `KECCAK` asks a zero top limb of the words it reads,
 the state's plus the message's, and a shared cell is the sum of two halves, each a word of eight bytes. -/
 theorem chain_tops {P : List E} {B : ℕ} {L H : ℕ → E} {S0 : KeccakState} {fl : ℕ → KeccakFlags} {is os : ℕ → List E}
-    (hr : ∀ k < B, (fl k).read = cellLayout (inLayout k))
-    (hw : ∀ k, k + 1 < B → (fl k).write = .state (cellLayout (inLayout (k + 1))))
+    (hr : ∀ k < B, (fl k).input = cellLayout (inLayout k))
+    (hw : ∀ k, k + 1 < B → (fl k).output = .asInput (cellLayout (inLayout (k + 1))))
     (hK : ∀ k < B, KeccakHolds (fl k) (is k) (os k))
     (hs : ∀ j, 2 * j + 1 < B → L j + y * H j = P.getD (17 * j + 8) 0)
     (hi : ∀ k < B, ∀ c : Fin 13, cellsOf (is k) c =

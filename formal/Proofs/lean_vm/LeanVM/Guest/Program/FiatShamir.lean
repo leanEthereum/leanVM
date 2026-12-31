@@ -11,7 +11,7 @@ public import LeanVM.Guest.Program.BitsLogsAndTheExponent
 /-!
 # Fiat-Shamir
 
-A duplex sponge over Keccak-f in overwrite mode (fiat_shamir_prover::FiatShamirState). The sponge is the state its last permutation wrote, KECCAK_STATE cells in the even layout, whose cells 8 to 12 the next permutation keeps, its rate the waiting scalars: between functions and loop frames a pointer to those cells is all that travels, `fs0` (`fs_ptr`). Scalars absorbed since wait in an eight-cell `rate` run, two cells a scalar, at most four. How many wait is a compile-time count at every call site, `k`. A fifth scalar, or a challenge, permutes; every challenge is a permutation of its own.
+A duplex sponge over Keccak-f in overwrite mode (fiat_shamir_prover::FiatShamirState). The sponge is the state its last permutation wrote, KECCAK_STATE cells in layout 0, whose cells 8 to 12 the next permutation keeps, its rate the waiting scalars: between functions and loop frames a pointer to those cells is all that travels, `fs0` (`fs_ptr`). Scalars absorbed since wait in an eight-cell `rate` run, two cells a scalar, at most four. How many wait is a compile-time count at every call site, `k`. A fifth scalar, or a challenge, permutes; every challenge is a permutation of its own.
 -/
 
 namespace LeanVM.Guest.Program

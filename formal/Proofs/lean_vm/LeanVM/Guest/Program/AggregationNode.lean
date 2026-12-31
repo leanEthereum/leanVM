@@ -236,11 +236,11 @@ guest_fn main : Unit := do
   let ownDa ← val (daDigests * nChildrenG ^ 2)
   vm_if nDirectDaG == GEN then
     let (root0, root1, root2, z) ← daVerify.call tabs
-    -- The root in the odd layout, then the challenge as its three limbs and a zero lane: z less its top limb, then that limb (`top_limb`); then Keccak-256's padding.
+    -- The root as output layout 1 writes it, then the challenge as its three limbs and a zero lane: z less its top limb, then that limb (`top_limb`); then Keccak-256's padding.
     let zTop ← topLimb z
     let zLow ← val (z + Y_SQ * zTop)
     let digest ← B.stackBuf 2
-    keccak_row [root0, root1, root2, zLow, zTop, 1, 0, 0, LEAN_PCS_CLOSE_HI] digest (odd := 1) (two := 1)
+    keccak_row [root0, root1, root2, zLow, zTop, 1, 0, 0, LEAN_PCS_CLOSE_HI] digest (input := 1) (output := 8)
     ownDa[GEN ^ 0] := digest[0]
     ownDa[GEN ^ 1] := digest[1]
   else

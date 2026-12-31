@@ -21,7 +21,7 @@ import LeanVM.Guest.B1.Digest.PairComplete
 * `fsNext_complete`: `fs_next`'s word read from memory (not a store), so the word is the
   memory's, its packed cells the scalar's rate cells (`Keccak.scalarCells`), and the template
   holds.
-* `keccakA_complete`: `fs_perm`'s `KECCAK` atom holds once the words it reads are as the even layout says (`EvenCells`, `evenCells_of`):
+* `keccakA_complete`: `fs_perm`'s `KECCAK` atom holds once the words it reads are as layout `0` says (`EvenCells`, `evenCells_of`):
   the evaluator gives its thirteen outputs the cells of `permOf` of them.
 * `KECCAK` cells, the words a permutation reads: `fsPack_cells_limb2` (the two cells of `fs_pack`),
   `zero_limb2` (the padding run's zeros).
@@ -81,7 +81,7 @@ theorem fsNext_complete {cur : V} {off b : ℕ} (hg : ∀ s ∈ fsNextT cur off 
     exact hc
   · exact (holds_fsNextT cur off b next kret).2 ⟨⟨by rw [eb]; exact hv, hok⟩, hn⟩
 
-/-- Eight `KECCAK` cells, then a state's capacity cells, are words as the even layout says. -/
+/-- Eight `KECCAK` cells, then a state's capacity cells, are words as layout `0` says. -/
 theorem evenCells_of {rate cap : List V} {T : KeccakState} (hr : rate.length = 8)
     (hk : ∀ v ∈ rate, (σ v).limb 2 = 0) (hc : cap.map σ = capOf T) : EvenCells ((rate ++ cap).map σ) := by
   rw [List.map_append, hc]
@@ -91,8 +91,8 @@ theorem evenCells_of {rate cap : List V} {T : KeccakState} (hr : rate.length = 8
   · rw [List.getD_append_right _ _ _ _ (by simp [hr]), List.length_map, hr]
     rfl
 
-/-- **`fs_perm`'s `KECCAK` atom on an evaluated valuation** holds once the words it reads are as the even
-layout says: the evaluator computes its outputs from them. -/
+/-- **`fs_perm`'s `KECCAK` atom on an evaluated valuation** holds once the words it reads are as layout
+`0` says: the evaluator computes its outputs from them. -/
 theorem keccakA_complete {ins outs : List V} (hi : ins.length = 13) (ho : outs.length = 13)
     (hg : Good rd S w σ (.keccak ins outs fsFlags)) (he : EvenCells (ins.map σ)) :
     (Atom.keccak ins outs fsFlags).Holds rd σ := by

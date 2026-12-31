@@ -26,7 +26,7 @@ guest_fn leanPcsLeaf0 (eqw query : Word) : Word := do
   let cells ← B.stackBuf (LANES_0 / 2)
   hint_witness cells "lean_pcs_rows"  -- advice, pinned by the leaf's hash, which its path carries to the root
   let st ← B.stackBuf KECCAK_STATE
-  keccak_cells cells st (pad := LEAN_PCS_PAD) (out_odd := true)
+  keccak_cells cells st (pad := LEAN_PCS_PAD) (output := 1)
   query[GEN ^ Q_FOLD] := (← level0Fold cells (← level0LoadWeights eqw) LANES_0)
   let leaf ← B.shifted (← B.addr st) 0
   return leaf
@@ -36,12 +36,12 @@ guest_fn leanPcsLeaf1 (eqw query : Word) : Word := do
   let cells ← B.stackBuf LEAN_PCS_ROW_CELLS
   hint_witness cells "lean_pcs_rows"  -- advice, pinned by the leaf's hash, which its path carries to the root
   let st ← B.stackBuf KECCAK_STATE
-  keccak_cells cells st (pad := LEAN_PCS_PAD) (out_odd := true)
+  keccak_cells cells st (pad := LEAN_PCS_PAD) (output := 1)
   query[GEN ^ Q_FOLD] := (← extRowFold cells eqw LEAN_PCS_ROW)
   let leaf ← B.shifted (← B.addr st) 0
   return leaf
 
-/-- The first `levels` levels of a window, from the node at `node`, their order bits k's: each hashes its node with its hinted sibling, on the side the bit names, into the node above. A node on the left goes as it lies, in the odd layout, before its sibling's cells and the padding. A node on the right follows its sibling's cells in the even layout, its first lane moved beside the sibling's last. Writes the window's run `run`. -/
+/-- The first `levels` levels of a window, from the node at `node`, their order bits k's: each hashes its node with its hinted sibling, on the side the bit names, into the node above. A node on the left goes as it lies, in input layout 1, before its sibling's cells and the padding. A node on the right follows its sibling's cells in input layout 0, its first lane moved beside the sibling's last. Writes the window's run `run`. -/
 inline_fn shakeLevels (run : List V) (node : Word) (k levels : Nat) : Unit := do
   for j in [0:3] do
     run[j] := node[GEN ^ j]
@@ -52,9 +52,9 @@ inline_fn shakeLevels (run : List V) (node : Word) (k levels : Nat) : Unit := do
     let last := run[sib + 1]
     assert_in_k last last
     if (k / 2 ^ r) % 2 = 0 then
-      keccak_row [run[at_], run[at_ + 1], run[at_ + 2], run[sib], run[sib + 2], last + LEAN_PCS_PAD_HI, 0, 0, LEAN_PCS_CLOSE_HI] run[at_ + LEAN_PCS_BLK:at_ + LEAN_PCS_BLK + KECCAK_STATE] (odd := 1) (out_odd := 1) (state := 1)
+      keccak_row [run[at_], run[at_ + 1], run[at_ + 2], run[sib], run[sib + 2], last + LEAN_PCS_PAD_HI, 0, 0, LEAN_PCS_CLOSE_HI] run[at_ + LEAN_PCS_BLK:at_ + LEAN_PCS_BLK + KECCAK_STATE] (input := 1) (output := 1)
     else
-      keccak_row [run[sib], run[sib + 2], last + Ex.v run[at_] * Y_TOWER, run[at_ + 1], run[at_ + 2], LEAN_PCS_PAD, 0, 0, CLOSE] run[at_ + LEAN_PCS_BLK:at_ + LEAN_PCS_BLK + KECCAK_STATE] (out_odd := 1) (state := 1)
+      keccak_row [run[sib], run[sib + 2], last + Ex.v run[at_] * Y_TOWER, run[at_ + 1], run[at_ + 2], LEAN_PCS_PAD, 0, 0, CLOSE] run[at_ + LEAN_PCS_BLK:at_ + LEAN_PCS_BLK + KECCAK_STATE] (output := 1)
 
 /-- A window of a path, QW levels whose order bits are k's, from the node at `node`. Returns a pointer to its run. -/
 guest_fn shakeWindow (k : Nat) (node : Word) : Word := do
@@ -178,7 +178,7 @@ guest_fn leanPcsCapNode (node kid : Word) : Unit := do
   let out ← B.stackBuf KECCAK_STATE
   for j in [0:3] do
     out[j] := node[GEN ^ j]
-  keccak_row [kid[GEN ^ 0], kid[GEN ^ 1], kid[GEN ^ 2], r0 + Y_TOWER * r1, r2 + Y_TOWER * r3, r4 + LEAN_PCS_PAD_HI, 0, 0, LEAN_PCS_CLOSE_HI] out (odd := 1) (out_odd := 1) (state := 1)
+  keccak_row [kid[GEN ^ 0], kid[GEN ^ 1], kid[GEN ^ 2], r0 + Y_TOWER * r1, r2 + Y_TOWER * r3, r4 + LEAN_PCS_PAD_HI, 0, 0, LEAN_PCS_CLOSE_HI] out (input := 1) (output := 1)
 
 /-- A tree's top levels, down to its nodes_g = g^(2^depth) cap leaves, in the buffers `lean_pcs_cap_hints` fills. A flagged node is the hash of its children. An unflagged one pins its children's flags to zero, so a flagged node's parent is flagged too, up to the root. The queries flag the cap leaves they reach (`lean_pcs_reach`). -/
 guest_fn leanPcsCap (cap flags nodesG : Word) : Unit := do

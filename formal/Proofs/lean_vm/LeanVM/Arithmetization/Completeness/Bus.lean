@@ -28,7 +28,7 @@ its counter and executes, and for a row of such a skeleton `PRow.sends` is what 
 (`Completeness.Rows`). Its memory pulls and pushes are the messages `memMsg a e` of the cells it
 reads, with the number `e` and `e + 1`, so that the pulls and pushes of all the rows are the
 sequences the chain lemma takes (`mkRows_memPulls`, `mkRows_memPushes`), and besides them a
-row's cancelled pairs (`skipsOf`: a `KECCAK`'s writes its write mode does not make, pulled and
+row's cancelled pairs (`skipsOf`: a `KECCAK`'s writes its output layout does not make, pulled and
 pushed as one tuple), the same on both sides; the same for the bytecode (`mkRows_bcPulls`,
 `mkRows_bcPushes`).
 
@@ -75,7 +75,7 @@ noncomputable def PRow.raw {κ : ℕ} (img : MemoryImage κ) (r : PRow) : Array 
   rowOf img r.sk r.cnt (g ^ r.bc)
 
 /-- What a row of the witness sends (`canonSends`): its reads and its cancelled pairs (`skipsOf`, a
-`KECCAK`'s writes its write mode does not make). -/
+`KECCAK`'s writes its output layout does not make). -/
 noncomputable def PRow.sends {κ : ℕ} (img : MemoryImage κ) (r : PRow) : List (String × Array K) :=
   canonSends img r.sk (nextOf img r.sk) r.cnt (g ^ r.bc)
 

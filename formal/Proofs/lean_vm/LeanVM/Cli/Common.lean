@@ -70,7 +70,7 @@ def opcodeOf? (c : K) : Option Opcode :=
 
 /-- The `KECCAK` flags of a flag word, `keccakFlagWord`'s inverse: none for a word that names no flags. -/
 def keccakFlagsOf? (word : K) : Option KeccakFlags :=
-  (KeccakLayout.all.flatMap fun read ↦ KeccakWrite.all.map (⟨read, ·⟩)).find?
+  (KeccakInputLayout.all.flatMap fun i ↦ KeccakOutputLayout.all.map (⟨i, ·⟩)).find?
     (keccakFlagWord · = word)
 
 /-- The instruction of a bus entry (the inverse of `entry`, where it is one). -/

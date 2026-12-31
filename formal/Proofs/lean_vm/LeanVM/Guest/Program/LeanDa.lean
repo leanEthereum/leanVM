@@ -93,7 +93,7 @@ guest_fn daWeights (topLeaves cellFactors zs offsets : Word) : Word := do
     weights[GEN ^ h] := (← daExpand.call (LOG_CELL_SYMBOLS - 1) LOG_CELL_SYMBOLS topLeaves[GEN ^ h] cellFactors zs (offsets * GEN ^ (LOG_CELL_SYMBOLS * h)))
   return weights
 
-/-- A symbol is a word of E whose top limb is zero, 16 bytes, so the inner product reads the hinted cell as is, and the hash as is or in halves: the hash pins its top limb. Returns the cell's digest, three cells in the odd layout, and its inner product with the weights at `lvals`. -/
+/-- A symbol is a word of E whose top limb is zero, 16 bytes, so the inner product reads the hinted cell as is, and the hash as is or in halves: the hash pins its top limb. Returns the cell's digest, three cells in output layout 1, and its inner product with the weights at `lvals`. -/
 guest_fn daVerifyCell (lvals : Word) : Word × Word × Word × Ex := do
   let sym ← B.stackBuf DA_CELL
   hint_witness sym "da_symbols"
@@ -101,10 +101,10 @@ guest_fn daVerifyCell (lvals : Word) : Word × Word × Word × Ex := do
   for e in [0:DA_CELL] do
     s ← fold (s + lvals[GEN ^ e] * sym[e])
   let st ← B.stackBuf KECCAK_STATE
-  keccak_cells sym st (pad := LEAN_PCS_PAD) (out_odd := true)
+  keccak_cells sym st (pad := LEAN_PCS_PAD) (output := 1)
   return (st[0], st[1], st[2], s)
 
-/-- The internal levels of a Merkle tree whose leaves already sit at level 0 of `tree` (3 cells a node, a digest in the odd layout, level lvl at 6n - 6n//2**lvl). A node is H(left ‖ right), read in the odd layout: the left child's cells as they lie, then the right child's lanes two a cell, its last two cells split into their limbs, then the padding. Returns the root's three cells. -/
+/-- The internal levels of a Merkle tree whose leaves already sit at level 0 of `tree` (3 cells a node, a digest in output layout 1, level lvl at 6n - 6n//2**lvl). A node is H(left ‖ right), read in input layout 1: the left child's cells as they lie, then the right child's lanes two a cell, its last two cells split into their limbs, then the padding. Returns the root's three cells. -/
 guest_fn daLevels (n logN : Nat) (tree : Word) : Ex × Ex × Ex := do
   for lvl in [0:logN] do
     for xp in mul_range 1 (val (GEN ^ (n / 2 ^ (lvl + 1)))) carrying tree do
@@ -114,7 +114,7 @@ guest_fn daLevels (n logN : Nat) (tree : Word) : Ex × Ex × Ex := do
       let (b1, b2) ← splitLimbs (← val children[GEN ^ 4])
       let (b3, b4) ← splitLimbs (← val children[GEN ^ 5])
       let st ← B.stackBuf KECCAK_STATE
-      keccak_row [children[GEN ^ 0], children[GEN], children[GEN ^ 2], children[GEN ^ 3] + Y_TOWER * b1, b2 + Y_TOWER * b3, b4 + LEAN_PCS_PAD_HI, 0, 0, LEAN_PCS_CLOSE_HI] st (odd := 1) (out_odd := 1) (state := 1)
+      keccak_row [children[GEN ^ 0], children[GEN], children[GEN ^ 2], children[GEN ^ 3] + Y_TOWER * b1, b2 + Y_TOWER * b3, b4 + LEAN_PCS_PAD_HI, 0, 0, LEAN_PCS_CLOSE_HI] st (input := 1) (output := 1)
       for j in [0:3] do
         parent[GEN ^ j] := st[j]
   return (tree[GEN ^ (6 * n - 6)], tree[GEN ^ (6 * n - 5)], tree[GEN ^ (6 * n - 4)])
@@ -143,7 +143,7 @@ guest_fn daPad (roots nBlobG gapG : Word) : Unit := do
     pad[GEN ^ 1] := DA_PAD_BLOB_1
     pad[GEN ^ 2] := DA_PAD_BLOB_2
 
-/-- Returns the commitment H(tree root ‖ n), n a 32-byte word, three cells in the odd layout, and the membership challenge, one. The matrix always has DA_MAX_ROWS rows: a padding row's root is a constant, which the gap loop writes without hashing anything. The blob count and the challenge are advice: the count is range checked by `da_padding` and hashed into the commitment, the challenge bound by the external verifier, which derives it from the root. -/
+/-- Returns the commitment H(tree root ‖ n), n a 32-byte word, three cells in output layout 1, and the membership challenge, one. The matrix always has DA_MAX_ROWS rows: a padding row's root is a constant, which the gap loop writes without hashing anything. The blob count and the challenge are advice: the count is range checked by `da_padding` and hashed into the commitment, the challenge bound by the external verifier, which derives it from the root. -/
 guest_fn daVerify (tabs : Word) : Word × Word × Word × Word := do
   let nBlobG ← hint_witness "da_n_blobs"
   let gapG ← daPadding.call nBlobG
@@ -162,8 +162,8 @@ guest_fn daVerify (tabs : Word) : Word × Word × Word × Word := do
   daPad.call roots nBlobG gapG
   let (r0, r1, r2) ← daLevels.call DA_MAX_ROWS DA_LOG_MAX_ROWS roots
   let commitment ← B.stackBuf KECCAK_STATE
-  -- The root in the odd layout, then the count n's bits, the window table's entry (n <= DA_MAX_ROWS, `da_padding`), its 24 zero bytes and the padding.
-  keccak_row [r0, r1, r2, tabs[nBlobG], 0, LEAN_PCS_PAD, 0, 0, LEAN_PCS_CLOSE_HI] commitment (odd := 1) (out_odd := 1) (state := 1)
+  -- The root as output layout 1 writes it, then the count n's bits, the window table's entry (n <= DA_MAX_ROWS, `da_padding`), its 24 zero bytes and the padding.
+  keccak_row [r0, r1, r2, tabs[nBlobG], 0, LEAN_PCS_PAD, 0, 0, LEAN_PCS_CLOSE_HI] commitment (input := 1) (output := 1)
   return (commitment[0], commitment[1], commitment[2], z)
 
 end

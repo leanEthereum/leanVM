@@ -32,8 +32,8 @@ proof is the theorem `…_holds` of the family's modules. The functions building
 | `da_verify_cell` | one cell's digest (`LeanDa.listCellDigestWithHash`), as `digestOdd`, and its dot product with the column's weights |
 | `da_levels__L{n}_L{k}` | the Merkle root over `n = 2^k` leaves (`LeanDa.treeRootWithHash`), each node three cells (`digestOdd`) |
 
-The trees: a node is a SHAKE256-320 digest (`LeanPcs.Digest320`), held as three cells in the odd
-layout (leanPCS's `digestOdd`); an internal node is the digest of its children's 80 bytes (`nodeOf`);
+The trees: a node is a SHAKE256-320 digest (`LeanPcs.Digest320`), held as three cells in layout
+`1` (leanPCS's `digestOdd`); an internal node is the digest of its children's 80 bytes (`nodeOf`);
 `nodeRoot k leaves` is the root over `2^k` leaves, level by level as `da_levels` builds it
 (`LeanDa.treeLevelWithHash`).
 -/
@@ -48,7 +48,7 @@ open LeanVM.Guest.B1.Digest
 
 /-! ## Shared vocabulary -/
 
--- leanPCS's node and its three cells, in the odd layout `(0, d0) (d1, d2) (d3, d4)`.
+-- leanPCS's node and its three cells, in layout `1` `(0, d0) (d1, d2) (d3, d4)`.
 export LeanPcs (digestOdd nodeOf nodeOf_eq)
 
 /-- One level of a tree. -/
@@ -64,7 +64,7 @@ def nodeRoot : ℕ → List LeanPcs.Digest320 → LeanPcs.Digest320
 /-- The cells of a list of nodes, three a node. -/
 def treeCells (nodes : List LeanPcs.Digest320) : List E := nodes.flatMap digestOdd
 
-/-- `da_verify_cell`'s returns: its symbols' digest, three cells in the odd layout, then their dot
+/-- `da_verify_cell`'s returns: its symbols' digest, three cells in layout `1`, then their dot
 product with the weights. -/
 def cellRets (syms ws : List E) : List E :=
   digestOdd (LeanDa.shakeOver keccakF1600 (cellsBytes syms)) ++

@@ -97,7 +97,7 @@ def elementPieces (x : E) : List E :=
 
 /-- **Claim hashes** (`lean_pcs_shake`'s three words of the claim, then its three of the tag and the
 claim), of the bytes `b` the claim's cells hold: the first two cells of the SHAKE256-320 hash of
-`b` in the even layout and its fifth word in the third's low limb, and the `40`-byte hash of `b`
+`b` in layout `0` and its fifth word in the third's low limb, and the `40`-byte hash of `b`
 tagged `leanPCS-claim` as the limbs of the last three, four words then one. -/
 def MeaningClaimHashes (b : Bytes) : List E → Prop
   | [s01, s23, s45, h01, h23, h45] =>

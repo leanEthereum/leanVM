@@ -58,9 +58,9 @@ theorem readsAt_sub {rd : Reader} {p : E} {xs : List E} (h : ReadsAt rd p xs) (a
   rw [loadHolds_mul_gen_pow, List.getElem_take, List.getElem_drop]
   exact h (a + k) (by omega)
 
-/-- **A chain that writes its state in the even layout writes the state after its words' bytes** from the state `S0`. -/
+/-- **A chain that writes its state in layout `0` writes the state after its words' bytes** from the state `S0`. -/
 theorem ChainR.stateFrom {init cells out : List E} {S0 : KeccakState} {B : ℕ} (h0 : InitR init S0)
-    (hB : 0 < B) (h : ChainR init cells B (.state .even) out) :
+    (hB : 0 < B) (h : ChainR init cells B 0 out) :
     InitR out (absorbChunks B S0 (cellsBytes cells)) := fun c =>
   (h.writes h0 hB).cell_all (odd := false) (absorbFlags_last _ hB) c
 
@@ -69,14 +69,14 @@ of an even last block eight bytes. -/
 theorem ChainR.of_stateFrom {init cells : List E} {S0 : KeccakState} {B : ℕ} (h0 : InitR init S0)
     (hc : ∀ c ∈ cells, c.limb 2 = 0) (hB : 0 < B)
     (h8 : (B - 1) % 2 = 0 → WordHolds 8 (cells.getD (17 * (B - 1) / 2 + 8) 0)) :
-    ChainR init cells B (.state .even) (stateCells (absorbChunks B S0 (cellsBytes cells))) := by
+    ChainR init cells B 0 (stateCells (absorbChunks B S0 (cellsBytes cells))) := by
   refine ChainR.of_writes hB h0 (fun i => ?_) h8 (length_stateCells _)
-    ((keccakWrites_state (o := .even) (absorbFlags_last _ hB)).mpr fun c => ?_)
+    ((keccakWrites_asInput (o := 0) (absorbFlags_last _ hB)).mpr fun c => ?_)
   · rw [List.getD_eq_getElem?_getD]
     cases hx : cells[i]? with
     | none => exact limb_zero 2
     | some a => exact hc a (List.mem_of_getElem? hx)
-  · rw [show KeccakLayout.even = cellLayout false from rfl, stateWord_cells]
+  · rw [show (0 : KeccakInputLayout) = cellLayout false from rfl, stateWord_cells]
     exact getD_ofFn13 _ c
 
 /-- A record of thirteen words holding a state is that state's record. -/
@@ -89,12 +89,12 @@ theorem RecAt.recState {rd : Reader} {p : E} {ws : List E} {S : KeccakState} (h 
 them.** -/
 theorem RecState.of_chain {rd : Reader} {p q : E} {S0 : KeccakState} {init cells out : List E}
     {B : ℕ} (hS : RecState rd p S0) (hi : RecAt rd p init) (hB : 0 < B)
-    (h : ChainR init cells B (.state .even) out) (ho : RecAt rd q out) :
+    (h : ChainR init cells B 0 out) (ho : RecAt rd q out) :
     RecState rd q (absorbChunks B S0 (cellsBytes cells)) :=
   ho.recState (h.stateFrom (hS.initR hi) hB)
 
-/-- **One block in the even layout reads its cell `8` as eight bytes.** -/
-theorem ChainR.half_one {init P : List E} {last : KeccakWrite} {out : List E} {S0 : KeccakState} (h0 : InitR init S0)
+/-- **One block in layout `0` reads its cell `8` as eight bytes.** -/
+theorem ChainR.half_one {init P : List E} {last : KeccakOutputLayout} {out : List E} {S0 : KeccakState} (h0 : InitR init S0)
     (h : ChainR init P 1 last out) : (P.getD 8 0).limb 1 = 0 := by
   obtain ⟨ws, lo, hi, -, hw⟩ := h
   have := ((keccakHolds_cells (odd := false) rfl).mp (hw 0 Nat.one_pos).2.2).1.2
@@ -124,7 +124,7 @@ theorem limb2_cellN (S : KeccakState) (odd : Bool) (c : ℕ) : (cellN S odd c).l
   · rfl
   · exact limb_zero 2
 
-/-- A state's thirteen words, in the even layout. -/
+/-- A state's thirteen words, in layout `0`. -/
 theorem getD_stateCells (S : KeccakState) {c : ℕ} (hc : c < 13) : (Digest.stateCells S).getD c 0 = cellN S false c :=
   (getD_ofFn13 _ ⟨c, hc⟩).trans (cellN_fin S false ⟨c, hc⟩).symm
 

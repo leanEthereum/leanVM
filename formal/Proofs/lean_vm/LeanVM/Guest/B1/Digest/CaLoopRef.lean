@@ -89,7 +89,7 @@ stored in the next record. -/
 def caFrame (G nb : ℕ) : List (Cmd CaName) :=
   unroll 0 G (caClaim G) ++ recLoads .rc caSt 0 ++
     absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
-      (caMsg (claimCells * G)) nb (recTms .out) (.state .even) ++
+      (caMsg (claimCells * G)) nb (recTms .out) 0 ++
     recLoads .out caSt keccakState
 
 /-- The next counter, `x · g`. -/
@@ -111,14 +111,14 @@ def CaFrameM (G nb : ℕ) (rd : Reader) (chain ent base lastg x : E) : Prop :=
   ∃ offs cells : List E, offs.length = G ∧ cells.length = claimCells * G ∧
     (∀ j < G, ChildClaimAt rd ent (base * x ^ G) lastg j (offs.getD j 0) cells) ∧
     ∃ init, RecAt rd (chain * x ^ keccakState) init ∧
-      ∃ out, ChainR init cells nb (.state .even) out ∧ RecAt rd (chain * x ^ keccakState * gen ^ keccakState) out
+      ∃ out, ChainR init cells nb 0 out ∧ RecAt rd (chain * x ^ keccakState * gen ^ keccakState) out
 
 /-- `CaFrameM` at the offsets `offs` and the cells `cells`. -/
 abbrev CaFrameAt (G nb : ℕ) (rd : Reader) (chain ent base lastg x : E) (offs cells : List E) : Prop :=
   offs.length = G ∧ cells.length = claimCells * G ∧
     (∀ j < G, ChildClaimAt rd ent (base * x ^ G) lastg j (offs.getD j 0) cells) ∧
     ∃ init, RecAt rd (chain * x ^ keccakState) init ∧
-      ∃ out, ChainR init cells nb (.state .even) out ∧ RecAt rd (chain * x ^ keccakState * gen ^ keccakState) out
+      ∃ out, ChainR init cells nb 0 out ∧ RecAt rd (chain * x ^ keccakState * gen ^ keccakState) out
 
 variable {rd : Reader} {C : CallRel}
 

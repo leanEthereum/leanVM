@@ -27,14 +27,14 @@ Transcribed from:
   twelve operand slots (`BYTECODE_OPERANDS = 12`), offsets as g-powers, a `SET` immediate as its
   three limbs, `KECCAK`'s eleven offsets and flag word, unused slots zero; `Program::from` stacks
   them at slots `3..16` (`OPCODE_SLOT = 3`);
-* `crates/verifier/src/layout.rs` (`keccak_flag_word`): `KECCAK`'s read layout and write mode as
+* `crates/verifier/src/layout.rs` (`keccak_flag_word`): `KECCAK`'s input layout and output layout as
   the bits of one word (`keccakFlagWord`).
 
 `entry i` is the bus entry of an instruction, the row `encode` gives; `instructionSlots i` is
 its sixteen-slot row, the entry at slots 3 to 15. Both are defined in `Spec.LeanIsa`, since
 the verifier receives a program through them; `decode`, here, consumes a thirteen-coordinate
 entry. It is exact: `decode v = some i ↔ v = entry i` (`decode_eq_some_iff`). Unknown opcodes,
-`KECCAK` flag words that name no read layout and write mode (`keccakFlags?`), and nonzero spare
+`KECCAK` flag words that name no input layout and output layout (`keccakFlags?`), and nonzero spare
 entry coordinates decode to `none`. These results establish the canonical entry boundary.
 
 `Program` already contains typed `LeanIsaInstruction` values, and `LeanIsaProgram.fetch` looks them
@@ -47,7 +47,7 @@ loading/correspondence theorem. Those interfaces require separate coverage or re
 * `SET_CONSTANT`'s three limbs ride slots 5, 6 and 7, coordinates 2, 3 and 4 of the entry;
   `KECCAK`'s eleven offsets and flag word ride slots 4 to 15 (`decode_entry` on every
   constructor).
-* A `KECCAK` flag word sets two bits, one of a read layout and one of a write mode: any other word
+* A `KECCAK` flag word sets two bits, one of an input layout and one of an output layout: any other word
   decodes to nothing (`keccakFlags?`).
 * A nonzero spare entry coordinate is not ignored. Each opcode table's bytecode tuple carries
   literal zeros in its spare coordinates (`flushes_*`, `crates/verifier/src/layout.rs`),
@@ -76,12 +76,12 @@ def opcode? (a : K) : Option Opcode :=
 /-- A flag word's bits: bit `k` of the word's number `n`. -/
 def wordBit (n k : ℕ) : Bool := n / 2 ^ k % 2 = 1
 
-/-- The `KECCAK` flags whose word `w` is, if any (`keccakFlagWord`): the first read layout and the
-first write mode whose bits are set, if their word is `w`. -/
+/-- The `KECCAK` flags whose word `w` is, if any (`keccakFlagWord`): the first input layout and the
+first output layout whose bits are set, if their word is `w`. -/
 def keccakFlags? (w : K) : Option KeccakFlags := do
-  let read ← KeccakLayout.all.find? fun l ↦ wordBit w.lane.toNat l.val
-  let write ← KeccakWrite.all.find? fun m ↦ wordBit w.lane.toNat (8 + m.val)
-  if keccakFlagWord ⟨read, write⟩ = w then some ⟨read, write⟩ else none
+  let input ← KeccakInputLayout.all.find? fun l ↦ wordBit w.lane.toNat l.val
+  let output ← KeccakOutputLayout.all.find? fun m ↦ wordBit w.lane.toNat (8 + m.val)
+  if keccakFlagWord ⟨input, output⟩ = w then some ⟨input, output⟩ else none
 
 /-- The spare coordinates `5..12` of an entry are zero. -/
 def Spare5 (v : Vector K 13) : Prop :=
@@ -133,18 +133,18 @@ theorem entry_getElem_zero (i : LeanIsaInstruction) : (busEntry i)[0] = i.opcode
 
 /-! ### The flag word -/
 
-/-- Bit `k` of the flag word of the flags `f`: set for their layout's bit and their write mode's. -/
+/-- Bit `k` of the flag word of the flags `f`: set for their layout's bit and their output layout's. -/
 def keccakFlagBit (f : KeccakFlags) (k : ℕ) : Bool :=
-  k = f.read.val || k = 8 + f.write.val
+  k = f.input.val || k = 8 + f.output.val
 
-/-- **The bits of a flag word** are its layout's and its write mode's. -/
+/-- **The bits of a flag word** are its layout's and its output layout's. -/
 theorem wordBit_keccakFlagWord (f : KeccakFlags) (k : ℕ) :
     wordBit (keccakFlagWord f).lane.toNat k = keccakFlagBit f k := by
-  have hr := f.read.isLt
-  have hw := f.write.isLt
-  have hlt : 2 ^ f.read.val < 2 ^ (8 + f.write.val) := Nat.pow_lt_pow_right (by decide) (by omega)
-  have hn : (keccakFlagWord f).lane.toNat = 2 ^ (8 + f.write.val) ||| 2 ^ f.read.val := by
-    have hw : 2 ^ (8 + f.write.val) ≤ 2 ^ 22 := Nat.pow_le_pow_right (by decide) (by omega)
+  have hr := f.input.isLt
+  have hw := f.output.isLt
+  have hlt : 2 ^ f.input.val < 2 ^ (8 + f.output.val) := Nat.pow_lt_pow_right (by decide) (by omega)
+  have hn : (keccakFlagWord f).lane.toNat = 2 ^ (8 + f.output.val) ||| 2 ^ f.input.val := by
+    have hw : 2 ^ (8 + f.output.val) ≤ 2 ^ 22 := Nat.pow_le_pow_right (by decide) (by omega)
     have h := Nat.two_pow_add_eq_or_of_lt hlt 1
     rw [mul_one] at h
     rw [← h, Nat.add_comm]
@@ -154,18 +154,18 @@ theorem wordBit_keccakFlagWord (f : KeccakFlags) (k : ℕ) :
   simp only [eq_comm]
 
 /-- The bit of a layout is set for it alone. -/
-theorem keccakFlagBit_read (f : KeccakFlags) (l : KeccakLayout) :
-    keccakFlagBit f l.val = decide (l = f.read) := by
+theorem keccakFlagBit_input (f : KeccakFlags) (l : KeccakInputLayout) :
+    keccakFlagBit f l.val = decide (l = f.input) := by
   have := l.isLt
-  rw [keccakFlagBit, show decide (l.val = 8 + f.write.val) = false by simp; omega, Bool.or_false,
+  rw [keccakFlagBit, show decide (l.val = 8 + f.output.val) = false by simp; omega, Bool.or_false,
     decide_eq_decide]
   exact Fin.val_inj
 
-/-- The bit of a write mode is set for it alone. -/
-theorem keccakFlagBit_write (f : KeccakFlags) (m : KeccakWrite) :
-    keccakFlagBit f (8 + m.val) = decide (m = f.write) := by
-  have := f.read.isLt
-  rw [keccakFlagBit, show decide (8 + m.val = f.read.val) = false by simp; omega, Bool.false_or,
+/-- The bit of an output layout is set for it alone. -/
+theorem keccakFlagBit_output (f : KeccakFlags) (m : KeccakOutputLayout) :
+    keccakFlagBit f (8 + m.val) = decide (m = f.output) := by
+  have := f.input.isLt
+  rw [keccakFlagBit, show decide (8 + m.val = f.input.val) = false by simp; omega, Bool.false_or,
     decide_eq_decide, Nat.add_left_cancel_iff]
   exact Fin.val_inj
 
@@ -180,8 +180,8 @@ private theorem find?_decide_eq {α : Type} [DecidableEq α] {a : α} {xs : List
 
 /-- The word of flags decodes to them. -/
 theorem keccakFlags?_word (f : KeccakFlags) : keccakFlags? (keccakFlagWord f) = some f := by
-  simp only [keccakFlags?, wordBit_keccakFlagWord, keccakFlagBit_read, keccakFlagBit_write, KeccakLayout.all,
-    KeccakWrite.all]
+  simp only [keccakFlags?, wordBit_keccakFlagWord, keccakFlagBit_input, keccakFlagBit_output, KeccakInputLayout.all,
+    KeccakOutputLayout.all]
   rw [find?_decide_eq (List.mem_finRange _), Option.bind_eq_bind, Option.bind_some,
     find?_decide_eq (List.mem_finRange _), Option.bind_eq_bind, Option.bind_some, ite_eq_left rfl]
 
@@ -201,7 +201,7 @@ theorem keccakFlags?_eq_some_iff {w : K} {f : KeccakFlags} :
 /-- Every instruction's entry decodes to it. -/
 theorem decode_entry (i : LeanIsaInstruction) : decode (busEntry i) = some i := by
   cases i with
-  | keccak om ocap oout flags =>
+  | keccak om o9 oout flags =>
     simp [decode, busEntry, opcode?_code, nine_self, keccakFlags?_word]
   | _ => simp [decode, busEntry, opcode?_code, ofLimbs_limb, Spare5]
 

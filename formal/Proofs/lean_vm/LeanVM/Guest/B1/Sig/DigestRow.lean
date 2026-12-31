@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.DigestRow
 
-  A fresh `KECCAK` in the even layout, as either scheme's message digest reads its input: the state
+  A fresh `KECCAK` in layout `0`, as either scheme's message digest reads its input: the state
   it permutes is its nine cells' bytes.
 -/
 
@@ -16,8 +16,8 @@ import Mathlib.Tactic.FinCases
 /-!
 # A fresh even row
 
-A message digest's input is nine cells read in the even layout over a zero capacity: eight of sixteen
-bytes, then the block's last eight bytes. `evenRow_iff`: under any write mode, the row holds exactly when
+A message digest's input is nine cells read in layout `0` over a zero capacity: eight of sixteen
+bytes, then the block's last eight bytes. `evenRow_iff`: under any output layout, the row holds exactly when
 the cells hold so many bytes and it writes one permutation of them.
 -/
 
@@ -27,11 +27,11 @@ open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Core.Value.Keccak
 
 @[expose] public section
 
-/-- **A fresh even row**, under any write mode: its cells hold sixteen bytes each, the last one eight. -/
-theorem evenRow_iff {w : KeccakWrite} {cells outs : List E} (hc : cells.length = 9) :
-    KeccakHolds ⟨.even, w⟩ (cells ++ [0, 0, 0, 0]) outs ↔
+/-- **A fresh even row**, under any output layout: its cells hold sixteen bytes each, the last one eight. -/
+theorem evenRow_iff {w : KeccakOutputLayout} {cells outs : List E} (hc : cells.length = 9) :
+    KeccakHolds ⟨0, w⟩ (cells ++ [0, 0, 0, 0]) outs ↔
       ((∀ c ∈ cells, c.limb 2 = 0) ∧ (cells.getD 8 0).limb 1 = 0) ∧
-        KeccakWrites ⟨.even, w⟩ (keccakF1600 (xorRate zeroState (cellsBytes cells))) outs := by
+        KeccakWrites ⟨0, w⟩ (keccakF1600 (xorRate zeroState (cellsBytes cells))) outs := by
   have hI : ∀ c : Fin 13, cellsOf (cells ++ [0, 0, 0, 0]) c = if c.val < 9 then cells.getD c 0 else 0 := by
     intro c
     rw [cellsOf]

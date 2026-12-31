@@ -157,7 +157,7 @@ def OpAt (M : ℕ → E) (fp : ℕ) (a : Track) : Op → Track → Prop
   | .jump c d f, a' => a.W (fp + c) ∧ a.W (fp + d) ∧ a.W (fp + f) ∧
       (M (fp + c) ≠ 0 → ∃ k < maxCells, (M (fp + f)).limb 0 = g ^ k) ∧ a' = a
   | .keccak ins out f, a' => (∀ c : Fin 13, a.W (kCell fp ins c)) ∧
-      a' = a.add fun c ↦ ∃ k < f.write.words, c = fp + (out + k)
+      a' = a.add fun c ↦ ∃ k < f.output.words, c = fp + (out + k)
 
 /-- **A tracked run** of `j` more steps of the reference `img` from the registers `(pc, fp)` with
 the track `a`: at the halting state, or each step's hints and instruction finding what they need,
@@ -761,29 +761,29 @@ theorem foldlM_inv {α : Type} (f : Mem → α → Except Fault Mem) (P : Mem �
       (hf m x m1 (by simp) h e1) e
 
 /-- The reference reads a `KECCAK`'s output run: a step of it that holds finds each of its cells. -/
-theorem keccak_out_reads {om : Vector K 9} {ocap : K} {f : KeccakFlags} {out : ℕ} {r r' : Registers K}
-    (hex : executeWith img.read r (.keccak om ocap (g ^ out) f) = some r') :
-    ∀ k < f.write.words, ∃ v, img.read (r.fp * (g ^ k * g ^ out)) = some v := by
+theorem keccak_out_reads {om : Vector K 9} {o9 : K} {f : KeccakFlags} {out : ℕ} {r r' : Registers K}
+    (hex : executeWith img.read r (.keccak om o9 (g ^ out) f) = some r') :
+    ∀ k < f.output.words, ∃ v, img.read (r.fp * (g ^ k * g ^ out)) = some v := by
   simp only [executeWith_keccak, Option.bind_eq_bind, Option.bind_eq_some_iff] at hex
   obtain ⟨cells, -, input, -, hrest⟩ := hex
   intro k hk
-  have h : ∀ c : Fin 13, c.val < (keccakWritten f.write (keccakF1600 input)).length →
-      img.read (r.fp * (g ^ c.val * g ^ out)) = some ((keccakWritten f.write (keccakF1600 input)).getD c.val 0) := by
+  have h : ∀ c : Fin 13, c.val < (keccakWritten f.output (keccakF1600 input)).length →
+      img.read (r.fp * (g ^ c.val * g ^ out)) = some ((keccakWritten f.output (keccakF1600 input)).getD c.val 0) := by
     simp only [guard] at hrest
     split_ifs at hrest with hw
     · exact hw
     · simp at hrest
-  have hk13 : k < 13 := Nat.lt_of_lt_of_le hk f.write.words_le
+  have hk13 : k < 13 := Nat.lt_of_lt_of_le hk f.output.words_le
   exact ⟨_, h ⟨k, hk13⟩ (by rw [length_keccakWritten]; exact hk)⟩
 
 theorem keccak_keeps (hκ : κ ≤ 28) (hk : Keeps (2 ^ κ) a s) (hwf : s.mem.WF) {om : Vector K 9}
-    {ocap : K} {f : KeccakFlags} {L : List ℕ} {out : ℕ}
-    (hL : List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset om ocap c) (List.finRange 13) L)
+    {o9 : K} {f : KeccakFlags} {L : List ℕ} {out : ℕ}
+    (hL : List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset om o9 c) (List.finRange 13) L)
     {r' : Registers K}
     (hex : executeWith img.read ⟨g ^ s.pc, g ^ s.fp⟩
-      (.keccak om ocap (g ^ out) f) = some r')
+      (.keccak om o9 (g ^ out) f) = some r')
     {s' : St} (e : runOp C s (.keccak L.toArray out f) = .ok s') :
-    Keeps (2 ^ κ) (a.add fun c ↦ ∃ k < f.write.words, c = s.fp + (out + k)) s' := by
+    Keeps (2 ^ κ) (a.add fun c ↦ ∃ k < f.output.words, c = s.fp + (out + k)) s' := by
   have hout := keccak_out_reads hex
   simp only [executeWith_keccak, Option.bind_eq_bind, Option.bind_eq_some_iff] at hex
   obtain ⟨inp, hinp, -⟩ := hex
@@ -801,7 +801,7 @@ theorem keccak_keeps (hκ : κ ≤ 28) (hk : Keeps (2 ^ κ) a s) (hwf : s.mem.WF
     have hr := hinp ((List.finRange 13)[j]'(by simp [hj']))
     rw [← h1, ← pow_add] at hr
     exact img_lt hκ (by simpa using hxl) (by simpa using hr)
-  have houtU : ∀ k < f.write.words, s.fp + (out + k) < 2 ^ κ := by
+  have houtU : ∀ k < f.output.words, s.fp + (out + k) < 2 ^ κ := by
     intro k hk'
     obtain ⟨v, hv⟩ := hout k hk'
     have hc : s.fp + (out + k) < maxCells := hwlt _ (by

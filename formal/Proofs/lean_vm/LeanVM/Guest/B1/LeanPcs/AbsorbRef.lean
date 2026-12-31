@@ -81,7 +81,7 @@ def apRef : Func ApName where
   body := unroll 0 pairCells (fun i => [.load (.v (.cell i)) (.v .blk) i]) ++
     recLoads .rc (.v .st) 0 ++
     absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
-          apMsg 2 (recTms .out) (.state .even) ++
+          apMsg 2 (recTms .out) 0 ++
     recLoads .out (.v .st) keccakState
   rets := []
 
@@ -91,7 +91,7 @@ after it. -/
 def AbsorbPairM (rd : Reader) : List E → List E → Prop
   | [blk, st], rets => rets = [] ∧ ∃ init, RecAt rd st init ∧
       ∃ cells : List E, cells.length = pairCells ∧ ReadsAt rd blk cells ∧
-        ∃ out, ChainR init cells 2 (.state .even) out ∧ RecAt rd (st * gen ^ keccakState) out
+        ∃ out, ChainR init cells 2 0 out ∧ RecAt rd (st * gen ^ keccakState) out
   | _, _ => False
 
 private theorem apMsg_eval (ρ : ApName → E) :
@@ -104,7 +104,7 @@ private theorem apRef_body_iff (ρ : ApName → E) :
       (∀ i < pairCells, LoadHolds rd (ρ .blk) i (ρ (.cell i))) ∧
         RecAt rd (ρ .st) ((recTms ApName.rc).map (Tm.eval ρ)) ∧
         Cmd.SatList rd ρ (absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
-          apMsg 2 (recTms .out) (.state .even)) ∧
+          apMsg 2 (recTms .out) 0) ∧
         RecAt rd (ρ .st * gen ^ keccakState) ((recTms ApName.out).map (Tm.eval ρ)) := by
   simp only [apRef, Cmd.satList_append, Cmd.satList_unroll, recLoads_iff, recAt_zero, Tm.eval,
     Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat, Nat.zero_le, true_implies, and_assoc]

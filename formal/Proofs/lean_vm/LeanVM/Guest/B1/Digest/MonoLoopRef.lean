@@ -92,7 +92,7 @@ def mlFrame (G nb : ℕ) (cS : E) : List (Cmd MlName) :=
     [.load (.mul (mlSlot G) (.const cS)) mlRec (monoRec + keccakState)] ++
     recLoads .rc mlRec 0 ++
     absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
-      (mlMsg (claimCells * G)) nb (recTms .out) (.state .even) ++
+      (mlMsg (claimCells * G)) nb (recTms .out) 0 ++
     recLoads .out mlRec monoRec
 
 /-- **A gap walk's frame loop's body**, `G` claims a frame, calling itself (`self`, relation `R`). -/
@@ -112,7 +112,7 @@ def MonoFrameM (G nb : ℕ) (cS : E) (rd : Reader) (chain mark x : E) : Prop :=
       (∀ j < G, MonoClaimAt rd slot0 mark gaps j cells) ∧
       LoadHolds rd (chain * x ^ monoRec) (monoRec + keccakState) (slotW slot0 gaps G * cS) ∧
       RecAt rd (chain * x ^ monoRec) init ∧
-      ∃ out, ChainR init cells nb (.state .even) out ∧ RecAt rd (chain * x ^ monoRec * gen ^ monoRec) out
+      ∃ out, ChainR init cells nb 0 out ∧ RecAt rd (chain * x ^ monoRec * gen ^ monoRec) out
 
 variable {rd : Reader} {C : CallRel}
 
@@ -171,7 +171,7 @@ theorem mlFrame_fwdAt {G nb : ℕ} {cS : E} {ρ : MlName → E}
         LoadHolds rd (ρ .chain * ρ .x ^ monoRec) (monoRec + keccakState)
           (slotW (ρ .slot0) (mlGaps ρ G) G * cS) ∧
         RecAt rd (ρ .chain * ρ .x ^ monoRec) ((recTms .rc).map (Tm.eval ρ)) ∧
-        ∃ out, ChainR ((recTms .rc).map (Tm.eval ρ)) cells nb (.state .even) out ∧
+        ∃ out, ChainR ((recTms .rc).map (Tm.eval ρ)) cells nb 0 out ∧
           RecAt rd (ρ .chain * ρ .x ^ monoRec * gen ^ monoRec) out := by
   rw [mlFrame, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append,
     Cmd.satList_append, Cmd.satList_unroll, recLoads_iff, recLoads_iff,
@@ -222,7 +222,7 @@ def MonoFrameAt (G nb : ℕ) (cS : E) (rd : Reader) (chain mark x slot0 : E) (in
       (∀ j < G, MonoClaimAt rd slot0 mark gaps j cells) ∧
       LoadHolds rd (chain * x ^ monoRec) (monoRec + keccakState) (slotW slot0 gaps G * cS) ∧
       RecAt rd (chain * x ^ monoRec) init ∧
-      ∃ out, ChainR init cells nb (.state .even) out ∧ RecAt rd (chain * x ^ monoRec * gen ^ monoRec) out
+      ∃ out, ChainR init cells nb 0 out ∧ RecAt rd (chain * x ^ monoRec * gen ^ monoRec) out
 
 theorem MonoFrameAt.frameM {G nb : ℕ} {cS chain mark x slot0 : E} {init gaps : List E}
     (h : MonoFrameAt G nb cS rd chain mark x slot0 init gaps) : MonoFrameM G nb cS rd chain mark x :=

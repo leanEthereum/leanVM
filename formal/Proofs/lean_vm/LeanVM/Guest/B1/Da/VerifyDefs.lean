@@ -89,7 +89,7 @@ def dpadOk (fn : Fn) : Bool := decide (fn.params = [.n (val% «da_pad» "roots")
 def commitTail : List (ℕ × ℕ) :=
   [(0, 0), (31, 0), (0, 0), (0, 0), (0, 9223372036854775808), (0, 0), (0, 0), (0, 0), (0, 0)]
 
-/-- A `KECCAK` in the odd layout, writing its state, that reads `r0, r1, r2, n` then `commitTail`
+/-- A `KECCAK` in layout `1`, writing its state, that reads `r0, r1, r2, n` then `commitTail`
 and writes `o0, o1, o2` first. -/
 def commitOk (atoms : List Atom) (r0 r1 r2 n o0 o1 o2 : V) : Bool :=
   atoms.any fun
@@ -99,7 +99,7 @@ def commitOk (atoms : List Atom) (r0 r1 r2 n o0 o1 o2 : V) : Bool :=
       ((ins.drop 4).zip commitTail).all fun p => atoms.any (isConstAt p.1 p.2.1 p.2.2)
     | _ => false
 
-/-- **The root's hash with the count**, in the odd layout: the first three cells of `countBlock`
+/-- **The root's hash with the count**, in layout `1`: the first three cells of `countBlock`
 permuted. -/
 theorem digestOdd_count (t : LeanPcs.Digest320) {r : ℕ} (hr : r ≤ LeanDa.maxRows) :
     digestOdd (LeanDa.shakeOver keccakF1600 (LeanPcs.digestBytes t ++ LeanDa.countBytes r)) =

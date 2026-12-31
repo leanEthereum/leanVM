@@ -109,7 +109,7 @@ def countBlock (t : Digest320) (n : ℕ) : KeccakState :=
   #v[t[0], t[1], t[2], t[3], t[4], n.toUInt64, 0, 0, 0, 0x1F, 0, 0, 0, 0, 0, 0,
     0x8000000000000000, 0, 0, 0, 0, 0, 0, 0, 0]
 
-/-- The cells `da_verify` hashes last, in the odd layout, the tree root `t` and the count `n`. -/
+/-- The cells `da_verify` hashes last, in layout `1`, the tree root `t` and the count `n`. -/
 def countCells (t : Digest320) (n : ℕ) : List E :=
   digestOdd t ++ [word n 0, 0, LeanPcs.padLo, 0, 0, LeanPcs.closeHi, 0, 0, 0, 0]
 

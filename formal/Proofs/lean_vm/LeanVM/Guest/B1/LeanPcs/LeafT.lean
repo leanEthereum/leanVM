@@ -20,7 +20,7 @@ import LeanVM.Guest.Data.ValNames.«lean_pcs_leaf1»
 `leafHashT m B` hints a row's `m` cells, the values from `2`, and hashes them, `keccak_cells cells st (pad :=
 LEAN_PCS_PAD) (out_odd := true)` (`LeanVM/Guest/Program/`): `B` chained `KECCAK`s, the halves of the cells two
 blocks share hinted before (`halvesT`), SHAKE256's padding added in the last block as constants, the last state
-written in the odd layout, where its first three cells are the digest. A leaf's body (`leanPcsLeaf0T`,
+written in layout `1`, where its first three cells are the digest. A leaf's body (`leanPcsLeaf0T`,
 `leanPcsLeaf1T`) hashes its row's cells, stores the row's fold at the query's cell `qFold` and returns the address
 of the last state.
 -/
@@ -70,10 +70,10 @@ def lfIns (m B h pr kL k : ℕ) : List V :=
   else (List.range 9).map (fun c ↦ V.n (lfIn m B kL k c)) ++
     (List.range 4).map fun c ↦ V.n (lfOut m B kL (k - 1) (9 + c))
 
-/-- Block `k`'s `KECCAK`: read in its layout, its state written in the next block's, the last block's in the odd one. -/
+/-- Block `k`'s `KECCAK`: read in its layout, its state written in the next block's, the last block's in layout `1`. -/
 def lfKeccak (m B h pr kL k : ℕ) : Atom :=
   .keccak (lfIns m B h pr kL k) ((List.range 13).map fun c ↦ V.n (lfOut m B kL k c))
-    (Ref.absorbFlags (.state .odd) B k)
+    (Ref.absorbFlags 1 B k)
 
 /-- Block `k` of a leaf's hash. -/
 def lfBlockT (m B h pr kL k : ℕ) : List Stmt :=

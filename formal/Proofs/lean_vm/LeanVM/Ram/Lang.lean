@@ -230,7 +230,7 @@ instance {α : Type} [MachineEncoding α] {n : ℕ} : MachineEncoding (Fin n →
 instance : MachineEncoding PublicInput := ⟨fun p ↦ .constructor 0 [encodeFiniteFunction p.lanes]⟩
 
 instance : MachineEncoding KeccakFlags :=
-  ⟨fun f ↦ .constructor 0 [encodeValue f.read, encodeValue f.write]⟩
+  ⟨fun f ↦ .constructor 0 [encodeValue f.input, encodeValue f.output]⟩
 
 instance : MachineEncoding LeanIsaInstruction where
   encodeValue

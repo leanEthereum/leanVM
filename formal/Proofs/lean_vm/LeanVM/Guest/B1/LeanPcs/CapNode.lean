@@ -17,7 +17,7 @@ import LeanVM.Core.Value.KeccakLayout
 # `lean_pcs_cap_node`
 
 `lean_pcs_cap_node(node, kid)` reads a cap node's two children, the six cells at `kid`, and the
-node's three cells at `node`, each a node in the odd layout. One `KECCAK` hashes the children, the
+node's three cells at `node`, each a node in layout `1`. One `KECCAK` hashes the children, the
 right one's lanes two a cell after the left one's cells, with SHAKE256's padding after eighty bytes
 (`capPairCells`). So its relation is that the node at `node` is the hash of the two at `kid`.
 -/
@@ -35,7 +35,7 @@ open _root_.LeanPcs
 
 theorem word_limb2 (a b : ℕ) : (word a b).limb 2 = 0 := K.ofBits_zero
 
-/-- A node's three cells, with the limbs of the odd layout, and the node read off them. -/
+/-- A node's three cells, with the limbs of layout `1`, and the node read off them. -/
 theorem nodeAt_cells {rd : Reader} {p : E} {d : Digest320} (h : NodeAt rd p d) :
     ∃ c0 c1 c2 : E, LoadHolds rd p 0 c0 ∧ LoadHolds rd p 1 c1 ∧ LoadHolds rd p 2 c2 ∧
       c0.limb 1 = 0 ∧ c0.limb 2 = 0 ∧ c1.limb 2 = 0 ∧ c2.limb 2 = 0 ∧ nodeOfCells c0 c1 c2 = d := by

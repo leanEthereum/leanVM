@@ -48,7 +48,7 @@ theorem oqPair_holds_iff {c0 c1 c2 c3 w o0 o1 : V} {pr : ℕ}
     (hw : σ w = word (2 ^ 63) 0) (h0 : (σ c0).limb 2 = 0) (h1 : (σ c1).limb 2 = 0)
     (h2 : (σ c2).limb 2 = 0) (h3 : (σ c3).limb 2 = 0) :
     (Atom.keccak [c0, c1, c2, c3, .n pr, .n (pr + 1), .n (pr + 1), .n (pr + 1), w,
-      .n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)] [o0, o1] (.mk .even .two)).Holds rd σ ↔
+      .n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)] [o0, o1] (.mk 0 8)).Holds rd σ ↔
     HashesPair (σ c0) (σ c1) (σ c2) (σ c3) (σ o0) (σ o1) := by
   have z1 := hz 0 (by omega); have z2 := hz 1 (by omega); have z3 := hz 2 (by omega)
   have z4 := hz 3 (by omega)
@@ -76,7 +76,7 @@ theorem hashesPair_hashPair (dl dr : Digest256) :
 /-- A pair hash's four digest cells have a zero top limb: its `KECCAK` reads them. -/
 theorem oqPair_tops {c0 c1 c2 c3 w o0 o1 : V} {pr : ℕ}
     (hK : (Atom.keccak [c0, c1, c2, c3, .n pr, .n (pr + 1), .n (pr + 1), .n (pr + 1), w,
-      .n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)] [o0, o1] (.mk .even .two)).Holds rd σ) :
+      .n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)] [o0, o1] (.mk 0 8)).Holds rd σ) :
     (σ c0).limb 2 = 0 ∧ (σ c1).limb 2 = 0 ∧ (σ c2).limb 2 = 0 ∧ (σ c3).limb 2 = 0 := by
   obtain ⟨-, -, hk⟩ := hK
   have ht := ((keccakHolds_cells (odd := false) rfl).mp hk).1.1
@@ -86,7 +86,7 @@ theorem oqPair_hash {c0 c1 c2 c3 w o0 o1 : V} {pr : ℕ}
     (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0)
     (hw : σ w = word (2 ^ 63) 0)
     (hK : (Atom.keccak [c0, c1, c2, c3, .n pr, .n (pr + 1), .n (pr + 1), .n (pr + 1), w,
-      .n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)] [o0, o1] (.mk .even .two)).Holds rd σ) :
+      .n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)] [o0, o1] (.mk 0 8)).Holds rd σ) :
     HashesPair (σ c0) (σ c1) (σ c2) (σ c3) (σ o0) (σ o1) :=
   have ⟨t0, t1, t2, t3⟩ := oqPair_tops hK
   (oqPair_holds_iff hpad hz hw t0 t1 t2 t3).mp hK
@@ -136,7 +136,7 @@ theorem oqStep_sound {A d0 pr l c : ℕ} {bit : Bool}
       else [V.n (oqNode A d0 l), .n (oqNode A d0 l + 1), .n (oqSib A l),
         .n (oqSib A l + 1)]) ++
       [V.n pr, .n (pr + 1), .n (pr + 1), .n (pr + 1), .n c, .n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)])
-    [.n (oqNode A d0 (l + 1)), .n (oqNode A d0 (l + 1) + 1)] (.mk .even .two)) ∈ _)
+    [.n (oqNode A d0 (l + 1)), .n (oqNode A d0 (l + 1) + 1)] (.mk 0 8)) ∈ _)
   simp only [Atom.Holds] at a0
   unfold NodeAt at hnode hsib ⊢
   cases bit

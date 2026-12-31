@@ -172,7 +172,7 @@ theorem keccakOutD_iff (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp oout 
 
 /-- **`keccakOutD` is the step's output check.** -/
 theorem keccakOutD_written (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp oout : K)
-    (write : KeccakWrite) (s : KeccakState) :
+    (write : KeccakOutputLayout) (s : KeccakState) :
     keccakOutD d κ mem fp oout (packState s) 0 write.ranges = true ↔
       ∀ k : Fin 13, k.val < (keccakWritten write s).length →
         readD d κ mem (fp * (g ^ k.val * oout)) = some ((keccakWritten write s).getD k.val 0) := by
@@ -217,13 +217,13 @@ def execD (d : Dict) (kc : KConsts) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Re
         some (if c = 0 then r.next else ⟨e.limb 0, f.limb 0⟩)
       else none
     | _, _, _ => none
-  | .keccak om ocap oout f =>
-    match readCellsD d κ mem r.fp (keccakInputCellOffset om ocap) kc.cells with
+  | .keccak om o9 oout f =>
+    match readCellsD d κ mem r.fp (keccakInputCellOffset om o9) kc.cells with
     | some cells =>
-      match keccakInputD f.read cells kc.cells with
+      match keccakInputD f.input cells kc.cells with
       | some input =>
         let s := keccakFD kc.pi kc.rho kc.rc input
-        if keccakOutD d κ mem r.fp oout (packState s) 0 f.write.ranges then some r.next
+        if keccakOutD d κ mem r.fp oout (packState s) 0 f.output.ranges then some r.next
         else none
       | none => none
     | none => none
@@ -257,14 +257,14 @@ theorem execD_eq (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Registers 
     simp only [execD, executeWith]
     cases readD d κ mem (r.fp * oc) <;> cases readD d κ mem (r.fp * od) <;>
       cases readD d κ mem (r.fp * of) <;> simp [guard_bind]
-  | keccak om ocap oout f =>
+  | keccak om o9 oout f =>
     simp only [execD, executeWith_keccak, readCellsD_eq, Option.bind_eq_bind]
     simp only [KConsts.std, ← keccakInputD_eq]
-    cases readCells (readD d κ mem) r.fp (keccakInputCellOffset om ocap) with
+    cases readCells (readD d κ mem) r.fp (keccakInputCellOffset om o9) with
     | none => rfl
     | some cells =>
       simp only [Option.bind_some]
-      cases keccakInputD f.read cells (List.finRange 13) with
+      cases keccakInputD f.input cells (List.finRange 13) with
       | none => rfl
       | some input =>
         simp only [Option.bind_some, keccakFD_eq, guard_bind, keccakOutD_written,

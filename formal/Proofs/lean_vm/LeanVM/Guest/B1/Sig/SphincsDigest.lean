@@ -205,11 +205,11 @@ theorem sp_claim_sound (hs : Cmd.SatList rd ρ sphincsRef) :
 
 /-! ## `H_msg`'s row -/
 
-/-- **`H_msg`'s output**: the two cells of a fresh `two` row over cells whose bytes begin the padded
+/-- **`H_msg`'s output**: the two cells of a fresh row in layouts `0` and `8` over cells whose bytes begin the padded
 block of `data` are Keccak-256 of `data`. -/
 theorem sp_digest_row {cells : List E} (hlen : cells.length = 9) {o0 o1 : E} {data : List UInt8}
     (hd : data.length < 136) (hblk : (cellsBytes cells).take 136 = padBlock data)
-    (h : KeccakHolds ⟨.even, .two⟩ (cells ++ [0, 0, 0, 0]) [o0, o1]) :
+    (h : KeccakHolds ⟨0, 8⟩ (cells ++ [0, 0, 0, 0]) [o0, o1]) :
     (o0, o1) = digestHalves (keccak256 data) := by
   have hw := ((evenRow_iff hlen).mp h).2
   rw [keccak256_one _ hd, ← hblk, show (136 : ℕ) = rate from rfl, xorRate_take]

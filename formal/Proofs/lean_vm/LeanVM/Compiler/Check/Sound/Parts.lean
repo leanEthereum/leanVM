@@ -37,7 +37,7 @@ def plain (o : LOp) : Bool :=
 
 /-- Two `KECCAK`s have the same flags: the flag words set the same bits. -/
 def sameFlags (f g : KeccakFlags) : Bool :=
-  Nat.beq f.read.val g.read.val && Nat.beq f.write.val g.write.val
+  Nat.beq f.input.val g.input.val && Nat.beq f.output.val g.output.val
 
 theorem sameFlags_eq {f g : KeccakFlags} (h : sameFlags f g = true) : f = g := by
   obtain ⟨r, w⟩ := f

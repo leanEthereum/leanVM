@@ -80,10 +80,10 @@ theorem xor_row_not_sendsOf (next : Registers K) (rA rB rC rbc : K) (data : Prov
 /-! ## The words a `KECCAK` reads and writes -/
 
 /-- Thirteen words read, and the thirteen of a state, two or one written. -/
-example {κ : ℕ} (mem : MemoryImage κ) (fp : K) (om : Vector K 9) (ocap oout : K) :
-    ([.state .odd, .two, .value, .cut 3].map fun write ↦
-      (readAddrs mem fp (.keccak om ocap oout ⟨.head, write⟩)).length) = [26, 15, 14, 15] := by
-  simp [readAddrs, KeccakWrite.length_ranges]
+example {κ : ℕ} (mem : MemoryImage κ) (fp : K) (om : Vector K 9) (o9 oout : K) :
+    ([1, 8, 9, 13].map fun write ↦
+      (readAddrs mem fp (.keccak om o9 oout ⟨2, write⟩)).length) = [26, 15, 14, 15] := by
+  simp [readAddrs, KeccakOutputLayout.length_ranges]
 
 /-! ## The `JUMP` witness -/
 

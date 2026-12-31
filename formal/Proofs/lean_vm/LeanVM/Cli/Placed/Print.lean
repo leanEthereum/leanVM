@@ -81,7 +81,7 @@ def pHints (hs : List LHint) : String := pList (hs.map pHint)
 
 /-- The name of a `KECCAK`'s flags (`Flags.lean`): the two bits its flag word sets. -/
 def flagsName (f : KeccakFlags) : String :=
-  s!"kf{f.read.val}_{8 + f.write.val}"
+  s!"kf{f.input.val}_{8 + f.output.val}"
 
 def pOp : LOp → String
   | .mulNextFrame a b c => s!"(.mulNextFrame {a} {b} {c})"

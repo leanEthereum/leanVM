@@ -98,12 +98,12 @@ def absorbIns (tk sp : Nat → Tm X) (st P : List (Tm X)) (B b : Nat) : List (Tm
 
 /-- Block `b`'s flags among `B`: its layout; each block but the last writes its state in the next
 block's layout, the last under the mode `last`. -/
-def absorbFlags (last : KeccakWrite) (B b : Nat) : KeccakFlags :=
-  ⟨cellLayout (inLayout b), if b + 1 = B then last else .state (cellLayout (inLayout (b + 1)))⟩
+def absorbFlags (last : KeccakOutputLayout) (B b : Nat) : KeccakFlags :=
+  ⟨cellLayout (inLayout b), if b + 1 = B then last else .asInput (cellLayout (inLayout (b + 1)))⟩
 
 /-- **A chain over the cells `P`** in `B` blocks from the state `st`: the shared cells split, then one `KECCAK` a block,
 the last into `out` under the mode `last`, the others into their states' cells `tk`. -/
-def absorbCmds (tk sp : Nat → Tm X) (st P : List (Tm X)) (B : Nat) (out : List (Tm X)) (last : KeccakWrite) :
+def absorbCmds (tk sp : Nat → Tm X) (st P : List (Tm X)) (B : Nat) (out : List (Tm X)) (last : KeccakOutputLayout) :
     List (Cmd X) :=
   appR (splitCmds sp P B) (unroll 0 B fun b =>
     [.keccak (absorbIns tk sp st P B b) (if b + 1 = B then out else spongeState tk b) (absorbFlags last B b)])
@@ -111,7 +111,7 @@ def absorbCmds (tk sp : Nat → Tm X) (st P : List (Tm X)) (B : Nat) (out : List
 /-- **`keccak_cells msg out`**, `msg` of `m` cells, `out` two cells. The padding is a function of `m` alone, so the kernel
 evaluates it once per length. -/
 def sponge (tk sp : Nat → Tm X) (msg : List (Tm X)) (m : Nat) (out : List (Tm X)) : List (Cmd X) :=
-  absorbCmds tk sp [] (appR msg ((padTail m).map Tm.const)) (blocks m) out .two
+  absorbCmds tk sp [] (appR msg ((padTail m).map Tm.const)) (blocks m) out 8
 
 private theorem modify_append_ge {α : Type} (r : List α) (f : α → α) :
     ∀ (l : List α) {i : Nat}, l.length ≤ i → (l ++ r).modify i f = l ++ r.modify (i - l.length) f
@@ -213,7 +213,7 @@ theorem cellsOf_absorbIns (ρ : X → E) (tk sp : Nat → Tm X) (st P : List (Tm
 
 section Absorb
 
-variable {rd : Reader} {ρ : X → E} {tk sp : Nat → Tm X} {st P out : List (Tm X)} {B : Nat} {last : KeccakWrite}
+variable {rd : Reader} {ρ : X → E} {tk sp : Nat → Tm X} {st P out : List (Tm X)} {B : Nat} {last : KeccakOutputLayout}
   {S0 : KeccakState}
 
 /-- A chain's commands, on words: the halves tied to the shared cells, and each block's `KECCAK`. -/
@@ -320,7 +320,7 @@ theorem sponge_digest {rd : Reader} {ρ : X → E} (tk sp : Nat → Tm X) (msg :
     rfl
   have hB0 : 0 < B := by rw [hBc]; exact Nat.succ_pos _
   have hW := absorbCmds_writes (st := []) (S0 := zeroState) hB0 (fun c ↦ (cellsOfState_zero false c).symm) h
-  have htwo : (absorbFlags .two B (B - 1)).write = .two := by
+  have htwo : (absorbFlags 8 B (B - 1)).output = 8 := by
     simp only [absorbFlags, show B - 1 + 1 = B by omega, ↓reduceIte]
   -- Its digest is Keccak-256 of the message.
   have hdig : digestOf (absorbChunks B zeroState (cellsBytes (P.map (Tm.eval ρ)))) = keccak256 (cellsBytes cs) := by
@@ -380,7 +380,7 @@ theorem hash2_iff {l0 l1 r0 r1 o0 o1 : E} (h0 : l0.limb 2 = 0) (h1 : l1.limb 2 =
   · rw [padCells_pair]
     interval_cases c <;> simp [hash2Msgs, LeanVM.Core.word, K.ofBits_zero, limb_zero, h0, h1, h2, h3]
   rw [HashesPair, ← hash2_digest, digestHalves_digestOf, Prod.mk.injEq] at h
-  exact (keccakWrites_two rfl).mpr h
+  exact (keccakWrites_8 rfl).mpr h
 
 end
 end LeanVM.Guest.Ref

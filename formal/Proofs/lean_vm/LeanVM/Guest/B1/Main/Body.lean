@@ -147,9 +147,9 @@ def mDaIns : List V :=
     .n (val% «main» "da_close"), .n (val% «main» "da_cap0"), .n (val% «main» "da_cap1"),
     .n (val% «main» "da_cap2"), .n (val% «main» "da_cap3")]
 
-/-- That `KECCAK`'s flags: it reads the odd layout, the root's lane `0` alone in the first word, and writes its two
+/-- That `KECCAK`'s flags: it reads layout `1`, the root's lane `0` alone in the first word, and writes its two
 digest cells. -/
-def daFlags : KeccakFlags := .mk .odd .two
+def daFlags : KeccakFlags := .mk 1 8
 
 noncomputable def daOk : Bool :=
   let D := mDa
@@ -278,7 +278,7 @@ theorem daKeccak_sound {a b c d e o0 o1 : E}
     (h : KeccakHolds daFlags [a, b, c, d, e, word 1 0, word 0 0, word 0 0, word 0 9223372036854775808,
       word 0 0, word 0 0, word 0 0, word 0 0] [o0, o1]) :
     d.limb 2 = 0 ∧ [o0, o1] = digestCells (keccak256 (firstBytes 8 a ++ cellsBytes [b, c, d, e])) := by
-  obtain ⟨⟨a2, -, -, d2, -, -, -, -, -, -, -, -, -, a1⟩, hw⟩ := (keccakHolds_odd rfl).mp h
+  obtain ⟨⟨a2, -, -, d2, -, -, -, -, -, -, -, -, -, a1⟩, hw⟩ := (keccakHolds_1 rfl).mp h
   refine ⟨d2, ?_⟩
   have ha : a = E.ofLimbs (a.limb 0) 0 0 := by
     conv_lhs => rw [eq_ofLimbs a, a1, a2]
@@ -304,7 +304,7 @@ theorem daKeccak_sound {a b c d e o0 o1 : E}
   have hk : keccak256 msg = digestOf (absorbBlock zeroState (padBlock msg)) := by
     rw [keccak256_eq_absorbChunks, padBytes, show msg.length / rate = 0 by rw [hlen]; rfl]
     simp [absorbChunks, absorbBlock_take]
-  obtain ⟨h0, h1⟩ := (keccakWrites_two rfl).mp hw
+  obtain ⟨h0, h1⟩ := (keccakWrites_8 rfl).mp hw
   rw [hk, digestCells, digestHalves_digestOf, h0, h1]
 
 /-- **The direct DA check's digest**, on its atoms: `top_limb(z)` hints `z`'s top limb (the low limb of `z · Y_TOWER`),
