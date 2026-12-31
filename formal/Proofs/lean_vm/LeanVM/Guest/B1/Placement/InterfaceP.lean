@@ -29,7 +29,7 @@ then ascending first column: `stackOffsets`'s order), stores each group's base o
 and lays every column out from its group's base. It returns `g^(Σ 2^κ)` over the committed columns
 and the buffer of their `g^offset`.
 
-The committed columns are `placementsOf`'s: every global column but those with a `q_keccak` slot and
+The committed columns are `placementsOf`'s: every global column but
 the `KECCAK` virtual columns (`committedCols`), in global order. A committed column's source and
 adjustment are `colKappaKey`'s: the memory's columns the memory's, the bytecode's its log size
 `BYTECODE_LOG`, `q_keccak` the `KECCAK` table's plus its slot bits, a table's columns their table's.
@@ -58,9 +58,9 @@ export LeanVM.Protocol.Verifier (nGlobalCols columnKappas_length)
 abbrev nPlaceTables : ℕ := guest_const% N_TABLES
 
 /-- The committed columns, in global order (`placementsOf`'s `blockCols`): every column
-but those with a `q_keccak` slot and the `KECCAK` virtual columns. -/
+but the `KECCAK` virtual columns. -/
 def committedCols (n : ℕ) : List ℕ :=
-  (List.range n).filter fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakVirtualColumns
+  (List.range n).filter fun c ↦ c ∉ keccakVirtualColumns
 
 /-- The committed columns' sizes, in that order. -/
 def committedKappas (kappas : List ℕ) : List ℕ := (committedCols kappas.length).map (kappas.getD · 0)
