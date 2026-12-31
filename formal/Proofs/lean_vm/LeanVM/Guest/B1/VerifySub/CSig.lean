@@ -486,9 +486,9 @@ theorem vs_bodyVals : VsBodyVals S bs sqE outs (vsσ rd (vsWo kw bs ra outs) arg
       rw [show vsWv 0 = 27 from rfl] at this
       rw [this]; rfl
     push := by
-      have hp := vs_pushProd (rd := rd) (w := vsWo kw bs ra outs) hl 59 (by rw [nPush_eq]; norm_num)
+      have hp := vs_pushProd (rd := rd) (w := vsWo kw bs ra outs) hl 55 (by rw [nPush_eq]; norm_num)
       refine hp.trans ?_
-      rw [show 59 + 1 = nPush by rw [nPush_eq], ChildSegs.pushT, ← vs_prod_gen, List.map_map]
+      rw [show 55 + 1 = nPush by rw [nPush_eq], ChildSegs.pushT, ← vs_prod_gen, List.map_map]
       refine congrArg List.prod (List.map_congr_left ?_)
       intro b hb
       have hb := List.mem_range.1 hb

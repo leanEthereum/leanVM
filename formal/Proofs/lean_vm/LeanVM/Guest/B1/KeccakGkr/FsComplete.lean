@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Fs.Templates
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Core.Value.Tower
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Data.List.GetD
 import LeanVM.Guest.B1.Digest.PairComplete
 
 /-!
