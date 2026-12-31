@@ -282,7 +282,7 @@ theorem sp_junks (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader rd) (hb :
 
 /-! ## The digest's cells -/
 
-theorem sp_wordN_split (lo hi : ℕ) (h : lo < 2 ^ 64) : wordN (2 ^ 64 * hi + lo) = word lo hi := by
+theorem sp_wordN_split {lo hi : ℕ} (h : lo < 2 ^ 64) (h' : hi < 2 ^ 64) : wordN (2 ^ 64 * hi + lo) = word lo hi := by
   unfold wordN
   congr 1 <;> omega
 
@@ -328,6 +328,8 @@ theorem sp_digest_cells (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader rd
   set jhi : ℕ := (2 ^ 21 * j4 ^^^ 2 ^ 24 * n0) ^^^ 2 ^ 56 * j1 with hjhi
   have hlo : jlo < 2 ^ 64 :=
     Nat.xor_lt_two_pow (by omega) (by omega)
+  have hhi : jhi < 2 ^ 64 :=
+    Nat.xor_lt_two_pow (Nat.xor_lt_two_pow (by omega) (by omega)) (by omega)
   refine ⟨fun q => if q = 1 then 2 ^ 64 * jhi + jlo else 0, ?_, ?_, ?_⟩
   · intro s hs t ht h1 h2
     have hu := spUsed s hs t ht h1 h2
@@ -363,9 +365,9 @@ theorem sp_digest_cells (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader rd
       rw [mul_comm]; exact spw_two_pow_mul (by omega)
     have m1 : word j1 0 * word (2 ^ 56) 0 = word (2 ^ 56 * j1) 0 := by
       rw [mul_comm]; exact spw_two_pow_mul (by omega)
-    rw [hd1, c1, e1, e2, e3, e4, e0, m2, m3, m4, m0, m1, spw_add3, spy_mul, spCellN]
+    rw [hd1, c1, e1, e2, e3, e4, e0, m2, m3, m4, m0, m1, spw_add3, ← y_word, spy_mul, spCellN]
     simp only [Nat.reduceAdd, ↓reduceIte]
-    rw [← wordN_add, sp_wordN_split jlo jhi hlo, add_assoc, add_assoc, spw_add, spw_add]
+    rw [← wordN_add, sp_wordN_split hlo hhi, add_assoc, add_assoc, spw_add, spw_add]
     simp only [Nat.xor_zero, Nat.zero_xor]
     rfl
 
