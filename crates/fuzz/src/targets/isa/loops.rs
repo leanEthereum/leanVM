@@ -99,8 +99,11 @@ pub fn one_loop(
         0 => src.range(2, 24),
         1 => src.range(22, 30),
         2 => src.range(30, 80),
+        // Long loops of short bodies: runs near the proving caps.
+        3 if !in_fn && src.chance(1, 4) => src.range(1000, 6000),
         _ => src.range(80, 400),
     };
+    let steps = if n >= 1000 { src.size(6) } else { src.size(40) };
     let frames = if src.bool() && !in_fn {
         Frames::Hinted
     } else {
@@ -285,7 +288,7 @@ pub fn one_loop(
             body.op(Op::Deref { o1: ptr, o2, o3: w });
         }
     }
-    for _ in 0..src.size(40) {
+    for _ in 0..steps {
         if body.full() {
             break;
         }

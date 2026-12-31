@@ -7,7 +7,7 @@ use super::asm::{Frame, Prog, addr, valid_flags, word};
 use super::random::ONE;
 use super::{Case, STATIC_BASE, check, program};
 use crate::honest::Witness;
-use crate::{Ctx, Outcome, Source};
+use crate::{Ctx, Outcome, Severity, Source};
 use isa::{BitsDest, KeccakFlags, Op, RHint};
 use primitives::field::F192;
 use std::collections::HashMap;
@@ -42,7 +42,19 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         9 => hint_out_of_range(src, ctx),
         _ => halt_elsewhere(src),
     };
-    check(src, ctx, &case, "isa-edge")
+    let outcome = check(src, ctx, &case, "isa-edge");
+    if which != 9 {
+        return outcome;
+    }
+    // A hint's parameters out of range reach the executor only from a hand-built program: `lean_vm` exposes no
+    // program, and the guest's are the compiler's, pinned by `guest/digests.txt`. So a panic there is Low.
+    outcome.map_err(|f| {
+        if f.key.contains("panic at") {
+            f.with_severity(Severity::Low)
+        } else {
+            f
+        }
+    })
 }
 
 /// `ops`, then a `SET` of cell `pad` to `1` up to a power of two at least `2^min_log` long, then the halt slot.
@@ -137,7 +149,9 @@ fn tables(src: &mut Source, ctx: &Ctx) -> Case {
         ops.push(set(input + c, v));
     }
     let out = input + 17;
-    let results = out + 13;
+    // Each flag word without `val` writes its own run of 13 cells: rows of one word write the same words.
+    let words: Vec<KeccakFlags> = valid_flags().iter().copied().filter(|f| !f.val).collect();
+    let results = out + 13 * words.len() as u32;
     for i in 0..xor as u32 {
         ops.push(Op::Xor {
             a: 4,
@@ -160,29 +174,18 @@ fn tables(src: &mut Source, ctx: &Ctx) -> Case {
     for _ in 0..jump {
         ops.push(Op::Jump { oc: 3, od: 4, of: 2 });
     }
-    let flags = *src.pick(valid_flags());
-    let flags = if flags.val {
-        KeccakFlags { val: false, ..flags }
-    } else {
-        flags
-    };
-    let flags = if flags.word().is_some() {
-        flags
-    } else {
-        KeccakFlags {
-            state: true,
-            ..KeccakFlags::default()
-        }
-    };
+    let mixed = src.bool();
+    let fixed = src.below(words.len());
     for _ in 0..keccak {
+        let w = if mixed { src.below(words.len()) } else { fixed };
         ops.push(Op::Keccak {
             m: [input, input + 1, input + 2, input + 3],
             tail: input + 4,
             b8: input + 8,
             cap: input + 9,
-            out,
+            out: out + 13 * w as u32,
             x: [input + 13, input + 15],
-            flags,
+            flags: words[w],
         });
     }
     let main_frame = r3 + deref as u32 + 1;
