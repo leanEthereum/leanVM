@@ -1,5 +1,5 @@
-//! The KECCAK row model built from the instruction's description, shared by the verifier's layout tests and
-//! `bench/tests/identical_proofs.rs`, independent of every implementation.
+//! The KECCAK row model built from the instruction's description, on bytes, shared by the verifier's layout tests, the
+//! prover's and `bench/tests/identical_proofs.rs`, independent of every implementation.
 
 /// A xorshift generator, the verifier having no dependencies.
 pub struct Rng(pub u64);
@@ -13,13 +13,73 @@ impl Rng {
     }
 }
 
-/// A state's value: its first 20 bytes.
-pub fn value(h: &[u64; 25]) -> [u8; 20] {
-    let mut v = [0u8; 20];
-    v[..8].copy_from_slice(&h[0].to_le_bytes());
-    v[8..16].copy_from_slice(&h[1].to_le_bytes());
-    v[16..].copy_from_slice(&h[2].to_le_bytes()[..4]);
-    v
+/// A memory word, its three limbs.
+pub type Word = [u64; 3];
+
+/// The offsets of the packed layouts and of the cut writes.
+pub const OFFSETS: [usize; 5] = [2, 6, 10, 14, 18];
+
+/// A layout of the rate's 136 bytes in nine words.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Rate {
+    Even,
+    Odd,
+    Head,
+    Packed(usize),
+}
+
+/// A write mode.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    State(Rate),
+    Two,
+    Value,
+    Cut(usize),
+}
+
+/// A flag word, read by name: bit 0 `odd`, 1 `head`, 2 to 6 `packed_s`, 7 `out_odd`, 8 to 12 `out_packed_s`, 13
+/// `state`, 14 `two`, 15 `value`, 16 to 20 `cut_t`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Flags {
+    pub read: Rate,
+    pub mode: Mode,
+}
+
+impl Flags {
+    /// The flags of a valid word.
+    pub fn of(word: u64) -> Self {
+        let f = |k: usize| word >> k & 1 == 1;
+        let offset = |from: usize| (0..5).find(|&k| f(from + k)).map(|k| OFFSETS[k]);
+        let read = match (f(0), f(1), offset(2)) {
+            (true, _, _) => Rate::Odd,
+            (_, true, _) => Rate::Head,
+            (_, _, Some(s)) => Rate::Packed(s),
+            _ => Rate::Even,
+        };
+        let out = match (f(7), offset(8)) {
+            (true, _) => Rate::Odd,
+            (_, Some(s)) => Rate::Packed(s),
+            _ => Rate::Even,
+        };
+        let mode = match (f(13), f(14), f(15)) {
+            (true, _, _) => Mode::State(out),
+            (_, true, _) => Mode::Two,
+            (_, _, true) => Mode::Value,
+            _ => Mode::Cut(offset(16).expect("a write mode")),
+        };
+        Self { read, mode }
+    }
+
+    /// The description's validity rule: no bit from 21 on, at most one of bits 0 to 6, exactly one of bits 13 to 20, at
+    /// most one of bits 7 to 12 and only with `state`.
+    pub fn valid(word: u64) -> bool {
+        let ones = |from: usize, to: usize| (from..to).filter(|&k| word >> k & 1 == 1).count();
+        word >> 21 == 0
+            && ones(0, 7) <= 1
+            && ones(13, 21) == 1
+            && ones(7, 13) <= 1
+            && (ones(7, 13) == 0 || word >> 13 & 1 == 1)
+    }
 }
 
 /// Up to eight bytes, little endian.
@@ -29,53 +89,8 @@ pub fn le(b: &[u8]) -> u64 {
     u64::from_le_bytes(x)
 }
 
-/// The lanes of message cell `cell`'s low and high limbs: in the even layout cell `c < 8` holds lanes `2c` and `2c + 1`
-/// and cell 8 lane 16, in the odd one cell 0's high limb lane 0 and cell `c >= 1` lanes `2c - 1` and `2c`.
-pub fn cell_lanes(odd: bool, cell: usize) -> (Option<usize>, Option<usize>) {
-    match (odd, cell) {
-        (true, 0) => (None, Some(0)),
-        (true, c) => (Some(2 * c - 1), Some(2 * c)),
-        (false, 8) => (Some(16), None),
-        (false, c) => (Some(2 * c), Some(2 * c + 1)),
-    }
-}
-
-/// A flag word, read by name: bit 0 `odd`, 1 `out_odd`, 2 `val`, 3 `state`, 4 `two`, 5 to 12 `place = 2c`.
-#[derive(Clone, Copy, Debug)]
-pub struct Flags {
-    pub odd: bool,
-    pub out_odd: bool,
-    pub val: bool,
-    pub state: bool,
-    pub two: bool,
-    /// The byte offset of a placed write.
-    pub place: Option<usize>,
-}
-
-impl Flags {
-    pub fn of(word: u64) -> Self {
-        let f = |k: usize| word >> k & 1 == 1;
-        Self {
-            odd: f(0),
-            out_odd: f(1),
-            val: f(2),
-            state: f(3),
-            two: f(4),
-            place: (0..8).find(|&c| f(5 + c)).map(|c| 2 * c),
-        }
-    }
-
-    /// The description's validity rule: no bit from 13 on, exactly one write mode (the state, its first two cells or a
-    /// placed write), the odd output layout only for the state, the value slots read only on an even row.
-    pub fn valid(word: u64) -> bool {
-        let x = Self::of(word);
-        let modes = (word >> 5 & 0xff).count_ones() + u32::from(x.state) + u32::from(x.two);
-        word >> 13 == 0 && modes == 1 && !(x.out_odd && !x.state) && !(x.val && x.odd)
-    }
-}
-
-/// The input's bytes, lanes little endian.
-pub fn input_bytes(a: &[u64; 25]) -> [u8; 200] {
+/// A state's bytes, lanes little endian.
+pub fn state_bytes(a: &[u64; 25]) -> [u8; 200] {
     let mut bytes = [0u8; 200];
     for (l, lane) in a.iter().enumerate() {
         bytes[8 * l..8 * l + 8].copy_from_slice(&lane.to_le_bytes());
@@ -83,63 +98,62 @@ pub fn input_bytes(a: &[u64; 25]) -> [u8; 200] {
     bytes
 }
 
-/// The limb on `lane` of a message cell that a row of `fl` with input `a` reads. A limb with no lane is the fill limb
-/// `fill`. Under `val` the input's bytes 42 to 82 are the value slots', zero in the message cells.
-pub fn message_limb(fl: Flags, a: &[u64; 25], lane: Option<usize>, fill: u64) -> u64 {
-    let Some(l) = lane else {
-        return fill;
-    };
-    let mut bytes = a[l].to_le_bytes();
-    for (k, byte) in bytes.iter_mut().enumerate() {
-        if fl.val && (42..82).contains(&(8 * l + k)) {
-            *byte = 0;
+/// The word holding `bytes`, at most 24, from its byte 0, zero beyond.
+pub fn word_of(bytes: &[u8]) -> Word {
+    let mut b = [0u8; 24];
+    b[..bytes.len()].copy_from_slice(bytes);
+    [le(&b[..8]), le(&b[8..16]), le(&b[16..])]
+}
+
+/// The rate's bytes each of the nine words holds in `layout`, `[a, b)`, but for the even layout's word 8 and the odd
+/// one's word 0, which hold a fill limb.
+pub fn ranges(layout: Rate) -> [(usize, usize); 9] {
+    match layout {
+        Rate::Even => std::array::from_fn(|c| (16 * c, 16 * c + 16)),
+        Rate::Odd => std::array::from_fn(|c| ((16 * c).saturating_sub(8), 16 * c + 8)),
+        #[rustfmt::skip]
+        Rate::Head => [
+            (0, 16), (16, 32), (32, 42), (42, 62), (62, 82), (82, 102), (102, 122), (122, 136), (0, 0),
+        ],
+        Rate::Packed(s) => {
+            let mut ranges = [(0, 0); 9];
+            ranges[0] = (0, s);
+            let mut at = s;
+            for range in &mut ranges[1..] {
+                if at < 136 {
+                    *range = (at, (at + 20).min(136));
+                    at += 20;
+                }
+            }
+            ranges
         }
     }
-    u64::from_le_bytes(bytes)
 }
 
-/// The four cells the value slots `o_x0` and `o_x1` read: under `val` input bytes 42 to 62 and 62 to 82, each at a
-/// slot's bytes 0 to 20, zero at its bytes 20 to 32; zero without.
-pub fn slot_cells(fl: Flags, a: &[u64; 25]) -> [[u64; 2]; 4] {
-    if !fl.val {
-        return [[0; 2]; 4];
+/// The nine message words holding the rate of `state` in `layout`, a fill limb `fill`.
+pub fn message_words(layout: Rate, state: &[u8; 200], fill: u64) -> [Word; 9] {
+    let ranges = ranges(layout);
+    std::array::from_fn(|c| match (layout, c) {
+        (Rate::Even, 8) => [le(&state[128..136]), fill, 0],
+        (Rate::Odd, 0) => [fill, le(&state[0..8]), 0],
+        _ => word_of(&state[ranges[c].0..ranges[c].1]),
+    })
+}
+
+/// The four capacity cells of `state`: lanes 17 to 24, two to a cell.
+pub fn capacity_cells(state: &[u8; 200]) -> [Word; 4] {
+    std::array::from_fn(|k| word_of(&state[136 + 16 * k..152 + 16 * k]))
+}
+
+/// The words a row of mode `mode` writes from `out` on, of the output `h`.
+pub fn writes(mode: Mode, h: &[u8; 200]) -> Vec<Word> {
+    match mode {
+        Mode::State(layout) => message_words(layout, h, 0)
+            .into_iter()
+            .chain(capacity_cells(h))
+            .collect(),
+        Mode::Two => vec![word_of(&h[..16]), word_of(&h[16..32])],
+        Mode::Value => vec![word_of(&h[..20])],
+        Mode::Cut(t) => vec![word_of(&h[..t]), word_of(&h[t..20])],
     }
-    let bytes = input_bytes(a);
-    let slot = |at: usize| {
-        let v = &bytes[at..at + 20];
-        [[le(&v[..8]), le(&v[8..16])], [le(&v[16..]), 0]]
-    };
-    let ([c0, c1], [c2, c3]) = (slot(42), slot(62));
-    [c0, c1, c2, c3]
-}
-
-/// The cells a placed write at byte `o` writes: two, or three when the value passes byte 32.
-pub fn placed_cells(o: usize) -> usize {
-    (o + 20).div_ceil(16)
-}
-
-/// The cells a row of `fl` writes from `out` on, `(offset, value)`, the output `h`, a placed write's cells' prior
-/// bytes `prior` (six limbs, the first `2 placed_cells(o)` read).
-pub fn writes(fl: Flags, h: &[u64; 25], prior: [u64; 6]) -> Vec<(u64, [u64; 2])> {
-    if let Some(o) = fl.place {
-        let mut bytes = [0u8; 48];
-        for (k, limb) in prior.iter().enumerate() {
-            bytes[8 * k..8 * k + 8].copy_from_slice(&limb.to_le_bytes());
-        }
-        bytes[o..o + 20].copy_from_slice(&value(h));
-        return (0..placed_cells(o))
-            .map(|c| (c as u64, [le(&bytes[16 * c..][..8]), le(&bytes[16 * c + 8..][..8])]))
-            .collect();
-    }
-    (0..if fl.two { 2 } else { 13 })
-        .map(|k| {
-            let (lo, hi) = if k < 9 {
-                cell_lanes(fl.out_odd, k)
-            } else {
-                (Some(2 * k - 1), Some(2 * k))
-            };
-            let lane = |l: Option<usize>| l.map_or(0, |l| h[l]);
-            (k as u64, [lane(lo), lane(hi)])
-        })
-        .collect()
 }

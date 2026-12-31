@@ -59,15 +59,6 @@ pub struct Execution {
     /// Legitimate unconstrained cells are absent by construction, not by
     /// exemption: a range-check touch only links its two cells, reading neither,
     /// and an arithmetic back-solve writes its operand before reading it.
-    ///
-    /// A placed `KECCAK` write is the exception this list does not show: it keeps its
-    /// cells' bytes outside the 20-byte value (`fill_b`, `part_b`, `part_a`,
-    /// `fill_a`) without an instruction read, so in a cell nothing wrote before they
-    /// are zero here and prover-chosen in a proof. The program must pin them: never
-    /// read such a cell, read it only as a `val` slot of a value placed at byte 0,
-    /// whose bytes 20 to 32 the row pins to zero, or write the cell whole with a
-    /// value it computes. A whole write of a hinted value pins them only as far as
-    /// the program constrains the hint.
     pub unconstrained_reads: Vec<u32>,
     pub(crate) trace: Trace, // rows + final access-count columns, emitted in the same walk
 }
@@ -197,7 +188,7 @@ pub enum Fault {
     HaltOutsideMain { fp: u32 },
     /// Too many instructions: runaway recursion, or a loop that never ends.
     StepLimit,
-    /// A `KECCAK` cell holds bits its read form pins otherwise.
+    /// A word a `KECCAK` reads holds a byte beyond those its layout gives it.
     KeccakInput { cell: u32 },
 }
 
@@ -229,9 +220,9 @@ fn word(w: F192) -> String {
     format!("{:x}:{:x}:{:x}", w.c2, w.c1, w.c0)
 }
 
-/// A `KECCAK` cell's word from its two lanes: its top limb is zero.
-fn cell_word([c0, c1]: isa::Limbs) -> F192 {
-    F192::new(c0, c1, 0)
+/// A word a `KECCAK` writes, from its limbs.
+fn cell_word([c0, c1, c2]: isa::Limbs) -> F192 {
+    F192::new(c0, c1, c2)
 }
 
 /// Bit `j` of a word read as a 192-bit integer, `c0` its low limb.
@@ -271,7 +262,7 @@ impl std::fmt::Display for Fault {
             ),
             Self::HaltOutsideMain { fp } => write!(f, "the halt pc reached in frame {fp}, not main's"),
             Self::StepLimit => write!(f, "step limit of {MAX_STEPS} exceeded (runaway recursion?)"),
-            Self::KeccakInput { cell } => write!(f, "KECCAK: cell {cell} holds bits its form pins otherwise"),
+            Self::KeccakInput { cell } => write!(f, "KECCAK: cell {cell} holds a byte beyond its layout's"),
         }
     }
 }
@@ -1382,53 +1373,32 @@ pub(super) fn walk<M: Machine>(
             }
             Op::Keccak { .. } => {
                 use crate::keccak::ROW_CELLS;
-                use verifier::layout::KECCAK_READ_CELLS;
                 let k = isa::KeccakOp::of(&op);
                 let fl = k.flags;
                 // The counts in flush order, so a cell two operands alias still pairs each access with its own count.
                 // A cell not written keeps count 0.
                 let mut r = [0; ROW_CELLS];
-                // The message cells, then the capacity cells, then the value slots' cells.
-                let mut reads = [[0; 2]; KECCAK_READ_CELLS];
-                let mut cells = [0u32; KECCAK_READ_CELLS];
+                // The message words, then the capacity cells.
+                let mut reads = [[0; 3]; isa::STATE_CELLS];
+                let mut cells = [0u32; isa::STATE_CELLS];
                 for (c, cell) in cells.iter_mut().enumerate() {
                     let (offset, step) = k.cell_parts(c);
                     *cell = at(at(fp, offset)?, step)?;
                 }
                 for (c, read) in reads.iter_mut().enumerate() {
                     let (word, count) = m.read(cells[c]);
-                    // A cell's read carries a zero top limb, so a word with one set has no row.
-                    if word.c2 != 0 {
-                        return Err(fail(Fault::KeccakInput { cell: cells[c] }));
-                    }
-                    (*read, r[c]) = ([word.c0, word.c1], count);
+                    (*read, r[c]) = (word.to_limbs(), count);
                 }
                 let (mut lanes, fill) =
-                    isa::keccak_input(fl, &reads).map_err(|c| fail(Fault::KeccakInput { cell: cells[c] }))?;
+                    isa::keccak_input(fl.read, &reads).map_err(|c| fail(Fault::KeccakInput { cell: cells[c] }))?;
                 keccak_steps.push(lanes);
                 primitives::hash::keccak_f(&mut lanes);
-                // The written cells' counts follow the reads'.
-                let writes = KECCAK_READ_CELLS;
+                // The written words' counts follow the reads'.
                 let base = at(fp, k.out())?;
-                let placed = if let Some(o) = fl.place {
-                    // A prior top limb that is set conflicts with the write's zero one.
-                    let low = |w: F192| [w.c0, w.c1];
-                    let cells = (0..fl.written() as u32)
-                        .map(|c| at(base, c))
-                        .collect::<Result<Vec<_>, _>>()?;
-                    let prior: Vec<_> = cells.iter().map(|&c| low(m.get(c))).collect();
-                    let (words, fills) = isa::place_value(&prior, &lanes, o.into());
-                    for (j, (&cell, word)) in cells.iter().zip(words).enumerate() {
-                        r[writes + j] = m.put_counted(cell, cell_word(word))?;
-                    }
-                    fills
-                } else {
-                    let state = isa::cells_of_state(fl.out_odd, &lanes);
-                    for (j, word) in state.into_iter().take(fl.written()).enumerate() {
-                        r[writes + j] = m.put_counted(at(base, j as u32)?, cell_word(word))?;
-                    }
-                    [0; 4]
-                };
+                let words = isa::keccak_writes(fl.write, &lanes);
+                for (j, word) in words.into_iter().take(fl.written()).enumerate() {
+                    r[isa::STATE_CELLS + j] = m.put_counted(at(base, j as u32)?, cell_word(word))?;
+                }
                 m.row(Table::Keccak, keccak.len());
                 keccak.push(Krow {
                     pc,
@@ -1436,7 +1406,6 @@ pub(super) fn walk<M: Machine>(
                     r,
                     bytecode_read,
                     fill,
-                    placed,
                 });
                 pc += 1;
             }

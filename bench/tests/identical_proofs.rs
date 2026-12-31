@@ -9,14 +9,14 @@
 
 use aggregation::{AggregateClaims, AggregateError, AggregateProof, OutputClaims, signers_cache};
 use dispatch::{__tiers_here, __with_tier, Tier, TieredProver as P};
-use isa::{CompiledProgram, KeccakFlags, Op, Program, RHint};
+use isa::{CompiledProgram, KeccakFlags, Op, Program, RHint, RateLayout, WriteMode};
 use verifier::E;
 
 // The verifier's layout tests read the flags this file does not.
 #[allow(dead_code)]
 #[path = "../../crates/verifier/tests/support/keccak_model.rs"]
 mod keccak_model;
-use keccak_model::{Flags, Rng, cell_lanes, message_limb, slot_cells, writes};
+use keccak_model::{Flags, Mode, Rate, Rng, Word, capacity_cells, message_words, state_bytes, writes};
 
 /// The proofs, the three leaves', the node's and the second-level node's, then why the prover refuses a forged child.
 fn proofs() -> ([Vec<u8>; 5], Option<AggregateError>) {
@@ -246,60 +246,57 @@ fn deref_offset_past_the_used_cells_proves_identically() {
 // Rows built from the row model (`keccak_model`), independently of the executor: their expected output cells are set
 // before the row runs, so an executor computing anything else faults on a written cell.
 
-/// One `KECCAK` row and the cells around it, as the row model gives them.
+/// One `KECCAK` row and the words around it, as the row model gives them.
 struct Case {
     flags: KeccakFlags,
-    /// The message cells.
-    cells: [(u64, u64); 9],
+    /// The message words.
+    cells: [Word; 9],
     /// The capacity cells.
-    cap: [(u64, u64); 4],
-    /// The value slots' four cells.
-    slots: [(u64, u64); 4],
-    /// The cells from `out` after the row, `None` for one it does not write.
-    out: [Option<(u64, u64)>; 13],
+    cap: [Word; 4],
+    /// The words from `out` after the row, `None` for one it does not write.
+    out: [Option<Word>; 13],
 }
 
-/// A random row of `fl` from the row model. A placed write's cells hold random bytes around the value.
+/// A random row of `fl` from the row model.
 fn case(rng: &mut Rng, fl: KeccakFlags) -> Case {
     let model = Flags::of(fl.word().expect("a valid flag word"));
     let a: [u64; 25] = std::array::from_fn(|_| rng.next());
     let fill = rng.next();
-    let cells = std::array::from_fn(|c| {
-        let limb = |lane| message_limb(model, &a, lane, fill);
-        let (lo, hi) = cell_lanes(fl.in_odd, c);
-        (limb(lo), limb(hi))
-    });
-    let cap = std::array::from_fn(|k| (a[17 + 2 * k], a[18 + 2 * k]));
-    let slots = slot_cells(model, &a).map(|[lo, hi]| (lo, hi));
+    let input = state_bytes(&a);
     let mut h = a;
     keccak256::keccak_f(&mut h);
-    let prior = std::array::from_fn(|_| rng.next());
     let mut out = [None; 13];
-    for (k, [lo, hi]) in writes(model, &h, prior) {
-        out[k as usize] = Some((lo, hi));
+    for (k, word) in writes(model.mode, &state_bytes(&h)).into_iter().enumerate() {
+        out[k] = Some(word);
     }
     Case {
         flags: fl,
-        cells,
-        cap,
-        slots,
+        cells: message_words(model.read, &input, fill),
+        cap: capacity_cells(&input),
         out,
     }
 }
 
 /// Every `KECCAK` flag combination a bytecode word encodes.
 fn valid_flags() -> Vec<KeccakFlags> {
+    let layout = |rate: Rate| match rate {
+        Rate::Even => RateLayout::Even,
+        Rate::Odd => RateLayout::Odd,
+        Rate::Head => RateLayout::Head,
+        Rate::Packed(s) => RateLayout::Packed(s),
+    };
     let words = (0..1u64 << verifier::layout::KECCAK_FLAGS).filter(|&w| verifier::keccak_flags_are_valid(w));
     words
         .map(|word| {
             let f = Flags::of(word);
             let flags = KeccakFlags {
-                in_odd: f.odd,
-                out_odd: f.out_odd,
-                val: f.val,
-                state: f.state,
-                two: f.two,
-                place: f.place.map(|o| o as u8),
+                read: layout(f.read),
+                write: match f.mode {
+                    Mode::State(rate) => WriteMode::State(layout(rate)),
+                    Mode::Two => WriteMode::Two,
+                    Mode::Value => WriteMode::Value,
+                    Mode::Cut(t) => WriteMode::Cut(t),
+                },
             };
             assert_eq!(flags.word(), Some(word), "{f:?}");
             flags
@@ -307,18 +304,18 @@ fn valid_flags() -> Vec<KeccakFlags> {
         .collect()
 }
 
-/// A program running `cases`, case `i`'s cells from `64 + 32 i`: its nine message cells, four capacity cells, the
-/// value slots' four cells and thirteen output cells.
+/// A program running `cases`, case `i`'s cells from `64 + 32 i`: its nine message words, four capacity cells and
+/// thirteen output words.
 fn model_program(cases: &[Case]) -> Program {
     let mut prog = Vec::new();
     let base = |i: usize| 64 + 32 * i as u32;
-    let set = |o: u32, (lo, hi): (u64, u64)| Op::Set {
+    let set = |o: u32, [c0, c1, c2]: Word| Op::Set {
         o,
-        k: E::new(lo, hi, 0),
+        k: E::new(c0, c1, c2),
     };
     for (i, c) in cases.iter().enumerate() {
         let b = base(i);
-        let read = c.cells.iter().chain(&c.cap).chain(&c.slots).map(|&v| Some(v));
+        let read = c.cells.iter().chain(&c.cap).map(|&v| Some(v));
         let cells = read.chain(c.out.iter().copied()).enumerate();
         prog.extend(cells.filter_map(|(k, v)| Some(set(b + k as u32, v?))));
     }
@@ -326,11 +323,8 @@ fn model_program(cases: &[Case]) -> Program {
         let b = base(i);
         prog.push(Op::Keccak {
             m: std::array::from_fn(|k| b + k as u32),
-            tail: b + 4,
-            b8: b + 8,
             cap: b + 9,
-            out: b + 17,
-            x: [b + 13, b + 15],
+            out: b + 13,
             flags: c.flags,
         });
     }
@@ -342,55 +336,48 @@ fn model_program(cases: &[Case]) -> Program {
 #[test]
 fn keccak_rows_of_every_flag_word_follow_the_model() {
     let flags = valid_flags();
-    assert_eq!(flags.len(), 33, "the valid flag words");
+    assert_eq!(flags.len(), 112, "the valid flag words");
     let mut rng = Rng(0x1234_5678_9abc_def1);
     let cases: Vec<Case> = flags.iter().map(|&f| case(&mut rng, f)).collect();
     assert_proves_identically(&model_program(&cases), &[], &[1], "every flag word");
 }
 
-/// An even row placing its value at byte 8 of the cells from `b8`, the message cell it reads: the cell's low limb is
-/// lane 16, kept, and its high limb, the read limb with no lane, is the value's bytes 0 to 8, which the row also
-/// writes. Every tier proves the row that reads and writes one cell alike, and the proof verifies.
+/// A row in the head layout of a state whose words 5, 6 and 8 and whose capacity are zero, read from one zero cell:
+/// its operands alias, and each access has a count of its own. Every tier proves it alike, and the proof verifies.
 #[test]
-fn keccak_row_reading_and_writing_one_cell_proves_identically() {
+fn keccak_row_reading_one_cell_many_times_proves_identically() {
     let mut rng = Rng(0x5eed_0b8b_8b8b_0001);
-    // The state: the message's rate lanes 0..17 in the even layout, then the capacity's.
-    let a: [u64; 25] = std::array::from_fn(|_| rng.next());
-    let mut h = a;
-    keccak256::keccak_f(&mut h);
-    let kept = rng.next();
-    // Cells 2..10 the message, 10 also the first cell written, 11 the second, 12..16 the capacity, 16..20 the
-    // slots.
-    let mut cells: Vec<(u32, (u64, u64))> = (0..8)
-        .map(|c| (2 + c, (a[2 * c as usize], a[2 * c as usize + 1])))
-        .collect();
-    cells.push((10, (a[16], h[0])));
-    cells.push((11, (h[1], h[2] & 0xffff_ffff | kept << 32)));
-    cells.extend((0..4).map(|k| (12 + k, (a[17 + 2 * k as usize], a[18 + 2 * k as usize]))));
-    cells.extend((16..20).map(|c| (c, (0, 0))));
-    let mut prog: Vec<Op> = (cells.iter())
-        .map(|&(o, (lo, hi))| Op::Set {
+    let mut a: [u64; 25] = std::array::from_fn(|_| rng.next());
+    // Words 5 and 6 are bytes 82 to 122, and the capacity is lanes 17 to 24.
+    let mut bytes = state_bytes(&a);
+    bytes[82..122].fill(0);
+    bytes[136..].fill(0);
+    for (l, lane) in a.iter_mut().enumerate() {
+        *lane = u64::from_le_bytes(bytes[8 * l..8 * l + 8].try_into().unwrap());
+    }
+    let words = message_words(Rate::Head, &bytes, 0);
+    let mut prog: Vec<Op> = (words.iter().zip(2..))
+        .map(|(&[c0, c1, c2], o)| Op::Set {
             o,
-            k: E::new(lo, hi, 0),
+            k: E::new(c0, c1, c2),
         })
         .collect();
+    // The capacity run is cells 10 to 13: cell 10 is word 8, zero.
+    prog.extend((11..14).map(|o| Op::Set { o, k: E::ZERO }));
     prog.push(Op::Keccak {
-        m: [2, 3, 4, 5],
-        tail: 6,
-        b8: 10,
-        cap: 12,
-        out: 10,
-        x: [16, 18],
+        m: [2, 3, 4, 5, 6, 10, 10, 9, 10],
+        cap: 10,
+        out: 20,
         flags: KeccakFlags {
-            place: Some(8),
-            ..KeccakFlags::default()
+            read: RateLayout::Head,
+            write: WriteMode::Value,
         },
     });
-    assert_proves_identically(&program(prog, [], 64).unwrap(), &[], &[1], "out = b8, place = 8");
+    assert_proves_identically(&program(prog, [], 64).unwrap(), &[], &[1], "aliased reads");
 }
 
-/// A `KECCAK` row with two faults, a set top limb in a read cell and a capacity cell past the address space, is refused
-/// with the same fault in every tier: every address before any read.
+/// A `KECCAK` row with two faults, a set top limb in a read word and a capacity cell past the address space, is
+/// refused with the same fault in every tier: every address before any read.
 #[test]
 fn keccak_faults_are_reported_in_one_order() {
     let ops = vec![
@@ -399,16 +386,10 @@ fn keccak_faults_are_reported_in_one_order() {
             k: E::new(1, 1, 1),
         },
         Op::Keccak {
-            m: [2, 2, 2, 2],
-            tail: 2,
-            b8: 2,
+            m: [2; 9],
             cap: (1 << 28) - 1,
             out: 40,
-            x: [2, 2],
-            flags: KeccakFlags {
-                state: true,
-                ..KeccakFlags::default()
-            },
+            flags: KeccakFlags::even(WriteMode::State(RateLayout::Even)),
         },
         Op::Set { o: 3, k: E::ZERO },
         Op::Xor { a: 0, b: 0, c: 0 },
@@ -423,62 +404,46 @@ fn keccak_faults_are_reported_in_one_order() {
     assert!(refused.is_err());
 }
 
-/// A row whose cells hold bits their reads pin otherwise is refused alike in every tier: under `val` a message cell
-/// with a value byte set (lane 5's byte 42, lane 9, lane 10's bytes 80 and 81) or a slot with a byte from 20 on set,
-/// without `val` a slot set. A flag word no verifier accepts, `val` on an odd row, is no program.
+/// A row whose words hold a byte beyond those their layout gives them is refused alike in every tier: the header's
+/// third word past its ten bytes, a value past its twenty, an empty word, a packed layout's first word past its two
+/// bytes, an even word's top limb. Flags that name no word, a state written in the head layout, are no program.
 #[test]
 fn keccak_rows_breaking_a_read_are_refused_identically() {
-    /// A message cell's limb, or a slot cell's.
-    enum At {
-        Cell(usize, bool),
-        Slot(usize, bool),
-    }
-    let flags = valid_flags();
-    let val = *flags.iter().find(|f| f.val).unwrap();
-    let none = *flags.iter().find(|f| !f.val).unwrap();
+    let reading = |read| KeccakFlags {
+        read,
+        write: WriteMode::Value,
+    };
+    // The layout, the word, its limb and the bit set there.
     let forgeries = [
-        (val, At::Cell(2, true), 16),
-        (val, At::Cell(4, true), 31),
-        (val, At::Cell(5, false), 0),
-        (val, At::Cell(5, false), 15),
-        (val, At::Slot(1, false), 32),
-        (val, At::Slot(3, true), 63),
-        (none, At::Slot(0, false), 0),
-        (none, At::Slot(3, true), 63),
+        (RateLayout::Head, 2, 1, 16),
+        (RateLayout::Head, 3, 2, 32),
+        (RateLayout::Head, 8, 0, 0),
+        (RateLayout::Packed(2), 0, 0, 16),
+        (RateLayout::Packed(18), 7, 2, 63),
+        (RateLayout::Even, 0, 2, 0),
+        (RateLayout::Odd, 5, 2, 7),
     ];
     let mut rng = Rng(0x0f0f_1234_5678_9abc);
-    for (f, at, bit) in forgeries {
-        let mut row = case(&mut rng, f);
-        let limb = |(lo, hi): &mut (u64, u64), high: bool| if high { *hi ^= 1 << bit } else { *lo ^= 1 << bit };
-        match at {
-            At::Cell(c, high) => limb(&mut row.cells[c], high),
-            At::Slot(k, high) => limb(&mut row.slots[k], high),
-        }
+    for (read, word, limb, bit) in forgeries {
+        let mut row = case(&mut rng, reading(read));
+        row.cells[word][limb] ^= 1 << bit;
         let public_input = [E::new(3, 0, 0), E::new(5, 0, 0)];
-        let refused = prove_identically(&model_program(&[row]), public_input, &[], 1, &format!("{f:?}"));
+        let refused = prove_identically(&model_program(&[row]), public_input, &[], 1, &format!("{read:?}"));
         assert!(
             refused
                 .as_ref()
-                .is_err_and(|e| e.contains("holds bits its form pins otherwise")),
-            "{f:?}: {:?}",
+                .is_err_and(|e| e.contains("holds a byte beyond its layout's")),
+            "{read:?}: {:?}",
             refused.map(drop)
         );
     }
-    let val_odd = KeccakFlags {
-        in_odd: true,
-        val: true,
-        state: true,
-        ..Default::default()
-    };
-    assert_eq!(val_odd.word(), None);
+    let head_state = KeccakFlags::even(WriteMode::State(RateLayout::Head));
+    assert_eq!(head_state.word(), None);
     let keccak = Op::Keccak {
-        m: [3, 4, 5, 6],
-        tail: 7,
-        b8: 11,
+        m: [3; 9],
         cap: 12,
         out: 20,
-        x: [16, 18],
-        flags: val_odd,
+        flags: head_state,
     };
     assert!(program(vec![keccak], [], 32).is_err());
 }

@@ -7,7 +7,7 @@ use verifier::K;
 use verifier::layout::{BUS_BITS, OP_DEREF, OP_JUMP, OP_KECCAK, OP_MUL, OP_SET, OP_XOR};
 
 /// Operand slots of a bytecode tuple, after the opcode.
-const BYTECODE_OPERANDS: usize = 11;
+const BYTECODE_OPERANDS: usize = 12;
 
 /// The bus tuple coordinate of the opcode: a bytecode tuple leads with its tag, pc and read count.
 const OPCODE_SLOT: usize = 3;
@@ -43,7 +43,7 @@ impl Deref for Program {
 
 impl Program {
     /// The program, or why the verifier would refuse its bytecode: one not a power of two long, longer than
-    /// `2^MAX_LOG_BYTECODE`, or a `KECCAK` whose flags combine as no bytecode word may.
+    /// `2^MAX_LOG_BYTECODE`, or a `KECCAK` whose flags name no bytecode word.
     pub fn new(compiled: CompiledProgram) -> Result<Self, verifier::VerifierError> {
         let n = compiled.prog.len();
         let mut stacked = vec![0; n << BUS_BITS];
@@ -127,18 +127,23 @@ mod tests {
         }
     }
 
-    /// A placed write at an odd byte or from byte 16 is no flag bit, and flags the verifier rejects, here two write
-    /// modes, encode no word.
+    /// A packed layout or a cut at an offset that is none of the five, and a state written in the head layout, encode
+    /// no word; a valid word's flags are read back from it.
     #[test]
     fn invalid_keccak_flags_have_no_word() {
-        use crate::KeccakFlags;
-        let placed = |o| KeccakFlags {
-            place: Some(o),
-            ..KeccakFlags::default()
-        };
-        assert!(placed(14).word().is_some());
-        assert_eq!(placed(16).word(), None);
-        assert_eq!(placed(3).word(), None);
-        assert_eq!(KeccakFlags { two: true, ..placed(0) }.word(), None);
+        use crate::{KeccakFlags, RateLayout, WriteMode};
+        let flags = |read, write| KeccakFlags { read, write };
+        assert_eq!(flags(RateLayout::Packed(4), WriteMode::Two).word(), None);
+        assert_eq!(flags(RateLayout::Even, WriteMode::Cut(20)).word(), None);
+        assert_eq!(flags(RateLayout::Even, WriteMode::State(RateLayout::Head)).word(), None);
+        assert_eq!(
+            flags(RateLayout::Even, WriteMode::State(RateLayout::Packed(3))).word(),
+            None
+        );
+        let valid = flags(RateLayout::Packed(18), WriteMode::State(RateLayout::Packed(2)));
+        let word = valid.word().expect("a valid word");
+        assert_eq!(word, 1 << 6 | 1 << 8 | 1 << 13);
+        assert_eq!(KeccakFlags::of_word(word), Some(valid));
+        assert_eq!(KeccakFlags::of_word(word | 1 << 14), None);
     }
 }

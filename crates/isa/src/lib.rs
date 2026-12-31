@@ -5,7 +5,7 @@
 //! [`Stats`].
 //! [`disassemble`] renders bytecode.
 //! [`pretty_integer`] and [`pretty_f64`] format the counts the prover and the benchmarks print.
-//! [`keccak_input`] and [`place_value`] are `KECCAK`'s semantics on memory words, which the executor runs.
+//! [`keccak_input`] and [`keccak_writes`] are `KECCAK`'s semantics on memory words, which the executor runs.
 
 mod disassemble;
 mod export_hints;
@@ -17,15 +17,17 @@ mod text;
 
 pub use disassemble::disassemble;
 pub use keccak::{
-    KECCAK_OPERAND_OUT, KeccakOp, Limbs, cells_of_state, keccak_cell, keccak_input, place_value, state_of_cells,
+    KECCAK_OPERAND_CAP, KECCAK_OPERAND_OUT, KeccakOp, Limbs, cells_of_state, keccak_input, keccak_writes,
+    state_of_cells,
 };
 pub use pretty::{pretty_f64, pretty_integer};
 pub use program::{Program, g_pow};
 pub use stats::Stats;
 use std::collections::HashMap;
+pub use verifier::layout::{KECCAK_PACKED, Limb, RateLayout, WriteMode};
 use verifier::{E, K};
 
-/// Message cells a `KECCAK` reads: a block's nine, the rate lanes 0..17 in a layout.
+/// Message words a `KECCAK` reads: a block's nine, the rate's 136 bytes in a layout.
 pub const RATE_CELLS: usize = verifier::layout::KECCAK_READS;
 /// Capacity cells a `KECCAK` reads, lanes 17..25 two to a cell ([`Op::Keccak`]'s `cap`).
 pub const CAP_CELLS: usize = verifier::layout::KECCAK_CAP_CELLS;
@@ -118,78 +120,54 @@ pub enum Op {
         od: u32,
         of: u32,
     },
-    /// `KECCAK`: the Keccak-f\[1600\] permutation of a state whose rate lanes 0..17 nine message cells give, from their
-    /// byte 0, or from byte 8 under `in_odd` (`verifier::layout::keccak_cell_lanes`): four independently addressed
-    /// cells `m`, four consecutive cells from `tail`, and the cell `b8`; and whose capacity lanes 17..25 the four cells
-    /// from `cap` give. Under `val` (an even row) input bytes 42..62 and 62..82 are the values of the slots `x[0]` and
-    /// `x[1]`, each two cells holding a 20-byte value at their bytes 0..20 and zero at 20..32, and the message cells
-    /// hold zero there; without, both slots hold zero.
+    /// `KECCAK`: the Keccak-f\[1600\] permutation of a state whose rate, its bytes 0..136, the nine message words at
+    /// the offsets `m` give in the layout `flags.read` (`verifier::layout::RateLayout`), each word holding a run of the
+    /// rate's bytes from its byte 0 and zero beyond, and whose capacity lanes 17..25 the four cells from `cap` give.
     ///
-    /// The output, in one mode: under `state` the state's thirteen cells from `out`, its rate from byte 0 or, under
-    /// `out_odd`, byte 8; under `two` its first two cells, 32 bytes; under `place = o` its first 20 bytes at byte `o`
-    /// of the cells from `out`, two, or three when `o = 14`; the executor keeps the cells' other bytes, which the proof
-    /// does not pin. The prover proves the relation by its Keccak reduction.
+    /// The output, in the mode `flags.write` (`verifier::layout::WriteMode`), from `out` on: the state's thirteen
+    /// words, its rate in a layout; its first 32 bytes in two words; its first 20 bytes in one word; or those 20 bytes
+    /// cut in two words. Every write pins the whole of its words. The prover proves the relation by its Keccak
+    /// reduction.
     Keccak {
-        m: [u32; 4],
-        tail: u32,
-        b8: u32,
+        m: [u32; RATE_CELLS],
         cap: u32,
         out: u32,
-        x: [u32; 2],
         flags: KeccakFlags,
     },
 }
 
-/// A `KECCAK`'s flags, the bits of one bytecode word (`verifier::layout::KECCAK_FLAG_*`).
-///
-/// The `Default` value sets no flag, so it names no write mode and [`Self::word`] rejects it: it is a base for struct
-/// update syntax (`KeccakFlags { state: true, ..KeccakFlags::default() }`), not a `KECCAK`'s flags.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// A `KECCAK`'s flags, the bits of one bytecode word (`verifier::layout::KECCAK_FLAG_*`): the layout of the message
+/// words it reads and what it writes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct KeccakFlags {
-    /// The message's rate starts at byte 8 of its cells.
-    pub in_odd: bool,
-    /// The written state's rate starts at byte 8 of its cells.
-    pub out_odd: bool,
-    /// Input bytes 42..82 are the value slots' (`verifier::layout::KECCAK_FLAG_VAL`).
-    pub val: bool,
-    /// The whole output state is written, thirteen cells.
-    pub state: bool,
-    /// The output's first two cells are written, 32 bytes.
-    pub two: bool,
-    /// A placed write at byte offset `o`, even and below 16: the cells written, two or three
-    /// (`verifier::layout::placed_cells`), hold the output's 20 bytes there.
-    pub place: Option<u8>,
+    pub read: RateLayout,
+    pub write: WriteMode,
 }
 
 impl KeccakFlags {
-    /// The bytecode word, or `None` if `place` names no flag or the flags combine as no word may
-    /// ([`verifier::keccak_flags_are_valid`]).
-    pub fn word(&self) -> Option<u64> {
-        use verifier::layout::*;
-        let place = match self.place {
-            None => 0,
-            Some(o) if o % 2 == 0 && o < 16 => 1 << (KECCAK_FLAG_PLACE + o as usize / 2),
-            Some(_) => return None,
-        };
-        let bits = [
-            (self.in_odd, KECCAK_FLAG_IN_ODD),
-            (self.out_odd, KECCAK_FLAG_OUT_ODD),
-            (self.val, KECCAK_FLAG_VAL),
-            (self.state, KECCAK_FLAG_STATE),
-            (self.two, KECCAK_FLAG_TWO),
-        ];
-        let word = bits.iter().fold(place, |w, &(f, k)| w | u64::from(f) << k);
-        verifier::keccak_flags_are_valid(word).then_some(word)
+    /// The flags reading the even layout and writing `write`.
+    pub const fn even(write: WriteMode) -> Self {
+        Self {
+            read: RateLayout::Even,
+            write,
+        }
     }
 
-    /// The cells written from `out`: the state's 13, its first 2, or a placed write's two or three. Flags with no
-    /// write mode, which no valid word has, give 13.
+    /// The bytecode word, or `None` if the flags name no word: a packed layout or a cut at an offset that is none of
+    /// `verifier::layout::KECCAK_PACKED`, or a state written in the head layout.
+    pub fn word(&self) -> Option<u64> {
+        verifier::layout::keccak_modes_are_valid(self.read, self.write)
+            .then(|| verifier::layout::keccak_flag_word(self.read, self.write))
+    }
+
+    /// The flags a flag word names, or `None` for a word the verifier refuses (`verifier::keccak_flags_are_valid`).
+    pub fn of_word(word: u64) -> Option<Self> {
+        verifier::layout::keccak_modes(word).map(|(read, write)| Self { read, write })
+    }
+
+    /// The words written from `out`: the state's 13, 2, or a value's 1.
     pub fn written(&self) -> usize {
-        match self.place {
-            Some(o) => verifier::layout::placed_cells(o.into()),
-            None if self.two => 2,
-            None => STATE_CELLS,
-        }
+        self.write.words()
     }
 }
 

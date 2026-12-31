@@ -11,9 +11,9 @@
 //!
 //! ## The mapping
 //!
-//! The VM's `KECCAK` is Keccak-f\[1600\] of a state whose rate lanes nine message cells give in one of two layouts
-//! and whose capacity four more cells give (`verifier::layout::keccak_cell_lanes`). The committed input is the state the row permutes,
-//! and the output is the permutation's.
+//! The VM's `KECCAK` is Keccak-f\[1600\] of a state whose rate nine message words give in a layout
+//! (`verifier::layout::RateLayout`) and whose capacity four more cells give. The committed input is the state the row
+//! permutes, and the output is the permutation's.
 
 use fiat_shamir_prover::ProverState;
 use keccak_gkr::{Opening, OutputClaim, Shape, Witness};
@@ -45,8 +45,8 @@ const fn shape(n_steps: usize) -> Shape {
     Shape::new(n_steps, KECCAK_DEPTH)
 }
 
-/// Cells one `KECCAK` row flushes: nine message cells, four capacity cells and the value slots' four read, then
-/// thirteen written or, past what it writes, cancelled.
+/// Words one `KECCAK` row flushes: nine message words and four capacity cells read, then thirteen written or, past
+/// what it writes, cancelled.
 pub(crate) const ROW_CELLS: usize = verifier::layout::KECCAK_COUNTS;
 
 /// What the reduction needs beside the committed column.
@@ -115,10 +115,11 @@ mod tests {
             .collect()
     }
 
-    /// A padded message laid out in cells, block `k`'s nine cells from cell `17k / 2` in the layout of its parity,
-    /// each block added to the previous output, hashes to its Keccak-256.
+    /// A padded message laid out in cells of 16 bytes, block `k`'s nine words from cell `17k / 2` in the layout of its
+    /// parity, each block added to the previous output, hashes to its Keccak-256.
     #[test]
     fn blocks_absorb_a_message() {
+        use isa::RateLayout::{Even, Odd};
         use primitives::hash::{PAD_FIRST, PAD_LAST, RATE, permutations};
         for n in [0, 1, 64, 127, 135, 136, 137, 200, 271, 272, 300, 543, 1000] {
             let msg: Vec<u8> = (0..n).map(|i| (i * 7 + 3) as u8).collect();
@@ -129,12 +130,14 @@ mod tests {
             padded[blocks * RATE - 1] ^= PAD_LAST;
             let limb = |c: &[u8]| u64::from_le_bytes(c.try_into().unwrap());
             let cells: Vec<isa::Limbs> = (padded.as_chunks::<16>().0.iter())
-                .map(|c| [limb(&c[..8]), limb(&c[8..])])
+                .map(|c| [limb(&c[..8]), limb(&c[8..]), 0])
                 .collect();
             let mut state = [0; STATE_LANES];
             for k in 0..blocks {
-                let block = |c: usize| if c < 9 { cells[17 * k / 2 + c] } else { [0; 2] };
-                let lanes = isa::state_of_cells(k % 2 == 1, block);
+                // The limb beside the rate's odd lane is the neighbouring block's: the read does not take it.
+                let block = |c: usize| if c < 9 { cells[17 * k / 2 + c] } else { [0; 3] };
+                let reads: [isa::Limbs; isa::STATE_CELLS] = std::array::from_fn(block);
+                let (lanes, _) = isa::keccak_input(if k % 2 == 1 { Odd } else { Even }, &reads).expect("a block");
                 for (lane, block) in state.iter_mut().zip(lanes) {
                     *lane ^= block;
                 }

@@ -1,8 +1,8 @@
 //! Keccak, by GKR over its rounds: a claim on the permutation's output, `depth` layers down to one opening of the
 //! committed states.
 //!
-//! The claim on the output weighs its bits. The VM's weighs its words ([`output_words`]): the 25 lanes, the piece of
-//! its bytes 16 to 19, then the value windows a placed write writes.
+//! The claim on the output weighs its bits. The VM's weighs its words ([`output_words`]): the 25 lanes, then the
+//! 4-byte chunks of its rate from byte 2, its two-byte heads and the tail of its first 20 bytes.
 //!
 //! A claim is a weighted sum of the bits of one state per segment: the weight of bit `j` of instance `i` of pack `y`
 //! in segment `m` is `eq(point, (y, m)) * weights[j] * mu[i]`. A pack is sixteen consecutive steps.
@@ -12,9 +12,7 @@ use std::ops::{Add, AddAssign};
 use crate::field::{E, K};
 pub use crate::hash::STATE_LANES;
 use crate::hash::{KECCAK_PI, KECCAK_RC, KECCAK_RHO, ROUNDS};
-use crate::layout::{
-    K_BITS, KECCAK_FLAG_COL, KECCAK_FLAGS, KECCAK_PART_A_COL, KECCAK_PART_B_COL, QKECCAK_SLOTS, QKECCAK_SPARE,
-};
+use crate::layout::{K_BITS, KECCAK_FLAG_COL, KECCAK_FLAGS, QKECCAK_SLOTS, QKECCAK_SPARE};
 use crate::multilinear::{dot, eq_eval, eq_kernel, log2_ceil, multilinear_eval, poly_eval};
 use crate::transcript::{Transcript, sumcheck};
 use crate::{VerifierError, require};
@@ -29,16 +27,20 @@ pub const BITS: usize = 64 * STATE_LANES;
 pub const LOCAL_BITS: usize = 11;
 /// The variables of a lane's index.
 pub const LANE_BITS: usize = 5;
-/// The lane holding the value's bytes 16 to 19, the piece: its low 32 bits.
-const PIECE_LANE: usize = 2;
-/// A value's bytes: the output's first 20, lanes 0 and 1 then the piece. A value slot holds them at its bytes 0..20, in
-/// its first cell's two limbs and its second cell's low 32 bits.
+/// The bytes of the rate, lanes 0 to 16.
+pub const RATE_BYTES: usize = 136;
+/// A value's bytes: one memory word holds them, in its three limbs.
 pub const VALUE_BYTES: usize = 20;
-/// The bits of the piece, the value's bytes past its first two limbs.
-const PIECE_BITS: usize = 8 * (VALUE_BYTES - 16);
-/// Under `val`, the value slot `x_s` gives input bytes `VALUE_AT[s]..VALUE_AT[s] + VALUE_BYTES`, one run over both
-/// cells, after a hash's 20-byte parameter and 22-byte address.
-pub const VALUE_AT: [usize; 2] = [42, 42 + VALUE_BYTES];
+/// The chunks of the rate: chunk `i` is its bytes `[2 + 4 i, min(6 + 4 i, RATE_BYTES))`, the last one two bytes. A value
+/// of a signature hash starts at a byte that is 2 modulo 4, so a limb of it is two chunks.
+pub const CHUNKS: usize = (RATE_BYTES - 2).div_ceil(4);
+/// The two-byte heads of the input, each `[b, b + 2)` for a byte `b` here: what a word holds before the first chunk
+/// of its limb, in a packed layout's word 0 and in the header's third word.
+pub const INPUT_HEADS: [usize; 4] = [0, 8, 16, 40];
+/// The output's heads, for a packed output layout's word 0 and a cut write.
+pub const OUTPUT_HEADS: [usize; 3] = [0, 8, 16];
+/// The output's tail, its bytes `[18, 20)`: a value's last two.
+pub const OUTPUT_TAIL: usize = 18;
 
 /// A word's run of bits: `len` bits of `slot` (a lane, or a committed slot of q_keccak) from bit `from`, placed at bit
 /// `to` of the word.
@@ -68,36 +70,56 @@ const fn byte_windows(from: usize, to: usize, at: usize) -> [Option<Window>; 2] 
     out
 }
 
-/// The value's windows, its bytes `[s, s + 8)` placed at the same bytes of a word, a byte outside `0..VALUE_BYTES`
-/// zero: the value is the output's first bytes.
-const fn value_windows(s: isize) -> [Option<Window>; 2] {
-    let from = if s > 0 { s } else { 0 };
-    let to = if s + 8 < VALUE_BYTES as isize {
-        s + 8
-    } else {
-        VALUE_BYTES as isize
-    };
-    byte_windows(from as usize, to as usize, (from - s) as usize)
+/// The bytes `[from, to)` of chunk `i`.
+pub const fn chunk_bytes(i: usize) -> (usize, usize) {
+    let from = 2 + 4 * i;
+    (from, if from + 4 < RATE_BYTES { from + 4 } else { RATE_BYTES })
 }
 
-/// The output words' value windows past the piece, by their byte offset `s`: limb `k` of a placed write at byte `o`
-/// is window `8 k - o`, for every even `o` below 16.
-pub const WINDOW_OFFSETS: [isize; 10] = [-6, -4, -2, 2, 4, 6, 10, 12, 14, 18];
-/// The words a claim on the output weighs: its 25 lanes, the piece (its bytes 16 to 19), then the value windows.
-pub const OUTPUT_WORDS: usize = STATE_LANES + 1 + WINDOW_OFFSETS.len();
-/// The output word of value window `s` (`W_s`): `W_0` is lane 0, `W_8` lane 1, `W_16` the piece.
-pub const fn window_word(s: isize) -> usize {
-    match s {
-        0 => 0,
-        8 => 1,
-        16 => STATE_LANES,
-        _ => {
-            let mut k = 0;
-            while WINDOW_OFFSETS[k] != s {
-                k += 1;
-            }
-            STATE_LANES + 1 + k
+/// The output words: the 25 lanes, the chunks from [`OW_CHUNK`], the heads from [`OW_HEAD`], the tail at [`OW_TAIL`].
+pub const OW_CHUNK: usize = STATE_LANES;
+pub const OW_HEAD: usize = OW_CHUNK + CHUNKS;
+pub const OW_TAIL: usize = OW_HEAD + OUTPUT_HEADS.len();
+/// The words a claim on the output weighs.
+pub const OUTPUT_WORDS: usize = OW_TAIL + 1;
+/// The input words: the flags, bits of `F`, the chunks from [`IW_CHUNK`], the heads from [`IW_HEAD`].
+pub const IW_CHUNK: usize = KECCAK_FLAGS;
+pub const IW_HEAD: usize = IW_CHUNK + CHUNKS;
+pub const INPUT_WORDS: usize = IW_HEAD + INPUT_HEADS.len();
+
+/// The index of `b` in `heads`.
+const fn head_index(heads: &[usize], b: usize) -> Option<usize> {
+    let mut k = 0;
+    while k < heads.len() {
+        if heads[k] == b {
+            return Some(k);
         }
+        k += 1;
+    }
+    None
+}
+
+/// The output word (`output`) or the input word holding exactly the state's bytes `[from, to)` at its byte 0, if one
+/// does and it is no lane: a chunk, a head or the output's tail.
+pub const fn bytes_word(output: bool, from: usize, to: usize) -> Option<usize> {
+    let (chunk, head) = if output {
+        (OW_CHUNK, OW_HEAD)
+    } else {
+        (IW_CHUNK, IW_HEAD)
+    };
+    if from % 4 == 2 && from < RATE_BYTES && to == chunk_bytes((from - 2) / 4).1 {
+        return Some(chunk + (from - 2) / 4);
+    }
+    if to != from + 2 {
+        return None;
+    }
+    if output && from == OUTPUT_TAIL {
+        return Some(OW_TAIL);
+    }
+    let heads: &[usize] = if output { &OUTPUT_HEADS } else { &INPUT_HEADS };
+    match head_index(heads, from) {
+        Some(k) => Some(head + k),
+        None => None,
     }
 }
 
@@ -139,12 +161,16 @@ static OUTPUT_WINDOWS: WordWindows<OUTPUT_WORDS, 2> = {
     let mut t = WordWindows::new();
     let mut w = 0;
     while w < OUTPUT_WORDS {
-        if w < STATE_LANES {
+        if w < OW_CHUNK {
             t.push(w, window(w, 0, 64, 0));
-        } else if w == STATE_LANES {
-            t.push(w, window(PIECE_LANE, 0, PIECE_BITS, 0));
+        } else if w < OW_HEAD {
+            let (from, to) = chunk_bytes(w - OW_CHUNK);
+            t.push_all(w, byte_windows(from, to, 0));
+        } else if w < OW_TAIL {
+            let from = OUTPUT_HEADS[w - OW_HEAD];
+            t.push_all(w, byte_windows(from, from + 2, 0));
         } else {
-            t.push_all(w, value_windows(WINDOW_OFFSETS[w - STATE_LANES - 1]));
+            t.push_all(w, byte_windows(OUTPUT_TAIL, OUTPUT_TAIL + 2, 0));
         }
         w += 1;
     }
@@ -170,58 +196,21 @@ pub fn output_words(output: &[u64; STATE_LANES]) -> [u64; OUTPUT_WORDS] {
     std::array::from_fn(|w| word_of(output_word_windows(w), |l| output[l]))
 }
 
-/// q_keccak's slot holding the KECCAK flag word `F`, and the ones holding a placed write's partial fills `part_b` and
-/// `part_a`: the spare slots carry the table's head columns in order.
+/// q_keccak's slot holding the KECCAK flag word `F`: the spare slots carry the table's head columns in order.
 pub const FLAG_SLOT: usize = QKECCAK_SLOTS + KECCAK_FLAG_COL;
-pub const PART_B_SLOT: usize = QKECCAK_SLOTS + KECCAK_PART_B_COL;
-pub const PART_A_SLOT: usize = QKECCAK_SLOTS + KECCAK_PART_A_COL;
-/// The input words holding value bytes, as runs `[from, to)` of input bytes no lane holds whole, placed from byte `at`
-/// of the word: the value bytes of the lanes the values start and end in, where their lanes hold them, then the limbs
-/// holding slot `x0`'s value (its first cell's two and its second cell's low one), then `x1`'s, from byte 0.
-const VALUE_WORDS: [(usize, usize, usize); 8] = {
-    let ([x0, x1], end) = (VALUE_AT, VALUE_AT[1] + VALUE_BYTES);
-    [
-        (x0, x0 / 8 * 8 + 8, x0 % 8),
-        (end / 8 * 8, end, 0),
-        (x0, x0 + 8, 0),
-        (x0 + 8, x0 + 16, 0),
-        (x0 + 16, x1, 0),
-        (x1, x1 + 8, 0),
-        (x1 + 8, x1 + 16, 0),
-        (x1 + 16, end, 0),
-    ]
-};
-/// The input words: the flags, bits of `F`, then the value words ([`value_word`]), then `lo16`, `lo32`, `lo48` of
-/// `part_b`, then of `part_a` (a placed write's partial fills).
-pub const INPUT_WORDS: usize = IW_PART_LO + 6;
-/// `lo_(16 b)(part_b)` for `b = 1, 2, 3` at `IW_PART_LO + b - 1`, then `part_a`'s at `IW_PART_LO + 2 + b`.
-pub const IW_PART_LO: usize = KECCAK_FLAGS + VALUE_WORDS.len();
-
-/// The input word holding input bytes `[from, to)` from its byte `at`, one of the values' runs no lane holds whole.
-pub const fn value_word(from: usize, to: usize, at: usize) -> usize {
-    let mut k = 0;
-    while VALUE_WORDS[k].0 != from || VALUE_WORDS[k].1 != to || VALUE_WORDS[k].2 != at {
-        k += 1;
-    }
-    KECCAK_FLAGS + k
-}
 
 static INPUT_WINDOWS: WordWindows<INPUT_WORDS, 2> = {
     let mut t = WordWindows::new();
     let mut v = 0;
     while v < INPUT_WORDS {
-        if v < KECCAK_FLAGS {
+        if v < IW_CHUNK {
             t.push(v, window(FLAG_SLOT, v, 1, 0));
-        } else if v < IW_PART_LO {
-            let (from, to, at) = VALUE_WORDS[v - KECCAK_FLAGS];
-            t.push_all(v, byte_windows(from, to, at));
+        } else if v < IW_HEAD {
+            let (from, to) = chunk_bytes(v - IW_CHUNK);
+            t.push_all(v, byte_windows(from, to, 0));
         } else {
-            let (slot, b) = if v < IW_PART_LO + 3 {
-                (PART_B_SLOT, v - IW_PART_LO + 1)
-            } else {
-                (PART_A_SLOT, v - IW_PART_LO - 2)
-            };
-            t.push(v, window(slot, 0, 16 * b, 0));
+            let from = INPUT_HEADS[v - IW_HEAD];
+            t.push_all(v, byte_windows(from, from + 2, 0));
         }
         v += 1;
     }
@@ -233,14 +222,9 @@ pub fn input_word_windows(v: usize) -> &'static [Window] {
     INPUT_WINDOWS.get(v)
 }
 
-/// A row's input words, from its input lanes, its flag word and its partial fills `part_b` and `part_a`.
-pub fn input_words(lanes: &[u64; STATE_LANES], flags: u64, part_b: u64, part_a: u64) -> [u64; INPUT_WORDS] {
-    let slot = |s: usize| match s {
-        FLAG_SLOT => flags,
-        PART_B_SLOT => part_b,
-        PART_A_SLOT => part_a,
-        _ => lanes[s],
-    };
+/// A row's input words, from its input lanes and its flag word.
+pub fn input_words(lanes: &[u64; STATE_LANES], flags: u64) -> [u64; INPUT_WORDS] {
+    let slot = |s: usize| if s == FLAG_SLOT { flags } else { lanes[s] };
     std::array::from_fn(|v| word_of(input_word_windows(v), slot))
 }
 
