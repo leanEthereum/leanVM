@@ -116,9 +116,9 @@ def limbsIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) 
   | some v => #v[v.limb 0, v.limb 1, v.limb 2]
   | none => #v[0, 0, 0]
 
-/-- The cells an instruction reads, in the order its row's reads carry them: a `KECCAK`'s
-thirteen words read, then the words from `[o_out]` that its write mode writes (the count of a word it
-does not write is `1`). -/
+/-- The cells an instruction reads, in the order its row's reads carry them: a `KECCAK`'s thirteen
+words read, then the words from `[o_out]` that its write mode writes (the count of a word it does
+not write is `1`). -/
 def addrsIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (fp : K) :
     LeanIsaInstruction → List K
   | .xor oA oB oC | .mulNative oA oB oC | .jump oA oB oC => [fp * oA, fp * oB, fp * oC]
