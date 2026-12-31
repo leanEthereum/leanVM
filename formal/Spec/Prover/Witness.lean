@@ -185,7 +185,8 @@ def rowIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (p
   | .setConstant o k => #[pc, fp, o, k.limb 0, k.limb 1, k.limb 2, c 0, rbc]
   | .deref o1 o2 o3 =>
     let v3 := limbsIn memIdx img (fp * o3)
-    #[pc, fp, o1, o2, o3, (limbsIn memIdx img (fp * o1))[0], v3[0], v3[1], v3[2], c 0, c 1, c 2, rbc]
+    #[pc, fp, o1, o2, o3, (limbsIn memIdx img (fp * o1))[0], v3[0], v3[1], v3[2],
+      c 0, c 1, c 2, rbc]
   | .jump oc od of =>
     let vc := (limbsIn memIdx img (fp * oc))[0]
     #[pc, fp, oc, od, of, vc, (limbsIn memIdx img (fp * od))[0],
