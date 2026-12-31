@@ -20,7 +20,7 @@ def plus (a b : Sym) : Sym := .bin .add .W64 a b
 def times (a : Sym) (n : Nat) : Sym := .bin .mul .W64 a (.lit n)
 def laneBytes (a : Sym) : Sym := times (plus a (times a 2)) 8
 def rowAddrS : Sym := plus (.bin .shl .W64 (.reg .rax) (.lit 6)) (.label windowsLabel)
-def setupRowS : Sym := plus (.label windowsLabel) (.reg .r9)
+def setupRowS : Sym := plus (.label windowsLabel) (.reg .r8)
 def wordAddrS : Sym := plus (.load 0 104 8) (laneBytes (.reg .rsi))
 
 def rowS : SState := { init [1336, 16, 64] [(.rsp, .ptr 0 8)] [] [] [(rowAddrS, 2, 0)] with roRegions := [1, 2] }
@@ -36,13 +36,12 @@ def baseSecondS : Sym := .bin .shl .W64 (.load 2 32 8) (.lit 6)
 def endSecondS : Sym := plus baseSecondS (.load 2 48 8)
 
 def wordNoS : Sym := plus (.reg .rsi) (.lit 1)
-def cursorFirstS : Sym := plus (.reg .rdi) (laneBytes (.reg .rdx))
+def cursorFirstS : Sym := plus (.reg .rdi) (laneBytes (.reg .rcx))
 def stopFirstS : Sym := plus cursorFirstS (laneBytes (.reg .rax))
 def cursorSecondS : Sym := plus (.reg .rsi) (laneBytes (.reg .rdx))
-/-- The compiler's test that word `j` (at frame word 120) has one window: `j - 35 < 2⁶⁴ - 6`
-(unsigned), false exactly for the two-window words `29 ≤ j < 35`. -/
-def oneWindowS : SBool :=
-  .cmp .ult .W64 (.bin .add .W64 (.lit 18446744073709551581) (.load 0 128 8)) (.lit 18446744073709551610)
+/-- The compiler's test that word `j` (at frame word 120) has one window: bit `j` of a mask of the
+63 words. -/
+def oneWindowS : SBool := .cmp .bit .W64 (.lit 9127295244826574847) (.load 0 128 8)
 def stopSecondS : Sym := plus cursorSecondS (laneBytes (.reg .rax))
 
 abbrev writesSetup (S : SState) : Prop := ∀ w ∈ S.mem, w.r = 0 ∧
@@ -79,22 +78,22 @@ theorem exit_b5 : exec b5 rowS = some (after b5 rowS,
     .cond (.cmp .ult .W64 endFirstS baseFirstS) label_8) := e5.trans (by rw [after_eq e5]; rfl)
 
 theorem ok_b5 : MidOk 1328 8 slots (after b5 rowS) = true ∧ (after b5 rowS).mem = [] ∧
-    (after b5 rowS).reg .rdx = some baseFirstS ∧ (after b5 rowS).reg .rax = some (.load 2 16 8) ∧
-    (after b5 rowS).reg .rcx = some endFirstS ∧
+    (after b5 rowS).reg .rcx = some baseFirstS ∧ (after b5 rowS).reg .rax = some (.load 2 16 8) ∧
+    (after b5 rowS).reg .rdx = some endFirstS ∧
     (after b5 rowS).reg .rsi = some (.reg .rax) ∧
-    (after b5 rowS).reg .r9 = some (.bin .shl .W64 (.reg .rax) (.lit 6)) ∧
+    (after b5 rowS).reg .r8 = some (.bin .shl .W64 (.reg .rax) (.lit 6)) ∧
     atoms (after b5 rowS) [.rdi] = true := by rw [after_eq e5]; decide +kernel
 
 theorem exit_b6 : exec b6 callS = some (after b6 callS,
-    .cond (SBool.cmp .ult .W64 (.reg .rcx) (.lit 1601)).not label_8) := e6.trans (by rw [after_eq e6])
+    .cond (SBool.cmp .ult .W64 (.reg .rdx) (.lit 1601)).not label_8) := e6.trans (by rw [after_eq e6])
 
 theorem ok_b6 : MidOk 1328 8 slots (after b6 callS) = true ∧ (after b6 callS).mem = [] ∧
-    atoms (after b6 callS) [.rdx, .rax, .rsi, .r9, .rdi] = true := by rw [after_eq e6]; decide +kernel
+    atoms (after b6 callS) [.rcx, .rax, .rsi, .r8, .rdi] = true := by rw [after_eq e6]; decide +kernel
 
 theorem exit_b7 : exec b7 setupS = some (after b7 setupS, .fall) := e7.trans (by rw [after_eq e7])
 
 theorem ok_b7 : MidOk 1328 8 slots (after b7 setupS) = true ∧ writesSetup (after b7 setupS) ∧
-    (after b7 setupS).reg .r14 = some cursorFirstS ∧ (after b7 setupS).reg .rcx = some (.load 2 24 8) ∧
+    (after b7 setupS).reg .r14 = some cursorFirstS ∧ (after b7 setupS).reg .rcx = some (.lit 0) ∧
     (after b7 setupS).reg .r8 = some (.load 3 0 8) ∧ (after b7 setupS).reg .rbp = some (.load 3 8 8) ∧
     (after b7 setupS).reg .r13 = some (.load 3 16 8) ∧
     putWord (after b7 setupS) 24 stopFirstS ∧ putWord (after b7 setupS) 80 (.load 3 8 8) ∧
