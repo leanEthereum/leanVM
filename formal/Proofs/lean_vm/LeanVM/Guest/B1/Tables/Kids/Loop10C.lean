@@ -42,6 +42,7 @@ round `j`'s state, the cursor `ptr bcur · g^(3j)` and round `j`'s claim (`zcRec
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Core.Value.Keccak (cellsOfState)
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Guest.B1.VerifySub (ptr loopParams loopOut loopBody ptr_add loopRuns_completeAtLR)

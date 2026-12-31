@@ -55,9 +55,9 @@ theorem vs_spongeIn {bytecode : List K} {iv : Digest256} {c : Child}
   · rw [h25, ← sp_streamHead S hk,
       ← ChildSegs.streamW_getD_of (bytecode := bytecode) (iv := iv) (c := c) (k := k) (by omega)]
     exact vs_rdg hS (by omega)
-  · rw [wr (j := 5) (k := 0) (n := 367) (by norm_num) (by decide) rfl]; exact ptrAt_of_reads o5
-  · rw [wr (j := 10) (k := 0) (n := 586) (by norm_num) (by decide) rfl]; exact ptrAt_of_reads o10
-  · rw [wr (j := 10) (k := 2) (n := 588) (by norm_num) (by decide) rfl]; exact o10s
+  · rw [wr (j := 5) (k := 0) (n := 355) (by norm_num) (by decide) rfl]; exact ptrAt_of_reads o5
+  · rw [wr (j := 10) (k := 0) (n := 574) (by norm_num) (by decide) rfl]; exact ptrAt_of_reads o10
+  · rw [wr (j := 10) (k := 2) (n := 576) (by norm_num) (by decide) rfl]; exact o10s
 
 end
 end LeanVM.Guest.B1.VerifySub
