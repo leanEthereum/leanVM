@@ -108,13 +108,13 @@ The instruction asserts $v_2=v_3$, so the row holds one value for both.
 
 One row is one permutation (\S\ref{sec:vm}), proved by the GKR of Annex~\ref{annex:keccak}. For $b-a\le8$, $\kib{a}{b}\in\K$ is the element whose byte $j$ is byte $a+j$ of the row's input state for $j<b-a$, and whose other bytes are zero. $\kob{a}{b}$ is the same on its output state. Both are zero when $b\le a$.
 
-The table has $189$ columns: $161$ are virtual (none has a block of its own in the stack, and the Keccak reduction of Annex~\ref{annex:keccak} proves the claims on them) and the remaining $28$ are committed:
+The table has $190$ columns: $162$ are virtual (none has a block of its own in the stack, and the Keccak reduction of Annex~\ref{annex:keccak} proves the claims on them) and the remaining $28$ are committed:
 
 Virtual columns:
 
 \begin{itemize}
 \item the $63$ output words $\kout{w}$: the $25$ output lanes $\kout{\ell}=\kob{8\ell}{8\ell+8}$; the $34$ \emph{chunks} $\kout{25+i}=\kob{2+4i}{\min(6+4i,136)}$, $i<34$; the three \emph{heads} $\kout{59+j}=\kob{8j}{8j+2}$, $j<3$; the \emph{tail} $\kout{62}=\kob{18}{20}$;
-\item the $98$ input words $\kinw{v}$, each made of bits of $\qkeccak$: first $59$ runs of bits, the $21$ flags, $\kinw{k}$ being bit $k$ of $F$, then the $34$ chunks $\kinw{21+i}=\kib{2+4i}{\min(6+4i,136)}$, $i<34$, then the four heads $\kinw{55+j}=\kib{h_j}{h_j+2}$, $(h_0,h_1,h_2,h_3)=(0,8,16,32)$; then $39$ whole slots of $\qkeccak$, the $25$ input lanes $\kin{\ell}=\kib{8\ell}{8\ell+8}$, then $\pc$, $\fp$, the flag word $F$ and the eleven offsets $o_0,\dots,o_8$, $o_{\mathit{cap}}$, $o_{\mathit{out}}$ (\S\ref{keccak:segments}).
+\item the $99$ input words $\kinw{v}$, each made of bits of $\qkeccak$: first $60$ runs of bits, the $22$ flags, $\kinw{k}$ being bit $k$ of $F$, then the $34$ chunks $\kinw{22+i}=\kib{2+4i}{\min(6+4i,136)}$, $i<34$, then the four heads $\kinw{56+j}=\kib{h_j}{h_j+2}$, $(h_0,h_1,h_2,h_3)=(0,8,16,32)$; then $39$ whole slots of $\qkeccak$, the $25$ input lanes $\kin{\ell}=\kib{8\ell}{8\ell+8}$, then $\pc$, $\fp$, the flag word $F$ and the eleven offsets $o_0,\dots,o_8$, $o_{\mathit{cap}}$, $o_{\mathit{out}}$ (\S\ref{keccak:segments}).
 \end{itemize}
 
 Committed columns:
@@ -130,15 +130,15 @@ Committed columns:
 
 \paragraph{Words read.} For a layout $L$, let $m^{L}_{c,i}$ be limb $i$ of message word $c$ in $L$, on the input state. The limb of a half word that has its eight bytes is its lane, and its fill limb is the column $\mathit{fill}$. The row reads limb $i$ of message word $c$ as
 \begin{equation}\label{eq:keccak-read}
-  u_{c,i}=m^{\mathrm{even}}_{c,i}+\sum_{L}\kflag{L}\,\bigl(m^{L}_{c,i}+m^{\mathrm{even}}_{c,i}\bigr),
+  u_{c,i}=\sum_{L}F_{L}\,m^{L}_{c,i},
 \end{equation}
-$L$ ranging over the layouts with a read flag $\kflag{L}$: odd, head and the five packed $s$. A valid program sets at most one read flag, so $u_{c,i}$ is $m^{L}_{c,i}$ for the layout $L$ that $F$ names. Capacity word $k$ is $(\kin{17+2k},\kin{18+2k},0)$. Memory holds the word that the row reads, so that word is zero beyond the bytes its layout gives it: the assertion of \S\ref{sec:vm}.
+$L$ ranging over the layouts and $F_L$ being the flag of $L$, a bit of $F$. A valid program sets exactly one of these flags, so $u_{c,i}$ is $m^{L}_{c,i}$ for the layout $L$ that $F$ names. Capacity word $k$ is $(\kin{17+2k},\kin{18+2k},0)$. Memory holds the word that the row reads, so that word is zero beyond the bytes its layout gives it: the assertion of \S\ref{sec:vm}.
 
-\paragraph{Words written.} Let $d^{G}_{k,i}$ be limb $i$ of written word $k$, on the output state, a fill limb being zero: for an output layout $G$, the limb of word $k$ of the state in that layout; for $G=\kflag{value}$, of the word that holds $[0,20)$ ($k=0$); for $G=\kflag{cut}_t$, of the words that hold $[0,t)$ and $[t,20)$ ($k\le1$). The row writes limb $i$ of word $k$ as
+\paragraph{Words written.} For a write mode $M$ that writes word $k$, let $d^{M}_{k,i}$ be limb $i$ of written word $k$ in $M$, on the output state, a fill limb being zero. The row writes limb $i$ of word $k$ as
 \begin{equation}\label{eq:keccak-write}
-  w_{k,i}=d^{\mathrm{even}}_{k,i}+\sum_{G}\kflag{G}\,\bigl(d^{G}_{k,i}+d^{\mathrm{even}}_{k,i}\bigr),
+  w_{k,i}=\sum_{M}F_{M}\,d^{M}_{k,i},
 \end{equation}
-$G$ ranging over the output flags $\kflag{odd}^{\mathrm{out}}$ and $\kflag{packed}^{\mathrm{out}}_s$, over $\kflag{value}$ when $k=0$ and over the five $\kflag{cut}_t$ when $k\le1$. A valid program sets at most one of them. Under $\kflag{two}$ it sets none, and words $0$ and $1$ of the even layout hold $[0,16)$ and $[16,32)$.
+$M$ ranging over the write modes that write word $k$ and $F_M$ being the flag of $M$: every write mode for $k=0$, every one but value for $k=1$, and the seven state modes for $k\ge2$. A valid program sets exactly one write mode's flag.
 
 \begin{itemize}
 \item \textbf{Flushes:} $28$ a side.
@@ -154,6 +154,6 @@ $G$ ranging over the output flags $\kflag{odd}^{\mathrm{out}}$ and $\kflag{packe
     \[
       \rdf{\dsep{MEM},\gen^{k}\fp\cdot o_{\mathit{out}},r_{13+k},w_{k,0},w_{k,1},w_{k,2}}\quad(k<13).
     \]
-    The write of word $0$ is not gated: every write mode writes it. That of word $1$ is gated (\S\ref{sec:lookup}) by $\kflag{state}+\kflag{two}+\sum_t\kflag{cut}_t$, those of words $2$ to $12$ by $\kflag{state}$.
+    The write of word $k$ is gated (\S\ref{sec:lookup}) by the sum of the flags $F_M$ of \eqref{eq:keccak-write}, those of the write modes that write it. The write of word $0$ is not gated: every write mode writes it.
   \end{itemize}
 \end{itemize}
