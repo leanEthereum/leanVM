@@ -110,7 +110,7 @@ impl<const N: usize, H> ProverData<N, H> {
             Codeword::Nothing(plan, _) => self.ntt.rebuilt_rows(plan, split.dense_lanes(stack), positions),
             codeword => self.ntt.rows(codeword, stack, positions),
         };
-        split.rows_at(&self.ntt, positions, &dense)
+        tracing::info_span!("Split rows").in_scope(|| split.rows_at(&self.ntt, positions, &dense))
     }
 }
 
@@ -1031,7 +1031,9 @@ pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N
                             .chain(zeros(after)),
                     );
                 }
-                ps.add_merkle_opening(l0_tree.open::<H>(&queries, &group, &group_rows));
+                let opening =
+                    tracing::info_span!("Merkle open").in_scope(|| l0_tree.open::<H>(&queries, &group, &group_rows));
+                ps.add_merkle_opening(opening);
                 // Nothing reads the L0 codeword, its stack or its tree again.
                 drop((prover_data, std::mem::take(&mut stack)));
                 rows
