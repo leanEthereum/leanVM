@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsRef
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # The windows' arms

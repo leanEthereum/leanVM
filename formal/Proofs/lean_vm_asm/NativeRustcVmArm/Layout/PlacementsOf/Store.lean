@@ -6,7 +6,7 @@ public import NativeRustcVmArm.Layout.PlacementsOf.Loop2
 # `placements_of`: a placement stored (`b17`, `b19`)
 
 `b17` (a stacked column) stores column `c`'s placement `some ⟨κ c, offsets[c]⟩`, `b19` stores
-`none`; each counts on and leaves the third loop after column `207` (`store17`, `store19`). `stored`
+`none`; each counts on and leaves the third loop after column `259` (`store17`, `store19`). `stored`
 is what they share: the other bytes kept, the invariant at `c + 1`.
 -/
 
@@ -95,7 +95,7 @@ theorem stored {m0 st st' : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 260
     refine NativeRustcVm.Layout.WordAt.of_same (hI.offs c' hc') (n := 8)
       (fun j hj ↦ hs _ fun hin ↦ ?_) (Nat.le_refl _)
     have hin2 := Arrays.inRange_add (NativeRustcVm.NoWrap.sub (fb_noWrap hF)
-      (o := 2544 + 8 * c') (m := 8) (by omega)) hj
+      (o := 2352 + 8 * c') (m := 8) (by omega)) hj
     obtain ⟨a1, -⟩ := frame_low hF (by omega) hin2
     exact not_both hF.po hnw (Arrays.stack_noWrap hF.stack) (pl_in hF hc hin) a1
   · rcases Nat.lt_or_ge c' c with h | h
@@ -109,7 +109,7 @@ theorem stored {m0 st st' : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 260
       (fun j hj ↦ hs _ fun hin ↦ ?_) (Nat.le_refl _)
     have hqlt : q < 98 := by rw [← blockList_length]; exact hq
     have hin2 := Arrays.inRange_add (NativeRustcVm.NoWrap.sub (fb_noWrap hF)
-      (o := 848 + 8 * q) (m := 8) (by omega)) hj
+      (o := 784 + 8 * q) (m := 8) (by omega)) hj
     obtain ⟨a1, -⟩ := frame_low hF (by omega) hin2
     exact not_both hF.po hnw (Arrays.stack_noWrap hF.stack) (pl_in hF hc hin) a1
 
@@ -133,12 +133,12 @@ theorem store17 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat
     (by unfold kappasBytes columnCountW; omega) (by omega)
   have hpo := Layout.offStack_sub (o := 24 * c) (j := 24) hF.po hF.pr.2
     (by unfold placementsBytes placementBytes columnCountW; omega) (by omega)
-  have f1 := frame_readable hF hb (o := 2544 + 8 * c) (n := 8) (by omega)
+  have f1 := frame_readable hF hb (o := 2352 + 8 * c) (n := 8) (by omega)
   have hκ := hF.κ_le hc
   have hidx : sumF (κ m0) (keyF (κ m0) c) < 2 ^ 64 := by
     have := hF.sumF_le (keyF (κ m0) c); omega
   let env := Env.ofMachine st.data [(pp m0 + BitVec.ofNat 64 (24 * c), 24),
-    (kk m0 + BitVec.ofNat 64 (8 * c), 8), (fb m0 + BitVec.ofNat 64 (2544 + 8 * c), 8)]
+    (kk m0 + BitVec.ofNat 64 (8 * c), 8), (fb m0 + BitVec.ofNat 64 (2352 + 8 * c), 8)]
   have hap : Apart (pp m0 + BitVec.ofNat 64 (24 * c)) 24 (kk m0 + BitVec.ofNat 64 (8 * c)) 8 :=
     (Layout.apart_sub (o := 8 * c) (j := 8) (o' := 24 * c) (j' := 24) hF.ap hF.kr.2 hF.pr.2
       (by unfold kappasBytes columnCountW; omega)
@@ -175,7 +175,7 @@ theorem store17 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat
         simp only [env, Env.ofMachine_regs, Env.base_ofMachine_eq, List.getElem?_cons_succ,
           List.getElem?_cons_zero, Option.map_some, Option.getD_some, Layout.ofInt_zero,
           BitVec.add_zero, h8]
-        rw [show (st.data.regs.getXReg .X25).toBitVec = fb m0 + BitVec.ofNat 64 2544 from hI.x25,
+        rw [show (st.data.regs.getXReg .X25).toBitVec = fb m0 + BitVec.ofNat 64 2352 from hI.x25,
           addr_add_add], trivial⟩
   refine exec_at (infix_of b17_in_code (by simp [b17]) hp) run_b17 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨k17, w17, f0, f8, f16⟩ := Arrays.after_eq run_b17 ▸ b17_facts

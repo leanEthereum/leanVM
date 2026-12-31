@@ -2,7 +2,7 @@ module
 
 public import Spec.LeanIsa
 public import LeanVM.Protocol.Keccak.Bits
-public import LeanVM.Protocol.Extraction.AS.Fast.Keys
+public import LeanVM.Protocol.Extraction.AS.Fast.Block
 import LeanVM.Semantics.KeccakBytes
 import LeanVM.ToMathlib.Array
 import Mathlib.Tactic.IntervalCases
@@ -119,27 +119,6 @@ theorem keccakFD_eq (a : KeccakState) : keccakFD piTable rhoTable keccakRC a = k
 
 /-! ## Bytes as a number -/
 
-/-- Bytes as one number, the first lowest: `Σ bᵢ·2^(8 i)`. -/
-def bytesNum : List UInt8 → ℕ
-  | [] => 0
-  | b :: bs => b.toNat + 2 ^ 8 * bytesNum bs
-
-theorem bytesNum_lt : ∀ l : List UInt8, bytesNum l < 2 ^ (8 * l.length)
-  | [] => Nat.one_pos
-  | b :: l => by
-    have h := bytesNum_lt l
-    have hb := b.toNat_lt
-    rw [bytesNum, List.length_cons, Nat.mul_succ, Nat.pow_add]
-    omega
-
-theorem bytesNum_append : ∀ l l' : List UInt8,
-    bytesNum (l ++ l') = bytesNum l + 2 ^ (8 * l.length) * bytesNum l'
-  | [], l' => by simp [bytesNum]
-  | b :: l, l' => by
-    rw [List.cons_append, bytesNum, bytesNum, bytesNum_append l l', List.length_cons,
-      Nat.mul_succ, Nat.pow_add]
-    ring
-
 theorem bytesNum_drop (l : List UInt8) (n : ℕ) :
     bytesNum (l.drop n) = bytesNum l >>> (8 * n) := by
   rcases Nat.lt_or_ge l.length n with h | h
@@ -150,16 +129,6 @@ theorem bytesNum_drop (l : List UInt8) (n : ℕ) :
     rw [List.length_take_of_le h] at ht
     rw [Nat.shiftRight_eq_div_pow, Nat.add_mul_div_left _ _ (Nat.two_pow_pos _),
       Nat.div_eq_of_lt ht, Nat.zero_add]
-
-theorem bytesNum_take (l : List UInt8) (n : ℕ) :
-    bytesNum (l.take n) = bytesNum l % 2 ^ (8 * n) := by
-  rcases Nat.lt_or_ge l.length n with h | h
-  · rw [List.take_of_length_le h.le,
-      Nat.mod_eq_of_lt ((bytesNum_lt l).trans_le (Nat.pow_le_pow_right (by norm_num) (by omega)))]
-  · conv_rhs => rw [← List.take_append_drop n l, bytesNum_append, List.length_take_of_le h]
-    have ht := bytesNum_lt (l.take n)
-    rw [List.length_take_of_le h] at ht
-    rw [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt ht]
 
 /-- Bytes are zero exactly when their number is. -/
 theorem bytesNum_eq_zero : ∀ l : List UInt8, l.all (· == 0) = true ↔ bytesNum l = 0
@@ -179,15 +148,6 @@ theorem bytesNum_getD (l : List UInt8) (k : ℕ) :
     have := b.toNat_lt
     simp only [bytesNum, List.head?_cons, Option.getD_some]
     omega
-
-theorem bytesNum_wordBytes (w : UInt64) : bytesNum (wordBytes w) = w.toNat := by
-  have hw := w.toNat_lt
-  have h (k : ℕ) (hk : k < 8) := byteOf_toNat w k hk
-  rw [wordBytes_eq_map]
-  simp only [List.range, List.range.loop, List.map_cons, List.map_nil, bytesNum,
-    h 0 (by norm_num), h 1 (by norm_num), h 2 (by norm_num), h 3 (by norm_num),
-    h 4 (by norm_num), h 5 (by norm_num), h 6 (by norm_num), h 7 (by norm_num)]
-  omega
 
 /-- Words' bytes are the packed words. -/
 theorem bytesNum_flatMap_wordBytes : ∀ ws : List UInt64,

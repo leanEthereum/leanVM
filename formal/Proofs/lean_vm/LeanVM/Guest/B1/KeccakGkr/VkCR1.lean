@@ -224,7 +224,7 @@ theorem σA_alloc {d n : ℕ} (h : Stmt.atom (.hint (.alloc (.n d) n)) ∈ vkT) 
 
 /-- A callee's return as the oracle names it. -/
 theorem w_ret {i k j : ℕ}
-    (hs : ¬(14 ≤ i ∧ i < 19) ∧ ¬i = 53 ∧ ¬i = 92 ∧ ¬i = 96 ∧ ¬i = step0I ∧ ¬i = 679 ∧ ¬i = vkE + 6)
+    (hs : ¬(14 ≤ i ∧ i < 19) ∧ ¬i = 53 ∧ ¬i = 92 ∧ ¬i = 96 ∧ ¬i = step0I ∧ ¬i = 633 ∧ ¬i = vkE + 6)
     (hf : vkRetTab.find? (fun r ↦ r.1 == i) = some (i, k, j)) :
     D.w fs cert fp outs i = (outs.getD k ([], [])).1.getD j 0 := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hs

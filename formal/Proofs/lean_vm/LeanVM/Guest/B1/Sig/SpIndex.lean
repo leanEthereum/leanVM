@@ -360,8 +360,10 @@ theorem sp_hx_pins (h : Cmd.SatList rd ρ spLayers) :
   interval_cases l
   · exact low 0 b0 (by omega) x0 a0 (by rw [p0]; show I % 2 ^ 5 = b0; omega)
   · exact low 1 b1 (by omega) x1 a1 (by rw [p1]; show I / 2 ^ 5 % 2 ^ 5 = b1; omega)
-  · show ρ (.h 4) + word (2 ^ (31 + 2)) 0 + y * (ρ (.hx 4) + ρ (.hx 8) + ρ (.hx 12)) +
-      word 0 0 (2 ^ 0) * (ρ (.hx 5) + ρ (.hx 9) + ρ (.hx 13)) = _
+  · have e : (spTk 2).eval ρ = ρ (.h 4) + word (2 ^ 33) 0 + y * (ρ (.hx 4) + ρ (.hx 8) + ρ (.hx 12)) +
+        word 0 0 1 * (ρ (.hx 5) + ρ (.hx 9) + ρ (.hx 13)) := by
+      rw [spTk, ite_eq_right (by omega), spTc, ite_eq_right (by omega)]
+      rfl
     have z0 : b2 * 2 ^ 0 / 2 ^ 16 % 256 = 0 := by omega
     have z1 : b3 * 2 ^ 7 / 2 ^ 16 % 256 = 0 := by omega
     have z2 : b4 * 2 ^ 14 / 2 ^ 16 % 256 = I / 2 ^ 10 / 2 ^ 16 % 256 := by rw [hq]; exact sp_top_byte2 a2 a3
@@ -369,12 +371,14 @@ theorem sp_hx_pins (h : Cmd.SatList rd ρ spLayers) :
         kpNum (I / 2 ^ 10) := by
       rw [hq]
       unfold kpNum
-      ring
+      omega
     have hkl := kpNum_lt (I / 2 ^ 10)
-    rw [t40, t41, t42, t50, t51, t52, z0, z1, z2, spw_add3, spw_add3, leaf, hk, spy_mul, spw_top_mul (by omega),
-      add_assoc, add_assoc, spw_add, spw_add_top, sp_position2 hlt]
-    simp only [Nat.zero_mul, Nat.xor_zero, Nat.zero_xor, Nat.pow_zero, Nat.one_mul]
-    rfl
+    have ht : word 0 0 1 * word (kpNum (I / 2 ^ 10)) 0 = word 0 0 (kpNum (I / 2 ^ 10)) := by
+      have := spw_top_mul (s := 0) (a := kpNum (I / 2 ^ 10)) (by omega)
+      rwa [pow_zero, one_mul] at this
+    rw [e, t40, t41, t42, t50, t51, t52, z0, z1, z2, spw_add3, spw_add3, leaf, hk, spy_mul, ht,
+      add_assoc, add_assoc, spw_add_top, spw_add_top, sp_position2 hlt, spMid, show spBeTree 0 = 0 from rfl]
+    simp only [Nat.zero_mul, Nat.xor_zero, Nat.zero_xor, Nat.reducePow, Nat.reduceMul]
 
 end
 end LeanVM.Guest.B1.Sig

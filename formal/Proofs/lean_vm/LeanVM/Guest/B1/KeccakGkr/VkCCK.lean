@@ -61,7 +61,7 @@ theorem loads_complete {B : List Stmt} (hall : B.all isAtom = true) (hσ : ∀ v
 /-! ## The steps -/
 
 /-- Where step `s ≥ 1` starts. -/
-def stepB (s : ℕ) : ℕ := [0, 265, 296, 326, 365, 402, 441, 470, 507, 541, 580, 617].getD s 0
+def stepB (s : ℕ) : ℕ := [0, 219, 250, 280, 319, 356, 395, 424, 461, 495, 534, 571].getD s 0
 
 /-- Step `s ≥ 1` but its call. -/
 def stepCore (s b : ℕ) : List Stmt :=

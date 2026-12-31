@@ -182,8 +182,8 @@ def layKid (fp curE rhoE wtsE : ℕ) (st : E) (k : ℕ) : KidO where
 def kid4 (fp curE zvE : ℕ) : KidO where
   f := plainName 4
   taken := true
-  args _ := [ptr (fp + cert fn_idx% «verify_keccak» (.n 658)), ptr (curE + D.lcur 12), D.v4, ptr zvE]
-  Lin _ _ _ := [(fp + cert fn_idx% «verify_keccak» (.n 658), cellsList D.S4),
+  args _ := [ptr (fp + cert fn_idx% «verify_keccak» (.n 612)), ptr (curE + D.lcur 12), D.v4, ptr zvE]
+  Lin _ _ _ := [(fp + cert fn_idx% «verify_keccak» (.n 612), cellsList D.S4),
     (curE + D.lcur 12, D.ms4.flatMap fun m ↦ [m.1, m.2]), (zvE, D.P4.1)]
   Out _ rets Lout Ldem := RunOut D.P4.2.2.state [] [ptr (curE + D.lcur 12) * gen ^ (2 * 4), D.P4.2.1]
     rets Lout ∧ Ldem = []
@@ -224,17 +224,17 @@ def Bs (KP KR : ℕ) : List ℕ :=
 
 /-- The run returned: the slices' last permutation's. -/
 def Lret (fp : ℕ) : Main.Layout :=
-  [(fp + cert fn_idx% «verify_keccak» (.n (slP 726 15)), cellsList D.sF.perm)]
+  [(fp + cert fn_idx% «verify_keccak» (.n (slP 680 15)), cellsList D.sF.perm)]
 
 /-- The runs kept: the segment's permutation's (the first layer's sponge) and `gamma`'s (the plain
 rounds' over the pack). -/
 def Lfr (fp : ℕ) : Main.Layout :=
   [(fp + cert fn_idx% «verify_keccak» (.n 67), cellsList (D.layer 0).S),
-    (fp + cert fn_idx% «verify_keccak» (.n 658), cellsList D.S4)]
+    (fp + cert fn_idx% «verify_keccak» (.n 612), cellsList D.S4)]
 
 /-- The returns: the run's address, the cursor past the words read, the last state's challenge. -/
 def rets (curE fp : ℕ) : List E :=
-  [ptr (fp + cert fn_idx% «verify_keccak» (.n (slP 726 15))), ptr curE * gen ^ D.xs.length,
+  [ptr (fp + cert fn_idx% «verify_keccak» (.n (slP 680 15))), ptr curE * gen ^ D.xs.length,
     challengeOf D.sF.perm]
 
 /-! ## The oracle -/
@@ -253,8 +253,8 @@ def w (fp : ℕ) (outs : List (List E × Main.Layout)) (i : ℕ) : E :=
   else if i = 92 then ptr (D.b92 fs fp)
   else if i = 96 then ptr (D.b96 fs fp)
   else if i = step0I then ptr (fp + cert fn_idx% «verify_keccak» (.n 67))
-  else if i = 679 then ptr (fp + cert fn_idx% «verify_keccak» (.n 658))
-  else if i = vkE + 6 then ptr (fp + cert fn_idx% «verify_keccak» (.n (slP 726 15)))
+  else if i = 633 then ptr (fp + cert fn_idx% «verify_keccak» (.n 612))
+  else if i = vkE + 6 then ptr (fp + cert fn_idx% «verify_keccak» (.n (slP 680 15)))
   else match vkRetTab.find? (fun r ↦ r.1 == i) with
     | some r => ((outs.getD r.2.1 ([], [])).1).getD r.2.2 0
     | none => 0
