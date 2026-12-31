@@ -140,29 +140,30 @@ theorem own_cell (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree}
   have := hL.read_C hH.toHonest hI hc
   rwa [← addr_add] at this
 
-/-- A phantom's written cells: its own pointer and its arguments. -/
+/-- A phantom's written cells: its own frame pointer and its arguments. -/
 theorem phantom_cell {hdr : E × E} {rd : Reader} {T : Tree}
     (hH : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] []) {κ : ℕ} {L : MemoryImage κ}
     (hL : Covers W.core W.fsB W.hdrB W.cellsB hdr T L)
     {J : Memory.Inst} (hJ : J ∈ honestInsts W.core W.fsB W.hdrB hdr T) {f : FnId} {σ : Val}
     (ht : J.t = .phantom f σ) {tf : TracedFn} {pf : Placed} (hfo : W.fnOf f = some (tf, pf))
-    (hsz : 3 + tf.core.params.length ≤ W.fsB (tailKey f)) :
-    L.read (addressOfIndex (J.fp + 2)) = some (ofK (addressOfIndex J.fp)) ∧
+    (hsz : argBase + tf.core.params.length ≤ W.fsB (tailKey f)) :
+    L.read (addressOfIndex (J.fp + selfFp)) = some (ofK (addressOfIndex J.fp)) ∧
     ∀ k (hk : k < tf.core.params.length), L.read
-      (addressOfIndex (J.fp + (3 + k))) = some (σ tf.core.params[k]) := by
-  have hparam : ∀ q' ∈ tf.core.params.mapIdx (fun k v => (3 + k, σ v)),
-      ∃ (k : ℕ) (hk : k < tf.core.params.length), q' = (3 + k, σ tf.core.params[k]) := by
+      (addressOfIndex (J.fp + (argBase + k))) = some (σ tf.core.params[k]) := by
+  have hs : (2 : ℕ) ≤ selfFp ∧ argBase = selfFp + 1 := by decide
+  have hparam : ∀ q' ∈ tf.core.params.mapIdx (fun k v => (argBase + k, σ v)),
+      ∃ (k : ℕ) (hk : k < tf.core.params.length), q' = (argBase + k, σ tf.core.params[k]) := by
     intro q' hq'
     obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hq'
     simp only [List.length_mapIdx] at hk
     exact ⟨k, hk, by simp⟩
-  have hmem : ∀ q ∈ (2, ofK (addressOfIndex J.fp)) :: tf.core.params.mapIdx (fun k v => (3 + k, σ v)),
+  have hmem : ∀ q ∈ (selfFp, ofK (addressOfIndex J.fp)) :: tf.core.params.mapIdx (fun k v => (argBase + k, σ v)),
       L.read (addressOfIndex (J.fp + q.1)) = some q.2 := by
     intro q hq
     have hc : q ∈ W.cellsB J := by
       rw [cellsB_phantom ht hfo]
       rcases List.mem_cons.mp hq with rfl | hq1
-      · refine mem_frameB hq le_rfl (by simp only; omega) fun q' hq' he => ?_
+      · refine mem_frameB hq hs.1 (by simp only; omega) fun q' hq' he => ?_
         rcases List.mem_cons.mp hq' with rfl | hq'
         · rfl
         · obtain ⟨k', _, rfl⟩ := hparam q' hq'
@@ -179,7 +180,7 @@ theorem phantom_cell {hdr : E × E} {rd : Reader} {T : Tree}
           rfl
     have := hL.read_C hH.toHonest hJ hc
     rwa [← addr_add] at this
-  exact ⟨hmem _ List.mem_cons_self, fun k hk => hmem (3 + k, σ tf.core.params[k])
+  exact ⟨hmem _ List.mem_cons_self, fun k hk => hmem (argBase + k, σ tf.core.params[k])
     (List.mem_cons_of_mem _ (List.mem_iff_getElem.mpr ⟨k, by simpa using hk, by simp⟩))⟩
 
 /-- The callees of the frames set up: one per call, of its function, valid when entered, a
@@ -302,12 +303,13 @@ theorem frame_covers (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
           simpa using (congrArg List.length hpar').symm
         have hne' : tf'.core.id ≠ 1 := by rw [hcore', hfn']; exact hne
         have hsz := (hW.fn tf' htf' pf' hpa').size
+        have hs : (2 : ℕ) ≤ selfFp ∧ argBase = selfFp + 1 := by decide
         refine ⟨?_, fun k' hk'' => ?_⟩
-        · rw [own_cell hW hH hL hJ htf' hJt' hfo' hpa' le_rfl (by omega), hclJ.self hne']
+        · rw [own_cell hW hH hL hJ htf' hJt' hfo' hpa' hs.1 (by omega), hclJ.self hne']
         · have hk3 : k' < tf'.core.params.length := hal ▸ hk''
           rw [own_cell hW hH hL hJ htf' hJt' hfo' hpa' (by omega) (by omega)]
           have hcell := (hclJ.cell tf'.core.params[k'] (by simp [readsP])
-            (3 + k') (placed_params hW htf' hpa' k' hk3)).2.2
+            (argBase + k') (placed_params hW htf' hpa' k' hk3)).2.2
           rw [hcell]
           have := congrArg (·[k']?) hpar'
           simp only [List.getElem?_map] at this
