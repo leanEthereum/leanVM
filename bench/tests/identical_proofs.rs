@@ -9,7 +9,7 @@
 
 use aggregation::{AggregateClaims, AggregateError, AggregateProof, OutputClaims, signers_cache};
 use dispatch::{__tiers_here, __with_tier, Tier, TieredProver as P};
-use isa::{CompiledProgram, DerefMode, KeccakFlags, Op, Program, RHint};
+use isa::{CompiledProgram, KeccakFlags, Op, Program, RHint};
 use verifier::E;
 
 // The verifier's layout tests read the flags this file does not.
@@ -236,12 +236,7 @@ fn deref_offset_past_the_used_cells_proves_identically() {
         o: 2,
         k: E::new(isa::g_pow(o2), 0, 0).inv(),
     };
-    let deref = Op::Deref {
-        o1: 2,
-        o2,
-        o3: 3,
-        mode: DerefMode::Cell,
-    };
+    let deref = Op::Deref { o1: 2, o2, o3: 3 };
     let program = program(vec![set, deref, set], [], 4).unwrap();
     assert_proves_identically(&program, &[], &[1], "DEREF");
 }

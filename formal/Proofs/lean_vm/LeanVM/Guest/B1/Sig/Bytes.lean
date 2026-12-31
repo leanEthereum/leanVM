@@ -10,7 +10,7 @@ module
 public import Common.LeanXmss.Fields
 public import Spec.Schemes.LeanSphincs
 public import Common.MessageValue
-public import LeanVM.Guest.KeccakBytes
+public import Common.DigestBytes
 public import LeanVM.Core.Value.KeccakLayout
 public import LeanVM.Core.Value.Tower
 import Mathlib.Tactic.Positivity

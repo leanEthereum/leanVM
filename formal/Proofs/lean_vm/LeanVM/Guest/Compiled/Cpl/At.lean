@@ -78,12 +78,13 @@ structure PlacesAre (f : Fn) (locs : VMap Loc) (row : List ℕ) : Prop where
   codes : ∀ k (hk : k < row.length), codeOf locs[(⟨[], 0, k⟩ : V)]? = some row[k]
   core : ∀ v ∈ f.params ++ Stmt.valsList f.body, v = ⟨[], 0, v.idx⟩ ∧ v.idx < row.length
 
-/-- **The cells of the calling convention, and one value a cell**: the parameters are in the cells from `2` on, the
-words of each `ret` in those after them, and two values of frame runs in one cell are one value. -/
+/-- **The cells of the calling convention, and one value a cell**: the parameters are in the cells from
+`Compiler.argBase` on, the words of each `ret` in those after them, and two values of frame runs in one cell are one
+value. -/
 structure ConventionCells (tf : TracedFn) (pf : Placed) : Prop where
-  params : ∀ k (hk : k < tf.core.params.length), Complete.cellP pf.locs tf.core.params[k] = some (2 + k)
+  params : ∀ k (hk : k < tf.core.params.length), Complete.cellP pf.locs tf.core.params[k] = some (argBase + k)
   rets : ∀ vs ∈ retL tf.core.body, ∀ k (hk : k < vs.length),
-    Complete.cellP pf.locs vs[k] = some (2 + tf.core.params.length + k)
+    Complete.cellP pf.locs vs[k] = some (argBase + tf.core.params.length + k)
   runsFun : ∀ v ∈ runVals (blockAtoms tf.core.body), ∀ v' ∈ runVals (blockAtoms tf.core.body),
     ∀ c, Complete.cellP pf.locs v = some c → Complete.cellP pf.locs v' = some c → v = v'
 

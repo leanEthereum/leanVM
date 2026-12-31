@@ -32,6 +32,9 @@ import LeanVM.Guest.B1.Da.Help
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Core.Value.FieldBits
 import Mathlib.Data.List.GetD
+import LeanVM.Guest.GuestConst
+-- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
+import LeanVM.Guest.Data.Consts
 
 /-!
 # A blob's cell loop, popping its cells' symbols
@@ -65,7 +68,7 @@ noncomputable def cellPre : List Stmt := (Fn.body fn% «da_verify_cell»).dropLa
 /-- **Its shape**: the block then `ret`, flat, no dispatch nor `ite`, no `frameAddr`, `HeapBuf` nor call, loading the
 weights `0 … 127` through `.n 0`. -/
 noncomputable def cellPOk : Bool :=
-  stmtsEqb (Fn.body fn% «da_verify_cell») (cellPre ⧺ [.ret [.n (val% «da_verify_cell» "s6#0"), .n (val% «da_verify_cell» "s6#0[1]"), .n (val% «da_verify_cell» "s6#0[2]")]]) &&
+  stmtsEqb (Fn.body fn% «da_verify_cell») (cellPre ⧺ [.ret [.n (val% «da_verify_cell» "s6#0"), .n (val% «da_verify_cell» "s6#0[1]"), .n (val% «da_verify_cell» "s6#0[2]"), .n (val% «da_verify_cell» "s")]]) &&
   cellPre.all Core.Stmt.flat && cellPre.all noDispatch && cellPre.all notIteB &&
   decide (cellPre.filterMap Main.Stmt.addrS = []) && decide (cellPre.filterMap Main.Stmt.allocSz = []) &&
   decide (cellPre.filterMap Main.Stmt.callS = []) &&
@@ -78,7 +81,7 @@ end LeanVM.Guest.B1.Da
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
@@ -187,7 +190,7 @@ theorem cell_placedF {Lin : Layout} {b : ℕ} (syms : List E) (ws : List E) (hsl
   have hmem : fn% «da_verify_cell» ∈ coreProgram := List.mem_of_find?_eq_some hf
   have hh1 := hh fun _ _ _ => True
   generalize fn% «da_verify_cell» = F at hf hpar hmem hh1 hb
-  have hw := B1.walk_flat σ [.n (val% «da_verify_cell» "s6#0"), .n (val% «da_verify_cell» "s6#0[1]"), .n (val% «da_verify_cell» "s6#0[2]")] cellPre hflat hdo
+  have hw := B1.walk_flat σ [.n (val% «da_verify_cell» "s6#0"), .n (val% «da_verify_cell» "s6#0[1]"), .n (val% «da_verify_cell» "s6#0[2]"), .n (val% «da_verify_cell» "s")] cellPre hflat hdo
   rw [← hb] at hw
   have hsat := walk_sat (P := coreProgram) _ (coreProgram_wf _ hmem) hh1
   rw [hw] at hsat
@@ -225,7 +228,7 @@ end LeanVM.Guest.B1.Da
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
@@ -259,7 +262,7 @@ theorem cellL_loop : coreProgram.loop fn_idx% «da_verify_blob_loop0» = true :=
 
 /-- An iteration's calls: the cell check, then the tail call, taken unless `k + 1 = 128`. -/
 def cellLCalls (k : ℕ) : List Call :=
-  [⟨fn_idx% «da_verify_cell», [.n (val% «da_verify_blob_loop0» "d0~4")], [.n (val% «da_verify_blob_loop0» "d0"), .n (val% «da_verify_blob_loop0» "d1"), .n (val% «da_verify_blob_loop0» "s")], true⟩] ++
+  [⟨fn_idx% «da_verify_cell», [.n (val% «da_verify_blob_loop0» "d0~4")], [.n (val% «da_verify_blob_loop0» "d0"), .n (val% «da_verify_blob_loop0» "d1"), .n (val% «da_verify_blob_loop0» "d2"), .n (val% «da_verify_blob_loop0» "s")], true⟩] ++
     [⟨fn_idx% «da_verify_blob_loop0», [.n (val% «da_verify_blob_loop0» "s7#5"), .n (val% «da_verify_blob_loop0» "weights"), .n (val% «da_verify_blob_loop0» "base")], [], decide (k + 1 ≠ 128)⟩]
 
 /-- **An iteration's honest shape**: at the counter `g^k`, its cell check by a tree of `Tc`, its tail call by a tree
@@ -297,32 +300,30 @@ theorem cellL_stepLF {i k bb bw : ℕ} {q : ℕ → ℕ} {syms : ℕ → ℕ →
   have ht := hRt rd hlow hm
   have hB := reads_of_memL hm hBm
   have hW := reads_of_memL hm hWm
-  have hreg : ∀ {j : ℕ} {v : E}, j < 641 → (regionCells syms z i).getD j 0 = v → LoadHolds rd (gen ^ bb) j v :=
+  have hreg : ∀ {j : ℕ} {v : E}, j < guest_const% DA_REGION → (regionCells syms z i).getD j 0 = v → LoadHolds rd (gen ^ bb) j v :=
     fun hj hv => loadHolds_of_reads hB (by rw [length_regionCells]; exact hj) hv
-  obtain ⟨hl1, hl2⟩ := regionCells_leaf (syms := syms) (z := z) (i := i) hk
   have h0 : LoadHolds rd (gen ^ bw * gen ^ k) 0 (gen ^ (q k + 128)) := by
     rw [loadHolds_mul_gen_pow]
     exact loadHolds_of_reads hW (by rw [length_wtsCells]; omega) (by
       simp [wtsCells, List.getD_eq_getElem?_getD, hk])
-  have h2 : LoadHolds rd (gen ^ bb * gen ^ k) 512 (runSum syms z i k) := by
+  have h2 : LoadHolds rd (gen ^ bb * gen ^ k) (guest_const% DA_SUM) (runSum syms z i k) := by
     rw [loadHolds_mul_gen_pow]
-    exact hreg (by omega) (by rw [show k + 512 = 512 + k by ring, regionCells_sum (by omega)])
-  have h3 : LoadHolds rd (gen ^ bb * gen ^ k) 513 (runSum syms z i k + cellDot syms z i k) := by
+    exact hreg (by omega) (by rw [show k + guest_const% DA_SUM = guest_const% DA_SUM + k by omega, regionCells_sum (by omega)])
+  have h3 : LoadHolds rd (gen ^ bb * gen ^ k) (guest_const% DA_SUM + 1) (runSum syms z i k + cellDot syms z i k) := by
     rw [loadHolds_mul_gen_pow]
-    exact hreg (by omega) (by rw [show k + 513 = 512 + (k + 1) by ring, regionCells_sum (by omega), runSum_succ])
-  have h4 : LoadHolds rd (gen ^ bb * (gen ^ k * gen ^ k)) 0 (digestHalves (cellD syms i k)).1 := by
-    rw [← pow_add, loadHolds_mul_gen_pow]
-    exact hreg (by omega) (by rw [show k + k + 0 = 2 * k by ring, hl1])
-  have h5 : LoadHolds rd (gen ^ bb * (gen ^ k * gen ^ k)) 1 (digestHalves (cellD syms i k)).2 := by
-    rw [← pow_add, loadHolds_mul_gen_pow]
-    exact hreg (by omega) (by rw [show k + k + 1 = 2 * k + 1 by ring, hl2])
+    exact hreg (by omega) (by rw [show k + (guest_const% DA_SUM + 1) = guest_const% DA_SUM + (k + 1) by omega, regionCells_sum (by omega), runSum_succ])
+  have h4 : ∀ j < 3, LoadHolds rd (gen ^ bb * (gen ^ k * gen ^ k * gen ^ k)) j
+      ((digestOdd (cellD syms i k)).getD j 0) := fun j hj => by
+    rw [← pow_add, ← pow_add, loadHolds_mul_gen_pow]
+    exact hreg (by omega) (by rw [show k + k + k + j = 3 * k + j by ring, regionCells_leaf hk hj])
   rw [cellRets_eq] at hc
   -- the path
   set σ := Val.ofArgs [gen ^ k, gen ^ bw, gen ^ bb, gen ^ bw * gen ^ k, gen ^ (q k + 128),
-    (digestHalves (cellD syms i k)).1, (digestHalves (cellD syms i k)).2, cellDot syms z i k,
+    (digestOdd (cellD syms i k)).getD 0 0, (digestOdd (cellD syms i k)).getD 1 0,
+    (digestOdd (cellD syms i k)).getD 2 0, cellDot syms z i k,
     gen ^ bb * gen ^ k, runSum syms z i k, runSum syms z i k + cellDot syms z i k, gen ^ k * gen ^ k,
-    gen ^ bb * (gen ^ k * gen ^ k), word 2 0, gen ^ k * word 2 0, word 325 0, gen ^ k * word 2 0 + word 325 0,
-    word 2 0, gen ^ k * word 2 0] with hσ
+    gen ^ k * gen ^ k * gen ^ k, gen ^ bb * (gen ^ k * gen ^ k * gen ^ k), word 2 0, gen ^ k * word 2 0,
+    word 325 0, gen ^ k * word 2 0 + word 325 0, word 2 0, gen ^ k * word 2 0] with hσ
   have hw' := Main.walk_straight σ [] cellLP cellLP_straight
   rw [← cellL_body_split] at hw'
   obtain ⟨hpd, hpa, hpad, hpc⟩ := Main.straight_parts σ _ cellLP_straight
@@ -333,7 +334,7 @@ theorem cellL_stepLF {i k bb bw : ℕ} {q : ℕ → ℕ} {syms : ℕ → ℕ →
     rw [h16]; exact gen_pow_add_ne (by omega) (by norm_num)
   have hcalls : calls (cellLP.flatMap (Main.slEvs σ)) = cellLCalls k := by
     rw [hpc, show cellLP.filterMap Main.Stmt.callS =
-      [(none, fn_idx% «da_verify_cell», [.n (val% «da_verify_blob_loop0» "d0~4")], [.n (val% «da_verify_blob_loop0» "d0"), .n (val% «da_verify_blob_loop0» "d1"), .n (val% «da_verify_blob_loop0» "s")]),
+      [(none, fn_idx% «da_verify_cell», [.n (val% «da_verify_blob_loop0» "d0~4")], [.n (val% «da_verify_blob_loop0» "d0"), .n (val% «da_verify_blob_loop0» "d1"), .n (val% «da_verify_blob_loop0» "d2"), .n (val% «da_verify_blob_loop0» "s")]),
         (some (.n (val% «da_verify_blob_loop0» "s7#3")), fn_idx% «da_verify_blob_loop0», [.n (val% «da_verify_blob_loop0» "s7#5"), .n (val% «da_verify_blob_loop0» "weights"), .n (val% «da_verify_blob_loop0» "base")], [])] from rfl]
     simp only [List.map_cons, List.map_nil, Main.mkCall, htk, cellLCalls, List.cons_append, List.nil_append]
   have hal : allocs σ (cellLP.flatMap (Main.slEvs σ)) = [] := by
@@ -343,15 +344,16 @@ theorem cellL_stepLF {i k bb bw : ℕ} {q : ℕ → ℕ} {syms : ℕ → ℕ →
     simp only [cellLP, cellLPre, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
       or_false] at hs
     rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-      rfl | rfl
+      rfl | rfl | rfl | rfl
     all_goals simp only [SlOk, Atom.Holds, hσ, ofArgs_n, List.getD_cons_succ, List.getD_cons_zero]
-    exacts [h0, h2, h3, h4, h5, by rw [word_gen, gen_pow_mul_gen, word_g128]; exact gen_pow_add_isInK _ _]
+    exacts [h0, h2, h3, h4 0 (by omega), h4 1 (by omega), h4 2 (by omega),
+      by rw [word_gen, gen_pow_mul_gen, word_g128]; exact gen_pow_add_isInK _ _]
   have hargs : [V.n (val% «da_verify_blob_loop0» "s7#5"), .n (val% «da_verify_blob_loop0» "weights"), .n (val% «da_verify_blob_loop0» "base")].map σ = [gen ^ (k + 1), gen ^ bw, gen ^ bb] := by
     show [gen ^ k * word 2 0, gen ^ bw, gen ^ bb] = _
     rw [word_gen, gen_pow_mul_gen]
   have hpar : (fn% «da_verify_blob_loop0»).params = [.n (val% «da_verify_blob_loop0» "xb"), .n (val% «da_verify_blob_loop0» "weights"), .n (val% «da_verify_blob_loop0» "base")] :=
     dv_loops_shape.2.2
-  have hreg' : ∀ {j : ℕ}, j < 641 → RegionL Lin (bb + j) := fun hj =>
+  have hreg' : ∀ {j : ℕ}, j < guest_const% DA_REGION → RegionL Lin (bb + j) := fun hj =>
     regionL_of_mem hBm (by rw [length_regionCells]; exact hj)
   have hrel := relAtInWT_of_walk_loop (P := coreProgram) (Ts := [cellNH (syms i k)]) (Tt := Tt) (fs := fs)
     (cert := cert) (σ := σ) (rd := rd) (R := RegionL Lin) (D := RegionL []) (Dk := fun _ => False)
@@ -378,25 +380,28 @@ theorem cellL_stepLF {i k bb bw : ℕ} {q : ℕ → ℕ} {syms : ℕ → ℕ →
     (fun j hj => Or.inl hj)
     (fun A hA => by
       rw [B1.loadAddrs_straight σ _ cellLP_straight,
-        show cellLP.filterMap B1.Stmt.loadS = [(.n (val% «da_verify_blob_loop0» "d0~3"), 0), (.n (val% «da_verify_blob_loop0» "chain"), 512), (.n (val% «da_verify_blob_loop0» "chain"), 513), (.n (val% «da_verify_blob_loop0» "leaf"), 0), (.n (val% «da_verify_blob_loop0» "leaf"), 1)]
+        show cellLP.filterMap B1.Stmt.loadS = [(.n (val% «da_verify_blob_loop0» "d0~3"), 0), (.n (val% «da_verify_blob_loop0» "chain"), guest_const% DA_SUM), (.n (val% «da_verify_blob_loop0» "chain"), guest_const% DA_SUM + 1), (.n (val% «da_verify_blob_loop0» "leaf"), 0), (.n (val% «da_verify_blob_loop0» "leaf"), 1), (.n (val% «da_verify_blob_loop0» "leaf"), 2)]
           from rfl] at hA
       simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hA
-      rcases hA with rfl | rfl | rfl | rfl | rfl
+      rcases hA with rfl | rfl | rfl | rfl | rfl | rfl
       · refine ⟨bw + k, ?_, Or.inr (Or.inl (regionL_of_mem hWm (by rw [length_wtsCells]; omega)))⟩
         show (gen ^ bw * gen ^ k).limb 0 * addressOfIndex 0 = _
         rw [← pow_add, limb0_gen_pow_mul, Nat.add_zero]
-      · refine ⟨bb + (k + 512), ?_, Or.inr (Or.inl (hreg' (by omega)))⟩
-        show (gen ^ bb * gen ^ k).limb 0 * addressOfIndex 512 = _
+      · refine ⟨bb + (k + guest_const% DA_SUM), ?_, Or.inr (Or.inl (hreg' (by omega)))⟩
+        show (gen ^ bb * gen ^ k).limb 0 * addressOfIndex (guest_const% DA_SUM) = _
         rw [← pow_add, limb0_gen_pow_mul]; ring_nf
-      · refine ⟨bb + (k + 513), ?_, Or.inr (Or.inl (hreg' (by omega)))⟩
-        show (gen ^ bb * gen ^ k).limb 0 * addressOfIndex 513 = _
+      · refine ⟨bb + (k + (guest_const% DA_SUM + 1)), ?_, Or.inr (Or.inl (hreg' (by omega)))⟩
+        show (gen ^ bb * gen ^ k).limb 0 * addressOfIndex (guest_const% DA_SUM + 1) = _
         rw [← pow_add, limb0_gen_pow_mul]; ring_nf
-      · refine ⟨bb + 2 * k, ?_, Or.inr (Or.inl (hreg' (by omega)))⟩
-        show (gen ^ bb * (gen ^ k * gen ^ k)).limb 0 * addressOfIndex 0 = _
-        rw [← pow_add, ← pow_add, limb0_gen_pow_mul]; ring_nf
-      · refine ⟨bb + (2 * k + 1), ?_, Or.inr (Or.inl (hreg' (by omega)))⟩
-        show (gen ^ bb * (gen ^ k * gen ^ k)).limb 0 * addressOfIndex 1 = _
-        rw [← pow_add, ← pow_add, limb0_gen_pow_mul]; ring_nf)
+      · refine ⟨bb + 3 * k, ?_, Or.inr (Or.inl (hreg' (by omega)))⟩
+        show (gen ^ bb * (gen ^ k * gen ^ k * gen ^ k)).limb 0 * addressOfIndex 0 = _
+        rw [← pow_add, ← pow_add, ← pow_add, limb0_gen_pow_mul]; ring_nf
+      · refine ⟨bb + (3 * k + 1), ?_, Or.inr (Or.inl (hreg' (by omega)))⟩
+        show (gen ^ bb * (gen ^ k * gen ^ k * gen ^ k)).limb 0 * addressOfIndex 1 = _
+        rw [← pow_add, ← pow_add, ← pow_add, limb0_gen_pow_mul]; ring_nf
+      · refine ⟨bb + (3 * k + 2), ?_, Or.inr (Or.inl (hreg' (by omega)))⟩
+        show (gen ^ bb * (gen ^ k * gen ^ k * gen ^ k)).limb 0 * addressOfIndex 2 = _
+        rw [← pow_add, ← pow_add, ← pow_add, limb0_gen_pow_mul]; ring_nf)
     (fun j hj => by obtain ⟨q, hq, -⟩ := hj; simp at hq)
   have h' := relAtInCT_nodeHonest (Q := fun σ => σ (.n (val% «da_verify_blob_loop0» "xb")) = gen ^ k)
     (cs := fun _ => cellLCalls k) (bs := fun _ => []) (Ts := [cellNH (syms i k), Tt]) hrel c_idx hw' rfl

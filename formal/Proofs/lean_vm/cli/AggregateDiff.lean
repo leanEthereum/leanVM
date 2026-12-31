@@ -163,7 +163,7 @@ def main (args : List String) : IO UInt32 := do
       let flipped := (AggregateProof.ofBytes (flipLast proofBytes)).all (!·.verify rustClaims)
       ok := (← check "verify rejects a flipped byte" flipped) && ok
       let other := { rustClaims with
-        daCommitment := if rustClaims.daCommitment.isSome then none else some (Vector.replicate 32 0) }
+        daCommitment := if rustClaims.daCommitment.isSome then none else some (Vector.replicate 40 0) }
       ok := (← check "verify rejects other claims" (!rustProof.verify other)) && ok
       unless rustClaims.leanPcs = [] do
         let fewer := { rustClaims with leanPcs := rustClaims.leanPcs.drop 1 }

@@ -218,25 +218,11 @@ theorem ptrsB_path {tf : TracedFn} {pf : Placed} (h : ptrsB tf pf = true) {σ : 
 
 /-! ## The walk's assumptions at an instance -/
 
-theorem addRun_rest (st : MSt) (b len : ℕ) : (st.addRun b len).H = st.H ∧
-    (st.addRun b len).ones = st.ones ∧ (st.addRun b len).hq = st.hq ∧ (st.addRun b len).cur = st.cur := by
-  unfold MSt.addRun
-  generalize List.range len = l
-  induction l generalizing st with
-  | nil => exact ⟨rfl, rfl, rfl, rfl⟩
-  | cons k l ih => exact ih (st.add (b + k))
-
 /-- A function's start state names no heap slot, no `1`, no hint, no atom. -/
 theorem entryS_rest (tf : TracedFn) : (entryS tf).H = {} ∧ (entryS tf).ones = {} ∧
-    (entryS tf).hq = [] ∧ (entryS tf).cur = none := by
-  have h0 := addRun_rest ({} : MSt) 0 2
-  unfold entryS
-  split
-  · exact h0
-  · have h1 := addRun_rest (({} : MSt).addRun 0 2) 2 tf.core.params.length
-    split
-    · exact ⟨h1.1.trans h0.1, h1.2.1.trans h0.2.1, h1.2.2.1.trans h0.2.2.1, h1.2.2.2.trans h0.2.2.2⟩
-    · exact ⟨h1.1.trans h0.1, h1.2.1.trans h0.2.1, h1.2.2.1.trans h0.2.2.1, h1.2.2.2.trans h0.2.2.2⟩
+    (entryS tf).hq = [] ∧ (entryS tf).cur = none :=
+  have h := sameQ_addRun ({} : MSt) 0 (if tf.core.id == 1 then selfFp else argBase + tf.core.params.length)
+  ⟨MSt.addRun_H _ _ _, MSt.addRun_ones _ _ _, h.1, h.2.1⟩
 
 /-- **The walk's assumptions at an instance in its run**, at its place in the run's steps and
 pops. -/
@@ -487,15 +473,10 @@ theorem main_root {κ₀ : ℕ} {W : World κ₀} (hW : W.Compiled) {fs : FnId �
 
 /-- A function's start state has its arguments' cells, but in `main`. -/
 theorem entryS_param (tf : TracedFn) (hm : tf.core.id ≠ 1) {k : ℕ} (hk : k < tf.core.params.length) :
-    (entryS tf).has (2 + k) = true := by
-  have h1 : ((({} : MSt).addRun 0 2).addRun 2 tf.core.params.length).has (2 + k) = true :=
-    MSt.has_addRun.mpr (Or.inl ⟨by omega, by omega⟩)
+    (entryS tf).has (argBase + k) = true := by
   have hb : (tf.core.id == 1) = false := by simpa using hm
-  unfold entryS
-  simp only [hb, Bool.false_eq_true, ↓reduceIte]
-  split
-  · exact MSt.has_add.mpr (Or.inr h1)
-  · exact h1
+  rw [entryS_has, hb]
+  simpa using hk
 
 /-- **A. An instance's run is tracked if its callees' are**, given its calls tracked
 (`CtlStmt`). -/
@@ -542,7 +523,7 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
       I.kidFps[i']? = some kfp → c.taken = true →
         (∃ r, KidRuns W.prog L (W.ent c.f) kfp ci r) ∧
         ∀ k (hk : k < c.rets.length),
-          L.read (addressOfIndex (kfp + (2 + c.args.length + k))) = some (σ c.rets[k]) := by
+          L.read (addressOfIndex (kfp + (argBase + c.args.length + k))) = some (σ c.rets[k]) := by
     intro i'
     cases hc : (calls es)[i']? with
     | none => exact ⟨0, fun c _ h' => absurd h' (by simp)⟩
@@ -647,7 +628,7 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
     ret := hE.ret
     fnx := hfnx
     frets := placed_rets hWc htf hpa hw
-    ite := fun _ _ _ _ _ _ _ _ _ hz hn => IW.ts_ite (X := X.withTab t) (hXt t ht) head_tracked IW.enter_stmt hz hn
+    ite := fun _ _ _ _ _ _ _ _ hz hn => IW.ts_ite (X := X.withTab t) (hXt t ht) head_tracked IW.enter_stmt hz hn
     chain := (hctl (X.withTab t) ck (hXt t ht) (hEt t)).1
     call := (hctl (X.withTab t) ck (hXt t ht) (hEt t)).2.1
     loop := (hctl (X.withTab t) ck (hXt t ht) (hEt t)).2.2.1
@@ -663,11 +644,11 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
         intro v c hN hc
         rcases hN with hv | ⟨e, he, -⟩ | ⟨k, hk, -⟩
         · obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hv
-          have hc2 : cellP pf.locs tf.core.params[k] = some (2 + k) := placed_params hWc htf hpa k hk
+          have hc2 : cellP pf.locs tf.core.params[k] = some (argBase + k) := placed_params hWc htf hpa k hk
           rw [IW.vcell_eq] at hc
           rw [hc2] at hc
           obtain rfl := Option.some.inj hc
-          refine hpre.entry tf htf (by rw [hIt]; rfl) (2 + k) ?_
+          refine hpre.entry tf htf (by rw [hIt]; rfl) (argBase + k) ?_
           by_cases hmn : tf.core.id = 1
           · exact absurd hk (by rw [hmain_params hmn]; simp)
           · exact entryS_param tf hmn hk

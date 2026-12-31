@@ -57,13 +57,8 @@ def NodeP (Γ : Site κ) (fp : K) (G : VMap Loc) (ctx : Ctx) (C : CallRel) (U : 
       (StmtS C Γ.L.read (valP Γ.L fp G) s ss)
 
 theorem callOk_ok {g : FnId} {n r : ℕ} {c : CallSite} (h : callOk ctx g n r c = true) :
-    c.callee = g ∧ isCallee ctx.sigs n r g = true ∧
-      ((ctx.loops[g]?).any (·.registered) = true → c.loop.isSome = true) := by
-  simp only [callOk, registered, Bool.and_eq_true, Bool.or_eq_true, Nat.beq_eq] at h
-  refine ⟨h.1, h.2.1, fun hr => ?_⟩
-  rcases h.2.2 with h | h
-  · exact h
-  · rw [hr] at h; cases h
+    c.callee = g ∧ isCallee ctx.sigs n r g = true := by
+  simpa only [callOk, Bool.and_eq_true, Nat.beq_eq] using h
 
 theorem bareRet_ok {ss : List Stmt} (h : bareRet ss = true) : ss = [.ret []] := by
   unfold bareRet at h
@@ -82,23 +77,22 @@ theorem isNext_ok {f : Facts} (env : PlaceEnv Γ fp ctx C U slots B) {x : Cell} 
     · next hb =>
       have e1 : wd Γ.L fp x = wd Γ.L fp a * wd Γ.L fp b := hf.defs _ _ hx
       have e2 : wd Γ.L fp b = ofK (addressOfIndex Γ.frame) := hf.defs _ _ hb
-      rw [e1, e2, isSelf_ok env.main h1 hf, ofK_mul]
+      rw [e1, e2, isSelfFp_ok env.main h1 hf, ofK_mul]
     · cases h2
   · cases h
 
 /-! ## The function -/
 
-theorem initFacts_ok {ctx : Ctx} (h : (ctx.loops[ctx.id]?).any (·.registered) = true →
-    wd Γ.L fp (2 + ctx.argCells) = ofK fp) : Ok Γ fp (initFacts ctx) := by
+theorem initFacts_ok {ctx : Ctx} (h : ctx.isMain = false → wd Γ.L fp selfFp = ofK fp) : Ok Γ fp (initFacts ctx) := by
   have e : Ok Γ fp {} := ⟨fun _ _ h => by simp at h, fun _ _ _ _ h => by simp at h⟩
   unfold initFacts
-  cases hr : registered ctx ctx.id with
-  | false => exact e
-  | true =>
+  cases hm : ctx.isMain with
+  | true => exact e
+  | false =>
     refine ⟨fun o x hx => ?_, e.loads⟩
-    simp only [Trie.get_set, Bool.cond_true] at hx
+    simp only [Trie.get_set, Bool.cond_false] at hx
     split at hx
-    · next he => cases hx; subst he; exact h hr
+    · next he => cases hx; subst he; exact h hm
     · simp at hx
 
 end

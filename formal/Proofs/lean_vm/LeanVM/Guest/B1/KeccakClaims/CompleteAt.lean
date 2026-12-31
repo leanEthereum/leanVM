@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.KeccakClaims.Complete
 public import LeanVM.Guest.B1.Fs.LeafPlaced
 import LeanVM.Guest.B1.Common.Find
+import LeanVM.Facts.LayoutNumbers
 
 /-!
 # `keccak_claims`, placed
@@ -28,9 +29,10 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-/-- `keccak_claims` is a straight leaf loading `fs0[0 .. 13)`, `words[0 .. 63)` and
-`weights[0 .. 63)`, returning the run of its permutation from `.n 13`. -/
-theorem kc_ok : RunLeafOk fn_idx% «keccak_claims» [(0, 13), (1, 63), (2, 63)] 277 13 278 0 13 :=
+/-- `keccak_claims` is a straight leaf loading `fs0[0 .. 13)`, `words[0 .. nVirtualCols)` and
+`weights[0 .. nVirtualCols)`, returning the run of its permutation from `.n 13`. -/
+theorem kc_ok : RunLeafOk fn_idx% «keccak_claims»
+    [(0, 13), (1, lit% nVirtualCols), (2, lit% nVirtualCols)] 277 13 278 0 13 :=
   runLeafOk_of (coreProgram_find?_at (j := idx% «keccak_claims») rfl) (by decide +kernel)
 
 /-- **`keccak_claims` is complete, placed, within its frame**: on a memory holding the run of `S`'s
@@ -44,10 +46,10 @@ theorem keccak_claims_completeAt (fs : FnId → ℕ) (cert : FnId → V → ℕ)
       [ofK (addressOfIndex fsE), ofK (addressOfIndex wE), ofK (addressOfIndex wtE)]
       (RunOut (kcRs S).2.state [] [dot (kcEs S) ins, dot (kcCs S) outs]) (fun _ => True)
       (fs fn_idx% «keccak_claims») := by
-  have hwl : (kcCs S ++ kcEs S).length = 63 := by
+  have hwl : (kcCs S ++ kcEs S).length = lit% nVirtualCols := by
     rw [kcCs, kcEs, List.take_append_drop, kcPowers_length]; rfl
-  have hol : outs.length = 36 := ho
-  have hil : ins.length = 27 := hi
+  have hol : outs.length = lit% keccakOutputWords := ho
+  have hil : ins.length = lit% keccakInputWords := hi
   refine completeAtDTB_of_runLeafOk kc_ok κ le_rfl (fun q hq t ht => ?_) hfit fun fp =>
     ⟨[ofK (addressOfIndex (fp + cert fn_idx% «keccak_claims» (.n 13))), dot (kcEs S) ins, dot (kcCs S) outs],
       cellsList (kcRs S).2.state, ⟨_, rfl, rfl⟩, by simp [cellsList], rfl, fun rd _ hm => ?_⟩

@@ -2,7 +2,7 @@
   LeanVM.Compiler.Complete.ExecCallRun
 
   Runs of straight-line instructions in the tracked walk, on the check's state alone (`op_run_m`,
-  `seg_run_m`) or the walk's invariant (`seg_run`): the pieces of a call's stores and reads.
+  `seg_run_m`): a callee's frame stored (`Ok.stores_run`) and its returned words read back (`Ok.call_post`).
 -/
 
 module
@@ -13,11 +13,12 @@ public import LeanVM.Compiler.Complete.ExecEnv
 /-!
 # Straight-line runs
 
-A call's instructions before its jump store the arguments and the return registers through the
-callee's frame pointer, and after the callee its returned words are read back. Each is a `DEREF`
-(or a `SET`) the check runs plainly (`opIn` of no atom). `op_run_m` runs one on the check's state
-alone (`MInv`): after the callee the walk's invariant holds only once the returned words are read.
-`seg_run` runs a list of them under the walk's invariant, the first instruction's hints given.
+A call and a fused `match` store their callee's frame through its frame pointer before their jump (`callStores`: the
+arguments, the callee's own frame pointer, the return target), and after the callee its returned words are read back.
+Each is a `DEREF` the check runs plainly (`opIn` of no atom). `op_run_m` runs one on the check's state alone (`MInv`):
+after the callee the walk's invariant holds only once the returned words are read. `seg_run_m` runs a list of them,
+the first instruction's hints given. `Ok.stores_run` is the stores with the hints at the first, the frame's
+reservation among them, from the check's step `storesSt`.
 -/
 
 namespace LeanVM.Compiler.Complete
@@ -118,53 +119,40 @@ theorem kidPos_get {p : ℕ × ℕ} {f : FnId} {bufs : List ℕ} {kids : List Tr
 
 end Kids
 
-/-! ## The check's state through a call's stores -/
+/-! ## The check's state through a callee's stored frame -/
 
 theorem has_addH (st : MSt) (o k c : ℕ) : (st.addH o k).has c = st.has c := rfl
 
 theorem stores_fold (cx : MCx) (nfp : Cell) : ∀ (as : List Cell) (k0 : ℕ) (st : MSt),
     st.has nfp = true → (∀ a ∈ as, st.has a = true) →
-    ((as.zipIdx k0).map fun (a, k) => LOp.deref nfp (argBase + k) a .cell).foldlM (opIn cx none) st =
-      some ((List.range' k0 as.length).foldl (fun st k => st.addH nfp (2 + k)) st)
+    ((as.zipIdx k0).map fun (a, k) => LOp.deref nfp (argBase + k) a).foldlM (opIn cx none) st =
+      some ((List.range' k0 as.length).foldl (fun st k => st.addH nfp (argBase + k)) st)
   | [], _, st, _, _ => rfl
   | a :: as, k0, st, hn, ha => by
-      have hst : opIn cx none st (LOp.deref nfp (argBase + k0) a .cell) = some (st.addH nfp (2 + k0)) := by
-        simp [opIn, hn, ha a List.mem_cons_self, argBase]
+      have hst : opIn cx none st (LOp.deref nfp (argBase + k0) a) = some (st.addH nfp (argBase + k0)) := by
+        simp [opIn, hn, ha a List.mem_cons_self]
       simp only [List.zipIdx_cons, List.map_cons, List.foldlM_cons, hst, Option.bind_eq_bind,
         Option.bind_some, List.length_cons, List.range'_succ, List.foldl_cons]
       exact stores_fold cx nfp as (k0 + 1) _ (by rw [has_addH]; exact hn)
         (fun a' h' => by rw [has_addH]; exact ha a' (List.mem_cons_of_mem _ h'))
 
-theorem foldl_addH_S (o : ℕ) (f : ℕ → ℕ) : ∀ (l : List ℕ) (st : MSt),
-    (l.foldl (fun st k => st.addH o (f k)) st).S = st.S
-  | [], _ => rfl
-  | k :: l, st => by rw [List.foldl_cons, foldl_addH_S o f l]; rfl
-
-/-- A call's stores after its entry's `SET`. -/
-def callTail (c : CallSite) : List LOp :=
-  (c.args.zipIdx.map fun (a, k) => LOp.deref c.nfp (argBase + k) a .cell) ++
-    ((if c.loop.isSome then [LOp.deref c.nfp (argBase + c.args.length) c.nfp .cell] else []) ++
-      [LOp.deref c.nfp 1 0 .fp, LOp.deref c.nfp 0 0 .pc])
-
-theorem callPre_eq {c : CallSite} (h : c.tail = false) :
-    callPre c = LOp.set c.entry (.entry c.callee) :: callTail c := by
-  simp [callPre, callTail, h]
-
-/-- The state after a call's stores, from the state at its frame's reservation. -/
-def storesSt (c : CallSite) (st4 : MSt) : MSt :=
-  ((if c.loop.isSome then st4.addH c.nfp (2 + c.args.length) else st4).addH c.nfp 1).addH c.nfp 0
-
-theorem callTail_fold (cx : MCx) (c : CallSite) {st0 st4 : MSt} (hn : st0.has c.nfp = true)
-    (h4 : storeArgs st0 c.nfp c.args = some st4) :
-    (callTail c).foldlM (opIn cx none) st0 = some (storesSt c st4) := by
-  unfold storeArgs at h4
-  obtain ⟨ha, rfl⟩ := need_some h4
-  have hn' : ((List.range c.args.length).foldl (fun st k => st.addH c.nfp (2 + k)) st0).has c.nfp = true := by
-    unfold MSt.has; rw [foldl_addH_S c.nfp (2 + ·)]; exact hn
-  unfold callTail storesSt
-  rw [List.foldlM_append, stores_fold cx c.nfp c.args 0 st0 hn (fun a h => List.all_eq_true.mp ha a h),
-    ← List.range_eq_range']
-  cases hl : c.loop.isSome <;> simp [opIn, hn', has_addH, argBase]
+/-- **The stores of a callee's frame, on the check's state**: the arguments stored (`storeArgs`), then the header,
+whose stores read cells written. -/
+theorem callStores_fold (cx : MCx) {nfp back : Cell} {args : List Cell} {st st3 : MSt}
+    (h : storeArgs st nfp args = some st3) (hn : st3.has nfp = true) (hs : st3.has selfFp = true)
+    (hb : st3.has back = true) :
+    (callStores nfp back args).foldlM (opIn cx none) st =
+      some (((st3.addH nfp selfFp).addH nfp 1).addH nfp 0) := by
+  unfold storeArgs at h
+  obtain ⟨ha, rfl⟩ := need_some h
+  have hn0 : st.has nfp = true := by rw [← hn]; unfold MSt.has; rw [MSt.addHRun_S]
+  have e : (List.range args.length).foldl (fun st k => st.addH nfp (argBase + k)) st =
+      st.addHRun nfp argBase args.length := rfl
+  unfold callStores
+  rw [List.foldlM_append, stores_fold cx nfp args 0 st hn0 (fun a h => List.all_eq_true.mp ha a h),
+    ← List.range_eq_range', e]
+  generalize st.addHRun nfp argBase args.length = S at hn hs hb ⊢
+  simp [opIn, hn, hs, hb, has_addH]
 
 theorem hintsAt_append {C : LeanVM.Prover.Exec.Ctx} {M : ℕ → E} {U fp : ℕ} :
     ∀ (l1 l2 : List XHint) (a a1 a2 : Track), HintsAt C M U fp a l1 a1 → HintsAt C M U fp a1 l2 a2 →
@@ -203,7 +191,7 @@ theorem WInv.bump {en : List Ev} {nb nxt nxt' : ℕ} {st st' : MSt} {a a' : Trac
 
 /-- **A straight-line instruction the check runs plainly, on the check's state alone.** -/
 theorem Ok.op_run_m (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.body 0)[pos]? = some o)
-    (hj : o.isJump = false) (hh : Holds X.L (X.pc0 + pos) (addressOfIndex X.fp) (X.Γ.R o))
+    (hj : o.isJump = false) (hh : Holds X.L (addressOfIndex X.fp) (X.Γ.R o))
     (hsel : ∀ x first dst, o = .slot x first dst → X.SelIn x first)
     {a a1 : Track} (hH : HintsAt X.C X.M X.U X.fp a ((X.C.hints[X.pc0 + pos]?).getD []) a1)
     {st st' : MSt} (hm : MInv X.M X.fp st a1) (htab : ∀ s < X.W.slots.size, X.tab s → a1.W (X.W.layout.tablesBase + s))
@@ -214,17 +202,17 @@ theorem Ok.op_run_m (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.bo
   obtain ⟨op, hop, hof, hsm⟩ := hX.op ho
   have hspec := hX.opOf ho hop
   have hU := hX.U28
-  have hderefU : ∀ o1 o2 o3 m, op = .deref o1 o2 o3 m →
+  have hderefU : ∀ o1 o2 o3, op = .deref o1 o2 o3 →
       ∃ b < X.U, (X.M (X.fp + o1)).limb 0 * g ^ o2 = g ^ b := by
-    intro o1 o2 o3 m e
+    intro o1 o2 o3 e
     subst e
     obtain ⟨ho1, -, -⟩ := hsm
     cases hof with
     | deref =>
-        obtain ⟨e1, e2, -, -⟩ := hspec
+        obtain ⟨e1, e2, -⟩ := hspec
         exact hX.deref_addr hh e1 e2 ho1
     | slot =>
-        obtain ⟨e1, e2, -, -⟩ := hspec
+        obtain ⟨e1, e2, -⟩ := hspec
         exact hX.deref_addr hh e1 e2 ho1
   have hset : ∀ c k c0 c1 c2, op = .set c k → o = .set c (.const c0 c1 c2) →
       X.M (X.fp + c) = Core.word c0 c1 c2 := by
@@ -234,21 +222,21 @@ theorem Ok.op_run_m (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.bo
     have hh' : X.L.read (addressOfIndex X.fp * addressOfIndex c) =
         some (Core.word c0 c1 c2) := hh
     exact (hX.readF hc hh').2
-  have hderef : ∀ o1 o2 o3 m, op = .deref o1 o2 o3 m →
+  have hderef : ∀ o1 o2 o3, op = .deref o1 o2 o3 →
       ∃ b < maxCells, (X.M (X.fp + o1)).limb 0 * g ^ o2 = g ^ b := by
-    intro o1 o2 o3 m e
-    obtain ⟨b, hb, hbe⟩ := hderefU o1 o2 o3 m e
+    intro o1 o2 o3 e
+    obtain ⟨b, hb, hbe⟩ := hderefU o1 o2 o3 e
     exact ⟨b, lt_of_lt_of_le hb hU, hbe⟩
-  have hload' : ∀ o1 o2 o3, o = .deref o1 o2 o3 .cell → loadOk X.cx none o1 o2 o3 = true →
+  have hload' : ∀ o1 o2 o3, o = .deref o1 o2 o3 → loadOk X.cx none o1 o2 o3 = true →
       ∀ b, (X.M (X.fp + o1)).limb 0 * g ^ o2 = g ^ b → b < maxCells →
         a1.W b ∨ a1.W (X.fp + o3) := by
     intro o1 o2 o3 _ hl; simp [loadOk] at hl
-  have hslot : ∀ x first dst o2, o = .slot x first dst → op = .deref x o2 dst .cell →
+  have hslot : ∀ x first dst o2, o = .slot x first dst → op = .deref x o2 dst →
       ∀ b, (X.M (X.fp + x)).limb 0 * g ^ o2 = g ^ b → b < maxCells → a1.W b := by
     intro x first dst o2 e1 e2 b hb hbl
     subst e1 e2
     obtain ⟨j, hjx, hjl, hjt⟩ := hsel x first dst rfl
-    obtain ⟨-, e2', -, -⟩ := hspec
+    obtain ⟨-, e2', -⟩ := hspec
     have ht := hX.tablesU _ hjl
     have hge : g ^ b = g ^ (X.W.layout.tablesBase + (first + j)) := by
       rw [← hb, hjx, e2']
@@ -282,7 +270,7 @@ theorem Ok.op_run_m (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.bo
 the first one's hints given, none at the others. -/
 theorem Ok.seg_run_m (hX : X.Ok) : ∀ (o : LOp) (os : List LOp) (pos : ℕ) {a a1 : Track} {st st' : MSt},
     CodeAt (blockOps X.pf.fn.body 0) pos (o :: os) → (∀ o' ∈ o :: os, o'.isJump = false) →
-    SegHolds X.Γ (addressOfIndex X.fp) (o :: os) pos →
+    SegHolds X.Γ (addressOfIndex X.fp) (o :: os) →
     (∀ i < os.length, (hintsAt X.cx (pos + 1 + i)).isEmpty = true) →
     (∀ o' ∈ o :: os, ∀ x first dst, o' = .slot x first dst → X.SelIn x first) →
     (o :: os).foldlM (opIn X.cx none) st = some st' →
@@ -302,8 +290,7 @@ theorem Ok.seg_run_m (hX : X.Ok) : ∀ (o : LOp) (os : List LOp) (pos : ℕ) {a 
         Option.pure_def, Option.some.injEq] at hf
       obtain ⟨st1, h1, rfl⟩ := hf
       obtain ⟨ho, -⟩ := codeAt_cons.mp hat
-      obtain ⟨hh, -⟩ := LeanVM.Compiler.segHolds_cons.mp hseg
-      obtain ⟨a2, hs, hg2, hn, hc, hm2, op, hop, hOA⟩ := hX.op_run_m ho (hnj o (by simp)) hh
+      obtain ⟨a2, hs, hg2, hn, hc, hm2, op, hop, hOA⟩ := hX.op_run_m ho (hnj o (by simp)) (hseg o (by simp))
         (fun x f d e => hsl o (by simp) x f d e) hH hm htab h1
       have e2 : X.pc0 + (pos + 1 + ([] : List LOp).length) = X.pc0 + pos + 1 := by
         simp only [List.length_nil]; omega
@@ -315,13 +302,12 @@ theorem Ok.seg_run_m (hX : X.Ok) : ∀ (o : LOp) (os : List LOp) (pos : ℕ) {a 
       simp only [List.foldlM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff] at hf
       obtain ⟨st1, h1, hf⟩ := hf
       obtain ⟨ho, hat'⟩ := codeAt_cons.mp hat
-      obtain ⟨hh, hseg'⟩ := LeanVM.Compiler.segHolds_cons.mp hseg
-      obtain ⟨a2, hs, hg2, hn, hc, hm2, op, hop, hOA⟩ := hX.op_run_m ho (hnj o (by simp)) hh
+      obtain ⟨a2, hs, hg2, hn, hc, hm2, op, hop, hOA⟩ := hX.op_run_m ho (hnj o (by simp)) (hseg o (by simp))
         (fun x f d e => hsl o (by simp) x f d e) hH hm htab h1
       obtain ⟨hpos1, -⟩ := hX.code (codeAt_cons.mp hat').1
       have hnh0 : (hintsAt X.cx (pos + 1)).isEmpty = true := by simpa using hnh 0 (by simp)
       obtain ⟨a3, hs3, hg3, hn3, hc3, hm3, hops⟩ := ih o' (pos + 1) hat' (fun x hx => hnj x (by simp [hx]))
-        hseg' (fun i hi => by
+        (fun x hx => hseg x (by simp [hx])) (fun i hi => by
           have := hnh (i + 1) (by simp; omega)
           rwa [show pos + 1 + (i + 1) = pos + 1 + 1 + i by omega] at this)
         (fun x hx => hsl x (by simp [hx]))
@@ -340,36 +326,17 @@ theorem Ok.seg_run_m (hX : X.Ok) : ∀ (o : LOp) (os : List LOp) (pos : ℕ) {a 
       rw [e1, e2]
       exact hs.trans (by rw [show X.pc0 + pos + 1 = X.pc0 + (pos + 1) by omega]; exact hs3)
 
-/-! ## A call's instructions before its jump -/
+/-! ## A callee's frame stored -/
 
 theorem fireH_spec {cx : MCx} {st st' : MSt} {hs : List LHint} (h : fireH cx st hs = some st') :
-    hs.all opHint = true ∧ fire cx st hs = some st' ∧ st'.hq = [] ∧ hs.all (caOn none) = true := by
+    hs.all opHint = true ∧ fire cx st hs = some st' ∧ st'.hq = [] := by
   unfold fireH at h
   by_cases h1 : hs.all opHint = true
   · simp only [h1, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
-    by_cases h2 : hs.all (caOn none) = true
-    · simp only [h2, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
-      cases hf : fire cx st hs with
-      | none => rw [hf] at h; cases h
-      | some s =>
-          rw [hf] at h; obtain ⟨hq, rfl⟩ := need_some h; exact ⟨h1, rfl, List.isEmpty_iff.mp hq, h2⟩
-    · simp [h2] at h
+    cases hf : fire cx st hs with
+    | none => rw [hf] at h; cases h
+    | some s => rw [hf] at h; obtain ⟨hq, rfl⟩ := need_some h; exact ⟨h1, rfl, List.isEmpty_iff.mp hq⟩
   · simp [h1] at h
-
-theorem callStoreHints_eq {hs moved : List LHint} {c : CallSite} (h : callStoreHints hs c = some moved) :
-    moved ++ [callRes c] = hs := by
-  unfold callStoreHints at h
-  split at h
-  · next r hr =>
-    split at h
-    · next hc =>
-      simp only [Option.some.injEq] at h
-      subst h
-      simp only [Bool.and_eq_true, beq_iff_eq] at hc
-      rw [← hc.1]
-      exact List.dropLast_append_getLast? _ hr
-    · cases h
-  · cases h
 
 theorem foldlM_sameQ {cx : MCx} {cur : Option Atom} : ∀ (ops : List LOp) {st st' : MSt},
     ops.foldlM (opIn cx cur) st = some st' → SameQ st st'
@@ -380,80 +347,57 @@ theorem foldlM_sameQ {cx : MCx} {cur : Option Atom} : ∀ (ops : List LOp) {st s
       obtain ⟨s1, h1, h2⟩ := h
       exact (opIn_sameQ h1).trans (foldlM_sameQ os h2)
 
-/-- **A call's instructions before its jump, tracked**: its entry's `SET`, its first store's hints
-(the `HeapBuf` hints moved there, then its callee frame's reservation `sz` words at the bump
-pointer), its stores through the frame pointer. -/
-theorem Ok.call_pre (hX : X.Ok) {pos : ℕ} {c : CallSite} {a a1 : Track} {en : List Ev} {nb nxt sz : ℕ}
-    {st2 st3 st4 : MSt} {moved : List LHint}
-    (hat : CodeAt (blockOps X.pf.fn.body 0) pos (callPre c)) (htl : c.tail = false)
-    (hnh : ∀ i < (callTail c).length - 1, (hintsAt X.cx (pos + 2 + i)).isEmpty = true)
-    (hseg : SegHolds X.Γ (addressOfIndex X.fp) (callPre c) pos)
-    (hH : HintsAt X.C X.M X.U X.fp a ((X.C.hints[X.pc0 + pos]?).getD []) a1)
-    (hg : LeanVM.Compiler.Grows a a1) (hI : X.WInv en nb nxt st2 a1)
-    (hm : callStoreHints (hintsAt X.cx (pos + 1)) c = some moved)
-    (h3 : fireH X.cx (st2.add c.entry) moved = some st3)
-    (h4 : storeArgs ({ st3 with res := true }.add c.nfp) c.nfp c.args = some st4)
-    (hpair : X.PairsAt (pos + 1) nb) (hnx : IW.bufsOf moved ≠ [] → nxt = X.I.cur + (X.bufs.take nb).sum)
-    (hres : ResVal X.M X.U X.fp (nxt + ((X.bufs.drop nb).take (IW.bufsOf moved).length).sum) sz
-      (X.xh (callRes c)))
-    (hin : ∀ a' : Track, (∀ c', st3.has c' = true → a'.W (X.fp + c')) → HintIn X.M X.fp a' (X.xh (callRes c))) :
-    ∃ a4, TSeg X.prog X.L X.C (callPre c).length (X.pc0 + pos) X.fp a
-        (X.pc0 + (pos + (callPre c).length)) X.fp a4 ∧ LeanVM.Compiler.Grows a a4 ∧
-      X.WInv en (nb + (IW.bufsOf moved).length)
-        (nxt + ((X.bufs.drop nb).take (IW.bufsOf moved).length).sum + sz) (storesSt c st4) a4 ∧
-      a4.W (X.fp + c.nfp) ∧ LeanVM.Compiler.Grows a1 a4 ∧ a4.W (X.fp + c.entry) := by
-  rw [callPre_eq htl] at hat hseg ⊢
-  obtain ⟨h0, hat'⟩ := codeAt_cons.mp hat
-  obtain ⟨hh0, hseg'⟩ := LeanVM.Compiler.segHolds_cons.mp hseg
-  have hset : opIn X.cx none st2 (.set c.entry (.entry c.callee)) = some (st2.add c.entry) := by
-    simp [opIn]
-  obtain ⟨a2, hs0, hg2, hn2, hc2, hm2, -⟩ := hX.op_run_m h0 rfl hh0 (fun _ _ _ h => by cases h) hH hI.minv
-    hI.tables hset
-  have hI2 : X.WInv en nb nxt (st2.add c.entry) a2 :=
-    hI.bump rfl rfl rfl hI.hq hg2 (hn2.trans hI.next) hc2 hm2
-  cases hct : callTail c with
-  | nil => simp [callTail] at hct
+/-- **A callee's frame stored, tracked**: the hints at the first store, at instruction `p` (the `HeapBuf` hints moved
+there, then the frame's reservation `res`, `sz` words at the bump pointer), and the stores through the frame pointer
+in `nfp` (`callStores`), from the check's state `st` to the one its step `storesSt` gives. -/
+theorem Ok.stores_run (hX : X.Ok) {p : ℕ} {res : LHint} {nfp back : Cell} {args : List Cell} {a : Track}
+    {en : List Ev} {nb nxt sz : ℕ} {st st' : MSt} (hr : opHint res = false)
+    (hat : CodeAt (blockOps X.pf.fn.body 0) p (callStores nfp back args))
+    (hnh : ∀ i < args.length + 2, (hintsAt X.cx (p + 1 + i)).isEmpty = true)
+    (hseg : SegHolds X.Γ (addressOfIndex X.fp) (callStores nfp back args)) (hI : X.WInv en nb nxt st a)
+    (hst : storesSt X.cx st (hintsAt X.cx p) res nfp back args = some st') (hpair : X.PairsAt p nb)
+    (hnx : IW.bufsOf (hintsAt X.cx p) ≠ [] → nxt = X.I.cur + (X.bufs.take nb).sum)
+    (hres : ResVal X.M X.U X.fp (nxt + ((X.bufs.drop nb).take (IW.bufsOf (hintsAt X.cx p)).length).sum) sz
+      (X.xh res)) :
+    ∃ a', TSeg X.prog X.L X.C (args.length + 3) (X.pc0 + p) X.fp a (X.pc0 + (p + (args.length + 3))) X.fp a' ∧
+      LeanVM.Compiler.Grows a a' ∧
+      X.WInv en (nb + (IW.bufsOf (hintsAt X.cx p)).length)
+        (nxt + ((X.bufs.drop nb).take (IW.bufsOf (hintsAt X.cx p)).length).sum + sz) st' a' := by
+  obtain ⟨moved, st1, st2, st3, hm, h1, h2, h3, hn3, hs3, hb3, rfl⟩ := storesSt_spec hst
+  have hbm : IW.bufsOf (hintsAt X.cx p) = IW.bufsOf moved := by
+    rw [← hm]; simp [IW.bufsOf, List.filterMap_append, bufHint?_res hr]
+  rw [hbm] at hnx hres ⊢
+  have hfold := callStores_fold X.cx h3 hn3 hs3 hb3
+  have hlen := callStores_length nfp back args
+  cases hct : callStores nfp back args with
+  | nil => simp [hct] at hlen
   | cons o os =>
-  rw [hct] at hat' hseg'
-  have hpos1 : pos + 1 < X.l.code.size := (hX.code (codeAt_cons.mp hat').1).1
-  obtain ⟨hop3, hf3, hq3, hca3⟩ := fireH_spec h3
-  obtain ⟨a3, hH3, hg3, hI3⟩ := hX.fire_tracked_pre hI2 hpos1 (callStoreHints_eq hm) hf3 hq3 hop3
-    (IW.caOk_none X hca3) hpair hnx
-  obtain ⟨a4, hat4, hn4, hW4, hg4, hc4⟩ := hX.res_hintAt hres hI3.next (hin a3 fun c' h => hI3.minv.S c' h)
-  have hH4 : HintsAt X.C X.M X.U X.fp a2 ((X.C.hints[X.pc0 + (pos + 1)]?).getD []) a4 := by
-    rw [hX.hints (pos + 1) hpos1, Option.getD_some, ← IW.hintsAt_eq X hpos1, ← callStoreHints_eq hm,
-      List.map_append]
-    exact hintsAt_append _ _ a2 a3 a4 hH3 ⟨a4, hat4, rfl⟩
-  have hm4 : MInv X.M X.fp ({ st3 with res := true }.add c.nfp) a4 :=
-    MInv.add (MInv.res (hI3.minv.mono hg4) true) (fun _ h => h) hW4
-  have hfold := callTail_fold X.cx c (MSt.has_add.mpr (Or.inl rfl)) h4
-  rw [hct] at hfold
-  obtain ⟨a5, hs5, hg5, hn5, hc5, hm5, -⟩ := hX.seg_run_m o os (pos + 1) hat'
-    (fun o' h' => by
-      have : o' ∈ callTail c := by rw [hct]; exact h'
-      simp only [callTail, List.mem_append, List.mem_map, List.mem_ite_nil_right,
-        List.mem_cons, List.not_mem_nil, or_false] at this
-      rcases this with ⟨_, _, rfl⟩ | ⟨_, rfl⟩ | rfl | rfl <;> rfl)
-    hseg' (fun i hi => by
-      have := hnh i (by rw [hct]; simpa using hi)
-      rwa [show pos + 2 + i = pos + 1 + 1 + i by omega] at this)
-    (fun o' h' x first dst e => by
-      have : o' ∈ callTail c := by rw [hct]; exact h'
-      subst e
-      simp [callTail] at this)
-    hfold hH4 (fun _ h => hg4 _ (hg3 _ h)) hm4 (fun s h ht => hg4 _ (hg3 _ (hI2.tables s h ht)))
-  have hq : SameQ st3 (storesSt c st4) :=
-    (show SameQ st3 ({ st3 with res := true }.add c.nfp) from ⟨rfl, rfl, rfl, rfl⟩).trans
-      (foldlM_sameQ _ hfold)
-  refine ⟨a5, ?_, fun x h => hg5 _ (hg4 _ (hg3 _ (hg2 _ (hg x h)))), ?_, hg5 _ hW4,
-    fun x h => hg5 _ (hg4 _ (hg3 _ (hg2 _ h))),
-    hg5 _ (hg4 _ (hg3 _ (hm2.S c.entry (MSt.has_add.mpr (Or.inl rfl)))))⟩
-  · have e1 : (LOp.set c.entry (.entry c.callee) :: o :: os).length = 1 + (os.length + 1) := by
-      simp only [List.length_cons]; omega
-    rw [e1, show X.pc0 + (pos + (1 + (os.length + 1))) = X.pc0 + (pos + 1 + 1 + os.length) by omega]
-    exact hs0.trans (by rw [show X.pc0 + pos + 1 = X.pc0 + (pos + 1) by omega]; exact hs5)
-  · exact hI3.bump hq.2.1 hq.2.2.1 hq.2.2.2 (by rw [hq.1]; exact hq3) (fun x h => hg5 _ (hg4 _ h))
-      (by rw [hn5, hn4]) (by rw [hc5, hc4]) hm5
+  rw [hct] at hat hseg hfold
+  simp only [hct, List.length_cons] at hlen
+  have hpos : p < X.l.code.size := (hX.code (codeAt_cons.mp hat).1).1
+  -- the hints at the first store: the `HeapBuf` hints moved there, then the reservation
+  obtain ⟨hop1, hf1, hq1⟩ := fireH_spec h1
+  obtain ⟨a1, hH1, hg1, hI1⟩ := hX.fire_tracked_pre hI hpos hm hf1 hq1 hop1 hpair hnx
+  obtain ⟨a2, hat2, hn2, hc2, hg2, hm2⟩ := hX.res_tracked hr h2 hI1.minv hres hI1.next
+  have hH2 : HintsAt X.C X.M X.U X.fp a ((X.C.hints[X.pc0 + p]?).getD []) a2 := by
+    rw [hX.hints p hpos, Option.getD_some, ← IW.hintsAt_eq X hpos, ← hm, List.map_append]
+    exact hintsAt_append _ _ a a1 a2 hH1 ⟨a2, hat2, rfl⟩
+  -- the stores
+  have hmem : ∀ o' ∈ o :: os, ∃ off src, o' = LOp.deref nfp off src := fun o' h' => by
+    rw [← hct] at h'
+    simp only [callStores, List.mem_append, List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at h'
+    rcases h' with ⟨_, _, rfl⟩ | rfl | rfl | rfl <;> exact ⟨_, _, rfl⟩
+  obtain ⟨a3, hs3', hg3, hn3', hc3, hm3, -⟩ := hX.seg_run_m o os p hat
+    (fun o' h' => by obtain ⟨_, _, rfl⟩ := hmem o' h'; rfl) hseg (fun i hi => hnh i (by omega))
+    (fun o' h' x first dst e => by obtain ⟨_, _, rfl⟩ := hmem o' h'; cases e)
+    hfold hH2 (fun _ h => hg2 _ (hg1 _ h)) hm2 (fun s h ht => hg2 _ (hg1 _ (hI.tables s h ht)))
+  have hq := (lhintIn_keeps h2).trans (foldlM_sameQ _ hfold)
+  refine ⟨a3, ?_, fun x h => hg3 _ (hg2 _ (hg1 _ h)), ?_⟩
+  · rw [show args.length + 3 = os.length + 1 by omega,
+      show X.pc0 + (p + (os.length + 1)) = X.pc0 + (p + 1 + os.length) by omega]
+    exact hs3'
+  · exact hI1.bump hq.2.1 hq.2.2.1 hq.2.2.2 (by rw [hq.1]; exact hq1) (fun x h => hg3 _ (hg2 _ h))
+      (by rw [hn3', hn2]) (by rw [hc3, hc2]) hm3
 
 /-! ## A call's returned words read back -/
 
@@ -495,21 +439,21 @@ theorem foldAddH_minv {M : ℕ → E} {fp : ℕ} {a : Track} : ∀ (l : List β)
 end Rets
 
 theorem rets_fold (cx : MCx) (nfp n : ℕ) : ∀ (rs : List Cell) (i0 : ℕ) (st : MSt), st.has nfp = true →
-    (∀ q ∈ rs.zipIdx i0, st.hasH nfp (2 + n + q.2) = true) →
-    ∃ st', ((rs.zipIdx i0).map fun (r, i) => LOp.deref nfp (argBase + n + i) r .cell).foldlM
+    (∀ q ∈ rs.zipIdx i0, st.hasH nfp (argBase + n + q.2) = true) →
+    ∃ st', ((rs.zipIdx i0).map fun (r, i) => LOp.deref nfp (argBase + n + i) r).foldlM
         (opIn cx none) st = some st' ∧ (∀ q ∈ rs.zipIdx i0, st'.has q.1 = true) ∧
       (∀ c, st.has c = true → st'.has c = true) ∧ (∀ o k, st.hasH o k = true → st'.hasH o k = true) ∧
       st'.ones = st.ones
   | [], _, st, _, _ => ⟨st, rfl, fun _ h => by simp at h, fun _ h => h, fun _ _ h => h, rfl⟩
   | r :: rs, i0, st, hn, hh => by
-      have hh0 : st.hasH nfp (2 + n + i0) = true := hh (r, i0) (by simp [List.zipIdx_cons])
-      obtain ⟨st1, h1, hr1, hS1, hH1, hO1⟩ : ∃ st1, opIn cx none st (LOp.deref nfp (argBase + n + i0) r .cell) =
+      have hh0 : st.hasH nfp (argBase + n + i0) = true := hh (r, i0) (by simp [List.zipIdx_cons])
+      obtain ⟨st1, h1, hr1, hS1, hH1, hO1⟩ : ∃ st1, opIn cx none st (LOp.deref nfp (argBase + n + i0) r) =
           some st1 ∧ st1.has r = true ∧ (∀ c, st.has c = true → st1.has c = true) ∧
           (∀ o k, st.hasH o k = true → st1.hasH o k = true) ∧ st1.ones = st.ones := by
         by_cases hr : st.has r = true
-        · exact ⟨st.addH nfp (2 + n + i0), by simp [opIn, hn, hr, argBase], hr, fun _ h => h,
+        · exact ⟨st.addH nfp (argBase + n + i0), by simp [opIn, hn, hr], hr, fun _ h => h,
             fun _ _ h => MSt.hasH_addH.mpr (Or.inr h), rfl⟩
-        · exact ⟨st.add r, by simp [opIn, hn, hr, hh0, argBase], MSt.has_add.mpr (Or.inl rfl),
+        · exact ⟨st.add r, by simp [opIn, hn, hr, hh0], MSt.has_add.mpr (Or.inl rfl),
             fun _ h => MSt.has_add.mpr (Or.inr h), fun _ _ h => h, rfl⟩
       obtain ⟨st', h', hr', hS', hH', hO'⟩ := rets_fold cx nfp n rs (i0 + 1) st1 (hS1 _ hn)
         (fun q hq => hH1 _ _ (hh q (by simp [List.zipIdx_cons, hq])))
@@ -524,17 +468,17 @@ theorem rets_fold (cx : MCx) (nfp n : ℕ) : ∀ (rs : List Cell) (i0 : ℕ) (st
         · exact hr' q hq
 
 theorem readRets_spec (nfp n : ℕ) : ∀ (l : List (Cell × ℕ)) (st : MSt),
-    SameQ st (l.foldl (fun st q => (st.add q.1).addH nfp (2 + n + q.2)) st) ∧
-    (l.foldl (fun st q => (st.add q.1).addH nfp (2 + n + q.2)) st).ones = st.ones ∧
-    (∀ c, (l.foldl (fun st q => (st.add q.1).addH nfp (2 + n + q.2)) st).has c = true →
+    SameQ st (l.foldl (fun st q => (st.add q.1).addH nfp (argBase + n + q.2)) st) ∧
+    (l.foldl (fun st q => (st.add q.1).addH nfp (argBase + n + q.2)) st).ones = st.ones ∧
+    (∀ c, (l.foldl (fun st q => (st.add q.1).addH nfp (argBase + n + q.2)) st).has c = true →
       st.has c = true ∨ ∃ q ∈ l, c = q.1) ∧
-    (∀ o k, (l.foldl (fun st q => (st.add q.1).addH nfp (2 + n + q.2)) st).hasH o k = true →
-      st.hasH o k = true ∨ ∃ q ∈ l, o = nfp ∧ k = 2 + n + q.2)
+    (∀ o k, (l.foldl (fun st q => (st.add q.1).addH nfp (argBase + n + q.2)) st).hasH o k = true →
+      st.hasH o k = true ∨ ∃ q ∈ l, o = nfp ∧ k = argBase + n + q.2)
   | [], st => ⟨sameQ_refl _, rfl, fun _ h => Or.inl h, fun _ _ h => Or.inl h⟩
   | q :: l, st => by
-      obtain ⟨h1, h2, h3, h4⟩ := readRets_spec nfp n l ((st.add q.1).addH nfp (2 + n + q.2))
+      obtain ⟨h1, h2, h3, h4⟩ := readRets_spec nfp n l ((st.add q.1).addH nfp (argBase + n + q.2))
       simp only [List.foldl_cons]
-      refine ⟨(show SameQ st ((st.add q.1).addH nfp (2 + n + q.2)) from ⟨rfl, rfl, rfl, rfl⟩).trans h1,
+      refine ⟨(show SameQ st ((st.add q.1).addH nfp (argBase + n + q.2)) from ⟨rfl, rfl, rfl, rfl⟩).trans h1,
         h2, fun c h => ?_, fun o k h => ?_⟩
       · rcases h3 c h with h | ⟨q', hq', rfl⟩
         · rcases MSt.has_add.mp (by rwa [has_addH] at h) with rfl | h
@@ -548,14 +492,14 @@ theorem readRets_spec (nfp n : ℕ) : ∀ (l : List (Cell × ℕ)) (st : MSt),
         · exact Or.inr ⟨q', List.mem_cons_of_mem _ hq', rfl, rfl⟩
 
 theorem readRets_mono_has (nfp n : ℕ) : ∀ (l : List (Cell × ℕ)) (st : MSt) (c : Cell), st.has c = true →
-    (l.foldl (fun st q => (st.add q.1).addH nfp (2 + n + q.2)) st).has c = true
+    (l.foldl (fun st q => (st.add q.1).addH nfp (argBase + n + q.2)) st).has c = true
   | [], _, _, h => h
   | q :: l, st, c, h => by
       rw [List.foldl_cons]
       exact readRets_mono_has nfp n l _ c (by rw [has_addH]; exact MSt.has_add.mpr (Or.inr h))
 
 theorem readRets_mem_has (nfp n : ℕ) : ∀ (l : List (Cell × ℕ)) (st : MSt) (q : Cell × ℕ), q ∈ l →
-    (l.foldl (fun st q => (st.add q.1).addH nfp (2 + n + q.2)) st).has q.1 = true
+    (l.foldl (fun st q => (st.add q.1).addH nfp (argBase + n + q.2)) st).has q.1 = true
   | q' :: l, st, q, h => by
       rw [List.foldl_cons]
       rcases List.mem_cons.mp h with rfl | h
@@ -565,67 +509,66 @@ theorem readRets_mem_has (nfp n : ℕ) : ∀ (l : List (Cell × ℕ)) (st : MSt)
 /-- **A call's returned words read back, the call event entered**: after the callee's run (its
 writes, pops and returned words on the track `aJ`), the returns' `DEREF`s run, and the walk's
 invariant holds past the call event at the state `readRets` gives. -/
-theorem Ok.call_post (hX : X.Ok) {c : CallSite} {pos' : ℕ} {en : List Ev} {e : Ev} {cl : Call}
-    {nb nxt nxt' kfp : ℕ} {st6 : MSt} {a aJ : Track}
+theorem Ok.call_post (hX : X.Ok) {nfp : Cell} {n : ℕ} {rets : List Cell} {pos' : ℕ} {en : List Ev} {e : Ev}
+    {cl : Call} {nb nxt nxt' kfp : ℕ} {st6 : MSt} {a aJ : Track}
     (hI : X.WInv en nb nxt st6 a) (hcur : st6.cur = none) (he : e.call? = some cl)
     (hpfx : en ++ [e] <+: X.es)
-    (hat : CodeAt (blockOps X.pf.fn.body 0) pos' (callRets c.nfp c.args.length c.rets))
-    (hnh : ∀ i < c.rets.length, (hintsAt X.cx (pos' + i)).isEmpty = true)
-    (hseg : SegHolds X.Γ (addressOfIndex X.fp) (callRets c.nfp c.args.length c.rets) pos')
-    (hgJ : LeanVM.Compiler.Grows a aJ) (hnfp : st6.has c.nfp = true)
-    (hkfp : X.M (X.fp + c.nfp) = ofK (g ^ kfp))
-    (hheap : ∀ i < c.rets.length, kfp + (2 + c.args.length + i) < maxCells ∧
-      aJ.W (kfp + (2 + c.args.length + i)))
+    (hat : CodeAt (blockOps X.pf.fn.body 0) pos' (callRets nfp n rets))
+    (hnh : ∀ i < rets.length, (hintsAt X.cx (pos' + i)).isEmpty = true)
+    (hseg : SegHolds X.Γ (addressOfIndex X.fp) (callRets nfp n rets))
+    (hgJ : LeanVM.Compiler.Grows a aJ) (hnfp : st6.has nfp = true)
+    (hkfp : X.M (X.fp + nfp) = ofK (g ^ kfp))
+    (hheap : ∀ i < rets.length, kfp + (argBase + n + i) < maxCells ∧
+      aJ.W (kfp + (argBase + n + i)))
     (hcJ : ∀ s, aJ.cur s =
       ((X.pops ++ X.popsOf en ++ (X.kps.drop (calls en).length).headD []).filter (·.1 == s)).length)
     (hwJ : ∀ x b, Written (X.pre ++ X.stepsOf en ++ (X.kss.drop (calls en).length).headD []) x →
       x = addressOfIndex b → b < X.U → aJ.W b)
     (hnx : aJ.next = nxt') (hnb : (bufHints en).length ≤ nb)
-    (hnm : ∀ v ∈ e.names, ∀ cc, vcell X.pf.locs v = some cc → a.W (X.fp + cc) ∨ cc ∈ c.rets) :
-    ∃ aR, TSeg X.prog X.L X.C c.rets.length (X.pc0 + pos') X.fp aJ (X.pc0 + (pos' + c.rets.length)) X.fp aR ∧
+    (hnm : ∀ v ∈ e.names, ∀ cc, vcell X.pf.locs v = some cc → a.W (X.fp + cc) ∨ cc ∈ rets) :
+    ∃ aR, TSeg X.prog X.L X.C rets.length (X.pc0 + pos') X.fp aJ (X.pc0 + (pos' + rets.length)) X.fp aR ∧
       LeanVM.Compiler.Grows aJ aR ∧
-      X.WInv (en ++ [e]) nb nxt' (readRets st6 c.nfp c.args.length c.rets) aR := by
-  set n := c.args.length
-  have hm6' : MInv X.M X.fp (c.rets.zipIdx.foldl (fun st q => st.addH c.nfp (2 + n + q.2)) st6) aJ := by
-    refine foldAddH_minv (fun q : Cell × ℕ => 2 + n + q.2) _ _ (hI.minv.mono hgJ) fun q hq b hb hbl => ?_
-    have hql : q.2 < c.rets.length := by simpa using List.snd_lt_of_mem_zipIdx hq
+      X.WInv (en ++ [e]) nb nxt' (readRets st6 nfp n rets) aR := by
+  have hm6' : MInv X.M X.fp (rets.zipIdx.foldl (fun st q => st.addH nfp (argBase + n + q.2)) st6) aJ := by
+    refine foldAddH_minv (fun q : Cell × ℕ => argBase + n + q.2) _ _ (hI.minv.mono hgJ) fun q hq b hb hbl => ?_
+    have hql : q.2 < rets.length := by simpa using List.snd_lt_of_mem_zipIdx hq
     obtain ⟨hlt, hw⟩ := hheap q.2 hql
     rw [hkfp] at hb
     simp only [LeanVM.Parameters.limb_ofK, Fin.val_zero, ↓reduceIte, ← pow_add] at hb
     have hm : maxCells ≤ 2 ^ 63 := maxCells_le
     have := gpow_inj (by omega) (by omega) hb
     rw [← this]; exact hw
-  obtain ⟨st7, hf7, hr7, hS7, hH7, hO7⟩ := rets_fold X.cx c.nfp n c.rets 0 _
+  obtain ⟨st7, hf7, hr7, hS7, hH7, hO7⟩ := rets_fold X.cx nfp n rets 0 _
     (by unfold MSt.has; rw [foldAddH_S]; exact hnfp)
-    (fun q hq => foldAddH_mem (fun q : Cell × ℕ => 2 + n + q.2) _ _ q hq)
-  obtain ⟨hsq, hones, hhas, hhasH⟩ := readRets_spec c.nfp n c.rets.zipIdx st6
-  have hRR : readRets st6 c.nfp n c.rets =
-      c.rets.zipIdx.foldl (fun st q => (st.add q.1).addH c.nfp (2 + n + q.2)) st6 := rfl
+    (fun q hq => foldAddH_mem (fun q : Cell × ℕ => argBase + n + q.2) _ _ q hq)
+  obtain ⟨hsq, hones, hhas, hhasH⟩ := readRets_spec nfp n rets.zipIdx st6
+  have hRR : readRets st6 nfp n rets =
+      rets.zipIdx.foldl (fun st q => (st.add q.1).addH nfp (argBase + n + q.2)) st6 := rfl
   -- the reads, run
-  obtain ⟨aR, hsR, hgR, hnR, hcR, hmR⟩ : ∃ aR, TSeg X.prog X.L X.C c.rets.length (X.pc0 + pos') X.fp aJ
-      (X.pc0 + (pos' + c.rets.length)) X.fp aR ∧ LeanVM.Compiler.Grows aJ aR ∧ aR.next = aJ.next ∧
+  obtain ⟨aR, hsR, hgR, hnR, hcR, hmR⟩ : ∃ aR, TSeg X.prog X.L X.C rets.length (X.pc0 + pos') X.fp aJ
+      (X.pc0 + (pos' + rets.length)) X.fp aR ∧ LeanVM.Compiler.Grows aJ aR ∧ aR.next = aJ.next ∧
       aR.cur = aJ.cur ∧ MInv X.M X.fp st7 aR := by
-    cases hcr : callRets c.nfp n c.rets with
+    cases hcr : callRets nfp n rets with
     | nil =>
-        have hl : c.rets = [] := by simpa [callRets] using hcr
-        have hst : st7 = c.rets.zipIdx.foldl (fun st q => st.addH c.nfp (2 + n + q.2)) st6 := by
+        have hl : rets = [] := by simpa [callRets] using hcr
+        have hst : st7 = rets.zipIdx.foldl (fun st q => st.addH nfp (argBase + n + q.2)) st6 := by
           unfold callRets at hcr; rw [hcr] at hf7; simpa using hf7.symm
         rw [hl] at hst ⊢
         refine ⟨aJ, .refl, fun _ h => h, rfl, rfl, ?_⟩
         rw [hst]; simpa [hl] using hm6'
     | cons o os =>
-        have hlen : os.length + 1 = c.rets.length := by
+        have hlen : os.length + 1 = rets.length := by
           have := congrArg List.length hcr; simp [callRets] at this; omega
         rw [hcr] at hat hseg
         obtain ⟨hpos', -⟩ := hX.code (codeAt_cons.mp hat).1
         obtain ⟨aR, hs, hg, hn, hc, hm, -⟩ := hX.seg_run_m o os pos' hat
           (fun o' h' => by
-            have : o' ∈ callRets c.nfp n c.rets := by rw [hcr]; exact h'
+            have : o' ∈ callRets nfp n rets := by rw [hcr]; exact h'
             simp only [callRets, List.mem_map] at this
             obtain ⟨_, _, rfl⟩ := this; rfl)
           hseg (fun i hi => by rw [Nat.add_assoc]; exact hnh (1 + i) (by omega))
           (fun o' h' x first dst e => by
-            have : o' ∈ callRets c.nfp n c.rets := by rw [hcr]; exact h'
+            have : o' ∈ callRets nfp n rets := by rw [hcr]; exact h'
             subst e; simp [callRets] at this)
           (by unfold callRets at hcr; rw [← hcr]; exact hf7)
           (hX.noHint hpos' (by simpa using hnh 0 (by omega)) aJ) (fun _ h => h) hm6'
@@ -634,7 +577,7 @@ theorem Ok.call_post (hX : X.Ok) {c : CallSite} {pos' : ℕ} {en : List Ev} {e :
         rw [← hlen, show X.pc0 + (pos' + (os.length + 1)) = X.pc0 + (pos' + 1 + os.length) by omega]
         exact hs
   -- the state `readRets` gives, on the track
-  have hmF : MInv X.M X.fp (readRets st6 c.nfp n c.rets) aR := by
+  have hmF : MInv X.M X.fp (readRets st6 nfp n rets) aR := by
     rw [hRR]
     refine MInv.mono_st hmR (fun cc h => ?_) (fun o k h => ?_) (fun cc h => ?_)
     · rcases hhas cc h with h | ⟨q, hq, rfl⟩
@@ -642,7 +585,7 @@ theorem Ok.call_post (hX : X.Ok) {c : CallSite} {pos' : ℕ} {en : List Ev} {e :
       · exact hr7 q hq
     · rcases hhasH o k h with h | ⟨q, hq, rfl, rfl⟩
       · exact hH7 _ _ (foldAddH_mono _ _ _ _ _ h)
-      · exact hH7 _ _ (foldAddH_mem (fun q : Cell × ℕ => 2 + n + q.2) _ _ q hq)
+      · exact hH7 _ _ (foldAddH_mem (fun q : Cell × ℕ => argBase + n + q.2) _ _ q hq)
     · rw [hO7, foldAddH_ones]; rwa [hones] at h
   refine ⟨aR, hsR, hgR, WInv.call hX hI hcur he hpfx (fun x h => hgR _ (hgJ _ h)) hmF
     (by rw [← hRR] at hsq; rw [hsq.2.1]; exact hcur) (by rw [← hRR] at hsq; rw [hsq.1]; exact hI.hq)
@@ -652,9 +595,9 @@ theorem Ok.call_post (hX : X.Ok) {c : CallSite} {pos' : ℕ} {en : List Ev} {e :
   rcases hnm v hv cc hvc with h | h
   · exact hgR _ (hgJ _ h)
   · obtain ⟨i, hi⟩ := List.getElem?_of_mem h
-    have hq : (cc, i) ∈ c.rets.zipIdx := List.mk_mem_zipIdx_iff_getElem?.mpr hi
+    have hq : (cc, i) ∈ rets.zipIdx := List.mk_mem_zipIdx_iff_getElem?.mpr hi
     exact hmF.S cc (by
-      rw [hRR]; exact readRets_mem_has c.nfp n c.rets.zipIdx st6 (cc, i) hq)
+      rw [hRR]; exact readRets_mem_has nfp n rets.zipIdx st6 (cc, i) hq)
 
 end IW
 

@@ -108,22 +108,19 @@ specified in `doc/leanvm/body/10-ethereum.tex`
   `e_0 … e_(j-1)`. A matrix passes when every row, its symbols as words of `E`, is orthogonal to
   `L` (the guest program's `da_verify`). The challenge is drawn
   from the root by leanVM's transcript (`membership_challenge`, `verifier/src/da.rs`), its
-  sponge over Keccak-f[1600] seeded with the label's hash and the root, squeezed once; the
-  security game models it as one random oracle on the root.
-* **The deployed algorithms** (`commit.rs`, `vhat` in `aggregation`'s `placeholders.rs`,
-  `verifier/src/da.rs`, `verifier/src/transcript.rs`). The crate's computations,
+  sponge over Keccak-f[1600] seeded with the label's hash and the root's Keccak-256 hash,
+  squeezed once.
+* **The deployed algorithms** (`commit.rs`, `vhat` in `aggregation`'s `placeholders.rs`). The crate's computations,
   transcribed computably on lists, for `lean_vm` to state the aggregation node's DA claim with:
   `commitCodewords`, the tree of blob trees level by level, which is `commitCells` of the matrix
-  (`commitCodewords_eq_commitCells`, `Common.LeanDa.Commitment`); the challenge's sponge
-  (`membershipChallengeMWithHash`, `Common.LeanDa.WithHash`); the table of the subspace polynomials
+  (`commitCodewords_eq_commitCells`, `Common.LeanDa.Commitment`); the table of the subspace polynomials
   at the basis (`subspaceRow`, the NTT's `twiddle`), which `Common.LeanDa.Subspace` proves is `W_i`.
 
 The row count `r` is a parameter. The crate takes `1 ≤ r ≤ maxRows` (`BlobMatrix::build` rejects any other
 count with a `BlobCountError`, `commit.rs`, `lib.rs`);
-the statements hold for `r ≤ maxRows`. So are the hash `H` and the sponge's permutation `P`: the
-crate's are Keccak-256 (Ethereum's: rate `136` bytes, padding `0x01 ‖ 0^* ‖ 0x80`,
-`verifier/src/hash.rs`) and the Keccak-f[1600] it is built on, which `lean_vm` supplies,
-and the statements hold for every `H` and `P`.
+the statements hold for `r ≤ maxRows`. The hash is SHAKE256 read to 320 bits (rate `136` bytes,
+padding `0x1F ‖ 0^* ‖ 0x80`, `keccak256::shake256_320_hash_many`) over a Keccak-f[1600] permutation,
+which `lean_vm` instantiates; the statements hold for every permutation.
 
 This module comes from the instantiation of Benedikt Wagner's framework for erasure code
 commitments (https://github.com/b-wagn/fv-pq-da) with LeanDA.

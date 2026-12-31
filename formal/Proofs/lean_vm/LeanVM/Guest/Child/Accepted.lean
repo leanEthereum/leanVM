@@ -112,7 +112,8 @@ theorem stackLog_ge_of_buildLayout {bytecode : List K} (hbl : bytecode.length = 
   rw [B1.VerifySub.stackLog_eq hbl]
   refine le_trans ?_ (le_max_right _ _)
   generalize B1.Tables.tableHeightsOf tableRows = hs
-  have hlen' := B1.Tables.columnKappas_length logMemory 19 hs
+  have hlen' : (columnKappas logMemory 19 hs).length = B1.Tables.nGlobalCols :=
+    B1.Tables.columnKappas_length logMemory 19 hs
   have hcols : B1.Tables.committedCols B1.Tables.nGlobalCols =
       [0, 1, 2, 3, 4] ++ (B1.Tables.committedCols B1.Tables.nGlobalCols).drop 5 := by
     conv_lhs => rw [← List.take_append_drop 5 (B1.Tables.committedCols B1.Tables.nGlobalCols)]

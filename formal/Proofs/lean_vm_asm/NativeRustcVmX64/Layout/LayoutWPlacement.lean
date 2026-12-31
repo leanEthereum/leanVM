@@ -26,8 +26,6 @@ theorem placement_eq (L : LayoutW) {c : Nat} (hc : c < L.placements.size) :
     L.placement c = L.placements[c].getD default := by
   simp [LayoutW.placement, Array.getElem?_eq_getElem hc]
 
-theorem toBitVec_toUInt64_zero : (0 : Nat).toUInt64.toBitVec = 0#64 := rfl
-
 variable [Host] {k : Nat}
 
 /-- **`LayoutW::placement`'s contract.** -/
@@ -36,7 +34,7 @@ theorem layoutWPlacement_spec (hp : Placed code k) (L : LayoutW) :
       (LayoutWPlacementPost L) := by
   rintro m ⟨hst, hc, hL, hmap, hnw⟩
   have hcs : (reg m .rsi).toNat < L.placements.size := by rw [hL.placements_size]; exact hc
-  have hc210 : (reg m .rsi).toNat < 210 := hc
+  have hclt : (reg m .rsi).toNat < 208 := hc
   have hP := hL.placements _ hcs
   have hpl := placement_eq L hcs
   generalize L.placements[(reg m .rsi).toNat] = o at hP hpl

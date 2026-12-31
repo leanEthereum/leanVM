@@ -37,13 +37,6 @@ theorem size_formAt {i : Nat} (h : i < NativeRustcVm.Data.allForms.length) :
     (formAt i).size = NativeRustcVm.Data.allForms[i].terms.length := by
   simp [formAt_of_lt h, FormW.ofForm]
 
-/-- `setae`, `setb`, `testb` of two set bytes: not zero. -/
-theorem test_merge_one (x y : BitVec 64) :
-    CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BinOp.apply .merge .W8 x (BitVec.ofNat 64 1))
-      (BinOp.apply .merge .W8 y (BitVec.ofNat 64 1))) (BitVec.ofNat 64 0) = false := by
-  simp only [BinOp.apply, CmpOp.apply, Transcript.low8_replaceLow]
-  decide
-
 variable [Host] {k : Nat}
 
 /-- **`form_terms`' contract.** -/
@@ -181,7 +174,7 @@ theorem formTerms_spec (hp : Placed code k) :
     have hc : condS.eval env1 = true := by
       have hu1 : (endS.eval env1).ult (startS.eval env1) = false := by
         simp only [BitVec.ult, hend, hst0, hsn, decide_eq_false_iff_not]; omega
-      have hu2 : (endS.eval env1).ult (BitVec.ofNat 64 1104) = true := by
+      have hu2 : (endS.eval env1).ult (BitVec.ofNat 64 1088) = true := by
         simp only [BitVec.ult, hend, BitVec.toNat_ofNat, decide_eq_true_eq]; omega
       simp only [condS, SBool.eval, Sym.eval, CmpOp.apply, low_W64, hu1, hu2, Bool.not_false,
         ite_true, BinOp.apply, Transcript.low8_replaceLow]

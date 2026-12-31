@@ -16,6 +16,7 @@ import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.KernelRfl
 import LeanVM.Core.Vc
+import LeanVM.Facts.LayoutNumbers
 
 /-!
 # `keccak_claims`' condition
@@ -49,11 +50,12 @@ def KcW (rd : Reader) (words weights rWord : E) (k : List E → Prop) : ℕ → 
   | p, n + 1, acc => LoadHolds rd weights p (kcPw rWord p) ∧
       ∃ x, LoadHolds rd words p x ∧ KcW rd words weights rWord k (p + 1) n (acc ++ [x])
 
-/-- **`keccak_claims`' condition**: the squeeze from the words loaded through `fs0`, the `63` word
-places under its challenge, then the returned run, the input sum and the output sum. -/
+/-- **`keccak_claims`' condition**: the squeeze from the words loaded through `fs0`, the `nVirtualCols`
+word places under its challenge, then the returned run, the input sum and the output sum. -/
 def KcCond (rd : Reader) (fs0 words weights : E) (rets : List E) : Prop :=
   PermFrom rd fs0 (tagRate []) none fun S ↦ KcW rd words weights (kcCh S)
-    (fun xs ↦ RetRun rd S fun x ↦ [x, kcIn (kcCh S) xs, kcOut (kcCh S) xs] = rets) 0 63 []
+    (fun xs ↦ RetRun rd S fun x ↦ [x, kcIn (kcCh S) xs, kcOut (kcCh S) xs] = rets)
+    0 lit% nVirtualCols []
 
 /-- **`keccak_claims`' relation is its condition.** -/
 theorem keccak_claims_cond (rd : Reader) (fs0 words weights : E) (rets : List E) :

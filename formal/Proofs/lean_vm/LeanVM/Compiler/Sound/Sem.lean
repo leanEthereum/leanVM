@@ -23,7 +23,7 @@ closing jump.
 It is read off the instructions alone, so it claims nothing the instructions do not check. Where
 a jump goes depends on what its cells hold, which emission does not know: every continuation of a
 taken jump is under the hypotheses that name its target (the target cell holds the pc meant, the
-frame cell holds this frame's pointer, a callee's frame holds the return registers, the callee's
+cell `selfFp` holds the frame's own frame pointer, a callee's frame holds the return registers, the callee's
 precondition holds). The soundness check discharges them from the facts of the instructions before
 (`Check/Sound/`), and `PStmt.sem_of_run` proves the meaning of a run with no invariant at all.
 
@@ -31,8 +31,8 @@ precondition holds). The soundness check discharges them from the facts of the i
 * `ite`: the branch taken by the condition word, the `else` block entered at its own pc;
 * `chain`: a jump into any arm of any stage (`StagesJump`), an arm's exit a jump into a later
   stage or to the join;
-* `call`, `loopNext`, `dispatch`: the callee's postcondition at the frame the jump names, then
-  the returned words read back, or this frame's return for a tail call.
+* `call`, `dispatch`: the callee's postcondition at the frame the jump names, then the returned words read back;
+* `loopNext`: the postcondition of the next frame of the run, which returns for this one.
 -/
 
 namespace LeanVM.Compiler
@@ -62,30 +62,9 @@ def Site.ent (f : FnId) : ℕ := Γ.l.entry.getD f 0
 /-- The word of the pc of instruction `q` of the function. -/
 def Site.tgt (q : ℕ) : E := ofK (addressOfIndex (Γ.pc0 + q))
 
-/-- The instructions `ops`, none a jump, the first at instruction `pos`, hold. -/
-def SegHolds (ops : List LOp) (pos : ℕ) : Prop :=
-  ∀ i (h : i < ops.length), Holds Γ.L (Γ.pc0 + pos + i) fp (Γ.R ops[i])
-
-variable {Γ fp} in
-/-- A run of instructions holds if its first does and the rest from the next position. -/
-theorem segHolds_cons {o : LOp} {os : List LOp} {pos : ℕ} :
-    SegHolds Γ fp (o :: os) pos ↔
-      Holds Γ.L (Γ.pc0 + pos) fp (Γ.R o) ∧ SegHolds Γ fp os (pos + 1) := by
-  constructor
-  · intro h
-    refine ⟨h 0 (Nat.zero_lt_succ _), fun i hi => ?_⟩
-    have := h (i + 1) (Nat.succ_lt_succ hi)
-    have e : Γ.pc0 + (pos + 1) + i = Γ.pc0 + pos + (i + 1) := by omega
-    rw [e]
-    exact this
-  · rintro ⟨h0, h1⟩ i hi
-    cases i with
-    | zero => exact h0
-    | succ i =>
-        have := h1 i (Nat.lt_of_succ_lt_succ hi)
-        have e : Γ.pc0 + (pos + 1) + i = Γ.pc0 + pos + (i + 1) := by omega
-        rw [e] at this
-        exact this
+/-- The instructions `ops`, none a jump, hold. -/
+def SegHolds (ops : List LOp) : Prop :=
+  ∀ o ∈ ops, Holds Γ.L fp (Γ.R o)
 
 /-- A `JUMP`: its three cells hold words of `K`; `fall` if the condition is zero, else `taken`
 of the target words. -/
@@ -94,11 +73,11 @@ def JumpAt (oc od of : ℕ) (fall : Prop) (taken : E → E → Prop) : Prop :=
     Γ.L.read (fp * addressOfIndex od) = some d ∧ Γ.L.read (fp * addressOfIndex of) = some f ∧
     IsInK c ∧ IsInK d ∧ IsInK f ∧ (c = 0 → fall) ∧ (c ≠ 0 → taken d f)
 
-/-- One instruction at `pos`. -/
-def OpSem (o : LOp) (pos : ℕ) (next : Prop) (kj : E → E → Prop) : Prop :=
+/-- One instruction. -/
+def OpSem (o : LOp) (next : Prop) (kj : E → E → Prop) : Prop :=
   match o with
   | .jump oc od of => JumpAt Γ fp oc od of next kj
-  | o => Holds Γ.L (Γ.pc0 + pos) fp (Γ.R o) ∧ next
+  | o => Holds Γ.L fp (Γ.R o) ∧ next
 
 /-- What a taken call's jump to `(d, f)` gives: under the callee's entry in `d`, its
 precondition at the frame `f` names and the return registers `ret` there, its postcondition and
@@ -110,15 +89,14 @@ def CallSem (callee : FnId) (ret : Option (Registers K)) (k : Prop) (d f : E) : 
 mutual
 /-- The meaning of a placed statement whose first instruction is `pos`. -/
 def PStmt.Sem : PStmt → ℕ → Prop → (E → E → Prop) → Prop → (E → E → Prop) → Prop
-  | .op _ o, pos, next, kj, _, _ => OpSem Γ fp o pos next kj
-  | .ite _ c bdest sfp zero hasElse edest one nonzero, pos, next, kj, kret, khalt =>
-      Holds Γ.L (Γ.pc0 + pos) fp (Γ.R (.set bdest (.local (elseAt pos zero hasElse)))) ∧
-      JumpAt Γ fp c bdest sfp
+  | .op _ o, _, next, kj, _, _ => OpSem Γ fp o next kj
+  | .ite _ c bdest zero hasElse edest one nonzero, pos, next, kj, kret, khalt =>
+      Holds Γ.L fp (Γ.R (.set bdest (.local (elseAt pos zero hasElse)))) ∧
+      JumpAt Γ fp c bdest selfFp
         (PStmt.SemList zero (pos + 2)
           (if hasElse then
-            Holds Γ.L (Γ.pc0 + (pos + 2 + blockSize zero)) fp
-              (Γ.R (.set edest (.local (elseAt pos zero hasElse + blockSize nonzero)))) ∧
-            JumpAt Γ fp one edest sfp
+            Holds Γ.L fp (Γ.R (.set edest (.local (elseAt pos zero hasElse + blockSize nonzero)))) ∧
+            JumpAt Γ fp one edest selfFp
               (PStmt.SemList nonzero (elseAt pos zero hasElse) next kj kret khalt)
               (fun d f => d = Γ.tgt (elseAt pos zero hasElse + blockSize nonzero) → f = ofK fp →
                 next)
@@ -126,32 +104,29 @@ def PStmt.Sem : PStmt → ℕ → Prop → (E → E → Prop) → Prop → (E �
         (fun d f => d = Γ.tgt (elseAt pos zero hasElse) → f = ofK fp →
           if hasElse then PStmt.SemList nonzero (elseAt pos zero hasElse) next kj kret khalt
           else next)
-  | .chain _ join x entry one sfp firsts stages, pos, next, _, kret, khalt =>
-      Holds Γ.L (Γ.pc0 + pos) fp (Γ.R (.set join (.local (pos + 3 + stagesSize stages)))) ∧
-      Holds Γ.L (Γ.pc0 + pos + 1) fp (Γ.R (.slot x (firsts.headD 0) entry)) ∧
-      JumpAt Γ fp one entry sfp True (PStmt.StagesJump stages (pos + 3) next kret khalt)
-  | .call _ c, pos, next, _, kret, _ =>
-      SegHolds Γ fp (callPre c) pos ∧
+  | .chain _ join x entry one firsts stages, pos, next, _, kret, khalt =>
+      Holds Γ.L fp (Γ.R (.set join (.local (pos + 3 + stagesSize stages)))) ∧
+      Holds Γ.L fp (Γ.R (.slot x (firsts.headD 0) entry)) ∧
+      JumpAt Γ fp one entry selfFp True (PStmt.StagesJump stages (pos + 3) next kret khalt)
+  | .call _ c, pos, next, _, _, _ =>
+      SegHolds Γ fp (callPre pos c) ∧
       JumpAt Γ fp c.oc c.entry c.nfp
-        (SegHolds Γ fp (callRets c.nfp c.args.length c.rets) (pos + (callPre c).length + 1) ∧ next)
-        (if c.tail then CallSem Γ c.callee (retRegs Γ.L fp) kret
-         else CallSem Γ c.callee
-          (some ⟨addressOfIndex (Γ.pc0 + (pos + (callPre c).length + 1)), fp⟩)
-          (SegHolds Γ fp (callRets c.nfp c.args.length c.rets) (pos + (callPre c).length + 1) ∧
-            next))
-  | .loopNext _ callee nfp entry oc one args consts, pos, next, _, kret, _ =>
-      SegHolds Γ fp (loopPre callee nfp entry one args consts) pos ∧
+        (SegHolds Γ fp (callRets c.nfp c.args.length c.rets) ∧ next)
+        (CallSem Γ c.callee (some ⟨addressOfIndex (Γ.pc0 + (pos + c.args.length + 6)), fp⟩)
+          (SegHolds Γ fp (callRets c.nfp c.args.length c.rets) ∧ next))
+  | .loopNext _ callee nfp entry oc one args consts, _, next, _, kret, _ =>
+      SegHolds Γ fp (loopPre callee nfp entry one args consts) ∧
       JumpAt Γ fp oc entry nfp next (CallSem Γ callee (retRegs Γ.L fp) kret)
-  | .dispatch _ callees nfp joinCell x entry one first args rets, pos, next, _, _, _ =>
-      SegHolds Γ fp (dispatchPre pos nfp joinCell x entry first args) pos ∧
+  | .dispatch _ callees nfp back x entry one first args rets, pos, next, _, _, _ =>
+      SegHolds Γ fp (dispatchPre pos nfp back x entry first args) ∧
       JumpAt Γ fp one entry nfp True
         (fun d f => ∀ callee ∈ callees, CallSem Γ callee
-          (some ⟨addressOfIndex (Γ.pc0 + (pos + args.length + 5)), fp⟩)
-          (SegHolds Γ fp (callRets nfp args.length rets) (pos + args.length + 5) ∧ next) d f)
+          (some ⟨addressOfIndex (Γ.pc0 + (pos + args.length + 6)), fp⟩)
+          (SegHolds Γ fp (callRets nfp args.length rets) ∧ next) d f)
   | .ret _ one, _, _, _, kret, _ =>
       ∃ c, Γ.L.read (fp * addressOfIndex one) = some c ∧ (c ≠ 0 → kret)
-  | .halt _ one dest, pos, _, _, _, khalt =>
-      Holds Γ.L (Γ.pc0 + pos) fp (Γ.R (.set dest .endSentinel)) ∧
+  | .halt _ one dest, _, _, _, _, khalt =>
+      Holds Γ.L fp (Γ.R (.set dest .endSentinel)) ∧
       JumpAt Γ fp one dest one True khalt
 
 /-- The meaning of a block whose first instruction is `pos`. -/

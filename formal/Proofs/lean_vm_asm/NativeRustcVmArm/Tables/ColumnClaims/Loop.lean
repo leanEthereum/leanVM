@@ -75,7 +75,7 @@ abbrev failed : SBool := .cmp .eq .W32 (.reg .X0) (.lit 0)
 abbrev realFlag : SBool := .not (.bit .W32 (.load 1 0 1) 0)
 abbrev outsideFlag (R : Regs) (c : Nat) : SBool :=
   let off := subReg R.c c
-  .and (.not (.cmp .ult .W64 off (.lit (209 - c)))) (.not (.cmp .eq .W64 off (.lit (209 - c))))
+  .and (.not (.cmp .ult .W64 off (.lit (207 - c)))) (.not (.cmp .eq .W64 off (.lit (207 - c))))
 
 abbrev Preserves (S T : SState) (rs : List XReg) : Prop :=
   rs.all (fun r ↦ (S.reg r).isSome && T.reg r == S.reg r) = true
@@ -142,8 +142,8 @@ theorem evals_size {d : DataMem} {a : BitVec 64} {ev : Array (Array EW × Array 
     (h : TableEvalsAt d a ev) : ev.size = 6 :=
   h.1.trans nTables_eq_six
 
-theorem base_le (i : Nat) : globalColumnBasesW.getD i 0 ≤ 73 := by
-  rw [bases_eq]
+theorem base_le (i : Nat) : globalColumnBasesW.getD i 0 ≤ 71 := by
+  rw [NativeVm.Math.Tables.globalColumnBasesW_eq]
   rcases i with _ | _ | _ | _ | _ | _ | i <;> simp
 
 theorem saved_of {L : List XReg} (h : L.all calleeSaved = true) {r : XReg}

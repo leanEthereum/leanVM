@@ -104,15 +104,6 @@ def runSteps (memIdx codeIdx : Std.HashMap UInt64 Nat) (prog : LeanIsaProgram)
 def opCount (steps : Array Step) (op : Opcode) : Nat :=
   steps.countP fun st ↦ decide (st.ins.opcode = op)
 
-/-- The committed size of an execution from its memory log-size and its counts
-(`Execution.committedSize`). -/
-def committedSizeOf (logSize κ : Nat) (count : Opcode → Nat) : Nat :=
-  let height (op : Opcode) : Nat := 2 ^ log2Ceil (count op)
-  let keccakHeight : Nat := 2 ^ max (log2Ceil (count .keccak)) 9
-  4 * 2 ^ κ + 2 ^ logSize +
-    15 * height .xor + 15 * height .mulNative + 8 * height .setConstant + 15 * height .deref +
-    14 * height .jump + 35 * keccakHeight + 2 ^ 6 * keccakHeight
-
 /-- The greatest committed size the verifier admits, the largest stack. -/
 def maxCommitted : Nat := 2 ^ Whir.maxLogStack
 
@@ -131,7 +122,7 @@ def addrsIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) 
     LeanIsaInstruction → List K
   | .xor oA oB oC | .mulNative oA oB oC | .jump oA oB oC => [fp * oA, fp * oB, fp * oC]
   | .setConstant o _ => [fp * o]
-  | .deref o1 o2 o3 _ => [fp * o1, (limbsIn memIdx img (fp * o1))[0] * o2, fp * o3]
+  | .deref o1 o2 o3 => [fp * o1, (limbsIn memIdx img (fp * o1))[0] * o2, fp * o3]
   | .keccak om otail ob8 ocap oout ox flags =>
       (List.finRange 17).map (fun c ↦ fp * keccakInputCellOffset om otail ob8 ocap ox c) ++
         (List.range flags.written).map fun k ↦ fp * (g ^ k * oout)
@@ -192,10 +183,10 @@ def rowIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (p
     let vB := limbsIn memIdx img (fp * oB)
     #[pc, fp, oA, oB, oC, vA[0], vA[1], vA[2], vB[0], vB[1], vB[2], c 0, c 1, c 2, rbc]
   | .setConstant o k => #[pc, fp, o, k.limb 0, k.limb 1, k.limb 2, c 0, rbc]
-  | .deref o1 o2 o3 mode =>
+  | .deref o1 o2 o3 =>
     let v3 := limbsIn memIdx img (fp * o3)
-    #[pc, fp, o1, o2, o3, (derefFlags mode).1, (derefFlags mode).2,
-      (limbsIn memIdx img (fp * o1))[0], v3[0], v3[1], v3[2], c 0, c 1, c 2, rbc]
+    #[pc, fp, o1, o2, o3, (limbsIn memIdx img (fp * o1))[0], v3[0], v3[1], v3[2],
+      c 0, c 1, c 2, rbc]
   | .jump oc od of =>
     let vc := (limbsIn memIdx img (fp * oc))[0]
     #[pc, fp, oc, od, of, vc, (limbsIn memIdx img (fp * od))[0],

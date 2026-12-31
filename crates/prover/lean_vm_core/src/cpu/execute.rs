@@ -496,8 +496,8 @@ pub(super) trait Machine {
     fn put(&mut self, cell: u32, v: F192) -> Result<(), ExecError>;
     /// Read the running access count and advance it.
     fn bump(&mut self, cell: u32) -> u32;
-    /// `DEREF` in cell mode: the equality `m[a2] == m[a3]`.
-    fn deref_cell(&mut self, a2: u32, a3: u32) -> Result<(), ExecError>;
+    /// `DEREF`: the equality `m[a2] == m[a3]`.
+    fn equate(&mut self, a2: u32, a3: u32) -> Result<(), ExecError>;
     /// The counts read since the last call went to row `row` of `table`.
     #[inline(always)]
     fn row(&mut self, _table: Table, _row: usize) {}
@@ -511,9 +511,9 @@ pub(super) trait Machine {
     fn abandoned(&self) -> bool {
         false
     }
-    fn g_note(&mut self, k: usize);
+    /// `g^k`, announced: an address about to be stored in memory.
+    fn g_note(&mut self, k: usize) -> F64;
     fn g_grow(&mut self, upto: usize);
-    fn g_pow(&mut self, k: usize) -> F64;
     /// The discrete log of `x`, if it is a g-power below `bound` (at most `MAX_INDEX`).
     fn g_log_below(&mut self, x: F64, bound: usize) -> Option<u32>;
 
@@ -703,7 +703,7 @@ impl Machine for Mem<'_> {
     // unwritten sides until either is written. A range-check touch may leave both
     // unwritten for good: only the validity of `a2` matters there.
     #[inline(always)]
-    fn deref_cell(&mut self, a2: u32, a3: u32) -> Result<(), ExecError> {
+    fn equate(&mut self, a2: u32, a3: u32) -> Result<(), ExecError> {
         if self.is_written(a2) {
             self.put(a3, self.word(a2))
         } else if self.is_written(a3) {
@@ -722,16 +722,12 @@ impl Machine for Mem<'_> {
         self.dbg_hint = hint;
     }
     #[inline(always)]
-    fn g_note(&mut self, k: usize) {
-        self.g.note(k);
+    fn g_note(&mut self, k: usize) -> F64 {
+        self.g.note(k)
     }
     #[inline(always)]
     fn g_grow(&mut self, upto: usize) {
         self.g.grow_to(upto);
-    }
-    #[inline(always)]
-    fn g_pow(&mut self, k: usize) -> F64 {
-        self.g.pow(k)
     }
     #[inline(always)]
     fn g_log_below(&mut self, x: F64, bound: usize) -> Option<u32> {
@@ -831,8 +827,8 @@ fn execute_once(
     }
 
     // The write-once data memory, each cell's access count and write state with its word,
-    // and g^j, covering the pcs and return targets and the main frame, then grown by each
-    // reservation and each lookup past it, with its reverse index g^j ↦ j.
+    // and g^j, covering the pcs and the main frame, then grown by each reservation and
+    // each lookup past it, with its reverse index g^j ↦ j.
     let n0 = program.main_frame.max(2) as usize;
     let (plan, streams) = Plan::new(program, witness);
     let mut m = Mem {
@@ -844,7 +840,7 @@ fn execute_once(
         program,
         dbg_pc: 0,
         dbg_hint: None,
-        g: GPow::new((program.prog.len() + 2).max(program.main_frame as usize)),
+        g: GPow::new(program.prog.len().max(program.main_frame as usize)),
     };
     m.ensure(n0 - 1);
     // Seed the public input into m[0], m[1] (addresses g^0, g^1, §sec:e2e-pi).
@@ -999,7 +995,6 @@ pub(super) fn walk<M: Machine>(
                     RHint::Alloc { .. } => "Alloc",
                     RHint::AllocDyn { .. } => "AllocDyn",
                     RHint::AllocArm { .. } => "AllocArm",
-                    RHint::CellAddress { .. } => "CellAddress",
                     RHint::WitnessStack { .. } => "WitnessStack",
                     RHint::WitnessHeap { .. } => "WitnessHeap",
                     RHint::Log2Ceil { .. } => "Log2Ceil",
@@ -1014,12 +1009,6 @@ pub(super) fn walk<M: Machine>(
                 match h {
                     RHint::FrameAddress { offset } => {
                         m.g_note(at(fp, *offset)? as usize);
-                    }
-                    RHint::CellAddress { ptr, cell } => {
-                        let cell = at(fp, *cell)? as usize;
-                        m.g_grow(cell);
-                        let address = m.g_pow(cell);
-                        m.put(at(fp, *ptr)?, F192::from(address))?;
                     }
                     // A fresh region: write its base `g^{next_free}` into the
                     // pointer cell (once) and reserve `size` cells, the last below
@@ -1084,12 +1073,11 @@ pub(super) fn walk<M: Machine>(
                         let base = next_free;
                         next_free = run_at(base, size, 0).map_err(fail)?;
                         m.g_grow(next_free as usize);
-                        // The base is about to become a pointer in memory.
-                        m.g_note(base as usize);
                         if next_free > base {
                             m.ensure(next_free as usize - 1);
                         }
-                        let p = m.g_pow(base as usize);
+                        // The base becomes a pointer in memory.
+                        let p = m.g_note(base as usize);
                         m.put(cell, F192::from(p))?;
                     }
                     RHint::Print { label, cell } => {
@@ -1246,8 +1234,6 @@ pub(super) fn walk<M: Machine>(
                 m.hint(None);
             }
         }
-        // Cover the g-powers this step may index (g²·pc return target, g^fp).
-        m.g_grow((pc as usize + 2).max(fp as usize));
 
         let bytecode_read = {
             let v = bytecode_count[pc as usize];
@@ -1320,7 +1306,7 @@ pub(super) fn walk<M: Machine>(
                 });
                 pc += 1;
             }
-            Op::Deref { o1, o2, o3, mode } => {
+            Op::Deref { o1, o2, o3 } => {
                 let a1 = at(fp, o1)?;
                 let (p, r1) = m.read(a1);
                 let p_addr = p.as_base().ok_or_else(|| fail(Fault::WildPointer { value: p }))?;
@@ -1334,21 +1320,7 @@ pub(super) fn walk<M: Machine>(
                         .ok_or_else(|| fail(Fault::WildPointer { value: p }))?,
                 };
                 let a3 = at(fp, o3)?;
-                match mode {
-                    DerefMode::Cell => m.deref_cell(a2, a3)?,
-                    DerefMode::Pc => {
-                        // The return target and the frame base are stored as
-                        // addresses, and JUMP reads them back.
-                        m.g_note(pc as usize + 2);
-                        let v = F192::from(m.g_pow(pc as usize + 2));
-                        m.put(a2, v)?;
-                    }
-                    DerefMode::Fp => {
-                        m.g_note(fp as usize);
-                        let v = F192::from(m.g_pow(fp as usize));
-                        m.put(a2, v)?;
-                    }
-                }
+                m.equate(a2, a3)?;
                 let r2 = m.bump(a2);
                 let r3 = m.bump(a3);
                 m.row(Table::Deref, deref.len());

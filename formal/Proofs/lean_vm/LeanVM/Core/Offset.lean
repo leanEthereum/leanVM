@@ -27,8 +27,8 @@ inductive OffsetInstruction
   | mul (a b c : ℕ)
   /-- `fp[o] = k0 + k1·y + k2·y²`, each limb a 64-bit word. -/
   | set (o k0 k1 k2 : ℕ)
-  /-- `*(fp[o1]·g^o2)` is the source `mode` selects, `fp[o3]` for `.cell`. -/
-  | deref (o1 o2 o3 : ℕ) (mode : DerefMode)
+  /-- `*(fp[o1]·g^o2) = fp[o3]`. -/
+  | deref (o1 o2 o3 : ℕ)
   /-- If `fp[oc] ≠ 0`, `(pc, fp) := (fp[od], fp[of])`. -/
   | jump (oc od of : ℕ)
   /-- `KECCAK`: its nine message cells `fp[m0], …, fp[m3]`, `fp[tail + k]` (`k < 4`), `fp[b8]`, its
@@ -59,7 +59,7 @@ def OffsetInstruction.toLeanIsaInstruction : OffsetInstruction → LeanIsaInstru
   | .xor a b c => .xor (addressOfIndex a) (addressOfIndex b) (addressOfIndex c)
   | .mul a b c => .mulNative (addressOfIndex a) (addressOfIndex b) (addressOfIndex c)
   | .set o k0 k1 k2 => .setConstant (addressOfIndex o) (OffsetInstruction.immediateWord k0 k1 k2)
-  | .deref o1 o2 o3 mode => .deref (addressOfIndex o1) (addressOfIndex o2) (addressOfIndex o3) mode
+  | .deref o1 o2 o3 => .deref (addressOfIndex o1) (addressOfIndex o2) (addressOfIndex o3)
   | .jump oc od of => .jump (addressOfIndex oc) (addressOfIndex od) (addressOfIndex of)
   | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags =>
       .keccak

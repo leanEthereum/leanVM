@@ -5,7 +5,7 @@ use std::fmt::Write;
 
 use verifier::{E, K};
 
-use crate::{DerefMode, Op, pretty_integer};
+use crate::{Op, pretty_integer};
 
 /// Render compiled bytecode as a human-readable disassembly. `fp[k]` is the cell
 /// `m[fp·gᵏ]` (frame offset `k`); `*(p·gᵝ)` is the dereferenced cell. `SET`
@@ -34,14 +34,7 @@ pub fn disassemble(prog: &[Op]) -> String {
             Op::Set { o, k } => format!("SET    fp[{o}] = {}", kfmt(*k)),
             Op::Xor { a, b, c } => format!("XOR    fp[{c}] = fp[{a}] ^ fp[{b}]"),
             Op::Mul { a, b, c } => format!("MUL    fp[{c}] = fp[{a}] * fp[{b}]"),
-            Op::Deref { o1, o2, o3, mode } => {
-                let src = match mode {
-                    DerefMode::Cell => format!("fp[{o3}]"),
-                    DerefMode::Pc => "g²·pc".to_string(),
-                    DerefMode::Fp => "fp".to_string(),
-                };
-                format!("DEREF  *(fp[{o1}]·g^{o2}) = {src}  [{mode:?}]")
-            }
+            Op::Deref { o1, o2, o3 } => format!("DEREF  *(fp[{o1}]·g^{o2}) = fp[{o3}]"),
             Op::Jump { oc, od, of } => {
                 format!("JUMP   if fp[{oc}]≠0: pc=fp[{od}], fp=fp[{of}]")
             }
@@ -89,12 +82,7 @@ mod tests {
             },
             Op::Xor { a: 1, b: 2, c: 3 },
             Op::Mul { a: 1, b: 2, c: 3 },
-            Op::Deref {
-                o1: 1,
-                o2: 2,
-                o3: 3,
-                mode: DerefMode::Pc,
-            },
+            Op::Deref { o1: 1, o2: 2, o3: 3 },
             Op::Jump { oc: 1, od: 2, of: 3 },
             Op::Keccak {
                 m: [1, 2, 3, 4],

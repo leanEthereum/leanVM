@@ -11,6 +11,7 @@ module
 public import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.B1.Common.Run
 public import LeanVM.Guest.B1.Tables.VtC.Hon
+public import LeanVM.Guest.B1.Tables.Vt.EvalsT
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Core.Value.Tower
@@ -288,6 +289,26 @@ theorem vtc_packTop (hl : args.length = 16) {x : V} {b t pos : ℕ} (hx : x.idx 
     (hcheck : stmtsEqb (fsPackT x b t) ((vtAt pos).take (fsPackT x b t).length) = true) :
     (vtσ rd wo args (.n (b + 5))).limb 2 = 0 ∧ (vtσ rd wo args (.n (b + 7))).limb 2 = 0 :=
   vtc_packTopM hl hx fun _ hs ↦ vt_mem_slice (vtPre_drop pos ▸ hcheck) hs
+
+/-- Evaluation `k`'s `fs_pack` statements are the body's. -/
+theorem vtF_packMem {k : ℕ} (hk : k < vtNEv) :
+    ∀ s ∈ fsPackT (.n (vtEvB k)) (vtEvB k + 1) dsObserve, s ∈ vtPre := fun s hs ↦
+  vt_mem_slice (vtPre_drop _ ▸ vtEval_check k hk) (by
+    rw [← vtEvB_eq]; simp only [vtEvalT, fsNextT]; simp [hs])
+
+/-- The rate values of `n` evaluations from `k`, the evaluations' `fs_pack` cells, are `KECCAK`
+cells. -/
+theorem vtc_rateTop (hl : args.length = 16) {k n : ℕ} (hk : k + n ≤ vtNEv) :
+    ∀ v ∈ vtRate k n, (vtσ rd wo args v).limb 2 = 0 := by
+  intro v hv
+  simp only [vtRate, vtCells, List.mem_flatMap, List.mem_map, List.mem_range, List.mem_cons,
+    List.not_mem_nil, or_false] at hv
+  obtain ⟨b, ⟨i, hi, rfl⟩, hb⟩ := hv
+  have h := vtc_packTopM (rd := rd) (wo := wo) hl (x := .n (vtEvB (k + i))) (b := vtEvB (k + i) + 1)
+    (t := dsObserve) (by simp) (vtF_packMem (by omega))
+  rcases hb with rfl | rfl
+  · exact h.1
+  · exact h.2
 
 end
 

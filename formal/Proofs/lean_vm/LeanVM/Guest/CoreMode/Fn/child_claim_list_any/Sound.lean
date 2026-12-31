@@ -29,8 +29,8 @@ private theorem any_ok : AnyOk where
 /-- **Its callees' reads** (`any_inst`). -/
 theorem cmLoops_ok : ∀ c ∈ cmLoops, CmLoopOk c := by
   intro c hc r hr I hI σ bufs kids ht fn hf hk
-  obtain ⟨a, ha, ha4, hsub⟩ := any_inst hr any_ok hc hI ht hf hk
-  have hds : c.2.2 = [2, 4] := by
+  obtain ⟨a, ha, haLt, hsub⟩ := any_inst hr any_ok hc hI ht hf hk
+  have hds : c.2.2 = [0, 2] := by
     simp only [cmLoops, loops, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map] at hc
     rcases hc with (rfl | rfl) | ⟨j, -, rfl⟩ <;> rfl
   rw [hds]

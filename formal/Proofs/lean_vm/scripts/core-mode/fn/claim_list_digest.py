@@ -3,8 +3,8 @@
 import fnrules as _fr
 
 # the claims' cells written, `[0, n)` (`n_g = g^n`), as `claim_list_chain`'s
-CONTRACTS = {'claim_list_digest': _fr.rule('claim_list_chain').sig(range(4), None, [4, 5],
-                                                                   postR=_fr.rule('claim_list_chain')._claims(2, '(.ex (.fr 3) 0)'))}
+CONTRACTS = {'claim_list_digest': _fr.rule('claim_list_chain').sig(2, 2,
+                                                                   postR=_fr.rule('claim_list_chain')._claims(3, '(.ex (.fr 4) 0)'))}
 
 # ---- its counts (`scripts/count`)
 

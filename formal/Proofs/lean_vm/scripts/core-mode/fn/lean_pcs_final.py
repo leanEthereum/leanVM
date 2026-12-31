@@ -2,7 +2,7 @@
 
 The record's start and root read through `lv`, the shape's counts through `ls`, the window and split tables at `tabs`;
 the level's fold challenges and the closing challenges after them written at `pt`, one run whose bound is `yrsel`'s
-exponent; the closing claim and the final polynomial's value returned in frame cells `7` and `8`. What a contract cannot
+exponent; the closing claim and the final polynomial's value returned in frame cells `8` and `9`. What a contract cannot
 state is left to the shape record's family (`CoreMode/Fn/lean_pcs_shape/`) and to the stream's: the queries `level_positions`
 writes against the `n_g` that `lean_pcs_tree` and `lean_pcs_final_folds` read, and every read through the cursor loaded from `lv`."""
 import fnrules
@@ -13,15 +13,15 @@ _LS = [fnrules.guest_const(k) for k in ('LS_GRIND', 'LS_SQZ', 'LS_PAIR', 'LS_Q',
 _ROOT = [fnrules.guest_const(k) for k in ('LV_ROOT_LO', 'LV_ROOT_HI')]
 _FOLD = fnrules.guest_const('LEAN_PCS_FOLD')
 _L = fnrules.rule('lean_pcs_level')
-CONTRACTS = {'lean_pcs_final': sig(range(7), None, [7, 8],
-                              pre=[cell(k, [(2, 1)]) for k in _LV] + [cell(k, [(3, 1)]) for k in _LS] +
-                              [cell(k, [(2, 1)]) for k in _ROOT] +
+CONTRACTS = {'lean_pcs_final': sig(5, 2,
+                              pre=[cell(k, [(3, 1)]) for k in _LV] + [cell(k, [(4, 1)]) for k in _LS] +
+                              [cell(k, [(3, 1)]) for k in _ROOT] +
                               # the sponge's cells a permutation keeps, behind the record's pointer `lv·g^LV_FS`
                               [_L.sponge(k) for k in _L.SP],
                               # the window and split tables, as a level reads them
-                              preR=_L.tabs(5),
+                              preR=_L.tabs(6),
                               # the level's challenges, then the closing ones, `yrsel`'s exponent plus one of them
-                              postR=[run(cell(0, [(4, 1)]), num(0), ex(6, _FOLD + 1), 1, 0)])}
+                              postR=[run(cell(0, [(5, 1)]), num(0), ex(7, _FOLD + 1), 1, 0)])}
 
 
 # ---- the stream (`CoreMode/Fn/lean_pcs_shape/`, the cursor family)

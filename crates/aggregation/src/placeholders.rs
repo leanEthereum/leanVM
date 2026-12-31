@@ -1,7 +1,7 @@
 //! The constants baked into the guest.
 
 use super::MAX_RECURSIONS;
-use super::cells::pack_16_bytes;
+use super::cells::{node_cells, pack_16_bytes};
 use super::child::{MU_CAP, QUERY_WINDOW_BITS, STREAM_CAP, block_groups, col_groups, merkle_cap_depth, whir_levels};
 use super::claim_pool::{ClaimSite, claim_pool, coord_difference, coord_kind, coord_scale, push_coord_terms};
 use super::deferred::RECURSION_AGG_LABEL;
@@ -10,7 +10,6 @@ use super::lean_pcs_opening_proofs;
 use super::statement::{BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_HINT, STATEMENT_HEADER, frame_parts};
 use super::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 use fiat_shamir_prover::RATE_SCALARS;
-use fiat_shamir_prover::merkle::hash_to_scalars;
 use lean_da::{CELLS_PER_ROW, DA_MAX_ROWS, LOG_BLOB_SYMBOLS, LOG_CELL_SYMBOLS, LOG_CODEWORD_SYMBOLS};
 use lean_vm_core::cpu::{layout_of, to_scalar};
 use lean_vm_core::keccak::{MIN_SHAPE as KECCAK_MIN_SHAPE, SLOT_LOG};
@@ -342,8 +341,8 @@ fn bus_placeholders(ph: &mut Placeholders, sides: &[Vec<Block>; 3], kbc: usize, 
     let sblk = range_starts(sides.iter().map(Vec::len).chain([0]));
     assert_eq!(bks.len(), sblk[3], "a kappa source per block");
     // A TABLE block's coordinates, flattened into terms: the guest rebuilds each as
-    // `Σ_terms`, so a derived value (an XOR/MUL result, a DEREF store, a JUMP
-    // successor) costs terms rather than columns. A framework coordinate has none:
+    // `Σ_terms`, so a derived value (an XOR/MUL result, a JUMP successor) costs
+    // terms rather than columns. A framework coordinate has none:
     // it decomposes into pooled claims instead.
     // Per coordinate: its kind, its constant, its value on its table's padding row (zero for a framework
     // coordinate) and its terms.
@@ -1018,9 +1017,10 @@ fn bytecode_placeholders(ph: &mut Placeholders, sides: &[Vec<Block>; 3], kbc: us
 
 /// LeanDA (`doc/leanvm` §sec:leanda).
 fn da_placeholders(ph: &mut Placeholders) {
-    let [pad_0, pad_1]: [F192; 2] = hash_to_scalars(&lean_da::root_of_padding_blob());
+    let [pad_0, pad_1, pad_2] = node_cells(lean_pcs::Digest(lean_da::root_of_padding_blob()).words());
     ph.set("DA_PAD_BLOB_0", pad_0);
     ph.set("DA_PAD_BLOB_1", pad_1);
+    ph.set("DA_PAD_BLOB_2", pad_2);
     // `Vhat_j` at the domain point whose bits above `j` are `y`'s, `Σ_l bit_l(y) · β_(j+1+l)`: the NTT's twiddles.
     // `Vhat_j(β_j) = 1` and the bits below `j` vanish, so `Vhat_j` at point `i` is `bit_j(i)` plus this at
     // `i >> (j + 1)`: the factors the guest builds `L` from.

@@ -27,7 +27,7 @@ pub struct AggregateClaims {
     pub lean_sphincs: Vec<LeanSphincsClaim>,
     pub lean_pcs: Vec<LeanPcsStatement>,
     /// `None` for no blobs.
-    pub da_commitment: Option<[u8; 32]>,
+    pub da_commitment: Option<[u8; 40]>,
 }
 
 /// Which covered claims an aggregation proves.
@@ -90,7 +90,7 @@ impl AggregateClaims {
     /// Encode claims, which [`Self::from_bytes`] reads back: for leanXMSS, then leanSPHINCS, a little-endian `u64`
     /// count and that many pubkey ([`lean_xmss::PUB_KEY_SIZE`] or [`lean_sphincs::PUB_KEY_SIZE`] bytes) and message
     /// ([`lean_xmss::MESSAGE_LEN`] or [`lean_sphincs::MESSAGE_LEN`] bytes) pairs; then for the leanPCS statements, a
-    /// count and that many 40-byte items; then `0`, or `1` and the 32-byte DA root.
+    /// count and that many 40-byte items; then `0`, or `1` and the 40-byte DA root.
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut out = Vec::new();
         encode_claims(&mut out, &self.lean_xmss, LeanXmssPublicKey::to_bytes);
@@ -116,7 +116,7 @@ impl AggregateClaims {
             .to_vec();
         let da_commitment = match bytes {
             [0] => None,
-            [1, root @ ..] => Some(<[u8; 32]>::try_from(root).ok()?),
+            [1, root @ ..] => Some(<[u8; 40]>::try_from(root).ok()?),
             _ => return None,
         };
         Some(Self {
@@ -144,7 +144,7 @@ mod tests {
                 [4; lean_sphincs::MESSAGE_LEN],
             )],
             lean_pcs: vec![[6; 40], [7; 40]],
-            da_commitment: Some([5; 32]),
+            da_commitment: Some([5; 40]),
         };
         let bytes = claims.to_bytes();
         let lists = 3 * 8
@@ -153,7 +153,7 @@ mod tests {
             + lean_xmss::MESSAGE_LEN
             + lean_sphincs::PUB_KEY_SIZE
             + lean_sphincs::MESSAGE_LEN;
-        assert_eq!(bytes.len(), lists + 1 + 32);
+        assert_eq!(bytes.len(), lists + 1 + 40);
         let decoded = AggregateClaims::from_bytes(&bytes).unwrap();
         assert_eq!(decoded.to_bytes(), bytes);
         assert!(AggregateClaims::from_bytes(&bytes[..bytes.len() - 1]).is_none());

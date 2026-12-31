@@ -1,7 +1,6 @@
 module
 
 public import NativeRustcVmArm.Tables.TableTerms.Facts
-public import NativeRustcVmArm.Tables.TableTerms.Run
 
 /-!
 # `table_terms`: running a block from a state of the frame

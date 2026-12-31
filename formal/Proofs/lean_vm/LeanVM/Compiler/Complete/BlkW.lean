@@ -198,7 +198,7 @@ def FillsAs (f g : FnId) (l : List Fill) (l' : List Fill) : Prop :=
 mutual
 theorem stmtFills_as (f g : FnId) : ∀ (s : PStmt) (pos : ℕ),
     FillsAs f g (stmtFills f s pos) (stmtFills g s pos)
-  | .ite _ _ _ _ zero hasElse _ _ nonzero, pos, x, hx => by
+  | .ite _ _ _ zero hasElse _ _ nonzero, pos, x, hx => by
       simp only [stmtFills, List.mem_append] at hx ⊢
       rcases hx with hx | hx
       · obtain ⟨i, h1, h2⟩ := blockFills_as f g zero _ x hx
@@ -207,7 +207,7 @@ theorem stmtFills_as (f g : FnId) : ∀ (s : PStmt) (pos : ℕ),
         · simp at hx
         · obtain ⟨i, h1, h2⟩ := blockFills_as f g nonzero _ x (by simpa using hx)
           exact ⟨i, h1, Or.inr (by simpa using h2)⟩
-  | .chain _ _ _ _ _ _ firsts stages, pos, x, hx => stagesFills_as f g firsts stages _ x hx
+  | .chain _ _ _ _ _ firsts stages, pos, x, hx => stagesFills_as f g firsts stages _ x hx
   | .op _ _, _, x, hx => by simp [stmtFills] at hx
   | .call _ _, _, x, hx => by simp [stmtFills] at hx
   | .loopNext _ _ _ _ _ _ _ _, _, x, hx => by simp [stmtFills] at hx
@@ -448,8 +448,8 @@ def AgOwn (I : Inst) (Ag : Val → (ℕ → E) → (ℕ → E × E) → (κ : �
     L.read (addressOfIndex (I.fp + n)) = some (fwd I.hdr ⟨patchT I Ψ σ', kh⟩ n)
 
 /-- The memories `Ag` hold the path's callee frames (`AgOf`'s `FrameOK.kid` and third part): call
-`i` of `cl` at the callee frame `I.kf[i]` has its header `kh i` and its arguments (and a registered
-loop helper's self pointer), an entered call its returns; and it passes its callee's constant
+`i` of `cl` at the callee frame `I.kf[i]` has its header `kh i`, its own frame pointer and its
+arguments, an entered call its returns; and it passes its callee's constant
 parameters as their words (`FrameOK.kcs`). -/
 def AgKids (ctx : Compiler.Ctx) (I : Inst)
     (Ag : Val → (ℕ → E) → (ℕ → E × E) → (κ : ℕ) → MemoryImage κ → Prop) (cl : List Call) : Prop :=
@@ -457,11 +457,10 @@ def AgKids (ctx : Compiler.Ctx) (I : Inst)
     cl[i]? = some c → I.kf[i]? = some kfp →
     L.read (addressOfIndex (kfp + 0)) = some (kh i).1 ∧
     L.read (addressOfIndex (kfp + 1)) = some (kh i).2 ∧
-    (∀ k (hk : k < c.args.length), L.read (addressOfIndex (kfp + (2 + k))) = some (σ' c.args[k])) ∧
-    (((ctx.loops[c.f]?).any (·.registered)) = true →
-      L.read (addressOfIndex (kfp + (2 + c.args.length))) = some (ofK (addressOfIndex kfp))) ∧
+    L.read (addressOfIndex (kfp + selfFp)) = some (ofK (addressOfIndex kfp)) ∧
+    (∀ k (hk : k < c.args.length), L.read (addressOfIndex (kfp + (argBase + k))) = some (σ' c.args[k])) ∧
     (c.taken = true → ∀ k (hk : k < c.rets.length),
-      L.read (addressOfIndex (kfp + (2 + c.args.length + k))) = some (σ' c.rets[k])) ∧
+      L.read (addressOfIndex (kfp + (argBase + c.args.length + k))) = some (σ' c.rets[k])) ∧
     ∀ x ∈ constsOf ctx.loops c.f, ∀ hk : x.1 < c.args.length, σ' c.args[x.1] = x.2
 
 section
@@ -496,7 +495,7 @@ theorem blkW_ops_ctl' (hok : OpOK Γ I Ag cl) {C : (ℕ → E) → Prop} {ops : 
       exact List.mem_append_right _ (by simpa [blockOps] using ho))) hcs hks hk)
 
 /-- **`BlkW` given the frame's return** (`main`'s closing jump for `main`): the words of a block
-whose path falls through into a return of its own block, as a tail call needs them. -/
+whose path falls through into a return of its own block, as a loop helper's closing call needs them. -/
 def BlkWK (Γ : Site κ₀) (I : Inst) (bx : Compiler.Ctx)
     (Ag : Val → (ℕ → E) → (ℕ → E × E) → (κ : ℕ) → MemoryImage κ → Prop) (cl : List Call)
     (C : (ℕ → E) → Prop) (blk : List PStmt) (ss tl : List Stmt) (o : Out) (i₀ pos : ℕ) : Prop :=
@@ -709,7 +708,7 @@ def agK {κ₀ : ℕ} (W : World κ₀) (tf : TracedFn) (pf : Placed) (fp : ℕ)
 mutual
 theorem stmtFills_lt (f : FnId) : ∀ (s : PStmt) (pos k i : ℕ), (k, KVal.at f i) ∈ stmtFills f s pos →
     i ≤ pos + stmtSize s
-  | .ite _ _ _ _ zero hasElse _ _ nonzero, pos, k, i, h => by
+  | .ite _ _ _ zero hasElse _ _ nonzero, pos, k, i, h => by
       simp only [stmtFills, List.mem_append] at h
       simp only [stmtSize]
       rcases h with h | h
@@ -722,7 +721,7 @@ theorem stmtFills_lt (f : FnId) : ∀ (s : PStmt) (pos k i : ℕ), (k, KVal.at f
           simp only [elseAt, ↓reduceIte] at this
           simp only [↓reduceIte]
           omega
-  | .chain _ _ _ _ _ _ firsts stages, pos, k, i, h => by
+  | .chain _ _ _ _ _ firsts stages, pos, k, i, h => by
       simp only [stmtFills] at h
       simp only [stmtSize]
       have := stagesFills_lt f firsts stages (pos + 3) k i h

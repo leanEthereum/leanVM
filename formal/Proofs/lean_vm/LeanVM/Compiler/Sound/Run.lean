@@ -95,25 +95,20 @@ theorem SafeAt.cast {k q q' : ℕ} (h : SafeAt prog Γ fp k q) (e : q = q') : Sa
 /-- Through a straight-line instruction. -/
 theorem step_op (hL : Loaded prog Γ code) {pos k : ℕ} {o : LOp} (hat : code[pos]? = some o)
     (hj : o.isJump = false) (hs : SafeAt prog Γ fp k pos) :
-    ∃ k', k = k' + 1 ∧ Holds Γ.L (Γ.pc0 + pos) fp (Γ.R o) ∧ SafeAt prog Γ fp k' (pos + 1) := by
+    ∃ k', k = k' + 1 ∧ Holds Γ.L fp (Γ.R o) ∧ SafeAt prog Γ fp k' (pos + 1) := by
   obtain ⟨hf, hpc⟩ := hL.at hat
   exact SafeReached.fallThrough hf hpc (by rw [Γ.R_isJump, hj]) hs
 
 /-- Through a run of straight-line instructions. -/
 theorem seg_run (hL : Loaded prog Γ code) : ∀ (ops : List LOp) (pos k : ℕ),
     (∀ o ∈ ops, o.isJump = false) → CodeAt code pos ops → SafeAt prog Γ fp k pos →
-    ∃ k', k = k' + ops.length ∧ SegHolds Γ fp ops pos ∧ SafeAt prog Γ fp k' (pos + ops.length)
-  | [], pos, k, _, _, hs => ⟨k, rfl, fun _ h => absurd h (Nat.not_lt_zero _), hs⟩
+    ∃ k', k = k' + ops.length ∧ SegHolds Γ fp ops ∧ SafeAt prog Γ fp k' (pos + ops.length)
+  | [], pos, k, _, _, hs => ⟨k, rfl, fun _ h => absurd h List.not_mem_nil, hs⟩
   | o :: os, pos, k, hj, hat, hs => by
       obtain ⟨h0, h1⟩ := codeAt_cons.mp hat
       obtain ⟨k1, rfl, ho, hs1⟩ := step_op hL h0 (hj o (by simp)) hs
       obtain ⟨k2, rfl, hos, hs2⟩ := seg_run hL os (pos + 1) k1 (fun o' h => hj o' (by simp [h])) h1 hs1
-      refine ⟨k2, by simp; omega, fun i hi => ?_, hs2.cast (by simp; omega)⟩
-      cases i with
-      | zero => simpa using ho
-      | succ i =>
-          have := hos i (by simpa using hi)
-          simpa [Nat.add_assoc, Nat.add_comm 1 i] using this
+      exact ⟨k2, by simp; omega, List.forall_mem_cons.mpr ⟨ho, hos⟩, hs2.cast (by simp; omega)⟩
 
 /-- Through a `JUMP`. -/
 theorem jumpAt_of_run (hL : Loaded prog Γ code) {pos k oc od of : ℕ} {fall : Prop}
@@ -158,17 +153,19 @@ theorem JumpOK.mono {k k' : ℕ} {kj : E → E → Prop} (h : JumpOK prog Γ k k
 theorem RetOK.mono {k k' : ℕ} {kret : Prop} (h : RetOK prog Γ fp k kret) (hk : k' ≤ k) :
     RetOK prog Γ fp k' kret := fun k'' hk'' => h k'' (Nat.lt_of_lt_of_le hk'' hk)
 
-theorem callPre_noJump (c : CallSite) : ∀ o ∈ callPre c, o.isJump = false := by
+theorem callStores_noJump (nfp back : Cell) (args : List Cell) :
+    ∀ o ∈ callStores nfp back args, o.isJump = false := by
   intro o ho
-  unfold callPre at ho
-  simp only [List.mem_append, List.mem_cons, List.mem_map, List.not_mem_nil, or_false] at ho
-  rcases ho with rfl | ⟨⟨_, _, rfl⟩ | ho⟩ | ho
+  simp only [callStores, List.mem_append, List.mem_cons, List.mem_map, List.not_mem_nil, or_false] at ho
+  rcases ho with ⟨_, _, rfl⟩ | rfl | rfl | rfl <;> rfl
+
+theorem callPre_noJump (pos : ℕ) (c : CallSite) : ∀ o ∈ callPre pos c, o.isJump = false := by
+  intro o ho
+  simp only [callPre, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at ho
+  rcases ho with (rfl | rfl) | ho
   · rfl
   · rfl
-  · split at ho
-    · obtain rfl := List.mem_singleton.mp ho; rfl
-    · simp at ho
-  · split at ho <;> simp at ho <;> rcases ho with rfl | rfl <;> rfl
+  · exact callStores_noJump _ _ _ o ho
 
 theorem callRets_noJump (nfp : Cell) (nargs : ℕ) (rets : List Cell) :
     ∀ o ∈ callRets nfp nargs rets, o.isJump = false := by
@@ -193,12 +190,14 @@ theorem loopPre_noJump (callee : FnId) (nfp entry one : Cell) (args : List Cell)
   · exact nextArg_noJump _ _ _
   all_goals rfl
 
-theorem dispatchPre_noJump (pos : ℕ) (nfp joinCell x entry : Cell) (first : ℕ) (args : List Cell) :
-    ∀ o ∈ dispatchPre pos nfp joinCell x entry first args, o.isJump = false := by
+theorem dispatchPre_noJump (pos : ℕ) (nfp back x entry : Cell) (first : ℕ) (args : List Cell) :
+    ∀ o ∈ dispatchPre pos nfp back x entry first args, o.isJump = false := by
   intro o ho
-  simp only [dispatchPre, List.mem_append, List.mem_cons, List.mem_map, List.not_mem_nil, or_false]
-    at ho
-  rcases ho with (⟨_, _, rfl⟩ | rfl) | rfl | rfl | rfl <;> rfl
+  simp only [dispatchPre, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at ho
+  rcases ho with (rfl | ho) | rfl
+  · rfl
+  · exact callStores_noJump _ _ _ o ho
+  · rfl
 
 /-! ## The statements -/
 
@@ -243,7 +242,7 @@ theorem PStmt.sem_of_run (hL : Loaded prog Γ code) {n : ℕ}
       | _ =>
           obtain ⟨k', rfl, ho, hs'⟩ := step_op hL h0 rfl hs
           exact ⟨ho, hnext k' (by omega) hs'⟩
-  | .ite _ c bdest sfp zero hasElse edest one nonzero, pos, k, next, kj, kret, khalt, hat, hk, hs,
+  | .ite _ c bdest zero hasElse edest one nonzero, pos, k, next, kj, kret, khalt, hat, hk, hs,
       hnext, hjump, hret, hhalt => by
       simp only [stmtOps, List.cons_append, List.nil_append, codeAt_cons, codeAt_append,
         blockOps_length] at hat
@@ -289,7 +288,7 @@ theorem PStmt.sem_of_run (hL : Loaded prog Γ code) {n : ℕ}
               (by simpa [elseAt, Nat.add_assoc] using hnz.2.2) (by omega) hs3
               ((hnext.mono (by omega)).cast (by sz))
               (hjump.mono (by omega)) (hret.mono (by omega)) (hhalt.mono (by omega))
-  | .chain _ join x entry one sfp firsts stages, pos, k, next, kj, kret, khalt, hat, hk, hs,
+  | .chain _ join x entry one firsts stages, pos, k, next, kj, kret, khalt, hat, hk, hs,
       hnext, hjump, hret, hhalt => by
       simp only [stmtOps, List.cons_append, List.nil_append, codeAt_cons] at hat
       obtain ⟨h0, h1, h2, hst⟩ := hat
@@ -305,12 +304,12 @@ theorem PStmt.sem_of_run (hL : Loaded prog Γ code) {n : ℕ}
         (hhalt.mono (by omega)) d f hs3
   | .call _ c, pos, k, next, kj, kret, khalt, hat, hk, hs, hnext, hjump, hret, hhalt => by
       simp only [stmtOps, codeAt_append, codeAt_cons, List.length_append, List.length_cons,
-        List.length_nil] at hat
+        List.length_nil, callPre_length] at hat
       obtain ⟨⟨hpre, hj, -⟩, hrets⟩ := hat
-      obtain ⟨k1, rfl, hsegs, hs1⟩ := seg_run hL _ pos k (callPre_noJump c) hpre hs
-      have hafter : ∀ k' ≤ k1, SafeAt prog Γ fp k' (pos + (callPre c).length + 1) →
-          SegHolds Γ fp (callRets c.nfp c.args.length c.rets) (pos + (callPre c).length + 1) ∧
-            next := by
+      obtain ⟨k1, rfl, hsegs, hs1⟩ := seg_run hL _ pos k (callPre_noJump pos c) hpre hs
+      rw [callPre_length] at hs1
+      have hafter : ∀ k' ≤ k1, SafeAt prog Γ fp k' (pos + c.args.length + 6) →
+          SegHolds Γ fp (callRets c.nfp c.args.length c.rets) ∧ next := by
         intro k' hk' hs'
         obtain ⟨k'', rfl, hr, hs''⟩ := seg_run hL _ _ k' (callRets_noJump _ _ _)
           (by simpa [Nat.add_assoc] using hrets) hs'
@@ -319,12 +318,9 @@ theorem PStmt.sem_of_run (hL : Loaded prog Γ code) {n : ℕ}
       refine ⟨hsegs, jumpAt_of_run hL hj hs1 (fun k2 hk2 hs2 => hafter k2 (by omega) hs2)
         (fun k2 d f hk2 hs2 => ?_)⟩
       subst hk2
-      split
-      · exact callSem_of_run hC (by omega) hs2
-          (fun k' hk' r hr hs' => hret k' (by omega) r hr hs')
-      · exact callSem_of_run hC (by omega) hs2 (fun k' hk' r hr hs' => by
-          obtain rfl := Option.some.inj hr
-          exact hafter k' (by omega) hs')
+      exact callSem_of_run hC (by omega) hs2 (fun k' hk' r hr hs' => by
+        obtain rfl := Option.some.inj hr
+        exact hafter k' (by omega) hs')
   | .loopNext _ callee nfp entry oc one args consts, pos, k, next, kj, kret, khalt, hat, hk, hs,
       hnext, hjump, hret, hhalt => by
       simp only [stmtOps, codeAt_append, codeAt_cons] at hat
@@ -337,7 +333,7 @@ theorem PStmt.sem_of_run (hL : Loaded prog Γ code) {n : ℕ}
       subst hk2
       exact callSem_of_run hC (by omega) hs2
         (fun k' hk' r hr hs' => hret k' (by omega) r hr hs')
-  | .dispatch _ callees nfp joinCell x entry one first args rets, pos, k, next, kj, kret, khalt,
+  | .dispatch _ callees nfp back x entry one first args rets, pos, k, next, kj, kret, khalt,
       hat, hk, hs, hnext, hjump, hret, hhalt => by
       simp only [stmtOps, codeAt_append, codeAt_cons, List.length_append, List.length_cons,
         List.length_nil, dispatchPre_length] at hat

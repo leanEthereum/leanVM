@@ -14,7 +14,7 @@ def _xpre():
 
 # `lean_pcs_shake(msg, pairs_g, sel, pad)`: the three state cells returned. The message's cells read at `msg` are its
 # semantic contract's (`CoreMode/Fam/HashSemDefs.lean`): how many the tail reads is `sel`'s runtime value.
-CONTRACTS = {'lean_pcs_shake': sig(range(6), None, [6, 7, 8])}
+CONTRACTS = {'lean_pcs_shake': sig(4, 3)}
 SEM_XPRE = {'lean_pcs_shake': _xpre}
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to

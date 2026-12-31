@@ -77,9 +77,8 @@ theorem cellsB_node {I : Memory.Inst} {f : FnId} {σ : Val} {bufs : List ℕ} {k
 
 theorem cellsB_phantom {I : Memory.Inst} {f : FnId} {σ : Val} (ht : I.t = .phantom f σ) {tf : TracedFn}
     {pf : Placed} (hf : W.fnOf f = some (tf, pf)) :
-    W.cellsB I = frameB (W.fsB (tailKey f)) (tf.core.params.mapIdx (fun k v => (2 + k, σ v)) ++
-      (if ((loopTable W.p)[f]?).any (·.registered) then
-        [(2 + tf.core.params.length, ofK (addressOfIndex I.fp))] else [])) := by
+    W.cellsB I = frameB (W.fsB (tailKey f))
+      ((selfFp, ofK (addressOfIndex I.fp)) :: tf.core.params.mapIdx fun k v => (argBase + k, σ v)) := by
   unfold World.cellsB
   rw [ht]
   simp only [hf]
@@ -168,7 +167,8 @@ theorem jt_covers (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree} (hT 
   obtain ⟨pf, hfo, hpa⟩ := fnOf_of_mem hW htf
   rw [hnm] at hfo
   obtain ⟨hbase, hfs⟩ := fsB_main hW hpa hnm
-  have hsz := (placed_size hW htf hpa).1
+  have hsz := (hW.fn tf htf pf hpa).size
+  have h2 : 2 ≤ argBase := by decide
   have hslt : s < W.slots.size := (Array.getElem?_eq_some_iff.mp hs).1
   have hq := mem_tableB hs hw
   have hc : (W.layout.tablesBase + s, w) ∈ W.cellsB I := by
@@ -210,7 +210,8 @@ theorem jt_covers_all (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree} 
   obtain ⟨pf, hfo, hpa⟩ := fnOf_of_mem hW htf
   rw [hnm] at hfo
   obtain ⟨hbase, hfs⟩ := fsB_main hW hpa hnm
-  have hsz := (placed_size hW htf hpa).1
+  have hsz := (hW.fn tf htf pf hpa).size
+  have h2 : 2 ≤ argBase := by decide
   have hslt : s < W.slots.size := (Array.getElem?_eq_some_iff.mp hs).1
   have hq := mem_tableB_all hs
   have hc : (W.layout.tablesBase + s, W.slotWordB k) ∈ W.cellsB I := by

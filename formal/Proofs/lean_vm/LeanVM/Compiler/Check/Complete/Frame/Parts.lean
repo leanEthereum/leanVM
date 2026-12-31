@@ -41,7 +41,8 @@ theorem _root_.LeanVM.Compiler.Complete.OpsBelow.append {size : Nat} {a b : List
 theorem _root_.LeanVM.Compiler.Complete.OpsBelow.nil {size : Nat} : OpsBelow size [] := fun _ h => nomatch h
 
 theorem _root_.LeanVM.Compiler.Complete.OpsBelow.cons {size : Nat} {o : LOp} {b : List LOp}
-    (ho : (∀ c k, o ≠ .set c k) → ∀ c ∈ opCells o, c < size) (hb : OpsBelow size b) : OpsBelow size (o :: b) := fun o1 h => by
+    (ho : (∀ c k, o ≠ .set c k) → ∀ c ∈ opCells o, c < size) (hb : OpsBelow size b) : OpsBelow size (o :: b) :=
+  fun o1 h => by
   rcases List.mem_cons.1 h with rfl | h
   · exact ho
   · exact hb o1 h
@@ -64,16 +65,22 @@ theorem opB_below {size : Nat} {o : LOp} (h : opB size o = true) (hs : ∀ c k, 
     rcases hc with rfl | rfl | rfl <;> apply Nat.lt_of_succ_le <;> omega
 
 theorem derefs_below {size n off k : Nat} {l : List Nat} (hn : n < size) (hl : allLt size l = true) :
-    OpsBelow size ((l.zipIdx k).map fun (a, i) => LOp.deref n (off + i) a .cell) := by
+    OpsBelow size ((l.zipIdx k).map fun (a, i) => LOp.deref n (off + i) a) := by
   intro o ho
   obtain ⟨⟨a, i⟩, ha, rfl⟩ := List.mem_map.1 ho
   have := allLt_mem hl a (List.fst_mem_of_mem_zipIdx ha)
   simp [opCells, hn, this]
 
+/-- The stores of a callee's frame read cells of the frame. -/
+theorem callStores_below {size nfp back : Nat} {args : List Nat} (hn : nfp < size) (hb : back < size)
+    (hs : selfFp < size) (ha : allLt size args = true) : OpsBelow size (callStores nfp back args) :=
+  .append (derefs_below hn ha)
+    (.cons (by simp [opCells, hn]) (.cons (by simp [opCells, hn, hs]) (.cons (by simp [opCells, hn, hb]) .nil)))
+
 mutual
 theorem stB_below {size : Nat} : ∀ {s : PStmt}, stB size s = true → ∀ p, OpsBelow size (stmtOps s p)
   | .op _ o, h, _ => .cons (opB_below h) .nil
-  | .ite _ c bd sfp z hasElse ed one n, h, p => by
+  | .ite _ c bd z hasElse ed one n, h, p => by
     simp only [stB, band_iff, lt3_iff, ife_eq] at h
     obtain ⟨⟨h1, h2, h3⟩, hz, hn⟩ := h
     refine .append (.append (.cons (by simp [opCells, h2]) (.cons (by simp [opCells, h1, h2, h3]) .nil))
@@ -83,21 +90,16 @@ theorem stB_below {size : Nat} : ∀ {s : PStmt}, stB size s = true → ∀ p, O
     | true =>
       simp only [Bool.cond_true, band_iff, lt3_iff] at hn
       exact .append (.cons (by simp [opCells, hn.1]) (.cons (by simp [opCells, hn.1, h3]) .nil)) (blB_below hn.2 _)
-  | .chain _ jn x entry one sfp _ sg, h, p => by
+  | .chain _ jn x entry one _ sg, h, p => by
     simp only [stB, band_iff, lt3_iff] at h
     obtain ⟨⟨h1, h2, h3⟩, ⟨h4, h5, _⟩, hs⟩ := h
     exact .append (.cons (by simp [opCells, h1]) (.cons (by simp [opCells, h2, h3])
       (.cons (by simp [opCells, h3, h4, h5]) .nil))) (sgB_below hs _)
   | .call _ c, h, p => by
-    simp only [stB, band_iff, lt3_iff, Nat.blt_eq] at h
-    obtain ⟨⟨h1, h2, h3⟩, h4, ha, hr⟩ := h
-    have h0 : 0 < size := by omega
-    refine .append (.append ?_ (.cons (by simp [opCells, h1, h2, h3]) .nil)) (derefs_below h2 hr)
-    refine .append (.cons (by simp [opCells, h1]) .nil) (.append (.append (derefs_below h2 ha) ?_) ?_)
-    · split
-      · exact .cons (by simp [opCells, h2]) .nil
-      · exact .nil
-    · split <;> exact .cons (by simp [opCells, h2, h4, h0]) (.cons (by simp [opCells, h2, h0]) .nil)
+    simp only [stB, band_iff, lt3_iff] at h
+    obtain ⟨⟨h1, h2, h3⟩, ⟨h4, h5, -⟩, ha, hr⟩ := h
+    exact .append (.append (.append (.cons (by simp [opCells, h1]) (.cons (by simp [opCells, h5]) .nil))
+      (callStores_below h2 h5 h4 ha)) (.cons (by simp [opCells, h1, h2, h3]) .nil)) (derefs_below h2 hr)
   | .loopNext _ _ nfp entry oc one args consts, h, p => by
     simp only [stB, band_iff, lt3_iff] at h
     obtain ⟨⟨h1, h2, h3⟩, ⟨h4, h5, _⟩, ha⟩ := h
@@ -112,13 +114,11 @@ theorem stB_below {size : Nat} : ∀ {s : PStmt}, stB size s = true → ∀ p, O
       split <;> simp [opCells, h4, this]
     · exact .cons (by simp [opCells, h1, h4]) (.cons (by simp [opCells, h4, h5])
         (.cons (by simp [opCells, h4, h0]) .nil))
-  | .dispatch _ _ nfp jn x entry one _ args rets, h, p => by
+  | .dispatch _ _ nfp back x entry one _ args rets, h, p => by
     simp only [stB, band_iff, lt3_iff] at h
     obtain ⟨⟨h1, h2, h3⟩, ⟨h4, h5, h6⟩, ha, hr⟩ := h
-    have h0 : 0 < size := by omega
-    refine .append (.append ?_ (.cons (by simp [opCells, h1, h4, h5]) .nil)) (derefs_below h1 hr)
-    exact .append (.append (derefs_below h1 ha) (.cons (by simp [opCells, h1, h0]) .nil))
-      (.cons (by simp [opCells, h2]) (.cons (by simp [opCells, h1, h2]) (.cons (by simp [opCells, h3, h4]) .nil)))
+    exact .append (.append (.append (.append (.cons (by simp [opCells, h2]) .nil) (callStores_below h1 h2 h6 ha))
+      (.cons (by simp [opCells, h3, h4]) .nil)) (.cons (by simp [opCells, h1, h4, h5]) .nil)) (derefs_below h1 hr)
   | .ret _ one, h, _ => by
     simp only [stB, lt3_iff] at h
     have h0 : 0 < size := by omega
@@ -271,11 +271,11 @@ theorem Tmps.cell {e : Env} {locs : VMap Loc} (hP : ∀ v l, e.P.places v = some
   cases this
   exact h2
 
-/-- **The state at the start**: the parameters are in their cells, and a registered loop helper's own pointer in the one
-after them. -/
+/-- **The state at the start**: the parameters are in their cells, and the frame's own frame pointer in the cell
+`selfFp`, but in `main`. -/
 theorem initC_ok {e : Env} {I : Inst} (hO : InstOK e I) {params : List V} {W : ℕ} {st : CSt}
     (hT : Tmps e I.tmps header W) (h : initC e params W = some st) :
-    ∃ Φ, Inv e I st Φ ∧ (∀ v ∈ params, Good I Φ v) ∧ (e.reg e.id = true → Φ (2 + e.nargs) = some I.fpw) := by
+    ∃ Φ, Inv e I st Φ ∧ (∀ v ∈ params, Good I Φ v) ∧ (e.id ≠ 1 → Φ selfFp = some I.fpw) := by
   have hE := hO.toEnvOK
   have i0 : Inv e I ⟨W, 0, 0, 0, []⟩ fun _ => none := by
     refine ⟨fun _ _ h => (nomatch h), fun n hn => ?_, fun n hn => ?_, fun n hn => ?_, fun n x hn _ => ?_,
@@ -290,12 +290,11 @@ theorem initC_ok {e : Env} {I : Inst} (hO : InstOK e I) {params : List V} {W : �
   split at h
   · next st1 h1 =>
     obtain ⟨Φ1, -, i1, g1, -⟩ := putRun_ok hO (Through.nil I) i0 h1
-    rcases ife_cases h with ⟨-, h⟩ | ⟨hr, h⟩
-    · rw [natSeqK_eq] at h
-      obtain ⟨Φ2, l2, i2, h2⟩ := defC_ok hE i1 (x := .fpw) _ (fun _ _ h => h) h
-      exact ⟨Φ2, i2, fun v hv => (g1 v hv).mono l2, fun _ => h2⟩
+    rcases ife_cases h with ⟨hm, h⟩ | ⟨-, h⟩
     · cases h
-      exact ⟨Φ1, i1, g1, fun h => by rw [hr] at h; cases h⟩
+      exact ⟨Φ1, i1, g1, fun hne => absurd (Nat.eq_of_beq_eq_true hm) hne⟩
+    · obtain ⟨Φ2, l2, i2, h2⟩ := defC_ok hE i1 (x := .selfFp) _ (fun _ _ h => h) h
+      exact ⟨Φ2, i2, fun v hv => (g1 v hv).mono l2, fun _ => h2⟩
   · cases h
 
 /-! ## The check -/
@@ -305,8 +304,8 @@ structure Checked (G : Given) (fn : Core.Fn) (pf : PFn) : Prop where
   two : 2 ≤ pf.frameSize
   below : OpsBelow pf.frameSize (blockOps pf.body 0)
   addr : addrL (envOf G fn pf) fn.body = true
-  walk : ∃ W st, Tmps (envOf G fn pf) (Stmt.tmpsList fn.body) header W ∧ initC (envOf G fn pf) fn.params W = some st ∧
-    Walks (envOf G fn pf) fn.body st pf.body .ret
+  walk : ∃ W st, Tmps (envOf G fn pf) (Stmt.tmpsList fn.body) header W ∧
+    initC (envOf G fn pf) fn.params W = some st ∧ Walks (envOf G fn pf) fn.body st pf.body .ret
 
 theorem ret_of : ∀ {r : Option Res}, retB r = true → r = some .ret
   | some .ret, _ => rfl

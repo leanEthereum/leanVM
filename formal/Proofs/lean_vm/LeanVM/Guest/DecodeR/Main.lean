@@ -427,11 +427,11 @@ def rawLeanPcsClaimsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K 
 def daOptR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) :
     Option (DaClaim × LeanVM.Da.MatrixWitness) :=
   if gLogR d dl₀ (mw T d L (val% «main» "meta[10]")) = 1 then
-    some (⟨Main.digestOfCells (mw T d L (val% «main» "root_0")) (mw T d L (val% «main» "root_1")),
-        mw T d L (val% «main» "z")⟩,
+    some (⟨B1.LeanPcs.nodeOfCells (mw T d L (val% «main» "root_0")) (mw T d L (val% «main» "root_1"))
+        (mw T d L (val% «main» "root_2")), mw T d L (val% «main» "z")⟩,
       dvWitR T d L dl₀ (frR d (fn_idx% da_verify) [tabsR T d L]
         [mw T d L (val% «main» "root_0"), mw T d L (val% «main» "root_1"),
-          mw T d L (val% «main» "z")]))
+          mw T d L (val% «main» "root_2"), mw T d L (val% «main» "z")]))
   else none
 
 /-- The sumcheck's rounds, off the words from `bc_sumcheck_msgs` on (`aggRounds`). -/

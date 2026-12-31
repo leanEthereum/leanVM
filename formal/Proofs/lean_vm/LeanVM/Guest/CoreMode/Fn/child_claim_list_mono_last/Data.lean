@@ -38,10 +38,11 @@ def mlStride : ℕ := val% «child_claim_list_mono_last__L16» "gap@2" - mlGap
 
 /-- **Its ghost family's reads** (`CoreMode.mlSub`): claim `jj`'s slot
 `[mlSlot0]·Π_{i ≤ jj}[mlGap + mlStride·i]·g^(SLOT_CELLS jj)`, below the exponent of `limit_g`; and its links:
-its caller's cell `2` (the entries) its one ghost slot, after its four parameters, cell `4` its parameter `limit_g`. -/
+its caller's parameter `0` (the entries) its one ghost slot, after its four parameters, its caller's parameter `2`
+its parameter `limit_g`. -/
 def mlShape : ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ) :=
   (mlSlot0, mlGap, mlStride, valf% «child_claim_list_mono_last» "limit_g",
-    [(2, 4, 0), (4, valf% «child_claim_list_mono_last» "limit_g", 0)])
+    [(0, 4, 0), (2, valf% «child_claim_list_mono_last» "limit_g", 0)])
 
 /-- **Its ghost family's specializations** (`CoreMode.mlK`): `child_claim_list_mono_last__L{k}`, `1 ≤ k < 17`, at
 `k` of `mlNames`. -/

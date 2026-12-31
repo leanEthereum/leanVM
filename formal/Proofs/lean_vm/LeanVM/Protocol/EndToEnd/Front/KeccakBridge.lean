@@ -21,11 +21,12 @@ public import LeanVM.Protocol.Keccak.Phase
 import LeanVM.Protocol.LeanIsa.Read
 import LeanVM.Protocol.Whir.Complete.Tables
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
+import LeanVM.Facts.LayoutNumbers
 
 /-!
 # The Keccak phase on doom
 
-Step 6 of `verify_execution` (`keccakPhaseClaims`): the table's `63` claims on the `KECCAK`
+Step 6 of `verify_execution` (`keccakPhaseClaims`): the table's claims on the `KECCAK`
 virtual columns (the output words, the input words), all at one point, leave the batch; seven
 challenges batch them into a claim on the output and one on the input words at that point
 (`keccakClaims`), and the Keccak reduction leaves a point and `64` bit-slice claims of `q_keccak`
@@ -39,7 +40,7 @@ sumcheck's point `pt` (`M3Instance.auxAt`) is the phase's `midAgree` at `pt`'s l
 coordinates (`auxAt_iff_midAgree`).
 
 **The doom carried in.** After the table sumcheck and the public input, no candidate satisfies the
-program's claims read on it and the Keccak predicate at the table sumcheck's point, the `63`
+program's claims read on it and the Keccak predicate at the table sumcheck's point, the
 virtual claims being at that point's low `τ_KECCAK` coordinates (`VirtAt`). `tablePost_pubPre`
 reads the table seam so, and the phase's precondition `PhasePre` is that doom (`keccakPre_of`).
 -/
@@ -66,7 +67,7 @@ theorem virtualReading :
     KeccakGkr.VirtualReading (s.τ 5) (fun q c ↦ WireHolds prog s c q)
       (qkOf (verifierLayout prog s)) where
   out q pt v j hl hj hv := by
-    have hj' : j < 36 := hj
+    have hj' : j < lit% keccakOutputWords := hj
     rw [KeccakGkr.vcol_lt]
     refine (virtHolds_iff prog s q ⟨j, by omega⟩ pt hl v).mpr ?_
     rw [← hv]
@@ -74,12 +75,14 @@ theorem virtualReading :
     simp only [hj', ↓reduceIte]
     rfl
   inw q pt v' v hl hv hv' := by
-    have hv21 : v < 27 := by rw [show (27 : ℕ) = keccakInputWords by decide +kernel]; exact hv
+    have hv21 : v < lit% keccakInputWords := by
+      rw [show (lit% keccakInputWords : ℕ) = keccakInputWords by decide +kernel]; exact hv
     rw [KeccakGkr.vcol_lt]
-    refine (virtHolds_iff prog s q ⟨36 + v, by omega⟩ pt hl v').mpr ?_
+    refine (virtHolds_iff prog s q ⟨lit% keccakOutputWords + v, by omega⟩ pt hl v').mpr ?_
     rw [← hv']
     unfold virtCell
-    simp only [show ¬ 36 + v < 36 by omega, ↓reduceIte, Nat.add_sub_cancel_left]
+    simp only [show ¬ lit% keccakOutputWords + v < lit% keccakOutputWords by omega, ↓reduceIte,
+      Nat.add_sub_cancel_left]
 
 end Reading
 
@@ -89,10 +92,11 @@ section TablePub
 
 variable (prog : LeanIsaProgram) (s : Sizes)
 
-/-- The program's claims hold claims on all `63` virtual columns at the low `τ_KECCAK`
+/-- The program's claims hold claims on every virtual column at the low `τ_KECCAK`
 coordinates of the point `pt`. -/
 def VirtAt (claims : List Verifier.ColumnClaim) (pt : List E) : Prop :=
-  ∀ j < 63, ∃ v, (⟨KeccakGkr.vcol j, pt.take (s.τ 5), v⟩ : Verifier.ColumnClaim) ∈ claims
+  ∀ j < lit% nVirtualCols,
+    ∃ v, (⟨KeccakGkr.vcol j, pt.take (s.τ 5), v⟩ : Verifier.ColumnClaim) ∈ claims
 
 /-- The `KECCAK` table is a sumcheck table. -/
 theorem keccak_sumcheckTable : (leanIsaInstance prog s).SumcheckTable (opIdx 5) :=
@@ -102,9 +106,9 @@ theorem keccak_sumcheckTable : (leanIsaInstance prog s).SumcheckTable (opIdx 5) 
 `τ_KECCAK` coordinates. -/
 theorem derived_mem_tableOut (st : SumcheckRound.Stmt (Data (leanIsaInstance prog s)) E
       (leanIsaInstance prog s).τmax)
-    (v : Vector E (leanIsaInstance prog s).tableColumns) (k : Fin 63) :
+    (v : Vector E (leanIsaInstance prog s).tableColumns) (k : Fin lit% nVirtualCols) :
     ∃ c ∈ (tableOut (leanIsaInstance prog s) st v).2.columns.toList,
-      refCol c.col = 116 + k.val ∧ c.point.toList = st.2.1.reverse.toList.take (s.τ 5) := by
+      refCol c.col = lit% keccakOutAt + k.val ∧ c.point.toList = st.2.1.reverse.toList.take (s.τ 5) := by
   let j : (leanIsaInstance prog s).SumcheckTables := ⟨opIdx 5, keccak_sumcheckTable prog s⟩
   let i : Fin ((leanIsaInstance prog s).width j.1) := (derivedCol k).2
   let m := TableSumcheck.columnPos (leanIsaInstance prog s) ⟨j, i⟩

@@ -9,6 +9,8 @@ module
 
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.MainAtDefs
+public import LeanVM.Guest.B1.Da.Interface
+public import LeanVM.Guest.Value.KeccakConst
 public import LeanVM.Guest.B1.Main.RawLeanPcsData
 public import LeanVM.Guest.B1.Main.Plan
 public import LeanVM.Guest.Hints
@@ -131,9 +133,8 @@ abbrev rP : ℕ := s.claims.leanPcs.length + (pPlan s w).duplicates.length
 
 /-! ## The oracle and the buffers -/
 
-/-- A DA claim's four cells: its root's, then its challenge's rate cells with the tag `0`
-(`fs_pack(z_cells, 0, z, 0)`, `Guest/Program`). -/
-def daCells (c : DaClaim) : List E := digestCells c.daRoot ++ [c.membershipChallenge]
+/-- A DA claim's four cells, `da_verify`'s returns: its root's three, then its challenge. -/
+def daCells (c : DaClaim) : List E := LeanPcs.digestOdd c.daRoot ++ [c.membershipChallenge]
 
 /-- The own DA digest: the checked claim's, or zeros. -/
 def hOwnDa : Digest256 := match w.daMatrix with
@@ -159,7 +160,7 @@ def hData : MainData where
   sd := claimListDigest LeanSphincsClaim.bytes s.claims.sphincs
   pd := claimListDigest leanPcsStatementBytes s.claims.leanPcs
   sdg := statementDigest iv s
-  daR := (w.daMatrix.map fun p => daCells p.1).getD [0, 0, 0]
+  daR := (w.daMatrix.map fun p => daCells p.1).getD [0, 0, 0, 0]
   dap := s.claims.daDigest
   leaf := s.deferredClaim.bytecodeValue
 

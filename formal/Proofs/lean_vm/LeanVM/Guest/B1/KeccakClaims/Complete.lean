@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.KeccakClaims.Sound
 import Mathlib.Data.List.GetD
+import LeanVM.Facts.LayoutNumbers
 
 /-!
 # `keccak_claims`, completely
@@ -53,8 +54,9 @@ theorem keccak_claims_complete {rd : Reader} {fs0 words weights p : E} {S : Kecc
   have hl : (outs ++ ins).length = keccakOutputWords + keccakInputWords := by rw [List.length_append, ho, hi]
   -- the word places
   have hW : KcW rd words weights (kcRs S).1 (fun xs ↦ RetRun rd (⟨S, []⟩ : Fs).perm
-      fun x ↦ [x, kcIn (kcRs S).1 xs, kcOut (kcRs S).1 xs] = [p, dot (kcEs S) ins, dot (kcCs S) outs]) 0 63 [] := by
-    rw [show 63 = (outs ++ ins).length by rw [hl]; rfl]
+      fun x ↦ [x, kcIn (kcRs S).1 xs, kcOut (kcRs S).1 xs] = [p, dot (kcEs S) ins, dot (kcCs S) outs])
+      0 lit% nVirtualCols [] := by
+    rw [show lit% nVirtualCols = (outs ++ ins).length by rw [hl]; rfl]
     refine kcW_complete _ 0 [] (by rwa [pow_zero, mul_one]) (fun j hj ↦ ?_) ?_
     · have hj' : j < keccakOutputWords + keccakInputWords := hl ▸ hj
       have hlen : j < (kcCs S ++ kcEs S).length := by

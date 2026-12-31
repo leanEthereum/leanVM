@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcVmX64.Tables.TableTerms.Model
+public import NativeRustcVm.Tables.TableTerms
 public import NativeRustcVm.Bus.Blocks
 public import NativeRustcVm.Bus.FitsModel
 public import Mathlib.Data.List.GetD
@@ -13,10 +13,11 @@ public import Mathlib.Data.List.GetD
 the table blocks (`onesF`, `onesT`), the table blocks' forms and padding rows (`stAt`, a turn
 `stepT`). `EW`'s sum limb by limb, commutative and associative. `TABLES`'
 padding spans read `PADDING` (`padding_read`). The forms only grow through the loop
-(`slot_size_mono`).
+(`slot_size_mono`). A padding row's weight reads the low 64 bits of the row count
+(`paddingWeight_mod64`).
 -/
 
-namespace NativeRustcVmX64.Bus.AccumulateSide
+namespace NativeRustcVm.Bus.AccumulateSide
 
 open NativeVm.Model NativeRustcVm.Bus
 
@@ -84,12 +85,6 @@ theorem ew_add_assoc (a b c : EW) : a + b + c = a + (b + c) :=
 theorem ew_zero_add (a : EW) : 0 + a = a :=
   ew_ext UInt64.zero_xor UInt64.zero_xor UInt64.zero_xor
 
-theorem ew_add_zero (a : EW) : a + 0 = a :=
-  ew_ext UInt64.xor_zero UInt64.xor_zero UInt64.xor_zero
-
-theorem c0_zero : (0 : EW).c0 = 0 := rfl
-theorem c1_zero : (0 : EW).c1 = 0 := rfl
-theorem c2_zero : (0 : EW).c2 = 0 := rfl
 theorem c0_one : (1 : EW).c0 = 1 := rfl
 theorem c1_one : (1 : EW).c1 = 0 := rfl
 theorem c2_one : (1 : EW).c2 = 0 := rfl
@@ -151,26 +146,17 @@ theorem foldl_range_succ {α : Type} (f : α → Nat → α) (a : α) (n : Nat) 
 section
 variable (SL : BusLayoutW) (point fps : Array EW) (beta : EW)
 
-theorem knownN_zero : knownN SL point fps beta 0 = 0 := rfl
-
 theorem knownN_succ (c : Nat) : knownN SL point fps beta (c + 1) =
     knownN SL point fps beta c + fsel SL point c * (beta + fps.getD c 0) :=
   foldl_range_succ _ _ _
 
-theorem onesF_zero : onesF SL point 0 = 1 := rfl
-
 theorem onesF_succ (k : Nat) : onesF SL point (k + 1) = onesF SL point k + fsel SL point k :=
   foldl_range_succ _ _ _
-
-theorem onesT_zero : onesT SL point 0 = onesF SL point SL.framework.size := rfl
 
 theorem onesT_succ (j : Nat) : onesT SL point (j + 1) = onesT SL point j + tsel SL point j :=
   foldl_range_succ _ _ _
 
 end
-
-theorem stAt_zero (F : Array (Array FormW)) (side : Nat) (B : Array BusBlockW) (SL : BusLayoutW)
-    (w : Array EW) (beta : EW) (point : Array EW) : stAt F side B SL w beta point 0 = (F, 0) := rfl
 
 theorem stAt_succ (F : Array (Array FormW)) (side : Nat) (B : Array BusBlockW) (SL : BusLayoutW)
     (w : Array EW) (beta : EW) (point : Array EW) (j : Nat) :
@@ -229,25 +215,25 @@ theorem accumulateSide_eq (F : Array (Array FormW)) (side : Nat) (B : Array BusB
 
 /-- **`TABLES`' padding spans read `PADDING`.** -/
 theorem padding_read {o : Nat} (ho : o < 6) :
-    let st := (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o + 2) 0).toNat
-    let ln := (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o + 3) 0).toNat
-    st + ln < 205 ∧ ((NativeRustcVm.Data.padding.drop st).take ln) =
+    let st := (NativeRustcVm.Tables.TableTerms.tablesWords.getD (4 * o + 2) 0).toNat
+    let ln := (NativeRustcVm.Tables.TableTerms.tablesWords.getD (4 * o + 3) 0).toNat
+    st + ln < 203 ∧ ((NativeRustcVm.Data.padding.drop st).take ln) =
       (tablesW.getD o default).padding.toList := by
   have h1 : ∀ o : Fin 6,
-      (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o.val + 2) 0).toNat +
-        (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o.val + 3) 0).toNat < 205 := by
+      (NativeRustcVm.Tables.TableTerms.tablesWords.getD (4 * o.val + 2) 0).toNat +
+        (NativeRustcVm.Tables.TableTerms.tablesWords.getD (4 * o.val + 3) 0).toNat < 203 := by
     decide +kernel
   have h2 : ∀ o : Fin 6,
       ((NativeRustcVm.Data.padding.drop
-          (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o.val + 2) 0).toNat).take
-        (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o.val + 3) 0).toNat) =
+          (NativeRustcVm.Tables.TableTerms.tablesWords.getD (4 * o.val + 2) 0).toNat).take
+        (NativeRustcVm.Tables.TableTerms.tablesWords.getD (4 * o.val + 3) 0).toNat) =
         ((LeanVM.Protocol.Verifier.tables.map TableW.ofTable).getD o.val default).padding.toList := by
     decide +kernel
   refine ⟨h1 ⟨o, ho⟩, ?_⟩
   rw [NativeVm.Math.Tables.tablesW_get]
   exact h2 ⟨o, ho⟩
 
-theorem padding_length : NativeRustcVm.Data.padding.length = 204 := by decide +kernel
+theorem padding_length : NativeRustcVm.Data.padding.length = 202 := by decide +kernel
 
 /-! ## The forms grow -/
 
@@ -265,6 +251,10 @@ theorem addScaled_size_le (f other : FormW) (w : EW) : f.size ≤ (f.addScaled o
 
 /-- A slot's form. -/
 @[expose] def slotOf (G : Array (Array FormW)) (o s : Nat) : FormW := (G.getD o #[]).getD s #[]
+
+theorem slotOf_eq {G : Array (Array FormW)} {o s : Nat} (ho : o < G.size) (hs : s < G[o].size) :
+    slotOf G o s = G[o][s] := by
+  simp [slotOf, Array.getD_eq_getD_getElem?, ho, hs]
 
 theorem slotOf_modify (G : Array (Array FormW)) (o s o' s' : Nat) (g : FormW → FormW) :
     slotOf (G.modify o fun row ↦ row.modify s g) o' s' =
@@ -328,6 +318,39 @@ theorem stAt_size (F : Array (Array FormW)) (side : Nat) (B : Array BusBlockW)
     · rw [Array.size_modify]; exact ih.2 o h1 (by rw [ih.1]; exact h1)
     · exact ih.2 o h1 (by rw [ih.1]; exact h1)
 
+/-! ## The padding weight -/
+
+private theorem lowBit_mod64 (n k : Nat) (hk : k < 64) :
+    ((n % 2 ^ 64) >>> k) % 2 = (n >>> k) % 2 := by
+  have hd : 2 ^ k * 2 ∣ 2 ^ 64 := by
+    rw [← Nat.pow_succ]
+    exact Nat.pow_dvd_pow 2 (by omega)
+  simp only [Nat.shiftRight_eq_div_pow]
+  rw [← Nat.mod_mul_right_div_self, Nat.mod_mod_of_dvd n hd, Nat.mod_mul_right_div_self]
+
+/-- `paddingWeight` reads only the low 64 bits when the point has fewer than 64 coordinates. -/
+theorem paddingWeight_mod64 (point : Array EW) (n : Nat) (hp : point.size < 64) :
+    paddingWeight point (n % 2 ^ 64) = paddingWeight point n := by
+  have fold_eq (xs : List (EW × Nat)) (hx : ∀ x ∈ xs, x.2 < 64) (acc : EW) :
+      xs.foldl (fun pad (r, k) ↦
+        let b := EW.ofNat (((n % 2 ^ 64) >>> k) % 2)
+        (1 + b) * r + (1 + b + r) * pad) acc =
+      xs.foldl (fun pad (r, k) ↦
+        let b := EW.ofNat ((n >>> k) % 2)
+        (1 + b) * r + (1 + b + r) * pad) acc := by
+    apply List.foldl_ext
+    rintro pad ⟨r, k⟩ hm
+    simp only [lowBit_mod64 n k (hx (r, k) hm)]
+  unfold paddingWeight
+  rw [lowBit_mod64 n point.size hp]
+  congr 1
+  simp only [← Array.foldl_toList]
+  apply fold_eq
+  intro x hx
+  have hm : x ∈ point.zipIdx := Array.mem_toList_iff.mp hx
+  have hb := Array.mem_zipIdx hm
+  omega
+
 end
 
-end NativeRustcVmX64.Bus.AccumulateSide
+end NativeRustcVm.Bus.AccumulateSide

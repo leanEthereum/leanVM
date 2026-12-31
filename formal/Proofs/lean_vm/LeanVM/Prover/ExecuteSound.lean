@@ -34,7 +34,7 @@ theorem runOp_spec {C : Ctx} {s s' : St} {ins : LeanIsaInstruction} {op : Op} (h
   · obtain ⟨rfl, rfl, rfl⟩ := hop; exact xor_spec hs hfp hpc e
   · obtain ⟨rfl, rfl, rfl⟩ := hop; exact mul_spec hs hfp hpc e
   · obtain ⟨rfl, rfl⟩ := hop; exact set_spec hs hfp hpc e
-  · obtain ⟨rfl, rfl, rfl, rfl⟩ := hop; exact deref_spec hs hfp hpc e
+  · obtain ⟨rfl, rfl, rfl⟩ := hop; exact deref_spec hs hfp hpc e
   · obtain ⟨rfl, rfl, rfl⟩ := hop; exact jump_spec hs hfp hpc e
   · obtain ⟨rfl, rfl, l, rfl, hl⟩ := hop; exact keccak_spec hl hs hfp hpc e
 

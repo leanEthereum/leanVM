@@ -3,7 +3,7 @@
 
   What the placed completeness of `da_verify` and its callees shares: a leaf of atoms placed by
   its walk (`relAtIn_atoms`), a straight body's events, the trees' cells as one buffer
-  (`treeCells`, `treeMem_of_reads`), and reading a layout's entries.
+  (`levelCells`, `treeMem_of_reads`), and reading a layout's entries.
 -/
 
 module
@@ -14,8 +14,10 @@ import LeanVM.Guest.B1.Da.LevelsComplete
 import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.Da.LevelsCDefs
 import LeanVM.Guest.Memory.GuestWf
+public import LeanVM.Guest.B1.Da.Tree
 import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.NormNum
+import Mathlib.Data.List.GetD
 
 /-!
 # Placed completeness, the shared part
@@ -25,8 +27,9 @@ import Mathlib.Tactic.NormNum
   runs in its frame, its loads in its region or its runs.
 * `slEvs_holds`: the events of a straight run hold when its atoms hold and its conditional calls'
   conditions are in `K`.
-* `treeCells leaves k`: the cells of `da_levels`' tree over `2^k` leaves, level after level, as
-  `TreeMem` reads them (`treeMem_of_reads`), `4·2^k - 2` words (`length_treeCells`).
+* `levelCells leaves k`: the cells of `da_levels`' tree over `2^k` leaves, level after level, as
+  `TreeMem` reads them (`treeMem_of_reads`), `6·2^k - 3` words (`length_levelCells`), its leaves'
+  cells first (`levelCells_leaf`).
 * `reads_of_memL`, `regionL_of_mem`: a layout's entries.
 -/
 
@@ -124,8 +127,8 @@ theorem slEvs_holds {rd : Reader} {σ : Val} {pre : List Stmt} (h : ∀ s ∈ pr
 /-! ## Trees as buffers -/
 
 /-- The cells of the tree over `leaves`, levels `0` to `k`. -/
-def treeCells (leaves : List (E × E)) (k : ℕ) : List E :=
-  (List.range (k + 1)).flatMap fun l => pairCells (treeLvl leaves l)
+def levelCells (leaves : List LeanPcs.Digest320) (k : ℕ) : List E :=
+  (List.range (k + 1)).flatMap fun l => treeCells (treeLvl leaves l)
 
 theorem readsAt_range_prefix {rd : Reader} {p : E} {f : ℕ → List E} :
     ∀ n, ReadsAt rd p ((List.range n).flatMap f) →
@@ -143,7 +146,7 @@ theorem readsAt_range_prefix {rd : Reader} {p : E} {f : ℕ → List E} :
       simpa using h.2
 
 theorem sum_level_lengths {k : ℕ} : ∀ l ≤ k,
-    ((List.range l).map fun m => 2 * 2 ^ (k - m)).sum = off k l
+    ((List.range l).map fun m => 3 * 2 ^ (k - m)).sum = off k l
   | 0, _ => by simp [off]
   | l + 1, hl => by
     rw [List.range_succ, List.map_append, List.sum_append, sum_level_lengths l (by omega)]
@@ -153,32 +156,55 @@ theorem sum_level_lengths {k : ℕ} : ∀ l ≤ k,
     have hle : 2 ^ (k - l) ≤ 2 ^ k := Nat.pow_le_pow_right (by norm_num) (by omega)
     omega
 
-theorem length_pairCells_lvl {leaves : List (E × E)} {k : ℕ} (hlen : leaves.length = 2 ^ k)
-    {l : ℕ} (hl : l ≤ k) : (pairCells (treeLvl leaves l)).length = 2 * 2 ^ (k - l) := by
-  rw [length_pairCells, length_treeLvl hlen l hl]
+theorem length_treeCells_lvl {leaves : List LeanPcs.Digest320} {k : ℕ} (hlen : leaves.length = 2 ^ k)
+    {l : ℕ} (hl : l ≤ k) : (treeCells (treeLvl leaves l)).length = 3 * 2 ^ (k - l) := by
+  rw [length_treeCells, length_treeLvl hlen l hl]
 
 /-- **The tree's cells as one buffer are `TreeMem`.** -/
-theorem treeMem_of_reads {rd : Reader} {tree : E} {k : ℕ} {leaves : List (E × E)}
-    (hlen : leaves.length = 2 ^ k) (h : ReadsAt rd tree (treeCells leaves k)) :
+theorem treeMem_of_reads {rd : Reader} {tree : E} {k : ℕ} {leaves : List LeanPcs.Digest320}
+    (hlen : leaves.length = 2 ^ k) (h : ReadsAt rd tree (levelCells leaves k)) :
     TreeMem rd tree k leaves := by
   intro l hl
   have := readsAt_range_prefix (k + 1) h l (by omega)
-  have e : ((List.range l).map fun m => (pairCells (treeLvl leaves m)).length) =
-      (List.range l).map fun m => 2 * 2 ^ (k - m) :=
-    List.map_congr_left fun m hm => length_pairCells_lvl hlen (by simp at hm; omega)
+  have e : ((List.range l).map fun m => (treeCells (treeLvl leaves m)).length) =
+      (List.range l).map fun m => 3 * 2 ^ (k - m) :=
+    List.map_congr_left fun m hm => length_treeCells_lvl hlen (by simp at hm; omega)
   rwa [e, sum_level_lengths l hl] at this
 
-theorem length_treeCells {leaves : List (E × E)} {k : ℕ} (hlen : leaves.length = 2 ^ k) :
-    (treeCells leaves k).length = 4 * 2 ^ k - 2 := by
-  rw [treeCells, List.length_flatMap, List.range_succ, List.map_append, List.sum_append]
-  have e : ((List.range k).map fun l => (pairCells (treeLvl leaves l)).length) =
-      (List.range k).map fun m => 2 * 2 ^ (k - m) :=
-    List.map_congr_left fun m hm => length_pairCells_lvl hlen (by simp at hm; omega)
+theorem length_levelCells {leaves : List LeanPcs.Digest320} {k : ℕ} (hlen : leaves.length = 2 ^ k) :
+    (levelCells leaves k).length = 6 * 2 ^ k - 3 := by
+  rw [levelCells, List.length_flatMap, List.range_succ, List.map_append, List.sum_append]
+  have e : ((List.range k).map fun l => (treeCells (treeLvl leaves l)).length) =
+      (List.range k).map fun m => 3 * 2 ^ (k - m) :=
+    List.map_congr_left fun m hm => length_treeCells_lvl hlen (by simp at hm; omega)
   rw [e, sum_level_lengths k le_rfl]
   simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero,
-    length_pairCells_lvl hlen le_rfl, Nat.sub_self, pow_zero, off]
+    length_treeCells_lvl hlen le_rfl, Nat.sub_self, pow_zero, off]
   have : 1 ≤ 2 ^ k := Nat.one_le_two_pow
   omega
+
+/-- Word `j` of node `i`'s three cells among a list of nodes'. -/
+theorem treeCells_getD : ∀ (nodes : List LeanPcs.Digest320) (i j : ℕ), i < nodes.length → j < 3 →
+    (treeCells nodes).getD (3 * i + j) 0 = (digestOdd (nodes.getD i default)).getD j 0
+  | a :: l, 0, j, _, hj => by
+    rw [treeCells, List.flatMap_cons, List.getD_append _ _ _ _ (by simpa [digestOdd] using hj)]
+    simp
+  | a :: l, i + 1, j, hi, hj => by
+    rw [treeCells, List.flatMap_cons, List.getD_append_right _ _ _ _ (by simp [digestOdd]; omega),
+      show 3 * (i + 1) + j - (digestOdd a).length = 3 * i + j by simp [digestOdd]; omega, ← treeCells,
+      treeCells_getD l i j (by simpa using hi) hj]
+    simp
+
+/-- The first words of a tree's buffer are its leaves'. -/
+theorem levelCells_leaf (leaves : List LeanPcs.Digest320) (k : ℕ) (tail : List E) {i j : ℕ}
+    (hi : i < leaves.length) (hj : j < 3) :
+    (levelCells leaves k ++ tail).getD (3 * i + j) 0 = (digestOdd (leaves.getD i default)).getD j 0 := by
+  have htree : levelCells leaves k = treeCells leaves ++
+      (List.range k).flatMap fun l => treeCells (treeLvl leaves (l + 1)) := by
+    rw [levelCells, List.range_succ_eq_map, List.flatMap_cons, List.flatMap_map]
+    rfl
+  have hlt : 3 * i + j < (treeCells leaves).length := by rw [length_treeCells]; omega
+  rw [htree, List.append_assoc, List.getD_append _ _ _ _ hlt, treeCells_getD _ _ _ hi hj]
 
 /-! ## Layout entries -/
 
@@ -195,8 +221,7 @@ theorem exists_of_length_succ {α : Type} {l : List α} {n : ℕ} (h : l.length 
   | nil => simp at h
   | cons a t => exact ⟨a, t, rfl, by simpa using h⟩
 
-theorem limb0_gen_pow_mul (b k : ℕ) : (gen ^ b).limb 0 * addressOfIndex k = addressOfIndex (b +
-    k) := by
+theorem limb0_gen_pow_mul (b k : ℕ) : (gen ^ b).limb 0 * addressOfIndex k = addressOfIndex (b + k) := by
   rw [gen_pow_eq_ofK, Main.addr_ofK]
 
 
@@ -213,12 +238,6 @@ theorem good_load {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {d p 
   rcases h with h | h
   · exact absurd h hS
   · exact h
-
-
-theorem params_of_shape {fn : Fn} {f : FnId} {n : ℕ} (hs : loopShapeF fn f = true)
-    (hl : fn.params.length = n) : fn.params = (List.range n).map V.n := by
-  simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hs
-  rw [hs.1.2, hl]
 
 end
 end LeanVM.Guest.B1.Da

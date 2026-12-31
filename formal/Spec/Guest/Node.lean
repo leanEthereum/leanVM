@@ -44,7 +44,7 @@ abbrev LeanSphincsClaim : Type := Sphincs.PublicKey × HashSig.Message
 /-- **A DA claim**: a blob matrix's commitment and the membership challenge whose dual codeword
 its rows are orthogonal to. A statement carries the claim's digest (`daClaimDigest`). -/
 structure DaClaim where
-  daRoot : Digest256
+  daRoot : LeanPcs.Digest320
   /-- The membership challenge `z`, which the guest program reads as a hint (`da_challenge`,
   `formal/Proofs/lean_vm/LeanVM/Guest/Program/`); the deployed outer verifier derives it from the root
   (`LeanDa.membershipChallenge`). -/
@@ -99,11 +99,11 @@ def claimListDigest {Claim : Type} (claimBytes : Claim → List UInt8) (claims :
     Digest256 :=
   keccak256 (claimListPreimage claimBytes claims)
 
-/-- A DA claim's digest, which a statement carries: Keccak-256 of the root, then the challenge as
-its three limbs and 8 zero bytes, little-endian (the guest program's DA digest,
+/-- A DA claim's digest, which a statement carries: Keccak-256 of the root's 40 bytes, then the
+challenge as its three limbs and 8 zero bytes, little-endian (the guest program's DA digest,
 `formal/Proofs/lean_vm/LeanVM/Guest/Program/`). -/
 def daClaimDigest (claim : DaClaim) : Digest256 :=
-  keccak256 (digestBytes claim.daRoot ++ E.toBytes claim.membershipChallenge ++ List.replicate 8 0)
+  keccak256 (LeanPcs.digestBytes claim.daRoot ++ E.toBytes claim.membershipChallenge ++ List.replicate 8 0)
 
 /-- The DA digest of a statement without a DA claim: zeros (written by `main`,
 `formal/Proofs/lean_vm/LeanVM/Guest/Program/`). -/

@@ -34,28 +34,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Core.Value.Keccak
 open _root_.LeanPcs
 
-/-! ## The padding's cells -/
-
-/-- `LEAN_PCS_PAD`: SHAKE256's suffix `0x1F` at a cell's first byte. -/
-def padLo : E := E.ofLimbs (K.ofLane 0x1F) 0 0
-
-/-- `LEAN_PCS_PAD_HI`: the suffix at the first byte of a cell's limb `1`. -/
-def padHi : E := E.ofLimbs 0 (K.ofLane 0x1F) 0
-
-/-- `CLOSE`: the padding's last byte `0x80` at the last byte of a cell's limb `0`. -/
-def closeLo : E := E.ofLimbs (K.ofLane 0x8000000000000000) 0 0
-
-/-- `LEAN_PCS_CLOSE_HI`: the padding's last byte at a cell's last byte. -/
-def closeHi : E := E.ofLimbs 0 (K.ofLane 0x8000000000000000) 0
-
-theorem word_padLo : word 31 0 = padLo := rfl
-
-theorem word_padHi : word 0 31 = padHi := rfl
-
-theorem word_closeLo : word (2 ^ 63) 0 = closeLo := rfl
-
-theorem word_closeHi : word 0 (2 ^ 63) = closeHi := rfl
-
 /-! ## A sibling's cells -/
 
 /-- **A hinted sibling's cells are its digest's** (`digestSib`), where the outer cells' top limbs
@@ -119,18 +97,6 @@ theorem stateOfCells_pairEven {I : Fin 13 → E} {l r : Digest320}
   interval_cases i <;>
     simp [hI, pairEven, digestOdd, digestSib, padLo, closeLo, pairBlock, laneCellIdx,
         limb_add, limb_zero]
-
-/-- A state's digest in the odd layout is the state's first three cells in that layout. -/
-theorem digestOdd_digest320Of (S : KeccakState) (c : Fin 13) (hc : c.val < 3) :
-    cellsOfState S true c = (digestOdd (digest320Of S)).getD c 0 := by
-  obtain ⟨c, h⟩ := c
-  interval_cases c <;> rfl
-
-/-- The node above `l` and `r`. -/
-def nodeOf (l r : Digest320) : Digest320 := treeHash (digestBytes l ++ digestBytes r)
-
-theorem nodeOf_eq (l r : Digest320) : nodeOf l r = digest320Of (keccakF1600 (pairBlock l r)) :=
-  shake256_320_pair l r
 
 section Keccak
 

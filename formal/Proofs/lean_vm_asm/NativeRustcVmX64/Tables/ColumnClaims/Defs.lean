@@ -139,7 +139,7 @@ theorem LoopAt.congr [Labels] {ev cs m0 R t j st st'} (h : LoopAt ev cs m0 R t j
   ⟨h.toCursor.congr hr (h.frame.congr hsp hd), by rw [hd]; exact h.claims⟩
 
 theorem base_lt {t : Nat} : base t < 100 := by
-  unfold base; rw [bases_eq]
+  unfold base; rw [NativeVm.Math.Tables.globalColumnBasesW_eq]
   match t with | 0 | 1 | 2 | 3 | 4 | 5 => decide | _ + 6 => simp [Array.getD]
 
 /-! ## The evaluations -/

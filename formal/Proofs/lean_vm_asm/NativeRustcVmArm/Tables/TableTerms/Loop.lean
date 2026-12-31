@@ -21,6 +21,7 @@ namespace NativeRustcVmArm.Tables.TableTerms
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeRustcVm.Transcript
 open NativeVm.Model NativeRustcVm.Tables NativeRustcVm.Layout NativeRustcVmArm.Vm.TableTerms
 open NativeRustcVm (BufEWAt)
+open NativeRustcVm.Tables.TableTerms
 
 public section
 

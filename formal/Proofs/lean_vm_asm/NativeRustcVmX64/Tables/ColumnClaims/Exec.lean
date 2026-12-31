@@ -155,7 +155,7 @@ instance (R : Regs) (t : Nat) (S : SState) : Decidable (PointOk R t S) := by
 
 def overBitmap (R : Regs) (b : Nat) : SBool :=
   let c := Sym.reg R.c
-  let z := Sym.lit (209 - b)
+  let z := Sym.lit (207 - b)
   (.cmp .ult .W64 c z : SBool).not.and (.cmp .eq .W64 c z : SBool).not
 
 def bitmapExpr (R : Regs) (b : Nat) : Sym :=

@@ -31,7 +31,7 @@ path's families hold at the valuation: a range checked value's exponent below th
 (`rcBound_sound`, its atoms on every returning path, `topAtoms_on_path`), a top-level selector's below
 its arms (`topSels_sound`).
 
-`exp_lt` (`exp`): a parameter `g^e`, `e < 2^62` (`ExpW`), the quotient of two addresses the path
+`exp_lt` (`exp`): a parameter `g^e`, `e < 2^62` (`ExpP`), the quotient of two addresses the path
 dereferences, has `e < 2^28`.
 
 `EndExecCoreSplit`'s `splitRes_sound`: a split `g`-power's residuals from its bits on the instance's path.
@@ -39,8 +39,8 @@ dereferences, has `e < 2^28`.
 `pathRc_sound` (`path`): a range check among the atoms of the path the branch conditions name, from those atoms
 being the path's events (`Res.pathAtoms_evs`).
 
-`resFam_inst`: at an honest instance (a `node` of the honest tree), in a frame holding its parameters whose entry runs'
-exponent cells are powers, every residual of a family holds at its valuation.
+`resFam_inst`: at an honest instance (a `node` of the honest tree) whose parameters `xc` are powers (`ExpP`), every
+residual of a family holds at its valuation.
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -221,17 +221,16 @@ theorem expM_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {σ : Val}
             rw [hh _ (constOf_sound hc), powOf_sound h]
 
 /-- **The exponent bound families hold** (`rc`, `sel`, `exp`) at a valuation along a returning path of
-the function whose events hold on a memory of at most `2^28` words, its frame's parameter cells holding
-its parameters and its entry runs' exponent cells powers of `g` (`ExpW`). -/
+the function whose events hold on a memory of at most `2^28` words, its parameters `xc` powers of `g`
+(`ExpP`). -/
 theorem resLt_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn} {as : List Atom}
     (hsub : ∀ a ∈ as, a ∈ Res.topAtoms fn.body) {xc : List ℕ} {σ : Val} {es : List Ev}
-    {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds Lm.read σ) {fp : ℕ}
-    (hx : CoreMode.ExpW Lm xc fp)
-    (hpar : ∀ k < fn.params.length, CoreMode.Rd Lm fp (2 + k) = some (σ (V.n k))) {x n : ℕ}
+    {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds Lm.read σ)
+    (hx : CoreMode.ExpP σ xc) {x n : ℕ}
     (h : resFam fn as xc (.lt (.val x) (.num n)) = true) : (CRes.lt (.val x) (.num n)).Holds σ := by
   simp only [resFam, Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true, List.any_eq_true,
     List.contains_iff_mem] at h
-  obtain ⟨hn, ((h | ⟨p, hp, hpx⟩) | ⟨⟨⟨hn28, hxp⟩, hxc⟩, hd⟩) | hM⟩ := h
+  obtain ⟨hn, ((h | ⟨p, hp, hpx⟩) | ⟨⟨hn28, hxc⟩, hd⟩) | hM⟩ := h
   · split at h
     · rename_i N hN
       simp only [decide_eq_true_eq] at h
@@ -243,8 +242,7 @@ theorem resLt_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn}
     obtain ⟨e, he, hσ⟩ := topSels_sound hw (x := p.1) (n := p.2) hp
     rw [h1] at hσ
     exact ltF_of_pow (e := e) hn (by omega) hσ
-  · obtain ⟨e, he, hr⟩ := hx _ hxc
-    have hσx : σ (V.n x) = ofK (Parameters.g ^ e) := Option.some.inj ((hpar x hxp).symm.trans hr)
+  · obtain ⟨e, he, hσx⟩ := hx _ hxc
     have hall : ∀ a ∈ as, a.Holds Lm.read σ := fun a ha ↦ hh _ (topAtoms_on_path hw (hsub a ha))
     have := exp_lt hμ Lm hall he hσx hd
     exact ltF_of_pow (e := e) hn (by omega) hσx
@@ -940,18 +938,17 @@ theorem pathRc_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn
   | .lt (.val _) (.num _), h | .lt (.val _) (.mono _), h | .lt (.num _) _, h | .lt (.mono _) _, h | .nz _, h
   | .sub _ _, h | .subR _ _, h | .under _ _, h | .subP _ _, h => by simp [CoreMode.pathRc] at h
 
-/-- **A residual of a family holds** at an honest instance's valuation, in a frame `fp` holding its
-parameters whose entry runs' exponent cells are powers of `g` (`ExpW`). -/
+/-- **A residual of a family holds** at an honest instance's valuation, its parameters `xc` powers of `g`
+(`ExpP`). -/
 theorem resFam_inst {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn} {as : List Atom}
     (hsub : ∀ a ∈ as, a ∈ Res.topAtoms fn.body)
-    (hf : coreProgram.find? f = some fn) {xc : List ℕ} {fp : ℕ} (hx : CoreMode.ExpW r.img xc fp)
-    (hpar : ∀ k < fn.params.length, CoreMode.Rd r.img fp (2 + k) = some (σ (V.n k))) :
+    (hf : coreProgram.find? f = some fn) {xc : List ℕ} (hx : CoreMode.ExpP σ xc) :
     ∀ x : CRes, resFam fn as xc x = true → x.Holds σ
   | .lt (.val x) (.num n), h => by
     obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
     obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
-    exact resLt_sound (hr.log28) r.img hsub hw hh hx hpar h
+    exact resLt_sound (hr.log28) r.img hsub hw hh hx h
   | .lt (.val x) (.mono c), h => by
     obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
     obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
@@ -967,7 +964,7 @@ theorem resFam_inst {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts co
   | .under cs r', h => fun hcs ↦ by
     simp only [resFam, Bool.or_eq_true] at h
     rcases h with (h | h) | h
-    · exact resFam_inst hr hI ht hsub hf hx hpar r' h
+    · exact resFam_inst hr hI ht hsub hf hx r' h
     · obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
       obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
       exact negFam_sound (hr.log28) r.img hw hh hcs h

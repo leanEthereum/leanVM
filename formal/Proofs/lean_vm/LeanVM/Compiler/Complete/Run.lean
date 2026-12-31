@@ -162,7 +162,7 @@ variable {code : List LOp}
 
 /-- Through a straight-line instruction that holds, counted. -/
 theorem op_runC (hL : Loaded prog Γ code) {pos : ℕ} {o : LOp} (hat : code[pos]? = some o)
-    (hj : o.isJump = false) (h : Holds Γ.L (Γ.pc0 + pos) fp (Γ.R o)) :
+    (hj : o.isJump = false) (h : Holds Γ.L fp (Γ.R o)) :
     RunC prog Γ.L ⟨addressOfIndex (Γ.pc0 + pos), fp⟩ ⟨addressOfIndex (Γ.pc0 + pos + 1), fp⟩
       (lopCnt o) := by
   obtain ⟨hf, hpc⟩ := hL.at hat
@@ -188,7 +188,7 @@ theorem jump_runC (hL : Loaded prog Γ code) {pos oc od of : ℕ} {fall : Prop}
 
 /-- Through straight-line instructions that hold, counted. -/
 theorem seg_runC (hL : Loaded prog Γ code) : ∀ (ops : List LOp) (pos : ℕ),
-    (∀ o ∈ ops, o.isJump = false) → CodeAt code pos ops → SegHolds Γ fp ops pos →
+    (∀ o ∈ ops, o.isJump = false) → CodeAt code pos ops → SegHolds Γ fp ops →
     RunC prog Γ.L ⟨addressOfIndex (Γ.pc0 + pos), fp⟩
       ⟨addressOfIndex (Γ.pc0 + (pos + ops.length)), fp⟩ (opsCnt ops)
   | [], pos, _, _, _ => by
@@ -197,10 +197,7 @@ theorem seg_runC (hL : Loaded prog Γ code) : ∀ (ops : List LOp) (pos : ℕ),
       simpa using RunC.refl (prog := prog) (L := Γ.L) _
   | o :: os, pos, hj, hat, hs => by
       obtain ⟨h0, h1⟩ := codeAt_cons.mp hat
-      have ho : Holds Γ.L (Γ.pc0 + pos) fp (Γ.R o) := hs 0 (by simp)
-      have hos : SegHolds Γ fp os (pos + 1) := fun i hi => by
-        have := hs (i + 1) (by simpa using hi)
-        simpa [Nat.add_assoc, Nat.add_comm 1 i] using this
+      obtain ⟨ho, hos⟩ := List.forall_mem_cons.mp hs
       have r1 := op_runC hL h0 (hj o (by simp)) ho
       have r2 := seg_runC hL os (pos + 1) (fun o' h => hj o' (by simp [h])) h1 hos
       have e1 : Γ.pc0 + pos + 1 = Γ.pc0 + (pos + 1) := by omega
@@ -265,12 +262,12 @@ theorem op_runs (hL : Loaded prog Γ code) (h : List LHint) (o : LOp) :
   cases o
   case jump oc od of =>
     simp only [cplS, OpSem] at hc
-    rcases jump_runC hL h0 hc.2 with ⟨hn, hr⟩ | ⟨d, f, hk, hr⟩
+    rcases jump_runC hL h0 hc with ⟨hn, hr⟩ | ⟨d, f, hk, hr⟩
     · exact Outc.fall hr hn rfl (fun _ => le_rfl)
     · exact ⟨jumpCnt, ks, fun _ => le_rfl, Or.inr (Or.inl ⟨rfl, d, f, hr, hk⟩)⟩
   all_goals
     simp only [cplS, OpSem] at hc
-    obtain ⟨-, hh, hn⟩ := hc
+    obtain ⟨hh, hn⟩ := hc
     exact Outc.fall (op_runC hL h0 rfl hh) hn rfl (fun _ => le_rfl)
 
 /-- **The empty block.** -/
@@ -312,7 +309,7 @@ theorem set_jump (o : Cell) (k : KVal) (oc od of : Cell) :
 /-- A `SET` that holds, then a `JUMP` with its cells in `K`. -/
 theorem setJump_runC (hL : Loaded prog Γ code) {pos o oc od of : ℕ} {k : KVal} {fall : Prop}
     {taken : E → E → Prop} (h0 : code[pos]? = some (LOp.set o k))
-    (h1 : code[pos + 1]? = some (LOp.jump oc od of)) (hs : Holds Γ.L (Γ.pc0 + pos) fp (Γ.R (.set o k)))
+    (h1 : code[pos + 1]? = some (LOp.jump oc od of)) (hs : Holds Γ.L fp (Γ.R (.set o k)))
     (hj : JumpAt Γ fp oc od of fall taken) :
     (fall ∧ RunC prog Γ.L ⟨addressOfIndex (Γ.pc0 + pos), fp⟩
         ⟨addressOfIndex (Γ.pc0 + (pos + 2)), fp⟩ setJump) ∨
@@ -324,10 +321,10 @@ theorem setJump_runC (hL : Loaded prog Γ code) {pos o oc od of : ℕ} {k : KVal
   · exact Or.inr ⟨d, f, hk, runC_cast (r0.trans r1) rfl (set_jump o k oc od of)⟩
 
 /-- **A branch.** -/
-theorem ite_runs (hL : Loaded prog Γ code) {h : List LHint} {c bdest sfp : Cell}
+theorem ite_runs (hL : Loaded prog Γ code) {h : List LHint} {c bdest : Cell}
     {zero : List PStmt} {hasElse : Bool} {edest one : Cell} {nonzero : List PStmt}
     (hz : LRuns prog Γ fp code σ zero) (hn : LRuns prog Γ fp code σ nonzero) :
-    SRuns prog Γ fp code σ (.ite h c bdest sfp zero hasElse edest one nonzero) := by
+    SRuns prog Γ fp code σ (.ite h c bdest zero hasElse edest one nonzero) := by
   intro cs pos ks next kj kret khalt hat hc
   simp only [stmtOps, List.cons_append, List.nil_append, codeAt_cons, codeAt_append,
     blockOps_length] at hat
@@ -349,12 +346,12 @@ theorem ite_runs (hL : Loaded prog Γ code) {h : List LHint} {c bdest sfp : Cell
       · simp only [↓reduceIte, codeAt_cons] at hnat
         obtain ⟨h2, h3, -⟩ := hnat
         have h2' : code[pos + 2 + blockSize zero]? = some _ := h2
-        have hrest : ∀ ks', (Holds Γ.L (Γ.pc0 + (pos + 2 + blockSize zero)) fp
+        have hrest : ∀ ks', (Holds Γ.L fp
               (Γ.R (.set edest (.local (elseAt pos zero true + blockSize nonzero)))) ∧
-            JumpAt Γ fp one edest sfp False (fun d f =>
+            JumpAt Γ fp one edest selfFp False (fun d f =>
               d = Γ.tgt (elseAt pos zero true + blockSize nonzero) ∧ f = ofK fp ∧ next rest ks')) →
             Outc prog Γ fp ⟨addressOfIndex (Γ.pc0 + (pos + 2 + blockSize zero)), fp⟩
-              (pos + stmtSize (.ite h c bdest sfp zero true edest one nonzero)) (setJump, true) ks'
+              (pos + stmtSize (.ite h c bdest zero true edest one nonzero)) (setJump, true) ks'
               (next rest) (fun _ _ _ => False) kret khalt := by
           rintro ks' ⟨hs', hj'⟩
           rcases setJump_runC hL h2' h3 hs' hj' with ⟨hfalse, -⟩ | ⟨d, f, ⟨hd, hf, hk⟩, r⟩
@@ -437,6 +434,12 @@ theorem halt_runs (hL : Loaded prog Γ code) (h : List LHint) (one dest : Cell) 
         some (OffsetInstruction.immediateWord (Γ.l.pow Γ.l.sentinel) 0 0) := hs
     exact Option.some.inj (hd.symm.trans hs')
 
+/-- A call's instructions before its jump count the same wherever the call is. -/
+theorem opsCnt_callPre (pos : ℕ) (c : CallSite) : opsCnt (callPre pos c) = opsCnt (callPre 0 c) := by
+  unfold opsCnt callPre
+  funext op
+  rfl
+
 /-- **A call.** -/
 theorem call_runs (hL : Loaded prog Γ code) (h : List LHint) (c : CallSite) :
     SRuns prog Γ fp code σ (.call h c) := by
@@ -450,38 +453,31 @@ theorem call_runs (hL : Loaded prog Γ code) (h : List LHint) (c : CallSite) :
   simp only [cplS, hcs] at hc
   obtain ⟨-, hseg, hjmp⟩ := hc
   simp only [opsS, hcs]
-  have hlen := callPre_length c
-  have r0 := seg_runC hL (callPre c) pos (callPre_noJump c) hpre hseg
-  have hrets' : CodeAt code (pos + (callPre c).length + 1) (callRets c.nfp c.args.length c.rets) := by
-    simpa [List.length_append, Nat.add_assoc] using hrets
-  have hend : pos + (callPre c).length + 1 + (callRets c.nfp c.args.length c.rets).length =
+  have hlen := callPre_length pos c
+  have r0 := seg_runC hL (callPre pos c) pos (callPre_noJump pos c) hpre hseg
+  have hrets' : CodeAt code (pos + c.args.length + 6) (callRets c.nfp c.args.length c.rets) := by
+    have e : pos + (callPre pos c ++ [LOp.jump c.oc c.entry c.nfp]).length = pos + c.args.length + 6 := by
+      simp [hlen]; omega
+    rw [← e]
+    exact hrets
+  have hend : pos + c.args.length + 6 + (callRets c.nfp c.args.length c.rets).length =
       pos + stmtSize (.call h c) := by
-    simp only [stmtSize, callRets_length, hlen]; omega
-  rcases jump_runC hL hj hjmp with ⟨⟨hnt, hsr, hn⟩, r1⟩ | ⟨d, f, ⟨ht, hd, hf, r, ⟨hrr, hrun⟩, hk⟩, r1⟩
-  · have hc' : ¬ (c.tail = true ∧ callTaken σ s) := fun h => hnt h.2
-    simp only [hc', ↓reduceIte]
+    simp only [stmtSize, callRets_length]; omega
+  rcases jump_runC hL hj hjmp with
+    ⟨⟨hnt, hsr, hn⟩, r1⟩ | ⟨d, f, ⟨ht, hd, hf, r, ⟨hrr, hrun⟩, rfl, hsr, hn⟩, r1⟩
+  · have r1' := runC_cast (r0.trans r1) (t' := ⟨addressOfIndex (Γ.pc0 + (pos + c.args.length + 6)), fp⟩)
+      (by congr 2; omega) rfl
     have r2 := seg_runC hL _ _ (callRets_noJump _ _ _) hrets' hsr
-    refine Outc.fall (runC_cast ((r0.trans r1).trans r2) (by rw [hend]) rfl) hn rfl (fun op => ?_)
-    simp only [Pi.add_apply, ksum_cons]
+    refine Outc.fall (runC_cast (r1'.trans r2) (by rw [hend]) rfl) hn rfl (fun op => ?_)
+    simp only [Pi.add_apply, ksum_cons, opsCnt_callPre pos]
     omega
   · subst hd hf
     have r1' := runC_cast r1 (by rw [limb_ofK, limb_ofK]) rfl
-    have rk := (r0.trans r1').trans hrun
-    cases htl : c.tail
-    · simp only [Bool.false_eq_true, false_and, ↓reduceIte]
-      simp only [htl, Bool.false_eq_true, ↓reduceIte] at hk
-      obtain ⟨rfl, hsr, hn⟩ := hk
-      have r2 := seg_runC hL _ _ (callRets_noJump _ _ _) hrets' hsr
-      refine Outc.fall (runC_cast (rk.trans r2) (by rw [hend]) rfl) hn rfl
-        (fun op => ?_)
-      simp only [Pi.add_apply, ksum_cons]
-      omega
-    · simp only [ht, and_self, ↓reduceIte]
-      simp only [htl, ↓reduceIte] at hk
-      obtain ⟨hrf, hk⟩ := hk
-      refine ⟨_, ks', fun op => ?_, Or.inr (Or.inr (Or.inl ⟨r, rk, hrf, hk⟩))⟩
-      simp only [Pi.add_apply, ksum_cons]
-      omega
+    have r2 := seg_runC hL _ _ (callRets_noJump _ _ _) hrets' hsr
+    refine Outc.fall (runC_cast (((r0.trans r1').trans hrun).trans r2) (by rw [hend]) rfl) hn rfl
+      (fun op => ?_)
+    simp only [Pi.add_apply, ksum_cons, opsCnt_callPre pos]
+    omega
 
 /-- **A loop helper's closing call.** -/
 theorem loopNext_runs (hL : Loaded prog Γ code) (h : List LHint) (callee : FnId)
@@ -511,9 +507,9 @@ theorem loopNext_runs (hL : Loaded prog Γ code) (h : List LHint) (callee : FnId
     simp only [Pi.add_apply, ksum_cons]
     omega
 
-theorem opsCnt_dispatchPre (pos : ℕ) (nfp joinCell x entry : Cell) (first : ℕ) (args : List Cell) :
-    opsCnt (dispatchPre pos nfp joinCell x entry first args) =
-      opsCnt (dispatchPre 0 nfp joinCell x entry first args) := by
+theorem opsCnt_dispatchPre (pos : ℕ) (nfp back x entry : Cell) (first : ℕ) (args : List Cell) :
+    opsCnt (dispatchPre pos nfp back x entry first args) =
+      opsCnt (dispatchPre 0 nfp back x entry first args) := by
   unfold opsCnt dispatchPre
   funext op
   simp only [List.map_append, List.map_cons, List.map_nil, List.sum_append, List.sum_cons]
@@ -521,8 +517,8 @@ theorem opsCnt_dispatchPre (pos : ℕ) (nfp joinCell x entry : Cell) (first : �
 
 /-- **A fused dispatch.** -/
 theorem dispatch_runs (hL : Loaded prog Γ code) (h : List LHint) (callees : List FnId)
-    (nfp joinCell x entry one : Cell) (first : ℕ) (args rets : List Cell) :
-    SRuns prog Γ fp code σ (.dispatch h callees nfp joinCell x entry one first args rets) := by
+    (nfp back x entry one : Cell) (first : ℕ) (args rets : List Cell) :
+    SRuns prog Γ fp code σ (.dispatch h callees nfp back x entry one first args rets) := by
   intro cs pos ks next kj kret khalt hat hc
   simp only [stmtOps, codeAt_append, codeAt_cons] at hat
   obtain ⟨⟨hpre, hj, -⟩, hrets⟩ := hat
@@ -533,15 +529,15 @@ theorem dispatch_runs (hL : Loaded prog Γ code) (h : List LHint) (callees : Lis
   simp only [cplS, hcs] at hc
   obtain ⟨hseg, hjmp⟩ := hc
   simp only [opsS, hcs]
-  have hlen := dispatchPre_length pos nfp joinCell x entry first args
-  have r0 := seg_runC hL _ pos (dispatchPre_noJump pos nfp joinCell x entry first args) hpre hseg
+  have hlen := dispatchPre_length pos nfp back x entry first args
+  have r0 := seg_runC hL _ pos (dispatchPre_noJump pos nfp back x entry first args) hpre hseg
   rcases jump_runC hL hj hjmp with ⟨hfalse, -⟩ | ⟨d, f, ⟨hf, g, -, hd, r, ⟨hrr, hrun⟩, rfl, hsr, hn⟩, r1⟩
   · exact hfalse.elim
   · subst hd hf
     have r1' := runC_cast r1 (by rw [limb_ofK, limb_ofK]) rfl
-    have hrets' : CodeAt code (pos + args.length + 5) (callRets nfp args.length rets) := by
-      have e : pos + (dispatchPre pos nfp joinCell x entry first args ++
-          [LOp.jump one entry nfp]).length = pos + args.length + 5 := by
+    have hrets' : CodeAt code (pos + args.length + 6) (callRets nfp args.length rets) := by
+      have e : pos + (dispatchPre pos nfp back x entry first args ++
+          [LOp.jump one entry nfp]).length = pos + args.length + 6 := by
         simp [hlen]; omega
       rw [← e]
       exact hrets
@@ -655,9 +651,9 @@ theorem stagesCons_runs {st : List (List PStmt)} {sts : List (List (List PStmt))
   all_goals simp [cplStages] at hc
 
 /-- **A chain of `match`es.** -/
-theorem chain_runs (hL : Loaded prog Γ code) {h : List LHint} {join x entry one sfp : Cell}
+theorem chain_runs (hL : Loaded prog Γ code) {h : List LHint} {join x entry one : Cell}
     {firsts : List ℕ} {stages : List (List (List PStmt))} (hst : StRuns prog Γ fp code σ stages) :
-    SRuns prog Γ fp code σ (.chain h join x entry one sfp firsts stages) := by
+    SRuns prog Γ fp code σ (.chain h join x entry one firsts stages) := by
   intro cs pos ks next kj kret khalt hat hc
   simp only [stmtOps, List.cons_append, List.nil_append, codeAt_cons] at hat
   obtain ⟨h0, h1, h2, hsat⟩ := hat
@@ -682,13 +678,13 @@ mutual
 /-- **A placed statement's instructions run where they hold.** -/
 theorem stmt_runs (hL : Loaded prog Γ code) : ∀ s : PStmt, SRuns prog Γ fp code σ s
   | .op h o => op_runs hL h o
-  | .ite _ _ _ _ zero _ _ _ nonzero => ite_runs hL (block_runs hL zero) (block_runs hL nonzero)
-  | .chain _ _ _ _ _ _ _ stages => chain_runs hL (stages_runs hL stages)
+  | .ite _ _ _ zero _ _ _ nonzero => ite_runs hL (block_runs hL zero) (block_runs hL nonzero)
+  | .chain _ _ _ _ _ _ stages => chain_runs hL (stages_runs hL stages)
   | .call h c => call_runs hL h c
   | .loopNext h callee nfp entry oc one args consts =>
       loopNext_runs hL h callee nfp entry oc one args consts
-  | .dispatch h callees nfp joinCell x entry one first args rets =>
-      dispatch_runs hL h callees nfp joinCell x entry one first args rets
+  | .dispatch h callees nfp back x entry one first args rets =>
+      dispatch_runs hL h callees nfp back x entry one first args rets
   | .ret h one => ret_runs hL h one
   | .halt h one dest => halt_runs hL h one dest
 

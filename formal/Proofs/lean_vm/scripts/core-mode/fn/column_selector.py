@@ -24,10 +24,10 @@ def cs_contract(kap):
     shares at `sel_g·g^(16j)`."""
     j0 = kap // 4
     w0, off0 = lowest(kap)
-    runs = [run(cell(0, [(3, 1)]), num(0), num(2 ** w0), 2 ** (4 - w0), off0)]
-    runs += [run(cell(0, [(3, 1)]), num(0), num(16), 1, SEL_EQ_STRIDE * j + SEL_EQ_OFF[3]) for j in range(j0 + 1, SEL_NIBBLES)]
-    runs += [run(cell(0, [(4, 1)]), num(0), num(16), 1, 16 * j) for j in range(j0, SEL_NIBBLES)]
-    return sig(range(5), None, [5], preR=runs, postR=runs)
+    runs = [run(cell(0, [(4, 1)]), num(0), num(2 ** w0), 2 ** (4 - w0), off0)]
+    runs += [run(cell(0, [(4, 1)]), num(0), num(16), 1, SEL_EQ_STRIDE * j + SEL_EQ_OFF[3]) for j in range(j0 + 1, SEL_NIBBLES)]
+    runs += [run(cell(0, [(5, 1)]), num(0), num(16), 1, 16 * j) for j in range(j0, SEL_NIBBLES)]
+    return sig(3, 1, preR=runs, postR=runs)
 
 
 CONTRACTS = {'column_selector__L%d' % kap: cs_contract(kap) for kap in range(N_COLUMN_LOGS)}

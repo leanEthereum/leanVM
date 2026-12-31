@@ -98,6 +98,10 @@ theorem length_encode_digest (d : Digest256) : (encode d).length = 4 := by
   rw [← List.append_nil (encode d), ← flatDigest_eq]
   rfl
 
+theorem length_encode_root (d : LeanPcs.Digest320) : (encode d).length = 5 := by
+  rw [← List.append_nil (encode d), ← flatRoot_eq]
+  rfl
+
 /-- A vector of `n` bytes is encoded as `n` numbers, one a byte. -/
 theorem length_encode_bytes {n : ℕ} (v : Vector UInt8 n) : (encode v).length = n := by
   have h : ∀ b : UInt8, (encode b).length = 1 := fun _ ↦ rfl
@@ -587,13 +591,13 @@ theorem length_dvWitN_le (σ' : Val) : (encode (dvWitN σ' Vn)).length ≤ 10486
   omega
 
 theorem length_daMatrix_le :
-    (encode (decWitN bytecode σ rd Vn cl).daMatrix).length ≤ 1048617 := by
+    (encode (decWitN bytecode σ rd Vn cl).daMatrix).length ≤ 1048618 := by
   show (encode (if nDirect σ = 1 then some (dvClaim σ, dvWitN _ Vn) else none)).length ≤ _
   split
   · have := length_dvWitN_le Vn (Vn (fn_idx% da_verify) [tabsW σ]
-      [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z"))])
+      [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "root_2")), σ (.n (val% «main» "z"))])
     rw [encode_some, List.length_cons, encode_prod, List.length_append, encode_daClaim,
-      List.length_append, length_encode_digest, length_encode_E]
+      List.length_append, length_encode_root, length_encode_E]
     omega
   · show 1 ≤ _
     omega
@@ -616,7 +620,7 @@ theorem length_decoding_le (bytecode : List K) (rd : Reader) (σ : Val) (Vn : NF
       (kidBytesN bytecode rd (Vn (fn_idx% verify_sub) (subArgs rd σ c) []) Vn cl).length ≤ P)
     (hcap : (decWitN bytecode σ rd Vn cl).leanPcsClaims.length ≤ cap) :
     (encode (⟨decIv σ, decStmt σ rd, decWitN bytecode σ rd Vn cl⟩ : Decoding)).length ≤
-      1048850 + 32 * (160 + P) + 1011140 * cap + 11997 * M := by
+      1048851 + 32 * (160 + P) + 1011140 * cap + 11997 * M := by
   have h1 := length_children_le bytecode rd σ Vn cl hc hp
   have h2 := length_xmssRaws bytecode rd σ Vn cl
   have h3 := length_sphincsRaws bytecode rd σ Vn cl

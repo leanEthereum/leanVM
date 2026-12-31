@@ -303,26 +303,16 @@ fn flushes_set() -> Flushes {
 }
 
 fn flushes_deref() -> Flushes {
-    let [pc, fp, o1, o2, o3, f_pc, f_fp, ptr] =
-        cols(DEREF_COLUMNS, ["pc", "fp", "o1", "o2", "o3", "f_pc", "f_fp", "ptr"]);
+    let [pc, fp, o1, o2, o3, ptr] = cols(DEREF_COLUMNS, ["pc", "fp", "o1", "o2", "o3", "ptr"]);
     let [cnt_ptr, cnt_target, cnt_local, cnt_bc] =
         cols(DEREF_COLUMNS, ["cnt_ptr", "cnt_target", "cnt_local", "cnt_bc"]);
     let v3 = cols(DEREF_COLUMNS, ["v3_0", "v3_1", "v3_2"]);
-
-    let gated = |lane: usize| [col(lane, 0), prod(f_pc, lane, 0), prod(f_fp, lane, 0)];
-
-    // v2 = (1 + f_pc + f_fp)*v3 + f_pc*(g^2*pc) + f_fp*fp, lane-wise: only the low lane takes the two K-valued sources.
-    let store = [
-        Form::sum(gated(v3[0]).into_iter().chain([prod(f_pc, pc, 2), prod(f_fp, fp, 0)])),
-        Form::sum(gated(v3[1])),
-        Form::sum(gated(v3[2])),
-    ];
     let mut flushes = Flushes::default();
     flushes.state_step(pc, fp);
-    let operands = vec![col(o1, 0), col(o2, 0), col(o3, 0), col(f_pc, 0), col(f_fp, 0)];
+    let operands = vec![col(o1, 0), col(o2, 0), col(o3, 0), constant(E::ZERO), constant(E::ZERO)];
     flushes.bytecode(pc, cnt_bc, OP_DEREF, operands);
     flushes.memory_cols(prod(fp, o1, 0), cnt_ptr, &[ptr]);
-    flushes.memory(prod(ptr, o2, 0), cnt_target, &store);
+    flushes.memory_cols(prod(ptr, o2, 0), cnt_target, &v3);
     flushes.memory_cols(prod(fp, o3, 0), cnt_local, &v3);
     flushes
 }
@@ -564,7 +554,7 @@ pub const N_TABLES: usize = 6;
 const ARITH_COLUMNS: &[&str] = &["pc", "fp", "o_a", "o_b", "o_c", "va_0", "va_1", "va_2", "vb_0", "vb_1", "vb_2", "cnt_a", "cnt_b", "cnt_c", "cnt_bc"];
 const SET_COLUMNS: &[&str] = &["pc", "fp", "o", "k_0", "k_1", "k_2", "cnt", "cnt_bc"];
 #[rustfmt::skip]
-const DEREF_COLUMNS: &[&str] = &["pc", "fp", "o1", "o2", "o3", "f_pc", "f_fp", "ptr", "v3_0", "v3_1", "v3_2", "cnt_ptr", "cnt_target", "cnt_local", "cnt_bc"];
+const DEREF_COLUMNS: &[&str] = &["pc", "fp", "o1", "o2", "o3", "ptr", "v3_0", "v3_1", "v3_2", "cnt_ptr", "cnt_target", "cnt_local", "cnt_bc"];
 #[rustfmt::skip]
 const JUMP_COLUMNS: &[&str] = &["pc", "fp", "o_c", "o_d", "o_f", "v_cond", "v_pc", "v_fp", "cnt_c", "cnt_d", "cnt_f", "cnt_bc", "w", "b"];
 // KECCAK's columns: the output words (`keccak::output_words`), the input words (`keccak::INPUT_WORDS`: the run words

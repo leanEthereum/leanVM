@@ -59,9 +59,9 @@ def fnDef (f : FnData) : String :=
         let stages := String.join (sts.zipIdx.map fun (ps, k) =>
           s!"noncomputable def g{n}_{k} : List (List PStmt) := flatR {pList (ps.map fun p => s!"b{p.name}")}\n\n")
         match s with
-        | .chain h j x e one sfp fs _ =>
+        | .chain h j x e one fs _ =>
             stages ++ s!"noncomputable def c{n} : List PStmt :=\n  \
-              [.chain {pHints h} {j} {x} {e} {one} {sfp} {pNats fs}\n    \
+              [.chain {pHints h} {j} {x} {e} {one} {pNats fs}\n    \
               {pList (sts.zipIdx.map fun (_, k) => s!"g{n}_{k}")}]\n\n"
         | _ => "")
   chains ++ s!"noncomputable def body{f.j} : List PStmt := {body}\n\n" ++
@@ -95,9 +95,9 @@ def sliceThm (f : FnData) (p : Piece) : String :=
   let q' := p.pos + p.size
   let n := s!"s{p.name}"
   match p.slice with
-  | .head join x entry one sfp first m =>
+  | .head join x entry one first m =>
       s!"kernel_rfl {n} :\n    [{R} (.set {join} (.local {q' + m})), {R} (.slot {x} {first} {entry}), \
-        {R} (.jump {one} {entry} {sfp})] ++\n      codeAt {cs} {q'} = codeAt {cs} {p.pos}\n\n"
+        {R} (.jump {one} {entry} {selfFp})] ++\n      codeAt {cs} {q'} = codeAt {cs} {p.pos}\n\n"
   | .block b =>
       let fl := pFills (fillsOf (blockFills id b p.pos))
       s!"kernel_rfl {n}_ops :\n    \

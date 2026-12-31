@@ -1,6 +1,6 @@
 """`child_claim_list_mono`'s rules: its frame loops (`CoreMode.cmK`), their claims a frame."""
 from fnrules import I, lean_def, guest_const
-from sigseed import cell, num, ex, run, sig
+from sigseed import ARG, cell, num, ex, run, sig
 
 # its reads of the last record, in a run made up from the frames' records (`der`)
 FEATURES = {'child_claim_list_mono': [{'der'}]}
@@ -9,13 +9,13 @@ FEATURES = {'child_claim_list_mono': [{'der'}]}
 _CC, _SL = guest_const('CLAIM_CELLS'), guest_const('SLOT_CELLS')
 
 # its frame loops (`CoreMode.cmK`), as its Lean data says: their claims a frame, entry, first gap, the gaps' stride and
-# the caller's cells linked
+# the caller's parameters linked
 CM_LOOPS = {f: (w[1:], ds) for f, w, ds in lean_def('child_claim_list_mono', 'Data', 'cmLoops')}
 
 
 _ST, _MR = guest_const('KECCAK_STATE'), guest_const('MONO_REC')
-_HT, _HL = '⟨0, 0, [((.hp 1 2), 1)]⟩', '(.ex (.hp 1 4) 0)'
-# the caller's table (its cell `2`), read in its first `limit` slots (its cell `4`)
+_HT, _HL = '⟨0, 0, [((.hp 1 3), 1)]⟩', '(.ex (.hp 1 5) 0)'
+# the caller's table (its cell `3`), read in its first `limit` slots (its cell `5`)
 _TABLE = [run(_HT, num(0), _HL, _SL, d) for d in range(_CC)]
 # a walk record's cells read and written: the sponge's state, the walk's slot
 _REC = tuple(range(_MR))
@@ -23,13 +23,13 @@ _REC = tuple(range(_MR))
 
 def _loop():
     """A frame loop `(x, n, chain, base)`: record `x` at entry, the caller's table read, the next record written."""
-    return sig(range(6), 6, [], pre=[cell(d, [(2, _MR), (4, 1)]) for d in _REC], preR=_TABLE,
-               term=['(%s, %s)' % (ex(2), ex(3))], postL=[run(cell(0, [(4, 1)]), ex(2), ex(3), _MR, _MR + d) for d in _REC])
+    return sig(4, 0, pre=[cell(d, [(3, _MR), (5, 1)]) for d in _REC], preR=_TABLE,
+               term=['(%s, %s)' % (ex(3), ex(4))], postL=[run(cell(0, [(5, 1)]), ex(3), ex(4), _MR, _MR + d) for d in _REC])
 
 
-_OWN = [run(cell(0, [(2, 1)]), num(0), ex(4), _SL, d) for d in range(_CC)]
+_OWN = [run(cell(0, [(3, 1)]), num(0), ex(5), _SL, d) for d in range(_CC)]
 # its walk and its loops (by their numbers, `claim_list_digest.LOOPS`)
-CONTRACTS = {'child_claim_list_mono': sig(range(8), None, [8, 9], preR=_OWN, postR=_OWN)}
+CONTRACTS = {'child_claim_list_mono': sig(6, 2, preR=_OWN, postR=_OWN)}
 CONTRACTS.update({'child_claim_list_mono_loop%d' % i: _loop() for i in range(2)})
 
 
@@ -55,11 +55,11 @@ def ghost(k, r):
 
 
 def gl(k, np):
-    """Its caller's cells its ghost slots, `{d: (slot, 0)}`, or None."""
+    """Its caller's cells its ghost slots, `{d: (slot, 0)}`, or None: parameter `p`'s cell is `ARG + p`."""
     e = CM_LOOPS.get(I.callee(k))
     if e is None:
         return None
-    return {d: (np + j, 0) for j, d in enumerate(e[1])}
+    return {ARG + p: (np + j, 0) for j, p in enumerate(e[1])}
 
 
 # ---- its counts (`scripts/count`)

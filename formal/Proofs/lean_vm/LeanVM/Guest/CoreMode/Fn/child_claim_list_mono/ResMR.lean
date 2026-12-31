@@ -48,6 +48,7 @@ open LeanVM.Guest.B1.Digest
 open LeanVM.Guest.CoreMode.Own.child_claim_list_mono (cmSlot cmGap cmStride)
 open LeanVM.Guest.CoreMode.Own.child_claim_list_mono_last (mlSlot0 mlGap mlStride)
 open LeanVM.Protocol.Verifier (gen)
+open LeanVM.Compiler (argBase)
 
 @[expose] public section
 
@@ -62,13 +63,14 @@ theorem cm_read {r : PRef} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     (hlink : m.checkC fn (mlpRef G nb cS f fun rd => coreProgram.Rel rd f) = true)
     (hpos : ownersAt m ((cmSlot, .slot0) :: (List.range G).map fun i => (cmGap + cmStride * i, .gap i)) = true)
     (hgap : gapHints fn = (List.range G).map fun i => .n (cmGap + cmStride * i)) :
-    ∃ aP N, I.hdr.2 = ofK (addressOfIndex aP) ∧ aP + 4 < maxCells ∧ refMem r.img (aP + 4) = gen ^ N ∧
+    ∃ aP N, I.hdr.2 = ofK (addressOfIndex aP) ∧ aP + (argBase + 2) < maxCells ∧
+      refMem r.img (aP + (argBase + 2)) = gen ^ N ∧
       N < 2 ^ 33 ∧ ∀ jj < G, ∃ o < N, σ (.n cmSlot) *
         ((List.range (jj + 1)).map fun i => σ (.n (cmGap + cmStride * i))).prod * gen ^ (slotCells * jj) =
-          refMem r.img (aP + 2) * gen ^ (slotCells * o) := by
-  obtain ⟨aP, N, n, q, ch, mk, ⟨hh2, ha4, hm4, hN⟩, hpar, hqn, hn, hrec⟩ :=
+          refMem r.img (aP + (argBase + 0)) * gen ^ (slotCells * o) := by
+  obtain ⟨aP, N, n, q, ch, mk, ⟨hh2, haLt, haLim, hN⟩, hpar, hqn, hn, hrec⟩ :=
     (monoQ_all hO hr I hI f σ bufs kids ht fn hf).1 hfl
-  refine ⟨aP, N, hh2, ha4, hm4, hN, ?_⟩
+  refine ⟨aP, N, hh2, haLt, haLim, hN, ?_⟩
   have hm := ref_memOk hr
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
   have hQ : SlotQ f σ := (Tree.every_node.mp (ht ▸ hr.slotQ hI)).1
@@ -123,10 +125,11 @@ theorem cm_reads {r : PRef} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn} (hf : coreProgram.find? f = some fn)
     {G : ℕ} (hG : (f, G) = (fn_idx% «child_claim_list_mono_loop0», guest_const% CLAIM_BIG) ∨
       (f, G) = (fn_idx% «child_claim_list_mono_loop1», guest_const% CLAIM_GROUP)) :
-    ∃ aP N, I.hdr.2 = ofK (addressOfIndex aP) ∧ aP + 4 < maxCells ∧ refMem r.img (aP + 4) = gen ^ N ∧
+    ∃ aP N, I.hdr.2 = ofK (addressOfIndex aP) ∧ aP + (argBase + 2) < maxCells ∧
+      refMem r.img (aP + (argBase + 2)) = gen ^ N ∧
       N < 2 ^ 33 ∧ 0 < G ∧ ∀ jj < G, ∃ o < N, σ (.n cmSlot) *
         ((List.range (jj + 1)).map fun i => σ (.n (cmGap + cmStride * i))).prod * gen ^ (slotCells * jj) =
-          refMem r.img (aP + 2) * gen ^ (slotCells * o) := by
+          refMem r.img (aP + (argBase + 0)) * gen ^ (slotCells * o) := by
   rcases hG with h | h <;> simp only [Prod.mk.injEq] at h <;> obtain ⟨rfl, rfl⟩ := h
   · obtain rfl : fn = Fn.«child_claim_list_mono_loop0».core :=
       Option.some.inj (hf.symm.trans (find% «child_claim_list_mono_loop0»))
@@ -203,22 +206,23 @@ theorem ml_read {r : PRef} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {σ : Val} {bufs : List ℕ}
     {kids : List Tree} {k : ℕ} (hk1 : 1 ≤ k) (hk : k < 17)
     (ht : I.t = .node (mlNames.getD k 0) σ bufs kids) :
-    ∃ aP N, I.hdr.2 = ofK (addressOfIndex aP) ∧ aP + 4 < maxCells ∧ refMem r.img (aP + 4) = gen ^ N ∧
+    ∃ aP N, I.hdr.2 = ofK (addressOfIndex aP) ∧ aP + (argBase + 2) < maxCells ∧
+      refMem r.img (aP + (argBase + 2)) = gen ^ N ∧
       σ (.n (valf% «child_claim_list_mono_last» "limit_g")) = gen ^ N ∧ N < 2 ^ 33 ∧ ∀ jj < k, ∃ o < N,
         σ (.n mlSlot0) * ((List.range (jj + 1)).map fun i => σ (.n (mlGap + mlStride * i))).prod *
-          gen ^ (slotCells * jj) = refMem r.img (aP + 2) * gen ^ (slotCells * o) := by
+          gen ^ (slotCells * jj) = refMem r.img (aP + (argBase + 0)) * gen ^ (slotCells * o) := by
   obtain ⟨m, fn, hf, hlink, hpos, hgap, -, hp3⟩ := ml_link k hk1 hk
   have hmem : mlNames.getD k 0 ∈ mlNames := by
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp [mlNames]; omega)]
     exact List.getElem_mem _
-  obtain ⟨aP, N, s, rc, mk, ⟨hh2, ha4, hm4, hN⟩, hsN, -, hpar, hRO⟩ :=
+  obtain ⟨aP, N, s, rc, mk, ⟨hh2, haLt, haLim, hN⟩, hsN, -, hpar, hRO⟩ :=
     (monoQ_all hO hr I hI _ σ bufs kids ht fn hf).2.1 hmem
   have hlim : σ (.n (valf% «child_claim_list_mono_last» "limit_g")) = gen ^ N := by
     have h3 := congrArg (·[3]?) hpar
     simp only [List.getElem?_map, hp3, Option.map_some, List.getElem?_cons_succ, List.getElem?_cons_zero,
       Option.some.injEq] at h3
     exact h3
-  refine ⟨aP, N, hh2, ha4, hm4, hlim, hN, ?_⟩
+  refine ⟨aP, N, hh2, haLt, haLim, hlim, hN, ?_⟩
   have hm := ref_memOk hr
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
   have hQ : SlotQ _ σ := (Tree.every_node.mp (ht ▸ hr.slotQ hI)).1

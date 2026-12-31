@@ -71,18 +71,17 @@ def KeccakWritesAt (fp : K) (out : ℕ) (f : KeccakFlags) (output : KeccakState)
   | none => ∀ c : Fin 13, c.val < f.written →
       L.read (fp * addressOfIndex (out + c.val)) = some (cellsOfState output f.outOdd c)
 
-/-- What a non-`JUMP` instruction at `(g^pc, fp)` checks of the memory. A `KECCAK` reads its
+/-- What a non-`JUMP` instruction at frame `fp` checks of the memory. A `KECCAK` reads its
 seventeen cells `cells`, forms its input (`keccakInput`), and writes Keccak-f[1600] of it
 (`KeccakWritesAt`). -/
-def Holds (pc : ℕ) (fp : K) : OffsetInstruction → Prop
+def Holds (fp : K) : OffsetInstruction → Prop
   | .xor a b c => ∃ vA vB, L.read (fp * addressOfIndex a) = some vA ∧ L.read (fp * addressOfIndex b) = some vB ∧
       L.read (fp * addressOfIndex c) = some (vA + vB)
   | .mul a b c => ∃ vA vB, L.read (fp * addressOfIndex a) = some vA ∧ L.read (fp * addressOfIndex b) = some vB ∧
       L.read (fp * addressOfIndex c) = some (vA * vB)
   | .set o k0 k1 k2 => L.read (fp * addressOfIndex o) = some (OffsetInstruction.immediateWord k0 k1 k2)
-  | .deref o1 o2 o3 mode => ∃ p v3, L.read (fp * addressOfIndex o1) = some p ∧ IsInK p ∧
-      L.read (fp * addressOfIndex o3) = some v3 ∧
-      L.read (p.limb 0 * addressOfIndex o2) = some (derefSource mode ⟨addressOfIndex pc, fp⟩ v3)
+  | .deref o1 o2 o3 => ∃ p v3, L.read (fp * addressOfIndex o1) = some p ∧ IsInK p ∧
+      L.read (fp * addressOfIndex o3) = some v3 ∧ L.read (p.limb 0 * addressOfIndex o2) = some v3
   | .jump .. => False
   | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f => ∃ cells : Fin 17 → E,
       (∀ c : Fin 17,
@@ -177,7 +176,7 @@ theorem readCells_eq_some_iff (read : K → Option E) (fp : K) (offset : Fin 17 
 /-- A non-`JUMP` instruction executes exactly when it `Holds`, and falls through. -/
 theorem execute_iff_holds {pc : ℕ} {fp : K} {ins : OffsetInstruction} (hj : ins.isJump = false)
     {r : Registers K} :
-    execute L ⟨addressOfIndex pc, fp⟩ ins.toLeanIsaInstruction = some r ↔ Holds L pc fp ins ∧ r =
+    execute L ⟨addressOfIndex pc, fp⟩ ins.toLeanIsaInstruction = some r ↔ Holds L fp ins ∧ r =
         ⟨addressOfIndex (pc + 1), fp⟩ := by
   have hnext : (⟨addressOfIndex pc, fp⟩ : Registers K).next = ⟨addressOfIndex (pc + 1), fp⟩ := by
     rw [Registers.next, gpow_succ]
@@ -210,13 +209,13 @@ theorem execute_iff_holds {pc : ℕ} {fp : K} {ins : OffsetInstruction} (hj : in
       exact ⟨hv, rfl⟩
     · rintro ⟨hv, rfl⟩
       exact ⟨_, hv, rfl, rfl⟩
-  | deref o1 o2 o3 mode =>
+  | deref o1 o2 o3 =>
     simp only [execute, executeWith, OffsetInstruction.toLeanIsaInstruction, Holds,
         Option.bind_eq_bind,
       Option.bind_eq_some_iff, guard_eq_some_iff, exists_const, Option.pure_def, Option.some.injEq, hnext]
     constructor
-    · rintro ⟨p, hp, hpK, v3, h3, v2, h2, rfl, rfl⟩
-      exact ⟨⟨p, v3, hp, hpK, h3, h2⟩, rfl⟩
+    · rintro ⟨p, hp, hpK, v3, h3, v2, h2, hv, rfl⟩
+      exact ⟨⟨p, v3, hp, hpK, h3, hv ▸ h2⟩, rfl⟩
     · rintro ⟨⟨p, v3, hp, hpK, h3, h2⟩, rfl⟩
       exact ⟨p, hp, hpK, v3, h3, _, h2, rfl, rfl⟩
   | keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
@@ -252,11 +251,6 @@ theorem gpow_ne_pcFinal {pc : ℕ} (hpc : pc < 2 ^ prog.logSize - 1) : addressOf
   intro h
   have := gpow_injOn (by simp only [Set.mem_Iio]; omega) (by simp only [Set.mem_Iio]; omega) h
   omega
-
-/-- `DEREF … [Pc]` at pc `pc` stores the return address `g^(pc+2)`. -/
-theorem derefSource_pc (pc : ℕ) (fp : K) (v : E) :
-    derefSource .pc ⟨addressOfIndex pc, fp⟩ v = ofK (addressOfIndex (pc + 2)) := by
-  rw [derefSource, addressOfIndex, addressOfIndex, pow_add, mul_comm]
 
 /-- `retRegs` reads `fp[0]` and `fp[1]`. -/
 theorem retRegs_eq_some_iff {fp : K} {r : Registers K} :
@@ -315,7 +309,7 @@ theorem Safe.fallThrough {pc k : ℕ} {fp : K} {ins : OffsetInstruction}
     (hf : prog.fetch (addressOfIndex pc) = some ins.toLeanIsaInstruction) (hpc : pc < 2 ^
         prog.logSize - 1)
     (hj : ins.isJump = false) (h : Safe prog L k ⟨addressOfIndex pc, fp⟩) :
-    ∃ k', k = k' + 1 ∧ Holds L pc fp ins ∧ Safe prog L k' ⟨addressOfIndex (pc + 1), fp⟩ := by
+    ∃ k', k = k' + 1 ∧ Holds L fp ins ∧ Safe prog L k' ⟨addressOfIndex (pc + 1), fp⟩ := by
   obtain ⟨k', r, rfl, hr, hs⟩ := h.step hf hpc
   obtain ⟨hh, rfl⟩ := (execute_iff_holds hj).mp hr
   exact ⟨k', rfl, hh, hs⟩
@@ -448,7 +442,7 @@ theorem reach_step {pc : ℕ} {fp : K} {ins : OffsetInstruction} {r : Registers 
 theorem reach_fallThrough {pc : ℕ} {fp : K} {ins : OffsetInstruction}
     (hf : prog.fetch (addressOfIndex pc) = some ins.toLeanIsaInstruction) (hpc : pc < 2 ^
         prog.logSize - 1)
-    (hj : ins.isJump = false) (h : Holds L pc fp ins) :
+    (hj : ins.isJump = false) (h : Holds L fp ins) :
     Reach prog L ⟨addressOfIndex pc, fp⟩ ⟨addressOfIndex (pc + 1), fp⟩ :=
   reach_step hf hpc ((execute_iff_holds hj).mpr ⟨h, rfl⟩)
 
@@ -524,7 +518,7 @@ theorem SafeReached.fallThrough {pc k : ℕ} {fp : K} {ins : OffsetInstruction}
     (hf : prog.fetch (addressOfIndex pc) = some ins.toLeanIsaInstruction) (hpc : pc < 2 ^
         prog.logSize - 1)
     (hj : ins.isJump = false) (h : SafeReached prog L k ⟨addressOfIndex pc, fp⟩) :
-    ∃ k', k = k' + 1 ∧ Holds L pc fp ins ∧ SafeReached prog L k' ⟨addressOfIndex (pc + 1), fp⟩ := by
+    ∃ k', k = k' + 1 ∧ Holds L fp ins ∧ SafeReached prog L k' ⟨addressOfIndex (pc + 1), fp⟩ := by
   obtain ⟨k', rfl, hh, hs⟩ := h.1.fallThrough hf hpc hj
   exact ⟨k', rfl, hh, hs, h.2.trans (reach_fallThrough hf hpc hj hh)⟩
 

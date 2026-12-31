@@ -81,18 +81,14 @@ def fw (I : Inst) (Ψ : ℕ → E) (n : ℕ) : E :=
   if n = 0 then I.hdr.1 else if n = 1 then I.hdr.2 else Ψ n
 
 /-- **What a straight-line instruction says of the frame words**, on every reader that holds them
-and the path's events; an fp-`DEREF` (`selfFp`'s, the only one placement emits) also that its
-pointer cell holds the address of the next cell, as its `cellAddress` hint writes it. -/
+and the path's events. -/
 def OpW (I : Inst) (Ψ : ℕ → E) : LOp → Prop
   | .set o k => o < I.size ∧ fw I Ψ o = I.kw k ∨ I.tab o k
   | .xor a b c => fw I Ψ c = fw I Ψ a + fw I Ψ b
   | .mul a b c => fw I Ψ c = fw I Ψ a * fw I Ψ b
-  | .deref p off d .cell => IsInK (fw I Ψ p) ∧ (I.tc d → I.TL (fw I Ψ p) off d) ∧
+  | .deref p off d => IsInK (fw I Ψ p) ∧ (I.tc d → I.TL (fw I Ψ p) off d) ∧
       (¬ I.tc d → ∀ rd, FrameRd I Ψ rd → I.Rd rd →
         rd ((fw I Ψ p).limb 0 * addressOfIndex off) = some (fw I Ψ d))
-  | .deref p off _ .fp => IsInK (fw I Ψ p) ∧ fw I Ψ p = ofK (addressOfIndex (I.fp + (p + 1))) ∧
-      ∀ rd, FrameRd I Ψ rd → I.Rd rd → rd ((fw I Ψ p).limb 0 * addressOfIndex off) = some I.fpw
-  | .deref _ _ _ .pc => False
   | .jump oc od of => fw I Ψ oc = 0 ∧ IsInK (fw I Ψ od) ∧ IsInK (fw I Ψ of)
   | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
       KeccakHolds f ((List.range 17).map fun c => fw I Ψ (keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1 c))
@@ -105,15 +101,13 @@ def OpW (I : Inst) (Ψ : ℕ → E) : LOp → Prop
 a `SET` constant to its word and (in a registered loop helper, the only function that sets it)
 the frame size to `g^size`, no value the function names but a temporary has a temporary's cell,
 and an instruction of the placement naming a temporary's cell is a `DEREF` into it at offset `0`
-through a pointer cell no `DEREF` of the frame pointer writes through (`TmpsApart`), the end
-sentinel's word is in `K`, and no place is a shift by `g^0`. -/
+(`TmpsApart`), the end sentinel's word is in `K`, and no place is a shift by `g^0`. -/
 structure Inst.Ok (I : Inst) : Prop where
   rd : ∃ rd, I.Rd rd
   kconst : ∀ x y z, I.kw (.const x y z) = Core.word x y z
   ksize : I.loopH = true → I.kw .frameSize = ofK (addressOfIndex I.size)
   tsep : ∀ v n, v ∈ I.named → cellP I.locs v = some n → I.tc n → v ∈ I.tmps
-  tops : ∀ c, I.tc c → ∀ o ∈ I.ops, c ∈ opCells o →
-    ∃ p, o = .deref p 0 c .cell ∧ ∀ q off d, LOp.deref q off d .fp ∈ I.ops → q ≠ p
+  tops : ∀ c, I.tc c → ∀ o ∈ I.ops, c ∈ opCells o → ∃ p, o = .deref p 0 c
   kend : IsInK (I.kw .endSentinel)
   hsh : ∀ (v : V) (n : ℕ), I.locs[v]? ≠ some (Loc.shifted n 0)
 
@@ -253,23 +247,22 @@ variable {κ₀ : ℕ} {W : World κ₀} {tf : TracedFn} {pf : Placed} {fp : ℕ
   {σ : Val} {es : List Ev}
 
 /-- **An instruction of the placement naming a temporary's cell is a `DEREF` into it at offset
-`0`, through a cell through which no `DEREF` stores the frame pointer.** -/
+`0`.** -/
 theorem instOf_tops (hta : TmpsApart tf pf) :
     ∀ c, (instOf W tf pf fp hdr σ es).tc c → ∀ o ∈ (instOf W tf pf fp hdr σ es).ops,
-      c ∈ opCells o → ∃ p, o = .deref p 0 c .cell ∧
-        ∀ q off d, LOp.deref q off d .fp ∈ (instOf W tf pf fp hdr σ es).ops → q ≠ p := by
+      c ∈ opCells o → ∃ p, o = .deref p 0 c := by
   rintro c ⟨t, ht, hc⟩ o ho hco
-  obtain ⟨p, rfl, -, hq⟩ := hta.ops ht hc ho hco
-  exact ⟨p, rfl, hq⟩
+  obtain ⟨p, rfl, -⟩ := hta.ops ht hc ho hco
+  exact ⟨p, rfl⟩
 
 /-- **A temporary's `DEREF` reads through no temporary's cell.** -/
 theorem instOf_tptr (hta : TmpsApart tf pf) :
-    ∀ o ∈ blockOps pf.fn.body 0, ∀ p off d, o = .deref p off d .cell →
+    ∀ o ∈ blockOps pf.fn.body 0, ∀ p off d, o = .deref p off d →
       (instOf W tf pf fp hdr σ es).tc d → ¬ (instOf W tf pf fp hdr σ es).tc p := by
   rintro o ho p off d rfl ⟨t, ht, hc⟩ ⟨t', ht', hc'⟩
-  obtain ⟨p', he, hnt, -⟩ := hta.ops ht hc ho (by simp [opCells])
+  obtain ⟨p', he, hnt⟩ := hta.ops ht hc ho (by simp [opCells])
   simp only [LOp.deref.injEq] at he
-  obtain ⟨rfl, -, -, -⟩ := he
+  obtain ⟨rfl, -, -⟩ := he
   exact hnt t' ht' hc'
 
 /-- **A value the body names or takes, placed at a temporary's cell, is a temporary**: none is. -/
@@ -292,8 +285,8 @@ section
 variable {I : Complete.Inst}
 
 theorem not_tc_of (hI : I.Ok) {o : LOp} (ho : o ∈ I.ops) {c : ℕ} (hc : c ∈ opCells o)
-    (hnd : ∀ p, o ≠ .deref p 0 c .cell) : ¬ I.tc c := fun ht =>
-  let ⟨p, hp, _⟩ := hI.tops c ht o ho hc
+    (hnd : ∀ p, o ≠ .deref p 0 c) : ¬ I.tc c := fun ht =>
+  let ⟨p, hp⟩ := hI.tops c ht o ho hc
   hnd p hp
 
 theorem fwd_patchT {Ψ : ℕ → E} {σ' : Val} {kh : ℕ → E × E} {n : ℕ} (h2 : 2 ≤ n) (ht : ¬ I.tc n) :

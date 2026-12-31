@@ -1,7 +1,7 @@
 # usage: python3 -I genevals.py: rewrites the data of Tables/Vt/EvalsT.lean (verify_tables' table evaluations,
 # the guest's `N_COL_EVALS`: `fs_next` at the cursor, copied into `col_evals`; the permutations between them, the
 # first reading the table sumcheck's sponge through its pointer, each later one the state the one before wrote; the
-# last, the four evaluations past the last fourth it takes, and the pointer to its state the function returns) from
+# last, the evaluations past the last fourth it takes, and the pointer to its state the function returns) from
 # vt_ir.txt (dump.py).
 import os, sys, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -45,10 +45,9 @@ def main():
     sp = int(m.group(1))
     for i in range(5):
         assert IR[p0 - 5 + i] == f'.atom (.load (.n {cap + i}) (.n {sp}) {8 + i})', IR[p0 - 5 + i]
-    # the padding run's zero, which every permutation's value slots read; the last permutation takes the four
-    # evaluations past the last fourth, whole rate cells, no tail run
+    # the padding run's zero, which every permutation's value slots read; the last permutation takes the
+    # evaluations past the last fourth, one to four
     lp, lo, lins = last[0]
-    assert N_EV - 4 * N_PERM == 4, f'genevals: {N_EV - 4 * N_PERM} evaluations past the last fourth'
     z = lins[13]
     # the returned pointer: the frame address of the last permutation's state
     run = ', '.join(f'.n {lo + i}' for i in range(13))

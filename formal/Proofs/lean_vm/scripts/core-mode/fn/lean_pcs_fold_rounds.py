@@ -1,5 +1,5 @@
 """`lean_pcs_fold_rounds`' contracts (`sigc.py`): its specializations `lean_pcs_fold_rounds__L{nbits}` and their loops, the number
-of rounds runtime (`rounds_g`, cell 7)."""
+of rounds runtime (`rounds_g`, cell 8)."""
 from sigseed import cell, num, ex, run, prun, lt, sig
 import fnrules
 
@@ -27,21 +27,21 @@ def _tabs(o, nbits):
 # `lean_pcs_fold_rounds(fs0, cursor, claim, alphas, tabs, rounds_g)`: the rounds' stream words and the window table read,
 # the challenges `alphas[0, rounds)` written; it returns the sponge, the cursor past the rounds and the claim.
 def _main(nbits):
-    return sig(range(8), None, [8, 9, 10], preR=_stream(3, num(0), ex(7), nbits) + _tabs(6, nbits),
-               postR=[run(cell(0, [(5, 1)]), num(0), ex(7), 1, 0)],
-               retV=['(9, %s)' % cell(0, [(3, 1), (7, _words(nbits))])])
+    return sig(6, 3, preR=_stream(4, num(0), ex(8), nbits) + _tabs(7, nbits),
+               postR=[run(cell(0, [(6, 1)]), num(0), ex(8), 1, 0)],
+               retV=['(10, %s)' % cell(0, [(4, 1), (8, _words(nbits))])])
 
 
 # its loop (`xr, rounds_g, chain, cursor, tabs, alphas`): row `xr` of `chain` (a pointer to a sponge, a claim) read with
 # the sponge's cells past the pointer, the next row written with its sponge's, the round's challenge written.
 def _loop(nbits):
-    row = run(cell(0, [(2, 2), (4, 1)]), num(0), num(1), 1, 0)
-    nxt = run(cell(0, [(4, 1)]), ex(2), ex(3), 2, 2)
-    claim = run(cell(0, [(4, 1)]), ex(2), ex(3), 2, 3)
-    return sig(range(8), 8, [], pre=[cell(k, [(2, 2), (4, 1)]) for k in (0, 1)],
-               preR=_stream(5, ex(2), ex(3), nbits) + _tabs(6, nbits) + [row],
-               term=[lt(ex(2), ex(3))], preP=[prun(row, _SP)],
-               postL=[nxt, claim, run(cell(0, [(7, 1)]), ex(2), ex(3), 1, 0)], postLP=[prun(nxt, _SP)])
+    row = run(cell(0, [(3, 2), (5, 1)]), num(0), num(1), 1, 0)
+    nxt = run(cell(0, [(5, 1)]), ex(3), ex(4), 2, 2)
+    claim = run(cell(0, [(5, 1)]), ex(3), ex(4), 2, 3)
+    return sig(6, 0, pre=[cell(k, [(3, 2), (5, 1)]) for k in (0, 1)],
+               preR=_stream(6, ex(3), ex(4), nbits) + _tabs(7, nbits) + [row],
+               term=[lt(ex(3), ex(4))], preP=[prun(row, _SP)],
+               postL=[nxt, claim, run(cell(0, [(8, 1)]), ex(3), ex(4), 1, 0)], postLP=[prun(nxt, _SP)])
 
 
 CONTRACTS = {}

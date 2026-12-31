@@ -13,6 +13,8 @@ public import LeanVM.Guest.B1.VerifySub.H.Lin
 import LeanVM.Guest.B1.VerifySub.H.Runs
 import LeanVM.Guest.B1.VerifySub.H.Vt
 import LeanVM.Guest.B1.Digest.PairComplete
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The first two slots, honestly
@@ -94,7 +96,7 @@ theorem vs_slotVals {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildS
     (ha4 : args.getD 4 0 = ptr sqE)
     (h10 : (outs.getD 10 ([], [])).1.getD 1 0 = ptr (ChildSegs.cK S bs) * gen ^ S.xsKk.length)
     (Ch : VsChain S (vsσ rd (vsWo 0 bs ra outs) args))
-    (htarget : vsσ rd (vsWo 0 bs ra outs) args (.n 1976) = S.target) :
+    (htarget : vsσ rd (vsWo 0 bs ra outs) args (.n (val% «verify_sub» "batch_target")) = S.target) :
     VsSlotVals S bs sqE (vsσ rd (vsWo 0 bs ra outs) args) := by
   have hl := D.hl
   have hroot : ∀ k < 2, vsσ rd (vsWo 0 bs ra outs) args (.n (vsWv (8 + k))) = [S.x0, S.x1].getD k 0 :=

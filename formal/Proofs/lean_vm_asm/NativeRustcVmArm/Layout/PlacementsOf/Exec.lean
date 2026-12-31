@@ -8,8 +8,8 @@ public meta import NativeRustcVmArm.Arrays.Common
 /-!
 # `placements_of`'s blocks, run by the symbolic executor
 
-The frame: 4352 bytes below the entry's SP, `block_cols` (`0`), `block_sizes` (`864`),
-`block_offsets` (`1728`), `offsets` (`2592`), the saved registers (`4272`).
+The frame: 4288 bytes below the entry's SP, `block_cols` (`0`), `block_sizes` (`848`),
+`block_offsets` (`1696`), `offsets` (`2544`), the saved registers (`4208`).
 
 - `entryS`: region 0 the frame. `b0` saves X19-X30, opens the frame, calls `memset`.
 - `regsS`: blocks without memory.
@@ -41,7 +41,7 @@ def idxB (p i : XReg) : Sym :=
   mkBin .add .W64 (.reg p) (mkUn (.memExtend ⟨.UXTX, .E0⟩) .W64 (.reg i))
 
 /-- The frame, its size. -/
-def frameN : Nat := 4352
+def frameN : Nat := 4288
 
 def entryS : SState := init [(frameN, true)] (.ptr 0 frameN)
 def regsS : SState := init [] .sp
@@ -62,8 +62,8 @@ def exitS : SState := init [(frameN, true)] (.ptr 0 0)
 
 /-- The prologue's slots. -/
 def slots : List (Nat × XReg) :=
-  [(4272, .X29), (4280, .X30), (4288, .X26), (4296, .X25), (4304, .X24),
-    (4312, .X23), (4320, .X22), (4328, .X21), (4336, .X20), (4344, .X19)]
+  [(4208, .X29), (4216, .X30), (4224, .X26), (4232, .X25), (4240, .X24),
+    (4248, .X23), (4256, .X22), (4264, .X21), (4272, .X20), (4280, .X19)]
 
 /-- The callee-saved registers no slot holds. -/
 def keptRegs : List XReg := calleeRegs.filter fun r ↦ !inSlots slots r
@@ -99,7 +99,6 @@ sym_block run_b14 := exec b14 regsS
 sym_block run_b15 := exec b15 l15S
 sym_block run_b16 := exec b16 l16S
 sym_block run_b17 := exec b17 l17S
-sym_block run_b18 := exec b18 regsS
 sym_block run_b19 := exec b19 regsS
 sym_block run_b20 := exec b20 stS
 sym_block run_b21a := exec b21a (byteS .X24 .X9)
@@ -115,7 +114,6 @@ sym_block run_b28 := exec b28 regsS
 sym_block run_b29 := exec b29 regsS
 sym_block run_b30 := exec b30 l30S
 sym_block run_b31 := exec b31 regsS
-sym_block run_b32 := exec b32 regsS
 sym_block run_b33 := exec b33 regsS
 sym_block run_b34 := exec b34 regsS
 sym_block run_b35 := exec b35 retS
@@ -128,8 +126,8 @@ public theorem b0_frame : (∀ p ∈ slots, p.1 + 8 ≤ frameN ∧
   decide +kernel
 
 /-- The blocks without memory keep the registers no slot holds and write nothing. -/
-public theorem regs_keep : ∀ b ∈ [b1, b2, b3, b6, b8, b9, b10, b11, b12, b13, b14, b18, b19, b22,
-    b23, b25, b28, b29, b31, b32, b33, b34], keepsAll regsS (after b regsS) keptRegs = true := by
+public theorem regs_keep : ∀ b ∈ [b1, b2, b3, b6, b8, b9, b10, b11, b12, b13, b14, b19, b22, b23, b25,
+    b28, b29, b31, b33, b34], keepsAll regsS (after b regsS) keptRegs = true := by
   decide +kernel
 
 public theorem b4_keep : keepsAll (byteS .X24 .X8) (after b4 (byteS .X24 .X8)) keptRegs = true := by

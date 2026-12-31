@@ -3,13 +3,15 @@ module
 public import NativeRustcVmArm.Layout.Body
 public import NativeRustcVmArm.Layout.Frame
 public import NativeRustcVmArm.Layout.BuildLayout.Exec
+public import NativeRustcVm.Layout.BuildLayout
 public import NativeVm.Math.Layout
 
 /-!
 # `build_layout`'s proof: its tests, words in memory, calls in a body
 
 - The power-of-two test (`x ^ (x - 1) > x - 1`, `pow2_test`) is the model's `log2Strict` check
-  (`pow2_iff`); the size checks of `b2` and `b8` as the executor states them (`cond2`, `cond8`).
+  (`NativeVm.Math.Layout.pow2_iff`); the size checks of `b2` and `b8` as the executor states them
+  (`cond2`, `cond8`).
 - Words at offsets of a region (`Ws`), kept by a block whose writes miss them (`Ws.keep`, by
   `decide` on the block's writes, `Misses`) and by a change outside the region (`Ws.of_same`).
 - A call that changes bytes inside the outputs or the stack but off the prologue's slots keeps a
@@ -21,34 +23,11 @@ namespace NativeRustcVmArm.Layout.BuildLayout
 open LeanVM (bitLength log2Ceil)
 open NativeRustcArm NativeRustcArm.Sym
 open NativeRustcVmArm.Arrays (Body)
+open NativeRustcVm.Layout (natWords)
 
 public section
 
 /-! ## The power-of-two test -/
-
-theorem pow2_iff : ∀ n, 0 < n → (n &&& (n - 1) = 0 ↔ n - 1 < n ^^^ (n - 1))
-  | n, hn => by
-    have hX : n ^^^ (n - 1) = 2 * (n / 2 ^^^ (n - 1) / 2) + 1 := by
-      have h1 : (n ^^^ (n - 1)) % 2 = 1 := by
-        rw [Nat.xor_mod_two_eq_one]; omega
-      have h2 := Nat.xor_div_two (a := n) (b := n - 1)
-      omega
-    have hA : n &&& (n - 1) = 2 * (n / 2 &&& (n - 1) / 2) := by
-      have h1 : (n &&& (n - 1)) % 2 = 0 := by
-        have := (Nat.and_mod_two_eq_one (a := n) (b := n - 1)).not
-        omega
-      have h2 := Nat.and_div_two (a := n) (b := n - 1)
-      omega
-    rcases Nat.even_or_odd' n with ⟨m, rfl | rfl⟩
-    · have hm : 0 < m := by omega
-      have ih := pow2_iff m hm
-      rw [hA, hX, show 2 * m / 2 = m by omega, show (2 * m - 1) / 2 = m - 1 by omega]
-      omega
-    · rw [hA, hX, show (2 * m + 1) / 2 = m by omega, show (2 * m + 1 - 1) / 2 = m by omega,
-        Nat.and_self, Nat.xor_self]
-      omega
-  termination_by n => n
-  decreasing_by omega
 
 /-- **`b0`'s test**: `x ^ (x - 1) ≤ x - 1`, the length not a power of two. -/
 theorem pow2_test (x : BitVec 64) :
@@ -60,7 +39,7 @@ theorem pow2_test (x : BitVec 64) :
     simp
   · have hs : (x - 1#64).toNat = x.toNat - 1 :=
       BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simp; omega)
-    have hp := pow2_iff x.toNat (by omega)
+    have hp := NativeVm.Math.Layout.pow2_iff x.toNat (by omega)
     simp only [Bool.or_eq_true, BitVec.ult, decide_eq_true_eq, beq_iff_eq, ← BitVec.toNat_inj,
       BitVec.toNat_xor, hs]
     omega
@@ -247,24 +226,6 @@ theorem wordsAt_natWords {d : Mem 64} {a : BitVec 64} {xs : Array Nat}
     simpa [natWords] using h i hi
 
 /-! ## The model -/
-
-open NativeVm.Math.Layout in
-theorem kapF_le {lm lb : Nat} {hs : Array Nat} (hlm : lm ≤ 30) (hlb : lb ≤ 30)
-    (hh : ∀ t < 6, hs.getD t 0 ≤ 30) (c : Nat) : kapF lm lb hs c ≤ 36 := by
-  have := hh 0 (by omega); have := hh 1 (by omega); have := hh 2 (by omega)
-  have := hh 3 (by omega); have := hh 4 (by omega); have := hh 5 (by omega)
-  unfold kapF
-  rw [show LeanVM.Protocol.Verifier.opKeccak = 5 from rfl,
-    show LeanVM.Protocol.Verifier.qkeccakSlotBits = 6 from rfl]
-  split_ifs <;> omega
-
-open NativeVm.Math.Layout in
-theorem heights_le {rows : Array Nat} (hs : rows.size = 6) (hr : ∀ t < 6, rows.getD t 0 ≤ 2 ^ 30)
-    {t : Nat} (ht : t < 6) : (heightsF rows).getD t 0 ≤ 30 := by
-  rw [heightsF_getD hs ht]
-  have := log2Ceil_le (hr t ht)
-  unfold floorF
-  split_ifs <;> omega
 
 open NativeVm.Math.Layout in
 theorem layoutF_placements (lm lb : Nat) (rows : Array Nat) :

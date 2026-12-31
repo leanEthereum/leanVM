@@ -168,12 +168,12 @@ theorem rw_word (h : Pre L rows bl Fm SL m0) {o : Nat} (ho : o < nTables) :
 
 theorem tab_word (h : Pre L rows bl Fm SL m0) {i : Nat} (hi : i < 24) :
     wordOf m0.dmem (NativeRustcVmArm.rodataAddr .tables + BitVec.ofNat 64 (8 * i)) =
-      NativeRustcVmArm.Tables.TableTerms.tablesWords.getD i 0 := by
+      NativeRustcVm.Tables.TableTerms.tablesWords.getD i 0 := by
   have hb := (h.rodata .tables).1
-  rw [NativeRustcVmArm.Tables.TableTerms.tables_bytes] at hb
-  have hl : i < NativeRustcVmArm.Tables.TableTerms.tablesWords.length := by
-    rw [NativeRustcVmArm.Tables.TableTerms.tablesWords_length]; exact hi
-  have hw := NativeRustcVm.WordsAt.getElem (ws := NativeRustcVmArm.Tables.TableTerms.tablesWords)
+  rw [NativeRustcVm.Tables.TableTerms.tables_bytes] at hb
+  have hl : i < NativeRustcVm.Tables.TableTerms.tablesWords.length := by
+    rw [NativeRustcVm.Tables.TableTerms.tablesWords_length]; exact hi
+  have hw := NativeRustcVm.WordsAt.getElem (ws := NativeRustcVm.Tables.TableTerms.tablesWords)
     hb (i := i) hl
   rw [NativeRustcVm.wordOf_of_wordAt hw, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hl]
   rfl

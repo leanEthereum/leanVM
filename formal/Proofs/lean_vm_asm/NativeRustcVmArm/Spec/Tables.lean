@@ -118,11 +118,6 @@ def TableWeightsPost (m m' : MachineData) : Prop :=
 
 /-! ## `table_terms` -/
 
-/-- The rows `table_terms` walks: each table, its log-height, its forms, its weight. -/
-def tableRows (heights : Array Nat) (forms : Array (Array FormW)) (weights : Array EW) :
-    Array (TableW × Nat × Array FormW × EW) :=
-  tablesW.zip (heights.zip (forms.zip weights))
-
 /-- `table_terms`'s precondition: the `Option<EW>` at `out` (X0), the transcript (X1), the three
 form powers (X2), the point (X3, X4; at most `30`), the heights (X5), the forms (X6), the six
 weights (X7), the evaluations' entries at the word at SP. -/

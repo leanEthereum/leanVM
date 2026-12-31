@@ -34,10 +34,10 @@ def expFacts : List (FnId × ℕ × Option ℕ × ℕ) :=
 /-- **Its word `g_zc_n = g^n`, `n < 34`** (`EndExec.VtQ`). -/
 def expVals : List (FnId × ℕ × ℕ) := [(fn_idx% «verify_tables», val% «verify_tables» "g_zc_n", 34)]
 
-/-- **Its rounds loop reads the proof stream past its cursor** (`CoreMode.stLoops`): the stream its caller's cell
-(`2 +` the value `stream`), the cursor its value `s1#0`, `3` words an iteration. -/
+/-- **Its rounds loop reads the proof stream past its cursor** (`CoreMode.stLoops`): the stream its caller's parameter
+`stream`, the cursor its value `s1#0`, `3` words an iteration. -/
 def stLoops : List (FnId × ℕ × ℕ × ℕ) :=
-  [(fn_idx% «verify_tables_loop0», 2 + val% «verify_tables» "stream", val% «verify_tables_loop0» "s1#0", 3)]
+  [(fn_idx% «verify_tables_loop0», val% «verify_tables» "stream", val% «verify_tables_loop0» "s1#0", 3)]
 
 /-- **Its divisors, nonzero** (`CoreMode.coreNzs`): its values `key@2` and `key@11`, the tables' `kb[2 + t]`, and the
 dividend `g_bus_mu` of its quotients by `kb[1]` and `g_zc_n` (a nonzero product's factors are nonzero, `Res.mulNzAtom`). -/

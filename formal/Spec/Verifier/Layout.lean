@@ -377,8 +377,8 @@ def arithColumns : List String :=
 def setColumns : List String := ["pc", "fp", "o", "k_0", "k_1", "k_2", "cnt", "cnt_bc"]
 
 def derefColumns : List String :=
-  ["pc", "fp", "o1", "o2", "o3", "f_pc", "f_fp", "ptr", "v3_0", "v3_1", "v3_2", "cnt_ptr",
-    "cnt_target", "cnt_local", "cnt_bc"]
+  ["pc", "fp", "o1", "o2", "o3", "ptr", "v3_0", "v3_1", "v3_2", "cnt_ptr", "cnt_target",
+    "cnt_local", "cnt_bc"]
 
 def jumpColumns : List String :=
   ["pc", "fp", "o_c", "o_d", "o_f", "v_cond", "v_pc", "v_fp", "cnt_c", "cnt_d", "cnt_f", "cnt_bc",
@@ -456,25 +456,18 @@ def flushesSet : Flushes :=
   f.memoryCols (Form.prod (c "fp") (c "o")) (c "cnt") k
 
 /-- The `DEREF` table's flushes: the state step, the bytecode read, the cell at `fp·o1` holding
-the pointer, the cell at `ptr·o2` holding the local word, the return address or `fp`, as the
-flags `f_pc` and `f_fp` select, and the cell at `fp·o3` holding the local word. -/
+the pointer, and the cells at `ptr·o2` and at `fp·o3`, both holding the local word. -/
 def flushesDeref : Flushes :=
   let c := columnIndexByName derefColumns
   let pc := c "pc"
   let fp := c "fp"
-  let fPc := c "f_pc"
-  let fFp := c "f_fp"
   let v3 := [c "v3_0", c "v3_1", c "v3_2"]
-  let gated := fun lane ↦ [Form.col lane, Form.prod fPc lane, Form.prod fFp lane]
-  let store : List Form :=
-    [Form.sum (gated (v3.getD 0 0) ++ [Form.prod fPc pc 2, Form.prod fFp fp]),
-      Form.sum (gated (v3.getD 1 0)), Form.sum (gated (v3.getD 2 0))]
   let f : Flushes := {}
   let f := f.stateStep pc fp
   let f := f.bytecode pc (c "cnt_bc") opDeref
-    [Form.col (c "o1"), Form.col (c "o2"), Form.col (c "o3"), Form.col fPc, Form.col fFp]
+    [Form.col (c "o1"), Form.col (c "o2"), Form.col (c "o3"), Form.const 0, Form.const 0]
   let f := f.memoryCols (Form.prod fp (c "o1")) (c "cnt_ptr") [c "ptr"]
-  let f := f.memory (Form.prod (c "ptr") (c "o2")) (c "cnt_target") store
+  let f := f.memoryCols (Form.prod (c "ptr") (c "o2")) (c "cnt_target") v3
   f.memoryCols (Form.prod fp (c "o3")) (c "cnt_local") v3
 
 /-- The `JUMP` table's flushes: `next_pc = b·dest + (b + 1)·g·pc`,

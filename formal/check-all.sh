@@ -585,7 +585,7 @@ public_closure() {
     Mathlib.MeasureTheory. Mathlib.Probability. --firewalls \
     Proofs/lean_vm/LeanVM/Guest/GenericFirewall.lean
   python3 -I tools/public-closure.py --forbid ArkLib. VCVio. --bases LeanVM.Protocol.Whir.NovelBasis \
-    LeanVM.Protocol.Field LeanVM.Parameters.MulN LeanVM.Guest.KeccakBytes
+    LeanVM.Protocol.Field LeanVM.Parameters.MulN
 }
 # lean_vm's checks that read no build but their executable, once it is built (`exes`)
 lean_vm_runs() {

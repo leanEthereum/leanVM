@@ -19,6 +19,7 @@ import LeanVM.Guest.Data.ValNames.da_weights
 import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.Main.Loops
 public import LeanVM.Guest.B1.Da.Interface
+public import LeanVM.Guest.B1.Da.Nodes
 
 /-!
 # `da_verify`, checked
@@ -27,9 +28,10 @@ public import LeanVM.Guest.B1.Da.Interface
 `z`, the dual codeword's builders (`da_vector`), the columns' weights (`da_weights`, unrolled:
 `weights[h]` is `da_expand__L6_L7` from the column's leaf of the tree above, its factors shifted by
 the column's offsets), the blobs (`da_verify_loop0`: `da_verify_blob` on the weights, its root at
-`roots·x²`), the padding blobs (`da_pad`, whose loop `da_pad_loop0` writes `DA_PAD_BLOB` at
-`roots·n_blob²·x²`), the tree over the `DA_MAX_ROWS` blob roots (`dlTop`), and its root hashed with
-the count's word, read at `tabs·n_blob` (`pairHashVOk`).
+`roots·x³`), the padding blobs (`da_pad`, whose loop `da_pad_loop0` writes `DA_PAD_BLOB` at
+`roots·n_blob³·x³`), the tree over the `DA_MAX_ROWS` blob roots (`dlTop`), and its root hashed with
+the count's word, read at `tabs·n_blob` (`commitOk`; the hash's cells,
+`digestOdd_count`).
 -/
 
 namespace LeanVM.Guest.B1.Da
@@ -54,24 +56,25 @@ def dlTop : FnId := daLevelsName (guest_const% DA_LOG_MAX_ROWS)
 
 /-! ## The loops -/
 
-/-- `da_verify_loop0`: blob `x`, `da_verify_blob` on the weights, its root at `roots·x²`. -/
+/-- `da_verify_loop0`: blob `x`, `da_verify_blob` on the weights, its root at `roots·x³`. -/
 def bOk (fn : Fn) : Bool :=
   let A := atomsIn (loopPre fn)
   loopShapeF fn fn_idx% «da_verify_loop0» && decide (fn.params.length = 4) &&
-  hasCall (loopPre fn) fn_idx% «da_verify_blob» [.n (val% «da_verify_loop0» "weights")] [.n (val% «da_verify_loop0» "b0"), .n (val% «da_verify_loop0» "b1")] &&
-  isMul A (.n (val% «da_verify_loop0» "slot~0")) (.n (val% «da_verify_loop0» "xi")) (.n (val% «da_verify_loop0» "xi")) && isMul A (.n (val% «da_verify_loop0» "slot")) (.n (val% «da_verify_loop0» "roots")) (.n (val% «da_verify_loop0» "slot~0")) &&
-  A.any (isLoadAt (.n (val% «da_verify_loop0» "b0")) (.n (val% «da_verify_loop0» "slot")) 0) && A.any (isLoadAt (.n (val% «da_verify_loop0» "b1")) (.n (val% «da_verify_loop0» "slot")) 1)
+  hasCall (loopPre fn) fn_idx% «da_verify_blob» [.n (val% «da_verify_loop0» "weights")] [.n (val% «da_verify_loop0» "b0"), .n (val% «da_verify_loop0» "b1"), .n (val% «da_verify_loop0» "b2")] &&
+  isMul A (.n (val% «da_verify_loop0» "slot~0")) (.n (val% «da_verify_loop0» "xi")) (.n (val% «da_verify_loop0» "xi")) && isMul A (.n (val% «da_verify_loop0» "slot~1")) (.n (val% «da_verify_loop0» "slot~0")) (.n (val% «da_verify_loop0» "xi")) &&
+  isMul A (.n (val% «da_verify_loop0» "slot")) (.n (val% «da_verify_loop0» "roots")) (.n (val% «da_verify_loop0» "slot~1")) &&
+  A.any (isLoadAt (.n (val% «da_verify_loop0» "b0")) (.n (val% «da_verify_loop0» "slot")) 0) && A.any (isLoadAt (.n (val% «da_verify_loop0» "b1")) (.n (val% «da_verify_loop0» "slot")) 1) && A.any (isLoadAt (.n (val% «da_verify_loop0» "b2")) (.n (val% «da_verify_loop0» "slot")) 2)
 
-/-- `da_pad_loop0`: the padding blob root's cells at `roots·n_blob²·x²`. -/
+/-- `da_pad_loop0`: the padding blob root's cells at `roots·n_blob³·x³`. -/
 def padLOk (fn : Fn) : Bool :=
   let A := atomsIn (loopPre fn)
   loopShapeF fn fn_idx% «da_pad_loop0» && decide (fn.params.length = 4) &&
-  isMul A (.n (val% «da_pad_loop0» "pad~0")) (.n (val% «da_pad_loop0» "n_blob_g")) (.n (val% «da_pad_loop0» "n_blob_g")) && isMul A (.n (val% «da_pad_loop0» "pad~1")) (.n (val% «da_pad_loop0» "roots")) (.n (val% «da_pad_loop0» "pad~0")) && isMul A (.n (val% «da_pad_loop0» "pad~2")) (.n (val% «da_pad_loop0» "xd")) (.n (val% «da_pad_loop0» "xd")) &&
-  isMul A (.n (val% «da_pad_loop0» "pad")) (.n (val% «da_pad_loop0» "pad~1")) (.n (val% «da_pad_loop0» "pad~2")) &&
-  hasAtom A (.const (.n (val% «da_pad_loop0» "s1#0")) (word 8002054802297438051 4108169256045952147)) &&
-  A.any (isLoadAt (.n (val% «da_pad_loop0» "s1#0")) (.n (val% «da_pad_loop0» "pad")) 0) &&
-  hasAtom A (.const (.n (val% «da_pad_loop0» "s2#0")) (word 12830724869163462953 1721925254677230945)) &&
-  A.any (isLoadAt (.n (val% «da_pad_loop0» "s2#0")) (.n (val% «da_pad_loop0» "pad")) 1)
+  isMul A (.n (val% «da_pad_loop0» "pad~0")) (.n (val% «da_pad_loop0» "n_blob_g")) (.n (val% «da_pad_loop0» "n_blob_g")) && isMul A (.n (val% «da_pad_loop0» "pad~1")) (.n (val% «da_pad_loop0» "pad~0")) (.n (val% «da_pad_loop0» "n_blob_g")) &&
+  isMul A (.n (val% «da_pad_loop0» "pad~2")) (.n (val% «da_pad_loop0» "roots")) (.n (val% «da_pad_loop0» "pad~1")) && isMul A (.n (val% «da_pad_loop0» "pad~3")) (.n (val% «da_pad_loop0» "xd")) (.n (val% «da_pad_loop0» "xd")) && isMul A (.n (val% «da_pad_loop0» "pad~4")) (.n (val% «da_pad_loop0» "pad~3")) (.n (val% «da_pad_loop0» "xd")) &&
+  isMul A (.n (val% «da_pad_loop0» "pad")) (.n (val% «da_pad_loop0» "pad~2")) (.n (val% «da_pad_loop0» "pad~4")) &&
+  hasAtom A (.const (.n (val% «da_pad_loop0» "s1#0")) (eOfNat192 (guest_const% DA_PAD_BLOB_0))) && A.any (isLoadAt (.n (val% «da_pad_loop0» "s1#0")) (.n (val% «da_pad_loop0» "pad")) 0) &&
+  hasAtom A (.const (.n (val% «da_pad_loop0» "s2#0")) (eOfNat192 (guest_const% DA_PAD_BLOB_1))) && A.any (isLoadAt (.n (val% «da_pad_loop0» "s2#0")) (.n (val% «da_pad_loop0» "pad")) 1) &&
+  hasAtom A (.const (.n (val% «da_pad_loop0» "s3#0")) (eOfNat192 (guest_const% DA_PAD_BLOB_2))) && A.any (isLoadAt (.n (val% «da_pad_loop0» "s3#0")) (.n (val% «da_pad_loop0» "pad")) 2)
 
 /-- `da_pad(roots, n_blob, gap)`'s body: the padding loop from `1` while `gap ≠ 1`. -/
 def dpadBody : List Stmt :=
@@ -81,28 +84,70 @@ def dpadBody : List Stmt :=
 /-- `da_pad`, checked. -/
 def dpadOk (fn : Fn) : Bool := decide (fn.params = [.n (val% «da_pad» "roots"), .n (val% «da_pad» "n_blob_g"), .n (val% «da_pad» "gap_g")]) && stmtsEqb fn.body dpadBody
 
-/-- `keccak([a, b], [c, d])`, its digest's two cells `o0`, `o1`. -/
-noncomputable def pairHashVOk (atoms : List Atom) (a b c d o0 o1 : V) : Bool :=
-  (pairSpec a b c d atoms).check atoms && decide ((pairSpec a b c d atoms).lastOuts = [o0, o1])
+/-- The constants the commitment's block holds after the tree root and the count: the zero cell,
+`0x1F`, two zero cells, the rate's last bit, then the zero capacity and slots. -/
+def commitTail : List (ℕ × ℕ) :=
+  [(0, 0), (31, 0), (0, 0), (0, 0), (0, 9223372036854775808), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0),
+    (0, 0), (0, 0)]
 
-/-- **`keccak([a, b], [c, d])`, its digest's two cells.** -/
-theorem pairHashV_sound {rd : Reader} {σ : Val} {atoms : List Atom} {a b c d o0 o1 : V}
-    (h : pairHashVOk atoms a b c d o0 o1 = true) (hat : ∀ x ∈ atoms, x.Holds rd σ) :
-    (σ o0, σ o1) = digestHalves (keccak256 (cellsBytes [σ a, σ b, σ c, σ d])) := by
-  simp only [pairHashVOk, Bool.and_eq_true, decide_eq_true_eq] at h
-  obtain ⟨hc, he⟩ := h
-  have hs := (ChainSpec.check_parts hc).1
-  simp only [ChainSpec.shapeOk, pairSpec, ↓reduceIte, Bool.and_eq_true, beq_iff_eq] at hs
-  have hH : HashR [σ a, σ b, σ c, σ d] ((pairSpec a b c d atoms).lastOuts.map σ) := by
-    have := ChainSpec.chainR hc hat
-    simp only [ChainSpec.words, ChainSpec.vals, pairSpec, ↓reduceIte, List.map_cons, List.map_nil, srcVal] at this
-    rw [HashR, show 16 * [σ a, σ b, σ c, σ d].length / rate + 1 = 64 / rate + 1 from rfl, ← hs.2.1.1.1]
-    exact this
-  have hd := HashR.sound hH (by rw [List.length_map, he]; rfl)
-  rw [he] at hd
-  simp only [List.map_cons, List.map_nil, List.length_cons, List.length_nil, digestCells, List.take_succ_cons,
-    List.take_zero, List.cons.injEq, and_true] at hd
-  exact Prod.ext hd.1 hd.2
+/-- A `KECCAK` in the odd layout, writing its state, that reads `r0, r1, r2, n` then `commitTail`
+and writes `o0, o1, o2` first. -/
+def commitOk (atoms : List Atom) (r0 r1 r2 n o0 o1 o2 : V) : Bool :=
+  atoms.any fun
+    | .keccak ins outs f =>
+      decide (ins.take 4 = [r0, r1, r2, n]) && decide (ins.length = 17) && decide (outs.take 3 = [o0, o1, o2]) &&
+      decide (f.val = false) && decide (f.place = none) && f.state && f.odd && f.outOdd &&
+      ((ins.drop 4).zip commitTail).all fun p => atoms.any (isConstAt p.1 p.2.1 p.2.2)
+    | _ => false
+
+/-- **The root's hash with the count**, in the odd layout: the first three cells of `countBlock`
+permuted. -/
+theorem digestOdd_count (t : LeanPcs.Digest320) {r : ℕ} (hr : r ≤ LeanDa.maxRows) :
+    digestOdd (LeanDa.shakeOver keccakF1600 (LeanPcs.digestBytes t ++ LeanDa.countBytes r)) =
+      [cellsOfState (keccakF1600 (countBlock t r)) true 0, cellsOfState (keccakF1600 (countBlock t r)) true 1,
+        cellsOfState (keccakF1600 (countBlock t r)) true 2] := by
+  rw [shake_count t hr]
+  generalize keccakF1600 (countBlock t r) = S
+  exact LeanPcs.digestOdd_digest320Of_cells S
+
+/-- **The commitment**: on a tree root's cells and the count's, the cells written are the root's
+hash with the count. -/
+theorem commit_sound {rd : Reader} {σ : Val} {atoms : List Atom} {r0 r1 r2 n o0 o1 o2 : V}
+    (h : commitOk atoms r0 r1 r2 n o0 o1 o2 = true) (hat : ∀ x ∈ atoms, x.Holds rd σ)
+    {t : LeanPcs.Digest320} (ht : [σ r0, σ r1, σ r2] = digestOdd t) {r : ℕ} (hr : r ≤ LeanDa.maxRows)
+    (hn : σ n = word r 0) :
+    [σ o0, σ o1, σ o2] =
+      digestOdd (LeanDa.shakeOver keccakF1600 (LeanPcs.digestBytes t ++ LeanDa.countBytes r)) := by
+  obtain ⟨a, ha, h⟩ := List.any_eq_true.mp h
+  have hH := hat a ha
+  cases a with
+  | keccak ins outs f =>
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+    obtain ⟨⟨⟨⟨⟨⟨⟨⟨h4, hlen⟩, ho⟩, hv⟩, hp⟩, hs⟩, hodd⟩, hout⟩, htail⟩ := h
+    have htl : (ins.drop 4).map σ = commitTail.map fun c => word c.1 c.2 := by
+      have hl : (ins.drop 4).length = 13 := by rw [List.length_drop, hlen]
+      refine List.ext_getElem (by rw [List.length_map, List.length_map, hl]; rfl) fun i h1 h2 => ?_
+      rw [List.length_map] at h1 h2
+      have hm : ((ins.drop 4)[i], commitTail[i]) ∈ (ins.drop 4).zip commitTail :=
+        List.mem_iff_getElem.mpr ⟨i, by rw [List.length_zip]; omega, List.getElem_zip⟩
+      obtain ⟨b, hb, hc⟩ := List.any_eq_true.mp (List.all_eq_true.mp htail _ hm)
+      rw [List.getElem_map, List.getElem_map]
+      exact const_sound (List.any_eq_true.mpr ⟨b, hb, hc⟩) hat
+    have hins : ins.map σ = countCells t r := by
+      conv_lhs => rw [← List.take_append_drop 4 ins]
+      rw [List.map_append, htl, h4]
+      simp only [List.map_cons, List.map_nil, hn]
+      rw [countCells, ← ht]
+      simp [commitTail, word_zero, LeanPcs.word_padLo, ← LeanPcs.word_closeHi]
+    obtain ⟨-, -, hK⟩ := hH
+    have hw := hK.out_plain hv
+    rw [hins, hodd, stateOfCells_countCells] at hw
+    have hc : ∀ j : Fin 13, (([o0, o1, o2] ++ outs.drop 3).map σ).getD j 0 =
+        cellsOfState (keccakF1600 (countBlock t r)) true j := fun j => by
+      rw [← ho, List.take_append_drop, hw.cell_all hp hs j, hout]
+    rw [digestOdd_count t hr, ← hc 0, ← hc 1, ← hc 2]
+    rfl
+  | _ => simp at h
 
 /-! ## The weights -/
 
@@ -153,18 +198,18 @@ noncomputable def dvOk : Bool :=
   let P := dvP
   let A := atomsIn P
   decide ((fn% «da_verify»).params = [.n (val% «da_verify» "tabs")]) &&
-  stmtsEqb (Fn.body fn% «da_verify») (P ⧺ [.ret [.n (val% «da_verify» "s11#0"), .n (val% «da_verify» "s11#0[1]"), .n (val% «da_verify» "s11#0[2]")]]) &&
+  stmtsEqb (Fn.body fn% «da_verify») (P ⧺ [.ret [.n (val% «da_verify» "s11#0"), .n (val% «da_verify» "s11#0[1]"), .n (val% «da_verify» "s11#0[2]"), .n (val% «da_verify» "s11#0[3]")]]) &&
   P.all Stmt.flat &&
   hasCall P fn_idx% «da_padding» [.n (val% «da_verify» "n_blob_g")] [.n (val% «da_verify» "gap_g")] &&
   hasCall P fn_idx% «da_vector» [.n (val% «da_verify» "z")] [.n (val% «da_verify» "zs"), .n (val% «da_verify» "top_leaves"), .n (val% «da_verify» "cell_factors"), .n (val% «da_verify» "offsets")] &&
   hasCall P fn_idx% «da_weights» [.n (val% «da_verify» "top_leaves"), .n (val% «da_verify» "cell_factors"), .n (val% «da_verify» "zs"), .n (val% «da_verify» "offsets")] [.n (val% «da_verify» "weights")] &&
   guardOk P (.n (val% «da_verify» "s6#1")) fn_idx% «da_verify_loop0» (.n (val% «da_verify» "s6#2")) (.n (val% «da_verify» "n_blob_g")) [.n (val% «da_verify» "weights"), .n (val% «da_verify» "roots")] &&
   hasCall P fn_idx% «da_pad» [.n (val% «da_verify» "roots"), .n (val% «da_verify» "n_blob_g"), .n (val% «da_verify» "gap_g")] [] &&
-  hasCall P dlTop [.n (val% «da_verify» "roots")] [.n (val% «da_verify» "r0"), .n (val% «da_verify» "r1")] &&
+  hasCall P dlTop [.n (val% «da_verify» "roots")] [.n (val% «da_verify» "r0"), .n (val% «da_verify» "r1"), .n (val% «da_verify» "r2")] &&
   isMul A (.n (val% «da_verify» "s10#0")) (.n (val% «da_verify» "tabs")) (.n (val% «da_verify» "n_blob_g")) && A.any (isLoadAt (.n (val% «da_verify» "s10#1")) (.n (val% «da_verify» "s10#0")) 0) &&
-  A.any (isConstAt (.n (val% «da_verify» "s10#2[1]")) 0 0) && pairHashVOk A (.n (val% «da_verify» "r0")) (.n (val% «da_verify» "r1")) (.n (val% «da_verify» "s10#1")) (.n (val% «da_verify» "s10#2[1]")) (.n (val% «da_verify» "commitment[0]")) (.n (val% «da_verify» "commitment[1]")) &&
+  commitOk A (.n (val% «da_verify» "r0")) (.n (val% «da_verify» "r1")) (.n (val% «da_verify» "r2")) (.n (val% «da_verify» "s10#1")) (.n (val% «da_verify» "commitment[0]")) (.n (val% «da_verify» "commitment[1]")) (.n (val% «da_verify» "commitment[2]")) &&
   A.any (isCopyAt (.n (val% «da_verify» "s11#0")) (.n (val% «da_verify» "commitment[0]"))) && A.any (isCopyAt (.n (val% «da_verify» "s11#0[1]")) (.n (val% «da_verify» "commitment[1]"))) &&
-  A.any (isCopyAt (.n (val% «da_verify» "s11#0[2]")) (.n (val% «da_verify» "z")))
+  A.any (isCopyAt (.n (val% «da_verify» "s11#0[2]")) (.n (val% «da_verify» "commitment[2]"))) && A.any (isCopyAt (.n (val% «da_verify» "s11#0[3]")) (.n (val% «da_verify» "z")))
 
 end
 end LeanVM.Guest.B1.Da

@@ -49,8 +49,8 @@ mutual
 def callSites : List PStmt → List CallSite
   | [] => []
   | .call _ c :: ss => c :: callSites ss
-  | .ite _ _ _ _ zero _ _ _ nonzero :: ss => callSites zero ++ callSites nonzero ++ callSites ss
-  | .chain _ _ _ _ _ _ _ stages :: ss => callSitesStages stages ++ callSites ss
+  | .ite _ _ _ zero _ _ _ nonzero :: ss => callSites zero ++ callSites nonzero ++ callSites ss
+  | .chain _ _ _ _ _ _ stages :: ss => callSitesStages stages ++ callSites ss
   | _ :: ss => callSites ss
 
 /-- The call sites of a chain's stages. -/
@@ -69,8 +69,8 @@ mutual
 def loopNexts : List PStmt → List FnId
   | [] => []
   | .loopNext _ callee _ _ _ _ _ _ :: ss => callee :: loopNexts ss
-  | .ite _ _ _ _ zero _ _ _ nonzero :: ss => loopNexts zero ++ loopNexts nonzero ++ loopNexts ss
-  | .chain _ _ _ _ _ _ _ stages :: ss => loopNextsStages stages ++ loopNexts ss
+  | .ite _ _ _ zero _ _ _ nonzero :: ss => loopNexts zero ++ loopNexts nonzero ++ loopNexts ss
+  | .chain _ _ _ _ _ _ stages :: ss => loopNextsStages stages ++ loopNexts ss
   | _ :: ss => loopNexts ss
 
 /-- The loop helper closing calls' callees of a chain's stages. -/
@@ -89,8 +89,8 @@ mutual
 def dispatchSites : List PStmt → List (List FnId × Cell × Cell)
   | [] => []
   | .dispatch _ callees nfp _ x _ _ _ _ _ :: ss => (callees, nfp, x) :: dispatchSites ss
-  | .ite _ _ _ _ zero _ _ _ nonzero :: ss => dispatchSites zero ++ dispatchSites nonzero ++ dispatchSites ss
-  | .chain _ _ _ _ _ _ _ stages :: ss => dispatchSitesStages stages ++ dispatchSites ss
+  | .ite _ _ _ zero _ _ _ nonzero :: ss => dispatchSites zero ++ dispatchSites nonzero ++ dispatchSites ss
+  | .chain _ _ _ _ _ _ stages :: ss => dispatchSitesStages stages ++ dispatchSites ss
   | _ :: ss => dispatchSites ss
 
 /-- The dispatches of a chain's stages. -/

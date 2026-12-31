@@ -44,7 +44,7 @@ def toOffset : LeanIsaInstruction → Except String OffsetInstruction
   | .mulNative a b c => return .mul (← offsetOf a) (← offsetOf b) (← offsetOf c)
   | .setConstant o k =>
       return .set (← offsetOf o) (k.limb 0).lane.toNat (k.limb 1).lane.toNat (k.limb 2).lane.toNat
-  | .deref a b c mode => return .deref (← offsetOf a) (← offsetOf b) (← offsetOf c) mode
+  | .deref a b c => return .deref (← offsetOf a) (← offsetOf b) (← offsetOf c)
   | .jump a b c => return .jump (← offsetOf a) (← offsetOf b) (← offsetOf c)
   | .keccak m tail b8 cap out x flags =>
       return .keccak (← offsetOf (m 0)) (← offsetOf (m 1)) (← offsetOf (m 2)) (← offsetOf (m 3))

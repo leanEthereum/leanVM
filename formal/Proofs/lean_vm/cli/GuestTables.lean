@@ -17,8 +17,8 @@ writes, by compiled function index `j` (`j = i + 1` for entry `i` of the input, 
   (`Complete.ofCnt (Complete.pmaxP keyed pf)`), the function whose `match`es count their arms
   separately (`armFn`, `main_loop3`'s index), its arms (`Complete.armsP true`) and the most a path
   through its body passes of them (`armMax`);
-* with `--decoder-inputs FILE`, the input of `scripts/decoder-tables`: each function's return words,
-  whether it is a registered loop helper, and its place codes, one per value index (`placeCode`).
+* with `--decoder-inputs FILE`, the input of `scripts/decoder-tables`: each function's return words
+  and its place codes, one per value index (`placeCode`).
 
 `lake exe guest-tables [--check]` writes `Deployed/Data.lean`, or with `--check` writes nothing and
 fails when it differs.
@@ -72,14 +72,12 @@ structure Out where
   armMax : List Nat
   arms : List (List (Nat × List (List Nat)))
   rets : List Nat
-  registered : List Bool
   /-- The place codes, `none` for a value of no place (`0` in the table). -/
   places : List (List (Option Nat))
 
 def tablesOf (P : List TracedFn) : Except String Out := do
   let (pls, _, slots) ← placeGrouped P
   unless pls.length == P.length do throw "not every function placed"
-  let loops := loopTable P
   let armed := (P.zipIdx.filter (·.1.name == armedName)).map (·.2 + 1)
   let armFn := armed.headD 0
   let pairs := P.zip pls
@@ -103,7 +101,6 @@ def tablesOf (P : List TracedFn) : Except String Out := do
     armFn, armMax
     arms := arms.take (if armFn == 0 then 0 else armFn + 1)
     rets := 0 :: P.map (·.rets)
-    registered := false :: P.map fun tf => ((loops[tf.core.id]?).any (·.registered))
     places := [] :: places }
 
 /-- The place codes as the table holds them. -/
@@ -153,7 +150,6 @@ def dataText (o : Out) : String :=
 
 def decoderText (o : Out) : String :=
   "rets " ++ " ".intercalate (o.rets.map toString) ++ "\n" ++
-  "registered " ++ " ".intercalate (o.registered.map fun b => if b then "1" else "0") ++ "\n" ++
   String.join (o.placeCodes.zipIdx.map fun (r, j) =>
     s!"row {j}" ++ String.join (r.map (s!" {·}")) ++ "\n")
 

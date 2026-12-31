@@ -6,7 +6,7 @@ of `Fast/*TablesCheck.lean` evaluate the template generators in the kernel (`Whi
 of a minute), and a module is rebuilt whenever what a module it imports exports changes. So they
 import the literal tables, the templates (`B1/Whir/InterfaceW`), the functions' indices
 (`Fast/FunctionNames`), not the readers
-(`Fast/Xmss`, `Sphincs`, `Whir`) or the decoder's powers (`Fast/PreTest`), the lemmas proving
+(`Fast/Xmss`, `Sphincs`, `Whir`), the lemmas proving
 the numbers equal to the generators (`Fast/LogG`), the replay
 (`Located/`), the schemes' soundness, `verify_sub`'s, `main`'s, the compiler (`LeanVM.Ram`) or the
 statement's end: an edit there rebuilds no table. This module, which imports the checks, fails to
@@ -17,7 +17,6 @@ open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let forbidden := [`LeanVM.Guest.Fast.Xmss, `LeanVM.Guest.Fast.Sphincs, `LeanVM.Guest.Fast.Whir,
     `LeanVM.Guest.Fast.LogG,
-    `LeanVM.Guest.Fast.PreTest,
     `LeanVM.Guest.Located, `LeanVM.Guest.B1.Sig.XmssEnd, `LeanVM.Guest.B1.Sig.SphincsEnd,
     `LeanVM.Guest.B1.VerifySub, `LeanVM.Guest.B1.Main.SoundV, `LeanVM.Guest.B1.Main.Interface,
     `LeanVM.Ram, `LeanVM.Guest.End, `LeanVM.Guest.EndFinal, `Security.Theorems,

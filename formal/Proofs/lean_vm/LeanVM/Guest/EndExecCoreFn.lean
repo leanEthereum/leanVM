@@ -24,10 +24,10 @@ fact of `J`'s function holding at `J` on the reference memory.
 * `DimOk c`: a dimension fact (`Res.dimFacts`) likewise (`DimH`);
 * `ExpValOk c`: a listed value is `g^e`, `e` below the bound, at every honest instance (`CoreMode.expVal`);
 * `StLoopOk c`: a stream-cursor loop (`CoreMode.stLoops`): at every honest instance its header names its caller's frame
-  `a`, whose cell `D` holds the proof stream `M`, its cursor `v` is `M·g^q` with room for an iteration's `S` words;
+  `a`, whose parameter `D` is the proof stream `M`, its cursor `v` is `M·g^q` with room for an iteration's `S` words;
 * `MlLoopOk c`, `CmLoopOk c`: a ghost family specialization (`CoreMode.mlK`), a callee over its caller's claim table
-  (`CoreMode.cmK`): at every honest instance its header names its caller's frame `a`, at whose cells (`2`; the entry's
-  cells) as its ghost words its reads hold;
+  (`CoreMode.cmK`): at every honest instance its header names its caller's frame `a`, at whose parameters (`0`; the
+  entry's) as its ghost words its reads hold;
 * `NzOk c`: a listed parameter is nonzero at every honest instance (`NzVal`, `CoreMode.coreNzs`);
 * `OwnOk c`: a ghost-free family's residuals hold at every honest instance of its function (`CoreMode.ownFam`);
 * `SemFnOk c`: the semantic contracts' obligations of a function (`CoreMode.SemF`) hold at every honest instance of it,
@@ -44,6 +44,7 @@ namespace LeanVM.Guest.EndExec
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
+open LeanVM.Compiler (argBase)
 
 @[expose] public section
 
@@ -88,30 +89,33 @@ def ExpValOk (c : FnId × ℕ × ℕ) : Prop :=
 def ExpVQ (J : Inst) : Prop :=
   ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ c ∈ CoreMode.FnReg.expVals, c.1 = f → ∃ e < c.2.2, σ (.n c.2.1) = gen ^ e
 
-/-- **A stream-cursor loop's cursor** at every honest instance: its header names its caller's frame `a`, `D > 0`, the
-cursor `v < GB` is the stream at the caller's cell `D` times `g^q`, room for `S` words past it. -/
+/-- **A stream-cursor loop's cursor** at every honest instance: its header names its caller's frame `a`, the
+cursor `v < GB` is the stream, the caller's parameter `D` (its frame's cell `argBase + D`), times `g^q`, room for `S` words
+past it. -/
 def StLoopOk (c : FnId × ℕ × ℕ × ℕ) : Prop :=
-  c.2.1 ≠ 0 ∧ c.2.2.1 < CoreMode.GB ∧
+  c.2.2.1 < CoreMode.GB ∧
     ∀ {r : PRef}, r.Ok → ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ σ bufs kids,
       I.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn →
-        ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + c.2.1 < maxCells ∧
-        σ (.n c.2.2.1) = refMem r.img (a + c.2.1) * gen ^ q ∧ q + c.2.2.2 ≤ 4096
+        ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (argBase + c.2.1) < maxCells ∧
+        σ (.n c.2.2.1) = refMem r.img (a + (argBase + c.2.1)) * gen ^ q ∧ q + c.2.2.2 ≤ 4096
 
 /-- **A ghost family specialization's reads** (`CoreMode.mlK`) at every honest instance: its header names its caller's
-frame `a`, at whose cell `2` as its ghost word its reads (`CoreMode.mlSub`) hold. -/
+frame `a`, at whose parameter `0` (its cell `argBase + 0`) as its ghost word its reads (`CoreMode.mlSub`) hold. -/
 def MlLoopOk (c : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)) : Prop :=
   ∀ {r : PRef}, r.Ok → ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ σ bufs kids,
     I.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn → CoreMode.mlK fn = some c.2 →
-      ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + 2 < maxCells ∧
-        ∀ x, CoreMode.mlSub fn x = true → x.Holds (CoreMode.setG σ [refMem r.img (a + 2)])
+      ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (argBase + 0) < maxCells ∧
+        ∀ x, CoreMode.mlSub fn x = true → x.Holds (CoreMode.setG σ [refMem r.img (a + (argBase + 0))])
 
 /-- **The reads of a callee over its caller's claim table** (`CoreMode.cmK`) at every honest instance: its header names
-its caller's frame `a`, at whose cells (the entry's) as its ghost words its reads (`CoreMode.cmSub`) hold. -/
+its caller's frame `a`, at whose parameters (the entry's, parameter `d` its cell `argBase + d`) as its ghost words its
+reads (`CoreMode.cmSub`) hold. -/
 def CmLoopOk (c : FnId × CoreMode.CmReads × List ℕ) : Prop :=
   ∀ {r : PRef}, r.Ok → ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ σ bufs kids,
     I.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn → CoreMode.cmK fn = some c.2 →
-      ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ (∀ d ∈ c.2.2, a + d < maxCells) ∧
-        ∀ x, CoreMode.cmSub fn x = true → x.Holds (CoreMode.setG σ (c.2.2.map fun d ↦ refMem r.img (a + d)))
+      ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ (∀ d ∈ c.2.2, a + (argBase + d) < maxCells) ∧
+        ∀ x, CoreMode.cmSub fn x = true →
+          x.Holds (CoreMode.setG σ (c.2.2.map fun d ↦ refMem r.img (a + (argBase + d))))
 
 /-- **A listed parameter is nonzero** at every honest instance of its function. -/
 def NzOk (c : FnId × V) : Prop := NzVal c.1 c.2

@@ -14,7 +14,7 @@ import Mathlib.Data.List.GetD
 /-!
 # A `KECCAK`'s relation on its cells
 
-`Holds L pc fp (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f)` reads seventeen cells (`keccakInOff`) and,
+`Holds L fp (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f)` reads seventeen cells (`keccakInOff`) and,
 by the flags, writes or places its output in the run from `out`. `keccakHolds_of_holds` gives the core
 atom's relation (`Core.KeccakHolds`) on the words of those cells, the output run's `keccakOutCount f`
 cells read one by one; `holds_keccak_of` is the converse, for completeness.
@@ -63,13 +63,13 @@ variable {κ : ℕ} (L : MemoryImage κ)
 
 /-- **A `KECCAK` on cells holding its words holds**: its read cells hold `ws`, its output run `os`,
 and `ws` and `os` are in its relation (`Core.KeccakHolds`). -/
-theorem holds_keccak_of {pc m0 m1 m2 m3 t b8 cap out x0 x1 : ℕ} {fp : K} {f : KeccakFlags}
+theorem holds_keccak_of {m0 m1 m2 m3 t b8 cap out x0 x1 : ℕ} {fp : K} {f : KeccakFlags}
     {ws os : List E}
     (hi : ∀ c < 17, L.read (fp * addressOfIndex (keccakInOff m0 m1 m2 m3 t b8 cap x0 x1 c)) =
       some (ws.getD c 0))
     (hl : os.length = keccakOutCount f)
     (ho : ∀ k < keccakOutCount f, L.read (fp * addressOfIndex (out + k)) = some (os.getD k 0))
-    (h : KeccakHolds f ws os) : Holds L pc fp (.keccak m0 m1 m2 m3 t b8 cap out x0 x1 f) := by
+    (h : KeccakHolds f ws os) : Holds L fp (.keccak m0 m1 m2 m3 t b8 cap out x0 x1 f) := by
   obtain ⟨input, hin, hw⟩ := h
   refine ⟨cellsOf ws, fun c ↦ hi c.val c.isLt, input, hin, ?_⟩
   unfold KeccakWritesAt
@@ -89,8 +89,8 @@ theorem holds_keccak_of {pc m0 m1 m2 m3 t b8 cap out x0 x1 : ℕ} {fp : K} {f : 
 
 /-- **A `KECCAK` that holds relates its cells' words**: the words `ws` of its seventeen read cells
 and `os` of its output run's `keccakOutCount f` cells are in the core atom's relation. -/
-theorem keccakHolds_of_holds {pc m0 m1 m2 m3 t b8 cap out x0 x1 : ℕ} {fp : K} {f : KeccakFlags}
-    (h : Holds L pc fp (.keccak m0 m1 m2 m3 t b8 cap out x0 x1 f)) :
+theorem keccakHolds_of_holds {m0 m1 m2 m3 t b8 cap out x0 x1 : ℕ} {fp : K} {f : KeccakFlags}
+    (h : Holds L fp (.keccak m0 m1 m2 m3 t b8 cap out x0 x1 f)) :
     ∃ ws os : List E, ws.length = 17 ∧ os.length = keccakOutCount f ∧
       (∀ c < 17, L.read (fp * addressOfIndex (keccakInOff m0 m1 m2 m3 t b8 cap x0 x1 c)) =
         some (ws.getD c 0)) ∧

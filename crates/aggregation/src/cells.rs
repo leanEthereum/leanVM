@@ -28,6 +28,11 @@ pub(super) fn leaf_cells(leaf: &[verifier::K]) -> Vec<F192> {
         .collect()
 }
 
+/// A SHAKE256-320 digest as the guest holds it, its five words in the odd layout: `(0, d0) (d1, d2) (d3, d4)`.
+pub(super) fn node_cells([d0, d1, d2, d3, d4]: [u64; 5]) -> [F192; 3] {
+    [F192::new(0, d0, 0), F192::new(d1, d2, 0), F192::new(d3, d4, 0)]
+}
+
 /// A LeanDA symbol as the guest reads it: a word whose top limb is zero.
 pub(super) fn symbol(s: lean_da::Symbol) -> F192 {
     F192::new(s as u64, (s >> 64) as u64, 0)

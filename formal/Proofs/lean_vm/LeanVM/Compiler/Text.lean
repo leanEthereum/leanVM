@@ -28,12 +28,7 @@ def showOp : OffsetInstruction → String
   | .xor a b c => s!"X {a} {b} {c}"
   | .mul a b c => s!"M {a} {b} {c}"
   | .set o k0 k1 k2 => s!"S {o} {k0} {k1} {k2}"
-  | .deref o1 o2 o3 mode =>
-      let m := match mode with
-        | .cell => 0
-        | .pc => 1
-        | .fp => 2
-      s!"D {o1} {o2} {o3} {m}"
+  | .deref o1 o2 o3 => s!"D {o1} {o2} {o3}"
   | .jump oc od of => s!"J {oc} {od} {of}"
   | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags =>
       s!"K {m0} {m1} {m2} {m3} {tail} {b8} {cap} {out} {x0} {x1} " ++
@@ -65,7 +60,6 @@ def showHint (pc : Nat) : RHint → String
       s!"H {pc} windows {v} {showBits dest} {skip} {start} {width} {count}"
   | .fieldLimbs v base len => s!"H {pc} limbs {v} {base} {len}"
   | .inverse v dst => s!"H {pc} inverse {v} {dst}"
-  | .cellAddress ptr cell => s!"H {pc} celladdr {ptr} {cell}"
 
 /-- A program in the line format of `crates/isa/src/text.rs` (`CompiledProgram::__to_text`), each function
 named by `names` (the front end's names, by id). -/

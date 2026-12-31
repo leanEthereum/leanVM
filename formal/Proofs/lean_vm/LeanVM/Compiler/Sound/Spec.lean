@@ -35,8 +35,8 @@ per function, `PlacedOk`. Nothing in it says how they were found.
 
 * `World.vf g fp` is the valuation by places of function `g` at frame `fp` (`valP`);
 * `World.Pre g fp` is `g`'s precondition: `g` is a function other than `main`, the jump tables
-  it reads are written (`JTHolds` of `Slots.forFn`), a registered loop helper's frame holds its own pointer in the cell
-  past its arguments, and `U g` holds of the argument words;
+  it reads are written (`JTHolds` of `Slots.forFn`), its frame holds its own frame pointer in the cell `selfFp`,
+  and `U g` holds of the argument words;
 * `World.C` is the located call relation (`Core.Program.RelL`) at frames entered on the run
   (`World.Entered`), and `World.Post g fp` says `g`'s core body holds at `fp`
   (`World.BodyHolds`) and the frame was entered.
@@ -144,18 +144,18 @@ structure PlaceEnv {κ : ℕ} (Γ : Site κ) (fp : K) (ctx : Ctx) (C : CallRel)
   frameLt : Γ.frame < 2 ^ 128
   main : ctx.isMain = true → fp = 1
   entLt : ∀ g a r, isCallee ctx.sigs a r g = true → Γ.ent g < 2 ^ 128
-  pre : ∀ g a r fp', isCallee ctx.sigs a r g = true →
-    ((ctx.loops[g]?).any (·.registered) = true → wd Γ.L fp' (2 + a) = ofK fp') →
-    U g (frameWords Γ.L fp' 2 a) → Γ.Pre g fp'
+  pre : ∀ g a r fp', isCallee ctx.sigs a r g = true → wd Γ.L fp' selfFp = ofK fp' →
+    U g (frameWords Γ.L fp' argBase a) → Γ.Pre g fp'
   post : ∀ g a r fp', isCallee ctx.sigs a r g = true → Γ.Post g fp' →
-    C g (frameWords Γ.L fp' 2 a) (frameWords Γ.L fp' (2 + a) r)
+    C g (frameWords Γ.L fp' argBase a) (frameWords Γ.L fp' (argBase + a) r)
   /-- The function's own constant parameters (`LoopInfo.consts`) hold their words in their cells,
   or no call is asked for at all (`U` holds nowhere). -/
-  consts : (∀ x ∈ constsOf ctx.loops ctx.id, wd Γ.L fp (2 + x.1) = x.2) ∨ ∀ g a, ¬ U g a
+  consts : (∀ x ∈ constsOf ctx.loops ctx.id, wd Γ.L fp (argBase + x.1) = x.2) ∨ ∀ g a, ¬ U g a
 
 /-- **A placed function is sound**: a memory that has the meaning of the placed body at a frame
 (`PStmt.SemList`), with the program around as `PlaceEnv` says, the slots `slots` holding the
-body's fills, and the function's obligations, satisfies the core body under the valuation by
+body's fills, the frame's own frame pointer in the cell `selfFp` (but in `main`), and the
+function's obligations, satisfies the core body under the valuation by
 places, and the parameters are the argument words. `kret` receives the return words where the
 body returns: the run went on from the frame's return registers (`kretP`), or the function is
 `main`. -/
@@ -165,12 +165,11 @@ def PlacedSound (loops : Loops) (sigs : FMap (Nat × Nat)) (slots : Array KVal) 
     (kj : E → E → Prop) (kretP : Prop) (khalt : E → E → Prop) (kret : List E → Prop),
     PlaceEnv Γ fp (ctxOf loops sigs tf) C U slots (blockSize pf.fn.body) →
     FillsIn slots (blockFills tf.core.id pf.fn.body 0) →
-    ((loops[tf.core.id]?).any (·.registered) = true →
-      wd Γ.L fp (2 + (sigOf tf).1) = ofK fp) →
+    (tf.core.id ≠ 1 → wd Γ.L fp selfFp = ofK fp) →
     PStmt.SemList Γ fp pf.fn.body 0 N kj kretP khalt →
     OblList C U Γ.L.read (valP Γ.L fp pf.locs) tf.core.body True →
-    (tf.core.id = 1 ∨ kretP → kret (frameWords Γ.L fp (2 + (sigOf tf).1) (sigOf tf).2)) →
-    tf.core.params.map (valP Γ.L fp pf.locs) = frameWords Γ.L fp 2 (sigOf tf).1 ∧
+    (tf.core.id = 1 ∨ kretP → kret (frameWords Γ.L fp (argBase + (sigOf tf).1) (sigOf tf).2)) →
+    tf.core.params.map (valP Γ.L fp pf.locs) = frameWords Γ.L fp argBase (sigOf tf).1 ∧
       Stmt.HoldsList C Γ.L.read (valP Γ.L fp pf.locs) tf.core.body True kret
 
 mutual
@@ -195,19 +194,17 @@ end
 /-- **What the proofs take of a placed function** `pf` of `tf`, in a program of loop table `loops`
 and signatures `sigs` whose jump table slots are `slots`: its frame size, its body's closing
 `return`, its soundness, the parameters and the returned values in the calling convention's cells,
-a frame that holds those cells (with a registered loop helper's own pointer), and no call of
-`main`. -/
+a frame that holds those cells, and no call of `main`. -/
 structure PlacedOk (loops : Loops) (sigs : FMap (Nat × Nat)) (slots : Array KVal) (tf : TracedFn)
     (pf : Placed) : Prop where
   frameLt : pf.fn.frameSize < 2 ^ 64
   ret : ∃ vs, tf.core.body.getLast? = some (.ret vs)
   sound : PlacedSound loops sigs slots tf pf
   params : ∀ k (hk : k < tf.core.params.length),
-    pf.locs[tf.core.params[k]]? = some (.cell (2 + k))
+    pf.locs[tf.core.params[k]]? = some (.cell (argBase + k))
   rets : ∀ vs ∈ retL tf.core.body, ∀ k (hk : k < vs.length),
-    pf.locs[vs[k]]? = some (.cell (2 + tf.core.params.length + k))
-  size : 2 + tf.core.params.length + tf.rets +
-    (if (loops[tf.core.id]?).any (·.registered) then 1 else 0) ≤ pf.fn.frameSize
+    pf.locs[vs[k]]? = some (.cell (argBase + tf.core.params.length + k))
+  size : argBase + tf.core.params.length + tf.rets ≤ pf.fn.frameSize
   callees : ∀ g ∈ Memory.Stmt.blockCallees tf.core.body, g ≠ 1
 
 /-! ## A compiled program on a memory -/
@@ -276,24 +273,20 @@ def locs (g : FnId) : VMap Loc :=
 /-- **The valuation of function `g` at frame `fp`**: every value is the word of its place. -/
 noncomputable def vf (g : FnId) (fp : K) : Val := valP W.L fp (W.locs g)
 
-/-- A loop helper whose frames are reserved in one run. -/
-def registered (g : FnId) : Prop := ((loopTable W.p)[g]?).any (·.registered) = true
-
 /-- **A function's precondition** at frame `fp`: it is a function other than `main`, the jump
-tables it reads are written, a registered loop helper's frame holds its own pointer past its
-arguments, and what its callers are asked for holds of its argument words. -/
+tables it reads are written, its frame holds its own frame pointer in the cell `selfFp`, and what its
+callers are asked for holds of its argument words. -/
 def Pre (g : FnId) (fp : K) : Prop :=
   g ≠ 1 ∧ JTHolds W.L W.layout (W.slots.forFn g) ∧ ∃ tf ∈ W.p, tf.core.id = g ∧
-    (W.registered g → wd W.L fp (2 + (sigOf tf).1) = ofK fp) ∧
-    W.U g (frameWords W.L fp 2 (sigOf tf).1)
+    wd W.L fp selfFp = ofK fp ∧ W.U g (frameWords W.L fp argBase (sigOf tf).1)
 
 /-- **Function `g` was entered at frame `fp` on the run from `(g^0, 1)`**, on these argument and
 return words. -/
 def Entered (g : FnId) (fp : K) (args rets : List E) : Prop :=
   InMem κ fp ∧ W.Pre g fp ∧
     Reach W.prog W.L ⟨addressOfIndex 0, 1⟩ ⟨addressOfIndex (W.ent g), fp⟩ ∧
-    ∃ tf ∈ W.p, tf.core.id = g ∧ args = frameWords W.L fp 2 (sigOf tf).1 ∧
-      rets = frameWords W.L fp (2 + (sigOf tf).1) (sigOf tf).2
+    ∃ tf ∈ W.p, tf.core.id = g ∧ args = frameWords W.L fp argBase (sigOf tf).1 ∧
+      rets = frameWords W.L fp (argBase + (sigOf tf).1) (sigOf tf).2
 
 /-- **The located call relation**: a callee runs at a frame entered on the run, its values the
 words of their places there. -/
@@ -301,22 +294,22 @@ noncomputable def C : CallRel := W.core.RelL W.L.read W.vf W.Entered
 
 /-- **The body of a function holds at frame `fp`** on the frame's argument and return words. -/
 def BodyHolds (tf : TracedFn) (fp : K) : Prop :=
-  tf.core.params.map (W.vf tf.core.id fp) = frameWords W.L fp 2 (sigOf tf).1 ∧
+  tf.core.params.map (W.vf tf.core.id fp) = frameWords W.L fp argBase (sigOf tf).1 ∧
     Stmt.HoldsList W.C W.L.read (W.vf tf.core.id fp) tf.core.body False
-      (fun rs => rs = frameWords W.L fp (2 + (sigOf tf).1) (sigOf tf).2)
+      (fun rs => rs = frameWords W.L fp (argBase + (sigOf tf).1) (sigOf tf).2)
 
 /-- **A function's postcondition** at frame `fp`: its body holds there and the frame was entered
 on the run. -/
 def Post (g : FnId) (fp : K) : Prop :=
   ∃ tf ∈ W.p, tf.core.id = g ∧ W.BodyHolds tf fp ∧
-    W.Entered g fp (frameWords W.L fp 2 (sigOf tf).1)
-      (frameWords W.L fp (2 + (sigOf tf).1) (sigOf tf).2)
+    W.Entered g fp (frameWords W.L fp argBase (sigOf tf).1)
+      (frameWords W.L fp (argBase + (sigOf tf).1) (sigOf tf).2)
 
 /-- **A function's obligations**: at every frame where its precondition's `U` holds, its
 selectors are in range and its callees' `U` hold, each given what precedes it on its path. -/
 def Obligations (tf : TracedFn) : Prop :=
   ∀ fp, (tf.core.id = 1 → fp = 1) →
-    W.U tf.core.id (frameWords W.L fp 2 (sigOf tf).1) →
+    W.U tf.core.id (frameWords W.L fp argBase (sigOf tf).1) →
     OblList W.C W.U W.L.read (W.vf tf.core.id fp) tf.core.body True
 
 /-- **The callers' preconditions carry the constant parameters**: the arguments of a function

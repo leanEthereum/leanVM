@@ -52,7 +52,7 @@ def CplRunW {κ₀ : ℕ} (W : World κ₀) (FH : FrameP) (ω : FnId → Val →
       RunC W.prog L ⟨addressOfIndex (W.ent tf.core.id), addressOfIndex fp⟩ r c ∧
       (∀ op, c op ≤ ω tf.core.id σ op + (ck.map (· op)).sum) ∧
       ∀ k (hk : k < vs.length),
-        L.read (addressOfIndex (fp + (2 + tf.core.params.length + k))) = some (σ vs[k])
+        L.read (addressOfIndex (fp + (argBase + tf.core.params.length + k))) = some (σ vs[k])
 
 /-- **What the composition rests on**: every function runs on a frame holding `FH`, every
 running instance's frame holds it on every memory covering the honest writes, such a memory holds
@@ -161,7 +161,7 @@ def InstRunsW {κ₀ : ℕ} (W : World κ₀) (ω : FnId → Val → Opcode → 
       else retRegs L (addressOfIndex I.fp) = some r) ∧
     RunC W.prog L ⟨addressOfIndex (W.ent I.t.name), addressOfIndex I.fp⟩ r c ∧
     (∀ op, c op ≤ treeCost (fun f σ => ω f σ op) I.t) ∧
-    ∀ k (hk : k < rets.length), L.read (addressOfIndex (I.fp + (2 + args.length + k))) = some rets[k]
+    ∀ k (hk : k < rets.length), L.read (addressOfIndex (I.fp + (argBase + args.length + k))) = some rets[k]
 
 section Insts
 
@@ -194,7 +194,7 @@ theorem inst_runsW : ∀ n, ∀ I ∈ honestInsts W.core fs H hdr T, I.t.total f
             (∃ r, retRegs L (addressOfIndex kfp) = some r ∧
               RunC W.prog L ⟨addressOfIndex (W.ent c.f), addressOfIndex kfp⟩ r ci) ∧
             ∀ k (hk : k < c.rets.length),
-              L.read (addressOfIndex (kfp + (2 + c.args.length + k))) = some (σ c.rets[k])) ∧
+              L.read (addressOfIndex (kfp + (argBase + c.args.length + k))) = some (σ c.rets[k])) ∧
           ∀ op, ci op ≤ ((kids[i']?).map (treeCost (fun f σ => ω f σ op))).getD 0 := by
         intro i'
         cases hc : (calls es)[i']? with

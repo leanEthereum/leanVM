@@ -1,8 +1,8 @@
 //! Per-opcode trace rows, emitted during execution and assembled into a [`Trace`].
 //!
 //! A row carries only what the witness fill cannot recover: the step's
-//! `(pc, fp)`, the access counts read at access time, and `DEREF`'s resolved
-//! store index. Everything else is a function of those:
+//! `(pc, fp)` and the access counts read at access time. Everything else is a
+//! function of those:
 //! operands and immediates come from `prog[pc]`, addresses from `fp` plus those
 //! operands, and values from the final memory image, which is write-once and so
 //! still holds what each accessed cell held at the time it was accessed. The

@@ -66,7 +66,6 @@ fn hint_lean(h: &RHint) -> Option<String> {
             let sizes: Vec<String> = sizes.iter().map(u32::to_string).collect();
             format!("(Hint.allocArm {ptr} {sel} [{}])", sizes.join(", "))
         }
-        RHint::CellAddress { ptr, cell } => format!("(Hint.cellAddress {ptr} {cell})"),
         RHint::WitnessStack { name, base, len } => format!("(Hint.witnessStack \"{name}\" {base} {len})"),
         RHint::WitnessHeap { name, ptr, lo, len } => format!("(Hint.witnessHeap \"{name}\" {ptr} {lo} {len})"),
         RHint::Log2Ceil {

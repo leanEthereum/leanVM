@@ -18,8 +18,8 @@ public import LeanVM.Compiler.Pow
 `placeFn` walks a core function once, with its allocation trace (`Trace`), and
 keeps: the next free cell (`next`, a bump allocator that
 a `match` rewinds for each arm), the place of every value made so far (`locs`), the pools of the
-current scope (`Scope`: constants, pure results, loads, shifted pointers, the frame's own
-pointer), which revert at the end of a branch or an arm, the hints waiting for the next
+current scope (`Scope`: constants, pure results, loads, shifted pointers), which revert at the
+end of a branch or an arm, the hints waiting for the next
 instruction, and the jump tables' length.
 
 **The walk.** The trace lists what the expansion did in order, so the two are read together: a
@@ -84,8 +84,6 @@ structure Scope where
   loads : Pool := {}
   /-- Shifted pointers by base cell: `(exp, cell)`, the cell holding the base's word times `g^exp`. -/
   mats : NMap (List (Nat × Cell)) := {}
-  /-- The cell holding this frame's pointer. -/
-  selfFp : Option Cell := none
   /-- The cells of the padding run not set yet, each with the constant it takes: the scope's next cells for those
   constants. A block inside does not use them, as it may not run. -/
   padCells : List ((Nat × Nat × Nat) × Cell) := []
@@ -265,9 +263,9 @@ def zeroCell : P Cell := constCell (0, 0, 0)
 
 /-- The limbs a loop helper's closing call writes into the next frame of its run, by argument
 position: of each of its constant parameters `(k, c)` (`LoopInfo.consts`) passed through
-unchanged, its argument cell being the parameter's own cell `2 + k`. -/
+unchanged, its argument cell being the parameter's own cell `argBase + k`. -/
 def nextConsts (consts : List (Nat × E)) (las : List Cell) : List (Nat × Nat × Nat × Nat) :=
-  consts.filterMap fun x => if las[x.1]? == some (2 + x.1) then some (x.1, limbsOf x.2) else none
+  consts.filterMap fun x => if las[x.1]? == some (argBase + x.1) then some (x.1, limbsOf x.2) else none
 
 /-- The cell holding `a · b`. -/
 def mulCell (a b : Cell) : P Cell := do
@@ -281,31 +279,8 @@ def mulCell (a b : Cell) : P Cell := do
 
 /-- A `DEREF` of a cell: it is a load the scope remembers. -/
 def emitDeref (ptr : Cell) (off : Nat) (dst : Cell) : P Unit := do
-  emitOp (.deref ptr off dst .cell)
+  emitOp (.deref ptr off dst)
   modify fun s => { s with scope.loads := s.scope.loads.insertIfNew (ptr, off) dst }
-
-/-- A cell holding this frame's pointer: in `main` the cell holding `1`; else a fresh
-cell `o`, with a fresh `q` that a hint sets to the address of `o` (`RHint::CellAddress`): a `DEREF`
-through `q` writes `fp` there and a second reads it back into `o`, which pins `o` to `fp` whatever
-address the hint gave. Nothing is reserved. -/
-def selfFp : P Cell := do
-  if (← read).isMain then return ← oneCell
-  match (← get).scope.selfFp with
-  | some o => pure o
-  | none =>
-      let q ← fresh
-      -- `o` is the next fresh cell, `q + 1`.
-      pushHint (.resolved (.cellAddress q (q + 1)))
-      emitOp (.deref q 0 0 .fp)
-      let o ← fresh
-      emitOp (.deref q 0 o .cell)
-      modify fun s => { s with scope.selfFp := some o }
-      pure o
-
-/-- Whether cell `n` is the one the scope reads this frame's pointer from (`selfFp`). -/
-def isSelfFp (n : Cell) : P Bool := do
-  if (← read).isMain then return (← get).scope.consts.get? (1, 0, 0) == some n
-  return (← get).scope.selfFp == some n
 
 /-- The limbs of `g^e`. -/
 def gpowLimbs (e : Nat) : Nat × Nat × Nat := (gpowBits e, 0, 0)
@@ -436,7 +411,7 @@ def onAlloc (vs : List V) (kind : Kind) (upcoming : List Stmt) : P Unit := do
   | .cell => takeRun vs
   | .pooled | .addr => modify fun s => { s with lazy := vs.head?.map (·, kind) }
   | .unnamed => pure ()
-  | .ret => bindRun vs (2 + (← read).argCells)
+  | .ret => bindRun vs (argBase + (← read).argCells)
   | .padRun =>
       let base := (← get).next
       takeRun vs
@@ -600,7 +575,7 @@ def placeAtom (a : Atom) : P Unit := do
         let (ptr, o2) ← pointer p off
         pooled d (·.loads.get? (ptr, o2))
           (fun o sc => { sc with loads := sc.loads.insertIfNew (ptr, o2) o })
-          (fun o => .deref ptr o2 o .cell)
+          (fun o => .deref ptr o2 o)
       else
         -- A read into a cell given, or a store of the value `d`.
         let o ← cellOf d
@@ -649,14 +624,14 @@ def placeAtom (a : Atom) : P Unit := do
         let some r0 := run.head? | failP "addr of no cell"
         let base ← cellAt r0
         if !consecutiveFrom base (← run.mapM cellAt) then failP "addr of cells that are no run"
-        bindTo p (.shifted (← selfFp) base)
+        bindTo p (.shifted selfFp base)
       else
         -- An `addr` pointer shifted, as a value.
         match (← get).shift with
         | some (c, exp) =>
             match (← get).locs[c]? with
             | some (.shifted n e) =>
-                if !(← isSelfFp n) then failP "a shifted pointer that is no frame address"
+                if n != selfFp then failP "a shifted pointer that is no frame address"
                 if !consecutiveFrom (e + exp) (← run.mapM cellAt) then
                   failP "addr of cells that are no run"
                 bindTo p (.cell (← materialize n (e + exp)))
@@ -733,16 +708,16 @@ def loopCount (f : FnId) (args : List V) (cells : List Cell) : P (Option LoopCou
   | none => return none
 
 /-- A call, its arguments and returns placed. -/
-def placeCall (f : FnId) (argVs : List V) (args rets : List Cell) (cond : Option Cell)
-    (tail : Bool) : P Unit := do
+def placeCall (f : FnId) (argVs : List V) (args rets : List Cell) (cond : Option Cell) : P Unit := do
   let nfp ← fresh
   let entry ← fresh
   let oc ← match cond with
     | some c => pure c
     | none => oneCell
+  let back ← fresh
   let hints ← takeHints
   let loop ← loopCount f argVs args
-  push (.call hints { callee := f, nfp, entry, oc, args, rets, loop, tail })
+  push (.call hints { callee := f, nfp, entry, oc, back, args, rets, loop })
 
 /-- A callee is a function of the program other than `main`, of this many argument and return
 cells. -/
@@ -751,22 +726,21 @@ def isCallee (sigs : FMap (Nat × Nat)) (nargs nrets : Nat) (f : FnId) : Bool :=
 
 /-- How an arm of a `match` leaves: to the join, or through the next `match`'s table. -/
 inductive ArmExit where
-  | join (join one sfp : Cell)
-  | next (x : Cell) (first : Nat) (one sfp : Cell)
+  | join (join one : Cell)
+  | next (x : Cell) (first : Nat) (one : Cell)
 
 /-- The cells a `match` jumps with: its selector's, the next `match`'s selector's and arm count
-if these arms dispatch into it, the frame pointer's and the pooled `1`. -/
+if these arms dispatch into it, and the pooled `1`. -/
 def matchCells (x : V) (rest : List Stmt) (chained : Bool) :
-    P (Cell × Option (Cell × Nat) × Cell × Cell) := do
+    P (Cell × Option (Cell × Nat) × Cell) := do
   let lx ← cellOf x
   let nextSel ← if chained then
       match rest with
       | .match_ x' arms' :: _ => pure (some (← cellOf x', arms'.length))
       | _ => failP "a chained match followed by no match"
     else pure none
-  let sfp ← selfFp
   let one ← oneCell
-  pure (lx, nextSel, sfp, one)
+  pure (lx, nextSel, one)
 
 /-- A `match` of `n` arms after the values made before it: `entered` is the table and the join
 cell of the chain it is a stage of, if the `match` before it dispatches into it, `chained` says
@@ -774,7 +748,7 @@ its own arms dispatch into the `match` after it, and `armsAt base exit` places i
 cell `base` on, each leaving by `exit`. -/
 def placeMatch (x : V) (n : Nat) (rest : List Stmt) (entered : Option (Nat × Cell))
     (chained : Bool) (armsAt : Cell → ArmExit → P (List (List PStmt))) : P Unit := do
-  let (lx, nextSel, sfp, one) ← matchCells x rest chained
+  let (lx, nextSel, one) ← matchCells x rest chained
   let (join, first, head) ← match entered with
     | some (first, join) => pure (join, first, none)
     | none => do
@@ -784,23 +758,23 @@ def placeMatch (x : V) (n : Nat) (rest : List Stmt) (entered : Option (Nat × Ce
         let entry ← fresh
         pure (join, first, some (hints, entry))
   let exit ← match nextSel with
-    | some (x', n') => do pure (ArmExit.next x' (← allocTable n') one sfp)
-    | none => pure (ArmExit.join join one sfp)
+    | some (x', n') => do pure (ArmExit.next x' (← allocTable n') one)
+    | none => pure (ArmExit.join join one)
   let base := (← get).next
   let blocks ← armsAt base exit
   expect isEmit "a match"
   match head with
-  | some (hints, entry) => push (.chain hints join lx entry one sfp [first] [blocks])
+  | some (hints, entry) => push (.chain hints join lx entry one [first] [blocks])
   | none =>
       -- An entered `match` is one more stage of the chain before it.
       let st ← get
       match st.out.back? with
-      | some (.chain h j x e o s firsts stages) =>
-          let node := PStmt.chain h j x e o s (firsts ++ [first]) (stages ++ [blocks])
+      | some (.chain h j x e o firsts stages) =>
+          let node := PStmt.chain h j x e o (firsts ++ [first]) (stages ++ [blocks])
           set { st with out := st.out.pop.push node }
       | _ => failP "a chained match follows no match"
   match exit with
-  | .next _ nf _ _ => modify fun s => { s with chainIn := some (nf, join) }
+  | .next _ nf _ => modify fun s => { s with chainIn := some (nf, join) }
   | .join .. => pure ()
 
 mutual
@@ -820,7 +794,6 @@ def placeStmt : Stmt → List Stmt → P Unit
   | .ite c z nz, _ => do
       flush []
       let lc ← cellOf c
-      let sfp ← selfFp
       let one ← oneCell
       let bdest ← fresh
       let hints ← takeHints
@@ -831,11 +804,11 @@ def placeStmt : Stmt → List Stmt → P Unit
           let edest ← fresh
           let nonzero ← inBlock (placeBlock nz)
           expect isEmit "a branch"
-          push (.ite hints lc bdest sfp zeroBlk true edest one nonzero)
+          push (.ite hints lc bdest zeroBlk true edest one nonzero)
       | _ =>
           if !nz.isEmpty then failP "an else block the trace does not enter"
           expect isEmit "a branch"
-          push (.ite hints lc bdest sfp zeroBlk false 0 0 [])
+          push (.ite hints lc bdest zeroBlk false 0 0 [])
   | .match_ x arms, rest => do
       flush (.match_ x arms :: rest)
       let st ← get
@@ -847,37 +820,34 @@ def placeStmt : Stmt → List Stmt → P Unit
       if !isCallee (← read).sigs args.length rets.length f then failP s!"a call of {f}, no such function"
       let las ← args.mapM cellOf
       let lrs ← rets.mapM cellAt
-      placeCall f args las lrs none false
+      placeCall f args las lrs none
   | .callIf c f args, rest => do
       beginStmt (.callIf c f args :: rest)
       if !isCallee (← read).sigs args.length 0 f then failP s!"a call of {f}, no such function"
       let lc ← cellOf c
       let las ← args.mapM cellOf
       let ctx ← read
-      let self := f == ctx.id
-      if self then
-        -- The callee returns for this frame: nothing but the `return` may follow.
+      if f == ctx.id then
+        -- The next frame of the run returns for this one: nothing but the `return` may follow.
         match rest with
         | [.ret []] => pure ()
         | _ => failP "a loop's closing call that does not end its function"
         if ctx.retCells != 0 then failP "a loop helper that returns cells"
-      if self && (ctx.loops[f]?).any (·.registered) then
-        -- The next frame of the run.
-        let ownFp ← selfFp
+        if !(ctx.loops[f]?).any (·.registered) then
+          failP "a closing call of a loop whose frames are not reserved in one run: there is no tail call"
         let scale ← fresh
         emitOp (.set scale .frameSize)
         pushHint .nextFrameAddress
-        let nfp ← mulCell ownFp scale
+        let nfp ← mulCell selfFp scale
         let entry ← fresh
         let one ← oneCell
         let hints ← takeHints
         push (.loopNext hints f nfp entry lc one las (nextConsts (constsOf ctx.loops f) las))
-      else placeCall f args las [] (some lc) self
+      else placeCall f args las [] (some lc)
   | .dispatch x fs args rets, rest => do
       beginStmt (.dispatch x fs args rets :: rest)
       let ctx ← read
-      if fs.any (fun f => (ctx.loops[f]?).any (·.registered)) then
-        failP "a dispatch into a registered loop"
+      if fs.any ctx.loops.contains then failP "a dispatch into a loop helper"
       if !fs.all (isCallee ctx.sigs args.length rets.length) then
         failP "a dispatch into no function"
       let las ← args.mapM cellOf
@@ -886,14 +856,14 @@ def placeStmt : Stmt → List Stmt → P Unit
       let one ← oneCell
       let nfp ← fresh
       let hints ← takeHints
-      let joinCell ← fresh
+      let back ← fresh
       let first ← sharedTable fs
       let entry ← fresh
-      push (.dispatch hints fs nfp joinCell lx entry one first las lrs)
+      push (.dispatch hints fs nfp back lx entry one first las lrs)
   | .ret vs, rest => do
       beginStmt (.ret vs :: rest)
       let ctx ← read
-      if (← vs.mapM cellAt) != (List.range ctx.retCells).map (2 + ctx.argCells + ·) then
+      if (← vs.mapM cellAt) != (List.range ctx.retCells).map (argBase + ctx.argCells + ·) then
         failP "a return of cells that are not the return area"
       let one ← oneCell
       if (← read).isMain then
@@ -914,11 +884,11 @@ def placeArms : List (List Stmt) → Nat → Nat → Cell → ArmExit → P (Lis
       modify fun s => { s with next := base }
       let blk ← inBlock (placeBlock arm)
       let leave ← match exit with
-        | .next x first one sfp => do
+        | .next x first one => do
             let e ← fresh
-            pure [PStmt.op [] (.slot x first e), .op [] (.jump one e sfp)]
-        | .join join one sfp =>
-            pure (if j + 1 != n then [PStmt.op [] (.jump one join sfp)] else [])
+            pure [PStmt.op [] (.slot x first e), .op [] (.jump one e selfFp)]
+        | .join join one =>
+            pure (if j + 1 != n then [PStmt.op [] (.jump one join selfFp)] else [])
       let top := (← get).next
       let blocks ← placeArms more (j + 1) n base exit
       modify fun s => { s with next := max s.next top }
@@ -941,9 +911,15 @@ def sigOf (tf : TracedFn) : Nat × Nat :=
 def sigTable (fns : List TracedFn) : FMap (Nat × Nat) :=
   fns.foldl (init := {}) fun m tf => m.insert tf.core.id (sigOf tf)
 
-/-- The walk of a function: its parameters in the argument cells, then its body. -/
+/-- What a function's walk starts with: its parameters are in the argument cells, and `main`, which no function calls,
+sets its own frame pointer, the constant `1`. -/
+def placeHead (tf : TracedFn) : P Unit := do
+  tf.core.params.zipIdx.forM fun (v, k) => bindTo v (.cell (argBase + k))
+  if (← read).isMain then setConst selfFp (1, 0, 0)
+
+/-- The walk of a function: its head, then its body. -/
 def placeBody (tf : TracedFn) : P Unit := do
-  tf.core.params.zipIdx.forM fun (v, k) => bindTo v (.cell (2 + k))
+  placeHead tf
   placeBlock tf.core.body
   flush []
   if !(← get).rest.isEmpty then failP "the trace goes on past the function"
@@ -953,13 +929,10 @@ def ctxOf (loops : Loops) (sigs : FMap (Nat × Nat)) (tf : TracedFn) : Ctx :=
   { name := tf.name, id := tf.core.id, isMain := tf.core.id == 1, argCells := (sigOf tf).1,
     retCells := (sigOf tf).2, loops, sigs, fuel := tf.trace.size }
 
-/-- The state a function's walk starts from: cells `0` and `1` hold the return target, then the
-arguments, then the return cells, then a registered loop's own frame pointer, then the locals. -/
-def initSt (loops : Loops) (tables : Tables) (tf : TracedFn) : St :=
-  let loopFrame := (loops[tf.core.id]?).any (·.registered)
-  let abiEnd := 2 + (sigOf tf).1 + (sigOf tf).2
-  { next := abiEnd + (if loopFrame then 1 else 0), tables, rest := tf.trace.toList,
-    scope := { selfFp := if loopFrame then some abiEnd else none } }
+/-- The state a function's walk starts from: cells `0` and `1` hold the return target, the cell `selfFp` the frame's
+own frame pointer, then the arguments, then the return cells, then the locals. -/
+def initSt (tables : Tables) (tf : TracedFn) : St :=
+  { next := argBase + (sigOf tf).1 + (sigOf tf).2, tables, rest := tf.trace.toList }
 
 /-- Place a function. -/
 def placeFn (loops : Loops) (sigs : FMap (Nat × Nat)) (tables : Tables)
@@ -969,7 +942,7 @@ def placeFn (loops : Loops) (sigs : FMap (Nat × Nat)) (tables : Tables)
   else
     match tf.core.body.getLast? with
     | some (.ret _) =>
-        match placeBody tf (ctxOf loops sigs tf) (initSt loops tables tf) with
+        match placeBody tf (ctxOf loops sigs tf) (initSt tables tf) with
         | .error e => .error e
         | .ok ((), st) =>
             if 2 ^ 64 ≤ st.next then .error s!"in {tf.name}: a frame past the address space"

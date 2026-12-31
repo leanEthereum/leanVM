@@ -16,6 +16,7 @@ namespace NativeRustcVmX64.Layout.StackOffsets
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm.Transcript
 open NativeRustcVmX64.Vm.StackOffsets NativeRustcVmX64.Layout.BuildFrame
 open NativeRustcVm.Layout (OffsetsFit)
+open NativeRustcVm.Layout.StackOffsets
 
 public section
 
@@ -58,8 +59,8 @@ theorem finish (hp : Placed code k)
     (hcap : n m0 ≤ cap m0) {st : MachineState} (h : End k m0 st) :
     Eventually (step1 Host.exe) (Post m0) st := by
   obtain ⟨hpc, hL⟩ := h
-  have hst : StackOk m0 944 := hpre.1
-  have hoff : OffStack m0 (out m0) (8 * cap m0) 944 := hpre.2.2.2.2.2.1
+  have hst : StackOk m0 928 := hpre.1
+  have hoff : OffStack m0 (out m0) (8 * cap m0) 928 := hpre.2.2.2.2.2.1
   have hno : NativeRustcVm.NoWrap (out m0) (8 * cap m0) := hpre.2.2.2.2.1.2
   obtain ⟨hok, hw23, hdi, hK⟩ := ok_b23
   refine run0 (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b23Offset + b23.length)).toBitVec) hst
@@ -68,11 +69,11 @@ theorem finish (hp : Placed code k)
   have hwf1 := fr_wf0 (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b23Offset + b23.length)).toBitVec)
     hL.b hst (by decide)
   have hs1 : NativeRustcVm.SameOutside st.data.dmem st1.data.dmem
-      (NativeRustcVm.InRange (stackBelow m0 928) 8) :=
+      (NativeRustcVm.InRange (stackBelow m0 912) 8) :=
     sameOutside_low hwf1 hm1 (r := 0) rfl (by decide) hw23
-  have hout1 := hL.out.keep hcap hno hs1 fun q h hr ↦
+  have hout1 := outAt_keep hL.out hcap hno hs1 fun q h hr ↦
     R_not_frame hst hoff hno hr (inRange_mono h (by decide))
-  have hrdi : (reg st1.data .rdi).toNat = (P m0 (n m0)).2 - 1 := by
+  have hrdi : (reg st1.data .rdi).toNat = (P (n m0) (sizes m0) (n m0)).2 - 1 := by
     show (st1.data.regs.get64 .rdi).toNat = _
     rw [hm1.regs .rdi _ hdi]
     exact satsub_eval _ hL.rdx
@@ -81,7 +82,7 @@ theorem finish (hp : Placed code k)
   rw [show bitLengthStack = 0 from rfl] at hso2
   have hb2 : B m0 8 st2.data := hb1.call hsv2 hrsp2 hso2 (fun _ h ↦ absurd h not_inRange_zero')
     (fun _ _ _ _ h ↦ not_inRange_zero' h) (fun _ _ h ↦ not_inRange_zero' h)
-  have hout2 := hout1.keep hcap hno hso2 fun _ h ↦ absurd h not_inRange_zero'
+  have hout2 := outAt_keep hout1 hcap hno hso2 fun _ h ↦ absurd h not_inRange_zero'
   obtain ⟨hok24, hmem24, hax24, hdx24, hK24⟩ := ok_b24
   refine step0 hst (b24_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b24 nofun
     (hpc2.trans rfl) hb2 hok24 hmem24 fun st3 hm3 hpc3 hb3 hd3 ↦ ?_
@@ -90,9 +91,9 @@ theorem finish (hp : Placed code k)
     hpc3 (match0 hb3) hok25 hmem25 fun st4 hm4 hpc4 hrsp4 hsv4 hd4 ↦
       ⟨hpc4, hrsp4, ?_, fun q hq ↦ by rw [hd4]; exact hb3.same q hq, hsv4⟩
   have hfit : n m0 ≤ cap m0 ∧ OffsetsFit (sizes m0) :=
-    ⟨hcap, fit_end (by rw [← hL.rdx]; exact (reg st.data .rdx).isLt)⟩
+    ⟨hcap, fit_end (size_sizes m0) (by rw [← hL.rdx]; exact (reg st.data .rdx).isLt)⟩
   split
-  · rw [stackOffsets_eq]
+  · rw [stackOffsets_eq (size_sizes m0)]
     refine ⟨?_, ?_, ?_⟩
     · rw [kreg hm4 hK25 (by simp)]
       exact hm3.regs .rax _ hax24

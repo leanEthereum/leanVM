@@ -13,6 +13,7 @@ import LeanVM.Guest.B1.VerifySub.Front
 import LeanVM.Guest.B1.Digest.PairComplete
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.LitRef
 
 /-!
 # The values, honestly
@@ -267,7 +268,7 @@ theorem vs_depthSel (hl : args.length = 6) {d : ℕ} (hd : 20 ≤ d) (h316 : w 3
   · rw [vsg_const (hG _ List.mem_cons_self), show (8589934592 : ℕ) = 2 ^ 33 from rfl, word_two_pow (by omega)]
 
 /-- **`fp_w`**, `verify_tables`' slot weights: `fp_tree`'s last level. -/
-theorem vs_fpwV (hl : args.length = 6) : ς (.n 564) = ς (.n 450) * gen ^ (2 ^ busBits - 2) := by
+theorem vs_fpwV (hl : args.length = 6) : ς (.n (val% «verify_sub» "fs0@3~7")) = ς (.n (val% «verify_sub» "fp_tree")) * gen ^ (2 ^ busBits - 2) := by
   have hC := vsCallsT_good (rd := rd) (w := w) hl
   rw [vsg_mul (by omega) (by omega) (hC _ (show vsMul 564 450 563 ∈ vsCallsT by simp [vsCallsT])),
     vsg_const (hC _ (show vsConst 563 vsFpwWord ∈ vsCallsT by simp [vsCallsT])), vsFpwWord_eq]
@@ -282,14 +283,15 @@ theorem vs_tabsAt (hl : args.length = 6) {c d n : ℕ} (hc : c < d) (h4 : 4 < d)
 
 /-- **`tabs`**: `open_stacked`'s. -/
 theorem vs_tabsV (hl : args.length = 6) : ς (.n (val% «verify_sub» "sumcheck_target~3")) = args.getD 4 0 * gen ^ winTabAt :=
-  vs_tabsAt hl (c := 1978) (d := 1979) (n := 1825) (by omega) (by omega) (by decide +kernel)
+  vs_tabsAt hl (c := (val% «verify_sub» "tabs_at")) (d := (val% «verify_sub» "sumcheck_target~3")) (n := (pos% «verify_sub» "tabs_at")) (by omega) (by omega) (by decide +kernel)
 
 /-- **The calls' other derived arguments**: the stream's pointer past the eleven words before the
 bus `stream·g^11`, `τ`'s word read from `dims_g[6]`, the conditional call's condition `1 + τ'`, its
-first argument `1`, the `KECCAK` claims' pointer `col_eval_words·g^110`. -/
+first argument `1`, the `KECCAK` claims' pointer
+`col_eval_words·g^(KECCAK_OUT_POOL - N_BUS_CLAIMS)`. -/
 theorem vs_callsV (hl : args.length = 6) :
     ς (.n (val% «verify_sub» "fs0@2~6")) = w 25 * gen ^ 11 ∧ ς (.n (val% «verify_sub» "tau_keccak_g")) = rdAt rd (w 119) 6 ∧ ς (.n (val% «verify_sub» "s63#1")) = 1 + rdAt rd (w 119) 6 ∧
-      ς (.n (val% «verify_sub» "s63#2")) = 1 ∧ ς (.n (val% «verify_sub» "fs0@4~4")) = w 570 * gen ^ 110 := by
+      ς (.n (val% «verify_sub» "s63#2")) = 1 ∧ ς (.n (val% «verify_sub» "fs0@4~4")) = w 570 * gen ^ lit% Tables.virtEval := by
   have hC := vsCallsT_good (rd := rd) (w := w) hl
   have e571 : ς (.n (val% «verify_sub» "tau_keccak_g")) = rdAt rd (w 119) 6 := by
     rw [vsg_rdAt (hC _ (show vsLd 571 119 6 ∈ vsCallsT by simp [vsCallsT])) (by decide +kernel), vs_w hl (by decide)]
@@ -303,9 +305,9 @@ theorem vs_callsV (hl : args.length = 6) :
   · rw [vsg_mul (by omega) (by omega) (hC _ (show vsMul 580 570 579 ∈ vsCallsT by simp [vsCallsT])),
       vsg_const (hC _ (show vsConst 579 vsOutWord ∈ vsCallsT by simp [vsCallsT])), vsOutWord_eq, vs_w hl (by decide)]
 
-theorem vs_zetaAt : (∀ k < 19, stmtsEqb [vsLd (1985 + k) 317 k] ((vsCPre.drop (1829 + 2 * k)).take 1) = true ∧
+theorem vs_zetaAt : (∀ k < 19, stmtsEqb [vsLd ((val% «verify_sub» "s83.u0.s0#0") + k) 317 k] ((vsCPre.drop ((pos% «verify_sub» "s83.u0.s0#0") + 2 * k)).take 1) = true ∧
       Atom.load (.n ((val% «verify_sub» "s83.u0.s0#0") + k)) (.n (val% «verify_sub» "zeta")) k ∉ vsSL) ∧
-    (∀ k < 4, stmtsEqb [vsLd (2004 + k) 401 k] ((vsCPre.drop (1867 + 2 * k)).take 1) = true ∧
+    (∀ k < 4, stmtsEqb [vsLd ((val% «verify_sub» "s84.u0.s0#0") + k) 401 k] ((vsCPre.drop ((pos% «verify_sub» "s84.u0.s0#0") + 2 * k)).take 1) = true ∧
       Atom.load (.n ((val% «verify_sub» "s84.u0.s0#0") + k)) (.n (val% «verify_sub» "bc_point")) k ∉ vsSL) := by decide +kernel
 
 /-- **The deferred claim's words**: `zeta`'s first nineteen, `bc_point`'s four. -/

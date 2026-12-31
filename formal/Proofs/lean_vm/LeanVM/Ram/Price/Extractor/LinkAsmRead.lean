@@ -275,20 +275,6 @@ theorem readState_price {i : ℕ} {x : KeccakState} (h : At A i (CostMachine.enc
 
 /-! ## Instructions -/
 
-theorem readDeref_price {i : ℕ} {x : DerefMode} (h : At A i (CostMachine.encode x))
-    (hA : A.size < 2 ^ 190) : readDeref.c0.price A i ≤ 600 := by
-  have hs := at_le_size h
-  simp only [len_deref] at hs
-  rw [readDeref.c0.price_eq]
-  simp only [show i < A.size by omega, ↓reduceIte]
-  cases x
-  · change At A i [0] at h
-    rw [get_at h]; dsimp only; tags; ops3; kit_omega [read_atoms]
-  · change At A i [1] at h
-    rw [get_at h]; dsimp only; tags; ops3; kit_omega [read_atoms]
-  · change At A i [2] at h
-    rw [get_at h]; dsimp only; tags; ops3; kit_omega [read_atoms]
-
 /-! ### A `KECCAK` flag word read back (`keccakFlagsC`, `Ram/Extractor/Rewrites.lean`) -/
 
 section Flags
@@ -449,17 +435,8 @@ theorem readInstr_price {i : ℕ} {x : LeanIsaInstruction} (h : At A i (CostMach
   rw [keccakCount_singleton, readInstr.c0.price_eq]
   simp only [show i < A.size by omega, ↓reduceIte]
   cases x with
-  | xor x y z =>
-    change At A i (0 :: CostMachine.encode (((x, y), z) : (K × K) × K)) at h
-    rw [At.cons] at h
-    have := readK3_price h.2 hA
-    simp only [h.1, readK3_at h.2]
-    tags
-    ops3
-    simp only [isKeccak, Bool.false_eq_true, ↓reduceIte]
-    kit_omega [read_atoms]
-  | mulNative x y z =>
-    change At A i (1 :: CostMachine.encode (((x, y), z) : (K × K) × K)) at h
+  | xor x y z | mulNative x y z | deref x y z | jump x y z =>
+    change At A i (_ :: CostMachine.encode (((x, y), z) : (K × K) × K)) at h
     rw [At.cons] at h
     have := readK3_price h.2 hA
     simp only [h.1, readK3_at h.2]
@@ -473,27 +450,6 @@ theorem readInstr_price {i : ℕ} {x : LeanIsaInstruction} (h : At A i (CostMach
     have := readK_price h.2.1 hA
     have := readE_price h.2.2 hA
     simp only [h.1, readK_at h.2.1, len_k, readE_at h.2.2]
-    tags
-    ops3
-    simp only [isKeccak, Bool.false_eq_true, ↓reduceIte]
-    kit_omega [read_atoms]
-  | deref x y z m =>
-    change At A i (3 :: (CostMachine.encode (((x, y), z) : (K × K) × K) ++ CostMachine.encode m)) at h
-    rw [At.cons, At.append, len_k3] at h
-    have := readK3_price h.2.1 hA
-    have := readDeref_price h.2.2 hA
-    have : (CostMachine.encode (LeanIsaInstruction.deref x y z m)).length = 5 := by
-      simp [CostMachine.encode]
-    simp only [h.1, readK3_at h.2.1, len_k3, readDeref_at h.2.2]
-    tags
-    ops3
-    simp only [isKeccak, Bool.false_eq_true, ↓reduceIte]
-    kit_omega [read_atoms]
-  | jump x y z =>
-    change At A i (4 :: CostMachine.encode (((x, y), z) : (K × K) × K)) at h
-    rw [At.cons] at h
-    have := readK3_price h.2 hA
-    simp only [h.1, readK3_at h.2]
     tags
     ops3
     simp only [isKeccak, Bool.false_eq_true, ↓reduceIte]

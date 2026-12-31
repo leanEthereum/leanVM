@@ -3,7 +3,7 @@ import LeanVM.Cli.Placed.Sound
 /-!
 # The temporaries' cells and the calling convention's
 
-`Compiler/Complete/ApartN.lean` walks the placed body and the core once each, with three numbers written here.
+`Compiler/Complete/ApartN.lean` walks the placed body and the core once each, with two numbers written here.
 -/
 
 open LeanVM.Semantics LeanVM.Core LeanVM.Compiler LeanVM.Guest.Compiled.GuestInput LeanVM.Cli
@@ -24,14 +24,11 @@ partial def apartS (a : Array V × Array V) : Stmt → Array V × Array V
 partial def apartL (a : Array V × Array V) (b : List Stmt) : Array V × Array V := b.foldl apartS a
 end
 
-/-- The numbers `T`, `P` and `I` of a function (`Compiler/Complete/ApartN.lean`). -/
-def apartNums (f : FnData) : Nat × Nat × Nat := Id.run do
+/-- The numbers `T` and `I` of a function (`Compiler/Complete/ApartN.lean`). -/
+def apartNums (f : FnData) : Nat × Nat := Id.run do
   let cell (v : V) : Option Nat := match f.pf.locs[v]? with | some (.cell c) => some c | _ => none
   let (ts, rs) := apartL (#[], #[]) f.tf.core.body
   let T := ts.foldl (fun m t => match cell t with | some c => m ||| 1 <<< c | none => m) 0
-  let P := (blockOps f.pf.fn.body 0).foldl (fun m o => match o with
-    | .deref p 0 d .cell => if T.testBit d then m ||| 1 <<< p else m
-    | _ => m) 0
   let mut seen : Std.HashMap Nat Nat := {}
   let mut I := 0
   for v in rs do
@@ -39,12 +36,12 @@ def apartNums (f : FnData) : Nat × Nat × Nat := Id.run do
       unless seen.contains c do
         seen := seen.insert c v.idx
         I := I + v.idx <<< (32 * c)
-  return (T, P, I)
+  return (T, I)
 
 /-- The cells of `T` a run of placed statements names. -/
 def metOps (T : Nat) (b : List PStmt) : Nat :=
   (blockOps b 0).foldl (fun m o => match o with
-    | .deref _ 0 d .cell => if T.testBit d then m ||| 1 <<< d else m
+    | .deref _ 0 d => if T.testBit d then m ||| 1 <<< d else m
     | _ => m) 0
 
 mutual
@@ -84,23 +81,21 @@ def cutThms {α : Type} (name walk body : String) (lem : String × String) (T : 
 /-- The temporaries apart and the layout, `ap{j} : Apart.Facts tf{j} pf{j}`: one check, or for a large function one for
 each run of statements of the placed body and of the core's. -/
 def apartText (f : FnData) : String :=
-    let (cells, P, I) := apartNums f
-    let T := s!"({nhex cells})"; let P := s!"({nhex P})"; let I := s!"({nhex I})"
+    let (cells, I) := apartNums f
+    let T := s!"({nhex cells})"; let I := s!"({nhex I})"
     let j := f.j
     if f.size ≤ 50000 then
-      s!"kernel_rfl ak{j} : Apart.apartB {T} {P} {I} tab{j} tf{j} body{j} = true\n\n" ++
+      s!"kernel_rfl ak{j} : Apart.apartB {T} {I} tab{j} tf{j} body{j} = true\n\n" ++
       s!"theorem ap{j} : Apart.Facts tf{j} pf{j} := Apart.apartB_ok ak{j}\n\n"
     else
       let cell (v : V) : Nat := match f.pf.locs[v]? with | some (.cell c) => 1 <<< c | _ => 0
-      let (o, ot) := cutThms s!"ao{j}" s!"Apart.opsW {T} {P}" s!"body{j}" ("ops", s!"(Apart.low_of ah{j})") cells
-        (metOps cells)
-        (cuts 50000 stmtSize f.pf.fn.body)
+      let (o, ot) := cutThms s!"ao{j}" s!"Apart.opsW {T}" s!"body{j}" ("ops", s!"(Apart.low_of ah{j})") cells
+        (metOps cells) (cuts 50000 stmtSize f.pf.fn.body)
       let (c, ct) := cutThms s!"ac{j}" s!"Apart.coreW {T} {I} tab{j} (Apart.retAt tf{j}.core.params)"
         s!"tf{j}.core.body"
         ("core", s!"(Apart.low_of ah{j}) (Apart.retAt_ne _)") cells
         (fun b => (apartL (#[], #[]) b).1.foldl (fun m v => m ||| cell v) 0) (cuts 150000 namesS f.tf.core.body)
-      s!"kernel_rfl ah{j} : Apart.headOk {T} tab{j} tf{j}.core.params (Apart.retAt tf{j}.core.params) tf{j}.rets = \
-        true\n\n" ++
+      s!"kernel_rfl ah{j} : Apart.headOk {T} tab{j} tf{j}.core.params = true\n\n" ++
       o ++ c ++ s!"theorem ap{j} : Apart.Facts tf{j} pf{j} :=\n  Apart.facts_of ah{j} {ot}\n    {ct}\n\n"
 
 end GuestPlaced

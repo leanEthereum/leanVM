@@ -27,7 +27,7 @@ theorem isVirtualColumn_eq_virtualF (c : Nat) : isVirtualColumn c = NativeVm.Mat
     have h' : ¬ c < keccakVirtualTable.size := by simpa only [hs] using hc
     rw [NativeVm.Math.Layout.columnCount_eq] at hc
     simp [isVirtualColumn, Array.getElem?_eq_none (Nat.le_of_not_gt h'), NativeVm.Math.Layout.virtualF,
-      show ¬ c < 179 by omega]
+      show ¬ c < 177 by omega]
 
 /-- How many of a table's columns in `[base, base + width)` are committed. -/
 def committedWidth (base width : Nat) : Nat :=
@@ -45,9 +45,9 @@ theorem tableClaimsOf_size (base : Nat) (pt vals : Array EW) :
 def committedWidths : List Nat :=
   (globalColumnBasesW.toList.zip widths).map fun (base, width) ↦ committedWidth base width
 
-theorem globalColumnBasesW_eq : globalColumnBasesW = #[6, 21, 36, 44, 59, 73] := by decide
+theorem globalColumnBasesW_eq : globalColumnBasesW = #[6, 21, 36, 44, 57, 71] := by decide
 
-theorem committedWidths_eq : committedWidths = [15, 15, 8, 15, 14, 74] := by
+theorem committedWidths_eq : committedWidths = [15, 15, 8, 13, 14, 74] := by
   rw [committedWidths, globalColumnBasesW_eq]
   decide +kernel
 
@@ -94,27 +94,14 @@ theorem claimsPrefix_size {ev : Array (Array EW × Array EW)} (hev : ev.size = 6
       decide
     rw [hs t ht']
 
-theorem globalColumnBasesW_get {t : Nat} (ht : t < 6) :
-    globalColumnBasesW[t]'(by rw [globalColumnBasesW_eq]; exact ht) = 6 + (widths.take t).sum := by
-  simp only [globalColumnBasesW_eq]
-  interval_cases t <;> rfl
-
-theorem committedWidths_prefix_le {t : Nat} (ht : t ≤ 6) : (committedWidths.take t).sum ≤ 141 := by
-  rw [committedWidths_eq]
-  interval_cases t <;> decide
-
-theorem committedWidths_prefix_six : (committedWidths.take 6).sum = 141 := by
+theorem committedWidths_prefix_six : (committedWidths.take 6).sum = 139 := by
   rw [committedWidths_eq]
   decide
-
-theorem widths_prefix_succ {t : Nat} (ht : t < 6) :
-    (widths.take (t + 1)).sum = (widths.take t).sum + widths.getD t 0 := by
-  interval_cases t <;> decide
 
 /-- Phase 4 returns one claim per committed table column. -/
 theorem tableColumnClaims_size {ev : Array (Array EW × Array EW)} (hev : ev.size = 6)
     (hwid : ∀ t < 6, (ev.getD t (#[], #[])).2.size = widths.getD t 0) :
-    (tableColumnClaims ev).size = 141 := by
+    (tableColumnClaims ev).size = 139 := by
   rw [← claimsPrefix_six hev, claimsPrefix_size hev hwid 6 le_rfl, committedWidths_prefix_six]
 
 end NativeVm.Math.Tables

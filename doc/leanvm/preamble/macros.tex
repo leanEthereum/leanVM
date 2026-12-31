@@ -63,7 +63,6 @@
 
 % ---------- VM ----------
 \newcommand{\loc}[1]{\mem[\fp\cdot #1]}
-\newcommand{\dmode}{\mathsf{mode}}   % a DEREF store mode
 \newcommand{\pc}{\mathbf{pc}}
 \newcommand{\fp}{\mathbf{fp}}
 \newcommand{\nxt}[1]{\mathrm{next}(#1)}   % the successor of a register: next(pc), next(fp)
@@ -83,7 +82,6 @@
 \newcommand{\rdf}[1]{\dsep{read}\,\tup{#1}}   % a pull/push pair differing only in the count
 \newcommand{\dsep}[1]{\mathsf{#1}}
 \newcommand{\opc}[1]{\mathsf{op}_{\mathsf{#1}}}
-\newcommand{\srcsel}[1]{\mathsf{src}(#1)}
 \newcommand{\kbc}{\kappa_{\mathrm{bc}}}   % log bytecode length
 \newcommand{\kmem}{\kappa_{\mathrm{mem}}}  % log memory length
 \newcommand{\nread}{N_{\mathrm{read}}}   % total read flushes in a proof
@@ -155,6 +153,7 @@
 \newcommand{\nblob}{N_{\mathrm{blob}}}   % rows of the payload matrix, one per blob
 \newcommand{\cellsz}{N_{\mathrm{cell}}}  % symbols in one cell, the sampling unit
 \newcommand{\daroot}{\mathsf{root}}       % the commitment
+\newcommand{\hda}{H_{\mathrm{DA}}}       % LeanDA's tree hash, SHAKE256 read to 320 bits (\S\ref{sec:da-commit})
 \newcommand{\datree}{\mathsf{tree}}       % the root of the tree over the row roots, which \daroot hashes with \nblob
 \newcommand{\dablob}[1]{\mathsf{root}_{#1}}  % the root of row #1's own tree, a leaf of \datree's
 \newcommand{\dual}{L}                    % the random dual codeword membership tests against

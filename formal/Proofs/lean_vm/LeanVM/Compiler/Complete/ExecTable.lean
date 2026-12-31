@@ -180,7 +180,7 @@ theorem decodable_of_offsets {ins : OffsetInstruction} (h : offsetsOkB ins = tru
     dsimp only [OffsetInstruction.toLeanIsaInstruction, LeanVM.Prover.Exec.Decodable,
       LeanVM.Prover.Exec.IsOff]
     exact ⟨o, lt_maxCells h, rfl⟩
-  | deref a b c mode =>
+  | deref a b c =>
     simp only [offsetsOkB, decide_eq_true_eq] at h
     dsimp only [OffsetInstruction.toLeanIsaInstruction, LeanVM.Prover.Exec.Decodable,
       LeanVM.Prover.Exec.IsOff]

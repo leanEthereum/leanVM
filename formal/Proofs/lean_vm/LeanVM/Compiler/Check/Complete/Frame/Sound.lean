@@ -50,14 +50,14 @@ theorem ckO_cons {s : Stmt} {ss : List Stmt} {o : Och} {st : CSt} {ps : List PSt
     (hL : ∀ st1, ckL e ss st1 ps = some r → Walks e ss st1 ps r)
     (hO : ∀ o st1, ckO e ss o st1 ps = some r → WalksO e ss o st1 ps r) (h : ckO e (s :: ss) o st ps = some r) :
     WalksO e (s :: ss) o st ps r := by
-  obtain ⟨jn, one, sfp, firsts, stages⟩ := o
+  obtain ⟨jn, one, firsts, stages⟩ := o
   rw [ckO] at h
   unfold stageC at h
   dsimp only at h
   split at h
   · cases h
   · next blocks =>
-    cases hm : ckM e s (.join jn one sfp) .fall blocks st with
+    cases hm : ckM e s (.join jn one) .fall blocks st with
     | none => rw [hm] at h; cases h
     | some m =>
       rw [hm] at h
@@ -66,7 +66,7 @@ theorem ckO_cons {s : Stmt} {ss : List Stmt} {o : Och} {st : CSt} {ps : List PSt
   · next blocks b Sg =>
     split at h
     · next c0 nf fs x1 hn =>
-      cases hm : ckM e s (.next x1 nf one sfp) (.next x1 nf one sfp) blocks st with
+      cases hm : ckM e s (.next x1 nf one) (.next x1 nf one) blocks st with
       | none => rw [hm] at h; cases h
       | some m =>
         rw [hm] at h
@@ -153,7 +153,7 @@ theorem ckS_ok : ∀ (s : Stmt) (ss : List Stmt) (st : CSt) (ps : List PStmt) (r
   | .ite c z n, ss, st, ps, r, h => by
     rw [ckS.eq_def] at h; dsimp only at h
     split at h
-    · next h0 lc bd sfp zb he ed one nb ps =>
+    · next h0 lc bd zb he ed one nb ps =>
       obtain ⟨hb, h⟩ := ife_some h
       simp only [band_iff] at hb
       obtain ⟨hlc, hbd, hsf, hx⟩ := hb
@@ -179,16 +179,15 @@ theorem ckS_ok : ∀ (s : Stmt) (ss : List Stmt) (st : CSt) (ps : List PStmt) (r
     split at h
     · next h0 c ps =>
       obtain ⟨hb, h⟩ := ife_some h
-      simp only [band_iff, bor_iff, bnot_iff, Nat.beq_eq, beq_false] at hb
-      obtain ⟨hcal, hself, htail, hloop, hone, hargs⟩ := hb
+      simp only [band_iff, bnot_iff, Nat.beq_eq, beq_false] at hb
+      obtain ⟨hcal, hself, hone, hargs⟩ := hb
       split at h
       · next st1 hn =>
         unfold fallAt at h
         split at h
         · next st2 hr =>
           cases h
-          exact Walks.call (hcal ▸ hself) hcal htail
-            (fun hl => hloop.resolve_left fun h => by rw [h] at hl; cases hl) hone hargs hn hr
+          exact Walks.call (hcal ▸ hself) hcal hone hargs hn hr
         · cases h
       · cases h
     · cases h
@@ -208,10 +207,10 @@ theorem ckS_ok : ∀ (s : Stmt) (ss : List Stmt) (st : CSt) (ps : List PStmt) (r
     rw [ckS.eq_def] at h; dsimp only at h
     split at h
     · obtain ⟨hb, h⟩ := ife_some h
-      simp only [band_iff, bnot_iff, beq_false] at hb
+      simp only [bnot_iff, beq_false] at hb
       unfold fallAt at h
       split at h
-      · next hs => cases h; exact Walks.callIf hb.1 hb.2 hs
+      · next hs => cases h; exact Walks.callIf hb hs
       · cases h
     · cases h
   | .dispatch x fs args rets, ss, st, ps, r, h => Walks.dispatch (by rwa [ckS] at h)

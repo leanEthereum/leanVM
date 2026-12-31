@@ -76,11 +76,11 @@ theorem lopOf_exec {lay : Layout} {pc0 S : ℕ} {o : LOp} {op : LeanVM.Prover.Ex
     obtain ⟨s1, s2, s3⟩ := hsm
     rw [gpow_eq_op s1 hoff.1 h1, gpow_eq_op s2 hoff.2.1 h2, gpow_eq_op s3 hoff.2.2 h3]
     exact .mul
-  | deref a b c m =>
+  | deref a b c =>
     cases op <;> simp only [resolveOp, OffsetInstruction.toLeanIsaInstruction,
       LeanVM.Prover.Exec.OpOf] at h
     simp only [resolveOp, offsetsOkB, decide_eq_true_eq] at hoff
-    obtain ⟨h1, h2, h3, rfl⟩ := h
+    obtain ⟨h1, h2, h3⟩ := h
     obtain ⟨s1, s2, s3⟩ := hsm
     rw [gpow_eq_op s1 hoff.1 h1, gpow_eq_op s2 hoff.2.1 h2, gpow_eq_op s3 hoff.2.2 h3]
     exact .deref
@@ -96,7 +96,7 @@ theorem lopOf_exec {lay : Layout} {pc0 S : ℕ} {o : LOp} {op : LeanVM.Prover.Ex
     cases op <;> simp only [resolveOp, OffsetInstruction.toLeanIsaInstruction,
       LeanVM.Prover.Exec.OpOf] at h
     simp only [resolveOp, offsetsOkB, decide_eq_true_eq] at hoff
-    obtain ⟨h1, -, h3, rfl⟩ := h
+    obtain ⟨h1, -, h3⟩ := h
     obtain ⟨s1, -, s3⟩ := hsm
     rw [gpow_eq_op s1 hoff.1 h1, gpow_eq_op s3 hoff.2.2 h3]
     exact .slot

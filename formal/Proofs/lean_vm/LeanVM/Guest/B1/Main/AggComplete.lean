@@ -426,7 +426,7 @@ theorem aggRow_pend (hcw : ∀ c (hc : c < cs.length), ChildWordsAt rd cpi cf cc
 
 /-- The seed's cells are `KECCAK` cells. -/
 theorem seedWords_limb2 : ∀ w ∈ seedWords, w.limb 2 = 0 := by
-  simp [seedWords, word, K.ofBits_zero, limb_zero]
+  simp [seedWords, word, limb_zero, K.ofBits_zero]
 
 /-- **`aggregate_claims`' pinned condition, completely**: on `m ≥ 1` children of an accepting
 batching and a memory holding the honest words (`AggMem`), at the honest pins. -/

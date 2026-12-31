@@ -19,10 +19,9 @@ public import LeanVM.Facts.MerkleLeaf
 
 The statement's guest specification computes over Keccak-f[1600], Keccak-256 the sponge over it;
 the proofs' forms take Keccak-256 as a function of its own. With Keccak-f[1600] in `Id` the sponge
-is the deployed Keccak-256 (`keccak256With_keccakF1600`), so:
-
-* the batching's run and the openings' climb (`climbTo_eq_withHash`);
-* LeanDA's commitment (`commitCells_keccakF1600`).
+is the deployed Keccak-256 (`keccak256With_keccakF1600`), so the batching's run and the openings'
+climb are the proofs' forms (`climbTo_eq_withHash`). LeanDA's commitment, of SHAKE256-320 over Keccak-f[1600], is the
+crate's, computed level by level (`commitCells_keccakF1600`).
 -/
 
 @[expose] public section
@@ -34,17 +33,13 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 namespace Da
 
-/-- LeanDA's hash over Keccak-f[1600] is Keccak-256 as LeanDA's hash. -/
-theorem hashOver_keccakF1600 : LeanDa.hashOver keccakF1600 = keccak256Bytes := rfl
-
 /-- The statement's commitment to the matrix of codewords `rows`, as bytes, is the crate's, computed
-level by level (`LeanDa.commitCodewords_eq_commitCells`). -/
+level by level (`LeanDa.commitCodewords_eq_commitCells`), SHAKE256-320 over Keccak-f[1600]. -/
 theorem commitCells_keccakF1600 (rows : List (List LeanDa.Symbol))
     (hrows : ∀ row ∈ rows, row.length = 2 ^ LeanDa.logM) (hle : rows.length ≤ LeanDa.maxRows) :
-    (LeanDa.commitCells keccakF1600 (LeanDa.cellsOfRows rows)).toBytes =
-      LeanDa.commitCodewordsWithHash keccak256Bytes rows := by
-  rw [LeanDa.commitCells_eq_withHash, hashOver_keccakF1600,
-    LeanDa.commitCodewords_eq_commitCells _ rows hrows hle]
+    (LeanDa.commitCells keccakF1600 (LeanDa.cellsOfRows rows)).toRootBytes =
+      LeanDa.commitCodewordsWithHash (LeanDa.hashOver keccakF1600) rows := by
+  rw [LeanDa.commitCells_eq_withHash, LeanDa.commitCodewords_eq_commitCells _ rows hrows hle]
 
 end Da
 

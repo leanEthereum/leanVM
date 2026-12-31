@@ -22,7 +22,7 @@ def _xpre(k, s):
 # `lean_pcs_shake_tail(st, blk, pad)` at the tail `s`: the state's cells read at `st`, the three state cells returned. The
 # message's cells read at `blk` are its semantic contract's (`CoreMode/Fam/HashSemDefs.lean`): which tail runs is the
 # caller's runtime selector, so no caller's static contract states them.
-CONTRACTS = {k: sig(range(5), None, [5, 6, 7], pre=[cell(j, [(2, 1)]) for j in range(STATE)])
+CONTRACTS = {k: sig(3, 3, pre=[cell(j, [(3, 1)]) for j in range(STATE)])
              for k in fnrules.shapes('lean_pcs_shake_tail')}
 SEM_XPRE = {k: (lambda k=k, s=s: _xpre(k, s)) for k, (s,) in fnrules.shapes('lean_pcs_shake_tail').items()}
 

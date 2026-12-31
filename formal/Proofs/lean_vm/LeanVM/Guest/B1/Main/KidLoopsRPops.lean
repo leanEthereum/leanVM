@@ -121,11 +121,11 @@ variable {fs SB SK : FnId → ℕ} (cert : FnId → V → ℕ)
 /-- **`da_verify` is complete, placed, on a witness opening `(root, z)`, by a tree of its honest shape whose valid
 instances pop its hints**, within `dvB`. -/
 theorem da_verify_completeAtTBP (hrf : Lift.RunsFit fs cert) {w : LeanVM.Da.MatrixWitness}
-    {root : LeanVM.Protocol.Digest256} {z : E} (hw : w.Opens root z) (hS : DvStaticB fs SB SK)
+    {root : LeanPcs.Digest320} {z : E} (hw : w.Opens root z) (hS : DvStaticB fs SB SK)
     {Lin : B1.Main.Layout} {tb : ℕ} (hbt : ∀ rd, B1.Main.MemL rd Lin → CountWords rd (gen ^ tb))
     (hbr : ∀ v ≤ LeanDa.maxRows, B1.Main.RegionL Lin (tb + v)) :
     CompleteAtDTB fs cert 16 fn_idx% «da_verify» Lin [gen ^ tb]
-      (Returns (digestCells root ++ [z]))
+      (Returns (LeanPcs.digestOdd root ++ [z]))
       (fun t => dvNH w.rows.length (wLog w) t ∧ ∀ (rd : Reader) (args rets : List E),
         t.Valid coreProgram rd args rets → t.pops coreProgram rd = daPopsW z w)
       (dvB fs SB SK w.rows.length (wLog w)) := by

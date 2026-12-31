@@ -32,11 +32,6 @@ open LeanVM.Extraction.Fast LeanVM.Ram.Lang.Flat
 
 @[expose] public section
 
--- The recursions compiled on demand here, by the parameter they decrease: the compiler would
--- otherwise try the earlier parameters' measures first, compiling the body and its callees for each.
-ram_measure LeanVM.Guest.Fast.squaresFrom := fun _ n ↦ n
-ram_measure LeanVM.Guest.Fast.powsFrom := fun _ n ↦ n
-
 ram_compile decKidRC := @decKidR
 
 ram_compile kidsRC := @kidsR
@@ -55,7 +50,7 @@ ram_compile decWitRC := @decWitR
 sites' cells built once, the children's walks from the bytecode's length. -/
 def decodeSitesD (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaProgram) {κ : ℕ}
     (L : MemoryImage κ) (S : ℕ) : Dict × Node.Decoding :=
-  let d := replayR prog L Fast.genPows S (tablesR d κ prog) Registers.initial
+  let d := replayR prog L S (tablesR d κ prog) Registers.initial
   let T := cellTabs
   let outs := kidOutsK T Fast.whirTabs (16 * 2 ^ prog.logSize) d L dl₀
     (gLogR d dl₀ (mw T d L (val% «main» "meta[9]"))) 0

@@ -20,6 +20,7 @@ import LeanVM.Core.Value.Bits
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
+import LeanVM.Guest.LitRef
 
 /-!
 # The table evaluations
@@ -75,7 +76,7 @@ theorem vt_eval {rd : Reader} {σ : Val} (h : VtF rd σ) {k : ℕ} (hk : k < vtN
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at hr
   exact ⟨hl, hp, hr⟩
 
-theorem vtNEv_eq : vtNEv = 204 := rfl
+theorem vtNEv_eq : vtNEv = lit% vtNEv := rfl
 
 theorem length_vtRate (k n : ℕ) : (vtRate k n).length = 2 * n := by simp [vtRate, length_vtCells]
 
@@ -160,7 +161,7 @@ theorem vt_evals {rd : Reader} {σ : Val} (h : VtF rd σ) (hz : PadRunOk σ (vtZ
     · rw [show 4 * (j + 1 + 1) = 4 * (j + 1) + 4 by ring, List.take_add, fs_absorbAll_append, hs,
         show ((vtEvs σ).drop (4 * (j + 1))).take 4 = vtEvChunk σ (j + 1) from rfl,
         vt_four_eq σ hj]
-      exact vt_absorb_four _ (by simp [vt_four_eq σ (show j < vtNPerm by omega)]) _ _ _ _ _
+      exact vt_absorb_full _ (by simp [vt_four_eq σ (show j < vtNPerm by omega)]) (by simp) (by simp) _
 
 end
 end LeanVM.Guest.B1.Tables
@@ -184,15 +185,19 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- The sponge after the evaluations, from the state `S` the table sumcheck leaves. -/
 def vtEvalFs (S : KeccakState) (σ : Val) : Fs := (⟨S, []⟩ : Fs).absorbAll (vtEvs σ) dsObserve
 
-theorem vtWNEv : word 31158272 0 = gen ^ vtNEv := by
+/-- The lane of `g^N_COL_EVALS`, the constant that moves the cursor past the evaluations
+(`vtWNEv`). -/
+abbrev vtGNEv : ℕ := 7789568
+
+theorem vtWNEv : word vtGNEv 0 = gen ^ vtNEv := by
   rw [word_eOfNat, gen_pow_eq_ofK]
   exact congrArg ofK (by decide +kernel)
 
-/-- The last four evaluations' values. -/
+/-- The values of the evaluations past the last fourth. -/
 def vtLastEvs (σ : Val) : List E := (List.range vtNLast).map fun i ↦ σ (.n (vtEvB (4 * vtNPerm + i)))
 
-/-- **All the evaluations**: the state the last permutation reads, the last four evaluations
-waiting. -/
+/-- **All the evaluations**: the state the last permutation reads, the evaluations past the last
+fourth waiting. -/
 theorem vt_evalFs {rd : Reader} {σ : Val} (h : VtF rd σ) (hz : PadRunOk σ (vtZ - 1))
     {S : KeccakState} (hc : (vtStateIn 0).map σ = capOf S) :
     ∃ S' : KeccakState, (vtStateIn vtNPerm).map σ = capOf S' ∧
@@ -206,12 +211,14 @@ theorem vt_evalFs {rd : Reader} {σ : Val} (h : VtF rd σ) (hz : PadRunOk σ (vt
     have hs : vtNEv = 4 * vtNPerm + vtNLast := by decide
     simp only [vtEvs, vtLastEvs, hs, List.range_add, List.map_append, List.map_map, Function.comp_def]
     rw [List.take_append_of_le_length (by simp), List.take_of_length_le (by simp)]
-  have hl4 : vtLastEvs σ = [σ (.n (vtEvB (4 * vtNPerm))), σ (.n (vtEvB (4 * vtNPerm + 1))),
-      σ (.n (vtEvB (4 * vtNPerm + 2))), σ (.n (vtEvB (4 * vtNPerm + 3)))] := rfl
+  have h0 : vtLastEvs σ ≠ [] := by
+    rw [vtLastEvs, Ne, List.map_eq_nil_iff, List.range_eq_nil]; decide
+  have h4 : (vtLastEvs σ).length ≤ 4 := by
+    rw [vtLastEvs, List.length_map, List.length_range]; decide
   rw [vtEvalFs, e, fs_absorbAll_append, show 4 * vtNPerm = 4 * (vtNPerm - 1 + 1) by decide, hs,
-    hl4, vt_absorb_four _ (by simp [vt_four_eq σ (show vtNPerm - 1 < vtNPerm by decide)]), ← hl4]
+    vt_absorb_full _ (by simp [vt_four_eq σ (show vtNPerm - 1 < vtNPerm by decide)]) h0 h4]
 
-/-- The last permutation's rate: the last four evaluations', `KECCAK` cells. -/
+/-- The last permutation's rate: that of the evaluations past the last fourth, `KECCAK` cells. -/
 theorem vt_lastRate {rd : Reader} {σ : Val} (hF : VtF rd σ) (hz : PadRunOk σ (vtZ - 1))
     (hl : ∀ v ∈ rateIns vtNLast (vtRate (4 * vtNPerm) vtNLast) vtZ, (σ v).limb 2 = 0) :
     (rateIns vtNLast (vtRate (4 * vtNPerm) vtNLast) vtZ).map σ =
@@ -272,7 +279,7 @@ theorem vt_pi {rd : Reader} {σ : Val} (h : VtH rd σ) {S : KeccakState}
   have z0 := h.atomAt (pos% «verify_tables» "s71#0") (.const (.n (val% «verify_tables» "s71#0")) (word 0 0)) (by decide +kernel)
   have z1 := h.atomAt (pos% «verify_tables» "s71#0" + 1) (.load (.n (val% «verify_tables» "s71#0")) (.n (val% «verify_tables» "claim_pool")) (nPooled + 2)) (by decide +kernel)
   have r0 := h.atomAt (pos% «verify_tables» "s73#0") (.copy (.n (val% «verify_tables» "s73#0")) (.n vtPtr)) (by decide +kernel)
-  have c1 := h.atomAt (pos% «verify_tables» "s73#2") (.const (.n (val% «verify_tables» "s73#2")) (word 31158272 0)) (by decide +kernel)
+  have c1 := h.atomAt (pos% «verify_tables» "s73#2") (.const (.n (val% «verify_tables» "s73#2")) (word vtGNEv 0)) (by decide +kernel)
   have m1 := h.atomAt (pos% «verify_tables» "s73#3") (.mul (.n (val% «verify_tables» "s73#3")) (.n (val% «verify_tables» "cursor@2")) (.n (val% «verify_tables» "s73#2"))) (by decide +kernel)
   have r1 := h.atomAt (pos% «verify_tables» "s73#3" + 1) (.copy (.n (val% «verify_tables» "s73#0[1]")) (.n (val% «verify_tables» "s73#3"))) (by decide +kernel)
   have r2 := h.atomAt (pos% «verify_tables» "s73#3" + 2) (.copy (.n (val% «verify_tables» "s73#0[2]")) (.n (val% «verify_tables» "g_zc_n"))) (by decide +kernel)

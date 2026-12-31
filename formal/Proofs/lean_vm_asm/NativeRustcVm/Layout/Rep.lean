@@ -15,7 +15,7 @@ the model's values (`NativeVm/Model/Layout.lean`, `Claims.lean`):
 | `TermW` | `32` | `degree` `0`, `cols[2]` `2`, `coeff` `8` | `TermW` (`TermWAt`): the monomial's columns, at most two |
 | `FormBuf` | `7912` | `len` `0`, `terms[247]` `8` | `FormW` (`FormBufAt`), at most `formCap` terms |
 | `PlacementAt` | `24` | `present` `0`, `variable_count` `8`, `index` `16` | `Option Placement` (`PlacementWAt`) |
-| `LayoutW` | `5168` | `log_memory` `0`, `log_bytecode` `8`, `stack_log` `16`, `stack_lanes` `24`, `table_log_heights[6]` `32`, `rows[6]` `80`, `placements[210]` `128` | `LayoutW` (`LayoutWAt`) |
+| `LayoutW` | `5120` | `log_memory` `0`, `log_bytecode` `8`, `stack_log` `16`, `stack_lanes` `24`, `table_log_heights[6]` `32`, `rows[6]` `80`, `placements[208]` `128` | `LayoutW` (`LayoutWAt`) |
 | `ColumnClaimW` | `904` | `column` `0`, `point: Buf<EW, 36>` `8`, `value` `880` | `ColumnClaimW` (`ColumnClaimAt`) |
 | `ClaimsW = Buf<ColumnClaimW, 160>` | `144648` | `len` `0`, `items` `8` | `Array ColumnClaimW` (`ClaimsWAt`) |
 | `EqClaimW` | `800` | `z: Buf<EW, 32>` `0`, `value` `776` | the stack claim `⟨.eq z, value⟩` (`EqClaimAt`) |
@@ -43,9 +43,13 @@ def formBufBytes : Nat := 8 + termBytes * formCap
 /-- `PlacementAt`'s bytes. -/
 def placementBytes : Nat := 24
 /-- `COLUMN_COUNT`. -/
-def columnCountW : Nat := 210
+def columnCountW : Nat := 208
 /-- `LayoutW`'s bytes. -/
 def layoutBytes : Nat := 128 + placementBytes * columnCountW
+/-- `LayoutW.placements`' bytes. -/
+def placementsBytes : Nat := placementBytes * columnCountW
+/-- The `[usize; 208]` `column_kappas` returns and `placements_of` reads. -/
+def kappasBytes : Nat := 8 * columnCountW
 /-- `POINT_CAP`: a column claim's point. -/
 def pointCap : Nat := 36
 /-- `CLAIM_CAP`: the most column claims. -/
@@ -62,11 +66,14 @@ def stackCap : Nat := 32
 def eqClaimBytes : Nat := 8 + 24 * stackCap + 24
 
 theorem formBufBytes_eq : formBufBytes = 7912 := rfl
-theorem layoutBytes_eq : layoutBytes = 5168 := rfl
+theorem layoutBytes_eq : layoutBytes = 5120 := rfl
+theorem kappasBytes_eq : kappasBytes = 1664 := rfl
 theorem claimsBytes_eq : claimsBytes = 144648 := rfl
 
-/-- The model's `columnCount` is `COLUMN_COUNT`. -/
-theorem columnCount_eq : columnCount = columnCountW := by decide +kernel
+/-! ## Numbers -/
+
+/-- Numbers as `usize` words. -/
+def natWords (xs : Array Nat) : List UInt64 := xs.toList.map Nat.toUInt64
 
 /-! ## Forms -/
 

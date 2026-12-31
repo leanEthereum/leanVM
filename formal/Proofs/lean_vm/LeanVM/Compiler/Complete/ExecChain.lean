@@ -498,10 +498,10 @@ theorem TOut.bindJB {pc e1 e2 : ℕ} {a : Track} {N1 N : Track → Prop} {kj1 kj
 /-- **A chain of `match`es runs tracked**, given its arms' blocks and its stages' tables
 written. -/
 theorem ts_chain (hX : X.Ok) (hH : HeadTrackedStmt) {ck : List (Opcode → ℕ)} {kret khalt : Prop}
-    {h : List LHint} {join x entry one sfp : Cell} {firsts : List ℕ} {stages : List (List (List PStmt))}
+    {h : List LHint} {join x entry one : Cell} {firsts : List ℕ} {stages : List (List (List PStmt))}
     (hT : ∀ st ∈ stages, ∀ pa ∈ st, X.TL ck X.Fin kret khalt pa)
     (hbnd : ∀ i (hi : i < stages.length), X.TabIn (firsts.getD i 0) stages[i].length) :
-    X.TS ck X.Fin kret khalt (.chain h join x entry one sfp firsts stages) := by
+    X.TS ck X.Fin kret khalt (.chain h join x entry one firsts stages) := by
   intro pos exit cs csk csk' st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr hlen hF1
     hF2 hex hsl hsk
   have hall := codeAt_le hat (by simp [stmtOps])
@@ -524,8 +524,8 @@ theorem ts_chain (hX : X.Ok) (hH : HeadTrackedStmt) {ck : List (Opcode → ℕ)}
   · cases hc
   next st2 h2f =>
   obtain ⟨hcnd, hcS⟩ := ite_none hc
-  have hcnd' : st2.has x = true ∧ st2.has one = true ∧ st2.has sfp = true := by
-    revert hcnd; cases st2.has x <;> cases st2.has one <;> cases st2.has sfp <;> simp
+  have hcnd' : st2.has x = true ∧ st2.has one = true ∧ st2.has selfFp = true := by
+    revert hcnd; cases st2.has x <;> cases st2.has one <;> cases st2.has selfFp <;> simp
   have hop : (hintsAt X.cx pos).all opHint = true := by
     unfold fireH at h2f; simpa using (ite_none h2f).1
   obtain ⟨as', hcsk', hbd⟩ := drain_bq h1d
@@ -550,10 +550,10 @@ theorem ts_chain (hX : X.Ok) (hH : HeadTrackedStmt) {ck : List (Opcode → ℕ)}
     refine hX.selIn (hskM xv (sels1_pathSels X.σ _ _ xv (by simp [sels1]))) hcnd2.1 hns ?_
     simp only [List.getElem_cons_zero, e, hl0] at hb0
     exact hb0
-  have hpbS : pbS X.cx X.σ (.chain h join x entry one sfp firsts stages) csk pos =
+  have hpbS : pbS X.cx X.σ (.chain h join x entry one firsts stages) csk pos =
       bufsAt X.cx pos ++ pbStages X.cx X.σ stages ((Stmt.match_ xv arms :: rest).take stages.length) (pos + 3) := by
     simp only [pbS, hcskE]
-  have hopsS : opsS X.σ (.chain h join x entry one sfp firsts stages) csk =
+  have hopsS : opsS X.σ (.chain h join x entry one firsts stages) csk =
       (chainHead + (opsStages X.σ stages ((Stmt.match_ xv arms :: rest).take stages.length)).1,
         (Stmt.match_ xv arms :: rest).drop stages.length,
         (opsStages X.σ stages ((Stmt.match_ xv arms :: rest).take stages.length)).2) := by
@@ -571,7 +571,7 @@ theorem ts_chain (hX : X.Ok) (hH : HeadTrackedStmt) {ck : List (Opcode → ℕ)}
   obtain ⟨as0, rfl⟩ := hcur
   have hcs : ctrlSplit (as0.map Stmt.atom ++ (as.map Stmt.atom ++ Stmt.match_ xv arms :: rest)) =
       some (.match_ xv arms, rest) := by rw [ctrlSplit_atoms, ctrlSplit_atoms]; rfl
-  have hopsS' : (opsS X.σ (.chain h join x entry one sfp firsts stages)
+  have hopsS' : (opsS X.σ (.chain h join x entry one firsts stages)
       (as0.map Stmt.atom ++ (as.map Stmt.atom ++ Stmt.match_ xv arms :: rest))).2.1 =
         (Stmt.match_ xv arms :: rest).drop stages.length := by simp only [opsS, hcs]
   simp only [cplS, hcs] at hcpl
@@ -601,7 +601,7 @@ theorem ts_chain (hX : X.Ok) (hH : HeadTrackedStmt) {ck : List (Opcode → ℕ)}
     (fun a3 hN3 => ?_) (fun _ _ _ (h : False ∧ _) => h.1.elim)
   -- the jump into the first stage
   have hcells : ((st2.add join).add entry).has one = true ∧ ((st2.add join).add entry).has entry = true ∧
-      ((st2.add join).add entry).has sfp = true :=
+      ((st2.add join).add entry).has selfFp = true :=
     ⟨MSt.has_add.mpr (Or.inr (MSt.has_add.mpr (Or.inr hcnd'.2.1))), MSt.has_add.mpr (Or.inl rfl),
       MSt.has_add.mpr (Or.inr (MSt.has_add.mpr (Or.inr hcnd'.2.2)))⟩
   have T2 := hX.op_run (P := False) h2 hjmp

@@ -120,7 +120,8 @@ theorem withTables_keep {fns pre post : List Lowered} {f : Lowered} (slots : Slo
       · exact ⟨_ :: _ :: pre, rfl⟩
 
 /-- `__jump_tables` has an instruction a slot it writes. -/
-theorem jtOf_size {base : ℕ} {slots : Slots} (h : slots.early ≤ slots.size) : (jtOf base slots).code.size = slots.early := by
+theorem jtOf_size {base : ℕ} {slots : Slots} (h : slots.early ≤ slots.size) :
+    (jtOf base slots).code.size = slots.early := by
   have : slots.early ≤ slots.vals.size := h
   simp only [jtOf, List.size_toArray, List.length_map, List.length_zipIdx, List.length_take, Array.length_toList]
   omega
@@ -206,7 +207,7 @@ theorem World.PlacedAs.head {κ : ℕ} {W : World κ} (hW : W.Compiled) {tf : Tr
 /-- `main`'s body writes the groups' slots in its branches. -/
 theorem World.PlacedAs.guards {κ : ℕ} {W : World κ} (hW : W.Compiled) {tf : TracedFn} {pf : Placed}
     (h : W.PlacedAs tf pf) (hm : tf.core.id = 1) :
-    guardsB W.slots pf.fn.frameSize none W.slots.keys.groups pf.fn.body = true := by
+    guardsB W.slots pf.fn.frameSize false W.slots.keys.groups pf.fn.body = true := by
   obtain ⟨rest, hpl⟩ := h.head hW hm
   have hkeys := hW.keys
   simp only [keysB, keysMainB, hpl, Bool.and_eq_true] at hkeys

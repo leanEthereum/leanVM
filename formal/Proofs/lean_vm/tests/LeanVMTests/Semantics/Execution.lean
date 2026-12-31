@@ -14,7 +14,7 @@ Fixtures: a product of two words with all three limbs (`mulX`, `mulY`, `mulXY`) 
 `ValidExecution`; from leanVM's executor tests, `halts_in_the_final_state` (`cpu/mod.rs`):
 the machine halts in the final state `(g^(N_prog - 1), 1)`, so a `JUMP` in the last slot, reached
 in another frame, is a step of a valid execution, and a `SET_CONSTANT` there leaves no valid
-execution, whatever the memory. Also a taken `JUMP`; a `DEREF` in `pc` mode;
+execution, whatever the memory. Also a taken `JUMP`; a `DEREF`;
 the rejections of failed reads, a step from the final state, the last slot reached with a wrong
 frame pointer, an out-of-range `DEREF` cell, a `JUMP` destination outside `K`. The `KECCAK` step
 has its own tests, `Semantics/Keccak.lean`.
@@ -173,7 +173,7 @@ example : run oneJumpProg mulImage 1 Registers.initial = none :=
 
 /-- Sixteen cells. `JUMP` reads `c, d, f` at `2, 3, 4` (all in `K`), or `c = 0` at `12` and
 `d = y ∉ K` at `13`; `DEREF` reads the pointer `g^7` at `5`, its local cell at `6`, and the
-target `g² · pc` at `7`; the `JUMP` to the last slot reads `g` at `14`. -/
+target at `7`, which holds another word; the `JUMP` to the last slot reads `g` at `14`. -/
 def ctlImage : MemoryImage 4 := fun i ↦
   match (i : ℕ) with
   | 2 => E.ofLimbs 1 0 0
@@ -226,92 +226,51 @@ example : step (oneStep (.jump (addressOfIndex 2) (addressOfIndex 13) (addressOf
 /-- The pointer cell holds the address `g^7`. -/
 theorem ctl_pointer : (ctlImage ⟨5, by decide⟩).limb 0 = addressOfIndex 7 := by decide +kernel
 
-/-- A `DEREF` in `pc` mode at `pc = 1`: the pointer `g^7` is in `K`, the local cell is read,
-and `mem[g^7 · 1] = g² · 1`. The kernel decides an `E` equality only against a word in
-`E.ofLimbs` form, so the `DEREF` source is put in that form first
-(`ofK_eq_ofLimbs`). -/
-example : step (oneStep (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .pc)) ctlImage ⟨1, 1⟩ = some
-    ⟨g, 1⟩ := by
-  rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) (fetch_one _)]
-  show execute ctlImage ⟨1, 1⟩ (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .pc) = _
-  simp only [execute, executeWith, one_mul, mul_one, read_lit ctlImage 5, Option.bind_eq_bind,
-    Option.bind_some, ctl_pointer, read_lit ctlImage 6, read_lit ctlImage 7, derefSource,
-    ofK_eq_ofLimbs]
-  decide +kernel
-
-/-- Change only the target cell so the same pointer and local reads exercise `cell` mode. -/
-def derefCellImage : MemoryImage 4 := fun i ↦
+/-- The image whose target cell `7` holds the local cell's word. -/
+def derefImage : MemoryImage 4 := fun i ↦
   if i.val = 7 then ctlImage ⟨6, by decide⟩ else ctlImage i
 
-theorem derefCell_pointer : (derefCellImage ⟨5, by decide⟩).limb 0 = addressOfIndex 7 :=
+theorem deref_pointer : (derefImage ⟨5, by decide⟩).limb 0 = addressOfIndex 7 :=
   by decide +kernel
 
-/-- `cell` mode copies the local cell value to the pointed-to target. -/
-example : step (oneStep (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .cell)) derefCellImage
-    ⟨1, 1⟩ =
+/-- A `DEREF` at `pc = 1`: the pointer `g^7` is in `K`, and the target `mem[g^7 · 1]` holds the
+local cell's word. -/
+example : step (oneStep (.deref (addressOfIndex 5) 1 (addressOfIndex 6))) derefImage ⟨1, 1⟩ =
     some ⟨g, 1⟩ := by
   rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) (fetch_one _)]
-  show execute derefCellImage ⟨1, 1⟩ (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .cell) = _
-  simp only [execute, executeWith, one_mul, mul_one, read_lit derefCellImage 5,
-    Option.bind_eq_bind, Option.bind_some, derefCell_pointer, read_lit derefCellImage 6,
-    read_lit derefCellImage 7, derefSource]
+  show execute derefImage ⟨1, 1⟩ (.deref (addressOfIndex 5) 1 (addressOfIndex 6)) = _
+  simp only [execute, executeWith, one_mul, mul_one, read_lit derefImage 5,
+    Option.bind_eq_bind, Option.bind_some, deref_pointer, read_lit derefImage 6,
+    read_lit derefImage 7]
   decide +kernel
 
-/-- Change the target to the frame pointer embedded in `E`; the local cell is still read. -/
-def derefFpImage : MemoryImage 4 := fun i ↦
-  if i.val = 7 then E.ofLimbs 1 0 0 else ctlImage i
-
-theorem derefFp_pointer : (derefFpImage ⟨5, by decide⟩).limb 0 = addressOfIndex 7 :=
-  by decide +kernel
-
-/-- `fp` mode stores the current frame pointer at the target. -/
-example : step (oneStep (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .fp)) derefFpImage ⟨1, 1⟩ =
-    some ⟨g, 1⟩ := by
-  rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) (fetch_one _)]
-  show execute derefFpImage ⟨1, 1⟩ (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .fp) = _
-  simp only [execute, executeWith, one_mul, mul_one, read_lit derefFpImage 5,
-    Option.bind_eq_bind, Option.bind_some, derefFp_pointer, read_lit derefFpImage 6,
-    read_lit derefFpImage 7, derefSource, ofK_eq_ofLimbs]
-  decide +kernel
-
-/-- The same image cannot satisfy `cell` mode: its target differs from the local cell. -/
-example : step (oneStep (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .cell)) ctlImage ⟨1, 1⟩ =
+/-- A target that differs from the local cell is rejected. -/
+example : step (oneStep (.deref (addressOfIndex 5) 1 (addressOfIndex 6))) ctlImage ⟨1, 1⟩ =
     none := by
   rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) (fetch_one _)]
-  show execute ctlImage ⟨1, 1⟩ (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .cell) = none
+  show execute ctlImage ⟨1, 1⟩ (.deref (addressOfIndex 5) 1 (addressOfIndex 6)) = none
   simp only [execute, executeWith, one_mul, mul_one, read_lit ctlImage 5, Option.bind_eq_bind,
-    Option.bind_some, ctl_pointer, read_lit ctlImage 6, read_lit ctlImage 7, derefSource]
+    Option.bind_some, ctl_pointer, read_lit ctlImage 6, read_lit ctlImage 7]
   decide +kernel
 
-/-- The same target also differs from the frame pointer required by `fp` mode. -/
-example : step (oneStep (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .fp)) ctlImage ⟨1, 1⟩ =
-    none := by
-  rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) (fetch_one _)]
-  show execute ctlImage ⟨1, 1⟩ (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .fp) = none
-  simp only [execute, executeWith, one_mul, mul_one, read_lit ctlImage 5, Option.bind_eq_bind,
-    Option.bind_some, ctl_pointer, read_lit ctlImage 6, read_lit ctlImage 7,
-    derefSource, ofK_eq_ofLimbs]
-  decide +kernel
-
-/-- Every mode rejects a pointer whose upper limbs are nonzero, before using it as an address. -/
+/-- A pointer whose upper limbs are nonzero is rejected, before it is used as an address. -/
 def nonKPointerImage : MemoryImage 4 := fun i ↦
   if i.val = 5 then E.ofLimbs (addressOfIndex 7) 1 0 else ctlImage i
 
-example : step (oneStep (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .cell)) nonKPointerImage
+example : step (oneStep (.deref (addressOfIndex 5) 1 (addressOfIndex 6))) nonKPointerImage
     ⟨1, 1⟩ =
     none := by
   rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) (fetch_one _)]
-  show execute nonKPointerImage ⟨1, 1⟩ (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .cell) = none
+  show execute nonKPointerImage ⟨1, 1⟩ (.deref (addressOfIndex 5) 1 (addressOfIndex 6)) = none
   simp only [execute, executeWith, one_mul, read_lit nonKPointerImage 5, Option.bind_eq_bind,
     Option.bind_some]
   decide +kernel
 
-/-- The same `DEREF` with its local cell `g^16` out of range is invalid, although `pc` mode
-ignores the cell's value. -/
-example : step (oneStep (.deref (addressOfIndex 5) 1 (addressOfIndex 16) .pc)) ctlImage ⟨1, 1⟩ =
+/-- A `DEREF` whose local cell `g^16` is out of range is invalid. -/
+example : step (oneStep (.deref (addressOfIndex 5) 1 (addressOfIndex 16))) ctlImage ⟨1, 1⟩ =
     none := by
   rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) (fetch_one _)]
-  show execute ctlImage ⟨1, 1⟩ (.deref (addressOfIndex 5) 1 (addressOfIndex 16) .pc) = _
+  show execute ctlImage ⟨1, 1⟩ (.deref (addressOfIndex 5) 1 (addressOfIndex 16)) = _
   simp only [execute, executeWith, one_mul, mul_one, read_lit ctlImage 5, Option.bind_eq_bind,
     Option.bind_some, Option.bind_none, read_sixteen]
   decide +kernel

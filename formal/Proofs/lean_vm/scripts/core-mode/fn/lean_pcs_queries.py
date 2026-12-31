@@ -23,23 +23,23 @@ def reads(base, eqw, queries, tabs, hi):
 
 
 # every query's fold, written at its return
-_FOLDS = run(cell(Q_FOLD, [(5, 1)]), num(0), ex(7), 1, 0)
+_FOLDS = run(cell(Q_FOLD, [(6, 1)]), num(0), ex(8), 1, 0)
 
 
 # `lean_pcs_queries(cap, flags, eqw, queries, tabs, n_g)`, returning `0`
 def _main(base):
-    pre, preR = reads(base, 4, 5, 6, ex(7))
-    return sig(range(8), None, [8], pre=pre, preR=preR, postR=[_FOLDS])
+    pre, preR = reads(base, 5, 6, 7, ex(8))
+    return sig(6, 1, pre=pre, preR=preR, postR=[_FOLDS])
 
 
 # its loop (`xi, n_g, links, queries, n_last, eqw, tabs, cap, flags`): records `1 .. e(xi)` written by the iterations
 # before, record `0`'s windows' pointer by the caller. The cells behind a record's windows and leaf pointers are its
 # semantic precondition's (`RecPtr`).
 def _loop(base):
-    pre, preR = reads(base, 7, 5, 8, ex(6, 1))
-    rec = lambda k: _P.records(4, 2, k)
+    pre, preR = reads(base, 8, 6, 9, ex(7, 1))
+    rec = lambda k: _P.records(5, 3, k)
     preR += [rec(k) for k in (REC_WINS, REC_FOLD, REC_LEAF, REC_REST)]
-    return sig(range(11), 11, [], pre=pre + [cell(REC_WINS, [(4, 1)])], preR=preR, term=[lt(ex(2), ex(3))])
+    return sig(9, 0, pre=pre + [cell(REC_WINS, [(5, 1)])], preR=preR, term=[lt(ex(3), ex(4))])
 
 
 CONTRACTS = {}

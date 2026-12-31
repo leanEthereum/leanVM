@@ -104,9 +104,10 @@ theorem limbs_entryAddrR_le (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) 
   have h0 : keyBase + j < keyBase ^ 2 := by
     have : keyBase * 2 ≤ keyBase * keyBase := Nat.mul_le_mul_left _ keyBase_pos
     rw [pow_two]; unfold keyBase at this ⊢; omega
-  have hv1 := packWordsR_lt d L na (fp * Parameters.g * Parameters.g) (keyBase + j) 2 h0
-    (by omega)
-  generalize packWordsR d L (fp * Parameters.g * Parameters.g) na (keyBase + j) = p at *
+  have hv1 := packWordsR_lt d L na (fp * Parameters.g * Parameters.g * Parameters.g) (keyBase + j) 2
+    h0 (by omega)
+  generalize packWordsR d L (fp * Parameters.g * Parameters.g * Parameters.g) na (keyBase + j) = p
+    at *
   have hsep : p.1 * keyBase + keySep < keyBase ^ (2 + 3 * na + 1) :=
     push_lt (by unfold keySep keyBase; omega) hv1
   have hv2 := packWordsR_lt d L nr p.2 (p.1 * keyBase + keySep) (2 + 3 * na + 1) hsep
