@@ -175,7 +175,7 @@ fn straight_line(g: &mut Source, counts: [usize; 6], main_frame: u32) -> (isa::P
                 o3: fresh,
             },
             4 => {
-                ops.push(Op::Jump { oc: 4, od: a, of: b });
+                ops.push(Op::Jump { oc: 4, od: 2, of: 2 });
                 continue;
             }
             _ => {

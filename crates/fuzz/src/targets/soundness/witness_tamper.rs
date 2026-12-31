@@ -101,6 +101,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     tamper::disarm();
     let edits = edits.borrow().clone();
     if edits.is_empty() || edits.iter().all(|e| e.before == e.after) {
+        ctx.note("edit left the witness as it was");
         return Ok(());
     }
     let what = |e: &Edit| match e.table {
@@ -118,8 +119,8 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
             ));
             return Ok(());
         }
-        Err(_) => {
-            ctx.note("tampering prover panicked");
+        Err((_, location)) => {
+            ctx.note(format!("tampering prover panicked at {location}"));
             return Ok(());
         }
     };

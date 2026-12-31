@@ -75,7 +75,14 @@ impl Honest {
     /// tier proves alike, so one honest proof per fixture and rate covers them.
     pub fn is_honest(&self, ctx: &Ctx, proof: &[u8]) -> Result<bool, Finding> {
         if self.fixture.is_none() {
-            return Ok(proof == self.proof);
+            // A leaf aggregate's statement does not depend on the rate.
+            for rate in verifier::MIN_LOG_INV_RATE..=verifier::MAX_LOG_INV_RATE {
+                let guest = honest(ctx, GUEST, rate)?;
+                if guest.public_input == self.public_input && guest.proof == proof {
+                    return Ok(true);
+                }
+            }
+            return Ok(false);
         }
         for fixture in fixtures(ctx) {
             if lean_vm_core::cpu::public_input_bytes(&fixture.public_input) != self.public_input

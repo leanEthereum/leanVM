@@ -111,13 +111,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
                 script.push(Step::Root);
                 at += 32;
             }
-            3 => {
-                let (got, w) = (ps.sample().to_limbs(), want.sample());
-                all(&[("ProverState::sample", got == w)], || {
-                    format!("challenge {} of the script", script.len())
-                })?;
-                script.push(Step::Sample(w));
-            }
+            3 => sample(&mut ps, &mut want, &mut script)?,
             _ => {
                 let bits = bits(src);
                 ctx.note(format!("grind {}", if bits < 10 { "serial" } else { "pooled" }));
@@ -130,6 +124,8 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
                     at += 24;
                 }
                 script.push(Step::Grind(bits));
+                // A grind is followed by a challenge.
+                sample(&mut ps, &mut want, &mut script)?;
             }
         }
     }
@@ -143,6 +139,15 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     }
     read_back(&proof, iv, public_input, &script)
 }
+/// A challenge, the prover's against the reference.
+fn sample(ps: &mut ProverState, want: &mut Duplex, script: &mut Vec<Step>) -> Outcome {
+    let (got, w) = (ps.sample().to_limbs(), want.sample());
+    script.push(Step::Sample(w));
+    all(&[("ProverState::sample", got == w)], || {
+        format!("challenge {} of the script", script.len())
+    })
+}
+
 /// The verifier reads the script back: the same challenges, every grind passes, nothing left over.
 fn read_back(proof: &[u8], iv: Digest, public_input: Digest, script: &[Step]) -> Outcome {
     let mut t = Transcript::new(proof, iv, public_input, true);

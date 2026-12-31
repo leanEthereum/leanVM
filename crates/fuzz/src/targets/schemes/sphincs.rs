@@ -7,6 +7,7 @@ use super::reference::*;
 use super::{all, honest, refuse};
 use crate::{Ctx, Finding, Outcome, Source};
 use lean_sphincs::{LeanSphincsExpandedSecretKey as Key, LeanSphincsPublicKey, LeanSphincsSignature, Message, verify};
+use std::cell::RefCell;
 use std::rc::Rc;
 
 const V: usize = 40;
@@ -178,13 +179,16 @@ impl Spec {
     }
 }
 
+/// A seed's key, and the specification's.
+type Keys = Rc<(Key, Spec)>;
+
 thread_local! {
-    /// Keys by seed, theirs and the specification's: a key hashes `2^10` one-time keys.
-    static CACHE: std::cell::RefCell<Vec<([u8; 32], Rc<(Key, Spec)>)>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// Keys by seed: a key hashes `2^10` one-time keys.
+    static CACHE: RefCell<Vec<([u8; 32], Keys)>> = const { RefCell::new(Vec::new()) };
 }
 
 /// The key of `seed`, and whether it was just made.
-fn key(seed: [u8; 32]) -> Result<(Rc<(Key, Spec)>, bool), Finding> {
+fn key(seed: [u8; 32]) -> Result<(Keys, bool), Finding> {
     if let Some((_, key)) = CACHE.with_borrow(|keys| keys.iter().find(|(s, _)| *s == seed).cloned()) {
         return Ok((key, false));
     }
@@ -288,7 +292,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     )
 }
 
-/// The public key of a cached seed other than `seed`, or of a byte from it.
+/// The public key of a cached seed other than `seed`, else of `seed` with one bit flipped.
 fn key_of_other(src: &mut Source, seed: [u8; 32]) -> Result<LeanSphincsPublicKey, Finding> {
     let cached = CACHE.with_borrow(|keys| keys.iter().map(|(s, _)| *s).find(|s| *s != seed));
     match cached {

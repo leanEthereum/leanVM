@@ -56,12 +56,13 @@ enum Custom {
 }
 
 pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
-    let case = build(src, ctx);
+    let (case, alike) = build(src, ctx);
     check(src, ctx, &case, "isa-loop")?;
-    serial_matches(src, ctx, &case)
+    serial_matches(src, ctx, &case, alike)
 }
 
-fn build(src: &mut Source, ctx: &Ctx) -> Case {
+/// The case, and whether its loops' iterations are all alike.
+fn build(src: &mut Source, ctx: &Ctx) -> (Case, bool) {
     let public_input = src.public_input();
     let mut prog = Prog::new(STATIC_BASE);
     // Functions, the last one now and then with a loop of its own: a loop nested in the loop that calls it.
@@ -81,10 +82,11 @@ fn build(src: &mut Source, ctx: &Ctx) -> Case {
             main.step(src, &mut prog);
         }
     }
+    let alike = !notes.iter().any(|n| n.starts_with("unlike"));
     for n in notes {
         ctx.note(n);
     }
-    finish(src, prog, main, public_input, false)
+    (finish(src, prog, main, public_input, false), alike)
 }
 
 /// A loop run from `host`, which goes on past it: in `main`, its entries drawn here; in a function (`in_fn`), whose
@@ -141,6 +143,12 @@ pub fn one_loop(
     let extra_alloc = src.bool();
     // An iteration in a spare frame past the others.
     let detour = (frames == Frames::Hinted && src.chance(1, 4)).then(|| src.range(1, n - 1).max(1));
+    if extra.iter().any(|&x| x) {
+        notes.push("unlike: extra path".into());
+    }
+    if detour.is_some() {
+        notes.push("unlike: detour".into());
+    }
 
     // The host: reserve or point to the first frame, write its argument, enter.
     let a0 = src.edgy_u64().max(1);
@@ -287,6 +295,9 @@ pub fn one_loop(
                     len: 1,
                 });
                 let until = if src.bool() { n } else { src.below(n) };
+                if until < n {
+                    notes.push("unlike: argument".into());
+                }
                 customs.push((
                     name,
                     Custom::Arg {
@@ -342,6 +353,9 @@ pub fn one_loop(
     if !in_fn && src.chance(1, 4) {
         let size = src.range(1, 40) as u32;
         let odd = src.bool().then(|| (src.below(n), src.range(1, 40) as u32));
+        if odd.is_some() {
+            notes.push("unlike: buffer size".into());
+        }
         let name = prog.stream();
         let (c, ptr) = (body.fresh(1), body.fresh(1));
         body.hint(RHint::WitnessStack {
@@ -534,7 +548,7 @@ pub fn one_loop(
     // Entries past the last iteration, which no hint pops.
     let surplus = if src.chance(1, 6) { src.range(1, 40) } else { 0 };
     if surplus > 0 {
-        notes.push("loop stream surplus".into());
+        notes.push("unlike: stream surplus".into());
     }
     let surplus = (0..surplus).map(|_| match frames {
         Frames::Hinted => vec![addr(fp(n)), addr(fp(n)), word(1), word(0)],
@@ -604,7 +618,7 @@ fn serial(program: &Program) -> Program {
 
 /// The run as the executor gives it and as the serial executor does: the same memory, cycles and rows, and with
 /// chance the same proof.
-fn serial_matches(src: &mut Source, ctx: &Ctx, case: &Case) -> Outcome {
+fn serial_matches(src: &mut Source, ctx: &Ctx, case: &Case, alike: bool) -> Outcome {
     let serial_program = serial(&case.program);
     let w: &Witness = &case.witness;
     lean_vm_core::cpu::__take_segment_loops();
@@ -618,6 +632,9 @@ fn serial_matches(src: &mut Source, ctx: &Ctx, case: &Case) -> Outcome {
             "segments: {}",
             if merged == dispatched { "merged" } else { "fell back" }
         ));
+        if alike && merged < dispatched {
+            ctx.note("segments: alike loop fell back");
+        }
         ctx.note(format!("segments: 2^{} per loop", (segments / dispatched).ilog2()));
     }
     let b = honest::execute(&serial_program, w, case.public_input)?;
