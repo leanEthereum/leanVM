@@ -266,7 +266,7 @@ example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 179)) =
         (.mk { odd := true, two := true })).toLeanIsaInstruction :=
   guest_fetch_of stmtDigest_mem (i := 179) (by decide +kernel) rfl (by decide +kernel)
 
-/-- `main`'s first instruction, `fp[2] = 1`, its own pointer. -/
+/-- `main`'s first instruction, `fp[2] = 1`, its own frame pointer. -/
 example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInstruction.set 2 1 0
     0).toLeanIsaInstruction :=
   guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 0) (by decide +kernel) rfl
@@ -294,17 +294,17 @@ example : stmtDigest.code[180]? = some (OffsetInstruction.jump 155 0 1) := by
 /-! ### `KECCAK`'s cells in offset form -/
 
 /-- `sp_layer`'s value step reads its cells at these offsets. -/
-example : keccakIns 2 53 4 56 56 54 56 5 31 =
-    [2, 53, 4, 56, 56, 57, 58, 59, 54, 56, 57, 58, 59, 5, 6, 31, 32] := by decide
+example : keccakIns 3 53 5 56 56 54 56 6 31 =
+    [3, 53, 5, 56, 56, 57, 58, 59, 54, 56, 57, 58, 59, 6, 7, 31, 32] := by decide
 
 /-- The instruction's read cell `c` is at the offset `keccakIns` lists, its written cell `k` at
 `out + k`. -/
 example (c : Fin 17) :
     keccakInputCellOffset
-        (quad (addressOfIndex 2) (addressOfIndex 53) (addressOfIndex 4) (addressOfIndex 56))
+        (quad (addressOfIndex 3) (addressOfIndex 53) (addressOfIndex 5) (addressOfIndex 56))
         (addressOfIndex 56) (addressOfIndex 54) (addressOfIndex 56)
-        (pair (addressOfIndex 5) (addressOfIndex 31)) c =
-      addressOfIndex ((keccakIns 2 53 4 56 56 54 56 5 31).getD c 0) := by
+        (pair (addressOfIndex 6) (addressOfIndex 31)) c =
+      addressOfIndex ((keccakIns 3 53 5 56 56 54 56 6 31).getD c 0) := by
   rw [keccakInputCellOffset_gpow, keccakIns_getD _ _ _ _ _ _ _ _ _ c.isLt]
 
 example (k : ℕ) : g ^ k * addressOfIndex 57 = addressOfIndex (57 + k) := keccakOutOffset_gpow 57 k
