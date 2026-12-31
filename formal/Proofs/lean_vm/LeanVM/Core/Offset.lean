@@ -40,19 +40,16 @@ inductive OffsetInstruction
 /-- A `KECCAK`'s flags as the Lean term the generated data writes where the expected type is
 `KeccakFlags`, by the names of the tables' rows: `(.mk .head .value)`, `(.mk (.packed 1) (.state (.packed 2)))`. -/
 def keccakFlagsTerm (f : KeccakFlags) : String :=
-  let packed := fun p ↦ s!"(.packed {p})"
-  let read := match f.read with
+  let layout : ℕ → String
     | 0 => ".even"
     | 1 => ".odd"
     | 2 => ".head"
-    | l => packed (l.val - 3)
-  let write := match f.write with
-    | 0 => "(.state .even)"
-    | 1 => "(.state .odd)"
-    | 7 => ".two"
-    | 8 => ".value"
-    | w => if w.val < 7 then s!"(.state {packed (w.val - 2)})" else s!"(.cut {w.val - 9})"
-  s!"(.mk {read} {write})"
+    | l => s!"(.packed {l - 3})"
+  let write := match f.write.val with
+    | 8 => ".two"
+    | 9 => ".value"
+    | w => if w < 8 then s!"(.state {layout w})" else s!"(.cut {w - 10})"
+  s!"(.mk {layout f.read.val} {write})"
 
 /-- The padding instruction, `SET fp[0] = 0`. -/
 def OffsetInstruction.padding : OffsetInstruction := .set 0 0 0 0
