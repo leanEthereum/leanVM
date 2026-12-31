@@ -672,10 +672,10 @@ example {A : RandomPermutationAdversaryVcv} {Q : ℕ}
         (Q + 2 ^ 14 : ENNReal) ^ 2 * (2 : ENNReal)⁻¹ ^ 255 :=
   knowledgeSoundness_holds_vcv A Q hA
 
-/-- The numbers: `13786 · 2^30` permutation calls of the verifier, the transfer's `q² / 2^508`. -/
+/-- The numbers: `13799 · 2^30` permutation calls of the verifier, the transfer's `q² / 2^508`. -/
 example (q : ℕ) : rpmError q = (q ^ 2 : ENNReal) / 2 ^ 508 := rfl
 
-example : verifierPermCalls = 13786 * 2 ^ 30 := rfl
+example : verifierPermCalls = 13799 * 2 ^ 30 := rfl
 
 example : KnowledgeSoundnessVcv transcriptExtractor := knowledgeSoundness_holds_vcv
 
