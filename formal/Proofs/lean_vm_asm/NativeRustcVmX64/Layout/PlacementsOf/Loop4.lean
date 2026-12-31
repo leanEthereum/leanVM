@@ -72,9 +72,9 @@ theorem sub6_eval (x : BitVec 64) (h : 6 ≤ x.toNat) :
   rw [e, BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; exact h)]
   rfl
 
-/-- The stack's log-size, at most `44`: the stacked columns fit `2^44` words. -/
-theorem log2Ceil_le_44 (κ : Nat → Nat) (hk : ∀ c < 260, κ c ≤ 36) :
-    log2Ceil (sumF κ 0) ≤ 44 := by
+/-- The stack's log-size, at most `45`: the stacked columns fit `2^45` words. -/
+theorem log2Ceil_le_45 (κ : Nat → Nat) (hk : ∀ c < 260, κ c ≤ 36) :
+    log2Ceil (sumF κ 0) ≤ 45 := by
   have := sumF_le κ 0 hk
   unfold log2Ceil
   exact bitLength_le (by omega)
@@ -82,8 +82,8 @@ theorem log2Ceil_le_44 (κ : Nat → Nat) (hk : ∀ c < 260, κ c ≤ 36) :
 section
 variable [Labels] {m0 : MachineData}
 
-theorem Facts.L_le (hF : Facts m0) : log2Ceil (sumF (κ m0) 0) ≤ 44 :=
-  log2Ceil_le_44 _ fun _ hc ↦ hF.κ_le hc
+theorem Facts.L_le (hF : Facts m0) : log2Ceil (sumF (κ m0) 0) ≤ 45 :=
+  log2Ceil_le_45 _ fun _ hc ↦ hF.κ_le hc
 
 end
 
@@ -111,7 +111,7 @@ theorem to4 (hp : Placed code k) (hF : Facts m0) {st : MachineState}
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b31Offset) ∧
       I4 m0 0 s.data) st := by
   set L := log2Ceil (sumF (κ m0) 0) with hL
-  have hL44 : L ≤ 44 := hF.L_le
+  have hL45 : L ≤ 45 := hF.L_le
   obtain ⟨hok, hmem, hax, h14, hdx, hsi, hK⟩ := ok_b30
   refine step0 hF (b30_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b30 nofun hpc hI.b hok hmem
     fun st1 hm1 hpc1 hb1 hd1 ↦ .done _ ⟨hpc1.trans rfl, ?_⟩
