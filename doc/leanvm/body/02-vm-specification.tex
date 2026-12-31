@@ -84,7 +84,7 @@ Instruction & Operands & Semantics\\
 
 \texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits.
 
-\emph{Bytes.} Byte $j$ of a lane is its bits $8j$ to $8j+7$, and byte $j$ of a limb its coefficients of $x^{8j}$ to $x^{8j+7}$. A state is $200$ bytes, lane $0$ first, and $[a,b)$ is its bytes $a$ to $b-1$. A word is $24$ bytes, limb $c_0$ first. It \emph{holds $n$ bytes} when its bytes after the first $n$ are zero.
+\emph{Bytes.} Byte $j$ of a lane is its bits $8j$ to $8j+7$, and byte $j$ of a limb its coefficients of $x^{8j}$ to $x^{8j+7}$. A state is $200$ bytes, lane $0$ first. A word is $24$ bytes, limb $c_0$ first. It \emph{holds $n$ bytes} when its bytes after the first $n$ are zero.
 
 \emph{Input.} \texttt{KECCAK} reads nine \emph{message words} $\loc{o_0},\dots,\loc{o_8}$, then four \emph{capacity words} $\loc{\gen^{k}\cdot o_{\mathit{cap}}}$, $k<4$. The input state is their bytes, laid end to end. A capacity word holds $16$ bytes, and a message word the number that the \emph{input layout} gives:
 \begin{center}
