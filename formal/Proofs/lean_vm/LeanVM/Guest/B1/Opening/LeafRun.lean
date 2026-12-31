@@ -261,12 +261,6 @@ theorem highOf_eq {ks : List (ℕ × ℕ × ℕ)} {d : ℕ} : ∀ {b : V}, highO
   | ⟨[], _ + 1, _⟩, h => by simp [highOf] at h
   | ⟨_ :: _, _, _⟩, h => by simp [highOf] at h
 
-/-- A value numbered below another is a sum's check, else the sum defines it. -/
-theorem blt_of_isN {k : ℕ} {d a : V} (hd : isN k d = true) (ha : below k a = true) : Nat.blt d.idx a.idx = false := by
-  obtain ⟨j, hj, rfl⟩ := below_eq ha
-  rw [isN_eq hd]
-  exact Bool.eq_false_iff.mpr fun h ↦ by have : k < j := Nat.blt_eq.mp h; omega
-
 /-- A load of `spec`: its pointer a parameter of `spec`, its offset in that parameter's range. -/
 theorem loadOk_eq {spec : List (ℕ × ℕ × ℕ)} {p : V} {off : ℕ} (h : loadOk spec p off = true) :
     ∃ q ∈ spec, p = .n q.1 ∧ q.2.1 ≤ off ∧ off < q.2.2 := by
