@@ -13,6 +13,7 @@ import LeanVM.Core.Value.KeccakDuplex
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Find
 import Mathlib.Data.List.GetD
+import LeanVM.Facts.LayoutNumbers
 
 /-!
 # `keccak_claims`, soundly
@@ -85,7 +86,7 @@ theorem keccak_claims_holds (rd : Reader) : keccak_claims_SpecP coreProgram rd :
   obtain ⟨S0, hc0, hk⟩ := StartOf.of_ptrOf h hS
   rw [perm_congr_capOf hc0, ← squeeze_fst] at hk
   -- the word places
-  obtain ⟨xs, hxl, hxr, hwts, hk⟩ := kcW_sound 63 0 [] hk
+  obtain ⟨xs, hxl, hxr, hwts, hk⟩ := kcW_sound lit% nVirtualCols 0 [] hk
   rw [pow_zero, mul_one] at hxr
   have hxs : xs = outs ++ ins :=
     readsAt_unique hxr hw (by rw [hxl, List.length_append, ho, hi]; rfl)
