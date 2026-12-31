@@ -68,9 +68,11 @@ theorem sides_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
   have B : SideRegs m0 m pt := ⟨A.x19,A.x20,A.x22,A.x23,A.x24⟩
   have hm : Match (sideEnv m0 m) sClear m := match_side h A.fr
     ⟨congrArg UInt64.toBitVec A.x19 |>.trans (by rw [eval_ptr_off (by rfl)]; simp),
-      A.x29.trans (eval_ptr_off (by rfl) _).symm, trivial⟩
-    (List.forall_mem_map.mpr fun j hj ↦ (read_word (A.spill j (List.mem_range.mp hj))).trans
-      (by rw [Env.base_ofMachine (hb := rfl)]; rfl))
+      A.x29.trans ((eval_ptr_off (by rfl) _).trans
+        (congrArg (_ + ·) (BitVec.ofInt_natCast 64 40592))).symm, trivial⟩
+    (allOf_of (List.forall_mem_map.mpr fun j hj ↦
+      (read_word (A.spill j (List.mem_range.mp hj))).trans
+        (congrArg (_ + ·) (BitVec.ofInt_natCast 64 (20296 * (j + 3)))).symm))
   refine exec_then (b53_in_code.trans hp.1 (by simp [b53])) run_b53 hwf hm fun st hm' hpc ↦ ?_
   obtain ⟨sp53, wr, miss, regs, wz⟩ := cert53
   obtain ⟨hf',hs⟩ := side_block h A.fr hm hm' sp53 (by decide) wr
