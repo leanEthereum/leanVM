@@ -94,8 +94,9 @@ def insertionSortStack : Nat := 0
 /-- The stack `stack_offsets` uses: 64 bytes of saved registers and 784 bytes of locals
 (`memset`, `insertion_sort` and `bit_length` use none). -/
 def stackOffsetsStack : Nat := 64 + 784 + insertionSortStack + bitLengthStack
-/-- `column_kappas` uses no stack. -/
-def columnKappasStack : Nat := 0
+/-- The stack `column_kappas` uses: 64 bytes of saved registers and its 2080-byte result
+(`memset` and `memcpy` use none). -/
+def columnKappasStack : Nat := 64 + 2080
 /-- The stack `placements_of` uses: 80 bytes of saved registers, 4432 bytes of locals,
 and `stack_offsets`'s stack. -/
 def placementsOfStack : Nat := 80 + 4432 + stackOffsetsStack
@@ -255,13 +256,12 @@ def StackOffsetsPost (m m' : MachineData) : Prop :=
     else m'.regs.X0 = 0) ∧
     Changes m m' stackOffsetsStack o (8 * m.regs.X3.toNat) ∧ Saved m m'
 
-/-- `column_kappas`' precondition: the output's `260` words at X0, the six heights at X3, the
-keccak table's `+ qkeccakSlotBits` not wrapping. -/
+/-- `column_kappas`' precondition: the output's `260` words at X0, the six heights at X3, both off
+the stack. -/
 def ColumnKappasPre (m : MachineData) : Prop :=
-  let o := m.regs.X0.toBitVec; let h := m.regs.X3.toBitVec
-  Readable m o kappasBytes ∧ Readable m h (8 * nTables) ∧ Apart o kappasBytes h (8 * nTables) ∧
-    (natsOf m m.regs.X3 nTables).getD LeanVM.Protocol.Verifier.opKeccak 0 +
-      LeanVM.Protocol.Verifier.qkeccakSlotBits < 2 ^ 64
+  let o := m.regs.X0.toBitVec; let h := m.regs.X3.toBitVec; let s := columnKappasStack
+  StackOk m s ∧ Readable m o kappasBytes ∧ OffStack m o kappasBytes s ∧
+    Readable m h (8 * nTables) ∧ OffStack m h (8 * nTables) s
 
 /-- `column_kappas`' postcondition. -/
 def ColumnKappasPost (m m' : MachineData) : Prop :=
