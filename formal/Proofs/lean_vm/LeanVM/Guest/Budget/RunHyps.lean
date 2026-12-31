@@ -39,7 +39,8 @@ the frame runs fit their frames, consecutively, one value a cell), and `main`'s 
 `guest_run_hyps`: at such a world, for the node relation within the deployed limits, B1's tree of
 `main` (`mainCompletePE_deployed`, `mainExactHyp`), on the memory image of its layout and the statement's
 public input, is a run with `RunHyps`, within the deployed budget's words and instructions (`Deployed.cnt`),
-its pops the honest pushes, every node exact, its heap hints in its data. The words are at most `2^27` at the deployed limits (`Budget.words_le`), so the memory is at most `2^27` words.
+its pops the honest pushes, every node exact, its heap hints in its data. The words are at most `2^27` at the
+deployed limits (`Budget.words_le`), so the memory is at most `2^27` words.
 
 `progCost_reT`: when the world's cost of each function is the deployed count of its path
 (`Deployed.pathCountN`) and `__jump_tables` writes `Data.jtEarly` slots, the world's budget of the

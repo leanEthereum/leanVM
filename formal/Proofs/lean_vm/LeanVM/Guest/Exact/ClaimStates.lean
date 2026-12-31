@@ -22,7 +22,7 @@ import LeanVM.Guest.B1.Common.Find
 over states and a last block, each continuing where the one before stopped:
 
 * `__loop0` from `S` over `n₀` iterations, `__loop1` from `S·n₀^K` over `n₁`, the last block from `S·n₀^K·n₁^K`
-  (`K = 13`, or `14` with a child's last claim beside each state);
+  (`K = 13`, or `14` in `child_claim_list_mono`, which keeps the pointer of the last claim read beside each state);
 * each iteration's state is the last `KECCAK`'s of the one before (`stateLoopOk`), so the word `8` a block loads holds
   `8` bytes (`loop_state`), or it is one of the zeros, when the loops before ran no iteration.
 

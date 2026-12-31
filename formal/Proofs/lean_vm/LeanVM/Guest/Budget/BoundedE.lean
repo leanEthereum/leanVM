@@ -20,8 +20,8 @@ The tree-predicate forms carry any predicate through their composition (`kidsFro
 `kidsFromInT_of_kidsDTBR`), and `RelAtInT.every_of_walk` puts a node satisfying `Every Q` on
 its callees' trees satisfying `T ∧ Every Q`. At a callee all of whose valid trees satisfy it, `andEvery` adds it:
 on every memory (`EveryAll`) for the forms whose predicate does not read the memory, on the memory served (`EveryOn`)
-for the others. `everyAll_exact`: a function passing `exactFree` is exact on every memory; `everyOn_exactWhen`: one whose every
-valid tree is exact (`ExactWhen`), on the memory served.
+for the others. `everyAll_exact`: a function passing `exactFree` is exact on every memory; `everyOn_exactWhen`:
+one whose every valid tree is exact (`ExactWhen`), on the memory served.
 -/
 
 namespace LeanVM.Guest.B1

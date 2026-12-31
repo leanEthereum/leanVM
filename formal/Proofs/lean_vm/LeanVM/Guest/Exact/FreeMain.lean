@@ -15,9 +15,9 @@ public import LeanVM.Guest.Data.NameStrings
 
 `exponent_tables`, `statement_digest`, `da_verify`, `main_loop0`, `main_loop1`, `main_loop2` and `main_loop6` pass
 `exactFree`, so every valid tree of one is exact on every reader: the limbs `statement_digest` hints (`pack_pair`) are
-read by a `KECCAK` (`pinsPairTop`, `pinsPairLow`), whole or in halves (`pinsSplit`). `claim_list_digest` is not among them:
-it continues states from memory (`Exact/ClaimStates.lean`). `main`'s own computed hints pass `pinsAll` (`main_pinned`: its
-`top_limb`, `pinsTop`).
+read by a `KECCAK` (`pinsPairTop`, `pinsPairLow`), whole or in halves (`pinsSplit`). `claim_list_digest` is not among
+them: it continues states from memory (`Exact/ClaimStates.lean`). `main`'s own computed hints pass `pinsAll`
+(`main_pinned`: its `top_limb`, `pinsTop`).
 -/
 
 namespace LeanVM.Guest.Memory
