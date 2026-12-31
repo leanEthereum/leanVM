@@ -142,7 +142,8 @@ theorem claimColumns_length : Tables.claimColumns.length = lit% Tables.nClaims :
 theorem claimColumns_front : ∀ x ∈ Tables.claimColumns.take lit% Tables.virtAt, x ∉ keccakVirtualColumns := by
   decide +kernel
 
-theorem claimColumns_lanes : (Tables.claimColumns.drop lit% Tables.virtAt).take lit% nVirtualCols = keccakVirtualColumns := by
+theorem claimColumns_lanes :
+    (Tables.claimColumns.drop lit% Tables.virtAt).take lit% nVirtualCols = keccakVirtualColumns := by
   decide +kernel
 
 theorem claimColumns_back : ∀ x ∈ Tables.claimColumns.drop lit% Tables.virtEnd, x ∉ keccakVirtualColumns := by
@@ -152,8 +153,10 @@ theorem claimKappaSrc_lanes : ∀ k < lit% nVirtualCols, Tables.claimKappaSrc.ge
   decide +kernel
 
 theorem claims_split {claims : List ColumnClaim} :
-    claims = claims.take lit% Tables.virtAt ++ ((claims.drop lit% Tables.virtAt).take lit% nVirtualCols ++ claims.drop lit% Tables.virtEnd) := by
-  rw [show claims.drop lit% Tables.virtEnd = (claims.drop lit% Tables.virtAt).drop lit% nVirtualCols by simp [List.drop_drop],
+    claims = claims.take lit% Tables.virtAt ++
+      ((claims.drop lit% Tables.virtAt).take lit% nVirtualCols ++ claims.drop lit% Tables.virtEnd) := by
+  rw [show claims.drop lit% Tables.virtEnd = (claims.drop lit% Tables.virtAt).drop lit% nVirtualCols by
+      simp [List.drop_drop],
     List.take_append_drop, List.take_append_drop]
 
 theorem mem_column {claims l : List ColumnClaim} {f : List ColumnClaim → List ColumnClaim}
@@ -166,7 +169,8 @@ theorem mem_column {claims l : List ColumnClaim} {f : List ColumnClaim → List 
 /-- **The virtual claims are the slots from `Tables.virtAt` up to `Tables.virtEnd`.** -/
 theorem filter_lanes_eq {claims : List ColumnClaim}
     (hcol : claims.map (·.column) = Tables.claimColumns) :
-    claims.filter (fun c ↦ c.column ∈ keccakVirtualColumns) = (claims.drop lit% Tables.virtAt).take lit% nVirtualCols := by
+    claims.filter (fun c ↦ c.column ∈ keccakVirtualColumns) =
+      (claims.drop lit% Tables.virtAt).take lit% nVirtualCols := by
   conv_lhs => rw [claims_split (claims := claims)]
   rw [List.filter_append, List.filter_append, List.filter_eq_nil_iff.2, List.filter_eq_self.2,
     List.filter_eq_nil_iff.2, List.nil_append, List.append_nil]
@@ -175,7 +179,8 @@ theorem filter_lanes_eq {claims : List ColumnClaim}
     rw [hcol] at this
     simpa using claimColumns_back _ this
   · intro c hc
-    have := mem_column (f := fun l ↦ (l.drop lit% Tables.virtAt).take lit% nVirtualCols) (g := fun l ↦ (l.drop lit% Tables.virtAt).take lit% nVirtualCols)
+    have := mem_column (f := fun l ↦ (l.drop lit% Tables.virtAt).take lit% nVirtualCols)
+      (g := fun l ↦ (l.drop lit% Tables.virtAt).take lit% nVirtualCols)
       (by rw [List.map_take, List.map_drop]) rfl hc
     rw [hcol, claimColumns_lanes] at this
     simpa using this
@@ -196,7 +201,8 @@ theorem filter_notLanes_eq {claims : List ColumnClaim}
     rw [hcol] at this
     simpa using claimColumns_back _ this
   · intro c hc
-    have := mem_column (f := fun l ↦ (l.drop lit% Tables.virtAt).take lit% nVirtualCols) (g := fun l ↦ (l.drop lit% Tables.virtAt).take lit% nVirtualCols)
+    have := mem_column (f := fun l ↦ (l.drop lit% Tables.virtAt).take lit% nVirtualCols)
+      (g := fun l ↦ (l.drop lit% Tables.virtAt).take lit% nVirtualCols)
       (by rw [List.map_take, List.map_drop]) rfl hc
     rw [hcol, claimColumns_lanes] at this
     simpa using this
@@ -233,7 +239,8 @@ theorem lanes_facts {claims : List ColumnClaim} {row : List E × List E}
   have hdrop : (claims.drop lit% Tables.virtAt).take lit% nVirtualCols = laneClaims row := by
     rw [← filter_lanes_eq hcol]; exact hv
   have hlen : (laneClaims row).length = lit% nVirtualCols := by simp [laneClaims]
-  have hk : ∀ k (hk : k < lit% nVirtualCols), (laneClaims row)[k]'(by omega) = claims[lit% Tables.virtAt + k]'(by omega) := by
+  have hk : ∀ k (hk : k < lit% nVirtualCols),
+      (laneClaims row)[k]'(by omega) = claims[lit% Tables.virtAt + k]'(by omega) := by
     intro k hk
     have := congrArg (·[k]?) hdrop
     simp only [List.getElem?_take, hk, ↓reduceIte, List.getElem?_drop] at this
@@ -263,7 +270,8 @@ theorem lanes_facts {claims : List ColumnClaim} {row : List E × List E}
       intro k hk'
       rw [hvirt, List.getD_eq_getElem _ _ (by rw [List.length_map, hlen]; omega), List.getElem_map,
         hk k hk', getElem!_pos claims (lit% Tables.virtAt + k) (by omega)]
-    have heq : vsKeccakWords virt = (List.range lit% nVirtualCols).map fun k ↦ claims[lit% Tables.virtAt + k]!.value := by
+    have heq : vsKeccakWords virt =
+        (List.range lit% nVirtualCols).map fun k ↦ claims[lit% Tables.virtAt + k]!.value := by
       rw [show (lit% nVirtualCols : ℕ) = lit% keccakOutputWords + lit% keccakInputWords from rfl,
         List.range_add, List.map_append, List.map_map, vsKeccakWords, c1, c3]
       refine congrArg₂ (· ++ ·) ?_ ?_

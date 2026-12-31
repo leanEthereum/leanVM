@@ -30,9 +30,9 @@ The virtual columns of `KECCAK` (`derivedCol k`, global column `keccakOutAt + k`
 (`k < keccakOutputWords`), and input word `k - keccakOutputWords`, over the input lanes, `F`,
 `part_b` and `part_a` (`derived_getD`). So a virtual claim holds of a candidate exactly when the
 extension of `virtCell k` over the steps is its value (`virtHolds_iff`), and a claim on `QKECCAK`
-exactly when it is the extension of `q_keccak`. The instance's Keccak predicate is `RegionValid`, every step's committed middle state twelve rounds of its input
-(`aux_iff_regionValid`); along a point it is `midAgree` at the point's low `τ_KECCAK` coordinates
-(`auxAt_iff_midAgree`).
+exactly when it is the extension of `q_keccak`. The instance's Keccak predicate is `RegionValid`,
+every step's committed middle state twelve rounds of its input (`aux_iff_regionValid`); along a
+point it is `midAgree` at the point's low `τ_KECCAK` coordinates (`auxAt_iff_midAgree`).
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Front

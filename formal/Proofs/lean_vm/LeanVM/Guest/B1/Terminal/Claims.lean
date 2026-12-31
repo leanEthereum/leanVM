@@ -73,7 +73,8 @@ its sources are `Tables`', a `KECCAK` virtual column's kind is `4`, the bus's cl
 `N_BUS_CLAIMS`, the tables' the rest of the pool, the public input's the last three on the memory's
 columns, and a lane's slot is its column's. -/
 abbrev ClaimFact (j : ℕ) : Prop :=
-  termKind j < 5 ∧ (claimColOf j ∈ (List.range lit% nVirtualCols).map (lit% keccakOutAt + ·) ↔ termKind j = 4) ∧
+  termKind j < 5 ∧
+    (claimColOf j ∈ (List.range lit% nVirtualCols).map (lit% keccakOutAt + ·) ↔ termKind j = 4) ∧
     Tables.claimKappaSrc.getD j 0 = claimKappaSrc j ∧ Tables.claimKappaAdj j = claimKappaAdj j ∧
     (termKind j = 0 → j < Tables.nBusClaims ∧ ChainFact j) ∧
     (termKind j = 1 → Tables.nBusClaims ≤ j ∧ j < Tables.nPooled ∧ ChainFact j) ∧
