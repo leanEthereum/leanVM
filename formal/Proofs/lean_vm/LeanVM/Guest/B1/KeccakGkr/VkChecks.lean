@@ -490,7 +490,7 @@ theorem flagsT_holds {es : List E} {s : ℕ → E} (hesL : es.length = keccakInp
       rw [show b + 3 + 4 * (i + 1) - 1 = b + 3 + 4 * i + 3 by omega] at e3
       have hnf : nFlags = 22 := rfl
       rw [hnf] at hi
-      rw [e3, ih (by omega), e2, hld (v := i + 2) (by simp [keccakFlagCount]; omega)
+      rw [e3, ih (by omega), e2, hld (v := i + 2) (by rw [show keccakFlagCount = 22 from rfl]; omega)
         (by rw [show outWords + (i + 2) = outWords + (i + 1) + 1 by ring]; exact l1),
         loadHolds_unique s1 (hs _ (by omega)), Finset.sum_range_succ _ (i + 2)]
   refine ⟨?_, hn⟩

@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Digest.RecRef
 public import LeanVM.ToMathlib.List
+import LeanVM.Core.Value.Tower
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.Ring
 
@@ -91,6 +92,23 @@ theorem RecState.of_chain {rd : Reader} {p q : E} {S0 : KeccakState} {init cells
     RecState rd q (absorbChunks B S0 (cellsBytes cells)) :=
   ho.recState (h.stateFrom (hS.initR hi) hB)
 
+/-- **One block in the even layout reads its cell `8` as eight bytes.** -/
+theorem ChainR.half_one {init P : List E} {last : KeccakWrite} {out : List E} {S0 : KeccakState} (h0 : InitR init S0)
+    (h : ChainR init P 1 last out) : (P.getD 8 0).limb 1 = 0 := by
+  obtain ⟨ws, lo, hi, -, hw⟩ := h
+  have := ((keccakHolds_cells (odd := false) rfl).mp (hw 0 Nat.one_pos).2.2).1.2
+  change ((blockIns init P lo hi 1 ws 0).getD 8 0).limb 1 = 0 at this
+  rw [getD_blockIns _ _ _ _ _ _ _ (by decide), limb_add, prevCell, ite_eq_left rfl, show init.getD 8 0 = _ from h0 8,
+    show (cellsOfState S0 false 8).limb 1 = 0 from rfl, zero_add] at this
+  simpa [chainWord] using this
+
+/-- A word whose upper limbs are zero holds eight bytes. -/
+theorem wordHolds_eight {x : E} (h2 : x.limb 2 = 0) (h1 : x.limb 1 = 0) : WordHolds 8 x := by
+  have e := eq_ofLimbs_of_limb2 h2
+  rw [h1] at e
+  rw [e]
+  exact wordHolds_lowHalf _
+
 /-! ## A state's cells, by number -/
 
 /-- Cell `c` of the state `S` in the layout `odd`, zero past the thirteenth. -/
@@ -111,14 +129,14 @@ theorem limb2_cellN (S : KeccakState) (odd : Bool) (c : ℕ) : (cellN S odd c).l
   · rfl
   · exact limb_zero 2
 
+/-- A state's thirteen words, in the even layout. -/
+theorem getD_stateCells (S : KeccakState) {c : ℕ} (hc : c < 13) : (Digest.stateCells S).getD c 0 = cellN S false c :=
+  (getD_ofFn13 _ ⟨c, hc⟩).trans (cellN_fin S false ⟨c, hc⟩).symm
+
 /-- **A record's cell reads its state's.** -/
 theorem RecState.load {rd : Reader} {p : E} {S : KeccakState} (h : RecState rd p S) {i : ℕ}
     (hi : i < 13) : LoadHolds rd p i (cellN S false i) := by
-  have hc : (Digest.stateCells S)[i]'(by rw [length_stateCells]; exact hi) = cellN S false i := by
-    unfold Digest.stateCells
-    rw [List.getElem_ofFn]
-    exact (cellN_fin S false ⟨i, hi⟩).symm
-  rw [← hc]
+  rw [← getD_stateCells S hi, List.getD_eq_getElem _ _ (by rw [length_stateCells]; exact hi)]
   exact h.2 i _
 
 /-- **A word read at a record's cell is its state's.** -/

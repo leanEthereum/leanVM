@@ -451,7 +451,7 @@ theorem vtB_completeA {D : VtBIn} (H : VtBHypA rd wo args D) :
   have h1231 := vsh_store (d := .n (val% «verify_tables» "x@5")) (hpoolσ 4 (by norm_num)) x4
   -- the first permutation: `fs0`'s capacity cells and the framework words' cells
   obtain ⟨Sc, hcapS⟩ := hcap
-  have rdc : ∀ i < 5, (σv (.n
+  have rdc : ∀ i < 5, σv (.n
       ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) = (capOf Sc).getD i 0 ∧
       VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n
       ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) (.n
@@ -653,7 +653,7 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
   have h1231 := vsh_store (d := .n (val% «verify_tables» "x@5")) (hpoolσ 4 (by norm_num)) x4
   -- the first permutation: `fs0`'s capacity cells and the framework words' cells
   obtain ⟨Sc, hcapS⟩ := hcap
-  have rdc : ∀ i < 5, (σv (.n
+  have rdc : ∀ i < 5, σv (.n
       ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) = (capOf Sc).getD i 0 ∧
       VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n
       ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) (.n
