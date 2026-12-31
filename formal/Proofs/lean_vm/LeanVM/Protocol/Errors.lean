@@ -52,9 +52,9 @@ noncomputable def rpmError (q : ℕ) : ℝ≥0∞ := (q ^ 2 : ℝ≥0∞) / 2 ^ 
 
 /-- The oracle queries of the honest prover and the verifier together, at most, at a fuel of `fuel`
 nonces per proof of work: the seed's hash and permutation, then per quarter of the program's cost
-(`leanVmCost = 55189`) one tree of at most `2^31` hashes or one search of `fuel` nonces at two
+(`leanVmCost = 55191`) one tree of at most `2^31` hashes or one search of `fuel` nonces at two
 queries each (`proverFactor`), and the verifier's `verifierQueries`. -/
-def completenessQueries (fuel : ℕ) : ℕ := 2 + verifierQueries + 55189 * (2 ^ 31 + 2 * fuel + 2)
+def completenessQueries (fuel : ℕ) : ℕ := 2 + verifierQueries + 55191 * (2 ^ 31 + 2 * fuel + 2)
 
 /-- **The completeness error** at a fuel of `fuel` nonces per proof of work, with two independent
 random functions: each of the queries of the honest prover and the verifier may complete a proof
