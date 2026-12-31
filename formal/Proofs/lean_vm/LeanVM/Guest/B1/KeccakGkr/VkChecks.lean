@@ -488,14 +488,12 @@ theorem flagsT_holds {es : List E} {s : ℕ → E} (hesL : es.length = keccakInp
         show i + 1 ≠ 0 by omega, ↓reduceIte] at hb
       obtain ⟨l1, s1, e2, e3⟩ := hb
       rw [show b + 3 + 4 * (i + 1) - 1 = b + 3 + 4 * i + 3 by omega] at e3
-      have hnf : nFlags = 22 := rfl
-      rw [hnf] at hi
-      rw [e3, ih (by omega), e2, hld (v := i + 2) (by rw [show keccakFlagCount = 22 from rfl]; omega)
+      rw [e3, ih (by omega), e2, hld (v := i + 2) (by rw [show keccakFlagCount = nFlags from rfl]; omega)
         (by rw [show outWords + (i + 2) = outWords + (i + 1) + 1 by ring]; exact l1),
         loadHolds_unique s1 (hs _ (by omega)), Finset.sum_range_succ _ (i + 2)]
   refine ⟨?_, hn⟩
-  rw [flagsV, show nFlags = 22 from rfl, show b + 2 + 4 * (22 - 1) = b + 3 + 4 * 20 + 3 by ring,
-    acc 20 (by decide)]
+  have hn2 : 2 ≤ nFlags := by decide
+  rw [flagsV, show b + 2 + 4 * (nFlags - 1) = b + 3 + 4 * (nFlags - 2) + 3 by omega, acc (nFlags - 2) (by omega)]
   rfl
 
 /-- An input window entry's term: its word's weight times its slot's weight. -/
