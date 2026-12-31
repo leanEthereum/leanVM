@@ -30,7 +30,7 @@ The instances bound the column claims the front phases of `verifyExecutionClaims
   columns and the two final counters);
 * `retOK_busTable`: the bus phase followed by the table sumcheck returns at most `nGlobalCols - 1`
   claims, one per column but `q_keccak`: the bus's five, and every one of the six tables
-  contributing one claim per column (`tables_width_sum`);
+  contributing one claim per column (`nTableCols_eq`);
 * `retOK_publicInputPhase`: the public-input phase returns three claims, one per memory limb.
 -/
 
@@ -153,9 +153,6 @@ theorem sum_map_zip_fst_le {α β : Type} (f : α → ℕ) :
     simp only [List.zip_cons_cons, List.map_cons, List.sum_cons]
     exact Nat.add_le_add_left (sum_map_zip_fst_le f l₁ l₂) _
 
-/-- The six tables' columns in all. -/
-theorem tables_width_sum : (tables.map Table.width).sum = lit% nTableCols := nTableCols_eq
-
 /-- The table sumcheck returns at most `nTableCols` claims, one per column of the six tables. -/
 theorem retOK_tableSumcheck (heights : List ℕ) (busForms : List (List Form))
     (formPowers equalityPoint : List E) (target : E) :
@@ -167,9 +164,8 @@ theorem retOK_tableSumcheck (heights : List ℕ) (busForms : List (List Form))
   refine (retOK_tableTerms _ _ _ 0 []).bind fun r hr ↦ ?_
   obtain ⟨final, claims⟩ := r
   refine RetOK.bind_true fun _ ↦ RetOK.ret ?_
-  have hs := sum_map_zip_fst_le Table.width tables (List.zip heights (List.zip busForms
-    (tableWeights heights equalityPoint challenges.reverse)))
-  rw [tables_width_sum] at hs
+  have hs : _ ≤ lit% nTableCols := (sum_map_zip_fst_le Table.width tables (List.zip heights (List.zip busForms
+    (tableWeights heights equalityPoint challenges.reverse)))).trans_eq nTableCols_eq
   simp only [List.length_nil, Nat.zero_add] at hr
   omega
 

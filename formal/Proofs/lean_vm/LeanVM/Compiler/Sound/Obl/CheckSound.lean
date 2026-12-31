@@ -58,7 +58,7 @@ def SigPost (s : Sig) (cells : List E) : Prop :=
   ∀ p ∈ s.post, p.1 < cells.length → Bnd (cells.getD p.1 0) p.2
 
 /-- What a function's postcondition `w` says of its returned words `rs`: its frame cells past the
-first two, the parameters' words then `rs`, are bounded as `w.post` says. -/
+first three, the parameters' words then `rs`, are bounded as `w.post` says. -/
 def SigPostOf (w : Want) (σ : Val) (rs : List E) : Prop :=
   ∀ p ∈ w.post, p.1 < (w.pars.map σ ++ rs).length → Bnd ((w.pars.map σ ++ rs).getD p.1 0) p.2
 
