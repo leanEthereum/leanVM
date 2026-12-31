@@ -571,6 +571,13 @@ private structure InputsPass (a : Region) (inst : Array EW) (claim : KeccakClaim
   r13 : reg d .r13 = x.value.c2.toBitVec
 
 omit [Host] in
+/-- The evaluation rules for a sum and a product, over arbitrary operands: the kernel never evaluates them. -/
+private theorem eval_add [Labels] (E : Env) (x y : Sym) : (Sym.bin .add .W64 x y).eval E = x.eval E + y.eval E := rfl
+
+omit [Host] in
+private theorem eval_mul [Labels] (E : Env) (x y : Sym) : (Sym.bin .mul .W64 x y).eval E = x.eval E * y.eval E := rfl
+
+omit [Host] in
 private theorem less4_value {n : Nat} (h : 4 ≤ n) :
     BitVec.ofNat 64 n + 18446744073709551612#64 = BitVec.ofNat 64 (n - 4) := by
   rw [show n = n - 4 + 4 by omega, BitVec.ofNat_add, BitVec.add_assoc,
@@ -589,12 +596,11 @@ private theorem inputs_pass (hp : Placed code k) (h : PreOk a s inst first claim
   have ha : env.load 1 8 8 = openScratch m0 :=
     args_load h hI.body rfl rfl (i := 1) (by decide)
   have h4 : less4.eval env = BitVec.ofNat 64 (inst.size - 4) := by
-    change reg st.data .r15 + 18446744073709551612#64 = _
-    rw [hI.r15, less4_value h.instMin]
+    rw [less4, eval_add, show (Sym.reg .r15).eval env = BitVec.ofNat 64 inst.size from hI.r15]
+    exact less4_value h.instMin
   have hscale : pack3.eval env = BitVec.ofNat 64 (3 * (inst.size - 4)) := by
-    change BinOp.apply .add .W64 (less4.eval env) (BinOp.apply .mul .W64 (less4.eval env) 2#64) = _
-    rw [h4]
-    simpa only [BinOp.apply, low_W64, ext_W64] using pack3_value (inst.size - 4)
+    rw [pack3, eval_add, eval_mul, h4]
+    exact pack3_value _
   refine exec_at (infix_of b12_in_code b12_nonempty hp) call12 wf (fun _ _ ↦ rfl)
     hpc (args_match hI.body) fun u hu pc ↦ ?_
   have honly : FrameOnly (after b12 callS) := b12_frame
@@ -606,8 +612,8 @@ private theorem inputs_pass (hp : Placed code k) (h : PreOk a s inst first claim
   have hr : RowArgs false inst m0 u.data := by
     constructor
     · rw [reg_eq hu .rdi (.bin .add .W64 (.load 0 120 8) (.bin .mul .W64 pack3 (.lit 8))) b12_rdi]
-      change env.load 0 120 8 + pack3.eval env * 8#64 = _
-      rw [frame_load hI.claimPoint, hscale, pack3_bytes]
+      rw [eval_add, eval_mul, show (Sym.load 0 120 8).eval env = off (reg m0 .r8) 424 from
+          frame_load hI.claimPoint, hscale, show (Sym.lit 8).eval env = 8#64 from rfl, pack3_bytes]
       exact off_off _ _ _
     · exact (hu.regs .rsi (.reg .r12) b12_rsi).trans hI.r12
     · rw [reg_eq hu .rdx (.bin .add .W64 (.load 1 8 8) (.lit 38400)) b12_rdx]

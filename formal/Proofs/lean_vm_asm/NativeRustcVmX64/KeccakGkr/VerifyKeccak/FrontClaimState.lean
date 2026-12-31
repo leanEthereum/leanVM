@@ -101,9 +101,10 @@ private theorem dot_output (hp : Placed code k) (hpre : VerifyKeccakPre a s inst
   have hdx : (reg st.data .rdx).toNat = keccakOutputWords := by
     rw [matchedReg hm (r := .rdx) (v := .lit keccakOutputWords) (by decide +kernel)]; rfl
   have hcx : reg st.data .rcx = off (reg m .r8) (24 * keccakOut) := by
-    rw [matchedReg hm (r := .rcx) (v := .bin .add .W64 (.reg .r13) (.lit (24 * keccakOut))) (by decide +kernel)]
-    show reg d .r13 + BitVec.ofNat 64 (24 * keccakOut) = _
+    rw [matchedReg hm (r := .rcx) (v := .reg .r13) (by decide +kernel)]
+    show reg d .r13 = _
     rw [h.valuesReg]
+    exact (off_zero _).symm
   have h8 : (reg st.data .r8).toNat = keccakOutputWords := by
     rw [matchedReg hm (r := .r8) (v := .lit keccakOutputWords) (by decide +kernel)]; rfl
   have hs := block_prefix hwf hm hmem (by decide)

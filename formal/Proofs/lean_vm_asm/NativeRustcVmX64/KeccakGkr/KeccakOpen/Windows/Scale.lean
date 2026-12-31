@@ -112,7 +112,7 @@ private theorem prep_cert (b : Bool) : exec (prepB b) frameS = some (after (prep
 private theorem prep_ok (b : Bool) :
     let S := after (prepB b) frameS
     mid 8 S ∧ frameWrites S ∧ writesOnly S [80, 88, 96, 104] ∧
-      S.reg (curReg b) = some (.reg .r14) ∧
+      S.reg .r14 = some (.reg .r14) ∧
       S.reg (bitReg b) = some (if b then .reg .rbx else .reg .r15) ∧
       winWord S 0 104 (endSym b) ∧ winWord S 0 96 (.load 0 32 8) ∧
       winWord S 0 88 (.load 0 40 8) ∧ winWord S 0 80 (.load 0 48 8) := by
@@ -160,8 +160,8 @@ public theorem prepare (hp : Placed code k) (h : PreOk a s inst first claim rho 
   have hstop' : frameWord m u.data 96 (cell m (w.fromBit + w.len)) := by
     have he := wordAt_write hu (r := 0) (o := 104) rfl (by decide) hstop
     rwa [endV] at he
-  have hptr : reg u.data (curReg b) = cell m w.fromBit := by
-    change u.data.regs.get64 (curReg b) = _
+  have hptr : reg u.data .r14 = cell m w.fromBit := by
+    change u.data.regs.get64 .r14 = _
     rw [hu.regs _ _ h14]
     exact hi.cursor
   have hidx : reg u.data (bitReg b) = wnat w.toBit := by

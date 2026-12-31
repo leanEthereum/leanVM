@@ -21,15 +21,12 @@ abbrev cell (m : MachineData) (i : Nat) : BitVec 64 := off (committedA m) (24 * 
 abbrev bitReg (second : Bool) : Reg64 := if second then .rbx else .rcx
 abbrev maskReg (second : Bool) : Reg64 := if second then .r15 else .rbx
 abbrev prodReg (second : Bool) : Reg64 := if second then .rbx else .r15
-/-- The middle limb's product. -/
-abbrev midReg (_second : Bool) : Reg64 := .r13
-abbrev curReg (_second : Bool) : Reg64 := .r14
 abbrev startOff (second : Bool) : Nat := if second then b32Offset else b23Offset
 abbrev doneOff (second : Bool) : Nat := if second then b36Offset else b27Offset
 
 structure BitSetup (b : Bool) (m d : MachineData) (start len : Nat) (scale : EW) : Prop where
   body : Body m d
-  cursor : reg d (curReg b) = cell m start
+  cursor : reg d .r14 = cell m start
   stop : frameWord m d 96 (cell m (start + len))
   lo : frameWord m d 88 scale.c0.toBitVec
   hi : frameWord m d 80 scale.c1.toBitVec
@@ -49,7 +46,7 @@ private abbrev maskS (b : Bool) : Sym := .bin .shl .W64 (.lit 1)
   (if b then .un .trunc .W32 (.reg .rbx) else .reg .rcx)
 private abbrev nextS (b : Bool) : Sym := .bin .add .W64 (.reg (bitReg b)) (.lit 1)
 private abbrev klab := NativeRustcVmX64.Vm.Kmul.entryLabel
-private abbrev mulDst (b last : Bool) : Reg64 := if last then midReg b else prodReg b
+private abbrev mulDst (b last : Bool) : Reg64 := if last then .r13 else prodReg b
 private abbrev mulSrc (last : Bool) : Nat := if last then 80 else 88
 public abbrev touched : List Nat := [0, 16, 24]
 
@@ -76,7 +73,7 @@ private theorem load_ok (b : Bool) :
     let S := after (loadB b) cellS
     mid 0 S ∧ frameWrites S ∧ writesOnly S touched ∧
       S.reg .rdi = some (maskS b) ∧ S.reg .rsi = some (.load 0 96 8) ∧
-      S.reg (maskReg b) = some (maskS b) ∧ S.reg (curReg b) = some (.ptr 1 0) ∧
+      S.reg (maskReg b) = some (maskS b) ∧ S.reg .r14 = some (.ptr 1 0) ∧
       S.reg .rbp = some (.load 1 0 8) ∧ S.reg .r12 = some (.load 1 8 8) ∧
       winWord S 0 24 (nextS b) ∧ winWord S 0 16 (.load 1 16 8) := by
   cases b
@@ -103,9 +100,9 @@ private theorem mul_ok (b last : Bool) :
 private theorem store_ok (b : Bool) :
     let S := after (storeB b) cellS
     mid 8 S ∧ (∀ w ∈ S.mem, w.r = 1 ∧ w.off + w.n ≤ 24) ∧
-      S.reg (curReg b) = some (.ptr 1 24) ∧ S.reg (bitReg b) = some (.load 0 24 8) ∧
+      S.reg .r14 = some (.ptr 1 24) ∧ S.reg (bitReg b) = some (.load 0 24 8) ∧
       winWord S 1 0 (.bin .xor .W64 (.reg (prodReg b)) (.reg .rbp)) ∧
-      winWord S 1 8 (.bin .xor .W64 (.reg (midReg b)) (.reg .r12)) ∧
+      winWord S 1 8 (.bin .xor .W64 (.reg .r13) (.reg .r12)) ∧
       winWord S 1 16 (.bin .xor .W64 (.reg .rax) (.load 0 16 8)) := by
   cases b
   · dsimp only [storeB]; rw [after_eq e26]; decide +kernel
@@ -266,7 +263,7 @@ private theorem bit_step (hp : Placed code k) (hmul : KmulSpec) (h : PreOk a s i
     cases b
     · exact (congrArg (BinOp.apply .shl .W64 1#64) hi.bit).trans (mask_value false _ hshift)
     · exact (congrArg (fun z ↦ BinOp.apply .shl .W64 1#64 (UnOp.apply .trunc .W32 z)) hi.bit).trans (mask_value true _ hshift)
-  have hR : reg t.data (curReg b) = cell m i := (hm.regs _ _ hptr).trans (eval_ptr (i := 1) rfl)
+  have hR : reg t.data .r14 = cell m i := (hm.regs _ _ hptr).trans (eval_ptr (i := 1) rfl)
   obtain ⟨ho0, ho1, ho2⟩ := NativeRustcVm.ewAt_iff.mp (hi.rowAt i hi64)
   have hL : reg t.data .rbp = old.c0.toBitVec := (hm.regs _ _ hlo).trans
     (load_ofMachine (r := 1) (o := 0) (b := cell m i) rfl (by simpa only [off_zero] using ho0))
@@ -308,10 +305,10 @@ private theorem bit_step (hp : Placed code k) (hmul : KmulSpec) (h : PreOk a s i
     fun w ⟨hpw, hbw, hk2, hwprod, hwreg, hws, hwk⟩ ↦ ?_
   have keepR (r : Reg64) (hr : calleeSaved r = true) (h1 : r ≠ mulDst b false) (h2 : r ≠ mulDst b true) :
       reg w.data r = reg t.data r := (hwreg _ hr h2).trans ((hvreg _ hr h1).trans (hsv.1 _ hr))
-  have hwp : reg w.data (curReg b) = cell m i := (keepR _ (by cases b <;> rfl) (by cases b <;> decide) (by cases b <;> decide)).trans hR
+  have hwp : reg w.data .r14 = cell m i := (keepR _ rfl (by cases b <;> decide) (by cases b <;> decide)).trans hR
   have hw0 : reg w.data (prodReg b) = (kmul mask scale.c0).toBitVec :=
     (hwreg _ (by cases b <;> decide) (by cases b <;> decide)).trans (hvprod.trans hk0)
-  have hw1 : reg w.data (midReg b) = (kmul mask scale.c1).toBitVec := hwprod.trans hk1
+  have hw1 : reg w.data .r13 = (kmul mask scale.c1).toBitVec := hwprod.trans hk1
   have hwL := (keepR .rbp rfl (by cases b <;> decide) (by cases b <;> decide)).trans hL
   have hwH := (keepR .r12 rfl (by cases b <;> decide) (by cases b <;> decide)).trans hH
   have hvws := hvs.trans' hws
@@ -343,7 +340,7 @@ private theorem bit_step (hp : Placed code k) (hmul : KmulSpec) (h : PreOk a s i
     have he := KeccakGkr.Match.ewAt_write hq (r := 1) (o := 0) (b := cell m i) (sz := 24) rfl (by decide) hsL hsH hsT
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64] at he
     change EWAt q.data.dmem (off (cell m i) 0)
-      (ewArg (reg w.data (prodReg b) ^^^ reg w.data .rbp) (reg w.data (midReg b) ^^^ reg w.data .r12)
+      (ewArg (reg w.data (prodReg b) ^^^ reg w.data .rbp) (reg w.data .r13 ^^^ reg w.data .r12)
         (reg w.data .rax ^^^ W.load 0 16 8)) at he
     rw [off_zero, hw0, hwL, hw1, hwH, hk2, show W.load 0 16 8 = _ from load_frame hwT] at he
     change EWAt q.data.dmem (cell m i) (prod + old) at he
