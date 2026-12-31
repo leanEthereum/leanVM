@@ -71,9 +71,9 @@ def flagsNat (f : KeccakFlags) : ℕ := readFlagNat f.read + writeFlagNat f.writ
 
 theorem readFlagNat_lt (l : KeccakLayout) : readFlagNat l < 2 ^ 8 := by revert l; decide
 
-theorem writeFlagNat_lt (m : KeccakWrite) : writeFlagNat m < 2 ^ 22 := by revert m; decide
+theorem writeFlagNat_lt (m : KeccakWrite) : writeFlagNat m < 2 ^ 23 := by revert m; decide
 
-theorem flagsNat_lt (f : KeccakFlags) : flagsNat f < 2 ^ 23 := by
+theorem flagsNat_lt (f : KeccakFlags) : flagsNat f < 2 ^ 24 := by
   have := readFlagNat_lt f.read
   have := writeFlagNat_lt f.write
   unfold flagsNat
@@ -90,20 +90,20 @@ def readOfFlagC (b : ℕ) : Option KeccakLayout :=
   else if b = 8 then some 3 else if b = 16 then some 4 else if b = 32 then some 5
   else if b = 64 then some 6 else if b = 128 then some 7 else none
 
-/-- The write mode of the flag `256 · b`, `b < 128`: a state's. -/
+/-- The write mode of the flag `256 · b`, `b < 256`: a state's. -/
 def stateOfFlagC (b : ℕ) : Option KeccakWrite :=
   if b = 1 then some 0 else if b = 2 then some 1 else if b = 4 then some 2
   else if b = 8 then some 3 else if b = 16 then some 4 else if b = 32 then some 5
-  else if b = 64 then some 6 else none
+  else if b = 64 then some 6 else if b = 128 then some 7 else none
 
-/-- The write mode of the flag `256 · b`, `128 ≤ b`: a value's. -/
+/-- The write mode of the flag `256 · b`, `256 ≤ b`: a value's. -/
 def valueOfFlagC (b : ℕ) : Option KeccakWrite :=
-  if b = 128 then some 7 else if b = 256 then some 8 else if b = 512 then some 9
-  else if b = 1024 then some 10 else if b = 2048 then some 11 else if b = 4096 then some 12
-  else if b = 8192 then some 13 else none
+  if b = 256 then some 8 else if b = 512 then some 9 else if b = 1024 then some 10
+  else if b = 2048 then some 11 else if b = 4096 then some 12 else if b = 8192 then some 13
+  else if b = 16384 then some 14 else none
 
 /-- The write mode of the flag `256 · b`. -/
-def writeOfFlagC (b : ℕ) : Option KeccakWrite := if b < 128 then stateOfFlagC b else valueOfFlagC b
+def writeOfFlagC (b : ℕ) : Option KeccakWrite := if b < 256 then stateOfFlagC b else valueOfFlagC b
 
 theorem readOfFlagC_iff {b : ℕ} {l : KeccakLayout} :
     readOfFlagC b = some l ↔ b = readFlagNat l := by
@@ -183,14 +183,13 @@ theorem range_eq_rangeC (l : KeccakLayout) (c : ℕ) : l.range c = rangeC l c :=
     rw [KeccakLayout.range, wordRun, List.take_of_length_le (by omega), List.take_of_length_le (by omega), hl.2,
       rangeC, ite_eq_left (by omega), min_eq_right (by omega), min_eq_right (by omega)]
 
-/-- `KeccakWrite.ranges`, by arithmetic on the row `w` of the table: from `w = 9` on, a value cut at byte
-`4 w - 34`. -/
+/-- `KeccakWrite.ranges`, by arithmetic on the row `w` of the table: a state in the layout `w < 8`, and from
+`w = 10` on a value cut at byte `4 w - 38`. -/
 def rangesC (w : KeccakWrite) : List (ℕ × ℕ) :=
-  if h : w.val < 7 then
-    (List.range 13).map (rangeC ⟨if w.val < 2 then w.val else w.val + 1, by split <;> omega⟩)
-  else if w.val = 7 then [(0, 16), (16, 32)]
-  else if w.val = 8 then [(0, 20)]
-  else [(0, 4 * w.val - 34), (4 * w.val - 34, 20)]
+  if h : w.val < 8 then (List.range 13).map (rangeC ⟨w.val, h⟩)
+  else if w.val = 8 then [(0, 16), (16, 32)]
+  else if w.val = 9 then [(0, 20)]
+  else [(0, 4 * w.val - 38), (4 * w.val - 38, 20)]
 
 theorem ranges_eq_rangesC (w : KeccakWrite) : w.ranges = rangesC w := by revert w; decide
 
@@ -204,7 +203,7 @@ theorem tablesLength : LeanVM.Protocol.Verifier.tables.length = 6 := by decide +
 literals. -/
 
 open LeanVM.Protocol.Verifier in
-theorem tableWidthsLit : tableWidths = [15, 15, 8, 13, 14, 189] := by decide +kernel
+theorem tableWidthsLit : tableWidths = [15, 15, 8, 13, 14, 191] := by decide +kernel
 
 open LeanVM.Protocol.Verifier in
 theorem globalColumnBasesLit : globalColumnBases = [6, 21, 36, 44, 57, 71] := by
@@ -215,7 +214,7 @@ theorem columnKappasLit (logMemory logBytecode : ℕ) (tableLogHeights : List �
     columnKappas logMemory logBytecode tableLogHeights =
       [logMemory, logMemory, logMemory, logMemory, logBytecode,
           tableLogHeights.getD opKeccak 0 + qkeccakSlotBits] ++
-        [(15, 0), (15, 1), (8, 2), (13, 3), (14, 4), (189, 5)].flatMap fun p ↦
+        [(15, 0), (15, 1), (8, 2), (13, 3), (14, 4), (191, 5)].flatMap fun p ↦
           List.replicate p.1 (tableLogHeights.getD p.2 0) := by
   have e : tables.flatMap (fun t ↦ List.replicate t.width (tableLogHeights.getD t.opcode 0)) =
       (tables.map fun t ↦ (t.width, t.opcode)).flatMap

@@ -107,7 +107,8 @@ theorem wordOf_whole (slot : ℕ) (f : ℕ → UInt64) : wordOf [⟨slot, 0, 64,
 
 /-- A whole-slot input word's slot is one of `q_keccak`'s. -/
 theorem wholeSlot_lt {v : ℕ} (hv : v < keccakInputWords) : wholeSlot v < 64 := by
-  have : keccakRunWords = 60 ∧ keccakInputWords = 99 ∧ qkeccakSlots = 50 := by decide
+  have : keccakRunWords = lit% keccakRunWords ∧ keccakInputWords = lit% keccakInputWords ∧
+      qkeccakSlots = 50 := by decide
   unfold wholeSlot
   split_ifs
   all_goals omega
@@ -246,7 +247,7 @@ theorem derived_getD (q : Column (verifierLayout prog s).stackLog) (k : Fin lit%
     wholeSlot_lt (by
       have : keccakInputWords = lit% keccakInputWords := by decide +kernel
       omega)
-  have hc : (derivedCol k).2.val - 63 = k.val - lit% keccakOutputWords := by
+  have hc : (derivedCol k).2.val - lit% keccakOutputWords = k.val - lit% keccakOutputWords := by
     simp only [derivedCol]; omega
   rw [Vector.getD, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem
       (by rw [Vector.size_toArray]; exact hx), Option.getD_some]
