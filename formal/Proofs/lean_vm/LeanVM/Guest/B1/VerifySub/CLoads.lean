@@ -37,8 +37,8 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- The pointers read through, each an oracle's word, and how many words each is read at. -/
 def vsReadPtrs : List (ℕ × ℕ) :=
-  [(25, 11), (26, 6), (119, 7), (131, 8), (404, 4), (453, 30), (367, 13), (531, 34), (586, 13),
-    (850, 16), (851, 64), (6, lit% Tables.nClaims), (573, lit% Tables.nColEvals), (320, 19)]
+  [(25, 11), (26, 6), (119, 7), (131, 8), (392, 4), (441, 30), (355, 13), (519, 34), (574, 13),
+    (838, 16), (839, 64), (6, lit% Tables.nClaims), (561, lit% Tables.nColEvals), (308, 19)]
 
 /-- A load's class: through an oracle's pointer, into the deferred claim's cells, a push block's
 square. -/

@@ -37,10 +37,6 @@ ram_enc LeanVM.Protocol.Verifier.BusBlock
 ram_enc LeanVM.Protocol.Verifier.Layout
 ram_enc LeanVM.Parameters.Whir.Level
 ram_enc LeanVM.Semantics.Registers
-ram_enc LeanVM.Semantics.KeccakLayout
-ram_enc LeanVM.Semantics.KeccakOutLayout
-ram_enc LeanVM.Semantics.KeccakWrite
-ram_enc LeanVM.Semantics.KeccakFlags
 ram_enc LeanVM.Parameters.Opcode
 ram_enc LeanVM.Protocol.EndToEnd.Sound.Op
 ram_enc LeanVM.Extraction.Fast.LayoutLite

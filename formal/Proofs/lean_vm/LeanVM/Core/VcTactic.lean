@@ -376,7 +376,7 @@ partial def assemble (ρ₀ ρ : Expr) (fvars values leaves : Array Expr) (rests
     | _ => throwError "vc: a block or the rest of the body under{indentExpr e}"
 
 /-- The zero word, `0` or `word 0 0`: a word of the table `vc` keeps in place, so that a
-`KECCAK`'s zero slots read zero (`word_zero_eq_zero`). -/
+`KECCAK`'s zero words read as the literal. -/
 def isZeroWord (e : Expr) : Bool :=
   (e.isAppOfArity ``OfNat.ofNat 3 && (e.getArg! 1).rawNatLit? == some 0) ||
     (e.isAppOfArity ``LeanVM.Core.word 2 && e.appFn!.appArg!.nat? == some 0 && e.appArg!.nat? == some 0)

@@ -77,12 +77,12 @@ theorem rho_h4 : sphHonest pk m σ rd bb p (.h 4) = eOfNat192 (leNat (shP pk) / 
 theorem rho_tf : (spTf : Tm SphName).eval (sphHonest pk m σ rd bb p) =
     eOfNat192 (spWord1 (leNat (shP pk) / 2 ^ 128) 0 (shTree pk m σ) 3 (shLeaf pk m σ)) := by
   rw [shTree_eq, shLeaf_eq]
-  exact tf_eval rho_h4 p4_lt shHx_idx shTop_lt shL0_lt shL1_lt
+  exact tf_eval rho_h4 shP4_lt shHx_idx shTop_lt shL0_lt shL1_lt
 
 theorem rho_tr : (spTr : Tm SphName).eval (sphHonest pk m σ rd bb p) =
     eOfNat192 (spWord1 (leNat (shP pk) / 2 ^ 128) 0 (shTree pk m σ) 4 (shLeaf pk m σ)) := by
   rw [shTree_eq, shLeaf_eq]
-  exact tr_eval rho_h4 p4_lt shHx_idx shTop_lt shL0_lt shL1_lt
+  exact tr_eval rho_h4 shP4_lt shHx_idx shTop_lt shL0_lt shL1_lt
 
 /-- **A FORS node's prefix holds `P ‖ ADRS`** of its address, when its word `2` is
 `adrs_words(z, W3)`. -/
@@ -109,6 +109,7 @@ theorem forsNode_row {ch z : ℕ} (hch : ch < 17) (hz1 : 1 ≤ z) (hz10 : z ≤ 
   rw [Nat.add_sub_cancel] at hbit ⊢
   refine node_sat (forsPre (by omega) ha) (length_forsAt z) (length_shFsib hch (by omega)) rfl rfl hc ho ?_
   rw [hout, shFors_succ_kstep hch (by omega), hbit]
+  rfl
 
 /-- **A FORS leaf's row holds.** -/
 theorem forsLeaf_row {ch : ℕ} (hch : ch < 17) {a : Tm SphName}
@@ -229,7 +230,7 @@ theorem forsHigh_rows {ch hb : ℕ} (hch : ch < 17) (hhb : hb = shS pk m σ ch /
   · have hz' : z ≤ 5 := by simp [spHalf_eq] at hz; omega
     refine ⟨?_, trivial⟩
     show sphHonest pk m σ rd bb p (.fq ch z) = wordN (adrsW 0 (hb * 2 ^ (spHalf - z)))
-    rw [rho_fq, indexWord_eq, spHalf_eq, hhb, pin_eq hz']
+    rw [rho_fq, sph_indexWord_eq, spHalf_eq, hhb, pin_eq hz']
   · have h1' : 6 ≤ z := by simpa [spHalf_eq] using h1
     have h2' : z < 11 := by simpa [spHeight_eq] using h2
     have hdiv : ∀ j, 5 ≤ j → hb / 2 ^ (j - spHalf) = shS pk m σ ch / 2 ^ j := fun j hj => by

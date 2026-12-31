@@ -81,13 +81,13 @@ theorem kn_stackTotal_lt {kappas : List ℕ} (hl : kappas.length = Tables.nGloba
     rcases hc : kappas[c]? with _ | z
     · simp
     · simp only [Option.getD_some]; exact hk z (List.mem_of_getElem? hc))
-  have hlen : (Tables.committedKappas kappas).length ≤ 225 := by
+  have hlen : (Tables.committedKappas kappas).length ≤ 2 ^ 8 := by
     simp only [Tables.committedKappas, Tables.committedCols, List.length_map]
     exact (List.length_filter_le _ _).trans (by simp only [List.length_range, hl]; decide +kernel)
   simp only [List.length_map, smul_eq_mul] at hle
   unfold Tables.stackTotal
   calc _ ≤ _ := hle
-    _ ≤ 225 * 2 ^ 40 := Nat.mul_le_mul_right _ hlen
+    _ ≤ 2 ^ 8 * 2 ^ 40 := Nat.mul_le_mul_right _ hlen
     _ < 2 ^ 60 := by norm_num
 
 /-- The bound `check_opening_terminal`'s dispatches need of `kappa_base`'s entry `i`: `kb[0] = g^0`
@@ -96,8 +96,8 @@ below `26` (dispatched as `kb[7]·g^6`). -/
 def kbBound (i : ℕ) : ℕ := [1, 32, 32, 32, 32, 32, 32, 26].getD i 0
 
 /-- What the placement and the size check give of the base: the table logs `hs`, the memory's log
-at most `30`, every table's below `32` and the Keccak table's at most `25`; `g_total` (`340`),
-`col_offsets` (`341`) and `g^m` (`342`). -/
+at most `30`, every table's below `32` and the Keccak table's at most `25`; `g_total` (`328`),
+`col_offsets` (`329`) and `g^m` (`330`). -/
 def PlaceKnown (rd : Reader) (σ : Val) (logMem : ℕ) (ds : List E) : Prop :=
   ∃ hs : List ℕ, hs.length = Tables.nTables ∧ ds = hs.map (gen ^ ·) ∧ logMem ≤ 30 ∧ (∀ x ∈ hs, x < 32) ∧
     hs.getD 5 0 ≤ 25 ∧
