@@ -4,7 +4,6 @@ LeanVM.Guest.B1.Digest.MonoLoop	20.0	20.0	4100	3100	90.0
 LeanVM.Guest.B1.Fs.SqueezePointHi	150.0	150.0	3000	1900	700.0
 LeanVM.Guest.B1.Fs.SqueezePointLo	140.0	140.0	3000	1900	620.0
 LeanVM.Guest.B1.Gkr.GlLayerV	100.0	100.0	2500	1600	370.0
-LeanVM.Guest.B1.Sig.SphincsGlueRange	30.0	30.0	4300	3400	100.0
 LeanVM.Guest.B1.Sig.XmssFrame	250.0	250.0	3100	2200	1110.0
 LeanVM.Guest.B1.Sig.XmssLinks1	60.0	60.0	4000	3100	230.0
 LeanVM.Guest.B1.Sig.XmssLinks4	70.0	70.0	4800	4000	290.0
