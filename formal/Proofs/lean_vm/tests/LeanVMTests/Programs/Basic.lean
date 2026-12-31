@@ -406,7 +406,7 @@ def keccakStream : TestProgram where
     for b in [0:blocks] do
       let mut ws : List RowWord := []
       for c in [0:9] do
-        let r := (layout b).wordRange c
+        let r := (layout b).range c
         -- the word's constant bytes, and the part of a value across two blocks it is: the first, or block `b`'s word 0
         let k := le consts (136 * b + r.1) (136 * b + r.2)
         let part : Option V := cuts.findSome? fun (j, parts) =>

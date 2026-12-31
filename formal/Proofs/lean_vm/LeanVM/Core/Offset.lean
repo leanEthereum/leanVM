@@ -38,14 +38,21 @@ inductive OffsetInstruction
   deriving DecidableEq
 
 /-- A `KECCAK`'s flags as the Lean term the generated data writes where the expected type is
-`KeccakFlags`, the set ones only, its validity `rfl`: `(.mk { head := true, value := true } rfl)`. -/
+`KeccakFlags`: `(.mk .head .value)`, `(.mk (.packed 1) (.state (.packed 2)))`. -/
 def keccakFlagsTerm (f : KeccakFlags) : String :=
-  let bits := [(f.odd, "odd"), (f.head, "head"), (f.outOdd, "outOdd"), (f.state, "state"),
-    (f.two, "two"), (f.value, "value")]
-  let opts := [(f.packed, "packed"), (f.outPacked, "outPacked"), (f.cut, "cut")]
-  let fields := (bits.filter (·.1)).map (s!"{·.2} := true") ++
-    opts.flatMap fun (o, name) ↦ o.toList.map fun i ↦ s!"{name} := some {i.val}"
-  "(.mk { " ++ ", ".intercalate fields ++ " } rfl)"
+  let read := match f.read with
+    | .even => ".even"
+    | .odd => ".odd"
+    | .head => ".head"
+    | .packed p => s!"(.packed {p.val})"
+  let write := match f.write with
+    | .state .even => "(.state .even)"
+    | .state .odd => "(.state .odd)"
+    | .state (.packed p) => s!"(.state (.packed {p.val}))"
+    | .two => ".two"
+    | .value => ".value"
+    | .cut p => s!"(.cut {p.val})"
+  s!"(.mk {read} {write})"
 
 /-- The padding instruction, `SET fp[0] = 0`. -/
 def OffsetInstruction.padding : OffsetInstruction := .set 0 0 0 0

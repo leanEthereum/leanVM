@@ -24,9 +24,8 @@ own offset, then the four capacity cells, one run (`Atom.keccak`):
   cells zero-extended to whole blocks, unpadded, and writes the state into a thirteen-cell `out`. A list
   comprehension over it is a Lean `List.mapM` building the cells;
 * `B.keccakRow words out flags cap`: one `KECCAK` with every operand and flag named and no padding: the nine
-  message words in the read layout `flags` name (even, `odd`, `head`, `packed`), the capacity run, and the run
-  `out` its write mode writes (`state` thirteen words, in the layout `outOdd` or `outPacked` name; `two` two;
-  `value` one; `cut` two).
+  message words in the read layout (`KeccakLayout`), the capacity run, and the run `out` of the words its write mode
+  writes (`KeccakWrite`).
 
 `keccak` and `keccak_cells` read sixteen-byte cells: one `KECCAK` atom per block of `136` bytes, block `k` reading
 nine cells from cell `17k/2` in the even or the odd layout, as its parity says; each block after the first is
@@ -42,7 +41,7 @@ An operand, a state or a destination is given as `Cells` (frame values, or a hea
 builtin reads or writes through fresh values) or, for a message operand, as words (`Msg`) the
 caller has already computed, in this order: `a`, then `b`, then the tail. The
 builder does not fail: wrong shapes (an operand of the wrong length, a destination
-of another size, a length ending before a word that is not zero, invalid flags, a `KECCAK` writing a
+of another size, a length ending before a word that is not zero, options that name no flags, a `KECCAK` writing a
 value it reads) are elaborated as written, and the proofs about the compiled guest are what
 rule them out.
 -/
@@ -177,10 +176,6 @@ def xorByte (cells : List Msg) (pos v : Nat) : B (List Msg) := do
         pure (.cell dst)
   return cells.set i c
 
-/-- The flags of a flag combination: the bits, when they are a valid combination, else the `state` write mode. -/
-def flagsOf (b : LeanVM.Semantics.KeccakFlagBits) : LeanVM.Semantics.KeccakFlags :=
-  if h : b.valid = true then ⟨b, h⟩ else { state := true }
-
 /-- The `KECCAK` atoms of blocks `k`, `k + 1`, ... (`fuel` of them) of `blocks`, the first into `state` (the
 zero state if `none`), each later one into the state the block before it wrote: block `k` read from cell
 `17k/2` in the layout of its parity; each block but the last writes its state, in a fresh run, in the next
@@ -199,15 +194,13 @@ def absorbFrom (cells : List Msg) (blocks : Nat) (out : List V) :
       | none => padRun >>= fun p => pure (p.drop 1)
       | some st => pure (st.drop blockCells)
     let odd := k % 2 == 1
-    -- the cells written, their flags, and whether the first is then copied into a one-cell `out`
-    let (c, bits, moved) ← if !last then do
-        pure (← B.freshRun stateCells, ({ odd := odd, state := true, outOdd := k % 2 == 0 } :
-          LeanVM.Semantics.KeccakFlagBits), false)
-      else if out.length == stateCells then
-        pure (out, { odd := odd, state := true }, false)
-      else if out.length == 2 then pure (out, { odd := odd, two := true }, false)
-      else do pure (← B.freshRun 2, { odd := odd, two := true }, true)
-    B.atom (.keccak (m ++ cap) c (flagsOf bits))
+    -- the cells written, the write mode, and whether the first is then copied into a one-cell `out`
+    let (c, write, moved) ← if !last then do
+        pure (← B.freshRun stateCells, LeanVM.Semantics.KeccakWrite.state (if odd then .even else .odd), false)
+      else if out.length == stateCells then pure (out, .state .even, false)
+      else if out.length == 2 then pure (out, .two, false)
+      else do pure (← B.freshRun 2, .two, true)
+    B.atom (.keccak (m ++ cap) c ⟨if odd then .odd else .even, write⟩)
     if moved then B.atom (.copy (out.getD 0 default) (c.getD 0 default))
     absorbFrom cells blocks out fuel (some c) (k + 1)
 
@@ -253,15 +246,15 @@ def rowCell : RowWord → B Msg
   | .const c => do return .cell (← B.const c).v
   | .act m => do return .cell (← m)
 
-/-- The index of the byte offset `s` among `2, 6, 10, 14, 18` (`packOffset`), if it is one of them. -/
+/-- The `p` with `packOffset p = s`, if `s` is one of `2, 6, 10, 14, 18`. -/
 def packIdx? (s : Nat) : Option (Fin 5) :=
-  (List.finRange 5).find? fun i => LeanVM.Semantics.packOffset i == s
+  (List.finRange 5).find? fun p => LeanVM.Semantics.packOffset p == s
 
 end Keccak
 
-/-- The flags of a `keccak_row` as its options give them: the read layout (`odd`, `head`, or `packed`, the byte
-offset of its first value), the write mode (`state`, `two`, `value`, or `cut`, the byte the value is cut at) and
-`state`'s output layout (`outOdd`, or `outPacked`, a byte offset). A byte offset `0` is no flag. -/
+/-- The options of a `keccak_row`: the read layout (`odd`, `head`, or `packed`, the bytes `s` of its first word), the
+write mode (`state`, `two`, `value`, or `cut`, the byte `t` the value is cut at) and `state`'s output layout
+(`outOdd`, or `outPacked`). A `packed`, `outPacked` or `cut` of `0` is an option not given. -/
 structure RowFlags where
   odd : Bool := false
   head : Bool := false
@@ -274,15 +267,24 @@ structure RowFlags where
   cut : Nat := 0
   deriving Inhabited
 
-/-- The instruction's flags, if the options are a valid combination (`KeccakFlagBits.valid`) and every byte
-offset is `0` or one of `2, 6, 10, 14, 18`. -/
-def RowFlags.flags? (o : RowFlags) : Option LeanVM.Semantics.KeccakFlags :=
-  let ok := fun (s : Nat) => s == 0 || (Keccak.packIdx? s).isSome
-  let b : LeanVM.Semantics.KeccakFlagBits := {
-    odd := o.odd, head := o.head, packed := Keccak.packIdx? o.packed, outOdd := o.outOdd,
-    outPacked := Keccak.packIdx? o.outPacked, state := o.state, two := o.two, value := o.value,
-    cut := Keccak.packIdx? o.cut }
-  if h : b.valid = true then (if ok o.packed && ok o.outPacked && ok o.cut then some ⟨b, h⟩ else none) else none
+/-- The instruction's flags, if the options name at most one read layout (none is the even one), exactly one write
+mode, and at most one output layout (none is the even one), with `state` only. -/
+def RowFlags.flags? (o : RowFlags) : Option LeanVM.Semantics.KeccakFlags := do
+  let read ← match o.odd, o.head, o.packed with
+    | false, false, 0 => some .even
+    | true, false, 0 => some .odd
+    | false, true, 0 => some .head
+    | false, false, s => .packed <$> Keccak.packIdx? s
+    | _, _, _ => none
+  let write ← match o.state, o.two, o.value, o.cut, o.outOdd, o.outPacked with
+    | true, false, false, 0, false, 0 => some (.state .even)
+    | true, false, false, 0, true, 0 => some (.state .odd)
+    | true, false, false, 0, false, s => (.state <| .packed ·) <$> Keccak.packIdx? s
+    | false, true, false, 0, false, 0 => some .two
+    | false, false, true, 0, false, 0 => some .value
+    | false, false, false, t, false, 0 => .cut <$> Keccak.packIdx? t
+    | _, _, _, _, _, _ => none
+  return ⟨read, write⟩
 
 namespace B
 
@@ -307,7 +309,7 @@ def keccak (a b : Operand) (out : Cells) (tail : Option Operand := none) (len : 
         [.cell (kept.getD 0 default)]
       let o ← dest out
       let m ← blockOperands cells
-      atom (.keccak (m ++ kept.drop 1) o.1 (flagsOf { state := true }))
+      atom (.keccak (m ++ kept.drop 1) o.1 ⟨.even, .state .even⟩)
       Keccak.finish o
   | none => do
       let len := len.getD (16 * cells.length)
@@ -332,7 +334,7 @@ def keccakCells (cells : Operand) (out : Cells) (state : Option Cells := none)
 /-- One `KECCAK` with every operand named and no padding: the nine message words (a list lowered in order,
 `rowCell`, one shorter than nine padded with the zero word, or a run), the frame run `out` its write mode writes,
 `cap` the four capacity cells (the shared zero run by default, a heap run through a fresh run), in this order.
-Options that are no valid flags give a `KECCAK` writing nothing, which the back end refuses. -/
+Options that name no flags give a `KECCAK` writing nothing, which the back end refuses. -/
 def keccakRow (cells : RowCells) (out : List V) (flags : RowFlags) (cap : Option Cells := none) : B Unit := do
   let cs ← match cells with
     | .words ws => ws.mapM rowCell
@@ -344,7 +346,7 @@ def keccakRow (cells : RowCells) (out : List V) (flags : RowFlags) (cap : Option
     | none => padRun >>= fun p => pure (p.drop 1)
   match flags.flags? with
   | some f => atom (.keccak (m ++ capRun) out f)
-  | none => atom (.keccak (m ++ capRun) [] (flagsOf { state := true }))
+  | none => atom (.keccak (m ++ capRun) [] ⟨.even, .two⟩)
 
 end B
 

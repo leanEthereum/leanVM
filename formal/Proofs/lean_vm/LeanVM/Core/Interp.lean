@@ -273,9 +273,9 @@ def execAtom (fr : Nat) : Atom → IM Unit
         throw "a KECCAK atom not of thirteen read words and its output run"
       let xs ← (List.finRange 13).mapM fun c ↦ needV fr (ins.getD c.val default)
       let cells (c : Fin 13) : E := xs.getD c.val 0
-      let some input := keccakInput flags cells
+      let some input := keccakInput flags.read cells
         | throw "a KECCAK word holds bits its layout pins to zero"
-      ((keccakWritten flags (keccakF1600 input)).zip outs).forM fun (w, o) ↦ setV fr o w
+      ((keccakWritten flags.write (keccakF1600 input)).zip outs).forM fun (w, o) ↦ setV fr o w
   | .frameAddr p run => do
       let p' ← alloc run.length
       setV fr p p'
