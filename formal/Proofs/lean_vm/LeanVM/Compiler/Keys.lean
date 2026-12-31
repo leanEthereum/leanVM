@@ -81,16 +81,17 @@ def setsB : Nat → List PStmt → List KVal → Bool
 
 /-- The body `ps` starts with instructions, none a jump, and a branch per group of `gs`, in order, each an `ite` on the
 group's guard with an empty `zero` block and a `nonzero` block that writes the group's slots, to `main`'s cells past
-`base`. `one` is a cell an instruction before set to `1`. -/
-def guardsB (S : Slots) (base : Nat) : Option Cell → List (Cell × Nat × Nat) → List PStmt → Bool
+`base`. `own`: an instruction before set cell `selfFp` to `1`, the frame's own frame pointer in `main`, which a
+branch's `JUMP` reloads from that cell. -/
+def guardsB (S : Slots) (base : Nat) : Bool → List (Cell × Nat × Nat) → List PStmt → Bool
   | _, [], _ => true
   | _, _ :: _, [] => false
-  | one, (c, a, b) :: gs, s :: ss => match s with
-    | .op _ (.set o (.const 1 0 0)) => guardsB S base (some o) ((c, a, b) :: gs) ss
-    | .op _ o => !o.isJump && guardsB S base one ((c, a, b) :: gs) ss
+  | own, (c, a, b) :: gs, s :: ss => match s with
+    | .op _ (.set o (.const 1 0 0)) => guardsB S base (own || Nat.beq o selfFp) ((c, a, b) :: gs) ss
+    | .op _ o => !o.isJump && guardsB S base own ((c, a, b) :: gs) ss
     | .ite _ c' _ [] true _ _ nz =>
-        Nat.beq c' c && (decide (one = some selfFp) &&
-          (setsB (base + a) nz ((S.vals.toList.drop a).take (b - a)) && guardsB S base one gs ss))
+        Nat.beq c' c && (own &&
+          (setsB (base + a) nz ((S.vals.toList.drop a).take (b - a)) && guardsB S base own gs ss))
     | _ => false
 
 /-- What is checked of a program's groups but for the calls, `main` the first function: `__jump_tables` writes no slot
@@ -98,7 +99,7 @@ past the last, and `main` has no group and writes every group's slots. -/
 def keysMainB (S : Slots) (pfs : List Placed) : Bool :=
   Nat.ble S.early S.size && Nat.beq (S.keys.fn 1) 0 && match pfs with
     | [] => true
-    | m :: _ => guardsB S m.fn.frameSize none S.keys.groups m.fn.body
+    | m :: _ => guardsB S m.fn.frameSize false S.keys.groups m.fn.body
 
 /-- What is checked of a program's groups on its placed functions: `keysMainB`, and each function's calls keep to its
 group. -/

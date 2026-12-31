@@ -189,7 +189,7 @@ theorem filled_of_main (hW : W.Compiled) {tf : TracedFn} {pf : Placed} {pre post
     | zero => cases hg
     | succ k => exact List.mem_of_getElem? hg
   rw [World.tablesBase hW hat.placed hm]
-  exact slot_of_set (guards_filled (layout_gpow _ _) (hat.placed.guards hW hm) (fun _ h => by cases h) rfl
+  exact slot_of_set (guards_filled (layout_gpow _ _) (hat.placed.guards hW hm) (fun h => nomatch h) rfl
     (by show totalSize pre + (0 + blockSize pf.fn.body) < 2 ^ 128; omega) hsem _ hmem hc s v h1 h2 hv) hw
 
 /-- The slots a function of no group finds, every function does. -/
