@@ -62,30 +62,24 @@ pub fn lean_op(op: &Op) -> String {
         Op::Deref { o1, o2, o3 } => format!("LeanIsaInstruction.deref (a {o1}) (a {o2}) (a {o3})"),
         Op::Jump { oc, od, of } => format!("LeanIsaInstruction.jump (a {oc}) (a {od}) (a {of})"),
         Op::Keccak { m, cap, out, flags } => {
-            // The flags set, by their `KeccakFlagBits` names; a packed layout or a cut at offset `s` is
-            // `some ((s - 2) / 4)`. Their validity is `rfl`, which the kernel checks.
+            // A `KeccakFlags`, as `keccakFlagsTerm` (`LeanVM/Core/Offset.lean`) writes it but for the full names: a
+            // packed layout or a cut at `s` bytes is `packed ((s - 2) / 4)`.
             use isa::{RateLayout, WriteMode};
-            let layout = |layout: RateLayout, odd: &str, packed: &str| match layout {
-                RateLayout::Even => None,
-                RateLayout::Odd => Some(format!("{odd} := true")),
-                RateLayout::Head => Some("head := true".to_string()),
-                RateLayout::Packed(s) => Some(format!("{packed} := some {}", (s - 2) / 4)),
+            let layout = |of: &str, layout: RateLayout| match layout {
+                RateLayout::Even => format!("{of}.even"),
+                RateLayout::Odd => format!("{of}.odd"),
+                RateLayout::Head => format!("{of}.head"),
+                RateLayout::Packed(s) => format!("({of}.packed {})", (s - 2) / 4),
             };
-            let mut fields: Vec<String> = layout(flags.read, "odd", "packed").into_iter().collect();
-            match flags.write {
-                WriteMode::State(out) => {
-                    fields.extend(layout(out, "outOdd", "outPacked"));
-                    fields.push("state := true".to_string());
-                }
-                WriteMode::Two => fields.push("two := true".to_string()),
-                WriteMode::Value => fields.push("value := true".to_string()),
-                WriteMode::Cut(t) => fields.push(format!("cut := some {}", (t - 2) / 4)),
-            }
+            let read = layout("KeccakLayout", flags.read);
+            let write = match flags.write {
+                WriteMode::State(out) => format!("(KeccakWrite.state {})", layout("KeccakOutLayout", out)),
+                WriteMode::Two => "KeccakWrite.two".to_string(),
+                WriteMode::Value => "KeccakWrite.value".to_string(),
+                WriteMode::Cut(t) => format!("(KeccakWrite.cut {})", (t - 2) / 4),
+            };
             let words = m.map(|o| format!("(a {o})")).join(" ");
-            format!(
-                "LeanIsaInstruction.keccak (nine {words}) (a {cap}) (a {out}) (KeccakFlags.mk {{ {} }} rfl)",
-                fields.join(", ")
-            )
+            format!("LeanIsaInstruction.keccak (nine {words}) (a {cap}) (a {out}) (KeccakFlags.mk {read} {write})")
         }
     }
 }
