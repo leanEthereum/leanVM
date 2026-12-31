@@ -11,7 +11,6 @@ public import LeanVM.Guest.B1.Fwd.Eval
 public import LeanVM.Guest.B1.Fs.Templates
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Core.Value.Tower
-import Mathlib.Tactic.IntervalCases
 import Mathlib.Logic.Equiv.PartialEquiv
 import LeanVM.Guest.B1.Digest.PairComplete
 
@@ -21,7 +20,7 @@ import LeanVM.Guest.B1.Digest.PairComplete
 * `fsNext_complete`: `fs_next`'s word read from memory (not a store), so the word is the
   memory's, its packed cells the scalar's rate cells (`Keccak.scalarCells`), and the template
   holds.
-* `keccakA_complete`: `fs_perm`'s `KECCAK` atom holds once its rate cells are `KECCAK` cells and its capacity a state's:
+* `keccakA_complete`: `fs_perm`'s `KECCAK` atom holds once the words it reads are as the even layout says (`EvenCells`, `evenCells_of`):
   the evaluator gives its thirteen outputs the cells of `permOf` of them.
 * `KECCAK` cells, the words a permutation reads: `fsPack_cells_limb2` (the two cells of `fs_pack`),
   `zero_limb2` (the padding run's zeros).
@@ -80,28 +79,25 @@ theorem fsNext_complete {cur : V} {off b : ℕ} (hg : ∀ s ∈ fsNextT cur off 
     exact hc
   · exact (holds_fsNextT cur off b next kret).2 ⟨⟨by rw [eb]; exact hv, hok⟩, hn⟩
 
-/-- `KECCAK` cells then a state's capacity cells are what `fs_perm`'s `KECCAK` reads. -/
-private theorem fsCells_of {rate cap : List E} {T : KeccakState} (hr : rate.length = 8)
-    (hk : ∀ x ∈ rate, x.limb 2 = 0) (hc : cap = capOf T) :
-    (∀ k : Fin 13, ((rate ++ cap).getD k.val 0).limb 2 = 0) ∧ ((rate ++ cap).getD 8 0).limb 1 = 0 := by
-  subst hc
-  refine ⟨fun k ↦ ?_, by rw [List.getD_append_right _ _ _ _ (by omega), hr]; rfl⟩
-  by_cases h : k.val < 8
-  · rw [List.getD_append _ _ _ _ (by omega), List.getD_eq_getElem _ _ (by omega)]
-    exact hk _ (List.getElem_mem _)
-  · rw [List.getD_append_right _ _ _ _ (by omega), hr]
-    obtain ⟨k, hk13⟩ := k
-    interval_cases k <;> first | omega | rfl
+/-- Eight `KECCAK` cells, then a state's capacity cells, are words as the even layout says. -/
+theorem evenCells_of {rate cap : List V} {T : KeccakState} (hr : rate.length = 8)
+    (hk : ∀ v ∈ rate, (σ v).limb 2 = 0) (hc : cap.map σ = capOf T) : EvenCells ((rate ++ cap).map σ) := by
+  rw [List.map_append, hc]
+  refine ⟨fun w hw ↦ (List.mem_append.mp hw).elim (fun h ↦ ?_) (capOf_limb2 T w), ?_⟩
+  · obtain ⟨v, hv, rfl⟩ := List.mem_map.mp h
+    exact hk v hv
+  · rw [List.getD_append_right _ _ _ _ (by simp [hr]), List.length_map, hr]
+    rfl
 
-/-- **`fs_perm`'s `KECCAK` atom on an evaluated valuation** holds once its rate cells are `KECCAK` cells and its
-capacity cells those of a state: the evaluator computes its outputs from the words it reads. -/
-theorem keccakA_complete {rate cap outs : List V} {T : KeccakState} (hr : rate.length = 8)
-    (ho : outs.length = 13) (hg : Good rd S w σ (.keccak (rate ++ cap) outs fsFlags))
-    (hk : ∀ v ∈ rate, (σ v).limb 2 = 0) (hc : cap.map σ = capOf T) :
-    (Atom.keccak (rate ++ cap) outs fsFlags).Holds rd σ := by
-  obtain ⟨input, hin, -⟩ := (keccakHolds_fs (ins := (rate ++ cap).map σ)
-    (outs := (List.finRange 13).map (cellsOfState (permOf ((rate ++ cap).map σ)) false))).mpr
-    ⟨by rw [List.map_append]; exact fsCells_of (by simp [hr]) (by simpa using hk) hc,
+/-- **`fs_perm`'s `KECCAK` atom on an evaluated valuation** holds once the words it reads are as the even
+layout says: the evaluator computes its outputs from them. -/
+theorem keccakA_complete {ins outs : List V} (hi : ins.length = 13) (ho : outs.length = 13)
+    (hg : Good rd S w σ (.keccak ins outs fsFlags)) (he : EvenCells (ins.map σ)) :
+    (Atom.keccak ins outs fsFlags).Holds rd σ := by
+  obtain ⟨input, hin, -⟩ := (keccakHolds_fs (ins := ins.map σ)
+    (outs := (List.finRange 13).map (cellsOfState (permOf (ins.map σ)) false))).mpr
+    ⟨⟨fun k ↦ he.1 _ (by
+      rw [List.getD_eq_getElem _ _ (by simp [hi])]; exact List.getElem_mem _), he.2⟩,
       fun c ↦ by simp [List.getD_eq_getElem?_getD]⟩
   refine holds_of_good hg ⟨?_, by rw [ho]; rfl⟩
   rw [hin]

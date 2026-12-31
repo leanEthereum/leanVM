@@ -19,6 +19,7 @@ import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 import LeanVM.Guest.LitRef
+import LeanVM.Core.Pow
 
 /-!
 # The table evaluations
