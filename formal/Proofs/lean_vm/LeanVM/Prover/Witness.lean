@@ -642,9 +642,9 @@ theorem opIdx_inj {j j' : Fin 6} (h : opIdx j = opIdx j') : j = j' := by
 /-- A column of the `KECCAK` table in `125 … 149` is an input lane. -/
 theorem eq_inCol {i : Fin (width (opIdx 5))} (h : lit% keccakIn ≤ i.val) (h' : i.val < lit% keccakHeadAt) :
     (⟨opIdx 5, i⟩ : Col) = inCol ⟨i.val - lit% keccakIn, by omega⟩ := by
-  unfold inCol
-  congr 1
-  exact Fin.ext (by simp; omega)
+  refine Sigma.ext rfl (heq_of_eq (Fin.ext ?_))
+  show i.val = lit% keccakIn + (i.val - lit% keccakIn)
+  omega
 
 variable {prog : LeanIsaProgram} {κ : ℕ} (w : EnsembleWitness (leanIsaEnsemble prog κ))
   (hp : 0 < (imageOf w.data).1)
@@ -742,6 +742,7 @@ section
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction
 open LeanVM.Protocol LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Halting
+open LeanVM.Protocol.Verifier (keccakIn)
 open Air.Flat (EnsembleWitness)
 
 variable {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
@@ -894,7 +895,7 @@ theorem laneState_zero : laneState (fun _ ↦ 0) = zeroState := by
 theorem midStates_getD (R : Array (Array K)) (h x : ℕ) (hx : x < 2 ^ h) :
     (midStates R h).getD x zeroState =
       keccakSegment 0 (laneState fun l : Fin 25 ↦ cellAt R x (lit% keccakIn + l.val)) := by
-  have hin : Protocol.Verifier.keccakIn = lit% keccakIn := by decide +kernel
+  have hin : keccakIn = lit% keccakIn := by decide +kernel
   simp only [midStates, inState, hin, Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hx,
     dite_true, Option.getD_some]
   split_ifs with hr
