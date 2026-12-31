@@ -9,23 +9,23 @@ module
 
 public import LeanVM.Guest.B1.Sig.XmssSoundP
 public import LeanVM.Guest.B1.Sig.XmssSoundG
-public import LeanVM.Guest.B1.Sig.XmssSoundK
+public import LeanVM.Guest.B1.Sig.XmssDigest
 public import LeanVM.Guest.B1.Sig.XmssSoundW
 public import Security.GuestSoundness
 public import Spec.Guest.Prover
-import Mathlib.Tactic.IntervalCases
 
 /-!
 # `verify_lean_xmss`, sound
 
 `xmssRef_sound`: when the reference commands hold of the names' words `ρ`, there are a claim `cl`
 and a signature `sig` such that the five words at `signer` are the cells of the claim's bytes
-(`cellsOfBytes`, `Spec/Guest/Prover.lean`) and `sig` verifies the claim with Keccak-256. The pieces are the prologue (`xPrologue_sound`: the claim's cells), the
-windows (`xWindows_sound`: the leaf index and the path), the groups (`xGroups_digest`,
-`xGroups_chains`: the codeword and the chains), the key (`xKey_sound`: the leaf) and the digest
-(`xDigest_glue`); `xmss_verify_of_bytes` puts them together. The signature is read off the words:
-the leaf index's four bytes, the randomizer's twenty bytes, each chain's value (its hinted start, or at its top digit its end in
-the grid), each node's sibling.
+(`cellsOfBytes`, `Spec/Guest/Prover.lean`) and `sig` verifies the claim with Keccak-256. The pieces are the
+windows' index (`xWindows_index`), the prologue (`xPrologue_sound`: the claim's cells), which with it
+gives what the rows read (`XmssWords`), the digest (`digest_row`), the groups (`xGroups_digest`,
+`xGroups_chains`: the codeword and the chains), the key (`xKey_sound`: the leaf) and the path
+(`xWindows_nodes`); `xmss_verify_of_bytes` puts them together. The signature is read off the words:
+the leaf index's four bytes, the randomizer's twenty bytes, each chain's value (its hinted start, or at
+its top digit its end in the key's stream), each node's sibling.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -147,10 +147,8 @@ leaf index's four bytes, the randomizer's twenty bytes, each chain's value, each
 def sigOfHint (ρ : XName → E) (e rn : ℕ) : Signature :=
   ⟨⟨(sigBytes e (cellBytes (ρ (.rnd 0)) ++ leBytes rn 4)
       (fun i ↦ xChainVal ρ i (xDigit (xgDigest ρ) i)) (xSibl ρ)).toArray, by
-    have hcv : ∀ i, (xChainVal ρ i (xDigit (xgDigest ρ) i)).length = 20 := fun i ↦ by
-      simp only [xChainVal]; split <;> simp [length_gridValue]
-    have := sigBytes_length (e := e) (R := cellBytes (ρ (.rnd 0)) ++ leBytes rn 4) (sb := xSibl ρ) (by simp) hcv
-      (fun i ↦ length_slotValue _ _)
+    have := sigBytes_length (e := e) (R := cellBytes (ρ (.rnd 0)) ++ leBytes rn 4) (sb := xSibl ρ) (by simp)
+      (fun i ↦ length_xChainVal ρ i (xDigit (xgDigest ρ) i)) (fun i ↦ length_wordValue _)
     rw [List.size_toArray, this]; rfl⟩⟩
 
 /-- The hint the names hold: the numbers of the hinted words' low limbs. -/
@@ -179,69 +177,46 @@ def XmssOut (rd : Reader) (p : E) (cl : LeanXmssClaim) (sig : Signature) : Prop 
 
 /-- **`verify_lean_xmss` is sound**, for some hint `h` and leaf index `e` its signature carries. -/
 theorem xmssRef_out_gen {rd : Reader} {ρ : XName → E} (hs : Cmd.SatList rd ρ xmssRef) :
-    ∃ (h : Hint) (rn e : ℕ), e < 2 ^ 32 ∧ h.Words (fun i ↦ ρ (.h i)) (ρ (.rnd 1)) rn ∧ h.Ok ∧
-      rn < 2 ^ 32 ∧ ρ (.his 0) = word e 0 ∧
+    ∃ (h : Hint) (rn e : ℕ), XmssWords ρ h rn e ∧
       XmssOut rd (ρ .signer) (pkOfHint h, msgOfHint h) (sigOfHint ρ e rn) := by
   simp only [xmssRef, Cmd.satList_append, and_assoc] at hs
-  obtain ⟨hK, hR, hC, hD, hGr, hG, hKey, hW⟩ := hs
-  obtain ⟨h, rn, ho, hw, hrn, hload, g0, g1, hg0, hg1, h0, h1⟩ := xPrologue_sound hK hR hC
-  obtain ⟨e, he, hhis, hnodes, hroot⟩ := xWindows_sound hw ho hW
-  obtain ⟨hDlen, hsum⟩ := xGroups_digest hG
-  have hchains := xGroups_chains hG hw ho he hhis
-  have hlen20 : ∀ l : List UInt8, l.length = 20 → l.length = 20 := fun _ h ↦ h
+  obtain ⟨hK, hR, hC, hD, -, hG, hKey, hW⟩ := hs
+  obtain ⟨e, he, hhis, harm⟩ := xWindows_index hW
+  obtain ⟨h, rn, ho, hw, hrn, hload⟩ := xPrologue_sound hK hR.1 (xRoot_holds (harm 3 (by decide))) hC
+  have c : XmssWords ρ h rn e := ⟨ho, hw, hrn, he, hhis⟩
   have hR20 : (cellBytes (ρ (.rnd 0)) ++ leBytes rn 4).length = 20 := by simp
-  let D := xgDigest ρ
-  let cv : ℕ → List UInt8 := fun i ↦ xChainVal ρ i (xDigit D i)
-  let sb : ℕ → List UInt8 := xSibl ρ
-  have hcv : ∀ i, (cv i).length = 20 := fun i ↦ by
-    simp only [cv, xChainVal]; split <;> simp [length_gridValue]
-  have hsb : ∀ i, (sb i).length = 20 := fun i ↦ by simp [sb, xSibl]
-  let sigL := sigBytes e (cellBytes (ρ (.rnd 0)) ++ leBytes rn 4) cv sb
-  have hsigL : sigL.length = 2264 := sigBytes_length hR20 hcv hsb
-  let pkL := h.pBytes ++ h.rootBytes
-  have hpkL : pkL.length = 40 := by simp [pkL, length_pBytes, length_rootBytes]
+  have hcv : ∀ i, (xChainVal ρ i (xDigit (xgDigest ρ) i)).length = 20 := fun i ↦ length_xChainVal _ _ _
+  have hsb : ∀ i, (xSibl ρ i).length = 20 := fun i ↦ length_wordValue _
   let pk : PublicKey := pkOfHint h
   let msg : Message := msgOfHint h
   let sig : Signature := sigOfHint ρ e rn
-  have hpk : pk.bytes.toList = pkL := rfl
   have hmsg : msg.bytes.toList = h.msgBytes := rfl
-  have hsig : sig.bytes.toList = sigL := rfl
-  have hpkroot : pk.bytes.toList.drop 20 = h.rootBytes := by
-    rw [hpk]; exact List.drop_left' (length_pBytes h)
-  have hpkp : pk.bytes.toList.take 20 = h.pBytes := by
-    rw [hpk]; exact List.take_left' (length_pBytes h)
-  have hsigR : (sig.bytes.toList.drop 4).take 20 = cellBytes (ρ (.rnd 0)) ++ leBytes rn 4 := by
-    rw [hsig]
-    exact sigBytes_randomizer hR20
-  have hsigE : sig.bytes.toList.take 4 = (leBytes e 4).reverse := by
-    rw [hsig]
-    exact sigBytes_index _ _ _ _
+  have hsig : sig.bytes.toList = sigBytes e (cellBytes (ρ (.rnd 0)) ++ leBytes rn 4)
+    (fun i ↦ xChainVal ρ i (xDigit (xgDigest ρ) i)) (xSibl ρ) := rfl
+  have hpkroot : pk.bytes.toList.drop 20 = h.rootBytes := List.drop_left' (length_pBytes h)
+  have hpkp : pk.bytes.toList.take 20 = h.pBytes := List.take_left' (length_pBytes h)
   have hcl : LeanXmssClaim.bytes (pk, msg) = h.rootBytes ++ h.pBytes ++ h.msgBytes := by
     simp only [LeanXmssClaim.bytes, claimBytes, hpkroot, hpkp, hmsg]
-  refine ⟨h, rn, e, he, hw, ho, hrn, by simpa using hhis 0 (by decide), ?_, ?_⟩
-  · intro i hi
-    rw [hcl, ← Hint.claimCells_bytes ho, cellsOfBytes_cellsBytes _ (hint_claimCells_limb2 h)]
+  refine ⟨h, rn, e, c, fun i hi ↦ ?_, ?_⟩
+  · rw [hcl, ← Hint.claimCells_bytes ho, cellsOfBytes_cellsBytes _ (hint_claimCells_limb2 h)]
     exact hload i hi
   · have hk : e < lifetime := by simpa [lifetime, logLifetime] using he
-    have hGD : D = kHash (xDigestInput ((sig.bytes.toList.drop 4).take 20) (pk.bytes.toList.take 20)
-        (pk.bytes.toList.drop 20) msg e) := by
-      rw [hsigR, hpkp, hpkroot]
-      exact xDigest_glue hw ho hrn he hhis (P := pk.fields.parameter) (root := pk.fields.root)
-        (msg := msg) (by rw [pk_parameter_bytes, hpkp]) (by rw [pk_root_bytes, hpkroot]) hmsg
-        (k := ⟨e, hk⟩) rfl hD
-    have hleaf := xKey_sound ho hw he hhis hg0 hg1 h0 h1 (ends := xChainEnd ρ)
-      (fun i hi ↦ by simp [xChainEnd, hi]) (fun i h2 h80 ↦ by simp [xChainEnd]; omega) hKey
-    refine xmss_verify_of_bytes pk ⟨e, hk⟩ msg sig hsigE D (fun i ↦ xChainEnd ρ i) (xNodeVal ρ) hGD hsum
-      (fun i ↦ ?_) ?_ (fun z hz ↦ ?_) ?_
+    refine xmss_verify_of_bytes pk ⟨e, hk⟩ msg sig ?_ (xgDigest ρ) (fun i ↦ xChainEnd ρ i) (xNodeVal ρ) ?_
+      (xGroups_digest hG) (fun i ↦ ?_) ?_ (fun z hz ↦ ?_) ?_
+    · rw [hsig]
+      exact sigBytes_index _ _ _ _
+    · rw [hsig, sigBytes_randomizer hR20, hpkp, hpkroot]
+      exact ((eq_valueWord_iff (length_kHash _)).mp ((c.digest_row hmsg).mp hD.1).2).2
     · rw [hpkp, hsig, sigBytes_value hR20 hcv i.2]
-      exact hchains i i.2
-    · rw [hpkp]
-      rw [xNodeVal, ite_eq_left (by decide)]
-      exact hleaf
+      exact xGroups_chains c hG i i.2
+    · rw [hpkp, List.ofFn_eq_map, ← List.flatMap_def]
+      refine ((eq_valueWord_iff (length_kHash _)).mp (xKey_sound c hKey)).2.trans ?_
+      rw [← List.map_coe_finRange_eq_range, List.flatMap_map]
+      rfl
     · rw [hpkp, hsig, sigBytes_sibling hR20 hcv hsb hz]
-      exact hnodes z hz
+      exact xWindows_nodes c harm z hz
     · rw [hpkroot]
-      exact hroot
+      exact ((eq_valueWord_iff (length_rootBytes h)).mp c.root_eval).2
 
 /-- The hint the names hold is the hint, in the bytes it gives. -/
 theorem xHintOf_bytes {ρ : XName → E} {h : Hint} {rn : ℕ} (hw : h.Words (fun i ↦ ρ (.h i)) (ρ (.rnd 1)) rn)
@@ -269,14 +244,14 @@ theorem xHintOf_bytes {ρ : XName → E} {h : Hint} {rn : ℕ} (hw : h.Words (fu
 /-- **`verify_lean_xmss` is sound**: the check's readers. -/
 theorem xmssRef_out {rd : Reader} {ρ : XName → E} (hs : Cmd.SatList rd ρ xmssRef) :
     XmssOut rd (ρ .signer) (xClaimOf ρ) (xSigOf ρ) := by
-  obtain ⟨h, rn, e, he, hw, ho, hrn, hhis, hout⟩ := xmssRef_out_gen hs
+  obtain ⟨h, rn, e, ⟨ho, hw, hrn, he, hhis⟩, hout⟩ := xmssRef_out_gen hs
   obtain ⟨hr, hp, hm⟩ := xHintOf_bytes hw ho
   have hrn' : xRn ρ = rn := by
     have : xRn ρ = kToNat (K.ofBits rn) := by simp only [xRn, hw.r]; rfl
     rw [this, kToNat_ofBits, Nat.mod_eq_of_lt (by omega)]
   have hidx : (xIndexOf ρ).val = e := by
     have : kToNat ((ρ (.his 0)).limb 0) = e := by
-      rw [hhis]
+      rw [hhis 0 (by decide), Nat.mul_zero, Nat.pow_zero, Nat.div_one]
       show kToNat (K.ofBits e) = e
       rw [kToNat_ofBits, Nat.mod_eq_of_lt (by omega)]
     simp only [xIndexOf, this, lifetime, logLifetime]
