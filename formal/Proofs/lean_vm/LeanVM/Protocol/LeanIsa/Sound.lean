@@ -11,6 +11,7 @@ import LeanVM.Protocol.LeanIsa.Relation
 import LeanVM.Arithmetization.Soundness.MemChannel
 public import LeanVM.Protocol.LeanIsa.Bus
 import LeanVM.Protocol.LeanIsa.Read
+import LeanVM.Facts.LayoutNumbers
 
 /-!
 # The adaptor, soundness
@@ -51,6 +52,7 @@ namespace LeanVM.Protocol.LeanIsa
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization CompPoly CMlPolynomialEval
 open Air.Flat (Component EnsembleWitness)
+open Verifier (keccakOutputWords keccakRunWords keccakIn keccakHeadAt)
 
 @[expose] public section
 
@@ -61,9 +63,10 @@ private theorem keccakRowAt_eq {prog : LeanIsaProgram} {κ : ℕ}
       fromElements (M := KeccakRow) (Vector.mapRange (size KeccakRow) fun i ↦ row[i]?.getD 0) := by
   simp only [keccakRowAt, valueFromOffset, Nat.zero_add]
 
-/-- The flag word of a typed `KECCAK` row is its cell `150`, likewise. -/
+/-- The flag word of a typed `KECCAK` row is its cell `152`, likewise. -/
 private theorem keccakRow_fromElements_fword (v : Vector K (size KeccakRow)) :
-    (fromElements (M := KeccakRow) v).fword = v[150]'(by show 150 < 189; omega) := by
+    (fromElements (M := KeccakRow) v).fword =
+      v[lit% keccakFlagAt]'(by show lit% keccakFlagAt < lit% keccakWidth; omega) := by
   simp only [fromElements, ProvableStruct.structFromElements_eq, components,
     ProvableStruct.componentsFromElements, KeccakRow.fromComponents_cons]
   split
@@ -74,10 +77,10 @@ private theorem keccakRow_fromElements_fword (v : Vector K (size KeccakRow)) :
     rw [← h0]
     congr 1
 
-/-- The input lanes of a typed `KECCAK` row are its cells from `123`, likewise. -/
+/-- The input lanes of a typed `KECCAK` row are its cells from `125`, likewise. -/
 private theorem keccakRow_fromElements_lin (v : Vector K (size KeccakRow)) (i : Fin 25) :
     (fromElements (M := KeccakRow) v).lin[i] =
-      v[123 + i.val]'(by have := i.isLt; show 123 + i.val < 189; omega) := by
+      v[lit% keccakIn + i.val]'(by have := i.isLt; show lit% keccakIn + i.val < lit% keccakWidth; omega) := by
   simp only [fromElements, ProvableStruct.structFromElements_eq, components,
     ProvableStruct.componentsFromElements, KeccakRow.fromComponents_cons, Fin.getElem_fin,
     Vector.getElem_cast, Vector.getElem_take, Vector.getElem_drop]
@@ -86,44 +89,45 @@ private theorem keccakRow_fromElements_lin (v : Vector K (size KeccakRow)) (i : 
   omega
 
 /-- The output words of a typed `KECCAK` row are its cells from `0`, likewise. -/
-private theorem keccakRow_fromElements_out (v : Vector K (size KeccakRow)) (i : Fin 63) :
+private theorem keccakRow_fromElements_out (v : Vector K (size KeccakRow)) (i : Fin lit% keccakOutputWords) :
     (fromElements (M := KeccakRow) v).out[i] =
-      v[i.val]'(by have := i.isLt; show i.val < 189; omega) := by
+      v[i.val]'(by have := i.isLt; show i.val < lit% keccakWidth; omega) := by
   simp only [fromElements, ProvableStruct.structFromElements_eq, components,
     ProvableStruct.componentsFromElements, KeccakRow.fromComponents_cons, Fin.getElem_fin,
     Vector.getElem_cast, Vector.getElem_take]
 
-/-- The run words of a typed `KECCAK` row are its cells from `63`, likewise. -/
-private theorem keccakRow_fromElements_inw (v : Vector K (size KeccakRow)) (i : Fin 60) :
+/-- The run words of a typed `KECCAK` row are its cells from `64`, likewise. -/
+private theorem keccakRow_fromElements_inw (v : Vector K (size KeccakRow)) (i : Fin lit% keccakRunWords) :
     (fromElements (M := KeccakRow) v).inw[i] =
-      v[63 + i.val]'(by have := i.isLt; show 63 + i.val < 189; omega) := by
+      v[lit% keccakOutputWords + i.val]'(by
+        have := i.isLt; show lit% keccakOutputWords + i.val < lit% keccakWidth; omega) := by
   simp only [fromElements, ProvableStruct.structFromElements_eq, components,
     ProvableStruct.componentsFromElements, KeccakRow.fromComponents_cons, Fin.getElem_fin,
     Vector.getElem_cast, Vector.getElem_take, Vector.getElem_drop]
   congr 1
 
-/-- The flag word of a raw `KECCAK` row is its cell `150`. -/
+/-- The flag word of a raw `KECCAK` row is its cell `152`. -/
 theorem keccakRowAt_fword {prog : LeanIsaProgram} {κ : ℕ}
     (w : EnsembleWitness (leanIsaEnsemble prog κ)) (row : Array K) :
-    (keccakRowAt w row).fword = row[150]?.getD 0 := by
+    (keccakRowAt w row).fword = row[lit% keccakFlagAt]?.getD 0 := by
   rw [keccakRowAt_eq, keccakRow_fromElements_fword, Vector.getElem_mapRange]
 
-/-- The input lanes of a raw `KECCAK` row are its cells `123 + i`. -/
+/-- The input lanes of a raw `KECCAK` row are its cells `125 + i`. -/
 theorem keccakRowAt_lin {prog : LeanIsaProgram} {κ : ℕ}
     (w : EnsembleWitness (leanIsaEnsemble prog κ)) (row : Array K) (i : Fin 25) :
-    (keccakRowAt w row).lin[i] = row[123 + i.val]?.getD 0 := by
+    (keccakRowAt w row).lin[i] = row[lit% keccakIn + i.val]?.getD 0 := by
   rw [keccakRowAt_eq, keccakRow_fromElements_lin, Vector.getElem_mapRange]
 
 /-- The output words of a raw `KECCAK` row are its cells `i`. -/
 theorem keccakRowAt_out {prog : LeanIsaProgram} {κ : ℕ}
-    (w : EnsembleWitness (leanIsaEnsemble prog κ)) (row : Array K) (i : Fin 63) :
+    (w : EnsembleWitness (leanIsaEnsemble prog κ)) (row : Array K) (i : Fin lit% keccakOutputWords) :
     (keccakRowAt w row).out[i] = row[i.val]?.getD 0 := by
   rw [keccakRowAt_eq, keccakRow_fromElements_out, Vector.getElem_mapRange]
 
-/-- The run words of a raw `KECCAK` row are its cells `63 + i`. -/
+/-- The run words of a raw `KECCAK` row are its cells `64 + i`. -/
 theorem keccakRowAt_inw {prog : LeanIsaProgram} {κ : ℕ}
-    (w : EnsembleWitness (leanIsaEnsemble prog κ)) (row : Array K) (i : Fin 60) :
-    (keccakRowAt w row).inw[i] = row[63 + i.val]?.getD 0 := by
+    (w : EnsembleWitness (leanIsaEnsemble prog κ)) (row : Array K) (i : Fin lit% keccakRunWords) :
+    (keccakRowAt w row).inw[i] = row[lit% keccakOutputWords + i.val]?.getD 0 := by
   rw [keccakRowAt_eq, keccakRow_fromElements_inw, Vector.getElem_mapRange]
 
 variable (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s))
@@ -149,11 +153,11 @@ private theorem opTable_witnessOf_nil (j : Fin 6) (h : ¬ s.rows j ≤ UInt64.si
   fin_cases j <;> exact h0
 
 /-- Cell `i` of row `x` of the stack's `KECCAK` table: the column's cell. -/
-private theorem keccakCell (x : Fin (s.rows 5)) (i : ℕ) (hi : i < 189) :
+private theorem keccakCell (x : Fin (s.rows 5)) (i : ℕ) (hi : i < lit% keccakWidth) :
     (Array.ofFn ((leanIsaInstance prog s).row q (opIdx 5) (Fin.castLE (s.rows_le 5) x)))[i]?.getD
       0 = ((leanIsaInstance prog s).column q ⟨opIdx 5, ⟨i, lt_of_lt_of_le hi width_keccak.ge⟩⟩).values.get
         (Fin.castLE (s.rows_le 5) x) := by
-  have hw : (189 : ℕ) ≤ (leanIsaInstance prog s).width (opIdx 5) := width_keccak.ge
+  have hw : (lit% keccakWidth : ℕ) ≤ (leanIsaInstance prog s).width (opIdx 5) := width_keccak.ge
   rw [getElem?_pos _ _ (by rw [Array.size_ofFn]; omega), Array.getElem_ofFn, Option.getD_some]
   rfl
 
@@ -162,12 +166,13 @@ private theorem ofBits_toNat (a : UInt64) : K.ofBits a.toNat = K.ofLane a := by
   simp [K.ofBits]
 
 /-- The output words of a state, as `K` words. -/
-private theorem outWordsOf_getElem (S : KeccakState) (w : Fin 63) : (outWordsOf S)[w] = outputWordK S w := by
+private theorem outWordsOf_getElem (S : KeccakState) (w : Fin lit% keccakOutputWords) :
+    (outWordsOf S)[w] = outputWordK S w := by
   rw [outWordsOf, Fin.getElem_fin, Vector.getElem_ofFn, ofBits_toNat]
   rfl
 
 /-- The run words of a row, as `K` words. -/
-private theorem inWordsOf_getElem (S : KeccakState) (F : K) (v : Fin 60) :
+private theorem inWordsOf_getElem (S : KeccakState) (F : K) (v : Fin lit% keccakRunWords) :
     (inWordsOf S F)[v] = runWordK S F v := by
   rw [inWordsOf, Fin.getElem_fin, Vector.getElem_ofFn, ofBits_toNat]
   rfl
@@ -179,7 +184,7 @@ private theorem keccakRows_witnessOf_eq (hr : s.rows 5 ≤ UInt64.size) :
   opTable_witnessOf prog s q 5 hr
 
 /-- A `KECCAK` row read off a stack: its input lanes are the region's slots `0 … 24` at the row, its
-flag word, the cell of column `150`, slot `52`. -/
+flag word, the cell of column `152`, slot `52`. -/
 private theorem keccakRow_stack (x : Fin (s.rows 5)) :
     let r := keccakRowAt (witnessOf prog s q)
       (Array.ofFn ((leanIsaInstance prog s).row q (opIdx 5) (Fin.castLE (s.rows_le 5) x)))
@@ -193,8 +198,9 @@ private theorem keccakRow_stack (x : Fin (s.rows 5)) :
     simp only [KeccakRow.lanes, KeccakRegion.state, laneState, Vector.getElem_ofFn, Nat.zero_add]
     rw [keccakRowAt_lin, keccakCell prog s q x _ (by omega)]
     exact congrArg K.lane (column_inCol prog s q ⟨l, hl⟩ y)
-  · rw [keccakRowAt_fword, keccakCell prog s q x 150 (by norm_num)]
-    exact column_spare prog s q ⟨opIdx 5, ⟨150, by rw [width_keccak]; omega⟩⟩ ⟨rfl, by decide, by decide⟩ y
+  · rw [keccakRowAt_fword, keccakCell prog s q x lit% keccakFlagAt (by norm_num)]
+    exact column_spare prog s q ⟨opIdx 5, ⟨lit% keccakFlagAt, by rw [width_keccak]; omega⟩⟩
+      ⟨rfl, by decide, by decide⟩ y
 
 /-- **The `KECCAK` validity.** On a stack whose Keccak region satisfies the Keccak predicate, the
 `KECCAK` table of the witness read off it is valid: a row's output words are the derived columns,

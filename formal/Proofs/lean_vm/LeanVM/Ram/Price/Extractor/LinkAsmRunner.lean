@@ -276,10 +276,8 @@ theorem ranges_price_le (write : KeccakWrite) : rangesC.c0.price write ≤ 30000
   simp only [List.length_range, loop] at h13 key
   rw [rangesC.c0.price_eq]
   bound_ops
-  split_ifs with h h2
-  · have := key ⟨write.val, by omega⟩
-    kit_omega [run_atoms]
-  · have := key ⟨write.val + 1, by omega⟩
+  split_ifs with h
+  · have := key ⟨write.val, h⟩
     kit_omega [run_atoms]
   all_goals kit_omega [run_atoms]
 

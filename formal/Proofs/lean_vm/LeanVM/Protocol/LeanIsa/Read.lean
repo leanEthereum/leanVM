@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Protocol.LeanIsa
+import LeanVM.Facts.LayoutNumbers
 
 /-!
 # Reading the leanISA stack
@@ -25,6 +26,7 @@ slots `0 … 24` and slot `52` (`F`) at `x`
 namespace LeanVM.Protocol.LeanIsa
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization CompPoly CMlPolynomialEval
+open Verifier (keccakOutputWords keccakRunWords keccakIn keccakHeadAt)
 
 @[expose] public section
 
@@ -166,7 +168,7 @@ theorem slotWord_eq (slot : ℕ) (x : Fin (2 ^ s.τ 5)) :
 /-- **The output words are the second segment of the committed middle state**: cell `x` of
 output word `w` is word `w` of the last twelve rounds of Keccak-f[1600] of the state the region's
 slots `25 … 49` hold at step `x`. -/
-theorem column_outCol (w : Fin 63) (x : Fin (2 ^ s.τ 5)) :
+theorem column_outCol (w : Fin lit% keccakOutputWords) (x : Fin (2 ^ s.τ 5)) :
     ((leanIsaInstance prog s).column q (outCol w)).values.get x =
       (outWordsOf (keccakSegment 1 ((keccakRegion prog s).state
         ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) 25 x)))[w] := by
@@ -177,7 +179,7 @@ theorem column_outCol (w : Fin 63) (x : Fin (2 ^ s.τ 5)) :
 
 /-- **The run words are words of the input slots and `F`**: cell `x` of run word `v` is word `v` of the
 state the region's slots `0 … 24` hold at step `x` and of its slot `52`. -/
-theorem column_inwCol (v : Fin 60) (x : Fin (2 ^ s.τ 5)) :
+theorem column_inwCol (v : Fin lit% keccakRunWords) (x : Fin (2 ^ s.τ 5)) :
     ((leanIsaInstance prog s).column q (inwCol v)).values.get x =
       (inWordsOf ((keccakRegion prog s).state
           ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) 0 x)
@@ -185,23 +187,23 @@ theorem column_inwCol (v : Fin 60) (x : Fin (2 ^ s.τ 5)) :
           ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) Verifier.flagSlot x))[v] := by
   have hi : IsVirtual (inwCol v) := ⟨rfl, by simp [inwCol]; omega⟩
   refine (column_derived prog s q (inwCol v) hi x).trans ?_
-  have h1 : ¬ 63 + v.val < 63 := by omega
-  have h2 : 63 + v.val < 123 := by omega
+  have h1 : ¬ lit% keccakOutputWords + v.val < lit% keccakOutputWords := by omega
+  have h2 : lit% keccakOutputWords + v.val < lit% keccakIn := by omega
   refine (Vector.get_ofFn _ _).trans ?_
   simp [inwCol, inWords, inState_eq, slotWord_eq, h1, h2]
 
 /-- **A whole-slot input word is its slot**: cell `x` of a virtual column past the run words
-(`123 ≤ c`) is word `x` of its slot (`wholeSlot`) of the Keccak region. -/
-theorem column_wholeSlot (c : Col) (h : IsVirtual c) (hrun : 123 ≤ c.2.val)
+(`125 ≤ c`) is word `x` of its slot (`wholeSlot`) of the Keccak region. -/
+theorem column_wholeSlot (c : Col) (h : IsVirtual c) (hrun : lit% keccakIn ≤ c.2.val)
     (x : Fin (2 ^ s.τ 5)) :
     ((leanIsaInstance prog s).column q c).values.get
         (Fin.cast (congrArg (2 ^ ·) (kappa_of_isVirtual prog s h).symm) x) =
       (keccakRegion prog s).word ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q)
-        (Verifier.wholeSlot (c.2.val - 63)) x := by
+        (Verifier.wholeSlot (c.2.val - lit% keccakOutputWords)) x := by
   refine (column_derived prog s q c h _).trans ?_
   refine (Vector.get_ofFn _ _).trans ?_
-  have h1 : ¬ c.2.val < 63 := by omega
-  have h2 : ¬ c.2.val < 123 := by omega
+  have h1 : ¬ c.2.val < lit% keccakOutputWords := by omega
+  have h2 : ¬ c.2.val < lit% keccakIn := by omega
   simp only [h1, h2, dite_false, slotWord_eq]
   rfl
 
@@ -212,8 +214,8 @@ theorem column_inCol (l : Fin 25) (x : Fin (2 ^ s.τ 5)) :
       (keccakRegion prog s).word
         ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) l x := by
   have hl : IsVirtual (inCol l) := ⟨rfl, by have := l.isLt; simp only [inCol]; omega⟩
-  have hw : Verifier.wholeSlot ((inCol l).2.val - 63) = l.val := by
-    have hr : Verifier.keccakRunWords = 60 := by decide
+  have hw : Verifier.wholeSlot ((inCol l).2.val - lit% keccakOutputWords) = l.val := by
+    have hr : Verifier.keccakRunWords = lit% keccakRunWords := by decide
     simp only [inCol, Verifier.wholeSlot, hr]
     split_ifs
     all_goals omega
@@ -227,8 +229,8 @@ theorem column_spare (c : Col) (h : IsSpare c) (x : Fin (2 ^ s.τ 5)) :
         (Fin.cast (congrArg (2 ^ ·) (kappa_of_isVirtual prog s h.isVirtual).symm) x) =
       (keccakRegion prog s).word
         ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) (qSlot c) x := by
-  have hw : Verifier.wholeSlot (c.2.val - 63) = (qSlot c).val := by
-    have hr : Verifier.keccakRunWords = 60 := by decide
+  have hw : Verifier.wholeSlot (c.2.val - lit% keccakOutputWords) = (qSlot c).val := by
+    have hr : Verifier.keccakRunWords = lit% keccakRunWords := by decide
     have hs : Verifier.qkeccakSlots = 50 := by decide
     have h' := h.2
     simp only [qSlot, Verifier.wholeSlot, hr, hs]
@@ -240,7 +242,7 @@ theorem column_spare (c : Col) (h : IsSpare c) (x : Fin (2 ^ s.τ 5)) :
 /-- **With the Keccak predicate, the output words are those of the permutation of the input
 slots**: cell `x` of output word `w` is word `w` of Keccak-f[1600] of the state the region's
 slots `0 … 24` hold at step `x`. -/
-theorem column_outCol_of_aux (h : (leanIsaInstance prog s).aux q) (w : Fin 63)
+theorem column_outCol_of_aux (h : (leanIsaInstance prog s).aux q) (w : Fin lit% keccakOutputWords)
     (x : Fin (2 ^ s.τ 5)) :
     ((leanIsaInstance prog s).column q (outCol w)).values.get x =
       (outWordsOf (keccakF1600 ((keccakRegion prog s).state

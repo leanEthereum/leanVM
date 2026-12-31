@@ -300,8 +300,8 @@ theorem layoutLit_price_le {a : ℕ} (ha : a < 8) : Fin.ofNat.c2.price a ≤ 100
   bound_ops
   kit_omega [flag_atoms]
 
-/-- A literal of `Fin 14`, a write mode. -/
-theorem writeLit_price_le {a : ℕ} (ha : a < 14) : Fin.ofNat.c3.price a ≤ 100 := by
+/-- A literal of `Fin 15`, a write mode. -/
+theorem writeLit_price_le {a : ℕ} (ha : a < 15) : Fin.ofNat.c3.price a ≤ 100 := by
   rw [Fin.ofNat.c3.price_eq]
   bound_ops
   kit_omega [flag_atoms]
@@ -320,17 +320,17 @@ theorem stateOfFlagC_price_le (b : ℕ) (hb : b < 2 ^ 64) : stateOfFlagC.c0.pric
   have := writeLit_price_le (a := 0) (by decide); have := writeLit_price_le (a := 1) (by decide)
   have := writeLit_price_le (a := 2) (by decide); have := writeLit_price_le (a := 3) (by decide)
   have := writeLit_price_le (a := 4) (by decide); have := writeLit_price_le (a := 5) (by decide)
-  have := writeLit_price_le (a := 6) (by decide)
+  have := writeLit_price_le (a := 6) (by decide); have := writeLit_price_le (a := 7) (by decide)
   rw [stateOfFlagC.c0.price_eq]
   bound_ops
   repeat' split
   all_goals kit_omega [flag_atoms]
 
 theorem valueOfFlagC_price_le (b : ℕ) (hb : b < 2 ^ 64) : valueOfFlagC.c0.price b ≤ 1500 := by
-  have := writeLit_price_le (a := 7) (by decide); have := writeLit_price_le (a := 8) (by decide)
-  have := writeLit_price_le (a := 9) (by decide); have := writeLit_price_le (a := 10) (by decide)
-  have := writeLit_price_le (a := 11) (by decide); have := writeLit_price_le (a := 12) (by decide)
-  have := writeLit_price_le (a := 13) (by decide)
+  have := writeLit_price_le (a := 8) (by decide); have := writeLit_price_le (a := 9) (by decide)
+  have := writeLit_price_le (a := 10) (by decide); have := writeLit_price_le (a := 11) (by decide)
+  have := writeLit_price_le (a := 12) (by decide); have := writeLit_price_le (a := 13) (by decide)
+  have := writeLit_price_le (a := 14) (by decide)
   rw [valueOfFlagC.c0.price_eq]
   bound_ops
   repeat' split
