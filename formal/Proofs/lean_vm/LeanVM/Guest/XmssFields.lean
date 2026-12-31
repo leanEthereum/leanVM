@@ -38,10 +38,10 @@ def xmssHintsFields (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
     ("lx_index", shifts.map lowWord),
     ("lx_windows", shifts.map fun x ↦ count (x % 2 ^ lxWindow)),
     ("lx_digits", digitHints (chains.map fun i ↦ (digit i).val)),
-    ("wots_chain", chains.map fun i ↦ valueWord (HashSig.littleEndianBytes 20 (σ.chainValues i))),
+    ("wots_chain", chains.map fun i ↦ E.ofBytes (HashSig.littleEndianBytes 20 (σ.chainValues i))),
     ("lx_stream", keyStream ends),
     ("lx_sibs", (List.finRange LeanXmss.logLifetime).map fun l ↦
-      valueWord (HashSig.littleEndianBytes 20 (σ.authenticationPath l))),
+      E.ofBytes (HashSig.littleEndianBytes 20 (σ.authenticationPath l))),
     ("lx_q", lxQ index.val)]
 
 open LeanXmss.Bridge in

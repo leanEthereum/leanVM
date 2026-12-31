@@ -56,7 +56,7 @@ theorem readCells_some {read : K → Option E} {fp : K} {offset : Fin 13 → K} 
 
 /-- **A `KECCAK` completes** where its cells are written. -/
 theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} {r' : Registers K}
-    {om : Fin 9 → K} {ocap : K} {f : KeccakFlags} {L : List ℕ}
+    {om : Vector K 9} {ocap : K} {f : KeccakFlags} {L : List ℕ}
     {out : ℕ} (hs : Fine M s) (hrd : RefRd rd M)
     (hL : List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset om ocap c)
       (List.finRange 13) L)
@@ -66,7 +66,7 @@ theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E}
     (hmo : OpModed M s (.keccak L.toArray out f)) :
     ∃ s', runOp C s (.keccak L.toArray out f) = .ok s' ∧ OpDone C M s s' r' := by
   have hr := executeWith_keccak_next hex
-  simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at hex
+  simp only [executeWith_keccak, Option.bind_eq_bind, Option.bind_eq_some_iff] at hex
   obtain ⟨inp, hinp, input, hinput, _, hw, -⟩ := hex
   generalize hO : keccakF1600 input = O at hw
   obtain ⟨hsmI, hsmO⟩ := hsm
@@ -101,7 +101,7 @@ theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E}
     have hlt := (List.getElem?_eq_some_iff.mp hk).1
     have hk13 : k < 13 := by
       have := length_keccakWritten f.write O ▸ hlt
-      cases hf : f.write <;> simp only [hf, KeccakWrite.words] at this <;> omega
+      exact this.trans_le f.write.words_le
     refine hrdo k w (by rw [maxCells_eq]; omega) ((guard_of hw ⟨k, hk13⟩ hlt).trans ?_)
     simp only [List.getD_eq_getElem?_getD, hk, Option.getD_some]
   have hcells : L.toArray.toList.mapM (cellAt s.fp) = .ok (L.map (s.fp + ·)) := by
@@ -125,8 +125,8 @@ theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E}
     fun x hx ↦ (hwr _ (List.mem_map_of_mem hx)).1
   refine ⟨{ s with mem := (L.map (s.fp + ·)).foldl Mem.ensure m1, pc := s.pc + 1 }, ?_,
     next_done ⟨h2, hs.dl, hs.small, hs.fp⟩ (Mem.le_trans le1 le2) rfl rfl rfl hr hnext hpc hsz⟩
-  simp only [runOp]
-  rw [hcells, ok_bind, hwords, ok_bind, hcell, hinput]
+  simp only [runOp, wordsOfBytes_sizes]
+  rw [hcells, ok_bind, hwords, ok_bind, stateOfWords_getD _ (by simp [hlL]), hcell, hinput]
   dsimp only
   rw [hO, St.withMem_eq (show _ = Except.ok ((L.map (s.fp + ·)).foldl Mem.ensure m1) from
     by rw [hwrites.trans e1, ok_bind]; rfl), ok_bind]

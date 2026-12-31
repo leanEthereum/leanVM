@@ -1,7 +1,7 @@
 //! The compiled aggregation guest as Lean data (paths here are relative to `lean_vm/`). The
 //! statement's `Spec/Data/Bytecode*.lean`: the guest's code from pc `0` as blocks of at most
-//! `CHUNK` instructions (`Data.blocks`), written with the ISA's constructors (`lean_op`), an operand `i` as `a i`
-//! and a `SET` immediate as `k k0 k1 k2` (its limbs), which `LeanVM.Guest.guestProgram`
+//! `CHUNK` instructions (`Data.blocks`), written with the ISA's constructors (`lean_op`), an operand `i` as `a i`,
+//! a `SET` immediate as `k k0 k1 k2` (its limbs) and a `KECCAK`'s nine message operands as `messageOperands i0 … i8`, which `LeanVM.Guest.guestProgram`
 //! (`Spec/Guest/Node.lean`) joins. The proofs' `LeanVM/Guest/Data/Offsets*.lean`: the same
 //! blocks in offset form, read off the statement's by `offset_blocks`, so that no proof evaluates a
 //! power of `g`; and `LeanVM/Guest/Data/Functions.lean`: each compiled function as a definition
@@ -62,24 +62,13 @@ pub fn lean_op(op: &Op) -> String {
         Op::Deref { o1, o2, o3 } => format!("LeanIsaInstruction.deref (a {o1}) (a {o2}) (a {o3})"),
         Op::Jump { oc, od, of } => format!("LeanIsaInstruction.jump (a {oc}) (a {od}) (a {of})"),
         Op::Keccak { m, cap, out, flags } => {
-            // A `KeccakFlags`, as `keccakFlagsTerm` (`LeanVM/Core/Offset.lean`) writes it but for the full names: a
-            // packed layout or a cut at `s` bytes is `packed ((s - 2) / 4)`.
-            use isa::{RateLayout, WriteMode};
-            let layout = |of: &str, layout: RateLayout| match layout {
-                RateLayout::Even => format!("{of}.even"),
-                RateLayout::Odd => format!("{of}.odd"),
-                RateLayout::Head => format!("{of}.head"),
-                RateLayout::Packed(s) => format!("({of}.packed {})", (s - 2) / 4),
-            };
-            let read = layout("KeccakLayout", flags.read);
-            let write = match flags.write {
-                WriteMode::State(out) => format!("(KeccakWrite.state {})", layout("KeccakOutLayout", out)),
-                WriteMode::Two => "KeccakWrite.two".to_string(),
-                WriteMode::Value => "KeccakWrite.value".to_string(),
-                WriteMode::Cut(t) => format!("(KeccakWrite.cut {})", (t - 2) / 4),
-            };
-            let words = m.map(|o| format!("(a {o})")).join(" ");
-            format!("LeanIsaInstruction.keccak (nine {words}) (a {cap}) (a {out}) (KeccakFlags.mk {read} {write})")
+            // The rows of the statement's `keccakLayouts` and `keccakWrites` that the flag word's bits name.
+            let word = flags.word().expect("a valid program's flags");
+            let (read, write) = ((word & 0xff).trailing_zeros(), (word >> 8).trailing_zeros());
+            // `messageOperands`, not a vector literal: Lean elaborates nine numerals several times faster than
+            // `#v[a i0, …]`, and the guest has tens of thousands of `KECCAK`s.
+            let words = m.map(|o| o.to_string()).join(" ");
+            format!("LeanIsaInstruction.keccak (messageOperands {words}) (a {cap}) (a {out}) (KeccakFlags.mk {read} {write})")
         }
     }
 }

@@ -74,12 +74,9 @@ def queryWindowBits : Nat := 6
 /-- A number in the exponent, `g^n`, as the guest reads counts and indices. -/
 def count (n : Nat) : E := gpow n
 
-/-- 16 bytes as a cell, limb `0` the first 8, limb `1` the next 8, limb `2` zero. -/
-def cellOfBytes (b : List UInt8) : E :=
-  E.ofLimbs (K.ofLane (littleEndianLane b 0)) (K.ofLane (littleEndianLane b 1)) 0
-
+/-- Bytes as cells, 16 bytes a cell (`E.ofBytes`). -/
 def cellsOfBytes (b : List UInt8) : List E :=
-  (List.range (b.length / 16)).map fun i ↦ cellOfBytes (b.drop (16 * i))
+  (HashSig.chunks (b.length / 16) 16 b).map E.ofBytes
 
 /-- How a list of `n` claims splits into whole frames of `claimBig`, then whole groups of
 `claimGroup`, then the rest (`list_split`). -/
@@ -143,36 +140,29 @@ def coveragePlan {α : Type} [BEq α] (declared raw : List α) (children : List 
 
 /-! ## A signature's hash inputs -/
 
-/-- Up to eight bytes, little-endian, in a cell's low limb. -/
-def lowBytesWord (b : List UInt8) : E := ofK (K.ofLane (littleEndianLane b 0))
-
-/-- A value of `20` bytes as the word that holds it, as a `KECCAK` reads and writes it. -/
-def valueWord (v : List UInt8) : E := wordOfBytes v 0 HashSig.valueBytes
-
 /-- `n` as a word, its low limb `n` (mod `2^64`). -/
 def lowWord (n : Nat) : E := ofK (K.ofBits n)
 
 /-- A randomizer `r` (`20` bytes) as the guest hints it, where the message digest's input holds it:
-its first 16 bytes as a cell, then its last four in a low limb. -/
-def randomizerHint (r : List UInt8) : Entry := [cellOfBytes (r.take 16), lowBytesWord (r.drop 16)]
+a word of its first 16 bytes, then one of its last four. -/
+def randomizerHint (r : List UInt8) : Entry := [E.ofBytes (r.take 16), E.ofBytes (r.drop 16)]
 
 /-- `BE_32(v)` where a hash input's word `2` holds an address's `w3`: bytes `4` to `7` of its low
 limb; the part of a node's address that `v`'s bits give. -/
-def indexWord (v : Nat) : E := lowBytesWord (List.replicate 4 0 ++ HashSig.bigEndian 4 v)
+def indexWord (v : Nat) : E := E.ofBytes (List.replicate 4 0 ++ HashSig.bigEndian 4 v)
 
 /-- `BE_32(v)` where a hash input's word `1` holds a tree's last four bytes, bytes `1` to `4` of its
 limb `1`, as a low limb: the part of an address's tree that `v` gives. -/
-def treeWord (v : Nat) : E := lowBytesWord (0 :: HashSig.bigEndian 4 v)
+def treeWord (v : Nat) : E := E.ofBytes (0 :: HashSig.bigEndian 4 v)
 
 /-- **A key's stream** as the guest holds it: the `values`, of `20` bytes each, that its hash input
-`P ‖ ADRSc ‖ values` holds after the `42`-byte prefix, one word each (`valueWord`). A value that a
-boundary of the input's `136`-byte blocks falls inside is two words: its bytes in the earlier block,
-then the rest. -/
+`P ‖ ADRSc ‖ values` holds after the `42`-byte prefix, one word each. A value that a boundary of the
+input's `136`-byte blocks falls inside is two words: its bytes in the earlier block, then the
+rest. -/
 def keyStream (values : List (List UInt8)) : Entry :=
   values.zipIdx.flatMap fun (v, i) ↦
     let room := rate - (42 + HashSig.valueBytes * i) % rate
-    if HashSig.valueBytes ≤ room then [valueWord v]
-    else [wordOfBytes v 0 room, wordOfBytes v room HashSig.valueBytes]
+    ([v.take room, v.drop room].filter (· ≠ [])).map E.ofBytes
 
 /-! ## A raw signature's claim -/
 
@@ -180,10 +170,8 @@ def keyStream (values : List (List UInt8)) : Entry :=
 key's root and `P` and its message, each in a cell's low limb: `P`'s five 32-bit words, the root's
 bytes `16` to `19`, its first two 8-byte limbs, then the message's five 8-byte limbs. -/
 def claimHint (root P message : List UInt8) : Entry :=
-  (HashSig.chunks 5 4 P).map lowBytesWord ++
-    [lowBytesWord (root.drop 16), lowBytesWord (root.take 8),
-      lowBytesWord ((root.drop 8).take 8)] ++
-    (HashSig.chunks 5 8 message).map lowBytesWord
+  (HashSig.chunks 5 4 P ++ [root.drop 16, root.take 8, (root.drop 8).take 8] ++
+    HashSig.chunks 5 8 message).map E.ofBytes
 
 /-! ## A leanXMSS signature -/
 
@@ -216,9 +204,9 @@ def xmssHints (pk : LeanXmss.PublicKey) (message : HashSig.Message) (σ : LeanXm
     ("lx_index", shifts.map lowWord),
     ("lx_windows", shifts.map fun x ↦ count (x % 2 ^ lxWindow)),
     ("lx_digits", digitHints digits),
-    ("wots_chain", σ.chainValues.map valueWord),
+    ("wots_chain", σ.chainValues.map E.ofBytes),
     ("lx_stream", keyStream ends),
-    ("lx_sibs", σ.path.map valueWord),
+    ("lx_sibs", σ.path.map E.ofBytes),
     ("lx_q", lxQ index)]
 
 /-! ## A leanSPHINCS signature -/
@@ -285,28 +273,28 @@ def sphincsHints (pk : Sphincs.PublicKey) (message : HashSig.Message) (σ : Sphi
   let topParts := spTopWindows.flatMap fun w ↦
     let v := spTopBits top w
     let kp := HashSig.bigEndian 4 v
-    [treeWord (v * 2 ^ 5), treeWord v, lowBytesWord (List.replicate 7 0 ++ [kp.getD 1 0]),
-      lowBytesWord [kp.getD 2 0, kp.getD 3 0]]
+    [treeWord (v * 2 ^ 5), treeWord v, E.ofBytes (List.replicate 7 0 ++ [kp.getD 1 0]),
+      E.ofBytes [kp.getD 2 0, kp.getD 3 0]]
   [("sp_claim", claimHint root P message.bytes.toList),
     ("sp_rand", randomizerHint R),
-    ("sp_junk", [lowBytesWord ((digest.drop 27).take 4), count (byte 31), count (byte 21 % 2 ^ 6),
+    ("sp_junk", [E.ofBytes ((digest.drop 27).take 4), count (byte 31), count (byte 21 % 2 ^ 6),
       count (byte 22 / 2), count (byte 26 / 2 ^ 5)]),
-    ("sp_ctr", parts.map fun part ↦ lowBytesWord (part.take 4)),
+    ("sp_ctr", parts.map fun part ↦ E.ofBytes (part.take 4)),
     ("sp_index", [lowWord l₀, lowWord l₁] ++ topParts),
     ("sp_index_windows", [count l₀, count l₁] ++
       spTopWindows.map fun w ↦ count (spTopBits top w / 2 ^ w.1)),
     ("sp_fors_windows", indices.flatMap fun s ↦ [count (s % half), count (s / half)])] ++
     (indices.zip openings).flatMap (fun (s, opening) ↦
-      [("sp_fors", [valueWord (opening.take HashSig.valueBytes)]),
-        ("sp_fors_sibs", (siblings opening).map valueWord),
+      [("sp_fors", [E.ofBytes (opening.take HashSig.valueBytes)]),
+        ("sp_fors_sibs", (siblings opening).map E.ofBytes),
         ("sp_fors_q", (List.range (Sphincs.forsTreeHeight / 2 + 1)).map fun z ↦
           indexWord (s / half * half / 2 ^ z))]) ++
     layers.flatMap (fun ((digits, stream, path), part) ↦
-      [("sp_sibs", path.map valueWord),
+      [("sp_sibs", path.map E.ofBytes),
         ("sp_stream", stream),
         ("sp_digits", digits.map count),
         ("wots_chain", (HashSig.chunks Sphincs.chainCount HashSig.valueBytes
-          (part.drop 4)).map valueWord)]) ++
+          (part.drop 4)).map E.ofBytes)]) ++
     [("sp_top_q", (spTopWindows.drop 1).flatMap fun w ↦
       (List.range' 1 w.1).map fun z ↦ indexWord (spTopBits top w / 2 ^ z))]
 
@@ -493,7 +481,7 @@ the guest reads them (`lean_pcs_claim`): the root's five 8-byte words, each in a
 (`lean_pcs_root`), then the point's `n` coordinates and the value, an entry each (`lean_pcs_elem`).
 -/
 def leanPcsClaimHints (n : Nat) (bytes : Bytes) : List (String × Entry) :=
-  ("lean_pcs_root", (List.range 5).map fun i ↦ lowBytesWord ((bytes.drop (2 + 8 * i)).take 8)) ::
+  ("lean_pcs_root", (List.range 5).map fun i ↦ E.ofBytes ((bytes.drop (2 + 8 * i)).take 8)) ::
     (List.range (n + 1)).map fun k ↦
       ("lean_pcs_elem", [LeanPcs.elementOfBytes ((bytes.drop (42 + 24 * k)).take 24)])
 

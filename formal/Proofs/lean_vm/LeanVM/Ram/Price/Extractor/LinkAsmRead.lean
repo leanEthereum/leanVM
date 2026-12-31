@@ -244,18 +244,18 @@ theorem readK4_price {i : ℕ} {f : Fin 4 → K} (h : At A i (CostMachine.encode
   ops3
   kit_omega [read_atoms]
 
-theorem readKFn_price {n i : ℕ} {f : Fin n → K} (h : At A i (CostMachine.encode f))
-    (hA : A.size < 2 ^ 190) (hn : n ≤ 9) : readKFn.c0.price n A i ≤ 925 * n + 600 := by
+theorem readKVec_price {n i : ℕ} {f : Vector K n} (h : At A i (CostMachine.encode f))
+    (hA : A.size < 2 ^ 190) (hn : n ≤ 9) : readKVec.c0.price n A i ≤ 925 * n + 600 := by
   have hs := at_le_size h
-  rw [CostMachine.encode_fun] at h hs
-  have hl : ((List.ofFn f).flatMap CostMachine.encode).length = n := by
-    simp [List.length_flatMap, List.sum_ofFn]
+  rw [CostMachine.encode_vector] at h hs
+  have hl : (f.toList.flatMap CostMachine.encode).length = n := by
+    simp [List.length_flatMap]
   have hr := readKs_at h
   have hc := readKs_price hA _ _ h
-  rw [List.length_ofFn] at hr hc
+  rw [Vector.length_toList] at hr hc
   have : arrOfList n = 25 * n + 34 := by simp only [arrOfList, LeanVM.Ram.A]
-  rw [readKFn.c0.price_eq, hr]
-  simp only [List.size_toArray, List.length_ofFn, ↓reduceDIte]
+  rw [readKVec.c0.price_eq, hr]
+  simp only [List.size_toArray, Vector.length_toList, ↓reduceDIte]
   ops3
   kit_omega [read_atoms]
 
@@ -290,58 +290,63 @@ theorem flag_atoms : call 4 = 69 ∧ call 5 = 81 ∧ call 6 = 93 ∧ call 7 = 10
     num = 24 ∧ case = 29 := by
   and_intros <;> rfl
 
-theorem op_shl_fin {c n : ℕ} (hc : c ≤ 2 ^ 22) (hn : n = 5) (s : Fin n) :
+theorem op_shl_fin {c n : ℕ} (hc : c ≤ 256) (hn : n ≤ 14) (s : Fin n) :
     op .shiftLeft c s.val ≤ word :=
-  op_shl_le_word (by omega) (by omega) (shl_lt (a := 23) (by omega) (by omega))
+  op_shl_le_word (by omega) (by omega) (shl_lt (a := 9) (by omega) (by omega))
 
-theorem finOfNat_price_le (a : ℕ) (ha : a < 2 ^ 64) : Fin.ofNat.c3.price a ≤ 100 := by
+/-- A literal of `Fin 8`, a layout. -/
+theorem layoutLit_price_le {a : ℕ} (ha : a < 8) : Fin.ofNat.c2.price a ≤ 100 := by
+  rw [Fin.ofNat.c2.price_eq]
+  bound_ops
+  kit_omega [flag_atoms]
+
+/-- A literal of `Fin 14`, a write mode. -/
+theorem writeLit_price_le {a : ℕ} (ha : a < 14) : Fin.ofNat.c3.price a ≤ 100 := by
   rw [Fin.ofNat.c3.price_eq]
   bound_ops
   kit_omega [flag_atoms]
 
-theorem readFlagNat_price_le (l : KeccakLayout) : readFlagNat.c0.price l ≤ 300 := by
-  rw [readFlagNat.c0.price_eq]
-  rcases l with _ | _ | _ | p <;> dsimp only <;>
-    (try have := op_shl_fin (c := 8) (by norm_num) rfl p) <;> kit_omega [flag_atoms]
-
-theorem writeFlagNat_price_le (m : KeccakWrite) : writeFlagNat.c0.price m ≤ 400 := by
-  rw [writeFlagNat.c0.price_eq]
-  rcases m with (_ | _ | p) | _ | _ | p <;> dsimp only <;>
-    (try have := op_shl_fin (c := 1024) (by norm_num) rfl p) <;>
-    (try have := op_shl_fin (c := 131072) (by norm_num) rfl p) <;> kit_omega [flag_atoms]
-
 theorem readOfFlagC_price_le (b : ℕ) (hb : b < 2 ^ 64) : readOfFlagC.c0.price b ≤ 1500 := by
-  have := finOfNat_price_le 0 (by norm_num); have := finOfNat_price_le 1 (by norm_num)
-  have := finOfNat_price_le 2 (by norm_num); have := finOfNat_price_le 3 (by norm_num)
-  have := finOfNat_price_le 4 (by norm_num)
+  have := layoutLit_price_le (a := 0) (by decide); have := layoutLit_price_le (a := 1) (by decide)
+  have := layoutLit_price_le (a := 2) (by decide); have := layoutLit_price_le (a := 3) (by decide)
+  have := layoutLit_price_le (a := 4) (by decide); have := layoutLit_price_le (a := 5) (by decide)
+  have := layoutLit_price_le (a := 6) (by decide); have := layoutLit_price_le (a := 7) (by decide)
   rw [readOfFlagC.c0.price_eq]
   bound_ops
   repeat' split
   all_goals kit_omega [flag_atoms]
 
 theorem stateOfFlagC_price_le (b : ℕ) (hb : b < 2 ^ 64) : stateOfFlagC.c0.price b ≤ 1500 := by
-  have := finOfNat_price_le 0 (by norm_num); have := finOfNat_price_le 1 (by norm_num)
-  have := finOfNat_price_le 2 (by norm_num); have := finOfNat_price_le 3 (by norm_num)
-  have := finOfNat_price_le 4 (by norm_num)
+  have := writeLit_price_le (a := 0) (by decide); have := writeLit_price_le (a := 1) (by decide)
+  have := writeLit_price_le (a := 2) (by decide); have := writeLit_price_le (a := 3) (by decide)
+  have := writeLit_price_le (a := 4) (by decide); have := writeLit_price_le (a := 5) (by decide)
+  have := writeLit_price_le (a := 6) (by decide)
   rw [stateOfFlagC.c0.price_eq]
   bound_ops
   repeat' split
   all_goals kit_omega [flag_atoms]
 
 theorem valueOfFlagC_price_le (b : ℕ) (hb : b < 2 ^ 64) : valueOfFlagC.c0.price b ≤ 1500 := by
-  have := finOfNat_price_le 0 (by norm_num); have := finOfNat_price_le 1 (by norm_num)
-  have := finOfNat_price_le 2 (by norm_num); have := finOfNat_price_le 3 (by norm_num)
-  have := finOfNat_price_le 4 (by norm_num)
+  have := writeLit_price_le (a := 7) (by decide); have := writeLit_price_le (a := 8) (by decide)
+  have := writeLit_price_le (a := 9) (by decide); have := writeLit_price_le (a := 10) (by decide)
+  have := writeLit_price_le (a := 11) (by decide); have := writeLit_price_le (a := 12) (by decide)
+  have := writeLit_price_le (a := 13) (by decide)
   rw [valueOfFlagC.c0.price_eq]
   bound_ops
   repeat' split
   all_goals kit_omega [flag_atoms]
 
+theorem writeOfFlagC_price_le (b : ℕ) (hb : b < 2 ^ 64) : writeOfFlagC.c0.price b ≤ 1700 := by
+  have := stateOfFlagC_price_le b hb
+  have := valueOfFlagC_price_le b hb
+  rw [writeOfFlagC.c0.price_eq]
+  bound_ops
+  split <;> kit_omega [flag_atoms]
+
 theorem keccakFlagsC_price_le (w : K) : keccakFlagsC.c0.price w ≤ 5000 := by
   have hw := w.lane.toNat_lt
   have := readOfFlagC_price_le (w.lane.toNat % 256) (by omega)
-  have := stateOfFlagC_price_le (w.lane.toNat / 256) (by omega)
-  have := valueOfFlagC_price_le (w.lane.toNat / 256) (by omega)
+  have := writeOfFlagC_price_le (w.lane.toNat / 256) (by omega)
   rw [keccakFlagsC.c0.price_eq]
   bound_ops
   cases_opts <;> kit_omega [flag_atoms]
@@ -374,19 +379,19 @@ theorem readK3_price {i : ℕ} {x : (K × K) × K} (h : At A i (CostMachine.enco
   simp only [readK_at h1, readK_at h2, readK_at h3, len_k, Nat.add_assoc, Nat.reduceAdd]
   kit_omega [read_atoms]
 
-theorem readKeccak_price {i : ℕ} {om : Fin 9 → K} {c o : K} {f : KeccakFlags}
+theorem readKeccak_price {i : ℕ} {om : Vector K 9} {c o : K} {f : KeccakFlags}
     (h : At A i (CostMachine.encode om ++ (CostMachine.encode c ++ (CostMachine.encode o ++
       CostMachine.encode f))))
     (hA : A.size < 2 ^ 190) : readKeccak.c0.price A i ≤ 18000 := by
   have hv : (CostMachine.encode om).length = 9 := len_k9 om
   simp only [At.append, len_k, hv, Nat.add_assoc, Nat.reduceAdd] at h
   obtain ⟨h1, h2, h3, h4⟩ := h
-  have c1 := readKFn_price h1 hA (by norm_num)
+  have c1 := readKVec_price h1 hA (by norm_num)
   have c2 := readK_price h2 hA
   have c3 := readK_price h3 hA
   have c4 := readKFlags_price h4 hA
   rw [readKeccak.c0.price_eq]
-  simp only [readKFn_at h1, hv, readK_at h2, len_k, Nat.add_assoc, Nat.reduceAdd, readK_at h3,
+  simp only [readKVec_at h1, hv, readK_at h2, len_k, Nat.add_assoc, Nat.reduceAdd, readK_at h3,
     readKFlags_at h4]
   kit_omega [read_atoms]
 

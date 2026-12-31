@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.B1.Sig.KeyStream
 public import LeanVM.Guest.B1.Sig.RowHonest
 public import LeanVM.Guest.B1.Sig.SpTop
-public import Spec.Guest.Prover
+public import LeanVM.Guest.HintWords
 import LeanVM.Core.Value.Bits
 
 /-!

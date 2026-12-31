@@ -18,7 +18,7 @@ bytes they are (`lowBytesWord_eq`).
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
-open LeanVM.Guest.Prover hiding valueWord
+open LeanVM.Guest.Prover
 open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section

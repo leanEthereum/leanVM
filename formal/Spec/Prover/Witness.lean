@@ -125,8 +125,8 @@ def addrsIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) 
   | .setConstant o _ => [fp * o]
   | .deref o1 o2 o3 => [fp * o1, (limbsIn memIdx img (fp * o1))[0] * o2, fp * o3]
   | .keccak om ocap oout flags =>
-      (List.finRange 13).map (fun c ↦ fp * keccakInputCellOffset om ocap c) ++
-        (List.range flags.write.ranges.length).map fun k ↦ fp * (g ^ k * oout)
+      (keccakReadOffsets om ocap).map (fp * ·) ++
+        (List.range flags.write.sizes.length).map fun k ↦ fp * (g ^ k * oout)
 
 /-- The counts of a sequence of reads: each read gets its cell's counter, which then steps by
 `g`, in place; the counts are pushed on `cs`. -/
@@ -163,12 +163,12 @@ def rowIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (p
       (limbsIn memIdx img (fp * of))[0], c 0, c 1, c 2, rbc,
       if vc = 0 then 0 else vc⁻¹, if vc = 0 then 0 else 1]
   | .keccak om ocap oout f =>
-    let cells := (readCells (readIn memIdx img) fp (keccakInputCellOffset om ocap)).getD fun _ ↦ 0
-    let input := (keccakInput f.read cells).getD (Vector.replicate 25 0)
+    let words := (keccakReadOffsets om ocap).mapM fun o ↦ readIn memIdx img (fp * o)
+    let input := (words.bind (stateOfWords f.read.sizes)).getD (Vector.replicate 25 0)
     outputWordsK (keccakF1600 input) ++
       ((runWords input (keccakFlagWord f).lane).map K.ofLane).toArray ++
       Array.ofFn (fun l : Fin 25 ↦ laneK input l) ++
-      #[pc, fp, keccakFlagWord f] ++ Array.ofFn om ++ #[ocap, oout] ++
+      #[pc, fp, keccakFlagWord f] ++ om.toArray ++ #[ocap, oout] ++
       Array.ofFn (fun j : Fin keccakCounts ↦ c j) ++ #[rbc]
 
 /-- The table of an opcode, in the ensemble's order. -/

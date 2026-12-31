@@ -151,7 +151,7 @@ def shPathNode (l z : ℕ) : List UInt8 :=
 
 /-- The claim's hint (`sp_claim`) and the randomizer's (`sp_rand`). -/
 def shHintE (k : ℕ) : E := (Prover.claimHint (shRoot pk) (shP pk) (shMsg m)).getD k 0
-def shRndE (j : ℕ) : E := (Prover.randomizerHint (shR σ)).getD j 0
+def shRndE (j : ℕ) : E := [Prover.cellOfBytes ((shR σ).take 16), Prover.lowBytesWord ((shR σ).drop 16)].getD j 0
 
 /-- Layer `l`'s digits (the codeword's) and its chains' ends, which its key's stream holds. -/
 def shDigits (l : ℕ) : List ℕ :=
@@ -265,7 +265,7 @@ theorem shClaimHint_eq : Prover.claimHint (shRoot pk) (shP pk) (shMsg m) = hintL
   have hP := length_shP (pk := pk)
   have hR := length_shRoot (pk := pk)
   have hM := length_shMsg (m := m)
-  simp [Prover.claimHint, HashSig.chunks, hP, hM, hintList, shHint, shPn, sph_lowBytesWord_eq, List.range_succ,
+  simp [Prover.claimHint_low hR.le, HashSig.chunks, hP, hM, hintList, shHint, shPn, sph_lowBytesWord_eq, List.range_succ,
     List.take_of_length_le, hR]
 
 theorem shHintE_get (i : ℕ) : shHintE pk m i = (hintList (shHint pk m)).getD i 0 := by
@@ -273,7 +273,7 @@ theorem shHintE_get (i : ℕ) : shHintE pk m i = (hintList (shHint pk m)).getD i
 
 theorem shRndE_one : shRndE σ 1 = word (leNat ((shR σ).drop 16)) 0 := by
   have hR := length_shR (σ := σ)
-  simp [shRndE, Prover.randomizerHint, sph_lowBytesWord_eq, hR, List.take_of_length_le]
+  simp [shRndE, sph_lowBytesWord_eq, hR, List.take_of_length_le]
 
 /-- **The hint's words are its numbers'.** -/
 theorem shHint_words : (shHint pk m).Words (shHintE pk m) (shRndE σ 1) (leNat ((shR σ).drop 16)) where
@@ -372,7 +372,7 @@ theorem lowWord_eq' {n : ℕ} (h : n < 2 ^ 64) : Prover.lowWord n = eOfNat192 n 
 theorem treeWord_eq (v : ℕ) : Prover.treeWord v = eOfNat192 (2 ^ 8 * be4 v) := by
   have hv := be4_lt v
   have h5 : (0 :: HashSig.bigEndian 4 v).length ≤ 8 := by simp
-  rw [Prover.treeWord, sph_lowBytesWord_eq, List.take_of_length_le h5, leNat_cons,
+  rw [Prover.treeWord_low, sph_lowBytesWord_eq, List.take_of_length_le h5, leNat_cons,
     leNat_bigEndian_four, word_eq0 (by simp; omega)]
   simp
 

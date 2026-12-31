@@ -50,7 +50,11 @@ theorem slPops_honest (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = t
   · refine Prod.ext rfl ?_
     simp only [runE, List.map_map]
     exact map_getD_range' (Prover.keyStream D.ends) 0 (by
-      rw [length_keyStream, SlData.ends_eq hsig]
+      rw [length_keyStream fun v hv => ?_, SlData.ends_eq hsig]
+      on_goal 2 =>
+        rw [SlData.ends_eq hsig] at hv
+        obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hv
+        exact D.endAt_length length_shP hsig (List.mem_range.mp hi)
       simp)
   · refine Prod.ext rfl ?_
     show (List.range spV).map (fun i => Prover.count (D.d i)) = _
@@ -59,7 +63,7 @@ theorem slPops_honest (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = t
     rfl
   · refine Prod.ext rfl ?_
     show (List.range spV).map (fun i => valueWord (D.values.getD i [])) =
-      (HashSig.chunks Sphincs.chainCount HashSig.valueBytes ((shPart σ l).drop 4)).map Prover.valueWord
+      (HashSig.chunks Sphincs.chainCount HashSig.valueBytes ((shPart σ l).drop 4)).map valueWord
     rw [shValues_eq hl]
     show _ = D.values.map valueWord
     conv_rhs => rw [← map_getD_range' D.values [] hvl]

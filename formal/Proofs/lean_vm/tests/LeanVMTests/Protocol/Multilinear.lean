@@ -2,6 +2,8 @@ module
 
 public import LeanVM.Protocol.ToCompPoly.BitProductTable
 public import LeanVM.Parameters.Field
+public import LeanVM.Facts.KeccakWords
+meta import LeanVM.Facts.KeccakWords
 meta import Fast.FieldCopy
 meta import LeanVM.Protocol.ToCompPoly.BitProductTable
 meta import LeanVM.Parameters.Field
@@ -336,8 +338,8 @@ def sixteen : LeanIsaProgram where
     .setConstant (K.ofBits 7) (E.ofLimbs (K.ofBits 8) (K.ofBits 9) 0),
     .deref (K.ofBits 11) (K.ofBits 12) (K.ofBits 13),
     .jump (K.ofBits 14) (K.ofBits 15) (K.ofBits 16),
-    .keccak (nine (K.ofBits 17) (K.ofBits 18) (K.ofBits 19) (K.ofBits 20) (K.ofBits 21)
-      (K.ofBits 22) (K.ofBits 23) (K.ofBits 24) (K.ofBits 25))
+    .keccak #v[K.ofBits 17, K.ofBits 18, K.ofBits 19, K.ofBits 20, K.ofBits 21,
+      K.ofBits 22, K.ofBits 23, K.ofBits 24, K.ofBits 25]
       (K.ofBits 26) (K.ofBits 27) flagsA,
     .deref (K.ofBits 28) (K.ofBits 29) (K.ofBits 30),
     .deref (K.ofBits 31) (K.ofBits 32) (K.ofBits 33),
@@ -345,8 +347,8 @@ def sixteen : LeanIsaProgram where
     .mulNative (K.ofBits 38) (K.ofBits 39) (K.ofBits 40),
     .setConstant (K.ofBits 41) (E.ofLimbs (K.ofBits 42) (K.ofBits 43) 0),
     .jump (K.ofBits 44) (K.ofBits 45) (K.ofBits 46),
-    .keccak (nine (K.ofBits 47) (K.ofBits 48) (K.ofBits 49) (K.ofBits 50) (K.ofBits 51)
-      (K.ofBits 52) (K.ofBits 53) (K.ofBits 54) (K.ofBits 55))
+    .keccak #v[K.ofBits 47, K.ofBits 48, K.ofBits 49, K.ofBits 50, K.ofBits 51,
+      K.ofBits 52, K.ofBits 53, K.ofBits 54, K.ofBits 55]
       (K.ofBits 56) (K.ofBits 57) flagsB,
     .xor (K.ofBits 58) (K.ofBits 59) (K.ofBits 60),
     .xor (K.ofBits 61) (K.ofBits 62) (K.ofBits 63),

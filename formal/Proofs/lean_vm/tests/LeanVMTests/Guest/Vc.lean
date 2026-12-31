@@ -288,8 +288,8 @@ example : keccakIns 3 16 8 5 18 8 8 13 8 8 = [3, 16, 8, 5, 18, 8, 8, 13, 8, 8, 9
 `out + k`. -/
 example (c : Fin 13) :
     keccakInputCellOffset
-        (nine (addressOfIndex 3) (addressOfIndex 16) (addressOfIndex 8) (addressOfIndex 5) (addressOfIndex 18)
-          (addressOfIndex 8) (addressOfIndex 8) (addressOfIndex 13) (addressOfIndex 8))
+        #v[addressOfIndex 3, addressOfIndex 16, addressOfIndex 8, addressOfIndex 5, addressOfIndex 18,
+          addressOfIndex 8, addressOfIndex 8, addressOfIndex 13, addressOfIndex 8]
         (addressOfIndex 8) c =
       addressOfIndex ((keccakIns 3 16 8 5 18 8 8 13 8 8).getD c 0) := by
   rw [keccakInputCellOffset_gpow, keccakIns_getD _ _ _ _ _ _ _ _ _ _ c.isLt]

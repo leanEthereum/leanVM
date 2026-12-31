@@ -27,7 +27,7 @@ namespace LeanVM.Guest.B1.Sig
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open HashSig LeanXmss
-open LeanVM.Guest.Prover hiding valueWord
+open LeanVM.Guest.Prover
 
 @[expose] public section
 
@@ -46,14 +46,14 @@ theorem xd_len_R : (xdR sig).length = 20 := by
   simp [xdR, h]
 
 /-- **The claim's hint**, word by word. -/
-theorem claimHint_eq {root P msg : List UInt8} :
+theorem claimHint_eq {root P msg : List UInt8} (h : root.length ≤ 20) :
     claimHint root P msg = [lowBytesWord (P.take 4), lowBytesWord ((P.drop 4).take 4),
       lowBytesWord ((P.drop 8).take 4), lowBytesWord ((P.drop 12).take 4),
       lowBytesWord ((P.drop 16).take 4), lowBytesWord (root.drop 16), lowBytesWord (root.take 8),
       lowBytesWord ((root.drop 8).take 8), lowBytesWord (msg.take 8),
       lowBytesWord ((msg.drop 8).take 8), lowBytesWord ((msg.drop 16).take 8),
       lowBytesWord ((msg.drop 24).take 8), lowBytesWord ((msg.drop 32).take 8)] := by
-  simp [claimHint, HashSig.chunks, List.range_succ]
+  simp [claimHint_low h, HashSig.chunks, List.range_succ]
 
 theorem chunk_length {l : List UInt8} {k i : ℕ} (h : k * (i + 1) ≤ l.length) :
     ((l.drop (k * i)).take k).length = k := by
@@ -153,7 +153,7 @@ theorem xdHint_msgBytes : (xdHint pk m).msgBytes = m.bytes.toList := by
 /-- **The hint's words**: the claim's hint, `R`'s last four bytes. -/
 theorem xdHint_words : (xdHint pk m).Words (fun i ↦ xHonestAt rd p pk e m sig (.h i))
     (xHonestAt rd p pk e m sig (.rnd 1)) (lowNum ((xdR sig).drop 16)) := by
-  have hc := claimHint_eq (root := xdRoot pk) (P := xdP pk) (msg := m.bytes.toList)
+  have hc := claimHint_eq (root := xdRoot pk) (P := xdP pk) (msg := m.bytes.toList) (Nat.le_of_eq xd_len_root)
   have hH : ∀ i, xHonestAt rd p pk e m sig (.h i) = (claimHint (xdRoot pk) (xdP pk) m.bytes.toList).getD i 0 :=
     fun _ ↦ rfl
   have lw : ∀ (c : List UInt8), c.length ≤ 8 → lowBytesWord c = word (lowNum c) 0 := fun c hc ↦
@@ -193,7 +193,7 @@ theorem isInK_lowBytesWord (c : List UInt8) : IsInK (lowBytesWord c) := ofK_isIn
 
 theorem xdH_inK (i : ℕ) : IsInK (xdH pk m i) := by
   unfold xdH
-  rw [claimHint_eq]
+  rw [claimHint_eq xd_len_root.le]
   refine isInK_getD ?_ i
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
   exact ⟨isInK_lowBytesWord _, isInK_lowBytesWord _, isInK_lowBytesWord _, isInK_lowBytesWord _,

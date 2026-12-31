@@ -165,7 +165,7 @@ def walkProg : LeanIsaProgram :=
     | 5 => .jump g (addressOfIndex 2) (addressOfIndex 6)
     | 6 => .deref (addressOfIndex 6) 1 1
     | 7 => .jump g (addressOfIndex 3) (addressOfIndex 6)
-    | 8 => .keccak kOm.get (addressOfIndex 7) (addressOfIndex 11) kFlags
+    | 8 => .keccak kOm (addressOfIndex 7) (addressOfIndex 11) kFlags
     | 9 => .jump (addressOfIndex 24) (addressOfIndex 25) (addressOfIndex 26)
     | _ => .xor 1 1 1⟩
 
@@ -574,13 +574,13 @@ theorem g14_mul (k : ℕ) : addressOfIndex 14 * addressOfIndex k = addressOfInde
   (pow_add g 14 k).symm
 
 /-- The row's cell `c` is at `g^(14 + kOff c)`. -/
-theorem kOffset_eq (c : Fin 13) : addressOfIndex 14 * keccakInputCellOffset kOm.get (addressOfIndex 7) c =
+theorem kOffset_eq (c : Fin 13) : addressOfIndex 14 * keccakInputCellOffset kOm (addressOfIndex 7) c =
     addressOfIndex (14 + kOff c) := by
-  fin_cases c <;> simp [keccakInputCellOffset, kOm, Vector.get, kOff, addressOfIndex, ← pow_add, ← pow_succ, ← pow_succ']
+  fin_cases c <;> simp [keccakInputCellOffset, kOm, kOff, addressOfIndex, ← pow_add, ← pow_succ, ← pow_succ']
 
 /-- The row's thirteen reads are the image's cells. -/
 theorem walk_kReads (c : Fin 13) : (walkImage kOut).read (addressOfIndex 14 *
-    keccakInputCellOffset kOm.get (addressOfIndex 7) c) = some (kCells c) := by
+    keccakInputCellOffset kOm (addressOfIndex 7) c) = some (kCells c) := by
   rw [kOffset_eq]
   fin_cases c <;> exact read_at kOut _ _
 
@@ -618,7 +618,7 @@ theorem kRow_bindings : KeccakBindings (walkImage kOut) (kRow kOut) kFlags where
 /-- The closed walk's `KECCAK` is a step: the row is bound and valid. -/
 theorem walk_keccakStep :
     executeWith (walkImage kOut).read ⟨(kRow kOut).pc, (kRow kOut).fp⟩
-        (.keccak (kRow kOut).om.get (kRow kOut).ocap (kRow kOut).oout kFlags) = some (Registers.next ⟨(kRow kOut).pc, (kRow kOut).fp⟩) :=
+        (.keccak (kRow kOut).om (kRow kOut).ocap (kRow kOut).oout kFlags) = some (Registers.next ⟨(kRow kOut).pc, (kRow kOut).fp⟩) :=
   executeWith_keccak_of_row kRow_bindings
 
 /-- The extended program is a valid execution of the executor's on the same input. -/

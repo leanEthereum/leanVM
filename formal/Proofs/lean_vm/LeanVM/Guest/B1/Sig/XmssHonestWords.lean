@@ -30,7 +30,7 @@ namespace LeanVM.Guest.B1.Sig
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open HashSig LeanXmss
-open LeanVM.Guest.Prover hiding valueWord
+open LeanVM.Guest.Prover
 
 @[expose] public section
 
@@ -49,7 +49,7 @@ variable (rd : Reader) (p : E) (pk : PublicKey) (e : LeafIndex) (m : Message) (s
 def xdH (i : ℕ) : E := (claimHint (xdRoot pk) (xdP pk) m.bytes.toList).getD i 0
 
 /-- The randomizer's hint, entry `j`. -/
-def xdRnd (j : ℕ) : E := (randomizerHint (xdR sig)).getD j 0
+def xdRnd (j : ℕ) : E := [cellOfBytes ((xdR sig).take 16), lowBytesWord ((xdR sig).drop 16)].getD j 0
 
 /-- **The names' honest words**, at the leaf index `e`. -/
 def xHonestAt : XName → E

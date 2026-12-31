@@ -118,7 +118,7 @@ theorem keccakHolds_fs {ins outs : List E} :
     KeccakHolds fsFlags ins outs ↔
       ((∀ k : Fin 13, (ins.getD k.val 0).limb 2 = 0) ∧ (ins.getD 8 0).limb 1 = 0) ∧
       ∀ c : Fin 13, outs.getD c.val 0 = cellsOfState (permOf ins) false c := by
-  rw [keccakHolds_cells (odd := false) rfl, keccakWrites_state rfl]
+  rw [keccakHolds_cells (odd := false) rfl, keccakWrites_state (o := .even) rfl]
   simp only [show KeccakOutLayout.even.layout = Value.Keccak.cellLayout false from rfl, Value.Keccak.stateWord_cells]
   rfl
 

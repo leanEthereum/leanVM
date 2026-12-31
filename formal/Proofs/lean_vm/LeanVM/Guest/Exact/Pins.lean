@@ -339,7 +339,7 @@ theorem readsCell_top {rd : Reader} {σ : Val} {u : V} {b : Atom} (hr : readsCel
 /-- A word a holding `KECCAK` of the run reads, or a copy of it reads, has a zero top limb. -/
 theorem keccakReads_top {rd : Reader} {σ : Val} {run : List Atom} {u : V} (hr : keccakReads run u = true)
     (hh : ∀ b ∈ run, b.Holds rd σ) : (σ u).limb 2 = 0 := by
-  simp only [keccakReads, Bool.or_eq_true, List.any_eq_true] at hr
+  simp only [LeanVM.Core.keccakReads, Bool.or_eq_true, List.any_eq_true] at hr
   rcases hr with ⟨b, hb, hr⟩ | ⟨b, hb, hr⟩
   · exact readsCell_top hr (hh b hb)
   · cases b with
@@ -365,7 +365,7 @@ theorem outCell_top {rd : Reader} {σ : Val} {o : V} {b : Atom} (hr : outCell o 
   have state : ∀ {f : KeccakFlags} (odd : Bool), f.write = .state (Keccak.cellOutLayout odd) →
       ∀ (O : KeccakState) (os : List E), KeccakWrites f O os → ∀ i < keccakOutCount f, (os.getD i 0).limb 2 = 0 := by
     intro f odd hf O os h i hi
-    rw [keccakOutCount, hf] at hi
+    rw [keccakOutCount, hf, KeccakWrite.words_state] at hi
     rw [h.cell_all hf ⟨i, hi⟩]
     rfl
   unfold outCell at hr
@@ -415,7 +415,7 @@ theorem outHalf_holds {rd : Reader} {σ : Val} {o : V} {b : Atom} (hr : outHalf 
   have key : ∀ {ins outs : List V} {r : KeccakLayout} {l : KeccakOutLayout} (c : Fin 13), l.layout.size c = 8 →
       (Atom.keccak ins outs (.mk r (.state l))).Holds rd σ → outs[c.val]? = some o → WordHolds 8 (σ o) := by
     rintro ins outs r l c hs ⟨-, -, input, -, h⟩ ho
-    have hc := h c c.isLt
+    have hc := h c (by rw [length_keccakWritten, KeccakWrite.words_state]; exact c.isLt)
     rw [getD_keccakWritten_state] at hc
     have : σ o = stateWord l.layout (keccakF1600 input) c := by
       simpa [List.getD_eq_getElem?_getD, ho] using hc
@@ -423,8 +423,8 @@ theorem outHalf_holds {rd : Reader} {σ : Val} {o : V} {b : Atom} (hr : outHalf 
     exact wordHolds_wordOfBytes _ _ _
   unfold outHalf at hr
   split at hr
-  · exact key 8 (by decide) hb (some_of_beq hr)
-  · exact key 0 (by decide) hb (some_of_beq hr)
+  · exact key (l := .even) 8 (by decide) hb (some_of_beq hr)
+  · exact key (l := .odd) 0 (by decide) hb (some_of_beq hr)
   · simp at hr
 
 /-- A word `holds8` names holds `8` bytes, the atoms of the run holding, those of `ws` holding `8`. -/

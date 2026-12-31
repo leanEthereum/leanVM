@@ -215,8 +215,8 @@ inductive Fault where
   | haltOutsideMain (fp : Nat)
   | stepLimit
   | badInstruction
-  /-- A word a `KECCAK` reads is not zero beyond the bytes its layout gives it (`keccakInput`'s
-  guards). -/
+  /-- A word a `KECCAK` reads is not zero beyond the bytes its layout gives it
+  (`stateOfWords`). -/
   | keccakInput
 
 /-! ## The memory -/
@@ -314,7 +314,7 @@ def Mem.link (m : Mem) (a b : Nat) : Mem :=
 /-! ## The run -/
 
 /-- An instruction, its operands as offsets: `o = g^offset`. A `KECCAK`'s are those of the thirteen
-words it reads (`keccakInputCellOffset`) and of the first word it writes. -/
+words it reads (`keccakReadOffsets`) and of the first word it writes. -/
 inductive Op where
   | xor (a b c : Nat)
   | mul (a b c : Nat)
@@ -335,7 +335,7 @@ def decode : LeanIsaInstruction → Option Op
   | .deref o1 o2 o3 => return .deref (← offOf o1) (← offOf o2) (← offOf o3)
   | .jump c d f => return .jump (← offOf c) (← offOf d) (← offOf f)
   | .keccak om ocap oout flags => do
-    let ins ← (List.finRange 13).mapM fun c ↦ offOf (keccakInputCellOffset om ocap c)
+    let ins ← (keccakReadOffsets om ocap).mapM offOf
     return .keccak ins.toArray (← offOf oout) flags
 
 /-- The program and advice, tabulated. -/
@@ -571,10 +571,10 @@ def runOp (C : Ctx) (s : St) : Op → Except Fault St
   | .keccak ins out f => do
     let cells ← ins.toList.mapM (cellAt s.fp)
     let words ← cells.mapM s.mem.read
-    let some input := keccakInput f.read fun c ↦ words.getD c.val 0 | throw .keccakInput
+    let some input := stateOfWords f.read.sizes words | throw .keccakInput
+    let written := wordsOfBytes f.write.sizes (stateBytes (keccakF1600 input))
     let s ← s.withMem fun m ↦ do
-      let m ← (keccakWritten f.write (keccakF1600 input)).zipIdx.foldlM
-        (fun m (w, k) ↦ do m.put (← cellAt s.fp (out + k)) w) m
+      let m ← written.zipIdx.foldlM (fun m (w, k) ↦ do m.put (← cellAt s.fp (out + k)) w) m
       return cells.foldl Mem.ensure m
     pure { s with pc := s.pc + 1 }
 

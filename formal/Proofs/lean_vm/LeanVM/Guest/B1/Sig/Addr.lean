@@ -229,7 +229,7 @@ theorem adrsW_bytes {z : ℕ} (hz : z < 256) (v : ℕ) :
 
 /-- **The hint `indexWord v` is `adrs_words(0, v)`.** -/
 theorem indexWord_eq (v : ℕ) : Prover.indexWord v = wordN (adrsW 0 v) := by
-  rw [wordN_eq, adrsW_eq, Nat.zero_mul, Nat.zero_add, Prover.indexWord, sph_lowBytesWord_eq,
+  rw [wordN_eq, adrsW_eq, Nat.zero_mul, Nat.zero_add, Prover.indexWord_low, sph_lowBytesWord_eq,
     List.take_of_length_le (by simp), leNat_append, leNat_bigEndian_four, List.length_replicate,
     show leNat (List.replicate 4 0) = 0 from rfl, show (256 : ℕ) ^ 4 = 2 ^ 32 by norm_num, zero_add,
     word_eq0 (by have := be4_lt v; omega)]

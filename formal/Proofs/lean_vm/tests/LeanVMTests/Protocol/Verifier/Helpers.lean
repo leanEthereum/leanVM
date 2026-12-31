@@ -576,15 +576,17 @@ On each input the driver ran `build_layout` and recorded whether it rejected. -/
 
 /-! ### The tables (`layout.rs`) -/
 
+-- The Rust numbers `KECCAK`'s words, lanes and counts (`out_17`, `cnt_bc`); here columns alike share a name.
+
 #guard (tables.map Table.columns) =
     [["pc", "fp", "o_a", "o_b", "o_c", "va_0", "va_1", "va_2", "vb_0", "vb_1", "vb_2", "cnt_a", "cnt_b", "cnt_c", "cnt_bc"],
      ["pc", "fp", "o_a", "o_b", "o_c", "va_0", "va_1", "va_2", "vb_0", "vb_1", "vb_2", "cnt_a", "cnt_b", "cnt_c", "cnt_bc"],
      ["pc", "fp", "o", "k_0", "k_1", "k_2", "cnt", "cnt_bc"],
      ["pc", "fp", "o1", "o2", "o3", "ptr", "v3_0", "v3_1", "v3_2", "cnt_ptr", "cnt_target", "cnt_local", "cnt_bc"],
      ["pc", "fp", "o_c", "o_d", "o_f", "v_cond", "v_pc", "v_fp", "cnt_c", "cnt_d", "cnt_f", "cnt_bc", "w", "b"],
-     (List.range 63).map (s!"out_{·}") ++ (List.range 60).map (s!"inw_{·}") ++ (List.range 25).map (s!"in_{·}") ++
+     List.replicate 63 "out" ++ List.replicate 60 "inw" ++ List.replicate 25 "in" ++
        ["pc", "fp", "F", "o_0", "o_1", "o_2", "o_3", "o_4", "o_5", "o_6", "o_7", "o_8", "o_cap", "o_out"] ++
-       (List.range 26).map (s!"cnt_{·}") ++ ["cnt_bc"]]
+       List.replicate 27 "cnt"]
 
 #guard (tableWidths) =
     [15, 15, 8, 13, 14, 189]

@@ -10,6 +10,7 @@ module
 public import LeanVM.Core.Vc
 public import LeanVM.Core.Value.KeccakSponge
 public import LeanVM.Core.Value.KeccakDuplex
+import LeanVM.Core.Value.Tower
 import LeanVM.ToMathlib.List
 
 /-!
@@ -26,7 +27,7 @@ with the digest's two (`KeccakWrites.first`, `KeccakWrites.second`).
 A chain of them over message cells `P`, block `k` from the middle of cell `17k/2` if it is odd, reads the words
 `chainWord`: the cells, but the two halves of each cell an even block shares with the odd one after it. It absorbs the
 cells' bytes (`chain_writes`), whatever the prover puts in the halves: each is read as a word of eight bytes, and
-they sum to the cell. In any layout the relation is `keccakHolds_block` (`Core/Vc.lean`).
+they sum to the cell; and those cells' top limbs are zero (`chain_tops`). In any layout the relation is `keccakHolds_block` (`Core/Vc.lean`).
 -/
 
 namespace LeanVM.Core
@@ -186,6 +187,56 @@ theorem chain_writes {P : List E} {L H : ℕ → E} {B : ℕ} {S0 : KeccakState}
   have := chain_absorb hchain (k + 1) hk
   rw [chainPrev, ite_eq_right (Nat.succ_ne_zero k), Nat.add_sub_cancel] at this
   exact this ▸ hO k hk
+
+/-- **A chain's message cells have zero top limbs**: each block's `KECCAK` asks a zero top limb of the words it reads,
+the state's plus the message's, and a shared cell is the sum of two halves, each a word of eight bytes. -/
+theorem chain_tops {P : List E} {B : ℕ} {L H : ℕ → E} {S0 : KeccakState} {fl : ℕ → KeccakFlags} {is os : ℕ → List E}
+    (hr : ∀ k < B, (fl k).read = cellLayout (inLayout k))
+    (hw : ∀ k, k + 1 < B → (fl k).write = .state (cellOutLayout (inLayout (k + 1))))
+    (hK : ∀ k < B, KeccakHolds (fl k) (is k) (os k))
+    (hs : ∀ j, 2 * j + 1 < B → L j + y * H j = P.getD (17 * j + 8) 0)
+    (hi : ∀ k < B, ∀ c : Fin 13, cellsOf (is k) c =
+      (if k = 0 then cellsOfState S0 false c else (os (k - 1)).getD c 0) + if c.val < 9 then chainWord P L H B k c else 0)
+    {i : ℕ} (hiB : 2 * i < 17 * B) : (P.getD i 0).limb 2 = 0 := by
+  -- The state's word before a block has zero limbs where the block's word must.
+  have hprev : ∀ k < B, ∀ c : Fin 13, ∃ S : KeccakState,
+      (if k = 0 then cellsOfState S0 false c else (os (k - 1)).getD c 0) = cellsOfState S (inLayout k) c := by
+    intro k hk c
+    split
+    · subst_vars
+      exact ⟨S0, rfl⟩
+    · refine ⟨_, ((hK (k - 1) (by omega)).out_plain (hr _ (by omega))).cell_all ?_ c⟩
+      rw [hw _ (by omega), show k - 1 + 1 = k by omega]
+  have hread : ∀ k < B, (∀ c < 9, (chainWord P L H B k c).limb 2 = 0) ∧
+      (k % 2 = 1 → (chainWord P L H B k 0).limb 1 = 0) := by
+    intro k hk
+    obtain ⟨ht, hl⟩ := ((keccakHolds_cells (hr k hk)).mp (hK k hk)).1
+    refine ⟨fun c hc ↦ ?_, fun ho ↦ ?_⟩
+    · have := ht ⟨c, by omega⟩
+      obtain ⟨S, hS⟩ := hprev k hk ⟨c, by omega⟩
+      rw [hi k hk, hS, ite_eq_left hc, limb_add] at this
+      rwa [show (cellsOfState S (inLayout k) ⟨c, by omega⟩).limb 2 = 0 from rfl, zero_add] at this
+    · have hin : inLayout k = true := by simp [inLayout, ho]
+      obtain ⟨S, hS⟩ := hprev k hk 0
+      rw [hin] at hl hS
+      rw [show halfCell true = 0 from rfl, hi k hk, hS, ite_eq_left (by decide), limb_add] at hl
+      rwa [show (cellsOfState S true 0).limb 1 = 0 from rfl, zero_add] at hl
+  obtain ⟨j, r, hr17, rfl⟩ : ∃ j r, r < 17 ∧ i = 17 * j + r := ⟨i / 17, i % 17, by omega, by omega⟩
+  rcases (by omega : r < 8 ∨ r = 8 ∨ 8 < r) with h8 | rfl | h8
+  · have := (hread (2 * j) (by omega)).1 r (by omega)
+    rwa [chainWord, ite_eq_right (by omega), ite_eq_right (by omega), show 17 * (2 * j) / 2 = 17 * j by omega] at this
+  · by_cases hB : 2 * j + 1 < B
+    · have hLo := (hread (2 * j) (by omega)).1 8 (by omega)
+      have hHi := (hread (2 * j + 1) hB).2 (by omega)
+      rw [chainWord, ite_eq_right (by omega), ite_eq_left (by omega), show 2 * j / 2 = j by omega] at hLo
+      rw [chainWord, ite_eq_left (by omega), show (2 * j + 1) / 2 = j by omega] at hHi
+      rw [← hs j hB, limb_add, hLo, zero_add, mul_comm, Value.eq_ofLimbs (H j), Value.ofLimbs_mul_y,
+        Value.ofLimbs_limb2, hHi]
+    · have := (hread (2 * j) (by omega)).1 8 (by omega)
+      rwa [chainWord, ite_eq_right (by omega), ite_eq_right (by omega), show 17 * (2 * j) / 2 = 17 * j by omega] at this
+  · have := (hread (2 * j + 1) (by omega)).1 (r - 8) (by omega)
+    rwa [chainWord, ite_eq_right (by omega), ite_eq_right (by omega),
+      show 17 * (2 * j + 1) / 2 + (r - 8) = 17 * j + r by omega] at this
 
 end
 

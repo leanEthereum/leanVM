@@ -27,7 +27,7 @@ namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core.Value.Keccak
 open LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.Prover hiding valueWord
+open LeanVM.Guest.Prover
 open HashSig LeanXmss
 
 @[expose] public section
@@ -136,10 +136,10 @@ theorem xmssHints_eq (hidx : sig.fields.leafIndex = e) :
   · exact congrArg randomizerHint (sig_randomizer_bytes sig)
   · exact congrArg digitHints ((List.map_congr_left fun i _ ↦ xdDigit_eq pk e m sig i).trans
       (finRange_map_val chainCount fun i ↦ xDigit (xdD pk e m sig) i))
-  · exact (List.map_congr_left fun i _ ↦ congrArg valueWord (sig_value_bytes sig i)).trans
+  · exact (List.map_congr_left fun i _ ↦ (congrArg E.ofBytes (sig_value_bytes sig i)).trans (ofBytes_value (by simp))).trans
       (finRange_map_val chainCount fun i ↦ valueWord (xdVal sig i))
   · exact congrArg keyStream (xdEnds_eq pk e m sig)
-  · exact (List.map_congr_left fun i _ ↦ congrArg valueWord (sig_sibling_bytes sig i)).trans
+  · exact (List.map_congr_left fun i _ ↦ (congrArg E.ofBytes (sig_sibling_bytes sig i)).trans (ofBytes_value (by simp))).trans
       (finRange_map_val logLifetime fun l ↦ valueWord (xdSib sig l))
 
 /-! ## Lengths -/
@@ -161,6 +161,10 @@ theorem length_xdWalk {i : ℕ} (hi : i < 80) (k : ℕ) : (xdWalk pk e m sig i k
 
 theorem length_xdEnd {i : ℕ} (hi : i < 80) : (xdEnd pk e m sig i).length = 20 :=
   length_xdWalk pk e m sig hi _
+
+theorem length_of_mem_xdEnds : ∀ v ∈ xdEnds pk e m sig, v.length = 20 := fun v hv ↦ by
+  obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hv
+  exact length_xdEnd pk e m sig (List.mem_range.mp hi)
 
 theorem length_xdNode (z : ℕ) : (xdNode pk e m sig z).length = 20 := by
   cases z with

@@ -37,7 +37,7 @@ def setI : LeanIsaInstruction :=
 def derefI : LeanIsaInstruction := .deref (addressOfIndex 4) 1 (addressOfIndex 5)
 def jumpI : LeanIsaInstruction := .jump (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)
 def keccakI : LeanIsaInstruction :=
-  .keccak (fun c ↦ addressOfIndex (6 + c.val)) (addressOfIndex 15) (addressOfIndex 19) ⟨.head, .cut 3⟩
+  .keccak (.ofFn fun c ↦ addressOfIndex (6 + c.val)) (addressOfIndex 15) (addressOfIndex 19) ⟨.head, .cut 3⟩
 
 /-! ## The codes -/
 
@@ -104,8 +104,8 @@ example : (instructionSlots setI)[6] = K.ofBits 8 ∧ (instructionSlots setI)[7]
 #guard decode (busEntry jumpI) = some jumpI
 #guard decode (busEntry keccakI) = some keccakI
 -- Every layout with every write mode round-trips through its word.
-#guard keccakLayouts.length = 8 ∧ keccakWrites.length = 14
-#guard keccakLayouts.all fun read ↦ keccakWrites.all fun write ↦
+#guard KeccakLayout.all.length = 8 ∧ KeccakWrite.all.length = 14
+#guard KeccakLayout.all.all fun read ↦ KeccakWrite.all.all fun write ↦
   keccakFlags? (keccakFlagWord ⟨read, write⟩) == some ⟨read, write⟩
 
 /-- The literal entry of `SET_CONSTANT` decodes to it: `decode` is exact. -/

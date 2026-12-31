@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.Bytes
 public import LeanVM.Guest.B1.Sig.ThRow
-public import Spec.Guest.Prover
+public import LeanVM.Guest.HintWords
 import LeanVM.Core.Value.Tower
 import LeanVM.Facts.Lanes
 import LeanVM.Core.Value.FieldBits
@@ -228,10 +228,10 @@ theorem cellOfBytes_cellBytes (c : E) (hc : c.limb 2 = 0) (rest : List UInt8) :
 theorem cellsOfBytes_cellsBytes (cs : List E) (h : ∀ c ∈ cs, c.limb 2 = 0) :
     Prover.cellsOfBytes (cellsBytes cs) = cs := by
   apply List.ext_getElem
-  · simp [Prover.cellsOfBytes]
+  · simp [Prover.cellsOfBytes_eq]
   · intro i h1 h2
     have hi : i < cs.length := h2
-    simp only [Prover.cellsOfBytes, List.getElem_map, List.getElem_range]
+    simp only [Prover.cellsOfBytes_eq, List.getElem_map, List.getElem_range]
     rw [← cellsBytes_drop cs i, List.drop_eq_getElem_cons hi, cellsBytes_cons,
       cellOfBytes_cellBytes _ (h _ (List.getElem_mem hi))]
 

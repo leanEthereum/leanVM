@@ -210,7 +210,7 @@ theorem execute_iff_holds {pc : ℕ} {fp : K} {ins : OffsetInstruction} (hj : in
     · rintro ⟨⟨p, v3, hp, hpK, h3, h2⟩, rfl⟩
       exact ⟨p, hp, hpK, v3, h3, _, h2, rfl, rfl⟩
   | keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out f =>
-    simp only [execute, executeWith, OffsetInstruction.toLeanIsaInstruction, Holds, Option.bind_eq_bind,
+    simp only [execute, executeWith_keccak, OffsetInstruction.toLeanIsaInstruction, Holds, Option.bind_eq_bind,
       Option.bind_eq_some_iff, guard_eq_some_iff, readCells_eq_some_iff, keccakInputCellOffset_gpow,
       keccakOutOffset_gpow, hnext, Option.pure_def, Option.some.injEq, exists_const]
     simp only [exists_and_right, ← and_assoc]

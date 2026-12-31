@@ -244,9 +244,7 @@ def stateWord (l : KeccakLayout) (S : KeccakState) (c : ℕ) : E :=
 /-- A word's range is within the state, a message word's within the rate, and at most `20` bytes. -/
 theorem range_bounds (l : KeccakLayout) :
     ∀ c < 13, (l.range c).2 ≤ 200 ∧ (c < 9 → (l.range c).2 ≤ 136) ∧ l.size c ≤ 20 := by
-  cases l with
-  | packed p => revert p; decide +kernel
-  | _ => decide +kernel
+  revert l; decide +kernel
 
 theorem size_le (l : KeccakLayout) {c : ℕ} (hc : c < 13) : l.size c ≤ 24 :=
   (range_bounds l c hc).2.2.trans (by decide)
@@ -293,9 +291,7 @@ private theorem finRange_tiles (l : KeccakLayout) :
     ((List.finRange 9).flatMap fun (c : Fin 9) ↦ List.range' (l.range c).1 ((l.range c).2 - (l.range c).1)) = List.range 136 ∧
       ((List.finRange 13).flatMap fun (c : Fin 13) ↦ List.range' (l.range c).1 ((l.range c).2 - (l.range c).1)) =
         List.range 200 := by
-  cases l with
-  | packed p => revert p; decide
-  | _ => decide
+  revert l; decide
 
 private theorem length_flatMap_size (l : KeccakLayout) {n N : ℕ} (hn : n ≤ 13) (w : Fin n → E)
     (hr : ((List.finRange n).flatMap fun (c : Fin n) ↦ List.range' (l.range c).1 ((l.range c).2 - (l.range c).1)) =
@@ -361,7 +357,7 @@ theorem stateOfWords_block {l : KeccakLayout} {S : KeccakState} {blk : Fin 9 →
     have hB : bytesOfWords l B = l.rate blk ++ List.replicate 64 0 := by
       have hz : ∀ k : Fin 4, firstBytes (l.size (9 + k.val)) 0 = List.replicate 16 0 := by
         have : ∀ k : Fin 4, l.size (9 + k.val) = 16 := fun k ↦ by
-          simp only [KeccakLayout.size, KeccakLayout.range, show 9 ≤ 9 + k.val by omega, ↓reduceIte]
+          rw [KeccakLayout.size, l.range_capacity _ (by omega) (by omega)]
           omega
         intro k
         rw [this]
@@ -415,7 +411,7 @@ theorem stateWord_zero (l : KeccakLayout) (c : ℕ) : stateWord l zeroState c = 
 /-- **The state written** in an output layout is its thirteen words. -/
 theorem getD_keccakWritten_state (o : KeccakOutLayout) (O : KeccakState) (c : Fin 13) :
     (keccakWritten (.state o) O).getD c 0 = stateWord o.layout O c := by
-  rw [keccakWritten, KeccakWrite.ranges, List.map_map, List.getD_map_range _ c.isLt]
+  rw [keccakWritten, KeccakWrite.ranges_state, List.map_map, List.getD_map_range _ c.isLt]
   rfl
 
 /-! ## The value an output carries -/

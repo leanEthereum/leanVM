@@ -327,25 +327,18 @@ private theorem limbColumns_sum (S : KeccakState) (col : ℕ → K) {lanesAt run
 private theorem range_covered (l : KeccakLayout) : ∀ c < 9, ∀ i < 3,
     Covered inputRuns ((l.range c).1 + 8 * i) (min ((l.range c).1 + 8 * i + 8) (l.range c).2) =
       true := by
-  cases l with
-  | packed p => revert p; decide +kernel
-  | _ => decide +kernel
+  revert l; decide +kernel
 
 /-- A word's range: at most `24` of the state's bytes. -/
 private theorem range_le (l : KeccakLayout) : ∀ c < 13,
     (l.range c).1 ≤ (l.range c).2 ∧ (l.range c).2 ≤ (l.range c).1 + 24 ∧ (l.range c).2 ≤ 200 := by
-  cases l with
-  | packed p => revert p; decide +kernel
-  | _ => decide +kernel
+  revert l; decide +kernel
 
 private theorem ranges_covered (m : KeccakWrite) : ∀ k < 9, k < m.ranges.length →
     (m.ranges.getD k (0, 0)).2 ≤ 200 ∧ ∀ i < 3,
       Covered outputRuns ((m.ranges.getD k (0, 0)).1 + 8 * i)
         (min ((m.ranges.getD k (0, 0)).1 + 8 * i + 8) (m.ranges.getD k (0, 0)).2) = true := by
-  rcases m with (_ | _ | p) | _ | _ | p
-  case state.packed => revert p; decide +kernel
-  case cut => revert p; decide +kernel
-  all_goals decide +kernel
+  revert m; decide +kernel
 
 /-! ## The words read -/
 
@@ -363,10 +356,6 @@ theorem rowCells_limb (L : KeccakState) (col : ℕ → K)
     ((limbColumns keccakIn (keccakInw + keccakFlagCount) inputRuns (l.range c) i).map
       fun x ↦ g ^ x.2 * col x.1).sum = (rowCells l L c).limb i :=
   limbColumns_sum L col hl hr i (range_le l c (by omega)).2.2 (range_covered l c hc i i.isLt)
-
-private theorem range_capacity (l : KeccakLayout) {c : ℕ} (hc : 9 ≤ c) :
-    l.range c = (16 * c - 8, 16 * c + 8) := by
-  cases l <;> simp [KeccakLayout.range, hc]
 
 /-- The word that holds the bytes of capacity word `k` of a state, limb by limb: its two lanes. -/
 private theorem capacity_limb (S : KeccakState) {c : ℕ} (hc : 9 ≤ c) (hc' : c < 13) (i : Fin 3) :
@@ -393,7 +382,7 @@ theorem rowCells_capacity (l : KeccakLayout) (L : KeccakState) {c : ℕ} (hc : 9
     (i : Fin 3) : (rowCells l L c).limb i =
       if i.val = 0 then laneK L (17 + 2 * (c - 9))
       else if i.val = 1 then laneK L (18 + 2 * (c - 9)) else 0 := by
-  rw [rowCells, range_capacity l hc]
+  rw [rowCells, l.range_capacity c hc' hc]
   exact capacity_limb L hc hc' i
 
 /-- The bytes that the thirteen words hold, word by word: byte `j` of word `c`. -/
@@ -407,9 +396,7 @@ private def heldAt (l : KeccakLayout) (t : Fin 13 × ℕ) : ℕ := (l.range t.1)
 /-- The held bytes are the state's, each once and in order. -/
 private theorem heldBytes_map (l : KeccakLayout) :
     (heldBytes l).map (heldAt l) = List.range 200 := by
-  cases l with
-  | packed p => revert p; decide +kernel
-  | _ => decide +kernel
+  revert l; decide +kernel
 
 private theorem mem_heldBytes {l : KeccakLayout} {t : Fin 13 × ℕ} :
     t ∈ heldBytes l ↔ (l.range t.1).1 + t.2 < (l.range t.1).2 := by
@@ -548,14 +535,12 @@ theorem keccakWritten_capacity (m : KeccakWrite) (S : KeccakState) {k : ℕ} (hk
       if i.val = 0 then laneK S (17 + 2 * (k - 9))
       else if i.val = 1 then laneK S (18 + 2 * (k - 9)) else 0 := by
   rw [keccakWritten_getD m S hkm]
-  rcases m with out | _ | _ | p
-  · simp only [KeccakWrite.ranges, List.length_map, List.length_range] at hkm
-    have hrange : (KeccakWrite.state out).ranges.getD k (0, 0) = (16 * k - 8, 16 * k + 8) := by
-      rw [KeccakWrite.ranges, List.getD_eq_getElem _ _ (by simpa using hkm), List.getElem_map,
-        List.getElem_range, range_capacity _ hk]
-    rw [hrange]
-    exact capacity_limb S hk hkm i
-  all_goals simp only [KeccakWrite.ranges, List.length_cons, List.length_nil] at hkm; omega
+  have hrange : ∀ m : KeccakWrite, ∀ k < 13, 9 ≤ k → k < m.ranges.length →
+      m.ranges.getD k (0, 0) = (16 * k - 8, 16 * k + 8) := by decide +kernel
+  have h13 : ∀ m : KeccakWrite, m.ranges.length ≤ 13 := by decide
+  have hk' : k < 13 := hkm.trans_le (h13 m)
+  rw [hrange m k hk' hk hkm]
+  exact capacity_limb S hk hk' i
 
 /-! ## Reading the words -/
 

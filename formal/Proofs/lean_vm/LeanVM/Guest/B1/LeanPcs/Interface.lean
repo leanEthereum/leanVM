@@ -8,7 +8,7 @@
 module
 
 public import Security.GuestSoundness
-public import Spec.Guest.Prover
+public import LeanVM.Guest.HintWords
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.ExpTables
 public import LeanVM.Guest.B1.Main.Frames
@@ -62,14 +62,14 @@ theorem leanPcsWritten_eq (st : LeanPcs.Statement) :
     leanPcsWritten st = LeanVM.Guest.Prover.cellsOfBytes (st.toList ++ List.replicate 8 0) := by
   have h40 : st.toList.length = 40 := Vector.length_toList
   rw [leanPcsWritten, LeanVM.Guest.Prover.leanPcsStatementCells, LeanVM.Node.leanPcsStatementBytes,
-    LeanVM.Guest.Prover.cellsOfBytes, LeanVM.Guest.Prover.cellsOfBytes, List.length_append,
+    LeanVM.Guest.Prover.cellsOfBytes_eq, LeanVM.Guest.Prover.cellsOfBytes_eq, List.length_append,
     List.length_append, h40, List.length_replicate, List.length_replicate, ← List.map_take]
   refine List.map_congr_left fun i _ ↦ ?_
   simp only [LeanVM.Guest.Prover.cellOfBytes, LeanVM.Protocol.KeccakHash.littleEndianLane,
     List.getD_eq_getElem?_getD, List.getElem?_drop, getD_append_zeros]
 
 theorem length_leanPcsWritten (st : LeanPcs.Statement) : (leanPcsWritten st).length = 3 := by
-  rw [leanPcsWritten_eq, LeanVM.Guest.Prover.cellsOfBytes, List.length_map, List.length_range,
+  rw [leanPcsWritten_eq, LeanVM.Guest.Prover.cellsOfBytes_eq, List.length_map, List.length_range,
     List.length_append, Vector.length_toList, List.length_replicate]
 
 /-- **What a `verify_lean_pcs_statement(slot, tabs)` call establishes for the claims `w`**, each its

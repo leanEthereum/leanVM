@@ -369,21 +369,22 @@ theorem stateWord_cells (odd : Bool) (S : KeccakState) (c : Fin 13) :
     rw [littleEndianLane_eq_drop, List.drop_drop, List.drop_eq_nil_of_le (by simp; omega)]
     exact leLane_nil 0
   have hc := c.isLt
-  simp only [stateWord, wordOfBytes, cellsOfState, cellLanes, KeccakLayout.range]
+  simp only [stateWord, wordOfBytes, E.ofBytes, cellsOfState, cellLanes]
   by_cases h9 : 9 ≤ c.val
-  · simp only [h9, ↓reduceIte, true_or]
+  · simp only [KeccakLayout.range_capacity _ _ hc h9, h9, ↓reduceIte, true_or]
     rw [z _ _ 2 (by omega), e _ _ 0 (2 * c.val - 1) (by omega) (by omega) (by omega),
       e _ _ 1 (2 * c.val - 1) (by omega) (by omega) (by omega), show 2 * c.val - 1 + 1 = 2 * c.val by omega]
     rfl
   cases odd
-  · simp only [h9, cellLayout, Bool.false_eq_true, ↓reduceIte, false_and, or_self]
+  · simp only [h9, cellLayout, KeccakLayout.range_even _ (Nat.lt_of_not_le h9), Bool.false_eq_true, ↓reduceIte,
+      false_and, or_self]
     rw [z _ _ 2 (by omega), e _ _ 0 (2 * c.val) (by omega) (by omega) (by omega)]
     by_cases h8 : c.val = 8
     · rw [z _ _ 1 (by omega), ite_eq_left h8, h8]
       rfl
     · rw [e _ _ 1 (2 * c.val) (by omega) (by omega) (by omega), ite_eq_right h8]
       rfl
-  · simp only [h9, cellLayout, ↓reduceIte, true_and, false_or]
+  · simp only [h9, cellLayout, KeccakLayout.range_odd _ (Nat.lt_of_not_le h9), ↓reduceIte, true_and, false_or]
     rw [z _ _ 2 (by omega)]
     by_cases h1 : 1 ≤ c.val
     · rw [e _ _ 0 (2 * c.val - 1) (by omega) (by omega) (by omega), ite_eq_left h1,
@@ -396,7 +397,7 @@ theorem stateWord_cells (odd : Bool) (S : KeccakState) (c : Fin 13) :
 theorem wordOfBytes_cell (S : KeccakState) {c : ℕ} (hc : c < 8) :
     wordOfBytes (stateBytes S) (16 * c) (16 * c + 16) = cellsOfState S false ⟨c, by omega⟩ := by
   rw [← stateWord_cells, stateWord]
-  simp only [cellLayout, Bool.false_eq_true, ↓reduceIte, KeccakLayout.range, show ¬ 9 ≤ c by omega,
+  simp only [cellLayout, Bool.false_eq_true, ↓reduceIte, KeccakLayout.range_even c (by omega),
     show min (16 * c + 16) 136 = 16 * c + 16 by omega]
 
 /-- The half word of a layout of cells: word `8` of the even one, word `0` of the odd one. -/

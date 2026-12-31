@@ -114,19 +114,17 @@ theorem foldlM_cellAt_lt {fp out : ℕ} :
     · exact hlt
     · exact foldlM_cellAt_lt l m1 m' e y hy
 
-/-- **A successful `KECCAK` step**, taken apart: its cells, their words `cells` (`0` past the
-operands), its output and its writes. -/
+/-- **A successful `KECCAK` step**, taken apart: its cells, their words `cells`, its output and its writes. -/
 theorem keccak_ok {C : Ctx} {s s' : St} {ins : Array ℕ} {out : ℕ} {f : KeccakFlags}
     (e : runOp C s (.keccak ins out f) = .ok s') :
     ∃ (cells : Fin 13 → E) (output : KeccakState) (m1 : Mem),
       (∀ c ∈ kReads s.fp ins, c < maxCells) ∧
       (∀ c : Fin 13, c.val < ins.size → s.mem.get (kCell s.fp ins c) = some (cells c)) ∧
-      (∀ c : Fin 13, ins.size ≤ c.val → cells c = 0) ∧
-      kOutput cells f = some output ∧
+      (ins.size = 13 → kOutput cells f = some output) ∧
       (∀ c ∈ (kWrites s.fp out f output).map (·.1), c < maxCells) ∧
       (kWrites s.fp out f output).foldlM (fun m x ↦ m.put x.1 x.2) s.mem = .ok m1 ∧
       s' = { s with mem := (kReads s.fp ins).foldl Mem.ensure m1, pc := s.pc + 1 } := by
-  simp only [runOp, bind_ok] at e
+  simp only [runOp, bind_ok, wordsOfBytes_sizes] at e
   obtain ⟨cells, hcells, words, hwords, e⟩ := e
   split at e
   on_goal 2 => cases e
@@ -151,7 +149,7 @@ theorem keccak_ok {C : Ctx} {s s' : St} {ins : Array ℕ} {out : ℕ} {f : Kecca
   have hlc : (kReads s.fp ins).length = ins.size := by simp [kReads]
   have hlw : words.length = ins.size := by rw [← hw.length_eq, hlc]
   refine ⟨fun c ↦ words.getD c.val 0, keccakF1600 inp, m1, fun c hc' ↦ ?_, fun c hc' ↦ ?_,
-    fun c hc' ↦ ?_, by rw [kOutput, hinp]; rfl, hall, hm1, rfl⟩
+    fun hi ↦ by rw [kOutput, ← stateOfWords_getD _ (hlw.trans hi), hinp]; rfl, hall, hm1, rfl⟩
   · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hc'
     obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hi
     have h := forall₂_getElem hc hj (by simpa [kReads] using hj)
@@ -162,9 +160,6 @@ theorem keccak_ok {C : Ctx} {s s' : St} {ins : Array ℕ} {out : ℕ} {f : Kecca
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hlw]; exact hc'),
       Option.getD_some]
     simpa [kCell, kReads, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hc'] using h'
-  · show words.getD c.val 0 = 0
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by rw [hlw]; exact hc')]
-    rfl
 
 /-! ## The step -/
 
@@ -204,7 +199,7 @@ theorem readCells_eq {read : K → Option E} {fp : K} {offset : Fin 13 → K} {f
 
 /-- **A `KECCAK` is a step of the ISA** on a reader that reads its cells' words `cells`, which
 form an input, and that reads its output back. -/
-theorem keccak_exec {rd : K → Option E} {pc fp out : ℕ} {om : Fin 9 → K} {ocap : K}
+theorem keccak_exec {rd : K → Option E} {pc fp out : ℕ} {om : Vector K 9} {ocap : K}
     {f : KeccakFlags} {cells : Fin 13 → E} {output : KeccakState}
     (hc : readCells rd (g ^ fp) (keccakInputCellOffset om ocap) = some cells)
     (hin : kOutput cells f = some output) (hout : KOut rd fp out f output) :
@@ -216,45 +211,45 @@ theorem keccak_exec {rd : K → Option E} {pc fp out : ℕ} {om : Fin 9 → K} {
         some ((keccakWritten f.write (keccakF1600 input)).getD k.val 0) := fun k hk ↦ by
     rw [← pow_add, ← pow_add, Nat.add_comm k.val out]
     exact hout k.val hk
-  simp only [executeWith, hc, hinput, Option.bind_eq_bind, Option.bind_some, Registers.next,
+  simp only [executeWith_keccak, hc, hinput, Option.bind_eq_bind, Option.bind_some, Registers.next,
     ← pow_succ', guard_some h, Option.pure_def]
 
 /-- A `KECCAK` step moves to the next instruction. -/
-theorem executeWith_keccak_next {rd : K → Option E} {r r' : Registers K} {om : Fin 9 → K}
+theorem executeWith_keccak_next {rd : K → Option E} {r r' : Registers K} {om : Vector K 9}
     {ocap oout : K} {f : KeccakFlags}
     (h : executeWith rd r (.keccak om ocap oout f) = some r') : r' = r.next := by
-  simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def] at h
+  simp only [executeWith_keccak, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def] at h
   obtain ⟨_, -, _, -, _, -, h⟩ := h
   exact (Option.some.inj h).symm
 
 /-- A successful `KECCAK` extends the memory and keeps it well formed, every write landing. -/
 theorem keccak_mem {C : Ctx} {s s' : St} {ins : Array ℕ} {out : ℕ} {f : KeccakFlags}
-    (hs : s.Good) (e : runOp C s (.keccak ins out f) = .ok s') :
+    (hi : ins.size = 13) (hs : s.Good) (e : runOp C s (.keccak ins out f) = .ok s') :
     ∃ (cells : Fin 13 → E) (output : KeccakState),
       s.mem ≤ s'.mem ∧ s'.Good ∧
       (∀ c : Fin 13, c.val < ins.size → s.mem.get (kCell s.fp ins c) = some (cells c)) ∧
       kOutput cells f = some output ∧
       (∀ x ∈ kWrites s.fp out f output, s'.mem.get x.1 = some x.2) ∧
       s'.pc = s.pc + 1 ∧ s'.fp = s.fp ∧ s'.steps = s.steps := by
-  obtain ⟨cells, output, m1, -, hget, -, hout, -, hm1, rfl⟩ := keccak_ok e
+  obtain ⟨cells, output, m1, -, hget, hout, -, hm1, rfl⟩ := keccak_ok e
   have hW := Mem.foldlM_ok (fun m (x : ℕ × E) ↦ m.put x.1 x.2)
     (fun x m ↦ m.get x.1 = some x.2) (fun _ _ _ h hle ↦ hle.get _ _ h)
     (fun _ _ _ hm e ↦ Mem.put_ok hm e) _ _ _ hs.wf hm1
   obtain ⟨hle2, hwf2⟩ := Mem.foldl_ensure _ m1 hW.2.1
-  exact ⟨cells, output, Mem.le_trans hW.1 hle2, ⟨hwf2, hs.dl⟩, hget, hout,
+  exact ⟨cells, output, Mem.le_trans hW.1 hle2, ⟨hwf2, hs.dl⟩, hget, hout hi,
     fun x hx ↦ hle2.get _ _ (hW.2.2 x hx), rfl, rfl, rfl⟩
 
 /-- **A successful `KECCAK` is a step of the ISA.** -/
-theorem keccak_spec {C : Ctx} {s s' : St} {out : ℕ} {f : KeccakFlags} {om : Fin 9 → K}
+theorem keccak_spec {C : Ctx} {s s' : St} {out : ℕ} {f : KeccakFlags} {om : Vector K 9}
     {ocap : K} {l : List ℕ}
     (hl : List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset om ocap c)
       (List.finRange 13) l)
     (hs : s.Good) (hfp : s.fp < maxCells) (hpc : s.pc < C.ops.size)
     (e : runOp C s (.keccak l.toArray out f) = .ok s') :
     OpSpec (.keccak om ocap (g ^ out) f) C.ops.size s s' := by
-  obtain ⟨cells, output, hle, hgood, hget, hout, hw, hpc', hfp', hst⟩ := keccak_mem hs e
-  refine ⟨hgood, hle, hst, by omega, by omega, fun M rd hM hF ↦ ?_⟩
   have hll : l.length = 13 := by rw [← hl.length_eq, List.length_finRange]
+  obtain ⟨cells, output, hle, hgood, hget, hout, hw, hpc', hfp', hst⟩ := keccak_mem (by simp [hll]) hs e
+  refine ⟨hgood, hle, hst, by omega, by omega, fun M rd hM hF ↦ ?_⟩
   rw [hpc', hfp']
   refine keccak_exec (cells := cells) (readCells_eq fun c ↦ ?_) hout
     (kOut_of_writes fun x hx ↦ hF.get hM (hw x hx))

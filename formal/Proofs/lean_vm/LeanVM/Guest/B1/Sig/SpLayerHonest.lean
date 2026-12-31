@@ -426,7 +426,7 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
   have hel40 : D.ends.length = 40 := by rw [hends]; simp
   have hcells : ∀ i < 40, (streamCells (fun k => (lv (.st k) : Tm LName)) i).map (Tm.eval ρ) =
       cutWords (streamCut i) (D.endAt i) := fun i hi => by
-    refine (streamCells_hinted hst (hel40.symm ▸ hi)).trans ?_
+    refine (streamCells_hinted hel hst (hel40.symm ▸ hi)).trans ?_
     simp only [hends, List.getElem_map, List.getElem_range]
   -- the chains
   have hchain : ∀ i < spV, Cmd.SatList rd ρ (slChain i (D.d i)) := by

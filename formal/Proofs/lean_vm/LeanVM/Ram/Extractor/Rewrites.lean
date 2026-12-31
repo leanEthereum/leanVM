@@ -60,47 +60,18 @@ theorem decideIsInK (x : E) {inst : Decidable (IsInK x)} :
 
 open LeanVM.Semantics LeanVM.Arithmetization
 
-/-- A read layout's flag, as a number (`flagBitOfRead`). -/
-def readFlagNat (l : KeccakLayout) : ℕ :=
-  match l with
-  | .even => 1
-  | .odd => 2
-  | .head => 4
-  | .packed p => 8 <<< p.val
+/-- A layout's flag, as a number. -/
+def readFlagNat (l : KeccakLayout) : ℕ := 1 <<< l.val
 
-/-- A write mode's flag, as a number (`flagBitOfWrite`). -/
-def writeFlagNat (m : KeccakWrite) : ℕ :=
-  match m with
-  | .state out =>
-    match out with
-    | .even => 256
-    | .odd => 512
-    | .packed p => 1024 <<< p.val
-  | .two => 32768
-  | .value => 65536
-  | .cut p => 131072 <<< p.val
+/-- A write mode's flag, as a number. -/
+def writeFlagNat (m : KeccakWrite) : ℕ := 256 <<< m.val
 
 /-- The number of a `KECCAK` flag word (`keccakFlagWord`). -/
 def flagsNat (f : KeccakFlags) : ℕ := readFlagNat f.read + writeFlagNat f.write
 
-theorem readFlagNat_eq (l : KeccakLayout) : readFlagNat l = 2 ^ flagBitOfRead l := by
-  cases l with
-  | packed p => revert p; decide
-  | _ => rfl
+theorem readFlagNat_lt (l : KeccakLayout) : readFlagNat l < 2 ^ 8 := by revert l; decide
 
-theorem writeFlagNat_eq (m : KeccakWrite) : writeFlagNat m = 2 ^ flagBitOfWrite m := by
-  rcases m with (_ | _ | p) | _ | _ | p
-  case state.packed => revert p; decide
-  case cut => revert p; decide
-  all_goals rfl
-
-theorem readFlagNat_lt (l : KeccakLayout) : readFlagNat l < 2 ^ 8 := by
-  rw [readFlagNat_eq]
-  exact Nat.pow_lt_pow_right (by norm_num) (flagBitOfRead_lt l)
-
-theorem writeFlagNat_lt (m : KeccakWrite) : writeFlagNat m < 2 ^ 22 := by
-  rw [writeFlagNat_eq]
-  exact Nat.pow_lt_pow_right (by norm_num) (flagBitOfWrite_mem m).2
+theorem writeFlagNat_lt (m : KeccakWrite) : writeFlagNat m < 2 ^ 22 := by revert m; decide
 
 theorem flagsNat_lt (f : KeccakFlags) : flagsNat f < 2 ^ 23 := by
   have := readFlagNat_lt f.read
@@ -111,32 +82,28 @@ theorem flagsNat_lt (f : KeccakFlags) : flagsNat f < 2 ^ 23 := by
 /-- `KECCAK`'s flag word, its flags as literals. -/
 theorem keccakFlagWord_eq_flagsNat (f : KeccakFlags) :
     keccakFlagWord f = K.ofBits (flagsNat f) := by
-  rw [keccakFlagWord, flagsNat, readFlagNat_eq, writeFlagNat_eq]
+  rw [keccakFlagWord, flagsNat, readFlagNat, writeFlagNat, Nat.one_shiftLeft, Nat.shiftLeft_eq, Nat.pow_add]
 
-/-- The read layout of the flag `b`. -/
+/-- The layout of the flag `b`. -/
 def readOfFlagC (b : ℕ) : Option KeccakLayout :=
-  if b = 1 then some .even else if b = 2 then some .odd else if b = 4 then some .head
-  else if b = 8 then some (.packed 0) else if b = 16 then some (.packed 1)
-  else if b = 32 then some (.packed 2) else if b = 64 then some (.packed 3)
-  else if b = 128 then some (.packed 4) else none
+  if b = 1 then some 0 else if b = 2 then some 1 else if b = 4 then some 2
+  else if b = 8 then some 3 else if b = 16 then some 4 else if b = 32 then some 5
+  else if b = 64 then some 6 else if b = 128 then some 7 else none
 
-/-- The output layout of a written state of the flag `256 · b`. -/
-def stateOfFlagC (b : ℕ) : Option KeccakOutLayout :=
-  if b = 1 then some .even else if b = 2 then some .odd else if b = 4 then some (.packed 0)
-  else if b = 8 then some (.packed 1) else if b = 16 then some (.packed 2)
-  else if b = 32 then some (.packed 3) else if b = 64 then some (.packed 4) else none
+/-- The write mode of the flag `256 · b`, `b < 128`: a state's. -/
+def stateOfFlagC (b : ℕ) : Option KeccakWrite :=
+  if b = 1 then some 0 else if b = 2 then some 1 else if b = 4 then some 2
+  else if b = 8 then some 3 else if b = 16 then some 4 else if b = 32 then some 5
+  else if b = 64 then some 6 else none
 
-/-- The write mode of the flag `256 · b`, but for a written state. -/
+/-- The write mode of the flag `256 · b`, `128 ≤ b`: a value's. -/
 def valueOfFlagC (b : ℕ) : Option KeccakWrite :=
-  if b = 128 then some .two else if b = 256 then some .value else if b = 512 then some (.cut 0)
-  else if b = 1024 then some (.cut 1) else if b = 2048 then some (.cut 2)
-  else if b = 4096 then some (.cut 3) else if b = 8192 then some (.cut 4) else none
+  if b = 128 then some 7 else if b = 256 then some 8 else if b = 512 then some 9
+  else if b = 1024 then some 10 else if b = 2048 then some 11 else if b = 4096 then some 12
+  else if b = 8192 then some 13 else none
 
 /-- The write mode of the flag `256 · b`. -/
-def writeOfFlagC (b : ℕ) : Option KeccakWrite :=
-  match stateOfFlagC b with
-  | some out => some (.state out)
-  | none => valueOfFlagC b
+def writeOfFlagC (b : ℕ) : Option KeccakWrite := if b < 128 then stateOfFlagC b else valueOfFlagC b
 
 theorem readOfFlagC_iff {b : ℕ} {l : KeccakLayout} :
     readOfFlagC b = some l ↔ b = readFlagNat l := by
@@ -145,9 +112,7 @@ theorem readOfFlagC_iff {b : ℕ} {l : KeccakLayout} :
     unfold readOfFlagC at h
     split_ifs at h <;> cases h <;> assumption
   · rintro rfl
-    cases l with
-    | packed p => revert p; decide
-    | _ => rfl
+    revert l; decide
 
 theorem writeOfFlagC_iff {b : ℕ} {m : KeccakWrite} :
     writeOfFlagC b = some m ↔ 256 * b = writeFlagNat m := by
@@ -155,18 +120,12 @@ theorem writeOfFlagC_iff {b : ℕ} {m : KeccakWrite} :
   · intro h
     unfold writeOfFlagC at h
     split at h
-    · rename_i out hout
-      cases h
-      unfold stateOfFlagC at hout
-      split_ifs at hout <;> cases hout <;> subst b <;> rfl
+    · unfold stateOfFlagC at h
+      split_ifs at h <;> cases h <;> subst b <;> rfl
     · unfold valueOfFlagC at h
       split_ifs at h <;> cases h <;> subst b <;> rfl
   · intro h
-    have key : ∀ m, writeOfFlagC (writeFlagNat m / 256) = some m := by
-      rintro ((_ | _ | p) | _ | _ | p)
-      case state.packed => revert p; decide
-      case cut => revert p; decide
-      all_goals rfl
+    have key : ∀ m, writeOfFlagC (writeFlagNat m / 256) = some m := by decide
     rw [← key m, ← h, Nat.mul_div_cancel_left _ (by norm_num)]
 
 /-- `keccakFlags?` written out: the word's low byte is a read layout's flag, and the rest a write
@@ -181,8 +140,8 @@ theorem keccakFlagsC_iff {w : K} {f : KeccakFlags} :
   obtain ⟨read, write⟩ := f
   have h8 := readFlagNat_lt read
   have hw : 256 ∣ writeFlagNat write := by
-    rw [writeFlagNat_eq]
-    exact pow_dvd_pow 2 (flagBitOfWrite_mem write).1
+    rw [writeFlagNat, Nat.shiftLeft_eq]
+    exact Nat.dvd_mul_right ..
   have h : keccakFlagsC w = some ⟨read, write⟩ ↔
       readOfFlagC (w.lane.toNat % 256) = some read ∧
         writeOfFlagC (w.lane.toNat / 256) = some write := by
@@ -201,6 +160,39 @@ theorem keccakFlagsWritten (w : K) : keccakFlags? w = keccakFlagsC w := by
   · intro h
     show w = K.ofLane (UInt64.ofNat _)
     rw [← h, UInt64.ofNat_toNat]
+
+/-! ### The bytes of a `KECCAK`'s words, without the tables -/
+
+/-- `KeccakLayout.range`, by arithmetic on the row `l` of the table: from `l = 3` on, word `0` holds `4 l - 10`
+bytes. -/
+def rangeC (l : KeccakLayout) (c : ℕ) : ℕ × ℕ :=
+  if 9 ≤ c then (min (16 * c - 8) 200, min (16 * c + 8) 200)
+  else if l.val = 0 then (16 * c, min (16 * c + 16) 136)
+  else if l.val = 1 then (16 * c - 8, 16 * c + 8)
+  else if l.val = 2 then
+    if c = 0 then (0, 16) else if c = 1 then (16, 34) else if c = 2 then (34, 42)
+    else (min (20 * c - 18) 136, min (20 * c + 2) 136)
+  else if c = 0 then (0, 4 * l.val - 10)
+  else (min (4 * l.val + 20 * c - 30) 136, min (4 * l.val + 20 * c - 10) 136)
+
+theorem range_eq_rangeC (l : KeccakLayout) (c : ℕ) : l.range c = rangeC l c := by
+  by_cases hc : c < 13
+  · have key : ∀ l : KeccakLayout, ∀ c < 13, l.range c = rangeC l c := by decide
+    exact key l c hc
+  · have hl : l.sizes.length = 13 ∧ l.sizes.sum = 200 := by revert l; decide
+    rw [KeccakLayout.range, wordRun, List.take_of_length_le (by omega), List.take_of_length_le (by omega), hl.2,
+      rangeC, ite_eq_left (by omega), min_eq_right (by omega), min_eq_right (by omega)]
+
+/-- `KeccakWrite.ranges`, by arithmetic on the row `w` of the table: from `w = 9` on, a value cut at byte
+`4 w - 34`. -/
+def rangesC (w : KeccakWrite) : List (ℕ × ℕ) :=
+  if h : w.val < 7 then
+    (List.range 13).map (rangeC ⟨if w.val < 2 then w.val else w.val + 1, by split <;> omega⟩)
+  else if w.val = 7 then [(0, 16), (16, 32)]
+  else if w.val = 8 then [(0, 20)]
+  else [(0, 4 * w.val - 34), (4 * w.val - 34, 20)]
+
+theorem ranges_eq_rangesC (w : KeccakWrite) : w.ranges = rangesC w := by revert w; decide
 
 /-- `kToNat`: the word's number. -/
 theorem kToNatLane (a : K) : LeanVM.Protocol.Verifier.kToNat a = (K.lane a).toNat := rfl

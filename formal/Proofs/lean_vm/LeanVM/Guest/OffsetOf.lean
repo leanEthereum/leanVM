@@ -9,7 +9,7 @@ public meta import Lean.Compiler.NoncomputableAttr
 `offset_blocks b₁ … bₙ` reads each block `LeanVM.Guest.Data.bᵢ : List LeanIsaInstruction` of the
 statement (`Spec/Data/`, imported with `import all`) and adds `bᵢ : List OffsetInstruction` in
 the current namespace: `.xor (a i) (a j) (a l)` becomes `.xor i j l`, `.setConstant (a o) (k k0 k1 k2)`
-becomes `.set o k0 k1 k2`, a `KECCAK`'s `nine (a o₀) … (a o₈)` its message offsets,
+becomes `.set o k0 k1 k2`, a `KECCAK`'s `messageOperands o₀ … o₈` its offsets,
 and so on, with the statement's own argument terms, so that
 `toLeanIsaInstruction` maps the new block back to the statement's up to unfolding `Data.a` and
 `Data.k`, which the kernel checks (`LeanVM.Guest.blocks_eq`) without evaluating a power of `g`.
@@ -32,10 +32,6 @@ def argsOf (f : Name) (n : Nat) (e : Expr) : Except String (Array Expr) := do
 /-- `i` of an operand `a i`. -/
 def operand (e : Expr) : Except String Expr := return (← argsOf `LeanVM.Guest.Data.a 1 e)[0]!
 
-/-- The operands of `nine (a o₀) … (a o₈)`, a `KECCAK`'s message offsets. -/
-def nineOperands (e : Expr) : Except String (Array Expr) := do
-  (← argsOf `LeanVM.Semantics.nine 10 e)[1:].toArray.mapM operand
-
 /-- The offset form of one instruction of the statement, `.xor (a i) (a j) (a l)` and so on: the
 operands' and limbs' terms. -/
 def toOffset (e : Expr) : Except String Expr := do
@@ -53,7 +49,7 @@ def toOffset (e : Expr) : Except String Expr := do
     return off `set #[← operand xs[0]!, ks[0]!, ks[1]!, ks[2]!]
   if n == isa ++ `keccak then
     let xs ← argsOf n 4 e
-    return off `keccak ((← nineOperands xs[0]!) ++ #[← operand xs[1]!, ← operand xs[2]!, xs[3]!])
+    return off `keccak ((← argsOf `LeanVM.Guest.Data.messageOperands 9 xs[0]!) ++ #[← operand xs[1]!, ← operand xs[2]!, xs[3]!])
   throw s!"not an instruction of the guest's code: {e}"
 
 /-- `e` with its leading `have`s substituted: a long list literal elaborates to nested `have`s of

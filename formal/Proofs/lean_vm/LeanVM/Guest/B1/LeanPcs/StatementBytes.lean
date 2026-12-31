@@ -169,7 +169,7 @@ theorem cellsOfBytes_lanes (w0 w1 w2 w3 w4 w5 : UInt64) :
   have hd : ∀ i, ([w0, w1, w2, w3, w4, w5].flatMap wordBytes).drop (16 * i) =
       ([w0, w1, w2, w3, w4, w5].drop (2 * i)).flatMap wordBytes := fun i => by
     rw [show 16 * i = 8 * (2 * i) by ring, drop_flatMap_wordBytes]
-  simp only [LeanVM.Guest.Prover.cellsOfBytes, hl, List.range_succ, List.range_zero,
+  simp only [LeanVM.Guest.Prover.cellsOfBytes_eq, hl, List.range_succ, List.range_zero,
       List.nil_append,
     List.map_append, List.map_cons, List.map_nil, LeanVM.Guest.Prover.cellOfBytes, hd,
     littleEndianLane_flatMap_wordBytes]

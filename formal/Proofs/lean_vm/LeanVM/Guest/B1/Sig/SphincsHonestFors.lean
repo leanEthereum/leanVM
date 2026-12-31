@@ -209,12 +209,16 @@ theorem forsLowArm_sat {ch b : ℕ} (hch : ch < 17) (hb : b = shS pk m σ ch % 3
       exact ⟨this, trivial⟩
     · trivial
 
+theorem length_of_mem_shRoots : ∀ v ∈ shRoots pk m σ, v.length = 20 := fun v hv => by
+  obtain ⟨ch, -, rfl⟩ := List.mem_map.mp hv
+  exact length_forsAt 10
+
 /-- **The FORS key's stream holds the roots**, root `ch` where the tree's top node writes it. -/
 theorem roots_cells {ch : ℕ} (hch : ch < 17) :
     (streamCells (fun k => (sv (.roots k) : Tm SphName)) ch).map (Tm.eval (sphHonest pk m σ rd bb p)) =
       cutWords (streamCut ch) (shFors pk m σ ch 10) := by
   have hl : ch < (shRoots pk m σ).length := by simpa [shRoots, Sphincs.forsTreeCount] using hch
-  refine (streamCells_hinted (values := shRoots pk m σ) (fun _ => rfl) hl).trans ?_
+  refine (streamCells_hinted length_of_mem_shRoots (fun _ => rfl) hl).trans ?_
   congr 1
   simp only [shRoots, List.getElem_map, List.getElem_range]
 

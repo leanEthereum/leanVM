@@ -30,10 +30,10 @@ variable {X : Type} {rd : Reader} {ρ : X → E}
 
 /-- **Value `i`'s words in the hinted stream.** -/
 theorem streamCells_hinted {st : ℕ → Tm X} {values : List (List UInt8)}
-    (hst : ∀ k, (st k).eval ρ = (Prover.keyStream values).getD k 0) {i : ℕ} (hi : i < values.length) :
+    (hv : ∀ v ∈ values, v.length = 20) (hst : ∀ k, (st k).eval ρ = (Prover.keyStream values).getD k 0) {i : ℕ} (hi : i < values.length) :
     (streamCells st i).map (Tm.eval ρ) = cutWords (streamCut i) values[i] := by
   rw [streamCells_map, funext hst]
-  exact streamCells_keyStream hi
+  exact streamCells_keyStream hv hi
 
 /-- **A key's rows hold over the hinted stream** of its `n` values. -/
 theorem streamHash_hinted {c0 t out : Tm X} {st states : ℕ → Tm X} {values : List (List UInt8)} {n : ℕ}
@@ -44,7 +44,7 @@ theorem streamHash_hinted {c0 t out : Tm X} {st states : ℕ → Tm X} {values :
     (ho : out.eval ρ = valueWord (kHash (pre ++ values.flatten))) :
     Cmd.SatList rd ρ (streamHash c0 t st states out n) := by
   subst hl
-  have hcells := fun i (hi : i < values.length) ↦ streamCells_hinted hst hi
+  have hcells := fun i (hi : i < values.length) ↦ streamCells_hinted hv hst hi
   have hin : keyInput (c0.eval ρ) (t.eval ρ) (fun k ↦ (st k).eval ρ) values.length = pre ++ values.flatten := by
     rw [keyInput, hpre.2, List.flatMap_def]
     congr 2

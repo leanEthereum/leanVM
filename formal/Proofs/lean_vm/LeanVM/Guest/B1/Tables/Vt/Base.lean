@@ -63,37 +63,45 @@ def vtChunkConsts : MetaM (Array Expr) := do
   let (``Core.flatR, #[_, l]) := v.value.getAppFnArgs | throwError "vt_chunks%: not a concatenation{indentExpr v.value}"
   vtListElems l
 
-/-- `vt_chunks%`: `verify_tables`' chunks, the last without its `ret`. -/
-syntax (name := vtChunksStx) "vt_chunks%" : term
+/-- `vt_init%`: `verify_tables`' chunks but the last. -/
+syntax (name := vtInitStx) "vt_init%" : term
 
-def elabVtChunks : TermElab := fun _ _ => do
-  let cs ← vtChunkConsts
-  let st := Lean.mkConst ``Core.Stmt
-  return vtListLit (mkApp (Lean.mkConst ``List [.zero]) st)
-    (cs.pop.push (mkApp2 (Lean.mkConst ``List.dropLast [.zero]) st cs.back!)).toList
+def elabVtInit : TermElab := fun _ _ => do
+  return vtListLit (mkApp (Lean.mkConst ``List [.zero]) (Lean.mkConst ``Core.Stmt)) (← vtChunkConsts).pop.toList
 
-/-- `vt_tab%`: `vtPre`'s statements, the chunks' literals cut into groups of `16` lists of `32`. -/
+/-- `vt_last%`: `verify_tables`' last chunk, which ends in its `ret`. -/
+syntax (name := vtLastStx) "vt_last%" : term
+
+def elabVtLast : TermElab := fun _ _ => return (← vtChunkConsts).back!
+
+/-- `vt_tab%`: `vtPre`'s statements, each chunk's literal cut into lists of `32`. -/
 syntax (name := vtTabStx) "vt_tab%" : term
 
 def elabVtTab : TermElab := fun _ _ => do
-  let mut all : Array Expr := #[]
-  for c in ← vtChunkConsts do
+  let cs ← (← vtChunkConsts).mapM fun c ↦ do
     let some (.defnInfo v) := (← getEnv).find? c.constName! | throwError "vt_tab%: no chunk {c}"
-    all := all ++ (← vtListElems v.value)
+    vtListElems v.value
   let st := Lean.mkConst ``Core.Stmt
   let lst := mkApp (Lean.mkConst ``List [.zero]) st
   return vtListLit (mkApp (Lean.mkConst ``List [.zero]) lst)
-    ((vtCuts 512 100 all.pop.toList).map fun g ↦ vtListLit lst ((vtCuts 32 100 g).map (vtListLit st)))
+    ((cs.pop.push cs.back!.pop).toList.map fun g ↦ vtListLit lst ((vtCuts 32 100 g.toList).map (vtListLit st)))
 
 end
 
-attribute [local term_elab vtChunksStx] elabVtChunks
+attribute [local term_elab vtInitStx] elabVtInit
+attribute [local term_elab vtLastStx] elabVtLast
 attribute [local term_elab vtTabStx] elabVtTab
 
 @[expose] public section
 
+/-- The chunks of `verify_tables`' body but the last. -/
+noncomputable def vtInit : List (List Stmt) := vt_init%
+
+/-- The last chunk of `verify_tables`' body. -/
+noncomputable def vtLast : List Stmt := vt_last%
+
 /-- The chunks of `verify_tables`' body, the last without its `ret`. -/
-noncomputable def vtChunks : List (List Stmt) := vt_chunks%
+noncomputable def vtChunks : List (List Stmt) := vtInit ++ [vtLast.dropLast]
 
 /-- `verify_tables`' returned values. -/
 def vtRets : List V := [.n (val% «verify_tables» "s73#0"), .n (val% «verify_tables» "s73#0[1]"),
@@ -106,8 +114,13 @@ noncomputable def vtPre : List Stmt := vtChunks.flatten
 theorem vtPre_noRet : Stmt.noRetList vtPre = true :=
   Core.noRetList_flatten vtChunks (by decide +kernel)
 
-set_option maxRecDepth 100000 in
-theorem verify_tables_body : (core% «verify_tables» body) = vtPre ⧺ [.ret vtRets] := by kernel_rfl
+private theorem vtLast_ret : vtLast.getLast? = some (.ret vtRets) := by kernel_rfl
+
+private theorem body_chunks : (core% «verify_tables» body) = Core.flatR (vtInit ++ [vtLast]) := by kernel_rfl
+
+theorem verify_tables_body : (core% «verify_tables» body) = vtPre ⧺ [.ret vtRets] := by
+  rw [body_chunks, Core.flatR_eq, vtPre, vtChunks, List.flatten_append, List.flatten_append, List.flatten_singleton,
+    List.flatten_singleton, List.append_assoc, List.dropLast_append_getLast? _ vtLast_ret]
 
 noncomputable def vtCheck : Bool :=
   fnIs coreProgram (fn_idx% «verify_tables») ((List.range 16).map V.n)
@@ -121,12 +134,13 @@ theorem vtFound : ∃ fn : Fn, coreProgram.find? fn_idx% «verify_tables» = som
   obtain ⟨fn, hf, hp, hb⟩ := fnIs_sound vtCheck_eq
   exact ⟨fn, hf, hp, hb.trans verify_tables_body⟩
 
-/-- `vtPre` in groups of `16` lists of `32` statements, as a literal (`vt_tab%`, cut from the
-chunks' literals when this module is elaborated; `vtTab_flatten` checks it). -/
+/-- `vtPre` by chunk, each in lists of `32` statements, as a literal (`vt_tab%`, cut from the chunks' literals when this
+module is elaborated; `vtTab_chunks` checks it). -/
 noncomputable def vtTab : List (List (List Stmt)) := vt_tab%
 
-set_option maxRecDepth 100000 in
-theorem vtTab_flatten : (vtTab.map List.flatten).flatten = vtPre := by kernel_rfl
+private theorem vtTab_chunks : vtTab.map List.flatten = vtChunks := by kernel_rfl
+
+theorem vtTab_flatten : (vtTab.map List.flatten).flatten = vtPre := congrArg List.flatten vtTab_chunks
 
 /-- The lengths of `vtTab`'s groups. -/
 kernel_lit vtTabLensG : List ℕ := vtTab.map fun g ↦ g.flatten.length
