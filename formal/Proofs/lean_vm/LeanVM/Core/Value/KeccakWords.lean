@@ -68,14 +68,8 @@ theorem kToBytes_inj {a b : K} (h : K.toBytes a = K.toBytes b) : a = b := by
   simp only [K.toBytes, littleEndianLane_wordBytes_append] at h
   exact congrArg K.ofLane h
 
-theorem eToBytes_inj {x y : E} (h : E.toBytes x = E.toBytes y) : x = y := by
-  simp only [E.toBytes] at h
-  obtain ⟨h01, h2⟩ := List.append_inj h (by simp)
-  obtain ⟨h0, h1⟩ := List.append_inj h01 (by simp)
-  apply E.ext
-  intro i
-  fin_cases i
-  exacts [kToBytes_inj h0, kToBytes_inj h1, kToBytes_inj h2]
+theorem eToBytes_inj {x y : E} (h : E.toBytes x = E.toBytes y) : x = y :=
+  E.eq_of_bytes fun j _ ↦ by rw [h]
 
 /-- **The bytes a word holds determine it.** -/
 theorem WordHolds.ext {n : ℕ} {x y : E} (hx : WordHolds n x) (hy : WordHolds n y)
@@ -96,37 +90,11 @@ theorem wordHolds_zero_iff {x : E} : WordHolds 0 x ↔ x = 0 := by
 
 /-! ### The word that holds given bytes -/
 
-/-- The bytes of lane `i` of a byte string, zero past its end. -/
-theorem getD_wordBytes_littleEndianLane (bs : List UInt8) (i : ℕ) {k : ℕ} (hk : k < 8) :
-    (wordBytes (littleEndianLane bs i)).getD k 0 = bs.getD (8 * i + k) 0 := by
-  rw [littleEndianLane_eq_drop, wordBytes_eq_map, List.getD_eq_getElem?_getD, List.getElem?_map,
-    List.getElem?_range hk]
-  simp only [Option.map_some, Option.getD_some, byteOf_littleEndianLane _ hk, List.getD_drop]
-
-/-- **Byte `k` of the word that holds `[a, b)` of `bs`.** -/
-theorem getD_wordOfBytes (bs : List UInt8) (a b : ℕ) {k : ℕ} (hk : k < 24) :
-    (E.toBytes (wordOfBytes bs a b)).getD k 0 = if a + k < b then bs.getD (a + k) 0 else 0 := by
-  have hl := length_kToBytes
-  have h : ((bs.take b).drop a).getD k 0 = if a + k < b then bs.getD (a + k) 0 else 0 := by
-    simp only [List.getD_eq_getElem?_getD, List.getElem?_drop, List.getElem?_take]
-    split <;> rfl
-  rw [← h, E.toBytes, wordOfBytes]
-  simp only [ofLimbs_limb0, ofLimbs_limb1, ofLimbs_limb2]
-  by_cases h1 : k < 8
-  · rw [List.append_assoc, List.getD_append _ _ _ _ (by rwa [hl])]
-    exact (getD_wordBytes_littleEndianLane _ 0 h1).trans (by rw [Nat.mul_zero, Nat.zero_add])
-  by_cases h2 : k < 16
-  · rw [List.getD_append _ _ _ _ (by rw [List.length_append, hl, hl]; omega),
-      List.getD_append_right _ _ _ _ (by rw [hl]; omega), hl]
-    exact (getD_wordBytes_littleEndianLane _ 1 (by omega)).trans (by congr 1; omega)
-  · rw [List.getD_append_right _ _ _ _ (by rw [List.length_append, hl, hl]; omega), List.length_append, hl, hl]
-    exact (getD_wordBytes_littleEndianLane _ 2 (by omega)).trans (by congr 1; omega)
-
 /-- **The word that holds `[a, b)` holds `b - a` bytes.** -/
 theorem wordHolds_wordOfBytes (bs : List UInt8) (a b : ℕ) : WordHolds (b - a) (wordOfBytes bs a b) := by
   refine List.ext_getD 0 (by simp) fun k hk ↦ ?_
   simp only [List.length_drop, length_eToBytes] at hk
-  rw [List.getD_drop, getD_wordOfBytes _ _ _ (by omega), ite_eq_right (by omega), List.getD_eq_getElem?_getD,
+  rw [List.getD_drop, getD_toBytes_wordOfBytes _ _ _ (by omega), ite_eq_right (by omega), List.getD_eq_getElem?_getD,
     List.getElem?_replicate]
   split <;> rfl
 
@@ -135,7 +103,7 @@ theorem firstBytes_wordOfBytes {bs : List UInt8} {a b : ℕ} (hb : b ≤ bs.leng
     firstBytes (b - a) (wordOfBytes bs a b) = (bs.take b).drop a := by
   refine List.ext_getD 0 (by rw [length_firstBytes hab]; simp; omega) fun k hk ↦ ?_
   rw [length_firstBytes hab] at hk
-  have h := getD_wordOfBytes bs a b (k := k) (by omega)
+  have h := getD_toBytes_wordOfBytes bs a b (k := k) (by omega)
   rw [ite_eq_left (by omega)] at h
   simp only [firstBytes, List.getD_eq_getElem?_getD, List.getElem?_take, List.getElem?_drop, hk, ↓reduceIte] at h ⊢
   rw [h, ite_eq_left (by omega)]
@@ -259,14 +227,14 @@ def _root_.LeanVM.Semantics.KeccakLayout.Holds (l : KeccakLayout) (w : Fin 9 →
 
 /-- **The rate that nine message words hold**: the bytes each holds, one word after the other. -/
 def _root_.LeanVM.Semantics.KeccakLayout.rate (l : KeccakLayout) (w : Fin 9 → E) : List UInt8 :=
-  (List.finRange 9).flatMap fun c ↦ firstBytes (l.size c) (w c)
+  (List.finRange 9).flatMap fun (c : Fin 9) ↦ firstBytes (l.size c) (w c)
 
 /-- **The thirteen words are as a layout says**: `keccakInput`'s checks. -/
 def ReadsHold (l : KeccakLayout) (cells : Fin 13 → E) : Prop := ∀ c : Fin 13, WordHolds (l.size c) (cells c)
 
 /-- The bytes that thirteen words hold in a layout. -/
 def bytesOfWords (l : KeccakLayout) (cells : Fin 13 → E) : List UInt8 :=
-  (List.finRange 13).flatMap fun c ↦ firstBytes (l.size c) (cells c)
+  (List.finRange 13).flatMap fun (c : Fin 13) ↦ firstBytes (l.size c) (cells c)
 
 /-- The state that thirteen words hold, their message words in the layout `l` (`keccakInput`). -/
 def stateOfWords (l : KeccakLayout) (cells : Fin 13 → E) : KeccakState :=
@@ -280,8 +248,8 @@ def stateWord (l : KeccakLayout) (S : KeccakState) (c : ℕ) : E :=
 theorem range_bounds (l : KeccakLayout) :
     ∀ c < 13, (l.range c).2 ≤ 200 ∧ (c < 9 → (l.range c).2 ≤ 136) ∧ l.size c ≤ 20 := by
   cases l with
-  | packed p => revert p; decide
-  | _ => decide
+  | packed p => revert p; decide +kernel
+  | _ => decide +kernel
 
 theorem size_le (l : KeccakLayout) {c : ℕ} (hc : c < 13) : l.size c ≤ 24 :=
   (range_bounds l c hc).2.2.trans (by decide)
@@ -322,20 +290,20 @@ private theorem flatMap_ranges {n N : ℕ} {r : Fin n → ℕ × ℕ} {bs : List
   have hc := hb c
   refine List.ext_getD 0 (by simp; omega) fun k hk ↦ ?_
   have hk : (r c).1 + k < (r c).2 := by simp at hk; omega
-  simp [List.getD_eq_getElem?_getD, List.getElem?_take, hk, show k < (r c).2 - (r c).1 by omega]
+  simp [List.getD_eq_getElem?_getD, hk, show k < (r c).2 - (r c).1 by omega]
 
 private theorem finRange_tiles (l : KeccakLayout) :
-    ((List.finRange 9).flatMap fun c ↦ List.range' (l.range c).1 ((l.range c).2 - (l.range c).1)) = List.range 136 ∧
-      ((List.finRange 13).flatMap fun c ↦ List.range' (l.range c).1 ((l.range c).2 - (l.range c).1)) =
+    ((List.finRange 9).flatMap fun (c : Fin 9) ↦ List.range' (l.range c).1 ((l.range c).2 - (l.range c).1)) = List.range 136 ∧
+      ((List.finRange 13).flatMap fun (c : Fin 13) ↦ List.range' (l.range c).1 ((l.range c).2 - (l.range c).1)) =
         List.range 200 := by
   cases l with
   | packed p => revert p; decide
   | _ => decide
 
 private theorem length_flatMap_size (l : KeccakLayout) {n N : ℕ} (hn : n ≤ 13) (w : Fin n → E)
-    (hr : ((List.finRange n).flatMap fun c ↦ List.range' (l.range c).1 ((l.range c).2 - (l.range c).1)) =
+    (hr : ((List.finRange n).flatMap fun (c : Fin n) ↦ List.range' (l.range c).1 ((l.range c).2 - (l.range c).1)) =
       List.range N) :
-    ((List.finRange n).flatMap fun c ↦ firstBytes (l.size c) (w c)).length = N := by
+    ((List.finRange n).flatMap fun (c : Fin n) ↦ firstBytes (l.size c) (w c)).length = N := by
   have h := congrArg List.length hr
   rw [List.length_range] at h
   rw [← h, List.length_flatMap, List.length_flatMap]
@@ -352,7 +320,7 @@ private theorem length_flatMap_size (l : KeccakLayout) {n N : ℕ} (hn : n ≤ 1
 theorem rate_eq_take {l : KeccakLayout} {w : Fin 9 → E} {bs : List UInt8} (hbs : 136 ≤ bs.length)
     (hw : ∀ c : Fin 9, firstBytes (l.size c) (w c) = (bs.take (l.range c).2).drop (l.range c).1) :
     l.rate w = bs.take 136 := by
-  rw [← flatMap_ranges hbs (finRange_tiles l).1 fun c ↦ (range_bounds l c (by omega)).2.1 c.isLt]
+  rw [← flatMap_ranges (r := fun c : Fin 9 ↦ l.range c) hbs (finRange_tiles l).1 fun c ↦ (range_bounds l c (by omega)).2.1 c.isLt]
   exact List.flatMap_congr fun c _ ↦ hw c
 
 /-- **The words of a byte string's ranges hold its first `136` bytes.** -/
@@ -385,9 +353,9 @@ theorem stateOfWords_block {l : KeccakLayout} {S : KeccakState} {blk : Fin 9 →
       · exact h ⟨c.val, ‹_›⟩
       · exact wordHolds_zero _
   · have hx : bytesOfWords l I = List.zipWith (· ^^^ ·) (stateBytes S) (bytesOfWords l B) := by
-      have key : ∀ cs : List (Fin 13), (cs.flatMap fun c ↦ firstBytes (l.size c) (I c)) =
-          List.zipWith (· ^^^ ·) (cs.flatMap fun c ↦ firstBytes (l.size c) (stateWord l S c))
-            (cs.flatMap fun c ↦ firstBytes (l.size c) (B c)) := by
+      have key : ∀ cs : List (Fin 13), (cs.flatMap fun (c : Fin 13) ↦ firstBytes (l.size c) (I c)) =
+          List.zipWith (· ^^^ ·) (cs.flatMap fun (c : Fin 13) ↦ firstBytes (l.size c) (stateWord l S c))
+            (cs.flatMap fun (c : Fin 13) ↦ firstBytes (l.size c) (B c)) := by
         intro cs
         induction cs with
         | nil => rfl
@@ -395,8 +363,8 @@ theorem stateOfWords_block {l : KeccakLayout} {S : KeccakState} {blk : Fin 9 →
           simp only [List.flatMap_cons]
           rw [ih, hI, firstBytes_add, List.zipWith_append (by
             rw [length_firstBytes (size_le l c.isLt), length_firstBytes (size_le l c.isLt)])]
-      have hs : ((List.finRange 13).flatMap fun c ↦ firstBytes (l.size c) (stateWord l S c)) = stateBytes S := by
-        have h := flatMap_ranges (bs := stateBytes S) (by simp) (finRange_tiles l).2 fun c ↦
+      have hs : ((List.finRange 13).flatMap fun (c : Fin 13) ↦ firstBytes (l.size c) (stateWord l S c)) = stateBytes S := by
+        have h := flatMap_ranges (r := fun c : Fin 13 ↦ l.range c) (bs := stateBytes S) (by simp) (finRange_tiles l).2 fun c ↦
           (range_bounds l c c.isLt).1
         rw [List.take_of_length_le (by simp)] at h
         rw [← h]
@@ -456,7 +424,7 @@ theorem stateWord_zero (l : KeccakLayout) (c : ℕ) : stateWord l zeroState c = 
     split <;> rfl
   refine eToBytes_inj (List.ext_getD 0 (by simp) fun k hk ↦ ?_)
   rw [length_eToBytes] at hk
-  rw [stateWord, hb, getD_wordOfBytes _ _ _ hk, hr, ite_self, show E.toBytes 0 = List.replicate 24 0 from rfl, hr]
+  rw [stateWord, hb, getD_toBytes_wordOfBytes _ _ _ hk, hr, ite_self, show E.toBytes 0 = List.replicate 24 0 from rfl, hr]
 
 /-- **The state written** in an output layout is its thirteen words. -/
 theorem getD_keccakWritten_state (o : KeccakOutLayout) (O : KeccakState) (c : Fin 13) :
