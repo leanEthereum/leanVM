@@ -150,6 +150,25 @@ impl LaneShape {
         }
     }
 
+    /// Whether the shape allows a nonzero word at some row of `rows`: the sweeps that read a message skip the blocks
+    /// it does not.
+    pub(crate) fn allows_range(self, rows: std::ops::Range<usize>) -> bool {
+        match self {
+            Self::Dense => true,
+            Self::Zero => false,
+            Self::Sparse {
+                log_period,
+                offset,
+                len,
+            } => {
+                let period = 1usize << log_period;
+                // The range from the run's start, on the cycle of the period: it meets the run `0..len`, or wraps.
+                let at = rows.start.wrapping_sub(offset) & (period - 1);
+                rows.len() >= period || at < len || at + rows.len() > period
+            }
+        }
+    }
+
     /// Whether the shape, [`within`](Self::within) the lane, allows a nonzero word at a row `j < rows` with
     /// `j % step` in `lo..lo + width`, where `step` divides `rows`, both powers of two, and `lo + width <= step`.
     pub(super) fn allows_residues(self, lo: usize, width: usize, step: usize, rows: usize) -> bool {

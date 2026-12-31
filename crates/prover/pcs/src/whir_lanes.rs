@@ -14,6 +14,7 @@ use primitives::field::{Acc8, F64, F192, Prod8, msg_lone8_ext, mul_base_splat8};
 use primitives::multilinear::{eq_table, interp};
 use std::mem::MaybeUninit;
 
+use crate::ntt::LaneShape;
 use crate::stack_open::Terms;
 use crate::whir::{InitialBasis, SumcheckMessage};
 
@@ -43,8 +44,9 @@ fn fold_rows(rows: &[F192], width: usize, r: F192) -> Vec<F192> {
     out
 }
 
-/// `sum_l weights[l] * lane_l` over the stack's lanes, `lane_block` words each.
-fn fold_lanes(stack: &[F64], lane_block: usize, weights: &[F192]) -> Vec<F192> {
+/// `sum_l weights[l] * lane_l` over the stack's lanes, `lane_block` words each. It does not read the rows that
+/// `shapes` (one a lane, or none) say are zero.
+fn fold_lanes(stack: &[F64], lane_block: usize, weights: &[F192], shapes: &[LaneShape]) -> Vec<F192> {
     assert!(lane_block.is_multiple_of(8), "a lane block is whole eights");
     let lanes: Vec<(F192, &[[F64; 8]])> = stack
         .chunks_exact(lane_block)
@@ -56,7 +58,11 @@ fn fold_lanes(stack: &[F64], lane_block: usize, weights: &[F192]) -> Vec<F192> {
         primitives::filled_vec(lane_block, |out| {
             parallel::chunks_mut(out, 8 * CHUNK, |c, out| {
                 let mut acc = [Prod8::ZERO; CHUNK];
-                for &(w, lane) in &lanes {
+                let rows = 8 * CHUNK * c..8 * CHUNK * c + out.len();
+                for (l, &(w, lane)) in lanes.iter().enumerate() {
+                    if shapes.get(l).is_some_and(|shape| !shape.allows_range(rows.clone())) {
+                        continue;
+                    }
                     for (a, words) in acc.iter_mut().zip(&lane[CHUNK * c..]) {
                         *a ^= mul_base_splat8(w, words);
                     }
@@ -147,8 +153,8 @@ impl LaneRounds {
     pub(crate) fn finish(self, keep_stack: bool) -> (Vec<F192>, Vec<F192>, Vec<F64>) {
         assert_eq!(self.a.len(), self.n_terms, "the rounds fold every lane");
         let w = tracing::info_span!("Lift").in_scope(|| self.terms.lift(&self.a));
-        let weights = eq_table(&self.rs);
-        let fold = || fold_lanes(&self.stack, self.lane_block, &weights[self.first..]);
+        let (weights, shapes) = (eq_table(&self.rs), self.terms.shapes());
+        let fold = || fold_lanes(&self.stack, self.lane_block, &weights[self.first..], shapes);
         let f = tracing::info_span!("Fold lanes").in_scope(fold);
         (f, w, if keep_stack { self.stack } else { Vec::new() })
     }

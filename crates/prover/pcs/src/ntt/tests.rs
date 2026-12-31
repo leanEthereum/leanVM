@@ -366,13 +366,19 @@ fn a_shape_within_a_lane_allows_its_rows() {
     }
 }
 
-/// `allows_residues` is the brute-force search for an allowed row among the residues, for every shape within a small
-/// lane.
+/// `allows_residues` and `allows_range` are the brute-force searches for an allowed row among the residues and in a
+/// range, for every shape within a small lane.
 #[test]
-fn allows_residues_finds_every_allowed_row() {
+fn the_searches_find_every_allowed_row() {
     let log_rows = 5;
     let rows = 1usize << log_rows;
     for shape in every_shape(log_rows as u32) {
+        for start in 0..2 * rows {
+            for end in start + 1..=start + rows + 1 {
+                let brute = (start..end).any(|r| shape.allows(r));
+                assert_eq!(shape.allows_range(start..end), brute, "{shape:?}, rows {start}..{end}");
+            }
+        }
         for step in (0..=log_rows).map(|k| 1usize << k) {
             for width in 1..=step {
                 for lo in 0..=step - width {

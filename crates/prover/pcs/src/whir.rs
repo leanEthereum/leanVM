@@ -81,6 +81,9 @@ pub struct ProverData<const N: usize = OUT_LEN, H = Keccak256> {
     /// The zero and sparse lanes split off the encode of [`commit_oracle_with`], or none: `codeword` is then the
     /// dense lanes'.
     split: Option<Box<Split>>,
+    /// The shape of each lane of the message [`commit_oracle_with`] was told, or none: the openings' sweeps skip what
+    /// they say is zero.
+    pub(crate) shapes: Vec<LaneShape>,
     pub(crate) merkle_tree: merkle::CutTree<N>,
     hash: PhantomData<fn() -> H>,
 }
@@ -193,6 +196,7 @@ fn commit_keeping<const N: usize, H: TreeHash<N>>(
         ntt,
         codeword,
         split: None,
+        shapes: Vec::new(),
         merkle_tree,
         hash: PhantomData,
     }
@@ -318,6 +322,7 @@ pub fn commit_oracle_with<const N: usize, H: TreeHash<N>>(
         ntt,
         codeword,
         split,
+        shapes,
         merkle_tree,
         hash: PhantomData,
     }
@@ -1120,6 +1125,7 @@ pub(crate) mod tests {
                 1 => LaneShape::Zero,
                 2 => run(5, l / 16, 1),
                 3 => run(6, 60, 9),
+                4 => run(log_rows as u32, 3 << (log_rows - 2), 1500),
                 _ => LaneShape::Dense,
             },
         }

@@ -219,8 +219,9 @@ pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
     // lifted weight over the stack is never built.
     let lane_vars = log_n - config.folds[0];
     let rings: Vec<_> = rs_outputs.into_iter().map(|output| output.weight).collect();
+    let shapes = &prover_data.shapes;
     let initial_basis = tracing::info_span!("Basis")
-        .in_scope(|| basis::initial_basis(&stack, log_n, lane_vars, point_claims, lambdas_pd, ring, &rings));
+        .in_scope(|| basis::initial_basis(&stack, shapes, log_n, lane_vars, point_claims, lambdas_pd, ring, &rings));
 
     // 4. One WHIR over the full stack against the combined claim (the
     //    prover takes the stack; no copy).
@@ -248,9 +249,9 @@ pub fn open_point<const N: usize, H: TreeHash<N>>(
         claims: Vec::new(),
     };
     let lane_vars = log_n - config.folds[0];
-    let claims = std::slice::from_ref(&claim);
+    let (claims, shapes) = (std::slice::from_ref(&claim), &prover_data.shapes);
     let initial_basis = tracing::info_span!("Basis")
-        .in_scope(|| basis::initial_basis(&stack, log_n, lane_vars, claims, &[F192::ONE], &ring, &[]));
+        .in_scope(|| basis::initial_basis(&stack, shapes, log_n, lane_vars, claims, &[F192::ONE], &ring, &[]));
     super::whir::recursive_prover_with_prepared_basis(config, stack, initial_basis, target, prover_data, ps)
 }
 
@@ -263,6 +264,7 @@ mod tests {
     use super::*;
     use rand::{Rng, SeedableRng, rngs::StdRng};
 
+    use crate::ntt::LaneShape;
     use crate::whir::tests::{fold_ref, msg_ref};
     use crate::whir_lanes::LaneRounds;
 
@@ -270,7 +272,7 @@ mod tests {
     /// dense weight, and leave the same lane and weight, across claims inside
     /// one lane and spanning lanes, strides above the lane bit, shared and distinct points, one over the whole stack
     /// past its lanes, and a q_keccak ring both spanning lanes and selected by lane bits, over a stack with runs of
-    /// equal blocks.
+    /// equal blocks, and with zero and sparse lanes that their shapes tell.
     #[test]
     fn projected_lane_rounds_match_the_dense_rounds() {
         const LANE_ROUNDS: usize = 6;
@@ -294,6 +296,24 @@ mod tests {
             let block = 1usize << basis::LOW_VARS;
             for b in (1..stack.len() / block).filter(|&b| b % 5 != 0 && b % 7 != 3) {
                 stack.copy_within((b - 1) * block..b * block, b * block);
+            }
+            let lane_shapes: Vec<LaneShape> = (0..lanes_count)
+                .map(|l| match l % 3 {
+                    0 => LaneShape::Dense,
+                    1 => LaneShape::Zero,
+                    _ => LaneShape::Sparse {
+                        log_period: lane_vars as u32,
+                        offset: lane_block / 2 + 3,
+                        len: lane_block / 4,
+                    },
+                })
+                .collect();
+            for (lane, shape) in stack.chunks_exact_mut(lane_block).zip(&lane_shapes) {
+                for (r, word) in lane.iter_mut().enumerate() {
+                    if !shape.allows(r) {
+                        *word = F64::ZERO;
+                    }
+                }
             }
             let qkeccak_len = 1usize << qkeccak_vars;
             for offset in [0, qkeccak_len] {
@@ -370,6 +390,7 @@ mod tests {
                 let rings: Vec<_> = rs_outputs.iter().map(|output| output.weight.clone()).collect();
                 let projected = basis::initial_basis(
                     &stack,
+                    &lane_shapes,
                     lane_vars + LANE_ROUNDS,
                     lane_vars,
                     &claims,
