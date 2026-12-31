@@ -129,7 +129,7 @@ fn permuted(state: &[u64; 25]) -> [u8; 200] {
 #[test]
 fn rows_of_every_flag_word_follow_the_model() {
     let mut rng = Rng(0x0123_4567_89ab_cdef);
-    let words: Vec<u64> = (0..1u64 << 21).filter(|&w| Flags::valid(w)).collect();
+    let words: Vec<u64> = (0..1u64 << 22).filter(|&w| Flags::valid(w)).collect();
     assert_eq!(words.len(), 112);
     let mut asm = Asm::new();
     let mut rows = Vec::new();
@@ -472,16 +472,16 @@ fn an_invalid_flag_word_is_rejected() {
     let valid = Program::new(row(KeccakFlags::even(WriteMode::Two))).expect("a program");
     let n = valid.prog.len();
     let flag_slot = verifier::KECCAK_BYTECODE_FLAG_SLOT * n;
-    assert_eq!(valid.stacked_bytecode()[flag_slot], 1 << 14);
-    let (state, two, value) = (1u64 << 13, 1 << 14, 1 << 15);
+    assert_eq!(valid.stacked_bytecode()[flag_slot], 1 | 1 << 15);
+    let (even, state, two, value) = (1u64, 1 << 8, 1 << 15, 1 << 16);
     #[rustfmt::skip]
     let invalid = [
-        0, 1, 2,                         // no write mode
-        state | two, two | value, value | 1 << 16, 1 << 16 | 1 << 20, // two write modes
-        two | 3, two | 1 | 1 << 2, two | 1 << 2 | 1 << 6, // two read layouts
-        state | 1 << 7 | 1 << 8, state | 1 << 9 | 1 << 12, // two output layouts
-        two | 1 << 7, value | 1 << 8, 1 << 16 | 1 << 12, // an output layout without `state`
-        state | 1 << 21, two | 1 << 40, value | 1 << 63, // a bit past the flags
+        0, even, 1 << 2, 1 << 7,                              // no write mode
+        state, two, value, 1 << 21,                           // no read layout
+        even | state | two, even | two | value, even | value | 1 << 17, even | 1 << 17 | 1 << 21, // two write modes
+        even | state | 1 << 9, even | 1 << 10 | 1 << 14,      // a state in two layouts
+        3 | two, even | 1 << 3 | two, 1 << 3 | 1 << 7 | two,  // two read layouts
+        even | state | 1 << 22, even | two | 1 << 40, even | value | 1 << 63, // a bit past the flags
     ];
     for word in invalid {
         assert!(!keccak_model::Flags::valid(word), "{word:#x}");
@@ -496,7 +496,7 @@ fn an_invalid_flag_word_is_rejected() {
         assert!(Program::__from_text(&text).is_err(), "{word:#x}");
     }
     // Every valid word is a program.
-    for word in (0..1u64 << 21).filter(|&w| keccak_model::Flags::valid(w)) {
+    for word in (0..1u64 << 22).filter(|&w| keccak_model::Flags::valid(w)) {
         let mut stacked = valid.stacked_bytecode().to_vec();
         stacked[flag_slot] = word;
         assert!(verifier::Bytecode::new(&stacked).is_ok(), "{word:#x}");
