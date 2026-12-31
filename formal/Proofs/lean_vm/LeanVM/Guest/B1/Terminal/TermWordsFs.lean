@@ -20,9 +20,8 @@ The hypotheses of `check_opening_terminal_completeAtBWE`, `rst_completeAtB` and 
 `Deployed.fs`:
 
 * `eqc_totalLe_fs`: `eq_prefix_chain` within `eqcWords` (its certificate);
-* `l15_totalLeOn_fs`, `l6_totalLeOn_fs`: `check_opening_terminal_loop0`, `rs_eq_run_loop0` within
-  `19`, `rsLoopWords` words per iteration (their certificates) and their runs' one phantom frame
-  (`fs_l15`, `fs_l6`);
+* `l6_totalLeOn_fs`: `rs_eq_run_loop0` within `rsLoopWords` words per iteration (its certificate)
+  and its run's one phantom frame (`fs_l6`);
 * `rsRows_totalLe_fs`: each `rs_eq_rows__L{r}`, `r < 8`, within `1489` words (their certificates);
 * `l14_totalLeOn_fs`: `ring_switch_target_loop0` from `1` (to its constant end `g^8`) within `3204`
   (`8 · 356 + 356`);
@@ -60,9 +59,6 @@ theorem fs_rs : Deployed.fs fn_idx% «rs_eq_run» = 58 := by
 theorem fs_l6 : Deployed.fs fn_idx% «rs_eq_run_loop0» = 28 := by
   rw [fsB_idx (j := idx% «rs_eq_run_loop0») (by decide +kernel)]; decide +kernel
 
-theorem fs_l15 : Deployed.fs fn_idx% «check_opening_terminal_loop0» = 19 := by
-  rw [fsB_idx (j := idx% «check_opening_terminal_loop0») (by decide +kernel)]; decide +kernel
-
 theorem fs_l14 : Deployed.fs fn_idx% «ring_switch_target_loop0» = 356 := by
   rw [fsB_idx (j := idx% «ring_switch_target_loop0») (by decide +kernel)]; decide +kernel
 
@@ -97,14 +93,6 @@ theorem loopTotalLeOn_fs {f : FnId} {K : ℕ} {ks : List (V × ℕ)}
   simp only [Aff.eval, List.map_nil, List.sum_nil, add_zero] at this
   have h2 : (e - a) * K ≤ e * K := Nat.mul_le_mul_right _ (Nat.sub_le _ _)
   omega
-
-/-- `check_opening_terminal_loop0` within `19` words per iteration (its certificate) and its run's
-phantom frame, `19`. -/
-theorem l15_totalLeOn_fs :
-    TotalLeOn coreProgram Deployed.fs fn_idx% «check_opening_terminal_loop0» LoopPre
-      fun a => logG (a.getD 1 0) * 19 + Deployed.fs fn_idx% «check_opening_terminal_loop0» :=
-  loopTotalLeOn_fs (by rw [wcertOf_of_idx (j := idx% «check_opening_terminal_loop0») (by decide +kernel)]; rfl :
-    wcertOf fn_idx% «check_opening_terminal_loop0» = .loop none [] ⟨19, []⟩ [])
 
 /-- `rs_eq_run_loop0` within `rsLoopWords` words per iteration and its run's phantom frame. -/
 theorem l6_totalLeOn_fs :

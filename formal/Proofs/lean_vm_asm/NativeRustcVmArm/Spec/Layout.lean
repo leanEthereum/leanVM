@@ -40,8 +40,8 @@ crate's structs as `NativeRustcVm.Layout`'s representations (`LayoutWAt`, `FormB
   `None` past `formCap`.
 - `FormBuf::add_scaled(self, other, weight)` (X0; X1, X2; X3 points to an `EW`): `FormW.addScaled`,
   `None` past `formCap`.
-- `LayoutW::placement(self, column)` (X0, X1; rustc dropped the bounds check: `column < 208`):
-  `LayoutW.placement` in X0, X1.
+- `LayoutW::placement(self)` (X0; rustc specialised the column to its one caller's, `QKECCAK`):
+  `LayoutW.placement qkeccak` in X0, X1.
 - `stack_point(p, point, stack_log, out)` (`p` X0, X1; X2, X3; X4; X5, rustc fixed `out`'s length
   to `68`): `stackPoint` at `out`, its length in X1, or `None` when longer than `68`.
 - `insertion_sort(order, |i, j| …)` (X0, X1; the closure's `sizes` X2, X3): `insertionSort`.
@@ -194,15 +194,13 @@ def FormBufAddScaledPost (f other : FormW) (m m' : MachineData) : Prop :=
 
 /-! ## Placements -/
 
-/-- `LayoutW::placement`'s precondition: the layout at X0 represents `L`, readable, a column below
-`208`. -/
+/-- `LayoutW::placement`'s precondition: the layout at X0 represents `L`, readable. -/
 def LayoutWPlacementPre (L : LayoutW) (m : MachineData) : Prop :=
-  m.regs.X1.toNat < columnCountW ∧ LayoutWAt m.dmem m.regs.X0.toBitVec L ∧
-    Readable m m.regs.X0.toBitVec layoutBytes
+  LayoutWAt m.dmem m.regs.X0.toBitVec L ∧ Readable m m.regs.X0.toBitVec layoutBytes
 
 /-- `LayoutW::placement`'s postcondition. -/
 def LayoutWPlacementPost (L : LayoutW) (m m' : MachineData) : Prop :=
-  let p := L.placement m.regs.X1.toNat
+  let p := L.placement LeanVM.Protocol.Verifier.qkeccak
   m'.regs.X0 = p.variableCount.toUInt64 ∧ m'.regs.X1 = p.index.toUInt64 ∧
     SameOutside m.dmem m'.dmem (fun _ ↦ False) ∧ Saved m m'
 

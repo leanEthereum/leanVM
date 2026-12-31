@@ -40,13 +40,13 @@ def DE : List (Sym × Nat) :=
 
 /-- After `b0`. -/
 @[expose] def DA : List (Sym × Nat) :=
-  [(.reg .X19, 12), (.reg .X20, 7), (.reg .X21, 6), (.reg .X25, 3),
+  [(.reg .X19, 12), (.reg .X20, 7), (.reg .X23, 6), (.reg .X25, 3),
     (.reg .X27, 13), (.reg .X28, 14), (.reg .X4, 4), (.reg .X2, 2),
     (.load 0 40 8, 0), (.load 0 96 8, 12), (.load 0 104 8, 2), (.load 0 112 8, 13),
     (.load 0 136 8, 1), (.load 0 144 8, 5), (.load 0 152 8, 4)]
 
 /-- `b0`'s three computed registers. -/
-@[expose] def DA' : List (Sym × Nat) := [(.reg .X22, 19), (.reg .X26, 17)]
+@[expose] def DA' : List (Sym × Nat) := [(.reg .X22, 19), (.reg .X29, 17)]
 
 theorem base_args (m0 : MachineData) (k : Nat) :
     base m0 F + BitVec.ofNat 64 (F + k) = m0.regs.SP.toBitVec + BitVec.ofNat 64 k := by
@@ -216,7 +216,7 @@ private theorem frameworkCount (h : Pre L rows bl Fm SL m0) :
 
 private theorem match_prologue (h : Pre L rows bl Fm SL m0) :
     Match (Env.ofMachine m0 (rsE m0)) s0a m0 :=
-  match_ofMachine (sregions := [(368, true), (968, false)]) (regions := rsE m0)
+  match_ofMachine (sregions := [(368, true), (984, false)]) (regions := rsE m0)
     ⟨rfl, fun _ ↦ Bus.base_aligned h.stack (by decide) rfl, rfl, nofun, trivial⟩
     (Bus.env0_sp [_]) ⟨by simp [Sym.eval, rsE]; rfl, trivial⟩ trivial trivial trivial
 
@@ -227,8 +227,8 @@ theorem entry_spec (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       Fr m0 F N slots keep (outs m0) st.data →
       SameOutside m0.dmem st.data.dmem (InRange (stackBelow m0 N) N) →
       Holds (rsA m0) (sv m0) (DA ++ DA') st.data →
-      st.data.regs.X23 = sv m0 18 →
-      st.pc = Host.addrOf (k + if min SL.framework.size (nA m0) = 0 then b8Offset else b1Offset) →
+      st.data.regs.X26 = sv m0 18 →
+      st.pc = Host.addrOf (k + if min SL.framework.size (nA m0) = 0 then b20Offset else b1Offset) →
       Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have hsl := (h.inputOk (m0.regs.X7.toBitVec, busLayoutBytes) (by simp [inputs])).1
@@ -270,7 +270,7 @@ theorem entry_spec (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hd : Holds (rsA m0) (sv m0) (D ++ DArgs) st.data :=
     Holds.append hregs (holds_args h hfr)
   have hcount := frameworkCount h
-  have hlt : (sv m0 17).toNat < 4 := by rw [hcount]; exact Nat.lt_succ_of_le h.sl.framework.1
+  have hlt : (sv m0 17).toNat < 5 := by rw [hcount]; exact Nat.lt_succ_of_le h.sl.framework.1
   have hpc' : st.pc = Host.addrOf (k + b0Offset + b0a.length) := hpc
   obtain ⟨m, pc⟩ := st
   change pc = _ at hpc'
@@ -289,23 +289,23 @@ theorem entry_spec (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     rw [Holds.reg hregs (r := .X7) (i := 7) (by decide)]
   have hn : (Sym.load 0 376 8).eval he = (sv m0 9).toBitVec :=
     Holds.load (holds_args h hfr) (by decide)
-  have hsmall : SBool.eval he (.cmp .ult .W64 (.reg .X8) (.lit 4)) = true := by
+  have hsmall : SBool.eval he (.cmp .ult .W64 (.reg .X8) (.lit 5)) = true := by
     simp only [SBool.eval, CmpOp.apply, low_W64, BitVec.ult]
-    change decide (((Sym.reg .X8).eval he).toNat < 4) = true
+    change decide (((Sym.reg .X8).eval he).toNat < 5) = true
     rw [hx8, UInt64.toNat_toBitVec]
     exact decide_eq_true hlt
-  have h26 : (Sym.ite (.cmp .ult .W64 (.reg .X8) (.lit 4)) (.reg .X8) (.lit 0)).eval he =
+  have h29 : (Sym.ite (.cmp .ult .W64 (.reg .X8) (.lit 5)) (.reg .X8) (.lit 0)).eval he =
       (sv m0 17).toBitVec := by
     change (if SBool.eval he _ then (Sym.reg .X8).eval he else 0#64) = _
     rw [hsmall, hx8]
     rfl
-  let sel := Sym.ite (.cmp .ult .W64 (.reg .X8) (.lit 4)) (.reg .X8) (.lit 0)
+  let sel := Sym.ite (.cmp .ult .W64 (.reg .X8) (.lit 5)) (.reg .X8) (.lit 0)
   let n := Sym.load 0 376 8
   have h22 : (Sym.ite (.cmp .ult .W64 n sel) n sel).eval he = (sv m0 19).toBitVec := by
     change (if SBool.eval he (.cmp .ult .W64 n sel) then n.eval he else sel.eval he) = _
     simp only [SBool.eval, CmpOp.apply, low_W64, BitVec.ult]
     change (if decide ((n.eval he).toNat < (sel.eval he).toNat) then n.eval he else sel.eval he) = _
-    rw [hn, show sel.eval he = _ from h26]
+    rw [hn, show sel.eval he = _ from h29]
     change (if decide ((stackArg m0 8).toNat < (sv m0 17).toNat) then
       (stackArg m0 8).toBitVec else (sv m0 17).toBitVec) =
         (if (stackArg m0 8).toNat < (sv m0 17).toNat then stackArg m0 8 else sv m0 17).toBitVec
@@ -326,13 +326,13 @@ theorem entry_spec (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     rcases hp with rfl | rfl
     · have hreg := hm'.regs .X22 _ rfl
       exact UInt64.toBitVec_inj.mp (hreg.trans h22)
-    · have hreg := hm'.regs .X26 _ rfl
-      exact UInt64.toBitVec_inj.mp (hreg.trans h26)
-  have h23 : st'.data.regs.X23 = sv m0 18 := by
+    · have hreg := hm'.regs .X29 _ rfl
+      exact UInt64.toBitVec_inj.mp (hreg.trans h29)
+  have h26 : st'.data.regs.X26 = sv m0 18 := by
     apply UInt64.toBitVec_inj.mp
-    change (st'.data.regs.getXReg .X23).toBitVec = _
-    rw [hm'.regs .X23 _ rfl]
-    change (if SBool.eval he (.cmp .ult .W64 (.reg .X8) (.lit 4)) then
+    change (st'.data.regs.getXReg .X26).toBitVec = _
+    rw [hm'.regs .X26 _ rfl]
+    change (if SBool.eval he (.cmp .ult .W64 (.reg .X8) (.lit 5)) then
         (Sym.bin .add .W64 (.reg .X7) (.lit 16)).eval he else 8#64) = _
     rw [hsmall]
     change (BinOp.add.apply .W64 ((Sym.reg .X7).eval he) 16#64) = _
@@ -341,7 +341,7 @@ theorem entry_spec (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     simp only [BinOp.apply, low_W64, ext_W64, UInt64.toBitVec_add]
     rfl
   refine cont st' hf' (NativeRustcVm.SameOutside.mono hclean'.same
-    (fun _ he ↦ he.elim id False.elim)) hh h23 ?_
+    (fun _ he ↦ he.elim id False.elim)) hh h26 ?_
   have hbr : SBool.eval he (.cmp .eq .W64 (.ite (.cmp .ult .W64 n sel) n sel) (.lit 0)) =
       decide (min SL.framework.size (nA m0) = 0) := by
     simp only [SBool.eval, CmpOp.apply, low_W64]
@@ -359,7 +359,7 @@ theorem entry_spec (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   rw [hbr] at hc
   have hfall : k + b0Offset + b0a.length + b0b.length = k + b1Offset :=
     by rw [Nat.add_assoc, Nat.add_assoc]; rfl
-  have hzero := hp.label (j := b8Offset) label_4_at
+  have hzero := hp.label (j := b20Offset) label_11_at
   by_cases hz : min SL.framework.size (nA m0) = 0 <;> simpa [hz, hfall, hzero] using hc
 
 end

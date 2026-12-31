@@ -14,6 +14,7 @@ import LeanVM.Guest.B1.VerifySub.Lanes
 import LeanVM.Guest.B1.VerifySub.Sound
 import LeanVM.Guest.B1.VerifySub.SoundOf
 import LeanVM.Guest.B1.KeccakGkr.Lib
+import LeanVM.Guest.B1.KeccakClaims.Weights
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_sub
 public import LeanVM.Guest.Data.NameStrings
@@ -81,7 +82,7 @@ structure VsVals (r : PRef) (σ : Core.Val) : Type where
   hroomT : gG + 115 + Tables.nColEvals ≤ 4096
   hroomK : gT + vkWords (hs.getD 5 0) ≤ 4096
   hroom : gK + 208 ≤ 4096
-  hTP : ∃ pi lm w p v, Tables.TablesPre pi lm w p v r.img.read ([524, 525, 0, 1, 317, 316, 119, 26, 4, 564, 520, 6, 527, 528, 526, 25].map fun i ↦ σ (.n i))
+  hTP : ∃ pi lm w p v, Tables.TablesPre pi lm w p v r.img.read ([527, 528, 0, 1, 320, 319, 119, 26, 4, 567, 523, 6, 530, 531, 529, 25].map fun i ↦ σ (.n i))
 
 end
 
@@ -118,20 +119,20 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs
     Value.gen_pow_inj (by have := VerifySub.mem_size_le (by omega) r.img hbpR; omega)
       (by have := F.hdep34; omega) (hgmu.symm.trans F.h316)
   -- the virtual columns' claims
-  have hall := VerifySub.allRet_tablesSeg (claimedBytecodeValue ⟨F.bus.bytecodePoint, σ (.n 568)⟩)
-    (VerifySub.layoutOf_ok bc F.logMem F.hrowsL) F.pi F.slots (σ (.n 520)) F.r.2.1 F.r.2.2
+  have hall := VerifySub.allRet_tablesSeg (claimedBytecodeValue ⟨F.bus.bytecodePoint, σ (.n 571)⟩)
+    (VerifySub.layoutOf_ok bc F.logMem F.hrowsL) F.pi F.slots (σ (.n 523)) F.r.2.1 F.r.2.2
   obtain ⟨row, hvirt⟩ := VerifySub.RunsTo.allRet F.hT (sp := ⟨F.S3, [], none⟩) ⟨rfl, rfl, rfl⟩ hall
   have hpts' : ∀ j (p : List E), (F.claims.map (·.point))[j]? = some p →
       (j < Tables.nPooled →
         p.length = Tables.claimLowDim F.logMem (Tables.tableHeightsOf F.rowsN) j) ∧
       (Tables.nBusClaims ≤ j → j < Tables.nPooled → p = chis.take p.length) :=
-    fun j p hp ↦ ⟨(hpts j p hp).1, (hpts j p hp).2.2.1⟩
+    fun j p hp ↦ ⟨(hpts j p hp).1, (hpts j p hp).2.2⟩
   obtain ⟨-, -, hwords⟩ := VerifySub.lanes_facts hvirt F.hcl hcol hpts' F.hcew
   set τ := (Tables.tableHeightsOf F.rowsN).getD opKeccak 0 with hτdef
   have hτc : τ ≤ chis.length := by
     have hlane : lit% Tables.virtAt < (F.claims.map (·.point)).length := by
       rw [List.length_map, F.hcl]; decide
-    obtain ⟨hl, -, ht, -⟩ := hpts lit% Tables.virtAt _ (List.getElem?_eq_getElem hlane)
+    obtain ⟨hl, -, ht⟩ := hpts lit% Tables.virtAt _ (List.getElem?_eq_getElem hlane)
     have e1 := hl (by decide)
     rw [show (Tables.layoutOf bc F.logMem F.rowsN).logMemory = F.logMem from rfl,
       show (Tables.layoutOf bc F.logMem F.rowsN).tableLogHeights =
@@ -142,8 +143,8 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs
   have hτ9 : 9 ≤ τ := VerifySub.tau_ge F.hrowsL
   have hτ28 : τ ≤ 28 := by have := F.hτ25; omega
   -- the point-copy loop: the table's point, cut to `τ`, at `rho`
-  have hrho : ReadsAt r.img.read (σ (.n 574)) (chis.take τ) := by
-    have hne : σ (.n 576) ≠ 0 := by
+  have hrho : ReadsAt r.img.read (σ (.n 577)) (chis.take τ) := by
+    have hne : σ (.n 579) ≠ 0 := by
       rw [F.h576, F.h571]; exact VerifySub.vs_one_add_gpow_ne (by omega) (by omega)
     have hc := Res.KidRel.rel (F.hloop hne)
     simp only [List.map_cons, List.map_nil, F.h577, F.h571] at hc
@@ -151,21 +152,23 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs
   -- `keccak_claims`, then `verify_keccak`
   have hK := hcs.kc _ _ (Res.KidRel.rel F.hkcc)
   simp only [List.map_cons, List.map_nil] at hK
-  obtain ⟨cs, es, S5, t5, hcsL, hesL, hwts, -, ht5, hretC⟩ :=
-    hK F.S4 F.ht565.ptrOf (VerifySub.vsOuts F.claims) (VerifySub.vsIns F.claims) (by simp) (by simp)
+  obtain ⟨cs, es, hcs', hes', hwts, -⟩ :=
+    hK (VerifySub.vsOuts F.claims) (VerifySub.vsIns F.claims) (by simp) (by simp)
       (by rw [F.h580]; exact hwords)
-  simp only [List.cons.injEq, and_true] at hretC
-  obtain ⟨e581, -, -⟩ := hretC
+  have hcsL : cs.length = keccakOutputWords := by
+    rw [hcs', List.length_take, VerifySub.kcPowers_length]; decide +kernel
+  have hesL : es.length = keccakInputWords := by
+    rw [hes', List.length_drop, VerifySub.kcPowers_length]; decide +kernel
   obtain ⟨hcsR, hesR⟩ := readsAt_append.1 hwts
   have hV := hcs.vk _ _ (Res.KidRel.rel F.hvkc)
   simp only [List.map_cons, List.map_nil] at hV
   obtain ⟨xsK, _, _, _, _, -, hrunK, -, -, -, -, -, -, hretK⟩ :=
-    hV S5 (by rw [e581]; exact ht5) τ (chis.take τ) cs es hτ9 hτ28 F.h571 (by rw [List.length_take]; omega) hrho
+    hV F.S4 F.ht565.ptrOf τ (chis.take τ) cs es hτ9 hτ28 F.h571 (by rw [List.length_take]; omega) hrho
       hcsL hcsR hesL (by rw [← hcsL]; exact hesR)
   simp only [List.cons.injEq, and_true] at hretK
   obtain ⟨-, e585, -⟩ := hretK
   obtain ⟨hlK, -⟩ := runsTo_reads (Child.reads_verifyKeccak _ _ _ _
-    (by rw [List.length_take]; omega) (by omega)) hrunK (sp := ⟨S5, [], none⟩) ⟨rfl, rfl, rfl⟩
+    (by rw [List.length_take]; omega) (by omega)) hrunK (sp := ⟨F.S4, [], none⟩) ⟨rfl, rfl, rfl⟩
   -- the room
   have hgk := Child.gkrReads_le (VerifySub.busDepth (Tables.layoutOf bc F.logMem F.rowsN))
     (by have := F.hdep34; omega)
@@ -191,12 +194,12 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs
       show 11 + F.xsG.length + F.xsT.length + vkWords τ ≤ 4096
       omega, hroom := by omega,
     hTP := ⟨_, _, _, _, _, F.hTP⟩ }⟩
-  · show σ (.n 525) = σ (.n 25) * _
+  · show σ (.n 528) = σ (.n 25) * _
     rw [F.h525, F.h523, mul_assoc, ← pow_add]
-  · show σ (.n 566) = σ (.n 25) * _
+  · show σ (.n 569) = σ (.n 25) * _
     rw [F.h566, F.h525, F.h523]
     simp only [mul_assoc, ← pow_add, Nat.add_assoc]
-  · show σ (.n 585) = σ (.n 25) * _
+  · show σ (.n 587) = σ (.n 25) * _
     rw [e585, F.h566, F.h525, F.h523]
     simp only [mul_assoc, ← pow_add, Nat.add_assoc]
 

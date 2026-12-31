@@ -14,8 +14,8 @@ public import LeanVM.Guest.B1.Tables.VtC.AHon
 # `verify_tables`' honest data
 
 `ChildSegs.H`: the five framework words, the bytecode's value, the table sumcheck's `3 n`, the tables'
-evaluations table by table (`chunks` of the tables' widths); the state after the run is the public input's
-challenge's permutation (`H_S'`), whose run `verify_tables` returns and `keccak_claims` starts from.
+evaluations table by table (`chunks` of the tables' widths); the state after the run is `keccak_claims`'
+challenge's permutation (`H_S'`), whose run `verify_tables` returns and `verify_keccak` starts from.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -86,9 +86,10 @@ noncomputable def H0 : Tables.VtHonest where
   evsT := Tables.chunks (tables.map (·.width)) (S.xsT.drop (6 + 3 * S.nT))
   bus := S.bus
   claims := S.claims
+  sE := S.s5
   S' := S.s4.state
 
-/-- **`verify_tables`' honest data**: `H0`, the state after the run the public input's challenge's
+/-- **`verify_tables`' honest data**: `H0`, the state after the run its squeeze's
 permutation (`VtHonest.Ok.hS'`). -/
 noncomputable def H : Tables.VtHonest := { S.H0 with S' := S.H0.s3.squeeze.2.state }
 

@@ -2,7 +2,7 @@
 
 use crate::buf::Buf;
 use crate::data::{COUNT_BLOCKS, PULL_BLOCKS, PUSH_BLOCKS, TABLES};
-use crate::field::{EW, GEN, ONE, ZERO, dot, eq_kernel, gpow, index_mle, padding_weight};
+use crate::field::{EW, GEN, ONE, ZERO, dot, eq_kernel, gpow, index_mle, multilinear_eval, padding_weight};
 use crate::gkr::{BUS_POINT_CAP, GkrStateW, N_TREES, verify_gkr_grand_products};
 use crate::layout::{
     BUS_BITS, BYTECODE_FINAL_COUNTERS, Block, FormBuf, LayoutW, MAX_LOG_STACK, MEMORY_0, MEMORY_1, MEMORY_2,
@@ -17,7 +17,7 @@ const MAX_BLOCKS: usize = PUSH_BLOCKS.len();
 // Each push block is the size of a committed column; their total fits in the stack.
 const _: () = {
     assert!(PULL_BLOCKS.len() <= MAX_BLOCKS && COUNT_BLOCKS.len() <= MAX_BLOCKS);
-    assert!(3 + MAX_BLOCKS <= crate::layout::MAX_SIZES);
+    assert!(4 + MAX_BLOCKS <= crate::layout::MAX_SIZES);
     assert!(MAX_LOG_STACK <= BUS_POINT_CAP);
 };
 
@@ -25,14 +25,14 @@ const _: () = {
 #[repr(C)]
 struct BusLayoutW {
     depth: usize,
-    framework: Buf<Placement, 3>,
+    framework: Buf<Placement, 4>,
     tables: Buf<Placement, MAX_BLOCKS>,
 }
 
 /// `busLayout frameworkLogRows blocks`.
 #[inline(never)]
 fn bus_layout(framework_log_rows: &[usize], blocks: &[Block], layout: &LayoutW) -> Option<BusLayoutW> {
-    let mut sizes = [0usize; 3 + MAX_BLOCKS];
+    let mut sizes = [0usize; 4 + MAX_BLOCKS];
     let n = framework_log_rows.len() + blocks.len();
     let sizes = sizes.get_mut(..n)?;
     let (head, tail) = sizes.split_at_mut_checked(framework_log_rows.len())?;
@@ -42,13 +42,13 @@ fn bus_layout(framework_log_rows: &[usize], blocks: &[Block], layout: &LayoutW) 
     for (slot, block) in tail.iter_mut().zip(blocks) {
         *slot = layout.block_rows(block.owner).0;
     }
-    let mut offsets = [0u64; 3 + MAX_BLOCKS];
+    let mut offsets = [0u64; 4 + MAX_BLOCKS];
     let depth = stack_offsets(sizes, &mut offsets)?;
     let mut out = BusLayoutW {
         depth,
         framework: Buf {
             len: 0,
-            items: [Placement::default(); 3],
+            items: [Placement::default(); 4],
         },
         tables: Buf {
             len: 0,
@@ -83,27 +83,40 @@ pub struct BusW {
     scratch: FormBuf,
 }
 
-/// Domain separators for the three framework tuples.
+/// Domain separators for the framework tuples.
 const SEP_STATE: EW = ONE;
 const SEP_MEM: EW = GEN;
 const SEP_BYTECODE: EW = EW::new(4, 0, 0);
 
-/// `fingerprints`: the boundary state's, the memory cell's and the bytecode tuple's.
+/// `inputLimbs`: the value limbs of the public input's two reads at `z`, each the line through the two halves'
+/// limbs, whose top one is zero.
+#[inline(never)]
+fn input_limbs(public_input: &[u64; 4], z: EW) -> [EW; 3] {
+    let line = |low: u64, high: u64| multilinear_eval(&[EW::of_k(low), EW::of_k(high)], &[z]);
+    let [w0, w1, w2, w3] = *public_input;
+    [line(w0, w2), line(w1, w3), ZERO]
+}
+
+/// `fingerprints`: the boundary state's, the public input reads', the memory cell's and the bytecode tuple's.
 #[allow(clippy::too_many_arguments)]
 #[inline(never)]
 fn fingerprints(
     weights: &[EW],
+    input: &[EW; 3],
+    input_index: &EW,
     memory: &[EW; 3],
     memory_index: &EW,
     bytecode_index: &EW,
     bytecode_share: EW,
     pc: EW,
+    input_count: EW,
     memory_count: EW,
     bytecode_count: EW,
-) -> [EW; 3] {
+) -> [EW; 4] {
     let w = |n: usize| weights.get(..n).unwrap_or(weights);
     [
         dot(w(3), &[SEP_STATE, pc, ONE]),
+        dot(w(6), &[SEP_MEM, *input_index, input_count, input[0], input[1], input[2]]),
         dot(
             w(6),
             &[SEP_MEM, *memory_index, memory_count, memory[0], memory[1], memory[2]],
@@ -167,8 +180,14 @@ fn accumulate_side(
 /// **Phase 3** (`verifyBusBalance`): the bus's result into `bus`, its five column claims appended
 /// to `claims`.
 #[inline(never)]
-pub fn verify_bus_balance(t: &mut TState, layout: &LayoutW, bus: &mut BusW, claims: &mut ClaimsW) -> Option<()> {
-    let framework_log_rows = [0, layout.log_memory, layout.log_bytecode];
+pub fn verify_bus_balance(
+    t: &mut TState,
+    layout: &LayoutW,
+    public_input: &[u64; 4],
+    bus: &mut BusW,
+    claims: &mut ClaimsW,
+) -> Option<()> {
+    let framework_log_rows = [0, 1, layout.log_memory, layout.log_bytecode];
     let push_layout = bus_layout(&framework_log_rows, &PUSH_BLOCKS, layout)?;
     let pull_layout = bus_layout(&framework_log_rows, &PULL_BLOCKS, layout)?;
     let count_layout = bus_layout(&[], &COUNT_BLOCKS, layout)?;
@@ -204,16 +223,22 @@ pub fn verify_bus_balance(t: &mut TState, layout: &LayoutW, bus: &mut BusW, clai
     bus.bytecode_point.set(bytecode_low)?;
     bus.bytecode_point.extend(&slot_point)?;
     bus.bytecode_value = value;
+    // The public input's two reads, of cells `g^0` and `g^1` at count one.
+    let input = input_limbs(public_input, point.first().copied().unwrap_or(ZERO));
+    let input_index = index_mle(point.get(..1).unwrap_or(point));
     let memory_index = index_mle(memory_low);
     let bytecode_index = index_mle(bytecode_low);
-    let fp = |pc, memory_count, bytecode_count| {
+    let fp = |pc, input_count, memory_count, bytecode_count| {
         fingerprints(
             &weights,
+            &input,
+            &input_index,
             &memory,
             &memory_index,
             &bytecode_index,
             value,
             pc,
+            input_count,
             memory_count,
             bytecode_count,
         )
@@ -232,7 +257,7 @@ pub fn verify_bus_balance(t: &mut TState, layout: &LayoutW, bus: &mut BusW, clai
         &PUSH_BLOCKS,
         layout,
         &push_layout,
-        &fp(ONE, ONE, ONE),
+        &fp(ONE, gpow(1), ONE, ONE),
         &weights,
         beta,
         point,
@@ -245,7 +270,7 @@ pub fn verify_bus_balance(t: &mut TState, layout: &LayoutW, bus: &mut BusW, clai
         &PULL_BLOCKS,
         layout,
         &pull_layout,
-        &fp(pc_final, memory_final, bytecode_final),
+        &fp(pc_final, ONE, memory_final, bytecode_final),
         &weights,
         beta,
         point,
