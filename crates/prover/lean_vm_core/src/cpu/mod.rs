@@ -55,8 +55,7 @@ pub enum ProveError {
     /// a wild pointer, advice that does not fit, ...
     Execution(ExecError),
     /// The run read these cells before anything wrote them, so their values would be
-    /// the prover's. A placed `KECCAK` write's kept bytes escape this check:
-    /// [`Execution::unconstrained_reads`] says how the program pins them.
+    /// the prover's.
     UnconstrainedReads(Vec<u32>),
     /// The committed witness is `2^log_committed` words, outside the
     /// `2^MIN_STACKED_LOG..=2^MAX_STACKED_LOG` every verifier accepts
@@ -468,17 +467,30 @@ mod tests {
         })
     }
 
-    /// A `KECCAK` with no values, its slots cells 19 and 21, zero cells.
-    fn keccak(m: [u32; 4], tail: u32, b8: u32, cap: u32, out: u32, flags: isa::KeccakFlags) -> Op {
+    use isa::{KeccakFlags, RateLayout, WriteMode};
+
+    /// A `KECCAK` of the nine message words at `m`.
+    fn keccak(m: [u32; 9], cap: u32, out: u32, read: RateLayout, write: WriteMode) -> Op {
         Op::Keccak {
             m,
-            tail,
-            b8,
             cap,
             out,
-            x: [19, 21],
-            flags,
+            flags: KeccakFlags { read, write },
         }
+    }
+
+    /// Nine consecutive cells from `at`.
+    fn run_of(at: u32) -> [u32; 9] {
+        std::array::from_fn(|c| at + c as u32)
+    }
+
+    /// `prog` padded to `size` slots, its last the sentinel, in a frame of `frame` cells.
+    fn padded_program(mut prog: Vec<Op>, size: usize, frame: u32) -> Program {
+        while prog.len() < size - 1 {
+            prog.push(set(frame - 1, F192::ONE));
+        }
+        prog.push(Op::Xor { a: 0, b: 0, c: 0 }); // sentinel
+        from_bytecode(prog, frame)
     }
 
     /// A two-block hash through the state in memory, then a duplex step from that state. The message is 200 bytes in
@@ -500,31 +512,29 @@ mod tests {
             .map(|(i, c)| set(2 + i as u32, c))
             .collect();
         prog.extend((19..23).map(|c| set(c, F192::ZERO)));
-        let flags = isa::KeccakFlags::default();
-        let first = isa::KeccakFlags {
-            state: true,
-            out_odd: true,
-            ..flags
-        };
-        prog.push(keccak([2, 3, 4, 5], 6, 10, 19, 30, first));
+        prog.push(keccak(
+            run_of(2),
+            19,
+            30,
+            RateLayout::Even,
+            WriteMode::State(RateLayout::Odd),
+        ));
         prog.extend((0..9).map(|c| Op::Xor {
             a: 30 + c,
             b: 10 + c,
             c: 50 + c,
         }));
-        let second = isa::KeccakFlags {
-            in_odd: true,
-            two: true,
-            ..flags
-        };
-        prog.push(keccak([50, 51, 52, 53], 54, 58, 39, 60, second));
-        let duplex = isa::KeccakFlags { state: true, ..flags };
-        prog.push(keccak([2, 3, 4, 5], 6, 38, 39, 62, duplex));
-        while prog.len() < 63 {
-            prog.push(set(100 + prog.len() as u32, F192::ONE));
-        }
-        prog.push(Op::Xor { a: 0, b: 0, c: 0 }); // sentinel
-        (from_bytecode(prog, 200), msg)
+        prog.push(keccak(run_of(50), 39, 60, RateLayout::Odd, WriteMode::Two));
+        let mut duplex = run_of(2);
+        duplex[8] = 38;
+        prog.push(keccak(
+            duplex,
+            39,
+            62,
+            RateLayout::Even,
+            WriteMode::State(RateLayout::Even),
+        ));
+        (padded_program(prog, 64, 200), msg)
     }
 
     /// A message hashed over two blocks through the state in memory is its Keccak-256, the duplex step writes the
@@ -542,27 +552,17 @@ mod tests {
             .collect();
         assert_eq!(digest, primitives::hash::hash(&msg).to_vec());
         // The duplex step's state, from its cells in the even layout: cells 2..10, 38, then 39..43.
-        let even = verifier::layout::keccak_cell_lanes(false);
-        let mut state = [0u64; primitives::hash::STATE_LANES];
-        for (c, &(lo, hi)) in even.iter().enumerate() {
+        let mut state = isa::state_of_cells(RateLayout::Even, |c| {
             let word = exec.mem.word(match c {
                 0..8 => 2 + c,
                 8 => 38,
                 _ => 30 + c,
             });
-            state[lo.unwrap()] = word.c0;
-            if let Some(hi) = hi {
-                state[hi] = word.c1;
-            }
-        }
+            word.to_limbs()
+        });
         primitives::hash::keccak_f(&mut state);
-        for (c, &(lo, hi)) in even.iter().enumerate() {
-            let limb = |lane: Option<usize>| lane.map_or(0, |l| state[l]);
-            assert_eq!(
-                exec.mem.word(62 + c),
-                F192::new(limb(lo), limb(hi), 0),
-                "state cell {c}"
-            );
+        for (c, [c0, c1, c2]) in isa::cells_of_state(RateLayout::Even, &state).into_iter().enumerate() {
+            assert_eq!(exec.mem.word(62 + c), F192::new(c0, c1, c2), "state cell {c}");
         }
         let (proof, _) = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
         verify(&program, &pi, &proof).expect("a two-block hash verifies");
@@ -592,7 +592,7 @@ mod tests {
         (exec, blocks)
     }
 
-    /// A `KECCAK` cell is two lanes in its low limbs: a read cell with a nonzero top limb is refused.
+    /// An even message word is two lanes in its low limbs: one with a nonzero top limb is refused.
     #[test]
     fn keccak_refuses_a_top_limb() {
         let mut prog = sponge_program().0.prog.clone();
@@ -609,39 +609,9 @@ mod tests {
         assert_eq!(err.fault, Fault::KeccakInput { cell: o }, "{err}");
     }
 
-    /// Keccak-256 of `input`, its first 20 bytes.
-    fn th(input: &[u8]) -> [u8; 20] {
-        primitives::hash::hash(input)[..20].try_into().unwrap()
-    }
-
-    /// `msg` padded to one block, then eight zero bytes.
-    fn padded(msg: &[u8]) -> [u8; 144] {
-        let mut b = [0u8; 144];
-        b[..msg.len()].copy_from_slice(msg);
-        b[msg.len()] ^= primitives::hash::PAD_FIRST;
-        b[primitives::hash::RATE - 1] ^= primitives::hash::PAD_LAST;
-        b
-    }
-
     /// Eight bytes from `at`, little endian.
     fn limb(b: &[u8], at: usize) -> u64 {
         u64::from_le_bytes(b[at..at + 8].try_into().unwrap())
-    }
-
-    /// The nine message cells holding the block `block` in the even layout, cell `c` its bytes `16c..16c + 16`, the
-    /// limb with no lane `fill`.
-    fn message_cells(block: &[u8; 144], fill: u64) -> [F192; 9] {
-        std::array::from_fn(|c| match c {
-            8 => F192::new(limb(block, 128), fill, 0),
-            c => F192::new(limb(block, 16 * c), limb(block, 16 * c + 8), 0),
-        })
-    }
-
-    /// The message cells of a row under `val`: `block`'s, zero at the values' bytes 42..82.
-    fn val_message_cells(block: &[u8; 144], fill: u64) -> [F192; 9] {
-        let mut b = *block;
-        b[42..82].fill(0);
-        message_cells(&b, fill)
     }
 
     /// Cells holding `bytes`, 16 to a cell.
@@ -649,104 +619,99 @@ mod tests {
         bytes.chunks(16).map(|c| F192::new(limb(c, 0), limb(c, 8), 0)).collect()
     }
 
-    /// A value slot holding `v`: its bytes at 0.., zeros to byte 32.
-    fn slot(v: &[u8]) -> Vec<F192> {
-        let mut b = [0u8; 32];
-        b[..v.len()].copy_from_slice(v);
-        cells_of(&b)
+    /// A row in each read layout, of a random state held by its words, writing its value. A proof of the run with one
+    /// input bit flipped, the written value that input's output, is refused: the words read pin every bit of the
+    /// input, here bits on both sides of each word's boundaries and in the capacity.
+    #[test]
+    fn a_flipped_input_bit_is_refused_in_every_layout() {
+        let pi = [w(7), w(11)];
+        let mut x = 0x9e37_79b9_7f4a_7c15u64;
+        let mut next = || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x
+        };
+        let packed = isa::KECCAK_PACKED.map(RateLayout::Packed);
+        let layouts: Vec<RateLayout> = [RateLayout::Even, RateLayout::Odd, RateLayout::Head]
+            .into_iter()
+            .chain(packed)
+            .collect();
+        // Row `r` reads its thirteen words at `20 r + 20` and writes its value at `20 r + 35`.
+        let mut prog = Vec::new();
+        for (r, &layout) in layouts.iter().enumerate() {
+            let at = 20 * r as u32 + 20;
+            let state: [u64; 25] = std::array::from_fn(|_| next());
+            let words = isa::cells_of_state(layout, &state);
+            prog.extend(
+                words
+                    .iter()
+                    .zip(at..)
+                    .map(|(&[c0, c1, c2], o)| set(o, F192::new(c0, c1, c2))),
+            );
+            prog.push(keccak(run_of(at), at + 9, at + 15, layout, WriteMode::Value));
+        }
+        let program = padded_program(prog, 128, 200);
+        let (exec, blocks) = run(&program, pi);
+        assert!(!refused(&program, exec, blocks, pi), "the rows verify");
+        for (r, &layout) in layouts.iter().enumerate() {
+            // The first and last bit of the rate, of the capacity, and the bits around each word's first byte.
+            let starts = (1..9).filter_map(|c| match layout.limb(c, 0) {
+                isa::Limb::Bytes(from, _) => Some(8 * from),
+                _ => None,
+            });
+            let bits: Vec<usize> = [0, 1087, 1088, 1599]
+                .into_iter()
+                .chain(starts.flat_map(|b| [b - 1, b]))
+                .collect();
+            for bit in bits {
+                let (mut exec, mut blocks) = run(&program, pi);
+                blocks.0[r][bit / 64] ^= 1 << (bit % 64);
+                let mut out = blocks.0[r];
+                primitives::hash::keccak_f(&mut out);
+                let [c0, c1, c2] = isa::keccak_writes(WriteMode::Value, &out)[0];
+                exec.mem.cell_mut(20 * r + 35).word = F192::new(c0, c1, c2);
+                assert!(
+                    refused(&program, exec, blocks, pi),
+                    "{layout:?}: input bit {bit} is free"
+                );
+            }
+        }
     }
 
-    /// Rows reading values: two chain steps, each reading its value from a slot and byte 62's padding from a second,
-    /// the first's value hinted and the second's the first's output, each placing its value at byte 0 of a fresh slot;
-    /// a node reading a sibling and the second step's output, placing its value at byte 6 of two fresh cells; and an
-    /// even row without values placing its value at byte 14 of three cells holding other bytes. Each writes its
-    /// Keccak-256, and the proof verifies. An input bit a slot's read pins, flipped, does not verify.
+    /// A proof of a run whose written word is not the output's, here one bit of it flipped in memory, is refused, in
+    /// every write mode.
     #[test]
-    fn value_and_placed_rows_prove() {
+    fn a_flipped_written_bit_is_refused_in_every_mode() {
         let pi = [w(7), w(11)];
-        let bytes = |n: usize, seed: u32| -> Vec<u8> { (0..n as u32).map(|i| (i * seed + 5) as u8).collect() };
-        // `P`, then the address fields.
-        let prefix = |tag: u8| [&bytes(41, 13)[..], &[tag]].concat();
-        let (x0, sib, around) = (bytes(20, 29), bytes(20, 31), bytes(48, 37));
-        let s1 = th(&[&prefix(1)[..], &x0].concat());
-        let s2 = th(&[&prefix(2)[..], &s1].concat());
-        let node = th(&[&prefix(3)[..], &sib, &s2].concat());
-        let even_msg = bytes(120, 41);
-        let even = th(&even_msg);
-        let step = |tag: u8, x: &[u8]| val_message_cells(&padded(&[&prefix(tag)[..], x].concat()), 0x5a5a);
-        let (c1, c2) = (step(1, &x0), step(2, &s1));
-        let c3 = val_message_cells(&padded(&[&prefix(3)[..], &sib, &s2].concat()), 0x5a5a);
-        let c4 = message_cells(&padded(&even_msg), 0xdead);
-        // A step's message cells hold no value byte and no padding there, byte 62's in its second slot; a node's tail
-        // holds byte 82's padding.
-        assert!(c1[3..8].iter().all(|c| c.is_zero()) && c1[2].c1 == limb(&[&prefix(1)[40..], &[0; 6]].concat(), 0));
-        assert_eq!(c3[5], F192::new(1 << 16, 0, 0));
-        let mut at6 = vec![0; 32];
-        at6[6..26].copy_from_slice(&node);
-        let mut at14 = around.clone();
-        at14[14..34].copy_from_slice(&even);
-        // Rows at message cells 120, 140, 160 and 180; the capacity and the even row's slots zero cells from 12.
-        let mut prog: Vec<Op> = (12..20).map(|c| set(c, F192::ZERO)).collect();
-        for (cells, at) in [(&c1, 120), (&c2, 140), (&c3, 160), (&c4, 180)] {
-            prog.extend(cells.iter().zip(at..).map(|(&c, o)| set(o, c)));
-        }
-        let slots = [
-            (slot(&x0), 40),
-            (slot(&[0x01]), 42),
-            (slot(&sib), 50),
-            (cells_of(&at14), 100),
+        let layouts = [
+            RateLayout::Even,
+            RateLayout::Odd,
+            RateLayout::Packed(2),
+            RateLayout::Packed(18),
         ];
-        for (cells, at) in slots {
-            prog.extend(cells.into_iter().zip(at..).map(|(c, o)| set(o, c)));
+        let cuts = [2, 6, 10, 14, 18].map(WriteMode::Cut);
+        let modes: Vec<WriteMode> = (layouts.map(WriteMode::State).into_iter())
+            .chain([WriteMode::Two, WriteMode::Value])
+            .chain(cuts)
+            .collect();
+        // Row `r` reads the zero words at 2..15 and writes at `20 r + 20`.
+        let mut prog: Vec<Op> = (2..15).map(|c| set(c, F192::ZERO)).collect();
+        for (r, &mode) in modes.iter().enumerate() {
+            prog.push(keccak(run_of(2), 11, 20 * r as u32 + 20, RateLayout::Even, mode));
         }
-        let row = |at: u32, x: [u32; 2], out, flags| Op::Keccak {
-            m: [at, at + 1, at + 2, at + 3],
-            tail: at + 4,
-            b8: at + 8,
-            cap: 12,
-            out,
-            x,
-            flags,
-        };
-        let placed = |val, place| isa::KeccakFlags {
-            val,
-            place: Some(place),
-            ..Default::default()
-        };
-        prog.extend([
-            row(120, [40, 42], 46, placed(true, 0)),
-            row(140, [46, 42], 60, placed(true, 0)),
-            row(160, [50, 60], 82, placed(true, 6)),
-            row(180, [16, 18], 100, placed(false, 14)),
-        ]);
-        while prog.len() < 63 {
-            prog.push(set(200 + prog.len() as u32, F192::ONE));
+        let program = padded_program(prog, 64, 400);
+        let (exec, blocks) = run(&program, pi);
+        assert!(!refused(&program, exec, blocks, pi), "the rows verify");
+        for (r, &mode) in modes.iter().enumerate() {
+            // A bit of the last word written, and one past the bytes it holds, in its top limb.
+            let cell = 20 * r + 20 + mode.words() - 1;
+            for flip in [F192::new(1 << 5, 0, 0), F192::new(0, 0, 1 << 63)] {
+                let (mut exec, blocks) = run(&program, pi);
+                exec.mem.cell_mut(cell).word += flip;
+                assert!(refused(&program, exec, blocks, pi), "{mode:?}: a written bit is free");
+            }
         }
-        prog.push(Op::Xor { a: 0, b: 0, c: 0 }); // sentinel
-        let program = from_bytecode(prog, 400);
-        let exec = execute(&program, &[], pi).unwrap();
-        let cells = |at: usize, n: usize| (at..at + n).map(|c| exec.mem.word(c)).collect::<Vec<_>>();
-        assert_eq!(cells(46, 2), slot(&s1), "a chain step's value into a fresh slot");
-        assert_eq!(cells(60, 2), slot(&s2), "the next step's value from the first's");
-        assert_eq!(cells(82, 2), cells_of(&at6), "a node at byte 6");
-        assert_eq!(
-            cells(100, 3),
-            cells_of(&at14),
-            "an even row at byte 14, over three cells"
-        );
-        let (proof, _) = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
-        verify(&program, &pi, &proof).expect("the rows verify");
-        // The node's input with bit 0 of lane 9 flipped, its write that input's output: the slot `x1`'s read pins it.
-        let (mut exec, mut blocks) = run(&program, pi);
-        blocks.0[2][9] ^= 1;
-        let mut out = blocks.0[2];
-        primitives::hash::keccak_f(&mut out);
-        let value: Vec<u8> = out[..3].iter().flat_map(|l| l.to_le_bytes()).collect();
-        at6[6..26].copy_from_slice(&value[..20]);
-        for (k, c) in cells_of(&at6).into_iter().enumerate() {
-            exec.mem.cell_mut(82 + k).word = c;
-        }
-        assert!(refused(&program, exec, blocks, pi), "a node off its slot verifies");
     }
 
     /// The last slot in a frame other than main's is an ordinary slot: the machine halts in the
