@@ -7,6 +7,7 @@ use primitives::log2_strict_usize;
 use rand::{Rng, SeedableRng, rngs::StdRng};
 
 use super::encode::{Codeword, Keep};
+use super::plan::Plan;
 use super::source::{LaneShape, Lanes, Source};
 use super::split::Split;
 use super::stage::transpose_lane_major;
@@ -480,6 +481,38 @@ fn shaped_and_split_lanes_give_the_plain_encode() {
         }
     }
     assert!(splits > 0, "some shapes split");
+}
+
+/// The sweeps told which words of a row are zero, a plan's padding lanes at the row's end or a stage row's lanes past
+/// the message in an octet, give the plain transform of rows zero there, in place and over a copy, from every layer.
+#[test]
+fn sweeps_that_skip_the_padding_give_the_plain_transform() {
+    let mut rng = StdRng::seed_from_u64(0x9AD);
+    let log_d = 7;
+    let ntt = AdditiveNttF64::standard(log_d);
+    for num_ntts in [8usize, 24, 48, 64] {
+        for pad in 0..num_ntts {
+            let plan = Plan::new(log_d, num_ntts, 0).with_pad(pad);
+            let stage_masks = (0..num_ntts / 8).map(|octet| (64, plan.zero_stage_words(octet)));
+            for (width, mask) in std::iter::once((num_ntts, plan.zero_words())).chain(stage_masks) {
+                let zero = |i: usize| (mask >> (i % width)) & 1 == 1;
+                let rows: Vec<F64> = (0..width << log_d)
+                    .map(|i| if zero(i) { F64::ZERO } else { rng.random() })
+                    .collect();
+                for first_layer in 0..log_d {
+                    let mut want = rows.clone();
+                    ntt.run_layers(&mut want, None, log_d, width, first_layer, 0, 0, None);
+                    let mut in_place = rows.clone();
+                    ntt.run_layers_skipping(&mut in_place, None, log_d, width, first_layer, 0, 0, None, mask);
+                    let mut copied: Vec<F64> = (0..rows.len()).map(|_| rng.random()).collect();
+                    ntt.run_layers_skipping(&mut copied, Some(&rows), log_d, width, first_layer, 0, 0, None, mask);
+                    let context = format!("num_ntts={num_ntts}, pad={pad}, width={width}, first_layer={first_layer}");
+                    assert!(in_place == want, "in place, {context}");
+                    assert!(copied == want, "over a copy, {context}");
+                }
+            }
+        }
+    }
 }
 
 /// A row-major encode that keeps only its message hands over the rows of the one that keeps its codeword whole, and

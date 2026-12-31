@@ -132,7 +132,7 @@ impl AdditiveNttF64 {
         let log_d = log2_strict_usize(msg_rows) + log_inv_rate;
         let by_halves = keep == Keep::Nothing && Plan::new(log_d, num_ntts, log_inv_rate).rebuilds_from_lanes();
         if by_halves && parts > 1 {
-            let plan = Plan::new(log_d, num_ntts, log_inv_rate);
+            let plan = Plan::new(log_d, num_ntts, log_inv_rate).with_pad(num_ntts - n_lanes);
             self.encode_in_parts(&plan, lanes, parts, on_rows);
             return Codeword::Nothing(plan, n_lanes);
         }
@@ -298,8 +298,13 @@ impl AdditiveNttF64 {
         assert_eq!(log_d, self.log_domain_size());
         assert!(start <= log_d);
 
-        // The plan reads the original message, before a lane-major one is transposed.
-        let plan = Plan::new(log_d, num_ntts, start);
+        // The plan reads the original message, before a lane-major one is transposed. A lane-major row ends with its
+        // padding lanes, which stay zero.
+        let pad = match src {
+            Source::Lanes(lanes) => num_ntts - lanes.n_lanes,
+            _ => 0,
+        };
+        let plan = Plan::new(log_d, num_ntts, start).with_pad(pad);
 
         // Phase 1: gathered passes, each at most one L2 group of layers.
         //

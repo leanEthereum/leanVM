@@ -104,7 +104,11 @@ pub(super) fn butterfly_interleaved_fused_3layer(
     t: &[F64; 7],
     eighth: usize,
     num_ntts: usize,
+    zero: u64,
 ) {
+    // Only the NEON sweep leaves the zero words out.
+    #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
+    let _ = zero;
     // On AVX-512 the whole sweep is one target-feature function, so each group's butterflies run on registers
     // inside the sweep's loop: a call per group would pass the vectors through memory.
     #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
@@ -164,12 +168,13 @@ pub(super) fn butterfly_interleaved_fused_3layer(
     {
         #[inline]
         #[target_feature(enable = "neon,aes")]
-        fn sweep(block: &mut [F64], src: Option<&[F64]>, t: &[F64; 7], eighth: usize, num_ntts: usize) {
+        fn sweep(block: &mut [F64], src: Option<&[F64]>, t: &[F64; 7], eighth: usize, num_ntts: usize, zero: u64) {
             neon::fused_sweep::<8, 7>(
                 block,
                 src,
                 eighth,
                 num_ntts,
+                zero,
                 t,
                 #[inline(always)]
                 |v, t| {
@@ -183,7 +188,7 @@ pub(super) fn butterfly_interleaved_fused_3layer(
             );
         }
         // SAFETY: the aes target feature is enabled at compile time, and NEON is in the aarch64 baseline.
-        unsafe { sweep(block, src, t, eighth, num_ntts) }
+        unsafe { sweep(block, src, t, eighth, num_ntts, zero) }
     }
     #[cfg(not(any(
         all(target_arch = "aarch64", target_feature = "aes"),
@@ -261,7 +266,11 @@ pub(super) fn butterfly_interleaved_fused_2layer(
     t: &[F64; 3],
     quarter: usize,
     num_ntts: usize,
+    zero: u64,
 ) {
+    // Only the NEON sweep leaves the zero words out.
+    #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
+    let _ = zero;
     // On AVX-512 the sweep is one target-feature function, like the radix-8 one.
     #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
     {
@@ -319,12 +328,13 @@ pub(super) fn butterfly_interleaved_fused_2layer(
     {
         #[inline]
         #[target_feature(enable = "neon,aes")]
-        fn sweep(block: &mut [F64], src: Option<&[F64]>, t: &[F64; 3], quarter: usize, num_ntts: usize) {
+        fn sweep(block: &mut [F64], src: Option<&[F64]>, t: &[F64; 3], quarter: usize, num_ntts: usize, zero: u64) {
             neon::fused_sweep::<4, 3>(
                 block,
                 src,
                 quarter,
                 num_ntts,
+                zero,
                 t,
                 #[inline(always)]
                 |v, t| {
@@ -338,7 +348,7 @@ pub(super) fn butterfly_interleaved_fused_2layer(
             );
         }
         // SAFETY: as in `butterfly_interleaved_fused_3layer`.
-        unsafe { sweep(block, src, t, quarter, num_ntts) }
+        unsafe { sweep(block, src, t, quarter, num_ntts, zero) }
     }
     #[cfg(not(any(
         all(target_arch = "aarch64", target_feature = "aes"),

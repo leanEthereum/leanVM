@@ -74,6 +74,8 @@ pub(super) struct GatheredPass<'a> {
     piece: usize,
     piece_stride: usize,
     stream: bool,
+    /// The plan, for the words of a row known zero.
+    plan: Plan,
 }
 
 impl<'a> GatheredPass<'a> {
@@ -122,6 +124,7 @@ impl<'a> GatheredPass<'a> {
             piece,
             piece_stride,
             stream,
+            plan: *plan,
         }
     }
 
@@ -150,6 +153,7 @@ impl<'a> GatheredPass<'a> {
                             for t in batch_range {
                                 let r = t * self.batch;
                                 let zero = staging.zero(r, octet);
+                                let mask = self.plan.zero_stage_words(octet);
                                 if !zero {
                                     staging.fill(stage, r, octet);
                                 } else if !zeroed {
@@ -161,9 +165,10 @@ impl<'a> GatheredPass<'a> {
                                     if zero {
                                         self.drain(stage, stream, base, dst);
                                     } else if block == self.blocks.start {
-                                        self.transform_and_drain(ntt, stage, None, stream, base, block, dst);
+                                        self.transform_and_drain(ntt, stage, None, stream, base, block, dst, mask);
                                     } else {
-                                        self.transform_and_drain(ntt, scratch, Some(&*stage), stream, base, block, dst);
+                                        let from = Some(&*stage);
+                                        self.transform_and_drain(ntt, scratch, from, stream, base, block, dst, mask);
                                     }
                                 }
                             }
@@ -177,7 +182,7 @@ impl<'a> GatheredPass<'a> {
                                     for block in self.blocks.clone().rev() {
                                         let dst = win.row(self.block_rows, block, t);
                                         if block == self.blocks.start {
-                                            self.transform_and_drain(ntt, stage, None, stream, base, block, dst);
+                                            self.transform_and_drain(ntt, stage, None, stream, base, block, dst, 0);
                                         } else {
                                             self.transform_and_drain(
                                                 ntt,
@@ -187,6 +192,7 @@ impl<'a> GatheredPass<'a> {
                                                 base,
                                                 block,
                                                 dst,
+                                                0,
                                             );
                                         }
                                     }
@@ -196,7 +202,8 @@ impl<'a> GatheredPass<'a> {
                                     for block in self.blocks.clone().rev() {
                                         let dst = win.row(self.block_rows, block, t);
                                         self.gather(scratch, base.0.cast_const().wrapping_add(dst));
-                                        self.transform_and_drain(ntt, scratch, None, stream, base, block, dst);
+                                        let zero = self.plan.zero_words();
+                                        self.transform_and_drain(ntt, scratch, None, stream, base, block, dst, zero);
                                     }
                                 }
                             }
@@ -242,9 +249,10 @@ impl<'a> GatheredPass<'a> {
         base: parallel::SendPtr<F64>,
         block: usize,
         dst: usize,
+        zero: u64,
     ) {
         let (layer, g) = (self.layer, self.g);
-        ntt.run_layers(buf, from, layer + g, self.width, layer, layer, block, None);
+        ntt.run_layers_skipping(buf, from, layer + g, self.width, layer, layer, block, None, zero);
         self.drain(buf, stream, base, dst);
     }
 

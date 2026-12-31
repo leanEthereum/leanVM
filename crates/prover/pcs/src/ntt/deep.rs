@@ -109,6 +109,7 @@ impl<'s> DeepPass<'s> {
         } = self.plan;
         let (task_len, outer, log_task, sink) = (self.task_len, self.outer, self.log_task, self.sink);
         let first_task = win.first_row() >> log_task;
+        let zero = self.plan.zero_words();
         // SAFETY: the buffer holds the replicas: the gathered passes or `Source::replicate` wrote every word.
         let words = unsafe { win.words_mut() };
         parallel::chunks_mut(words, task_len, |local, words| {
@@ -116,14 +117,15 @@ impl<'s> DeepPass<'s> {
             if self.defer {
                 // The rows are hashed from scratch and the buffer keeps its pre-deep state.
                 with_scratch(task_len, |scratch| {
-                    ntt.run_layers(scratch, Some(&*words), log_d, num_ntts, deep_start, outer, task, None);
+                    let from = Some(&*words);
+                    ntt.run_layers_skipping(scratch, from, log_d, num_ntts, deep_start, outer, task, None, zero);
                     if let Some(f) = sink {
                         f(task << log_task, scratch);
                     }
                 });
             } else {
                 // The replicas are already in place: run the layers where they are.
-                ntt.run_layers(words, None, log_d, num_ntts, deep_start, outer, task, None);
+                ntt.run_layers_skipping(words, None, log_d, num_ntts, deep_start, outer, task, None, zero);
                 if let Some(f) = sink {
                     f(task << log_task, words);
                 }

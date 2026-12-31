@@ -98,11 +98,13 @@ pub(super) fn fused_sweep<const N: usize, const T: usize>(
     src: Option<&[F64]>,
     stride_rows: usize,
     num_ntts: usize,
+    zero: u64,
     twiddles: &[F64; T],
     kernel: impl Fn(&mut RowVectors<N>, &[Twiddle; T]),
     tail: impl Fn(Option<[&[F64]; N]>, &mut [&mut [F64]; N]),
 ) {
     const CHUNK: usize = 2 * LANE_VECTORS;
+    const ONES: u64 = (1 << CHUNK) - 1;
     let tw = twiddles.map(|t| (vdupq_n_u64(t.0), t == F64::ZERO));
     let whole = num_ntts / CHUNK * CHUNK;
     fused_rows::<N>(block, src, stride_rows, num_ntts, |src, rows| {
@@ -111,6 +113,17 @@ pub(super) fn fused_sweep<const N: usize, const T: usize>(
             let chunks: [&mut [F64; CHUNK]; N] = rows
                 .each_mut()
                 .map(|row| (&mut row[lane..lane + CHUNK]).try_into().unwrap());
+            // Words known zero stay zero: left alone in place, written as zeros over a copy.
+            if lane + CHUNK <= 64 && (zero >> lane) & ONES == ONES {
+                if src.is_some() {
+                    for chunk in chunks {
+                        for k in 0..LANE_VECTORS {
+                            store_at(chunk, 2 * k, vdupq_n_u64(0));
+                        }
+                    }
+                }
+                continue;
+            }
             let mut v: RowVectors<N> = match &src {
                 Some(src) => std::array::from_fn(|i| {
                     let from: &[F64; CHUNK] = src[i][lane..lane + CHUNK].try_into().unwrap();

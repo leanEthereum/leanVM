@@ -25,6 +25,22 @@ impl AdditiveNttF64 {
     pub(super) fn run_layers(
         &self,
         buf: &mut [F64],
+        src: Option<&[F64]>,
+        log_d: usize,
+        num_ntts: usize,
+        first_layer: usize,
+        outer_log: usize,
+        sub_idx: usize,
+        live: Option<&[usize]>,
+    ) {
+        self.run_layers_skipping(buf, src, log_d, num_ntts, first_layer, outer_log, sub_idx, live, 0);
+    }
+
+    /// [`Self::run_layers`] on rows whose words `w < 64` with bit `w` of `zero` set are zero: the fused sweeps may leave
+    /// them out (they stay zero, the transform being linear), writing zeros where a sweep copies from `src`.
+    pub(super) fn run_layers_skipping(
+        &self,
+        buf: &mut [F64],
         mut src: Option<&[F64]>,
         log_d: usize,
         num_ntts: usize,
@@ -32,6 +48,7 @@ impl AdditiveNttF64 {
         outer_log: usize,
         sub_idx: usize,
         live: Option<&[usize]>,
+        zero: u64,
     ) {
         if let Some(src) = src.filter(|_| first_layer >= log_d) {
             buf.copy_from_slice(src);
@@ -61,6 +78,7 @@ impl AdditiveNttF64 {
                         &t,
                         eighth,
                         num_ntts,
+                        zero,
                     );
                 });
                 layer += 3;
@@ -81,6 +99,7 @@ impl AdditiveNttF64 {
                         &t,
                         quarter,
                         num_ntts,
+                        zero,
                     );
                 });
                 layer += 2;
