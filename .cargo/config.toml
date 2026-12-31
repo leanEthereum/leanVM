@@ -3,7 +3,7 @@ testall = ["test", "--release", "--workspace"]
 clippyall = ["clippy", "--release", "--workspace", "--all-targets", "--", "-D", "warnings"]
 docall = ["doc", "--release", "--workspace", "--no-deps"]
 leanvm-bench = ["run", "--release", "-p", "leanvm-bench", "--"]
-leanvm-fuzz = ["run", "--profile", "fuzz", "-p", "leanvm-fuzz", "--bin", "leanvm-fuzz", "--"]
+leanvm-fuzz = ["run", "--profile", "fuzz", "--manifest-path", "crates/fuzz/Cargo.toml", "--target-dir", "target", "--bin", "leanvm-fuzz", "--"]
 
 [build]
 rustdocflags = ["-D", "warnings"]

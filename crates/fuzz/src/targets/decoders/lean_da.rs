@@ -11,7 +11,7 @@ fn blob(src: &mut Source) -> Blob {
 }
 
 fn build(blobs: &[Blob]) -> Result<Result<BlobMatrix, lean_da::BlobCountError>, Finding> {
-    catch(|| BlobMatrix::build(blobs)).map_err(|(m, l)| Finding::panic(&m, &l))
+    catch(|| BlobMatrix::build(blobs))
 }
 
 pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
@@ -45,9 +45,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     let mut cell = *matrix.cell(b, c).expect("a cell in range");
     let mut path = matrix.merkle_path_for_cell(b, c).expect("a cell in range");
     let (mut root_edit, mut n_edit, mut b_edit, mut c_edit) = (root, n, b, c);
-    let verify = |root: &_, n, b, c, cell: &_, path: &_| {
-        catch(|| verify_cell(root, n, b, c, cell, path)).map_err(|(m, l)| Finding::panic(&m, &l))
-    };
+    let verify = |root: &_, n, b, c, cell: &_, path: &_| catch(|| verify_cell(root, n, b, c, cell, path));
     if !verify(&root, n, b, c, &cell, &path)? {
         return Err(Finding::high(
             "lean_da: an honest cell is refused",

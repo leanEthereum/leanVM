@@ -72,7 +72,7 @@ pub static TARGETS: &[&Target] = &[
 ];
 
 /// High for the first kernel of `checks` that disagrees, with `detail`.
-pub fn all(checks: &[(&str, bool)], detail: impl FnOnce() -> String) -> crate::Outcome {
+pub fn all(checks: &[(&str, bool)], detail: impl FnOnce() -> String) -> Outcome {
     match checks.iter().find(|(_, ok)| !ok) {
         Some((kernel, _)) => Err(crate::Finding::high(
             format!("{kernel} disagrees with its reference"),
@@ -84,7 +84,7 @@ pub fn all(checks: &[(&str, bool)], detail: impl FnOnce() -> String) -> crate::O
 
 /// `f()` in every tier this build runs here, each against `want`.
 pub fn in_tiers<T: PartialEq + std::fmt::Debug>(kernel: &str, want: &T, detail: &str, f: impl Fn() -> T) -> Outcome {
-    for tier in dispatch::__tiers_here() {
+    for tier in crate::pick::tiers_here() {
         let got = dispatch::__with_tier(tier, &f);
         if got != *want {
             return Err(crate::Finding::high(
@@ -94,14 +94,6 @@ pub fn in_tiers<T: PartialEq + std::fmt::Debug>(kernel: &str, want: &T, detail: 
         }
     }
     Ok(())
-}
-
-/// Critical if `accepted`: a forgery of `what` passed.
-pub fn refuse(accepted: bool, what: &str, detail: impl FnOnce() -> String) -> crate::Outcome {
-    match accepted {
-        true => Err(crate::Finding::critical(format!("{what} accepted"), detail())),
-        false => Ok(()),
-    }
 }
 
 /// A `K` element, often on an edge: zero, one, all ones, a single bit, a run of ones.
@@ -208,10 +200,10 @@ pub mod reference {
         shake256(data, 40).try_into().unwrap()
     }
 
-    /// The root of a binary tree of SHAKE256-320 over `level`, a power of two of digests.
-    pub fn shake_root(mut level: Vec<[u8; 40]>) -> [u8; 40] {
+    /// The root of a binary tree over `level`, a power of two of digests, each node `hash` of its two children.
+    pub fn root<const N: usize>(mut level: Vec<[u8; N]>, hash: fn(&[u8]) -> [u8; N]) -> [u8; N] {
         while level.len() > 1 {
-            level = level.chunks(2).map(|p| shake40(&[p[0], p[1]].concat())).collect();
+            level = level.chunks(2).map(|p| hash(&[p[0], p[1]].concat())).collect();
         }
         level[0]
     }

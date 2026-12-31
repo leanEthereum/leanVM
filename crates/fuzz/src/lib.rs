@@ -1,18 +1,9 @@
 //! leanVM's fuzzing targets, and the machinery that runs one case of one.
 //!
 //! A target is a function of a [`Source`]: it draws a scenario, runs it, and checks an oracle. It returns a
-//! [`Finding`] when the oracle fails; a panic is a finding too, which [`run_case`] catches. The `leanvm-fuzz` binary
-//! (`src/bin/leanvm-fuzz`) runs targets for hours in supervised worker processes, and `fuzz/` drives the same targets under
-//! libFuzzer. `README.md` in this crate says what each target attacks.
-//!
-//! The oracles, by [`Severity`]:
-//! - **Critical**: something false is accepted: a verifier passes a forged or tampered proof, a guest accepts a forged
-//!   witness or an invalid child.
-//! - **High**: something true is refused or computed wrong: an honest run does not prove, a prove hangs, an honest
-//!   proof fails, two implementations of one function disagree, a proof depends on the CPU tier or the thread count.
-//! - **Medium**: a crash, hang or unbounded allocation where the input deserves an error: a verifier, a decoder, the
-//!   public API.
-//! - **Low**: a behaviour worth a look, kept for triage.
+//! [`Finding`], ranked by [`Severity`], when the oracle fails; a panic is a finding too, which [`run_case`] catches.
+//! The `leanvm-fuzz` binary (`src/bin/leanvm-fuzz`) runs targets in supervised worker processes, and `fuzz/` drives the
+//! same targets under libFuzzer. `README.md` in this crate says what each group checks.
 
 pub mod findings;
 pub mod honest;
@@ -24,13 +15,13 @@ pub mod selftest;
 pub mod source;
 pub mod targets;
 
-pub use findings::{Finding, Severity};
+pub use findings::{Finding, Severity, refuse};
 pub use source::{Rng, Source};
 
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// What a case may use beside its input.
 pub struct Ctx {
@@ -54,12 +45,12 @@ impl Ctx {
 
     /// Record a behaviour this case reached: which mutation, which error, which branch of a scenario. A case that
     /// reaches a note no earlier case of its target reached joins the corpus, and the campaign's statistics count
-    /// them, so notes are the stable-toolchain fuzzer's coverage.
+    /// them, so notes are the coverage signal outside libFuzzer.
     pub fn note(&self, note: impl Into<String>) {
         self.notes.borrow_mut().insert(note.into());
     }
 
-    pub fn take_notes(&self) -> BTreeSet<String> {
+    fn take_notes(&self) -> BTreeSet<String> {
         std::mem::take(&mut self.notes.borrow_mut())
     }
 
@@ -70,6 +61,14 @@ impl Ctx {
             let _ = std::fs::create_dir_all(parent);
         }
         path
+    }
+}
+
+/// Write `bytes` beside `path`, then rename over it: several workers may write one file at once.
+pub fn write_atomic(path: &Path, bytes: impl AsRef<[u8]>) {
+    let tmp = path.with_extension(format!("tmp{}", std::process::id()));
+    if std::fs::write(&tmp, bytes).is_ok() {
+        let _ = std::fs::rename(&tmp, path);
     }
 }
 
@@ -178,10 +177,7 @@ pub fn run_case(target: &Target, source: &mut Source, ctx: &Ctx) -> CaseResult {
     let mut finding = match outcome {
         Ok(Ok(())) => None,
         Ok(Err(finding)) => Some(finding),
-        Err(_) => {
-            let (message, location) = take_panic().unwrap_or_else(|| ("<unknown panic>".into(), "<unknown>".into()));
-            Some(Finding::panic(&message, &location))
-        }
+        Err(_) => Some(panic_finding()),
     };
     if resources::installed() {
         // A new peak bucket is new behaviour: the corpus keeps the case, and its mutations climb toward costlier inputs.
@@ -232,11 +228,15 @@ pub fn libfuzzer_case(name: &str, data: &[u8]) {
     }
 }
 
-/// Run `f`, returning a panic as its message and location instead of unwinding: for a target that judges the panic
-/// itself.
-pub fn catch<T>(f: impl FnOnce() -> T) -> Result<T, (String, String)> {
+/// Run `f`, returning a panic as a [`Finding::panic`] instead of unwinding.
+pub fn catch<T>(f: impl FnOnce() -> T) -> Result<T, Finding> {
     install_panic_hook();
     take_panic();
-    catch_unwind(AssertUnwindSafe(f))
-        .map_err(|_| take_panic().unwrap_or_else(|| ("<unknown panic>".into(), "<unknown>".into())))
+    catch_unwind(AssertUnwindSafe(f)).map_err(|_| panic_finding())
+}
+
+/// The last panic as a finding.
+fn panic_finding() -> Finding {
+    let (message, location) = take_panic().unwrap_or_else(|| ("<unknown panic>".into(), "<unknown>".into()));
+    Finding::panic(&message, &location)
 }

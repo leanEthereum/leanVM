@@ -152,7 +152,7 @@ pub fn element(src: &mut Source) -> verifier::E {
     }
 }
 
-/// A leanPCS opening of `2^vars` words drawn from `seed` at a drawn point.
+/// A leanPCS opening of `2^vars` drawn words at a drawn point.
 pub fn opening(src: &mut Source, vars: usize) -> Opening {
     let mut rng = crate::Rng::new(src.u64());
     let words: Vec<u64> = (0..1usize << vars).map(|_| rng.next_u64()).collect();
@@ -181,15 +181,15 @@ pub fn openings(src: &mut Source, n: usize) -> Vec<Opening> {
         .collect()
 }
 
-/// `k` distinct indices below `n`, in drawn order.
-pub fn distinct(src: &mut Source, n: usize, k: usize) -> Vec<usize> {
-    let mut all: Vec<usize> = (0..n).collect();
+/// `k` distinct elements of `list`, in drawn order.
+pub fn distinct<T: Clone>(src: &mut Source, list: &[T], k: usize) -> Vec<T> {
+    let n = list.len();
+    let mut order: Vec<usize> = (0..n).collect();
     for i in 0..k.min(n) {
         let j = src.range(i, n - 1);
-        all.swap(i, j);
+        order.swap(i, j);
     }
-    all.truncate(k.min(n));
-    all
+    order[..k.min(n)].iter().map(|&i| list[i].clone()).collect()
 }
 
 /// A subset of `all` that `OutputClaims::Only` may ask for: each list a sorted subset, the DA root one the node can

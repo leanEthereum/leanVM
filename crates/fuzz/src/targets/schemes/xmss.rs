@@ -4,7 +4,8 @@
 //! that is no codeword, is refused.
 
 use super::reference::*;
-use super::{all, honest, refuse};
+use super::{all, honest, tamper};
+use crate::refuse;
 use crate::{Ctx, Finding, Outcome, Source};
 use lean_xmss::{LeanXmssExpandedSecretKey as Key, LeanXmssPublicKey, LeanXmssSignature, Message, sign, verify};
 
@@ -159,13 +160,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     )?;
 
     // A tampered cache does not load: its leaf indices name one `b`, and its nodes one root.
-    let (mut bad, at) = (cache.clone(), src.below(cache.len()));
-    match src.below(3) {
-        0 => bad[at] ^= 1 << src.below(8),
-        1 => bad.truncate(at),
-        _ => bad.push(src.u8()),
-    }
-    if Key::from_cache_bytes(&seed, &pk, &bad).is_some() {
+    if Key::from_cache_bytes(&seed, &pk, &tamper(src, &cache)).is_some() {
         return Err(Finding::high(
             "leanXMSS: from_cache_bytes loads a tampered cache",
             detail(),

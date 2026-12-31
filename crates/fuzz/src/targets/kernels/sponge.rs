@@ -139,6 +139,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     }
     read_back(&proof, iv, public_input, &script)
 }
+
 /// A challenge, the prover's against the reference.
 fn sample(ps: &mut ProverState, want: &mut Duplex, script: &mut Vec<Step>) -> Outcome {
     let (got, w) = (ps.sample().to_limbs(), want.sample());

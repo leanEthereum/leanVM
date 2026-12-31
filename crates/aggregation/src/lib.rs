@@ -81,6 +81,7 @@ pub use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 
 /// The fuzzer's hooks into the next node this thread aggregates.
 #[cfg(feature = "fuzzing")]
+#[doc(hidden)]
 pub mod fuzzing {
     use super::hints::{EXECUTE_ONLY, FORGE, REFUSAL, RUN};
     use primitives::field::F192;

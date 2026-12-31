@@ -17,13 +17,9 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         ..Default::default()
     };
     let n_xmss = src.size(3);
-    inputs.xmss = (distinct(src, f.xmss.len(), n_xmss).into_iter())
-        .map(|i| f.xmss[i].clone())
-        .collect();
+    inputs.xmss = distinct(src, &f.xmss, n_xmss);
     let n_sphincs = src.size(2);
-    inputs.sphincs = (distinct(src, f.sphincs.len(), n_sphincs).into_iter())
-        .map(|i| f.sphincs[i].clone())
-        .collect();
+    inputs.sphincs = distinct(src, &f.sphincs, n_sphincs);
     let n_pcs = if src.chance(1, 4) { src.range(1, 2) } else { 0 };
     inputs.lean_pcs = openings(src, n_pcs);
     if src.chance(1, 4) {

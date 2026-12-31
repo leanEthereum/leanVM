@@ -62,8 +62,19 @@ pub fn execute(
     witness: &Witness,
     public_input: [F192; 2],
 ) -> Result<Result<Execution, lean_vm_core::cpu::ExecError>, Finding> {
-    catch(|| lean_vm_core::cpu::execute(program, witness, public_input))
-        .map_err(|(message, location)| Finding::panic(&message, &location).in_context("execute"))
+    catch(|| lean_vm_core::cpu::execute(program, witness, public_input)).map_err(|f| f.in_context("execute"))
+}
+
+/// The program of `prog` with `hints` and a main frame of `main_frame` cells.
+pub fn program(prog: Vec<isa::Op>, hints: std::collections::HashMap<u32, Vec<isa::RHint>>, main_frame: u32) -> Program {
+    Program::from(isa::CompiledProgram {
+        prog,
+        hints,
+        main_frame,
+        fn_ranges: Vec::new(),
+        src_lines: Vec::new(),
+        src_files: Vec::new(),
+    })
 }
 
 /// A short name for a fault, for notes and keys.
@@ -133,8 +144,8 @@ pub fn prove_honest(
                 detail(&e),
             ));
         }
-        Err((message, location)) => {
-            return Err(Finding::panic(&message, &location)
+        Err(f) => {
+            return Err(f
                 .in_context("liveness: prove panics on a valid run")
                 .with_severity(Severity::High));
         }
@@ -157,8 +168,8 @@ pub fn prove_honest(
                 detail(&e),
             ));
         }
-        Err((message, location)) => {
-            return Err(Finding::panic(&message, &location)
+        Err(f) => {
+            return Err(f
                 .in_context("completeness: verify panics on an honest proof")
                 .with_severity(Severity::High));
         }
@@ -228,10 +239,11 @@ fn same_in_another_mode(
     modes.push(Mode::LowMemory);
     modes.push(Mode::Keep(*src.pick(&[0, 1 << 10, 1 << 16, 1 << 20])));
     let mode = *src.pick(&modes);
-    ctx.note(match mode {
-        Mode::Tier(t) => format!("recheck in tier {}", name(t)),
-        other => format!("recheck in {other:?}"),
-    });
+    let shown = match mode {
+        Mode::Tier(t) => format!("tier {}", name(t)),
+        other => format!("{other:?}"),
+    };
+    ctx.note(format!("recheck in {shown}"));
     let prove = || prove(program, witness, public_input, log_inv_rate);
     let again = catch(|| {
         let _restore = Restore;
@@ -247,19 +259,15 @@ fn same_in_another_mode(
             }
         }
     });
-    let what = match mode {
-        Mode::Tier(t) => format!("tier {}", name(t)),
-        other => format!("{other:?}"),
-    };
     let detail = format!(
-        "{what} against tier {}, rate {log_inv_rate}, {} instructions, public input {public_input:?}, {} threads",
+        "{shown} against tier {}, rate {log_inv_rate}, {} instructions, public input {public_input:?}, {} threads",
         name(here),
         program.prog.len(),
         crate::pick::threads()
     );
     let what = match mode {
         Mode::Keep(_) => "keeping no codeword".to_string(),
-        _ => what,
+        _ => shown,
     };
     match again {
         Ok(Ok((again, _))) if again == proof => Ok(()),
@@ -271,7 +279,7 @@ fn same_in_another_mode(
             format!("determinism: {what} refuses what tier {} proves", name(here)),
             format!("{detail}: {e}"),
         )),
-        Err((message, location)) => Err(Finding::panic(&message, &location)
+        Err(f) => Err(f
             .in_context(&format!("determinism: {what} panics"))
             .with_severity(Severity::High)),
     }
@@ -304,10 +312,7 @@ pub fn same_everywhere(ctx: &Ctx, target: &str, scenario: &str, bytes: &[u8]) ->
             format!("first: {theirs}\nnow:   {mine}"),
         )),
         _ => {
-            let tmp = path.with_extension(format!("tmp{}", std::process::id()));
-            if std::fs::write(&tmp, &mine).is_ok() {
-                let _ = std::fs::rename(&tmp, &path);
-            }
+            crate::write_atomic(&path, &mine);
             Ok(())
         }
     }
@@ -342,11 +347,7 @@ impl Fixture {
                 .unwrap_or_else(|e| panic!("fixture {} at rate {log_inv_rate}: prove: {e}", self.name));
             verify(&self.program, self.public_input, &proof)
                 .unwrap_or_else(|e| panic!("fixture {} at rate {log_inv_rate}: verify: {e}", self.name));
-            // Another worker may write the same file: write aside, then rename over it.
-            let tmp = path.with_extension(format!("tmp{}", std::process::id()));
-            if std::fs::write(&tmp, &proof).is_ok() {
-                let _ = std::fs::rename(&tmp, &path);
-            }
+            crate::write_atomic(&path, &proof);
             proof
         })
     }

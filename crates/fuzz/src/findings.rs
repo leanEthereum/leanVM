@@ -24,10 +24,10 @@ impl Severity {
         }
     }
 
+    pub const ALL: [Severity; 4] = [Severity::Critical, Severity::High, Severity::Medium, Severity::Low];
+
     pub fn parse(s: &str) -> Option<Self> {
-        [Severity::Critical, Severity::High, Severity::Medium, Severity::Low]
-            .into_iter()
-            .find(|v| v.as_str() == s)
+        Self::ALL.into_iter().find(|v| v.as_str() == s)
     }
 }
 
@@ -67,6 +67,7 @@ impl Finding {
 
     /// A caught panic, keyed by its location and its message with the numbers taken out.
     pub fn panic(message: &str, location: &str) -> Self {
+        let location = repo_relative(location);
         Self::medium(
             format!("panic at {location}: {}", normalize(message)),
             format!("panicked at {location}:\n{message}"),
@@ -92,6 +93,25 @@ impl fmt::Display for Finding {
     }
 }
 
+/// Critical if `accepted`: a forgery of `what` passed.
+pub fn refuse(accepted: bool, what: &str, detail: impl FnOnce() -> String) -> Result<(), Finding> {
+    match accepted {
+        true => Err(Finding::critical(format!("{what} accepted"), detail())),
+        false => Ok(()),
+    }
+}
+
+/// `path` relative to the repository's root: rustc gives the absolute path of a crate outside this crate's workspace,
+/// which would make a key depend on the checkout's directory.
+pub fn repo_relative(path: &str) -> &str {
+    static ROOT: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let root = root.canonicalize().unwrap_or(root);
+        format!("{}/", root.display())
+    });
+    path.strip_prefix(ROOT.as_str()).unwrap_or(path)
+}
+
 /// Collapse runs of digits and hex words to `#`, and cap the length: what keeps one bug at one key across cases.
 pub fn normalize(message: &str) -> String {
     let mut out = String::with_capacity(message.len().min(200));
@@ -109,14 +129,4 @@ pub fn normalize(message: &str) -> String {
     }
     out.truncate(200);
     out
-}
-
-/// `ensure!(cond, Severity::X, "key", "detail {}", args)`: return the finding when `cond` fails.
-#[macro_export]
-macro_rules! ensure {
-    ($cond:expr, $severity:expr, $key:expr, $($detail:tt)+) => {
-        if !$cond {
-            return Err($crate::Finding::new($severity, $key, format!($($detail)+)));
-        }
-    };
 }

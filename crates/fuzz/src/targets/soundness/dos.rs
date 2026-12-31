@@ -50,7 +50,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         let admitted = |sizes: &[u64]| {
             catch(|| verifier::replay_unchecked(bytecode, &honest.public_input, &announce(sizes)))
                 .map(|walk| walk == Err(VerifierError::ProofExhausted))
-                .map_err(|(m, l)| Finding::panic(&m, &l).in_context(&format!("replay_unchecked: sizes {sizes:?}")))
+                .map_err(|f| f.in_context(&format!("replay_unchecked: sizes {sizes:?}")))
         };
         for _ in 0..src.range(1, last) {
             let i = src.below(last);
@@ -82,7 +82,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     let proof_of = |len: usize| [&front[..], &tail[..len]].concat();
     let replay = |len: usize| {
         catch(|| verifier::replay_unchecked(bytecode, &honest.public_input, &proof_of(len)))
-            .map_err(|(m, l)| Finding::panic(&m, &l).in_context(&format!("replay_unchecked: sizes {sizes:?}")))
+            .map_err(|f| f.in_context(&format!("replay_unchecked: sizes {sizes:?}")))
     };
     let (walk, usage) = measure(|| replay(max));
     let walk = walk?;

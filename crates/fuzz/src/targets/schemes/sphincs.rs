@@ -4,7 +4,8 @@
 //! codeword, is refused.
 
 use super::reference::*;
-use super::{all, honest, refuse};
+use super::{all, honest};
+use crate::refuse;
 use crate::{Ctx, Finding, Outcome, Source};
 use lean_sphincs::{LeanSphincsExpandedSecretKey as Key, LeanSphincsPublicKey, LeanSphincsSignature, Message, verify};
 use std::cell::RefCell;
@@ -295,12 +296,10 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
 /// The public key of a cached seed other than `seed`, else of `seed` with one bit flipped.
 fn key_of_other(src: &mut Source, seed: [u8; 32]) -> Result<LeanSphincsPublicKey, Finding> {
     let cached = CACHE.with_borrow(|keys| keys.iter().map(|(s, _)| *s).find(|s| *s != seed));
-    match cached {
-        Some(other) => Ok(key(other)?.0.0.public_key()),
-        None => {
-            let mut other = seed;
-            other[src.below(32)] ^= 1;
-            Ok(key(other)?.0.0.public_key())
-        }
-    }
+    let other = cached.unwrap_or_else(|| {
+        let mut other = seed;
+        other[src.below(32)] ^= 1;
+        other
+    });
+    Ok(key(other)?.0.0.public_key())
 }

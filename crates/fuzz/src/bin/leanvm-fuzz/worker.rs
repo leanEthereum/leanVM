@@ -19,7 +19,6 @@ pub struct WorkerArgs {
     pub id: String,
     pub seed: u64,
     pub depth: u8,
-    pub max_cases: u64,
     pub max_time: Duration,
 }
 
@@ -38,7 +37,7 @@ pub fn run(store: &Store, args: WorkerArgs) {
     let mut last_sync = Instant::now();
     // Open once: a cheap target runs thousands of cases a second, each announced here before it runs.
     let case_file = std::fs::File::create(store.worker_file(&args.id, "case")).expect("worker case file");
-    for n in 0..args.max_cases {
+    for n in 0u64.. {
         if start.elapsed() > args.max_time {
             break;
         }
@@ -50,14 +49,13 @@ pub fn run(store: &Store, args: WorkerArgs) {
         // Now and then a corpus entry as it is: the honest proofs it makes are compared, by digest, with those of the
         // process that first made them, in another tier and thread count (`honest::same_everywhere`).
         let case = if !corpus.is_empty() && rng.below(100) < REPLAY_PERCENT {
-            CaseInput::decode(&corpus[rng.below(corpus.len() as u64) as usize])
+            CaseInput::decode(&corpus[rng.index(corpus.len())])
         } else {
             // Mostly fresh cases while the corpus is small, mostly its neighbours once it has grown.
             let mutate_share = (corpus.len() as u64 * 4).min(70);
             let prefix = if !corpus.is_empty() && rng.below(100) < mutate_share {
-                let base = &corpus[rng.below(corpus.len() as u64) as usize];
-                let other = &corpus[rng.below(corpus.len() as u64) as usize];
-                mutate(base, &mut rng, Some(other))
+                let (base, other) = (rng.index(corpus.len()), rng.index(corpus.len()));
+                mutate(&corpus[base], &mut rng, Some(&corpus[other]))
             } else {
                 Vec::new()
             };
@@ -87,7 +85,7 @@ pub fn run(store: &Store, args: WorkerArgs) {
             let input = if result.consumed.len() == source.consumed_len() {
                 result.consumed
             } else {
-                case.encode()
+                encoded
             };
             store.add_to_corpus(args.target.name, &input, &fresh);
             corpus.push(input);

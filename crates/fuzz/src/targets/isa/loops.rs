@@ -7,7 +7,7 @@
 //! on the halt pc, which never runs but turns segments off, gives the same memory and rows, and now and then the same
 //! proof.
 
-use super::asm::{Frame, Info, Kind, LoopRun, Prog, Region, addr, word};
+use super::asm::{Frame, Info, Kind, LoopRun, Prog, addr, deref, jump, set, word};
 use super::random::{finish, start};
 use super::{Case, STATIC_BASE, check};
 use crate::honest::{self, Witness};
@@ -162,12 +162,9 @@ pub fn one_loop(
     let a0_cell = host.set(a0_word);
     let (p, patch) = match frames {
         Frames::Hinted => {
-            let p = host.fresh(1);
-            let at = host.base as usize + host.code.len();
             // Patched to the first frame once the stride is known.
-            host.set_at(p, F192::ZERO);
-            host.wrote(p, Kind::NzK.info());
-            (p, Some(at))
+            let (at, p) = host.later();
+            (p, Some(host.base as usize + at))
         }
         Frames::Computed => {
             let end = host.set(addr(n as u32 + 2));
@@ -185,23 +182,15 @@ pub fn one_loop(
     };
     let alloc_pc = host.pc();
     if arg != Arg::None {
-        host.op(Op::Deref {
-            o1: p,
-            o2: ARG,
-            o3: a0_cell,
-        });
+        host.op(deref(p, ARG, a0_cell));
     }
     if frames == Frames::Computed {
-        host.op(Op::Deref { o1: p, o2: SELF, o3: p });
+        host.op(deref(p, SELF, p));
     }
-    host.op(Op::Deref {
-        o1: p,
-        o2: HOST,
-        o3: host.self_ptr,
-    });
+    host.op(deref(p, HOST, host.self_ptr));
     let one = host.need(src, |i| i.val == Some(F192::ONE), |_| F192::ONE);
     let t = host.set(addr(host.pc() + 2));
-    host.op(Op::Jump { oc: one, od: t, of: p });
+    host.op(jump(one, t, p));
     prog.flush(host);
 
     // The body.
@@ -209,54 +198,30 @@ pub fn one_loop(
     let loop_stream = prog.stream();
     let mut body = Frame::new(head, HOST + 1, SELF, 1 << 12);
     match frames {
-        Frames::Hinted => body.hint(RHint::WitnessStack {
-            name: loop_stream.clone(),
-            base: SELF,
-            len: 4,
-        }),
-        Frames::Computed => body.hint(RHint::WitnessStack {
-            name: loop_stream.clone(),
-            base: MORE,
-            len: 2,
-        }),
+        Frames::Hinted => body.pop(&loop_stream, SELF, 4),
+        Frames::Computed => body.pop(&loop_stream, MORE, 2),
     }
     let mut customs: Vec<(String, Custom)> = Vec::new();
-    let mut stride_set = None;
-    for c in [SELF, NEXT, EXTRA] {
+    for c in [SELF, NEXT, HOST] {
         body.wrote(c, Kind::NzK.info());
     }
-    body.wrote(MORE, Kind::Bit.info());
-    body.wrote(EXTRA, Kind::Bit.info());
-    body.wrote(HOST, Kind::NzK.info());
-    if frames == Frames::Computed {
-        body.cells.remove(&NEXT);
-        let s = body.fresh(1);
-        stride_set = Some((body.code.len(), s));
-        // Patched to `g^stride` once it is known.
-        body.set_at(s, F192::ONE);
-        body.wrote(s, Kind::NzK.info());
-        body.op(Op::Mul { a: SELF, b: s, c: NEXT });
-        body.wrote(NEXT, Kind::NzK.info());
-        body.op(Op::Deref {
-            o1: NEXT,
-            o2: SELF,
-            o3: NEXT,
-        });
+    for c in [MORE, EXTRA] {
+        body.wrote(c, Kind::Bit.info());
     }
-    body.op(Op::Deref {
-        o1: NEXT,
-        o2: HOST,
-        o3: HOST,
+    let stride_set = (frames == Frames::Computed).then(|| {
+        // Patched to `g^stride` once it is known.
+        let (at, s) = body.later();
+        body.op(Op::Mul { a: SELF, b: s, c: NEXT });
+        body.op(deref(NEXT, SELF, NEXT));
+        (at, s)
     });
+    body.op(deref(NEXT, HOST, HOST));
     let one = body.set(F192::ONE);
     // A cell of the next frame this one writes, beyond its argument, and a cell of the previous frame it reads.
     let ahead = src.chance(1, 4).then(|| body.fresh(1));
     let behind = (frames == Frames::Hinted && src.chance(1, 4)).then(|| {
-        let s = body.fresh(1);
-        let at = body.code.len();
         // Patched to `g^-stride` once it is known.
-        body.set_at(s, F192::ONE);
-        body.wrote(s, Kind::NzK.info());
+        let (at, s) = body.later();
         let prev = body.fresh(1);
         body.op(Op::Mul { a: SELF, b: s, c: prev });
         body.wrote(prev, Kind::NzK.info());
@@ -276,11 +241,7 @@ pub fn one_loop(
                 let f = body.set(word(src.edgy_u64().max(1)));
                 let a = body.fresh(1);
                 if src.chance(1, 3) {
-                    body.op(Op::Deref {
-                        o1: NEXT,
-                        o2: ARG,
-                        o3: a,
-                    });
+                    body.op(deref(NEXT, ARG, a));
                     linked_arg = true;
                     // A test of a linked own cell, the `MUL`'s of `a`: a segment gives up there.
                     notes.push("unlike: argument through a link".into());
@@ -291,11 +252,7 @@ pub fn one_loop(
             _ => {
                 let name = prog.stream();
                 let a = body.fresh(1);
-                body.hint(RHint::WitnessStack {
-                    name: name.clone(),
-                    base: a,
-                    len: 1,
-                });
+                body.pop(&name, a, 1);
                 let until = if src.bool() { n } else { src.below(n) };
                 if until < n {
                     notes.push("unlike: argument".into());
@@ -314,11 +271,7 @@ pub fn one_loop(
         };
         body.wrote(a, info);
         if !linked_arg {
-            body.op(Op::Deref {
-                o1: NEXT,
-                o2: ARG,
-                o3: a,
-            });
+            body.op(deref(NEXT, ARG, a));
         }
     }
     // The cell written ahead holds one word, which each iteration may also write itself.
@@ -336,16 +289,12 @@ pub fn one_loop(
         let base = prog.static_frame(width * n as u32 + 8);
         let name = prog.stream();
         let ptr = body.fresh(1);
-        body.hint(RHint::WitnessStack {
-            name: name.clone(),
-            base: ptr,
-            len: 1,
-        });
+        body.pop(&name, ptr, 1);
         body.wrote(ptr, Kind::NzK.info());
         customs.push((name, Custom::Scratch { base, width }));
         for o2 in 0..width {
-            let (w, _) = body.pick(src, |_| true).unwrap();
-            body.op(Op::Deref { o1: ptr, o2, o3: w });
+            let (w, _) = body.any(src);
+            body.op(deref(ptr, o2, w));
         }
     }
     if !in_fn && src.chance(1, 3) {
@@ -360,23 +309,11 @@ pub fn one_loop(
         }
         let name = prog.stream();
         let (c, ptr) = (body.fresh(1), body.fresh(1));
-        body.hint(RHint::WitnessStack {
-            name: name.clone(),
-            base: c,
-            len: 1,
-        });
+        body.pop(&name, c, 1);
         body.hint(RHint::AllocDyn { ptr, size: c });
         body.wrote(c, Kind::NzK.info());
-        body.wrote(ptr, Kind::NzK.info());
-        let min = odd.map_or(size, |o| o.1.min(size));
-        body.heap.push(Region {
-            ptr,
-            size: min,
-            cells: Default::default(),
-            linked: Vec::new(),
-        });
-        let v = Frame::value(src);
-        body.set(v);
+        body.buffer(ptr, odd.map_or(size, |o| o.1.min(size)));
+        body.filler(src);
         customs.push((name, Custom::Size { size, odd }));
         notes.push(format!("loop dyn buffer{}", if odd.is_some() { " unlike" } else { "" }));
     }
@@ -395,43 +332,27 @@ pub fn one_loop(
     }
     if let (Some(x), Some(v)) = (ahead, ahead_word) {
         let w = body.set(v);
-        body.op(Op::Deref { o1: NEXT, o2: x, o3: w });
+        body.op(deref(NEXT, x, w));
         notes.push("loop writes ahead".into());
     }
     if let Some((_, _, prev)) = behind {
         // Linked to an unwritten cell, or a copy of a written one: never read.
         let o2 = src.below(body.next as usize) as u32;
         let f = body.fresh(1);
-        body.op(Op::Deref { o1: prev, o2, o3: f });
+        body.op(deref(prev, o2, f));
         body.linked.push(f);
         // Another segment's cells: a segment gives up there.
         notes.push("unlike: reads behind".into());
     }
     // To the extra path, and back.
-    let to_extra = body.fresh(1);
-    let to_extra_at = body.code.len();
-    body.set_at(to_extra, F192::ZERO);
-    body.op(Op::Jump {
-        oc: EXTRA,
-        od: to_extra,
-        of: SELF,
-    });
+    let (to_extra_at, to_extra) = body.later();
+    body.op(jump(EXTRA, to_extra, SELF));
     let back = body.pc();
     let to_head = body.set(addr(head));
-    body.op(Op::Jump {
-        oc: MORE,
-        od: to_head,
-        of: NEXT,
-    });
+    body.op(jump(MORE, to_head, NEXT));
     // The exit, to the host's frame past the body.
-    let exit = body.fresh(1);
-    let exit_at = body.code.len();
-    body.set_at(exit, F192::ZERO);
-    body.op(Op::Jump {
-        oc: one,
-        od: exit,
-        of: HOST,
-    });
+    let (exit_at, exit) = body.later();
+    body.op(jump(one, exit, HOST));
     let extra_pc = body.pc();
     let extra_stream = prog.stream();
     if extra_alloc {
@@ -442,39 +363,19 @@ pub fn one_loop(
         });
     } else {
         let x = body.fresh(2);
-        body.hint(RHint::WitnessStack {
-            name: extra_stream.clone(),
-            base: x,
-            len: 2,
-        });
+        body.pop(&extra_stream, x, 2);
     }
     let to_back = body.set(addr(back));
-    body.op(Op::Jump {
-        oc: one,
-        od: to_back,
-        of: SELF,
-    });
+    body.op(jump(one, to_back, SELF));
     let stride = body.next + src.below(8) as u32;
     let end = body.pc();
-    body.code[to_extra_at] = Op::Set {
-        o: to_extra,
-        k: addr(extra_pc).into(),
-    };
-    body.code[exit_at] = Op::Set {
-        o: exit,
-        k: addr(end).into(),
-    };
+    body.code[to_extra_at] = set(to_extra, addr(extra_pc));
+    body.code[exit_at] = set(exit, addr(end));
     if let Some((at, o, _)) = behind {
-        body.code[at] = Op::Set {
-            o,
-            k: addr(stride).inv().into(),
-        };
+        body.code[at] = set(o, addr(stride).inv());
     }
     if let Some((at, o)) = stride_set {
-        body.code[at] = Op::Set {
-            o,
-            k: addr(stride).into(),
-        };
+        body.code[at] = set(o, addr(stride));
     }
     let body_per_run = std::mem::take(&mut body.per_run);
     prog.flush(&mut body);
@@ -491,10 +392,7 @@ pub fn one_loop(
             };
             let frame0 = want.max(lowest);
             prog.static_next = frame0 + (n as u32 + 2) * stride;
-            prog.code[at] = Op::Set {
-                o: p,
-                k: addr(frame0).into(),
-            };
+            prog.code[at] = set(p, addr(frame0));
             frame0
         }
         _ => {
@@ -541,7 +439,6 @@ pub fn one_loop(
             n,
         });
     }
-    // The entries, per iteration.
     // The argument's next value per custom stream.
     let mut next_arg: Vec<F192> = customs
         .iter()
@@ -594,17 +491,14 @@ fn shared(src: &mut Source, prog: &mut Prog, body: &mut Frame, notes: &mut Vec<S
     let sp = body.set(addr(base));
     for _ in 0..src.range(1, 6) {
         let j = src.below(len as usize) as u32;
-        match src.below(3) {
-            0 => {
-                let c = body.set(words[j as usize]);
-                body.op(Op::Deref { o1: sp, o2: j, o3: c });
-            }
-            _ => {
-                // Linked, or a copy once some iteration wrote the cell: never read.
-                let f = body.fresh(1);
-                body.op(Op::Deref { o1: sp, o2: j, o3: f });
-                body.linked.push(f);
-            }
+        if src.below(3) == 0 {
+            let c = body.set(words[j as usize]);
+            body.op(deref(sp, j, c));
+        } else {
+            // Linked, or a copy once some iteration wrote the cell: never read.
+            let f = body.fresh(1);
+            body.op(deref(sp, j, f));
+            body.linked.push(f);
         }
     }
     notes.push("loop shares cells".into());

@@ -1,10 +1,10 @@
-//! `aggregate-api`: one adversarial edit of a small valid node. An invalid signature or opening proof gives its error, a
-//! malformed request `InvalidInput`, and a forged child an error: an aggregate over anything invalid never verifies.
+//! `aggregate-api`: one adversarial edit of a small valid node. An invalid signature or opening proof gives its error,
+//! a malformed request `InvalidInput`, and a forged child an error: an aggregate over anything invalid never verifies.
 
 use super::fixtures::Fixtures;
 use super::{Inputs, Node, distinct, element, fixtures, kind, openings};
 use crate::{Ctx, Finding, Outcome, Source};
-use aggregation::{AggregateError, AggregateProof, MAX_RECURSIONS};
+use aggregation::{AggregateClaims, AggregateError, AggregateProof, MAX_RECURSIONS};
 
 /// What the edited node must give.
 enum Expect {
@@ -23,13 +23,9 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         ..Default::default()
     };
     let n_xmss = src.size(4);
-    for i in distinct(src, f.xmss.len(), n_xmss) {
-        inputs.xmss.push(f.xmss[i].clone());
-    }
+    inputs.xmss = distinct(src, &f.xmss, n_xmss);
     let n_sphincs = src.size(3);
-    for i in distinct(src, f.sphincs.len(), n_sphincs) {
-        inputs.sphincs.push(f.sphincs[i].clone());
-    }
+    inputs.sphincs = distinct(src, &f.sphincs, n_sphincs);
     let n_pcs = if src.chance(1, 3) { src.range(1, 3) } else { 0 };
     inputs.lean_pcs = openings(src, n_pcs);
     for _ in 0..src.size(2) {
@@ -307,14 +303,15 @@ fn judge(ctx: &Ctx, inputs: &Inputs, what: &str, expect: Expect) -> Outcome {
             format!("api: {what}: {} instead of {}", kind(e), kind(&want)),
             detail(),
         )),
-        (Expect::Error(_), Ok(node)) => accepted(what, node, false, detail()),
-        (Expect::Invalid(own_claims), Ok(node)) => accepted(what, node, own_claims, detail()),
+        (Expect::Error(_), Ok(node)) => accepted(inputs, what, node, false, detail()),
+        (Expect::Invalid(own_claims), Ok(node)) => accepted(inputs, what, node, own_claims, detail()),
     }
 }
 
 /// An aggregate over an invalid input: Critical if it verifies, unless only a child's proof bytes were forged (High:
-/// the guest and the native verifier disagree on a child, its claims still true).
-fn accepted(what: &str, (claims, proof): &Node, own_claims: bool, detail: String) -> Outcome {
+/// the guest and the native verifier disagree on a child, its claims still true) or it answers an invalid
+/// `OutputClaims::Only` of valid inputs with claims they cover (Medium: the request should have failed).
+fn accepted(inputs: &Inputs, what: &str, (claims, proof): &Node, own_claims: bool, detail: String) -> Outcome {
     if !proof.verify(claims) {
         return Err(Finding::medium(
             format!("api: {what}: an invalid input gives a proof that does not verify"),
@@ -327,8 +324,29 @@ fn accepted(what: &str, (claims, proof): &Node, own_claims: bool, detail: String
             detail,
         ));
     }
+    if let Some(requested) = &inputs.only
+        && within(claims, &inputs.all_claims())
+    {
+        return Err(if within(claims, requested) && count(claims) < count(requested) {
+            Finding::medium("api: returned fewer claims than requested", detail)
+        } else {
+            Finding::medium(format!("api: {what}: an invalid request gives covered claims"), detail)
+        });
+    }
     Err(Finding::critical(
         format!("api: {what}: an aggregate over an invalid input verifies"),
         detail,
     ))
+}
+
+/// Whether every claim of `a` is one of `b`'s, and `a`'s DA root is `b`'s or none.
+fn within(a: &AggregateClaims, b: &AggregateClaims) -> bool {
+    a.lean_xmss.iter().all(|c| b.lean_xmss.contains(c))
+        && a.lean_sphincs.iter().all(|c| b.lean_sphincs.contains(c))
+        && a.lean_pcs.iter().all(|c| b.lean_pcs.contains(c))
+        && (a.da_commitment.is_none() || a.da_commitment == b.da_commitment)
+}
+
+fn count(c: &AggregateClaims) -> usize {
+    c.lean_xmss.len() + c.lean_sphincs.len() + c.lean_pcs.len() + usize::from(c.da_commitment.is_some())
 }

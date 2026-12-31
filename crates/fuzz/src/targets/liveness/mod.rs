@@ -3,9 +3,10 @@
 //!
 //! A scenario drawn from a small space is proven by many workers, each in its own tier and thread count, and all must
 //! write the same digest ([`crate::honest::same_everywhere`]). Each shape keeps the fastest time its process has seen,
-//! which a case more than [`SLOWDOWN`] times slower flags ([`on_time`]).
+//! which a case more than `SLOWDOWN` times slower flags ([`on_time`]).
 
-use crate::{Cost, Finding, Outcome, Target};
+use crate::{Cost, Ctx, Finding, Outcome, Target};
+use dispatch::{Tier, TieredProver};
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -54,10 +55,10 @@ const SLOWDOWN: u32 = 5;
 /// A case slower than its shape's fastest by less than this is noise on a shared machine, whatever the ratio.
 const SLACK: Duration = Duration::from_secs(10);
 
-/// `elapsed` for a case of `shape` must be within [`SLOWDOWN`] times the fastest this process has seen for it, or
-/// [`SLACK`] above it. The baseline is the process's own, in its tier and thread count, and a machine whose load
-/// average is past three quarters of its threads judges nothing: a shared machine's load is not a hang. `what` names the
-/// class of shapes in the finding's key.
+/// `elapsed` for a case of `shape` must be within `SLOWDOWN` times the fastest this process has seen for it, or
+/// `SLACK` above it. The baseline is the process's own, in its tier and thread count, and a machine whose load
+/// average is past three quarters of its threads judges nothing: a shared machine's load is not a hang. `what` names
+/// the class of shapes in the finding's key.
 pub fn on_time(what: &str, shape: &str, elapsed: Duration) -> Outcome {
     static FASTEST: Mutex<BTreeMap<String, Duration>> = Mutex::new(BTreeMap::new());
     let key = format!("{what} {shape}");
@@ -89,21 +90,21 @@ pub fn on_time(what: &str, shape: &str, elapsed: Duration) -> Outcome {
     }
 }
 
-/// A tier this build runs here other than this process's, if any.
-pub fn other_tier(src: &mut crate::Source) -> Option<dispatch::Tier> {
-    let here = dispatch::tier();
-    let others: Vec<_> = dispatch::__tiers_here().into_iter().filter(|&t| t != here).collect();
-    (!others.is_empty()).then(|| *src.pick(&others))
-}
-
-/// The program of `ops` with a main frame of `main_frame` cells.
-pub fn program(ops: Vec<isa::Op>, main_frame: u32) -> isa::Program {
-    isa::Program::from(isa::CompiledProgram {
-        prog: ops,
-        hints: Default::default(),
-        main_frame,
-        fn_ranges: Vec::new(),
-        src_lines: Vec::new(),
-        src_files: Vec::new(),
-    })
+/// `f` again in `tier` and in the memory mode `low_memory ^ flip`, then back in `low_memory`: a panic is a finding.
+fn again<T>(
+    ctx: &Ctx,
+    what: &str,
+    tier: Tier,
+    low_memory: bool,
+    flip: bool,
+    f: impl FnOnce() -> T,
+) -> Result<T, Finding> {
+    ctx.note(format!(
+        "{what} in {tier:?}{}",
+        if flip { ", memory mode flipped" } else { "" }
+    ));
+    TieredProver::set_low_memory(low_memory ^ flip);
+    let again = crate::catch(|| dispatch::__with_tier(tier, f));
+    TieredProver::set_low_memory(low_memory);
+    again
 }

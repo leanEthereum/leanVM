@@ -2,14 +2,14 @@
 //! proves the edited stack as if it were honest (`lean_vm_core::cpu::tamper`), in the base tier, which holds the hook.
 //! The edit reaches the constraints a transcript forgery does not: the tables' row relations, the bus, the counts.
 //!
-//! A word some valid witness may hold anything in is never edited ([`free`] gives the reason, which a case notes when
+//! A word some valid witness may hold anything in is never edited (`free` gives the reason, which a case notes when
 //! every word it draws is free). So a proof of an edited witness that verifies is a hole (High, to triage). The prover
 //! may refuse or panic: a malicious prover owes nothing.
 
-use super::draw;
+use super::{draw, prove_in_base};
+use crate::mutate_proof::{agree, walk_both};
 use crate::source::Rng;
-use crate::{Ctx, Finding, Outcome, Source, catch};
-use dispatch::{__with_tier, Tier};
+use crate::{Ctx, Finding, Outcome, Source};
 use lean_vm_core::cpu::tamper;
 use primitives::field::F64;
 use std::cell::RefCell;
@@ -90,11 +90,10 @@ fn free(
     }
 }
 
-/// An edit: its global column, the table and local column it belongs to, its row, and its words.
+/// An edit: its global column, its row, and its words.
 #[derive(Clone)]
 struct Edit {
     column: usize,
-    table: Option<(usize, usize)>,
     row: usize,
     before: u64,
     after: u64,
@@ -143,7 +142,6 @@ fn last_read_zeroed(stack: &mut [F64], windows: &[Option<(usize, usize)>], rows:
             stack[counts + cell] = c;
             let edit = |column: usize, row: usize, before: F64, after: F64| Edit {
                 column,
-                table: table_of(column),
                 row,
                 before: before.0,
                 after: after.0,
@@ -158,7 +156,7 @@ fn last_read_zeroed(stack: &mut [F64], windows: &[Option<(usize, usize)>], rows:
 }
 
 fn what(e: &Edit) -> String {
-    match e.table {
+    match table_of(e.column) {
         Some((t, c)) => format!("table {t} column {c}"),
         None if e.column < NUM_GLOBAL_COLUMNS => format!("global column {}", e.column),
         None => format!("column {}", e.column),
@@ -221,10 +219,8 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
                 _ => rng.next_u64(),
             };
             stack[offset + row] = F64(after);
-            let table = table_of(column);
             record.borrow_mut().0.push(Edit {
                 column,
-                table,
                 row,
                 before,
                 after,
@@ -235,16 +231,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
             edit_at(other, row, &mut rng);
         }
     }));
-    let proved = catch(|| {
-        __with_tier(Tier::base, || {
-            crate::honest::prove(
-                &fixture.program,
-                &fixture.witness,
-                fixture.public_input,
-                honest.log_inv_rate,
-            )
-        })
-    });
+    let proved = prove_in_base(fixture, honest.log_inv_rate);
     tamper::disarm();
     let (edits, reason) = edits.borrow().clone();
     if edits.iter().all(|e| e.before == e.after) {
@@ -256,7 +243,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     }
     let first = what(&edits[0]);
     let proof = match proved {
-        Ok(Ok((proof, _))) => proof,
+        Ok(Ok(proof)) => proof,
         Ok(Err(e)) => {
             ctx.note(format!(
                 "tampering prover refused: {}",
@@ -264,8 +251,12 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
             ));
             return Ok(());
         }
-        Err((_, location)) => {
-            ctx.note(format!("tampering prover panicked at {location}"));
+        Err(panic) => {
+            // The key up to the message: the panic's location.
+            ctx.note(format!(
+                "tampering prover {}",
+                panic.key.split(": ").next().unwrap_or("")
+            ));
             return Ok(());
         }
     };
@@ -278,17 +269,16 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         honest.log_inv_rate,
         shown.join(", ")
     );
-    let bytecode = fixture.program.bytecode();
-    let (verdict, replay) = crate::mutate_proof::walk_both(bytecode, &honest.public_input, &proof, &context)?;
-    crate::mutate_proof::agree(&verdict, &replay, &context)?;
+    let (verdict, replay) = walk_both(fixture.program.bytecode(), &honest.public_input, &proof, &context)?;
+    agree(&verdict, &replay, &context)?;
     match verdict {
-        Err(error) => ctx.note(format!("edited {first} rejected {error:?}")),
-        Ok(_) => {
-            return Err(Finding::high(
-                format!("witness tamper: an edited {first} verifies"),
-                context,
-            ));
+        Err(error) => {
+            ctx.note(format!("edited {first} rejected {error:?}"));
+            Ok(())
         }
+        Ok(_) => Err(Finding::high(
+            format!("witness tamper: an edited {first} verifies"),
+            context,
+        )),
     }
-    Ok(())
 }

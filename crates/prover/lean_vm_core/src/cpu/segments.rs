@@ -185,6 +185,10 @@ fn predict(m: &Mem<'_>, pc: u32, stream: u32, at1: Start, frame1: &[Cell], at2: 
 thread_local! {
     /// Loops this thread dispatched as segments, and merged.
     pub(super) static LOOPS: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
+}
+
+#[cfg(feature = "fuzzing")]
+thread_local! {
     /// The segments of the loops it dispatched.
     static SEGMENTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
@@ -258,6 +262,7 @@ pub(super) fn run(
         #[cfg(any(test, feature = "fuzzing"))]
         {
             LOOPS.with(|l| l.set((l.get().0 + 1, l.get().1 + usize::from(merged))));
+            #[cfg(feature = "fuzzing")]
             SEGMENTS.with(|c| c.set(c.get() + bounds.len() - 1));
         }
         if !merged {

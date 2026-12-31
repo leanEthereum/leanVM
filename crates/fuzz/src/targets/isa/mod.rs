@@ -5,9 +5,9 @@
 //! construction that faults is a finding; an executor panic is one on any program. A loop the executor may run as
 //! parallel segments runs as the serial executor runs it: memory, counts of rows, and, now and then, the proof's bytes.
 
-use crate::honest::{self, Witness, fault_kind};
+use crate::honest::{self, Witness, fault_kind, program};
 use crate::{Cost, Ctx, Finding, Outcome, Source, Target};
-use isa::{CompiledProgram, Op, Program, RHint};
+use isa::{CompiledProgram, Op, Program};
 use primitives::field::F192;
 
 mod asm;
@@ -61,17 +61,6 @@ fn case(prog: asm::Prog, main_frame: u32, public_input: [F192; 2], valid: bool) 
     }
 }
 
-pub fn program(prog: Vec<Op>, hints: std::collections::HashMap<u32, Vec<RHint>>, main_frame: u32) -> Program {
-    Program::from(CompiledProgram {
-        prog,
-        hints,
-        main_frame,
-        fn_ranges: Vec::new(),
-        src_lines: Vec::new(),
-        src_files: Vec::new(),
-    })
-}
-
 /// The program as text (`isa`'s line format), its public input and its witness: what a finding about it shows.
 pub fn repro(case: &Case) -> String {
     let mut out = text(case);
@@ -105,8 +94,8 @@ fn run_random(src: &mut Source, ctx: &Ctx) -> Outcome {
     check(src, ctx, &case, "isa-random")
 }
 
-/// One instruction, operand or hint changed: the program is no longer valid by construction, but the executor must
-/// give an error or a run, and a run proves.
+/// One instruction, operand or hint changed: the program is not valid by construction, but the executor must give
+/// an error or a run, and a run proves.
 fn mutate(src: &mut Source, case: &mut Case) {
     let mut c: CompiledProgram = (*case.program).clone();
     let len = c.prog.len();
@@ -126,29 +115,14 @@ fn mutate(src: &mut Source, case: &mut Case) {
                 Op::Xor { a, b, c } => Op::Mul { a, b, c },
                 Op::Mul { a, b, c } => Op::Xor { a, b: bump(b, src), c },
                 Op::Set { o, k } => Op::Set { o: bump(o, src), k },
-                Op::Deref { o1, o2, o3 } => Op::Deref {
-                    o1,
-                    o2: bump(o2, src),
-                    o3,
-                },
-                Op::Jump { oc, od, of } => Op::Jump { oc: od, od: oc, of },
-                Op::Keccak {
-                    m,
-                    tail,
-                    b8,
-                    cap,
-                    out,
-                    x,
-                    ..
-                } => Op::Keccak {
-                    m,
-                    tail,
-                    b8,
-                    cap,
-                    out,
-                    x,
-                    flags: *src.pick(asm::valid_flags()),
-                },
+                Op::Deref { o1, o2, o3 } => asm::deref(o1, bump(o2, src), o3),
+                Op::Jump { oc, od, of } => asm::jump(od, oc, of),
+                mut op @ Op::Keccak { .. } => {
+                    if let Op::Keccak { flags, .. } = &mut op {
+                        *flags = *src.pick(asm::valid_flags());
+                    }
+                    op
+                }
             };
         }
         2 => {
@@ -172,7 +146,9 @@ fn mutate(src: &mut Source, case: &mut Case) {
         }
         _ => {
             // A hint moved to another pc.
-            let pcs: Vec<u32> = c.hints.keys().copied().collect();
+            // Sorted: a `HashMap`'s order differs between runs.
+            let mut pcs: Vec<u32> = c.hints.keys().copied().collect();
+            pcs.sort_unstable();
             if !pcs.is_empty() {
                 let from = pcs[src.below(pcs.len())];
                 let hs = c.hints.remove(&from).unwrap();

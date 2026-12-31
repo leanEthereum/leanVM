@@ -1,11 +1,13 @@
 //! The `soundness` group: a malicious prover against the native verifier. Each target starts from an honest proof of a
-//! compiled test program ([`crate::honest::fixtures`]) or of the recursion guest, and changes one thing a verifier must notice: the proof's bytes,
-//! a transcript message the prover then stays consistent with, or the statement. Accepting any of them is Critical.
+//! compiled test program ([`crate::honest::fixtures`]) or of the recursion guest, and changes one thing a verifier
+//! must notice: the proof's bytes, a transcript message the prover then stays consistent with, or the statement.
+//! Accepting any of them is Critical.
 
 use crate::honest::{Fixture, fixtures};
-use crate::mutate_proof::{Token, queries, tokens};
+use crate::mutate_proof::{Token, agree, queries, tokens, walk_both};
 use crate::{Cost, Ctx, Finding, Source, Target, catch};
 use aggregation::{AggregateClaims, AggregateProof, OutputClaims, unified_guest};
+use dispatch::{__with_tier, Tier};
 use isa::Program;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -51,7 +53,7 @@ pub static TARGETS: &[&Target] = &[
     },
     &Target {
         name: "soundness-keccak-batch",
-        about: "a Keccak batch proved alone (verify_keccak_batch): the honest proof verifies, and edited tokens, forged messages and another shape are rejected",
+        about: "a Keccak batch proved alone (verify_keccak_batch): the honest proof verifies, and an edited or cut proof, a forged scalar and another shape are rejected",
         cost: Cost::Medium,
         run: keccak_batch::run,
     },
@@ -91,7 +93,7 @@ impl Honest {
                 continue;
             }
             for rate in verifier::MIN_LOG_INV_RATE..=verifier::MAX_LOG_INV_RATE {
-                let honest = catch(|| fixture.proof(rate)).map_err(|(m, l)| Finding::panic(&m, &l))?;
+                let honest = catch(|| fixture.proof(rate))?;
                 if honest == proof {
                     return Ok(true);
                 }
@@ -101,10 +103,23 @@ impl Honest {
     }
 }
 
+/// `f` in the base tier, which holds the provers' tamper hooks, a panic a finding.
+fn in_base<T>(f: impl FnOnce() -> T) -> Result<T, Finding> {
+    catch(|| __with_tier(Tier::base, f))
+}
+
+/// `fixture`'s run proved at `log_inv_rate` in the base tier.
+fn prove_in_base(fixture: &Fixture, log_inv_rate: usize) -> Result<Result<Vec<u8>, String>, Finding> {
+    in_base(|| {
+        crate::honest::prove(&fixture.program, &fixture.witness, fixture.public_input, log_inv_rate)
+            .map(|(proof, _)| proof)
+    })
+}
+
 /// The key of the guest's proofs in the cache, beside the fixtures' indices.
 const GUEST: usize = usize::MAX;
 
-/// The proof of a drawn test program, or now and then of the guest, at a drawn rate, its walks checked once: it
+/// The proof of a drawn test program, or sometimes of the guest, at a drawn rate, its walks checked once: it
 /// verifies, replays to the same summary, and tokenizes. `None` if there is no fixture.
 pub fn draw(src: &mut Source, ctx: &Ctx) -> Result<Option<&'static Honest>, Finding> {
     let all = fixtures(ctx);
@@ -132,8 +147,8 @@ fn guest_proof(ctx: &Ctx, log_inv_rate: usize) -> ([u8; 32], Vec<u8>) {
         let (claims, proof, _) =
             aggregation::aggregate(&[], vec![], signers, vec![], None, OutputClaims::All, log_inv_rate)
                 .expect("an honest aggregate");
-        let _ = std::fs::write(path("claims"), claims.to_bytes());
-        let _ = std::fs::write(path("proof"), proof.to_bytes());
+        crate::write_atomic(&path("claims"), claims.to_bytes());
+        crate::write_atomic(&path("proof"), proof.to_bytes());
         (claims, proof)
     });
     let mut statement = None;
@@ -146,25 +161,19 @@ fn guest_proof(ctx: &Ctx, log_inv_rate: usize) -> ([u8; 32], Vec<u8>) {
 
 pub fn honest(ctx: &Ctx, index: usize, log_inv_rate: usize) -> Result<&'static Honest, Finding> {
     static CACHE: OnceLock<Mutex<HashMap<(usize, usize), &'static Honest>>> = OnceLock::new();
-    if let Some(&honest) = CACHE
-        .get_or_init(Default::default)
-        .lock()
-        .unwrap()
-        .get(&(index, log_inv_rate))
-    {
+    let cache = CACHE.get_or_init(Default::default);
+    if let Some(&honest) = cache.lock().unwrap().get(&(index, log_inv_rate)) {
         return Ok(honest);
     }
     let (name, program, public_input, fixture, proof): (String, &'static Program, _, _, &'static [u8]) =
         if index == GUEST {
             let context = format!("the guest's aggregate at rate {log_inv_rate}");
-            let (public_input, proof) = catch(|| guest_proof(ctx, log_inv_rate))
-                .map_err(|(m, l)| Finding::panic(&m, &l).in_context(&context))?;
+            let (public_input, proof) = catch(|| guest_proof(ctx, log_inv_rate)).map_err(|f| f.in_context(&context))?;
             ("guest".into(), unified_guest(), public_input, None, proof.leak())
         } else {
             let fixture = &fixtures(ctx)[index];
             let context = format!("fixture {} at rate {log_inv_rate}", fixture.name);
-            let proof =
-                catch(|| fixture.proof(log_inv_rate)).map_err(|(m, l)| Finding::panic(&m, &l).in_context(&context))?;
+            let proof = catch(|| fixture.proof(log_inv_rate)).map_err(|f| f.in_context(&context))?;
             let public_input = lean_vm_core::cpu::public_input_bytes(&fixture.public_input);
             (
                 fixture.name.clone(),
@@ -175,8 +184,8 @@ pub fn honest(ctx: &Ctx, index: usize, log_inv_rate: usize) -> Result<&'static H
             )
         };
     let context = format!("{name} at rate {log_inv_rate}");
-    let (verdict, replay) = crate::mutate_proof::walk_both(program.bytecode(), &public_input, proof, &context)?;
-    crate::mutate_proof::agree(&verdict, &replay, &context)?;
+    let (verdict, replay) = walk_both(program.bytecode(), &public_input, proof, &context)?;
+    agree(&verdict, &replay, &context)?;
     let summary = verdict.map_err(|e| Finding::high(format!("honest proof rejected: {e:?}"), context.clone()))?;
     let openings: Vec<_> = summary.read.openings.iter().map(|paths| queries(paths)).collect();
     let announced = 2 + summary.table_rows.len();
@@ -192,11 +201,6 @@ pub fn honest(ctx: &Ctx, index: usize, log_inv_rate: usize) -> Result<&'static H
         summary,
         tokens,
     }));
-    CACHE
-        .get()
-        .unwrap()
-        .lock()
-        .unwrap()
-        .insert((index, log_inv_rate), honest);
+    cache.lock().unwrap().insert((index, log_inv_rate), honest);
     Ok(honest)
 }

@@ -2,7 +2,7 @@
 //! proofs, aggregate proofs and their claims, leanPCS claims and opening proofs, leanXMSS and leanSPHINCS keys and
 //! signatures, LeanDA cells. Decoding never panics and is canonical, and an edited honest input is refused.
 
-use crate::{Cost, Target};
+use crate::{Cost, Finding, Target, catch};
 
 mod aggregate;
 mod lean_da;
@@ -42,3 +42,17 @@ pub static TARGETS: &[&Target] = &[
         run: lean_da::run,
     },
 ];
+
+/// `decode(bytes)`, which must not panic and must encode back to exactly `bytes` when it decodes: Medium `key` if not.
+fn canonical<T>(
+    bytes: &[u8],
+    decode: impl FnOnce(&[u8]) -> Option<T>,
+    encode: impl FnOnce(&T) -> Vec<u8>,
+    key: &str,
+) -> Result<Option<T>, Finding> {
+    let value = catch(|| decode(bytes))?;
+    if value.as_ref().is_some_and(|v| encode(v) != bytes) {
+        return Err(Finding::medium(key, format!("{} bytes", bytes.len())));
+    }
+    Ok(value)
+}

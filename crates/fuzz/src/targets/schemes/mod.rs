@@ -40,21 +40,20 @@ pub fn all(checks: &[(&str, bool)], detail: impl FnOnce() -> String) -> crate::O
     }
 }
 
-/// Critical if `accepted`: a forgery of `what` passed.
-pub fn refuse(accepted: bool, what: &str, detail: impl FnOnce() -> String) -> crate::Outcome {
-    match accepted {
-        true => Err(Finding::critical(format!("{what} accepted"), detail())),
-        false => Ok(()),
-    }
-}
-
 /// `f`, an honest key generation or signature: a panic is High.
 pub fn honest<T>(what: &str, f: impl FnOnce() -> T) -> Result<T, Finding> {
-    crate::catch(f).map_err(|(message, location)| {
-        Finding::panic(&message, &location)
-            .in_context(what)
-            .with_severity(Severity::High)
-    })
+    crate::catch(f).map_err(|f| f.in_context(what).with_severity(Severity::High))
+}
+
+/// `bytes` with a bit flipped, cut short or one byte longer.
+pub fn tamper(src: &mut crate::Source, bytes: &[u8]) -> Vec<u8> {
+    let (mut bad, at) = (bytes.to_vec(), src.below(bytes.len()));
+    match src.below(3) {
+        0 => bad[at] ^= 1 << src.below(8),
+        1 => bad.truncate(at),
+        _ => bad.push(src.u8()),
+    }
+    bad
 }
 
 /// Plain references from `sha3`, nothing shared with the code under test.

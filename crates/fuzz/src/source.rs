@@ -45,6 +45,11 @@ impl Rng {
         if n == 0 { 0 } else { self.next_u64() % n }
     }
 
+    /// [`Self::below`] for an index or a length.
+    pub fn index(&mut self, n: usize) -> usize {
+        self.below(n as u64) as usize
+    }
+
     pub fn fill(&mut self, out: &mut [u8]) {
         for chunk in out.chunks_mut(8) {
             let bytes = self.next_u64().to_le_bytes();
@@ -215,8 +220,7 @@ impl Source {
         }
     }
 
-    /// A field element of `K = GF(2^64)`, often a special one: zero, one, a small g-power (an address, a pc), its
-    /// inverse direction, a single bit.
+    /// A `K` element, often a special one: zero, one, a small power of `g` (an address, a pc), an edge word.
     pub fn f64(&mut self) -> F64 {
         match self.byte() % 8 {
             0 => F64(0),
@@ -246,11 +250,6 @@ impl Source {
             let x = self.f192();
             F192::new(x.c0, x.c1, 0)
         })
-    }
-
-    /// A `K` element, from [`Self::f64`]'s distribution.
-    pub fn k(&mut self) -> verifier::K {
-        verifier::K(self.f64().0)
     }
 
     /// A machine word in the verifier's type, from [`Self::f192`]'s distribution.
@@ -296,72 +295,65 @@ impl Source {
 /// Byte-level edits of a corpus entry, AFL's havoc: what turns one interesting case into its neighbours.
 pub fn mutate(input: &[u8], rng: &mut Rng, other: Option<&[u8]>) -> Vec<u8> {
     let mut out = input.to_vec();
-    let edits = 1 + rng.below(8) as usize;
+    let edits = 1 + rng.index(8);
     for _ in 0..edits {
         let len = out.len();
         match rng.below(11) {
-            0 if len > 0 => {
-                let i = rng.below(len as u64) as usize;
-                out[i] ^= 1 << rng.below(8);
-            }
-            1 if len > 0 => {
-                let i = rng.below(len as u64) as usize;
-                out[i] = rng.next_u64() as u8;
-            }
-            2 if len > 0 => {
-                let i = rng.below(len as u64) as usize;
-                out[i] = [0, 1, 0x7f, 0x80, 0xff][rng.below(5) as usize];
+            op @ (0..=2 | 8) if len > 0 => {
+                // One byte: a bit flipped, any value, an edge, or a small number added.
+                let i = rng.index(len);
+                out[i] = match op {
+                    0 => out[i] ^ 1 << rng.below(8),
+                    1 => rng.next_u64() as u8,
+                    2 => [0, 1, 0x7f, 0x80, 0xff][rng.index(5)],
+                    _ => out[i].wrapping_add((rng.below(17) as u8).wrapping_sub(8)),
+                };
             }
             3 if len > 1 => {
                 // Delete a run.
-                let i = rng.below(len as u64) as usize;
-                let n = 1 + rng.below((len - i).min(32) as u64) as usize;
+                let i = rng.index(len);
+                let n = 1 + rng.index((len - i).min(32));
                 out.drain(i..(i + n).min(len));
             }
             4 => {
                 // Insert random bytes.
-                let i = rng.below(len as u64 + 1) as usize;
-                let n = 1 + rng.below(16) as usize;
+                let i = rng.index(len + 1);
+                let n = 1 + rng.index(16);
                 let bytes: Vec<u8> = (0..n).map(|_| rng.next_u64() as u8).collect();
                 out.splice(i..i, bytes);
             }
             5 if len > 1 => {
                 // Duplicate a run.
-                let i = rng.below(len as u64) as usize;
-                let n = 1 + rng.below((len - i).min(32) as u64) as usize;
+                let i = rng.index(len);
+                let n = 1 + rng.index((len - i).min(32));
                 let run: Vec<u8> = out[i..(i + n).min(len)].to_vec();
-                let j = rng.below(out.len() as u64 + 1) as usize;
+                let j = rng.index(out.len() + 1);
                 out.splice(j..j, run);
             }
             6 if len >= 8 => {
                 // An interesting word.
-                let i = rng.below(len as u64 - 7) as usize;
-                let word: u64 = [0, 1, u64::MAX, 1 << 63, u32::MAX as u64, rng.next_u64()][rng.below(6) as usize];
+                let i = rng.index(len - 7);
+                let word: u64 = [0, 1, u64::MAX, 1 << 63, u32::MAX as u64, rng.next_u64()][rng.index(6)];
                 out[i..i + 8].copy_from_slice(&word.to_le_bytes());
             }
             7 if len > 0 => {
                 // Truncate: the tail seed takes over from here.
-                out.truncate(rng.below(len as u64) as usize);
-            }
-            8 if len > 0 => {
-                // Small arithmetic on one byte.
-                let i = rng.below(len as u64) as usize;
-                out[i] = out[i].wrapping_add((rng.below(17) as u8).wrapping_sub(8));
+                out.truncate(rng.index(len));
             }
             9 => {
                 if let Some(other) = other.filter(|o| !o.is_empty()) {
                     // Splice in a run of another entry.
-                    let i = rng.below(other.len() as u64) as usize;
-                    let n = 1 + rng.below((other.len() - i).min(256) as u64) as usize;
-                    let j = rng.below(out.len() as u64 + 1) as usize;
+                    let i = rng.index(other.len());
+                    let n = 1 + rng.index((other.len() - i).min(256));
+                    let j = rng.index(out.len() + 1);
                     let end = (j + n).min(out.len());
                     out.splice(j..end, other[i..i + n].iter().copied());
                 }
             }
             _ if len > 1 => {
                 // Swap two bytes.
-                let i = rng.below(len as u64) as usize;
-                let j = rng.below(len as u64) as usize;
+                let i = rng.index(len);
+                let j = rng.index(len);
                 out.swap(i, j);
             }
             _ => {}

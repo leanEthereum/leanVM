@@ -32,6 +32,7 @@ Everything else, leaves first (the shared crates):
 
 - `guest/digests.txt`: the hashes of the compiled guest and of its Lean sources; the guest is `formal/Proofs/lean_vm/LeanVM/Guest/Program/`, in the Lean DSL (`formal/Proofs/lean_vm/LeanVM/Dsl/README.md`).
 - `bench/`: the benchmark CLI, `leanvm-bench`.
+- `crates/fuzz/` and `fuzz/`: the fuzzer (`crates/fuzz/README.md`), its own workspace like `bindings/`, the only crate that enables the `fuzzing` feature of `fiat_shamir_prover`, `lean_vm_core`, `pcs` and `aggregation`.
 - `.agents/skills/`: the skills ("Skills" below), with stubs in `.claude/skills/` for Claude Code.
 - `bindings/`: language bindings of the schemes, leanPCS and aggregation. A separate Cargo workspace: run cargo from `bindings/`, see `bindings/README.md`.
 - `doc/leanvm/`: the LaTeX spec. `cd doc/leanvm && latexmk -pdf main.tex` builds into the gitignored `.build/` (delete it if latexmk fails oddly). Sections `body/01` to `10`, annexes `a` (ring switching), `b` (PCS), `c` (Keccak GKR), `d` (NTT). Run `make-drafts.sh` after adding, renaming or renumbering a section.
@@ -59,6 +60,7 @@ Rules:
 - **The layout** (`crates/verifier`'s `layout.rs`, which the prover and `aggregation` read): the prover's tables and all three verifiers. `column_kappa_sources`, the guest's form of the column sizes, evaluates to `column_kappas` (`column_kappa_sources_are_the_stack`).
 - **A rename in the leanVM document**: the prover, `crates/verifier`, the Lean verifier and the guest.
 - **A prover crate's manifest, a new one, or `keccak256`'s manifest**: `crates/tiers/generate.sh`, then run it.
+- **A prover crate's `fuzzing` feature, added or removed**: the crate in `generate.sh`'s list of the features each copy declares.
 - **A new `cfg(target_feature)` gate in the prover or `keccak256`**: the feature in `generate.sh`'s `gated` and in a tier, or, for an architecture's baseline (`sse2`, `neon`), in its exception list; `generate.sh` fails until then.
 - **The shared crates' public API or their dependencies**: `bindings/` (`bindings-ci.yml`), and `bindings/Cargo.lock` for dependencies. `bindings-ci.yml` runs on a pull request only when it changes the bindings, what they link, a crate's manifest or `Cargo.lock`. A change to the sources of `crates/` alone reaches them in its nightly run, and `nightly-status.yml` keeps main red until a nightly or a manual run of it on main passes. A changed `lpq_*` signature of the C library renames its marker `lpq_abi_N` (the header says how) and is followed in the header's three copies, in the five bindings that link it and in `bindings/native/scripts/aggregate-smoke.py`.
 

@@ -11,8 +11,8 @@ mod supervisor;
 mod worker;
 
 use clap::{Parser, Subcommand};
-use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 use store::{CaseInput, Store};
 
@@ -39,8 +39,8 @@ enum Command {
         #[arg(long)]
         jobs: Option<usize>,
         /// `30m`, `8h`, `2d`; forever if omitted.
-        #[arg(long)]
-        duration: Option<String>,
+        #[arg(long, value_parser = parse_duration)]
+        duration: Option<Duration>,
         /// Base seed; random if omitted (it is logged in `<out>/campaign.txt`).
         #[arg(long)]
         seed: Option<u64>,
@@ -116,8 +116,8 @@ enum Command {
         #[arg(long)]
         corpus_only: bool,
         /// Exit with status 1 if a finding at least this severe reproduces or appears (`critical`, `high`, `medium`, `low`).
-        #[arg(long, default_value = "medium")]
-        fail_on: String,
+        #[arg(long, default_value = "medium", value_parser = parse_severity)]
+        fail_on: fuzz::Severity,
     },
     /// Prove every fixture at every rate in every tier this build runs here and print one digest line per proof.
     /// Proofs are deterministic: tiers that differ fail here, and two machines, thread counts or builds must print the
@@ -135,8 +135,8 @@ enum Command {
         #[arg(long, default_value = "fuzz-out")]
         out: PathBuf,
         /// Exit with status 1 if any unsuppressed finding is at least this severe (`critical`, `high`, `medium`, `low`).
-        #[arg(long)]
-        fail_on: Option<String>,
+        #[arg(long, value_parser = parse_severity)]
+        fail_on: Option<fuzz::Severity>,
     },
     /// One worker process (the supervisor spawns these).
     #[command(hide = true)]
@@ -149,27 +149,28 @@ enum Command {
         out: PathBuf,
         #[arg(long)]
         seed: u64,
-        #[arg(long, default_value_t = 1)]
+        #[arg(long)]
         depth: u8,
-        #[arg(long, default_value_t = 600)]
+        #[arg(long)]
         max_secs: u64,
-        #[arg(long, default_value_t = u64::MAX)]
-        max_cases: u64,
     },
 }
 
-fn parse_duration(s: &str) -> Duration {
+fn parse_duration(s: &str) -> Result<Duration, String> {
     let (num, unit) = s.split_at(s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len()));
-    let n: u64 = num.parse().unwrap_or_else(|_| panic!("bad duration `{s}`"));
-    Duration::from_secs(
-        n * match unit {
-            "" | "s" => 1,
-            "m" => 60,
-            "h" => 3600,
-            "d" => 86400,
-            _ => panic!("bad duration unit in `{s}`"),
-        },
-    )
+    let n: u64 = num.parse().map_err(|_| format!("bad duration `{s}`"))?;
+    let unit = match unit {
+        "" | "s" => 1,
+        "m" => 60,
+        "h" => 3600,
+        "d" => 86400,
+        _ => return Err(format!("bad duration unit in `{s}`")),
+    };
+    Ok(Duration::from_secs(n * unit))
+}
+
+fn parse_severity(s: &str) -> Result<fuzz::Severity, String> {
+    fuzz::Severity::parse(s).ok_or_else(|| "a severity: critical, high, medium or low".into())
 }
 
 fn select(spec: &str, exclude: &str) -> Vec<&'static fuzz::Target> {
@@ -253,17 +254,13 @@ fn main() {
                 chosen.iter().map(|t| t.name).collect::<Vec<_>>().join(",")
             );
             eprint!("{line}");
-            let _ = std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(out.join("campaign.txt"))
-                .and_then(|mut f| std::io::Write::write_all(&mut f, line.as_bytes()));
+            store::append(&out.join("campaign.txt"), line.as_bytes());
             supervisor::run(
                 &store,
                 supervisor::CampaignArgs {
                     targets: chosen,
                     jobs,
-                    duration: duration.as_deref().map(parse_duration),
+                    duration,
                     seed,
                     depth,
                     slice: Duration::from_secs(slice),
@@ -332,16 +329,15 @@ fn main() {
             corpus_only,
             fail_on,
         } => {
-            let level = fuzz::Severity::parse(&fail_on).expect("a severity: critical, high, medium or low");
             let store = Store::new(&out);
             let chosen = select(&targets, "");
             let mut failing = false;
             if !corpus_only {
-                failing |= replay_findings(&store, &chosen, level);
+                failing |= replay_findings(&store, &chosen, fail_on);
             }
             if !findings_only {
                 fuzz::pick::init();
-                failing |= with_big_stack(move || replay_corpus(&store, &chosen, level));
+                failing |= with_big_stack(move || replay_corpus(&store, &chosen, fail_on));
             }
             if failing {
                 std::process::exit(1);
@@ -365,8 +361,8 @@ fn main() {
             }
             if let Some(path) = compare {
                 let before = std::fs::read_to_string(&path).expect("read the earlier fingerprint");
-                let before: std::collections::BTreeSet<&str> = before.lines().collect();
-                let now: std::collections::BTreeSet<&str> = lines.iter().map(String::as_str).collect();
+                let before: BTreeSet<&str> = before.lines().collect();
+                let now: BTreeSet<&str> = lines.iter().map(String::as_str).collect();
                 for line in before.difference(&now) {
                     eprintln!("- {line}");
                     failing = true;
@@ -383,11 +379,10 @@ fn main() {
         Command::Report { out, fail_on } => {
             let store = Store::new(&out);
             print_report(&store);
-            if let Some(level) = fail_on {
-                let level = fuzz::Severity::parse(&level).expect("a severity: critical, high, medium or low");
-                if store.findings().iter().any(|(severity, ..)| *severity <= level) {
-                    std::process::exit(1);
-                }
+            if let Some(level) = fail_on
+                && store.findings().iter().any(|(severity, ..)| *severity <= level)
+            {
+                std::process::exit(1);
             }
         }
         Command::Worker {
@@ -397,7 +392,6 @@ fn main() {
             seed,
             depth,
             max_secs,
-            max_cases,
         } => {
             fuzz::pick::init();
             let t = target(&name);
@@ -409,7 +403,6 @@ fn main() {
                         id,
                         seed,
                         depth,
-                        max_cases,
                         max_time: Duration::from_secs(max_secs),
                     },
                 )
@@ -561,7 +554,7 @@ fn process_level(key: &str) -> bool {
 }
 
 /// The finding key `input` reproduces, from a subprocess so crashes count.
-fn key_of(name: &str, input: &[u8], out: &std::path::Path, scratch: &std::path::Path) -> String {
+fn key_of(name: &str, input: &[u8], out: &Path, scratch: &Path) -> String {
     std::fs::write(scratch, input).expect("write scratch input");
     let stdout_file = scratch.with_extension("stdout");
     let mut child = std::process::Command::new(std::env::current_exe().unwrap())
@@ -594,22 +587,18 @@ fn key_of(name: &str, input: &[u8], out: &std::path::Path, scratch: &std::path::
 }
 
 /// Delta debugging on the input bytes: remove chunks, then zero bytes, keeping each edit that keeps the key.
-fn minimize(name: &str, input: &std::path::Path, out: &std::path::Path, output: Option<PathBuf>) {
+fn minimize(name: &str, input: &Path, out: &Path, output: Option<PathBuf>) {
     let case = CaseInput::decode(&std::fs::read(input).expect("read input"));
     let scratch = std::env::temp_dir().join(format!("leanvm-fuzz-min-{}", std::process::id()));
-    // A case with a tail replays from its consumed bytes once recorded: start from the case file itself.
     let mut best = case.encode();
     let key = key_of(name, &best, out, &scratch);
     assert_ne!(key, "-", "the input does not reproduce a finding");
     println!("key: {key}");
-    // First drop the tail seed if the prefix alone keeps the key.
-    let raw = case.prefix.clone();
-    if case.tail_seed.is_some() && key_of(name, &raw, out, &scratch) == key {
-        best = raw;
-    }
-    if best.starts_with(b"LVFZ1") {
+    // A case without a tail seed, or whose prefix alone keeps the key, shrinks as raw bytes.
+    if case.tail_seed.is_some() && key_of(name, &case.prefix, out, &scratch) != key {
         println!("the finding needs its tail seed; keeping the case file");
     } else {
+        best = case.prefix;
         let mut chunk = best.len().next_power_of_two();
         while chunk >= 1 {
             let mut i = 0;

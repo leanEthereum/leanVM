@@ -22,7 +22,7 @@ const MAX_CASES: usize = 8;
 const MAGIC: &[u8; 5] = b"LVFZ1";
 
 /// A case: the prefix it reads first and the seed of the tail after it, if any.
-#[derive(Clone, Debug)]
+#[derive(Default)]
 pub struct CaseInput {
     pub prefix: Vec<u8>,
     pub tail_seed: Option<u64>,
@@ -73,10 +73,19 @@ fn glob_prefix(pattern: &str, text: &str) -> bool {
 }
 
 /// FNV-1a, for file names: stable across builds and platforms.
-pub fn hash(bytes: &[u8]) -> u64 {
+fn hash(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &b| {
         (h ^ b as u64).wrapping_mul(0x0100_0000_01b3)
     })
+}
+
+/// Append `bytes` to `path`, creating it.
+pub fn append(path: &Path, bytes: &[u8]) {
+    let _ = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .and_then(|mut f| f.write_all(bytes));
 }
 
 pub struct Store {
@@ -115,39 +124,31 @@ impl Store {
     /// Record a finding, `env` the environment its case ran in. Returns whether its key is new to the campaign.
     pub fn record(&self, target: &str, finding: &Finding, case: &CaseInput, env: &str) -> bool {
         let suppressed = self.suppressed(target, &finding.key);
+        let severity = if suppressed {
+            "suppressed"
+        } else {
+            finding.severity.as_str()
+        };
         let dir = self
             .out
             .join("findings")
-            .join(if suppressed {
-                "suppressed"
-            } else {
-                finding.severity.as_str()
-            })
+            .join(severity)
             .join(target)
             .join(format!("{:016x}", hash(finding.key.as_bytes())));
         // Creating the directory is the lock: exactly one recorder writes the first report.
         let new = fs::create_dir_all(dir.parent().unwrap()).is_ok() && fs::create_dir(&dir).is_ok();
-        let cases = fs::read_dir(&dir).map_or(0, |d| d.count());
-        if cases <= MAX_CASES {
-            let _ = fs::write(dir.join(format!("case-{}.bin", hash(&case.encode()))), case.encode());
+        let encoded = case.encode();
+        let case_file = dir.join(format!("case-{}.bin", hash(&encoded)));
+        if fs::read_dir(&dir).map_or(0, |d| d.count()) <= MAX_CASES {
+            let _ = fs::write(&case_file, &encoded);
         }
-        let hits = dir.join("hits");
-        let _ = fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&hits)
-            .and_then(|mut f| f.write_all(b"."));
+        append(&dir.join("hits"), b".");
         // The environments it reproduced in: a finding in one tier or at one thread count alone says where to look.
         let envs = dir.join("envs.txt");
         if !fs::read_to_string(&envs).is_ok_and(|seen| seen.lines().any(|line| line == env)) {
-            let _ = fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(&envs)
-                .and_then(|mut f| writeln!(f, "{env}"));
+            append(&envs, format!("{env}\n").as_bytes());
         }
         if new {
-            let case_file = dir.join(format!("case-{}.bin", hash(&case.encode())));
             let report = format!(
                 "target:   {target}\nseverity: {}\nkey:      {}\n\nreproduce:\n  {env} cargo leanvm-fuzz repro {target} --input {}\n\n{}\n",
                 finding.severity.as_str(),
@@ -200,26 +201,15 @@ impl Store {
     pub fn add_to_corpus(&self, target: &str, input: &[u8], notes: &[String]) {
         let dir = self.corpus_dir(target);
         let _ = fs::write(dir.join(format!("{:016x}.bin", hash(input))), input);
-        if let Ok(mut log) = fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(dir.join("notes.log"))
-        {
-            let _ = log.write_all(
-                notes
-                    .iter()
-                    .map(|n| format!("{}\n", n.replace('\n', " ")))
-                    .collect::<String>()
-                    .as_bytes(),
-            );
-        }
+        let lines: String = notes.iter().map(|n| format!("{}\n", n.replace('\n', " "))).collect();
+        append(&dir.join("notes.log"), lines.as_bytes());
     }
 
     /// Every recorded finding: severity, target, key, hits, directory.
     pub fn findings(&self) -> Vec<(Severity, String, String, usize, PathBuf)> {
         let mut out = Vec::new();
         let root = self.out.join("findings");
-        for severity in [Severity::Critical, Severity::High, Severity::Medium, Severity::Low] {
+        for severity in Severity::ALL {
             let Ok(targets) = fs::read_dir(root.join(severity.as_str())) else {
                 continue;
             };

@@ -1,8 +1,9 @@
 //! `liveness-lean-pcs`: commit and open at a drawn variable count, words and point; the claim's value is the
 //! polynomial's, the opening proof verifies, and another tier or memory mode, or another process, gives the same bytes.
 
-use super::{on_time, other_tier};
+use super::{again, on_time};
 use crate::honest::same_everywhere;
+use crate::pick::other_tier;
 use crate::{Ctx, Finding, Outcome, Rng, Source, catch};
 use dispatch::TieredProver;
 use lean_pcs::{LeanPcsClaim, MAX_VARIABLES, MIN_VARIABLES};
@@ -51,8 +52,8 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
 
     let point = point(&mut Source::from_seed(seed ^ 0x5eed), n, point_kind);
     let start = Instant::now();
-    let (claim, proof) = commit_open(n, seed, words_kind, &point).map_err(|(message, location)| {
-        let f = Finding::panic(&message, &location).in_context("liveness: leanPCS commit or open panics");
+    let (claim, proof) = commit_open(n, seed, words_kind, &point).map_err(|f| {
+        let f = f.in_context("liveness: leanPCS commit or open panics");
         Finding::high(f.key, detail(&f.detail))
     })?;
     let elapsed = start.elapsed();
@@ -89,15 +90,10 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     {
         // The other tier, and now and then the other memory mode.
         let flip = src.bool();
-        ctx.note(format!(
-            "recheck in {other:?}{}",
-            if flip { ", memory mode flipped" } else { "" }
-        ));
-        TieredProver::set_low_memory(low_memory ^ flip);
-        let again = catch(|| dispatch::__with_tier(other, || commit_open(n, seed, words_kind, &point)));
-        TieredProver::set_low_memory(low_memory);
-        let same = matches!(&again, Ok(Ok((c, p))) if *c == claim && *p == proof);
-        if !same {
+        let again = again(ctx, "recheck", other, low_memory, flip, || {
+            commit_open(n, seed, words_kind, &point)
+        });
+        if !matches!(&again, Ok(Ok((c, p))) if *c == claim && *p == proof) {
             return Err(Finding::high(
                 "determinism: leanPCS proves differently in another tier or memory mode",
                 detail(&format!("{other:?}, low memory {}", low_memory ^ flip)),
@@ -108,7 +104,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
 }
 
 /// Commit to the words and open at `point`, a panic caught.
-fn commit_open(n: usize, seed: u64, kind: usize, point: &[E]) -> Result<(LeanPcsClaim, Vec<u8>), (String, String)> {
+fn commit_open(n: usize, seed: u64, kind: usize, point: &[E]) -> Result<(LeanPcsClaim, Vec<u8>), Finding> {
     catch(|| lean_pcs::open(lean_pcs::commit(words(n, seed, kind)), point))
 }
 

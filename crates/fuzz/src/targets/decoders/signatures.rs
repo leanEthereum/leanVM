@@ -37,76 +37,46 @@ fn judge(accepted: bool, honest: bool, scheme: &str, part: usize, at: usize, ctx
 }
 
 pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
-    let panic = |(m, l): (String, String)| Finding::panic(&m, &l);
     let part = src.below(3);
+    // One case against a scheme's module, its key and signature types, its name and its honest signatures.
+    macro_rules! case {
+        ($scheme:ident, $pk:ident, $sig:ident, $name:literal, $signers:expr) => {{
+            let (pk, message, signature) = src.pick(&$signers).clone();
+            let mut bytes = (pk.to_bytes(), message, signature.to_bytes());
+            if src.chance(1, 4) {
+                // Garbage: bijective decoding, no panic, refused.
+                let pk_bytes: [u8; $scheme::PUB_KEY_SIZE] = src.bulk($scheme::PUB_KEY_SIZE).try_into().unwrap();
+                let sig_bytes: [u8; $scheme::SIG_SIZE] = src.bulk($scheme::SIG_SIZE).try_into().unwrap();
+                let (pk, sig) = catch(|| {
+                    (
+                        $scheme::$pk::from_bytes(&pk_bytes),
+                        $scheme::$sig::from_bytes(&sig_bytes),
+                    )
+                })?;
+                if pk.to_bytes() != pk_bytes || sig.to_bytes() != sig_bytes {
+                    return Err(Finding::medium(
+                        concat!("decode: a ", $name, " key or signature decodes non-canonically"),
+                        "",
+                    ));
+                }
+                if catch(|| $scheme::verify(&pk, &message, &sig))? {
+                    return Err(Finding::critical(concat!($name, ": a garbage signature verifies"), ""));
+                }
+                ctx.note(concat!($name, " garbage refused"));
+                return Ok(());
+            }
+            let honest = $scheme::verify(&pk, &message, &signature);
+            let at = edit([&mut bytes.0[..], &mut bytes.1[..], &mut bytes.2[..]][part], src);
+            let accepted = catch(|| {
+                let (pk, sig) = ($scheme::$pk::from_bytes(&bytes.0), $scheme::$sig::from_bytes(&bytes.2));
+                $scheme::verify(&pk, &bytes.1, &sig)
+            })?;
+            judge(accepted, honest, $name, part, at, ctx)
+        }};
+    }
     if src.bool() {
-        let (pk, message, signature) = src.pick(&get_signers(2)).clone();
-        let mut bytes = (pk.to_bytes().to_vec(), message.to_vec(), signature.to_bytes().to_vec());
-        if src.chance(1, 4) {
-            // Garbage: bijective decoding, no panic, refused.
-            let pk_bytes: [u8; lean_xmss::PUB_KEY_SIZE] = src.bulk(lean_xmss::PUB_KEY_SIZE).try_into().unwrap();
-            let sig_bytes: [u8; lean_xmss::SIG_SIZE] = src.bulk(lean_xmss::SIG_SIZE).try_into().unwrap();
-            let (pk, sig) = catch(|| {
-                (
-                    lean_xmss::LeanXmssPublicKey::from_bytes(&pk_bytes),
-                    lean_xmss::LeanXmssSignature::from_bytes(&sig_bytes),
-                )
-            })
-            .map_err(panic)?;
-            if pk.to_bytes() != pk_bytes || sig.to_bytes() != sig_bytes {
-                return Err(Finding::medium(
-                    "decode: a leanXMSS key or signature decodes non-canonically",
-                    "",
-                ));
-            }
-            if catch(|| lean_xmss::verify(&pk, &message, &sig)).map_err(panic)? {
-                return Err(Finding::critical("leanXMSS: a garbage signature verifies", ""));
-            }
-            ctx.note("leanXMSS garbage refused");
-            return Ok(());
-        }
-        let honest = lean_xmss::verify(&pk, &message, &signature);
-        let at = edit([&mut bytes.0, &mut bytes.1, &mut bytes.2][part], src);
-        let accepted = catch(|| {
-            let pk = lean_xmss::LeanXmssPublicKey::from_bytes(&bytes.0.clone().try_into().unwrap());
-            let sig = lean_xmss::LeanXmssSignature::from_bytes(&bytes.2.clone().try_into().unwrap());
-            lean_xmss::verify(&pk, &bytes.1.clone().try_into().unwrap(), &sig)
-        })
-        .map_err(panic)?;
-        judge(accepted, honest, "leanXMSS", part, at, ctx)
+        case! { lean_xmss, LeanXmssPublicKey, LeanXmssSignature, "leanXMSS", get_signers(2) }
     } else {
-        let (pk, message, signature) = src.pick(&get_lean_sphincs_signers(2)).clone();
-        let mut bytes = (pk.to_bytes().to_vec(), message.to_vec(), signature.to_bytes().to_vec());
-        if src.chance(1, 4) {
-            let pk_bytes: [u8; lean_sphincs::PUB_KEY_SIZE] = src.bulk(lean_sphincs::PUB_KEY_SIZE).try_into().unwrap();
-            let sig_bytes: [u8; lean_sphincs::SIG_SIZE] = src.bulk(lean_sphincs::SIG_SIZE).try_into().unwrap();
-            let (pk, sig) = catch(|| {
-                (
-                    lean_sphincs::LeanSphincsPublicKey::from_bytes(&pk_bytes),
-                    lean_sphincs::LeanSphincsSignature::from_bytes(&sig_bytes),
-                )
-            })
-            .map_err(panic)?;
-            if pk.to_bytes() != pk_bytes || sig.to_bytes() != sig_bytes {
-                return Err(Finding::medium(
-                    "decode: a leanSPHINCS key or signature decodes non-canonically",
-                    "",
-                ));
-            }
-            if catch(|| lean_sphincs::verify(&pk, &message, &sig)).map_err(panic)? {
-                return Err(Finding::critical("leanSPHINCS: a garbage signature verifies", ""));
-            }
-            ctx.note("leanSPHINCS garbage refused");
-            return Ok(());
-        }
-        let honest = lean_sphincs::verify(&pk, &message, &signature);
-        let at = edit([&mut bytes.0, &mut bytes.1, &mut bytes.2][part], src);
-        let accepted = catch(|| {
-            let pk = lean_sphincs::LeanSphincsPublicKey::from_bytes(&bytes.0.clone().try_into().unwrap());
-            let sig = lean_sphincs::LeanSphincsSignature::from_bytes(&bytes.2.clone().try_into().unwrap());
-            lean_sphincs::verify(&pk, &bytes.1.clone().try_into().unwrap(), &sig)
-        })
-        .map_err(panic)?;
-        judge(accepted, honest, "leanSPHINCS", part, at, ctx)
+        case! { lean_sphincs, LeanSphincsPublicKey, LeanSphincsSignature, "leanSPHINCS", get_lean_sphincs_signers(2) }
     }
 }

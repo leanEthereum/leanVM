@@ -46,11 +46,7 @@ impl Fixtures {
             Some(children) if children.len() == PLANS.len() && children.iter().all(|(c, p)| p.verify(c)) => children,
             _ => {
                 let children = build(&xmss, &sphincs)?;
-                // Several workers may build at once: each writes whole files, and a rename is atomic.
-                let tmp = path.with_extension(format!("{}", std::process::id()));
-                if std::fs::write(&tmp, encode(&children)).is_ok() {
-                    let _ = std::fs::rename(&tmp, &path);
-                }
+                crate::write_atomic(&path, encode(&children));
                 children
             }
         };

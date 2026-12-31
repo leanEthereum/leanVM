@@ -9,8 +9,10 @@ use super::coverage::plan_coverage;
 use super::deferred::{DeferredBytecodeClaim, aggregate_deferred_claims, bytecode_sums};
 use super::error::AggregateError;
 use super::guest::{fiat_shamir_iv_scalars, unified_guest};
+#[cfg(feature = "fuzzing")]
+use super::hints::{EXECUTE_ONLY, RUN};
 #[cfg(any(test, feature = "fuzzing"))]
-use super::hints::{EXECUTE_ONLY, FORGE, REFUSAL, RUN};
+use super::hints::{FORGE, REFUSAL};
 use super::hints::{Hints, lean_sphincs_hints, lean_xmss_hints};
 use super::lean_pcs_opening_proofs::lean_pcs_hints;
 use super::proof::{AggregateProof, is_sorted};
@@ -356,7 +358,7 @@ pub fn aggregate(
     if let Some(forge) = FORGE.with(|forge| forge.borrow_mut().take()) {
         forge(&mut hints);
     }
-    #[cfg(any(test, feature = "fuzzing"))]
+    #[cfg(feature = "fuzzing")]
     if EXECUTE_ONLY.with(|e| e.replace(false)) {
         let run = lean_vm_core::cpu::execute(unified_guest(), &hints.0, statement_digest(&claims, &defer));
         let run = run

@@ -3,8 +3,9 @@
 //! no codeword kept; openings from `fiat_shamir_prover::merkle::open` read back by `verifier::Transcript`, refused once
 //! edited.
 
-use super::reference::{keccak256, shake_root, shake40};
-use super::{all, in_tiers, refuse, words};
+use super::reference::{keccak256, root, shake40};
+use super::{all, in_tiers, words};
+use crate::refuse;
 use crate::{Ctx, Outcome, Source};
 use dispatch::TieredProver;
 use fiat_shamir_prover::ProverState;
@@ -49,13 +50,6 @@ fn le(words: &[u64]) -> Vec<u8> {
     words.iter().flat_map(|w| w.to_le_bytes()).collect()
 }
 
-fn keccak_root(mut level: Vec<[u8; 32]>) -> [u8; 32] {
-    while level.len() > 1 {
-        level = level.chunks(2).map(|p| keccak256(&[p[0], p[1]].concat())).collect();
-    }
-    level[0]
-}
-
 /// Restores `pcs::whir`'s bound on a kept codeword, by a panic too.
 struct Restore;
 
@@ -78,7 +72,7 @@ fn keccak_commit(src: &mut Source, ctx: &Ctx) -> Outcome {
     let message = words(src, lanes << log_rows);
     let keep = *src.pick(&[1 << 32, 0, 1 << 12]);
     ctx.note(format!("keep {keep}"));
-    let root = {
+    let got = {
         let _restore = Restore;
         pcs::whir::__set_keep_codeword_max_bytes(keep);
         let message: Vec<F64> = message.iter().copied().map(F64).collect();
@@ -86,13 +80,14 @@ fn keccak_commit(src: &mut Source, ctx: &Ctx) -> Outcome {
             .0
             .root
     };
-    let want = keccak_root(
+    let want = root(
         leaves(&message, log_rows, k)
             .iter()
             .map(|leaf| keccak256(&le(leaf)))
             .collect(),
+        keccak256,
     );
-    all(&[("pcs::whir::commit", root == want)], || {
+    all(&[("pcs::whir::commit", got == want)], || {
         format!("2^{log_rows} rows of {lanes} lanes at rate {rate}, keeping {keep} bytes: {message:x?}")
     })
 }
@@ -103,7 +98,10 @@ fn shake_commit(src: &mut Source, ctx: &Ctx) -> Outcome {
     let rate = src.range(1, (k - 1).min(3));
     let log_rows = k - rate;
     let w = words(src, 1 << (log_rows + INITIAL_FOLDING_FACTOR));
-    let want = shake_root(leaves(&w, log_rows, k).iter().map(|leaf| shake40(&le(leaf))).collect());
+    let want = root(
+        leaves(&w, log_rows, k).iter().map(|leaf| shake40(&le(leaf))).collect(),
+        shake40,
+    );
     let detail = format!("2^{log_rows} rows at rate {rate}: {w:x?}");
     in_tiers("commit_shake", &want, &detail, || {
         TieredProver::commit_shake(&w, rate).1
@@ -114,8 +112,8 @@ fn shake_commit(src: &mut Source, ctx: &Ctx) -> Outcome {
 /// transcript; then one byte of the opening edited, or the proof cut or extended, and refused.
 fn openings(src: &mut Source, ctx: &Ctx) -> Outcome {
     let (height, leaf_words, shake) = (src.range(0, 12), src.range(1, 20), src.bool());
-    let rows: Vec<Vec<u64>> = (0..1usize << height).map(|_| words(src, leaf_words)).collect();
     let n = 1usize << height;
+    let rows: Vec<Vec<u64>> = (0..n).map(|_| words(src, leaf_words)).collect();
     let queries: Vec<usize> = (0..src.range(1, 40)).map(|_| src.below(n)).collect();
     ctx.note(format!(
         "open {} height {}",
@@ -123,26 +121,13 @@ fn openings(src: &mut Source, ctx: &Ctx) -> Outcome {
         height.min(4)
     ));
     // Each level of the tree, leaves first, as byte digests.
-    let pair = |a: &[u8], b: &[u8]| {
-        if shake {
-            shake40(&[a, b].concat()).to_vec()
-        } else {
-            keccak256(&[a, b].concat()).to_vec()
-        }
+    let hash = |bytes: &[u8]| match shake {
+        true => shake40(bytes).to_vec(),
+        false => keccak256(bytes).to_vec(),
     };
-    let mut levels = vec![
-        rows.iter()
-            .map(|r| {
-                if shake {
-                    shake40(&le(r)).to_vec()
-                } else {
-                    keccak256(&le(r)).to_vec()
-                }
-            })
-            .collect::<Vec<_>>(),
-    ];
+    let mut levels = vec![rows.iter().map(|r| hash(&le(r))).collect::<Vec<_>>()];
     while levels.last().unwrap().len() > 1 {
-        let up = levels.last().unwrap().chunks(2).map(|p| pair(&p[0], &p[1])).collect();
+        let up = levels.last().unwrap().chunks(2).map(|p| hash(&p.concat())).collect();
         levels.push(up);
     }
     let root = levels[height][0].clone();

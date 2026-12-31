@@ -12,6 +12,13 @@ pub fn tiers_here() -> Vec<Tier> {
     dispatch::__tiers_here()
 }
 
+/// A tier this build runs here other than this process's, if any.
+pub fn other_tier(src: &mut crate::Source) -> Option<Tier> {
+    let here = tier();
+    let others: Vec<Tier> = tiers_here().into_iter().filter(|&t| t != here).collect();
+    (!others.is_empty()).then(|| *src.pick(&others))
+}
+
 /// A tier's `LEANVM_TIER` name.
 pub fn name(tier: Tier) -> String {
     format!("{tier:?}")

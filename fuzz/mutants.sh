@@ -60,7 +60,7 @@ touch "$RESULTS"
 
 # Builds the tree $1 into the target directory $2: the binary, or nothing if it does not build.
 build() {
-  (cd "$1" && CARGO_TARGET_DIR=$2 cargo build --quiet --profile fuzz -p leanvm-fuzz $FEATURES -j "$JOBS") \
+  (cd "$1" && CARGO_TARGET_DIR=$2 cargo build --quiet --profile fuzz --manifest-path crates/fuzz/Cargo.toml $FEATURES -j "$JOBS") \
     >"$2.build.log" 2>&1 && echo "$2/fuzz/leanvm-fuzz"
 }
 

@@ -1,7 +1,7 @@
 //! `isa-random`: functions, then `main`, which runs straight-line steps and calls them, each in a static frame or a
 //! buffer, now and then a last call that halts from its own frame; bytecode and memory sized near powers of two.
 
-use super::asm::{Frame, Info, Prog, addr, function, garbage, word};
+use super::asm::{Frame, Info, Prog, addr, function, garbage, jump, set, word};
 use super::{Case, STATIC_BASE};
 use crate::Source;
 use isa::Op;
@@ -11,34 +11,22 @@ use primitives::field::F192;
 pub const ONE: u32 = 2;
 const ENTRY_TARGET: u32 = 3;
 
-/// The program's start: with functions, a jump past them to `main`, which `Prog::flush` patches through
-/// [`enter_main`]. Returns `main`'s frame, its first cells written.
+/// The program's start: with functions, a jump past them to `main`. Returns `main`'s frame, its first cells written.
 /// With `nested`, the last function runs a loop.
 pub fn start(src: &mut Source, prog: &mut Prog, public_input: [F192; 2], funcs: usize, nested: bool) -> Frame {
     if funcs > 0 {
-        prog.code.push(Op::Set {
-            o: ONE,
-            k: F192::ONE.into(),
-        });
-        prog.code.push(Op::Set {
-            o: ENTRY_TARGET,
-            k: F192::ZERO.into(),
-        });
-        prog.code.push(Op::Jump {
-            oc: ONE,
-            od: ENTRY_TARGET,
-            of: ONE,
-        });
+        prog.code.extend([
+            set(ONE, F192::ONE),
+            set(ENTRY_TARGET, F192::ZERO),
+            jump(ONE, ENTRY_TARGET, ONE),
+        ]);
         for i in 0..funcs {
             let entry = prog.code.len() as u32;
             let steps = src.size(40);
             let f = function(src, prog, entry, steps, false, nested && i + 1 == funcs);
             prog.funcs.push(f);
         }
-        prog.code[1] = Op::Set {
-            o: ENTRY_TARGET,
-            k: addr(prog.code.len() as u32).into(),
-        };
+        prog.code[1] = set(ENTRY_TARGET, addr(prog.code.len() as u32));
     }
     let mut main = Frame::new(prog.code.len() as u32, 4, ONE, STATIC_BASE);
     main.wrote(0, Info::of(public_input[0]));
@@ -59,19 +47,12 @@ pub fn call(src: &mut Source, prog: &mut Prog, main: &mut Frame, f: usize) {
 }
 
 /// End `main` and lay the program out: a jump to the halt pc over dead code, or a fall through padding `SET`s of one
-/// cell. The length is a power of two, at least `2^min_log`. `main_frame` is chosen near a power of two past every
+/// cell. The length is a power of two past the code, at least a drawn one. `main_frame` is chosen near a power of two past every
 /// cell `main` and its static frames use.
 pub fn finish(src: &mut Source, mut prog: Prog, mut main: Frame, public_input: [F192; 2], halted: bool) -> Case {
-    let jump = halted || src.chance(1, 3);
-    if jump && !halted {
-        let t = main.fresh(1);
-        main.halt_fixups.push(main.code.len());
-        main.set_at(t, F192::ZERO);
-        main.op(Op::Jump {
-            oc: ONE,
-            od: t,
-            of: ONE,
-        });
+    let halt_jump = halted || src.chance(1, 3);
+    if halt_jump && !halted {
+        main.halt(ONE);
     }
     let pad_cell = main.fresh(1);
     let per_run = std::mem::take(&mut main.per_run);
@@ -81,16 +62,7 @@ pub fn finish(src: &mut Source, mut prog: Prog, mut main: Frame, public_input: [
     let len = (prog.code.len() + 1).next_power_of_two().max(min);
     let pad_word = word(src.u64());
     let dead: Vec<Op> = (0..len).map(|_| garbage(src)).collect();
-    prog.finish(len, |i| {
-        if jump {
-            dead[i]
-        } else {
-            Op::Set {
-                o: pad_cell,
-                k: pad_word.into(),
-            }
-        }
-    });
+    prog.finish(len, |i| if halt_jump { dead[i] } else { set(pad_cell, pad_word) });
     let used = if prog.static_next == STATIC_BASE {
         main.next
     } else {
@@ -134,24 +106,16 @@ pub fn build(src: &mut Source) -> Case {
     let halted = src.chance(1, 8);
     if halted {
         // `main` jumps over the halting function, which goes after its code so far, then calls it.
-        let skip = main.fresh(1);
-        let set_pc = main.base as usize + main.code.len();
-        main.set_at(skip, F192::ZERO);
-        main.op(Op::Jump {
-            oc: ONE,
-            od: skip,
-            of: ONE,
-        });
+        let (at, skip) = main.later();
+        let set_pc = main.base as usize + at;
+        main.op(jump(ONE, skip, ONE));
         prog.flush(&mut main);
         let entry = prog.code.len() as u32;
         let steps = src.size(20);
         let f = function(src, &mut prog, entry, steps, true, false);
         prog.funcs.push(f);
         let after = prog.code.len() as u32;
-        prog.code[set_pc] = Op::Set {
-            o: skip,
-            k: addr(after).into(),
-        };
+        prog.code[set_pc] = set(skip, addr(after));
         main.wrote(skip, Info::of(addr(after)));
         main.base = after;
         let f = prog.funcs.len() - 1;

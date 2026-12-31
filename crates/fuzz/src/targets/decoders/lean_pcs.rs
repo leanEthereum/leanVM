@@ -1,6 +1,7 @@
 //! `decode-lean-pcs`: leanPCS claims and opening proofs from bytes. A decoded claim encodes to its bytes, and an
 //! honest opening proof with one token edited, or checked against an edited claim, is refused.
 
+use super::canonical;
 use crate::mutate_proof::{Token, mutate, queries, tokens};
 use crate::{Ctx, Finding, Outcome, Source, catch};
 use lean_pcs::{DIGEST_BYTES, LeanPcsClaim};
@@ -43,7 +44,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         };
         let len = src.edgy_usize(1 << 14);
         let proof = src.bulk(len);
-        if catch(|| lean_pcs::verify(&claim, &proof)).map_err(|(m, l)| Finding::panic(&m, &l))? {
+        if catch(|| lean_pcs::verify(&claim, &proof))? {
             return Err(Finding::critical(
                 "soundness: a garbage leanPCS opening verifies",
                 format!("{claim:?}"),
@@ -75,7 +76,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         return Ok(());
     }
     let context = format!("2^{n} words, edit {what}");
-    if catch(|| lean_pcs::verify(&claim, &proof)).map_err(|(m, l)| Finding::panic(&m, &l).in_context(&context))? {
+    if catch(|| lean_pcs::verify(&claim, &proof)).map_err(|f| f.in_context(&context))? {
         return Err(Finding::critical(
             "soundness: an edited leanPCS opening verifies",
             context,
@@ -85,16 +86,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     Ok(())
 }
 
-/// `LeanPcsClaim::decode`, which must not panic, and must give back the claim of exactly these bytes.
 fn decode(bytes: &[u8]) -> Result<Option<LeanPcsClaim>, Finding> {
-    let claim = catch(|| LeanPcsClaim::decode(bytes)).map_err(|(m, l)| Finding::panic(&m, &l))?;
-    if let Some(claim) = &claim
-        && claim.encode() != bytes
-    {
-        return Err(Finding::medium(
-            "decode: a leanPCS claim decodes non-canonically",
-            format!("{bytes:02x?}"),
-        ));
-    }
-    Ok(claim)
+    let key = "decode: a leanPCS claim decodes non-canonically";
+    canonical(bytes, LeanPcsClaim::decode, LeanPcsClaim::encode, key)
 }

@@ -1,17 +1,16 @@
 #!/usr/bin/env bash
-# One command for a dedicated machine: the supervised campaign over every target, and optionally libFuzzer jobs on the
-# cheap targets beside it, both reading and writing the same corpus under $OUT.
+# The supervised campaign over every target, with optional extra builds beside it, all under $OUT.
 #
 #   fuzz/campaign.sh [--duration 24h] [--jobs N] [--tiers] [--kernel-jobs K] [--release-jobs R] [--libfuzzer-jobs M]
-#                    [--out DIR] [-- extra `run` args]
+#                    [--libfuzzer-slice S] [--out DIR] [-- extra `run` args]
 #
-# --release-jobs (1 by default) runs that many more workers on a build of the `release` profile, what ships (thin LTO,
-# no overflow checks), under $OUT-release: the `fuzz` profile's checks change the code the optimizer sees.
-# --tiers builds every CPU tier (`cpu_tiers`, `scripts/tier-rustc`, an x86-64 or generic aarch64 baseline), so the
-# workers prove in each tier this CPU runs. It also builds the `kernels` group once per tier this CPU runs, with the
-# tier's target features as the baseline, so the `cfg(target_feature)` arms the tier compiles run against the kernels'
-# references: --kernel-jobs (1 by default) workers each, under $OUT/kernels-<tier>. libFuzzer needs `cargo install cargo-fuzz` and a nightly toolchain; with
-# --libfuzzer-jobs 0 (the default) it is not used.
+# --tiers: build with every CPU tier (`cpu_tiers`, `scripts/tier-rustc`, an x86-64 or generic aarch64 baseline), so the
+# workers prove in each tier this CPU runs; and build the `kernels` group once per such tier, with the tier's target
+# features as the baseline, so its `cfg(target_feature)` arms run against the references: K workers each (1 by
+# default), under $OUT/kernels-<tier>.
+# --release-jobs: R workers (1 by default) on the `release` profile, what ships, under $OUT-release.
+# --libfuzzer-jobs: M libFuzzer jobs (0 by default) over the cheap targets, S seconds each in turn, on the same corpus.
+# Needs `cargo install cargo-fuzz` and a nightly toolchain.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT=fuzz-out
@@ -39,22 +38,22 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 mkdir -p "$OUT"
+[[ $(uname -m) == x86_64 ]] && BASE=x86-64 || BASE=generic
+FUZZ=(--manifest-path crates/fuzz/Cargo.toml)
 # build PROFILE: the binary's path.
 build() {
   if [[ $TIERS == 1 ]]; then
-    [[ $(uname -m) == x86_64 ]] && BASE=x86-64 || BASE=generic
     RUSTFLAGS="-C target-cpu=$BASE" RUSTC_WRAPPER=$PWD/scripts/tier-rustc \
-      cargo build --profile "$1" -p leanvm-fuzz --features cpu_tiers --target-dir target/tiers >&2
+      cargo build --profile "$1" "${FUZZ[@]}" --features cpu_tiers --target-dir target/tiers >&2
     echo "target/tiers/$1/leanvm-fuzz"
   else
-    cargo build --profile "$1" -p leanvm-fuzz >&2
+    cargo build --profile "$1" "${FUZZ[@]}" --target-dir target >&2
     echo "target/$1/leanvm-fuzz"
   fi
 }
 BIN=$(build fuzz)
 if [[ $TIERS == 1 ]]; then
   # The tiers whose features this CPU has, by rustc's reading of it.
-  [[ $(uname -m) == x86_64 ]] && BASE=x86-64 || BASE=generic
   HOST=$(rustc --print cfg -C target-cpu=native | sed -n 's/^target_feature="\(.*\)"$/\1/p')
   for dir in crates/tiers/*/; do
     tier=$(basename "$dir")
@@ -63,7 +62,7 @@ if [[ $TIERS == 1 ]]; then
     for f in ${features//,/ }; do grep -qx "${f#+}" <<< "$HOST" || missing=1; done
     [[ $missing == 1 ]] && continue
     RUSTFLAGS="-C target-cpu=$BASE -C target-feature=$features" \
-      cargo build --profile fuzz -p leanvm-fuzz --no-default-features --features kernels --target-dir "target/kernels-$tier"
+      cargo build --profile fuzz "${FUZZ[@]}" --no-default-features --features kernels --target-dir "target/kernels-$tier"
     KERNEL_TIERS+=("$tier")
   done
 fi

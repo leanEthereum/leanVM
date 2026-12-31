@@ -3,9 +3,10 @@
 //! run proves, verifies, and proves alike in another tier or memory mode and in every other process that draws the same
 //! scenario.
 
-use super::{on_time, other_tier, program};
-use crate::honest::{self, fault_kind, same_everywhere};
-use crate::{Ctx, Finding, Outcome, Severity, Source, catch};
+use super::{again, on_time};
+use crate::honest::{self, fault_kind, program, same_everywhere};
+use crate::pick::other_tier;
+use crate::{Ctx, Finding, Outcome, Source, catch};
 use dispatch::TieredProver;
 use isa::{KeccakFlags, Op, Stats};
 use primitives::field::F192;
@@ -93,9 +94,9 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
                 detail(&e),
             ));
         }
-        Err((message, location)) => {
-            let f = Finding::panic(&message, &location).in_context("liveness: prove panics on a large valid run");
-            return Err(Finding::new(Severity::High, f.key, detail(&f.detail)));
+        Err(f) => {
+            let f = f.in_context("liveness: prove panics on a large valid run");
+            return Err(Finding::high(f.key, detail(&f.detail)));
         }
     };
     let elapsed = start.elapsed();
@@ -121,13 +122,9 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         // Another tier, or this one in the other memory mode.
         let tier = other_tier(src).unwrap_or_else(dispatch::tier);
         let flip = tier == dispatch::tier() || src.bool();
-        ctx.note(format!(
-            "recheck in {tier:?}{}",
-            if flip { ", memory mode flipped" } else { "" }
-        ));
-        TieredProver::set_low_memory(low_memory ^ flip);
-        let again = catch(|| dispatch::__with_tier(tier, || honest::prove(&prog, &Vec::new(), public_input, rate)));
-        TieredProver::set_low_memory(low_memory);
+        let again = again(ctx, "recheck", tier, low_memory, flip, || {
+            honest::prove(&prog, &Vec::new(), public_input, rate)
+        });
         if !matches!(&again, Ok(Ok((p, _))) if *p == proof) {
             return Err(Finding::high(
                 "determinism: a large program proves differently in another tier or memory mode",
@@ -142,9 +139,9 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     Ok(())
 }
 
-/// `counts` rows of `SET`, `XOR`, `MUL`, `DEREF`, `JUMP` and `KECCAK`, interleaved: each of the first four writes a fresh
-/// cell from cells written before, a `JUMP` is not taken, a `KECCAK` permutes the state the last one wrote into 13
-/// fresh cells. Then a `SET` of the frame's last cell, and `SET`s of cell 2 to the program's power of two.
+/// `counts` rows of `SET`, `XOR`, `MUL`, `DEREF`, `JUMP` and `KECCAK`, interleaved: each of the first four writes a
+/// fresh cell from cells written before, a `JUMP` is not taken, a `KECCAK` permutes the state the last one wrote into
+/// 13 fresh cells. Then a `SET` of the frame's last cell, and `SET`s of cell 2 to the program's power of two.
 fn straight_line(g: &mut Source, counts: [usize; 6], main_frame: u32) -> (isa::Program, [F192; 2]) {
     let set = |o: u32, v: F192| Op::Set { o, k: v.into() };
     let word = |g: &mut Source| match g.below(4) {
@@ -202,5 +199,5 @@ fn straight_line(g: &mut Source, counts: [usize; 6], main_frame: u32) -> (isa::P
     }
     let len = (ops.len() + 1).next_power_of_two();
     ops.resize(len, set(2, F192::ONE));
-    (program(ops, main_frame), g.public_input())
+    (program(ops, Default::default(), main_frame), g.public_input())
 }

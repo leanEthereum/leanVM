@@ -123,6 +123,8 @@ class RustTests(unittest.TestCase):
         self.assertEqual(select("crates/lean_xmss/tests/lean_xmss/known_answer_rejects.hex"), READERS | {"sig_asm"})
         self.assertEqual(select("bench/src/main.rs"), RUST)
         self.assertEqual(select("scripts/tier-rustc"), RUST)
+        self.assertEqual(select("crates/fuzz/src/lib.rs"), RUST)
+        self.assertEqual(select("fuzz/campaign.sh"), RUST)
 
 
 class WorkflowTests(unittest.TestCase):

@@ -1,10 +1,11 @@
 //! `liveness-recursion`: a recursion tree drawn from a seed, its leaves over both schemes, blobs and leanPCS openings,
-//! each level of up to two distinct nodes of 1 to `MAX_RECURSIONS` children, each node at its own rate. Every node aggregates and
-//! verifies; the root proves to the same bytes in another tier, in the other memory mode, and in every process that
-//! draws the same tree.
+//! each level of up to two distinct nodes of 1 to `MAX_RECURSIONS` children, each node at its own rate. Every node
+//! aggregates and verifies; the root proves to the same bytes in another tier, in the other memory mode, and in every
+//! process that draws the same tree.
 
-use super::{on_time, other_tier};
+use super::{again, on_time};
 use crate::honest::same_everywhere;
+use crate::pick::other_tier;
 use crate::{Ctx, Finding, Outcome, Rng, Source};
 use aggregation::signers_cache::{get_lean_sphincs_signers, get_signers};
 use aggregation::{AggregateClaims, AggregateError, AggregateProof, OutputClaims};
@@ -79,13 +80,9 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     if src.chance(1, 3) {
         let tier = other_tier(src).unwrap_or_else(dispatch::tier);
         let flip = src.bool();
-        ctx.note(format!(
-            "root again in {tier:?}{}",
-            if flip { ", memory mode flipped" } else { "" }
-        ));
-        lean_vm::set_low_memory(low_memory ^ flip);
-        let again = dispatch::__with_tier(tier, || aggregate(&children, &plan));
-        lean_vm::set_low_memory(low_memory);
+        let again = again(ctx, "root again", tier, low_memory, flip, || {
+            aggregate(&children, &plan)
+        })?;
         if !again
             .as_ref()
             .is_ok_and(|(c, p)| c == claims && p.to_bytes() == proof.to_bytes())

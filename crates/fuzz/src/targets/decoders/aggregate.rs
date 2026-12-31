@@ -2,6 +2,7 @@
 //! an honest aggregate (a leanXMSS, a leanSPHINCS and a leanPCS claim and a blob, proven once per campaign) checked
 //! against edited claims, or with its deferred claim or VM proof edited, is refused (Critical).
 
+use super::canonical;
 use crate::{Ctx, Finding, Outcome, Source, catch};
 use aggregation::signers_cache::{get_lean_sphincs_signers, get_signers};
 use aggregation::{AggregateClaims, AggregateProof, OutputClaims};
@@ -38,8 +39,8 @@ fn honest(ctx: &Ctx) -> &'static (AggregateClaims, AggregateProof) {
         )
         .expect("an honest aggregate");
         assert!(proof.verify(&claims), "the honest aggregate verifies");
-        let _ = std::fs::write(&claims_path, claims.to_bytes());
-        let _ = std::fs::write(&proof_path, proof.to_bytes());
+        crate::write_atomic(&claims_path, claims.to_bytes());
+        crate::write_atomic(&proof_path, proof.to_bytes());
         (claims, proof)
     })
 }
@@ -51,33 +52,19 @@ fn flip(bytes: &mut [u8], src: &mut Source) {
     }
 }
 
-/// Decodes claims, which must give back exactly their bytes.
 fn decode_claims(bytes: &[u8]) -> Result<Option<AggregateClaims>, Finding> {
-    let claims = catch(|| AggregateClaims::from_bytes(bytes)).map_err(|(m, l)| Finding::panic(&m, &l))?;
-    if claims.as_ref().is_some_and(|c| c.to_bytes() != bytes) {
-        return Err(Finding::medium(
-            "decode: aggregate claims decode non-canonically",
-            format!("{} bytes", bytes.len()),
-        ));
-    }
-    Ok(claims)
+    let key = "decode: aggregate claims decode non-canonically";
+    canonical(bytes, AggregateClaims::from_bytes, AggregateClaims::to_bytes, key)
 }
 
-/// Decodes a proof, which must give back exactly its bytes.
 fn decode_proof(bytes: &[u8]) -> Result<Option<AggregateProof>, Finding> {
-    let proof = catch(|| AggregateProof::from_bytes(bytes)).map_err(|(m, l)| Finding::panic(&m, &l))?;
-    if proof.as_ref().is_some_and(|p| p.to_bytes() != bytes) {
-        return Err(Finding::medium(
-            "decode: an aggregate proof decodes non-canonically",
-            format!("{} bytes", bytes.len()),
-        ));
-    }
-    Ok(proof)
+    let key = "decode: an aggregate proof decodes non-canonically";
+    canonical(bytes, AggregateProof::from_bytes, AggregateProof::to_bytes, key)
 }
 
 /// Whether `proof` proves `claims`, which a forgery must not.
 fn refused(proof: &AggregateProof, claims: &AggregateClaims, what: &str, ctx: &Ctx) -> Outcome {
-    let accepted = catch(|| proof.verify(claims)).map_err(|(m, l)| Finding::panic(&m, &l).in_context(what))?;
+    let accepted = catch(|| proof.verify(claims)).map_err(|f| f.in_context(what))?;
     if accepted {
         return Err(Finding::critical(
             format!("soundness: an aggregate verifies with {what}"),
@@ -175,12 +162,10 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
                 .find(|&k| AggregateProof::from_bytes(&bytes[..k]).is_some())
                 .expect("the bytes decode");
             let what = if src.bool() {
-                let at = src.below(deferred);
-                bytes[at] ^= 1 << src.below(8);
+                flip(&mut bytes[..deferred], src);
                 "an edited deferred claim"
             } else if src.chance(3, 4) {
-                let at = deferred + src.below(bytes.len() - deferred);
-                bytes[at] ^= 1 << src.below(8);
+                flip(&mut bytes[deferred..], src);
                 "an edited VM proof bit"
             } else {
                 let mut rng = src.rng();

@@ -2,7 +2,8 @@
 //! proofs and tampered caches refused.
 
 use super::reference::{shake40, shake256};
-use super::{all, refuse};
+use super::{all, tamper};
+use crate::refuse;
 use crate::{Ctx, Outcome, Source};
 use lean_vrf::{VRF_TREE_DEPTH, VrfKey, VrfProof, VrfValue, verify_vrf_proof};
 use std::collections::HashMap;
@@ -112,12 +113,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     })?;
 
     // A tampered cache: a key it rebuilds opens only slots of the range, and every slot of its own range.
-    let (mut bad, at) = (bytes.clone(), src.below(bytes.len()));
-    match src.below(3) {
-        0 => bad[at] ^= 1 << src.below(8),
-        1 => bad.truncate(at),
-        _ => bad.push(src.u8()),
-    }
+    let bad = tamper(src, &bytes);
     let Some(forged) = VrfKey::from_cache_bytes(seed, &root, &bad) else {
         return Ok(());
     };

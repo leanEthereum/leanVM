@@ -1,8 +1,9 @@
 //! LeanDA: the encoding of a blob of few novel-basis coefficients against their naive evaluation, the commitment
 //! against SHAKE256-320 trees built here, every opening it gives verified, and forged openings refused.
 
-use super::reference::{Novel, shake_root, shake40};
-use super::{all, refuse};
+use super::all;
+use super::reference::{Novel, root, shake40};
+use crate::refuse;
 use crate::{Ctx, Outcome, Source};
 use lean_da::{
     BLOB_SYMBOLS, Blob, BlobMatrix, CELL_SYMBOLS, CELLS_PER_ROW, CODEWORD_SYMBOLS, DA_MAX_ROWS, Symbol, verify_cell,
@@ -50,12 +51,8 @@ fn sparse_codeword(terms: &[(usize, Symbol)]) -> Vec<Symbol> {
 
 /// The root of a codeword's tree: SHAKE256-320 of each cell's symbols, little-endian, then of each pair.
 fn blob_root(codeword: &[Symbol]) -> [u8; 40] {
-    let cells = codeword.chunks(CELL_SYMBOLS);
-    shake_root(
-        cells
-            .map(|c| shake40(&c.iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<_>>()))
-            .collect(),
-    )
+    let leaf = |c: &[Symbol]| shake40(&c.iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<_>>());
+    root(codeword.chunks(CELL_SYMBOLS).map(leaf).collect(), shake40)
 }
 
 pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
@@ -91,7 +88,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     roots.resize(DA_MAX_ROWS, padding);
     let mut count = [0; 32];
     count[0] = n as u8;
-    let root = shake40(&[&shake_root(roots)[..], &count].concat());
+    let root = shake40(&[&root(roots, shake40)[..], &count].concat());
 
     // An opening of a cell.
     let (i, any) = (src.below(n), src.below(CELLS_PER_ROW));

@@ -13,6 +13,7 @@ use std::sync::{Mutex, OnceLock};
 use verifier::keccak::LANE_BITS;
 
 const LABEL: &[u8] = b"leanvm-fuzz-keccak-batch";
+const DEPTHS: [usize; 8] = [1, 2, 3, 4, 6, 8, 12, 24];
 
 /// Proves the batch of `inputs` at `shape` and `log_inv_rate`.
 fn prove(shape: Shape, inputs: &[[u64; STATE_LANES]], log_inv_rate: usize) -> Result<Vec<u8>, GrindFailed> {
@@ -48,7 +49,6 @@ fn verify(
 ) -> Result<Result<(), verifier::VerifierError>, Finding> {
     let iv = primitives::hash::hash(LABEL);
     catch(|| verifier::verify_keccak_batch(&iv, n_log, depth, log_inv_rate, proof))
-        .map_err(|(m, l)| Finding::panic(&m, &l))
 }
 
 /// The honest batch at a drawn shape and rate, proved once per process: its shape, rate, inputs and proof.
@@ -57,7 +57,7 @@ type Batch = (Shape, usize, Vec<[u64; STATE_LANES]>, Vec<u8>);
 fn honest(src: &mut Source) -> Result<Option<&'static Batch>, Finding> {
     type Cache = Mutex<HashMap<(usize, usize, usize), &'static Batch>>;
     static CACHE: OnceLock<Cache> = OnceLock::new();
-    let depth = *src.pick(&[1, 2, 3, 4, 6, 8, 12, 24]);
+    let depth = *src.pick(&DEPTHS);
     let n_log = src.range(9, 12);
     let rate = src.log_inv_rate();
     let shape = Shape::new(1 << n_log, depth);
@@ -74,7 +74,7 @@ fn honest(src: &mut Source) -> Result<Option<&'static Batch>, Finding> {
         .collect();
     let context = format!("2^{n_log} permutations, depth {depth}, rate {rate}");
     let proof = catch(|| prove(shape, &inputs, rate))
-        .map_err(|(m, l)| Finding::panic(&m, &l).in_context(&context))?
+        .map_err(|f| f.in_context(&context))?
         .map_err(|_| Finding::high("keccak batch: the honest prover finds no nonce", context.clone()))?;
     if let Err(e) = verify(n_log, depth, rate, &proof)? {
         return Err(Finding::high(
@@ -109,7 +109,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
             let edgy = [0, 1, 7, 8, 63, 64, usize::MAX, usize::MAX / 2];
             shown = match src.below(5) {
                 0 => (n_log ^ (1 << src.below(3)), depth, rate),
-                1 => (n_log, *src.pick(&[1, 2, 3, 4, 6, 8, 12, 24]), rate),
+                1 => (n_log, *src.pick(&DEPTHS), rate),
                 2 => (n_log, depth, src.log_inv_rate()),
                 3 => (*src.pick(&edgy).max(&src.below(9)), depth, rate),
                 _ => (

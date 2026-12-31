@@ -8,9 +8,9 @@ use crate::store::{CaseInput, Store};
 use fuzz::{Finding, Severity, Target};
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader};
-use std::path::PathBuf;
+use std::path::Path;
 use std::process::{Child, Command, Stdio};
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Sender, channel};
 use std::time::{Duration, Instant};
 
 pub struct CampaignArgs {
@@ -31,7 +31,7 @@ pub struct CampaignArgs {
     pub tiers: Vec<String>,
 }
 
-#[derive(Default, Clone)]
+#[derive(Default)]
 struct TargetStats {
     cases: u64,
     micros: u128,
@@ -59,26 +59,30 @@ struct Worker {
     target: &'static Target,
     child: Child,
     started: Instant,
+    /// When the case it is running started, if it is in one.
     case_started: Option<Instant>,
-    in_case: bool,
+    /// Whether its stdout closed: every line it wrote was read, so its last case is known.
+    closed: bool,
     threads: usize,
     tier: String,
     last_rss_check: Instant,
 }
 
-enum Event {
-    Line(String, String),
-    Closed,
+impl Worker {
+    fn env(&self) -> String {
+        format!("LEANVM_TIER={} LEANVM_NUM_THREADS={}", self.tier, self.threads)
+    }
 }
 
-fn spawn_reader(id: String, stdout: std::process::ChildStdout, tx: Sender<Event>) {
+/// Forward the worker's protocol lines, tagged with its id, then `None` when its stdout closes.
+fn spawn_reader(id: String, stdout: std::process::ChildStdout, tx: Sender<(String, Option<String>)>) {
     std::thread::spawn(move || {
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
             if let Some(rest) = line.strip_prefix("@@FUZZ ") {
-                let _ = tx.send(Event::Line(id.clone(), rest.to_string()));
+                let _ = tx.send((id.clone(), Some(rest.to_string())));
             }
         }
-        let _ = tx.send(Event::Closed);
+        let _ = tx.send((id, None));
     });
 }
 
@@ -122,6 +126,7 @@ fn crash_key(stderr: &str, status: &str) -> String {
             .unwrap_or("")
             .trim()
             .trim_end_matches(':');
+        let location = fuzz::findings::repo_relative(location);
         let message = lines.get(i + 1).copied().unwrap_or("");
         return format!(
             "abort after panic at {location}: {}",
@@ -131,7 +136,7 @@ fn crash_key(stderr: &str, status: &str) -> String {
     format!("died: {status}")
 }
 
-fn tail(path: &PathBuf, max: usize) -> String {
+fn tail(path: &Path, max: usize) -> String {
     let text = std::fs::read_to_string(path).unwrap_or_default();
     let start = text.len().saturating_sub(max);
     let start = (start..text.len())
@@ -143,19 +148,14 @@ fn tail(path: &PathBuf, max: usize) -> String {
 pub fn run(store: &Store, args: CampaignArgs) {
     let exe = std::env::current_exe().expect("own executable");
     let started = Instant::now();
-    let (tx, rx): (Sender<Event>, Receiver<Event>) = channel();
+    let (tx, rx) = channel();
     let mut workers: Vec<Worker> = Vec::new();
     let mut stats: BTreeMap<&'static str, TargetStats> =
         args.targets.iter().map(|t| (t.name, Default::default())).collect();
     let mut seed = fuzz::Rng::new(args.seed);
     let mut spawned = 0u64;
     let mut last_report = Instant::now();
-    let weights: Vec<u32> = args
-        .targets
-        .iter()
-        .map(|t| *args.weights.get(t.name).unwrap_or(&DEFAULT_WEIGHT))
-        .collect();
-    // Time share per target: the target with the least worker time so far, scaled by its weight, goes next.
+    // Worker seconds per target.
     let mut busy_secs: BTreeMap<&'static str, f64> = BTreeMap::new();
     let mut stopping = false;
 
@@ -170,24 +170,21 @@ pub fn run(store: &Store, args: CampaignArgs) {
             // Power scheduling: the target with the least worker time per unit of weight goes next, and a target whose
             // time keeps reaching new notes weighs up to `MAX_BOOST` times more, so a long campaign drifts toward the
             // targets still discovering behaviour while every target keeps at least its base share.
-            let weight = |k: usize, t: &Target| {
+            let share = |t: &Target| {
                 let busy = busy_secs.get(t.name).copied().unwrap_or(0.0);
-                let notes = stats.get(t.name).map_or(0, |s| s.notes) as f64;
+                let notes = stats[t.name].notes as f64;
                 let boost = if busy > 0.0 {
                     (1.0 + NOTE_VALUE * notes / busy).min(MAX_BOOST)
                 } else {
                     1.0
                 };
-                weights[k].max(1) as f64 * boost
+                let weight = args.weights.get(t.name).copied().unwrap_or(DEFAULT_WEIGHT).max(1);
+                busy / (weight as f64 * boost)
             };
-            let (_, target) = args
+            let target = *args
                 .targets
                 .iter()
-                .enumerate()
-                .min_by(|(i, a), (j, b)| {
-                    let share = |k: usize, t: &Target| busy_secs.get(t.name).copied().unwrap_or(0.0) / weight(k, t);
-                    share(*i, a).total_cmp(&share(*j, b))
-                })
+                .min_by(|a, b| share(a).total_cmp(&share(b)))
                 .expect("at least one target");
             let id = format!("w{spawned}");
             spawned += 1;
@@ -198,12 +195,9 @@ pub fn run(store: &Store, args: CampaignArgs) {
                     .copied()
                     .filter(|&n| n <= args.max_threads)
                     .collect();
-                counts
-                    .get(seed.below(counts.len() as u64) as usize)
-                    .copied()
-                    .unwrap_or(1)
+                counts.get(seed.index(counts.len())).copied().unwrap_or(1)
             });
-            let tier = args.tiers[seed.below(args.tiers.len() as u64) as usize].clone();
+            let tier = args.tiers[seed.index(args.tiers.len())].clone();
             let stderr = std::fs::File::create(store.worker_file(&id, "stderr")).expect("worker stderr");
             let worker_seed = seed.next_u64();
             let mut child = Command::new(&exe)
@@ -228,7 +222,7 @@ pub fn run(store: &Store, args: CampaignArgs) {
                 child,
                 started: Instant::now(),
                 case_started: None,
-                in_case: false,
+                closed: false,
                 threads,
                 tier,
                 last_rss_check: Instant::now(),
@@ -240,36 +234,30 @@ pub fn run(store: &Store, args: CampaignArgs) {
 
         // Events, for at most a second before the workers are checked again.
         let tick = Instant::now();
-        while let Ok(event) = rx.recv_timeout(Duration::from_millis(200)) {
-            match event {
-                Event::Line(id, line) => {
-                    let Some(w) = workers.iter_mut().find(|w| w.id == id) else {
-                        continue;
-                    };
-                    let s = stats.get_mut(w.target.name).unwrap();
-                    let mut parts = line.split_whitespace();
-                    match parts.next() {
-                        Some("START") => {
-                            w.case_started = Some(Instant::now());
-                            w.in_case = true;
+        while let Ok((id, line)) = rx.recv_timeout(Duration::from_millis(200)) {
+            if let Some(w) = workers.iter_mut().find(|w| w.id == id) {
+                let Some(line) = line else {
+                    w.closed = true;
+                    continue;
+                };
+                let s = stats.get_mut(w.target.name).unwrap();
+                let mut parts = line.split_whitespace();
+                match parts.next() {
+                    Some("START") => w.case_started = Some(Instant::now()),
+                    Some("END") => {
+                        w.case_started = None;
+                        s.cases += 1;
+                        s.micros += parts.nth(1).and_then(|m| m.parse::<u128>().ok()).unwrap_or(0);
+                        if let Some(sev) = parts.next().and_then(Severity::parse) {
+                            *s.findings.entry(sev.as_str()).or_default() += 1;
                         }
-                        Some("END") => {
-                            w.in_case = false;
-                            s.cases += 1;
-                            let _n = parts.next();
-                            s.micros += parts.next().and_then(|m| m.parse::<u128>().ok()).unwrap_or(0);
-                            if let Some(sev) = parts.next().and_then(Severity::parse) {
-                                *s.findings.entry(sev.as_str()).or_default() += 1;
-                            }
-                            if let Some(peak) = parts.next().and_then(|p| p.parse::<u64>().ok()) {
-                                s.peak = s.peak.max(peak);
-                            }
+                        if let Some(peak) = parts.next().and_then(|p| p.parse::<u64>().ok()) {
+                            s.peak = s.peak.max(peak);
                         }
-                        Some("NOTE") => s.notes += parts.next().and_then(|c| c.parse().ok()).unwrap_or(0),
-                        _ => {}
                     }
+                    Some("NOTE") => s.notes += parts.next().and_then(|c| c.parse().ok()).unwrap_or(0),
+                    _ => {}
                 }
-                Event::Closed => {}
             }
             if tick.elapsed() > Duration::from_secs(1) {
                 break;
@@ -280,72 +268,56 @@ pub fn run(store: &Store, args: CampaignArgs) {
         let mut i = 0;
         while i < workers.len() {
             let w = &mut workers[i];
+            let s = stats.get_mut(w.target.name).unwrap();
             let timeout = Duration::from_secs_f64(w.target.cost.timeout_secs() as f64 * args.timeout_scale);
-            let mut verdict: Option<(String, String)> = None;
-            match w.child.try_wait() {
-                Ok(Some(status)) => {
-                    if !stopping && (w.in_case || !status.success()) {
-                        let describe = describe_status(&status);
-                        let stderr = tail(&store.worker_file(&w.id, "stderr"), 6000);
-                        verdict = Some((
-                            crash_key(&stderr, &describe),
-                            format!("worker {describe}\n\nstderr tail:\n{stderr}"),
-                        ));
-                        stats.get_mut(w.target.name).unwrap().crashes += 1;
-                    }
-                    *busy_secs.entry(w.target.name).or_default() += w.started.elapsed().as_secs_f64();
-                    if let Some((key, detail)) = verdict {
-                        record_dead(store, w, Finding::medium(key, detail));
-                    }
-                    let _ = std::fs::remove_file(store.worker_file(&w.id, "case"));
-                    workers.remove(i);
+            let exited = if w.closed {
+                w.child.try_wait().ok().flatten()
+            } else {
+                None
+            };
+            let finding = if let Some(status) = exited {
+                let crashed = !stopping && (w.case_started.is_some() || !status.success());
+                crashed.then(|| {
+                    s.crashes += 1;
+                    let describe = describe_status(&status);
+                    let stderr = tail(&store.worker_file(&w.id, "stderr"), 6000);
+                    let detail = format!("worker {describe}\n\nstderr tail:\n{stderr}");
+                    Finding::medium(crash_key(&stderr, &describe), detail)
+                })
+            } else {
+                let finding = if w.case_started.is_some_and(|t| t.elapsed() > timeout) {
+                    s.hangs += 1;
+                    // A case that never returns is a liveness bug: its target's budget is generous.
+                    let secs = timeout.as_secs();
+                    let detail = format!("killed after {secs}s in one case, {}", w.env());
+                    Some(Finding::high(format!("hang: one case over {secs}s"), detail))
+                } else if let Some(limit) = args.mem_limit_mb
+                    && w.last_rss_check.elapsed() > Duration::from_secs(2)
+                {
+                    w.last_rss_check = Instant::now();
+                    rss_mb(w.child.id()).filter(|&rss| rss > limit).map(|rss| {
+                        Finding::medium(
+                            format!("memory: resident set over {limit} MiB"),
+                            format!("killed at {rss} MiB resident, {}", w.env()),
+                        )
+                    })
+                } else {
+                    None
+                };
+                if finding.is_none() {
+                    i += 1;
                     continue;
                 }
-                Ok(None) => {}
-                Err(_) => {}
-            }
-            if w.in_case && w.case_started.is_some_and(|t| t.elapsed() > timeout) {
-                verdict = Some((
-                    format!("hang: one case over {}s", timeout.as_secs()),
-                    format!(
-                        "killed after {}s in one case, LEANVM_TIER={} LEANVM_NUM_THREADS={}",
-                        timeout.as_secs(),
-                        w.tier,
-                        w.threads
-                    ),
-                ));
-                stats.get_mut(w.target.name).unwrap().hangs += 1;
-            } else if let Some(limit) = args.mem_limit_mb
-                && w.last_rss_check.elapsed() > Duration::from_secs(2)
-            {
-                w.last_rss_check = Instant::now();
-                if let Some(rss) = rss_mb(w.child.id())
-                    && rss > limit
-                {
-                    verdict = Some((
-                        format!("memory: resident set over {limit} MiB"),
-                        format!(
-                            "killed at {rss} MiB resident, LEANVM_TIER={} LEANVM_NUM_THREADS={}",
-                            w.tier, w.threads
-                        ),
-                    ));
-                }
-            }
-            if let Some((key, detail)) = verdict {
                 let _ = w.child.kill();
                 let _ = w.child.wait();
-                // A case that never returns is a liveness bug: its target's budget is generous.
-                let severity = if key.starts_with("hang") {
-                    Severity::High
-                } else {
-                    Severity::Medium
-                };
-                record_dead(store, w, Finding::new(severity, key, detail));
-                *busy_secs.entry(w.target.name).or_default() += w.started.elapsed().as_secs_f64();
-                workers.remove(i);
-                continue;
+                finding
+            };
+            if let Some(finding) = finding {
+                record_dead(store, w, finding);
             }
-            i += 1;
+            *busy_secs.entry(w.target.name).or_default() += w.started.elapsed().as_secs_f64();
+            let _ = std::fs::remove_file(store.worker_file(&w.id, "case"));
+            workers.remove(i);
         }
 
         if last_report.elapsed() > Duration::from_secs(10) {
@@ -367,13 +339,8 @@ fn describe_status(status: &std::process::ExitStatus) -> String {
 
 fn record_dead(store: &Store, w: &Worker, finding: Finding) {
     let case = std::fs::read(store.worker_file(&w.id, "case"))
-        .map(|b| CaseInput::decode(&b))
-        .unwrap_or(CaseInput {
-            prefix: Vec::new(),
-            tail_seed: None,
-        });
-    let env = format!("LEANVM_TIER={} LEANVM_NUM_THREADS={}", w.tier, w.threads);
-    if store.record(w.target.name, &finding, &case, &env) {
+        .map_or_else(|_| CaseInput::default(), |b| CaseInput::decode(&b));
+    if store.record(w.target.name, &finding, &case, &w.env()) {
         eprintln!("NEW [{}] {}: {}", finding.severity.as_str(), w.target.name, finding.key);
     }
 }

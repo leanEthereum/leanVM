@@ -3,10 +3,11 @@
 //! run uses, links of unwritten cells, `KECCAK` rows of every flag word and rows writing their own input, and
 //! programs that must fault without a panic: witnesses that do not fit, hints out of range, a halt in another frame.
 
-use super::asm::{Frame, Prog, addr, valid_flags, word};
+use super::asm::{Frame, Prog, addr, deref, garbage, jump, set, valid_flags, word};
 use super::random::ONE;
-use super::{Case, STATIC_BASE, check, program};
+use super::{Case, STATIC_BASE, check};
 use crate::honest::Witness;
+use crate::honest::program;
 use crate::{Ctx, Outcome, Severity, Source};
 use isa::{BitsDest, KeccakFlags, Op, RHint};
 use primitives::field::F192;
@@ -62,13 +63,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
 /// `ops`, then a `SET` of cell `pad` to `1` up to a power of two at least `2^min_log` long, then the halt slot.
 fn padded(mut ops: Vec<Op>, pad: u32, min_log: usize) -> Vec<Op> {
     let len = (ops.len() + 1).next_power_of_two().max(1 << min_log);
-    ops.resize(
-        len,
-        Op::Set {
-            o: pad,
-            k: F192::ONE.into(),
-        },
-    );
+    ops.resize(len, set(pad, F192::ONE));
     ops
 }
 
@@ -101,17 +96,10 @@ fn empty(src: &mut Source) -> Case {
         _ => src.u32() % (1 << 20),
     };
     let len = 1 << src.below(3);
-    let ops = vec![
-        Op::Set {
-            o: 0,
-            k: F192::ONE.into()
-        };
-        len
-    ];
+    let mut ops = vec![set(0, F192::ONE); len];
     // With more than one slot, the first jumps to the halt slot.
-    let mut ops = ops;
     if len > 1 {
-        ops[0] = Op::Jump { oc: 0, od: 1, of: 0 };
+        ops[0] = jump(0, 1, 0);
     }
     let public_input = if len > 1 {
         [word(1), addr(len as u32 - 1)]
@@ -130,7 +118,7 @@ fn tables(src: &mut Source, ctx: &Ctx) -> Case {
         1 => 1,
         _ => near_pow2(src, 1, max_log),
     };
-    let [xor, mul, deref, jump] = [(); 4].map(|_| count(src, 12));
+    let [xor, mul, derefs, jumps] = [(); 4].map(|_| count(src, 12));
     let keccak = if src.bool() {
         near_pow2(src, 8, 10)
     } else {
@@ -138,7 +126,6 @@ fn tables(src: &mut Source, ctx: &Ctx) -> Case {
     };
     let mut ops = Vec::new();
     // Cells: 2 = 1, 3 = 0, 4 = a word, 5.. the KECCAK input, then outputs and results.
-    let set = |o: u32, v: F192| Op::Set { o, k: v.into() };
     ops.extend([set(2, F192::ONE), set(3, F192::ZERO), set(4, word(src.u64() | 1))]);
     let input = 5;
     for c in 0..17u32 {
@@ -166,15 +153,11 @@ fn tables(src: &mut Source, ctx: &Ctx) -> Case {
         ops.push(Op::Mul { a: 4, b: 4, c: r2 + i });
     }
     let r3 = r2 + mul as u32;
-    for i in 0..deref as u32 {
-        ops.push(Op::Deref {
-            o1: 2,
-            o2: 4,
-            o3: r3 + i,
-        });
+    for i in 0..derefs as u32 {
+        ops.push(deref(2, 4, r3 + i));
     }
-    for _ in 0..jump {
-        ops.push(Op::Jump { oc: 3, od: 4, of: 2 });
+    for _ in 0..jumps {
+        ops.push(jump(3, 4, 2));
     }
     let mixed = src.bool();
     let fixed = src.below(words.len());
@@ -190,13 +173,13 @@ fn tables(src: &mut Source, ctx: &Ctx) -> Case {
             flags: words[w],
         });
     }
-    let main_frame = r3 + deref as u32 + 1;
+    let main_frame = r3 + derefs as u32 + 1;
     // The padding: one of the tables, each row as the last.
     let pad = match src.below(4) {
         0 => set(main_frame - 1, F192::ONE),
         1 => Op::Xor { a: 3, b: 2, c: 2 },
         2 => Op::Mul { a: 2, b: 2, c: 2 },
-        _ => Op::Deref { o1: 2, o2: 2, o3: 2 },
+        _ => deref(2, 2, 2),
     };
     let len = (ops.len() + 1).next_power_of_two();
     ops.resize(len, pad);
@@ -208,30 +191,16 @@ fn tables(src: &mut Source, ctx: &Ctx) -> Case {
 fn memory(src: &mut Source, ctx: &Ctx) -> Case {
     let cells = near_pow2(src, 1, 20).max(5) as u32;
     let k = cells.next_power_of_two().trailing_zeros();
-    let mut ops = vec![Op::Set {
-        o: 2,
-        k: F192::ONE.into(),
-    }];
+    let mut ops = vec![set(2, F192::ONE)];
     let mut hints = HashMap::new();
     let main_frame = if src.bool() {
-        ops.push(Op::Set {
-            o: cells - 1,
-            k: word(7).into(),
-        });
+        ops.push(set(cells - 1, word(7)));
         cells
     } else {
         // The frame is small; a buffer reaches the size.
         let size = cells - 4;
         hints.insert(1, vec![RHint::Alloc { ptr: 3, size }]);
-        ops.push(Op::Set {
-            o: 4,
-            k: word(size as u64 - 1).into(),
-        });
-        ops.push(Op::Deref {
-            o1: 3,
-            o2: size - 1,
-            o3: 4,
-        });
+        ops.extend([set(4, word(size as u64 - 1)), deref(3, size - 1, 4)]);
         5 + src.below(2) as u32
     };
     ctx.note(format!("memory 2^{k}"));
@@ -244,34 +213,10 @@ fn bytecode(src: &mut Source, ctx: &Ctx) -> Case {
     ctx.note(format!("bytecode 2^{k}"));
     let run_all = src.bool();
     let ops = if run_all {
-        padded(
-            vec![Op::Set {
-                o: 2,
-                k: F192::ONE.into(),
-            }],
-            2,
-            k,
-        )
+        padded(vec![set(2, F192::ONE)], 2, k)
     } else {
-        let mut ops = padded(
-            vec![
-                Op::Set {
-                    o: 2,
-                    k: F192::ONE.into(),
-                },
-                Op::Set {
-                    o: 3,
-                    k: addr((1 << k) - 1).into(),
-                },
-                Op::Jump { oc: 2, od: 3, of: 2 },
-            ],
-            2,
-            k,
-        );
-        let n = ops.len();
-        for op in &mut ops[3..n] {
-            *op = super::asm::garbage(src);
-        }
+        let mut ops = padded(vec![set(2, F192::ONE), set(3, addr((1 << k) - 1)), jump(2, 3, 2)], 2, k);
+        ops[3..].iter_mut().for_each(|op| *op = garbage(src));
         ops
     };
     simple(ops, HashMap::new(), 4, src.public_input(), true)
@@ -288,28 +233,12 @@ fn deref_far(src: &mut Source) -> Case {
     let x = src.below(6) as u32;
     let p = addr(x) * addr(o2).inv();
     let ops = vec![
-        Op::Set {
-            o: 2,
-            k: F192::ONE.into(),
-        },
-        Op::Set {
-            o: 3,
-            k: word(9).into(),
-        },
-        Op::Set {
-            o: 4,
-            k: word(9).into(),
-        },
-        Op::Set {
-            o: 5,
-            k: word(5).into(),
-        },
-        Op::Set { o: 6, k: p.into() },
-        Op::Deref {
-            o1: 6,
-            o2,
-            o3: 7 + src.below(2) as u32,
-        },
+        set(2, F192::ONE),
+        set(3, word(9)),
+        set(4, word(9)),
+        set(5, word(5)),
+        set(6, p),
+        deref(6, o2, 7 + src.below(2) as u32),
     ];
     simple(padded(ops, 2, 0), HashMap::new(), 10, src.public_input(), true)
 }
@@ -317,26 +246,16 @@ fn deref_far(src: &mut Source) -> Case {
 /// Chains of `DEREF`s between unwritten cells, written at the end or never.
 fn links(src: &mut Source) -> Case {
     let n = src.range(1, 40) as u32;
-    let mut ops = vec![Op::Set {
-        o: 2,
-        k: F192::ONE.into(),
-    }];
+    let mut ops = vec![set(2, F192::ONE)];
     let base = 8;
-    // Cell `base + i` linked to `base + n + i` and, every other, to the next.
+    // Cell `base + i` linked to `base + n + i` or to the next.
     for i in 0..n {
         let to = if src.bool() { base + n + i } else { base + (i + 1) % n };
-        ops.push(Op::Deref {
-            o1: 2,
-            o2: base + i,
-            o3: to,
-        });
+        ops.push(deref(2, base + i, to));
     }
     if src.bool() {
         let c = base + src.below(2 * n as usize) as u32;
-        ops.push(Op::Set {
-            o: c,
-            k: word(src.u64()).into(),
-        });
+        ops.push(set(c, word(src.u64())));
     }
     simple(
         padded(ops, 2, 0),
@@ -362,10 +281,7 @@ fn keccak_flags(src: &mut Source) -> Case {
     let main_frame = main.next + 1;
     prog.flush(&mut main);
     let len = (prog.code.len() + 1).next_power_of_two();
-    prog.finish(len, |_| Op::Set {
-        o: ONE,
-        k: F192::ONE.into(),
-    });
+    prog.finish(len, |_| set(ONE, F192::ONE));
     super::case(prog, main_frame, src.public_input(), true)
 }
 
@@ -385,10 +301,7 @@ fn keccak_in_place(src: &mut Source) -> Case {
     cells.extend((16..20).map(|c| (c, (0, 0))));
     let mut ops: Vec<Op> = cells
         .iter()
-        .map(|&(o, (lo, hi))| Op::Set {
-            o,
-            k: F192::new(lo, hi, 0).into(),
-        })
+        .map(|&(o, (lo, hi))| set(o, F192::new(lo, hi, 0)))
         .collect();
     ops.push(Op::Keccak {
         m: [2, 3, 4, 5],
@@ -402,10 +315,7 @@ fn keccak_in_place(src: &mut Source) -> Case {
             ..KeccakFlags::default()
         },
     });
-    ops.push(Op::Set {
-        o: 21,
-        k: F192::ONE.into(),
-    });
+    ops.push(set(21, F192::ONE));
     simple(padded(ops, 21, 0), HashMap::new(), 64, src.public_input(), true)
 }
 
@@ -413,10 +323,7 @@ fn keccak_in_place(src: &mut Source) -> Case {
 fn witness_misfit(src: &mut Source, ctx: &Ctx) -> Case {
     let len = src.range(1, 4) as u32;
     let pops = src.range(1, 3);
-    let mut ops = vec![Op::Set {
-        o: 2,
-        k: F192::ONE.into(),
-    }];
+    let mut ops = vec![set(2, F192::ONE)];
     let mut hints: HashMap<u32, Vec<RHint>> = HashMap::new();
     for i in 0..pops {
         hints.entry(ops.len() as u32).or_default().push(RHint::WitnessStack {
@@ -424,10 +331,7 @@ fn witness_misfit(src: &mut Source, ctx: &Ctx) -> Case {
             base: 8 + i as u32 * len,
             len,
         });
-        ops.push(Op::Set {
-            o: 3,
-            k: F192::ONE.into(),
-        });
+        ops.push(set(3, F192::ONE));
     }
     let entry = || vec![word(1); len as usize];
     let (witness, what): (Witness, &str) = match src.below(5) {
@@ -447,12 +351,11 @@ fn witness_misfit(src: &mut Source, ctx: &Ctx) -> Case {
         ),
     };
     ctx.note(format!("witness {what}"));
+    // A stream no hint pops is no fault.
+    let valid = what == "an extra stream";
     Case {
-        program: program(padded(ops, 3, 0), hints, 64),
         witness,
-        public_input: src.public_input(),
-        // A stream no hint pops is no fault.
-        valid: what == "an extra stream",
+        ..simple(padded(ops, 3, 0), hints, 64, src.public_input(), valid)
     }
 }
 
@@ -524,22 +427,10 @@ fn hint_out_of_range(src: &mut Source, ctx: &Ctx) -> Case {
         format!("{hint:?}").split([' ', '{']).next().unwrap_or("")
     ));
     let ops = vec![
-        Op::Set {
-            o: 2,
-            k: F192::ONE.into(),
-        },
-        Op::Set {
-            o: 4,
-            k: F192::new(src.u64(), src.u64(), src.u64()).into(),
-        },
-        Op::Set {
-            o: 5,
-            k: addr(src.below(1 << 20) as u32).into(),
-        },
-        Op::Set {
-            o: 3,
-            k: F192::ONE.into(),
-        },
+        set(2, F192::ONE),
+        set(4, F192::new(src.u64(), src.u64(), src.u64())),
+        set(5, addr(src.below(1 << 20) as u32)),
+        set(3, F192::ONE),
     ];
     let hints = HashMap::from([(3, vec![hint])]);
     simple(padded(ops, 3, 0), hints, 512, src.public_input(), false)
@@ -550,21 +441,12 @@ fn halt_elsewhere(src: &mut Source) -> Case {
     let len = 1u32 << src.range(3, 6);
     let fp = src.range(1, 1000) as u32;
     let ops = vec![
-        Op::Set {
-            o: 2,
-            k: F192::ONE.into(),
-        },
-        Op::Set {
-            o: 3,
-            k: addr(len - 1).into(),
-        },
-        Op::Set {
-            o: 4,
-            k: addr(fp).into(),
-        },
-        Op::Jump { oc: 2, od: 3, of: 4 },
+        set(2, F192::ONE),
+        set(3, addr(len - 1)),
+        set(4, addr(fp)),
+        jump(2, 3, 4),
     ];
     let mut ops = padded(ops, 2, len.trailing_zeros() as usize);
-    ops[4..].iter_mut().for_each(|op| *op = super::asm::garbage(src));
+    ops[4..].iter_mut().for_each(|op| *op = garbage(src));
     simple(ops, HashMap::new(), 1024, src.public_input(), false)
 }

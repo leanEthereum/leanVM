@@ -1,18 +1,17 @@
 //! `soundness-transcript-tamper`: a prover that forges one to three of the scalars it sends, grinding nonces included,
 //! and then goes on honestly from the challenges the forgery gives (`fiat_shamir_prover::tamper`), so the proof is
 //! Fiat-Shamir consistent and only the checks the forged messages feed can catch it. Or a prover that proves one
-//! program's run, or one public input, under another statement's transcript, so only the checks that bind the statement
-//! can. The hook is in the build's own prover, so these proofs are made in the base tier. The prover may refuse or panic
-//! on its own forgery: a malicious prover owes nothing. A proof it gives must be rejected, by `verify_execution` for a
-//! leanVM proof and by `lean_pcs::verify` for a leanPCS opening.
+//! program's run, or one public input, under another statement's transcript, so only the checks that bind the
+//! statement can. The hook is in the build's own prover, so these proofs are made in the base tier. The prover may
+//! refuse or panic on its own forgery: a malicious prover owes nothing. A proof it gives must be rejected, by
+//! `verify_execution` for a leanVM proof and by `lean_pcs::verify` for a leanPCS opening.
 
-use super::draw;
+use super::{draw, in_base, prove_in_base};
 use crate::honest::fixtures;
 use crate::mutate_proof::{Part, judge_forgery};
 use crate::{Ctx, Finding, Outcome, Source, catch};
 use aggregation::OutputClaims;
 use aggregation::signers_cache::get_lean_sphincs_signers;
-use dispatch::{__with_tier, Tier};
 use fiat_shamir_prover::tamper;
 use primitives::field::F192;
 use std::cell::Cell;
@@ -124,32 +123,24 @@ fn lean_vm(src: &mut Source, ctx: &Ctx) -> Outcome {
     let (forged, fired) = forgeries(src, &regions(honest));
     let context = format!("{} at rate {}, forged {forged:?}", honest.name, honest.log_inv_rate);
     arm(forged, fired.clone());
-    let proved = catch(|| {
-        __with_tier(Tier::base, || match honest.fixture {
-            Some(fixture) => crate::honest::prove(
-                &fixture.program,
-                &fixture.witness,
-                fixture.public_input,
+    let proved = match honest.fixture {
+        Some(fixture) => prove_in_base(fixture, honest.log_inv_rate).map(|proved| proved.map(Proof::Vm)),
+        // The guest's proof of a fresh aggregate, the first prover the aggregation creates.
+        None => in_base(|| {
+            let signers = get_lean_sphincs_signers(1);
+            aggregation::aggregate(
+                &[],
+                vec![],
+                signers,
+                vec![],
+                None,
+                OutputClaims::All,
                 honest.log_inv_rate,
             )
-            .map(|(proof, _)| Proof::Vm(proof)),
-            // The guest's proof of a fresh aggregate, the first prover the aggregation creates.
-            None => {
-                let signers = get_lean_sphincs_signers(1);
-                aggregation::aggregate(
-                    &[],
-                    vec![],
-                    signers,
-                    vec![],
-                    None,
-                    OutputClaims::All,
-                    honest.log_inv_rate,
-                )
-                .map(|(claims, proof, _)| Proof::Aggregate(claims, proof))
-                .map_err(|e| e.to_string())
-            }
-        })
-    });
+            .map(|(claims, proof, _)| Proof::Aggregate(claims, proof))
+            .map_err(|e| e.to_string())
+        }),
+    };
     tamper::disarm();
     let proof = match proved {
         Ok(Ok(proof)) => proof,
@@ -172,7 +163,7 @@ fn lean_vm(src: &mut Source, ctx: &Ctx) -> Outcome {
             ctx.note(format!("forged leanVM proof rejected {error:?}"));
         }
         Proof::Aggregate(claims, proof) => {
-            if catch(|| proof.verify(&claims)).map_err(|(m, l)| Finding::panic(&m, &l).in_context(&context))? {
+            if catch(|| proof.verify(&claims)).map_err(|f| f.in_context(&context))? {
                 return Err(Finding::critical("soundness: a forged guest proof verifies", context));
             }
             ctx.note("forged guest proof rejected");
@@ -187,10 +178,16 @@ enum Proof {
     Aggregate(aggregation::AggregateClaims, aggregation::AggregateProof),
 }
 
-fn lean_pcs(src: &mut Source, ctx: &Ctx) -> Outcome {
+/// A drawn polynomial of `2^n` words, `n` among the three smallest sizes, and a point to open it at.
+fn polynomial(src: &mut Source) -> (usize, Vec<u64>, Vec<verifier::E>) {
     let n = lean_pcs::MIN_VARIABLES + src.below(3);
     let words = src.bulk_u64(1 << n);
-    let point: Vec<verifier::E> = (0..n).map(|_| src.scalar()).collect();
+    let point = (0..n).map(|_| src.scalar()).collect();
+    (n, words, point)
+}
+
+fn lean_pcs(src: &mut Source, ctx: &Ctx) -> Outcome {
+    let (n, words, point) = polynomial(src);
     let sent = lean_pcs_sent(n)?;
     let of = |part: Part| (0..sent.len()).filter(move |&i| sent[i] == part);
     let aims = [
@@ -204,7 +201,7 @@ fn lean_pcs(src: &mut Source, ctx: &Ctx) -> Outcome {
     let (forged, fired) = forgeries(src, &aims);
     let context = format!("leanPCS opening of 2^{n} words, forged {forged:?}");
     arm(forged, fired.clone());
-    let opened = catch(|| __with_tier(Tier::base, || lean_pcs::open(lean_pcs::commit(words), &point)));
+    let opened = in_base(|| lean_pcs::open(lean_pcs::commit(words), &point));
     tamper::disarm();
     let Ok((claim, proof)) = opened else {
         ctx.note("forging leanPCS prover panicked");
@@ -214,9 +211,7 @@ fn lean_pcs(src: &mut Source, ctx: &Ctx) -> Outcome {
         ctx.note("leanPCS forgery not reached");
         return Ok(());
     }
-    let accepted =
-        catch(|| lean_pcs::verify(&claim, &proof)).map_err(|(m, l)| Finding::panic(&m, &l).in_context(&context))?;
-    if accepted {
+    if catch(|| lean_pcs::verify(&claim, &proof)).map_err(|f| f.in_context(&context))? {
         return Err(Finding::critical(
             "soundness: a forged leanPCS opening verifies",
             context,
@@ -236,7 +231,7 @@ fn lean_pcs_sent(n: usize) -> Result<&'static [Part], Finding> {
     let context = format!("honest leanPCS opening of 2^{n} words");
     let point: Vec<verifier::E> = (0..n).map(|i| verifier::E::new(i as u64 + 2, 1, 0)).collect();
     let (claim, proof) = catch(|| lean_pcs::open(lean_pcs::commit((0..1 << n).collect()), &point))
-        .map_err(|(m, l)| Finding::panic(&m, &l).in_context(&context))?;
+        .map_err(|f| f.in_context(&context))?;
     let replay = lean_pcs::replay(&claim, &proof)
         .map_err(|e| Finding::high(format!("honest leanPCS opening rejected: {e:?}"), context))?;
     let sent: Vec<Part> = (replay.scalars.iter())
@@ -287,18 +282,9 @@ fn other_statement(src: &mut Source, ctx: &Ctx) -> Outcome {
     );
     let words = |bytes: [u8; 32]| verifier::Digest(bytes).words();
     tamper::arm_seed(words(program.bytecode().fiat_shamir_iv()), words(public_input));
-    let proved = catch(|| {
-        __with_tier(Tier::base, || {
-            crate::honest::prove(
-                &fixture.program,
-                &fixture.witness,
-                fixture.public_input,
-                honest.log_inv_rate,
-            )
-        })
-    });
+    let proved = prove_in_base(fixture, honest.log_inv_rate);
     tamper::disarm();
-    let Ok(Ok((proof, _))) = proved else {
+    let Ok(Ok(proof)) = proved else {
         ctx.note("prover under another statement refused");
         return Ok(());
     };
@@ -313,11 +299,9 @@ fn other_statement(src: &mut Source, ctx: &Ctx) -> Outcome {
 fn final_level(src: &mut Source, ctx: &Ctx) -> Outcome {
     let seed = src.u64();
     if src.bool() {
-        let n = lean_pcs::MIN_VARIABLES + src.below(3);
-        let words = src.bulk_u64(1 << n);
-        let point: Vec<verifier::E> = (0..n).map(|_| src.scalar()).collect();
+        let (n, words, point) = polynomial(src);
         pcs::whir::__corrupt_final_level(Some(seed));
-        let opened = catch(|| __with_tier(Tier::base, || lean_pcs::open(lean_pcs::commit(words), &point)));
+        let opened = in_base(|| lean_pcs::open(lean_pcs::commit(words), &point));
         if pcs::whir::__corrupt_final_level(None).is_some() {
             ctx.note("leanPCS final level not reached");
             return Ok(());
@@ -328,7 +312,7 @@ fn final_level(src: &mut Source, ctx: &Ctx) -> Outcome {
         };
         let context = format!("leanPCS opening of 2^{n} words, final level corrupted from {seed:#x}");
         let verdict = catch(|| lean_pcs::verify_with(&claim, &lean_pcs::config(n).unwrap(), &proof))
-            .map_err(|(m, l)| Finding::panic(&m, &l).in_context(&context))?;
+            .map_err(|f| f.in_context(&context))?;
         match verdict {
             Ok(()) => {
                 return Err(Finding::critical(
@@ -347,21 +331,12 @@ fn final_level(src: &mut Source, ctx: &Ctx) -> Outcome {
         return Ok(());
     };
     pcs::whir::__corrupt_final_level(Some(seed));
-    let proved = catch(|| {
-        __with_tier(Tier::base, || {
-            crate::honest::prove(
-                &fixture.program,
-                &fixture.witness,
-                fixture.public_input,
-                honest.log_inv_rate,
-            )
-        })
-    });
+    let proved = prove_in_base(fixture, honest.log_inv_rate);
     if pcs::whir::__corrupt_final_level(None).is_some() {
         ctx.note("final level not reached");
         return Ok(());
     }
-    let Ok(Ok((proof, _))) = proved else {
+    let Ok(Ok(proof)) = proved else {
         ctx.note("corrupting prover refused");
         return Ok(());
     };

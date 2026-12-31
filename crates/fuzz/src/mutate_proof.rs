@@ -251,7 +251,7 @@ pub fn mutate(proof: &[u8], tokens: &[Token], src: &mut Source, other: Option<&[
 
 /// Errors only a walk's reading raises, never one of the checks a replay skips. A verification that fails with one of
 /// these read the same transcript as a replay up to it, so the replay fails with it too.
-pub fn structural(error: VerifierError) -> bool {
+fn structural(error: VerifierError) -> bool {
     use VerifierError::*;
     matches!(
         error,
@@ -299,9 +299,9 @@ pub fn walk_both(
     context: &str,
 ) -> Result<(Walk, Walk), Finding> {
     let verdict = catch(|| verifier::verify_execution(bytecode, public_input, proof))
-        .map_err(|(m, l)| Finding::panic(&m, &l).in_context(&format!("verify_execution: {context}")))?;
+        .map_err(|f| f.in_context(&format!("verify_execution: {context}")))?;
     let replay = catch(|| verifier::replay_unchecked(bytecode, public_input, proof))
-        .map_err(|(m, l)| Finding::panic(&m, &l).in_context(&format!("replay_unchecked: {context}")))?;
+        .map_err(|f| f.in_context(&format!("replay_unchecked: {context}")))?;
     Ok((verdict, replay))
 }
 

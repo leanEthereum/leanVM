@@ -1,9 +1,9 @@
 //! `liveness-layout`: the prover's layout (`cpu::layout_of`) at drawn sizes up to the caps, against the verifier's
-//! (`verifier::build_layout`). On every size the prover proves, the verifier builds the same stack and accepts its size;
-//! past the largest stack the prover refuses, and never panics.
+//! (`verifier::build_layout`). On every size the prover proves, the verifier builds the same stack and accepts its
+//! size; past the largest stack the prover refuses, and never panics.
 
-use super::program;
-use crate::{Ctx, Finding, Outcome, Severity, Source, catch};
+use crate::honest::program;
+use crate::{Ctx, Finding, Outcome, Source, catch};
 use isa::Op;
 use lean_vm_core::cpu::layout_of;
 use lean_vm_core::tables::N_TABLES;
@@ -36,7 +36,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
                     o: 2,
                     k: F192::ONE.into(),
                 };
-                program(vec![set; 1 << k], 3)
+                program(vec![set; 1 << k], Default::default(), 3)
             })
             .collect()
     });
@@ -60,9 +60,9 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         *r = edgy_size(src, max);
     }
     let shape = format!("bytecode 2^{log_bytecode}, memory 2^{log_mem}, rows {rows:?}");
-    let prover = catch(|| layout_of(log_bytecode, log_mem, rows)).map_err(|(message, location)| {
-        let f = Finding::panic(&message, &location).in_context("layout: layout_of panics");
-        Finding::new(Severity::Medium, f.key, format!("{shape}\n{}", f.detail))
+    let prover = catch(|| layout_of(log_bytecode, log_mem, rows)).map_err(|f| {
+        let f = f.in_context("layout: layout_of panics");
+        Finding::medium(f.key, format!("{shape}\n{}", f.detail))
     })?;
     let bytecode = programs[log_bytecode].bytecode();
     let table_rows = rows.map(|r| r as u64);

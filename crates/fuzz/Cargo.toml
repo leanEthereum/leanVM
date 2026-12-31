@@ -1,11 +1,19 @@
 [package]
 name = "leanvm-fuzz"
-version.workspace = true
-edition.workspace = true
+version = "0.1.0"
+edition = "2024"
 publish = false
 
-[lints]
-workspace = true
+# Its own workspace, excluded from the root one: it is the only crate that enables the prover crates' `fuzzing`
+# hooks, so no root build compiles them.
+[workspace]
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(leanvm_tier)"] }
+
+[lints.clippy]
+needless_range_loop = "allow"
+too_many_arguments = "allow"
 
 [lib]
 name = "fuzz"
@@ -37,24 +45,36 @@ schemes = ["dep:sha3", "dep:lean_vrf"]
 cpu_tiers = ["dispatch/cpu_tiers"]
 
 [dependencies]
-primitives.workspace = true
-parallel.workspace = true
-pcs = { workspace = true, features = ["fuzzing"] }
-keccak_gkr.workspace = true
-lean_vm_core.workspace = true
-fiat_shamir_prover.workspace = true
-dispatch.workspace = true
-verifier.workspace = true
-isa.workspace = true
-keccak256.workspace = true
-lean_da.workspace = true
-lean_xmss.workspace = true
-lean_sphincs.workspace = true
-lean_vrf = { workspace = true, optional = true }
-lean_pcs.workspace = true
-claims.workspace = true
+primitives = { path = "../prover/primitives" }
+parallel = { path = "../prover/parallel" }
+pcs = { path = "../prover/pcs", features = ["fuzzing"] }
+keccak_gkr = { path = "../prover/keccak_gkr" }
+lean_vm_core = { path = "../prover/lean_vm_core" }
+fiat_shamir_prover = { path = "../prover/fiat_shamir_prover" }
+dispatch = { path = "../dispatch" }
+verifier = { path = "../verifier" }
+isa = { path = "../isa" }
+keccak256 = { path = "../keccak256" }
+lean_da = { path = "../lean_da" }
+lean_xmss = { path = "../lean_xmss" }
+lean_sphincs = { path = "../lean_sphincs" }
+lean_vrf = { path = "../lean_vrf", optional = true }
+lean_pcs = { path = "../lean_pcs" }
 # Always: `PROTOCOL_VERSION` keys the digests that honest proofs are compared by across processes.
-aggregation = { workspace = true, features = ["fuzzing", "signers-cache"] }
+aggregation = { path = "../aggregation", features = ["fuzzing", "signers-cache"] }
 lean_vm = { path = "../lean_vm", optional = true }
-sha3 = { workspace = true, optional = true }
+sha3 = { version = "0.11", optional = true }
 clap = { version = "4", features = ["derive"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+# Release speed, but integer overflow and `debug_assert!` are bugs it should see.
+[profile.fuzz]
+inherits = "release"
+debug-assertions = true
+overflow-checks = true
+debug = "line-tables-only"
+lto = false
+codegen-units = 16

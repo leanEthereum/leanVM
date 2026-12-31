@@ -2,9 +2,10 @@
 //! reference (`commit_shake` is `kernel-merkle`'s); the multilinear kernels of `primitives`; and leanPCS's commit, open
 //! and verify.
 
-use super::{all, e, in_tiers, refuse, ve, words};
+use super::{all, e, in_tiers, ve, words};
+use crate::refuse;
 use crate::{Ctx, Outcome, Source};
-use dispatch::{__tiers_here, TieredProver};
+use dispatch::TieredProver;
 use primitives::field::{F64, F192};
 use primitives::multilinear::{eq_eval, eq_table, eq_table_serial, mle_eval, mle_eval_par};
 use verifier::{E, K};
@@ -21,7 +22,7 @@ fn mle(words: &[u64], point: &[E]) -> E {
 }
 
 pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
-    ctx.note(format!("tiers {:?}", __tiers_here()));
+    ctx.note(format!("tiers {:?}", crate::pick::tiers_here()));
     multilinear(src, ctx)?;
 
     // Rows of K words against E weights, both ways.
