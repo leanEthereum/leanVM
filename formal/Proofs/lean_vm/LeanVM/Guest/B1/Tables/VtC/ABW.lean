@@ -53,12 +53,11 @@ def dispSmallB : Stmt → Bool
   | .dispatch _ fs _ _ => decide (fs.length < 64)
   | _ => true
 
-theorem vtChunk_dispSmall : ∀ i < 18, (vtChunk i).all dispSmallB = true := by decide +kernel
+theorem vtChunks_dispSmall : vtChunks.all (·.all dispSmallB) = true := by decide +kernel
 
 theorem vtPre_dispSmall {s : Stmt} (hs : s ∈ vtPre) : dispSmallB s = true := by
   obtain ⟨l, hl, hsl⟩ := List.mem_flatten.mp hs
-  obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hl
-  exact List.all_eq_true.mp (vtChunk_dispSmall i (List.mem_range.mp hi)) s hsl
+  exact List.all_eq_true.mp (List.all_eq_true.mp vtChunks_dispSmall l hl) s hsl
 
 /-- **A dispatch that holds takes one of its arms.** -/
 theorem dispOk_of_vsh {C : CallRel} {rd : Reader} {σ : Val} {s : Stmt} (h : VSH C rd σ s)
