@@ -76,7 +76,7 @@ theorem guestWorld_prog (h : GuestCompiles placed slots) :
 statement's `guestProgram` from `(g^0, 1)` makes `main`'s core body hold at frame `1`. -/
 theorem guest_program_sound (h : GuestCompiles placed slots) (hκ : κ < 64)
     (hobl : ∀ tf ∈ guestTraced, (guestWorld placed slots L U).Obligations tf)
-    (hU : ∀ tf ∈ guestTraced, tf.core.id = 1 → U 1 (frameWords L 1 2 (sigOf tf).1))
+    (hU : ∀ tf ∈ guestTraced, tf.core.id = 1 → U 1 (frameWords L 1 3 (sigOf tf).1))
     {k : ℕ} (hs : Safe guestProgram L k ⟨addressOfIndex 0, 1⟩) :
     (guestWorld placed slots L U).MainHolds :=
   program_sound (W := guestWorld placed slots L U) (guestWorld_compiled h) hκ hobl hU
