@@ -452,17 +452,19 @@ def flushesKeccakC : FlushesC :=
   let f := (List.range keccakReads).foldl (fun f w ↦
     f.memory (FormC.prod fp (c "o_0" + w)) (keccakCnt + w)
       ((List.range 3).map fun i ↦ selectedLimbC (keccakLayouts.map fun layout ↦
-        (flag (flagBitOfRead layout), inputLimb (layout.limb w i))))) f
+        (flag (flagBitOfRead layout),
+          limbColumns keccakIn (keccakInw + keccakFlagCount) inputRuns (layout.range w) i)))) f
   let f := (List.range keccakCapCells).foldl (fun f k ↦
     f.memory (FormC.prod fp (c "o_cap") k) (keccakCnt + keccakReads + k) (capacity keccakIn k)) f
   (List.range keccakStateCells).foldl (fun f k ↦
-    let modes := keccakWrites.filter (k < ·.words)
+    let modes := keccakWrites.filter (k < ·.ranges.length)
     let address := FormC.prod fp (c "o_out") k
     let count := keccakCnt + keccakStateCells + k
     let values :=
       if k < keccakReads then
         (List.range 3).map fun i ↦ selectedLimbC (modes.map fun mode ↦
-          (flag (flagBitOfWrite mode), outputLimb (writtenLimb mode k i)))
+          (flag (flagBitOfWrite mode),
+            limbColumns keccakOut (keccakOut + 25) outputRuns (mode.ranges.getD k (0, 0)) i))
       else capacity keccakOut (k - keccakReads)
     if k = 0 then f.memory address count values
     else f.memoryIfAny (modes.map fun mode ↦ flag (flagBitOfWrite mode)) address count values) f
