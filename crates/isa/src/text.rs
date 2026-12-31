@@ -368,7 +368,13 @@ impl Program {
                     }
                     lines.push((pc, (at, file)));
                 }
-                _ => prog.push(fields.op(tag)?),
+                _ => {
+                    prog.push(fields.op(tag)?);
+                    // A field past the operands is none of this instruction's: the line is of another format.
+                    if fields.rest.next().is_some() {
+                        return Err(format!("`{line}` is long"));
+                    }
+                }
             }
         }
         let size = size.ok_or("no `size` line")?;
@@ -426,6 +432,16 @@ mod tests {
         };
         assert_eq!(flags.place, Some(14));
         assert!(flags.val);
+    }
+
+    /// An instruction's line with a field past its operands is refused, not read without it.
+    #[test]
+    fn an_instruction_with_a_field_too_many_is_refused() {
+        let program = |line: &str| Program::__from_text(&format!("size 2\nmain_frame 1\n{line}\n"));
+        for line in ["X 1 2 3", "S 4 5 6 7", "D 1 2 3", "J 1 2 3"] {
+            assert!(program(line).is_ok(), "{line}");
+            assert!(program(&format!("{line} 0")).is_err(), "{line} 0");
+        }
     }
 
     /// A flag word the verifier refuses, here two write modes or a bit past the flags, is no `K` line.
