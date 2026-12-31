@@ -734,9 +734,7 @@ def hintMask (hs : List (ℕ × List LHint)) (M : ℕ) (k : ℕ → R) : R :=
   List.rec (motive := fun _ => ℕ → R) k (fun x _ r M => natSeqK (ins M x.1) r) hs M
 
 /-- `entryS`. -/
-def entryN (tf : TracedFn) : ℕ :=
-  ife (Nat.beq tf.core.id 1) (runB 0 2) (natSeqK (len tf.core.params) fun n =>
-    ins (runB 0 (Nat.add 2 n)) (Nat.add 2 (Nat.add n tf.rets)))
+def entryN (tf : TracedFn) : ℕ := runB 0 (ife (Nat.beq tf.core.id 1) 2 (Nat.add 3 (len tf.core.params)))
 
 /-! ## Parts
 

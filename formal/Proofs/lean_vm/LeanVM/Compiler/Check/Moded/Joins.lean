@@ -71,31 +71,38 @@ theorem Ext.foldAddH (o lo : ℕ) : ∀ (l : List ℕ) {s s' : MSt} {C D}, Ext s
       simp only [List.mem_cons, exists_eq_or_imp]
       tauto)
 
-theorem Ext.readRets (nfp n : ℕ) : ∀ (rets : List ℕ) (i : ℕ) {s s' : MSt} {C D}, Ext s s' C D →
-    Ext s ((rets.zipIdx i).foldl (fun st (r, i) => (st.add r).addH nfp (2 + n + i)) s') (fun c => C c ∨ c ∈ rets)
-      (fun o' j' => D o' j' ∨ (o' = nfp ∧ 2 + n + i ≤ j' ∧ j' < 2 + n + i + rets.length))
-  | [], i, _, _, _, _, h => h.congr (by simp) (by
-      intro o' j'
-      simp only [List.length_nil, Nat.add_zero]
+/-- **A callee frame's stores**: the arguments from slot `3`, then the callee's own pointer and its return target, in the
+slots `2`, `1` and `0`. Through `nfp`, the slots below `3 + n`. -/
+theorem Ext.stores (s : MSt) (nfp n : ℕ) :
+    Ext s ((((s.addHRun nfp 3 n).addH nfp 2).addH nfp 1).addH nfp 0) (fun _ => False)
+      (fun o j => o = nfp ∧ j < 3 + n) :=
+  (((((Ext.refl s).foldAddH nfp 3 (List.range n)).addH nfp 2).addH nfp 1).addH nfp 0).congr (fun _ => Iff.rfl)
+    fun o j => by
+      simp only [false_or, List.mem_range]
       constructor
-      · exact Or.inl
-      · rintro (h | ⟨-, h1, h2⟩)
-        · exact h
-        · omega)
-  | r :: rets, i, _, _, _, _, h => (readRets nfp n rets (i + 1) ((h.add r).addH nfp (2 + n + i))).congr
-      (by intro c; simp only [List.mem_cons]; tauto) (by
-      intro o' j'
-      simp only [List.length_cons]
-      constructor
-      · rintro ((h | ⟨h1, h2⟩) | ⟨h1, h2, h3⟩)
-        · exact Or.inl h
-        · exact Or.inr ⟨h1, by omega, by omega⟩
-        · exact Or.inr ⟨h1, by omega, by omega⟩
-      · rintro (h | ⟨h1, h2, h3⟩)
-        · exact Or.inl (Or.inl h)
-        · by_cases e : j' = 2 + n + i
-          · exact Or.inl (Or.inr ⟨h1, e⟩)
-          · exact Or.inr ⟨h1, by omega, by omega⟩)
+      · rintro (((⟨rfl, k, hk, rfl⟩ | ⟨rfl, rfl⟩) | ⟨rfl, rfl⟩) | ⟨rfl, rfl⟩) <;> exact ⟨rfl, by omega⟩
+      · rintro ⟨rfl, h⟩
+        by_cases h3 : 3 ≤ j
+        · exact Or.inl (Or.inl (Or.inl ⟨rfl, j - 3, by omega, by omega⟩))
+        · have h2 : j = 2 ∨ j = 1 ∨ j = 0 := by omega
+          rcases h2 with rfl | rfl | rfl <;> simp
+
+/-- `Ext.readRets`, from return cell `i` on. -/
+theorem Ext.readRetsFrom (nfp n : ℕ) : ∀ (rets : List ℕ) (i : ℕ) {s s' : MSt} {C},
+    Ext s s' C (fun o j => o = nfp ∧ j < 3 + n + i) →
+    Ext s ((rets.zipIdx i).foldl (fun st (r, i) => (st.add r).addH nfp (3 + n + i)) s') (fun c => C c ∨ c ∈ rets)
+      (fun o j => o = nfp ∧ j < 3 + n + i + rets.length)
+  | [], i, _, _, _, h => h.congr (by simp) (by simp)
+  | r :: rets, i, _, _, _, h =>
+      (readRetsFrom nfp n rets (i + 1) (((h.add r).addH nfp (3 + n + i)).congr (fun _ => Iff.rfl) fun o j => by
+        omega)).congr (by intro c; simp only [List.mem_cons]; tauto) fun o j => by
+          simp only [List.length_cons]; omega
+
+/-- **The returned words read back** through `nfp`, after the callee frame's stores (`Ext.stores`): the cells `rets`, and
+through `nfp` the slots below `3 + n + rets.length`, the callee's whole signature. -/
+theorem Ext.readRets (nfp n : ℕ) (rets : List ℕ) {s s' : MSt} {C} (h : Ext s s' C (fun o j => o = nfp ∧ j < 3 + n)) :
+    Ext s (readRets s' nfp n rets) (fun c => C c ∨ c ∈ rets) (fun o j => o = nfp ∧ j < 3 + n + rets.length) :=
+  Ext.readRetsFrom nfp n rets 0 h
 
 /-- **A run of writes, in any order.** -/
 theorem Rel.ext (h : Rel B f s) {s' : MSt} {f' : St} {C D} (e : Ext s s' C D)
@@ -134,7 +141,13 @@ theorem setH_H (f : St) (o m o' k : ℕ) :
 theorem setH_G (f : St) (o m o' k : ℕ) : (Rel.setH f o m).G.mem o' k ↔ f.G.mem o' k ∨ (o' = o ∧ bit m k = true) := by
   change (_ ∨ _) ↔ _; tauto
 
-theorem bit_run0 (n k : ℕ) : bit (runB 0 n) k = true ↔ k < n := by rw [bit_runB]; simp
+/-- The mask of the slots a call writes through its callee's frame pointer, the callee's whole signature: its return
+target, its own pointer, its `n` arguments and its `m` returned words. -/
+theorem bit_frame (n m k : ℕ) : bit (runB 0 (Nat.add 3 (Nat.add n m))) k = true ↔ k < 3 + n + m := by
+  rw [bit_runB]
+  change (decide (0 ≤ k) && decide (k - 0 < 3 + (n + m))) = true ↔ _
+  simp only [Nat.zero_le, decide_true, Bool.true_and, decide_eq_true_eq]
+  omega
 
 /-! ## Queues -/
 

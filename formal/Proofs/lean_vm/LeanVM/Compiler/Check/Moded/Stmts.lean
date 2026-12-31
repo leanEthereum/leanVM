@@ -66,29 +66,12 @@ theorem callK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs c ex}
         have := noH_ok hE b10
         change noHints cx (pos + 3) (c.args.length + (3 + c.rets.length)) = true at this
         rw [← Nat.add_assoc] at this; exact this
-      let S1 := (List.range c.args.length).foldl (fun st k => st.addH c.nfp (2 + k)) S0
-      have x1 : Ext S0 S1 (fun _ => False) (fun o j => o = c.nfp ∧ 2 ≤ j ∧ j < 2 + c.args.length) := by
-        refine ((Ext.refl S0).foldAddH c.nfp 2 (List.range c.args.length)).congr (fun _ => Iff.rfl) fun o j => ?_
-        simp only [List.mem_range, false_or]
-        constructor
-        · rintro ⟨rfl, k, h1, rfl⟩; exact ⟨rfl, by omega, by omega⟩
-        · rintro ⟨rfl, h1, h2⟩; exact ⟨rfl, j - 2, by omega, by omega⟩
-      -- The callee's own pointer, then the return registers, then the returned words.
-      have x3 := (((x1.addH c.nfp (2 + c.args.length + c.rets.length)).addH c.nfp 1).addH c.nfp 0).readRets c.nfp
-        c.args.length c.rets 0
-      have hD : ∀ o k, (o = c.nfp ∧ k < 3 + (c.args.length + c.rets.length)) ↔
-          (((((o = c.nfp ∧ 2 ≤ k ∧ k < 2 + c.args.length) ∨ (o = c.nfp ∧ k = 2 + c.args.length + c.rets.length)) ∨
-            (o = c.nfp ∧ k = 1)) ∨ (o = c.nfp ∧ k = 0)) ∨
-              (o = c.nfp ∧ 2 + c.args.length + 0 ≤ k ∧ k < 2 + c.args.length + 0 + c.rets.length)) := by
-        intro o k
-        by_cases ho : o = c.nfp
-        · simp only [ho, true_and]
-          omega
-        · simp [ho]
+      let S1 := S0.addHRun c.nfp 3 c.args.length
+      have x1 := Ext.stores S0 c.nfp c.args.length
+      have x3 := x1.readRets c.nfp c.args.length c.rets
       refine ⟨_, ?_, r2.ext x3 ?_ rfl ?_ ?_ rfl rfl rfl, ?_⟩
       · have q0 : S1.has c.sfp = true := (x1.S _).mpr (Or.inl b11)
-        have q1 : (((S1.addH c.nfp (2 + c.args.length + c.rets.length)).addH c.nfp 1).addH c.nfp 0).has c.oc = true :=
-          (x1.S _).mpr (Or.inl b9)
+        have q1 : (((S1.addH c.nfp 2).addH c.nfp 1).addH c.nfp 0).has c.oc = true := (x1.S _).mpr (Or.inl b9)
         simp only [b1, hn0, hn, b5, b6, h4, Bool.and_self, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
         refine Eq.trans (ite_eq_right (not_true_of b2)) ?_
         simp only [h7]
@@ -106,18 +89,15 @@ theorem callK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs c ex}
         rw [hX']
         dsimp only
         rw [ite_eq_right (not_true_of q0), ite_eq_right (not_true_of q1)]
-        rfl
       · intro d
         change bit (insL (ins f3.S c.nfp) c.rets) d = true ↔ bit (ins f3.S c.nfp) d = true ∨ (False ∨ _)
         rw [bit_insL, false_or]
       · intro o k
         change bit (getH (Rel.setH _ c.nfp (runB 0 _)).H o) k = true ↔ _
-        rw [setH_H, bit_run0]
-        exact or_congr Iff.rfl (hD o k)
+        rw [setH_H, bit_frame]
       · intro o k
         change (Rel.setH _ c.nfp (runB 0 _)).G.mem o k ↔ _
-        rw [setH_G, bit_run0]
-        exact or_congr Iff.rfl (hD o k)
+        rw [setH_G, bit_frame]
       · rw [g3, stmtSize, b1]
         change pos + (c.args.length + (6 + c.rets.length)) = _
         simp only [Bool.false_eq_true, ↓reduceIte]

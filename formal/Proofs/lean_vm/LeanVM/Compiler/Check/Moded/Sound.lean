@@ -102,7 +102,7 @@ theorem loopK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs g nfp entry oc one args c
       | _ => exact absurd h3.symm ok_ne
 
 theorem storeArgs_ok {s : MSt} {nfp : ℕ} {args : List ℕ} (h : args.all s.has = true) : storeArgs s nfp args =
-    some ((List.range args.length).foldl (fun st k => st.addH nfp (2 + k)) s) := need_of h
+    some (s.addHRun nfp 3 args.length) := need_of h
 
 theorem dispK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs gs nfp jc x entry one sfp a0 args rets ex}
     (hk : drainK E (fun cs st => dispK E pos gs nfp jc x entry one sfp args rets cs st) cs f = .ok f' cs' n') :
@@ -146,39 +146,26 @@ theorem dispK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs gs nfp jc x entry one sfp
           subst g1 g2
           let S0 := (({ s2 with res := true } : MSt).add nfp)
           have c8 : S0.has sfp = true := (r1.S sfp).symm.trans c8
-          have x0 := (Ext.refl S0).foldAddH nfp 2 (List.range args.length)
-          -- The callee's own pointer, then the return registers.
-          have x1 := ((x0.addH nfp (2 + args.length + rets.length)).addH nfp 1).add jc |>.addH nfp 0
-          have x2 := (x1.add entry).readRets nfp args.length rets 0
-          have hSl : ∀ o k, (o = nfp ∧ k < 3 + (args.length + rets.length)) ↔
-              (((((False ∨ (o = nfp ∧ ∃ j ∈ List.range args.length, k = 2 + j)) ∨
-                (o = nfp ∧ k = 2 + args.length + rets.length)) ∨ (o = nfp ∧ k = 1)) ∨ (o = nfp ∧ k = 0)) ∨
-                  (o = nfp ∧ 2 + args.length + 0 ≤ k ∧ k < 2 + args.length + 0 + rets.length)) := by
-            intro o k
-            have hj : (∃ j ∈ List.range args.length, k = 2 + j) ↔ 2 ≤ k ∧ k < 2 + args.length :=
-              ⟨fun ⟨j, hj, e⟩ => by have := List.mem_range.mp hj; omega,
-                fun h => ⟨k - 2, List.mem_range.mpr (by omega), by omega⟩⟩
-            by_cases ho : o = nfp
-            · simp only [ho, hj, true_and, false_or]
-              omega
-            · simp [ho]
-          refine ⟨_, ?_, r1.ext x2 ?_ rfl ?_ ?_ rfl rfl rfl, by
+          -- The return address is set between the stores, the entry read after them: neither is a store.
+          have x1 := (((Ext.stores S0 nfp args.length).add jc).add entry).readRets nfp args.length rets
+          refine ⟨_, ?_, r1.ext x1 ?_ rfl ?_ ?_ rfl rfl rfl, by
             rw [g3]; change pos + (args.length + (6 + rets.length)) = _; omega⟩
           · have e4 : ((fs == gs) && isCell cx xv x && cellsIn cx S0 as && as.length == args.length &&
                 rs.length == rets.length && (rs.zip rets).all fun q => isCell cx q.1 q.2) = true := by
               rw [show (fs == gs) = true from by rw [of_decide_eq_true c1]; simp, c2,
                 show cellsIn cx S0 as = true from c3, c4, c5, c6]; rfl
-            have e6 : ((List.range args.length).foldl (fun st k => st.addH nfp (2 + k)) S0).has sfp = true :=
-              (x0.S sfp).mpr (Or.inl c8)
+            have e6 : (S0.addHRun nfp 3 args.length).has sfp = true :=
+              ((Ext.stores S0 nfp args.length).S sfp).mpr (Or.inl c8)
+            have hS : ∀ c, (((((S0.addHRun nfp 3 args.length).addH nfp 2).addH nfp 1).add jc).addH nfp 0).has c = true ↔
+                S0.has c = true ∨ (False ∨ c = jc) := ((Ext.stores S0 nfp args.length).add jc).S
             have e5 : (x1' : MSt) → x1' =
-              (((((List.range args.length).foldl (fun st k => st.addH nfp (2 + k)) S0).addH nfp
-                (2 + args.length + rets.length)).addH nfp 1).add jc).addH nfp 0 →
+              ((((S0.addHRun nfp 3 args.length).addH nfp 2).addH nfp 1).add jc).addH nfp 0 →
                 (x1'.has x && x1'.has one) = true := by
               intro x1' hx
               have q1 : S0.has x = true := by
                 have := MSt.has_add (st := ({ s2 with res := true } : MSt)) (c := nfp) (d := x)
                 exact this.mpr (Or.inr b4')
-              rw [hx, (x1.S x).mpr (Or.inl q1), (x1.S one).mpr]
+              rw [hx, (hS x).mpr (Or.inl q1), (hS one).mpr]
               · rfl
               · rcases MSt.has_add.mp d1 with rfl | hh
                 · exact Or.inr (Or.inr rfl)
@@ -197,11 +184,9 @@ theorem dispK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs gs nfp jc x entry one sfp
             simp only [Bool.or_eq_true, decide_eq_true_eq]
             tauto
           · intro o k
-            rw [setH_H, bit_run0, len_eq, len_eq]
-            exact or_congr Iff.rfl (hSl o k)
+            rw [setH_H, len_eq, len_eq, bit_frame]
           · intro o k
-            rw [setH_G, bit_run0, len_eq, len_eq]
-            exact or_congr Iff.rfl (hSl o k)
+            rw [setH_G, len_eq, len_eq, bit_frame]
       | _ => exact absurd h3.symm ok_ne
 
 end
