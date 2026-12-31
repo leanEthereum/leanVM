@@ -79,6 +79,12 @@ theorem zipIdx_map_range {α : Type} (n : ℕ) (g : ℕ → α) :
   refine List.ext_getElem (by simp) fun i h1 h2 => ?_
   simp
 
+theorem mapM_id {α β : Type} (f : α → Id β) : ∀ l : List α, Id.run (l.mapM f) = l.map fun a => Id.run (f a)
+  | [] => rfl
+  | a :: l => by
+    rw [List.mapM_cons, List.map_cons, ← mapM_id f l]
+    rfl
+
 /-! ## The digits -/
 
 /-- Nibble `i` of a byte string: byte `i / 2`'s high nibble at `i` even, else its low. -/

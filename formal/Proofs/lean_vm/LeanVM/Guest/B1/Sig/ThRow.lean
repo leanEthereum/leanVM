@@ -10,9 +10,10 @@ module
 public import LeanVM.Guest.B1.Sig.WotsRef
 public import LeanVM.Guest.B1.Sig.Names
 public import LeanVM.Guest.B1.Sig.KBlock
-public import LeanVM.Guest.B1.Sig.VcStub
+public import LeanVM.Core.Vc
 import LeanVM.Core.Value.Tower
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # An addressed hash, one row
@@ -137,13 +138,12 @@ theorem keccakWrites_cutWords {cut : ℕ} (hc : cut = 0 ∨ ∃ p : Fin 5, cut =
     KeccakWrites (thFlags cut) O outs ↔ outs = cutWords cut (outputValue O) := by
   rcases hc with rfl | ⟨p, rfl⟩
   · obtain ⟨o, rfl⟩ := List.length_eq_one_iff.mp ho
-    refine keccakWrites_value.trans ?_
+    refine (keccakWrites_value rfl).trans ?_
     simp [cutWords]
   · have h0 : packOffset p ≠ 0 := by simp [packOffset]
     rw [ite_eq_right h0] at ho
     obtain ⟨o0, o1, rfl⟩ := List.length_eq_two.mp ho
-    rw [thFlags, ite_eq_right h0, packOffset_packAt]
-    refine keccakWrites_cut.trans ?_
+    refine (keccakWrites_cut (p := p) (by rw [thFlags, ite_eq_right h0, packOffset_packAt])).trans ?_
     simp [cutWords, h0]
 
 /-! ## The rows -/
@@ -177,10 +177,10 @@ theorem thRow_iff (hc : cut = 0 ∨ ∃ p : Fin 5, cut = packOffset p) (ho : out
   have hend : firstBytes 20 (word 0 0) ++ firstBytes 14 (wordN (2 ^ 111)) = List.replicate 33 0 ++ [0x80] := by
     decide +kernel
   refine (and_iff_right rfl).trans ((and_iff_right (by simp only [List.length_map, ho, keccakOutCount, thFlags]; split_ifs <;> rfl)).trans ?_)
-  refine keccakHolds_head.trans ?_
+  refine (keccakHolds_head rfl).trans ?_
   rw [← hend, thPre] at hblock
-  simp only [List.append_assoc] at hblock ⊢
-  rw [hblock, ← thFlags, keccakWrites_cutWords hc (by simpa using ho)]
+  simp only [List.append_assoc, wordValue, Tm.eval] at hblock ⊢
+  rw [hblock, keccakWrites_cutWords hc (by simpa using ho)]
   simp only [ThHolds, h0, hclose, true_and, and_assoc, thPre, List.append_assoc, kstep]
   exact ⟨fun ⟨h1, h2, h3, h4, h5, h6, _, h⟩ ↦ ⟨h1, h2, h3, h4, h5, h6, h⟩,
     fun ⟨h1, h2, h3, h4, h5, h6, h⟩ ↦ ⟨h1, h2, h3, h4, h5, h6, rfl, h⟩⟩

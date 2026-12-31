@@ -416,8 +416,6 @@ fn flushes_jump() -> Flushes {
 pub enum Limb {
     /// The state's bytes `[from, to)`, at most eight, from the limb's byte 0, zero beyond.
     Bytes(usize, usize),
-    /// Anything, on a read: the limb beside the rate's odd lane, which no lane fills. Zero on a write.
-    Fill,
     Zero,
 }
 
@@ -455,9 +453,9 @@ const fn packed_index(s: usize) -> Option<usize> {
 /// below `b`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RateLayout {
-    /// Word `c < 8` holds bytes `[16 c, 16 c + 16)`, word 8 lane 16 then a fill limb.
+    /// Word `c < 8` holds bytes `[16 c, 16 c + 16)`, word 8 the last eight, lane 16.
     Even,
-    /// Word 0 holds a fill limb then lane 0, word `c >= 1` bytes `[16 c - 8, 16 c + 8)`.
+    /// Word 0 holds the first eight bytes, lane 0, word `c >= 1` bytes `[16 c - 8, 16 c + 8)`.
     Odd,
     /// A signature hash's first block: a 42-byte header in words 0, 1 and 2, of 16, 18 and 8 bytes, four 20-byte values
     /// in words 3 to 6, the last 14 bytes in word 7.
@@ -468,10 +466,12 @@ pub enum RateLayout {
 }
 
 impl RateLayout {
-    /// The bytes `[a, b)` of word `c`, but for the two words with a fill limb.
+    /// The bytes `[a, b)` of word `c`.
     const fn range(self, c: usize) -> (usize, usize) {
         match (self, c) {
+            (Self::Even, 8) => (RATE_BYTES - 8, RATE_BYTES),
             (Self::Even, _) => (16 * c, 16 * c + 16),
+            (Self::Odd, 0) => (0, 8),
             (Self::Odd, _) => (16 * c - 8, 16 * c + 8),
             (Self::Head, 0) => (0, 16),
             (Self::Head, 1) => (16, 34),
@@ -495,16 +495,8 @@ impl RateLayout {
 
     /// What limb `i < 3` of message word `c < 9` holds.
     pub const fn limb(self, c: usize, i: usize) -> Limb {
-        match (self, c, i) {
-            (Self::Even, 8, 0) => Limb::Bytes(RATE_BYTES - 8, RATE_BYTES),
-            (Self::Even, 8, 1) | (Self::Odd, 0, 0) => Limb::Fill,
-            (Self::Odd, 0, 1) => Limb::Bytes(0, 8),
-            (Self::Even, 8, _) | (Self::Odd, 0, _) => Limb::Zero,
-            _ => {
-                let (a, b) = self.range(c);
-                run_limb(a, b, i)
-            }
-        }
+        let (a, b) = self.range(c);
+        run_limb(a, b, i)
     }
 
     /// Its place among the layouts: the even one, the odd one, the head, then the packed ones by their offset. `None`
@@ -539,7 +531,7 @@ impl RateLayout {
 /// What a `KECCAK` writes from `out` on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WriteMode {
-    /// The output state's thirteen words: its rate in a layout, a fill limb zero, then its capacity.
+    /// The output state's thirteen words: its rate in a layout, then its capacity.
     State(RateLayout),
     /// The output's first 32 bytes, two words.
     Two,
@@ -567,10 +559,7 @@ impl WriteMode {
             (Self::Cut(t), 0) => run_limb(0, t, i),
             (Self::Cut(t), 1) => run_limb(t, VALUE_BYTES, i),
             (_, KECCAK_READS..) => keccak_capacity_limb(k - KECCAK_READS, i),
-            (Self::State(layout), _) => match layout.limb(k, i) {
-                Limb::Fill => Limb::Zero,
-                limb => limb,
-            },
+            (Self::State(layout), _) => layout.limb(k, i),
             _ => Self::State(RateLayout::Even).limb(k, i),
         }
     }
@@ -682,15 +671,14 @@ pub fn keccak_limb_columns(output: bool, from: usize, to: usize) -> Vec<(usize, 
     columns
 }
 
-/// A limb as a linear form over the local columns, `x^shift` on each of its words: the input's limbs (`fill` the
-/// column of a fill limb) or the output's (a fill limb zero).
-fn limb_form(limb: Limb, fill: Option<usize>) -> BTreeMap<usize, E> {
+/// A limb as a linear form over the local columns, `x^shift` on each of its words: the input's limbs or the output's
+/// (`output`).
+fn limb_form(limb: Limb, output: bool) -> BTreeMap<usize, E> {
     match limb {
-        Limb::Bytes(from, to) => keccak_limb_columns(fill.is_none(), from, to)
+        Limb::Bytes(from, to) => keccak_limb_columns(output, from, to)
             .into_iter()
             .map(|(column, shift)| (column, E::from(K(1 << shift))))
             .collect(),
-        Limb::Fill => fill.into_iter().map(|column| (column, E::ONE)).collect(),
         Limb::Zero => BTreeMap::new(),
     }
 }
@@ -704,7 +692,7 @@ fn selected_limb(limbs: &[(usize, BTreeMap<usize, E>)]) -> Form {
 }
 
 fn flushes_keccak() -> Flushes {
-    let [pc, fp, flag_word, o_cap, o_out, fill] = ["pc", "fp", "F", "o_cap", "o_out", "fill"].map(keccak_head);
+    let [pc, fp, flag_word, o_cap, o_out] = ["pc", "fp", "F", "o_cap", "o_out"].map(keccak_head);
     let o_m: [usize; KECCAK_READS] = std::array::from_fn(|c| KECCAK_O0_COL + c);
     let flag = |k: usize| KECCAK_INW + k;
     let mut flushes = Flushes::default();
@@ -712,8 +700,8 @@ fn flushes_keccak() -> Flushes {
     let operands = o_m.into_iter().chain([o_cap, o_out, flag_word]).map(|i| col(i, 0));
     flushes.bytecode(pc, KECCAK_CNT_BC, OP_KECCAK, operands.collect());
     // A capacity cell, read or written: its two lanes, whatever the flags.
-    let capacity = |k: usize, fill: Option<usize>| -> [Form; 3] {
-        let limb = |i: usize| limb_form(keccak_capacity_limb(k, i), fill).into_iter();
+    let capacity = |k: usize, output: bool| -> [Form; 3] {
+        let limb = |i: usize| limb_form(keccak_capacity_limb(k, i), output).into_iter();
         std::array::from_fn(|i| Form::sum(limb(i).map(|(column, c)| Form::term(&[column], c))))
     };
     // The words read: the nine message words, each limb what the layout whose flag is set puts there, then the four
@@ -723,14 +711,14 @@ fn flushes_keccak() -> Flushes {
             let values = std::array::from_fn(|i| {
                 let layouts = (0..KECCAK_READ_LAYOUTS).map(keccak_read_layout);
                 let limbs: Vec<_> = layouts
-                    .map(|l| (flag(l.read_flag()), limb_form(l.limb(c, i), Some(fill))))
+                    .map(|l| (flag(l.read_flag()), limb_form(l.limb(c, i), false)))
                     .collect();
                 selected_limb(&limbs)
             });
             flushes.memory(prod(fp, o_m[c], 0), KECCAK_CNT + c, &values);
             continue;
         };
-        flushes.memory(prod(fp, o_cap, k as u64), KECCAK_CNT + c, &capacity(k, Some(fill)));
+        flushes.memory(prod(fp, o_cap, k as u64), KECCAK_CNT + c, &capacity(k, false));
     }
     // The words written: each limb what the write mode whose flag is set puts there. Word 0 always, word 1 but under
     // `value`, the rest under a `state` mode, where the capacity cells are their lanes.
@@ -740,10 +728,10 @@ fn flushes_keccak() -> Flushes {
     let writing = |k: usize| modes.iter().filter(move |(_, mode)| k < mode.words());
     for k in 0..KECCAK_STATE_CELLS {
         let values = match k.checked_sub(KECCAK_READS) {
-            Some(cell) => capacity(cell, None),
+            Some(cell) => capacity(cell, true),
             None => std::array::from_fn(|i| {
                 let limbs: Vec<_> = writing(k)
-                    .map(|&(f, mode)| (f, limb_form(mode.limb(k, i), None)))
+                    .map(|&(f, mode)| (f, limb_form(mode.limb(k, i), true)))
                     .collect();
                 selected_limb(&limbs)
             }),
@@ -778,14 +766,13 @@ const DEREF_COLUMNS: &[&str] = &["pc", "fp", "o1", "o2", "o3", "ptr", "v3_0", "v
 #[rustfmt::skip]
 const JUMP_COLUMNS: &[&str] = &["pc", "fp", "o_c", "o_d", "o_f", "v_cond", "v_pc", "v_fp", "cnt_c", "cnt_d", "cnt_f", "cnt_bc", "w", "b"];
 // KECCAK's columns: the output words (`keccak::output_words`), the input words (`keccak::INPUT_WORDS`: the run words
-// `inw_v`, then the input lanes `in_l` and the head's first `QKECCAK_SPARE` columns, each a whole slot of q_keccak),
-// the rest of the head, `fill`, a read count `cnt_c` for each word read (the nine message words, the four capacity
-// cells) then each written, and `cnt_bc`. The output and input words are virtual: their claims go to the Keccak
-// reduction, and only the columns past them are committed. The head's first 14 columns ride q_keccak's spare slots,
-// `F` at `keccak::FLAG_SLOT`. `fill` is a read's limb with no lane.
+// `inw_v`, then the input lanes `in_l` and the head, each a whole slot of q_keccak), a read count `cnt_c` for each word
+// read (the nine message words, the four capacity cells) then each written, and `cnt_bc`. The output and input words
+// are virtual: their claims go to the Keccak reduction, and only the counts are committed. The head's 14 columns ride
+// q_keccak's spare slots, `F` at `keccak::FLAG_SLOT`.
 #[rustfmt::skip]
 const KECCAK_HEAD: &[&str] = &[
-    "pc", "fp", "F", "o_0", "o_1", "o_2", "o_3", "o_4", "o_5", "o_6", "o_7", "o_8", "o_cap", "o_out", "fill",
+    "pc", "fp", "F", "o_0", "o_1", "o_2", "o_3", "o_4", "o_5", "o_6", "o_7", "o_8", "o_cap", "o_out",
 ];
 /// The message words a `KECCAK` reads: a block's nine.
 pub const KECCAK_READS: usize = 9;
@@ -820,10 +807,9 @@ pub const KECCAK_COMMITTED: usize = KECCAK_INW + INPUT_WORDS;
 const fn keccak_head(name: &str) -> usize {
     KECCAK_HEAD_AT + col_index(KECCAK_HEAD, name)
 }
-/// The columns of the flag word, of the first message word's offset and of the read limb with no lane.
+/// The columns of the flag word and of the first message word's offset.
 pub const KECCAK_FLAG_COL: usize = keccak_head("F");
 pub const KECCAK_O0_COL: usize = keccak_head("o_0");
-pub const KECCAK_FILL_COL: usize = keccak_head("fill");
 /// Read counts: the words read (the message words, the capacity cells), then a state's words written.
 pub const KECCAK_COUNTS: usize = 2 * KECCAK_STATE_CELLS;
 const KECCAK_CNT_BC: usize = KECCAK_CNT + KECCAK_COUNTS;
@@ -831,10 +817,9 @@ const KECCAK_CNT_BC: usize = KECCAK_CNT + KECCAK_COUNTS;
 /// Slots of the run the committed states occupy, and the ones they leave over.
 pub const QKECCAK_SLOTS: usize = STATE_LANES * (crate::hash::ROUNDS / KECCAK_DEPTH);
 pub const QKECCAK_SPARE: usize = (1 << log2_ceil(QKECCAK_SLOTS as u64)) - QKECCAK_SLOTS;
-// The input words are the run words, then the whole slots: the input lanes, then the head's columns riding the spare
-// slots, which the flag word is among. It holds at this depth, not at every divisor of 24.
-const _: () = assert!(KECCAK_COMMITTED == KECCAK_HEAD_AT + QKECCAK_SPARE);
-const _: () = assert!(KECCAK_FLAG_COL < KECCAK_COMMITTED && KECCAK_FILL_COL == KECCAK_COMMITTED);
+// The input words are the run words, then the whole slots: the input lanes, then the head, whose columns ride the
+// spare slots and are as many. It holds at this depth, not at every divisor of 24.
+const _: () = assert!(KECCAK_COMMITTED == KECCAK_HEAD_AT + QKECCAK_SPARE && KECCAK_COMMITTED == KECCAK_CNT);
 
 /// Whether the global column `column` is one of KECCAK's virtual columns, committed nowhere: an output word or an
 /// input word, whose claims the Keccak reduction takes on. An input word that is a whole slot has its words in
@@ -1332,7 +1317,6 @@ mod tests {
     fn row(rng: &mut Rng, word: u64, columns: &[String]) -> Row {
         let fl = Flags::of(word);
         let a: [u64; 25] = std::array::from_fn(|_| rng.next());
-        let fill = rng.next();
         let fp = 1000;
         let addr = |offset: u64| gpow(fp + offset);
         let mut cols = vec![E::ZERO; columns.len()];
@@ -1340,7 +1324,6 @@ mod tests {
             ("pc", gpow(5)),
             ("fp", gpow(fp)),
             ("F", E::from(K(word))),
-            ("fill", E::from(K(fill))),
             ("o_cap", gpow(O_CAP)),
             ("o_out", gpow(O_OUT)),
         ];
@@ -1365,7 +1348,7 @@ mod tests {
         let value = |word: [u64; 3]| word.map(|limb| E::from(K(limb)));
         let mut accesses = Vec::new();
         let input = state_bytes(&a);
-        for (c, word) in message_words(fl.read, &input, fill).into_iter().enumerate() {
+        for (c, word) in message_words(fl.read, &input).into_iter().enumerate() {
             accesses.push((addr(10 + 3 * c as u64), value(word)));
         }
         for (k, word) in capacity_cells(&input).into_iter().enumerate() {
@@ -1501,7 +1484,7 @@ mod tests {
         let base = GLOBAL_COLUMN_BASES[OP_KECCAK];
         let words = (base..N_COLUMNS).filter(|&c| keccak_virtual(c)).count();
         assert_eq!(words, OUTPUT_WORDS + INPUT_WORDS);
-        assert_eq!(N_COLUMNS - base - words, 1 + KECCAK_COUNTS + 1);
+        assert_eq!(N_COLUMNS - base - words, KECCAK_COUNTS + 1);
         assert_eq!(INPUT_WORDS, RUN_WORDS + STATE_LANES + QKECCAK_SPARE);
         assert_eq!((OUTPUT_WORDS, RUN_WORDS, KECCAK_FLAGS, KECCAK_COUNTS), (63, 60, 22, 26));
     }

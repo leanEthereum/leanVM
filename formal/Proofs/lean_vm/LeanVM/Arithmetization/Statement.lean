@@ -697,7 +697,7 @@ and a pulled message is read as its typed form, as the module does (`messagesOn`
 ```lean
 /-- Specification Lemma 6.3, Thm. 6.4, Cor. 6.5: with nonzero counts and fewer than `2^64 - 1`
 reads, balance of the memory pair makes every memory pull of multiplicity `1` (every pull but a
-`KECCAK` gated output cell at flag `0`, which cancels) a correct read. -/
+`KECCAK` gated write at flag `0`, which cancels) a correct read. -/
 theorem mem_channel_sound (h : SatisfiedBy prog input w) :
     ∀ i ∈ w.interactions, i.channel.name = MemPull.name → i.mult = 1 →
       ∀ m : MemMsg K, i.msg = (toElements m).toArray → MemPull.Guarantees m w.data

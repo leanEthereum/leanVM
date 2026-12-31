@@ -159,7 +159,7 @@ def streamHash (c0 t : Tm X) (st states : ℕ → Tm X) (out : Tm X) (n : ℕ) :
 /-- **`range_row(v0, ..., v5)`**: one `KECCAK` whose reads bound the words `vs`, at most six, its output
 `spare` unused: each is read as `y^2 v`, a word of `20` bytes, so a `v` in `K` is below `2^32`. -/
 def rangeRow (vs : List (Tm X)) (spare : Tm X) : Cmd X :=
-  .keccak ([kn 0] ++ vs.map (.mul y2T) ++ List.replicate (8 - vs.length) (kn 0) ++ zeroRun) [spare]
+  .keccak ([kn 0] ++ vs.map (Tm.mul y2T) ++ List.replicate (8 - vs.length) (kn 0) ++ zeroRun) [spare]
     ⟨.packed 0, .value⟩
 
 end

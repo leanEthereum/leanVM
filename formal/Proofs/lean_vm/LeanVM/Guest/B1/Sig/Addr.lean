@@ -232,10 +232,10 @@ theorem tNum_word {p4 : ℕ} (hp : p4 < 2 ^ 32) (e : ℕ) :
     ← eOfNat_xor, Nat.xor_comm, two_pow_mul_xor (s := 56) (by omega),
     show eOfNat p4 = ofK (K.ofBits p4) from rfl, show eOfNat (2 ^ 56 * b2 + 2 ^ 48 * b3) =
       ofK (K.ofBits (2 ^ 56 * b2 + 2 ^ 48 * b3)) from rfl, show eOfNat k = ofK (K.ofBits k) from rfl,
-    ofK_add_y_mul_ofK, add_y_mul_y_mul_ofK, wordN_eq, eOfNat192]
-  simp only [ofLimbs_limb0, ofLimbs_limb1, ofLimbs_limb2, zero_add]
-  rw [← K.ofBits_mod (p4 + _ + _ + _ + _), ← K.ofBits_mod ((p4 + _ + _ + _ + _) / 2 ^ 64)]
-  congr 2 <;> omega
+    ofK_add_y_mul_ofK, add_y_mul_y_mul_ofK, wordN_eq, ofLimbs_limb0, ofLimbs_limb1, ofLimbs_limb2, zero_add,
+    ofLimbs_ofBits (by omega) (by omega)]
+  congr 1
+  ring
 
 /-- **A type added to word `1`** at type zero (`tpk = tc + LX_LEAF_TYPE`). -/
 theorem tNum_add_type {p4 ty : ℕ} (hp : p4 < 2 ^ 32) (hty : ty < 256) (e : ℕ) :
@@ -266,17 +266,16 @@ theorem tNum_bytes {p4 ty : ℕ} (hp : p4 < 2 ^ 32) (hty : ty < 256) (e : ℕ) :
       HashSig.bigEndian 1 ty ++ HashSig.bigEndian 4 e := by
   have h3 : e / 2 ^ 24 % 256 < 256 := Nat.mod_lt _ (by norm_num)
   have h2 : e / 2 ^ 16 % 256 < 256 := Nat.mod_lt _ (by norm_num)
-  have e1 : tNum p4 ty e = p4 + 256 ^ 4 * leNum [0, 0, 0, 0, 0, 0, 0, 0, 0, ty, e / 2 ^ 24 % 256,
-      e / 2 ^ 16 % 256, e / 2 ^ 8 % 256, e % 256] := by
-    simp only [tNum, kpNum, leNum]
-    norm_num
+  have e1 : tNum p4 ty e = p4 + 256 ^ 4 * (0 + 256 ^ 9 * leNum [ty, e / 2 ^ 24 % 256, e / 2 ^ 16 % 256,
+      e / 2 ^ 8 % 256, e % 256]) := by
+    unfold tNum kpNum
+    norm_num [leNum]
     ring
-  rw [firstBytes_wordN _ (by norm_num), e1, show 18 = 4 + 14 from rfl, leBytes_add_mul _ _ _ _ (by omega)]
-  have h := leBytes_leNum (bs := [0, 0, 0, 0, 0, 0, 0, 0, 0, ty, e / 2 ^ 24 % 256, e / 2 ^ 16 % 256,
-    e / 2 ^ 8 % 256, e % 256]) (by simp; omega)
-  rw [show (14 : ℕ) = [0, 0, 0, 0, 0, 0, 0, 0, 0, ty, e / 2 ^ 24 % 256, e / 2 ^ 16 % 256,
-    e / 2 ^ 8 % 256, e % 256].length from rfl, h, bigEndian_eight_zero, bigEndian_one, bigEndian_one,
-    bigEndian_four]
+  have h := leBytes_leNum (bs := [ty, e / 2 ^ 24 % 256, e / 2 ^ 16 % 256, e / 2 ^ 8 % 256, e % 256])
+    (by simp; omega)
+  rw [firstBytes_wordN _ (by norm_num), e1, show 18 = 4 + (9 + 5) from rfl, leBytes_add_mul _ _ _ _ (by omega),
+    leBytes_add_mul _ _ _ _ (by norm_num), show leBytes (leNum _) 5 = _ from h, leBytes_zero, bigEndian_eight_zero,
+    bigEndian_one, bigEndian_one, bigEndian_four]
   simp only [List.append_assoc, List.replicate, List.map_cons, List.map_nil, List.cons_append,
     List.nil_append, List.append_cancel_left_eq, List.cons.injEq, Nat.toUInt8, uint8_ofNat_eq_iff]
   norm_num
@@ -332,8 +331,8 @@ theorem wordN_adrsW {z : ℕ} (hz : z < 256) (v : ℕ) :
 /-- `nodeAddr_word`'s parts: the constant and the `BE32(v)` word as two words. -/
 theorem nodeAddr_word_parts {b : ℕ → ℕ} (hb : ∀ u, u < 4 → b u < 256) {w s : ℕ} (hw : w < 4) (hs : s ≤ 8)
     {q : ℕ → E} (hq : ∀ u, w < u → u < 4 → q u = wordN (beW (b u * 2 ^ (8 * u - (8 * w + s))))) :
-    wordN ((8 * w + s) * 2 ^ 40) + wordN (beW (b w / 2 ^ s)) + ∑ u ∈ Finset.Ico (w + 1) 4, q u =
-      wordN ((8 * w + s) * 2 ^ 40 +
+    wordN ((8 * w + s) * 2 ^ 24) + wordN (beW (b w / 2 ^ s)) + ∑ u ∈ Finset.Ico (w + 1) 4, q u =
+      wordN ((8 * w + s) * 2 ^ 24 +
         beW ((b 0 + 2 ^ 8 * b 1 + 2 ^ 16 * b 2 + 2 ^ 24 * b 3) / 2 ^ (8 * w + s))) := by
   have hz : 8 * w + s < 256 := by omega
   have h0 := hb 0 (by omega); have h1 := hb 1 (by omega); have h2 := hb 2 (by omega)
@@ -394,7 +393,9 @@ theorem nodeAddr_word {b : ℕ → ℕ} (hb : ∀ u, u < 4 → b u < 256) {w s :
 
 /-- **Word `2` holds eight bytes.** -/
 theorem adrsW_holds {z : ℕ} (hz : z < 256) (v : ℕ) : WordHolds 8 (wordN (adrsW z v)) :=
-  wordHolds_wordN (by norm_num) (by rw [adrsW_eq]; have := node_lt hz v; norm_num at this ⊢; omega)
+  wordHolds_wordN (by norm_num) (by
+    rw [adrsW_eq, show (256 : ℕ) ^ 8 = 2 ^ 64 by norm_num]
+    exact node_lt hz v)
 
 /-- **Word `2`'s bytes**: `w2 = z`, `w3 = v`, big endian. -/
 theorem adrsW_bytes {z : ℕ} (hz : z < 256) (v : ℕ) :
@@ -403,9 +404,9 @@ theorem adrsW_bytes {z : ℕ} (hz : z < 256) (v : ℕ) :
     simp only [adrsW, leNum]
     norm_num
     ring
-  rw [firstBytes_wordN _ (by norm_num), this, show (8 : ℕ) = [0, 0, 0, z, v / 2 ^ 24 % 256, v / 2 ^ 16 % 256,
-      v / 2 ^ 8 % 256, v % 256].length from rfl, leBytes_leNum (by simp; omega), bigEndian_four_small hz,
-    bigEndian_four]
+  rw [firstBytes_wordN _ (by norm_num), this]
+  refine (leBytes_leNum (by simp; omega)).trans ?_
+  rw [bigEndian_four_small hz, bigEndian_four]
   simp only [List.map_cons, List.map_nil, List.cons_append, List.nil_append, List.cons.injEq,
     Nat.toUInt8, uint8_ofNat_eq_iff]
   norm_num
