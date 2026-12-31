@@ -7,7 +7,7 @@ public import NativeRustcVm.Bus.SideFits
 # `verify_bus_balance`'s callees, its locals (x86-64)
 
 A callee entered with RSP at the frame's offset `c` (its return address at `[c, c + 8)`) using
-`Nc` bytes below it, `7088 - c + Nc ≤ NN`:
+`Nc` bytes below it, `7264 - c + Nc ≤ NN`:
 
 - `cal_stack`, `cal_rc`, `cal_ro`, `cal_tok`, `cal_out`, `cal_local`, `cal_in`: its stack, the
   round constants, the read-only data, the `TState`, an output, a local of the frame from
@@ -35,9 +35,9 @@ theorem rsp_top (hS : StackOk m0 NN) : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hS.2.1
 
 
 /-- A range of the frame as an interval. -/
-theorem inR_loc (hS : StackOk m0 NN) {j n : Nat} (hjn : j + n ≤ 7096) {q : BitVec 64}
+theorem inR_loc (hS : StackOk m0 NN) {j n : Nat} (hjn : j + n ≤ 7272) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (loc m0 j) n q) :
-    (rspOf m0).toNat - 7088 + j ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat - 7088 + j + n := by
+    (rspOf m0).toNat - 7264 + j ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat - 7264 + j + n := by
   have := rsp_ge hS
   have := rsp_top hS
   have := N_ge
@@ -48,7 +48,7 @@ theorem inR_loc (hS : StackOk m0 NN) {j n : Nat} (hjn : j + n ≤ 7096) {q : Bit
 
 /-- The frame's byte `j` in a range of the frame. -/
 theorem loc_inR (hS : StackOk m0 NN) {j o n : Nat} (h1 : o ≤ j) (h2 : j < o + n)
-    (hon : o + n ≤ 7096) : NativeRustcVm.InRange (loc m0 o) n (loc m0 j) := by
+    (hon : o + n ≤ 7272) : NativeRustcVm.InRange (loc m0 o) n (loc m0 j) := by
   have := rsp_ge hS
   have := rsp_top hS
   have := N_ge
@@ -58,15 +58,15 @@ theorem loc_inR (hS : StackOk m0 NN) {j o n : Nat} (h1 : o ≤ j) (h2 : j < o + 
 
 /-- A callee's stack, RSP at the frame's offset `c`, as an interval. -/
 theorem callee_iv (hS : StackOk m0 NN) {c Nc : Nat} {st : MachineData}
-    (hsp : rspOf st = loc m0 c) (hc : c ≤ 7088) (hle : 7088 - c + Nc ≤ NN) {q : BitVec 64}
+    (hsp : rspOf st = loc m0 c) (hc : c ≤ 7264) (hle : 7264 - c + Nc ≤ NN) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (stackBelow st Nc) Nc q) :
-    (rspOf m0).toNat - 7088 + c - Nc ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat - 7088 + c := by
+    (rspOf m0).toNat - 7264 + c - Nc ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat - 7264 + c := by
   have := rsp_ge hS
   have := rsp_top hS
   have := N_ge
-  have hsp' : (rspOf st).toNat = (rspOf m0).toNat - 7088 + c := by
+  have hsp' : (rspOf st).toNat = (rspOf m0).toNat - 7264 + c := by
     rw [hsp, loc_toNat hS (by omega)]
-  have hcb : (stackBelow st Nc).toNat = (rspOf m0).toNat - 7088 + c - Nc := by
+  have hcb : (stackBelow st Nc).toNat = (rspOf m0).toNat - 7264 + c - Nc := by
     rw [stackBelow_toNat (by omega), hsp']
   rcases Nat.eq_zero_or_pos Nc with h0 | h0
   · subst h0; exact absurd hq (by unfold NativeRustcVm.InRange; omega)
@@ -74,7 +74,7 @@ theorem callee_iv (hS : StackOk m0 NN) {c Nc : Nat} {st : MachineData}
   omega
 
 /-- Two ranges of the frame apart. -/
-theorem loc_apart (hS : StackOk m0 NN) {o n o' n' : Nat} (h1 : o + n ≤ 7088) (h2 : o' + n' ≤ 7088)
+theorem loc_apart (hS : StackOk m0 NN) {o n o' n' : Nat} (h1 : o + n ≤ 7264) (h2 : o' + n' ≤ 7264)
     (hd : o + n ≤ o' ∨ o' + n' ≤ o) : NativeRustcVm.Apart (loc m0 o) n (loc m0 o') n' := by
   have := rsp_ge hS
   have := rsp_top hS
@@ -85,7 +85,7 @@ theorem loc_apart (hS : StackOk m0 NN) {o n o' n' : Nat} (h1 : o + n ≤ 7088) (
 
 /-- What is apart from the stack is apart from a range of the frame. -/
 theorem apart_loc (hS : StackOk m0 NN) {x : BitVec 64} {n : Nat}
-    (hx : NativeRustcVm.Apart x n (stackBelow m0 NN) (NN + 8)) {j l : Nat} (hjl : j + l ≤ 7088) :
+    (hx : NativeRustcVm.Apart x n (stackBelow m0 NN) (NN + 8)) {j l : Nat} (hjl : j + l ≤ 7264) :
     NativeRustcVm.Apart x n (loc m0 j) l := by
   have := rsp_ge hS
   have := rsp_top hS
@@ -98,7 +98,7 @@ theorem apart_loc (hS : StackOk m0 NN) {x : BitVec 64} {n : Nat}
 /-- A range of the frame is not a byte apart from the stack. -/
 theorem not_loc (hS : StackOk m0 NN) {x : BitVec 64} {n : Nat}
     (hx : NativeRustcVm.Apart x n (stackBelow m0 NN) (NN + 8)) (hxn : NativeRustcVm.NoWrap x n)
-    {j l : Nat} (hjl : j + l ≤ 7088) {q : BitVec 64} (hq : NativeRustcVm.InRange x n q) :
+    {j l : Nat} (hjl : j + l ≤ 7264) {q : BitVec 64} (hq : NativeRustcVm.InRange x n q) :
     ¬ NativeRustcVm.InRange (loc m0 j) l q := fun h' ↦ by
   have := inR_loc hS (by omega) h'
   have := rsp_ge hS
@@ -113,15 +113,15 @@ end
 /-! ## A callee's facts -/
 
 public section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {pub : Vector UInt64 4} {m0 : MachineData}
 
 /-- The entry's context, for a frame of `F'` bytes. -/
-theorem ctxF (h : VerifyBusBalancePre a s0 L m0) {F' : Nat} (hF : F' ≤ NN) :
+theorem ctxF (h : VerifyBusBalancePre a s0 L pub m0) {F' : Nat} (hF : F' ≤ NN) :
     Ctx m0 (reg m0 .rdi) a NN F' :=
   ⟨pre_stack h, pre_rc h, pre_tok h, (pre_ts h).footprint, hF⟩
 
 /-- **The read-only data kept** where the memory changed in the stack and the outputs. -/
-theorem ro_keep (h : VerifyBusBalancePre a s0 L m0) {d : Mem 64}
+theorem ro_keep (h : VerifyBusBalancePre a s0 L pub m0) {d : Mem 64}
     (hs : NativeRustcVm.SameOutside m0.dmem d
       (fun q ↦ NativeRustcVm.InRange (stackBelow m0 NN) NN q ∨ outs m0 q))
     (t : NativeRustcVm.Data.Item) : NativeRustcVm.BytesAt d (rodataAddr t) t.bytes := by
@@ -135,12 +135,12 @@ theorem ro_keep (h : VerifyBusBalancePre a s0 L m0) {d : Mem 64}
   · exact ((pre_clR h) t).symm.not_inRange_add (hR t).2.1 (pre_cl h).2.1 hi hq
 
 section
-variable (h : VerifyBusBalancePre a s0 L m0) {c Nc : Nat} {d : MachineData} (fr : St m0 c d)
-  (hc : c ≤ 7040) (hle : 7088 - c + Nc ≤ NN)
+variable (h : VerifyBusBalancePre a s0 L pub m0) {c Nc : Nat} {d : MachineData} (fr : St m0 c d)
+  (hc : c ≤ 7216) (hle : 7264 - c + Nc ≤ NN)
 include h fr hc hle
 
 omit hle in
-theorem cal_at : At m0 (7088 - c) d := fr.at_ (ctx h) (by omega) (outs_not_rc h)
+theorem cal_at : At m0 (7264 - c) d := fr.at_ (ctx h) (by omega) (outs_not_rc h)
 
 theorem cal_stack : StackOk d Nc := (ctxF h (by omega)).stackOk (cal_at h fr hc) hle
 theorem cal_rc : RcAt d Nc := (ctxF h (by omega)).rcAt (cal_at h fr hc) hle
@@ -161,16 +161,16 @@ theorem cal_out {o : BitVec 64} {n : Nat} (ho : OutOk m0 (reg m0 .rdi) a o n NN)
     OutOk d (reg m0 .rdi) a o n Nc :=
   (ctxF h (by omega)).outOk (cal_at h fr hc) hle ho
 
-theorem cal_local {j n : Nat} (hj : c + 8 ≤ j) (hjn : j + n ≤ 7088) :
+theorem cal_local {j n : Nat} (hj : c + 8 ≤ j) (hjn : j + n ≤ 7264) :
     OutOk d (reg m0 .rdi) a (loc m0 j) n Nc := by
-  have e : loc m0 j = off (stackBelow m0 (7088 - c)) (j - c) := by
-    rw [← off_fb (pre_stack h) N_ge (show c ≤ 7088 by omega), off_off]
+  have e : loc m0 j = off (stackBelow m0 (7264 - c)) (j - c) := by
+    rw [← off_fb (pre_stack h) N_ge (show c ≤ 7264 by omega), off_off]
     congr 1
     omega
   rw [e]
   exact (ctxF h (by omega)).outOk_frame (cal_at h fr hc) hle (by omega) (by omega)
 
-theorem cal_localIn {j n : Nat} (hj : c + 8 ≤ j) (hjn : j + n ≤ 7088) :
+theorem cal_localIn {j n : Nat} (hj : c + 8 ≤ j) (hjn : j + n ≤ 7264) :
     InOk d (loc m0 j) n Nc :=
   have ho := cal_local h fr hc hle hj hjn
   ⟨⟨ho.1, ho.2.1⟩, ho.2.2.2.2.1⟩
@@ -190,12 +190,12 @@ end
 /-! ## Calls -/
 
 public section
-variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {pub : Vector UInt64 4} {m0 : MachineData}
 
 /-- **A call from the frame** at offset `c`: the callee's contract, its changes in its stack below
 `c`, the outputs and `len` bytes of the frame at `lo`. -/
-theorem callF (h : VerifyBusBalancePre a s0 L m0) {c Nc lo len : Nat} (hc : c ≤ 7040)
-    (hle : 7088 - c + Nc ≤ NN) (hlo : lo + len ≤ 7040) {X : BitVec 64 → Prop}
+theorem callF (h : VerifyBusBalancePre a s0 L pub m0) {c Nc lo len : Nat} (hc : c ≤ 7216)
+    (hle : 7264 - c + Nc ≤ NN) (hlo : lo + len ≤ 7216) {X : BitVec 64 → Prop}
     (hX : ∀ q, X q → outs m0 q ∨ NativeRustcVm.InRange (loc m0 lo) len q)
     {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
     (hspec : Spec (Labels.label l) P Q) {st : MachineState} {next : Int64}
@@ -273,10 +273,10 @@ theorem W01.reg0 {S : SState} {lo hi lo1 n : Nat} (h : W01 lo hi lo1 n S) :
 
 /-- **A block's changes keep the intervals**: its writes in the frame between `lo` and `hi`. -/
 theorem keepIv_block [Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
-    {d d' : MachineData} (hwf : (frameEnv m0 d 7088 rest (fun _ ↦ 0) ret).WF)
-    (hm : Match (frameEnv m0 d 7088 rest (fun _ ↦ 0) ret) S d') (hin : writesIn S = true)
+    {d d' : MachineData} (hwf : (frameEnv m0 d 7264 rest (fun _ ↦ 0) ret).WF)
+    (hm : Match (frameEnv m0 d 7264 rest (fun _ ↦ 0) ret) S d') (hin : writesIn S = true)
     {lo hi : Nat} (hw : ∀ w ∈ S.mem, w.r = 0 → lo ≤ w.off ∧ w.off + w.n ≤ hi)
-    (hlt : ivs.all (fun p ↦ decide (p.2 ≤ 7088)) = true)
+    (hlt : ivs.all (fun p ↦ decide (p.2 ≤ 7264)) = true)
     (hd : ivs.all (fun p ↦ decide (p.2 ≤ lo) || decide (hi ≤ p.1)) = true) :
     KeepIv ivs m0 d.dmem d'.dmem := fun j hj ↦
   keepB hwf hm hin (by have := inIv_lt hlt hj; omega) fun w hw' hr ↦ by
@@ -288,9 +288,9 @@ theorem keepIv_block [Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
 
 /-- **A block's changes keep the intervals**: each of its writes in the frame apart from them. -/
 theorem keepIv_block' [Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
-    {d d' : MachineData} (hwf : (frameEnv m0 d 7088 rest (fun _ ↦ 0) ret).WF)
-    (hm : Match (frameEnv m0 d 7088 rest (fun _ ↦ 0) ret) S d') (hin : writesIn S = true)
-    (hlt : ivs.all (fun p ↦ decide (p.2 ≤ 7088)) = true)
+    {d d' : MachineData} (hwf : (frameEnv m0 d 7264 rest (fun _ ↦ 0) ret).WF)
+    (hm : Match (frameEnv m0 d 7264 rest (fun _ ↦ 0) ret) S d') (hin : writesIn S = true)
+    (hlt : ivs.all (fun p ↦ decide (p.2 ≤ 7264)) = true)
     (hd : (S.mem.all fun w ↦ w.r != 0 ||
       ivs.all (fun p ↦ decide (w.off + w.n ≤ p.1) || decide (p.2 ≤ w.off))) = true) :
     KeepIv ivs m0 d.dmem d'.dmem := fun j hj ↦
@@ -303,7 +303,7 @@ theorem keepIv_block' [Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64
     omega
 
 /-- The frame's byte `j` outside a range of it. -/
-theorem loc_notIn (hS : StackOk m0 NN) {lo len j : Nat} (hj : j < 7096) (hl : lo + len ≤ 7096)
+theorem loc_notIn (hS : StackOk m0 NN) {lo len j : Nat} (hj : j < 7272) (hl : lo + len ≤ 7272)
     (hd : j < lo ∨ lo + len ≤ j) : ¬ NativeRustcVm.InRange (loc m0 lo) len (loc m0 j) := fun h ↦ by
   have := inR_loc hS hl h
   rw [loc_toNat hS hj] at this
@@ -314,10 +314,10 @@ theorem loc_notIn (hS : StackOk m0 NN) {lo len j : Nat} (hj : j < 7096) (hl : lo
 /-- **A call's changes keep the intervals**: below its RSP at the frame's offset `c` and `X`,
 apart from them. -/
 theorem keepIv_call (hS : StackOk m0 NN) {c Nc : Nat} {st m2 : MachineData}
-    (hsp : rspOf st = loc m0 c) (hc : c ≤ 7088) (hle : 7088 - c + Nc ≤ NN) {X : BitVec 64 → Prop}
+    (hsp : rspOf st = loc m0 c) (hc : c ≤ 7264) (hle : 7264 - c + Nc ≤ NN) {X : BitVec 64 → Prop}
     (hs : NativeRustcVm.SameOutside st.dmem m2.dmem
       (fun q ↦ NativeRustcVm.InRange (stackBelow st Nc) Nc q ∨ X q))
-    (hlt : ivs.all (fun p ↦ decide (p.2 ≤ 7088)) = true)
+    (hlt : ivs.all (fun p ↦ decide (p.2 ≤ 7264)) = true)
     (hge : ivs.all (fun p ↦ decide (c ≤ p.1)) = true)
     (hX : ∀ j, InIv ivs j → ¬ X (loc m0 j)) : KeepIv ivs m0 st.dmem m2.dmem := fun j hj ↦
   keepC hS hsp hc hle hs (inIv_ge hge hj) (by have := inIv_lt hlt hj; omega) fun i hi ↦ by
@@ -342,9 +342,9 @@ theorem sideOf_eq {L : LayoutW} {rows : Array Nat}
     · exact h2
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {pub : Vector UInt64 4} {m0 : MachineData}
 /-- **The layout's bytes** as at the entry. -/
-theorem lay_same (h : VerifyBusBalancePre a s0 L m0) {d : MachineData} {o : Nat}
+theorem lay_same (h : VerifyBusBalancePre a s0 L pub m0) {d : MachineData} {o : Nat}
     (fr : St m0 o d) : Same m0.dmem d.dmem (reg m0 .rsi) layoutBytes :=
   Same.of_sameOutside fr.same fun j hj hq ↦ by
     have hnw := (pre_layOk h).1.2
@@ -355,9 +355,25 @@ theorem lay_same (h : VerifyBusBalancePre a s0 L m0) {d : MachineData} {o : Nat}
     · exact NativeRustcVm.Apart.not_inRange_add (pre_busL h).symm hnw (pre_bus h).2.1 hj hq
     · exact NativeRustcVm.Apart.not_inRange_add (pre_clL h).symm hnw (pre_cl h).2.1 hj hq
 
-theorem lay_at (h : VerifyBusBalancePre a s0 L m0) {d : MachineData} {o : Nat}
+theorem lay_at (h : VerifyBusBalancePre a s0 L pub m0) {d : MachineData} {o : Nat}
     (fr : St m0 o d) : LayoutWAt d.dmem (reg m0 .rsi) L :=
   NativeRustcVm.Tables.LayoutWAt.of_same (pre_lay h) (lay_same h fr)
+
+
+/-- **The public input's words** as at the entry. -/
+theorem pub_at (h : VerifyBusBalancePre a s0 L pub m0) {d : MachineData} {o : Nat}
+    (fr : St m0 o d) : NativeRustcVm.WordsAt d.dmem (reg m0 .rdx) pub.toList := by
+  have hw : NativeRustcVm.WordsAt d.dmem (reg m0 .rdx) pub.toList := by
+    refine NativeRustcVm.Tables.WordsAt.of_same (pre_pub h)
+      (Same.of_sameOutside fr.same (n := 32) fun j hj hq ↦ ?_) (by simp)
+    have hnw := (pre_pubOk h).1.2
+    rcases hq with hq | hq | hq | hq
+    · exact NativeRustcVm.Apart.not_inRange_add (pre_pubOk h).2 hnw
+        (noWrap_stackBelow (pre_stack h)) hj (inRange_mono hq (by omega))
+    · exact NativeRustcVm.Apart.not_inRange_add (pre_pubT h) hnw (pre_ts h).footprint.1.2 hj hq
+    · exact NativeRustcVm.Apart.not_inRange_add (pre_pubBus h) hnw (pre_bus h).2.1 hj hq
+    · exact NativeRustcVm.Apart.not_inRange_add (pre_pubCl h) hnw (pre_cl h).2.1 hj hq
+  exact hw
 
 end
 

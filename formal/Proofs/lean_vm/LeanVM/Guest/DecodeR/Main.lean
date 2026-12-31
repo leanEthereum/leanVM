@@ -386,7 +386,7 @@ end Kids
 
 /-- `main`'s window table (`tabsW`). -/
 def tabsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : E :=
-  mw T d L (val% «main» "g_squares") * word 133823759239872512 0
+  mw T d L (val% «main» "g_squares") * word 535295036959490048 0
 
 /-- `main_loop3`'s arguments after its counter (`rawXArgs`). -/
 def rawXArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : List E :=

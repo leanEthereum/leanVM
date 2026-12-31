@@ -257,13 +257,6 @@ theorem absorb_short (S : KeccakState) (pend : List (E × ℕ)) (h : pend.length
     (⟨S, pend⟩ : Fs).absorb x t = ⟨S, pend ++ [(x, t)]⟩ := by
   simp only [Fs.absorb, rateScalars, show pend.length ≠ 4 by omega, ↓reduceIte]
 
-/-- **Through a pointer naming `S`**, the loaded source's state continues `S`'s capacity. -/
-theorem StartOf.of_ptrOf {rd : Reader} {fs0 : E} {k : KeccakState → Prop} (h : StartOf rd fs0 none k)
-    {S : KeccakState} (hp : PtrOf rd fs0 S) : ∃ S0, capOf S0 = capOf S ∧ k S0 := by
-  obtain ⟨ws, hw, h⟩ := h
-  rw [hw.eq_capOf hp] at h
-  exact ⟨_, capOf_ofCap_capOf S, h⟩
-
 /-- A run from `p·g^j`, read one word at a time. -/
 theorem readsAt_cons_pow {rd : Reader} {p x : E} {j : ℕ} {xs : List E} :
     ReadsAt rd (p * gen ^ j) (x :: xs) ↔

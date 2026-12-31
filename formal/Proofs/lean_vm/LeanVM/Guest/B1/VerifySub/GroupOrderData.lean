@@ -27,9 +27,9 @@ theorem colGroupsH_eq : ∀ j < nColGroups, ∀ x < nCommittedCols, cpC0 j ≤ x
     colGroupsH.getD x 0 = j := by
   decide +kernel
 
-/-- A side's block keys, the framework's three first (push and pull): a table's block's key
-(`Hints.blockKey`) is its kappa source plus one. -/
-def keysP : List ℕ := [0, 1, 2] ++ (sideKappaSrc.drop 3).map (· + 1)
+/-- A side's block keys, the framework's four first (push and pull): a table's block's key
+(`Hints.blockKey`) is its kappa source plus two. -/
+def keysP : List ℕ := [0, 1, 2, 3] ++ (sideKappaSrc.drop 4).map (· + 2)
 
 /-- The push side's block groups (the pull side's as many). -/
 abbrev nSideGroups : ℕ := sideGroupStart.getD 1 0
@@ -53,7 +53,7 @@ abbrev countBlock0 : ℕ := bgs countGroup0
 abbrev nCountBlocks : ℕ := nBlocks - countBlock0
 
 /-- The count side's block keys. -/
-def keysC : List ℕ := (blockKappaSrc.drop countBlock0).map (· + 1)
+def keysC : List ℕ := (blockKappaSrc.drop countBlock0).map (· + 2)
 
 /-- The count side's group `j`'s first block, in the side. -/
 def bgsC (j : ℕ) : ℕ := bgs (countGroup0 + j) - countBlock0

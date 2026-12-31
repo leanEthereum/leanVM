@@ -43,6 +43,7 @@ structure VsSlotsHon {bytecode : List K} {iv : Digest256} {c : Child} (S : Child
   cp0 : (outs.getD 3 ([], [])).1.getD 0 0 = gen ^ Tables.stackTotal S.kappas
   vt0 : (outs.getD 7 ([], [])).1.getD 0 0 = ptr (stAt (outs.getD 7 ([], [])) 0)
   vt1 : (outs.getD 7 ([], [])).1.getD 1 0 = ptr (ChildSegs.cK S bs)
+  vt4 : (outs.getD 7 ([], [])).1.getD 4 0 = S.H.rWord
   vt5 : (outs.getD 7 ([], [])).1.getD 5 0 = ptr (ChildSegs.cE S bs)
   out : ReadsAt rd (args.getD 5 0) (S.rG.2.1.take 19 ++ own.getD 7 [] ++ [(outs.getD 7 ([], [])).1.getD 3 0])
 
@@ -90,7 +91,7 @@ theorem vsBodyOk_hon {bytecode : List K} {iv : Digest256} {c : Child} (S : Child
   let D := vs_secData S H F (vsRunsAt cert fp) hl (vs_argsLimb hpi hiv) ha4 hκ hlow (hOw fp) hown hE hfr O
     Sl.vt5 Sl.out Ch
   have BV := vs_bodyVals S F (vsRunsAt cert fp) D ha4 (hOw fp) (hOw fp).stream.symm rfl rfl rfl rfl hE Sl.cp0
-    Sl.vt0 Sl.vt1 Sl.vt5 Ch
+    Sl.vt0 Sl.vt1 Sl.vt4 Sl.vt5 Ch
   refine ⟨0, ?_⟩
   rw [eσ]
   exact ⟨vs_dispOk D, vs_limbExact hl, vs_bodyHolds D, vs_loadsIn D hR, BV,

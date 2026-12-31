@@ -8,7 +8,6 @@ public import Bridge.NativeRustcVmX64.Code.Vm.ReadOod.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.VerifyBusBalance.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.TablePhase.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.TableColumnClaims.Names
-public import Bridge.NativeRustcVmX64.Code.Vm.PublicInputPhase.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.KeccakPhase.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.RingSwitch.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.VerifyStackedOpening.Names
@@ -64,7 +63,7 @@ def WorkTestOk (S : SState) : Bool :=
     [Reg64.r12, .r13, .r14, .r15, .rbp].all (fun r ↦ S.reg r == some (.reg r))
 /-- The common branch to rejection after testing a callee's AL. -/
 def testExit : Exit :=
-  .cond (SBool.cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.reg .rax)) (.lit 0)) label_13
+  .cond (SBool.cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.reg .rax)) (.lit 0)) label_12
 
 /-- The bytecode claim's point and value, relative to `Work`. -/
 abbrev bytecodePointOff : Nat := workBusOff + busBytecodePointOff
@@ -102,23 +101,21 @@ sym_block run_b11 := exec b11 bodyS
 sym_block run_b12 := exec b12 workS
 sym_block run_b13 := exec b13 bodyS
 sym_block run_b14 := exec b14 workS
-sym_block run_b15 := exec b15 bodyS
-sym_block run_b16 := exec b16 workS
+sym_block run_b15 := exec b15 workS
+sym_block run_b16 := exec b16 (bodyAt 8)
 sym_block run_b17 := exec b17 workS
-sym_block run_b18 := exec b18 (bodyAt 8)
+sym_block run_b18 := exec b18 (bodyAt 24)
 sym_block run_b19 := exec b19 workS
-sym_block run_b20 := exec b20 (bodyAt 24)
+sym_block run_b20 := exec b20 workS
 sym_block run_b21 := exec b21 workS
-sym_block run_b22 := exec b22 workS
-sym_block run_b23 := exec b23 workS
-sym_block run_b24 := exec b24 bodyS
-sym_block run_b25 := exec b25 bodyS
+sym_block run_b22 := exec b22 bodyS
+sym_block run_b23 := exec b23 bodyS
 
 public theorem exit_b0 : exec b0 entryS =
     some (after b0 entryS, .call NativeRustcVmX64.Vm.ReadAnnouncedSizes.entryLabel) :=
   run_b0.trans (by rw [after_eq run_b0])
 public theorem exit_b1 : exec b1 bodyS = some (after b1 bodyS,
-    .cond (SBool.cmp .eq .W64 (.reg .rax) (.lit 1)).not label_13) :=
+    .cond (SBool.cmp .eq .W64 (.reg .rax) (.lit 1)).not label_12) :=
   run_b1.trans (by rw [after_eq run_b1])
 public theorem exit_b2 : exec b2 workS =
     some (after b2 workS, .call NativeRustcVmX64.Vm.CommitStack.entryLabel) :=
@@ -136,53 +133,49 @@ public theorem exit_b10 : exec b10 workS =
     some (after b10 workS, .call NativeRustcVmX64.Vm.TableColumnClaims.entryLabel) :=
   run_b10.trans (by rw [after_eq run_b10])
 public theorem exit_b12 : exec b12 workS =
-    some (after b12 workS, .call NativeRustcVmX64.Vm.PublicInputPhase.entryLabel) :=
+    some (after b12 workS, .call NativeRustcVmX64.Vm.KeccakPhase.entryLabel) :=
   run_b12.trans (by rw [after_eq run_b12])
 public theorem exit_b14 : exec b14 workS =
-    some (after b14 workS, .call NativeRustcVmX64.Vm.KeccakPhase.entryLabel) :=
+    some (after b14 workS, .call NativeRustcVmX64.Vm.RingSwitch.entryLabel) :=
   run_b14.trans (by rw [after_eq run_b14])
-public theorem exit_b16 : exec b16 workS =
-    some (after b16 workS, .call NativeRustcVmX64.Vm.RingSwitch.entryLabel) :=
-  run_b16.trans (by rw [after_eq run_b16])
+public theorem exit_b15 : exec b15 workS =
+    some (after b15 workS, .call NativeRustcVmX64.Vm.VerifyStackedOpening.entryLabel) :=
+  run_b15.trans (by rw [after_eq run_b15])
 public theorem exit_b17 : exec b17 workS =
-    some (after b17 workS, .call NativeRustcVmX64.Vm.VerifyStackedOpening.entryLabel) :=
+    some (after b17 workS, .call NativeRustcVmX64.Vm.ProgramEvaluate.entryLabel) :=
   run_b17.trans (by rw [after_eq run_b17])
-public theorem exit_b19 : exec b19 workS =
-    some (after b19 workS, .call NativeRustcVmX64.Vm.ProgramEvaluate.entryLabel) :=
-  run_b19.trans (by rw [after_eq run_b19])
-public theorem exit_b20 : exec b20 (bodyAt 24) = some (after b20 (bodyAt 24),
-    .cond (SBool.cmp .eq .W32 (.load 0 48 4) (.lit 1)).not label_13) :=
-  run_b20.trans (by rw [after_eq run_b20])
-public theorem exit_b21 : exec b21 workS = some (after b21 workS,
-    .cond (SBool.cmp .eq .W64 (.load 0 56 8) (.load 1 bytecodeValueOff 8)).not label_14) :=
-  run_b21.trans (by rw [after_eq run_b21, bytecodeValueOff_eq])
-public theorem exit_b22 : exec b22 workS = some (after b22 workS,
-    .cond (SBool.cmp .eq .W64 (.load 0 64 8) (.load 1 (bytecodeValueOff + 8) 8)).not label_14) :=
-  run_b22.trans (by rw [after_eq run_b22, bytecodeValueOff_eq])
-public theorem exit_b23 : exec b23 workS = some (after b23 workS, .jump label_14) :=
+public theorem exit_b18 : exec b18 (bodyAt 24) = some (after b18 (bodyAt 24),
+    .cond (SBool.cmp .eq .W32 (.load 0 48 4) (.lit 1)).not label_12) :=
+  run_b18.trans (by rw [after_eq run_b18])
+public theorem exit_b19 : exec b19 workS = some (after b19 workS,
+    .cond (SBool.cmp .eq .W64 (.load 0 56 8) (.load 1 bytecodeValueOff 8)).not label_13) :=
+  run_b19.trans (by rw [after_eq run_b19, bytecodeValueOff_eq])
+public theorem exit_b20 : exec b20 workS = some (after b20 workS,
+    .cond (SBool.cmp .eq .W64 (.load 0 64 8) (.load 1 (bytecodeValueOff + 8) 8)).not label_13) :=
+  run_b20.trans (by rw [after_eq run_b20, bytecodeValueOff_eq])
+public theorem exit_b21 : exec b21 workS = some (after b21 workS, .jump label_13) :=
+  run_b21.trans (by rw [after_eq run_b21])
+public theorem exit_b22 : exec b22 bodyS = some (after b22 bodyS, .fall) :=
+  run_b22.trans (by rw [after_eq run_b22])
+public theorem exit_b23 : exec b23 bodyS = some (after b23 bodyS, .ret (.load 0 128 8)) :=
   run_b23.trans (by rw [after_eq run_b23])
-public theorem exit_b24 : exec b24 bodyS = some (after b24 bodyS, .fall) :=
-  run_b24.trans (by rw [after_eq run_b24])
-public theorem exit_b25 : exec b25 bodyS = some (after b25 bodyS, .ret (.load 0 128 8)) :=
-  run_b25.trans (by rw [after_eq run_b25])
 
 /-- The tests after the calls. -/
-public theorem exit_test : ∀ b ∈ [b3, b5, b7, b9, b11, b13, b15],
+public theorem exit_test : ∀ b ∈ [b3, b5, b7, b9, b11, b13],
     exec b bodyS = some (after b bodyS, testExit) ∧ TestOk (after b bodyS) = true := by
   simp only [List.mem_cons, List.mem_nil_iff, or_false]
-  rintro b (rfl | rfl | rfl | rfl | rfl | rfl | rfl)
+  rintro b (rfl | rfl | rfl | rfl | rfl | rfl)
   · exact ⟨run_b3.trans (by rw [after_eq run_b3]; rfl), by rw [after_eq run_b3]; decide +kernel⟩
   · exact ⟨run_b5.trans (by rw [after_eq run_b5]; rfl), by rw [after_eq run_b5]; decide +kernel⟩
   · exact ⟨run_b7.trans (by rw [after_eq run_b7]; rfl), by rw [after_eq run_b7]; decide +kernel⟩
   · exact ⟨run_b9.trans (by rw [after_eq run_b9]; rfl), by rw [after_eq run_b9]; decide +kernel⟩
   · exact ⟨run_b11.trans (by rw [after_eq run_b11]; rfl), by rw [after_eq run_b11]; decide +kernel⟩
   · exact ⟨run_b13.trans (by rw [after_eq run_b13]; rfl), by rw [after_eq run_b13]; decide +kernel⟩
-  · exact ⟨run_b15.trans (by rw [after_eq run_b15]; rfl), by rw [after_eq run_b15]; decide +kernel⟩
 
 /-- The test after the stacked opening first releases its outgoing arguments. -/
-public theorem exit_b18 : exec b18 (bodyAt 8) = some (after b18 (bodyAt 8), testExit) ∧
-    TestOk (after b18 (bodyAt 8)) = true :=
-  ⟨run_b18.trans (by rw [after_eq run_b18]; rfl), by rw [after_eq run_b18]; decide +kernel⟩
+public theorem exit_b16 : exec b16 (bodyAt 8) = some (after b16 (bodyAt 8), testExit) ∧
+    TestOk (after b16 (bodyAt 8)) = true :=
+  ⟨run_b16.trans (by rw [after_eq run_b16]; rfl), by rw [after_eq run_b16]; decide +kernel⟩
 
 /-- The prologue: the slots, `read_announced_sizes`'s arguments, the bytecode's length loaded from
 the program's word `4`. -/
@@ -217,101 +210,94 @@ public theorem ok_b4 : CallOk 32 40 (after b4 workS) = true ∧
     [Reg64.r13, .r14, .rbp].all (fun r ↦ (after b4 workS).reg r == some (.reg r)) = true := by
   decide +kernel
 
-/-- `b6`: `verify_bus_balance` into `Work.bus` and `Work.claims`, the bus kept in R14. -/
+/-- `b6`: `verify_bus_balance` on the public input (RBP) into `Work.bus` and `Work.claims`, the bus
+kept in R14. -/
 public theorem ok_b6 : CallOk 32 40 (after b6 workS) = true ∧
     (after b6 workS).reg .rdi = some (.reg .r12) ∧ (after b6 workS).reg .rsi = some (.ptr 1 0) ∧
-    (after b6 workS).reg .rdx = some (.ptr 1 workBusOff) ∧
-    (after b6 workS).reg .rcx = some (.ptr 1 workClaimsOff) ∧
+    (after b6 workS).reg .rdx = some (.reg .rbp) ∧
+    (after b6 workS).reg .rcx = some (.ptr 1 workBusOff) ∧
+    (after b6 workS).reg .r8 = some (.ptr 1 workClaimsOff) ∧
     (after b6 workS).reg .r14 = some (.ptr 1 workBusOff) ∧
-    [Reg64.r13, .rbp].all (fun r ↦ (after b6 workS).reg r == some (.reg r)) = true := by
+    [Reg64.r13].all (fun r ↦ (after b6 workS).reg r == some (.reg r)) = true := by
   decide +kernel
 
-/-- `b8`: `table_phase` into `Work.evals`, kept in R14. -/
+/-- `b8`: `table_phase` into `Work.evals`, kept in RBP. -/
 public theorem ok_b8 : CallOk 32 40 (after b8 workS) = true ∧
     (after b8 workS).reg .rdi = some (.reg .r12) ∧ (after b8 workS).reg .rsi = some (.ptr 1 0) ∧
     (after b8 workS).reg .rdx = some (.reg .r14) ∧
     (after b8 workS).reg .rcx = some (.ptr 1 workEvalsOff) ∧
-    (after b8 workS).reg .r14 = some (.ptr 1 workEvalsOff) ∧
-    [Reg64.r13, .rbp].all (fun r ↦ (after b8 workS).reg r == some (.reg r)) = true := by
+    (after b8 workS).reg .rbp = some (.ptr 1 workEvalsOff) ∧
+    [Reg64.r13].all (fun r ↦ (after b8 workS).reg r == some (.reg r)) = true := by
   decide +kernel
 
-/-- `b10`: `table_column_claims`, the claims kept in R14. -/
+/-- `b10`: `table_column_claims`, on the evaluations (RBP). -/
 public theorem ok_b10 : CallOk 32 40 (after b10 workS) = true ∧
-    (after b10 workS).reg .rdi = some (.reg .r14) ∧
+    (after b10 workS).reg .rdi = some (.reg .rbp) ∧
     (after b10 workS).reg .rsi = some (.ptr 1 workClaimsOff) ∧
-    (after b10 workS).reg .r14 = some (.ptr 1 workClaimsOff) ∧
     [Reg64.r13, .rbp].all (fun r ↦ (after b10 workS).reg r == some (.reg r)) = true := by
   decide +kernel
 
-/-- `b12`: `public_input_phase` on the public input (RBP). -/
+/-- `b12`: `keccak_phase` on the evaluations (RBP), the Keccak output (`Work.keccak`) in R8. -/
 public theorem ok_b12 : CallOk 32 40 (after b12 workS) = true ∧
-    (after b12 workS).reg .rdi = some (.reg .r12) ∧ (after b12 workS).reg .rsi = some (.ptr 1 0) ∧
-    (after b12 workS).reg .rdx = some (.reg .rbp) ∧ (after b12 workS).reg .rcx = some (.reg .r14) ∧
-    [Reg64.r13, .r14, .rbp].all (fun r ↦ (after b12 workS).reg r == some (.reg r)) = true := by
+    (after b12 workS).reg .rdi = some (.reg .r12) ∧
+    (after b12 workS).reg .rsi = some (.load 1 72 8) ∧
+    (after b12 workS).reg .rdx = some (.reg .rbp) ∧
+    (after b12 workS).reg .rcx = some (.ptr 1 workScratchOff) ∧
+    (after b12 workS).reg .r8 = some (.ptr 1 workKeccakOff) ∧
+    [Reg64.r13].all (fun r ↦ (after b12 workS).reg r == some (.reg r)) = true := by
   decide +kernel
 
-/-- `b14`: `keccak_phase`, the Keccak output (`Work.keccak`) in R8 and kept in RBP. -/
+/-- `b14`: `ring_switch` on the Keccak slices into `Work.ring`, kept in RBP. -/
 public theorem ok_b14 : CallOk 32 40 (after b14 workS) = true ∧
     (after b14 workS).reg .rdi = some (.reg .r12) ∧
-    (after b14 workS).reg .rsi = some (.load 1 72 8) ∧
-    (after b14 workS).reg .rdx = some (.ptr 1 workEvalsOff) ∧
-    (after b14 workS).reg .rcx = some (.ptr 1 workScratchOff) ∧
-    (after b14 workS).reg .r8 = some (.ptr 1 workKeccakOff) ∧
-    (after b14 workS).reg .rbp = some (.ptr 1 workKeccakOff) ∧
-    [Reg64.r13, .r14].all (fun r ↦ (after b14 workS).reg r == some (.reg r)) = true := by
+    (after b14 workS).reg .rsi = some (.ptr 1 (workKeccakOff + NativeRustcVm.KeccakGkr.slicesOff)) ∧
+    (after b14 workS).reg .rdx = some (.ptr 1 workRingOff) ∧
+    (after b14 workS).reg .rbp = some (.ptr 1 workRingOff) ∧
+    [Reg64.r13].all (fun r ↦ (after b14 workS).reg r == some (.reg r)) = true := by
   decide +kernel
 
-/-- `b16`: `ring_switch` on the Keccak slices into `Work.ring`, kept in R14. -/
-public theorem ok_b16 : CallOk 32 40 (after b16 workS) = true ∧
-    (after b16 workS).reg .rdi = some (.reg .r12) ∧
-    (after b16 workS).reg .rsi = some (.ptr 1 (workKeccakOff + NativeRustcVm.KeccakGkr.slicesOff)) ∧
-    (after b16 workS).reg .rdx = some (.ptr 1 workRingOff) ∧
-    (after b16 workS).reg .r14 = some (.ptr 1 workRingOff) ∧
-    [Reg64.r13, .rbp].all (fun r ↦ (after b16 workS).reg r == some (.reg r)) = true := by
+/-- `b15`: `verify_stacked_opening`, its three argument words at offsets `8` to `31`. -/
+public theorem ok_b15 : CallOk 0 32 (after b15 workS) = true ∧
+    (∀ j < 8, findWrite 0 (8 + j) (after b15 workS).mem = some (.ptr 1 workOodOff, j)) ∧
+    (∀ j < 8, findWrite 0 (16 + j) (after b15 workS).mem = some (.ptr 1 workScalesOff, j)) ∧
+    (∀ j < 8, findWrite 0 (24 + j) (after b15 workS).mem = some (.ptr 1 workWhirOff, j)) ∧
+    (after b15 workS).reg .rdi = some (.reg .r12) ∧ (after b15 workS).reg .rsi = some (.ptr 1 0) ∧
+    (after b15 workS).reg .rdx = some (.reg .r13) ∧ (after b15 workS).reg .rcx = some (.reg .rbp) ∧
+    (after b15 workS).reg .r8 = some (.ptr 1 workKeccakOff) ∧
+    (after b15 workS).reg .r9 = some (.ptr 1 workClaimsOff) := by
   decide +kernel
 
-/-- `b17`: `verify_stacked_opening`, its three argument words at offsets `8` to `31`. -/
-public theorem ok_b17 : CallOk 0 32 (after b17 workS) = true ∧
-    (∀ j < 8, findWrite 0 (8 + j) (after b17 workS).mem = some (.ptr 1 workOodOff, j)) ∧
-    (∀ j < 8, findWrite 0 (16 + j) (after b17 workS).mem = some (.ptr 1 workScalesOff, j)) ∧
-    (∀ j < 8, findWrite 0 (24 + j) (after b17 workS).mem = some (.ptr 1 workWhirOff, j)) ∧
-    (after b17 workS).reg .rdi = some (.reg .r12) ∧ (after b17 workS).reg .rsi = some (.ptr 1 0) ∧
-    (after b17 workS).reg .rdx = some (.reg .r13) ∧ (after b17 workS).reg .rcx = some (.reg .r14) ∧
-    (after b17 workS).reg .r8 = some (.reg .rbp) ∧
-    (after b17 workS).reg .r9 = some (.ptr 1 workClaimsOff) := by
+/-- `b17`: `evaluate` writes to the frame at offset `48`. -/
+public theorem ok_b17 : CallOk 16 32 (after b17 workS) = true ∧
+    (∀ j < 8, findWrite 0 (24 + j) (after b17 workS).mem = some (.ptr 1 workScaledOff, j)) ∧
+    (after b17 workS).reg .rdi = some (.ptr 0 48) ∧ (after b17 workS).reg .rsi = some (.reg .r15) ∧
+    (after b17 workS).reg .rdx = some (.load 0 40 8) ∧ (after b17 workS).reg .rcx = some ptSym ∧
+    (after b17 workS).reg .r8 = some ptLenSym ∧
+    (after b17 workS).reg .r9 = some (.ptr 1 workLowOff) := by
   decide +kernel
 
-/-- `b19`: `evaluate` writes to the frame at offset `48`. -/
-public theorem ok_b19 : CallOk 16 32 (after b19 workS) = true ∧
-    (∀ j < 8, findWrite 0 (24 + j) (after b19 workS).mem = some (.ptr 1 workScaledOff, j)) ∧
-    (after b19 workS).reg .rdi = some (.ptr 0 48) ∧ (after b19 workS).reg .rsi = some (.reg .r15) ∧
-    (after b19 workS).reg .rdx = some (.load 0 40 8) ∧ (after b19 workS).reg .rcx = some ptSym ∧
-    (after b19 workS).reg .r8 = some ptLenSym ∧
-    (after b19 workS).reg .r9 = some (.ptr 1 workLowOff) := by
+/-- `b18`: `evaluate`'s tag tested. -/
+public theorem ok_b18 : TestOk (after b18 (bodyAt 24)) = true := by
   decide +kernel
 
-/-- `b20`: `evaluate`'s tag tested. -/
-public theorem ok_b20 : TestOk (after b20 (bodyAt 24)) = true := by
+public theorem ok_b19 : WorkTestOk (after b19 workS) = true ∧
+    (after b19 workS).reg .rax = some (.lit 0) := by
   decide +kernel
 
-public theorem ok_b21 : WorkTestOk (after b21 workS) = true ∧
-    (after b21 workS).reg .rax = some (.lit 0) := by
+public theorem ok_b20 : WorkTestOk (after b20 workS) = true ∧
+    (after b20 workS).reg .rax = some (.reg .rax) := by
   decide +kernel
 
-public theorem ok_b22 : WorkTestOk (after b22 workS) = true ∧
-    (after b22 workS).reg .rax = some (.reg .rax) := by
+public theorem ok_b21 : MidOk 128 40 slots (after b21 workS) = true ∧ (after b21 workS).mem = [] ∧
+    (after b21 workS).reg .rax = some raxSym := by
   decide +kernel
 
-public theorem ok_b23 : MidOk 128 40 slots (after b23 workS) = true ∧ (after b23 workS).mem = [] ∧
-    (after b23 workS).reg .rax = some raxSym := by
+public theorem ok_b22 : MidOk 128 40 slots (after b22 bodyS) = true ∧ (after b22 bodyS).mem = [] ∧
+    (after b22 bodyS).reg .rax = some (.lit 0) := by
   decide +kernel
 
-public theorem ok_b24 : MidOk 128 40 slots (after b24 bodyS) = true ∧ (after b24 bodyS).mem = [] ∧
-    (after b24 bodyS).reg .rax = some (.lit 0) := by
-  decide +kernel
-
-public theorem ok_b25 : EpiOk 128 slots (after b25 bodyS) = true ∧ (after b25 bodyS).mem = [] ∧
-    (after b25 bodyS).reg .rax = some (.reg .rax) := by
+public theorem ok_b23 : EpiOk 128 slots (after b23 bodyS) = true ∧ (after b23 bodyS).mem = [] ∧
+    (after b23 bodyS).reg .rax = some (.reg .rax) := by
   decide +kernel
 
 end NativeRustcVmX64.Top.VerifyExecution

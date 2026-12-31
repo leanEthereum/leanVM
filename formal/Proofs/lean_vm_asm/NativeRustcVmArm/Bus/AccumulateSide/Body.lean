@@ -35,7 +35,7 @@ theorem body_spec (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec Fm) :
     Eventually (step1 Host.exe)
       (fun st ↦ st.pc = retOf m0 ∧ AccumulateSidePost L rows bl Fm SL m0 st.data)
-      ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b21Offset)⟩ := by
+      ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b22Offset)⟩ := by
   refine tableCheck hp h hst hG fun _ hs hG ↦ ?_
   refine tablePrepare hp h hs hG fun m' hs hG ↦ ?_
   refine tableLoop hp h hee hbf has hpw hmul hev ?_ 0 h.blen m' hs hG

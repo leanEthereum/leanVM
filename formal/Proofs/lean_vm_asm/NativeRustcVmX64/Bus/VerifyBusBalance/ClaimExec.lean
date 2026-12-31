@@ -13,12 +13,12 @@ open NativeRustcVmX64.Transcript NativeRustcVm.Bus
 
 @[expose] public section
 
-/-- The claims' count pointed to by the saved argument at offset 96. -/
-def clearClaimS : SState := init [7096, 8] [(.rsp, .ptr 0 88)]
-  (aliases := [(.load 0 96 8, 1, 0)])
+/-- The claims' count pointed to by the saved argument at offset 112. -/
+def clearClaimS : SState := init [7272, 8] [(.rsp, .ptr 0 88)]
+  (aliases := [(.load 0 112 8, 1, 0)])
 
 /-- The bus pointed to by the saved argument at offset 104. -/
-def extendByteS : SState := init [7096, busBytes] [(.rsp, .ptr 0 88)]
+def extendByteS : SState := init [7272, busBytes] [(.rsp, .ptr 0 88)]
   (aliases := [(.load 0 104 8, 1, 0)])
 
 end
@@ -54,26 +54,27 @@ public section
 point `sp`. -/
 structure ScalMem (m0 : MachineData) (L : LayoutW) (w sp pt tv : Array EW) (beta : EW)
     (d : Mem 64) : Prop where
-  wordCl : WordAt d (loc m0 96) (UInt64.ofBitVec (reg m0 .rcx))
-  wordBus : WordAt d (loc m0 104) (UInt64.ofBitVec (reg m0 .rdx))
-  wordT : WordAt d (loc m0 128) (UInt64.ofBitVec (reg m0 .rdi))
-  push : BusLayoutWAt d (loc m0 4136) (pushL L)
-  pull : BusLayoutWAt d (loc m0 5104) (pullL L)
-  count : BusLayoutWAt d (loc m0 6072) (countL L)
-  weights : EWsAt d (loc m0 3752) w.toList
+  wordCl : WordAt d (loc m0 112) (UInt64.ofBitVec (reg m0 .r8))
+  wordBus : WordAt d (loc m0 104) (UInt64.ofBitVec (reg m0 .rcx))
+  wordT : WordAt d (loc m0 120) (UInt64.ofBitVec (reg m0 .rdi))
+  wordPub : WordAt d (loc m0 232) (UInt64.ofBitVec (reg m0 .rdx))
+  push : BusLayoutWAt d (loc m0 4264) (pushL L)
+  pull : BusLayoutWAt d (loc m0 5248) (pullL L)
+  count : BusLayoutWAt d (loc m0 6232) (countL L)
+  weights : EWsAt d (loc m0 3880) w.toList
   wsz : w.size = 16
-  slot : EWsAt d (loc m0 1920) sp.toList
+  slot : EWsAt d (loc m0 1928) sp.toList
   ssz : sp.size = 4
-  betaAt : EWAt d (loc m0 2064) beta
-  gkr : GkrStateWAt d (loc m0 2088) ⟨tv, pt⟩
+  betaAt : EWAt d (loc m0 2096) beta
+  gkr : GkrStateWAt d (loc m0 2288) ⟨tv, pt⟩
 
 /-- The GKR walk has succeeded and the count root is nonzero; execution is at `b20`. -/
-structure AtScal (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : MachineData)
+structure AtScal (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (pub : Vector UInt64 4) (m0 : MachineData)
     (w sp pt tv : Array EW) (beta : EW) (s : TState) (d : MachineData) : Prop where
   fr : St m0 88 d
-  run : (verifyBusBalance L).run s0 = tailRun L w sp beta pt tv s
+  run : (verifyBusBalance L pub).run s0 = tailRun L pub w sp beta pt tv s
   sm : ScalMem m0 L w sp pt tv beta d.dmem
-  x13 : reg d .r13 = loc m0 2168
+  x12 : reg d .r12 = loc m0 2368
   x14 : reg d .r14 = reg m0 .rsi
   x15 : reg d .r15 = L.logMemory.toUInt64.toBitVec
   xbp : reg d .rbp = L.logBytecode.toUInt64.toBitVec

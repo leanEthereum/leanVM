@@ -166,7 +166,7 @@ theorem vt_weightT {H : VtHonest} (hs : VtShape H) (hn : H.n < 31) {B : VtBases}
   intro rd' args' rets' hv hb
   have hNH : Budget.NodeHonest coreProgram fn_idx% «verify_tables» (fun σ' ↦ H.vtQ B cert fs S₀ fp fps rd σ')
       (flatCalls vtPre)
-      (fun _ ↦ H.sizes) (List.replicate 125 fun _ ↦ True) (.node fn_idx% «verify_tables» σ H.sizes ks) := by
+      (fun _ ↦ H.sizes) (List.replicate 127 fun _ ↦ True) (.node fn_idx% «verify_tables» σ H.sizes ks) := by
     refine ⟨σ, ks, rfl, hq, calls_of_walk_flat vt_find vt_body vt_flat hq.2.2.2.2.2, ?_, kidsT_trueT _ _ _⟩
     rw [flatCalls_length, vt_ncalls, List.length_replicate]
   obtain ⟨σ', hq', hle⟩ := Budget.NodeHonest.weight_le (ω op)

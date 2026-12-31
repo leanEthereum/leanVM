@@ -4,7 +4,7 @@ public import Elf.Arm.Sym
 public import Bridge.NativeRustcVmArm.Code.Vm.VerifyBusBalance
 public meta import Bridge.NativeRustcVmArm.Code.Vm.VerifyBusBalance
 
-/-! Symbolic execution of the memory claims, the bytecode value and point phases. -/
+/-! Symbolic execution of the memory claims, the bytecode value and point, and the index phases. -/
 
 namespace NativeRustcVmArm.Bus.VerifyBusBalance.ClaimsExec
 
@@ -12,9 +12,10 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.VerifyBusBalance
 
 @[expose] public section
 
-abbrev localS : SState := init [(7072, true)] (.ptr 0 0)
-abbrev claimS : SState := init [(7072, true), (144648, false)] (.ptr 0 0) [(.X24, .ptr 1 0)]
-abbrev busS : SState := init [(7072, true), (153560, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
+abbrev localS : SState := init [(7248, true)] (.ptr 0 0)
+abbrev claimS : SState := init [(7248, true), (144648, false)] (.ptr 0 0) [(.X25, .ptr 1 0)]
+abbrev pointS : SState := init [(7248, true)] (.ptr 0 0) [(.X23, .ptr 0 3616)]
+abbrev busS : SState := init [(7248, true), (153560, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
 
 end
 
@@ -44,7 +45,12 @@ sym_block run_b42 := exec b42 localS
 sym_block run_b43 := exec b43 localS
 sym_block run_b44 := exec b44 localS
 sym_block run_b45 := exec b45 busS
-sym_block run_b46 := exec b46 localS
+sym_block run_b46 := exec b46 pointS
 sym_block run_b47 := exec b47 localS
+sym_block run_b48 := exec b48 localS
+sym_block run_b49 := exec b49 localS
+sym_block run_b50 := exec b50 localS
+sym_block run_b51 := exec b51 localS
+sym_block run_b52 := exec b52 localS
 
 end NativeRustcVmArm.Bus.VerifyBusBalance.ClaimsExec

@@ -58,7 +58,8 @@ noncomputable def honestComp (prog : LeanIsaProgram) (input : PublicInput) (t : 
   if h : ∃ w s, HonestFor prog input t ρ w s then
     Rom.honestComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
-      (leanVmProver prog h.choose_spec.choose ρ (stackOf prog h.choose_spec.choose h.choose)) fuel
+      (leanVmProver prog h.choose_spec.choose ρ input
+        (stackOf prog h.choose_spec.choose h.choose)) fuel
   else pure []
 
 /-- The queries of the honest prover and the verifier together, at a fuel of `fuel`: the seed's
@@ -96,7 +97,7 @@ theorem romComplete_at {prog : LeanIsaProgram} {input : PublicInput} {t : Execut
     Pr{let z ← romExperiment (Rom.honestComp (leanVmSeed (bytecodeWords prog) (publicInputDigest
         input))
           (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
-          (leanVmProver prog s ρ (stackOf prog s w)) fuel)
+          (leanVmProver prog s ρ input (stackOf prog s w)) fuel)
         (verifierComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
           (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)))}[z.1.2 = false] ≤
       completenessError fuel := by
@@ -104,7 +105,7 @@ theorem romComplete_at {prog : LeanIsaProgram} {input : PublicInput} {t : Execut
   have hq := m3Honest_stackOf hw' hs'
   have hrun := runI_leanVmProgram hadm' hρ hq (zeroPastBlocks_stackOf w)
   -- Unifying through the strategy unfolds it under Lean 4.35: name it first.
-  generalize leanVmProver prog s ρ (stackOf prog s w) = S at hrun ⊢
+  generalize leanVmProver prog s ρ input (stackOf prog s w) = S at hrun ⊢
   have h := Rom.romComplete (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) _
     (leanVmSeed (bytecodeWords prog) (publicInputDigest input)) (bits := Whir.queryGrindingBits)
     (by decide) hfuel (Sound.grindThenSample_leanVmProgram _ _)

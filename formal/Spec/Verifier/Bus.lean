@@ -23,6 +23,7 @@ namespace LeanVM.Protocol.Verifier
 open LeanVM.Parameters
 open LeanVM.Semantics
 open LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash
 
 def liftOption {α : Type} : Option α → VerifierProgram α
   | none => VerifierProgram.fail
@@ -125,12 +126,14 @@ structure BusResult where
   totals : List E
   deriving Inhabited
 
-/-- The three framework fingerprints of a side, each its tuple's coordinates weighted by the
-slot weights: the boundary state, the memory cell (the three limbs of `memory`), and the bytecode
-tuple, the program's share of it `bytecodeShare`. -/
-def fingerprints (weights memory memoryLow bytecodeLow : List E) (bytecodeShare : E)
-    (pc memoryCount bytecodeCount : E) : List E :=
+/-- The four framework fingerprints of a side, each its tuple's coordinates weighted by the
+slot weights: the boundary state, the public input's reads (the three limbs of `input`), the memory
+cell (the three limbs of `memory`), and the bytecode tuple, the program's share of it
+`bytecodeShare`. -/
+def fingerprints (weights input inputLow memory memoryLow bytecodeLow : List E) (bytecodeShare : E)
+    (pc inputCount memoryCount bytecodeCount : E) : List E :=
   [dot (weights.take 3) [sepState, pc, gpow 0],
+    dot (weights.take 6) ([sepMem, indexMle inputLow, inputCount] ++ input),
     dot (weights.take 6) ([sepMem, indexMle memoryLow, memoryCount] ++ memory),
     dot (weights.take 3) [sepBytecode, indexMle bytecodeLow, bytecodeCount] + bytecodeShare]
 
@@ -164,9 +167,12 @@ def accumulateSide (forms : List (List Form)) (side : Nat) (blocks : List BusBlo
 decomposition of each side. Slot `x` weighs `eq(slotPoint, x)`, so the program's share of a
 bytecode leaf, `Σ_x weights[x]·P(bytecodeLow, x)` over the stacked bytecode's slots, is
 `P(bytecodeLow, slotPoint)`: one value read from the proof, which `verifyExecution`'s
-`bytecodeValue` checks against `P` (`sec:e2e-bc`). -/
-def verifyBusBalance (layout : Layout) : VerifierProgram BusResult := do
-  let frameworkLogRows := [0, layout.logMemory, layout.logBytecode]
+`bytecodeValue` checks against `P` (`sec:e2e-bc`). The public input's block holds the verifier's
+two reads of cells `g^0` and `g^1` at count one (`sec:memchan`), each pulling its count and pushing
+`g` times it: row `x`'s value is the public input's half `x`, so at the point's first coordinate
+`z` its limbs are the lines through the two halves' limbs. -/
+def verifyBusBalance (layout : Layout) (publicInput : Digest256) : VerifierProgram BusResult := do
+  let frameworkLogRows := [0, 1, layout.logMemory, layout.logBytecode]
   let pushLayout := busLayout frameworkLogRows layout.push
   let pullLayout := busLayout frameworkLogRows layout.pull
   let countLayout := busLayout [] layout.count
@@ -186,13 +192,17 @@ def verifyBusBalance (layout : Layout) : VerifierProgram BusResult := do
     [⟨memoryFinalCounters, memoryLow, memoryFinal⟩, ⟨bytecodeFinalCounters, bytecodeLow,
       bytecodeFinal⟩]
   let value ← VerifierProgram.readScalar
-  let fp := fingerprints weights memory memoryLow bytecodeLow value
+  let halves := digestHalves publicInput
+  let z := point.headD 0
+  let input := ([0, 1, 2] : List (Fin 3)).map fun limb ↦
+    (1 + z) * ofK (halves.1.limb limb) + z * ofK (halves.2.limb limb)
+  let fp := fingerprints weights input (point.take 1) memory memoryLow bytecodeLow value
   let pcFinal := gpow (2 ^ layout.logBytecode - 1)
   let forms0 : List (List Form) := tables.map fun _ ↦ [{}, {}, {}]
-  let (forms1, total0) := accumulateSide forms0 0 layout.push pushLayout (fp (gpow 0) 1 1)
+  let (forms1, total0) := accumulateSide forms0 0 layout.push pushLayout (fp (gpow 0) (gpow 1) 1 1)
     weights beta point (treeValues.getD 0 0)
   let (forms2, total1) := accumulateSide forms1 1 layout.pull pullLayout
-    (fp pcFinal memoryFinal bytecodeFinal) weights beta point (treeValues.getD 1 0)
+    (fp pcFinal 1 memoryFinal bytecodeFinal) weights beta point (treeValues.getD 1 0)
   let (forms3, total2) := accumulateSide forms2 2 layout.count countLayout [] [1] 0 point
     (treeValues.getD 2 0)
   return ⟨claims, bytecodeLow ++ slotPoint, value, point, forms3, [total0, total1, total2]⟩

@@ -21,7 +21,7 @@ words by a tree of `P`, skipped with its tail frame at most `b`. On an honest ch
 
 - 5, `squeeze_point_from__L{m}` from the out-of-domain permutation (`spf_kidOk`);
 - 8, `verify_sub_loop0`, entered when the `KECCAK` table's log height `τ` is not zero (`rho_kidOk`);
-- 9, `keccak_claims` from the run `verify_tables` returned (`kc_kidOk`).
+- 9, `keccak_claims` under the challenge `verify_tables` returned (`kc_kidOk`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -81,12 +81,12 @@ theorem rho_kidOk (κ : ℕ) (bs : List ℕ) (sqE : ℕ) (a : ℕ × ℕ × ℕ)
       rw [h0, Nat.zero_mul, Nat.zero_add]
       exact htk⟩
 
-/-- **`keccak_claims`** from the run `verify_tables` returned. -/
-theorem kc_kidOk (hfit : Lift.RunsFit fs cert) (κ : ℕ) (bs : List ℕ) (sqE : ℕ) (a : ℕ × ℕ × ℕ)
+/-- **`keccak_claims`** under the challenge `verify_tables` returned. -/
+theorem kc_kidOk (κ : ℕ) (bs : List ℕ) (sqE : ℕ) (a : ℕ × ℕ × ℕ)
     (Q : VsKidSlots) :
     KidOk fs cert κ ((S.kids bs sqE a Q).getD 9 noKid) (fs fn_idx% «keccak_claims») fun _ _ ↦ True :=
-  fun pv ↦ ⟨fun _ ↦ keccak_claims_completeAt fs cert hfit κ S.vtSt (by simp [kOuts]) (by simp [kIns])
-    (stAt (vtRes pv) 0) (S.cL bs) (vb bs 14), fun hf ↦ nomatch hf⟩
+  fun _ ↦ ⟨fun _ ↦ keccak_claims_completeAt fs cert κ S.H.rWord (by simp [kOuts]) (by simp [kIns])
+    (S.cL bs) (vb bs 14), fun hf ↦ nomatch hf⟩
 
 end ChildSegs
 
