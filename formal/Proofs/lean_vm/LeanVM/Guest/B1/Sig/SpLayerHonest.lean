@@ -432,7 +432,7 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
     refine sl_chain (v := D.values.getD i []) (pre := fun j => D.P ++ HashSig.address D.layer D.tree
       Sphincs.OverPermutation.AddressType.chain D.leaf i j) (SlData.value_length hsig hi40) (fun j _ => ?_) (fun k => ?_)
       ((hcells i hi40).trans (by rw [SlData.endAt, D.chainAt_walk hP hsig hi40]))
-    · exact thPre_adr hP hl htr (by norm_num) (by omega) hc0 ht rfl
+    · exact thPre_adr hP hl htr (by decide) (by omega) hc0 ht rfl
     · rw [← D.chainAt_walk hP hsig hi40]
       unfold slVal
       split_ifs with h0
@@ -470,6 +470,7 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
   have hyc : (Tm.add (lv .ctr) (kn (2 ^ 32)) : Tm LName).eval ρ = Prover.lowBytesWord D.ctr + word (2 ^ 32) 0 := by
     show args.getD 3 0 + _ = _
     rw [hct]
+    rfl
   refine (thEnc_iff hctr (by rw [hyc]; exact hyv)).mpr ⟨hth, ⟨by rw [hx]; exact hw, by rw [hyc]; exact hy⟩, ?_⟩
   rw [hx, hwv]
   exact henc.trans (by rw [ho, ← hpre]; rfl)
