@@ -8,7 +8,6 @@ module
 
 public import LeanVM.Guest.B1.Sig.SpLayerRef
 public import LeanVM.Guest.B1.Sig.SpDigestBits
-public import LeanVM.Guest.Ref.Keccak
 public import LeanVM.Guest.Data.NameStrings
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
@@ -239,9 +238,12 @@ def spForsKey : List (Cmd SphName) :=
 /-- Layer `l`'s call's arguments `sp_layer(c0, tk_l, signed_l, ctrs[l])`. -/
 def spLayerArgs (l : ℕ) : List (Tm SphName) := [spC0, spTk l, sv (.signed l), sv (.ctr l)]
 
+/-- Layer `l`'s call's return name, its key's leaf. -/
+def spLayerRetNames (l : ℕ) : List SphName := [.leaf l]
+
 /-- Layer `l`'s call, its return the leaf. -/
 def spLayerCall (l : ℕ) : Cmd SphName :=
-  .call fn_idx% «sp_layer» spLayerR (spLayerArgs l) [sv (.leaf l)]
+  .call fn_idx% «sp_layer» spLayerR (spLayerArgs l) ((spLayerRetNames l).map .v)
 
 /-- Layer `l`'s path's node `z`: the call's leaf at `0`, else `cur[z]`. -/
 def spCur (l z : ℕ) : Tm SphName := if z = 0 then sv (.leaf l) else sv (.cur l z)

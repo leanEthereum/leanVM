@@ -49,7 +49,9 @@ theorem slPops_honest (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = t
   refine congrArg₂ List.cons ?_ (congrArg₂ List.cons ?_ (congrArg₂ List.cons ?_ rfl))
   · refine Prod.ext rfl ?_
     simp only [runE, List.map_map]
-    exact map_getD_range' (Prover.keyStream D.ends) 0 (by sorry)
+    exact map_getD_range' (Prover.keyStream D.ends) 0 (by
+      rw [length_keyStream, SlData.ends_eq hsig]
+      simp)
   · refine Prod.ext rfl ?_
     show (List.range spV).map (fun i => Prover.count (D.d i)) = _
     conv_rhs => rw [← map_getD_range' D.digits 0 hdl]

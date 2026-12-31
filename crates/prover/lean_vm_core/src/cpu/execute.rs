@@ -1392,7 +1392,7 @@ pub(super) fn walk<M: Machine>(
                     let (word, count) = m.read(cells[c]);
                     (*read, r[c]) = (word.to_limbs(), count);
                 }
-                let (mut lanes, fill) =
+                let mut lanes =
                     isa::keccak_input(fl.read, &reads).map_err(|c| fail(Fault::KeccakInput { cell: cells[c] }))?;
                 keccak_steps.push(lanes);
                 primitives::hash::keccak_f(&mut lanes);
@@ -1408,7 +1408,6 @@ pub(super) fn walk<M: Machine>(
                     fp,
                     r,
                     bytecode_read,
-                    fill,
                 });
                 pc += 1;
             }

@@ -112,6 +112,13 @@ def ZOut (σ : Val) (w : ℕ → E) (S0 : KeccakState) (tr : ℕ → E) (xs : Li
     (val% «verify_tables» "cursor@1")) * gen ^ 6 * gen ^ (3 * n) ∧
     σ (.n (val% «verify_tables» "claim")) = (zcRec S0 (σ (.n (val% «verify_tables» "bus_target@3"))) xs n).2
 
+/-- The words the batching challenge's permutation reads: the cells of the last two framework words, the
+padding run's zero, the first permutation's capacity cells. -/
+def vtXiIns : List V :=
+  rateIns 2 [.n (val% «verify_tables» "rate[0]@2"), .n (val% «verify_tables» "rate[1]@2"),
+    .n (val% «verify_tables» "rate[2]@2"), .n (val% «verify_tables» "rate[3]@2")] vtZ ++
+    vRun (val% «verify_tables» "nxt[8]@1") 5
+
 /-- The statements of `vtZLo ..< vtZHi` evaluation does not settle. -/
 noncomputable def zRest : List Stmt := [
     .atom (.mul (.n (val% «verify_tables» "g_zc_n")) (.n (val% «verify_tables» "s36.u0.s1#1")) (.n
@@ -149,10 +156,7 @@ noncomputable def zRest : List Stmt := [
         (val% «verify_tables» "g_zc_n"))),
     .atom (.rangeCheck (.n (val% «verify_tables» "s38#1")) (.n (val% «verify_tables» "s38#2")) (.n
         (val% «verify_tables» "s38#3")) (.n (val% «verify_tables» "s38#4")) (.n (val% «verify_tables» "s38#0"))),
-    .atom (.keccak ([.n (val% «verify_tables» "rate[0]@2"), .n (val% «verify_tables» "rate[1]@2"),
-        .n (val% «verify_tables» "rate[2]@2"), .n (val% «verify_tables» "rate[3]@2"), .n vtZ, .n (vtZ + 1),
-        .n (vtZ + 2), .n (vtZ + 3)] ++ vRun (val% «verify_tables» "nxt[8]@1") 5 ++ zeroSlots vtZ)
-              (vRun (val% «verify_tables» "nxt[0]@2") 13) fsFlags),
+    .atom (.keccak vtXiIns (vRun (val% «verify_tables» "nxt[0]@2") 13) fsFlags),
     .atom (.frameAddr (.n (val% «verify_tables» "s47.i0:fs_store.s1#0")) (vRun (val% «verify_tables» "nxt[0]@2") 13)),
     .atom (.load (.n (val% «verify_tables» "s47.i0:fs_store.s1#0")) (.n (val% «verify_tables» "zc_rounds")) 0),
     .atom (.load (.n (val% «verify_tables» "s48#1")) (.n (val% «verify_tables» "zc_rounds")) 1),
@@ -214,22 +218,23 @@ theorem vt_store {p d : V} {off : ℕ} {v : E} (hp : LoadHolds rd (σv p) off v)
   show LoadHolds rd _ _ _
   rw [hd]; exact hp
 
-/-- The padding run's zeros, the rate's last cells. -/
-theorem vt_zeros (hl : args.length = 16) : ∀ i < 4, σv (.n (vtZ + i)) = 0 := by
-  intro i hi
-  interval_cases i
-  · exact (vt_constAt hl
-  ((pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1") + 1)
-  (by decide +kernel)).trans word_zero
-  · exact (vt_constAt hl
-  ((pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1") + 2)
-  (by decide +kernel)).trans word_zero
-  · exact (vt_constAt hl
-  ((pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1") + 3)
-  (by decide +kernel)).trans word_zero
-  · exact (vt_constAt hl
-  ((pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1") + 4)
-  (by decide +kernel)).trans word_zero
+/-- The words the batching challenge's permutation reads are `KECCAK` cells when the framework words'
+cells and the capacity cells are. -/
+theorem vt_xiCells {σ : Val} (hz : σ (.n vtZ) = 0)
+    (hr : (σ (.n (val% «verify_tables» "rate[0]@2"))).limb 2 = 0 ∧
+      (σ (.n (val% «verify_tables» "rate[1]@2"))).limb 2 = 0 ∧
+      (σ (.n (val% «verify_tables» "rate[2]@2"))).limb 2 = 0 ∧ (σ (.n (val% «verify_tables» "rate[3]@2"))).limb 2 = 0)
+    (hc : ∀ k < 5, (σ (.n ((val% «verify_tables» "nxt[8]@1") + k))).limb 2 = 0) :
+    ∀ v ∈ vtXiIns, (σ v).limb 2 = 0 := by
+  intro v hv
+  rcases List.mem_append.mp hv with h | h
+  · rcases mem_rateIns h with h | rfl
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+      rcases h with rfl | rfl | rfl | rfl
+      exacts [hr.1, hr.2.1, hr.2.2.1, hr.2.2.2]
+    · rw [hz]; rfl
+  · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp h
+    exact hc i (List.mem_range.mp hi)
 
 /-- **Statements `vtZLo ..< vtZHi`, completely.** -/
 theorem vtZ_complete (hl : args.length = 16) {m n : ℕ} {τ : ℕ → ℕ} (hτ : ∀ t < 6, τ t ≤ n)
@@ -331,26 +336,9 @@ theorem vtZ_complete (hl : args.length = 16) {m n : ℕ} {τ : ℕ → ℕ} (hτ
   have hpk := vtc_packTop (rd := rd) (wo := w) hl (x := .n (val% «verify_tables» "x@6")) (b :=
       (val% «verify_tables» "x@6") + 1) (t := dsObserve)
     (pos := (pos% «verify_tables» "x@6") + 1) (by simp) (by decide +kernel)
-  have hzs := vt_zeros (rd := rd) (w := w) (args := args) hl
-  have kk := vtB_keccakAt (rd := rd) (wo := w) (ins := [.n (val% «verify_tables» "rate[0]@2"),
-      .n (val% «verify_tables» "rate[1]@2"), .n (val% «verify_tables» "rate[2]@2"),
-      .n (val% «verify_tables» "rate[3]@2"), .n vtZ, .n (vtZ + 1), .n (vtZ + 2), .n (vtZ + 3)] ++
-        vRun (val% «verify_tables» "nxt[8]@1") 5) (outs := vRun (val% «verify_tables» "nxt[0]@2") 13)
-      (z := vtZ) hl (pos% «verify_tables» "nxt[0]@2")
-    (by decide +kernel) rfl (by simp) ⟨hzs 0 (by norm_num), hzs 1 (by norm_num)⟩ (by
-      have z0 : ∀ i < 4, (σv (.n (vtZ + i))).limb 2 = 0 := fun i hi ↦ by rw [hzs i hi]; rfl
-      intro v hv
-      simp only [vRun, List.cons_append, List.nil_append, List.mem_cons, List.mem_map, List.mem_range] at hv
-      rcases hv with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | ⟨i, hi, rfl⟩
-      · exact hp5.1
-      · exact hp5.2
-      · exact hpk.1
-      · exact hpk.2
-      · exact z0 0 (by norm_num)
-      · exact z0 1 (by norm_num)
-      · exact z0 2 (by norm_num)
-      · exact z0 3 (by norm_num)
-      · exact hst i hi)
+  have kk := vtB_keccakAt (rd := rd) (wo := w) (ins := vtXiIns)
+    (outs := vRun (val% «verify_tables» "nxt[0]@2") 13) hl (pos% «verify_tables» "nxt[0]@2") (by decide +kernel)
+    (by simp [vtXiIns, rateIns]) (by simp) (vt_xiCells (vt_zero hl) ⟨hp5.1, hp5.2, hpk.1, hpk.2⟩ hst)
   have hfa' : VSH (coreProgram.Rel rd) rd σv (.atom (.frameAddr (.n (val% «verify_tables» "s47.i0:fs_store.s1#0"))
       (vRun (val% «verify_tables» "nxt[0]@2") 13))) := by
     refine ⟨(hfa 0 (by norm_num)).1, fun k hk v hv ↦ ?_⟩
