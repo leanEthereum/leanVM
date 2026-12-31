@@ -25,9 +25,9 @@ cells at `fsE` (a permutation's output run), the stream at `curE`, the instance 
 state the slices' full queue is permuted to, a run in its own words (`Lout`), the cursor past the
 words read and that permutation's challenge, the ring map's first.
 
-At the deployed frame sizes the bound is `vkBound = Deployed.fs fn_idx% «verify_keccak» + 431 + 54978`:
+At the deployed frame sizes the bound is `vkBound = Deployed.fs fn_idx% «verify_keccak» + vkRestBound`:
 the frame, the buffers (`vkBufW τ`: the claims' records, the instance's equality table, the
-opening's records) and the callees (`vkKidsW τ`), together at most `431 + 54978` for `9 ≤ τ ≤ 28`
+opening's records) and the callees (`vkKidsW τ`), together at most `vkRestBound` for `9 ≤ τ ≤ 28`
 (`vkWords_le`, the most at `τ = 26`, where the buffers take `431`). A layer's words
 are its frame, its buffers, its pack loop's run and its remainder loop's run. The words
 certificates (`Count.Words`) give the frames, the plain rounds' words and the loops' words per
@@ -90,13 +90,16 @@ and the eleven others (frame `2199`). -/
 def vkKidsW (τ : ℕ) : ℕ :=
   ((τ - 4) * 86 + 86) + 172 + 244 + (2103 + vkLayerW (τ - 3)) + 11 * (2199 + vkLayerW (τ - 3))
 
-/-- **The buffers and the callees within `431 + 54978` words** for `9 ≤ τ ≤ 28` (the most at `τ = 26`). -/
-theorem vkWords_le {τ : ℕ} (h1 : 9 ≤ τ) (h2 : τ ≤ 28) : vkBufW τ + vkKidsW τ ≤ 431 + 54978 := by
-  unfold vkBufW vkKidsW vkLayerW
+/-- The most words of the buffers and the callees, at `τ = 26`. -/
+def vkRestBound : ℕ := 431 + 54978
+
+/-- **The buffers and the callees within `vkRestBound` words** for `9 ≤ τ ≤ 28`. -/
+theorem vkWords_le {τ : ℕ} (h1 : 9 ≤ τ) (h2 : τ ≤ 28) : vkBufW τ + vkKidsW τ ≤ vkRestBound := by
+  unfold vkBufW vkKidsW vkLayerW vkRestBound
   interval_cases τ <;> norm_num
 
 /-- `verify_keccak`'s words at `Deployed.fs`, for `9 ≤ τ ≤ 28`. -/
-noncomputable def vkBound : ℕ := LeanVM.Guest.Deployed.fs fn_idx% «verify_keccak» + 431 + 54978
+noncomputable def vkBound : ℕ := LeanVM.Guest.Deployed.fs fn_idx% «verify_keccak» + vkRestBound
 
 /-! ## The callees' words at `Deployed.fs` -/
 

@@ -21,12 +21,11 @@ the sentinel after the three instructions, and three blocks run in frames disjoi
 program's own, each a loop ending in a `JUMP` back to its first instruction: one `XOR`, one
 `DEREF`, one `KECCAK`. The `KECCAK` row is a block in the even layout, the first permutation of
 the executor test `keccak_permutes_in_both_layouts` (`cpu/mod.rs` at leanVM `4af2cddd`): the nine
-message cells `a, b, a, b` (the four `m` operands aliasing one another), the padding's first
-byte `0x01`, three zero cells, and `b8 = (0x8000000000000000, 0x5555)` whose high limb holds no lane
-in the even layout (the row's fill limb), four zero capacity cells and two zero value slots; it
-writes two output cells, the output words of the pinned verifier's `keccak_f` (computed outside Lean, as in
-the table and execution tests). The ensemble's eight tables are the witness's: the six opcode
-tables, the memory block and the bytecode block.
+message words `a, b, a, b` (the third and fourth read at the first two's offsets), the padding's first byte
+`0x01`, three zero words, and the ninth, of eight bytes, the padding's last bit `0x8000000000000000`; then four
+zero capacity words. It writes two output words, the first `32` bytes of the pinned verifier's `keccak_f`
+(computed outside Lean, as in the table and execution tests). The ensemble's eight tables are the witness's:
+the six opcode tables, the memory block and the bytecode block.
 The statement accepts rows that are not steps of the run as long as the state pair balances (Prop.
 6.1: one walk from the initial to the final registers, and closed walks), and the fixture exercises
 that. The thirty-two-slot program `walkProg` runs four steps from `(1, 1)` to `(g^31, 1)`
@@ -82,8 +81,8 @@ def mulXY : E :=
 -- The executor test `keccak_permutes_in_both_layouts` at leanVM 4af2cddd, its first permutation
 -- (as in `tests/LeanVMTests/Arithmetization/Tables.lean` and `Semantics/Execution.lean`): the
 -- input cells, the words `a, b` (each read twice through two message offsets), the padding's
--- first byte in the fifth word, its last bit in the ninth, and a zero capacity; the input lanes they hold in the even layout, and their image under `keccak_f`
--- (`hash.rs`, computed outside Lean).
+-- first byte in the fifth word, its last bit in the ninth, and a zero capacity; the input lanes they hold in the
+-- even layout, and their image under `keccak_f` (`hash.rs`, computed outside Lean).
 def kA : E := E.ofLimbs (K.ofBits 0x0123456789abcdef) (K.ofBits 0xfedcba9876543210) 0
 def kB : E := E.ofLimbs (K.ofBits 0xdeadbeefcafebabe) (K.ofBits 0x0badf00d0badf00d) 0
 def kPad : E := E.ofLimbs (K.ofBits 0x01) 0 0

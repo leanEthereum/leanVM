@@ -122,16 +122,5 @@ theorem indexWord_eq (v : ℕ) : indexWord v = wordN (adrsW 0 v) := by
       padN_of_length (by simp [HashSig.bigEndian])]
     rfl
 
-/-! ## Chunks -/
-
-/-- A list's first `k n` bytes are its `n` chunks of `k` bytes. -/
-theorem take_eq_flatMap_chunks (bs : List UInt8) (k n : ℕ) :
-    bs.take (k * n) = (List.range n).flatMap fun i ↦ (bs.drop (k * i)).take k := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    rw [List.range_succ, List.flatMap_append, ← ih, List.flatMap_singleton,
-      Nat.mul_succ k n, List.take_add]
-
 end
 end LeanVM.Guest.B1.Sig

@@ -96,26 +96,6 @@ theorem byteOf_shiftRight (w : UInt64) {j k : ℕ} (hj : j < 8) (hk : k < 8) :
   · show _ = 0
     interval_cases j <;> interval_cases k <;> omega
 
-/-- The bytes of a shift left by a literal amount, a whole number of bytes. -/
-theorem byteOf_shiftLeft' (w s : UInt64) {k : ℕ} (hs : s.toNat % 8 = 0) (hs' : s.toNat < 64)
-    (hk : k < 8) :
-    byteOf (w <<< s) k = if s.toNat / 8 ≤ k then byteOf w (k - s.toNat / 8) else 0 := by
-  have e : s = (8 * (s.toNat / 8)).toUInt64 := by
-    apply UInt64.toNat_inj.mp
-    rw [Nat.toUInt64_eq, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]; omega
-  conv_lhs => rw [e]
-  exact byteOf_shiftLeft w (by omega) hk
-
-/-- The bytes of a shift right by a literal amount, a whole number of bytes. -/
-theorem byteOf_shiftRight' (w s : UInt64) {k : ℕ} (hs : s.toNat % 8 = 0) (hs' : s.toNat < 64)
-    (hk : k < 8) :
-    byteOf (w >>> s) k = if k + s.toNat / 8 < 8 then byteOf w (k + s.toNat / 8) else 0 := by
-  have e : s = (8 * (s.toNat / 8)).toUInt64 := by
-    apply UInt64.toNat_inj.mp
-    rw [Nat.toUInt64_eq, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]; omega
-  conv_lhs => rw [e]
-  exact byteOf_shiftRight w (by omega) hk
-
 /-- The bytes of a lane read from bytes. -/
 theorem byteOf_littleEndianLane (bs : List UInt8) {k : ℕ} (hk : k < 8) :
     byteOf (littleEndianLane bs 0) k = bs.getD k 0 := by
@@ -204,12 +184,6 @@ theorem byteOf_lowMask {n k : ℕ} (hn : n < 8) (hk : k < 8) :
   simp [UInt64.toNat_ofNat]
 
 @[simp] theorem UInt8.and_ff (x : UInt8) : x &&& 255 = x := by revert x; decide
-
-theorem UInt8.xor_left_comm' (a b c : UInt8) : a ^^^ (b ^^^ c) = b ^^^ (a ^^^ c) := by
-  rw [← UInt8.xor_assoc, UInt8.xor_comm a b, UInt8.xor_assoc]
-
-theorem UInt8.xor_cancel_left (a b : UInt8) : a ^^^ (a ^^^ b) = b := by
-  rw [← UInt8.xor_assoc, UInt8.xor_self, UInt8.zero_xor]
 
 /-- A `K` sum's lane is the lanes' `XOR`. -/
 @[simp] theorem K.lane_add (a b : LeanVM.Parameters.K) : (a + b).lane = a.lane ^^^ b.lane := rfl

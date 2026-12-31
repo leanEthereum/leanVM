@@ -388,13 +388,6 @@ def qSlot (c : Col) : Fin 64 :=
   ⟨if 148 ≤ c.2.val ∧ c.2.val < 162 then c.2.val - 98 else (c.2.val - 123) % 25,
     by split_ifs <;> omega⟩
 
-/-- Input lane `l` is slot `l`. -/
-theorem qSlot_inCol (l : Fin 25) : qSlot (inCol l) = ⟨l, by omega⟩ := by
-  apply Fin.ext
-  show (if 148 ≤ 123 + l.val ∧ 123 + l.val < 162 then 123 + l.val - 98 else (123 + l.val - 123) % 25) =
-    l.val
-  split_ifs <;> omega
-
 /-- Where a column is read: a committed column at its block, a virtual one at its slot of
 `QKECCAK`. -/
 def route (c : Col) : Fin (blocks prog s).n ⊕ Fin 64 :=

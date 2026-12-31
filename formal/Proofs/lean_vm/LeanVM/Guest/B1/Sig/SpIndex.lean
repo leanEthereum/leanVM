@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Sig.SphincsRef
 public import LeanVM.Guest.B1.Sig.SharedSpo
 public import LeanVM.Guest.B1.Sig.Addr
 public import LeanVM.Guest.B1.Sig.Codeword
+import LeanVM.Guest.B1.Sig.ClaimHint
 import LeanVM.Core.Value.FieldBits
 import LeanVM.Core.Value.Tower
 import LeanVM.Parameters.Field
@@ -239,23 +240,14 @@ theorem sp_leaf_xor {a2 a3 a4 : ℕ} (h2 : a2 < 128) (h3 : a3 < 128) :
 
 /-! ## Words of the pieces -/
 
-theorem spw_add (a b c d : ℕ) : word a b + word c d = word (a ^^^ c) (b ^^^ d) := by
-  rw [word, word, word, add_limbs, K.ofBits_xor, K.ofBits_xor, K.ofBits_zero, add_zero]
-
 theorem spw_add3 (a b c : ℕ) : word a 0 + word b 0 + word c 0 = word (a ^^^ b ^^^ c) 0 := by
-  rw [spw_add, spw_add]
+  rw [word_add_word, word_add_word]
   simp only [Nat.xor_zero]
 
 theorem spw_add4 (a b c d : ℕ) :
     word a 0 + word b 0 + word c 0 + word d 0 = word (a ^^^ b ^^^ c ^^^ d) 0 := by
-  rw [spw_add, spw_add, spw_add]
+  rw [word_add_word, word_add_word, word_add_word]
   simp only [Nat.xor_zero]
-
-theorem spw_two_pow_mul {s a : ℕ} (h : 2 ^ s * a < 2 ^ 64) :
-    word (2 ^ s) 0 * word a 0 = word (2 ^ s * a) 0 := by
-  rw [show word a 0 = ofK (K.ofBits a) from rfl, show word (2 ^ s) 0 = ofK (K.ofBits (2 ^ s)) from rfl,
-    ← ofK_mul, ofBits_two_pow_mul h]
-  rfl
 
 theorem spw_add_top (a b c d e f : ℕ) : word a b c + word d e f = word (a ^^^ d) (b ^^^ e) (c ^^^ f) := by
   rw [word, word, word, add_limbs, K.ofBits_xor, K.ofBits_xor, K.ofBits_xor]
@@ -337,11 +329,11 @@ theorem sp_hx_pins (h : Cmd.SatList rd ρ spLayers) :
     intro l hl
     interval_cases l
     · show ρ (.h 4) + y * (ρ (.hx 2) + ρ (.hx 6) + ρ (.hx 10) + word (2 ^ 32) 0 * ρ (.hx 1)) = _
-      rw [t20, t21, t22, x1, spw_two_pow_mul (by omega), spw_add4, spy_mul, tree0, p0,
+      rw [t20, t21, t22, x1, word_two_pow_mul (by omega), spw_add4, spy_mul, tree0, p0,
         show (b2 + 128 * b3 + 16384 * b4) * 2 ^ 5 + b1 = I / 2 ^ 5 by omega]
       rfl
     · show ρ (.h 4) + word (2 ^ (31 + 1)) 0 + y * (ρ (.hx 3) + ρ (.hx 7) + ρ (.hx 11)) = _
-      rw [t30, t31, t32, spw_add3, spy_mul, add_assoc, spw_add, tree1, p1,
+      rw [t30, t31, t32, spw_add3, spy_mul, add_assoc, word_add_word, tree1, p1,
         show (b2 + 128 * b3 + 16384 * b4) * 2 ^ 0 = I / 2 ^ 10 by omega]
       simp only [Nat.xor_zero, Nat.zero_xor]
       rfl

@@ -9,7 +9,7 @@ FEATURES = {'verify_keccak': [{'postQ', 'hv', 'der'}]}
 
 from sigseed import sig, cell, num, ex, run, prun, stream, caller_stream
 import fnrules
-from fnrules import val, lean_def
+from fnrules import val, lean_def, lean_def_at
 
 # the output and input words' weights `verify_shift` writes, a round record's words
 WEIGHTS = fnrules.guest_const('KECCAK_OUT_WORDS') + fnrules.guest_const('KECCAK_IN_WORDS')
@@ -163,9 +163,10 @@ def arg_bound(k, x):
 # ---- its counts (`scripts/count`)
 
 # counted within a ratio of its subtree's words (`verify_sub`'s `vsCountT`) and its ratios checked (`Count/RatioV`):
-# order, Lean name. Its words bound at `τ <= 28` (`vkBound`, the most at `τ = 26`): its frame, its buffers, its
-# callees' words certificates (`Memory/GuestWords`), its loop's `τ - 3` frames
-RATIO_WORDS = {'verify_keccak': lambda C, n: C.fs(n) + 431 + 54978}
+# order, Lean name. Its words bound at `τ <= 28` (`vkBound`): its frame, then (`vkRestBound`, the most, at `τ = 26`) its
+# buffers, its callees' words certificates (`Memory/GuestWords`), its loop's `τ - 3` frames
+_REST = lean_def_at('B1/KeccakGkr/VkCW.lean', 'vkRestBound')
+RATIO_WORDS = {'verify_keccak': lambda C, n: C.fs(n) + _REST}
 RATIOV = {'verify_keccak': (1, 'Vk')}
 
 # a pointer to the sponge at entry (parameter 0), one to the next sponge returned (return 0) (`sigc.SPONGE`)

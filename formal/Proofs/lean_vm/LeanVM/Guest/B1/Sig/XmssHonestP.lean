@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Sig.XmssHonestWords
 public import LeanVM.Guest.B1.Sig.XmssDigest
 public import Security.GuestSoundness
 import LeanVM.Core.Value.Tower
+import LeanVM.ToMathlib.List
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.NormNum
 
@@ -106,7 +107,7 @@ theorem xdHint_pBytes : (xdHint pk m).pBytes = xdP pk := by
   have h : ∀ i < 5, leBytes (lowNum (((xdP pk).drop (4 * i)).take 4)) 4 =
       ((xdP pk).drop (4 * i)).take 4 := fun i hi ↦
     leBytes_chunk (by omega) (by rw [xd_len_P]; omega)
-  have hc := take_eq_flatMap_chunks (xdP pk) 4 5
+  have hc := List.take_mul_eq_flatMap_range (xdP pk) 4 5
   rw [List.take_of_length_le (by rw [xd_len_P])] at hc
   simp only [List.range_succ, List.range_zero, List.nil_append, List.flatMap_cons, List.flatMap_nil,
     List.append_nil, List.cons_append] at hc
@@ -136,7 +137,7 @@ theorem xdHint_msgBytes : (xdHint pk m).msgBytes = m.bytes.toList := by
   have h : ∀ i < 5, leBytes (lowNum ((m.bytes.toList.drop (8 * i)).take 8)) 8 =
       (m.bytes.toList.drop (8 * i)).take 8 := fun i hi ↦
     leBytes_chunk (by omega) (by rw [xd_len_msg]; omega)
-  have hc := take_eq_flatMap_chunks m.bytes.toList 8 5
+  have hc := List.take_mul_eq_flatMap_range m.bytes.toList 8 5
   rw [List.take_of_length_le (by rw [xd_len_msg])] at hc
   simp only [List.range_succ, List.range_zero, List.nil_append, List.flatMap_cons, List.flatMap_nil,
     List.append_nil, List.cons_append] at hc
@@ -191,12 +192,6 @@ theorem xdWords : XmssWords (xHonestAt rd p pk e m sig) (xdHint pk m) (xdRn sig)
 theorem isInK_zero' : IsInK (0 : E) := (isInK_iff _).mpr ⟨0, ofK_zero.symm⟩
 
 theorem isInK_lowBytesWord (c : List UInt8) : IsInK (lowBytesWord c) := ofK_isInK _
-
-theorem isInK_getD {l : List E} (h : ∀ x ∈ l, IsInK x) (i : ℕ) : IsInK (l.getD i 0) := by
-  rw [List.getD_eq_getElem?_getD]
-  rcases hi : l[i]? with _ | x
-  · exact isInK_zero'
-  · exact h x (List.mem_of_getElem? hi)
 
 theorem xdH_inK (i : ℕ) : IsInK (xdH pk m i) := by
   unfold xdH

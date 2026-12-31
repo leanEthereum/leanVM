@@ -356,18 +356,18 @@ theorem sp_digest_cells (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader rd
   · rw [hd0, c0, spCellN, show (if 0 = 1 then 2 ^ 64 * jhi + jlo else 0) = 0 by simp, Nat.xor_zero,
       ← xorL_range_skip _ 26 13 fun j h1 h2 => hz 0 (by omega) j (by omega) (spWrites_late j (by omega) h1)]
   · have m2 : word j2 0 * word (2 ^ 40) 0 = word (2 ^ 40 * j2) 0 := by
-      rw [mul_comm]; exact spw_two_pow_mul (by omega)
+      rw [mul_comm]; exact word_two_pow_mul (by omega)
     have m3 : word j3 0 * word (2 ^ 49) 0 = word (2 ^ 49 * j3) 0 := by
-      rw [mul_comm]; exact spw_two_pow_mul (by omega)
+      rw [mul_comm]; exact word_two_pow_mul (by omega)
     have m4 : word j4 0 * word (2 ^ 21) 0 = word (2 ^ 21 * j4) 0 := by
-      rw [mul_comm]; exact spw_two_pow_mul (by omega)
+      rw [mul_comm]; exact word_two_pow_mul (by omega)
     have m0 : word n0 0 * word (2 ^ 24) 0 = word (2 ^ 24 * n0) 0 := by
-      rw [mul_comm]; exact spw_two_pow_mul (by omega)
+      rw [mul_comm]; exact word_two_pow_mul (by omega)
     have m1 : word j1 0 * word (2 ^ 56) 0 = word (2 ^ 56 * j1) 0 := by
-      rw [mul_comm]; exact spw_two_pow_mul (by omega)
+      rw [mul_comm]; exact word_two_pow_mul (by omega)
     rw [hd1, c1, e1, e2, e3, e4, e0, m2, m3, m4, m0, m1, spw_add3, ← y_word, spy_mul, spCellN]
     simp only [Nat.reduceAdd, ↓reduceIte]
-    rw [← wordN_add, sp_wordN_split hlo hhi, add_assoc, add_assoc, spw_add, spw_add]
+    rw [← wordN_add, sp_wordN_split hlo hhi, add_assoc, add_assoc, word_add_word, word_add_word]
     simp only [Nat.xor_zero, Nat.zero_xor]
     rfl
 

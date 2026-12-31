@@ -13,6 +13,7 @@ public import Spec.Guest.Prover
 import LeanVM.Core.Value.Tower
 import LeanVM.Core.Value.FieldBits
 import LeanVM.Core.Value.Bits
+import LeanVM.ToMathlib.List
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.LinearCombination
 import Mathlib.Algebra.CharP.Two
@@ -64,8 +65,15 @@ theorem word_two_pow_mul {s a : ℕ} (h : 2 ^ s * a < 2 ^ 64) :
     ← ofK_mul, ofBits_two_pow_mul h]
   rfl
 
+/-- Words add limb by limb, a limb's bits by `XOR`. -/
 theorem word_add_word (a b c d : ℕ) : word a b + word c d = word (a ^^^ c) (b ^^^ d) := by
   rw [word, word, word, add_limbs, K.ofBits_xor, K.ofBits_xor, K.ofBits_zero, add_zero]
+
+/-- An entry of a list of words of `K`, `0` past its end, is one. -/
+theorem isInK_getD {l : List E} (h : ∀ x ∈ l, IsInK x) (i : ℕ) : IsInK (l.getD i 0) := by
+  rcases List.getD_mem_or l i 0 with hm | h0
+  · exact h _ hm
+  · exact h0 ▸ (isInK_iff _).mpr ⟨0, ofK_zero.symm⟩
 
 /-- **Packing two 32-bit numbers into a word**: `a + x^32 b`. -/
 theorem pack32 {a b : ℕ} (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :

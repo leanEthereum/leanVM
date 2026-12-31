@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.Sig.SpValues
 public import LeanVM.Guest.B1.Sig.SpDigestBits
 import LeanVM.Protocol.KeccakHash
+import LeanVM.ToMathlib.Nat
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 
@@ -394,19 +395,8 @@ theorem lowBytes_lo (v : ℕ) :
     omega
   · omega
 
-/-- A mask of `k` bits from bit `lo` keeps the number's bits `lo` to `lo + k - 1`. -/
-theorem and_mask (n k lo : ℕ) : n &&& (2 ^ k - 1) * 2 ^ lo = n / 2 ^ lo % 2 ^ k * 2 ^ lo := by
-  apply Nat.eq_of_testBit_eq
-  intro i
-  rw [Nat.testBit_and, ← Nat.shiftLeft_eq, ← Nat.shiftLeft_eq, Nat.testBit_shiftLeft, Nat.testBit_shiftLeft,
-    Nat.testBit_two_pow_sub_one, Nat.testBit_mod_two_pow, Nat.testBit_div_two_pow]
-  by_cases h : lo ≤ i
-  · simp only [ge_iff_le, h, decide_true, Bool.true_and, Nat.sub_add_cancel h]
-    cases n.testBit i <;> simp
-  · simp [h]
-
 theorem spTopBits_eq (top lo n : ℕ) : Prover.spTopBits top (lo, n) = top / 2 ^ lo % 2 ^ n * 2 ^ lo :=
-  and_mask top n lo
+  Nat.and_two_pow_sub_one_mul top n lo
 
 theorem shIndex_lt : shIndex pk m σ < 2 ^ 30 := by
   have h22 := leNat_lt (((shDigest pk m σ).drop 22).take 4)
