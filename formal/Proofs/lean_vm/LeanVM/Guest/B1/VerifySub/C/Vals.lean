@@ -268,7 +268,7 @@ theorem vs_depthSel (hl : args.length = 6) {d : ℕ} (hd : 20 ≤ d) (h316 : w 3
   · rw [vsg_const (hG _ List.mem_cons_self), show (8589934592 : ℕ) = 2 ^ 33 from rfl, word_two_pow (by omega)]
 
 /-- **`fp_w`**, `verify_tables`' slot weights: `fp_tree`'s last level. -/
-theorem vs_fpwV (hl : args.length = 6) : ς (.n 564) = ς (.n 450) * gen ^ (2 ^ busBits - 2) := by
+theorem vs_fpwV (hl : args.length = 6) : ς (.n (val% «verify_sub» "fs0@3~7")) = ς (.n (val% «verify_sub» "fp_tree")) * gen ^ (2 ^ busBits - 2) := by
   have hC := vsCallsT_good (rd := rd) (w := w) hl
   rw [vsg_mul (by omega) (by omega) (hC _ (show vsMul 564 450 563 ∈ vsCallsT by simp [vsCallsT])),
     vsg_const (hC _ (show vsConst 563 vsFpwWord ∈ vsCallsT by simp [vsCallsT])), vsFpwWord_eq]

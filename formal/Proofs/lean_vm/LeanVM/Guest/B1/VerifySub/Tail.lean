@@ -66,7 +66,7 @@ theorem vsCallsT_holds (h : Stmt.HoldsList C rd σ vsCallsT next kret) :
     C fn_idx% «verify_bus_gkr» ([521, 523, 316, 317, 25].map fun i ↦ σ (.n i))
       ([524, 525, 526].map fun i ↦ σ (.n i)) ∧
     ReadsAt rd (σ (.n (val% «verify_sub» "idx_tab"))) Tables.idxcList ∧
-    σ (.n 564) = σ (.n (val% «verify_sub» "fp_tree")) * gen ^ (2 ^ busBits - 2) ∧
+    σ (.n (val% «verify_sub» "fs0@3~7")) = σ (.n (val% «verify_sub» "fp_tree")) * gen ^ (2 ^ busBits - 2) ∧
     C fn_idx% «verify_tables» ([524, 525, 0, 1, 317, 316, 119, 26, 4, 564, 520, 6, 527, 528, 526, 25].map fun i ↦ σ (.n i)) ([565, 566, 567, 568, 569, 570].map fun i ↦ σ (.n i)) ∧
     LoadHolds rd (σ (.n (val% «verify_sub» "dims_g"))) 6 (σ (.n (val% «verify_sub» "tau_keccak_g"))) ∧
     σ (.n (val% «verify_sub» "s63#1")) = 1 + σ (.n (val% «verify_sub» "tau_keccak_g")) ∧ σ (.n (val% «verify_sub» "s63#2")) = 1 ∧

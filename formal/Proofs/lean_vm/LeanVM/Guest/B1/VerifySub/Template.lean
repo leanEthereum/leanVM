@@ -213,7 +213,7 @@ def vsFpwT : List Stmt :=
   [vsAlloc 401 busBits, vsLd 394 401 0] ⧺
   (List.range (busBits - 1)).flatMap (fun i ↦ [permA (vsZeroRate ++ vRun (vsFpPrev i + 8) 5) (vRun (402 + 16 * i) 13) 8] ⧺
     challengeT (.n (402 + 16 * i)) (.n (403 + 16 * i)) (415 + 16 * i) ⧺ [vsLd (417 + 16 * i) 401 (i + 1)]) ⧺
-  [vsAlloc 450 (2 * 2 ^ busBits - 2)] ⧺ eqtreeT (.n 401) (.n 450) 0 451 busBits ⧺
+  [vsAlloc 450 (2 * 2 ^ busBits - 2)] ⧺ eqtreeT (.n (val% «verify_sub» "bc_point")) (.n (val% «verify_sub» "fp_tree")) 0 451 busBits ⧺
   [permA (vsZeroRate ++ vRun 442 5) (vRun 505 13) 8] ⧺ challengeT (.n (val% «verify_sub» "nxt[0]@8")) (.n (val% «verify_sub» "nxt[1]@8")) 518 ⧺
     [addrT 521 (vRun 505 13)]
 
