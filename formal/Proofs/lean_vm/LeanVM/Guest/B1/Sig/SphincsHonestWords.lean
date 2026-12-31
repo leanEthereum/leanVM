@@ -370,7 +370,7 @@ theorem lowWord_eq' {n : ℕ} (h : n < 2 ^ 64) : Prover.lowWord n = eOfNat192 n 
 theorem treeWord_eq (v : ℕ) : Prover.treeWord v = eOfNat192 (2 ^ 8 * be4 v) := by
   have hv := be4_lt v
   have h5 : (0 :: HashSig.bigEndian 4 v).length ≤ 8 := by simp
-  rw [Prover.treeWord, sph_lowBytesWord_eq, List.take_of_length_le h5, leNat_cons,
+  rw [Prover.treeWord_low, sph_lowBytesWord_eq, List.take_of_length_le h5, leNat_cons,
     leNat_bigEndian_four, word_eq0 (by simp; omega)]
   simp
 

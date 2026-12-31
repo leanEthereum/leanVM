@@ -258,7 +258,7 @@ theorem execD_eq (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Registers 
     cases readD d κ mem (r.fp * oc) <;> cases readD d κ mem (r.fp * od) <;>
       cases readD d κ mem (r.fp * of) <;> simp [guard_bind]
   | keccak om ocap oout f =>
-    simp only [execD, executeWith, readCellsD_eq, Option.bind_eq_bind]
+    simp only [execD, executeWith_keccak, readCellsD_eq, Option.bind_eq_bind]
     simp only [KConsts.std, ← keccakInputD_eq]
     cases readCells (readD d κ mem) r.fp (keccakInputCellOffset om ocap) with
     | none => rfl

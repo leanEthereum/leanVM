@@ -218,7 +218,7 @@ theorem mem_oqLeafT {s : Oq} {pk : ℕ → ℕ} {h pr kL k : ℕ} (hk : k < s.B)
 
 theorem keccakOutCount_oqBlockFlags (s : Oq) (k : ℕ) :
     keccakOutCount (oqBlockFlags s k) = oqOutN s k := by
-  unfold oqBlockFlags oqOutN keccakOutCount; split <;> rfl
+  unfold oqBlockFlags oqOutN keccakOutCount; split <;> simp
 
 /-- The words block `k` of the leaf hash reads. -/
 def oqIns (s : Oq) (pk : ℕ → ℕ) (h pr kL k : ℕ) : List V :=

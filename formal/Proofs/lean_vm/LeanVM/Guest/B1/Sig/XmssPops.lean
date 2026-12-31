@@ -27,7 +27,7 @@ siblings (`xh_sibsHint`) and the Q cells (`xh_qHint`). The guest pops them in th
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Guest.Prover hiding valueWord
+open LeanVM.Guest.Prover
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Core.Memory
 open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Guest.Memory
 open HashSig LeanXmss

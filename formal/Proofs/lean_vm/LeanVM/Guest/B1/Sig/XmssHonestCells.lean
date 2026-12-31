@@ -27,7 +27,7 @@ word `2` holds an address's `w3` is the guest's constant `adrs_words(0, v)` (`in
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
-open LeanVM.Guest.Prover hiding valueWord
+open LeanVM.Guest.Prover
 open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -117,8 +117,8 @@ theorem indexWord_eq (v : ℕ) : indexWord v = wordN (adrsW 0 v) := by
       rw [List.append_assoc]
       rfl
   refine WordHolds.ext (n := 8) ?_ (adrsW_holds (by norm_num) v) ?_
-  · rw [WordHolds, indexWord, h0, List.drop_left' (by simp)]
-  · rw [adrsW_bytes (by norm_num), firstBytes, indexWord, h0, List.take_left' (by simp), wordBytes_leLane0,
+  · rw [WordHolds, indexWord_low, h0, List.drop_left' (by simp)]
+  · rw [adrsW_bytes (by norm_num), firstBytes, indexWord_low, h0, List.take_left' (by simp), wordBytes_leLane0,
       padN_of_length (by simp [HashSig.bigEndian])]
     rfl
 

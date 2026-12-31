@@ -59,7 +59,7 @@ theorem slPops_honest (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = t
     rfl
   · refine Prod.ext rfl ?_
     show (List.range spV).map (fun i => valueWord (D.values.getD i [])) =
-      (HashSig.chunks Sphincs.chainCount HashSig.valueBytes ((shPart σ l).drop 4)).map Prover.valueWord
+      (HashSig.chunks Sphincs.chainCount HashSig.valueBytes ((shPart σ l).drop 4)).map valueWord
     rw [shValues_eq hl]
     show _ = D.values.map valueWord
     conv_rhs => rw [← map_getD_range' D.values [] hvl]

@@ -1,6 +1,6 @@
 module
 
-public import Spec.LeanIsa
+public import LeanVM.Facts.KeccakWords
 public import LeanVM.Protocol.Keccak.Bits
 public import LeanVM.Protocol.Extraction.AS.Fast.Block
 import LeanVM.Semantics.KeccakBytes
@@ -198,7 +198,7 @@ def rangeWordD (n : ℕ) (r : ℕ × ℕ) : E :=
 
 theorem rangeWordD_eq (bytes : List UInt8) (r : ℕ × ℕ) :
     rangeWordD (bytesNum bytes) r = wordOfBytes bytes r.1 r.2 := by
-  simp only [rangeWordD, wordOfBytes, littleEndianLane_eq_laneOf, List.drop_take, bytesNum_take,
+  simp only [rangeWordD, wordOfBytes, E.ofBytes, littleEndianLane_eq_laneOf, List.drop_take, bytesNum_take,
     bytesNum_drop]
 
 /-! ## The input -/
@@ -232,10 +232,7 @@ theorem guard_bind {p : Prop} [Decidable p] {α : Type} (x : Option α) :
 
 /-- A word holds at most its `24` bytes. -/
 theorem range_len_le (l : KeccakLayout) (c : Fin 13) : (l.range c).2 - (l.range c).1 ≤ 24 := by
-  revert c
-  cases l with
-  | packed p => revert p; decide
-  | _ => decide
+  revert l c; decide
 
 /-- **The words, packed**: the number of the bytes they hold, if each is zero beyond them. -/
 theorem packWordsD_eq (read : KeccakLayout) (cells : Fin 13 → E) : ∀ cs : List (Fin 13),
@@ -283,7 +280,7 @@ theorem keccakWritten_eq (write : KeccakWrite) (s : KeccakState) :
 
 /-- A write mode writes at most thirteen words. -/
 theorem length_ranges_le (write : KeccakWrite) : write.ranges.length ≤ 13 := by
-  cases write <;> simp [KeccakWrite.ranges]
+  revert write; decide
 
 end
 

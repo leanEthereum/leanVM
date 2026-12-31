@@ -133,7 +133,7 @@ def shLayers (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signat
 def shLayerPops3 (digits : List ℕ) (stream : List E) (part : List UInt8) : List Pop :=
   [("sp_stream", stream),
     ("sp_digits", digits.map Prover.count),
-    ("wots_chain", (HashSig.chunks Sphincs.chainCount HashSig.valueBytes (part.drop 4)).map Prover.valueWord)]
+    ("wots_chain", (HashSig.chunks Sphincs.chainCount HashSig.valueBytes (part.drop 4)).map valueWord)]
 
 /-- **A leanSPHINCS signature's hints**, from the layers' reads. -/
 def shHintsOf (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signature)
@@ -150,13 +150,13 @@ def shHintsOf (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signa
     ("sp_fors_windows", (shIndices pk m σ).flatMap fun s =>
       [Prover.count (s % 2 ^ (Sphincs.forsTreeHeight / 2)), Prover.count (s / 2 ^ (Sphincs.forsTreeHeight / 2))])] ++
     (List.range 17).flatMap (fun ch =>
-      [("sp_fors", [Prover.valueWord (shSec σ ch)]),
-        ("sp_fors_sibs", ((List.range 10).map (shFsib σ ch)).map Prover.valueWord),
+      [("sp_fors", [valueWord (shSec σ ch)]),
+        ("sp_fors_sibs", ((List.range 10).map (shFsib σ ch)).map valueWord),
         ("sp_fors_q", (List.range (Sphincs.forsTreeHeight / 2 + 1)).map fun z =>
           Prover.indexWord (shS pk m σ ch / 2 ^ (Sphincs.forsTreeHeight / 2) * 2 ^ (Sphincs.forsTreeHeight / 2) /
             2 ^ z))]) ++
     layers.flatMap (fun ((digits, stream, path), part) =>
-      ("sp_sibs", path.map Prover.valueWord) :: shLayerPops3 digits stream part) ++
+      ("sp_sibs", path.map valueWord) :: shLayerPops3 digits stream part) ++
     [("sp_top_q", (Prover.spTopWindows.drop 1).flatMap fun w =>
       (List.range' 1 w.1).map fun z => Prover.indexWord (Prover.spTopBits (shTop pk m σ) w / 2 ^ z))]
 
@@ -209,23 +209,23 @@ theorem sphincsLayer_eq (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ =
 /-- **The FORS trees' hints** as `Prover.sphincsHints` pushes them, tree by tree. -/
 theorem fors_hints_eq :
     ((shIndices pk m σ).zip σ.forsOpenings).flatMap (fun x =>
-      [("sp_fors", [Prover.valueWord (x.2.take HashSig.valueBytes)]),
+      [("sp_fors", [valueWord (x.2.take HashSig.valueBytes)]),
         ("sp_fors_sibs", (HashSig.chunks Sphincs.forsTreeHeight HashSig.valueBytes
-          (x.2.drop HashSig.valueBytes)).map Prover.valueWord),
+          (x.2.drop HashSig.valueBytes)).map valueWord),
         ("sp_fors_q", (List.range (Sphincs.forsTreeHeight / 2 + 1)).map fun z =>
           Prover.indexWord (x.1 / 2 ^ (Sphincs.forsTreeHeight / 2) * 2 ^ (Sphincs.forsTreeHeight / 2) /
             2 ^ z))]) =
       (List.range 17).flatMap (fun ch =>
-      [("sp_fors", [Prover.valueWord (shSec σ ch)]),
-        ("sp_fors_sibs", ((List.range 10).map (shFsib σ ch)).map Prover.valueWord),
+      [("sp_fors", [valueWord (shSec σ ch)]),
+        ("sp_fors_sibs", ((List.range 10).map (shFsib σ ch)).map valueWord),
         ("sp_fors_q", (List.range (Sphincs.forsTreeHeight / 2 + 1)).map fun z =>
           Prover.indexWord (shS pk m σ ch / 2 ^ (Sphincs.forsTreeHeight / 2) * 2 ^ (Sphincs.forsTreeHeight / 2) /
             2 ^ z))]) := by
   rw [forsOpenings_eq, shIndices_eq, zip_map_range', List.flatMap_map]
   refine List.flatMap_congr fun ch hc => ?_
-  show [("sp_fors", [Prover.valueWord ((shOpen σ ch).take HashSig.valueBytes)]),
+  show [("sp_fors", [valueWord ((shOpen σ ch).take HashSig.valueBytes)]),
     ("sp_fors_sibs", (HashSig.chunks Sphincs.forsTreeHeight HashSig.valueBytes
-      ((shOpen σ ch).drop HashSig.valueBytes)).map Prover.valueWord), _] = _
+      ((shOpen σ ch).drop HashSig.valueBytes)).map valueWord), _] = _
   rw [siblings_eq (List.mem_range.mp hc)]
   rfl
 

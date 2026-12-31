@@ -11,7 +11,7 @@ module
 public import LeanVM.Guest.B1.Sig.KeyStream
 public import LeanVM.Guest.B1.Sig.ClaimHint
 public import LeanVM.Guest.B1.Sig.SpToNat
-public import Spec.Guest.Prover
+public import LeanVM.Guest.HintWords
 import LeanVM.Core.Value.Tower
 import LeanVM.Facts.Lanes
 import LeanVM.Core.Value.Bits

@@ -120,13 +120,11 @@ def inOdd (f : KeccakFlags) : Bool := match f.read with
 
 /-- A `KECCAK` that writes its state in the odd layout. -/
 def outOdd (f : KeccakFlags) : Bool := match f.write with
-  | .state .odd => true
+  | 1 => true
   | _ => false
 
 /-- A `KECCAK` that writes its state. -/
-def stateOut (f : KeccakFlags) : Bool := match f.write with
-  | .state _ => true
-  | _ => false
+def stateOut (f : KeccakFlags) : Bool := Nat.blt f.write.val 7
 
 /-- A `KECCAK` in layouts of `16`-byte cells, its output the state or the digest's two cells. -/
 def plainB (f : KeccakFlags) : Bool :=
@@ -134,7 +132,7 @@ def plainB (f : KeccakFlags) : Bool :=
     | .even | .odd => true
     | _ => false) &&
   match f.write with
-    | .two | .state .even | .state .odd => true
+    | 0 | 1 | .two => true
     | _ => false
 
 /-- An atom of a leaf run, the next free number `k`, the facts `ks` (`LeafFact`) and the ranges `ts` of values
@@ -281,16 +279,14 @@ theorem getD_lt {l : List E} {n : ℕ} (h : n < l.length) : l.getD n 0 = l[n] :=
   simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
 
 theorem plainB_read {f : KeccakFlags} (h : plainB f = true) : f.read = Value.Keccak.cellLayout (inOdd f) := by
-  obtain ⟨r, w⟩ := f
-  cases r <;> first | rfl | simp [plainB] at h
+  have key : ∀ r w, plainB ⟨r, w⟩ = true → r = Value.Keccak.cellLayout (inOdd ⟨r, w⟩) := by decide
+  exact key f.read f.write h
 
 theorem plainB_write {f : KeccakFlags} (h : plainB f = true) :
     f.write = .two ∧ outOdd f = false ∨ f.write = .state (Value.Keccak.cellOutLayout (outOdd f)) := by
-  obtain ⟨r, w⟩ := f
-  cases w with
-  | two => exact Or.inl ⟨rfl, rfl⟩
-  | state o => cases o <;> first | exact Or.inr rfl | simp [plainB] at h
-  | _ => simp [plainB] at h
+  have key : ∀ r w, plainB ⟨r, w⟩ = true →
+      w = .two ∧ outOdd ⟨r, w⟩ = false ∨ w = .state (Value.Keccak.cellOutLayout (outOdd ⟨r, w⟩)) := by decide
+  exact key f.read f.write h
 
 /-- Output word `c` of a `KECCAK` in layouts of cells (`plainB`) whose output is `O`: the state's cell `c` in the layout
 it is written in, the even one for a digest. -/

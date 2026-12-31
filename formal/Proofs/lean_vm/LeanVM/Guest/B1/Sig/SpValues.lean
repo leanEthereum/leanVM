@@ -401,7 +401,7 @@ theorem adrsW_xor {z : ℕ} (hz : z < 256) (a b : ℕ) :
 theorem sph_indexWord_eq (v : ℕ) : Prover.indexWord v = wordN (adrsW 0 v) := by
   have h4 : beW v = 2 ^ 32 * be4 v := by unfold beW be4; ring
   have hb := be4_lt v
-  rw [adrsW_zero, wordN_eq, h4, Prover.indexWord, sph_lowBytesWord_eq, List.take_of_length_le (by simp),
+  rw [adrsW_zero, wordN_eq, h4, Prover.indexWord_low, sph_lowBytesWord_eq, List.take_of_length_le (by simp),
     leNat_append, leNat_bigEndian_four, List.length_replicate,
     show leNat (List.replicate 4 0) = 0 from rfl, show (256 : ℕ) ^ 4 = 2 ^ 32 by norm_num, zero_add,
     word_eq0 (by omega)]

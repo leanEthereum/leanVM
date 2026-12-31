@@ -27,7 +27,7 @@ namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core.Value.Keccak
 open LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.Prover hiding valueWord
+open LeanVM.Guest.Prover
 open HashSig LeanXmss
 
 @[expose] public section

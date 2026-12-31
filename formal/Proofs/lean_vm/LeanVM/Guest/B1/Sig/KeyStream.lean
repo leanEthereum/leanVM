@@ -242,10 +242,7 @@ theorem padBytes_keyInput (hn : StreamOk n) :
 
 theorem range_le (b : ℕ) {c : ℕ} (hc : c < 9) :
     ((streamLayout b).range c).1 ≤ ((streamLayout b).range c).2 := by
-  have key : ∀ l : KeccakLayout, ∀ c < 9, (l.range c).1 ≤ (l.range c).2 := fun l ↦ by
-    cases l with
-    | packed p => revert p; decide
-    | _ => decide
+  have key : ∀ l : KeccakLayout, ∀ c < 9, (l.range c).1 ≤ (l.range c).2 := by decide
   exact key _ c hc
 
 /-- **Block `b`'s words hold bytes `136 b` to `136 b + 135` of the padded input.** -/

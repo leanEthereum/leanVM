@@ -7,7 +7,7 @@
 
 module
 
-public import Spec.Guest.Prover
+public import LeanVM.Guest.HintWords
 import Common.Lanes
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.IntervalCases
@@ -118,7 +118,7 @@ theorem canonical_claimOfBytes (b : List UInt8) : Canonical (claimOfBytes b) := 
 
 theorem toList_claimOfBytes {b : List UInt8} (h : b.length = 80) :
     (claimOfBytes b).toList = LeanVM.Guest.Prover.cellsOfBytes b := by
-  rw [LeanVM.Guest.Prover.cellsOfBytes, h]
+  rw [LeanVM.Guest.Prover.cellsOfBytes_eq, h]
   refine List.ext_getElem (by simp) fun i h1 h2 ↦ ?_
   simp only [claimOfBytes, Vector.toList_ofFn, List.getElem_ofFn, List.getElem_map, List.getElem_range,
     LeanVM.Guest.Prover.cellOfBytes]

@@ -418,9 +418,9 @@ theorem queryShapes_skSizes : queryShapes skSizes = [] := by
 
 /-! ## Small constants -/
 
-theorem finOfNat4_price_le {a : ℕ} (ha : a < 4) : Fin.ofNat.c2.price a ≤ 47 := by
+theorem finOfNat4_price_le {a : ℕ} (ha : a < 4) : Fin.ofNat.c1.price a ≤ 47 := by
   have := op_le_word (o := .modulo) (a := a) (b := 4) (by omega) (by decide)
-  rw [Fin.ofNat.c2.price_eq]; price_omega
+  rw [Fin.ofNat.c1.price_eq]; price_omega
 
 /-- **`publicInputDigest`**: four lanes. -/
 theorem publicInputDigest_price_le (input : PublicInput) :
@@ -438,14 +438,8 @@ theorem busEntry_price_le (i : LeanIsaInstruction) :
   rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price_eq]
   cases i with
   | keccak om ocap oout flags =>
-    have h9 (a : ℕ) (ha : a < 9) : Fin.ofNat.c0.price a ≤ 47 := by
-      have := op_le_word (o := .modulo) (a := a) (b := 9) (by omega) (by decide)
-      rw [Fin.ofNat.c0.price_eq]; price_omega
-    have := h9 0 (by decide); have := h9 1 (by decide); have := h9 2 (by decide)
-    have := h9 3 (by decide); have := h9 4 (by decide); have := h9 5 (by decide)
-    have := h9 6 (by decide); have := h9 7 (by decide); have := h9 8 (by decide)
-    have := readFlagNat_price_le flags.read
-    have := writeFlagNat_price_le flags.write
+    have := op_shl_fin (c := 1) (by norm_num) (by norm_num) flags.read
+    have := op_shl_fin (c := 256) (by norm_num) (by norm_num) flags.write
     have := op_le_word (o := .add) (a := readFlagNat flags.read) (b := writeFlagNat flags.write)
       ((readFlagNat_lt _).trans (by norm_num)) ((writeFlagNat_lt _).trans (by norm_num))
     have := op_le_word (o := .bitwiseAnd)

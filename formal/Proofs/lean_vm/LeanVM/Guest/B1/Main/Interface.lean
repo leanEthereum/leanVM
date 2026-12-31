@@ -196,7 +196,7 @@ theorem leanPcsAt_of_readsAt {rd : Reader} {p : E} {s : ℕ} {st : LeanPcs.State
     leanPcsAt rd p s = st := by
   have hl : (LeanPcs.leanPcsWritten st).length = 3 := by
     rw [LeanPcs.leanPcsWritten_eq]
-    simp [LeanVM.Guest.Prover.cellsOfBytes]
+    simp [LeanVM.Guest.Prover.cellsOfBytes_eq]
   have e : (claimAt rd p s).toList =
       LeanPcs.leanPcsWritten st ++ [cellAt rd p (slotLen * s + 3), cellAt rd p (slotLen * s + 4)] := by
     refine List.ext_getElem (by simp [hl]) fun i h1 h2 ↦ ?_
