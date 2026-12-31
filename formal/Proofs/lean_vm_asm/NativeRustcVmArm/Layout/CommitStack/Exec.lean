@@ -9,7 +9,7 @@ public meta import NativeRustcVmArm.Transcript.FrameRun
 # `commit_stack`'s blocks, run by the symbolic executor
 
 Region 0 the 224-byte frame (`ladder`'s result at `8` to `192`; X30, X21, X20, X19 at `192`,
-`200`, `260`, `216`). `entryS` at the entry (`b0`: the prologue, X19 the lanes, X20 the `TState`,
+`200`, `208`, `216`). `entryS` at the entry (`b0`: the prologue, X19 the lanes, X20 the `TState`,
 X21 `μ`, `bl ladder` on the frame); `retS` from the return (`b1`: the tag; `b2`: the count in `1..7`; `b3`: the epilogue, `0`;
 `b4`: level `0`'s height into X1, the lanes into X2, the epilogue, the tail call of `read_commitment`).
 -/
@@ -21,7 +21,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.CommitStack NativeRus
 @[expose] public section
 
 /-- The frame's slots. -/
-def slots : Slots := [(192, .X30), (200, .X21), (260, .X20), (216, .X19)]
+def slots : Slots := [(192, .X30), (200, .X21), (208, .X20), (216, .X19)]
 
 def entryS : SState := init [(224, true)] (.ptr 0 224)
 def retS : SState := init [(224, true)] (.ptr 0 0)

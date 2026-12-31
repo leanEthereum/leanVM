@@ -29,7 +29,7 @@ abbrev N : Nat := tableTermsStack
 /-- The frame's saved registers. -/
 abbrev slots : List (Nat × XReg) :=
   [(176, .X29), (184, .X30), (192, .X28), (200, .X27), (208, .X26), (216, .X25), (224, .X24),
-    (232, .X23), (240, .X22), (635, .X21), (256, .X20), (264, .X19)]
+    (232, .X23), (240, .X22), (248, .X21), (256, .X20), (264, .X19)]
 
 /-- A register's value. -/
 abbrev rg (m : MachineData) (r : XReg) : BitVec 64 := (m.regs.getXReg r).toBitVec
