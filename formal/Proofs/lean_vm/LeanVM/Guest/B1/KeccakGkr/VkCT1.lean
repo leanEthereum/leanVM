@@ -15,8 +15,8 @@ import Mathlib.Data.List.GetD
 # The layout in memory
 
 On the layout (`Ctx`), with the callees' words in memory: the caller's words (`ct_fs`, `ct_cur`,
-`ct_rho`, `ct_wts`, `ct_zv`, `ct_sl`), the buffers (`ct_b54`, `ct_b84`, `ct_b88`), the frame runs
-(`ct_r68`, `ct_r650`, `ct_rL`), a callee's returned layout (`ct_out`), layer `k`'s words
+`ct_rho`, `ct_wts`, `ct_zv`, `ct_sl`), the buffers (`ct_b53`, `ct_b92`, `ct_b96`), the frame runs
+(`ct_r67`, `ct_r612`, `ct_rL`), a callee's returned layout (`ct_out`), layer `k`'s words
 (`layer_lin_mem`); the buffers' bases and the frame runs' addresses in the honest valuation.
 -/
 
@@ -60,23 +60,23 @@ theorem ct_sl (hc : D.Ctx fs cert κ rd A fp fps outs dems) : ReadsAt rd (ptr A.
 
 /-! ## The buffers and the frame runs -/
 
-theorem ct_b54 (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
+theorem ct_b53 (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     ReadsAt rd (ptr (vkB53 fs fp)) ((D.rec0 A.curE outs ++ ((dems.getD 13 []).headD (0, [])).2).take (5 * D.ny)) :=
   memL_entry hc.bufs (by rw [bufA_eq]; simp)
 
-theorem ct_b84 (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
+theorem ct_b92 (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     ReadsAt rd (ptr (D.b92 fs fp)) ((D.claims fs A.rhoE A.wtsE fps).take 286) :=
   memL_entry hc.bufs (by rw [bufA_eq]; simp)
 
-theorem ct_b88 (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
+theorem ct_b96 (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     ReadsAt rd (ptr (D.b96 fs fp)) ((vkEqTab (D.inst.take 4) 4).take 30) :=
   memL_entry hc.bufs (by rw [bufA_eq]; simp)
 
-theorem ct_r68 (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
+theorem ct_r67 (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     ReadsAt rd (ptr (fp + cert fn_idx% «verify_keccak» (.n 67))) (cellsList (D.layer 0).S) :=
   memL_entry hc.runs (by simp [Lret, Lfr])
 
-theorem ct_r650 (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
+theorem ct_r612 (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     ReadsAt rd (ptr (fp + cert fn_idx% «verify_keccak» (.n 612))) (cellsList D.S4) :=
   memL_entry hc.runs (by simp [Lret, Lfr])
 
@@ -115,15 +115,15 @@ theorem layer_lin_mem (hc : D.Ctx fs cert κ rd A fp fps outs dems)
 
 /-! ## The bases and the runs' addresses -/
 
-theorem ct_σ54 : D.σA fs cert rd A fp outs (.n 53) = ptr (vkB53 fs fp) := by
+theorem ct_σ53 : D.σA fs cert rd A fp outs (.n 53) = ptr (vkB53 fs fp) := by
   rw [σA_allocDyn (n := 52) (by simp [vkT, vkHeadT, vkRoundsT])]
   simp [w]
 
-theorem ct_σ84 : D.σA fs cert rd A fp outs (.n 92) = ptr (D.b92 fs fp) := by
+theorem ct_σ92 : D.σA fs cert rd A fp outs (.n 92) = ptr (D.b92 fs fp) := by
   rw [σA_alloc (n := 286) (by simp [vkT, vkFirstT])]
   simp [w]
 
-theorem ct_σ88 : D.σA fs cert rd A fp outs (.n 96) = ptr (D.b96 fs fp) := by
+theorem ct_σ96 : D.σA fs cert rd A fp outs (.n 96) = ptr (D.b96 fs fp) := by
   rw [σA_alloc (n := 30) (by simp [vkT, vkFirstT])]
   simp [w]
 

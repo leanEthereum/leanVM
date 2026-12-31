@@ -22,18 +22,18 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-theorem find_layer264 : coreProgram.find? fn_idx% «keccak_layer__L1» = some fn% «keccak_layer__L1» :=
+theorem find_layer_L1 : coreProgram.find? fn_idx% «keccak_layer__L1» = some fn% «keccak_layer__L1» :=
   coreProgram_find?_at (j := idx% «keccak_layer__L1») rfl
-theorem find_layer265 : coreProgram.find? fn_idx% «keccak_layer__L0» = some fn% «keccak_layer__L0» :=
+theorem find_layer_L0 : coreProgram.find? fn_idx% «keccak_layer__L0» = some fn% «keccak_layer__L0» :=
   coreProgram_find?_at (j := idx% «keccak_layer__L0») rfl
 
 /-- **`keccak_layer`**: its two specializations are sound on every reader. -/
 theorem keccak_layer_holds (rd : Reader) : keccak_layer_Spec rd := by
   intro first hf args rets h
   interval_cases first
-  · exact layer_sound (first := 0) (by decide) (weightOk_zero _ _) find_layer265 layer_body265 rfl
+  · exact layer_sound (first := 0) (by decide) (weightOk_zero _ _) find_layer_L0 layer_body265 rfl
       rd args rets h
-  · exact layer_sound (first := 1) (by decide) (weightOk_one _ _) find_layer264 layer_body264 rfl
+  · exact layer_sound (first := 1) (by decide) (weightOk_one _ _) find_layer_L1 layer_body264 rfl
       rd args rets h
 
 end

@@ -49,8 +49,8 @@ theorem atAllO_fields : ∀ (ks : List KidO) (pre : List ℕ) (po : List (List E
 
 /-- Steps `1 … 11`' calls, and the values they read from the step before. -/
 theorem step_calls : ∀ k, 1 ≤ k → k < 12 →
-    vkCalls.getD k default = stepCall k (stepB k) (stepArgs k).1 (stepArgs k).2.1 ∧
-      (stepArgs k).1 = retIdx (k - 1) 0 ∧ (stepArgs k).2.1 = retIdx (k - 1) 1 := by
+    vkCalls.getD k default = stepCall k ∧
+      stepB k - 2 = retIdx (k - 1) 0 ∧ stepB k - 1 = retIdx (k - 1) 1 := by
   decide +kernel
 
 theorem layers_rets : ∀ k < 12, (vkCalls.getD k default).2.2.2.length = 2 := by decide +kernel
@@ -144,9 +144,9 @@ theorem layerK_args (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
   have hy := D.layer_y h (k := k) (by omega)
   rw [← etok] at r0
   rw [← ecur] at r1
-  rw [ec, show stepCall k (stepB k) (stepArgs k).1 (stepArgs k).2.1 =
-    (none, fn_idx% «keccak_layer__L0», [.n (stepArgs k).1, .n (stepTI k (stepB k)),
-      .n (stepTI k (stepB k) + 1), .n (stepArgs k).2.1, .n (stepTI k (stepB k) + 3), .n 27, .n 41,
+  rw [ec, show stepCall k =
+    (none, fn_idx% «keccak_layer__L0», [.n (stepB k - 2), .n (stepTI k (stepB k)),
+      .n (stepTI k (stepB k) + 1), .n (stepB k - 1), .n (stepTI k (stepB k) + 3), .n 27, .n 41,
       .n (stepTI k (stepB k) + 5), .n (stepTI k (stepB k) + 7), .n (stepTI k (stepB k) - 1), .n 9],
       [.n (stepTI k (stepB k) + 8), .n (stepTI k (stepB k) + 9)]) from rfl]
   obtain ⟨j, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
