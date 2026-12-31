@@ -145,7 +145,7 @@ theorem cells_of_reads {q : E} {S : KeccakState} (hq : ReadsAt rd q (cellsList S
 `capOf`, `KECCAK` cells. -/
 theorem permFrom_of_reads {q : E} {S : KeccakState} {rate : List E} {k : KeccakState → Prop}
     (hq : ReadsAt rd q (cellsList S)) (hz : ∀ w ∈ rate, w.limb 2 = 0)
-    (hk : k (keccakF1600 (stateOfCells (cells13 (rate ++ capOf S)) false))) : PermFrom rd q rate none k := by
+    (hk : k (keccakF1600 (stateOfCells (cellsOf (rate ++ capOf S)) false))) : PermFrom rd q rate none k := by
   refine ⟨_, hq 8 (by simp [cellsList]), _, hq 9 (by simp [cellsList]), _, hq 10 (by simp [cellsList]),
     _, hq 11 (by simp [cellsList]), _, hq 12 (by simp [cellsList]), (topsZero_iff _ _).mpr ⟨fun w hw ↦ ?_, hk⟩⟩
   rcases List.mem_append.mp hw with hw | hw
