@@ -56,8 +56,8 @@ theorem spg_wots1 (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader rd) (hbb
     {l : ℕ} (hl : l < 3) {ρ' : LName → E} (hc : SpLayerAt rd ρ l ρ') :
     Id.run (Sphincs.OverPermutation.wotsPublicKeyFromSignature (m := Id) LeanVM.Semantics.keccakF1600 (spHint ρ).pBytes l
       (Sphincs.position (spIndexOf ρ) l).1 (Sphincs.position (spIndexOf ρ) l).2
-      (slotValue (ρ (.signed l 0)) (ρ (.signed l 1))) (spCounterBytes ρ' ++ spChainBytes ρ')) =
-      some (slotValue (ρ (.leaf l 0)) (ρ (.leaf l 1))) := by
+      (wordValue (ρ (.signed l))) (spCounterBytes ρ' ++ spChainBytes ρ')) =
+      some (wordValue (ρ (.leaf l))) := by
   obtain ⟨hpar, hbody, hret⟩ := hc
   simp only [spLayerRef, spLayerParams, spLayerArgs, List.map_cons, List.map_nil, List.cons.injEq,
     and_true, Tm.eval, lv, sv] at hpar

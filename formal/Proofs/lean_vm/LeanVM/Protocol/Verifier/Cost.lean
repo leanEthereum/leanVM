@@ -178,7 +178,7 @@ def leanVmCost : ℕ :=
     (4 + whirBound)
 
 /-- The cost, evaluated. -/
-theorem leanVmCost_eq : leanVmCost = 55190 := by decide +kernel
+theorem leanVmCost_eq : leanVmCost = 55189 := by decide +kernel
 
 /-! ## Sumcheck rounds -/
 

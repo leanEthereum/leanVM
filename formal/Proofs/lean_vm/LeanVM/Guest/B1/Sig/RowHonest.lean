@@ -11,7 +11,6 @@ public import LeanVM.Guest.Ref.Lang
 public import LeanVM.Guest.B1.Sig.ThRow
 public import Spec.Guest.Prover
 import LeanVM.Core.Value.Bits
-import LeanVM.Guest.ProverGuest
 public import LeanVM.Protocol.Verifier
 import Mathlib.Data.List.GetD
 

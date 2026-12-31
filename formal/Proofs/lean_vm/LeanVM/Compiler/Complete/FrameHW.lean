@@ -122,13 +122,12 @@ theorem setNextFrame_hw {c c0 c1 c2 : ℕ}
 theorem keccak_hw (h : Rds Ag fp size w) {o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out : ℕ}
     {f : KeccakFlags} {os : List E}
     (hin : ∀ c < 13, keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 cap c < size)
-    (hl : os.length = keccakOutCount f)
     (hout : ∀ k < keccakOutCount f, out + k < size ∧ os.getD k 0 = w (out + k))
     (hw : KeccakHolds f ((List.range 13).map fun c => w (keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 cap c))
       os) :
     HW Γ fp Ag (.keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out f) := by
   intro κ L hA
-  refine holds_keccak_of L (fun c hc => ?_) hl (fun k hk => ?_) hw
+  refine holds_keccak_of L (fun c hc => ?_) (fun k hk => ?_) hw
   · rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hc, Option.map_some,
       Option.getD_some]
     exact h.read hA (hin c hc)
