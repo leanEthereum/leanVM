@@ -1216,19 +1216,80 @@ pub(crate) mod tests {
         }
     }
 
+    /// The shapes of `n_lanes` lanes in `layout`, random lanes that have them, and the `2^log_n`-word table that holds
+    /// them from lane `first` on.
+    fn table_of(
+        rng: &mut StdRng,
+        (log_n, first, n_lanes, layout): (usize, usize, usize, usize),
+    ) -> (Vec<LaneShape>, Vec<F64>, Vec<F64>) {
+        let log_rows = log_n - INITIAL_FOLDING_FACTOR;
+        let shapes: Vec<LaneShape> = (0..n_lanes).map(|l| shape_of(layout, l, n_lanes, log_rows)).collect();
+        let message: Vec<F64> = (0..n_lanes << log_rows)
+            .map(|i| {
+                let allowed = shapes[i >> log_rows].allows(i % (1 << log_rows));
+                if allowed { rng.random() } else { F64::ZERO }
+            })
+            .collect();
+        let mut table = vec![F64::ZERO; first << log_rows];
+        table.extend_from_slice(&message);
+        table.resize(1 << log_n, F64::ZERO);
+        (shapes, message, table)
+    }
+
+    /// leanVM's tree, as `verifier`'s private `KeccakTree` is.
+    struct Keccak;
+
+    impl verifier::Tree for Keccak {
+        type Root = verifier::Digest;
+
+        fn next_root(&mut self, transcript: &mut verifier::Transcript) -> Result<Self::Root, verifier::VerifierError> {
+            transcript.next_digest()
+        }
+
+        fn open(
+            &mut self,
+            transcript: &mut verifier::Transcript,
+            root: Self::Root,
+            height: usize,
+            queries: &[u64],
+            leaf_words: usize,
+        ) -> Result<Vec<Vec<verifier::K>>, verifier::VerifierError> {
+            transcript.merkle(root, height, queries, leaf_words)
+        }
+    }
+
+    /// Whether the verifier accepts `proof`, from a prover state of the label `whir-test`, as an opening to `value` at
+    /// `point` of the commitment of `root` whose leaves hold `lanes` lanes.
+    fn accepts(config: &WhirConfig, lanes: usize, root: [u8; 32], point: &[F192], value: F192, proof: &[u8]) -> bool {
+        let iv = verifier::Digest(primitives::hash::hash(b"whir-test"));
+        let mut transcript = verifier::Transcript::new(proof, iv, verifier::Digest([0; 32]), true);
+        let point: Vec<verifier::E> = point.iter().map(|&x| x.into()).collect();
+        let weight = |x: &[verifier::E]| verifier::eq_eval(&point, x);
+        let root = verifier::Digest(root);
+        verifier::verify_whir(&mut transcript, &mut Keccak, config, lanes, value.into(), root, &weight).is_ok()
+            && transcript.finish().is_ok()
+    }
+
     /// [`commit_oracle_with`] of a table's lanes from a first lane on has the root of [`commit`] of the whole table,
-    /// and an opening of those lanes gives the proof of [`open_point`] on the whole table: told the lanes' shapes or
-    /// not, keeping a codeword or not, in parts or not, opened by [`open_point`], by [`open_oracle`] on lent words, or
-    /// lent and opened twice, once with deeper levels that keep no codeword and the claim's projection known. At
-    /// `log_n` 19 the plan of 34 or more dense lanes rebuilds whatever the pool's size, and on a pool of 32 threads or
-    /// more level 1 keeps only its message. In the medium and low memory modes, set for the commit alone, a commitment
-    /// asked to keep its codeword keeps none where the opening can rebuild the rows. Each mode gives the same proofs,
-    /// so the tests that run meanwhile check the same values.
+    /// and an opening of those lanes gives the proof of [`open_point`] on the whole table, which the verifier accepts
+    /// with leaves of every lane: at each rate, told the lanes' shapes or not, keeping a codeword or not, in parts or
+    /// not, opened by [`open_point`], by [`open_oracle`] on lent words, or lent and opened twice, once with deeper
+    /// levels that keep no codeword and the claim's projection known. At `log_n` 19 the plan of 34 or more dense lanes
+    /// rebuilds at each rate whatever the pool's size, and on a pool of 32 threads or more level 1 keeps only its
+    /// message. In the medium and low memory modes, set for the commit alone, a commitment asked to keep its codeword
+    /// keeps none where the opening can rebuild the rows, and [`commit`] of the table up to its last committed lane
+    /// gives the root and the proof of the full mode, which the verifier accepts with leaves of that many lanes. Each
+    /// mode gives the same proofs, so the tests that run meanwhile check the same values.
+    ///
+    /// At rates 3 and 4, a pool of 16 threads or fewer puts every layer of an encode from `2^16` words in the deep pass.
+    /// At `2^13` words each pool does that at each rate, so the commit with options meets that plan on each pool.
     #[test]
     fn lanes_in_full_leaves_give_the_dense_root_and_proof() {
         let mut rng = StdRng::seed_from_u64(0x1EAD);
-        let (mut split_rebuilt, mut mode_rebuilt, mut opened) = (0, 0, 0);
-        for (log_n, first, n_lanes, layout) in [
+        let rates = MIN_LOG_INV_RATE..=verifier::MAX_LOG_INV_RATE;
+        let mut split_rebuilt = [0; verifier::MAX_LOG_INV_RATE + 1];
+        let (mut mode_rebuilt, mut opened) = (split_rebuilt, 0);
+        let cases = [
             (16, 0, 1, 3),
             (16, 0, 43, 1),
             (16, 3, 5, 1),
@@ -1242,33 +1303,54 @@ pub(crate) mod tests {
             (19, 0, 43, 4),
             (19, 20, 44, 4),
             (19, 5, 30, 2),
-        ] {
-            let pc = verifier::derive_config(log_n, MIN_LOG_INV_RATE).unwrap();
-            let (log_rows, log_inv_rate) = (log_n - INITIAL_FOLDING_FACTOR, pc.log_inv_rates[0]);
-            let shapes: Vec<LaneShape> = (0..n_lanes).map(|l| shape_of(layout, l, n_lanes, log_rows)).collect();
-            let message: Vec<F64> = (0..n_lanes << log_rows)
-                .map(|i| {
-                    let allowed = shapes[i >> log_rows].allows(i % (1 << log_rows));
-                    if allowed { rng.random() } else { F64::ZERO }
-                })
-                .collect();
-            let mut table = vec![F64::ZERO; first << log_rows];
-            table.extend_from_slice(&message);
-            table.resize(1 << log_n, F64::ZERO);
+        ];
+        let runs = rates.clone().flat_map(|rate| cases.map(|case| (rate, case)));
+        for (log_inv_rate, case) in runs {
+            let (log_n, first, n_lanes, layout) = case;
+            let pc = verifier::derive_config(log_n, log_inv_rate).unwrap();
+            let log_rows = log_n - INITIAL_FOLDING_FACTOR;
+            let (shapes, message, table) = table_of(&mut rng, case);
             let low_point: Vec<F192> = (0..log_n).map(|_| rng.random()).collect();
             let value = inner_product_base_ext(&table, &eq_table(&low_point));
             let lane_weights = eq_table(&low_point[log_rows..]);
             let claim = StackClaim::Point {
                 offset: 0,
-                low_point,
+                low_point: low_point.clone(),
                 value,
             };
+            let context = format!("log_n = {log_n}, log_inv_rate = {log_inv_rate}, layout = {layout}, lanes {first}..");
+
+            // leanVM's own commitment of the table up to its last committed lane, its leaf that many lanes.
+            let used = &table[..(first + n_lanes) << log_rows];
+            let commit_used = |memory| {
+                set_memory(memory);
+                let (_, data) = commit(used, log_n, log_inv_rate);
+                set_memory(Memory::Full);
+                let root = data.root();
+                let mut ps = ProverState::from_label(b"whir-test");
+                open_point(&mut ps, &pc, data, used.to_vec(), claim.clone()).unwrap();
+                (root, ps.into_proof())
+            };
+            let full = commit_used(Memory::Full);
+            assert!(
+                accepts(&pc, first + n_lanes, full.0, &low_point, value, &full.1),
+                "{context}"
+            );
+            for memory in [Memory::Medium, Memory::Low] {
+                assert!(commit_used(memory) == full, "{context}, {memory:?}");
+            }
 
             let (_, dense) = commit(&table, log_n, log_inv_rate);
             let root = dense.root();
             let mut ps = ProverState::from_label(b"whir-test");
             open_point(&mut ps, &pc, dense, table, claim.clone()).unwrap();
             let proof = ps.into_proof();
+            let lanes = 1 << INITIAL_FOLDING_FACTOR;
+            assert!(accepts(&pc, lanes, root, &low_point, value, &proof), "{context}");
+            assert!(
+                !accepts(&pc, lanes, root, &low_point, value + F192::ONE, &proof),
+                "{context}, another value"
+            );
 
             for (told, keep_codeword, parts, memory) in [
                 (false, true, 1, Memory::Full),
@@ -1287,13 +1369,14 @@ pub(crate) mod tests {
                     keep_codeword,
                     parts,
                 };
-                let context = format!("log_n = {log_n}, layout = {layout}, {options:?}, {memory:?}");
+                let context = format!("{context}, {options:?}, {memory:?}");
                 set_memory(memory);
                 let data: ProverData = commit_oracle_with(&message, log_n, log_inv_rate, &options);
                 set_memory(Memory::Full);
                 assert_eq!(data.root(), root, "{context}");
-                split_rebuilt += usize::from(data.split.is_some() && matches!(data.codeword, Codeword::Nothing(..)));
-                mode_rebuilt += usize::from(memory != Memory::Full && matches!(data.codeword, Codeword::Nothing(..)));
+                let rebuilt = matches!(data.codeword, Codeword::Nothing(..));
+                split_rebuilt[log_inv_rate] += usize::from(data.split.is_some() && rebuilt);
+                mode_rebuilt[log_inv_rate] += usize::from(memory != Memory::Full && rebuilt);
                 let mut ps = ProverState::from_label(b"whir-test");
                 let (claim, lent) = (claim.clone(), &message[..]);
                 match opened % 4 {
@@ -1319,8 +1402,31 @@ pub(crate) mod tests {
                 assert_eq!(ps.into_proof(), proof, "{context}");
             }
         }
-        assert!(split_rebuilt > 0, "a commitment with split lanes rebuilds its rows");
-        assert!(mode_rebuilt > 0, "the medium and low modes keep no codeword");
+        for rate in rates.clone() {
+            let rebuilt = split_rebuilt[rate] > 0 && mode_rebuilt[rate] > 0;
+            assert!(rebuilt, "rate {rate}: split lanes and the low modes rebuild the rows");
+        }
+
+        let (log_n, first) = (13, 20);
+        let (shapes, message, table) = table_of(&mut rng, (log_n, first, 44, 1));
+        for log_inv_rate in rates {
+            let root = commit(&table, log_n, log_inv_rate).1.root();
+            for (told, parts) in [(false, 1), (true, 4)] {
+                let options = CommitOptions {
+                    shapes: if told { &shapes } else { &[] },
+                    first_lane: first,
+                    keep_codeword: false,
+                    parts,
+                };
+                let data: ProverData = commit_oracle_with(&message, log_n, log_inv_rate, &options);
+                let context = format!("log_inv_rate = {log_inv_rate}, {options:?}");
+                assert_eq!(data.root(), root, "{context}");
+                assert!(
+                    matches!(data.codeword, Codeword::BeforeDeep(..)),
+                    "{context}: every layer in the deep pass"
+                );
+            }
+        }
     }
 
     /// A lane that does not have the shape the commit is told fails a debug assertion.
