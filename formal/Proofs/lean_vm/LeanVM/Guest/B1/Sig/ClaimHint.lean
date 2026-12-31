@@ -73,7 +73,7 @@ theorem word_add_word (a b c d : ℕ) : word a b + word c d = word (a ^^^ c) (b 
 theorem isInK_getD {l : List E} (h : ∀ x ∈ l, IsInK x) (i : ℕ) : IsInK (l.getD i 0) := by
   rcases List.getD_mem_or l i 0 with hm | h0
   · exact h _ hm
-  · exact h0 ▸ (isInK_iff _).mpr ⟨0, ofK_zero.symm⟩
+  · rw [h0]; exact (isInK_iff _).mpr ⟨0, ofK_zero.symm⟩
 
 /-- **Packing two 32-bit numbers into a word**: `a + x^32 b`. -/
 theorem pack32 {a b : ℕ} (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
