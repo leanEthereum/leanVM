@@ -17575,137 +17575,141 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout13placements_of:
 	movl	$1664, %eax
 	movl	$1, %ecx
 	leaq	.Lanon.a75d6d9e6a8990b4224ef13f18552af8.22(%rip), %rbp
-	leaq	.Lanon.a75d6d9e6a8990b4224ef13f18552af8.23(%rip), %r13
-	xorl	%ecx, %ecx
-	jmp	.LBB111_1
+	jmp	.LBB111_2
 	.p2align	4
-.LBB111_3:
-	incq	%rcx
-	addq	$-8, %rax
-	je	.LBB111_4
 .LBB111_1:
-	cmpb	$-1, (%rcx,%rbp)
-	jne	.LBB111_3
-	cmpb	$1, (%rcx,%r13)
-	je	.LBB111_3
+	addq	$2, %rcx
+	addq	$-16, %rax
+	je	.LBB111_9
+.LBB111_2:
+	cmpb	$0, -1(%rcx,%rbp)
+	jne	.LBB111_5
 	cmpq	$106, %r14
-	jae	.LBB111_16
-	movq	(%r12,%rcx,8), %rdx
-	movq	%rcx, 872(%rsp,%r14,8)
-	movq	%rdx, 24(%rsp,%r14,8)
+	jae	.LBB111_31
+	leaq	-1(%rcx), %rdx
+	movq	-8(%r12,%rcx,8), %rsi
+	movq	%rdx, 856(%rsp,%r14,8)
+	movq	%rsi, 8(%rsp,%r14,8)
 	incq	%r14
-	jmp	.LBB111_3
-.LBB111_4:
-	leaq	1720(%rsp), %rdi
+.LBB111_5:
+	cmpb	$0, (%rcx,%rbp)
+	jne	.LBB111_1
+	cmpq	$105, %r14
+	ja	.LBB111_31
+	movq	(%r12,%rcx,8), %rdx
+	movq	%rcx, 856(%rsp,%r14,8)
+	movq	%rdx, 8(%rsp,%r14,8)
+	incq	%r14
+	jmp	.LBB111_1
+.LBB111_9:
+	leaq	1704(%rsp), %rdi
 	movl	$848, %edx
 	xorl	%esi, %esi
 	callq	*memset@GOTPCREL(%rip)
 	cmpq	$107, %r14
-	jae	.LBB111_16
-	leaq	24(%rsp), %rdi
-	leaq	1720(%rsp), %rdx
+	jae	.LBB111_31
+	leaq	8(%rsp), %rdi
+	leaq	1704(%rsp), %rdx
 	movl	$106, %ecx
 	movq	%r14, %rsi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm6layout13stack_offsets
 	cmpq	$1, %rax
-	jne	.LBB111_16
-	movq	%rdx, 16(%rsp)
-	leaq	2568(%rsp), %rdi
-	xorl	%ebx, %ebx
+	jne	.LBB111_31
+	movq	%rdx, %r13
+	leaq	2552(%rsp), %rdi
 	movl	$1664, %edx
 	xorl	%esi, %esi
 	callq	*memset@GOTPCREL(%rip)
 	testq	%r14, %r14
-	je	.LBB111_11
+	je	.LBB111_15
 	xorl	%eax, %eax
 	.p2align	4
-.LBB111_8:
-	movq	872(%rsp,%rax,8), %rcx
+.LBB111_13:
+	movq	856(%rsp,%rax,8), %rcx
 	cmpq	$208, %rcx
-	jae	.LBB111_16
-	movq	1720(%rsp,%rax,8), %rdx
+	jae	.LBB111_31
+	movq	1704(%rsp,%rax,8), %rdx
 	incq	%rax
 	movq	%rdx, 2552(%rsp,%rcx,8)
 	cmpq	%rax, %r14
-	jne	.LBB111_8
-	movq	2608(%rsp), %rbx
-.LBB111_11:
-	addq	$16, %r15
-	xorl	%eax, %eax
-	jmp	.LBB111_12
-.LBB111_26:
-	movq	2568(%rsp,%rax,8), %rdx
-	movl	$1, %esi
+	jne	.LBB111_13
+.LBB111_15:
+	addq	$40, %r15
+	movl	$1, %eax
+	jmp	.LBB111_18
 	.p2align	4
-.LBB111_27:
-	incq	%rax
+.LBB111_16:
+	movq	(%r12,%rax,8), %rcx
+	movq	2552(%rsp,%rax,8), %rdx
+	movl	$1, %esi
+.LBB111_17:
 	movq	%rsi, -16(%r15)
 	movq	%rcx, -8(%r15)
 	movq	%rdx, (%r15)
-	addq	$24, %r15
-	cmpq	$208, %rax
-	je	.LBB111_18
-.LBB111_12:
-	movq	(%r12,%rax,8), %rcx
-	movzbl	(%rax,%rbp), %edx
-	cmpq	$255, %rdx
-	je	.LBB111_13
-	cmpq	$64, %rcx
-	jae	.LBB111_16
-	shlq	%cl, %rdx
-	movl	$1, %esi
-	addq	%rbx, %rdx
-	jae	.LBB111_27
-	jmp	.LBB111_16
-	.p2align	4
-.LBB111_13:
-	cmpb	$0, (%rax,%r13)
-	je	.LBB111_26
+	addq	$2, %rax
+	addq	$48, %r15
+	cmpq	$209, %rax
+	je	.LBB111_24
+.LBB111_18:
+	cmpb	$0, -1(%rax,%rbp)
+	je	.LBB111_20
 	xorl	%esi, %esi
 	xorl	%ecx, %ecx
 	xorl	%edx, %edx
-	jmp	.LBB111_27
-.LBB111_18:
-	movq	16(%rsp), %rcx
-	cmpq	$17, %rcx
+	jmp	.LBB111_21
+	.p2align	4
+.LBB111_20:
+	movq	-8(%r12,%rax,8), %rcx
+	movq	2544(%rsp,%rax,8), %rdx
+	movl	$1, %esi
+.LBB111_21:
+	movq	%rsi, -40(%r15)
+	movq	%rcx, -32(%r15)
+	movq	%rdx, -24(%r15)
+	cmpb	$0, (%rax,%rbp)
+	je	.LBB111_16
+	xorl	%esi, %esi
+	xorl	%ecx, %ecx
+	xorl	%edx, %edx
+	jmp	.LBB111_17
+.LBB111_24:
+	cmpq	$17, %r13
 	movl	$16, %eax
 	cmovaeq	%r13, %rax
 	shlq	$3, %r14
 	xorl	%edx, %edx
 	xorl	%esi, %esi
 	.p2align	4
-.LBB111_19:
+.LBB111_25:
 	cmpq	%rsi, %r14
-	je	.LBB111_22
-	movq	24(%rsp,%rsi), %rcx
+	je	.LBB111_28
+	movq	8(%rsp,%rsi), %rcx
 	cmpq	$64, %rcx
-	jae	.LBB111_16
+	jae	.LBB111_31
 	movl	$1, %edi
 	shlq	%cl, %rdi
 	addq	$8, %rsi
 	addq	%rdi, %rdx
-	jae	.LBB111_19
-	jmp	.LBB111_16
-.LBB111_22:
+	jae	.LBB111_25
+	jmp	.LBB111_31
+.LBB111_28:
 	leaq	-6(%rax), %rcx
 	cmpq	$64, %rcx
-	jae	.LBB111_16
+	jae	.LBB111_31
 	movq	$-1, %rsi
 	shlq	%cl, %rsi
 	notq	%rsi
 	addq	%rsi, %rdx
-	jb	.LBB111_16
+	jb	.LBB111_31
 	shrq	%cl, %rdx
-	movq	8(%rsp), %rcx
-	movq	%rax, 8(%rcx)
-	movq	%rdx, 16(%rcx)
-	movq	$1, (%rcx)
-	jmp	.LBB111_25
-.LBB111_16:
-	movq	8(%rsp), %rax
-	movq	$0, (%rax)
-.LBB111_25:
-	addq	$4232, %rsp
+	movq	%rax, 8(%rbx)
+	movq	%rdx, 16(%rbx)
+	movq	$1, (%rbx)
+	jmp	.LBB111_32
+.LBB111_31:
+	movq	$0, (%rbx)
+.LBB111_32:
+	addq	$4216, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
 	.cfi_def_cfa_offset 48
@@ -19245,7 +19249,7 @@ _RNvNtCsemcRClSg8DH_9native_vm6verify16verify_execution:
 	.cfi_adjust_cfa_offset -32
 	testb	%al, %al
 	je	.LBB120_12
-	leaq	737968(%rbx), %rax
+	leaq	738904(%rbx), %rax
 	movq	149928(%rbx), %rcx
 	leaq	149936(%rbx), %rdx
 	xorl	%r8d, %r8d

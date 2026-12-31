@@ -16913,100 +16913,75 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout13placements_of:
 	mov	w9, #1664
 	adrp	x24, .Lanon.a75d6d9e6a8990b4224ef13f18552af8.22
 	add	x24, x24, :lo12:.Lanon.a75d6d9e6a8990b4224ef13f18552af8.22
-	adrp	x25, .Lanon.a75d6d9e6a8990b4224ef13f18552af8.23
-	add	x25, x25, :lo12:.Lanon.a75d6d9e6a8990b4224ef13f18552af8.23
 	b	.LBB111_2
 .LBB111_1:
 	subs	x9, x9, #8
 	add	x8, x8, #1
-	b.eq	.LBB111_6
+	b.eq	.LBB111_5
 .LBB111_2:
 	ldrb	w10, [x24, x8]
-	cmp	w10, #255
-	b.ne	.LBB111_1
-	ldrb	w10, [x25, x8]
-	cbnz	w10, .LBB111_1
+	tbnz	w10, #0, .LBB111_1
 	cmp	x21, #106
-	b.hs	.LBB111_29
+	b.hs	.LBB111_22
 	ldr	x10, [x20, x8, lsl #3]
 	str	x8, [x23, x21, lsl #3]
 	str	x10, [x25, x21, lsl #3]
 	add	x21, x21, #1
 	b	.LBB111_1
-.LBB111_6:
+.LBB111_5:
 	add	x0, sp, #1696
 	mov	w1, wzr
 	mov	w2, #848
 	bl	memset
 	cmp	x21, #107
-	b.hs	.LBB111_29
+	b.hs	.LBB111_22
 	add	x0, sp, #848
 	add	x2, sp, #1696
 	mov	x1, x21
 	mov	w3, #106
 	bl	_RNvNtCsemcRClSg8DH_9native_vm6layout13stack_offsets
 	cmp	x0, #1
-	b.ne	.LBB111_29
+	b.ne	.LBB111_22
 	mov	x23, x1
 	add	x0, sp, #2544
 	mov	w1, wzr
 	mov	w2, #1664
 	add	x25, sp, #2544
 	bl	memset
-	cbz	x21, .LBB111_13
+	cbz	x21, .LBB111_11
 	add	x8, sp, #1696
 	mov	x9, sp
 	mov	x10, x21
-.LBB111_10:
+.LBB111_9:
 	ldr	x11, [x9], #8
 	cmp	x11, #208
-	b.hs	.LBB111_29
+	b.hs	.LBB111_22
 	ldr	x12, [x8], #8
 	subs	x10, x10, #1
-	str	x12, [x26, x11, lsl #3]
-	b.ne	.LBB111_10
-	ldr	x8, [sp, #2584]
-	b	.LBB111_14
-.LBB111_13:
+	str	x12, [x25, x11, lsl #3]
+	b.ne	.LBB111_9
+.LBB111_11:
 	mov	x8, xzr
-.LBB111_14:
-	mov	x9, xzr
-	add	x10, x22, #16
-	b	.LBB111_16
+	add	x9, x22, #16
+	b	.LBB111_13
+.LBB111_12:
+	ldr	x11, [x20, x8, lsl #3]
+	ldr	x10, [x25, x8, lsl #3]
+	mov	w12, #1
+	add	x8, x8, #1
+	stp	x12, x11, [x9, #-16]
+	cmp	x8, #208
+	str	x10, [x9], #24
+	b.eq	.LBB111_15
+.LBB111_13:
+	ldrb	w10, [x24, x8]
+	tbz	w10, #0, .LBB111_12
+	add	x8, x8, #1
+	stp	xzr, xzr, [x9, #-16]
+	cmp	x8, #208
+	str	xzr, [x9], #24
+	b.ne	.LBB111_13
 .LBB111_15:
-	add	x9, x9, #1
-	stp	xzr, xzr, [x10, #-16]
-	cmp	x9, #208
-	str	xzr, [x10], #24
-	b.eq	.LBB111_22
-.LBB111_16:
-	ldrb	w12, [x24, x9]
-	ldr	x11, [x20, x9, lsl #3]
-	cmp	x12, #255
-	b.eq	.LBB111_20
-	cmp	x11, #64
-	b.hs	.LBB111_29
-	lsl	x12, x12, x11
-	adds	x12, x8, x12
-	b.hs	.LBB111_29
-	mov	w13, #1
-	add	x9, x9, #1
-	stp	x13, x11, [x10, #-16]
-	cmp	x9, #208
-	str	x12, [x10], #24
-	b.ne	.LBB111_16
-	b	.LBB111_22
-.LBB111_20:
-	ldrb	w12, [x25, x9]
-	tbnz	w12, #0, .LBB111_15
-	ldr	x12, [x26, x9, lsl #3]
-	mov	w13, #1
-	add	x9, x9, #1
-	stp	x13, x11, [x10, #-16]
-	cmp	x9, #208
-	str	x12, [x10], #24
-	b.ne	.LBB111_16
-.LBB111_22:
 	cmp	x23, #16
 	mov	w8, #16
 	lsl	x10, x21, #3
@@ -17014,33 +16989,33 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout13placements_of:
 	csel	x8, x23, x8, hi
 	add	x11, sp, #848
 	mov	w12, #1
-.LBB111_23:
-	cbz	x10, .LBB111_26
+.LBB111_16:
+	cbz	x10, .LBB111_19
 	ldr	x13, [x11], #8
 	cmp	x13, #64
-	b.hs	.LBB111_29
+	b.hs	.LBB111_22
 	lsl	x13, x12, x13
 	sub	x10, x10, #8
 	adds	x9, x13, x9
-	b.lo	.LBB111_23
-	b	.LBB111_29
-.LBB111_26:
+	b.lo	.LBB111_16
+	b	.LBB111_22
+.LBB111_19:
 	sub	x10, x8, #6
 	cmp	x10, #64
-	b.hs	.LBB111_29
+	b.hs	.LBB111_22
 	mov	x11, #-1
 	lsl	x11, x11, x10
 	mvn	x11, x11
 	adds	x9, x9, x11
-	b.hs	.LBB111_29
+	b.hs	.LBB111_22
 	lsr	x9, x9, x10
 	stp	x8, x9, [x19, #8]
 	mov	w9, #1
 	str	x9, [x19]
-	b	.LBB111_30
-.LBB111_29:
+	b	.LBB111_23
+.LBB111_22:
 	str	xzr, [x19]
-.LBB111_30:
+.LBB111_23:
 	add	sp, sp, #1, lsl #12
 	.cfi_def_cfa_offset 192
 	add	sp, sp, #112
