@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Tables.VtC.Hon
 public import LeanVM.Guest.B1.Tables.Vt.EvalsT
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.B1.Common.Vc
+import LeanVM.Guest.B1.KeccakGkr.FsComplete
 import LeanVM.Core.Value.Tower
 import LeanVM.Guest.Data.ValNames.verify_tables
 import Mathlib.Tactic.IntervalCases
@@ -130,38 +131,18 @@ variable {rd : Reader} {wo : ℕ → E} {args : List E}
 
 local notation "σv" => vtσ rd wo args
 
-/-- **A Fiat-Shamir permutation holds by evaluation** once its value slots are zero and its cells
-are `KECCAK` cells: the evaluator computes its outputs from the cells it reads. -/
-theorem vtB_keccakAt {ins outs : List V} {z : ℕ} (hl : args.length = 16) (n : ℕ)
-    (heq : stmtsEqb [.atom (.keccak (ins ++ zeroSlots z) outs fsFlags)] ((vtAt n).take 1) = true)
-    (hi : ins.length = 13) (ho : outs.length = 13)
-    (hz : vtσ rd wo args (.n z) = 0 ∧ vtσ rd wo args (.n (z + 1)) = 0)
-    (htop : ∀ v ∈ ins, (vtσ rd wo args v).limb 2 = 0) :
-    VSH (coreProgram.Rel rd) rd (vtσ rd wo args) (.atom (.keccak (ins ++ zeroSlots z) outs fsFlags)) := by
-  have hg : Good rd vtSL wo (vtσ rd wo args) (.keccak (ins ++ zeroSlots z) outs fsFlags) :=
-    vt_goodAt (rd := rd) (w := wo) hl n _ heq
-  set σ := vtσ rd wo args
-  have hn : ((ins ++ zeroSlots z).map σ).length = 17 := by simp [hi, zeroSlots]
-  have hz' : ∀ k : Fin 4, ((ins ++ zeroSlots z).map σ).getD (13 + k.val) 0 = 0 := by
-    intro k
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hn]; omega), Option.getD_some,
-      List.getElem_map, List.getElem_append_right (by omega)]
-    match k with
-    | 0 => simpa [hi, zeroSlots] using hz.1
-    | 1 => simpa [hi, zeroSlots] using hz.2
-    | 2 => simpa [hi, zeroSlots] using hz.1
-    | 3 => simpa [hi, zeroSlots] using hz.2
-  have ht : ∀ k : Fin 13, (((ins ++ zeroSlots z).map σ).getD k.val 0).limb 2 = 0 := by
-    intro k
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hn]; omega), Option.getD_some,
-      List.getElem_map, List.getElem_append_left (by omega)]
-    exact htop _ (List.getElem_mem _)
-  obtain ⟨input, hin, -⟩ := (keccakHolds_fs (ins := (ins ++ zeroSlots z).map σ)
-    (outs := (List.finRange 13).map (cellsOfState (permOf ((ins ++ zeroSlots z).map σ)) false))).mpr
-    ⟨ht, hz', fun c ↦ by simp [List.getD_eq_getElem?_getD]⟩
-  refine holds_of_good hg ?_
-  simp only [Side, KecSide, hin, Option.isSome_some, true_and]
-  simp [ho, keccakOutCount, KeccakFlagBits.written]
+/-- The padding run's zero, which every missing rate cell reads. -/
+theorem vt_zero (hl : args.length = 16) : vtσ rd wo args (.n vtZ) = 0 :=
+  (vt_constAt hl (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[1]")
+    (by decide +kernel)).trans word_zero
+
+/-- **A Fiat-Shamir permutation holds by evaluation** once the words it reads are `KECCAK` cells: the
+evaluator computes its outputs from them. -/
+theorem vtB_keccakAt {ins outs : List V} (hl : args.length = 16) (n : ℕ)
+    (heq : stmtsEqb [.atom (.keccak ins outs fsFlags)] ((vtAt n).take 1) = true)
+    (hi : ins.length = 13) (ho : outs.length = 13) (htop : ∀ v ∈ ins, (vtσ rd wo args v).limb 2 = 0) :
+    VSH (coreProgram.Rel rd) rd (vtσ rd wo args) (.atom (.keccak ins outs fsFlags)) :=
+  VerifySub.keccakA_complete hi ho (vt_goodAt (rd := rd) (w := wo) hl n _ heq) htop
 
 /-- **A stream read, complete.** -/
 theorem vtc_fsNext (hl : args.length = 16) {cur : V} {off b pos : ℕ}
@@ -250,39 +231,16 @@ theorem vt_addAt (hl : args.length = 16) (n : ℕ) {d x y : V}
   vt_goodAt (rd := rd) (w := wo) hl n _ heq
 
 /-- **A Fiat-Shamir permutation's outputs are `KECCAK` cells** on the honest valuation once its
-inputs are and its value slots are zero: the evaluator computes them from the state. -/
-theorem vtB_keccakOut (hl : args.length = 16) {ins outs : List V} {z : ℕ} (n : ℕ)
-    (heq : stmtsEqb [.atom (.keccak (ins ++ zeroSlots z) outs fsFlags)] ((vtAt n).take 1) = true)
-    (hi : ins.length = 13) (hz : σv (.n z) = 0 ∧ σv (.n (z + 1)) = 0)
-    (htop : ∀ v ∈ ins, (σv v).limb 2 = 0) : ∀ v ∈ outs, (σv v).limb 2 = 0 := by
-  have hg : Good rd vtSL wo σv (.keccak (ins ++ zeroSlots z) outs fsFlags) :=
-    vt_goodAt (rd := rd) (w := wo) hl n _ heq
-  have hn : ((ins ++ zeroSlots z).map σv).length = 17 := by simp [hi, zeroSlots]
-  have hz' : ∀ k : Fin 4, ((ins ++ zeroSlots z).map σv).getD (13 + k.val) 0 = 0 := by
-    intro k
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hn]; omega), Option.getD_some,
-      List.getElem_map, List.getElem_append_right (by omega)]
-    match k with
-    | 0 => simpa [hi, zeroSlots] using hz.1
-    | 1 => simpa [hi, zeroSlots] using hz.2
-    | 2 => simpa [hi, zeroSlots] using hz.1
-    | 3 => simpa [hi, zeroSlots] using hz.2
-  have ht : ∀ k : Fin 13, (((ins ++ zeroSlots z).map σv).getD k.val 0).limb 2 = 0 := by
-    intro k
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hn]; omega), Option.getD_some,
-      List.getElem_map, List.getElem_append_left (by omega)]
-    exact htop _ (List.getElem_mem _)
-  obtain ⟨input, hin, -⟩ := (keccakHolds_fs (ins := (ins ++ zeroSlots z).map σv)
-    (outs := (List.finRange 13).map (cellsOfState (permOf ((ins ++ zeroSlots z).map σv)) false))).mpr
-    ⟨ht, hz', fun c ↦ by simp [List.getD_eq_getElem?_getD]⟩
-  obtain ⟨-, -, hj⟩ := hg
+inputs are: they are the cells of a state. -/
+theorem vtB_keccakOut (hl : args.length = 16) {ins outs : List V} (n : ℕ)
+    (heq : stmtsEqb [.atom (.keccak ins outs fsFlags)] ((vtAt n).take 1) = true)
+    (hi : ins.length = 13) (ho : outs.length = 13) (htop : ∀ v ∈ ins, (σv v).limb 2 = 0) :
+    ∀ v ∈ outs, (σv v).limb 2 = 0 := by
+  have h := ((holds_keccak_fs hi ho).mp (vtB_keccakAt (rd := rd) (wo := wo) hl n heq hi ho htop)).2
   intro v hv
-  obtain ⟨j, hj', rfl⟩ := List.getElem_of_mem hv
-  rw [hj j hj']
-  simp only [kecOut, hin, Option.elim]
-  split
-  · simp [cellsOfState]
-  · rfl
+  obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hv
+  rw [h ⟨j, by omega⟩]
+  exact cellsOfState_limb2 _ _ _
 
 /-- `vtc_packTopM` at a position. -/
 theorem vtc_packTop (hl : args.length = 16) {x : V} {b t pos : ℕ} (hx : x.idx < b)
