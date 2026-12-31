@@ -606,6 +606,13 @@ theorem sponge_hashR {msg : List (Tm X)} {m : ℕ} (hm : msg.length = m) (hc : �
   rw [sponge_padded] at this
   simpa [HashR, blocks_eq] using this
 
+/-- A chain calls no function. -/
+theorem absorbCmds_callsOk {C : CallRel} : Cmd.CallsOk C rd (absorbCmds tk sp st P B out last) ↔ True := by
+  refine iff_true_intro ?_
+  rw [absorbCmds, appR_eq, Cmd.callsOk_append, splitCmds, Cmd.callsOk_unroll, Cmd.callsOk_unroll]
+  refine ⟨fun j _ _ => ?_, fun _ _ _ => ⟨trivial, trivial⟩⟩
+  split <;> first | trivial | exact ⟨trivial, trivial⟩
+
 /-- **`HashR` gives the sponge's commands**: for words `f` of its state names and `g` of its halves' chosen from the
 hash's, a valuation taking the message and output to the hash's words satisfies them. -/
 theorem sponge_of_hashR {msg : List (Tm X)} {m : ℕ} (hm : msg.length = m) (hc : ∀ t ∈ msg, ∀ w, t ≠ .const w)

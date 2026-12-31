@@ -35,9 +35,9 @@ variable {pk : Sphincs.PublicKey} {m : HashSig.Message} {σ : Sphincs.Signature}
 theorem rho_tk {l : ℕ} (hl : l < 3) : (spTk l : Tm SphName).eval (sphHonest pk m σ rd bb p) =
     eOfNat192 (spWord1 (leNat (shP pk) / 2 ^ 128) l (shTreeL pk m σ l) 0 (shLeafL pk m σ l)) := by
   interval_cases l
-  · rw [shTreeL_zero, shLeafL_zero]; exact tk0_eval rho_h4 p4_lt shHx_idx shTop_lt shL0_lt shL1_lt
-  · rw [shTreeL_one, shLeafL_one]; exact tk1_eval rho_h4 p4_lt shHx_idx shTop_lt shL1_lt
-  · rw [shTreeL_two, shLeafL_two]; exact tk2_eval rho_h4 p4_lt shHx_idx shTop_lt
+  · rw [shTreeL_zero, shLeafL_zero]; exact tk0_eval rho_h4 shP4_lt shHx_idx shTop_lt shL0_lt shL1_lt
+  · rw [shTreeL_one, shLeafL_one]; exact tk1_eval rho_h4 shP4_lt shHx_idx shTop_lt shL1_lt
+  · rw [shTreeL_two, shLeafL_two]; exact tk2_eval rho_h4 shP4_lt shHx_idx shTop_lt
 
 /-! ## The call's data -/
 
