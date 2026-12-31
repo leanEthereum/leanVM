@@ -220,53 +220,21 @@ theorem bytesNum_stateBytes (s : KeccakState) : bytesNum (stateBytes s) = packSt
   rw [packState, h, ← bytesNum_flatMap_wordBytes, List.flatMap_map]
   rfl
 
-/-! ## A layout's limbs -/
-
-/-- Limb `i` of a word that holds `[a, b)`. -/
-def cutD (a b i : ℕ) : Option (ℕ × ℕ) := some (min (a + 8 * i) b, min (a + 8 * i + 8) b)
-
-/-- `KeccakLayout.limb`, a layout at a time. -/
-def limbRangeD (l : KeccakLayout) (c i : ℕ) : Option (ℕ × ℕ) :=
-  match l with
-  | .even => if c = 8 then if i = 1 then none else cutD 128 136 i else cutD (16 * c) (16 * c + 16) i
-  | .odd =>
-    if c = 0 then if i = 0 then none else if i = 1 then some (0, 8) else some (8, 8)
-    else cutD (16 * c - 8) (16 * c + 8) i
-  | .head =>
-    if c = 0 then cutD 0 16 i else if c = 1 then cutD 16 34 i else if c = 2 then cutD 34 42 i
-    else cutD (min (42 + 20 * (c - 3)) 136) (min (62 + 20 * (c - 3)) 136) i
-  | .packed p =>
-    let s := 2 + 4 * p.val
-    if c = 0 then cutD 0 s i else cutD (min (s + 20 * (c - 1)) 136) (min (s + 20 * c) 136) i
-
-theorem limbRangeD_eq (l : KeccakLayout) (c : Fin 9) (i : Fin 3) :
-    limbRangeD l c i = l.limb c i := by
-  revert c i
-  cases l with
-  | packed p => revert p; decide
-  | _ => decide
-
 /-- A limb holds at most eight bytes. -/
-theorem limb_len_le (l : KeccakLayout) (c : Fin 9) (i : Fin 3) :
-    ∀ r ∈ l.limb c i, r.2 - r.1 ≤ 8 := by
-  revert c i
-  cases l with
-  | packed p => revert p; decide
-  | _ => decide
+theorem limb_len_le (l : KeccakLayout) (c i : ℕ) : (l.limb c i).2 - (l.limb c i).1 ≤ 8 := by
+  simp only [KeccakLayout.limb]
+  omega
 
 /-! ## The input -/
 
 /-- The number `n` of the bytes after a limb `x` that holds the bytes `r`, then the limb's bytes
-before them: `none` if the limb is not zero beyond, a fill limb (`r = none`) adding none. -/
-def pushLimbD (r : Option (ℕ × ℕ)) (x : K) (n : Option ℕ) : Option ℕ :=
+before them: `none` if the limb is not zero beyond. -/
+def pushLimbD (r : ℕ × ℕ) (x : K) (n : Option ℕ) : Option ℕ :=
   match n with
-  | none => none
   | some n =>
-    match r with
-    | none => some n
-    | some r =>
-      if x.lane.toNat < 2 ^ (8 * (r.2 - r.1)) then some (x.lane.toNat + 2 ^ (8 * (r.2 - r.1)) * n)
-      else none
+    if x.lane.toNat < 2 ^ (8 * (r.2 - r.1)) then some (x.lane.toNat + 2 ^ (8 * (r.2 - r.1)) * n)
+    else none
+  | none => none
 
 /-- The number of the bytes of the rate that the message words `cs` hold in a layout, `none` if a
 word is not as the layout says. -/
@@ -274,8 +242,8 @@ def rateNumD (l : KeccakLayout) (cells : Fin 13 → E) : List (Fin 9) → Option
   | [] => some 0
   | c :: cs =>
     let w := cells (c.castLE (by decide))
-    pushLimbD (limbRangeD l c.val 0) (w.limb 0) (pushLimbD (limbRangeD l c.val 1) (w.limb 1)
-      (pushLimbD (limbRangeD l c.val 2) (w.limb 2) (rateNumD l cells cs)))
+    pushLimbD (l.limb c.val 0) (w.limb 0) (pushLimbD (l.limb c.val 1) (w.limb 1)
+      (pushLimbD (l.limb c.val 2) (w.limb 2) (rateNumD l cells cs)))
 
 /-- The cell and the limb holding lane `17 ≤ l`. -/
 def capCellD (l : Fin 25) : Fin 13 := ⟨9 + (l.val - 17) / 2, by omega⟩
@@ -303,32 +271,23 @@ theorem guard_bind {p : Prop} [Decidable p] {α : Type} (x : Option α) :
   split <;> rfl
 
 /-- Whether a limb is zero beyond the bytes `r` that it holds (`KeccakLayout.holds`). -/
-def limbHolds (r : Option (ℕ × ℕ)) (x : K) : Bool :=
-  match r with
-  | some (a, b) => ((K.toBytes x).drop (b - a)).all (· == 0)
-  | none => true
+def limbHolds (r : ℕ × ℕ) (x : K) : Bool := ((K.toBytes x).drop (r.2 - r.1)).all (· == 0)
 
 /-- The bytes `r` a limb holds (`KeccakLayout.rate`). -/
-def limbBytes (r : Option (ℕ × ℕ)) (x : K) : List UInt8 :=
-  match r with
-  | some (a, b) => (K.toBytes x).take (b - a)
-  | none => []
+def limbBytes (r : ℕ × ℕ) (x : K) : List UInt8 := (K.toBytes x).take (r.2 - r.1)
 
-private theorem pushLimbD_none (r : Option (ℕ × ℕ)) (x : K) : pushLimbD r x none = none := rfl
+private theorem pushLimbD_none (r : ℕ × ℕ) (x : K) : pushLimbD r x none = none := rfl
 
-private theorem pushLimbD_some {r : Option (ℕ × ℕ)} (hr : ∀ r' ∈ r, r'.2 - r'.1 ≤ 8) (x : K)
-    (bs : List UInt8) : pushLimbD r x (some (bytesNum bs)) =
+private theorem pushLimbD_some {r : ℕ × ℕ} (hn : r.2 - r.1 ≤ 8) (x : K) (bs : List UInt8) :
+    pushLimbD r x (some (bytesNum bs)) =
       if limbHolds r x then some (bytesNum (limbBytes r x ++ bs)) else none := by
-  rcases r with _ | ⟨a, b⟩
-  · rfl
-  have hn : b - a ≤ 8 := hr (a, b) rfl
   have hx : bytesNum (K.toBytes x) = x.lane.toNat := bytesNum_wordBytes _
   have hl : (K.toBytes x).length = 8 := rfl
-  have hc : limbHolds (some (a, b)) x = true ↔ x.lane.toNat < 2 ^ (8 * (b - a)) := by
+  have hc : limbHolds r x = true ↔ x.lane.toNat < 2 ^ (8 * (r.2 - r.1)) := by
     rw [limbHolds, bytesNum_eq_zero, bytesNum_drop, hx, Nat.shiftRight_eq_div_pow,
       Nat.div_eq_zero_iff_lt (Nat.two_pow_pos _)]
   simp only [pushLimbD]
-  by_cases h : x.lane.toNat < 2 ^ (8 * (b - a))
+  by_cases h : x.lane.toNat < 2 ^ (8 * (r.2 - r.1))
   · rw [ite_eq_left h, ite_eq_left (hc.mpr h), limbBytes, bytesNum_append, bytesNum_take, hx,
       Nat.mod_eq_of_lt h, List.length_take_of_le (by omega)]
   · rw [ite_eq_right h, ite_eq_right (mt hc.mp h)]
@@ -345,20 +304,20 @@ theorem rateNumD_eq (l : KeccakLayout) (cells : Fin 13 → E) : ∀ cs : List (F
   | [] => rfl
   | c :: cs => by
     have h3 : List.finRange 3 = [0, 1, 2] := rfl
-    have e0 : limbRangeD l c 0 = l.limb c 0 := limbRangeD_eq l c 0
-    have e1 : limbRangeD l c 1 = l.limb c 1 := limbRangeD_eq l c 1
-    have e2 : limbRangeD l c 2 = l.limb c 2 := limbRangeD_eq l c 2
-    have p0 := @pushLimbD_some (l.limb c 0) (limb_len_le l c 0)
-    have p1 := @pushLimbD_some (l.limb c 1) (limb_len_le l c 1)
-    have p2 := @pushLimbD_some (l.limb c 2) (limb_len_le l c 2)
+    have p0 := @pushLimbD_some (l.limb c ((0 : Fin 3) : ℕ)) (limb_len_le l c 0)
+    have p1 := @pushLimbD_some (l.limb c ((1 : Fin 3) : ℕ)) (limb_len_le l c 1)
+    have p2 := @pushLimbD_some (l.limb c ((2 : Fin 3) : ℕ)) (limb_len_le l c 2)
     rw [rateNumD, rateNumD_eq l cells cs]
-    simp only [e0, e1, e2, List.all_cons, List.flatMap_cons, h3, List.all_nil, Bool.and_true,
+    simp only [List.all_cons, List.flatMap_cons, h3, List.all_nil, Bool.and_true,
       List.flatMap_nil, List.append_nil, List.append_assoc]
     generalize (cs.all _) = q
     cases q
     · simp only [Bool.and_false, Bool.false_eq_true, ↓reduceIte, pushLimbD_none]
-    simp only [Bool.and_true, ↓reduceIte, p2]
-    split_ifs <;> simp_all [pushLimbD_none]
+    by_cases h0 : limbHolds (l.limb c ((0 : Fin 3) : ℕ)) ((cells (c.castLE (by decide))).limb 0) = true <;>
+      by_cases h1 : limbHolds (l.limb c ((1 : Fin 3) : ℕ)) ((cells (c.castLE (by decide))).limb 1) = true <;>
+      by_cases h2 : limbHolds (l.limb c ((2 : Fin 3) : ℕ)) ((cells (c.castLE (by decide))).limb 2) = true <;>
+      simp only [h0, h1, h2, p0, p1, p2, pushLimbD_none, Bool.and_true, Bool.and_false,
+        Bool.and_self, Bool.false_eq_true, ↓reduceIte]
 
 /-- **`keccakInputD` is `keccakInput`.** -/
 theorem keccakInputD_eq (l : KeccakLayout) (cells : Fin 13 → E) :
@@ -380,31 +339,28 @@ theorem keccakInputD_eq (l : KeccakLayout) (cells : Fin 13 → E) :
   simp only [hh, true_and, ↓reduceIte]
   refine ite_congr rfl (fun _ ↦ congrArg some ?_) fun _ ↦ rfl
   refine congrArg Vector.ofFn (funext fun i ↦ ?_)
-  split_ifs with hi
-  · rw [littleEndianLane_eq_laneOf]
-  · rw [show capCellD i = Fin.natAdd 9 (Fin.ofNat 4 ((i.val - 17) / 2)) from Fin.ext (by
+  by_cases hi : i.val < 17
+  · simp only [hi, ↓reduceIte, littleEndianLane_eq_laneOf]
+  · simp only [hi, ↓reduceIte]
+    rw [show capCellD i = Fin.natAdd 9 (Fin.ofNat 4 ((i.val - 17) / 2)) from Fin.ext (by
         simp only [capCellD, Fin.natAdd, Fin.ofNat]; omega),
       show capLimbD i = if i.val % 2 = 1 then 0 else 1 by
         unfold capLimbD; split_ifs <;> rfl]
 
 /-! ## The output -/
 
-/-- Bytes `[a, b)` of the number `n` in a limb, at most eight. -/
-def limbNumD (n a b : ℕ) : K := K.ofLane (UInt64.ofNat ((n >>> (8 * a)) % 2 ^ (8 * (b - a))))
+/-- The limb that holds the bytes `r = [a, b)`, at most eight, of the number `n`. -/
+def limbNumD (n : ℕ) (r : ℕ × ℕ) : K :=
+  K.ofLane (UInt64.ofNat ((n >>> (8 * r.1)) % 2 ^ (8 * (r.2 - r.1))))
 
-theorem limbNumD_eq (bytes : List UInt8) (a b : ℕ) :
-    limbNumD (bytesNum bytes) a b = limbOfBytes bytes a b := by
+theorem limbNumD_eq (bytes : List UInt8) (r : ℕ × ℕ) :
+    limbNumD (bytesNum bytes) r = limbOfBytes bytes r.1 r.2 := by
   rw [limbNumD, limbOfBytes, littleEndianLane_eq_laneOf, List.drop_take, bytesNum_take,
     bytesNum_drop, laneOf, Nat.mul_zero, Nat.shiftRight_zero]
 
 /-- `wordOfBytes`, off the bytes' number. -/
-def wordNumD (n a b : ℕ) : E := E.ofLimbs (limbNumD n a b) (limbNumD n (a + 8) b) (limbNumD n (a + 16) b)
-
-/-- A limb holding the bytes `r`, off the bytes' number; a fill limb is zero. -/
-def holdNumD (n : ℕ) (r : Option (ℕ × ℕ)) : K :=
-  match r with
-  | some r => limbNumD n r.1 r.2
-  | none => 0
+def wordNumD (n a b : ℕ) : E :=
+  E.ofLimbs (limbNumD n (a, b)) (limbNumD n (a + 8, b)) (limbNumD n (a + 16, b))
 
 /-- Word `k` that a write mode writes (`keccakWritten`) of the output `s`, `n` its number
 (`packState`). -/
@@ -412,8 +368,8 @@ def writtenD (write : KeccakWrite) (s : KeccakState) (n k : ℕ) : E :=
   match write with
   | .state out =>
     if k < 9 then
-      E.ofLimbs (holdNumD n (limbRangeD out.layout k 0)) (holdNumD n (limbRangeD out.layout k 1))
-        (holdNumD n (limbRangeD out.layout k 2))
+      E.ofLimbs (limbNumD n (out.layout.limb k 0)) (limbNumD n (out.layout.limb k 1))
+        (limbNumD n (out.layout.limb k 2))
     else capacityWord s (k - 9)
   | .two => wordNumD n (16 * k) (16 * k + 16)
   | .value => wordNumD n 0 keccakValueBytes
@@ -430,18 +386,10 @@ theorem writtenD_eq (write : KeccakWrite) (s : KeccakState) {k : ℕ} (hk : k < 
     have hlen : ((List.range 9).map (out.layout.word (stateBytes s))).length = 9 := by simp
     simp only [writtenD, keccakWritten]
     split_ifs with h9
-    · have hh : ∀ i : Fin 3, holdNumD (packState s) (limbRangeD out.layout k i) =
-          match out.layout.limb k i with
-          | some (a, b) => limbOfBytes (stateBytes s) a b
-          | none => 0 := fun i ↦ by
-        rw [show limbRangeD out.layout k i = out.layout.limb k i from
-          limbRangeD_eq out.layout ⟨k, h9⟩ i]
-        rcases out.layout.limb k i with _ | ⟨a, b⟩
-        · rfl
-        · rw [holdNumD, ← bytesNum_stateBytes, limbNumD_eq]
-      rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by omega), List.getElem?_map,
+    · rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by omega), List.getElem?_map,
         List.getElem?_range h9]
-      exact congr (congr (congrArg E.ofLimbs (hh 0)) (hh 1)) (hh 2)
+      simp only [← bytesNum_stateBytes, limbNumD_eq]
+      rfl
     · rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), hlen,
         List.getElem?_map, List.getElem?_range (by omega)]
       rfl

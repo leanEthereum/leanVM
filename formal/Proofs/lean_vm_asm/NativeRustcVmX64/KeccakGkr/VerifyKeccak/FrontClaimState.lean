@@ -125,8 +125,8 @@ private theorem dot_output (hp : Placed code k) (hpre : VerifyKeccakPre a s inst
 
 omit [Host] in
 private theorem input_window_addr (x : BitVec 64) :
-    x + 166752#64 = off (off x wordWeightsOff) (24 * keccakOutputWords) := by
-  rw [NativeRustcVm.Transcript.off_off, show wordWeightsOff + 24 * keccakOutputWords = 166752 by decide +kernel]
+    x + 167400#64 = off (off x wordWeightsOff) (24 * keccakOutputWords) := by
+  rw [NativeRustcVm.Transcript.off_off, show wordWeightsOff + 24 * keccakOutputWords = 167400 by decide +kernel]
 
 private theorem dot_input_result {d c d' : MachineData} {w : Array EW} {tr : TState}
     (g : CallGeometry (s := s) m c a inst values dotStack callOff)
@@ -155,7 +155,7 @@ omit [Host] in
 private theorem input_dot_registers :
     let S := after b6 bodyS
     S.reg .rdi = some (.ptr 0 152) ∧
-    S.reg .rsi = some (.bin .add .W64 (.reg .r15) (.lit 166752)) ∧
+    S.reg .rsi = some (.bin .add .W64 (.reg .r15) (.lit 167400)) ∧
     S.reg .rdx = some (.lit keccakInputWords) ∧
     S.reg .rcx = some (.bin .add .W64 (.lit (24 * keccakInw)) (.reg .r13)) ∧
     S.reg .r8 = some (.lit keccakInputWords) := by
@@ -164,7 +164,7 @@ private theorem input_dot_registers :
 private theorem dot_input_arguments {d c : MachineData} {w : Array EW} {tr : TState} {ret : BitVec 64}
     {S : SState} (h : WordKernel m a tr w d) (hm : Match (frontEnv m d [] ret) S c)
     (hdi : S.reg .rdi = some (.ptr 0 152))
-    (hsi : S.reg .rsi = some (.bin .add .W64 (.reg .r15) (.lit 166752)))
+    (hsi : S.reg .rsi = some (.bin .add .W64 (.reg .r15) (.lit 167400)))
     (hdx : S.reg .rdx = some (.lit keccakInputWords))
     (hcx : S.reg .rcx = some (.bin .add .W64 (.lit (24 * keccakInw)) (.reg .r13)))
     (h8 : S.reg .r8 = some (.lit keccakInputWords)) :
@@ -175,7 +175,7 @@ private theorem dot_input_arguments {d c : MachineData} {w : Array EW} {tr : TSt
   refine ⟨(hm.regs .rdi _ hdi).trans (eval_ptr0 inputValueOff), ?_, ?_, ?_, ?_⟩
   · rw [matchedReg hm hsi, NativeRustcVmX64.Arrays.eval_add, NativeRustcVmX64.Arrays.eval_reg,
       NativeRustcVmX64.Arrays.eval_lit, Env.ofMachine_regs]
-    change reg d .r15 + 166752#64 = _
+    change reg d .r15 + 167400#64 = _
     rw [h.scratchReg]
     exact input_window_addr _
   · exact congrArg BitVec.toNat (matchedReg hm hdx)

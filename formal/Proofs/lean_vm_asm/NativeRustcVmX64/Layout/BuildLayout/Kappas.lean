@@ -26,11 +26,11 @@ variable {m0 : MachineData} {bc : Nat}
 /-- **The geometry** in numbers: the frame below the entry's RSP, the layout off the stack. -/
 theorem Facts.num [Labels] (hF : Facts bc m0) :
     (fb m0).toNat + 1776 = (rspOf m0).toNat ∧ 6992 ≤ (rspOf m0).toNat ∧
-      (rspOf m0).toNat + 8 ≤ 2 ^ 64 ∧ (ll m0).toNat + 5120 ≤ 2 ^ 64 ∧
-      ((ll m0).toNat + 5120 ≤ (rspOf m0).toNat - 6992 ∨ (rspOf m0).toNat + 8 ≤ (ll m0).toNat) := by
+      (rspOf m0).toNat + 8 ≤ 2 ^ 64 ∧ (ll m0).toNat + 6392 ≤ 2 ^ 64 ∧
+      ((ll m0).toNat + 6392 ≤ (rspOf m0).toNat - 6992 ∨ (rspOf m0).toNat + 8 ≤ (ll m0).toNat) := by
   have h1 := hF.fb_toNat
   have h2 := hF.rsp
-  have h3 : (ll m0).toNat + 5120 ≤ (stackBelow m0 6992).toNat ∨
+  have h3 : (ll m0).toNat + 6392 ≤ (stackBelow m0 6992).toNat ∨
       (stackBelow m0 6992).toNat + (6992 + 8) ≤ (ll m0).toNat := hF.lo
   rw [hF.sb_toNat] at h3
   refine ⟨by omega, h2.1, h2.2, hF.lnw, by omega⟩
@@ -69,10 +69,10 @@ theorem rows_le [Labels] (hc : Chk m0) : ∀ t < 6, (rowsOf m0).getD t 0 ≤ 2 ^
 
 theorem rng1a {A q : Nat} (h : A - 1712 ≤ q) : A - 3488 ≤ q :=
   Nat.le_trans (Nat.sub_le_sub_left (by decide) A) h
-theorem rng1b {A q : Nat} (h : q < A - 1712 + 1664) (hA : 6992 ≤ A) : q < A - 48 := by
-  have : A - 1712 + 1664 = A - 48 := by omega
+theorem rng1b {A q : Nat} (h : q < A - 1712 + 2088) (hA : 6992 ≤ A) : q < A - 48 := by
+  have : A - 1712 + 2088 = A - 48 := by omega
   rwa [this] at h
-theorem rng1 {A q : Nat} (h : A - 1712 ≤ q ∧ q < A - 1712 + 1664) (hA : 6992 ≤ A) :
+theorem rng1 {A q : Nat} (h : A - 1712 ≤ q ∧ q < A - 1712 + 2088) (hA : 6992 ≤ A) :
     A - 3488 ≤ q ∧ q < A - 48 := ⟨rng1a h.1, rng1b h.2 hA⟩
 theorem rng2 {A q : Nat} (h : A - 3488 ≤ q ∧ q < A - 3488 + 1712) (hA : 6992 ≤ A) :
     A - 3488 ≤ q ∧ q < A - 48 := by omega
@@ -85,8 +85,8 @@ theorem rng3 {A q : Nat} (h : A - 3488 ≤ q ∧ q < A - 48) (hA : 6992 ≤ A) :
     A - 6992 ≤ q ∧ q < A - 6992 + 6992 := ⟨rng3a h.1, rng3b h.2 hA⟩
 theorem rng4 {A x j : Nat} (h : A - 3488 ≤ x ∧ x < A - 48) (hx : x = A - 1776 + j) (hj : 1728 ≤ j)
     (hA : 6992 ≤ A) : False := by omega
-theorem rng5 {A L x j : Nat} (h : A - 3488 ≤ x ∧ x < A - 48) (hx : x = L + j) (hj : j < 5120)
-    (hLA : L + 5120 ≤ A - 6992 ∨ A + 8 ≤ L) (hA : 6992 ≤ A) : False := by omega
+theorem rng5 {A L x j : Nat} (h : A - 3488 ≤ x ∧ x < A - 48) (hx : x = L + j) (hj : j < 6392)
+    (hLA : L + 6392 ≤ A - 6992 ∨ A + 8 ≤ L) (hA : 6992 ≤ A) : False := by omega
 
 /-- **After `column_kappas`**: the layout's first `128` bytes stored, the `kappas` in the frame. -/
 structure SK [Labels] (m0 d : MachineData) : Prop where
@@ -156,15 +156,15 @@ theorem kappas (hp : Placed code k)
     exact natsOf_of_words (heights_words hrs hws1) (heights_lt hrs hr) (heightsF_size hrs)
   have hfm : NativeRustcVm.Mapped st1.data.dmem (fb m0) 1784 :=
     Mapped.keeps (frame_mapped hF.stack (by decide)) hb1.fr.kept
-  have hlm : NativeRustcVm.Mapped st1.data.dmem (ll m0) 5120 :=
+  have hlm : NativeRustcVm.Mapped st1.data.dmem (ll m0) 6392 :=
     Mapped.keeps hF.lr.1 hb1.fr.kept
   have hpre : ColumnKappasPre st1.data := by
     refine ⟨hb1.stackOk hF.stack (by decide), ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hdi1]
       exact ⟨mapped_off hfm (by decide),
-        (show (off (fb m0) 64).toNat + 1664 ≤ 2 ^ 64 by rw [hk48]; omega)⟩
+        (show (off (fb m0) 64).toNat + 2088 ≤ 2 ^ 64 by rw [hk48]; omega)⟩
     · rw [hdi1]
-      exact (show (off (fb m0) 64).toNat + 1664 ≤ (stackBelow st1.data columnKappasStack).toNat ∨
+      exact (show (off (fb m0) 64).toNat + 2088 ≤ (stackBelow st1.data columnKappasStack).toNat ∨
         (stackBelow st1.data columnKappasStack).toNat + (1712 + 8) ≤ (off (fb m0) 64).toNat by
         rw [hk48, hcs]; omega)
     · rw [hcx1, htabBytes]
@@ -174,7 +174,7 @@ theorem kappas (hp : Placed code k)
         (stackBelow st1.data columnKappasStack).toNat + (1712 + 8) ≤ (off (ll m0) 32).toNat by
         rw [hl24, hcs]; omega)
     · rw [hdi1, hcx1, htabBytes]
-      exact (show (off (fb m0) 64).toNat + 1664 ≤ (off (ll m0) 32).toNat ∨
+      exact (show (off (fb m0) 64).toNat + 2088 ≤ (off (ll m0) 32).toNat ∨
         (off (ll m0) 32).toNat + 48 ≤ (off (fb m0) 64).toNat by rw [hk48, hl24]; omega)
     · rw [hheights]
       have := heights_le hrs hr (t := opKeccak) (by decide)
@@ -191,7 +191,7 @@ theorem kappas (hp : Placed code k)
       · exact got_apart_frame hF.got hF.stack hl (by decide) (by dsimp only; decide)
       · exact Transcript.Apart.sub ((hF.got.1 l hl).2.2.2 (ll m0, layoutBytes) (by simp))
           (by dsimp only; rw [hl24]; omega)
-          (by change (off (ll m0) 32).toNat + 48 ≤ (ll m0).toNat + 5120
+          (by change (off (ll m0) 32).toNat + 48 ≤ (ll m0).toNat + 6392
               rw [hl24]; omega)
   refine call_then hpc1 hck hpre fun st2 hpc2 hrsp2 hpost ↦ ?_
   obtain ⟨hwk, hch, hsv⟩ := hpost

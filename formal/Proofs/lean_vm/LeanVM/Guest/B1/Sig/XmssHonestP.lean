@@ -9,26 +9,24 @@ module
 
 public import LeanVM.Guest.B1.Sig.XmssHonestWords
 public import LeanVM.Guest.B1.Sig.XmssDigest
-public import LeanVM.Guest.B1.Sig.Addr
-public import LeanVM.Guest.B1.Sig.XmssHonestPre
-public import LeanVM.Guest.B1.Sig.XmssHonestEnc
 public import Security.GuestSoundness
 import LeanVM.Core.Value.Tower
-import LeanVM.Guest.GuestConst
-import LeanVM.Guest.Data.Consts
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.NormNum
 
 /-!
 # The prologue and the digest, honestly
+
+`xdWords`: the honest words are what the rows read (`XmssWords`), for the numbers `xdHint` of the
+claim's hint. So the prologue's commands hold, and the digest's row (`digest_row`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Prover
-  LeanVM.Guest.Ref LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
-  LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open HashSig LeanXmss
+open LeanVM.Guest.Prover hiding valueWord
 
 @[expose] public section
 
@@ -153,7 +151,7 @@ theorem xdHint_msgBytes : (xdHint pk m).msgBytes = m.bytes.toList := by
 
 /-- **The hint's words**: the claim's hint, `R`'s last four bytes. -/
 theorem xdHint_words : (xdHint pk m).Words (fun i ↦ xHonestAt rd p pk e m sig (.h i))
-    (xHonestAt rd p pk e m sig (.rnd 1)) (lowNum (((xdR sig).drop 16).take 4)) := by
+    (xHonestAt rd p pk e m sig (.rnd 1)) (lowNum ((xdR sig).drop 16)) := by
   have hc := claimHint_eq (root := xdRoot pk) (P := xdP pk) (msg := m.bytes.toList)
   have hH : ∀ i, xHonestAt rd p pk e m sig (.h i) = (claimHint (xdRoot pk) (xdP pk) m.bytes.toList).getD i 0 :=
     fun _ ↦ rfl
@@ -174,14 +172,19 @@ theorem xdHint_words : (xdHint pk m).Words (fun i ↦ xHonestAt rd p pk e m sig 
     interval_cases i <;>
       · simp only [xdHint, List.getD_cons_zero, List.getD_cons_succ, Nat.mul_zero, List.drop_zero]
         exact lw _ (by simp)
-  · exact lw _ (by simp)
+  · exact lw _ (by simp [xd_len_R])
 
-theorem rn_lt : lowNum (((xdR sig).drop 16).take 4) < 2 ^ 32 := by
-  have hl : (((xdR sig).drop 16).take 4).length = 4 := by simp [xd_len_R]
-  have := (lowBytesWord_eq (c := ((xdR sig).drop 16).take 4) (by omega)).2.1
-  rw [hl] at this
-  norm_num at this
-  exact this
+/-- The number of `R`'s last four bytes. -/
+def xdRn (sig : Signature) : ℕ := lowNum ((xdR sig).drop 16)
+
+theorem xdRn_spec : xdRn sig < 2 ^ 32 ∧ leBytes (xdRn sig) 4 = (xdR sig).drop 16 := by
+  have hl : ((xdR sig).drop 16).length = 4 := by simp [xd_len_R]
+  have := (lowBytesWord_eq (c := (xdR sig).drop 16) (by omega)).2
+  rwa [hl] at this
+
+/-- **The honest words are what the rows read.** -/
+theorem xdWords : XmssWords (xHonestAt rd p pk e m sig) (xdHint pk m) (xdRn sig) e.val :=
+  ⟨xdHint_ok, xdHint_words, xdRn_spec.1, e.isLt, fun _ _ ↦ rfl⟩
 
 /-! ### The hinted words are in `K` -/
 
@@ -205,12 +208,6 @@ theorem xdH_inK (i : ℕ) : IsInK (xdH pk m i) := by
     isInK_lowBytesWord _, isInK_lowBytesWord _, isInK_lowBytesWord _, isInK_lowBytesWord _,
     isInK_lowBytesWord _⟩
 
-theorem edge_inK (v : List UInt8) (j : ℕ) : IsInK ((keyStream v).2.getD j 0) := by
-  unfold keyStream
-  refine isInK_getD ?_ j
-  simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
-  exact ⟨isInK_lowBytesWord _, isInK_lowBytesWord _⟩
-
 /-- **The hinted words are in `K`.** -/
 theorem xInK_holds : Cmd.SatList rd (xHonestAt rd p pk e m sig) xInK := by
   have hH : ∀ i, xHonestAt rd p pk e m sig (.h i) = xdH pk m i := fun _ ↦ rfl
@@ -218,102 +215,19 @@ theorem xInK_holds : Cmd.SatList rd (xHonestAt rd p pk e m sig) xInK := by
   refine ⟨fun k _ _ ↦ ?_, ?_⟩
   · simp only [Cmd.SatList, Cmd.Sat, Tm.eval, and_true, hH]
     exact ⟨xdH_inK _, xdH_inK _⟩
-  · simp only [Cmd.SatList, Cmd.Sat, Tm.eval, and_true, hH]
-    exact ⟨⟨xdH_inK _, edge_inK _ 0⟩, edge_inK _ 1, edge_inK _ 1⟩
+  · exact ⟨⟨xdH_inK _, isInK_lowBytesWord _⟩, trivial⟩
 
-/-! ### The range rows -/
+/-! ### The range row -/
 
-/-- `y` times a word of `K` has a zero top limb and its limb `1` the word's. -/
-theorem y_mul_ofK (k : K) : y * ofK k = E.ofLimbs 0 k 0 := by
-  have := ofK_add_y_mul_ofK (0 : K) k
-  rwa [ofK_zero, zero_add] at this
-
-theorem y_mul_lowBytesWord_limb1 (c : List UInt8) :
-    (y * lowBytesWord c).limb 1 = K.ofLane (littleEndianLane c 0) := by
-  show (y * ofK _).limb 1 = _
-  rw [y_mul_ofK]
-  rfl
-
-theorem y_mul_limb2 {x : E} (hx : IsInK x) : (y * x).limb 2 = 0 := by
-  obtain ⟨k, rfl⟩ := (isInK_iff _).mp hx
-  rw [y_mul_ofK]
-  rfl
-
-/-- **A range row holds** when its reads are canonical and its output cells hold its value. -/
-theorem rangeRow_holds {ρ : XName → E} {a0 a1 b0 b1 c2 : Tm XName} {o0 o1 : XName}
-    (ha : ((c2.eval ρ).limb 1).lane >>> 16 = 0) (hat : (c2.eval ρ).limb 2 = 0)
-    (h0 : (a0.eval ρ).limb 2 = 0) (hs : SlotTail (a1.eval ρ)) (h1 : (a1.eval ρ).limb 2 = 0)
-    (h2 : (b0.eval ρ).limb 2 = 0) (hu : SlotTail (b1.eval ρ)) (h3 : (b1.eval ρ).limb 2 = 0)
-    (ho0 : (ρ o0).limb 2 = 0) (ho1 : (ρ o1).limb 2 = 0)
-    (hp : placedBytes 0 [ρ o0, ρ o1] = xdSpare (c2.eval ρ) (a0.eval ρ) (a1.eval ρ) (b0.eval ρ) (b1.eval ρ)) :
-    Cmd.Sat rd ρ (rangeRow a0 a1 b0 b1 c2 [.v o0, .v o1]) := by
-  have hins : ([kn 0, kn 0, c2, kn 0, kn 0, kn 0, kn 0, kn 0, kn 0] ++ zeroRun ++ [a0, a1, b0, b1] :
-      List (Tm XName)).map (Tm.eval ρ) =
-      valWords (word 0 0) (word 0 0) (c2.eval ρ) (word 0 0) (word 0 0) (word 0 0) (word 0 0)
-        (a0.eval ρ) (a1.eval ρ) (b0.eval ρ) (b1.eval ρ) := rfl
-  refine ⟨by simp [zeroRun], by simp [keccakOutCount, thFlags_written, placedCells, placedCellsAt, keccakValueBytes], ?_⟩
-  rw [hins]
-  refine (valRow_iff (thFlags_val 0)).mpr ⟨valWords_tops rfl rfl hat rfl rfl rfl rfl h0 h1 h2 h3,
-    ⟨ha, rfl, hs, hu⟩, ?_⟩
-  refine (keccakWrites_placed (thFlags_place 0)).mpr ⟨?_, ?_⟩
-  · intro x hx
-    simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hx
-    rcases hx with rfl | rfl
-    · exact ho0
-    · exact ho1
-  · exact hp
-
-theorem zero_shr16 : ((word 0 0 : E).limb 1).lane >>> 16 = 0 := by decide
-
-theorem xdH_slotTail {i : ℕ} (hi : i < 6) : SlotTail (xdH pk m i) := by
-  unfold xdH
-  rw [claimHint_eq]
-  have hr : ((xdRoot pk).drop 16).length ≤ 4 := by simp [xd_len_root]
-  interval_cases i <;> exact slotTail_lowBytesWord (by simp [xd_len_root])
-
-theorem xdH_limb2 (i : ℕ) : (xdH pk m i).limb 2 = 0 := (xdH_inK i).2
-
-theorem xdSpare_length (c2 a0 a1 b0 b1 : E) : (xdSpare c2 a0 a1 b0 b1).length = 20 :=
-  length_outputValue _
-
-/-- **The range rows hold.** -/
-theorem xRanges_holds : Cmd.SatList rd (xHonestAt rd p pk e m sig) xRanges := by
-  have hH : ∀ i, xHonestAt rd p pk e m sig (.h i) = xdH pk m i := fun _ ↦ rfl
-  have hsp : ∀ j, xHonestAt rd p pk e m sig (.spare j) =
-      (bytesCells (xdSpareOf pk e m sig (j / 2))).getD (j % 2) 0 := fun _ ↦ rfl
-  have hspP : ∀ r, placedBytes 0 [xHonestAt rd p pk e m sig (.spare (2 * r)),
-      xHonestAt rd p pk e m sig (.spare (2 * r + 1))] = xdSpareOf pk e m sig r := fun r ↦ by
-    rw [hsp, hsp, show 2 * r / 2 = r by omega, show (2 * r + 1) / 2 = r by omega,
-      show 2 * r % 2 = 0 by omega, show (2 * r + 1) % 2 = 1 by omega]
-    refine placedBytes_bytesCells ?_
-    unfold xdSpareOf
-    exact xdSpare_length _ _ _ _ _
-  have hso : ∀ j, (xHonestAt rd p pk e m sig (.spare j)).limb 2 = 0 := fun j ↦ by
-    rw [hsp]
-    exact bytesCells_limb2' _ _
-  obtain ⟨c, hc, hedge⟩ := keyStream_edge1 (length_xdEnds pk e m sig)
-  have he1 : xHonestAt rd p pk e m sig (.edge 1) = lowBytesWord c := hedge
-  have hnone : (((kn 0 : Tm XName)).eval (xHonestAt rd p pk e m sig)).limb 2 = 0 := rfl
-  have hr0 : ((xHonestAt rd p pk e m sig (.rnd 0))).limb 2 = 0 := bytesCells_limb2' _ _
-  have hr1 : ((xHonestAt rd p pk e m sig (.rnd 1))).limb 2 = 0 := bytesCells_limb2' _ _
-  have hrt : SlotTail (xHonestAt rd p pk e m sig (.rnd 1)) :=
-    slotTail_lowBytesWord (c := ((xdR sig).drop 16).take 4) (by simp)
-  have T := fun i (hi : i < 6) ↦ xdH_slotTail (pk := pk) (m := m) hi
-  have Z := fun i ↦ xdH_limb2 (pk := pk) (m := m) i
-  refine ⟨?_, ?_, ?_, ?_, trivial⟩
-  · refine rangeRow_holds ?_ ?_ (Z 0) (T 1 (by norm_num)) (Z 1) (Z 1) (T 2 (by norm_num)) (Z 2)
-      (hso 0) (hso 1) (hspP 0)
-    · show (((y * xHonestAt rd p pk e m sig (.edge 1))).limb 1).lane >>> 16 = 0
-      rw [he1, y_mul_lowBytesWord_limb1]
-      exact leLane_shr16 hc
-    · show ((y * xHonestAt rd p pk e m sig (.edge 1))).limb 2 = 0
-      rw [he1]
-      exact y_mul_limb2 (isInK_lowBytesWord _)
-  · exact rangeRow_holds zero_shr16 hnone (Z 2) (T 3 (by norm_num)) (Z 3) (Z 3) (T 4 (by norm_num))
-      (Z 4) (hso 2) (hso 3) (hspP 1)
-  · exact rangeRow_holds zero_shr16 hnone (Z 4) (T 5 (by norm_num)) (Z 5) hnone (T 0 (by norm_num))
-      (Z 0) (hso 4) (hso 5) (hspP 2)
-  · exact rangeRow_holds zero_shr16 hnone hr0 hrt hr1 hr0 hrt hr1 (hso 6) (hso 7) (hspP 3)
+/-- **The range row holds.** -/
+theorem xRange_holds : xRange.Sat rd (xHonestAt rd p pk e m sig) := by
+  have c := xdWords (rd := rd) (p := p) (pk := pk) (e := e) (m := m) (sig := sig)
+  have hp : ∀ i < 5, ∃ n < 2 ^ 32, (xh i).eval (xHonestAt rd p pk e m sig) = word n 0 :=
+    fun i hi ↦ ⟨_, c.ok.p i hi, c.words.p i hi⟩
+  refine rangeRow_complete (by decide) ?_ rfl
+  simp only [List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
+  exact ⟨hp 0 (by decide), hp 1 (by decide), hp 2 (by decide), hp 3 (by decide), hp 4 (by decide),
+    _, c.rn_lt, c.words.r⟩
 
 /-! ### The claim's cells -/
 
@@ -345,69 +259,16 @@ theorem xClaim_holds (hc : ∀ i < 5, LoadHolds rd p i ((cellsOfBytes (Node.Lean
 
 /-! ### The digest's row -/
 
-theorem xh_frame0_word : wordN (guest_const% LX_FRAME0) = word (2 ^ 32 * 1701581312) 0 := by
-  norm_num [wordN]
-
-theorem xh_frame_word : wordN (guest_const% LX_FRAME) = cellOf 3547239273752718945 212436070454 := by
-  norm_num [wordN, cellOf, word, K.ofBits_zero]
-
-theorem xh_idx_bytes {n : ℕ} (he : n < 2 ^ 32) :
-    n = n % 256 + 256 * (n / 2 ^ 8 % 256) + 65536 * (n / 2 ^ 16 % 256) + 16777216 * (n / 2 ^ 24 % 256) := by
-  omega
-
 /-- **The digest's row holds.** -/
-theorem xDigCmd_holds : Cmd.Sat rd (xHonestAt rd p pk e m sig) xDigCmd := by
-  set ρ := xHonestAt rd p pk e m sig with hρ
-  have he : e.val < 2 ^ 32 := e.isLt
-  have hhis : ∀ k < 4, ρ (.his k) = word (e.val / 2 ^ (8 * k)) 0 := fun _ _ ↦ rfl
-  have hw := xdHint_words (rd := rd) (p := p) (pk := pk) (e := e) (m := m) (sig := sig)
-  have ho := xdHint_ok (pk := pk) (m := m)
-  have hrn := rn_lt (sig := sig)
-  have hins : ([xRnd 0, xDg1, xDg2, xDg3, cn (guest_const% LX_FRAME), xDg5, xDg6, xDg7, kClose] ++ zeroRun ++
-      zeroRun : List (Tm XName)).map (Tm.eval ρ) =
-      digestWords (ρ (.rnd 0)) (gdg1 (fun i ↦ ρ (.h i)) (ρ (.rnd 1))) (gdg2 (fun i ↦ ρ (.h i)))
-        (gdg3 (fun i ↦ ρ (.h i)) (wordN (guest_const% LX_FRAME0))) (wordN (guest_const% LX_FRAME))
-        (gdg5 (fun i ↦ ρ (.h i))) (gdg6 (fun i ↦ ρ (.h i))) (gdg7 (fun i ↦ ρ (.h i)) (xTail.eval ρ)) := rfl
-  refine ⟨by simp [zeroRun], by simp [keccakOutCount, KeccakFlagBits.written, placedCells, placedCellsAt, keccakValueBytes], ?_⟩
-  show KeccakHolds digestFlags (List.map (Tm.eval ρ) _) _
-  rw [hins, xh_frame0_word, xh_frame_word, xh_xTail_word he hhis]
-  have hD := length_xdD pk e m sig
-  have hrl : (((xdR sig).drop 16).take 4).length = 4 := by simp [xd_len_R]
-  have hR : littleEndianBytes 20 sig.fields.randomizer =
-      cellBytes (ρ (.rnd 0)) ++ leBytes (lowNum (((xdR sig).drop 16).take 4)) 4 := by
-    refine (sig_randomizer_bytes sig).trans ?_
-    have h1 : cellBytes (ρ (.rnd 0)) = (xdR sig).take 16 := by
-      show cellBytes (cellOfBytes ((xdR sig).take 16)) = _
-      rw [cellBytes_cellOfBytes]
-      exact padN_of_length (by simp [xd_len_R])
-    have h2 : leBytes (lowNum (((xdR sig).drop 16).take 4)) 4 = (xdR sig).drop 16 := by
-      have := (lowBytesWord_eq (c := ((xdR sig).drop 16).take 4) (by omega)).2.2
-      rw [hrl] at this
-      rw [this]
-      exact List.take_of_length_le (by simp [xd_len_R])
-    rw [h1, h2]
-    exact (List.take_append_drop 16 (xdR sig)).symm
-  have hP : littleEndianBytes 20 pk.fields.parameter = (xdHint pk m).pBytes :=
-    (pk_parameter_bytes pk).trans xdHint_pBytes.symm
-  have hroot : littleEndianBytes 20 pk.fields.root = (xdHint pk m).rootBytes :=
-    (pk_root_bytes pk).trans xdHint_rootBytes.symm
-  have hM : m.bytes.toList = (xdHint pk m).msgBytes := xdHint_msgBytes.symm
-  refine (xmssDigest_iff (hv := fun i ↦ ρ (.h i)) (r := ρ (.rnd 1)) (d0 := ρ (.rnd 0))
-    (f := 1701581312) (a := 3547239273752718945) (b := 212436070454) ho hw hrn (by norm_num)
-    (by norm_num) (by norm_num) (Nat.mod_lt _ (by norm_num)) (Nat.mod_lt _ (by norm_num))
-    (Nat.mod_lt _ (by norm_num)) (Nat.mod_lt _ (by norm_num)) frame_numbers
-    (P := pk.fields.parameter) (root := pk.fields.root) (M := m) (R := sig.fields.randomizer) (k := e)
-    hR hP hroot hM (xh_idx_bytes he)).mpr ⟨rfl, ?_, ?_⟩
-  · intro x hx
-    simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hx
-    rcases hx with rfl | rfl <;> rfl
-  · refine (placedBytes_enc hD).trans ?_
-    exact (xdD_digest pk e m sig).symm
+theorem xDigCmd_holds : xDigCmd.Sat rd (xHonestAt rd p pk e m sig) := by
+  refine (xdWords.digest_row xdHint_msgBytes.symm).mpr ⟨rfl, ?_⟩
+  have hR : cellBytes (xHonestAt rd p pk e m sig (.rnd 0)) ++ leBytes (xdRn sig) 4 = xdR sig := by
+    rw [show xHonestAt rd p pk e m sig (.rnd 0) = cellOfBytes ((xdR sig).take 16) from rfl, cellBytes_cellOfBytes,
+      padN_of_length (by simp [xd_len_R]), xdRn_spec.2, List.take_append_drop]
+  rw [hR, xdHint_pBytes, xdHint_rootBytes]
+  rfl
 
 end P
-
-
-
 
 end
 end LeanVM.Guest.B1.Sig

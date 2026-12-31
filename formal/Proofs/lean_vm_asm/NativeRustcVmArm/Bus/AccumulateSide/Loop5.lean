@@ -41,12 +41,12 @@ theorem tablePaddingWeight (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     {j : Nat} (hj : j < bl.length) {m : MachineData}
     (hst : St m0 (TV SL m0 L rows bl Fm j) tableAddKept m)
     (hg : FormBufAt m.dmem m0.regs.X2.toBitVec (gf m0 (BA L rows bl) j))
-    (hsel : NativeRustcVm.EWAt m.dmem (frameWord m0 248) (tsl SL m0 j))
+    (hsel : NativeRustcVm.EWAt m.dmem (frameWord m0 637) (tsl SL m0 j))
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm (j + 1)).1)
     {R : MachineState → Prop}
     (cont : ∀ m', St m0 (TV SL m0 L rows bl Fm j) tablePadKept m' →
       FormBufAt m'.dmem m0.regs.X2.toBitVec (gf m0 (BA L rows bl) j) →
-      NativeRustcVm.EWAt m'.dmem (frameWord m0 248) (tsl SL m0 j) →
+      NativeRustcVm.EWAt m'.dmem (frameWord m0 637) (tsl SL m0 j) →
       NativeRustcVm.EWAt m'.dmem (frameWord m0 224) (pw m0 (BA L rows bl) j) →
       FormsAt m'.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm (j + 1)).1 →
       Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b31Offset)⟩) :

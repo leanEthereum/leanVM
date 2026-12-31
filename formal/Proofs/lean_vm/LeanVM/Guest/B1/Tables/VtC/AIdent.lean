@@ -111,22 +111,22 @@ theorem vt_freshR {rd : Reader} {σ : Val} (h : VtHS 0 (pos% «verify_tables» "
   obtain ⟨⟨l3, p3⟩, -⟩ := f3
   obtain ⟨⟨l4, p4⟩, -⟩ := f4
   obtain ⟨⟨l5, p5⟩, -⟩ := f5
-  have hz := vt_padRunS h (by decide)
+  have hz : σ (.n vtZ) = 0 := (vt_padRunS h (by decide)).2.1
   -- the first permutation, from the pointer's five loads
   obtain ⟨_, hl⟩ := h.sliceAt (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0")
     (stLoadT (.n (val% «verify_tables» "sp@1")) (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0")) (by decide +kernel)
   rw [holds_stLoadT] at hl
   have r1 := vt_rate_words (bs := [(val% «verify_tables» "x@1"), (val% «verify_tables» "x@2"), (val% «verify_tables» "x@3"), (val% «verify_tables» "x@4")])
-    (by simp) (by simp) hz (by decide) fun b hb ↦ by
+    (by simp) hz fun b hb ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
       rcases hb with rfl | rfl | rfl | rfl <;> assumption
   have r2 := vt_rate_words (bs := [(val% «verify_tables» "x@5"), (val% «verify_tables» "x@6")])
-    (by simp) (by simp) hz (by decide) fun b hb ↦ by
+    (by simp) hz fun b hb ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
       rcases hb with rfl | rfl <;> assumption
-  have k1 := perm_ptr (o := (val% «verify_tables» "nxt[0]@1")) (z := vtZ) (length_rateIns (by simp)
+  have k1 := perm_ptr (o := (val% «verify_tables» "nxt[0]@1")) (length_rateIns (by simp)
     (by simp [length_vtCells]) _) r1 ht hl.1 (h.sliceAt (pos% «verify_tables» "nxt[0]@1") _ (by decide +kernel))
-  have k2 := perm_next (o := (val% «verify_tables» "nxt[0]@2")) (z := vtZ) (length_rateIns (by simp)
+  have k2 := perm_next (o := (val% «verify_tables» "nxt[0]@2")) (length_rateIns (by simp)
     (by simp [length_vtCells]) _) r2 k1 (h2.sliceAt (pos% «verify_tables» "nxt[0]@2") _ (by decide +kernel))
   obtain ⟨_, hc⟩ := h2.sliceAt (pos% «verify_tables» "challenge@1~0")
     (challengeT (.n (val% «verify_tables» "nxt[0]@2")) (.n ((val% «verify_tables» "nxt[0]@2") + 1)) (val% «verify_tables» "challenge@1~0")) (by decide +kernel)
@@ -159,7 +159,7 @@ abbrev vtPiHi : ℕ := (pos% «verify_tables» "challenge@2~0") + 3
 
 /-- **`keccak_claims`' challenge's permutation's run**, from the state `S` the evaluations' first
 permutation reads. -/
-theorem vt_piR {rd : Reader} {σ : Val} (hF : VtF rd σ) (hz : PadRunOk σ (vtZ - 1))
+theorem vt_piR {rd : Reader} {σ : Val} (hF : VtF rd σ) (hz : σ (.n vtZ) = 0)
     (h : VtHS vtLastAt vtPiHi rd σ) {S : KeccakState} (hc : (vtStateIn 0).map σ = capOf S) :
     σ (.n (val% «verify_tables» "challenge@2")) = (vtEvalFs S σ).squeeze.1 ∧
       RunOf σ (vRun vtLastOut 13) (vtEvalFs S σ).squeeze.2.state := by

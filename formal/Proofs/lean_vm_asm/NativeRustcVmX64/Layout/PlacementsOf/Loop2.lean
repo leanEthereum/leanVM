@@ -6,7 +6,7 @@ public import NativeRustcVmX64.Layout.PlacementsOf.Mid
 # `placements_of` on x86-64: the second loop (`b18` to `b20`)
 
 At the head (`I2 m0 i`) the offsets of the first `i` stacked columns are copied into `offsets`; a
-turn (`turn2`, `b18`, `b19`) copies the `i`th, `loop2` all `106`; `b20` starts the third loop at
+turn (`turn2`, `b18`, `b19`) copies the `i`th, `loop2` all `99`; `b20` starts the third loop at
 column `0` (`to3`, `I3 m0 0 0`).
 -/
 
@@ -31,7 +31,7 @@ structure Kept3 (m0 : MachineData) (n : Nat) (d : MachineData) : Prop where
   rbp : reg d .rbp = rodataAddr .keccakVirtual
   r12 : reg d .r12 = kk m0
   r13 : (reg d .r13).toNat = log2Ceil (sumF (κ m0) 0)
-  r14 : (reg d .r14).toNat = 106
+  r14 : (reg d .r14).toNat = 99
   sizes : SizesAt m0 d.dmem
   offs : ∀ c ∈ blockList, WordAt d.dmem (off (fb m0) (2560 + 8 * c))
     (sumF (κ m0) (keyF (κ m0) c)).toUInt64
@@ -52,14 +52,14 @@ public section
 variable [Host] {k : Nat} {m0 : MachineData}
 
 /-- **A turn of the second loop**: the offset of stacked column `i` copied into `offsets`. -/
-theorem turn2 (hp : Placed code k) (hF : Facts m0) {i : Nat} (hi : i < 106) {st : MachineState}
+theorem turn2 (hp : Placed code k) (hF : Facts m0) {i : Nat} (hi : i < 99) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b18Offset)) (hI : I2 m0 i st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ (i + 1 < 106 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b18Offset) ∧
-      I2 m0 (i + 1) s.data) ∨ (i + 1 = 106 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b20Offset) ∧ I2 m0 106 s.data)) st := by
+    Eventually (step1 Host.exe) (fun s ↦ (i + 1 < 99 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b18Offset) ∧
+      I2 m0 (i + 1) s.data) ∨ (i + 1 = 99 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b20Offset) ∧ I2 m0 99 s.data)) st := by
   have hrsp := hF.rsp
   have hbl : i < blockList.length := by rw [blockList_length]; exact hi
   set c := blockList[i] with hc
-  have hclt : c < 208 := lt_of_mem_blockList (List.getElem_mem _)
+  have hclt : c < 261 := lt_of_mem_blockList (List.getElem_mem _)
   have hfb := hF.fb_toNat
   -- `b18`: `c = block_cols[i]`
   have p0 := hF.part (o := 864 + 8 * i) (l := 8) hI.b (by omega)
@@ -82,7 +82,7 @@ theorem turn2 (hp : Placed code k) (hF : Facts m0) {i : Nat} (hi : i < 106) {st 
     load_ofMachine (o := 0) rfl (by rw [off_zero]; exact hI.cols i hi)
   have hc64 : c.toUInt64.toBitVec.toNat = c := toNat_toUInt64 (by omega)
   simp only [PcOk] at hpc1
-  obtain ⟨-, hno1⟩ := pc_of (P := ¬ c < 208) hpc1 (by
+  obtain ⟨-, hno1⟩ := pc_of (P := ¬ c < 261) hpc1 (by
     rw [SBool.eval, ult_eval, hld, hc64, decide_not]; rfl)
   have hK1 := fun r (hr : r ∈ Reg64.rax :: cs) ↦ kreg hm1 hK18 hr
   have hcx1 : (reg st1.data .rcx).toNat = c := by
@@ -174,15 +174,15 @@ theorem turn2 (hp : Placed code k) (hF : Facts m0) {i : Nat} (hi : i < 106) {st 
         · have hne : blockList[q]'(by rw [blockList_length]; exact hq) ≠ c := fun he ↦ by
             have := (List.Nodup.getElem_inj_iff hnd).mp he
             omega
-          have hqlt : blockList[q]'(by rw [blockList_length]; exact hq) < 208 :=
+          have hqlt : blockList[q]'(by rw [blockList_length]; exact hq) < 261 :=
             lt_of_mem_blockList (List.getElem_mem _)
           exact keep (by omega) (by omega) (hd1 ▸ hI.done q hq h')
         · obtain rfl : q = i := by omega
           exact hnew⟩
   simp only [PcOk] at hpc2
-  obtain ⟨hy, hno⟩ := pc_of (P := ¬ 106 = i + 1) hpc2 (by
+  obtain ⟨hy, hno⟩ := pc_of (P := ¬ 99 = i + 1) hpc2 (by
     rw [SBool.eval, eq_eval, decide_not]
-    have e1 : ((Sym.reg .r14).eval env).toNat = 106 := by
+    have e1 : ((Sym.reg .r14).eval env).toNat = 99 := by
       show (reg st1.data .r14).toNat = _; rw [hK1 .r14 (by simp [cs])]; exact hI.r14
     have e2 : ((Sym.bin .add .W64 (.reg .rax) (.lit 1)).eval env).toNat = i + 1 := by
       show (BinOp.apply .add .W64 (reg st1.data .rax) (BitVec.ofNat 64 1)).toNat = _
@@ -190,24 +190,24 @@ theorem turn2 (hp : Placed code k) (hF : Facts m0) {i : Nat} (hi : i < 106) {st 
         BitVec.toNat_ofNat]
       omega
     rw [e1, e2])
-  by_cases hl : i + 1 = 106
+  by_cases hl : i + 1 = 99
   · exact .done _ (.inr ⟨hl, hno (by omega), hl ▸ hI2⟩)
   · exact .done _ (.inl ⟨by omega, (hy (by omega)).trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_13_at), hI2⟩)
 
 /-- **The second loop**, to `b20`. -/
-theorem loop2 (hp : Placed code k) (hF : Facts m0) {i : Nat} (hi : i < 106) {st : MachineState}
+theorem loop2 (hp : Placed code k) (hF : Facts m0) {i : Nat} (hi : i < 99) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b18Offset)) (hI : I2 m0 i st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b20Offset) ∧ I2 m0 106 s.data) st :=
-  Sym.loop (fun n s ↦ ∃ i, i < 106 ∧ 106 - i = n ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b18Offset) ∧ I2 m0 i s.data)
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b20Offset) ∧ I2 m0 99 s.data) st :=
+  Sym.loop (fun n s ↦ ∃ i, i < 99 ∧ 99 - i = n ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b18Offset) ∧ I2 m0 i s.data)
     (fun n s ⟨i, hi, hn, hpc, hI⟩ ↦ Eventually.mono (turn2 hp hF hi hpc hI) fun s' h ↦ by
       rcases h with ⟨hlt, hpc', hI'⟩ | ⟨-, hpc', hI'⟩
-      · exact Or.inr ⟨106 - (i + 1), by omega, i + 1, hlt, rfl, hpc', hI'⟩
+      · exact Or.inr ⟨99 - (i + 1), by omega, i + 1, hlt, rfl, hpc', hI'⟩
       · exact Or.inl ⟨hpc', hI'⟩)
     ⟨i, hi, rfl, hpc, hI⟩
 
 /-- **`b20`**: the third loop's head. -/
 theorem to3 (hp : Placed code k) (hF : Facts m0) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b20Offset)) (hI : I2 m0 106 st.data) :
+    (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b20Offset)) (hI : I2 m0 99 st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b24Offset) ∧ I3 m0 0 0 s.data) st := by
   obtain ⟨hok, hmem, hax, h15, hK⟩ := ok_b20
   refine step0 hF (b20_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b20 nofun hpc hI.b hok

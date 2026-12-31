@@ -120,15 +120,23 @@ def readOfFlagC (b : ℕ) : Option KeccakLayout :=
   else if b = 32 then some (.packed 2) else if b = 64 then some (.packed 3)
   else if b = 128 then some (.packed 4) else none
 
-/-- The write mode of the flag `256 · b`. -/
-def writeOfFlagC (b : ℕ) : Option KeccakWrite :=
-  if b = 1 then some (.state .even) else if b = 2 then some (.state .odd)
-  else if b = 4 then some (.state (.packed 0)) else if b = 8 then some (.state (.packed 1))
-  else if b = 16 then some (.state (.packed 2)) else if b = 32 then some (.state (.packed 3))
-  else if b = 64 then some (.state (.packed 4)) else if b = 128 then some .two
-  else if b = 256 then some .value else if b = 512 then some (.cut 0)
+/-- The output layout of a written state of the flag `256 · b`. -/
+def stateOfFlagC (b : ℕ) : Option KeccakOutLayout :=
+  if b = 1 then some .even else if b = 2 then some .odd else if b = 4 then some (.packed 0)
+  else if b = 8 then some (.packed 1) else if b = 16 then some (.packed 2)
+  else if b = 32 then some (.packed 3) else if b = 64 then some (.packed 4) else none
+
+/-- The write mode of the flag `256 · b`, but for a written state. -/
+def valueOfFlagC (b : ℕ) : Option KeccakWrite :=
+  if b = 128 then some .two else if b = 256 then some .value else if b = 512 then some (.cut 0)
   else if b = 1024 then some (.cut 1) else if b = 2048 then some (.cut 2)
   else if b = 4096 then some (.cut 3) else if b = 8192 then some (.cut 4) else none
+
+/-- The write mode of the flag `256 · b`. -/
+def writeOfFlagC (b : ℕ) : Option KeccakWrite :=
+  match stateOfFlagC b with
+  | some out => some (.state out)
+  | none => valueOfFlagC b
 
 theorem readOfFlagC_iff {b : ℕ} {l : KeccakLayout} :
     readOfFlagC b = some l ↔ b = readFlagNat l := by
@@ -146,7 +154,13 @@ theorem writeOfFlagC_iff {b : ℕ} {m : KeccakWrite} :
   constructor
   · intro h
     unfold writeOfFlagC at h
-    split_ifs at h <;> cases h <;> subst b <;> rfl
+    split at h
+    · rename_i out hout
+      cases h
+      unfold stateOfFlagC at hout
+      split_ifs at hout <;> cases hout <;> subst b <;> rfl
+    · unfold valueOfFlagC at h
+      split_ifs at h <;> cases h <;> subst b <;> rfl
   · intro h
     have key : ∀ m, writeOfFlagC (writeFlagNat m / 256) = some m := by
       rintro ((_ | _ | p) | _ | _ | p)
@@ -174,7 +188,8 @@ theorem keccakFlagsC_iff {w : K} {f : KeccakFlags} :
         writeOfFlagC (w.lane.toNat / 256) = some write := by
     unfold keccakFlagsC
     cases readOfFlagC (w.lane.toNat % 256) <;> cases writeOfFlagC (w.lane.toNat / 256) <;> simp
-  rw [h, readOfFlagC_iff, writeOfFlagC_iff, flagsNat]
+  rw [h, readOfFlagC_iff, writeOfFlagC_iff]
+  change _ ↔ _ = readFlagNat read + writeFlagNat write
   omega
 
 theorem keccakFlagsWritten (w : K) : keccakFlags? w = keccakFlagsC w := by
@@ -197,7 +212,7 @@ theorem tablesLength : LeanVM.Protocol.Verifier.tables.length = 6 := by decide +
 literals. -/
 
 open LeanVM.Protocol.Verifier in
-theorem tableWidthsLit : tableWidths = [15, 15, 8, 13, 14, 190] := by decide +kernel
+theorem tableWidthsLit : tableWidths = [15, 15, 8, 13, 14, 189] := by decide +kernel
 
 open LeanVM.Protocol.Verifier in
 theorem globalColumnBasesLit : globalColumnBases = [6, 21, 36, 44, 57, 71] := by
@@ -208,7 +223,7 @@ theorem columnKappasLit (logMemory logBytecode : ℕ) (tableLogHeights : List �
     columnKappas logMemory logBytecode tableLogHeights =
       [logMemory, logMemory, logMemory, logMemory, logBytecode,
           tableLogHeights.getD opKeccak 0 + qkeccakSlotBits] ++
-        [(15, 0), (15, 1), (8, 2), (13, 3), (14, 4), (190, 5)].flatMap fun p ↦
+        [(15, 0), (15, 1), (8, 2), (13, 3), (14, 4), (189, 5)].flatMap fun p ↦
           List.replicate p.1 (tableLogHeights.getD p.2 0) := by
   have e : tables.flatMap (fun t ↦ List.replicate t.width (tableLogHeights.getD t.opcode 0)) =
       (tables.map fun t ↦ (t.width, t.opcode)).flatMap

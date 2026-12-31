@@ -37,7 +37,7 @@ private theorem depth_fits (h : VerifyBusBalancePre a s0 L pub m0) : (pushL L).d
     · decide
     · exact (pre_lay h).log_memory_le
     · exact (pre_lay h).log_bytecode_le) (pre_lay h).heights_le
-  have hlen : sizes.length = 60 := by
+  have hlen : sizes.length = 56 := by
     rw [NativeRustcVmX64.Bus.BusLayout.length_szs, side0_len]
     rfl
   rw [(NativeVm.Math.Layout.stackOffsets_spec _).1, NativeRustcVmX64.Bus.BusLayout.sum_range_pow]

@@ -158,7 +158,7 @@ theorem sorted (hp : Placed code k)
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b17Offset) ∧ Loop m0 0 s.data) st := by
   obtain ⟨hpc, hR⟩ := h
   have hS : StackOk m0 912 := hpre.1
-  have hn : n m0 ≤ 106 := hpre.2.1
+  have hn : n m0 ≤ 99 := hpre.2.1
   have hrs := hpre.2.2.1
   have hsoff : OffStack m0 m0.regs.X0.toBitVec (8 * m0.regs.X1.toNat) 912 := hpre.2.2.2.1
   have hro := hpre.2.2.2.2.1
@@ -246,7 +246,7 @@ theorem stackOffsets_spec (hp : Placed code k)
     Spec (label NativeRustcVmArm.Vm.StackOffsets.entryLabel) StackOffsetsPre StackOffsetsPost := by
   intro m0 hpre
   have hS : StackOk m0 912 := hpre.1
-  have hn : n m0 ≤ 106 := hpre.2.1
+  have hn : n m0 ≤ 99 := hpre.2.1
   have hcapd : cap m0 = m0.regs.X3.toNat := rfl
   have hnd : n m0 = m0.regs.X1.toNat := rfl
   rw [lbl_entry hp]

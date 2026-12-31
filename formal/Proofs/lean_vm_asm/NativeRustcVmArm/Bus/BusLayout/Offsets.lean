@@ -142,7 +142,7 @@ theorem offsets_run (hp : Placed code k)
   obtain ⟨hres, hch4, -⟩ := hq4
   rw [hnats] at hres
   simp only [e3x1, e3x3, e3x2] at hres hch4
-  have hfit : nf m0 + bl.length ≤ 60 ∧ OffsetsFit (S L bl m0).toArray :=
+  have hfit : nf m0 + bl.length ≤ 56 ∧ OffsetsFit (S L bl m0).toArray :=
     ⟨hn, offsetsFit (pre_S_le hpre) (by rw [S_length]; exact hn)⟩
   rw [ite_eq_left_of_eq_true _ _ (eq_true hfit)] at hres
   obtain ⟨hx0, hx1, hoffs⟩ := hres

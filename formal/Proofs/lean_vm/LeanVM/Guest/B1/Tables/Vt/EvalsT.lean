@@ -30,7 +30,7 @@ first value; its state cells `8 .. 12` are the previous one's outputs, the first
 the table sumcheck's sponge pointer `vtSp` (`vtCapT`). `vtLastT`: the permutation after the
 evaluations past the last fourth; its challenge is the public input's, and `vtPtrT` takes the address
 of its output run. Every
-permutation's value slots read the padding run's zero `vtZ`. The data is written by
+missing rate cell reads the padding run's zero `vtZ`. The data is written by
 `scripts/b1c-vt/genevals.py`.
 -/
 
@@ -110,7 +110,7 @@ abbrev vtCapAt : ℕ := 2358
 /-- The first value read through it: cell `8` of its state. -/
 abbrev vtCap0 : ℕ := 2318
 
-/-- The zero of the padding run: the value slots every permutation reads. -/
+/-- The zero of the padding run, which every missing rate cell reads. -/
 abbrev vtZ : ℕ := 2233
 
 /-- The last permutation's position. -/
@@ -159,13 +159,13 @@ def vtRate (k n : ℕ) : List V := vtCells ((List.range n).map fun i ↦ vtEvB (
 
 /-- Permutation `j`'s statement. -/
 def vtPermT (j : ℕ) : Stmt :=
-  permA (rateIns 4 (vtRate (4 * j) 4) vtZ ++ vtStateIn j) (vRun (vtPermData.getD j (0, 0)).2 13) vtZ
+  permA (rateIns 4 (vtRate (4 * j) 4) vtZ ++ vtStateIn j) (vRun (vtPermData.getD j (0, 0)).2 13)
 
 /-- The last permutation: the rate cells of the evaluations past the last fourth; `keccak_claims`' challenge at
 `vtLastOut`. -/
 def vtLastT : Stmt :=
   permA (rateIns vtNLast (vtRate (4 * vtNPerm) vtNLast) vtZ ++ vtStateIn vtNPerm)
-    (vRun vtLastOut 13) vtZ
+    (vRun vtLastOut 13)
 
 /-- The address of the last permutation's output run, which the function returns. -/
 def vtPtrT : Stmt := addrT vtPtr (vRun vtLastOut 13)
