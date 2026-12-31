@@ -49,11 +49,13 @@
 //! sumcheck's xi ranges do, so every claim carries a distinct power (the
 //! batching step of `thm:rbr`).
 
+use std::borrow::Cow;
+
 use fiat_shamir_prover::{GrindFailed, ProverState};
 use primitives::field::{F64, F192, powers};
 
 use super::ring_switch;
-use super::whir::{ProverData, TreeHash};
+use super::whir::{Oracle, ProverData, TreeHash};
 use verifier::{MAX_STACKED_CLAIMS, WhirConfig};
 
 mod basis;
@@ -225,7 +227,8 @@ pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
 
     // 4. One WHIR over the full stack against the combined claim (the
     //    prover takes the stack; no copy).
-    super::whir::recursive_prover_with_prepared_basis(config, stack, initial_basis, target, prover_data, None, ps)
+    let (stack, oracle) = (stack.into(), prover_data.into());
+    super::whir::recursive_prover_with_prepared_basis(config, stack, initial_basis, target, oracle, None, ps)
 }
 
 /// Open the stack `stack`, committed in `prover_data`, at the point claim `claim`, in one WHIR opening on `config`, with
@@ -244,20 +247,22 @@ pub fn open_point<const N: usize, H: TreeHash<N>>(
     open_oracle(ps, config, prover_data, stack, claim, None)
 }
 
-/// [`open_point`] whose deeper levels keep no codeword of more than `keep_deeper` bytes where the opening can rebuild
-/// the rows a query reads, and with no `keep_deeper` every codeword.
+/// [`open_point`] of a commitment owned or lent, and its stack owned or lent. A deeper level keeps no codeword of more
+/// than `keep_deeper` bytes where the opening can rebuild the rows a query reads, and with no `keep_deeper` it keeps
+/// every codeword.
 ///
 /// # Errors
 ///
 /// [`GrindFailed`] if a grind finds no nonce below [`fiat_shamir_prover::GRIND_TRIES`].
-pub(crate) fn open_oracle<const N: usize, H: TreeHash<N>>(
+pub fn open_oracle<'a, const N: usize, H: TreeHash<N>>(
     ps: &mut ProverState,
     config: &WhirConfig,
-    oracle: ProverData<N, H>,
-    stack: Vec<F64>,
+    oracle: impl Into<Oracle<'a, N, H>>,
+    stack: impl Into<Cow<'a, [F64]>>,
     claim: StackClaim,
     keep_deeper: Option<usize>,
 ) -> Result<(), GrindFailed> {
+    let (oracle, stack) = (oracle.into(), stack.into());
     let log_n = config.log_n;
     assert!(claim.range().1 <= 1 << log_n, "the claim must live inside the stack");
     let target = claim.value();
@@ -415,7 +420,7 @@ mod tests {
                     &ring,
                     &rings,
                 );
-                let mut lanes = LaneRounds::new(stack.clone(), projected, lane_block);
+                let mut lanes = LaneRounds::new(stack.clone().into(), projected, lane_block);
                 let context =
                     format!("lane_vars={lane_vars}, lanes={lanes_count}, qkeccak_vars={qkeccak_vars}, offset={offset}");
                 // The reference: the stack and the weight coefficient by coefficient, lanes interleaved, the stack's

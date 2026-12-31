@@ -11,6 +11,10 @@ workspace = true
 [dependencies]
 # The prover, in the fastest CPU tier the build holds.
 dispatch.workspace = true
+# The prover with options (`options`), in the build's own tier.
+fiat_shamir_prover.workspace = true
+pcs.workspace = true
+primitives.workspace = true
 tracing.workspace = true
 verifier.workspace = true
 

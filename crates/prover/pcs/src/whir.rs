@@ -30,8 +30,10 @@ use fiat_shamir_prover::{GrindFailed, ProverState};
 use primitives::field::{Acc8, F64, F192, F192Unreduced, F192x8, fold_pairs8_ext, msg_terms8_ext, powers};
 use primitives::hash::OUT_LEN;
 use primitives::multilinear::{eq_table, interp};
+use std::borrow::Cow;
 use std::marker::PhantomData;
 use std::mem::MaybeUninit;
+use std::ops::Deref;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use verifier::{INITIAL_FOLDING_FACTOR, QUERY_GRINDING_BITS, WhirConfig};
@@ -104,6 +106,36 @@ impl<const N: usize, H> ProverData<N, H> {
             codeword => self.ntt.rows(codeword, stack, positions),
         };
         split.rows_at(&self.ntt, positions, &dense)
+    }
+}
+
+/// A commitment an opening takes: owned, which the opening drops once nothing reads it, or borrowed, which a later
+/// opening reuses.
+pub enum Oracle<'a, const N: usize = OUT_LEN, H = Keccak256> {
+    Owned(Box<ProverData<N, H>>),
+    Borrowed(&'a ProverData<N, H>),
+}
+
+impl<const N: usize, H> Deref for Oracle<'_, N, H> {
+    type Target = ProverData<N, H>;
+
+    fn deref(&self) -> &ProverData<N, H> {
+        match self {
+            Self::Owned(data) => data,
+            Self::Borrowed(data) => data,
+        }
+    }
+}
+
+impl<const N: usize, H> From<ProverData<N, H>> for Oracle<'_, N, H> {
+    fn from(data: ProverData<N, H>) -> Self {
+        Self::Owned(Box::new(data))
+    }
+}
+
+impl<'a, const N: usize, H> From<&'a ProverData<N, H>> for Oracle<'a, N, H> {
+    fn from(data: &'a ProverData<N, H>) -> Self {
+        Self::Borrowed(data)
     }
 }
 
@@ -792,8 +824,8 @@ fn fold_rounds(
 /// Prove `Σ_x witness(x) · b_initial(x) = target` against the L0 commitment
 /// produced by [`commit`] at `log_inv_rate = config.log_inv_rates[0]`.
 ///
-/// `witness` is owned: where the L0 open recomputes the codeword rows it reads, it keeps it until then.
-/// Otherwise the last level-0 round reads it last, and the large committed stack is gone before the level-1 commit
+/// `witness` is owned or lent: where the L0 open recomputes the codeword rows it reads, it keeps it until then.
+/// Otherwise the last level-0 round reads it last, and a large owned stack is gone before the level-1 commit
 /// allocates.
 ///
 /// `witness` may be shorter than `2^log_n`: it is a whole number of lane blocks, the stack's from the commitment's
@@ -811,10 +843,10 @@ fn fold_rounds(
 /// A deeper level keeps its codeword as [`ligero_commit_ext`] does with `keep_deeper`.
 pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N>>(
     config: &WhirConfig,
-    witness: Vec<F64>,
+    witness: Cow<'_, [F64]>,
     b_initial: InitialBasis,
     target: F192,
-    prover_data: ProverData<N, H>,
+    prover_data: Oracle<'_, N, H>,
     keep_deeper: Option<usize>,
     ps: &mut ProverState,
 ) -> Result<(), GrindFailed> {
@@ -1142,9 +1174,9 @@ pub(crate) mod tests {
 
     /// [`commit_oracle_with`] of a table's lanes from a first lane on has the root of [`commit`] of the whole table,
     /// and an opening of those lanes gives the proof of [`open_point`] on the whole table: told the lanes' shapes or
-    /// not, keeping a codeword or not, in parts or not, opened by [`open_point`] or with deeper levels that keep no
-    /// codeword. At `log_n` 19 the plan of 34 or more dense lanes rebuilds whatever the pool's size, and on a pool of
-    /// 32 threads or more level 1 keeps only its message.
+    /// not, keeping a codeword or not, in parts or not, opened by [`open_point`], by [`open_oracle`] on lent words, or
+    /// lent and opened twice, once with deeper levels that keep no codeword. At `log_n` 19 the plan of 34 or more dense
+    /// lanes rebuilds whatever the pool's size, and on a pool of 32 threads or more level 1 keeps only its message.
     #[test]
     fn lanes_in_full_leaves_give_the_dense_root_and_proof() {
         let mut rng = StdRng::seed_from_u64(0x1EAD);
@@ -1210,11 +1242,17 @@ pub(crate) mod tests {
                 assert_eq!(data.root(), root, "{context}");
                 split_rebuilt += usize::from(data.split.is_some() && matches!(data.codeword, Codeword::Nothing(..)));
                 let mut ps = ProverState::from_label(b"whir-test");
-                match opened % 2 {
-                    0 => open_point(&mut ps, &pc, data, message.clone(), claim.clone()).unwrap(),
-                    _ => {
-                        let claim = claim.clone();
-                        crate::stack_open::open_oracle(&mut ps, &pc, data, message.clone(), claim, Some(0)).unwrap();
+                let (claim, lent) = (claim.clone(), &message[..]);
+                match opened % 4 {
+                    0 => open_point(&mut ps, &pc, data, message.clone(), claim).unwrap(),
+                    1 => crate::stack_open::open_oracle(&mut ps, &pc, data, lent, claim, None).unwrap(),
+                    way => {
+                        // A lent commitment opens again: twice, with deeper levels that keep their codewords or not.
+                        crate::stack_open::open_oracle(&mut ps, &pc, &data, lent, claim.clone(), Some(0)).unwrap();
+                        assert_eq!(ps.into_proof(), proof, "{context}, keeping none");
+                        ps = ProverState::from_label(b"whir-test");
+                        let keep_deeper = [None, Some(1 << 26)][way - 2];
+                        crate::stack_open::open_oracle(&mut ps, &pc, data, lent, claim, keep_deeper).unwrap();
                     }
                 }
                 opened += 1;

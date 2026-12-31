@@ -18,6 +18,8 @@ pub use hash::{DIGEST_BYTES, Digest, ShakePath, shake256_320};
 pub use params::{
     INITIAL_REDUCTION, LOG_INV_RATE, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, SUBSEQUENT_FOLD, config,
 };
+#[doc(hidden)]
+pub use prover::options;
 pub use prover::{Committed, commit, open};
 #[doc(hidden)]
 pub use statement::tag32;
@@ -63,14 +65,16 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
 }
 
 /// The bytes of `c_0 + c_1 y + c_2 y^2` in a claim: the big-endian integer `c_0 + c_1 2^64 + c_2 2^128`.
-fn element_bytes(x: E) -> [u8; EXT_BYTES] {
+#[doc(hidden)]
+pub fn element_bytes(x: E) -> [u8; EXT_BYTES] {
     let mut bytes = x.to_bytes();
     bytes.reverse();
     bytes
 }
 
 /// The element of `E` whose bytes are `bytes`, the inverse of [`element_bytes`].
-fn element_of_bytes(bytes: &[u8; EXT_BYTES]) -> E {
+#[doc(hidden)]
+pub fn element_of_bytes(bytes: &[u8; EXT_BYTES]) -> E {
     let [c_2, c_1, c_0] = bytes.as_chunks().0 else {
         unreachable!("three words")
     };
@@ -119,7 +123,8 @@ impl LeanPcsClaim {
 
 /// The seed of the opening proof's transcript, its IV then its public input: the SHAKE256-320 hash of the encoded
 /// claim, then 24 zero bytes.
-pub(crate) fn claim_seed(claim: &LeanPcsClaim) -> [verifier::Digest; 2] {
+#[doc(hidden)]
+pub fn claim_seed(claim: &LeanPcsClaim) -> [verifier::Digest; 2] {
     let mut seed = [[0u8; 32]; 2];
     seed.as_flattened_mut()[..DIGEST_BYTES].copy_from_slice(&shake256_320(&claim.encode()).0);
     seed.map(verifier::Digest)

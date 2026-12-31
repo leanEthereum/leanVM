@@ -1,6 +1,7 @@
 //! The prover of leanPCS: leanVM's WHIR prover in a Merkle tree of SHAKE256-320, in the fastest CPU tier
 //! (`dispatch::TieredProver`).
 
+pub mod options;
 #[cfg(test)]
 mod tests;
 

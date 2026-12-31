@@ -12,6 +12,7 @@
 
 use primitives::field::{Acc8, F64, F192, Prod8, msg_lone8_ext, mul_base_splat8};
 use primitives::multilinear::{eq_table, interp};
+use std::borrow::Cow;
 use std::mem::MaybeUninit;
 
 use crate::ntt::LaneShape;
@@ -75,9 +76,9 @@ fn fold_lanes(stack: &[F64], lane_block: usize, weights: &[F192], shapes: &[Lane
     }
 }
 
-pub(crate) struct LaneRounds {
+pub(crate) struct LaneRounds<'a> {
     /// The committed lanes, read by the projection and the last fold.
-    stack: Vec<F64>,
+    stack: Cow<'a, [F64]>,
     /// The zero lanes before the stack's first: [`Self::with_first_lane`].
     first: usize,
     lane_block: usize,
@@ -90,8 +91,8 @@ pub(crate) struct LaneRounds {
     rs: Vec<F192>,
 }
 
-impl LaneRounds {
-    pub(crate) fn new(stack: Vec<F64>, basis: InitialBasis, lane_block: usize) -> Self {
+impl<'a> LaneRounds<'a> {
+    pub(crate) fn new(stack: Cow<'a, [F64]>, basis: InitialBasis, lane_block: usize) -> Self {
         let InitialBasis { a, terms } = basis;
         let n_terms = terms.n_terms();
         assert!(lane_block > 0 && stack.len().is_multiple_of(lane_block));
@@ -150,12 +151,12 @@ impl LaneRounds {
     }
 
     /// The folded lane and its weight once the rounds are done, and the stack if `keep_stack`.
-    pub(crate) fn finish(self, keep_stack: bool) -> (Vec<F192>, Vec<F192>, Vec<F64>) {
+    pub(crate) fn finish(self, keep_stack: bool) -> (Vec<F192>, Vec<F192>, Cow<'a, [F64]>) {
         assert_eq!(self.a.len(), self.n_terms, "the rounds fold every lane");
         let w = tracing::info_span!("Lift").in_scope(|| self.terms.lift(&self.a));
         let (weights, shapes) = (eq_table(&self.rs), self.terms.shapes());
         let fold = || fold_lanes(&self.stack, self.lane_block, &weights[self.first..], shapes);
         let f = tracing::info_span!("Fold lanes").in_scope(fold);
-        (f, w, if keep_stack { self.stack } else { Vec::new() })
+        (f, w, if keep_stack { self.stack } else { Cow::default() })
     }
 }
