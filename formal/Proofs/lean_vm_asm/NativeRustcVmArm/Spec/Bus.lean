@@ -37,7 +37,7 @@ contract says nothing more than the frame.
   fingerprints at `out`. The six weights, the three input and three memory values are read by
   pointer, as are all other `EW` arguments.
 - `bus_layout(out, framework_log_rows, blocks, layout)` (X0 to X5; at most 4 framework sizes, 1 to
-  56 blocks, every size at most 30): `busLayout` of the sizes and the blocks (`blockW`, at the
+  52 blocks, every size at most 30): `busLayout` of the sizes and the blocks (`blockW`, at the
   layout's heights) as the `Option<BusLayoutW>` at `out`, never `None`.
 - `block_form(tuple, side_weights, side_beta, form)` (X0 to X4; rustc passes the block's tuple
   alone, and `side_beta` by pointer): `blockForm` at `form` if it fits a `FormBuf`, X0 = `1`;
@@ -196,9 +196,9 @@ def FingerprintsPost (m m' : MachineData) : Prop :=
 /-! ## The sides' layouts, forms and totals -/
 
 
-/-- The stack `bus_layout` uses: its 2032-byte frame and `stack_offsets`'s (`memset`'s and
+/-- The stack `bus_layout` uses: its 1904-byte frame and `stack_offsets`'s (`memset`'s and
 `memcpy`'s none). -/
-def busLayoutStack : Nat := 2032 + stackOffsetsStack
+def busLayoutStack : Nat := 1904 + stackOffsetsStack
 /-- The stack `block_form` uses. -/
 def blockFormStack : Nat := 96 + max formTermsStack formBufAddScaledStack
 /-- The stack `accumulate_side` uses: its 368-byte frame and its callees' largest. -/
@@ -207,7 +207,7 @@ def accumulateSideStack : Nat :=
     paddingWeightStack, evaluateStack]
 /-- The `verify_bus_balance` frame and the largest of its callees' stack requirements. -/
 def verifyBusBalanceStack : Nat :=
-  7248 + maxOf [busLayoutStack, sampleChallengesStack, eqKernelStack, squeezeStack,
+  7184 + maxOf [busLayoutStack, sampleChallengesStack, eqKernelStack, squeezeStack,
     verifyGkrStack, readScalarsStack, readScalarStack, pushClaimStack, bufExtendStack,
     indexMleFromStack, kpowStack, inputLimbsStack, fingerprintsStack, accumulateSideStack]
 

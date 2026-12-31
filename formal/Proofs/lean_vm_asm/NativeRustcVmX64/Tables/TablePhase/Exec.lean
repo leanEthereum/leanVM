@@ -21,7 +21,7 @@ def stO (o : Nat) : SState := init [184] [(.rsp, .ptr 0 (o : Int))]
 abbrev entryS : SState := stO 176
 abbrev mS : SState := stO 8
 
-def slots : Slots := [(168, .rbp), (160, .r15), (152, .r14), (144, .r13), (188, .r12), (128, .rbx)]
+def slots : Slots := [(168, .rbp), (160, .r15), (152, .r14), (144, .r13), (136, .r12), (128, .rbx)]
 
 def In0 (S : SState) : Prop := ∀ w ∈ S.mem, w.r = 0
 instance (S : SState) : Decidable (In0 S) := by unfold In0; infer_instance

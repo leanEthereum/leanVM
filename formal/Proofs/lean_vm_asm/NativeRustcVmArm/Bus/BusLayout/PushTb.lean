@@ -5,8 +5,8 @@ public import NativeRustcVmArm.Bus.BusLayout.Place
 /-!
 # `bus_layout`: a table block's placement pushed
 
-`push_tb`: `b18` reads the tables' count at `1048` (below `56`, so the branch to the panic is not
-taken); `b19` stores the placement at `1056 + 16 (j - nf)` and the count plus one.
+`push_tb`: `b18` reads the tables' count at `984` (below `52`, so the branch to the panic is not
+taken); `b19` stores the placement at `992 + 16 (j - nf)` and the count plus one.
 -/
 
 namespace NativeRustcVmArm.Bus.BusLayout
@@ -30,19 +30,19 @@ theorem push_tb (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
       st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b14Offset) ∧ PMid L bl m0 j st'.data) st := by
   have hS := hpre.1
   have hN : busLayoutStack ≤ m0.regs.SP.toNat := hS.2.1
-  have hF : 2032 ≤ busLayoutStack := by decide
-  have hF' : 2032 ≤ m0.regs.SP.toNat := by omega
+  have hF : 1904 ≤ busLayoutStack := by decide
+  have hF' : 1904 ≤ m0.regs.SP.toNat := by omega
   have hnf3 : nf m0 ≤ 4 := hpre.2.1
   have hn := pre_n hpre
   have hlt := hI.lt
   have hbl51 : bl.length ≤ 52 := hpre.2.2.2.2.2.1
   -- `b18`: the tables' count.
-  have hwf := Bus.wf_frame (F := 2032) hS hF hI.fr.kept
+  have hwf := Bus.wf_frame (F := 1904) hS hF hI.fr.kept
   have hm := Bus.match_frame (m := st.data) hS hF rfl hI.fr.sp
-  have hld : (Env.ofMachine st.data [(fb m0, 2032)]).load 0 1048 8 =
+  have hld : (Env.ofMachine st.data [(fb m0, 1904)]).load 0 984 8 =
       (j - nf m0).toUInt64.toBitVec := load_word hI.part.tlen
   have hcnt : (j - nf m0).toUInt64.toNat = j - nf m0 :=
-    UInt64.toNat_ofNat_of_lt' (lt_of_lt_of_le (show j - nf m0 < 60 by omega) (by decide))
+    UInt64.toNat_ofNat_of_lt' (lt_of_lt_of_le (show j - nf m0 < 56 by omega) (by decide))
   refine exec_at (infix_of b18_in_code (by simp [b18]) hp) run_b18 hwf hpc hm
     fun st1 hm1 hpc1 ↦ ?_
   have hfr1 : Frm m0 st1.data := Fr.ofBlock hI.fr hm hm1 hwf rfl rfl rfl (ofBlock_keep (by decide))
@@ -51,7 +51,7 @@ theorem push_tb (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
       st.data st1.data := Bus.KeepRegs.of_block hm1 rfl
   have hx14 : (st1.data.regs.getXReg .X14).toNat = j - nf m0 := by
     rw [← UInt64.toNat_toBitVec, hm1.regs .X14 _ rfl]
-    show ((Env.ofMachine st.data [(fb m0, 2032)]).load 0 1048 8).toNat = _
+    show ((Env.ofMachine st.data [(fb m0, 1904)]).load 0 984 8).toNat = _
     rw [hld, UInt64.toNat_toBitVec, hcnt]
   have hpc1' := (pc_of_cond hpc1).2 (by
     sym_simp
@@ -59,16 +59,16 @@ theorem push_tb (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
     simp only [Bool.not_eq_eq_eq_not, Bool.not_false, decide_eq_true_eq]
     have : bl.length ≤ 52 := hpre.2.2.2.2.2.1
     omega)
-  -- `b19`: the placement at `1056 + 16 (j - nf)`, the count plus one.
-  have hwf2 := Bus.wf_frame (F := 2032) hS hF hfr1.kept
-  have hm2 : Match (Env.ofMachine st1.data [(fb m0, 2032)]) sT st1.data :=
+  -- `b19`: the placement at `992 + 16 (j - nf)`, the count plus one.
+  have hwf2 := Bus.wf_frame (F := 1904) hS hF hfr1.kept
+  have hm2 : Match (Env.ofMachine st1.data [(fb m0, 1904)]) sT st1.data :=
     match_ofMachine ⟨rfl, fun _ ↦ Bus.base_aligned hS hF rfl, trivial⟩
       (by simp only [Sym.eval, Env.base_ofMachine_eq, List.getElem?_cons_zero, Option.map_some,
             Option.getD_some]; rw [hfr1.sp]; simp)
       ⟨by show (st1.data.regs.getXReg .X11).toBitVec = _; rw [K1 .X11 (by simp), hI.x11]; rfl,
         trivial⟩ trivial
       ⟨by
-        show (st1.data.regs.getXReg .X14).toBitVec.toNat < 56
+        show (st1.data.regs.getXReg .X14).toBitVec.toNat < 52
         have : bl.length ≤ 52 := hpre.2.2.2.2.2.1
         rw [UInt64.toNat_toBitVec, hx14]; omega, trivial⟩ trivial
   refine exec_at (infix_of b19_in_code (by simp [b19]) hp) run_b19 hwf2 hpc1' hm2
@@ -82,23 +82,23 @@ theorem push_tb (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
     frm_block hN hfr1 hm2 hm2' hwf2 rfl (ofBlock_keep (by decide)) (by decide) hall
   have K2 : Bus.KeepRegs [.X8, .X9, .X10, .X11, .X19, .X20, .X21, .X22, .X23] st1.data st2.data :=
     KeepRegs.of_block' hm2 hm2' rfl
-  have hX14 := eval_reg_eq (rs := [(fb m0, 2032)]) hx14 (by omega)
-  have hko : ∀ {o : Nat} {w : UInt64}, o + 8 ≤ 1048 → WordAt st.data.dmem (fa m0 o) w →
+  have hX14 := eval_reg_eq (rs := [(fb m0, 1904)]) hx14 (by omega)
+  have hko : ∀ {o : Nat} {w : UInt64}, o + 8 ≤ 984 → WordAt st.data.dmem (fa m0 o) w →
       WordAt st2.data.dmem (fa m0 o) w :=
     fun ho h ↦ keep_out hm2' hwf2 rfl hF' (by decide) (by decide) hall (by omega) (.inl ho)
       (by rw [Env.ofMachine_mem0, hd1]; exact h)
-  have hmem : (Env.ofMachine st1.data [(fb m0, 2032)]).mem0 = st.data.dmem := hd1
+  have hmem : (Env.ofMachine st1.data [(fb m0, 1904)]).mem0 = st.data.dmem := hd1
   have hpart : Part st2.data.dmem L bl m0 (j + 1) := by
     obtain ⟨hdep, -, hfw, htb⟩ := hI.part
     refine ⟨hko (by omega) hdep, ?_, fun j' hj' ↦ ?_, fun j' hj' ↦ ?_⟩
-    · have h := Bus.wordAt_write hm2' (r := 0) (o := 1048) rfl (by omega) hct
+    · have h := Bus.wordAt_write hm2' (r := 0) (o := 984) rfl (by omega) hct
       rw [show UInt64.ofBitVec ((Sym.bin .add .W64 (.reg .X14) (.lit 1)).eval
-          (Env.ofMachine st1.data [(fb m0, 2032)])) = (j + 1 - nf m0).toUInt64 by
+          (Env.ofMachine st1.data [(fb m0, 1904)])) = (j + 1 - nf m0).toUInt64 by
         apply UInt64.toNat_inj.mp
         rw [Nat.toUInt64_eq, UInt64.toNat_ofNat_of_lt'
-          (lt_of_lt_of_le (show j + 1 - nf m0 < 57 by omega) (by decide))]
+          (lt_of_lt_of_le (show j + 1 - nf m0 < 53 by omega) (by decide))]
         show ((Sym.bin .add .W64 (.reg .X14) (.lit 1)).eval
-          (Env.ofMachine st1.data [(fb m0, 2032)])).toNat = _
+          (Env.ofMachine st1.data [(fb m0, 1904)])).toNat = _
         sym_simp
         rw [Env.ofMachine_regs, BitVec.toNat_add, UInt64.toNat_toBitVec, hx14, BitVec.toNat_ofNat]
         omega] at h
@@ -110,18 +110,18 @@ theorem push_tb (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
         rw [show nf m0 + (j - nf m0) = j by omega]
         refine pa_mk (pre_P_ok hpre j).1 (pre_P_ok hpre j).2 ?_ ?_
         · have h := slot_new hm2' rfl (by omega) (hlo (j - nf m0) (by omega)) hX14
-          rw [show UInt64.ofBitVec ((Sym.reg .X13).eval (Env.ofMachine st1.data [(fb m0, 2032)])) =
+          rw [show UInt64.ofBitVec ((Sym.reg .X13).eval (Env.ofMachine st1.data [(fb m0, 1904)])) =
             ((S L bl m0).getD j 0).toUInt64 by
               show UInt64.ofBitVec (st1.data.regs.getXReg .X13).toBitVec = _
               rw [K1 .X13 (by simp), h13]] at h
           exact h
         · have h := slot_new hm2' rfl (by omega) (hhi (j - nf m0) (by omega)) hX14
-          rw [show UInt64.ofBitVec ((Sym.reg .X12).eval (Env.ofMachine st1.data [(fb m0, 2032)])) =
+          rw [show UInt64.ofBitVec ((Sym.reg .X12).eval (Env.ofMachine st1.data [(fb m0, 1904)])) =
             ((O L bl m0).1.getD j 0).toUInt64 by
               show UInt64.ofBitVec (st1.data.regs.getXReg .X12).toBitVec = _
               rw [K1 .X12 (by simp), h12]] at h
           exact h
-      · have hne : (Sym.reg .X14).eval (Env.ofMachine st1.data [(fb m0, 2032)]) ≠
+      · have hne : (Sym.reg .X14).eval (Env.ofMachine st1.data [(fb m0, 1904)]) ≠
             BitVec.ofNat 64 j' := by
           rw [hX14]; exact ofNat_ne (by omega) (by omega) (Ne.symm hjj)
         refine pa_move (htb j' (by omega)) (fun h ↦ ?_) (fun h ↦ ?_)

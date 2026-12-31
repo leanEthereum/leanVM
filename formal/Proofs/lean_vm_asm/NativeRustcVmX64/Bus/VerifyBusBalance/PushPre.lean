@@ -25,8 +25,8 @@ structure SideMem (m0 : MachineData) (L : LayoutW) (pub : Vector UInt64 4) (w pt
   pointSize : pt.size ≤ 63
   point : EWsAt d (loc m0 2368) pt.toList
   pushLayout : BusLayoutWAt d (loc m0 4264) (pushL L)
-  pullLayout : BusLayoutWAt d (loc m0 5248) (pullL L)
-  countLayout : BusLayoutWAt d (loc m0 6232) (countL L)
+  pullLayout : BusLayoutWAt d (loc m0 5184) (pullL L)
+  countLayout : BusLayoutWAt d (loc m0 6104) (countL L)
   weights : EWsAt d (loc m0 3880) w.toList
   weightsSize : w.size = 16
   memory : EWsAt d (loc m0 312) mem.toList
@@ -49,15 +49,15 @@ theorem SideMem.of_keep {m0 : MachineData} {L : LayoutW} {pub : Vector UInt64 4}
       WordAt d' (loc m0 o) x := WordAt.of_same hx (hk.sameIn (by decide : (88, 112) ∈ sideIv) ho hi) le_rfl
   have ew0 {o : Nat} {x : EW} (ho : 184 ≤ o) (hi : o + 24 ≤ 232) (hx : EWAt d (loc m0 o) x) :
       EWAt d' (loc m0 o) x := EWAt.of_same hx (hk.sameIn (by decide : (184, 232) ∈ sideIv) ho hi) le_rfl
-  have s {o n : Nat} (ho : 3880 ≤ o) (hi : o + n ≤ 7216) : Same d d' (loc m0 o) n :=
-    hk.sameIn (by decide : (3880, 7216) ∈ sideIv) ho hi
+  have s {o n : Nat} (ho : 3880 ≤ o) (hi : o + n ≤ 7024) : Same d d' (loc m0 o) n :=
+    hk.sameIn (by decide : (3880, 7024) ∈ sideIv) ho hi
   have sg {o n : Nat} (ho : 2288 ≤ o) (hi : o + n ≤ 3880) : Same d d' (loc m0 o) n :=
     hk.sameIn (by decide : (2288, 3880) ∈ sideIv) ho hi
   have se {o n : Nat} (ho : 2024 ≤ o) (hi : o + n ≤ 2192) : Same d d' (loc m0 o) n :=
     hk.sameIn (by decide : (2024, 2192) ∈ sideIv) ho hi
   have ew {o : Nat} {x : EW} (ho : 2024 ≤ o) (hi : o + 24 ≤ 2192) (hx : EWAt d (loc m0 o) x) :
       EWAt d' (loc m0 o) x := EWAt.of_same hx (se ho hi : Same d d' (loc m0 o) 24) le_rfl
-  have ls {o : Nat} {B : BusLayoutW} (ho : 3880 ≤ o) (hi : o + busLayoutBytes ≤ 7216)
+  have ls {o : Nat} {B : BusLayoutW} (ho : 3880 ≤ o) (hi : o + busLayoutBytes ≤ 7024)
       (hx : BusLayoutWAt d (loc m0 o) B) := BusLayoutWAt.of_same hx (s ho hi)
   exact ⟨w0 (by decide) (by decide) h.pointPtr, w0 (by decide) (by decide) h.busPtr,
     w0 (by decide) (by decide) h.pointLen, h.pointSize,
@@ -169,26 +169,26 @@ variable [Labels] {m0 d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret 
 
 /-- The symbolic address of a local is its frame address. -/
 theorem eval_loc (o : Nat) :
-    (Sym.ptr 0 o).eval (frameEnv m0 d 7264 rest (fun _ ↦ 0) ret) = loc m0 o := by
+    (Sym.ptr 0 o).eval (frameEnv m0 d 7072 rest (fun _ ↦ 0) ret) = loc m0 o := by
   simp [Sym.eval, frameEnv, BitVec.ofInt_natCast]
 
 /-- The symbolic address of a bus slot is interpreted in the caller's output region. -/
 theorem eval_bus (o : Nat) :
-    (Sym.ptr 1 o).eval (frameEnv m0 d 7264 [(reg m0 .rcx, busBytes)] (fun _ ↦ 0) ret) =
+    (Sym.ptr 1 o).eval (frameEnv m0 d 7072 [(reg m0 .rcx, busBytes)] (fun _ ↦ 0) ret) =
       off (reg m0 .rcx) o := by
   simp [Sym.eval, frameEnv, off, BitVec.ofInt_natCast]
 
-theorem write_loc (hm : Match (frameEnv m0 d 7264 rest (fun _ ↦ 0) ret) S d')
-    {o : Nat} {v : Sym} {w : UInt64} (ho : o + 8 ≤ 7272)
+theorem write_loc (hm : Match (frameEnv m0 d 7072 rest (fun _ ↦ 0) ret) S d')
+    {o : Nat} {v : Sym} {w : UInt64} (ho : o + 8 ≤ 7080)
     (hw : ∀ i < 8, findWrite 0 (o + i) S.mem = some (v, i))
-    (hv : v.eval (frameEnv m0 d 7264 rest (fun _ ↦ 0) ret) = w.toBitVec) :
+    (hv : v.eval (frameEnv m0 d 7072 rest (fun _ ↦ 0) ret) = w.toBitVec) :
     WordAt d'.dmem (loc m0 o) w :=
   wordAt_write_eq hm rfl ho v hw hv
 
 /-- The block copies a cubic value from its local words, either to a local or to the bus. -/
-theorem copy_ew (hm : Match (frameEnv m0 d 7264 rest (fun _ ↦ 0) ret) S d')
+theorem copy_ew (hm : Match (frameEnv m0 d 7072 rest (fun _ ↦ 0) ret) S d')
     {r dst src : Nat} {b : BitVec 64} {n : Nat}
-    (hb : (frameEnv m0 d 7264 rest (fun _ ↦ 0) ret).regions[r]? = some (b, n))
+    (hb : (frameEnv m0 d 7072 rest (fun _ ↦ 0) ret).regions[r]? = some (b, n))
     (hN : dst + 24 ≤ n) (hw : Wrote r (totalCopy dst src) S) {x : EW}
     (hx : EWAt d.dmem (loc m0 src) x) : EWAt d'.dmem (off b dst) x := by
   obtain ⟨h0, h1, h2⟩ := NativeRustcVm.ewAt_iff.mp hx
@@ -208,12 +208,12 @@ theorem copy_ew (hm : Match (frameEnv m0 d 7264 rest (fun _ ↦ 0) ret) S d')
 /-- A pointer saved in the bus-address local opens the second symbolic region. -/
 theorem match_sideBus {m : MachineData} (fr : St m0 88 m)
     (h104 : WordAt m.dmem (loc m0 104) (UInt64.ofBitVec (reg m0 .rcx))) :
-    Match (frameEnv m0 m 7264 [(reg m0 .rcx, busBytes)] (fun _ ↦ 0) ret) sideBusS m := by
+    Match (frameEnv m0 m 7072 [(reg m0 .rcx, busBytes)] (fun _ ↦ 0) ret) sideBusS m := by
   rw [busBytes_eq]
-  refine match_ofMachine (regions := [(fb m0, 7272), (reg m0 .rcx, 388856)])
+  refine match_ofMachine (regions := [(fb m0, 7080), (reg m0 .rcx, 388856)])
     (known := [(.rsp, .ptr 0 88)]) (aliases := [(.load 0 104 8, 1, 0)])
     ⟨rfl, rfl, trivial⟩ ⟨fr.frame.rsp_eval, trivial⟩ trivial trivial ⟨?_, trivial⟩
-  show (frameEnv m0 m 7264 [(reg m0 .rcx, 388856)] (fun _ ↦ 0) ret).load 0 104 8 =
+  show (frameEnv m0 m 7072 [(reg m0 .rcx, 388856)] (fun _ ↦ 0) ret).load 0 104 8 =
     reg m0 .rcx + BitVec.ofInt 64 0
   rw [load_loc h104, UInt64.toBitVec_ofBitVec, ofInt_zero64, BitVec.add_zero]
 
@@ -232,8 +232,8 @@ variable [Labels] {m0 : MachineData} {a : NativeRustcVm.Region} {s0 : TState} {L
 /-- Writes before the bytecode outputs or inside the scratch never change the bytecode outputs. -/
 theorem side_bus_written {d : MachineData} {ret : BitVec 64} {S : SState}
     (h : VerifyBusBalancePre a s0 L pub m0) {lo hi lo' hi' : Nat} (hW : W01 lo hi lo' hi' S)
-    (hh : hi ≤ 7264) (hb : hi' ≤ busBytes) {q : BitVec 64}
-    (hw : Written (frameEnv m0 d 7264 [(reg m0 .rcx, busBytes)] (fun _ ↦ 0) ret) S q) :
+    (hh : hi ≤ 7072) (hb : hi' ≤ busBytes) {q : BitVec 64}
+    (hw : Written (frameEnv m0 d 7072 [(reg m0 .rcx, busBytes)] (fun _ ↦ 0) ret) S q) :
     NativeRustcVm.InRange (stackBelow m0 NN) NN q ∨
       NativeRustcVm.InRange (off (reg m0 .rcx) lo') (hi' - lo') q :=
   (written_fb1_iv (pre_stack h) N_ge (fun w hw ↦ (hW w hw).imp
@@ -242,11 +242,11 @@ theorem side_bus_written {d : MachineData} {ret : BitVec 64} {S : SState}
 
 /-- A member of the watched frame intervals survives a call writing a disjoint local. -/
 theorem keep_local_call (h : VerifyBusBalancePre a s0 L pub m0) {d d' : MachineData}
-    {c N o n : Nat} {ivs : List (Nat × Nat)} (hsp : rspOf d = loc m0 c) (hc : c ≤ 7264)
-    (hle : 7264 - c + N ≤ NN) (ho : o + n ≤ 7264)
+    {c N o n : Nat} {ivs : List (Nat × Nat)} (hsp : rspOf d = loc m0 c) (hc : c ≤ 7072)
+    (hle : 7072 - c + N ≤ NN) (ho : o + n ≤ 7072)
     (hs : NativeRustcVm.SameOutside d.dmem d'.dmem (fun q ↦
       NativeRustcVm.InRange (stackBelow d N) N q ∨ NativeRustcVm.InRange (loc m0 o) n q))
-    (hhi : ivs.all (fun p ↦ decide (p.2 ≤ 7264)) = true)
+    (hhi : ivs.all (fun p ↦ decide (p.2 ≤ 7072)) = true)
     (hlo : ivs.all (fun p ↦ decide (c ≤ p.1)) = true)
     (hd : ivs.all (fun p ↦ decide (p.2 ≤ o) || decide (o + n ≤ p.1)) = true) :
     KeepIv ivs m0 d.dmem d'.dmem :=
@@ -255,15 +255,15 @@ theorem keep_local_call (h : VerifyBusBalancePre a s0 L pub m0) {d d' : MachineD
 
 /-- Accumulation leaves the side arguments and any already saved totals outside its result slot. -/
 theorem keep_acc_call (h : VerifyBusBalancePre a s0 L pub m0) {d d' : MachineData}
-    {o : Nat} {ivs : List (Nat × Nat)} (hsp : rspOf d = loc m0 0) (ho : o + 32 ≤ 7264)
+    {o : Nat} {ivs : List (Nat × Nat)} (hsp : rspOf d = loc m0 0) (ho : o + 32 ≤ 7072)
     (hs : NativeRustcVm.SameOutside d.dmem d'.dmem (fun q ↦
       NativeRustcVm.InRange (stackBelow d accumulateSideStack) accumulateSideStack q ∨ AccWrites m0 o q))
-    (hhi : ivs.all (fun p ↦ decide (p.2 ≤ 7264)) = true)
+    (hhi : ivs.all (fun p ↦ decide (p.2 ≤ 7072)) = true)
     (hlo : ivs.all (fun p ↦ decide (0 ≤ p.1)) = true)
     (hd : ivs.all (fun p ↦ decide (p.2 ≤ o) || decide (o + 32 ≤ p.1)) = true) :
     KeepIv ivs m0 d.dmem d'.dmem := by
   refine keepIv_call (pre_stack h) hsp (by decide) le_acc hs hhi hlo fun j hj hz ↦ ?_
-  have hj' : j + 1 ≤ 7264 := by have := inIv_lt hhi hj; omega
+  have hj' : j + 1 ≤ 7072 := by have := inIv_lt hhi hj; omega
   have hb (x n : Nat) (hx : x + n ≤ 388856)
       (hr : NativeRustcVm.InRange (off (reg m0 .rcx) x) n (loc m0 j)) : False :=
     bus_notLoc h hx hj' hr (loc_inR (pre_stack h) (Nat.le_refl _) (by omega) (by omega))
@@ -273,7 +273,7 @@ theorem keep_acc_call (h : VerifyBusBalancePre a s0 L pub m0) {d d' : MachineDat
   · exact hb busScratchOff formBufBytes (by rw [busScratchOff_eq]; decide) hz
 
 theorem acc_outputs (h : VerifyBusBalancePre a s0 L pub m0) {d d' : MachineData} {o : Nat}
-    (hsp : rspOf d = loc m0 0) (ho : o + 32 ≤ 7264)
+    (hsp : rspOf d = loc m0 0) (ho : o + 32 ≤ 7072)
     {s : TState} {res : BusResultW} (hout : SideOutputs a s m0 res d.dmem) (hk : Kept d.dmem d'.dmem)
     (hs : NativeRustcVm.SameOutside d.dmem d'.dmem (fun q ↦
       NativeRustcVm.InRange (stackBelow d accumulateSideStack) accumulateSideStack q ∨ AccWrites m0 o q)) :
@@ -295,7 +295,7 @@ theorem side_test (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0) {
     {j next : Nat} (hin : b.IsInfixAt code j) (hne : b ≠ []) (hnext : j + b.length = next)
     {c : SBool} (hx : exec b (fS 8) = some (after b (fS 8), .cond c lF))
     (hok : TestOk (after b (fS 8))) {m : MachineData} (fr : St m0 8 m)
-    (hc : c.eval (frameEnv m0 m 7264 [] (fun _ ↦ 0) 0) = false)
+    (hc : c.eval (frameEnv m0 m 7072 [] (fun _ ↦ 0) 0) = false)
     (cont : ∀ m', St m0 88 m' → m'.dmem = m.dmem → (∀ r ∈ nsp, reg m' r = reg m r) →
       Eventually (step1 Host.exe) (Goal a s0 L pub m0) ⟨m', Host.addrOf (k + next)⟩) :
     Eventually (step1 Host.exe) (Goal a s0 L pub m0) ⟨m, Host.addrOf (k + j)⟩ := by
@@ -332,7 +332,7 @@ theorem forms_stack [Labels] {m0 : MachineData} {a : NativeRustcVm.Region} {s0 :
 
 theorem local_call_stack [Labels] {m0 d d' : MachineData} {a : NativeRustcVm.Region} {s0 : TState}
     {L : LayoutW} {pub : Vector UInt64 4} (h : VerifyBusBalancePre a s0 L pub m0) {c N o n : Nat}
-    (hsp : rspOf d = loc m0 c) (hc : c ≤ 7264) (hle : 7264 - c + N ≤ NN) (ho : o + n ≤ 7264)
+    (hsp : rspOf d = loc m0 c) (hc : c ≤ 7072) (hle : 7072 - c + N ≤ NN) (ho : o + n ≤ 7072)
     (hs : NativeRustcVm.SameOutside d.dmem d'.dmem (fun q ↦
       NativeRustcVm.InRange (stackBelow d N) N q ∨ NativeRustcVm.InRange (loc m0 o) n q)) :
     NativeRustcVm.SameOutside d.dmem d'.dmem (NativeRustcVm.InRange (stackBelow m0 NN) NN) :=

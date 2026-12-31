@@ -21,32 +21,27 @@ open LeanVM.Parameters LeanVM.Core LeanVM.Dsl
 
 @[expose] public section
 
-/-- A level-0 row: its leaf's cells hinted, two of its 2^LEAN_PCS_FOLD_0 lanes of K each, lane 0 first, and hashed, the padding's two bytes in cells of their own: the KECCAK hashing a cell pins its top limb to zero, so it is two words of K. Leaves in the query's fold cell the row folded at the level's challenges, whose weights are at `eqw` (`level0_fold`). Returns a pointer to the leaf's node. -/
+/-- A level-0 row: its leaf's cells hinted, two of its 2^LEAN_PCS_FOLD_0 lanes of K each, lane 0 first, and hashed: the KECCAK hashing a cell, or the two hashing its halves, pin its top limb to zero, so it is two words of K. Leaves in the query's fold cell the row folded at the level's challenges, whose weights are at `eqw` (`level0_fold`). Returns a pointer to the leaf's node. -/
 guest_fn leanPcsLeaf0 (eqw query : Word) : Word := do
-  -- The leaf is 8 LANES_0 = 512 bytes, 32 cells: four blocks, 34 cells, the padding's first byte in the cell after the lanes' and its last at the end of the next.
-  let cells ← B.stackBuf (LANES_0 / 2 + 2)
-  hint_witness cells[0:LANES_0 / 2] "lean_pcs_rows"  -- advice, pinned by the leaf's hash, which its path carries to the root
-  cells[LANES_0 / 2] := LEAN_PCS_PAD
-  cells[LANES_0 / 2 + 1] := LEAN_PCS_CLOSE_HI
-  let st ← spongeBlocks cells 4 1
+  let cells ← B.stackBuf (LANES_0 / 2)
+  hint_witness cells "lean_pcs_rows"  -- advice, pinned by the leaf's hash, which its path carries to the root
+  let st ← B.stackBuf KECCAK_STATE
+  keccak_cells cells st (pad := LEAN_PCS_PAD) (out_odd := true)
   query[GEN ^ Q_FOLD] := (← level0Fold cells (← level0LoadWeights eqw) LANES_0)
   let leaf ← B.shifted (← B.addr st) 0
   return leaf
 
 /-- A later level's row: its leaf's cells hinted, three for every two lanes of E, and hashed; the lanes folded into the query's fold cell (`ext_row_fold`). Returns a pointer to the leaf's node. -/
 guest_fn leanPcsLeaf1 (eqw query : Word) : Word := do
-  -- The leaf is 24 LEAN_PCS_ROW = 768 bytes, 48 cells: six blocks, 51 cells, the padding's first byte in the cell after the row's and its last at the end of the third.
-  let cells ← B.stackBuf (LEAN_PCS_ROW_CELLS + 3)
-  hint_witness cells[0:LEAN_PCS_ROW_CELLS] "lean_pcs_rows"  -- advice, pinned by the leaf's hash, which its path carries to the root
-  cells[LEAN_PCS_ROW_CELLS] := LEAN_PCS_PAD
-  cells[LEAN_PCS_ROW_CELLS + 1] := 0
-  cells[LEAN_PCS_ROW_CELLS + 2] := LEAN_PCS_CLOSE_HI
-  let st ← spongeBlocks cells 6 1
+  let cells ← B.stackBuf LEAN_PCS_ROW_CELLS
+  hint_witness cells "lean_pcs_rows"  -- advice, pinned by the leaf's hash, which its path carries to the root
+  let st ← B.stackBuf KECCAK_STATE
+  keccak_cells cells st (pad := LEAN_PCS_PAD) (out_odd := true)
   query[GEN ^ Q_FOLD] := (← extRowFold cells eqw LEAN_PCS_ROW)
   let leaf ← B.shifted (← B.addr st) 0
   return leaf
 
-/-- The first `levels` levels of a window, from the node at `node`, their order bits k's: each hashes its node with its hinted sibling, on the side the bit names, into the node above. A node on the left goes as it lies, in the odd layout, before its sibling's cells and the padding. A node on the right follows its sibling's cells in the even layout, its first lane beside the sibling's last. Writes the window's run `run`. -/
+/-- The first `levels` levels of a window, from the node at `node`, their order bits k's: each hashes its node with its hinted sibling, on the side the bit names, into the node above. A node on the left goes as it lies, in the odd layout, before its sibling's cells and the padding. A node on the right follows its sibling's cells in the even layout, its first lane moved beside the sibling's last. Writes the window's run `run`. -/
 inline_fn shakeLevels (run : List V) (node : Word) (k levels : Nat) : Unit := do
   for j in [0:3] do
     run[j] := node[GEN ^ j]
@@ -57,16 +52,9 @@ inline_fn shakeLevels (run : List V) (node : Word) (k levels : Nat) : Unit := do
     let last := run[sib + 1]
     assert_in_k last last
     if (k / 2 ^ r) % 2 = 0 then
-      run[sib + 3] := last + LEAN_PCS_PAD_HI
-      run[sib + 4] := 0
-      run[sib + 5] := 0
-      keccak_row [run[at_], run[at_ + 1], run[at_ + 2], run[sib], run[sib + 2], run[sib + 3], run[sib + 4], run[sib + 5], LEAN_PCS_CLOSE_HI] run[at_ + LEAN_PCS_BLK:at_ + LEAN_PCS_BLK + KECCAK_STATE] (odd := 1) (out_odd := 1) (state := 1)
+      keccak_row [run[at_], run[at_ + 1], run[at_ + 2], run[sib], run[sib + 2], last + LEAN_PCS_PAD_HI, 0, 0, LEAN_PCS_CLOSE_HI] run[at_ + LEAN_PCS_BLK:at_ + LEAN_PCS_BLK + KECCAK_STATE] (odd := 1) (out_odd := 1) (state := 1)
     else
-      run[sib + 3] := run[at_ + 2]
-      run[sib + 4] := LEAN_PCS_PAD
-      run[sib + 5] := 0
-      run[sib + 6] := 0
-      keccak_row [run[sib], run[sib + 2], last + run[at_], run[at_ + 1], run[sib + 3], run[sib + 4], run[sib + 5], run[sib + 6], CLOSE] run[at_ + LEAN_PCS_BLK:at_ + LEAN_PCS_BLK + KECCAK_STATE] (out_odd := 1) (state := 1)
+      keccak_row [run[sib], run[sib + 2], last + Ex.v run[at_] * Y_TOWER, run[at_ + 1], run[at_ + 2], LEAN_PCS_PAD, 0, 0, CLOSE] run[at_ + LEAN_PCS_BLK:at_ + LEAN_PCS_BLK + KECCAK_STATE] (out_odd := 1) (state := 1)
 
 /-- A window of a path, QW levels whose order bits are k's, from the node at `node`. Returns a pointer to its run. -/
 guest_fn shakeWindow (k : Nat) (node : Word) : Word := do
@@ -94,11 +82,11 @@ inline_fn leanPcsWalk (leaf wins rec : Word) (w : Nat) : Shifted := do
     up := ⟨walked, LEAN_PCS_TOP⟩
   return up
 
-/-- The node (0, d0) (d1, d2) (d3, d4) and the sibling (d0, d1) (d2, d3) (d4, 0) are one digest: the sibling's first two cells split into their limbs, which weigh back to the node's cells. -/
+/-- The node (d0) (d1, d2) (d3, d4) and the sibling (d0, d1) (d2, d3) (d4, 0) are one digest: the sibling's first two cells split into their limbs, which weigh back to the node's cells. -/
 guest_fn leanPcsSameDigest (n0 n1 n2 s0 s1 s2 : Word) : Unit := do
   let (a0, a1) ← splitLimbs s0
   let (a2, a3) ← splitLimbs s1
-  assert n0 == Y_TOWER * a0
+  assert n0 == a0
   assert n1 == a1 + Y_TOWER * a2
   assert n2 == a3 + Y_TOWER * s2
 
@@ -181,22 +169,16 @@ guest_fn leanPcsPath (c w : Nat) (leaf rec prev links xi tabs cap flags : Word) 
     leanPcsMerge leaf rec prev links xi tabs (c - LEAN_PCS_TIE_LEVEL) w
   return 0
 
-/-- The cap node at `node` is the hash of its children, the six cells at `kid`: the left one as it lies, the right one's lanes moved to the even layout, before the padding. Each child's first cell holds its first lane in its high limb and nothing below it. -/
+/-- The cap node at `node` is the hash of its children, the six cells at `kid`: the left one as it lies, the right one's lanes two a cell, before the padding. Each child's first cell holds its first lane alone: the KECCAK pins the left one's, a check the right one's. -/
 guest_fn leanPcsCapNode (node kid : Word) : Unit := do
-  let l0 ← val kid[GEN ^ 0]
-  let r0 ← val (kid[GEN ^ 3] * Y_INV)
-  assert_in_k (← val (l0 * Y_INV)) r0
+  let r0 ← val kid[GEN ^ 3]
+  assert_in_k r0 r0
   let (r1, r2) ← splitLimbs (← val kid[GEN ^ 4])
   let (r3, r4) ← splitLimbs (← val kid[GEN ^ 5])
-  let tail ← B.stackBuf 4
-  tail[0] := r2 + Y_TOWER * r3
-  tail[1] := r4 + LEAN_PCS_PAD_HI
-  tail[2] := 0
-  tail[3] := 0
   let out ← B.stackBuf KECCAK_STATE
   for j in [0:3] do
     out[j] := node[GEN ^ j]
-  keccak_row [l0, kid[GEN ^ 1], kid[GEN ^ 2], r0 + Y_TOWER * r1, tail[0], tail[1], tail[2], tail[3], LEAN_PCS_CLOSE_HI] out (odd := 1) (out_odd := 1) (state := 1)
+  keccak_row [kid[GEN ^ 0], kid[GEN ^ 1], kid[GEN ^ 2], r0 + Y_TOWER * r1, r2 + Y_TOWER * r3, r4 + LEAN_PCS_PAD_HI, 0, 0, LEAN_PCS_CLOSE_HI] out (odd := 1) (out_odd := 1) (state := 1)
 
 /-- A tree's top levels, down to its nodes_g = g^(2^depth) cap leaves, in the buffers `lean_pcs_cap_hints` fills. A flagged node is the hash of its children. An unflagged one pins its children's flags to zero, so a flagged node's parent is flagged too, up to the root. The queries flag the cap leaves they reach (`lean_pcs_reach`). -/
 guest_fn leanPcsCap (cap flags nodesG : Word) : Unit := do
@@ -342,7 +324,7 @@ guest_fn leanPcsLevel (base folds : Nat) (lv ls pt tabs : Word) : Unit := do
   let (sl, lam) ← squeeze fs0 noRate 0
   let lamInv ← val (1 / (lam + Ex.act (isZero.call lam)))  -- any value at lam = 0, which scales every use
   let (r0, r1, r2) ← leanPcsTree.call base folds queries pt tabs nG ls[GEN ^ LS_CAP] wsel
-  assert lv[GEN ^ LV_ROOT_LO] == r0 * Y_INV + r1 * Y_TOWER
+  assert lv[GEN ^ LV_ROOT_LO] == r0 + r1 * Y_TOWER
   assert lv[GEN ^ LV_ROOT_HI] == r2
   lv[GEN ^ LV_QUERIES] := queries
   lv[GEN ^ LV_LAM] := lam
@@ -401,7 +383,7 @@ guest_fn leanPcsFinal (lv ls pt tabs yrsel : Word) : Word × Word := do
   grindCheck pow0 (Shifted.of tabs) QUERY_GRIND_BITS
   let fs0 ← vm_dispatch log pair with p < LEAN_PCS_PAIRS => levelPositions (arrInt LEAN_PCS_PAIR_DEPTH p) (arrInt LEAN_PCS_PAIR_CAP p) (word0, fs0, queries, tabs, sqzG)
   let (r0, r1, r2) ← leanPcsTree.call 0 LEAN_PCS_FOLD queries pt tabs nG ls[GEN ^ LS_CAP] wsel
-  assert lv[GEN ^ LV_ROOT_LO] == r0 * Y_INV + r1 * Y_TOWER
+  assert lv[GEN ^ LV_ROOT_LO] == r0 + r1 * Y_TOWER
   assert lv[GEN ^ LV_ROOT_HI] == r2
   let _checked ← vm_dispatch log yrsel with y < LEAN_PCS_YR_CAP => leanPcsFinalFolds (y + 1) (queries, finalMsg, nG)
   let tail : Shifted := ⟨pt, LEAN_PCS_FOLD⟩

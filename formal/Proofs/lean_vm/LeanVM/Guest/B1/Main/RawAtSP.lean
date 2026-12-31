@@ -126,18 +126,17 @@ def SpLayerHonestQ (rd : Reader) (Q : FnId → Val → Prop) : Prop :=
   ∀ σ es vs, walk σ (fn% «sp_layer»).body = .ret es vs → (∀ e ∈ es, e.Holds rd σ) → Q fn_idx% «sp_layer» σ
 
 /-- **An honest call of `sp_layer`, placed, popping its layer's entries**, every node satisfying `Q`: at a
-signing layer `l < 3` of a verifying signature, on the window table at `g^tb` (its first `256` words in
-`R`), the claim at `p`. -/
+signing layer `l < 3` of a verifying signature, the window table at `bb`, the claim at `p`. It loads nothing. -/
 theorem spLayer_relAtInPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : Reader} {Q : FnId → Val → Prop}
-    (hm : Sig.MemOK rd 256) {tb : ℕ} {p : E} (hbb : Sig.ByteBits rd (gen ^ tb)) {pk : Sphincs.PublicKey}
+    (hm : Sig.MemOK rd 256) {bb p : E} {pk : Sphincs.PublicKey}
     {m : HashSig.Message} {sig : Sphincs.Signature} (hv : Sphincs.OverPermutation.verifyWithKeccak pk m sig = true) {l : ℕ}
-    (hl : l < 3) (hqs : SpLayerHonestQ rd Q) {R : ℕ → Prop} (hR : ∀ v < 256, R (tb + v)) (fp : ℕ) :
+    (hl : l < 3) (hqs : SpLayerHonestQ rd Q) {R : ℕ → Prop} (fp : ℕ) :
     RelAtInPE coreProgram fs cert rd Q R (fun _ => False) fp (fs fn_idx% «sp_layer») fn_idx% «sp_layer»
-      ((Sig.spLayerArgs l).map (Tm.eval (Sig.sphHonest pk m sig rd (gen ^ tb) p)))
-      [Sig.sphHonest pk m sig rd (gen ^ tb) p (.leaf l 0), Sig.sphHonest pk m sig rd (gen ^ tb) p (.leaf l 1)]
+      ((Sig.spLayerArgs l).map (Tm.eval (Sig.sphHonest pk m sig rd bb p)))
+      [Sig.sphHonest pk m sig rd bb p (.leaf l)]
       (Sig.spLayerPops pk m sig l) := by
   obtain ⟨σ, hp, hb, es, vs, hw, hc, hpo, hld⟩ :=
-    Sig.sp_layer_honest (C := fun _ _ _ => True) (p := p) hm hbb hv hl
+    Sig.sp_layer_honest (C := fun _ _ _ => True) (bb := bb) (p := p) hm hv hl
   replace hp : (fn% «sp_layer»).params.map σ = _ := hp
   replace hb : Stmt.HoldsList (fun _ _ _ => True) rd σ (fn% «sp_layer»).body False _ := hb
   replace hw : walk σ (fn% «sp_layer»).body = .ret es vs := hw
@@ -156,11 +155,10 @@ theorem spLayer_relAtInPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : 
     coreProgram_wf (R := R) (D := fun _ => False) (Dk := fun _ => False) (fp := fp) (N := 0) (pss := [])
     (ps := Sig.spLayerPops pk m sig l) hf (Or.inr hc) hp hw hsat.2 hes
     (by rw [allocDsts_pure hpure, hal]; rfl) (fun q hq => by rw [addrs_pure hpure] at hq; simp at hq)
-    (by rw [hc]; exact ⟨rfl, fun _ h => h⟩) (fun A hA => ?_) (fun _ h => h.elim)
+    (by rw [hc]; exact ⟨rfl, fun _ h => h⟩) (fun A hA => by rw [hld] at hA; cases hA) (fun _ h => h.elim)
     (by rw [splice_nil_of_calls es hc]; exact hpo) (hqs' hw hes)
-  · rw [hal, List.sum_nil, Nat.add_zero, Nat.add_zero] at h; exact h
-  · obtain ⟨v, hv', rfl⟩ := hld A hA
-    exact ⟨tb + v, by rw [limb0_gen_pow_mul], Or.inr (Or.inl (hR v hv'))⟩
+  rw [hal, List.sum_nil, Nat.add_zero, Nat.add_zero] at h
+  exact h
 
 /-- A call whose function, words and taking are an honest call's satisfies `KidsFromInPE`'s step. -/
 theorem call_relAtInPE {fs : FnId → ℕ} {cert : FnId → V → ℕ} {rd : Reader} {σ : Val} {Q : FnId → Val → Prop}
@@ -353,10 +351,9 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
   have hlayer : ∀ l < 3, ∀ b, RelAtInPE coreProgram fs cert rd (Q rd) (RegionL Lin) (fun _ => False) b
       (fs fn_idx% «sp_layer») fn_idx% «sp_layer»
       ((Sig.spLayerArgs l).map (Tm.eval (Sig.sphHonest (D.pk j) (D.msg j) (D.sig j) rd (σ0 Sig.sphBb) (σ0 Sig.sphSigner))))
-      [Sig.sphHonest (D.pk j) (D.msg j) (D.sig j) rd (σ0 Sig.sphBb) (σ0 Sig.sphSigner) (.leaf l 0),
-        Sig.sphHonest (D.pk j) (D.msg j) (D.sig j) rd (σ0 Sig.sphBb) (σ0 Sig.sphSigner) (.leaf l 1)]
+      [Sig.sphHonest (D.pk j) (D.msg j) (D.sig j) rd (σ0 Sig.sphBb) (σ0 Sig.sphSigner) (.leaf l)]
       (Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) l) := fun l hl3 b =>
-    spLayer_relAtInPE fs cert hm hbb hv hl3 hqs D.regBytes b
+    spLayer_relAtInPE fs cert hm hv hl3 hqs b
   have hps : splice rd σ' es ([Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) 0,
       Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) 1, Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) 2] ++ [pt]) =
       rawSPops D j ++ pt := by

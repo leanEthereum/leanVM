@@ -17,7 +17,7 @@ public section
 
 abbrev tableAl : SBool := .cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.reg .rax)) (.lit 0)
 
-theorem tableAl_false [Labels] {env : Env} (h : (env.regs .rax).toNat % 255 = 1) :
+theorem tableAl_false [Labels] {env : Env} (h : (env.regs .rax).toNat % 256 = 1) :
     tableAl.eval env = false := by
   change CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (env.regs .rax) (env.regs .rax)) 0#64 = false
   rw [NativeRustcVmX64.Sumcheck.testAl_eq, h]

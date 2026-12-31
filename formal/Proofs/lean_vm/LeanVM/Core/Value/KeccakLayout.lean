@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Core.Value.KeccakWords
+public import LeanVM.Parameters.Field
 import LeanVM.Core.Value.KeccakEval
 import LeanVM.Core.Value.Tower
 import LeanVM.Facts.Lanes
@@ -244,6 +245,7 @@ theorem split_cell {L H c : E} (hL : WordHolds 8 L) (hH : WordHolds 8 H) :
       rfl
     · rw [firstBytes, firstBytes, E.toBytes, E.toBytes, List.append_assoc, List.append_assoc,
         List.take_left' (length_kToBytes _), List.take_left' (length_kToBytes _), ofLimbs_limb0]
+      rfl
   have e : L + y * H = E.ofLimbs (L.limb 0) (H.limb 0) 0 := by
     conv_lhs => rw [half hL, half hH]
     rw [← ofK_eq_ofLimbs, ← ofK_eq_ofLimbs, ofK_add_y_mul_ofK]
@@ -368,19 +370,18 @@ theorem stateWord_cells (odd : Bool) (S : KeccakState) (c : Fin 13) :
   cases odd
   · simp only [h9, cellLayout, Bool.false_eq_true, ↓reduceIte, false_and, or_self]
     rw [z _ _ 2 (by omega), e _ _ 0 (2 * c.val) (by omega) (by omega) (by omega)]
-    split
-    · rename_i h
-      rw [z _ _ 1 (by omega), h]
+    by_cases h8 : c.val = 8
+    · rw [z _ _ 1 (by omega), ite_eq_left h8, h8]
       rfl
-    · rw [e _ _ 1 (2 * c.val) (by omega) (by omega) (by omega)]
+    · rw [e _ _ 1 (2 * c.val) (by omega) (by omega) (by omega), ite_eq_right h8]
       rfl
   · simp only [h9, cellLayout, ↓reduceIte, true_and, false_or]
     rw [z _ _ 2 (by omega)]
-    split
-    · rw [e _ _ 0 (2 * c.val - 1) (by omega) (by omega) (by omega),
+    by_cases h1 : 1 ≤ c.val
+    · rw [e _ _ 0 (2 * c.val - 1) (by omega) (by omega) (by omega), ite_eq_left h1,
         e _ _ 1 (2 * c.val - 1) (by omega) (by omega) (by omega), show 2 * c.val - 1 + 1 = 2 * c.val by omega]
       rfl
-    · rw [e _ _ 0 0 (by omega) (by omega) (by omega), z _ _ 1 (by omega)]
+    · rw [e _ _ 0 0 (by omega) (by omega) (by omega), z _ _ 1 (by omega), ite_eq_right h1]
       rfl
 
 /-- The words that hold the first sixteen bytes and the next sixteen of a state are its cells `0` and `1`. -/
@@ -403,8 +404,8 @@ theorem readsHold_cells {odd : Bool} {cells : Fin 13 → E} :
     exact zero _
   have h8 : ∀ x : E, WordHolds 8 x ↔ x.limb 2 = 0 ∧ x.limb 1 = 0 := fun x ↦ by
     rw [WordHolds, E.toBytes, List.append_assoc, List.drop_left' (by simp),
-      show List.replicate (24 - 8) (0 : UInt8) = List.replicate 8 0 ++ List.replicate 8 0 from rfl,
-      List.append_inj_iff_of_length_eq (by simp), zero, zero, and_comm]
+      show List.replicate (24 - 8) (0 : UInt8) = List.replicate 8 0 ++ List.replicate 8 0 from rfl, ← zero, ← zero]
+    exact ⟨fun h ↦ (List.append_inj h (by simp)).symm, fun h ↦ by rw [h.1, h.2]⟩
   have hs : ∀ odd : Bool, ∀ c : Fin 13, (cellLayout odd).size c = if c = halfCell odd then 8 else 16 := by decide
   have key : ∀ c : Fin 13, WordHolds ((cellLayout odd).size c) (cells c) ↔
       (cells c).limb 2 = 0 ∧ (c = halfCell odd → (cells (halfCell odd)).limb 1 = 0) := by

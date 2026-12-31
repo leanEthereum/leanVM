@@ -6,7 +6,7 @@ public import NativeRustcVmArm.Whir.VerifyStackedOpening.Entry
 /-!
 # `verify_stacked_opening`: a step of the counting loop
 
-`cnt_step`: at the loop's head before claim `i`, `b3` reads its column; below `208`, `b2` adds
+`cnt_step`: at the loop's head before claim `i`, `b3` reads its column; below `260`, `b2` adds
 its placement's `present` bit, else `b4` adds nothing; then the head before claim `i + 1`, or `b5`
 after the last claim with every placed claim counted (`AtB5`).
 -/
@@ -197,7 +197,7 @@ theorem cnt_step (hp : Placed code k)
       rw [Ring.load_eq_wordOf]
       exact congrArg UInt64.toBitVec (h.place_word hf3 (by omega))
     have hsome := onStack_isSome h.lay cs[i]
-    simp only [show decide (cs[i].column < 208) = true from decide_eq_true (by omega),
+    simp only [show decide (cs[i].column < 260) = true from decide_eq_true (by omega),
       Bool.true_and] at hsome
     have hidx2 : (BitVec.ofInt 64 (BitVec.apply_mem_extend (env2.regs .X12 + env2.regs .X12 <<< 1)
         ⟨.UXTX, .E3⟩)).toNat = 24 * cs[i].column := by
@@ -278,7 +278,7 @@ theorem cnt_step (hp : Placed code k)
         exact (rv hm4 rfl).trans rfl
     have hns : (cs[i].onStack layout).isSome = false := by
       rw [onStack_isSome h.lay cs[i]]
-      simp only [show decide (cs[i].column < 208) = false from decide_eq_false (by omega),
+      simp only [show decide (cs[i].column < 260) = false from decide_eq_false (by omega),
         Bool.false_and]
     have hx11 : (st3.data.regs.getXReg .X11).toBitVec = (st.regs.getXReg .X11).toBitVec := by
       rw [k3 .X11 rfl]

@@ -121,7 +121,10 @@ theorem lowBytesWord_eq {c : List UInt8} (hc : c.length ≤ 8) :
 /-- **`indexWord v` is the address word `adrs_words(0, v)`.** -/
 theorem indexWord_eq (v : ℕ) : indexWord v = wordN (adrsW 0 v) := by
   have h0 : ∀ c : List UInt8, E.toBytes (lowBytesWord c) = wordBytes (littleEndianLane c 0) ++ List.replicate 16 0 :=
-    fun c ↦ List.append_assoc _ _ _
+    fun c ↦ by
+      show wordBytes _ ++ wordBytes 0 ++ wordBytes 0 = _
+      rw [List.append_assoc]
+      rfl
   refine WordHolds.ext (n := 8) ?_ (adrsW_holds (by norm_num) v) ?_
   · rw [WordHolds, indexWord, h0, List.drop_left' (by simp)]
   · rw [adrsW_bytes (by norm_num), firstBytes, indexWord, h0, List.take_left' (by simp), wordBytes_leLane0,

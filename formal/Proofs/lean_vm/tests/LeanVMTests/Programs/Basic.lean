@@ -425,9 +425,42 @@ def keccakStream : TestProgram where
       st := dst
     publish st[0] st[1]])]
 
+/-! ## `keccak_cells` across blocks
+
+The message of `keccak_shared_cells`, 416 bytes, 26 cells of 16 bytes in four blocks, so that cells 8 and 25 are each shared by an even block and the odd one after it. -/
+
+namespace KeccakSharedCells
+
+open LeanVM.Protocol.KeccakHash
+
+def message : List UInt8 := KeccakWords.bytes 416 37 11
+def cells : List E := (List.range 26).map fun i => natWord (KeccakWords.le message (16 * i) (16 * i + 16))
+def digest : List UInt8 := digestBytes (keccak256 message)
+
+end KeccakSharedCells
+
+open KeccakSharedCells in
+/-- A message of cells hashed across blocks, the shared cells' halves split by the builder (`B.splitHalves`): hinted cells in a frame run, in one statement; then the same cells in the heap, the first two blocks absorbed unpadded (`final := false`) and the last two from the state they leave, which writes the same digest again. Published: the digest. -/
+def keccakSharedCells : TestProgram where
+  name := "keccak_shared_cells"
+  publicInput := [natWord (KeccakWords.le digest 0 16), natWord (KeccakWords.le digest 16 32)]
+  streams := [("cells", [cells])]
+  program := [("main", [mainOf do
+    let run ← B.stackBuf 26
+    hint_witness run "cells"
+    let out ← B.stackBuf 2
+    keccak_cells run out
+    let buf ← B.heap 26
+    for i in [0:26] do
+      buf[GEN ^ i] := run[i]
+    let st ← B.stackBuf 13
+    keccak_cells buf[0:17] st (final := false)
+    keccak_cells buf[17:26] out (state := st)
+    publish out[0] out[1]])]
+
 /-- The compiler's test programs. -/
 def all : List TestProgram := [conditionals, constParams, fibonacci, fibonacciBench,
-  hashHeapChain, hashSlices, heapbufDyn, hint, keccakStream, keccakWords, «match», matchArms, matchBuiltin, runtimeLoop, wotsWalk,
+  hashHeapChain, hashSlices, heapbufDyn, hint, keccakSharedCells, keccakStream, keccakWords, «match», matchArms, matchBuiltin, runtimeLoop, wotsWalk,
   zeroPower]
 
 end LeanVMTests.Programs.Basic

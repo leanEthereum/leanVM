@@ -320,7 +320,7 @@ theorem ext_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     apply UInt64.toBitVec_inj.mp
     show rg st6.data .X23 = _
     unfold rg; rw [kr .X23 (by simp [cs]), ← rg, rv hma r23, ld0]
-    exact pw (188, _) (by simp [ewWords])
+    exact pw (136, _) (by simp [ewWords])
   have x25 : st6.data.regs.X25 = p.c2 := by
     apply UInt64.toBitVec_inj.mp
     show rg st6.data .X25 = _

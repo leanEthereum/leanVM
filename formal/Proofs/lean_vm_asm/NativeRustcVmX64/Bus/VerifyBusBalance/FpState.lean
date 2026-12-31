@@ -29,8 +29,8 @@ structure FpMem (m0 : MachineData) (L : LayoutW) (w pt tv mem : Array EW)
   weights : EWsAt d (loc m0 3880) w.toList
   wsz : w.size = 16
   push : BusLayoutWAt d (loc m0 4264) (pushL L)
-  pull : BusLayoutWAt d (loc m0 5248) (pullL L)
-  count : BusLayoutWAt d (loc m0 6232) (countL L)
+  pull : BusLayoutWAt d (loc m0 5184) (pullL L)
+  count : BusLayoutWAt d (loc m0 6104) (countL L)
 
 theorem FpMem.psz {m0 L w pt tv mem beta mf bf value d} (h : FpMem m0 L w pt tv mem beta mf bf value d) :
     pt.size ≤ 63 := by
