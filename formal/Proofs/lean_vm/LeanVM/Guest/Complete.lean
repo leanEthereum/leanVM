@@ -13,7 +13,7 @@ public import Security.GuestSoundness
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Facts.Guest
 public import LeanVM.Core.Memory
-public import LeanVM.Facts.CommittedSize
+import LeanVM.Facts.CommittedSize
 import Mathlib.Tactic.NormNum
 
 /-!

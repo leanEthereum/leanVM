@@ -22,6 +22,7 @@ public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 public import LeanVM.Guest.Memory.DeadGuest
 public import LeanVM.Core.Memory.CanonKeep
 import LeanVM.Guest.Bridge.CanonKeep
+import LeanVM.Facts.CommittedSize
 import LeanVM.Guest.Start
 import LeanVM.Core.Memory.Atoms
 import LeanVM.Guest.B1.Main.VerifySubGoals

@@ -15,6 +15,7 @@ public import Spec.Prover.Execute
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.Bytecode
+import LeanVM.Facts.CommittedSize
 import Clean.Circuit.Basic
 
 /-!
