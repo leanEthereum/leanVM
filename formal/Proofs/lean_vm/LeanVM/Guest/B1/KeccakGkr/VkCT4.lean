@@ -135,13 +135,13 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     (k := 14) (j := 1) (by norm_num) (by decide)
   have r725 := σA_ret (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
     (k := 14) (j := 2) (by norm_num) (by decide)
-  rw [show (vkCalls.getD 11 default).2.2.2.getD 0 (.n 0) = .n 605 by decide] at r651
-  rw [show (vkCalls.getD 12 default).2.2.2.getD 0 (.n 0) = .n 634 by decide] at r680
-  rw [show (vkCalls.getD 12 default).2.2.2.getD 1 (.n 0) = .n 635 by decide] at r681
-  rw [show (vkCalls.getD 12 default).2.2.2.getD 2 (.n 0) = .n 636 by decide] at r682
-  rw [show (vkCalls.getD 14 default).2.2.2.getD 0 (.n 0) = .n 677 by decide] at r723
-  rw [show (vkCalls.getD 14 default).2.2.2.getD 1 (.n 0) = .n 678 by decide] at r724
-  rw [show (vkCalls.getD 14 default).2.2.2.getD 2 (.n 0) = .n 679 by decide] at r725
+  rw [show (vkCalls.getD 11 default).2.2.2.getD 0 (.n 0) = .n 605 by kernel_rfl] at r651
+  rw [show (vkCalls.getD 12 default).2.2.2.getD 0 (.n 0) = .n 634 by kernel_rfl] at r680
+  rw [show (vkCalls.getD 12 default).2.2.2.getD 1 (.n 0) = .n 635 by kernel_rfl] at r681
+  rw [show (vkCalls.getD 12 default).2.2.2.getD 2 (.n 0) = .n 636 by kernel_rfl] at r682
+  rw [show (vkCalls.getD 14 default).2.2.2.getD 0 (.n 0) = .n 677 by kernel_rfl] at r723
+  rw [show (vkCalls.getD 14 default).2.2.2.getD 1 (.n 0) = .n 678 by kernel_rfl] at r724
+  rw [show (vkCalls.getD 14 default).2.2.2.getD 2 (.n 0) = .n 679 by kernel_rfl] at r725
   have gO : ∀ s ∈ vkOpenT, pinB s = false →
       GoodS rd vkSt (D.w fs cert fp outs) (D.σA fs cert rd A fp outs) s := fun s hs hp ↦
     σA_good (mem_vkT_open hs) hp
