@@ -290,7 +290,7 @@ theorem flag_atoms : call 4 = 69 ∧ call 5 = 81 ∧ call 6 = 93 ∧ call 7 = 10
     num = 24 ∧ case = 29 := by
   and_intros <;> rfl
 
-theorem op_shl_fin {c n : ℕ} (hc : c ≤ 256) (hn : n ≤ 14) (s : Fin n) :
+theorem op_shl_fin {c n : ℕ} (hc : c ≤ 256) (hn : n ≤ 32) (s : Fin n) :
     op .shiftLeft c s.val ≤ word :=
   op_shl_le_word (by omega) (by omega) (shl_lt (a := 9) (by omega) (by omega))
 
