@@ -89,7 +89,7 @@ Let $a_e(j;\kperm)$ be bit $j$ after $e$ rounds \eqref{keccak:eq:round} of permu
 \[
   \kout{w}(\kperm)=\sum_{(\ell,f,n,t)\in\mathcal R_w}\ \sum_{z<n}a_{24}(f+z+64\ell;\kperm)\,x^{t+z}.
 \]
-The $63$ output words are the \texttt{KECCAK} table's (\S\ref{sec:tab-keccak}): lane $\ell<25$ is the run $(\ell,0,64,0)$, and a chunk, a head or the tail puts its bytes $[a,b)$ of the state at its byte $0$, one run per lane they meet. With $\ell=\lfloor a/8\rfloor$ and $b'=\min(b,8\ell+8)$, its runs are $(\ell,\,8(a-8\ell),\,8(b'-a),\,0)$ and, when $b'<b$, $(\ell+1,\,0,\,8(b-b'),\,8(b'-a))$. We are given weights $c_w\in\E$, a point $(r_{\mathrm{low}},r_{\mathrm{pack}})\in\E^{4}\times\E^{\kbatch-4}$ and a value $X$ (in leanVM, $\kwc^{w}$, $\tau$ and $X$ of \S\ref{sec:e2e-keccak}), and prove
+The $63$ output words are the \texttt{KECCAK} table's (\S\ref{sec:tab-keccak}): lane $\ell<25$ is the run $(\ell,0,64,0)$, and a chunk, a head or the tail, which holds the state's bytes $[a,b)$, has the run $(\ell,\,8(a-8\ell),\,8(b'-a),\,0)$ and, when $b'<b$, the run $(\ell+1,\,0,\,8(b-b'),\,8(b'-a))$, with $\ell=\lfloor a/8\rfloor$ and $b'=\min(b,8\ell+8)$. We are given weights $c_w\in\E$, a point $(r_{\mathrm{low}},r_{\mathrm{pack}})\in\E^{4}\times\E^{\kbatch-4}$ and a value $X$ (in leanVM, $\kwc^{w}$, $\tau$ and $X$ of \S\ref{sec:e2e-keccak}), and prove
 \begin{equation}\label{keccak:eq:statement}
 X=\sum_{w<63}c_w\,\mle{\kout{w}}(r_{\mathrm{low}},r_{\mathrm{pack}}).
 \end{equation}
@@ -137,7 +137,7 @@ which ring switching takes (Annex~\ref{annex:rs}).
 
 \subsection{Committing the middle state}\label{keccak:segments}
 
-This is an optimization to get smaller proofs and faster recursion: we also commit to each permutation's state after twelve rounds, its lane $\ell$ in slot $25+\ell$. Fifty lanes a permutation, so a slot index takes six bits and $\qkeccak$ has $\nkeccak=\kbatch+6$ variables. The layers weigh nothing on the fourteen slots $50$ to $63$, so they carry fourteen of the \texttt{KECCAK} table's columns, $\pc$ to $o_{\mathit{out}}$ (\S\ref{sec:tab-keccak}), each an input word of its own, which then takes no block of its own in the stack (\S\ref{sec:stacking}). A permutation becomes two runs of twelve rounds: half $0$ from the committed input to the middle state, half $1$ from there to the output. Writing $a_{m,e}$ for the state after $e$ rounds of half $m<2$ from its committed input, what we prove on top of \eqref{keccak:eq:statement} is that half $0$ lands where half $1$ starts:
+This is an optimization to get smaller proofs and faster recursion: we also commit to each permutation's state after twelve rounds, its lane $\ell$ in slot $25+\ell$. Fifty lanes a permutation, so a slot index takes six bits and $\qkeccak$ has $\nkeccak=\kbatch+6$ variables. The layers weigh nothing on the fourteen slots $50$ to $63$, so they carry the \texttt{KECCAK} table's last fourteen input words, $\pc$ to $o_{\mathit{out}}$ (\S\ref{sec:tab-keccak}). A permutation becomes two runs of twelve rounds: half $0$ from the committed input to the middle state, half $1$ from there to the output. Writing $a_{m,e}$ for the state after $e$ rounds of half $m<2$ from its committed input, what we prove on top of \eqref{keccak:eq:statement} is that half $0$ lands where half $1$ starts:
 \begin{equation}\label{keccak:eq:chain}
 a_{0,12}(j;\kperm)=a_{1,0}(j;\kperm)\quad\text{for all }\kperm\text{ and }j<1600.
 \end{equation}
@@ -148,7 +148,7 @@ We claim both halves at the given point with the same position weights $\kpw$: h
 \[
   \kinw{v}(\kperm)=\sum_{(\sigma,f,n,t)\in\mathcal R'_v}\ \sum_{z<n}Q_{f+z}(\kperm,\sigma)\,x^{t+z}.
 \]
-Its runs, input lane $\ell$ being slot $\ell$, and the bytes of a chunk or of a head giving their runs as an output word's do:
+Its runs, input lane $\ell$ being slot $\ell$ and a chunk having those of an output chunk (\S\ref{keccak:statement}):
 \begin{center}
 \small
 \begin{tabular}{@{}lll@{}}
@@ -156,8 +156,8 @@ Its runs, input lane $\ell$ being slot $\ell$, and the bytes of a chunk or of a 
 $v$ & word & runs\\
 \hline
 $k<22$ & flag $k$ & $(52,k,1,0)$\\
-$22+i$, $i<34$ & the chunk $\kib{2+4i}{\min(6+4i,136)}$ & its bytes' runs\\
-$56+j$, $j<4$ & the head $\kib{h_j}{h_j+2}$, $h=(0,8,16,32)$ & $(h_j/8,0,16,0)$\\
+$22+i$, $i<34$ & the chunk $\kib{2+4i}{\min(6+4i,136)}$ & one per lane it meets\\
+$56+j$, $j<4$ & the head $\kib{h_j}{h_j+2}$, $(h_0,h_1,h_2,h_3)=(0,8,16,32)$ & $(h_j/8,0,16,0)$\\
 $60+\ell$, $\ell<25$ & $\kin{\ell}$ & $(\ell,0,64,0)$\\
 $85+k$, $k<14$ & $\pc$, $\fp$, $F$, $o_0$ to $o_8$, $o_{\mathit{cap}}$, $o_{\mathit{out}}$ & $(50+k,0,64,0)$\\
 \hline

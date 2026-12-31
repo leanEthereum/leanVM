@@ -134,7 +134,8 @@ private def cellState (syms : List E) : KeccakState :=
 /-- The cell's digest is that of the state after the last block. -/
 private theorem digest_cells {syms : List E} (hsl : syms.length = guest_const% DA_CELL) :
     digestOdd (LeanDa.shakeOver keccakF1600 (cellsBytes syms)) =
-      [cellsOfState (cellState syms) true 0, cellsOfState (cellState syms) true 1, cellsOfState (cellState syms) true 2] := by
+      [cellsOfState (cellState syms) true 0, cellsOfState (cellState syms) true 1,
+        cellsOfState (cellState syms) true 2] := by
   have hbytes : cellsBytes syms = (syms.flatMap fun c => [c.limb 0, c.limb 1]).flatMap K.toBytes := by
     rw [cellsBytes_limbs]
   have hlen : (syms.flatMap fun c => [c.limb 0, c.limb 1]).length = 2 * guest_const% DA_CELL := by

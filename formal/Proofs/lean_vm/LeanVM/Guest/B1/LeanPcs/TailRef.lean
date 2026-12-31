@@ -65,11 +65,13 @@ def tailCells (cs : List E) (j : ℕ) (odd : Bool) (pad : E) : List E :=
     (if i ≤ tailOff odd + j then cs.getD i 0 else 0) + (if i = tailOff odd + j then pad else 0) +
       (if i = tailOff odd + 8 then endWord odd else 0)
 
+/-- Cell `i` of those a tail absorbs. -/
 theorem getD_tailCells (cs : List E) (j : ℕ) (odd : Bool) (pad : E) {i : ℕ} (hi : i < tailOff odd + 9) :
     (tailCells cs j odd pad).getD i 0 = (if i ≤ tailOff odd + j then cs.getD i 0 else 0) +
       (if i = tailOff odd + j then pad else 0) + (if i = tailOff odd + 8 then endWord odd else 0) :=
   List.getD_map_range _ hi
 
+/-- A tail absorbs nothing past its last block. -/
 theorem getD_tailCells_of_le (cs : List E) (j : ℕ) (odd : Bool) (pad : E) {i : ℕ} (hi : tailOff odd + 9 ≤ i) :
     (tailCells cs j odd pad).getD i 0 = 0 := by
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by simpa [tailCells] using hi)]
@@ -317,6 +319,7 @@ def STailM (j : ℕ) (odd : Bool) (rd : Reader) (S : KeccakState) (blk pad : E) 
         cellN (tailState S cells j odd pad) false 1,
       cellN (tailState S cells j odd pad) false 2]
 
+/-- A tail absorbs a block. -/
 theorem tailBlocks_pos (odd : Bool) : 0 < tailBlocks odd := by cases odd <;> decide
 
 /-- **What a tail's chain asks of its cells.** -/

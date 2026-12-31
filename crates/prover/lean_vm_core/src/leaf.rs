@@ -341,10 +341,15 @@ fn padded_products<'d>(src: &[F192], dst: &'d mut [MaybeUninit<F192>]) -> &'d mu
     unsafe { dst.assume_init_mut() }
 }
 
+/// Which columns are zero on every row: a `KECCAK` flag's, when no row of the execution sets it.
+fn zero_columns(cols: &[&[F64]]) -> Vec<bool> {
+    parallel::map_collect(cols.len(), |c| cols[c].iter().all(|v| v.is_zero()))
+}
+
 /// Build every tree's leaves: block `b` row `z` holds `β − Σ_i w_i c_i(z)` for the
 /// tree's fingerprint weights `w`, followed implicitly by the identity `1`
 /// up to `2^μ`. The row-invariant weights and constant coordinates are folded once
-/// per block into its `const_part`.
+/// per block into its `const_part`, and the products with a column of `zero` are left out.
 ///
 /// The blocks of one height and row count (a table's push, pull and count blocks,
 /// which read the same columns) are built together, a chunk of rows at a time, so a
@@ -354,6 +359,7 @@ pub(crate) fn build_leaves(
     sides: [(&[Block], &Layout, &[F192], F192); N_BUS_TREES],
     cols: &[&[F64]],
     public: &[&[F64]],
+    zero: &[bool],
 ) -> [gkr::Leaves; N_BUS_TREES] {
     /// Rows staged at a time: one block's chunk stays in L1 while its products are formed.
     const CHUNK: usize = 1 << 11;
@@ -385,6 +391,7 @@ pub(crate) fn build_leaves(
             for (i, c) in blk.coords.iter().enumerate() {
                 push_terms(c, w[i], committed, &mut terms, &mut const_part);
             }
+            terms.retain(|&(source, _)| !matches!(source, Source::Prod(i, j) if zero[i] || zero[j]));
             blocks.push(LeafBlock {
                 side,
                 offset: lay.offsets[b],
@@ -762,7 +769,8 @@ pub(crate) fn prove_balance(
     let blocks = [push, pull, count];
     let lays = [&push_lay, &pull_lay, &count_lay];
     let sides = sides(blocks, lays, &w, &count_w, beta);
-    let leaves = crate::stage!("Bus leaves", || build_leaves(sides, cols, &public));
+    let zero = zero_columns(cols);
+    let leaves = crate::stage!("Bus leaves", || build_leaves(sides, cols, &public, &zero));
     // All three trees run as ONE RLC-batched GKR (equal μ: push/pull match
     // block-for-block, count is padded), so every claim lands on ONE point ζ.
     let bus_gkr = crate::stage!("Bus GKR", || gkr::prove_products(leaves, ps));
@@ -791,6 +799,10 @@ pub(crate) fn prove_balance(
         }
         prove_bytecode_share(push, &bus_gkr.point, &w, &public, ps);
     });
+    // A product with a zero column is zero at every point: the table sumcheck does without it.
+    for (form, &(base, _)) in forms.iter_mut().flat_map(|forms| forms.iter_mut().zip(tables)) {
+        form.prods.retain(|&(a, b, _)| !zero[base + a] && !zero[base + b]);
+    }
 
     BusProof {
         claims,
@@ -859,7 +871,9 @@ mod tests {
     #[test]
     fn built_leaves_match_the_definition() {
         let mut rng = StdRng::seed_from_u64(0x9E37_79B9_7F4A_7C15);
-        let columns: Vec<Vec<F64>> = (0..6).map(|_| (0..1 << 12).map(|_| rng.random()).collect()).collect();
+        let mut columns: Vec<Vec<F64>> = (0..6).map(|_| (0..1 << 12).map(|_| rng.random()).collect()).collect();
+        // Column 6 is zero, so its products are left out.
+        columns.push(vec![F64::ZERO; 1 << 12]);
         let cols: Vec<&[F64]> = columns.iter().map(Vec::as_slice).collect();
         let bytecode: Vec<F64> = (0..1 << 11).map(|_| rng.random()).collect();
         let public = [bytecode.as_slice()];
@@ -871,7 +885,7 @@ mod tests {
                 Index,
                 count,
                 Prod(0, 2, g_pow(1)),
-                Sum(vec![Col(4), Scaled(5, g_pow(3))]),
+                Sum(vec![Col(4), Scaled(5, g_pow(3)), Prod(0, 6, g_pow(2))]),
             ]
         };
         let narrow = |count: Coord| vec![Const(F64(7)), Col(3), count, Public(0)];
@@ -900,7 +914,9 @@ mod tests {
         );
         let want = sides.map(|(blocks, lay, w, beta)| naive_leaves(blocks, lay, &cols, &public, w, beta));
 
-        let built = build_leaves(sides, &cols, &public);
+        let zero = zero_columns(&cols);
+        assert_eq!(zero, [false, false, false, false, false, false, true]);
+        let built = build_leaves(sides, &cols, &public, &zero);
         for (got, want) in built.iter().zip(&want) {
             let reference = Leaves::new(want.clone());
             assert_eq!(

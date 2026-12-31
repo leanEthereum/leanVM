@@ -21,7 +21,7 @@ import LeanVM.Guest.Data.ValNames.«verify_tables»
 rounds loop from the batching challenge's state `Sz`, the target, the round words and `n`, its records,
 challenges and running products in the own buffers, `eq_prefix_chain_rev` writing `zc_peq` and `chi`.
 
-`vtWKeys`: the values the oracle answers: the `130` allocations, the padding weights', `plus_one_run`'s,
+`vtWKeys`: the values the oracle answers: the `vtNOwn` allocations, the padding weights', `plus_one_run`'s,
 `index_mle`'s and the selectors' returns, `g^n` and the two `frameAddr`s, each at its position (`vtWKeys_at`,
 by the kernel); `vtWb H cert fs fp`: the oracle at frame pointer `fp`, a key's honest word (`vtWVals`), `0`
 elsewhere.
