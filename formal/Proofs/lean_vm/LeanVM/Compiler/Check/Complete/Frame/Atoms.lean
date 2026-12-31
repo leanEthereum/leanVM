@@ -43,16 +43,16 @@ theorem andThen_some {r : Option CSt} (h : andThen ps r = some (st1, ps1)) : r =
   exact ⟨rfl, rfl⟩
 
 /-- **A value computed into a cell**, by the instruction of a definition true of the value. -/
-theorem putD_ok (hO : InstOK e I) (h : Inv e I st Φ) (ht : Through I ss) {d : V} {c : ℕ} {x : Def} {hh : List LHint}
-    {vs : List V} (n1 : x ≠ .fpw) (hv : ∀ v ∈ vs, Good I Φ v)
+theorem putD_ok (hO : InstOK e I) (h : Inv e I st Φ) (ht : Through I ss) {d : V} {c : ℕ} {x : Def} {o : LOp}
+    {hh : List LHint} {vs : List V} (ho : x.op? c = some o) (hv : ∀ v ∈ vs, Good I Φ v)
     (hd : ∀ Φ1, Le Φ Φ1 → Φ1 c = some (I.σ d) → DefOK I Φ1 c x) (hc : putD e ss st d c x ps = some (st1, ps1)) :
-    Step e I Φ (.op hh (x.op c) :: ps) st1 ps1 (d :: vs) := by
+    Step e I Φ (.op hh o :: ps) st1 ps1 (d :: vs) := by
   unfold putD at hc
   split at hc
   · cases hc
     obtain ⟨Φ1, h1, h2, h3, h4⟩ := put_ok hO h ht ‹_›
     have h5 := hd Φ1 h1 h4
-    exact .one h1 (h2.df h5 _) (fun _ hΨ => h5.op hO h2 hΨ n1)
+    exact .one h1 (h2.df h5 _) (fun _ hΨ => h5.op hO h2 hΨ ho)
       (List.forall_mem_cons.mpr ⟨h3, fun v hm => (hv v hm).mono h1⟩)
   · cases hc
 
@@ -132,7 +132,7 @@ theorem atomI_ok (hO : InstOK e I) (h : Inv e I st Φ) (ht : Through I ss) {a : 
     dsimp only at ha
     split at ha
     · replace ha := ife_some ha; obtain ⟨hc, ha⟩ := ha
-      refine putD_ok hO h ht (x := .const _ _ _) (by simp) (by simp) (fun Φ1 _ h1 => ?_) ha
+      refine putD_ok hO h ht (x := .const _ _ _) rfl (by simp) (fun Φ1 _ h1 => ?_) ha
       exact h1.trans (congrArg some ((show I.σ d = c from hN).trans (limbsB_ok hc)))
     · cases ha
   | add d a b =>
@@ -140,7 +140,7 @@ theorem atomI_ok (hO : InstOK e I) (h : Inv e I st Φ) (ht : Through I ss) {a : 
     split at ha
     · replace ha := ife_some ha; obtain ⟨hc, ha⟩ := ha
       obtain ⟨ga, gb, wx, wy, h1, h2, h3, -⟩ := pair_words hE h hc
-      exact putD_ok hO h ht (x := .xor _ _) (by simp) (by simp [ga, gb])
+      exact putD_ok hO h ht (x := .xor _ _) rfl (by simp [ga, gb])
         (fun Φ1 hl h4 => ⟨wx, wy, hl _ _ h1, hl _ _ h2, by rw [h4, ← h3]; exact congrArg some hN⟩) ha
     · cases ha
   | mul d a b =>
@@ -150,7 +150,7 @@ theorem atomI_ok (hO : InstOK e I) (h : Inv e I st Φ) (ht : Through I ss) {a : 
     · next x y z =>
       replace ha := ife_cases ha; rcases ha with ⟨-, h1⟩ | ⟨-, h1⟩ <;> obtain ⟨hc, ha⟩ := ife_some h1
       · obtain ⟨ga, gb, wx, wy, h1, h2, -, h3⟩ := pair_words hE h hc
-        exact putD_ok hO h ht (x := .mul _ _) (by simp) (by simp [ga, gb])
+        exact putD_ok hO h ht (x := .mul _ _) rfl (by simp [ga, gb])
           (fun Φ1 hl h4 => ⟨wx, wy, hl _ _ h1, hl _ _ h2, by rw [h4, ← h3, hN1]⟩) ha
       · replace ha := andThen_some ha; obtain ⟨ha, rfl⟩ := ha
         obtain ⟨gd, h1⟩ := atCell_ok hE h (band_iff.mp hc).1
@@ -166,7 +166,7 @@ theorem atomI_ok (hO : InstOK e I) (h : Inv e I st Φ) (ht : Through I ss) {a : 
     split at ha
     · replace ha := ife_some ha; obtain ⟨hc, ha⟩ := ha
       obtain ⟨gs, wx, wy, h1, h2, h3⟩ := timesOne_ok hE h hc
-      exact putD_ok hO h ht (x := .mul _ _) (by simp) (by simp [gs])
+      exact putD_ok hO h ht (x := .mul _ _) rfl (by simp [gs])
         (fun Φ1 hl h4 => ⟨wx, wy, hl _ _ h1, hl _ _ h2, by rw [h4, ← h3]; exact congrArg some hN⟩) ha
     · cases ha
   | assertEq a b =>
@@ -194,7 +194,7 @@ theorem atomI_ok (hO : InstOK e I) (h : Inv e I st Φ) (ht : Through I ss) {a : 
         simp only [band_iff, Nat.beq_eq] at hc
         obtain ⟨rfl, rfl⟩ := hc
         obtain ⟨gp, wp, s, h1, hs, rfl⟩ := ptr_ok hE h hA
-        refine putD_ok hO h ht (x := .load _ _) (by simp) (by simp [gp])
+        refine putD_ok hO h ht (x := .load _ _) rfl (by simp [gp])
           (fun Φ1 hl h2 => ⟨wp, _, hl _ _ h1, h2, fun rd hr => load_shift ?_⟩) ha
         rw [← hs]
         exact hO.hRd rd hr _ hes
