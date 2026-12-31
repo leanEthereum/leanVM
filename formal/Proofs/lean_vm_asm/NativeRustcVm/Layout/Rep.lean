@@ -70,6 +70,11 @@ theorem layoutBytes_eq : layoutBytes = 5120 := rfl
 theorem kappasBytes_eq : kappasBytes = 1664 := rfl
 theorem claimsBytes_eq : claimsBytes = 144648 := rfl
 
+/-! ## Numbers -/
+
+/-- Numbers as `usize` words. -/
+def natWords (xs : Array Nat) : List UInt64 := xs.toList.map Nat.toUInt64
+
 /-! ## Forms -/
 
 /-- **A term** at `a`: its degree at byte `0`, up to two columns at byte `2`, its coefficient

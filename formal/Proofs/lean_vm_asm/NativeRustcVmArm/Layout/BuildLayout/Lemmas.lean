@@ -23,6 +23,7 @@ namespace NativeRustcVmArm.Layout.BuildLayout
 open LeanVM (bitLength log2Ceil)
 open NativeRustcArm NativeRustcArm.Sym
 open NativeRustcVmArm.Arrays (Body)
+open NativeRustcVm.Layout (natWords)
 
 public section
 

@@ -71,7 +71,7 @@ theorem finish (hp : Placed code k)
   have hs1 : NativeRustcVm.SameOutside st.data.dmem st1.data.dmem
       (NativeRustcVm.InRange (stackBelow m0 912) 8) :=
     sameOutside_low hwf1 hm1 (r := 0) rfl (by decide) hw23
-  have hout1 := hL.out.keep hcap hno hs1 fun q h hr ↦
+  have hout1 := outAt_keep hL.out hcap hno hs1 fun q h hr ↦
     R_not_frame hst hoff hno hr (inRange_mono h (by decide))
   have hrdi : (reg st1.data .rdi).toNat = (P (n m0) (sizes m0) (n m0)).2 - 1 := by
     show (st1.data.regs.get64 .rdi).toNat = _
@@ -82,7 +82,7 @@ theorem finish (hp : Placed code k)
   rw [show bitLengthStack = 0 from rfl] at hso2
   have hb2 : B m0 8 st2.data := hb1.call hsv2 hrsp2 hso2 (fun _ h ↦ absurd h not_inRange_zero')
     (fun _ _ _ _ h ↦ not_inRange_zero' h) (fun _ _ h ↦ not_inRange_zero' h)
-  have hout2 := hout1.keep hcap hno hso2 fun _ h ↦ absurd h not_inRange_zero'
+  have hout2 := outAt_keep hout1 hcap hno hso2 fun _ h ↦ absurd h not_inRange_zero'
   obtain ⟨hok24, hmem24, hax24, hdx24, hK24⟩ := ok_b24
   refine step0 hst (b24_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b24 nofun
     (hpc2.trans rfl) hb2 hok24 hmem24 fun st3 hm3 hpc3 hb3 hd3 ↦ ?_

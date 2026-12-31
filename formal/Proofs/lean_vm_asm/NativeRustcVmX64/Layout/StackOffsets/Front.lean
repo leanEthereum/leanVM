@@ -14,6 +14,7 @@ namespace NativeRustcVmX64.Layout.StackOffsets
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm.Transcript
 open NativeRustcVmX64.Vm.StackOffsets NativeRustcVmX64.Layout.BuildFrame
+open NativeRustcVm.Layout.StackOffsets (ords_zero)
 
 public section
 

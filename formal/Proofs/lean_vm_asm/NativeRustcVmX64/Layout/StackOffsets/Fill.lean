@@ -17,6 +17,7 @@ namespace NativeRustcVmX64.Layout.StackOffsets
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm.Transcript
 open NativeRustcVmX64.Vm.StackOffsets NativeRustcVmX64.Layout.BuildFrame
 open NativeRustcVm (WordAt)
+open NativeRustcVm.Layout.StackOffsets (Ords)
 
 @[expose] public section
 
@@ -53,14 +54,12 @@ variable {m0 : MachineData}
 /-- `Init` after a step: the body, the registers it reads, `j'` words. -/
 theorem Init.step {j j' : Nat} {d d' : MachineData} (h : Init m0 j d) (hb : B m0 8 d')
     (he : ∀ r ∈ [Reg64.rbp, .rbx, .r12, .r14, .r15], reg d' r = reg d r)
-    (ho : Ords m0 j' d'.dmem) (hle : j' ≤ n m0) : Init m0 j' d' where
+    (ho : Ords (ob m0) j' d'.dmem) (hle : j' ≤ n m0) : Init m0 j' d' where
   b := hb
   regs := h.regs.of fun r hr ↦ he r (List.mem_cons_of_mem _ hr)
   rbp := (he .rbp (by simp)).trans h.rbp
   ords := ho
   le := hle
-
-theorem ords_zero (m0 : MachineData) (d : Mem 64) : Ords m0 0 d := fun _ h ↦ absurd h (by omega)
 
 variable [Host] {k : Nat}
 
@@ -122,8 +121,8 @@ theorem step11 (hp : Placed code k) (hst : StackOk m0 928) (hn : n m0 ≤ 106) {
   have hsame := sub_same hwf hm' hS
   have hw := wordAt_write hm' (r := 0) (o := 0) rfl (by decide) (fun t ht ↦ by simpa using hw0 t ht)
   rw [u64_of (addReg_eval hI.rcx hI.rdx (by omega)), off_zero] at hw
-  have hords : Ords m0 (c + j + 1) st'.data.dmem := by
-    refine hI.init.ords.write hst (c := 1) (by omega) ?_ fun i hi ↦ ?_
+  have hords : Ords (ob m0) (c + j + 1) st'.data.dmem := by
+    refine ords_write hst hI.init.ords (c := 1) (by omega) ?_ fun i hi ↦ ?_
     · rw [ob_add]; exact hsame
     · obtain rfl : i = 0 := by omega
       rw [ob_add, show 8 * 0 = 0 from rfl, NativeRustcVm.addr_add_zero, Nat.add_zero]
@@ -223,8 +222,8 @@ theorem step8 (hp : Placed code k) (hst : StackOk m0 928) (hn : n m0 ≤ 106) {q
     · have := wordAt_write hm' (r := 0) (o := 8 * 7) rfl (by decide)
         (fun t ht ↦ by simpa using h7 t ht)
       rwa [u64_of (litAdd_eval e (by omega) (by decide))] at this
-  have hords : Ords m0 (8 * q + 8) st'.data.dmem := by
-    refine hI.init.ords.write hst (c := 8) (by omega) ?_ fun i hi ↦ ?_
+  have hords : Ords (ob m0) (8 * q + 8) st'.data.dmem := by
+    refine ords_write hst hI.init.ords (c := 8) (by omega) ?_ fun i hi ↦ ?_
     · rw [ob_add, show 16 + 8 * (8 * q) = 16 + 64 * q by omega]; exact hsame
     · rw [ob_add, show 16 + 8 * (8 * q) = 16 + 64 * q by omega]; exact hval i hi
   have hK' := kp hm' hK (rs' := [Reg64.rbp, .rbx, .r12, .r14, .r15]) (by simp)

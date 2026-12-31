@@ -201,8 +201,8 @@ theorem sorted (hp : Placed code k)
     rw [NativeRustcVm.wordsOf_congr fun t ht ↦ ?_]
     exact Arrays.same_of_apart hfr1.same hS hrs.2 hsoff hap hro.2 _ (by omega)
   have hord : natsOf st1.data st1.data.regs.X0 st1.data.regs.X1.toNat = Array.range (n m0) := by
-    rw [x1]
-    exact natsOf_ords x0 (by omega) (hd1 ▸ hR.init.ords)
+    rw [x1, natsOf, x0]
+    exact (hd1 ▸ hR.init.ords).nats (by omega)
   rw [hsizes, hord, x0] at hw2
   have hfr2 : Fr m0 st2.data := Frame.call hfr1 hsame2 hsv2
     (fun p h ↦ by
@@ -236,7 +236,7 @@ theorem sorted (hp : Placed code k)
     rfl
   · rw [hd3]
     exact hw2
-  · exact outAt_zero m0 _
+  · exact outAt_zero _ _ _ _
 
 /-- **`stack_offsets` meets its contract.** -/
 theorem stackOffsets_spec (hp : Placed code k)

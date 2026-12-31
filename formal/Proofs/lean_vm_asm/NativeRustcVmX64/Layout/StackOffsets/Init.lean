@@ -22,6 +22,7 @@ namespace NativeRustcVmX64.Layout.StackOffsets
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm.Transcript
 open NativeRustcVmX64.Vm.StackOffsets NativeRustcVmX64.Layout.BuildFrame
 open NativeRustcVm (WordAt)
+open NativeRustcVm.Layout.StackOffsets (Ords)
 
 @[expose] public section
 
@@ -30,7 +31,7 @@ structure Init (m0 : MachineData) (j : Nat) (d : MachineData) : Prop where
   b : B m0 8 d
   regs : Regs m0 d
   rbp : reg d .rbp = BitVec.ofNat 64 (8 * n m0)
-  ords : Ords m0 j d.dmem
+  ords : Ords (ob m0) j d.dmem
   le : j ≤ n m0
 
 /-- **At `b13`**: the order array written, the sort's arguments set. -/
@@ -170,12 +171,12 @@ theorem ob_add (m0 : MachineData) (x : Nat) :
   rw [ob_eq, off_add]
 
 /-- **`c` words written** into the order array from word `j`. -/
-theorem Ords.write {j c : Nat} {d d' : Mem 64} (hst : StackOk m0 928) (h : Ords m0 j d)
+theorem ords_write {j c : Nat} {d d' : Mem 64} (hst : StackOk m0 928) (h : Ords (ob m0) j d)
     (hle : 8 * (j + c) ≤ 848)
     (hs : NativeRustcVm.SameOutside d d' (NativeRustcVm.InRange (ob m0 + BitVec.ofNat 64 (8 * j))
       (8 * c)))
     (hw : ∀ i < c, WordAt d' (ob m0 + BitVec.ofNat 64 (8 * j) + BitVec.ofNat 64 (8 * i))
-      (j + i).toUInt64) : Ords m0 (j + c) d' :=
+      (j + i).toUInt64) : Ords (ob m0) (j + c) d' :=
   h.step (by unfold NativeRustcVm.NoWrap; rw [ob_toNat hst]; have := hst.2.1; omega) hle
     (fun p hp ↦ hs p hp) fun t h1 h2 ↦ by
       have := hw (t - j) (by omega)
