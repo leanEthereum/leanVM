@@ -113,10 +113,10 @@ theorem bcBlock_sends (prog : LeanIsaProgram) (fin : K → ℕ) (data : ProverDa
 /-! ## What each channel carries -/
 
 /-- Everything the witness sends, in the ensemble's order, up to the order of each table's rows:
-the verifier's two messages, the rows of the six tables, the memory block, the bytecode block. -/
-noncomputable def skelSends (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryImage κ) (S : List Skel) :
-    List (String × Array K) :=
-  [(StatePush.name, #[1, 1]), (StatePull.name, #[prog.pcFinal, 1])] ++
+the verifier's messages, the rows of the six tables, the memory block, the bytecode block. -/
+noncomputable def skelSends (prog : LeanIsaProgram) (input : PublicInput) {κ : ℕ}
+    (img : MemoryImage κ) (S : List Skel) : List (String × Array K) :=
+  verifierSends prog (PublicIO.ofInput input) ++
     (tableOpcodes.flatMap fun op ↦
       ((skelRows img S).filter fun r ↦ r.sk.ins.opcode = op).flatMap (PRow.sends img)) ++
     memBlockSends img (skelMemFin img S) ++ bcBlockSends prog (skelBcFin S)
@@ -126,9 +126,9 @@ theorem skelWitness_sends (prog : LeanIsaProgram) (input : PublicInput) {κ : �
     (img : MemoryImage κ) (S : List Skel) (hκ : κ ≤ maxLogMem)
     (hrows : ∀ op, Skel.count op S ≤ 2 ^ maxLogRows) (hS : ∀ sk ∈ S, SkelOk prog img sk)
     (n : String) :
-    (chanOf n ([(StatePush.name, #[1, 1]), (StatePull.name, #[prog.pcFinal, 1])] ++
+    (chanOf n (verifierSends prog (PublicIO.ofInput input) ++
       ((skelWitness prog input img S hκ hrows).tables.flatMap fun t ↦ t.table.flatMap fun row ↦
-        rowSends t.component (t.environment row)))).Perm (chanOf n (skelSends prog img S)) := by
+        rowSends t.component (t.environment row)))).Perm (chanOf n (skelSends prog input img S)) := by
   have hR : ∀ r ∈ skelRows img S, SkelOk prog img r.sk := fun r hr ↦ hS _ (mem_mkRows_sk hr)
   rw [tables_sends_data, skelWitness_flatMap (F := fun c rows ↦ rows.flatMap fun row ↦
     rowSends c (Environment.fromArray row (skelWitness prog input img S hκ hrows).data))]
@@ -161,10 +161,10 @@ theorem chanOf_tables_perm {κ : ℕ} (img : MemoryImage κ) (n : String) (R : L
 
 /-- The witness's messages on a channel: the verifier's, the rows' of the six tables in
 order, the memory block's, the bytecode block's, up to the regrouping of the rows. -/
-theorem chanOf_skelSends_perm (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryImage κ) (S : List Skel)
-    (n : String) :
-    (chanOf n (skelSends prog img S)).Perm
-      (chanOf n [(StatePush.name, #[1, 1]), (StatePull.name, #[prog.pcFinal, 1])] ++
+theorem chanOf_skelSends_perm (prog : LeanIsaProgram) (input : PublicInput) {κ : ℕ}
+    (img : MemoryImage κ) (S : List Skel) (n : String) :
+    (chanOf n (skelSends prog input img S)).Perm
+      (chanOf n (verifierSends prog (PublicIO.ofInput input)) ++
         (skelRows img S).flatMap (fun r ↦ chanOf n (r.sends img)) ++
         chanOf n (memBlockSends img (skelMemFin img S)) ++
         chanOf n (bcBlockSends prog (skelBcFin S))) := by
@@ -269,10 +269,12 @@ theorem perm_append_mid {α : Type} {a b c x y : List α} (h : (a ++ x).Perm (b 
 
 /-- **The memory pair balances**: the rows' reads, numbered by the chain, against the block's seeds
 and finalizes. -/
-theorem mem_pair_perm (prog : LeanIsaProgram) {κ : ℕ} (hκ : κ ≤ maxLogMem) (img : MemoryImage κ)
-    (S : List Skel) (hS : ∀ sk ∈ S, SkelOk prog img sk) :
-    (chanOf MemPush.name (skelSends prog img S)).Perm
-      (chanOf MemPull.name (skelSends prog img S)) := by
+theorem mem_pair_perm (prog : LeanIsaProgram) (input : PublicInput) {κ : ℕ} (hκ : κ ≤ maxLogMem)
+    (img : MemoryImage κ) (S : List Skel) (hS : ∀ sk ∈ S, SkelOk prog img sk)
+    (hw0 : img.read (addressOfIndex 0) = some input.word0)
+    (hw1 : img.read (addressOfIndex 1) = some input.word1) :
+    (chanOf MemPush.name (skelSends prog input img S)).Perm
+      (chanOf MemPull.name (skelSends prog input img S)) := by
   have hκ64 : κ < 64 := by unfold maxLogMem at hκ; omega
   have hmem : ∀ a ∈ S.flatMap (fun sk ↦ readAddrs img sk.fp sk.ins),
       a ∈ (List.finRange (2 ^ κ)).map fun i : Fin (2 ^ κ) ↦ addressOfIndex (i : ℕ) := by
@@ -281,26 +283,57 @@ theorem mem_pair_perm (prog : LeanIsaProgram) {κ : ℕ} (hκ : κ ≤ maxLogMem
     obtain ⟨w, hw⟩ := readAddrs_valid_of_ok (hS sk hsk) a ha
     obtain ⟨i, rfl, -⟩ := (MemoryImage.read_eq_some_iff hκ64 img).mp hw
     exact List.mem_map.mpr ⟨i, List.mem_finRange _, rfl⟩
-  have hb := block_balance _ (gpow_keys_nodup κ (hκ.trans (by decide))) (memMsg img) _ hmem
+  -- The reads: the verifier's two, then the rows'.
+  set I : List K := [addressOfIndex 0, addressOfIndex 1] with hI
+  set R := S.flatMap (fun sk ↦ readAddrs img sk.fp sk.ins) with hR
+  have hIR : ∀ a ∈ I ++ R, a ∈ (List.finRange (2 ^ κ)).map fun i : Fin (2 ^ κ) ↦
+      addressOfIndex (i : ℕ) := by
+    intro a ha
+    rcases List.mem_append.mp ha with ha | ha
+    · obtain ⟨w, hw⟩ : ∃ w, img.read a = some w := by
+        rcases List.mem_pair.mp ha with rfl | rfl
+        exacts [⟨_, hw0⟩, ⟨_, hw1⟩]
+      obtain ⟨i, rfl, -⟩ := (MemoryImage.read_eq_some_iff hκ64 img).mp hw
+      exact List.mem_map.mpr ⟨i, List.mem_finRange _, rfl⟩
+    · exact hmem a ha
+  have hb := block_balance _ (gpow_keys_nodup κ (hκ.trans (by decide))) (memMsg img) _ hIR
+  have hne : addressOfIndex 1 ≠ addressOfIndex 0 := by decide +kernel
+  have he : readExps (fun _ ↦ 0) I = [0, 0] := by
+    simp only [hI, readExps, Function.update_of_ne hne]
+  have hIc : readBump (fun _ ↦ 0) I = inputCounts := rfl
+  rw [readExps_append, he, hIc, List.zipWith_append (by simp [hI]),
+    List.zipWith_append (by simp [hI]), readBump_append, hIc] at hb
+  have hmsg : ∀ (x : Fin 2) (e : ℕ), memMsg img (addressOfIndex x.val) e =
+      memMsgOf (addressOfIndex x.val) (g ^ e) (inputLimbs (PublicIO.ofInput input) x) := by
+    intro x e
+    rw [memMsg]
+    refine congrArg _ ?_
+    fin_cases x
+    · exact (MemImage.limbsAt_eq_of_read hw0).trans rfl
+    · exact (MemImage.limbsAt_eq_of_read hw1).trans rfl
+  have hvpush : chanOf MemPush.name (verifierSends prog (PublicIO.ofInput input)) =
+      List.zipWith (fun a e ↦ memMsg img a (e + 1)) I [0, 0] := by
+    rw [chanOf_verifier_memPush]
+    show [memMsgOf (addressOfIndex (0 : Fin 2).val) (g * 1) (inputLimbs (PublicIO.ofInput input) 0),
+        memMsgOf (addressOfIndex (1 : Fin 2).val) (g * 1) (inputLimbs (PublicIO.ofInput input) 1)] =
+      [memMsg img (addressOfIndex (0 : Fin 2).val) 1, memMsg img (addressOfIndex (1 : Fin 2).val) 1]
+    rw [hmsg, hmsg, mul_one, pow_one]
+  have hvpull : chanOf MemPull.name (verifierSends prog (PublicIO.ofInput input)) =
+      List.zipWith (fun a e ↦ memMsg img a e) I [0, 0] := by
+    rw [chanOf_verifier_memPull]
+    show [memMsgOf (addressOfIndex (0 : Fin 2).val) 1 (inputLimbs (PublicIO.ofInput input) 0),
+        memMsgOf (addressOfIndex (1 : Fin 2).val) 1 (inputLimbs (PublicIO.ofInput input) 1)] =
+      [memMsg img (addressOfIndex (0 : Fin 2).val) 0, memMsg img (addressOfIndex (1 : Fin 2).val) 0]
+    rw [hmsg, hmsg, pow_zero]
   -- The rows' pulls and pushes: the chained reads, and the cancelled pairs `C`, alike on both
   -- sides.
   set C := (skelRows img S).flatMap (PRow.skipMsgs img) with hC
   have h1 : ((skelRows img S).flatMap (fun r ↦ chanOf MemPush.name (r.sends img))).Perm
-      (List.zipWith (fun a e ↦ memMsg img a (e + 1))
-        (S.flatMap fun sk ↦ readAddrs img sk.fp sk.ins)
-        (readExps (fun _ ↦ 0) (S.flatMap fun sk ↦ readAddrs img sk.fp sk.ins)) ++ C) :=
-    mkRows_memPushes img (fun _ ↦ 0) (fun _ ↦ 0) S
+      (List.zipWith (fun a e ↦ memMsg img a (e + 1)) R (readExps inputCounts R) ++ C) :=
+    mkRows_memPushes img inputCounts (fun _ ↦ 0) S
   have h2 : ((skelRows img S).flatMap (fun r ↦ chanOf MemPull.name (r.sends img))).Perm
-      (List.zipWith (fun a e ↦ memMsg img a e)
-        (S.flatMap fun sk ↦ readAddrs img sk.fp sk.ins)
-        (readExps (fun _ ↦ 0) (S.flatMap fun sk ↦ readAddrs img sk.fp sk.ins)) ++ C) :=
-    mkRows_memPulls img (fun _ ↦ 0) (fun _ ↦ 0) S
-  have hv1 : chanOf MemPush.name
-      [(StatePush.name, #[1, 1]), (StatePull.name, #[prog.pcFinal, 1])] = [] :=
-    chanOf_eq_nil (by simp [StatePush, StatePull, MemPush])
-  have hv2 : chanOf MemPull.name
-      [(StatePush.name, #[1, 1]), (StatePull.name, #[prog.pcFinal, 1])] = [] :=
-    chanOf_eq_nil (by simp [StatePush, StatePull, MemPull])
+      (List.zipWith (fun a e ↦ memMsg img a e) R (readExps inputCounts R) ++ C) :=
+    mkRows_memPulls img inputCounts (fun _ ↦ 0) S
   have hc1 : chanOf MemPush.name (bcBlockSends prog (skelBcFin S)) = [] :=
     chanOf_eq_nil fun x hx ↦ by
       rcases bcBlockSends_names prog _ x hx with h | h <;> simp [h, MemPush, BytecodePush,
@@ -309,22 +342,24 @@ theorem mem_pair_perm (prog : LeanIsaProgram) {κ : ℕ} (hκ : κ ≤ maxLogMem
     chanOf_eq_nil fun x hx ↦ by
       rcases bcBlockSends_names prog _ x hx with h | h <;> simp [h, MemPull, BytecodePush,
         BytecodePull]
-  refine (chanOf_skelSends_perm prog img S _).trans
-    (List.Perm.trans ?_ (chanOf_skelSends_perm prog img S _).symm)
-  rw [hv1, hv2, hc1, hc2, memBlock_push hκ64, memBlock_pull hκ64]
-  simp only [List.nil_append, List.append_nil]
+  refine (chanOf_skelSends_perm prog input img S _).trans
+    (List.Perm.trans ?_ (chanOf_skelSends_perm prog input img S _).symm)
+  rw [hvpush, hvpull, hc1, hc2, memBlock_push hκ64, memBlock_pull hκ64]
+  simp only [List.append_nil]
   have hb' := hb
   simp only [List.map_map, Function.comp_def] at hb'
-  refine (h1.append_right _).trans (List.Perm.trans ?_ (h2.append_right _).symm)
+  refine ((h1.append_left _).append_right _).trans
+    (List.Perm.trans ?_ ((h2.append_left _).append_right _).symm)
   -- The cancelled pairs ride along on both sides.
+  simp only [← List.append_assoc]
   exact perm_append_mid hb'
 
 /-- **The bytecode pair balances**: the rows' fetches, numbered by the chain, against the block's
 seeds and finalizes. -/
-theorem bc_pair_perm (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryImage κ) (S : List Skel)
+theorem bc_pair_perm (prog : LeanIsaProgram) (input : PublicInput) {κ : ℕ} (img : MemoryImage κ) (S : List Skel)
     (hS : ∀ sk ∈ S, SkelOk prog img sk) :
-    (chanOf BytecodePush.name (skelSends prog img S)).Perm
-      (chanOf BytecodePull.name (skelSends prog img S)) := by
+    (chanOf BytecodePush.name (skelSends prog input img S)).Perm
+      (chanOf BytecodePull.name (skelSends prog input img S)) := by
   have hmem : ∀ a ∈ S.map (·.pc),
       a ∈ (List.finRange (2 ^ prog.logSize)).map fun i : Fin (2 ^ prog.logSize) ↦
         addressOfIndex (i : ℕ) := by
@@ -337,17 +372,17 @@ theorem bc_pair_perm (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryImage κ) (
   have h1 : (skelRows img S).flatMap (fun r ↦ chanOf BytecodePush.name (r.sends img)) =
       List.zipWith (fun pc e ↦ bcMsg prog pc (e + 1)) (S.map (·.pc))
         (readExps (fun _ ↦ 0) (S.map (·.pc))) :=
-    mkRows_bcPushes img (fun _ ↦ 0) (fun _ ↦ 0) S hF
+    mkRows_bcPushes img inputCounts (fun _ ↦ 0) S hF
   have h2 : (skelRows img S).flatMap (fun r ↦ chanOf BytecodePull.name (r.sends img)) =
       List.zipWith (fun pc e ↦ bcMsg prog pc e) (S.map (·.pc))
         (readExps (fun _ ↦ 0) (S.map (·.pc))) :=
-    mkRows_bcPulls img (fun _ ↦ 0) (fun _ ↦ 0) S hF
-  have hv1 : chanOf BytecodePush.name
-      [(StatePush.name, #[1, 1]), (StatePull.name, #[prog.pcFinal, 1])] = [] :=
-    chanOf_eq_nil (by simp [StatePush, StatePull, BytecodePush])
-  have hv2 : chanOf BytecodePull.name
-      [(StatePush.name, #[1, 1]), (StatePull.name, #[prog.pcFinal, 1])] = [] :=
-    chanOf_eq_nil (by simp [StatePush, StatePull, BytecodePull])
+    mkRows_bcPulls img inputCounts (fun _ ↦ 0) S hF
+  have hv1 : chanOf BytecodePush.name (verifierSends prog (PublicIO.ofInput input)) = [] :=
+    chanOf_verifier_eq_nil (by simp [BytecodePush, StatePull]) (by simp [BytecodePush, StatePush])
+      (by simp [BytecodePush, MemPull]) (by simp [BytecodePush, MemPush])
+  have hv2 : chanOf BytecodePull.name (verifierSends prog (PublicIO.ofInput input)) = [] :=
+    chanOf_verifier_eq_nil (by simp [BytecodePull, StatePull]) (by simp [BytecodePull, StatePush])
+      (by simp [BytecodePull, MemPull]) (by simp [BytecodePull, MemPush])
   have hc1 : chanOf BytecodePush.name (memBlockSends img (skelMemFin img S)) = [] :=
     chanOf_eq_nil fun x hx ↦ by
       rcases memBlockSends_names img _ x hx with h | h <;> simp [h, MemPush, MemPull,
@@ -356,8 +391,8 @@ theorem bc_pair_perm (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryImage κ) (
     chanOf_eq_nil fun x hx ↦ by
       rcases memBlockSends_names img _ x hx with h | h <;> simp [h, MemPush, MemPull,
         BytecodePull]
-  refine (chanOf_skelSends_perm prog img S _).trans
-    (List.Perm.trans ?_ (chanOf_skelSends_perm prog img S _).symm)
+  refine (chanOf_skelSends_perm prog input img S _).trans
+    (List.Perm.trans ?_ (chanOf_skelSends_perm prog input img S _).symm)
   rw [hv1, hv2, hc1, hc2, h1, h2, bcBlock_push, bcBlock_pull]
   simp only [List.nil_append, List.append_nil]
   simpa only [List.map_map, Function.comp_def, skelBcFin] using hb
@@ -365,24 +400,21 @@ theorem bc_pair_perm (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryImage κ) (
 /-- **The state pair balances**, from the hypothesis that the skeletons' states and successors
 balance with the initial and final states: the rows' pulls and pushes are those states, regrouped
 by the six tables. -/
-theorem state_pair_perm (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryImage κ) (S : List Skel)
+theorem state_pair_perm (prog : LeanIsaProgram) (input : PublicInput) {κ : ℕ} (img : MemoryImage κ) (S : List Skel)
     (hstate : (#[1, 1] :: S.map fun sk ↦ #[(nextOf img sk).pc, (nextOf img sk).fp]).Perm
       (#[prog.pcFinal, 1] :: S.map fun sk ↦ #[sk.pc, sk.fp])) :
-    (chanOf StatePush.name (skelSends prog img S)).Perm
-      (chanOf StatePull.name (skelSends prog img S)) := by
+    (chanOf StatePush.name (skelSends prog input img S)).Perm
+      (chanOf StatePull.name (skelSends prog input img S)) := by
   have h1 : (skelRows img S).flatMap (fun r ↦ chanOf StatePush.name (r.sends img)) =
       S.map fun sk ↦ #[(nextOf img sk).pc, (nextOf img sk).fp] :=
-    mkRows_statePushes img (fun _ ↦ 0) (fun _ ↦ 0) S
+    mkRows_statePushes img inputCounts (fun _ ↦ 0) S
   have h2 : (skelRows img S).flatMap (fun r ↦ chanOf StatePull.name (r.sends img)) =
       S.map fun sk ↦ #[sk.pc, sk.fp] :=
-    mkRows_statePulls img (fun _ ↦ 0) (fun _ ↦ 0) S
-  have hv1 : chanOf StatePush.name
-      [(StatePush.name, #[1, 1]), (StatePull.name, #[prog.pcFinal, 1])] = [#[1, 1]] := by
-    simp [chanOf, StatePush, StatePull]
-  have hv2 : chanOf StatePull.name
-      [(StatePush.name, #[1, 1]), (StatePull.name, #[prog.pcFinal, 1])] =
-      [#[prog.pcFinal, 1]] := by
-    simp [chanOf, StatePush, StatePull]
+    mkRows_statePulls img inputCounts (fun _ ↦ 0) S
+  have hv1 : chanOf StatePush.name (verifierSends prog (PublicIO.ofInput input)) = [#[1, 1]] :=
+    chanOf_verifier_statePush
+  have hv2 : chanOf StatePull.name (verifierSends prog (PublicIO.ofInput input)) =
+      [#[prog.pcFinal, 1]] := chanOf_verifier_statePull
   have hc : ∀ n, (n = StatePush.name ∨ n = StatePull.name) →
       chanOf n (memBlockSends img (skelMemFin img S)) = [] ∧
         chanOf n (bcBlockSends prog (skelBcFin S)) = [] := by
@@ -394,8 +426,8 @@ theorem state_pair_perm (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryImage κ
         rcases hn with rfl | rfl <;> simp [h, StatePush, StatePull, BytecodePush, BytecodePull]
   obtain ⟨hm1, hb1⟩ := hc _ (Or.inl rfl)
   obtain ⟨hm2, hb2⟩ := hc _ (Or.inr rfl)
-  refine (chanOf_skelSends_perm prog img S _).trans
-    (List.Perm.trans ?_ (chanOf_skelSends_perm prog img S _).symm)
+  refine (chanOf_skelSends_perm prog input img S _).trans
+    (List.Perm.trans ?_ (chanOf_skelSends_perm prog input img S _).symm)
   rw [hv1, hv2, hm1, hb1, hm2, hb2, h1, h2]
   simpa only [List.append_nil, List.singleton_append] using hstate
 
@@ -571,20 +603,7 @@ theorem skelWitness_counts_nonzero (prog : LeanIsaProgram) (input : PublicInput)
     exact hne
   exact key _ hy.symm h
 
-/-! ## The blocks, the compression and the words -/
-
-/-- **The public words are the image's first two words.** -/
-theorem skelWitness_words (prog : LeanIsaProgram) (input : PublicInput) {κ : ℕ}
-    (img : MemoryImage κ) (S : List Skel) (hκ : κ ≤ maxLogMem)
-    (hrows : ∀ op, Skel.count op S ≤ 2 ^ maxLogRows)
-    (hw0 : img.read (addressOfIndex 0) = some input.word0)
-    (hw1 : img.read (addressOfIndex 1) = some input.word1) :
-    (imageOf (skelWitness prog input img S hκ hrows).data).2.read (addressOfIndex 0) =
-        some input.word0 ∧
-      (imageOf (skelWitness prog input img S hκ hrows).data).2.read (addressOfIndex 1) =
-        some input.word1 := by
-  rw [imageOf_skelWitness]
-  exact ⟨hw0, hw1⟩
+/-! ## The blocks -/
 
 /-! ## The caps -/
 
@@ -651,7 +670,7 @@ theorem messagesOn_skelWitness (prog : LeanIsaProgram) (input : PublicInput) {κ
     (hrows : ∀ op, Skel.count op S ≤ 2 ^ maxLogRows) (hS : ∀ sk ∈ S, SkelOk prog img sk)
     (c : RawChannel K) :
     (messagesOn (skelWitness prog input img S hκ hrows) c).Perm
-      (chanOf c.name (skelSends prog img S)) := by
+      (chanOf c.name (skelSends prog input img S)) := by
   rw [messagesOn_eq_sends]
   exact skelWitness_sends prog input img S hκ hrows hS c.name
 
@@ -669,22 +688,20 @@ theorem skelWitness_satisfiedBy (prog : LeanIsaProgram) (input : PublicInput) {�
     (hw0 : img.read (addressOfIndex 0) = some input.word0)
     (hw1 : img.read (addressOfIndex 1) = some input.word1) :
     SatisfiedBy prog input (skelWitness prog input img S hκ hrows) := by
-  obtain ⟨hwa, hwb⟩ := skelWitness_words prog input img S hκ hrows hw0 hw1
   have hm := messagesOn_skelWitness prog input img S hκ hrows hS
   have bal : ∀ (pull push : RawChannel K),
-      (chanOf push.name (skelSends prog img S)).Perm (chanOf pull.name (skelSends prog img S)) →
+      (chanOf push.name (skelSends prog input img S)).Perm
+        (chanOf pull.name (skelSends prog input img S)) →
       BalancedPair (skelWitness prog input img S hκ hrows) pull push :=
     fun pull push h ↦ (hm push).trans (h.trans (hm pull).symm)
   exact
     { public_input_eq := rfl
       constraints := skelWitness_constraints prog input img S hκ hrows
-      state_balanced := bal _ _ (state_pair_perm prog img S hstate)
-      mem_balanced := bal _ _ (mem_pair_perm prog hκ img S hS)
-      bytecode_balanced := bal _ _ (bc_pair_perm prog img S hS)
+      state_balanced := bal _ _ (state_pair_perm prog input img S hstate)
+      mem_balanced := bal _ _ (mem_pair_perm prog input hκ img S hS hw0 hw1)
+      bytecode_balanced := bal _ _ (bc_pair_perm prog input img S hS)
       counts_nonzero := skelWitness_counts_nonzero prog input img S hκ hrows hS
       caps := skelWitness_caps prog input img S hκmin hκ hrows
-      keccak_valid := skelWitness_keccakTableValid prog input img S hκ hrows
-      word0_eq := hwa
-      word1_eq := hwb }
+      keccak_valid := skelWitness_keccakTableValid prog input img S hκ hrows }
 
 end LeanVM.Arithmetization

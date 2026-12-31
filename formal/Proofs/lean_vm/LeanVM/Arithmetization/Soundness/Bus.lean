@@ -17,8 +17,8 @@ import Mathlib.Tactic.IntervalCases
 # The bus of a satisfying witness
 
 At leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d` and Clean pin `b41c196b`. Specification
-§sec:omc (`doc/leanvm/body/04-leanvm-arithmetization.tex`; the state boundary §sec:state, the seed and finalize
-flushes of §sec:lookup, the bytecode blocks of §sec:bytecode): the messages a witness of `SatisfiedBy` puts on
+§6 (`doc/leanvm/body/06-bus-interactions.tex`; the state boundary §6.1, the seed and finalize
+flushes of §6.2, the bytecode blocks of §6.4): the messages a witness of `SatisfiedBy` puts on
 each channel. No balance is used here. The two blocks' rows are pinned by the witness itself: their
 fixed columns and the derived prover data (`IndexColumnsAreRowIndices`, `SeedRowsAreTheImage`,
 `BytecodeRowsAreTheProgram`, theorems of `Statement`).
@@ -29,7 +29,8 @@ of them at once (`exists_opRecs`): row `p` sends `(f p).sends`, reads at most ni
 step under its table's assumptions, constraints and pull guarantees.
 
 **The sends** (`allSends_eq`). Everything the witness sends, in the ensemble's order: the
-verifier's push of `(1, 1)` and pull of `(g^(N_prog - 1), 1)` (`verifierSends`), the rows'
+verifier's push of `(1, 1)`, pull of `(g^(N_prog - 1), 1)` and two reads of the public input's
+words (`verifierSends`), the rows'
 records, the memory block's seed push `(g^i, 1, m_i)` and finalize pull `(g^i, c_i, m_i)` for
 every word `m_i` of the image the data names (`memSeedSends`), and the bytecode block's seed push
 and finalize pull of every entry of the program (`bcSeedSends`). The finalize counts `c_i` are the
@@ -44,11 +45,11 @@ the components' assumptions (`OpRecs`), which the memory channel takes from the 
 
 ## Wrong readings excluded
 
-* The verifier is not a table: its two interactions are the ensemble's verifier operations, the
-  first of the witness's interactions, and its pull of the final registers is on the state pull
-  channel like any row's.
+* The verifier is not a table: its interactions are the ensemble's verifier operations, the
+  first of the witness's interactions, and its pulls are on the state and memory pull channels like
+  any row's.
 * The blocks' rows are not read off the prover data: the prover data is derived from them, the
-  memory block's index column is the row index (§sec:idxcol, a fixed column) and its words the image's,
+  memory block's index column is the row index (§6.5, a fixed column) and its words the image's,
   the bytecode block's entries the public program's (fixed columns).
 -/
 
@@ -94,13 +95,9 @@ theorem mem_interactions_of_chanOf {t : Air.Flat.Table K} {n : String} {msg : Ar
   obtain ⟨hi, hn⟩ := List.mem_filter.mp hi
   exact ⟨i, hi, of_decide_eq_true hn, rfl⟩
 
-/-- What the verifier sends: the push of the initial registers and the pull of the final ones. -/
-def verifierSends (prog : LeanIsaProgram) : List (String × Array K) :=
-  [(StatePush.name, #[1, 1]), (StatePull.name, #[prog.pcFinal, 1])]
-
 /-- Everything a witness sends, the verifier first, then table by table and row by row. -/
 def allSends (w : EnsembleWitness (leanIsaEnsemble prog κ)) : List (String × Array K) :=
-  verifierSends prog ++
+  verifierSends prog w.publicInput ++
     w.tables.flatMap fun t ↦ t.table.flatMap fun row ↦ rowSends t.component (t.environment row)
 
 /-- The messages on a channel are those of the sends with its name. -/
@@ -217,30 +214,26 @@ structure SatisfiedByB (prog : LeanIsaProgram) (input : PublicInput)
   counts_nonzero : CountsNonzero w
   /-- The announced sizes are within the caps. -/
   caps : Caps w
-  /-- The first word of the image is `input₀ + input₁·y`. -/
-  word0_eq : (imageOf w.data).2.read (addressOfIndex 0) = some input.word0
-  /-- The second word of the image is `input₂ + input₃·y`. -/
-  word1_eq : (imageOf w.data).2.read (addressOfIndex 1) = some input.word1
 
 /-- The constraint statement without its `KECCAK` validity. -/
 theorem SatisfiedBy.toB {input : PublicInput} {w : EnsembleWitness (leanIsaEnsemble prog κ)}
     (h : SatisfiedBy prog input w) : SatisfiedByB prog input w :=
   ⟨h.public_input_eq, h.constraints, h.state_balanced, h.mem_balanced, h.bytecode_balanced,
-    h.counts_nonzero, h.caps, h.word0_eq, h.word1_eq⟩
+    h.counts_nonzero, h.caps⟩
 
 namespace SatisfiedByB
 
 variable {input : PublicInput} {w : EnsembleWitness (leanIsaEnsemble prog κ)}
 
-/-- The memory block's index column is the row index (§sec:idxcol): a fixed column. -/
+/-- The memory block's index column is the row index (§6.5): a fixed column. -/
 theorem index_columns (h : SatisfiedByB prog input w) : IndexColumnsAreRowIndices w :=
   indexColumnsAreRowIndices w (lt_of_le_of_lt h.caps.logMem_le_maxLogMem (by decide))
 
-/-- The memory block's rows are the image (§sec:lookup): the image is derived from them. -/
+/-- The memory block's rows are the image (§6.2): the image is derived from them. -/
 theorem seed_rows (h : SatisfiedByB prog input w) : SeedRowsAreTheImage w :=
   seedRowsAreTheImage w h.caps.logMem_le_maxLogMem
 
-/-- The bytecode block's rows are the program's (§sec:e2e-unrolled): fixed columns. -/
+/-- The bytecode block's rows are the program's (§8.6): fixed columns. -/
 theorem bytecode_rows (_ : SatisfiedByB prog input w) : BytecodeRowsAreTheProgram prog w :=
   bytecodeRowsAreTheProgram w
 
@@ -325,7 +318,7 @@ theorem allSends_eq_of {input : PublicInput} {w : EnsembleWitness (leanIsaEnsemb
     {mfin : Fin (2 ^ (imageOf w.data).1) → K} {bfin : Fin (2 ^ prog.logSize) → K}
     (hmem : tableSends (tableAt w 6) = memSeedSends (imageOf w.data).2 mfin)
     (hbc : tableSends (tableAt w 7) = bcSeedSends prog bfin) (n : String) :
-    chanOf n (allSends w) = chanOf n (verifierSends prog) ++
+    chanOf n (allSends w) = chanOf n (verifierSends prog w.publicInput) ++
       (opPairs w).flatMap (fun p ↦ chanOf n (f p).sends) ++
       chanOf n (memSeedSends (imageOf w.data).2 mfin) ++ chanOf n (bcSeedSends prog bfin) := by
   have _ := h
@@ -351,7 +344,7 @@ names, and the bytecode block's seed and finalize of the program. -/
 theorem allSends_eq {input : PublicInput} {w : EnsembleWitness (leanIsaEnsemble prog κ)}
     (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec} (hf : OpRecs w f) :
     ∃ (mfin : Fin (2 ^ (imageOf w.data).1) → K) (bfin : Fin (2 ^ prog.logSize) → K),
-      ∀ n, chanOf n (allSends w) = chanOf n (verifierSends prog) ++
+      ∀ n, chanOf n (allSends w) = chanOf n (verifierSends prog w.publicInput) ++
         (opPairs w).flatMap (fun p ↦ chanOf n (f p).sends) ++
         chanOf n (memSeedSends (imageOf w.data).2 mfin) ++ chanOf n (bcSeedSends prog bfin) := by
   obtain ⟨mfin, hmem⟩ := memBlock_sends_eq h
@@ -364,27 +357,12 @@ theorem allSends_eq {input : PublicInput} {w : EnsembleWitness (leanIsaEnsemble 
 theorem chanOf_allSends {w : EnsembleWitness (leanIsaEnsemble prog κ)} (n : String)
     {f : Air.Flat.Table K × Array K → RowRec} {mfin : Fin (2 ^ (imageOf w.data).1) → K}
     {bfin : Fin (2 ^ prog.logSize) → K}
-    (h : ∀ n, chanOf n (allSends w) = chanOf n (verifierSends prog) ++
+    (h : ∀ n, chanOf n (allSends w) = chanOf n (verifierSends prog w.publicInput) ++
       (opPairs w).flatMap (fun p ↦ chanOf n (f p).sends) ++
       chanOf n (memSeedSends (imageOf w.data).2 mfin) ++ chanOf n (bcSeedSends prog bfin)) :
-    chanOf n (allSends w) = chanOf n (verifierSends prog) ++
+    chanOf n (allSends w) = chanOf n (verifierSends prog w.publicInput) ++
       (opPairs w).flatMap (fun p ↦ chanOf n (f p).sends) ++
       chanOf n (memSeedSends (imageOf w.data).2 mfin) ++ chanOf n (bcSeedSends prog bfin) := h n
-
-/-- The verifier pushes `(1, 1)` and nothing else. -/
-theorem chanOf_verifier_statePush : chanOf StatePush.name (verifierSends prog) = [#[1, 1]] := by
-  simp [chanOf, verifierSends, StatePull, StatePush]
-
-/-- The verifier pulls the final registers and nothing else. -/
-theorem chanOf_verifier_statePull :
-    chanOf StatePull.name (verifierSends prog) = [#[prog.pcFinal, 1]] := by
-  simp [chanOf, verifierSends, StatePull, StatePush]
-
-/-- The verifier sends nothing on a channel other than the state pair. -/
-theorem chanOf_verifier_eq_nil {n : String} (h1 : n ≠ StatePull.name) (h2 : n ≠ StatePush.name) :
-    chanOf n (verifierSends prog) = [] := by
-  simp only [chanOf, verifierSends]
-  simp [Ne.symm h1, Ne.symm h2]
 
 /-- The memory block pushes the seeds. -/
 theorem chanOf_memSeed_push {κ : ℕ} (img : MemoryImage κ) (fin : Fin (2 ^ κ) → K) :
@@ -491,11 +469,12 @@ theorem opPairs_length_le {input : PublicInput} {w : EnsembleWitness (leanIsaEns
   calc _ ≤ (w.tables.take 6).length * 2 ^ 30 := hsum
     _ ≤ 6 * 2 ^ 30 := Nat.mul_le_mul_right _ h6
 
-/-- The rows of the six tables read at most `30 · 6 · 2^30` cells, fewer than `2^64 - 1`: the
-read bound of specification Lemma `lem:invcnt`, derived from the caps. -/
+/-- The rows of the six tables read at most `30 · 6 · 2^30` cells, so with the verifier's two
+reads there are fewer than `2^64 - 1`: the read bound of specification Lemma 6.3, derived from
+the caps. -/
 theorem opReads_length_lt {input : PublicInput} {w : EnsembleWitness (leanIsaEnsemble prog κ)}
     (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec} (hf : OpRecs w f) :
-    ((opPairs w).flatMap fun p ↦ (f p).real).length < 2 ^ 64 - 1 := by
+    ((opPairs w).flatMap fun p ↦ (f p).real).length + 2 < 2 ^ 64 - 1 := by
   rw [List.length_flatMap]
   have hb : ∀ x ∈ (opPairs w).map fun p ↦ (f p).real.length, x ≤ 30 := by
     intro x hx

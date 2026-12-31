@@ -9,8 +9,8 @@ public import NativeRustcVmArm.Top.VerifyExecution.Areas
 /-!
 # `verify_execution`: `KECCAK`'s validity
 
-`b14` reads `KECCAK`'s log-height from the layout and calls `keccak_phase` on the tables'
-evaluations, scratch and Keccak output; on `None` `b15` fails, else ring switching (`call9`).
+`b12` reads `KECCAK`'s log-height from the layout and calls `keccak_phase` on the tables'
+evaluations, scratch and Keccak output; on `None` `b13` fails, else ring switching (`call9`).
 -/
 
 namespace NativeRustcVmArm.Top.VerifyExecution
@@ -39,7 +39,7 @@ theorem heightWord {d : DataMem} {x : BitVec 64} {L : LayoutW} (hL : LayoutWAt d
 
 variable [Host] {k : Nat}
 
-/-- **`KECCAK`'s validity**, from `b14`: the function returns the walk's rest. -/
+/-- **`KECCAK`'s validity**, from `b12`: the function returns the walk's rest. -/
 theorem call8 (hp : Placed code k)
     (hkp : ∀ a s layout evals, Spec (Labels.label NativeRustcVmArm.Vm.KeccakPhase.entryLabel)
       (KeccakPhasePre a s layout evals) (KeccakPhasePost a s layout evals))
@@ -52,7 +52,7 @@ theorem call8 (hp : Placed code k)
     (hpe : Spec (Labels.label NativeRustcVmArm.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
       ProgramEvaluatePost)
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
-    (hpc : st.pc = Host.addrOf (k + b14Offset)) {rate : Nat} (h23 : st.data.regs.X23.toNat = rate)
+    (hpc : st.pc = Host.addrOf (k + b12Offset)) {rate : Nat} (h23 : st.data.regs.X23.toNat = rate)
     (h22 : st.data.regs.X22 = m0.regs.X0) (h27 : st.data.regs.X27 = 159480)
     (h25 : st.data.regs.X25 = 183624) (h26 : st.data.regs.X26 = 5120) {s : TState}
     (hts : TStateAt st.data.dmem m0.regs.X0.toBitVec a s) (hroots : s.roots.size ≤ 1) (hop : OpenOk a s)
@@ -70,9 +70,9 @@ theorem call8 (hp : Placed code k)
       ((walkKeccak (progOf m0 m0.regs.X1 m0.regs.X2) bus L rate ood cs ev).run s)) st := by
   have hN : keccakPhaseStack ≤ 17984 := by decide
   obtain ⟨hwf, hm⟩ := h.env g
-  refine exec_at (hb14 hp) run_b14 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
-  have hk := call_keeps b14 (by simp)
-  rw [after_eq run_b14] at hk
+  refine exec_at (hb12 hp) run_b12 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
+  have hk := call_keeps b12 (by simp)
+  rw [after_eq run_b12] at hk
   obtain ⟨h1, hd1⟩ := h.block g hm1 hk.1 hk.2
   have r0 : st1.data.regs.X0.toBitVec = m0.regs.X0.toBitVec := by
     have := hm1.regs .X0 _ rfl
@@ -137,13 +137,13 @@ theorem call8 (hp : Placed code k)
       · have := g.inT hq; have := g.tw; omega
       · have := g.inW (o := 373960) (n := 167400) (by omega) (by omega) hq; omega
       · have := g.inW (o := 328272) (n := 2408) (by omega) (by omega) hq; omega
-  rw [show k + NativeRustcVmArm.Vm.VerifyExecution.b14Offset + b14.length = k + NativeRustcVmArm.Vm.VerifyExecution.b15Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.VerifyExecution.b14_next]] at hpc2
+  rw [show k + NativeRustcVmArm.Vm.VerifyExecution.b12Offset + b12.length = k + NativeRustcVmArm.Vm.VerifyExecution.b13Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.VerifyExecution.b12_next]] at hpc2
   rw [walkKeccak, run_bind_eq]
   generalize hr : (keccakPhase L ev).run s = r at hx0 hres
-  have bk := branch_keeps b15 (by simp)
-  have ck := call_keeps b15 (by simp)
-  rw [after_eq run_b15] at bk ck
-  refine branch hp g (hb15 hp) run_b15 bk ck.1 h2 hpc2 (cbz_eval hx0) hx0 (fun hb ↦ ?_)
+  have bk := branch_keeps b13 (by simp)
+  have ck := call_keeps b13 (by simp)
+  rw [after_eq run_b13] at bk ck
+  refine branch hp g (hb13 hp) run_b13 bk ck.1 h2 hpc2 (cbz_eval hx0) hx0 (fun hb ↦ ?_)
     fun hb st3 h3 hreg3 hd3 hpc3 ↦ ?_
   · cases r with
     | none => rfl
@@ -151,7 +151,7 @@ theorem call8 (hp : Placed code k)
   obtain ⟨⟨⟨kp, ks⟩, s'⟩, rfl⟩ := Option.isSome_iff_exists.mp hb
   obtain ⟨hts', hko⟩ := hres _ _ _ rfl
   have hroots' : s'.roots = s.roots := (keccakPhase_roots L ev).keeps _ _ _ hr
-  rw [show k + NativeRustcVmArm.Vm.VerifyExecution.b15Offset + b15.length = k + NativeRustcVmArm.Vm.VerifyExecution.b16Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.VerifyExecution.b15_next]] at hpc3
+  rw [show k + NativeRustcVmArm.Vm.VerifyExecution.b13Offset + b13.length = k + NativeRustcVmArm.Vm.VerifyExecution.b14Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.VerifyExecution.b13_next]] at hpc3
   have reg : ∀ x : XReg, calleeSaved x = true →
       st3.data.regs.getXReg x = st1.data.regs.getXReg x := fun x hx ↦
     (hreg3 x).trans (hsv.1 x hx)

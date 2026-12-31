@@ -17,15 +17,15 @@ public import CompPoly.Multivariate.Basic
 
 An `M3Instance` is everything the verifier reads about an arithmetization: the tables with their
 log-heights and widths; per table, the bus flushes, each a side and sixteen coordinate
-polynomials with the domain separator first (§sec:m3); a bound `d` on their total degree (leanVM's
+polynomials with the domain separator first (§5.1); a bound `d` on their total degree (leanVM's
 is 2); the count
-columns whose cells must be nonzero (§sec:lookup); the boundary blocks, tuples the verifier's side of
-the bus provides or consumes, with constant, publicly known or committed coordinates (§sec:leafstack); the
+columns whose cells must be nonzero (§6.2); the boundary blocks, tuples the verifier's side of
+the bus provides or consumes, with constant, publicly known, statement-given or committed
+coordinates (§5.4; leanISA's public input is read by two such tuples, `sec:memchan`); the
 layout of every column inside the one committed stack `q`; the columns that are not committed but
 derived from the stack (`derived`: for leanISA, the `KECCAK` table's output lanes, Keccak-f[1600]
-of its input lanes, which no opening reads; their claims are the Keccak reduction's); the columns
-whose first two cells the public statement fixes (§sec:e2e-pi); and, where the arithmetization has one,
-the region of the stack the Keccak reduction owns, with the predicate it establishes of it (for
+of its input lanes, which no opening reads; their claims are the Keccak reduction's); and, where
+the arithmetization has one, the region of the stack the Keccak reduction owns, with the predicate it establishes of it (for
 leanISA, that every step's state after twelve rounds, committed in `q_keccak`, is the first
 twelve rounds of its input state; the toy has none). Nothing here knows leanISA: leanISA is one
 instance, built by the adaptor.
@@ -33,21 +33,21 @@ instance, built by the adaptor.
 Three kinds of quantity are read off an instance by the protocol's schedule. The *sumcheck
 tables* are those with a flush or a count column; the others are column groups the table
 sumcheck never visits. `τmax` is the largest log-height among them, `μBus` the log-height of the
-bus's leaf stacks, and the claim counts (`busClaims`, `tableClaims`, `pubClaims`) are how many
+bus's leaf stacks, and the claim counts (`busClaims`, `tableClaims`) are how many
 claims the phases pool.
 
 A *constraint*, a polynomial in a row's columns that must vanish on every executed row, has no
-clause of its own (§sec:omc, `sec:constraints`): the table pushes its constraints' values and pulls as
+clause of its own (§6, `sec:constraints`): the table pushes its constraints' values and pulls as
 many zeros under a separator no other flush carries, so balance makes every constraint vanish on
 every executed row.
 
 Each table also has a row count `rows j ≤ 2 ^ τ j`, the announced one: its rows `x < rows j`
 are the *executed* rows, the others *padding* rows, which an honest prover fills with the
-public row `padRow j` (§sec:e2e-pad). `M3Holds I input q` is the relation: the tuples the executed rows
+public row `padRow j` (§8.3). `M3Holds I input q` is the relation: the tuples the executed rows
 and the boundary push and pull are one multiset (a
 permutation, counted in the integers: in characteristic two a tuple pushed twice and never
-pulled would sum to zero), executed count cells are nonzero, the public lines hold, the Keccak
-predicate holds of its region. A padding row is free (Proposition `prop:pad`); completeness
+pulled would sum to zero), executed count cells are nonzero, the Keccak predicate holds of its
+region. A padding row is free (Proposition `prop:pad`); completeness
 starts from `M3Honest`, which also asks the padding rows to be `padRow` (`PaddingHonest`). It is decidable, and every value is read from `q` through
 `I.layout`, so knowledge of `q` is exactly as strong as the layout is. Polynomials are CompPoly's
 computable `CMvPolynomial` and degrees its `totalDegree`; `fromCMvPolynomial` bridges to
@@ -80,6 +80,8 @@ structure Shape where
   τ : Fin ntab → ℕ
   /-- Width of each table. -/
   width : Fin ntab → ℕ
+  /-- The public statement type (leanISA: `PublicInput`). -/
+  Stmt : Type
 
 /-- A column: table `j`, column `i`. -/
 abbrev Shape.ColumnId (S : Shape) : Type := Σ j : Fin S.ntab, Fin (S.width j)
@@ -95,8 +97,8 @@ def Layout.readWith {μ : ℕ} {ι : Type} {κ : ι → ℕ}
 /-- How a point of a column of height `2 ^ κ c` lifts to a point of the stack of height `2 ^ μ`
 (for an aligned block at selector bits `sel`, `extend c z = (z, sel)`; for a strided slot, the
 slot's bits below the point), with the one law that reading the column through the lift and
-evaluating it equals evaluating the stack at the lifted point (§sec:stacking, the stacking identity, and
-§sec:leafstack, equation (2)). It is a reading law, not a stacking law: it does not say the columns are
+evaluating it equals evaluating the stack at the lifted point (§4.1, the stacking identity, and
+§5.4, equation (2)). It is a reading law, not a stacking law: it does not say the columns are
 disjoint slices of `q`. The weaker law "a cube point of the column lifts to a cube point of the
 stack" would not do: `z ↦ (z, z)` sends the cube to the cube and `q̃(z, z)` is no column's
 extension. -/
@@ -113,14 +115,15 @@ abbrev Layout.read {μ : ℕ} {ι : Type} {κ : ι → ℕ} (L : Layout μ ι κ
     Column μ → (c : ι) → Column (κ c) :=
   Layout.readWith L.extend
 
-/-! ## Boundary blocks, public lines, the Keccak region -/
+/-! ## Boundary blocks and the Keccak region -/
 
 /-- One coordinate of a boundary tuple on a block of height `2 ^ κ`: a constant, a column both
-parties know (the index column `g^i`, the bytecode column), or a committed column of the same
-height. -/
+parties know (the index column `g^i`, the bytecode column), a column the public statement gives
+(the public input's limbs), or a committed column of the same height. -/
 inductive Coord (S : Shape) (κ : ℕ)
   | const (c : K)
   | known (col : Column κ)
+  | stated (col : S.Stmt → Column κ)
   | committed (c : S.ColumnId) (h : S.τ c.1 = κ)
 
 /-- The committed column a coordinate names, if it names one. -/
@@ -128,7 +131,7 @@ def Coord.committed? {S : Shape} {κ : ℕ} : Coord S κ → Option S.ColumnId
   | .committed c _ => some c
   | _ => none
 
-/-- A boundary block (§sec:leafstack): `2 ^ κ` tuples on one side of the bus, coordinate by coordinate. -/
+/-- A boundary block (§5.4): `2 ^ κ` tuples on one side of the bus, coordinate by coordinate. -/
 structure BoundaryBlock (S : Shape) where
   /-- Log-height of the block. -/
   κ : ℕ
@@ -136,22 +139,6 @@ structure BoundaryBlock (S : Shape) where
   side : Side
   /-- The sixteen coordinates, the separator first. -/
   coords : Vector (Coord S κ) 16
-
-/-- A column whose first two cells the public statement fixes (§sec:e2e-pi: the two public words are
-the first two memory cells). -/
-structure PublicLine (S : Shape) where
-  /-- The column. -/
-  col : S.ColumnId
-  /-- The value cell 0 must hold. -/
-  cell0 : K
-  /-- The value cell 1 must hold. -/
-  cell1 : K
-  /-- Whether the proof carries the value claimed for this column on the line through its two
-  cells (§sec:e2e-pi: it does for the two low limbs of the memory, and not for the top limb, whose
-  value is known to be zero). It fixes the transcript, not the relation. -/
-  sent : Bool
-  /-- The column has a cell 1. -/
-  pos : 0 < S.τ col.1
 
 /-- Where the Keccak reduction's committed column sits: a column of height `2 ^ (h + 6)`, `64`
 slots of `2^h` words, slot `l < 25` lane `l` of each step's input state and slot `25 + l` lane `l`
@@ -186,8 +173,6 @@ instance {S : Shape} (r : KeccakRegion S) (c : Column (r.logSteps + 6)) : Decida
 
 /-- Everything the verifier reads about an arithmetization. -/
 structure M3Instance extends Shape where
-  /-- The public statement type (leanISA: `PublicInput`). -/
-  Stmt : Type
   /-- The flush tuples of each table: a side and sixteen coordinate polynomials, separator first. -/
   flushes : (j : Fin ntab) → List (Side × Vector (CMvPolynomial (width j) K) 16)
   /-- The degree bound: every flush coordinate has total degree at most `d`; leanVM's is 2. -/
@@ -197,11 +182,11 @@ structure M3Instance extends Shape where
   /-- The count columns of each table. -/
   counts : (j : Fin ntab) → List (Fin (width j))
   /-- The row count of each table: its rows `x < rows j` are the *executed* rows, the others
-  *padding* rows (§sec:m3, §sec:e2e-pad): the announced row counts. -/
+  *padding* rows (§5.1, §8.3): the announced row counts. -/
   rows : Fin ntab → ℕ
   /-- A table's rows fit in its height. -/
   rows_le : ∀ j, rows j ≤ 2 ^ τ j
-  /-- The public row an honest prover fills a padding row of each table with (§sec:e2e-pad). -/
+  /-- The public row an honest prover fills a padding row of each table with (§8.3). -/
   padRow : (j : Fin ntab) → Fin (width j) → K
   /-- The boundary blocks. -/
   boundary : List (BoundaryBlock toShape)
@@ -212,11 +197,6 @@ structure M3Instance extends Shape where
   /-- The columns derived from the stack rather than read off it, with how: for leanISA, the
   `KECCAK` table's output lanes. A derived column's claims are never opened against the stack. -/
   derived : (c : toShape.ColumnId) → Option (Column μ → Column (τ c.1))
-  /-- How many columns the statement fixes cells of: a constant of the instance, so that the
-  number of claims the public-input phase pools is one. -/
-  nLines : ℕ
-  /-- The columns whose first two cells the statement fixes. -/
-  publicLines : Stmt → Vector (PublicLine toShape) nLines
   /-- The region the Keccak reduction owns, if the arithmetization has one. -/
   keccak : Option (KeccakRegion toShape)
 
@@ -236,9 +216,10 @@ def row (q : Column I.μ) (j : Fin I.ntab) (x : Fin (2 ^ I.τ j)) : Fin (I.width
   fun i ↦ (I.column q ⟨j, i⟩).values.get x
 
 /-- The value of a boundary coordinate at row `x` of its block. -/
-def coordCell (q : Column I.μ) {κ : ℕ} : Coord I.toShape κ → Fin (2 ^ κ) → K
+def coordCell (input : I.Stmt) (q : Column I.μ) {κ : ℕ} : Coord I.toShape κ → Fin (2 ^ κ) → K
   | .const c, _ => c
   | .known col, x => col.values.get x
+  | .stated col, x => (col input).values.get x
   | .committed c h, x => (I.column q c).values.get (Fin.cast (congrArg (2 ^ ·) h.symm) x)
 
 /-- The executed rows of table `j`, in order: the rows `x < rows j`. -/
@@ -270,20 +251,20 @@ theorem executed_eq (j : Fin I.ntab) :
   filter_finRange_lt (I.rows_le j)
 
 /-- The tuples of one side flushed by the tables: every table, every flush of that side, every
-executed row. A padding row flushes nothing (§sec:e2e-pad, Proposition `prop:pad`). -/
+executed row. A padding row flushes nothing (§8.3, Proposition `prop:pad`). -/
 def flushTuples (q : Column I.μ) (s : Side) : List (Vector K 16) :=
   (List.finRange I.ntab).flatMap fun j ↦
     ((I.flushes j).filter fun f ↦ decide (f.1 = s)).flatMap fun f ↦
       (I.executed j).map fun x ↦ f.2.map fun P ↦ P.eval (I.row q j x)
 
 /-- The tuples of one side on the boundary blocks. -/
-def boundaryTuples (q : Column I.μ) (s : Side) : List (Vector K 16) :=
+def boundaryTuples (input : I.Stmt) (q : Column I.μ) (s : Side) : List (Vector K 16) :=
   (I.boundary.filter fun b ↦ decide (b.side = s)).flatMap fun b ↦
-    (List.finRange (2 ^ b.κ)).map fun x ↦ b.coords.map fun co ↦ I.coordCell q co x
+    (List.finRange (2 ^ b.κ)).map fun x ↦ b.coords.map fun co ↦ I.coordCell input q co x
 
 /-- Every tuple of one side of the bus. -/
-def tuples (q : Column I.μ) (s : Side) : List (Vector K 16) :=
-  I.flushTuples q s ++ I.boundaryTuples q s
+def tuples (input : I.Stmt) (q : Column I.μ) (s : Side) : List (Vector K 16) :=
+  I.flushTuples q s ++ I.boundaryTuples input q s
 
 /-- The Keccak region, read off the stack at its height. -/
 def keccakColumn (r : KeccakRegion I.toShape) (q : Column I.μ) : Column (r.logSteps + 6) :=
@@ -344,9 +325,6 @@ abbrev busClaims : ℕ := I.boundaryColumns.length
 sumcheck table. -/
 abbrev tableClaims : ℕ := I.busClaims + I.tableColumns
 
-/-- The claims pooled after the public-input phase: one more per public line. -/
-abbrev pubClaims : ℕ := I.tableClaims + I.nLines
-
 end M3Instance
 
 /-! ## The relation, clause by clause -/
@@ -355,17 +333,18 @@ namespace M3Instance
 
 variable (I : M3Instance)
 
-/-- The pushed tuples are one multiset with the pulled tuples (the bus, §sec:gp), counted in `ℕ`. -/
-def Balanced (q : Column I.μ) : Prop := (I.tuples q .push).Perm (I.tuples q .pull)
+/-- The pushed tuples are one multiset with the pulled tuples (the bus, §5.2), counted in `ℕ`. -/
+def Balanced (input : I.Stmt) (q : Column I.μ) : Prop :=
+  (I.tuples input q .push).Perm (I.tuples input q .pull)
 
-/-- Every executed cell of every count column is nonzero (the count product `R_c ≠ 0`, §sec:lookup). -/
+/-- Every executed cell of every count column is nonzero (the count product `R_c ≠ 0`, §6.2). -/
 def CountsNonzero (q : Column I.μ) : Prop :=
   ∀ j, ∀ i ∈ I.counts j, ∀ x : Fin (2 ^ I.τ j), x.val < I.rows j →
     (I.column q ⟨j, i⟩).values.get x ≠ 0
 
 /-- Every padding row agrees with its table's public padding row where the bus reads it: its
 committed cells and its count cells are the padding row's, and each of its flushes' tuples is the
-padding row's (§sec:e2e-pad). A derived cell need not be (the `KECCAK` index is `g^x` there); what an
+padding row's (§8.3). A derived cell need not be (the `KECCAK` index is `g^x` there); what an
 honest prover commits, and what completeness, not soundness, needs. -/
 def PaddingHonest (q : Column I.μ) : Prop :=
   ∀ j, ∀ x : Fin (2 ^ I.τ j), I.rows j ≤ x.val →
@@ -373,12 +352,6 @@ def PaddingHonest (q : Column I.μ) : Prop :=
     (∀ c ∈ I.counts j, I.row q j x c = I.padRow j c) ∧
     ∀ f : Fin (I.flushes j).length,
       (I.flushes j)[f].2.map (·.eval (I.row q j x)) = (I.flushes j)[f].2.map (·.eval (I.padRow j))
-
-/-- Cells 0 and 1 of every column the statement fixes hold their values (§sec:e2e-pi). -/
-def PublicLinesHold (input : I.Stmt) (q : Column I.μ) : Prop :=
-  ∀ l ∈ (I.publicLines input).toList,
-    (I.column q l.col).values.get ⟨0, Nat.two_pow_pos _⟩ = l.cell0 ∧
-      (I.column q l.col).values.get ⟨1, Nat.one_lt_two_pow l.pos.ne'⟩ = l.cell1
 
 /-- The Keccak predicate holds of the Keccak region, if there is one: what the Keccak reduction
 establishes of the committed column (for leanISA, every step's state after twelve rounds is the
@@ -389,14 +362,14 @@ def aux (q : Column I.μ) : Prop := ∀ r ∈ I.keccak, r.Holds (I.keccakColumn 
 instance instDecidableAux (q : Column I.μ) : Decidable (I.aux q) :=
   inferInstanceAs (Decidable (∀ r ∈ I.keccak, r.Holds (I.keccakColumn r q)))
 
-deriving instance Decidable for Balanced, CountsNonzero, PublicLinesHold, PaddingHonest
+deriving instance Decidable for Balanced, CountsNonzero, PaddingHonest
 
 end M3Instance
 
 /-- The relation the oracle protocol proves knowledge of: what the verifier establishes about
 the committed stack `q`. -/
 def M3Holds (I : M3Instance) (input : I.Stmt) (q : Column I.μ) : Prop :=
-  I.Balanced q ∧ I.CountsNonzero q ∧ I.PublicLinesHold input q ∧ I.aux q
+  I.Balanced input q ∧ I.CountsNonzero q ∧ I.aux q
 
 -- The relation is decidable: every clause is a finite check over computable data.
 deriving instance Decidable for M3Holds

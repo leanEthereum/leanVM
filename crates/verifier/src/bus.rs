@@ -1,6 +1,7 @@
 //! Bus balance and decomposition, then the table sumcheck.
 
-use crate::field::E;
+use crate::field::{E, K};
+use crate::hash::Digest;
 use crate::layout::{
     BUS_BITS, BYTECODE_FINAL_COUNTERS, BusBlock, Form, KECCAK_MIN_STEPS_LOG, Layout, MEMORY_0, MEMORY_1, MEMORY_2,
     MEMORY_FINAL_COUNTERS, SEP_BYTECODE, SEP_MEM, SEP_STATE, Table, constant, gpow,
@@ -61,12 +62,12 @@ fn verify_gkr_grand_products(depth: usize, transcript: &mut Transcript) -> Resul
 /// public, so the verifier evaluates their fingerprints outright, while a table's stay symbolic until its sumcheck.
 struct BusLayout {
     depth: usize,              // log2 of the padded cube, so how many layers the side's GKR walks
-    framework: Vec<Placement>, // the blocks no table owns, stacked first: boundary state, memory, bytecode (none on the count side)
+    framework: Vec<Placement>, // the blocks no table owns, stacked first: boundary state, public input, memory, bytecode (none on the count side)
     tables: Vec<Placement>,    // one per block a table owns, in the side's own block order
 }
 
-pub(crate) fn framework_log_rows(log_memory: usize, log_bytecode: usize) -> [usize; 3] {
-    [0, log_memory, log_bytecode] // state, memory, bytecode
+pub(crate) fn framework_log_rows(log_memory: usize, log_bytecode: usize) -> [usize; 4] {
+    [0, 1, log_memory, log_bytecode] // state, public input, memory, bytecode
 }
 
 pub(crate) fn bus_block_sizes(framework_log_rows: &[usize], blocks: &[BusBlock]) -> Vec<usize> {
@@ -121,7 +122,11 @@ pub struct BusResult {
 
 /// The bus, in the proof's order: the fingerprint `(weights, beta)`, the weight of tuple slot `x` being
 /// `eq(slot_point, x)`; the batched GKR; the framework blocks' committed columns at zeta; the bytecode's share.
-pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Result<BusResult, VerifierError> {
+pub fn verify_bus_balance(
+    layout: &Layout,
+    public_input: Digest,
+    transcript: &mut Transcript,
+) -> Result<BusResult, VerifierError> {
     let framework_log_rows = framework_log_rows(layout.log_memory, layout.log_bytecode);
     let push_layout = bus_layout(&framework_log_rows, &layout.push);
     let pull_layout = bus_layout(&framework_log_rows, &layout.pull);
@@ -163,12 +168,25 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
     let bytecode_value = transcript.next_scalar()?;
     let bytecode_point = [bytecode_low, &slot_point].concat();
 
-    // The three framework tuples, each its coordinates weighted by the slots' weights; slots past the ones
+    // The public input's two reads, of cells g^0 and g^1 at count one (§sec:memchan): row x's value limbs are the
+    // public input's half x, so at zeta they are the line through the two halves.
+    let (first, second) = public_input.halves();
+    let z = point[0];
+    let input = [(first.c0, second.c0), (first.c1, second.c1), (first.c2, second.c2)]
+        .map(|(low, high)| (E::ONE + z) * E::from(K(low)) + z * E::from(K(high)));
+    let input_index = index_mle(&point[..1]);
+
+    // The four framework tuples, each its coordinates weighted by the slots' weights; slots past the ones
     // named are zero. A side differs only here: push seeds each array at count one, pull finalizes it
-    // with the committed final count and ends at the last pc. Both boundaries sit in frame 0.
-    let framework = |pc: E, memory_count: E, bytecode_count: E| {
+    // with the committed final count and ends at the last pc; a read pulls its count and pushes g times it.
+    // Both boundaries sit in frame 0.
+    let framework = |pc: E, input_count: E, memory_count: E, bytecode_count: E| {
         vec![
             dot(&weights[..3], &[SEP_STATE, pc, gpow(0)]),
+            dot(
+                &weights[..6],
+                &[SEP_MEM, input_index, input_count, input[0], input[1], input[2]],
+            ),
             dot(
                 &weights[..6],
                 &[SEP_MEM, memory_index, memory_count, memory[0], memory[1], memory[2]],
@@ -182,14 +200,14 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
         (
             &layout.push,
             &push_layout,
-            framework(gpow(0), E::ONE, E::ONE),
+            framework(gpow(0), gpow(1), E::ONE, E::ONE),
             &weights,
             beta,
         ),
         (
             &layout.pull,
             &pull_layout,
-            framework(final_pc, memory_final, bytecode_final),
+            framework(final_pc, E::ONE, memory_final, bytecode_final),
             &weights,
             beta,
         ),

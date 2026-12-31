@@ -1,8 +1,8 @@
 /-
   LeanVM.Protocol.EndToEnd.Complete.BusFramework
 
-  The framework blocks of the bus, honestly: the leaves of the state, memory and bytecode
-  blocks of each side, their multilinear extensions at the bus point (the verifier's
+  The framework blocks of the bus, honestly: the leaves of the state, public input, memory and
+  bytecode blocks of each side, their multilinear extensions at the bus point (the verifier's
   fingerprints from the honest claims), and their equality with the instance's boundary tuples.
 -/
 
@@ -11,6 +11,7 @@ module
 import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 public import LeanVM.Protocol.LeanIsa.Bus
 public import LeanVM.Protocol.EndToEnd.Complete.Claims
+public import LeanVM.Protocol.EndToEnd.Complete.Public
 import LeanVM.Protocol.Whir.Complete.Tables
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 import LeanVM.ToMathlib.Finset
@@ -20,17 +21,17 @@ import LeanVM.Protocol.EndToEnd.Complete.BusStack
 # The framework blocks
 
 The bus phase (`verify_bus_balance`, `crates/verifier/src/bus.rs`)
-evaluates the three framework blocks of each side itself (`fingerprints`, `bus.rs`): the
-state boundary, the memory's `2^logMemory` rows and the bytecode's `2^logBytecode` rows. The honest
+evaluates the four framework blocks of each side itself (`fingerprints`, `bus.rs`): the
+state boundary, the public input's two reads, the memory's `2^logMemory` rows and the bytecode's `2^logBytecode` rows. The honest
 leaves of these blocks are, row by row, `β` plus the fingerprint of the row's tuple (`stateTab`,
-`memTab`, `bcTab`). This module proves
+`inputTab`, `memTab`, `bcTab`). This module proves
 
-* `multilinearEval_memTab`, `multilinearEval_bcTab`: their extensions at the block's own
+* `multilinearEval_inputTab`, `multilinearEval_memTab`, `multilinearEval_bcTab`: their extensions at the block's own
   coordinates are `β` plus the verifier's fingerprint computed from the honest claims (the
   memory limbs' and the counts' extensions there, the index column's `index_mle`, and the
   program's share of the bytecode leaf, `bcShare`, the slot weights against the stacked
   bytecode's slots at the point);
-* `memTab_getD`, `bcTab_getD`, `stateTab_push`, `stateTab_pull`: every leaf is the fingerprint of
+* `inputTab_eq`, `memTab_getD`, `bcTab_getD`, `stateTab_push`, `stateTab_pull`: every leaf is the fingerprint of
   the instance's boundary tuple of that row (`LeanIsa.boundary`), so the framework's product is the
   boundary tuples' (`prod_framework_push`, `prod_framework_pull`).
 -/
@@ -202,6 +203,51 @@ def bcTab (β : E) (w : List E) (cnt : List E) : List E :=
     β + (dot (w.take 3) [sepBytecode, Verifier.gpow y, cnt.getD y 0] +
       ((List.range 16).map fun k ↦
         w.getD k 0 * ((bytecodeWords prog).map ofK).getD (y + 2 ^ prog.logSize * k) 0).sum)
+
+/-- The limbs of the public input's word on the line through its two halves, at `z`. -/
+def inputLineLimbs (publicInput : Digest256) (z : E) : List E :=
+  ([0, 1, 2] : List (Fin 3)).map fun limb ↦
+    (1 + z) * ofK ((KeccakHash.digestHalves publicInput).1.limb limb) +
+      z * ofK ((KeccakHash.digestHalves publicInput).2.limb limb)
+
+/-- The public input's leaves: `β` plus the fingerprint of `(SEP_MEM, gˣ, count, in_x)`, the word
+`in_x` the public input's memory word `x`. -/
+def inputTab (input : PublicInput) (β : E) (w : List E) (count : E) : List E :=
+  (List.finRange 2).map fun x : Fin 2 ↦ β + dot (w.take 6)
+    ([sepMem, Verifier.gpow x.val, count] ++
+      (inputLimbs (PublicIO.ofInput input) x).toArray.toList.map ofK)
+
+theorem length_inputTab (input : PublicInput) (β : E) (w : List E) (count : E) :
+    (inputTab input β w count).length = 2 := by simp [inputTab]
+
+/-- **The public input block's extension** is `β` plus the verifier's fingerprint of it. -/
+theorem multilinearEval_inputTab (input : PublicInput) (β : E) (w : List E) (hw : 6 ≤ w.length)
+    (count z : E) :
+    multilinearEval (inputTab input β w count) [z] =
+      β + dot (w.take 6) ([sepMem, indexMle [z], count] ++
+        inputLineLimbs (publicInputDigest input) z) := by
+  have hlimbs : ∀ x : Fin 2, (inputLimbs (PublicIO.ofInput input) x).toArray.toList.map ofK =
+      ([0, 1, 2] : List (Fin 3)).map fun limb ↦
+        ofK (([input.word0, input.word1].getD x 0).limb limb) := fun x ↦ by
+    fin_cases x <;> simp [inputLimbs, PublicIO.ofInput, PublicInput.word0, PublicInput.word1]
+  have hline : ∀ a b : E, multilinearEval [a, b] [z] = a * (1 + z) + b * z := fun _ _ ↦ rfl
+  have hindex : indexMle [z] = 1 + z * (1 + Verifier.gen) := by simp [indexMle, indexMleFrom]
+  rw [inputTab, show List.finRange 2 = [0, 1] from rfl, List.map_cons, List.map_cons, List.map_nil,
+    hline, hlimbs, hlimbs, hindex, inputLineLimbs, digestScalars_publicDigest]
+  simp only [Verifier.gpow, Fin.val_zero, Fin.val_one, pow_zero, pow_one, List.getD_cons_zero,
+    List.getD_cons_succ, List.map_cons, List.map_nil]
+  generalize sepMem = σ, Verifier.gen = γ
+  generalize ofK (input.word0.limb 0) = a₀, ofK (input.word0.limb 1) = a₁,
+    ofK (input.word0.limb 2) = a₂, ofK (input.word1.limb 0) = b₀, ofK (input.word1.limb 1) = b₁,
+    ofK (input.word1.limb 2) = b₂
+  obtain ⟨c₀, c₁, c₂, c₃, c₄, c₅, t, rfl⟩ :
+      ∃ c₀ c₁ c₂ c₃ c₄ c₅ t, w = c₀ :: c₁ :: c₂ :: c₃ :: c₄ :: c₅ :: t := by
+    match w, hw with
+    | c₀ :: c₁ :: c₂ :: c₃ :: c₄ :: c₅ :: t, _ => exact ⟨c₀, c₁, c₂, c₃, c₄, c₅, t, rfl⟩
+  simp only [dot, List.take_succ_cons, List.take_zero, List.cons_append, List.nil_append,
+    List.zipWith_cons_cons, List.zipWith_nil_left, List.foldl_cons, List.foldl_nil]
+  ring_nf
+  simp only [CharTwo.two_eq_zero, mul_zero, add_zero]
 
 theorem length_memTab (β : E) (w cnt : List E) :
     (memTab prog s q β w cnt).length = 2 ^ s.logMem := by simp [memTab]
@@ -431,12 +477,26 @@ theorem getD_onesList (n x : ℕ) (hx : x < 2 ^ n) : (onesList n).getD x 0 = ofK
   rw [onesList, List.getD_eq_getElem _ _ (by simpa using hx), List.getElem_replicate]
   exact (map_one (algebraMap K E)).symm
 
+/-- **The public input block's leaves are its boundary tuples' fingerprints.** -/
+theorem inputTab_eq (input : PublicInput) (β : E) (w : List E) (hw : w.length = 16) (c : K) :
+    inputTab input β w (ofK c) = (inputTuples input c).map (fpV β w) := by
+  rw [inputTab, inputTuples, List.map_map]
+  refine List.map_congr_left fun x _ ↦ ?_
+  rw [Function.comp_apply, fpV_tupleOf β w hw _ _ (by simp), dot_take_eq w _ 6 (by simp) (by omega)]
+  have hg : (ofK g : E) = eOfNat 2 := rfl
+  fin_cases x <;>
+    simp [sum_range_succ, inputLimbs, PublicIO.ofInput, sepMem, gen, Verifier.gpow, hg] <;>
+    ring
+
 /-- **The push side's framework product** is the push boundary tuples' fingerprint product. -/
-theorem prod_framework_push (β : E) (w : List E) (hw : w.length = 16) :
-    (stateTab β w (Verifier.gpow 0)).prod * (memTab prog s q β w (onesList s.logMem)).prod *
+theorem prod_framework_push (input : PublicInput) (β : E) (w : List E) (hw : w.length = 16) :
+    (stateTab β w (Verifier.gpow 0)).prod * (inputTab input β w (Verifier.gpow 1)).prod *
+        (memTab prog s q β w (onesList s.logMem)).prod *
         (bcTab prog β w (onesList prog.logSize)).prod =
-      (((inst prog s).boundaryTuples q .push).map (fpV β w)).prod := by
-  rw [boundaryTuples_push s q, stateTab_push β w hw]
+      (((inst prog s).boundaryTuples input q .push).map (fpV β w)).prod := by
+  rw [boundaryTuples_push s q input, stateTab_push β w hw,
+    show Verifier.gpow 1 = ofK g by rw [← ofK_gpow]; simp [Parameters.addressOfIndex],
+    inputTab_eq input β w hw]
   simp only [List.map_append, List.prod_append, List.map_cons, List.map_nil, List.prod_cons,
     List.prod_nil, List.map_map]
   rw [eq_map_finRange (memTab prog s q β w (onesList s.logMem)) _ (length_memTab ..) _
@@ -447,12 +507,14 @@ theorem prod_framework_push (β : E) (w : List E) (hw : w.length = 16) :
   rfl
 
 /-- **The pull side's framework product** is the pull boundary tuples' fingerprint product. -/
-theorem prod_framework_pull (β : E) (w : List E) (hw : w.length = 16) :
+theorem prod_framework_pull (input : PublicInput) (β : E) (w : List E) (hw : w.length = 16) :
     (stateTab β w (Verifier.gpow (2 ^ prog.logSize - 1))).prod *
+        (inputTab input β w 1).prod *
         (memTab prog s q β w (colList prog s q (memCol 3))).prod *
         (bcTab prog β w (colList prog s q bfcntCol)).prod =
-      (((inst prog s).boundaryTuples q .pull).map (fpV β w)).prod := by
-  rw [boundaryTuples_pull s q, stateTab_pull prog β w hw]
+      (((inst prog s).boundaryTuples input q .pull).map (fpV β w)).prod := by
+  rw [boundaryTuples_pull s q input, stateTab_pull prog β w hw,
+    show (1 : E) = ofK 1 from (map_one (algebraMap K E)).symm, inputTab_eq input β w hw]
   simp only [List.map_append, List.prod_append, List.map_cons, List.map_nil, List.prod_cons,
     List.prod_nil, List.map_map]
   rw [eq_map_finRange (memTab prog s q β w (colList prog s q (memCol 3))) _ (length_memTab ..) _

@@ -135,7 +135,7 @@ pub fn layout_of(log_bytecode: usize, log_mem: usize, rows: [usize; tables::N_TA
     let one = F64::ONE;
 
     // ---- bus blocks ----
-    use Coord::{Col, Const, Index, Public};
+    use Coord::{Col, Const, Index, Input, Public};
 
     let mut push: Vec<Block> = Vec::new();
     let mut pull: Vec<Block> = Vec::new();
@@ -147,6 +147,16 @@ pub fn layout_of(log_bytecode: usize, log_mem: usize, rows: [usize; tables::N_TA
         0,
         vec![Const(SEP_STATE), Const(g_pow(final_pc as usize)), Const(one)],
     ));
+    // The public input's reads of cells g^0 and g^1 at count one (§sec:memchan): each pulls its count and pushes g
+    // times it.
+    let input_block = |count: F64| {
+        Block::full(
+            1,
+            vec![Const(SEP_MEM), Index, Const(count), Input(0), Input(1), Input(2)],
+        )
+    };
+    push.push(input_block(F64::G));
+    pull.push(input_block(one));
     // memory seed + finalize (every address real, no padding). The value is the
     // full three-limb 192-bit word.
     push.push(Block::full(

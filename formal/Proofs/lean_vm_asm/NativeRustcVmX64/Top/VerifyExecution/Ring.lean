@@ -33,10 +33,9 @@ theorem callRing (hp : Placed code k)
     (hpe : Spec (Labels.label NativeRustcVmX64.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
       ProgramEvaluatePost)
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
-    (hpc : st.pc = Host.addrOf (k + b16Offset)) {s : TState}
+    (hpc : st.pc = Host.addrOf (k + b14Offset)) {s : TState}
     (hts : TStateAt st.data.dmem (reg m0 .rdi) a s) (hroots : s.roots.size ≤ 1) (hop : OpenOk a s)
     {rate : Nat} (hrate : (reg st.data .r13).toNat = rate)
-    (hrbp : reg st.data .rbp = off (reg m0 .r8) workKeccakOff)
     (hn : WordAt st.data.dmem (off (fb m0) 40) (UInt64.ofBitVec (reg m0 .rdx)))
     {bus : BusResultW} (hbus : BytecodeClaimAt st.data.dmem (reg m0 .r8) bus)
     {L : LayoutW} (hL : LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L)
@@ -46,14 +45,14 @@ theorem callRing (hp : Placed code k)
     Eventually (step1 Host.exe) (Done a m0
       ((walkRing (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) bus L rate ood cs kp ks).run s)) st := by
   have hN : ringSwitchStack ≤ 17568 := by decide
-  refine callBlock hp g h b16_in_code (by simp [b16]) exit_b16 ok_b16.1 (by decide) (by decide) hpc
+  refine callBlock hp g h b14_in_code (by simp [b14]) exit_b14 ok_b14.1 (by decide) (by decide) hpc
     fun st1 hm1 hC hk1 hs1 hpc1 ↦ ?_
-  obtain ⟨-, hrdi, hrsi, hrdx, hr14, hkeep⟩ := ok_b16
+  obtain ⟨-, hrdi, hrsi, hrdx, hrbp, hkeep⟩ := ok_b14
   have eRdi : reg st1.data .rdi = reg m0 .rdi := (hm1.regs .rdi _ hrdi).trans h.r12
   have eRsi : reg st1.data .rsi = off (reg m0 .r8) (workKeccakOff + NativeRustcVm.KeccakGkr.slicesOff) := (hm1.regs .rsi _ hrsi).trans (wptr (workKeccakOff + NativeRustcVm.KeccakGkr.slicesOff))
   have eRdx : reg st1.data .rdx = off (reg m0 .r8) workRingOff := (hm1.regs .rdx _ hrdx).trans (wptr workRingOff)
-  have eR14 : reg st1.data .r14 = off (reg m0 .r8) workRingOff := (hm1.regs .r14 _ hr14).trans (wptr workRingOff)
-  have hkept : ∀ r ∈ [Reg64.r13, .rbp], reg st1.data r = reg st.data r := by
+  have eRbp : reg st1.data .rbp = off (reg m0 .r8) workRingOff := (hm1.regs .rbp _ hrbp).trans (wptr workRingOff)
+  have hkept : ∀ r ∈ [Reg64.r13], reg st1.data r = reg st.data r := by
     simp only [List.all_eq_true, beq_iff_eq] at hkeep
     exact fun r hr ↦ hm1.regs r _ (hkeep r hr)
   have hts1 := g.keepT hts hk1 hs1 (by decide) (by decide)
@@ -119,11 +118,10 @@ theorem callRing (hp : Placed code k)
     unfold NativeRustcVm.Whir.stackClaims
     exact congrArg (fun c ↦ #[ringSwitchClaim L target kp coeffs] ++ cs.filterMap (·.onStack L) ++ #[c]) hrew.symm
   have k13 : reg st2.data .r13 = reg st.data .r13 := (hsv.1 .r13 rfl).trans (hkept .r13 (by simp))
-  have kbp := (hsv.1 .rbp rfl).trans (hkept .rbp (by simp))
-  have k14 := (hsv.1 .r14 rfl).trans eR14
-  have hfinish := callVso hp hvso hpe g h2 (hpc2.trans (by rw [Nat.add_assoc, b16_next]))
+  have kbp := (hsv.1 .rbp rfl).trans eRbp
+  have hfinish := callVso hp hvso hpe g h2 (hpc2.trans (by rw [Nat.add_assoc, b14_next]))
     (s := s') hts' (by rw [hroot]; exact hroots) ⟨by rw [hroot]; exact hop.1, hop.2⟩
-    (rate := rate) (by rw [k13]; exact hrate) k14 (kbp.trans hrbp)
+    (rate := rate) (by rw [k13]; exact hrate) kbp
     hn2 hb2 hL2 hring hko2 hcs2 ho
   rw [hc] at hfinish
   exact hfinish

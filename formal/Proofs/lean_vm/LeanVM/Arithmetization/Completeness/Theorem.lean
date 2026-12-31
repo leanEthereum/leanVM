@@ -152,7 +152,7 @@ theorem skelWitness_rowSteps (prog : LeanIsaProgram) (input : PublicInput) {κ :
     (hsk : sk ∈ S) : RowSteps (skelWitness prog input img S hκ hrows) sk.regs (nextOf img sk) := by
   obtain ⟨r, hr, rfl⟩ : ∃ r ∈ skelRows img S, r.sk = sk := by
     have h := hsk
-    rw [← mkRows_sk img (fun _ ↦ 0) (fun _ ↦ 0) S] at h
+    rw [← mkRows_sk img inputCounts (fun _ ↦ 0) S] at h
     obtain ⟨r, hr, h⟩ := List.mem_map.mp h
     exact ⟨r, hr, h⟩
   have hok : SkelOk prog img r.sk := hS _ (mem_mkRows_sk hr)

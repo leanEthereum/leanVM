@@ -153,9 +153,10 @@ theorem callKeccak (hp : Placed code k)
     (hpe : Spec (Labels.label NativeRustcVmX64.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
       ProgramEvaluatePost)
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
-    (hpc : st.pc = Host.addrOf (k + b14Offset)) {s : TState}
+    (hpc : st.pc = Host.addrOf (k + b12Offset)) {s : TState}
     (hts : TStateAt st.data.dmem (reg m0 .rdi) a s) (hroots : s.roots.size ≤ 1) (hop : OpenOk a s)
     {rate : Nat} (hrate : (reg st.data .r13).toNat = rate)
+    (hrbp : reg st.data .rbp = off (reg m0 .r8) workEvalsOff)
     (hn : WordAt st.data.dmem (off (fb m0) 40) (UInt64.ofBitVec (reg m0 .rdx)))
     {bus : BusResultW} (hbus : BytecodeClaimAt st.data.dmem (reg m0 .r8) bus)
     {L : LayoutW} (hL : LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L)
@@ -168,15 +169,14 @@ theorem callKeccak (hp : Placed code k)
     Eventually (step1 Host.exe) (Done a m0
       ((walkKeccak (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) bus L rate ood cs ev).run s)) st := by
   have hN : keccakPhaseStack ≤ 17568 := by decide
-  refine callBlock hp g h b14_in_code (by simp [b14]) exit_b14 ok_b14.1 (by decide) (by decide) hpc
+  refine callBlock hp g h b12_in_code (by simp [b12]) exit_b12 ok_b12.1 (by decide) (by decide) hpc
     fun st1 hm1 hC hk hs1 hpc1 ↦ ?_
-  obtain ⟨-, hrdi, hrsi, hrdx, hrcx, hr8, hrbp, hregs⟩ := ok_b14
+  obtain ⟨-, hrdi, hrsi, hrdx, hrcx, hr8, hregs⟩ := ok_b12
   have eRdi : reg st1.data .rdi = reg m0 .rdi := (hm1.regs .rdi _ hrdi).trans h.r12
-  have eRdx : reg st1.data .rdx = off (reg m0 .r8) workEvalsOff := (hm1.regs .rdx _ hrdx).trans (wptr workEvalsOff)
+  have eRdx : reg st1.data .rdx = off (reg m0 .r8) workEvalsOff := (hm1.regs .rdx _ hrdx).trans hrbp
   have eRcx : reg st1.data .rcx = off (reg m0 .r8) workScratchOff := (hm1.regs .rcx _ hrcx).trans (wptr workScratchOff)
   have eR8 : reg st1.data .r8 = off (reg m0 .r8) workKeccakOff :=
     (hm1.regs .r8 _ hr8).trans (wptr workKeccakOff)
-  have eRbp : reg st1.data .rbp = off (reg m0 .r8) workKeccakOff := (hm1.regs .rbp _ hrbp).trans (wptr workKeccakOff)
   have eR13 : reg st1.data .r13 = reg st.data .r13 := by
     simp only [List.all_eq_true, beq_iff_eq] at hregs
     exact hm1.regs _ _ (hregs .r13 (by simp))
@@ -247,19 +247,18 @@ theorem callKeccak (hp : Placed code k)
   have hood2 := NativeRustcVm.Top.OodAt.of_same hood (g.keep hs2 (by decide) (by decide) (by decide))
   rw [walkKeccak, run_bind_eq]
   generalize he : (keccakPhase L ev).run s = r at hok hres ⊢
-  refine branch hp g b15_in_code (by simp [b15]) (by simp) h2
-    (hpc2.trans (by rw [Nat.add_assoc, b14_next])) hok
+  refine branch hp g b13_in_code (by simp [b13]) (by simp) h2
+    (hpc2.trans (by rw [Nat.add_assoc, b12_next])) hok
     (fun hb ↦ by cases r with | none => rfl | some _ => cases hb) ?_
   intro st3 hb h3 hd hk3 hpc3
   obtain ⟨⟨⟨kp, ks⟩, s'⟩, hr⟩ := Option.isSome_iff_exists.mp hb
   obtain ⟨hts', hko'⟩ := hres _ _ _ hr
   have hroot := (NativeVm.Math.keccakPhase_roots L ev).keeps _ _ _ (he.trans hr)
   have k13 := (hk3 .r13 (by simp)).trans ((hsv.1 .r13 rfl).trans eR13)
-  have kbp := (hk3 .rbp (by simp)).trans ((hsv.1 .rbp rfl).trans eRbp)
   rw [hr, Option.bind_some]
-  exact callRing hp hrs hvso hpe g h3 (hpc3.trans (by rw [Nat.add_assoc, b15_next]))
+  exact callRing hp hrs hvso hpe g h3 (hpc3.trans (by rw [Nat.add_assoc, b13_next]))
     (by rw [hd]; exact hts') (by rw [hroot]; exact hroots) ⟨by rw [hroot]; exact hop.1, hop.2⟩
-    (by rw [k13]; exact hrate) kbp (by rw [hd]; exact hn2) (by rw [hd]; exact hb2)
+    (by rw [k13]; exact hrate) (by rw [hd]; exact hn2) (by rw [hd]; exact hb2)
     (by rw [hd]; exact hL2) (by rw [hd]; exact hko') (by rw [hd]; exact hcs2) (by rw [hd]; exact hood2)
 
 end

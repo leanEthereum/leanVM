@@ -344,8 +344,8 @@ theorem moves_verifyGkrGrandProducts (depth : ℕ) :
     Moves.seq' (moves_gkrLayers depth _) fun _ _ ↦ Moves.pure trivial
 
 /-- **The bus.** -/
-theorem moves_verifyBusBalance (layout : Layout) :
-    Moves g False (fun _ ↦ True) (fun _ ↦ False) (verifyBusBalance layout) := by
+theorem moves_verifyBusBalance (layout : Layout) (publicInput : Digest256) :
+    Moves g False (fun _ ↦ True) (fun _ ↦ False) (verifyBusBalance layout publicInput) := by
   refine Moves.seq' (Moves.sampleN _) fun _ _ ↦ Moves.seq' Moves.sampleE fun _ _ ↦
     Moves.seq' (moves_verifyGkrGrandProducts _) fun r _ ↦ ?_
   obtain ⟨countRoot, point, treeValues⟩ := r
@@ -355,12 +355,13 @@ theorem moves_verifyBusBalance (layout : Layout) :
 
 /-- **The bus with its bytecode check**, for a check that makes no prover move. -/
 theorem moves_verifyBusBalanceEv {ev : List K → List E → E → VerifierProgram Unit}
-    (hb : ∀ w p v, Moves g False (fun _ ↦ True) (fun _ ↦ False) (ev w p v)) (layout : Layout) :
-    Moves g False (fun _ ↦ True) (fun _ ↦ False) (verifyBusBalanceEv ev layout) :=
-  Moves.seq' (moves_verifyBusBalance layout) fun _ _ ↦ Moves.seq' (hb _ _ _) fun _ _ ↦
+    (hb : ∀ w p v, Moves g False (fun _ ↦ True) (fun _ ↦ False) (ev w p v)) (layout : Layout)
+    (publicInput : Digest256) :
+    Moves g False (fun _ ↦ True) (fun _ ↦ False) (verifyBusBalanceEv ev layout publicInput) :=
+  Moves.seq' (moves_verifyBusBalance layout publicInput) fun _ _ ↦ Moves.seq' (hb _ _ _) fun _ _ ↦
     Moves.pure trivial
 
-/-! ### The sizes, the table sumcheck and the public input -/
+/-! ### The sizes and the table sumcheck -/
 
 /-- **The announced sizes**: reads; the stack has between `minLogStack` and `maxLogStack`
 variables, and the layout is the one `buildLayout` gives at the sizes read. -/
@@ -403,11 +404,6 @@ theorem moves_tableSumcheck (heights : List ℕ) (busForms : List (List Form))
 theorem moves_tablePhase (layout : Layout) (bus : BusResult) :
     Moves g False (fun _ ↦ True) (fun _ ↦ False) (tablePhase layout bus) :=
   Moves.seq' Moves.sampleE fun _ _ ↦ moves_tableSumcheck _ _ _ _ _
-
-theorem moves_publicInputPhase (layout : Layout) (publicInput : Digest256) :
-    Moves g False (fun _ ↦ True) (fun _ ↦ False) (publicInputPhase layout publicInput) := by
-  rw [publicInputPhase_eq]
-  exact Moves.seq' Moves.sampleE fun _ _ ↦ Moves.liftAny _
 
 /-! ### The Keccak reduction and ring switching -/
 
@@ -584,10 +580,9 @@ theorem moves_verifyExecution_le (hB : grindCap ≤ B)
   obtain ⟨layout, logInverseRate⟩ := p
   refine Moves.seq' (moves_commitStack _ _ _) fun _ _ ↦
     Moves.seq' (Moves.liftTrue (moves_readOod _)) fun _ _ ↦
-    Moves.seq' (Moves.liftTrue (moves_verifyBusBalance layout)) fun bus _ ↦
+    Moves.seq' (Moves.liftTrue (moves_verifyBusBalance layout publicInput)) fun bus _ ↦
       Moves.seq' (Moves.liftTrue (moves_tablePhase layout bus)) fun _ _ ↦
-        Moves.seq' (Moves.liftTrue (moves_publicInputPhase layout publicInput)) fun _ _ ↦
-          Moves.seq' (Moves.liftTrue (moves_keccakPhase _ _)) fun r _ ↦ ?_
+        Moves.seq' (Moves.liftTrue (moves_keccakPhase _ _)) fun r _ ↦ ?_
   obtain ⟨point, slices⟩ := r
   refine Moves.seq' (Moves.liftTrue (moves_ringSwitch point slices)) fun r _ ↦ ?_
   obtain ⟨target, weight⟩ := r

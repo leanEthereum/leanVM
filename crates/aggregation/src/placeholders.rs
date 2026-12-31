@@ -127,11 +127,10 @@ struct ClaimDescriptor {
 }
 
 // The guest's `POINT_BUF_*`, the point a pooled claim is made at: the bus's `zeta`, the table
-// sumcheck's point, the public input's, that point on a slot of `q_keccak`, and none for a
-// KECCAK output or input word's, which the Keccak reduction takes and the opening never sees.
+// sumcheck's point, that point on a slot of `q_keccak`, and none for a KECCAK output or input
+// word's, which the Keccak reduction takes and the opening never sees.
 const POINT_BUF_ZETA: usize = 0;
 const POINT_BUF_RHO: usize = 1;
-const POINT_BUF_PI: usize = 2;
 const POINT_BUF_QKECCAK_RHO: usize = 3;
 const POINT_BUF_KECCAK_OUT: usize = 4;
 
@@ -482,7 +481,6 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
                 // An output or input word: the Keccak reduction takes its claim.
                 Some(KeccakColumn::Virtual) => (POINT_BUF_KECCAK_OUT, qkeccak, 0, (2 + table, 0)),
             },
-            ClaimSite::MemoryLimb { column } => (POINT_BUF_PI, compact_col(column), 0, (1, 0)),
         })
         .map(|(buffer, column, qkeccak_slot, source)| ClaimDescriptor {
             buffer,

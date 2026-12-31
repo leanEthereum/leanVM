@@ -13,8 +13,8 @@ module
 
 public import LeanVM.Arithmetization.Boundary
 public import LeanVM.Arithmetization.Tables.Xor
-public import LeanVM.Arithmetization.Tables.GfMul
-public import LeanVM.Arithmetization.Tables.Set
+public import LeanVM.Arithmetization.Tables.MulNative
+public import LeanVM.Arithmetization.Tables.SetConstant
 public import LeanVM.Arithmetization.Tables.Deref
 public import LeanVM.Arithmetization.Tables.Jump
 public import LeanVM.Arithmetization.Tables.Keccak
@@ -29,17 +29,16 @@ import Mathlib.Tactic.IntervalCases
 
 At leanVM pin `4af2cdddd7cd41b9df2cc7e123e314a91b0b4462` and Clean pin `b41c196b`. The
 statement itself is written from the specification, as what the M3 model means by an
-accepted instance (specification §sec:arith, `doc/leanvm/body/03-m3-model.tex`: "an instance
+accepted instance (specification §5, `doc/leanvm/body/05-arithmetization.tex`: "an instance
 is accepted exactly when every table's constraints hold and the bus balances", the balance
 being its multiset equality), and what the verifier checks of an announced instance
 is transcribed: the caps (`crates/verifier/src/lib.rs` and
 `crates/verifier/src/layout.rs`, the
 announcement checks of `walk` and `build_layout`, which replace `read_public` of `a386121f`;
-§sec:lookup-caps "Instance caps", `04-leanvm-arithmetization.tex`), the nonzero count product (§sec:count-product "The count
-product"; `cpu/layout.rs`, the count channel of the six tables' read-count columns), the public words against the committed memory (§sec:e2e-pi,
-`06-end-to-end-protocol.tex`), the public parts of the bus the verifier forms itself, the
-index column and the program's share of the bytecode blocks (§sec:e2e-unrolled; §sec:idxcol,
-`05-proving.tex`), and the `KECCAK` validity the verifier establishes outside the bus
+§6.2 "Instance caps", `06-bus-interactions.tex`), the nonzero count product (§6.2 "The count
+product"; `cpu/layout.rs`, the count channel of the six tables' read-count columns), the public parts of the bus the verifier forms itself, the
+index column and the program's share of the bytecode blocks (§8.6; §6.5,
+`06-bus-interactions.tex`), and the `KECCAK` validity the verifier establishes outside the bus
 (`verifier/src/lib.rs`). This file is the accept relation of
 the M3 constraint system and its ensemble, a statement with no soundness or completeness theorem:
 it is what `constraintSoundness` and `constraintCompleteness` are about.
@@ -68,7 +67,7 @@ exactly as the component's constraints read it (`memRowAt`, `keccakRowAt`: Clean
 `Component.rowInput`, the first `size Row` cells of the row, a missing cell `0`).
 
 **Balance.** `BalancedPair w pull push` says the messages pushed on `push` and the messages
-pulled on `pull` form the same multiset (§sec:m3 "Balance", `05-proving.tex`): a
+pulled on `pull` form the same multiset (§5.1 "Balance", `05-arithmetization.tex`): a
 `List.Perm`, counted in `ℕ`. It is never a field sum, Clean's LogUp `Balance`:
 `ringChar K = 2`, so a message pushed twice and never pulled has field-sum balance `2 = 0`.
 Balance counts every interaction once, whatever its multiplicity, as the M3 bus flushes it and
@@ -81,9 +80,9 @@ direction Clean now tags every interaction with agrees (a `*.pull` channel carri
 
 **The verifier's checks.** `CountsNonzero w` is the nonzero count product: every read pull of
 the six tables carries a nonzero count, message index `1` (bus coordinate 2) of a memory or
-bytecode tuple (§sec:count-product "The count product"; `layout.rs`, the count channel
+bytecode tuple (§6.2 "The count product"; `layout.rs`, the count channel
 stacks the read-count columns of the six tables and nothing else, so the finalize counts of
-the two blocks are outside it, as §sec:lookup "Nothing checks the finalize counts" says). `Caps w` is
+the two blocks are outside it, as §6.2 "Nothing checks the finalize counts" says). `Caps w` is
 the M3 part of the announcement checks (`read_public` at `a386121f`; `walk` and
 `build_layout`, `verifier/src/lib.rs` and `verifier/src/layout.rs`, behind the
 wrapper `crates/lean_vm_core/src/cpu/mod.rs`), which make eight checks: (1) the
@@ -103,18 +102,18 @@ reads them off the same announcement. `Caps` transcribes (4), on the announced `
 the prover data is well shaped (`WellShapedData`, so that `imageOf` drops no row) is not a
 hypothesis: the data is the memory block's `2^κ` rows (`Caps.well_shaped`). These caps are what
 keeps the total read count below `2^64 - 1`, the bound the bus argument of `Soundness` needs
-(Lemma `lem:invcnt`).
+(Lemma 6.3).
 
 **The fixed columns and the derived data** (Clean's fixed columns and proof-derived prover
 data). The memory block's index column is fixed to `g^i`, so
-`IndexColumnsAreRowIndices w` is a theorem (§sec:idxcol, the index column the verifier computes;
+`IndexColumnsAreRowIndices w` is a theorem (§6.5, the index column the verifier computes;
 `layout.rs`, `Index`). The prover data is derived from the rows, and the memory
 block, named `"mem"`, holds the limbs in its first three cells, so the image the data names *is* the
-block (`memRows_data`) and `SeedRowsAreTheImage w` is a theorem (§sec:lookup "Seed" and "Finalize";
+block (`memRows_data`) and `SeedRowsAreTheImage w` is a theorem (§6.2 "Seed" and "Finalize";
 `cpu/layout.rs`, `MEMORY_0, MEMORY_1, MEMORY_2` and `MEMORY_FINAL_COUNTERS`, the index and finalize
 columns free).
 The bytecode block's counter and entry columns are fixed to the program's, so
-`BytecodeRowsAreTheProgram prog w` is a theorem (§sec:e2e-unrolled Bus 4: the verifier forms "the program's
+`BytecodeRowsAreTheProgram prog w` is a theorem (§8.6 Bus 4: the verifier forms "the program's
 whole share of the two bytecode blocks" itself; `layout.rs`,
 `Coord::Public` and `BYTECODE_FINAL_COUNTERS`). The three keep their names as projections of `SatisfiedBy`
 (`SatisfiedBy.index_columns`, `seed_rows`, `bytecode_rows`); their per-row readings are
@@ -137,10 +136,9 @@ proofs project the conjunct they consume by name. Its `constraints` field is Cle
 the `JUMP` and `KECCAK` tables emit assertions (`tables.rs`; the other components and the
 verifier have none), so the field reduces to the `JUMP` residuals on every `JUMP` row and the
 `KECCAK` constraints on every `KECCAK` row.
-The `public_input_eq` field is read by no component: the lanes bind the run through
-`word0_eq` and `word1_eq`, the two public words at `g^0` and `g^1` of the image the data
-names (§sec:e2e-pi, the evaluation claim against the committed memory; spelled as
-`HoldsPublicInput` spells it, through `MemoryImage.read`).
+The `public_input_eq` field fixes what the verifier component reads: its two memory reads carry
+the public input's words (`sec:memchan`), so the memory balance binds the image's cells `g^0` and
+`g^1` to them (`Soundness.MemChannel`, `input_reads_sound`).
 
 **The trace.** `AssignmentRepresents w t` says what a witness of `SatisfiedBy` is a witness
 of: the image the data names is the trace's (`κ_eq`, `image_eq`; `assignmentRepresents_image`
@@ -148,7 +146,7 @@ reads the two as one equality of dependent pairs), and each consecutive pair `(r
 of the trace's register sequence `r_0, …, r_steps` (`Execution.regs`) occurs as the
 state pull and the state push of some row of some table (`RowSteps`). Occurrence, not an
 injection of steps into rows: a witness with one traversal of a loop represents a trace with
-two, and the image determines the run. The remaining rows are the closed walks of §sec:state, about
+two, and the image determines the run. The remaining rows are the closed walks of §8.3, about
 which nothing is claimed. `constraintSoundness` yields a trace the witness
 represents, and `constraintCompleteness` a witness representing the trace.
 
@@ -167,7 +165,7 @@ are proved in `LeanVM.Arithmetization.Soundness` (`mem_channel_sound`,
   would count as a pull (`memRead` and `bytecodeRead` never do that).
 * The count product covers the six tables' read counts and nothing else: `CountsNonzero`
   quantifies over `w.tables.take 6`, and a finalize count of `0` is rejected by balance alone
-  (§sec:lookup).
+  (§6.2).
 * The permutation is not a constraint of the table and not a bus fact: `KeccakTableValid` is
   a conjunct of its own, discharged by the Keccak reduction, never by
   `w.Constraints` and never by balance (which binds the lanes to the cells, not the output to the
@@ -176,8 +174,8 @@ are proved in `LeanVM.Arithmetization.Soundness` (`mem_channel_sound`,
   and the bytecode block's fixed columns, which pin the block's public columns to it
   (`BytecodeRowsAreTheProgram prog`, a theorem). `log_mem` enters through the memory block's
   height; the prover data is derived, never chosen.
-* The public words are not on the bus (§sec:e2e-pi): `word0_eq` and `word1_eq` read the image the
-  data names, as `HoldsPublicInput` reads the trace's.
+* The public words are on the memory channel: the verifier's two reads, so the statement needs no
+  conjunct on the image for them.
 * The state pull carries no guarantee: `AssignmentRepresents` claims the
   run's steps are rows, and nothing about the rows that are not.
 -/
@@ -218,7 +216,7 @@ def leanIsaEnsemble (prog : LeanIsaProgram) (κ : ℕ) : Ensemble K PublicIO whe
     opcodeComponent derefTable, opcodeComponent jumpTable, opcodeComponent keccakTable,
     memComponent κ, bytecodeComponent prog]
   unique_names := by
-    show ["XOR", "GFMUL", "SET", "DEREF", "JUMP", "KECCAK", "mem", "bytecode"].Nodup
+    show ["XOR", "MUL", "SET", "DEREF", "JUMP", "KECCAK", "mem", "bytecode"].Nodup
     decide
   channels := [StatePull.toRaw, StatePush.toRaw, MemPull.toRaw, MemPush.toRaw,
     BytecodePull.toRaw, BytecodePush.toRaw]
@@ -260,7 +258,7 @@ def leanIsaEnsemble (prog : LeanIsaProgram) (κ : ℕ) : Ensemble K PublicIO whe
 variable {prog : LeanIsaProgram} {κ : ℕ}
 
 /-- The witness's table of component `j`, in the order of the ensemble's `tables`: `XOR`,
-`GFMUL`, `SET`, `DEREF`, `JUMP`, `KECCAK`, then the memory block and the
+`MUL_NATIVE`, `SET_CONSTANT`, `DEREF`, `JUMP`, `KECCAK`, then the memory block and the
 bytecode block. -/
 def tableAt (w : EnsembleWitness (leanIsaEnsemble prog κ)) (j : Fin 8) : Air.Flat.Table K :=
   w.tables[(j : ℕ)]'(by rw [← w.same_length]; exact j.isLt)
@@ -299,7 +297,7 @@ def keccakRowAt (w : EnsembleWitness (leanIsaEnsemble prog κ)) (row : Array K) 
 
 /-! ## Balance -/
 
-/-- Pushed and pulled messages of a channel pair form the same multiset (specification §sec:m3):
+/-- Pushed and pulled messages of a channel pair form the same multiset (specification §5.1):
 a permutation of message lists, counted in `ℕ`, never a field sum. -/
 def BalancedPair (w : EnsembleWitness (leanIsaEnsemble prog κ)) (pull push : RawChannel K) :
     Prop :=
@@ -308,9 +306,9 @@ def BalancedPair (w : EnsembleWitness (leanIsaEnsemble prog κ)) (pull push : Ra
 /-! ## The verifier's checks -/
 
 /-- Every read pull of the six tables carries a nonzero count, message index `1` (bus
-coordinate 2) of the memory and bytecode tuples: the nonzero count product (§sec:count-product "The count
+coordinate 2) of the memory and bytecode tuples: the nonzero count product (§6.2 "The count
 product"; `layout.rs`). The finalize counts of the two blocks are outside it
-(§sec:lookup). Both tuples have at least two coordinates (`MemMsg`, `BytecodeMsg`), so the
+(§6.2). Both tuples have at least two coordinates (`MemMsg`, `BytecodeMsg`), so the
 bound is never the reason the conjunct holds. -/
 def CountsNonzero (w : EnsembleWitness (leanIsaEnsemble prog κ)) : Prop :=
   ∀ t ∈ w.tables.take 6, ∀ i ∈ t.interactions,
@@ -318,7 +316,7 @@ def CountsNonzero (w : EnsembleWitness (leanIsaEnsemble prog κ)) : Prop :=
       ∀ h : 1 < i.msg.size, i.msg[1] ≠ 0
 
 /-- The M3 checks of the announced instance, two of the verifier's announcement checks
-(`crates/verifier/src/layout.rs`; §sec:lookup-caps "Instance caps"): the window of the announced memory
+(`crates/verifier/src/layout.rs`; §6.2 "Instance caps"): the window of the announced memory
 log-size `κ` and the row cap. The bytecode length and the public words' zero top limbs are checked by
 type (`Program`, `PublicInput`); the WHIR rate and the stacked size are the protocol layer's (see
 the module docstring). -/
@@ -338,13 +336,13 @@ Three facts about the witness that Clean's fixed columns and proof-derived prove
 theorems (`SatisfiedBy.index_columns`, `SatisfiedBy.seed_rows`, `SatisfiedBy.bytecode_rows`). -/
 
 /-- The `idx` column of row `i` of the memory block is `g^i`: the index column the verifier
-computes (§sec:idxcol; `layout.rs`). -/
+computes (§6.5; `layout.rs`). -/
 def IndexColumnsAreRowIndices (w : EnsembleWitness (leanIsaEnsemble prog κ)) : Prop :=
   ∀ i (hi : i < (memBlockRows w).length), (memRowAt w (memBlockRows w)[i]).idx = addressOfIndex i
 
 /-- The memory block's rows are the words of the image the prover data names, in order, for
 some index column `idx` and finalize-count column `cntFin`: the committed columns `MEMORY_0,
-MEMORY_1, MEMORY_2` are the image (§sec:lookup "Seed" and "Finalize"; `cpu/layout.rs`). -/
+MEMORY_1, MEMORY_2` are the image (§6.2 "Seed" and "Finalize"; `cpu/layout.rs`). -/
 def SeedRowsAreTheImage (w : EnsembleWitness (leanIsaEnsemble prog κ)) : Prop :=
   ∃ idx cntFin : Fin (2 ^ (imageOf w.data).1) → K,
     memBlockRows w = List.ofFn fun i ↦
@@ -354,7 +352,7 @@ def SeedRowsAreTheImage (w : EnsembleWitness (leanIsaEnsemble prog κ)) : Prop :
 
 /-- The bytecode block's rows are the program's: for some finalize-count column `cntFin`, the
 block's raw rows are `bytecodeRowOf prog i (cntFin i)` for `i < 2 ^ prog.logSize`, in order.
-The verifier forms the block's entry columns from the program itself (§sec:e2e-unrolled, Bus 4;
+The verifier forms the block's entry columns from the program itself (§8.6, Bus 4;
 `Coord::Public`), the prover commits only `cntFin`. Its per-row reading is
 `BytecodeBindings prog`. -/
 def BytecodeRowsAreTheProgram (prog : LeanIsaProgram)
@@ -375,37 +373,32 @@ def KeccakTableValid (w : EnsembleWitness (leanIsaEnsemble prog κ)) : Prop :=
 at `2^κ` words: the relation the proof system proves and extracts (issue #13). `constraints` is
 Clean's, with the fixed columns and the derived prover data in the witness itself; the three
 balances are `BalancedPair`; `counts_nonzero` and `caps` are the verifier's checks;
-`keccak_valid` is the Keccak reduction's; the two words are §sec:e2e-pi's evaluation claim against the
-committed memory. -/
+`keccak_valid` is the Keccak reduction's. -/
 structure SatisfiedBy (prog : LeanIsaProgram) (input : PublicInput)
     (w : EnsembleWitness (leanIsaEnsemble prog κ)) : Prop where
-  /-- The public input is the run's: the four lanes (`PublicIO`). No component reads them; the
-  run is bound to them by `word0_eq` and `word1_eq`. -/
+  /-- The public input is the run's: the four lanes (`PublicIO`), which the verifier's two memory
+  reads carry. -/
   public_input_eq : w.publicInput = PublicIO.ofInput input
   /-- Every component's constraints hold on every row (Clean): the `JUMP` residuals and the
   `KECCAK` constraints, the other components having none. -/
   constraints : w.Constraints
-  /-- The state pair balances (§sec:state). -/
+  /-- The state pair balances (§6.1). -/
   state_balanced : BalancedPair w StatePull.toRaw StatePush.toRaw
-  /-- The memory pair balances (§sec:memchan). -/
+  /-- The memory pair balances (§6.3). -/
   mem_balanced : BalancedPair w MemPull.toRaw MemPush.toRaw
-  /-- The bytecode pair balances (§sec:bytecode). -/
+  /-- The bytecode pair balances (§6.4). -/
   bytecode_balanced : BalancedPair w BytecodePull.toRaw BytecodePush.toRaw
-  /-- Every read count is nonzero (§sec:lookup). -/
+  /-- Every read count is nonzero (§6.2). -/
   counts_nonzero : CountsNonzero w
-  /-- The announced sizes are within the caps (§sec:lookup). -/
+  /-- The announced sizes are within the caps (§6.2). -/
   caps : Caps w
   /-- The `KECCAK` table is valid. -/
   keccak_valid : KeccakTableValid w
-  /-- The first word of the image is `input₀ + input₁·y` (§sec:e2e-pi). -/
-  word0_eq : (imageOf w.data).2.read (addressOfIndex 0) = some input.word0
-  /-- The second word of the image is `input₂ + input₃·y` (§sec:e2e-pi). -/
-  word1_eq : (imageOf w.data).2.read (addressOfIndex 1) = some input.word1
 
 /-! ## The trace a witness represents -/
 
 /-- Some row of some table steps from `r` to `r'`: its one state pull is `r` and its one state
-push is `r'` (§sec:state). -/
+push is `r'` (§6.1). -/
 def RowSteps (w : EnsembleWitness (leanIsaEnsemble prog κ)) (r r' : Registers K) : Prop :=
   ∃ t ∈ w.tables, ∃ row ∈ t.table,
     rowMessagesOn t row StatePull.toRaw = [#[r.pc, r.fp]] ∧
@@ -414,7 +407,7 @@ def RowSteps (w : EnsembleWitness (leanIsaEnsemble prog κ)) (r r' : Registers K
 /-- The witness `w` represents the trace `t`: the image the data names is the trace's, and
 each consecutive pair of the trace's register sequence `r_0, …, r_steps`
 (`Execution.regs`) occurs as the state pull and push of some row (occurrence, not an injection of
-steps into rows). The remaining rows are the closed walks of §sec:state. -/
+steps into rows). The remaining rows are the closed walks of §8.3. -/
 structure AssignmentRepresents (w : EnsembleWitness (leanIsaEnsemble prog κ))
     (t : Execution prog) : Prop where
   /-- The memory log-size is the trace's. -/
@@ -680,15 +673,15 @@ namespace SatisfiedBy
 
 variable {input : PublicInput} {w : EnsembleWitness (leanIsaEnsemble prog κ)}
 
-/-- The memory block's index column is the row index (§sec:idxcol). -/
+/-- The memory block's index column is the row index (§6.5). -/
 theorem index_columns (h : SatisfiedBy prog input w) : IndexColumnsAreRowIndices w :=
   indexColumnsAreRowIndices w (lt_of_le_of_lt h.caps.logMem_le_maxLogMem (by decide))
 
-/-- The memory block's rows are the image (§sec:lookup). -/
+/-- The memory block's rows are the image (§6.2). -/
 theorem seed_rows (h : SatisfiedBy prog input w) : SeedRowsAreTheImage w :=
   seedRowsAreTheImage w h.caps.logMem_le_maxLogMem
 
-/-- The bytecode block's rows are the program's (§sec:e2e-unrolled). -/
+/-- The bytecode block's rows are the program's (§8.6). -/
 theorem bytecode_rows (_ : SatisfiedBy prog input w) : BytecodeRowsAreTheProgram prog w :=
   bytecodeRowsAreTheProgram w
 
@@ -702,7 +695,7 @@ The three bus-soundness statements, as first specified; they are proved in
 and a pulled message is read as its typed form, as the module does (`messagesOn`, `memRowAt`):
 
 ```lean
-/-- Specification Lemma `lem:invcnt`, Thm. 6.4, Cor. 6.5: with nonzero counts and fewer than `2^64 - 1`
+/-- Specification Lemma 6.3, Thm. 6.4, Cor. 6.5: with nonzero counts and fewer than `2^64 - 1`
 reads, balance of the memory pair makes every memory pull of multiplicity `1` (every pull but a
 `KECCAK` gated output cell at flag `0`, which cancels) a correct read. -/
 theorem mem_channel_sound (h : SatisfiedBy prog input w) :

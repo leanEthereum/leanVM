@@ -205,22 +205,5 @@ theorem selProd_lane {oq s τ n : ℕ} (hq : 2 ^ (τ + 6) ∣ oq) (hs : s < 64) 
       Nat.testBit_two_pow_mul_add _ hs, Nat.testBit_two_pow_mul]
     simp
 
-/-- **The public input's chain is its point's weight**: `(rm, 0, …, 0)` against `x`. -/
-theorem piChain_eq {rm : E} {x : List E} {m : ℕ} (h1 : 1 ≤ m) (hm : m ≤ x.length) :
-    (rm + (1 + x.getD 0 0)) * ∏ i ∈ Ico 1 m, (1 + x.getD i 0) =
-      eqEval (rm :: List.replicate (m - 1) 0) (x.take m) := by
-  rw [eqEval_prod]
-  simp only [List.length_cons, List.length_replicate, List.length_take]
-  rw [show min (m - 1 + 1) (min m x.length) = m by omega,
-    show m = 1 + (m - 1) by omega, prod_range_add, prod_range_one, Finset.prod_Ico_eq_prod_range,
-    show 1 + (m - 1) - 1 = m - 1 by omega]
-  refine congrArg₂ (· * ·) ?_ ?_
-  · rw [getD_take' (by omega)]; simp only [List.getD_cons_zero]; ring
-  · refine prod_congr rfl fun i hi ↦ ?_
-    have hi' := mem_range.mp hi
-    rw [getD_take' (by omega), add_comm 1 i, List.getD_cons_succ]
-    simp only [List.getD_eq_getElem?_getD, List.getElem?_replicate]
-    split <;> simp
-
 end
 end LeanVM.Guest.B1.VerifySub

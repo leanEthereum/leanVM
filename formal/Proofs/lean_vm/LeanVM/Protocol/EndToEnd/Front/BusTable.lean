@@ -29,7 +29,7 @@ open scoped NNReal ENNReal
 @[expose] public section
 
 variable (I : M3Instance) (hI : Bus.Conditions I) (cands : Word → Set (∀ i, TheOracle I i))
-  (input : I.Stmt) (layout : Verifier.Layout) {εmax : ℝ≥0∞}
+  (input : I.Stmt) (layout : Verifier.Layout) (pd : Digest256) {εmax : ℝ≥0∞}
 
 /-- What a read of the bus phase of the right shape is, its share the bytecode's. -/
 def BusWit.Shaped (w : BusWit) : Prop :=
@@ -46,10 +46,10 @@ the wire. Its lead is the fingerprint challenges' error. The side conditions are
 follower's `hxi`, the rounds' `he3`). -/
 noncomputable def busTableSpec (colOf : I.ColumnId → ℕ)
     (fid : ∀ w : BusWit, w.Shaped I layout → w.alphas.length = 2 ^ busBits →
-      TableFid I hI input layout colOf w) (hd : I.d ≤ 2)
+      TableFid I hI input layout pd colOf w) (hd : I.d ≤ 2)
     {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite) (hcard : ∀ W, (cands W).ncard ≤ L₀)
     (hμ : I.μBus ≠ 0)
-    (hdepth : (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth = I.μBus)
+    (hdepth : (busLayout [0, 1, layout.logMemory, layout.logBytecode] layout.push).depth = I.μBus)
     (hbc : layout.bytecode.length = 2 ^ (layout.logBytecode + busBits))
     (hlb : layout.logBytecode ≤ I.μBus)
     (hlt : abError I L₀ < 1)
@@ -58,12 +58,12 @@ noncomputable def busTableSpec (colOf : I.ColumnId → ℕ)
     {T : ℝ≥0∞} (he3 : roundError L₀ 3 ≤ εmax) (hTf : T ≤ εmax)
     (hxi : xiError L₀ +
       sumcheckLead (List.replicate (layout.tableLogHeights.foldl max 0) none) T ≤ εmax) :
-    Spec ((verifyBusBalanceEv computedBytecodeValue layout).bind (tablePhaseClaims layout))
+    Spec ((verifyBusBalanceEv computedBytecodeValue layout pd).bind (tablePhaseClaims layout))
       (HDoom cands (Seam.commit I) input) (TablePost I cands input colOf) εmax
       (abError I L₀ + 0) T :=
-  busThenSpec I hI cands input layout hxi
+  busThenSpec I hI cands input layout pd hxi
     (fun w h16 ↦ if hw : w.Shaped I layout then
-      tablePhaseSpec I hI cands input layout colOf w (fid w hw h16) hd hfin hcard he3 hTf
+      tablePhaseSpec I hI cands input layout pd colOf w (fid w hw h16) hd hfin hcard he3 hTf
     else specOfFalse fun _ hp ↦ hw ⟨hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.1⟩)
     hfin hcard hμ hdepth hbc hlb hlt he4 hT hlam
 

@@ -134,7 +134,7 @@ theorem chanOf_rowRec_bcPush (x : RowRec) :
 permutation of the reads and the finalizes. -/
 theorem bc_triples_perm (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec}
     {mfin : Fin (2 ^ (imageOf w.data).1) → K} {bfin : Fin (2 ^ prog.logSize) → K}
-    (hall : ∀ n, chanOf n (allSends w) = chanOf n (verifierSends prog) ++
+    (hall : ∀ n, chanOf n (allSends w) = chanOf n (verifierSends prog w.publicInput) ++
       (opPairs w).flatMap (fun p ↦ chanOf n (f p).sends) ++
       chanOf n (memSeedSends (imageOf w.data).2 mfin) ++ chanOf n (bcSeedSends prog bfin)) :
     (((opPairs w).map fun p ↦ (f p).bcRead).map bumpBc ++
@@ -149,8 +149,9 @@ theorem bc_triples_perm (h : SatisfiedByB prog input w) {f : Air.Flat.Table K ×
     chanOf_allSends _ hall] at hb
   simp only [Channel.toRaw_name] at hb
   rw [chanOf_verifier_eq_nil (by simp [BytecodePush, StatePull])
-      (by simp [BytecodePush, StatePush]),
-    chanOf_verifier_eq_nil (by simp [BytecodePull, StatePull]) (by simp [BytecodePull, StatePush]),
+      (by simp [BytecodePush, StatePush]) (by simp [BytecodePush, MemPull]) (by simp [BytecodePush, MemPush]),
+    chanOf_verifier_eq_nil (by simp [BytecodePull, StatePull])
+      (by simp [BytecodePull, StatePush]) (by simp [BytecodePull, MemPull]) (by simp [BytecodePull, MemPush]),
     chanOf_memSeed_eq_nil _ _ (by simp [BytecodePush, MemPull]) (by simp [BytecodePush, MemPush]),
     chanOf_memSeed_eq_nil _ _ (by simp [BytecodePull, MemPull]) (by simp [BytecodePull, MemPush]),
     chanOf_bcSeed_push, chanOf_bcSeed_pull] at hb
@@ -202,7 +203,7 @@ theorem bc_pulls_seeded (h : SatisfiedByB prog input w) :
     rw [messagesOn_eq_chanOf, chanOf_allSends _ hall]
     simp only [Channel.toRaw_name]
     rw [chanOf_verifier_eq_nil (by simp [BytecodePull, StatePull])
-        (by simp [BytecodePull, StatePush]),
+      (by simp [BytecodePull, StatePush]) (by simp [BytecodePull, MemPull]) (by simp [BytecodePull, MemPush]),
       chanOf_memSeed_eq_nil _ _ (by simp [BytecodePull, MemPull])
         (by simp [BytecodePull, MemPush]),
       chanOf_bcSeed_pull]

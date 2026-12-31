@@ -60,8 +60,8 @@ private theorem commitmentOpenOk {a : Region} {s s' : TState} {logN lanes rate :
 /-- The out-of-domain sample and its success test. -/
 theorem callOod (hp : Placed code k)
     (hro : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.ReadOod.entryLabel) (ReadOodPre a s) (ReadOodPost a s))
-    (hbb : ∀ a s L, Spec (Labels.label NativeRustcVmX64.Vm.VerifyBusBalance.entryLabel)
-      (VerifyBusBalancePre a s L) (VerifyBusBalancePost a s L))
+    (hbb : ∀ a s L P, Spec (Labels.label NativeRustcVmX64.Vm.VerifyBusBalance.entryLabel)
+      (VerifyBusBalancePre a s L P) (VerifyBusBalancePost a s L P))
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b4Offset)) {rate : Nat} (h13 : (reg st.data .r13).toNat = rate)
     (hbp : reg st.data .rbp = reg m0 .rcx)
@@ -69,7 +69,8 @@ theorem callOod (hp : Placed code k)
     {s : TState} (hts : TStateAt st.data.dmem (reg m0 .rdi) a s) (hroots : s.roots.size ≤ 1) (hop : OpenOk a s)
     {L : LayoutW} (hL : LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L) (hsl : L.stackLog ≤ 32)
     (h14 : (reg st.data .r14).toNat = L.stackLog)
-    {program : NativeVm.Model.Program} {P : Vector UInt64 4} (cont : TablesCont k a m0 program P L rate) :
+    {program : NativeVm.Model.Program} {P : Vector UInt64 4}
+    (hP : NativeRustcVm.WordsAt m0.dmem (reg m0 .rcx) P.toList) (cont : TablesCont k a m0 program L rate) :
     Eventually (step1 Host.exe) (Done a m0 ((walkOod program P L rate).run s)) st := by
   refine callBlock hp g h b4_in_code (by simp [b4]) exit_b4 ok_b4.1 (by decide) (by decide) hpc
     fun st1 hm1 hC hk1 hs1 hpc1 ↦ ?_
@@ -127,20 +128,21 @@ theorem callOod (hp : Placed code k)
     (by rw [h13']; exact h13) (hbp'.trans hbp) (by rw [hd3]; exact hn2)
     (by rw [hd3]; exact hts') (by rw [hroots']; exact hroots)
     (by unfold OpenOk at hop ⊢; rw [hroots']; exact hop)
-    (by rw [hd3]; exact hL2) (by rw [hd3]; exact hood) cont
+    (by rw [hd3]; exact hL2) (by rw [hd3]; exact hood) hP cont
 
 /-- The stack commitment and its success test. -/
 theorem callCommit (hp : Placed code k)
     (hcs : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.CommitStack.entryLabel) (CommitStackPre a s) (CommitStackPost a s))
     (hro : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.ReadOod.entryLabel) (ReadOodPre a s) (ReadOodPost a s))
-    (hbb : ∀ a s L, Spec (Labels.label NativeRustcVmX64.Vm.VerifyBusBalance.entryLabel)
-      (VerifyBusBalancePre a s L) (VerifyBusBalancePost a s L))
+    (hbb : ∀ a s L P, Spec (Labels.label NativeRustcVmX64.Vm.VerifyBusBalance.entryLabel)
+      (VerifyBusBalancePre a s L P) (VerifyBusBalancePost a s L P))
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b2Offset)) {rate : Nat} (hrdx : (reg st.data .rdx).toNat = rate)
     (hr14 : reg st.data .r14 = reg m0 .rdx) (hbp : reg st.data .rbp = reg m0 .rcx)
     {s : TState} (hts : TStateAt st.data.dmem (reg m0 .rdi) a s) (hroots : s.roots.size = 0)
     {L : LayoutW} (hL : LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L) (hsl : L.stackLog ≤ 32)
-    {program : NativeVm.Model.Program} {P : Vector UInt64 4} (cont : TablesCont k a m0 program P L rate)
+    {program : NativeVm.Model.Program} {P : Vector UInt64 4}
+    (hP : NativeRustcVm.WordsAt m0.dmem (reg m0 .rcx) P.toList) (cont : TablesCont k a m0 program L rate)
     (hlanesLe : L.stackLanes ≤ 2 ^ LeanVM.Parameters.Whir.initialFold) :
     Eventually (step1 Host.exe) (Done a m0 ((walkCommit program P L rate).run s)) st := by
   refine callBlock hp g h b2_in_code (by simp [b2]) exit_b2 ok_b2.1 (by decide) (by decide) hpc
@@ -216,7 +218,7 @@ theorem callCommit (hp : Placed code k)
   exact callOod hp hro hbb g h3 (hpc3.trans (by rw [Nat.add_assoc, b3_next]))
     (by rw [h13']; exact eR13) (hbp'.trans eRbp) (by rw [hd3]; exact hn2)
     (by rw [hd3]; exact hts') (by omega) (commitmentOpenOk g.aN hroots hlanesLe hr)
-    (by rw [hd3]; exact hL2) hsl (by rw [h14']; exact eR14) cont
+    (by rw [hd3]; exact hL2) hsl (by rw [h14']; exact eR14) hP cont
 
 end
 

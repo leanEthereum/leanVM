@@ -59,6 +59,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.RingCoefficients
 public import Bridge.NativeRustcVmX64.Code.Vm.RingPsi
 public import Bridge.NativeRustcVmX64.Code.Vm.BlockForm
 public import Bridge.NativeRustcVmX64.Code.Vm.BusLayout
+public import Bridge.NativeRustcVmX64.Code.Vm.InputLimbs
 public import Bridge.NativeRustcVmX64.Code.Vm.Fingerprints
 public import Bridge.NativeRustcVmX64.Code.Vm.AccumulateSide
 public import Bridge.NativeRustcVmX64.Code.Vm.VerifyBusBalance
@@ -118,7 +119,6 @@ public import Bridge.NativeRustcVmX64.Code.Vm.TablePhase
 public import Bridge.NativeRustcVmX64.Code.Vm.TableTerms
 public import Bridge.NativeRustcVmX64.Code.Vm.TableWeights
 public import Bridge.NativeRustcVmX64.Code.Vm.TableSumcheck
-public import Bridge.NativeRustcVmX64.Code.Vm.PublicInputPhase
 public import Bridge.NativeRustcVmX64.Code.Vm.TableColumnClaims
 public import Bridge.NativeRustcVmX64.Code.Vm.VerifyExecution
 public import Bridge.NativeRustcVmX64.Code.Vm.Seed

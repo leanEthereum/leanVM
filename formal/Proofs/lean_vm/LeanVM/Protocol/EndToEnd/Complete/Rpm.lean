@@ -53,14 +53,14 @@ private theorem one_le_powPot_at {prog : LeanIsaProgram} {input : PublicInput} {
     {ℓ : Log} {π : Proof}
     (hA : simulateQ (lookImpl ℓ) (Rom.honestComp (leanVmSeed (bytecodeWords prog)
       (publicInputDigest input)) (leanVmVerifierProgram (bytecodeWords prog)
-        (publicInputDigest input)) (leanVmProver prog s ρ (stackOf prog s w)) fuel) = some π)
+        (publicInputDigest input)) (leanVmProver prog s ρ input (stackOf prog s w)) fuel) = some π)
     (hV : simulateQ (lookImpl ℓ) (verifierComp (leanVmSeed (bytecodeWords prog)
       (publicInputDigest input)) (leanVmVerifierProgram (bytecodeWords prog)
         (publicInputDigest input)) π) = some false) :
     1 ≤ powPot Whir.queryGrindingBits fuel ℓ := by
   obtain ⟨hρ, hw', hs', hadm', -⟩ := hw
   have hrun := runI_leanVmProgram hadm' hρ (m3Honest_stackOf hw' hs') (zeroPastBlocks_stackOf w)
-  generalize leanVmProver prog s ρ (stackOf prog s w) = S at hrun hA
+  generalize leanVmProver prog s ρ input (stackOf prog s w) = S at hrun hA
   exact Rom.one_le_powPot_of_look hfuel hfuel0 (Sound.grindThenSample_leanVmProgram _ _)
     (fun chal ↦ (hrun chal).1) (fun chal ↦ (hrun chal).2)
     (fun _ _ _ hg _ ↦ ((Sound.moves_leanVmProgram_le le_rfl _ _).after hg).1) hA hV
@@ -94,7 +94,7 @@ private theorem proveThenVerify_valid {c : CompletenessChoice}
     proveThenVerify c =
       Rom.honestComp (leanVmSeed (bytecodeWords c.program) (publicInputDigest c.input))
         (leanVmVerifierProgram (bytecodeWords c.program) (publicInputDigest c.input))
-        (leanVmProver c.program (traceSizes c.program c.input c.execution) c.ρ
+        (leanVmProver c.program (traceSizes c.program c.input c.execution) c.ρ c.input
           (stackOf c.program (traceSizes c.program c.input c.execution)
             (traceWitness c.program c.input c.execution))) (2 ^ 25) >>=
         verifierWithHash callKeccak256 callKeccakF1600 c.program c.input := by
@@ -107,7 +107,7 @@ private theorem proveThenVerify_cases (c : CompletenessChoice) :
       ∃ w s, Guest.Child.ChildFor c.program c.input c.execution c.ρ w s ∧ proveThenVerify c =
         Rom.honestComp (leanVmSeed (bytecodeWords c.program) (publicInputDigest c.input))
           (leanVmVerifierProgram (bytecodeWords c.program) (publicInputDigest c.input))
-          (leanVmProver c.program s c.ρ (stackOf c.program s w)) (2 ^ 25) >>=
+          (leanVmProver c.program s c.ρ c.input (stackOf c.program s w)) (2 ^ 25) >>=
           verifierWithHash callKeccak256 callKeccakF1600 c.program c.input := by
   rcases childSpec_prove c.program c.input c.execution c.ρ (2 ^ 25) with h | ⟨w, s, hw, h⟩
   · left
@@ -141,7 +141,7 @@ private theorem isWeightBound_proveThenVerify (c : CompletenessChoice) :
 private theorem isTotalQueryBound_proveThenVerify (c : CompletenessChoice) :
     IsTotalQueryBound (proveThenVerify c) (completenessQueries (2 ^ 25)) := by
   have hV : ∀ proof, IsTotalQueryBound
-      (verifierWithHash callKeccak256 callKeccakF1600 c.program c.input proof) 13787 := by
+      (verifierWithHash callKeccak256 callKeccakF1600 c.program c.input proof) 13786 := by
     intro proof
     have h := isTotalQueryBound_leanVm (bytecodeWords c.program) (publicInputDigest c.input) proof
     rwa [leanVmQueryBound_eq, ← verifier_eq] at h

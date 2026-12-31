@@ -4,7 +4,6 @@ import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 public import LeanVM.Protocol.EndToEnd.Sound.Assemble
 public import LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsa
 public import LeanVM.Protocol.EndToEnd.Front.KeccakBridge
-public import LeanVM.Protocol.EndToEnd.Front.PubPhase
 public import LeanVM.Protocol.EndToEnd.Front.Spec
 import LeanVM.Protocol.Verifier.Claims
 import LeanVM.Protocol.EndToEnd.Sound.Runs

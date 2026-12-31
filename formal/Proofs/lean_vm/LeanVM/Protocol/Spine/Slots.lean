@@ -61,9 +61,7 @@ same challenges:
 * the bus (`busSlot`, `busErrors`): `(a, β)` at `2^{μ_bus + 2}/|E|`, the roots at no error, the
   grand-product argument at its errors from the unit `1/|E|`, the boundary values at no error;
 * the table sumcheck (`tableSlot`): `ξ` at `2/|E|`, the `τ_max` rounds of
-  degree `3` at `3/|E|` each, the final values at no error;
-* the public input (`pubSlot`, `pubErrors`): the challenge `r` at `1/|E|`, then the values of
-  the lines marked `sent`.
+  degree `3` at `3/|E|` each, the final values at no error.
 
 The Keccak reduction and the stacked opening are specified directly on the verifier program
 (`LeanVM.Protocol.Keccak`, `LeanVM.Protocol.Whir`), not as typed components.
@@ -101,22 +99,6 @@ noncomputable abbrev busErrors : Errors (busSlot I).tree (busSlot I).roles :=
 value per column of each sumcheck table. -/
 abbrev tableSlot : Slot :=
   ((drawSlot E).append (roundsSlot E 3 I.τmax)).append (saySlot (Vector E I.tableColumns))
-
-/-! ### The public input -/
-
-/-- The public-input phase's tree: the challenge, then the values sent. -/
-abbrev pubTree : Oracle.TypeTree.{0} := .public E fun _ ↦ .public (List E) fun _ ↦ .done
-
-/-- The verifier draws the challenge, the prover sends the values. -/
-abbrev pubRoles : pubTree.RoleDecoration := ⟨.receiver, fun _ ↦ ⟨.sender, fun _ ↦ ⟨⟩⟩⟩
-
-/-- The public-input phase's slot: the challenge drawn uniformly, then the values sent. -/
-abbrev pubSlot : Slot :=
-  ⟨pubTree, pubRoles, ⟨PUnit.unit, fun _ ↦ ⟨PUnit.unit, fun _ ↦ ⟨⟩⟩⟩, ($ᵗ E, fun _ _ ↦ PUnit.unit)⟩
-
-/-- The public-input phase's error: `1/|E|` at the challenge. -/
-noncomputable abbrev pubErrors : Errors pubSlot.tree pubSlot.roles :=
-  (overE 1, fun _ _ ↦ PUnit.unit)
 
 /-! ### Each slot's errors along a path -/
 

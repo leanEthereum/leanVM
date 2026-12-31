@@ -300,7 +300,7 @@ end
 /-!
 ## Claims and seams
 
-The oracle protocol's front is four phases, `commit ⟫ bus ⟫ table ⟫ pub`, then the Keccak
+The oracle protocol's front is three phases, `commit ⟫ bus ⟫ table`, then the Keccak
 reduction, ring switching and the opening, each a
 reduction from a statement to a statement over the one committed stack `q`. The statement
 types between phases and the relations on them are fixed here, so a phase is built and proved
@@ -325,16 +325,14 @@ built: the row polynomials are over `K` and the weights carry `E`.
   Completeness starts from `commitHonest`, which also asks the padding rows to be honest
   (`M3Honest`): soundness cannot extract them.
 * `bus`: the point, the forms and totals, and the boundary claims; it holds when the forms sum to
-  the totals, every claim holds, and so do the public lines and the Keccak predicate.
-* `table`: column claims and the table sumcheck's point; it holds when every claim and the public
-  lines hold, and the Keccak predicate along the point (`M3Instance.auxAt`: the table sumcheck
-  turns the predicate on the cube into its multilinear test at the point it draws, above).
-* `pub`: column claims and the point; it holds when every claim holds, and the Keccak predicate
-  along the point.
+  the totals, every claim holds, and so does the Keccak predicate.
+* `table`: column claims and the table sumcheck's point; it holds when every claim holds, and the
+  Keccak predicate along the point (`M3Instance.auxAt`: the table sumcheck turns the predicate on
+  the cube into its multilinear test at the point it draws, above).
 * `done`: nothing, and holds.
 
-The claim pools have the sizes the instance fixes (`busClaims`, `tableClaims`, `pubClaims`): one
-claim per boundary column, then per column of each sumcheck table, then per public line. A seam says which
+The claim pools have the sizes the instance fixes (`busClaims`, `tableClaims`): one claim per
+boundary column, then per column of each sumcheck table. A seam says which
 claims hold, not which values a phase pools: that is fixed by the phase's knowledge soundness.
 Seams carry no challenge.
 -/
@@ -424,14 +422,6 @@ structure TableOut (I : M3Instance) where
   /-- The sumcheck's final point, in coordinate order. -/
   point : Vector E I.τmax
 
-/-- What the public-input phase hands on: column claims, now with the public lines' claims, and
-the table sumcheck's point. -/
-structure PubOut (I : M3Instance) where
-  /-- The column claims. -/
-  columns : Vector (ColumnClaim I) I.pubClaims
-  /-- The table sumcheck's final point. -/
-  point : Vector E I.τmax
-
 /-! ### Seam relations
 
 Each is a set of `((statement, oracle), witness)` with the one oracle the stack and the witness
@@ -460,16 +450,11 @@ claim holds, and what the bus did not touch. -/
 def bus := of I fun (s : I.Stmt × BusOut I) q ↦
   (∀ side, ∑ j : I.SumcheckTables,
     M3Instance.Form.eval I (s.2.forms side j) q (I.lowPoint s.2.point j) = s.2.totals side) ∧
-  (∀ c ∈ s.2.columns.toList, c.Holds q) ∧ I.PublicLinesHold s.1 q ∧ I.aux q
+  (∀ c ∈ s.2.columns.toList, c.Holds q) ∧ I.aux q
 
-/-- After the table sumcheck: every column claim holds, the public lines hold, and the Keccak
-predicate holds at the point. -/
+/-- After the table sumcheck: every column claim holds, and the Keccak predicate holds at the
+point. -/
 def table := of I fun (s : I.Stmt × TableOut I) q ↦
-  (∀ c ∈ s.2.columns.toList, c.Holds q) ∧ I.PublicLinesHold s.1 q ∧ I.auxAt s.2.point.toList q
-
-/-- After the public-input phase: every column claim holds, and the Keccak predicate at the table
-sumcheck's point. -/
-def pub := of I fun (s : I.Stmt × PubOut I) q ↦
   (∀ c ∈ s.2.columns.toList, c.Holds q) ∧ I.auxAt s.2.point.toList q
 
 /-- After the opening phase: nothing is left to check. -/

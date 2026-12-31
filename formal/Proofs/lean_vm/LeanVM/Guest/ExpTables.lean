@@ -20,16 +20,16 @@ Defined here, apart from B1's proofs, so that the check context, and with it the
 certificates of the compiled functions (`B2C`), do not import them.
 
 `exponent_tables()` (`Guest/Program`) fills one read-only run of its
-frame, `WIN_TAB_AT + SPLIT_TAB + 2 * SPLIT_TAB_LEN = 236 + 256 + 768` words, indexed by g-powers, in six sections:
+frame, `WIN_TAB_AT + SPLIT_TAB + 2 * SPLIT_TAB_LEN = 238 + 256 + 768` words, indexed by g-powers, in six sections:
 
 | offsets | words | readers |
 | --- | --- | --- |
 | `j < 34` | `g^(2^j)` | `log2_ceil_in_the_exponent`, `verify_sub`, `certify_placement` |
 | `34 + 16 j + u`, `j < 9`, `u < 16` | `g^(u·16^j)`, the nibble shares | `assert_small_g_power`, `check_opening_terminal` |
-| `178 + k`, `k < 34` | `g^(k·196)`, the rank keys | `verify_tables`, `certify_placement` |
-| `212 + gi`, `gi < 24` | `E(s)`, block group `gi`'s side `s` | `verify_tables` |
-| `236 + n`, `n < 2^8` | `E(n)`, a bit window's pattern | `grind_check`, `query_window` (`WinTabs`, at `q·g^236`) |
-| `236 + 256 + 64 b + n`, then `384` on, `b < 6`, `n < 64` | a path window's shift past its bit `b`, where the bit is `0`, then where it is `1` | `walk_link` (`SplitTabs`, at `q·g^236`) |
+| `178 + k`, `k < 34` | `g^(k·277)`, the rank keys | `verify_tables`, `certify_placement` |
+| `212 + gi`, `gi < 26` | `E(s)`, block group `gi`'s side `s` | `verify_tables` |
+| `238 + n`, `n < 2^8` | `E(n)`, a bit window's pattern | `grind_check`, `query_window` (`WinTabs`, at `q·g^238`) |
+| `238 + 256 + 64 b + n`, then `384` on, `b < 6`, `n < 64` | a path window's shift past its bit `b`, where the bit is `0`, then where it is `1` | `walk_link` (`SplitTabs`, at `q·g^238`) |
 -/
 
 namespace LeanVM.Guest.B1
@@ -55,7 +55,7 @@ abbrev sideTabAt : ℕ := guest_const% SIDE_TAB_AT
 
 /-- `SIDE_GROUP_START` (deployed): side `s`'s first bus
 block group, then `N_BLOCK_GROUPS`. -/
-def sideGroupStart : List ℕ := [0, 9, 18, 24]
+def sideGroupStart : List ℕ := [0, 10, 20, 26]
 
 /-- `N_GKR_SIDES`. -/
 abbrev nGkrSides : ℕ := guest_const% N_GKR_SIDES

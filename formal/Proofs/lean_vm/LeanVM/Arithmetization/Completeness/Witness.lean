@@ -32,7 +32,7 @@ The tables are built while `κ ≤ maxLogMem` and every opcode has at most `2^ma
 hypotheses `hκ` and `hrows`), which bound every table by `UInt64.size` rows (Clean's `length_le`).
 
 What the bus carries (`skelWitness_sends`, `messagesOn_skelWitness` in `Completeness.Satisfied`) is
-the verifier's two messages, then each table's, in the ensemble's order, as the list of
+the verifier's six messages, then each table's, in the ensemble's order, as the list of
 `(channel, message)` pairs the rows send. The witness is never evaluated: the memory block has
 `2^κ` rows, and every statement about it is about its rows generically.
 
@@ -110,14 +110,20 @@ end Image
 
 /-! ## The rows of a list of skeletons -/
 
-/-- The rows of a list of skeletons over the image `img`, numbered from zero. -/
-noncomputable def skelRows {κ : ℕ} (img : MemoryImage κ) (S : List Skel) : List PRow :=
-  mkRows img (fun _ ↦ 0) (fun _ ↦ 0) S
+/-- The memory cells' read counters when the rows start: the verifier's two reads of the public
+input are the first reads of cells `g^0` and `g^1` (`sec:memchan`). -/
+noncomputable def inputCounts : K → ℕ :=
+  readBump (fun _ ↦ 0) [addressOfIndex 0, addressOfIndex 1]
 
-/-- How many times each memory cell is read by the rows of `S`: the exponent of its finalize
-count. -/
+/-- The rows of a list of skeletons over the image `img`, their reads numbered after the
+verifier's. -/
+noncomputable def skelRows {κ : ℕ} (img : MemoryImage κ) (S : List Skel) : List PRow :=
+  mkRows img inputCounts (fun _ ↦ 0) S
+
+/-- How many times each memory cell is read, by the verifier and the rows of `S`: the exponent of
+its finalize count. -/
 noncomputable def skelMemFin {κ : ℕ} (img : MemoryImage κ) (S : List Skel) : K → ℕ :=
-  readBump (fun _ ↦ 0) (S.flatMap fun sk ↦ readAddrs img sk.fp sk.ins)
+  readBump inputCounts (S.flatMap fun sk ↦ readAddrs img sk.fp sk.ins)
 
 /-- How many times each bytecode slot is read by the rows of `S`. -/
 noncomputable def skelBcFin (S : List Skel) : K → ℕ :=

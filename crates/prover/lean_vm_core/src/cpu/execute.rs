@@ -768,7 +768,7 @@ fn bits_base<M: Machine>(m: &mut M, fp: u32, dest: BitsDest, len: u32, what: &'s
 
 /// Run the program in write-once *fill* mode to produce its [`Execution`]:
 /// the final memory image and the step count, or why it has none. The public
-/// input seeds the first two memory cells `m[0], m[1]` (§sec:e2e-pi), and `witness`
+/// input seeds the first two memory cells `m[0], m[1]` (§sec:memchan), and `witness`
 /// names the streams of the program's `hint_witness` calls, each with one entry per
 /// call, in the order they are popped, and no two with one name. It may dispatch on the
 /// pool, so a pool task never calls it.
@@ -843,9 +843,12 @@ fn execute_once(
         g: GPow::new(program.prog.len().max(program.main_frame as usize)),
     };
     m.ensure(n0 - 1);
-    // Seed the public input into m[0], m[1] (addresses g^0, g^1, §sec:e2e-pi).
-    m.put(0, public_input[0])?;
-    m.put(1, public_input[1])?;
+    // Seed the public input into m[0], m[1] (addresses g^0, g^1), and take the verifier's boundary reads of them as
+    // their first reads (§sec:memchan).
+    for (cell, half) in (0..).zip(public_input) {
+        m.put(cell, half)?;
+        m.bump(cell);
+    }
 
     let mut run = Run::new(0, 0, program.main_frame, streams, program.prog.len());
     // `DBG_PROF=1`: per-pc step counts, printed as a per-function cycle

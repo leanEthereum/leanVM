@@ -233,11 +233,14 @@ def stepRows (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ)
   let row := rowIn memIdx img st.pc st.fp (fun j ↦ cs.getD j 1) (bc.getD st.slot 1) st.ins
   ⟨tabs.modify (opTableIdx st.ins.opcode) (·.push row), mem, bc.modify st.slot (g * ·)⟩
 
-/-- **The rows of a run**: one pass over its steps, from empty tables and every counter `1`. -/
+/-- **The rows of a run**: one pass over its steps, from empty tables and every counter `1` but
+those of the public input's two cells, at `g`: the verifier's boundary reads of them are their
+first reads (`sec:memchan`). -/
 def rowsOf (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (logSize : Nat)
     (steps : Array Step) : Rows :=
   steps.foldl (stepRows memIdx img)
-    ⟨Array.replicate 6 #[], Array.replicate (2 ^ κ) 1, Array.replicate (2 ^ logSize) 1⟩
+    ⟨Array.replicate 6 #[], Array.replicate 2 g ++ Array.replicate (2 ^ κ - 2) 1,
+      Array.replicate (2 ^ logSize) 1⟩
 
 end LeanVM.Prover
 

@@ -53,14 +53,13 @@ def slotProd (s1 s0 : ℕ → E) (s : ℕ) : E :=
 def cLow (e : ℕ → ℕ) (j : ℕ) : ℕ := e (claimKappaSrc j) + claimKappaAdj j
 
 /-- Claim `j`'s term of the sum at the power `L`: the chain's value at `zeta_eq_chain` or
-`chi_eq_chain` at its low length, the public input's chain value (`pi_eq`), or the slot factor over
+`chi_eq_chain` at its low length, or the slot factor over
 the slot points (`slot_point`, `slot_point1`)
 and the table chain's value, and the column's selector. -/
 noncomputable def claimTerm (rd : Reader) (σ : Val) (e : ℕ → ℕ) (L : E) (j : ℕ) : E :=
   match termKind j with
   | 0 => L * valOf rd (σ (.n (val% «check_opening_terminal» "zeta_eq_chain"))) (cLow e j) * σ (.n (selV (termCol j)))
   | 1 => L * valOf rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain"))) (cLow e j) * σ (.n (selV (termCol j)))
-  | 2 => L * σ (.n (val% «check_opening_terminal» "pi_eq")) * σ (.n (selV (termCol j)))
   | 3 => L * (slotProd (valOf rd (σ (.n (val% «check_opening_terminal» "slot_point")))) (valOf rd (σ (.n (val% «check_opening_terminal» "slot_point1")))) (termSlot j) *
       valOf rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain"))) (cLow e j)) * σ (.n (selV qkCol))
   | _ => 0
@@ -110,14 +109,6 @@ theorem qT_sound {s kr lr r acc n : ℕ} {L : E} (hkr : σ (.n kr) = gen ^ n)
     slotPt_load l3, slotPt_load l5, slotPt_load l7, slotPt_load l9]
   rfl
 
-theorem pT_sound {sel lr r acc : ℕ} {L : E} (hl : σ (.n lr) = L) {next : Prop}
-    {kret : List E → Prop} (h : Stmt.HoldsList C rd σ (pT sel lr r acc) next kret) :
-    σ (.n (r + 2)) = σ (.n acc) + L * σ (.n (val% «check_opening_terminal» "pi_eq")) * σ (.n sel) ∧
-      σ (.n (r + 3)) = L * σ (.n (val% «check_opening_terminal» "lam_cl")) ∧ next := by
-  simp only [pT, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
-  obtain ⟨e0, e1, e2, e3, hn⟩ := h
-  exact ⟨by rw [e2, e1, e0, hl], by rw [e3, hl], hn⟩
-
 /-- An array's entry below a bound every entry is below. -/
 theorem getD_fst_lt {l : List (ℕ × ℕ × ℕ)} {n : ℕ} (hn : 0 < n) (h : (l.all fun p ↦ decide (p.1 < n)) = true)
     (j : ℕ) : (l.getD j (0, 0, 0)).1 < n := by
@@ -147,7 +138,7 @@ theorem claimKap_sound {e : ℕ → ℕ} (he : ∀ i < kbLen, σ (.n (kbV i)) = 
 /-- **One claim's block**: the sum gains the claim's term, and the power is multiplied by
 `lam_cl` unless the claim is a `KECCAK` virtual column's. -/
 theorem claimT_sound {e : ℕ → ℕ} (he : ∀ i < kbLen, σ (.n (kbV i)) = gen ^ e i) {j r acc lr : ℕ}
-    {L : E} (hl : σ (.n lr) = L) {rest : List Stmt} {next : Prop} {kret : List E → Prop}
+    {L : E} (hl : σ (.n lr) = L) (h2 : termKind j ≠ 2) {rest : List Stmt} {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ ((claimT j r acc lr).1 ++ rest) next kret) :
     σ (.n (claimT j r acc lr).2.2.1) = σ (.n acc) + claimTerm rd σ e L j ∧
       σ (.n (claimT j r acc lr).2.2.2) = (if termKind j < 4 then L * σ (.n (val% «check_opening_terminal» "lam_cl")) else L) ∧
@@ -163,10 +154,7 @@ theorem claimT_sound {e : ℕ → ℕ} (he : ∀ i < kbLen, σ (.n (kbV i)) = ge
     rw [holdsList_append] at h
     obtain ⟨e1, e2, h⟩ := zrT_sound hkr hl h
     exact ⟨e1, by simpa using e2, h⟩
-  · simp only [claimT, claimTerm, hk] at h ⊢
-    rw [holdsList_append] at h
-    obtain ⟨e1, e2, h⟩ := pT_sound hl h
-    exact ⟨e1, by simpa using e2, h⟩
+  · exact absurd hk h2
   · simp only [claimT, claimTerm, hk, List.append_assoc] at h ⊢
     obtain ⟨hkr, h⟩ := claimKap_sound he h
     rw [holdsList_append] at h
@@ -182,22 +170,23 @@ theorem claimsT_sound {e : ℕ → ℕ} (he : ∀ i < kbLen, σ (.n (kbV i)) = g
     {lam : E} (h9 : σ (.n (val% «check_opening_terminal» "lam_cl")) = lam) :
     ∀ (n s r acc lr : ℕ) {next : Prop} {kret : List E → Prop},
       (∀ j < s + n, rk (j + 1) = rk j + if termKind j < 4 then 1 else 0) →
+      (∀ j < s + n, termKind j ≠ 2) →
       σ (.n lr) = lam ^ (1 + rk s) →
       Stmt.HoldsList C rd σ (claimsT (List.range' s n) r acc lr).1 next kret →
       σ (.n (claimsT (List.range' s n) r acc lr).2.2.1) =
           σ (.n acc) + ∑ i ∈ range n, claimTerm rd σ e (lam ^ (1 + rk (s + i))) (s + i) ∧
         σ (.n (claimsT (List.range' s n) r acc lr).2.2.2) = lam ^ (1 + rk (s + n)) ∧ next
-  | 0, s, r, acc, lr, next, kret, _, hl, h => by
+  | 0, s, r, acc, lr, next, kret, _, _, hl, h => by
     simp only [List.range'_zero, claimsT, Stmt.HoldsList] at h ⊢
     exact ⟨by simp, by simpa using hl, h⟩
-  | n + 1, s, r, acc, lr, next, kret, hrk, hl, h => by
+  | n + 1, s, r, acc, lr, next, kret, hrk, h2, hl, h => by
     simp only [List.range'_succ, claimsT] at h ⊢
-    obtain ⟨e1, e2, h⟩ := claimT_sound he hl h
+    obtain ⟨e1, e2, h⟩ := claimT_sound he hl (h2 s (by omega)) h
     have hl' : σ (.n (claimT s r acc lr).2.2.2) = lam ^ (1 + rk (s + 1)) := by
       rw [e2, hrk s (by omega), h9]
       split <;> ring
     obtain ⟨f1, f2, hn⟩ := claimsT_sound he h9 n (s + 1) _ _ _
-      (fun j hj ↦ hrk j (by omega)) hl' h
+      (fun j hj ↦ hrk j (by omega)) (fun j hj ↦ h2 j (by omega)) hl' h
     refine ⟨?_, by rw [f2, show s + 1 + n = s + (n + 1) by omega], hn⟩
     rw [f1, e1, sum_range_succ', add_zero, add_assoc, add_comm (claimTerm _ _ _ _ s)]
     simp only [show ∀ i, s + 1 + i = s + (i + 1) from fun i ↦ by omega]

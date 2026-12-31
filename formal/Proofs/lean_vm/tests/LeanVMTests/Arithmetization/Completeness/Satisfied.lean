@@ -1,4 +1,5 @@
 import LeanVM.Arithmetization.Completeness.Satisfied
+import LeanVM.Arithmetization.Soundness.Theorem
 import LeanVMTests.Arithmetization.Completeness.Rows
 import LeanVMTests.Arithmetization.Completeness.Fixture
 
@@ -8,7 +9,7 @@ import LeanVMTests.Arithmetization.Completeness.Fixture
 `skelWitness_satisfiedBy` takes the state balance, the row cap and the public words as hypotheses
 and proves the other conjuncts from the construction. The witness of no skeletons has empty
 tables, which are within the caps: a table need not be a power of two, the protocol pads it. The
-witness of the wrong image is not a witness of the input (`word0_eq`), and a lone skeleton leaves
+witness of the wrong image is not a witness of the input (the verifier's reads are unbalanced), and a lone skeleton leaves
 the state pair unbalanced. The row cap's rejection is the long run of `LongRun`. The `JUMP` table is the one component with
 constraints, and its two residuals hold of the honest witnesses and fail for `b = 0` on a nonzero
 condition.
@@ -55,17 +56,17 @@ example (img : MemoryImage minLogMem) :
     (opTable img (skelRows img []) .xor (Nat.zero_le _)).table.length = 0 := rfl
 
 /-- The witness of the all-zero image is not a witness of the input whose first word is `y`: the
-first public word is read from the image the data names, which Clean derives from the memory
-block, and the all-zero image holds `0` there. -/
+verifier reads that word in cell `g^0` of the image the data names, which Clean derives from the
+memory block, and the all-zero image holds `0` there. -/
 theorem zero_image_not_satisfied (S : List Skel) (hrows : ∀ op, Skel.count op S ≤ 2 ^ maxLogRows) :
     ¬ SatisfiedBy jumpProg badInput (skelWitness jumpProg badInput zeroImage S (by decide) hrows) := by
   intro h
-  have hw := h.word0_eq
-  rw [imageOf_skelWitness] at hw
+  have hw := input_reads_sound h.toB (assumptions_of_keccakValid h.keccak_valid) 0
+  rw [imageOf_skelWitness, h.public_input_eq] at hw
   have h0 : zeroImage.read (addressOfIndex 0) = some 0 := read_lit zeroImage 0
   have := h0.symm.trans hw
   have h1 := congrArg (fun e : Option E ↦ e.map (·.limb 1)) this
-  simp [badInput, PublicInput.word0, limb_zero] at h1
+  simp [badInput, inputLimbs, PublicIO.ofInput, limb_zero] at h1
 
 /-- A lone `XOR` skeleton at `(g^5, 1)`. -/
 def loneSk : Skel :=

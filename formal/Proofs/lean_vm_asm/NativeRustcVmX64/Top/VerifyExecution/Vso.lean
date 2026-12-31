@@ -33,11 +33,10 @@ theorem callVso (hp : Placed code k)
     (hpe : Spec (Labels.label NativeRustcVmX64.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
       ProgramEvaluatePost)
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
-    (hpc : st.pc = Host.addrOf (k + b17Offset)) {s : TState}
+    (hpc : st.pc = Host.addrOf (k + b15Offset)) {s : TState}
     (hts : TStateAt st.data.dmem (reg m0 .rdi) a s) (hroots : s.roots.size ≤ 1) (hop : OpenOk a s)
     {rate : Nat} (hrate : (reg st.data .r13).toNat = rate)
-    (hr14 : reg st.data .r14 = off (reg m0 .r8) workRingOff)
-    (hrbp : reg st.data .rbp = off (reg m0 .r8) workKeccakOff)
+    (hrbp : reg st.data .rbp = off (reg m0 .r8) workRingOff)
     (hn : WordAt st.data.dmem (off (fb m0) 40) (UInt64.ofBitVec (reg m0 .rdx)))
     {bus : BusResultW} (hbus : BytecodeClaimAt st.data.dmem (reg m0 .r8) bus)
     {L : LayoutW} (hL : LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L)
@@ -50,16 +49,16 @@ theorem callVso (hp : Placed code k)
         verifyStackedOpening L.stackLog rate (stackClaims L target kp coeffs cs z v)
         walkBytecode (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) bus).run s)) st := by
   have hN : verifyStackedOpeningStack ≤ 17536 := by decide
-  refine callBlock hp g h b17_in_code (by simp [b17]) exit_b17 ok_b17.1 (by decide) (by decide) hpc
+  refine callBlock hp g h b15_in_code (by simp [b15]) exit_b15 ok_b15.1 (by decide) (by decide) hpc
     fun st1 hm1 hC hk1 hs1 hpc1 ↦ ?_
-  obtain ⟨-, hw8, hw16, hw24, hrdi, hrsi, hrdx, hrcx, hr8, hr9⟩ := ok_b17
+  obtain ⟨-, hw8, hw16, hw24, hrdi, hrsi, hrdx, hrcx, hr8, hr9⟩ := ok_b15
   have eRdi : reg st1.data .rdi = reg m0 .rdi := (hm1.regs .rdi _ hrdi).trans h.r12
   have eRsi : reg st1.data .rsi = off (reg m0 .r8) workLayoutOff := (hm1.regs .rsi _ hrsi).trans (wptr 0)
   have eRdx : (reg st1.data .rdx).toNat = rate := by
     rw [show reg st1.data .rdx = reg st.data .r13 from hm1.regs .rdx _ hrdx]
     exact hrate
-  have eRcx : reg st1.data .rcx = off (reg m0 .r8) workRingOff := (hm1.regs .rcx _ hrcx).trans hr14
-  have eR8 : reg st1.data .r8 = off (reg m0 .r8) workKeccakOff := (hm1.regs .r8 _ hr8).trans hrbp
+  have eRcx : reg st1.data .rcx = off (reg m0 .r8) workRingOff := (hm1.regs .rcx _ hrcx).trans hrbp
+  have eR8 : reg st1.data .r8 = off (reg m0 .r8) workKeccakOff := (hm1.regs .r8 _ hr8).trans (wptr workKeccakOff)
   have eR9 : reg st1.data .r9 = off (reg m0 .r8) workClaimsOff := (hm1.regs .r9 _ hr9).trans (wptr workClaimsOff)
   have ea0 : stackArg st1.data 0 = off (reg m0 .r8) workOodOff :=
     (hC.stackArg_written hm1 (by decide) hw8).trans (wptr workOodOff)
@@ -174,13 +173,13 @@ theorem callVso (hp : Placed code k)
   have hb2 := hbus.of_same (g.keep hs2 (by decide) (by decide +kernel) (by decide +kernel))
   rw [run_bind_eq]
   generalize he : (verifyStackedOpening L.stackLog rate (stackClaims L target kp coeffs cs z v)).run s = r at hok hnext ⊢
-  refine branchAt hp g b18_in_code (by simp [b18]) exit_b18.1 exit_b18.2 h2
-    (hpc2.trans (by rw [Nat.add_assoc, b17_next])) hok
+  refine branchAt hp g b16_in_code (by simp [b16]) exit_b16.1 exit_b16.2 h2
+    (hpc2.trans (by rw [Nat.add_assoc, b15_next])) hok
     (fun hb ↦ by cases r with | none => rfl | some _ => cases hb) ?_
   intro st3 hb h3 hd _ hpc3
   obtain ⟨⟨⟨⟩, s'⟩, hr⟩ := Option.isSome_iff_exists.mp hb
   rw [hr, Option.bind_some]
-  exact callEval hp hpe g h3 (hpc3.trans (by rw [Nat.add_assoc, b18_next]))
+  exact callEval hp hpe g h3 (hpc3.trans (by rw [Nat.add_assoc, b16_next]))
     (by rw [hd]; exact hn2) (by rw [hd]; exact hnext _ _ hr) (by rw [hd]; exact hb2)
 
 end
