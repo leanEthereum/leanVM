@@ -261,7 +261,8 @@ theorem ccons {α β : Type} (x : α) (y : β) {a b : W} {us us' ts ts' vs vs' :
   obtain ⟨M'', hM', h''⟩ := hb M' k z hz h'
   exact ⟨M'', hM.append hM', h''⟩
 
-theorem atomW_ok (h0 : T.testBit 0 = false) (a : Atom) : CRuns T I t r (cAtom T I t a) (atomUses a) (atomTmps a) [] (runVals [a]) := by
+theorem atomW_ok (h0 : T.testBit 0 = false) (a : Atom) :
+    CRuns T I t r (cAtom T I t a) (atomUses a) (atomTmps a) [] (runVals [a]) := by
   cases a with
   | rangeCheck x y t1 t2 k' =>
     intro M k z hz h
@@ -300,8 +301,8 @@ theorem atomW_ok (h0 : T.testBit 0 = false) (a : Atom) : CRuns T I t r (cAtom T 
     first | exact h1 | exact ⟨h1.1.1, h1.1.2, h1.2⟩
 
 mutual
-theorem coreS_ok (h0 : T.testBit 0 = false) (hr : r ≠ 0) : ∀ s : Stmt, CRuns T I t r (coreS T I t r s) (Stmt.uses s) (Stmt.tmps s) (retS s)
-    (runVals (stmtAtoms s))
+theorem coreS_ok (h0 : T.testBit 0 = false) (hr : r ≠ 0) : ∀ s : Stmt,
+    CRuns T I t r (coreS T I t r s) (Stmt.uses s) (Stmt.tmps s) (retS s) (runVals (stmtAtoms s))
   | .atom a => by
       rw [Stmt.uses, Stmt.tmps, stmtAtoms]
       exact atomW_ok h0 a
@@ -723,8 +724,8 @@ theorem apart_of (hl : pf.locs = t.locs) (hh : headOk T t tf.core.params = true)
       simp [hnT p hp]
 
 /-- `apart_of` for a placed function given as data. -/
-theorem facts_of {b : List PStmt} {id n : ℕ} (hh : headOk T t tf.core.params = true) (ho : OpsFrom T b 0 0) (hc : CoreFrom T I t (retAt tf.core.params) tf.core.body 0 0) :
-      Facts tf ⟨⟨id, b, n⟩, t.locs⟩ :=
+theorem facts_of {b : List PStmt} {id n : ℕ} (hh : headOk T t tf.core.params = true) (ho : OpsFrom T b 0 0)
+    (hc : CoreFrom T I t (retAt tf.core.params) tf.core.body 0 0) : Facts tf ⟨⟨id, b, n⟩, t.locs⟩ :=
   apart_of rfl hh ho hc
 
 /-- **What `apartB` says.** -/

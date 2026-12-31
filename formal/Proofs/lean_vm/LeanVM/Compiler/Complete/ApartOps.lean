@@ -146,14 +146,14 @@ theorem runs_quiet {w : W} {ops : List LOp}
 theorem opW_ok (o : LOp) : Runs (fun M k => opW T o M k) (Acc T [o]) := by
   intro M k z hz h
   cases o with
-  | setNextFrame c a b d => exact ⟨M, .quiet (by simp [opCells]) M, h⟩
+  | setNextFrame c a b d => exact ⟨M, .quiet (List.forall_mem_singleton.mpr (by simp [opCells])) M, h⟩
   | deref p j d =>
     change ife _ _ _ = z at h
     cases hc : off (Nat.lor (Nat.shiftRight T p) (Nat.shiftRight T d)) with
     | true =>
       rw [hc] at h
       rw [off_lor, off_shr, off_shr] at hc
-      exact ⟨M, .quiet (by simp [opCells, hc]) M, h⟩
+      exact ⟨M, .quiet (List.forall_mem_singleton.mpr (by simp [opCells, hc])) M, h⟩
     | false =>
       rw [hc] at h
       obtain ⟨h1, h2⟩ := ife_ne hz h
@@ -196,7 +196,7 @@ theorem opW_ok (o : LOp) : Runs (fun M k => opW T o M k) (Acc T [o]) := by
   | _ =>
     obtain ⟨h1, h2⟩ := ife_ne hz h
     simp only [off_lor, off_shr] at h1
-    exact ⟨M, .quiet (by simp [opCells, h1]) M, h2⟩
+    exact ⟨M, .quiet (List.forall_mem_singleton.mpr (by simp [opCells, h1])) M, h2⟩
 
 theorem five_iff (a b c d e : ℕ) : five T a b c d e = true ↔
     ((T.testBit a = false ∧ T.testBit b = false) ∧ (T.testBit c = false ∧ T.testBit d = false) ∧
@@ -257,9 +257,9 @@ theorem runs_nil : Runs wNil (Acc T []) := fun M _ _ _ h => ⟨M, .quiet (by sim
 
 A loop helper's closing call and a `return` name the cells `0` and `1` of the frame's header, no temporary's. -/
 
-theorem next_ok (h0 : T.testBit 0 = false) (h1 : T.testBit 1 = false) (hs : List LHint) (callee : FnId) (nfp entry oc one : Cell) (args : List Cell)
-    (ks : List (ℕ × ℕ × ℕ × ℕ))
-    (pos : ℕ) : Runs (wNext T hs callee nfp entry oc one args ks)
+theorem next_ok (h0 : T.testBit 0 = false) (h1 : T.testBit 1 = false) (hs : List LHint) (callee : FnId)
+    (nfp entry oc one : Cell) (args : List Cell) (ks : List (ℕ × ℕ × ℕ × ℕ)) (pos : ℕ) :
+    Runs (wNext T hs callee nfp entry oc one args ks)
       (Acc T (stmtOps (.loopNext hs callee nfp entry oc one args ks) pos)) := by
   refine runs_quiet fun M k z hz h => ?_
   obtain ⟨h2, h3⟩ := ife_ne hz h
@@ -346,7 +346,8 @@ theorem stagesW_ok (h0 : T.testBit 0 = false) (h1 : T.testBit 1 = false) :
   | [], _ => runs_nil
   | s :: ss, pos => by
       rw [stagesOps]
-      exact (runs_cons s ss (armsW_ok h0 h1 s pos) (stagesW_ok h0 h1 ss _) : Runs (wCons s ss (armsW T s) (stagesW T ss)) _)
+      exact (runs_cons s ss (armsW_ok h0 h1 s pos) (stagesW_ok h0 h1 ss _) :
+        Runs (wCons s ss (armsW T s) (stagesW T ss)) _)
 end
 
 end
