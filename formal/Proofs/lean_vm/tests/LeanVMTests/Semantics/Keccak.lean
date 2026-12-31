@@ -127,7 +127,7 @@ def sample : KeccakState := Vector.ofFn fun l ↦ (l.val.toUInt64 + 1) * 0x9e377
 
 #guard writes.all fun w ↦ keccakWritten w sample == (modelWrites (bytesOf sample) w).map wordOf
 #guard writes.map (fun w ↦ (keccakWritten w sample).length) =
-  List.replicate 7 13 ++ [2, 1] ++ List.replicate 5 2
+  List.replicate 8 13 ++ [2, 1] ++ List.replicate 5 2
 
 /-! ## The step
 
@@ -164,7 +164,7 @@ def emptyDigest : List UInt8 :=
 def digestWords (w : KeccakWrite) : List E := (modelWrites emptyDigest w).map wordOf
 
 -- The digest under every mode that writes it, the block read in every layout.
-#guard layouts.all fun l ↦ (writes.drop 7).all fun w ↦
+#guard layouts.all fun l ↦ (writes.drop 8).all fun w ↦
   holds ⟨l, w⟩ ((model l (bytesOf emptyBlock)).map wordOf) (digestWords w)
 
 /-- A permutation's input and output computed outside Lean, by leanVM's verifier: a `64`-byte message's

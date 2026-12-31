@@ -1166,8 +1166,8 @@ def kLin : Vector K 25 :=
     K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0]
 
 /-- The output words of the permutation of `kLin` (`outputWords`), computed outside Lean: the lanes, the 34 chunks
-(bytes `2 + 4 i` to `6 + 4 i`), the heads (two bytes at `0`, `8`, `16`), the tail (bytes `18, 19`). -/
-def kOut1 : Vector K 63 :=
+(bytes `2 + 4 i` to `6 + 4 i`), the heads (two bytes at `0`, `8`, `16`, `32`), the tail (bytes `18, 19`). -/
+def kOut1 : Vector K 64 :=
   #v[K.ofBits 0x8dbfafed17b66d45, K.ofBits 0x30fd63be3bf8b935, K.ofBits 0x77167d7a851a2a5a,
     K.ofBits 0xd9174937e0d9005e, K.ofBits 0xa6a08643e0752e62, K.ofBits 0x96fa9d5eb49e3867,
     K.ofBits 0xd3075d1a22781d5, K.ofBits 0x81ae728bf7328686, K.ofBits 0xf51da81b6f1b6499,
@@ -1185,7 +1185,7 @@ def kOut1 : Vector K 63 :=
     K.ofBits 0x25e2993d, K.ofBits 0x59ac60e2, K.ofBits 0xabed47fd, K.ofBits 0x7d1d9e6,
     K.ofBits 0xa0f30366, K.ofBits 0x5561314c, K.ofBits 0x12e6cee, K.ofBits 0xee955c09,
     K.ofBits 0x3dcf3e20, K.ofBits 0x8dc9e22c, K.ofBits 0x8a92, K.ofBits 0x6d45, K.ofBits 0xb935,
-    K.ofBits 0x2a5a, K.ofBits 0x851a]
+    K.ofBits 0x2a5a, K.ofBits 0x2e62, K.ofBits 0x851a]
 
 /-- The row's flags: the even layout, writing two words. -/
 def kFlags1 : KeccakFlags := ⟨.even, .two⟩
@@ -1194,11 +1194,11 @@ def kFlags1 : KeccakFlags := ⟨.even, .two⟩
 def kLanes : KeccakState := Vector.ofFn fun l : Fin 25 ↦ kLin[l].lane
 
 /-- The row's run words (`runWords`) under `kFlags1`'s word. -/
-def kInw1 : Vector K 60 := Vector.ofFn fun i : Fin 60 ↦ runWordK kLanes (keccakFlagWord kFlags1) i
+def kInw1 : Vector K 61 := Vector.ofFn fun i : Fin 61 ↦ runWordK kLanes (keccakFlagWord kFlags1) i
 
--- The run words, computed outside Lean: the flag bits (`0`, `even`, and `15`, `two`), the 34 chunks, the four heads
+-- The run words, computed outside Lean: the flag bits (`0`, `even`, and `16`, `two`), the 34 chunks, the four heads
 -- (two bytes at `0`, `8`, `16`, `32`).
-#guard kInw1.toList = (List.range 22).map (fun k ↦ if k = 0 ∨ k = 15 then 1 else 0) ++
+#guard kInw1.toList = (List.range 23).map (fun k ↦ if k = 0 ∨ k = 16 then 1 else 0) ++
     [K.ofBits 0x456789ab, K.ofBits 0x32100123, K.ofBits 0xba987654, K.ofBits 0xbabefedc,
      K.ofBits 0xbeefcafe, K.ofBits 0xf00ddead, K.ofBits 0xf00d0bad, K.ofBits 0xcdef0bad,
      K.ofBits 0x456789ab, K.ofBits 0x32100123, K.ofBits 0xba987654, K.ofBits 0xbabefedc,
@@ -1215,7 +1215,7 @@ def kOm : Vector K 9 :=
 
 /-- The `KECCAK` row at `pc = g^5`, `fp = 1` with the output words `O`, every count `1`: its capacity
 words at `11..14`, its outputs at `15, 16`. -/
-def kRowOf (O : Vector K 63) : KeccakRow K :=
+def kRowOf (O : Vector K 64) : KeccakRow K :=
   ⟨O, kInw1, kLin, addressOfIndex 5, 1, keccakFlagWord kFlags1, kOm, addressOfIndex 11, addressOfIndex 15,
     Vector.replicate 26 1, 1⟩
 
@@ -1259,7 +1259,7 @@ theorem keccak_valid : KeccakRowValid keccakRow := by
 
 /-- The row with the output words `O` is bound to an image holding its words at `2..14` and its two
 output words at `15, 16`. -/
-theorem keccak_bindings_of (O : Vector K 63) (mem : Array (Vector K 3)) (hs : mem.size = 32)
+theorem keccak_bindings_of (O : Vector K 64) (mem : Array (Vector K 3)) (hs : mem.size = 32)
     (hc : ∀ c : Fin 13, E.ofLimbs (mem[c.val + 2]'(by rw [hs]; omega))[0]
       (mem[c.val + 2]'(by rw [hs]; omega))[1] (mem[c.val + 2]'(by rw [hs]; omega))[2] =
         stateWord .even keccakRow.lanes c)
@@ -1336,7 +1336,7 @@ example (m : MemoryImage 5) : ¬ KeccakBound m { keccakRow with fword := K.ofBit
 /-- The boundary with the Keccak reduction: a wrong output word in the row alone. The words the image
 holds are the permutation's, so the row is bound, and it fails `KeccakRowValid`, the component's
 assumption: that failure is the Keccak GKR's to enforce. -/
-def wrongOut : Vector K 63 := kOut1.set 0 (kOut1[0] + 1)
+def wrongOut : Vector K 64 := kOut1.set 0 (kOut1[0] + 1)
 
 def keccakRow' : KeccakRow K := kRowOf wrongOut
 

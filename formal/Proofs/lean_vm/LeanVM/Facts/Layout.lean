@@ -24,7 +24,7 @@ import LeanVM.Facts.LayoutNumbers
 * `columnKappas_eq`: the columns' log-sizes over the heights `[h₀, …, h₅]`: the memory's
   four, the bytecode's, `q_keccak`'s (`h₅ + 6`), then each table's columns (`tables_shape`).
 * `stackedColumns_eq`: the stacked columns, all but `KECCAK`'s virtual columns: global columns
-  `0 … 70` and `233 … 259`.
+  `0 … 70` and the `27` from `keccakCommittedAt` on.
 * `keccakVirtualColumns_eq`: the virtual columns, by the layout's positions.
 * **`stackLog_columnKappas`**: the stack's log-size is `log2Ceil` of
   `4·2^ℓ_m + 2^ℓ_b + 2^(h₅+6) + 15·2^h₀ + 15·2^h₁ + 8·2^h₂ + 13·2^h₃ + 14·2^h₄ + 27·2^h₅`
@@ -68,13 +68,13 @@ theorem le_two_pow_log2Ceil (n : ℕ) : n ≤ 2 ^ log2Ceil n := by
 
 theorem tables_shape :
     tables.map (fun t ↦ (t.width, t.opcode)) =
-      [(15, 0), (15, 1), (8, 2), (13, 3), (14, 4), (189, 5)] := by
+      [(15, 0), (15, 1), (8, 2), (13, 3), (14, 4), (lit% nKeccakCols, 5)] := by
   decide +kernel
 
 theorem columnKappas_eq (lm lb h0 h1 h2 h3 h4 h5 : ℕ) :
     columnKappas lm lb [h0, h1, h2, h3, h4, h5] = [lm, lm, lm, lm, lb, h5 + 6] ++
       List.replicate 15 h0 ++ List.replicate 15 h1 ++ List.replicate 8 h2 ++
-      List.replicate 13 h3 ++ List.replicate 14 h4 ++ List.replicate 189 h5 := by
+      List.replicate 13 h3 ++ List.replicate 14 h4 ++ List.replicate (lit% nKeccakCols) h5 := by
   have e (hs : List ℕ) : tables.flatMap (fun t ↦ List.replicate t.width (hs.getD t.opcode 0)) =
       (tables.map fun t ↦ (t.width, t.opcode)).flatMap
         fun p ↦ List.replicate p.1 (hs.getD p.2 0) := by
@@ -95,7 +95,7 @@ theorem columnKappas_length (lm lb : ℕ) (hs : List ℕ) :
 /-- The stacked columns: all but `KECCAK`'s virtual columns (the output and input words). -/
 theorem stackedColumns_eq :
     (List.range lit% nGlobalCols).filter (fun c ↦ c ∉ keccakVirtualColumns) =
-      List.range 71 ++ (List.range 27).map (· + 233) := by
+      List.range 71 ++ (List.range 27).map (· + lit% keccakCommittedAt) := by
   decide +kernel
 
 /-! ## The `KECCAK` columns off the stack -/
@@ -111,11 +111,11 @@ theorem keccakVirtualColumns_eq :
 /-- Column `c`'s log-size is entry `colSrc[c]` of `[ℓ_m, ℓ_b, h₅ + 6, h₀, …, h₅]`. -/
 private def colSrc : List ℕ :=
   [0, 0, 0, 0, 1, 2] ++ List.replicate 15 3 ++ List.replicate 15 4 ++ List.replicate 8 5 ++
-    List.replicate 13 6 ++ List.replicate 14 7 ++ List.replicate 189 8
+    List.replicate 13 6 ++ List.replicate 14 7 ++ List.replicate (lit% nKeccakCols) 8
 
 /-- The stacked columns' entries of `colSrc`, `9` (out of range) past it. -/
 private theorem stackSrc :
-    (List.range 71 ++ (List.range 27).map (· + 233)).map (colSrc.getD · 9) =
+    (List.range 71 ++ (List.range 27).map (· + lit% keccakCommittedAt)).map (colSrc.getD · 9) =
       [0, 0, 0, 0, 1, 2] ++ List.replicate 15 3 ++ List.replicate 15 4 ++ List.replicate 8 5 ++
         List.replicate 13 6 ++ List.replicate 14 7 ++ List.replicate 27 8 := by
   decide +kernel

@@ -45,7 +45,7 @@ pub use program::prepare;
 
 /// The working area's ABI size (`VmAsm.Statement.workWords`): the size of `Work` in words, rounded up to a multiple
 /// of 1000.
-pub const WORK_WORDS: usize = 130000;
+pub const WORK_WORDS: usize = 133000;
 const _: () = assert!(size_of::<Work>() <= WORK_WORDS * size_of::<u64>());
 
 /// The context's words the verifier reads.
