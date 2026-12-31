@@ -32,7 +32,7 @@ state; and the state it returns, at `vtPtr` (from `vtLastOut`). `vtLret`, `vtLfr
 pointer; they fit the frame (`Lift.RunsFit`) and lie apart when the certificate places them so
 (`VtRunsApart`).
 
-Its `127` calls: the `125` before the bytecode's value `x@6` (`vtPreA`) call functions placing nothing, the
+Its `vtNPre + 2` calls: the `vtNPre` before the bytecode's value `x@6` (`vtPreA`) call functions placing nothing, the
 last two (`vtPreB`) are `verify_tables_loop0` (entered iff `0 < n`) and `eq_prefix_chain_rev`. `VtKidsIn`:
 the data the callees take; `VtKidsIn.kids`: the prefix's calls at the valuation `σS fp` reading `LinP fp`
 (`pureKidD`), then the two others (`loopK`, `epcK`), whose words follow the frame pointers before them: the
@@ -192,7 +192,7 @@ def notCallIfB : Stmt → Bool
   | .callIf .. => false
   | _ => true
 
-/-- The prefix's `125` calls, none conditional. -/
+/-- The prefix's `vtNPre` calls, none conditional. -/
 theorem vtPreA_calls : (vtPreA.filter callB).length = lit% vtNPre ∧ vtPreA.all notCallIfB = true := by
   rw [vtPreA]; decide +kernel
 

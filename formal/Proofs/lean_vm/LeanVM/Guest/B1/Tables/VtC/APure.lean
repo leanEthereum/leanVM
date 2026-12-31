@@ -15,7 +15,7 @@ public import LeanVM.Guest.B1.Tables.VtC.APEpc
 /-!
 # The prefix's callees and `eq_prefix_chain_rev`
 
-`vt_pureOk`: the prefix's `125` calls (`VtPureOk`); `vt_epcOk`: `eq_prefix_chain_rev` (`VtEpcOk`);
+`vt_pureOk`: the prefix's `vtNPre` calls (`VtPureOk`); `vt_epcOk`: `eq_prefix_chain_rev` (`VtEpcOk`);
 `vt_loopB`: the rounds loop's run within its bound.
 -/
 

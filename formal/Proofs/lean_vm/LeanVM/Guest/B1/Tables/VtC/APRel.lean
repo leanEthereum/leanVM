@@ -23,7 +23,7 @@ import LeanVM.Guest.Data.ValNames.«verify_tables»
 /-!
 # The prefix's calls, placed
 
-`vtCallsA`: the prefix's `122` calls (`vt_callsA`, by the kernel): the padding weights (`pwCall`),
+`vtCallsA`: the prefix's `vtNPre` calls (`vt_callsA`, by the kernel): the padding weights (`pwCall`),
 `plus_one_run` (`porCall`), the shared selector tables (`shCall`), the framework blocks' selectors and
 `index_mle` (`fwCall`, `imCall`), the table blocks' selectors on their digits (`selCall`). A call's
 pointers are buffers of `linP` times powers of `g` (`ptr_lin`, `ptr_own`), so the callees' `RelIn` lemmas

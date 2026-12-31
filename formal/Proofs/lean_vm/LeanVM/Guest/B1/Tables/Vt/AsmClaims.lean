@@ -1,9 +1,8 @@
 /-
   LeanVM.Guest.B1.Tables.Vt.AsmClaims
 
-  `verify_tables`' column claims: the bus's four, the tables' `189` and the public input's two;
-  the bus's and the public input's values are in `claim_pool`, the tables' at `col_eval_words`,
-  and `TCtx` says what their columns and points are.
+  `verify_tables`' column claims: the bus's, their values in `claim_pool`, and the tables', at
+  `col_eval_words`; `TCtx` says what their columns and points are.
 -/
 
 module
