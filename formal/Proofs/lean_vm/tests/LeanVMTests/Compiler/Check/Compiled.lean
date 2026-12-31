@@ -73,7 +73,7 @@ noncomputable def soundB (o : Out) : Bool :=
   let fn := (tfOf o).core
   let cx := ctxT loops sigs fn.id fn.params.length (tfOf o).rets
   let W := 2 ^ o.2.1.frameSize - 1
-  runAt (tabOf o).places fn.params 2 &&
+  runAt (tabOf o).places fn.params 3 &&
     chkBT.kc cx tables.shared (fun _ => 0) (tabOf o).places W fn.body none o.2.1.body (initFacts cx)
       (pieceEnd.kc W ⟨[], []⟩)
 
