@@ -105,7 +105,7 @@ theorem head_complete (hS : StoresAtPi S) {b0 : ℕ} {outs : List (List E × Mai
       (∀ q ∈ termHeadT.filterMap Stmt.loadS, AddrIn R (σ q.1) q.2) ∧
       σ (.n (val% «check_opening_terminal» "zeta_eq_chain")) = ofK (addressOfIndex b0) ∧ σ (.n (val% «check_opening_terminal» "s1#0")) = word 1 0 ∧
       σ (.n (val% «check_opening_terminal» "chi_eq_chain")) = ofK (addressOfIndex (b0 + 35)) ∧ σ (.n (val% «check_opening_terminal» "s3#0")) = word 1 0 ∧
-      σ (.n (val% «check_opening_terminal» "slot_point")) = σ (.n (val% «check_opening_terminal» "point")) * σ (.n (val% «check_opening_terminal» "tau_keccak_g")) ∧ σ (.n (val% «check_opening_terminal» "slot_point1")) = σ (.n (val% «check_opening_terminal» "point1")) * σ (.n (val% «check_opening_terminal» "tau_keccak_g")) ∧
+      σ (.n (val% «check_opening_terminal» "point")) = σ (.n (val% «check_opening_terminal» "point")) * σ (.n (val% «check_opening_terminal» "tau_keccak_g")) ∧ σ (.n (val% «check_opening_terminal» "point1")) = σ (.n (val% «check_opening_terminal» "point1")) * σ (.n (val% «check_opening_terminal» "tau_keccak_g")) ∧
       σ (.n (val% «check_opening_terminal» "pi_chain")) = ofK (addressOfIndex (b0 + 70)) ∧
       σ (.n (val% «check_opening_terminal» "s9#1")) = word 2 0 + gen ^ m ∧ σ (.n (val% «check_opening_terminal» "s9#2")) = word 2 0 ∧
       σ (.n (val% «check_opening_terminal» "pi_eq")) = (piW rm ps m).getD m 0 ∧ (∀ i < kbLen, σ (.n (kbV i)) = kbw.getD i 0) ∧

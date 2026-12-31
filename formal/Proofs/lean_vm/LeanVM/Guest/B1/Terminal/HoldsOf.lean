@@ -452,12 +452,12 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
   have hzc := chain_value ((hep _ _ _).mp hcz) hgmu hbus40 hzR hxl40 hpt1
   have hrc := chain_value ((hep _ _ _).mp hcr) hgzc (by omega) hchR hxl40 hpt1
   -- the slot points
-  have hs1 : ∀ k < 6, valOf rd (σ (.n (val% «check_opening_terminal» "slot_point"))) k = x.getD (τ + k) 0 := fun k hk ↦ by
+  have hs1 : ∀ k < 6, valOf rd (σ (.n (val% «check_opening_terminal» "point"))) k = x.getD (τ + k) 0 := fun k hk ↦ by
     have l := readsAt_getD hpt (k := τ + k)
       (by rw [padPoint_length hxl40]; simp only [termPointCap]; omega)
     rw [← loadHolds_mul_gen_pow, ← hgtau, ← e24] at l
     rw [valOf_eq l, padPoint_getD]
-  have hs0 : ∀ k < 6, valOf rd (σ (.n (val% «check_opening_terminal» "slot_point1"))) k = 1 + x.getD (τ + k) 0 := fun k hk ↦ by
+  have hs0 : ∀ k < 6, valOf rd (σ (.n (val% «check_opening_terminal» "point1"))) k = 1 + x.getD (τ + k) 0 := fun k hk ↦ by
     have l := readsAt_getD hpt1 (k := τ + k) (by rw [hpl40]; simp only [termPointCap]; omega)
     rw [← loadHolds_mul_gen_pow, ← hgtau, ← e25] at l
     rw [valOf_eq l, x1_getD hxl40 (by simp only [termPointCap]; omega)]

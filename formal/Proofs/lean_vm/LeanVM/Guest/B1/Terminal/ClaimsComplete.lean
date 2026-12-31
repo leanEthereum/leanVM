@@ -130,7 +130,7 @@ theorem zrT_complete (hS : StoresAtPi S) {ch kr sel lr r acc n : ℕ} (hch' : ch
 theorem qT_complete (hS : StoresAtPi S) {s kr lr r acc n : ℕ} (hsel : selV qkCol < r) (hkr : kr < r)
     (hlr : lr < r) (hr : 26 < r) (hg : ∀ t ∈ qT s kr lr r acc, GoodS rd S w σ t)
     (ekr : σ (.n kr) = gen ^ n)
-    (hslot : ∀ k < 6, ∀ t, (t = val% «check_opening_terminal» "slot_point" ∨ t = val% «check_opening_terminal» "slot_point1") →
+    (hslot : ∀ k < 6, ∀ t, (t = val% «check_opening_terminal» "point" ∨ t = val% «check_opening_terminal» "point1") →
       (∃ v, LoadHolds rd (σ (.n t)) k v) ∧ AddrIn R (σ (.n t)) k)
     (hch : ∃ v, LoadHolds rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain")) * gen ^ n) 0 v) (ach : AddrIn R (σ (.n (val% «check_opening_terminal» "chi_eq_chain")) * gen ^ n) 0) :
     (∀ t ∈ qT s kr lr r acc, Fwd.SHolds C rd σ t) ∧
@@ -139,7 +139,7 @@ theorem qT_complete (hS : StoresAtPi S) {s kr lr r acc n : ℕ} (hsel : selV qkC
   simp only [qT, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at m
   obtain ⟨g0, g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11, g12, g13, g14, g15, g16, g17⟩ := m
   obtain ⟨CH, hch⟩ := hch
-  have hsp : ∀ k < 6, slotPt s k = val% «check_opening_terminal» "slot_point" ∨ slotPt s k = val% «check_opening_terminal» "slot_point1" := fun k _ => by
+  have hsp : ∀ k < 6, slotPt s k = val% «check_opening_terminal» "point" ∨ slotPt s k = val% «check_opening_terminal» "point1" := fun k _ => by
     unfold slotPt; split <;> simp
   have ls : ∀ k < 6, ∀ d, GoodS rd S w σ (.atom (.load (.n d) (.n (slotPt s k)) k)) →
       (Atom.load (.n d) (.n (slotPt s k)) k).Holds rd σ := fun k hk d g => by
@@ -225,7 +225,7 @@ theorem selV_lt {c : ℕ} (hc : c < Tables.nCommittedCols) : selV c < claimsStar
 /-- **The claims' blocks, completely.** -/
 theorem claimsT_complete (hS : StoresAtPi S) {e : ℕ → ℕ}
     (he : ∀ i < kbLen, σ (.n (kbV i)) = gen ^ e i)
-    (hslot : ∀ k < 6, ∀ t, (t = val% «check_opening_terminal» "slot_point" ∨ t = val% «check_opening_terminal» "slot_point1") →
+    (hslot : ∀ k < 6, ∀ t, (t = val% «check_opening_terminal» "point" ∨ t = val% «check_opening_terminal» "point1") →
       (∃ v, LoadHolds rd (σ (.n t)) k v) ∧ AddrIn R (σ (.n t)) k) :
     ∀ (js : List ℕ) (r acc lr : ℕ), claimsStart ≤ r → acc < r → lr < r → (∀ j ∈ js, j < Tables.nClaims) →
       (∀ j ∈ js, ClaimIn rd σ R e j) →

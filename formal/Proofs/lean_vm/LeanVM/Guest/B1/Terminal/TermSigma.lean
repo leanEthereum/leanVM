@@ -383,7 +383,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
     rw [bitsEq_sel _ (by have := hK c hc; omega) hxl40,
       selProd_pad hxl (hO c) (hK c hc) (by omega)]
   -- the claims
-  have hslot : ∀ k < 6, ∀ t, (t = val% «check_opening_terminal» "slot_point" ∨ t = val% «check_opening_terminal» "slot_point1") →
+  have hslot : ∀ k < 6, ∀ t, (t = val% «check_opening_terminal» "point" ∨ t = val% «check_opening_terminal» "point1") →
       (∃ v, LoadHolds rd (σ (.n t)) k v) ∧ AddrIn R (σ (.n t)) k := by
     intro k hk t ht
     rcases ht with rfl | rfl
@@ -468,11 +468,11 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
       valOf rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain"))) n = eqEval (chis'.take n) (x.take n) := fun n h1 h2 => by
     rw [e22, valOf_eq (readsAt_getD (hBuf _ m1) (by rw [eqChain_length]; omega)),
       eqChain_value h1 hxl40 (by omega), word_one, one_mul]
-  have hs1 : ∀ k < 6, valOf rd (σ (.n (val% «check_opening_terminal» "slot_point"))) k = x.getD (τ + k) 0 := fun k hk => by
+  have hs1 : ∀ k < 6, valOf rd (σ (.n (val% «check_opening_terminal» "point"))) k = x.getD (τ + k) 0 := fun k hk => by
     rw [e24, e13, e7', valOf_eq ((loadHolds_mul_gen_pow _ _ _ _ _).mpr
       (readsAt_getD hpt (k := τ + k) (by omega)))]
     exact padPoint_getD x (τ + k)
-  have hs0 : ∀ k < 6, valOf rd (σ (.n (val% «check_opening_terminal» "slot_point1"))) k = 1 + x.getD (τ + k) 0 := fun k hk => by
+  have hs0 : ∀ k < 6, valOf rd (σ (.n (val% «check_opening_terminal» "point1"))) k = 1 + x.getD (τ + k) 0 := fun k hk => by
     rw [e25, e14, e7', valOf_eq ((loadHolds_mul_gen_pow _ _ _ _ _).mpr
       (readsAt_getD hpt1 (k := τ + k) (by simp [padPoint_length hxl40]; omega)))]
     exact x1_getD hxl40 (by simp only [termPointCap]; omega)

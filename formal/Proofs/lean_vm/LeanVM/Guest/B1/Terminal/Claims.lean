@@ -137,8 +137,8 @@ structure ClaimsCtx (rd : Reader) (σ : Val) (layout : Layout) (kappas : List �
     valOf rd (σ (.n (val% «check_opening_terminal» "zeta_eq_chain"))) n = eqEval (zs.take n) (x.take n)
   hrc : ∀ n ≤ chis.length, n ≤ layout.stackLog →
     valOf rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain"))) n = eqEval (chis.take n) (x.take n)
-  hs1 : ∀ k < 6, valOf rd (σ (.n (val% «check_opening_terminal» "slot_point"))) k = x.getD (layout.tableLogHeights.getD opKeccak 0 + k) 0
-  hs0 : ∀ k < 6, valOf rd (σ (.n (val% «check_opening_terminal» "slot_point1"))) k = 1 + x.getD (layout.tableLogHeights.getD opKeccak 0 + k) 0
+  hs1 : ∀ k < 6, valOf rd (σ (.n (val% «check_opening_terminal» "point"))) k = x.getD (layout.tableLogHeights.getD opKeccak 0 + k) 0
+  hs0 : ∀ k < 6, valOf rd (σ (.n (val% «check_opening_terminal» "point1"))) k = 1 + x.getD (layout.tableLogHeights.getD opKeccak 0 + k) 0
   hpi : σ (.n (val% «check_opening_terminal» "pi_eq")) = eqEval (rm :: List.replicate (layout.logMemory - 1) 0) (x.take layout.logMemory)
 
 theorem ClaimsCtx.kappa_eq {rd : Reader} {σ : Val} {layout : Layout} {kappas : List ℕ}

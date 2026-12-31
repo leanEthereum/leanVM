@@ -1180,7 +1180,7 @@ def kLanes : KeccakState := Vector.ofFn fun l : Fin 25 ↦ kLin[l].lane
 
 /-- The row's input words (`inputWords`) under `kFlags1`'s word and no partial fills. -/
 def kInw1 : Vector K 27 :=
-  Vector.ofFn fun i : Fin 27 ↦ inputWordK kLanes (keccakFlagWord kFlags1) 0 0 i
+  Vector.ofFn fun i : Fin 27 ↦ runWordK kLanes (keccakFlagWord kFlags1) 0 0 i
 
 -- The input words, pinned: the thirteen flag bits (bit `4`, `two`), the eight value words over
 -- input bytes `(42, 48, 2), (80, 82, 0), (42, 50, 0), (50, 58, 0), (58, 62, 0), (62, 70, 0),

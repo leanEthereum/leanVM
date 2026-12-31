@@ -387,13 +387,13 @@ theorem ofFn_outputWordK (S : KeccakState) :
 
 /-- The input words, as `keccakRowOf` lists them, are the pass's. -/
 theorem ofFn_inputWordK (L : KeccakState) (F partB partA : K) :
-    (Vector.ofFn fun i : Fin 27 ↦ inputWordK L F partB partA i).toArray =
+    (Vector.ofFn fun i : Fin 27 ↦ runWordK L F partB partA i).toArray =
       ((inputWords L F.lane partB.lane partA.lane).map K.ofLane).toArray := by
   have h27 : keccakInputWords = 27 := by decide
   apply Array.ext (by simp [inputWords, h27])
   intro i h1 h2
   have hi : i < 27 := by simpa using h1
-  simp [inputWordK, List.getD_eq_getElem?_getD, inputWords, h27]
+  simp [runWordK, List.getD_eq_getElem?_getD, inputWords, h27]
 
 /-- **A `KECCAK`'s row through the index** is `keccakRowOf`'s, its counts `c 0, …, c 29`. -/
 theorem rowIn_keccak (hκ : κ < 64) (img : MemoryImage κ) (pc fp : K) (c : ℕ → K) (rbc : K)

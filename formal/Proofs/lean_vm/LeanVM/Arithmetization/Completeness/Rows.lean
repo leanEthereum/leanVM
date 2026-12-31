@@ -427,7 +427,7 @@ theorem keccakItems_read {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K} {f 
   simp only at hw
   subst hw
   have hW : ∀ k (hk : k < 13), W[k] = bitK (keccakFlagBit f.toKeccakFlagBits k) := fun k hk ↦
-    (hv.2 ⟨k, by omega⟩).trans (inputWordK_flag _ f _ _ hk)
+    (hv.2 ⟨k, by omega⟩).trans (runWordK_flag _ f _ _ hk)
   obtain ⟨g1, g3⟩ := keccak_gates' f W hW
   obtain ⟨-, m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, w0, w1,
     w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12⟩ := keccak_holds_of hv hb
@@ -489,7 +489,7 @@ theorem keccak_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Fi
     W, cn, rbc'⟩ := r
   obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := hfields
   have hW : ∀ k (hk : k < 13), W[k] = bitK (keccakFlagBit f.toKeccakFlagBits k) := fun k hk ↦
-    (hv.2 ⟨k, by omega⟩).trans (inputWordK_flag _ f _ _ hk)
+    (hv.2 ⟨k, by omega⟩).trans (runWordK_flag _ f _ _ hk)
   obtain ⟨g1, g3⟩ := keccak_gates' f W hW
   have hvals := keccakItems_read hv hb rfl
   have hP := sendsOf_gated_perm pc fp (Registers.next ⟨pc, fp⟩) rbc

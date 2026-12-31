@@ -61,7 +61,7 @@ noncomputable def claimTerm (rd : Reader) (σ : Val) (e : ℕ → ℕ) (L : E) (
   | 0 => L * valOf rd (σ (.n (val% «check_opening_terminal» "zeta_eq_chain"))) (cLow e j) * σ (.n (selV (termCol j)))
   | 1 => L * valOf rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain"))) (cLow e j) * σ (.n (selV (termCol j)))
   | 2 => L * σ (.n (val% «check_opening_terminal» "pi_eq")) * σ (.n (selV (termCol j)))
-  | 3 => L * (slotProd (valOf rd (σ (.n (val% «check_opening_terminal» "slot_point")))) (valOf rd (σ (.n (val% «check_opening_terminal» "slot_point1")))) (termSlot j) *
+  | 3 => L * (slotProd (valOf rd (σ (.n (val% «check_opening_terminal» "point")))) (valOf rd (σ (.n (val% «check_opening_terminal» "point1")))) (termSlot j) *
       valOf rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain"))) (cLow e j)) * σ (.n (selV qkCol))
   | _ => 0
 
@@ -91,7 +91,7 @@ theorem zrT_sound {ch kr sel lr r acc n : ℕ} {L : E} (hkr : σ (.n kr) = gen ^
   exact ⟨by rw [e4, e3, e2, hl, valOf_eq l1], by rw [e5, hl], hn⟩
 
 theorem slotPt_load {s k : ℕ} {v : E} (h : LoadHolds rd (σ (.n (slotPt s k))) k v) :
-    v = if s.testBit k then valOf rd (σ (.n (val% «check_opening_terminal» "slot_point"))) k else valOf rd (σ (.n (val% «check_opening_terminal» "slot_point1"))) k := by
+    v = if s.testBit k then valOf rd (σ (.n (val% «check_opening_terminal» "point"))) k else valOf rd (σ (.n (val% «check_opening_terminal» "point1"))) k := by
   unfold slotPt at h
   by_cases hb : s.testBit k
   · simp only [hb, ↓reduceIte] at h ⊢; exact eq_valOf h
@@ -100,7 +100,7 @@ theorem slotPt_load {s k : ℕ} {v : E} (h : LoadHolds rd (σ (.n (slotPt s k)))
 theorem qT_sound {s kr lr r acc n : ℕ} {L : E} (hkr : σ (.n kr) = gen ^ n)
     (hl : σ (.n lr) = L) {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ (qT s kr lr r acc) next kret) :
-    σ (.n (r + 16)) = σ (.n acc) + L * (slotProd (valOf rd (σ (.n (val% «check_opening_terminal» "slot_point")))) (valOf rd (σ (.n (val% «check_opening_terminal» "slot_point1")))) s *
+    σ (.n (r + 16)) = σ (.n acc) + L * (slotProd (valOf rd (σ (.n (val% «check_opening_terminal» "point")))) (valOf rd (σ (.n (val% «check_opening_terminal» "point1")))) s *
       valOf rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain"))) n) * σ (.n (selV qkCol)) ∧ σ (.n (r + 17)) = L * σ (.n (val% «check_opening_terminal» "lam_cl")) ∧ next := by
   simp only [qT, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
   obtain ⟨l0, l1, e2, l3, e4, l5, e6, l7, e8, l9, e10, e11, l12, e13, e14, e15, e16, e17, hn⟩ := h

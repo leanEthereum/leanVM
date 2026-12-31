@@ -69,7 +69,7 @@ noncomputable def keccakRowOf {κ : ℕ} (mem : MemoryImage κ) (pc fp : K) (om 
     Vector.ofFn fun l : Fin 25 ↦ laneK (keccakInputAt mem fp om otail ob8 ocap ox f) l,
     Vector.ofFn fun w : Fin 36 ↦
       outputWordK (keccakF1600 (keccakInputAt mem fp om otail ob8 ocap ox f)) w,
-    Vector.ofFn fun i : Fin 27 ↦ inputWordK (keccakInputAt mem fp om otail ob8 ocap ox f)
+    Vector.ofFn fun i : Fin 27 ↦ runWordK (keccakInputAt mem fp om otail ob8 ocap ox f)
       (keccakFlagWord f) F.2.2.1 F.2.2.2.1 i, cnt, rbc⟩
 
 /-- A row whose input lanes are a state's has that state as its lanes. -/
@@ -102,14 +102,14 @@ theorem keccakRowOf_valid :
 /-- The row's input words are its input's. -/
 theorem keccakRowOf_inwCol :
     (keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc).inwCol =
-      inputWordK (keccakInputAt mem fp om otail ob8 ocap ox f) (keccakFlagWord f)
+      runWordK (keccakInputAt mem fp om otail ob8 ocap ox f) (keccakFlagWord f)
         (keccakFillsAt mem fp om otail ob8 ocap oout ox f).2.2.1
         (keccakFillsAt mem fp om otail ob8 ocap oout ox f).2.2.2.1 := by
   funext i
   by_cases hi : i < 27
   · simp [KeccakRow.inwCol, keccakRowOf, hi]
   · simp only [KeccakRow.inwCol, hi, ↓reduceDIte]
-    exact (inputWordK_of_le _ _ _ _ (by omega)).symm
+    exact (runWordK_of_le _ _ _ _ (by omega)).symm
 
 /-- The row's output words are its permutation's. -/
 theorem keccakRowOf_outCol :
