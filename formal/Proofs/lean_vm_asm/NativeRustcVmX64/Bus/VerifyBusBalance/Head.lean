@@ -177,7 +177,7 @@ theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
     (show TStateAt d3.dmem (reg m0 .rdi) a s0 by rw [hd3]; exact ts2)
   have hP4 : BusLayoutWAt st4.data.dmem (loc m0 2296) (pushL L) :=
     BusLayoutWAt.of_same (show BusLayoutWAt d3.dmem (loc m0 2296) (pushL L) by rw [hd3]; exact hP2)
-      (kS4.sameIn (lo := 2288) (hi := 3280) (by simp) (by omega) (by rw [busLayoutBytes_eq]))
+      (kS4.sameIn (lo := 2288) (hi := 3280) (by simp) (by omega) (by rw [busLayoutBytes_eq]; omega))
   have wT : NativeRustcVm.WordAt st4.data.dmem (loc m0 120) (UInt64.ofBitVec (reg m0 .rdi)) := by
     have := wordAt_write hm4 (r := 0) (b := fb m0) (sz := 7072 + 8) (o := 120) (v := .reg .r13) rfl
       (by omega) (wr4.find (List.Mem.head _))
@@ -297,7 +297,7 @@ theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
     (show TStateAt d8.dmem (reg m0 .rdi) a s0 by rw [hd8]; exact ts7)
   have hQ9 : BusLayoutWAt st9.data.dmem (loc m0 2296) (pullL L) :=
     BusLayoutWAt.of_same (show BusLayoutWAt d8.dmem (loc m0 2296) (pullL L) by rw [hd8]; exact hQ7)
-      (kS9.sameIn (lo := 2288) (hi := 3280) (by simp) (by omega) (by rw [busLayoutBytes_eq]))
+      (kS9.sameIn (lo := 2288) (hi := 3280) (by simp) (by omega) (by rw [busLayoutBytes_eq]; omega))
   have c9 : ∀ r ∈ cs, reg st9.data r = reg st4.data r := fun r hr' ↦
     (hk9.reg hm9 hr').trans (c8 r hr')
   simp only [PcOk] at hpc9
@@ -424,7 +424,7 @@ theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
   have hC14 : BusLayoutWAt st14.data.dmem (loc m0 2296) (countL L) :=
     BusLayoutWAt.of_same (show BusLayoutWAt d13.dmem (loc m0 2296) (countL L) by
       rw [hd13]; exact hC12)
-      (kS14.sameIn (lo := 2288) (hi := 3280) (by simp) (by omega) (by rw [busLayoutBytes_eq]))
+      (kS14.sameIn (lo := 2288) (hi := 3280) (by simp) (by omega) (by rw [busLayoutBytes_eq]; omega))
   have c14 : ∀ r ∈ cs, reg st14.data r = reg st4.data r := fun r hr' ↦
     (hk14.reg hm14 hr').trans (c13 r hr')
   simp only [PcOk] at hpc14

@@ -155,7 +155,8 @@ theorem xh_node_cmd (hv : verifyWithKeccak pk m sig = true) (hidx : sig.fields.l
     (xNodeCmd w (e.val / 2 ^ (8 * w) % 256) s).Sat rd (xHonestAt rd p pk e m sig) := by
   have c := xdWords (rd := rd) (p := p) (pk := pk) (e := e) (m := m) (sig := sig)
   obtain ⟨u, hu⟩ : ∃ u, 8 * w + s = u + 1 := ⟨8 * w + s - 1, by omega⟩
-  have ha := nodeAddr_eval c.index_lt (fun u hu1 hu4 z hz1 hz8 ↦ xh_lxQ hu1 hu4 hz1 hz8) hw h1 h8
+  have ha := nodeAddr_eval (ρ := xHonestAt rd p pk e m sig) c.index_lt
+    (fun u hu1 hu4 z hz1 hz8 ↦ xh_lxQ hu1 hu4 hz1 hz8) hw h1 h8
   have hbit := testBit_index e.val (w := w) (j := s - 1) (by omega)
   rw [show 8 * w + (s - 1) = u by omega] at hbit
   obtain ⟨hc, vc⟩ := holds_valueWord (length_xdNode pk e m sig u)

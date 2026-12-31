@@ -48,6 +48,8 @@ inductive CmName where
   | run (j : ℕ)
   /-- `digest[j]`. -/
   | out (j : ℕ)
+  /-- The halves of the cells two blocks share: cell `j` of them `half (2 j)` and `half (2 j + 1)`. -/
+  | half (j : ℕ)
   deriving DecidableEq
 
 instance : Coded CmName where
@@ -67,6 +69,7 @@ instance : Coded CmName where
     | .rc c => 8 * c + 13
     | .run j => 8 * j + 14
     | .out j => 8 * j + 15
+    | .half j => 8 * j + 16
 
 /-- The walk's slot after `j` claims, less the `j` slots before it, as the source forms it. -/
 def cmlSlot : ℕ → Tm CmName
@@ -100,14 +103,14 @@ theorem slotStep_eq {k : ℕ} (hk : k < 17) : word (slotStep k) 0 = gen ^ (slotC
 def cmlRef (k : ℕ) : Func CmName where
   params := [.rcd, .ent, .mark, .limit]
   body := if k = 0 then
-      recLoads .rc (.v .rcd) 0 ++ chainC (recTms .rc) (fun j => .v (.run j)) ((padCells [0] 0).map Tm.const) 1
-        true [.v (.out 0), .v (.out 1)] ++ [.load (.v .slot0) (.v .rcd) keccakState] ++ cmlEnd (.v .slot0)
+      recLoads .rc (.v .rcd) 0 ++ absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
+          ((padCells [0] 0).map Tm.const) 1 [.v (.out 0), .v (.out 1)] .two ++ [.load (.v .slot0) (.v .rcd) keccakState] ++ cmlEnd (.v .slot0)
     else
       [.load (.v .slot0) (.v .rcd) keccakState] ++
         unroll 0 k cmlClaim ++ recLoads .rc (.v .rcd) 0 ++
-        chainC (recTms .rc) (fun j => .v (.run j)) (appR (cmlMsg (claimCells * k))
-          ((padTail (claimCells * k)).map Tm.const)) (blocks (claimCells * k)) true
-          [.v (.out 0), .v (.out 1)] ++
+        absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
+          (appR (cmlMsg (claimCells * k))
+          ((padTail (claimCells * k)).map Tm.const)) (blocks (claimCells * k)) [.v (.out 0), .v (.out 1)] .two ++
         cmlEnd (.mul (cmlSlot k) (.const (word (slotStep k) 0)))
   rets := [.v (.out 0), .v (.out 1)]
 
@@ -132,11 +135,11 @@ gaps `gaps` (`MonoClaimAt`), whose `CLAIM_CELLS · k` cells are hashed from `ini
 def MonoLastM (k : ℕ) (rd : Reader) : List E → List E → Prop
   | [rec, ent, mark, limit], [d0, d1] => ∃ init, RecAt rd rec init ∧ ∃ slot0,
       LoadHolds rd rec keccakState slot0 ∧
-      if k = 0 then ChainR init (padCells [0] 0) 1 true [d0, d1] ∧
+      if k = 0 then ChainR init (padCells [0] 0) 1 .two [d0, d1] ∧
         ∃ q, slot0 = q * ent ∧ RangeChecked rd q (limit ^ slotCells)
       else ∃ gaps cells : List E, gaps.length = k ∧ cells.length = claimCells * k ∧
         (∀ j < k, MonoClaimAt rd slot0 mark gaps j cells) ∧
-        ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) true
+        ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) .two
           [d0, d1] ∧
         ∃ q, slotW slot0 gaps k * word (slotStep k) 0 = q * ent ∧ RangeChecked rd q (limit ^ slotCells)
   | _, _ => False
@@ -201,7 +204,7 @@ theorem cmlRef_fwdAt {k : ℕ} (hk : k ≠ 0) {ρ : CmName → E} (hb : Cmd.SatL
       ∃ cells : List E, cells.length = claimCells * k ∧
         (∀ j < k, MonoClaimAt rd (ρ .slot0) (ρ .mark) (gapsOf ρ k) j cells) ∧
         ChainR ((recTms .rc).map (Tm.eval ρ)) (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k))
-          true [ρ (.out 0), ρ (.out 1)] ∧
+          .two [ρ (.out 0), ρ (.out 1)] ∧
         ∃ q, slotW (ρ .slot0) (gapsOf ρ k) k * word (slotStep k) 0 = q * ρ .ent ∧ RangeChecked rd q (ρ .limit ^ slotCells) := by
   simp only [cmlRef, ite_eq_right hk] at hb
   have hG : ∀ j, j < k → ρ (.gap j) = (gapsOf ρ k).getD j 0 := fun j hj => (gapsOf_getD ρ hj).symm
@@ -229,7 +232,7 @@ theorem cmlRef_fwdAt {k : ℕ} (hk : k ≠ 0) {ρ : CmName → E} (hb : Cmd.SatL
         have : claimCells * (j + 1) ≤ claimCells * k := Nat.mul_le_mul_left _ hj
         rw [Nat.mul_succ] at this; omega
       simpa [List.getD_eq_getElem?_getD, hlt] using this
-  · have := chainC_chainR hch
+  · have := absorbCmds_chainR (splitVars_pad (by simp [cmlMsg]) (by simp [cmlMsg])) hch
     rwa [cmlPad_eval] at this
   · rw [← hslot k le_rfl]; simpa [Tm.eval] using hend
 
@@ -237,11 +240,11 @@ theorem cmlRef_fwdAt {k : ℕ} (hk : k ≠ 0) {ρ : CmName → E} (hb : Cmd.SatL
 def MonoLastAt (k : ℕ) (rd : Reader) (gaps : List E) : List E → List E → Prop
   | [rec, ent, mark, limit], [d0, d1] => ∃ init, RecAt rd rec init ∧ ∃ slot0,
       LoadHolds rd rec keccakState slot0 ∧
-      if k = 0 then ChainR init (padCells [0] 0) 1 true [d0, d1] ∧
+      if k = 0 then ChainR init (padCells [0] 0) 1 .two [d0, d1] ∧
         ∃ q, slot0 = q * ent ∧ RangeChecked rd q (limit ^ slotCells)
       else ∃ cells : List E, gaps.length = k ∧ cells.length = claimCells * k ∧
         (∀ j < k, MonoClaimAt rd slot0 mark gaps j cells) ∧
-        ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) true
+        ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) .two
           [d0, d1] ∧
         ∃ q, slotW slot0 gaps k * word (slotStep k) 0 = q * ent ∧ RangeChecked rd q (limit ^ slotCells)
   | _, _ => False
@@ -269,30 +272,32 @@ theorem cmlRef_bwdAt {k : ℕ} {gaps : List E} {args rets : List E} (h : MonoLas
   split at hm
   · rename_i hk
     obtain ⟨hch, q, hq, y, t1, t2, hr⟩ := hm
-    obtain ⟨g, hg⟩ := chainC_of_chainR (rd := rd) (st := recTms CmName.rc) (tk := fun j => .v (CmName.run j))
-      (P := (padCells [0] 0).map Tm.const) (out := [.v (.out 0), .v (.out 1)]) hch
+    obtain ⟨g, hw, hg⟩ := absorbCmds_of_chainR (rd := rd) (st := recTms CmName.rc) (tk := fun j => .v (CmName.run j)) (sp := fun j => .v (CmName.half j))
+      (P := (padCells [0] 0).map Tm.const) (out := [.v (.out 0), .v (.out 1)])
+        (fun _ hj => absurd hj (by omega)) hch
     let ρ : CmName → E := fun
       | .rcd => rec | .slot0 => slot0 | .ent => ent | .mark => mark
       | .limit => limit | .rc c => init.getD c 0 | .q => q | .ry => y | .rt1 => t1 | .rt2 => t2
-      | .run j => g j | .out j => if j = 0 then d0 else d1 | .gap j => gaps.getD j 0 | _ => 0
+      | .run j => g j | .half j => hw j | .out j => if j = 0 then d0 else d1 | .gap j => gaps.getD j 0 | _ => 0
     have hT : (recTms CmName.rc).map (Tm.eval ρ) = init := recTms_of hst.1 fun _ => rfl
     refine ⟨ρ, rfl, ?_, rfl, fun _ => rfl⟩
     show Cmd.SatList rd ρ (cmlRef k).body
     simp only [cmlRef, ite_eq_left hk]
     rw [Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, rec_iff, hT, cmlEnd_iff]
-    exact ⟨⟨⟨hst, hg ρ hT (const_eval ρ _) rfl fun _ => rfl⟩, hc0, trivial⟩, hq, hr⟩
+    exact ⟨⟨⟨hst, hg ρ hT (const_eval ρ _) rfl (fun _ => rfl) fun _ => rfl⟩, hc0, trivial⟩, hq, hr⟩
   · rename_i hk
     obtain ⟨cells, hlg, hl, hcl, hch, q, hq, y, t1, t2, hr⟩ := hm
     choose gt hgt using fun j (hj : j < k) => (hcl j hj).1
     let gtw : ℕ → E := fun j => if hj : j < k then gt j hj else 0
-    obtain ⟨g, hg⟩ := chainC_of_chainR (rd := rd) (st := recTms CmName.rc) (tk := fun j => .v (CmName.run j))
+    obtain ⟨g, hw, hg⟩ := absorbCmds_of_chainR (rd := rd) (st := recTms CmName.rc) (tk := fun j => .v (CmName.run j)) (sp := fun j => .v (CmName.half j))
       (P := appR (cmlMsg (claimCells * k)) ((padTail (claimCells * k)).map Tm.const))
-      (out := [.v (.out 0), .v (.out 1)]) hch
+      (out := [.v (.out 0), .v (.out 1)])
+        (splitVars_pad (by simp [cmlMsg]) (by simp [cmlMsg])) hch
     let ρ : CmName → E := fun
       | .rcd => rec | .slot0 => slot0 | .ent => ent | .mark => mark
       | .limit => limit | .q => q | .ry => y | .rt1 => t1 | .rt2 => t2
       | .gap j => gaps.getD j 0 | .gt j => gtw j | .cell i => cells.getD i 0 | .rc c => init.getD c 0
-      | .run j => g j | .out j => if j = 0 then d0 else d1
+      | .run j => g j | .half j => hw j | .out j => if j = 0 then d0 else d1
     have hT : (recTms CmName.rc).map (Tm.eval ρ) = init := recTms_of hst.1 fun _ => rfl
     refine ⟨ρ, rfl, ?_, rfl, fun _ => rfl⟩
     show Cmd.SatList rd ρ (cmlRef k).body
@@ -300,7 +305,7 @@ theorem cmlRef_bwdAt {k : ℕ} {gaps : List E} {args rets : List E} (h : MonoLas
     rw [Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append,
       Cmd.satList_unroll, rec_iff, hT, cmlEnd_iff]
     refine ⟨⟨⟨⟨⟨hc0, trivial⟩, fun j _ hj => ?_⟩, hst⟩,
-      hg ρ hT ?_ rfl fun _ => rfl⟩, ?_, hr⟩
+      hg ρ hT ?_ rfl (fun _ => rfl) fun _ => rfl⟩, ?_, hr⟩
     · rw [cmlClaim_iff ρ gaps (fun _ => rfl)]
       obtain ⟨-, h2, h3⟩ := hcl j hj
       exact ⟨by simp only [ρ, gtw, dite_eq_left hj]; exact hgt j hj, h2, fun c hc => h3 c hc⟩
@@ -321,7 +326,7 @@ theorem cmlRef_sem (k : ℕ) (rd : Reader) (args rets : List E) :
       refine ⟨_, hrc, ρ .slot0, by simpa only [Cmd.Sat, Tm.eval] using hc0, ?_⟩
       rw [ite_eq_left hk]
       refine ⟨?_, ρ .q, by simpa only [Tm.eval] using he, ρ .ry, ρ .rt1, ρ .rt2, hr⟩
-      have := chainC_chainR hch
+      have := absorbCmds_chainR (fun _ hj => absurd hj (by omega)) hch
       rwa [const_eval] at this
     · obtain ⟨hc0, hrc, cells, hl, hcl, hch, q, hend, hr⟩ := cmlRef_fwdAt hk hb
       refine ⟨_, hrc, ρ .slot0, hc0, ?_⟩
