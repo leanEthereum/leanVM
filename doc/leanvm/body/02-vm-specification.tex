@@ -93,14 +93,14 @@ Instruction & Operands & Semantics\\
 input & \multicolumn{9}{c}{bytes held by message word}\\
 layout & $0$ & $1$ & $2$ & $3$ & $4$ & $5$ & $6$ & $7$ & $8$\\
 \hline
-even & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $8$\\
-odd & $8$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$\\
-head & $16$ & $18$ & $8$ & $20$ & $20$ & $20$ & $20$ & $14$ & $0$\\
-packed $2$ & $2$ & $20$ & $20$ & $20$ & $20$ & $20$ & $20$ & $14$ & $0$\\
-packed $6$ & $6$ & $20$ & $20$ & $20$ & $20$ & $20$ & $20$ & $10$ & $0$\\
-packed $10$ & $10$ & $20$ & $20$ & $20$ & $20$ & $20$ & $20$ & $6$ & $0$\\
-packed $14$ & $14$ & $20$ & $20$ & $20$ & $20$ & $20$ & $20$ & $2$ & $0$\\
-packed $18$ & $18$ & $20$ & $20$ & $20$ & $20$ & $20$ & $18$ & $0$ & $0$\\
+$0$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $8$\\
+$1$ & $8$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$\\
+$2$ & $16$ & $18$ & $8$ & $20$ & $20$ & $20$ & $20$ & $14$ & $0$\\
+$3$ & $2$ & $20$ & $20$ & $20$ & $20$ & $20$ & $20$ & $14$ & $0$\\
+$4$ & $6$ & $20$ & $20$ & $20$ & $20$ & $20$ & $20$ & $10$ & $0$\\
+$5$ & $10$ & $20$ & $20$ & $20$ & $20$ & $20$ & $20$ & $6$ & $0$\\
+$6$ & $14$ & $20$ & $20$ & $20$ & $20$ & $20$ & $20$ & $2$ & $0$\\
+$7$ & $18$ & $20$ & $20$ & $20$ & $20$ & $20$ & $18$ & $0$ & $0$\\
 \hline
 \end{tabular}
 \end{center}
@@ -112,12 +112,12 @@ A row sums to $136$ bytes, the \emph{rate}. \texttt{KECCAK} asserts that each of
 \hline
 output layout & bytes held by each word written\\
 \hline
-state $L$, for an input layout $L$ & as the thirteen words read in $L$\\
-two & $16$, $16$\\
-value & $20$\\
-cut $t$, $t\in\{2,6,10,14,18\}$ & $t$, $20-t$\\
+$j<8$ & as the thirteen words read in input layout $j$\\
+$8$ & $16$, $16$\\
+$9$ & $20$\\
+$10+p$, $p<5$ & $2+4p$, $18-4p$\\
 \hline
 \end{tabular}
 \end{center}
 
-\emph{Flags.} A valid program (\S\ref{sec:e2e-bc}) sets exactly two bits of $F$: bit $i$ for the input layout in row $i$ of its table, and bit $8+j$ for the output layout in row $j$ of its table, where the states are rows $0$ to $7$, in the order of the input layouts, and the cuts rows $10$ to $14$.
+\emph{Flags.} A valid program (\S\ref{sec:e2e-bc}) sets exactly two bits of $F$: bit $i$ for input layout $i$, and bit $8+j$ for output layout $j$.
