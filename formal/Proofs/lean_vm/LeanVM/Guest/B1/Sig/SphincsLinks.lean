@@ -24,14 +24,14 @@ meta import LeanVM.Guest.B1.Sig.SpNameToExpr
 
 `verify_lean_sphincs(signer, tabs)` is inline in `main_loop4`: its statements `sphSeg`, from the
 claim's hint to the loop counter's step, read the values `sphPre` lists: the claim's pointer, the
-window table, and the hints a definition reads before any command names them (the index's pieces
-and the top windows' parts, which the key cells sum; each FORS tree's `fq` and the top layer's
-`qt` cells, which the address words sum; the claim's `c[12]`, which `c[4]`'s rebuild reads). The
+window table, and the hints a definition reads before any command names them (the index's pieces,
+which the hashes' word `1` sums; each FORS tree's `fq` and the top windows' `q` cells, which the
+address words sum). The
 link check (`LeanVM.Guest.Ref.Link`) of `sphSeg`
 against `sphincsRef` is too large for one kernel evaluation, so it is checked in pieces
-(`Map.segOk`): the prologue with the first FORS tree, three trees a piece, the FORS key with the
-bottom layer, the middle layer, the top layer's call with its first window, its second window, its
-third with the digest's cells (`sphCuts`); the commands likewise (`sphRefCuts`), all against one
+(`Map.segOk`): the prologue with the first FORS tree, three trees a piece, the last tree with the
+FORS key, the bottom layer, the middle layer, the top layer's call with its first window, its second
+window, its third with the digest's cells (`sphCuts`); the commands likewise (`sphRefCuts`), all against one
 map, `sphMap`. The map is computed when this module is elaborated (`sphincs_map%`: the inference
 `inferA` run on the statements read off `main_loop4`'s definition, as a function of the values
 `sphPre`), unverified: a wrong entry can only make a piece's check fail. Piece `i` starts from the
@@ -105,10 +105,10 @@ def elabSphincsMap : TermElab := fun stx _ => do
   return Ref.Elab.mapE (inferA (sphFnOf (← sphSegOfM a b)) sphFuncM)
 
 /-- The statements' cuts (`sphCuts`). -/
-def sphCutsM : List Nat := 227 :: List.replicate 5 21 ++ [14, 24, 6, 6, 11, 2, 2]
+def sphCutsM : List Nat := 235 :: List.replicate 5 21 ++ [30, 5, 5, 10, 2]
 
 /-- The commands' cuts (`sphRefCuts`). -/
-def sphRefCutsM : List Nat := 61 :: List.replicate 5 6 ++ [4, 3, 2, 2, 2, 1, 1]
+def sphRefCutsM : List Nat := 62 :: List.replicate 5 6 ++ [5, 2, 2, 2, 1]
 
 /-- `sphincs_ref_pieces%`: `sphincsRef`'s commands cut at `sphRefCutsM`, as a literal. -/
 syntax (name := sphincsRefPiecesStx) "sphincs_ref_pieces%" : term
@@ -160,21 +160,21 @@ abbrev sphSigner : V := .n (val% «main_loop4» "slot")
 abbrev sphBb : V := .n (val% «main_loop4» "tabs")
 
 /-- The map, computed at elaboration. -/
-noncomputable def sphMap : Map SphName := sphincs_map% 5 428
+noncomputable def sphMap : Map SphName := sphincs_map% 5 425
 
-/-- The statements' pieces: the prologue with the first FORS tree, three trees a piece, the FORS key
-with the bottom layer, the middle layer, the top layer's call with its first window, its second
+/-- The statements' pieces: the prologue with the first FORS tree, three trees a piece, the last tree
+with the FORS key, the bottom layer, the middle layer, the top layer's call with its first window, its second
 window, its third with the digest's cells. -/
-def sphCuts : List ℕ := 227 :: List.replicate 5 21 ++ [14, 24, 6, 6, 11, 2, 2]
+def sphCuts : List ℕ := 235 :: List.replicate 5 21 ++ [30, 5, 5, 10, 2]
 
 /-- The commands' pieces, likewise. -/
-def sphRefCuts : List ℕ := 61 :: List.replicate 5 6 ++ [4, 3, 2, 2, 2, 1, 1]
+def sphRefCuts : List ℕ := 62 :: List.replicate 5 6 ++ [5, 2, 2, 2, 1]
 
 /-- The number of pieces. -/
-abbrev sphN : ℕ := 14
+abbrev sphN : ℕ := 12
 
 /-- The values known before each piece and after the last, computed at elaboration. -/
-def sphKs : List ℕ := sphincs_ks% 5 428
+def sphKs : List ℕ := sphincs_ks% 5 425
 
 /-- Each FORS tree's first `fq` value. -/
 def sphFq0 : List ℕ :=
@@ -198,8 +198,8 @@ def sphFq0 : List ℕ :=
     val% «main_loop4» "fq[0]@17"]
 
 /-- The values the check starts from: the pointer, the window table, and the hints a definition
-reads before any command names them: the index's pieces, the top windows' parts, each FORS tree's
-`fq` cells, the top layer's `qt` cells, and the claim's `c[12]`, which `c[4]`'s rebuild reads. -/
+reads before any command names them: the index's pieces, the top windows' parts and each FORS tree's
+`fq` cells. -/
 def sphPre : List V :=
   [sphSigner, sphBb] ++ (List.range 14).map (fun j => .n (val% «main_loop4» "hx[0]" + j)) ++
     (List.range 21).map (fun k => .n (val% «main_loop4» "q[0]" + k)) ++
