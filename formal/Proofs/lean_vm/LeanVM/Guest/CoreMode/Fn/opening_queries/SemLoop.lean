@@ -161,7 +161,7 @@ theorem oqLoop0_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L
       fun _ _ _ ↦ trivial
   have hA : B1.BlockOk rd σ (oqLoop0A s) := hAC.blockOk hF
   have hW : B1.BlockOk rd σ (oqWalkT s (.n 16) (.n 10) (oqPv s (oqA0 s)) (.n 12) (.n oqTabs) (.n oqCap)
-      (.n oqFlags) true 0 (oqDig s oqB0 true) (oqK1 s oqB0) (oqA0 s) false) :=
+      (.n oqFlags) true 0 (oqDig s oqB0 true) (oqK2 s oqB0) (oqA0 s) false) :=
     hA.mono fun a ha ↦ oqLoop0A_mem_walk ha
   have h10 : σ (.n 10) = σ (.n oqLinks) * σ (.n oqX) := hA.atom oqLoop0A_mem_link
   have hstore : LoadHolds rd (σ (.n 10)) 1 (σ (.n (oqA0 s))) := hW.atom oqWalkT_mem_store

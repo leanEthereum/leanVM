@@ -112,9 +112,6 @@ theorem rowCell_l0Row {z b : ℕ} {c : ℕ} (hc : c < l0N z) (htop : (σ (.n (b 
 theorem l0LoadT_atoms (p : V) (k n : ℕ) : AllAtoms (l0LoadT p k n) := fun s hs ↦ by
   obtain ⟨c, -, rfl⟩ := List.mem_map.mp hs; exact ⟨_, rfl⟩
 
-theorem halvesT_atoms (n : ℕ) (pk : ℕ → ℕ) (h : ℕ) : AllAtoms (halvesT n pk h) :=
-  allAtoms_map_flatten fun _ _ ↦ by unfold halfT; l0_atoms
-
 theorem l0PadT_atoms (z b : ℕ) : AllAtoms (l0PadT z b) := by
   unfold l0PadT
   split
