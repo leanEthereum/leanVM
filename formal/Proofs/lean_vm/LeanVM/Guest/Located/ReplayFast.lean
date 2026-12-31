@@ -212,8 +212,8 @@ theorem mem_pcTable {pc : K} {j : ℕ} :
 
 /-- The key under which state `r`, at function `j`'s entry, files its frame. -/
 def entryKey (rd : Reader) (r : Registers K) (j : ℕ) : CallKey :=
-  callKey j (wordsWith rd r.fp 2 (guestArgCounts.getD j 0))
-    (wordsWith rd r.fp (2 + guestArgCounts.getD j 0) (guestRetCounts.getD j 0))
+  callKey j (wordsWith rd r.fp 3 (guestArgCounts.getD j 0))
+    (wordsWith rd r.fp (3 + guestArgCounts.getD j 0) (guestRetCounts.getD j 0))
 
 /-- The table with state `r` filed: under the key of each function entered at `r` whose test `pre`
 holds there, `r`'s frame, unless the key has one. -/

@@ -34,8 +34,8 @@ def pcTableT : SortedMap ℕ (List ℕ) := (List.range nFns).foldl addEntry .emp
 
 /-- The key under which state `r`, at function `j`'s entry, files its frame (`entryKey`). -/
 def entryKeyT (rd : Reader) (r : Registers K) (j : ℕ) : CallKey :=
-  callKey j (wordsWith rd r.fp 2 (guestArgCounts.getD j 0))
-    (wordsWith rd r.fp (2 + guestArgCounts.getD j 0) (guestRetCounts.getD j 0))
+  callKey j (wordsWith rd r.fp 3 (guestArgCounts.getD j 0))
+    (wordsWith rd r.fp (3 + guestArgCounts.getD j 0) (guestRetCounts.getD j 0))
 
 /-- **The table of entries is the guest's.** -/
 theorem pcTableT_eq : pcTableT = pcTable := rfl

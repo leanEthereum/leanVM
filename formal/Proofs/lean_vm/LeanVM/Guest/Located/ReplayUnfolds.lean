@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.Located.Replay
 public import LeanVM.Guest.B1.Main.Frames
 public import LeanVM.Guest.EndLoc
+import LeanVM.Guest.Compiled.DecoderTables
 import LeanVM.Protocol.Extraction.Run
 import LeanVM.Guest.B1.Sig.Frame
 import Clean.Circuit.Expression
@@ -79,7 +80,7 @@ theorem unfoldsV_replay (hpa : PlacesAgree) {input : PublicInput} {t : Execution
     mem_statesIn hS hn ((run_le_of_halts hT hn).trans hfuel)
   have htest : enteredTest L.read j args rets
       ⟨addressOfIndex (guestEntries.getD j 0), fp⟩ j = true := by
-    have hs : selfTest L.read j fp = true := (selfTest_iff hj1 hj2).mpr ⟨hj2', hself⟩
+    have hs : selfTest L.read j fp = true := selfTest_iff.mpr ⟨hj2', hself⟩
     simp only [enteredTest, Bool.and_eq_true, decide_eq_true_eq, and_true, true_and, hs]
     exact ⟨by rw [hargs]; exact hw1.symm, by rw [hargs, hrets]; exact hw2.symm⟩
   -- the replay finds a frame
@@ -95,22 +96,18 @@ theorem unfoldsV_replay (hpa : PlacesAgree) {input : PublicInput} {t : Execution
   split at hsome
   · rename_i hany
     obtain rfl := Option.some.inj hsome
-    obtain ⟨j', hj', htest'⟩ := List.any_eq_true.mp hany
-    have hj'2 : j' < nFns := List.mem_range.mp hj'
+    obtain ⟨j', -, htest'⟩ := List.any_eq_true.mp hany
     simp only [enteredTest, Bool.and_eq_true, decide_eq_true_eq] at htest'
     obtain ⟨⟨⟨⟨hpc, hname'⟩, hself'⟩, hw1'⟩, hw2'⟩ := htest'
-    have hj'1 : 2 ≤ j' := by
-      simp only [selfTest, Bool.and_eq_true, decide_eq_true_eq] at hself'
-      exact hself'.1.1
     obtain rfl : j = j' := hname'.symm
     rw [hargs] at hw1'
     rw [hargs, hrets] at hw2'
-    have hself := ((selfTest_iff hj1 hj2).mp hself').2
+    have hself := (selfTest_iff.mp hself').2
     have hpre' : (guestW L).Pre j r.fp := by
       refine ⟨hpre.1, hpre.2.1, tfOf j, getElem_mem_guestTraced hj1 hj2, coreOf_id hj1 hj2, hself, ?_⟩
-      have hw : LeanVM.Compiler.frameWords L r.fp 2 (coreOf j).params.length =
-          LeanVM.Compiler.frameWords L fp 2 (coreOf j).params.length := hw1'.trans hw1
-      show (guestW L).U j (LeanVM.Compiler.frameWords L r.fp 2 (coreOf j).params.length)
+      have hw : LeanVM.Compiler.frameWords L r.fp 3 (coreOf j).params.length =
+          LeanVM.Compiler.frameWords L fp 3 (coreOf j).params.length := hw1'.trans hw1
+      show (guestW L).U j (LeanVM.Compiler.frameWords L r.fp 3 (coreOf j).params.length)
       rw [hw]
       exact hU
     obtain ⟨n', hrun⟩ := run_of_mem_statesIn hS hr
