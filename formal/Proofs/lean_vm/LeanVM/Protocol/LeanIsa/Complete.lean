@@ -12,6 +12,7 @@ public import LeanVM.Protocol.LeanIsa.Read
 import LeanVM.Protocol.LeanIsa.Relation
 public import LeanVM.Protocol.LeanIsa.Bus
 import LeanVM.Arithmetization.Soundness.MemChannel
+import LeanVM.Facts.LayoutNumbers
 
 /-!
 # The adaptor, completeness
@@ -47,6 +48,7 @@ namespace LeanVM.Protocol.LeanIsa
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization CompPoly CMlPolynomialEval
 open Air.Flat (Component EnsembleWitness)
+open LeanVM.Protocol.Verifier (keccakOutputWords keccakRunWords keccakIn keccakHeadAt)
 
 @[expose] public section
 
@@ -155,16 +157,16 @@ theorem state_stackOf (x : Fin (2 ^ s.τ 5)) :
 
 /-- Output word `o` of the stack of a witness at step `x`: the word of Keccak-f[1600] of the row's
 input lanes. -/
-theorem outCol_stackOf (o : Fin 63) (x : Fin (2 ^ s.τ 5)) :
+theorem outCol_stackOf (o : Fin lit% keccakOutputWords) (x : Fin (2 ^ s.τ 5)) :
     ((leanIsaInstance prog s).column (stackOf prog s w) (outCol o)).values.get x =
       (outWordsOf (keccakF1600 (laneState (inLaneOf prog s w x))))[o] := by
   rw [column_outCol_of_aux prog s _ (aux_stackOf prog s w), state_stackOf]
 
 /-- Run word `v` of the stack of a witness at step `x`: the word of the row's input lanes and its `F`
-(the `KECCAK` table's column `150`). -/
-theorem inwCol_stackOf (v : Fin 60) (x : Fin (2 ^ s.τ 5)) :
+(the `KECCAK` table's column `152`). -/
+theorem inwCol_stackOf (v : Fin lit% keccakRunWords) (x : Fin (2 ^ s.τ 5)) :
     ((leanIsaInstance prog s).column (stackOf prog s w) (inwCol v)).values.get x =
-      (inWordsOf (laneState (inLaneOf prog s w x)) (cellOf (tableAt w 5) x 150))[v] := by
+      (inWordsOf (laneState (inLaneOf prog s w x)) (cellOf (tableAt w 5) x lit% keccakFlagAt))[v] := by
   rw [column_inwCol, state_stackOf, word_stackOf prog s w _ (by decide) x,
     keccakWitness_getElem prog s w _ (by decide) _ x.isLt]
   rfl
@@ -231,9 +233,9 @@ private theorem cellOf_eq (t : Air.Flat.Table K) {x : ℕ} (hx : x < t.table.len
   rw [cellOf, List.getElem?_eq_getElem hx]
   rfl
 
-/-- The input lanes of an executed `KECCAK` row of a witness are its cells `123 … 147`. -/
+/-- The input lanes of an executed `KECCAK` row of a witness are its cells `125 … 149`. -/
 private theorem inLaneOf_executed (x : ℕ) (hx : x < s.rows 5) (l : Fin 25) :
-    inLaneOf prog s w x l = cellOf (tableAt w 5) x (123 + l) := by
+    inLaneOf prog s w x l = cellOf (tableAt w 5) x (lit% keccakIn + l) := by
   simp [inLaneOf, hx]
 
 /-- The row of an executed `KECCAK` row of a witness: its lanes are the row's input lanes. -/
@@ -250,7 +252,7 @@ include h hs
 
 /-- Output word `o` of an executed `KECCAK` row of a witness satisfying the constraint system: the
 word of Keccak-f[1600] of its input lanes. -/
-theorem outWord_of_satisfiedBy (x : ℕ) (hx : x < s.rows 5) (o : Fin 63) :
+theorem outWord_of_satisfiedBy (x : ℕ) (hx : x < s.rows 5) (o : Fin lit% keccakOutputWords) :
     cellOf (tableAt w 5) x o =
       (outWordsOf (keccakF1600 (laneState (inLaneOf prog s w x))))[o] := by
   obtain ⟨hp, rfl⟩ := eq_of_ofWitness hs
@@ -262,9 +264,9 @@ theorem outWord_of_satisfiedBy (x : ℕ) (hx : x < s.rows 5) (o : Fin 63) :
 
 /-- Run word `v` of an executed `KECCAK` row of a witness satisfying the constraint system: the
 word of its input lanes and its `F`. -/
-theorem inWord_of_satisfiedBy (x : ℕ) (hx : x < s.rows 5) (v : Fin 60) :
-    cellOf (tableAt w 5) x (63 + v) =
-      (inWordsOf (laneState (inLaneOf prog s w x)) (cellOf (tableAt w 5) x 150))[v] := by
+theorem inWord_of_satisfiedBy (x : ℕ) (hx : x < s.rows 5) (v : Fin lit% keccakRunWords) :
+    cellOf (tableAt w 5) x (lit% keccakOutputWords + v) =
+      (inWordsOf (laneState (inLaneOf prog s w x)) (cellOf (tableAt w 5) x lit% keccakFlagAt))[v] := by
   obtain ⟨hp, rfl⟩ := eq_of_ofWitness hs
   have hx' : x < (keccakRows w).length := hx
   have hv := (h.keccak_valid x hx').2 v
@@ -294,26 +296,27 @@ private theorem cells_stackOf {input : PublicInput} (h : SatisfiedBy prog input 
     exact Vector.getElem_ofFn _
   have hj : j = 5 := Fin.ext (by have := congrArg Fin.val hv.1; simp [opIdx] at this; omega)
   subst hj
-  have hw : (opcodeComponent 5).width = 189 := width_keccak
+  have hw : (opcodeComponent 5).width = lit% Verifier.nKeccakCols := width_keccak
   have hx : x.val < 2 ^ (witnessSizes w hp).τ 5 :=
     lt_of_lt_of_le x.isLt ((witnessSizes w hp).rows_le 5)
   rcases hv.cases with hd | hl | hsp
-  · have hrun : i.val < 123 := hd.2
-    by_cases hout : i.val < 63
-    · obtain ⟨o, hio⟩ : ∃ o : Fin 63, i = ⟨o.val, by have := o.isLt; rw [hw]; omega⟩ :=
+  · have hrun : i.val < lit% keccakIn := hd.2
+    by_cases hout : i.val < lit% keccakOutputWords
+    · obtain ⟨o, hio⟩ : ∃ o : Fin lit% keccakOutputWords, i = ⟨o.val, by have := o.isLt; rw [hw]; omega⟩ :=
         ⟨⟨i.val, hout⟩, rfl⟩
       rw [hio]
       refine Eq.trans ?_ (outCol_stackOf prog _ w o _).symm
       exact outWord_of_satisfiedBy h hs x x.isLt o
-    obtain ⟨v, hiv⟩ : ∃ v : Fin 60, i = ⟨63 + v.val, by have := v.isLt; rw [hw]; omega⟩ :=
-      ⟨⟨i.val - 63, by omega⟩, Fin.ext (by simp only; omega)⟩
+    obtain ⟨v, hiv⟩ : ∃ v : Fin lit% keccakRunWords,
+        i = ⟨lit% keccakOutputWords + v.val, by have := v.isLt; rw [hw]; omega⟩ :=
+      ⟨⟨i.val - lit% keccakOutputWords, by omega⟩, Fin.ext (by simp only; omega)⟩
     rw [hiv]
     refine Eq.trans ?_ (inwCol_stackOf prog _ w v _).symm
     exact inWord_of_satisfiedBy h hs x x.isLt v
-  · have hl1 : 123 ≤ i.val := hl.2.1
-    have hl2 : i.val < 148 := hl.2.2
-    obtain ⟨l, hil⟩ : ∃ l : Fin 25, i = ⟨123 + l.val, by have := l.isLt; rw [hw]; omega⟩ :=
-      ⟨⟨i.val - 123, by omega⟩, Fin.ext (by simp only; omega)⟩
+  · have hl1 : lit% keccakIn ≤ i.val := hl.2.1
+    have hl2 : i.val < lit% keccakHeadAt := hl.2.2
+    obtain ⟨l, hil⟩ : ∃ l : Fin 25, i = ⟨lit% keccakIn + l.val, by have := l.isLt; rw [hw]; omega⟩ :=
+      ⟨⟨i.val - lit% keccakIn, by omega⟩, Fin.ext (by simp only; omega)⟩
     rw [hil]
     refine Eq.trans ?_ (column_inCol prog _ _ l _).symm
     refine Eq.trans ?_ (word_stackOf prog _ w l (by omega) _).symm
@@ -424,7 +427,7 @@ zero state. -/
 
 /-- The padding row is zero off the output words. -/
 theorem padRow_of_not_out (j : Fin 6) (i : Fin (width (opIdx j)))
-    (h : ¬ (j = 5 ∧ i.val < 63)) : padRow (opIdx j) i = 0 := by
+    (h : ¬ (j = 5 ∧ i.val < lit% keccakOutputWords)) : padRow (opIdx j) i = 0 := by
   by_cases hj : j = 5
   · subst hj
     rw [padRow_keccak, dite_eq_right]
@@ -453,13 +456,13 @@ private theorem padCell_stackOf (j : Fin 6) (x : Fin (2 ^ (witnessSizes w hp).τ
   by_cases hv : IsVirtual ⟨opIdx j, i⟩
   · have hj : j = 5 := Fin.ext (by have := congrArg Fin.val hv.1; simp [opIdx] at this; omega)
     subst hj
-    have hw : width (opIdx 5) = 189 := width_keccak
+    have hw : width (opIdx 5) = lit% Verifier.nKeccakCols := width_keccak
     rcases hv.cases with hd' | hl | hsp
     · exact absurd hd' hd
-    · have hl1 : 123 ≤ i.val := hl.2.1
-      have hl2 : i.val < 148 := hl.2.2
-      obtain ⟨l, hil⟩ : ∃ l : Fin 25, i = ⟨123 + l.val, by have := l.isLt; rw [hw]; omega⟩ :=
-        ⟨⟨i.val - 123, by omega⟩, Fin.ext (by simp only; omega)⟩
+    · have hl1 : lit% keccakIn ≤ i.val := hl.2.1
+      have hl2 : i.val < lit% keccakHeadAt := hl.2.2
+      obtain ⟨l, hil⟩ : ∃ l : Fin 25, i = ⟨lit% keccakIn + l.val, by have := l.isLt; rw [hw]; omega⟩ :=
+        ⟨⟨i.val - lit% keccakIn, by omega⟩, Fin.ext (by simp only; omega)⟩
       rw [hil]
       refine (column_inCol prog _ _ l x).trans ?_
       refine (word_stackOf prog _ w l (by omega) x).trans ?_
@@ -480,7 +483,7 @@ private theorem padCell_stackOf (j : Fin 6) (x : Fin (2 ^ (witnessSizes w hp).τ
 /-- Past its rows, the stack's `KECCAK` output words are the padding row's: those of
 Keccak-f[1600] of the zero state, the input lanes being zero. -/
 private theorem padOut_stackOf (x : Fin (2 ^ (witnessSizes w hp).τ 5))
-    (hx : (witnessSizes w hp).rows 5 ≤ x.val) (o : Fin 63) :
+    (hx : (witnessSizes w hp).rows 5 ≤ x.val) (o : Fin lit% keccakOutputWords) :
     ((leanIsaInstance prog (witnessSizes w hp)).column (stackOf prog (witnessSizes w hp) w)
       (outCol o)).values.get x =
         padRow (opIdx 5) ⟨o.val, by have := o.isLt; rw [width_keccak]; omega⟩ := by
@@ -496,7 +499,7 @@ private theorem wordOf_zeros (ws : List Verifier.Window) : Verifier.wordOf ws (f
 /-- Past its rows, the stack's `KECCAK` run words are zero: words of zero lanes and a zero
 `F`. -/
 private theorem padInw_stackOf (x : Fin (2 ^ (witnessSizes w hp).τ 5))
-    (hx : (witnessSizes w hp).rows 5 ≤ x.val) (v : Fin 60) :
+    (hx : (witnessSizes w hp).rows 5 ≤ x.val) (v : Fin lit% keccakRunWords) :
     ((leanIsaInstance prog (witnessSizes w hp)).column (stackOf prog (witnessSizes w hp) w)
       (inwCol v)).values.get x = 0 := by
   have hnone : (tableAt w 5).table[x.val]? = none := List.getElem?_eq_none hx
@@ -525,20 +528,20 @@ theorem padRow_stackOf (j : Fin 6) (x : Fin (2 ^ (witnessSizes w hp).τ j))
   by_cases hd : IsWord ⟨opIdx j, i⟩
   swap
   · rw [padCell_stackOf hp j x hx i hd, padRow_of_not_out j i fun h ↦
-      hd ⟨congrArg opIdx h.1, show i.val < 123 by omega⟩]
+      hd ⟨congrArg opIdx h.1, show i.val < lit% keccakIn by omega⟩]
   have hj : j = 5 := Fin.ext (by have := congrArg Fin.val hd.1; simp [opIdx] at this; omega)
   subst hj
-  have hw : width (opIdx 5) = 189 := width_keccak
-  have hrun : i.val < 123 := hd.2
-  by_cases hout : i.val < 63
-  · obtain ⟨o, hio⟩ : ∃ o : Fin 63, i = ⟨o.val, by
+  have hw : width (opIdx 5) = lit% Verifier.nKeccakCols := width_keccak
+  have hrun : i.val < lit% keccakIn := hd.2
+  by_cases hout : i.val < lit% keccakOutputWords
+  · obtain ⟨o, hio⟩ : ∃ o : Fin lit% keccakOutputWords, i = ⟨o.val, by
         have := o.isLt; show o.val < width (opIdx 5); rw [hw]; omega⟩ :=
       ⟨⟨i.val, hout⟩, rfl⟩
     rw [hio]
     exact padOut_stackOf hp x hx o
-  · obtain ⟨v, hiv⟩ : ∃ v : Fin 60, i = ⟨63 + v.val, by
-        have := v.isLt; show 63 + v.val < width (opIdx 5); rw [hw]; omega⟩ :=
-      ⟨⟨i.val - 63, by omega⟩, Fin.ext (by simp only; omega)⟩
+  · obtain ⟨v, hiv⟩ : ∃ v : Fin lit% keccakRunWords, i = ⟨lit% keccakOutputWords + v.val, by
+        have := v.isLt; show lit% keccakOutputWords + v.val < width (opIdx 5); rw [hw]; omega⟩ :=
+      ⟨⟨i.val - lit% keccakOutputWords, by omega⟩, Fin.ext (by simp only; omega)⟩
     rw [hiv]
     refine (padInw_stackOf hp x hx v).trans ?_
     exact (padRow_of_not_out 5 _ fun h ↦ by simp only at h; omega).symm
