@@ -48,7 +48,7 @@ def midStates (R : Array (Array K)) (h : Nat) : Array KeccakState :=
 
 /-- `qkeccak` of the `KECCAK` table at the height `2^h`: slot `l < 25` of step `x` is input lane
 `l` of row `x`, slot `25 + l` lane `l` of its state after twelve rounds, slot `50 + k` its cell of
-the head's column `k`, `pc` through `o_x0`. -/
+the head's column `k`, `pc` through `o_out`. -/
 def qkeccakColumn (R : Array (Array K)) (h : Nat) (mids : Array KeccakState) : Array K :=
   let p := 2 ^ h
   Array.ofFn (n := 2 ^ (h + 6)) fun i ↦
