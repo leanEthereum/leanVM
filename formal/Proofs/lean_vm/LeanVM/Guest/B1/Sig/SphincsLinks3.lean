@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.SphincsLinks3
 
-  `verify_lean_sphincs`'s link, pieces `9` to `10`.
+  `verify_lean_sphincs`'s link, piece `9`.
 -/
 
 module
@@ -17,8 +17,6 @@ open LeanVM.Core LeanVM.Guest.Ref
 public section
 
 theorem sph_piece_9 : sphPiece 9 = true :=
-  sphPiece_of (by kernel_rfl) (by decide +kernel)
-theorem sph_piece_10 : sphPiece 10 = true :=
   sphPiece_of (by kernel_rfl) (by decide +kernel)
 
 end

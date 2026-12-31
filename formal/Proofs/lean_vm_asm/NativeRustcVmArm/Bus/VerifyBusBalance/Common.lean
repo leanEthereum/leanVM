@@ -11,7 +11,7 @@ public import NativeRustcVmArm.Bus.Frame
 
 The 7184-byte frame holds framework sizes at 200, the side layouts at 232, 1152 and
 2072, the slot point at 2992, weights at 3088, GKR state at 3472, and the reusable tagged
-result at 5128.
+result at 5064.
 Saved registers occupy the final 96 bytes. The success and failure branches share
 an epilogue, with writes confined to the frame, transcript, bus and claims.
 -/

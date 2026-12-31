@@ -65,7 +65,7 @@ theorem count_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
     (ww.sub (fun p hp ↦ List.mem_append_right _ hp)) hPayload
   have hF' := forms_after_local h hF hs
   have A := acc_ready hm' B (regs.sub (fun _ hx ↦ List.mem_append_left _ hx))
-    (by decide : (2 : Nat) < 3) (by decide +kernel : (49 : Nat) = (sideBlocks 2).length) (by decide)
+    (by decide : (2 : Nat) < 3) (by decide +kernel : (45 : Nat) = (sideBlocks 2).length) (by decide)
   have wa : WordValues a60 0 accCountSlots := ww.sub (fun _ hx ↦ List.mem_append_left _ hx)
   have e8 : stackArg st.data 8 = 0 := write_arg hm' hf' wa (o := 8) (v := .lit 0) (by simp [accCountSlots,accSlots]) (by decide)
   have e16 : (stackArg st.data 16).toBitVec = rodataAddr .one := by

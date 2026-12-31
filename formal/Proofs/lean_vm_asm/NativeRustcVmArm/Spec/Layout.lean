@@ -45,7 +45,7 @@ crate's structs as `NativeRustcVm.Layout`'s representations (`LayoutWAt`, `FormB
 - `stack_point(p, point, stack_log, out)` (`p` X0, X1; X2, X3; X4; X5, rustc fixed `out`'s length
   to `68`): `stackPoint` at `out`, its length in X1, or `None` when longer than `68`.
 - `insertion_sort(order, |i, j| …)` (X0, X1; the closure's `sizes` X2, X3): `insertionSort`.
-- `stack_offsets(sizes, offsets)` (X0, X1; X2, X3; rustc dropped `n ≤ 106`): `stackOffsets`, or
+- `stack_offsets(sizes, offsets)` (X0, X1; X2, X3; rustc dropped `n ≤ 98`): `stackOffsets`, or
   `None` when `offsets` is shorter or the blocks do not fit a `u64` (`OffsetsFit`).
 - `column_kappas(out, log_memory, log_bytecode, heights)` (X0 the `[usize; 260]`; X1; X2; X3):
   `columnKappas`.
