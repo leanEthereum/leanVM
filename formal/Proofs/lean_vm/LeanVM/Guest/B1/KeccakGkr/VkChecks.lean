@@ -488,14 +488,14 @@ theorem flagsT_holds {es : List E} {s : ℕ → E} (hesL : es.length = keccakInp
         show i + 1 ≠ 0 by omega, ↓reduceIte] at hb
       obtain ⟨l1, s1, e2, e3⟩ := hb
       rw [show b + 3 + 4 * (i + 1) - 1 = b + 3 + 4 * i + 3 by omega] at e3
-      have hnf : nFlags = 13 := rfl
+      have hnf : nFlags = 22 := rfl
       rw [hnf] at hi
       rw [e3, ih (by omega), e2, hld (v := i + 2) (by simp [keccakFlagCount]; omega)
         (by rw [show outWords + (i + 2) = outWords + (i + 1) + 1 by ring]; exact l1),
         loadHolds_unique s1 (hs _ (by omega)), Finset.sum_range_succ _ (i + 2)]
   refine ⟨?_, hn⟩
-  rw [flagsV, show nFlags = 13 from rfl, show b + 2 + 4 * (13 - 1) = b + 3 + 4 * 11 + 3 by ring,
-    acc 11 (by decide)]
+  rw [flagsV, show nFlags = 22 from rfl, show b + 2 + 4 * (22 - 1) = b + 3 + 4 * 20 + 3 by ring,
+    acc 20 (by decide)]
   rfl
 
 /-- An input window entry's term: its word's weight times its slot's weight. -/
@@ -730,7 +730,7 @@ theorem vkFinA_holds {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h12 : σ (
   simp only [inputsT, holdsList_append] at h
   obtain ⟨hfl, h⟩ := flagsT_holds hesL hes hs h
   obtain ⟨eF, h⟩ := h
-  obtain ⟨hinp, h⟩ := iwinT_holds hesL hes hpre (List.range iwinFrom.length) (flagsV lit% totalT.2.1 + 2) (flagsV lit% totalT.2.1 + 1)
+  obtain ⟨hinp, h⟩ := iwinT_holds hesL hes hpre (List.range iwinFrom.length) (flagsV vkTotalEnd + 2) (flagsV vkTotalEnd + 1)
     (fun g hg ↦ List.mem_range.1 hg) h
   obtain ⟨lE, eE1, eE2, eE3, eE4, eE5, hn⟩ := h
   have hsf := slot_fields
@@ -771,7 +771,7 @@ theorem vkFinA_holds {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h12 : σ (
       exact Finset.sum_congr rfl fun l hl ↦ by rw [hOL l (Finset.mem_range.1 hl)]
     · rw [hOL l (by have := (List.mem_filter.1 hl).1; simpa using this)]
   -- the input words
-  have hD : σ (.n (iwinT (List.range iwinFrom.length) (flagsV lit% totalT.2.1 + 2) (flagsV lit% totalT.2.1 + 1)).2.2) = eqAt rs flagSlot * ∑ v ∈ range keccakFlagCount, es.getD v 0 * s v +
+  have hD : σ (.n (iwinT (List.range iwinFrom.length) (flagsV vkTotalEnd + 2) (flagsV vkTotalEnd + 1)).2.2) = eqAt rs flagSlot * ∑ v ∈ range keccakFlagCount, es.getD v 0 * s v +
       ((List.range iwinFrom.length).map fun g ↦ ((grpOf g).map fun e ↦
         es.getD (iwinWord.getD e 0) 0 * eqAt rs (iwinSlot.getD e 0)).sum *
         word (iwinScale.getD g 0) 0 *

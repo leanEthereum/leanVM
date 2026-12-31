@@ -357,7 +357,7 @@ theorem tail_kernel {first : ℕ} (hf : first < 2) :
     resid (atomsL (tailA3 (layOff first) (tW first))) =
       [.load (.n (topV (tW first + 13) + 3)) (.n (valf% «keccak_layer» "out")) 5,
         .frameAddr (.n (topV (tW first + 13) + 305)) (vRun (tW first + 5) 13)] ∧
-    tV first < tW first ∧ locOff first + 1624 < tW first ∧ tW first + 25 < topV (tW first + 13) ∧
+    tV first < tW first ∧ locOff first + 1624 < tW first ∧ layOff first + 1028 < tW first ∧ tW first + 25 < topV (tW first + 13) ∧
     (List.range 25).all (fun j ↦ decide (laneW (locOff first) j < tW first)) = true := by
   interval_cases first
   all_goals decide +kernel
@@ -406,7 +406,7 @@ theorem layer_tail_complete {first : ℕ} (hf : first < 2)
         kret [tB, σ (.n (layOff first + 1026)) * gen ^ 36] →
         Stmt.HoldsList C rd σ (tailT (layOff first) (locOff first) (tW first) (tV first) (zeroV first)) next
           kret := by
-  obtain ⟨hall, hr, halle, hre, hflk, hall3, hr3, hwv, hoW, hWt, hlw0⟩ := tail_kernel hf
+  obtain ⟨hall, hr, halle, hre, hflk, hall3, hr3, hwv, hoW, hoW', hWt, hlw0⟩ := tail_kernel hf
   have hw25 : ∀ j < 25, laneW (locOff first) j < tW first := fun j hj ↦ by
     simpa using List.all_eq_true.mp hlw0 j (List.mem_range.mpr hj)
   generalize tW first = W at *

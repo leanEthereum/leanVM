@@ -43,8 +43,8 @@ open LeanVM.Protocol.EndToEnd.Complete (accFold_spec accumulateSide_fst blockSel
 
 @[expose] public section
 
-/-- The `KECCAK` table's width. -/
-abbrev vtKeccakWidth : ℕ := tableWidths.getD opKeccak 0
+/-- The `KECCAK` table's width: the evaluations but the five other tables'. -/
+abbrev vtKeccakWidth : ℕ := vtNEv - 65
 
 /-- The tables' widths, the number of evaluations each table's loop reads (the guest's
 `TABLE_WIDTHS`). -/
