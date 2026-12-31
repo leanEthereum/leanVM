@@ -774,14 +774,19 @@ pub fn committed_lanes(placed: u64, stack_log: usize) -> usize {
     placed.div_ceil(1 << (stack_log - INITIAL_FOLDING_FACTOR)) as usize
 }
 
-/// Each column's place in the stack at the announced sizes, `None` for a virtual column ([`keccak_virtual`]), with the stack's log size and the lanes its commitment encodes: `build_layout`'s stack.
+/// Each column's place in the stack at the announced sizes, `None` for a virtual column ([`keccak_virtual`]), with
+/// the stack's log size and the lanes its commitment encodes: `build_layout`'s stack.
 pub fn stacked_placements(
     log_memory: usize,
     log_bytecode: usize,
     table_log_heights: &[usize],
 ) -> (Vec<Option<Placement>>, usize, usize) {
-    let kappas = column_kappas(&tables(), log_memory, log_bytecode, table_log_heights);
-    let (offsets, stack_log, lanes) = stack(&kappas);
+    placements_of(&column_kappas(&tables(), log_memory, log_bytecode, table_log_heights))
+}
+
+/// Each column's place in the stack of columns of log sizes `kappas` ([`stacked_placements`]).
+fn placements_of(kappas: &[usize]) -> (Vec<Option<Placement>>, usize, usize) {
+    let (offsets, stack_log, lanes) = stack(kappas);
     let placements = (kappas.iter().enumerate())
         .map(|(column, &variables)| offsets.get(&column).map(|&index| Placement { variables, index }))
         .collect();
@@ -862,7 +867,8 @@ pub fn build_layout<'a>(
     let [push, pull, count] = table_bus_blocks(&tables, &table_log_heights, table_rows);
 
     let keccak = keccak_shape(&table_log_heights);
-    let (placements, stack_log, stack_lanes) = stacked_placements(log_memory, log_bytecode, &table_log_heights);
+    let kappas = column_kappas(&tables, log_memory, log_bytecode, &table_log_heights);
+    let (placements, stack_log, stack_lanes) = placements_of(&kappas);
     Ok(Layout {
         log_memory,
         log_bytecode,

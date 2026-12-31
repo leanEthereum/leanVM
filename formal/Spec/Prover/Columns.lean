@@ -97,8 +97,7 @@ def colsOf {κ : Nat} (img : MemoryImage κ) (acc : Rows) (logs : List Nat) : Ar
 /-! ## The stack -/
 
 /-- **The stack**: every placed column written from its placement's index on, over `2 ^ stackLog`
-zeros (`Placement.stackPoint`'s cells); a column with a `q_keccak` slot writes again cells of
-`qkeccak`. -/
+zeros (`Placement.stackPoint`'s cells). -/
 def stackArray (layout : Layout) (cols : Array (Array K)) : Array K :=
   (layout.placements.zip cols.toList).foldl (init := Array.replicate (2 ^ layout.stackLog) 0)
     fun stack (placement?, col) ↦ match placement? with

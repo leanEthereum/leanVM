@@ -502,7 +502,7 @@ pub fn input_slice_weights(rho: &[E], slots: &[E]) -> [E; 64] {
 /// The reduction: a claim on every segment's output at `instance`, `depth` layers down to the committed states, then
 /// one opening of them. The last segment's output is the permutation's: `output` weighs its bits (bit `j` is bit
 /// `j % 64` of lane `j / 64`) and `output_value` claims the weighted sum at `instance`. The other segments' outputs are
-/// committed. `inputs` weighs the input words ([`input_words`]) and `input_value` claims their weighted sum at
+/// committed. `inputs` weighs the input words ([`input_word_windows`]) and `input_value` claims their weighted sum at
 /// `instance`, opened at bit level with the committed states. Returns the opening's point and its 64 slices, the bits
 /// of `q_keccak` there.
 pub(crate) fn verify_keccak(

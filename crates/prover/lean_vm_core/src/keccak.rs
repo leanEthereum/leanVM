@@ -5,9 +5,9 @@
 //! the input and the state after every `KECCAK_DEPTH` rounds before the output. The output is not
 //! committed. The VM's `KECCAK` table commits no value column of its own: the claims on its input
 //! words, input lanes included, are the reduction's claim on that column, and the claims on the
-//! output words its claim on the permutation's output ([`keccak_gkr::OutputClaim`]). The GKR reduction proves the
-//! rounds between, and its opening joins the batch-mixed opening ([`::pcs::stack_open`]): the
-//! column's bit slices at one point, as a ring-switched claim.
+//! output words its claim on the permutation's output ([`keccak_gkr::OutputClaim`]). The GKR
+//! reduction proves the rounds between, and its opening joins the batch-mixed opening
+//! ([`::pcs::stack_open`]): the column's bit slices at one point, as a ring-switched claim.
 //!
 //! ## The mapping
 //!
