@@ -452,11 +452,9 @@ def blockGroupOrder (layout : Layout) : Entry :=
     (acc.1 ++ (runHeads ((blockOrder side.1).map (groups.getD · 0))).map count,
       acc.2 + (runHeads groups).length)) ([], 0)).1
 
-/-- The committed columns: every global column but those `q_keccak` carries and the `KECCAK`
-virtual columns. -/
+/-- The committed columns: every global column but the `KECCAK` virtual columns. -/
 def committedColumns (layout : Layout) : List Nat :=
-  (List.range layout.placements.length).filter fun c ↦
-    (keccakSlot c).isNone ∧ c ∉ keccakVirtualColumns
+  (List.range layout.placements.length).filter fun c ↦ c ∉ keccakVirtualColumns
 
 /-- A global column's kappa source, as a key: the memory's three limbs and its final counts `0`, the
 bytecode's final counts `1`, `q_keccak` `2`, a table's columns their table. -/

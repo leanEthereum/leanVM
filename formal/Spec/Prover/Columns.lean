@@ -47,7 +47,7 @@ def midStates (R : Array (Array K)) (h : Nat) : Array KeccakState :=
 
 /-- `qkeccak` of the `KECCAK` table at the height `2^h`: slot `l < 25` of step `x` is input lane
 `l` of row `x`, slot `25 + l` lane `l` of its state after twelve rounds, slot `50 + k` its cell of
-the column `k`, `pc` through `o_x1`. -/
+the head's column `k`, `pc` through `o_x0`. -/
 def qkeccakColumn (R : Array (Array K)) (h : Nat) (mids : Array KeccakState) : Array K :=
   let p := 2 ^ h
   Array.ofFn (n := 2 ^ (h + 6)) fun i ↦
@@ -55,7 +55,7 @@ def qkeccakColumn (R : Array (Array K)) (h : Nat) (mids : Array KeccakState) : A
     let k := i.val / p
     if k < 25 then cellAt R x (keccakIn + k)
     else if k < 50 then laneK (mids.getD x zeroState) (k - 25)
-    else cellAt R x (k - 50)
+    else cellAt R x (keccakHeadAt + (k - 50))
 
 /-- The opcode table of a global column from `6` on (by `globalColumnBases`). -/
 def tableIndexOf (c : Nat) : Nat :=

@@ -13,7 +13,8 @@ use crate::field::{E, K};
 pub use crate::hash::STATE_LANES;
 use crate::hash::{KECCAK_PI, KECCAK_RC, KECCAK_RHO, ROUNDS};
 use crate::layout::{
-    K_BITS, KECCAK_FLAG_COL, KECCAK_FLAGS, KECCAK_PART_A_COL, KECCAK_PART_B_COL, QKECCAK_SLOTS, QKECCAK_SPARE,
+    K_BITS, KECCAK_FLAG_COL, KECCAK_FLAGS, KECCAK_HEAD_AT, KECCAK_PART_A_COL, KECCAK_PART_B_COL, QKECCAK_SLOTS,
+    QKECCAK_SPARE,
 };
 use crate::multilinear::{dot, eq_eval, eq_kernel, log2_ceil, multilinear_eval, poly_eval};
 use crate::transcript::{Transcript, sumcheck};
@@ -172,9 +173,9 @@ pub fn output_words(output: &[u64; STATE_LANES]) -> [u64; OUTPUT_WORDS] {
 
 /// q_keccak's slot holding the KECCAK flag word `F`, and the ones holding a placed write's partial fills `part_b` and
 /// `part_a`: the spare slots carry the table's head columns in order.
-pub const FLAG_SLOT: usize = QKECCAK_SLOTS + KECCAK_FLAG_COL;
-pub const PART_B_SLOT: usize = QKECCAK_SLOTS + KECCAK_PART_B_COL;
-pub const PART_A_SLOT: usize = QKECCAK_SLOTS + KECCAK_PART_A_COL;
+pub const FLAG_SLOT: usize = QKECCAK_SLOTS + KECCAK_FLAG_COL - KECCAK_HEAD_AT;
+pub const PART_B_SLOT: usize = QKECCAK_SLOTS + KECCAK_PART_B_COL - KECCAK_HEAD_AT;
+pub const PART_A_SLOT: usize = QKECCAK_SLOTS + KECCAK_PART_A_COL - KECCAK_HEAD_AT;
 /// The input words holding value bytes, as runs `[from, to)` of input bytes no lane holds whole, placed from byte `at`
 /// of the word: the value bytes of the lanes the values start and end in, where their lanes hold them, then the limbs
 /// holding slot `x0`'s value (its first cell's two and its second cell's low one), then `x1`'s, from byte 0.
@@ -191,11 +192,24 @@ const VALUE_WORDS: [(usize, usize, usize); 8] = {
         (x1 + 16, end, 0),
     ]
 };
-/// The input words: the flags, bits of `F`, then the value words ([`value_word`]), then `lo16`, `lo32`, `lo48` of
-/// `part_b`, then of `part_a` (a placed write's partial fills).
-pub const INPUT_WORDS: usize = IW_PART_LO + 6;
+/// The run words, the input words of runs of a slot's bits: the flags, bits of `F`, then the value words
+/// ([`value_word`]), then `lo16`, `lo32`, `lo48` of `part_b`, then of `part_a` (a placed write's partial fills).
+pub const RUN_WORDS: usize = IW_PART_LO + 6;
+/// The input words: the run words, then the whole slots, the input lanes and the spare slots ([`whole_slot`]).
+pub const INPUT_WORDS: usize = RUN_WORDS + STATE_LANES + QKECCAK_SPARE;
 /// `lo_(16 b)(part_b)` for `b = 1, 2, 3` at `IW_PART_LO + b - 1`, then `part_a`'s at `IW_PART_LO + 2 + b`.
 pub const IW_PART_LO: usize = KECCAK_FLAGS + VALUE_WORDS.len();
+
+/// The slot input word `v` is whole, past the run words: input lane `l` is slot `l`, and spare slot `k` slot
+/// `QKECCAK_SLOTS + k`.
+pub const fn whole_slot(v: usize) -> usize {
+    let k = v - RUN_WORDS;
+    if k < STATE_LANES {
+        k
+    } else {
+        QKECCAK_SLOTS + k - STATE_LANES
+    }
+}
 
 /// The input word holding input bytes `[from, to)` from its byte `at`, one of the values' runs no lane holds whole.
 pub const fn value_word(from: usize, to: usize, at: usize) -> usize {
@@ -215,6 +229,8 @@ static INPUT_WINDOWS: WordWindows<INPUT_WORDS, 2> = {
         } else if v < IW_PART_LO {
             let (from, to, at) = VALUE_WORDS[v - KECCAK_FLAGS];
             t.push_all(v, byte_windows(from, to, at));
+        } else if v >= RUN_WORDS {
+            t.push(v, window(whole_slot(v), 0, 64, 0));
         } else {
             let (slot, b) = if v < IW_PART_LO + 3 {
                 (PART_B_SLOT, v - IW_PART_LO + 1)
@@ -233,8 +249,8 @@ pub fn input_word_windows(v: usize) -> &'static [Window] {
     INPUT_WINDOWS.get(v)
 }
 
-/// A row's input words, from its input lanes, its flag word and its partial fills `part_b` and `part_a`.
-pub fn input_words(lanes: &[u64; STATE_LANES], flags: u64, part_b: u64, part_a: u64) -> [u64; INPUT_WORDS] {
+/// A row's run words, from its input lanes, its flag word and its partial fills `part_b` and `part_a`.
+pub fn run_words(lanes: &[u64; STATE_LANES], flags: u64, part_b: u64, part_a: u64) -> [u64; RUN_WORDS] {
     let slot = |s: usize| match s {
         FLAG_SLOT => flags,
         PART_B_SLOT => part_b,

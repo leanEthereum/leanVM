@@ -1428,7 +1428,7 @@ guest_fn selectorTables (point point1 : Word) : Word := do
   return selEq
 
 set_option maxHeartbeats 4000000 in
-/-- Evaluate each transparent weight at the complete point in witness order. A claim is its low point followed by the certified column's selector bits; a q_keccak lane puts its slot's bits between the two. point1 = 1 + point holds each coordinate's eq factor against a zero bit.
+/-- Evaluate each transparent weight at the complete point in witness order. A claim is its low point followed by the certified column's selector bits. point1 = 1 + point holds each coordinate's eq factor against a zero bit.
 
 Takes the exponent tables `gSquares`, the points `zeta` (GKR), `chi` (table sumcheck) and `oodZ` (OOD sample), the public-input value `rm`, the certified sizes g^mu, g^n, g^log_mem, g^tau_keccak, `kappaBase`, the batching challenge `lamCl`, the columns' g^offsets, the Keccak openings' points `zVals` and the ring-switch table `cTable`, `open_stacked`'s results (the complete point, 1 + it, the inner sum, the tail weight and the sumcheck target) and g^m; returns nothing, the run failing unless the batched weights times the tail weight equal the sumcheck target. -/
 guest_fn checkOpeningTerminal (gSquares zeta chi rm gBusMu gZcN gLogMem tauKeccakG kappaBase lamCl colOffsets
@@ -1437,8 +1437,6 @@ guest_fn checkOpeningTerminal (gSquares zeta chi rm gBusMu gZcN gLogMem tauKecca
   eqPrefixChain.call zetaEqChain 1 zeta point1 gBusMu
   let chiEqChain ← B.heapBuf (SIZE_BITS + 1)
   eqPrefixChain.call chiEqChain 1 chi point1 gZcN
-  let slotPoint ← val (point * tauKeccakG)
-  let slotPoint1 ← val (point1 * tauKeccakG)
   let piChain ← B.heapBuf (SIZE_BITS + 1)
   piChain[GEN ^ 0] := 1
   piChain[GEN ^ 1] := rm + point1[GEN ^ 0]
@@ -1470,26 +1468,14 @@ guest_fn checkOpeningTerminal (gSquares zeta chi rm gBusMu gZcN gLogMem tauKecca
       let lowEq ←
         if buf = POINT_BUF_PI then pure piEq
         else if buf = POINT_BUF_ZETA then val zetaEqChain[cplenG]
-        else if buf = POINT_BUF_RHO then val chiEqChain[cplenG]
-        else do
-          -- POINT_BUF_QKECCAK_RHO, the slot's bits between the low point and the selector bits. Top bit first, so claims sharing high slot bits share partial products.
-          let mut slotEq : FW := 1
-          for kk in [0:QKECCAK_SLOT_LOG] do
-            let k := QKECCAK_SLOT_LOG - 1 - kk
-            let slotFactor ← if arrInt CLAIM_QKECCAK_SLOT_BITS (QKECCAK_SLOT_LOG * j + k) = 1 then
-                val slotPoint[GEN ^ k]
-              else
-                val slotPoint1[GEN ^ k]
-            slotEq ← fold (slotEq * slotFactor)
-          val (slotEq * chiEqChain[cplenG])
-      let nlowAdj := if buf = POINT_BUF_QKECCAK_RHO then arrInt CLAIM_KAPPA_ADJ j + QKECCAK_SLOT_LOG else arrInt CLAIM_KAPPA_ADJ j
+        else val chiEqChain[cplenG]
       -- The claim's low dimension is its column's kappa: by construction when the two share a kappa source, else checked.
-      if arrInt CLAIM_KAPPA_SRC j ≠ arrInt COL_KAPPA_SRC col ∨ nlowAdj ≠ arrInt COL_KAPPA_ADJ col then
-        assert Ex.v kb[arrInt CLAIM_KAPPA_SRC j] * GEN ^ nlowAdj == Ex.v kb[arrInt COL_KAPPA_SRC col] * GEN ^ (arrInt COL_KAPPA_ADJ col)
+      if arrInt CLAIM_KAPPA_SRC j ≠ arrInt COL_KAPPA_SRC col ∨ arrInt CLAIM_KAPPA_ADJ j ≠ arrInt COL_KAPPA_ADJ col then
+        assert Ex.v kb[arrInt CLAIM_KAPPA_SRC j] * GEN ^ (arrInt CLAIM_KAPPA_ADJ j) == Ex.v kb[arrInt COL_KAPPA_SRC col] * GEN ^ (arrInt COL_KAPPA_ADJ col)
       innerSum ← val (innerSum + lamPow * lowEq * selectors[col])
       lamPow ← val (lamPow * lamCl)
   let lamOut := lamPow
-  -- The Keccak reduction's claim on q_keccak, over the whole column and ring-switched: it leads the batch at lam_cl^0. A lane claim's low point is tau_keccak long, the kappa check above holding it to this column.
+  -- The Keccak reduction's claim on q_keccak, over the whole column and ring-switched: it leads the batch at lam_cl^0, over tau_keccak step coordinates and the slot's.
   let qkeccakvG : Shifted := ⟨tauKeccakG, QKECCAK_SLOT_LOG⟩
   if arrInt COL_KAPPA_SRC QKECCAK_COMMITTED_COL ≠ TABLE_KECCAK + 2 ∨ arrInt COL_KAPPA_ADJ QKECCAK_COMMITTED_COL ≠ QKECCAK_SLOT_LOG then
     assert qkeccakvG == Ex.v kb[arrInt COL_KAPPA_SRC QKECCAK_COMMITTED_COL] * GEN ^ (arrInt COL_KAPPA_ADJ QKECCAK_COMMITTED_COL)

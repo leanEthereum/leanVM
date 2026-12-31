@@ -22,8 +22,8 @@ use std::fmt::Write;
 use verifier::QUERY_GRINDING_BITS;
 use verifier::layout::{self, BUS_BITS};
 use verifier::layout::{
-    GLOBAL_COLUMN_BASES, KeccakColumn, N_TABLES, NUM_GLOBAL_COLUMNS, QKECCAK, TABLE_LOG_FLOORS, TABLE_WIDTHS,
-    block_kappa_sources, column_kappa_sources, keccak_column, tables,
+    GLOBAL_COLUMN_BASES, N_TABLES, NUM_GLOBAL_COLUMNS, QKECCAK, TABLE_LOG_FLOORS, TABLE_WIDTHS, block_kappa_sources,
+    column_kappa_sources, keccak_virtual, tables,
 };
 
 /// Where each range starts when ranges of these lengths are laid end to end from 0.
@@ -122,19 +122,17 @@ impl Placeholders {
 struct ClaimDescriptor {
     buffer: usize,
     column: usize,
-    qkeccak_slot: usize,
     /// The kappa source `(src, adj)` of the claim's low dimension.
     source: (usize, usize),
 }
 
 // The guest's `POINT_BUF_*`, the point a pooled claim is made at: the bus's `zeta`, the table
-// sumcheck's point, the public input's, that point on a slot of `q_keccak`, and none for a
-// KECCAK output or input word's, which the Keccak reduction takes and the opening never sees.
+// sumcheck's point, the public input's, and none for a KECCAK output or input word's, which the
+// Keccak reduction takes and the opening never sees.
 const POINT_BUF_ZETA: usize = 0;
 const POINT_BUF_RHO: usize = 1;
 const POINT_BUF_PI: usize = 2;
-const POINT_BUF_QKECCAK_RHO: usize = 3;
-const POINT_BUF_KECCAK_OUT: usize = 4;
+const POINT_BUF_KECCAK_OUT: usize = 3;
 
 /// A greedy (Paar) straight-line program computing each row's sum, or product where a row repeats an input:
 /// value `inputs + k` is op `k`, the sum or product of two earlier values, the pair most rows share first.
@@ -475,44 +473,32 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
     let qkeccak = compact_col(QKECCAK);
     let claims: Vec<ClaimDescriptor> = (pool.iter())
         .map(|site| match *site {
-            ClaimSite::Framework { column, source } => (POINT_BUF_ZETA, compact_col(column), 0, source),
+            ClaimSite::Framework { column, source } => (POINT_BUF_ZETA, compact_col(column), source),
             // A table column's claim is at its table's chi[..tau].
-            ClaimSite::TableColumn { column, table } => match keccak_column(column) {
-                None => (POINT_BUF_RHO, compact_col(column), 0, (2 + table, 0)),
-                Some(KeccakColumn::Slot(slot)) => (POINT_BUF_QKECCAK_RHO, qkeccak, slot, (2 + table, 0)),
-                // An output or input word: the Keccak reduction takes its claim.
-                Some(KeccakColumn::Virtual) => (POINT_BUF_KECCAK_OUT, qkeccak, 0, (2 + table, 0)),
-            },
-            ClaimSite::MemoryLimb { column } => (POINT_BUF_PI, compact_col(column), 0, (1, 0)),
+            ClaimSite::TableColumn { column, table } if !keccak_virtual(column) => {
+                (POINT_BUF_RHO, compact_col(column), (2 + table, 0))
+            }
+            // An output or input word: the Keccak reduction takes its claim.
+            ClaimSite::TableColumn { table, .. } => (POINT_BUF_KECCAK_OUT, qkeccak, (2 + table, 0)),
+            ClaimSite::MemoryLimb { column } => (POINT_BUF_PI, compact_col(column), (1, 0)),
         })
-        .map(|(buffer, column, qkeccak_slot, source)| ClaimDescriptor {
-            buffer,
-            column,
-            qkeccak_slot,
-            source,
-        })
+        .map(|(buffer, column, source)| ClaimDescriptor { buffer, column, source })
         .collect();
     ph.set("N_CLAIMS", claims.len());
     ph.list("CLAIM_POINT_BUF", claims.iter().map(|c| c.buffer));
     ph.list("CLAIM_COMMITTED_COL", claims.iter().map(|c| c.column));
     ph.list("CLAIM_KAPPA_SRC", claims.iter().map(|c| c.source.0));
     ph.list("CLAIM_KAPPA_ADJ", claims.iter().map(|c| c.source.1));
-    ph.list(
-        "CLAIM_QKECCAK_SLOT_BITS",
-        claims
-            .iter()
-            .flat_map(|c| (0..SLOT_LOG).map(move |k| (c.qkeccak_slot >> k) & 1)),
-    );
     // The output words' claims, then the input words', consecutive in the pool: the Keccak reduction's claims.
     let out_pool = claims
         .iter()
         .position(|c| c.buffer == POINT_BUF_KECCAK_OUT)
         .expect("the output words' claims");
-    let virtual_words = layout::KECCAK_CNT - layout::KECCAK_OUT;
+    let virtual_words = layout::KECCAK_COMMITTED - layout::KECCAK_OUT;
     const {
         assert!(
             layout::KECCAK_INW == layout::KECCAK_OUT + verifier::keccak::OUTPUT_WORDS
-                && layout::KECCAK_INW + verifier::keccak::INPUT_WORDS == layout::KECCAK_CNT
+                && layout::KECCAK_INW + verifier::keccak::INPUT_WORDS == layout::KECCAK_COMMITTED
         )
     };
     assert!(

@@ -207,11 +207,11 @@ def rowIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (p
     let input := (keccakInput f cells).getD (Vector.replicate 25 0)
     let outs := (List.range f.written).map fun k ↦ (readIn memIdx img (fp * (g ^ k * oout))).getD 0
     let (fill, fillB, partB, partA, fillA) := keccakFills f cells outs
-    #[pc, fp, keccakFlagWord f, partB, partA, om 0, om 1, om 2, om 3, otail, ob8, ocap, oout, ox 0,
-        ox 1, fill, fillB, fillA] ++ Array.ofFn (fun l : Fin 25 ↦ laneK input l) ++
-      outputWordsK (keccakF1600 input) ++
-      ((inputWords input (keccakFlagWord f).lane partB.lane partA.lane).map K.ofLane).toArray ++
-      Array.ofFn (fun j : Fin keccakCounts ↦ c j) ++ #[rbc]
+    outputWordsK (keccakF1600 input) ++
+      ((runWords input (keccakFlagWord f).lane partB.lane partA.lane).map K.ofLane).toArray ++
+      Array.ofFn (fun l : Fin 25 ↦ laneK input l) ++
+      #[pc, fp, keccakFlagWord f, partB, partA, om 0, om 1, om 2, om 3, otail, ob8, ocap, oout, ox 0,
+        ox 1, fill, fillB, fillA] ++ Array.ofFn (fun j : Fin keccakCounts ↦ c j) ++ #[rbc]
 
 /-- The table of an opcode, in the ensemble's order. -/
 def opTableIdx : Opcode → Nat

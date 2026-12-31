@@ -3,9 +3,9 @@
 //! The committed states of every `KECCAK` step are one column of leanVM's ONE stacked `F64`
 //! witness (§sec:stacking), a lane per slot and a word per step, with no separate commitment:
 //! the input and the state after every `KECCAK_DEPTH` rounds before the output. The output is not
-//! committed. The VM's `KECCAK` table commits no value column of its own: a claim on an input lane is
-//! a claim on its slot of that column, and the claims on the output words are the reduction's
-//! claim on the permutation's output ([`keccak_gkr::OutputClaim`]). The GKR reduction proves the
+//! committed. The VM's `KECCAK` table commits no value column of its own: the claims on its input
+//! words, input lanes included, are the reduction's claim on that column, and the claims on the
+//! output words its claim on the permutation's output ([`keccak_gkr::OutputClaim`]). The GKR reduction proves the
 //! rounds between, and its opening joins the batch-mixed opening ([`::pcs::stack_open`]): the
 //! column's bit slices at one point, as a ring-switched claim.
 //!
@@ -30,7 +30,7 @@ pub const SLOT_LOG: usize = MIN_SHAPE.slot_log();
 const _: () = assert!(1 << SLOT_LOG == verifier::layout::QKECCAK_SLOTS + verifier::layout::QKECCAK_SPARE);
 /// Slots of a step the committed states occupy, one per lane of each: the ones from here to
 /// `2^SLOT_LOG` carry no state, and the KECCAK table's own columns ride them
-/// (`verifier::layout::keccak_column`).
+/// (`verifier::keccak::whole_slot`).
 pub const SLOTS: usize = MIN_SHAPE.slots();
 const _: () = assert!(SLOTS == verifier::layout::QKECCAK_SLOTS);
 /// The fewest steps the reduction is sized for, one of its blocks.

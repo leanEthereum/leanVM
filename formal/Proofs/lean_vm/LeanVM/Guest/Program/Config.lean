@@ -392,20 +392,18 @@ def LIG_RESIDUAL_PREFIX_LEN : List (Nat × Nat × Nat) := LeanVM.Guest.Placehold
 def LIG_FOLDS_OFF : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.LIG_FOLDS_OFF
 def LIG_MIN_SHIFT_INV : Nat := LeanVM.Guest.Placeholders.LIG_MIN_SHIFT_INV
 
-/-! eval_b claim descriptors. CLAIM_POINT_BUF says which point buffer a pooled claim's x-part lives in, CLAIM_COMMITTED_COL maps it to the compact index of the committed column it must open (a virtual KECCAK value claim maps to QKECCAK), CLAIM_QKECCAK_SLOT_BITS holds the bits of the q_keccak slot a virtual claim reads (zero for a non-virtual one), and QKECCAK_COMMITTED_COL is the ring-switch target. A KECCAK virtual column's claim is POINT_BUF_KECCAK_OUT: never opened, they (the output words, then the input words), from KECCAK_OUT_POOL on, go to the Keccak reduction (`keccak_claims`). -/
+/-! eval_b claim descriptors. CLAIM_POINT_BUF says which point buffer a pooled claim's x-part lives in, CLAIM_COMMITTED_COL maps it to the compact index of the committed column it must open (a virtual KECCAK claim maps to QKECCAK), and QKECCAK_COMMITTED_COL is the ring-switch target. A KECCAK virtual column's claim is POINT_BUF_KECCAK_OUT: never opened, they (the output words, then the input words), from KECCAK_OUT_POOL on, go to the Keccak reduction (`keccak_claims`). -/
 
 def POINT_BUF_ZETA : Nat := 0
 def POINT_BUF_RHO : Nat := 1
 def POINT_BUF_PI : Nat := 2
-def POINT_BUF_QKECCAK_RHO : Nat := 3
-def POINT_BUF_KECCAK_OUT : Nat := 4
+def POINT_BUF_KECCAK_OUT : Nat := 3
 def KECCAK_OUT_POOL : Nat := LeanVM.Guest.Placeholders.KECCAK_OUT_POOL
 def CLAIM_POINT_BUF : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.CLAIM_POINT_BUF
 def CLAIM_COMMITTED_COL : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.CLAIM_COMMITTED_COL
 /-- a claim's low dimension, as a kappa source -/
 def CLAIM_KAPPA_SRC : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.CLAIM_KAPPA_SRC
 def CLAIM_KAPPA_ADJ : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.CLAIM_KAPPA_ADJ
-def CLAIM_QKECCAK_SLOT_BITS : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.CLAIM_QKECCAK_SLOT_BITS
 def QKECCAK_COMMITTED_COL : Nat := LeanVM.Guest.Placeholders.QKECCAK_COMMITTED_COL
 /-- the Keccak opening's point: the step, then the slot -/
 def QKECCAK_VARS_CAP : Nat := COUNT_BITS + QKECCAK_SLOT_LOG

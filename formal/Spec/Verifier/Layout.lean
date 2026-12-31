@@ -36,7 +36,7 @@ def memoryFinalCounters : Nat := 3
 def bytecodeFinalCounters : Nat := 4
 /-- Global column `QKECCAK`, the Keccak reduction's committed column: per step, its input state's
 lanes and the state after every `keccakDepth` rounds but the last, a lane per slot, and in the
-slots left over the `KECCAK` table's own first committed columns (`keccakSlot`). -/
+slots left over the `KECCAK` table's first head columns (`keccakHead`). -/
 def qkeccak : Nat := 5
 
 def kBits : Nat := 64
@@ -51,11 +51,15 @@ def keccakSegmentBits : Nat := log2Ceil keccakSegments
 
 /-- The bits of a `q_keccak` slot index, for `25` lanes in each of `keccakSegments` states: lane
 `l` of the state after `keccakDepth · m` rounds is slot `25m + l`; the `2^6 - 50` slots above the
-states carry `KECCAK` columns (`keccakSlot`). -/
+states carry `KECCAK` columns (`keccakHead`). -/
 def qkeccakSlotBits : Nat := log2Ceil (25 * keccakSegments)
 
 /-- The slots of `q_keccak` the states take, `25` lanes per segment. -/
 def qkeccakSlots : Nat := 25 * keccakSegments
+
+/-- The slots of `q_keccak` left over, `2^qkeccakSlotBits - qkeccakSlots`, which carry
+`KECCAK` columns. -/
+def qkeccakSpare : Nat := 2 ^ qkeccakSlotBits - qkeccakSlots
 
 /-- The Keccak reduction is sized for at least one block of `512` steps. -/
 def keccakMinStepsLog : Nat := 9
@@ -208,7 +212,7 @@ the fill `fill` of a read limb that holds no lane, and a placed write's whole fi
 `fill_a`. A placed write's other bytes are `fill_b` and `part_b` below the value, `part_a` and
 `fill_a` past it (`keccakPlaceLimb`). Its first `qkeccakSpare` (`14`) columns, `pc` through `o_x0`,
 ride `q_keccak`'s spare slots `50…63`, `F` slot `flagSlot`, `part_b` slot `partBSlot` and `part_a`
-slot `partASlot` (`keccakSlotOf`). -/
+slot `partASlot`: each is an input word, its slot whole (`inputWordWindows`). -/
 def keccakHead : List String :=
   ["pc", "fp", "F", "part_b", "part_a", "o_m0", "o_m1", "o_m2", "o_m3", "o_tail", "o_b8", "o_cap",
     "o_out", "o_x0", "o_x1", "fill", "fill_b", "fill_a"]
@@ -241,9 +245,19 @@ def valueWords : List (Nat × Nat × Nat) :=
 `iwPartLo + 2 + b`. -/
 def iwPartLo : Nat := keccakFlagCount + valueWords.length
 
-/-- The input words: the flags, bits of `F`, then the value words (`valueWords`), then `lo16`,
-`lo32`, `lo48` of `part_b`, then of `part_a` (a placed write's partial fills). -/
-def keccakInputWords : Nat := iwPartLo + 6
+/-- The run words, the input words of runs of a slot's bits: the flags, bits of `F`, then the value
+words (`valueWords`), then `lo16`, `lo32`, `lo48` of `part_b`, then of `part_a` (a placed write's
+partial fills). -/
+def keccakRunWords : Nat := iwPartLo + 6
+
+/-- The input words: the run words, then the whole slots, the input lanes and the spare slots
+(`wholeSlot`). -/
+def keccakInputWords : Nat := keccakRunWords + 25 + qkeccakSpare
+
+/-- The slot input word `v` is whole, past the run words: input lane `l` is slot `l`, and spare
+slot `k` slot `qkeccakSlots + k`. -/
+def wholeSlot (v : Nat) : Nat :=
+  if v - keccakRunWords < 25 then v - keccakRunWords else qkeccakSlots + (v - keccakRunWords - 25)
 
 /-- The input word holding the input's bytes `[fromByte, toByte)` from its byte `atByte`, one of the
 values' runs no lane holds whole (`valueWords`). -/
@@ -256,16 +270,17 @@ def inputWordWindows (v : Nat) : List Window :=
   else if v < iwPartLo then
     let (fromByte, toByte, atByte) := valueWords.getD (v - keccakFlagCount) (0, 0, 0)
     byteWindows fromByte toByte atByte
+  else if keccakRunWords ≤ v then [⟨wholeSlot v, 0, 64, 0⟩]
   else if v < iwPartLo + 3 then [⟨partBSlot, 0, 16 * (v - iwPartLo + 1), 0⟩]
   else [⟨partASlot, 0, 16 * (v - iwPartLo - 2), 0⟩]
 
-/-- A row's input words, from its input lanes, its flag word and its partial fills `part_b` and
+/-- A row's run words, from its input lanes, its flag word and its partial fills `part_b` and
 `part_a`. -/
-def inputWords (lanes : KeccakState) (flags partB partA : UInt64) : List UInt64 :=
+def runWords (lanes : KeccakState) (flags partB partA : UInt64) : List UInt64 :=
   let slot := fun s ↦
     if s = flagSlot then flags else if s = partBSlot then partB
     else if s = partASlot then partA else Keccak.lane lanes s
-  (List.range keccakInputWords).map fun v ↦ wordOf (inputWordWindows v) slot
+  (List.range keccakRunWords).map fun v ↦ wordOf (inputWordWindows v) slot
 
 /-- `KECCAK`'s flags, bit `k` of its flag word `F` (`keccakFlagWord`, `LeanIsa.lean`): the message
 cells' layout, the written state's, the value slots read, then the write mode, exactly one: the
@@ -379,35 +394,29 @@ def decimalNumeral (n : Nat) : String :=
 def laneNames (namePrefix : String) : List String :=
   (List.range 25).map fun l ↦ namePrefix ++ "_" ++ decimalNumeral l
 
-/-- The `KECCAK` table's columns: the head (`keccakHead`), the input lanes (`in_l`, one of
-`q_keccak`'s slots each), the output words (`out_w`, `outputWords`), the input words (`inw_v`,
-`inputWords`), the read counts (`keccakCounts`), then `cnt_bc`. The words are committed nowhere:
-their claims go to the Keccak reduction (`keccakClaims`). -/
+/-- The `KECCAK` table's columns: the output words (`out_w`, `outputWords`), the input words (the
+run words `inw_v`, `runWords`, then the input lanes `in_l` and the head's first `qkeccakSpare`
+columns, each a whole slot of `q_keccak`), the rest of the head (`keccakHead`), the read counts
+(`keccakCounts`), then `cnt_bc`. The output and input words are committed nowhere: their claims go
+to the Keccak reduction (`keccakClaims`). -/
 def keccakColumns : List String :=
-  keccakHead ++ laneNames "in" ++
-    (List.range keccakOutputWords).map (fun w ↦ "out_" ++ decimalNumeral w) ++
-    (List.range keccakInputWords).map (fun v ↦ "inw_" ++ decimalNumeral v) ++
+  (List.range keccakOutputWords).map (fun w ↦ "out_" ++ decimalNumeral w) ++
+    (List.range keccakRunWords).map (fun v ↦ "inw_" ++ decimalNumeral v) ++
+    laneNames "in" ++ keccakHead ++
     (List.range keccakCounts).map (fun c ↦ "cnt_" ++ decimalNumeral c) ++ ["cnt_bc"]
 
-def keccakIn : Nat := keccakHead.length
-
-def keccakOut : Nat := keccakIn + 25
+def keccakOut : Nat := 0
 
 def keccakInw : Nat := keccakOut + keccakOutputWords
 
-def keccakCnt : Nat := keccakInw + keccakInputWords
+def keccakIn : Nat := keccakInw + keccakRunWords
 
-/-- The slots of `q_keccak` left over, `2^qkeccakSlotBits - qkeccakSlots`, which carry
-`KECCAK` columns. -/
-def qkeccakSpare : Nat := 2 ^ qkeccakSlotBits - qkeccakSlots
+def keccakHeadAt : Nat := keccakIn + 25
 
-/-- The `q_keccak` slot of a local `KECCAK` column (past the table's base), if it has one: the
-first `qkeccakSpare` columns, which precede the input lanes, take the slots from `qkeccakSlots` on,
-in order, and input lane `l` (local column `keccakIn + l`) is slot `l`. -/
-def keccakSlotOf (l : Nat) : Option Nat :=
-  if l < qkeccakSpare then some (qkeccakSlots + l)
-  else if keccakIn ≤ l ∧ l < keccakIn + 25 then some (l - keccakIn)
-  else none
+def keccakCnt : Nat := keccakHeadAt + keccakHead.length
+
+/-- The first committed column: the virtual ones are the output and input words before it. -/
+def keccakCommitted : Nat := keccakInw + keccakInputWords
 
 /-- Each limb of an `E` product, its terms `va_j · vb_k` as `(j, k)`, folded by `y^3 = y + 1`
 and `y^4 = y^2 + y`. -/
@@ -545,13 +554,13 @@ def keccakPlaceLimb (c k : Nat) : List Nat :=
   let toByte := 8 * k + 8
   let lo := fun (part bytes : Nat) ↦
     if bytes = 0 then [] else [keccakInw + iwPartLo + 3 * part + bytes / 2 - 1]
-  if toByte ≤ o then [columnIndexByName keccakHead "fill_b"]
-  else if o + keccakValueBytes ≤ fromByte then [columnIndexByName keccakHead "fill_a"]
+  if toByte ≤ o then [columnIndexByName keccakColumns "fill_b"]
+  else if o + keccakValueBytes ≤ fromByte then [columnIndexByName keccakColumns "fill_a"]
   else
     let below := o - fromByte
     let past := toByte - (o + keccakValueBytes)
     (keccakOut + windowWord ((fromByte : Int) - o)) :: (lo 0 below ++
-      if past = 0 then [] else columnIndexByName keccakHead "part_a" :: lo 1 (8 - past))
+      if past = 0 then [] else columnIndexByName keccakColumns "part_a" :: lo 1 (8 - past))
 
 /-- The `KECCAK` table's flushes: the state step; the bytecode read (the ten offsets and the flag
 word `F`); the thirteen cells read (four addressed ones, the tail run, `b8`, the cap run), each
@@ -742,17 +751,9 @@ def busBlocks (tableLogHeights tableRows : List Nat) :
     rows.flatMap fun (t, h, n) ↦ t.flushes.pull.map fun c ↦ ⟨h, n, c, t.opcode⟩,
     rows.flatMap fun (t, h, n) ↦ t.countColumns.map fun l ↦ ⟨h, n, [Form.col l], t.opcode⟩)
 
-/-- The `q_keccak` slot of a global column: a `KECCAK` input lane's, or a spare slot's
-column's; `none` for every other column, those of the other tables (below the `KECCAK` base)
-among them. -/
-def keccakSlot (column : Nat) : Option Nat :=
-  if globalColumnBases.getD opKeccak 0 ≤ column then
-    keccakSlotOf (column - globalColumnBases.getD opKeccak 0)
-  else none
-
 /-- The `KECCAK` columns committed nowhere: the output words and the input words. -/
 def keccakVirtualColumns : List Nat :=
-  (List.range (keccakCnt - keccakOut)).map (globalColumnBases.getD opKeccak 0 + keccakOut + ·)
+  (List.range (keccakCommitted - keccakOut)).map (globalColumnBases.getD opKeccak 0 + keccakOut + ·)
 
 /-- Every column's log-size, in global order: the framework's, `q_keccak`'s, then each table's
 block. -/
@@ -773,17 +774,12 @@ first fourteen committed columns, and the `KECCAK` virtual columns) stacked by `
 column with a slot at `q_keccak`'s offset plus its slot's `2^κ` words, a virtual column
 nowhere. -/
 def placementsOf (kappas : List Nat) : List (Option Placement) × Nat × Nat :=
-  let blockCols := (List.range kappas.length).filter fun c ↦
-    (keccakSlot c).isNone ∧ c ∉ keccakVirtualColumns
+  let blockCols := (List.range kappas.length).filter fun c ↦ c ∉ keccakVirtualColumns
   let (blockOffsets, totalLog) := stackOffsets (blockCols.map (kappas.getD · 0))
   let offsetOf := fun c ↦ blockOffsets.getD (blockCols.idxOf c) 0
   let placements := kappas.zipIdx.map fun (kappa, column) ↦
-    match keccakSlot column with
-    | some slot =>
-      some ({ variableCount := kappa, index := offsetOf qkeccak + slot * 2 ^ kappa } : Placement)
-    | none =>
-      if column ∈ keccakVirtualColumns then none
-      else some { variableCount := kappa, index := offsetOf column }
+    if column ∈ keccakVirtualColumns then none
+    else some ({ variableCount := kappa, index := offsetOf column } : Placement)
   let stackLog := max Whir.minLogStack totalLog
   (placements, stackLog,
     committedLanes (blockCols.map fun c ↦ 2 ^ kappas.getD c 0).sum stackLog)
