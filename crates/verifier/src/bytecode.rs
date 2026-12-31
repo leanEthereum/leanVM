@@ -108,7 +108,7 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
         (0..3).all(|s| slot(s) == 0)
             && match (0..N_TABLES).find(|&op| slot(3) == 1 << op) {
                 Some(OP_KECCAK) => {
-                    keccak_flags_are_valid(slot(KECCAK_BYTECODE_FLAG_SLOT)) && zero_from(KECCAK_BYTECODE_FLAG_SLOT + 1)
+                    keccak_modes(slot(KECCAK_BYTECODE_FLAG_SLOT)).is_some() && zero_from(KECCAK_BYTECODE_FLAG_SLOT + 1)
                 }
                 Some(OP_SET) => zero_from(8),
                 Some(_) => zero_from(7),
@@ -123,15 +123,6 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
 
 /// The bytecode slot of a `KECCAK`'s flag word, the tuple's last: after the opcode and the eleven offsets.
 pub const KECCAK_BYTECODE_FLAG_SLOT: usize = 15;
-
-/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): no bit from `KECCAK_FLAGS` on; exactly one layout of the
-/// message words; exactly one write mode.
-pub fn keccak_flags_are_valid(word: u64) -> bool {
-    let set = |from: usize, to: usize| (word >> from & ((1 << (to - from)) - 1)).count_ones();
-    word >> KECCAK_FLAGS == 0
-        && set(KECCAK_FLAG_EVEN, KECCAK_FLAG_STATE_EVEN) == 1
-        && set(KECCAK_FLAG_STATE_EVEN, KECCAK_FLAGS) == 1
-}
 
 #[cfg(test)]
 mod tests {
@@ -151,7 +142,7 @@ mod tests {
         stacked_bytecode[3] = 1 << op;
         stacked_bytecode[4..operands_end].fill(1);
         if op == OP_KECCAK {
-            stacked_bytecode[KECCAK_BYTECODE_FLAG_SLOT] = 1 << KECCAK_FLAG_EVEN | 1 << KECCAK_FLAG_STATE_EVEN;
+            stacked_bytecode[KECCAK_BYTECODE_FLAG_SLOT] = 1 | 1 << KECCAK_FLAG_WRITE;
         }
         assert!(Bytecode::new(&stacked_bytecode).is_ok());
         (stacked_bytecode, operands_end)
@@ -184,6 +175,18 @@ mod tests {
                 assert!(is_refused(&stacked_bytecode), "table {op}, slot {slot}");
                 stacked_bytecode[slot] = 0;
             }
+        }
+    }
+
+    /// A `KECCAK`'s flag word names a read layout and a write mode: no flag, one of the two alone, and a second read
+    /// layout are no program.
+    #[test]
+    fn an_invalid_flag_word_is_refused() {
+        let (mut stacked_bytecode, _) = one_instruction(OP_KECCAK);
+        let write = 1 << KECCAK_FLAG_WRITE;
+        for word in [0, 1, write, 3 | write] {
+            stacked_bytecode[KECCAK_BYTECODE_FLAG_SLOT] = word;
+            assert!(is_refused(&stacked_bytecode), "{word:#x}");
         }
     }
 

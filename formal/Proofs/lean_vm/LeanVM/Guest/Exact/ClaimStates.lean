@@ -22,7 +22,7 @@ import LeanVM.Guest.B1.Common.Find
 over states and a last block, each continuing where the one before stopped:
 
 * `__loop0` from `S` over `n₀` iterations, `__loop1` from `S·n₀^K` over `n₁`, the last block from `S·n₀^K·n₁^K`
-  (`K = 13`, or `14` with a child's last claim beside each state);
+  (`K = 13`, or `14` in `child_claim_list_mono`, which keeps the pointer of the last claim read beside each state);
 * each iteration's state is the last `KECCAK`'s of the one before (`stateLoopOk`), so the word `8` a block loads holds
   `8` bytes (`loop_state`), or it is one of the zeros, when the loops before ran no iteration.
 
@@ -52,8 +52,10 @@ theorem child_claim_list_mono_last_exact :
 
 -- The check of a loop's body, which the kernel runs over thousands of atoms for each cell it splits.
 kernel_copy stateLoopOk within LeanVM.Guest.Memory.stateLoopOk LeanVM.Core.Stmt.blockPinOk LeanVM.Core.Stmt.pinOk
-  LeanVM.Core.Stmt.armsPinOk LeanVM.Core.Stmt.preAfter LeanVM.Core.Stmt.runAtoms LeanVM.Core.pins LeanVM.Core.holds8
-  LeanVM.Core.isSplit LeanVM.Core.hasConst LeanVM.Core.readsHalf LeanVM.Core.outHalf
+  LeanVM.Core.Stmt.armsPinOk LeanVM.Core.Stmt.preAfter LeanVM.Core.Stmt.runAtoms LeanVM.Core.pinsWith
+  LeanVM.Core.pinsInverse LeanVM.Core.pinsTop LeanVM.Core.pinsLane LeanVM.Core.pinsConj LeanVM.Core.pinsPairTop
+  LeanVM.Core.pinsPairLow LeanVM.Core.pinsSplit LeanVM.Core.isSplit LeanVM.Core.holds8 LeanVM.Core.hasConst
+  LeanVM.Core.readsHalf LeanVM.Core.outHalf
   replace LeanVM.Guest.ListK.anyK_eq
 
 theorem chain_loop0_ok : stateLoopOk 3 13 idx% «claim_list_chain_loop0» = true := by

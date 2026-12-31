@@ -22,8 +22,8 @@ import LeanVM.Guest.B1.Main.KidStatements
 # The children's loops, every node exact
 
 `main_loop7`'s body has no computed hint (`kidSt_pinned`); every valid tree of its claim lists' digests is exact
-(`child_claim_list_digest_exact`), and the statement's digest is so for free (`statement_digest_exactFree`). So a valid tree of
-`KidStFrom` is exact (`kidStFrom_every`), and `mainGoalsRR_kidStE` gives `MainGoalsRR.kidSt` with every node of the
+(`child_claim_list_digest_exact`), and the statement's digest is so for free (`statement_digest_exactFree`). So a valid
+tree of `KidStFrom` is exact (`kidStFrom_every`), and `mainGoalsRR_kidStE` gives `MainGoalsRR.kidSt` with every node of the
 loop's tree exact, `q` popping `kidStPopsH`.
 
 `main_loop8`'s body has none either (`kidPf_pinned`), so a valid tree of `KidPfFrom` whose `verify_sub` trees are exact

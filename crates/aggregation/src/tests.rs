@@ -557,7 +557,6 @@ fn forged_lean_xmss_hints_are_rejected() {
     // A chain at its last digit is its own end, its start unread; the guest walks the others.
     let walked = (0..V).find(|&i| usize::from(x[i]) < CHAIN_LEN - 1).unwrap();
     let unwalked = (0..V).find(|&i| usize::from(x[i]) == CHAIN_LEN - 1).unwrap();
-    let start = walked;
     // A value's word, its top limb's bits: its byte 16's lowest, its byte 19's, and the first past its 20 bytes.
     let (top, top24, tail) = (F192::new(0, 0, 1), F192::new(0, 0, 1 << 24), F192::new(0, 0, 1 << 32));
     let mut forgeries: Vec<Forgery> = vec![
@@ -568,9 +567,9 @@ fn forged_lean_xmss_hints_are_rejected() {
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_rand", 0)[1] += F192::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_rand", 0)[1] += F192::new(1 << 15, 0, 0)),
         // The one entry holds every chain's start, a word each; a walked one's is read.
-        Box::new(move |hints: &mut Hints| hints.entry_mut("wots_chain", 0)[start] += top),
-        Box::new(move |hints: &mut Hints| hints.entry_mut("wots_chain", 0)[start] += top24),
-        Box::new(move |hints: &mut Hints| hints.entry_mut("wots_chain", 0)[start] += tail),
+        Box::new(move |hints: &mut Hints| hints.entry_mut("wots_chain", 0)[walked] += top),
+        Box::new(move |hints: &mut Hints| hints.entry_mut("wots_chain", 0)[walked] += top24),
+        Box::new(move |hints: &mut Hints| hints.entry_mut("wots_chain", 0)[walked] += tail),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_q", 0)[0] += F192::new(1 << 40, 0, 0)),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_q", 0)[7] += F192::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_q", 0)[8] += F192::new(1 << 56, 0, 0)),
@@ -1319,8 +1318,8 @@ fn lean_sphincs_counters_above_2_24_aggregate() {
     prove(&[], &[], &[signer]);
 }
 
-/// A leanSPHINCS signature whose first two chains are at the top digit, each its own end in the one-time key's first
-/// value slots, aggregates: both chains in the bottom layer, chain 0 alone in the middle one, chain 1 alone and the
+/// A leanSPHINCS signature whose first two chains are at the top digit, each its own end in the one-time key's
+/// stream, aggregates: both chains in the bottom layer, chain 0 alone in the middle one, chain 1 alone and the
 /// last chain in the top one.
 #[test]
 fn lean_sphincs_top_digit_first_chains_aggregate() {
@@ -2888,7 +2887,8 @@ fn lean_pcs_open_refuses_forgeries(n: usize) {
         }
     }
     // Only its leaf's hash pins a cell of a level-0 row, here the first walked, each limb where the hash takes it: a
-    // lane where the leaf's node meets the tree, the top limb in the sponge. Cells 8 and 25 are in two blocks each, a half in each.
+    // lane where the leaf's node meets the tree, the top limb in the sponge. Cells 8 and 25 have a half in each of two
+    // blocks.
     for cell in [0, 7, 8, 9, 16, 17, 24, 25, 26, 31] {
         for limb in 0..3 {
             let refused = lean_pcs_leaf_refusal(&leaf, &|hints| {

@@ -21,7 +21,7 @@ public import LeanVM.Guest.Data.NameStrings
 (`chk`). The atoms needing a side condition are the range
 checks, the loads through `main`'s buffers and the header, the touches through the counts
 (`assert_gpow`, `mTouches`), the four equality checks, `top_limb`'s `assert_in_k` and the `KECCAK` of the direct DA
-check, without `val` or a placed write, on its listed words (`mDaIns`, `mSideOk`).
+check, on its listed words and flags (`mDaIns`, `daFlags`, `mSideOk`).
 -/
 
 namespace LeanVM.Guest.B1.Main

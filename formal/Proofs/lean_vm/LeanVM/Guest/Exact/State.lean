@@ -27,13 +27,14 @@ bytes, so `lo` is the cell's low half only when `state[8]` holds `8` bytes too, 
 * `ExactWhen f A`: **every valid tree of `f` whose arguments satisfy `A` is exact**, honest or not. A function exact for
   free is so whatever `A` (`exactWhen_of_free`); `exactWhen_node` gives it of a function from its paths, its self-calls
   and its callees, whose trees' validity it may use.
-* `exactWhen_leaf`: of a function with no callee whose path is pinned but for the state's word `8`, loaded from one of its
-  arguments (`stateLeafOk`, decided by the kernel).
+* `exactWhen_leaf`: of a function with no callee whose path is pinned but for the state's word `8`, loaded from one of
+  its arguments (`stateLeafOk`, decided by the kernel).
 * `exactWhen_leaves`: `exactWhen_leaf` for a function's specializations, one after another.
 * `stateLoopOk`: a loop whose iteration `x` continues the state at `S·x^K` and writes the next one at `S·(x·g)^K`:
   `exactWhen_loop`, and `State8` at the state it leaves, `S·N^K` (`loop_state`).
 * `stateChainOk`: a function that writes thirteen zeros at `S`, runs two loops over states from there, and ends with a
   function that continues the state they leave: `exactWhen_chain`.
+* `exactWhen_pass`: a function that passes its first argument, a state, to exact ones.
 * `exactWhen_calls`: a function whose callees are exact whatever their arguments.
 -/
 
@@ -296,8 +297,10 @@ theorem stateLoop_step {fn : Fn} {s K : ℕ} {p : V} (hs : B1.Digest.loopShape f
         rw [mul_pow, ← mul_assoc, ← hp, loadHolds_mul_gen_pow]
         exact hl
       | _ => simp at hst
-    · rw [calls, List.filterMap_append, List.filterMap_map, List.filterMap_eq_nil_iff (f := Ev.call? ∘ Ev.atom).mpr fun _ _ ↦ rfl, ← hcv]
-      by_cases h0 : σ c = 0 <;> simp only [h0, ↓reduceIte, ne_eq, not_true_eq_false, not_false_eq_true, decide_false, decide_true] <;> rfl
+    · rw [calls, List.filterMap_append, List.filterMap_map,
+        List.filterMap_eq_nil_iff (f := Ev.call? ∘ Ev.atom).mpr fun _ _ ↦ rfl, ← hcv]
+      by_cases h0 : σ c = 0 <;> simp only [h0, ↓reduceIte, ne_eq, not_true_eq_false, not_false_eq_true,
+        decide_false, decide_true] <;> rfl
     · exact loop_args hlen h2 hg hA htail rfl (List.map_tail ..)
   · simp at hs
 
@@ -376,7 +379,8 @@ theorem calls_flat {σ : Val} {vs : List V} {c : Call} : ∀ (ss : List Stmt), s
       | .callIf x f args, _ =>
         by_cases h0 : σ x = 0 <;> simpa [walk1, Out.evs, calls, Ev.call?, IsCallOf, h0, eq_comm] using h
       | .dispatch x fs args rets, _ =>
-        have hp : ∀ (j : ℕ) (fs : List FnId), c ∈ calls (pick σ x args rets j fs).evs → ∃ f ∈ fs, c = ⟨f, args, rets, true⟩ := by
+        have hp : ∀ (j : ℕ) (fs : List FnId), c ∈ calls (pick σ x args rets j fs).evs →
+            ∃ f ∈ fs, c = ⟨f, args, rets, true⟩ := by
           intro j fs
           induction fs generalizing j with
           | nil => intro h; simp [pick, Out.evs, calls] at h
@@ -478,8 +482,8 @@ def callIfs (ss : List Stmt) : List (V × FnId × List V) := ss.filterMap fun s 
   | .callIf x f args => some (x, f, args)
   | _ => none
 
-/-- **Two loops over states and what follows them**: the block `ss` is flat, its conditional calls are the loops `f0` from
-`S`, whose word `8` it sets to zero, and `f1` from `S·N₀^K`, each from the counter `1` to its end `N`, and its other
+/-- **Two loops over states and what follows them**: the block `ss` is flat, its conditional calls are the loops `f0`
+from `S`, whose word `8` it sets to zero, and `f1` from `S·N₀^K`, each from the counter `1` to its end `N`, and its other
 calls, of functions in `last`, continue the state at `S·N₀^K·N₁^K`. -/
 noncomputable def stateChainOk (s K : ℕ) (f0 f1 : FnId) (last : List FnId) (ss : List Stmt) : Bool :=
   ss.all B1.Digest.Stmt.flat && match callIfs ss with

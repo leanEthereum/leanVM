@@ -1,19 +1,11 @@
-//! `KECCAK` on memory words, shared by both executors: the words a row reads, the state they give, and the words it
-//! writes.
+//! `KECCAK` on memory words, shared by both executors: the state the words a row reads give, and the words it writes.
 
-use crate::{CAP_CELLS, KeccakFlags, Op, RATE_CELLS, STATE_CELLS};
+use crate::{KeccakFlags, Op, RATE_CELLS, STATE_CELLS};
 use verifier::keccak::STATE_LANES;
-use verifier::layout::{
-    KECCAK_FLAG_STATE_EVEN, KECCAK_READ_LAYOUTS, KECCAK_WRITE_MODES, Limb, RateLayout, WriteMode, keccak_capacity_limb,
-    keccak_read_layout, keccak_write_mode,
-};
+use verifier::layout::{RateLayout, WriteMode};
 
 /// A memory word as its three limbs, low first.
 pub type Limbs = [u64; 3];
-
-/// The operands of the capacity run and of the output run, indices into [`KeccakOp`]'s offsets.
-pub const KECCAK_OPERAND_CAP: usize = RATE_CELLS;
-pub const KECCAK_OPERAND_OUT: usize = RATE_CELLS + 1;
 
 /// A `KECCAK` instruction: its eleven offsets (the nine message words, `cap`, `out`) in the order of their bytecode
 /// slots, and its flags.
@@ -28,15 +20,13 @@ impl KeccakOp {
     ///
     /// If `op` is no `KECCAK`.
     pub fn of(op: &Op) -> Self {
-        match *op {
-            Op::Keccak { m, cap, out, flags } => {
-                let mut offsets = [0; RATE_CELLS + 2];
-                offsets[..RATE_CELLS].copy_from_slice(&m);
-                (offsets[KECCAK_OPERAND_CAP], offsets[KECCAK_OPERAND_OUT]) = (cap, out);
-                Self { offsets, flags }
-            }
-            op => unreachable!("not a KECCAK: {op:?}"),
-        }
+        let Op::Keccak { m, cap, out, flags } = *op else {
+            unreachable!("not a KECCAK: {op:?}")
+        };
+        let mut offsets = [out; RATE_CELLS + 2];
+        offsets[..RATE_CELLS].copy_from_slice(&m);
+        offsets[RATE_CELLS] = cap;
+        Self { offsets, flags }
     }
 
     /// Read `c` of a row at frame `fp`, a message word then the capacity cells, is cell `fp + offset + step`: its
@@ -44,305 +34,105 @@ impl KeccakOp {
     pub fn cell_parts(&self, c: usize) -> (u32, u32) {
         match c.checked_sub(RATE_CELLS) {
             None => (self.offsets[c], 0),
-            Some(k) => (self.offsets[KECCAK_OPERAND_CAP], k as u32),
+            Some(k) => (self.offsets[RATE_CELLS], k as u32),
         }
     }
 
     pub fn out(&self) -> u32 {
-        self.offsets[KECCAK_OPERAND_OUT]
+        self.offsets[RATE_CELLS + 1]
     }
 }
 
-/// The mask of a limb's low `n <= 8` bytes.
-const fn low_bytes(n: usize) -> u64 {
-    if n == 8 { u64::MAX } else { (1 << (8 * n)) - 1 }
+/// A state's bytes, then the eight that its last word, of 24, spans past them.
+const STATE_BYTES: usize = 8 * STATE_LANES + 8;
+
+fn limb(bytes: &[u8], at: usize) -> u64 {
+    u64::from_le_bytes(bytes[at..at + 8].try_into().unwrap())
 }
 
-/// The state's bytes `[from, to)`, at most eight, from a limb's byte 0.
-#[inline(always)]
-fn bytes_of(lanes: &[u64; STATE_LANES], from: usize, to: usize) -> u64 {
-    let (lane, shift) = (from / 8, 8 * (from % 8));
-    let mut limb = lanes[lane] >> shift;
-    if shift != 0 && to > 8 * (lane + 1) {
-        limb |= lanes[lane + 1] << (64 - shift);
-    }
-    limb & low_bytes(to - from)
+/// The masks of a word's first `n <= 24` bytes.
+#[inline]
+fn first_bytes(n: usize) -> Limbs {
+    std::array::from_fn(|i| {
+        let bytes = n.saturating_sub(8 * i).min(8) as u32;
+        u64::MAX.checked_shr(64 - 8 * bytes).unwrap_or(0)
+    })
 }
 
-/// Set the state's bytes `[from, to)`, zero before, to the low bytes of `limb`, which holds no other.
-#[inline(always)]
-fn set_bytes(lanes: &mut [u64; STATE_LANES], from: usize, to: usize, limb: u64) {
-    let (lane, shift) = (from / 8, 8 * (from % 8));
-    lanes[lane] |= limb << shift;
-    if shift != 0 && to > 8 * (lane + 1) {
-        lanes[lane + 1] |= limb >> (64 - shift);
-    }
-}
-
-/// What each limb of the thirteen words a `KECCAK` reads holds, the nine message words in `layout` then the capacity
-/// cells.
-const fn read_limbs(layout: RateLayout) -> [[Limb; 3]; STATE_CELLS] {
-    let mut limbs = [[Limb::Zero; 3]; STATE_CELLS];
-    let mut c = 0;
-    while c < STATE_CELLS {
-        let mut i = 0;
-        while i < 3 {
-            limbs[c][i] = if c < RATE_CELLS {
-                layout.limb(c, i)
-            } else {
-                keccak_capacity_limb(c - RATE_CELLS, i)
-            };
-            i += 1;
-        }
-        c += 1;
-    }
-    limbs
-}
-
-/// [`read_limbs`] of each read layout, in the order of their flags.
-static READ_LIMBS: [[[Limb; 3]; STATE_CELLS]; KECCAK_READ_LAYOUTS] = {
-    let mut limbs = [[[Limb::Zero; 3]; STATE_CELLS]; KECCAK_READ_LAYOUTS];
-    let mut l = 0;
-    while l < KECCAK_READ_LAYOUTS {
-        limbs[l] = read_limbs(keccak_read_layout(l));
-        l += 1;
-    }
-    limbs
-};
-
-/// What each limb of the thirteen words holds under the write mode `write`, of the output.
-const fn write_limbs(write: WriteMode) -> [[Limb; 3]; STATE_CELLS] {
-    let mut limbs = [[Limb::Zero; 3]; STATE_CELLS];
-    let mut k = 0;
-    while k < STATE_CELLS {
-        let mut i = 0;
-        while i < 3 {
-            limbs[k][i] = write.limb(k, i);
-            i += 1;
-        }
-        k += 1;
-    }
-    limbs
-}
-
-/// [`write_limbs`] of each write mode, in the order of their flags.
-static WRITE_LIMBS: [[[Limb; 3]; STATE_CELLS]; KECCAK_WRITE_MODES] = {
-    let mut limbs = [[[Limb::Zero; 3]; STATE_CELLS]; KECCAK_WRITE_MODES];
-    let mut m = 0;
-    while m < KECCAK_WRITE_MODES {
-        limbs[m] = write_limbs(keccak_write_mode(m));
-        m += 1;
-    }
-    limbs
-};
-
-/// The state a `KECCAK` permutes, from the thirteen words it reads in [`KeccakOp::cell_parts`]' order: the nine message
-/// words in the layout `read`, then the four capacity cells. `Err(c)` names read `c`, whose word holds a byte beyond
-/// those its layout gives it.
+/// The state a `KECCAK` permutes, from the thirteen words it reads in [`KeccakOp::cell_parts`]' order, their bytes as
+/// [`RateLayout::range`] places them. `Err(c)` names read `c`, whose word holds a byte beyond those its layout gives it.
 pub fn keccak_input(read: RateLayout, reads: &[Limbs; STATE_CELLS]) -> Result<[u64; STATE_LANES], usize> {
-    // The even and odd layouts are lanes: sixteen bytes a word, but for word `half`, of eight. Lane `l` is limb
-    // `j % 2` of word `j / 2`, for `j` the lane's place among the low limbs, a limb further past the word of eight bytes.
-    let lanes_of = |half: usize| -> Result<[u64; STATE_LANES], usize> {
-        let whole = |(c, word): (usize, &Limbs)| word[2] == 0 && (c != half || word[1] == 0);
-        if let Some(c) = reads.iter().enumerate().position(|at| !whole(at)) {
+    let mut state = [0; STATE_BYTES];
+    for (c, word) in reads.iter().enumerate() {
+        let (a, b) = read.range(c);
+        let own = first_bytes(b - a);
+        if (0..3).any(|i| word[i] & !own[i] != 0) {
             return Err(c);
         }
-        let limbs = reads.as_flattened();
-        Ok(std::array::from_fn(|l| {
-            let j = l + usize::from(l > 2 * half);
-            limbs[3 * (j / 2) + j % 2]
-        }))
-    };
-    match read {
-        RateLayout::Even => lanes_of(RATE_CELLS - 1),
-        RateLayout::Odd => lanes_of(0),
-        layout => {
-            let table = match layout.read_index() {
-                Some(index) => &READ_LIMBS[index],
-                None => &read_limbs(layout),
-            };
-            let mut lanes = [0; STATE_LANES];
-            for (c, (word, limbs)) in reads.iter().zip(table).enumerate() {
-                for (&limb, at) in word.iter().zip(limbs) {
-                    match *at {
-                        Limb::Bytes(from, to) if limb & !low_bytes(to - from) == 0 => {
-                            set_bytes(&mut lanes, from, to, limb)
-                        }
-                        Limb::Zero if limb == 0 => {}
-                        _ => return Err(c),
-                    }
-                }
-            }
-            Ok(lanes)
+        // The word's zeros past its own bytes are overwritten: the next word starts at `b`.
+        for (bytes, limb) in state[a..a + 24].as_chunks_mut().0.iter_mut().zip(word) {
+            *bytes = limb.to_le_bytes();
         }
     }
+    Ok(std::array::from_fn(|l| limb(&state, 8 * l)))
 }
 
-/// The words a `KECCAK` of mode `write` writes from `out` on, of the output `lanes`: the first `write.words()` of
-/// them.
-pub fn keccak_writes(write: WriteMode, lanes: &[u64; STATE_LANES]) -> [Limbs; STATE_CELLS] {
-    match write {
-        // Word `k` is lanes `2 k` and `2 k + 1`, the capacity's a lane further: word 8 is lane 16 alone.
-        WriteMode::State(RateLayout::Even) => std::array::from_fn(|k| match k {
-            0..8 => [lanes[2 * k], lanes[2 * k + 1], 0],
-            8 => [lanes[16], 0, 0],
-            _ => [lanes[2 * k - 1], lanes[2 * k], 0],
-        }),
-        // Word 0 is lane 0 alone, word `k` lanes `2 k - 1` and `2 k`.
-        WriteMode::State(RateLayout::Odd) => std::array::from_fn(|k| match k {
-            0 => [lanes[0], 0, 0],
-            _ => [lanes[2 * k - 1], lanes[2 * k], 0],
-        }),
-        WriteMode::Two => {
-            let mut out = [[0; 3]; STATE_CELLS];
-            (out[0], out[1]) = ([lanes[0], lanes[1], 0], [lanes[2], lanes[3], 0]);
-            out
-        }
-        write => {
-            let table = match write.flag() {
-                Some(flag) => &WRITE_LIMBS[flag - KECCAK_FLAG_STATE_EVEN],
-                None => &write_limbs(write),
-            };
-            let mut out = [[0; 3]; STATE_CELLS];
-            for (word, limbs) in out.iter_mut().zip(table).take(write.words()) {
-                for (limb, at) in word.iter_mut().zip(limbs) {
-                    if let Limb::Bytes(from, to) = *at {
-                        *limb = bytes_of(lanes, from, to);
-                    }
-                }
-            }
-            out
-        }
+/// The words a `KECCAK` of mode `write` writes from `out` on, of the output `lanes`.
+pub fn keccak_writes(write: WriteMode, lanes: &[u64; STATE_LANES]) -> impl Iterator<Item = Limbs> {
+    let mut state = [0; STATE_BYTES];
+    for (bytes, lane) in state.as_chunks_mut().0.iter_mut().zip(lanes) {
+        *bytes = lane.to_le_bytes();
     }
+    (0..write.words()).map(move |k| {
+        let (a, b) = write.range(k);
+        let own = first_bytes(b - a);
+        std::array::from_fn(|i| limb(&state, a + 8 * i) & own[i])
+    })
 }
 
-/// The thirteen words a state takes in memory, its rate in `layout`.
-pub fn cells_of_state(layout: RateLayout, lanes: &[u64; STATE_LANES]) -> [Limbs; STATE_CELLS] {
-    keccak_writes(WriteMode::State(layout), lanes)
-}
-
-/// The lanes of the state its thirteen words `cell(0..13)` hold, its rate in `layout`: [`cells_of_state`]'s inverse.
-///
-/// # Panics
-///
-/// If a word holds a byte beyond those its layout gives it.
-pub fn state_of_cells(layout: RateLayout, cell: impl Fn(usize) -> Limbs) -> [u64; STATE_LANES] {
-    let reads: [Limbs; STATE_CELLS] = std::array::from_fn(cell);
-    keccak_input(layout, &reads).expect("a state's words")
-}
-
-const _: () = assert!(RATE_CELLS + CAP_CELLS == STATE_CELLS);
+#[cfg(test)]
+#[path = "../../verifier/tests/support/keccak_model.rs"]
+mod keccak_model;
 
 #[cfg(test)]
 mod tests {
+    use super::keccak_model::{Rng, capacity_cells, message_words, state_bytes, writes};
     use super::*;
-    use verifier::layout::{KECCAK_PACKED, keccak_modes_are_valid};
+    use verifier::layout::{KECCAK_READ_LAYOUTS, KECCAK_WRITE_MODES};
 
-    fn lanes(seed: u64) -> [u64; STATE_LANES] {
-        let mut x = seed;
-        std::array::from_fn(|_| {
-            x ^= x << 13;
-            x ^= x >> 7;
-            x ^= x << 17;
-            x.wrapping_mul(0x2545_f491_4f6c_dd1d)
-        })
-    }
-
-    fn layouts() -> Vec<RateLayout> {
-        let packed = KECCAK_PACKED.map(RateLayout::Packed);
-        [RateLayout::Even, RateLayout::Odd, RateLayout::Head]
-            .into_iter()
-            .chain(packed)
-            .collect()
-    }
-
-    /// The bytes of `words`, 24 a word.
-    fn bytes(words: &[Limbs]) -> Vec<u8> {
-        words.iter().flatten().flat_map(|limb| limb.to_le_bytes()).collect()
-    }
-
-    /// A state's words in a layout read back in it give the state, every layout tiles the rate, and a byte set beyond a
-    /// word's own is refused at that word.
+    /// In every layout, the model's words of a state give the state, and a bit set in any byte of a word past its own is
+    /// refused at that word.
     #[test]
-    fn a_layout_reads_what_it_writes() {
-        let state = lanes(0x1234_5678_9abc_def1);
-        let rate: Vec<u8> = state[..17].iter().flat_map(|l| l.to_le_bytes()).collect();
-        for layout in layouts().into_iter().filter(|&l| l != RateLayout::Head) {
-            let words = cells_of_state(layout, &state);
+    fn the_reads_are_the_models() {
+        let mut rng = Rng(0x1234_5678_9abc_def1);
+        let state = std::array::from_fn(|_| rng.next());
+        let bytes = state_bytes(&state);
+        for layout in KECCAK_READ_LAYOUTS {
+            let mut words = [[0; 3]; STATE_CELLS];
+            words[..RATE_CELLS].copy_from_slice(&message_words(layout, &bytes));
+            words[RATE_CELLS..].copy_from_slice(&capacity_cells(&bytes));
             assert_eq!(keccak_input(layout, &words), Ok(state), "{layout:?}");
-        }
-        for layout in layouts() {
-            // The words of the head layout are no written state's: build them from the layout's limbs.
-            let mut words = [[0u64; 3]; STATE_CELLS];
-            let mut held = Vec::new();
-            for (c, word) in words.iter_mut().enumerate() {
-                for (i, limb) in word.iter_mut().enumerate() {
-                    let at = match c.checked_sub(RATE_CELLS) {
-                        None => layout.limb(c, i),
-                        Some(k) => keccak_capacity_limb(k, i),
-                    };
-                    if let Limb::Bytes(from, to) = at {
-                        *limb = bytes_of(&state, from, to);
-                        if c < RATE_CELLS {
-                            held.extend(from..to);
-                        }
-                    }
-                }
-            }
-            assert_eq!(
-                held,
-                (0..rate.len()).collect::<Vec<_>>(),
-                "{layout:?} tiles the rate in order"
-            );
-            assert_eq!(keccak_input(layout, &words), Ok(state), "{layout:?}");
-            // Every byte of every word, set where the layout holds none, is refused.
             for c in 0..STATE_CELLS {
-                for b in 0..24 {
-                    let limb = match c.checked_sub(RATE_CELLS) {
-                        None => layout.limb(c, b / 8),
-                        Some(k) => keccak_capacity_limb(k, b / 8),
-                    };
-                    let free = match limb {
-                        Limb::Bytes(from, to) => b % 8 >= to - from,
-                        Limb::Zero => true,
-                    };
-                    if free {
-                        let mut bad = words;
-                        bad[c][b / 8] |= 1 << (8 * (b % 8));
-                        assert_eq!(keccak_input(layout, &bad), Err(c), "{layout:?} word {c} byte {b}");
-                    }
+                let held = match c {
+                    0..RATE_CELLS => keccak_model::ranges(layout)[c],
+                    _ => (0, 16),
+                };
+                for byte in held.1 - held.0..24 {
+                    let mut bad = words;
+                    bad[c][byte / 8] |= 1 << (8 * (byte % 8));
+                    assert_eq!(keccak_input(layout, &bad), Err(c), "{layout:?} word {c} byte {byte}");
                 }
             }
         }
     }
 
-    /// Each write mode's words hold the output's bytes its description gives, and zero beyond.
     #[test]
-    fn the_writes_hold_the_outputs_bytes() {
-        let out = lanes(0xfeed_f00d_dead_beef);
-        let all: Vec<u8> = out.iter().flat_map(|l| l.to_le_bytes()).collect();
-        let padded = |b: &[u8]| [b, &vec![0; 24 - b.len()]].concat();
-        let two = keccak_writes(WriteMode::Two, &out);
-        assert_eq!(bytes(&two[..2]), [padded(&all[..16]), padded(&all[16..32])].concat());
-        assert_eq!(bytes(&keccak_writes(WriteMode::Value, &out)[..1]), padded(&all[..20]));
-        for t in KECCAK_PACKED {
-            let cut = keccak_writes(WriteMode::Cut(t), &out);
-            assert_eq!(bytes(&cut[..2]), [padded(&all[..t]), padded(&all[t..20])].concat());
-            assert!(keccak_modes_are_valid(RateLayout::Even, WriteMode::Cut(t)));
-        }
-        for s in KECCAK_PACKED {
-            let state = cells_of_state(RateLayout::Packed(s), &out);
-            let mut want = padded(&all[..s]);
-            let mut at = s;
-            for _ in 1..RATE_CELLS {
-                let end = (at + 20).min(136);
-                want.extend(padded(&all[at..end]));
-                at = end;
-            }
-            for k in 0..CAP_CELLS {
-                want.extend(padded(&all[136 + 16 * k..152 + 16 * k]));
-            }
-            assert_eq!(bytes(&state), want, "packed {s}");
+    fn the_writes_are_the_models() {
+        let mut rng = Rng(0xfeed_f00d_dead_beef);
+        let output = std::array::from_fn(|_| rng.next());
+        for write in KECCAK_WRITE_MODES {
+            let words: Vec<Limbs> = keccak_writes(write, &output).collect();
+            assert_eq!(words, writes(write, &state_bytes(&output)), "{write:?}");
         }
     }
 }

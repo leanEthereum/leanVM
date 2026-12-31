@@ -12,11 +12,9 @@ use dispatch::{__tiers_here, __with_tier, Tier, TieredProver as P};
 use isa::{CompiledProgram, KeccakFlags, Op, Program, RHint, RateLayout, WriteMode};
 use verifier::E;
 
-// The verifier's layout tests read the flags this file does not.
-#[allow(dead_code)]
 #[path = "../../crates/verifier/tests/support/keccak_model.rs"]
 mod keccak_model;
-use keccak_model::{Flags, Mode, Rate, Rng, Word, capacity_cells, message_words, state_bytes, writes};
+use keccak_model::{Rng, Word, capacity_cells, message_words, state_bytes, writes};
 
 /// The proofs, the three leaves', the node's and the second-level node's, then why the prover refuses a forged child.
 fn proofs() -> ([Vec<u8>; 5], Option<AggregateError>) {
@@ -259,18 +257,17 @@ struct Case {
 
 /// A random row of `fl` from the row model.
 fn case(rng: &mut Rng, fl: KeccakFlags) -> Case {
-    let model = Flags::of(fl.word().expect("a valid flag word"));
     let a: [u64; 25] = std::array::from_fn(|_| rng.next());
     let input = state_bytes(&a);
     let mut h = a;
     keccak256::keccak_f(&mut h);
     let mut out = [None; 13];
-    for (k, word) in writes(model.mode, &state_bytes(&h)).into_iter().enumerate() {
+    for (k, word) in writes(fl.write, &state_bytes(&h)).into_iter().enumerate() {
         out[k] = Some(word);
     }
     Case {
         flags: fl,
-        cells: message_words(model.read, &input),
+        cells: message_words(fl.read, &input),
         cap: capacity_cells(&input),
         out,
     }
@@ -278,29 +275,9 @@ fn case(rng: &mut Rng, fl: KeccakFlags) -> Case {
 
 /// Every `KECCAK` flag combination a bytecode word encodes.
 fn valid_flags() -> Vec<KeccakFlags> {
-    let layout = |rate: Rate| match rate {
-        Rate::Even => RateLayout::Even,
-        Rate::Odd => RateLayout::Odd,
-        Rate::Head => RateLayout::Head,
-        Rate::Packed(s) => RateLayout::Packed(s),
-    };
-    let words = (0..1u64 << verifier::layout::KECCAK_FLAGS).filter(|&w| verifier::keccak_flags_are_valid(w));
-    words
-        .map(|word| {
-            let f = Flags::of(word);
-            let flags = KeccakFlags {
-                read: layout(f.read),
-                write: match f.mode {
-                    Mode::State(rate) => WriteMode::State(layout(rate)),
-                    Mode::Two => WriteMode::Two,
-                    Mode::Value => WriteMode::Value,
-                    Mode::Cut(t) => WriteMode::Cut(t),
-                },
-            };
-            assert_eq!(flags.word(), Some(word), "{f:?}");
-            flags
-        })
-        .collect()
+    use verifier::layout::{KECCAK_READ_LAYOUTS, KECCAK_WRITE_MODES};
+    let writes = |read| KECCAK_WRITE_MODES.map(|write| KeccakFlags { read, write });
+    KECCAK_READ_LAYOUTS.into_iter().flat_map(writes).collect()
 }
 
 /// A program running `cases`, case `i`'s cells from `64 + 32 i`: its nine message words, four capacity cells and
@@ -354,7 +331,7 @@ fn keccak_row_reading_one_cell_many_times_proves_identically() {
     for (l, lane) in a.iter_mut().enumerate() {
         *lane = u64::from_le_bytes(bytes[8 * l..8 * l + 8].try_into().unwrap());
     }
-    let words = message_words(Rate::Head, &bytes);
+    let words = message_words(RateLayout::Head, &bytes);
     let mut prog: Vec<Op> = (words.iter().zip(2..))
         .map(|(&[c0, c1, c2], o)| Op::Set {
             o,
@@ -388,7 +365,10 @@ fn keccak_faults_are_reported_in_one_order() {
             m: [2; 9],
             cap: (1 << 28) - 1,
             out: 40,
-            flags: KeccakFlags::even(WriteMode::State(RateLayout::Even)),
+            flags: KeccakFlags {
+                read: RateLayout::Even,
+                write: WriteMode::State(RateLayout::Even),
+            },
         },
         Op::Set { o: 3, k: E::ZERO },
         Op::Xor { a: 0, b: 0, c: 0 },
@@ -436,8 +416,10 @@ fn keccak_rows_breaking_a_read_are_refused_identically() {
             refused.map(drop)
         );
     }
-    let head_state = KeccakFlags::even(WriteMode::State(RateLayout::Head));
-    assert_eq!(head_state.word(), None);
+    let head_state = KeccakFlags {
+        read: RateLayout::Even,
+        write: WriteMode::State(RateLayout::Head),
+    };
     let keccak = Op::Keccak {
         m: [3; 9],
         cap: 12,
