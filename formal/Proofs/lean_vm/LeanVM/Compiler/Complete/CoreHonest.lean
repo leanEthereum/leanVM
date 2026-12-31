@@ -172,7 +172,7 @@ theorem clauses_at (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {rd : R
 
 /-! ## A `frameAddr` pointer kept shifted -/
 
-/-- **A `frameAddr` pointer the path takes, kept shifted, is the frame's own pointer cell shifted
+/-- **A `frameAddr` pointer the path takes, kept shifted, is the cell of the frame's own frame pointer shifted
 by its run's first cell** (`RunIn.addrBase`): the frame words give that cell the frame's
 address, as the path's address of the run (`addrs`) and the shifted word (`FrameClauses.shifted`)
 ask. -/

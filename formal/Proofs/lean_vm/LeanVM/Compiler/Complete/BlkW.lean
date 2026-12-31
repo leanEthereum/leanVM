@@ -495,7 +495,7 @@ theorem blkW_ops_ctl' (hok : OpOK Γ I Ag cl) {C : (ℕ → E) → Prop} {ops : 
       exact List.mem_append_right _ (by simpa [blockOps] using ho))) hcs hks hk)
 
 /-- **`BlkW` given the frame's return** (`main`'s closing jump for `main`): the words of a block
-whose path falls through into a return of its own block, as a tail call needs them. -/
+whose path falls through into a return of its own block, as a loop helper's closing call needs them. -/
 def BlkWK (Γ : Site κ₀) (I : Inst) (bx : Compiler.Ctx)
     (Ag : Val → (ℕ → E) → (ℕ → E × E) → (κ : ℕ) → MemoryImage κ → Prop) (cl : List Call)
     (C : (ℕ → E) → Prop) (blk : List PStmt) (ss tl : List Stmt) (o : Out) (i₀ pos : ℕ) : Prop :=
