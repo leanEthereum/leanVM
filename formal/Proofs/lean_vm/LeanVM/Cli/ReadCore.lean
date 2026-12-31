@@ -103,8 +103,9 @@ def fin5 (e : Expr) : R (Fin 5) := do
     | _ => nat e
   if h : k < 5 then return ⟨k, h⟩ else bad "an index below 5" e
 
+/-- A layout, by its name, which is not unfolded: it is defined as a row's number. -/
 def keccakLayout (e : Expr) : R LeanVM.Semantics.KeccakLayout := do
-  match ← app e with
+  match e.consumeMData.getAppFnArgs with
   | (``LeanVM.Semantics.KeccakLayout.even, #[]) => return .even
   | (``LeanVM.Semantics.KeccakLayout.odd, #[]) => return .odd
   | (``LeanVM.Semantics.KeccakLayout.head, #[]) => return .head
@@ -112,14 +113,15 @@ def keccakLayout (e : Expr) : R LeanVM.Semantics.KeccakLayout := do
   | _ => bad "a layout of KECCAK's message words" e
 
 def keccakOutLayout (e : Expr) : R LeanVM.Semantics.KeccakOutLayout := do
-  match ← app e with
+  match e.consumeMData.getAppFnArgs with
   | (``LeanVM.Semantics.KeccakOutLayout.even, #[]) => return .even
   | (``LeanVM.Semantics.KeccakOutLayout.odd, #[]) => return .odd
   | (``LeanVM.Semantics.KeccakOutLayout.packed, #[p]) => return .packed (← fin5 p)
   | _ => bad "an output layout of KECCAK" e
 
+/-- A write mode, by its name, as a layout. -/
 def keccakWrite (e : Expr) : R LeanVM.Semantics.KeccakWrite := do
-  match ← app e with
+  match e.consumeMData.getAppFnArgs with
   | (``LeanVM.Semantics.KeccakWrite.state, #[l]) => return .state (← keccakOutLayout l)
   | (``LeanVM.Semantics.KeccakWrite.two, #[]) => return .two
   | (``LeanVM.Semantics.KeccakWrite.value, #[]) => return .value
