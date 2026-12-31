@@ -718,7 +718,7 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
               match storesSt cx (st.add back) (hintsAt cx (pos + 1)) (.allocFrameSel nfp x callees) nfp back
                   args with
               | some st =>
-                  if !(st.has x && st.has one) then none else
+                  if !st.has one then none else
                   some (readRets (st.add entry) nfp args.length rets, rest)
               | none => none
           | none => none

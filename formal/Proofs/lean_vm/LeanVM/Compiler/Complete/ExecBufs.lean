@@ -688,6 +688,17 @@ theorem storesSt_spec {st st' : MSt} {hs : List LHint} {res : LHint} {nfp back :
     · cases hm
   · cases hm
 
+/-- **A dispatch's stored frame has the selector's cell written**: the frame's reservation reads it. -/
+theorem storesSt_sel {st st' : MSt} {hs : List LHint} {ptr x nfp back : Cell} {gs : List FnId} {args : List Cell}
+    (h : storesSt cx st hs (.allocFrameSel ptr x gs) nfp back args = some st') : st'.has x = true := by
+  obtain ⟨moved, st1, st2, st3, -, -, h2, h3, -, -, -, rfl⟩ := storesSt_spec h
+  obtain ⟨hx, rfl⟩ := need_some h2
+  obtain ⟨-, rfl⟩ := need_some h3
+  show MSt.has (MSt.addHRun _ nfp argBase args.length) x = true
+  unfold MSt.has
+  rw [MSt.addHRun_S]
+  exact MSt.has_add.mpr (.inr hx)
+
 /-- **A callee's frame stored**: the queues pair beyond the `HeapBuf` hints at the first store. -/
 theorem storesSt_bq {st st' : MSt} {hs : List LHint} {res : LHint} {nfp back : Cell} {args : List Cell}
     (hr : opHint res = false) (h : storesSt cx st hs res nfp back args = some st') :
@@ -770,12 +781,11 @@ theorem disp_parse {h : List LHint} {callees : List FnId} {nfp back x entry one 
       obtain ⟨⟨⟨⟨⟨rfl, hcx⟩, hcin⟩, hal⟩, hrl⟩, hz⟩ := hcnd
       split at hc
       · next st3 h3 =>
-        obtain ⟨hxo, hc⟩ := ite_none hc
-        simp only [Bool.not_eq_true', Bool.not_eq_false, Bool.and_eq_true] at hxo
+        obtain ⟨hone, hc⟩ := ite_none hc
         simp only [Option.some.injEq, Prod.mk.injEq] at hc
         obtain ⟨rfl, rfl⟩ := hc
-        exact ⟨st1, xv, as, rs, st2, st3, by simpa using hnh, h1, h2, hcx, hcin, hal, hrl, hz, h3, hxo.1, hxo.2,
-          rfl⟩
+        exact ⟨st1, xv, as, rs, st2, st3, by simpa using hnh, h1, h2, hcx, hcin, hal, hrl, hz, h3, storesSt_sel h3,
+          by simpa using hone, rfl⟩
       · cases hc
     · cases hc
   · cases hc
