@@ -207,7 +207,7 @@ private theorem tgt_step (h : Parts a s layout target coefficients point slices 
     intro d hh he
     exact ⟨hh.acc.congr (by rw [placedOf_succ hi, ite_eq_right he, Nat.add_zero]), hh.place, hi, hh.r14, hh.r13⟩
   simp only [PcOk] at hpc1
-  rw [eval_gt200] at hpc1
+  rw [eval_gt _ (by decide)] at hpc1
   change st1.pc = (if decide (207 < (E.load 1 0 8).toNat) then _ else _) at hpc1
   rw [hcol] at hpc1
   by_cases hc : 207 < cs[i].column

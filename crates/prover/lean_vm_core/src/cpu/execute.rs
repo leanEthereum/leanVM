@@ -511,9 +511,9 @@ pub(super) trait Machine {
     fn abandoned(&self) -> bool {
         false
     }
-    fn g_note(&mut self, k: usize);
+    /// `g^k`, announced: an address about to be stored in memory.
+    fn g_note(&mut self, k: usize) -> F64;
     fn g_grow(&mut self, upto: usize);
-    fn g_pow(&mut self, k: usize) -> F64;
     /// The discrete log of `x`, if it is a g-power below `bound` (at most `MAX_INDEX`).
     fn g_log_below(&mut self, x: F64, bound: usize) -> Option<u32>;
 
@@ -722,16 +722,12 @@ impl Machine for Mem<'_> {
         self.dbg_hint = hint;
     }
     #[inline(always)]
-    fn g_note(&mut self, k: usize) {
-        self.g.note(k);
+    fn g_note(&mut self, k: usize) -> F64 {
+        self.g.note(k)
     }
     #[inline(always)]
     fn g_grow(&mut self, upto: usize) {
         self.g.grow_to(upto);
-    }
-    #[inline(always)]
-    fn g_pow(&mut self, k: usize) -> F64 {
-        self.g.pow(k)
     }
     #[inline(always)]
     fn g_log_below(&mut self, x: F64, bound: usize) -> Option<u32> {
@@ -1077,12 +1073,11 @@ pub(super) fn walk<M: Machine>(
                         let base = next_free;
                         next_free = run_at(base, size, 0).map_err(fail)?;
                         m.g_grow(next_free as usize);
-                        // The base is about to become a pointer in memory.
-                        m.g_note(base as usize);
                         if next_free > base {
                             m.ensure(next_free as usize - 1);
                         }
-                        let p = m.g_pow(base as usize);
+                        // The base becomes a pointer in memory.
+                        let p = m.g_note(base as usize);
                         m.put(cell, F192::from(p))?;
                     }
                     RHint::Print { label, cell } => {

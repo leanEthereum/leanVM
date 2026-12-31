@@ -1438,7 +1438,7 @@ theorem keccakSlot_price_le {c : ℕ} (hc : c < 2 ^ 64) : keccakSlot.c0.price c 
 
 theorem virtCols_facts :
     keccakVirtualColumns.length = 63 ∧ ∀ c ∈ keccakVirtualColumns, c < 2 ^ 64 := by
-  rw [LeanVM.Ram.Extractor.keccakVirtualColumnsLit]
+  rw [LeanVM.Protocol.Verifier.keccakVirtualColumns_eq]
   decide
 
 /-- The `KECCAK` table's `63` virtual columns, built, and a column looked up among them. -/

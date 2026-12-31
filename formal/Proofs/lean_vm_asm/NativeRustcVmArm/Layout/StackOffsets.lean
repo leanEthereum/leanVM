@@ -23,6 +23,7 @@ namespace NativeRustcVmArm.Layout.StackOffsets
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.StackOffsets
 open NativeVm.Model NativeRustcVm.Layout
+open NativeRustcVm.Layout.StackOffsets
 open NativeRustcVmArm.Arrays (regs_eq_of savedRegs mem_savedRegs)
 open NativeRustcVm (WordAt WordsAt wordOf)
 
@@ -100,8 +101,8 @@ theorem finish (hp : Placed code k)
   have hS : StackOk m0 912 := hpre.1
   refine run_regs hS (infix_of b22_in_code (by simp [b22]) hp) run_b22
     (after_eq run_b22 ▸ b22_keeps) hpc hL.fr fun st1 hm1 hpc1 hfr1 hd1 ↦ ?_
-  have e8 : (st.data.regs.getXReg .X8).toBitVec.toNat = (P m0 (n m0)).2 := hL.x8
-  have h0 : st1.data.regs.X0.toNat = (P m0 (n m0)).2 - 1 := by
+  have e8 : (st.data.regs.getXReg .X8).toBitVec.toNat = (P (n m0) (sizes m0) (n m0)).2 := hL.x8
+  have h0 : st1.data.regs.X0.toNat = (P (n m0) (sizes m0) (n m0)).2 - 1 := by
     show (st1.data.regs.getXReg .X0).toBitVec.toNat = _
     rw [hm1.regs .X0 _ rfl]
     simp only [Sym.eval, SBool.eval, Env.ofMachine_regs]
@@ -116,7 +117,7 @@ theorem finish (hp : Placed code k)
     · simp only [Bool.not_eq_true] at hc
       simp only [hc, Bool.false_eq_true, ↓reduceIte]
       rw [hcd] at hc
-      have : ¬(P m0 (n m0)).2 < 1 := fun h ↦ by
+      have : ¬(P (n m0) (sizes m0) (n m0)).2 < 1 := fun h ↦ by
         rw [decide_eq_true h] at hc; exact absurd hc (by decide)
       rw [sub_apply (by omega), e8]
   simp only [NativeRustcVmArm.Vm.StackOffsets.b22_length, NativeRustcVmArm.Vm.StackOffsets.b22Length] at hpc1
@@ -131,11 +132,11 @@ theorem finish (hp : Placed code k)
       rw [hd3]; exact hfr2.same p hp', hsv3⟩
   · simp only [PcOk] at hpc3
     exact hpc3.trans (by simp only [retOf, hx30])
-  · have hfit : n m0 ≤ cap m0 ∧ OffsetsFit (sizes m0) := ⟨hcap, fit_end (by
+  · have hfit : n m0 ≤ cap m0 ∧ OffsetsFit (sizes m0) := ⟨hcap, fit_end (size_sizes m0) (by
       have := (st.data.regs.getXReg .X8).toBitVec.isLt
       omega)⟩
     simp only [hfit, and_self, ↓reduceIte]
-    rw [stackOffsets_eq]
+    rw [stackOffsets_eq (size_sizes m0)]
     refine ⟨?_, ?_, ?_⟩
     · apply UInt64.toBitVec_inj.mp
       show (st3.data.regs.getXReg .X0).toBitVec = _

@@ -149,7 +149,7 @@ theorem cp_grp_geom : ∀ gi < 9, 12 ≤ cpB gi ∧ cpZ gi + 1 + (cpCh gi).lengt
 theorem cp_col_geom : ∀ gi < 9, lit% (val% «certify_placement» "col_off_g" + 1) ≤ cpD gi ∧ cpD (gi + 1) = cpD gi + 2 + cpLen gi ∧
     cpD (gi + 1) ≤ val% «certify_placement» "s13#0" := by decide +kernel
 
-theorem cpC0_le_max : ∀ gi < 9, cpC0 gi ≤ 71 := by decide +kernel
+theorem cpC0_le_max : ∀ gi < 9, cpC0 gi ≤ lit% keccakBase := by decide +kernel
 
 theorem cpC0_strict : ∀ a < 9, ∀ b < 9, a < b → cpC0 a < cpC0 b := by decide +kernel
 

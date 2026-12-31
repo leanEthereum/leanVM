@@ -26,6 +26,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.BuildLayout
 open NativeVm.Model NativeRustcVm.Layout LeanVM.Protocol.Verifier NativeVm.Math.Layout
 open NativeRustcVm (WordAt WordsAt addr_add_add addr_add_zero toNat_add_ofNat)
 open NativeRustcVmArm.Arrays (Body calleeRegs inSlots keepsAll restores)
+open NativeRustcVm.Layout.BuildLayout
 
 public section
 
@@ -51,11 +52,6 @@ theorem rows_all (m0 : MachineData) :
 abbrev Chk (m0 : MachineData) : Prop :=
   5 ≤ bitLength m0.regs.X0.toNat ∧ 1 ≤ m0.regs.X1.toNat ∧ m0.regs.X1.toNat ≤ 30 ∧
     (∀ t < 6, (rowW m0 t).toNat ≤ 2 ^ 30) ∧ bitLength m0.regs.X0.toNat - 5 ≤ 30
-
-/-- The length a power of two. -/
-abbrev Pow2 (n : Nat) : Prop := 0 < n ∧ n &&& (n - 1) = 0
-
-theorem busBits_eq : busBits = 4 := rfl
 
 theorem model_some {bc : Nat} {m0 : MachineData} (hsz : m0.regs.X0.toNat = bc)
     (hp2 : Pow2 m0.regs.X0.toNat) (hc : Chk m0) :
@@ -92,9 +88,6 @@ theorem ws_conv {d : Mem 64} {a : BitVec 64} {x19 x20 x24 x25 x26 x27 x28 : UInt
   rw [q4, q3, q2, q1, q0, u64_eq e24, u64_eq e25, u64_eq e26, u64_eq e27, u64_eq e28, u64_eq e19,
     u64_eq e20] at h
   exact h
-
-theorem bitLength_pos {n : Nat} (h : 0 < n) : 1 ≤ bitLength n := by
-  unfold bitLength; split <;> omega
 
 variable [Host] {k : Nat}
 

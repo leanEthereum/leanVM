@@ -10,9 +10,9 @@ public import NativeRustcVm.Transcript.Rep
 each `NativeVm.Entry.workRegionWords`'s: `layout`, `ood`, `bus`, `evals`, `claims`, `keccak`,
 `ring`, `scales`, `whir`, `scratch`, `low`, `scaled`. Field `i` starts at byte `workOff i`, the
 named offsets below. They are literals so local instruction proofs need not evaluate the full
-layout; `workOffs_match` checks all of them against the field sizes and `workOff_end` checks the
-area size. `low` holds the equality weights of the bytecode point's low coordinates
-(`Program::evaluate`, `LowAt`); `scaled` a `Scaled` (`NativeRustcVm.Field.ScaledAt`).
+layout; `workOffs_match` checks all of them against the field sizes. `low` holds the equality
+weights of the bytecode point's low coordinates (`Program::evaluate`, `LowAt`); `scaled` a `Scaled`
+(`NativeRustcVm.Field.ScaledAt`).
 -/
 
 namespace NativeRustcVm.Top
@@ -56,11 +56,6 @@ theorem workOffs_match :
       [workLayoutOff, workOodOff, workBusOff, workEvalsOff, workClaimsOff, workKeccakOff,
         workRingOff, workScalesOff, workWhirOff, workScratchOff, workLowOff, workScaledOff] := by
   decide +kernel
-
-/-- The fields and the reserved words fill the working area. -/
-theorem workOff_end : workOff workRegionWords.length = 8 * workWords := by
-  rw [workOff, List.take_length]
-  rfl
 
 /-- `Work.low` (`[EW; 2^BLOCK_LOG]`) at `w` holds `low` from its start. -/
 def LowAt (d : Mem 64) (w : BitVec 64) (low : List EW) : Prop :=

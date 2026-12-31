@@ -3,6 +3,7 @@ module
 public import NativeRustcVmArm.Layout.Body
 public import NativeRustcVmArm.Layout.Frame
 public import NativeRustcVmArm.Layout.BuildLayout.Exec
+public import NativeRustcVm.Layout.BuildLayout
 public import NativeVm.Math.Layout
 
 /-!
@@ -224,24 +225,6 @@ theorem wordsAt_natWords {d : Mem 64} {a : BitVec 64} {xs : Array Nat}
     simpa [natWords] using h i hi
 
 /-! ## The model -/
-
-open NativeVm.Math.Layout in
-theorem kapF_le {lm lb : Nat} {hs : Array Nat} (hlm : lm ≤ 30) (hlb : lb ≤ 30)
-    (hh : ∀ t < 6, hs.getD t 0 ≤ 30) (c : Nat) : kapF lm lb hs c ≤ 36 := by
-  have := hh 0 (by omega); have := hh 1 (by omega); have := hh 2 (by omega)
-  have := hh 3 (by omega); have := hh 4 (by omega); have := hh 5 (by omega)
-  unfold kapF
-  rw [show LeanVM.Protocol.Verifier.opKeccak = 5 from rfl,
-    show LeanVM.Protocol.Verifier.qkeccakSlotBits = 6 from rfl]
-  split_ifs <;> omega
-
-open NativeVm.Math.Layout in
-theorem heights_le {rows : Array Nat} (hs : rows.size = 6) (hr : ∀ t < 6, rows.getD t 0 ≤ 2 ^ 30)
-    {t : Nat} (ht : t < 6) : (heightsF rows).getD t 0 ≤ 30 := by
-  rw [heightsF_getD hs ht]
-  have := log2Ceil_le (hr t ht)
-  unfold floorF
-  split_ifs <;> omega
 
 open NativeVm.Math.Layout in
 theorem layoutF_placements (lm lb : Nat) (rows : Array Nat) :

@@ -46,6 +46,10 @@ def placementBytes : Nat := 24
 def columnCountW : Nat := 208
 /-- `LayoutW`'s bytes. -/
 def layoutBytes : Nat := 128 + placementBytes * columnCountW
+/-- `LayoutW.placements`' bytes. -/
+def placementsBytes : Nat := placementBytes * columnCountW
+/-- The `[usize; 208]` `column_kappas` returns and `placements_of` reads. -/
+def kappasBytes : Nat := 8 * columnCountW
 /-- `POINT_CAP`: a column claim's point. -/
 def pointCap : Nat := 36
 /-- `CLAIM_CAP`: the most column claims. -/
@@ -63,10 +67,8 @@ def eqClaimBytes : Nat := 8 + 24 * stackCap + 24
 
 theorem formBufBytes_eq : formBufBytes = 7912 := rfl
 theorem layoutBytes_eq : layoutBytes = 5120 := rfl
+theorem kappasBytes_eq : kappasBytes = 1664 := rfl
 theorem claimsBytes_eq : claimsBytes = 144648 := rfl
-
-/-- The model's `columnCount` is `COLUMN_COUNT`. -/
-theorem columnCount_eq : columnCount = columnCountW := by decide +kernel
 
 /-! ## Forms -/
 

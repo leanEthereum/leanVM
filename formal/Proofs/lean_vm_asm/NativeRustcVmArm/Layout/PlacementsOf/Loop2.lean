@@ -63,7 +63,7 @@ theorem turn2 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {i : Nat} 
   have hn : blockList.length = 106 := blockList_length
   have hil : i < blockList.length := by omega
   set c := blockList[i] with hc
-  have hc158 : c < 208 := lt_of_mem_blockList (List.getElem_mem hil)
+  have hclt : c < 208 := lt_of_mem_blockList (List.getElem_mem hil)
   -- `b15`: the column
   have f0 := frame_readable hF hb (o := 8 * i) (n := 8) (by omega)
   have hwf := Arrays.wf_one f0.1 f0.2

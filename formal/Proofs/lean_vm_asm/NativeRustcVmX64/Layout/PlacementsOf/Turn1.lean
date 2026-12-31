@@ -66,7 +66,7 @@ theorem append (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 208)
   have hb := hI.b
   have hrsp := hF.rsp
   set j := (below c).length with hj
-  have hj99 : j < 106 := below_length_lt hc hblk
+  have hjlt : j < 106 := below_length_lt hc hblk
   have hpt := hF.part (o := 32 + 8 * j) (l := 856) hb (by omega)
   have hkr : NativeRustcVm.Mapped m0.dmem (kk m0 + BitVec.ofNat 64 (8 * c)) 8 :=
     mapped_off (N := 1664) hF.kr.1 (by omega)

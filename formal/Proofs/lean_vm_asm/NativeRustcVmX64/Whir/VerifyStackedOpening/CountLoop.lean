@@ -155,7 +155,7 @@ theorem pair_mid {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + N
   have h9 : (reg st1.data .rdi).toNat = cs[2 * j].column := by
     rw [show reg st1.data .rdi = _ from hm1.regs .rdi _ rfl]; exact hc0
   simp only [PcOk] at hpc1
-  rw [eval_gt200, hc0] at hpc1
+  rw [eval_gt _ (by decide), hc0] at hpc1
   by_cases hc : 207 < cs[2 * j].column
   · -- `b13`: claim `2j` not counted.
     simp only [hc, decide_true, ↓reduceIte] at hpc1
@@ -177,7 +177,7 @@ theorem pair_mid {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + N
     have h9' : (reg st2.data .r9).toNat = cs[2 * j + 1].column := by
       rw [show reg st2.data .r9 = _ from hm2.regs .r9 _ rfl]; exact hc1
     simp only [PcOk] at hpc2
-    rw [eval_le200, hc1] at hpc2
+    rw [eval_le _ (by decide), hc1] at hpc2
     by_cases hc' : cs[2 * j + 1].column ≤ 207
     · simp only [hc', decide_true, ↓reduceIte] at hpc2
       rw [hp.label NativeRustcVmX64.Vm.VerifyStackedOpening.label_5_at] at hpc2
@@ -204,7 +204,7 @@ theorem pair_mid {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + N
     have h9' : (reg st2.data .r9).toNat = cs[2 * j + 1].column := by
       rw [show reg st2.data .r9 = _ from hm2.regs .r9 _ rfl]; exact hc1
     simp only [PcOk] at hpc2
-    rw [eval_le200, hc1] at hpc2
+    rw [eval_le _ (by decide), hc1] at hpc2
     by_cases hc' : cs[2 * j + 1].column ≤ 207
     · simp only [hc', decide_true, ↓reduceIte] at hpc2
       rw [hp.label NativeRustcVmX64.Vm.VerifyStackedOpening.label_5_at] at hpc2
