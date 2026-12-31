@@ -36,7 +36,8 @@ memory that holds the right words. As for soundness, the proof is split at the i
 * **The frame** (`FrameSpec`, `FrameOK`, placement's side). Placement fixes the words of the
   instance's own frame (`Ψ`, its cells from `2` to the frame size: values, constants, jump
   targets, frame pointers and their products) and the headers its callees
-  get (`kh`). `FrameOK` says a memory holds them, with the header, the callees' frames and the loop
+  get (`kh`). `FrameOK` says a memory holds them, with the header, the callees' frames (each its
+  header in cells `0` and `1`, its own pointer in cell `2`, its arguments from cell `3`) and the loop
   helper's tail frame. The check of a placed function (`Check/Complete/Frame/Final.lean`) gives
   it: there is such a frame family,
   the words of the values the path reads are the values' words, and on every memory holding it whose reads agree with

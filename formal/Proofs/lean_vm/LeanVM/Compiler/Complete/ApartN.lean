@@ -101,9 +101,9 @@ noncomputable def wNext (_ : List LHint) (_ : FnId) (nfp entry oc one : Cell) (a
     (_ : List (ℕ × ℕ × ℕ × ℕ)) : W := fun M k =>
   ife (off (Nat.lor (Nat.lor (Nat.lor (Nat.shiftRight T nfp) (Nat.shiftRight T entry))
     (Nat.lor (Nat.shiftRight T oc) (Nat.shiftRight T one))) (cells T args))) (k M) 0
-noncomputable def wDisp (_ : List LHint) (_ : List FnId) (nfp join x entry one sfp : Cell) (_ : ℕ)
+noncomputable def wDisp (_ : List LHint) (_ : List FnId) (nfp back x entry one sfp : Cell) (_ : ℕ)
     (args rets : List Cell) : W := fun M k =>
-  ife (band (five T nfp join x entry one) (off (Nat.lor (Nat.shiftRight T sfp)
+  ife (band (five T nfp back x entry one) (off (Nat.lor (Nat.shiftRight T sfp)
     (Nat.lor (cells T args) (cells T rets)))))
     (k M) 0
 noncomputable def wRet (_ : List LHint) (one : Cell) : W := fun M k => ife (off (Nat.shiftRight T one)) (k M) 0

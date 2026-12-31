@@ -250,8 +250,8 @@ theorem loopPre_segW (hr : Rds Ag fp size w) {callee : FnId} {nfp entry one : �
         (hm _ _ (by omega) fun κ L hA => (hhdr κ L hA).2)⟩⟩⟩
 
 /-- **A fused `match` of calls before its jump**: the arguments, the callee's own pointer and the
-header (the join and the word of the cell `sfp`) written into the callee frame `kfp`, the entry read
-from the table at the selector. -/
+header (the words of the cells `back`, set to the join, and `sfp`) written into the callee frame
+`kfp`, the entry read from the table at the selector. -/
 theorem dispatchPre_segW (hr : Rds Ag fp size w) {nfp back x entry sfp first pos kfp j : ℕ}
     {args : List Cell} (hnfp : nfp < size) (hbk : back < size) (hx : x < size)
     (hen : entry < size) (hsf : sfp < size) (hkw : w nfp = ofK (addressOfIndex kfp))
