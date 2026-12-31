@@ -185,7 +185,8 @@ def vtEvalFs (S : KeccakState) (σ : Val) : Fs := (⟨S, []⟩ : Fs).absorbAll (
 
 /-- The lane of `g^N_COL_EVALS`, the constant that moves the cursor past the evaluations
 (`vtWNEv`). -/
-abbrev vtGNEv : ℕ := lit% (mulN (Core.Pow.gwN 0 (vtNEv % 16)) (Core.Pow.gwN 1 (vtNEv / 16 % 16)))
+abbrev vtGNEv : ℕ := lit% (mulN (mulN (Core.Pow.gwN 0 (vtNEv % 16)) (Core.Pow.gwN 1 (vtNEv / 16 % 16)))
+  (Core.Pow.gwN 2 (vtNEv / 256 % 16)))
 
 theorem vtWNEv : word vtGNEv 0 = gen ^ vtNEv := by
   rw [word_eOfNat, gen_pow_eq_ofK]
