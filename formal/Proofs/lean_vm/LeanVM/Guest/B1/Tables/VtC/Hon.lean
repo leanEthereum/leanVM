@@ -48,7 +48,7 @@ open LeanVM.Core LeanVM.Guest.B1.Fwd
 @[expose] public section
 
 /-- The pointers of `verify_tables`' stores (`vtSL_ptrs`). -/
-kernel_lit vtStorePtrs : List ℕ :=
+kernel_lit compiled vtStorePtrs : List ℕ :=
   vtSL.foldl (fun ps a ↦ match a with
     | .load _ (.n q) _ => if ps.contains q then ps else q :: ps
     | _ => ps) []

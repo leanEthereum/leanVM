@@ -207,8 +207,8 @@ theorem fsKec_outs {ins outs : List V} (hi : ins.length = 13) (ho : outs.length 
   · obtain ⟨c, hc', rfl⟩ := List.getElem_of_mem hv
     rw [hc ⟨c, by omega⟩]
     exact cellsOfState_limb2 _ _ _
-  · rw [List.getD_eq_getElem _ _ (by omega), hc 8]
-    rfl
+  · rw [List.getD_eq_getElem _ _ (by omega)]
+    exact congrArg (E.limb · 1) (hc ⟨8, by omega⟩)
 
 /-- **A chain of permutations holds** on an evaluated valuation, once its `base` words are `KECCAK` cells and
 its `base8` words hold eight bytes: each permutation reads cells, so the evaluator computes its outputs, which
