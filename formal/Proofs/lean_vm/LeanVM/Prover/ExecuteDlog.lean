@@ -155,16 +155,16 @@ def OpOf : LeanIsaInstruction → Op → Prop
   | .setConstant o k, .set a k' => g ^ a = o ∧ k' = k
   | .deref o1 o2 o3, .deref a1 a2 a3 => g ^ a1 = o1 ∧ g ^ a2 = o2 ∧ g ^ a3 = o3
   | .jump oc od of, .jump c d f => g ^ c = oc ∧ g ^ d = od ∧ g ^ f = of
-  | .keccak om otail ob8 ocap oout ox flags, .keccak ins out flags' =>
+  | .keccak om ocap oout flags, .keccak ins out flags' =>
     flags' = flags ∧ g ^ out = oout ∧
       ∃ l : List ℕ, ins = l.toArray ∧
-        List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset om otail ob8 ocap ox c) (List.finRange 17) l
+        List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset om ocap c) (List.finRange 13) l
   | _, _ => False
 
 theorem decode_ok {ins : LeanIsaInstruction} {op : Op} (h : decode ins = some op) :
     OpOf ins op := by
   cases ins with
-  | keccak om otail ob8 ocap oout ox flags =>
+  | keccak om ocap oout flags =>
     simp only [decode, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at h
     obtain ⟨l, hl, k, hk, rfl⟩ := h
