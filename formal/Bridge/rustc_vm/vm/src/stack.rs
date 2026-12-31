@@ -1,4 +1,4 @@
-//! The claims the phases hand on (`NativeVm/Model/Claims.lean`) and phase 2, the stack's commitment
+//! The claims the phases hand on (`NativeVm/Model/Claims.lean`) and the stack's commitment
 //! and its out-of-domain sample (`NativeVm/Model/Stack.lean`).
 
 use crate::buf::Buf;
@@ -23,7 +23,7 @@ pub struct ColumnClaimW {
     pub value: EW,
 }
 
-/// The column claims (`ClaimsAt`), appended by phases 3 and 4.
+/// The column claims (`ClaimsAt`), appended by the bus and the table sumcheck.
 pub type ClaimsW = Buf<ColumnClaimW, CLAIM_CAP>;
 
 /// Append the claim `⟨column, point, value⟩`.

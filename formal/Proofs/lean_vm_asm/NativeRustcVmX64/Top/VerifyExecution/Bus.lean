@@ -53,7 +53,7 @@ private theorem pubIn [Labels] {a : Region} {m0 d : MachineData} (h : AtCall m0 
     OodAt st.data.dmem (off (reg m0 .r8) workOodOff) ood →
     Eventually (step1 Host.exe) (Done a m0 ((walkTables program L rate ood bus).run s)) st
 
-/-- The bus call and test implement phase 3 of the verifier walk. -/
+/-- The bus call and test implement `verifyBusBalance` in the verifier's walk. -/
 theorem callBus (hp : Placed code k)
     (hbb : ∀ a s L P, Spec (Labels.label NativeRustcVmX64.Vm.VerifyBusBalance.entryLabel)
       (VerifyBusBalancePre a s L P) (VerifyBusBalancePost a s L P))

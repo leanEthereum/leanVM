@@ -6,7 +6,7 @@ public import NativeRustcVmArm.Basic
 public import NativeRustcVmArm.Spec.KeccakGkr
 
 /-!
-# Phase 6's proofs: what they share
+# What the proofs of `keccak_gkr.rs`'s functions share
 
 - A function's body (`Frame`): `F` bytes of frame below the entry's SP, the prologue's slots there
   (`Arrays.SlotsAt`), the other callee-saved registers the entry's, memory as at the entry but in

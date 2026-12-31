@@ -310,7 +310,7 @@ def AccumulateSidePost (L : LayoutW) (rows : Array Nat) (bl : List NativeRustcVm
       InRange scratch formBufBytes q ∨
       InRange (stackBelow m accumulateSideStack) accumulateSideStack q) ∧ Saved m m'
 
-/-! ## Phase 3 -/
+/-! ## `verify_bus_balance` -/
 
 /-- `verify_bus_balance`'s precondition: the transcript (X0) at `s`; the layout at X1 represents
 `L`, the four public input words are at X2; the bus's result (X3) and the claims (X4) outputs apart

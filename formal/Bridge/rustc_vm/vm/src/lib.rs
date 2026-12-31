@@ -43,7 +43,8 @@ use verify::{Work, verify};
 #[cfg(not(target_os = "none"))]
 pub use program::prepare;
 
-/// The working area's ABI size (`VmAsm.Statement.workWords`).
+/// The working area's ABI size (`VmAsm.Statement.workWords`): the size of `Work` in words, rounded up to a multiple
+/// of 1000.
 pub const WORK_WORDS: usize = 130000;
 const _: () = assert!(size_of::<Work>() <= WORK_WORDS * size_of::<u64>());
 

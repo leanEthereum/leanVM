@@ -172,12 +172,6 @@ theorem eval_loc (o : Nat) :
     (Sym.ptr 0 o).eval (frameEnv m0 d 7072 rest (fun _ ↦ 0) ret) = loc m0 o := by
   simp [Sym.eval, frameEnv, BitVec.ofInt_natCast]
 
-/-- The symbolic address of a bus slot is interpreted in the caller's output region. -/
-theorem eval_bus (o : Nat) :
-    (Sym.ptr 1 o).eval (frameEnv m0 d 7072 [(reg m0 .rcx, busBytes)] (fun _ ↦ 0) ret) =
-      off (reg m0 .rcx) o := by
-  simp [Sym.eval, frameEnv, off, BitVec.ofInt_natCast]
-
 theorem write_loc (hm : Match (frameEnv m0 d 7072 rest (fun _ ↦ 0) ret) S d')
     {o : Nat} {v : Sym} {w : UInt64} (ho : o + 8 ≤ 7080)
     (hw : ∀ i < 8, findWrite 0 (o + i) S.mem = some (v, i))

@@ -1,4 +1,4 @@
-//! Phase 7a: ring switching (`NativeVm/Model/RingSwitch.lean`).
+//! Ring switching (`NativeVm/Model/RingSwitch.lean`).
 
 use crate::field::{EW, GEN, ZERO, poly_eval};
 use crate::transcript::TState;
@@ -58,7 +58,7 @@ fn ring_coefficients(f: &[EW], g: &[EW; RING_MAP_WIDTH], out: &mut [EW; RING_COE
     }
 }
 
-/// **Phase 7a** (`ringSwitch`): the target and the coefficients into `out`; the point is the
+/// **Ring switching** (`ringSwitch`): the target and the coefficients into `out`; the point is the
 /// caller's.
 #[inline(never)]
 pub fn ring_switch(t: &mut TState, s: &[EW; 64], out: &mut RingW) -> Option<()> {

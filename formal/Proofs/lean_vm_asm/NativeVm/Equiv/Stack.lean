@@ -6,7 +6,7 @@ public import NativeVm.Model.Stack
 public import Spec.Verifier.Lib
 
 /-!
-# Phase 2: the stack's commitment and its out-of-domain sample
+# The stack's commitment and its out-of-domain sample
 
 `Sim.commitStack`: the same ladder (`Whir.ladder`, the statement's), the same root shape
 (`levelShape` is the statement's word for word), one commitment read. `Sim.readOod`: the

@@ -476,12 +476,6 @@ theorem Geo.apartWA (g : Geo a m0) {o n : Nat} (ho : o < 1040000 := by omega) (h
   have := g.aw
   unfold NativeRustcVm.Apart; rw [g.wo (by omega)]; omega
 
-/-- A working-area range apart from the program. -/
-theorem Geo.apartWB (g : Geo a m0) {o n : Nat} (ho : o < 1040000 := by omega) (hn : o + n ≤ 1040000 := by omega) :
-    NativeRustcVm.Apart (off (reg m0 .r8) o) n (reg m0 .rsi) (8 * (reg m0 .rdx).toNat) := by
-  have := g.wb
-  unfold NativeRustcVm.Apart; rw [g.wo (by omega)]; omega
-
 /-- A working-area range apart from the public input. -/
 theorem Geo.apartWP (g : Geo a m0) {o n : Nat} (ho : o < 1040000 := by omega) (hn : o + n ≤ 1040000 := by omega) :
     NativeRustcVm.Apart (off (reg m0 .r8) o) n (reg m0 .rcx) 32 := by

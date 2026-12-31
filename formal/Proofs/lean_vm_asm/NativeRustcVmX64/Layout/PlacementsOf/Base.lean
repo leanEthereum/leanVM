@@ -74,12 +74,6 @@ theorem SS_eq : placementsOfStack = 5376 := rfl
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 4496 := by decide
 theorem slots_ge : ∀ p ∈ slots, 4448 ≤ p.1 := by decide
 theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
-theorem sub5 : ∀ r ∈ [Reg64.rbp, .r12, .r13, .r14, .r15], r ∈ cs := by
-  intro r hr
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl | rfl | rfl <;> simp [cs]
-theorem sub5d : ∀ r ∈ [Reg64.rbp, .r12, .r13, .r14, .r15], r ∈ Reg64.rdx :: cs :=
-  fun r hr ↦ List.mem_cons_of_mem _ (sub5 r hr)
 theorem cs_callee : ∀ r ∈ cs, calleeSaved r = true := by
   intro r hr
   simp only [cs, List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -322,26 +316,6 @@ theorem kreg [Labels] {d d' : MachineData} {rs0 : List (BitVec 64 × Nat)} {vs :
     {ret : BitVec 64} {Sy : SState} (hm : Match (Env.ofMachine d rs0 vs ret) Sy d')
     {rs : List Reg64} (h : Keeps Sy rs = true) {r : Reg64} (hr : r ∈ rs) : reg d' r = reg d r :=
   keeps_reg hm h hr
-
-/-- **A frame word a block does not write**: its writes in the frame, off the word. -/
-theorem Facts.word_block [Labels] {m0 : MachineData} (hF : Facts m0) {d d' : MachineData} {rest : List (BitVec 64 × Nat)}
-    {vars : Nat → BitVec 64} {ret : BitVec 64} {Sy : SState}
-    (hwf : (frameEnv m0 d 4496 rest vars ret).WF) (hm : Match (frameEnv m0 d 4496 rest vars ret) Sy d')
-    {o : Nat} (ho : o + 8 ≤ 4496)
-    (hS : ∀ w ∈ Sy.mem, w.r = 0 ∧ w.off + w.n ≤ 4496 ∧ (w.off + w.n ≤ o ∨ o + 8 ≤ w.off))
-    {v : UInt64} (h : WordAt d.dmem (off (fb m0) o) v) : WordAt d'.dmem (off (fb m0) o) v :=
-  bytesAt_congr h fun i hi ↦ by
-    have hi8 : i < 8 := by simpa [NativeRustcVm.length_wordBytes] using hi
-    rw [off_add]
-    refine hm.get?_mem0 hwf fun hw ↦ ?_
-    obtain ⟨w, hw', b, sz, hb, j, hj1, hj2, he⟩ := written_off hwf hw
-    obtain ⟨hr0, hwn, hwo⟩ := hS w hw'
-    rw [hr0] at hb
-    simp only [Env.ofMachine_regions, List.getElem?_cons_zero, Option.some.injEq,
-      Prod.mk.injEq] at hb
-    obtain ⟨rfl, rfl⟩ := hb
-    have := off_inj (b := fb m0) (N := 4504) hF.fnw (by omega) (by omega) he
-    omega
 
 /-! ## Blocks in a body -/
 
