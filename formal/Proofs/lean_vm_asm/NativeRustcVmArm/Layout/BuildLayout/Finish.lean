@@ -19,6 +19,7 @@ open NativeVm.Model NativeRustcVm.Layout LeanVM.Protocol.Verifier NativeVm.Math.
 open NativeRustcVm (WordAt WordsAt addr_add_add addr_add_zero toNat_add_ofNat)
 open NativeRustcVmArm.Arrays (Body calleeRegs inSlots keepsAll restores)
 open NativeRustcVm.Transcript (off)
+open NativeRustcVm.Layout.BuildLayout
 
 public section
 
@@ -36,9 +37,6 @@ theorem PlacementWAt.of_same {d d' : Mem 64} {a : BitVec 64} {p : Option Placeme
     exact ⟨WordAt.of_same h0 hs (by decide), h1, h2,
       WordAt.of_same h3 (hs.sub (o := 8) (k := 8) (by decide)) (Nat.le_refl _),
       WordAt.of_same h4 (hs.sub (o := 16) (k := 8) (by decide)) (Nat.le_refl _)⟩
-
-theorem getElem_getD {xs : Array Nat} {t : Nat} (h : t < xs.size) : xs[t] = xs.getD t 0 := by
-  simp [Array.getD, h]
 
 /-- **The layout** from the words `build_layout` stored. -/
 theorem layoutWAt_of {d : Mem 64} {a : BitVec 64} {lm lb : Nat}
@@ -98,16 +96,6 @@ theorem callee_not_top {m0 st : MachineData} {n' : Nat} (hsp1 : 1792 ≤ m0.regs
   have hnw : NoWrap (stackBelow st n') n' := by
     unfold NoWrap; rw [e2]; have := m0.regs.SP.toNat_lt; omega
   exact not_top_of_low (by omega) hnw (by rw [e2]; omega) h
-
-omit [Host] in
-theorem cols_lt {lm lb : Nat} {rows : Array Nat} (hrs : rows.size = 6) (hlm : lm ≤ 30)
-    (hlb : lb ≤ 30) (hr : ∀ t < 6, rows.getD t 0 ≤ 2 ^ 30) :
-    ∀ x ∈ columnKappas lm lb (heightsF rows), x ≤ 36 := by
-  intro x hx
-  obtain ⟨i, hi, rfl⟩ := Array.getElem_of_mem hx
-  have hi' : i < 208 := by rw [columnKappas_size'] at hi; exact hi
-  rw [getElem_getD hi, columnKappas_getD _ _ _ hi']
-  exact kapF_le hlm hlb (fun t ht ↦ heights_le hrs hr ht) i
 
 /-- **`placements_of`, the stack's log-size and lanes, the return.** -/
 theorem finish (hp : Placed code k)
@@ -262,17 +250,17 @@ theorem finish (hp : Placed code k)
   obtain ⟨k17, m17, r17, x17⟩ := Arrays.after_eq run_b17 ▸ b17_keeps
   have hwf2 := finWf hb2
   have hm2 := finMatch hb2 h22'
-  have hl1272 : (Env.ofMachine st2.data [(ll m0, 128), (fb m0, 1792)]).load 1 1672 8 = 1#64 :=
+  have hload : (Env.ofMachine st2.data [(ll m0, 128), (fb m0, 1792)]).load 1 1672 8 = 1#64 :=
     Layout.load_word (v := 1) h0
   refine exec_at (infix_of b17_in_code (by simp [b17]) hp) run_b17 hwf2 (pc_of hpc2 rfl) hm2
     fun st3 hm3 hpc3 ↦ ?_
   have hb3 := hb2.of_block hm2 hm3 hwf2 rfl k17
   have hk3 := Arrays.regs_eq_of hm2 hm3 _ r17
   have hd3 : st3.data.dmem = st2.data.dmem := hm3.dmem_eq hwf2 m17
-  have hx03 : st3.data.regs.X0 = 1 := UInt64.toBitVec_inj.mp ((hm3.regs .X0 _ x17).trans hl1272)
+  have hx03 : st3.data.regs.X0 = 1 := UInt64.toBitVec_inj.mp ((hm3.regs .X0 _ x17).trans hload)
   simp only [PcOk] at hpc3
   sym_simp at hpc3
-  rw [hl1272] at hpc3
+  rw [hload] at hpc3
   have hpc4 := pc_of ((Arrays.pc_cond hpc3).2 (by decide)) (show k + NativeRustcVmArm.Vm.BuildLayout.b17Offset + b17.length = k + NativeRustcVmArm.Vm.BuildLayout.b18Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.BuildLayout.b17_next])
   -- `b18`: the stack's log-size and lanes
   have h22'' : st3.data.regs.getXReg .X22 = m0.regs.X3 := by rw [hk3 .X22 (by simp [cs])]; exact h22'
@@ -286,10 +274,10 @@ theorem finish (hp : Placed code k)
       (Nat.le_refl _) (by unfold layoutBytes placementBytes columnCountW; omega))
     k18 i18 (by have := hF.lay_apart (o := 0) (n := 128) (by decide) (by decide); rwa [addr_add_zero] at this)
     slots_le (by decide)
-  have e1696 : off (fb m0 + BitVec.ofNat 64 1672) 8 = fb m0 + BitVec.ofNat 64 1680 := addr_add_add ..
-  have e1704 : off (fb m0 + BitVec.ofNat 64 1672) 16 = fb m0 + BitVec.ofNat 64 1688 := addr_add_add ..
-  rw [e1696] at h8
-  rw [e1704] at h16
+  have elog : off (fb m0 + BitVec.ofNat 64 1672) 8 = fb m0 + BitVec.ofNat 64 1680 := addr_add_add ..
+  have elanes : off (fb m0 + BitVec.ofNat 64 1672) 16 = fb m0 + BitVec.ofNat 64 1688 := addr_add_add ..
+  rw [elog] at h8
+  rw [elanes] at h16
   have hpl3 := layoutF_placements lm lb rows
   have hW4 : Ws st4.data.dmem (ll m0) ((16, (layoutF lm lb rows).stackLog.toUInt64) ::
       (24, (layoutF lm lb rows).stackLanes.toUInt64) :: wsK lm lb rows) := by

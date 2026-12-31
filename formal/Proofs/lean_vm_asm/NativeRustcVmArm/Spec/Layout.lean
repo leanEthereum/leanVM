@@ -127,12 +127,6 @@ def natWords (xs : Array Nat) : List UInt64 := xs.toList.map Nat.toUInt64
 /-- `stack_point`'s output: `68` elements of `E`. -/
 def stackPointOut : Nat := 68
 
-/-- The `[usize; 208]` `column_kappas` returns and `placements_of` reads. -/
-def kappasBytes : Nat := 8 * columnCountW
-
-/-- `LayoutW.placements`' bytes. -/
-def placementsBytes : Nat := placementBytes * columnCountW
-
 /-- `read_ood`'s and `read_announced_sizes`' `TState` reads `stack_log ≤ 32`. -/
 abbrev maxStackLog : Nat := stackCap
 

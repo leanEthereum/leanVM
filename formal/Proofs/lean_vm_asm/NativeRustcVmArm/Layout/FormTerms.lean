@@ -35,8 +35,6 @@ theorem size_formAt {i : Nat} (h : i < NativeRustcVm.Data.allForms.length) :
     (formAt i).size = NativeRustcVm.Data.allForms[i].terms.length := by
   simp [formAt_of_lt h, FormW.ofForm]
 
-theorem toBitVec_toUInt64 (n : Nat) : n.toUInt64.toBitVec = BitVec.ofNat 64 n := rfl
-
 /-- `b1`'s checks pass on a span inside `TERMS`: its end does not wrap, and is below `1088`. -/
 theorem span_ult (s l : Nat) (h : s + l ≤ 1087) :
     (BitVec.ofNat 64 l + BitVec.ofNat 64 s).ult (BitVec.ofNat 64 s) = false ∧

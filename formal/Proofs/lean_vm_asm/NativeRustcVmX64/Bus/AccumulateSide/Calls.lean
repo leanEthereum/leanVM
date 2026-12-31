@@ -23,9 +23,6 @@ theorem apart_sub {a b : BitVec 64} {n N o l : Nat} (h : Apart a n b N)
   rw [toNat_off (by omega)]
   omega
 
-theorem not_inRange_nil {a q : BitVec 64} : ¬ NativeRustcVm.InRange a 0 q := fun h ↦ by
-  unfold NativeRustcVm.InRange at h; omega
-
 variable [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
   {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData}
 

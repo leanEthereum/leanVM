@@ -20,6 +20,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.BuildLayout NativeRus
 open NativeRustcVm.Transcript NativeRustcVmX64.Layout.BuildFrame
 open NativeVm.Model NativeRustcVm.Layout LeanVM LeanVM.Protocol.Verifier NativeVm.Math.Layout
 open NativeRustcVm (WordAt WordsAt wordOf)
+open NativeRustcVm.Layout.BuildLayout
 
 @[expose] public section
 
@@ -57,7 +58,6 @@ end
 public section
 
 theorem SS_eq : buildLayoutStack = 6992 := rfl
-theorem layoutBytes_eq : layoutBytes = 5120 := rfl
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1776 := by decide
 theorem slots_ge : ∀ p ∈ slots, 1728 ≤ p.1 := by decide
 theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
@@ -67,9 +67,6 @@ theorem kreg [Labels] {d d' : MachineData} {rs0 : List (BitVec 64 × Nat)} {vs :
     {ret : BitVec 64} {Sy : SState} (hm : Match (Env.ofMachine d rs0 vs ret) Sy d')
     {rs : List Reg64} (h : Keeps Sy rs = true) {r : Reg64} (hr : r ∈ rs) : reg d' r = reg d r :=
   keeps_reg hm h hr
-
-theorem lit_toNat {c : Nat} (h : c < 2 ^ 64) : (BitVec.ofNat 64 c).toNat = c :=
-  NativeRustcVm.toNat_ofNat_of_lt h
 
 /-- A branch on a condition the executor evaluates to `decide P`. -/
 theorem pc_of {pc a b : Int64} {c : Bool} {P : Prop} [Decidable P]
@@ -263,12 +260,6 @@ theorem Facts.sb_toNat (hF : Facts bc m0) : (stackBelow m0 6992).toNat = (rspOf 
   stackBelow_toNat hF.rsp.1
 
 theorem Facts.lnw (hF : Facts bc m0) : (ll m0).toNat + 5120 ≤ 2 ^ 64 := hF.lr.2
-
-/-- The layout's first `128` bytes, mapped and not wrapping in a body. -/
-theorem Facts.lay (hF : Facts bc m0) {o : Nat} {d : MachineData} (hb : B m0 o d) :
-    NativeRustcVm.Mapped d.dmem (ll m0) 128 ∧ NativeRustcVm.NoWrap (ll m0) 128 :=
-  ⟨Mapped.keeps (fun i hi ↦ hF.lr.1 i (by rw [layoutBytes_eq]; omega)) hb.fr.kept,
-    by have := hF.lnw; unfold NativeRustcVm.NoWrap; omega⟩
 
 /-- The layout apart from the frame. -/
 theorem Facts.lay_apart (hF : Facts bc m0) {n : Nat} (hn : n ≤ 5120) :

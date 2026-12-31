@@ -12,6 +12,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm
 open NativeVm.Model NativeRustcVm.Tables NativeRustcVmX64.Tables.Body NativeRustcVmX64.Sumcheck
 open NativeRustcVmX64.Vm.TableTerms
 open NativeRustcVm (EWAt EWsAt ewOf ewsOf Apart)
+open NativeRustcVm.Tables.TableTerms
 
 @[expose] public section
 

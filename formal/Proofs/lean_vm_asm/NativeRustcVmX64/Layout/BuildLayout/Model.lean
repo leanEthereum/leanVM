@@ -1,6 +1,7 @@
 module
 
 public import NativeVm.Math.Layout
+public import NativeRustcVm.Layout.BuildLayout
 public import NativeRustcVmX64.Spec.Layout
 public import NativeRustcVm.Arrays.ReadLemmas
 public import NativeRustcVm.Transcript.Frame
@@ -18,6 +19,7 @@ namespace NativeRustcVmX64.Layout.BuildLayout
 open NativeRustcX64 NativeVm.Model NativeRustcVm.Layout LeanVM.Protocol.Verifier LeanVM
 open NativeVm.Math.Layout NativeRustcVm.Transcript
 open NativeRustcVm (WordAt WordsAt wordOf)
+open NativeRustcVm.Layout.BuildLayout
 
 @[expose] public section
 
@@ -39,15 +41,9 @@ abbrev Chk (m0 : MachineData) : Prop :=
   5 ≤ bitLength (nN m0) ∧ 1 ≤ lmN m0 ∧ lmN m0 ≤ 30 ∧
     (∀ t < 6, (rowW m0 t).toNat ≤ 2 ^ 30) ∧ bitLength (nN m0) - 5 ≤ 30
 
-/-- The length a power of two. -/
-abbrev Pow2 (n : Nat) : Prop := 0 < n ∧ n &&& (n - 1) = 0
-
 /-- The words `ws` (offset, value) from `b`. -/
 def Ws (d : Mem 64) (b : BitVec 64) (ws : List (Nat × UInt64)) : Prop :=
   ∀ p ∈ ws, WordAt d (off b p.1) p.2
-
-/-- A table's height word, from its row count. -/
-abbrev hgt (rows : Array Nat) (t : Nat) : UInt64 := (bitLength (rows.getD t 0 - 1)).toUInt64
 
 /-- The words `b9` to `b15` store. -/
 abbrev wsK (lm lb : Nat) (rows : Array Nat) : List (Nat × UInt64) :=
@@ -84,16 +80,8 @@ theorem pow2_test (x : BitVec 64) :
     simp only [Bool.or_eq_true, decide_eq_true_eq, Pow2]
     omega
 
-theorem busBits_eq : busBits = 4 := rfl
-
-theorem bitLength_pos {n : Nat} (h : 0 < n) : 1 ≤ bitLength n := by
-  unfold bitLength; split <;> omega
-
 theorem toNat_toUInt64 {x : Nat} (h : x < 2 ^ 64) : x.toUInt64.toNat = x := by
   rw [Nat.toUInt64, UInt64.toNat_ofNat', Nat.mod_eq_of_lt h]
-
-theorem getElem_getD {xs : Array Nat} {t : Nat} (h : t < xs.size) : xs[t] = xs.getD t 0 := by
-  simp [Array.getD, h]
 
 /-! ## The rows -/
 
@@ -141,25 +129,6 @@ theorem Ws.get {d : Mem 64} {b : BitVec 64} {ws : List (Nat × UInt64)} (h : Ws 
     {o : Nat} {v : UInt64} (hp : (o, v) ∈ ws) : WordAt d (off b o) v :=
   h (o, v) hp
 
-theorem heights_le {rows : Array Nat} (hs : rows.size = 6) (hr : ∀ t < 6, rows.getD t 0 ≤ 2 ^ 30)
-    {t : Nat} (ht : t < 6) : (heightsF rows).getD t 0 ≤ 30 := by
-  rw [heightsF_getD hs ht]
-  have := log2Ceil_le (hr t ht)
-  unfold floorF
-  split_ifs <;> omega
-
-theorem hgt_eq {rows : Array Nat} (hrs : rows.size = 6) {t : Nat} (ht : t < 5) :
-    hgt rows t = ((heightsF rows).getD t 0).toUInt64 := by
-  rw [heightsF_getD hrs (by omega)]
-  unfold floorF
-  simp only [show ¬t = 5 by omega, ↓reduceIte, Nat.max_zero]
-  rfl
-
-theorem hgt5_eq {rows : Array Nat} (hrs : rows.size = 6) :
-    (max (bitLength (rows.getD 5 0 - 1)) 9).toUInt64 = ((heightsF rows).getD 5 0).toUInt64 := by
-  rw [heightsF_getD hrs (by omega)]
-  rfl
-
 /-- Numbers from words at `a + 8 t`. -/
 theorem wordsAt_natWords {d : Mem 64} {a : BitVec 64} {xs : Array Nat}
     (h : ∀ t (ht : t < xs.size), WordAt d (off a (8 * t)) xs[t].toUInt64) :
@@ -197,23 +166,6 @@ theorem natsOf_of_words {m : MachineData} {a : BitVec 64} {xs : Array Nat} {n : 
   apply Array.ext (by simp [natWords, hn]) fun i h1 h2 ↦ ?_
   simp only [natWords, List.getElem_toArray, List.getElem_map, Array.getElem_toList]
   exact toNat_toUInt64 (hlt _ (Array.getElem_mem _))
-
-theorem heights_lt {rows : Array Nat} (hrs : rows.size = 6) (hr : ∀ t < 6, rows.getD t 0 ≤ 2 ^ 30) :
-    ∀ x ∈ heightsF rows, x < 2 ^ 64 := by
-  intro x hx
-  obtain ⟨i, hi, rfl⟩ := Array.getElem_of_mem hx
-  have := heights_le hrs hr (t := i) (by rw [heightsF_size hrs] at hi; exact hi)
-  simp [Array.getD, hi] at this
-  omega
-
-theorem cols_lt {lm lb : Nat} {rows : Array Nat} (hrs : rows.size = 6) (hlm : lm ≤ 30)
-    (hlb : lb ≤ 30) (hr : ∀ t < 6, rows.getD t 0 ≤ 2 ^ 30) :
-    ∀ x ∈ columnKappas lm lb (heightsF rows), x ≤ 36 := by
-  intro x hx
-  obtain ⟨i, hi, rfl⟩ := Array.getElem_of_mem hx
-  have hi' : i < 208 := by rw [columnKappas_size'] at hi; exact hi
-  rw [getElem_getD hi, columnKappas_getD _ _ _ hi']
-  exact kapF_le hlm hlb (fun t ht ↦ heights_le hrs hr ht) i
 
 /-- **The layout** from the words `build_layout` stored. -/
 theorem layoutWAt_of {d : Mem 64} {a : BitVec 64} {lm lb : Nat}

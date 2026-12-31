@@ -57,7 +57,7 @@ theorem turn2 (hp : Placed code k) (hF : Facts m0) {i : Nat} (hi : i < 106) {st 
   have hrsp := hF.rsp
   have hbl : i < blockList.length := by rw [blockList_length]; exact hi
   set c := blockList[i] with hc
-  have hc194 : c < 208 := lt_of_mem_blockList (List.getElem_mem _)
+  have hclt : c < 208 := lt_of_mem_blockList (List.getElem_mem _)
   have hfb := hF.fb_toNat
   -- `b16`: `c = block_cols[i]`
   have p0 := hF.part (o := 880 + 8 * i) (l := 8) hI.b (by omega)
@@ -174,7 +174,7 @@ theorem turn2 (hp : Placed code k) (hF : Facts m0) {i : Nat} (hi : i < 106) {st 
         · have hne : blockList[q]'(by rw [blockList_length]; exact hq) ≠ c := fun he ↦ by
             have := (List.Nodup.getElem_inj_iff hnd).mp he
             omega
-          have hq194 : blockList[q]'(by rw [blockList_length]; exact hq) < 208 :=
+          have hqlt : blockList[q]'(by rw [blockList_length]; exact hq) < 208 :=
             lt_of_mem_blockList (List.getElem_mem _)
           exact keep (by omega) (by omega) (hd1 ▸ hI.done q hq h')
         · obtain rfl : q = i := by omega

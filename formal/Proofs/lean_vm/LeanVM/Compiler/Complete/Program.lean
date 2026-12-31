@@ -81,9 +81,9 @@ def fnOf (f : FnId) : Option (TracedFn × Placed) :=
   | some tf, some pf => some (tf, pf)
   | _, _ => none
 
-/-- The words an untaken call of `tf` reserves (`emitCall`'s `allocLoopFrames` tail): its header,
+/-- The words an untaken call of `tf` reserves (`emitCall`'s `allocLoopFrames` tail): its return target,
 its own pointer and its arguments. -/
-def tailB (tf : TracedFn) : ℕ := 2 + tf.core.params.length + 1
+def tailB (tf : TracedFn) : ℕ := 3 + tf.core.params.length
 
 /-- **The back end's frame size** of `f`: a function's frame in the layout; at the tail key of a
 function (`Memory.tailKey`, its phantom's frame), the words its untaken call reserves. -/

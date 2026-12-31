@@ -25,6 +25,8 @@ import LeanVM.Facts.LayoutNumbers
   four, the bytecode's, `q_keccak`'s (`h₅ + 6`), then each table's columns (`tables_shape`).
 * `stackedColumns_eq`: the stacked columns, all but `KECCAK`'s input lanes, its columns with a
   `q_keccak` slot and its virtual columns: global columns `0 … 70`, `85 … 88` and `177 … 207`.
+* `keccakVirtualColumns_eq`, `keccakSlot_eq`: the virtual columns and a column's `q_keccak` slot
+  (`slotOfCol`), by the layout's positions.
 * **`stackLog_columnKappas`**: the stack's log-size is `log2Ceil` of
   `4·2^ℓ_m + 2^ℓ_b + 2^(h₅+6) + 15·2^h₀ + 15·2^h₁ + 8·2^h₂ + 13·2^h₃ + 14·2^h₄ + 35·2^h₅`
   (`stackSum_columnKappas`), at least `2^16`.
@@ -97,6 +99,41 @@ theorem stackedColumns_eq :
     (List.range lit% nGlobalCols).filter (fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakVirtualColumns) =
       List.range 71 ++ [85, 86, 87, 88] ++ (List.range 31).map (· + 177) := by
   decide +kernel
+
+/-! ## The `KECCAK` columns off the stack -/
+
+/-- `KECCAK`'s virtual columns (the output words, then the input words) are the global columns from
+`keccakOutAt` up to `keccakCntAt`. -/
+theorem keccakVirtualColumns_eq :
+    keccakVirtualColumns = (List.range lit% (keccakCnt - keccakOut)).map (lit% keccakOutAt + ·) := by
+  decide +kernel
+
+/-- A global column's `q_keccak` slot (`keccakSlot`) in closed form: lane `l`'s for input lane `l`
+(the global columns from `keccakInAt` up to `keccakOutAt`), `qkeccakSlots + k` for the `KECCAK`
+table's column `k < qkeccakSpare` (global column `keccakBase + k`), none otherwise. -/
+@[expose] def slotOfCol (c : ℕ) : Option ℕ :=
+  if lit% keccakInAt ≤ c ∧ c < lit% keccakOutAt then some (c - lit% keccakInAt)
+  else if lit% keccakBase ≤ c ∧ c < lit% (keccakBase + qkeccakSpare) then
+    some (c - lit% (keccakBase - qkeccakSlots))
+  else none
+
+/-- `keccakSlot` is `slotOfCol`, at every column. -/
+theorem keccakSlot_eq (c : ℕ) : keccakSlot c = slotOfCol c := by
+  have hn : qkeccakSpare = lit% qkeccakSpare ∧ qkeccakSlots = lit% qkeccakSlots ∧
+      keccakIn = lit% keccakIn := by decide +kernel
+  unfold keccakSlot keccakSlotOf slotOfCol
+  rw [keccakBase_eq, hn.1, hn.2.1, hn.2.2, show keccakBase = lit% keccakBase from rfl]
+  by_cases h1 : lit% keccakBase ≤ c
+  · rw [ite_eq_left h1]
+    by_cases h2 : c - lit% keccakBase < lit% qkeccakSpare
+    · rw [ite_eq_left h2, ite_eq_right (by omega), ite_eq_left (by omega)]
+      exact congrArg some (by omega)
+    · rw [ite_eq_right h2]
+      by_cases h3 : lit% keccakInAt ≤ c ∧ c < lit% keccakOutAt
+      · rw [ite_eq_left h3, ite_eq_left (by omega)]
+        exact congrArg some (by omega)
+      · rw [ite_eq_right h3, ite_eq_right (by omega), ite_eq_right (by omega)]
+  · rw [ite_eq_right h1, ite_eq_right (by omega), ite_eq_right (by omega)]
 
 /-! ## The stack's size -/
 

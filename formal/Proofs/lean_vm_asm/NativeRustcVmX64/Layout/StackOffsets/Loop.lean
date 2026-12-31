@@ -8,7 +8,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.InsertionSortOfStackOffsets.Names
 
 `b13` calls `insertion_sort` on the order array (`sorted`): the order array then holds the
 model's `ord`, and `b14` starts the main loop. At its head `NativeRustcVmX64.Vm.StackOffsets.label_14` (`b18`, `Loop m0 j`)
-the first `j` blocks of the order are placed (`OutAt`), RDX their total (`P m0 j`), RSI `8 j`.
+the first `j` blocks of the order are placed (`OutAt`), RDX their total (`P`), RSI `8 j`.
 A turn (`step`): `b19` loads `i = order[j]`, `b20` stores the total at `offsets[i]`, `b21` loads
 `sizes[i]` and fails past `63` (`Fail`), `b17` adds `2 ^ size`, failing on a carry. With
 `j = n`, `b18` leaves for `NativeRustcVmX64.Vm.StackOffsets.label_22` (`End`).
@@ -20,6 +20,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm
 open NativeRustcVmX64.Vm.StackOffsets NativeRustcVmX64.Layout.BuildFrame
 open NativeRustcVm (WordAt WordsAt wordOf)
 open NativeRustcVm.Layout (OffsetsFit)
+open NativeRustcVm.Layout.StackOffsets
 
 @[expose] public section
 
@@ -30,9 +31,9 @@ structure Loop (m0 : MachineData) (j : Nat) (d : MachineData) : Prop where
   le : j ≤ n m0
   rsi : (reg d .rsi).toNat = 8 * j
   rbp : reg d .rbp = BitVec.ofNat 64 (8 * n m0)
-  rdx : (reg d .rdx).toNat = (P m0 j).2
+  rdx : (reg d .rdx).toNat = (P (n m0) (sizes m0) j).2
   rax : reg d .rax = 0#64
-  ordw : WordsAt d.dmem (ob m0) (natWords (ord m0))
+  ordw : WordsAt d.dmem (ob m0) (natWords (ord (n m0) (sizes m0)))
   out : OutAt m0 j d.dmem
 
 /-- **A failure**: at `b22`, the blocks not fitting. -/

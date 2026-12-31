@@ -10,7 +10,7 @@ module
 import LeanVM.Guest.B1.Placement.Kappas
 public import LeanVM.Guest.B1.Terminal.Template
 public import LeanVM.Guest.B1.Placement.InterfaceP
-import LeanVM.Facts.Layout
+public import LeanVM.Facts.Layout
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Ring
@@ -35,31 +35,13 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- `KECCAK`'s virtual columns (the output and input words) are the global columns from
-`keccakOutAt` on. -/
-theorem keccakVirtualColumns_eq : keccakVirtualColumns = (List.range 63).map (lit% keccakOutAt + ·) := by
-  decide +kernel
-
-/-- The `q_keccak` slots of the global columns (`keccakSlot`): the input lanes, from `keccakInAt` up
-to `keccakOutAt`, at slots `0 .. 24`, `KECCAK`'s first `qkeccakSpare` committed columns, from
-`keccakBase`, at the slots from `qkeccakSlots` on. -/
-def slotOfCol (c : ℕ) : Option ℕ :=
-  if lit% keccakInAt ≤ c ∧ c < lit% keccakOutAt then some (c - lit% keccakInAt)
-  else if lit% keccakBase ≤ c ∧ c < lit% (keccakBase + qkeccakSpare) then
-    some (c - lit% (keccakBase - qkeccakSlots))
-  else none
-
-theorem keccakSlot_eq_all :
-    (List.range Tables.nGlobalCols).all (fun c ↦ keccakSlot c == slotOfCol c) = true := by
-  decide +kernel
-
-theorem keccakSlot_eq {c : ℕ} (hc : c < Tables.nGlobalCols) : keccakSlot c = slotOfCol c := by
-  have := List.all_eq_true.mp keccakSlot_eq_all c (List.mem_range.mpr hc)
-  simpa using this
-
-/-- Committed column `cc`'s global column: `0 .. 70`, then `KECCAK`'s other committed columns
-`85 .. 88`, then its columns past the virtual ones, `177 .. 207`. -/
-def colOfCommitted (cc : ℕ) : ℕ := if cc < 71 then cc else if cc < 75 then cc + 14 else cc + 102
+/-- Committed column `cc`'s global column: itself below `keccakBase`, then `KECCAK`'s committed
+columns between its `qkeccakSpare` slotted ones and its input lanes, then its columns from
+`keccakCntAt` on, past the virtual ones. -/
+def colOfCommitted (cc : ℕ) : ℕ :=
+  if cc < lit% keccakBase then cc
+  else if cc < lit% (keccakInAt - qkeccakSpare) then cc + lit% qkeccakSpare
+  else cc + lit% (keccakCntAt - (keccakInAt - qkeccakSpare))
 
 theorem committedCols_idxOf_all :
     (List.range Tables.nCommittedCols).all
@@ -150,7 +132,7 @@ theorem placement_committed {layout : Layout} {kappas : List ℕ}
   have hg := committedCols_getD hcc
   obtain ⟨hglt, hs, ho⟩ := colOfCommitted_facts hcc
   rw [← hg] at hglt hs ho
-  rw [Layout.placement, hP, placementsOf_getD _ (by rw [hl]; exact hglt), keccakSlot_eq hglt, hs, hl,
+  rw [Layout.placement, hP, placementsOf_getD _ (by rw [hl]; exact hglt), keccakSlot_eq, hs, hl,
     committedCols_idxOf hcc]
   simp only [ho, ↓reduceIte, Option.getD_some]
   have hlen : cc < (Tables.committedCols Tables.nGlobalCols).length := by
@@ -171,7 +153,7 @@ theorem placement_slot {layout : Layout} {kappas : List ℕ} (hl : kappas.length
           s * 2 ^ kappas.getD g 0) := by
   have h5 := committedCols_idxOf (cc := 5) (by decide)
   rw [committedCols_getD (by decide)] at h5
-  rw [Layout.placement, hP, placementsOf_getD _ (by rw [hl]; exact hg), keccakSlot_eq hg, hs, hl]
+  rw [Layout.placement, hP, placementsOf_getD _ (by rw [hl]; exact hg), keccakSlot_eq, hs, hl]
   rw [show qkeccak = 5 from rfl, show colOfCommitted 5 = 5 from rfl] at *
   rw [h5]
   rfl

@@ -328,7 +328,7 @@ theorem frame_covers (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
       have htl : W.fsB (tailKey c.f) = World.tailB tf' := by
         rw [← hname]
         exact fsB_tailKey hnd (fun g hg => (hC g hg).short) htf'
-      obtain ⟨hsc, hpc⟩ := phantom_cell hH hL hJ hJt hfo' (by rw [htl, World.tailB]; omega)
+      obtain ⟨hsc, hpc⟩ := phantom_cell hH hL hJ hJt hfo' (by rw [htl, World.tailB])
       rw [← hcore'] at hpar'
       have hal : c.args.length = tf'.core.params.length := by
         simpa using (congrArg List.length hpar').symm

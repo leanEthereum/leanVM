@@ -129,12 +129,6 @@ def natsOf (m : MachineData) (a : BitVec 64) (n : Nat) : Array Nat :=
 /-- Numbers as `usize` words. -/
 def natWords (xs : Array Nat) : List UInt64 := xs.toList.map Nat.toUInt64
 
-/-- The `[usize; 208]` `column_kappas` returns, `placements_of` reads. -/
-def kappasBytes : Nat := 8 * columnCountW
-
-/-- `LayoutW.placements`' bytes. -/
-def placementsBytes : Nat := placementBytes * columnCountW
-
 /-- `read_ood`'s and `read_announced_sizes`' `TState` reads `stack_log ≤ 32`. -/
 abbrev maxStackLog : Nat := stackCap
 

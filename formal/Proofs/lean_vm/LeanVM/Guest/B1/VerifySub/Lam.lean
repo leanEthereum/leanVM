@@ -103,12 +103,12 @@ theorem claim_load {sc : List ColumnClaim} (hcl : sc.length = lit% Tables.nClaim
 
 /-! ## The target -/
 
-theorem virtN_eq : Tables.virtN = 63 := by decide +kernel
+theorem virtN_eq : Tables.virtN = lit% Tables.virtN := by decide +kernel
 
 theorem vsBatched_eq : vsBatched = lit% vsBatched := by
   rw [vsBatched, virtN_eq]; decide
 
-theorem vsKept_eq (i : ℕ) : vsKept i = if i < lit% Tables.virtAt then i else i + 63 := by
+theorem vsKept_eq (i : ℕ) : vsKept i = if i < lit% Tables.virtAt then i else i + lit% Tables.virtN := by
   rw [vsKept, virtN_eq]
 
 /-- The batching's steps from claim `j`. -/
@@ -185,7 +185,7 @@ theorem vsLamT_holds (hz : PadRunOk σ 7) {S : KeccakState} (hc : (vRun 839 5).m
     · simp only [hi, ↓reduceIte]
       rw [List.getElem_append_right (by simp [hcl]; omega), List.getElem_drop]
       simp only [List.length_take, hcl, show min lit% Tables.virtAt lit% Tables.nClaims = lit% Tables.virtAt from rfl,
-        show lit% Tables.virtEnd + (i - lit% Tables.virtAt) = i + 63 by omega]
+        show lit% Tables.virtEnd + (i - lit% Tables.virtAt) = i + lit% Tables.virtN by omega]
   -- the powers
   have hp : powers lam lit% (vsBatched + 2) =
       1 :: (powersFrom (lam ^ (0 + 1)) lam lit% vsBatched ++ powersFrom (lam ^ (0 + 1) * lam ^ lit% vsBatched) lam 1) := by
