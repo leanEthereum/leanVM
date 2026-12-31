@@ -205,8 +205,8 @@ theorem lvl_out {c0 : ℕ} (h : (lvlKec c0).Holds rd σ) {l r : LeanPcs.Digest32
   rw [List.map_append, hc, keccakHolds_noVal (by rfl)] at hk
   obtain ⟨-, -, hw⟩ := hk
   have e : ∀ s : List E,
-      stateOfCells (cells13 (capPairCells l r ++ s)) shFlagsL.odd = LeanPcs.pairBlock l r := fun s => by
-    rw [show cells13 (capPairCells l r ++ s) = cells13 (capPairCells l r) from
+      stateOfCells (cellsOf (capPairCells l r ++ s)) shFlagsL.odd = LeanPcs.pairBlock l r := fun s => by
+    rw [show cellsOf (capPairCells l r ++ s) = cellsOf (capPairCells l r) from
       funext fun c => by fin_cases c <;> rfl]
     exact stateOfCells_capPairCells l r
   rw [e] at hw

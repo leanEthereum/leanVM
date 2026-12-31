@@ -169,7 +169,7 @@ theorem pair_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
   have htop := hst.2.1
   have hlt := hI.lt
   have hev := hI.even
-  have hmb : bl.length ≤ 56 := hblmax
+  have hmb : bl.length ≤ 52 := hblmax
   have hn54 := pre_n hpre'
   have hbase : (fb m0).toNat = (rspOf m0).toNat - 2000 := stackBelow_toNat (by omega)
   have hnwF := frame_noWrap hst hN
@@ -202,7 +202,7 @@ theorem pair_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
     rw [hoff o (by omega)]
     omega
   set i0 := nf m0 + i with hi0
-  have hi54 : i0 + 2 ≤ 60 := by omega
+  have hi54 : i0 + 2 ≤ 56 := by omega
   have hrv : ∀ (st' st'' : MachineData), (∀ r, calleeSaved r = true →
       slots.any (·.2 == r) = false → reg st'' r = reg st' r) := fun _ _ r h h' ↦ regs_vac r h h'
   have hsl1 : ∀ a n, a + n ≤ 1952 → ∀ p ∈ slots, a + n ≤ p.1 := fun a n h p hp ↦ by

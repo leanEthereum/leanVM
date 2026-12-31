@@ -75,7 +75,7 @@ theorem readAnnouncedSizes_spec (hp : Placed code k)
   rw [hz0, hn0] at hsoZ
   have hAnnFrame : ∀ q, NativeRustcVm.InRange zs 192 q → NativeRustcVm.InRange (fb m0) 288 q :=
     fun q hq ↦ inRange_of_off (c.noWrap_frame.mono (by decide)) (by decide) hq
-  have hAnnMiss : ∀ j, 248 ≤ j → j < 296 → ¬ NativeRustcVm.InRange zs 192 (off (fb m0) j) := by
+  have hAnnMiss : ∀ j, 637 ≤ j → j < 296 → ¬ NativeRustcVm.InRange zs 192 (off (fb m0) j) := by
     intro j h1 h2 hq
     have hq' : NativeRustcVm.InRange (off (fb m0) 56) 192 (off (fb m0) j) := hq
     rw [inRange_off_iff (by omega) (by decide)] at hq'; omega
@@ -129,7 +129,7 @@ theorem readAnnouncedSizes_spec (hp : Placed code k)
   have hso2' : NativeRustcVm.SameOutside st1.data.dmem st2.data.dmem (fun q ↦
       NativeRustcVm.InRange zs 192 q ∨ NativeRustcVm.InRange (tA m0) tstateBytes q ∨
         NativeRustcVm.InRange (stackBelow st1.data readScalarsStack) readScalarsStack q) := hso2
-  have hMiss : ∀ j, 248 ≤ j → j < 296 → ¬ (NativeRustcVm.InRange zs 192 (off (fb m0) j) ∨
+  have hMiss : ∀ j, 637 ≤ j → j < 296 → ¬ (NativeRustcVm.InRange zs 192 (off (fb m0) j) ∨
       NativeRustcVm.InRange (tA m0) tstateBytes (off (fb m0) j) ∨
       NativeRustcVm.InRange (stackBelow st1.data readScalarsStack) readScalarsStack (off (fb m0) j)) := by
     intro j h1 h2 hz

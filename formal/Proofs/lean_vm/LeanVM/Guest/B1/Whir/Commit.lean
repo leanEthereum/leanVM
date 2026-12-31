@@ -152,14 +152,6 @@ theorem runOf_cap {out : ℕ} {S : KeccakState} (h : RunOf σ (osRun out 13) S) 
   simp only [osRun, List.getElem_map, List.getElem_range]
   rw [e j h1, List.getD_eq_getElem _ _ (by simp [capOf]; omega)]
 
-/-- The padding run's zeros a permutation's value slots read. -/
-theorem padRunOk_zeros {z : ℕ} (hz : PadRunOk σ (z - 1)) (hz1 : 1 ≤ z) :
-    σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0 := by
-  obtain ⟨-, h0, h1, -⟩ := hz
-  rw [Nat.sub_add_cancel hz1] at h0
-  rw [show z - 1 + 2 = z + 1 by omega] at h1
-  exact ⟨h0, h1⟩
-
 theorem osPerm_len {k : ℕ} (hk4 : k ≤ 4) {xs : List ℕ} (hxl : xs.length = 2 * k) (z cap : ℕ) :
     (rateIns k (xs.map V.n) z ++ osRun cap 5).length = 13 := by
   rw [List.length_append, length_rateIns hk4 (by simp [hxl]) z]; simp [osRun]
@@ -171,13 +163,12 @@ theorem osPerm_run {k : ℕ} {xs : List ℕ} {z cap out : ℕ} {S : KeccakState}
     (hk : ps.length = k) (hk4 : k ≤ 4) (hxl : xs.length = 2 * k)
     (hx : xs.map (fun j ↦ σ (.n j)) = pendCells ps)
     (hz : PadRunOk σ (z - 1)) (hz1 : 1 ≤ z) (hc : (osRun cap 5).map σ = capOf S)
-    (h : StmtOk C rd σ (osPerm k xs z cap out)) (hk3 : k ≠ 3 := by simp) :
+    (h : StmtOk C rd σ (osPerm k xs z cap out)) :
     RunOf σ (osRun out 13) (⟨S, ps⟩ : Fs).perm := by
   subst hk
-  have ho := (holds_keccak_permA (rd := rd) (σ := σ) (osPerm_len hk4 hxl z cap) (by simp [osRun])
-    (padRunOk_zeros hz hz1)).mp h
+  have ho := (holds_keccak_fs (rd := rd) (σ := σ) (osPerm_len hk4 hxl z cap) (by simp [osRun])).mp h
   refine permA_carried (by simp [osRun]) ?_ ho.2
-  rw [List.map_append, hc, rateIns_words hk4 hk3 hz hz1]
+  rw [List.map_append, hc, rateIns_words hk4 (hz.zero hz1)]
   rw [List.take_of_length_le (by simp [hxl]), List.map_map]
   exact hx
 
@@ -186,24 +177,21 @@ the sponge of those words (`ofCap`) with the scalars `ps` waiting. -/
 theorem osPerm_loaded {k : ℕ} {xs : List ℕ} {z cap out : ℕ} {ps : List (E × ℕ)}
     (hk : ps.length = k) (hk4 : k ≤ 4) (hxl : xs.length = 2 * k)
     (hx : xs.map (fun j ↦ σ (.n j)) = pendCells ps)
-    (hz : PadRunOk σ (z - 1)) (hz1 : 1 ≤ z) (h : StmtOk C rd σ (osPerm k xs z cap out))
-    (hk3 : k ≠ 3 := by simp) :
+    (hz : PadRunOk σ (z - 1)) (hz1 : 1 ≤ z) (h : StmtOk C rd σ (osPerm k xs z cap out)) :
     RunOf σ (osRun out 13) (⟨ofCap ((osRun cap 5).map σ), ps⟩ : Fs).perm := by
   subst hk
-  have ho := (holds_keccak_permA (rd := rd) (σ := σ) (osPerm_len hk4 hxl z cap) (by simp [osRun])
-    (padRunOk_zeros hz hz1)).mp h
+  have ho := (holds_keccak_fs (rd := rd) (σ := σ) (osPerm_len hk4 hxl z cap) (by simp [osRun])).mp h
   refine permA_loaded (by simp [osRun]) ?_ ho.2
-  rw [List.map_append, rateIns_words hk4 hk3 hz hz1]
+  rw [List.map_append, rateIns_words hk4 (hz.zero hz1)]
   rw [List.take_of_length_le (by simp [hxl]), List.map_map]
   exact hx
 
 /-- **A permutation reads `KECCAK` cells**: the five state words it reads have their top limbs
 zero. -/
 theorem osPerm_cap_limb2 {k : ℕ} {xs : List ℕ} {z cap out : ℕ} (hk4 : k ≤ 4)
-    (hxl : xs.length = 2 * k) (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0)
+    (hxl : xs.length = 2 * k)
     (h : StmtOk C rd σ (osPerm k xs z cap out)) : ∀ j < 5, (σ (.n (cap + j))).limb 2 = 0 := by
-  have ho := (holds_keccak_permA (rd := rd) (σ := σ) (osPerm_len hk4 hxl z cap) (by simp [osRun])
-    hz).mp h
+  have ho := (holds_keccak_fs (rd := rd) (σ := σ) (osPerm_len hk4 hxl z cap) (by simp [osRun])).mp h
   intro j hj
   have := ho.1 ⟨8 + j, by omega⟩
   have h8 : (rateIns k (xs.map V.n) z).length = 8 := length_rateIns hk4 (by simp [hxl]) z
@@ -213,11 +201,11 @@ theorem osPerm_cap_limb2 {k : ℕ} {xs : List ℕ} {z cap out : ℕ} (hk4 : k �
 
 /-- **A two-scalar permutation reads `KECCAK` cells**: the scalars' first cells have their top
 limbs zero. -/
-theorem osPerm_two_limb2 {a b c d z cap out : ℕ} (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0)
+theorem osPerm_two_limb2 {a b c d z cap out : ℕ}
     (h : StmtOk C rd σ (osPerm 2 [a, b, c, d] z cap out)) :
     (σ (.n a)).limb 2 = 0 ∧ (σ (.n c)).limb 2 = 0 := by
-  have ho := (holds_keccak_permA (rd := rd) (σ := σ) (osPerm_len (k := 2) (by decide)
-    (xs := [a, b, c, d]) rfl z cap) (by simp [osRun]) hz).mp h
+  have ho := (holds_keccak_fs (rd := rd) (σ := σ) (osPerm_len (k := 2) (by decide)
+    (xs := [a, b, c, d]) rfl z cap) (by simp [osRun])).mp h
   exact ⟨by simpa [rateIns] using ho.1 ⟨0, by decide⟩, by simpa [rateIns] using ho.1 ⟨2, by decide⟩⟩
 
 /-- **A permutation's read words have zero top limbs** when the words they hold do. -/

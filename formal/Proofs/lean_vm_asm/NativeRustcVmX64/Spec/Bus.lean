@@ -240,7 +240,7 @@ def BusLayoutPre (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m : Machine
   let lay := reg m .r9; let N := busLayoutStack
   let nf := 8 * (reg m .rdx).toNat; let nb := 16 * bl.length
   StackOk m N ∧ (reg m .rdx).toNat ≤ 4 ∧ (∀ s ∈ natsOf m f (reg m .rdx).toNat, s ≤ 30) ∧
-    InOk m f nf N ∧ (bl.length = 49 ∨ bl.length = 56) ∧ bl.length ≤ maxBlocks ∧
+    InOk m f nf N ∧ (bl.length = 45 ∨ bl.length = 52) ∧ bl.length ≤ maxBlocks ∧
     (reg m .r8).toNat = bl.length ∧
     (∀ x ∈ bl, x.owner < nTables) ∧
     NativeRustcVm.BytesAt m.dmem b (bl.flatMap NativeRustcVm.Data.Block.bytes) ∧ InOk m b nb N ∧

@@ -114,9 +114,9 @@ def countCells (t : Digest320) (n : ℕ) : List E :=
   digestOdd t ++ [word n 0, 0, LeanPcs.padLo, 0, 0, LeanPcs.closeHi, 0, 0, 0, 0, 0, 0, 0, 0]
 
 theorem stateOfCells_countCells (t : Digest320) (n : ℕ) :
-    stateOfCells (cells13 (countCells t n)) true = countBlock t n := by
+    stateOfCells (cellsOf (countCells t n)) true = countBlock t n := by
   refine Vector.ext fun i hi => ?_
-  have h := lane_stateOfCells_nat (cells13 (countCells t n)) true i hi
+  have h := lane_stateOfCells_nat (cellsOf (countCells t n)) true i hi
   have hlane : ∀ S : KeccakState, Keccak.lane S i = S[i] := fun S => by
     simp [Keccak.lane, Array.getD, hi]
   rw [← hlane, h, ← hlane]

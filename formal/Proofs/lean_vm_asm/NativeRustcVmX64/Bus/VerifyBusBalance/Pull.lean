@@ -64,7 +64,7 @@ theorem active_acc (h : VerifyBusBalancePre a s0 L pub m0) (hacc : AccumulateSpe
       retOf st.data = next)
     {side ol : Nat} (hside : side < 3) {it : NativeRustcVm.Data.Item}
     (hit : it.bytes = (sideBlocks side).flatMap NativeRustcVm.Data.Block.bytes)
-    (hol : 88 ≤ ol) (hol' : ol + 984 ≤ 7216)
+    (hol : 88 ≤ ol) (hol' : ol + 920 ≤ 7216)
     {SL : BusLayoutW} (hSL : BusLayoutWAt st.data.dmem (loc m0 ol) SL)
     (hSz : SL.tables.size = (sideBlocks side).length)
     {F : Array (Array FormW)} (hF : FormsAt st.data.dmem (reg m0 .rcx) F) (hFit : FitsUpTo F side)

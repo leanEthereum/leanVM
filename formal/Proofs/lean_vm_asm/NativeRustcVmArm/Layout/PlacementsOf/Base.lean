@@ -84,8 +84,8 @@ theorem Facts.sp {m0 : MachineData} (hF : Facts m0) : 4288 ≤ m0.regs.SP.toNat 
   have : 4288 ≤ SS := by decide
   omega
 
-theorem Facts.κ_le {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 208) : κ m0 c ≤ 36 := by
-  have hs : (natsOf m0 m0.regs.X1 columnCountW).size = 208 := by simp [natsOf, columnCountW]
+theorem Facts.κ_le {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 261) : κ m0 c ≤ 36 := by
+  have hs : (natsOf m0 m0.regs.X1 columnCountW).size = 261 := by simp [natsOf, columnCountW]
   have := hF.kle _ (Array.getElem_mem (xs := natsOf m0 m0.regs.X1 columnCountW) (i := c)
     (by rw [hs]; exact hc))
   simpa [Array.getD, hs, hc] using this
@@ -136,7 +136,7 @@ theorem frame_apart_off {m0 : MachineData} (hF : Facts m0) {o n : Nat} (h : o + 
 /-! ## Reads -/
 
 /-- The log-sizes are as at the entry. -/
-theorem kap_same {m0 st : MachineData} (hF : Facts m0) (hb : Bd m0 st) {c : Nat} (hc : c < 208) :
+theorem kap_same {m0 st : MachineData} (hF : Facts m0) (hb : Bd m0 st) {c : Nat} (hc : c < 261) :
     wordOf st.dmem (kk m0 + BitVec.ofNat 64 (8 * c)) =
       wordOf m0.dmem (kk m0 + BitVec.ofNat 64 (8 * c)) :=
   NativeRustcVm.wordOf_congr fun i hi ↦ by
@@ -145,7 +145,7 @@ theorem kap_same {m0 st : MachineData} (hF : Facts m0) (hb : Bd m0 st) {c : Nat}
       (by unfold kappasBytes columnCountW; omega)
 
 omit [Labels] in
-theorem κ_eq (m0 : MachineData) {c : Nat} (hc : c < 208) :
+theorem κ_eq (m0 : MachineData) {c : Nat} (hc : c < 261) :
     κ m0 c = (wordOf m0.dmem (kk m0 + BitVec.ofNat 64 (8 * c))).toNat :=
   Layout.natsOf_getD m0 m0.regs.X1 hc
 

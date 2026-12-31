@@ -34,7 +34,7 @@ theorem tableSelector (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm j).1)
     {R : MachineState → Prop}
     (cont : ∀ m', St m0 (TV SL m0 L rows bl Fm j) tableEqKept m' →
-      NativeRustcVm.EWAt m'.dmem (frameWord m0 248) (tsl SL m0 j) →
+      NativeRustcVm.EWAt m'.dmem (frameWord m0 637) (tsl SL m0 j) →
       FormsAt m'.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm j).1 →
       Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b25Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b24Offset)⟩ := by
@@ -44,7 +44,7 @@ theorem tableSelector (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   let env := Env.ofMachine m ((base m0 F, F + 0) :: rs)
   have hok := (h.inputOk (a, busLayoutBytes) (by simp [a, inputs])).1
   have hmax := tableCountBound h
-  have hwf : env.WF := wf1 h hst.fr.kept (ROk.sub hok (by change 88 + 16 * j + 16 ≤ 984; omega) (by decide))
+  have hwf : env.WF := wf1 h hst.fr.kept (ROk.sub hok (by change 88 + 16 * j + 16 ≤ 920; omega) (by decide))
   have hptr : (m.regs.getXReg .X25).toBitVec = p + BitVec.ofNat 64 8 := by
     rw [Holds.regv hst.hd (i := 34) (by decide)]
     change a + BitVec.ofNat 64 (96 + 16 * j) = p + BitVec.ofNat 64 8
@@ -60,7 +60,7 @@ theorem tableSelector (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     rw [load_rk (m := m) (b := p) (n := 16) rfl]
     dsimp only [p]
     rw [NativeRustcVm.addr_add_add,
-      word_in h hst.fr (n := busLayoutBytes) (by simp [a, inputs]) (by change _ ≤ 984; omega)]
+      word_in h hst.fr (n := busLayoutBytes) (by simp [a, inputs]) (by change _ ≤ 920; omega)]
   have hc : ((Sym.load 1 0 8).eval env).toNat = SL.tables[j].variableCount := by
     rw [hread 0 (by decide), Nat.add_zero, hsw, UInt64.toNat_toBitVec, Nat.toUInt64,
       UInt64.toNat_ofNat_of_lt' hs]
@@ -80,7 +80,7 @@ theorem tableSelector (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   · intro st hm' pc hs'
     have hkeep : St m0 (TV SL m0 L rows bl Fm j) tableEqKept st.data :=
       ⟨hs'.fr, Holds.sub hs'.hd (by decide)⟩
-    have h0 : st.data.regs.X0.toBitVec = frameWord m0 248 := hm'.regs .X0 _ rfl
+    have h0 : st.data.regs.X0.toBitVec = frameWord m0 637 := hm'.regs .X0 _ rfl
     have h1 : st.data.regs.X1.toNat = (stackArg m0 48).toNat - SL.tables[j].variableCount := by
       change (st.data.regs.getXReg .X1).toBitVec.toNat = _
       rw [hm'.regs .X1 _ rfl, ev_satSub, hn, hc]

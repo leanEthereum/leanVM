@@ -115,7 +115,7 @@ theorem entry (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
         simp only [Nat.mul_zero, NativeRustcVm.addr_add_zero]; rfl)
   · rw [rg (r := .r13) (v := .load 1 16 8) rfl, hev]
     simp only [evi, Nat.mul_zero, NativeRustcVm.addr_add_zero]
-  · rw [rg (r := .rbx) (v := .bin .add .W64 (.load 1 0 8) (.lit 15832)) rfl, eval_add, hfA]
+  · rw [rg (r := .rbx) (v := .bin .add .W64 (.load 1 0 8) (.lit 40728)) rfl, eval_add, hfA]
     simp only [fR, Nat.mul_zero, NativeRustcVm.addr_add_zero]
     rfl
   · exact (Pre.ts h).frame (hm'.kept hwf)
