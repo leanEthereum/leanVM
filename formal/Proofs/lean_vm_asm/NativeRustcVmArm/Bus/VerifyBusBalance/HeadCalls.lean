@@ -270,7 +270,7 @@ structure AtSamples (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 :
     (m : MachineData) : Prop where
   fr : Fr m0 7248 verifyBusBalanceStack slots keep (outs m0) m
   push : BusLayoutWAt m.dmem (loc m0 104) (pushL L)
-  pull : BusLayoutWAt m.dmem (loc m0 1088) (pullL L)
+  pull : BusLayoutWAt m.dmem (loc m0 1644) (pullL L)
   count : BusLayoutWAt m.dmem (loc m0 2072) (countL L)
   dep : (pushL L).depth < 64
   x19 : m.regs.getXReg .X19 = m0.regs.X3

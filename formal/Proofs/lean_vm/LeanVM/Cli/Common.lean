@@ -8,6 +8,7 @@ module
 
 import LeanVM.Cli.FastBytecode
 public import Spec.LeanIsa
+public import Spec.Verifier.Layout
 
 /-!
 # What the drivers share
@@ -67,16 +68,10 @@ open LeanVM.Semantics LeanVM.Arithmetization
 def opcodeOf? (c : K) : Option Opcode :=
   [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].find? (·.busCode = c)
 
-/-- Every `KECCAK`'s flags: each read layout with each write mode. -/
-def allKeccakFlags : List KeccakFlags :=
-  let reads := [.even, .odd, .head] ++ (List.finRange 5).map .packed
-  let writes := [.state .even, .state .odd, .two, .value] ++
-    (List.finRange 5).flatMap fun p ↦ [.state (.packed p), .cut p]
-  reads.flatMap fun read ↦ writes.map fun write ↦ ⟨read, write⟩
-
 /-- The `KECCAK` flags of a flag word, `keccakFlagWord`'s inverse: none for a word that names no flags. -/
 def keccakFlagsOf? (word : K) : Option KeccakFlags :=
-  allKeccakFlags.find? (keccakFlagWord · = word)
+  (Verifier.keccakLayouts.flatMap fun read ↦ Verifier.keccakWrites.map (⟨read, ·⟩)).find?
+    (keccakFlagWord · = word)
 
 /-- The instruction of a bus entry (the inverse of `entry`, where it is one). -/
 def instrOf? (e : Array K) : Option LeanIsaInstruction := do

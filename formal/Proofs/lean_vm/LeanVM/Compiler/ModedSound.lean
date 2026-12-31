@@ -231,11 +231,10 @@ inductive OpOf : LOp → Op → Prop
   | deref {o1 o2 o3 : ℕ} : OpOf (.deref o1 o2 o3) (.deref o1 o2 o3)
   | jump {c d f : ℕ} : OpOf (.jump c d f) (.jump c d f)
   | slot {x first dst o2 : ℕ} : OpOf (.slot x first dst) (.deref x o2 dst)
-  | keccak {m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ} {f : KeccakFlags} {ins : Array ℕ} :
-      (∀ c : Fin 17, let i := ins.getD c.val 0
-        i = m0 ∨ i = m1 ∨ i = m2 ∨ i = m3 ∨ (tail ≤ i ∧ i < tail + 4) ∨ i = b8 ∨
-          (cap ≤ i ∧ i < cap + 4) ∨ (x0 ≤ i ∧ i < x0 + 2) ∨ (x1 ≤ i ∧ i < x1 + 2)) →
-      OpOf (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f) (.keccak ins out f)
+  | keccak {o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out : ℕ} {f : KeccakFlags} {ins : Array ℕ} :
+      (∀ c : Fin 13, ins.getD c.val 0 ∈ [o0, o1, o2, o3, o4, o5, o6, o7, o8] ∨
+        (cap ≤ ins.getD c.val 0 ∧ ins.getD c.val 0 < cap + 4)) →
+      OpOf (.keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out f) (.keccak ins out f)
 
 /-- **An instruction the check accepts runs on the track**, and the track after it holds the
 check's state after it. -/
@@ -251,10 +250,7 @@ theorem opIn_sound {cx : MCx} {cur : Option Atom} {o : LOp} {op : Op}
     (hsolve : ∀ x y z c, o = .mul x y z → cur = some c →
       (solveAtom cx true x y z c = true → M (fp + y) ≠ 0 ∨ a.W (fp + x)) ∧
         (solveAtom cx false x y z c = true → M (fp + x) ≠ 0 ∨ a.W (fp + y)))
-    (hjump : ∀ c d f, op = .jump c d f → M (fp + c) ≠ 0 → ∃ k < maxCells, (M (fp + f)).limb 0 = g ^ k)
-    (hplaced : ∀ ins out f, op = .keccak ins out f → ∀ s : LeanVM.Prover.Exec.St, s.fp = fp →
-      LeanVM.Prover.Exec.Agree s.mem M → (∀ c, a.W c → s.mem.written c = true) →
-      LeanVM.Prover.Exec.KeccakPlacedOk M s out f) :
+    (hjump : ∀ c d f, op = .jump c d f → M (fp + c) ≠ 0 → ∃ k < maxCells, (M (fp + f)).limb 0 = g ^ k) :
     ∃ a', OpAt M fp a op a' ∧ MInv M fp st' a' := by
   cases hop with
   | mulNextFrame =>
@@ -340,33 +336,15 @@ theorem opIn_sound {cx : MCx} {cur : Option Atom} {o : LOp} {op : Op}
       have hw := hslot x first dst o2 rfl rfl b hbm hb'
       exact ⟨_, ⟨hI.S _ hb, b, hb', hbm, rfl⟩,
         hI.add (grows_add _ _) (Or.inr ⟨Or.inl hw, Or.inr rfl⟩)⟩
-  | @keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f ins hins =>
+  | @keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out f ins hins =>
       obtain ⟨hb, rfl⟩ := need_some h
-      simp only [Bool.and_eq_true, MSt.hasRun_iff] at hb
-      obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨h0, h1⟩, h2⟩, h3⟩, ht⟩, h8⟩, hc⟩, hx0⟩, hx1⟩, -⟩ := hb
-      refine ⟨_, ⟨fun c => ?_, hplaced _ _ _ rfl, rfl⟩,
-        hI.addRun (grows_add _ _) fun k hk => Or.inr ⟨k, hk, rfl⟩⟩
+      simp only [Bool.and_eq_true, List.all_eq_true, MSt.hasRun_iff] at hb
+      refine ⟨_, ⟨fun c => ?_, rfl⟩, hI.addRun (grows_add _ _) fun k hk => Or.inr ⟨k, hk, rfl⟩⟩
       unfold LeanVM.Prover.Exec.kCell
-      generalize hi : ins.getD c.val 0 = i
-      have hc' := hins c
-      simp only [hi] at hc'
-      rcases hc' with rfl | rfl | rfl | rfl | ⟨i1, i2⟩ | rfl | ⟨i1, i2⟩ | ⟨i1, i2⟩ | ⟨i1, i2⟩
-      · exact hI.S _ h0
-      · exact hI.S _ h1
-      · exact hI.S _ h2
-      · exact hI.S _ h3
-      · have := ht (i - tail) (by omega)
-        rw [show tail + (i - tail) = i by omega] at this
-        exact hI.S _ this
-      · exact hI.S _ h8
-      · have := hc (i - cap) (by omega)
-        rw [show cap + (i - cap) = i by omega] at this
-        exact hI.S _ this
-      · have := hx0 (i - x0) (by omega)
-        rw [show x0 + (i - x0) = i by omega] at this
-        exact hI.S _ this
-      · have := hx1 (i - x1) (by omega)
-        rw [show x1 + (i - x1) = i by omega] at this
+      rcases hins c with hi | ⟨i1, i2⟩
+      · exact hI.S _ (hb.1 _ hi)
+      · have := hb.2 (ins.getD c.val 0 - cap) (by omega)
+        rw [show cap + (ins.getD c.val 0 - cap) = ins.getD c.val 0 by omega] at this
         exact hI.S _ this
 
 /-! ## Hints -/
@@ -730,7 +708,7 @@ theorem constPow_holds {rd : Reader} {σ : Val} {v : V} {k : ℕ} :
             exact (hnot e es1 hwi.1 he hv).elim
         | stuck => simp [hw1, Out.seq] at hw
 
-/-- info: 'LeanVM.Compiler.constPow_holds' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'LeanVM.Compiler.constPow_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms constPow_holds
 

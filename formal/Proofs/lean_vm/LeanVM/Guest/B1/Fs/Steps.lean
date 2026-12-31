@@ -15,7 +15,7 @@ import LeanVM.Core.Value.Tower
 # Permutations in `vc`'s form
 
 `vc` substitutes each permutation's output cells by their words, so a function's condition writes
-the permutation `keccakF1600 (stateOfCells (cells13 (rate ++ cap)) false)`, `cap` the five words
+the permutation `keccakF1600 (stateOfCells (cellsOf (rate ++ cap)) false)`, `cap` the five words
 it loaded through its pointer `fs0` (its first permutation) or the cells `8..12` of the state the
 permutation before it wrote (`capOf`). A loop of permutations is a definition by recursion that
 the kernel compares with the computed condition (`kernel_rfl`), in these pieces:
@@ -58,8 +58,8 @@ def PermFrom (rd : Reader) (fs0 : E) (rate : List E) (st : Option KeccakState)
   | none => ∃ w0, LoadHolds rd fs0 8 w0 ∧ ∃ w1, LoadHolds rd fs0 9 w1 ∧ ∃ w2, LoadHolds rd fs0 10 w2 ∧
       ∃ w3, LoadHolds rd fs0 11 w3 ∧ ∃ w4, LoadHolds rd fs0 12 w4 ∧
         topsZero (rate ++ [w0, w1, w2, w3, w4])
-          (k (keccakF1600 (stateOfCells (cells13 (rate ++ [w0, w1, w2, w3, w4])) false)))
-  | some S => topsZero (rate ++ capOf S) (k (keccakF1600 (stateOfCells (cells13 (rate ++ capOf S)) false)))
+          (k (keccakF1600 (stateOfCells (cellsOf (rate ++ [w0, w1, w2, w3, w4])) false)))
+  | some S => topsZero (rate ++ capOf S) (k (keccakF1600 (stateOfCells (cellsOf (rate ++ capOf S)) false)))
 
 /-- The state a source continues: `ofCap` of the five words loaded through `fs0`, or `S`. -/
 def StartOf (rd : Reader) (fs0 : E) (st : Option KeccakState) (k : KeccakState → Prop) : Prop :=

@@ -25,7 +25,7 @@ open LeanVM.Core.Value LeanVM.Core.Value.Keccak
 words (`shHintsOf`), the layers' reads folded by `Prover.sphincsLayer` being each layer's digits, key
 stream and path (`sphincsLayer_eq`, given that the signature verifies). The check's expected pops
 (`expPops_sphEx_eq`) read each run off the names; the runs are the hints' entries stream by stream
-(`stream_*`), and a layer's call's entries are the four it pops (`spLayerPops_eq`). So the names'
+(`stream_*`), and a layer's call's entries are the three it pops (`spLayerPops_eq`). So the names'
 runs spell the hints (`honestPops`).
 -/
 
@@ -92,7 +92,7 @@ theorem climb_stmt (node : ℕ → ℕ → List UInt8 → Id (List UInt8)) (v : 
   rw [← climb_climbAt, Sphincs.Bridge.climb_eq]
 
 /-- The roots as `Prover.sphincsHints` computes them are the FORS trees' top nodes. -/
-theorem shRootsRaw_eq : shRootsRaw pk m σ = (List.range 17).map fun ch => shFors pk m σ ch 10 := by
+theorem shRootsRaw_eq : shRootsRaw pk m σ = shRoots pk m σ := by
   unfold shRootsRaw
   rw [forsOpenings_eq, shIndices_eq, zip_map_range', zipIdx_map_range', List.map_map]
   refine List.map_congr_left fun ch hc => ?_
@@ -104,67 +104,59 @@ theorem shRootsRaw_eq : shRootsRaw pk m σ = (List.range 17).map fun ch => shFor
   exact climb_stmt (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) ch)
     _ _ _ 10
 
-theorem shRoots_flatten : (shRootsRaw pk m σ).flatten = shRoots pk m σ := by
-  rw [shRootsRaw_eq, shRoots, List.flatMap_def]
-  rfl
-
 /-- The FORS key, as `Prover.sphincsHints` computes it. -/
 def shForsKeyRaw (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signature) : List UInt8 :=
   HashSig.th (shP pk) (HashSig.address 0 (shTree pk m σ) 4 (shLeaf pk m σ)) (shRootsRaw pk m σ).flatten
 
-/-- It is the bottom layer's signed slot. -/
+/-- It is the value the bottom layer signs. -/
 theorem shForsKeyRaw_eq : shForsKeyRaw pk m σ = shSigned pk m σ 0 := by
   unfold shForsKeyRaw
-  rw [shRoots_flatten]
+  rw [shRootsRaw_eq]
   rfl
 
 /-- The layers as `Prover.sphincsHints` folds them. -/
 def shLayersRaw (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signature) :
-    List (((List ℕ × (List E × List E) × List (List UInt8))) × List UInt8) :=
+    List (((List ℕ × List E × List (List UInt8))) × List UInt8) :=
   (((List.range Sphincs.layerHeights.length).map σ.layer).zipIdx.foldl
-    (fun (acc : List ((List ℕ × (List E × List E) × List (List UInt8)) × List UInt8) × List UInt8)
+    (fun (acc : List ((List ℕ × List E × List (List UInt8)) × List UInt8) × List UInt8)
         (part, layer) ↦
       let (read, next) := Prover.sphincsLayer (shP pk) (shIndex pk m σ) layer part acc.2
       (acc.1 ++ [(read, part)], next)) ([], shForsKeyRaw pk m σ)).1
 
 /-- The layers' reads in the data of the honest words. -/
 def shLayers (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signature) :
-    List (((List ℕ × (List E × List E) × List (List UInt8))) × List UInt8) :=
-  (List.range 3).map fun l => ((shDigits pk m σ l, Prover.keyStream (shEnds pk m σ l).flatten,
+    List (((List ℕ × List E × List (List UInt8))) × List UInt8) :=
+  (List.range 3).map fun l => ((shDigits pk m σ l, Prover.keyStream (shEnds pk m σ l),
     (List.range (shHeight l)).map (shPathSib σ l)), shPart σ l)
 
-/-- A layer's call's entries: the counter, the key's stream, the digits, the chains' starts. -/
-def shLayerPops4 (digits : List ℕ) (stream : List E × List E) (part : List UInt8) : List Pop :=
-  [("sp_ctr", Prover.exponentBytes (part.take 4)),
-    ("sp_stream", stream.1),
+/-- A layer's call's entries: the key's stream, the digits, the chains' starts. -/
+def shLayerPops3 (digits : List ℕ) (stream : List E) (part : List UInt8) : List Pop :=
+  [("sp_stream", stream),
     ("sp_digits", digits.map Prover.count),
-    ("wots_chain", (HashSig.chunks Sphincs.chainCount HashSig.valueBytes (part.drop 4)).flatMap
-      Prover.bytesCells)]
+    ("wots_chain", (HashSig.chunks Sphincs.chainCount HashSig.valueBytes (part.drop 4)).map Prover.valueWord)]
 
 /-- **A leanSPHINCS signature's hints**, from the layers' reads. -/
 def shHintsOf (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signature)
-    (layers : List (((List ℕ × (List E × List E) × List (List UInt8))) × List UInt8)) : List Pop :=
+    (layers : List (((List ℕ × List E × List (List UInt8))) × List UInt8)) : List Pop :=
   [("sp_claim", Prover.claimHint (shRoot pk) (shP pk) (shMsg m)),
     ("sp_rand", Prover.randomizerHint (shR σ)),
     ("sp_junk", [Prover.lowBytesWord (((shDigest pk m σ).drop 27).take 4), Prover.count (shByte pk m σ 31),
       Prover.count (shByte pk m σ 21 % 2 ^ 6), Prover.count (shByte pk m σ 22 / 2),
       Prover.count (shByte pk m σ 26 / 2 ^ 5)]),
-    ("sp_edges", (Prover.keyStream (shRootsRaw pk m σ).flatten).2 ++ layers.flatMap fun ((_, stream, _), _) =>
-      stream.2),
+    ("sp_ctr", (List.range 3).map (shCtrE σ)),
     ("sp_index", [Prover.lowWord (shL0 pk m σ), Prover.lowWord (shL1 pk m σ)] ++ shTopParts pk m σ),
     ("sp_index_windows", [Prover.count (shL0 pk m σ), Prover.count (shL1 pk m σ)] ++
       Prover.spTopWindows.map fun w => Prover.count (Prover.spTopBits (shTop pk m σ) w / 2 ^ w.1)),
     ("sp_fors_windows", (shIndices pk m σ).flatMap fun s =>
-      [Prover.count (s % 2 ^ (Sphincs.forsTreeHeight / 2)), Prover.count (s / 2 ^ (Sphincs.forsTreeHeight / 2))]),
-    ("sp_roots", (Prover.keyStream (shRootsRaw pk m σ).flatten).1)] ++
+      [Prover.count (s % 2 ^ (Sphincs.forsTreeHeight / 2)), Prover.count (s / 2 ^ (Sphincs.forsTreeHeight / 2))])] ++
     (List.range 17).flatMap (fun ch =>
-      [("sp_fors", Prover.bytesCells (shSec σ ch)),
-        ("sp_fors_sibs", ((List.range 10).map (shFsib σ ch)).flatMap Prover.bytesCells),
+      [("sp_fors", [Prover.valueWord (shSec σ ch)]),
+        ("sp_fors_sibs", ((List.range 10).map (shFsib σ ch)).map Prover.valueWord),
         ("sp_fors_q", (List.range (Sphincs.forsTreeHeight / 2 + 1)).map fun z =>
           Prover.indexWord (shS pk m σ ch / 2 ^ (Sphincs.forsTreeHeight / 2) * 2 ^ (Sphincs.forsTreeHeight / 2) /
             2 ^ z))]) ++
     layers.flatMap (fun ((digits, stream, path), part) =>
-      ("sp_sibs", path.flatMap Prover.bytesCells) :: shLayerPops4 digits stream part) ++
+      ("sp_sibs", path.map Prover.valueWord) :: shLayerPops3 digits stream part) ++
     [("sp_top_q", (Prover.spTopWindows.drop 1).flatMap fun w =>
       (List.range' 1 w.1).map fun z => Prover.indexWord (Prover.spTopBits (shTop pk m σ) w / 2 ^ z))]
 
@@ -196,7 +188,7 @@ it reaches. -/
 theorem sphincsLayer_eq (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = true) {l : ℕ} (hl : l < 3)
     {S : List UInt8} (hS : S = shSigned pk m σ l) :
     Prover.sphincsLayer (shP pk) (shIndex pk m σ) l (shPart σ l) S =
-      ((shDigits pk m σ l, Prover.keyStream (shEnds pk m σ l).flatten,
+      ((shDigits pk m σ l, Prover.keyStream (shEnds pk m σ l),
         (List.range (shHeight l)).map (shPathSib σ l)), shSigned pk m σ (l + 1)) := by
   have hk := shKey_tweak hv hl
   have hd : Sphincs.digits (shP pk) l (Sphincs.position (shIndex pk m σ) l).1 (Sphincs.position (shIndex pk m σ) l).2
@@ -217,23 +209,23 @@ theorem sphincsLayer_eq (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ =
 /-- **The FORS trees' hints** as `Prover.sphincsHints` pushes them, tree by tree. -/
 theorem fors_hints_eq :
     ((shIndices pk m σ).zip σ.forsOpenings).flatMap (fun x =>
-      [("sp_fors", Prover.bytesCells (x.2.take HashSig.valueBytes)),
+      [("sp_fors", [Prover.valueWord (x.2.take HashSig.valueBytes)]),
         ("sp_fors_sibs", (HashSig.chunks Sphincs.forsTreeHeight HashSig.valueBytes
-          (x.2.drop HashSig.valueBytes)).flatMap Prover.bytesCells),
+          (x.2.drop HashSig.valueBytes)).map Prover.valueWord),
         ("sp_fors_q", (List.range (Sphincs.forsTreeHeight / 2 + 1)).map fun z =>
           Prover.indexWord (x.1 / 2 ^ (Sphincs.forsTreeHeight / 2) * 2 ^ (Sphincs.forsTreeHeight / 2) /
             2 ^ z))]) =
       (List.range 17).flatMap (fun ch =>
-      [("sp_fors", Prover.bytesCells (shSec σ ch)),
-        ("sp_fors_sibs", ((List.range 10).map (shFsib σ ch)).flatMap Prover.bytesCells),
+      [("sp_fors", [Prover.valueWord (shSec σ ch)]),
+        ("sp_fors_sibs", ((List.range 10).map (shFsib σ ch)).map Prover.valueWord),
         ("sp_fors_q", (List.range (Sphincs.forsTreeHeight / 2 + 1)).map fun z =>
           Prover.indexWord (shS pk m σ ch / 2 ^ (Sphincs.forsTreeHeight / 2) * 2 ^ (Sphincs.forsTreeHeight / 2) /
             2 ^ z))]) := by
   rw [forsOpenings_eq, shIndices_eq, zip_map_range', List.flatMap_map]
   refine List.flatMap_congr fun ch hc => ?_
-  show [("sp_fors", Prover.bytesCells ((shOpen σ ch).take HashSig.valueBytes)),
+  show [("sp_fors", [Prover.valueWord ((shOpen σ ch).take HashSig.valueBytes)]),
     ("sp_fors_sibs", (HashSig.chunks Sphincs.forsTreeHeight HashSig.valueBytes
-      ((shOpen σ ch).drop HashSig.valueBytes)).flatMap Prover.bytesCells), _] = _
+      ((shOpen σ ch).drop HashSig.valueBytes)).map Prover.valueWord), _] = _
   rw [siblings_eq (List.mem_range.mp hc)]
   rfl
 
@@ -256,15 +248,19 @@ theorem sphincsHints_eq (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ =
   dsimp only
   refine congrArg₂ (· ++ ·) (congrArg₂ (· ++ ·) (congrArg₂ (· ++ ·) ?_ ?_) ?_) ?_
   · refine congrArg₂ List.cons ?a (congrArg₂ List.cons ?b (congrArg₂ List.cons ?c (congrArg₂ List.cons ?d
-      (congrArg₂ List.cons ?e (congrArg₂ List.cons ?f (congrArg₂ List.cons ?g (congrArg₂ List.cons ?h rfl)))))))
+      (congrArg₂ List.cons ?e (congrArg₂ List.cons ?f (congrArg₂ List.cons ?g rfl))))))
     case a => exact rfl
     case b => exact rfl
     case c => exact rfl
-    case d => exact rfl
+    case d =>
+      refine Prod.ext rfl ?_
+      show List.map _ (List.map _ [0, 1, 2]) = _
+      simp only [List.map_cons, List.map_nil, layer_eq (show 0 < 3 by norm_num), layer_eq (show 1 < 3 by norm_num),
+        layer_eq (show 2 < 3 by norm_num)]
+      rfl
     case e => exact rfl
     case f => exact rfl
     case g => exact rfl
-    case h => exact rfl
   · exact fors_hints_eq
   · rfl
   · rfl
@@ -276,20 +272,6 @@ theorem map_getD_range' {α : Type} (l : List α) (d : α) {n : ℕ} (hn : l.len
   refine List.ext_getElem (by simp) fun i h1 h2 => ?_
   simp only [List.getElem_map, List.getElem_range]
   exact List.getD_eq_getElem _ _ h2
-
-/-- Slot cells, two to a value, are the values' hinted cells. -/
-theorem map_slots_flatMap (f : ℕ → List UInt8) : ∀ n : ℕ,
-    (List.range (2 * n)).map (fun j => slotCell (f (j / 2)) (j % 2)) =
-      (List.range n).flatMap (fun z => Prover.bytesCells (f z))
-  | 0 => rfl
-  | n + 1 => by
-    rw [show 2 * (n + 1) = 2 * n + 1 + 1 by omega, List.range_succ, List.range_succ, List.map_append,
-      List.map_append, map_slots_flatMap f n, List.range_succ, List.flatMap_append]
-    simp only [List.map_cons, List.map_nil, List.flatMap_cons, List.flatMap_nil, List.append_nil,
-      List.append_assoc, List.cons_append, List.nil_append]
-    rw [show 2 * n / 2 = n by omega, show 2 * n % 2 = 0 by omega, show (2 * n + 1) / 2 = n by omega,
-      show (2 * n + 1) % 2 = 1 by omega]
-    rfl
 
 section Streams
 
@@ -309,14 +291,6 @@ theorem stream_junk :
       [Prover.lowBytesWord (((shDigest pk m σ).drop 27).take 4), Prover.count (shByte pk m σ 31),
         Prover.count (shByte pk m σ 21 % 2 ^ 6), Prover.count (shByte pk m σ 22 / 2),
         Prover.count (shByte pk m σ 26 / 2 ^ 5)] := rfl
-
-theorem stream_edge :
-    (List.range 8).map (fun j => sphHonest pk m σ rd bb p (.edge j)) =
-      (Prover.keyStream (shRootsRaw pk m σ).flatten).2 ++ (shLayers pk m σ).flatMap fun ((_, stream, _), _) =>
-        stream.2 := by
-  rw [shRoots_flatten]
-  exact map_getD_range' ((Prover.keyStream (shRoots pk m σ)).2 ++ ((List.range 3).flatMap fun l =>
-    (Prover.keyStream (shEnds pk m σ l).flatten).2)) 0 rfl
 
 theorem stream_index :
     (List.range 14).map (fun j => sphHonest pk m σ rd bb p (.hx j)) =
@@ -354,39 +328,11 @@ theorem stream_forsWindows :
   unfold shFw
   split_ifs <;> rfl
 
-theorem stream_roots :
-    (List.range (spRootsLast - gridStart - 1)).map (fun j => sphHonest pk m σ rd bb p (.rg (j + 1))) =
-      (Prover.keyStream (shRootsRaw pk m σ).flatten).1 := by
-  rw [shRoots_flatten]
-  have hl : ((Prover.keyStream (shRoots pk m σ)).1).length = spRootsLast - gridStart - 1 := by
-    simp only [Prover.keyStream, length_shRoots, Prover.grid0, List.length_map, List.length_range']
-    rfl
-  refine Eq.trans ?_ (map_getD_range' _ 0 hl)
-  refine List.map_congr_left fun j _ => ?_
-  show ((Prover.keyStream (shRoots pk m σ)).1).getD (j + 1 - 1) 0 = _
-  rw [Nat.add_sub_cancel]
-
-theorem stream_fsec (ch : ℕ) :
-    (List.range 2).map (fun j => sphHonest pk m σ rd bb p (.fsec ch j)) = Prover.bytesCells (shSec σ ch) :=
-  map_getD_range' _ 0 rfl
-
-theorem stream_fsib (ch : ℕ) :
-    (List.range (2 * spHeight)).map (fun j => sphHonest pk m σ rd bb p (.fsib ch j)) =
-      ((List.range 10).map (shFsib σ ch)).flatMap Prover.bytesCells := by
-  rw [List.flatMap_map]
-  exact map_slots_flatMap (shFsib σ ch) 10
-
 theorem stream_fq (ch : ℕ) :
     (List.range (spHalf + 1)).map (fun j => sphHonest pk m σ rd bb p (.fq ch j)) =
       (List.range (Sphincs.forsTreeHeight / 2 + 1)).map fun z =>
         Prover.indexWord (shS pk m σ ch / 2 ^ (Sphincs.forsTreeHeight / 2) * 2 ^ (Sphincs.forsTreeHeight / 2) /
           2 ^ z) := rfl
-
-theorem stream_sib (l : ℕ) :
-    (List.range (2 * shHeight l)).map (fun j => sphHonest pk m σ rd bb p (.sib l j)) =
-      ((List.range (shHeight l)).map (shPathSib σ l)).flatMap Prover.bytesCells := by
-  rw [List.flatMap_map]
-  exact map_slots_flatMap (shPathSib σ l) (shHeight l)
 
 theorem stream_topQ :
     (List.range 21).map (fun j => sphHonest pk m σ rd bb p (.q j)) =
@@ -401,18 +347,17 @@ end Streams
 theorem expPops_sphEx_eq (ρ : SphName → E) (k0 k1 k2 : List Pop) :
     expPops ρ sphEx [k0, k1, k2] =
       [("sp_claim", (List.range 13).map fun j => ρ (.h j)), ("sp_rand", (List.range 2).map fun j => ρ (.rnd j)),
-        ("sp_junk", (List.range 5).map fun j => ρ (.junk j)), ("sp_edges", (List.range 8).map fun j => ρ (.edge j)),
+        ("sp_junk", (List.range 5).map fun j => ρ (.junk j)), ("sp_ctr", (List.range 3).map fun j => ρ (.ctr j)),
         ("sp_index", (List.range 14).map fun j => ρ (.hx j)),
         ("sp_index_windows", (List.range 5).map fun j => ρ (.win j)),
-        ("sp_fors_windows", (List.range (2 * spTrees)).map fun j => ρ (.fw j)),
-        ("sp_roots", (List.range (spRootsLast - gridStart - 1)).map fun j => ρ (.rg (j + 1)))] ++
+        ("sp_fors_windows", (List.range (2 * spTrees)).map fun j => ρ (.fw j))] ++
       (List.range spTrees).flatMap (fun ch =>
-        [("sp_fors", (List.range 2).map fun j => ρ (.fsec ch j)),
-          ("sp_fors_sibs", (List.range (2 * spHeight)).map fun j => ρ (.fsib ch j)),
+        [("sp_fors", [ρ (.fsec ch)]),
+          ("sp_fors_sibs", (List.range spHeight).map fun j => ρ (.fsib ch j)),
           ("sp_fors_q", (List.range (spHalf + 1)).map fun j => ρ (.fq ch j))]) ++
-      ([("sp_sibs", (List.range 10).map fun j => ρ (.sib 0 j))] ++ k0 ++
-        [("sp_sibs", (List.range 10).map fun j => ρ (.sib 1 j))] ++ k1 ++
-        [("sp_sibs", (List.range 40).map fun j => ρ (.sib 2 j))] ++ k2 ++
+      ([("sp_sibs", (List.range 5).map fun j => ρ (.sib 0 j))] ++ k0 ++
+        [("sp_sibs", (List.range 5).map fun j => ρ (.sib 1 j))] ++ k1 ++
+        [("sp_sibs", (List.range 20).map fun j => ρ (.sib 2 j))] ++ k2 ++
         [("sp_top_q", (List.range 21).map fun j => ρ (.q j))]) := by
   have hf : ∀ ch, expCalls (sphForsEx ch) = 0 := fun _ => rfl
   rw [sphEx, expPops_append_nc _ _ _ (by rw [expCalls_append, expCalls_flatMap_nc _ hf]; rfl),
@@ -423,9 +368,9 @@ theorem expPops_sphEx_eq (ρ : SphName → E) (k0 k1 k2 : List Pop) :
 
 /-! ## The pops -/
 
-/-- **A layer's call's entries** are the four it pops, in the layer's data. -/
+/-- **A layer's call's entries** are the three it pops, in the layer's data. -/
 theorem spLayerPops_eq (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = true) {l : ℕ} (hl : l < 3) :
-    spLayerPops pk m σ l = shLayerPops4 (shDigits pk m σ l) (Prover.keyStream (shEnds pk m σ l).flatten)
+    spLayerPops pk m σ l = shLayerPops3 (shDigits pk m σ l) (Prover.keyStream (shEnds pk m σ l))
       (shPart σ l) := by
   unfold spLayerPops
   rw [sphincsHints_eq hv]
@@ -438,26 +383,7 @@ theorem honestPops {rd : Reader} {bb p : E} (hv : Sphincs.OverPermutation.verify
   rw [expPops_sphEx_eq, sphSegPops, sphincsHints_eq hv, spLayerPops_eq hv (l := 0) (by norm_num),
     spLayerPops_eq hv (l := 1) (by norm_num), spLayerPops_eq hv (l := 2) (by norm_num)]
   unfold shHintsOf
-  rw [stream_claim, stream_rand, stream_junk, stream_edge, stream_index, stream_windows, stream_forsWindows,
-    stream_roots]
-  have s0 : (List.range 10).map (fun j => sphHonest pk m σ rd bb p (.sib 0 j)) =
-      ((List.range (shHeight 0)).map (shPathSib σ 0)).flatMap Prover.bytesCells := stream_sib 0
-  have s1 : (List.range 10).map (fun j => sphHonest pk m σ rd bb p (.sib 1 j)) =
-      ((List.range (shHeight 1)).map (shPathSib σ 1)).flatMap Prover.bytesCells := stream_sib 1
-  have s2 : (List.range 40).map (fun j => sphHonest pk m σ rd bb p (.sib 2 j)) =
-      ((List.range (shHeight 2)).map (shPathSib σ 2)).flatMap Prover.bytesCells := stream_sib 2
-  have hF : (List.range spTrees).flatMap (fun ch =>
-      [("sp_fors", (List.range 2).map fun j => sphHonest pk m σ rd bb p (.fsec ch j)),
-        ("sp_fors_sibs", (List.range (2 * spHeight)).map fun j => sphHonest pk m σ rd bb p (.fsib ch j)),
-        ("sp_fors_q", (List.range (spHalf + 1)).map fun j => sphHonest pk m σ rd bb p (.fq ch j))]) =
-      (List.range 17).flatMap (fun ch =>
-        [("sp_fors", Prover.bytesCells (shSec σ ch)),
-          ("sp_fors_sibs", ((List.range 10).map (shFsib σ ch)).flatMap Prover.bytesCells),
-          ("sp_fors_q", (List.range (Sphincs.forsTreeHeight / 2 + 1)).map fun z =>
-            Prover.indexWord (shS pk m σ ch / 2 ^ (Sphincs.forsTreeHeight / 2) *
-              2 ^ (Sphincs.forsTreeHeight / 2) / 2 ^ z))]) :=
-    List.flatMap_congr fun ch _ => by rw [stream_fsec, stream_fsib, stream_fq]
-  rw [s0, s1, s2, stream_topQ, hF]
+  rw [stream_claim, stream_rand, stream_junk, stream_index, stream_windows, stream_forsWindows, stream_topQ]
   simp only [List.append_assoc]
   rfl
 

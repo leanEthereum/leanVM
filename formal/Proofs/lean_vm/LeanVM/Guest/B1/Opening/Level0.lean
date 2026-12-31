@@ -343,7 +343,7 @@ def l0LeafI (z b pr kL : ℕ) (σ : Val) : ℕ → Fin 13 → E
 read words and its outputs' words. -/
 theorem l0Block_keccak {z b pr kL k : ℕ} (hk : k < l0Bk z)
     (hA : ∀ a, Stmt.atom a ∈ l0LeafT z b pr kL → a.Holds rd σ) :
-    ∃ ins : List V, (∀ c : Fin 13, cells13 (ins.map σ) c = l0LeafI z b pr kL σ k c) ∧
+    ∃ ins : List V, (∀ c : Fin 13, cellsOf (ins.map σ) c = l0LeafI z b pr kL σ k c) ∧
       KeccakHolds (l0Flags z k) (ins.map σ)
         (((List.range (l0OutN z k)).map fun c ↦ V.n (l0Out z kL k c)).map σ) := by
   rcases k with _ | k
@@ -352,14 +352,14 @@ theorem l0Block_keccak {z b pr kL k : ℕ} (hk : k < l0Bk z)
         oqZeroSlots pr)
       ((List.range (l0OutN z 0)).map fun c ↦ V.n (l0Out z kL 0 c)) (l0Flags z 0)) ∈ _))
     refine ⟨_, fun c ↦ ?_, hv⟩
-    fin_cases c <;> simp [cells13, oqZeroSlots, List.range_succ, l0LeafI]
+    fin_cases c <;> simp [cellsOf, oqZeroSlots, List.range_succ, l0LeafI]
   · obtain ⟨-, -, hv⟩ := hA _ (mem_l0LeafT hk (by simp [l0BlockT] : Stmt.atom (.keccak
       (((List.range 9).map fun c ↦ V.n (l0In z kL (k + 1) c)) ++
         ((List.range 4).map fun c ↦ V.n (l0Out z kL k (9 + c))) ++ oqZeroSlots pr)
       ((List.range (l0OutN z (k + 1))).map fun c ↦ V.n (l0Out z kL (k + 1) c))
       (l0Flags z (k + 1))) ∈ _))
     refine ⟨_, fun c ↦ ?_, hv⟩
-    rw [cells13_block]
+    rw [cellsOf_block]
     simp only [l0LeafI]
     split
     · rfl

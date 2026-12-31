@@ -43,7 +43,7 @@ def sL : SState :=
 def sP : SState :=
   init [(2032, true)] (.ptr 0 0) [(.X23, .ptr 0 8), (.X22, .ptr 0 488)] [] [(.reg .X8, 60)]
 /-- A framework placement pushed at X9. -/
-def sF16 : SState := init [(2032, true)] (.ptr 0 0) [(.X10, .ptr 0 984)] [] [(.reg .X9, 4)]
+def sF16 : SState := init [(2032, true)] (.ptr 0 0) [(.X10, .ptr 0 920)] [] [(.reg .X9, 4)]
 /-- A table placement pushed at the tables' count X14. -/
 def sT : SState := init [(2032, true)] (.ptr 0 0) [(.X11, .ptr 0 1056)] [] [(.reg .X14, 56)]
 /-- The output's tag at X19. -/

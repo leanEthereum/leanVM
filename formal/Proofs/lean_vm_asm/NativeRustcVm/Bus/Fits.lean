@@ -1,7 +1,7 @@
 module
 
 public import NativeVm.Model.Bus
-public import NativeVm.Math.Bus
+public import NativeRustcVm.Rodata
 
 /-!
 # The bus's forms fit their `FormBuf`s
@@ -49,7 +49,7 @@ def sideTuples (side : Nat) : List (Nat × List (List (List Nat))) :=
       else t.countColumns.map fun l ↦ [(Form.col l).terms.map (·.1)]).map (t.opcode, ·)
 
 /-- `FORM_CAP`. -/
-def formCapW : Nat := 247
+def formCapW : Nat := 636
 
 /-! ## The counts -/
 
@@ -108,13 +108,11 @@ theorem sideTuples_two :
     ↓reduceIte, List.map_map]
   rfl
 
-theorem sideTuples_two_length : (sideTuples 2).length = 49 := by
-  have h := congrArg (fun l ↦ (l.map Prod.snd).sum) NativeVm.Math.Bus.tables_count
-  simp only [List.map_map, Function.comp_def] at h
+theorem sideTuples_two_length : (sideTuples 2).length = 45 := by
+  have h : (tables.map fun t ↦ (Data.countCols t).length).sum = 45 := by decide +kernel
+  simp only [Data.countCols_eq] at h
   rw [sideTuples_two, List.length_flatMap]
-  simp only [List.length_map]
-  rw [h]
-  rfl
+  simpa only [List.length_map] using h
 
 theorem blockCols_two {x : Nat × List (List (List Nat))} (hx : x ∈ sideTuples 2) :
     (blockCols x.2).length ≤ 2 := by

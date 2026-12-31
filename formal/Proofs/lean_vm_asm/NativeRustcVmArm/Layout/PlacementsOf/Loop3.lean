@@ -24,11 +24,11 @@ variable [Host] {k : Nat}
 
 /-- Where a turn of the third loop ends. -/
 abbrev Next3 (k : Nat) (m0 : MachineData) (c : Nat) (s : MachineState) : Prop :=
-  (c + 1 < 208 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b18Offset) ∧ I3 m0 (c + 1) s.data) ∨
-    (c + 1 = 208 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b20Offset) ∧ I3 m0 208 s.data)
+  (c + 1 < 261 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b18Offset) ∧ I3 m0 (c + 1) s.data) ∨
+    (c + 1 = 261 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b20Offset) ∧ I3 m0 261 s.data)
 
 /-- **A turn** of the third loop from `.L13`. -/
-theorem turn3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 208)
+theorem turn3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 261)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b18Offset)) (hI : I3 m0 c st.data) :
     Eventually (step1 Host.exe) (Next3 k m0 c) st := by
   refine byte_step (infix_of b18_in_code (by simp [b18]) hp) run_b18 b18_keep hF hI.body hpc
