@@ -9,6 +9,8 @@ crate-type = ["cdylib"]
 
 [dependencies]
 lean-pq = { workspace = true }
+# Our `memcpy`, `memmove`, `memset` and `bcmp`, hidden in the addon.
+memfuncs = { workspace = true }
 napi = { version = "3.12.1", features = ["napi9"] }
 napi-derive = "3.6.3"
 

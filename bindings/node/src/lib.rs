@@ -1,3 +1,4 @@
+use memfuncs as _;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{mpsc, Arc};
 use std::thread;

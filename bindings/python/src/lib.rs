@@ -1,3 +1,4 @@
+use memfuncs as _;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use lean_pq::{leanpcs, sphincs, vrf, xmss, Message};
