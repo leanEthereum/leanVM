@@ -288,7 +288,7 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     rw [h706, loadHolds_unique hpp hpp']
     exact hR
   have wE6 : D.w fs cert fp outs (vkE + 6) = ptr (fp + cert fn_idx% «verify_keccak» (.n (slP 680 15))) := by
-    simp (config := { decide := true }) [w]
+    kernel_rfl
   have hA : (Atom.frameAddr (.n (vkE + 6)) (vRun (slP 680 15) 13)).Holds rd (D.σA fs cert rd A fp outs) := by
     refine frameAddr_of_stateAt (by simp) ?_ (runOf_cells hrunS)
     rw [gE6, wE6]
