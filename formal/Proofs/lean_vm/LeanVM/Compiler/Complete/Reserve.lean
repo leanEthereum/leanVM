@@ -109,6 +109,11 @@ theorem block_callee {f : FnId} {k : Memory.Tree} (hl : W.core.loop f = false)
       obtain ⟨tf, htf, rfl, hname⟩ := core_find hf
       rw [block_not_loop hl, World.fsB_of_find ⟨tf, htf, hname⟩]
 
+/-- The words an untaken call reserves are the callee frame's cells before its return cells. -/
+theorem tailB_eq (tf : TracedFn) : World.tailB tf = argBase + tf.core.params.length := by
+  unfold World.tailB argBase
+  omega
+
 /-- **The block of a loop's run** from a call of `n` arguments: `L` frames of the loop helper in
 the layout, and the call's tail. -/
 theorem block_callee_loop (hc : W.Checked) {f : FnId}
@@ -116,7 +121,7 @@ theorem block_callee_loop (hc : W.Checked) {f : FnId}
     (hl : W.core.loop f = true) {args : List E} {rets : List E} {rd : Reader}
     (hk : k.Valid W.core rd args rets) (hn : k.name = f) {L : ℕ} (hL : chainLen f k = some L) :
     k.block W.fsB W.core.loop =
-      W.layout.frame.getD f 0 * L + (argBase + args.length + 1) := by
+      W.layout.frame.getD f 0 * L + (argBase + args.length) := by
   cases k with
   | phantom => exact hk.elim
   | node f' σ' bufs' kids' =>
@@ -127,7 +132,7 @@ theorem block_callee_loop (hc : W.Checked) {f : FnId}
       rw [block_chain hl _ L hL, World.fsB_of_find ⟨tf, htf, hname⟩, ← hname,
         fsB_tailKey hc.compiled.nodup
           (fun tf' htf' => (hc.conds tf' htf').short) htf,
-        World.tailB, ← hp, List.length_map, argBase]
+        tailB_eq, ← hp, List.length_map]
 
 /-- `K.ofBits` of `g^(2^64 - 1 - st)`'s bits times `g^(st + L)` is `g^L`. -/
 theorem gpow_shift {st L : ℕ} (h : st + L < LeanVM.Prover.Exec.maxCells) :
@@ -141,14 +146,14 @@ theorem gpow_shift {st L : ℕ} (h : st + L < LeanVM.Prover.Exec.maxCells) :
 theorem block_phantom (hc : W.Checked) {f : FnId} {σ' : Val}
     {args : List E} (hph : Phantom W.core (.phantom f σ') args) :
     (Memory.Tree.phantom f σ').block W.fsB W.core.loop =
-      W.layout.frame.getD f 0 * 0 + (argBase + args.length + 1) := by
+      W.layout.frame.getD f 0 * 0 + (argBase + args.length) := by
   obtain ⟨fn, hf, hp⟩ := hph
   obtain ⟨tf, htf, rfl, hname⟩ := core_find hf
   simp only [Memory.Tree.name] at hname
   rw [Memory.Tree.block]
   rw [← hname, fsB_tailKey hc.compiled.nodup
       (fun tf' htf' => (hc.conds tf' htf').short) htf,
-    World.tailB, ← hp, List.length_map, argBase]
+    tailB_eq, ← hp, List.length_map]
   simp
 
 /-- The callee of an untaken call is a phantom of its function on the call's arguments. -/

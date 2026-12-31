@@ -384,7 +384,7 @@ theorem Walks.chain {hs : List LHint} {lx entry : ℕ} {b : List (List PStmt)} {
   obtain ⟨gx, hx0⟩ := atCell_ok hE hi hlx
   have hx2 := l2 _ _ hx0
   have ho2 := l2 _ _ (isOne_ok hi hone)
-  have hs2 := l2 _ _ (isFp_ok hE hi hsf)
+  have hs2 := l2 _ _ (isSelfFp_ok hE hi hsf)
   have hsz : pos + blockSize [PStmt.chain hs jn lx entry one sfp firsts (b :: Sg)] =
       pos + 3 + stagesSize o.stages := by simp [blockSize, stmtSize, ho]; omega
   have hp1 := Pre.drained (ops := [PStmt.chain hs jn lx entry one sfp firsts (b :: Sg)]) hp

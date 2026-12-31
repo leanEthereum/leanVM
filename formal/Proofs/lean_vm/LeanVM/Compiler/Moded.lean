@@ -802,7 +802,7 @@ end
 /-! ## The check -/
 
 /-- The cells written when a function starts: its return target and, but in `main`, its own pointer and its
-arguments (its caller's stores). -/
+arguments (its caller's stores). `main` sets its own pointer itself, by its first instruction (`placeHead`). -/
 def entryS (tf : TracedFn) : MSt :=
   ({} : MSt).addRun 0 (if tf.core.id == 1 then 2 else 3 + tf.core.params.length)
 

@@ -36,11 +36,10 @@ structure SiteOK {κ₀ : ℕ} (Γ : Site κ₀) (Ag : Val → (ℕ → E) → (
   hkw : ∀ k, I.kw k = kwOf Γ k
   hent : ∀ g, kwOf Γ (.entry g) = ofK (addressOfIndex (Γ.ent g))
   hlocB : ∀ q, q ≤ I.ops.length → kwOf Γ (.local q) = Γ.tgt q
-  hreg : ∀ f, e.reg f = true → ((ctx.loops[f]?).any (·.registered)) = true
   hid : ctx.id = e.id
   hmain : ctx.isMain = (e.id == 1)
   /-- A registered loop helper's frame size in the layout is its own. -/
-  hframe : e.reg e.id = true → Γ.frame = I.size ∧ I.loopH = true
+  hframe : e.reg = true → Γ.frame = I.size ∧ I.loopH = true
   /-- The constants given are constant parameters of the function. -/
   hkcs : ∀ x ∈ e.kcs, ∃ y ∈ constsOf ctx.loops e.id, x = (y.1, limbsOf y.2)
   /-- The jump tables of callees are in the layout. -/
@@ -49,7 +48,7 @@ structure SiteOK {κ₀ : ℕ} (Γ : Site κ₀) (Ag : Val → (ℕ → E) → (
 
 /-- The returned values are in the return cells. -/
 def RetCells (e : Env) (I : Inst) (o : Out) : Prop :=
-  ∀ es vs, o = .ret es vs → e.id ≠ 1 → ∀ k (hk : k < vs.length), I.locs[vs[k]]? = some (.cell (2 + e.nargs + k))
+  ∀ es vs, o = .ret es vs → e.id ≠ 1 → ∀ k (hk : k < vs.length), I.locs[vs[k]]? = some (.cell (3 + e.nargs + k))
 
 /-- The fixed words are cells of the frame past the header, none a temporary's. -/
 def Bd (I : Inst) (Φ : PF) : Prop := ∀ n w, Φ n = some w → 2 ≤ n ∧ n < I.size ∧ ¬ I.tc n
@@ -143,6 +142,14 @@ theorem Pre.first {X : PStmt} {o : Out} {i₀ pos : ℕ} (h : Pre Γ Ag cl I (X 
   have hf := h.fills
   rw [← List.singleton_append] at hf
   exact ⟨by simpa [blockOps] using ho.left, hf.left⟩
+
+/-- **A position in a placed statement, or right after it, is one of the function's**: the word of its `SET` is its
+target. A call's return address is one. -/
+theorem SiteOK.kwLocal (hS : SiteOK Γ Ag cl ctx e I) {X : PStmt} {o : Out} {i₀ pos q : ℕ}
+    (hp : Pre Γ Ag cl I (X :: ps) ss o i₀ pos) (hq : pos < q ∧ q ≤ pos + stmtSize X) : I.kw (.local q) = Γ.tgt q := by
+  have hl := stmtOps_length X pos
+  have := hp.first.1.len fun h0 => by rw [h0, List.length_nil] at hl; omega
+  exact (hS.hkw _).trans (hS.hlocB q (by omega))
 
 theorem RetCells.pre {o : Out} {es : List Ev} (h : RetCells e I o) : RetCells e I (o.pre es) := by
   intro es1 vs he

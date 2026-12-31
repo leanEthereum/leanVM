@@ -199,7 +199,7 @@ theorem dec_of_has {n : ℕ} {x : Def} (h : tb.has n x = true) : tb.dec (tb.at n
   | xor | mul | load =>
     refine dec_enc (by decide) h fun c h1 h2 h3 => ?_
     simp only [Tabs.dec, natSeqK_eq, h1, h2, h3]; rfl
-  | fpw =>
+  | selfFp =>
     rw [show tb.at n = _ from Nat.eq_of_beq_eq_true h]; rfl
 
 theorem Def.eqB_eq {x y : Def} (h : x.eqB y = true) : x = y := by
@@ -311,7 +311,7 @@ theorem Inv.fw (h : Inv e I st Φ) {n : ℕ} {w : E} (hn : Φ n = some w) {Ψ : 
 theorem isOne_ok (h : Inv e I st Φ) {n : ℕ} (hc : isOne e st n = true) : Φ n = some 1 :=
   (isDef_ok h hc).trans (congrArg some word_one)
 
-theorem isFp_ok (hE : EnvOK e I) (h : Inv e I st Φ) {n : ℕ} (hc : isSelfFp e st n = true) : Φ n = some I.fpw := by
+theorem isSelfFp_ok (hE : EnvOK e I) (h : Inv e I st Φ) {n : ℕ} (hc : isSelfFp e st n = true) : Φ n = some I.fpw := by
   rcases bor_iff.mp hc with hc | hc
   · exact isDef_ok h hc
   · obtain ⟨hi, hc⟩ := band_iff.mp hc

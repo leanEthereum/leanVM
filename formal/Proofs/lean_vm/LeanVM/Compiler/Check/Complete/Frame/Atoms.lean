@@ -418,11 +418,11 @@ theorem atomD_ok (hO : InstOK e I) (h : Inv e I st Φ) (ht : Through I ss) {a : 
         obtain ⟨i, y, rfl, hp, hc⟩ := pl_true hE.P hc
         have gp : Good I Φ1 ⟨[], 0, i⟩ := by
           rcases ife_cases hc with ⟨hy, hc⟩ | ⟨-, hc⟩
-          · obtain ⟨z, g1, g2⟩ := mat_ok a2 (fun x hx => isFp_ok hE a2 hx) _ _ _ hc
+          · obtain ⟨z, g1, g2⟩ := mat_ok a2 (fun x hx => isSelfFp_ok hE a2 hx) _ _ _ hc
             rw [ofBits_one, mul_one] at g2
             exact .of_cell (hp.cell hy) (by rw [hσ, ← g2]; exact g1)
           · obtain ⟨h2, h3⟩ := band_iff.mp hc
-            exact hp.good.mpr ⟨_, isFp_ok hE a2 h2, by rw [Nat.eq_of_beq_eq_true h3]; exact hσ⟩
+            exact hp.good.mpr ⟨_, isSelfFp_ok hE a2 h2, by rw [Nat.eq_of_beq_eq_true h3]; exact hσ⟩
         obtain ⟨h1, gv⟩ := knowIf_ok hE a2 (fun _ _ _ => ⟨gp, a3⟩) h1
         exact ⟨[], Φ1, rfl, a1, h1, Ops.nil _ _, gv⟩
       · cases ha
