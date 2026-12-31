@@ -107,6 +107,7 @@ pub enum Op {
         /// low lane with `c1 = c2 = 0`.
         k: E,
     },
+    /// `DEREF`: the word `fp[o1]` (at `fp·g^o1`) is in `K`, and the word at `fp[o1]·g^o2` equals `fp[o3]`.
     Deref {
         o1: u32,
         o2: u32,
