@@ -7,7 +7,7 @@
 //! on the halt pc, which never runs but turns segments off, gives the same memory and rows, and now and then the same
 //! proof.
 
-use super::asm::{Frame, Kind, LoopRun, Prog, addr, word};
+use super::asm::{Frame, Kind, LoopRun, Prog, Region, addr, word};
 use super::random::{finish, start};
 use super::{Case, STATIC_BASE, check};
 use crate::honest::{self, Witness};
@@ -51,6 +51,8 @@ enum Custom {
     Scratch { base: u32, width: u32 },
     /// The argument: `a0 · r^(k+1)` up to iteration `until`, then any nonzero word of `K`.
     Arg { a0: u64, r: u64, until: usize },
+    /// A buffer's size as `g^size`: `size`, but `other` in iteration `odd`.
+    Size { size: u32, odd: Option<(usize, u32)> },
 }
 
 pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
@@ -288,6 +290,35 @@ pub fn one_loop(
             body.op(Op::Deref { o1: ptr, o2, o3: w });
         }
     }
+    if !in_fn && src.chance(1, 3) {
+        shared(src, prog, &mut body, notes);
+    }
+    // A buffer whose size each iteration pops: one iteration's may differ, which makes it unlike the others.
+    if !in_fn && src.chance(1, 4) {
+        let size = src.range(1, 40) as u32;
+        let odd = src.bool().then(|| (src.below(n), src.range(1, 40) as u32));
+        let name = prog.stream();
+        let (c, ptr) = (body.fresh(1), body.fresh(1));
+        body.hint(RHint::WitnessStack {
+            name: name.clone(),
+            base: c,
+            len: 1,
+        });
+        body.hint(RHint::AllocDyn { ptr, size: c });
+        body.wrote(c, Kind::NzK.info());
+        body.wrote(ptr, Kind::NzK.info());
+        let min = odd.map_or(size, |o| o.1.min(size));
+        body.heap.push(Region {
+            ptr,
+            size: min,
+            cells: Default::default(),
+            linked: Vec::new(),
+        });
+        let v = Frame::value(src);
+        body.set(v);
+        customs.push((name, Custom::Size { size, odd }));
+        notes.push(format!("loop dyn buffer{}", if odd.is_some() { " unlike" } else { "" }));
+    }
     for _ in 0..steps {
         if body.full() {
             break;
@@ -452,7 +483,7 @@ pub fn one_loop(
         .iter()
         .map(|(_, c)| match *c {
             Custom::Arg { a0, r, .. } => word(a0) * word(r),
-            Custom::Scratch { .. } => F192::ZERO,
+            Custom::Scratch { .. } | Custom::Size { .. } => F192::ZERO,
         })
         .collect();
     for (k, entry) in entries.enumerate() {
@@ -460,6 +491,7 @@ pub fn one_loop(
         for ((name, custom), next) in customs.iter().zip(&mut next_arg) {
             let v = match *custom {
                 Custom::Scratch { base, width } => addr(base + k as u32 * width),
+                Custom::Size { size, odd } => addr(odd.filter(|o| o.0 == k).map_or(size, |o| o.1)),
                 Custom::Arg { r, until, .. } => {
                     let v = if k < until { *next } else { word(src.u64().max(1)) };
                     *next *= word(r);
@@ -475,6 +507,31 @@ pub fn one_loop(
         }
     }
     None
+}
+
+/// Cells shared by every iteration, in a static area: each written with one word by any iteration that writes it,
+/// linked to an iteration's fresh cell, or copied from where an earlier iteration wrote it.
+fn shared(src: &mut Source, prog: &mut Prog, body: &mut Frame, notes: &mut Vec<String>) {
+    let len = src.range(1, 8) as u32;
+    let base = prog.static_frame(len);
+    let words: Vec<F192> = (0..len).map(|_| Frame::value(src)).collect();
+    let sp = body.set(addr(base));
+    for _ in 0..src.range(1, 6) {
+        let j = src.below(len as usize) as u32;
+        match src.below(3) {
+            0 => {
+                let c = body.set(words[j as usize]);
+                body.op(Op::Deref { o1: sp, o2: j, o3: c });
+            }
+            _ => {
+                // Linked, or a copy once some iteration wrote the cell: never read.
+                let f = body.fresh(1);
+                body.op(Op::Deref { o1: sp, o2: j, o3: f });
+                body.linked.push(f);
+            }
+        }
+    }
+    notes.push("loop shares cells".into());
 }
 
 /// The program with a `Print` hint on its halt pc: it never runs, and a printing program runs no segment.

@@ -421,6 +421,13 @@ impl Frame {
                 self.wrote(c, Info::mul(ia, ib));
             }
             7 => self.back_solve(src),
+            8 if src.chance(1, 4) => {
+                // An announced pointer into the frame, which writes nothing.
+                let offset = src.below(self.next as usize + 64) as u32;
+                self.hint(RHint::FrameAddress { offset });
+                let v = Self::value(src);
+                self.set(v);
+            }
             8 => self.assert_eq(src),
             9..=11 => self.deref(src),
             12 | 13 => self.keccak(src),

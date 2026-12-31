@@ -81,15 +81,16 @@ struct Read {
 
 impl Read {
     fn of(inputs: &Inputs) -> Self {
-        let guest = aggregation::unified_guest();
-        // `AggregateProof::to_bytes`: the deferred claim's point and value, 24 bytes a word, then the VM proof.
-        let claim_bytes = (guest.stacked_bytecode().len().trailing_zeros() as usize + 1) * 24;
-        // The count of scalars a proof's replay reads follows from its shape, not from the statement.
+        // The replay under the child's own statement: its query positions, and so the paths it reads, follow from it.
         let children = (inputs.children.iter())
-            .map(|(_, proof)| {
-                let bytes = proof.to_bytes();
-                let summary = verifier::replay_unchecked(guest.bytecode(), &[0; 32], bytes.get(claim_bytes..)?);
-                summary.ok().map(|s| s.read.scalars.len())
+            .map(|(claims, proof)| {
+                let mut len = None;
+                proof.__verify_with(claims, |program, public_input, bytes| {
+                    let summary = verifier::replay_unchecked(program.bytecode(), public_input, bytes);
+                    len = summary.ok().map(|s| s.read.scalars.len());
+                    true
+                });
+                len
             })
             .collect();
         let lean_pcs = (inputs.lean_pcs.iter())
@@ -109,6 +110,10 @@ impl Read {
 /// - a Merkle cap's node whose parent is not hashed (`verifyMerkleCap`, `MerklePaths.lean`; `leanPcsCap`), and node 0;
 ///   a cap flag no path reaches: cells 0 and 1, an unflagged cap leaf under a hashed parent; and a flagged internal
 ///   node's flag set to another nonzero value, since the guest reads a flag only as zero or not.
+/// - `wots_chain`: the start of a chain past the first two whose digit is the top one (`wotsChain`, `WotsC.lean`, reads
+///   it only for chains 0 and 1; the end rides the key's stream).
+/// - `child_mono`: another value than `g` for one that is not `g`, the guest reading it only as `g` or not
+///   (`childClaimListDigest`, `StatementsAndClaimLists.lean`).
 fn free(streams: &[(String, Vec<Vec<F192>>)], read: &Read, name: &str, e: usize, c: usize, new: F192) -> bool {
     let entry = |stream: &str| Some(&streams.iter().find(|(n, _)| n == stream)?.1[e]);
     match name {
@@ -123,7 +128,39 @@ fn free(streams: &[(String, Vec<Vec<F192>>)], read: &Read, name: &str, e: usize,
         // Three cells a node from node 1; flags from node 2.
         "lean_pcs_caps" => entry("lean_pcs_cap_active").is_some_and(|flags| cap_node_free(&shifted(flags), 1 + c / 3)),
         "lean_pcs_cap_active" => entry(name).is_some_and(|flags| cap_flag_free(&shifted(flags), c + 2, new)),
+        "wots_chain" => c / 2 >= 2 && top_digits(streams, e).is_some_and(|top| top.get(c / 2) == Some(&true)),
+        "child_mono" => {
+            let g = F192::from(g_pow(1));
+            entry(name).is_some_and(|mono| mono[c] != g && new != g)
+        }
         _ => false,
+    }
+}
+
+/// `n` with `count(n) = g^n` the cell `x`, below `bound`.
+fn exponent(x: F192, bound: usize) -> Option<usize> {
+    (0..bound).find(|&n| F192::from(g_pow(n)) == x)
+}
+
+/// Whether each chain of `wots_chain`'s entry `e` has the top digit: the raw leanXMSS signatures' entries come first,
+/// their digits four a cell in base 4 (`lx_digits`), then a leanSPHINCS layer's each, a digit a cell in base 16
+/// (`sp_digits`).
+fn top_digits(streams: &[(String, Vec<Vec<F192>>)], e: usize) -> Option<Vec<bool>> {
+    let stream = |name: &str| streams.iter().find(|(n, _)| n == name).map(|(_, entries)| entries);
+    let n_xmss = stream("lx_digits").map_or(0, Vec::len);
+    if e < n_xmss {
+        let (base, group) = (lean_xmss::internals::CHAIN_LEN, 4);
+        let mut top = Vec::new();
+        for &cell in &stream("lx_digits")?[e] {
+            let v = exponent(cell, base.pow(group))?;
+            top.extend((0..group).map(|r| v / base.pow(group - 1 - r) % base == base - 1));
+        }
+        Some(top)
+    } else {
+        let base = lean_sphincs::internals::CHAIN_LEN;
+        (stream("sp_digits")?.get(e - n_xmss)?.iter())
+            .map(|&cell| exponent(cell, base).map(|d| d == base - 1))
+            .collect()
     }
 }
 
@@ -155,7 +192,7 @@ fn cap_flag_free(flags: &[F192], k: usize, new: F192) -> bool {
 /// `0..P`, the first `P` cells, and the pull side's the next `P`.
 fn pull_side(entry: &[F192]) -> Option<std::ops::Range<usize>> {
     let ranks: Vec<usize> = (entry.iter())
-        .map(|&x| (0..entry.len()).find(|&i| F192::from(g_pow(i)) == x))
+        .map(|&x| exponent(x, entry.len()))
         .collect::<Option<_>>()?;
     let p = (1..=entry.len() / 2).find(|&p| {
         let mut push = ranks[..p].to_vec();
