@@ -133,27 +133,24 @@ theorem colS_eq : ∀ (s : PStmt) (pos : ℕ) (acc : Acc) (k : ℕ → Acc → �
       change pos + 3 + _ = _; omega
   | .call hs c, pos, acc, k => by
       obtain ⟨tl, he, htl⟩ := stmtHints_call hs c
-      change putA hs pos acc (fun acc => putA [callRes c] (ife c.tail (Nat.succ pos) (Nat.add pos 2)) acc fun acc =>
+      change putA hs pos acc (fun acc => putA [callRes c] (Nat.add pos 2) acc fun acc =>
         natSeqK (Nat.add pos (stmtSize (.call hs c))) fun pos => k pos acc) = _
-      rw [putA_eq, putA_eq, natSeqK_eq, he, ife_eq]
-      cases c.tail with
-      | false =>
-          have h1 := sparse_append_rev pos [hs, []] ([callRes c] :: tl) acc
-          rw [sparse_bare pos hs (tl := [[]]) (by simp), sparse_bare _ _ htl] at h1
-          exact congrArg (k _) h1
-      | true =>
-          have h1 := sparse_append_rev pos [hs] ([callRes c] :: tl) acc
-          rw [sparse_bare _ _ htl] at h1
-          exact congrArg (k _) h1
+      rw [putA_eq, putA_eq, natSeqK_eq, he]
+      have h1 := sparse_append_rev pos [hs, []] ([callRes c] :: tl) acc
+      rw [sparse_bare pos hs (tl := [[]]) (by simp), sparse_bare _ _ htl] at h1
+      exact congrArg (k _) h1
   | .loopNext hs a b c d e f g, pos, acc, k => by
       obtain ⟨tl, he, htl⟩ := stmtHints_loopNext hs a b c d e f g
       change putA hs pos acc (fun acc => natSeqK (Nat.add pos (1 + f.length + 4)) fun pos => k pos acc) = _
       rw [putA_eq, natSeqK_eq, he, sparse_bare _ _ htl, stmtSize]; rfl
   | .dispatch hs a b c d e f g h i, pos, acc, k => by
-      obtain ⟨tl, he, htl⟩ := stmtHints_dispatch hs a b c d e f sfp g h i
-      change putA (hs ++ [.allocFrameSel b d a]) pos acc
-        (fun acc => natSeqK (Nat.add pos (h.length + 6 + i.length)) fun pos => k pos acc) = _
-      rw [putA_eq, natSeqK_eq, he, sparse_bare _ _ htl, stmtSize]; rfl
+      obtain ⟨tl, he, htl⟩ := stmtHints_dispatch hs a b c d e f g h i
+      change putA hs pos acc (fun acc => putA [.allocFrameSel b d a] (Nat.succ pos) acc fun acc =>
+        natSeqK (Nat.add pos (h.length + 6 + i.length)) fun pos => k pos acc) = _
+      rw [putA_eq, putA_eq, natSeqK_eq, he, stmtSize]
+      have h1 := sparse_append_rev pos [hs] ([.allocFrameSel b d a] :: tl) acc
+      rw [sparse_bare _ _ htl] at h1
+      exact congrArg (k _) h1
   | .ret hs a, pos, acc, k => by
       change putA hs pos acc (fun acc => natSeqK (Nat.succ pos) fun pos => k pos acc) = _
       rw [putA_eq, natSeqK_eq, stmtHints, stmtSize]

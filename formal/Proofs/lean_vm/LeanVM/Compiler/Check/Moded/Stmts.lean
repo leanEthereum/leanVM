@@ -21,73 +21,41 @@ theorem callK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs c ex}
   cases cs1 with
   | nil => exact absurd h3.symm ok_ne
   | cons st cs1 =>
-      obtain ⟨b1, h3⟩ := chk_ok ok_ne h3
-      rw [bnot_eq, Bool.not_eq_true'] at b1
       obtain ⟨s2, f2, h4, h5, h6⟩ := fireP_ok hE ok_ne h2 h3
       obtain ⟨b2, h6⟩ := chk_ok ok_ne h6
       have b2 := calleeB_ok hE h5 b2
       rw [setC_eq, setC_eq] at h6
-      have r1 := (h5.ins c.entry).ins c.back
       simp only [natSeqK_eq, len_eq] at h6
       obtain ⟨b0, h6⟩ := chk_ok ok_ne h6
-      obtain ⟨b3, h6⟩ := chk_ok ok_ne h6
-      obtain ⟨b4, h6⟩ := chk_ok ok_ne h6
-      have b5 : ModedWalk.hk E (pos + 2) = hintsOf E.HT (Nat.add pos 2) := by
-        unfold ModedWalk.hk; rw [ife_eq, ite_eq_left b3]
-      have b6 := stHints_ok b4
-      have key : ∀ (k : St → R), (match hintsOf E.HT (Nat.add pos 2) with
-            | [_] => pr E { f2 with S := ins (ins f2.S c.entry) c.back } fun st => chk (isNil st.q.hq) (k st)
-            | hs => fireHs E hs.dropLast { f2 with S := ins (ins f2.S c.entry) c.back } k) = .ok f' cs' n' →
-          ∃ s' f1, fireH cx ((s2.add c.entry).add c.back) (hintsOf E.HT (Nat.add pos 2)).dropLast = some s' ∧
-            Rel B f1 s' ∧ k f1 = .ok f' cs' n' := by
-        intro k hk
-        split at hk
-        · next h0 => rw [h0]; exact fire0_ok hE ok_ne r1 hk
-        · exact fireHs_ok hE ok_ne r1 hk
-      obtain ⟨s3, f3, h7, h8, h9⟩ := key _ h6
-      obtain ⟨b7, h9⟩ := chk_ok ok_ne h9
-      rw [putRes_eq, setC_eq] at h9
-      have r2 := (h8.setRes true).ins c.nfp
-      obtain ⟨b8, h9⟩ := chk_ok ok_ne h9
-      obtain ⟨b11, h9⟩ := chk_ok ok_ne h9
-      obtain ⟨b9, h9⟩ := chk_ok ok_ne h9
-      rw [putH_eq, putS_eq] at h9
-      obtain ⟨b10, h9⟩ := chk_ok ok_ne h9
-      obtain ⟨g1, g2, g3⟩ := nxt_ok h9
+      obtain ⟨s3, f3, h7, r3, h6⟩ := storesK_ok hE ok_ne ((h5.ins c.entry).ins c.back) resOf_ok
+        (fun {f1 s1} r hb => by
+          unfold callRes
+          rcases hL : c.loop with _ | ⟨_⟩ | ⟨cell, _⟩
+          · rfl
+          · rfl
+          · rw [hL] at hb; exact need_of ((r.S cell).symm.trans hb)) h6
+      have h7 : storesSt cx ((s2.add c.entry).add c.back) (ModedWalk.hk E (pos + 2)) (callRes c) c.nfp c.back c.args =
+        _ := h7
+      obtain ⟨b9, h6⟩ := chk_ok ok_ne h6
+      rw [putH_eq, putS_eq] at h6
+      obtain ⟨b10, h6⟩ := chk_ok ok_ne h6
+      obtain ⟨g1, g2, g3⟩ := nxt_ok h6
       subst g1 g2
-      let S0 := (({ s3 with res := true } : MSt).add c.nfp)
-      rw [allS r2] at b8
-      have b9 : S0.has c.oc = true := (r2.S _).symm.trans b9
-      have b11 : S0.has c.sfp = true := (r2.S _).symm.trans b11
       have hn0 : noHints cx (pos + 1) 1 = true := noH_ok hE b0
       have hn : noHints cx (pos + 3) (c.args.length + 3 + c.rets.length) = true := by
         have := noH_ok hE b10
         change noHints cx (pos + 3) (c.args.length + (3 + c.rets.length)) = true at this
         rw [← Nat.add_assoc] at this; exact this
-      let S1 := S0.addHRun c.nfp 3 c.args.length
-      have x1 := Ext.stores S0 c.nfp c.args.length
-      refine ⟨_, ?_, r2.ext (x1.readRets c.nfp c.args.length c.rets) ?_ rfl ?_ ?_ rfl rfl rfl, ?_⟩
-      · have q0 : S1.has c.sfp = true := (x1.S _).mpr (Or.inl b11)
-        have q1 : (((S1.addH c.nfp 2).addH c.nfp 1).addH c.nfp 0).has c.oc = true := (x1.S _).mpr (Or.inl b9)
-        simp only [b1, hn0, hn, b5, b6, h4, Bool.and_self, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+      have x1 := Ext.stores s3 c.nfp c.args.length
+      refine ⟨_, ?_, r3.ext (x1.readRets c.nfp c.args.length c.rets) ?_ rfl ?_ ?_ rfl rfl rfl, ?_⟩
+      · have q1 := (x1.S c.oc).mpr (Or.inl ((r3.S _).symm.trans b9))
+        simp only [hn0, hn, h4, Bool.and_self, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
         refine Eq.trans (ite_eq_right (not_true_of b2)) ?_
-        simp only [h7]
-        generalize hX : Option.bind (_ : Option MSt) _ = X
-        have hX' : X = some S1 := by
-          rw [← hX]
-          rcases hL : c.loop with _ | ⟨_⟩ | ⟨cell, _⟩
-          · exact storeArgs_ok (s := S0) b8
-          · exact storeArgs_ok (s := S0) b8
-          · rw [hL] at b7
-            have b7 : s3.has cell = true := (h8.S cell).symm.trans b7
-            dsimp only
-            rw [need_of b7]
-            exact storeArgs_ok (s := S0) b8
-        rw [hX']
+        rw [h7]
         dsimp only
-        rw [ite_eq_right (not_true_of q0), ite_eq_right (not_true_of q1)]
+        rw [ite_eq_right (not_true_of q1)]
       · intro d
-        change bit (insL (ins f3.S c.nfp) c.rets) d = true ↔ bit (ins f3.S c.nfp) d = true ∨ (False ∨ _)
+        change bit (insL f3.S c.rets) d = true ↔ bit f3.S d = true ∨ (False ∨ _)
         rw [bit_insL, false_or]
       · intro o k
         change bit (getH (Rel.setH _ c.nfp (runB 0 _)).H o) k = true ↔ _
@@ -95,9 +63,8 @@ theorem callK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs c ex}
       · intro o k
         change (Rel.setH _ c.nfp (runB 0 _)).G.mem o k ↔ _
         rw [setH_G, bit_frame]
-      · rw [g3, stmtSize, b1]
+      · rw [g3, stmtSize]
         change pos + (c.args.length + (6 + c.rets.length)) = _
-        simp only [Bool.false_eq_true, ↓reduceIte]
         omega
 
 theorem onR_ok (hz : z ≠ .no) {r : R} {k : St → ℕ → R} (h : onR r k = z) : ∃ f1 cs1 p, r = .ok f1 cs1 p ∧
@@ -111,9 +78,9 @@ def WOk (cx : MCx) (w : WL) (ps : List PStmt) (ex : ℕ) : Prop :=
   ∀ {B : MSt} {f : St} {s : MSt} {p : ℕ} {cs : List Stmt} {f' : St} {cs' : List Stmt} {n' : ℕ}, Rel B f s →
     w p cs f = .ok f' cs' n' → ∃ s', chkL cx ps p ex cs s = some s' ∧ Rel B f' s' ∧ n' = p + blockSize ps
 
-theorem iteK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs c b sfp zero hasElse ed one nonzero ex} {wz wn : WL}
+theorem iteK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs c b zero hasElse ed one nonzero ex} {wz wn : WL}
     (hwz : WOk cx wz zero 0) (hwn : WOk cx wn nonzero 0)
-    (hk : chk (noH E (Nat.succ pos) 1) (drainK E (fun cs st => iteK E pos c b sfp hasElse ed one wz wn cs st) cs f) =
+    (hk : chk (noH E (Nat.succ pos) 1) (drainK E (fun cs st => iteK E pos c b hasElse ed one wz wn cs st) cs f) =
     .ok f' cs' n') :
     Out B (chkS cx (.ite hs c b zero hasElse ed one nonzero) pos ex cs s)
       (pos + stmtSize (.ite hs c b zero hasElse ed one nonzero)) f' cs' n' := by
@@ -137,7 +104,7 @@ theorem iteK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs c b sfp zero hasElse ed on
           obtain ⟨sz, g1, g2, g3⟩ := hwz rf h7
           have g3 : p = pos + 2 + blockSize zero := g3
           obtain ⟨b2, h8⟩ := chk_ok ok_ne h8
-          have b1' : (s2.has c && s2.has sfp && cellsIn cx s2 [cv]) = true := by rw [Bool.and_assoc]; exact b1
+          have b1' : (s2.has c && s2.has selfFp && cellsIn cx s2 [cv]) = true := by rw [Bool.and_assoc]; exact b1
           rw [ife_eq] at h8
           cases hasElse with
           | true =>
@@ -210,11 +177,11 @@ theorem chainT_ok (hE : EnvOk E cx) : ∀ {sts : List (List (List PStmt))} {fs :
           refine ⟨?_, chainT_ok hE h.2⟩
           rw [← h.1]; congr 1; funext pa; exact (exitT_eq hE _ _ _).symm
 
-theorem chainK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs join x entry one sfp firsts stages ex} {w : WL}
+theorem chainK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs join x entry one firsts stages ex} {w : WL}
     (hw : ∀ {f s p cs f' cs' n'}, Rel B f s → w p cs f = .ok f' cs' n' →
       Out B (chkStages cx stages p cs s) (p + stagesSize stages) f' cs' n')
     (hk : chk (noH E (Nat.succ pos) 2)
-    (drainK E (fun cs st => chainK E pos join x entry one sfp firsts stages w cs st) cs f) =
+    (drainK E (fun cs st => chainK E pos join x entry one firsts stages w cs st) cs f) =
       .ok f' cs' n') :
     Out B (chkS cx (.chain hs join x entry one firsts stages) pos ex cs s)
       (pos + stmtSize (.chain hs join x entry one firsts stages)) f' cs' n' := by

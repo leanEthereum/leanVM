@@ -147,10 +147,10 @@ theorem good_run {ps rest : List PStmt} {pos p' : ℕ} {cs cs' : List Stmt} {f f
 
 /-! ## Chains -/
 
-theorem chainT0_ok (hE : EnvOk E cx) {hs join x entry one sfp firsts stages} {B f s} {pos p' : ℕ}
+theorem chainT0_ok (hE : EnvOk E cx) {hs join x entry one firsts stages} {B f s} {pos p' : ℕ}
     {cs cs' : List Stmt} {f' : St}
     (h : Rel B f s) (hk : chainT0 E (.chain hs join x entry one firsts stages) pos cs f = .ok f' cs' p') :
-    ∃ s', chainHead cx join x entry one sfp firsts stages pos cs s = some (s', cs') ∧ Rel B f' s' ∧
+    ∃ s', chainHead cx join x entry one firsts stages pos cs s = some (s', cs') ∧ Rel B f' s' ∧
     p' = pos + 3 := by
   obtain ⟨b0, hk⟩ := chk_ok ok_ne hk
   have b0 : noHints cx (pos + 1) 2 = true := noH_ok hE b0
@@ -173,7 +173,7 @@ theorem chainT0_ok (hE : EnvOk E cx) {hs join x entry one sfp firsts stages} {B 
             Bool.false_eq_true, ↓reduceIte]
       | _ => exact absurd h3.symm ok_ne
 
-theorem good_chain' {hs join x entry one sfp firsts stages} {rest : List PStmt} {pos p' : ℕ}
+theorem good_chain' {hs join x entry one firsts stages} {rest : List PStmt} {pos p' : ℕ}
     {cs cs' : List Stmt} {f f' : St}
     (h : cut (chainT0 E (.chain hs join x entry one firsts stages) pos cs f) = .ok f' cs' p')
     (hr : GoodS E n stages rest p' cs' f') :
