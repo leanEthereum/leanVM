@@ -407,7 +407,35 @@ pub fn hash_pair(left: &[u8; OUT_LEN], right: &[u8; OUT_LEN]) -> [u8; OUT_LEN] {
 }
 
 // Below the code that the pinned verifier assembly compiles, whose panic locations carry its line numbers.
+pub use lanes::{hash_many_from_state_uninit, shake256_320_hash_many_from_state_uninit};
 pub use lanes::{shake256_320_hash_many, shake256_320_hash_many_uninit};
+
+/// The state after absorbing `n_blocks` all-zero blocks.
+///
+/// Inputs that start with the same whole blocks of zeros are hashed from this state, computed once
+/// ([`hash_many_from_state_uninit`], [`shake256_320_hash_many_from_state_uninit`]). The digests do not change: the
+/// permutations of a prefix depend on nothing after it.
+// `#[inline]` keeps it out of the crate's symbols, as the secret-input functions are (`hash_secret`).
+#[inline]
+pub fn zero_prefix_state(n_blocks: usize) -> [u64; STATE_LANES] {
+    let mut state = [0; STATE_LANES];
+    for _ in 0..n_blocks {
+        keccak_f(&mut state);
+    }
+    state
+}
+
+/// [`hash`] of `data` continued from `state`, which has absorbed whole blocks (see [`zero_prefix_state`]).
+#[inline]
+fn hash_from_state(data: &[u8], state: &[u64; STATE_LANES]) -> [u8; OUT_LEN] {
+    let mut state = *state;
+    let (blocks, tail) = data.as_chunks::<RATE>();
+    for block in blocks {
+        absorb(&mut state, &block_of(block));
+    }
+    absorb(&mut state, &final_block(tail, PAD_FIRST));
+    digest_of(&state)
+}
 
 #[cfg(test)]
 mod tests {
@@ -526,6 +554,37 @@ mod tests {
                 hash_many(&data, len, &mut got);
                 for (i, got) in got.chunks(OUT_LEN).enumerate() {
                     assert_eq!(got, &hash(&data[i * len..][..len])[..], "{len} {n}");
+                }
+            }
+        }
+    }
+
+    /// The batched hashes from the state after whole blocks of zeros, whole groups and the remainder, against the
+    /// one-input forms of the inputs with those zeros first.
+    #[test]
+    fn batched_hashes_from_a_zero_prefix_match_one_shot() {
+        for zero_blocks in [1, 3] {
+            let state = zero_prefix_state(zero_blocks);
+            for len in [0usize, 8, 135, 136, 137, 408] {
+                for n in [1, MAX_WIDTH, 2 * MAX_WIDTH + 1] {
+                    let data = pattern(n * len);
+                    let mut digests = vec![MaybeUninit::uninit(); n * OUT_LEN];
+                    let mut shakes = vec![MaybeUninit::uninit(); n * 40];
+                    hash_many_from_state_uninit(&data, len, &state, &mut digests);
+                    shake256_320_hash_many_from_state_uninit(&data, len, &state, &mut shakes);
+                    // SAFETY: the hashes write every byte of their outputs.
+                    let (digests, shakes) = unsafe { (digests.assume_init_ref(), shakes.assume_init_ref()) };
+                    for i in 0..n {
+                        let whole = [&vec![0; zero_blocks * RATE][..], &data[i * len..][..len]].concat();
+                        let mut shake = [0; 40];
+                        shake256(&[&whole], &mut shake);
+                        assert_eq!(
+                            digests[i * OUT_LEN..][..OUT_LEN],
+                            hash(&whole),
+                            "{zero_blocks} {len} {n}"
+                        );
+                        assert_eq!(shakes[i * 40..][..40], shake, "{zero_blocks} {len} {n}");
+                    }
                 }
             }
         }
