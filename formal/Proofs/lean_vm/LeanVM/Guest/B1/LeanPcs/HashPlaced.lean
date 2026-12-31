@@ -52,28 +52,24 @@ variable {rd : Reader}
 /-- The tails place nothing. -/
 theorem stail_pure : coreProgram.PureIn stailFns := Tables.pureIn_of_pureInB (by decide +kernel)
 
-/-- The tails are exact on every valid tree. -/
-theorem tails_exactOk : ∀ g ∈ stailFns, ExactOk g := by
-  have h : (stailFns.all fun g ↦ exactCallee (idx% «lean_pcs_shake») g) = true := by decide +kernel
-  exact fun g hg ↦ .free (exactFreeG_of_callee (List.all_eq_true.mp h g hg))
-
 theorem stail_mem {s : ℕ} (hs : s < leanPcsTails) : stailFns.getD s 0 ∈ stailFns := by
   rw [List.getD_eq_getElem _ _ (show s < stailFns.length from hs)]
   exact List.getElem_mem _
 
 /-- **`lean_pcs_shake_tail` is complete, placed**, at every specialization: a record holding `S` at
-`g^stE` and the cells after the pairs at `g^blkE` among the caller's words. -/
+`g^stE` and the cells after the pairs at `g^blkE` among the caller's words, the pad in the high half of its cell where
+the last two blocks share that cell. -/
 theorem lean_pcs_shake_tail_completeAt (κ : ℕ) {s : ℕ} (hs : s < leanPcsTails) {Lin : Layout}
     {stE blkE : ℕ} {S : KeccakState} {cells : List E} {pad : E}
     (hl : cells.length = tailOff (tailOdd s) + tailJ s + 1)
-    (ht : TailTops cells (tailJ s) (tailOdd s) pad)
+    (ht : TailTops cells (tailJ s) (tailOdd s) pad) (h9 : s = 9 → WordHolds 8 (pad * y⁻¹))
     (hmem : ∀ rd, MemL rd Lin → RecState rd (gen ^ stE) S ∧ ReadsAt rd (gen ^ blkE) cells) :
     CompleteAtFBT Deployed.fs cert κ (stailFns.getD s 0) (fun _ ↦ Lin) [gen ^ stE, gen ^ blkE, pad]
       (fun _ ↦ Returns [cellN (tailState S cells (tailJ s) (tailOdd s) pad) false 0,
         cellN (tailState S cells (tailJ s) (tailOdd s) pad) false 1,
         cellN (tailState S cells (tailJ s) (tailOdd s) pad) false 2])
       exT (tailWords stailFns) :=
-  CompleteAtDTB.toFBTE (tails_exactOk _ (stail_mem hs))
+  CompleteAtDTB.toFBTE (tail_exact hs) (fun rd hL ↦ ⟨state8_of_recState (hmem rd hL).1, h9⟩)
     (completeAt_of_rel_pureBat stail_pure (stail_mem hs) (fun rd hL ↦
       (lean_pcs_shake_tail_iff hs (hmem rd hL).1 _).mpr ⟨cells, hl, (hmem rd hL).2, ht, rfl⟩) κ
       fun _ _ hn hv hb ↦ tail_total_le (show s < stailFns.length from hs) hn hv hb).toDTB
@@ -324,7 +320,7 @@ words. -/
 theorem lean_pcs_shake_completeAt {p s : ℕ} (hp : p ≤ leanPcsMaxBlockPairs) (hs : s < leanPcsTails)
     {cells : List E} (hl : cells.length = pairCells * p + tailOff (tailOdd s) + tailJ s + 1)
     (htop : ∀ c ∈ cells.take (pairCells * p), c.limb 2 = 0) {pad : E}
-    (ht : HashTops cells p s pad) {msgE : ℕ} {Lin : Layout}
+    (ht : HashTops cells p s pad) (h9 : s = 9 → WordHolds 8 (pad * y⁻¹)) {msgE : ℕ} {Lin : Layout}
     (hmsg : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ msgE) cells) :
     CompleteAtFBT Deployed.fs cert 16 fn_idx% «lean_pcs_shake» (fun _ ↦ Lin)
       [gen ^ msgE, gen ^ p, gen ^ s, pad]
@@ -336,7 +332,7 @@ theorem lean_pcs_shake_completeAt {p s : ℕ} (hp : p ≤ leanPcsMaxBlockPairs) 
   have hl1 : (cells.take (pairCells * p)).length = pairCells * p := by
     rw [List.length_take, hl]; omega
   refine hash_completeAt sh_body rfl hp hs hl htop hmsg [pad] _
-    (fun Lin' c hmem ↦ lean_pcs_shake_tail_completeAt 16 hs hl2 ht hmem) fun rd c hlow hrd hz ↦ ?_
+    (fun Lin' c hmem ↦ lean_pcs_shake_tail_completeAt 16 hs hl2 ht h9 hmem) fun rd c hlow hrd hz ↦ ?_
   have hsplit : ReadsAt rd (gen ^ msgE)
       (cells.take (pairCells * p) ++ cells.drop (pairCells * p)) := by
     rwa [List.take_append_drop]
@@ -393,7 +389,8 @@ theorem lean_pcs_shake_sponge_completeAt {cells : List E} {data : LeanVM.Protoco
       exT (Deployed.fs fn_idx% «lean_pcs_shake» + (absorbB p + tailWords stailFns)) := by
   have h := lean_pcs_shake_completeAt (cert := cert) (pad := byteCell data.length 0x1F) hp hok.1 hl
     (fun c hm ↦ htop c (List.mem_of_mem_take hm))
-    (hashTops_shake hok htop hdata le_rfl (limb2_byteCell _ _) (limb1_byteCell _)) hmsg
+    (hashTops_shake hok htop hdata le_rfl (limb2_byteCell _ _) (limb1_byteCell _))
+    (fun e ↦ wordHolds_highPad (limb0_byteCell _ (e ▸ hok).high) (limb2_byteCell _ _)) hmsg
   rwa [hashState_shake hok hl hdata] at h
 
 /-- **`lean_pcs_shake` on cells that hold a message, a byte after it in the pad, complete and
@@ -417,7 +414,11 @@ theorem lean_pcs_shake_sponge_byte_completeAt {cells : List E}
     (pad := byteCell data.length v + byteCell (data.length + 1) 0x1F) hp hok.1 hl
     (fun c hm ↦ htop c (List.mem_of_mem_take hm))
     (hashTops_shake hok htop hdata (Nat.le_succ _) hpad fun h ↦ by
-      rw [limb_add, limb1_byteCell _ (by omega), limb1_byteCell _ h, add_zero]) hmsg
+      rw [limb_add, limb1_byteCell _ (by omega), limb1_byteCell _ h, add_zero])
+    (fun e ↦ by
+      have h16 := (e ▸ hok).high
+      exact wordHolds_highPad (by rw [limb_add, limb0_byteCell _ (by omega), limb0_byteCell _ h16, add_zero]) hpad)
+    hmsg
   rwa [hashState_shake_byte hv hok hl hdata h8] at h
 
 /-- **`lean_pcs_shake`, placed, on cells that hold a message**, an entry of the caller's words: the

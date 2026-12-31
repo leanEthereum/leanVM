@@ -37,7 +37,7 @@ def layerSt (first : ℕ) : List Atom :=
     .load (.n (layOff first + 1006)) (.n (layOff first + 1005)) 0,
     .load (.n (layOff first + 1008)) (.n (layOff first + 1005)) 11,
     .load (.n (layOff first + 1002)) (.n (layOff first + 1005)) 22] ++
-  (List.range 11).map (fun i ↦ Atom.load (.n (locOff first + 1079 + 55 * i)) (.n (layOff first + 1028)) i) ++
+  (List.range 11).map (fun i ↦ Atom.load (.n (locOff first + 1079 + 51 * i)) (.n (layOff first + 1028)) i) ++
   [Atom.load (.n (weightEnd first (locOff first) + 24)) (.n 8) 0,
     .load (.n (layOff first + 1004)) (.n 8) 2, .load (.n (layOff first + 1028)) (.n 8) 4] ++
   (List.range 25).map (fun i ↦ Atom.load (.n (weightEnd first (locOff first) + 29 + 4 * i))

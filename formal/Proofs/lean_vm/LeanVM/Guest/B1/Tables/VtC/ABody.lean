@@ -28,7 +28,7 @@ import LeanVM.Guest.Data.ValNames.«verify_tables»
 
 `vt_hσ`: at the oracle's valuation (`VtHonest.vtQ`), the returns are `vtOut`'s, the callees' words and
 regions are the caller's, and the body holds with its allocations, `frameAddr`s, frames and loads: the
-callees split at the prefix's `125` (`atAllD_append`), the prefix's calls of its valuation reading `linP`
+callees split at the prefix's `vtNPre` (`atAllD_append`), the prefix's calls of its valuation reading `linP`
 (`pure_outs`, `pure_calls`), the two last read the stream, the frame runs and the own buffers (`AHTail`), and
 the body holds on such a memory (`vt_bodyHon`).
 -/

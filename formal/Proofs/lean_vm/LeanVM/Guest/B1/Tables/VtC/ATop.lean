@@ -19,7 +19,7 @@ public import LeanVM.Guest.Budget.Bounded
 # `verify_tables`, placed and bounded
 
 `vt_tailDem`: the rounds loop when entered (`verify_tables_loop0_completeAtFBT`) and
-`eq_prefix_chain_rev` complete with an empty demand within their bounds; `vt_kidsDem`: all `127`
+`eq_prefix_chain_rev` complete with an empty demand within their bounds; `vt_kidsDem`: all `vtNPre + 2`
 callees, the prefix's from `VtObl.hpure`. `vt_kidsBound`: they take at most
 `vtBsW`'s sum and the loop's skipped frame (`ifFrames`). `verify_tables_completeAtP`: `completeAt_flatDem` on the
 obligations `vt_obl`, its tree predicate from `VtObl.htree`.
@@ -39,7 +39,7 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 theorem vtBsW_length (W : VtWords fs) (n : ℕ) : (vtBsW W n).length = lit% (vtNPre + 2) := by
   rw [vtBsW, vtBs, List.length_map, vt_ncalls]
 
-/-- The prefix's calls are entered and `125`. -/
+/-- The prefix's calls are entered and `vtNPre`. -/
 theorem vt_pureKids (σ : Val) (L : Main.Layout) :
     ((flatCalls vtPreA σ).map (pureKidD σ L)).length = lit% vtNPre ∧ ∀ k ∈ (flatCalls vtPreA σ).map (pureKidD σ L), k.taken = true := by
   refine ⟨by rw [List.length_map, flatCalls_length, vtPreA_calls.1], fun k hk ↦ ?_⟩

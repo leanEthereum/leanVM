@@ -13,7 +13,7 @@ import Mathlib.Data.List.GetD
 /-!
 # The bounds after the prefix
 
-`vtBsW_tail`: `vtBsW`'s entries `125` and `126` are the rounds loop's run and `Kf` of
+`vtBsW_tail`: `vtBsW`'s entries `vtNPre` and `vtNPre + 1` are the rounds loop's run and `Kf` of
 `eq_prefix_chain_rev` (`vt_tags`, by the kernel).
 -/
 
