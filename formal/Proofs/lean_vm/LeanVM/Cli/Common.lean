@@ -67,17 +67,16 @@ open LeanVM.Semantics LeanVM.Arithmetization
 def opcodeOf? (c : K) : Option Opcode :=
   [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].find? (·.busCode = c)
 
-/-- The `KECCAK` flags of a flag word, `keccakFlagWord`'s inverse: none for a word with a bit
-past the thirteen flags, two `place` bits, or flags that are no valid combination. -/
+/-- Every `KECCAK`'s flags: each read layout with each write mode. -/
+def allKeccakFlags : List KeccakFlags :=
+  let reads := [.even, .odd, .head] ++ (List.finRange 5).map .packed
+  let writes := [.state .even, .state .odd, .two, .value] ++
+    (List.finRange 5).flatMap fun p ↦ [.state (.packed p), .cut p]
+  reads.flatMap fun read ↦ writes.map fun write ↦ ⟨read, write⟩
+
+/-- The `KECCAK` flags of a flag word, `keccakFlagWord`'s inverse: none for a word that names no flags. -/
 def keccakFlagsOf? (word : K) : Option KeccakFlags :=
-  let bit (k : Nat) : Bool := (word.lane >>> k.toUInt64) &&& 1 == 1
-  let places := (List.finRange 8).filter fun c ↦ bit (5 + c.val)
-  if 2 ^ 13 ≤ word.lane.toNat ∨ 1 < places.length then none
-  else
-    let f : KeccakFlagBits :=
-      { odd := bit 0, outOdd := bit 1, val := bit 2, state := bit 3, two := bit 4,
-        place := places.head? }
-    if h : f.valid = true then some ⟨f, h⟩ else none
+  allKeccakFlags.find? (keccakFlagWord · = word)
 
 /-- The instruction of a bus entry (the inverse of `entry`, where it is one). -/
 def instrOf? (e : Array K) : Option LeanIsaInstruction := do
@@ -90,8 +89,8 @@ def instrOf? (e : Array K) : Option LeanIsaInstruction := do
   | .deref => some (.deref (x 1) (x 2) (x 3))
   | .jump => some (.jump (x 1) (x 2) (x 3))
   | .keccak => do
-    let flags ← keccakFlagsOf? (x 11)
-    some (.keccak (quad (x 1) (x 2) (x 3) (x 4)) (x 5) (x 6) (x 7) (x 8) (pair (x 9) (x 10)) flags)
+    let flags ← keccakFlagsOf? (x 12)
+    some (.keccak (fun c ↦ x (1 + c.val)) (x 10) (x 11) flags)
 
 /-- The program a bytecode table encodes: `16 · 2^logSize` words, word `i + 2^logSize · s` slot
 `s` of instruction `i`; checked to re-encode to the same words. -/
