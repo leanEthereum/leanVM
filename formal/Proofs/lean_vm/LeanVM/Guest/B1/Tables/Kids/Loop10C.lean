@@ -349,7 +349,8 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
   have gk : Good rd l10S w σ (.keccak (rate ++ vRun 38 5) (vRun 48 13) fsFlags) :=
     gA _ (l10_mem 46 (by rw [hrate]; rfl))
   have hk : (Atom.keccak (rate ++ vRun 38 5) (vRun 48 13) fsFlags).Holds rd σ :=
-    VerifySub.keccakA_complete (by simp [hrate, rateIns]) (by simp [vRun]) gk hlimb hv
+    VerifySub.keccakA_complete (by simp [hrate, rateIns]) (by simp [vRun]) gk
+      (VerifySub.evenCells_of (by simp [hrate, rateIns]) hlimb hv)
   set s := ((⟨Sk, []⟩ : Fs).absorbAll [c0, c2, c3] Compile.dsObserve).squeeze with hs
   have hsq : s = (Compile.challengeOf (permOf ((rate ++ vRun 38 5).map σ)), ⟨permOf ((rate ++ vRun 38 5).map σ), []⟩) := by
     rw [hs, ← ((sim_ofWords Sk).absorbAll [c0, c2, c3] Compile.dsObserve).squeeze,

@@ -181,7 +181,7 @@ theorem l10_step {rd : Reader} {N rounds rkb cprod : E} (d : ℕ) (x : E)
       · exact hl 12 (by omega)
     refine capAt_iff.mpr ⟨_, _, _, _, _, rfl, hst 0 (by omega), hst 1 (by omega), hst 2 (by omega),
       hst 3 (by omega), hst 4 (by omega), hw 0 (by omega), hw 1 (by omega), hw 2 (by omega),
-      hw 3 (by omega), hw 4 (by omega)⟩
+      hw 3 (by omega), hw 4 (by omega), h8⟩
   have hsq : ((Fs.ofWords ws).absorbAll [σ (.n 11), σ (.n 20), σ (.n 29)] dsObserve).squeeze =
       (challengeOf (⟨ofCap ws, [(σ (.n 11), dsObserve), (σ (.n 20), dsObserve),
         (σ (.n 29), dsObserve)]⟩ : Fs).perm, ⟨(⟨ofCap ws, [(σ (.n 11), dsObserve),

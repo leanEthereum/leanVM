@@ -121,7 +121,7 @@ theorem ok_b9 : (after b9 ptS).sp = .ptr 0 0 ∧
       (.load 2 0 8) (.load 0 40 8)) ∧
     (after b9 ptS).reg .X22 = some (.bin .add .W64 (.reg .X22) (.lit 8)) ∧
     (after b9 ptS).reg .X28 = some (.load 0 128 8) ∧
-    (after b9 ptS).reg .X23 = some (.load 0 188 8) ∧
+    (after b9 ptS).reg .X23 = some (.load 0 136 8) ∧
     (after b9 ptS).reg .X25 = some (.load 0 144 8) := by
   rw [Bus.after_eq run_b9]; decide
 

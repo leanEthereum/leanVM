@@ -271,9 +271,9 @@ theorem memory (hp : Placed code k) (h : Pre m0) (hd : DotSpec)
   have w224b := writeLoc hmb 224 (by decide) (v := .lit 2) (y := 2) (by decide) rfl
   have w232b := writeLoc hmb 232 (by decide) (v := .lit 0) (y := 0) (by decide) rfl
   have w240b := writeLoc hmb 240 (by decide) (v := .lit 0) (y := 0) (by decide) rfl
-  have w248b := writeLoc hmb 635 (by decide) (v := .load 1 0 8) (by decide)
+  have w248b := writeLoc hmb 248 (by decide) (v := .load 1 0 8) (by decide)
     (inputWord h fa h.memIndex (by decide : 0 + 8 ≤ 24))
-  have w256b := writeLoc hmb 255 (by decide) (v := .load 1 8 8) (by decide)
+  have w256b := writeLoc hmb 256 (by decide) (v := .load 1 8 8) (by decide)
     (inputWord h fa h.memIndex (by decide : 8 + 8 ≤ 24))
   have w264b := writeLoc hmb 264 (by decide) (v := .load 1 16 8) (by decide)
     (inputWord h fa h.memIndex (by decide : 16 + 8 ≤ 24))

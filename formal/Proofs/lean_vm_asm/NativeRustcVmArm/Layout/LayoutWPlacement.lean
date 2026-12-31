@@ -48,7 +48,7 @@ theorem layoutWPlacement_spec (hp : Placed code k) (L : LayoutW) :
   have hload : ∀ {o' : Nat} {v : UInt64}, NativeRustcVm.WordAt m.dmem
       (m.regs.X0.toBitVec + BitVec.ofNat 64 o') v → env.load 0 o' 8 = v.toBitVec := fun h ↦ load_word h
   have hoff : off m.regs.X0.toBitVec (128 + placementBytes * qkeccak) =
-      m.regs.X0.toBitVec + BitVec.ofNat 64 635 := rfl
+      m.regs.X0.toBitVec + BitVec.ofNat 64 248 := rfl
   rw [hoff] at hP
   rw [show Labels.label NativeRustcVmArm.Vm.LayoutWPlacement.entryLabel =
       Host.addrOf (k + NativeRustcVmArm.Vm.LayoutWPlacement.b0Offset) from
@@ -63,7 +63,7 @@ theorem layoutWPlacement_spec (hp : Placed code k) (L : LayoutW) :
   have hpc' := hpc.trans (retOf_of_x30 hm1 rfl hx30)
   cases o with
   | none =>
-    have h0 : env.load 0 635 8 = 0#64 := hload hP
+    have h0 : env.load 0 248 8 = 0#64 := hload hP
     refine ⟨hpc', ?_, ?_, hd, hs⟩ <;> apply UInt64.toBitVec_inj.mp
     · refine (hm1.regs .X0 _ rfl).trans ?_
       simp [Sym.eval, SBool.eval, CmpOp.apply, h0, hpl]; rfl
@@ -71,7 +71,7 @@ theorem layoutWPlacement_spec (hp : Placed code k) (L : LayoutW) :
       simp [Sym.eval, SBool.eval, CmpOp.apply, h0, hpl]; rfl
   | some p =>
     obtain ⟨h1, -, -, hvc, hix⟩ := hP
-    have h0 : env.load 0 635 8 = 1#64 := hload h1
+    have h0 : env.load 0 248 8 = 1#64 := hload h1
     rw [off, NativeRustcVm.addr_add_add] at hvc hix
     have h256 : env.load 0 256 8 = p.variableCount.toUInt64.toBitVec := hload hvc
     have h264 : env.load 0 264 8 = p.index.toUInt64.toBitVec := hload hix

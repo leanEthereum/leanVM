@@ -81,7 +81,7 @@ theorem firstMul (hp : Placed code k) (hmul : MulSpec) (hst : StackOk m0 tableWe
   have hfac := ewAt_fw (fmap hst hf.frame.kept) (o := factorOff) (by decide : factorOff + 24 ≤ F)
     (v := if c < (H m0).getD 0 0 then fac m0 c else ch m0 c) fun l ↦ by
       have hl := l.isLt
-      have hof : factorOff + 8 * l.val + 8 ≤ F := by change 635 + 8 * l.val + 8 ≤ 368; omega
+      have hof : factorOff + 8 * l.val + 8 ≤ F := by change 248 + 8 * l.val + 8 ≤ 368; omega
       rw [wordAfter hv hwf hof, ← after_eq run_b3, ksel l, sel l]
   obtain ⟨hx0, hx1, hx2⟩ := mulPtrs hv (j := 0) (by decide +kernel)
   exact callMul hmul hst p.lt 0 pcv hf cfg cursor factors weights hx0 hx1 hx2 hfac
