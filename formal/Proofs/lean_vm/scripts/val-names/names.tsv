@@ -4375,7 +4375,6 @@ verify_sub	pi_0	0	d76c7f65f70a	e994f0e66f31:0/3
 verify_sub	pi_1	0	17a5f29a100f	e994f0e66f31:1/3
 verify_sub	point	1	cbb89b28f003	cc85d720c39a
 verify_sub	point1	2	cbb89b28f003	cc85d720c39a
-verify_sub	push_total@59	0	388ba0513b11:52/53	13bcd145be4f
 verify_sub	rate[0]@3	0	cbbcd3211bf4	01217be010cc
 verify_sub	rate[0]@4	0	4a26096e4c3e:8/9	a52af323b53d
 verify_sub	rate[1]@3	0	e8b9650fb669	be901d781697
@@ -4401,9 +4400,6 @@ verify_sub	s17#3	2	aa5529ad9425	887dc040c3b7
 verify_sub	s17#4	3	aa5529ad9425	887dc040c3b7
 verify_sub	s17#5	4	aa5529ad9425	887dc040c3b7
 verify_sub	s3#0[1]	0	6468dd86a53e	cb6c40d64bc4
-verify_sub	s3#0[2]	0	81f190dfb9f6	8df297ddec94
-verify_sub	s3#0[3]	0	4d898afbc6c5	d98e6e0aee1b
-verify_sub	s3#0[4]	0	cb6c40d64bc4	07be8ca32786
 verify_sub	s37#0	0	178333b8c8ee	9287bc2a2807
 verify_sub	s37#1	2	08d0b89ca71d	9808c7a14af3
 verify_sub	s37#2	3	08d0b89ca71d	9808c7a14af3
