@@ -192,9 +192,9 @@ def byteWindows (fromByte toByte : Nat) : List Window :=
 /-- The bytes of the rate, lanes `0` to `16`. -/
 def keccakRateBytes : Nat := 136
 
-/-- The chunks of the rate, runs `[a, b)` of its bytes: chunk `i` is `[2 + 4i, 6 + 4i)`, the last one
-cut at the rate's end. A `20`-byte word of a layout starts at a byte that is `2` modulo `4`, so each
-of its limbs is one or two chunks (`sec:tab-keccak`, "Limbs"). -/
+/-- The chunks of the rate, runs `[a, b)` of its bytes: chunk `i` is `[2 + 4i, 6 + 4i)`, the last
+one cut at the rate's end. A `20`-byte word of a layout starts at a byte that is `2` modulo `4`, so
+each of its limbs is one or two chunks (`sec:tab-keccak`, "Limbs"). -/
 def keccakChunks : List (Nat × Nat) :=
   (List.range ((keccakRateBytes - 2 + 3) / 4)).map fun i ↦
     (2 + 4 * i, min (6 + 4 * i) keccakRateBytes)
@@ -466,7 +466,7 @@ eight, from byte `0` of a limb, as pairs `(column, shift)`: the lane that they a
 columns starting at `lanesAt`; else the longest of `runs`, whose columns start at `runsAt`, that
 starts there, then the one of the bytes left, if any. Every limb of a word that a `KECCAK` reads or
 writes is so made of one or two columns of the input (`inputLimb`) or of the output
-(`outputLimb`). -/
+(`outputLimb`), so the case of no run starting there never arises. -/
 def limbColumns (lanesAt runsAt : Nat) (runs : List (Nat × Nat)) (fromByte toByte : Nat) :
     List (Nat × Nat) :=
   let column := fun run ↦ runsAt + runs.idxOf run
@@ -503,7 +503,7 @@ of `L`, then capacity word `k` at `g^k·fp·o_cap`; the words written, word `k` 
 each of its limbs `Σ_M F_M·d^M` over the write modes `M` that write word `k`, a capacity word its
 two lanes. The write of word `0` is not gated, every write mode writing it; that of word `k ≥ 1` is,
 by the flags of the write modes that write it (`memoryIfAny`). The bytecode sets one read layout's
-flag and one write mode's (`keccakFlagWord`), so each sum is one term. -/
+flag and one write mode's (`keccakFlagWord`), so each sum is the limb under that flag. -/
 def flushesKeccak : Flushes :=
   let c := fun name ↦ keccakHeadAt + columnIndexByName keccakHead name
   let fp := c "fp"

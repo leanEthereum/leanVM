@@ -36,6 +36,7 @@ use crate::leaf::BusForm;
 use fiat_shamir_prover::ProverState;
 use primitives::field::{F64, F64x8, F192, F192x8, Prod8};
 use primitives::multilinear::{eq_table, interp, mle_eval, poly_eval, shrink_eq_high};
+use std::collections::BTreeMap;
 use std::mem::MaybeUninit;
 
 /// One table's involved columns' evaluations at its table-sumcheck point.
@@ -71,13 +72,23 @@ const FOLD_BLOCKS: usize = 32;
 ///
 /// The `right_g` and `lin` are linear, so an active table folds them as single `E` columns
 /// instead of folding every column: its state is `[lin, left_0, right_0, left_1, right_1, ..]`.
+///
+/// A `left_g` is a column, or a sum of columns ([`Self::sums`]): columns that multiply the same partners at the
+/// same coefficients, as the flags gating one memory access do its count, are summed before the product.
 struct Form {
     constant: F192,
     lin: Lin,
+    /// The sums of columns: sum `d` is column `n_cols + d` to the groups.
+    sums: Vec<Vec<usize>>,
     groups: Vec<(usize, Lin)>,
     /// Every column a term reads, ascending.
     used: Vec<usize>,
+    n_cols: usize,
 }
+
+/// The products a sum of columns must save to be worth its group: a group is two more columns of the state, folded
+/// every round.
+const SUM_SAVES: usize = 16;
 
 impl Form {
     /// The summand of `form`, its products grouped by a greedy vertex cover: the column with the most
@@ -90,16 +101,47 @@ impl Form {
             .enumerate()
             .filter(|(_, c)| !c.is_zero())
             .collect();
-        let mut edges: Vec<(usize, usize, F192)> = Vec::new();
+        let mut products: BTreeMap<(usize, usize), F192> = BTreeMap::new();
         for &(a, b, q) in &form.prods {
-            let (a, b) = (a.min(b), a.max(b));
-            match edges.iter_mut().find(|e| (e.0, e.1) == (a, b)) {
-                Some(e) => e.2 += q,
-                None => edges.push((a, b, q)),
+            *products.entry((a.min(b), a.max(b))).or_default() += q;
+        }
+        products.retain(|_, q| !q.is_zero());
+        let n_cols = form.coeffs.len();
+        // The columns multiplying a partner at one coefficient, for every partner and coefficient: `Σ_a q·a·b` is
+        // `q·(Σ_a a)·b`. A set of them saves a product for each of its columns but one, at each partner.
+        let mut partners: Vec<Vec<([u64; 3], usize)>> = vec![Vec::new(); n_cols];
+        for (&(a, b), q) in products.iter().filter(|(k, _)| k.0 != k.1) {
+            partners[a].push((q.to_limbs(), b));
+            partners[b].push((q.to_limbs(), a));
+        }
+        let mut shared: BTreeMap<Vec<usize>, Vec<usize>> = BTreeMap::new();
+        for (b, others) in partners.iter_mut().enumerate() {
+            others.sort_unstable();
+            for run in others.chunk_by(|x, y| x.0 == y.0).filter(|run| run.len() > 1) {
+                shared.entry(run.iter().map(|t| t.1).collect()).or_default().push(b);
             }
         }
-        edges.retain(|e| !e.2.is_zero());
-        let n_cols = form.coeffs.len();
+        let mut sums = Vec::new();
+        for (set, right) in shared {
+            let pair = |a: usize, b: usize| (a.min(b), a.max(b));
+            // A product an earlier sum took is gone.
+            let right: Vec<usize> = (right.into_iter())
+                .filter(|&b| set.iter().all(|&a| products.contains_key(&pair(a, b))))
+                .collect();
+            if right.len() * (set.len() - 1) < SUM_SAVES {
+                continue;
+            }
+            for &b in &right {
+                let q = products[&pair(set[0], b)];
+                for &a in &set {
+                    products.remove(&pair(a, b));
+                }
+                products.insert((b, n_cols + sums.len()), q);
+            }
+            sums.push(set);
+        }
+        let mut edges: Vec<(usize, usize, F192)> = products.into_iter().map(|((a, b), q)| (a, b, q)).collect();
+        let n_cols = n_cols + sums.len();
         let mut groups = Vec::new();
         while !edges.is_empty() {
             let mut degree = vec![0usize; n_cols];
@@ -119,18 +161,31 @@ impl Form {
             });
             groups.push((left, right));
         }
+        let n_cols = form.coeffs.len();
         let mut used: Vec<usize> = lin.iter().map(|t| t.0).collect();
         for (left, right) in &groups {
             used.push(*left);
             used.extend(right.iter().map(|t| t.0));
         }
+        used.extend(sums.iter().flatten());
+        used.retain(|&c| c < n_cols);
         used.sort_unstable();
         used.dedup();
         Self {
             constant: form.constant,
             lin,
+            sums,
             groups,
             used,
+            n_cols,
+        }
+    }
+
+    /// Writes the sums of columns after the `n_cols` columns of `vals`.
+    #[inline(always)]
+    fn fill_sums(&self, vals: &mut [F64x8]) {
+        for (d, sum) in self.sums.iter().enumerate() {
+            vals[self.n_cols + d] = sum[1..].iter().fold(vals[sum[0]], |acc, &c| acc + vals[c]);
         }
     }
 
@@ -196,14 +251,16 @@ fn expand(form: &Form, cols: &[&[F64]], eqr: &[F192], half: usize) -> (State, [F
     let width = form.width();
     if half < 8 {
         let pad = |col: &[F64]| F64x8::from_array(&std::array::from_fn(|i| col.get(i).copied().unwrap_or(F64::ZERO)));
-        let vals: Vec<F64x8> = cols.iter().map(|&col| pad(col)).collect();
+        let mut vals: Vec<F64x8> = cols.iter().map(|&col| pad(col)).collect();
+        vals.resize(cols.len() + form.sums.len(), pad(&[]));
+        form.fill_sums(&mut vals);
         // SAFETY: `entries` writes all `width` entries.
         let state = unsafe { primitives::filled_vec(width, |state| entries(&vals, state)) };
         let [p0, quadratic] = message_small(form, &state, eqr, half, false);
         let p1 = message_small(form, &state, eqr, half, true)[0];
         return (state, [p0, p1, quadratic]);
     }
-    let (blocks, n) = (half / 8, cols.len());
+    let (blocks, n) = (half / 8, cols.len() + form.sums.len());
     let zero = F64x8::from_array(&[F64::ZERO; 8]);
     let mut acc = [Prod8::ZERO; 3];
     // SAFETY: every task writes all `width` entries of each of its blocks in both halves, and reads a block's
@@ -222,6 +279,11 @@ fn expand(form: &Form, cols: &[&[F64]], eqr: &[F192], half: usize) -> (State, [F
                         for (v, i) in vals.chunks_exact_mut(2 * n).zip(rows.clone()) {
                             (v[c], v[n + c]) = (load_k(cols[c], i), load_k(cols[c], i + half));
                         }
+                    }
+                    for v in vals.chunks_exact_mut(2 * n).take(rows.len()) {
+                        let (lo, hi) = v.split_at_mut(n);
+                        form.fill_sums(lo);
+                        form.fill_sums(hi);
                     }
                     let outs = lows.chunks_exact_mut(width).zip(highs.chunks_exact_mut(width));
                     for ((i, (lo, hi)), v) in rows.zip(outs).zip(vals.chunks_exact(2 * n)) {
@@ -516,6 +578,59 @@ mod tests {
             let quad = form.groups.iter().map(|(l, right)| v[*l] * dot(right)).sum();
             assert_eq!(quad, synth(&pows).eval(&v, true));
             assert_eq!(form.constant + dot(&form.lin) + quad, synth(&pows).eval(&v, false));
+        }
+    }
+
+    /// Columns 0 to 3 gate columns 4 to 9, each at its own coefficient, as flags gate counts; column 0 also
+    /// multiplies column 10, and column 11 is squared.
+    fn gated(pows: &[F192]) -> BusForm {
+        let mut form = BusForm::new(12);
+        form.constant = pows[0];
+        (form.coeffs[5], form.coeffs[11]) = (pows[1], pows[2]);
+        for b in 4..10 {
+            form.prods
+                .extend((0..4).map(|a| (a.min(b), a.max(b), pows[b - 4] * pows[1])));
+        }
+        form.prods.extend([(10, 0, pows[2]), (11, 11, pows[0])]);
+        form
+    }
+
+    /// The gating columns are summed once, and the form with their sum is the summand: its values, and every
+    /// round's message.
+    #[test]
+    fn columns_sharing_their_partners_are_summed() {
+        let mut s = 3;
+        let pows: Vec<F192> = (0..6).map(|_| random_e(&mut s)).collect();
+        let bus = gated(&pows);
+        let form = Form::new(&bus);
+        assert_eq!(form.sums, [vec![0, 1, 2, 3]]);
+        assert_eq!(form.groups.len(), 3, "the sum, column 0 and the square");
+        for _ in 0..4 {
+            let mut v: Vec<F192> = (0..12).map(|_| random_e(&mut s)).collect();
+            let sums: Vec<F192> = (form.sums.iter()).map(|sum| sum.iter().map(|&c| v[c]).sum()).collect();
+            v.extend(sums);
+            let dot = |terms: &Lin| terms.iter().map(|&(c, w)| w * v[c]).sum();
+            let quad: F192 = form.groups.iter().map(|(l, right)| v[*l] * dot(right)).sum();
+            assert_eq!(quad, bus.eval(&v[..12], true));
+        }
+        for m in [1usize, 3, 4, 6] {
+            let kcols: Vec<Vec<F64>> = (0..12)
+                .map(|_| (0..2 << m).map(|_| F64(splitmix(&mut s))).collect())
+                .collect();
+            let views: Vec<&[F64]> = kcols.iter().map(|c| &c[..]).collect();
+            let eqr = eq_table(&(0..m).map(|_| random_e(&mut s)).collect::<Vec<_>>());
+            let half = 1usize << m;
+            let (_, [p0, p1, quadratic]) = expand(&form, &views, &eqr, half);
+            let row = |i: usize| -> Vec<F192> { kcols.iter().map(|c| F192::from(c[i])).collect() };
+            let mut want = [F192::ZERO; 3];
+            for i in 0..half {
+                let (lo, hi) = (row(i), row(i + half));
+                let sum: Vec<F192> = lo.iter().zip(&hi).map(|(&a, &b)| a + b).collect();
+                want[0] += eqr[i] * bus.eval(&lo, false);
+                want[1] += eqr[i] * bus.eval(&hi, false);
+                want[2] += eqr[i] * bus.eval(&sum, true);
+            }
+            assert_eq!([p0, p1, quadratic], want, "m {m}");
         }
     }
 

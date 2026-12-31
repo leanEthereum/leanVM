@@ -35,7 +35,8 @@ padding and the cells are zero-extended to whole blocks.
 * `keccak256_eq_absorbChunks`: Keccak-256 is `absorbChunks` of the padded message (`padBytes`)
   from the zero state;
 * `chain_absorb`, `chain_last`: a `KECCAK` chain over cells `P` computes
-  `absorbChunks B S0 (cellsBytes P)`;
+  `absorbChunks B S0 (cellsBytes P)`; `chain_rates`: one whose blocks are each in a layout of its own, the bytes
+  their words hold;
 * `padCells_bytes`: the compiler's padded cells hold the padded message;
 * `final_chain`, `one_block`, `whole_chain`: a `final` chain (after a prefix of whole blocks, the
   `state=` continuation) computes the state, whose digest is `keccak256 (prefix ++ message)`;
@@ -58,6 +59,10 @@ def absorbChunks : ℕ → KeccakState → List UInt8 → KeccakState
 /-- A state's digest: its first four lanes. -/
 def digestOf (S : KeccakState) : Digest256 :=
   #v[Keccak.lane S 0, Keccak.lane S 1, Keccak.lane S 2, Keccak.lane S 3]
+
+/-- **An output's value is its digest's first `20` bytes.** -/
+theorem outputValue_eq_take (S : KeccakState) : outputValue S = (digestBytes (digestOf S)).take 20 := by
+  simp [outputValue, stateBytes, keccakValueBytes, digestBytes, digestOf, List.range_succ, wordBytes]
 
 /-- The padded message Keccak-256 absorbs: its whole blocks, then the padded last block,
 `padBytesWith` at `padFirst`. -/
@@ -188,6 +193,26 @@ theorem chain_last {P : List E} {S0 : KeccakState} {B : ℕ} {O : ℕ → Keccak
       (P.drop (17 * k / 2)))) (hB : 0 < B) :
     O (B - 1) = absorbChunks B S0 (cellsBytes P) := by
   have := chain_absorb hO B le_rfl
+  rwa [chainPrev, ite_eq_right (by omega)] at this
+
+/-- **A chain of `KECCAK`s, each block in a layout of its own**: when block `k < B` absorbs the rate its words `blk k`
+hold in the layout `l k`, the last output is the state of the blocks' bytes, one after the other. -/
+theorem chain_rates {l : ℕ → KeccakLayout} {blk : ℕ → Fin 9 → E} {S0 : KeccakState} {B : ℕ}
+    {O : ℕ → KeccakState} (hO : ∀ k < B, O k = absorbBlock (chainPrev S0 O k) ((l k).rate (blk k))) (hB : 0 < B) :
+    O (B - 1) = absorbChunks B S0 ((List.range B).flatMap fun k ↦ (l k).rate (blk k)) := by
+  have hlen : ∀ j, ((List.range j).flatMap fun k ↦ (l k).rate (blk k)).length = rate * j := by
+    intro j
+    simp [List.length_flatMap, rate, Nat.mul_comm]
+  have key : ∀ j ≤ B, chainPrev S0 O j = absorbChunks j S0 ((List.range j).flatMap fun k ↦ (l k).rate (blk k)) := by
+    intro j
+    induction j with
+    | zero => intro _; rfl
+    | succ j ih =>
+      intro hj
+      rw [chainPrev, ite_eq_right (Nat.succ_ne_zero j), Nat.add_sub_cancel, hO j (by omega), ih (by omega),
+        List.range_succ, List.flatMap_append, absorbChunks_append _ _ _ _ _ (hlen j), List.flatMap_singleton,
+        absorbChunks, absorbChunks, absorbBlock_take]
+  have := key B le_rfl
   rwa [chainPrev, ite_eq_right (by omega)] at this
 
 /-! ## The padding cells -/
