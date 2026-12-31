@@ -144,23 +144,62 @@ mod tests {
     use crate::field::xorshift;
     use crate::multilinear::multilinear_eval;
 
-    /// A slot set past an instruction's operands is no program: from slot 7 on, 8 for a `SET`.
+    /// A program of one instruction of the table `op`, every operand slot set, and the slot after its last operand:
+    /// 7, 8 for a `SET`, 15 for a `KECCAK`, whose last operand is its flag word.
+    fn one_instruction(op: usize) -> (Vec<u64>, usize) {
+        let operands_end = match op {
+            OP_KECCAK => KECCAK_BYTECODE_FLAG_SLOT + 1,
+            OP_SET => 8,
+            _ => 7,
+        };
+        let mut stacked_bytecode = vec![0u64; 1 << BUS_BITS];
+        stacked_bytecode[3] = 1 << op;
+        stacked_bytecode[4..operands_end].fill(1);
+        if op == OP_KECCAK {
+            stacked_bytecode[KECCAK_BYTECODE_FLAG_SLOT] = 1 << KECCAK_FLAG_STATE;
+        }
+        assert!(Bytecode::new(&stacked_bytecode).is_ok());
+        (stacked_bytecode, operands_end)
+    }
+
+    fn is_refused(stacked_bytecode: &[u64]) -> bool {
+        Bytecode::new(stacked_bytecode).err() == Some(VerifierError::BytecodeShape)
+    }
+
+    /// A slot set past an instruction's operands is no program.
     #[test]
     fn a_slot_past_the_operands_is_refused() {
-        for op in [OP_XOR, OP_MUL, OP_SET, OP_DEREF, OP_JUMP] {
-            let operands_end = if op == OP_SET { 8 } else { 7 };
-            let mut stacked_bytecode = vec![0u64; 1 << BUS_BITS];
-            stacked_bytecode[3] = 1 << op;
-            stacked_bytecode[4..operands_end].fill(1);
-            assert!(Bytecode::new(&stacked_bytecode).is_ok());
+        for op in 0..N_TABLES {
+            let (mut stacked_bytecode, operands_end) = one_instruction(op);
             for slot in operands_end..1 << BUS_BITS {
                 stacked_bytecode[slot] = 1;
-                assert_eq!(
-                    Bytecode::new(&stacked_bytecode).err(),
-                    Some(VerifierError::BytecodeShape)
-                );
+                assert!(is_refused(&stacked_bytecode), "table {op}, slot {slot}");
                 stacked_bytecode[slot] = 0;
             }
+        }
+    }
+
+    /// The three slots before the opcode are zero, whatever the instruction.
+    #[test]
+    fn a_slot_before_the_opcode_is_refused() {
+        for op in 0..N_TABLES {
+            let (mut stacked_bytecode, _) = one_instruction(op);
+            for slot in 0..3 {
+                stacked_bytecode[slot] = 1;
+                assert!(is_refused(&stacked_bytecode), "table {op}, slot {slot}");
+                stacked_bytecode[slot] = 0;
+            }
+        }
+    }
+
+    /// The opcode is the bit of one table: no bit, the bits of two tables and a bit past the last table are no program.
+    #[test]
+    fn an_opcode_that_is_not_one_table_is_refused() {
+        // The operands of an `XOR` are those of a `MUL` too, so the opcode is the only fault.
+        let (mut stacked_bytecode, _) = one_instruction(OP_XOR);
+        for opcode in [0, 1 << OP_XOR | 1 << OP_MUL, 1 << N_TABLES] {
+            stacked_bytecode[3] = opcode;
+            assert!(is_refused(&stacked_bytecode), "opcode {opcode:#b}");
         }
     }
 
