@@ -435,7 +435,7 @@ theorem readInstr_price {i : ℕ} {x : LeanIsaInstruction} (h : At A i (CostMach
   rw [keccakCount_singleton, readInstr.c0.price_eq]
   simp only [show i < A.size by omega, ↓reduceIte]
   cases x with
-  | xor x y z | mulNative x y z | deref x y z | jump x y z =>
+  | xor x y z | gfmul x y z | deref x y z | jump x y z =>
     change At A i (_ :: CostMachine.encode (((x, y), z) : (K × K) × K)) at h
     rw [At.cons] at h
     have := readK3_price h.2 hA
@@ -444,7 +444,7 @@ theorem readInstr_price {i : ℕ} {x : LeanIsaInstruction} (h : At A i (CostMach
     ops3
     simp only [isKeccak, Bool.false_eq_true, ↓reduceIte]
     kit_omega [read_atoms]
-  | setConstant o c =>
+  | set o c =>
     change At A i (2 :: (CostMachine.encode o ++ CostMachine.encode c)) at h
     rw [At.cons, At.append, len_k] at h
     have := readK_price h.2.1 hA

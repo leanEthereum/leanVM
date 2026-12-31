@@ -4,8 +4,8 @@ import LeanVM.Arithmetization.Channels
 import LeanVM.Semantics.Lemmas
 import Clean.Air.Balance
 import LeanVM.Arithmetization.Tables.Xor
-import LeanVM.Arithmetization.Tables.MulNative
-import LeanVM.Arithmetization.Tables.SetConstant
+import LeanVM.Arithmetization.Tables.GfMul
+import LeanVM.Arithmetization.Tables.Set
 import LeanVM.Arithmetization.Tables.Deref
 import LeanVM.Arithmetization.Tables.Jump
 import LeanVM.Arithmetization.Tables.Keccak
@@ -274,10 +274,10 @@ example (data : ProverData K) : ConstraintsHold.Completeness (rowEnv data)
 
 /-- A changed opcode: the row still decodes, so the block accepts it, its `Spec` naming no
 program (leanVM's block carries the program as public columns it does not check) … -/
-def bcRow0' : BytecodeRow K := { bcRow0 with opcode := Opcode.mulNative.busCode }
+def bcRow0' : BytecodeRow K := { bcRow0 with opcode := Opcode.gfmul.busCode }
 
 example : BytecodeDecodes bcRow0' :=
-  ⟨.mulNative (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4), by decide +kernel⟩
+  ⟨.gfmul (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4), by decide +kernel⟩
 
 /-- … and it is not the program's: `BytecodeBindings bProg` rejects it, as the block's fixed entry
 columns do (below), never its circuit. -/
@@ -727,7 +727,7 @@ what the witness programs compute (`jump_env_iff`); Clean's array generator `Cir
 computes the same two values (`#guard`, compiled).
 
 Rejections use actual rows and the tables' own theorems: a changed input limb (`XOR`,
-`MUL_NATIVE`), a changed immediate (`SET_CONSTANT`, which the cell does not hold), a target cell
+`GFMUL`), a changed immediate (`SET`, which the cell does not hold), a target cell
 holding another word than the local cell (`DEREF`), and a wrong output cell in the image (`KECCAK`)
 fail the constraints `main` emits in every environment over the data, read
 back through each table's `soundness`; the two `JUMP` residuals reject the wrong witness `b = 1`
@@ -738,7 +738,7 @@ boundary tests reject it at the block. The `KECCAK` boundary: a row whose output
 but canonical word, consistently in row and image, is bound and fails `KeccakRowValid`, the
 component's assumption, which the Keccak reduction (the verifier's GKR over the rounds) enforces.
 
-The `MUL_NATIVE` row reproduces the Rust verifier's `E` product of two three-limb words from the
+The `GFMUL` row reproduces the Rust verifier's `E` product of two three-limb words from the
 nine-product coordinates, and the `KECCAK` row the first
 permutation of the executor's `keccak_permutes_in_both_layouts` (`cpu/mod.rs` at leanVM
 `4af2cddd`), its output words of Keccak-f[1600] as the pinned verifier's `keccak_f`
@@ -909,12 +909,12 @@ example (get : ℕ → K) :
   rw [show xorRow'.fp * xorRow'.oA = 1 * addressOfIndex 2 from rfl, one_mul, read_at 2 #v[x0, x1, x2]] at hA
   exact absurd (Option.some.inj hA) (by decide +kernel)
 
-/-! ### `MUL_NATIVE` -/
+/-! ### `GFMUL` -/
 
 /-- The four-product coordinates of the Rust operands are the Rust product. -/
 example : E.ofLimbs xyLanes[0] xyLanes[1] xyLanes[2] = mulXY := by decide +kernel
 
-/-- The honest `MUL_NATIVE` row at `pc = g^1`. -/
+/-- The honest `GFMUL` row at `pc = g^1`. -/
 def mulRow : MulRow K :=
   ⟨addressOfIndex 1, 1, addressOfIndex 2, addressOfIndex 3, addressOfIndex 5, #v[x0, x1, x2], #v[y0,
       y1, y2], 1, 1, 1, 1⟩
@@ -929,7 +929,7 @@ theorem mul_bindings : MulBindings (imageOf tabData).2 mulRow := by
 /-- `MulSpec` on the honest row, through the product of the Rust vectors. -/
 theorem mul_spec : MulSpec mulRow ⟨g * addressOfIndex 1, 1⟩ tabData :=
   ⟨mul_bindings, by
-    show execute (imageOf tabData).2 ⟨addressOfIndex 1, 1⟩ (.mulNative (addressOfIndex 2)
+    show execute (imageOf tabData).2 ⟨addressOfIndex 1, 1⟩ (.gfmul (addressOfIndex 2)
         (addressOfIndex 3) (addressOfIndex 5)) =
       some ⟨g * addressOfIndex 1, 1⟩
     simp only [execute, executeWith, one_mul, read_at 2 #v[x0, x1, x2], read_at 3 #v[y0, y1, y2],
@@ -954,16 +954,16 @@ example (get : ℕ → K) :
   rw [show mulRow'.fp * mulRow'.oB = 1 * addressOfIndex 3 from rfl, one_mul, read_at 3 #v[y0, y1, y2]] at hB
   exact absurd (Option.some.inj hB) (by decide +kernel)
 
-/-! ### `SET_CONSTANT` -/
+/-! ### `SET` -/
 
-/-- The honest `SET_CONSTANT` row at `pc = g^2`: the immediate `7 + 8·y + 9·y²` at `g^6`. -/
+/-- The honest `SET` row at `pc = g^2`: the immediate `7 + 8·y + 9·y²` at `g^6`. -/
 def setRow : SetRow K := ⟨addressOfIndex 2, 1, addressOfIndex 6, #v[K.ofBits 7, K.ofBits 8, K.ofBits 9], 1, 1⟩
 
-/-- `SetSpec` on the honest row: `SET_CONSTANT g^6 (7 + 8·y + 9·y²)` executes, the cell holding
+/-- `SetSpec` on the honest row: `SET g^6 (7 + 8·y + 9·y²)` executes, the cell holding
 the immediate. -/
 theorem set_spec : SetSpec setRow ⟨g * addressOfIndex 2, 1⟩ tabData :=
   ⟨by
-    show execute (imageOf tabData).2 ⟨addressOfIndex 2, 1⟩ (.setConstant (addressOfIndex 6) (E.ofLimbs (K.ofBits 7) (K.ofBits 8) (K.ofBits 9))) =
+    show execute (imageOf tabData).2 ⟨addressOfIndex 2, 1⟩ (.set (addressOfIndex 6) (E.ofLimbs (K.ofBits 7) (K.ofBits 8) (K.ofBits 9))) =
       some ⟨g * addressOfIndex 2, 1⟩
     simp only [execute, executeWith, one_mul, read_at 6 #v[K.ofBits 7, K.ofBits 8, K.ofBits 9]]
     decide +kernel⟩

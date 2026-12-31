@@ -120,8 +120,8 @@ def limbsIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) 
 writes (a cell it does not write keeps its count). -/
 def addrsIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (fp : K) :
     LeanIsaInstruction → List K
-  | .xor oA oB oC | .mulNative oA oB oC | .jump oA oB oC => [fp * oA, fp * oB, fp * oC]
-  | .setConstant o _ => [fp * o]
+  | .xor oA oB oC | .gfmul oA oB oC | .jump oA oB oC => [fp * oA, fp * oB, fp * oC]
+  | .set o _ => [fp * o]
   | .deref o1 o2 o3 => [fp * o1, (limbsIn memIdx img (fp * o1))[0] * o2, fp * o3]
   | .keccak om otail ob8 ocap oout ox flags =>
       (List.finRange 17).map (fun c ↦ fp * keccakInputCellOffset om otail ob8 ocap ox c) ++
@@ -178,11 +178,11 @@ def keccakFills (f : KeccakFlags) (cells : Fin 17 → E) (outs : List E) : K × 
 its table as an array, with the read counts `c 0, c 1, …` and the bytecode count `rbc`. -/
 def rowIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (pc fp : K)
     (c : Nat → K) (rbc : K) : LeanIsaInstruction → Array K
-  | .xor oA oB oC | .mulNative oA oB oC =>
+  | .xor oA oB oC | .gfmul oA oB oC =>
     let vA := limbsIn memIdx img (fp * oA)
     let vB := limbsIn memIdx img (fp * oB)
     #[pc, fp, oA, oB, oC, vA[0], vA[1], vA[2], vB[0], vB[1], vB[2], c 0, c 1, c 2, rbc]
-  | .setConstant o k => #[pc, fp, o, k.limb 0, k.limb 1, k.limb 2, c 0, rbc]
+  | .set o k => #[pc, fp, o, k.limb 0, k.limb 1, k.limb 2, c 0, rbc]
   | .deref o1 o2 o3 =>
     let v3 := limbsIn memIdx img (fp * o3)
     #[pc, fp, o1, o2, o3, (limbsIn memIdx img (fp * o1))[0], v3[0], v3[1], v3[2],
@@ -207,8 +207,8 @@ def rowIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (p
 /-- The table of an opcode, in the ensemble's order. -/
 def opTableIdx : Opcode → Nat
   | .xor => 0
-  | .mulNative => 1
-  | .setConstant => 2
+  | .gfmul => 1
+  | .set => 2
   | .deref => 3
   | .jump => 4
   | .keccak => 5

@@ -65,7 +65,7 @@ section
 open LeanVM.Semantics LeanVM.Arithmetization
 /-- The opcode of a code. -/
 def opcodeOf? (c : K) : Option Opcode :=
-  [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].find? (·.busCode = c)
+  [Opcode.xor, .gfmul, .set, .deref, .jump, .keccak].find? (·.busCode = c)
 
 /-- The `KECCAK` flags of a flag word, `keccakFlagWord`'s inverse: none for a word with a bit
 past the thirteen flags, two `place` bits, or flags that are no valid combination. -/
@@ -85,8 +85,8 @@ def instrOf? (e : Array K) : Option LeanIsaInstruction := do
   let x (i : Nat) : K := e.getD i 0
   match op with
   | .xor => some (.xor (x 1) (x 2) (x 3))
-  | .mulNative => some (.mulNative (x 1) (x 2) (x 3))
-  | .setConstant => some (.setConstant (x 1) (E.ofLimbs (x 2) (x 3) (x 4)))
+  | .gfmul => some (.gfmul (x 1) (x 2) (x 3))
+  | .set => some (.set (x 1) (E.ofLimbs (x 2) (x 3) (x 4)))
   | .deref => some (.deref (x 1) (x 2) (x 3))
   | .jump => some (.jump (x 1) (x 2) (x 3))
   | .keccak => do

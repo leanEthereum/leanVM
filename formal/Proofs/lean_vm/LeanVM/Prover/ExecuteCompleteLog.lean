@@ -281,8 +281,8 @@ def IsOff (o : K) : Prop := ∃ k < maxCells, g ^ k = o
 /-- Every operand of an instruction is a power below `maxCells`. -/
 def Decodable : LeanIsaInstruction → Prop
   | .xor a b c => IsOff a ∧ IsOff b ∧ IsOff c
-  | .mulNative a b c => IsOff a ∧ IsOff b ∧ IsOff c
-  | .setConstant o _ => IsOff o
+  | .gfmul a b c => IsOff a ∧ IsOff b ∧ IsOff c
+  | .set o _ => IsOff o
   | .deref o1 o2 o3 => IsOff o1 ∧ IsOff o2 ∧ IsOff o3
   | .jump c d f => IsOff c ∧ IsOff d ∧ IsOff f
   | .keccak om otail ob8 ocap oout ox _ =>
@@ -347,12 +347,12 @@ theorem decode_complete {ins : LeanIsaInstruction} (h : Decodable ins) :
       And.imp offOf_complete (And.imp offOf_complete offOf_complete) h
     exact ⟨_, by simp only [decode, hx, hy, hz, Option.bind_eq_bind, Option.bind_some,
       Option.pure_def]; rfl⟩
-  | mulNative a b c =>
+  | gfmul a b c =>
     obtain ⟨⟨x, hx⟩, ⟨y, hy⟩, ⟨z, hz⟩⟩ :=
       And.imp offOf_complete (And.imp offOf_complete offOf_complete) h
     exact ⟨_, by simp only [decode, hx, hy, hz, Option.bind_eq_bind, Option.bind_some,
       Option.pure_def]; rfl⟩
-  | setConstant o k =>
+  | set o k =>
     obtain ⟨x, hx⟩ := offOf_complete h
     exact ⟨_, by
       simp only [decode, hx, Option.bind_eq_bind, Option.bind_some, Option.pure_def]; rfl⟩

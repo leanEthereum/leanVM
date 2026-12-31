@@ -15,7 +15,7 @@ The opcodes, their codes and the memory, table and bytecode caps are defined in 
 Transcribed at leanVM
 pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d`, the opcodes checked again at `4af2cddd`:
 
-* the opcode codes `g^0, …, g^5` in the order XOR, MUL_NATIVE, SET_CONSTANT, DEREF, JUMP,
+* the opcode codes `g^0, …, g^5` in the order XOR, GFMUL, SET, DEREF, JUMP,
   KECCAK: `crates/leanvm_core/src/tables.rs` at `4af2cddd` (`OP_XOR`, …, `OP_KECCAK`; the
   sixth was `OP_BLAKE2S` at `127510d1`);
 * the memory bounds `1 ≤ κ_mem ≤ 30`, the floor the public input's two cells: specification §2

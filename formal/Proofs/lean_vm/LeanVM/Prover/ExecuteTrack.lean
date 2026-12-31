@@ -583,7 +583,7 @@ theorem xor_keeps (hκ : κ ≤ 28) (hk : Keeps (2 ^ κ) a s) (hwf : s.mem.WF) {
     omega
 
 theorem set_keeps (hκ : κ ≤ 28) (hk : Keeps (2 ^ κ) a s) (hwf : s.mem.WF) {o : ℕ} {k : E}
-    {r' : Registers K} (hex : executeWith img.read ⟨g ^ s.pc, g ^ s.fp⟩ (.setConstant (g ^ o) k) = some r')
+    {r' : Registers K} (hex : executeWith img.read ⟨g ^ s.pc, g ^ s.fp⟩ (.set (g ^ o) k) = some r')
     {s' : St} (e : runOp C s (.set o k) = .ok s') : Keeps (2 ^ κ) (a.add (· = s.fp + o)) s' := by
   simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at hex
   obtain ⟨v, hv, -⟩ := hex
@@ -597,7 +597,7 @@ theorem set_keeps (hκ : κ ≤ 28) (hk : Keeps (2 ^ κ) a s) (hwf : s.mem.WF) {
 
 theorem mul_keeps (hκ : κ ≤ 28) (hk : Keeps (2 ^ κ) a s) (hwf : s.mem.WF) {x y z : ℕ}
     {r' : Registers K}
-    (hex : executeWith img.read ⟨g ^ s.pc, g ^ s.fp⟩ (.mulNative (g ^ x) (g ^ y) (g ^ z)) = some r')
+    (hex : executeWith img.read ⟨g ^ s.pc, g ^ s.fp⟩ (.gfmul (g ^ x) (g ^ y) (g ^ z)) = some r')
     {s' : St} (e : runOp C s (.mul x y z) = .ok s') :
     Keeps (2 ^ κ) (a.add fun c ↦ c = s.fp + x ∨ c = s.fp + y ∨ c = s.fp + z) s' := by
   simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at hex

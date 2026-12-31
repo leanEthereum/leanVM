@@ -19,8 +19,8 @@ open LeanVM.Parameters
 /-- `committedSizeOf` with each table's height by `Nat.clog 2` (`log2Ceil_eq_clog`). -/
 theorem committedSizeOf_eq_clog (logSize κ : ℕ) (count : Opcode → ℕ) :
     committedSizeOf logSize κ count = 4 * 2 ^ κ + 2 ^ logSize +
-      15 * 2 ^ Nat.clog 2 (count .xor) + 15 * 2 ^ Nat.clog 2 (count .mulNative) +
-      8 * 2 ^ Nat.clog 2 (count .setConstant) +
+      15 * 2 ^ Nat.clog 2 (count .xor) + 15 * 2 ^ Nat.clog 2 (count .gfmul) +
+      8 * 2 ^ Nat.clog 2 (count .set) +
       13 * 2 ^ Nat.clog 2 (count .deref) + 14 * 2 ^ Nat.clog 2 (count .jump) +
       35 * 2 ^ max (Nat.clog 2 (count .keccak)) 9 +
       2 ^ 6 * 2 ^ max (Nat.clog 2 (count .keccak)) 9 := by
@@ -36,7 +36,7 @@ theorem committedSizeOf_mono {logSize κ κ' : ℕ} {count count' : Opcode → �
     Nat.pow_le_pow_right Nat.zero_lt_two (by have := Nat.clog_mono_right 2 (hc .keccak); omega)
   have hm : 2 ^ κ ≤ 2 ^ κ' := Nat.pow_le_pow_right Nat.zero_lt_two hκ
   rw [committedSizeOf_eq_clog, committedSizeOf_eq_clog]
-  have := hh .xor; have := hh .mulNative; have := hh .setConstant; have := hh .deref
+  have := hh .xor; have := hh .gfmul; have := hh .set; have := hh .deref
   have := hh .jump
   omega
 

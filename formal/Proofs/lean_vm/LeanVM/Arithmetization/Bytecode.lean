@@ -43,7 +43,7 @@ loading/correspondence theorem. Those interfaces require separate coverage or re
 
 ## Wrong readings excluded
 
-* `SET_CONSTANT`'s three limbs ride slots 5, 6 and 7, coordinates 2, 3 and 4 of the entry;
+* `SET`'s three limbs ride slots 5, 6 and 7, coordinates 2, 3 and 4 of the entry;
   `KECCAK`'s eleven operands ride slots 4 to 14 and its slot 15 is a spare zero (`decode_entry`
   on every constructor).
 * A `KECCAK` flag word is a valid combination's word: a word with a bit from the thirteenth on,
@@ -67,8 +67,8 @@ open LeanVM.Parameters LeanVM.Semantics
 /-- The opcode of a code, if it is one of the six. -/
 def opcode? (a : K) : Option Opcode :=
   if a = Opcode.xor.busCode then some .xor
-  else if a = Opcode.mulNative.busCode then some .mulNative
-  else if a = Opcode.setConstant.busCode then some .setConstant
+  else if a = Opcode.gfmul.busCode then some .gfmul
+  else if a = Opcode.set.busCode then some .set
   else if a = Opcode.deref.busCode then some .deref
   else if a = Opcode.jump.busCode then some .jump
   else if a = Opcode.keccak.busCode then some .keccak
@@ -110,9 +110,9 @@ spare slot. -/
 def decode (v : Vector K 13) : Option LeanIsaInstruction :=
   match opcode? v[0] with
   | some .xor => if v[4] = 0 ∧ Spare5 v then some (.xor v[1] v[2] v[3]) else none
-  | some .mulNative => if v[4] = 0 ∧ Spare5 v then some (.mulNative v[1] v[2] v[3]) else none
-  | some .setConstant =>
-      if Spare5 v then some (.setConstant v[1] (E.ofLimbs v[2] v[3] v[4])) else none
+  | some .gfmul => if v[4] = 0 ∧ Spare5 v then some (.gfmul v[1] v[2] v[3]) else none
+  | some .set =>
+      if Spare5 v then some (.set v[1] (E.ofLimbs v[2] v[3] v[4])) else none
   | some .deref => if v[4] = 0 ∧ Spare5 v then some (.deref v[1] v[2] v[3]) else none
   | some .jump => if v[4] = 0 ∧ Spare5 v then some (.jump v[1] v[2] v[3]) else none
   | some .keccak =>

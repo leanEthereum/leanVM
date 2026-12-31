@@ -264,8 +264,8 @@ noncomputable def skelTables (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryIma
     List (Air.Flat.Table K) :=
   have h : ∀ op, (opRows img (skelRows img S) op).length ≤ 2 ^ maxLogRows := fun op ↦ by
     rw [opRows, List.length_map, skelRows, length_filter_mkRows]; exact hrows op
-  [opTable img (skelRows img S) .xor (h _), opTable img (skelRows img S) .mulNative (h _),
-    opTable img (skelRows img S) .setConstant (h _), opTable img (skelRows img S) .deref (h _),
+  [opTable img (skelRows img S) .xor (h _), opTable img (skelRows img S) .gfmul (h _),
+    opTable img (skelRows img S) .set (h _), opTable img (skelRows img S) .deref (h _),
     opTable img (skelRows img S) .jump (h _), opTable img (skelRows img S) .keccak (h _),
     memBlock img (skelMemFin img S) hκ, bcBlock prog (skelBcFin S)]
 

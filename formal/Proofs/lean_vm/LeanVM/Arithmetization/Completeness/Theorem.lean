@@ -63,7 +63,7 @@ variable {prog : LeanIsaProgram}
 
 /-- The skeleton stepped from at step `k`: the state and the instruction fetched there. -/
 noncomputable def skAt (t : Execution prog) (k : ℕ) : Skel :=
-  ⟨(stateAt t k).pc, (stateAt t k).fp, (prog.fetch (stateAt t k).pc).getD (.setConstant 0 0)⟩
+  ⟨(stateAt t k).pc, (stateAt t k).fp, (prog.fetch (stateAt t k).pc).getD (.set 0 0)⟩
 
 variable {t : Execution prog}
 
@@ -249,7 +249,7 @@ theorem constraintCompleteness_rows {prog : LeanIsaProgram} {input : PublicInput
   · intro j
     rw [skelWitness_tableAt_table]
     fin_cases j
-    exacts [hlen .xor, hlen .mulNative, hlen .setConstant, hlen .deref, hlen .jump, hlen .keccak]
+    exacts [hlen .xor, hlen .gfmul, hlen .set, hlen .deref, hlen .jump, hlen .keccak]
 
 /-- **Constraint completeness**. A valid execution of at most `2^maxLogRows` steps has a witness,
 at the trace's memory log-size, satisfying the constraint statement and representing it: the rows

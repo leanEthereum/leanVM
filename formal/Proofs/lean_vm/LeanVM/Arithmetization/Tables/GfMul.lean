@@ -1,7 +1,7 @@
 /-
-  LeanVM.Arithmetization.Tables.MulNative
+  LeanVM.Arithmetization.Tables.GfMul
 
-  The `MUL_NATIVE` table: one Clean component per row, sound and complete for the relation the
+  The `GFMUL` table: one Clean component per row, sound and complete for the relation the
   row refines, its bindings to an image together with `execute` of the instruction
   it names.
 -/
@@ -18,7 +18,7 @@ import LeanVM.Parameters.Field
 @[expose] public section
 
 /-!
-# The `MUL_NATIVE` table
+# The `GFMUL` table
 
 At Clean pin `b41c196b`. The columns
 are `crates/lean_vm_core/src/tables.rs` (`mod arith`, shared with `XOR`, in that order), the
@@ -47,7 +47,7 @@ result coordinates as `v_A · v_B`.
 **The relation** is the `XOR` table's with the product for the sum (see
 `LeanVM.Arithmetization.Tables.Xor` for the template): `MulBindings mem r` binds the two
 operand words (`readA_eq`, `readB_eq`) to an image; `MulRefines mem r next` is the bindings and
-the execution of the instruction the row names, `MUL_NATIVE o_A o_B o_C` (`exec_eq`);
+the execution of the instruction the row names, `GFMUL o_A o_B o_C` (`exec_eq`);
 `mul_refines_iff` expands it to the word at `fp·o_C` being the product of the two words in `E`,
 and the successor `(g·pc, fp)`. The public description of the operation is the product in `E`;
 the circuit's expanded polynomial is `main`'s coordinates alone, tied to it by `mul_limbs`.
@@ -82,7 +82,7 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-! ## The row -/
 
-/-- The `MUL_NATIVE` columns, in the order of `tables.rs`. -/
+/-- The `GFMUL` columns, in the order of `tables.rs`. -/
 structure MulRow (F : Type) where
   /-- The program counter. -/
   pc : F
@@ -117,13 +117,13 @@ structure MulBindings {κ : ℕ} (mem : MemoryImage κ) (r : MulRow K) : Prop wh
   /-- The cell `fp · o_B` holds the row's word `v_B`. -/
   readB_eq : mem.read (r.fp * r.oB) = some (E.ofLimbs r.vB[0] r.vB[1] r.vB[2])
 
-/-- The relation a `MUL_NATIVE` row refines: it is bound to the image, and from its registers
-the machine executes the instruction it names, `MUL_NATIVE o_A o_B o_C`, to `next`. -/
+/-- The relation a `GFMUL` row refines: it is bound to the image, and from its registers
+the machine executes the instruction it names, `GFMUL o_A o_B o_C`, to `next`. -/
 structure MulRefines {κ : ℕ} (mem : MemoryImage κ) (r : MulRow K) (next : Registers K) : Prop where
   /-- The row is bound to the image. -/
   bindings : MulBindings mem r
-  /-- From the row's registers the machine executes `MUL_NATIVE o_A o_B o_C` to `next`. -/
-  exec_eq : execute mem ⟨r.pc, r.fp⟩ (.mulNative r.oA r.oB r.oC) = some next
+  /-- From the row's registers the machine executes `GFMUL o_A o_B o_C` to `next`. -/
+  exec_eq : execute mem ⟨r.pc, r.fp⟩ (.gfmul r.oA r.oB r.oC) = some next
 
 /-- `MulRefines`, expanded: the bindings, the result cell holds the product in `E`, and the
 successor is the fall-through `(g·pc, fp)`. -/
@@ -148,25 +148,25 @@ def MulSpec (r : MulRow K) (next : Registers K) (data : ProverData K) : Prop :=
 
 /-- The bytecode tuple of a row is `entry` of the instruction it names, by definition; spelled
 once, so that the unifier need not see it through `decode`. -/
-private theorem mulNative_entry (a b c : K) :
-    #v[Opcode.mulNative.busCode] ++ #v[a, b, c, 0, 0, 0, 0, 0, 0, 0, 0, 0] =
-      busEntry (.mulNative a b c) :=
+private theorem gfmul_entry (a b c : K) :
+    #v[Opcode.gfmul.busCode] ++ #v[a, b, c, 0, 0, 0, 0, 0, 0, 0, 0, 0] =
+      busEntry (.gfmul a b c) :=
   Vector.toArray_inj.mp (List.append_toArray _ _)
 
 /-! ## The table -/
 
-/-- The `MUL_NATIVE` table (specification §7.2; `tables.rs`): state step, bytecode read
-of `(MUL, o_A, o_B, o_C, 0, 0, 0, 0)`, the two operand reads, and the result read carrying the
+/-- The `GFMUL` table (specification §7.2; `tables.rs`): state step, bytecode read
+of `(GFMUL, o_A, o_B, o_C, 0, 0, 0, 0)`, the two operand reads, and the result read carrying the
 tower product's two lanes. Returns the pushed successor `(g·pc, fp)`. -/
 def mulTable : GeneralFormalCircuit K MulRow Registers where
   -- The table's name in leanVM (`TABLES`, `cpu/mod.rs`), unique in the ensemble (Clean keys
   -- the prover data by it).
-  name := "MUL"
+  name := "GFMUL"
   main r := do
     let next : Var Registers K := ⟨Expression.const g * r.pc, r.fp⟩
     StatePull.pull ⟨r.pc, r.fp⟩
     StatePush.push next
-    bytecodeRead r.pc r.rbc (Expression.const Opcode.mulNative.busCode)
+    bytecodeRead r.pc r.rbc (Expression.const Opcode.gfmul.busCode)
       #v[r.oA, r.oB, r.oC, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     memRead (r.fp * r.oA) r.rA r.vA
     memRead (r.fp * r.oB) r.rB r.vB
@@ -212,21 +212,21 @@ def mulTable : GeneralFormalCircuit K MulRow Registers where
     obtain ⟨_, _, _, _, _, hvA, hvB, _, _, _, _⟩ := h_input
     subst hvA hvB
     simp only [Vector.getElem_map] at hA hB hC ⊢
-    exact ⟨⟨_, by rw [mulNative_entry]; exact decode_entry _⟩, hA, hB, hC⟩
+    exact ⟨⟨_, by rw [gfmul_entry]; exact decode_entry _⟩, hA, hB, hC⟩
 
 /-! ## Rows from executions -/
 
-/-- The row of an execution of `MUL_NATIVE oA oB oC` from `(pc, fp)` over the image `mem`: the
+/-- The row of an execution of `GFMUL oA oB oC` from `(pc, fp)` over the image `mem`: the
 registers, the operands, the two operand words read back from the image, and the counts as
 parameters. Noncomputable: it reads the image. -/
 noncomputable def mulRowOf {κ : ℕ} (mem : MemoryImage κ) (pc fp oA oB oC rA rB rC rbc : K) :
     MulRow K :=
   ⟨pc, fp, oA, oB, oC, mem.limbsAt (fp * oA), mem.limbsAt (fp * oB), rA, rB, rC, rbc⟩
 
-/-- A valid execution of `MUL_NATIVE oA oB oC` is represented by `mulRowOf`, with any counts:
+/-- A valid execution of `GFMUL oA oB oC` is represented by `mulRowOf`, with any counts:
 the honest prover's row refines the relation, which is `ProverAssumptions` over the data. -/
 theorem mulRowOf_refines {κ : ℕ} {mem : MemoryImage κ} {pc fp oA oB oC : K} {next : Registers K}
-    (hexec : execute mem ⟨pc, fp⟩ (.mulNative oA oB oC) = some next) (rA rB rC rbc : K) :
+    (hexec : execute mem ⟨pc, fp⟩ (.gfmul oA oB oC) = some next) (rA rB rC rbc : K) :
     MulRefines mem (mulRowOf mem pc fp oA oB oC rA rB rC rbc) next := by
   have h := hexec
   simp only [execute, executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
@@ -239,10 +239,10 @@ theorem mulRowOf_refines {κ : ℕ} {mem : MemoryImage κ} {pc fp oA oB oC : K} 
       (mem.limbsAt (fp * oB))[1] (mem.limbsAt (fp * oB))[2])
     rw [MemoryImage.ofLimbs_limbsAt hb]; exact hb
 
-/-- Every valid `MUL_NATIVE` execution has a satisfying row, from the execution alone: the
+/-- Every valid `GFMUL` execution has a satisfying row, from the execution alone: the
 constraints of `main` hold of `mulRowOf` in the row environment over the data. -/
 theorem mul_exec_complete {data : ProverData K} {pc fp oA oB oC : K} {next : Registers K}
-    (hexec : execute (imageOf data).2 ⟨pc, fp⟩ (.mulNative oA oB oC) = some next)
+    (hexec : execute (imageOf data).2 ⟨pc, fp⟩ (.gfmul oA oB oC) = some next)
     (rA rB rC rbc : K) :
     ConstraintsHold.Completeness (rowEnv data)
       ((mulTable.main (const (mulRowOf (imageOf data).2 pc fp oA oB oC rA rB rC rbc))).operations

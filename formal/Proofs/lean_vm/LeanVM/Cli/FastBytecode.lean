@@ -36,8 +36,8 @@ def busCodeTable : Array K :=
 /-- `Opcode.busCode`, from the table. -/
 def busCodeFast : Opcode → K
   | .xor => busCodeTable.getD 0 0
-  | .mulNative => busCodeTable.getD 1 0
-  | .setConstant => busCodeTable.getD 2 0
+  | .gfmul => busCodeTable.getD 1 0
+  | .set => busCodeTable.getD 2 0
   | .deref => busCodeTable.getD 3 0
   | .jump => busCodeTable.getD 4 0
   | .keccak => busCodeTable.getD 5 0
@@ -50,9 +50,9 @@ def busCodeFast : Opcode → K
 /-- `busEntry`, restated to compile with `busCodeFast`. -/
 def busEntryFast : LeanIsaInstruction → Vector K 13
   | .xor oA oB oC => #v[Opcode.xor.busCode, oA, oB, oC, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-  | .mulNative oA oB oC => #v[Opcode.mulNative.busCode, oA, oB, oC, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-  | .setConstant o k =>
-      #v[Opcode.setConstant.busCode, o, k.limb 0, k.limb 1, k.limb 2, 0, 0, 0, 0, 0, 0, 0, 0]
+  | .gfmul oA oB oC => #v[Opcode.gfmul.busCode, oA, oB, oC, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  | .set o k =>
+      #v[Opcode.set.busCode, o, k.limb 0, k.limb 1, k.limb 2, 0, 0, 0, 0, 0, 0, 0, 0]
   | .deref o1 o2 o3 => #v[Opcode.deref.busCode, o1, o2, o3, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   | .jump oc od of => #v[Opcode.jump.busCode, oc, od, of, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   | .keccak om otail ob8 ocap oout ox flags =>

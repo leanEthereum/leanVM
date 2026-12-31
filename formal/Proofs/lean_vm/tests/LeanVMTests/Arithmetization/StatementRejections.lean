@@ -6,7 +6,7 @@ import LeanVMTests.Arithmetization.Statement
 The rejections, each the honest witness of `Statement.lean` with one thing changed, and each failing exactly the
 conjunct named. A wrong finalize count unbalances the memory pair (§6.2 "Nothing checks the
 finalize counts"): cell `4`'s finalize count `1` instead of `g`. A read count of `0` that
-*balances* fails `CountsNonzero` alone (§6.2 "The count product"): the first `SET_CONSTANT`
+*balances* fails `CountsNonzero` alone (§6.2 "The count product"): the first `SET`
 row reads `x` with count `0`, a pull and a push of one tuple, the product row then reads `x`
 first, and every other conjunct still holds (`zero_count_witness`). A wrong output word, written
 consistently in the `KECCAK` row and in the image, fails `KeccakTableValid` alone
@@ -43,7 +43,7 @@ example : ¬ BalancedPair (walkW kOut 1 g wrongCnt) MemPull.toRaw MemPush.toRaw 
   sends_closed
   decide +kernel
 
-/-- The finalize counts of a read count `0` at cell `2`: the first `SET_CONSTANT` row's read
+/-- The finalize counts of a read count `0` at cell `2`: the first `SET` row's read
 pulls and pushes `(g^2, 0, x)`, the product row's read is then the first, and the cell is
 finalized at `g`. -/
 def zeroCnt (i : ℕ) : K := if i = 2 then g else memCnt i
@@ -241,7 +241,7 @@ example : ¬ SatisfiedBy walkProg ⟨![K.ofBits 3, 0, K.ofBits 2, 0]⟩ (walkW k
     revert h1
     decide +kernel
 
-/-- A three-row `SET_CONSTANT` table, not a power of two. -/
+/-- A three-row `SET` table, not a power of two. -/
 def setT3 : Air.Flat.Table K :=
   opT setTable ([setRow0 1, setRow1, setRow1].map rawRow) (rawRows_size [setRow0 1, setRow1, setRow1])
 

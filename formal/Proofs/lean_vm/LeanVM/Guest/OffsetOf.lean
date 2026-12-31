@@ -8,7 +8,7 @@ public meta import Lean.Compiler.NoncomputableAttr
 
 `offset_blocks b₁ … bₙ` reads each block `LeanVM.Guest.Data.bᵢ : List LeanIsaInstruction` of the
 statement (`Spec/Data/`, imported with `import all`) and adds `bᵢ : List OffsetInstruction` in
-the current namespace: `.xor (a i) (a j) (a l)` becomes `.xor i j l`, `.setConstant (a o) (k k0 k1 k2)`
+the current namespace: `.xor (a i) (a j) (a l)` becomes `.xor i j l`, `.set (a o) (k k0 k1 k2)`
 becomes `.set o k0 k1 k2`, a `KECCAK`'s `quad (a m₀) … (a m₃)` and `pair (a x₀) (a x₁)` and a
 `RANGE`'s vector literal `#v[a i, …]` their offsets,
 and so on, with the statement's own argument terms, so that
@@ -63,11 +63,11 @@ def toOffset (e : Expr) : Except String Expr := do
   let isa := `LeanVM.Semantics.LeanIsaInstruction
   let off (c : Name) (xs : Array Expr) := mkAppN (mkConst (`LeanVM.Core.OffsetInstruction ++ c)) xs
   let .const n _ := e.getAppFn | throw s!"not an instruction of the guest's code: {e}"
-  if n == isa ++ `xor || n == isa ++ `mulNative || n == isa ++ `jump || n == isa ++ `deref then
-    let c := if n == isa ++ `xor then `xor else if n == isa ++ `mulNative then `mul
+  if n == isa ++ `xor || n == isa ++ `gfmul || n == isa ++ `jump || n == isa ++ `deref then
+    let c := if n == isa ++ `xor then `xor else if n == isa ++ `gfmul then `mul
       else if n == isa ++ `jump then `jump else `deref
     return off c (← (← argsOf n 3 e).mapM operand)
-  if n == isa ++ `setConstant then
+  if n == isa ++ `set then
     let xs ← argsOf n 2 e
     let ks ← argsOf `LeanVM.Guest.Data.k 3 xs[1]!
     return off `set #[← operand xs[0]!, ks[0]!, ks[1]!, ks[2]!]

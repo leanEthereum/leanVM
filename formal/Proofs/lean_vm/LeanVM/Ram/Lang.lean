@@ -239,8 +239,8 @@ instance : MachineEncoding KeccakFlags := ⟨fun f ↦ .constructor 0 [encodeVal
 instance : MachineEncoding LeanIsaInstruction where
   encodeValue
     | .xor a b c => .constructor 0 [encodeValue a, encodeValue b, encodeValue c]
-    | .mulNative a b c => .constructor 1 [encodeValue a, encodeValue b, encodeValue c]
-    | .setConstant o k => .constructor 2 [encodeValue o, encodeValue k]
+    | .gfmul a b c => .constructor 1 [encodeValue a, encodeValue b, encodeValue c]
+    | .set o k => .constructor 2 [encodeValue o, encodeValue k]
     | .deref a b c => .constructor 3 [encodeValue a, encodeValue b, encodeValue c]
     | .jump c d f => .constructor 4 [encodeValue c, encodeValue d, encodeValue f]
     | .keccak om t b c o x f =>

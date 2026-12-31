@@ -190,7 +190,7 @@ def _deployed(W):
         lpc = lambda n: c[n][3][0]
         agg = c['aggregate_claims']
         aggC, aggD = agg[2][0], sum(a for _, a in agg[2][1])
-        jt = W.jt_sets if lop == 'setConstant' else 0
+        jt = W.jt_sets if lop == 'set' else 0
         clA, clS = R['claim_list_digest'].cl_aff(W.C, k)
         dvA, dvR, dvP = R['da_verify'].dv_aff(W.C, k)
         omSt, ccA, ccS, omPf, vst = kid_parts(W.C, k)

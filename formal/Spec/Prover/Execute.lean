@@ -331,8 +331,8 @@ def offOf (o : K) : Option Nat := boundedDlog o (Whir.maxLogStack - 2)
 /-- An instruction's offsets. -/
 def decode : LeanIsaInstruction → Option Op
   | .xor a b c => return .xor (← offOf a) (← offOf b) (← offOf c)
-  | .mulNative a b c => return .mul (← offOf a) (← offOf b) (← offOf c)
-  | .setConstant o k => return .set (← offOf o) k
+  | .gfmul a b c => return .mul (← offOf a) (← offOf b) (← offOf c)
+  | .set o k => return .set (← offOf o) k
   | .deref o1 o2 o3 => return .deref (← offOf o1) (← offOf o2) (← offOf o3)
   | .jump c d f => return .jump (← offOf c) (← offOf d) (← offOf f)
   | .keccak om otail ob8 ocap oout ox flags => do

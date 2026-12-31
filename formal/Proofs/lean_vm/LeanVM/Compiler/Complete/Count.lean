@@ -41,11 +41,11 @@ theorem ctrlSplit_ctl {s : Stmt} (hs : ∀ a, s ≠ .atom a) (cs : List Stmt) :
 
 /-- The opcode a labelled instruction assembles to. -/
 def lopCode : LOp → Opcode
-  | .mulNextFrame .. => .mulNative
-  | .setNextFrame .. => .setConstant
-  | .set .. => .setConstant
+  | .mulNextFrame .. => .gfmul
+  | .setNextFrame .. => .set
+  | .set .. => .set
   | .xor .. => .xor
-  | .mul .. => .mulNative
+  | .mul .. => .gfmul
   | .deref .. => .deref
   | .jump .. => .jump
   | .slot .. => .deref
@@ -61,7 +61,7 @@ def opsCnt (os : List LOp) : Opcode → ℕ := fun op => (os.map (lopCnt · op))
 def jumpCnt : Opcode → ℕ := fun op => if op = .jump then 1 else 0
 
 /-- A `SET` and a `JUMP`. -/
-def setJump : Opcode → ℕ := fun op => (if op = .setConstant then 1 else 0) + jumpCnt op
+def setJump : Opcode → ℕ := fun op => (if op = .set then 1 else 0) + jumpCnt op
 
 /-- A chain's head: `SET join`, the table read (a `DEREF`), the `JUMP`. -/
 def chainHead : Opcode → ℕ := fun op => setJump op + (if op = .deref then 1 else 0)
@@ -139,15 +139,15 @@ def pmaxP (keyed : Bool) (pf : Placed) : Opcode → ℕ :=
 /-- An opcode's position in `Opcode`'s order. -/
 def opIx : Opcode → ℕ
   | .xor => 0
-  | .mulNative => 1
-  | .setConstant => 2
+  | .gfmul => 1
+  | .set => 2
   | .deref => 3
   | .jump => 4
   | .keccak => 5
 
 /-- Counts as a list in `Opcode`'s order. -/
 def ofCnt (c : Opcode → ℕ) : List ℕ :=
-  [c .xor, c .mulNative, c .setConstant, c .deref, c .jump, c .keccak]
+  [c .xor, c .gfmul, c .set, c .deref, c .jump, c .keccak]
 
 /-- The arms' counts of a stage: the most each arm runs to its end, none for an arm that does not
 fall through. -/

@@ -170,13 +170,13 @@ def readInstr (a : Array ℕ) (i : ℕ) : Option (LeanIsaInstruction × ℕ) :=
     | none => none
   | some 1 =>
     match readK3 a (i + 1) with
-    | some (((x, y), z), j) => some (.mulNative x y z, j)
+    | some (((x, y), z), j) => some (.gfmul x y z, j)
     | none => none
   | some 2 =>
     match readK a (i + 1) with
     | some (o, j) =>
       match readE a j with
-      | some (c, k) => some (.setConstant o c, k)
+      | some (c, k) => some (.set o c, k)
       | none => none
     | none => none
   | some 3 =>
@@ -473,12 +473,12 @@ theorem readKeccak_at {i : ℕ} {om : Fin 4 → K} {t b c o : K} {x : Fin 2 → 
 theorem readInstr_at {i : ℕ} {x : LeanIsaInstruction} (h : At A i (CostMachine.encode x)) :
     readInstr A i = some (x, i + (CostMachine.encode x).length) := by
   cases x with
-  | xor x y z | mulNative x y z | deref x y z | jump x y z =>
+  | xor x y z | gfmul x y z | deref x y z | jump x y z =>
     change At A i (_ :: CostMachine.encode (((x, y), z) : (K × K) × K)) at h
     rw [At.cons] at h
     simp only [readInstr, h.1, readK3_at h.2]
     rfl
-  | setConstant o c =>
+  | set o c =>
     change At A i (2 :: (CostMachine.encode o ++ CostMachine.encode c)) at h
     rw [At.cons, At.append, len_k] at h
     simp only [readInstr, h.1, readK_at h.2.1, len_k, readE_at h.2.2]

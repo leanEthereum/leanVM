@@ -13,8 +13,8 @@ module
 
 public import LeanVM.Arithmetization.Boundary
 public import LeanVM.Arithmetization.Tables.Xor
-public import LeanVM.Arithmetization.Tables.MulNative
-public import LeanVM.Arithmetization.Tables.SetConstant
+public import LeanVM.Arithmetization.Tables.GfMul
+public import LeanVM.Arithmetization.Tables.Set
 public import LeanVM.Arithmetization.Tables.Deref
 public import LeanVM.Arithmetization.Tables.Jump
 public import LeanVM.Arithmetization.Tables.Keccak
@@ -218,7 +218,7 @@ def leanIsaEnsemble (prog : LeanIsaProgram) (κ : ℕ) : Ensemble K PublicIO whe
     opcodeComponent derefTable, opcodeComponent jumpTable, opcodeComponent keccakTable,
     memComponent κ, bytecodeComponent prog]
   unique_names := by
-    show ["XOR", "MUL", "SET", "DEREF", "JUMP", "KECCAK", "mem", "bytecode"].Nodup
+    show ["XOR", "GFMUL", "SET", "DEREF", "JUMP", "KECCAK", "mem", "bytecode"].Nodup
     decide
   channels := [StatePull.toRaw, StatePush.toRaw, MemPull.toRaw, MemPush.toRaw,
     BytecodePull.toRaw, BytecodePush.toRaw]
@@ -260,7 +260,7 @@ def leanIsaEnsemble (prog : LeanIsaProgram) (κ : ℕ) : Ensemble K PublicIO whe
 variable {prog : LeanIsaProgram} {κ : ℕ}
 
 /-- The witness's table of component `j`, in the order of the ensemble's `tables`: `XOR`,
-`MUL_NATIVE`, `SET_CONSTANT`, `DEREF`, `JUMP`, `KECCAK`, then the memory block and the
+`GFMUL`, `SET`, `DEREF`, `JUMP`, `KECCAK`, then the memory block and the
 bytecode block. -/
 def tableAt (w : EnsembleWitness (leanIsaEnsemble prog κ)) (j : Fin 8) : Air.Flat.Table K :=
   w.tables[(j : ℕ)]'(by rw [← w.same_length]; exact j.isLt)

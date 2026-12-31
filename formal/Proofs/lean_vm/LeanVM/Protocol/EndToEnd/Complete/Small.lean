@@ -38,7 +38,7 @@ at its table's height (`blocks_total_eq`):
   35·2^τ₅`
 
 (the four memory columns, `BYTECODE_FINAL_COUNTERS`, `q_keccak` of `2^6` rows per `KECCAK` row,
-and the committed columns of `XOR`, `MUL_NATIVE`, `SET_CONSTANT`, `DEREF`, `JUMP`, `KECCAK`,
+and the committed columns of `XOR`, `GFMUL`, `SET`, `DEREF`, `JUMP`, `KECCAK`,
 `KECCAK`'s without its twenty-five input lanes, its sixty-three virtual columns and the fourteen
 columns riding `q_keccak`'s spare slots), `τ_j = ⌈log₂ rows_j⌉`, and `τ₅` at least `9`
 (`TABLE_LOG_FLOORS`). At the witness's sizes it is the execution's committed size
@@ -131,7 +131,7 @@ theorem total_eq_committedSize {prog : LeanIsaProgram} {t : Execution prog} {s :
     (hmem : s.logMem = t.logMemorySize)
     (hr : ∀ j : Fin 6, s.rows j = t.opcodeCount (tableOpcode j)) :
     (LeanIsa.blocks prog s).total = t.committedSize := by
-  have e : tableOpcode 0 = .xor ∧ tableOpcode 1 = .mulNative ∧ tableOpcode 2 = .setConstant ∧
+  have e : tableOpcode 0 = .xor ∧ tableOpcode 1 = .gfmul ∧ tableOpcode 2 = .set ∧
       tableOpcode 3 = .deref ∧ tableOpcode 4 = .jump ∧ tableOpcode 5 = .keccak := by decide
   rw [blocks_total_eq, hmem, pow_add 2 _ 6]
   simp only [Sizes.τ, hr, e, Execution.committedSize, committedSizeOf_eq_clog]

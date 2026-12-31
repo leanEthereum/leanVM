@@ -292,12 +292,12 @@ theorem progCost_reT {κ₀ : ℕ} {W : World κ₀} {keyed : FnId → Bool} (hc
 /-- **The instructions within a committed size of `2^32` are within `maxSteps`**: each opcode's
 count is at most its table's height, and the committed size charges at least `8` words per row. -/
 theorem instrs_le_maxSteps {words : ℕ} {c : Opcode → ℕ} (h : End.sizeOf words c ≤ 2 ^ 32) :
-    c .xor + c .mulNative + c .setConstant + c .deref + c .jump + c .keccak ≤
+    c .xor + c .gfmul + c .set + c .deref + c .jump + c .keccak ≤
       LeanVM.Prover.Exec.maxSteps := by
   have hp : ∀ op, c op ≤ 2 ^ Nat.clog 2 (c op) := fun op => Nat.le_pow_clog (by norm_num) _
   have hk : 2 ^ Nat.clog 2 (c .keccak) ≤ 2 ^ max (Nat.clog 2 (c .keccak)) 9 :=
     Nat.pow_le_pow_right (by norm_num) (le_max_left _ _)
-  have := hp .xor; have := hp .mulNative; have := hp .setConstant; have := hp .deref
+  have := hp .xor; have := hp .gfmul; have := hp .set; have := hp .deref
   have := hp .jump; have := hp .keccak
   have : 1 ≤ 2 ^ guestProgram.logSize := Nat.one_le_two_pow
   rw [End.sizeOf, committedSizeOf_eq_clog] at h
@@ -313,19 +313,19 @@ theorem steps_le_maxSteps {κ₀ : ℕ} {W : World κ₀} {keyed : FnId → Bool
     (hsl : W.slots.early = Deployed.Data.jtEarly) {b : End.Budget} {u : End.Work} {T : Tree}
     (hb : b.size u ≤ 2 ^ 32) (hc : ∀ op, Deployed.cnt T op ≤ (b.instrs op).eval u)
     (ν : ℕ → FnId → Val → V → E) :
-    W.progCost keyed (reT W T ν) .xor + W.progCost keyed (reT W T ν) .mulNative +
-      W.progCost keyed (reT W T ν) .setConstant + W.progCost keyed (reT W T ν) .deref +
+    W.progCost keyed (reT W T ν) .xor + W.progCost keyed (reT W T ν) .gfmul +
+      W.progCost keyed (reT W T ν) .set + W.progCost keyed (reT W T ν) .deref +
       W.progCost keyed (reT W T ν) .jump + W.progCost keyed (reT W T ν) .keccak + W.slots.early ≤
       LeanVM.Prover.Exec.maxSteps := by
   have hm := instrs_le_maxSteps (words := b.words.eval u) (c := fun op => (b.instrs op).eval u) hb
   have e := fun op => progCost_reT (keyed := keyed) hcore hcost hsl T ν op
-  have := e .xor; have := e .mulNative; have := e .setConstant; have := e .deref; have := e .jump
+  have := e .xor; have := e .gfmul; have := e .set; have := e .deref; have := e .jump
   have := e .keccak
-  have := hc .xor; have := hc .mulNative; have := hc .setConstant; have := hc .deref
+  have := hc .xor; have := hc .gfmul; have := hc .set; have := hc .deref
   have := hc .jump; have := hc .keccak
   have p1 : prologueOps W .xor = 0 := by simp [prologueOps]
-  have p2 : prologueOps W .mulNative = 0 := by simp [prologueOps]
-  have p3 : prologueOps W .setConstant = W.slots.early := by simp [prologueOps]
+  have p2 : prologueOps W .gfmul = 0 := by simp [prologueOps]
+  have p3 : prologueOps W .set = W.slots.early := by simp [prologueOps]
   have p4 : prologueOps W .deref = 0 := by simp [prologueOps]
   have p5 : prologueOps W .jump = 0 := by simp [prologueOps]
   have p6 : prologueOps W .keccak = 0 := by simp [prologueOps]

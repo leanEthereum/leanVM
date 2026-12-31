@@ -50,7 +50,7 @@ open LeanVM.Guest.B1.Whir
 @[expose] public section
 
 /-- The opcodes, in `Opcode`'s order. -/
-def opsL : List Opcode := [.xor, .mulNative, .setConstant, .deref, .jump, .keccak]
+def opsL : List Opcode := [.xor, .gfmul, .set, .deref, .jump, .keccak]
 
 theorem mem_opsL (op : Opcode) : op ∈ opsL := by cases op <;> decide
 

@@ -151,8 +151,8 @@ theorem optMapM_ok {α β : Type} (f : α → Option β) :
 /-- The instruction an `Op` decodes: its offsets are the exponents of the operands. -/
 def OpOf : LeanIsaInstruction → Op → Prop
   | .xor oA oB oC, .xor a b c => g ^ a = oA ∧ g ^ b = oB ∧ g ^ c = oC
-  | .mulNative oA oB oC, .mul a b c => g ^ a = oA ∧ g ^ b = oB ∧ g ^ c = oC
-  | .setConstant o k, .set a k' => g ^ a = o ∧ k' = k
+  | .gfmul oA oB oC, .mul a b c => g ^ a = oA ∧ g ^ b = oB ∧ g ^ c = oC
+  | .set o k, .set a k' => g ^ a = o ∧ k' = k
   | .deref o1 o2 o3, .deref a1 a2 a3 => g ^ a1 = o1 ∧ g ^ a2 = o2 ∧ g ^ a3 = o3
   | .jump oc od of, .jump c d f => g ^ c = oc ∧ g ^ d = od ∧ g ^ f = of
   | .keccak om otail ob8 ocap oout ox flags, .keccak ins out flags' =>

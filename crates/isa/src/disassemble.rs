@@ -33,7 +33,7 @@ pub fn disassemble(prog: &[Op]) -> String {
         let line = match op {
             Op::Set { o, k } => format!("SET    fp[{o}] = {}", kfmt(*k)),
             Op::Xor { a, b, c } => format!("XOR    fp[{c}] = fp[{a}] ^ fp[{b}]"),
-            Op::Mul { a, b, c } => format!("MUL    fp[{c}] = fp[{a}] * fp[{b}]"),
+            Op::Mul { a, b, c } => format!("GFMUL  fp[{c}] = fp[{a}] * fp[{b}]"),
             Op::Deref { o1, o2, o3 } => format!("DEREF  *(fp[{o1}]·g^{o2}) = fp[{o3}]"),
             Op::Jump { oc, od, of } => {
                 format!("JUMP   if fp[{oc}]≠0: pc=fp[{od}], fp=fp[{of}]")
@@ -100,7 +100,7 @@ mod tests {
         let text = disassemble(&prog);
         assert_eq!(text.lines().count(), prog.len());
         assert!(text.contains("= g^2"), "a small g-power is shown as one: {text}");
-        for mnemonic in ["SET", "XOR", "MUL", "DEREF", "JUMP", "KECCAK"] {
+        for mnemonic in ["SET", "XOR", "GFMUL", "DEREF", "JUMP", "KECCAK"] {
             assert!(text.contains(mnemonic), "disassembly is missing {mnemonic}");
         }
     }

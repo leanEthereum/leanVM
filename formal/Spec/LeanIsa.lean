@@ -28,9 +28,9 @@ inductive Opcode
   /-- `XOR`: an addition in `E`. -/
   | xor
   /-- `MUL`: a product in `E`. -/
-  | mulNative
+  | gfmul
   /-- `SET`: a constant. -/
-  | setConstant
+  | set
   /-- `DEREF`: a read through a computed address. -/
   | deref
   /-- `JUMP`: a conditional jump. -/
@@ -42,8 +42,8 @@ inductive Opcode
 /-- The bus code of an opcode: `g^0, …, g^5` in constructor order (specification §6.4). -/
 def Opcode.busCode : Opcode → K
   | .xor => addressOfIndex 0
-  | .mulNative => addressOfIndex 1
-  | .setConstant => addressOfIndex 2
+  | .gfmul => addressOfIndex 1
+  | .set => addressOfIndex 2
   | .deref => addressOfIndex 3
   | .jump => addressOfIndex 4
   | .keccak => addressOfIndex 5
@@ -151,9 +151,9 @@ inductive LeanIsaInstruction
   /-- `[o_C] = [o_A] + [o_B]`. -/
   | xor (oA oB oC : K)
   /-- `[o_C] = [o_A] · [o_B]`. -/
-  | mulNative (oA oB oC : K)
+  | gfmul (oA oB oC : K)
   /-- `[o] = k`. -/
-  | setConstant (o : K) (k : E)
+  | set (o : K) (k : E)
   /-- `[o₁]` is in `K`, and the word at address `[o₁] · o₂` is `[o₃]`. -/
   | deref (o1 o2 o3 : K)
   /-- `[o_c]`, `[o_d]`, `[o_f]` are in `K`; jump to `([o_d], [o_f])` if `[o_c] ≠ 0`. -/
@@ -166,8 +166,8 @@ inductive LeanIsaInstruction
 
 def LeanIsaInstruction.opcode : LeanIsaInstruction → Opcode
   | .xor .. => .xor
-  | .mulNative .. => .mulNative
-  | .setConstant .. => .setConstant
+  | .gfmul .. => .gfmul
+  | .set .. => .set
   | .deref .. => .deref
   | .jump .. => .jump
   | .keccak .. => .keccak
@@ -310,13 +310,13 @@ def executeWith (read : K → Option E) (registers : Registers K) :
     let vC ← read (registers.fp * oC)
     guard (vC = vA + vB)
     pure registers.next
-  | .mulNative oA oB oC => do
+  | .gfmul oA oB oC => do
     let vA ← read (registers.fp * oA)
     let vB ← read (registers.fp * oB)
     let vC ← read (registers.fp * oC)
     guard (vC = vA * vB)
     pure registers.next
-  | .setConstant o k => do
+  | .set o k => do
     let v ← read (registers.fp * o)
     guard (v = k)
     pure registers.next
@@ -434,9 +434,9 @@ def keccakFlagWord (f : KeccakFlags) : K :=
 `KECCAK`'s ten offsets and flag word, unused slots zero. -/
 def busEntry : LeanIsaInstruction → Vector K 13
   | .xor oA oB oC => #v[Opcode.xor.busCode, oA, oB, oC, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-  | .mulNative oA oB oC => #v[Opcode.mulNative.busCode, oA, oB, oC, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-  | .setConstant o k =>
-      #v[Opcode.setConstant.busCode, o, k.limb 0, k.limb 1, k.limb 2, 0, 0, 0, 0, 0, 0, 0, 0]
+  | .gfmul oA oB oC => #v[Opcode.gfmul.busCode, oA, oB, oC, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  | .set o k =>
+      #v[Opcode.set.busCode, o, k.limb 0, k.limb 1, k.limb 2, 0, 0, 0, 0, 0, 0, 0, 0]
   | .deref o1 o2 o3 => #v[Opcode.deref.busCode, o1, o2, o3, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   | .jump oc od of => #v[Opcode.jump.busCode, oc, od, of, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   | .keccak om otail ob8 ocap oout ox flags =>

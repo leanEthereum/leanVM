@@ -250,7 +250,7 @@ const _: () = assert!(crate::keccak::MIN_STEPS == 1 << verifier::layout::TABLE_L
 
 // ---- XOR / MUL ---------------------------------------------------------------
 
-/// `XOR` and `MUL_NATIVE` share their column layout, flushes, and fill; they
+/// `XOR` and `GFMUL` share their column layout, flushes, and fill; they
 /// differ only in the opcode tag and in how the destination cell's value rides
 /// the bus (`v_A + v_B` for `XOR`, `v_A·v_B` in `E = K[y]/(y³+y+1)` for `MUL`).
 /// Neither commits that value: the destination's

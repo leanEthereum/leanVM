@@ -180,7 +180,7 @@ theorem add_limbs (a0 a1 a2 b0 b1 b2 : K) :
   E.ext fun i ↦ by rw [limb_add]; fin_cases i <;> simp
 
 /-- The product of two words, limb by limb: the nine limb products folded by `y^3 = y + 1` and
-`y^4 = y^2 + y` into three lanes (the `MUL_NATIVE` table's result coordinates, specification §7.2;
+`y^4 = y^2 + y` into three lanes (the `GFMUL` table's result coordinates, specification §7.2;
 `TOWER_LANES`, `crates/verifier/src/layout.rs`). -/
 theorem mul_limbs (a0 a1 a2 b0 b1 b2 : K) :
     E.ofLimbs a0 a1 a2 * E.ofLimbs b0 b1 b2 =
