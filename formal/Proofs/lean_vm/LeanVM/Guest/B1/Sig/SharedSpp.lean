@@ -95,9 +95,6 @@ theorem SpCells.pre_zero (h : SpCells c0 t P layer tree keyPair) {ty : ℕ} (hty
     thPre c0 (t + wordN (ty * 2 ^ 104)) 0 = P ++ HashSig.address layer tree ty keyPair :=
   h.pre hty (z := 0) (by norm_num) 0
 
-theorem SpCells.holds_zero (h : SpCells c0 t P layer tree keyPair) {ty : ℕ} (hty : ty < 256) :
-    ThHolds c0 (t + wordN (ty * 2 ^ 104)) 0 := h.holds hty (z := 0) (by norm_num) 0
-
 end Cells
 
 /-- **The address words of a node are linear in its second word**: the arms' pieces of a node's place,

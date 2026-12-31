@@ -42,11 +42,6 @@ open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Guest.Ref
 then the last lane pair's zero lane. -/
 def digestPad : List UInt8 := 1 :: List.replicate 10 0 ++ [0x80] ++ List.replicate 8 0
 
-/-- `CLOSE`'s sixteen bytes. -/
-theorem cellBytes_close_digest :
-    cellBytes (word (2 ^ 63) 0) = List.replicate 7 0 ++ [0x80] ++ List.replicate 8 0 := by
-  decide +kernel
-
 /-- The tail word's number: `BE_32(e)`'s bytes `b3 b2 b1 b0` and the padding's `0x01`. -/
 def tailNum (b0 b1 b2 b3 : ℕ) : ℕ := b3 + 2 ^ 8 * b2 + 2 ^ 16 * b1 + 2 ^ 24 * b0 + 2 ^ 32
 
