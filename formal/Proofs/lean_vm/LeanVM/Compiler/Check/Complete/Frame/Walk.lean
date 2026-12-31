@@ -46,10 +46,6 @@ structure SiteOK {κ₀ : ℕ} (Γ : Site κ₀) (Ag : Val → (ℕ → E) → (
   hshared : ∀ p ∈ e.shared, ∀ σ' Ψ kh κ (L : MemoryImage κ), Ag σ' Ψ kh κ L → ∀ j (hj : j < p.1.length),
     L.read (addressOfIndex (Γ.l.tablesBase + (p.2 + j))) = some (ofK (addressOfIndex (Γ.ent p.1[j])))
 
-/-- The returned values are in the return cells. -/
-def RetCells (e : Env) (I : Inst) (o : Out) : Prop :=
-  ∀ es vs, o = .ret es vs → e.id ≠ 1 → ∀ k (hk : k < vs.length), I.locs[vs[k]]? = some (.cell (3 + e.nargs + k))
-
 /-- The fixed words are cells of the frame past the header, none a temporary's. -/
 def Bd (I : Inst) (Φ : PF) : Prop := ∀ n w, Φ n = some w → 2 ≤ n ∧ n < I.size ∧ ¬ I.tc n
 
@@ -64,7 +60,7 @@ variable {κ₀ : ℕ} (Γ : Site κ₀) (Ag : Val → (ℕ → E) → (ℕ → 
 def Post (Φ : PF) (ps : List PStmt) (r : Res) (ss tl : List Stmt) (o : Out) (i₀ pos : ℕ) : Prop :=
   ∃ blk ps1 Φ1, ps = blk ++ ps1 ∧ Le Φ Φ1 ∧ BlkW Γ I ctx Ag cl (Ext Φ1) blk ss tl o i₀ pos ∧
     (∀ v ∈ pathVals I.σ ss o, Good I Φ1 v) ∧ (∀ es, o = .fall es → ∃ st1, r = .fall st1 ps1 ∧ Inv e I st1 Φ1) ∧
-    RetCells e I o ∧ Bd I Φ1
+    Bd I Φ1
 
 /-- What the walk of the core statements `ss` on the path `o` asks of where they are. -/
 structure Pre (ps : List PStmt) (ss : List Stmt) (o : Out) (i₀ pos : ℕ) : Prop where
@@ -151,12 +147,6 @@ theorem SiteOK.kwLocal (hS : SiteOK Γ Ag cl ctx e I) {X : PStmt} {o : Out} {i�
   have := hp.first.1.len fun h0 => by rw [h0, List.length_nil] at hl; omega
   exact (hS.hkw _).trans (hS.hlocB q (by omega))
 
-theorem RetCells.pre {o : Out} {es : List Ev} (h : RetCells e I o) : RetCells e I (o.pre es) := by
-  intro es1 vs he
-  cases o with
-  | ret es2 vs2 => cases he; exact h es2 vs rfl
-  | fall _ | stuck => cases he
-
 /-! ## Two runs of statements -/
 
 /-- The selectors read on the path of two runs. -/
@@ -232,13 +222,13 @@ theorem Walks.append (h1 : Walks e a st ps (.fall st1 ps1) b) (h2 : Walks e b st
     Walks e (a ++ b) st ps r rest := by
   intro κ₀ Γ Ag cl ctx I hS Φ tl i₀ pos hi ht hp
   obtain ⟨hp1, hth⟩ := hp.left
-  obtain ⟨blk, ps2, Φ1, rfl, a2, a3, a4, a5, a6, a7⟩ := h1 hS (b ++ tl) i₀ pos hi hth hp1
+  obtain ⟨blk, ps2, Φ1, rfl, a2, a3, a4, a5, a6⟩ := h1 hS (b ++ tl) i₀ pos hi hth hp1
   rw [walk_append] at ht ⊢
   cases ha : walk I.σ a with
   | stuck => exact absurd ha hp1.ns
   | ret es vs =>
-    rw [ha] at a3 a4 a6
-    refine ⟨blk, ps2, Φ1, rfl, a2, ?_, fun v hv => a4 v (pathVals_append_ret ha v hv), fun _ h => (nomatch h), a6, a7⟩
+    rw [ha] at a3 a4
+    refine ⟨blk, ps2, Φ1, rfl, a2, ?_, fun v hv => a4 v (pathVals_append_ret ha v hv), fun _ h => (nomatch h), a6⟩
     have := a3.append_ret (blk₂ := []) (ss₂ := b)
     rwa [List.append_nil] at this
   | fall es =>
@@ -246,10 +236,10 @@ theorem Walks.append (h1 : Walks e a st ps (.fall st1 ps1) b) (h2 : Walks e b st
     obtain ⟨st2, he, i2⟩ := a5 es ha
     cases he
     have hns : walk I.σ b ≠ .stuck := (hth es ha).1
-    obtain ⟨blk2, ps3, Φ2, rfl, b2, b3, b4, b5, b6, b7⟩ := h2 hS tl (i₀ + (calls es).length) (pos + blockSize blk) i2
+    obtain ⟨blk2, ps3, Φ2, rfl, b2, b3, b4, b5, b6⟩ := h2 hS tl (i₀ + (calls es).length) (pos + blockSize blk) i2
       (fun es1 h => ht (es ++ es1) (by rw [ha, h]; rfl)) (hp.right ha).drained
     refine ⟨blk ++ blk2, ps3, Φ2, by rw [List.append_assoc], a2.trans b2, (a3.mono (ext_le b2)).append_fall b3,
-      fun v hv => (pathVals_append hns v hv).elim (fun h => (a4 v h).mono b2) (b4 v), fun es1 he => ?_, b6.pre, b7⟩
+      fun v hv => (pathVals_append hns v hv).elim (fun h => (a4 v h).mono b2) (b4 v), fun es1 he => ?_, b6⟩
     cases ho : walk I.σ b with
     | fall es2 => exact b5 es2 ho
     | ret _ _ => rw [ho] at he; cases he
@@ -259,14 +249,14 @@ theorem Walks.append (h1 : Walks e a st ps (.fall st1 ps1) b) (h2 : Walks e b st
 theorem Walks.append_ret (h1 : Walks e a st ps .ret b) : Walks e (a ++ b) st ps .ret rest := by
   intro κ₀ Γ Ag cl ctx I hS Φ tl i₀ pos hi _ hp
   obtain ⟨hp1, hth⟩ := hp.left
-  obtain ⟨blk, ps2, Φ1, rfl, a2, a3, a4, a5, a6, a7⟩ := h1 hS (b ++ tl) i₀ pos hi hth hp1
+  obtain ⟨blk, ps2, Φ1, rfl, a2, a3, a4, a5, a6⟩ := h1 hS (b ++ tl) i₀ pos hi hth hp1
   rw [walk_append]
   cases ha : walk I.σ a with
   | stuck => exact absurd ha hp1.ns
   | fall es => obtain ⟨_, h, _⟩ := a5 es ha; cases h
   | ret es vs =>
-    rw [ha] at a3 a4 a6
-    refine ⟨blk, ps2, Φ1, rfl, a2, ?_, fun v hv => a4 v (pathVals_append_ret ha v hv), fun _ h => (nomatch h), a6, a7⟩
+    rw [ha] at a3 a4
+    refine ⟨blk, ps2, Φ1, rfl, a2, ?_, fun v hv => a4 v (pathVals_append_ret ha v hv), fun _ h => (nomatch h), a6⟩
     have := a3.append_ret (blk₂ := []) (ss₂ := b)
     rwa [List.append_nil] at this
 
@@ -305,16 +295,14 @@ theorem Walks.nil : Walks e [] st ps (.fall st ps) rest := by
   intro κ₀ Γ Ag cl ctx I hS Φ tl i₀ pos hi _ hp
   rw [walk]
   exact ⟨[], ps, Φ, rfl, Le.refl _, blkW_ops hS.hok rfl rfl (Ops.nil _ _),
-    fun v hv => by simp [pathVals, outEs, retVals, pathSels] at hv, fun _ _ => ⟨st, rfl, hi⟩,
-    fun _ _ h => (nomatch h), hi.bd⟩
+    fun v hv => by simp [pathVals, outEs, retVals, pathSels] at hv, fun _ _ => ⟨st, rfl, hi⟩, hi.bd⟩
 
 /-- **A block that writes jump table slots.** -/
 theorem Walks.tabs (hc : tabRun e ps = true) : Walks e [] st ps (.fall st []) rest := by
   intro κ₀ Γ Ag cl ctx I hS Φ tl i₀ pos hi _ hp
   rw [walk]
   exact ⟨ps, [], Φ, by simp, Le.refl _, blkW_ops hS.hok rfl rfl (tabRun_ok hS.toEnvOK hc Φ),
-    fun v hv => by simp [pathVals, outEs, retVals, pathSels] at hv, fun _ _ => ⟨st, rfl, hi⟩,
-    fun _ _ h => (nomatch h), hi.bd⟩
+    fun v hv => by simp [pathVals, outEs, retVals, pathSels] at hv, fun _ _ => ⟨st, rfl, hi⟩, hi.bd⟩
 
 /-- **An atom**, from its check. -/
 theorem Walks.atom {a : Atom} (h : ∀ {I : Inst} {Φ : PF}, InstOK e I → Inv e I st Φ → Through I rest →
@@ -325,8 +313,7 @@ theorem Walks.atom {a : Atom} (h : ∀ {I : Inst} {Φ : PF}, InstOK e I → Inv 
     (fun v hv => hp.uses v (by simpa [Stmt.usesList, Stmt.uses] using hv))
     (fun v hv => hp.tmps v (by simpa [Stmt.tmpsList, Stmt.tmps] using hv))
   exact ⟨ops, ps1, Φ1, e1, l1, blkW_ops hS.hok rfl rfl o1, fun v hv => g1 v (by
-    simpa [walk1, pathVals, outEs, retVals, pathSels, sels1, Ev.uses] using hv), fun es he => ⟨st1, rfl, i1⟩,
-    fun _ _ h => (nomatch h), i1.bd⟩
+    simpa [walk1, pathVals, outEs, retVals, pathSels, sels1, Ev.uses] using hv), fun es he => ⟨st1, rfl, i1⟩, i1.bd⟩
 
 end
 
