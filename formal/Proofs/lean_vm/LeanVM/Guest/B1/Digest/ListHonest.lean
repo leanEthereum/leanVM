@@ -36,12 +36,11 @@ variable {rd : Reader}
 writes the digest of `pre` and their bytes. -/
 theorem ChainR.honest_cells {init : List E} {pre : List UInt8} {n : ℕ} (hpre : pre.length = rate * n)
     (h0 : InitR init (absorbChunks n zeroState pre)) (cells : List E) (hc : ∀ c ∈ cells, c.limb 2 = 0) :
-    ChainR init (padCells cells (16 * cells.length)) (16 * cells.length / rate + 1) true
+    ChainR init (padCells cells (16 * cells.length)) (16 * cells.length / rate + 1) .two
       (digestCells (keccak256 (pre ++ cellsBytes cells))) := by
   have := ChainR.honest_digest hpre h0 (cells := cells) (len := 16 * cells.length) hc le_rfl
-    (getD_cellsBytes_of_le le_rfl) (m := 2) rfl
-  rwa [List.take_of_length_le (show (cellsBytes cells).length ≤ 16 * cells.length by simp),
-    List.take_of_length_le (by simp [digestCells])] at this
+    (getD_cellsBytes_of_le le_rfl) (wordHolds_padCells 0x01 cells)
+  rwa [List.take_of_length_le (show (cellsBytes cells).length ≤ 16 * cells.length by simp)] at this
 
 /-! ## Frames -/
 
@@ -74,7 +73,7 @@ theorem lastChain_honest {k : ℕ} {init cells : List E} {pre : List UInt8} {n :
     (hpre : pre.length = rate * n) (h0 : InitR init (absorbChunks n zeroState pre))
     (hl : cells.length = claimCells * k) (hc : ∀ c ∈ cells, c.limb 2 = 0) {d0 d1 : E}
     (hd : [d0, d1] = digestCells (keccak256 (pre ++ cellsBytes cells))) :
-    ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) true [d0, d1] := by
+    ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) .two [d0, d1] := by
   have := ChainR.honest_cells hpre h0 cells hc
   rw [hl, ← hd] at this
   exact this

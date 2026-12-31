@@ -143,7 +143,9 @@ theorem vtB_keccakAt {rate cap outs : List V} (hl : args.length = 16) (n : ℕ)
     (hr : rate.length = 8) (ho : outs.length = 13) (hk : ∀ v ∈ rate, (vtσ rd wo args v).limb 2 = 0)
     {S : KeccakState} (hc : cap.map (vtσ rd wo args) = capOf S) :
     VSH (coreProgram.Rel rd) rd (vtσ rd wo args) (.atom (.keccak (rate ++ cap) outs fsFlags)) :=
-  VerifySub.keccakA_complete (by simpa [hr, capOf] using congrArg List.length hc) ho
+  VerifySub.keccakA_complete (by
+      have hcl : cap.length = 5 := by simpa [capOf] using congrArg List.length hc
+      simp [hr, hcl]) ho
     (vt_goodAt (rd := rd) (w := wo) hl n _ heq) (VerifySub.evenCells_of hr hk hc)
 
 /-- **A stream read, complete.** -/
@@ -239,8 +241,8 @@ theorem vtB_keccakRun (hl : args.length = 16) {rate cap outs : List V} (n : ℕ)
     (hr : rate.length = 8) (ho : outs.length = 13) (hk : ∀ v ∈ rate, (σv v).limb 2 = 0)
     {S : KeccakState} (hc : cap.map σv = capOf S) : ∃ S', RunOf σv outs S' := by
   have hcl : cap.length = 5 := by simpa [capOf] using congrArg List.length hc
-  exact ⟨_, runOf_of_holds ho ((holds_keccak_fs (by simp [hr, hcl]) ho).mp
-    (vtB_keccakAt (rd := rd) (wo := wo) hl n heq hr ho hk hc)).2⟩
+  have h : (Atom.keccak (rate ++ cap) outs fsFlags).Holds rd σv := vtB_keccakAt hl n heq hr ho hk hc
+  exact ⟨_, runOf_of_holds ho ((holds_keccak_fs (by simp [hr, hcl]) ho).mp h).2⟩
 
 /-- `vtc_packTopM` at a position. -/
 theorem vtc_packTop (hl : args.length = 16) {x : V} {b t pos : ℕ} (hx : x.idx < b)

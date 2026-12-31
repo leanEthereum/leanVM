@@ -334,7 +334,6 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
     simp only [rateIns, List.take, List.map_cons, List.map_nil, List.cons_append, List.nil_append,
       List.replicate, Nat.reduceMul, Nat.reduceSub, v44, c17, c19, c26, c28, c35, c37, pendCells, List.flatMap_cons, List.flatMap_nil, List.length_cons,
       List.length_nil]
-    rfl
   have hlimb : ∀ v ∈ rate, (σ v).limb 2 = 0 := by
     intro v hv'
     rcases mem_rateIns hv' with h | rfl
@@ -419,7 +418,7 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
   · intro x hx
     have hm := hx
     simp only [l10Atoms, fsNextT, fsPackT, stLoadT, padRunT, permA, challengeT, addrT,
-      List.cons_append, List.nil_append, List.append_assoc, List.mem_cons, List.not_mem_nil, or_false,
+      List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false,
       Stmt.atom.injEq] at hx
     rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |

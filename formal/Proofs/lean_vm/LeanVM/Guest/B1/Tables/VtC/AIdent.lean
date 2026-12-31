@@ -80,8 +80,8 @@ end
 
 /-! ## The batching challenge -/
 
-/-- The batching challenge's statements: its permutation to its challenge. -/
-abbrev vtXiLo : ℕ := pos% «verify_tables» "nxt[0]@2"
+/-- The batching challenge's statements: the padding run to its challenge. -/
+abbrev vtXiLo : ℕ := pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1"
 abbrev vtXiHi : ℕ := (pos% «verify_tables» "challenge@1~0") + 3
 
 /-- **The bus's first stream words and the batching challenge**, from the pointer `fs0` naming `S0`:
@@ -111,7 +111,7 @@ theorem vt_freshR {rd : Reader} {σ : Val} (h : VtHS 0 (pos% «verify_tables» "
   obtain ⟨⟨l3, p3⟩, -⟩ := f3
   obtain ⟨⟨l4, p4⟩, -⟩ := f4
   obtain ⟨⟨l5, p5⟩, -⟩ := f5
-  have hz : σ (.n vtZ) = 0 := (vt_padRunS h (by decide)).2.1
+  have hz : σ (.n vtZ) = 0 := (vt_padRunS h2 (by decide)).2.1
   -- the first permutation, from the pointer's five loads
   obtain ⟨_, hl⟩ := h.sliceAt (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0")
     (stLoadT (.n (val% «verify_tables» "sp@1")) (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0")) (by decide +kernel)

@@ -14,6 +14,7 @@ import LeanVM.Guest.Data.ValNames.keccak_layer__L
 import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.B1.KeccakGkr.FsComplete
 import LeanVM.Core.Value.Bits
+import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 import LeanVM.Guest.B1.Digest.PairComplete
 
@@ -51,7 +52,7 @@ def secA2 (first : ℕ) : List Stmt := checkT (accL first) ⧺ sqT first
 
 /-- The residual atoms of the head and the product: the claim's weights, the stream words, the
 sponge's cells through `sp`, the permutations. -/
-def residA1Ok (first : ℕ) (a : Atom) : Bool :=
+def residA1Ok (a : Atom) : Bool :=
   (match a with
     | .load _ p off =>
       (p == .n (valf% «keccak_layer» "claim") && decide (6 ≤ off) && decide (off < 22)) ||
@@ -78,7 +79,7 @@ def secABase8 (first : ℕ) : List ℕ := (prodTab first).filterMap (·.ld)
 theorem secA_kernel {first : ℕ} (hf : first < 2) :
     (secA1 first).all isAtom = true ∧ (checkT (accL first)).all isAtom = true ∧
       (sqT first).all isAtom = true ∧
-      (resid (atomsL (secA1 first))).all (residA1Ok first) = true ∧
+      (resid (atomsL (secA1 first))).all (residA1Ok) = true ∧
       resid (atomsL (checkT (accL first))) = residC first ∧
       (resid (atomsL (sqT first))).all fsKecB = true ∧
       kecChainB (secABase first) (secABase8 first) (atomsL (secA1 first ++ sqT first)) = true ∧
