@@ -17,7 +17,7 @@ import LeanVM.Facts.LayoutNumbers
 /-!
 # Completeness of the Keccak phase
 
-Step 6 of `verify_execution` (`keccakPhaseClaims`, `crates/verifier/src/lib.rs`): the virtual
+Step 5 of `verify_execution` (`keccakPhaseClaims`, `crates/verifier/src/lib.rs`): the virtual
 claims leave the batch, the program checks them (`virtOk_honest`), batches their values at their
 point (`keccakClaims`) and runs the Keccak reduction (`verifyKeccak`) there, whose point and slices
 go to ring switching.
@@ -114,7 +114,7 @@ variable (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s))
 input.** -/
 theorem regionValid_honest {input : PublicInput} (hq : M3Holds (inst prog s) input q) :
     KeccakGkr.RegionValid (s.τ 5) (qkH prog s q) := by
-  have h := (aux_iff_regionValid prog s (fromI prog s q)).mp (by rw [toI_fromI]; exact hq.2.2.2)
+  have h := (aux_iff_regionValid prog s (fromI prog s q)).mp (by rw [toI_fromI]; exact hq.2.2)
   rwa [qkOf_fromI] at h
 
 /-- The honest virtual claims' values: virtual column `j`'s extension over the steps. -/

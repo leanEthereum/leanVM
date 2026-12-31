@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Protocol.LeanIsa
+public import LeanVM.Arithmetization.Sends
 import LeanVM.Parameters.Generator
 
 /-!
@@ -346,16 +347,6 @@ theorem bytecodeTable_messages (prog : LeanIsaProgram)
   rw [vec_fifteen, vec_fifteen, vec_fifteen]
   simp [Expression.eval]
 
-/-- The verifier's two messages, in any environment: the initial state pushed, the final state
-pulled. -/
-theorem verifier_messages (prog : LeanIsaProgram) (κ : ℕ) (env : Environment K) :
-    ((leanIsaEnsemble prog κ).verifierOperations.interactionValues env).map
-        (fun i ↦ (i.channel.name, i.msg)) =
-      [(StatePush.name, #[1, 1]), (StatePull.name, #[prog.pcFinal, 1])] := by
-  simp [Operations.interactionValues, leanIsaEnsemble, leanIsaVerifier, circuit_norm,
-    AbstractInteraction.eval, explicit_provable_type, StatePush, StatePull, -BitVec.reduceNeg,
-    ProvableStruct.componentsToElements, ProvableStruct.toComponents, toComponents]
-
 /-! ## The opcode tables -/
 
 /-- Opcode table `j` of a witness. -/
@@ -545,9 +536,9 @@ theorem tuplesOn_opTable {w : EnsembleWitness (leanIsaEnsemble prog κ)} (h : Ag
 
 /-- A boundary block's coordinates, the separator first, are the tuple of the rest. -/
 private theorem coords_coordCell (I : M3Instance) {κ : ℕ} (σ : K) (rest : List (Coord I.toShape κ))
-    (q : Column I.μ) (x : Fin (2 ^ κ)) :
-    (coords (.const σ :: rest)).map (fun co ↦ I.coordCell q co x) =
-      tupleOf σ (rest.map fun co ↦ I.coordCell q co x).toArray := by
+    (input : I.Stmt) (q : Column I.μ) (x : Fin (2 ^ κ)) :
+    (coords (.const σ :: rest)).map (fun co ↦ I.coordCell input q co x) =
+      tupleOf σ (rest.map fun co ↦ I.coordCell input q co x).toArray := by
   apply Vector.ext
   intro k hk
   simp only [coords, tupleOf, Vector.getElem_map, Vector.getElem_ofFn]
@@ -561,7 +552,7 @@ private theorem coords_coordCell (I : M3Instance) {κ : ℕ} (σ : K) (rest : Li
     · rw [List.getD_eq_default _ _ (by omega), List.getElem?_eq_none (by omega)]
       rfl
 
-variable (s : Sizes) (q : Column (leanIsaμ prog s))
+variable (s : Sizes) (q : Column (leanIsaμ prog s)) (input : PublicInput)
 
 /-- The memory columns' cells of row `x`: the three limbs. -/
 abbrev memLimbs (x : Fin (2 ^ s.logMem)) : List K :=
@@ -571,10 +562,23 @@ abbrev memLimbs (x : Fin (2 ^ s.logMem)) : List K :=
 abbrev entryList (i : Fin (2 ^ prog.logSize)) : List K :=
   (List.finRange 13).map fun k ↦ (busEntry (prog.instructions i))[k]
 
-/-- The push side's boundary tuples: the initial state, the memory seed, the bytecode seed. -/
+/-- The public input's two reads on one side, their count `c`. -/
+abbrev inputTuples (c : K) : List (Vector K 16) :=
+  (List.finRange 2).map fun x : Fin 2 ↦
+    tupleOf (addressOfIndex 1) (#[addressOfIndex x.val, c] ++
+      (inputLimbs (PublicIO.ofInput input) x).toArray)
+
+/-- A read's limbs are the two input columns' cells and zero. -/
+private theorem inputLimbs_toList (x : Fin 2) :
+    (inputLimbs (PublicIO.ofInput input) x).toArray.toList =
+      [(inputColumn 0 input).values.get x, (inputColumn 1 input).values.get x, 0] := by
+  fin_cases x <;> rfl
+
+/-- The push side's boundary tuples: the initial state, the public input's reads at `g`, the
+memory seed, the bytecode seed. -/
 theorem boundaryTuples_push :
-    (leanIsaInstance prog s).boundaryTuples q .push =
-      [tupleOf (addressOfIndex 0) #[1, 1]] ++
+    (leanIsaInstance prog s).boundaryTuples input q .push =
+      [tupleOf (addressOfIndex 0) #[1, 1]] ++ inputTuples input g ++
       ((List.finRange (2 ^ s.logMem)).map fun x : Fin (2 ^ s.logMem) ↦
         tupleOf (addressOfIndex 1) (#[addressOfIndex x, 1] ++ (memLimbs s q x).toArray)) ++
       ((List.finRange (2 ^ prog.logSize)).map fun i : Fin (2 ^ prog.logSize) ↦
@@ -583,21 +587,28 @@ theorem boundaryTuples_push :
     reduceCtorEq, decide_true, decide_false, ite_true, Bool.false_eq_true, ite_false,
     List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc]
   refine congrArg₂ (fun a b : List (Vector K 16) ↦ a ++ b) ?_
-    (congrArg₂ (fun a b : List (Vector K 16) ↦ a ++ b) ?_ ?_)
+    (congrArg₂ (fun a b : List (Vector K 16) ↦ a ++ b) ?_
+      (congrArg₂ (fun a b : List (Vector K 16) ↦ a ++ b) ?_ ?_))
   · rw [show List.finRange (2 ^ 0) = [0] from rfl, List.map_singleton]
-    refine congrArg (· :: []) ((coords_coordCell (leanIsaInstance prog s) _ _ q 0).trans ?_)
+    refine congrArg (· :: []) ((coords_coordCell (leanIsaInstance prog s) _ _ input q 0).trans ?_)
     rfl
-  · refine List.map_congr_left fun x _ ↦ (coords_coordCell (leanIsaInstance prog s) _ _ q
+  · refine List.map_congr_left fun x _ ↦ (coords_coordCell (leanIsaInstance prog s) _ _ input q
+        x).trans ?_
+    rw [show channelSep MemPush.toRaw = addressOfIndex 1 by decide +kernel]
+    refine congrArg _ (Array.toList_inj.mp ?_)
+    rw [Array.toList_append, inputLimbs_toList]
+    exact congrArg (· :: _) (Vector.get_ofFn _ _)
+  · refine List.map_congr_left fun x _ ↦ (coords_coordCell (leanIsaInstance prog s) _ _ input q
         x).trans ?_
     simp [M3Instance.coordCell, idxColumn, powersTable, Vector.get_ofFn]
     rw [show channelSep MemPush.toRaw = g by decide +kernel]
     rfl
-  · refine List.map_congr_left fun i _ ↦ (coords_coordCell (leanIsaInstance prog s) _ _ q
+  · refine List.map_congr_left fun i _ ↦ (coords_coordCell (leanIsaInstance prog s) _ _ input q
         i).trans ?_
     have hl : ((Coord.known (idxColumn prog.logSize) :: Coord.const 1 ::
         (List.finRange 13).map fun k ↦ (Coord.known (entryColumn prog k) :
           Coord (shape prog s) prog.logSize)).map
-        fun co ↦ (leanIsaInstance prog s).coordCell q co i) = addressOfIndex i :: 1 :: entryList
+        fun co ↦ (leanIsaInstance prog s).coordCell input q co i) = addressOfIndex i :: 1 :: entryList
             i := by
       simp only [List.map_cons, List.map_map]
       refine congrArg₂ _ (Vector.get_ofFn _ _) (congrArg _ (List.map_congr_left fun k _ ↦ ?_))
@@ -606,10 +617,11 @@ theorem boundaryTuples_push :
       List.append_toArray]
     simp only [List.append_eq, List.cons_append, List.nil_append, hl]
 
-/-- The pull side's boundary tuples: the final state, the memory finalize, the bytecode finalize. -/
+/-- The pull side's boundary tuples: the final state, the public input's reads at one, the memory
+finalize, the bytecode finalize. -/
 theorem boundaryTuples_pull :
-    (leanIsaInstance prog s).boundaryTuples q .pull =
-      [tupleOf (addressOfIndex 0) #[prog.pcFinal, 1]] ++
+    (leanIsaInstance prog s).boundaryTuples input q .pull =
+      [tupleOf (addressOfIndex 0) #[prog.pcFinal, 1]] ++ inputTuples input 1 ++
       ((List.finRange (2 ^ s.logMem)).map fun x : Fin (2 ^ s.logMem) ↦
         tupleOf (addressOfIndex 1) (#[addressOfIndex x, cell prog s q (memCol 3) x] ++ (memLimbs s q
             x).toArray)) ++
@@ -620,21 +632,28 @@ theorem boundaryTuples_pull :
     reduceCtorEq, decide_true, decide_false, ite_true, Bool.false_eq_true, ite_false,
     List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc]
   refine congrArg₂ (fun a b : List (Vector K 16) ↦ a ++ b) ?_
-    (congrArg₂ (fun a b : List (Vector K 16) ↦ a ++ b) ?_ ?_)
+    (congrArg₂ (fun a b : List (Vector K 16) ↦ a ++ b) ?_
+      (congrArg₂ (fun a b : List (Vector K 16) ↦ a ++ b) ?_ ?_))
   · rw [show List.finRange (2 ^ 0) = [0] from rfl, List.map_singleton]
-    refine congrArg (· :: []) ((coords_coordCell (leanIsaInstance prog s) _ _ q 0).trans ?_)
+    refine congrArg (· :: []) ((coords_coordCell (leanIsaInstance prog s) _ _ input q 0).trans ?_)
     rfl
-  · refine List.map_congr_left fun x _ ↦ (coords_coordCell (leanIsaInstance prog s) _ _ q
+  · refine List.map_congr_left fun x _ ↦ (coords_coordCell (leanIsaInstance prog s) _ _ input q
+        x).trans ?_
+    rw [show channelSep MemPull.toRaw = addressOfIndex 1 by decide +kernel]
+    refine congrArg _ (Array.toList_inj.mp ?_)
+    rw [Array.toList_append, inputLimbs_toList]
+    exact congrArg (· :: _) (Vector.get_ofFn _ _)
+  · refine List.map_congr_left fun x _ ↦ (coords_coordCell (leanIsaInstance prog s) _ _ input q
         x).trans ?_
     simp [M3Instance.coordCell, idxColumn, powersTable, Vector.get_ofFn]
     rw [show channelSep MemPull.toRaw = g by decide +kernel]
     rfl
-  · refine List.map_congr_left fun i _ ↦ (coords_coordCell (leanIsaInstance prog s) _ _ q
+  · refine List.map_congr_left fun i _ ↦ (coords_coordCell (leanIsaInstance prog s) _ _ input q
         i).trans ?_
     have hl : ((Coord.known (idxColumn prog.logSize) :: Coord.committed bfcntCol rfl ::
         (List.finRange 13).map fun k ↦ (Coord.known (entryColumn prog k) :
           Coord (shape prog s) prog.logSize)).map
-        fun co ↦ (leanIsaInstance prog s).coordCell q co i) =
+        fun co ↦ (leanIsaInstance prog s).coordCell input q co i) =
           addressOfIndex i :: cell prog s q bfcntCol i :: entryList i := by
       simp only [List.map_cons, List.map_map]
       refine congrArg₂ _ (Vector.get_ofFn _ _) (congrArg₂ _ rfl (List.map_congr_left fun k _ ↦ ?_))
@@ -698,12 +717,23 @@ theorem tuplesOn_bytecodeBlock {w : EnsembleWitness (leanIsaEnsemble prog κ)} (
     (nameView_six _).2.2.2.2.1 (nameView_six _).2.2.2.2.2 side).trans ?_
   cases side <;> simp [entryList, List.finRange_succ]
 
-/-- The verifier flushes the initial state and pulls the final state. -/
-theorem tuplesOn_verifier (w : EnsembleWitness (leanIsaEnsemble prog κ)) (side : Side) :
+/-- The verifier flushes the initial state, pulls the final state and reads the public input's two
+words. -/
+theorem tuplesOn_verifier (w : EnsembleWitness (leanIsaEnsemble prog κ))
+    (hpi : w.publicInput = PublicIO.ofInput input) (side : Side) :
     tuplesOn ((leanIsaEnsemble prog κ).verifierOperations.interactionValues
         (.fromInput w.publicInput w.data)) side =
-      [tupleOf (addressOfIndex 0) (if side = .push then #[1, 1] else #[prog.pcFinal, 1])] :=
-  tuplesOn_pair (verifier_messages prog κ _) (nameView_six _).1 (nameView_six _).2.1 side
+      tupleOf (addressOfIndex 0) (if side = .push then #[1, 1] else #[prog.pcFinal, 1]) ::
+        inputTuples input (if side = .push then g else 1) := by
+  have h : (((leanIsaEnsemble prog κ).verifierOperations.interactionValues
+      (.fromInput w.publicInput w.data)).map fun i ↦ (i.channel.name, i.msg)) =
+      verifierSends prog (PublicIO.ofInput input) :=
+    hpi ▸ verifier_sends prog w.publicInput w.data
+  rw [tuplesOn_eq, h]
+  have hv := nameView_six
+  cases side <;>
+    simp [verifierSends, inputReads, inputLimbs, List.finRange_succ, memMsgOf, inputTuples, (hv _).1,
+      (hv _).2.1, (hv _).2.2.1, (hv _).2.2.2.1]
 
 /-- The instance's tables: the three column groups, then the six opcode tables. -/
 theorem finRange_nine : List.finRange 9 = [0, 1, 2] ++ (List.finRange 6).map opIdx := by
@@ -775,17 +805,17 @@ private theorem flushTuples_opIdx_perm {w : EnsembleWitness (leanIsaEnsemble pro
   exact (perm_rows j side _).append (perm_rows j side _)
 
 /-- **The bus, read off a stack, is the bus of a witness that agrees with it, with the
-constraints**: on each side, the instance's tuples (the opcode tables' flushes and the six boundary
+constraints**: on each side, the instance's tuples (the opcode tables' flushes and the eight boundary
 blocks) are a permutation of the witness's interactions' tuples and the constraint tuples. -/
 theorem tuples_perm {w : EnsembleWitness (leanIsaEnsemble prog κ)} (h : Agrees s q w)
-    (side : Side) :
-    ((leanIsaInstance prog s).tuples q side).Perm
+    (hpi : w.publicInput = PublicIO.ofInput input) (side : Side) :
+    ((leanIsaInstance prog s).tuples input q side).Perm
       (sideTuples w side ++ allConstraints s q side) := by
-  have hb : (leanIsaInstance prog s).boundaryTuples q side =
+  have hb : (leanIsaInstance prog s).boundaryTuples input q side =
       tuplesOn ((leanIsaEnsemble prog κ).verifierOperations.interactionValues
           (.fromInput w.publicInput w.data)) side ++ tuplesOn (tableAt w 6).interactions side ++
         tuplesOn (tableAt w 7).interactions side := by
-    rw [tuplesOn_verifier, tuplesOn_memBlock h, tuplesOn_bytecodeBlock h]
+    rw [tuplesOn_verifier input w hpi, tuplesOn_memBlock h, tuplesOn_bytecodeBlock h]
     cases side
     · rw [boundaryTuples_push]
       simp
@@ -802,7 +832,9 @@ theorem tuples_perm {w : EnsembleWitness (leanIsaEnsemble prog κ)} (h : Agrees 
     rw [h0, List.nil_append]
     exact (List.Perm.flatMap_left _ fun j _ ↦ flushTuples_opIdx_perm h j side).trans
       (perm_flatMap_append _ _ _)
-  rw [M3Instance.tuples, hb, sideTuples, EnsembleWitness.interactions, tuplesOn_append,
+  show ((leanIsaInstance prog s).flushTuples q side ++
+    (leanIsaInstance prog s).boundaryTuples input q side).Perm _
+  rw [hb, sideTuples, EnsembleWitness.interactions, tuplesOn_append,
     tables_eq, List.flatMap_map,
     show List.finRange 8 = (List.finRange 6).map (fun j : Fin 6 ↦ (⟨j, by omega⟩ : Fin 8)) ++
       [6, 7] by decide, List.flatMap_append, List.flatMap_map, tuplesOn_append, tuplesOn_flatMap,

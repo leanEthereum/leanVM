@@ -437,8 +437,8 @@ end LeanVMTests.Protocol.KeccakHash
   not powers of two, an empty table among them, and a `KECCAK` table of five rows (below its
   floor), and a memory of two cells (no floor but the public input's); a memory above `2^30`, a
   table above `2^30` rows and a stack above `2^30` are rejected, and so is the WHIR rate `5`.
-* **The public lines and the bus.** Two lines, `MEMORY_0` and `MEMORY_1`, not sent; six boundary
-  blocks, three per side; the Keccak region is `QKECCAK` with `2^τ_KECCAK` steps.
+* **The bus.** The public input's two limb columns hold its lanes; eight boundary blocks, four per
+  side; the Keccak region is `QKECCAK` with `2^τ_KECCAK` steps.
 * **The relation is decidable, and the instance meets the bus phase's conditions.**
 * **Not evaluated: a witness stacked and read back.** Even the smallest shape is too slow to
   evaluate: the stacking and the column reads are written for proofs, not for speed. The
@@ -509,18 +509,17 @@ def verifierOffsets (s : Sizes) : List (Option ℕ) :=
 #guard leanIsaμ prog4 ⟨30, by decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩ = 33
 #guard (List.range 6).map (fun ρ ↦ decide (validRate ρ)) = [false, true, true, true, true, false]
 
-/-! ### The public lines, the bus, the Keccak region -/
+/-! ### The public input's columns, the bus, the Keccak region -/
 
-#guard ((publicLines prog4 s₁ ⟨![K.ofLane 1, K.ofLane 2, K.ofLane 3, K.ofLane 4]⟩).toList.map
-    fun l ↦ (l.col == memCol 0, l.col == memCol 1, l.col == memCol 2, l.cell0.lane, l.cell1.lane,
-      l.sent)) =
-  [(true, false, false, 1, 3, false), (false, true, false, 2, 4, false),
-    (false, false, true, 0, 0, false)]
+#guard (List.finRange 2).map (fun i ↦
+    (inputColumn i ⟨![K.ofLane 1, K.ofLane 2, K.ofLane 3, K.ofLane 4]⟩).values.toList.map
+      (·.lane)) = [[1, 3], [2, 4]]
 
 -- In the kernel, which reads the blocks' sizes and sides alone (the compiled code would build their
 -- index columns, `2^16` powers of `g`).
 example : (boundary prog4 s₁).map (fun b ↦ (b.κ, b.side)) =
-    [(0, .push), (16, .push), (2, .push), (0, .pull), (16, .pull), (2, .pull)] := by
+    [(0, .push), (1, .push), (16, .push), (2, .push), (0, .pull), (1, .pull), (16, .pull),
+      (2, .pull)] := by
   decide +kernel
 
 #guard (keccakRegion prog4 s₂).logSteps = 9
@@ -673,10 +672,10 @@ example {A : RandomPermutationAdversaryVcv} {Q : ℕ}
         (Q + 2 ^ 14 : ENNReal) ^ 2 * (2 : ENNReal)⁻¹ ^ 255 :=
   knowledgeSoundness_holds_vcv A Q hA
 
-/-- The numbers: `13787 · 2^30` permutation calls of the verifier, the transfer's `q² / 2^508`. -/
+/-- The numbers: `13786 · 2^30` permutation calls of the verifier, the transfer's `q² / 2^508`. -/
 example (q : ℕ) : rpmError q = (q ^ 2 : ENNReal) / 2 ^ 508 := rfl
 
-example : verifierPermCalls = 13787 * 2 ^ 30 := rfl
+example : verifierPermCalls = 13786 * 2 ^ 30 := rfl
 
 example : KnowledgeSoundnessVcv transcriptExtractor := knowledgeSoundness_holds_vcv
 

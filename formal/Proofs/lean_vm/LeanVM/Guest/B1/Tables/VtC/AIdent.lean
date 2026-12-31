@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Tables.VtC.AIdent
 
   `verify_tables`' permutations' outputs from the statements before them: the batching
-  challenge's and the public input's challenge's.
+  challenge's and `keccak_claims`' challenge's.
 -/
 
 module
@@ -24,7 +24,7 @@ import Mathlib.Tactic.IntervalCases
 `VtHS.of_vsh`: from the statements' `VSH`. The soundness lemmas read a permutation's output run from
 its `frameAddr`; here it is read from its `KECCAK` alone (`RunOf`), so that the memory holding the run is
 a consequence: `vt_freshR` (the stream's first words and the batching challenge's permutation and
-challenge, statements before `vtXiHi`), `vt_piR` (the public input's challenge's, from the window and the
+challenge, statements before `vtXiHi`), `vt_piR` (`keccak_claims`' challenge's, from the window and the
 last permutation).
 -/
 
@@ -152,12 +152,12 @@ theorem vt_freshR {rd : Reader} {σ : Val} (h : VtHS 0 (pos% «verify_tables» "
     exact ⟨runOf_challenge k2 hc.1, k2⟩
 
 
-/-! ## The public input's challenge -/
+/-! ## `keccak_claims`' challenge -/
 
-/-- The public input's challenge's statements: the last permutation to its challenge. -/
+/-- `keccak_claims`' challenge's statements: the last permutation to its challenge. -/
 abbrev vtPiHi : ℕ := (pos% «verify_tables» "challenge@2~0") + 3
 
-/-- **The public input's challenge's permutation's run**, from the state `S` the evaluations' first
+/-- **`keccak_claims`' challenge's permutation's run**, from the state `S` the evaluations' first
 permutation reads. -/
 theorem vt_piR {rd : Reader} {σ : Val} (hF : VtF rd σ) (hz : PadRunOk σ (vtZ - 1))
     (h : VtHS vtLastAt vtPiHi rd σ) {S : KeccakState} (hc : (vtStateIn 0).map σ = capOf S) :

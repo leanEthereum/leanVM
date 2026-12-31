@@ -11,6 +11,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.BusLayout.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.EqKernel.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.Fingerprints.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.IndexMleFrom.Names
+public import Bridge.NativeRustcVmX64.Code.Vm.InputLimbs.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.Kpow.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.Memcpy.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.Memset.Names
@@ -27,7 +28,8 @@ public import Bridge.NativeRustcVmX64.Code.Vm.VerifyGkrGrandProducts.Names
 
 The three layouts (`head_spec`) precede challenge sampling and the GKR walk (`challenges_spec`).
 After the scalar reads, five claims and the bytecode value (`scal_spec`), the machine evaluates
-the indices (`fp_spec`) and accumulates the three sides (`push_spec`). The accumulations reuse
+the public input's limbs and the indices (`fp_spec`) and accumulates the three sides
+(`push_spec`). The accumulations reuse
 the private scratch form in `BusW`.
 -/
 
@@ -59,19 +61,21 @@ theorem verifyBusBalance_spec (hp : Placed code k)
       (BufEWExtendPost 67))
     (hkp : Spec (Labels.label NativeRustcVmX64.Vm.Kpow.entryLabel) KpowPre KpowPost)
     (him : Spec (Labels.label NativeRustcVmX64.Vm.IndexMleFrom.entryLabel) IndexMleFromPre IndexMleFromPost)
+    (hil : ∀ pub, Spec (Labels.label NativeRustcVmX64.Vm.InputLimbs.entryLabel) (InputLimbsPre pub)
+      (InputLimbsPost pub))
     (hfp : Spec (Labels.label NativeRustcVmX64.Vm.Fingerprints.entryLabel) FingerprintsPre FingerprintsPost)
     (hacc : ∀ L rows bl F SL, Spec (Labels.label NativeRustcVmX64.Vm.AccumulateSide.entryLabel)
       (AccumulateSidePre L rows bl F SL) (AccumulateSidePost L rows bl F SL))
     (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW63Extend.entryLabel) (BufEWExtendPre 63) (BufEWExtendPost 63)) :
-    ∀ a s L, Spec (Labels.label NativeRustcVmX64.Vm.VerifyBusBalance.entryLabel) (VerifyBusBalancePre a s L)
-      (VerifyBusBalancePost a s L) := by
-  intro a s0 L m0 h
+    ∀ a s L pub, Spec (Labels.label NativeRustcVmX64.Vm.VerifyBusBalance.entryLabel)
+      (VerifyBusBalancePre a s L pub) (VerifyBusBalancePost a s L pub) := by
+  intro a s0 L pub m0 h
   rw [hp.label NativeRustcVmX64.Vm.VerifyBusBalance.entry_at]
   refine head_spec hp h hbl hmc fun _ A ↦ ?_
   refine challenges_spec hp h hmc hms hek (hsc a) hsq (hgkr a) (fun _ _ _ _ _ _ _ A' ↦ ?_) A
   refine scal_spec hp h (hrss a) (hrs a) hpc hext67 ?_ A'
   intro _ _ _ _ _ _ _ _ _ _ _ A''
-  exact fp_spec hp h him hkp A'' (fun _ A''' ↦ push_spec hp h hfp hacc hext A''')
+  exact fp_spec hp h (hil pub) him hkp A'' (fun _ A''' ↦ push_spec hp h hkp hfp hacc hext A''')
 
 end
 

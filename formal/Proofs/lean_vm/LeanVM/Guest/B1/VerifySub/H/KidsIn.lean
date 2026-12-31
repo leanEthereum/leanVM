@@ -131,7 +131,7 @@ theorem kPt_eq (hbl : bytecode.length = 2 ^ 23) : S.kPt = S.H.chiW.take S.τ := 
     have e : (S.claims.map (·.point))[lit% Tables.virtAt]? = _ := congrArg (·[lit% Tables.virtAt]?)
       (Tables.VtHonest.vtH_points (S.H_run (congrArg Fs.pend (S.gkr_inv hbl).2.1)).1 S.hrowsL hbl)
     rw [List.getElem?_map, List.getElem?_eq_getElem (show lit% Tables.virtAt < S.claims.length by omega), Option.map_some,
-      List.getElem?_append_left (by simp), List.getElem?_append_right (by simp)] at e
+      List.getElem?_append_right (by simp)] at e
     simpa using e
   have h5 : Tables.vtHt S.H.rows (Tables.vsEvTab lit% Tables.virtEval) = S.τ := by
     rw [S.τ_eq, show Tables.vsEvTab lit% Tables.virtEval = 5 by decide +kernel]; rfl
@@ -153,13 +153,13 @@ theorem kWords_in (hbl : bytecode.length = 2 ^ 23) : ∃ P R, S.xsT = P ++ (S.kO
       rw [hw]; simp only [Tables.VtHonest.words, List.length_append, List.length_singleton]
     rw [h.hx5, h.hxR] at e
     omega
-  have hv : S.claims.map (·.value) = S.H.xs5 ++ S.H.sentW ++ S.H.pcW := by
+  have hv : S.claims.map (·.value) = S.H.xs5 ++ S.H.sentW := by
     rw [show S.H.sentW = S.H.evsT.flatten from Tables.flatMap_snd_zip _ _ h.hevl.symm]
     exact Tables.VtHonest.vtH_values h
   have hkv : S.kVals = (S.H.sentW.drop lit% Tables.virtEval).take lit% nVirtualCols := by
-    have e : S.H.xs5 ++ S.H.sentW ++ S.H.pcW = S.H.xs5 ++ S.H.sentW.take lit% Tables.virtEval ++
+    have e : S.H.xs5 ++ S.H.sentW = S.H.xs5 ++ S.H.sentW.take lit% Tables.virtEval ++
         ((S.H.sentW.drop lit% Tables.virtEval).take lit% nVirtualCols ++
-          (S.H.sentW.drop lit% (Tables.virtEval + nVirtualCols) ++ S.H.pcW)) := by
+          S.H.sentW.drop lit% (Tables.virtEval + nVirtualCols)) := by
       conv_lhs => rw [← List.take_append_drop lit% Tables.virtEval S.H.sentW,
         ← List.take_append_drop lit% nVirtualCols (S.H.sentW.drop lit% Tables.virtEval)]
       simp [List.drop_drop]
@@ -308,18 +308,10 @@ theorem vs_kidIn {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs
     · have := subOf_take (own 9 (by norm_num)) S.τ
       rw [show S.ownW.getD 9 [] = S.H.chiW from rfl, ← S.kPt_take hbl] at this
       exact Or.inl this
-    · exact Or.inl (subOf_prefix (X := ((⟨S.kcSt, []⟩ : Fs).squeezeN 1).1) (own 13 (by norm_num)))
-  · change q ∈ [(stAt ((outs.take 9).getD 7 ([], [])) 0, cellsList S.vtSt),
-      (S.cL (bases b vsSizes), S.kOuts ++ S.kIns), (vb (bases b vsSizes) 14, S.kcWs)] at hq
+    · exact Or.inl (subOf_prefix (X := ((⟨S.vtSt, []⟩ : Fs).squeezeN 1).1) (own 13 (by norm_num)))
+  · change q ∈ [(S.cL (bases b vsSizes), S.kOuts ++ S.kIns), (vb (bases b vsSizes) 14, S.kcWs)] at hq
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl
-    · have e7 : (kidAt (S.kids (bases b vsSizes) sqE a (S.honQ (bases b vsSizes) sqE a)) [] outs 7).taken = true := by
-        rw [vs_kidAt_take]; rfl
-      have hO := out 7 (by norm_num) (by omega) e7
-      rw [vs_kidAt_take] at hO
-      obtain ⟨q7, h1, h2⟩ := hO
-      rw [vs_take_getDV outs (show 7 < 9 by norm_num)]
-      exact Or.inr ⟨7, by norm_num, e7, vs_runIn (by rw [h1]; rfl) h2⟩
+    rcases hq with rfl | rfl
     · obtain ⟨P, R, hx, hP⟩ := S.kWords_in hbl
       have h := subOf_sub (st (S.sub_xsT b)) P.length (S.kOuts ++ S.kIns)
         (by rw [hx]; simp) (by rw [hx, List.append_assoc, List.drop_left, List.take_left])
@@ -327,18 +319,18 @@ theorem vs_kidIn {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs
         unfold ChildSegs.cL ChildSegs.cE; omega] at h
       exact Or.inl h
     · exact Or.inl (own 14 (by norm_num))
-  · change q ∈ [(stAt ((outs.take 10).getD 9 ([], [])) 0, cellsList S.kcSt),
-      (S.cK (bases b vsSizes), S.xsKk), (vb (bases b vsSizes) 13, S.kPt.take S.τ ++ ((⟨S.kcSt, []⟩ : Fs).squeezeN 1).1),
+  · change q ∈ [(stAt ((outs.take 10).getD 7 ([], [])) 0, cellsList S.vtSt),
+      (S.cK (bases b vsSizes), S.xsKk), (vb (bases b vsSizes) 13, S.kPt.take S.τ ++ ((⟨S.vtSt, []⟩ : Fs).squeezeN 1).1),
       (vb (bases b vsSizes) 14, S.kcWs), (vb (bases b vsSizes) 11, S.kc.2.1), (vb (bases b vsSizes) 12, S.kc.2.2)] at hq
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl | rfl | rfl
-    · have e9 : (kidAt (S.kids (bases b vsSizes) sqE a (S.honQ (bases b vsSizes) sqE a)) [] outs 9).taken = true := by
+    · have e7 : (kidAt (S.kids (bases b vsSizes) sqE a (S.honQ (bases b vsSizes) sqE a)) [] outs 7).taken = true := by
         rw [vs_kidAt_take]; rfl
-      have hO := out 9 (by norm_num) (by omega) e9
+      have hO := out 7 (by norm_num) (by omega) e7
       rw [vs_kidAt_take] at hO
-      obtain ⟨q9, h1, h2⟩ := hO
-      rw [vs_take_getDV outs (show 9 < 10 by norm_num)]
-      exact Or.inr ⟨9, by norm_num, e9, vs_runIn (by rw [h1]; rfl) h2⟩
+      obtain ⟨q7, h1, h2⟩ := hO
+      rw [vs_take_getDV outs (show 7 < 10 by norm_num)]
+      exact Or.inr ⟨7, by norm_num, e7, vs_runIn (by rw [h1]; rfl) h2⟩
     · exact Or.inl (st (S.sub_xsKk b))
     · exact Or.inl (own 13 (by norm_num))
     · exact Or.inl (own 14 (by norm_num))

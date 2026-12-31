@@ -8,11 +8,11 @@ public import NativeRustcVmArm.Bus.Frame
 /-!
 # `bus_layout`: the frame, the layout under construction, the epilogue
 
-The frame (`fb`, 2000 bytes) holds the sizes at `8`, the offsets at `480`, the layout under
-construction at `952` (`Part`: the depth, the tables' count at `1016`, the placements pushed so
-far). `built`: once every placement is pushed and the framework's count stored at `960`, it is
+The frame (`fb`, 2032 bytes) holds the sizes at `8`, the offsets at `488`, the layout under
+construction at `968` (`Part`: the depth, the tables' count at `1048`, the placements pushed so
+far). `built`: once every placement is pushed and the framework's count stored at `976`, it is
 `busLayout`'s `BusLayoutWAt`; `busLayoutWAt_transfer` moves it to the output. `finish` runs
-`b20`-`b22`: the count, `memcpy` to the output, its tag, the epilogue.
+`b21`-`b23`: the count, `memcpy` to the output, its tag, the epilogue.
 -/
 
 namespace NativeRustcVmArm.Bus.BusLayout
@@ -28,22 +28,22 @@ public section
 
 /-- The frame's saved registers. -/
 abbrev slots : List (Nat × XReg) :=
-  [(1920, .X29), (1928, .X30), (1936, .X26), (1944, .X25), (1952, .X24), (1960, .X23),
-    (1968, .X22), (1976, .X21), (1984, .X20), (1992, .X19)]
+  [(1952, .X29), (1960, .X30), (1968, .X26), (1976, .X25), (1984, .X24), (1992, .X23),
+    (2000, .X22), (2008, .X21), (2016, .X20), (2024, .X19)]
 
 /-- The callee-saved registers it does not save. -/
 abbrev keep : List XReg := [.X27, .X28]
 
 theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 2000 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 2032 := by decide
 
 /-- The output's bytes. -/
 abbrev outs (m0 : MachineData) : BitVec 64 → Prop :=
   InRange m0.regs.X0.toBitVec optBusLayoutBytes
 
 /-- The frame's base. -/
-abbrev fb (m0 : MachineData) : BitVec 64 := base m0 2000
+abbrev fb (m0 : MachineData) : BitVec 64 := base m0 2032
 /-- Frame byte `o`. -/
 abbrev fa (m0 : MachineData) (o : Nat) : BitVec 64 := fb m0 + BitVec.ofNat 64 o
 /-- The framework's count. -/
@@ -64,20 +64,20 @@ abbrev P (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : MachineData) (
 
 /-- Between the prologue and the epilogue. -/
 abbrev Frm (m0 st : MachineData) : Prop :=
-  Fr m0 2000 busLayoutStack slots keep (outs m0) st
+  Fr m0 2032 busLayoutStack slots keep (outs m0) st
 
 /-- `bus_layout`'s postcondition, reached. -/
 abbrev Post (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ BusLayoutPost L bl m0 st.data
 
-/-- **The layout under construction** at `952` after `i` placements. -/
+/-- **The layout under construction** at `968` after `i` placements. -/
 structure Part (d : Mem 64) (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : MachineData)
     (i : Nat) : Prop where
-  depth : WordAt d (fa m0 952) (O L bl m0).2.toUInt64
-  tlen : WordAt d (fa m0 1016) (i - nf m0).toUInt64
-  fw : ∀ j < min i (nf m0), PlacementAt d (fa m0 (968 + 16 * j)) (P L bl m0 j)
-  tb : ∀ j < i - nf m0, PlacementAt d (fa m0 (1024 + 16 * j)) (P L bl m0 (nf m0 + j))
+  depth : WordAt d (fa m0 968) (O L bl m0).2.toUInt64
+  tlen : WordAt d (fa m0 1048) (i - nf m0).toUInt64
+  fw : ∀ j < min i (nf m0), PlacementAt d (fa m0 (984 + 16 * j)) (P L bl m0 j)
+  tb : ∀ j < i - nf m0, PlacementAt d (fa m0 (1056 + 16 * j)) (P L bl m0 (nf m0 + j))
 
 theorem fws_size (m0 : MachineData) : (fws m0).size = nf m0 := by simp [natsOf]
 
@@ -93,8 +93,8 @@ variable {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : MachineData}
 theorem pre_S_le [Labels] (hpre : BusLayoutPre L bl m0) : ∀ s ∈ S L bl m0, s ≤ 30 :=
   szs_le hpre.2.2.1 hpre.2.2.2.2.2.2.2.2.2.2.1.heights_le
 
-theorem pre_n [Labels] (hpre : BusLayoutPre L bl m0) : nf m0 + bl.length ≤ 59 := by
-  have h1 : nf m0 ≤ 3 := hpre.2.1
+theorem pre_n [Labels] (hpre : BusLayoutPre L bl m0) : nf m0 + bl.length ≤ 60 := by
+  have h1 : nf m0 ≤ 4 := hpre.2.1
   have h2 := hpre.2.2.2.2.2.1
   unfold maxBlocks at h2
   omega
@@ -104,7 +104,7 @@ theorem pre_O_lt [Labels] (hpre : BusLayoutPre L bl m0) (j : Nat) :
   show (stackOffsets (S L bl m0).toArray).1.getD j 0 < 2 ^ 64
   have h1 := offset_le (l := S L bl m0) j
   have h2 := sum_pow_le (pre_S_le hpre)
-  have h3 : (S L bl m0).length * 2 ^ 30 ≤ 59 * 2 ^ 30 :=
+  have h3 : (S L bl m0).length * 2 ^ 30 ≤ 60 * 2 ^ 30 :=
     Nat.mul_le_mul_right _ (by rw [S_length]; exact pre_n hpre)
   omega
 
@@ -126,10 +126,10 @@ theorem pre_P_ok [Labels] (hpre : BusLayoutPre L bl m0) (j : Nat) :
 
 /-- The output is apart from the frame. -/
 theorem outs_frame [Labels] (hpre : BusLayoutPre L bl m0) :
-    ∀ q, outs m0 q → ¬InRange (fb m0) 2000 q := by
+    ∀ q, outs m0 q → ¬InRange (fb m0) 2032 q := by
   intro q hq hq'
   have hN : busLayoutStack ≤ m0.regs.SP.toNat := hpre.1.2.1
-  have hF : 2000 ≤ busLayoutStack := by decide
+  have hF : 2032 ≤ busLayoutStack := by decide
   have hO := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hA := apart_frame hN hF hO.2
   change InRange m0.regs.X0.toBitVec optBusLayoutBytes q at hq
@@ -152,9 +152,9 @@ theorem placementAt_transfer {d d' : Mem 64} {a b : BitVec 64} {n o : Nat} {p : 
   simp only [off, NativeRustcVm.addr_add_add] at h4 ⊢
   exact wordAt_transfer htr (by omega) h4
 
-/-- **A side's layout moved** with its 968 bytes. -/
+/-- **A side's layout moved** with its 984 bytes. -/
 theorem busLayoutWAt_transfer {d d' : Mem 64} {a b : BitVec 64} {BL : BusLayoutW}
-    (htr : ∀ i < 968, ∀ x, d.get? (a + BitVec.ofNat 64 i) = some x →
+    (htr : ∀ i < 984, ∀ x, d.get? (a + BitVec.ofNat 64 i) = some x →
       d'.get? (b + BitVec.ofNat 64 i) = some x)
     (h : BusLayoutWAt d a BL) : BusLayoutWAt d' b BL := by
   obtain ⟨hdl, hd, ⟨hfs, hfl, hfi⟩, ⟨hts, htl, hti⟩⟩ := h
@@ -171,13 +171,13 @@ theorem busLayoutWAt_transfer {d d' : Mem 64} {a b : BitVec 64} {BL : BusLayoutW
     simp only [off, NativeRustcVm.addr_add_add] at this ⊢
     exact placementAt_transfer htr (by unfold NativeRustcVm.Bus.placementBytes; omega) this
 
-/-- **The layout built**: every placement pushed, the framework's count at `960`. -/
+/-- **The layout built**: every placement pushed, the framework's count at `976`. -/
 theorem built [Labels] {d : Mem 64} {L : LayoutW} {bl : List NativeRustcVm.Data.Block}
     {m0 : MachineData} (hpre : BusLayoutPre L bl m0) (rows : Array Nat)
-    (hp : Part d L bl m0 (nf m0 + bl.length)) (h880 : WordAt d (fa m0 960) (nf m0).toUInt64) :
-    BusLayoutWAt d (fa m0 952)
+    (hp : Part d L bl m0 (nf m0 + bl.length)) (h880 : WordAt d (fa m0 976) (nf m0).toUInt64) :
+    BusLayoutWAt d (fa m0 968)
       (busLayout (fws m0) (bl.map (blockW L.tableLogHeights rows)).toArray) := by
-  have hnf : nf m0 ≤ 3 := hpre.2.1
+  have hnf : nf m0 ≤ 4 := hpre.2.1
   have hbl : bl.length ≤ 56 := hpre.2.2.2.2.2.1
   refine ⟨?_, ?_, ?_, ?_⟩
   · rw [busLayout_depth]; exact pre_depth_lt hpre
@@ -191,7 +191,7 @@ theorem built [Labels] {d : Mem 64} {L : LayoutW} {bl : List NativeRustcVm.Data.
       simp only [List.getElem_toArray, List.getElem_map, List.getElem_range]
       have := hp.fw j (by omega)
       simp only [off, fa, NativeRustcVm.addr_add_add, NativeRustcVm.Bus.placementBytes] at this ⊢
-      rwa [show 952 + 8 + (8 + 16 * j) = 968 + 16 * j by omega]
+      rwa [show 968 + 8 + (8 + 16 * j) = 984 + 16 * j by omega]
   · rw [busLayout_tables]
     refine ⟨by simp [hbl, maxBlocks], ?_, fun j hj ↦ ?_⟩
     · simp only [List.size_toArray, List.length_map, List.length_range]
@@ -202,29 +202,29 @@ theorem built [Labels] {d : Mem 64} {L : LayoutW} {bl : List NativeRustcVm.Data.
       simp only [List.getElem_toArray, List.getElem_map, List.getElem_range, fws_size]
       have := hp.tb j (by omega)
       simp only [off, fa, NativeRustcVm.addr_add_add, NativeRustcVm.Bus.placementBytes] at this ⊢
-      rwa [show 952 + 64 + (8 + 16 * j) = 1024 + 16 * j by omega]
+      rwa [show 968 + 80 + (8 + 16 * j) = 1056 + 16 * j by omega]
 
 /-! ## The labels -/
 
 section
 variable [Host] {k : Nat}
 
-theorem lbl_4 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BusLayout.label_4 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b5Offset) :=
-  hp.label (j := NativeRustcVmArm.Vm.BusLayout.b5Offset) NativeRustcVmArm.Vm.BusLayout.label_4_at
 theorem lbl_5 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BusLayout.label_5 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b6Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.BusLayout.b6Offset) NativeRustcVmArm.Vm.BusLayout.label_5_at
 theorem lbl_6 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BusLayout.label_6 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b7Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.BusLayout.b7Offset) NativeRustcVmArm.Vm.BusLayout.label_6_at
-theorem lbl_8 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BusLayout.label_8 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b9Offset) :=
-  hp.label (j := NativeRustcVmArm.Vm.BusLayout.b9Offset) NativeRustcVmArm.Vm.BusLayout.label_8_at
-theorem lbl_10 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BusLayout.label_10 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b13Offset) :=
-  hp.label (j := NativeRustcVmArm.Vm.BusLayout.b13Offset) NativeRustcVmArm.Vm.BusLayout.label_10_at
+theorem lbl_7 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BusLayout.label_7 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b8Offset) :=
+  hp.label (j := NativeRustcVmArm.Vm.BusLayout.b8Offset) NativeRustcVmArm.Vm.BusLayout.label_7_at
+theorem lbl_9 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BusLayout.label_9 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b10Offset) :=
+  hp.label (j := NativeRustcVmArm.Vm.BusLayout.b10Offset) NativeRustcVmArm.Vm.BusLayout.label_9_at
 theorem lbl_11 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BusLayout.label_11 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b14Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.BusLayout.b14Offset) NativeRustcVmArm.Vm.BusLayout.label_11_at
-theorem lbl_14 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BusLayout.label_14 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b17Offset) :=
-  hp.label (j := NativeRustcVmArm.Vm.BusLayout.b17Offset) NativeRustcVmArm.Vm.BusLayout.label_14_at
-theorem lbl_17 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BusLayout.label_17 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b20Offset) :=
-  hp.label (j := NativeRustcVmArm.Vm.BusLayout.b20Offset) NativeRustcVmArm.Vm.BusLayout.label_17_at
+theorem lbl_12 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BusLayout.label_12 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b15Offset) :=
+  hp.label (j := NativeRustcVmArm.Vm.BusLayout.b15Offset) NativeRustcVmArm.Vm.BusLayout.label_12_at
+theorem lbl_15 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BusLayout.label_15 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b18Offset) :=
+  hp.label (j := NativeRustcVmArm.Vm.BusLayout.b18Offset) NativeRustcVmArm.Vm.BusLayout.label_15_at
+theorem lbl_18 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BusLayout.label_18 = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b21Offset) :=
+  hp.label (j := NativeRustcVmArm.Vm.BusLayout.b21Offset) NativeRustcVmArm.Vm.BusLayout.label_18_at
 
 end
 

@@ -32,12 +32,12 @@ def vtStC (fn : Fn) : CRes → Bool
 /-- `verify_tables`' rank `r`'s group value from the side's first `v0`, by its sort's template (`B1.Tables.vtRv`). -/
 def vtRvC (v0 r : ℕ) : ℕ := if r = 0 then v0 else v0 + 13 + 20 * (r - 1)
 
-/-- **`verify_tables`' sides**: the push and the count side's ranks' group values (from `gi@1`, `gi@10`) and the
+/-- **`verify_tables`' sides**: the push and the count side's ranks' group values (from `gi@1`, `gi@11`) and the
 side's groups `[lo, hi)` (`SIDE_GROUP_START`). -/
 def vtSides : List (List ℕ × ℕ × ℕ) :=
   let sg := B1.sideGroupStart
   [((List.range (sg.getD 1 0 - sg.getD 0 0)).map (vtRvC (val% «verify_tables» "gi@1")), sg.getD 0 0, sg.getD 1 0),
-    ((List.range (sg.getD 3 0 - sg.getD 2 0)).map (vtRvC (val% «verify_tables» "gi@10")), sg.getD 2 0, sg.getD 3 0)]
+    ((List.range (sg.getD 3 0 - sg.getD 2 0)).map (vtRvC (val% «verify_tables» "gi@11")), sg.getD 2 0, sg.getD 3 0)]
 
 /-- **`verify_tables`' buffers indexed by group, through its hinted order** (`vtPerm`):
 a cell `[B]·[v]` at a rank's group value `v` is one of `[B]·g^e` over the side's groups (each rank's group
