@@ -75,7 +75,7 @@ theorem BcAt.keep (h : VerifyBusBalancePre a s0 L pub m0) {d d' : Mem 64} {bp : 
     rw [busScratchOff_eq, toNat_off (by omega)]
   have hsWrap : NativeRustcVm.NoWrap (off (reg m0 .rcx) busScratchOff) formBufBytes := by
     unfold NativeRustcVm.NoWrap
-    rw [hsAddr, show formBufBytes = 20296 from by decide]
+    rw [hsAddr, NativeRustcVm.Layout.formBufBytes_eq]
     omega
   have hpWrap : NativeRustcVm.NoWrap (reg m0 .rcx) busBytecodePointOff := by
     unfold NativeRustcVm.NoWrap

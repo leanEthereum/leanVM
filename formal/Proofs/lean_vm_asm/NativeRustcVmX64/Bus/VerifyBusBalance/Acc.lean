@@ -305,7 +305,7 @@ theorem accCall (h : VerifyBusBalancePre a s0 L pub m0)
   have hbl : 1 ≤ (sideBlocks side).length ∧ ∀ x ∈ sideBlocks side,
       x.owner < nTables ∧ x.tuple < NativeRustcVm.Data.tuples.length := by
     obtain rfl | rfl | rfl : side = 0 ∨ side = 1 ∨ side = 2 := by omega
-    all_goals exact ⟨by decide, by decide +kernel⟩
+    all_goals exact ⟨by decide +kernel, by decide +kernel⟩
   have hreadB : AccRead m0 st.data (rodataAddr it) (16 * (sideBlocks side).length) :=
     accRodataIn h fr it (by rw [hit, length_blocks])
   have hrb := (cal_ro h fr (by decide) hen it).1
