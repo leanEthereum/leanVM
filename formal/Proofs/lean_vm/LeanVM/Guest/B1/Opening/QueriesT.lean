@@ -104,9 +104,9 @@ def halfT (v t : ℕ) : List Stmt :=
   [.atom (.hint (.limbs (.n v) [.n t])), .atom (.add (.n (t + 1)) (.n v) (.n t)),
     .atom (.const (.n (t + 2)) yInvW), .atom (.mul (.n (t + 3)) (.n (t + 1)) (.n (t + 2)))]
 
-/-- The halves of the cells that a leaf hash of `B` blocks shares between them, the leaf's cell `m` at `pk m`, from `h`. -/
-def halvesT (B : ℕ) (pk : ℕ → ℕ) (h : ℕ) : List Stmt :=
-  ((List.range (B / 2)).map fun j ↦ halfT (pk (17 * j + 8)) (h + 4 * j)).flatten
+/-- The halves, from `h`, of the first `n` cells a leaf hash's blocks share, the leaf's cell `m` at `pk m`. -/
+def halvesT (n : ℕ) (pk : ℕ → ℕ) (h : ℕ) : List Stmt :=
+  ((List.range n).map fun j ↦ halfT (pk (17 * j + 8)) (h + 4 * j)).flatten
 
 /-- The value of word `c < 9` of block `k` among `B` of a leaf hash, its cell `m` at `pk m` (`chainWord`): the cell, or
 the half of a shared one, from `h`. -/
@@ -479,7 +479,7 @@ their dot product with the eq table, stored in the record's fold cell; the walk,
 def oqLoop0A (s : Oq) : List Stmt :=
   [.atom (.mul (.n 10) (.n oqLinks) (.n oqX))] ⧺
     oqSlotT (.n oqQueries) (.n oqNLast) (.n oqX) 11 ⧺
-    oqRowT oqB0 s.ncells ⧺ halvesT s.B (oqB0 + ·) (oqK1 s oqB0) ⧺ oqPadT (oqK2 s oqB0) ⧺
+    oqRowT oqB0 s.ncells ⧺ halvesT (s.B / 2) (oqB0 + ·) (oqK1 s oqB0) ⧺ oqPadT (oqK2 s oqB0) ⧺
     oqLeafT s (oqB0 + ·) (oqK1 s oqB0) (oqK2 s oqB0) (oqKL s oqB0 true) ⧺
     oqSplitsT s oqB0 (oqS0 s) ⧺ dotT (.n oqEqw) (oqD0 s) (oqLane (oqS0 s)) s.I ⧺
     [.atom (.load (.n (oqV0 s)) (.n 16) qFold)] ⧺

@@ -358,7 +358,7 @@ theorem ChainR.tops {init P : List E} {B : ℕ} {last : KeccakWrite} {out : List
     · have hp := hW (k - 1) (by omega)
       rw [ite_eq_right (by omega)] at hp
       exact hp.cell_all (odd := inLayout k) (by
-        simp only [Ref.absorbFlags, show ¬ k - 1 + 1 = B by omega, ↓reduceIte, Nat.sub_add_cancel (Nat.pos_of_ne_zero ‹_›)]) c
+        simp only [Ref.absorbFlags, Nat.sub_add_cancel (Nat.pos_of_ne_zero ‹_›), show ¬ k = B by omega, ↓reduceIte]) c
   -- What each block's reads ask of its words.
   have hread : ∀ k < B, (∀ c < 9, (chainWord P lo hh B k c).limb 2 = 0) ∧
       (inLayout k = true → (chainWord P lo hh B k 0).limb 1 = 0) := by
@@ -371,8 +371,8 @@ theorem ChainR.tops {init P : List E} {B : ℕ} {last : KeccakWrite} {out : List
       rw [cellsOf, hc c h9, limb_add, hprev k hk ⟨c, by omega⟩] at this
       rwa [show (cellsOfState _ _ _).limb 2 = 0 from rfl, zero_add] at this
     · rw [ho] at hl
-      have := hc 0 (by omega) ▸ hl
-      rw [limb_add, hprev k hk 0, ho] at this
+      have : ((blockIns init P lo hh B ws k).getD 0 0).limb 1 = 0 := hl
+      rw [hc 0 (by omega), limb_add, hprev k hk 0, ho] at this
       rwa [show (cellsOfState _ true 0).limb 1 = 0 from rfl, zero_add] at this
   obtain ⟨j, r, hr, rfl⟩ : ∃ j r, r < 17 ∧ i = 17 * j + r := ⟨i / 17, i % 17, by omega, by omega⟩
   rcases (by omega : r < 8 ∨ r = 8 ∨ 8 < r) with h8 | rfl | h8
