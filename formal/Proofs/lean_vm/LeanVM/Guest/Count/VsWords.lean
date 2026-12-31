@@ -53,25 +53,20 @@ noncomputable def vsWords : B1.VerifySub.VsWords Deployed.fs where
   B14 := 3204
   hl14 := B1.VerifySub.l14_totalLeOn_fs
   Beqc := lit% B1.VerifySub.eqcWords
-  K15 := 19
   Bcs := 157
   Brs := lit% B1.VerifySub.rsWords
   hEqc := B1.VerifySub.eqc_totalLe_fs
-  hL15 := B1.VerifySub.l15_totalLeOn_fs
   hCsF := B1.VerifySub.cs_fs_le
   hrs := B1.VerifySub.rs_bound_fs
   ωv := fun op => Deployed.ωArm Deployed.xmssArmC op
   vtW := vtWeights
   Weqc := termWeqc
-  W15 := termW15
   Wst := termWst
   Wcs := kCsW
   Wrsw := termWrsw
   hEqcW := fun op => kuSB_weightLe (j := wIdx fn_idx% «eq_prefix_chain») (by cases op <;> decide +kernel)
   hStW := fun op => kuSB_weightLe (j := wIdx fn_idx% «selector_tables») (by cases op <;> decide +kernel)
   hCsW := cs_weightLe
-  h15W := fun op rd t args rets hn hv hb ht => ratio_le (krVl15_weight op rd t args rets hn hv hb)
-    (ht.trans (by rw [B1.VerifySub.fs_l15]; decide))
   hrswW := fun op rd t args rets hn hv hb ht => ratio_le (krVrsw_weight op rd t args rets hn hv hb)
     (ht.trans (by omega))
 

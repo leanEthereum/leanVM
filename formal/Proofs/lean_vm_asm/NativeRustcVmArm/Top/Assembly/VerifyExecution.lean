@@ -39,7 +39,7 @@ theorem verifyExecution : ∀ a s, Spec (label NativeRustcVmArm.Vm.VerifyExecuti
     (VerifyExecutionPre a s) (VerifyExecutionPost a s) :=
   Top.VerifyExecution.verifyExecution_spec (placed_VerifyExecution hP) (readAnnouncedSizes hP)
     (commitStack hP) (readOod hP) (verifyBusBalance hP) (tablePhase hP)
-    (tableColumnClaims hP) (publicInputPhase hP) (keccakPhase hP)
+    (tableColumnClaims hP) (keccakPhase hP)
     (ringSwitch hP) (verifyStackedOpening hP) (programEvaluate hP)
 
 end

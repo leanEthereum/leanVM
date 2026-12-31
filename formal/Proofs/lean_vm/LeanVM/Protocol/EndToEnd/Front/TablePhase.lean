@@ -435,7 +435,7 @@ variable (I : M3Instance) (cands : Word → Set (∀ i, TheOracle I i))
 root makes doom on the grand product's input relation. -/
 theorem roots_keep {C : Set (∀ i, TheOracle I i)}
     (hpre : RelDoom C (Bus.afterChallenge I) data) (shared count : E) (hc : count ≠ 0) :
-    RelDoom C (Gkr.relIn 3 I.μBus (Bus.leaves I) (Bus.linesHold I))
+    RelDoom C (Gkr.relIn 3 I.μBus (Bus.leaves I) (Bus.keccakHolds I))
       (data, ![shared, shared, count]) :=
   say_keep Bus.rootsSecurity hpre (shared, count) (by simpa using hc)
 
@@ -451,7 +451,7 @@ theorem rootStmt_eq (shared count : E) :
 argument's output relation at the point and values it returns. -/
 def GkrPost (r : E × List E × List E) (h : List Ev) : Prop :=
   r.1 = 0 ∨ (r.2.1.length = I.μBus ∧ r.2.2.length = 3 ∧
-    HDoom cands (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.linesHold I))
+    HDoom cands (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.keccakHolds I))
       (layerStmtOf data I.μBus ⟨r.2.2, r.2.1⟩) h)
 
 variable {εmax : ℝ≥0∞}
@@ -468,7 +468,7 @@ noncomputable def gkrSpec {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
   (Spec.readE (Post := fun _ h ↦ HDoom cands (Bus.afterChallenge I) data h)
     (fun _ _ hp ↦ hp.append _) zero_le).bind' fun shared ↦
   (Spec.readE (Post := fun count h ↦ count = 0 ∨ HDoom cands
-      (Gkr.relIn 3 I.μBus (Bus.leaves I) (Bus.linesHold I)) (data, ![shared, shared, count]) h)
+      (Gkr.relIn 3 I.μBus (Bus.leaves I) (Bus.keccakHolds I)) (data, ![shared, shared, count]) h)
     (fun _ count hp ↦ by
       by_cases hz : count = 0
       · exact .inl hz
@@ -481,7 +481,7 @@ noncomputable def gkrSpec {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
         (fun _ _ ↦ .inl hz) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).mono
       (fun _ _ ↦ trivial) (fun _ _ h ↦ h) le_rfl zero_le le_rfl
   else
-    ((gkrLayersSpec (Bus.leaves I) (Bus.linesHold I) cands data hfin hcard he hT I.μBus 0 (by simp)
+    ((gkrLayersSpec (Bus.leaves I) (Bus.keccakHolds I) cands data hfin hcard he hT I.μBus 0 (by simp)
       ⟨[shared, shared, count], []⟩).bind' fun s ↦
     (Spec.ret (Post := GkrPost I cands data) (count, s.point, s.values)).mono
       (fun _ hp ↦ by
@@ -493,7 +493,7 @@ noncomputable def gkrSpec {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
         unfold LayersPre
         simp only [hμ, ↓reduceIte]
         refine ⟨rfl, rfl, W, hW, fun o ho hin ↦ hR o ho
-          ((Gkr.relIn_iff_layerRel_zero 3 I.μBus (Bus.leaves I) (Bus.linesHold I) _ o).mpr ?_)⟩
+          ((Gkr.relIn_iff_layerRel_zero 3 I.μBus (Bus.leaves I) (Bus.keccakHolds I) _ o).mpr ?_)⟩
         rw [rootStmt_eq I data shared count]
         exact hin) (fun _ _ h ↦ h) le_rfl (by simp [nextError, hμ]) le_rfl
 
@@ -529,8 +529,8 @@ structure BusWit where
   value : E
 
 /-- The bus phase's result on what it read (`Complete.busOut`). -/
-def BusWit.result (layout : Verifier.Layout) (w : BusWit) : BusResult :=
-  Complete.busOut layout w.alphas w.beta w.point w.values w.memory w.mf w.bf w.share
+def BusWit.result (layout : Verifier.Layout) (publicInput : Digest256) (w : BusWit) : BusResult :=
+  Complete.busOut layout publicInput w.alphas w.beta w.point w.values w.memory w.mf w.bf w.share
     w.bytecodePoint w.value
 
 /-- The bus phase after the grand product at the slot point `slot`, followed by `k`: the count
@@ -549,18 +549,18 @@ def busTailK {β : Type} (layout : Verifier.Layout) (k : BusWit → VerifierProg
 
 /-- **The bus phase followed by `f`** is the fingerprint challenges, the grand product at the push
 side's depth, and the tail followed by `f` of the result. -/
-theorem verifyBusBalance_bind_eq {β : Type} (layout : Verifier.Layout) (f : BusResult →
-    VerifierProgram β) :
-    (verifyBusBalanceEv computedBytecodeValue layout).bind f =
+theorem verifyBusBalance_bind_eq {β : Type} (layout : Verifier.Layout) (pd : Digest256)
+    (f : BusResult → VerifierProgram β) :
+    (verifyBusBalanceEv computedBytecodeValue layout pd).bind f =
       abProg.bind fun ab ↦ (verifyGkrGrandProducts
-        (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth).bind
-        fun r ↦ busTailK layout (fun w ↦ f (w.result layout)) ab.1 ab.2 r := by
-  rw [Complete.verifyBusBalanceEv_eq]
+        (busLayout [0, 1, layout.logMemory, layout.logBytecode] layout.push).depth).bind
+        fun r ↦ busTailK layout (fun w ↦ f (w.result layout pd)) ab.1 ab.2 r := by
+  rw [Complete.verifyBusBalanceEv_eq layout pd]
   simp only [abProg, busTailK, BusWit.result, VerifierProgram.bind_eq,
     VerifierProgram.bind_assoc, VerifierProgram.ret_bind, VerifierProgram.pure_eq]
 
 variable (I : M3Instance) (hI : Bus.Conditions I) (cands : Word → Set (∀ i, TheOracle I i))
-  (input : I.Stmt) (layout : Verifier.Layout)
+  (input : I.Stmt) (layout : Verifier.Layout) (pd : Digest256)
 
 /-- `n` challenges are a list of `n`: continuations that agree on such lists give one program. -/
 theorem sampleN_bind_congr {β : Type} : ∀ (n : ℕ) (k k' : List E → VerifierProgram β),
@@ -610,7 +610,7 @@ noncomputable def abSpecSized {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
 sent make doom on the bus seam at the protocol's output. -/
 theorem values_keep {C : Set (∀ i, TheOracle I i)}
     {ℓ : Gkr.LayerStmt (Bus.Data I) E 3 I.μBus}
-    (hpre : RelDoom C (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.linesHold I)) ℓ)
+    (hpre : RelDoom C (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.keccakHolds I)) ℓ)
     (vals : Vector E I.busClaims) : RelDoom C (Seam.bus I) (ℓ.1.1, Bus.busOut hI ℓ vals) :=
   say_keep (Bus.valuesSecurity hI) hpre vals rfl
 
@@ -661,7 +661,7 @@ noncomputable def busTailSpec {β : Type} {k : BusWit → VerifierProgram β}
     Spec (busTailK layout k slot beta r)
       (GkrPost I cands (input, (toAlpha (eqKernel slot), beta)) r) Q εmax 0 T :=
   let P : List Ev → Prop := fun h ↦ r.2.1.length = I.μBus ∧ r.2.2.length = 3 ∧
-    HDoom cands (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.linesHold I))
+    HDoom cands (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.keccakHolds I))
       (layerStmtOf (input, (toAlpha (eqKernel slot), beta)) I.μBus ⟨r.2.2, r.2.1⟩) h
   have hP : ∀ h x, P h → P (h ++ [Ev.read x]) := fun _ _ hp ↦ ⟨hp.1, hp.2.1, hp.2.2.append _⟩
   (Spec.require (Post := fun _ h ↦ P h) fun _ hp hc ↦ hp.resolve_left hc).bind' fun _ ↦
@@ -701,16 +701,16 @@ combiner) at most `L₀ · 4 / |E|`. -/
 noncomputable def busThenSpec {β : Type} {f : BusResult → VerifierProgram β}
     {Q : β → List Ev → Prop} {Lk T : ℝ≥0∞} (hLk : Lk ≤ εmax)
     (K : ∀ w : BusWit, w.alphas.length = 2 ^ busBits →
-      Spec (f (w.result layout)) (BusAt I hI cands input layout w) Q εmax Lk T)
+      Spec (f (w.result layout pd)) (BusAt I hI cands input layout w) Q εmax Lk T)
     {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
     (hcard : ∀ W, (cands W).ncard ≤ L₀) (hμ : I.μBus ≠ 0)
-    (hdepth : (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth = I.μBus)
+    (hdepth : (busLayout [0, 1, layout.logMemory, layout.logBytecode] layout.push).depth = I.μBus)
     (hbc : layout.bytecode.length = 2 ^ (layout.logBytecode + busBits))
     (hlb : layout.logBytecode ≤ I.μBus)
     (hlt : abError I L₀ < 1)
     (he : roundError L₀ 4 ≤ εmax) (hT : interpLead L₀ 2 (lambdaError L₀) ≤ εmax)
     (hlam : lambdaError L₀ + 0 ≤ εmax) :
-    Spec ((verifyBusBalanceEv computedBytecodeValue layout).bind f)
+    Spec ((verifyBusBalanceEv computedBytecodeValue layout pd).bind f)
       (HDoom cands (Seam.commit I) input) Q εmax (abError I L₀ + 0) T :=
   Spec.congr (by rw [verifyBusBalance_bind_eq, hdepth]; rfl) <|
     (abSpecSized I hI cands input hfin hcard hlt).bind' fun ab ↦
@@ -771,7 +771,7 @@ theorem rowsOf_width_pos (layout : Verifier.Layout) (bus : BusResult) (point : L
   tables_width_pos _ (List.of_mem_zip hr).1
 
 variable (I : M3Instance) (hI : Bus.Conditions I) (cands : Word → Set (∀ i, TheOracle I i))
-  (input : I.Stmt) (layout : Verifier.Layout)
+  (input : I.Stmt) (layout : Verifier.Layout) (pd : Digest256)
 
 /-- The protocol's statement after the bus phase, on what it read. -/
 def busStmt (w : BusWit) : I.Stmt × BusOut I := (input, Bus.busOut hI (w.layer I input) (w.vals I))
@@ -788,24 +788,24 @@ structure TableFid (colOf : I.ColumnId → ℕ) (w : BusWit) : Prop where
   /-- The rounds: `max` of the heights is `τ_max`. -/
   rounds : layout.tableLogHeights.foldl max 0 = I.τmax
   /-- The target is the protocol's batched claim. -/
-  target : ∀ ξ, dot (fpsOf ξ) (w.result layout).totals =
+  target : ∀ ξ, dot (fpsOf ξ) (w.result layout pd).totals =
     powerBatch (claimed I (busStmt I hI input w)) ξ
   /-- The final check's value is the protocol's formula. -/
   formula : ∀ ξ (ch : List E) (evs : List (List E)), ch.length = I.τmax →
-    ReadShape (rowsOf layout (w.result layout) ch.reverse) evs →
-    (refTableTerms (fpsOf ξ) ch.reverse (rowsOf layout (w.result layout) ch.reverse) evs
+    ReadShape (rowsOf layout (w.result layout pd) ch.reverse) evs →
+    (refTableTerms (fpsOf ξ) ch.reverse (rowsOf layout (w.result layout pd) ch.reverse) evs
       0 []).1 = formula I (busStmt I hI input w, ξ) (vecOf I.τmax ch).reverse
         (vecOf I.tableColumns evs.flatten)
   /-- The protocol's output claims are among the program's. -/
   claims : ∀ ξ (ch : List E) (claim : E) (evs : List (List E)), ch.length = I.τmax →
-    ReadShape (rowsOf layout (w.result layout) ch.reverse) evs →
+    ReadShape (rowsOf layout (w.result layout pd) ch.reverse) evs →
     ∀ c ∈ (tableOut I (tableStmt I hI input w ξ ch claim)
       (vecOf I.tableColumns evs.flatten)).2.columns.toList,
       (⟨colOf c.col, c.point.toList, c.value⟩ : Verifier.ColumnClaim) ∈
-        (w.result layout).claims ++ (refTableTerms (fpsOf ξ) ch.reverse
-          (rowsOf layout (w.result layout) ch.reverse) evs 0 []).2
+        (w.result layout pd).claims ++ (refTableTerms (fpsOf ξ) ch.reverse
+          (rowsOf layout (w.result layout pd) ch.reverse) evs 0 []).2
   /-- Every table has a row of the loop, so the final values are read after the last round. -/
-  rows : ∀ pt, rowsOf layout (w.result layout) pt ≠ []
+  rows : ∀ pt, rowsOf layout (w.result layout pd) pt ≠ []
 
 /-- **The table seam on the wire**: the protocol's output at what was read is doomed, its input
 statement is `input`, its claims are among the program's, and it is the table sumcheck's output
@@ -825,10 +825,10 @@ variable {εmax : ℝ≥0∞}
 the program makes of them, and the table seam's doom at the protocol's output. -/
 def TableSumcheckPost (w : BusWit) (ξ : E) (claims' : List Verifier.ColumnClaim) (h : List Ev) :
     Prop :=
-  ∃ ch claim evs, ReadShape (rowsOf layout (w.result layout) ch.reverse) evs ∧
+  ∃ ch claim evs, ReadShape (rowsOf layout (w.result layout pd) ch.reverse) evs ∧
     ch.length = I.τmax ∧
     claims' = (refTableTerms (fpsOf ξ) ch.reverse
-      (rowsOf layout (w.result layout) ch.reverse) evs 0 []).2 ∧
+      (rowsOf layout (w.result layout pd) ch.reverse) evs 0 []).2 ∧
     HDoom cands (Seam.table I) (tableOut I (tableStmt I hI input w ξ ch claim)
       (vecOf I.tableColumns evs.flatten)) h
 
@@ -847,17 +847,17 @@ from doom on the sumcheck's input relation after `ξ`: the plain sumcheck, each 
 `L₀ · 3 / |E|`, then the evaluations and the final check. The evaluations are read after the last round, so
 the last round's group does not carry the follower's lead `T`. -/
 noncomputable def tableSumcheckSpec (colOf : I.ColumnId → ℕ) (w : BusWit)
-    (fid : TableFid I hI input layout colOf w) (hd : I.d ≤ 2) {L₀ : ℕ}
+    (fid : TableFid I hI input layout pd colOf w) (hd : I.d ≤ 2) {L₀ : ℕ}
     (hfin : ∀ W, (cands W).Finite) (hcard : ∀ W, (cands W).ncard ≤ L₀) {T : ℝ≥0∞}
     (he : roundError L₀ 3 ≤ εmax) (hT : T ≤ εmax) (ξ : E) :
-    Spec (Verifier.tableSumcheckClaims layout.tableLogHeights (w.result layout).forms
-        (fpsOf ξ) (w.result layout).point (dot (fpsOf ξ) (w.result layout).totals))
+    Spec (Verifier.tableSumcheckClaims layout.tableLogHeights (w.result layout pd).forms
+        (fpsOf ξ) (w.result layout pd).point (dot (fpsOf ξ) (w.result layout pd).totals))
       (HDoom cands (SumcheckRound.rel (tableFamily I) 0)
-        ((busStmt I hI input w, ξ), (#v[], dot (fpsOf ξ) (w.result layout).totals)))
-      (TableSumcheckPost I hI cands input layout w ξ) εmax
+        ((busStmt I hI input w, ξ), (#v[], dot (fpsOf ξ) (w.result layout pd).totals)))
+      (TableSumcheckPost I hI cands input layout pd w ξ) εmax
       (sumcheckLead (List.replicate (layout.tableLogHeights.foldl max 0) none) T) T :=
   let s := busStmt I hI input w
-  let bus := w.result layout
+  let bus := w.result layout pd
   let n := layout.tableLogHeights.foldl max 0
   ((wireSumcheckSpec (T := 0) (tableFamily I) cands (tableFamily_consistent I hd)
     (tableFamily_sound I) hfin hcard (by norm_num) (by rwa [add_zero]) (s, ξ) (List.replicate n none) 0 #v[]
@@ -885,7 +885,7 @@ noncomputable def tableSumcheckSpec (colOf : I.ColumnId → ℕ) (w : BusWit)
         rw [Sumcheck.finalCheck, decide_eq_true_eq]
         show formula I (s, ξ) (vecOf I.τmax ch).reverse (vecOf I.tableColumns evs.flatten) = claim
         rw [← fid.formula ξ ch evs hl hs, ← hfst, hc])).bind' fun _ ↦
-    (Spec.ret (Post := TableSumcheckPost I hI cands input layout w ξ) claims).mono
+    (Spec.ret (Post := TableSumcheckPost I hI cands input layout pd w ξ) claims).mono
       (fun _ ⟨evs, hs, hl, hc, hD⟩ ↦ ⟨ch, claim, evs, hs, hl, hc, hD⟩) (fun _ _ h ↦ h) le_rfl
       le_rfl le_rfl).mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl (sumcheckLead_mono _ zero_le) le_rfl
 
@@ -893,17 +893,17 @@ noncomputable def tableSumcheckSpec (colOf : I.ColumnId → ℕ) (w : BusWit)
 read `w`: from the bus seam at `w` to the table seam on the wire. `ξ`, the phase's lead, is charged
 `L₀ · 2 / |E|`, each round `L₀ · 3 / |E|`. -/
 noncomputable def tablePhaseSpec (colOf : I.ColumnId → ℕ) (w : BusWit)
-    (fid : TableFid I hI input layout colOf w) (hd : I.d ≤ 2) {L₀ : ℕ}
+    (fid : TableFid I hI input layout pd colOf w) (hd : I.d ≤ 2) {L₀ : ℕ}
     (hfin : ∀ W, (cands W).Finite) (hcard : ∀ W, (cands W).ncard ≤ L₀) {T : ℝ≥0∞}
     (he : roundError L₀ 3 ≤ εmax) (hT : T ≤ εmax) :
-    Spec (tablePhaseClaims layout (w.result layout)) (BusAt I hI cands input layout w)
+    Spec (tablePhaseClaims layout (w.result layout pd)) (BusAt I hI cands input layout w)
       (TablePost I cands input colOf) εmax
       (xiError L₀ + sumcheckLead (List.replicate (layout.tableLogHeights.foldl max 0) none) T)
       T :=
   let s := busStmt I hI input w
   (Spec.sampleE (xiError L₀) (Post := fun ξ h ↦ HDoom cands
       (SumcheckRound.rel (tableFamily I) 0)
-      ((s, ξ), (#v[], dot (fpsOf ξ) (w.result layout).totals)) h)
+      ((s, ξ), (#v[], dot (fpsOf ξ) (w.result layout pd).totals)) h)
     (fun h₀ hp ↦ by
       obtain ⟨-, -, -, -, W, hW, hR⟩ := hp
       refine le_trans ?_ (xi_escape I (hfin W) (hcard W) s hR)
@@ -912,9 +912,9 @@ noncomputable def tablePhaseSpec (colOf : I.ColumnId → ℕ) (w : BusWit)
       refine ⟨W, firstWord_append hW _, ?_⟩
       rw [fid.target ξ, tableFamily_rel_zero]
       exact hD)).bind' fun ξ ↦
-  (tableSumcheckSpec I hI cands input layout colOf w fid hd hfin hcard he hT ξ).bind'
+  (tableSumcheckSpec I hI cands input layout pd colOf w fid hd hfin hcard he hT ξ).bind'
     fun tableClaims ↦
-  (Spec.ret (Post := TablePost I cands input colOf) ((w.result layout).claims ++ tableClaims)).mono
+  (Spec.ret (Post := TablePost I cands input colOf) ((w.result layout pd).claims ++ tableClaims)).mono
     (fun _ hp ↦ by
       obtain ⟨ch, claim, evs, hs, hl, rfl, W, hW, hR⟩ := hp
       exact ⟨W, _, hW, hR, rfl, fid.claims ξ ch claim evs hl hs, _, _, rfl⟩) (fun _ _ h ↦ h)

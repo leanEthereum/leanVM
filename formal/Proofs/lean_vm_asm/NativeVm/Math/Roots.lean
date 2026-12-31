@@ -154,10 +154,6 @@ macro "keeps" : tactic => `(tactic| repeat' (first
 theorem readAnnouncedSizes_roots (n : Nat) : KeepsRoots (readAnnouncedSizes n) := by
   unfold readAnnouncedSizes; keeps
 
-theorem publicInputPhase_roots (layout : LayoutW) (pub : Vector UInt64 4) :
-    KeepsRoots (publicInputPhase layout pub) := by
-  unfold publicInputPhase; keeps
-
 theorem gkrStep_roots (step : Nat) (st : GkrStateW) : KeepsRoots (gkrStep step st) := by
   unfold gkrStep; keeps
 
@@ -172,7 +168,8 @@ theorem gkrLayers_roots : ∀ n st, KeepsRoots (gkrLayers n st)
     · exact KeepsRoots.bind (gkrStep_roots _ _) fun _ ↦ gkrLayers_roots (n + 1) _
     · exact KeepsRoots.bind (gkrStep_roots _ _) fun _ ↦ gkrLayers_roots n _
 
-theorem verifyBusBalance_roots (layout : LayoutW) : KeepsRoots (verifyBusBalance layout) := by
+theorem verifyBusBalance_roots (layout : LayoutW) (publicInput : Vector UInt64 4) :
+    KeepsRoots (verifyBusBalance layout publicInput) := by
   unfold verifyBusBalance verifyGkrGrandProducts
   keeps
   exact gkrLayers_roots _ _

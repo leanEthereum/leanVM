@@ -1,4 +1,5 @@
 import LeanVMTests.Arithmetization.Statement
+import LeanVM.Arithmetization.Soundness.Theorem
 
 /-!
 # Tests: the constraint statement, rejections
@@ -12,8 +13,8 @@ first, and every other conjunct still holds (`zero_count_witness`). A wrong outp
 consistently in the `KECCAK` row and in the image, fails `KeccakTableValid` alone
 (`wrong_lane_witness`): the bus binds the output words to the cells, not the permutation, and no
 constraint enters them; the permutation is the Keccak reduction's. A memory block whose index column
-is shifted fails `IndexColumnsAreRowIndices` (§6.5). A wrong public word fails `word0_eq`
-(§8.2). A three-row table and a four-row `KECCAK` table are within `Caps`: a table's row count
+is shifted fails `IndexColumnsAreRowIndices` (§6.5). A public input other than the image's words
+unbalances the memory pair: the verifier's reads are reads of the lookup (`sec:memchan`). A three-row table and a four-row `KECCAK` table are within `Caps`: a table's row count
 need not be a power of two, and there is no `KECCAK` floor (`Caps` bounds the memory log-size and
 each table's rows by `2^MAX_LOG_ROWS` only; the protocol pads every table with public padding
 rows, `doc/leanvm` §`sec:e2e-pad`).
@@ -232,13 +233,17 @@ example : ¬ (bytecodeComponent walkProg).FixedRowsMatch bcRowsWrong := fun h �
   revert this
   decide +kernel
 
-/-- The public words are checked (§8.2): `input₀ = 3` in place of `1` fails `word0_eq`. -/
-example : ¬ SatisfiedBy walkProg ⟨![K.ofBits 3, 0, K.ofBits 2, 0]⟩ (walkW kOut 1 g memCnt) :=
+/-- The public input is bound by the verifier's reads: with `input₀ = 3` in place of `1`, the
+honest witness on that public input has no balanced memory pair, or else cell `g^0` would hold
+`3`. -/
+example : ¬ SatisfiedBy walkProg ⟨![K.ofBits 3, 0, K.ofBits 2, 0]⟩
+    { walkW kOut 1 g memCnt with
+      publicInput := PublicIO.ofInput ⟨![K.ofBits 3, 0, K.ofBits 2, 0]⟩ } :=
   fun h ↦ by
-    have h0 := h.word0_eq
-    rw [walk_word0] at h0
-    have h1 := congrArg (fun o : Option E ↦ (o.getD 0).limb 0) h0
-    revert h1
+    have h0 := input_reads_sound h.toB (assumptions_of_keccakValid h.keccak_valid) 0
+    have h1 := Option.some.inj ((walk_word0 kOut 1 g memCnt).symm.trans h0)
+    have h2 := congrArg (·.limb 0) h1
+    revert h2
     decide +kernel
 
 /-- A three-row `SET_CONSTANT` table, not a power of two. -/

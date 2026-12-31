@@ -5,7 +5,6 @@ public import NativeRustcVmArm.Top.Assembly.Sumcheck
 public import NativeRustcVmArm.Tables.TableWeights
 public import NativeRustcVmArm.Tables.ColumnClaims
 public import NativeRustcVmArm.Tables.TablePhase
-public import NativeRustcVmArm.Tables.PublicInputPhase
 public import NativeRustcVmArm.Tables.TableTerms
 public import NativeRustcVmArm.Tables.TableSumcheck
 public import NativeRustcVmArm.KeccakGkr.KeccakPi
@@ -33,12 +32,6 @@ include hP
 
 theorem tableWeights : Spec (label NativeRustcVmArm.Vm.TableWeights.entryLabel) TableWeightsPre TableWeightsPost :=
   Tables.TableWeights.table_weights_spec (placed_TableWeights hP) (ewMul hP) (memcpy hP)
-
-theorem publicInputPhase :
-    ∀ a s L pub cs, Spec (label NativeRustcVmArm.Vm.PublicInputPhase.entryLabel) (PublicInputPhasePre a s L pub cs)
-      (PublicInputPhasePost a s L pub cs) :=
-  fun _ _ _ _ _ ↦ Tables.PublicInputPhase.publicInputPhase_spec (placed_PublicInputPhase hP)
-    (memset hP) (squeeze hP) (layoutWPlacement hP) (mleOfMultilinearEval hP) (pushClaim hP)
 
 theorem tableColumnClaims : ∀ ev cs, Spec (label NativeRustcVmArm.Vm.TableColumnClaims.entryLabel)
     (TableColumnClaimsPre ev cs) (TableColumnClaimsPost ev cs) :=

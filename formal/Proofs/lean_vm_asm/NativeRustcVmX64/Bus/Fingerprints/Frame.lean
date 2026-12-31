@@ -20,17 +20,17 @@ abbrev env [Labels] (m d : MachineData) (rs : List (BitVec 64 × Nat)) (ret : Bi
   frameEnv m d F rs (fun _ ↦ 0) ret
 abbrev inputEnv [Labels] (m d : MachineData) (a : BitVec 64) (n : Nat) (ret : BitVec 64 := 0) :=
   env m d [(a, n)] ret
-abbrev argsEnv [Labels] (m d : MachineData) := inputEnv m d (rspOf m + 8#64) 24
+abbrev argsEnv [Labels] (m d : MachineData) := inputEnv m d (rspOf m + 8#64) 48
 
 structure BF (m : MachineData) (o : Nat) (d : MachineData) : Prop where
   frame : Frame m F slots o d
-  change : Changes m d N (out m) 72
-  bx : reg d .rbx = reg m .r9
+  change : Changes m d N (out m) 96
+  bx : reg d .rbx = out m
   bp : reg d .rbp = reg m .rcx
-  r12 : reg d .r12 = reg m .r8
+  r12 : reg d .r12 = reg m .r9
   r13 : reg d .r13 = reg m .rdx
-  r14 : reg d .r14 = out m
-  r15 : reg d .r15 = reg m .rsi
+  r14 : reg d .r14 = reg m .rsi
+  r15 : reg d .r15 = reg m .r8
 
 end
 
@@ -46,7 +46,7 @@ theorem dot_le : F + dotStack ≤ N := le_rfl
 
 theorem args_alias [Labels] : AllOf (fun p ↦ p.1.eval (argsEnv m d) =
     (argsEnv m d).base p.2.1 + BitVec.ofInt 64 p.2.2) aliases :=
-  ⟨alias_arg 0, alias_arg 1, alias_arg 2, trivial⟩
+  ⟨alias_arg 0, alias_arg 1, alias_arg 2, alias_arg 3, alias_arg 4, alias_arg 5, trivial⟩
 
 theorem BF.sp0 (h : BF m 0 d) : rspOf d = base m := by rw [h.frame.sp, off_zero]
 
@@ -85,9 +85,9 @@ theorem BF.advance_input [Labels] (hst : StackOk m N) (h : BF m o d)
     (hp : ∀ r, p = some r → a = reg d r) : BF m o' d' :=
   h.advance hst hwf hm hs hp
 
-theorem BF.keep_arg [Labels] (h : BF m 8 d) (hst : StackOk m N) (ha : ArgsOk m 3)
-    (ho : EWsOk m (out m) 3 N) (hap : NativeRustcVm.Apart (out m) 72 (rspOf m + 8#64) 24)
-    {i : Nat} (hi : i < 3) : (argsEnv m d).load 1 (8 * i) 8 = stackArg m i := by
+theorem BF.keep_arg [Labels] (h : BF m 8 d) (hst : StackOk m N) (ha : ArgsOk m 6)
+    (ho : EWsOk m (out m) 4 N) (hap : NativeRustcVm.Apart (out m) 96 (rspOf m + 8#64) 48)
+    {i : Nat} (hi : i < 6) : (argsEnv m d).load 1 (8 * i) 8 = stackArg m i := by
   rw [Arrays.load8_eq]
   show (NativeRustcVm.wordOf d.dmem (rspOf m + 8#64 + BitVec.ofNat 64 (8 * i))).toBitVec = _
   rw [NativeRustcVm.wordOf_congr (d := m.dmem) fun j hj ↦ ?_]
@@ -97,15 +97,15 @@ theorem BF.keep_arg [Labels] (h : BF m 8 d) (hst : StackOk m N) (ha : ArgsOk m 3
     exact Arrays.same_of_apart h.change hst (args_noWrap ha) (args_apart hst ha (by decide))
       (Arrays.apart_symm hap) ho.1.2 _ (by omega)
 
-theorem BF.keep_ew (h : BF m o d) (hst : StackOk m N) (ho : EWsOk m (out m) 3 N)
-    {a : BitVec 64} {n i : Nat} (ha : EWsOk m a n N) (hap : NativeRustcVm.Apart (out m) 72 a (24 * n)) (hi : i < n) :
+theorem BF.keep_ew (h : BF m o d) (hst : StackOk m N) (ho : EWsOk m (out m) 4 N)
+    {a : BitVec 64} {n i : Nat} (ha : EWsOk m a n N) (hap : NativeRustcVm.Apart (out m) 96 a (24 * n)) (hi : i < n) :
     ewOf d.dmem (off a (24 * i)) = ewOf m.dmem (off a (24 * i)) := by
   have eq := Arrays.elem_of_apart h.change hst ha.1.2 ha.2 (Arrays.apart_symm hap) ho.1.2 hi
   simpa only [NativeRustcVm.getElem_ewsOf] using eq
 
-theorem BF.keep_slice (h : BF m o d) (hst : StackOk m N) (ho : EWsOk m (out m) 3 N)
+theorem BF.keep_slice (h : BF m o d) (hst : StackOk m N) (ho : EWsOk m (out m) 4 N)
     {a : BitVec 64} {n : BitVec 64} (ha : SliceOk m a n N)
-    (hap : NativeRustcVm.Apart (out m) 72 a (24 * n.toNat)) :
+    (hap : NativeRustcVm.Apart (out m) 96 a (24 * n.toNat)) :
     slice d a n = slice m a n :=
   congrArg List.toArray (NativeRustcVm.ewsOf_congr
     (Arrays.same_of_apart h.change hst ha.1.2 ha.2 (Arrays.apart_symm hap) ho.1.2))

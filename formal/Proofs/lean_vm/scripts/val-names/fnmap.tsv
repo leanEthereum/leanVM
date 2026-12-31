@@ -172,7 +172,6 @@ LeanVM/Guest/B1/Terminal/HoldsOf.lean check_opening_terminal
 LeanVM/Guest/B1/Terminal/Template.lean check_opening_terminal
 LeanVM/Guest/B1/Terminal/TermEval.lean check_opening_terminal
 LeanVM/Guest/B1/Terminal/TermFacts.lean check_opening_terminal
-LeanVM/Guest/B1/Terminal/PiChain.lean check_opening_terminal_loop0
 LeanVM/Guest/B1/Terminal/EqPrefixIn.lean eq_prefix_run__L
 # Whir: the level functions' templates over their families
 LeanVM/Guest/B1/Whir/HelperT.lean@lpBody level_positions__L

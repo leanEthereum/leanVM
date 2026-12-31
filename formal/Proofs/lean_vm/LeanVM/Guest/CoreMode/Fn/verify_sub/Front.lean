@@ -120,9 +120,9 @@ theorem reads_gkrPhase (d : ℕ) :
 
 /-- The bus after its GKR walk. -/
 theorem reads_busRest (ev : List K → List E → E → VerifierProgram Unit)
-    (hev : ∀ w p v, Child.Reads (ev w p v) 0 fun _ ↦ True) (layout : Layout) (slotPoint : List E)
-    (beta : E) (point treeValues : List E) :
-    Child.Reads (Tables.busRest ev layout slotPoint beta point treeValues) busRestReads fun _ ↦ True := by
+    (hev : ∀ w p v, Child.Reads (ev w p v) 0 fun _ ↦ True) (layout : Layout)
+    (publicInput : Digest256) (slotPoint : List E) (beta : E) (point treeValues : List E) :
+    Child.Reads (Tables.busRest ev layout publicInput slotPoint beta point treeValues) busRestReads fun _ ↦ True := by
   unfold Tables.busRest
   refine Child.Reads.seq (Child.Reads.readN 3) (fun _ _ ↦ Child.Reads.seq Child.Reads.readE (fun _ _ ↦
     Child.Reads.seq Child.Reads.readE (fun _ _ ↦
@@ -137,8 +137,7 @@ theorem reads_tablePhase' (layout : Layout) (hh : ∀ h ∈ layout.tableLogHeigh
     (Child.reads_tableSumcheck _ _ _ _ _ hh) (fun _ _ ↦ trivial) (by unfold Child.tableReads; omega))
     (by unfold Child.tableReads; omega)
 
-/-- **The tables' segment**: the bus after its GKR walk, the table phase, the public input's
-binding. -/
+/-- **The tables' segment**: the bus after its GKR walk, the table phase. -/
 theorem reads_tablesSeg (ev : List K → List E → E → VerifierProgram Unit)
     (hev : ∀ w p v, Child.Reads (ev w p v) 0 fun _ ↦ True) (layout : Layout)
     (hh : ∀ h ∈ layout.tableLogHeights, h ≤ 30) (publicInput : Digest256) (weights : List E) (beta : E)
@@ -146,10 +145,8 @@ theorem reads_tablesSeg (ev : List K → List E → E → VerifierProgram Unit)
     Child.Reads (Tables.tablesSeg ev layout publicInput weights beta point treeValues)
       (busRestReads + Child.tableReads) fun _ ↦ True := by
   unfold Tables.tablesSeg
-  refine Child.Reads.seq (reads_busRest ev hev layout weights beta point treeValues) (fun bus _ ↦
-    Child.Reads.seq (reads_tablePhase' layout hh bus) (fun _ _ ↦
-      Child.Reads.seq ((Child.reads_publicInputPhase layout publicInput).mono le_rfl fun _ _ ↦ trivial)
-        (fun _ _ ↦ trivial) (Nat.zero_le _)) (by omega)) (by omega)
+  exact Child.Reads.seq (reads_busRest ev hev layout publicInput weights beta point treeValues) (fun bus _ ↦
+    Child.Reads.seq (reads_tablePhase' layout hh bus) (fun _ _ ↦ trivial) (by omega)) (by omega)
 
 /-- **The room**: the front's `14` words, the bus's GKR walk over fewer than `34` levels, the
 tables' segment and `verify_keccak`'s layers at `τ ≤ vkTauMax` fit the stream. -/
