@@ -43,10 +43,10 @@ def stepGroups (s : ℕ) : List (V × ℕ × ℕ) :=
 
 /-- The pointers the body loads through, with their offsets' ranges. -/
 def vkGroups : List (V × ℕ × ℕ) :=
-  [(.n 0, 8, 13), (.n 1, 0, 1), (.n 3, 0, 4), (.n 4, 0, 63), (.n 7, 0, 4), (.n 8, 0, 64),
+  [(.n 0, 8, 13), (.n 1, 0, 1), (.n 3, 0, 4), (.n 4, 0, lit% nVirtualCols), (.n 7, 0, 4), (.n 8, 0, 64),
     (.n 53, 0, 5), (.n 92, 0, 286), (.n 96, 0, 30), (.n 56, 0, 1), (.n 718, 0, 5), (.n 719, 0, 6),
-    (.n 651, 8, 13), (.n 723, 8, 13), (.n 724, 0, 64), (.n 1652, 0, 1), (.n 1757, 0, 6),
-    (.n 3010, 0, 25)] ++ (List.range 11).flatMap fun k ↦ stepGroups (k + 1)
+    (.n 651, 8, 13), (.n 723, 8, 13), (.n 724, 0, 64), (.n 1661, 0, 1), (.n 1766, 0, 6),
+    (.n 3019, 0, 25)] ++ (List.range 11).flatMap fun k ↦ stepGroups (k + 1)
 
 /-- A load through one of `vkGroups`. -/
 def inGroups (q : V × ℕ) : Bool :=
