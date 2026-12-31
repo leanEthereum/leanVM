@@ -5,7 +5,7 @@ public import NativeVm.Equiv.Field
 public import NativeVm.Equiv.LayoutSpec
 
 /-!
-# Phase 6's pure steps: the model's words as the statement's values
+# The pure steps of `KECCAK`'s validity: the model's words as the statement's values
 
 The functions of `NativeVm/Model/KeccakGkr.lean` that read no transcript, each equal to the
 statement's of the same name through `EW.toE` (an array of words read as the list of its elements'

@@ -4,7 +4,7 @@ public import NativeRustcVm.Bus.Rep
 public import NativeVm.Model.Tables
 
 /-!
-# Phase 4's result in memory
+# The table sumcheck's result in memory
 
 `table_phase` (`Bridge/rustc_vm/vm/src/tables.rs`) writes each table's point and evaluations into an array
 `[TableEvalW; N_TABLES]` (`#[repr(C)]`, `tableEvalBytes` bytes each), the model's `tablePhase` result
@@ -15,9 +15,9 @@ public import NativeVm.Model.Tables
 | `0` | `point` | `Buf<EW, 30>` (`728` bytes): the table's point, its first log-height coordinates |
 | `728` | `values` | `Buf<EW, WIDTH_CAP>`: the table's evaluations |
 
-Phase 6 reads `KECCAK`'s entry, and `tableColumnClaims` reads every table's.
+`keccak_phase` reads `KECCAK`'s entry, and `tableColumnClaims` reads every table's.
 
-Phase 4 reads besides the tables' log-heights, six words (`HeightsAt`: the layout's
+`table_phase` reads besides the tables' log-heights, six words (`HeightsAt`: the layout's
 `table_log_heights`, each at most `30`), and the bus's forms (`NativeRustcVm.Bus.FormsAt`).
 -/
 
@@ -48,7 +48,7 @@ def TableEvalAt (d : Mem 64) (p : BitVec 64) (e : Array EW × Array EW) : Prop :
   BufEWAt d p tablePointCap e.1.toList ∧
     BufEWAt d (p + BitVec.ofNat 64 valuesOff) widthCap e.2.toList
 
-/-- **Phase 4's result**: the `N_TABLES` entries from `p` hold the tables' points and
+/-- **The table sumcheck's result**: the `N_TABLES` entries from `p` hold the tables' points and
 evaluations, `evals`. -/
 def TableEvalsAt (d : Mem 64) (p : BitVec 64) (evals : Array (Array EW × Array EW)) : Prop :=
   evals.size = nTables ∧

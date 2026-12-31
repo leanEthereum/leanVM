@@ -5,7 +5,7 @@ public import NativeRustcVmX64.Tables.ColumnClaims
 public import NativeRustcVmX64.Tables.TablePhase
 
 /-!
-# `tables.rs` on x86-64 (phase 4)
+# `tables.rs` on x86-64
 
 The contracts (`NativeRustcVmX64.Spec.Tables`) met: `Tables.TableWeights.table_weights_spec`,
 `Tables.ColumnClaims.tableColumnClaims_spec`, `Tables.TablePhase.tablePhase_spec`.

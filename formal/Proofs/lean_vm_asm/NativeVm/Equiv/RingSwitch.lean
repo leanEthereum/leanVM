@@ -7,7 +7,7 @@ public import NativeVm.Equiv.Transcript
 public import Spec.Verifier.Lib
 
 /-!
-# Phase 7a: ring switching, the model against the statement
+# Ring switching, the model against the statement
 
 The map's arithmetic is the statement's through `EW.toE` (`toE_frobenius8`, `toE_ringPsi`,
 `toE_ringTarget`, `toList_map_ringCoefficients`, `toE_ringWeight`), each a fold carried through the
@@ -104,13 +104,13 @@ theorem toE_ringWeight (r rPrime c : Array EW) :
     c.toList (0, r)
   simpa using congrArg Prod.fst h
 
-/-! ## The phase -/
+/-! ## The reduction -/
 
 /-- The target, and the coefficients evaluated with the caller's opening point. -/
 def RingSwitchRel (point : Array EW) (a : EW × Array EW) (b : E × (List E → E)) : Prop :=
   a.1.toE = b.1 ∧ ∀ x : Array EW, (Model.ringWeight point x a.2).toE = b.2 (x.toList.map EW.toE)
 
-/-- **Phase 7a.** -/
+/-- **Ring switching**, on related points and slices. -/
 theorem Sim.ringSwitch {point s : Array EW} {point' s' : List E}
     (hp : point.toList.map EW.toE = point') (hs : s.toList.map EW.toE = s') :
     Sim (Model.ringSwitch s) (Verifier.ringSwitch point' s') (RingSwitchRel point) := by

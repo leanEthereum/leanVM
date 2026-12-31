@@ -7,7 +7,7 @@ import NativeVm.Math.Tables.Model
 public import Spec.Verifier.Lib
 
 /-!
-# Phase 6: the model simulates `keccakPhase`
+# `KECCAK`'s validity: the model simulates `keccakPhase`
 
 Each transcript-reading function of `NativeVm/Model/KeccakGkr.lean` simulates the corresponding
 steps of `Spec/Verifier/Keccak.lean` and `Spec/Verifier/Lib.lean`. The pure steps are
@@ -129,7 +129,7 @@ theorem sim_verifyKeccak (logSteps : ℕ) (inst : Array EW) (output inputs : Arr
     keccakInputSliceWeights_eq, toE_multilinearEval, toE_eqEval, toList_extract_zero, List.map_take,
     toList_extract_size, List.map_drop, toList_map_eqKernel, KeccakClaimW.toSpec]
 
-/-- **Phase 6**: the model's `keccakPhase` simulates the statement's, the layout read by
+/-- **`KECCAK`'s validity**: the model's `keccakPhase` simulates the statement's, the layout read by
 `LayoutW.toSpec` and the tables' evaluations through `EW.toE`. -/
 theorem sim_keccakPhase (layout : LayoutW) (bytecode : List LeanVM.Parameters.K)
     (evaluations : Array (Array EW × Array EW))

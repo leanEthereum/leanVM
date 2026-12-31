@@ -6,7 +6,7 @@ public import NativeVm.Equiv.Transcript
 public import Spec.Verifier.Lib
 
 /-!
-# Phase 1: the announced sizes and the layout
+# The announced sizes and the layout
 
 `Sim.readAnnouncedSizes`: the model's `readAnnouncedSizes` simulates the statement's on the
 bytecode's lanes read as `K`, its layout the statement's through `LayoutW.toSpec`
@@ -70,7 +70,7 @@ theorem buildLayout_shape {n lm : ℕ} {rows : Array ℕ} {lw : LayoutW}
     exact two_pow_log2_of_and_pred hc.1.1 hc.1.2
   · cases h
 
-/-- **Phase 1** (`readAnnouncedSizes`): the layout read as the statement's, its stack's lanes
+/-- **The announced sizes** (`readAnnouncedSizes`): the layout read as the statement's, its stack's lanes
 within a leaf, and the rate. -/
 theorem Sim.readAnnouncedSizes (bytecode : List K) :
     Sim (Model.readAnnouncedSizes bytecode.length) (Verifier.readAnnouncedSizes bytecode)

@@ -1,4 +1,4 @@
-//! Phase 6: `KECCAK`'s validity, by GKR over its rounds (`NativeVm/Model/KeccakGkr.lean`). A
+//! `KECCAK`'s validity, by GKR over its rounds (`NativeVm/Model/KeccakGkr.lean`). A
 //! claim's 1600 bit weights live in the scratch (`KeccakScratch`), the rest of it on the stack.
 
 use crate::buf::Buf;
@@ -372,7 +372,7 @@ fn verify_keccak(
     keccak_open(t, inst, &first, &claim, committed, input_value, scratch, out)
 }
 
-/// **Phase 6** (`keccakPhase`): `KECCAK`'s point and word evaluations into `verifyKeccak`.
+/// **`KECCAK`'s validity** (`keccakPhase`): the table's point and word evaluations into `verifyKeccak`.
 #[inline(never)]
 pub fn keccak_phase(
     t: &mut TState,

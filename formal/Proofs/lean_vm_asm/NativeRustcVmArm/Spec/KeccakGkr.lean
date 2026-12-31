@@ -17,7 +17,7 @@ public import NativeRustcVm.Tables.Rep
 public import NativeRustcVmArm.Rodata
 
 /-!
-# The contracts of `keccak_gkr.rs`'s functions on AArch64 (phase 6)
+# The contracts of `keccak_gkr.rs`'s functions on AArch64
 
 Each function uses the stack below SP (`<fn>Stack` bytes, its callees' included; `StackOk` in its
 precondition) and returns with the callee-saved registers and SP kept (`Saved`), no byte changed
@@ -391,12 +391,12 @@ def VerifyKeccakPost (a : Region) (s : TState) (inst values : Array EW) (m m' : 
 
 /-! ## `keccak_phase` -/
 
-/-- The regions written by Phase 6. The column claims are not modified. -/
+/-- The regions `keccak_phase` writes. The column claims are not modified. -/
 def keccakPhaseOutputs (m : MachineData) : List Region :=
   [⟨m.regs.X0.toBitVec, tstateBytes⟩, ⟨m.regs.X3.toBitVec, scratchBytes⟩,
     ⟨m.regs.X4.toBitVec, outBytes⟩]
 
-/-- The read-only regions of Phase 6. -/
+/-- The read-only regions of `keccak_phase`. -/
 def keccakPhaseInputs (a : Region) (m : MachineData) : List Region :=
   [a, ⟨m.regs.X2.toBitVec, NativeRustcVm.Tables.tableEvalsBytes⟩, rcRegion, projectRegion,
     rhoRegion, embedRegion, yInvRegion, outputWindowsRegion, inputWindowsRegion]
@@ -412,7 +412,7 @@ def KeccakPhasePre (a : Region) (s : TState) (layout : LayoutW)
     entry.1.size = m.regs.X1.toNat ∧ 4 ≤ entry.1.size ∧ KeccakWordValuesFit entry.2 ∧
     Areas m keccakPhaseStack (keccakPhaseOutputs m) (keccakPhaseInputs a m)
 
-/-- Phase 6 returns the exact verdict and, on success, its transcript and opening. -/
+/-- `keccak_phase` returns the exact verdict and, on success, its transcript and opening. -/
 def KeccakPhasePost (a : Region) (s : TState) (layout : LayoutW)
     (evals : Array (Array EW × Array EW)) (m m' : MachineData) : Prop :=
   let r := (keccakPhase layout evals).run s

@@ -286,7 +286,7 @@ def PlacementsOfPost (m m' : MachineData) : Prop :=
       InRange o placementsRetBytes q ∨ InRange (stackBelow m placementsOfStack) placementsOfStack q) ∧
     Saved m m'
 
-/-! ## Phase 1 -/
+/-! ## The announced sizes and the layout -/
 
 /-- `build_layout`'s precondition: RDI the bytecode's length, the six row counts at RDX, the
 layout at RCX. -/
@@ -327,7 +327,7 @@ def ReadAnnouncedSizesPost (bytecodeLen : Nat) (a : NativeRustcVm.Region) (s : T
     SameOutside m.dmem m'.dmem (fun q ↦ InRange l layoutBytes q ∨ InRange t tstateBytes q ∨
       InRange (stackBelow m readAnnouncedSizesStack) readAnnouncedSizesStack q) ∧ Saved m m'
 
-/-! ## Phase 2 -/
+/-! ## The stack's commitment -/
 
 /-- `ladder`'s precondition: its 184-byte result at RDI, apart from the stack its pushes and frame
 use. -/
