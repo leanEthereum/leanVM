@@ -246,13 +246,10 @@ def bfcntCol : Col := ⟨⟨1, by decide⟩, ⟨0, by decide⟩⟩
 /-- The Keccak reduction's column `QKECCAK`. -/
 def keccakCol : Col := ⟨⟨2, by decide⟩, ⟨0, by decide⟩⟩
 
-/-- The `KECCAK` table's number of columns: the counts end it, the bytecode's last. -/
-def keccakWidth : ℕ := Verifier.keccakCnt + Verifier.keccakCounts + 1
-
 /-- The `KECCAK` table's column of the flag word `F`, the head's third. -/
 def keccakFlagAt : ℕ := keccakHeadAt + 2
 
-theorem width_keccak : width (opIdx 5) = lit% keccakWidth := by decide +kernel
+theorem width_keccak : width (opIdx 5) = lit% Verifier.nKeccakCols := by decide +kernel
 
 /-- Output word `w` of the `KECCAK` table (its lanes, then its runs of bytes): its column `w`. -/
 def outCol (w : Fin lit% keccakOutputWords) : Col := ⟨opIdx 5, ⟨w, by rw [width_keccak]; omega⟩⟩
@@ -544,10 +541,10 @@ theorem laneState_zero : laneState (fun _ ↦ 0) = Vector.replicate 25 0 := by
 
 /-- The `KECCAK` padding row, column by column: the output words hold those of Keccak-f[1600] of
 the zero state, every other column zero. -/
-theorem padRowK_keccak_getD (i : ℕ) (hi : i < lit% keccakWidth) :
+theorem padRowK_keccak_getD (i : ℕ) (hi : i < lit% Verifier.nKeccakCols) :
     (padRowK (Verifier.tables.getD 5 default)).getD i 0 =
       if h : i < lit% keccakOutputWords then (outWordsOf (keccakF1600 (laneState fun _ ↦ 0)))[i] else 0 := by
-  have hw : (Verifier.tables.getD 5 default).width = lit% keccakWidth := by decide +kernel
+  have hw : (Verifier.tables.getD 5 default).width = lit% Verifier.nKeccakCols := by decide +kernel
   have ho : (Verifier.tables.getD 5 default).opcode = Verifier.opKeccak := rfl
   have hn : Verifier.keccakOutputWords = lit% keccakOutputWords := rfl
   rw [padRowK, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by omega),

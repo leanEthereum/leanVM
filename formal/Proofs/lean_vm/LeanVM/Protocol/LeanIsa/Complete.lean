@@ -296,7 +296,7 @@ private theorem cells_stackOf {input : PublicInput} (h : SatisfiedBy prog input 
     exact Vector.getElem_ofFn _
   have hj : j = 5 := Fin.ext (by have := congrArg Fin.val hv.1; simp [opIdx] at this; omega)
   subst hj
-  have hw : (opcodeComponent 5).width = lit% keccakWidth := width_keccak
+  have hw : (opcodeComponent 5).width = lit% Verifier.nKeccakCols := width_keccak
   have hx : x.val < 2 ^ (witnessSizes w hp).τ 5 :=
     lt_of_lt_of_le x.isLt ((witnessSizes w hp).rows_le 5)
   rcases hv.cases with hd | hl | hsp
@@ -456,7 +456,7 @@ private theorem padCell_stackOf (j : Fin 6) (x : Fin (2 ^ (witnessSizes w hp).τ
   by_cases hv : IsVirtual ⟨opIdx j, i⟩
   · have hj : j = 5 := Fin.ext (by have := congrArg Fin.val hv.1; simp [opIdx] at this; omega)
     subst hj
-    have hw : width (opIdx 5) = lit% keccakWidth := width_keccak
+    have hw : width (opIdx 5) = lit% Verifier.nKeccakCols := width_keccak
     rcases hv.cases with hd' | hl | hsp
     · exact absurd hd' hd
     · have hl1 : lit% keccakIn ≤ i.val := hl.2.1
@@ -531,7 +531,7 @@ theorem padRow_stackOf (j : Fin 6) (x : Fin (2 ^ (witnessSizes w hp).τ j))
       hd ⟨congrArg opIdx h.1, show i.val < lit% keccakIn by omega⟩]
   have hj : j = 5 := Fin.ext (by have := congrArg Fin.val hd.1; simp [opIdx] at this; omega)
   subst hj
-  have hw : width (opIdx 5) = lit% keccakWidth := width_keccak
+  have hw : width (opIdx 5) = lit% Verifier.nKeccakCols := width_keccak
   have hrun : i.val < lit% keccakIn := hd.2
   by_cases hout : i.val < lit% keccakOutputWords
   · obtain ⟨o, hio⟩ : ∃ o : Fin lit% keccakOutputWords, i = ⟨o.val, by
