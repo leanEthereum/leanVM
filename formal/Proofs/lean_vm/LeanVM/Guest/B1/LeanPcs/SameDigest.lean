@@ -18,7 +18,7 @@ import LeanVM.Core.Value.FieldBits
 
 `lean_pcs_same_digest(n0, n1, n2, s0, s1, s2)` (`LeanVM/Guest/Program/`) splits the sibling's first
 two cells into their limbs (`split_limbs`: the low limb hinted, the high one `(s + lo)·Y⁻¹`, both
-in `K`) and asserts that they weigh back to the node's cells: `n0 = y·a0`, `n1 = a1 + y·a2`,
+in `K`) and asserts that they weigh back to the node's cells: `n0 = a0`, `n1 = a1 + y·a2`,
 `n2 = a3 + y·s2`. Its core IR gives `MeaningLeanPcsSameDigest` (`lean_pcs_same_digest_holds`) and
 returns on a node's cells and the even cells of the same digest (`lean_pcs_same_digest_complete`).
 -/
@@ -43,12 +43,11 @@ def leanPcsSameDigestT : List Stmt :=
     .atom (.hint (.limbs (.n 4) [.n 10])), .atom (.add (.n 11) (.n 4) (.n 10)),
     .atom (.const (.n 12) yInvW), .atom (.mul (.n 13) (.n 11) (.n 12)),
     .atom (.assertInK (.n 10) (.n 13)),
-    .atom (.const (.n 14) (word 0 1)), .atom (.mul (.n 15) (.n 14) (.n 6)),
-    .atom (.assertEq (.n 0) (.n 15)),
-    .atom (.const (.n 16) (word 0 1)), .atom (.mul (.n 17) (.n 16) (.n 10)),
-    .atom (.add (.n 18) (.n 9) (.n 17)), .atom (.assertEq (.n 1) (.n 18)),
-    .atom (.const (.n 19) (word 0 1)), .atom (.mul (.n 20) (.n 19) (.n 5)),
-    .atom (.add (.n 21) (.n 13) (.n 20)), .atom (.assertEq (.n 2) (.n 21)),
+    .atom (.assertEq (.n 0) (.n 6)),
+    .atom (.const (.n 14) (word 0 1)), .atom (.mul (.n 15) (.n 14) (.n 10)),
+    .atom (.add (.n 16) (.n 9) (.n 15)), .atom (.assertEq (.n 1) (.n 16)),
+    .atom (.const (.n 17) (word 0 1)), .atom (.mul (.n 18) (.n 17) (.n 5)),
+    .atom (.add (.n 19) (.n 13) (.n 18)), .atom (.assertEq (.n 2) (.n 19)),
     .ret []]
 
 /-- **`lean_pcs_same_digest` is the template**, by the kernel. -/
@@ -91,8 +90,8 @@ theorem lean_pcs_same_digest_holds {rd : Reader} {args rets : List E}
     subst hargs
     show MeaningLeanPcsSameDigest [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5)] rets
     simp only [leanPcsSameDigestT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_nil] at hbody
-    obtain ⟨-, a7, c8, m9, k6, -, a11, c12, m13, k10, c14, m15, e0, c16, m17, a18, e1, c19, m20,
-      a21, e2, hret⟩ := hbody
+    obtain ⟨-, a7, c8, m9, k6, -, a11, c12, m13, k10, e0, c14, m15, a16, e1, c17, m18, a19, e2,
+      hret⟩ := hbody
     refine ⟨hret.symm, fun d d' hn hs ↦ ?_⟩
     simp only [digestOdd, digestEven, List.cons.injEq, and_true] at hn hs
     obtain ⟨n0, n1, n2⟩ := hn
@@ -102,15 +101,15 @@ theorem lean_pcs_same_digest_holds {rd : Reader} {args rets : List E}
     have q0 := e_add_eq_zero_iff.mp e0
     have q1 := e_add_eq_zero_iff.mp e1
     have q2 := e_add_eq_zero_iff.mp e2
-    rw [m15, c14, word_y, l6, y_mul_ofK', n0, ofLimbs_inj] at q0
-    rw [a18, m17, c16, word_y, h9, l10, y_mul_ofK', ofK_eq_ofLimbs, add_limbs, n1,
+    rw [l6, n0, ofK_eq_ofLimbs, ofLimbs_inj] at q0
+    rw [a16, m15, c14, word_y, h9, l10, y_mul_ofK', ofK_eq_ofLimbs, add_limbs, n1,
       ofLimbs_inj] at q1
-    rw [a21, m20, c19, word_y, h13, s2, mul_comm, ofLimbs_mul_y, ofK_eq_ofLimbs, add_limbs, n2,
+    rw [a19, m18, c17, word_y, h13, s2, mul_comm, ofLimbs_mul_y, ofK_eq_ofLimbs, add_limbs, n2,
       ofLimbs_inj] at q2
     simp only [add_zero, zero_add] at q1 q2
     refine Vector.ext fun i hi ↦ ?_
     rcases i with _ | _ | _ | _ | _ | i
-    · exact ofLane_inj q0.2.1
+    · exact ofLane_inj q0.1
     · exact ofLane_inj q1.1
     · exact ofLane_inj q1.2.1
     · exact ofLane_inj q2.1
@@ -138,7 +137,6 @@ theorem lean_pcs_same_digest_complete (rd : Reader) (d : Digest320) :
       ofK (K.ofLane d[1]),
       ofK (K.ofLane d[2]), E.ofLimbs (K.ofLane d[2]) (K.ofLane d[3]) 0 + ofK (K.ofLane d[2]), yInvW,
       ofK (K.ofLane d[3]),
-      word 0 1, y * ofK (K.ofLane d[0]),
       word 0 1, y * ofK (K.ofLane d[2]), ofK (K.ofLane d[1]) + y * ofK (K.ofLane d[2]),
       word 0 1, y * E.ofLimbs (K.ofLane d[4]) 0 0,
       ofK (K.ofLane d[3]) + y * E.ofLimbs (K.ofLane d[4]) 0 0]), rfl, ?_⟩
@@ -146,8 +144,8 @@ theorem lean_pcs_same_digest_complete (rd : Reader) (d : Digest320) :
     digestEven, List.cons_append, List.nil_append, List.getD_cons_succ, List.getD_cons_zero,
     List.map_nil, true_and, and_true]
   refine ⟨yInvW_eq ▸ h1.symm, ⟨ofK_isInK _, ofK_isInK _⟩, yInvW_eq ▸ h3.symm,
-    ⟨ofK_isInK _, ofK_isInK _⟩, by rw [word_y], ?_, by rw [word_y], ?_, by rw [word_y], ?_⟩
-  · rw [e_add_eq_zero_iff, y_mul_ofK']
+    ⟨ofK_isInK _, ofK_isInK _⟩, ?_, by rw [word_y], ?_, by rw [word_y], ?_⟩
+  · rw [e_add_eq_zero_iff, ofK_eq_ofLimbs]
   · rw [e_add_eq_zero_iff, y_mul_ofK', ofK_eq_ofLimbs, add_limbs]
     simp
   · rw [e_add_eq_zero_iff, mul_comm, ofLimbs_mul_y, ofK_eq_ofLimbs, add_limbs]

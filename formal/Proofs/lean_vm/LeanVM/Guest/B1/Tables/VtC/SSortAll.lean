@@ -185,12 +185,12 @@ theorem vtS_sort (hl : args.length = 16) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
     vtc_grps hl hk (hkx k hk) (hrkK _ (hκ34 k hk)) (hsqK _ (hκ34 k hk)) (hkeyG k hk) (hszG k hk)
   have hgP : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "s12.u0.s1.u0.s2#0")).take (span% «verify_tables» "s12.u0.s1.u0.s2#0" "gi@1"), VSH (coreProgram.Rel rd) rd σv s := by
     have := forall_slices vtGrpA vtGrpL 10 (by decide) (fun k hk ↦ hgrp k (by omega))
-    rwa [show vtGrpA 0 = pos% «verify_tables» "s12.u0.s1.u0.s2#0" from rfl, show ∑ k ∈ range 10, vtGrpL k = 101 by decide] at this
+    rwa [show vtGrpA 0 = pos% «verify_tables» "s12.u0.s1.u0.s2#0" from rfl, show ∑ k ∈ range 10, vtGrpL k = (span% «verify_tables» "s12.u0.s1.u0.s2#0" "gi@1") by decide] at this
   have hgC : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "s12.u1.s1.u18.s2#0")).take (span% «verify_tables» "s12.u1.s1.u18.s2#0" "gi@11"), VSH (coreProgram.Rel rd) rd σv s := by
     have := forall_slices (fun k ↦ vtGrpA (10 + k)) (fun k ↦ vtGrpL (10 + k)) 6 (by decide)
       (fun k hk ↦ hgrp (10 + k) (by omega))
     rwa [show vtGrpA (10 + 0) = pos% «verify_tables» "s12.u1.s1.u18.s2#0" from rfl,
-      show ∑ k ∈ range 6, vtGrpL (10 + k) = 65 by decide] at this
+      show ∑ k ∈ range 6, vtGrpL (10 + k) = (span% «verify_tables» "s12.u1.s1.u18.s2#0" "gi@11") by decide] at this
   -- the exponent tables' sides
   have hsideT : ∀ e < 26, LoadHolds rd (σv (.n (val% «verify_tables» "g_squares"))) (212 + e) (word (vtGroupSide e) 0) := by
     intro e he
@@ -381,12 +381,12 @@ theorem vtS_sort (hl : args.length = 16) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
     have := forall_slices (fun k ↦ (vtBoffData.getD k default).1) (fun k ↦ vtLen k + 2) 10
       (by decide +kernel) (fun k hk ↦ hboS k (by omega))
     rwa [show (vtBoffData.getD 0 default).1 = pos% «verify_tables» "step@1~0" from rfl,
-      show ∑ k ∈ range 10, (vtLen k + 2) = 80 by decide +kernel] at this
+      show ∑ k ∈ range 10, (vtLen k + 2) = (span% «verify_tables» "step@1~0" "s12.u1.s1.u18.s2#0") by decide +kernel] at this
   have hbC : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "step@10~0")).take (span% «verify_tables» "step@10~0" "s16.u0.s0#0"), VSH (coreProgram.Rel rd) rd σv s := by
     have := forall_slices (fun k ↦ (vtBoffData.getD (10 + k) default).1) (fun k ↦ vtLen (10 + k) + 2) 6
       (by decide +kernel) (fun k hk ↦ hboS (10 + k) (by omega))
     rwa [show (vtBoffData.getD (10 + 0) default).1 = pos% «verify_tables» "step@10~0" from rfl,
-      show ∑ k ∈ range 6, (vtLen (10 + k) + 2) = 61 by decide +kernel] at this
+      show ∑ k ∈ range 6, (vtLen (10 + k) + 2) = (span% «verify_tables» "step@10~0" "s16.u0.s0#0") by decide +kernel] at this
   -- the offsets
   have hG : ∀ k < 16, (∃ key, LoadHolds rd (σv (.n (val% «verify_tables» "group_key"))) (vtGi k) key ∧
       key * gen ^ vtB0 k = gen ^ (vtKap lm τ (vtB0 k) * rankStride)) ∧
@@ -406,12 +406,15 @@ theorem vtS_sort (hl : args.length = 16) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
     (by decide +kernel)
   simp only [Nat.zero_add] at hP
   refine ⟨?_, hkb, hal, hP, hC⟩
-  have j1 := forall_slice_join (a := 0) (l1 := 13) (l2 := 101) hpro hgP
-  have j2 := forall_slice_join (a := 0) (l1 := 114) (l2 := 175) j1 rP
-  have j3 := forall_slice_join (a := 0) (l1 := 289) (l2 := 80) j2 hbP
-  have j4 := forall_slice_join (a := 0) (l1 := 369) (l2 := 65) j3 hgC
-  have j5 := forall_slice_join (a := 0) (l1 := 434) (l2 := 103) j4 rC
-  exact forall_slice_join (a := 0) (l1 := 537) (l2 := 61) j5 hbC
+  have j1 := forall_slice_join (a := 0) (l1 := pos% «verify_tables» "s12.u0.s1.u0.s2#0") (l2 := span% «verify_tables» "s12.u0.s1.u0.s2#0" "gi@1") hpro hgP
+  have j2 := forall_slice_join (a := 0) (l1 := pos% «verify_tables» "gi@1") (l2 := 175) j1 rP
+  have j3 := forall_slice_join (a := 0) (l1 := pos% «verify_tables» "step@1~0")
+    (l2 := span% «verify_tables» "step@1~0" "s12.u1.s1.u18.s2#0") j2 hbP
+  have j4 := forall_slice_join (a := 0) (l1 := pos% «verify_tables» "s12.u1.s1.u18.s2#0")
+    (l2 := span% «verify_tables» "s12.u1.s1.u18.s2#0" "gi@11") j3 hgC
+  have j5 := forall_slice_join (a := 0) (l1 := pos% «verify_tables» "gi@11") (l2 := 103) j4 rC
+  exact forall_slice_join (a := 0) (l1 := pos% «verify_tables» "step@10~0")
+    (l2 := span% «verify_tables» "step@10~0" "s16.u0.s0#0") j5 hbC
 
 end
 

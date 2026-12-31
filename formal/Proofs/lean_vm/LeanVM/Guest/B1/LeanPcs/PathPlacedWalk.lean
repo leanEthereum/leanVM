@@ -534,7 +534,7 @@ theorem winNode_held (hok : p.Ok treeHash cap flag depth height ws j) {n : ℕ}
 end Held
 
 /-- `LEAN_PCS_TOP` and a node's three cells lie inside a run. -/
-theorem leanPcsTop_in_run : leanPcsTop + 3 ≤ 133 := by decide
+theorem leanPcsTop_in_run : leanPcsTop + 3 ≤ 109 := by decide
 
 /-- **The node a window after the first reads lies in the run before.** -/
 theorem winNode_region {p : Walked} {leafE v : ℕ} (hv : v ≠ 0) {fps : List ℕ} {i : ℕ}
@@ -546,7 +546,7 @@ theorem winNode_region {p : Walked} {leafE v : ℕ} (hv : v ≠ 0) {fps : List �
   have e : winNodeE cert p.leafIndex leafE v (fps.getD (v - 1) 0) =
       winRunE cert p.leafIndex (v - 1) (fps.getD (v - 1) 0) + leanPcsTop := ite_eq_right hv
   have h3 : (digestOdd (p.nodes.getD (qw * v) default)).length = 3 := rfl
-  have h4 : (winRunW p (v - 1)).length = 133 := length_shakeRunW
+  have h4 : (winRunW p (v - 1)).length = 109 := length_shakeRunW
   have h5 := leanPcsTop_in_run
   refine ⟨_, List.mem_singleton_self _, ?_, ?_⟩
   · show winRunE cert p.leafIndex (v - 1) (fps.getD (v - 1) 0) ≤ i

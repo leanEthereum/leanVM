@@ -274,8 +274,7 @@ theorem vtAB_tail (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
       σh (.n (val% «verify_tables» "challenge@2")) = H.rWord ∧ σh (.n vtPtr) = ptr (vtRunAt cert vtLastOut fp) := by
   have hl : (H.args B).length = 16 := rfl
   obtain ⟨-, hF, hevs⟩ := vtAB_window h hs hn hS₀ M
-  have hS : VtHS 0 (pos% «verify_tables» "g_zc_n") rd σh := VtHS.of_vsh (by simpa using vtAB_bus h hs M)
-  have hz : σh (.n vtZ) = 0 := (vt_padRunS hS (by decide)).2.1
+  have hz : σh (.n vtZ) = 0 := vt_zero hl
   have hc := vt_cap_capOf hF (stateAt_of_readsAt (vtAB_spRun h hs hn hS₀ M)).ptrOf
   obtain ⟨_, hst⟩ := vtAB_stCap hs hn h hS₀ M
   have hK : VtHS vtLastAt vtPiHi rd σh := VtHS.of_vsh (vt_blockR hl vtLastAt (vtPiHi - vtLastAt)

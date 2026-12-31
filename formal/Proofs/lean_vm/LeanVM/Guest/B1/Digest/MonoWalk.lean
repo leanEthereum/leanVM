@@ -241,7 +241,7 @@ theorem frame_core (hm : MemOk rd) {G nb : ℕ} (hB : 16 * (claimCells * G) = ra
     (hs0 : slot0 = entries * gen ^ O) {gaps cells : List E} (hl : cells.length = claimCells * G)
     (hcl : ∀ j < G, MonoClaimAt rd slot0 mark gaps j cells)
     (hcS : LoadHolds rd rec (monoRec + keccakState) (slotW slot0 gaps G * gen ^ (slotCells * G)))
-    {out : List E} (hch : ChainR init cells nb false out)
+    {out : List E} (hch : ChainR init cells nb (.state .even) out)
     (ht : RecAt rd (rec * gen ^ monoRec) out) :
     ∃ (os : List ℕ) (O' : ℕ), os.length = G ∧ MonoWalk O os O' ∧
       MonoAt rd entries mark os cells ∧ RecOk rd (rec * gen ^ monoRec) entries O' ∧
@@ -341,7 +341,7 @@ theorem monoLast_walk (hm : MemOk rd) {k : ℕ} (hk : k < 17)
       by rw [← hs0]; exact hq, hrc⟩
     have := ChainR.digest hpre h0 (cells := []) (len := 0) le_rfl
       (getD_cellsBytes_of_le (by simp)) hch rfl
-    rw [this, List.take_of_length_le (by simp [digestCells])]
+    rw [this]
     simp
   · rename_i hk0
     obtain ⟨gaps, cells, -, hl, hcl, hch, q, hq, hrc⟩ := h
@@ -350,7 +350,7 @@ theorem monoLast_walk (hm : MemOk rd) {k : ℕ} (hk : k < 17)
     · have := ChainR.digest hpre h0 (cells := cells)
         (len := 16 * (claimCells * k)) (le_of_eq (by rw [hl]))
         (getD_cellsBytes_of_le (le_of_eq (by rw [hl]))) hch rfl
-      rw [this, List.take_of_length_le (by simp [digestCells]),
+      rw [this,
         show 16 * (claimCells * k) = (cellsBytes cells).length by simp [hl], List.take_length]
     · rw [← hq, hsv, slotStep_eq hk, mul_assoc, ← pow_add]
 
