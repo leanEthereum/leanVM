@@ -29,7 +29,7 @@ import Mathlib.Tactic.Ring
 # The slots at hinted offsets
 
 `AnyQ M J`: an instance `J` of a callee of `child_claim_list_any` over its claim table has a header naming the caller's
-frame `a`, whose cell `5` holds `limit = g^N`; its table parameter is the caller's cell `3`, and its parameter `last_g` the
+frame `a`, whose parameter `2` holds `limit = g^N`; its table parameter is the caller's parameter `0`, and its parameter `last_g` the
 last slot's offset, `last_g · g^slotStride = g^(slotStride·N)`. `anyQ_all`: at every honest instance (`AnyOk`, the
 checks), by `insts_all`: `child_claim_list_any` computes `last_g` from its `limit`, a power of `g` (`expCarryQ_all`), and a
 loop's tail call keeps its header and both parameters.
@@ -46,6 +46,7 @@ open LeanVM.Guest.B1.Digest (cclNames rc_sound)
 open LeanVM.Guest.CoreMode (slotStride cmK cmCell CmReads setG setG_eq vw)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
+open LeanVM.Compiler (argBase)
 
 @[expose] public section
 
@@ -58,12 +59,13 @@ def anyCallees : List FnId := anyLoops ++ cclNames
 /-- A callee's parameters holding the table and the last slot's offset. -/
 def anyPos (f : FnId) : ℕ × ℕ := if anyLoops.contains f then (2, 4) else (1, 3)
 
-/-- **An instance over its caller's table**: the caller's frame `a`, `limit = g^N` at its cell `5`, the table at its cell
-`3`, the last slot's offset. -/
+/-- **An instance over its caller's table**: the caller's frame `a`, `limit = g^N` in its parameter `2` (the cell
+`argBase + 2`), the table in its parameter `0`, the last slot's offset. -/
 def AnyQ (M : ℕ → E) (J : Inst) : Prop :=
   ∀ f σ bufs kids, J.t = .node f σ bufs kids → f ∈ anyCallees → ∀ fn, coreProgram.find? f = some fn →
-    ∃ a N l, J.hdr.2 = ofK (addressOfIndex a) ∧ a + 5 < maxCells ∧ M (a + 5) = gen ^ N ∧ N < 2 ^ 33 ∧
-      (fn.params.map σ)[(anyPos f).1]? = some (M (a + 3)) ∧ (fn.params.map σ)[(anyPos f).2]? = some l ∧
+    ∃ a N l, J.hdr.2 = ofK (addressOfIndex a) ∧ a + (argBase + 2) < maxCells ∧ M (a + (argBase + 2)) = gen ^ N ∧
+      N < 2 ^ 33 ∧
+      (fn.params.map σ)[(anyPos f).1]? = some (M (a + (argBase + 0))) ∧ (fn.params.map σ)[(anyPos f).2]? = some l ∧
       l * gen ^ slotStride = gen ^ (slotStride * N)
 
 /-- A call site of a callee passes the table and `last_g`. -/
@@ -200,15 +202,15 @@ theorem anyQ_step (hO : AnyOk) (hr : r.Ok) :
     have hH := hHk.2 (by rw [hloop]; simp)
     obtain ⟨hk0, hg0⟩ := List.getElem?_eq_some_iff.mp hp0
     obtain ⟨hk2, hg2⟩ := List.getElem?_eq_some_iff.mp hp2
-    obtain ⟨-, hm0⟩ := param_mem hr hI hIt hfI hk0
-    obtain ⟨hlt5, hm2⟩ := param_mem hr hI hIt hfI hk2
-    rw [hg0] at hm0
-    rw [hg2] at hm2
+    obtain ⟨-, htabW⟩ := param_mem hr hI hIt hfI hk0
+    obtain ⟨hlimLt, hlimW⟩ := param_mem hr hI hIt hfI hk2
+    rw [hg0] at htabW
+    rw [hg2] at hlimW
     have hs := Res.calls_sites hsites hw c hc
     simp only [anySiteB, hcf, List.contains_iff_mem.mpr hfm, Bool.not_true, Bool.false_or, Bool.and_eq_true,
       decide_eq_true_eq] at hs
-    refine ⟨I.fp, N, _, by rw [hhdr, hH], hlt5, by rw [hm2, hL], hN, ?_, ?_, any_last hO.origin hw hh hL⟩
-    · rw [hpar, List.getElem?_map, hs.1, Option.map_some, hm0]
+    refine ⟨I.fp, N, _, by rw [hhdr, hH], hlimLt, by rw [hlimW, hL], hN, ?_, ?_, any_last hO.origin hw hh hL⟩
+    · rw [hpar, List.getElem?_map, hs.1, Option.map_some, htabW]
     · rw [hpar, List.getElem?_map, hs.2, Option.map_some]
   · -- a loop's tail call
     obtain rfl : fn = fnI := Option.some.inj (hfn.symm.trans hfI)
@@ -241,11 +243,11 @@ theorem anyQ_step (hO : AnyOk) (hr : r.Ok) :
     simp only [List.getElem?_singleton, ↓reduceIte, Option.some.injEq] at hci
     subst hci
     have hH := hHk.1 ⟨hl, by rw [Res.loop_calls]; simp⟩
-    obtain ⟨a, N, l, hh2, ha5, hm5, hN, h1, h2, hlN⟩ := hQI fI σI bufsI kidsI hIt hfm fn hfn
+    obtain ⟨a, N, l, hh2, haLt, haLim, hN, h1, h2, hlN⟩ := hQI fI σI bufsI kidsI hIt hfm fn hfn
     have hpos : anyPos fI = (2, 4) := by simp only [anyPos, List.contains_iff_mem.mpr hfl, ite_true]
     rw [hpos, hps] at h1 h2
     simp only [List.map_cons, List.getElem?_cons_succ] at h1 h2
-    refine ⟨a, N, l, by rw [hhdr, hH, hh2], ha5, hm5, hN, ?_, ?_, hlN⟩ <;>
+    refine ⟨a, N, l, by rw [hhdr, hH, hh2], haLt, haLim, hN, ?_, ?_, hlN⟩ <;>
       rw [hpos, hpar] <;> simp only [List.map_cons, List.getElem?_cons_succ]
     · exact h1
     · exact h2
@@ -264,15 +266,15 @@ theorem any_inst (hr : r.Ok) (hO : AnyOk) {c : FnId × CmReads × List ℕ}
     (hc : c ∈ CoreMode.Own.child_claim_list_any.cmLoops) {I : Inst}
     (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (ht : I.t = .node c.1 σ bufs kids) {fn : Fn} (hf : coreProgram.find? c.1 = some fn) (hk : cmK fn = some c.2) :
-    ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + 5 < maxCells ∧ ∀ x, CoreMode.cmSub fn x = true →
-      x.Holds (setG σ [refMem r.img (a + 3), refMem r.img (a + 5)]) := by
+    ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (argBase + 2) < maxCells ∧ ∀ x, CoreMode.cmSub fn x = true →
+      x.Holds (setG σ [refMem r.img (a + (argBase + 0)), refMem r.img (a + (argBase + 2))]) := by
   have hB := List.all_eq_true.mp hO.callees c hc
   simp only [anyCalleeB, hf, Bool.and_eq_true] at hB
   obtain ⟨hmem, hB⟩ := hB
-  obtain ⟨a, N, l, hh2, ha5, hm5, hN, h1, h2, hlN⟩ :=
+  obtain ⟨a, N, l, hh2, haLt, haLim, hN, h1, h2, hlN⟩ :=
     anyQ_all hO hr I hI c.1 σ bufs kids ht (List.contains_iff_mem.mp hmem) fn hf
-  refine ⟨a, hh2, ha5, ?_⟩
-  rw [hm5]
+  refine ⟨a, hh2, haLt, ?_⟩
+  rw [haLim]
   split at hB
   swap
   · cases hB
@@ -320,7 +322,7 @@ theorem any_inst (hr : r.Ok) (hO : AnyOk) {c : FnId × CmReads × List ℕ}
     rw [hle, ← pow_add] at hlN
     have e2 := gen_pow_inj (by simp only [slotStride]; omega) (by simp only [slotStride]; omega) hlN
     exact ⟨k, by simp only [slotStride] at e1 e2; omega, hσk⟩
-  have hw' : ∀ k < CoreMode.GB, vw (setG σ [refMem r.img (a + 3), gen ^ N]) k = σ (V.n k) := fun k hk ↦
+  have hw' : ∀ k < CoreMode.GB, vw (setG σ [refMem r.img (a + (argBase + 0)), gen ^ N]) k = σ (V.n k) := fun k hk ↦
     setG_eq (show (V.n k).idx < CoreMode.GB from hk)
   refine cm_holds hk hN ?_ fun x hx ↦ ?_
   · obtain ⟨o, ho⟩ := List.exists_mem_of_ne_nil offs (by rintro rfl; simp at hne)

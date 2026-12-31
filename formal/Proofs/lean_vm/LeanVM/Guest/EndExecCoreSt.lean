@@ -17,9 +17,9 @@ import Clean.Circuit.Explicit
 # The stream-cursor family, sound
 
 At an honest instance of a stream-cursor loop (`stK`, each its function's own, `FnReg.stLoops`) its header names its
-caller's frame `a`, whose parameter `D` (its cell `3 + D`) is the proof stream, and the cursor the body loads from its
-record is `M (a + (3 + D))·g^q` with room for an iteration's words (`EndExec.StLoopOk`, proved by the loop's function);
-with its ghost word that stream (`setG σ [M (a + (3 + D))]`), each read of the family (`stSub`) lies in the stream,
+caller's frame `a`, whose parameter `D` (its cell `argBase + D`) is the proof stream, and the cursor the body loads from its
+record is `M (a + (argBase + D))·g^q` with room for an iteration's words (`EndExec.StLoopOk`, proved by the loop's function);
+with its ghost word that stream (`setG σ [M (a + (argBase + D))]`), each read of the family (`stSub`) lies in the stream,
 `q + c < 4096` (`stSub_holds`; `st_inst`, `EndExecCore`). `stK_mlK`, `cmK_mlK`, `cmK_stK`: the ghost families'
 functions are distinct, by their registries.
 -/

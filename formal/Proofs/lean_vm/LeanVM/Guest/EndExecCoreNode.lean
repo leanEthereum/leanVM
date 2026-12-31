@@ -44,7 +44,7 @@ caller's own or the value it owns).
 
 `instFacts_of`: at an honest instance of a function passing `famB`, every field of
 `HeapModed.InstFacts` at its ghost words. `kidCtx_ghosts`: an entered callee's ghost words are its
-caller's monomials at the call (`kidG`): the header names the caller's frame, whose cell `3 + p` holds
+caller's monomials at the call (`kidG`): the header names the caller's frame, whose cell `argBase + p` holds
 its parameter `p`, or, at a loop's tail call, keeps the loop's; a passed stream's word is passed
 down by construction (`LkW`). `nodeFacts_allAt`: the honest tree, every node at its ghost words,
 `main` at none.
@@ -59,6 +59,7 @@ open LeanVM.Guest.CoreMode (CFun CRes HCert HSig CCell CIdx ResF EntryF GwOk GwR
 open LeanVM.Guest.Bridge (stmtsOf evsC walk_callS walk_atomS)
 open LeanVM.Guest.HeapModed (InstFacts NodeFacts kidG withGhosts withGhosts_eq)
 open LeanVM.Prover.Exec
+open LeanVM.Compiler (argBase)
 
 @[expose] public section
 
@@ -66,10 +67,10 @@ variable {κ : ℕ}
 
 /-! ## Ghost words -/
 
-/-- **The word of parameter `p` in the frame whose address a header word names**, its cell `3 + p` (`0` past the
+/-- **The word of parameter `p` in the frame whose address a header word names**, its cell `argBase + p` (`0` past the
 memory). -/
 noncomputable def hdrW (img : MemoryImage κ) (h : E) (p : ℕ) : E :=
-  (img.read (h.limb 0 * addressOfIndex (3 + p))).getD 0
+  (img.read (h.limb 0 * addressOfIndex (argBase + p))).getD 0
 
 /-- **An instance's ghost words**: the values of its body the registry lists (`FnReg.vgLoops`), its own
 parameter words (`HSig.gw`) at its valuation, or the words of the parameters `ghostPs` in the frame its header names. -/
@@ -107,7 +108,7 @@ theorem ghostsAt_none {r : PRef} {hc : FnId → HCert} {J : Inst} {g : List E} (
   simp only [GhostsAt, h]
 
 theorem hdrW_ofK (img : MemoryImage κ) (a p : ℕ) :
-    hdrW img (ofK (addressOfIndex a)) p = (img.read (addressOfIndex a * addressOfIndex (3 + p))).getD 0 := by
+    hdrW img (ofK (addressOfIndex a)) p = (img.read (addressOfIndex a * addressOfIndex (argBase + p))).getD 0 := by
   simp [hdrW]
 
 /-- A word of the memory by its index, through its address. -/
@@ -123,9 +124,10 @@ theorem getD_read (hκ : κ ≤ 28) (img : MemoryImage κ) {n : ℕ} (hn : n < 2
       cases this
     · rfl
 
-theorem hdrW_ref (hκ : κ ≤ 28) (img : MemoryImage κ) {a p : ℕ} (h : a + (3 + p) < maxCells) :
-    hdrW img (ofK (addressOfIndex a)) p = refMem img (a + (3 + p)) := by
-  rw [hdrW_ofK, show addressOfIndex a * addressOfIndex (3 + p) = addressOfIndex (a + (3 + p)) by simp [pow_add]]
+theorem hdrW_ref (hκ : κ ≤ 28) (img : MemoryImage κ) {a p : ℕ} (h : a + (argBase + p) < maxCells) :
+    hdrW img (ofK (addressOfIndex a)) p = refMem img (a + (argBase + p)) := by
+  rw [hdrW_ofK,
+    show addressOfIndex a * addressOfIndex (argBase + p) = addressOfIndex (a + (argBase + p)) by simp [pow_add]]
   exact getD_read hκ img (by unfold maxCells LeanVM.Parameters.Whir.maxLogStack at h; omega)
 
 /-- A loop's tail call passes its own ghost words: the monomials of its ghost values. -/
@@ -792,7 +794,7 @@ theorem instFacts_of (hr : r.Ok) {hc : FnId → HCert} {xc : List ℕ} {pows : E
       obtain ⟨a, ha, hd, hsub⟩ := CoreMode.FnReg.cmLoops_ok (fn.id, p) (CoreMode.lookup_memL hcm) hr I hI σ
         bufs kids (by rw [hname]; exact ht) fn (by rw [hname]; exact hf) hcm
       have hds : ghostPs f = p.2 := by rw [← hname]; exact CoreMode.ghostPs_cm hcm
-      have hg : (ghostPs f).map (hdrW r.img I.hdr.2) = p.2.map fun d ↦ refMem r.img (a + (3 + d)) := by
+      have hg : (ghostPs f).map (hdrW r.img I.hdr.2) = p.2.map fun d ↦ refMem r.img (a + (argBase + d)) := by
         rw [hds, ha]
         exact List.map_congr_left fun d hdm ↦ hdrW_ref hκ r.img (hd d hdm)
       rw [hg]
@@ -812,10 +814,10 @@ theorem instFacts_of (hr : r.Ok) {hc : FnId → HCert} {xc : List ℕ} {pows : E
     | none =>
     cases hmk : mlK fn with
     | some p =>
-      obtain ⟨a, ha, ha3, hsub⟩ := CoreMode.FnReg.mlLoops_ok (fn.id, p) (CoreMode.lookup_memL hmk) hr I hI σ
+      obtain ⟨a, ha, haLt, hsub⟩ := CoreMode.FnReg.mlLoops_ok (fn.id, p) (CoreMode.lookup_memL hmk) hr I hI σ
         bufs kids (by rw [hname]; exact ht) fn (by rw [hname]; exact hf) hmk
       have hds : ghostPs f = [0] := by rw [← hname]; exact CoreMode.ghostPs_ml hcm hsk hmk
-      rw [hds, ha, List.map_singleton, hdrW_ref hκ r.img (p := 0) ha3]
+      rw [hds, ha, List.map_singleton, hdrW_ref hκ r.img (p := 0) haLt]
       exact resOkF_instG hr hI ht hf hres hx (hag _) hsub
         (fun x hx ↦ by cases x <;> simp [stSub, hsk] at hx)
         (fun x hx ↦ by rw [CoreMode.cmSub_none hcm] at hx; cases hx) (hvx _) (vgOpen _) (lkOpen _ _)

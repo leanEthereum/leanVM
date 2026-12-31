@@ -38,9 +38,11 @@ argument and return counts are the decoder's literal tables
   reaches, within the fuel. `steps_lt_replayFuel`: a halting run from `(g^0, 1)` takes fewer
   than `2^128` steps (it never repeats a state, `run_injective`), so the replay
   with `replayFuel = 2^128` sees every state of a valid execution.
-* `selfTest_iff`: the decided test is the back end's precondition `World.Pre` but for the jump
-  table, which the run writes first, and what callers are asked for (`guestUc`), which reads only
-  the argument words, so it carries over between frames of one call.
+* `selfTest_iff`: the decided test is the clause of the back end's precondition `World.Pre` on the
+  frame alone, that it holds its own frame pointer. That the function is not `main` and that the
+  jump table is written (the run writes it first) do not depend on the frame, and what callers are
+  asked for (`guestUc`) reads only the argument words, so `World.Pre` carries over between frames
+  of one call.
 * **`unfoldsV_replay`** (`Located/ReplayUnfolds.lean`, after the kernel's checks of the windows,
   which give the jump table): on a valid execution, the located relation `RLg` unfolds along the
   replayed frame map: the frame the replay finds is one the run entered, so the callee's contract
@@ -197,21 +199,20 @@ end Replay
 
 /-! ## The self test, decided -/
 
-/-- **Function `j`'s self test at frame `fp`**: `j` is not `main` (`2 ≤ j`), and its frame holds
-its own pointer, in cell `2`. The back end's precondition `World.Pre` but for the jump table, which
-the run writes first, and what its callers are asked for (`guestUc`), which reads only the argument
-words. -/
-def selfTest (rd : K → Option E) (j : ℕ) (fp : K) : Bool :=
-  decide (2 ≤ j) && decide (wordWith rd fp 2 = ofK fp)
+/-- **The self test of the frame `fp`**: it holds its own frame pointer, in cell `Compiler.selfFp`.
+Of the back end's precondition `World.Pre`, the one clause on the frame alone: that the function is
+not `main` and that its jump table is written do not depend on the frame, and what its callers are
+asked for (`guestUc`) reads only the argument words, which `enteredTest` compares. -/
+def selfTest (rd : K → Option E) (fp : K) : Bool :=
+  decide (wordWith rd fp Compiler.selfFp = ofK fp)
 
 section Tests
 
 variable {κ : ℕ} {L : MemoryImage κ} {fp : K}
 
-/-- **The decided test is the back end's own pointer**, of a function other than `main`. -/
-theorem selfTest_iff {j : ℕ} :
-    selfTest L.read j fp = true ↔ 2 ≤ j ∧ Compiler.wd L fp 2 = ofK fp := by
-  simp only [selfTest, Bool.and_eq_true, decide_eq_true_eq]
+/-- **The decided test is the back end's**: the frame holds its own frame pointer. -/
+theorem selfTest_iff : selfTest L.read fp = true ↔ Compiler.wd L fp Compiler.selfFp = ofK fp := by
+  simp only [selfTest, decide_eq_true_eq]
   rfl
 
 end Tests
@@ -223,9 +224,10 @@ end Tests
 words are `args` and `rets`. -/
 def enteredTest (rd : K → Option E) (f : FnId) (args rets : List E) (r : Registers K)
     (j : ℕ) : Bool :=
-  decide (r.pc = addressOfIndex (guestEntries.getD j 0)) && decide (j = f) && selfTest rd j r.fp &&
-    decide (wordsWith rd r.fp 3 (guestArgCounts.getD j 0) = args) &&
-    decide (wordsWith rd r.fp (3 + guestArgCounts.getD j 0) (guestRetCounts.getD j 0) = rets)
+  decide (r.pc = addressOfIndex (guestEntries.getD j 0)) && decide (j = f) && selfTest rd r.fp &&
+    decide (wordsWith rd r.fp Compiler.argBase (guestArgCounts.getD j 0) = args) &&
+    decide
+      (wordsWith rd r.fp (Compiler.argBase + guestArgCounts.getD j 0) (guestRetCounts.getD j 0) = rets)
 
 /-- **The first frame of `states` at which function `f` was entered on `args`, `rets`**. -/
 def firstEntered (states : List (Registers K)) (rd : K → Option E) (f : FnId)

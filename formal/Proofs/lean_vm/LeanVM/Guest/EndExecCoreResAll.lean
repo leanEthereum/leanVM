@@ -33,6 +33,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Mem
 open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam idxC baseC vw stK stSub setG)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
+open LeanVM.Compiler (argBase)
 
 public section
 
@@ -71,8 +72,8 @@ cursor lie in the stream, its caller's parameter `D`, its ghost word that stream
 theorem st_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {D v S : ℕ} (hk : stK fn = some (D, v, S)) :
-    ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (3 + D) < maxCells ∧
-      ∀ x, stSub fn x = true → x.Holds (setG σ [refMem r.img (a + (3 + D))]) := by
+    ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (argBase + D) < maxCells ∧
+      ∀ x, stSub fn x = true → x.Holds (setG σ [refMem r.img (a + (argBase + D))]) := by
   have hname : fn.id = f := Program.id_of_find? hf
   obtain ⟨hv, hst⟩ := CoreMode.FnReg.stLoops_ok _ (CoreMode.lookup_memL hk)
   rw [hname] at hst

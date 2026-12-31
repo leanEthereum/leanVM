@@ -202,7 +202,7 @@ theorem W0_agree : Complete.AgreeOn coreProgram Deployed.fs W0.fsB W0.cellB W0.c
   rw [traced_core hi] at ht
   have hp := congrArg (·.params.length) (coreProgram_getElem hi)
   rw [Deployed.fs_tailKey hix, ht]
-  unfold World.tailB tailN
+  unfold World.tailB tailN argBase
   rw [traced_core hi]
   omega
 

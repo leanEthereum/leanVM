@@ -32,7 +32,7 @@ function (`firstEntered`), and B1's `gLog` searches the `2^34` powers. Here:
 * **The entries, indexed once.** `pcTable`: each entry pc to the functions entered there.
   `entryTable pre states rd`: from the call key `(j, args, rets)` (the callee by its index,
   the words by their limbs, `callKey`) to the frame of the first state at which
-  function `j` was entered on those words with `pre` holding, a sorted map
+  function `j` was entered on those words, its frame passing the test `pre`, a sorted map
   (`Extraction.Fast.SortedMap`, the extractor's) built in one pass over the states.
   `entryTable_get?`: with `pre = selfTest rd` it answers as `firstEntered`. `frameVFast`, the frame
   map reading the table, and **`frameVWith_eq_frameVFast`**: it is `frameVWith`.
@@ -212,19 +212,19 @@ theorem mem_pcTable {pc : K} {j : ℕ} :
 
 /-- The key under which state `r`, at function `j`'s entry, files its frame. -/
 def entryKey (rd : Reader) (r : Registers K) (j : ℕ) : CallKey :=
-  callKey j (wordsWith rd r.fp 3 (guestArgCounts.getD j 0))
-    (wordsWith rd r.fp (3 + guestArgCounts.getD j 0) (guestRetCounts.getD j 0))
+  callKey j (wordsWith rd r.fp Compiler.argBase (guestArgCounts.getD j 0))
+    (wordsWith rd r.fp (Compiler.argBase + guestArgCounts.getD j 0) (guestRetCounts.getD j 0))
 
-/-- The table with state `r` filed: under the key of each function entered at `r` whose test `pre`
-holds there, `r`'s frame, unless the key has one. -/
-def fileState (pre : ℕ → K → Bool) (rd : Reader) (m : SortedMap CallKey K)
+/-- The table with state `r` filed: under the key of each function entered at `r`, `r`'s frame if
+it passes the test `pre`, unless the key has one. -/
+def fileState (pre : K → Bool) (rd : Reader) (m : SortedMap CallKey K)
     (r : Registers K) : SortedMap CallKey K :=
   (pcTable.getD (laneCode r.pc) []).foldl
-    (fun m j ↦ if pre j r.fp then insertIfNew m (entryKey rd r j) r.fp else m) m
+    (fun m j ↦ if pre r.fp then insertIfNew m (entryKey rd r j) r.fp else m) m
 
 /-- **The entries of the states, indexed**: from a call's key to the frame of the first state at
-which a function of that key was entered, `pre` holding. -/
-def entryTable (pre : ℕ → K → Bool) (states : List (Registers K)) (rd : Reader) :
+which a function of that key was entered, its frame passing the test `pre`. -/
+def entryTable (pre : K → Bool) (states : List (Registers K)) (rd : Reader) :
     SortedMap CallKey K :=
   states.foldl (fileState pre rd) .empty
 
@@ -246,20 +246,20 @@ theorem get?_insertIfNew (m : SortedMap CallKey K) (k k' : CallKey) (v : K) :
     · simp [hx]
 
 /-- What state `r` files under `k`. -/
-def stateHit (pre : ℕ → K → Bool) (rd : Reader) (r : Registers K) (k : CallKey) :
+def stateHit (pre : K → Bool) (rd : Reader) (r : Registers K) (k : CallKey) :
     Option K :=
-  if (pcTable.getD (laneCode r.pc) []).any (fun j ↦ pre j r.fp && decide (entryKey rd r j = k))
+  if (pcTable.getD (laneCode r.pc) []).any (fun j ↦ pre r.fp && decide (entryKey rd r j = k))
   then some r.fp else none
 
-theorem get?_fileState (pre : ℕ → K → Bool) (rd : Reader) (r : Registers K) (k : CallKey) :
+theorem get?_fileState (pre : K → Bool) (rd : Reader) (r : Registers K) (k : CallKey) :
     ∀ (js : List ℕ) (m : SortedMap CallKey K),
-      (js.foldl (fun m j ↦ if pre j r.fp then insertIfNew m (entryKey rd r j) r.fp else m) m).get? k =
-        (m.get? k).or (if js.any (fun j ↦ pre j r.fp && decide (entryKey rd r j = k))
+      (js.foldl (fun m j ↦ if pre r.fp then insertIfNew m (entryKey rd r j) r.fp else m) m).get? k =
+        (m.get? k).or (if js.any (fun j ↦ pre r.fp && decide (entryKey rd r j = k))
           then some r.fp else none)
   | [], m => by simp
   | j :: js, m => by
     rw [List.foldl_cons, get?_fileState pre rd r k js]
-    by_cases hp : pre j r.fp = true
+    by_cases hp : pre r.fp = true
     · rw [ite_eq_left hp, get?_insertIfNew]
       by_cases hk : entryKey rd r j = k
       · simp only [hk, ↓reduceIte, List.any_cons, hp, decide_true, Bool.and_self, Bool.true_or]
@@ -270,7 +270,7 @@ theorem get?_fileState (pre : ℕ → K → Bool) (rd : Reader) (r : Registers K
       simp [hp]
 
 set_option maxRecDepth 100000 in
-theorem get?_entryTable_foldl (pre : ℕ → K → Bool) (rd : Reader) (k : CallKey) :
+theorem get?_entryTable_foldl (pre : K → Bool) (rd : Reader) (k : CallKey) :
     ∀ (states : List (Registers K)) (m : SortedMap CallKey K),
       (states.foldl (fileState pre rd) m).get? k =
         (m.get? k).or (states.findSome? fun r ↦ stateHit pre rd r k)
@@ -279,7 +279,7 @@ theorem get?_entryTable_foldl (pre : ℕ → K → Bool) (rd : Reader) (k : Call
     rw [List.foldl_cons, get?_entryTable_foldl pre rd k states, fileState, get?_fileState,
       List.findSome?_cons, stateHit]
     by_cases hA : (pcTable.getD (laneCode r.pc) []).any
-        (fun j ↦ pre j r.fp && decide (entryKey rd r j = k)) = true
+        (fun j ↦ pre r.fp && decide (entryKey rd r j = k)) = true
     · rw [ite_eq_left hA]
       cases m.get? k <;> rfl
     · rw [ite_eq_right hA]
@@ -287,7 +287,7 @@ theorem get?_entryTable_foldl (pre : ℕ → K → Bool) (rd : Reader) (k : Call
 
 theorem any_entry_eq (rd : Reader) (r : Registers K) (f : FnId) (args rets : List E) :
     ((pcTable.getD (laneCode r.pc) []).any fun j ↦
-        selfTest rd j r.fp && decide (entryKey rd r j = callKey f args rets)) =
+        selfTest rd r.fp && decide (entryKey rd r j = callKey f args rets)) =
       (List.range nFns).any (enteredTest rd f args rets r) := by
   apply Bool.eq_iff_iff.mpr
   rw [List.any_eq_true, List.any_eq_true]
@@ -321,7 +321,7 @@ theorem entryTable_get? (states : List (Registers K)) (rd : Reader) (f : FnId) (
 
 /-- **The replayed frame map, read off the table** built once from the states, with the test
 `pre`. -/
-def frameVFast (pre : ℕ → K → Bool) (states : List (Registers K)) (rd : Reader) :
+def frameVFast (pre : K → Bool) (states : List (Registers K)) (rd : Reader) :
     FrameMap :=
   let table := entryTable pre states rd
   fun f args rets ↦ match table.get? (callKey f args rets) with

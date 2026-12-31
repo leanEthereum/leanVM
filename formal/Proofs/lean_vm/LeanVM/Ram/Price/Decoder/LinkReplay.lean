@@ -16,8 +16,8 @@ import Std.Tactic.BVDecide.Normalize.Prop
 On a dictionary whose lane values are words (`LanesSmall`):
 
 * the unchecked step (`stepRC_le`): `5700`;
-* **a function's self test** (`selfRC_le`): the word of the frame's cell `2` compared with the
-  frame's pointer: `4000`.
+* **a frame's self test** (`selfRC_le`): the word of the frame's cell `Compiler.selfFp` compared with
+  the frame pointer: `4000`.
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -53,9 +53,8 @@ theorem stepRC_le (hd : LanesSmall d) (hκ : κ < 64) (L : MemoryImage κ) (prog
         rcases rdR d L (r.fp * of) <;> simp only [] <;> dl_omega
     all_goals (simp only []; bound_ops; dl_omega)
 
-/-- **A function's self test**: `4000`. -/
-theorem selfRC_le (hd : LanesSmall d) (hκ : κ < 64) (L : MemoryImage κ) (fp : K) (j : ℕ) :
-    selfRC.price d L fp j ≤ 4000 := by
+/-- **A frame's self test**: `4000`. -/
+theorem selfRC_le (hd : LanesSmall d) (hκ : κ < 64) (L : MemoryImage κ) (fp : K) : selfRC.price d L fp ≤ 4000 := by
   have hw := wordRC_le hd hκ L (fp * Parameters.g * Parameters.g)
   rw [selfRC.price_eq]
   bound_ops
@@ -198,7 +197,7 @@ theorem fileOne_c0_le (hd : LanesSmall d) (he : EntOK d) (hκ : κ < 64) (L : Me
     LeanVM.Guest.DecodeR.fileOne.c0.price d L r j ≤ 140000 := by
   have h1 := entryAddrRC_le hd hκ L r.fp hj
   have h2 := dict_entry_le d L r.fp hj
-  have h3 := selfRC_le hd hκ L r.fp j
+  have h3 := selfRC_le hd hκ L r.fp
   have hv : d.get (entryAddrR d L r.fp j) ≤ 2 ^ 64 := by rw [entryAddrR_eq]; exact he _
   have := laneCode_lt64 r.fp
   rw [LeanVM.Guest.DecodeR.fileOne.c0.price_eq]
