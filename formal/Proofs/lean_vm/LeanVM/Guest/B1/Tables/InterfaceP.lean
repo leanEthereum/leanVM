@@ -223,6 +223,18 @@ def sideKappaSrc : List ℕ := blockKappaSrc.take (sideBlockStart.getD 1 0)
 /-- `N_BLOCKS`. -/
 abbrev nBlocks : ℕ := guest_const% N_BLOCKS
 
+/-- A push or pull side's blocks: the framework's four, then the tables' flushes. -/
+abbrev nSideBlocks : ℕ := sideBlockStart.getD 1 0
+
+/-- A push or pull side's table blocks. -/
+abbrev nTableBlocks : ℕ := nSideBlocks - 4
+
+/-- The count side's first block. -/
+abbrev countBlock0 : ℕ := sideBlockStart.getD 2 0
+
+/-- The count side's blocks. -/
+abbrev nCountBlocks : ℕ := nBlocks - countBlock0
+
 /-- `BLOCK_GROUP_START`: each block group's first block, then `N_BLOCKS` (the groups' count
 `nBlockGroups`, each side's first group `sideGroupStart` and the tables' offsets `rankKeysAt`,
 `sideTabAt`, `winTabAt` are `Guest/ExpTables`'). -/

@@ -654,11 +654,8 @@ theorem aggregate_claims_completeAtTBR (fs : FnId → ℕ) (cert : FnId → V �
       reads_of_memL hTO (by simp [takenOuts])
     have hmem := aggMem_of_memL hB hS0 hSN hSl (reads_of_memL hLin hdst)
     have hcw' := hcw rd hLin
-    have hp4 : (aggAbs cs).pend.length = 4 := by
-      have hrowm : aggRow cs m = aggAbs cs := by rw [aggRow, List.take_of_length_le (by omega)]; rfl
-      rw [← hrowm]; exact aggRow_pend hcw' m (by omega)
     have hW := aggW_complete (cpi := cpi) (cf := cfresh) (cc := ccarried) (tf := ofK (addressOfIndex q)) (by omega)
-      hcl hrl hb hp4 hmem
+      hcl hrl hb hmem
     obtain ⟨σ, hp, hpins, hh⟩ := aggW_val ((aggW_iff _ rd _ _ _ _ _ _ _).mpr hW)
     have v := pin_val hpins
     have a : ∀ i (hi : i < 5), σ (prm i) = [gen ^ m, cpi, cfresh, ccarried, gen ^ ds].getD i 0 :=

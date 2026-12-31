@@ -86,7 +86,7 @@ theorem addM8 {x : BitVec 64} (h : 8 ≤ x.toNat) :
 theorem shiftCount3 : shiftCount .W64 (BitVec.ofNat 64 3) = 3 := rfl
 
 /-- `x >> 3 + 1` of `x = 8 n - 8`. -/
-theorem shr_add (x : BitVec 64) (n : Nat) (hm : x.toNat = 8 * n - 8) (h1 : 1 ≤ n) (hn : n ≤ 99) :
+theorem shr_add (x : BitVec 64) (n : Nat) (hm : x.toNat = 8 * n - 8) (h1 : 1 ≤ n) (hn : n ≤ 98) :
     (BinOp.apply .add .W64 (BinOp.apply .shr .W64 x (BitVec.ofNat 64 3))
       (BitVec.ofNat 64 1)).toNat = n := by
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_add]
@@ -109,19 +109,19 @@ theorem e8n_eval {n : Nat} (h : (env.regs .r15).toNat = n) :
   omega
 
 theorem eM8_eval {n : Nat} (h : env.regs .rbp = BitVec.ofNat 64 (8 * n)) (h1 : 1 ≤ n)
-    (hn : n ≤ 99) : (eM8.eval env).toNat = 8 * n - 8 := by
+    (hn : n ≤ 98) : (eM8.eval env).toNat = 8 * n - 8 := by
   have hr : (env.regs .rbp).toNat = 8 * n := by rw [h, lit_toNat (by omega)]
   show (BinOp.apply .add .W64 (env.regs .rbp) (BitVec.ofNat 64 18446744073709551608)).toNat = _
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [addM8 (by omega), hr]
 
 theorem eN_eval {n : Nat} (h : env.regs .rbp = BitVec.ofNat 64 (8 * n)) (h1 : 1 ≤ n)
-    (hn : n ≤ 99) : (eN.eval env).toNat = n := by
+    (hn : n ≤ 98) : (eN.eval env).toNat = n := by
   rw [eN_def]
   exact shr_add _ n (eM8_eval h h1 hn) h1 hn
 
 theorem rax4_eval {n : Nat} (h : env.regs .rbp = BitVec.ofNat 64 (8 * n)) (h1 : 1 ≤ n)
-    (hn : n ≤ 99) :
+    (hn : n ≤ 98) :
     ((Sym.bin .and .W32 (.un .trunc .W32 eN) (.lit 7)).eval env).toNat = n % 8 := by
   have he := eN_eval h h1 hn
   show (BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (eN.eval env)) (BitVec.ofNat 64 7)).toNat = _
@@ -131,7 +131,7 @@ theorem rax4_eval {n : Nat} (h : env.regs .rbp = BitVec.ofNat 64 (8 * n)) (h1 : 
     show 7 % 2 ^ 32 = 7 from rfl]
   exact and7 ⟨n, by omega⟩
 
-theorem rdx7_eval {n : Nat} (h : (env.regs .rdx).toNat = n) (hn : n ≤ 99) :
+theorem rdx7_eval {n : Nat} (h : (env.regs .rdx).toNat = n) (hn : n ≤ 98) :
     ((Sym.bin .and .W64 (.reg .rdx) (.lit 18446744073709551608)).eval env).toNat =
       n / 8 * 8 := by
   show (BinOp.apply .and .W64 (env.regs .rdx) (BitVec.ofNat 64 18446744073709551608)).toNat = _

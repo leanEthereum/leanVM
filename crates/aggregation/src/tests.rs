@@ -225,7 +225,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (25, "903963ccf846e4e212d8b31e1dfa717598deeae155ec9cc477181595cba8eb1f"),
+        (25, "b075aa0edd117edd607444ebeb9782e7b1d7adf894cbe100911aa5421cf7a732"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -2888,7 +2888,7 @@ fn lean_pcs_open_refuses_forgeries(n: usize) {
         }
     }
     // Only its leaf's hash pins a cell of a level-0 row, here the first walked, each limb where the hash takes it: a
-    // lane where the leaf's node meets the tree, the top limb in the sponge. Cells 8 and 25 are in two blocks each.
+    // lane where the leaf's node meets the tree, the top limb in the sponge. Cells 8 and 25 are in two blocks each, a half in each.
     for cell in [0, 7, 8, 9, 16, 17, 24, 25, 26, 31] {
         for limb in 0..3 {
             let refused = lean_pcs_leaf_refusal(&leaf, &|hints| {
@@ -2897,7 +2897,7 @@ fn lean_pcs_open_refuses_forgeries(n: usize) {
             let refused = refused.unwrap_or_else(|| panic!("n = {n}: cell {cell}, limb {limb}"));
             let at = refused_source(&refused);
             let pinned = match limb {
-                2 => refused.contains("lean_pcs_leaf0") && at.0 == "spongeBlocks" && at.1.starts_with("keccak_row "),
+                2 => at.0 == "leanPcsLeaf0" && at.1.starts_with("keccak_cells "),
                 _ => at == ("leanPcsReach", "node[GEN ^ j] := top[GEN ^ j]"),
             };
             assert!(pinned, "n = {n}: cell {cell}, limb {limb}: {refused}");
@@ -2922,10 +2922,10 @@ fn lean_pcs_open_refuses_forgeries(n: usize) {
                     };
                 });
             }
-            // The parent's hash takes each child's first cell with nothing below its first lane.
+            // The parent's hash takes each child's first cell with nothing above its first lane.
             if flag(node / 2) {
-                refuses(&format!("level {level} node {node}'s low limb"), &|hints| {
-                    hints.entry_mut("lean_pcs_caps", level)[3 * (node - 1)] += F192::ONE;
+                refuses(&format!("level {level} node {node}'s middle limb"), &|hints| {
+                    hints.entry_mut("lean_pcs_caps", level)[3 * (node - 1)] += F192::new(0, 1, 0);
                 });
             }
             if flag(node / 2) && rand::Rng::random_range(&mut rng, 0..8) == 0 {
@@ -2936,9 +2936,9 @@ fn lean_pcs_open_refuses_forgeries(n: usize) {
             }
         }
         assert_eq!(nodes.len(), 3 * ((2 << shape.cap) - 1));
-        // The root's first cell holds its first lane in its high limb: a low limb is refused.
-        refuses(&format!("level {level} root's low limb"), &|hints| {
-            hints.entry_mut("lean_pcs_caps", level)[0] += F192::ONE;
+        // The root's first cell holds its first lane alone: a middle limb is refused.
+        refuses(&format!("level {level} root's middle limb"), &|hints| {
+            hints.entry_mut("lean_pcs_caps", level)[0] += F192::new(0, 1, 0);
         });
     }
     // A query's slot: another query's, one past the level's, and every other tie.
