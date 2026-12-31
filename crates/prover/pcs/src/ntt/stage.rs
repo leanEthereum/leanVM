@@ -1,6 +1,7 @@
 //! The lane-major message: its transpose, and the stage a gathered first pass fills from it.
 
 use std::mem::MaybeUninit;
+use std::ops::Range;
 
 use primitives::field::F64;
 use primitives::stream::Stream;
@@ -84,6 +85,41 @@ pub(super) fn transpose_lane_major(
 /// Residues a lane-major first pass takes at once, as a log: one cache line of a lane block.
 pub(super) const LOG_BATCH: usize = 3;
 pub(super) const BATCH: usize = 1 << LOG_BATCH;
+
+/// Whether a task of a pass over a lane-major message takes one octet of lanes of a batch of residues, not every
+/// octet: on aarch64, where small tasks let the last ones end together on cores of unequal speeds.
+const SPLIT_OCTETS: bool = cfg!(target_arch = "aarch64");
+
+/// The tasks of a pass over `batches` batches of residues of a lane-major message, of `octets` octets of lanes each.
+pub(super) fn octet_tasks(batches: usize, octets: usize) -> usize {
+    if SPLIT_OCTETS { batches * octets } else { batches }
+}
+
+/// The octets and batches of tasks `lo..hi` of [`octet_tasks`] in two nested loops: each value of the outer loop
+/// with its range of the inner loop. The outer loop takes the batches if `batches_outer`, else the octets.
+///
+/// - Without [`SPLIT_OCTETS`], task `k` is batch `k` with every octet.
+/// - With it, task `k` is octet `k / batches` of batch `k % batches`, and the tasks come in order: with the batches
+///   outer, each value of the outer loop has a range of one octet.
+pub(super) fn octet_runs(
+    lo: usize,
+    hi: usize,
+    batches: usize,
+    octets: usize,
+    batches_outer: bool,
+) -> impl Iterator<Item = (usize, Range<usize>)> {
+    let outer = match (SPLIT_OCTETS, batches_outer) {
+        (_, true) => lo..hi,
+        (true, false) => lo / batches..hi.div_ceil(batches),
+        (false, false) => 0..octets,
+    };
+    outer.map(move |o| match (SPLIT_OCTETS, batches_outer) {
+        (true, true) => (o % batches, o / batches..o / batches + 1),
+        (true, false) => (o, lo.saturating_sub(o * batches)..batches.min(hi - o * batches)),
+        (false, true) => (o, 0..octets),
+        (false, false) => (o, lo..hi),
+    })
+}
 
 /// The transpose of a lane-major message through a stage, for one gathered pass.
 ///

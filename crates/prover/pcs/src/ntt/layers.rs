@@ -45,7 +45,10 @@ impl AdditiveNttF64 {
             // A block's index in the whole domain, which picks its twiddle.
             let global = |block_in_buf: usize| sub_idx * num_blocks_in_buf + block_in_buf;
 
-            let radix = radix_layers(log_d - layer);
+            let radix = match live {
+                None => radix_layers(log_d - layer),
+                Some(rows) => live_radix(rows, log_d, layer),
+            };
             if radix == 3 {
                 // One radix-8 sweep.
                 let eighth = block_size >> 3;
@@ -114,6 +117,21 @@ fn for_each_block(num_blocks: usize, log_rows: usize, live: Option<&[usize]>, mu
             .chunk_by(|a, b| a >> log_rows == b >> log_rows)
             .for_each(|run| f(run[0] >> log_rows)),
     }
+}
+
+/// How many layers the next sweep fuses over the blocks of layer `layer` that hold a row of `live` (sorted): the most,
+/// up to three, whose blocks at the sweep's last layer all hold one.
+///
+/// - A sweep runs its layers on the whole of each block it takes, so a layer whose blocks are partly dead is better
+///   left to the next sweep, which skips the dead ones.
+/// - The arithmetic is exact, so any grouping of the layers gives the same words.
+fn live_radix(live: &[usize], log_d: usize, layer: usize) -> usize {
+    let blocks = |l: usize| live.chunk_by(|a, b| a >> (log_d - l) == b >> (log_d - l)).count();
+    let first = blocks(layer);
+    (2..=(log_d - layer).min(3))
+        .rev()
+        .find(|&r| blocks(layer + r - 1) == first << (r - 1))
+        .unwrap_or(1)
 }
 
 /// How many layers the next sweep fuses, with `left` layers still to run.
