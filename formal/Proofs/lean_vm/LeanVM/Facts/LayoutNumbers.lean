@@ -26,28 +26,28 @@ namespace LeanVM.Protocol.Verifier
 @[expose] public section
 
 /-- The tables' columns. -/
-kernel_lit compiled nTableCols : Nat := tableWidths.sum
+kernel_lit nTableCols : Nat := tableWidths.sum
 
 /-- The global columns: those no table owns, then the tables'. -/
 kernel_lit compiled nGlobalCols : Nat := globalColumnCount + tableWidths.sum
 
 /-- The `KECCAK` table's first global column. -/
-kernel_lit compiled keccakBase : Nat := globalColumnBases.getD opKeccak 0
+kernel_lit keccakBase : Nat := globalColumnBases.getD opKeccak 0
 
 /-- The global column of the `KECCAK` table's first input lane (its local column `keccakIn`). -/
-kernel_lit compiled keccakInAt : Nat := globalColumnBases.getD opKeccak 0 + keccakIn
+kernel_lit keccakInAt : Nat := globalColumnBases.getD opKeccak 0 + keccakIn
 
 /-- The global column of the `KECCAK` table's first virtual column, its first output word (its
 local column `keccakOut`). -/
-kernel_lit compiled keccakOutAt : Nat := globalColumnBases.getD opKeccak 0 + keccakOut
+kernel_lit keccakOutAt : Nat := globalColumnBases.getD opKeccak 0 + keccakOut
 
 /-- The global column of the `KECCAK` table's first read count (its local column `keccakCnt`),
 past its virtual columns. -/
-kernel_lit compiled keccakCntAt : Nat := globalColumnBases.getD opKeccak 0 + keccakCnt
+kernel_lit keccakCntAt : Nat := globalColumnBases.getD opKeccak 0 + keccakCnt
 
 /-- The stacked columns: every global column but those with a `q_keccak` slot and the `KECCAK`
 virtual columns (`placementsOf`'s blocks). -/
-kernel_lit compiled nStackedCols : Nat :=
+kernel_lit nStackedCols : Nat :=
   ((List.range nGlobalCols).filter fun c ↦
     (keccakSlot c).isNone ∧ c ∉ keccakVirtualColumns).length
 
