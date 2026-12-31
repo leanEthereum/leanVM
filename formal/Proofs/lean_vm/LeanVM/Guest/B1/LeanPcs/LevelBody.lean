@@ -167,14 +167,13 @@ def rcT (x b n : ℕ) : List Stmt :=
   [.atom (.const (.n b) (rcBound n)),
     .atom (.rangeCheck (.n x) (.n (b + 1)) (.n (b + 2)) (.n (b + 3)) (.n b))]
 
-/-- **The root's pin**: the record's two root scalars are `r0 · y⁻¹ + r1 · y` and `r2`, the cells
-of the root a tree returned. Its seven values from `b` on. -/
+/-- **The root's pin**: the record's two root scalars are `r0 + r1 · y` and `r2`, the cells
+of the root a tree returned. Its five values from `b` on. -/
 def pinT (lv r0 r1 r2 b : ℕ) : List Stmt :=
-  [.atom (.load (.n b) (.n lv) lvRootLo), .atom (.const (.n (b + 1)) (word 1 0 1)),
-    .atom (.mul (.n (b + 2)) (.n r0) (.n (b + 1))), .atom (.const (.n (b + 3)) (word 0 1)),
-    .atom (.mul (.n (b + 4)) (.n r1) (.n (b + 3))),
-    .atom (.add (.n (b + 5)) (.n (b + 2)) (.n (b + 4))), .atom (.assertEq (.n b) (.n (b + 5))),
-    .atom (.load (.n (b + 6)) (.n lv) lvRootHi), .atom (.assertEq (.n (b + 6)) (.n r2))]
+  [.atom (.load (.n b) (.n lv) lvRootLo), .atom (.const (.n (b + 1)) (word 0 1)),
+    .atom (.mul (.n (b + 2)) (.n r1) (.n (b + 1))), .atom (.add (.n (b + 3)) (.n r0) (.n (b + 2))),
+    .atom (.assertEq (.n b) (.n (b + 3))),
+    .atom (.load (.n (b + 4)) (.n lv) lvRootHi), .atom (.assertEq (.n (b + 4)) (.n r2))]
 
 /-- The rate cells of the next root's two scalars. -/
 def rootRate : List V :=

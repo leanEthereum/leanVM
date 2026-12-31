@@ -206,14 +206,14 @@ theorem holds_pinT {C : CallRel} {σ : Val} (lv r0 r1 r2 b : ℕ) (next : Prop)
       AllOk C rd σ (pinT lv r0 r1 r2 b) ∧ next :=
   holdsList_flat _ rfl next kret
 
-/-- **A node's three cells are its root's two scalars**: the first times `y⁻¹` plus the second
-times `y`, and the third. -/
+/-- **A node's three cells are its root's two scalars**: the first plus the second times `y`, and
+the third. -/
 theorem digestOdd_scalars (d : Digest320) {r0 r1 r2 : E} (h : [r0, r1, r2] = digestOdd d) :
-    r0 * y⁻¹ + r1 * y = (rootScalars d).1 ∧ r2 = (rootScalars d).2 := by
+    r0 + r1 * y = (rootScalars d).1 ∧ r2 = (rootScalars d).2 := by
   simp only [digestOdd, List.cons.injEq, and_true] at h
   obtain ⟨rfl, rfl, rfl⟩ := h
   refine ⟨?_, rfl⟩
-  rw [ofLimbs_mul_y_inv, ofLimbs_mul_y, add_limbs, rootScalars]
+  rw [ofLimbs_mul_y, add_limbs, rootScalars]
   simp
 
 /-- **The root a tree returns, pinned to the level's record, is the record's root**: the node's
@@ -223,8 +223,8 @@ theorem root_pin {C : CallRel} {σ : Val} {lv r0 r1 r2 b : ℕ} {st : LevelStart
     (hr : [σ (.n r0), σ (.n r1), σ (.n r2)] = digestOdd root)
     (h : AllOk C rd σ (pinT lv r0 r1 r2 b)) : root = st.root := by
   simp only [pinT, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds] at h
-  obtain ⟨la, cYInv, mLo, cY, mHi, aRoot, ha, lb, hb⟩ := h
-  rw [aRoot, mLo, cYInv, mHi, cY, word_y_inv, word_y] at ha
+  obtain ⟨la, cY, mHi, aRoot, ha, lb, hb⟩ := h
+  rw [aRoot, mHi, cY, word_y] at ha
   obtain ⟨-, -, -, tLo, tHi⟩ := hst
   obtain ⟨h1, h2⟩ := digestOdd_scalars root hr
   have e1 : (rootScalars root).1 = (rootScalars st.root).1 := by
