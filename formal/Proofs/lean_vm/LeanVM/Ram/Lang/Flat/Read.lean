@@ -331,7 +331,6 @@ theorem get_at {i n : ℕ} {l : List ℕ} (h : At A i (n :: l)) : A[i]? = some n
 @[simp] theorem len_kflags (x : KeccakFlags) : (CostMachine.encode x).length = 1 := rfl
 @[simp] theorem len_k4 (x : Fin 4 → K) : (CostMachine.encode x).length = 4 := rfl
 @[simp] theorem len_k9 (x : Vector K 9) : (CostMachine.encode x).length = 9 := rfl
-@[simp] theorem len_k3 (x : (K × K) × K) : (CostMachine.encode x).length = 3 := rfl
 @[simp] theorem len_state (x : KeccakState) : (CostMachine.encode x).length = 25 := by
   rw [CostMachine.encode_vector]
   simp [List.length_flatMap]

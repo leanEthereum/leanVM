@@ -26,6 +26,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Protocol.Ver
 open LeanVM.Ram.Lang (PrimitiveOperation)
 open LeanVM.CostMachine (Op limbs)
 
+-- a value's number, before its bytes are cut, goes up to `2^384`
 set_option exponentiation.threshold 512
 
 @[expose] public section

@@ -152,16 +152,19 @@ theorem vs_p4 (hl : args.length = 6) : ς (.n (val% «verify_sub» "g_squares"))
 
 theorem vs_p5 (hl : args.length = 6) : ς (.n (val% «verify_sub» "defer_out")) = args.getD 5 0 := vsC_param hl (by omega)
 
-/-- The padding run's zeros, the `KECCAK`s' value slots. -/
+/-- The padding run's zero. -/
 theorem vs_zero (hl : args.length = 6) : ς (.n (val% «verify_sub» "s3#0[1]")) = 0 := by
   have hg := vs_goodL (rd := rd) (w := w) hl (n := 2) (blk := [vsConst 8 (word 0 0)]) (by decide +kernel)
   exact (vsg_const (hg _ List.mem_cons_self)).trans word_zero
 
 /-- The value the stream's word `k < 11` is read into. -/
-def vsWv (k : ℕ) : ℕ := if k < 8 then vsRB k else if k = 8 then 322 else if k = 9 then 325 else 356
+def vsWv (k : ℕ) : ℕ :=
+  if k < 8 then vsRB k
+  else if k = 8 then val% «verify_sub» "x@9" else if k = 9 then val% «verify_sub» "x@10" else val% «verify_sub» "x@11"
 
 /-- The position of the stream's word `k`'s read. -/
-def vsWpos (k : ℕ) : ℕ := [10, 20, 31, 42, 54, 65, 76, 87, 299, 302, 318].getD k 0
+def vsWpos (k : ℕ) : ℕ :=
+  [10, 20, 31, 42, 54, 65, 76, 87, pos% «verify_sub» "x@9", pos% «verify_sub» "x@10", pos% «verify_sub» "x@11"].getD k 0
 
 theorem vs_wsAt : ∀ k < 11, stmtsEqb [vsLd (vsWv k) 25 k] ((vsCPre.drop (vsWpos k)).take 1) = true ∧
     Atom.load (.n (vsWv k)) (.n (val% «verify_sub» "stream")) k ∉ vsSL := by decide +kernel

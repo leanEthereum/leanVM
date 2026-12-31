@@ -35,10 +35,9 @@ padding and the cells are zero-extended to whole blocks.
 * `keccak256_eq_absorbChunks`: Keccak-256 is `absorbChunks` of the padded message (`padBytes`)
   from the zero state;
 * `chain_absorb`, `chain_last`: a `KECCAK` chain over cells `P` computes
-  `absorbChunks B S0 (cellsBytes P)`; `chain_rates`: one whose blocks are each in a layout of its own, the bytes
-  their words hold;
+  `absorbChunks B S0 (cellsBytes P)`;
 * `padCells_bytes`: the compiler's padded cells hold the padded message;
-* `final_chain`, `one_block`, `whole_chain`: a `final` chain (after a prefix of whole blocks, the
+* `final_chain`, `one_block`: a `final` chain (after a prefix of whole blocks, the
   `state=` continuation) computes the state, whose digest is `keccak256 (prefix ++ message)`;
   `digestHalves_digestOf`: its two cells are the state's cells `0` and `1` in the even layout.
 -/
@@ -138,11 +137,6 @@ theorem keccak256_eq_absorbChunks (data : List UInt8) :
 /-- The layout block `k` is read in: its parity (`in_odd: k % 2 == 1`). -/
 def inLayout (k : ℕ) : Bool := k % 2 == 1
 
-/-- The layout of the block after `b`: the other one. -/
-theorem inLayout_succ (b : Nat) : inLayout (b + 1) = !inLayout b := by
-  simp only [inLayout]
-  rcases Nat.mod_two_eq_zero_or_one b with h2 | h2 <;> simp [h2, Nat.add_mod]
-
 /-- Block `k` of cells `P` read from cell `17k / 2` in its layout is bytes `136k` on. -/
 theorem blockBytes_drop (P : List E) (k : ℕ) :
     blockBytes (inLayout k) (P.drop (17 * k / 2)) = (cellsBytes P).drop (rate * k) := by
@@ -188,26 +182,6 @@ theorem chain_last {P : List E} {S0 : KeccakState} {B : ℕ} {O : ℕ → Keccak
       (P.drop (17 * k / 2)))) (hB : 0 < B) :
     O (B - 1) = absorbChunks B S0 (cellsBytes P) := by
   have := chain_absorb hO B le_rfl
-  rwa [chainPrev, ite_eq_right (by omega)] at this
-
-/-- **A chain of `KECCAK`s, each block in a layout of its own**: when block `k < B` absorbs the rate its words `blk k`
-hold in the layout `l k`, the last output is the state of the blocks' bytes, one after the other. -/
-theorem chain_rates {l : ℕ → KeccakLayout} {blk : ℕ → Fin 9 → E} {S0 : KeccakState} {B : ℕ}
-    {O : ℕ → KeccakState} (hO : ∀ k < B, O k = absorbBlock (chainPrev S0 O k) ((l k).rate (blk k))) (hB : 0 < B) :
-    O (B - 1) = absorbChunks B S0 ((List.range B).flatMap fun k ↦ (l k).rate (blk k)) := by
-  have hlen : ∀ j, ((List.range j).flatMap fun k ↦ (l k).rate (blk k)).length = rate * j := by
-    intro j
-    simp [List.length_flatMap, rate, Nat.mul_comm]
-  have key : ∀ j ≤ B, chainPrev S0 O j = absorbChunks j S0 ((List.range j).flatMap fun k ↦ (l k).rate (blk k)) := by
-    intro j
-    induction j with
-    | zero => intro _; rfl
-    | succ j ih =>
-      intro hj
-      rw [chainPrev, ite_eq_right (Nat.succ_ne_zero j), Nat.add_sub_cancel, hO j (by omega), ih (by omega),
-        List.range_succ, List.flatMap_append, absorbChunks_append _ _ _ _ _ (hlen j), List.flatMap_singleton,
-        absorbChunks, absorbChunks, absorbBlock_take]
-  have := key B le_rfl
   rwa [chainPrev, ite_eq_right (by omega)] at this
 
 /-! ## The padding cells -/
@@ -529,17 +503,6 @@ theorem one_block {cells : List E} {len : ℕ} {O : KeccakState}
     obtain rfl : k = 0 := by omega
     simpa [chainPrev, absorbChunks, inLayout] using hO)
   simpa [hB] using h
-
-/-- **A `final=0` chain over whole blocks** (`keccak_cells(cells, out, state=, final=0)` with
-`16 n = 136 B`): the state after `pre ++ cells`, ready for a later `state=` continuation. -/
-theorem whole_chain {cells : List E} {pre : List UInt8} {n B : ℕ} {O : ℕ → KeccakState}
-    (hpre : pre.length = rate * n) (hB : 16 * cells.length = rate * B) (hB0 : 0 < B)
-    (hO : ∀ k < B, O k = absorbBlock (chainPrev (absorbChunks n zeroState pre) O k)
-      (blockBytes (inLayout k) (cells.drop (17 * k / 2)))) :
-    O (B - 1) = absorbChunks (n + B) zeroState (pre ++ cellsBytes cells) ∧
-      (pre ++ cellsBytes cells).length = rate * (n + B) := by
-  refine ⟨?_, by rw [List.length_append, hpre, length_cellsBytes, hB, Nat.mul_add]⟩
-  rw [chain_last hO hB0, absorbChunks_append _ _ _ _ _ hpre]
 
 end
 end LeanVM.Core.Value.Keccak

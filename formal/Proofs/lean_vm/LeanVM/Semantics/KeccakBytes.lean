@@ -18,7 +18,7 @@ import Mathlib.Tactic.FinCases
 # Words as bytes
 
 `byteOf w k` is byte `k` of `w`, little endian (`wordBytes`). Two words are equal when their eight
-bytes are (`eq_of_bytes`), and the bytes of `^^^`, `&&&`, `|||`, of a shift by whole bytes and of
+bytes are (`eq_of_bytes`), and the bytes of `^^^`, `&&&`, of a shift by whole bytes and of
 `littleEndianLane` are those of the operands (`byteOf_xor`, …, `byteOf_littleEndianLane`). A word that holds a run of bytes
 (`wordOfBytes`) is read limb by limb (`limb_wordOfBytes`) or byte by byte (`getD_toBytes_wordOfBytes`). The
 `KECCAK` row's words (`Spec/Verifier/Layout.lean`) are byte windows, so their identities
@@ -50,10 +50,6 @@ theorem eq_of_bytes {a b : UInt64} (h : ∀ k < 8, byteOf a k = byteOf b k) : a 
 @[simp] theorem byteOf_and (a b : UInt64) (k : ℕ) :
     byteOf (a &&& b) k = byteOf a k &&& byteOf b k := by
   simp [byteOf, UInt64.shiftRight_and, UInt64.toUInt8_and]
-
-@[simp] theorem byteOf_or (a b : UInt64) (k : ℕ) :
-    byteOf (a ||| b) k = byteOf a k ||| byteOf b k := by
-  simp [byteOf, UInt64.shiftRight_or, UInt64.toUInt8_or]
 
 @[simp] theorem byteOf_zero (k : ℕ) : byteOf 0 k = 0 := by
   simp [byteOf]
@@ -95,26 +91,6 @@ theorem byteOf_shiftRight (w : UInt64) {j k : ℕ} (hj : j < 8) (hk : k < 8) :
     interval_cases j <;> interval_cases k <;> omega
   · show _ = 0
     interval_cases j <;> interval_cases k <;> omega
-
-/-- The bytes of a shift left by a literal amount, a whole number of bytes. -/
-theorem byteOf_shiftLeft' (w s : UInt64) {k : ℕ} (hs : s.toNat % 8 = 0) (hs' : s.toNat < 64)
-    (hk : k < 8) :
-    byteOf (w <<< s) k = if s.toNat / 8 ≤ k then byteOf w (k - s.toNat / 8) else 0 := by
-  have e : s = (8 * (s.toNat / 8)).toUInt64 := by
-    apply UInt64.toNat_inj.mp
-    rw [Nat.toUInt64_eq, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]; omega
-  conv_lhs => rw [e]
-  exact byteOf_shiftLeft w (by omega) hk
-
-/-- The bytes of a shift right by a literal amount, a whole number of bytes. -/
-theorem byteOf_shiftRight' (w s : UInt64) {k : ℕ} (hs : s.toNat % 8 = 0) (hs' : s.toNat < 64)
-    (hk : k < 8) :
-    byteOf (w >>> s) k = if k + s.toNat / 8 < 8 then byteOf w (k + s.toNat / 8) else 0 := by
-  have e : s = (8 * (s.toNat / 8)).toUInt64 := by
-    apply UInt64.toNat_inj.mp
-    rw [Nat.toUInt64_eq, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]; omega
-  conv_lhs => rw [e]
-  exact byteOf_shiftRight w (by omega) hk
 
 /-- The bytes of a lane read from bytes. -/
 theorem byteOf_littleEndianLane (bs : List UInt8) {k : ℕ} (hk : k < 8) :
@@ -196,29 +172,10 @@ theorem byteOf_lowMask {n k : ℕ} (hn : n < 8) (hk : k < 8) :
     byteOf (((1 : UInt64) <<< (8 * n).toUInt64) - 1) k = if k < n then 255 else 0 := by
   interval_cases n <;> interval_cases k <;> decide
 
-/-- The bytes of a literal word, evaluated. -/
-@[simp] theorem byteOf_ofNat (n : ℕ) {k : ℕ} (hk : k < 8) :
-    byteOf (no_index (OfNat.ofNat n : UInt64)) k = UInt8.ofNat (n % 2 ^ 64 / 2 ^ (8 * k) % 256) := by
-  apply UInt8.toNat_inj.mp
-  rw [byteOf_toNat _ _ hk]
-  simp [UInt64.toNat_ofNat]
-
 @[simp] theorem UInt8.and_ff (x : UInt8) : x &&& 255 = x := by revert x; decide
-
-theorem UInt8.xor_left_comm' (a b c : UInt8) : a ^^^ (b ^^^ c) = b ^^^ (a ^^^ c) := by
-  rw [← UInt8.xor_assoc, UInt8.xor_comm a b, UInt8.xor_assoc]
-
-theorem UInt8.xor_cancel_left (a b : UInt8) : a ^^^ (a ^^^ b) = b := by
-  rw [← UInt8.xor_assoc, UInt8.xor_self, UInt8.zero_xor]
 
 /-- A `K` sum's lane is the lanes' `XOR`. -/
 @[simp] theorem K.lane_add (a b : LeanVM.Parameters.K) : (a + b).lane = a.lane ^^^ b.lane := rfl
-
-@[simp] theorem K.lane_zero : (0 : LeanVM.Parameters.K).lane = 0 := rfl
-
-/-- `natCast` amounts of a shift, as literals. -/
-@[simp] theorem Nat.toUInt64_ofNat' (n : ℕ) :
-    (no_index (OfNat.ofNat n : ℕ)).toUInt64 = (OfNat.ofNat n : UInt64) := rfl
 
 end
 

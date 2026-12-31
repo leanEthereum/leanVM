@@ -70,8 +70,8 @@ theorem vs_slotRets (hwl : S.H.words.length = S.xsT.length)
     show ptr (S.cT bs) * gen ^ S.H.cewAt = ptr (S.cT bs + S.xsT.length - Tables.nColEvals)
     rw [← hcew, ← Nat.add_assoc, Nat.add_sub_cancel, ptr_add]
 
-/-- **`verify_tables`' fourth result is the bytecode's value.** -/
-theorem vs_vtBv : (outs.getD 7 ([], [])).1.getD 3 0 = S.H.bv := by
+/-- **`verify_tables`' fourth result is the bytecode's value, its fifth `keccak_claims`' challenge.** -/
+theorem vs_vtBvRw : (outs.getD 7 ([], [])).1.getD 3 0 = S.H.bv ∧ (outs.getD 7 ([], [])).1.getD 4 0 = S.H.rWord := by
   have e7 : kidAt (S.kids bs sqE a (S.honQ bs sqE a)) [] outs 7 =
       ⟨fn_idx% «verify_tables», true, S.H.args (S.vtB bs sqE (outs.take 7)),
         S.H.linLAt (S.vtB bs sqE (outs.take 7)) (S.gkSt (outs.take 7)), S.H.vtOut (S.vtB bs sqE (outs.take 7))⟩ := by
@@ -79,18 +79,7 @@ theorem vs_vtBv : (outs.getD 7 ([], [])).1.getD 3 0 = S.H.bv := by
   have h7 : S.H.vtOut (S.vtB bs sqE (outs.take 7)) (outs.getD 7 ([], [])).1 (outs.getD 7 ([], [])).2 := by
     have h := vs_outAt S ho hlen (j := 7) (by norm_num) (by rw [e7]); rw [e7] at h; exact h
   obtain ⟨q, hq, -⟩ := h7
-  rw [hq]; rfl
-
-/-- **`verify_tables`' fifth result is `keccak_claims`' challenge.** -/
-theorem vs_vtRw : (outs.getD 7 ([], [])).1.getD 4 0 = S.H.rWord := by
-  have e7 : kidAt (S.kids bs sqE a (S.honQ bs sqE a)) [] outs 7 =
-      ⟨fn_idx% «verify_tables», true, S.H.args (S.vtB bs sqE (outs.take 7)),
-        S.H.linLAt (S.vtB bs sqE (outs.take 7)) (S.gkSt (outs.take 7)), S.H.vtOut (S.vtB bs sqE (outs.take 7))⟩ := by
-    rw [vs_kidAt_take]; rfl
-  have h7 : S.H.vtOut (S.vtB bs sqE (outs.take 7)) (outs.getD 7 ([], [])).1 (outs.getD 7 ([], [])).2 := by
-    have h := vs_outAt S ho hlen (j := 7) (by norm_num) (by rw [e7]); rw [e7] at h; exact h
-  obtain ⟨q, hq, -⟩ := h7
-  rw [hq]; rfl
+  exact ⟨by rw [hq]; rfl, by rw [hq]; rfl⟩
 
 end
 

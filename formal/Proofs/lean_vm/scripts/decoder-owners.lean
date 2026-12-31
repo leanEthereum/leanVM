@@ -1,8 +1,8 @@
 /-
   The input of `scripts/decoder-owners` for leanXMSS: the values of `main_loop3` that own the names
   leanXMSS's reader reads (`Fast/Xmss.lean`, `XmssOwn`), off the map of the check's link (`xMap`,
-  `B1/Sig/XmssLinks.lean`), inferred again here as `xmss_map% 6 341` does (its statements, starting
-  values and reference commands, `xPre`, `xPreNames`, `xmssRef`): one line `xmss_words: …`, the
+  `B1/Sig/XmssLinks.lean`), inferred again here as `xmss_map%` does (its statements, `xPP` to `xEndPos`,
+  starting values and reference commands, `xPre`, `xPreNames`, `xmssRef`): one line `xmss_words: …`, the
   owners of the names `Fast.xWordName` gives, in order. A name no value owns is reported on a line
   `missing: …`, its entry `0`. `Fast/XmssTablesCheck.lean` checks the result against `xMap`.
   Run from lean_vm after `lake build LeanVM.Guest.B1.Sig.XmssLinks LeanVM.Guest.Fast.Xmss`:
@@ -20,9 +20,9 @@ meta import LeanVM.Guest.Fast.Xmss
 open Lean Meta LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Guest.B1.Sig
 
 run_meta do
-  -- `xmss_map% 6 341`'s inference: `main_loop3`'s statements 6 to 341, from the values `xPre`
+  -- `xmss_map%`'s inference: `main_loop3`'s statements `xPP` to `xEndPos`, from the values `xPre`
   let f ← Ref.Elab.decFn ``LeanVM.Guest.Fn.«main_loop3».core
-  let ss := (f.body.drop 6).take (341 - 6)
+  let ss := (f.body.drop xPP).take (xEndPos - xPP)
   let m : Map XName := inferA ⟨43, xPre, ss ++ [.ret []]⟩ ⟨xPreNames, xmssRef, []⟩
   let mut h : Std.HashMap ℕ ℕ := {}
   let mut k := 0

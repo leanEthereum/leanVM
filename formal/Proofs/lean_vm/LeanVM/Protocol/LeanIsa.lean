@@ -275,10 +275,6 @@ def IsVirtual (c : Col) : Prop := c.1 = opIdx 5 ∧ c.2.val < 162
 
 instance (c : Col) : Decidable (IsVirtual c) := inferInstanceAs (Decidable (_ ∧ _))
 
-/-- A lane is virtual. -/
-theorem IsLane.isVirtual {c : Col} (h : IsLane c) : IsVirtual c :=
-  ⟨h.1, by have := h.2; omega⟩
-
 /-- A spare column is virtual. -/
 theorem IsSpare.isVirtual {c : Col} (h : IsSpare c) : IsVirtual c :=
   ⟨h.1, by have := h.2; omega⟩
@@ -287,10 +283,6 @@ theorem IsSpare.isVirtual {c : Col} (h : IsSpare c) : IsVirtual c :=
 def IsWord (c : Col) : Prop := c.1 = opIdx 5 ∧ c.2.val < 123
 
 instance (c : Col) : Decidable (IsWord c) := inferInstanceAs (Decidable (_ ∧ _))
-
-/-- An output word or run word is virtual. -/
-theorem IsWord.isVirtual {c : Col} (h : IsWord c) : IsVirtual c :=
-  ⟨h.1, by have := h.2; omega⟩
 
 /-- A virtual column is an output word or run word, an input lane or a spare column. -/
 theorem IsVirtual.cases {c : Col} (h : IsVirtual c) : IsWord c ∨ IsLane c ∨ IsSpare c := by
@@ -387,13 +379,6 @@ lane `l`'s is `l`, the spare columns `148 … 161` are slots `50 … 63`, the sl
 def qSlot (c : Col) : Fin 64 :=
   ⟨if 148 ≤ c.2.val ∧ c.2.val < 162 then c.2.val - 98 else (c.2.val - 123) % 25,
     by split_ifs <;> omega⟩
-
-/-- Input lane `l` is slot `l`. -/
-theorem qSlot_inCol (l : Fin 25) : qSlot (inCol l) = ⟨l, by omega⟩ := by
-  apply Fin.ext
-  show (if 148 ≤ 123 + l.val ∧ 123 + l.val < 162 then 123 + l.val - 98 else (123 + l.val - 123) % 25) =
-    l.val
-  split_ifs <;> omega
 
 /-- Where a column is read: a committed column at its block, a virtual one at its slot of
 `QKECCAK`. -/

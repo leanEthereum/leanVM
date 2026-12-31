@@ -574,13 +574,6 @@ theorem piecewise_extend_inl {μ : ℕ} {ι₁ ι₂ : Type} {κ₁ : ι₁ → 
     (L₁.piecewise L₂).extend r v = L₁.extend b (Vector.cast (by subst hr; rfl) v) := by
   subst hr; rfl
 
-/-- A union of layouts lifts a right column through the right layout. -/
-theorem piecewise_extend_inr {μ : ℕ} {ι₁ ι₂ : Type} {κ₁ : ι₁ → ℕ} {κ₂ : ι₂ → ℕ}
-    (L₁ : LeanVM.Protocol.Layout μ ι₁ κ₁) (L₂ : LeanVM.Protocol.Layout μ ι₂ κ₂)
-    (r : ι₁ ⊕ ι₂) (b : ι₂) (hr : r = .inr b) (v : Vector E (Sum.elim κ₁ κ₂ r)) :
-    (L₁.piecewise L₂).extend r v = L₂.extend b (Vector.cast (by subst hr; rfl) v) := by
-  subst hr; rfl
-
 /-- `boolVec` as a list is the cube point. -/
 theorem toList_boolVec {m : ℕ} (x : Fin (2 ^ m)) :
     (boolVec x : Vector E m).toList = boolPoint m x := (boolPoint_eq_toList_boolVec x).symm
