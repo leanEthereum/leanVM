@@ -1,23 +1,23 @@
 size 32
 main_frame 15
 F main 0 16
-S 4 128 0 0
-D 2 0 6
-M 2 5 4
-D 5 0 7
-S 3 12 0 0
-D 8 0 9
-D 8 1 10
-X 9 10 11
-D 8 2 11
-D 8 3 12
-S 12 9 0 0
-S 13 1 0 0
-D 13 0 2
-D 13 1 11
+S 2 1 0 0
+S 5 128 0 0
+D 3 0 7
+M 3 6 5
+D 6 0 8
+S 4 12 0 0
+D 9 0 10
+D 9 1 11
+X 10 11 12
+D 9 2 12
+D 9 3 13
+S 13 9 0 0
+D 2 0 3
+D 2 1 12
 S 14 2147483648 0 0
-J 13 14 13
-H 0 wstack r 2 2
-H 5 alloc 8 4
-H 5 wheap h 8 0 3
-H 9 wheap r 8 3 1
+J 2 14 2
+H 1 wstack r 3 2
+H 6 alloc 9 4
+H 6 wheap h 9 0 3
+H 10 wheap r 9 3 1
