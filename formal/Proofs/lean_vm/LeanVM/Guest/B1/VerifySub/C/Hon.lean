@@ -59,7 +59,7 @@ theorem vsSL_ptrs : vsSL.all (ptrInB vsStorePtrs) = true := by decide +kernel
 instance (priority := high) instDecidableNotMemVsSL (a : Atom) : Decidable (a ∉ vsSL) :=
   decidable_of_iff _ (notStoredB_iff vsSL_ptrs a)
 
-theorem vs_chk' : chk 6 vsEvL = some 1834 := by decide +kernel
+theorem vs_chk' : chk 6 vsEvL = some 1790 := by decide +kernel
 
 /-- **The honest valuation** of `verify_sub`. -/
 noncomputable def vsσ (rd : Reader) (w : ℕ → E) (args : List E) : Val :=
@@ -109,8 +109,8 @@ def vsDefW : Stmt → List V
 
 /-- The values the oracle defines, in order: the allocations, the `frameAddr`s and the callees' returns. -/
 def vsWVars : List ℕ :=
-  [6, 25, 26, 112, 119, 120, 131, 319, 320, 340, 341, 342, 365, 366, 367, 404, 453, 524, 527, 528, 529, 530, 531,
-    568, 569, 570, 571, 572, 573, 575, 576, 577, 581, 584, 585, 586, 587, 588, 850, 851, 1364, (val% «verify_sub» "sumcheck_target~1"), (val% «verify_sub» "sumcheck_target"), (val% «verify_sub» "point"),
+  [6, 25, 26, 112, 119, 120, 131, 307, 308, 328, 329, 330, 353, 354, 355, 392, 441, 512, 515, 516, 517, 518, 519,
+    556, 557, 558, 559, 560, 561, 563, 564, 565, 569, 572, 573, 574, 575, 576, 838, 839, 1352, (val% «verify_sub» "sumcheck_target~1"), (val% «verify_sub» "sumcheck_target"), (val% «verify_sub» "point"),
     (val% «verify_sub» "point1"), (val% «verify_sub» "inner_total"), (val% «verify_sub» "yr_at_tail")]
 
 theorem vs_defW : vsCPre.flatMap vsDefW = vsWVars.map V.n := by decide +kernel

@@ -45,7 +45,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- **`verify_sub`'s values at an honest instance**: the tables' log-heights `hs` in `dims_g`, the memory's log `lm`,
 the stack's log `sl`, the bus depth `d`, the table sumcheck's depth `n`, the cursors `cursor@1..3` (`verify_tables`',
 `verify_keccak`'s, past `verify_keccak`) at `gG ≤ gT ≤ gK` words into the stream, with room past `cursor@1` for
-`verify_tables`, past `cursor@2` for `verify_keccak` and past `cursor@3` for `208` words, and `verify_tables`'
+`verify_tables`, past `cursor@2` for `verify_keccak` and past `cursor@3` for `vsCursRoom` words, and `verify_tables`'
 precondition at its call. -/
 structure VsVals (r : PRef) (σ : Core.Val) : Type where
   hs : List ℕ
@@ -81,7 +81,7 @@ structure VsVals (r : PRef) (σ : Core.Val) : Type where
   hTK : gT ≤ gK
   hroomT : gG + 115 + Tables.nColEvals ≤ 4096
   hroomK : gT + vkWords (hs.getD 5 0) ≤ 4096
-  hroom : gK + 208 ≤ 4096
+  hroom : gK + CoreMode.vsCursRoom ≤ 4096
   hTP : ∃ pi lm w p v, Tables.TablesPre pi lm w p v r.img.read ([527, 528, 0, 1, 320, 319, 119, 26, 4, 567, 523, 6, 530, 531, 529, 25].map fun i ↦ σ (.n i))
 
 end
@@ -175,7 +175,7 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs
   have hroomK := vk_room F.hdep34 hlG hlT (τ := τ) (by show _ ≤ 28; omega)
   have hroomT : 11 + (2 + Child.gkrReadsBound) + 115 + Tables.nColEvals ≤ 4096 := by decide +kernel
   have hroom : 11 + (2 + Child.gkrReadsBound) + (busRestReads + Child.tableReads) + Child.keccakReads 27 30 +
-      208 ≤ 4096 := by decide +kernel
+      CoreMode.vsCursRoom ≤ 4096 := by decide +kernel
   refine ⟨{
     hs := Tables.tableHeightsOf F.rowsN, lm := F.logMem,
     sl := (Tables.layoutOf bc F.logMem F.rowsN).stackLog,

@@ -36,7 +36,7 @@ the layer, the layer's part of the signature and the value it signs. Its words:
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
-open LeanVM.Protocol.Verifier LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
@@ -162,10 +162,12 @@ theorem sl_chain {rd : Reader} {ρ : LName → E} {i d : ℕ} {pre : ℕ → Lis
   by_cases hd : d < spSteps
   · obtain ⟨h0, hv0⟩ := valueWord_facts hv
     have e0 : (slVal i d 0).eval ρ = valueWord v := hval 0
-    refine (wotsChain_iff hd (fun j hj => (hpre j hj).1) fun j hj => (hpre j hj).2).mpr ?_
-    rw [e0, hv0]
-    exact ⟨h0, fun k _ _ => hval k, hend⟩
-  · rw [slChain, wotsChain, Nat.sub_eq_zero_of_le (not_lt.mp hd)]
+    have h := (wotsChain_iff (rd := rd) (ρ := ρ) (c0 := lv .c0) (tc := lv .t) (val := slVal i d)
+      (st := fun k => lv (.st k)) (i := i) hd (fun j hj => (hpre j hj).1) fun j hj => (hpre j hj).2).mpr
+    rw [e0, hv0] at h
+    exact h ⟨h0, fun k _ _ => hval k, hend⟩
+  · unfold slChain wotsChain
+    rw [Nat.sub_eq_zero_of_le (not_lt.mp hd)]
     trivial
 
 /-! ## An honest call's data -/
@@ -442,7 +444,7 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
   have hkey : Cmd.SatList rd ρ slKey :=
     streamHash_hinted streamOk_40 hel40 hel
       (thPre_adr hP hl htr (type := Sphincs.OverPermutation.AddressType.wotsPublicKey) (by decide) (by norm_num) hc0
-        (hty _ (by decide)) wordN_zero)
+        (hty Sphincs.OverPermutation.AddressType.wotsPublicKey (by decide)) wordN_zero)
       hst (fun _ => rfl) rfl
   -- the body
   have hprod : ∀ j, ρ (.prod j) = slProdW D.d j := fun _ => rfl
@@ -462,7 +464,7 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
   obtain ⟨hy, hyv⟩ := sl_counter_word hctr
   obtain ⟨hth, hpre⟩ := thPre_adr (a := (0 : E)) (w2 := 0) (w3 := 0) hP hl htr
     (type := Sphincs.OverPermutation.AddressType.encoding) (by decide) (by norm_num) hc0
-    (hty _ (by decide)) wordN_zero
+    (hty Sphincs.OverPermutation.AddressType.encoding (by decide)) wordN_zero
   obtain ⟨hw, hwv⟩ := valueWord_facts hMl
   have hx : (lv .m : Tm LName).eval ρ = valueWord D.signed := hM
   have hyc : (Tm.add (lv .ctr) (kn (2 ^ 32)) : Tm LName).eval ρ = Prover.lowBytesWord D.ctr + word (2 ^ 32) 0 := by
