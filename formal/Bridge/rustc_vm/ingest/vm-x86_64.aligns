@@ -66,7 +66,7 @@ _RNvNtCsemcRClSg8DH_9native_vm6keccak8keccak_f 1 -
 _RNvNtCsemcRClSg8DH_9native_vm6layout11stack_point 1 -
 _RNvNtCsemcRClSg8DH_9native_vm6layout13column_kappas 1 -
 _RNvNtCsemcRClSg8DH_9native_vm6layout13placements_of 5 -
-_RNvNtCsemcRClSg8DH_9native_vm6layout13stack_offsets 3 -
+_RNvNtCsemcRClSg8DH_9native_vm6layout13stack_offsets 3 0
 _RNvNtCsemcRClSg8DH_9native_vm6layout8evaluate 2 1
 _RNvNtCsemcRClSg8DH_9native_vm6tables11table_terms 1 -
 _RNvNtCsemcRClSg8DH_9native_vm6tables13table_weights 1 -

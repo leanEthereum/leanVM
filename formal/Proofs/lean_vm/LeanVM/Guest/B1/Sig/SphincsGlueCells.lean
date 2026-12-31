@@ -146,8 +146,9 @@ theorem spg_tree_cells (hs : Cmd.SatList rd ρ sphincsRef) {l : ℕ} (hl : l < 3
   rw [spMid_small _ (by norm_num), show kpNum 0 = 0 from rfl]
   by_cases h2 : l = 2
   · subst h2
-    rw [sp_position2 hI, spTb, ite_eq_left rfl]
-    rfl
+    rw [sp_position2 hI, spTb, ite_eq_left rfl, show (2 : ℕ) ^ 32 * 2 = 2 ^ 33 by norm_num]
+    show ρ (.h 4) + word (2 ^ 33) 0 = ρ (.h 4) + word (2 ^ 33) (spBeTree 0)
+    rw [show spBeTree 0 = 0 from rfl]
   · rw [spTb, ite_eq_right h2]
     exact ht l (by omega)
 

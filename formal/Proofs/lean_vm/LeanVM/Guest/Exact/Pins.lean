@@ -272,7 +272,7 @@ theorem readsCell_top {rd : Reader} {σ : Val} {u : V} {b : Atom} (hr : readsCel
     (hb : b.Holds rd σ) : (σ u).limb 2 = 0 := by
   have key : ∀ {ins outs : List V} {f : KeccakFlags} (odd : Bool), f.read = Keccak.cellLayout odd →
       (Atom.keccak ins outs f).Holds rd σ → (ins.any fun v ↦ decide (v = u)) = true → (σ u).limb 2 = 0 := by
-    intro ins outs f odd hf ⟨hlen, -, hk⟩ hr
+    rintro ins outs f odd hf ⟨hlen, -, hk⟩ hr
     simp only [List.any_eq_true, decide_eq_true_eq] at hr
     obtain ⟨v, hv, rfl⟩ := hr
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
@@ -305,7 +305,7 @@ theorem outCell_top {rd : Reader} {σ : Val} {o : V} {b : Atom} (hr : outCell o 
   have key : ∀ {ins outs : List V} {f : KeccakFlags}, (∀ (O : KeccakState) (os : List E),
       KeccakWrites f O os → ∀ i < keccakOutCount f, (os.getD i 0).limb 2 = 0) →
       (Atom.keccak ins outs f).Holds rd σ → (outs.any fun w ↦ decide (w = o)) = true → (σ o).limb 2 = 0 := by
-    intro ins outs f hf ⟨-, hlen, input, -, hw⟩ hr
+    rintro ins outs f hf ⟨-, hlen, input, -, hw⟩ hr
     simp only [List.any_eq_true, decide_eq_true_eq] at hr
     obtain ⟨w, hw', rfl⟩ := hr
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw'

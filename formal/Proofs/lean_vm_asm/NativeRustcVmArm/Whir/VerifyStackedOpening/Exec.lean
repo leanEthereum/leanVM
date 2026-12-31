@@ -29,9 +29,9 @@ def entryS : SState := init [(608, true), (8, false)] (.ptr 0 608) [(.X5, .ptr 1
 /-- Registers only. -/
 def regS : SState := init [] .sp
 /-- `b2`: the layout at X9 − 128, a column below `260` in X12. -/
-def placeS : SState := init [(5120, false)] .sp [(.X9, .ptr 0 128)] [] [(t3 .X12, 622)]
+def placeS : SState := init [(6368, false)] .sp [(.X9, .ptr 0 128)] [] [(t3 .X12, 778)]
 /-- `b23`: the layout at X22 − 128, a column below `260` in X8. -/
-def place2S : SState := init [(5120, false)] .sp [(.X22, .ptr 0 128)] [] [(t3 .X8, 622)]
+def place2S : SState := init [(6368, false)] .sp [(.X22, .ptr 0 128)] [] [(t3 .X8, 778)]
 /-- `b3`: the claim at X10. -/
 def claimS : SState := init [(904, false)] .sp [(.X10, .ptr 0 0)]
 /-- `b22`: the claim at X28. -/

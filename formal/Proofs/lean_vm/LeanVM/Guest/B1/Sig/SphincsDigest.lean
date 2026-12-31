@@ -56,14 +56,13 @@ def wnum (x : E) : ℕ := kToNat (x.limb 0)
 
 theorem wnum_lt (x : E) : wnum x < 2 ^ 64 := kToNat_lt _
 
-/-- **A word of `K` is its number's**. -/
-theorem word_wnum {x : E} (h : IsInK x) : x = word (wnum x) 0 := by
-  conv_lhs => rw [eq_ofK_limb h]
-  show ofK (x.limb 0) = ofK (K.ofBits (kToNat (x.limb 0)))
-  rw [ofBits_kToNat]
-
 theorem wnum_word {n : ℕ} (h : n < 2 ^ 64) : wnum (word n 0) = n := by
   simp only [wnum, word, ofLimbs_limb0, kToNat_ofBits, Nat.mod_eq_of_lt h]
+
+/-- **A word of `K` is its number's**. -/
+theorem word_wnum {x : E} (h : IsInK x) : x = word (wnum x) 0 := by
+  obtain ⟨n, hn, rfl⟩ := eq_word_of_isInK h
+  rw [wnum_word hn]
 
 /-- **The hint's numbers** (`h[i]`'s). -/
 def spHint (ρ : SphName → E) : Hint where

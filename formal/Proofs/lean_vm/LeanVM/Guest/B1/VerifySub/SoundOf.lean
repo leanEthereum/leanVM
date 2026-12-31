@@ -77,12 +77,12 @@ theorem vs_dispatch (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacked_osW)
     {m lir : ℕ} (hm20 : Whir.minOpenLog ≤ m) (hm32 : m ≤ 32) (hl1 : 1 ≤ lir) (hl4 : lir ≤ 4)
     {placed : ℕ} (hplaced : placed ≤ 2 ^ m) {S : KeccakState}
     (ht : PtrOf rd (σ (.n (val% «verify_sub» "sumcheck_target~1"))) S) (h114 : σ (.n 114) = Whir.rateSel lir)
-    (h337 : σ (.n 340) = gen ^ placed) (hz331 : (σ (.n 334)).limb 2 = 0)
-    (hz334 : (σ (.n 337)).limb 2 = 0) (hwin : WinTabs rd (σ (.n (val% «verify_sub» "sumcheck_target~3"))))
+    (h337 : σ (.n 328) = gen ^ placed) (hz331 : (σ (.n 322)).limb 2 = 0)
+    (hz334 : (σ (.n 325)).limb 2 = 0) (hwin : WinTabs rd (σ (.n (val% «verify_sub» "sumcheck_target~3"))))
     (hsp : SplitTabs rd (σ (.n (val% «verify_sub» "sumcheck_target~3")))) (hexp : ExpTables rd (σ (.n 4)))
     (hc : C (Whir.openName m) (vsOsArgs σ) (vsOsRets σ)) :
-    Whir.OpenOutW rd m lir (committedLanes placed m) (digestFromHalves (σ (.n 334), σ (.n 337))) S
-      (σ (.n (val% «verify_sub» "batch_target"))) (σ (.n 587)) (vsOsRets σ)
+    Whir.OpenOutW rd m lir (committedLanes placed m) (digestFromHalves (σ (.n 322), σ (.n 325))) S
+      (σ (.n (val% «verify_sub» "batch_target"))) (σ (.n 575)) (vsOsRets σ)
       (vsOsW rd V (m - Whir.minOpenLog) lir (vsOsArgs σ) (vsOsRets σ)).1
       (vsOsW rd V (m - Whir.minOpenLog) lir (vsOsArgs σ) (vsOsRets σ)).2 := by
   have hn : Whir.openNames.getD (m - Whir.minOpenLog) 0 = Whir.openName m := by
@@ -95,7 +95,7 @@ theorem vs_dispatch (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacked_osW)
   rw [← hn] at hc
   obtain ⟨fn, hfind, hpar, hbody⟩ := hU _ _ _ hc
   refine hos hκ hκw L rd hrd C V hU hC m lir placed hm20 hm32 hl1 hl4 hplaced _
-    (σ (.n (val% «verify_sub» "sumcheck_target~1"))) S (σ (.n (val% «verify_sub» "batch_target"))) (σ (.n 334)) (σ (.n 337)) (σ (.n 587)) (σ (.n (val% «verify_sub» "sumcheck_target~3"))) (σ (.n 4))
+    (σ (.n (val% «verify_sub» "sumcheck_target~1"))) S (σ (.n (val% «verify_sub» "batch_target"))) (σ (.n 322)) (σ (.n 325)) (σ (.n 575)) (σ (.n (val% «verify_sub» "sumcheck_target~3"))) (σ (.n 4))
     _ fn _ ht (digestScalars_digestOfScalars _ hz331 hz334).symm hwin hsp hexp (hn ▸ hfind) ?_ hbody
   rw [hpar, vsOsArgs_eq, h114, h337]
 
@@ -403,8 +403,8 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
   -- the tables' context
   obtain ⟨chis, hbpR, hgmu, hchi, -, -, -, hcol, hpts⟩ := F.hctx
   -- the virtual columns' claims
-  have hall := allRet_tablesSeg (claimedBytecodeValue ⟨F.bus.bytecodePoint, σ (.n 571)⟩)
-    (layoutOf_ok bytecode F.logMem F.hrowsL) F.pi F.slots (σ (.n 523)) F.r.2.1 F.r.2.2
+  have hall := allRet_tablesSeg (claimedBytecodeValue ⟨F.bus.bytecodePoint, σ (.n 559)⟩)
+    (layoutOf_ok bytecode F.logMem F.hrowsL) F.pi F.slots (σ (.n 511)) F.r.2.1 F.r.2.2
   obtain ⟨row, hvirt⟩ := RunsTo.allRet F.hT (sp := ⟨F.S3, [], none⟩) ⟨rfl, rfl, rfl⟩ hall
   have hpts' : ∀ j (p : List E), (F.claims.map (·.point))[j]? = some p →
       (j < Tables.nPooled →
@@ -426,8 +426,8 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
   have hτ9 : 9 ≤ τ := tau_ge F.hrowsL
   have hτ28 : τ ≤ 28 := by have := F.hτ25; omega
   -- the point-copy loop: the table's point, cut to `τ`, at `rho`
-  have hrho : ReadsAt rd (σ (.n 577)) (chis.take τ) := by
-    have hne : σ (.n 579) ≠ 0 := by
+  have hrho : ReadsAt rd (σ (.n 565)) (chis.take τ) := by
+    have hne : σ (.n 567) ≠ 0 := by
       rw [F.h576, F.h571]; exact vs_one_add_gpow_ne (by omega) (by omega)
     have hc := hLe _ _ _ (F.hloop hne)
     simp only [List.map_cons, List.map_nil, F.h577, F.h571] at hc
@@ -503,10 +503,10 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
   simp only [List.map_cons, List.map_nil] at hterm
   obtain ⟨-, hTacc⟩ := hcs.term _ _ (hLe _ _ _ hterm)
   have hbusL : F.bus.point.length = busDepth lay := by
-    have hbpR' : ReadsAt L.read (σ (.n 320)) F.bus.point := hrd ▸ hbpR
+    have hbpR' : ReadsAt L.read (σ (.n 308)) F.bus.point := hrd ▸ hbpR
     exact gen_pow_inj (by have := mem_size_le hκ L hbpR'; omega) (by omega)
       (hgmu.symm.trans F.h316)
-  have hacc := hTacc lay F.bus F.claims (σ (.n 1380)) point
+  have hacc := hTacc lay F.bus F.claims (σ (.n 1368)) point
     (ringCoefficients (chs.take ringMapWidth) (chs.drop ringMapWidth)) F.z w.point (by
       refine ⟨F.hctx, F.hP, F.hKB, layoutOf_placements hbl' _ _,
         layoutOf_stackLog hbl' _ _, F.hst32,
@@ -527,33 +527,33 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
     rw [hnl]
     simp [stackClaims, F.hcl, Tables.nClaims]
   have hvals : (stackClaims lay kc1 rs.1 rs.2 ood).map (·.2) =
-      σ (.n 1364) :: ((F.claims.take lit% Tables.virtAt ++ F.claims.drop lit% Tables.virtEnd).map (·.value) ++ [F.v]) := by
+      σ (.n 1352) :: ((F.claims.take lit% Tables.virtAt ++ F.claims.drop lit% Tables.virtEnd).map (·.value) ++ [F.v]) := by
     rw [hrs, hood, hnl, hrt]
     simp only [stackClaims, ringSwitchClaim, ColumnClaim.stackClaim, List.map_cons,
       List.map_append, List.map_map, Function.comp_def, List.map_nil, List.cons_append,
       List.append_assoc]
   have hW' : Whir.RunsWith (Whir.whirOpen lay.stackLog F.lir
-      (dot (powers (σ (.n 1380)) (stackClaims lay kc1 rs.1 rs.2 ood).length)
+      (dot (powers (σ (.n 1368)) (stackClaims lay kc1 rs.1 rs.2 ood).length)
         ((stackClaims lay kc1 rs.1 rs.2 ood).map (·.2))))
       ⟨(⟨S7, []⟩ : Fs).squeeze.2.state, []⟩
       (vsOsW rd V (lay.stackLog - Whir.minOpenLog) F.lir (vsOsArgs σ) (vsOsRets σ)).1
       (vsOsW rd V (lay.stackLog - Whir.minOpenLog) F.lir (vsOsArgs σ) (vsOsRets σ)).2
-      [(digestFromHalves (σ (.n 334), σ (.n 337)), Whir.stackShape lay.stackLog F.lir lay.stackLanes)]
+      [(digestFromHalves (σ (.n 322), σ (.n 325)), Whir.stackShape lay.stackLog F.lir lay.stackLanes)]
       w s8 roots' := by
     rw [hvals, hcl8, ← htarget]; exact hW
-  have hAcc : w.Accepts fun x ↦ dot (powers (σ (.n 1380)) (stackClaims lay kc1 rs.1 rs.2 ood).length)
+  have hAcc : w.Accepts fun x ↦ dot (powers (σ (.n 1368)) (stackClaims lay kc1 rs.1 rs.2 ood).length)
       ((stackClaims lay kc1 rs.1 rs.2 ood).map fun c ↦ c.1 x) := by
     unfold Whir.WhirEnd.Accepts
-    have e : (fun x ↦ dot (powers (σ (.n 1380)) (stackClaims lay kc1 rs.1 rs.2 ood).length)
+    have e : (fun x ↦ dot (powers (σ (.n 1368)) (stackClaims lay kc1 rs.1 rs.2 ood).length)
         ((stackClaims lay kc1 rs.1 rs.2 ood).map fun c ↦ c.1 x)) =
         stackWeight lay (openedClaims F.claims) point
-          (ringCoefficients (chs.take ringMapWidth) (chs.drop ringMapWidth)) F.z (σ (.n 1380)) := by
+          (ringCoefficients (chs.take ringMapWidth) (chs.drop ringMapWidth)) F.z (σ (.n 1368)) := by
       funext x
       rw [openedClaims]
       simp [stackWeight, stackClaims, kc1, rs, ood, ringSwitchClaim]
     rw [e, ← e1983, ← e1984, ← e1980]
     exact hacc
-  have hsq : (⟨S7, []⟩ : Fs).squeeze = (σ (.n 1380), ⟨(⟨S7, []⟩ : Fs).squeeze.2.state, []⟩) := by
+  have hsq : (⟨S7, []⟩ : Fs).squeeze = (σ (.n 1368), ⟨(⟨S7, []⟩ : Fs).squeeze.2.state, []⟩) := by
     rw [hlam]; rfl
   have h8 := runsWith_stacked (m := lay.stackLog) (lir := F.lir) (by rw [hcl8]; decide) hsq hW' hAcc
   -- the runs
@@ -561,11 +561,11 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
   have h1 := readSizes_runsTo hbl' F.hm1 F.hm30 F.hrowsL F.hh31 F.hl1 F.hl4 F.hst32
     (⟨keccakF1600 (seedInput F.iv F.pi), []⟩ : Fs)
   rw [← F.hwords] at h1
-  obtain ⟨st', hacc', hst'⟩ := deferred_accepts (c := ⟨F.bus.bytecodePoint, σ (.n 571)⟩)
-    (s0 := ⟨keccakF1600 (seedInput F.iv F.pi), []⟩) ⟨rfl, rfl, rfl⟩ h1 hcfg (σ (.n 334))
-    (σ (.n 337)) F.hz331 F.hz334 F.hO F.hB F.hG F.hT h6 (hRS point slices) h8
+  obtain ⟨st', hacc', hst'⟩ := deferred_accepts (c := ⟨F.bus.bytecodePoint, σ (.n 559)⟩)
+    (s0 := ⟨keccakF1600 (seedInput F.iv F.pi), []⟩) ⟨rfl, rfl, rfl⟩ h1 hcfg (σ (.n 322))
+    (σ (.n 325)) F.hz331 F.hz334 F.hO F.hB F.hG F.hT h6 (hRS point slices) h8
   -- the decoded proof
-  have hidx : dispatchIdx (σ (.n 344)) = lay.stackLog - Whir.minOpenLog :=
+  have hidx : dispatchIdx (σ (.n 332)) = lay.stackLog - Whir.minOpenLog :=
     dispatchIdx_eq (by
       have h32 : lay.stackLog ≤ 32 := F.hst32
       have : Whir.minOpenLog = 20 := rfl
@@ -576,7 +576,7 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
     rw [show σ (.n 114) = Whir.rateSel F.lir by rw [F.h114, Whir.rateSel, gen_pow_eq_ofK],
       rateOf_eq F.hl1 F.hl4]
   -- the stream before the opening
-  have r11 : ReadsAt rd (σ (.n 25)) (vsWords σ ++ [σ (.n 334), σ (.n 337)] ++ [F.v]) := by
+  have r11 : ReadsAt rd (σ (.n 25)) (vsWords σ ++ [σ (.n 322), σ (.n 325)] ++ [F.v]) := by
     intro k hk
     simp only [vsWords, List.length_append, List.length_map, List.length_range, List.length_cons,
       List.length_nil] at hk
@@ -592,7 +592,7 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
     · exact F.h331.1
     · exact F.h334.1
     · exact F.hvL
-  have hl11 : (vsWords σ ++ [σ (.n 334), σ (.n 337)] ++ [F.v]).length = 11 := rfl
+  have hl11 : (vsWords σ ++ [σ (.n 322), σ (.n 325)] ++ [F.v]).length = 11 := rfl
   have rG := (readsAt_append (ys := F.xsG)).2 ⟨r11, by convert F.hxsG using 2; rw [hl11, F.h523]⟩
   have rT := (readsAt_append (ys := F.xsT)).2 ⟨rG, by
     convert F.hxsT using 2
@@ -601,7 +601,7 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
     convert hxsK using 2
     rw [F.h566, F.h525, F.h523]
     simp only [List.length_append, List.length_cons, List.length_nil, vsWords_length]; ring⟩
-  have hstream := readsAt_cursor hκ L hrd (q := σ (.n 587)) rK (by
+  have hstream := readsAt_cursor hκ L hrd (q := σ (.n 575)) rK (by
     rw [e585, F.h566, F.h525, F.h523]
     simp only [List.length_append, List.length_cons, List.length_nil, vsWords_length]
     ring) (by simp)
@@ -610,8 +610,8 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
   have hrL := F.hrL
   have htake : (F.r.2.1.take 19).length = 19 := by rw [List.length_take]; omega
   have hcells : ReadsAt rd (σ (.n 5))
-      (BytecodeClaim.toWords (⟨F.bus.bytecodePoint, σ (.n 571)⟩ : BytecodeClaim)) := by
-    show ReadsAt rd (σ (.n 5)) (F.bus.bytecodePoint ++ [σ (.n 571)])
+      (BytecodeClaim.toWords (⟨F.bus.bytecodePoint, σ (.n 559)⟩ : BytecodeClaim)) := by
+    show ReadsAt rd (σ (.n 5)) (F.bus.bytecodePoint ++ [σ (.n 559)])
     rw [F.hbp]
     refine readsAt_append.2 ⟨readsAt_append.2 ⟨fun k hk ↦ ?_, fun k hk ↦ ?_⟩, fun k hk ↦ ?_⟩
     · rw [htake] at hk
@@ -628,22 +628,22 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
       exact hd3
   -- the statement
   refine ⟨hrets, σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5), by rw [vs_params]; rfl,
-    F.iv, F.pi, ⟨F.bus.bytecodePoint, σ (.n 571)⟩, st', F.hiv, F.hpi, ?_, hcells, ?_, hst', ?_⟩
+    F.iv, F.pi, ⟨F.bus.bytecodePoint, σ (.n 559)⟩, st', F.hiv, F.hpi, ?_, hcells, ?_, hst', ?_⟩
   · show F.bus.bytecodePoint.length = 23
     rw [F.hbp, List.length_append, htake, F.hslL]; rfl
-  · have hπ : vsPiOf rd σ V = ⟨vsWords σ ++ [σ (.n 334), σ (.n 337)] ++ [F.v] ++ F.xsG ++ F.xsT ++
+  · have hπ : vsPiOf rd σ V = ⟨vsWords σ ++ [σ (.n 322), σ (.n 325)] ++ [F.v] ++ F.xsG ++ F.xsT ++
         xsK ++ (vsOsW rd V (lay.stackLog - Whir.minOpenLog) F.lir (vsOsArgs σ) (vsOsRets σ)).1,
         (vsOsW rd V (lay.stackLog - Whir.minOpenLog) F.lir (vsOsArgs σ) (vsOsRets σ)).2⟩ := by
       have hs := hstream
       simp only [vsPiOf, piOfW]
-      rw [show σ (.n (val% «verify_sub» "size_sel")) = σ (.n 344) from rfl,
+      rw [show σ (.n (val% «verify_sub» "size_sel")) = σ (.n 332) from rfl,
         show σ (.n (val% «verify_sub» "rate_sel")) = σ (.n 114) from rfl,
         show σ (.n (val% «verify_sub» "stream")) = σ (.n 25) from rfl,
-        show σ (.n (val% «verify_sub» "cursor@3")) = σ (.n 587) from rfl, hidx, hrate, hs]
+        show σ (.n (val% «verify_sub» "cursor@3")) = σ (.n 575) from rfl, hidx, hrate, hs]
     rw [hπ]
     simpa only [List.append_assoc, List.nil_append] using hacc'
   · show ∀ phase ∈ (vsPiOf rd σ V).openings, PhaseAgrees keccak256 phase
-    simpa only [vsPiOf, piOfW, show σ (.n (val% «verify_sub» "size_sel")) = σ (.n 344) from rfl,
+    simpa only [vsPiOf, piOfW, show σ (.n (val% «verify_sub» "size_sel")) = σ (.n 332) from rfl,
       show σ (.n (val% «verify_sub» "rate_sel")) = σ (.n 114) from rfl, hidx, hrate] using hagW
 
 /-- **`verify_sub` is sound**, given its callees' soundness and `open_stacked`'s with its witness:

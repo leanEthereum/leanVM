@@ -28,8 +28,8 @@ variable {pk : Sphincs.PublicKey} {m : HashSig.Message} {σ : Sphincs.Signature}
 /-- **The FORS key's rows hold.** -/
 theorem forsKey_sat : Cmd.SatList rd (sphHonest pk m σ rd bb p) spForsKey := by
   refine streamHash_hinted (values := shRoots pk m σ) streamOk_17 (by simp [shRoots, Sphincs.forsTreeCount]) ?_
-    (thPre_adr length_shP (type := Sphincs.OverPermutation.AddressType.forsRoots) (by norm_num) shTree_lt
-      (by decide) (by norm_num) rho_c0 rho_tr wordN_zero)
+    (thPre_adr length_shP (type := Sphincs.OverPermutation.AddressType.forsRoots) (by decide) shTree_lt
+      (by decide) (by decide) rho_c0 rho_tr wordN_zero)
     (fun _ => rfl) (fun _ => rfl) rfl
   intro v hv
   obtain ⟨ch, -, rfl⟩ := List.mem_map.mp hv

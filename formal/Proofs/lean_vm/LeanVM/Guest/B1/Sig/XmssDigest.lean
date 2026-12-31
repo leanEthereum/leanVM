@@ -42,11 +42,6 @@ open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Guest.Ref
 then the last lane pair's zero lane. -/
 def digestPad : List UInt8 := 1 :: List.replicate 10 0 ++ [0x80] ++ List.replicate 8 0
 
-/-- `CLOSE`'s sixteen bytes. -/
-theorem cellBytes_close_digest :
-    cellBytes (word (2 ^ 63) 0) = List.replicate 7 0 ++ [0x80] ++ List.replicate 8 0 := by
-  decide +kernel
-
 /-- The tail word's number: `BE_32(e)`'s bytes `b3 b2 b1 b0` and the padding's `0x01`. -/
 def tailNum (b0 b1 b2 b3 : ℕ) : ℕ := b3 + 2 ^ 8 * b2 + 2 ^ 16 * b1 + 2 ^ 24 * b0 + 2 ^ 32
 
@@ -165,7 +160,6 @@ theorem digest_cells (c : XmssWords ρ h rn e) {msg : HashSig.Message} (hm : msg
     cellBytes_cellOf (by norm_num) (by norm_num), leBytes_tailNum h0 h1 h2 h3,
     ← xorRate_pad (R := digestPad) (by rw [hlen]; norm_num) (by rw [hlen]; decide), hin, hbe]
   congr 1
-  simp only [cellsBytes_cons, cellsBytes_nil, List.append_nil, cellBytes_close_digest, digestPad, List.append_assoc]
 
 /-- **The digest's row**: it holds exactly when `rnd[0]` is a cell and `digest[0]` is the hash of
 `R ‖ P ‖ root ‖ FRAME ‖ M ‖ BE_32(e)`, `R` being `rnd`'s bytes. -/

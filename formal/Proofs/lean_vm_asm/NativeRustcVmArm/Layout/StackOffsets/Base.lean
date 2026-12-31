@@ -52,35 +52,6 @@ abbrev cap (m : MachineData) : Nat := m.regs.X3.toNat
 abbrev Fr (m0 : MachineData) : MachineData → Prop :=
   Frame m0 848 848 slots (InRange (out m0) (8 * cap m0))
 
-/-- **A block writing only into region 0** (`b`, `len`), inside the outputs or the stack and apart
-from the slots, keeps a frame. -/
-theorem Frame.of_region [Labels] {m0 st st' : MachineData} {F S : Nat} {sl : List (Nat × XReg)}
-    {R : BitVec 64 → Prop} {b : BitVec 64} {len : Nat} {rs : List (BitVec 64 × Nat)}
-    {S₀ S₁ : SState} (hb : Frame m0 F S sl R st)
-    (hm₀ : Match (Env.ofMachine st ((b, len) :: rs)) S₀ st)
-    (hm : Match (Env.ofMachine st ((b, len) :: rs)) S₁ st')
-    (hwf : (Env.ofMachine st ((b, len) :: rs)).WF)
-    (hk : keepsAll S₀ { S₁ with mem := [] } (calleeRegs.filter fun r ↦ !inSlots sl r) = true)
-    (hw : ∀ w ∈ S₁.mem, w.r = 0 ∧ w.off + w.n ≤ len)
-    (hR : ∀ p, InRange b len p → R p ∨ InRange (stackBelow m0 S) S p)
-    (hslot : ∀ q ∈ sl, ∀ i < 8,
-      ¬InRange b len (fbase m0 F + BitVec.ofNat 64 q.1 + BitVec.ofNat 64 i)) :
-    Frame m0 F S sl R st' := by
-  simp only [keepsAll, Bool.and_eq_true, List.all_eq_true, beq_iff_eq, List.isEmpty_iff] at hk
-  obtain ⟨⟨hr, hsp⟩, -⟩ := hk
-  have hsame := same_of_region hm hwf (r := 0) rfl hw
-  refine ⟨?_, fun q hq i hi ↦ ?_, fun r hr' hn ↦ ?_, fun p hp ↦ ?_,
-    fun p hp ↦ hm.kept hwf _ (hb.kept p hp)⟩
-  · rw [Match.sp_eq hm₀ hm hsp]; exact hb.sp
-  · simp only [List.length_map, List.length_range] at hi
-    rw [hsame _ (hslot q hq i (by simpa using hi))]; exact hb.frame q hq i hi
-  · obtain ⟨hs, he⟩ := hr r (List.mem_filter.mpr ⟨mem_calleeRegs hr', by
-      rw [inSlots_false hn]; rfl⟩)
-    obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hs
-    rw [Match.reg_eq hm₀ hm hv (he.trans hv)]
-    exact hb.regs r hr' hn
-  · rw [hsame p fun h ↦ hp (hR p h)]; exact hb.same p hp
-
 theorem mem_nil_of_keepsAll {S₀ S₁ : SState} {rs : List XReg} (h : keepsAll S₀ S₁ rs = true) :
     S₁.mem = [] := by
   simp only [keepsAll, Bool.and_eq_true, List.isEmpty_iff] at h

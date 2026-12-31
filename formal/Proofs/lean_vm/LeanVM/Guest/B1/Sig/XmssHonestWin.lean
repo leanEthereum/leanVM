@@ -155,11 +155,17 @@ theorem xh_node_cmd (hv : verifyWithKeccak pk m sig = true) (hidx : sig.fields.l
     (xNodeCmd w (e.val / 2 ^ (8 * w) % 256) s).Sat rd (xHonestAt rd p pk e m sig) := by
   have c := xdWords (rd := rd) (p := p) (pk := pk) (e := e) (m := m) (sig := sig)
   obtain ⟨u, hu⟩ : ∃ u, 8 * w + s = u + 1 := ⟨8 * w + s - 1, by omega⟩
-  have ha := nodeAddr_eval c.index_lt (fun u hu1 hu4 z hz1 hz8 ↦ xh_lxQ hu1 hu4 hz1 hz8) hw h1 h8
+  have ha := nodeAddr_eval (ρ := xHonestAt rd p pk e m sig) c.index_lt
+    (fun u hu1 hu4 z hz1 hz8 ↦ xh_lxQ hu1 hu4 hz1 hz8) hw h1 h8
   have hbit := testBit_index e.val (w := w) (j := s - 1) (by omega)
   rw [show 8 * w + (s - 1) = u by omega] at hbit
-  obtain ⟨hc, vc⟩ := holds_valueWord (length_xdNode pk e m sig u)
-  obtain ⟨hs, vs⟩ := holds_valueWord (length_xdSib sig (z := u) (by omega))
+  -- the words of node `u` and of its sibling hold their values
+  have hcur : WordHolds 20 ((Tm.v (.cur u)).eval (xHonestAt rd p pk e m sig)) ∧
+      wordValue ((Tm.v (.cur u)).eval (xHonestAt rd p pk e m sig)) = xdNode pk e m sig u :=
+    holds_valueWord (length_xdNode pk e m sig u)
+  have hsib : WordHolds 20 ((Tm.v (.sib u)).eval (xHonestAt rd p pk e m sig)) ∧
+      wordValue ((Tm.v (.sib u)).eval (xHonestAt rd p pk e m sig)) = xdSib sig u :=
+    holds_valueWord (length_xdSib sig (by omega))
   have hn : (xNode (u + 1)).eval (xHonestAt rd p pk e m sig) = valueWord (kstep (xNodePre (xdP pk) e.val (u + 1))
       (if e.val.testBit u then xdSib sig u ++ xdNode pk e m sig u else xdNode pk e m sig u ++ xdSib sig u)) :=
     xh_node hv hidx (u + 1)
@@ -168,13 +174,11 @@ theorem xh_node_cmd (hv : verifyWithKeccak pk m sig = true) (hidx : sig.fields.l
   rw [Nat.add_sub_cancel]
   split
   · rw [ite_eq_right (by rw [hbit]; omega)] at hn
-    refine (c.node_row (by omega) ha).mpr ⟨⟨hc, hs⟩, ?_⟩
-    rw [xdHint_pBytes, hn]
-    exact congrArg₂ (fun a b ↦ valueWord (kstep _ (a ++ b))) vc.symm vs.symm
+    refine (c.node_row (by omega) ha).mpr ⟨⟨hcur.1, hsib.1⟩, ?_⟩
+    rw [xdHint_pBytes, hn, hcur.2, hsib.2]
   · rw [ite_eq_left (hbit.mpr (by omega))] at hn
-    refine (c.node_row (by omega) ha).mpr ⟨⟨hs, hc⟩, ?_⟩
-    rw [xdHint_pBytes, hn]
-    exact congrArg₂ (fun a b ↦ valueWord (kstep _ (a ++ b))) vs.symm vc.symm
+    refine (c.node_row (by omega) ha).mpr ⟨⟨hsib.1, hcur.1⟩, ?_⟩
+    rw [xdHint_pBytes, hn, hcur.2, hsib.2]
 
 /-- **Arm `e / 2^(8 w) % 256` of window `w` holds**: its eight nodes, its `q` pins, its `his` write. -/
 theorem xh_arm (hv : verifyWithKeccak pk m sig = true) (hidx : sig.fields.leafIndex = e) {w : ℕ} (hw : w < 4) :

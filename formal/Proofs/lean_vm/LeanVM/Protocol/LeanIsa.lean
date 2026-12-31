@@ -244,7 +244,7 @@ def bfcntCol : Col := ⟨⟨1, by decide⟩, ⟨0, by decide⟩⟩
 /-- The Keccak reduction's column `QKECCAK`. -/
 def keccakCol : Col := ⟨⟨2, by decide⟩, ⟨0, by decide⟩⟩
 
-/-- The `KECCAK` table has a hundred and thirty-seven columns. -/
+/-- The `KECCAK` table has `189` columns. -/
 theorem width_keccak : width (opIdx 5) = 189 := by decide +kernel
 
 /-- Output word `w` of the `KECCAK` table (its lanes, then its runs of bytes): its column `w`. -/

@@ -57,16 +57,19 @@ inductive ApName where
   | run (j : ℕ)
   /-- Cell `j` the second block writes. -/
   | out (j : ℕ)
+  /-- The halves of the cells two blocks share: cell `j` of them `half (2 j)` and `half (2 j + 1)`. -/
+  | half (j : ℕ)
   deriving DecidableEq
 
 instance : Coded ApName where
   code
     | .blk => 0
     | .st => 1
-    | .cell i => 4 * i + 4
-    | .rc c => 4 * c + 5
-    | .run j => 4 * j + 6
-    | .out j => 4 * j + 7
+    | .cell i => 5 * i + 4
+    | .rc c => 5 * c + 5
+    | .run j => 5 * j + 6
+    | .out j => 5 * j + 7
+    | .half j => 5 * j + 8
 
 /-- The pair's cells. -/
 def apMsg : List (Tm ApName) := (List.range pairCells).map fun i => .v (.cell i)
@@ -77,7 +80,8 @@ def apRef : Func ApName where
   params := [.blk, .st]
   body := unroll 0 pairCells (fun i => [.load (.v (.cell i)) (.v .blk) i]) ++
     recLoads .rc (.v .st) 0 ++
-    chainC (recTms .rc) (fun j => .v (.run j)) apMsg 2 false (recTms .out) ++
+    absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
+          apMsg 2 (recTms .out) (.state .even) ++
     recLoads .out (.v .st) keccakState
   rets := []
 
@@ -87,7 +91,7 @@ after it. -/
 def AbsorbPairM (rd : Reader) : List E → List E → Prop
   | [blk, st], rets => rets = [] ∧ ∃ init, RecAt rd st init ∧
       ∃ cells : List E, cells.length = pairCells ∧ ReadsAt rd blk cells ∧
-        ∃ out, ChainR init cells 2 false out ∧ RecAt rd (st * gen ^ keccakState) out
+        ∃ out, ChainR init cells 2 (.state .even) out ∧ RecAt rd (st * gen ^ keccakState) out
   | _, _ => False
 
 private theorem apMsg_eval (ρ : ApName → E) :
@@ -99,7 +103,8 @@ private theorem apRef_body_iff (ρ : ApName → E) :
     Cmd.SatList rd ρ apRef.body ↔
       (∀ i < pairCells, LoadHolds rd (ρ .blk) i (ρ (.cell i))) ∧
         RecAt rd (ρ .st) ((recTms ApName.rc).map (Tm.eval ρ)) ∧
-        Cmd.SatList rd ρ (chainC (recTms .rc) (fun j => .v (.run j)) apMsg 2 false (recTms .out)) ∧
+        Cmd.SatList rd ρ (absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
+          apMsg 2 (recTms .out) (.state .even)) ∧
         RecAt rd (ρ .st * gen ^ keccakState) ((recTms ApName.out).map (Tm.eval ρ)) := by
   simp only [apRef, Cmd.satList_append, Cmd.satList_unroll, recLoads_iff, recAt_zero, Tm.eval,
     Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat, Nat.zero_le, true_implies, and_assoc]
@@ -113,18 +118,18 @@ theorem apRef_sem (args rets : List E) : apRef.Sem rd args rets ↔ AbsorbPairM 
       fun i hi => ?_, _, ?_, hs⟩
     · have hi' : i < pairCells := by simpa using hi
       simpa using hr i hi'
-    · have := chainC_chainR hc
+    · have := absorbCmds_chainR (splitVars_of (by decide) (by simp [apMsg])) hc
       rwa [apMsg_eval] at this
   · rcases args with _ | ⟨blk, _ | ⟨st, _ | ⟨_, _⟩⟩⟩ <;> try exact fun h => h.elim
     rintro ⟨rfl, init, hinit, cells, hl, hrd, out, hch, hst⟩
-    obtain ⟨f, hf⟩ := chainC_of_chainR (rd := rd) (st := recTms ApName.rc)
-      (tk := fun j => .v (.run j)) (P := apMsg) (out := recTms ApName.out) hch
+    obtain ⟨f, hw, hf⟩ := absorbCmds_of_chainR (rd := rd) (st := recTms ApName.rc)
+      (tk := fun j => .v (.run j)) (sp := fun j => .v (ApName.half j)) (P := apMsg) (out := recTms ApName.out) (splitVars_of (by decide) (by simp [apMsg])) hch
     let ρ : ApName → E := fun
       | .blk => blk | .st => st
-      | .cell i => cells.getD i 0 | .rc c => init.getD c 0 | .run j => f j | .out j => out.getD j 0
+      | .cell i => cells.getD i 0 | .rc c => init.getD c 0 | .run j => f j | .half j => hw j | .out j => out.getD j 0
     have hi : (recTms ApName.rc).map (Tm.eval ρ) = init := recTms_of hinit.1 fun _ => rfl
     have ho : (recTms ApName.out).map (Tm.eval ρ) = out := recTms_of hst.1 fun _ => rfl
-    refine ⟨ρ, rfl, (apRef_body_iff ρ).mpr ⟨fun i hi' => ?_, hi ▸ hinit, hf ρ hi ?_ ho fun _ => rfl,
+    refine ⟨ρ, rfl, (apRef_body_iff ρ).mpr ⟨fun i hi' => ?_, hi ▸ hinit, hf ρ hi ?_ ho (fun _ => rfl) fun _ => rfl,
       ho ▸ hst⟩, rfl⟩
     · have := hrd i (by omega)
       rwa [← List.getD_eq_getElem _ 0] at this

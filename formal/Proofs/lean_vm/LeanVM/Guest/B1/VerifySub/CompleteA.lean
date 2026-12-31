@@ -23,9 +23,9 @@ public import LeanVM.Core.Memory.Atoms
 # `verify_sub`'s node
 
 `verify_sub` hands three sponge states to callees as runs in its frame: the out-of-domain
-permutation to `squeeze_point_from` (`frameAddr (.n 366)`, cells from the certificate's cell of `.n 349`),
-the bus challenges' state to `verify_bus_gkr` (`.n 524`, from `.n 508`) and the batching squeeze's permutation to
-`open_stacked` (`sumcheck_target~1`, from `.n 1365`). `vsRunsAt cert fp`: those runs' first cells at frame pointer `fp`;
+permutation to `squeeze_point_from` (`frameAddr (.n 354)`, cells from the certificate's cell of `.n 337`),
+the bus challenges' state to `verify_bus_gkr` (`.n 512`, from `.n 496`) and the batching squeeze's permutation to
+`open_stacked` (`sumcheck_target~1`, from `.n 1353`). `vsRunsAt cert fp`: those runs' first cells at frame pointer `fp`;
 `ChildSegs.lfr`: the runs on an honest child. They fit the frame by `Lift.RunsFit` (`lfr_within`) and are
 disjoint when the certificate places them apart (`VsRunsApart`, `lfr_disj`), and their cells lie in the
 path's runs on any valuation (`lfr_runs`).
@@ -48,20 +48,20 @@ open LeanVM.Guest.B1.Main (MemL RegionL)
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-/-- **`verify_sub`'s frame runs' first cells** at frame pointer `fp`: the certificate's cells of `.n 349`,
-`.n 508`, `.n 1365`. -/
+/-- **`verify_sub`'s frame runs' first cells** at frame pointer `fp`: the certificate's cells of `.n 337`,
+`.n 496`, `.n 1353`. -/
 def vsRunsAt (cert : FnId → V → ℕ) (fp : ℕ) : ℕ × ℕ × ℕ :=
-  (fp + cert fn_idx% «verify_sub» (.n 349), fp + cert fn_idx% «verify_sub» (.n 508),
-    fp + cert fn_idx% «verify_sub» (.n 1365))
+  (fp + cert fn_idx% «verify_sub» (.n 337), fp + cert fn_idx% «verify_sub» (.n 496),
+    fp + cert fn_idx% «verify_sub» (.n 1353))
 
 /-- **The certificate places `verify_sub`'s three runs of thirteen cells apart.** -/
 def VsRunsApart (cert : FnId → V → ℕ) : Prop :=
-  (cert fn_idx% «verify_sub» (.n 349) + 13 ≤ cert fn_idx% «verify_sub» (.n 508) ∨
-      cert fn_idx% «verify_sub» (.n 508) + 13 ≤ cert fn_idx% «verify_sub» (.n 349)) ∧
-    (cert fn_idx% «verify_sub» (.n 349) + 13 ≤ cert fn_idx% «verify_sub» (.n 1365) ∨
-      cert fn_idx% «verify_sub» (.n 1365) + 13 ≤ cert fn_idx% «verify_sub» (.n 349)) ∧
-    (cert fn_idx% «verify_sub» (.n 508) + 13 ≤ cert fn_idx% «verify_sub» (.n 1365) ∨
-      cert fn_idx% «verify_sub» (.n 1365) + 13 ≤ cert fn_idx% «verify_sub» (.n 508))
+  (cert fn_idx% «verify_sub» (.n 337) + 13 ≤ cert fn_idx% «verify_sub» (.n 496) ∨
+      cert fn_idx% «verify_sub» (.n 496) + 13 ≤ cert fn_idx% «verify_sub» (.n 337)) ∧
+    (cert fn_idx% «verify_sub» (.n 337) + 13 ≤ cert fn_idx% «verify_sub» (.n 1353) ∨
+      cert fn_idx% «verify_sub» (.n 1353) + 13 ≤ cert fn_idx% «verify_sub» (.n 337)) ∧
+    (cert fn_idx% «verify_sub» (.n 496) + 13 ≤ cert fn_idx% «verify_sub» (.n 1353) ∨
+      cert fn_idx% «verify_sub» (.n 1353) + 13 ≤ cert fn_idx% «verify_sub» (.n 496))
 
 /-- The run `frameAddr p (r :: rs)` at position `n` of `verify_sub`'s body is an atom of its body. -/
 private theorem vs_runAtom {p r : V} {rs : List V} {n : ℕ}
@@ -77,14 +77,14 @@ private theorem vs_runFit (hfit : Lift.RunsFit fs cert) {p r : V} {rs : List V} 
   hfit _ _ find_vs p r rs (vs_runAtom h)
 
 /-- The three runs, by their positions in the body. -/
-private theorem vs_run343 : stmtsEqb [.atom (.frameAddr (.n 366) (.n 349 :: (List.range 12).map fun i ↦ .n (350 + i)))]
-    ((vsCPre.drop 328).take 1) = true := by decide +kernel
+private theorem vs_run343 : stmtsEqb [.atom (.frameAddr (.n 354) (.n 337 :: (List.range 12).map fun i ↦ .n (338 + i)))]
+    ((vsCPre.drop 316).take 1) = true := by decide +kernel
 
-private theorem vs_run505 : stmtsEqb [.atom (.frameAddr (.n 524) (.n 508 :: (List.range 12).map fun i ↦ .n (509 + i)))]
-    ((vsCPre.drop 459).take 1) = true := by decide +kernel
+private theorem vs_run505 : stmtsEqb [.atom (.frameAddr (.n 512) (.n 496 :: (List.range 12).map fun i ↦ .n (497 + i)))]
+    ((vsCPre.drop 447).take 1) = true := by decide +kernel
 
 private theorem vs_run1363 :
-    stmtsEqb [.atom (.frameAddr (.n (val% «verify_sub» "sumcheck_target~1")) (.n 1365 :: (List.range 12).map fun i ↦ .n (1366 + i)))]
+    stmtsEqb [.atom (.frameAddr (.n (val% «verify_sub» "sumcheck_target~1")) (.n 1353 :: (List.range 12).map fun i ↦ .n (1354 + i)))]
       ((vsCPre.drop (pos% «verify_sub» "sumcheck_target~1")).take 1) = true := by decide +kernel
 
 /-- **Cells holding one value each place `verify_sub`'s three runs apart**: their values are disjoint. -/
@@ -161,8 +161,8 @@ theorem vs_allocVals (σ : Val) :
 
 /-- **The `frameAddr`s point at their runs** when the three pointers do. -/
 theorem vs_addrs_of {σ : Val} {fp : ℕ}
-    (h : σ (.n 366) = ofK (addressOfIndex (vsRunsAt cert fp).1) ∧
-      σ (.n 524) = ofK (addressOfIndex (vsRunsAt cert fp).2.1) ∧
+    (h : σ (.n 354) = ofK (addressOfIndex (vsRunsAt cert fp).1) ∧
+      σ (.n 512) = ofK (addressOfIndex (vsRunsAt cert fp).2.1) ∧
       σ (.n (val% «verify_sub» "sumcheck_target~1")) = ofK (addressOfIndex (vsRunsAt cert fp).2.2)) :
     ∀ q ∈ vsCPre.filterMap Main.Stmt.addrS, σ q.1 = ofK (addressOfIndex (fp + cert fn_idx% «verify_sub» q.2)) := by
   rw [vs_caddrs]
