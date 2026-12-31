@@ -2,28 +2,30 @@
 //!
 //! A target is a function of a [`Source`]: it draws a scenario, runs it, and checks an oracle. It returns a
 //! [`Finding`] when the oracle fails; a panic is a finding too, which [`run_case`] catches. The `leanvm-fuzz` binary
-//! (`bins/fuzz`) runs targets for hours in supervised worker processes, and `fuzz/` drives the same targets under
+//! (`src/bin/leanvm-fuzz`) runs targets for hours in supervised worker processes, and `fuzz/` drives the same targets under
 //! libFuzzer. `README.md` in this crate says what each target attacks.
 //!
 //! The oracles, by [`Severity`]:
 //! - **Critical**: something false is accepted: a verifier passes a forged or tampered proof, a guest accepts a forged
 //!   witness or an invalid child.
-//! - **High**: something true is refused or computed wrong: an honest proof fails, a program miscompiles, two
-//!   implementations of one function disagree, a proof depends on the thread count.
+//! - **High**: something true is refused or computed wrong: an honest run does not prove, a prove hangs, an honest
+//!   proof fails, two implementations of one function disagree, a proof depends on the CPU tier or the thread count.
 //! - **Medium**: a crash, hang or unbounded allocation where the input deserves an error: a verifier, a decoder, the
 //!   public API.
-//! - **Low**: a panic on a path documented to panic on bad input (the compiler on a malformed program), kept for triage.
+//! - **Low**: a behaviour worth a look, kept for triage.
 
 /// The claim-count scale the aggregation targets build their largest cases at: main bounds a claim list only
 /// by the guest's memory, so this is a fuzzing scale, not a protocol bound.
+#[cfg(feature = "decoders")]
 pub(crate) const MAX_KEYS: usize = 1 << 16;
 
 pub mod findings;
+#[cfg(any(feature = "soundness", feature = "decoders"))]
 pub mod mutate_proof;
 pub mod pick;
-pub mod programs;
+pub mod honest;
 pub mod resources;
-mod selftest;
+pub mod selftest;
 pub mod source;
 pub mod targets;
 
@@ -81,7 +83,7 @@ impl Ctx {
 pub enum Cost {
     /// Microseconds to milliseconds: differential kernels, decoders.
     Cheap,
-    /// Up to seconds: compiling and executing programs, small proofs.
+    /// Up to seconds: executing programs, small proofs.
     Medium,
     /// Up to minutes: proofs of the guest, aggregation.
     Heavy,
@@ -208,8 +210,7 @@ pub fn run_case(target: &Target, source: &mut Source, ctx: &Ctx) -> CaseResult {
 }
 
 /// libFuzzer's entry point: one case on `data`, on a thread with a deep stack. A finding at or above
-/// `LEANVM_FUZZ_MIN_SEVERITY` (`medium` by default; `low` to keep the compiler's documented panics too) is raised as a
-/// panic, which libFuzzer reports as a crash and keeps the input of.
+/// `LEANVM_FUZZ_MIN_SEVERITY` (`medium` by default) is raised as a panic, which libFuzzer reports as a crash and keeps the input of.
 pub fn libfuzzer_case(name: &'static str, data: &[u8]) {
     let threshold = std::env::var("LEANVM_FUZZ_MIN_SEVERITY")
         .ok()
@@ -236,8 +237,8 @@ pub fn libfuzzer_case(name: &'static str, data: &[u8]) {
     }
 }
 
-/// Run `f`, returning a panic as its message and location instead of unwinding: for a target that calls code
-/// documented to panic (the compiler on a malformed program) and judges the panic itself.
+/// Run `f`, returning a panic as its message and location instead of unwinding: for a target that judges the panic
+/// itself.
 pub fn catch<T>(f: impl FnOnce() -> T) -> Result<T, (String, String)> {
     install_panic_hook();
     take_panic();

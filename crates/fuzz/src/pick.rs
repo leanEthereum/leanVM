@@ -1,72 +1,36 @@
-//! Picking the prover a case proves on: the campaign exercises both trees.
+//! The CPU tier and thread count a case proves with: the environment a finding reproduces in.
 
-use crate::Source;
-pub use experimental_dispatch::ExperimentalProver;
-pub use leanvm_core::StableProver;
+use dispatch::Tier;
 
-/// The compat aggregate on the prover `src` picks: `false` stable, `true` experimental.
-pub fn aggregate_pick(
-    experimental: bool,
-    children: &[rec_aggregation::fuzzing::EthereumProof],
-    raw_lean_xmss: Vec<(
-        lean_xmss::LeanXmssPublicKey,
-        lean_xmss::Message,
-        lean_xmss::LeanXmssSignature,
-    )>,
-    raw_lean_sphincs: Vec<(
-        lean_sphincs::LeanSphincsPublicKey,
-        lean_sphincs::Message,
-        lean_sphincs::LeanSphincsSignature,
-    )>,
-    blobs: &[u64],
-    declare: Option<&rec_aggregation::fuzzing::EthereumClaims>,
-    log_inv_rate: usize,
-) -> Result<rec_aggregation::fuzzing::EthereumProof, rec_aggregation::fuzzing::AggregationError> {
-    if experimental {
-        rec_aggregation::fuzzing::aggregate_compat::<ExperimentalProver>(
-            children,
-            raw_lean_xmss,
-            raw_lean_sphincs,
-            blobs,
-            declare,
-            log_inv_rate,
-        )
-    } else {
-        rec_aggregation::fuzzing::aggregate_compat::<StableProver>(
-            children,
-            raw_lean_xmss,
-            raw_lean_sphincs,
-            blobs,
-            declare,
-            log_inv_rate,
-        )
-    }
-}
-
-/// The prover this case proves on, as `src` picks it.
-pub fn prover(src: &mut Source) -> bool {
-    src.prover()
-}
-
-/// The experimental prover's tier in this process, as `LEANVM_TIER` names it.
-pub fn tier() -> String {
-    format!("{:?}", experimental_dispatch::tier())
+/// The tier proving runs in, in this process: the one `LEANVM_TIER` names, or the fastest here.
+pub fn tier() -> Tier {
+    dispatch::tier()
 }
 
 /// The tiers this build runs on this CPU, fastest first: the values `LEANVM_TIER` may take.
-pub fn tiers_here() -> Vec<String> {
-    experimental_dispatch::__tiers_here()
-        .iter()
-        .map(|t| format!("{t:?}"))
-        .collect()
+pub fn tiers_here() -> Vec<Tier> {
+    dispatch::__tiers_here()
+}
+
+/// A tier's `LEANVM_TIER` name.
+pub fn name(tier: Tier) -> String {
+    format!("{tier:?}")
+}
+
+/// The prover's thread count in this process.
+pub fn threads() -> usize {
+    parallel::num_threads()
 }
 
 /// What a case's outcome may depend on beside its input, as the environment that reproduces it.
 pub fn case_env() -> String {
-    let var = |name: &str| std::env::var(name).unwrap_or_default();
-    format!(
-        "LEANVM_TIER={} LEANVM_NUM_THREADS={}",
-        tier(),
-        var("LEANVM_NUM_THREADS")
-    )
+    format!("LEANVM_TIER={} LEANVM_NUM_THREADS={}", name(tier()), threads())
+}
+
+/// Sets the thread pool's size from `LEANVM_NUM_THREADS`, before the pool starts, then starts it.
+pub fn init() {
+    if let Some(n) = std::env::var("LEANVM_NUM_THREADS").ok().and_then(|n| n.parse().ok()) {
+        dispatch::TieredProver::set_num_threads(n);
+    }
+    dispatch::TieredProver::init();
 }

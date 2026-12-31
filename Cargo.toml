@@ -14,7 +14,6 @@ members = [
     "crates/aggregation",
     "crates/lean_vm",
     "crates/fuzz",
-    "bins/fuzz",
     "crates/prover/*",
     "crates/dispatch",
     "bench",

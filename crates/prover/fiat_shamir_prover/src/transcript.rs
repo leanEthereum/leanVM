@@ -13,6 +13,9 @@ pub struct ProverState {
     proof: Vec<u8>,
     /// The openings so far, in protocol order.
     openings: Vec<Vec<u8>>,
+    /// The fuzzer's edit of the sent scalars, and how many were sent.
+    #[cfg(feature = "fuzzing")]
+    tamper: Option<(crate::tamper::ScalarTamper, usize)>,
 }
 
 impl ProverState {
@@ -31,6 +34,8 @@ impl ProverState {
             fs,
             proof: Vec::new(),
             openings: Vec::new(),
+            #[cfg(feature = "fuzzing")]
+            tamper: crate::tamper::take().map(|tamper| (tamper, 0)),
         }
     }
 
@@ -60,6 +65,14 @@ impl ProverState {
     /// inseparable: you cannot send without binding).
     #[inline]
     pub fn add_scalar(&mut self, x: F192) {
+        #[cfg(feature = "fuzzing")]
+        let x = match &mut self.tamper {
+            Some((tamper, sent)) => {
+                *sent += 1;
+                tamper(*sent - 1, x)
+            }
+            None => x,
+        };
         self.fs.observe(x);
         self.send(x.to_limbs());
     }

@@ -756,6 +756,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "leanvm-fuzz"
+version = "0.1.0"
+dependencies = [
+ "aggregation",
+ "claims",
+ "clap",
+ "dispatch",
+ "fiat_shamir_prover",
+ "isa",
+ "keccak256",
+ "keccak_gkr",
+ "lean_da",
+ "lean_pcs",
+ "lean_sphincs",
+ "lean_vm",
+ "lean_vm_core",
+ "lean_vrf",
+ "lean_xmss",
+ "parallel",
+ "pcs",
+ "primitives",
+ "sha3",
+ "verifier",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.186"
 source = "registry+https://github.com/rust-lang/crates.io-index"

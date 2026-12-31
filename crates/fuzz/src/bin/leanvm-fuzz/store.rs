@@ -89,7 +89,7 @@ impl Store {
         for dir in ["findings", "corpus", "cache", "workers"] {
             let _ = fs::create_dir_all(out.join(dir));
         }
-        let repo = include_str!("../../../crates/fuzz/suppressions.txt");
+        let repo = include_str!("../../../suppressions.txt");
         let campaign = fs::read_to_string(out.join("suppressions.txt")).unwrap_or_default();
         let suppressions = repo
             .lines()

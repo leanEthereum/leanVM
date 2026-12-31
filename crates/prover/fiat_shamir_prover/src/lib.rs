@@ -17,6 +17,8 @@
 extern crate base as _;
 
 pub mod merkle;
+#[cfg(feature = "fuzzing")]
+pub mod tamper;
 mod transcript;
 
 pub use transcript::ProverState;

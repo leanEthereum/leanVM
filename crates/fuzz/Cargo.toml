@@ -1,5 +1,5 @@
 [package]
-name = "fuzz"
+name = "leanvm-fuzz"
 version.workspace = true
 edition.workspace = true
 publish = false
@@ -7,48 +7,50 @@ publish = false
 [lints]
 workspace = true
 
-# Each group of targets is a feature, all on by default, so a group can be built alone.
+[lib]
+name = "fuzz"
+
+[[bin]]
+name = "leanvm-fuzz"
+path = "src/bin/leanvm-fuzz/main.rs"
+doc = false
+
+# Each group of targets is a feature, all on by default, so a group builds alone.
 [features]
-default = ["kernels", "decoders", "dsl", "isa", "soundness", "aggregation"]
-# Differential tests of the field, hash, NTT, Merkle and multilinear kernels against plain references.
-kernels = []
-# Every byte string a peer can send: proofs, aggregates, signatures, keys.
-decoders = []
-# The zkDSL front end and compiler: generated self-checking programs, mutated sources, the hand-written corpus.
-dsl = []
-# Hand-assembled bytecode straight into the VM, bypassing the compiler.
-isa = ["kernels"]
-# A malicious prover: mutated proofs, forged transcript messages, tampered witnesses, wrong statements.
+# Empty while the groups are ported; each group joins once it compiles.
+default = []
+# Random and edge-case bytecode straight into the VM: every valid run must prove, verify, and prove alike in every tier.
+isa = []
+# A malicious prover: mutated proofs, forged transcript messages, wrong statements.
 soundness = []
-# The recursion guest and the public aggregation API: forged hints, invalid children, adversarial inputs.
-aggregation = []
-# The experimental prover's CPU tiers, each worker in the one its `LEANVM_TIER` names: build with `scripts/tier-rustc` as `RUSTC_WRAPPER` and a baseline below the CPU (`-C target-cpu=x86-64`), or the tiers are copies of the base.
-cpu_tiers = ["experimental_dispatch/cpu_tiers"]
+# Every byte string a peer can send: proofs, aggregates, claims, signatures, LeanDA.
+decoders = []
+# The public aggregation API: random scenarios must aggregate and verify; adversarial inputs give errors.
+aggregation = ["dep:aggregation", "dep:lean_vm"]
+# Differential tests of the prover's kernels against plain references.
+kernels = []
+# The prover's CPU tiers, each worker in the one its `LEANVM_TIER` names: build with `scripts/tier-rustc` as
+# `RUSTC_WRAPPER` and a baseline below the CPU (`-C target-cpu=x86-64`), or there is no tier but the build's own.
+cpu_tiers = ["dispatch/cpu_tiers"]
 
 [dependencies]
-# The stable tree, the reference prover: the production target the aggregation and decoders derive from.
-primitives = { package = "stable_primitives", path = "../stable_prover/primitives" }
-parallel = { package = "stable_parallel", path = "../stable_prover/parallel" }
-pcs = { package = "stable_pcs", path = "../stable_prover/pcs" }
-keccak_gkr = { package = "stable_keccak_gkr", path = "../stable_prover/keccak_gkr" }
-leanvm_core = { package = "stable_lean_vm_core", path = "../stable_prover/lean_vm_core", features = ["fuzzing"] }
-# The experimental tree, the optimized prover: its kernels are the differential targets' subject.
-exp_primitives = { package = "experimental_primitives", path = "../experimental_prover/primitives" }
-exp_parallel = { package = "experimental_parallel", path = "../experimental_prover/parallel" }
-exp_pcs = { package = "experimental_pcs", path = "../experimental_prover/pcs" }
-exp_keccak_gkr = { package = "experimental_keccak_gkr", path = "../experimental_prover/keccak_gkr" }
-# What the shared crates prove with: the experimental prover in the tier `LEANVM_TIER` names.
-experimental_dispatch = { path = "../experimental_dispatch" }
-exp_leanvm_core = { package = "experimental_lean_vm_core", path = "../experimental_prover/lean_vm_core", features = ["fuzzing"] }
-# The shared crates.
-fiat_shamir = { package = "fiat_shamir_prover", path = "../fiat_shamir_prover", features = ["fuzzing"] }
+primitives.workspace = true
+parallel.workspace = true
+pcs.workspace = true
+keccak_gkr.workspace = true
+lean_vm_core.workspace = true
+fiat_shamir_prover.workspace = true
+dispatch.workspace = true
 verifier.workspace = true
-isa = { workspace = true, features = ["fuzzing"] }
+isa.workspace = true
 keccak256.workspace = true
-lean_compiler = { package = "zkdsl_compiler", path = "../zkdsl_compiler" }
 lean_da.workspace = true
 lean_xmss.workspace = true
 lean_sphincs.workspace = true
 lean_vrf.workspace = true
-rec_aggregation = { package = "aggregation", path = "../aggregation", features = ["fuzzing", "signers-cache"] }
+lean_pcs.workspace = true
+claims.workspace = true
+aggregation = { workspace = true, optional = true, features = ["fuzzing", "signers-cache"] }
+lean_vm = { path = "../lean_vm", optional = true }
 sha3.workspace = true
+clap = { version = "4", features = ["derive"] }

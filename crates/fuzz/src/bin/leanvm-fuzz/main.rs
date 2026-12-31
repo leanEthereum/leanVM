@@ -1,6 +1,6 @@
 //! `cargo leanvm-fuzz`: run a fuzzing campaign over leanVM, and triage what it finds. See `crates/fuzz/README.md`.
 
-// The system allocator, counted: each case's peak heap is measured (`fuzz::resources`). Not `bench::Jemalloc`, which
+// The system allocator, counted: each case's peak heap is measured (`fuzz::resources`). Not `allocator::Jemalloc`, which
 // never returns freed pages, so a worker's resident set would only grow and `--mem-limit-mb` would blame whichever
 // case ran when it crossed the limit.
 #[global_allocator]
@@ -27,7 +27,7 @@ struct Cli {
 enum Command {
     /// Run a campaign until `--duration` (forever by default), resuming the corpus and findings in `--out`.
     Run {
-        /// Comma-separated target names or prefixes (`soundness`, `dsl-`), all by default.
+        /// Comma-separated target names or prefixes (`soundness`, `isa-`), all by default.
         #[arg(long, default_value = "")]
         targets: String,
         /// Comma-separated target names or prefixes to leave out.
@@ -50,7 +50,7 @@ enum Command {
         /// Seconds a worker runs one target before the supervisor rotates it.
         #[arg(long, default_value_t = 600)]
         slice: u64,
-        /// Each worker's `LEANVM_NUM_THREADS`; drawn per worker if omitted.
+        /// Each worker's `LEANVM_NUM_THREADS`; drawn per worker if omitted, 1 included.
         #[arg(long)]
         threads: Option<usize>,
         /// Kill and report a worker whose resident set exceeds this many MiB.
@@ -62,8 +62,8 @@ enum Command {
         /// `target=weight,...`: a larger share of worker time for some targets (default weight 1).
         #[arg(long, default_value = "")]
         weights: String,
-        /// Comma-separated experimental prover tiers, each worker in one of them (`LEANVM_TIER`). Default: every tier
-        /// this build runs on this CPU.
+        /// Comma-separated CPU tiers, each worker in one of them (`LEANVM_TIER`). Default: every tier this build runs
+        /// on this CPU.
         #[arg(long, default_value = "")]
         tiers: String,
     },
@@ -97,21 +97,6 @@ enum Command {
         #[arg(long)]
         output: Option<PathBuf>,
     },
-    /// Check every hand-written corpus program against its annotations, once each, and say how long it took.
-    Programs {
-        /// Only programs whose name contains this.
-        #[arg(long, default_value = "")]
-        filter: String,
-        /// The case seed each check draws its rate and statement change from.
-        #[arg(long, default_value_t = 0)]
-        seed: u64,
-        /// 2 proves `# fuzz: slow` programs too.
-        #[arg(long, default_value_t = 1)]
-        depth: u8,
-        /// Check these files instead of the embedded corpus: a program being written, before it joins `programs/`.
-        #[arg(long)]
-        file: Vec<PathBuf>,
-    },
     /// Replay a campaign against this build: every recorded finding (fixed, still there, or changed?) and every corpus
     /// entry (a regression gate: each input that ever reached new behaviour, run again).
     Replay {
@@ -130,31 +115,16 @@ enum Command {
         #[arg(long, default_value = "medium")]
         fail_on: String,
     },
-    /// The guest's kill map: which checks in `lean_ethereum.py` some forged witness or child has made fail in a campaign,
-    /// and which never have. A check that never fires is a blind spot of the fuzzer or a check nothing can reach.
-    GuestCoverage {
-        #[arg(long, default_value = "fuzz-out")]
-        out: PathBuf,
-        /// Also list the checks that fired, with the targets whose cases fired them.
-        #[arg(long)]
-        all: bool,
-    },
-    /// Prove every fast provable corpus program and print digests of its bytecode and proof bytes. Proofs are
-    /// deterministic, so two machines (NEON, AVX2, AVX-512) or two commits must print the same lines: a difference is
-    /// a kernel that computes differently, or a change to the protocol that every verifier has to follow.
+    /// Prove every fixture at every rate in every tier this build runs here and print one digest line per proof.
+    /// Proofs are deterministic: tiers that differ fail here, and two machines, thread counts or builds must print the
+    /// same lines, which `--compare` checks against an earlier run's.
     Fingerprint {
-        /// Only programs whose name contains this.
+        /// Only fixtures whose name contains this.
         #[arg(long, default_value = "")]
         filter: String,
-        /// Comma-separated `log_inv_rate`s.
-        #[arg(long, default_value = "1,2")]
-        rates: String,
         /// Compare with a file an earlier run wrote, exiting with status 1 on any difference.
         #[arg(long)]
         compare: Option<PathBuf>,
-        /// `stable`, or `experimental` in the tier `LEANVM_TIER` names: both give the same lines.
-        #[arg(long, default_value = "stable")]
-        prover: String,
     },
     /// Summarize the findings of a campaign directory.
     Report {
@@ -220,7 +190,7 @@ fn target(name: &str) -> &'static fuzz::Target {
     fuzz::find_target(name).unwrap_or_else(|| panic!("no target `{name}`; see `cargo leanvm-fuzz list`"))
 }
 
-/// Run `f` on a thread with a stack deep enough for the compiler on adversarial programs.
+/// Run `f` on a thread with a deep stack, for deep recursion on adversarial inputs.
 fn with_big_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
     std::thread::Builder::new()
         .stack_size(1 << 30)
@@ -262,7 +232,7 @@ fn main() {
                 .map(|(k, v)| (k.trim().to_string(), v.trim().parse().expect("weight")))
                 .collect();
             let chosen = select(&targets, &exclude);
-            let here = fuzz::pick::tiers_here();
+            let here: Vec<String> = fuzz::pick::tiers_here().into_iter().map(fuzz::pick::name).collect();
             let tiers: Vec<String> = if tiers.is_empty() {
                 here
             } else {
@@ -332,6 +302,7 @@ fn main() {
                 // SAFETY: single threaded here, before any worker thread exists.
                 unsafe { std::env::set_var("LEANVM_FUZZ_SHOW_PANICS", "1") };
             }
+            fuzz::pick::init();
             let store = Store::new(&out);
             let result = with_big_stack(move || {
                 let ctx = fuzz::Ctx::new(store.cache_dir(), depth);
@@ -363,7 +334,7 @@ fn main() {
                 failing |= replay_findings(&store, &chosen, level);
             }
             if !findings_only {
-                leanvm_core::init_prover();
+                fuzz::pick::init();
                 failing |= with_big_stack(move || replay_corpus(&store, &chosen, level));
             }
             if failing {
@@ -376,44 +347,31 @@ fn main() {
             out,
             output,
         } => minimize(&name, &input, &out, output),
-        Command::GuestCoverage { out, all } => guest_coverage(&Store::new(&out), all),
-        #[cfg(not(feature = "dsl"))]
-        Command::Fingerprint { .. } => panic!("`fingerprint` needs the `dsl` feature"),
-        #[cfg(feature = "dsl")]
-        Command::Fingerprint {
-            filter,
-            rates,
-            compare,
-            prover,
-        } => {
-            leanvm_core::init_prover();
-            let rates: Vec<usize> = rates.split(',').map(|r| r.trim().parse().expect("a rate")).collect();
-            let experimental = match prover.as_str() {
-                "stable" => false,
-                "experimental" => true,
-                other => panic!("--prover {other}: stable or experimental"),
-            };
-            let lines = with_big_stack(move || fingerprint(&filter, &rates, experimental));
+        Command::Fingerprint { filter, compare } => {
+            fuzz::pick::init();
+            let (lines, differ) = with_big_stack(move || fingerprint(&filter));
             for line in &lines {
                 println!("{line}");
+            }
+            let mut failing = !differ.is_empty();
+            for line in &differ {
+                eprintln!("TIERS DIFFER {line}");
             }
             if let Some(path) = compare {
                 let before = std::fs::read_to_string(&path).expect("read the earlier fingerprint");
                 let before: std::collections::BTreeSet<&str> = before.lines().collect();
                 let now: std::collections::BTreeSet<&str> = lines.iter().map(String::as_str).collect();
-                let (gone, new): (Vec<_>, Vec<_>) =
-                    (before.difference(&now).collect(), now.difference(&before).collect());
-                for line in &gone {
+                for line in before.difference(&now) {
                     eprintln!("- {line}");
+                    failing = true;
                 }
-                for line in &new {
+                for line in now.difference(&before) {
                     eprintln!("+ {line}");
+                    failing = true;
                 }
-                if !gone.is_empty() || !new.is_empty() {
-                    eprintln!("{} line(s) differ from {}", gone.len() + new.len(), path.display());
-                    std::process::exit(1);
-                }
-                eprintln!("identical to {}", path.display());
+            }
+            if failing {
+                std::process::exit(1);
             }
         }
         Command::Report { out, fail_on } => {
@@ -426,54 +384,6 @@ fn main() {
                 }
             }
         }
-        #[cfg(not(feature = "dsl"))]
-        Command::Programs { .. } => panic!("`programs` needs the `dsl` feature"),
-        #[cfg(feature = "dsl")]
-        Command::Programs {
-            filter,
-            seed,
-            depth,
-            file,
-        } => {
-            leanvm_core::init_prover();
-            let failed = with_big_stack(move || {
-                let ctx = fuzz::Ctx::new(std::env::temp_dir().join("leanvm-fuzz-programs"), depth);
-                let mut failed = 0;
-                let specs: Vec<fuzz::programs::Spec> = if file.is_empty() {
-                    fuzz::programs::corpus().to_vec()
-                } else {
-                    file.iter()
-                        .map(|path| {
-                            let name: &'static str = path.display().to_string().leak();
-                            let source: &'static str = std::fs::read_to_string(path).expect("read the program").leak();
-                            fuzz::programs::Spec::parse(name, source).unwrap_or_else(|e| panic!("{e}"))
-                        })
-                        .collect()
-                };
-                for spec in specs.iter().filter(|s| s.name.contains(filter.as_str())) {
-                    let t = std::time::Instant::now();
-                    let mut source = fuzz::Source::from_seed(seed);
-                    let result = fuzz::catch(|| fuzz::targets::dsl::corpus::check(spec, &mut source, &ctx));
-                    let verdict = match result {
-                        Ok(Ok(())) => "ok".to_string(),
-                        Ok(Err(f)) => {
-                            failed += 1;
-                            format!("FINDING {f}")
-                        }
-                        Err((message, location)) => {
-                            failed += 1;
-                            format!("PANIC at {location}: {message}")
-                        }
-                    };
-                    println!("{:<50} {:>8.2}s  {verdict}", spec.name, t.elapsed().as_secs_f64());
-                }
-                failed
-            });
-            if failed > 0 {
-                eprintln!("{failed} program(s) failed");
-                std::process::exit(1);
-            }
-        }
         Command::Worker {
             target: name,
             id,
@@ -483,7 +393,7 @@ fn main() {
             max_secs,
             max_cases,
         } => {
-            leanvm_core::init_prover();
+            fuzz::pick::init();
             let t = target(&name);
             with_big_stack(move || {
                 worker::run(
@@ -591,118 +501,39 @@ fn replay_corpus(store: &Store, targets: &[&'static fuzz::Target], level: fuzz::
     failing
 }
 
-/// One line per (program, rate): its cycles, and the first 16 hex digits of the Keccak of its bytecode and of its
-/// proof's bytes. Programs over `2^16` cycles, slow ones and ones that do not prove are left out, deterministically.
-#[cfg(feature = "dsl")]
-fn fingerprint(filter: &str, rates: &[usize], experimental: bool) -> Vec<String> {
-    let hex = |bytes: &[u8]| -> String {
-        primitives::hash::hash(bytes)[..8]
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect()
-    };
-    let mut lines = Vec::new();
-    for spec in fuzz::programs::provable()
-        .into_iter()
-        .filter(|s| !s.slow && s.name.contains(filter))
-    {
-        let Ok((program, witness)) = spec.compile() else {
-            continue;
-        };
-        let (Ok(exec), public_input) = fuzz::programs::execute2(&program, &witness, spec.public_input) else {
-            continue;
-        };
-        if exec.cycles > 1 << 16 || !exec.unconstrained_reads.is_empty() {
-            continue;
-        }
-        let bytecode = hex(format!("{:?}", program.prog).as_bytes());
-        for &rate in rates {
-            let proof = if experimental {
-                use isa::Prover;
-                let witness: Vec<(String, Vec<Vec<verifier::E>>)> = witness
-                    .iter()
-                    .map(|(name, calls)| {
-                        let calls = calls
-                            .iter()
-                            .map(|c| c.iter().map(leanvm_core::cpu::to_scalar).collect());
-                        (name.clone(), calls.collect())
-                    })
-                    .collect();
-                let public_input = public_input.map(|x| leanvm_core::cpu::to_scalar(&x));
-                fuzz::pick::ExperimentalProver::prove(&program, &witness, public_input, rate).map(|(proof, _)| proof)
-            } else {
-                leanvm_core::cpu::prove(&program, &witness, public_input, rate)
-                    .map(|(proof, _)| proof)
-                    .map_err(|e| e.to_string())
-            };
-            if let Ok(proof) = proof {
-                lines.push(format!(
-                    "{}\trate {rate}\tcycles {}\tbytecode {bytecode}\tproof {}",
-                    spec.name,
-                    exec.cycles,
-                    hex(&proof.to_bytes())
-                ));
+/// One line per fixture and rate: its cycles and the first 16 hex digits of the Keccak of its bytecode and of its
+/// proof. Each proof is made in every tier this build runs here: the second list names those whose tiers differ.
+fn fingerprint(filter: &str) -> (Vec<String>, Vec<String>) {
+    let hex = |bytes: &[u8]| -> String { keccak256::hash(bytes)[..8].iter().map(|b| format!("{b:02x}")).collect() };
+    let ctx = fuzz::Ctx::new(std::env::temp_dir().join("leanvm-fuzz-fingerprint"), 1);
+    let (mut lines, mut differ) = (Vec::new(), Vec::new());
+    for fixture in fuzz::honest::fixtures(&ctx).iter().filter(|f| f.name.contains(filter)) {
+        let bytecode = hex(format!("{:?}", fixture.program.prog).as_bytes());
+        for rate in verifier::MIN_LOG_INV_RATE..=verifier::MAX_LOG_INV_RATE {
+            let digests: Vec<(String, String)> = fuzz::pick::tiers_here()
+                .into_iter()
+                .map(|tier| {
+                    let proof = dispatch::__with_tier(tier, || {
+                        fuzz::honest::prove(&fixture.program, &fixture.witness, fixture.public_input, rate)
+                    });
+                    let digest = match proof {
+                        Ok((proof, _)) => hex(&proof),
+                        Err(e) => format!("refused: {e}"),
+                    };
+                    (fuzz::pick::name(tier), digest)
+                })
+                .collect();
+            let line = format!(
+                "{}\trate {rate}\tcycles {}\tbytecode {bytecode}\tproof {}",
+                fixture.name, fixture.stats.cycles, digests[0].1
+            );
+            if digests.iter().any(|(_, d)| *d != digests[0].1) {
+                differ.push(format!("{line}\t{digests:?}"));
             }
+            lines.push(line);
         }
     }
-    lines
-}
-
-/// The recursion guest's source, whose lines the guest's kill notes name.
-const GUEST: &str = include_str!("../../../guests/lean_ethereum.py");
-
-fn guest_coverage(store: &Store, all: bool) {
-    // `guest check <function> (line N)`, from every target that runs the guest.
-    let mut fired: BTreeMap<usize, std::collections::BTreeSet<String>> = BTreeMap::new();
-    for target in ["guest-forge", "guest-child", "aggregate-api", "aggregation-scenarios"] {
-        for note in store.known_notes(target) {
-            let Some(rest) = note.strip_prefix("guest check ") else {
-                continue;
-            };
-            let line = rest
-                .rsplit_once("(line ")
-                .and_then(|(_, n)| n.trim_end_matches(')').parse::<usize>().ok());
-            if let Some(line) = line {
-                fired.entry(line).or_default().insert(target.to_string());
-            }
-        }
-    }
-    let mut function = String::new();
-    let mut explicit = Vec::new();
-    for (i, text) in GUEST.lines().enumerate() {
-        let line = i + 1;
-        let code = text.trim();
-        if let Some(name) = code.strip_prefix("def ") {
-            function = name.split('(').next().unwrap_or("").to_string();
-        }
-        if code.starts_with("assert ") || code.starts_with("assert_in_k(") || code.starts_with("assert_gpow(") {
-            explicit.push((line, function.clone(), code.to_string()));
-        }
-    }
-    let never: Vec<_> = explicit.iter().filter(|(line, ..)| !fired.contains_key(line)).collect();
-    println!(
-        "explicit checks: {} in lean_ethereum.py, {} fired at least once, {} never",
-        explicit.len(),
-        explicit.len() - never.len(),
-        never.len()
-    );
-    let implicit = fired.keys().filter(|l| !explicit.iter().any(|(e, ..)| e == *l)).count();
-    println!(
-        "implicit checks that fired (stores into written cells, keccak outputs, range-check derefs): {implicit} lines"
-    );
-    println!("\nnever fired:");
-    for (line, function, code) in &never {
-        println!("  {line:>5}  {function:<32} {code}");
-    }
-    if all {
-        println!("\nfired:");
-        let lines: Vec<&str> = GUEST.lines().collect();
-        for (line, targets) in &fired {
-            let code = lines.get(line - 1).map_or("", |l| l.trim());
-            let targets: Vec<&str> = targets.iter().map(String::as_str).collect();
-            println!("  {line:>5}  {:<40} {code}", targets.join(","));
-        }
-    }
+    (lines, differ)
 }
 
 /// How long one replayed case may run before it counts as the hang it may be.

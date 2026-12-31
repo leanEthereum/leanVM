@@ -78,3 +78,26 @@ pub const MAX_RECURSIONS: usize = 32;
 pub const PROTOCOL_VERSION: u32 = 24;
 
 pub use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
+
+/// The fuzzer's hooks into the next node this thread aggregates.
+#[cfg(feature = "fuzzing")]
+pub mod fuzzing {
+    use super::hints::{FORGE, REFUSAL};
+    use primitives::field::F192;
+
+    /// Edit the next node's hint streams, each a name and its entries in the order the guest pops them, before it is
+    /// proved.
+    pub fn forge_next(forge: impl FnOnce(&mut Vec<(String, Vec<Vec<F192>>)>) + 'static) {
+        FORGE.with(|f| *f.borrow_mut() = Some(Box::new(move |hints| forge(&mut hints.0))));
+    }
+
+    /// Drop an edit no node took.
+    pub fn disarm() {
+        FORGE.with(|f| f.borrow_mut().take());
+    }
+
+    /// Why the prover refused the last node this thread aggregated.
+    pub fn take_refusal() -> Option<String> {
+        REFUSAL.with(|r| r.borrow_mut().take())
+    }
+}

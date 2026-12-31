@@ -12,3 +12,7 @@ verifier.workspace = true
 keccak256.workspace = true
 parallel.workspace = true
 primitives.workspace = true
+
+[features]
+# `tamper`: a malicious prover's edits to the scalars it sends, for the fuzzer. Never in a real build.
+fuzzing = []

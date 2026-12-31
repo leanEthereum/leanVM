@@ -9,7 +9,7 @@ use super::coverage::plan_coverage;
 use super::deferred::{DeferredBytecodeClaim, aggregate_deferred_claims, bytecode_sums};
 use super::error::AggregateError;
 use super::guest::{fiat_shamir_iv_scalars, unified_guest};
-#[cfg(test)]
+#[cfg(any(test, feature = "fuzzing"))]
 use super::hints::{FORGE, REFUSAL};
 use super::hints::{Hints, lean_sphincs_hints, lean_xmss_hints};
 use super::lean_pcs_opening_proofs::lean_pcs_hints;
@@ -352,7 +352,7 @@ pub fn aggregate(
         lean_pcs: cover.lean_pcs.declared,
         da_commitment: da_root,
     };
-    #[cfg(test)]
+    #[cfg(any(test, feature = "fuzzing"))]
     if let Some(forge) = FORGE.with(|forge| forge.borrow_mut().take()) {
         forge(&mut hints);
     }
@@ -360,7 +360,7 @@ pub fn aggregate(
     let (proof, stats) =
         TieredProver::prove(unified_guest(), &hints.witness(), public_input, log_inv_rate).map_err(|error| {
             tracing::debug!(%error, "proving failed");
-            #[cfg(test)]
+            #[cfg(any(test, feature = "fuzzing"))]
             REFUSAL.with(|refusal| *refusal.borrow_mut() = Some(error));
             AggregateError::ProvingFailed
         })?;

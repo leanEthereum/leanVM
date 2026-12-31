@@ -29,6 +29,8 @@ tracing.workspace = true
 [features]
 # `signers_cache`: cached benchmark signers, for tests and the CLI.
 signers-cache = ["dep:rand"]
+# `fuzzing`: hooks that edit a node's hint streams, for the fuzzer.
+fuzzing = []
 
 [build-dependencies]
 keccak256.workspace = true

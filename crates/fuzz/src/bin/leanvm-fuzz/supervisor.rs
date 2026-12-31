@@ -25,7 +25,7 @@ pub struct CampaignArgs {
     pub mem_limit_mb: Option<u64>,
     pub timeout_scale: f64,
     pub weights: BTreeMap<String, u32>,
-    /// The experimental prover's tiers, one drawn per worker.
+    /// The CPU tiers, one drawn per worker.
     pub tiers: Vec<String>,
 }
 
@@ -319,7 +319,9 @@ pub fn run(store: &Store, args: CampaignArgs) {
             if let Some((key, detail)) = verdict {
                 let _ = w.child.kill();
                 let _ = w.child.wait();
-                record_dead(store, w, Finding::medium(key, detail));
+                // A case that never returns is a liveness bug: its target's budget is generous.
+                let severity = if key.starts_with("hang") { Severity::High } else { Severity::Medium };
+                record_dead(store, w, Finding::new(severity, key, detail));
                 *busy_secs.entry(w.target.name).or_default() += w.started.elapsed().as_secs_f64();
                 workers.remove(i);
                 continue;

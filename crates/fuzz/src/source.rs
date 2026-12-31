@@ -6,7 +6,7 @@
 //! expanded from one drawn word rather than drawn byte by byte, so it neither bloats the recording nor dilutes a
 //! mutator's edits.
 
-use primitives::field::{F64, F128, g_pow};
+use primitives::field::{F64, F192, g_pow};
 
 /// The most tail bytes a case records. A case that draws more replays from its seed, not from its recording.
 const RECORD_CAP: usize = 1 << 20;
@@ -56,8 +56,6 @@ impl Rng {
 /// A case's input.
 #[derive(Clone, Debug)]
 pub struct Source {
-    /// Picking the prover a target runs: `0` stable, `1` experimental.
-    prover: u8,
     prefix: Vec<u8>,
     pos: usize,
     /// `None` reads zeros past the prefix: libFuzzer's convention, where the input is all there is.
@@ -68,7 +66,6 @@ pub struct Source {
 impl Source {
     pub fn new(prefix: Vec<u8>, tail_seed: Option<u64>) -> Self {
         Self {
-            prover: 0,
             prefix,
             pos: 0,
             tail: tail_seed.map(Rng::new),
@@ -84,14 +81,6 @@ impl Source {
     /// Exactly `bytes`, then zeros.
     pub fn from_bytes(bytes: &[u8]) -> Self {
         Self::new(bytes.to_vec(), None)
-    }
-
-    /// Picking the prover a target runs: `false` stable, `true` experimental. Recorded like every
-    /// other draw, so a case's verdict names the prover it proved on.
-    pub fn prover(&mut self) -> bool {
-        let pick = self.byte() % 2 == 1;
-        self.prover = u8::from(pick);
-        pick
     }
 
     /// The bytes this case consumed: replayed by [`Self::from_bytes`] when the case drew less than the cap.
@@ -238,17 +227,25 @@ impl Source {
         }
     }
 
-    /// A machine word, often degenerate: in `K`, 128-bit, top limb only, or edge limbs.
-    pub fn f128(&mut self) -> F128 {
+    /// A machine word, often degenerate: in `K`, one limb only, or edge limbs.
+    pub fn f192(&mut self) -> F192 {
         match self.byte() % 8 {
-            0 => F128::ZERO,
-            1 => F128::ONE,
-            2 => F128::from(self.f64()),
-            3 => F128::new(self.edgy_u64(), self.edgy_u64()),
-            4 => F128::new(self.edgy_u64(), self.edgy_u64()),
-            5 => F128::new(0, self.edgy_u64()),
-            _ => F128::new(self.u64(), self.u64()),
+            0 => F192::ZERO,
+            1 => F192::ONE,
+            2 => F192::from(self.f64()),
+            3 => F192::new(self.edgy_u64(), self.edgy_u64(), 0),
+            4 => F192::new(self.edgy_u64(), self.edgy_u64(), self.edgy_u64()),
+            5 => F192::new(0, 0, self.edgy_u64()),
+            _ => F192::new(self.u64(), self.u64(), self.u64()),
         }
+    }
+
+    /// A public input: two words whose top limbs are zero, as the statement's 32 bytes spell them.
+    pub fn public_input(&mut self) -> [F192; 2] {
+        std::array::from_fn(|_| {
+            let x = self.f192();
+            F192::new(x.c0, x.c1, 0)
+        })
     }
 
     /// A `K` element, from [`Self::f64`]'s distribution.
@@ -256,16 +253,15 @@ impl Source {
         verifier::K(self.f64().0)
     }
 
-    /// A machine word in the experimental tree's field, from [`Self::f128`]'s distribution.
-    pub fn f128_exp(&mut self) -> exp_primitives::field::F128 {
-        let x = self.f128();
-        exp_primitives::field::F128::new(x.c0, x.c1)
+    /// A machine word in the verifier's type, from [`Self::f192`]'s distribution.
+    pub fn scalar(&mut self) -> verifier::E {
+        let x = self.f192();
+        verifier::E::new(x.c0, x.c1, x.c2)
     }
 
-    /// A machine word in the verifier's scalar type, from [`Self::f128`]'s distribution.
-    pub fn scalar(&mut self) -> verifier::E {
-        let x = self.f128();
-        verifier::E::new(x.c0, x.c1)
+    /// A rate the prover accepts.
+    pub fn log_inv_rate(&mut self) -> usize {
+        self.range(verifier::MIN_LOG_INV_RATE, verifier::MAX_LOG_INV_RATE)
     }
 
     /// `len` bytes expanded from one drawn word: bulk data that costs the recording eight bytes.

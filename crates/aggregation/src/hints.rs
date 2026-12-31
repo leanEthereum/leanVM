@@ -34,10 +34,10 @@ pub(super) type SubHints = Vec<(&'static str, Vec<F192>)>;
 
 /// An edit to a node's hints: how a test hands the guest a witness the honest host
 /// would not.
-#[cfg(test)]
+#[cfg(any(test, feature = "fuzzing"))]
 pub(super) type Forgery = Box<dyn FnOnce(&mut Hints)>;
 
-#[cfg(test)]
+#[cfg(any(test, feature = "fuzzing"))]
 thread_local! {
     /// The forgery the next node this thread aggregates gets.
     pub(super) static FORGE: std::cell::RefCell<Option<Forgery>> = const { std::cell::RefCell::new(None) };
