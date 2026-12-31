@@ -39,7 +39,7 @@ memory arguments, which their callers' stack and arguments satisfy (the callers'
 contain the callee's stack). The results are the model's (`NativeVm.Model`):
 
 - `form_terms(form)` (RDI): the slice (RAX, RDX) of `formAt form`'s terms, inside `TERMS`
-  (`InTerms`).
+  (`InTerms`) for a form of the data.
 - `evaluate(out, terms, row)` (RDI; RSI, RDX; RCX, R8): `FormW.evaluate` at `out`.
 - `FormBuf::add_term(self, t, c)` (RDI, RSI, RDX, with `c` by address): `FormW.addTerm`, AL = `0`
   past `formCap`.
@@ -132,9 +132,9 @@ abbrev maxStackLog : Nat := stackCap
 section
 variable [Labels]
 
-/-- The `n` terms from `a` are inside `TERMS`, or none. -/
+/-- The `n` terms from `a`, a term's address, are inside `TERMS`. -/
 def InTerms (a : BitVec 64) (n : Nat) : Prop :=
-  n = 0 ∨ ∃ k, k + n ≤ NativeRustcVm.Data.terms.length ∧
+  ∃ k < NativeRustcVm.Data.terms.length, k + n ≤ NativeRustcVm.Data.terms.length ∧
     a = rodataAddr .terms + BitVec.ofNat 64 (termBytes * k)
 
 /-! ## Forms -/
@@ -146,7 +146,8 @@ def FormTermsPre (m : MachineData) : Prop := StackOk m formTermsStack ∧ Rodata
 def FormTermsPost (m m' : MachineData) : Prop :=
   let f := formAt (reg m .rdi).toNat
   (reg m' .rdx).toNat = f.size ∧ TermsAt m'.dmem (reg m' .rax) f ∧
-    InTerms (reg m' .rax) f.size ∧ SameOutside m.dmem m'.dmem (fun _ ↦ False) ∧ Saved m m'
+    ((reg m .rdi).toNat < NativeRustcVm.Data.allForms.length → InTerms (reg m' .rax) f.size) ∧
+    SameOutside m.dmem m'.dmem (fun _ ↦ False) ∧ Saved m m'
 
 /-- `evaluate`'s precondition: the terms (RSI, RDX) represent `f`; the result is at RDI. -/
 def EvaluatePre (f : FormW) (m : MachineData) : Prop :=

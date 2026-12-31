@@ -102,7 +102,7 @@ theorem formTerms_spec (hp : Placed code k) :
       fun s ⟨h1, h2, ⟨ha, hd, hdm⟩, h4⟩ ↦ ⟨h1, h2, ?_, ?_, ?_, fun q _ ↦ by rw [hdm], h4⟩
     · rw [formAt_of_ge (by omega), hd]; rfl
     · rw [formAt_of_ge (by omega)]; intro j hj; exact absurd hj (by simp)
-    · rw [formAt_of_ge (by omega)]; exact Or.inl rfl
+    · intro h; rw [allForms_length] at h; omega
   · -- `b1`: the form's span.
     have hi' : (reg m .rdi).toNat < NativeRustcVm.Data.allForms.length := by
       rw [allForms_length]; omega
@@ -203,7 +203,7 @@ theorem formTerms_spec (hp : Placed code k) :
       rw [hln0, hln]
     · rw [haddr, hdm]; exact termsAt_formAt hT _ hi'
     · rw [size_formAt hi']
-      exact Or.inr ⟨_, by rw [terms_length]; exact hle, haddr⟩
+      exact fun _ ↦ ⟨_, formStart_lt _ hi', by rw [terms_length]; exact hle, haddr⟩
 
 end
 

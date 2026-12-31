@@ -300,14 +300,8 @@ theorem step (hp : Placed code k)
   have F3 : FormBufAt st3.data.dmem (fo m0) (g m0 j) :=
     NativeRustcVm.Tables.FormBufAt.of_same F2
       (NativeRustcVm.Layout.Same.of_sameOutside hso3 fun _ _ h ↦ h)
-  have hpos : 0 < (formAt ((tsp m0).start + j)).size := size_formAt_pos (by omega)
-  obtain ⟨kk, hkk, hka⟩ : ∃ kk, kk + (formAt ((tsp m0).start + j)).size ≤
-      NativeRustcVm.Data.terms.length ∧ reg st3.data .rax =
-        rodataAddr .terms + BitVec.ofNat 64 (termBytes * kk) := by
-    rcases hIT3 with h | h
-    · omega
-    · exact h
-  obtain ⟨hTr, hTo, hTa⟩ := terms_ok hR hpos hkk hka hFA
+  obtain ⟨kk, hlt, hkk, hka⟩ := hIT3 (by rw [allForms_length]; omega)
+  obtain ⟨hTr, hTo, hTa⟩ := terms_ok hR hlt hkk hka hFA
   -- Callee-saved registers from the head to `form_terms`' return.
   have K3 : ∀ r ∈ [Reg64.rbx, .rbp, .r13, .r14, .r15], reg st3.data r = reg st.data r := by
     intro r hr

@@ -34,7 +34,7 @@ crate's structs as `NativeRustcVm.Layout`'s representations (`LayoutWAt`, `FormB
 (`NativeVm.Model`); rustc's internal ABI returns an `Option<usize>` as tag X0, value X1, an
 `Option<()>` as X0 `0`/`1` (`okWord`), a larger value through a pointer in X0.
 
-- `form_terms(form)` (X0): the slice (X0, X1) of `formAt form`'s terms, inside `TERMS` (`InTerms`).
+- `form_terms(form)` (X0): the slice (X0, X1) of `formAt form`'s terms, inside `TERMS` (`InTerms`) for a form of the data.
 - `evaluate(out, terms, row)` (X0; X1, X2; X3, X4): `FormW.evaluate` at `out`.
 - `FormBuf::add_term(self, t, c)` (X0, X1; `c` points to an `EW` in X2): `FormW.addTerm`,
   `None` past `formCap`.
@@ -130,9 +130,9 @@ abbrev maxStackLog : Nat := stackCap
 section
 variable [Labels]
 
-/-- The `n` terms from `a` are inside `TERMS`, or none. -/
+/-- The `n` terms from `a`, a term's address, are inside `TERMS`. -/
 def InTerms (a : BitVec 64) (n : Nat) : Prop :=
-  n = 0 ∨ ∃ k, k + n ≤ NativeRustcVm.Data.terms.length ∧
+  ∃ k < NativeRustcVm.Data.terms.length, k + n ≤ NativeRustcVm.Data.terms.length ∧
     a = rodataAddr .terms + BitVec.ofNat 64 (termBytes * k)
 
 /-! ## Forms -/
@@ -144,7 +144,8 @@ def FormTermsPre (m : MachineData) : Prop := RodataAt m formTermsStack
 def FormTermsPost (m m' : MachineData) : Prop :=
   let f := formAt m.regs.X0.toNat
   m'.regs.X1.toNat = f.size ∧ TermsAt m'.dmem m'.regs.X0.toBitVec f ∧
-    InTerms m'.regs.X0.toBitVec f.size ∧ SameOutside m.dmem m'.dmem (fun _ ↦ False) ∧ Saved m m'
+    (m.regs.X0.toNat < NativeRustcVm.Data.allForms.length → InTerms m'.regs.X0.toBitVec f.size) ∧
+    SameOutside m.dmem m'.dmem (fun _ ↦ False) ∧ Saved m m'
 
 /-- `evaluate`'s precondition: the terms (X1, X2) represent `f`; its result at X0. -/
 def EvaluatePre (f : FormW) (m : MachineData) : Prop :=

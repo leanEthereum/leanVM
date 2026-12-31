@@ -121,7 +121,7 @@ theorem formBuf_keep [Labels] (hst : StackOk m0 N) (hF : F ≤ N)
 /-- **A form's terms in `TERMS`**: readable, apart from the stack and from what is apart from the
 read-only data. -/
 theorem terms_ok [Labels] {m : MachineData} {N : Nat} (hR : RodataAt m N) {a : BitVec 64}
-    {n k : Nat} (hn : 0 < n) (hk : k + n ≤ NativeRustcVm.Data.terms.length)
+    {n k : Nat} (hn : k < NativeRustcVm.Data.terms.length) (hk : k + n ≤ NativeRustcVm.Data.terms.length)
     (ha : a = rodataAddr .terms + BitVec.ofNat 64 (termBytes * k))
     {b : BitVec 64} {nb : Nat} (hb : RodataApart b nb) :
     Readable m a (termBytes * n) ∧ OffStack m a (termBytes * n) N ∧
@@ -137,7 +137,7 @@ theorem terms_ok [Labels] {m : MachineData} {N : Nat} (hR : RodataAt m N) {a : B
   rw [hlen] at hTn hTa hTb hmap
   have h32 : termBytes = 32 := rfl
   rw [h32] at ha hTn hTa hTb hmap ⊢
-  rw [terms_length] at hTn hTa hTb hmap hk
+  rw [terms_length] at hTn hTa hTb hmap hn hk
   unfold NativeRustcVm.NoWrap at hTn
   have hat : a.toNat = (rodataAddr .terms).toNat + 32 * k := by
     rw [ha, NativeRustcVm.toNat_add_ofNat (by omega)]

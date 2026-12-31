@@ -107,7 +107,7 @@ theorem bytesAt_words {d : DataMem} {a : BitVec 64} {ws : List UInt64}
 omit [Labels] in
 /-- The words of a state are its `stateBytes`. -/
 theorem wordsAt_iff {d : DataMem} {a : BitVec 64} {A : KeccakState} :
-    NativeRustcVm.WordsAt d a A.toList ↔ BytesAt d a (stateBytes A) := Iff.rfl
+    NativeRustcVm.WordsAt d a A.toList ↔ BytesAt d a (Keccak.stateBytes A) := Iff.rfl
 
 end
 

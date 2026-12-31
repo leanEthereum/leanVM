@@ -100,7 +100,7 @@ theorem formTerms_spec (hp : Placed code k) :
       rw [this]; rfl
     · rw [formAt_of_ge (by omega)]
       intro j hj; exact absurd hj (by simp)
-    · rw [formAt_of_ge (by omega)]; exact Or.inl rfl
+    · intro h; rw [allForms_length] at h; omega
     · exact NativeRustcVm.SameOutside.of_eq (hm2.dmem_eq hwf rfl) _
     · exact Match.saved hm hm2 hwf rfl (by decide)
   · -- `b1`: the form's span.
@@ -162,7 +162,7 @@ theorem formTerms_spec (hp : Placed code k) :
       omega
     · rw [haddr, hdm]; exact termsAt_formAt hT _ hi'
     · rw [size_formAt hi']
-      exact Or.inr ⟨_, by rw [terms_length]; exact hle, haddr⟩
+      exact fun _ ↦ ⟨_, formStart_lt _ hi', by rw [terms_length]; exact hle, haddr⟩
     · exact NativeRustcVm.SameOutside.of_eq hdm _
     · exact Match.saved hm hm2 hwf rfl (by decide)
 
