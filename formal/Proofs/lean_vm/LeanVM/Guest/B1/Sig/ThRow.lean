@@ -179,7 +179,7 @@ theorem thRow_iff (hc : cut = 0 ∨ ∃ p : Fin 5, cut = packOffset p) (ho : out
   refine (and_iff_right rfl).trans ((and_iff_right (by simp only [List.length_map, ho, keccakOutCount, thFlags]; split_ifs <;> rfl)).trans ?_)
   refine (keccakHolds_head rfl).trans ?_
   rw [← hend, thPre] at hblock
-  simp only [List.append_assoc] at hblock ⊢
+  simp only [List.append_assoc, wordValue, Tm.eval] at hblock ⊢
   rw [hblock, keccakWrites_cutWords hc (by simpa using ho)]
   simp only [ThHolds, h0, hclose, true_and, and_assoc, thPre, List.append_assoc, kstep]
   exact ⟨fun ⟨h1, h2, h3, h4, h5, h6, _, h⟩ ↦ ⟨h1, h2, h3, h4, h5, h6, h⟩,

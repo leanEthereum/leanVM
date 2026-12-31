@@ -38,7 +38,7 @@ noncomputable def spPathBytes (ρ : SphName → E) (l : ℕ) : HashInput :=
 
 /-- Layer `l`'s signature: its counter, its chains, its path. -/
 noncomputable def spLayerBytes (ρ : SphName → E) (ρl : ℕ → LName → E) (l : ℕ) : HashInput :=
-  spCounterBytes (ρl l) ++ spChainBytes (ρl l) ++ spPathBytes ρ l
+  spCounterBytes (ρ (.ctr l)) ++ spChainBytes (ρl l) ++ spPathBytes ρ l
 
 theorem spSigBytes_eq (ρ : SphName → E) (ρl : ℕ → LName → E) :
     spSigBytes ρ ρl = spRandBytes ρ ++ spForsBytes ρ ++ spLayerBytes ρ ρl 0 ++

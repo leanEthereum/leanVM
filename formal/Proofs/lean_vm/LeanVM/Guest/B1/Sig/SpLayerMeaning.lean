@@ -42,9 +42,9 @@ on the signed value reaches the leaf the call returns. -/
 theorem sl_sound (hs : Cmd.SatList rd ρ spLayerRef.body) (hctr : ∃ n < 2 ^ 32, ρ .ctr = word n 0)
     {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : SpCells (ρ .c0) (ρ .t) P l tree leaf) :
     Id.run (Sphincs.OverPermutation.wotsPublicKeyFromSignature (m := Id) keccakF1600 P l tree leaf
-        (wordValue (ρ .m)) (spCounterBytes ρ ++ spChainBytes ρ)) = some (wordValue (ρ .leaf)) := by
+        (wordValue (ρ .m)) (spCounterBytes (ρ .ctr) ++ spChainBytes ρ)) = some (wordValue (ρ .leaf)) := by
   obtain ⟨hdig, hsum, harm⟩ := sl_digits_sound hs hctr hc
-  have hlen := length_spCounterBytes ρ
+  have hlen := length_spCounterBytes (ρ .ctr)
   have hchunks : Sphincs.OverPermutation.chunks (spChainBytes ρ) HashSig.valueBytes = (List.range spV).map (spChainValue ρ) :=
     chunks_flatMap (by decide) (length_spChainValue ρ) _
   have hends : Id.run (((List.range spV).map fun i => (spChainValue ρ i, i)).mapM fun (value, i) =>

@@ -39,21 +39,25 @@ theorem KeccakHolds.out_plain (h : KeccakHolds flags ins outs) (hr : flags.read 
   ((keccakHolds_cells hr).mp h).2
 
 /-- **A block absorbs its cells into a state**: cells that are those of `S` in the block's layout plus the block's nine
-cells (the capacity cells `S`'s) write `absorbBlock S` of the block. -/
+words (the capacity cells `S`'s) write `absorbBlock S` of the block. -/
 theorem KeccakHolds.out_block (h : KeccakHolds flags ins outs) (hr : flags.read = cellLayout odd)
     {S : KeccakState} {blk : List E}
-    (hI : ∀ c : Fin 13, cellsOf ins c = cellsOfState S odd c + if c.val < 9 then blk.getD c 0 else 0) :
+    (hI : ∀ c : Fin 13, cellsOf ins c = cellsOfState S odd c + if c.val < 9 then blockWord odd blk c else 0) :
     KeccakWrites flags (absorbBlock S (blockBytes odd blk)) outs := by
   have := h.out_plain hr
   rwa [keccak_block hI] at this
 
 /-- **A block that absorbs its cells holds**: `out_block` back. -/
-theorem KeccakHolds.of_block (hr : flags.read = cellLayout odd) (ht : TopsZero (cellsOf ins))
-    {S : KeccakState} {blk : List E}
-    (hI : ∀ c : Fin 13, cellsOf ins c = cellsOfState S odd c + if c.val < 9 then blk.getD c 0 else 0)
+theorem KeccakHolds.of_block (hr : flags.read = cellLayout odd) {S : KeccakState} {blk : List E}
+    (hb : ∀ c < 9, (blk.getD c 0).limb 2 = 0)
+    (hI : ∀ c : Fin 13, cellsOf ins c = cellsOfState S odd c + if c.val < 9 then blockWord odd blk c else 0)
     (hw : KeccakWrites flags (absorbBlock S (blockBytes odd blk)) outs) :
-    KeccakHolds flags ins outs :=
-  (keccakHolds_cells hr).mpr ⟨ht, by rwa [keccak_block hI]⟩
+    KeccakHolds flags ins outs := by
+  have hI' : ∀ c : Fin 13, cellsOf ins c = stateWord (cellLayout odd) S c +
+      if h : c.val < 9 then blockWord odd blk c else 0 := fun c ↦ by rw [hI, stateWord_cells]; rfl
+  refine (keccakHolds_words hr).mpr ⟨(stateOfWords_block (blk := fun c ↦ blockWord odd blk c) hI').1.mpr
+    (holds_blockWord hb), ?_⟩
+  rwa [stateOfWords_cells, keccak_block hI]
 
 /-- **The duplex step is the sponge's `duplex`**: a block in the even layout whose rate cells
 `0..7` are the waiting scalars' rate cells and whose cells `8..12` are those of `S`. -/
