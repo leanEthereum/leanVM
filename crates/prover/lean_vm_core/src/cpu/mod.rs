@@ -451,10 +451,12 @@ mod tests {
     }
 
     /// A two-block hash through the state in memory, then a duplex step from that state. The message is 200 bytes in
-    /// cells 2..19, padded, and cells 19..23 are a zero run. The first block (even, capacity the zero run) writes its
-    /// state at 30..43 in the odd layout, nine `XOR`s add the second block's cells to its rate (cells 50..59), and the
-    /// second block (odd, capacity cells 39..43) writes the digest at 60 and 61. The duplex step reads cells 2..10 and
-    /// 38 as its rate, 39..43 as its capacity, and writes its state at 62..75.
+    /// cells 2..19, padded, and cells 19..23 are a zero run. Cell 10 holds the first block's last eight bytes and the
+    /// second's first eight: its limbs are the words `L` (cell 23) and `H` (cell 24), tied to it by `L + y H`. The
+    /// first block (even, its ninth word `L`, capacity the zero run) writes its state at 30..43 in the odd layout, nine
+    /// `XOR`s add the second block's words, `H` then cells 11..19, to its rate (cells 50..59), and the second block
+    /// (odd, capacity cells 39..43) writes the digest at 60 and 61. The duplex step reads the first block's words as
+    /// its rate, cells 39..43 as its capacity, and writes its state at 62..75.
     fn sponge_program() -> (Program, Vec<u8>) {
         use primitives::hash::{PAD_FIRST, PAD_LAST};
         let msg: Vec<u8> = (0..200u32).map(|i| (i * 7 + 3) as u8).collect();
@@ -463,29 +465,39 @@ mod tests {
         padded[200] ^= PAD_FIRST;
         padded[271] ^= PAD_LAST;
         let cells = cells_of(&padded);
+        let shared = cells[8];
         let mut prog: Vec<Op> = cells
             .into_iter()
             .enumerate()
             .map(|(i, c)| set(2 + i as u32, c))
             .collect();
         prog.extend((19..23).map(|c| set(c, F192::ZERO)));
+        let (low, high, y) = (23, 24, 25);
+        prog.extend([
+            set(low, F192::new(shared.c0, 0, 0)),
+            set(high, F192::new(shared.c1, 0, 0)),
+            set(y, F192::new(0, 1, 0)),
+            Op::Mul { a: high, b: y, c: 26 },
+            Op::Xor { a: low, b: 26, c: 10 },
+        ]);
+        let mut first = run_of(2);
+        first[8] = low;
         prog.push(keccak(
-            run_of(2),
+            first,
             19,
             30,
             RateLayout::Even,
             WriteMode::State(RateLayout::Odd),
         ));
-        prog.extend((0..9).map(|c| Op::Xor {
+        prog.push(Op::Xor { a: 30, b: high, c: 50 });
+        prog.extend((1..9).map(|c| Op::Xor {
             a: 30 + c,
             b: 10 + c,
             c: 50 + c,
         }));
         prog.push(keccak(run_of(50), 39, 60, RateLayout::Odd, WriteMode::Two));
-        let mut duplex = run_of(2);
-        duplex[8] = 38;
         prog.push(keccak(
-            duplex,
+            first,
             39,
             62,
             RateLayout::Even,
@@ -508,11 +520,11 @@ mod tests {
             .flat_map(u64::to_le_bytes)
             .collect();
         assert_eq!(digest, primitives::hash::hash(&msg).to_vec());
-        // The duplex step's state, from its cells in the even layout: cells 2..10, 38, then 39..43.
+        // The duplex step's state, from its words in the even layout: cells 2..10, `L`, then 39..43.
         let mut state = isa::state_of_cells(RateLayout::Even, |c| {
             let word = exec.mem.word(match c {
                 0..8 => 2 + c,
-                8 => 38,
+                8 => 23,
                 _ => 30 + c,
             });
             word.to_limbs()
