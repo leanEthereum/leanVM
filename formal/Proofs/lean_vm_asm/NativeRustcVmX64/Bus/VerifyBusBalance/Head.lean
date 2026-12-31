@@ -59,7 +59,7 @@ theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
   have hlm := hlay.log_memory_le
   have hlb := hlay.log_bytecode_le
   obtain ⟨rows, -, -, -, hrows⟩ := hlay.rows
-  have hob : optBusLayoutBytes = 992 := rfl
+  have hob : optBusLayoutBytes = 928 := rfl
   have hl16 : 16 ≤ layoutBytes := by decide
   -- `b0`: the prologue, the claims pointer, the framework sizes; `bus_layout` of the push side.
   have hwf0 : (frameEnv m0 m0 7072 [(reg m0 .rsi, 16)] (fun _ ↦ 0)
