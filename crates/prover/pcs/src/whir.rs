@@ -139,8 +139,8 @@ impl<'a, const N: usize, H> From<&'a ProverData<N, H>> for Oracle<'a, N, H> {
     }
 }
 
-/// The largest L0 codeword the commit keeps where [`primitives::REBUILD_OVER_STORE`], in bytes, a quarter of it when
-/// [`set_low_memory`] is on.
+/// The largest L0 codeword the commit keeps where [`primitives::REBUILD_OVER_STORE`], in bytes. In [`Memory::Medium`]
+/// and [`Memory::Low`], none is kept, on every target.
 ///
 /// - Up to it, the commit keeps the codeword before its deep layers: its size adds to the peak memory, and it saves
 ///   the opening a rebuild from the stack and the encode a second stage fill.
@@ -171,7 +171,7 @@ pub fn memory() -> Memory {
     [Memory::Full, Memory::Medium, Memory::Low][usize::from(MEMORY.load(Ordering::Relaxed))]
 }
 
-/// Sets whether commits keep an L0 codeword only up to 1 GiB, not 4 GiB: lower peak memory, slower proving.
+/// Sets the low memory mode if `on`, else the full one: lower peak memory, slower proving.
 pub fn set_low_memory(on: bool) {
     set_memory(if on { Memory::Low } else { Memory::Full });
 }
@@ -198,7 +198,15 @@ pub fn commit_oracle<const N: usize, H: TreeHash<N>>(
     log_inv_rate: usize,
 ) -> ProverData<N, H> {
     let max_keep = if memory() != Memory::Full {
-        KEEP_CODEWORD_MAX_BYTES / 4
+        // No L0 codeword kept, at any size and on every target, and each coset encoded in two pieces. A leaf is the
+        // message's lanes, as in the full mode.
+        let options = CommitOptions {
+            keep_codeword: false,
+            parts: 2,
+            ..CommitOptions::default()
+        };
+        let n_lanes = message.len() >> (log_n - INITIAL_FOLDING_FACTOR);
+        return commit_leaves(message, log_n, log_inv_rate, &options, n_lanes);
     } else {
         KEEP_CODEWORD_MAX_BYTES
     };
@@ -265,8 +273,9 @@ pub struct CommitOptions<'a> {
     /// The table's lanes before the message's first, all zero: the message is the table's lane blocks from this one
     /// on. They are neither stored nor encoded, and an opening takes the same message.
     pub first_lane: usize,
-    /// Whether to keep the L0 codeword as [`commit_oracle`] does, or none of it, at any size and on every target, where
-    /// the encode can rebuild the rows a query reads from the message.
+    /// Whether to keep the L0 codeword as [`commit_oracle`] does in the full memory mode, or none of it, at any size
+    /// and on every target, where the encode can rebuild the rows a query reads from the message. The medium and low
+    /// modes keep none.
     pub keep_codeword: bool,
     /// With no codeword kept, the pieces each coset is encoded in, one at a time: a power of two. One encodes the
     /// cosets in halves of the codeword.
@@ -297,6 +306,17 @@ pub fn commit_oracle_with<const N: usize, H: TreeHash<N>>(
     log_n: usize,
     log_inv_rate: usize,
     options: &CommitOptions<'_>,
+) -> ProverData<N, H> {
+    commit_leaves(message, log_n, log_inv_rate, options, 1 << INITIAL_FOLDING_FACTOR)
+}
+
+/// [`commit_oracle_with`] in leaves cut to their first `leaf_words` words.
+fn commit_leaves<const N: usize, H: TreeHash<N>>(
+    message: &[F64],
+    log_n: usize,
+    log_inv_rate: usize,
+    options: &CommitOptions<'_>,
+    leaf_words: usize,
 ) -> ProverData<N, H> {
     let CommitOptions {
         shapes,
@@ -333,7 +353,7 @@ pub fn commit_oracle_with<const N: usize, H: TreeHash<N>>(
     // A leaf is the lanes before the message's first, then a row, then zero lanes: the zero blocks it starts with,
     // with the zero lanes the row starts with, are absorbed once for all leaves.
     let zero_lanes = shapes.iter().take_while(|&&shape| shape == LaneShape::Zero).count();
-    let tree = merkle::MerkleBuilder::<N, H>::with_zeros(n_positions, row_words, first_lane, zero_lanes, all_lanes);
+    let tree = merkle::MerkleBuilder::<N, H>::with_zeros(n_positions, row_words, first_lane, zero_lanes, leaf_words);
     let ntt = AdditiveNttF64::standard(k_code);
     let (codeword, split) = tracing::info_span!("NTT", kind = "base encode", log_domain = k_code, lanes = row_words)
         .in_scope(|| {
@@ -342,16 +362,11 @@ pub fn commit_oracle_with<const N: usize, H: TreeHash<N>>(
                 .in_scope(|| Split::new(&ntt, lanes, 0, row_words, log_inv_rate))
                 .map(Box::new);
             let encoded = split.as_ref().map_or(row_words, |split| split.dense_words);
-            let max_keep = if memory() != Memory::Full {
-                KEEP_CODEWORD_MAX_BYTES / 4
-            } else {
-                KEEP_CODEWORD_MAX_BYTES
-            };
-            let keep = if !keep_codeword {
+            let keep = if !keep_codeword || memory() != Memory::Full {
                 Keep::Nothing
             } else if !primitives::REBUILD_OVER_STORE {
                 Keep::Whole
-            } else if n_positions * encoded * size_of::<F64>() > max_keep {
+            } else if n_positions * encoded * size_of::<F64>() > KEEP_CODEWORD_MAX_BYTES {
                 Keep::Nothing
             } else {
                 Keep::BeforeDeep
@@ -1197,11 +1212,14 @@ pub(crate) mod tests {
     /// and an opening of those lanes gives the proof of [`open_point`] on the whole table: told the lanes' shapes or
     /// not, keeping a codeword or not, in parts or not, opened by [`open_point`], by [`open_oracle`] on lent words, or
     /// lent and opened twice, once with deeper levels that keep no codeword. At `log_n` 19 the plan of 34 or more dense
-    /// lanes rebuilds whatever the pool's size, and on a pool of 32 threads or more level 1 keeps only its message.
+    /// lanes rebuilds whatever the pool's size, and on a pool of 32 threads or more level 1 keeps only its message. In
+    /// the medium and low memory modes, set for the commit alone, a commitment asked to keep its codeword keeps none
+    /// where the opening can rebuild the rows. Each mode gives the same proofs, so the tests that run meanwhile check
+    /// the same values.
     #[test]
     fn lanes_in_full_leaves_give_the_dense_root_and_proof() {
         let mut rng = StdRng::seed_from_u64(0x1EAD);
-        let (mut split_rebuilt, mut opened) = (0, 0);
+        let (mut split_rebuilt, mut mode_rebuilt, mut opened) = (0, 0, 0);
         for (log_n, first, n_lanes, layout) in [
             (16, 0, 1, 3),
             (16, 0, 43, 1),
@@ -1243,12 +1261,14 @@ pub(crate) mod tests {
             open_point(&mut ps, &pc, dense, table, claim.clone()).unwrap();
             let proof = ps.into_proof();
 
-            for (told, keep_codeword, parts) in [
-                (false, true, 1),
-                (true, true, 1),
-                (true, false, 1),
-                (false, false, 2),
-                (true, false, 4),
+            for (told, keep_codeword, parts, memory) in [
+                (false, true, 1, Memory::Full),
+                (true, true, 1, Memory::Full),
+                (true, false, 1, Memory::Full),
+                (false, false, 2, Memory::Full),
+                (true, false, 4, Memory::Full),
+                (true, true, 1, Memory::Medium),
+                (false, true, 1, Memory::Low),
             ]
             .into_iter()
             {
@@ -1258,10 +1278,13 @@ pub(crate) mod tests {
                     keep_codeword,
                     parts,
                 };
-                let context = format!("log_n = {log_n}, layout = {layout}, {options:?}");
+                let context = format!("log_n = {log_n}, layout = {layout}, {options:?}, {memory:?}");
+                set_memory(memory);
                 let data: ProverData = commit_oracle_with(&message, log_n, log_inv_rate, &options);
+                set_memory(Memory::Full);
                 assert_eq!(data.root(), root, "{context}");
                 split_rebuilt += usize::from(data.split.is_some() && matches!(data.codeword, Codeword::Nothing(..)));
+                mode_rebuilt += usize::from(memory != Memory::Full && matches!(data.codeword, Codeword::Nothing(..)));
                 let mut ps = ProverState::from_label(b"whir-test");
                 let (claim, lent) = (claim.clone(), &message[..]);
                 match opened % 4 {
@@ -1281,6 +1304,7 @@ pub(crate) mod tests {
             }
         }
         assert!(split_rebuilt > 0, "a commitment with split lanes rebuilds its rows");
+        assert!(mode_rebuilt > 0, "the medium and low modes keep no codeword");
     }
 
     /// A lane that does not have the shape the commit is told fails a debug assertion.

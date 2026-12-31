@@ -55,7 +55,7 @@ use fiat_shamir_prover::{GrindFailed, ProverState};
 use primitives::field::{F64, F192, powers};
 
 use super::ring_switch;
-use super::whir::{Oracle, ProverData, TreeHash};
+use super::whir::{Memory, Oracle, ProverData, TreeHash, memory};
 use verifier::{MAX_STACKED_CLAIMS, WhirConfig};
 
 mod basis;
@@ -227,8 +227,10 @@ pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
 
     // 4. One WHIR over the full stack against the combined claim (the
     //    prover takes the stack; no copy).
+    // In the low memory mode, the deeper levels keep no codeword either.
+    let keep_deeper = (memory() == Memory::Low).then_some(0);
     let (stack, oracle) = (stack.into(), prover_data.into());
-    super::whir::recursive_prover_with_prepared_basis(config, stack, initial_basis, target, oracle, None, ps)
+    super::whir::recursive_prover_with_prepared_basis(config, stack, initial_basis, target, oracle, keep_deeper, ps)
 }
 
 /// Open the stack `stack`, committed in `prover_data`, at the point claim `claim`, in one WHIR opening on `config`, with
