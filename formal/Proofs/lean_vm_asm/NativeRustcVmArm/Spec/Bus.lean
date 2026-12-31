@@ -6,6 +6,7 @@ public import Bridge.NativeRustcVmArm.Code.Vm.BusLayout.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.Fingerprints.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.GkrLayers.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.GkrStep.Names
+public import Bridge.NativeRustcVmArm.Code.Vm.InputLimbs.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.VerifyBusBalance.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.VerifyGkrGrandProducts.Names
 public import NativeRustcVmArm.Spec.Sumcheck
@@ -29,10 +30,13 @@ contract says nothing more than the frame.
 - `gkr_layers(t, depth, s)` (X0 to X2): `gkrLayers depth` (`depth + |point| ≤ 63`).
 - `verify_gkr_grand_products(out, t, depth, s)` (X0 to X3; `depth ≤ 63`): the count root as the
   `Option<EW>` at `out`, the point and the trees' values at `s`.
-- `fingerprints(out, weights, memory, memory_index, bytecode_index, share, pc, memory_count,
-  bytecode_count)` (X0 to X7, then the first stack argument): the three fingerprints at `out`.
-  The six weights and three memory values are read by pointer, as are all other `EW` arguments.
-- `bus_layout(out, framework_log_rows, blocks, layout)` (X0 to X5; at most 3 framework sizes, 1 to
+- `input_limbs(out, public_input, z)` (X0 to X2): `inputLimbs` of the public input's four words at
+  `z`, at `out`.
+- `fingerprints(out, weights, input, input_index, memory, memory_index, bytecode_index, share, pc,
+  input_count, memory_count, bytecode_count)` (X0 to X7, then four stack arguments): the four
+  fingerprints at `out`. The six weights, the three input and three memory values are read by
+  pointer, as are all other `EW` arguments.
+- `bus_layout(out, framework_log_rows, blocks, layout)` (X0 to X5; at most 4 framework sizes, 1 to
   56 blocks, every size at most 30): `busLayout` of the sizes and the blocks (`blockW`, at the
   layout's heights) as the `Option<BusLayoutW>` at `out`, never `None`.
 - `block_form(tuple, side_weights, side_beta, form)` (X0 to X4; rustc passes the block's tuple
@@ -42,8 +46,8 @@ contract says nothing more than the frame.
   side_weights, side_beta, point, tree_value)` (X0 to X7 and stack): `accumulateSide` of the
   side's blocks (`blockW` at the layout's heights and rows), the forms at `forms` (`FormsAt`), the
   total as the `Option<EW>` at `out`. The forms fit their `FormBuf`s (`SideFits`).
-- `verify_bus_balance(t, layout, bus, claims)` (X0 to X3): `verifyBusBalance` of the layout
-  (`LayoutWAt`), the result at `bus` (`BusWAt`, the bytecode's point and claimed value included),
+- `verify_bus_balance(t, layout, public_input, bus, claims)` (X0 to X4): `verifyBusBalance` of the
+  layout (`LayoutWAt`) and the public input's four words, the result at `bus` (`BusWAt`, the bytecode's point and claimed value included),
   its claims at `claims` (`ClaimsWAt`), X0 the `Option<()>`. The blocks are the data's
   (`busBlocks_eq`).
 -/
@@ -71,8 +75,10 @@ def gkrStepStack : Nat :=
 def gkrLayersStack : Nat := 32 + gkrStepStack
 /-- The stack `verify_gkr_grand_products` uses. -/
 def verifyGkrStack : Nat := 128 + max readScalarStack gkrLayersStack
-/-- The stack `fingerprints` uses. -/
-def fingerprintsStack : Nat := 400 + dotStack
+/-- The stack `input_limbs` uses: its 96-byte frame and `multilinear_eval`'s. -/
+def inputLimbsStack : Nat := 96 + mleStack
+/-- The stack `fingerprints` uses: its 560-byte frame and `dot`'s. -/
+def fingerprintsStack : Nat := 560 + dotStack
 section
 variable [Labels]
 
@@ -138,7 +144,7 @@ def VerifyGkrPost (a : NativeRustcVm.Region) (s : TState) (m m' : MachineData) :
 
 end
 
-/-! ## Fingerprints -/
+/-! ## The public input's reads and the fingerprints -/
 
 /-- `n` readable elements of `E` at `p`, apart from `s` bytes of stack. -/
 def EWsOk (m : MachineData) (p : BitVec 64) (n s : Nat) : Prop :=
@@ -148,34 +154,51 @@ def EWsOk (m : MachineData) (p : BitVec 64) (n s : Nat) : Prop :=
 def stackArg (m : MachineData) (k : Nat) : UInt64 :=
   wordOf m.dmem (m.regs.SP.toBitVec + BitVec.ofNat 64 k)
 
+/-- `input_limbs`'s precondition: the output (X0), the public input's four words (X1) and the
+challenge (X2), the inputs apart from the output and the stack. -/
+def InputLimbsPre (pub : Vector UInt64 4) (m : MachineData) : Prop :=
+  let o := m.regs.X0.toBitVec; let p := m.regs.X1.toBitVec; let z := m.regs.X2.toBitVec
+  let N := inputLimbsStack
+  StackOk m N ∧ EWsOk m o 3 N ∧ Readable m p 32 ∧ OffStack m p 32 N ∧
+    NativeRustcVm.WordsAt m.dmem p pub.toList ∧ EWsOk m z 1 N ∧ Apart o 72 p 32 ∧ Apart o 72 z 24
+
+/-- `input_limbs`'s postcondition: `inputLimbs` of the public input at the challenge, at `out`. -/
+def InputLimbsPost (pub : Vector UInt64 4) (m m' : MachineData) : Prop :=
+  let o := m.regs.X0.toBitVec
+  EWsAt m'.dmem o (inputLimbs pub (ewOf m.dmem m.regs.X2.toBitVec)).toList ∧
+    Changes m m' inputLimbsStack o 72 ∧ Saved m m'
+
 /-- `fingerprints`'s precondition: the output and all input elements are readable and off the
-stack. The output is disjoint from the inputs, which are read across the three dot products. -/
+stack. The output is disjoint from the inputs, which are read across the four dot products. -/
 def FingerprintsPre (m : MachineData) : Prop :=
   let o := m.regs.X0.toBitVec; let sp := m.regs.SP.toBitVec; let N := fingerprintsStack
-  StackOk m N ∧ Readable m sp 8 ∧ EWsOk m o 3 N ∧
+  StackOk m N ∧ Readable m sp 32 ∧ EWsOk m o 4 N ∧
     ∀ x ∈ [(m.regs.X1.toBitVec, 6), (m.regs.X2.toBitVec, 3), (m.regs.X3.toBitVec, 1),
-      (m.regs.X4.toBitVec, 1), (m.regs.X5.toBitVec, 1), (m.regs.X6.toBitVec, 1),
-      (m.regs.X7.toBitVec, 1), ((stackArg m 0).toBitVec, 1)],
-      EWsOk m x.1 x.2 N ∧ Apart o 72 x.1 (24 * x.2)
+      (m.regs.X4.toBitVec, 3), (m.regs.X5.toBitVec, 1), (m.regs.X6.toBitVec, 1),
+      (m.regs.X7.toBitVec, 1), ((stackArg m 0).toBitVec, 1), ((stackArg m 8).toBitVec, 1),
+      ((stackArg m 16).toBitVec, 1), ((stackArg m 24).toBitVec, 1)],
+      EWsOk m x.1 x.2 N ∧ Apart o 96 x.1 (24 * x.2)
 
-/-- `fingerprints`'s postcondition: the three fingerprints at `out`, using the two indices
+/-- `fingerprints`'s postcondition: the four fingerprints at `out`, using the three indices
 already evaluated by the caller. -/
 def FingerprintsPost (m m' : MachineData) : Prop :=
   let o := m.regs.X0.toBitVec
   let w n := (ewsOf m.dmem m.regs.X1.toBitVec n).toArray
-  let mem := (ewsOf m.dmem m.regs.X2.toBitVec 3).toArray
+  let input := (ewsOf m.dmem m.regs.X2.toBitVec 3).toArray
+  let mem := (ewsOf m.dmem m.regs.X4.toBitVec 3).toArray
   let v (p : UInt64) := ewOf m.dmem p.toBitVec
-  let fps := [dot (w 3) #[sepStateW, v m.regs.X6, gpow 0],
-    dot (w 6) (#[sepMemW, v m.regs.X3, v m.regs.X7] ++ mem),
-    dot (w 3) #[sepBytecodeW, v m.regs.X4, v (stackArg m 0)] + v m.regs.X5]
-  EWsAt m'.dmem o fps ∧ Changes m m' fingerprintsStack o 72 ∧ Saved m m'
+  let fps := [dot (w 3) #[sepStateW, v (stackArg m 0), gpow 0],
+    dot (w 6) (#[sepMemW, v m.regs.X3, v (stackArg m 8)] ++ input),
+    dot (w 6) (#[sepMemW, v m.regs.X5, v (stackArg m 16)] ++ mem),
+    dot (w 3) #[sepBytecodeW, v m.regs.X6, v (stackArg m 24)] + v m.regs.X7]
+  EWsAt m'.dmem o fps ∧ Changes m m' fingerprintsStack o 96 ∧ Saved m m'
 
 /-! ## The sides' layouts, forms and totals -/
 
 
-/-- The stack `bus_layout` uses: its 2000-byte frame and `stack_offsets`'s (`memset`'s and
+/-- The stack `bus_layout` uses: its 2032-byte frame and `stack_offsets`'s (`memset`'s and
 `memcpy`'s none). -/
-def busLayoutStack : Nat := 2000 + stackOffsetsStack
+def busLayoutStack : Nat := 2032 + stackOffsetsStack
 /-- The stack `block_form` uses. -/
 def blockFormStack : Nat := 96 + max formTermsStack formBufAddScaledStack
 /-- The stack `accumulate_side` uses: its 368-byte frame and its callees' largest. -/
@@ -184,9 +207,9 @@ def accumulateSideStack : Nat :=
     paddingWeightStack, evaluateStack]
 /-- The `verify_bus_balance` frame and the largest of its callees' stack requirements. -/
 def verifyBusBalanceStack : Nat :=
-  7072 + maxOf [busLayoutStack, sampleChallengesStack, eqKernelStack, squeezeStack,
+  7248 + maxOf [busLayoutStack, sampleChallengesStack, eqKernelStack, squeezeStack,
     verifyGkrStack, readScalarsStack, readScalarStack, pushClaimStack, bufExtendStack,
-    indexMleFromStack, kpowStack, fingerprintsStack, accumulateSideStack]
+    indexMleFromStack, kpowStack, inputLimbsStack, fingerprintsStack, accumulateSideStack]
 
 /-- An `Option<BusLayoutW>`'s bytes. -/
 def optBusLayoutBytes : Nat := 8 + busLayoutBytes
@@ -197,14 +220,14 @@ def InOk (m : MachineData) (a : BitVec 64) (n s : Nat) : Prop := Readable m a n 
 section
 variable [Labels]
 
-/-- `bus_layout`'s precondition: at most 3 framework sizes (X1, X2), each at most 30; the blocks
+/-- `bus_layout`'s precondition: at most 4 framework sizes (X1, X2), each at most 30; the blocks
 `bl` (X3, X4), 1 to 55 of them, each of a table; the layout at X5 represents `L`; the output (X0)
 apart from them. -/
 def BusLayoutPre (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m : MachineData) : Prop :=
   let o := m.regs.X0.toBitVec; let f := m.regs.X1.toBitVec; let b := m.regs.X3.toBitVec
   let lay := m.regs.X5.toBitVec; let N := busLayoutStack
   let nf := 8 * m.regs.X2.toNat; let nb := 16 * bl.length
-  StackOk m N ∧ m.regs.X2.toNat ≤ 3 ∧ (∀ s ∈ natsOf m m.regs.X1 m.regs.X2.toNat, s ≤ 30) ∧
+  StackOk m N ∧ m.regs.X2.toNat ≤ 4 ∧ (∀ s ∈ natsOf m m.regs.X1 m.regs.X2.toNat, s ≤ 30) ∧
     InOk m f nf N ∧ 1 ≤ bl.length ∧ bl.length ≤ maxBlocks ∧ m.regs.X4.toNat = bl.length ∧
     (∀ x ∈ bl, x.owner < nTables) ∧
     NativeRustcVm.BytesAt m.dmem b (bl.flatMap NativeRustcVm.Data.Block.bytes) ∧ InOk m b nb N ∧
@@ -290,27 +313,28 @@ def AccumulateSidePost (L : LayoutW) (rows : Array Nat) (bl : List NativeRustcVm
 /-! ## Phase 3 -/
 
 /-- `verify_bus_balance`'s precondition: the transcript (X0) at `s`; the layout at X1 represents
-`L`; the bus's result (X2) and the claims (X3) outputs apart from the layout, the
-transcript, the data and the stack. -/
-def VerifyBusBalancePre (a : NativeRustcVm.Region) (s : TState) (L : LayoutW) (m : MachineData) :
-    Prop :=
-  let t := m.regs.X0.toBitVec; let lay := m.regs.X1.toBitVec; let bus := m.regs.X2.toBitVec
-  let cl := m.regs.X3.toBitVec
+`L`, the four public input words are at X2; the bus's result (X3) and the claims (X4) outputs apart
+from the layout, the public input, the transcript, the data and the stack. -/
+def VerifyBusBalancePre (a : NativeRustcVm.Region) (s : TState) (L : LayoutW) (pub : Vector UInt64 4)
+    (m : MachineData) : Prop :=
+  let t := m.regs.X0.toBitVec; let lay := m.regs.X1.toBitVec; let pp := m.regs.X2.toBitVec
+  let bus := m.regs.X3.toBitVec; let cl := m.regs.X4.toBitVec
   let N := verifyBusBalanceStack
   StackOk m N ∧ RcAt m N ∧ RodataAt m N ∧ TStateAt m.dmem t a s ∧ TStateOk m t a N ∧
     LayoutWAt m.dmem lay L ∧ InOk m lay layoutBytes N ∧ Apart lay layoutBytes t tstateBytes ∧
     OutOk m t a bus busBytes N ∧ RodataApart bus busBytes ∧ Apart bus busBytes lay layoutBytes ∧
     OutOk m t a cl claimsBytes N ∧ RodataApart cl claimsBytes ∧
     Apart cl claimsBytes lay layoutBytes ∧ Apart bus busBytes cl claimsBytes ∧
-    RodataApart t tstateBytes
+    RodataApart t tstateBytes ∧ InOk m pp 32 N ∧ NativeRustcVm.WordsAt m.dmem pp pub.toList ∧
+    Apart pp 32 t tstateBytes ∧ Apart bus busBytes pp 32 ∧ Apart cl claimsBytes pp 32
 
-/-- `verify_bus_balance`'s postcondition: `verifyBusBalance L`; on `some`, the next transcript,
+/-- `verify_bus_balance`'s postcondition: `verifyBusBalance L pub`; on `some`, the next transcript,
 the result at `bus`, its claims at `claims`. -/
-def VerifyBusBalancePost (a : NativeRustcVm.Region) (s : TState) (L : LayoutW)
+def VerifyBusBalancePost (a : NativeRustcVm.Region) (s : TState) (L : LayoutW) (pub : Vector UInt64 4)
     (m m' : MachineData) : Prop :=
-  let t := m.regs.X0.toBitVec; let bus := m.regs.X2.toBitVec; let cl := m.regs.X3.toBitVec
+  let t := m.regs.X0.toBitVec; let bus := m.regs.X3.toBitVec; let cl := m.regs.X4.toBitVec
   let N := verifyBusBalanceStack
-  let r := (verifyBusBalance L).run s
+  let r := (verifyBusBalance L pub).run s
   m'.regs.X0 = okWord r.isSome ∧
     (∀ res s', r = some (res, s') → TStateAt m'.dmem t a s' ∧ BusWAt m'.dmem bus res ∧
       ClaimsWAt m'.dmem cl res.claims) ∧

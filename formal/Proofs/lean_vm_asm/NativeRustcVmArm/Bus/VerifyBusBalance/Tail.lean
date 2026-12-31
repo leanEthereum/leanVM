@@ -23,58 +23,58 @@ theorem FormsAt.of_same {d d' : Mem 64} {a : BitVec 64} {F : Array (Array FormW)
   exact NativeRustcVm.Tables.FormBufAt.of_same (h.forms t ht s hs')
     (hs.sub (by rw [he, formBufBytes_eq]; omega))
 
-variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {pub : Vector UInt64 4} {m0 : MachineData} {k : Nat}
 
 /-- The extension starts from an empty bus point buffer and copies the certified GKR point. -/
-theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
+theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
     (hext : Spec (Labels.label NativeRustcVmArm.Vm.BufEW63Extend.entryLabel) (BufEWExtendPre 63) (BufEWExtendPost 63))
     {d0 : Mem 64} {m : MachineData} (hf : Body m0 m) (T : SideTrack m0 d0 m.dmem)
-    {res : BusResultW} {s : TState} (hr : (verifyBusBalance L).run s0 = some (res,s))
-    (ts : TStateAt d0 m0.regs.X0.toBitVec a s) (cl : ClaimsWAt d0 m0.regs.X3.toBitVec res.claims)
+    {res : BusResultW} {s : TState} (hr : (verifyBusBalance L pub).run s0 = some (res,s))
+    (ts : TStateAt d0 m0.regs.X0.toBitVec a s) (cl : ClaimsWAt d0 m0.regs.X4.toBitVec res.claims)
     (hbp : NativeRustcVm.BufEWAt d0 (busPointBuf m0) 67 res.bytecodePoint.toList)
     (hbv : NativeRustcVm.EWAt d0 (busPointValue m0) res.bytecodeValue)
     (B : SideRegs m0 m res.point) (hn : res.point.size ≤ 63)
-    (hpt : NativeRustcVm.EWsAt m.dmem (loc m0 3560) res.point.toList)
-    (hforms : FormsAt m.dmem m0.regs.X2.toBitVec res.forms)
+    (hpt : NativeRustcVm.EWsAt m.dmem (loc m0 3616) res.point.toList)
+    (hforms : FormsAt m.dmem m0.regs.X3.toBitVec res.forms)
     {u v w : EW} (htot : res.totals = #[u,v,w])
-    (hu : NativeRustcVm.EWAt m.dmem (loc m0 6728) u) (hv : NativeRustcVm.EWAt m.dmem (loc m0 6856) v)
-    (hw : NativeRustcVm.EWAt m.dmem (loc m0 5080) w) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨m, Host.addrOf (k+b56Offset)⟩ := by
+    (hu : NativeRustcVm.EWAt m.dmem (loc m0 6880) u) (hv : NativeRustcVm.EWAt m.dmem (loc m0 7032) v)
+    (hw : NativeRustcVm.EWAt m.dmem (loc m0 5136) w) :
+    Eventually (step1 Host.exe) (Goal a s0 L pub m0) ⟨m, Host.addrOf (k+b62Offset)⟩ := by
   have hS := pre_stack h
   have hwf := side_wf h hf
   have hm : Match (sideEnv m0 m) sPoint m := match_side h hf
     ⟨(B.buf.trans (eval_ptr_off (by rfl) 142416).symm), trivial⟩
-  refine exec_then (b56_in_code.trans hp.1 (by simp [b56])) run_b56 hwf hm fun st hm' hpc ↦ ?_
-  obtain ⟨sp, wr, miss, regs, ww, wz⟩ := cert52
+  refine exec_then (b62_in_code.trans hp.1 (by simp [b62])) run_b62 hwf hm fun st hm' hpc ↦ ?_
+  obtain ⟨sp, wr, miss, regs, ww, wz⟩ := cert62
   obtain ⟨hf', hs⟩ := side_block h hf hm hm' sp (by decide) wr
-  have hn' : 3560 + 24 * res.point.size ≤ 7072 := by omega
+  have hn' : 3616 + 24 * res.point.size ≤ 7248 := by omega
   have T' := SideTrack.block h T hf hm' (by decide) hs (by decide)
-  have kp := keepIv_block hm' hwf (sizes := [7072, 153560]) rfl (by decide) miss
-  have hmpt : NativeRustcVm.EWsAt st.data.dmem (loc m0 3560) res.point.toList :=
+  have kp := keepIv_block hm' hwf (sizes := [7248, 153560]) rfl (by decide) miss
+  have hmpt : NativeRustcVm.EWsAt st.data.dmem (loc m0 3616) res.point.toList :=
     NativeRustcVm.Tables.EWsAt.of_same hpt
-      (kp.sameIn (lo := 3096) (hi := 5072) (n := 1512) (by decide) (by decide) (by decide))
+      (kp.sameIn (lo := 3152) (hi := 5128) (n := 1512) (by decide) (by decide) (by decide))
       (by rw [Array.length_toList]; omega)
-  have ukh : NativeRustcVm.EWAt st.data.dmem (loc m0 6728) u :=
+  have ukh : NativeRustcVm.EWAt st.data.dmem (loc m0 6880) u :=
     NativeRustcVm.Layout.EWAt.of_same hu
-      (kp.sameIn (lo := 6728) (hi := 6752) (n := 24) (by decide) (by decide) (by decide)) le_rfl
-  have vkh : NativeRustcVm.EWAt st.data.dmem (loc m0 6856) v :=
+      (kp.sameIn (lo := 6880) (hi := 6904) (n := 24) (by decide) (by decide) (by decide)) le_rfl
+  have vkh : NativeRustcVm.EWAt st.data.dmem (loc m0 7032) v :=
     NativeRustcVm.Layout.EWAt.of_same hv
-      (kp.sameIn (lo := 6856) (hi := 6880) (n := 24) (by decide) (by decide) (by decide)) le_rfl
-  have wkh := copy_ew hm' (r := 0) (dst := 6880) (src := 5080) rfl (by decide) ww hw
-  have e0 : st.data.regs.X0.toBitVec = off m0.regs.X2.toBitVec 142416 := by
+      (kp.sameIn (lo := 7032) (hi := 7056) (n := 24) (by decide) (by decide) (by decide)) le_rfl
+  have wkh := copy_ew hm' (r := 0) (dst := 7056) (src := 5136) rfl (by decide) ww hw
+  have e0 : st.data.regs.X0.toBitVec = off m0.regs.X3.toBitVec 142416 := by
     change (st.data.regs.getXReg .X0).toBitVec = _
     rw [hm'.regs .X0 (.ptr 1 142416) (regs.get (by simp)), eval_ptr_off (i := 1) (by rfl)]
     rfl
-  have e1 : st.data.regs.X1.toBitVec = loc m0 3560 :=
+  have e1 : st.data.regs.X1.toBitVec = loc m0 3616 :=
     (hm'.regs .X1 (.reg .X23) (regs.get (by simp))).trans B.point
   have e2 : st.data.regs.X2.toNat = res.point.size :=
-    congrArg UInt64.toNat (reg_of hm' (r := .X2) (r' := .X21) (regs.get (by simp))) |>.trans B.count
-  have wz' : NativeRustcVm.WordAt st.data.dmem (off m0.regs.X2.toBitVec 142416) 0 :=
+    congrArg UInt64.toNat (reg_of hm' (r := .X2) (r' := .X22) (regs.get (by simp))) |>.trans B.count
+  have wz' : NativeRustcVm.WordAt st.data.dmem (off m0.regs.X3.toBitVec 142416) 0 :=
     Transcript.wordAt_write hm' (r := 1) (o := 142416) (v := .lit 0) rfl (by decide)
       (wz.get (by simp : (142416, Sym.lit 0) ∈ [(142416, .lit 0)]))
   have hz : NativeRustcVm.wordOf st.data.dmem st.data.regs.X0.toBitVec = 0 := by
     rw [e0]; exact NativeRustcVm.wordOf_of_wordAt wz'
-  have hF' : FormsAt st.data.dmem m0.regs.X2.toBitVec res.forms := by
+  have hF' : FormsAt st.data.dmem m0.regs.X3.toBitVec res.forms := by
     apply FormsAt.of_same hforms
     have H := bus_window_keep h (o := 0) (n := formsBytes) (lo := 142416) (hi := 142424) hs
       (by rw [busBytes_eq]; decide) (by simpa only [Nat.zero_add] using forms_le_bus)
@@ -98,18 +98,18 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   · intro m2 hf2 hq sv hs2
     have hs2' : SameOutside st.data.dmem m2.dmem (fun q ↦ StackWrite m0 q ∨ BusWrite m0 142416 1520 q) :=
       NativeRustcVm.SameOutside.mono hs2 fun _ hq ↦ hq.elim (fun hq ↦ .inl (side_callee h hf' le_ext hq)) .inr
-    have kf := keepIv_call hS hf'.sp le_ext hs2 (ivs := sharedIv ++ [(6728,6752),(6856,6904)])
+    have kf := keepIv_call hS hf'.sp le_ext hs2 (ivs := sharedIv ++ [(6880,6904),(7032,7080)])
       (by decide) (fun j hj hq ↦ outs_not_frame h _ (.inr (.inl (bus_sub (pre_bus h).2.1
         (by rw [busBytes_eq]; decide) hq))) (loc_in j (inIv_lt (by decide) hj)))
     have T2 := T'.step (kf.mono (ivSub (by decide))) hq.2.2.2.2 (block_side_write h
       (lo := 142416) (hi := 143936) hs2' (by decide))
     have hu2 := NativeRustcVm.Layout.EWAt.of_same ukh
-      (kf.sameIn (lo := 6728) (hi := 6752) (n := 24) (by decide) (by decide) (by decide)) le_rfl
+      (kf.sameIn (lo := 6880) (hi := 6904) (n := 24) (by decide) (by decide) (by decide)) le_rfl
     have hv2 := NativeRustcVm.Layout.EWAt.of_same vkh
-      (kf.sameIn (lo := 6856) (hi := 6904) (n := 24) (by decide) (by decide) (by decide)) le_rfl
+      (kf.sameIn (lo := 7032) (hi := 7080) (n := 24) (by decide) (by decide) (by decide)) le_rfl
     have hw2 := NativeRustcVm.Layout.EWAt.of_same wkh
-      (kf.sameIn (lo := 6856) (hi := 6904) (n := 24) (by decide) (by decide) (by decide)) le_rfl
-    have hF2 : FormsAt m2.dmem m0.regs.X2.toBitVec res.forms := by
+      (kf.sameIn (lo := 7032) (hi := 7080) (n := 24) (by decide) (by decide) (by decide)) le_rfl
+    have hF2 : FormsAt m2.dmem m0.regs.X3.toBitVec res.forms := by
       apply FormsAt.of_same hF'
       have H := bus_window_keep h (o := 0) (n := formsBytes) (hi := 143936) hs2'
         (by rw [busBytes_eq]; decide) (by simpa only [Nat.zero_add] using forms_le_bus)
@@ -121,42 +121,42 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
       unfold NativeRustcVm.bufEWOf
       rw [hz]
       rfl
-    have hok : m2.regs.X0 = 1 ∧ NativeRustcVm.BufEWAt m2.dmem (off m0.regs.X2.toBitVec 142416) 63
+    have hok : m2.regs.X0 = 1 ∧ NativeRustcVm.BufEWAt m2.dmem (off m0.regs.X3.toBitVec 142416) 63
         res.point.toList := by
       have H := hq.1
       rw [hz, e2, hbuf0, hslice, e0] at H
       simpa only [UInt64.toNat_zero, Nat.zero_add, hn, ↓reduceIte, List.nil_append] using H
-    have hnext : Host.addrOf (k + b56Offset + b56.length) = Host.addrOf (k+b57Offset) := by
-      rw [Nat.add_assoc, b56_next]
+    have hnext : Host.addrOf (k + b62Offset + b62.length) = Host.addrOf (k+b63Offset) := by
+      rw [Nat.add_assoc, b62_next]
     apply at_pc hnext
-    refine Fr.runBlock hS N_ge rfl hf2 (b57_in_code.trans hp.1 (by simp [b57])) run_b57
+    refine Fr.runBlock hS N_ge rfl hf2 (b63_in_code.trans hp.1 (by simp [b63])) run_b63
       rfl rfl (by decide) (by decide) fun g hfg hdg hmg hpg ↦ ?_
     have test : (SBool.not (.bit .W32 (.reg .X0) 0)).eval
-        (Env.ofMachine m2 [(base m0 7072, 7072)]) = false := by
+        (Env.ofMachine m2 [(base m0 7248, 7248)]) = false := by
       change (!(low .W32 m2.regs.X0.toBitVec).getLsbD 0) = false
       rw [hok.1]; rfl
-    have e54 : g.pc = Host.addrOf (k+b58Offset) :=
-      (pass_cond hpg test).trans (by rw [Nat.add_assoc, b57_next])
-    have hb19 : (g.data.regs.getXReg .X19).toBitVec = m0.regs.X2.toBitVec := by
+    have e54 : g.pc = Host.addrOf (k+b64Offset) :=
+      (pass_cond hpg test).trans (by rw [Nat.add_assoc, b63_next])
+    have hb19 : (g.data.regs.getXReg .X19).toBitVec = m0.regs.X3.toBitVec := by
       rw [reg_of hmg (r' := .X19) (by decide), sv .X19 rfl]
       exact congrArg UInt64.toBitVec ((reg_of hm' (r := .X19) (r' := .X19) rfl).trans B.bus)
     have hg : Match (sideEnv m0 g.data) sTotals g.data := match_side h hfg
       ⟨hb19.trans (by
-        show m0.regs.X2.toBitVec = (Sym.ptr 1 0).eval (Env.ofMachine g.data _)
-        rw [eval_ptr_off (i := 1) (b := m0.regs.X2.toBitVec) (n := 153560) (by rfl)]; simp), trivial⟩
-    refine exec_at (b58_in_code.trans hp.1 (by simp [b58])) run_b58 (side_wf h hfg) e54 hg
+        show m0.regs.X3.toBitVec = (Sym.ptr 1 0).eval (Env.ofMachine g.data _)
+        rw [eval_ptr_off (i := 1) (b := m0.regs.X3.toBitVec) (n := 153560) (by rfl)]; simp), trivial⟩
+    refine exec_at (b64_in_code.trans hp.1 (by simp [b64])) run_b64 (side_wf h hfg) e54 hg
       fun last hl hpcl ↦ ?_
-    obtain ⟨sp54, wr54, regs54, out54⟩ := cert54
-    have wr' : FitsWrites a54 6976 144008 143936 = true := by decide +kernel
+    obtain ⟨sp54, wr54, regs54, out54⟩ := cert64
+    have wr' : FitsWrites a64 7152 144008 143936 = true := by decide +kernel
     obtain ⟨hfl, hsl⟩ := side_block h hfg hg hl sp54 (by decide) wr'
     have TF := SideTrack.block h (hdg ▸ T2) hfg hl (by decide) hsl (by decide)
-    have huL := copy_ew hl (r := 1) (dst := 143936) (src := 6728) rfl (by decide)
+    have huL := copy_ew hl (r := 1) (dst := 143936) (src := 6880) rfl (by decide)
       (out54.sub (fun p hp ↦ List.mem_append_left _ (List.mem_append_left _ hp))) (by rw [hdg]; exact hu2)
-    have hvL := copy_ew hl (r := 1) (dst := 143960) (src := 6856) rfl (by decide)
+    have hvL := copy_ew hl (r := 1) (dst := 143960) (src := 7032) rfl (by decide)
       (out54.sub (fun p hp ↦ List.mem_append_left _ (List.mem_append_right _ hp))) (by rw [hdg]; exact hv2)
-    have hwL := copy_ew hl (r := 1) (dst := 143984) (src := 6880) rfl (by decide)
+    have hwL := copy_ew hl (r := 1) (dst := 143984) (src := 7056) rfl (by decide)
       (out54.sub (fun p hp ↦ List.mem_append_right _ hp)) (by rw [hdg]; exact hw2)
-    have htotL : NativeRustcVm.EWsAt last.data.dmem (off m0.regs.X2.toBitVec busTotalsOff)
+    have htotL : NativeRustcVm.EWsAt last.data.dmem (off m0.regs.X3.toBitVec busTotalsOff)
         res.totals.toList := by
       rw [htot, NativeRustcVm.ewsAt_iff, busTotalsOff_eq]
       intro i hi
@@ -165,14 +165,14 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
       · simpa only [off, NativeRustcVm.addr_add_add, Nat.mul_zero, BitVec.add_zero, List.getElem_cons_zero] using huL
       · simpa only [off, NativeRustcVm.addr_add_add, Nat.mul_one, Nat.reduceAdd, List.getElem_cons_succ, List.getElem_cons_zero] using hvL
       · simpa only [off, NativeRustcVm.addr_add_add, Nat.reduceMul, Nat.reduceAdd, List.getElem_cons_succ, List.getElem_cons_zero] using hwL
-    have hpL : NativeRustcVm.BufEWAt last.data.dmem (off m0.regs.X2.toBitVec busPointOff) 63
+    have hpL : NativeRustcVm.BufEWAt last.data.dmem (off m0.regs.X3.toBitVec busPointOff) 63
         res.point.toList := by
       rw [busPointOff_eq]
       exact NativeRustcVm.Layout.BufEWAt.of_same (hdg ▸ hok.2)
         (bus_window_keep h (o := 142416) (n := 1520) (lo := 143936) (hi := 144008) hsl
           (by rw [busBytes_eq]; decide) (by rw [busBytes_eq]; decide)
           (by rw [busBytes_eq]; decide) (by rw [busBytes_eq]; decide) (.inl (by decide))) le_rfl
-    have hFL : FormsAt last.data.dmem m0.regs.X2.toBitVec res.forms := by
+    have hFL : FormsAt last.data.dmem m0.regs.X3.toBitVec res.forms := by
       apply FormsAt.of_same (hdg ▸ hF2)
       have H := bus_window_keep h (o := 0) (n := formsBytes) hsl (by rw [busBytes_eq]; decide)
         (by simpa only [Nat.zero_add] using forms_le_bus) (by rw [busBytes_eq]; decide)
@@ -187,14 +187,14 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
       simpa only [busPointValue, off, NativeRustcVm.addr_add_add] using
         bc.sub (o := 1616) (k := 24) (by decide)
     have bcv := NativeRustcVm.Layout.EWAt.of_same hbv bc1 le_rfl
-    have hbus : BusWAt last.data.dmem m0.regs.X2.toBitVec res :=
+    have hbus : BusWAt last.data.dmem m0.regs.X3.toBitVec res :=
       BusWAt.of_formsAt hFL hpL (by rw [htot]; rfl) htotL
         (by simpa only [busBytecodePointOff_eq, busPointBuf, off, NativeRustcVm.addr_add_add,
           Nat.add_zero, bytecodePointCap, busPointCap] using bcp)
         (by simpa only [busBytecodeValueOff_eq, busPointValue, off, NativeRustcVm.addr_add_add] using bcv)
     have keepTC := TF.keepClaims h ts cl
-    have returnPc : Labels.label label_25 = Host.addrOf (k+b60Offset) :=
-      hp.label (label_of_infix b60_in_code rfl)
+    have returnPc : Labels.label label_28 = Host.addrOf (k+b66Offset) :=
+      hp.label (label_of_infix b66_in_code rfl)
     simp only [PcOk] at hpcl
     refine at_pc (hpcl.trans returnPc) (exit_spec hp h hfl ?_ ?_)
     · rw [hr]

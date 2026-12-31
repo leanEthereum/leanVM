@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Tables.VtC.ABW
 
   `verify_tables`' statements from `x@7` on a memory holding its words, at the oracle's valuation:
-  the window, the public input's binding and the returns; the allocations' sizes and the dispatches'
+  the window, the last permutation and the returns; the allocations' sizes and the dispatches'
   selectors.
 -/
 
@@ -77,10 +77,11 @@ theorem word_g34 : word 17179869184 0 = gen ^ 34 := by
 set_option maxRecDepth 100000 in
 /-- **The allocations' sizes, by the kernel.** -/
 theorem vt_allocSz : (vtPre.filterMap Stmt.allocSz).map (fun x ↦ x.2) =
-    ([.inl 24, .inl 24, .inl 24, .inl 24] : List (ℕ ⊕ V)) ++
+    ([.inl 26, .inl 26, .inl 26, .inl 26] : List (ℕ ⊕ V)) ++
       ((List.range 6).flatMap fun t ↦ ([.inr (.n (vtShV t + 10)), .inr (.n (vtShV t + 14))] : List (ℕ ⊕ V))) ++
-      ([.inr (.n (val% «verify_tables» "g_bus_mu")), .inl 167, .inr (.n (val% «verify_tables» "offset_bits@1~0")),
+      ([.inr (.n (val% «verify_tables» "g_bus_mu")), .inl 169, .inr (.n (val% «verify_tables» "offset_bits@1~0")),
       .inr (.n (val% «verify_tables» "offset_bits@2~0")),
+      .inr (.n (val% «verify_tables» "offset_bits@4~0")),
       .inr (.n (val% «verify_tables» "offset_bits@3~0"))] : List (ℕ ⊕ V)) ++
       List.replicate 105 (Sum.inl 9 : ℕ ⊕ V) ++ ([.inl 105, .inl 35, .inl 34, .inl 35] : List (ℕ ⊕ V)) := by
   decide +kernel
@@ -119,6 +120,7 @@ theorem vtAB_sizes (hs : VtShape H) (M : VtMem H B cert fs S₀ fp fps rd) :
     Sum.elim_inr, id]
   rw [hb (val% «verify_tables» "offset_bits@1~0") (pos% «verify_tables» "offset_bits@1~0") (by decide +kernel),
       hb (val% «verify_tables» "offset_bits@2~0") (pos% «verify_tables» "offset_bits@2~0") (by decide +kernel),
+      hb (val% «verify_tables» "offset_bits@4~0") (pos% «verify_tables» "offset_bits@4~0") (by decide +kernel),
       hb (val% «verify_tables» "offset_bits@3~0") (pos% «verify_tables» "offset_bits@3~0") (by decide +kernel),
     vtAB_param (i := 5) (by norm_num)]
   simp only [VtHonest.args, List.getD_cons_succ, List.getD_cons_zero]
@@ -185,7 +187,7 @@ theorem vtAB_window (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S
     (rd := rd)
   obtain ⟨ex, -⟩ := vtAB_xi h hs hS₀ M
   have et := vtAB_target h hs hS₀ M
-  obtain ⟨-, -, bX, b6, -, -, -, -, -, -, -, -, -, bP, bC, -⟩ := vtB_complete (vtAB_hyp h hs M)
+  obtain ⟨-, -, bX, b6, -, -, -, -, -, -, -, -, -, -, -, bP, bC, -⟩ := vtB_complete (vtAB_hyp h hs M)
   have ezeta1 := vtAB_z1Ptr hs M
   obtain ⟨-, hcur⟩ := vtAB_cur5 h hs hn hS₀ M
   have hsl := vtAB_sentW_length h hr
@@ -252,13 +254,13 @@ theorem vtAB_window (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S
   simp only [List.getD_cons_zero, List.getD_cons_succ] at t
   have hfin : (termsPure (powers (σh (.n (val% «verify_tables» "challenge@1"))) nTrees)
       H.pts.reverse (List.zip (vtRows (tableHeightsOf H.rows)
-        (vtAcc2 (layoutOf H.bc H.lm H.rows) H.weights (σh (.n (val% «verify_tables» "beta"))) H.point [σh (.n
-        (val% «verify_tables» "x@1")), σh (.n (val% «verify_tables» "x@2"))]
-          (σh (.n (val% «verify_tables» "x@3"))) (σh (.n (val% «verify_tables» "x@4"))) (σh (.n
-          (val% «verify_tables» "x@5"))) (σh (.n (val% «verify_tables» "s32.u0.s5#0"))) (σh (.n
-          (val% «verify_tables» "s32.u1.s5#0"))) (σh (.n (val% «verify_tables» "s32.u2.s5#0")))).1
+        (vtAcc2 (layoutOf H.bc H.lm H.rows) H.weights (σh (.n (val% «verify_tables» "beta"))) H.point
+          (vtInput H.pi H.point) [σh (.n (val% «verify_tables» "x@1")), σh (.n (val% «verify_tables» "x@2")), σh (.n (val% «verify_tables» "x@3"))]
+          (σh (.n (val% «verify_tables» "x@4"))) (σh (.n (val% «verify_tables» "x@5"))) (σh (.n (val% «verify_tables» "x@6")))
+          (σh (.n (val% «verify_tables» "s32.u0.s5#0"))) (σh (.n (val% «verify_tables» "s32.u1.s5#0")))
+          (σh (.n (val% «verify_tables» "s32.u2.s5#0")))).1
             H.point H.pts) (vtEvsT σh)) 0 []).1 = σh (.n (val% «verify_tables» "claim")) := by
-    rw [ex, p10, x1, x2, x3, x4, x5, l0, l1, l2, hevsT, z68, et]
+    rw [ex, p10, x1, x2, x3, x4, x5, b6, l0, l1, l2, hevsT, z68, et]
     exact t.symm.trans (vt_spec h).1
   obtain ⟨fV, hF, -, -⟩ := vtF_complete (rd := rd) (w := vtWb H cert fs fp) hl H.bc hs.hbc hr hkb bP bC
     (vt_pull_good hl) hz1 z1 hs.hwl hW z0 (fun t ht ↦ vtAB_n_ge hr ht) hnp hpl hcp hpe hch hsp hsl hcur hfin
@@ -290,11 +292,11 @@ theorem vtAB_stTop (hs : VtShape H) (hn : H.n < 31) (h : H.Ok) (hS₀ : capOf S�
   obtain ⟨i, hi, rfl⟩ := hv
   exact ⟨8 + i, by omega, by rw [Nat.add_assoc]⟩
 
-/-- **Statements `vtZtLo ..< vtZtHi`**: the public input's binding, the run returned. -/
+/-- **Statements `vtZtLo ..< vtZtHi`**: the last permutation and its squeeze, the run returned. -/
 theorem vtAB_tail (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S₀ = capOf H.S)
     (M : VtMem H B cert fs S₀ fp fps rd) :
     (∀ s ∈ (vtPre.drop vtZtLo).take (vtZtHi - vtZtLo), VSH (coreProgram.Rel rd) rd σh s) ∧ ZtOut σh ∧
-      σh (.n (val% «verify_tables» "challenge@2")) = H.rm ∧ σh (.n vtPtr) = ptr (vtRunAt cert vtLastOut fp) := by
+      σh (.n (val% «verify_tables» "challenge@2")) = H.rWord ∧ σh (.n vtPtr) = ptr (vtRunAt cert vtLastOut fp) := by
   have hl : (H.args B).length = 16 := rfl
   obtain ⟨-, hF, hevs⟩ := vtAB_window h hs hn hS₀ M
   have hS : VtHS 0 (pos% «verify_tables» "g_zc_n") rd σh := VtHS.of_vsh (by simpa using vtAB_bus h hs M)
@@ -311,7 +313,7 @@ theorem vtAB_tail (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   have hE : vtEvalFs (zcRec H.Sz H.target H.xsR H.n).1 σh = H.s3 := by rw [vtEvalFs, hevs]; rfl
   rw [hE] at e61 hrun
   rw [← h.hS'] at hrun
-  have e61' : σh (.n (val% «verify_tables» "challenge@2")) = H.rm := e61
+  have e61' : σh (.n (val% «verify_tables» "challenge@2")) = H.rWord := e61
   have ePtr : σh (.n vtPtr) = ptr (vtRunAt cert vtLastOut fp) := by
     have g := vt_goodAt (rd := rd) (w := vtWb H cert fs fp) hl vtPtrAt
       (.atom (.frameAddr (.n vtPtr) (vRun vtLastOut 13))) (by decide +kernel)
@@ -327,23 +329,7 @@ theorem vtAB_tail (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
     rw [r]
     convert l using 1
     interval_cases k <;> rfl
-  have m0 : ReadsAt rd (ptr B.pool) H.poolW :=
-    M.linR (q := (B.pool, H.poolW)) (by simp [VtHonest.linLAt, VtHonest.linL])
-  rw [VtHonest.poolW] at m0
-  have m := (readsAt_append.mp m0).2
-  have hp : ∀ c < 3, LoadHolds rd (σh (.n (val% «verify_tables» "claim_pool"))) (nPooled + c) (H.pcW.getD c 0) := by
-    intro c hc
-    have := vt_readsGetD m (k := c) (by simp [VtHonest.pcW]; omega)
-    rw [loadHolds_mul_gen_pow] at this
-    simp only [List.length_append, List.length_replicate, h.hx5] at this
-    rw [vtAB_param (i := 11) (by norm_num), ← show 5 + nColEvals = nPooled by decide]
-    exact this
-  have e2 : σh (.n (val% «verify_tables» "pi_0")) = (digestHalves H.pi).1 := vtAB_param (by norm_num)
-  have e3 : σh (.n (val% «verify_tables» "pi_1")) = (digestHalves H.pi).2 := vtAB_param (by norm_num)
   obtain ⟨tV, tOut⟩ := vtZt_complete (rd := rd) (w := vtWb H cert fs fp) hl hfa hst
-    ⟨by rw [e2]; simp [digestHalves], by rw [e3]; simp [digestHalves]⟩
-    (by rw [e2, e3, e61']; exact hp 0 (by norm_num)) (by rw [e2, e3, e61']; exact hp 1 (by norm_num))
-    (by have := hp 2 (by norm_num); rwa [show H.pcW.getD 2 0 = 0 from vt_pubLimb2 H.pi H.rm] at this)
   exact ⟨tV, tOut, e61', ePtr⟩
 
 /-- **The returns** are `retsF`. -/

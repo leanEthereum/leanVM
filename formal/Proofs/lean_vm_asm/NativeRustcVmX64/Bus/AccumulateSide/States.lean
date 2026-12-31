@@ -38,7 +38,7 @@ abbrev Lw (o : Nat) : Sym := .load 0 (o + 8) 8
 abbrev Rg (r : Reg64) : Sym := .reg r
 
 def entryS : SState :=
-  { init [296, 80, 968] [(.rsp, .ptr 0 288)] [] [] (argAliases ++ [(slA, 2, 0)])
+  { init [296, 80, 984] [(.rsp, .ptr 0 288)] [] [] (argAliases ++ [(slA, 2, 0)])
     with roRegions := [1, 2] }
 
 def fS : SState := init [296] [(.rsp, .ptr 0 8)]
@@ -51,13 +51,13 @@ def inS (sizes : List Nat) (aliases : List (Sym × Nat × Int) := [])
 
 def aS : SState := inS [80] argAliases
 def betaS : SState := inS [80, 24] (argAliases ++ [(.load 1 48 8, 2, 0)])
-def slS : SState := inS [80, 968] (argAliases ++ [(slA, 2, 0)])
+def slS : SState := inS [80, 984] (argAliases ++ [(slA, 2, 0)])
 def knownS : SState :=
   inS [80, 16, 24] (argAliases ++
     [(.bin .add .W64 (Rg .r15) (Rg .r13), 2, 0), (Rg .r14, 3, 16)])
 def onesS : SState := inS [80, 16] (argAliases ++ [(Rg .r15, 2, 0)])
 def placeS : SState :=
-  inS [80, 88] (argAliases ++ [(.bin .add .W64 slA (Rg .r15), 2, 0)])
+  inS [80, 104] (argAliases ++ [(.bin .add .W64 slA (Rg .r15), 2, 0)])
 def blockS : SState :=
   inS [16] [(.bin .add .W64 (Lw 144) (Rg .r15), 1, 0)]
 def tupleS : SState :=

@@ -29,7 +29,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Gue
 def VtPops (H : VtHonest) (rd : Reader) (t : Memory.Tree) : Prop :=
   t.pops coreProgram rd = [("block_group_order", vtGOrdW H.lm H.τ), ("zc_tau_max", [gen ^ H.n])]
 
-theorem vtGOrdW_length (lm : ℕ) (τ : ℕ → ℕ) : (vtGOrdW lm τ).length = 24 := by
+theorem vtGOrdW_length (lm : ℕ) (τ : ℕ → ℕ) : (vtGOrdW lm τ).length = 26 := by
   rw [vtGOrdW, List.length_map, List.length_range]
 
 /-- **A valid `verify_tables` node pops its honest entries**, its group order's pointer at a run of `vtGOrdW` and its

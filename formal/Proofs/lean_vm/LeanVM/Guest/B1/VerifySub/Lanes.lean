@@ -98,8 +98,8 @@ local macro "allret_chain" : tactic =>
     | split))
 
 theorem allRet_busRest (ev : List K → List E → E → VerifierProgram Unit) (layout : Layout)
-    (weights : List E) (beta : E) (point treeValues : List E) :
-    AllRet (Tables.busRest ev layout weights beta point treeValues) BusOk := by
+    (pi : Digest256) (weights : List E) (beta : E) (point treeValues : List E) :
+    AllRet (Tables.busRest ev layout pi weights beta point treeValues) BusOk := by
   unfold Tables.busRest
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   allret_chain
@@ -128,12 +128,11 @@ theorem allRet_tablesSeg (ev : List K → List E → E → VerifierProgram Unit)
         r.2.filter (fun c ↦ decide (c.column ∈ keccakVirtualColumns)) = laneClaims row := by
   unfold Tables.tablesSeg
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  refine AllRet.bind (fun bus hb ↦ ?_) _ (allRet_busRest ev layout weights beta point tv)
+  refine AllRet.bind (fun bus hb ↦ ?_) _ (allRet_busRest ev layout pi weights beta point tv)
   rw [tablePhaseClaims_eq, VerifierProgram.bind_assoc]
   refine AllRet.bind (fun rows hr ↦ ?_) _ (allRet_tablePhase hl hb)
   rw [VerifierProgram.ret_bind]
-  refine AllRet.bind (fun pc hpc ↦ ?_) _ (allRet_publicInputPhase layout pi)
-  exact .ret ⟨_, lanes_eq hb.2 hpc hr⟩
+  exact .ret ⟨_, lanes_eq hb.2 hr⟩
 
 /-! ## The claims' columns -/
 

@@ -85,19 +85,17 @@ pub fn commit(ps: &mut ProverState, witness: &[F64], shape: crate::cpu::StackSha
 
 // The batching challenges are just `sample()`d inside the stacked opener: every
 // claim they combine is already bound: the values entered the proof
-// (`add_scalar`) during the bus and table sumchecks or, for the
-// public-input claims, are functions of the seeded statement and a prior
-// challenge, the points are prior challenges, and the offsets are public
+// (`add_scalar`) during the bus and table sumchecks, the points are prior
+// challenges, and the offsets are public
 // (reconstructed identically from the announced layout).
 
-/// Open the committed witness: discharge the `points` (leanVM's bus / table sumcheck /
-/// public-input claims and the Keccak reduction's point claim, as block-sparse
+/// Open the committed witness: discharge the `points` (leanVM's bus and table sumcheck
+/// claims and the Keccak reduction's point claim, as block-sparse
 /// slot evaluations) AND the reduction's ring-switched claim (`ring`) in ONE stacked WHIR.
 /// The points become the opener's `point_claims`; the opening's Merkle data
 /// is in the proof but not observed. The commitment root
-/// was already bound by [`commit`], and the point *values* are either in the
-/// proof or derive from the statement and prior challenges, so nothing extra
-/// is bound here.
+/// was already bound by [`commit`], and the point *values* are in the proof,
+/// so nothing extra is bound here.
 ///
 /// There is no plain (non-ring-switch) path: the witness ALWAYS carries a `q_keccak`
 /// sub-block (§cpu), so every opening is stacked.

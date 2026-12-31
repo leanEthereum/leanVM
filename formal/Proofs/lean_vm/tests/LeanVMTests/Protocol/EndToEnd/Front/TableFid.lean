@@ -199,7 +199,7 @@ example (t : Fin 6) : I₁.SumcheckTable (opIdx t) := sumcheckTable_opIdx _ _ t
 
 example : I₁.τmax = (tableLogs s₁).foldl max 0 := τmax_leanIsa _ _
 example : I₁.μBus ≠ 0 := μBus_ne_zero _ _
-example : (busLayout [0, (verifierLayout prog4 s₁).logMemory, (verifierLayout prog4 s₁).logBytecode]
+example : (busLayout [0, 1, (verifierLayout prog4 s₁).logMemory, (verifierLayout prog4 s₁).logBytecode]
     (verifierLayout prog4 s₁).push).depth = I₁.μBus := busDepth_leanIsa _ _
 
 /-! ### The weights -/
@@ -221,14 +221,18 @@ def trueShare (s : Sizes) (point : List E) : E :=
   shareTotal (vecOf (2 ^ 4) α₁₆)
     (slotValues (verifierLayout prog4 s).bytecode (point.take prog4.logSize))
 
+/-- A public input. -/
+def input₄ : PublicInput := ⟨![K.ofLane 1, K.ofLane 2, K.ofLane 3, K.ofLane 4]⟩
+
 /-- Whether the protocol's push boundary values at a read are the verifier's framework
 fingerprints (`bnd_push`). -/
 def bndPushAgrees (w : BusWit) : Bool :=
   ((boundary prog4 sTiny).filter fun b ↦ decide (b.side = Side.push)).map (fun b ↦
-      arkB prog4 sTiny (toAlpha w.alphas) w.beta
+      arkB prog4 sTiny (toAlpha w.alphas) w.beta input₄
         (w.vals _) w.point (.boundary b)) ==
-    (fingerprints w.alphas w.memory (w.point.take sTiny.logMem)
-      (w.point.take prog4.logSize) w.share (Verifier.gpow 0) 1 1).map (w.beta + ·)
+    (fingerprints w.alphas (Complete.inputLineLimbs (LeanVM.publicInputDigest input₄) (w.point.headD 0))
+      (w.point.take 1) w.memory (w.point.take sTiny.logMem) (w.point.take prog4.logSize) w.share
+      (Verifier.gpow 0) (Verifier.gpow 1) 1 1).map (w.beta + ·)
 
 /-- A read whose share is the bytecode's. -/
 def r₁₆ : BusWit :=
@@ -245,7 +249,7 @@ def rWrong : BusWit := { r₁₆ with share := r₁₆.share + 1 }
 
 example : bndPushAgrees r₁₆ = true := by
   unfold bndPushAgrees
-  rw [bnd_push prog4 sTiny r₁₆ rfl rfl rfl (by decide) (by decide)]
+  rw [bnd_push prog4 sTiny input₄ r₁₆ rfl rfl rfl (by decide) (by decide)]
   simp
 
 /-! ### Inhabitants -/
@@ -258,11 +262,12 @@ def w₀ : BusWit :=
 example : w₀.Shaped I₁ (verifierLayout prog4 s₁) := ⟨by simp [w₀], rfl, rfl, rfl⟩
 
 example (input : PublicInput) :
-    TableFid I₁ (leanIsa_conditions _ _) input (verifierLayout prog4 s₁) refCol w₀ :=
+    TableFid I₁ (leanIsa_conditions _ _) input (verifierLayout prog4 s₁) (LeanVM.publicInputDigest input)
+      refCol w₀ :=
   tableFid_leanIsa _ _ input _ w₀ ⟨by simp [w₀], rfl, rfl, rfl⟩ rfl
 
 example (input : PublicInput) (ξ : E) :
-    dot (fpsOf ξ) (w₀.result (verifierLayout prog4 s₁)).totals =
+    dot (fpsOf ξ) (w₀.result (verifierLayout prog4 s₁) (LeanVM.publicInputDigest input)).totals =
       powerBatch (claimed I₁ (busStmt I₁ (leanIsa_conditions _ _) input w₀)) ξ :=
   target_leanIsa _ _ input w₀ (by simp [w₀]) rfl rfl rfl ξ
 

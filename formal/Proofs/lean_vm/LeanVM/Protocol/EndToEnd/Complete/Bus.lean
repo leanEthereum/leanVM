@@ -32,7 +32,7 @@ the fingerprint: the slot point `a`, whose slot weights are `w = eq_kernel(a)`, 
 **The leaves.** Each side of the bus is a grand product over the cube of `2^D` leaves, `D` the
 push side's depth (`busDepth`), every block placed where `bus_layout` places it (`stackLeaves`):
 
-* push and pull: the framework blocks (`stateTab`, `memTab`, `bcTab`: `β` plus the
+* push and pull: the framework blocks (`stateTab`, `inputTab`, `memTab`, `bcTab`: `β` plus the
   fingerprint of the boundary tuple of each row) and one block per flush of every table (`tableTab`: `β` plus the
   fingerprint of the flushed tuple of each executed row, `blockVal`, and `1` on a padding row);
 * count: one block per count column of every table, its executed cells, `1` on a padding row.
@@ -77,42 +77,46 @@ section Honest
 variable (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s))
 
 /-- The push side's leaf tables, in the side's block order: the framework, then the tables. -/
-def pushTabs (β : E) (w : List E) : ℕ → List E
+def pushTabs (input : PublicInput) (β : E) (w : List E) : ℕ → List E
   | 0 => stateTab β w (Verifier.gpow 0)
-  | 1 => memTab prog s q β w (onesList s.logMem)
-  | 2 => bcTab prog β w (onesList prog.logSize)
-  | b + 3 => tableTab prog s q β w ((pushBlocks s).getD b default)
+  | 1 => inputTab input β w (Verifier.gpow 1)
+  | 2 => memTab prog s q β w (onesList s.logMem)
+  | 3 => bcTab prog β w (onesList prog.logSize)
+  | b + 4 => tableTab prog s q β w ((pushBlocks s).getD b default)
 
 /-- The pull side's leaf tables. -/
-def pullTabs (β : E) (w : List E) : ℕ → List E
+def pullTabs (input : PublicInput) (β : E) (w : List E) : ℕ → List E
   | 0 => stateTab β w (Verifier.gpow (2 ^ prog.logSize - 1))
-  | 1 => memTab prog s q β w (colList prog s q (memCol 3))
-  | 2 => bcTab prog β w (colList prog s q bfcntCol)
-  | b + 3 => tableTab prog s q β w ((pullBlocks s).getD b default)
+  | 1 => inputTab input β w 1
+  | 2 => memTab prog s q β w (colList prog s q (memCol 3))
+  | 3 => bcTab prog β w (colList prog s q bfcntCol)
+  | b + 4 => tableTab prog s q β w ((pullBlocks s).getD b default)
 
 /-- The count side's leaf tables: the count cells. -/
 def countTabs : ℕ → List E := fun b ↦ tableTab prog s q 0 [1] ((countBlocks s).getD b default)
 
 /-- The push side's leaves, at the slot weights `alphas`. -/
-def pushLeaves (alphas : List E) (beta : E) : List E :=
-  stackLeaves (sideSizes (fwLogs prog s) (pushBlocks s)) (pushTabs prog s q beta alphas)
+def pushLeaves (input : PublicInput) (alphas : List E) (beta : E) : List E :=
+  stackLeaves (sideSizes (fwLogs prog s) (pushBlocks s)) (pushTabs prog s q input beta alphas)
     (busDepth prog s)
 
 /-- The pull side's leaves, at the slot weights `alphas`. -/
-def pullLeaves (alphas : List E) (beta : E) : List E :=
-  stackLeaves (sideSizes (fwLogs prog s) (pullBlocks s)) (pullTabs prog s q beta alphas)
+def pullLeaves (input : PublicInput) (alphas : List E) (beta : E) : List E :=
+  stackLeaves (sideSizes (fwLogs prog s) (pullBlocks s)) (pullTabs prog s q input beta alphas)
     (busDepth prog s)
 
 /-- The count side's leaves. -/
 def countLeaves : List E :=
   stackLeaves (sideSizes [] (countBlocks s)) (countTabs prog s q) (busDepth prog s)
 
-theorem pushTabs_add_three (β : E) (w : List E) (i : ℕ) :
-    pushTabs prog s q β w (3 + i) = tableTab prog s q β w ((pushBlocks s).getD i default) := by
+theorem pushTabs_add_four (input : PublicInput) (β : E) (w : List E) (i : ℕ) :
+    pushTabs prog s q input β w (4 + i) =
+      tableTab prog s q β w ((pushBlocks s).getD i default) := by
   rw [Nat.add_comm]; rfl
 
-theorem pullTabs_add_three (β : E) (w : List E) (i : ℕ) :
-    pullTabs prog s q β w (3 + i) = tableTab prog s q β w ((pullBlocks s).getD i default) := by
+theorem pullTabs_add_four (input : PublicInput) (β : E) (w : List E) (i : ℕ) :
+    pullTabs prog s q input β w (4 + i) =
+      tableTab prog s q β w ((pullBlocks s).getD i default) := by
   rw [Nat.add_comm]; rfl
 
 theorem getD_sideSizes_table (fw : List ℕ) (blocks : List BusBlock) (i : ℕ)
@@ -122,29 +126,33 @@ theorem getD_sideSizes_table (fw : List ℕ) (blocks : List BusBlock) (i : ℕ)
     List.getD_eq_getElem _ _ (by simpa using hi), List.getElem_map,
     List.getD_eq_getElem _ _ hi]
 
-theorem length_pushTabs (β : E) (w : List E) :
+theorem length_pushTabs (input : PublicInput) (β : E) (w : List E) :
     ∀ b < (sideSizes (fwLogs prog s) (pushBlocks s)).length,
-      (pushTabs prog s q β w b).length = 2 ^ (sideSizes (fwLogs prog s) (pushBlocks s)).getD b 0
+      (pushTabs prog s q input β w b).length =
+        2 ^ (sideSizes (fwLogs prog s) (pushBlocks s)).getD b 0
   | 0, _ => rfl
-  | 1, _ => length_memTab ..
-  | 2, _ => length_bcTab ..
-  | b + 3, hb => by
+  | 1, _ => length_inputTab ..
+  | 2, _ => length_memTab ..
+  | 3, _ => length_bcTab ..
+  | b + 4, hb => by
     have hb' : b < (pushBlocks s).length := by simp [sideSizes, fwLogs] at hb; omega
-    rw [show b + 3 = (fwLogs prog s).length + b by simp [fwLogs]; omega,
-      getD_sideSizes_table _ _ _ hb', show (fwLogs prog s).length + b = 3 + b from rfl,
-      pushTabs_add_three, length_tableTab]
+    rw [show b + 4 = (fwLogs prog s).length + b by simp [fwLogs]; omega,
+      getD_sideSizes_table _ _ _ hb', show (fwLogs prog s).length + b = 4 + b from rfl,
+      pushTabs_add_four, length_tableTab]
 
-theorem length_pullTabs (β : E) (w : List E) :
+theorem length_pullTabs (input : PublicInput) (β : E) (w : List E) :
     ∀ b < (sideSizes (fwLogs prog s) (pullBlocks s)).length,
-      (pullTabs prog s q β w b).length = 2 ^ (sideSizes (fwLogs prog s) (pullBlocks s)).getD b 0
+      (pullTabs prog s q input β w b).length =
+        2 ^ (sideSizes (fwLogs prog s) (pullBlocks s)).getD b 0
   | 0, _ => rfl
-  | 1, _ => length_memTab ..
-  | 2, _ => length_bcTab ..
-  | b + 3, hb => by
+  | 1, _ => length_inputTab ..
+  | 2, _ => length_memTab ..
+  | 3, _ => length_bcTab ..
+  | b + 4, hb => by
     have hb' : b < (pullBlocks s).length := by simp [sideSizes, fwLogs] at hb; omega
-    rw [show b + 3 = (fwLogs prog s).length + b by simp [fwLogs]; omega,
-      getD_sideSizes_table _ _ _ hb', show (fwLogs prog s).length + b = 3 + b from rfl,
-      pullTabs_add_three, length_tableTab]
+    rw [show b + 4 = (fwLogs prog s).length + b by simp [fwLogs]; omega,
+      getD_sideSizes_table _ _ _ hb', show (fwLogs prog s).length + b = 4 + b from rfl,
+      pullTabs_add_four, length_tableTab]
 
 theorem length_countTabs :
     ∀ b < (sideSizes [] (countBlocks s)).length,
@@ -155,65 +163,72 @@ theorem length_countTabs :
   simp only [List.length_nil, zero_add] at this
   rw [this, countTabs, length_tableTab]
 
-theorem length_pushLeaves (alphas : List E) (beta : E) :
-    (pushLeaves prog s q alphas beta).length = 2 ^ busDepth prog s :=
-  length_stackLeaves _ _ _ (length_pushTabs prog s q _ _) (total_le_depth prog s)
+theorem length_pushLeaves (input : PublicInput) (alphas : List E) (beta : E) :
+    (pushLeaves prog s q input alphas beta).length = 2 ^ busDepth prog s :=
+  length_stackLeaves _ _ _ (length_pushTabs prog s q _ _ _) (total_le_depth prog s)
 
-theorem length_pullLeaves (alphas : List E) (beta : E) :
-    (pullLeaves prog s q alphas beta).length = 2 ^ busDepth prog s :=
-  length_stackLeaves _ _ _ (length_pullTabs prog s q _ _)
+theorem length_pullLeaves (input : PublicInput) (alphas : List E) (beta : E) :
+    (pullLeaves prog s q input alphas beta).length = 2 ^ busDepth prog s :=
+  length_stackLeaves _ _ _ (length_pullTabs prog s q _ _ _)
     ((total_pull prog s).le.trans (total_le_depth prog s))
 
 theorem length_countLeaves : (countLeaves prog s q).length = 2 ^ busDepth prog s :=
   length_stackLeaves _ _ _ (length_countTabs prog s q)
     ((total_count_le prog s).trans (total_le_depth prog s))
 
-/-- The product of a side's leaf tables, split into the framework's three and the tables'. -/
+/-- The product of a side's leaf tables, split into the framework's four and the tables'. -/
 theorem prod_split (tabs : ℕ → List E) (m : ℕ) :
-    ((List.range (3 + m)).map fun b ↦ (tabs b).prod).prod =
-      (tabs 0).prod * (tabs 1).prod * (tabs 2).prod *
-        ((List.range m).map fun i ↦ (tabs (3 + i)).prod).prod := by
+    ((List.range (4 + m)).map fun b ↦ (tabs b).prod).prod =
+      (tabs 0).prod * (tabs 1).prod * (tabs 2).prod * (tabs 3).prod *
+        ((List.range m).map fun i ↦ (tabs (4 + i)).prod).prod := by
   rw [List.range_add, List.map_append, List.prod_append, List.map_map]
-  simp only [show List.range 3 = [0, 1, 2] from rfl, List.map_cons, List.map_nil,
+  simp only [show List.range 4 = [0, 1, 2, 3] from rfl, List.map_cons, List.map_nil,
     List.prod_cons, List.prod_nil, mul_one, Function.comp_def, mul_assoc]
 
 /-- **The push leaves' product** is the push tuples' fingerprint product. -/
-theorem prod_pushLeaves (alphas : List E) (hw : alphas.length = 16) (beta : E) :
-    (pushLeaves prog s q alphas beta).prod =
-      (((inst prog s).tuples q .push).map (fpV beta alphas)).prod := by
+theorem prod_pushLeaves (input : PublicInput) (alphas : List E) (hw : alphas.length = 16)
+    (beta : E) :
+    (pushLeaves prog s q input alphas beta).prod =
+      (((inst prog s).tuples input q .push).map (fpV beta alphas)).prod := by
   rw [pushLeaves, prod_stackLeaves, show (sideSizes (fwLogs prog s) (pushBlocks s)).length =
-    3 + (pushBlocks s).length by simp [sideSizes, fwLogs]; omega, prod_split]
-  simp only [pushTabs_add_three]
+    4 + (pushBlocks s).length by simp [sideSizes, fwLogs]; omega, prod_split]
+  simp only [pushTabs_add_four]
   rw [List.map_range_getD (pushBlocks s) default
     fun b ↦ (tableTab prog s q beta alphas b).prod]
-  rw [M3Instance.tuples, List.map_append, List.prod_append]
+  rw [show (inst prog s).tuples input q .push =
+    (inst prog s).flushTuples q .push ++ (inst prog s).boundaryTuples input q .push from rfl,
+    List.map_append, List.prod_append]
   simp only [pushTabs]
-  rw [prod_framework_push prog s q beta _ hw,
+  rw [prod_framework_push prog s q input beta _ hw,
     show ((pushBlocks s).map fun b ↦
         (tableTab prog s q beta alphas b).prod).prod = _ from
       prod_tables prog s q beta _ hw .push, mul_comm]
 
 /-- **The pull leaves' product** is the pull tuples' fingerprint product. -/
-theorem prod_pullLeaves (alphas : List E) (hw : alphas.length = 16) (beta : E) :
-    (pullLeaves prog s q alphas beta).prod =
-      (((inst prog s).tuples q .pull).map (fpV beta alphas)).prod := by
+theorem prod_pullLeaves (input : PublicInput) (alphas : List E) (hw : alphas.length = 16)
+    (beta : E) :
+    (pullLeaves prog s q input alphas beta).prod =
+      (((inst prog s).tuples input q .pull).map (fpV beta alphas)).prod := by
   rw [pullLeaves, prod_stackLeaves, show (sideSizes (fwLogs prog s) (pullBlocks s)).length =
-    3 + (pullBlocks s).length by simp [sideSizes, fwLogs]; omega, prod_split]
-  simp only [pullTabs_add_three]
+    4 + (pullBlocks s).length by simp [sideSizes, fwLogs]; omega, prod_split]
+  simp only [pullTabs_add_four]
   rw [List.map_range_getD (pullBlocks s) default
     fun b ↦ (tableTab prog s q beta alphas b).prod]
-  rw [M3Instance.tuples, List.map_append, List.prod_append]
+  rw [show (inst prog s).tuples input q .pull =
+    (inst prog s).flushTuples q .pull ++ (inst prog s).boundaryTuples input q .pull from rfl,
+    List.map_append, List.prod_append]
   simp only [pullTabs]
-  rw [prod_framework_pull prog s q beta _ hw,
+  rw [prod_framework_pull prog s q input beta _ hw,
     show ((pullBlocks s).map fun b ↦
         (tableTab prog s q beta alphas b).prod).prod = _ from
       prod_tables prog s q beta _ hw .pull, mul_comm]
 
 /-- **The shared root**: a balanced bus makes the push and pull leaves' products equal. -/
-theorem prod_push_eq_pull (hbal : (inst prog s).Balanced q) (alphas : List E)
-    (halpha : alphas.length = 16) (beta : E) :
-    (pushLeaves prog s q alphas beta).prod = (pullLeaves prog s q alphas beta).prod := by
-  rw [prod_pushLeaves prog s q alphas halpha, prod_pullLeaves prog s q alphas halpha]
+theorem prod_push_eq_pull {input : PublicInput} (hbal : (inst prog s).Balanced input q)
+    (alphas : List E) (halpha : alphas.length = 16) (beta : E) :
+    (pushLeaves prog s q input alphas beta).prod =
+      (pullLeaves prog s q input alphas beta).prod := by
+  rw [prod_pushLeaves prog s q input alphas halpha, prod_pullLeaves prog s q input alphas halpha]
   exact (hbal.map _).prod_eq
 
 /-- **The count root is nonzero** when every count cell is. -/
@@ -467,77 +482,85 @@ theorem multilinearEval_onesList (z : List E) (n : ℕ) (hz : z.length = n) :
   subst hz; exact multilinearEval_replicate 1 z
 
 /-- **The push framework blocks extend to the verifier's push fingerprints.** -/
-theorem fw_push (w : List E) (hw : w.length = 16) (β : E) (p : List E)
+theorem fw_push (input : PublicInput) (w : List E) (hw : w.length = 16) (β : E) (p : List E)
     (hp : busDepth prog s ≤ p.length) :
     ∀ b < (fwLogs prog s).length,
-      multilinearEval (pushTabs prog s q β w b)
+      multilinearEval (pushTabs prog s q input β w b)
           (p.take ((fwLogs prog s).getD b 0)) =
-        β + (fingerprints w (memVals prog s q p) (p.take s.logMem)
-          (p.take prog.logSize) (bcShare prog w (p.take prog.logSize))
-            (Verifier.gpow 0) 1 1).getD b 0
+        β + (fingerprints w (inputLineLimbs (publicInputDigest input) (p.headD 0)) (p.take 1)
+          (memVals prog s q p) (p.take s.logMem) (p.take prog.logSize)
+          (bcShare prog w (p.take prog.logSize)) (Verifier.gpow 0) (Verifier.gpow 1) 1 1).getD b 0
   | 0, _ => rfl
   | 1, _ => by
+    obtain ⟨z, t, rfl⟩ := List.exists_cons_of_length_pos ((one_le_busDepth prog s).trans hp)
+    exact multilinearEval_inputTab input β w (by rw [hw]; norm_num) _ z
+  | 2, _ => by
     have hz := length_take_of_le ((logMem_le_busDepth prog s).trans hp)
     simp only [pushTabs, fwLogs, fingerprints, memVals, List.getD_cons_succ, List.getD_cons_zero]
     rw [multilinearEval_memTab prog s q β _ (by rw [hw]; norm_num) _
       (by simp [onesList]) _ hz, multilinearEval_onesList _ _ hz]
-  | 2, _ => by
+  | 3, _ => by
     have hz := length_take_of_le ((logSize_le_busDepth prog s).trans hp)
     simp only [pushTabs, fwLogs, fingerprints, List.getD_cons_succ, List.getD_cons_zero]
     rw [multilinearEval_bcTab prog β w (by rw [hw]; norm_num) _ (by simp [onesList]) _ hz,
       multilinearEval_onesList _ _ hz]
-  | b + 3, hb => by simp [fwLogs] at hb
+  | b + 4, hb => by simp [fwLogs] at hb
 
 /-- **The pull framework blocks extend to the verifier's pull fingerprints.** -/
-theorem fw_pull (L : Verifier.Layout) (hlb : L.logBytecode = prog.logSize) (w : List E)
-    (hw : w.length = 16) (β : E) (p : List E) (hp : busDepth prog s ≤ p.length) :
+theorem fw_pull (input : PublicInput) (L : Verifier.Layout) (hlb : L.logBytecode = prog.logSize)
+    (w : List E) (hw : w.length = 16) (β : E) (p : List E) (hp : busDepth prog s ≤ p.length) :
     ∀ b < (fwLogs prog s).length,
-      multilinearEval (pullTabs prog s q β w b)
+      multilinearEval (pullTabs prog s q input β w b)
           (p.take ((fwLogs prog s).getD b 0)) =
-        β + (fingerprints w (memVals prog s q p) (p.take s.logMem)
-          (p.take prog.logSize) (bcShare prog w (p.take prog.logSize))
-          (Verifier.gpow (2 ^ L.logBytecode - 1)) (mfVal prog s q p) (bfVal prog s q p)).getD b 0
+        β + (fingerprints w (inputLineLimbs (publicInputDigest input) (p.headD 0)) (p.take 1)
+          (memVals prog s q p) (p.take s.logMem) (p.take prog.logSize)
+          (bcShare prog w (p.take prog.logSize)) (Verifier.gpow (2 ^ L.logBytecode - 1)) 1
+          (mfVal prog s q p) (bfVal prog s q p)).getD b 0
   | 0, _ => by rw [hlb]; rfl
   | 1, _ => by
+    obtain ⟨z, t, rfl⟩ := List.exists_cons_of_length_pos ((one_le_busDepth prog s).trans hp)
+    exact multilinearEval_inputTab input β w (by rw [hw]; norm_num) _ z
+  | 2, _ => by
     have hz := length_take_of_le ((logMem_le_busDepth prog s).trans hp)
     simp only [pullTabs, fwLogs, fingerprints, memVals, List.getD_cons_succ, List.getD_cons_zero]
     rw [multilinearEval_memTab prog s q β _ (by rw [hw]; norm_num) _
       (length_colList prog s q (memCol 3)) _ hz]
     rfl
-  | 2, _ => by
+  | 3, _ => by
     have hz := length_take_of_le ((logSize_le_busDepth prog s).trans hp)
     simp only [pullTabs, fwLogs, fingerprints, List.getD_cons_succ, List.getD_cons_zero]
     rw [multilinearEval_bcTab prog β w (by rw [hw]; norm_num) _ (length_colList prog s q bfcntCol)
       _ hz]
     rfl
-  | b + 3, hb => by simp [fwLogs] at hb
+  | b + 4, hb => by simp [fwLogs] at hb
 
 /-! ## The bus's result is true -/
 
 /-- The honest tree values: the three sides' leaves' extensions at the point. -/
-def treeVals (alphas : List E) (β : E) (p : List E) : List E :=
-  [multilinearEval (pushLeaves prog s q alphas β) p,
-    multilinearEval (pullLeaves prog s q alphas β) p,
+def treeVals (input : PublicInput) (alphas : List E) (β : E) (p : List E) : List E :=
+  [multilinearEval (pushLeaves prog s q input alphas β) p,
+    multilinearEval (pullLeaves prog s q input alphas β) p,
     multilinearEval (countLeaves prog s q) p]
 
 /-- The honest bus result at the slot weights `alphas`, `β`, the GKR point `p` and the bytecode's
 point `bp`, where the bytecode's value is its extension at `bp`. -/
-def honestBus (alphas : List E) (β : E) (p bp : List E) : BusResult :=
-  busOut (verifierLayout prog s) alphas β p (treeVals prog s q alphas β p) (memVals prog s q p)
+def honestBus (input : PublicInput) (alphas : List E) (β : E) (p bp : List E) : BusResult :=
+  busOut (verifierLayout prog s) (publicInputDigest input) alphas β p
+    (treeVals prog s q input alphas β p) (memVals prog s q p)
     (mfVal prog s q p) (bfVal prog s q p)
     (bcShare prog alphas (p.take prog.logSize)) bp
     (multilinearEval ((bytecodeWords prog).map ofK) bp)
 
-theorem honestBus_point (alphas : List E) (β : E) (p bp : List E) :
-    (honestBus prog s q alphas β p bp).point = p := rfl
+theorem honestBus_point (input : PublicInput) (alphas : List E) (β : E) (p bp : List E) :
+    (honestBus prog s q input alphas β p bp).point = p := rfl
 
-theorem honestBus_forms (alphas : List E) (β : E) (p bp : List E) :
-    (honestBus prog s q alphas β p bp).forms =
+theorem honestBus_forms (input : PublicInput) (alphas : List E) (β : E) (p bp : List E) :
+    (honestBus prog s q input alphas β p bp).forms =
       accFold 2 [1] 0 (List.zip (sideSels [] (countBlocks s) p 0 (countBlocks s).length)
           (countBlocks s))
-        (accFold 1 alphas β (List.zip (sideSels (fwLogs prog s) (pullBlocks s) p 3
+        (accFold 1 alphas β (List.zip (sideSels (fwLogs prog s) (pullBlocks s) p 4
             (pullBlocks s).length) (pullBlocks s))
-          (accFold 0 alphas β (List.zip (sideSels (fwLogs prog s) (pushBlocks s) p 3
+          (accFold 0 alphas β (List.zip (sideSels (fwLogs prog s) (pushBlocks s) p 4
               (pushBlocks s).length) (pushBlocks s))
             (tables.map fun _ ↦ [{}, {}, {}]))) := by
   simp only [honestBus, busOut, accumulateSide_fst]
@@ -549,13 +572,13 @@ def sideTotal (fw : List ℕ) (blocks : List BusBlock) (tabs : ℕ → List E) (
   ∑ i ∈ range blocks.length, blockSel (sideSizes fw blocks) (busDepth prog s) (fw.length + i) p *
     multilinearEval (tabs (fw.length + i)) (p.take (blocks.getD i default).logRows)
 
-theorem honestBus_totals (alphas : List E) (halpha : alphas.length = 16) (β : E) (p bp : List E)
-    (hp : p.length = busDepth prog s) :
-    (honestBus prog s q alphas β p bp).totals =
-      [sideTotal prog s (fwLogs prog s) (pushBlocks s) (pushTabs prog s q β alphas) p +
+theorem honestBus_totals (input : PublicInput) (alphas : List E) (halpha : alphas.length = 16)
+    (β : E) (p bp : List E) (hp : p.length = busDepth prog s) :
+    (honestBus prog s q input alphas β p bp).totals =
+      [sideTotal prog s (fwLogs prog s) (pushBlocks s) (pushTabs prog s q input β alphas) p +
           padSum alphas β p (List.zip (sideSels (fwLogs prog s) (pushBlocks s) p
             (fwLogs prog s).length (pushBlocks s).length) (pushBlocks s)),
-        sideTotal prog s (fwLogs prog s) (pullBlocks s) (pullTabs prog s q β alphas) p +
+        sideTotal prog s (fwLogs prog s) (pullBlocks s) (pullTabs prog s q input β alphas) p +
           padSum alphas β p (List.zip (sideSels (fwLogs prog s) (pullBlocks s) p
             (fwLogs prog s).length (pullBlocks s).length) (pullBlocks s)),
         sideTotal prog s [] (countBlocks s) (countTabs prog s q) p +
@@ -566,11 +589,11 @@ theorem honestBus_totals (alphas : List E) (halpha : alphas.length = 16) (β : E
   simp only [List.cons.injEq, and_true]
   refine ⟨?_, ?_, ?_⟩
   · exact accumulateSide_total _ 0 (fwLogs prog s) (pushBlocks s) _ _ β _ (busDepth prog s)
-      (length_pushTabs prog s q _ _) (total_le_depth prog s) p hp rfl
-      (fw_push prog s q alphas halpha β p hp.ge)
+      (length_pushTabs prog s q _ _ _) (total_le_depth prog s) p hp rfl
+      (fw_push prog s q input alphas halpha β p hp.ge)
   · exact accumulateSide_total _ 1 (fwLogs prog s) (pullBlocks s) _ _ β _ (busDepth prog s)
-      (length_pullTabs prog s q _ _) ((total_pull prog s).le.trans (total_le_depth prog s)) p hp
-      rfl (fw_pull prog s q _ rfl alphas halpha β p hp.ge)
+      (length_pullTabs prog s q _ _ _) ((total_pull prog s).le.trans (total_le_depth prog s)) p hp
+      rfl (fw_pull prog s q input _ rfl alphas halpha β p hp.ge)
   · exact accumulateSide_total _ 2 [] (countBlocks s) [] [1] 0 _ (busDepth prog s)
       (length_countTabs prog s q) ((total_count_le prog s).trans (total_le_depth prog s)) p hp
       rfl fun b hb ↦ absurd hb (Nat.not_lt_zero b)
@@ -621,9 +644,9 @@ theorem trueClaim_col (c : Col) (col : ℕ) (hcol : col = refCol c) (z : List E)
   rfl
 
 /-- **The honest bus result's claims are true.** -/
-theorem trueClaims_honestBus (alphas : List E) (β : E) (p bp : List E)
+theorem trueClaims_honestBus (input : PublicInput) (alphas : List E) (β : E) (p bp : List E)
     (hp : p.length = busDepth prog s) :
-    TrueClaims prog s q (honestBus prog s q alphas β p bp).claims := by
+    TrueClaims prog s q (honestBus prog s q input alphas β p bp).claims := by
   have hm : (p.take s.logMem).length = s.logMem :=
     length_take_of_le (hp ▸ logMem_le_busDepth prog s)
   have hb : (p.take prog.logSize).length = prog.logSize :=
@@ -668,28 +691,29 @@ theorem countBlocks_deg2 (sels : List E) :
   rw [hterm]; simp
 
 /-- **The honest bus result is true.** -/
-theorem busGood_honestBus (hP : (inst prog s).PaddingHonest q) (alphas : List E)
-    (halpha : alphas.length = 16) (β : E) (p bp : List E) (hp : p.length = busDepth prog s) :
-    BusGood prog s q (honestBus prog s q alphas β p bp) := by
+theorem busGood_honestBus (hP : (inst prog s).PaddingHonest q) (input : PublicInput)
+    (alphas : List E) (halpha : alphas.length = 16) (β : E) (p bp : List E)
+    (hp : p.length = busDepth prog s) :
+    BusGood prog s q (honestBus prog s q input alphas β p bp) := by
   set w := alphas
   set F0 : List (List Form) := tables.map fun _ ↦ [{}, {}, {}]
-  set l1 := List.zip (sideSels (fwLogs prog s) (pushBlocks s) p 3 (pushBlocks s).length)
+  set l1 := List.zip (sideSels (fwLogs prog s) (pushBlocks s) p 4 (pushBlocks s).length)
     (pushBlocks s)
-  set l2 := List.zip (sideSels (fwLogs prog s) (pullBlocks s) p 3 (pullBlocks s).length)
+  set l2 := List.zip (sideSels (fwLogs prog s) (pullBlocks s) p 4 (pullBlocks s).length)
     (pullBlocks s)
   set l3 := List.zip (sideSels [] (countBlocks s) p 0 (countBlocks s).length) (countBlocks s)
   set F1 := accFold 0 w β l1 F0
   set F2 := accFold 1 w β l2 F1
   set F3 := accFold 2 [1] 0 l3 F2
-  have hF : (honestBus prog s q alphas β p bp).forms = F3 :=
-    honestBus_forms prog s q alphas β p bp
+  have hF : (honestBus prog s q input alphas β p bp).forms = F3 :=
+    honestBus_forms prog s q input alphas β p bp
   obtain ⟨a1, b1, c1, -⟩ := accFold_spec 0 (by norm_num) w β l1 F0 forms0_length forms0_row
     (owner_lt_six s (pushBlocks_owned s) _)
   obtain ⟨a2, b2, c2, -⟩ := accFold_spec 1 (by norm_num) w β l2 F1 a1 b1
     (owner_lt_six s (pullBlocks_owned s) _)
   obtain ⟨a3, b3, c3, -⟩ := accFold_spec 2 (by norm_num) [1] 0 l3 F2 a2 b2
     (owner_lt_six s (countBlocks_owned s) _)
-  refine ⟨trueClaims_honestBus prog s q alphas β p bp hp, rfl, fun t ↦ ?_, ?_, ?_, ?_, ?_, ?_,
+  refine ⟨trueClaims_honestBus prog s q input alphas β p bp hp, rfl, fun t ↦ ?_, ?_, ?_, ?_, ?_, ?_,
     rfl⟩
   · rw [honestBus_point, hp]; exact tau_le_busDepth prog s t
   · rw [hF]; exact a3
@@ -697,20 +721,20 @@ theorem busGood_honestBus (hP : (inst prog s).PaddingHonest q) (alphas : List E)
   · rw [hF]
     exact accFold_deg2 _ _ _ _ _ (accFold_deg2 _ _ _ _ _ (accFold_deg2 _ _ _ _ _ forms0_deg
       (blocks_deg2 s .push _)) (blocks_deg2 s .pull _)) (countBlocks_deg2 s _)
-  · rw [honestBus_totals prog s q alphas halpha β p bp hp]; rfl
+  · rw [honestBus_totals prog s q input alphas halpha β p bp hp]; rfl
   · intro side hside
-    rw [honestBus_totals prog s q alphas halpha β p bp hp, hF, honestBus_point]
+    rw [honestBus_totals prog s q input alphas halpha β p bp hp, hF, honestBus_point]
     rcases side with _ | _ | _ | side
     · rw [trueTotal_congr prog s q p 0 fun t ↦ c3 t 0 (by norm_num),
         trueTotal_congr prog s q p 0 fun t ↦ c2 t 0 (by norm_num)]
       exact (fold_trueTotal prog s q 0 (by norm_num) w β (pushBlocks s) (pushBlocks_owned s)
         (blocksPad prog s q hP .push)
-        (fwLogs prog s) _ (fun i ↦ pushTabs_add_three prog s q β w i) p hp F0 forms0_length
+        (fwLogs prog s) _ (fun i ↦ pushTabs_add_four prog s q input β w i) p hp F0 forms0_length
         forms0_row fun t ↦ forms0_entry t 0).symm
     · rw [trueTotal_congr prog s q p 1 fun t ↦ c3 t 1 (by norm_num)]
       exact (fold_trueTotal prog s q 1 (by norm_num) w β (pullBlocks s) (pullBlocks_owned s)
         (blocksPad prog s q hP .pull)
-        (fwLogs prog s) _ (fun i ↦ pullTabs_add_three prog s q β w i) p hp F1 a1 b1
+        (fwLogs prog s) _ (fun i ↦ pullTabs_add_four prog s q input β w i) p hp F1 a1 b1
         fun t ↦ (c1 t 1 (by norm_num)).trans (forms0_entry t 1)).symm
     · exact (fold_trueTotal prog s q 2 (by norm_num) [1] 0 (countBlocks s) (countBlocks_owned s)
         (countBlocksPad prog s q hP)
@@ -727,17 +751,17 @@ end Honest
 `w = eq_kernel(a)`, run the honest GKR over the three sides' leaves, send the memory limbs' and
 the two finalize counts' extensions at the bus point, then the program's share of the bytecode
 leaf; return the verifier's bus result. -/
-noncomputable def hBus (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) :
-    Script BusResult :=
+noncomputable def hBus (prog : LeanIsaProgram) (s : Sizes) (input : PublicInput)
+    (q : Column (leanIsaμ prog s)) : Script BusResult :=
   (Script.sampleN busBits).bind fun a ↦ Script.sampleE.bind fun beta ↦
   let w := eqKernel a
-  (hGkr (busDepth prog s) (pushLeaves prog s q w beta) (pullLeaves prog s q w beta)
+  (hGkr (busDepth prog s) (pushLeaves prog s q input w beta) (pullLeaves prog s q input w beta)
     (countLeaves prog s q)).bind fun g ↦
   (Script.sendList (memVals prog s q g.2.1)).bind fun _ ↦
   (Script.sendE (mfVal prog s q g.2.1)).bind fun _ ↦
   (Script.sendE (bfVal prog s q g.2.1)).bind fun _ ↦
   (Script.sendE (bcShare prog w (g.2.1.take prog.logSize))).bind fun _ ↦
-  .ret (honestBus prog s q w beta g.2.1 (g.2.1.take prog.logSize ++ a))
+  .ret (honestBus prog s q input w beta g.2.1 (g.2.1.take prog.logSize ++ a))
 
 attribute [local irreducible] Follows in
 /-- **Perfect completeness of the bus phase.** For a stack satisfying the leanISA instance's
@@ -746,9 +770,9 @@ every `require` holds (the shared root, the nonzero count root), and the result 
 forms, and the bytecode's value at its point. -/
 theorem follows_verifyBusBalance {prog : LeanIsaProgram} {s : Sizes} {input : PublicInput}
     {q : Column (leanIsaμ prog s)} (hq : M3Honest (inst prog s) input q) (cs : Commits) :
-    Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ BusGood prog s q b) (hBus prog s q)
-      (verifyBusBalance (verifierLayout prog s)) cs := by
-  obtain ⟨⟨hbal, hcnt, -, -⟩, hP⟩ := hq
+    Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ BusGood prog s q b) (hBus prog s input q)
+      (verifyBusBalance (verifierLayout prog s) (publicInputDigest input)) cs := by
+  obtain ⟨⟨hbal, hcnt, -⟩, hP⟩ := hq
   rw [verifyBusBalance_eq, busLayout_depth_verifier, hBus]
   simp only [VerifierProgram.require, VerifierProgram.bind_eq]
   refine Follows.bind (fun cs₁ r b h ↦ ?_) _ _ _ (Follows.sampleN_sampleN cs busBits)
@@ -759,8 +783,8 @@ theorem follows_verifyBusBalance {prog : LeanIsaProgram} {s : Sizes} {input : Pu
   obtain ⟨rfl, rfl⟩ := h
   refine Follows.bind (fun cs₃ g g' h ↦ ?_) _ _ _
     (follows_verifyGkrGrandProducts (busDepth prog s) _ _ _
-      (length_pushLeaves prog s q (eqKernel r) c)
-      (length_pullLeaves prog s q (eqKernel r) c) (length_countLeaves prog s q)
+      (length_pushLeaves prog s q input (eqKernel r) c)
+      (length_pullLeaves prog s q input (eqKernel r) c) (length_countLeaves prog s q)
       (prod_push_eq_pull prog s q hbal (eqKernel r) hlen' c) cs₂)
   obtain ⟨rfl, rfl, hcr, hpl, htv⟩ := h
   have hne : g.1 ≠ 0 := hcr ▸ prod_countLeaves_ne_zero prog s q hcnt
@@ -776,14 +800,15 @@ theorem follows_verifyBusBalance {prog : LeanIsaProgram} {s : Sizes} {input : Pu
     length_take_of_le (hpl ▸ logSize_le_busDepth prog s)
   refine Follows.bind (fun cs₈ _ value h ↦ ?_) _ _ _ (Follows.sendE_readE _ cs₇)
   obtain ⟨rfl, rfl⟩ := h
-  have heq : honestBus prog s q (eqKernel r) c g.2.1 (g.2.1.take prog.logSize ++ r) =
-      busOut (verifierLayout prog s) (eqKernel r) c g.2.1 g.2.2 (memVals prog s q g.2.1)
+  have heq : honestBus prog s q input (eqKernel r) c g.2.1 (g.2.1.take prog.logSize ++ r) =
+      busOut (verifierLayout prog s) (publicInputDigest input) (eqKernel r) c g.2.1 g.2.2
+        (memVals prog s q g.2.1)
         (mfVal prog s q g.2.1) (bfVal prog s q g.2.1)
         (bcShare prog (eqKernel r) (g.2.1.take prog.logSize)) (g.2.1.take prog.logSize ++ r)
         (bcShare prog (eqKernel r) (g.2.1.take prog.logSize)) := by
     rw [honestBus, htv, ← bcShare_eqKernel prog _ r hz hr]
     rfl
-  exact Follows.ret_ret ⟨rfl, heq, heq ▸ busGood_honestBus prog s q hP (eqKernel r) hlen' c
+  exact Follows.ret_ret ⟨rfl, heq, heq ▸ busGood_honestBus prog s q hP input (eqKernel r) hlen' c
     g.2.1 (g.2.1.take prog.logSize ++ r) hpl⟩
 
 end

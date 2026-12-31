@@ -91,27 +91,27 @@ open LeanVM.Node LeanVM.Core.Memory LeanVM.Guest.Memory
 
 /-! ## The exponent tables -/
 
-theorem winTabAt_eq : winTabAt = 236 := rfl
+theorem winTabAt_eq : winTabAt = 238 := rfl
 
 theorem expTabAll_prefix : expTabAllWords.take winTabAt = expTableWords := by
   rw [winTabAt_eq]
   apply List.ext_getElem (by simp [length_expTabAllWords, expTableWords, length_etWordsN])
   intro k h1 h2
   simp only [List.getElem_take]
-  have hk : k < 236 := by simp at h1; omega
+  have hk : k < 238 := by simp at h1; omega
   rw [← List.getD_eq_getElem _ 0, expTabAllWords_getD, ite_eq_left_of_eq_true _ _ (eq_true (by omega)),
     expTabWord, ite_eq_left_of_eq_true _ _ (eq_true hk), List.getD_eq_getElem _ _ h2]
 
 theorem expTabAll_W : expTabAllWords.take (winTabAt + 2 ^ winTabBits) = Tables.expTableWordsW := by
   rw [winTabAt_eq]
-  have hl : expTableWords.length = 236 := by simp [expTableWords, length_etWordsN]
+  have hl : expTableWords.length = 238 := by simp [expTableWords, length_etWordsN]
   apply List.ext_getElem (by rw [Tables.length_expTableWordsW, winTabAt_eq]; simp [length_expTabAllWords, winTabBits])
   intro k h1 h2
   simp only [List.getElem_take]
-  have hk2 : k < 492 := by simp [length_expTabAllWords, winTabBits] at h1; omega
+  have hk2 : k < 494 := by simp [length_expTabAllWords, winTabBits] at h1; omega
   rw [← List.getD_eq_getElem _ 0, expTabAllWords_getD,
-    ite_eq_left_of_eq_true _ _ (eq_true (lt_of_lt_of_le hk2 (by decide : 492 ≤ lit% expTabN))), expTabWord]
-  by_cases hk : k < 236
+    ite_eq_left_of_eq_true _ _ (eq_true (lt_of_lt_of_le hk2 (by decide : 494 ≤ lit% expTabN))), expTabWord]
+  by_cases hk : k < 238
   · rw [ite_eq_left_of_eq_true _ _ (eq_true hk)]
     simp only [Tables.expTableWordsW]
     rw [List.getElem_append_left (by omega), List.getD_eq_getElem _ _ (by omega)]

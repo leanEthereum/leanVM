@@ -8,6 +8,7 @@
 module
 
 import LeanVM.Protocol.LeanIsa.Relation
+import LeanVM.Arithmetization.Soundness.MemChannel
 public import LeanVM.Protocol.LeanIsa.Bus
 import LeanVM.Protocol.LeanIsa.Read
 
@@ -24,9 +25,10 @@ from admissibility, or from how the witness is read:
   `LeanIsa/Relation.lean`): balance gives the opcode tables' constraints, whose `assert` expressions
   their constraint pairs carry (`opcode_constraints_of_balanced`, §6 `sec:constraints`), and with
   them, the pairs cancelling, the three channel pairs;
-* the public input and the two public words from the three public lines, which fix the first two
-  cells of the memory columns (`publicLines_cells`), and the image the data names, which is the
-  memory columns at the announced size (`imageOf_witnessOf`);
+* the public input from the memory channel: the witness with the statement's public input in place
+  of the stack's cells balances as the instance does, its verifier's reads the instance's two
+  boundary reads, so the memory lookup puts the input's words in cells `g^0` and `g^1` of the image
+  (`input_reads_sound`), which are the cells `publicInputOf` reads (`imageOf_witnessOf`);
 * the caps from admissibility. The index column, the seed rows and the bytecode rows are no
   conjuncts of `SatisfiedBy` any more: the witness's preallocated blocks match their fixed columns
   by construction (`witnessOf`), and the statement derives the three from them;
@@ -284,7 +286,7 @@ theorem agrees_witnessOf (hκ : s.logMem < 64) (hr : ∀ j, s.rows j ≤ UInt64.
   memRows := (witnessOf_table prog s q 6).trans (memTableOf_table prog s q hκ)
   bytecodeRows := (witnessOf_table prog s q 7).trans (bytecodeTableOf_table prog s q)
 
-/-! ## The image and the public input -/
+/-! ## The image -/
 
 /-- Two images are equal when their sizes are and their words agree. -/
 theorem image_sigma_eq {κ κ' : ℕ} (h : κ = κ') (f : MemoryImage κ) (g : MemoryImage κ')
@@ -313,17 +315,6 @@ theorem imageOf_witnessOf (h : s.logMem ≤ maxLogMem) :
     rw [hsz, Nat.log_pow (by norm_num), Nat.min_eq_left h]))
   simp [imageRows, hi]
   exact ⟨rfl, rfl, rfl⟩
-
-/-- The three public lines fix the first two cells of the three limb columns. -/
-theorem publicLines_cells {input : PublicInput}
-    (hp : (leanIsaInstance prog s).PublicLinesHold input q) :
-    cell0 prog s q 0 = input.lanes 0 ∧ cell1 prog s q 0 = input.lanes 2 ∧
-      cell0 prog s q 1 = input.lanes 1 ∧ cell1 prog s q 1 = input.lanes 3 ∧
-      cell0 prog s q 2 = 0 ∧ cell1 prog s q 2 = 0 := by
-  have h0 := hp _ (List.mem_cons_self (l := [_, _]))
-  have h1 := hp _ (List.mem_cons_of_mem _ (List.mem_cons_self (l := [_])))
-  have h2 := hp _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self (l := []))))
-  exact ⟨h0.1, h0.2, h1.1, h1.2, h2.1, h2.2⟩
 
 /-! ## The constraints and the caps -/
 
@@ -384,32 +375,50 @@ leanISA's constraint system on it. -/
 theorem satisfiedBy_witnessOf {input : PublicInput} (hs : s.Admissible prog)
     (h : M3Holds (leanIsaInstance prog s) input q) :
     SatisfiedBy prog input (witnessOf prog s q) := by
-  obtain ⟨hbal, hcnt, hpl, haux⟩ := h
+  obtain ⟨hbal, hcnt, haux⟩ := h
   have hmax : s.logMem ≤ maxLogMem := hs.2.1
   have hκ := hs.logMem_lt
-  have hA := agrees_witnessOf prog s q hκ hs.rows_le_size
-  have hc := opcode_constraints_of_balanced hA hbal
-  have hpairs := (balanced_iff_pairs hA hc).mp hbal
-  have himg := imageOf_witnessOf prog s q hmax
-  obtain ⟨c00, c01, c10, c11, c20, c21⟩ := publicLines_cells prog s q hpl
-  refine ⟨?_, constraints_witnessOf prog s q hc, hpairs 0, hpairs 1, hpairs 2,
-    (countsNonzero_iff hA).mpr hcnt, caps_witnessOf prog s q hs,
-    keccakTableValid_witnessOf prog s q haux, ?_, ?_⟩
-  · show publicInputOf prog s q = PublicIO.ofInput input
-    rw [publicInputOf, PublicIO.ofInput, c00, c01, c10, c11]
-  · rw [himg]
-    have := MemoryImage.read_gpow hκ (imageWord prog s q) ⟨0, Nat.two_pow_pos _⟩
-    refine this.trans ?_
-    show some (E.ofLimbs (cell0 prog s q 0) (cell0 prog s q 1) (cell0 prog s q 2)) = _
-    rw [c00, c10, c20]
+  -- The witness on the statement's public input, which the balance then reads off the stack.
+  let w : EnsembleWitness (leanIsaEnsemble prog s.logMem) :=
+    { witnessOf prog s q with publicInput := PublicIO.ofInput input }
+  have hA : Agrees s q w := ⟨(agrees_witnessOf prog s q hκ hs.rows_le_size).length,
+    (agrees_witnessOf prog s q hκ hs.rows_le_size).cells,
+    (agrees_witnessOf prog s q hκ hs.rows_le_size).memRows,
+    (agrees_witnessOf prog s q hκ hs.rows_le_size).bytecodeRows⟩
+  have hc := opcode_constraints_of_balanced hA rfl hbal
+  have hpairs := (balanced_iff_pairs hA rfl hc).mp hbal
+  have hcaps := caps_witnessOf prog s q hs
+  have hw : SatisfiedBy prog input w :=
+    ⟨rfl, constraints_witnessOf prog s q hc, hpairs 0, hpairs 1, hpairs 2,
+      (countsNonzero_iff hA).mpr hcnt,
+      ⟨hcaps.minLogMem_le_logMem, hcaps.logMem_le_maxLogMem, hcaps.heights⟩,
+      keccakTableValid_witnessOf prog s q haux⟩
+  have hread := input_reads_sound hw.toB (assumptions_of_keccakValid hw.keccak_valid)
+  have himg : imageOf w.data = ⟨s.logMem, imageWord prog s q⟩ := imageOf_witnessOf prog s q hmax
+  rw [himg] at hread
+  have hcell (x : Fin 2) (hx : x.val < 2 ^ s.logMem) : imageWord prog s q ⟨x.val, hx⟩ =
+      E.ofLimbs (inputLimbs w.publicInput x)[0] (inputLimbs w.publicInput x)[1]
+        (inputLimbs w.publicInput x)[2] :=
+    Option.some.inj ((MemoryImage.read_gpow hκ (imageWord prog s q) ⟨x.val, hx⟩).symm.trans
+      (hread x))
+  have h0 := hcell 0 (Nat.two_pow_pos _)
+  have h1 := hcell 1 (Nat.one_lt_two_pow s.logMem_pos.ne')
+  have hpi : publicInputOf prog s q = PublicIO.ofInput input := by
+    have e (a b c a' b' c' : K) (h : E.ofLimbs a b c = E.ofLimbs a' b' c') : a = a' ∧ b = b' :=
+      ⟨by simpa only [limb0_ofLimbs] using congrArg (·.limb 0) h,
+        by simpa only [limb1_ofLimbs] using congrArg (·.limb 1) h⟩
+    obtain ⟨c00, c01⟩ := e _ _ _ _ _ _ h0
+    obtain ⟨c10, c11⟩ := e _ _ _ _ _ _ h1
+    exact congrArg PublicIO.mk (by
+      rw [show cell0 prog s q 0 = input.lanes 0 from c00,
+        show cell0 prog s q 1 = input.lanes 1 from c01,
+        show cell1 prog s q 0 = input.lanes 2 from c10,
+        show cell1 prog s q 1 = input.lanes 3 from c11])
+  have he : w = witnessOf prog s q := by
+    show { witnessOf prog s q with publicInput := PublicIO.ofInput input } = witnessOf prog s q
+    rw [← hpi]
     rfl
-  · rw [himg]
-    have := MemoryImage.read_gpow hκ (imageWord prog s q)
-      ⟨1, Nat.one_lt_two_pow s.logMem_pos.ne'⟩
-    refine this.trans ?_
-    show some (E.ofLimbs (cell1 prog s q 0) (cell1 prog s q 1) (cell1 prog s q 2)) = _
-    rw [c01, c11, c21]
-    rfl
+  exact he ▸ hw
 
 end
 

@@ -8,8 +8,8 @@ public import NativeRustcVmX64.Spec.Program
 # `verify_execution`: the bytecode's claim (x86-64)
 
 The program evaluation writes its cubic result to the frame at offset `48`. The verifier checks
-its tag at `b20`, compares the three limbs in `b21` through `b23`, and returns the resulting
-verdict (phase 8, `walkBytecode`).
+its tag at `b18`, compares the three limbs in `b19` through `b21`, and returns the resulting
+verdict (phase 7, `walkBytecode`).
 -/
 
 namespace NativeRustcVmX64.Top.VerifyExecution
@@ -61,12 +61,12 @@ theorem BytecodeClaimAt.of_same {d d' : DataMem} {w : BitVec 64} {bus : BusResul
   exact ⟨NativeRustcVm.Layout.BufEWAt.of_same h.1 hs (by decide),
     NativeRustcVm.Layout.EWAt.of_same h.2 hv le_rfl⟩
 
-/-- **The bytecode's claim**, from `b19`: the function returns phase 8's result. -/
+/-- **The bytecode's claim**, from `b17`: the function returns phase 7's result. -/
 theorem callEval (hp : Placed code k)
     (hpe : Spec (Labels.label NativeRustcVmX64.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
       ProgramEvaluatePost)
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
-    (hpc : st.pc = Host.addrOf (k + b19Offset))
+    (hpc : st.pc = Host.addrOf (k + b17Offset))
     (hn : NativeRustcVm.WordAt st.data.dmem (off (fb m0) 40) (UInt64.ofBitVec (reg m0 .rdx)))
     {s : TState} (hts : TStateAt st.data.dmem (reg m0 .rdi) a s) {bus : BusResultW}
     (hbus : BytecodeClaimAt st.data.dmem (reg m0 .r8) bus) :
@@ -82,12 +82,12 @@ theorem callEval (hp : Placed code k)
   -- the bus's bytecode point and claimed value
   obtain ⟨⟨hpl', hpw', hpe2⟩, hv⟩ := hbus
   rw [show off (reg m0 .r8) bytecodePointOff + 8#64 = off (reg m0 .r8) (bytecodePointOff + 8) from off_off _ _ _] at hpe2
-  refine callBlock hp g h b19_in_code (by simp [b19]) exit_b19 ok_b19.1 (by decide) (by decide) hpc
+  refine callBlock hp g h b17_in_code (by simp [b17]) exit_b17 ok_b17.1 (by decide) (by decide) hpc
     fun st1 hm1 hC hk1 hs1 hpc1 ↦ ?_
-  obtain ⟨-, hw8, hrdi, hrsi, hrdx, hrcx, hr8, hr9⟩ := ok_b19
+  obtain ⟨-, hw8, hrdi, hrsi, hrdx, hrcx, hr8, hr9⟩ := ok_b17
   -- the registers and the argument word
   have hcnd : (SBool.cmp .ult .W64 (.load 1 bytecodePointOff 8) (.lit 68)).eval
-      (wenv m0 st.data (Host.addrOf (k + b19Offset + b19.length)).toBitVec) = true := by
+      (wenv m0 st.data (Host.addrOf (k + b17Offset + b17.length)).toBitVec) = true := by
     simp only [SBool.eval, Sym.eval]
     rw [wload hpw']
     have hb : Width.W64.bits = 64 := rfl
@@ -95,8 +95,8 @@ theorem callEval (hp : Placed code k)
       UInt64.toNat_toBitVec, Nat.toUInt64_eq, UInt64.toNat_ofNat', hb]
     omega
   have hite : ∀ x y : Sym, (Sym.ite (.cmp .ult .W64 (.load 1 bytecodePointOff 8) (.lit 68)) x y).eval
-      (wenv m0 st.data (Host.addrOf (k + b19Offset + b19.length)).toBitVec) =
-      x.eval (wenv m0 st.data (Host.addrOf (k + b19Offset + b19.length)).toBitVec) :=
+      (wenv m0 st.data (Host.addrOf (k + b17Offset + b17.length)).toBitVec) =
+      x.eval (wenv m0 st.data (Host.addrOf (k + b17Offset + b17.length)).toBitVec) :=
     fun x y ↦ by show (if _ then _ else _) = _; simp only [hcnd, ↓reduceIte]
   have eRdi : reg st1.data .rdi = off (fb m0) 48 := (hm1.regs .rdi _ hrdi).trans (eval_ptr0 48)
   have eRsi : reg st1.data .rsi = reg m0 .rsi := (hm1.regs .rsi _ hrsi).trans h.r15
@@ -212,7 +212,7 @@ theorem callEval (hp : Placed code k)
     NativeRustcVm.Layout.EWAt.of_same hv (g.keep hsk2 (n := 24) (by decide +kernel) (by decide +kernel)
       (by decide +kernel)) le_rfl
   rw [walkBytecode_run]
-  exact evalResult hp g h2 (hpc2.trans (by rw [Nat.add_assoc, b19_next])) hts2 _ _ hout hv'
+  exact evalResult hp g h2 (hpc2.trans (by rw [Nat.add_assoc, b17_next])) hts2 _ _ hout hv'
 
 end
 

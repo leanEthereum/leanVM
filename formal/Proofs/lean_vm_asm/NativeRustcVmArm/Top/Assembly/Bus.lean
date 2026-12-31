@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmArm.Top.Assembly.Layout
 public import NativeRustcVmArm.Top.Assembly.Sumcheck
+public import NativeRustcVmArm.Bus.InputLimbs
 public import NativeRustcVmArm.Bus.Fingerprints
 public import NativeRustcVmArm.Bus.BlockForm
 public import NativeRustcVmArm.Bus.GkrStep
@@ -26,6 +27,10 @@ public section
 
 variable [NativeRustcArm.Host] (hP : VmAsm.Statement.Arm.AllPlaced)
 include hP
+
+theorem inputLimbs : ∀ pub, Spec (label NativeRustcVmArm.Vm.InputLimbs.entryLabel) (InputLimbsPre pub)
+    (InputLimbsPost pub) :=
+  Bus.InputLimbs.inputLimbs_spec (placed_InputLimbs hP) (mleOfMultilinearEval hP)
 
 theorem fingerprints : Spec (label NativeRustcVmArm.Vm.Fingerprints.entryLabel) FingerprintsPre FingerprintsPost :=
   Bus.Fingerprints.fingerprints_spec (placed_Fingerprints hP) (dot hP)
@@ -55,12 +60,12 @@ theorem accumulateSide : ∀ L rows bl F SL, Spec (label NativeRustcVmArm.Vm.Acc
   fun _ _ _ _ _ ↦ Bus.AccumulateSide.accumulateSide_spec (placed_AccumulateSide hP) (eqEvalFn hP) (ewMul hP)
     (blockForm hP) (formBufAddScaled hP) (paddingWeight hP) (evaluate hP)
 
-theorem verifyBusBalance : ∀ a s L, Spec (label NativeRustcVmArm.Vm.VerifyBusBalance.entryLabel) (VerifyBusBalancePre a s L)
-    (VerifyBusBalancePost a s L) :=
+theorem verifyBusBalance : ∀ a s L pub, Spec (label NativeRustcVmArm.Vm.VerifyBusBalance.entryLabel)
+    (VerifyBusBalancePre a s L pub) (VerifyBusBalancePost a s L pub) :=
   Bus.VerifyBusBalance.verifyBusBalance_spec (placed_VerifyBusBalance hP) (busLayout hP)
     (memcpy hP) (memset hP) (sampleChallenges hP) (squeeze hP) (verifyGkr hP)
     (readScalars hP) (readScalar hP) (pushClaim hP) (eqKernel hP)
-    (bufEW67Extend hP) (indexMleFrom hP) (kpow hP) (fingerprints hP) (accumulateSide hP) (bufEW63Extend hP)
+    (bufEW67Extend hP) (indexMleFrom hP) (kpow hP) (inputLimbs hP) (fingerprints hP) (accumulateSide hP) (bufEW63Extend hP)
 
 end
 

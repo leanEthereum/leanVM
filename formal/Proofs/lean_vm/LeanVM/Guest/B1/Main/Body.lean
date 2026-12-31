@@ -123,11 +123,11 @@ noncomputable def preOk : Bool :=
   isMul A (.n (val% «main» "pc_marks")) (.n (val% «main» "sp_marks")) (.n (val% «main» "meta[5]")) &&
   guardOk P (.n (val% «main» "s56#1")) fn_idx% «main_loop3» (.n (val% «main» "s56#2")) (.n (val% «main» "meta[2]"))
     [.n (val% «main» "lx_last_g"), .n (val% «main» "lx_table")] &&
-  A.any (isConstAt (.n (val% «main» "s57#3")) 133823759239872512 0) &&
+  A.any (isConstAt (.n (val% «main» "s57#3")) 535295036959490048 0) &&
   isMul A (.n (val% «main» "s57#4")) (.n (val% «main» "g_squares")) (.n (val% «main» "s57#3")) &&
   guardOk P (.n (val% «main» "s57#1")) fn_idx% «main_loop4» (.n (val% «main» "s57#2")) (.n (val% «main» "meta[5]"))
     [.n (val% «main» "lean_sphincs_last_g"), .n (val% «main» "sp_marks"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "s57#4")] &&
-  A.any (isConstAt (.n (val% «main» "s59#3")) 133823759239872512 0) &&
+  A.any (isConstAt (.n (val% «main» "s59#3")) 535295036959490048 0) &&
   isMul A (.n (val% «main» "s59#4")) (.n (val% «main» "g_squares")) (.n (val% «main» "s59#3")) &&
   guardOk P (.n (val% «main» "s59#1")) fn_idx% «main_loop5» (.n (val% «main» "s59#2")) (.n (val% «main» "meta[8]"))
     [.n (val% «main» "pc_last_g"), .n (val% «main» "pc_marks"), .n (val% «main» "pc_table"), .n (val% «main» "s59#4")] &&
@@ -154,7 +154,7 @@ noncomputable def daOk : Bool :=
   let D := mDa
   let A := atomsIn mDa
   D.all Stmt.flat &&
-  A.any (isConstAt (.n (val% «main» "root_0~3")) 133823759239872512 0) &&
+  A.any (isConstAt (.n (val% «main» "root_0~3")) 535295036959490048 0) &&
   isMul A (.n (val% «main» "root_0~4")) (.n (val% «main» "g_squares")) (.n (val% «main» "root_0~3")) &&
   hasCall D fn_idx% «da_verify» [.n (val% «main» "root_0~4")]
     [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "root_2"), .n (val% «main» "z")] &&

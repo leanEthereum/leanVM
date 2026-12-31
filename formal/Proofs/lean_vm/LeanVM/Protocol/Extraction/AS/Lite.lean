@@ -65,7 +65,7 @@ theorem skTablePhase_eq (heights : List ℕ) : skTablePhase heights = skTablePha
 
 /-- The push side's depth. -/
 def pushDepthL (lm lb : ℕ) (heights : List ℕ) : ℕ :=
-  (stackOffsets ([0, lm, lb] ++
+  (stackOffsets ([0, 1, lm, lb] ++
     (heights.zip pushCountsL).flatMap fun x ↦ List.replicate x.2 x.1)).2
 
 theorem logRows_pushBlocks : ∀ (ts : List Table) (hs ns : List ℕ), hs.length ≤ ns.length →
@@ -85,21 +85,21 @@ theorem logRows_pushBlocks : ∀ (ts : List Table) (hs ns : List ℕ), hs.length
 def skBodyL (lay : LayoutLite) (ρ : ℕ) : List Op :=
   skCommitStack lay.stackLog ρ lay.stackLanes ++ skOod lay.stackLog ++
     (skBus (pushDepthL lay.logMemory lay.logBytecode lay.tableLogHeights) ++
-      skTablePhaseL lay.tableLogHeights ++ [.sample] ++ skKeccak (kLen lay.tableLogHeights)) ++
+      skTablePhaseL lay.tableLogHeights ++ skKeccak (kLen lay.tableLogHeights)) ++
     skRing ++ ([.sample] ++ skWhir lay.stackLog ρ)
 
 /-- The body's skeleton before the opening's trace, on the lite layout. -/
 def skBodyHeadL (lay : LayoutLite) (ρ : ℕ) : List Op :=
   skCommitStack lay.stackLog ρ lay.stackLanes ++ skOod lay.stackLog ++
     (skBus (pushDepthL lay.logMemory lay.logBytecode lay.tableLogHeights) ++
-      skTablePhaseL lay.tableLogHeights ++ [.sample] ++ skKeccak (kLen lay.tableLogHeights)) ++
+      skTablePhaseL lay.tableLogHeights ++ skKeccak (kLen lay.tableLogHeights)) ++
     skRing ++ [.sample]
 
 /-- A layout built by `buildLayout`: its push side is its blocks'. -/
 theorem skFront_built {bytecode : List K} {lm : ℕ} {rows : List ℕ} {layout : Layout}
     (h : buildLayout bytecode lm rows = some layout) :
     skFront layout = skBus (pushDepthL layout.logMemory layout.logBytecode layout.tableLogHeights) ++
-      skTablePhaseL layout.tableLogHeights ++ [.sample] ++ skKeccak (kLen layout.tableLogHeights) := by
+      skTablePhaseL layout.tableLogHeights ++ skKeccak (kLen layout.tableLogHeights) := by
   unfold buildLayout minLogMem maxLogMem maxLogRows maxLogBytecode at h
   split at h
   · exact absurd h (by simp)
@@ -108,7 +108,7 @@ theorem skFront_built {bytecode : List K} {lm : ℕ} {rows : List ℕ} {layout :
       subst h
       unfold skFront
       rw [skTablePhase_eq]
-      congr 3
+      congr 2
       unfold busLayout pushDepthL busBlocks
       dsimp only
       rw [logRows_pushBlocks _ _ _ (by

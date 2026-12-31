@@ -13,7 +13,7 @@ The crate's `#[repr(C)]` structs of `bus.rs` and `gkr.rs` represent the model's 
 |---|---|---|---|
 | `Placement` | `16` | `variable_count` `0`, `index` `8` | `Placement` (`PlacementAt`) |
 | `Buf<Placement, N>` | `8 + 16 N` | `len` `0`, `items` `8` | `Array Placement` (`PlacementsAt`) |
-| `BusLayoutW` | `968` | `depth` `0`, `framework: Buf<Placement, 3>` `8`, `tables: Buf<Placement, 56>` `64` | `BusLayoutW` (`BusLayoutWAt`) |
+| `BusLayoutW` | `984` | `depth` `0`, `framework: Buf<Placement, 4>` `8`, `tables: Buf<Placement, 56>` `80` | `BusLayoutW` (`BusLayoutWAt`) |
 | `GkrStateW` | `1592` | `values[3]` `0`, `point: Buf<EW, 63>` `72` | `GkrStateW` (`GkrStateWAt`) |
 | `BusW` | `153560` | `forms[6][3]` `0`, `point: Buf<EW, 63>` `142416`, `totals[3]` `143936`, `bytecode_point: Buf<EW, 67>` `144008`, `bytecode_value` `145624`, `scratch: FormBuf` `145648` | `BusResultW` but its claims (`BusWAt`), followed by scratch |
 
@@ -45,7 +45,7 @@ def bytecodePointCap : Nat := busPointCap + 4
 /-- `GkrStateW`'s bytes. -/
 def gkrStateBytes : Nat := 72 + pointBufBytes
 /-- `BusLayoutW`'s bytes. -/
-def busLayoutBytes : Nat := 64 + 8 + placementBytes * maxBlocks
+def busLayoutBytes : Nat := 80 + 8 + placementBytes * maxBlocks
 /-- The tables' forms' bytes (`[[FormBuf; 3]; N_TABLES]`). -/
 def formsBytes : Nat := formBufBytes * (3 * nTables)
 /-- `BusW.point`'s offset. -/
@@ -62,7 +62,7 @@ def busScratchOff : Nat := busBytecodeValueOff + 24
 def busBytes : Nat := busScratchOff + formBufBytes
 
 theorem gkrStateBytes_eq : gkrStateBytes = 1592 := rfl
-theorem busLayoutBytes_eq : busLayoutBytes = 968 := rfl
+theorem busLayoutBytes_eq : busLayoutBytes = 984 := rfl
 theorem busPointOff_eq : busPointOff = 142416 := by decide +kernel
 theorem busTotalsOff_eq : busTotalsOff = 143936 := by rw [busTotalsOff, busPointOff_eq]; rfl
 theorem busBytecodePointOff_eq : busBytecodePointOff = 144008 := by
@@ -86,13 +86,13 @@ def PlacementsAt (d : Mem 64) (a : BitVec 64) (N : Nat) (ps : Array Placement) :
   ps.size ≤ N ∧ WordAt d a ps.size.toUInt64 ∧
     ∀ i (h : i < ps.size), PlacementAt d (off a (8 + placementBytes * i)) ps[i]
 
-/-- **A side's layout** at `a`: its depth, the framework blocks' placements (at most `3`), the
+/-- **A side's layout** at `a`: its depth, the framework blocks' placements (at most `4`), the
 table blocks' (at most `maxBlocks`). -/
 structure BusLayoutWAt (d : Mem 64) (a : BitVec 64) (L : BusLayoutW) : Prop where
   depth_lt : L.depth < 2 ^ 64
   depth : WordAt d a L.depth.toUInt64
-  framework : PlacementsAt d (off a 8) 3 L.framework
-  tables : PlacementsAt d (off a 64) maxBlocks L.tables
+  framework : PlacementsAt d (off a 8) 4 L.framework
+  tables : PlacementsAt d (off a 80) maxBlocks L.tables
 
 /-- An `Option<BusLayoutW>` at `a`: tag word `0`, or tag word `1` and the layout. -/
 def OptBusLayoutWAt (d : Mem 64) (a : BitVec 64) : Option BusLayoutW → Prop

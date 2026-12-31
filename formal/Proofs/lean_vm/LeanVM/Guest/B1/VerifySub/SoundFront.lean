@@ -201,8 +201,8 @@ structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : T
   h120 : σ (.n (val% «verify_sub» "g_log_mem")) = gen ^ logMem
   hw : ∀ k < 8, WordAt rd σ k (vsRB k)
   hwords : vsWords σ = eOfNat logMem :: rowsN.map eOfNat ++ [eOfNat lir]
-  h331 : HalfAt rd σ 8 331
-  h334 : HalfAt rd σ 9 334
+  h331 : HalfAt rd σ 8 334
+  h334 : HalfAt rd σ 9 337
   hz331 : (σ (.n (val% «verify_sub» "x@9"))).limb 2 = 0
   hz334 : (σ (.n (val% «verify_sub» "x@10"))).limb 2 = 0
   hkb : ReadsAt rd (σ (.n (val% «verify_sub» "kappa_base"))) (1 :: gen ^ logMem :: (Tables.tableHeightsOf rowsN).map (gen ^ ·))
@@ -248,35 +248,37 @@ structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : T
   hzeta : ReadsAt rd (σ (.n (val% «verify_sub» "zeta"))) r.2.1
   h525 : σ (.n (val% «verify_sub» "cursor@1")) = σ (.n (val% «verify_sub» "fs0@2~6")) * gen ^ xsG.length
   hTP : Tables.TablesPre pi logMem slots r.2.1 r.2.2 rd
-    ([524, 525, 0, 1, 317, 316, 119, 26, 4, 564, 520, 6, 527, 528, 526, 25].map fun i ↦ σ (.n i))
+    ([527, 528, 0, 1, 320, 319, 119, 26, 4, 567, 523, 6, 530, 531, 529, 25].map fun i ↦ σ (.n i))
   -- the tables
   xsT : List E
   bus : BusResult
   claims : List ColumnClaim
+  /-- The sponge after the tables' evaluations, and the state after `keccak_claims`' challenge. -/
+  sT : Fs
   S4 : KeccakState
+  hsq : sT.squeeze = (σ (.n 572), ⟨S4, []⟩)
   hbp : bus.bytecodePoint = r.2.1.take 19 ++ slots
   hxsT : ReadsAt rd (σ (.n (val% «verify_sub» "cursor@1"))) xsT
   hT : RunsTo (Tables.tablesSeg (claimedBytecodeValue ⟨bus.bytecodePoint, σ (.n (val% «verify_sub» "bc_value"))⟩)
       (Tables.layoutOf bytecode logMem rowsN) pi slots (σ (.n (val% «verify_sub» "challenge@6"))) r.2.1 r.2.2)
-    ⟨S3, []⟩ xsT (bus, claims) ⟨S4, []⟩
+    ⟨S3, []⟩ xsT (bus, claims) sT
   hcl : claims.length = Tables.nClaims
   hpool : ReadsAt rd (σ (.n (val% «verify_sub» "claim_pool"))) ((claims.take Tables.nBusClaims).map (·.value))
   hcew : ReadsAt rd (σ (.n (val% «verify_sub» "col_eval_words"))) (((claims.drop Tables.nBusClaims).take Tables.nColEvals).map (·.value))
-  hpiv : ReadsAt rd (σ (.n (val% «verify_sub» "claim_pool")) * gen ^ Tables.nPooled) ((claims.drop Tables.nPooled).map (·.value))
   hctx : Tables.TCtx rd (Tables.layoutOf bytecode logMem rowsN) bus claims
-    [σ (.n (val% «verify_sub» "zeta")), σ (.n (val% «verify_sub» "chi")), σ (.n (val% «verify_sub» "rm")), σ (.n (val% «verify_sub» "g_bus_mu")), σ (.n (val% «verify_sub» "g_zc_n"))]
+    [σ (.n (val% «verify_sub» "zeta")), σ (.n (val% «verify_sub» "chi")), σ (.n (val% «verify_sub» "g_bus_mu")), σ (.n (val% «verify_sub» "g_zc_n"))]
   ht565 : StateAt rd (σ (.n (val% «verify_sub» "fs0@3"))) S4
   h566 : σ (.n (val% «verify_sub» "cursor@2")) = σ (.n (val% «verify_sub» "cursor@1")) * gen ^ xsT.length
   -- the calls of the Keccak phase
   h571 : σ (.n (val% «verify_sub» "tau_keccak_g")) = gen ^ (Tables.tableHeightsOf rowsN).getD opKeccak 0
   h576 : σ (.n (val% «verify_sub» "s63#1")) = 1 + σ (.n (val% «verify_sub» "tau_keccak_g"))
   h577 : σ (.n (val% «verify_sub» "s63#2")) = 1
-  hloop : σ (.n (val% «verify_sub» "s63#1")) ≠ 0 → C fn_idx% «verify_sub_loop0» ([577, 571, 574, 527].map fun i ↦ σ (.n i)) []
+  hloop : σ (.n (val% «verify_sub» "s63#1")) ≠ 0 → C fn_idx% «verify_sub_loop0» ([580, 574, 577, 530].map fun i ↦ σ (.n i)) []
   h580 : σ (.n (val% «verify_sub» "fs0@4~4")) = σ (.n (val% «verify_sub» "col_eval_words")) * gen ^ lit% Tables.virtEval
-  hkcc : C fn_idx% «keccak_claims» ([565, 580, 578].map fun i ↦ σ (.n i))
-    ([581, 582, 583].map fun i ↦ σ (.n i))
-  hvkc : C fn_idx% «verify_keccak» ([581, 566, 571, 574, 578, 582, 583, 572, 573, 25].map
-    fun i ↦ σ (.n i)) ([584, 585, 586].map fun i ↦ σ (.n i))
+  hkcc : C fn_idx% «keccak_claims» ([572, 583, 581].map fun i ↦ σ (.n i))
+    ([584, 585].map fun i ↦ σ (.n i))
+  hvkc : C fn_idx% «verify_keccak» ([568, 569, 574, 577, 581, 584, 585, 575, 576, 25].map
+    fun i ↦ σ (.n i)) ([586, 587, 588].map fun i ↦ σ (.n i))
 
 /-- **`verify_sub`'s front.** -/
 theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ)
@@ -314,7 +316,7 @@ theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤
   dsimp only at hr63 hpend
   subst hpend
   have hlen4 : (vsChunk σ 1).length = rateScalars := by simp [vsChunk, vsWords, rateScalars]
-  have hr318 : RunOf σ (vRun 318 13) (⟨S1, vsChunk σ 1⟩ : Fs).perm :=
+  have hr318 : RunOf σ (vRun 321 13) (⟨S1, vsChunk σ 1⟩ : Fs).perm :=
     Tables.perm_next_of (b := 63) (vsRateOf_eq hw (i := 1) (by decide) z1) hr63 p1
   -- the placement and the stack's log
   rw [holdsList_append] at hb
@@ -359,8 +361,8 @@ theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤
         σ (.n (val% «verify_sub» "stream"))] :=
     ⟨hpi, hzeta, by rw [h316, hrL, hμd], by rw [hrL]; exact hd33, hm1, by omega, ⟨ds, hdsL, hd119⟩,
       expTablesAt_of hexp hwin, hslL, by rw [h564]; exact hW, hidx, hvL', by rw [e526]; exact hleaves⟩
-  obtain ⟨xsT, S4, rowsN, bus, claims, hrowsL, hrows26, hdims, hh31, hxsT, hbp,
-      hT, hcl, hpool, hcew, hpiv, hctx, ht565, h566⟩ :=
+  obtain ⟨xsT, sT, S4, rowsN, bus, claims, hrowsL, hrows26, hdims, hh31, hxsT, hbp,
+      hT, hsq, hcl, hpool, hcew, hctx, ht565, h566⟩ :=
     hvt pi logMem slots r.2.1 r.2.2 _ _ hTP (hC _ _ _ htab) S3 (by rw [e524]; exact ht3)
   rw [logBytecode_eq hbl] at hbp
   have hHL := tableHeights_length hrowsL
@@ -428,9 +430,9 @@ theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤
       hG := by rw [hdep, hμd]; exact hrunG,
       hrL := by rw [hdep, hμd]; exact hrL,
       hzeta := hzeta, h525 := e525, hTP := hTP,
-      xsT := xsT, bus := bus, claims := claims, S4 := S4, hbp := hbp, hxsT := by rw [e525] at hxsT ⊢; exact hxsT,
+      xsT := xsT, bus := bus, claims := claims, sT := sT, S4 := S4, hsq := hsq, hbp := hbp, hxsT := by rw [e525] at hxsT ⊢; exact hxsT,
       hT := hT _ (bytecodeAt_claimed _ _ _),
-      hcl := hcl, hpool := hpool, hcew := hcew, hpiv := hpiv, hctx := hctx, ht565 := ht565,
+      hcl := hcl, hpool := hpool, hcew := hcew, hctx := hctx, ht565 := ht565,
       h566 := h566, h571 := h571, h576 := h576, h577 := h577, hloop := hloop, h580 := h580,
       hkcc := hkcc, hvkc := hvkc }⟩, hb⟩
 

@@ -17,7 +17,7 @@ import LeanVM.Guest.Data.Consts
 /-!
 # `check_opening_terminal`: the interface
 
-`check_opening_terminal(g_squares, zeta, chi, rm, g_bus_mu, g_zc_n, g_log_mem, tau_keccak_g,
+`check_opening_terminal(g_squares, zeta, chi, g_bus_mu, g_zc_n, tau_keccak_g,
 kappa_base, lam_cl, col_offsets, z_vals, c_table, point, point1, inner_total, yr_at_tail,
 sumcheck_target, ood_z, gmv)` evaluates the stacked opening's transparent weight at the WHIR
 terminal point and checks the terminal (`whirLevels`' last `require`):
@@ -41,7 +41,7 @@ point's length at `CLAIM_KAPPA_SRC`, `CLAIM_KAPPA_ADJ` (`Tables.claimKappaSrc`,
   switch's point at `z_vals`, the ring map's coefficients at `c_table`, the terminal point at
   `point` (zero-padded to
   `SIZE_BITS + QKECCAK_SLOT_LOG = 40` words) and `1 + point` at `point1`, the out-of-domain point
-  at `ood_z` and `gmv = g^m` for the stack's `m` variables; the memory nonempty and the bus point
+  at `ood_z` and `gmv = g^m` for the stack's `m` variables; the bus point
   at most `40` long (`eq_prefix_chain`'s range);
 * `check_opening_terminal_Spec`: under `TermPre`, the relation gives the terminal check.
 -/
@@ -86,7 +86,7 @@ def padPoint (x : List E) : List E := x ++ List.replicate (termPointCap - x.leng
 def claimLow (layout : Layout) (j : ℕ) : ℕ :=
   Tables.claimLowDim layout.logMemory layout.tableLogHeights j
 
-/-- **What `verify_tables` hands `check_opening_terminal`**, over `[zeta, chi, rm, g_bus_mu,
+/-- **What `verify_tables` hands `check_opening_terminal`**, over `[zeta, chi, g_bus_mu,
 g_zc_n]`: `Tables.TCtx`. -/
 abbrev TermCtx (rd : Reader) (layout : Layout) (bus : BusResult) (claims : List ColumnClaim) :
     List E → Prop :=
@@ -99,16 +99,16 @@ bytecode log size (`Tables.guestLogBytecode`), as `certify_placement` certifies 
 bakes them (`COL_KAPPA_ADJ`). -/
 def TermPre (rd : Reader) (layout : Layout) (bus : BusResult) (claims : List ColumnClaim)
     (lam : E) (ringPoint coeffs oodPoint x : List E) : List E → Prop
-  | [gsq, zeta, chi, rm, gmu, gzcn, glm, gtau, kb, lamCl, off, zv, ct, pt, pt1, _, _, _, oz, gm] =>
+  | [gsq, zeta, chi, gmu, gzcn, gtau, kb, lamCl, off, zv, ct, pt, pt1, _, _, _, oz, gm] =>
       let kappas := columnKappas layout.logMemory Tables.guestLogBytecode layout.tableLogHeights
       let τ := layout.tableLogHeights.getD opKeccak 0
-      TermCtx rd layout bus claims [zeta, chi, rm, gmu, gzcn] ∧
+      TermCtx rd layout bus claims [zeta, chi, gmu, gzcn] ∧
       Tables.PCtx rd kappas off ∧ Tables.KappasBelow kappas ∧
       layout.placements = (placementsOf kappas).1 ∧ layout.stackLog = (placementsOf kappas).2.1 ∧
-      layout.stackLog ≤ 32 ∧ 1 ≤ layout.logMemory ∧ layout.logMemory ≤ 32 ∧
+      layout.stackLog ≤ 32 ∧
       bus.point.length ≤ 40 ∧ layout.tableLogHeights.length = Tables.nPlaceTables ∧
       (∀ h ∈ layout.tableLogHeights, h < 33) ∧
-      glm = gen ^ layout.logMemory ∧ gtau = gen ^ τ ∧
+      gtau = gen ^ τ ∧
       LeanVM.Guest.B1.ReadsAt rd kb (1 :: gen ^ layout.logMemory :: layout.tableLogHeights.map (gen ^ ·)) ∧
       Tables.GTabsAt rd (gsq * gen ^ guest_const% SIZE_BITS) ∧ lamCl = lam ∧
       ringPoint.length = τ + qkeccakSlotBits ∧ ReadsAt rd zv ringPoint ∧
@@ -120,14 +120,14 @@ def TermPre (rd : Reader) (layout : Layout) (bus : BusResult) (claims : List Col
 
 /-- **`check_opening_terminal`'s outcome**: it returns nothing, and for every reading of its
 arguments that `TermPre` allows, the WHIR terminal holds: `(inner + basis(x))·residual = target`,
-the arguments `15`, `16`, `17` being `inner`, `residual` and `target`. -/
+the arguments `13`, `14`, `15` being `inner`, `residual` and `target`. -/
 def MeaningTerminal (rd : Reader) (args rets : List E) : Prop :=
   rets = [] ∧ ∀ (layout : Layout) (bus : BusResult) (claims : List ColumnClaim)
     (lam : E) (ringPoint coeffs oodPoint x : List E),
     TermPre rd layout bus claims lam ringPoint coeffs oodPoint x args →
-      (args.getD 15 0 +
+      (args.getD 13 0 +
           stackWeight layout (openedClaims claims) ringPoint coeffs oodPoint lam x) *
-        args.getD 16 0 = args.getD 17 0
+        args.getD 14 0 = args.getD 15 0
 
 /-- **`check_opening_terminal` is sound**. -/
 def check_opening_terminal_SpecP (P : Program) (rd : Reader) : Prop :=

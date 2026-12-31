@@ -23,7 +23,7 @@ pub struct ColumnClaimW {
     pub value: EW,
 }
 
-/// The column claims (`ClaimsAt`), appended by phases 3 to 6.
+/// The column claims (`ClaimsAt`), appended by phases 3 and 4.
 pub type ClaimsW = Buf<ColumnClaimW, CLAIM_CAP>;
 
 /// Append the claim `⟨column, point, value⟩`.

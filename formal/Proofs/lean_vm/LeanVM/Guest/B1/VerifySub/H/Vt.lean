@@ -159,7 +159,7 @@ theorem vt_inv {cl : BytecodeClaim} {bc : List K} {lm : ℕ} {rows : List ℕ} (
       values) ⟨S0, []⟩ xs res s') :
     ∃ (x5 : List E) (bv : E) (xR evs : List E), xs = x5 ++ [bv] ++ xR ++ evs ∧
       x5.length = 5 ∧ xR.length = 3 * (tableHeightsOf rows).foldl max 0 ∧
-      evs.length = vtNW ∧ s'.pend = [] ∧
+      evs.length = vtNW ∧
       BytecodeAt (claimedBytecodeValue cl) (layoutOf bc lm rows).bytecode
         (point.take (layoutOf bc lm rows).logBytecode ++ slots) bv := by
   generalize hL : layoutOf bc lm rows = L at h ⊢
@@ -191,7 +191,7 @@ theorem vt_inv {cl : BytecodeClaim} {bc : List K} {lm : ℕ} {rows : List ℕ} (
   -- the bus, as a whole
   have hbv : BytecodeAt (claimedBytecodeValue cl) L.bytecode (point.take L.logBytecode ++ slots) val :=
     bytecodeAt_claimed' _ _ _ _ hcl
-  have hfw := vt_busRest_run (claimedBytecodeValue cl) L slots beta point values xm lm2 mf bf val s0 hbv
+  have hfw := vt_busRest_run (claimedBytecodeValue cl) L pi slots beta point values xm lm2 mf bf val s0 hbv
   obtain ⟨ea1, -, eg1, ex5⟩ := RunsG.det rA0 (RunsTo.toG hfw) (tcar_self _ _) (r1 := xB) (r2 := xA5 ++ xB)
     (by rw [hA1, hA2, hA3, hA4, hA5]; simp)
   have hx5 : xA5 = [] := by simpa using ex5
@@ -214,9 +214,9 @@ theorem vt_inv {cl : BytecodeClaim} {bc : List K} {lm : ℕ} {rows : List ℕ} (
   obtain ⟨-, -, rfl⟩ := runsG_on m1 (zc_run _ _ l3) (tcar_self _ _)
   dsimp only at m2
   obtain ⟨⟨fin, cls⟩, x1, x2, w4, h4, hx, n1, n2⟩ := RunsG.unbind m2 (tcar_self _ _)
-  have hf : (vtBus L (eqKernel slots) beta point values xm mf bf slots val).forms.length = 6 := by
+  have hf : (vtBus L (eqKernel slots) beta point values (vtInput pi point) xm mf bf slots val).forms.length = 6 := by
     rw [← hL]
-    exact (vt_forms3_shape bc lm hr (eqKernel slots) beta point xm mf bf val (values.getD 0 0)
+    exact (vt_forms3_shape bc lm hr (eqKernel slots) beta point (vtInput pi point) xm mf bf val (values.getD 0 0)
       (values.getD 1 0) (values.getD 2 0)).1
   have h6 : L.tableLogHeights.length = 6 := by rw [hhL]; exact vt_tableHeightsOf_length hr
   obtain ⟨l219, -⟩ := runsG_total n1 (tcar_self _ _) (k := vtNW) fun ys hy ↦ tableTerms_any _ _ _ _ _
@@ -229,17 +229,10 @@ theorem vt_inv {cl : BytecodeClaim} {bc : List K} {lm : ℕ} {rows : List ℕ} (
   obtain ⟨u7, y1s, y2s, w5, h5, hy', o1, o2⟩ := RunsG.unbind n2 (tcar_self _ _)
   obtain ⟨-, rfl, -, rfl⟩ := runsG_require_inv' o1 (tcar_self _ _)
   obtain ⟨-, -, rfl, rfl⟩ := RunsG.ret_inv o2 (tcar_self _ _)
-  -- the public input
-  obtain ⟨pc, p1s, p2s, w6, h6', hp, o3, o4⟩ := RunsG.unbind kT (tcar_self _ _)
-  obtain ⟨-, et8, rfl, ep⟩ := RunsG.det o3 (RunsTo.toG (vt_publicInputPhase_run L pi _))
-    (tcar_self _ _) (r1 := p2s) (r2 := p1s ++ p2s) (by simp)
-  have ep' : p1s = [] := by simpa using ep
-  subst ep'
-  obtain ⟨-, et9, -, rfl⟩ := RunsG.ret_inv o4 (tcar_self _ _)
-  refine ⟨xm ++ [mf, bf], val, v1s, x1, ?_, by simp [lm2], l3, l219, ?_, hbv⟩
-  · rw [hxs, hA1, hA2, hA3, hA4, hA5, hxB, hy1, hz, hv, hx, hy', hp]
+  obtain ⟨-, et9, -, rfl⟩ := RunsG.ret_inv kT (tcar_self _ _)
+  refine ⟨xm ++ [mf, bf], val, v1s, x1, ?_, by simp [lm2], l3, l219, hbv⟩
+  · rw [hxs, hA1, hA2, hA3, hA4, hA5, hxB, hy1, hz, hv, hx, hy']
     simp
-  · rw [et9.2, et8.2]; rfl
 
 end
 
@@ -255,7 +248,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 namespace VtHonest
 
 theorem busH_forms_length {H : VtHonest} (hr : H.rows.length = 6) : H.busH.forms.length = 6 :=
-  (vt_forms3_shape H.bc H.lm hr H.weights H.beta H.point (H.xs5.take 3) (H.xs5.getD 3 0)
+  (vt_forms3_shape H.bc H.lm hr H.weights H.beta H.point (vtInput H.pi H.point) (H.xs5.take 3) (H.xs5.getD 3 0)
     (H.xs5.getD 4 0) H.bv (H.values.getD 0 0) (H.values.getD 1 0) (H.values.getD 2 0)).1
 
 theorem rowsT_fst (H : VtHonest) (hr : H.rows.length = 6) : H.rowsT.map (·.1) = tables := by
@@ -270,17 +263,6 @@ theorem rowsT_length (H : VtHonest) (hr : H.rows.length = 6) : H.rowsT.length = 
   have := congrArg List.length (rowsT_fst H hr)
   rw [List.length_map] at this
   rw [this]; rfl
-
-/-- **An accepting run on the honest data ends on the honest state's capacity**, whatever state it ends on
-(`vt_specR`'s last part). -/
-theorem cap_of_run (H : VtHonest) {s : KeccakState}
-    (hrun : RunsTo (tablesSeg H.ev H.L H.pi H.slots H.beta H.point H.values) H.s0 H.words
-      (H.bus, H.claims) ⟨s, []⟩)
-    (hx5 : H.xs5.length = 5) (hxR : H.xsR.length = 3 * H.n)
-    (hevl : H.evsT.length = H.rowsT.length) (hevw : ∀ p ∈ List.zip H.rowsT H.evsT, p.2.length = p.1.1.width)
-    (hbv : BytecodeAt H.ev H.L.bytecode (H.point.take H.L.logBytecode ++ H.slots) H.bv) :
-    capOf s = capOf H.s3.squeeze.2.state :=
-  (vt_specR (H := { H with S' := s }) ⟨hrun, hx5, hxR, hevl, hevw, hbv⟩).2.2.2
 
 end VtHonest
 
@@ -300,15 +282,15 @@ namespace ChildSegs
 variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
 /-- **`verify_tables`' honest data is accepted**, the GKR ending with nothing waiting: `S.H` is `Ok`, the
-tables' words are its words, and the segment ends, nothing waiting, on a sponge of `S.H.S'`'s capacity. -/
+tables' words are its words, and the segment ends on `S.H`'s sponge after the evaluations. -/
 theorem H_run (h4 : S.s4.pend = []) :
-    S.H.Ok ∧ S.xsT = S.H.words ∧ S.s5.Sim ⟨S.H.S', []⟩ ∧ S.xsT.length = 6 + 3 * S.nT + Tables.vtNW := by
+    S.H.Ok ∧ S.xsT = S.H.words ∧ S.s5.Sim S.H.s3 ∧ S.xsT.length = 6 + 3 * S.nT + Tables.vtNW := by
   replace h4 : S.s4 = ⟨S.s4.state, []⟩ := by rw [← h4]
   have hrun : RunsTo (Tables.tablesSeg (claimedBytecodeValue c.freshClaim)
       (Tables.layoutOf bytecode S.logMem S.rowsN) (Node.statementDigest iv c.statement) S.wb.1
       S.wb.2 S.rG.2.1 S.rG.2.2) ⟨S.s4.state, []⟩ S.xsT (S.bus, S.claims) S.s5 := by
     rw [← h4, ← S.hlayout]; exact S.runT
-  obtain ⟨x5, bv, xR, evs, hxs, l5, lR, lW, hpend, hbv⟩ := Tables.vt_inv S.hrowsL hrun
+  obtain ⟨x5, bv, xR, evs, hxs, l5, lR, lW, hbv⟩ := Tables.vt_inv S.hrowsL hrun
   have lR' : xR.length = 3 * S.nT := lR
   have hA : S.xsT = x5 ++ ([bv] ++ (xR ++ evs)) := by rw [hxs]; simp
   have hC : S.xsT = (x5 ++ [bv]) ++ (xR ++ evs) := by rw [hxs]; simp
@@ -351,17 +333,14 @@ theorem H_run (h4 : S.s4.pend = []) :
     rw [← hcur]; exact hrun
   have hx5 : S.H.xs5.length = 5 := by rw [e5, l5]
   have hxR : S.H.xsR.length = 3 * S.H.n := by rw [eR, lR']; rfl
-  have hrun5 := hrunH
-  rw [show S.s5 = ⟨S.s5.state, []⟩ by rw [← hpend]] at hrun5
-  have hcap := Tables.VtHonest.cap_of_run S.H hrun5 hx5 hxR hevl hevw hbv'
-  have hsim : S.s5.Sim ⟨S.H.S', []⟩ := ⟨by rw [S.H_S']; exact hcap, hpend⟩
-  refine ⟨⟨RunsTo.congr_end hrunH hsim.1 hsim.2, hx5, hxR, hevl, hevw, hbv', S.H_S'⟩, hcur, hsim, ?_⟩
+  have hOk : S.H.Ok := ⟨hrunH, hx5, hxR, hevl, hevw, hbv', S.H_S'⟩
+  refine ⟨hOk, hcur, (Tables.vt_spec hOk).2.2.2, ?_⟩
   rw [hxs]
   simp only [List.length_append, List.length_singleton, l5, lR', lW]
 
 /-- **The tables' segment is the honest one**: its bus result and claims (`vt_spec`). -/
 theorem H_spec (h4 : S.s4.pend = []) :
-    S.bus = S.H.busH ∧ S.claims = S.H.busH.claims ++ S.H.terms.2 ++ S.H.pclaims := by
+    S.bus = S.H.busH ∧ S.claims = S.H.busH.claims ++ S.H.terms.2 := by
   obtain ⟨h, -, -, -⟩ := S.H_run h4
   obtain ⟨-, hb, hc, -⟩ := Tables.vt_spec h
   exact ⟨hb, hc⟩

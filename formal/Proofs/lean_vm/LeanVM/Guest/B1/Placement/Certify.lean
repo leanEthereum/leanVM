@@ -66,7 +66,7 @@ abbrev w33 : E := word 8589934592 0
 abbrev w8 : E := word 256 0
 
 /-- `g^(RANK_KEY_BOUND - 1)`, the range check against `RANK_KEY_BOUND = 34·RANK_STRIDE`. -/
-abbrev wRankBound : E := word 6977778313015148741 0
+abbrev wRankBound : E := word 12297956829356143854 0
 
 /-- `INV_GEN`. -/
 abbrev wInvGen : E := word 9223372036854775821 0
@@ -76,10 +76,10 @@ theorem word_g8 : word 256 0 = ofK (Parameters.addressOfIndex 8) := by
   show ofK (K.ofBits 256) = ofK (Parameters.addressOfIndex 8)
   rw [show K.ofBits 256 = Parameters.addressOfIndex 8 by decide +kernel]
 
-theorem word_gRankBound : word 6977778313015148741 0 = ofK (Parameters.addressOfIndex lit% (guest_const% RANK_KEY_BOUND - 1)) := by
+theorem word_gRankBound : word 12297956829356143854 0 = ofK (Parameters.addressOfIndex lit% (guest_const% RANK_KEY_BOUND - 1)) := by
   rw [word_eOfNat]
-  show ofK (K.ofBits 6977778313015148741) = ofK (Parameters.addressOfIndex lit% (guest_const% RANK_KEY_BOUND - 1))
-  rw [show K.ofBits 6977778313015148741 = Parameters.addressOfIndex lit% (guest_const% RANK_KEY_BOUND - 1) by decide +kernel]
+  show ofK (K.ofBits 12297956829356143854) = ofK (Parameters.addressOfIndex lit% (guest_const% RANK_KEY_BOUND - 1))
+  rw [show K.ofBits 12297956829356143854 = Parameters.addressOfIndex lit% (guest_const% RANK_KEY_BOUND - 1) by decide +kernel]
 
 theorem wInvGen_mul_gen : wInvGen * gen = 1 := by
   rw [show gen = ofK (K.ofBits 2) from rfl,

@@ -88,12 +88,12 @@ theorem Pre.slotSliceApart (h : Pre L rows bl Fm SL m0) {a : BitVec 64} {n j : N
 
 end Local
 
-theorem Pre.fw (h : Pre L rows bl Fm SL m0) : SL.framework.size ≤ 3 ∧
+theorem Pre.fw (h : Pre L rows bl Fm SL m0) : SL.framework.size ≤ 4 ∧
     NativeRustcVm.WordAt m0.dmem (off (stackArg m0 1) 8) SL.framework.size.toUInt64 :=
   ⟨h.sl.framework.1, h.sl.framework.2.1⟩
 
 theorem Pre.tb (h : Pre L rows bl Fm SL m0) : SL.tables.size ≤ 56 ∧
-    NativeRustcVm.WordAt m0.dmem (off (stackArg m0 1) 64) SL.tables.size.toUInt64 :=
+    NativeRustcVm.WordAt m0.dmem (off (stackArg m0 1) 80) SL.tables.size.toUInt64 :=
   ⟨h.sl.tables.1, h.sl.tables.2.1⟩
 
 theorem fw_place (h : Pre L rows bl Fm SL m0) {i : Nat} (hi : i < SL.framework.size) :
@@ -104,9 +104,9 @@ theorem fw_place (h : Pre L rows bl Fm SL m0) {i : Nat} (hi : i < SL.framework.s
   simpa [fpl, Array.getD_eq_getD_getElem?, hi] using hplace
 
 theorem tb_place (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < SL.tables.size) :
-    NativeRustcVm.Bus.PlacementAt m0.dmem (off (stackArg m0 1) (72 + 16 * j)) (tpl SL j) := by
+    NativeRustcVm.Bus.PlacementAt m0.dmem (off (stackArg m0 1) (88 + 16 * j)) (tpl SL j) := by
   have hplace := h.sl.tables.2.2 j hj
-  rw [off_off, show 64 + (8 + NativeRustcVm.Bus.placementBytes * j) = 72 + 16 * j by
+  rw [off_off, show 80 + (8 + NativeRustcVm.Bus.placementBytes * j) = 88 + 16 * j by
     unfold NativeRustcVm.Bus.placementBytes; omega] at hplace
   simpa [tpl, Array.getD_eq_getD_getElem?, hj] using hplace
 
