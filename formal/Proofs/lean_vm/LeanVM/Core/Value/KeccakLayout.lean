@@ -140,6 +140,11 @@ theorem leLane_cellsBytes (cs : List E) (l : ℕ) :
 /-- The layout of `16`-byte cells, even or odd. -/
 def cellLayout (odd : Bool) : KeccakLayout := if odd then .odd else .even
 
+/-- The output layout of `16`-byte cells, even or odd. -/
+def cellOutLayout (odd : Bool) : KeccakOutLayout := if odd then .odd else .even
+
+theorem layout_cellOutLayout (odd : Bool) : (cellOutLayout odd).layout = cellLayout odd := by cases odd <;> rfl
+
 /-- The cell holding lane `l` in the layout `odd`. -/
 def laneCellIdx (odd : Bool) (l : ℕ) : ℕ := if odd ∨ 17 ≤ l then (l + 1) / 2 else l / 2
 
@@ -332,13 +337,22 @@ theorem stateWord_cells (odd : Bool) (S : KeccakState) (c : Fin 13) :
     obtain ⟨a, h2⟩ := limb_cells_two odd c.val h9
     simp only [one_ne_zero, ↓reduceIte] at h0 l0 h1 l1
     simp only [stateWord, h9, ↓reduceIte, KeccakLayout.word, h0, h1, h2, z, cellsOfState]
-    rcases (cellLanes odd c.val).1 with _ | l <;> rcases (cellLanes odd c.val).2 with _ | l' <;>
+    rcases o0 : (cellLanes odd c.val).1 with _ | l <;> rcases o1 : (cellLanes odd c.val).2 with _ | l' <;>
       simp only [Option.map_none, Option.map_some]
-    · rw [e l' (l1 l' rfl)]
-    · rw [e l (l0 l rfl)]
-    · rw [e l (l0 l rfl), e l' (l1 l' rfl)]
+    · rw [e l' (l1 l' o1)]
+    · rw [e l (l0 l o0)]
+    · rw [e l (l0 l o0), e l' (l1 l' o1)]
   · simp only [stateWord, h9, ↓reduceIte, capacityWord, cellsOfState, cellLanes, show 9 ≤ c.val by omega, true_or,
       show 17 + 2 * (c.val - 9) = 2 * c.val - 1 by omega, show 18 + 2 * (c.val - 9) = 2 * c.val by omega]
+
+/-- The words that hold the first sixteen bytes and the next sixteen of a state are its cells `0` and `1`. -/
+theorem wordOfBytes_cell (S : KeccakState) {c : ℕ} (hc : c < 8) :
+    wordOfBytes (stateBytes S) (16 * c) (16 * c + 16) = cellsOfState S false ⟨c, by omega⟩ := by
+  rw [← stateWord_cells]
+  simp only [stateWord, show c < 9 by omega, ↓reduceIte, KeccakLayout.word, cellLayout, Bool.false_eq_true,
+    KeccakLayout.limb, show ¬ c = 8 by omega, false_and, and_false, reduceCtorEq, KeccakLayout.range,
+    show min (16 * c + 16) 136 = 16 * c + 16 by omega, limbOfBytes_min, wordOfBytes]
+  rfl
 
 /-- The words are as a layout of cells says when their limbs `2` are zero. -/
 theorem readsHold_cells {odd : Bool} {cells : Fin 13 → E} : ReadsHold (cellLayout odd) cells ↔ TopsZero cells := by

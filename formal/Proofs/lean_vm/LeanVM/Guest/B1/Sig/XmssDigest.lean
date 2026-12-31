@@ -1,75 +1,40 @@
 /-
   LeanVM.Guest.B1.Sig.XmssDigest
 
-  leanXMSS's message digest as one fresh `KECCAK` row of `verify_lean_xmss`: the row holds exactly
-  when its output cells hold, at byte `0`, the 20 bytes of the scheme's `messageDigest`.
+  leanXMSS's message digest as one fresh `KECCAK` of `verify_lean_xmss`: its row holds exactly when
+  its output word is the hash of the digest's input.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.ClaimHint
+public import LeanVM.Guest.B1.Sig.XmssRows
+public import LeanVM.Guest.B1.Sig.DigestRow
+import LeanVM.Guest.GuestConst
+import LeanVM.Guest.Data.Consts
 import LeanVM.Core.Value.Tower
 import LeanVM.Core.Value.FieldBits
-import LeanVM.Semantics.KeccakBytes
-import Mathlib.Data.List.GetD
-import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
 
 /-!
 # leanXMSS's digest row
 
-`keccak_row([rnd[0], dg[1], dg[2], dg[3], dg[4], dg[5], dg[6], dg[7], dg[8]], digest, place=0)`:
-one `KECCAK` without `val`, in the even layout, its capacity and slots zero (`digestWords`), writing
-the first 20 bytes of its output at byte `0` of its two output cells (`digestFlags`). Its nine
-cells are the digest input `R ‖ P ‖ root ‖ FRAME ‖ M ‖ BE_32(e)`, `124` bytes, then `0x01`, zeros
-and `0x80` (the padding): `R`'s first sixteen bytes `rnd[0]`, `R`'s last four, `P`, the root and
+`xDigCmd` is one `KECCAK` in the even layout over a zero capacity, writing its value. Its nine cells
+are the digest input `R ‖ P ‖ root ‖ FRAME ‖ M ‖ BE_32(e)`, `124` bytes, then `0x01`, zeros and
+`0x80` (the padding): `R`'s first sixteen bytes `rnd[0]`, `R`'s last four, `P`, the root and
 `FRAME`'s first four bytes in the cells `claim_cells` builds (`Hint.Words.gdg_eq`), `FRAME`'s other
-sixteen `dg[4]`, the message, `BE_32(e)` and the padding's `0x01` in the tail, and `CLOSE` last.
+sixteen `dg[4]`, the message, `BE_32(e)` and the padding's `0x01` in the tail (`tail_eval`), and
+`CLOSE` last.
 
-`digestRow_iff` is the row's meaning on any nine cells, `xmssDigest_iff` its meaning for the
-guest's cells: the row holds exactly when the output holds `messageDigest`'s 20 bytes.
+`digest_row` is the row's meaning, read in either direction.
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Core
+open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Guest.Ref
 
 @[expose] public section
-
-/-! ## A fresh even row -/
-
-/-- **The digest row's flags**: a placed write at byte `0`, no `val`, the even layout. -/
-def digestFlags : KeccakFlags := .mk { place := some 0 } rfl
-
-theorem digestFlags_val : digestFlags.val = false := rfl
-
-theorem digestFlags_odd : digestFlags.odd = false := rfl
-
-theorem digestFlags_place : digestFlags.place = some 0 := rfl
-
-/-- **The row's words**: the nine message cells (`dg[4]` is `d4`, `dg[8]` is `CLOSE`), then the
-zero capacity and the zero slots. -/
-def digestWords (d0 g1 g2 g3 d4 g5 g6 g7 : E) : List E :=
-  [d0, g1, g2, g3, d4, g5, g6, g7, word (2 ^ 63) 0, 0, 0, 0, 0, 0, 0, 0, 0]
-
-/-- **A fresh row's meaning**: it holds exactly when its cells' top limbs are zero and its output
-cells hold, at byte `0`, the value one permutation of the cells' bytes gives. -/
-theorem digestRow_iff {d0 g1 g2 g3 d4 g5 g6 g7 : E} {outs : List E} :
-    KeccakHolds digestFlags (digestWords d0 g1 g2 g3 d4 g5 g6 g7) outs ↔
-      TopsZero (cellsOf (digestWords d0 g1 g2 g3 d4 g5 g6 g7)) ∧ (∀ x ∈ outs, x.limb 2 = 0) ∧
-        placedBytes 0 outs = outputValue (keccakF1600 (xorRate zeroState
-          (cellsBytes [d0, g1, g2, g3, d4, g5, g6, g7, word (2 ^ 63) 0]))) := by
-  rw [keccakHolds_noVal digestFlags_val, digestFlags_odd,
-    stateOfCells_xor (S := zeroState) (blk := [d0, g1, g2, g3, d4, g5, g6, g7, word (2 ^ 63) 0])
-      (fun c ↦ by
-        rw [cellsOfState_zero, zero_add]
-        fin_cases c <;> rfl),
-    keccakWrites_placed digestFlags_place]
-  have hz : ∀ k : Fin 4, (digestWords d0 g1 g2 g3 d4 g5 g6 g7).getD (13 + k) 0 = 0 := fun k ↦ by
-    fin_cases k <;> rfl
-  simp only [hz, implies_true, true_and]
-  rfl
 
 /-! ## The padding of the 124-byte input -/
 
@@ -80,9 +45,7 @@ def digestPad : List UInt8 := 1 :: List.replicate 10 0 ++ [0x80] ++ List.replica
 /-- `CLOSE`'s sixteen bytes. -/
 theorem cellBytes_close_digest :
     cellBytes (word (2 ^ 63) 0) = List.replicate 7 0 ++ [0x80] ++ List.replicate 8 0 := by
-  show K.toBytes (K.ofBits (2 ^ 63)) ++ K.toBytes (K.ofBits 0) = _
-  rw [toBytes_ofBits (by norm_num), show (0 : ℕ) = 0 by rfl, toBytes_ofBits (by norm_num)]
-  decide
+  decide +kernel
 
 /-- The tail word's number: `BE_32(e)`'s bytes `b3 b2 b1 b0` and the padding's `0x01`. -/
 def tailNum (b0 b1 b2 b3 : ℕ) : ℕ := b3 + 2 ^ 8 * b2 + 2 ^ 16 * b1 + 2 ^ 24 * b0 + 2 ^ 32
@@ -146,85 +109,100 @@ theorem tail_word {b0 b1 b2 b3 : ℕ} (h0 : b0 < 256) (h1 : b1 < 256) (h2 : b2 <
 
 /-! ## The digest -/
 
-/-- **The row's cells' bytes are the padded digest input**: with `R`'s first sixteen bytes `r0`,
-`FRAME`'s `f`, `a`, `b`, and `BE_32(e)` from the index bytes. -/
-theorem digestCells_xorRate {h : Hint} (ho : h.Ok) {d0 : E} {rn f a b b0 b1 b2 b3 : ℕ}
-    (hrn : rn < 2 ^ 32) (hf : f < 2 ^ 32) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (h0 : b0 < 256)
-    (h1 : b1 < 256) (h2 : b2 < 256) (h3 : b3 < 256) {R P root : List UInt8} {M : List UInt8}
-    (hframe : leBytes f 4 ++ leBytes a 8 ++ leBytes b 8 =
-      [0, UInt8.ofNat LeanXmss.context.length] ++ LeanXmss.context)
-    (hR : R = cellBytes d0 ++ leBytes rn 4) (hP : P = h.pBytes) (hroot : root = h.rootBytes)
-    (hM : M = h.msgBytes) :
-    xorRate zeroState (cellsBytes [d0, cellOf (rn + 2 ^ 32 * h.p 0) (h.p 1 + 2 ^ 32 * h.p 2),
-      cellOf (h.p 3 + 2 ^ 32 * h.p 4) h.l0, cellOf h.l1 (h.rt + 2 ^ 32 * f), cellOf a b,
-      cellOf (h.m 0) (h.m 1), cellOf (h.m 2) (h.m 3), cellOf (h.m 4) (tailNum b0 b1 b2 b3),
-      word (2 ^ 63) 0]) =
-      xorRate zeroState (padBlock (R ++ P ++ root ++ ([0, UInt8.ofNat LeanXmss.context.length] ++
-        LeanXmss.context) ++ M ++ HashSig.bigEndian 4 (b0 + 256 * b1 + 65536 * b2 + 16777216 * b3))) := by
-  subst hR hP hroot hM
-  have e8 := digestCells_bytes ho d0 (cellOf a b) hrn hf (tailNum_lt h0 h1 h2 h3)
-  rw [show cellsBytes [d0, cellOf (rn + 2 ^ 32 * h.p 0) (h.p 1 + 2 ^ 32 * h.p 2),
-      cellOf (h.p 3 + 2 ^ 32 * h.p 4) h.l0, cellOf h.l1 (h.rt + 2 ^ 32 * f), cellOf a b,
-      cellOf (h.m 0) (h.m 1), cellOf (h.m 2) (h.m 3), cellOf (h.m 4) (tailNum b0 b1 b2 b3),
-      word (2 ^ 63) 0] = cellsBytes [d0, cellOf (rn + 2 ^ 32 * h.p 0) (h.p 1 + 2 ^ 32 * h.p 2),
-      cellOf (h.p 3 + 2 ^ 32 * h.p 4) h.l0, cellOf h.l1 (h.rt + 2 ^ 32 * f), cellOf a b,
-      cellOf (h.m 0) (h.m 1), cellOf (h.m 2) (h.m 3), cellOf (h.m 4) (tailNum b0 b1 b2 b3)] ++
-      cellBytes (word (2 ^ 63) 0) by simp [cellsBytes_cons, List.append_assoc], e8,
-    cellBytes_cellOf ha hb, cellBytes_close_digest, leBytes_tailNum h0 h1 h2 h3,
-    bigEndian_idxOf h0 h1 h2, ← hframe]
-  have hlen : (cellBytes d0 ++ leBytes rn 4 ++ h.pBytes ++ h.rootBytes ++
-      (leBytes f 4 ++ leBytes a 8 ++ leBytes b 8) ++ h.msgBytes ++
-      [UInt8.ofNat b3, UInt8.ofNat b2, UInt8.ofNat b1, UInt8.ofNat b0]).length = 124 := by
-    simp [Hint.pBytes, Hint.rootBytes, Hint.msgBytes]
-  rw [← xorRate_pad (L := cellBytes d0 ++ leBytes rn 4 ++ h.pBytes ++ h.rootBytes ++
-      (leBytes f 4 ++ leBytes a 8 ++ leBytes b 8) ++ h.msgBytes ++
-      [UInt8.ofNat b3, UInt8.ofNat b2, UInt8.ofNat b1, UInt8.ofNat b0]) (R := digestPad)
-    (by rw [hlen]; omega) (by rw [hlen]; decide)]
+namespace XmssWords
+
+variable {rd : Reader} {ρ : XName → E} {h : Hint} {rn e : ℕ}
+
+/-- **The digest input's tail**: the index's big-endian bytes and the padding's `0x01`. -/
+theorem tail_eval (c : XmssWords ρ h rn e) : xTail.eval ρ =
+    word (tailNum (e % 256) (e / 2 ^ 8 % 256) (e / 2 ^ 16 % 256) (e / 2 ^ 24 % 256)) 0 := by
+  have b := fun k (hk : k < 4) ↦ c.byte_eval hk
+  have h24 : word (2 ^ 24) 0 = word (2 ^ 8) 0 * word (2 ^ 16) 0 := by
+    rw [word_two_pow_mul (by norm_num)]; norm_num
+  rw [← tail_word (Nat.mod_lt _ (by norm_num)) (Nat.mod_lt _ (by norm_num)) (Nat.mod_lt _ (by norm_num))
+    (Nat.mod_lt _ (by norm_num)), h24]
+  simp only [xTail, xPow, kn, Tm.eval, b 0 (by norm_num), b 1 (by norm_num), b 2 (by norm_num),
+    b 3 (by norm_num), Nat.mul_zero, Nat.pow_zero, Nat.div_one, Nat.reduceMul]
+  ring
+
+/-- **The digest's cells hold its padded input.** -/
+theorem digest_cells (c : XmssWords ρ h rn e) {msg : HashSig.Message} (hm : msg.bytes.toList = h.msgBytes) :
+    xorRate zeroState (cellsBytes (([xRnd 0, xDg1, xDg2, xDg3, cn (guest_const% LX_FRAME), xDg5, xDg6, xDg7,
+        kClose] : List (Tm XName)).map (Tm.eval ρ))) =
+      xorRate zeroState (padBlock
+        (xDigestInput (cellBytes (ρ (.rnd 0)) ++ leBytes rn 4) h.pBytes h.rootBytes msg e)) := by
+  obtain ⟨e1, e2, e3, e5, e6, e7⟩ := c.words.gdg_eq c.ok c.rn_lt (f := 1701581312)
+    (T := tailNum (e % 256) (e / 2 ^ 8 % 256) (e / 2 ^ 16 % 256) (e / 2 ^ 24 % 256))
+  have hf0 : wordN (guest_const% LX_FRAME0) = word (2 ^ 32 * 1701581312) 0 := by norm_num [wordN]
+  have hf : wordN (guest_const% LX_FRAME) = cellOf 3547239273752718945 212436070454 := by
+    norm_num [wordN, cellOf, word]
+  have hcells : ([xRnd 0, xDg1, xDg2, xDg3, cn (guest_const% LX_FRAME), xDg5, xDg6, xDg7, kClose] :
+      List (Tm XName)).map (Tm.eval ρ) =
+      [ρ (.rnd 0), gdg1 (fun i ↦ ρ (.h i)) (ρ (.rnd 1)), gdg2 fun i ↦ ρ (.h i),
+        gdg3 (fun i ↦ ρ (.h i)) (wordN (guest_const% LX_FRAME0)), wordN (guest_const% LX_FRAME),
+        gdg5 fun i ↦ ρ (.h i), gdg6 fun i ↦ ρ (.h i), gdg7 (fun i ↦ ρ (.h i)) (xTail.eval ρ)] ++
+        [word (2 ^ 63) 0] := rfl
+  have h0 : e % 256 < 256 := Nat.mod_lt _ (by norm_num)
+  have h1 : e / 2 ^ 8 % 256 < 256 := Nat.mod_lt _ (by norm_num)
+  have h2 : e / 2 ^ 16 % 256 < 256 := Nat.mod_lt _ (by norm_num)
+  have h3 : e / 2 ^ 24 % 256 < 256 := Nat.mod_lt _ (by norm_num)
+  have he := c.index_lt
+  have hbe : HashSig.bigEndian 4 e = [UInt8.ofNat (e / 2 ^ 24 % 256), UInt8.ofNat (e / 2 ^ 16 % 256),
+      UInt8.ofNat (e / 2 ^ 8 % 256), UInt8.ofNat (e % 256)] := by
+    rw [← bigEndian_idxOf h0 h1 h2]
+    congr 1
+    omega
+  have hin : xDigestInput (cellBytes (ρ (.rnd 0)) ++ leBytes rn 4) h.pBytes h.rootBytes msg e =
+      cellBytes (ρ (.rnd 0)) ++ (leBytes rn 4 ++ h.pBytes ++ h.rootBytes ++ leBytes 1701581312 4 ++
+        (leBytes 3547239273752718945 8 ++ leBytes 212436070454 8) ++ h.msgBytes) ++
+        HashSig.bigEndian 4 e := by
+    simp only [xDigestInput, LeanXmss.framedMessage, hm, ← frame_numbers, List.append_assoc]
+  have hlen : (xDigestInput (cellBytes (ρ (.rnd 0)) ++ leBytes rn 4) h.pBytes h.rootBytes msg e).length = 124 := by
+    rw [hin, hbe]
+    simp [length_pBytes, length_rootBytes, length_msgBytes]
+  rw [hcells, hf0, hf, c.tail_eval, e1, e2, e3, e5, e6, e7, cellsBytes_append,
+    digestCells_bytes c.ok _ _ c.rn_lt (by norm_num) (tailNum_lt h0 h1 h2 h3),
+    cellBytes_cellOf (by norm_num) (by norm_num), leBytes_tailNum h0 h1 h2 h3,
+    ← xorRate_pad (R := digestPad) (by rw [hlen]; norm_num) (by rw [hlen]; decide), hin, hbe]
   congr 1
+  simp only [cellsBytes_cons, cellsBytes_nil, List.append_nil, cellBytes_close_digest, digestPad, List.append_assoc]
+  rfl
 
-theorem cellOf_limb2 (a b : ℕ) : (cellOf a b).limb 2 = 0 := rfl
+/-- **The digest's row**: it holds exactly when `rnd[0]` is a cell and `digest[0]` is the hash of
+`R ‖ P ‖ root ‖ FRAME ‖ M ‖ BE_32(e)`, `R` being `rnd`'s bytes. -/
+theorem digest_row (c : XmssWords ρ h rn e) {msg : HashSig.Message} (hm : msg.bytes.toList = h.msgBytes) :
+    xDigCmd.Sat rd ρ ↔ (ρ (.rnd 0)).limb 2 = 0 ∧ ρ .dig = valueWord
+      (kHash (xDigestInput (cellBytes (ρ (.rnd 0)) ++ leBytes rn 4) h.pBytes h.rootBytes msg e)) := by
+  set D := xDigestInput (cellBytes (ρ (.rnd 0)) ++ leBytes rn 4) h.pBytes h.rootBytes msg e with hD
+  have hlen : D.length < 136 := by
+    simp [hD, xDigestInput, LeanXmss.framedMessage, LeanXmss.context, HashSig.bigEndian, length_pBytes, length_rootBytes]
+  have hh : kHash D = outputValue (keccakF1600 (xorRate zeroState (padBlock D))) := by
+    rw [← List.nil_append D, ← kstep_eq_kHash (pre := []) (by simpa using hlen)]
+    rfl
+  -- the cells but `rnd[0]` are sums of words with zero top limbs
+  have ht : (∀ x ∈ ([xRnd 0, xDg1, xDg2, xDg3, cn (guest_const% LX_FRAME), xDg5, xDg6, xDg7, kClose] :
+      List (Tm XName)).map (Tm.eval ρ), x.limb 2 = 0) ↔ (ρ (.rnd 0)).limb 2 = 0 := by
+    obtain ⟨e1, e2, e3, e5, e6, e7⟩ := c.words.gdg_eq c.ok c.rn_lt (f := 1701581312)
+      (T := tailNum (e % 256) (e / 2 ^ 8 % 256) (e / 2 ^ 16 % 256) (e / 2 ^ 24 % 256))
+    have hf0 : wordN (guest_const% LX_FRAME0) = word (2 ^ 32 * 1701581312) 0 := by norm_num [wordN]
+    simp only [List.map_cons, List.map_nil, List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true,
+      and_true]
+    refine ⟨fun h ↦ h.1, fun h0 ↦ ⟨h0, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩
+    · exact (congrArg (E.limb · 2) e1).trans rfl
+    · exact (congrArg (E.limb · 2) e2).trans rfl
+    · exact (congrArg (E.limb · 2) ((congrArg (gdg3 _) hf0).trans e3)).trans rfl
+    · decide +kernel
+    · exact (congrArg (E.limb · 2) e5).trans rfl
+    · exact (congrArg (E.limb · 2) e6).trans rfl
+    · exact (congrArg (E.limb · 2) ((congrArg (gdg7 _) c.tail_eval).trans e7)).trans rfl
+    · decide +kernel
+  have hrow := evenRow_iff (w := .value) (outs := [ρ .dig])
+    (cells := ([xRnd 0, xDg1, xDg2, xDg3, cn (guest_const% LX_FRAME), xDg5, xDg6, xDg7, kClose] :
+      List (Tm XName)).map (Tm.eval ρ)) rfl
+  rw [ht, c.digest_cells hm, keccakWrites_value, ← hh] at hrow
+  exact ⟨fun h ↦ hrow.mp h.2.2, fun h ↦ ⟨rfl, rfl, hrow.mpr h⟩⟩
 
-/-- The cells of numbers have zero top limbs: so has the row, when its first cell does. -/
-theorem digestWords_tops {d0 : E} (h0 : d0.limb 2 = 0) (a b : ℕ) {g1 g2 g3 g5 g6 g7 : ℕ × ℕ} :
-    TopsZero (cellsOf (digestWords d0 (cellOf g1.1 g1.2) (cellOf g2.1 g2.2) (cellOf g3.1 g3.2)
-      (cellOf a b) (cellOf g5.1 g5.2) (cellOf g6.1 g6.2) (cellOf g7.1 g7.2))) := fun k ↦ by
-  fin_cases k
-  · exact h0
-  all_goals exact cellOf_limb2 _ _
-
-/-- **leanXMSS's digest row** (`verify_lean_xmss`), from the claim's hint: with `R`'s last four
-bytes `rn`, `FRAME` as the numbers `f` (`LX_FRAME0` is `word (2 ^ 32 * f) 0`), `a`, `b` (`LX_FRAME`
-is `cellOf a b`), the index's bytes `b0` (least significant) to `b3` (the tail is
-`word (tailNum b0 b1 b2 b3) 0`, `tail_word`), and the claim's `P`, root and message the hint's
-bytes, the row holds exactly when its output cells hold, at byte `0`, the 20 bytes of the message
-digest of the randomizer `cellBytes d0 ++ leBytes rn 4` at the index `e`. -/
-theorem xmssDigest_iff {h : Hint} {hv : ℕ → E} {r : E} {rn : ℕ} {d0 : E} {a b f b0 b1 b2 b3 : ℕ}
-    (ho : h.Ok) (hw : h.Words hv r rn) (hrn : rn < 2 ^ 32) (hf : f < 2 ^ 32) (ha : a < 2 ^ 64)
-    (hb : b < 2 ^ 64) (h0 : b0 < 256) (h1 : b1 < 256) (h2 : b2 < 256) (h3 : b3 < 256)
-    (hframe : leBytes f 4 ++ leBytes a 8 ++ leBytes b 8 =
-      [0, UInt8.ofNat LeanXmss.context.length] ++ LeanXmss.context)
-    {P : HashSig.PublicParameter} {root : HashSig.Digest} {M : HashSig.Message}
-    {R : HashSig.Randomizer} {k : LeanXmss.LeafIndex}
-    (hR : HashSig.littleEndianBytes 20 R = cellBytes d0 ++ leBytes rn 4)
-    (hP : HashSig.littleEndianBytes 20 P = h.pBytes)
-    (hroot : HashSig.littleEndianBytes 20 root = h.rootBytes) (hM : M.bytes.toList = h.msgBytes)
-    (hk : k.val = b0 + 256 * b1 + 65536 * b2 + 16777216 * b3) {outs : List E} :
-    KeccakHolds digestFlags (digestWords d0 (gdg1 hv r) (gdg2 hv) (gdg3 hv (word (2 ^ 32 * f) 0))
-        (cellOf a b) (gdg5 hv) (gdg6 hv) (gdg7 hv (word (tailNum b0 b1 b2 b3) 0))) outs ↔
-      d0.limb 2 = 0 ∧ (∀ x ∈ outs, x.limb 2 = 0) ∧
-        placedBytes 0 outs = HashSig.littleEndianBytes 20 (Id.run
-          (LeanXmss.Fields.messageDigest (m := Id) keccakF1600 P root k M R)) := by
-  obtain ⟨e1, e2, e3, e5, e6, e7⟩ := hw.gdg_eq ho hrn (f := f) (T := tailNum b0 b1 b2 b3)
-  rw [e1, e2, e3, e5, e6, e7, digestRow_iff, le20_messageDigest,
-    digestCells_xorRate ho hrn hf ha hb h0 h1 h2 h3 hframe hR hP hroot hM]
-  have hin : LeanXmss.digestInputFields R P root M k = HashSig.littleEndianBytes 20 R ++
-      HashSig.littleEndianBytes 20 P ++ HashSig.littleEndianBytes 20 root ++
-      ([0, UInt8.ofNat LeanXmss.context.length] ++ LeanXmss.context) ++ M.bytes.toList ++
-      HashSig.bigEndian 4 (b0 + 256 * b1 + 65536 * b2 + 16777216 * b3) := by
-    simp only [LeanXmss.digestInputFields, LeanXmss.framedMessage, hk, List.append_assoc]
-  rw [hin]
-  exact and_congr ⟨fun t ↦ t 0, fun h0 ↦ digestWords_tops h0 a b (g1 := (_, _)) (g2 := (_, _))
-    (g3 := (_, _)) (g5 := (_, _)) (g6 := (_, _)) (g7 := (_, _))⟩ Iff.rfl
+end XmssWords
 
 end
 end LeanVM.Guest.B1.Sig

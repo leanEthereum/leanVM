@@ -122,9 +122,9 @@ theorem sponge_sound {pk : ℕ → ℕ} {pr kL B : ℕ} (hB : 0 < B)
   have hkec : ∀ k < B, KeccakHolds (spFlags B k) ((spIns pk pr kL k).map σ)
       ((spOuts kL k).map σ) := fun k hk ↦
     (hA (spKeccak pk pr kL B k) (mem_spongeT hk (by simp [spBlockT]))).2.2
-  have hcell : ∀ k (c : Fin 13), cells13 ((spIns pk pr kL k).map σ) c =
+  have hcell : ∀ k (c : Fin 13), cellsOf ((spIns pk pr kL k).map σ) c =
       if c.val < 9 then σ (spInV pk kL k c.val) else σ (spCapV pr kL k (c.val - 9)) := fun k c ↦
-    cells13_block _ _ _ c
+    cellsOf_block _ _ _ c
   have hsum : ∀ k, k + 1 < B → ∀ c < 9, σ (.n (spBs kL (k + 1) + spPerm c)) =
       σ (.n (spOut kL k c)) + σ (.n (pk (17 * (k + 1) / 2 + c))) := fun k hk c hc ↦
     hA (.add (.n (spBs kL (k + 1) + spPerm c)) (.n (spOut kL k c))
@@ -134,7 +134,7 @@ theorem sponge_sound {pk : ℕ → ℕ} {pr kL B : ℕ} (hB : 0 < B)
           (List.mem_map.mpr ⟨spPerm c, List.mem_range.mpr (spPerm_lt hc), ?_⟩)
         rw [spPerm_spPerm hc, Nat.add_sub_cancel]))
   -- the cells a block reads: the state's before it plus the message's block
-  have hin : ∀ k < B, ∀ c : Fin 13, cells13 ((spIns pk pr kL k).map σ) c =
+  have hin : ∀ k < B, ∀ c : Fin 13, cellsOf ((spIns pk pr kL k).map σ) c =
       spO kL σ k c + if c.val < 9 then (P.drop (17 * k / 2)).getD c 0 else 0 := by
     intro k hk c
     rw [hcell]

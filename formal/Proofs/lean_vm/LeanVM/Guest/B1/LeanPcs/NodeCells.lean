@@ -135,9 +135,9 @@ def capPairCells (l r : Digest320) : List E :=
 
 /-- **The cells of a node's hash hold the state it permutes.** -/
 theorem stateOfCells_capPairCells (l r : Digest320) :
-    stateOfCells (cells13 (capPairCells l r)) true = pairBlock l r := by
+    stateOfCells (cellsOf (capPairCells l r)) true = pairBlock l r := by
   refine Vector.ext fun i hi ↦ ?_
-  have h := lane_stateOfCells_nat (cells13 (capPairCells l r)) true i hi
+  have h := lane_stateOfCells_nat (cellsOf (capPairCells l r)) true i hi
   have hlane : ∀ S : KeccakState, Keccak.lane S i = S[i] := fun S ↦ by
     simp [Keccak.lane, Array.getD, hi]
   rw [← hlane, h, ← hlane]

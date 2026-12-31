@@ -26,7 +26,7 @@ variable [Labels] {m0 : MachineData}
 /-- **A byte of `KECCAK_VIRTUAL`** at `RBP + I`: the environment of `tabS i o`. -/
 theorem tab_run (hF : Facts m0) {d : MachineData} (hb : B m0 8 d) {i : Reg64} {c j : Nat} {o : Int}
     (ho : o = j)
-    (hr : reg d .rbp = rodataAddr .keccakVirtual) (hc : c < 208) (hi : (reg d i).toNat = c + j) :
+    (hr : reg d .rbp = rodataAddr .keccakVirtual) (hc : c < 261) (hi : (reg d i).toNat = c + j) :
     let env := Env.ofMachine d [(rodataAddr .keccakVirtual + BitVec.ofNat 64 c, 1)] (fun _ ↦ 0) 0
     env.WF ∧ Match env (tabS i o) d ∧
       ((Sym.load 0 0 1).eval env).toNat = (if virtualF c then (1 : UInt8) else 0).toNat := by
@@ -70,7 +70,7 @@ end
 variable [Host] {k : Nat} {m0 : MachineData}
 
 /-- **The column appended** by `b7` or `b10`, at `kappas[c]` with RCX `c + j`. -/
-theorem append (hF : Facts m0) {c p j : Nat} (hc : c < 208) (hcp : c < p + 2)
+theorem append (hF : Facts m0) {c p j : Nat} (hc : c < 261) (hcp : c < p + 2)
     (hblk : isBlockF c = true) {st : MachineState} (hI : I1 m0 c p st.data)
     (hcx : (reg st.data .rcx).toNat = c + j) {ds : List Directive} {Sy1 : SState} {x : Exit}
     {v : Sym} {kc : Nat} {Q : MachineState → Prop} (hk : ds.IsInfixAt Host.prog kc) {o : Int}
@@ -88,11 +88,11 @@ theorem append (hF : Facts m0) {c p j : Nat} (hc : c < 208) (hcp : c < p + 2)
   have hb := hI.b
   have hrsp := hF.rsp
   set q0 := (below c).length with hq0
-  have hjlt : q0 < 106 := below_length_lt hc hblk
+  have hjlt : q0 < 99 := below_length_lt hc hblk
   have hpt := hF.part (o := 16 + 8 * q0) (l := 856) hb (by omega)
   have hkr : NativeRustcVm.Mapped m0.dmem (kk m0 + BitVec.ofNat 64 (8 * c)) 8 :=
-    mapped_off (N := 1664) hF.kr.1 (by omega)
-  have hkn : (kk m0).toNat + 1664 ≤ 2 ^ 64 := hF.kr.2
+    mapped_off (N := 2088) hF.kr.1 (by omega)
+  have hkn : (kk m0).toNat + 2088 ≤ 2 ^ 64 := hF.kr.2
   have hknw : NativeRustcVm.NoWrap (kk m0 + BitVec.ofNat 64 (8 * c)) 8 := by
     unfold NativeRustcVm.NoWrap; rw [toNat_off (by omega)]; omega
   have hko : NativeRustcVm.Apart (off (fb m0) (16 + 8 * q0)) 856
@@ -215,7 +215,7 @@ theorem addM1_eval {x : BitVec 64} (h : 1 ≤ x.toNat) :
   rfl
 
 /-- **The first column of a pair** (`b5` to `b7`), to `b8`. -/
-theorem turn1a (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 208) {st : MachineState}
+theorem turn1a (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 261) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset)) (hI : I1 m0 c c st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b8Offset) ∧ I1 m0 (c + 1) c s.data)
       st := by
@@ -239,7 +239,7 @@ theorem turn1a (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 208) {st
   have hI2 : I1 m0 c c st2.data := hI1.of hb2 hd2 fun r hr ↦ kreg hm2 hK6 hr
   have hn := below_length_lt hc hblk
   simp only [PcOk] at hpc2
-  obtain ⟨-, hno2⟩ := pc_of (P := ¬ (below c).length < 106) hpc2 (by
+  obtain ⟨-, hno2⟩ := pc_of (P := ¬ (below c).length < 99) hpc2 (by
     rw [SBool.eval, ult_eval, decide_not]
     have e : ((Sym.reg .r14).eval (frameEnv m0 st1.data 4272 [] (fun _ ↦ 0) 0)).toNat =
       (below c).length := hI1.r14
@@ -254,7 +254,7 @@ theorem turn1a (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 208) {st
   rw [addM1_eval (by omega), h1, Nat.add_sub_cancel]
 
 /-- **The second column of a pair** (`b8` to `b10`), to `b4`. -/
-theorem turn1b (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c + 1 < 208) {st : MachineState}
+theorem turn1b (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c + 1 < 261) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b8Offset)) (hI : I1 m0 (c + 1) c st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b4Offset) ∧ I1 m0 (c + 2) c s.data)
       st := by
@@ -312,11 +312,11 @@ theorem addM16_eval {x : BitVec 64} (h : 16 ≤ x.toNat) :
   omega
 
 /-- **`b4`**: on to the next pair, or out of the loop. -/
-theorem l1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 208) {st : MachineState}
+theorem l1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 261) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b4Offset)) (hI : I1 m0 (c + 2) c st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ (c + 2 < 208 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset) ∧
-      I1 m0 (c + 2) (c + 2) s.data) ∨ (c + 2 = 208 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b11Offset) ∧
-      I1 m0 208 208 s.data)) st := by
+    Eventually (step1 Host.exe) (fun s ↦ (c + 2 < 261 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset) ∧
+      I1 m0 (c + 2) (c + 2) s.data) ∨ (c + 2 = 261 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b11Offset) ∧
+      I1 m0 261 261 s.data)) st := by
   obtain ⟨hok, hmem, hcx, hax, hK⟩ := ok_b4
   refine step0 hF (b4_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b4 nofun hpc hI.b hok hmem
     fun st1 hm1 hpc1 hb1 hd1 ↦ ?_
@@ -324,7 +324,7 @@ theorem l1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 208) {st : M
   have he := hI.even
   have hle := hI.le
   have vax : ((Sym.bin .add .W64 (.lit 18446744073709551600) (.reg .rax)).eval
-      (frameEnv m0 st.data 4272 [] (fun _ ↦ 0) 0)).toNat = 1664 - 8 * (c + 2) := by
+      (frameEnv m0 st.data 4272 [] (fun _ ↦ 0) 0)).toNat = 2088 - 8 * (c + 2) := by
     show (BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551600) (reg st.data .rax)).toNat = _
     rw [addM16_eval (by rw [hI.rax]; omega), hI.rax]; omega
   have hI1 : I1 m0 (c + 2) (c + 2) st1.data :=
@@ -340,25 +340,25 @@ theorem l1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 208) {st : M
       (hK' .rbp (by simp)).trans hI.rbp, (hK' .r12 (by simp)).trans hI.r12,
       (hK' .r15 (by simp)).trans hI.r15, by rw [hd1]; exact hI.cols, by rw [hd1]; exact hI.sizes⟩
   simp only [PcOk] at hpc1
-  obtain ⟨hy, hno⟩ := pc_of (P := 1664 - 8 * (c + 2) = 0) hpc1 (by
+  obtain ⟨hy, hno⟩ := pc_of (P := 2088 - 8 * (c + 2) = 0) hpc1 (by
     rw [eq_eval, vax]; rfl)
-  by_cases hl : c + 2 = 208
+  by_cases hl : c + 2 = 261
   · refine .done _ (.inr ⟨hl, (hy (by omega)).trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_9_at), ?_⟩)
     rw [← hl]; exact hI1
   · exact .done _ (.inl ⟨by omega, hno (by omega), hI1⟩)
 
 /-- **The first loop**, from the head at column `c` to `b11` with every column seen. -/
-theorem loop1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 208) {st : MachineState}
+theorem loop1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 261) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset)) (hI : I1 m0 c c st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b11Offset) ∧ I1 m0 208 208 s.data) st := by
-  refine Sym.loop (fun n s ↦ ∃ c, c < 208 ∧ 208 - c = n ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset) ∧
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b11Offset) ∧ I1 m0 261 261 s.data) st := by
+  refine Sym.loop (fun n s ↦ ∃ c, c < 261 ∧ 261 - c = n ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset) ∧
       I1 m0 c c s.data) (fun n s ⟨c, hc, hn, hpc, hI⟩ ↦ ?_) ⟨c, hc, rfl, hpc, hI⟩
-  have hc1 : c + 1 < 208 := by have := hI.even; omega
+  have hc1 : c + 1 < 261 := by have := hI.even; omega
   refine Eventually.bind (turn1a hp hF hc hpc hI) fun s ⟨hpc', hI'⟩ ↦ ?_
   refine Eventually.bind (turn1b hp hF hc1 hpc' hI') fun s2 ⟨hpc2, hI2⟩ ↦ ?_
   refine Eventually.mono (l1 hp hF hc hpc2 hI2) fun s' h ↦ ?_
   rcases h with ⟨hlt, hpc'', hI''⟩ | ⟨-, hpc'', hI''⟩
-  · exact Or.inr ⟨208 - (c + 2), by omega, c + 2, hlt, rfl, hpc'', hI''⟩
+  · exact Or.inr ⟨261 - (c + 2), by omega, c + 2, hlt, rfl, hpc'', hI''⟩
   · exact Or.inl ⟨hpc'', hI''⟩
 
 end

@@ -137,8 +137,8 @@ theorem shLevel_sound {k r : ℕ} (hA : ∀ a, Stmt.atom a ∈ shLevelT k r → 
       rw [hins0, hn 0 (by omega), hn 1 (by omega), hn 2 (by omega), a4, c5, c6, c7, z0, z1, z2,
         z3, pairOdd, hsib]
       rfl
-    have hI : ∀ c : Fin 13, cells13 ((shIns k r).map σ) c = (pairOdd d s).getD c 0 := fun c ↦ by
-      rw [hins, cells13, List.getD_append _ _ _ _ (by rw [length_pairOdd]; exact c.isLt)]
+    have hI : ∀ c : Fin 13, cellsOf ((shIns k r).map σ) c = (pairOdd d s).getD c 0 := fun c ↦ by
+      rw [hins, cellsOf, List.getD_append _ _ _ _ (by rw [length_pairOdd]; exact c.isLt)]
     obtain ⟨hd, htop⟩ := keccak_pair hK rfl rfl rfl rfl (stateOfCells_pairOdd hI)
     exact ⟨hsib, fun j hj ↦ by rw [← hout j (by omega)]; exact hd j hj,
       fun j hj ↦ by rw [← hout j hj]; exact htop j hj⟩
@@ -177,8 +177,8 @@ theorem shLevel_sound {k r : ℕ} (hA : ∀ a, Stmt.atom a ∈ shLevelT k r → 
       rw [hins0, a7, c3, hn 0 (by omega), hn 1 (by omega), hn 2 (by omega), c4, c5, c6, c8, z0, z1,
         z2, z3, pairEven, hsib]
       rfl
-    have hI : ∀ c : Fin 13, cells13 ((shIns k r).map σ) c = (pairEven s d).getD c 0 := fun c ↦ by
-      rw [hins, cells13, List.getD_append _ _ _ _ (by rw [length_pairEven]; exact c.isLt)]
+    have hI : ∀ c : Fin 13, cellsOf ((shIns k r).map σ) c = (pairEven s d).getD c 0 := fun c ↦ by
+      rw [hins, cellsOf, List.getD_append _ _ _ _ (by rw [length_pairEven]; exact c.isLt)]
     obtain ⟨hd, htop⟩ := keccak_pair hK rfl rfl rfl rfl (stateOfCells_pairEven hI)
     exact ⟨hsib, fun j hj ↦ by rw [← hout j (by omega)]; exact hd j hj,
       fun j hj ↦ by rw [← hout j hj]; exact htop j hj⟩

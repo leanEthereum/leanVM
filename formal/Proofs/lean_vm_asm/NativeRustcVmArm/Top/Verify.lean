@@ -54,7 +54,7 @@ public section
 
 theorem verifyStack_eq : verifyStack = 19200 := rfl
 theorem verifyExecutionStack_eq : verifyExecutionStack = 18128 := rfl
-theorem workAreaBytes_eq : workAreaBytes = 801568 := by
+theorem workAreaBytes_eq : workAreaBytes = 1040000 := by
   rw [workAreaBytes, NativeVm.Entry.workWords_val]
 
 set_option maxRecDepth 4000 in
@@ -105,19 +105,19 @@ public structure Geo [Labels] (a : Region) (m0 : MachineData) : Prop where
   pS : m0.regs.X2.toBitVec.toNat + 32 ≤ m0.regs.SP.toBitVec.toNat - 19200 ∨
     m0.regs.SP.toBitVec.toNat ≤ m0.regs.X2.toBitVec.toNat
   pN : m0.regs.X2.toBitVec.toNat + 32 ≤ 2 ^ 64
-  wS : m0.regs.X5.toBitVec.toNat + 801568 ≤ m0.regs.SP.toBitVec.toNat - 19200 ∨
+  wS : m0.regs.X5.toBitVec.toNat + 1040000 ≤ m0.regs.SP.toBitVec.toNat - 19200 ∨
     m0.regs.SP.toBitVec.toNat ≤ m0.regs.X5.toBitVec.toNat
-  wN : m0.regs.X5.toBitVec.toNat + 801568 ≤ 2 ^ 64
+  wN : m0.regs.X5.toBitVec.toNat + 1040000 ≤ 2 ^ 64
   gS : m0.regs.X0.toBitVec.toNat + 8 * m0.regs.X1.toNat ≤ m0.regs.SP.toBitVec.toNat - 19200 ∨
     m0.regs.SP.toBitVec.toNat ≤ m0.regs.X0.toBitVec.toNat
   gN : m0.regs.X0.toBitVec.toNat + 8 * m0.regs.X1.toNat ≤ 2 ^ 64
   ap : a.addr.toNat + a.size ≤ m0.regs.X2.toBitVec.toNat ∨
     m0.regs.X2.toBitVec.toNat + 32 ≤ a.addr.toNat
   aw : a.addr.toNat + a.size ≤ m0.regs.X5.toBitVec.toNat ∨
-    m0.regs.X5.toBitVec.toNat + 801568 ≤ a.addr.toNat
+    m0.regs.X5.toBitVec.toNat + 1040000 ≤ a.addr.toNat
   pw : m0.regs.X2.toBitVec.toNat + 32 ≤ m0.regs.X5.toBitVec.toNat ∨
-    m0.regs.X5.toBitVec.toNat + 801568 ≤ m0.regs.X2.toBitVec.toNat
-  wg : m0.regs.X5.toBitVec.toNat + 801568 ≤ m0.regs.X0.toBitVec.toNat ∨
+    m0.regs.X5.toBitVec.toNat + 1040000 ≤ m0.regs.X2.toBitVec.toNat
+  wg : m0.regs.X5.toBitVec.toNat + 1040000 ≤ m0.regs.X0.toBitVec.toNat ∨
     m0.regs.X0.toBitVec.toNat + 8 * m0.regs.X1.toNat ≤ m0.regs.X5.toBitVec.toNat
   rcS : rcAddr.toNat + 192 ≤ m0.regs.SP.toBitVec.toNat - 19200 ∨
     m0.regs.SP.toBitVec.toNat ≤ rcAddr.toNat
@@ -153,7 +153,7 @@ theorem geo_of [Labels] {a : Region} {bytes : List UInt8} {m0 : MachineData}
   have haN' : a.addr.toNat + a.size ≤ 2 ^ 64 := haN
   have hpN' : m0.regs.X0.toBitVec.toNat + 8 * m0.regs.X1.toNat ≤ 2 ^ 64 := hpN
   have hpubN' : m0.regs.X2.toBitVec.toNat + 32 ≤ 2 ^ 64 := hpubN
-  have hwN' : m0.regs.X5.toBitVec.toNat + 801568 ≤ 2 ^ 64 := hwN
+  have hwN' : m0.regs.X5.toBitVec.toNat + 1040000 ≤ 2 ^ 64 := hwN
   exact ⟨hs, hst.1, hsb, toNat_subAddr (by omega), by omega, haN', by omega, hpubN', by omega,
     hwN', by omega, hpN', by omega, by omega, by omega, by omega, by omega, hrcN, hhdr⟩
 
@@ -177,7 +177,7 @@ structure SA (m0 d : MachineData) : Prop where
 /-- After `verify_execution`: the body of the frame, the memory changed only in the stack and the
 working area, the walk's success in X0, its last state in the `TState`. -/
 structure SB (a : Region) (bytes : List UInt8) (m0 d : MachineData) : Prop where
-  body : Body m0 1072 slots (fun q ↦ InStack m0 19200 q ∨ InRange m0.regs.X5.toBitVec 801568 q) d
+  body : Body m0 1072 slots (fun q ↦ InStack m0 19200 q ∨ InRange m0.regs.X5.toBitVec 1040000 q) d
   ok : d.regs.X0 = okWord (run m0 bytes).isSome
   next : NextAt d.dmem (off (fr m0) 8) a (run m0 bytes)
 
@@ -715,7 +715,7 @@ private theorem stageB (hp : Placed code k)
   obtain ⟨hok4, hnext4⟩ := hres4 _ hpub3
   rw [hprog3] at hok4 hnext4
   have hB4 : Body m0 1072 slots
-      (fun q ↦ InStack m0 19200 q ∨ InRange m0.regs.X5.toBitVec 801568 q) st4.data := by
+      (fun q ↦ InStack m0 19200 q ∨ InRange m0.regs.X5.toBitVec 1040000 q) st4.data := by
     refine (hB3.mono fun _ h ↦ Or.inl h).call slotsIn
       (by show 1072 ≤ m0.regs.SP.toBitVec.toNat; omega) hs4 hsv4 fun q hq ↦ ?_
     simp only [NativeRustcVm.InAny, List.mem_cons, List.not_mem_nil, or_false,
@@ -726,7 +726,7 @@ private theorem stageB (hp : Placed code k)
       unfold InStack; omega
     · rw [hwab] at hq
       refine ⟨Or.inr hq, ?_⟩
-      change NativeRustcVm.InRange m0.regs.X5.toBitVec 801568 q at hq
+      change NativeRustcVm.InRange m0.regs.X5.toBitVec 1040000 q at hq
       rw [NativeRustcVm.inRange_iff (by unfold NativeRustcVm.NoWrap; omega)] at hq
       omega
     · change NativeRustcVm.InRange (stackBelow st3.data verifyExecutionStack) verifyExecutionStack q

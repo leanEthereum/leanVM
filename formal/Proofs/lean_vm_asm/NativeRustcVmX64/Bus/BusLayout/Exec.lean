@@ -26,7 +26,7 @@ def fwS (k : Nat) : SState := init [2008, 8 * k] [(.rsp, .ptr 0 8), (.r15, .ptr 
 
 def keyP : Sym := .bin .add .W64 (.reg .rax) (.bin .mul .W64 (.reg .rcx) (.lit 8))
 def keyO : Sym := .bin .add .W64 (.reg .r13) (.bin .shl .W64 (.reg .rcx) (.lit 4))
-def plS : SState := init [2008] [(.rsp, .ptr 0 8), (.rax, .ptr 0 24)] [] [(.reg .rcx, 60)]
+def plS : SState := init [2008] [(.rsp, .ptr 0 8), (.rax, .ptr 0 24)] [] [(.reg .rcx, 56)]
 
 def keyF : Sym := .bin .add .W64 (.reg .rax) (.bin .shl .W64 (.reg .rdx) (.lit 4))
 def fS : SState := init [16] [] [] [] [(keyF, 0, 0)]
@@ -111,7 +111,7 @@ public theorem ok_b234 : MidOk 2000 8 slots (after b2 (fwS 1)) = true ∧
   decide +kernel
 
 public theorem ok_b6 : MidOk 2000 8 slots (after b6 midS) = true ∧ (after b6 midS).mem = [] ∧
-    (after b6 midS).reg .rax = some (.bin .add .W64 (.lit 984)
+    (after b6 midS).reg .rax = some (.bin .add .W64 (.lit 920)
       (.bin .add .W64 (.ptr 0 8) (.bin .mul .W64 (.reg .r14) (.lit 8)))) ∧
     (after b6 midS).reg .rcx = some (.lit 0) ∧
     (after b6 midS).reg .rdx = some (.bin .and .W32 (.un .trunc .W32 (.reg .rbp)) (.lit 62)) ∧
@@ -191,7 +191,7 @@ public theorem ok_b21 : MidOk 2000 0 slots (after b21 (gotS 8 "memset")) = true 
 
 public theorem ok_b22 : MidOk 2000 0 slots (after b22 midS) = true ∧
     (∀ w ∈ (after b22 midS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
-    (after b22 midS).reg .rdi = some (.ptr 0 992) ∧ (after b22 midS).reg .rcx = some (.lit 60) ∧
+    (after b22 midS).reg .rdi = some (.ptr 0 992) ∧ (after b22 midS).reg .rcx = some (.lit 56) ∧
     (after b22 midS).reg .rsi = some (.reg .r15) ∧ (after b22 midS).reg .rdx = some (.reg .r12) ∧
     Keeps [.rbx, .rbp, .r12, .r13, .r14, .r15] (after b22 midS) := by
   decide +kernel
@@ -254,7 +254,7 @@ public theorem ok_b34 : MidOk 2000 0 slots (after b34 (gotS 8 "memcpy")) = true 
     (∀ w ∈ (after b34 (gotS 8 "memcpy")).mem, w.r = 0) ∧ Wrote 0 [(16, .reg .rdx)] (after b34 (gotS 8 "memcpy")) ∧
     (∀ w ∈ (after b34 (gotS 8 "memcpy")).mem, w.off + w.n ≤ 8 ∨ 16 ≤ w.off ∧ w.off + w.n ≤ 24) ∧
     (after b34 (gotS 8 "memcpy")).reg .rdi = some (.bin .add .W64 (.reg .rbx) (.lit 8)) ∧
-    (after b34 (gotS 8 "memcpy")).reg .rsi = some (.ptr 0 8) ∧ (after b34 (gotS 8 "memcpy")).reg .rdx = some (.lit 984) ∧
+    (after b34 (gotS 8 "memcpy")).reg .rsi = some (.ptr 0 8) ∧ (after b34 (gotS 8 "memcpy")).reg .rdx = some (.lit 920) ∧
     Keeps [.rbx] (after b34 (gotS 8 "memcpy")) := by
   decide +kernel
 

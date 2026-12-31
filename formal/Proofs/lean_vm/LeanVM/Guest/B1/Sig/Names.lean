@@ -107,10 +107,7 @@ def streamCells {α : Type} (st : ℕ → α) (i : ℕ) : List α :=
 /-- Value `i` of the stream `st`. -/
 def streamValue (st : ℕ → E) (i : ℕ) : List UInt8 := cutValue (streamCut i) (streamCells st i)
 
-@[simp] theorem length_firstBytes {n : ℕ} (hn : n ≤ 24) (w : E) : (firstBytes n w).length = n := by
-  simp [firstBytes, E.toBytes, K.toBytes, Protocol.KeccakHash.wordBytes, hn]
-
-@[simp] theorem length_wordValue (w : E) : (wordValue w).length = 20 := length_firstBytes (by decide) w
+theorem length_wordValue (w : E) : (wordValue w).length = 20 := length_firstBytes (by decide) w
 
 theorem length_cutValue {cut : ℕ} (h : cut ≤ 20) (ws : List E) : (cutValue cut ws).length = 20 := by
   unfold cutValue

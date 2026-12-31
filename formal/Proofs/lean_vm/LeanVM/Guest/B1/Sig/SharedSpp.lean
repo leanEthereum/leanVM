@@ -1,155 +1,110 @@
 /-
   LeanVM.Guest.B1.Sig.SharedSpp
 
-  A tree node's address word and prefix: the word `z x^40 + BE32(j) x^48` the check's node rows
-  read, and the prefix `P ‖ address` it makes with a T cell.
+  The words of `P ‖ ADRS` that every addressed hash of leanSPHINCS reads.
 -/
 
 module
 
 public import LeanVM.Guest.B1.Sig.Addr
-public import LeanVM.Guest.B1.Sig.ClaimHint
-public import LeanVM.Guest.B1.Sig.SphincsRef
-public import LeanVM.Guest.B1.Sig.WotsRef
 public import Common.LeanSphincs.OverPermutation
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 
 /-!
-# A tree node's prefix
+# A hash's prefix
 
-A node `(z, j)` of a tree of the hypertree is hashed under the address `layer ‖ tree ‖ 2 ‖ 0 ‖ z ‖
-j` (`HashSig.address`). The row `th_node` reads it as `P ‖ address` in `thPre`: `EP0` and the T cell
-hold `P` and the first twelve bytes of the address (`SpTCell`), the address word `a`'s first ten
-bytes (as a `K` pair) the key pair's last two bytes (zero), `z` and `j`, all big endian. That word
-is the number `spNodeAddr z j = z 2^40 + BE32(j) 2^48` (`spBeWord`), and `thPre_node` shows
-the prefix.
+Every addressed hash reads `P ‖ ADRS` in its row's first three words (`thPre`). Word `0` is `P`'s
+first sixteen bytes; word `1` is `P`'s last four, the layer, the tree, the type and the key pair, the
+type added to a word whose type byte is zero (`SpCells`); word `2` is the address words, the number
+`adrsW z v`. So the prefix is `P ‖ ADRS` (`SpCells.pre`), and the three words hold their bytes
+(`SpCells.holds`).
 
-The number is an `XOR` too (`spNodeAddr_eq_xor`), and `spBeWord` distributes over it
-(`spBeWord_xor`), so the arms' pieces of a word, constants and the `q` cells the windows above pin,
-add up to the node's word (`wordN_add_wordN`).
+The address words of a node whose place several windows spell are a sum: `adrs_words` is linear over
+`XOR` in its second word (`wordN_adrsW_add`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
+open LeanVM.Core.Value.Keccak
 
 @[expose] public section
 
-/-! ## The prefix -/
+/-- **Words `0` and `1` of a hash's prefix**, the type byte zero: `c0` is `P`'s first sixteen bytes, `t`
+`P`'s last four, the layer, the tree, a zero byte and the key pair, and both hold no other byte. -/
+structure SpCells (c0 t : E) (P : List UInt8) (layer tree keyPair : ℕ) : Prop where
+  len : P.length = 20
+  c0_holds : WordHolds 16 c0
+  c0 : firstBytes 16 c0 = P.take 16
+  t_holds : WordHolds 18 t
+  t : firstBytes 18 t = P.drop 16 ++ HashSig.bigEndian 1 layer ++ HashSig.bigEndian 8 tree ++
+    0 :: HashSig.bigEndian 4 keyPair
 
-theorem length_bigEndian' (w x : ℕ) : (HashSig.bigEndian w x).length = w := by simp [HashSig.bigEndian]
+theorem zipWith_xor_zero : ∀ A : List UInt8, List.zipWith (· ^^^ ·) A (List.replicate A.length 0) = A
+  | [] => rfl
+  | a :: A => by simp [List.replicate_succ, zipWith_xor_zero A]
 
-/-- **A tree node's address word** as a number: `z` at byte `5` of the cell, `BE32(j)` at bytes `6`
-to `9`. -/
-def spNodeAddr (z j : ℕ) : ℕ := z * 2 ^ 40 + spBeWord j
-
-/-- **The T cell and `EP0`** of a tree's hashes (`spC0`, `spTl l`): `P`'s first sixteen bytes, then
-its last four, the layer, the tree's eight bytes, the type `2` and the key pair's first two bytes
-(zero). -/
-structure SpTCell (c0 t : E) (P : List UInt8) (layer tree : ℕ) : Prop where
-  c0 : cellBytes c0 = P.take 16
-  t : cellBytes t = P.drop 16 ++ HashSig.bigEndian 1 layer ++ HashSig.bigEndian 8 tree ++
-    HashSig.bigEndian 1 Sphincs.OverPermutation.AddressType.tree ++ [0, 0]
-
-/-- A word's first ten bytes: its low limb and the first two bytes of its high limb. -/
-theorem lane_take {n : ℕ} (h : n < 2 ^ 128) :
-    K.toBytes ((wordN n).limb 0) ++ (K.toBytes ((wordN n).limb 1)).take 2 = leBytes n 10 := by
-  have e : (cellBytes (wordN n)).take 10 = leBytes n 10 := by
-    rw [cellBytes_wordN h, ← leBytes_append n 10 6, List.take_left' (length_leBytes n 10)]
-  have l0 : (K.toBytes ((wordN n).limb 0)).length = 8 := by rw [kBytes_eq]; simp
-  rw [← e, cellBytes, List.take_append, l0, List.take_of_length_le (show (K.toBytes ((wordN n).limb 0)).length ≤ 10 by omega)]
-
-/-- Ten bytes of a packed number. -/
-theorem leBytes_pack {z A B C : ℕ} (D : ℕ) (hz : z < 256) (hA : A < 256) (hB : B < 256) (hC : C < 256) :
-    leBytes (z * 2 ^ 40 + A * 2 ^ 48 + B * 2 ^ 56 + C * 2 ^ 64 + D * 2 ^ 72) 10 =
-      [0, 0, 0, 0, 0, UInt8.ofNat z, UInt8.ofNat A, UInt8.ofNat B, UInt8.ofNat C, UInt8.ofNat D] := by
-  refine List.ext_getElem (by simp) fun i h1 h2 => ?_
+/-- The word of a type `ty`, byte `13` of word `1`. -/
+theorem firstBytes_type {ty : ℕ} (h : ty < 256) :
+    firstBytes 18 (wordN (ty * 2 ^ 104)) = List.replicate 13 0 ++ UInt8.ofNat ty :: List.replicate 4 0 := by
+  rw [firstBytes_wordN _ (by norm_num)]
+  apply List.ext_getElem (by simp)
+  intro k hk _
   rw [getElem_leBytes]
-  simp only [length_leBytes] at h1
+  simp only [length_leBytes] at hk
   apply UInt8.toNat_inj.mp
-  rw [toNat_uint8_ofNat]
-  interval_cases i <;> simp <;> omega
+  interval_cases k <;> simp <;> omega
 
-/-- **A node's address word's bytes**: the key pair's last two (zero), `z` and `j` big endian. -/
-theorem leBytes_nodeAddr {z j : ℕ} (hz : z < 256) :
-    leBytes (spNodeAddr z j) 10 = [0, 0] ++ HashSig.bigEndian 4 z ++ HashSig.bigEndian 4 j := by
-  have e4 : ∀ x, HashSig.bigEndian 4 x =
-      [(x / 256 ^ 3).toUInt8, (x / 256 ^ 2).toUInt8, (x / 256 ^ 1).toUInt8, (x / 256 ^ 0).toUInt8] :=
-    fun _ => rfl
-  have hp : spNodeAddr z j = z * 2 ^ 40 + j / 2 ^ 24 % 256 * 2 ^ 48 + j / 2 ^ 16 % 256 * 2 ^ 56 +
-      j / 2 ^ 8 % 256 * 2 ^ 64 + j % 256 * 2 ^ 72 := by
-    simp only [spNodeAddr, spBeWord]
-    ring
-  rw [hp, leBytes_pack _ hz (Nat.mod_lt _ (by omega)) (Nat.mod_lt _ (by omega)) (Nat.mod_lt _ (by omega)), e4, e4, Nat.div_eq_of_lt (show z < 256 ^ 3 by omega),
-    Nat.div_eq_of_lt (show z < 256 ^ 2 by omega), Nat.div_eq_of_lt (show z < 256 ^ 1 by omega)]
-  simp [Nat.toUInt8, uint8_ofNat_eq_iff]
+section Cells
 
-/-- **A tree node's prefix** is `P ‖ address`. -/
-theorem thPre_node {c0 t : E} {P : List UInt8} {l tree z j : ℕ}
-    (hc : SpTCell c0 t P l tree) (hz : z < 256) :
-    thPre c0 t (wordN (spNodeAddr z j)) =
-      P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.tree 0 z j := by
-  have hlt : spNodeAddr z j < 2 ^ 128 := by
-    simp only [spNodeAddr, spBeWord]
-    omega
-  rw [thPre, hc.c0, hc.t, List.append_assoc (P.take 16 ++ _), lane_take hlt, leBytes_nodeAddr hz]
-  have e0 : HashSig.bigEndian 4 0 = [0, 0, 0, 0] := rfl
-  rw [HashSig.address, e0]
-  conv_rhs => rw [← List.take_append_drop 16 P]
-  simp only [List.append_assoc, List.cons_append, List.nil_append]
+variable {c0 t : E} {P : List UInt8} {layer tree keyPair : ℕ}
 
-/-! ## The word as an `XOR` -/
+/-- **Word `1` with its type**. -/
+theorem SpCells.t_type (h : SpCells c0 t P layer tree keyPair) {ty : ℕ} (hty : ty < 256) :
+    firstBytes 18 (t + wordN (ty * 2 ^ 104)) = P.drop 16 ++ HashSig.bigEndian 1 layer ++
+      HashSig.bigEndian 8 tree ++ HashSig.bigEndian 1 ty ++ HashSig.bigEndian 4 keyPair := by
+  have hA : (P.drop 16 ++ HashSig.bigEndian 1 layer ++ HashSig.bigEndian 8 tree).length = 13 := by
+    simp [h.len, HashSig.bigEndian]
+  have hX : (HashSig.bigEndian 4 keyPair).length = 4 := by simp [HashSig.bigEndian]
+  rw [firstBytes_add, h.t, firstBytes_type hty, List.zipWith_append (by simp [hA]), List.zipWith_cons_cons]
+  conv_lhs => rw [← hA, zipWith_xor_zero, ← hX, zipWith_xor_zero]
+  simp [HashSig.bigEndian, Nat.toUInt8]
 
-/-- The word of an `XOR` is the sum of the words. -/
-theorem wordN_add_wordN (a b : ℕ) : wordN a + wordN b = wordN (a ^^^ b) := by
-  rw [wordN, wordN, wordN, word_add_word, Nat.xor_mod_two_pow]
-  congr 1
-  simp only [← Nat.shiftRight_eq_div_pow, Nat.shiftRight_xor_distrib]
+/-- **A row's first three words hold their bytes.** -/
+theorem SpCells.holds (h : SpCells c0 t P layer tree keyPair) {ty z : ℕ} (hty : ty < 256) (hz : z < 256) (v : ℕ) :
+    ThHolds c0 (t + wordN (ty * 2 ^ 104)) (wordN (adrsW z v)) :=
+  ⟨h.c0_holds, h.t_holds.add (wordHolds_wordN (by norm_num) (by norm_num; omega)), adrsW_holds hz v⟩
 
-theorem spBeWord_eq (v : ℕ) : spBeWord v = 2 ^ 48 * (v / 2 ^ 24 % 256 + v / 2 ^ 16 % 256 * 2 ^ 8 +
-    v / 2 ^ 8 % 256 * 2 ^ 16 + v % 256 * 2 ^ 24) := by
-  unfold spBeWord
-  ring
+/-- **A row's prefix is `P ‖ ADRS`**, of type `ty` and address words `z` and `v`. -/
+theorem SpCells.pre (h : SpCells c0 t P layer tree keyPair) {ty z : ℕ} (hty : ty < 256) (hz : z < 256) (v : ℕ) :
+    thPre c0 (t + wordN (ty * 2 ^ 104)) (wordN (adrsW z v)) = P ++ HashSig.address layer tree ty keyPair z v :=
+  thPre_address h.c0 (h.t_type hty) (adrsW_bytes hz v)
 
-/-- **A node's address word is the `XOR` of its parts**: `z` at byte `5` and `BE32(j)`. -/
-theorem spNodeAddr_eq_xor {z : ℕ} (hz : z < 256) (j : ℕ) : spNodeAddr z j = z * 2 ^ 40 ^^^ spBeWord j := by
-  rw [spNodeAddr, spBeWord_eq, Nat.xor_comm, two_pow_mul_xor (by omega)]
-  omega
+/-- A type-`0` row's words, a chain's: word `1` alone. -/
+theorem SpCells.holds_chain (h : SpCells c0 t P layer tree keyPair) {z : ℕ} (hz : z < 256) (v : ℕ) :
+    ThHolds c0 t (wordN (adrsW z v)) := ⟨h.c0_holds, h.t_holds, adrsW_holds hz v⟩
 
-theorem spp_xor_mul_two_pow (a b s : ℕ) : (a ^^^ b) * 2 ^ s = a * 2 ^ s ^^^ b * 2 ^ s := by
-  simp only [← Nat.shiftLeft_eq, Nat.shiftLeft_xor_distrib]
+theorem SpCells.pre_chain (h : SpCells c0 t P layer tree keyPair) {z : ℕ} (hz : z < 256) (v : ℕ) :
+    thPre c0 t (wordN (adrsW z v)) = P ++ HashSig.address layer tree 0 keyPair z v := by
+  have e := h.pre (ty := 0) (by norm_num) hz v
+  rwa [Nat.zero_mul, show wordN 0 = 0 from rfl, add_zero] at e
 
-/-- Four bytes at their places. -/
-theorem pack4_xor {x3 x2 x1 x0 y3 y2 y1 y0 : ℕ} (hx3 : x3 < 256) (hx2 : x2 < 256) (hx1 : x1 < 256)
-    (hy3 : y3 < 256) (hy2 : y2 < 256) (hy1 : y1 < 256) :
-    (x3 ^^^ y3) + (x2 ^^^ y2) * 2 ^ 8 + (x1 ^^^ y1) * 2 ^ 16 + (x0 ^^^ y0) * 2 ^ 24 =
-      (x3 + x2 * 2 ^ 8 + x1 * 2 ^ 16 + x0 * 2 ^ 24) ^^^ (y3 + y2 * 2 ^ 8 + y1 * 2 ^ 16 + y0 * 2 ^ 24) := by
-  have pk : ∀ a3 a2 a1 a0 : ℕ, a3 < 256 → a2 < 256 → a1 < 256 →
-      a3 + a2 * 2 ^ 8 + a1 * 2 ^ 16 + a0 * 2 ^ 24 = a0 * 2 ^ 24 ^^^ (a1 * 2 ^ 16 ^^^ (a2 * 2 ^ 8 ^^^ a3)) := by
-    intro a3 a2 a1 a0 h3 h2 h1
-    have s1 : 2 ^ 8 * a2 ^^^ a3 = 2 ^ 8 * a2 + a3 := two_pow_mul_xor (by omega)
-    have s2 : 2 ^ 16 * a1 ^^^ (2 ^ 8 * a2 + a3) = 2 ^ 16 * a1 + (2 ^ 8 * a2 + a3) := two_pow_mul_xor (by omega)
-    have s3 : 2 ^ 24 * a0 ^^^ (2 ^ 16 * a1 + (2 ^ 8 * a2 + a3)) = 2 ^ 24 * a0 + (2 ^ 16 * a1 + (2 ^ 8 * a2 + a3)) :=
-      two_pow_mul_xor (by omega)
-    rw [mul_comm a2, mul_comm a1, mul_comm a0, s1, s2, s3]
-    omega
-  have hs := spp_xor_mul_two_pow
-  rw [pk _ _ _ _ hx3 hx2 hx1, pk _ _ _ _ hy3 hy2 hy1, pk _ _ _ _ (Nat.xor_lt_two_pow (n := 8) hx3 hy3)
-    (Nat.xor_lt_two_pow (n := 8) hx2 hy2) (Nat.xor_lt_two_pow (n := 8) hx1 hy1), hs, hs, hs]
-  ac_rfl
+/-- **The prefix of a hash whose address words are zero**: the encoding's, a key's. -/
+theorem SpCells.pre_zero (h : SpCells c0 t P layer tree keyPair) {ty : ℕ} (hty : ty < 256) :
+    thPre c0 (t + wordN (ty * 2 ^ 104)) 0 = P ++ HashSig.address layer tree ty keyPair :=
+  h.pre hty (z := 0) (by norm_num) 0
 
-/-- **`BE32` distributes over `XOR`.** -/
-theorem spBeWord_xor (a b : ℕ) : spBeWord (a ^^^ b) = spBeWord a ^^^ spBeWord b := by
-  have h : ∀ k : ℕ, (a ^^^ b) / 2 ^ k % 256 = a / 2 ^ k % 256 ^^^ b / 2 ^ k % 256 := fun k => by
-    rw [show (256 : ℕ) = 2 ^ 8 from rfl, ← Nat.shiftRight_eq_div_pow, ← Nat.shiftRight_eq_div_pow,
-      ← Nat.shiftRight_eq_div_pow, Nat.shiftRight_xor_distrib, Nat.xor_mod_two_pow]
-  have h0 := h 0
-  simp only [pow_zero, Nat.div_one] at h0
-  rw [spBeWord_eq, spBeWord_eq, spBeWord_eq, h 24, h 16, h 8, h0, pack4_xor (Nat.mod_lt _ (by omega))
-    (Nat.mod_lt _ (by omega)) (Nat.mod_lt _ (by omega)) (Nat.mod_lt _ (by omega)) (Nat.mod_lt _ (by omega))
-    (Nat.mod_lt _ (by omega))]
-  rw [mul_comm (2 ^ 48), mul_comm (2 ^ 48), mul_comm (2 ^ 48), spp_xor_mul_two_pow]
+theorem SpCells.holds_zero (h : SpCells c0 t P layer tree keyPair) {ty : ℕ} (hty : ty < 256) :
+    ThHolds c0 (t + wordN (ty * 2 ^ 104)) 0 := h.holds hty (z := 0) (by norm_num) 0
+
+end Cells
+
+/-- **The address words of a node are linear in its second word**: the arms' pieces of a node's place,
+an arm's constant and the hinted words the other arms pin, add up to the node's. -/
+theorem wordN_adrsW_add {z : ℕ} (hz : z < 256) (a b : ℕ) :
+    wordN (adrsW z a) + wordN (adrsW 0 b) = wordN (adrsW z (a ^^^ b)) := by
+  rw [wordN_adrsW hz, wordN_adrsW hz, adrsW_zero, beW_xor, ← wordN_add, add_assoc]
 
 end
 end LeanVM.Guest.B1.Sig

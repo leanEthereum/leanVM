@@ -137,7 +137,7 @@ theorem callEval (hp : Placed code k)
     rw [← Nat.add_sub_assoc hstackDepth]
     exact hC.sb g (N := programEvaluateStack) (by decide)
   have hfo : ∀ o, o < 136 → (off (fb m0) o).toNat = vsb m0 + 17536 + o := fun o ho ↦ g.fo ho
-  have hwo : ∀ o, o < 801568 → (off (reg m0 .r8) o).toNat = (reg m0 .r8).toNat + o :=
+  have hwo : ∀ o, o < 1040000 → (off (reg m0 .r8) o).toNat = (reg m0 .r8).toNat + o :=
     fun o ho ↦ g.wo ho
   have hfm : NativeRustcVm.Mapped st1.data.dmem (fb m0) (128 + 8) :=
     Mapped.keeps g.fmapped hC.frame.kept
@@ -162,8 +162,8 @@ theorem callEval (hp : Placed code k)
       · as_aux_lemma =>
           refine ⟨⟨Mapped.keeps g.mB hC.frame.kept, ?_⟩, ?_⟩ <;>
             simp only [NativeRustcX64.Apart, NativeRustcX64.NoWrap, hsb] <;> omega
-      · have hsize : (bytecodePointOff + 8) + 24 * bus.bytecodePoint.size ≤ 801568 := by
-          rw [show bytecodePointOff + 8 = 149936 by decide +kernel]
+      · have hsize : (bytecodePointOff + 8) + 24 * bus.bytecodePoint.size ≤ 1040000 := by
+          rw [show bytecodePointOff + 8 = 375272 by decide +kernel]
           omega
         exact ⟨hC.readable g (by decide +kernel) hsize, hC.offStack g (by decide +kernel) hsize (by decide +kernel)⟩
       · exact ⟨hC.readable g (o := workLowOff) (n := 196608) (by decide) (by decide),
@@ -176,9 +176,9 @@ theorem callEval (hp : Placed code k)
       all_goals
         as_aux_lemma =>
           simp only [NativeRustcX64.Apart, h8n, hfo 48 (by decide),
-            show bytecodePointOff + 8 = 149936 by decide +kernel,
-            hwo 149936 (by decide), workLowOff, workScaledOff,
-            hwo 542296 (by decide), hwo 738904 (by decide)]
+            show bytecodePointOff + 8 = 375272 by decide +kernel,
+            hwo 375272 (by decide), workLowOff, workScaledOff,
+            hwo 789152 (by decide), hwo 985760 (by decide)]
           clear * - hwN hwS hbS hwb hbN hF h8 hsz
           omega
   refine call_then hpc1 hpe hpre fun st2 hpc2 hrsp2 hpost ↦ ?_
@@ -188,23 +188,23 @@ theorem callEval (hp : Placed code k)
   have hR2 : ∀ q, (NativeRustcVm.InRange (off (fb m0) 48) 32 q ∨
       NativeRustcVm.InRange (off (reg m0 .r8) workLowOff) (24 * lowCount) q ∨
       NativeRustcVm.InRange (off (reg m0 .r8) workScaledOff) NativeRustcVm.Field.scaledBytes q ∨
-      NativeRustcVm.InRange (stackBelow st1.data programEvaluateStack) programEvaluateStack q) → ChgS m0 80 workLowOff 801568 q := by
+      NativeRustcVm.InRange (stackBelow st1.data programEvaluateStack) programEvaluateStack q) → ChgS m0 80 workLowOff 1040000 q := by
     rintro q (hq | hq | hq | hq)
     · exact Or.inl (by have := g.inF (by decide) (by decide) hq; omega)
     · have hq' := g.inW (o := workLowOff) (n := 196608) (by decide) (by decide) hq
-      have : workLowOff + 196608 ≤ 801568 := by decide
+      have : workLowOff + 196608 ≤ 1040000 := by decide
       exact Or.inr (by omega)
     · have hq' := g.inW (o := workScaledOff) (n := 50688) (by decide) (by decide) hq
       have : workLowOff ≤ workScaledOff := by decide
-      have : workScaledOff + 50688 ≤ 801568 := by decide
+      have : workScaledOff + 50688 ≤ 1040000 := by decide
       exact Or.inr (by omega)
     · exact Or.inl (by have := hC.inS g (by decide) hq; omega)
   have hch' : NativeRustcVm.SameOutside st1.data.dmem st2.data.dmem _ := hch
-  have h2 : At m0 st2.data 24 := hC.ret g hsv hrsp2 hch' (L := 80) (lo := workLowOff) (hi := 801568)
+  have h2 : At m0 st2.data 24 := hC.ret g hsv hrsp2 hch' (L := 80) (lo := workLowOff) (hi := 1040000)
     (by decide) (by decide) fun q hq ↦ (hR2 q hq).chg
-  have hs2 : NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (ChgS m0 80 workLowOff 801568) :=
+  have hs2 : NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (ChgS m0 80 workLowOff 1040000) :=
     (hs1.trans (hch'.mono hR2)).mono fun _ h ↦ chgS_join (by decide) (by decide) h
-  have hsk2 : NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (Chg m0 80 workLowOff 801568) :=
+  have hsk2 : NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (Chg m0 80 workLowOff 1040000) :=
     hs2.mono fun _ h ↦ h.chg
   have hts2 : TStateAt st2.data.dmem (reg m0 .rdi) a s :=
     g.keepT hts (fun p hp ↦ hsv.2 p (hk1 p hp)) hs2 (by decide) (by decide)

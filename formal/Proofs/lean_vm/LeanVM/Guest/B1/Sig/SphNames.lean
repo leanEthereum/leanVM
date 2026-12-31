@@ -13,12 +13,11 @@ public import LeanVM.Guest.Ref.Lang
 # leanSPHINCS's names
 
 A reference function (`SphincsRef`, `SpLayerRef`) names the words of a guest function's variables.
-The hinted ones carry the signature (`SphincsSig`): its randomizer, its FORS secrets and siblings,
-its counters, its chain starts (`start k`, chain `i`'s at `k = 2 i, 2 i + 1`, hinted in one run),
-its siblings, and the key grids whose cells hold the chain ends a digit at its top leaves
-unwalked.
+The hinted ones carry the signature (`SphincsSig`): its randomizer, its counters, its FORS secrets
+and siblings, its chain starts, its siblings, and each layer's key's stream, whose words are the
+chain ends, those a digit at its top leaves unwalked among them.
 
-A run of cells `buf[k]` is the name `buf k`; a value is the two cells of its slot.
+A run of words `buf[k]` is the name `buf k`; a value of `20` bytes is one word (`wordValue`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -39,14 +38,12 @@ inductive SphName where
   | rnd (j : ℕ)
   /-- `junk[j]` (`sp_junk`): the digest's bits no window reads. -/
   | junk (j : ℕ)
-  /-- `edges[j]` (`sp_edges`): the key streams' edge words. -/
-  | edge (j : ℕ)
+  /-- `ctrs[l]` (`sp_ctr`): layer `l`'s counter, its four bytes in `K`. -/
+  | ctr (l : ℕ)
   /-- The output of the `r`-th `range_row`, and the range checks of `junk[1..4]`. -/
-  | spare (r j : ℕ)
+  | spare (r : ℕ)
   | rcj (i k : ℕ)
-  /-- `dg[j]`, the digest input's cells (`claim_cells`). -/
-  | dg (j : ℕ)
-  /-- `d[j]`, `H_msg`'s two output cells. -/
+  /-- `d[j]`, `H_msg`'s two output words. -/
   | d (j : ℕ)
   /-- `hx[j]`, the index's parts (`sp_index`); `wins[j]`, its windows in the exponent
   (`sp_index_windows`), and their range checks. -/
@@ -57,70 +54,55 @@ inductive SphName where
   its range check. -/
   | fw (i : ℕ)
   | rcf (i k : ℕ)
-  /-- `rv[j]`, the FORS key's first two values, and `rgrid[k]`, its stream's cells (`sp_roots` for
-  all but the last). -/
-  | rv (j : ℕ)
-  | rg (k : ℕ)
-  /-- FORS tree `ch`'s `sec[j]` (`sp_fors`), `sib[k]` (`sp_fors_sibs`), `fq[k]` (`sp_fors_q`) and
-  `cur[k]`. -/
-  | fsec (ch j : ℕ)
+  /-- `roots[k]`, the FORS key's stream, each word written by a tree's top node. -/
+  | roots (k : ℕ)
+  /-- FORS tree `ch`'s secret `sec[0]` (`sp_fors`), `sib[k]` (`sp_fors_sibs`), `fq[k]` (`sp_fors_q`)
+  and `cur[z]`, its node `z` below the root. -/
+  | fsec (ch : ℕ)
   | fsib (ch k : ℕ)
   | fq (ch k : ℕ)
-  | fcur (ch k : ℕ)
+  | fcur (ch z : ℕ)
   /-- A digest cell's accumulator `q` as step `s` writes it. -/
   | acc (q s : ℕ)
   /-- `rstates[j]`, the FORS key's states. -/
   | rst (j : ℕ)
-  /-- `signed0` to `signed2`: the slot layer `l` signs. -/
-  | signed (l j : ℕ)
-  /-- Layer `l`'s `sib[k]` (`sp_sibs`), `cur[k]`, and its call's returned slot `leaf[j]`. -/
+  /-- `signed0` to `signed2`: the word layer `l` signs. -/
+  | signed (l : ℕ)
+  /-- Layer `l`'s `sib[k]` (`sp_sibs`), `cur[z]`, `z ≥ 1`, and its call's returned word, the leaf. -/
   | sib (l k : ℕ)
-  | cur (l k : ℕ)
-  | leaf (l j : ℕ)
+  | cur (l z : ℕ)
+  | leaf (l : ℕ)
   /-- `q[k]` (`sp_top_q`). -/
   | q (k : ℕ)
   /-- A temporary of the reference function, numbered by its writer. -/
   | tmp (k : ℕ)
   deriving DecidableEq
 
-/-- The names of `sp_layer(c0, t, kp, signed0, signed1, tabs, last_lo, last_w)`. -/
+/-- The names of `sp_layer(c0, t, signed, ctr)`. -/
 inductive LName where
-  /-- The parameters `c0`, `t`, `kp`, `signed0`, `signed1`, `tabs`, `last_lo`, `last_w`. -/
+  /-- The parameters `c0`, `t`, `signed`, `ctr`. -/
   | c0
   | t
-  | kp
-  | m (j : ℕ)
-  | bb
-  | lo
-  | lw
-  /-- `ctr[j]` (`sp_ctr`), the counter's bytes in the exponent; their range checks and byte
-  words. -/
-  | ctr (j : ℕ)
-  | rcc (j k : ℕ)
-  | cbyte (j : ℕ)
-  /-- `enc[j]`, the encoding's two cells. -/
-  | enc (j : ℕ)
-  /-- `grid[k]`, the key's stream (`sp_stream`), all but its last cell. -/
+  | m
+  | ctr
+  /-- `enc[0]`, the encoding's word. -/
+  | enc
+  /-- `stream[k]`, the key's stream (`sp_stream`). -/
   | st (k : ℕ)
   /-- `digits[i]`, digit `i` in the exponent (`sp_digits`), and its range check. -/
   | dig (i : ℕ)
   | rc (i k : ℕ)
-  /-- `starts[k]`, every chain's hinted start (`wots_chain`): chain `i`'s at `k = 2 i, 2 i + 1`. -/
-  | start (k : ℕ)
-  /-- `vals[j]`, the key's first two values. -/
-  | vals (j : ℕ)
-  /-- Slot cell `u` of chain `i` in arm `v` of its digit's dispatch, `u ≥ 2`: each step's fresh
-  slot. -/
+  /-- `starts[i]`, chain `i`'s hinted start (`wots_chain`). -/
+  | start (i : ℕ)
+  /-- The value chain `i` reaches after `u ≥ 1` steps in arm `v` of its digit's dispatch. -/
   | cv (i v u : ℕ)
-  /-- `digit_product` and the encoding's cell after digit `i`. -/
+  /-- `digit_product` and `encoded` after digit `i`. -/
   | prod (i : ℕ)
   | encd (i : ℕ)
   /-- `states[j]`, the key's blocks' states. -/
   | state (j : ℕ)
-  /-- `leaf[j]`, the returned slot. -/
-  | leaf (j : ℕ)
-  /-- A temporary of the reference function, numbered by its writer. -/
-  | tmp (k : ℕ)
+  /-- `leaf[0]`, the returned word. -/
+  | leaf
   deriving DecidableEq
 
 end
