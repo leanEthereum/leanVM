@@ -12,7 +12,7 @@ open NativeRustcVm (Apart)
 open NativeVm.Transcript (Fits Disj)
 
 /-- `native_vm::WORK_WORDS`, the working area's ABI size. -/
-theorem workWords_val : workWords = 100196 := rfl
+theorem workWords_val : workWords = 130000 := rfl
 
 theorem EntryPre.checked {mem : Mem 64} {ctx : UInt64} {a : Areas} {bytes : List UInt8}
     {words : List UInt64} {pub : Vector UInt64 4} (h : EntryPre mem ctx a bytes words pub)

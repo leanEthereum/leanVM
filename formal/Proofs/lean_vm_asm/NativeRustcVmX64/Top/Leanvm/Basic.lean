@@ -58,7 +58,7 @@ theorem cond_b0 [Labels] (env : Env) {x y : BitVec 64} (hx : env.load 1 24 8 = x
 
 /-- `b1`: the working area's count below `WORK_WORDS`. -/
 theorem cond_b1 [Labels] (env : Env) {x : BitVec 64} (hx : env.load 1 72 8 = x) :
-    (SBool.cmp .ult .W64 (.load 1 72 8) (.lit 100196)).eval env = decide (x.toNat < 100196) := by
+    (SBool.cmp .ult .W64 (.load 1 72 8) (.lit 130000)).eval env = decide (x.toNat < 130000) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, hx, BitVec.ult, BitVec.toNat_ofNat]
   rfl
 

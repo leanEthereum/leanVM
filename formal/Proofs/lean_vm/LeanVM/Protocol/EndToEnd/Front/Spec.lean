@@ -218,7 +218,7 @@ theorem frontErrors (hs : s.Admissible prog) (hL : L ≤ 2 ^ 12) :
       (Nat.add_le_add_right (μBus_le_of_admissible hs) 2))).trans (by norm_num)
   have habε : abError (leanIsaInstance prog s) L ≤ εmsg := le_εmsg hab hμ
   refine ⟨habε.trans_lt εmsg_lt_one, by rwa [add_zero], le_εmsg (roundError_eq L 4) (by omega),
-    ?_, ?_, le_εmsg (roundError_eq L 3) (by omega), le_εmsg (errE_eq L 63) (by omega), ?_,
+    ?_, ?_, le_εmsg (roundError_eq L 3) (by omega), le_εmsg (errE_eq L 162) (by omega), ?_,
     le_εmsg (errE_eq L 92) (by omega), le_εmsg (errE_eq L 3) (by omega), ?_⟩
   · rw [interpLead_eq, Nat.cast_two, unitError_eq, lambdaError_eq, ← Nat.cast_two,
       mul_div_card, div_card_add]

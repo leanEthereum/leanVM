@@ -66,7 +66,7 @@ theorem callVso (hp : Placed code k)
     (hC.stackArg_written hm1 (by decide) hw16).trans (wptr workScalesOff)
   have ea2 : stackArg st1.data 2 = off (reg m0 .r8) workWhirOff :=
     (hC.stackArg_written hm1 (by decide) hw24).trans (wptr workWhirOff)
-  have hsW : ∀ {o n : Nat}, o + n ≤ 801568 → NativeRustcVm.Layout.Same st.data.dmem st1.data.dmem
+  have hsW : ∀ {o n : Nat}, o + n ≤ 1040000 → NativeRustcVm.Layout.Same st.data.dmem st1.data.dmem
       (off (reg m0 .r8) o) n := fun hn ↦ g.keep (hs1.mono fun _ hq ↦ hq.chg) (by decide) hn (Or.inr (Nat.zero_le _))
   have hts1 := g.keepT hts hk1 hs1 (by decide) (by decide)
   have hL1 := NativeRustcVm.Tables.LayoutWAt.of_same hL (hsW (by decide))
@@ -83,19 +83,19 @@ theorem callVso (hp : Placed code k)
     rw [ha8, tstateBytes_eq]
     have := g.tS
     omega
-  have hargW : ∀ {o n : Nat}, o < 801568 → o + n ≤ 801568 →
+  have hargW : ∀ {o n : Nat}, o < 1040000 → o + n ≤ 1040000 →
       Apart (rspOf st1.data + 8#64) 24 (off (reg m0 .r8) o) n := fun ho hn ↦ by
     unfold Apart
     rw [ha8, g.wo ho]
     have := g.wS
     omega
-  have hin : ∀ {o n : Nat}, o < 801568 → o + n ≤ workScalesOff →
+  have hin : ∀ {o n : Nat}, o < 1040000 → o + n ≤ workScalesOff →
       WhirIn st1.data (off (reg m0 .r8) o) n verifyStackedOpeningStack ∧
       Apart (off (reg m0 .r8) o) n (reg m0 .rdi) tstateBytes ∧
       Apart (off (reg m0 .r8) o) n (off (reg m0 .r8) workWhirOff) whirBytes ∧
       Apart (off (reg m0 .r8) o) n (off (reg m0 .r8) workScalesOff) scalesBytes :=
     fun ho hn ↦ by
-      have hb : workScalesOff ≤ 801568 := by decide
+      have hb : workScalesOff ≤ 1040000 := by decide
       have hw : workScalesOff ≤ workWhirOff := by decide
       exact ⟨⟨hC.readable g ho (by omega), hC.offStack g ho (by omega) hN⟩,
         g.apartWT ho (by omega), g.apartW ho (by decide) (Or.inl (by omega)),

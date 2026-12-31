@@ -112,7 +112,7 @@ theorem call5 (hp : Placed code k)
     · exact wr_t g hq
     · exact wr_w g (o := 159480) (n := 24144) (by decide) (by decide) hq
     · exact wr_stk h1 g hN hq
-  have hsW : ∀ {o n : Nat}, o < 801568 → o + n ≤ 801568 →
+  have hsW : ∀ {o n : Nat}, o < 1040000 → o + n ≤ 1040000 →
       (o + n ≤ 159480 ∨ 183624 ≤ o) →
       NativeRustcVm.Layout.Same st1.data.dmem st2.data.dmem
         (m0.regs.X4.toBitVec + BitVec.ofNat 64 o) n := fun ho hn hle ↦

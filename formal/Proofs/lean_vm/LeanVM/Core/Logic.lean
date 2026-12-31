@@ -59,21 +59,9 @@ variable {κ : ℕ} (prog : LeanIsaProgram) (L : MemoryImage κ)
 /-- The run from `r` halts after exactly `k` steps. -/
 def Safe (k : ℕ) (r : Registers K) : Prop := run prog L k r = some (Registers.final prog)
 
-/-- **What a `KECCAK` writes** at frame `fp`, its output run at `fp[out]`, of its output `output`:
-under a placed write at byte `2c` the output's value at byte `2c` of its `placedCells c` cells from
-`fp[out]` (`placedBytes`), each with a zero limb `2`; otherwise the first `written` cells of the
-output in the layout `outOdd` (`cellsOfState`) (`executeWith`). -/
-def KeccakWritesAt (fp : K) (out : ℕ) (f : KeccakFlags) (output : KeccakState) : Prop :=
-  match f.place with
-  | some c => ∃ ws, (List.range (placedCells c)).mapM
-        (fun k ↦ L.read (fp * addressOfIndex (out + k))) = some ws ∧
-      (∀ x ∈ ws, x.limb 2 = 0) ∧ placedBytes c ws = outputValue output
-  | none => ∀ c : Fin 13, c.val < f.written →
-      L.read (fp * addressOfIndex (out + c.val)) = some (cellsOfState output f.outOdd c)
-
 /-- What a non-`JUMP` instruction at frame `fp` checks of the memory. A `KECCAK` reads its
-seventeen cells `cells`, forms its input (`keccakInput`), and writes Keccak-f[1600] of it
-(`KeccakWritesAt`). -/
+thirteen words `cells`, forms its input (`keccakInput`), and writes the words of Keccak-f[1600] of it from
+`fp[out]` on (`keccakWritten`). -/
 def Holds (fp : K) : OffsetInstruction → Prop
   | .xor a b c => ∃ vA vB, L.read (fp * addressOfIndex a) = some vA ∧ L.read (fp * addressOfIndex b) = some vB ∧
       L.read (fp * addressOfIndex c) = some (vA + vB)
@@ -83,10 +71,13 @@ def Holds (fp : K) : OffsetInstruction → Prop
   | .deref o1 o2 o3 => ∃ p v3, L.read (fp * addressOfIndex o1) = some p ∧ IsInK p ∧
       L.read (fp * addressOfIndex o3) = some v3 ∧ L.read (p.limb 0 * addressOfIndex o2) = some v3
   | .jump .. => False
-  | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f => ∃ cells : Fin 17 → E,
-      (∀ c : Fin 17,
-        L.read (fp * addressOfIndex (keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1 c.val)) = some (cells c)) ∧
-      ∃ input, keccakInput f cells = some input ∧ KeccakWritesAt L fp out f (keccakF1600 input)
+  | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out f => ∃ cells : Fin 13 → E,
+      (∀ c : Fin 13,
+        L.read (fp * addressOfIndex (keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 cap c.val)) = some (cells c)) ∧
+      ∃ input, keccakInput f.read cells = some input ∧
+        ∀ k : Fin 13, k.val < (keccakWritten f.write (keccakF1600 input)).length →
+          L.read (fp * addressOfIndex (out + k.val)) =
+            some ((keccakWritten f.write (keccakF1600 input)).getD k.val 0)
 
 /-- What a `JUMP fp[oc], fp[od], fp[of]` at `(g^pc, fp)` checks, and where it goes. -/
 def JumpsTo (pc : ℕ) (fp : K) (oc od of : ℕ) (r : Registers K) : Prop :=
@@ -168,7 +159,7 @@ theorem readCellsFold_eq_some_iff {n : ℕ} (read : K → Option E) (fp : K) (of
           · simp [h, hm, hz c' h hm]
 
 /-- `readCells` reads every cell. -/
-theorem readCells_eq_some_iff (read : K → Option E) (fp : K) (offset : Fin 17 → K) (f : Fin 17 → E) :
+theorem readCells_eq_some_iff (read : K → Option E) (fp : K) (offset : Fin 13 → K) (f : Fin 13 → E) :
     readCells read fp offset = some f ↔ ∀ c, read (fp * offset c) = some (f c) := by
   unfold readCells
   exact (readCellsFold_eq_some_iff read fp offset _ f).trans (by simp)
@@ -218,15 +209,12 @@ theorem execute_iff_holds {pc : ℕ} {fp : K} {ins : OffsetInstruction} (hj : in
       exact ⟨⟨p, v3, hp, hpK, h3, hv ▸ h2⟩, rfl⟩
     · rintro ⟨⟨p, v3, hp, hpK, h3, h2⟩, rfl⟩
       exact ⟨p, hp, hpK, v3, h3, _, h2, rfl, rfl⟩
-  | keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
-    simp only [execute, executeWith, OffsetInstruction.toLeanIsaInstruction, Holds, KeccakWritesAt]
-    cases f.place <;>
-      simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, guard_eq_some_iff,
-        readCells_eq_some_iff, keccakInputCellOffset_gpow, keccakOutOffset_gpow, hnext,
-        Option.pure_def, Option.some.injEq, exists_const]
-    all_goals
-      simp only [exists_and_right, ← and_assoc]
-      exact and_congr_right fun _ ↦ eq_comm
+  | keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out f =>
+    simp only [execute, executeWith, OffsetInstruction.toLeanIsaInstruction, Holds, Option.bind_eq_bind,
+      Option.bind_eq_some_iff, guard_eq_some_iff, readCells_eq_some_iff, keccakInputCellOffset_gpow,
+      keccakOutOffset_gpow, hnext, Option.pure_def, Option.some.injEq, exists_const]
+    simp only [exists_and_right, ← and_assoc]
+    exact and_congr_right fun _ ↦ eq_comm
 
 /-- A `JUMP` executes exactly when its reads are in `K`, to where `JumpsTo` says. -/
 theorem execute_jump_iff {pc : ℕ} {fp : K} {oc od of : ℕ} {r : Registers K} :
