@@ -144,11 +144,11 @@ theorem wordBit_keccakFlagWord (f : KeccakFlags) (k : ℕ) :
   have hw := f.write.isLt
   have hlt : 2 ^ f.read.val < 2 ^ (8 + f.write.val) := Nat.pow_lt_pow_right (by decide) (by omega)
   have hn : (keccakFlagWord f).lane.toNat = 2 ^ (8 + f.write.val) ||| 2 ^ f.read.val := by
-    have h22 : 2 ^ (8 + f.write.val) ≤ 2 ^ 21 := Nat.pow_le_pow_right (by decide) (by omega)
+    have hw : 2 ^ (8 + f.write.val) ≤ 2 ^ 22 := Nat.pow_le_pow_right (by decide) (by omega)
     have h := Nat.two_pow_add_eq_or_of_lt hlt 1
     rw [mul_one] at h
     rw [← h, Nat.add_comm]
-    exact UInt64.toNat_ofNat_of_lt' (lt_of_lt_of_le (b := 2 ^ 22) (by omega) (by decide))
+    exact UInt64.toNat_ofNat_of_lt' (lt_of_lt_of_le (b := 2 ^ 23) (by omega) (by decide))
   rw [wordBit, hn, ← Nat.testBit_eq_decide_div_mod_eq, Nat.testBit_or, Nat.testBit_two_pow,
     Nat.testBit_two_pow, keccakFlagBit, Bool.or_comm]
   simp only [eq_comm]
