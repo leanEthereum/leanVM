@@ -260,25 +260,39 @@ fn round<S: Lane, const ROWS: usize>(a: &[S; STATE_LANES], out: &mut [S; STATE_L
 pub(crate) fn permute<S: Lane>(a: &mut [S; STATE_LANES]) {
     let mut c = parities(a);
     for &rc in &RC {
-        let d = theta(&c);
-        let rows = [
-            pi_row(a, &d, 0),
-            pi_row(a, &d, 1),
-            pi_row(a, &d, 2),
-            pi_row(a, &d, 3),
-            pi_row(a, &d, 4),
-        ];
-        for (y, &row) in rows.iter().enumerate() {
-            chi_row(a, &mut c, y, row, rc);
-        }
+        round(a, &mut c, rc);
     }
 }
 
-/// The whole [`permute`]: every lane comes out permuted, which covers the first row the callers read.
+/// One round in place, `c` holding the column parities of `a` on entry and on exit.
+#[cfg(not(target_arch = "x86_64"))]
+#[inline(always)]
+fn round<S: Lane>(a: &mut [S; STATE_LANES], c: &mut [S; 5], rc: u64) {
+    let d = theta(c);
+    let rows = [
+        pi_row(a, &d, 0),
+        pi_row(a, &d, 1),
+        pi_row(a, &d, 2),
+        pi_row(a, &d, 3),
+        pi_row(a, &d, 4),
+    ];
+    for (y, &row) in rows.iter().enumerate() {
+        chi_row(a, c, y, row, rc);
+    }
+}
+
+/// [`permute`] where only the first row of the result is read, as a digest, a grind's lane or a challenge reads it:
+/// lanes `0..5` come out permuted, the others are left stale. The last round computes that row alone.
 #[cfg(not(target_arch = "x86_64"))]
 #[inline(always)]
 pub(crate) fn permute_first_row<S: Lane>(a: &mut [S; STATE_LANES]) {
-    permute(a);
+    let mut c = parities(a);
+    for &rc in &RC[..RC.len() - 1] {
+        round(a, &mut c, rc);
+    }
+    let d = theta(&c);
+    let row = pi_row(a, &d, 0);
+    chi_row(a, &mut c, 0, row, RC[RC.len() - 1]);
 }
 
 /// One state: the scalar permutation, and the batched one where no vector backend applies.
