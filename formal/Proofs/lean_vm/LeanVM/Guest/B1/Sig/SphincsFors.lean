@@ -8,12 +8,11 @@ module
 
 public import LeanVM.Guest.B1.Sig.KeyStream
 public import LeanVM.Guest.B1.Sig.ChainRows
-public import LeanVM.Guest.B1.Sig.SpDigestBits
+public import LeanVM.Guest.B1.Sig.SpIndex
 public import LeanVM.Guest.B1.Sig.SpRows
 public import LeanVM.Guest.B1.Sig.SpTop
 public import LeanVM.Guest.B1.Sig.SpVerifyParts
 public import LeanVM.Guest.B1.Sig.SphincsVerify
-public import LeanVM.Guest.B1.Sig.Codeword
 import LeanVM.Core.Value.Tower
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
@@ -196,28 +195,14 @@ theorem spf_high_arm {ch b hb : ℕ} {P : List UInt8} {tree leaf : ℕ} (hA : Sp
 
 /-! ## The dispatches -/
 
-/-- FORS window `i`'s arm, below `SP_FORS_ARMS`. -/
-noncomputable def spfArm (ρ : SphName → E) (i : ℕ) : ℕ := logG (ρ (.fw i)) spArms
-
-/-- **A dispatch takes the arm of its word**, below `n ≤ 256`. -/
-theorem spf_match_arm {X : Type} {rd : Reader} {ρ : X → E} {x : X} {n : ℕ} (hn : n ≤ 256)
-    {f : ℕ → List (Cmd X)} (h : Cmd.Sat rd ρ (.match_ (.v x) ((List.range n).map f))) :
-    logG (ρ x) n < n ∧ Cmd.SatList rd ρ (f (logG (ρ x) n)) := by
-  obtain ⟨i, hi, e, hs⟩ := (Cmd.satArms_iff 0 _).mp h
-  simp only [List.length_map, List.length_range] at hi
-  simp only [Tm.eval, Nat.zero_add] at e
-  have hk : logG (ρ x) n = i := logG_eq hi (by omega) e
-  rw [hk]
-  exact ⟨hi, by simpa using hs⟩
-
 /-- **A FORS tree's dispatches**: the arms of its two halves, and their commands. -/
 theorem spf_tree_arms {ch : ℕ} (h : Cmd.SatList rd ρ (spForsTree ch)) :
-    spfArm ρ (2 * ch) < 32 ∧ spfArm ρ (2 * ch + 1) < 32 ∧
-      Cmd.SatList rd ρ (spForsLowArm ch (spfArm ρ (2 * ch))) ∧
-      Cmd.SatList rd ρ (spForsHighArm ch (spfArm ρ (2 * ch + 1))) := by
+    spFwArm ρ (2 * ch) < 32 ∧ spFwArm ρ (2 * ch + 1) < 32 ∧
+      Cmd.SatList rd ρ (spForsLowArm ch (spFwArm ρ (2 * ch))) ∧
+      Cmd.SatList rd ρ (spForsHighArm ch (spFwArm ρ (2 * ch + 1))) := by
   simp only [spForsTree, Cmd.satList_cons, Cmd.satList_nil, and_true] at h
-  obtain ⟨hlo, hl⟩ := spf_match_arm (by decide) h.1
-  obtain ⟨hho, hh⟩ := spf_match_arm (by decide) h.2
+  obtain ⟨hlo, hl⟩ := sp_match_arm (by decide) h.1
+  obtain ⟨hho, hh⟩ := sp_match_arm (by decide) h.2
   exact ⟨hlo, hho, hl, hh⟩
 
 /-- **A FORS tree reaches its root**: the leaf over the hinted secret at the arms' leaf index `32 hb + b`
@@ -226,13 +211,13 @@ into the FORS key's stream. -/
 theorem sp_fors_tree {ch : ℕ} {P : List UInt8} {tree leaf : ℕ} (hA : SpForsCells ρ P tree leaf)
     (hs : Cmd.SatList rd ρ (spForsTree ch)) :
     Id.run (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 P tree leaf ch 0
-        (32 * spfArm ρ (2 * ch + 1) + spfArm ρ (2 * ch)) (spfSec ρ ch)) = spfNode ρ ch 0 ∧
+        (32 * spFwArm ρ (2 * ch + 1) + spFwArm ρ (2 * ch)) (spfSec ρ ch)) = spfNode ρ ch 0 ∧
     Id.run (Sphincs.OverPermutation.climb (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 P tree leaf ch)
-        (spfNode ρ ch 0) (32 * spfArm ρ (2 * ch + 1) + spfArm ρ (2 * ch))
+        (spfNode ρ ch 0) (32 * spFwArm ρ (2 * ch + 1) + spFwArm ρ (2 * ch))
         ((List.range Sphincs.forsTreeHeight).map (spfSib ρ ch))) = spfRoot ρ ch := by
   obtain ⟨hb, hh, hlo, hhi⟩ := spf_tree_arms hs
-  generalize spfArm ρ (2 * ch) = b at hb hlo ⊢
-  generalize spfArm ρ (2 * ch + 1) = hb' at hh hhi ⊢
+  generalize spFwArm ρ (2 * ch) = b at hb hlo ⊢
+  generalize spFwArm ρ (2 * ch + 1) = hb' at hh hhi ⊢
   simp only [spForsLowArm, Cmd.satList_append] at hlo
   simp only [spForsHighArm, Cmd.satList_append] at hhi
   obtain ⟨hfq, hhigh⟩ := spf_high_arm hA hb hhi.1
@@ -276,15 +261,15 @@ theorem sp_fors_sound (hts : Cmd.SatList rd ρ (unroll 0 spTrees spForsTree)) (h
     {P : List UInt8} {tree leaf : ℕ} (hA : SpForsCells ρ P tree leaf) :
     wordValue (ρ (.signed 0)) =
       Id.run (Sphincs.OverPermutation.forsPublicKeyFromSignature (m := Id) keccakF1600 P tree leaf
-        (spIndicesN (spfArm ρ)) (spForsBytes ρ)) := by
+        (spIndicesN (spFwArm ρ)) (spForsBytes ρ)) := by
   have hch : Sphincs.OverPermutation.chunks (spForsBytes ρ) ((Sphincs.forsTreeHeight + 1) * HashSig.valueBytes) =
       (List.range 17).map (spfOpen ρ) :=
     chunks_flatMap (f := spfOpen ρ) (by decide) length_spfOpen 17
   have hroot : ∀ ch < 17, Id.run (do
       let lh ← Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 P tree leaf ch 0
-        (32 * spfArm ρ (2 * ch + 1) + spfArm ρ (2 * ch)) ((spfOpen ρ ch).take HashSig.valueBytes)
+        (32 * spFwArm ρ (2 * ch + 1) + spFwArm ρ (2 * ch)) ((spfOpen ρ ch).take HashSig.valueBytes)
       Sphincs.OverPermutation.climb (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 P tree leaf ch) lh
-        (32 * spfArm ρ (2 * ch + 1) + spfArm ρ (2 * ch))
+        (32 * spFwArm ρ (2 * ch + 1) + spFwArm ρ (2 * ch))
         (Sphincs.OverPermutation.chunks ((spfOpen ρ ch).drop HashSig.valueBytes) HashSig.valueBytes)) = spfRoot ρ ch := by
     intro ch hc
     obtain ⟨h0, h1⟩ := sp_fors_tree hA ((Cmd.satList_unroll _ _ _).mp hts ch (Nat.zero_le _) hc)
@@ -293,7 +278,7 @@ theorem sp_fors_sound (hts : Cmd.SatList rd ρ (unroll 0 spTrees spForsTree)) (h
       chunks_flatMap (f := spfSib ρ ch) (k := HashSig.valueBytes) (by decide) (fun _ => length_wordValue _),
       Id.run_bind, h0]
     exact h1
-  have hroots : Id.run (((spIndicesN (spfArm ρ)).zip (Sphincs.OverPermutation.chunks (spForsBytes ρ)
+  have hroots : Id.run (((spIndicesN (spFwArm ρ)).zip (Sphincs.OverPermutation.chunks (spForsBytes ρ)
       ((Sphincs.forsTreeHeight + 1) * HashSig.valueBytes))).zipIdx.mapM fun (x : (ℕ × List UInt8) × ℕ) => do
         let lh ← Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 P tree leaf x.2 0 x.1.1 (x.1.2.take HashSig.valueBytes)
         Sphincs.OverPermutation.climb (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 P tree leaf x.2) lh x.1.1
@@ -319,7 +304,7 @@ theorem sp_fors_sound_ref (hs : Cmd.SatList rd ρ sphincsRef) {P : List UInt8} {
     (hA : SpForsCells ρ P tree leaf) :
     wordValue (ρ (.signed 0)) =
       Id.run (Sphincs.OverPermutation.forsPublicKeyFromSignature (m := Id) keccakF1600 P tree leaf
-        (spIndicesN (spfArm ρ)) (spForsBytes ρ)) :=
+        (spIndicesN (spFwArm ρ)) (spForsBytes ρ)) :=
   sp_fors_sound (spf_ref_parts hs).1 (spf_ref_parts hs).2 hA
 
 end
