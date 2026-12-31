@@ -132,7 +132,7 @@ theorem verify_keccak_completeAtBE_fs {κ : ℕ}
     omega
   intro fp
   obtain ⟨n, Lown, rets, Lout, Ldem, hn, ⟨⟨L₂, rfl⟩, rfl, rfl⟩, hw, hd, hr⟩ := H fp
-  refine ⟨n, L₂ ++ Lown, _, D.Lret cert fp, hn.trans hB, ⟨fp + cert fn_idx% «verify_keccak» (.n (slP 726 15)), by rw [← hsim.squeeze], ?_⟩, ?_, ?_, ?_⟩
+  refine ⟨n, L₂ ++ Lown, _, D.Lret cert fp, hn.trans hB, ⟨fp + cert fn_idx% «verify_keccak» (.n (slP 680 15)), by rw [← hsim.squeeze], ?_⟩, ?_, ?_, ?_⟩
   · simp [VkData.Lret, hsim.perm, Fs.squeeze]
   · simpa only [List.append_assoc] using hw
   · simpa only [List.append_assoc] using hd
