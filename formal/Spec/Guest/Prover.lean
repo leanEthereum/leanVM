@@ -497,10 +497,10 @@ def leanPcsClaimHints (n : Nat) (bytes : Bytes) : List (String × Entry) :=
     (List.range (n + 1)).map fun k ↦
       ("lean_pcs_elem", [LeanPcs.elementOfBytes ((bytes.drop (42 + 24 * k)).take 24)])
 
-/-- A node `d` of a leanPCS tree as the guest's cap holds it: `(0, d₀)`, `(d₁, d₂)`, `(d₃, d₄)`,
+/-- A node `d` of a leanPCS tree as the guest's cap holds it: `(d₀, 0)`, `(d₁, d₂)`, `(d₃, d₄)`,
 each pair a cell's limbs `0` and `1`. -/
 def leanPcsNodeCells (d : LeanPcs.Digest320) : Entry :=
-  [E.ofLimbs 0 (K.ofLane d[0]) 0, E.ofLimbs (K.ofLane d[1]) (K.ofLane d[2]) 0,
+  [E.ofLimbs (K.ofLane d[0]) 0 0, E.ofLimbs (K.ofLane d[1]) (K.ofLane d[2]) 0,
     E.ofLimbs (K.ofLane d[3]) (K.ofLane d[4]) 0]
 
 /-- A sibling `d` of a path as the guest hashes it (`shake_levels`): `(d₀, d₁)`, `(d₄, 0)`,

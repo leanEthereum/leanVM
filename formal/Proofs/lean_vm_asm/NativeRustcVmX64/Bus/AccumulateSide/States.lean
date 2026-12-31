@@ -23,7 +23,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm
 abbrev F : Nat := 288
 
 def slots : Slots :=
-  [(280, .rbp), (272, .r15), (264, .r14), (256, .r13), (637, .r12), (240, .rbx)]
+  [(280, .rbp), (272, .r15), (264, .r14), (256, .r13), (248, .r12), (240, .rbx)]
 
 def argAliases : List (Sym × Nat × Int) :=
   (List.range 10).map fun i ↦ (.ptr 0 ((296 + 8 * i : Nat) : Int), 1, ((8 * i : Nat) : Int))

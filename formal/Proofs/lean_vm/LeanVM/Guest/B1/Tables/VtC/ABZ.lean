@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Tables.VtC.ABS
 public import LeanVM.Guest.B1.Tables.VtC.ZSetup
+import LeanVM.Guest.LitRef
 import LeanVM.Guest.B1.Tables.Kids.Loop10R
 import LeanVM.Guest.B1.Tables.Vt.AsmRun
 import LeanVM.Guest.B1.KeccakGkr.LoopRuns
@@ -65,7 +66,7 @@ variable (H : VtHonest) (B : VtBases)
 
 set_option maxRecDepth 100000 in
 /-- The table sumcheck's own buffers' words. -/
-theorem ownW_getD_Z (tr : ℕ → E) {k : ℕ} (_hk : k < 4) : (H.ownW B tr).getD (127 + k) [] =
+theorem ownW_getD_Z (tr : ℕ → E) {k : ℕ} (_hk : k < 4) : (H.ownW B tr).getD (lit% vtOwnZ + k) [] =
     [(zcRoundsW tr H.Sz H.target (vtCurZ B) H.xsR H.n).take 105 ++
         List.replicate (105 - 3 * (H.n + 1)) 0,
       (zcCprodW H.Sz H.target H.xsR H.n).take 35 ++ List.replicate (35 - (H.n + 1)) 0,
@@ -117,30 +118,30 @@ variable {H : VtHonest} {B : VtBases} {cert : FnId → V → ℕ} {fs : FnId →
 local notation "σh" => vtσ rd (vtWb H cert fs fp) (H.args B)
 
 theorem VtMem.ownZ (M : VtMem H B cert fs S₀ fp fps rd) {k : ℕ} (hk : k < 4) :
-    ReadsAt rd (ptr (H.ownJ fs fp (127 + k))) ([(zcRoundsW (vtTr fs cert fp (fps.getD 125 0)) H.Sz H.target
+    ReadsAt rd (ptr (H.ownJ fs fp (lit% vtOwnZ + k))) ([(zcRoundsW (vtTr fs cert fp (fps.getD lit% vtNPre 0)) H.Sz H.target
         (vtCurZ B) H.xsR H.n).take 105 ++ List.replicate (105 - 3 * (H.n + 1)) 0,
       (zcCprodW H.Sz H.target H.xsR H.n).take 35 ++ List.replicate (35 - (H.n + 1)) 0,
       (zcRkW H.Sz H.target H.xsR H.n).take 34 ++ List.replicate (34 - H.n) 0,
       ((List.range (H.n + 1)).map (prefixProd 1 H.chiW ((H.point.map (1 + ·)).take H.n))).take 35 ++
         List.replicate (35 - (H.n + 1)) 0].getD k []) := by
-  have := M.ownR (j := 127 + k) (by omega)
+  have := M.ownR (j := lit% vtOwnZ + k) (by omega)
   rwa [VtHonest.ownF, H.ownW_getD_Z B _ hk] at this
 
 theorem VtMem.zR (M : VtMem H B cert fs S₀ fp fps rd) (hn : H.n < 31) :
-    ReadsAt rd (ptr (H.ownJ fs fp 127))
-      (zcRoundsW (vtTr fs cert fp (fps.getD 125 0)) H.Sz H.target (vtCurZ B) H.xsR H.n) :=
+    ReadsAt rd (ptr (H.ownJ fs fp lit% vtOwnZ))
+      (zcRoundsW (vtTr fs cert fp (fps.getD lit% vtNPre 0)) H.Sz H.target (vtCurZ B) H.xsR H.n) :=
   vt_reads_unpad (M.ownZ (k := 0) (by norm_num)) (by rw [zcRoundsW_len]; omega)
 
 theorem VtMem.zC (M : VtMem H B cert fs S₀ fp fps rd) (hn : H.n < 31) :
-    ReadsAt rd (ptr (H.ownJ fs fp 128)) (zcCprodW H.Sz H.target H.xsR H.n) :=
+    ReadsAt rd (ptr (H.ownJ fs fp lit% (vtOwnZ + 1))) (zcCprodW H.Sz H.target H.xsR H.n) :=
   vt_reads_unpad (M.ownZ (k := 1) (by norm_num)) (by simp [zcCprodW]; omega)
 
 theorem VtMem.zK (M : VtMem H B cert fs S₀ fp fps rd) (hn : H.n < 31) :
-    ReadsAt rd (ptr (H.ownJ fs fp 129)) (zcRkW H.Sz H.target H.xsR H.n) :=
+    ReadsAt rd (ptr (H.ownJ fs fp lit% (vtOwnZ + 2))) (zcRkW H.Sz H.target H.xsR H.n) :=
   vt_reads_unpad (M.ownZ (k := 2) (by norm_num)) (by simp [zcRkW]; omega)
 
 theorem VtMem.zP (M : VtMem H B cert fs S₀ fp fps rd) (hn : H.n < 31) :
-    ReadsAt rd (ptr (H.ownJ fs fp 130))
+    ReadsAt rd (ptr (H.ownJ fs fp lit% (vtOwnZ + 3)))
       ((List.range (H.n + 1)).map (prefixProd 1 H.chiW ((H.point.map (1 + ·)).take H.n))) :=
   vt_reads_unpad (M.ownZ (k := 3) (by norm_num)) (by simp; omega)
 
@@ -153,32 +154,32 @@ theorem VtMem.z1 (M : VtMem H B cert fs S₀ fp fps rd) :
 theorem VtMem.chi (M : VtMem H B cert fs S₀ fp fps rd) : ReadsAt rd (ptr B.chi) H.chiW :=
   M.linR (q := (B.chi, H.chiW)) (by simp [VtHonest.linLAt, VtHonest.linL])
 
-theorem vtAllocVars_Z : vtAllocVars.getD 127 0 = (val% «verify_tables» "zc_rounds") ∧ vtAllocVars.getD 128 0 =
+theorem vtAllocVars_Z : vtAllocVars.getD lit% vtOwnZ 0 = (val% «verify_tables» "zc_rounds") ∧ vtAllocVars.getD lit% (vtOwnZ + 1) 0 =
     (val% «verify_tables» "zc_cprod") ∧
-    vtAllocVars.getD 129 0 = (val% «verify_tables» "zc_rk") ∧ vtAllocVars.getD 130 0 = (val% «verify_tables» "zc_peq") ∧
+    vtAllocVars.getD lit% (vtOwnZ + 2) 0 = (val% «verify_tables» "zc_rk") ∧ vtAllocVars.getD lit% (vtOwnZ + 3) 0 = (val% «verify_tables» "zc_peq") ∧
     vtAllocVars.getD 16 0 = (val% «verify_tables» "zeta1") := by
   decide +kernel
 
 /-- **The table sumcheck's buffers' pointers.** -/
 theorem vtAB_zPtrs :
-    σh (.n (val% «verify_tables» "zc_rounds")) = ptr (H.ownJ fs fp 127) ∧ σh (.n
-    (val% «verify_tables» "zc_cprod")) = ptr (H.ownJ fs fp 128) ∧
-      σh (.n (val% «verify_tables» "zc_rk")) = ptr (H.ownJ fs fp 129) ∧ σh (.n
-      (val% «verify_tables» "zc_peq")) = ptr (H.ownJ fs fp 130) := by
+    σh (.n (val% «verify_tables» "zc_rounds")) = ptr (H.ownJ fs fp lit% vtOwnZ) ∧ σh (.n
+    (val% «verify_tables» "zc_cprod")) = ptr (H.ownJ fs fp lit% (vtOwnZ + 1)) ∧
+      σh (.n (val% «verify_tables» "zc_rk")) = ptr (H.ownJ fs fp lit% (vtOwnZ + 2)) ∧ σh (.n
+      (val% «verify_tables» "zc_peq")) = ptr (H.ownJ fs fp lit% (vtOwnZ + 3)) := by
   have hl : (H.args B).length = 16 := rfl
   obtain ⟨a5, a6, a7, a8, -⟩ := vtAllocVars_Z
   have e : ∀ (p d j k : ℕ), stmtsEqb [.atom (.hint (.alloc (.n d) k))] ((vtAt p).take 1) = true →
-      vtAllocVars.getD j 0 = d → j < 131 → σh (.n d) = ptr (H.ownJ fs fp j) := by
+      vtAllocVars.getD j 0 = d → j < lit% vtNOwn → σh (.n d) = ptr (H.ownJ fs fp j) := by
     intro p d j k heq hj hj'
     rw [vt_allocAt hl p heq, ← hj, vtWb_alloc H cert fs fp hj']
-  exact ⟨e (pos% «verify_tables» "zc_rounds") _ 127 105 (by decide +kernel) a5 (by norm_num),
-    e (pos% «verify_tables» "zc_cprod") _ 128 35 (by decide +kernel) a6 (by norm_num),
-    e (pos% «verify_tables» "zc_rk") _ 129 34 (by decide +kernel) a7 (by norm_num),
-    e (pos% «verify_tables» "zc_peq") _ 130 35 (by decide +kernel) a8 (by norm_num)⟩
+  exact ⟨e (pos% «verify_tables» "zc_rounds") _ lit% vtOwnZ 105 (by decide +kernel) a5 (by norm_num),
+    e (pos% «verify_tables» "zc_cprod") _ lit% (vtOwnZ + 1) 35 (by decide +kernel) a6 (by norm_num),
+    e (pos% «verify_tables» "zc_rk") _ lit% (vtOwnZ + 2) 34 (by decide +kernel) a7 (by norm_num),
+    e (pos% «verify_tables» "zc_peq") _ lit% (vtOwnZ + 3) 35 (by decide +kernel) a8 (by norm_num)⟩
 
 /-- The batching challenge's statements evaluation does not settle: its permutation. -/
 noncomputable def vtXiRest : List Stmt := [
-    .atom (.keccak vtXiIns (vRun (val% «verify_tables» "nxt[0]@2") 13) fsFlags)]
+    .atom (.keccak (vtXiRate ++ vtXiCap) (vRun (val% «verify_tables» "nxt[0]@2") 13) fsFlags)]
 
 theorem vtXiRest_eq : stmtsEqb (((vtAt vtXiLo).take (vtXiHi - vtXiLo)).filter (fun s ↦ !autoB s)) vtXiRest = true := by
   decide +kernel
@@ -188,20 +189,19 @@ theorem vtAB_xi (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M 
     σh (.n (val% «verify_tables» "challenge@1")) = H.ξ ∧ RunOf σh (vRun (val% «verify_tables» "nxt[0]@2") 13) H.Sz := by
   have hl : (H.args B).length = 16 := rfl
   have hS : VtHS 0 (pos% «verify_tables» "g_zc_n") rd σh := VtHS.of_vsh (by simpa using vtAB_bus h hs M)
-  have hst := (vtB_complete (vtAB_hyp h hs M)).2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  obtain ⟨_, hst⟩ := (vtB_complete (vtAB_hyp h hs M)).2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
   have p5 := vtc_packTop (rd := rd) (wo := vtWb H cert fs fp) hl (x := .n (val% «verify_tables» "x@5"))
     (b := (val% «verify_tables» "x@5") + 1) (t := dsObserve) (pos := (pos% «verify_tables» "x@5") + 1) (by simp)
     (by decide +kernel)
   have p6 := vtc_packTop (rd := rd) (wo := vtWb H cert fs fp) hl (x := .n (val% «verify_tables» "x@6"))
     (b := (val% «verify_tables» "x@6") + 1) (t := dsObserve) (pos := (pos% «verify_tables» "x@6") + 1) (by simp)
     (by decide +kernel)
-  have hk : ∀ v ∈ vtXiIns, (σh v).limb 2 = 0 :=
-    vt_xiCells (vt_zero hl) ⟨p5.1, p5.2, p6.1, p6.2⟩ hst
   have hX : VtHS vtXiLo vtXiHi rd σh := by
     refine VtHS.of_vsh (vt_blockR hl vtXiLo (vtXiHi - vtXiLo) vtXiRest vtXiRest_eq fun s hs _ ↦ ?_)
     simp only [vtXiRest, List.mem_cons, List.not_mem_nil, or_false] at hs
     subst hs
-    exact vtB_keccakAt hl (pos% «verify_tables» "nxt[0]@2") (by decide +kernel) rfl rfl hk
+    exact vtB_keccakAt hl (pos% «verify_tables» "nxt[0]@2") (by decide +kernel) rfl rfl
+      (vt_xiRate (vt_zero hl) ⟨p5.1, p5.2, p6.1, p6.2⟩) hst
   have p0 : σh (.n (val% «verify_tables» "sp@1")) = ptr B.fsE := vtAB_param (by norm_num)
   have p1 : σh (.n (val% «verify_tables» "cursor@1")) = ptr B.cur := vtAB_param (by norm_num)
   obtain ⟨hr, hc, hrun⟩ := vt_freshR hS hX (S0 := S₀) (by rw [p0]; exact (stateAt_of_readsAt M.fs0).ptrOf)
@@ -260,12 +260,12 @@ theorem vtAB_loop (h : H.Ok) (hn : H.n < 31) (M : VtMem H B cert fs S₀ fp fps 
   obtain ⟨e53, e54, e59, -⟩ := vtAB_zPtrs (H := H) (B := B) (cert := cert) (fs := fs) (fp := fp)
     (rd := rd)
   rw [e53, e54, e59]
-  refine vt_loopRel h.hxR hn0 _ (B.cur + 6) _ _ (vtRunAt cert (val% «verify_tables» "nxt[0]@2") fp) (fps.getD 125 0) ?_ fun j hj ↦ M.loopR hj
+  refine vt_loopRel h.hxR hn0 _ (B.cur + 6) _ _ (vtRunAt cert (val% «verify_tables» "nxt[0]@2") fp) (fps.getD lit% vtNPre 0) ?_ fun j hj ↦ M.loopR hj
   intro q hq
   simp only [l10Lin, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl
-  · have e : recsW (l10Ptr fs cert 0 (vtRunAt cert (val% «verify_tables» "nxt[0]@2") fp) (fps.getD 125 0)) H.Sz H.target (ptr (B.cur + 6))
-        H.xsR 0 H.n = zcRoundsW (vtTr fs cert fp (fps.getD 125 0)) H.Sz H.target (vtCurZ B) H.xsR H.n := by
+  · have e : recsW (l10Ptr fs cert 0 (vtRunAt cert (val% «verify_tables» "nxt[0]@2") fp) (fps.getD lit% vtNPre 0)) H.Sz H.target (ptr (B.cur + 6))
+        H.xsR 0 H.n = zcRoundsW (vtTr fs cert fp (fps.getD lit% vtNPre 0)) H.Sz H.target (vtCurZ B) H.xsR H.n := by
       simp only [recsW, zcRoundsW, Nat.sub_zero, Nat.zero_add]
       rfl
     simp only [Nat.mul_zero, Nat.add_zero]
@@ -282,11 +282,11 @@ set_option maxRecDepth 100000 in
 theorem vtAB_zsetup (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S₀ = capOf H.S)
     (M : VtMem H B cert fs S₀ fp fps rd) :
     (∀ s ∈ (vtPre.drop vtZLo).take (vtZHi - vtZLo), VSH (coreProgram.Rel rd) rd σh s) ∧
-      ZOut σh (vtWb H cert fs fp) H.Sz (vtTr fs cert fp (fps.getD 125 0)) H.xsR H.n := by
+      ZOut σh (vtWb H cert fs fp) H.Sz (vtTr fs cert fp (fps.getD lit% vtNPre 0)) H.xsR H.n := by
   have hl : (H.args B).length = 16 := rfl
   obtain ⟨-, skb, -, -, -, s699, -⟩ := vtP_secS H B cert fs S₀ fp le_rfl hs M.low M.linP fun _ _ ↦ rfl
   obtain ⟨-, hrun⟩ := vtAB_xi h hs hS₀ M
-  have hst := (vtB_complete (vtAB_hyp h hs M)).2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  obtain ⟨_, hst⟩ := (vtB_complete (vtAB_hyp h hs M)).2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
   have et := vtAB_target h hs hS₀ M
   obtain ⟨e53, e54, e59, e69⟩ := vtAB_zPtrs (H := H) (B := B) (cert := cert) (fs := fs) (fp := fp)
     (rd := rd)
@@ -302,7 +302,7 @@ theorem vtAB_zsetup (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S
     (fun t ht ↦ vtAB_n_ge hs.hr ht) (vtAB_n_ex hs.hr) (vtAB_n_le hs) (by have := hs.hμ33; omega)
     (vtAB_param (by norm_num)) ?_ (fun i hi ↦ M.low i (by norm_num; omega))
     (vtWb_misc H cert fs fp).2.1 hst ?_ (S0 := H.Sz)
-    (tr := vtTr fs cert fp (fps.getD 125 0)) ?_ h.hxR ?_ ?_ ?_ ?_ (zs1 := H.point.map (1 + ·)) ?_
+    (tr := vtTr fs cert fp (fps.getD lit% vtNPre 0)) ?_ h.hxR ?_ ?_ ?_ ?_ (zs1 := H.point.map (1 + ·)) ?_
     (by simpa using vtAB_n_le hs) ?_ ?_
   · intro t ht
     have := skb (2 + t) (by omega)

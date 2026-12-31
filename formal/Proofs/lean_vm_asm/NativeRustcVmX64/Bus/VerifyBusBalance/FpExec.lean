@@ -20,7 +20,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyBusBalance
 
 /-- The body, with the point's address loaded from the frame's spill. -/
 def fpPointS : SState :=
-  init [7272] [(.rsp, .ptr 0 88)] (aliases := [(.load 0 96 8, 0, 2368)])
+  init [7080] [(.rsp, .ptr 0 88)] (aliases := [(.load 0 96 8, 0, 2368)])
 
 /-- The seed `g` of an index evaluation, at frame offset `416`. -/
 abbrev seedWords : List (Nat × Sym) := [(416, .lit 2), (424, .lit 0), (432, .lit 0)]
@@ -46,8 +46,8 @@ public theorem fpExit42 : exec b42 sideBusS =
     some (after b42 sideBusS, .cond (wordZ 88) label_22) :=
   fpStage42.trans (by rw [after_eq fpStage42]; rfl)
 
-public theorem fpOk42 : Mid 88 (after b42 sideBusS) ∧ W01 0 0 369688 369712 (after b42 sideBusS) ∧
-    Wrote 1 [(369688, .load 0 128 8), (369696, .load 0 136 8), (369704, .load 0 144 8)]
+public theorem fpOk42 : Mid 88 (after b42 sideBusS) ∧ W01 0 0 368536 368560 (after b42 sideBusS) ∧
+    Wrote 1 [(368536, .load 0 128 8), (368544, .load 0 136 8), (368552, .load 0 144 8)]
       (after b42 sideBusS) ∧
     Keeps [.rbx, .rbp, .r12, .r13, .r14, .r15] (after b42 sideBusS) := by
   decide +kernel

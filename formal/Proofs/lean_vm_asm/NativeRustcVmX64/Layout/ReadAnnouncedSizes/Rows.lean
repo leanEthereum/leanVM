@@ -6,7 +6,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.BuildLayout.Names
 /-!
 # `read_announced_sizes` after the high limbs' checks (x86-64)
 
-`from11`: `b11` copies the six row counts to the frame's bytes `8`-`637`, keeps the rate in R15,
+`from11`: `b11` copies the six row counts to the frame's bytes `8`-`248`, keeps the rate in R15,
 `log_memory` in RSI and returns `0` (`b14`) unless `1 ≤ rate ≤ 4`; `b12` calls
 `build_layout(bytecode_len, log_memory, rows, layout)`, then `from13`.
 -/

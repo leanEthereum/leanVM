@@ -47,7 +47,7 @@ crate's structs as `NativeRustcVm.Layout`'s representations (`LayoutWAt`, `FormB
 - `insertion_sort(order, |i, j| …)` (X0, X1; the closure's `sizes` X2, X3): `insertionSort`.
 - `stack_offsets(sizes, offsets)` (X0, X1; X2, X3; rustc dropped `n ≤ 106`): `stackOffsets`, or
   `None` when `offsets` is shorter or the blocks do not fit a `u64` (`OffsetsFit`).
-- `column_kappas(out, log_memory, log_bytecode, heights)` (X0 the `[usize; 261]`; X1; X2; X3):
+- `column_kappas(out, log_memory, log_bytecode, heights)` (X0 the `[usize; 260]`; X1; X2; X3):
   `columnKappas`.
 - `placements_of(kappas, placements)` (the 24-byte `Option<(usize, usize)>` result at X0; X1, X2;
   every `kappa ≤ 36`, as `build_layout` gives): `placementsOf`, always `Some` (tag `1`, the stack's
@@ -255,7 +255,7 @@ def StackOffsetsPost (m m' : MachineData) : Prop :=
     else m'.regs.X0 = 0) ∧
     Changes m m' stackOffsetsStack o (8 * m.regs.X3.toNat) ∧ Saved m m'
 
-/-- `column_kappas`' precondition: the output's `261` words at X0, the six heights at X3, the
+/-- `column_kappas`' precondition: the output's `260` words at X0, the six heights at X3, the
 keccak table's `+ qkeccakSlotBits` not wrapping. -/
 def ColumnKappasPre (m : MachineData) : Prop :=
   let o := m.regs.X0.toBitVec; let h := m.regs.X3.toBitVec
@@ -273,7 +273,7 @@ def ColumnKappasPost (m m' : MachineData) : Prop :=
 /-- `placements_of`'s result, an `Option<(usize, usize)>`: its tag, the two values. -/
 def placementsRetBytes : Nat := 24
 
-/-- `placements_of`'s precondition: the result at X0, the `261` log-sizes at X1, each at most `36`,
+/-- `placements_of`'s precondition: the result at X0, the `260` log-sizes at X1, each at most `36`,
 the placements at X2. -/
 def PlacementsOfPre (m : MachineData) : Prop :=
   let o := m.regs.X0.toBitVec; let k := m.regs.X1.toBitVec; let p := m.regs.X2.toBitVec

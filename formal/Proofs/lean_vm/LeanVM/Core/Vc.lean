@@ -533,7 +533,7 @@ exactly when the block's words are as the layout says and the output is `absorbB
 theorem keccakHolds_block {S : KeccakState} {blk : Fin 9 → E}
     (hI : ∀ c : Fin 13, cellsOf ins c = stateWord f.read S c + if h : c.val < 9 then blk ⟨c.val, h⟩ else 0) :
     KeccakHolds f ins outs ↔
-      f.read.holds blk = true ∧ KeccakWrites f (absorbBlock S (f.read.rate blk)) outs := by
+      f.read.Holds blk ∧ KeccakWrites f (absorbBlock S (f.read.rate blk)) outs := by
   simp only [KeccakHolds, keccakInput_block hI, and_assoc, exists_and_left, exists_eq_left, absorbBlock_eq]
 
 /-- **A fresh `KECCAK` in the layout head**: words of `16`, `18` and `8` bytes, four of `20` and one of `14`, the last
@@ -546,7 +546,7 @@ theorem keccakHolds_head (hr : f.read = .head) {h0 h1 h2 v0 v1 v2 v3 e z : E} :
         firstBytes 20 v0 ++ firstBytes 20 v1 ++ firstBytes 20 v2 ++ firstBytes 20 v3 ++ firstBytes 14 e))) outs := by
   let blk : Fin 9 → E := fun c ↦ [h0, h1, h2, v0, v1, v2, v3, e, z].getD c.val 0
   rw [keccakHolds_block (S := zeroState) (blk := blk) fun c ↦ by
-    rw [stateWord_zero, zero_add]; fin_cases c <;> rfl, hr, holds_iff, rate_eq, absorbBlock_eq]
+    rw [stateWord_zero, zero_add]; fin_cases c <;> rfl, hr, KeccakLayout.Holds, KeccakLayout.rate, absorbBlock_eq]
   refine and_congr ?_ (Iff.of_eq ?_)
   · constructor
     · intro h

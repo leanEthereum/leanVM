@@ -176,7 +176,10 @@ theorem thRow_iff (hc : cut = 0 ∨ ∃ p : Fin 5, cut = packOffset p) (ho : out
   have hclose : WordHolds 14 (wordN (2 ^ 111)) := by decide +kernel
   have hend : firstBytes 20 (word 0 0) ++ firstBytes 14 (wordN (2 ^ 111)) = List.replicate 33 0 ++ [0x80] := by
     decide +kernel
-  refine (and_iff_right rfl).trans ((and_iff_right (by simp only [List.length_map, ho, keccakOutCount, thFlags]; split_ifs <;> rfl)).trans ?_)
+  have hcount : (outs.map (Tm.eval ρ)).length = keccakOutCount (thFlags cut) := by
+    simp only [List.length_map, ho, keccakOutCount, thFlags]
+    split_ifs <;> rfl
+  refine (and_iff_right rfl).trans ((and_iff_right hcount).trans ?_)
   refine (keccakHolds_head rfl).trans ?_
   rw [← hend, thPre] at hblock
   simp only [List.append_assoc, wordValue, Tm.eval] at hblock ⊢

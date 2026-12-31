@@ -92,10 +92,10 @@ public theorem in_arg_ok : let s := after (part b1 21 1) argsS
     Shape none 8 0 0 s ∧ s.reg .rcx = some (.load 1 24 8) := by decide +kernel
 
 public theorem in_count_ok : let s := after (part b1 22 6) (inputS .rcx 24)
-    Shape none 8 224 637 s ∧ Wrote 0 (copyWords 224 0) s := by decide +kernel
+    Shape none 8 224 248 s ∧ Wrote 0 (copyWords 224 0) s := by decide +kernel
 
 public theorem in_first_ok : let s := after (b1.drop 28) (inputS .r13 72)
-    Shape (some .r13) 0 637 272 s ∧ Wrote 0 (copyWords 637 0) s ∧
+    Shape (some .r13) 0 248 272 s ∧ Wrote 0 (copyWords 248 0) s ∧
     s.reg .rdi = some (.bin .add .W64 (.reg .rbx) (.lit 24)) ∧ s.reg .rsi = some (.reg .r14) ∧
     s.reg .rdx = some (.lit 6) ∧ s.reg .rcx = some (.ptr 0 176) ∧ s.reg .r8 = some (.lit 6) := by
   decide +kernel

@@ -33,6 +33,7 @@ namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Core.Value.Keccak (cellsOfState)
 
 @[expose] public section
 
@@ -58,7 +59,7 @@ theorem rateIns_below {k : ℕ} {rate : List V} {z out : ℕ} (hr : ∀ v ∈ ra
 the thirteen words it reads, all values below `out`. -/
 theorem perm_blk {σ : Val} {k : ℕ} {xs : List ℕ} {z cap out : ℕ} (hk : k ≤ 4)
     (hxl : xs.length = 2 * k) (hxs : ∀ j ∈ xs, j < out) (hz : z < out) (hcap : cap + 5 ≤ out)
-    (htop : ∀ w ∈ (rateIns k (xs.map V.n) z ++ osRun cap 5).map σ, w.limb 2 = 0) :
+    (hcells : EvenCells ((rateIns k (xs.map V.n) z ++ osRun cap 5).map σ)) :
     BlkA M H σ out (out + 13) [osPerm k xs z cap out]
       (fun σ' ↦ RunOf σ' (osRun out 13)
         (permOf ((rateIns k (xs.map V.n) z ++ osRun cap 5).map σ))) := by
@@ -81,13 +82,9 @@ theorem perm_blk {σ : Val} {k : ℕ} {xs : List ℕ} {z cap out : ℕ} (hk : k 
     rw [List.length_append, length_rateIns hk (by simp [hxl]) z]; simp [osRun]
   refine ⟨?_, fun c hc ↦ ?_⟩
   · simp only [allOk_cons, allOk_nil, and_true, osPerm, permA, stmtOk_atom]
-    rw [holds_keccak_fs hl (by simp [osRun]), hin]
-    refine ⟨fun c ↦ ?_, fun c ↦ ?_⟩
-    · have hm : (rateIns k (xs.map V.n) z ++ osRun cap 5).map σ' = (rateIns k (xs.map V.n) z ++ osRun cap 5).map σ :=
-        hin
-      exact tops_of_map hl hm htop c
-    · simp only [osRun, List.getElem_map, List.getElem_range]
-      exact hout c.val c.isLt
+    refine holds_keccak_fs_of hl (by simp [osRun]) (hin ▸ hcells) fun c ↦ ?_
+    simp only [hin, osRun, List.getElem_map, List.getElem_range]
+    exact hout c.val c.isLt
   · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp [osRun]; omega),
       Option.getD_some]
     simp only [osRun, List.getElem_map, List.getElem_range]
@@ -108,11 +105,7 @@ theorem permS_blk {σ : Val} {k : ℕ} {xs : List ℕ} {z cap out : ℕ} {S : Ke
     rw [List.take_of_length_le (by simp [hxl]), List.map_map]; exact hx
   have hin : (rateIns ps.length (xs.map V.n) z ++ osRun cap 5).map σ = rateOf ps ++ capOf S := by
     rw [List.map_append, hc, rateIns_words hk4 (hz.zero hz1) hr]
-  refine (perm_blk hk4 hxl hxs hzo hcap (by
-    rw [hin]; intro w hw
-    rcases List.mem_append.mp hw with hw | hw
-    · exact rateOf_limb2 ps w hw
-    · exact capOf_limb2 S w hw)).mono fun σ' h ↦ ?_
+  refine (perm_blk hk4 hxl hxs hzo hcap (hin ▸ evenCells_carried S ps)).mono fun σ' h ↦ ?_
   rwa [hin, permOf_carried] at h
 
 /-- **The five loads through a pointer naming `S`** (`stLoadT`) at their values `capOf S`, the

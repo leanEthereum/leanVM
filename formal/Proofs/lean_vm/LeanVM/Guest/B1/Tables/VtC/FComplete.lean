@@ -7,6 +7,7 @@
 
 module
 
+import LeanVM.Guest.LitRef
 import LeanVM.Guest.B1.Tables.Vt.AsmFinal
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
@@ -192,69 +193,54 @@ theorem vtF_rateTop (hl : args.length = 16) {j : ℕ} (hj : j < vtNPerm) :
 
 theorem vtF_spNoStore : noStoreB vtSp = true := by decide +kernel
 
-/-- **The permutations' state cells are `KECCAK` cells**, the first's read through the table
-sumcheck's sponge pointer from a memory holding `KECCAK` cells. -/
-theorem vtF_stateTop (hl : args.length = 16)
-    (hsp : ∀ i < 5, ∃ v, LoadHolds rd (vtσ rd w args (.n vtSp)) (8 + i) v ∧ v.limb 2 = 0) :
-    ∀ j < vtNPerm, ∀ v ∈ vtStateIn j, (vtσ rd w args v).limb 2 = 0 := by
+/-- **The permutations' state cells are a state's**, the first's read through the table sumcheck's
+sponge pointer from a memory holding a state's there. -/
+theorem vtF_stateCap (hl : args.length = 16) {Sp : KeccakState}
+    (hsp : PtrAt rd (vtσ rd w args (.n vtSp)) Sp) :
+    ∀ j ≤ vtNPerm, ∃ S, (vtStateIn j).map (vtσ rd w args) = capOf S := by
   have hs : ∀ s ∈ vtCapT, s ∈ vtPre := fun s hs ↦ vt_mem_slice (vtPre_drop _ ▸ vtCap_check) hs
   intro j
   induction j with
   | zero =>
-    intro _ v hv
-    simp only [vtStateIn, ↓reduceIte, vRun, List.mem_map, List.mem_range] at hv
-    obtain ⟨i, hi, rfl⟩ := hv
-    obtain ⟨u, hu, hu2⟩ := hsp i hi
+    refine fun _ ↦ ⟨Sp, List.ext_getElem (by simp [vtStateIn, capOf]) fun i hi hi' ↦ ?_⟩
+    have h5 : i < 5 := by simpa [vtStateIn] using hi
     have hm : Stmt.atom (.load (.n (vtCap0 + i)) (.n vtSp) (8 + i)) ∈ vtPre := hs _ (by
       simp only [vtCapT, stLoadT]
       interval_cases i <;> simp)
-    rw [(vtB_readM hl hm (not_mem_vtSL vtF_spNoStore _ _) hu).1]
-    exact hu2
+    have := (vtB_readM hl hm (not_mem_vtSL vtF_spNoStore _ _) (hsp i h5)).1
+    simpa [vtStateIn, vRun, List.getD_eq_getElem?_getD, hi'] using this
   | succ j ih =>
-    intro hj v hv
-    have hin : ∀ v ∈ rateIns 4 (vtRate (4 * j) 4) vtZ ++ vtStateIn j, (vtσ rd w args v).limb 2 = 0 :=
-      fun v hv ↦ by
-        rcases List.mem_append.mp hv with h | h
-        · exact vtF_rateTop hl (by omega) v h
-        · exact ih (by omega) v h
-    refine vtB_keccakOut (rd := rd) (wo := w) hl (ins := rateIns 4 (vtRate (4 * j) 4) vtZ ++ vtStateIn j)
-      (outs := vRun (vtPermData.getD j (0, 0)).2 13) _ (vtPerm_check j (by omega))
-      (length_vtIns (by norm_num) j) (by simp) hin v ?_
-    simp only [vtStateIn, show j + 1 ≠ 0 by omega, ↓reduceIte, Nat.add_sub_cancel, vRun, List.mem_map,
-      List.mem_range] at hv ⊢
-    obtain ⟨i, hi, rfl⟩ := hv
-    exact ⟨8 + i, by omega, by rw [Nat.add_assoc]⟩
+    intro hj
+    obtain ⟨S, hS⟩ := ih (by omega)
+    obtain ⟨S', hS'⟩ := vtB_keccakRun (rd := rd) (wo := w) hl _ (vtPerm_check j (by omega))
+      (length_rateIns (by norm_num) (by rw [length_vtRate]) _) (by simp) (vtF_rateTop hl (by omega)) hS
+    refine ⟨S', ?_⟩
+    rw [vtStateIn, ite_eq_right_of_eq_false _ _ (eq_false (by omega)), Nat.add_sub_cancel, ← vRun_drop8]
+    exact hS'.cap_eq (by simp)
 
 /-- **Permutation `j` holds** by evaluation. -/
-theorem vtF_perm (hl : args.length = 16)
-    (hsp : ∀ i < 5, ∃ v, LoadHolds rd (vtσ rd w args (.n vtSp)) (8 + i) v ∧ v.limb 2 = 0) {j : ℕ}
-    (hj : j < vtNPerm) : VSH (coreProgram.Rel rd) rd (vtσ rd w args) (vtPermT j) :=
-  vtB_keccakAt (ins := rateIns 4 (vtRate (4 * j) 4) vtZ ++ vtStateIn j) hl _
-    (vtPerm_check j hj) (length_vtIns (by norm_num) j) (by simp) fun v hv ↦ by
-      rcases List.mem_append.mp hv with h | h
-      · exact vtF_rateTop hl hj v h
-      · exact vtF_stateTop hl hsp j hj v h
+theorem vtF_perm (hl : args.length = 16) {Sp : KeccakState}
+    (hsp : PtrAt rd (vtσ rd w args (.n vtSp)) Sp) {j : ℕ} (hj : j < vtNPerm) :
+    VSH (coreProgram.Rel rd) rd (vtσ rd w args) (vtPermT j) := by
+  obtain ⟨S, hS⟩ := vtF_stateCap (w := w) hl hsp j (by omega)
+  exact vtB_keccakAt hl _ (vtPerm_check j hj) (length_rateIns (by norm_num) (by rw [length_vtRate]) _)
+    (by simp) (vtF_rateTop hl hj) hS
 
-/-- **The reads of the table sumcheck's sponge pointer hold** when the memory holds its cells
-`8 .. 12`. -/
-theorem vtF_cap (hl : args.length = 16)
-    (hsp : ∀ i < 5, ∃ v, LoadHolds rd (vtσ rd w args (.n vtSp)) (8 + i) v ∧ v.limb 2 = 0) :
+/-- **The reads of the table sumcheck's sponge pointer hold** when the memory holds a state's cells
+`8 .. 12` there. -/
+theorem vtF_cap (hl : args.length = 16) {Sp : KeccakState}
+    (hsp : PtrAt rd (vtσ rd w args (.n vtSp)) Sp) :
     ∀ s ∈ vtCapT, VSH (coreProgram.Rel rd) rd (vtσ rd w args) s := by
   have hs : ∀ s ∈ vtCapT, s ∈ vtPre := fun s hs ↦ vt_mem_slice (vtPre_drop _ ▸ vtCap_check) hs
   intro s hm
   have hm' := hs s hm
   simp only [vtCapT, stLoadT, List.mem_cons, List.not_mem_nil, or_false] at hm hm'
   rcases hm with rfl | rfl | rfl | rfl | rfl
-  · obtain ⟨v, hv, -⟩ := hsp 0 (by norm_num)
-    exact (vtB_readM hl hm' (not_mem_vtSL vtF_spNoStore _ _) hv).2
-  · obtain ⟨v, hv, -⟩ := hsp 1 (by norm_num)
-    exact (vtB_readM hl hm' (not_mem_vtSL vtF_spNoStore _ _) hv).2
-  · obtain ⟨v, hv, -⟩ := hsp 2 (by norm_num)
-    exact (vtB_readM hl hm' (not_mem_vtSL vtF_spNoStore _ _) hv).2
-  · obtain ⟨v, hv, -⟩ := hsp 3 (by norm_num)
-    exact (vtB_readM hl hm' (not_mem_vtSL vtF_spNoStore _ _) hv).2
-  · obtain ⟨v, hv, -⟩ := hsp 4 (by norm_num)
-    exact (vtB_readM hl hm' (not_mem_vtSL vtF_spNoStore _ _) hv).2
+  · exact (vtB_readM hl hm' (not_mem_vtSL vtF_spNoStore _ _) (hsp 0 (by norm_num))).2
+  · exact (vtB_readM hl hm' (not_mem_vtSL vtF_spNoStore _ _) (hsp 1 (by norm_num))).2
+  · exact (vtB_readM hl hm' (not_mem_vtSL vtF_spNoStore _ _) (hsp 2 (by norm_num))).2
+  · exact (vtB_readM hl hm' (not_mem_vtSL vtF_spNoStore _ _) (hsp 3 (by norm_num))).2
+  · exact (vtB_readM hl hm' (not_mem_vtSL vtF_spNoStore _ _) (hsp 4 (by norm_num))).2
 
 /-! ## The window -/
 
@@ -268,7 +254,7 @@ theorem rdFpw_load {s : Stmt} (h : rdFpw s = true) :
   · cases h
 
 /-- **The honest window**: on a memory holding the evaluations `evs` at the cursor, `fp_w`'s first
-16 words, the table sumcheck's sponge pointer's cells `8 .. 12` (`KECCAK` cells), the tables' `g^τ` in
+16 words, the table sumcheck's sponge pointer's cells `8 .. 12` (a state's), the tables' `g^τ` in
 `kappa_base`'s frame variables, `n ≥ τ` with `g^n`, and the challenges' products `cp` and the
 equality prefix `pe` up to `n`, every statement of `x@7 ..< air_acc@6+1` holds. -/
 theorem vtF_window (hl : args.length = 16) {evs : List E} (hevl : vtNEv ≤ evs.length)
@@ -278,7 +264,7 @@ theorem vtF_window (hl : args.length = 16) {evs : List E} (hevl : vtNEv ≤ evs.
     {n : ℕ} (hgn : vtσ rd w args (.n (val% «verify_tables» "g_zc_n")) = gen ^ n) (hτn : ∀ t < 6, τs t ≤ n)
     {cp pe : ℕ → E} (hcp : ∀ j ≤ n, LoadHolds rd (vtσ rd w args (.n (val% «verify_tables» "zc_cprod"))) j (cp j))
     (hpe : ∀ j ≤ n, LoadHolds rd (vtσ rd w args (.n (val% «verify_tables» "zc_peq"))) j (pe j))
-    (hsp : ∀ i < 5, ∃ v, LoadHolds rd (vtσ rd w args (.n vtSp)) (8 + i) v ∧ v.limb 2 = 0) :
+    {Sp : KeccakState} (hsp : PtrAt rd (vtσ rd w args (.n vtSp)) Sp) :
     ∀ s ∈ (vtPre.drop vtFLo).take (vtFHi - vtFLo),
       VSH (coreProgram.Rel rd) rd (vtσ rd w args) s := by
   intro s hs
@@ -338,9 +324,9 @@ values and the final check. -/
 theorem vtF_complete (hl : args.length = 16) (bc : List K) (hbc : bc.length = 2 ^ 23)
     {point input : List E} {lm : ℕ} {rows : List ℕ} (hr : rows.length = 6)
     (hkbt : ∀ t < 6, vtσ rd w args (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ vtHt rows t)
-    (hP : ∀ i < 56, vtσ rd w args (.n (vtPushPadData.getD i default).2.2.1) =
+    (hP : ∀ i < lit% nTableBlocks, vtσ rd w args (.n (vtPushPadData.getD i default).2.2.1) =
       blockSel (vtSizesP lm (vtHt rows)) point.length (4 + i) point)
-    (hC : ∀ i < 49, vtσ rd w args (.n (vtCountPadData.getD i default).2.2.1) =
+    (hC : ∀ i < lit% nCountBlocks, vtσ rd w args (.n (vtCountPadData.getD i default).2.2.1) =
       blockSel (vtSizesC (vtHt rows)) point.length i point)
     (hpull : VtPullSelsH (vtσ rd w args))
     (hz1 : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·)))
@@ -353,7 +339,7 @@ theorem vtF_complete (hl : args.length = 16) (bc : List K) (hbc : bc.length = 2 
     (hpe : EqPrefix rd (vtσ rd w args (.n (val% «verify_tables» "zc_peq"))) 1 (vtσ rd w args (.n (val% «verify_tables» "chi")))
       (vtσ rd w args (.n (val% «verify_tables» "zeta1"))) n)
     (hchi : ∀ i < n, LoadHolds rd (vtσ rd w args (.n (val% «verify_tables» "chi"))) (n - 1 - i) (pts.getD i 0))
-    (hsp : ∀ i < 5, ∃ v, LoadHolds rd (vtσ rd w args (.n vtSp)) (8 + i) v ∧ v.limb 2 = 0)
+    {Sp : KeccakState} (hsp : PtrAt rd (vtσ rd w args (.n vtSp)) Sp)
     {evs : List E} (hevl : evs.length = vtNEv)
     (hcur : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "cursor@2"))) evs)
     (hfin : (termsPure (powers (vtσ rd w args (.n (val% «verify_tables» "challenge@1"))) nTrees) pts.reverse

@@ -95,8 +95,8 @@ variable [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data
 
 omit [Labels] in
 theorem table_slot (a : BitVec 64) (o s : Nat) :
-    off (off a (formBufBytes * s)) (61080 * o) = off a (formBufBytes * (3 * o + s)) := by
-  rw [off_off, show formBufBytes = 20360 from rfl]
+    off (off a (formBufBytes * s)) (60888 * o) = off a (formBufBytes * (3 * o + s)) := by
+  rw [off_off, show formBufBytes = 20296 from rfl]
   congr 1
   omega
 

@@ -69,7 +69,7 @@ sym_block e20 := exec b20 callS
 public section
 
 theorem exit_b4 : exec b4 callS = some (after b4 callS,
-    .cond (.cmp .eq .W64 (.load 0 120 8) (.lit 36)) label_3) := e4.trans (by rw [after_eq e4])
+    .cond (.cmp .eq .W64 (.load 0 120 8) (.lit 63)) label_3) := e4.trans (by rw [after_eq e4])
 
 theorem ok_b4 : MidOk 1328 8 slots (after b4 callS) = true ∧ (after b4 callS).mem = [] ∧
     (after b4 callS).reg .rax = some (.load 0 120 8) ∧ (after b4 callS).reg .rdi = some (.load 1 8 8) := by

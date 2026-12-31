@@ -327,8 +327,8 @@ theorem aggregate_claims_val {C : CallRel} {rd : Reader} (_hm : MemOk rd)
   have hsem : aggFn.Sem (coreProgram.Rel rd) rd [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4),
       σ (.n (val% «aggregate_claims» "bc_msgs")), σ (.n (val% «aggregate_claims» "bytecode_star"))] rets :=
     ⟨σ, by simp only [aggFn, agg_params, List.map_append, List.map_cons, List.map_nil]; rfl, hb⟩
-  rw [agg_iff, AggV, topsZero_iff] at hsem
-  replace hsem := hsem.2
+  rw [agg_iff, AggV, readsEven_iff] at hsem
+  replace hsem := hsem.2.2
   obtain ⟨q0, hq0K, hq0s, ab, l0, l1, l2, l3, l4, l5, l6, l7, l8, -, lf, lc, hg0, hrow⟩ := hsem
   obtain ⟨q, hq, r0, q1, r1, q2, r2, q3, r3, q4, r4, q5, r5, q6, r6, q7, r7, q8, hP⟩ := hrow
   obtain ⟨ws, hws, hz, ch, c0', c1', -, hg1, run, hrun, p, hpK, hps, pt, t', fin, hbs, a0, ha0, pt1,
