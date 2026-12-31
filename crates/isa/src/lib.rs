@@ -21,14 +21,8 @@ pub use pretty::{pretty_f64, pretty_integer};
 pub use program::{Program, g_pow};
 pub use stats::Stats;
 use std::collections::HashMap;
-pub use verifier::layout::{RateLayout, WriteMode};
+pub use verifier::layout::{KECCAK_O9, KECCAK_WORDS};
 use verifier::{E, K};
-
-/// Message words a `KECCAK` reads: a block's nine, the rate's 136 bytes in a layout.
-pub const RATE_CELLS: usize = verifier::layout::KECCAK_READS;
-/// Cells a state takes in memory: its nine rate cells in a layout, then its four capacity cells. A `KECCAK` under
-/// `state` writes them at `out`.
-pub const STATE_CELLS: usize = verifier::layout::KECCAK_STATE_CELLS;
 
 /// Frame-relative offset operand.
 pub type Off = u32;
@@ -115,34 +109,34 @@ pub enum Op {
         od: u32,
         of: u32,
     },
-    /// `KECCAK`: the Keccak-f\[1600\] permutation of a state whose rate the nine message words at the offsets `m` give
-    /// in the layout `flags.read`, and whose capacity the four cells from `cap` give. The words `flags.write` names of
-    /// the output are written from `out` on. The prover proves the relation by its Keccak reduction.
+    /// `KECCAK`: the Keccak-f\[1600\] permutation of the state whose bytes the thirteen words read hold, the nine at the
+    /// offsets `o` and the four from `o9` on, as the input layout says. The words from `out` on hold the first bytes of its
+    /// output, as the output layout says. The prover proves the relation by its Keccak reduction.
     Keccak {
-        m: [u32; RATE_CELLS],
-        cap: u32,
+        o: [u32; KECCAK_O9],
+        o9: u32,
         out: u32,
         flags: KeccakFlags,
     },
 }
 
-/// A `KECCAK`'s flags, the bits of one bytecode word (`verifier::layout::KECCAK_FLAGS`): the layout of the message words
-/// it reads and what it writes.
+/// A `KECCAK`'s flags, the bits of one bytecode word (`verifier::layout::KECCAK_FLAGS`): its input layout, a row of
+/// `verifier::layout::KECCAK_INPUT_LAYOUTS`, and its output layout, a row of `KECCAK_OUTPUT_LAYOUTS`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct KeccakFlags {
-    pub read: RateLayout,
-    pub write: WriteMode,
+    pub input: usize,
+    pub output: usize,
 }
 
 impl KeccakFlags {
-    /// The bytecode word, or `None` for a layout or a write mode that has no flag.
+    /// The bytecode word, or `None` for a number that is no layout.
     pub fn word(&self) -> Option<u64> {
-        verifier::layout::keccak_flag_word(self.read, self.write)
+        verifier::layout::keccak_flag_word(self.input, self.output)
     }
 
     /// The flags a flag word names, or `None` for a word the verifier refuses.
     pub fn of_word(word: u64) -> Option<Self> {
-        verifier::layout::keccak_modes(word).map(|(read, write)| Self { read, write })
+        verifier::layout::keccak_layouts(word).map(|(input, output)| Self { input, output })
     }
 }
 

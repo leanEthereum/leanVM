@@ -1376,9 +1376,8 @@ pub(super) fn walk<M: Machine>(
                 // The counts in flush order, so a cell two operands alias still pairs each access with its own count.
                 // A word not written keeps count 0.
                 let mut r = [0; ROW_CELLS];
-                // The message words, then the capacity cells.
-                let mut reads = [[0; 3]; isa::STATE_CELLS];
-                let mut cells = [0u32; isa::STATE_CELLS];
+                let mut reads = [[0; 3]; isa::KECCAK_WORDS];
+                let mut cells = [0u32; isa::KECCAK_WORDS];
                 for (c, cell) in cells.iter_mut().enumerate() {
                     let (offset, step) = k.cell_parts(c);
                     *cell = at(at(fp, offset)?, step)?;
@@ -1388,13 +1387,13 @@ pub(super) fn walk<M: Machine>(
                     (*read, r[c]) = (word.to_limbs(), count);
                 }
                 let mut lanes =
-                    isa::keccak_input(fl.read, &reads).map_err(|c| fail(Fault::KeccakInput { cell: cells[c] }))?;
+                    isa::keccak_input(fl.input, &reads).map_err(|c| fail(Fault::KeccakInput { cell: cells[c] }))?;
                 keccak_steps.push(lanes);
                 primitives::hash::keccak_f(&mut lanes);
                 // The written words' counts follow the reads'.
                 let base = at(fp, k.out())?;
-                for (j, word) in isa::keccak_writes(fl.write, &lanes).enumerate() {
-                    r[isa::STATE_CELLS + j] = m.put_counted(at(base, j as u32)?, F192::from_limbs(word))?;
+                for (j, word) in isa::keccak_writes(fl.output, &lanes).enumerate() {
+                    r[isa::KECCAK_WORDS + j] = m.put_counted(at(base, j as u32)?, F192::from_limbs(word))?;
                 }
                 m.row(Table::Keccak, keccak.len());
                 keccak.push(Krow {

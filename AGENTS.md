@@ -5,7 +5,7 @@ A minimal VM and recursive SNARK, not zero knowledge. It aggregates leanXMSS and
 Every contribution follows [`CONTRIBUTING.md`](CONTRIBUTING.md), which also gives the pull request titles and when to bump `PROTOCOL_VERSION`. Prefer the smallest and simplest solution: a change that removes code or simplifies is welcome.
 
 - Fields: `K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`, `E = K[y]/(y^3 + y + 1)` (`primitives::field::F192`). A VM word is one `E` element, three `K` limbs.
-- Hash: Ethereum's Keccak-256 (crate `keccak256`), but for leanPCS and LeanDA's commitment, which use SHAKE256 read to 320 bits for 160 bits of collision resistance. The `KECCAK` opcode is one permutation of nine message words and four capacity words, proven by `keccak_gkr` (Annex C). Each message word holds a run of the rate's bytes, in a layout the flags name (`verifier::layout::RateLayout`), and so does each word it writes (`WriteMode`). A multi-block hash continues from the thirteen-word state the previous block wrote to memory: `KECCAK` rows share nothing but memory.
+- Hash: Ethereum's Keccak-256 (crate `keccak256`), but for leanPCS and LeanDA's commitment, which use SHAKE256 read to 320 bits for 160 bits of collision resistance. The `KECCAK` opcode is one permutation, proven by `keccak_gkr` (Annex C). The thirteen words it reads hold its input state and the words it writes the first bytes of its output state, laid end to end, as many bytes each as its input layout and its output layout give (`verifier::layout::KECCAK_INPUT_LAYOUTS`, `KECCAK_OUTPUT_LAYOUTS`), which its flags name. A multi-block hash continues from the state the previous block wrote to memory: `KECCAK` rows share nothing but memory.
 
 ## Layout
 
