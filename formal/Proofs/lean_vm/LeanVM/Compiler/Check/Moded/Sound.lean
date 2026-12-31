@@ -100,11 +100,8 @@ theorem loopK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs g nfp entry oc one args c
           exact ite_eq_right (not_true_of e5)
       | _ => exact absurd h3.symm ok_ne
 
-theorem storeArgs_ok {s : MSt} {nfp : ℕ} {args : List ℕ} (h : args.all s.has = true) : storeArgs s nfp args =
-    some (s.addHRun nfp 3 args.length) := need_of h
-
-theorem dispK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs gs nfp back x entry one sfp a0 args rets ex}
-    (hk : drainK E (fun cs st => dispK E pos gs nfp back x entry one sfp args rets cs st) cs f = .ok f' cs' n') :
+theorem dispK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs gs nfp back x entry one a0 args rets ex}
+    (hk : drainK E (fun cs st => dispK E pos gs nfp back x entry one args rets cs st) cs f = .ok f' cs' n') :
     Out B (chkS cx (.dispatch hs gs nfp back x entry one a0 args rets) pos ex cs s)
       (pos + (args.length + 6 + rets.length)) f' cs' n' := by
   obtain ⟨s1, cs1, f1, h1, h2, h3⟩ := drainK_ok hE ok_ne h hk
@@ -115,60 +112,40 @@ theorem dispK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs gs nfp back x entry one s
   | cons c cs1 =>
       cases c with
       | dispatch xv fs as rs =>
-          obtain ⟨b1, h3⟩ := chk_ok ok_ne h3
-          have b2 : ModedWalk.hk E pos = hintsOf E.HT pos := by unfold ModedWalk.hk; rw [ife_eq, ite_eq_left b1]
-          obtain ⟨b3, h3⟩ := chk_ok ok_ne h3
-          obtain ⟨s2, f2, h4, h5, h6⟩ := fireHs_ok hE ok_ne h2 h3
-          obtain ⟨b4, h6⟩ := chk_ok ok_ne h6
-          rw [putRes_eq, setC_eq] at h6
-          have r1 := (h5.setRes true).ins nfp
-          obtain ⟨b5, h6⟩ := chk_ok ok_ne h6
-          rw [setC_eq] at h6
-          have r2 := r1.ins back
-          obtain ⟨b6, h6⟩ := chk_ok ok_ne h6
+          obtain ⟨s2, f2, h4, h5, h6⟩ := fireP_ok hE ok_ne h2 h3
+          obtain ⟨b1, h6⟩ := chk_ok ok_ne h6
+          rw [setC_eq, natSeqK_eq] at h6
+          obtain ⟨s3, f3, h7, r3, h6⟩ := storesK_ok (res := .allocFrameSel nfp x gs) hE ok_ne (h5.ins back)
+            (fun hh => hh) (fun {f1 s1} r hb => need_of ((r.S x).symm.trans hb)) h6
+          have h7 : storesSt cx (s2.add back) (ModedWalk.hk E (pos + 1)) (.allocFrameSel nfp x gs) nfp back args =
+            _ := h7
+          obtain ⟨b2, h6⟩ := chk_ok ok_ne h6
           rw [setC_eq, putS_eq, putH_eq] at h6
-          simp only [band_eq, beq_eq', len_eq, nms_eq hE r1, cZip_eq hE, cell_eq hE, allS r1, Bool.and_eq_true] at b5
-          obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8⟩ := b5
-          simp only [band_eq, Bool.and_eq_true, len_eq] at b6
-          have d1 : (({ s2 with res := true } : MSt).add nfp |>.add back).has one = true := (r2.S one).symm.trans b6.1
-          have d2 : noHints cx (pos + 1) (args.length + 5 + rets.length) = true := by
-            have := noH_ok hE b6.2
-            change noHints cx (pos + 1) (args.length + (5 + rets.length)) = true at this
+          simp only [band_eq, beq_eq', len_eq, nms_eq hE h5, cZip_eq hE, cell_eq hE, Bool.and_eq_true] at b1
+          obtain ⟨c1, c2, c3, c4, c5, c6⟩ := b1
+          simp only [band_eq, Bool.and_eq_true, len_eq, r3.S] at b2
+          have d2 : noHints cx (pos + 2) (args.length + 4 + rets.length) = true := by
+            have := noH_ok hE b2.2.2
+            change noHints cx (pos + 2) (args.length + (4 + rets.length)) = true at this
             rw [← Nat.add_assoc] at this; exact this
-          have b4' : s2.has x = true := (h5.S x).symm.trans b4
-          have hD : fireHD cx s1 (ModedWalk.hk E pos) nfp x = some (({ s2 with res := true } : MSt).add nfp) := by
-            unfold fireHD
-            rw [b2, h4]
-            exact need_of b4'
           obtain ⟨g1, g2, g3⟩ := nxt_ok h6
           rw [len_eq, len_eq] at g3
           subst g1 g2
-          let S0 := (({ s2 with res := true } : MSt).add nfp)
-          have c8 : S0.has sfp = true := (r1.S sfp).symm.trans c8
-          -- The return address is set between the stores, the entry read after them: neither is a store.
-          have x0 := (Ext.stores S0 nfp args.length).add back
-          refine ⟨_, ?_, r1.ext ((x0.add entry).readRets nfp args.length rets) ?_ rfl ?_ ?_ rfl rfl rfl, by
+          have x0 := Ext.stores s3 nfp args.length
+          refine ⟨_, ?_, r3.ext ((x0.add entry).readRets nfp args.length rets) ?_ rfl ?_ ?_ rfl rfl rfl, by
             rw [g3]; change pos + (args.length + (6 + rets.length)) = _; omega⟩
-          · have e4 : ((fs == gs) && isCell cx xv x && cellsIn cx S0 as && as.length == args.length &&
+          · have e4 : ((fs == gs) && isCell cx xv x && cellsIn cx s2 as && as.length == args.length &&
                 rs.length == rets.length && (rs.zip rets).all fun q => isCell cx q.1 q.2) = true := by
               rw [show (fs == gs) = true from by rw [of_decide_eq_true c1]; simp, c2,
-                show cellsIn cx S0 as = true from c3, c4, c5, c6]; rfl
-            have e6 : (S0.addHRun nfp 3 args.length).has sfp = true :=
-              ((Ext.stores S0 nfp args.length).S sfp).mpr (Or.inl c8)
-            have e5 : ((((((S0.addHRun nfp 3 args.length).addH nfp 2).addH nfp 1).add back).addH nfp 0).has x &&
-                (((((S0.addHRun nfp 3 args.length).addH nfp 2).addH nfp 1).add back).addH nfp 0).has one) = true := by
-              refine Bool.and_eq_true_iff.mpr ⟨(x0.S x).mpr (Or.inl (MSt.has_add.mpr (Or.inr b4'))), (x0.S one).mpr ?_⟩
-              rcases MSt.has_add.mp d1 with rfl | hh
-              · exact Or.inr (Or.inr rfl)
-              · exact Or.inl hh
-            simp only [d2, b2 ▸ b3, Bool.and_self, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hD]
-            rw [ite_eq_right (not_true_of e4), storeArgs_ok (s := S0) c7]
+                show cellsIn cx s2 as = true from c3, c4, c5, c6]; rfl
+            have e5 := Bool.and_eq_true_iff.mpr ⟨(x0.S x).mpr (Or.inl b2.1), (x0.S one).mpr (Or.inl b2.2.1)⟩
+            simp only [d2, h4, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+            rw [ite_eq_right (not_true_of e4), h7]
             dsimp only
-            rw [ite_eq_right (not_true_of e6), ite_eq_right (not_true_of e5)]
-            rfl
+            rw [ite_eq_right (not_true_of e5)]
           · intro c
-            change bit (insL (ins (ins _ back) entry) rets) c = true ↔ _
-            rw [bit_insL, bit_ins, bit_ins]
+            change bit (insL (ins _ entry) rets) c = true ↔ _
+            rw [bit_insL, bit_ins]
             simp only [Bool.or_eq_true, decide_eq_true_eq]
             tauto
           · intro o k
