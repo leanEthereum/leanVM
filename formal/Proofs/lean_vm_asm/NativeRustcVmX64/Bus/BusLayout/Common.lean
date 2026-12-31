@@ -150,7 +150,7 @@ theorem match_got (h : BusLayoutPre L bl m0) {d : MachineData}
 theorem pre_S_le (hpre : BusLayoutPre L bl m0) : ∀ s ∈ S L bl m0, s ≤ 30 :=
   szs_le hpre.2.2.1 hpre.2.2.2.2.2.2.2.2.2.2.1.heights_le
 
-theorem pre_n (hpre : BusLayoutPre L bl m0) : nf m0 + bl.length ≤ 60 := by
+theorem pre_n (hpre : BusLayoutPre L bl m0) : nf m0 + bl.length ≤ 56 := by
   have h1 : nf m0 ≤ 4 := hpre.2.1
   have h2 := hpre.2.2.2.2.2.1
   unfold maxBlocks at h2
@@ -161,7 +161,7 @@ theorem pre_O_lt (hpre : BusLayoutPre L bl m0) (j : Nat) :
   show (stackOffsets (S L bl m0).toArray).1.getD j 0 < 2 ^ 64
   have h1 := offset_le (l := S L bl m0) j
   have h2 := sum_pow_le (pre_S_le hpre)
-  have h3 : (S L bl m0).length * 2 ^ 30 ≤ 60 * 2 ^ 30 :=
+  have h3 : (S L bl m0).length * 2 ^ 30 ≤ 56 * 2 ^ 30 :=
     Nat.mul_le_mul_right _ (by rw [S_length]; exact pre_n hpre)
   omega
 

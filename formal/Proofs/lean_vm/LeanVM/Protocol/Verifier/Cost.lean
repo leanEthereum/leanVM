@@ -33,7 +33,7 @@ memory and table log-heights at most `30`, a bytecode of at most `2^30` tuples, 
 * the sizes (`readAnnouncedSizes`): `8` reads;
 * the stack's root (`commitStack`): one commitment, `2`;
 * the bus (`verifyBusBalance`): the slot point's `4` challenges and `β`, the GKR walk over
-  the push side's depth, at most `36` (`4 + 56` blocks of at most `2^30` rows), `gkrCost 36 0 =
+  the push side's depth, at most `36` (`4 + 52` blocks of at most `2^30` rows), `gkrCost 36 0 =
   gkrBound`, the framework's reads and the bytecode's value;
 * the table sumcheck (`tablePhase`): `ξ`, at most `30` rounds, the tables' columns read once;
 * `KECCAK`'s claims' batch (`keccakClaims`), one challenge, and
@@ -178,7 +178,7 @@ def leanVmCost : ℕ :=
     (4 + whirBound)
 
 /-- The cost, evaluated. -/
-theorem leanVmCost_eq : leanVmCost = 55137 := by decide +kernel
+theorem leanVmCost_eq : leanVmCost = 55189 := by decide +kernel
 
 /-! ## Sumcheck rounds -/
 
@@ -346,9 +346,9 @@ theorem busBlocks_push_logRows (hs rows : List ℕ) :
   obtain ⟨⟨t, h, n⟩, hmem, c, -, rfl⟩ := hb
   exact (List.of_mem_zip (List.of_mem_zip hmem).2).1
 
-/-- The tables flush `56` pushes. -/
+/-- The tables flush `52` pushes. -/
 theorem busBlocks_push_length (hs rows : List ℕ) (h : hs.length = 6) (hr : rows.length = 6) :
-    (busBlocks hs rows).1.length = 56 := by
+    (busBlocks hs rows).1.length = 52 := by
   match hs, rows, h, hr with
   | [_, _, _, _, _, _], [_, _, _, _, _, _], _, _ => rfl
 
@@ -930,9 +930,9 @@ program's cost in quarters. -/
 def leanVmQueryBound : ℕ := 1 + 1 + leanVmCost / 4
 
 /-- The bound, evaluated. -/
-theorem leanVmQueryBound_eq : leanVmQueryBound = 13786 := by decide +kernel
+theorem leanVmQueryBound_eq : leanVmQueryBound = 13799 := by decide +kernel
 
-/-- **The compiled leanVM verifier makes at most `leanVmQueryBound = 13786` queries** to the random
+/-- **The compiled leanVM verifier makes at most `leanVmQueryBound = 13799` queries** to the random
 oracles on every proof, for every bytecode and public input: the hypothesis `hV` of `romSound`
 at the leanVM program and seed. -/
 theorem isTotalQueryBound_leanVm (bytecode : List K) (publicInput : Digest256) (π : Proof) :

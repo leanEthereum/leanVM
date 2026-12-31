@@ -259,10 +259,10 @@ theorem Facts.off_toNat (hF : Facts bc m0) {o : Nat} (ho : o < 1784) :
 theorem Facts.sb_toNat (hF : Facts bc m0) : (stackBelow m0 6992).toNat = (rspOf m0).toNat - 6992 :=
   stackBelow_toNat hF.rsp.1
 
-theorem Facts.lnw (hF : Facts bc m0) : (ll m0).toNat + 5120 ≤ 2 ^ 64 := hF.lr.2
+theorem Facts.lnw (hF : Facts bc m0) : (ll m0).toNat + 6392 ≤ 2 ^ 64 := hF.lr.2
 
 /-- The layout apart from the frame. -/
-theorem Facts.lay_apart (hF : Facts bc m0) {n : Nat} (hn : n ≤ 5120) :
+theorem Facts.lay_apart (hF : Facts bc m0) {n : Nat} (hn : n ≤ 6392) :
     NativeRustcVm.Apart (fb m0) (1776 + 8) (ll m0) n := by
   show NativeRustcVm.Apart (stackBelow m0 1776) (1776 + 8) (ll m0) n
   have := apart_frame hF.lo hF.rsp.1 (show 1776 ≤ 6992 by decide)
@@ -271,7 +271,7 @@ theorem Facts.lay_apart (hF : Facts bc m0) {n : Nat} (hn : n ≤ 5120) :
   omega
 
 /-- Part of the layout is in the output. -/
-theorem Facts.lay_R (hF : Facts bc m0) {o n : Nat} (h : o + n ≤ 5120) {q : BitVec 64}
+theorem Facts.lay_R (hF : Facts bc m0) {o n : Nat} (h : o + n ≤ 6392) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (off (ll m0) o) n q) : R m0 q :=
   NativeRustcVm.InRange.of_sub hq (by unfold NativeRustcVm.NoWrap; rw [layoutBytes_eq]; exact hF.lnw)
     (by rw [layoutBytes_eq]; exact h)

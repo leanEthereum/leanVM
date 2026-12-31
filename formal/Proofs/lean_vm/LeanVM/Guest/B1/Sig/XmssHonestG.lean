@@ -1,58 +1,40 @@
 /-
   LeanVM.Guest.B1.Sig.XmssHonestG
 
-  `verify_lean_xmss`'s codeword at the honest words: the groups' range checks, dispatches, products
-  and encodings, and the chains' rows.
+  `verify_lean_xmss`'s codeword and one-time key at the honest words: the groups' range checks,
+  dispatches, products and encodings, the chains' rows and the key's.
 -/
 
 module
 
 public import LeanVM.Guest.B1.Sig.XmssHonestP
-public import LeanVM.Guest.B1.Sig.XmssHonestStream
-public import LeanVM.Guest.B1.Sig.XmssHonestEnc
-public import LeanVM.Guest.B1.Sig.XmssHonestPre
-public import LeanVM.Guest.B1.Sig.XmssHonestData
-import LeanVM.Guest.GuestConst
-import LeanVM.Guest.Data.Consts
+public import LeanVM.Guest.B1.Sig.XmssSoundG
+public import LeanVM.Guest.B1.Sig.KeyStreamHint
 import LeanVM.Core.Value.Tower
 import LeanVM.Parameters.Generator
-import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
 
 /-!
-# The groups and the chains, honestly
+# The groups, the chains and the key, honestly
+
+Chain `i` in the arm its group's byte takes starts from its digit `d` (`xDigit`): its words between
+the steps are the walk's values, and the key's stream holds its end (`wotsChain_iff`,
+`streamCells_keyStream`); at the top digit it has no row. `xGroups_holds` is the groups' dispatches,
+the digest and the digit sum, from a verifying signature, `xGroupRanges_holds` their range checks,
+`xKey_holds` the key's rows.
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Prover
-  LeanVM.Guest.Ref LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
-  LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open HashSig LeanXmss
+open LeanVM.Guest.Prover hiding valueWord
 
 @[expose] public section
 
 /-! ## Range checks -/
-
-theorem xh_loadHolds_memWord {rd : Reader} {i : ℕ} (h : (rd (addressOfIndex i)).isSome = true) :
-    LoadHolds rd (ofK (addressOfIndex i)) 0 (memWord rd i) := by
-  obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp h
-  refine ⟨(isInK_iff _).mpr ⟨_, rfl⟩, ?_⟩
-  simp only [limb_ofK, memWord, hw, Option.getD_some]
-  simpa [addressOfIndex] using hw
-
-/-- **A range check of `g^a` under `g^n`**, its witnesses read from a memory defined at `g^a` and
-`g^(n - a)`. -/
-theorem xh_range_honest {X : Type} {rd : Reader} {ρ : X → E} {x y t1 t2 k : Tm X} {a n : ℕ} (ha : a ≤ n)
-    (h1 : (rd (addressOfIndex a)).isSome = true) (h2 : (rd (addressOfIndex (n - a))).isSome = true)
-    (hx : x.eval ρ = ofK (addressOfIndex a)) (hy : y.eval ρ = ofK (addressOfIndex (n - a)))
-    (ht1 : t1.eval ρ = memWord rd a) (ht2 : t2.eval ρ = memWord rd (n - a))
-    (hk : k.eval ρ = ofK (addressOfIndex n)) : Cmd.Sat rd ρ (.range x y t1 t2 k) := by
-  refine ⟨?_, ?_, ?_⟩
-  · rw [hx, ht1]; exact xh_loadHolds_memWord h1
-  · rw [hk, hx, hy, ← gen_pow_eq_ofK, ← gen_pow_eq_ofK, ← gen_pow_eq_ofK, ← pow_add, Nat.add_sub_cancel' ha]
-  · rw [hy, ht2]; exact xh_loadHolds_memWord h2
 
 /-- **An 8-bit range check at the honest witnesses.** -/
 theorem xh_rangeW_sat {rd : Reader} {ρ : XName → E} (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome = true)
@@ -62,7 +44,7 @@ theorem xh_rangeW_sat {rd : Reader} {ρ : XName → E} (hm : ∀ i < 256, (rd (a
   have hy : ρ y = gen ^ (255 - a) := by simpa [rangeW] using hy
   have h1 : ρ t1 = memWord rd a := by simpa [rangeW] using h1
   have h2 : ρ t2 = memWord rd (255 - a) := by simpa [rangeW] using h2
-  refine xh_range_honest (a := a) (n := 255) (by omega) (hm a ha) (hm _ (by omega)) ?_ ?_ h1 h2 rfl
+  refine range_honest (a := a) (n := 255) (by omega) (hm a ha) (hm _ (by omega)) ?_ ?_ h1 h2 rfl
   · rw [Tm.eval, hx, gen_pow_eq_ofK]
   · rw [Tm.eval, hy, gen_pow_eq_ofK]
 
@@ -81,12 +63,13 @@ theorem xh_windowRange (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome = true)
       (.range (.v (.win w)) (.v (.rcw w 0)) (.v (.rcw w 1)) (.v (.rcw w 2)) (.const xBound)) :=
   xh_rangeW_sat hm (Nat.mod_lt _ (by norm_num)) rfl rfl rfl rfl
 
-/-! ## The products and the encodings -/
+/-- **The groups' range checks hold.** -/
+theorem xGroupRanges_holds (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome = true) :
+    Cmd.SatList rd (xHonestAt rd p pk e m sig) (unroll 0 20 fun g ↦ [xGroupRange g]) := by
+  rw [Cmd.satList_unroll]
+  exact fun g _ _ ↦ ⟨xh_groupRange hm g, trivial⟩
 
-theorem xh_digSum (v : ℕ) : digSum v = digitSum4 v := by
-  unfold digSum digitSum4 byteDigit
-  norm_num
-  omega
+/-! ## The products and the encodings -/
 
 /-- **The product after group `g`** in arm `f g`, given the one before. -/
 theorem xh_prodTerm_eval {ρ : XName → E} {f : ℕ → ℕ} {g : ℕ}
@@ -94,7 +77,7 @@ theorem xh_prodTerm_eval {ρ : XName → E} {f : ℕ → ℕ} {g : ℕ}
     (prodTerm g (f g)).eval ρ = gen ^ ∑ j ∈ Finset.range (g + 1), digitSum4 (f j) := by
   have h12 := digitSum4_le (f g)
   have hw : word (2 ^ digSum (f g)) 0 = gen ^ digitSum4 (f g) := by
-    rw [xh_digSum, xh_word_two_pow (by omega)]
+    rw [digSum_eq, word_two_pow_eq_gen (by omega)]
   unfold prodTerm
   split
   · rename_i h0
@@ -111,95 +94,137 @@ theorem xh_prodTerm (g : ℕ) :
     show gen ^ _ = _
     rw [Nat.sub_add_cancel hg]
 
+theorem leNat_append_single (l : List UInt8) (b : UInt8) :
+    leNat (l ++ [b]) = leNat l + 256 ^ l.length * b.toNat := by
+  induction l with
+  | nil => simp [leNat]
+  | cons a l ih =>
+    simp only [leNat, List.foldr_cons, List.cons_append, List.length_cons] at ih ⊢
+    rw [ih, pow_succ]
+    ring
+
+/-- The encoding's number after group `g + 1`. -/
+theorem encN_succ {D : List UInt8} {g : ℕ} (hg : g + 1 < D.length) :
+    encN D (g + 1) = 2 ^ (8 * (g + 1)) * (D.getD (g + 1) 0).toNat + encN D g ∧ encN D g < 2 ^ (8 * (g + 1)) := by
+  have hl : (D.take (g + 1)).length = g + 1 := by simp; omega
+  have h256 : 256 ^ (g + 1) = 2 ^ (8 * (g + 1)) := by rw [show 256 = 2 ^ 8 from rfl, ← pow_mul]
+  constructor
+  · rw [encN, List.take_add_one (i := g + 1), List.getElem?_eq_getElem hg, Option.toList_some, leNat_append_single, hl,
+      h256, List.getD_eq_getElem _ _ hg, Nat.add_comm]
+    rfl
+  · have := leNat_lt (D.take (g + 1))
+    rwa [hl, h256] at this
+
 /-- **A group's encoding** in the arm its byte takes. -/
 theorem xh_encTerm {g : ℕ} (hg : g < 20) :
     (encTerm g (xdByte pk e m sig g)).eval (xHonestAt rd p pk e m sig) =
       xHonestAt rd p pk e m sig (.encd g) := by
   have hD := length_xdD pk e m sig
-  have hv := xdByte_lt (pk := pk) (e := e) (m := m) (sig := sig) g
   show _ = wordN (encN (xdD pk e m sig) g)
   unfold encTerm
-  split
-  · rename_i h
-    have h16 : g % 16 = 0 := by omega
-    simp only [Tm.eval, encConst, h16, Nat.mul_zero, Nat.pow_zero, Nat.mul_one]
-    rw [encN_start (by omega) h16]
-    rfl
-  · rename_i h
-    obtain ⟨g', rfl⟩ : ∃ g', g = g' + 1 := ⟨g - 1, by omega⟩
-    have h16 : (g' + 1) % 16 ≠ 0 := by omega
-    rw [encN_step (by omega) h16]
-    have hlt := encN_lt (D := xdD pk e m sig) (g := g') (by omega)
+  rcases g with _ | g
+  · rw [ite_eq_left rfl]
+    refine congrArg wordN ?_
+    rw [encN, List.take_one, List.head?_eq_getElem?, List.getElem?_eq_getElem (by omega)]
+    simp [encConst, xdByte, leNat, List.getD_eq_getElem?_getD, hD]
+  · obtain ⟨hs, hlt⟩ := encN_succ (D := xdD pk e m sig) (g := g) (by omega)
+    rw [ite_eq_right (by omega), Nat.add_sub_cancel, hs]
     split
     · rename_i h0
-      simp only [Nat.add_sub_cancel, Tm.eval]
-      show wordN (encN (xdD pk e m sig) g') = _
-      rw [show ((xdD pk e m sig).getD (g' + 1) 0).toNat = 0 from h0, Nat.zero_mul, Nat.add_zero]
-    · rename_i h0
-      simp only [Nat.add_sub_cancel, Tm.eval, encConst]
-      show wordN (encN (xdD pk e m sig) g') + _ = _
-      rw [wordN_add, Nat.xor_comm]
-      have hs : encN (xdD pk e m sig) g' < 2 ^ (8 * ((g' + 1) % 16)) := by
-        have e1 : g' % 16 + 1 = (g' + 1) % 16 := by omega
-        rw [e1, show (256 : ℕ) = 2 ^ 8 from rfl, ← pow_mul] at hlt
-        exact hlt
-      rw [mul_comm (xdByte pk e m sig (g' + 1)), two_pow_mul_xor hs, Nat.add_comm]
-      congr 1
-      rw [Nat.mul_comm]
+      rw [show ((xdD pk e m sig).getD (g + 1) 0).toNat = 0 from h0, Nat.mul_zero, Nat.zero_add]
+      rfl
+    · show wordN (encN (xdD pk e m sig) g) + wordN (encConst (g + 1) (xdByte pk e m sig (g + 1))) = _
+      rw [wordN_add, Nat.xor_comm, encConst, Nat.mul_comm, two_pow_mul_xor hlt]
       rfl
 
-/-! ## A chain's rows -/
+/-- **The digest's word** is the encoding after the last group. -/
+theorem wordN_encN {D : List UInt8} (hD : D.length = 20) : wordN (encN D 19) = valueWord D := by
+  have hlt := leNat_lt D
+  rw [hD] at hlt
+  rw [encN, List.take_of_length_le (by omega), eq_valueWord_iff hD, wordValue, firstBytes_wordN _ (by norm_num)]
+  exact ⟨wordHolds_wordN (by norm_num) hlt, hD ▸ leBytes_leNat D⟩
 
-/-- The address term of chain `i`'s step `j` (`wots_chain`'s). -/
-abbrev xaTm (i j : ℕ) : Tm XName := chainStepAddr xKp i j
+/-! ## The chains -/
 
-theorem limb2_wordN (n : ℕ) : (wordN n).limb 2 = 0 := rfl
+/-- **The honest stream holds the chains' ends.** -/
+theorem xh_stream {i : ℕ} (hi : i < 80) : streamCells (fun k ↦ xHonestAt rd p pk e m sig (.st k)) i =
+    cutWords (streamCut i) (xdEnd pk e m sig i) := by
+  refine (streamCells_keyStream (vs := xdEnds pk e m sig) (i := i) (by simpa [xdEnds] using hi)).trans ?_
+  simp [xdEnds]
 
-section Chain
+/-- **Chain `i` in the arm its group's byte takes**, from its digit. -/
+theorem xh_chain_arm {i : ℕ} (hi : i < 80) : Cmd.SatList rd (xHonestAt rd p pk e m sig)
+    (xChain i (xdByte pk e m sig (i / 4)) (xDigit (xdD pk e m sig) i)) := by
+  have hd4 : xDigit (xdD pk e m sig) i < 4 := Nat.mod_lt _ (by norm_num)
+  by_cases h3 : xDigit (xdD pk e m sig) i = 3
+  · rw [h3]
+    trivial
+  · have c := xdWords (rd := rd) (p := p) (pk := pk) (e := e) (m := m) (sig := sig)
+    obtain ⟨hh, hv⟩ := holds_valueWord (length_xdVal sig hi)
+    refine (wotsChain_iff (by omega) (fun j _ ↦ c.chain_holds (by omega) j)
+      (fun j _ ↦ c.chain_pre (by omega) j)).mpr ⟨hh, fun k h0 _ ↦ ?_, ?_⟩
+    · have : (xCv i (xdByte pk e m sig (i / 4)) k).eval (xHonestAt rd p pk e m sig) =
+          valueWord (xdWalk pk e m sig i k) := by
+        rw [xCv, ite_eq_right (by omega)]
+        exact ite_eq_left rfl
+      rw [this, xdHint_pBytes]
+      exact congrArg (fun v ↦ valueWord (kWalk _ _ k v)) hv.symm
+    · rw [streamCells_map]
+      refine (xh_stream hi).trans ?_
+      rw [xdHint_pBytes]
+      exact congrArg (fun v ↦ cutWords _ (kWalk _ _ _ v)) hv.symm
 
-variable {h : Hint} {rn : ℕ}
+/-! ## A group -/
 
-theorem xh_hhis (e : LeafIndex) (rd : Reader) (p : E) (pk : PublicKey) (m : Message) (sig : Signature) :
-    ∀ k < 4, xHonestAt rd p pk e m sig (.his k) = word (e.val / 2 ^ (8 * k)) 0 := fun _ _ ↦ rfl
+/-- **A match takes the honest arm** `a`, its scrutinee `g^a`. -/
+theorem xh_match_honest {c : Tm XName} {arms : List (List (Cmd XName))} {a : ℕ} (ha : a < arms.length)
+    (hc : c.eval (xHonestAt rd p pk e m sig) = gen ^ a)
+    (h : Cmd.SatList rd (xHonestAt rd p pk e m sig) arms[a]) :
+    Cmd.Sat rd (xHonestAt rd p pk e m sig) (.match_ c arms) := by
+  show Cmd.SatArms rd _ _ 0 arms
+  rw [Cmd.satArms_iff]
+  exact ⟨a, ha, by rw [hc, gen_pow_eq_ofK, Nat.zero_add], h⟩
 
-theorem xh_xaTm_eval {i j : ℕ} (hi : i < 256) (hj : j < 256) :
-    (xaTm i j).eval (xHonestAt rd p pk e m sig) = wordN (kpNum e.val) + wordN (adrsW i j) := by
-  rw [xaTm, chainStepAddr_eval hi hj,
-    xh_xKp_word (ρ := xHonestAt rd p pk e m sig) (e := e.val) e.isLt (xh_hhis e rd p pk m sig)]
+/-- **Group `g`'s arm** at the honest words: its four chains, its product and its encoding. -/
+theorem xh_lxGroup {g : ℕ} (hg : g < 20) :
+    Cmd.SatList rd (xHonestAt rd p pk e m sig) (lxGroup g (xdByte pk e m sig g)) := by
+  rw [lxGroup, Cmd.satList_append, Cmd.satList_unroll]
+  refine ⟨fun j _ hj ↦ ?_, (xh_prodTerm g).symm, (xh_encTerm hg).symm, trivial⟩
+  have h := xh_chain_arm (rd := rd) (p := p) (pk := pk) (e := e) (m := m) (sig := sig) (i := 4 * g + j) (by omega)
+  rw [xDigit, byteDigit, show (4 * g + j) / 4 = g by omega, show (4 * g + j) % 4 = j by omega] at h
+  exact h
 
-theorem xh_xaTm_pre {i j : ℕ} (hi : i < 256) (hj : j < 256) :
-    thPre ((xC0 : Tm XName).eval (xHonestAt rd p pk e m sig)) ((xTc : Tm XName).eval (xHonestAt rd p pk e m sig))
-      ((xaTm i j).eval (xHonestAt rd p pk e m sig)) = xChainPre (xdP pk) e.val i j := by
-  have hw := xdHint_words (rd := rd) (p := p) (pk := pk) (e := e) (m := m) (sig := sig)
-  have ho := xdHint_ok (pk := pk) (m := m)
-  have := xh_chain_pre hw ho e.isLt (xh_hhis e rd p pk m sig) hi hj
-  rw [xdHint_pBytes] at this
-  exact this
+/-- **The groups** at the honest words: each dispatch takes the digest's byte, the digest is the last
+encoding, and a verifying signature's digit sum is the target. -/
+theorem xGroups_holds (hv : verifyWithKeccak pk m sig = true) (hidx : sig.fields.leafIndex = e) :
+    Cmd.SatList rd (xHonestAt rd p pk e m sig) xGroups := by
+  rw [xGroups, Cmd.satList_append, Cmd.satList_unroll]
+  refine ⟨fun g _ hg ↦ ⟨xh_match_honest (a := xdByte pk e m sig g) (by simpa using xdByte_lt g) rfl ?_, trivial⟩,
+    (wordN_encN (length_xdD pk e m sig)).symm, ?_, trivial⟩
+  · rw [List.getElem_map, List.getElem_range]
+    exact xh_lxGroup hg
+  · show gen ^ _ = xTargetW
+    rw [xTargetW_eq]
+    exact congrArg _ (xd_check pk e m sig hv hidx).1
 
-/-- **Chain `i`'s slot pair `k`** in the arm its group's byte takes: the cells of its value `k` steps
-past its digit (the hinted start at `k = 0`). -/
-theorem xh_slot_pair (i k : ℕ) :
-    [(xSlot i (xdByte pk e m sig (i / 4)) (2 * k)).eval (xHonestAt rd p pk e m sig),
-      (xSlot i (xdByte pk e m sig (i / 4)) (2 * k + 1)).eval (xHonestAt rd p pk e m sig)] =
-      bytesCells (xdWalk pk e m sig i k) := by
-  rcases Nat.eq_zero_or_pos k with rfl | hk
-  · simp only [xSlot, Nat.mul_zero, Nat.zero_add, show (0 : ℕ) < 2 by decide, show (1 : ℕ) < 2 by decide,
-      ↓reduceIte, Tm.eval]
-    show [(bytesCells (xdVal sig (2 * i / 2))).getD (2 * i % 2) 0,
-      (bytesCells (xdVal sig ((2 * i + 1) / 2))).getD ((2 * i + 1) % 2) 0] = _
-    rw [show 2 * i / 2 = i by omega, show (2 * i + 1) / 2 = i by omega, show 2 * i % 2 = 0 by omega,
-      show (2 * i + 1) % 2 = 1 by omega]
-    rfl
-  · simp only [xSlot, show ¬ 2 * k < 2 by omega, show ¬ 2 * k + 1 < 2 by omega, ↓reduceIte, Tm.eval]
-    show [(if xdByte pk e m sig (i / 4) = xdByte pk e m sig (i / 4) then
-        (bytesCells (xdWalk pk e m sig i (2 * k / 2))).getD (2 * k % 2) 0 else 0),
-      (if xdByte pk e m sig (i / 4) = xdByte pk e m sig (i / 4) then
-        (bytesCells (xdWalk pk e m sig i ((2 * k + 1) / 2))).getD ((2 * k + 1) % 2) 0 else 0)] = _
-    rw [ite_eq_left rfl, ite_eq_left rfl, show 2 * k / 2 = k by omega, show (2 * k + 1) / 2 = k by omega,
-      show 2 * k % 2 = 0 by omega, show (2 * k + 1) % 2 = 1 by omega]
-    rfl
+/-! ## The one-time key -/
 
-end Chain
+/-- **The one-time key's rows hold** at the honest words: the blocks' states are the input's, and the
+leaf is its hash. -/
+theorem xKey_holds : Cmd.SatList rd (xHonestAt rd p pk e m sig) xKey := by
+  have c := xdWords (rd := rd) (p := p) (pk := pk) (e := e) (m := m) (sig := sig)
+  have hst : ∀ i < 80, streamValue (fun k ↦ xHonestAt rd p pk e m sig (.st k)) i = xdEnd pk e m sig i := fun i hi ↦ by
+    rw [streamValue, xh_stream hi, cutValue_cutWords (streamCut_le i) (length_xdEnd pk e m sig hi)]
+  have hin : keyInput (xC0.eval (xHonestAt rd p pk e m sig)) (xTpk.eval (xHonestAt rd p pk e m sig))
+      (fun k ↦ (xSt k).eval (xHonestAt rd p pk e m sig)) 80 = xdKeyInput pk e m sig := by
+    rw [keyInput, c.leaf_pre, xdHint_pBytes, xdKeyInput]
+    exact congrArg _ (List.flatMap_congr fun i hi ↦ hst i (List.mem_range.mp hi))
+  refine streamHash_complete streamOk_80 c.c0_holds c.tpk_holds (fun i hi ↦ ⟨_, length_xdEnd pk e m sig hi, ?_⟩)
+    (fun j _ ↦ ?_) ?_
+  · rw [streamCells_map]
+    exact xh_stream hi
+  · rw [hin]; rfl
+  · rw [hin]; rfl
 
 end
 end LeanVM.Guest.B1.Sig

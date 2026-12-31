@@ -34,14 +34,14 @@ def entryS : SState := init [(280, true)] (.ptr 0 272)
 /-- At the loop head (`b1`): the table's entry, its width at byte `8`. -/
 def tabS : SState := init [(272, true), (32, false)] (.ptr 0 0) [] [] [] [(tabAddr, (1, 8))]
 /-- At `b2`: the table's evaluations' entry at X27. -/
-def evS : SState := init [(272, true), (4024, false)] (.ptr 0 0) [] [] [] [(.reg .X27, (1, 0))]
+def evS : SState := init [(272, true), (5296, false)] (.ptr 0 0) [] [] [] [(.reg .X27, (1, 0))]
 /-- At `b4` to `b6`: the table's three forms at X21. -/
 def formS : SState :=
-  init [(272, true), (23736, false)] (.ptr 0 0) [] [] [] [(.reg .X21, (1, 0))]
+  init [(272, true), (61080, false)] (.ptr 0 0) [] [] [] [(.reg .X21, (1, 0))]
 /-- At `b7`, where X23 points to the form values in the frame. -/
 def dotFormsS : SState := init [(272, true)] (.ptr 0 0) [] [] [] [(.reg .X23, (0, 56))]
 /-- At `b9`: the evaluations' entry at X27, the height at X22. -/
-def ptS : SState := init [(272, true), (4024, false), (8, false)] (.ptr 0 0) [] [] []
+def ptS : SState := init [(272, true), (5296, false), (8, false)] (.ptr 0 0) [] [] []
   [(.reg .X27, (1, 0)), (.reg .X22, (2, 0))]
 /-- At `b12`, `b13`: `out`, the word at `16`. -/
 def outS : SState := init [(272, true), (32, false)] (.ptr 0 0) [] [] [] [(.load 0 16 8, (1, 0))]

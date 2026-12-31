@@ -76,7 +76,7 @@ structure Part (d : Mem 64) (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (
     (i : Nat) : Prop where
   depth : WordAt d (fa m0 968) (O L bl m0).2.toUInt64
   tlen : WordAt d (fa m0 1048) (i - nf m0).toUInt64
-  fw : ∀ j < min i (nf m0), PlacementAt d (fa m0 (984 + 16 * j)) (P L bl m0 j)
+  fw : ∀ j < min i (nf m0), PlacementAt d (fa m0 (920 + 16 * j)) (P L bl m0 j)
   tb : ∀ j < i - nf m0, PlacementAt d (fa m0 (1056 + 16 * j)) (P L bl m0 (nf m0 + j))
 
 theorem fws_size (m0 : MachineData) : (fws m0).size = nf m0 := by simp [natsOf]
@@ -93,7 +93,7 @@ variable {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : MachineData}
 theorem pre_S_le [Labels] (hpre : BusLayoutPre L bl m0) : ∀ s ∈ S L bl m0, s ≤ 30 :=
   szs_le hpre.2.2.1 hpre.2.2.2.2.2.2.2.2.2.2.1.heights_le
 
-theorem pre_n [Labels] (hpre : BusLayoutPre L bl m0) : nf m0 + bl.length ≤ 60 := by
+theorem pre_n [Labels] (hpre : BusLayoutPre L bl m0) : nf m0 + bl.length ≤ 56 := by
   have h1 : nf m0 ≤ 4 := hpre.2.1
   have h2 := hpre.2.2.2.2.2.1
   unfold maxBlocks at h2
@@ -104,7 +104,7 @@ theorem pre_O_lt [Labels] (hpre : BusLayoutPre L bl m0) (j : Nat) :
   show (stackOffsets (S L bl m0).toArray).1.getD j 0 < 2 ^ 64
   have h1 := offset_le (l := S L bl m0) j
   have h2 := sum_pow_le (pre_S_le hpre)
-  have h3 : (S L bl m0).length * 2 ^ 30 ≤ 60 * 2 ^ 30 :=
+  have h3 : (S L bl m0).length * 2 ^ 30 ≤ 56 * 2 ^ 30 :=
     Nat.mul_le_mul_right _ (by rw [S_length]; exact pre_n hpre)
   omega
 
@@ -152,9 +152,9 @@ theorem placementAt_transfer {d d' : Mem 64} {a b : BitVec 64} {n o : Nat} {p : 
   simp only [off, NativeRustcVm.addr_add_add] at h4 ⊢
   exact wordAt_transfer htr (by omega) h4
 
-/-- **A side's layout moved** with its 984 bytes. -/
+/-- **A side's layout moved** with its 920 bytes. -/
 theorem busLayoutWAt_transfer {d d' : Mem 64} {a b : BitVec 64} {BL : BusLayoutW}
-    (htr : ∀ i < 984, ∀ x, d.get? (a + BitVec.ofNat 64 i) = some x →
+    (htr : ∀ i < 920, ∀ x, d.get? (a + BitVec.ofNat 64 i) = some x →
       d'.get? (b + BitVec.ofNat 64 i) = some x)
     (h : BusLayoutWAt d a BL) : BusLayoutWAt d' b BL := by
   obtain ⟨hdl, hd, ⟨hfs, hfl, hfi⟩, ⟨hts, htl, hti⟩⟩ := h
@@ -178,7 +178,7 @@ theorem built [Labels] {d : Mem 64} {L : LayoutW} {bl : List NativeRustcVm.Data.
     BusLayoutWAt d (fa m0 968)
       (busLayout (fws m0) (bl.map (blockW L.tableLogHeights rows)).toArray) := by
   have hnf : nf m0 ≤ 4 := hpre.2.1
-  have hbl : bl.length ≤ 56 := hpre.2.2.2.2.2.1
+  have hbl : bl.length ≤ 52 := hpre.2.2.2.2.2.1
   refine ⟨?_, ?_, ?_, ?_⟩
   · rw [busLayout_depth]; exact pre_depth_lt hpre
   · rw [busLayout_depth]; exact hp.depth
@@ -191,7 +191,7 @@ theorem built [Labels] {d : Mem 64} {L : LayoutW} {bl : List NativeRustcVm.Data.
       simp only [List.getElem_toArray, List.getElem_map, List.getElem_range]
       have := hp.fw j (by omega)
       simp only [off, fa, NativeRustcVm.addr_add_add, NativeRustcVm.Bus.placementBytes] at this ⊢
-      rwa [show 968 + 8 + (8 + 16 * j) = 984 + 16 * j by omega]
+      rwa [show 968 + 8 + (8 + 16 * j) = 920 + 16 * j by omega]
   · rw [busLayout_tables]
     refine ⟨by simp [hbl, maxBlocks], ?_, fun j hj ↦ ?_⟩
     · simp only [List.size_toArray, List.length_map, List.length_range]

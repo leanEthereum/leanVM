@@ -210,10 +210,10 @@ theorem match_sideBus {m : MachineData} (fr : St m0 88 m)
     (h104 : WordAt m.dmem (loc m0 104) (UInt64.ofBitVec (reg m0 .rcx))) :
     Match (frameEnv m0 m 7264 [(reg m0 .rcx, busBytes)] (fun _ ↦ 0) ret) sideBusS m := by
   rw [busBytes_eq]
-  refine match_ofMachine (regions := [(fb m0, 7272), (reg m0 .rcx, 153560)])
+  refine match_ofMachine (regions := [(fb m0, 7272), (reg m0 .rcx, 390072)])
     (known := [(.rsp, .ptr 0 88)]) (aliases := [(.load 0 104 8, 1, 0)])
     ⟨rfl, rfl, trivial⟩ ⟨fr.frame.rsp_eval, trivial⟩ trivial trivial ⟨?_, trivial⟩
-  show (frameEnv m0 m 7264 [(reg m0 .rcx, 153560)] (fun _ ↦ 0) ret).load 0 104 8 =
+  show (frameEnv m0 m 7264 [(reg m0 .rcx, 390072)] (fun _ ↦ 0) ret).load 0 104 8 =
     reg m0 .rcx + BitVec.ofInt 64 0
   rw [load_loc h104, UInt64.toBitVec_ofBitVec, ofInt_zero64, BitVec.add_zero]
 
@@ -264,12 +264,12 @@ theorem keep_acc_call (h : VerifyBusBalancePre a s0 L pub m0) {d d' : MachineDat
     KeepIv ivs m0 d.dmem d'.dmem := by
   refine keepIv_call (pre_stack h) hsp (by decide) le_acc hs hhi hlo fun j hj hz ↦ ?_
   have hj' : j + 1 ≤ 7264 := by have := inIv_lt hhi hj; omega
-  have hb (x n : Nat) (hx : x + n ≤ 153560)
+  have hb (x n : Nat) (hx : x + n ≤ 390072)
       (hr : NativeRustcVm.InRange (off (reg m0 .rcx) x) n (loc m0 j)) : False :=
     bus_notLoc h hx hj' hr (loc_inR (pre_stack h) (Nat.le_refl _) (by omega) (by omega))
   rcases hz with hz | hz | hz
   · exact loc_notIn (pre_stack h) (by omega) (by omega) (inIv_apart hd hj) hz
-  · exact hb 0 formsBytes (by change 0 + busPointOff ≤ 153560; rw [busPointOff_eq]; decide) (by rwa [off_zero])
+  · exact hb 0 formsBytes (by change 0 + busPointOff ≤ 390072; rw [busPointOff_eq]; decide) (by rwa [off_zero])
   · exact hb busScratchOff formBufBytes (by rw [busScratchOff_eq]; decide) hz
 
 theorem acc_outputs (h : VerifyBusBalancePre a s0 L pub m0) {d d' : MachineData} {o : Nat}

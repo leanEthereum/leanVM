@@ -340,10 +340,9 @@ theorem ends_eq (P : HashSig.PublicParameter) (key : LeanXmss.LeafIndex)
     (hv : vals.length = 80) (hx : ∀ i : LeanXmss.ChainIndex, x.getD i 0 = (digits i).val)
     (hvals : ∀ i : LeanXmss.ChainIndex, vals[i.val]'(by rw [hv]; exact i.isLt) = valueBytesOf (values i)) :
     (vals.zipIdx.map fun v ↦ HashSig.chain (valueBytesOf P) 0 0 key.val v.2 v.1 (x.getD v.2 0)
-      (LeanXmss.chainLength - 1)).flatten =
-      (List.ofFn fun i ↦ valueBytesOf (Id.run (LeanXmss.Fields.recoverChain (m := Id) keccakF1600 P key
-        i (digits i) (values i)))).flatten := by
-  congr 1
+      (LeanXmss.chainLength - 1)) =
+      List.ofFn fun i ↦ valueBytesOf (Id.run (LeanXmss.Fields.recoverChain (m := Id) keccakF1600 P key
+        i (digits i) (values i))) := by
   apply List.ext_getElem (by rw [List.length_map, List.length_ofFn, List.length_zipIdx, hv])
   intro i h1 h2
   have hi : i < 80 := by rw [List.length_ofFn] at h2; exact h2

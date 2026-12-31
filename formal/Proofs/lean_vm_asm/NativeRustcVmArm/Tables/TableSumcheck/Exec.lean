@@ -32,7 +32,7 @@ def sF : SState := init [(1008, true)] (.ptr 0 0)
 /-- The two elements of the reverse loop; X10 and X9 point at their last limbs. -/
 def revS : SState := init [(24, false), (24, false)] .sp [(.X10, .ptr 0 16), (.X9, .ptr 1 16)]
 /-- In the frame, the bus's result (region 1) at X21. -/
-def busS : SState := init [(1008, true), (153560, false)] (.ptr 0 0) [(.X21, .ptr 1 0)]
+def busS : SState := init [(1008, true), (390072, false)] (.ptr 0 0) [(.X21, .ptr 1 0)]
 
 end
 
