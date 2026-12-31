@@ -173,7 +173,7 @@ def freshPoint (iv publicInput : Digest256) (proof : Proof) : Option (List E) :=
     let (layout, logInverseRate) ← readAnnouncedSizes guestBytecode
     commitStack layout.stackLog logInverseRate layout.stackLanes
     let _ ← readOod layout.stackLog
-    let bus ← verifyBusBalance layout
+    let bus ← verifyBusBalance layout publicInput
     return bus.bytecodePoint
   (Id.run (Compile.run (m := Id) keccakF1600 steps
     ⟨⟨keccakF1600 (seedInput iv publicInput), [], none⟩, proof, [], {}⟩)).map (·.1)

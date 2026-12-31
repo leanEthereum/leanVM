@@ -251,8 +251,16 @@ theorem constraintSoundness (h : SatisfiedBy prog input w) :
   obtain ⟨f, hf, n, hn, hsteps⟩ := exists_walk h.toB hA
   let t : Execution prog := ⟨(imageOf w.data).1, (imageOf w.data).2, n⟩
   have hv : run prog t.memory t.stepCount Registers.initial = some (Registers.final prog) := hn
+  have h0 : (imageOf w.data).2.read (addressOfIndex 0) = some input.word0 := by
+    have := input_reads_sound h.toB hA 0
+    rw [h.public_input_eq] at this
+    exact this
+  have h1 : (imageOf w.data).2.read (addressOfIndex 1) = some input.word1 := by
+    have := input_reads_sound h.toB hA 1
+    rw [h.public_input_eq] at this
+    exact this
   refine ⟨t, ⟨rfl, fun _ _ ↦ rfl, ?_⟩,
-    ⟨h.caps.minLogMem_le, h.caps.le_maxLogMem, h.word0_eq, h.word1_eq⟩, hn⟩
+    ⟨h.caps.minLogMem_le, h.caps.le_maxLogMem, h0, h1⟩, hn⟩
   intro k hk
   have hlen' : t.regs.length = n + 1 := Execution.regs_length hv
   have e : ∀ j (hj : j < t.regs.length), t.regs[j] = stateAt t j := fun j hj ↦ by

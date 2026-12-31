@@ -182,7 +182,7 @@ def checkFile (k : Nat) (m : Mod) : System.FilePath × String :=
 
 def flagsFile (fl : List (String × KeccakFlags)) : System.FilePath × String :=
   file "Flags" "The `KECCAK` flags of the guest's instructions." ["public import LeanVM.Compiler.Ir"] "LeanVM.Semantics"
-    (String.join (fl.map fun (n, f) => s!"def {n} : KeccakFlags := {pFlagsLit f}\n\n"))
+    (String.join (fl.map fun (n, f) => s!"def {n} : KeccakFlags := {Core.keccakFlagsTerm f}\n\n"))
 
 def listFile (mods : List Nat) (fs : List FnData) : System.FilePath × String :=
   file "List" "The guest's placed functions, in order." (mods.map fun k => imp s!"Data{k}")

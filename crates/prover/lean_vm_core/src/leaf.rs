@@ -37,6 +37,9 @@ pub enum Coord {
     /// Column `s` of the stacked bytecode (§sec:e2e-bc, [`isa::Program::stacked_bytecode`]): public, not committed,
     /// both parties form its MLE.
     Public(usize),
+    /// Limb `k` of the public input's half `z`, on the two rows of its reads (§sec:memchan): public, like
+    /// [`Coord::Public`].
+    Input(usize),
     /// A sum of `Const`/`Col`/`Scaled`/`Prod` terms: any degree-2 form over the
     /// table's columns, which is all §sec:m3 asks of a coordinate. This is what
     /// carries a value a row DERIVES from its columns (an `XOR`/`MUL` result, a
@@ -55,7 +58,9 @@ impl Coord {
             Coord::Scaled(i, k) => *k * col(*i),
             Coord::Prod(i, j, k) => *k * col(*i) * col(*j),
             Coord::Sum(cs) => cs.iter().map(|c| c.value(col)).sum(),
-            Coord::Index | Coord::Public(_) => unreachable!("a table's bus block carries no virtual coordinate"),
+            Coord::Index | Coord::Public(_) | Coord::Input(_) => {
+                unreachable!("a table's bus block carries no virtual coordinate")
+            }
         }
     }
 }
@@ -158,8 +163,9 @@ fn add_term(terms: &mut Vec<Term>, (source, coeff): Term) {
 }
 
 /// Flatten one coordinate into leaf terms at coefficient `w`, the stacked bytecode's
-/// columns numbered from `public`. A [`Coord::Sum`] spreads its children over the
-/// SAME `w`: they are one coordinate, so they share its `α`-power.
+/// columns numbered from `public`, then the public input's limbs. A [`Coord::Sum`]
+/// spreads its children over the SAME `w`: they are one coordinate, so they share its
+/// `α`-power.
 fn push_terms(c: &Coord, w: F192, public: usize, terms: &mut Vec<Term>, constant: &mut F192) {
     match *c {
         Coord::Const(v) => *constant += w.mul_base(v),
@@ -168,6 +174,7 @@ fn push_terms(c: &Coord, w: F192, public: usize, terms: &mut Vec<Term>, constant
         Coord::Prod(i, j, k) => add_term(terms, (Source::Prod(i, j), w.mul_base(k))),
         Coord::Index => add_term(terms, (Source::Index, w)),
         Coord::Public(s) => add_term(terms, (Source::Col(public + s), w)),
+        Coord::Input(k) => add_term(terms, (Source::Col(public + (1 << BUS_BITS) + k), w)),
         Coord::Sum(ref cs) => {
             for c in cs {
                 push_terms(c, w, public, terms, constant);
@@ -217,6 +224,8 @@ impl LeafBlock {
         for &(source, c) in &self.terms {
             acc ^= c.mul_base_unreduced(match source {
                 Source::Col(i) => cols[i][z],
+                // A product with a zero factor adds nothing: of a `KECCAK` row's flags, two are set.
+                Source::Prod(i, j) if cols[i][z].is_zero() || cols[j][z].is_zero() => continue,
                 Source::Prod(i, j) => cols[i][z] * cols[j][z],
                 Source::Index => index,
             });
@@ -277,7 +286,14 @@ impl LeafBlock {
             for (&(source, _), &c) in self.terms.iter().zip(&coeffs) {
                 match source {
                     Source::Col(i) => acc.add(c, load(cols[i], z)),
-                    Source::Prod(i, j) => acc.add(c, load(cols[i], z) * load(cols[j], z)),
+                    Source::Prod(i, j) => {
+                        // A product one of whose factors is zero on these rows adds nothing: of a `KECCAK` row's
+                        // flags, two are set.
+                        let (a, b) = (load(cols[i], z), load(cols[j], z));
+                        if !a.is_zero() && !b.is_zero() {
+                            acc.add(c, a * b);
+                        }
+                    }
                     Source::Index => acc.add(c, index),
                 }
             }
@@ -594,7 +610,7 @@ fn accumulate_form(c: &Coord, w: F192, base: usize, form: &mut BusForm) {
                 accumulate_form(c, w, base, form);
             }
         }
-        Coord::Index | Coord::Public(_) => {
+        Coord::Index | Coord::Public(_) | Coord::Input(_) => {
             unreachable!("a table's bus block carries no virtual coordinate")
         }
     }
@@ -721,13 +737,17 @@ pub(crate) fn prove_balance(
     count: &[Block],
     cols: &[&[F64]],
     stacked_bytecode: &[u64],
+    public_input: [F192; 2],
     owners: &[Vec<Option<(usize, usize)>>; 3],
     tables: &[(usize, usize)],
     ps: &mut ProverState,
 ) -> BusProof {
-    // The columns [`Coord::Public`] names.
+    // The columns [`Coord::Public`] names, then the [`Coord::Input`] limbs, each a column of the two halves.
+    let [first, second] = public_input.map(|half| half.to_limbs().map(F64));
+    let input: [[F64; 2]; 3] = std::array::from_fn(|k| [first[k], second[k]]);
     let public: Vec<&[F64]> = cast_slice(stacked_bytecode)
         .chunks_exact(stacked_bytecode.len() >> BUS_BITS)
+        .chain(input.iter().map(|limb| &limb[..]))
         .collect();
     let push_lay = layout(push);
     let pull_lay = layout(pull);

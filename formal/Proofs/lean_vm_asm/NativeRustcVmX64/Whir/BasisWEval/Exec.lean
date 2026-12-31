@@ -189,7 +189,6 @@ theorem ok_b0 : ProOk 336 16 slots (after b0 entryS) = true ∧
     (after b0 entryS).reg .rbx = some (.load 1 0 8) ∧
     (after b0 entryS).reg .r15 = some (.load 1 8 8) ∧
     (after b0 entryS).reg .rdi = some (.load 1 16 8) ∧
-    (after b0 entryS).reg .rsi = some (.lit 5) ∧
     wrote (after b0 entryS) 0 40 (.reg .rdx) = true ∧
     wrote (after b0 entryS) 0 48 (.reg .rcx) = true ∧
     wrote (after b0 entryS) 0 72 (.load 1 16 8) = true := by

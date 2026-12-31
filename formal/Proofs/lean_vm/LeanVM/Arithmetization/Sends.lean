@@ -216,6 +216,38 @@ theorem flatMap_append_perm {α : Type*} {β : Type*} (l : List α) (A C : α �
     simp only [← List.append_assoc]
     exact List.Perm.append_right _ List.perm_append_comm
 
+/-! ## The verifier's sends -/
+
+/-- The limbs of the public input's word `x`: lanes `2x` and `2x + 1`, then zero. -/
+def inputLimbs (io : PublicIO K) (x : Fin 2) : Vector K 3 :=
+  #v[io.lanes[2 * x.val]'(by omega), io.lanes[2 * x.val + 1]'(by omega), 0]
+
+/-- The verifier's two memory reads, as `(address, count, limbs)`: cell `g^x` at count `1`, of
+the public input's word `x` (`sec:memchan`). -/
+def inputReads (io : PublicIO K) : List (K × K × Vector K 3) :=
+  (List.finRange 2).map fun x ↦ (addressOfIndex x.val, 1, inputLimbs io x)
+
+/-- What the verifier sends: the push of the initial registers, the pull of the final ones, and
+per input read its pull and its push, the count bumped by `g`. -/
+def verifierSends (prog : LeanIsaProgram) (io : PublicIO K) : List (String × Array K) :=
+  [(StatePush.name, #[1, 1]), (StatePull.name, #[prog.pcFinal, 1])] ++
+    (inputReads io).flatMap fun r ↦
+      [(MemPull.name, memMsgOf r.1 r.2.1 r.2.2), (MemPush.name, memMsgOf r.1 (g * r.2.1) r.2.2)]
+
+/-- The sends of the verifier, a program of the ensemble rather than a table, over any prover
+data. -/
+theorem verifier_sends (prog : LeanIsaProgram) (io : PublicIO K) (data : ProverData K) :
+    ((leanIsaVerifier prog).circuitOperations.interactionValues (.fromInput io data)).map
+        (fun i ↦ (i.channel.name, i.msg)) = verifierSends prog io := by
+  obtain ⟨⟨⟨l⟩, hl⟩⟩ := io
+  match l, hl with
+  | [a, b, c, d], _ =>
+  simp only [Operations.interactionValues, circuit_norm, leanIsaVerifier, AbstractInteraction.eval,
+    Vector.toArray_map, regs_toArray, memMsg_toArray, -BitVec.reduceNeg]
+  simp [verifierSends, inputReads, inputLimbs, memMsgOf, List.finRange_succ, explicit_provable_type,
+    ProvableStruct.structToElements, ProvableStruct.toComponents, toComponents,
+    ProvableStruct.componentsToElements, components, ProvableStruct.components]
+
 /-! ## What the bus carries -/
 
 /-- The messages on a channel of a list of interactions, as the filter of their name and message
@@ -227,12 +259,12 @@ theorem msgs_eq_sends (l : List (Interaction K)) (c : RawChannel K) :
   | nil => rfl
   | cons i l ih => by_cases h : i.channel.name = c.name <;> simp [h, ih]
 
-/-- The messages a witness sends on a channel: the filter of the verifier's two sends, then of the
+/-- The messages a witness sends on a channel: the filter of the verifier's sends, then of the
 sends of every row of every table. -/
 theorem messagesOn_eq_sends {prog : LeanIsaProgram} {κ : ℕ}
     (w : EnsembleWitness (leanIsaEnsemble prog κ)) (c : RawChannel K) :
     messagesOn w c =
-      ((([(StatePush.name, #[1, 1]), (StatePull.name, #[prog.pcFinal, 1])] ++
+      (((verifierSends prog w.publicInput ++
         w.tables.flatMap fun t ↦ t.table.flatMap fun row ↦
           rowSends t.component (t.environment row)).filter (·.1 = c.name)).map (·.2)) := by
   unfold messagesOn
@@ -241,7 +273,7 @@ theorem messagesOn_eq_sends {prog : LeanIsaProgram} {κ : ℕ}
   unfold EnsembleWitness.interactions
   rw [List.map_append, List.map_flatMap]
   congr 1
-  · exact verifier_sends prog _
+  · exact verifier_sends prog _ _
   · refine List.flatMap_congr fun t _ ↦ ?_
     unfold Air.Flat.Table.interactions
     rw [List.map_flatMap]
@@ -269,6 +301,41 @@ theorem chanOf_eq_nil {n : String} {l : List (String × Array K)} (h : ∀ x ∈
   unfold chanOf
   rw [List.filter_eq_nil_iff.mpr (fun x hx ↦ by simpa using h x hx)]
   rfl
+
+/-! ## The verifier's messages, channel by channel -/
+
+/-- The verifier pushes the state `(1, 1)` and no other. -/
+theorem chanOf_verifier_statePush {prog : LeanIsaProgram} {io : PublicIO K} :
+    chanOf StatePush.name (verifierSends prog io) = [#[1, 1]] := by
+  simp [chanOf, verifierSends, inputReads, List.finRange_succ, StatePull, StatePush, MemPull,
+    MemPush]
+
+/-- The verifier pulls the final registers and no other state. -/
+theorem chanOf_verifier_statePull {prog : LeanIsaProgram} {io : PublicIO K} :
+    chanOf StatePull.name (verifierSends prog io) = [#[prog.pcFinal, 1]] := by
+  simp [chanOf, verifierSends, inputReads, List.finRange_succ, StatePull, StatePush, MemPull,
+    MemPush]
+
+/-- The verifier pulls the public input's reads. -/
+theorem chanOf_verifier_memPull {prog : LeanIsaProgram} {io : PublicIO K} :
+    chanOf MemPull.name (verifierSends prog io) =
+      (inputReads io).map fun r ↦ memMsgOf r.1 r.2.1 r.2.2 := by
+  simp [chanOf, verifierSends, inputReads, List.finRange_succ, StatePull, StatePush, MemPull,
+    MemPush]
+
+/-- The verifier pushes the public input's reads back, their counts bumped by `g`. -/
+theorem chanOf_verifier_memPush {prog : LeanIsaProgram} {io : PublicIO K} :
+    chanOf MemPush.name (verifierSends prog io) =
+      (inputReads io).map fun r ↦ memMsgOf r.1 (g * r.2.1) r.2.2 := by
+  simp [chanOf, verifierSends, inputReads, List.finRange_succ, StatePull, StatePush, MemPull,
+    MemPush]
+
+/-- The verifier sends nothing on the bytecode pair. -/
+theorem chanOf_verifier_eq_nil {prog : LeanIsaProgram} {io : PublicIO K} {n : String} (h1 : n ≠ StatePull.name)
+    (h2 : n ≠ StatePush.name) (h3 : n ≠ MemPull.name) (h4 : n ≠ MemPush.name) :
+    chanOf n (verifierSends prog io) = [] := by
+  simp only [chanOf, verifierSends, inputReads]
+  simp [List.finRange_succ, Ne.symm h1, Ne.symm h2, Ne.symm h3, Ne.symm h4]
 
 end LeanVM.Arithmetization
 

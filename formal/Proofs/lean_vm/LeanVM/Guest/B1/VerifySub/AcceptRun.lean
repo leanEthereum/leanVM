@@ -26,7 +26,7 @@ public import LeanVM.Protocol.Verifier.KeccakPack
 on any (`NoCommitA.runT_any`), so a deployed run of it is a run between grounds on the words it
 reads (`runsG_of_runId`). Every phase of the deferring verifier before its stacked opening but the
 stack's commitment is one: the announced sizes, the out-of-domain sample, the bus's challenges,
-its GKR (`Tables.gkrPhase`), the bus's rest, the table sumcheck and the public input
+its GKR (`Tables.gkrPhase`), the bus's rest and the table sumcheck
 (`Tables.tablesSeg`), the Keccak reduction (`keccakPhaseClaims`) and the ring switch.
 -/
 
@@ -262,8 +262,8 @@ theorem noCommit_tablePhase (layout : Layout) (bus : BusResult) :
   refine NoCommit.bind (noCommit_tableTerms _ _ _ _ _) fun _ ↦ ?_
   nc
 
-theorem noCommit_busRest (L : Layout) (slotPoint : List E) (beta : E) (point tv : List E) :
-    NoCommit (Tables.busRest noCheck L slotPoint beta point tv) := by
+theorem noCommit_busRest (L : Layout) (pi : Digest256) (slotPoint : List E) (beta : E) (point tv : List E) :
+    NoCommit (Tables.busRest noCheck L pi slotPoint beta point tv) := by
   unfold Tables.busRest
   simp only [noCheck, VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   refine NoCommit.bind (noCommit_readN _) fun _ ↦ ?_
@@ -272,24 +272,19 @@ theorem noCommit_busRest (L : Layout) (slotPoint : List E) (beta : E) (point tv 
   refine NoCommit.bind noCommit_readE fun _ ↦ ?_
   nc
 
-theorem noCommit_publicInputPhase (layout : Layout) (pi : Digest256) :
-    NoCommit (publicInputPhase layout pi) := by
-  unfold publicInputPhase
-  nc
-
 theorem noCommit_tablesSeg (L : Layout) (pi : Digest256) (slotPoint : List E) (beta : E)
     (point tv : List E) : NoCommit (Tables.tablesSeg noCheck L pi slotPoint beta point tv) := by
   unfold Tables.tablesSeg
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  refine NoCommit.bind (noCommit_busRest _ _ _ _ _) fun _ ↦ ?_
+  refine NoCommit.bind (noCommit_busRest _ _ _ _ _ _) fun _ ↦ ?_
   refine NoCommit.bind (noCommit_tablePhase _ _) fun _ ↦ ?_
-  refine NoCommit.bind (noCommit_publicInputPhase _ _) fun _ ↦ ?_
   exact noCommit_ret _
 
-theorem noCommit_verifyBusBalance (layout : Layout) : NoCommit (verifyBusBalance layout) := by
+theorem noCommit_verifyBusBalance (layout : Layout) (pi : Digest256) :
+    NoCommit (verifyBusBalance layout pi) := by
   rw [verifyBusBalance_split]
   exact NoCommit.bind (noCommit_sampleN _) fun _ ↦ NoCommit.bind noCommit_sampleE fun _ ↦
-    NoCommit.bind (noCommit_gkrPhase _) fun _ ↦ noCommit_busRest _ _ _ _ _
+    NoCommit.bind (noCommit_gkrPhase _) fun _ ↦ noCommit_busRest _ _ _ _ _ _
 
 theorem noCommit_keccakPackRounds : ∀ (rs : List E) (value : E),
     NoCommit (keccakPackRounds rs value)

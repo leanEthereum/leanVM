@@ -74,7 +74,7 @@ structure MainIn where
   leaf : E
 
 /-- The window table, `exponent_tables`' pointer times `g^(2^20)`, recomputed at each use. -/
-def MainIn.tabsW (m : MainIn) : E := m.et * word 133823759239872512 0
+def MainIn.tabsW (m : MainIn) : E := m.et * word 535295036959490048 0
 
 /-- The counts of `meta`. -/
 def MainIn.cnt (m : MainIn) : List ℕ :=

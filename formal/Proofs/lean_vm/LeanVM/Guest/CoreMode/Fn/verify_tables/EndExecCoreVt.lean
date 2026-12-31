@@ -101,7 +101,7 @@ theorem vt_exps_of (hP : VtPQAll) (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts
       rw [List.getD_eq_getElem _ _ (by simp [vtTauList, nTables]; omega)]
       simp [vtTauList]
   have hτ33 : ∀ t < 6, τ t < 33 := fun t ht ↦ by have := (hτ t ht).1; omega
-  obtain ⟨hl1, hl2, -⟩ := vt_sels hμ r.img rfl h hz hmu hml hE hidxc hlm hτ33 hkb
+  obtain ⟨-, hl1, hl2, -⟩ := vt_sels hμ r.img rfl h hz hmu hml hE hidxc hlm hτ33 hkb
   obtain ⟨n, hn, htn, -, hnm⟩ := vt_zc_n hμ r.img rfl h hτ33 (fun t ht ↦ (hτ t ht).2) hml hmu
   exact ⟨pt.length, lm, n, τ, hmu, k1, fun t ht ↦ (hτ t ht).2, hn, hl2, hml, hl1, fun t ht ↦ (hτ t ht).1, htn,
     hnm⟩
@@ -120,7 +120,7 @@ theorem vt_addr_eq {σ : Core.Val} {B v e : ℕ} (h : σ (.n v) = gen ^ e) :
 
 /-- `verify_tables`' sides, as numbers. -/
 theorem vtSides_eq : CoreMode.vtSides =
-    [((List.range 9).map (CoreMode.vtRvC vtPushV0), 0, 9), ((List.range 6).map (CoreMode.vtRvC vtCountV0), 18, 24)] := by
+    [((List.range 10).map (CoreMode.vtRvC vtPushV0), 0, 10), ((List.range 6).map (CoreMode.vtRvC vtCountV0), 20, 26)] := by
   decide +kernel
 
 /-- **`verify_tables`' buffers through its hinted order** (`vtPerm`) at an honest instance, given its precondition
@@ -150,9 +150,9 @@ theorem vtPerm_inst_of (hP : VtPQAll) (hr : r.Ok) {I : Inst} (hI : I ∈ honestI
       · refine ⟨fun v hv ↦ ?_, fun e he1 he2 ↦ ?_⟩
         · obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hv
           exact hCr r (List.mem_range.mp hr)
-        · obtain ⟨r, hr, hσ⟩ := hCs (e - 18) (by omega)
+        · obtain ⟨r, hr, hσ⟩ := hCs (e - 20) (by omega)
           refine ⟨_, List.mem_map.mpr ⟨r, List.mem_range.mpr hr, rfl⟩, ?_⟩
-          rw [vtRvC_eq, hσ, show 18 + (e - 18) = e by omega]
+          rw [vtRvC_eq, hσ, show 20 + (e - 20) = e by omega]
     obtain ⟨hto, hfrom⟩ := hside p hp
     obtain ⟨cb, co⟩ := c
     split at hc

@@ -64,29 +64,26 @@ example : prog.fetch 0 = none := prog.fetch_zero
 
 /-! ### Equality -/
 
-/-- The four message cells `o_m` of a `KECCAK`. -/
-def msg : Fin 4 → K := quad 1 g (addressOfIndex 2) (addressOfIndex 3)
+/-- The nine message offsets of a `KECCAK`. -/
+def msg : Fin 9 → K := fun c ↦ addressOfIndex c.val
 
-/-- A block in the even layout, writing two output cells. -/
-def flagsA : KeccakFlags := { two := true }
+/-- A block in the even layout, writing two words. -/
+def flagsA : KeccakFlags := ⟨.even, .two⟩
 
-/-- A `KECCAK` with fixed tail, byte, capacity, output and slot cells. -/
-def kc (om : Fin 4 → K) (flags : KeccakFlags) : LeanIsaInstruction :=
-  .keccak om (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13)
-    (pair (addressOfIndex 17) (addressOfIndex 19)) flags
+/-- A `KECCAK` with fixed capacity and output offsets. -/
+def kc (om : Fin 9 → K) (flags : KeccakFlags) : LeanIsaInstruction :=
+  .keccak om (addressOfIndex 9) (addressOfIndex 13) flags
 
 #guard (kc msg flagsA).opcode = .keccak
 #guard kc msg flagsA = kc msg flagsA
-#guard kc msg flagsA ≠ kc (quad 1 g (addressOfIndex 2) (addressOfIndex 7)) flagsA
-#guard kc msg flagsA ≠ kc msg { odd := true, two := true }
-#guard kc msg flagsA ≠ kc msg { state := true }
-#guard kc msg flagsA ≠ kc msg { val := true, two := true }
-#guard kc msg flagsA ≠ kc msg { place := some 0 }
-#guard kc msg { place := some 0 } ≠ kc msg { place := some 1 }
-#guard kc msg flagsA ≠ LeanIsaInstruction.keccak msg (addressOfIndex 4) (addressOfIndex 8)
-  (addressOfIndex 10) (addressOfIndex 13) (pair (addressOfIndex 17) (addressOfIndex 19)) flagsA
-#guard kc msg flagsA ≠ LeanIsaInstruction.keccak msg (addressOfIndex 4) (addressOfIndex 8)
-  (addressOfIndex 9) (addressOfIndex 13) (pair (addressOfIndex 19) (addressOfIndex 17)) flagsA
+#guard ∀ c, kc msg flagsA ≠ kc (Function.update msg c (addressOfIndex 17)) flagsA
+#guard kc msg flagsA ≠ kc msg ⟨.odd, .two⟩
+#guard kc msg flagsA ≠ kc msg ⟨.even, .value⟩
+#guard kc msg ⟨.packed 0, .two⟩ ≠ kc msg ⟨.packed 1, .two⟩
+#guard kc msg ⟨.head, .state .even⟩ ≠ kc msg ⟨.head, .state .odd⟩
+#guard kc msg ⟨.head, .state (.packed 0)⟩ ≠ kc msg ⟨.head, .cut 0⟩
+#guard kc msg flagsA ≠ .keccak msg (addressOfIndex 10) (addressOfIndex 13) flagsA
+#guard kc msg flagsA ≠ .keccak msg (addressOfIndex 9) (addressOfIndex 14) flagsA
 #guard LeanIsaInstruction.deref 1 g (addressOfIndex 2) ≠ LeanIsaInstruction.deref 1 g
     (addressOfIndex 3)
 #guard LeanIsaInstruction.setConstant 1 (E.ofLimbs 1 (K.ofBits 3) 0) ≠ LeanIsaInstruction.setConstant 1 (E.ofLimbs 1 (K.ofBits 4) 0)

@@ -27,7 +27,7 @@ import Mathlib.Data.List.GetD
 allocation the allocator's pointer, and the memory holds own buffer `j`'s words there. `vtQ_sort`: the
 `kappa_base` words and the blocks' offsets (`vtS_sort`).
 
-`vtTSites`: the computed hints not pinned by the next atom: the three framework blocks' offset bits
+`vtTSites`: the computed hints not pinned by the next atom: the four framework blocks' offset bits
 (`vtTBitA`), the `104` table blocks' offset digits (`vtTDigA`) and the two limbs (`vt_sites_okT`, by the
 kernel). `vtT_root_exact`: a valid `verify_tables` node at the honest valuation is exact.
 -/
@@ -59,30 +59,30 @@ theorem ownW_getD_headT {j : ℕ} (hj : j < 4) : (H.ownW B tr).getD j [] =
   simp only [List.append_assoc]
   rw [List.getD_append _ _ _ _ (by len_omega)]
 
-theorem ownW_getD_FT {b : ℕ} (hb : b < 3) : (H.ownW B tr).getD (18 + b) [] = offBits (H.offP.getD b 0) := by
+theorem ownW_getD_FT {b : ℕ} (hb : b < 4) : (H.ownW B tr).getD (18 + b) [] = offBits (H.offP.getD b 0) := by
   unfold VtHonest.ownW
   simp only [List.append_assoc]
   rw [List.getD_append_right _ _ _ _ (by len_omega), List.getD_append_right _ _ _ _ (by len_omega),
     List.getD_append_right _ _ _ _ (by len_omega), List.getD_append _ _ _ _ (by len_omega)]
   simp [List.getD_eq_getElem?_getD, VtHonest.shW_length, show 18 + b - 4 - 12 - 2 = b by omega, hb]
 
-theorem ownW_getD_PT {i : ℕ} (hi : i < 56) : (H.ownW B tr).getD (21 + i) [] =
-    offDigits (H.offP.getD (3 + i) 0) (H.τ (vtPushSel.getD i default).2.2.2.1) := by
+theorem ownW_getD_PT {i : ℕ} (hi : i < 56) : (H.ownW B tr).getD (22 + i) [] =
+    offDigits (H.offP.getD (4 + i) 0) (H.τ (vtPushSel.getD i default).2.2.2.1) := by
   unfold VtHonest.ownW
   simp only [List.append_assoc]
   rw [List.getD_append_right _ _ _ _ (by len_omega), List.getD_append_right _ _ _ _ (by len_omega),
     List.getD_append_right _ _ _ _ (by len_omega), List.getD_append_right _ _ _ _ (by len_omega),
     List.getD_append _ _ _ _ (by len_omega)]
-  simp [List.getD_eq_getElem?_getD, VtHonest.shW_length, show 21 + i - 4 - 12 - 2 - 3 = i by omega, hi]
+  simp [List.getD_eq_getElem?_getD, VtHonest.shW_length, show 22 + i - 4 - 12 - 2 - 4 = i by omega, hi]
 
-theorem ownW_getD_CT {i : ℕ} (hi : i < 49) : (H.ownW B tr).getD (77 + i) [] =
+theorem ownW_getD_CT {i : ℕ} (hi : i < 49) : (H.ownW B tr).getD (78 + i) [] =
     offDigits (H.offC.getD i 0) (H.τ (vtCountSel.getD i default).2.2.2.1) := by
   unfold VtHonest.ownW
   simp only [List.append_assoc]
   rw [List.getD_append_right _ _ _ _ (by len_omega), List.getD_append_right _ _ _ _ (by len_omega),
     List.getD_append_right _ _ _ _ (by len_omega), List.getD_append_right _ _ _ _ (by len_omega),
     List.getD_append_right _ _ _ _ (by len_omega), List.getD_append _ _ _ _ (by len_omega)]
-  simp [List.getD_eq_getElem?_getD, VtHonest.shW_length, show 77 + i - 4 - 12 - 2 - 3 - 56 = i by omega, hi]
+  simp [List.getD_eq_getElem?_getD, VtHonest.shW_length, show 78 + i - 4 - 12 - 2 - 4 - 56 = i by omega, hi]
 
 end
 
@@ -122,7 +122,7 @@ theorem vt_alloc_varT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.l
   rw [e] at this
   exact this
 
-theorem vtAllocVars_mem {j : ℕ} (hj : j < 130) : vtAllocVars.getD j 0 ∈ vtAllocVars := by
+theorem vtAllocVars_mem {j : ℕ} (hj : j < 131) : vtAllocVars.getD j 0 ∈ vtAllocVars := by
   rw [List.getD_eq_getElem _ _ (by rw [vtAllocVars_length]; exact hj)]; exact List.getElem_mem _
 
 section
@@ -133,19 +133,19 @@ theorem vtQ_param (hq : H.vtQ B cert fs S₀ fp fps rd σ) {i : ℕ} (hi : i < 1
   rw [hq.1]; exact vt_param rfl hi
 
 /-- **An allocation is the allocator's pointer.** -/
-theorem vtQ_alloc (hq : H.vtQ B cert fs S₀ fp fps rd σ) {j : ℕ} (hj : j < 130) :
+theorem vtQ_alloc (hq : H.vtQ B cert fs S₀ fp fps rd σ) {j : ℕ} (hj : j < 131) :
     σ (.n (vtAllocVars.getD j 0)) = ptr (H.ownJ fs fp j) := by
   rw [hq.1, vt_alloc_varT rfl (vtAllocVars_mem hj)]
   rw [vtWb_alloc H cert fs fp hj]
 
 /-- **The memory holds own buffer `j`'s words.** -/
-theorem vtQ_own (hq : H.vtQ B cert fs S₀ fp fps rd σ) {j : ℕ} (hj : j < 130) :
+theorem vtQ_own (hq : H.vtQ B cert fs S₀ fp fps rd σ) {j : ℕ} (hj : j < 131) :
     ReadsAt rd (ptr (H.ownJ fs fp j)) ((H.ownF B cert fs fp fps).getD j []) := by
-  have hl : (H.ownF B cert fs fp fps).length = 130 := by
-    have := congrArg List.length (H.ownW_lengths B (vtTr fs cert fp (fps.getD 123 0)))
+  have hl : (H.ownF B cert fs fp fps).length = 131 := by
+    have := congrArg List.length (H.ownW_lengths B (vtTr fs cert fp (fps.getD 125 0)))
     rw [List.length_map, H.sizes_length] at this
     exact this
-  have hb : (bases (fp + fs fn_idx% «verify_tables») H.sizes).length = 130 := by
+  have hb : (bases (fp + fs fn_idx% «verify_tables») H.sizes).length = 131 := by
     rw [length_bases, H.sizes_length]
   have hmem : ((bases (fp + fs fn_idx% «verify_tables») H.sizes).getD j 0, (H.ownF B cert fs fp fps).getD j []) ∈
       bufL (fp + fs fn_idx% «verify_tables») H.sizes (H.ownF B cert fs fp fps) := by
@@ -161,8 +161,8 @@ theorem vtQ_lin (hq : H.vtQ B cert fs S₀ fp fps rd σ) {q : ℕ × List E} (hm
 /-- **The `kappa_base` words and the blocks' offsets**, on the honest valuation. -/
 theorem vtQ_sort (hs : VtShape H) (hq : H.vtQ B cert fs S₀ fp fps rd σ) :
     (∀ i < 8, σ (.n ((val% «verify_tables» "kb[0]") + i)) = gen ^ ([0, H.lm] ++ vtTauList H.τ).getD i 0) ∧
-      (∀ x < 59, σ (.n (vtBoffV x)) = gen ^ H.offP.getD x 0) ∧
-      (∀ x < 49, σ (.n (vtBoffV (118 + x))) = gen ^ H.offC.getD x 0) := by
+      (∀ x < 60, σ (.n (vtBoffV x)) = gen ^ H.offP.getD x 0) ∧
+      (∀ x < 49, σ (.n (vtBoffV (120 + x))) = gen ^ H.offC.getD x 0) := by
   have hq' := hq
   obtain ⟨rfl, hlow, -, -, -, -⟩ := hq'
   have hl : (H.args B).length = 16 := rfl
@@ -175,7 +175,7 @@ theorem vtQ_sort (hs : VtShape H) (hq : H.vtQ B cert fs S₀ fp fps rd σ) :
       ([vtGKeyW H.lm H.τ, vtGSizeW H.lm H.τ, vtGBaseW H.lm H.τ, vtGOrdW H.lm H.τ].getD j []) := fun j hj ↦ by
     have e := vtQ_alloc hq (j := j) (by omega)
     rw [hq.1, vt_alloc_varT hl (vtAllocVars_mem (by omega))] at e
-    rw [e, ← ownW_getD_headT H B (vtTr fs cert fp (fps.getD 123 0)) hj]
+    rw [e, ← ownW_getD_headT H B (vtTr fs cert fp (fps.getD 125 0)) hj]
     exact vtQ_own hq (by omega)
   have hτ33 : ∀ t < 6, H.τ t < 33 := fun t ht ↦ by have := hs.hτ31 t ht; simp only [VtHonest.τ]; omega
   obtain ⟨-, hkb, -, hP, hC⟩ :=
@@ -204,7 +204,7 @@ def vtTLimbA : List Atom := [.hint (.limbs (.n (val% «verify_tables» "pi_0")) 
 
 /-- **`verify_tables`' computed hints `pinsAll` does not pin.** -/
 def vtTSites : List Atom :=
-  (List.range 3).map vtTBitA ++
+  (List.range 4).map vtTBitA ++
     (List.range 56).map (fun i ↦ vtTDigA (vtPushSel.getD i default).1 (vtPushSel.getD i default).2.2.1
       (vtPushSel.getD i default).2.2.2.1) ++
     (List.range 49).map (fun i ↦ vtTDigA (vtCountSel.getD i default).1 (vtCountSel.getD i default).2.2.1
@@ -214,11 +214,11 @@ theorem vt_sites_okT : Stmt.blockPinOk (fun a => isComputed a && !decide (a ∈ 
     (core% «verify_tables» body) = true := by
   decide +kernel
 
-theorem vt_sel_dataT : (∀ i < 56, (vtPushSel.getD i default).1 = 3 + i ∧ (vtPushSel.getD i default).2.2.2.1 < 6 ∧
-      (vtPushSel.getD i default).2.2.1 = vtAllocVars.getD (21 + i) 0) ∧
-    (∀ i < 49, (vtCountSel.getD i default).1 = 118 + i ∧ (vtCountSel.getD i default).2.2.2.1 < 6 ∧
-      (vtCountSel.getD i default).2.2.1 = vtAllocVars.getD (77 + i) 0) ∧
-    ∀ b < 3, vtFwW b + 6 = vtAllocVars.getD (18 + b) 0 := by
+theorem vt_sel_dataT : (∀ i < 56, (vtPushSel.getD i default).1 = 4 + i ∧ (vtPushSel.getD i default).2.2.2.1 < 6 ∧
+      (vtPushSel.getD i default).2.2.1 = vtAllocVars.getD (22 + i) 0) ∧
+    (∀ i < 49, (vtCountSel.getD i default).1 = 120 + i ∧ (vtCountSel.getD i default).2.2.2.1 < 6 ∧
+      (vtCountSel.getD i default).2.2.1 = vtAllocVars.getD (78 + i) 0) ∧
+    ∀ b < 4, vtFwW b + 6 = vtAllocVars.getD (18 + b) 0 := by
   decide
 
 /-- A heap hint's words where the memory holds them. -/
@@ -290,9 +290,9 @@ theorem vt_sites_exactT {H : VtHonest} (hs : VtShape H) {B : VtBases} {cert : Fn
     {S₀ : KeccakState} {fp : ℕ} {fps : List ℕ} {rd : Reader} {σ : Val} (hq : H.vtQ B cert fs S₀ fp fps rd σ) :
     ∀ a ∈ vtTSites, a.Exact rd σ := by
   obtain ⟨hkb, hP, hC⟩ := vtQ_sort hs hq
-  set tr := vtTr fs cert fp (fps.getD 123 0)
+  set tr := vtTr fs cert fp (fps.getD 125 0)
   have hμ := hs.hμ33
-  have hfP : ∀ x < 59, H.offP.getD x 0 < 2 ^ 34 := fun x hx ↦
+  have hfP : ∀ x < 60, H.offP.getD x 0 < 2 ^ 34 := fun x hx ↦
     lt_of_lt_of_le (vtB_stack_lt _ (by rw [vtSizesP_length]; exact hx) hs.hfitP)
       (Nat.pow_le_pow_right (by norm_num) (by omega))
   have hfC : ∀ x < 49, H.offC.getD x 0 < 2 ^ 34 := fun x hx ↦
@@ -304,7 +304,7 @@ theorem vt_sites_exactT {H : VtHonest} (hs : VtShape H) {B : VtBases} {cert : Fn
       Nat.add_comm 2 t, vt_tau_getD H.lm H.τ ht] at this
     exact this
   have hτ : ∀ t < 6, H.τ t < 96 := fun t ht ↦ by have := hs.hτ31 t ht; simp only [VtHonest.τ]; omega
-  have own : ∀ {j : ℕ}, j < 130 → ∀ {ws : List E}, (H.ownW B tr).getD j [] = ws →
+  have own : ∀ {j : ℕ}, j < 131 → ∀ {ws : List E}, (H.ownW B tr).getD j [] = ws →
       ReadsAt rd (σ (.n (vtAllocVars.getD j 0))) ws := fun hj _ e ↦ by
     rw [vtQ_alloc hq hj, ← e]; exact vtQ_own hq hj
   obtain ⟨dP, dC, dF⟩ := vt_sel_dataT
@@ -314,12 +314,12 @@ theorem vt_sites_exactT {H : VtHonest} (hs : VtShape H) {B : VtBases} {cert : Fn
   · have hr := own (j := 18 + b) (by omega) (ownW_getD_FT H B tr hb)
     exact bitsExp_exactT (hfP b (by omega)) (hP b (by omega)) (by rw [dF b hb]) hr
   · obtain ⟨e1, ht, hav⟩ := dP i hi
-    have hr := own (j := 21 + i) (by omega) (ownW_getD_PT H B tr hi)
-    have hv : σ (.n (vtBoffV (vtPushSel.getD i default).1)) = gen ^ H.offP.getD (3 + i) 0 := by
+    have hr := own (j := 22 + i) (by omega) (ownW_getD_PT H B tr hi)
+    have hv : σ (.n (vtBoffV (vtPushSel.getD i default).1)) = gen ^ H.offP.getD (4 + i) 0 := by
       rw [e1]; exact hP _ (by omega)
-    exact digits_exactT (hfP (3 + i) (by omega)) (hτ _ ht) hv (hkbt _ ht) (by rw [hav]) hr
+    exact digits_exactT (hfP (4 + i) (by omega)) (hτ _ ht) hv (hkbt _ ht) (by rw [hav]) hr
   · obtain ⟨e1, ht, hav⟩ := dC i hi
-    have hr := own (j := 77 + i) (by omega) (ownW_getD_CT H B tr hi)
+    have hr := own (j := 78 + i) (by omega) (ownW_getD_CT H B tr hi)
     have hv : σ (.n (vtBoffV (vtCountSel.getD i default).1)) = gen ^ H.offC.getD i 0 := by
       rw [e1]; exact hC _ hi
     exact digits_exactT (hfC i hi) (hτ _ ht) hv (hkbt _ ht) (by rw [hav]) hr

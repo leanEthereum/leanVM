@@ -62,7 +62,7 @@ theorem known_init (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : Machin
     · rw [hfresh (Lw 80) (bits 2 16) rfl (by rfl)]; exact congrArg U hbeta.2.2
     · rw [hfresh (Lw 8) (shl (Lw 8)) rfl (by rfl)]
       change U (BinOp.apply .shl .W64 ((Lw 8).eval env) 4#64) = _
-      have hcap : cA SL m0 ≤ 3 := Nat.le_trans (Nat.min_le_right _ _) h.fw.1
+      have hcap : cA SL m0 ≤ 4 := Nat.le_trans (Nat.min_le_right _ _) h.fw.1
       rw [hmin, shl4, bvNat (by omega : cA SL m0 < 2 ^ 64)]
       rfl
     · exact hfresh (Rg .r13) (.lit 0) rfl (by rfl)

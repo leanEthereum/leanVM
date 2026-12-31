@@ -22,17 +22,17 @@ import LeanVM.Guest.B1.Common.Run
 `VtHonest`: the bytecode, the memory's log-size, the public input, the slot point, the bus
 point, GKR values and `β`, the tables' row counts, the state `S` the pointer `fs0` names, the
 evaluator `ev`, the stream words (the five framework words `xs5`, the bytecode's value `bv`, the
-table sumcheck's `xsR`), the tables' evaluations `evsT` (every column, sent in turn: `sentW`) and
-the result of the run. `VtHonest.Ok`: the specification's `tablesSeg` accepts them from
-`⟨S, []⟩` (`hrun`).
+table sumcheck's `xsR`), the tables' evaluations `evsT` (every column, sent in turn: `sentW`), the
+result of the run, its end sponge `sE` and the state `S'` after `keccak_claims`' squeeze.
+`VtHonest.Ok`: the specification's `tablesSeg` accepts them from `⟨S, []⟩` (`hrun`).
 
 The values the run fixes, explicitly: the slot weights `eq(slots, ·)`, `busH`, the sponge `sB`
 after the bytecode's value, the batching challenge `ξ` (a plain squeeze), the state `Sz` after it,
 the table sumcheck's target, challenges `pts` and final claim `claimN` (`zcRec`), the sponge `s3`
-after the evaluations, the public input's challenge `rm`.
+after the evaluations, the challenge `rWord` of `keccak_claims`.
 
 `vt_spec`: an accepting run is this one: the table sumcheck's final check (`terms.1 = claimN`), its
-result and final state's capacity. The run splits at known runs (`RunsG.unbind_known`, which ends
+result and end sponge, up to `Sim`. The run splits at known runs (`RunsG.unbind_known`, which ends
 at a sponge `Sim` to the known run's); what is not known (the table sumcheck's final check, the
 claims) is read off the parts in between (`RunsG.unbind`, `RunsG.require_inv`, `RunsG.ret_inv`).
 -/
@@ -123,7 +123,9 @@ structure VtHonest where
   bus : BusResult
   /-- The run's claims. -/
   claims : List ColumnClaim
-  /-- The state after the run. -/
+  /-- The run's end sponge. -/
+  sE : Fs
+  /-- The state after `keccak_claims`' squeeze. -/
   S' : KeccakState
 
 namespace VtHonest
@@ -150,8 +152,8 @@ def sB : Fs := H.s1.absorb H.bv dsObserve
 
 /-- The bus result. -/
 noncomputable def busH : BusResult :=
-  vtBus H.L H.weights H.beta H.point H.values (H.xs5.take 3) (H.xs5.getD 3 0) (H.xs5.getD 4 0)
-    H.slots H.bv
+  vtBus H.L H.weights H.beta H.point H.values (vtInput H.pi H.point) (H.xs5.take 3) (H.xs5.getD 3 0)
+    (H.xs5.getD 4 0) H.slots H.bv
 
 /-- The batching challenge, a plain squeeze. -/
 def ξ : E := H.sB.squeeze.1
@@ -181,20 +183,12 @@ noncomputable def sentW : List E := (List.zip H.rowsT H.evsT).flatMap (·.2)
 /-- The sponge after the evaluations. -/
 noncomputable def s3 : Fs := H.s2.absorbAll H.sentW dsObserve
 
-/-- The public input's challenge. -/
-noncomputable def rm : E := H.s3.squeeze.1
+/-- The challenge of `keccak_claims`. -/
+noncomputable def rWord : E := H.s3.squeeze.1
 
 /-- The table loop's result. -/
 noncomputable def terms : E × List ColumnClaim :=
   termsPure (powers H.ξ nTrees) H.pts.reverse (List.zip H.rowsT H.evsT) 0 []
-
-/-- The public input's claims. -/
-noncomputable def pclaims : List ColumnClaim :=
-  List.zipWith (fun column value ↦ ⟨column, H.rm ::
-    List.replicate ((H.L.placement memory0).variableCount - 1) 0, value⟩)
-    [memory0, memory1, memory2] (([0, 1, 2] : List (Fin 3)).map fun limb ↦
-      multilinearEval [ofK ((digestHalves H.pi).1.limb limb),
-        ofK ((digestHalves H.pi).2.limb limb)] [H.rm])
 
 /-- The words the run reads. -/
 noncomputable def words : List E := H.xs5 ++ [H.bv] ++ H.xsR ++ H.sentW
@@ -203,7 +197,7 @@ noncomputable def words : List E := H.xs5 ++ [H.bv] ++ H.xsR ++ H.sentW
 reads. -/
 structure OkR : Prop where
   hrun : RunsTo (tablesSeg H.ev H.L H.pi H.slots H.beta H.point H.values) H.s0 H.words
-    (H.bus, H.claims) ⟨H.S', []⟩
+    (H.bus, H.claims) H.sE
   hx5 : H.xs5.length = 5
   hxR : H.xsR.length = 3 * H.n
   hevl : H.evsT.length = H.rowsT.length
@@ -213,14 +207,13 @@ structure OkR : Prop where
 /-- **The specification accepts the honest data.** -/
 structure Ok : Prop where
   hrun : RunsTo (tablesSeg H.ev H.L H.pi H.slots H.beta H.point H.values) H.s0 H.words
-    (H.bus, H.claims) ⟨H.S', []⟩
+    (H.bus, H.claims) H.sE
   hx5 : H.xs5.length = 5
   hxR : H.xsR.length = 3 * H.n
   hevl : H.evsT.length = H.rowsT.length
   hevw : ∀ p ∈ List.zip H.rowsT H.evsT, p.2.length = p.1.1.width
   hbv : BytecodeAt H.ev H.L.bytecode (H.point.take H.L.logBytecode ++ H.slots) H.bv
-  /-- The state after the run is the public input's challenge's permutation, whose run the
-  function returns (the run fixes its capacity alone). -/
+  /-- The state after the run's squeeze, whose run the function returns. -/
   hS' : H.S' = H.s3.squeeze.2.state
 
 theorem Ok.toR {H : VtHonest} (h : H.Ok) : H.OkR := ⟨h.hrun, h.hx5, h.hxR, h.hevl, h.hevw, h.hbv⟩
@@ -244,13 +237,13 @@ theorem vt_sB_eq {H : VtHonest} (hx5 : H.xs5.length = 5) :
   simp [Fs.absorbAll, List.foldl_append]
 
 /-- **An accepting run is the honest one**: the table sumcheck's final check, the bus result, the
-claims and the final state's capacity. -/
+claims and the end sponge. -/
 theorem vt_specR {H : VtHonest} (h : H.OkR) :
     H.terms.1 = H.claimN ∧ H.bus = H.busH ∧
-      H.claims = H.busH.claims ++ H.terms.2 ++ H.pclaims ∧ capOf H.S' = capOf H.s3.squeeze.2.state := by
+      H.claims = H.busH.claims ++ H.terms.2 ∧ H.sE.Sim H.s3 := by
   obtain ⟨hrun, hx5, hxR, hevl, hevw, hbv⟩ := h
   -- the bus
-  have hb := (vt_busRest_run H.ev H.L H.slots H.beta H.point H.values (H.xs5.take 3)
+  have hb := (vt_busRest_run H.ev H.L H.pi H.slots H.beta H.point H.values (H.xs5.take 3)
     (by simp [hx5]) (H.xs5.getD 3 0) (H.xs5.getD 4 0) H.bv H.s0 hbv).of_eq rfl rfl rfl
       (vt_sB_eq hx5)
   unfold tablesSeg at hrun
@@ -287,20 +280,18 @@ theorem vt_specR {H : VtHonest} (h : H.OkR) :
   obtain ⟨-, et6, eg6, -⟩ := RunsG.det o1 (RunsTo.toG (tb_runsTo_require hreq2 H.s3))
     (tcar_self _ _) (r1 := []) (r2 := o1s) (by simp)
   obtain ⟨erc, et7, eg7, -⟩ := RunsG.ret_inv o2 (tcar_self _ _)
-  -- the public input
+  -- the return
   rw [eg1, eg7, eg6] at k2
-  obtain ⟨p1, -, -, k3⟩ := RunsG.unbind_known k2 (vt_publicInputPhase_run H.L H.pi H.s3)
-    (es1.trans (et7.trans et6)) (R1 := []) (R2 := []) rfl
-  obtain ⟨eres, et9, -, -⟩ := RunsG.ret_inv k3 (tcar_self _ _)
+  obtain ⟨eres, et9, -, -⟩ := RunsG.ret_inv k2 (tcar_self _ _)
   simp only [Prod.mk.injEq] at eres
-  refine ⟨hreq2, eres.1, ?_, et9.1⟩
+  refine ⟨hreq2, eres.1, ?_, et9.trans (es1.trans (et7.trans et6))⟩
   rw [eres.2, ea2, erc]
   rfl
 
 /-- `vt_specR` on accepted honest data. -/
 theorem vt_spec {H : VtHonest} (h : H.Ok) :
     H.terms.1 = H.claimN ∧ H.bus = H.busH ∧
-      H.claims = H.busH.claims ++ H.terms.2 ++ H.pclaims ∧ capOf H.S' = capOf H.s3.squeeze.2.state :=
+      H.claims = H.busH.claims ++ H.terms.2 ∧ H.sE.Sim H.s3 :=
   vt_specR h.toR
 
 end

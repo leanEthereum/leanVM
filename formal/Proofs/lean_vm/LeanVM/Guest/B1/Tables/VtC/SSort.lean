@@ -24,7 +24,7 @@ import Mathlib.Tactic.Ring
 The honest buffers, for the memory's log-size `lm` and the tables' heights `τ` (`vtKg`: a group's
 log-size, `vtGsz`: its size in the exponent): `vtGKeyW` (`group_key`: `g^(RANK_STRIDE κ - b0)`),
 `vtGSizeW` (`group_size`), `vtGOrdW` (`group_order`: each side's groups sorted by `stackLe`,
-`vtOrd`, the push side's at `0 .. 8`, the pull side's at `9 .. 17` in the same order, the count side's at `18 .. 23`), `vtGBaseW` (`group_base`:
+`vtOrd`, the push side's at `0 .. 9`, the pull side's at `10 .. 19` in the same order, the count side's at `20 .. 25`), `vtGBaseW` (`group_base`:
 the prefix sums of the sizes in that order, `vtGP`).
 
 `rank0_ok`, `rank_ok`: a rank's statements hold from its equations and the memory; `boff_ok`: a
@@ -51,8 +51,8 @@ def vtGsz (lm : ℕ) (τ : ℕ → ℕ) (gi : ℕ) : ℕ :=
   (blockGroupStart.getD (gi + 1) 0 - blockGroupStart.getD gi 0) * 2 ^ vtKg lm τ gi
 
 /-- Side `s`'s first group and its number of groups (push `0`, count `2`). -/
-def vtG0 (s : ℕ) : ℕ := if s = 0 then 0 else 18
-def vtGm (s : ℕ) : ℕ := if s = 0 then 9 else 6
+def vtG0 (s : ℕ) : ℕ := if s = 0 then 0 else 20
+def vtGm (s : ℕ) : ℕ := if s = 0 then 10 else 6
 
 /-- **Side `s`'s groups in rank order**, by index in the side: larger first, ties by index. -/
 def vtOrd (lm : ℕ) (τ : ℕ → ℕ) (s : ℕ) : List ℕ :=
@@ -69,22 +69,22 @@ def vtGP (lm : ℕ) (τ : ℕ → ℕ) (s r : ℕ) : ℕ :=
   ∑ r' ∈ range r, vtGsz lm τ (vtG0 s + vtPi lm τ s r')
 
 /-- `group_key`'s honest words. -/
-noncomputable def vtGKeyW (lm : ℕ) (τ : ℕ → ℕ) : List E := (List.range 24).map fun gi ↦
+noncomputable def vtGKeyW (lm : ℕ) (τ : ℕ → ℕ) : List E := (List.range 26).map fun gi ↦
   gen ^ (vtKg lm τ gi * rankStride) * (gen ^ blockGroupStart.getD gi 0)⁻¹
 
 /-- `group_size`'s honest words. -/
 noncomputable def vtGSizeW (lm : ℕ) (τ : ℕ → ℕ) : List E :=
-  (List.range 24).map fun gi ↦ gen ^ vtGsz lm τ gi
+  (List.range 26).map fun gi ↦ gen ^ vtGsz lm τ gi
 
 /-- `group_order`'s honest words (the pull side's, unread, in the push side's order). -/
-noncomputable def vtGOrdW (lm : ℕ) (τ : ℕ → ℕ) : List E := (List.range 24).map fun i ↦
-  if i < 9 then gen ^ vtPi lm τ 0 i else if i < 18 then gen ^ (9 + vtPi lm τ 0 (i - 9))
-  else gen ^ (18 + vtPi lm τ 2 (i - 18))
+noncomputable def vtGOrdW (lm : ℕ) (τ : ℕ → ℕ) : List E := (List.range 26).map fun i ↦
+  if i < 10 then gen ^ vtPi lm τ 0 i else if i < 20 then gen ^ (10 + vtPi lm τ 0 (i - 10))
+  else gen ^ (20 + vtPi lm τ 2 (i - 20))
 
 /-- `group_base`'s honest words (the pull side's slots unwritten). -/
-noncomputable def vtGBaseW (lm : ℕ) (τ : ℕ → ℕ) : List E := (List.range 24).map fun gi ↦
-  if gi < 9 then gen ^ vtGP lm τ 0 (vtRho lm τ 0 gi)
-  else if gi < 18 then 0 else gen ^ vtGP lm τ 2 (vtRho lm τ 2 (gi - 18))
+noncomputable def vtGBaseW (lm : ℕ) (τ : ℕ → ℕ) : List E := (List.range 26).map fun gi ↦
+  if gi < 10 then gen ^ vtGP lm τ 0 (vtRho lm τ 0 gi)
+  else if gi < 20 then 0 else gen ^ vtGP lm τ 2 (vtRho lm τ 2 (gi - 20))
 
 section Order
 variable {lm : ℕ} {τ : ℕ → ℕ} {s : ℕ}
@@ -149,7 +149,7 @@ theorem rank0_ok (hlow : LowDefB 14 rd) {v R s gi : ℕ} (hv : 30 ≤ v)
     (hg : GoodL rd w σ (vtRank0T v R s))
     (s0 : Atom.load (.n v) (.n (val% «verify_tables» "group_order")) R ∉ vtSL) (s8 : Atom.load (.n (v + 8)) (.n (v + 7)) 0 ∉ vtSL)
     (s12 : Atom.load (.n (v + 12)) (.n (v + 11)) 0 ∉ vtSL)
-    (hord : LoadHolds rd (σ (.n (val% «verify_tables» "group_order"))) R (gen ^ gi)) (hgi : gi ≤ 23)
+    (hord : LoadHolds rd (σ (.n (val% «verify_tables» "group_order"))) R (gen ^ gi)) (hgi : gi ≤ 25)
     (hside : LoadHolds rd (σ (.n (val% «verify_tables» "g_squares")) * gen ^ gi) 212 (word s 0))
     {key sz : E} (hkey : LoadHolds rd (σ (.n (val% «verify_tables» "group_key")) * gen ^ gi) 0 key)
     (hbase : LoadHolds rd (σ (.n (val% «verify_tables» "group_base")) * gen ^ gi) 0 1)
@@ -187,7 +187,7 @@ theorem rank_ok (hlow : LowDefB 14 rd) {v R s pk gin gi d : ℕ} (hv : 30 ≤ v)
     (hgin : gin < v) (hg : GoodL rd w σ (vtRankT v R s pk gin))
     (s0 : Atom.load (.n v) (.n (val% «verify_tables» "group_order")) R ∉ vtSL) (s8 : Atom.load (.n (v + 8)) (.n (v + 7)) 0 ∉ vtSL)
     (s18 : Atom.load (.n (v + 18)) (.n (v + 17)) 0 ∉ vtSL)
-    (hord : LoadHolds rd (σ (.n (val% «verify_tables» "group_order"))) R (gen ^ gi)) (hgi : gi ≤ 23)
+    (hord : LoadHolds rd (σ (.n (val% «verify_tables» "group_order"))) R (gen ^ gi)) (hgi : gi ≤ 25)
     (hside : LoadHolds rd (σ (.n (val% «verify_tables» "g_squares")) * gen ^ gi) 212 (word s 0))
     {key sz : E} (hkey : LoadHolds rd (σ (.n (val% «verify_tables» "group_key")) * gen ^ gi) 0 key)
     (hbase : LoadHolds rd (σ (.n (val% «verify_tables» "group_base")) * gen ^ gi) 0 (σ (.n gin)))
@@ -305,7 +305,7 @@ theorem side_ok (hl : args.length = 16) (hlow : LowDefB 14 rd) {v0 p0 R0 s m : �
       .load (.n (vtRv v0 r + 8)) (.n (vtRv v0 r + 7)) 0,
       .load (.n (vtRv v0 r + 18)) (.n (vtRv v0 r + 17)) 0], a ∉ vtSL)
     (gi : ℕ → ℕ) (key : ℕ → E) (S : ℕ → ℕ)
-    (hord : ∀ r < m, LoadHolds rd (σv (.n (val% «verify_tables» "group_order"))) (R0 + r) (gen ^ gi r)) (hgi : ∀ r < m, gi r ≤ 23)
+    (hord : ∀ r < m, LoadHolds rd (σv (.n (val% «verify_tables» "group_order"))) (R0 + r) (gen ^ gi r)) (hgi : ∀ r < m, gi r ≤ 25)
     (hside : ∀ r < m, LoadHolds rd (σv (.n (val% «verify_tables» "g_squares")) * gen ^ gi r) 212 (word s 0))
     (hkey : ∀ r < m, LoadHolds rd (σv (.n (val% «verify_tables» "group_key")) * gen ^ gi r) 0 (key r))
     (hsz : ∀ r < m, LoadHolds rd (σv (.n (val% «verify_tables» "group_size")) * gen ^ gi r) 0 (gen ^ S r))

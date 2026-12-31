@@ -245,16 +245,33 @@ theorem endsClear_gkrPhase (depth : ℕ) : EndsClear (Tables.gkrPhase depth) := 
   refine EndsClear.bind (endsClear_gkrLayers _ _) fun _ ↦ ?_
   ends
 
-theorem endsAny_tablesSeg (ev : List K → List E → E → VerifierProgram Unit) (L : Layout)
-    (pi : Digest256) (weights : List E) (beta : E) (point tv : List E) :
-    EndsAny (Tables.tablesSeg ev L pi weights beta point tv) := by
+theorem endsClear_tableTerms (fP point : List E) :
+    ∀ (rows : List (Table × ℕ × List Form × E)) (final : E) (claims : List ColumnClaim),
+      EndsClear (tableTermsClaims fP point rows final claims)
+  | [], _, _ => endsClear_ret _
+  | (table, height, forms, weight) :: rest, final, claims => by
+    unfold tableTermsClaims
+    simp only [VerifierProgram.bind_eq]
+    exact (endsClear_readN _).bind fun _ ↦ endsClear_tableTerms fP point rest _ _
+
+theorem endsClear_tablesSeg {ev : List K → List E → E → VerifierProgram Unit} (hev : ∀ a b c, EndsClear (ev a b c))
+    (L : Layout) (pi : Digest256) (weights : List E) (beta : E) (point tv : List E) :
+    EndsClear (Tables.tablesSeg ev L pi weights beta point tv) := by
   unfold Tables.tablesSeg
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  refine endsAny_bind_right fun _ ↦ endsAny_bind_right fun _ ↦ ?_
-  unfold publicInputPhase
-  simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind_assoc,
-    VerifierProgram.ret_bind]
-  exact endsAny_sampleE.bind fun _ ↦ endsClear_ret _
+  refine EndsClear.bind ?_ fun _ ↦ EndsClear.bind ?_ fun _ ↦ endsClear_ret _
+  · unfold Tables.busRest
+    simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
+    refine EndsClear.bind (endsClear_readN _) fun _ ↦ EndsClear.bind endsAny_readE.clear fun _ ↦
+      EndsClear.bind endsAny_readE.clear fun _ ↦ EndsClear.bind endsAny_readE.clear fun _ ↦
+      EndsClear.bind (hev _ _ _) fun _ ↦ ?_
+    ends
+  · unfold tablePhaseClaims tableSumcheckClaims
+    simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind_assoc]
+    refine (endsAny_sampleE.bind fun _ ↦ ?_).clear
+    refine EndsClear.bind (endsClear_sumcheck _ _ _) fun _ ↦ ?_
+    refine EndsClear.bind (endsClear_tableTerms _ _ _ _ _) fun _ ↦ ?_
+    ends
 
 theorem endsAny_verifyKeccak (logSteps : ℕ) (inst : List E) (output inputs : List E × E) :
     EndsAny (verifyKeccak logSteps inst output inputs) := by

@@ -9,8 +9,8 @@ public meta import Lean.Compiler.NoncomputableAttr
 `offset_blocks b₁ … bₙ` reads each block `LeanVM.Guest.Data.bᵢ : List LeanIsaInstruction` of the
 statement (`Spec/Data/`, imported with `import all`) and adds `bᵢ : List OffsetInstruction` in
 the current namespace: `.xor (a i) (a j) (a l)` becomes `.xor i j l`, `.setConstant (a o) (k k0 k1 k2)`
-becomes `.set o k0 k1 k2`, a `KECCAK`'s `quad (a m₀) … (a m₃)` and `pair (a x₀) (a x₁)` and a
-`RANGE`'s vector literal `#v[a i, …]` their offsets,
+becomes `.set o k0 k1 k2`, a `KECCAK`'s `nine (a o₀) … (a o₈)` and a `RANGE`'s vector literal
+`#v[a i, …]` their offsets,
 and so on, with the statement's own argument terms, so that
 `toLeanIsaInstruction` maps the new block back to the statement's up to unfolding `Data.a` and
 `Data.k`, which the kernel checks (`LeanVM.Guest.blocks_eq`) without evaluating a power of `g`.
@@ -33,11 +33,9 @@ def argsOf (f : Name) (n : Nat) (e : Expr) : Except String (Array Expr) := do
 /-- `i` of an operand `a i`. -/
 def operand (e : Expr) : Except String Expr := return (← argsOf `LeanVM.Guest.Data.a 1 e)[0]!
 
-/-- The `n` operands of `f (a i₁) … (a iₙ)`, `f` the statement's `quad` or `pair`. -/
-def appOperands (f : Name) (n : Nat) (e : Expr) : Except String (Array Expr) := do
-  let e := e.consumeMData
-  unless e.isAppOfArity f (n + 1) do throw s!"not {n} operands under {f}: {e}"
-  e.getAppArgs[1:n + 1].toArray.mapM operand
+/-- The operands of `nine (a o₀) … (a o₈)`, a `KECCAK`'s message offsets. -/
+def nineOperands (e : Expr) : Except String (Array Expr) := do
+  (← argsOf `LeanVM.Semantics.nine 10 e)[1:].toArray.mapM operand
 
 /-- The elements of a list literal. -/
 partial def listElems (e : Expr) : Except String (Array Expr) := do
@@ -72,10 +70,8 @@ def toOffset (e : Expr) : Except String Expr := do
     let ks ← argsOf `LeanVM.Guest.Data.k 3 xs[1]!
     return off `set #[← operand xs[0]!, ks[0]!, ks[1]!, ks[2]!]
   if n == isa ++ `keccak then
-    let xs ← argsOf n 7 e
-    return off `keccak ((← appOperands `LeanVM.Semantics.quad 4 xs[0]!) ++
-      (← xs[1:5].toArray.mapM operand) ++ (← appOperands `LeanVM.Semantics.pair 2 xs[5]!) ++
-      #[xs[6]!])
+    let xs ← argsOf n 4 e
+    return off `keccak ((← nineOperands xs[0]!) ++ #[← operand xs[1]!, ← operand xs[2]!, xs[3]!])
   if n == isa ++ `range then
     return off `range (← vectorOperands (← argsOf n 1 e)[0]!)
   throw s!"not an instruction of the guest's code: {e}"

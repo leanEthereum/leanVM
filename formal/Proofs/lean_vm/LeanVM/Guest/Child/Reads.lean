@@ -256,7 +256,7 @@ def ringReads : ℕ := 0
 
 /-- **The reads of the leanVM verifier program**, phase by phase. -/
 def childReads : ℕ :=
-  8 + 2 + oodReads + busReads + tableReads + 0 + keccakReads 27 30 + ringReads +
+  8 + 2 + oodReads + busReads + tableReads + keccakReads 27 30 + ringReads +
     (0 + whirReadsBound)
 
 section Phases
@@ -332,10 +332,10 @@ theorem reads_verifyGkrGrandProducts (depth : ℕ) :
         ?_) ?_ <;>
     (try simp only [List.length_nil]) <;> omega
 
-theorem reads_verifyBusBalance (layout : Layout)
+theorem reads_verifyBusBalance (layout : Layout) (publicInput : Digest256)
     (hm : layout.logMemory ≤ 30) (hb : layout.logBytecode ≤ 30) :
-    Reads (verifyBusBalance layout)
-      (0 + 0 + (2 + gkrReads (busLayout [0, layout.logMemory, layout.logBytecode]
+    Reads (verifyBusBalance layout publicInput)
+      (0 + 0 + (2 + gkrReads (busLayout [0, 1, layout.logMemory, layout.logBytecode]
         layout.push).depth 0) + 5 + 1)
       fun r ↦ ClaimsShort r.claims := by
   refine Reads.seq (Reads.sampleN _) (fun _ _ ↦
@@ -370,10 +370,10 @@ theorem reads_readSizes (bytecode : List K) :
 
 /-- The push side of a built layout has depth at most `36`. -/
 
-theorem reads_verifyBusBalance_le {layout : Layout} (h : LayoutBounds layout) :
-    Reads (verifyBusBalance layout) busReads
+theorem reads_verifyBusBalance_le {layout : Layout} (h : LayoutBounds layout)
+    (publicInput : Digest256) : Reads (verifyBusBalance layout publicInput) busReads
       fun r ↦ ClaimsShort r.claims :=
-  (reads_verifyBusBalance layout h.logMemory_le h.logBytecode_le).mono
+  (reads_verifyBusBalance layout publicInput h.logMemory_le h.logBytecode_le).mono
     (by have := gkrReads_le _ (pushDepth_le h); unfold busReads; omega) fun _ h ↦ h
 
 
@@ -439,31 +439,6 @@ theorem reads_tablePhase {layout : Layout} (hl : LayoutBounds layout) (bus : Bus
       rcases List.mem_append.mp hc with hc | hc
       · exact hbus c hc hcol
       · exact hcl c hc hcol) (by unfold tableReads; omega)) (by unfold tableReads; omega)
-
-/-- **The public-input phase**: one challenge; its claims are on the memory's columns. -/
-theorem reads_publicInputPhase (layout : Layout) (publicInput : Digest256) :
-    Reads (publicInputPhase layout publicInput) 0 fun cl ↦ ClaimsShort
-        cl := by
-  rw [publicInputPhase_eq]
-  refine Reads.seq Reads.sampleE (fun _ _ ↦ (Reads.liftOption _ _).mono le_rfl fun cl hcl ↦ ?_) (by omega)
-  rw [publicClaimsOf_spec hcl]
-  simp only [publicClaims]
-  intro c hc hcol
-  exfalso
-  have hbase : ∀ x ∈ keccakVirtualColumns, 5 ≤ x := by
-    intro x hx
-    simp only [keccakVirtualColumns, List.mem_map] at hx
-    obtain ⟨_, -, rfl⟩ := hx
-    have : 5 ≤ globalColumnBases.getD opKeccak 0 := by decide
-    omega
-  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hc
-  simp only [List.getElem_zipWith] at hcol
-  have hi' : i < 3 := by simp at hi; omega
-  have hle : [memory0, memory1, memory2][i] < 3 := by
-    interval_cases i <;> simp [memory0, memory1, memory2]
-  have := hbase _ hcol
-  omega
-
 
 theorem reads_keccakPackRounds : ∀ (point : List E) (value : E),
     Reads (keccakPackRounds point value) (point.length * roundReads 3)
@@ -700,16 +675,11 @@ theorem reads_verifyExecution (ev : List K → List E → E → VerifierProgram 
   obtain ⟨layout, logInverseRate⟩ := p
   obtain ⟨hl, -, -, -, -⟩ := hp
   refine Reads.seq (reads_commitStack _ _ _) (fun _ _ ↦ Reads.seq (reads_readOod _) (fun ood _ ↦
-    Reads.seq (reads_verifyBusBalance_le hl) (fun bus hbus ↦
+    Reads.seq (reads_verifyBusBalance_le hl publicInput) (fun bus hbus ↦
         Reads.seq
-      (reads_tablePhase hl bus hbus) (fun claims hcl ↦ Reads.seq
-        (reads_publicInputPhase layout publicInput) (fun publicClaims hpc ↦
-          Reads.seq (reads_keccakPhase layout _ ?_ ?_) (fun r _ ↦ ?_) ?_) ?_)
+      (reads_tablePhase hl bus hbus) (fun claims hcl ↦
+          Reads.seq (reads_keccakPhase layout _ hcl ?_) (fun r _ ↦ ?_) ?_)
               ?_) ?_) ?_) ?_
-  · intro c hc hcol
-    rcases List.mem_append.mp hc with hc | hc
-    · exact hcl c hc hcol
-    · exact hpc c hc hcol
   · rw [List.getD_eq_getElem?_getD]
     cases hk : layout.tableLogHeights[opKeccak]? with
     | none => exact Nat.zero_le _

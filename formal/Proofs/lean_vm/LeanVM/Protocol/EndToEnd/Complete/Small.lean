@@ -193,7 +193,7 @@ noncomputable def honestProofOf (H : Bytes → Digest256)
     (input : PublicInput) (t : Execution prog) (ρ fuel : ℕ) : Option Proof :=
   if h : ∃ w s, HonestFor prog input t ρ w s then
     prove H F (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
-      (leanVmProver prog h.choose_spec.choose ρ (stackOf prog h.choose_spec.choose h.choose))
+      (leanVmProver prog h.choose_spec.choose ρ input (stackOf prog h.choose_spec.choose h.choose))
       (Id.run (seedWithHash (m := Id) H F (bytecodeWords prog) (publicInputDigest input))) fuel
   else none
 
@@ -210,7 +210,7 @@ theorem verify_honestProofOf (H : Bytes → Digest256)
   have hq := m3Honest_stackOf hw hs
   have hrun := runI_leanVmProgram hadm hρ hq (zeroPastBlocks_stackOf _)
   -- Unifying through the strategy unfolds it under Lean 4.35: name it first.
-  generalize leanVmProver prog _ ρ (stackOf prog _ hc.choose) = S at h hrun
+  generalize leanVmProver prog _ ρ input (stackOf prog _ hc.choose) = S at h hrun
   exact runProof_prove H F _ _ _ fuel (Sound.grindThenSample_leanVmProgram _ _)
     (fun chal ↦ (hrun chal).1) (fun chal ↦ (hrun chal).2) h
 

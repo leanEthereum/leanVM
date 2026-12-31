@@ -109,9 +109,9 @@ theorem vt_three {α : Type} (l : List α) (h : l.length = 3) (d : α) :
 
 /-- The bus forms' shape: six tables, three sides. -/
 theorem vt_forms3_shape (bc : List K) (lm : ℕ) {rows : List ℕ} (hr : rows.length = 6)
-    (weights : List E) (β : E) (p memory : List E) (mf bf share tv0 tv1 tv2 : E) :
-    (vtAcc2 (layoutOf bc lm rows) weights β p memory mf bf share tv0 tv1 tv2).1.length = 6 ∧
-      ∀ t < 6, ((vtAcc2 (layoutOf bc lm rows) weights β p memory mf bf share tv0 tv1 tv2).1.getD t
+    (weights : List E) (β : E) (p input memory : List E) (mf bf share tv0 tv1 tv2 : E) :
+    (vtAcc2 (layoutOf bc lm rows) weights β p input memory mf bf share tv0 tv1 tv2).1.length = 6 ∧
+      ∀ t < 6, ((vtAcc2 (layoutOf bc lm rows) weights β p input memory mf bf share tv0 tv1 tv2).1.getD t
         []).length = 3 := by
   obtain ⟨hpush, hpull, hcount⟩ := vt_layout_blocks bc lm hr
   have own := vt_blocks_owner_lt rows
@@ -136,16 +136,16 @@ def vtFV : List (List ℕ) :=
 
 /-- **The forms' values.** -/
 theorem vt_forms_val {rd : Reader} {σ : Val} (hF : VtF rd σ) (bc : List K)
-    (hbc : bc.length = 2 ^ 23) {point : List E} {lm : ℕ} {rows : List ℕ} (hr : rows.length = 6)
+    (hbc : bc.length = 2 ^ 23) {point input : List E} {lm : ℕ} {rows : List ℕ} (hr : rows.length = 6)
     (hP : ∀ i < 56, σ (.n (vtPushPadData.getD i default).2.2.1) =
-      blockSel (vtSizesP lm (vtHt rows)) point.length (3 + i) point)
+      blockSel (vtSizesP lm (vtHt rows)) point.length (4 + i) point)
     (hC : ∀ i < 49, σ (.n (vtCountPadData.getD i default).2.2.1) =
       blockSel (vtSizesC (vtHt rows)) point.length i point)
     (hpull : VtPullSelsH σ) {weights : List E} (hwl : weights.length = 16)
     (hW : ReadsAt rd (σ (.n (val% «verify_tables» "fp_w"))) weights) {t : ℕ} (ht : t < 6) :
-    ((vtAcc2 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point
-        [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2"))] (σ (.n (val% «verify_tables» "x@3"))) (σ (.n (val% «verify_tables» "x@4")))
-        (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "s32.u0.s5#0"))) (σ (.n (val% «verify_tables» "s32.u1.s5#0")))
+    ((vtAcc2 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point input
+        [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5")))
+        (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s32.u0.s5#0"))) (σ (.n (val% «verify_tables» "s32.u1.s5#0")))
         (σ (.n (val% «verify_tables» "s32.u2.s5#0")))).1.getD t []).map
         (·.evaluate ((vtEvT σ t).getD · 0)) =
       (vtFV.getD t []).map fun v ↦ σ (.n v) := by
@@ -154,12 +154,12 @@ theorem vt_forms_val {rd : Reader} {σ : Val} (hF : VtF rd σ) (bc : List K)
     fun i hi ↦ by
       have := hW i (by omega)
       rwa [← List.getD_eq_getElem _ 0] at this
-  obtain ⟨e0, e1, e2⟩ := vt_forms hbc weights (σ (.n (val% «verify_tables» "beta"))) point
-    [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2"))] (σ (.n (val% «verify_tables» "x@3"))) (σ (.n (val% «verify_tables» "x@4")))
-        (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "s32.u0.s5#0"))) (σ (.n (val% «verify_tables» "s32.u1.s5#0")))
+  obtain ⟨e0, e1, e2⟩ := vt_forms hbc weights (σ (.n (val% «verify_tables» "beta"))) point input
+    [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5")))
+        (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s32.u0.s5#0"))) (σ (.n (val% «verify_tables» "s32.u1.s5#0")))
         (σ (.n (val% «verify_tables» "s32.u2.s5#0"))) (fun c ↦ σ (.n c)) hP hC hr ⟨t, ht⟩ ((vtEvT σ t).getD · 0)
   simp only at e0 e1 e2
-  rw [vt_three _ ((vt_forms3_shape bc lm hr _ _ _ _ _ _ _ _ _ _).2 t ht) {}]
+  rw [vt_three _ ((vt_forms3_shape bc lm hr _ _ _ _ _ _ _ _ _ _ _).2 t ht) {}]
   simp only [List.map_cons, List.map_nil, e0, e1, e2]
   interval_cases t
   · have hev : ∀ c < 15, σ (.n (vtEvB (0 + c))) = (vtEvT σ 0).getD c 0 :=

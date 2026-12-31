@@ -153,8 +153,9 @@ private theorem eq_of_mem_allConstraints_pull (data : ProverData K) {v : Vector 
 satisfies its Clean constraints: on an executed row, the table's constraint push is a pushed tuple,
 so a pulled one; no tuple of the witness has the constraints' separator, so it is a constraint pull,
 zero past the separator, and the `assert` expressions it pushes vanish. -/
-theorem opcode_constraints_of_balanced (h : Agrees s q w)
-    (hb : (leanIsaInstance prog s).Balanced q) (j : Fin 6) : (opTable w j).Constraints := by
+theorem opcode_constraints_of_balanced {input : PublicInput} (h : Agrees s q w)
+    (hpi : w.publicInput = PublicIO.ofInput input)
+    (hb : (leanIsaInstance prog s).Balanced input q) (j : Fin 6) : (opTable w j).Constraints := by
   rw [opcode_constraints_iff h]
   intro x
   obtain ⟨-, hfit⟩ := (opcodeOk j).2.2.2.1
@@ -168,8 +169,8 @@ theorem opcode_constraints_of_balanced (h : Agrees s q w)
     refine List.mem_flatMap.mpr ⟨j, List.mem_finRange _, ?_⟩
     rw [constraintTuples_push j (opTable w j).data]
     exact List.mem_flatMap.mpr ⟨x, List.mem_finRange _, by simp [hnil]⟩
-  have hpull := (tuples_perm h .pull).subset
-    (hb.subset ((tuples_perm h .push).symm.subset (List.mem_append_right _ hv)))
+  have hpull := (tuples_perm input h hpi .pull).subset
+    (hb.subset ((tuples_perm input h hpi .push).symm.subset (List.mem_append_right _ hv)))
   rcases List.mem_append.mp hpull with hw | hc
   · exact absurd (by simp [slotTuple]) (sideTuples_ne_consSep hw)
   · exact eq_of_mem_allConstraints_pull (opTable w j).data hc
@@ -190,11 +191,13 @@ theorem allConstraints_push_eq_pull (h : Agrees s q w)
 
 /-- The instance's bus balances exactly when leanISA's three channel pairs do, on a witness whose
 opcode tables satisfy their Clean constraints: the constraint pairs cancel. -/
-theorem balanced_iff_pairs (h : Agrees s q w) (hc : ∀ j : Fin 6, (opTable w j).Constraints) :
-    (leanIsaInstance prog s).Balanced q ↔ ∀ k : Fin 3, BalancedPair w (pullOf k) (pushOf k) := by
+theorem balanced_iff_pairs {input : PublicInput} (h : Agrees s q w)
+    (hpi : w.publicInput = PublicIO.ofInput input)
+    (hc : ∀ j : Fin 6, (opTable w j).Constraints) :
+    (leanIsaInstance prog s).Balanced input q ↔ ∀ k : Fin 3, BalancedPair w (pullOf k) (pushOf k) := by
   rw [← balanced_iff]
-  have hp := tuples_perm h .push
-  have hq := tuples_perm h .pull
+  have hp := tuples_perm input h hpi .push
+  have hq := tuples_perm input h hpi .pull
   rw [allConstraints_push_eq_pull h hc] at hp
   exact ⟨fun hb ↦ (List.perm_append_right_iff _).mp (hp.symm.trans (hb.trans hq)),
     fun hb ↦ hp.trans ((hb.append_right _).trans hq.symm)⟩

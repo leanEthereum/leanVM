@@ -2,7 +2,6 @@ module
 
 public import Bridge.NativeRustcVmArm.Code.Vm.CommitStack.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.KeccakPhase.Names
-public import Bridge.NativeRustcVmArm.Code.Vm.PublicInputPhase.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.ReadAnnouncedSizes.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.ReadOod.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.RingSwitch.Names
@@ -215,7 +214,7 @@ theorem walk (hp : Placed code k) (hR : Rest)
     | some _ => cases hb
   obtain ⟨⟨⟨L, rate⟩, s'⟩, rfl⟩ := Option.isSome_iff_exists.mp hb
   obtain ⟨hrate, hL, hts'⟩ := hres _ _ _ rfl
-  obtain ⟨-, hsl, hvc, hroots'⟩ := readAnnouncedSizes_some hr
+  obtain ⟨-, hsl, -, hroots'⟩ := readAnnouncedSizes_some hr
   rw [show k + NativeRustcVmArm.Vm.VerifyExecution.b1Offset + b1.length = k + NativeRustcVmArm.Vm.VerifyExecution.b2Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.VerifyExecution.b1_next]] at hpc3
   have reg : ∀ x : XReg, calleeSaved x = true →
       st3.data.regs.getXReg x = st1.data.regs.getXReg x := fun x hx ↦
@@ -226,7 +225,7 @@ theorem walk (hp : Placed code k) (hR : Rest)
   exact call2 hp hR hcs hro g h3 hpc3 (rate := rate)
     (by rw [show st3.data.regs.X1 = st2.data.regs.X1 from hreg3 .X1]; exact hrate)
     (by rw [e22, k22]) (by rw [e24, k24]) (wordsAt_pubE g.mP) (hd3 ▸ hts')
-    (by rw [hroots']; exact hroots) (hd3 ▸ hL) hsl hvc
+    (by rw [hroots']; exact hroots) (hd3 ▸ hL) hsl
     (NativeRustcVm.Top.readAnnouncedSizes_keccakHeight hr) (readAnnouncedSizes_lanes hr)
 
 /-- **`verify_execution` meets its contract.** -/
@@ -235,14 +234,12 @@ theorem verifyExecution_spec (hp : Placed code k)
       (ReadAnnouncedSizesPost n a s))
     (hcs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.CommitStack.entryLabel) (CommitStackPre a s) (CommitStackPost a s))
     (hro : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.ReadOod.entryLabel) (ReadOodPre a s) (ReadOodPost a s))
-    (hbb : ∀ a s L, Spec (Labels.label NativeRustcVmArm.Vm.VerifyBusBalance.entryLabel) (VerifyBusBalancePre a s L)
-      (VerifyBusBalancePost a s L))
+    (hbb : ∀ a s L pub, Spec (Labels.label NativeRustcVmArm.Vm.VerifyBusBalance.entryLabel)
+      (VerifyBusBalancePre a s L pub) (VerifyBusBalancePost a s L pub))
     (htp : ∀ a s layout bus, Spec (Labels.label NativeRustcVmArm.Vm.TablePhase.entryLabel) (TablePhasePre a s layout bus)
       (TablePhasePost a s layout bus))
     (htc : ∀ evals cs, Spec (Labels.label NativeRustcVmArm.Vm.TableColumnClaims.entryLabel) (TableColumnClaimsPre evals cs)
       (TableColumnClaimsPost evals cs))
-    (hpi : ∀ a s layout pub cs, Spec (Labels.label NativeRustcVmArm.Vm.PublicInputPhase.entryLabel)
-      (PublicInputPhasePre a s layout pub cs) (PublicInputPhasePost a s layout pub cs))
     (hkp : ∀ a s layout evals, Spec (Labels.label NativeRustcVmArm.Vm.KeccakPhase.entryLabel)
       (KeccakPhasePre a s layout evals) (KeccakPhasePost a s layout evals))
     (hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.RingSwitch.entryLabel) (RingSwitchPre a s)
@@ -258,7 +255,7 @@ theorem verifyExecution_spec (hp : Placed code k)
       (VerifyExecutionPost a s) := by
   intro m0 hpre
   rw [lbl_entry hp]
-  refine Eventually.mono (walk hp ⟨hbb, htp, htc, hpi, hkp, hrs, hvso, hpe⟩ hras hcs hro hpre)
+  refine Eventually.mono (walk hp ⟨hbb, htp, htc, hkp, hrs, hvso, hpe⟩ hras hcs hro hpre)
     fun st ⟨h1, h2, h3, h4, h5⟩ ↦ ⟨h1, fun P hP ↦ ?_, h4, h5⟩
   rw [pubE_eq hP]
   exact ⟨h2, h3⟩

@@ -24,8 +24,8 @@ import LeanVM.Guest.B1.Placement.Common
 /-!
 # The framework's claims
 
-`vt_fw`: `index_mle` at `kb[1] = g^log_mem` and at `kb[0]·g^19` (the bytecode's log-size) give the
-index extensions of the point's prefixes; the memory's two values and the final memory and
+`vt_fw`: `index_mle` at `kb[0]·g` (the public input's block), at `kb[1] = g^log_mem` and at
+`kb[0]·g^19` (the bytecode's log-size) give the index extensions of the point's prefixes; the memory's two values and the final memory and
 bytecode counts are `claim_pool[0 .. 3]`; the pull side reloads the index values and the memory
 values from where the push side left them.
 
@@ -57,21 +57,25 @@ theorem vt_index_arm {rd : Reader} {σ : Val} {z v r : ℕ} {point : List E} {κ
 
 /-- **The framework's claims.** -/
 theorem vt_fw {rd : Reader} {σ : Val} (h : VtH rd σ) {point : List E}
-    (hz : ReadsAt rd (σ (.n (val% «verify_tables» "zeta"))) point) {lm : ℕ} (hlm : lm ≤ point.length) (hlm34 : lm < 34)
-    (h19 : 19 ≤ point.length) (hk1 : σ (.n (val% «verify_tables» "kb[1]")) = gen ^ lm) (hk2 : σ (.n (val% «verify_tables» "kappa_g@2")) = gen ^ 19) :
-    σ (.n (val% «verify_tables» "coord_val@1")) = indexMle (point.take lm) ∧ σ (.n (val% «verify_tables» "coord_vals[368]")) = σ (.n (val% «verify_tables» "coord_val@1")) ∧
+    (hz : ReadsAt rd (σ (.n (val% «verify_tables» "zeta"))) point) (h1p : 1 ≤ point.length) {lm : ℕ} (hlm : lm ≤ point.length) (hlm34 : lm < 34)
+    (h19 : 19 ≤ point.length) (hk0 : σ (.n (val% «verify_tables» "kappa_g@1")) = gen ^ 1) (hk1 : σ (.n (val% «verify_tables» "kb[1]")) = gen ^ lm) (hk2 : σ (.n (val% «verify_tables» "kappa_g@2")) = gen ^ 19) :
+    σ (.n (val% «verify_tables» "coord_val@1")) = indexMle (point.take 1) ∧ σ (.n (val% «verify_tables» "coord_vals[368]")) = σ (.n (val% «verify_tables» "coord_val@1")) ∧
+      σ (.n (val% «verify_tables» "coord_val@6")) = indexMle (point.take lm) ∧ σ (.n (val% «verify_tables» "coord_vals[373]")) = σ (.n (val% «verify_tables» "coord_val@6")) ∧
       σ (.n (val% «verify_tables» "coord_val@2")) = indexMle (point.take 19) ∧ σ (.n (val% «verify_tables» "coord_vals[374]")) = σ (.n (val% «verify_tables» "coord_val@2")) ∧
       σ (.n (val% «verify_tables» "coord_val@3")) = σ (.n (val% «verify_tables» "x@1")) ∧ σ (.n (val% «verify_tables» "coord_val@4")) = σ (.n (val% «verify_tables» "x@2")) ∧
       σ (.n (val% «verify_tables» "coord_val@5")) = σ (.n (val% «verify_tables» "x@3")) ∧
       LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) 0 (σ (.n (val% «verify_tables» "x@1"))) ∧ LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) 1 (σ (.n (val% «verify_tables» "x@2"))) ∧
       LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) 2 (σ (.n (val% «verify_tables» "x@3"))) ∧ LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) 3 (σ (.n (val% «verify_tables» "x@4"))) ∧
       LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) 4 (σ (.n (val% «verify_tables» "x@5"))) := by
-  have d1 := h.dispatchAt (pos% «verify_tables» "coord_vals[4]" - 1) (.n (val% «verify_tables» "kb[1]")) vtImNames [.n (val% «verify_tables» "zeta")] [.n (val% «verify_tables» "coord_val@1")] (by decide +kernel)
+  have d0 := h.dispatchAt (pos% «verify_tables» "coord_vals[4]" - 1) (.n (val% «verify_tables» "kappa_g@1")) vtImNames [.n (val% «verify_tables» "zeta")] [.n (val% «verify_tables» "coord_val@1")] (by decide +kernel)
+  have d1 := h.dispatchAt (pos% «verify_tables» "coord_vals[5]" - 1) (.n (val% «verify_tables» "kb[1]")) vtImNames [.n (val% «verify_tables» "zeta")] [.n (val% «verify_tables» "coord_val@6")] (by decide +kernel)
   have d2 := h.dispatchAt (pos% «verify_tables» "coord_vals[10]" - 1) (.n (val% «verify_tables» "kappa_g@2")) vtImNames [.n (val% «verify_tables» "zeta")] [.n (val% «verify_tables» "coord_val@2")] (by decide +kernel)
-  have s1 := h.atomAt (pos% «verify_tables» "coord_vals[4]" + 1) (.load (.n (val% «verify_tables» "coord_val@1")) (.n (val% «verify_tables» "block_index_mle")) 1) (by decide +kernel)
-  have s2 := h.atomAt (pos% «verify_tables» "coord_vals[10]" + 1) (.load (.n (val% «verify_tables» "coord_val@2")) (.n (val% «verify_tables» "block_index_mle")) 2) (by decide +kernel)
-  have r1 := h.atomAt (pos% «verify_tables» "coord_vals[368]") (.load (.n (val% «verify_tables» "coord_vals[368]")) (.n (val% «verify_tables» "block_index_mle")) 1) (by decide +kernel)
-  have r2 := h.atomAt (pos% «verify_tables» "coord_vals[374]") (.load (.n (val% «verify_tables» "coord_vals[374]")) (.n (val% «verify_tables» "block_index_mle")) 2) (by decide +kernel)
+  have s0 := h.atomAt (pos% «verify_tables» "coord_vals[4]" + 1) (.load (.n (val% «verify_tables» "coord_val@1")) (.n (val% «verify_tables» "block_index_mle")) 1) (by decide +kernel)
+  have s1 := h.atomAt (pos% «verify_tables» "coord_vals[5]" + 1) (.load (.n (val% «verify_tables» "coord_val@6")) (.n (val% «verify_tables» "block_index_mle")) 2) (by decide +kernel)
+  have s2 := h.atomAt (pos% «verify_tables» "coord_vals[10]" + 1) (.load (.n (val% «verify_tables» "coord_val@2")) (.n (val% «verify_tables» "block_index_mle")) 3) (by decide +kernel)
+  have r0 := h.atomAt (pos% «verify_tables» "coord_vals[368]") (.load (.n (val% «verify_tables» "coord_vals[368]")) (.n (val% «verify_tables» "block_index_mle")) 1) (by decide +kernel)
+  have r1 := h.atomAt (pos% «verify_tables» "coord_vals[373]") (.load (.n (val% «verify_tables» "coord_vals[373]")) (.n (val% «verify_tables» "block_index_mle")) 2) (by decide +kernel)
+  have r2 := h.atomAt (pos% «verify_tables» "coord_vals[374]") (.load (.n (val% «verify_tables» "coord_vals[374]")) (.n (val% «verify_tables» "block_index_mle")) 3) (by decide +kernel)
   have p0 := h.atomAt (pos% «verify_tables» "coord_vals[6]" - 1) (.load (.n (val% «verify_tables» "x@1")) (.n (val% «verify_tables» "claim_pool")) 0) (by decide +kernel)
   have p1 := h.atomAt (pos% «verify_tables» "coord_vals[7]" - 1) (.load (.n (val% «verify_tables» "x@2")) (.n (val% «verify_tables» "claim_pool")) 1) (by decide +kernel)
   have p2 := h.atomAt (pos% «verify_tables» "coord_vals[8]" - 1) (.load (.n (val% «verify_tables» "x@3")) (.n (val% «verify_tables» "claim_pool")) 2) (by decide +kernel)
@@ -80,8 +84,9 @@ theorem vt_fw {rd : Reader} {σ : Val} (h : VtH rd σ) {point : List E}
   have q0 := h.atomAt (pos% «verify_tables» "coord_val@3") (.load (.n (val% «verify_tables» "coord_val@3")) (.n (val% «verify_tables» "claim_pool")) 0) (by decide +kernel)
   have q1 := h.atomAt (pos% «verify_tables» "coord_val@4") (.load (.n (val% «verify_tables» "coord_val@4")) (.n (val% «verify_tables» "claim_pool")) 1) (by decide +kernel)
   have q2 := h.atomAt (pos% «verify_tables» "coord_val@5") (.load (.n (val% «verify_tables» "coord_val@5")) (.n (val% «verify_tables» "claim_pool")) 2) (by decide +kernel)
-  simp only [Atom.Holds] at s1 s2 r1 r2 p0 p1 p2 p3 p4 q0 q1 q2
-  exact ⟨vt_index_arm hz hlm hlm34 hk1 d1, loadHolds_unique r1 s1,
+  simp only [Atom.Holds] at s0 s1 s2 r0 r1 r2 p0 p1 p2 p3 p4 q0 q1 q2
+  exact ⟨vt_index_arm hz h1p (by norm_num) hk0 d0, loadHolds_unique r0 s0,
+    vt_index_arm hz hlm hlm34 hk1 d1, loadHolds_unique r1 s1,
     vt_index_arm hz h19 (by norm_num) hk2 d2, loadHolds_unique r2 s2,
     loadHolds_unique q0 p0, loadHolds_unique q1 p1, loadHolds_unique q2 p2, p0, p1, p2, p3, p4⟩
 
@@ -92,7 +97,7 @@ end LeanVM.Guest.B1.Tables
 # The block selectors
 
 Block `b`'s log-size is `kappa_base[BLOCK_KAPPA_SRC[b]]·g^BLOCK_KAPPA_ADJ[b]` in the exponent,
-`vtKap lm τ b` (`Sort`), the side's sizes `vtSizesP` (push: the framework's `0, log_mem, 19`, then each
+`vtKap lm τ b` (`Sort`), the side's sizes `vtSizesP` (push: the framework's `0, 1, log_mem, 19`, then each
 table block at its table's height) and `vtSizesC` (count). `vt_sels`: every push block's selector
 (`block_eq_hi[b]`'s copy) is `blockSel (vtSizesP lm τ) |point| b point`, every count block's
 `blockSel (vtSizesC τ) |point| b point`, and the running sums are their sums.
@@ -109,16 +114,16 @@ open LeanVM.Protocol.EndToEnd.Complete (blockSel blockOffset eqAbove_aligned)
 /-! ## The sizes -/
 
 /-- The push side's log-sizes: the framework's, then the table blocks'. -/
-def vtSizesP (lm : ℕ) (τ : ℕ → ℕ) : List ℕ := [0, lm, 19] ++ vtPushPadData.map fun x ↦ τ x.2.1
+def vtSizesP (lm : ℕ) (τ : ℕ → ℕ) : List ℕ := [0, 1, lm, 19] ++ vtPushPadData.map fun x ↦ τ x.2.1
 
 /-- The count side's log-sizes. -/
 def vtSizesC (τ : ℕ → ℕ) : List ℕ := vtCountPadData.map fun x ↦ τ x.2.1
 
-theorem vt_srcP : ∀ i < 56, blockKappaSrc.getD (3 + i) 0 = (vtPushPadData.getD i default).2.1 + 2 ∧
-    blockKappaAdj (3 + i) = 0 ∧ (vtPushPadData.getD i default).2.1 < 6 := by decide +kernel
+theorem vt_srcP : ∀ i < 56, blockKappaSrc.getD (4 + i) 0 = (vtPushPadData.getD i default).2.1 + 2 ∧
+    blockKappaAdj (4 + i) = 0 ∧ (vtPushPadData.getD i default).2.1 < 6 := by decide +kernel
 
-theorem vt_srcC : ∀ i < 49, blockKappaSrc.getD (118 + i) 0 = (vtCountPadData.getD i default).2.1 + 2 ∧
-    blockKappaAdj (118 + i) = 0 ∧ (vtCountPadData.getD i default).2.1 < 6 := by decide +kernel
+theorem vt_srcC : ∀ i < 49, blockKappaSrc.getD (120 + i) 0 = (vtCountPadData.getD i default).2.1 + 2 ∧
+    blockKappaAdj (120 + i) = 0 ∧ (vtCountPadData.getD i default).2.1 < 6 := by decide +kernel
 
 theorem vt_tau_getD (lm : ℕ) (τ : ℕ → ℕ) {t : ℕ} (ht : t < 6) :
     ([0, lm] ++ vtTauList τ).getD (t + 2) 0 = τ t := by
@@ -131,26 +136,27 @@ theorem vtPushPadData_length : vtPushPadData.length = 56 := rfl
 theorem vtCountPadData_length : vtCountPadData.length = 49 := rfl
 
 /-- The push side's cells hold its sizes. -/
-theorem vt_kapP (lm : ℕ) (τ : ℕ → ℕ) {c : ℕ} (hc : c < 59) :
+theorem vt_kapP (lm : ℕ) (τ : ℕ → ℕ) {c : ℕ} (hc : c < 60) :
     vtKap lm τ c = (vtSizesP lm τ).getD c 0 := by
-  rcases Nat.lt_or_ge c 3 with h3 | h3
-  · have hs : ∀ c < 3, blockKappaSrc.getD c 0 = [0, 1, 0].getD c 0 ∧
-        blockKappaAdj c = [0, 0, 19].getD c 0 := by decide +kernel
+  rcases Nat.lt_or_ge c 4 with h4 | h4
+  · have hs : ∀ c < 4, blockKappaSrc.getD c 0 = [0, 0, 1, 0].getD c 0 ∧
+        blockKappaAdj c = [0, 1, 0, 19].getD c 0 := by decide +kernel
     obtain ⟨a0, b0⟩ := hs 0 (by norm_num)
     obtain ⟨a1, b1⟩ := hs 1 (by norm_num)
     obtain ⟨a2, b2⟩ := hs 2 (by norm_num)
-    interval_cases c <;> simp only [vtKap, a0, b0, a1, b1, a2, b2] <;> simp [vtSizesP]
-  · obtain ⟨i, rfl⟩ : ∃ i, c = 3 + i := ⟨c - 3, by omega⟩
+    obtain ⟨a3, b3⟩ := hs 3 (by norm_num)
+    interval_cases c <;> simp only [vtKap, a0, b0, a1, b1, a2, b2, a3, b3] <;> simp [vtSizesP]
+  · obtain ⟨i, rfl⟩ : ∃ i, c = 4 + i := ⟨c - 4, by omega⟩
     obtain ⟨e1, e2, e3⟩ := vt_srcP i (by omega)
     have hi : i < vtPushPadData.length := by rw [vtPushPadData_length]; omega
     rw [vtKap, e1, e2, vt_tau_getD lm τ e3, vtSizesP, List.getD_append_right _ _ _ _ (by simp),
-      show 3 + i - [0, lm, 19].length = i by simp]
+      show 4 + i - [0, 1, lm, 19].length = i by simp]
     simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hi,
       Option.map_some, Option.getD_some, Nat.add_zero]
 
 /-- The count side's cells hold its sizes. -/
 theorem vt_kapC (lm : ℕ) (τ : ℕ → ℕ) {c : ℕ} (hc : c < 49) :
-    vtKap lm τ (118 + c) = (vtSizesC τ).getD c 0 := by
+    vtKap lm τ (120 + c) = (vtSizesC τ).getD c 0 := by
   obtain ⟨e1, e2, e3⟩ := vt_srcC c hc
   have hi : c < vtCountPadData.length := by rw [vtCountPadData_length]; omega
   rw [vtKap, e1, e2, vt_tau_getD lm τ e3, vtSizesC]

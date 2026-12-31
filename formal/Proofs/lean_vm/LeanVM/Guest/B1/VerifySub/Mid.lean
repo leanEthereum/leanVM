@@ -229,9 +229,9 @@ theorem push_sum_lt {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x < 33) (
   have := nPush_eq
   omega
 
-theorem vsPV_last : vsPV (nPush - 1) + 1 = 316 := by decide
+theorem vsPV_last : vsPV (nPush - 1) + 1 = 319 := by decide
 
-/-- **The push total**: the bus depth (`316`) is `g^(log2Ceil Σ)` over the push blocks'
+/-- **The push total**: the bus depth (`319`) is `g^(log2Ceil Σ)` over the push blocks'
 `Σ 2^κ_b`. -/
 theorem vsPushT_holds {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : MemoryImage κ) (hrd : rd = L.read)
     (hC : CallRel.Le C (coreProgram.Rel rd)) (hexp : ExpTables rd (σ (.n (val% «verify_sub» "g_squares"))))
@@ -242,13 +242,13 @@ theorem vsPushT_holds {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : Memory
       next := by
   unfold vsPushT at h
   rw [holdsList_append, nPush_eq] at h
-  obtain ⟨hp, h⟩ := push_loop hexp hh hm hkbv 58 (by rw [nPush_eq]; norm_num) h
+  obtain ⟨hp, h⟩ := push_loop hexp hh hm hkbv 59 (by rw [nPush_eq]; norm_num) h
   simp only [Stmt.HoldsList, Stmt.Holds, vsCall, vsAlloc, List.map_cons, List.map_nil, Atom.Holds,
     true_and] at h
   obtain ⟨hc, hn⟩ := h
   replace hp : σ (.n (val% «verify_sub» "push_total@59")) = gen ^ pushTotal logMem hs := by rw [pushTotal, nPush_eq]; exact hp
   have hr := (log2_holds.1 hκ hκ6 L _ _ (hrd ▸ hexp) rd hrd _).1 (hC _ _ _ hc)
-  rw [show vsPV 58 = 315 from rfl] at hr
+  rw [show vsPV 59 = 318 from rfl] at hr
   rw [hp, meaningLog2CeilExp_pow (by norm_num) (by have := push_sum_lt hh hm; omega)] at hr
   simp only [List.cons.injEq, and_true, Nat.zero_max] at hr
   exact ⟨hr.2, hr.1, hn⟩
