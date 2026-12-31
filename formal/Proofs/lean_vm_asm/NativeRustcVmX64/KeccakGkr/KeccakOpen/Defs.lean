@@ -60,14 +60,14 @@ structure RowsInput (a : Region) (inst : Array EW) (x : OpenData) (m0 d : Machin
   ts : TStateAt d.dmem (tA m0) a x.state
   out : NativeRustcVm.KeccakGkr.KeccakOutAt d.dmem (oA m0) x.pt x.sl
   ptSize : x.pt.size = inst.size + qkeccakSlotBits
-  r14 : reg d .r14 = BitVec.ofNat 64 inst.size
-  r15 : reg d .r15 = oA m0
+  r15 : reg d .r15 = BitVec.ofNat 64 inst.size
+  rbx : reg d .rbx = oA m0
   r12 : reg d .r12 = off (oA m0) 872
-  rbp : reg d .rbp = x.value.c1.toBitVec
-  rbx : reg d .rbx = x.value.c2.toBitVec
-  value0 : frameWord m0 d 232 x.value.c0.toBitVec
+  r14 : reg d .r14 = x.value.c0.toBitVec
+  r13 : reg d .r13 = x.value.c2.toBitVec
+  value1 : frameWord m0 d 232 x.value.c1.toBitVec
   firstPtr : frameWord m0 d 8 (reg m0 .rcx)
-  ptPtr : frameWord m0 d 224 (off (oA m0) 8)
+  ptPtr : frameWord m0 d 120 (off (oA m0) 8)
   gamma : NativeRustcVm.EWAt d.dmem (off (fbA m0) 256) x.gamma
   claimPtr : frameWord m0 d 128 (reg m0 .r8)
   instSize : frameWord m0 d 136 (BitVec.ofNat 64 inst.size)
@@ -102,17 +102,20 @@ structure Ready (a : Region) (inst : Array EW) (claim : KeccakClaimW) (x : OpenD
   out : NativeRustcVm.KeccakGkr.KeccakOutAt d.dmem (oA m0) x.pt x.sl
   ptSize : x.pt.size = inst.size + qkeccakSlotBits
   inputs : NativeRustcVm.EWsAt d.dmem (inputsA m0) (x.inputsRow inst claim).toList
-  ptPtr : frameWord m0 d 224 (off (oA m0) 8)
-  committedPtr : frameWord m0 d 48 (committedA m0)
-  packSize : frameWord m0 d 96 (BitVec.ofNat 64 (inst.size - 4))
-  claimPoint : frameWord m0 d 88 (off (reg m0 .r8) 424)
+  ptPtr : frameWord m0 d 120 (off (oA m0) 8)
+  committedPtr : frameWord m0 d 56 (committedA m0)
+  packSize : frameWord m0 d 192 (BitVec.ofNat 64 (inst.size - 4))
+  packPtr : frameWord m0 d 104 (off (oA m0) 104)
+  claimPoint : frameWord m0 d 112 (off (reg m0 .r8) 424)
   gamma : NativeRustcVm.EWAt d.dmem (off (fbA m0) 256) x.gamma
   claimPtr : frameWord m0 d 128 (reg m0 .r8)
-  inputsPtr : frameWord m0 d 168 (inputsA m0)
-  slicesPtr : frameWord m0 d 216 (off (oA m0) 872)
+  inputsPtr : frameWord m0 d 176 (inputsA m0)
+  slicesPtr : frameWord m0 d 224 (off (oA m0) 872)
   instSize : frameWord m0 d 136 (BitVec.ofNat 64 inst.size)
   instPtr : frameWord m0 d 240 (reg m0 .rsi)
-  value2 : frameWord m0 d 176 x.value.c2.toBitVec
+  value0 : frameWord m0 d 184 x.value.c0.toBitVec
+  value1 : frameWord m0 d 232 x.value.c1.toBitVec
+  value2 : frameWord m0 d 168 x.value.c2.toBitVec
 
 /-- At the first turn of the outer window loop (`b18`). -/
 structure WindowInput [Labels] (a : Region) (inst : Array EW) (first claim : KeccakClaimW)
@@ -120,23 +123,17 @@ structure WindowInput [Labels] (a : Region) (inst : Array EW) (first claim : Kec
   ready : Ready a inst claim x m0 d
   slotsAt : NativeRustcVm.EWsAt d.dmem (slotsA m0) (x.slotWeights inst).toList
   committed : NativeRustcVm.EWsAt d.dmem (committedA m0) (x.committedRow inst first).toList
-  slotsPtr : frameWord m0 d 104 (slotsA m0)
-  packPtr : frameWord m0 d 112 (off (oA m0) 104)
-  inputWeightsPtr : frameWord m0 d 184 (inputWeightsA m0)
-  value0 : frameWord m0 d 232 x.value.c0.toBitVec
-  value1 : frameWord m0 d 192 x.value.c1.toBitVec
-  rax : reg d .rax = 0#64
-  r14 : reg d .r14 = inputWeightsA m0
+  slotsPtr : frameWord m0 d 64 (slotsA m0)
+  inputWeightsPtr : frameWord m0 d 200 (inputWeightsA m0)
+  r14 : reg d .r14 = 0#64
+  rbx : reg d .rbx = inputWeightsA m0
   r12 : reg d .r12 = slotsA m0
 
-/-- At the first block of the final arithmetic check (`b37`). -/
+/-- At the first block of the final arithmetic check (`b39`). -/
 structure CheckInput (a : Region) (inst : Array EW) (first claim : KeccakClaimW)
     (inputWeights : Array EW) (x : OpenData) (m0 d : MachineData) : Prop where
   ready : Ready a inst claim x m0 d
   committed : NativeRustcVm.EWsAt d.dmem (committedA m0) (x.windowed inst first inputWeights).toList
-  r15 : reg d .r15 = off (oA m0) 104
-  rbp : reg d .rbp = x.value.c0.toBitVec
-  r13 : reg d .r13 = x.value.c1.toBitVec
 
 /-- The logical parameters and memory facts of an opening. -/
 structure PreOk [Labels] (a : Region) (s : TState) (inst : Array EW) (first claim : KeccakClaimW)
