@@ -407,7 +407,7 @@ private abbrev pack3 : Sym := .bin .add .W64 less4 (.bin .mul .W64 less4 (.lit 2
 private abbrev row1 : Sym := .bin .add .W64 (.load 1 8 8) (.lit 162816)
 private abbrev row2 : Sym := .bin .add .W64 (.load 1 8 8) (.lit 164352)
 private abbrev packs : Sym := .bin .add .W64 (.lit 104) (.load 0 112 8)
-private abbrev inputWeightsPtr : Sym := .bin .add .W64 (.lit 167400) (.reg .rbx)
+private abbrev inputWeightsPtr : Sym := .bin .add .W64 (.lit 167424) (.reg .rbx)
 
 private theorem writes12 : ∀ w ∈ (after b12 callS).mem, w.n = 8 ∧ w.off ∈ ([0,184,192] : List Nat) :=
   by decide +kernel
@@ -822,7 +822,7 @@ private theorem window_entry (hp : Placed code k) (h : PreOk a s inst first clai
     rw [Array.length_toList, NativeVm.Math.Keccak.slotRow_size]
   have rbxf : reg fin.data .rbx = inputWeightsA m0 := by
     rw [reg_eq hm .rbx inputWeightsPtr b16_rbx]
-    change 167400#64 + reg z.data .rbx = _
+    change 167424#64 + reg z.data .rbx = _
     rw [p.rbx, BitVec.add_comm]; rfl
   have r12f : reg fin.data .r12 = slotsA m0 :=
     (hm.regs .r12 (.reg .r12) b16_r12).trans p.r12

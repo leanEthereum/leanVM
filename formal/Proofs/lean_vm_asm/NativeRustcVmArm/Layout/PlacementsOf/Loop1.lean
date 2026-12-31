@@ -63,9 +63,9 @@ variable [Labels]
 /-- **The first loop**: the stacked columns below `c`, their sizes; the counter at `j`. -/
 structure I1 (m0 : MachineData) (c j : Nat) (st : MachineData) : Prop where
   body : Bd m0 st
-  le : c ≤ 260
+  le : c ≤ 262
   x8 : st.regs.X8.toNat = j
-  x9 : st.regs.X9.toNat = 2080 - 8 * j
+  x9 : st.regs.X9.toNat = 2096 - 8 * j
   x21 : st.regs.X21.toNat = (below c).length
   x20 : st.regs.X20 = m0.regs.X1
   x22 : st.regs.X22 = m0.regs.X2
@@ -88,7 +88,7 @@ theorem I1.mono {m0 st st' : MachineData} {c j : Nat} (h : I1 m0 c j st) (hb : B
     h24 ▸ h.x25, h25 ▸ h.x23, hd ▸ h.cols, hd ▸ h.sizes, h19' ▸ h.x19⟩
 
 /-- A column not stacked leaves the stacked columns. -/
-theorem I1.skip {m0 st : MachineData} {c : Nat} (h : I1 m0 c c st) (hc : c < 260)
+theorem I1.skip {m0 st : MachineData} {c : Nat} (h : I1 m0 c c st) (hc : c < 262)
     (hn : isBlockF c = false) : I1 m0 (c + 1) c st := by
   have e : below (c + 1) = below c := by rw [below_succ, hn]; simp
   exact ⟨h.body, by omega, h.x8, h.x9, e ▸ h.x21, h.x20, h.x22, h.x24, h.x25, h.x23,
@@ -103,9 +103,9 @@ end
 /-- A word of the frame no write of a block touched. -/
 theorem keep_frame [Labels] {m0 : MachineData} (hF : Facts m0) {env : Env} {S : SState}
     {st m : MachineData} (hm : Match env S m) (hwf : env.WF) (hd : env.mem0 = st.dmem) {o : Nat}
-    (ho : o + 8 ≤ 4512)
+    (ho : o + 8 ≤ 4528)
     (hW : ∀ w ∈ S.mem, ∀ b sz, env.regions[w.r]? = some (b, sz) → w.off + w.n ≤ sz ∧
-      ∃ o', b = fb m0 + BitVec.ofNat 64 o' ∧ o' + sz ≤ 4512 ∧ (o + 8 ≤ o' ∨ o' + sz ≤ o))
+      ∃ o', b = fb m0 + BitVec.ofNat 64 o' ∧ o' + sz ≤ 4528 ∧ (o + 8 ≤ o' ∨ o' + sz ≤ o))
     {v : UInt64} (h : WordAt st.dmem (fb m0 + BitVec.ofNat 64 o) v) :
     WordAt m.dmem (fb m0 + BitVec.ofNat 64 o) v := by
   refine NativeRustcVm.Layout.WordAt.of_same h (n := 8) (fun j hj ↦ ?_) (Nat.le_refl _)
@@ -122,7 +122,7 @@ theorem L1_eq (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.Placements
   hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.b3Offset) NativeRustcVmArm.Vm.PlacementsOf.label_1_at
 
 /-- **`b6`**: column `c` appended. -/
-theorem append (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 260)
+theorem append (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 262)
     (hblk : isBlockF c = true) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b6Offset))
     (hI : I1 m0 c c st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b3Offset) ∧ I1 m0 (c + 1) c st'.data)
@@ -276,7 +276,7 @@ theorem rk {b : List Directive} {S' : SState} {x : Exit} (hx : exec b regsS = so
   Arrays.after_eq hx ▸ regs_keep b hb
 
 /-- **A turn** from `.L2`: column `c` tested, appended if stacked; at `.L1`. -/
-theorem turn1 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 260)
+theorem turn1 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 262)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b4Offset)) (hI : I1 m0 c c st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b3Offset) ∧ I1 m0 (c + 1) c st'.data)
       st := by
@@ -318,11 +318,11 @@ theorem turn1 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} 
   exact append hp hF hc hblk hpc6 hI3
 
 /-- **`.L1`** (`b3`): on to the next column, or out of the loop. -/
-theorem l1 (hp : Placed code k) {m0 : MachineData} {c : Nat} (hc : c < 260) {st : MachineState}
+theorem l1 (hp : Placed code k) {m0 : MachineData} {c : Nat} (hc : c < 262) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b3Offset)) (hI : I1 m0 (c + 1) c st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ (c + 1 < 260 ∧ st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b4Offset) ∧
-      I1 m0 (c + 1) (c + 1) st'.data) ∨ (c + 1 = 260 ∧ st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b7Offset) ∧
-      I1 m0 260 260 st'.data)) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ (c + 1 < 262 ∧ st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b4Offset) ∧
+      I1 m0 (c + 1) (c + 1) st'.data) ∨ (c + 1 = 262 ∧ st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b7Offset) ∧
+      I1 m0 262 262 st'.data)) st := by
   refine regs_step (infix_of b3_in_code (by simp [b3]) hp) run_b3 (rk run_b3) hI.body
     hpc fun st1 hm1 hpc1 hb1 hd1 hr1 ↦ ?_
   have h8 := hm1.regs .X8 _ rfl
@@ -333,7 +333,7 @@ theorem l1 (hp : Placed code k) {m0 : MachineData} {c : Nat} (hc : c < 260) {st 
     rw [h8, BitVec.toNat_add, show (Env.ofMachine st.data []).regs .X8 = st.data.regs.X8.toBitVec
       from rfl, UInt64.toNat_toBitVec, hI.x8]
     simp; omega
-  have hx21 : st1.data.regs.X9.toNat = 2080 - 8 * (c + 1) := by
+  have hx21 : st1.data.regs.X9.toNat = 2096 - 8 * (c + 1) := by
     show (st1.data.regs.getXReg .X9).toBitVec.toNat = _
     rw [h21, BitVec.toNat_sub_of_le (by
       rw [BitVec.le_def]; show 8 % 2 ^ 64 ≤ st.data.regs.X9.toNat; rw [hI.x9]; omega)]
@@ -349,13 +349,13 @@ theorem l1 (hp : Placed code k) {m0 : MachineData} {c : Nat} (hc : c < 260) {st 
       hd1 ▸ hI.cols, hd1 ▸ hI.sizes, (hr1 .X19 rfl).trans hI.x19⟩
   simp only [PcOk] at hpc1
   sym_simp at hpc1
-  have e21 : (Env.ofMachine st.data []).regs .X9 = BitVec.ofNat 64 (2080 - 8 * c) :=
+  have e21 : (Env.ofMachine st.data []).regs .X9 = BitVec.ofNat 64 (2096 - 8 * c) :=
     BitVec.eq_of_toNat_eq (by
       show st.data.regs.X9.toNat = _
       rw [hI.x9, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)])
   rw [e21, ofNat_beq' (by omega) (by decide)] at hpc1
   obtain ⟨f, t⟩ := Arrays.pc_cond hpc1
-  by_cases hlast : c + 1 = 260
+  by_cases hlast : c + 1 = 262
   · refine .done _ (.inr ⟨hlast, (f (by simp; omega)).trans (hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.b7Offset) NativeRustcVmArm.Vm.PlacementsOf.label_5_at), ?_⟩)
     rw [← hlast]; exact hlast ▸ hI1
   · exact .done _ (.inl ⟨by omega, pc_of (t (by simp; omega)) rfl, hI1⟩)

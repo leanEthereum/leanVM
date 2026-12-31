@@ -8,8 +8,8 @@ public import NativeRustcVm.Arrays.ReadLemmas
 /-!
 # `placements_of` on x86-64: the state, the frame's areas, reads, blocks in a body
 
-The frame (`fb`, 4496 bytes below the entry's RSP): `block_sizes` at `16`, `block_cols` at `800`,
-`block_offsets` at `1584`, `offsets` at `2368`, the pushed registers from `4448`. A body (`B m0 o`) changes only the
+The frame (`fb`, 4512 bytes below the entry's RSP): `block_sizes` at `16`, `block_cols` at `800`,
+`block_offsets` at `1584`, `offsets` at `2368`, the pushed registers from `4464`. A body (`B m0 o`) changes only the
 placements, the result and the stack.
 
 - Reads: a log-size `kappas[c]` (`kap_same`, `κ_eq`), a byte of the read-only data (`rod_get`).
@@ -33,12 +33,12 @@ abbrev kk (m0 : MachineData) : BitVec 64 := reg m0 .rsi
 /-- The placements. -/
 abbrev pp (m0 : MachineData) : BitVec 64 := reg m0 .rdx
 /-- The frame's base. -/
-abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 4496
+abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 4512
 /-- The outputs: the placements and the result. -/
 abbrev R (m0 : MachineData) : BitVec 64 → Prop := fun q ↦
   NativeRustcVm.InRange (pp m0) placementsBytes q ∨ NativeRustcVm.InRange (oo m0) 24 q
 /-- **A body**, RSP at the frame's offset `o`. -/
-abbrev B (m0 : MachineData) (o : Nat) (d : MachineData) : Prop := Bd m0 4496 5376 slots (R m0) o d
+abbrev B (m0 : MachineData) (o : Nat) (d : MachineData) : Prop := Bd m0 4512 5392 slots (R m0) o d
 /-- Column `c`'s log-size. -/
 abbrev κ (m0 : MachineData) (c : Nat) : Nat := (natsOf m0 (reg m0 .rsi) columnCountW).getD c 0
 
@@ -47,16 +47,16 @@ variable [Labels]
 
 /-- The facts of the precondition the blocks use. -/
 structure Facts (m0 : MachineData) : Prop where
-  stack : StackOk m0 5376
-  rod : RodataAt m0 5376
+  stack : StackOk m0 5392
+  rod : RodataAt m0 5392
   kr : Readable m0 (kk m0) kappasBytes
-  ko : OffStack m0 (kk m0) kappasBytes 5376
+  ko : OffStack m0 (kk m0) kappasBytes 5392
   pr : Readable m0 (pp m0) placementsBytes
-  po : OffStack m0 (pp m0) placementsBytes 5376
+  po : OffStack m0 (pp m0) placementsBytes 5392
   prod : RodataApart (pp m0) placementsBytes
   ap : Apart (kk m0) kappasBytes (pp m0) placementsBytes
   or_ : Readable m0 (oo m0) 24
-  oo_ : OffStack m0 (oo m0) 24 5376
+  oo_ : OffStack m0 (oo m0) 24 5392
   orod : RodataApart (oo m0) 24
   aok : Apart (oo m0) 24 (kk m0) kappasBytes
   aop : Apart (oo m0) 24 (pp m0) placementsBytes
@@ -70,9 +70,9 @@ end
 
 public section
 
-theorem SS_eq : placementsOfStack = 5376 := rfl
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 4496 := by decide
-theorem slots_ge : ∀ p ∈ slots, 4448 ≤ p.1 := by decide
+theorem SS_eq : placementsOfStack = 5392 := rfl
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 4512 := by decide
+theorem slots_ge : ∀ p ∈ slots, 4464 ≤ p.1 := by decide
 theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
 theorem cs_callee : ∀ r ∈ cs, calleeSaved r = true := by
   intro r hr
@@ -86,38 +86,38 @@ theorem Facts.of_pre (h : PlacementsOfPre m0) : Facts m0 :=
   let ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩ := h
   ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩
 
-theorem Facts.κ_le (hF : Facts m0) {c : Nat} (hc : c < 260) : κ m0 c ≤ 36 := by
-  have hs : (natsOf m0 (reg m0 .rsi) columnCountW).size = 260 := by
+theorem Facts.κ_le (hF : Facts m0) {c : Nat} (hc : c < 262) : κ m0 c ≤ 36 := by
+  have hs : (natsOf m0 (reg m0 .rsi) columnCountW).size = 262 := by
     simp [natsOf, columnCountW, NativeRustcVm.wordsOf]
   have := hF.kle _ (Array.getElem_mem (xs := natsOf m0 (reg m0 .rsi) columnCountW) (i := c)
     (by rw [hs]; exact hc))
   simpa [Array.getD, hs, hc] using this
 
-theorem Facts.sumF_le' (hF : Facts m0) (kr : Nat) : sumF (κ m0) kr ≤ 260 * 2 ^ 36 :=
+theorem Facts.sumF_le' (hF : Facts m0) (kr : Nat) : sumF (κ m0) kr ≤ 262 * 2 ^ 36 :=
   sumF_le _ kr fun _ hc ↦ hF.κ_le hc
 
 /-! ## The frame's geometry -/
 
-theorem Facts.rsp (hF : Facts m0) : 5376 ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=
+theorem Facts.rsp (hF : Facts m0) : 5392 ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=
   ⟨hF.stack.1, hF.stack.2.1⟩
 
-theorem Facts.fb_toNat (hF : Facts m0) : (fb m0).toNat = (rspOf m0).toNat - 4496 :=
+theorem Facts.fb_toNat (hF : Facts m0) : (fb m0).toNat = (rspOf m0).toNat - 4512 :=
   stackBelow_toNat (by have := hF.rsp; omega)
 
-theorem Facts.off_toNat (hF : Facts m0) {o : Nat} (ho : o < 4504) :
-    (off (fb m0) o).toNat = (rspOf m0).toNat - 4496 + o := by
+theorem Facts.off_toNat (hF : Facts m0) {o : Nat} (ho : o < 4520) :
+    (off (fb m0) o).toNat = (rspOf m0).toNat - 4512 + o := by
   have := hF.rsp
   rw [toNat_off (by rw [hF.fb_toNat]; omega), hF.fb_toNat]
 
-theorem Facts.fnw (hF : Facts m0) : NativeRustcVm.NoWrap (fb m0) (4496 + 8) :=
+theorem Facts.fnw (hF : Facts m0) : NativeRustcVm.NoWrap (fb m0) (4512 + 8) :=
   frame_noWrap hF.stack (by decide)
 
-theorem Facts.sb_toNat (hF : Facts m0) : (stackBelow m0 5376).toNat = (rspOf m0).toNat - 5376 :=
+theorem Facts.sb_toNat (hF : Facts m0) : (stackBelow m0 5392).toNat = (rspOf m0).toNat - 5392 :=
   stackBelow_toNat hF.rsp.1
 
 /-- Part of the frame, mapped and not wrapping in a body. -/
 theorem Facts.part (hF : Facts m0) {o l oo : Nat} {d : MachineData} (hb : B m0 oo d)
-    (hl : o + l ≤ 4496) :
+    (hl : o + l ≤ 4512) :
     NativeRustcVm.Mapped d.dmem (off (fb m0) o) l ∧ NativeRustcVm.NoWrap (off (fb m0) o) l := by
   have := hF.rsp
   refine ⟨Mapped.keeps (mapped_off (frame_mapped hF.stack (by decide)) (by omega)) hb.fr.kept, ?_⟩
@@ -126,9 +126,9 @@ theorem Facts.part (hF : Facts m0) {o l oo : Nat} {d : MachineData} (hb : B m0 o
   omega
 
 /-- A part of the frame below the slots is in the stack, off the slots and return address. -/
-theorem Facts.part_low (hF : Facts m0) {o l : Nat} (hl : o + l ≤ 4448) {q : BitVec 64}
+theorem Facts.part_low (hF : Facts m0) {o l : Nat} (hl : o + l ≤ 4464) {q : BitVec 64}
     (h : NativeRustcVm.InRange (off (fb m0) o) l q) :
-    NativeRustcVm.InRange (fb m0) 4448 q := by
+    NativeRustcVm.InRange (fb m0) 4464 q := by
   have := hF.rsp
   have hnw : NativeRustcVm.NoWrap (off (fb m0) o) l := by
     unfold NativeRustcVm.NoWrap; rw [hF.off_toNat (by omega)]; omega
@@ -137,18 +137,18 @@ theorem Facts.part_low (hF : Facts m0) {o l : Nat} (hl : o + l ≤ 4448) {q : Bi
   omega
 
 /-- Two parts of the frame apart. -/
-theorem Facts.part_apart (hF : Facts m0) {o l o' l' : Nat} (h : o + l ≤ 4496)
-    (h' : o' + l' ≤ 4496) (hd : o + l ≤ o' ∨ o' + l' ≤ o) :
+theorem Facts.part_apart (hF : Facts m0) {o l o' l' : Nat} (h : o + l ≤ 4512)
+    (h' : o' + l' ≤ 4512) (hd : o + l ≤ o' ∨ o' + l' ≤ o) :
     NativeRustcVm.Apart (off (fb m0) o) l (off (fb m0) o') l' := by
   unfold NativeRustcVm.Apart
   rw [hF.off_toNat (by omega), hF.off_toNat (by omega)]
   omega
 
 /-- What is off the stack is apart from a part of the frame. -/
-theorem Facts.part_apart_off (hF : Facts m0) {o l : Nat} (h : o + l ≤ 4496) {a : BitVec 64}
-    {n : Nat} (ho : OffStack m0 a n 5376) : NativeRustcVm.Apart (off (fb m0) o) l a n := by
+theorem Facts.part_apart_off (hF : Facts m0) {o l : Nat} (h : o + l ≤ 4512) {a : BitVec 64}
+    {n : Nat} (ho : OffStack m0 a n 5392) : NativeRustcVm.Apart (off (fb m0) o) l a n := by
   have := hF.rsp
-  have h1 : NativeRustcVm.Apart a n (stackBelow m0 5376) (5376 + 8) := ho
+  have h1 : NativeRustcVm.Apart a n (stackBelow m0 5392) (5392 + 8) := ho
   unfold NativeRustcVm.Apart at h1 ⊢
   rw [hF.sb_toNat] at h1
   rw [hF.off_toNat (by omega)]
@@ -156,15 +156,15 @@ theorem Facts.part_apart_off (hF : Facts m0) {o l : Nat} (h : o + l ≤ 4496) {a
 
 /-- The frame apart from the outputs. -/
 theorem Facts.R_frame (hF : Facts m0) {q : BitVec 64} (h : R m0 q) :
-    ¬ NativeRustcVm.InRange (fb m0) (4496 + 8) q :=
+    ¬ NativeRustcVm.InRange (fb m0) (4512 + 8) q :=
   h.elim (not_inRange_of_apart (apart_frame hF.po hF.rsp.1 (by decide)) hF.pr.2 hF.fnw)
     (not_inRange_of_apart (apart_frame hF.oo_ hF.rsp.1 (by decide)) hF.or_.2 hF.fnw)
 
 /-! ## Reads -/
 
 /-- The log-sizes' bytes are neither the output's nor the stack's. -/
-theorem Facts.kk_out (hF : Facts m0) {q : BitVec 64} (h : NativeRustcVm.InRange (kk m0) 2080 q) :
-    ¬ (R m0 q ∨ NativeRustcVm.InRange (stackBelow m0 5376) 5376 q) := by
+theorem Facts.kk_out (hF : Facts m0) {q : BitVec 64} (h : NativeRustcVm.InRange (kk m0) 2096 q) :
+    ¬ (R m0 q ∨ NativeRustcVm.InRange (stackBelow m0 5392) 5392 q) := by
   rintro ((h' | h') | h')
   · exact not_inRange_of_apart hF.ap hF.kr.2 hF.pr.2 h h'
   · exact not_inRange_of_apart (Apart.symm' hF.aok) hF.kr.2 hF.or_.2 h h'
@@ -173,7 +173,7 @@ theorem Facts.kk_out (hF : Facts m0) {q : BitVec 64} (h : NativeRustcVm.InRange 
 
 /-- **A log-size in a body**: as at the entry. -/
 theorem kap_same (hF : Facts m0) {oo : Nat} {d : MachineData} (hb : B m0 oo d) {c : Nat}
-    (hc : c < 260) :
+    (hc : c < 262) :
     wordOf d.dmem (kk m0 + BitVec.ofNat 64 (8 * c)) = wordOf m0.dmem (kk m0 + BitVec.ofNat 64 (8 * c)) :=
   NativeRustcVm.wordOf_congr fun i hi ↦ by
     rw [NativeRustcVm.addr_add]
@@ -181,7 +181,7 @@ theorem kap_same (hF : Facts m0) {oo : Nat} {d : MachineData} (hb : B m0 oo d) {
     exact hb.same _ (hF.kk_out (inRange_off_self (by omega) (by rw [kappasBytes_eq] at this; omega)))
 
 omit [Labels] in
-theorem κ_eq (m0 : MachineData) {c : Nat} (hc : c < 260) :
+theorem κ_eq (m0 : MachineData) {c : Nat} (hc : c < 262) :
     κ m0 c = (wordOf m0.dmem (kk m0 + BitVec.ofNat 64 (8 * c))).toNat := by
   simp [natsOf, NativeRustcVm.wordsOf, columnCountW, hc]
 
@@ -323,7 +323,7 @@ variable [Host] {m0 : MachineData}
 
 /-- A body in the frame's environment, RSP at offset `8`. -/
 theorem match0 {d : MachineData} {ret : BitVec 64} (hb : B m0 8 d) :
-    Match (frameEnv m0 d 4496 [] (fun _ ↦ 0) ret) bodyS d :=
+    Match (frameEnv m0 d 4512 [] (fun _ ↦ 0) ret) bodyS d :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨hb.fr.rsp_eval, trivial⟩ trivial trivial trivial
 
 /-- The GOT bytes survive the body's stack and output writes. -/
@@ -338,7 +338,7 @@ theorem Facts.got_bytes (hF : Facts m0) {d : MachineData} {o : Nat} (hb : B m0 o
 /-- The frame plus the preserved loader slot is a well-formed environment. -/
 theorem Facts.got_wf (hF : Facts m0) {d : MachineData} {o : Nat} (hb : B m0 o d)
     {ret : BitVec 64} :
-    (frameEnv m0 d 4496 [(gotAddr "memset", 8)] (fun _ ↦ 0) ret).WF :=
+    (frameEnv m0 d 4512 [(gotAddr "memset", 8)] (fun _ ↦ 0) ret).WF :=
   frame_wf ⟨Mapped.keeps (frame_mapped hF.stack (by decide)) hb.fr.kept, hF.fnw⟩
     (by intro x hx; simp only [List.mem_singleton] at hx; subst x
         exact ⟨Mapped.keeps (hF.got.mapped (by simp)) hb.fr.kept,
@@ -351,16 +351,16 @@ theorem runGot (hF : Facts m0) {ds : List Directive} {kk : Nat} {Sy1 : SState} {
     {st : MachineState} {o' : Nat} {ret : BitVec 64} {Q : MachineState → Prop}
     (hk : ds.IsInfixAt Host.prog kk) (hx : exec ds gotS = some (Sy1, x))
     (hret : ∀ l, x = .call l → ret = (Host.addrOf (kk + ds.length)).toBitVec)
-    (hpc : st.pc = Host.addrOf kk) (hb : B m0 8 st.data) (hok : MidOk 4496 o' slots Sy1 = true)
-    (hw : ∀ w ∈ Sy1.mem, w.r = 0 ∧ w.off + w.n ≤ 4496)
-    (cont : ∀ st', Match (frameEnv m0 st.data 4496 [(gotAddr "memset", 8)] (fun _ ↦ 0) ret)
+    (hpc : st.pc = Host.addrOf kk) (hb : B m0 8 st.data) (hok : MidOk 4512 o' slots Sy1 = true)
+    (hw : ∀ w ∈ Sy1.mem, w.r = 0 ∧ w.off + w.n ≤ 4512)
+    (cont : ∀ st', Match (frameEnv m0 st.data 4512 [(gotAddr "memset", 8)] (fun _ ↦ 0) ret)
         Sy1 st'.data →
-      PcOk (frameEnv m0 st.data 4496 [(gotAddr "memset", 8)] (fun _ ↦ 0) ret)
+      PcOk (frameEnv m0 st.data 4512 [(gotAddr "memset", 8)] (fun _ ↦ 0) ret)
         x (Host.addrOf (kk + ds.length)) st' →
       B m0 o' st'.data → Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st := by
   have hwf := hF.got_wf (ret := ret) hb
-  have hm : Match (frameEnv m0 st.data 4496 [(gotAddr "memset", 8)] (fun _ ↦ 0) ret)
+  have hm : Match (frameEnv m0 st.data 4512 [(gotAddr "memset", 8)] (fun _ ↦ 0) ret)
       gotS st.data := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hb.fr.rsp_eval, trivial⟩ trivial trivial
@@ -376,9 +376,9 @@ theorem run0 (hF : Facts m0) {ds : List Directive} {kk : Nat} {Sy1 : SState} {x 
     {st : MachineState} {o' : Nat} {ret : BitVec 64} {Q : MachineState → Prop}
     (hk : ds.IsInfixAt Host.prog kk) (hx : exec ds bodyS = some (Sy1, x))
     (hret : ∀ l, x = .call l → ret = (Host.addrOf (kk + ds.length)).toBitVec)
-    (hpc : st.pc = Host.addrOf kk) (hb : B m0 8 st.data) (hok : MidOk 4496 o' slots Sy1 = true)
-    (cont : ∀ st', Match (frameEnv m0 st.data 4496 [] (fun _ ↦ 0) ret) Sy1 st'.data →
-      PcOk (frameEnv m0 st.data 4496 [] (fun _ ↦ 0) ret) x (Host.addrOf (kk + ds.length)) st' →
+    (hpc : st.pc = Host.addrOf kk) (hb : B m0 8 st.data) (hok : MidOk 4512 o' slots Sy1 = true)
+    (cont : ∀ st', Match (frameEnv m0 st.data 4512 [] (fun _ ↦ 0) ret) Sy1 st'.data →
+      PcOk (frameEnv m0 st.data 4512 [] (fun _ ↦ 0) ret) x (Host.addrOf (kk + ds.length)) st' →
       B m0 o' st'.data → Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st := by
   have hwf := fr_wf0 (vars := fun _ ↦ 0) (ret := ret) hb hF.stack (by decide)
@@ -391,9 +391,9 @@ theorem step0 (hF : Facts m0) {ds : List Directive} {kk : Nat} {Sy1 : SState} {x
     (hx : exec ds bodyS = some (Sy1, x))
     (hret : ∀ l, x = .call l → (0 : BitVec 64) = (Host.addrOf (kk + ds.length)).toBitVec)
     (hpc : st.pc = Host.addrOf kk) (hb : B m0 8 st.data)
-    (hok : MidOk 4496 8 slots Sy1 = true) (hmem : Sy1.mem = [])
-    (cont : ∀ st', Match (frameEnv m0 st.data 4496 [] (fun _ ↦ 0) 0) Sy1 st'.data →
-      PcOk (frameEnv m0 st.data 4496 [] (fun _ ↦ 0) 0) x (Host.addrOf (kk + ds.length)) st' →
+    (hok : MidOk 4512 8 slots Sy1 = true) (hmem : Sy1.mem = [])
+    (cont : ∀ st', Match (frameEnv m0 st.data 4512 [] (fun _ ↦ 0) 0) Sy1 st'.data →
+      PcOk (frameEnv m0 st.data 4512 [] (fun _ ↦ 0) 0) x (Host.addrOf (kk + ds.length)) st' →
       B m0 8 st'.data → st'.data.dmem = st.data.dmem → Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st :=
   run0 hF hk hx hret hpc hb hok fun st' hm' hpc' hb' ↦
