@@ -2,7 +2,7 @@
 //! proofs and tampered caches refused.
 
 use super::reference::{shake40, shake256};
-use super::{check, refuse};
+use super::{all, refuse};
 use crate::{Ctx, Outcome, Source};
 use lean_vrf::{VRF_TREE_DEPTH, VrfKey, VrfProof, VrfValue, verify_vrf_proof};
 use std::collections::HashMap;
@@ -73,80 +73,66 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     };
     let root = tree.node(VRF_TREE_DEPTH, 0);
     let key = VrfKey::pruned(seed, first..=last).expect("a range that is not empty");
-    check!(key.root() == root, "VrfKey::root", "slots {first}..={last}");
-    #[allow(clippy::reversed_empty_ranges)]
-    let empty = VrfKey::pruned(seed, 1..=0).is_none();
-    check!(empty, "VrfKey::pruned of no slot", "");
-
     let inside = first + src.below(len as usize) as u32;
     let slot = *src.pick(&[first, last, inside]);
     let proof = key.proof(slot);
-    check!(
-        proof == Some(tree.proof(slot.into())),
-        "VrfKey::proof",
-        "slot {slot} of {first}..={last}"
-    );
-    let proof = proof.unwrap();
-    check!(
-        verify_vrf_proof(&root, slot.into(), &proof),
-        "verify_vrf_proof of an honest proof",
-        "slot {slot}"
-    );
-    let outside = [first.checked_sub(1), last.checked_add(1)].into_iter().flatten();
-    check!(
-        outside.clone().all(|s| key.proof(s).is_none()),
-        "VrfKey::proof outside the range",
-        "{first}..={last}"
-    );
+    let want = tree.proof(slot.into());
+    let mut outside = [first.checked_sub(1), last.checked_add(1)].into_iter().flatten();
+    let bytes = key.cache_to_bytes();
+    let rebuilt = VrfKey::from_cache_bytes(seed, &root, &bytes);
+    let rebuilt = rebuilt.is_some_and(|k| k.root() == root && k.proof(slot) == proof);
+    #[allow(clippy::reversed_empty_ranges)]
+    let empty = VrfKey::pruned(seed, 1..=0).is_none();
+    all(
+        &[
+            ("VrfKey::root", key.root() == root),
+            ("VrfKey::pruned of no slot", empty),
+            ("VrfKey::proof", proof == Some(want)),
+            ("verify_vrf_proof", verify_vrf_proof(&root, slot.into(), &want)),
+            (
+                "VrfKey::proof outside the range",
+                outside.all(|s| key.proof(s).is_none()),
+            ),
+            ("VrfKey::from_cache_bytes", rebuilt),
+        ],
+        || format!("slot {slot} of {first}..={last}"),
+    )?;
 
     // A forged proof: another slot, a wider slot, a changed value or root.
-    let (mut root2, mut slot2, mut proof2) = (root, u64::from(slot), proof);
+    let (mut root2, mut slot2, mut proof2) = (root, u64::from(slot), want);
     match src.below(4) {
         0 => root2[src.below(40)] ^= 1 << src.below(8),
         1 => slot2 ^= 1 << src.below(64),
         2 => slot2 = u64::from(*src.pick(&[first, last])),
         _ => proof2[src.below(VRF_TREE_DEPTH + 1)][src.below(40)] ^= 1 << src.below(8),
     }
-    let changed = (root2, slot2, proof2) != (root, slot.into(), proof);
-    refuse!(
-        changed && verify_vrf_proof(&root2, slot2, &proof2),
-        "leanVRF proof forgery",
-        "slot {slot}->{slot2}"
-    );
+    let forged = (root2, slot2, proof2) != (root, slot.into(), want) && verify_vrf_proof(&root2, slot2, &proof2);
+    refuse(forged, "leanVRF proof forgery", || {
+        format!("slot {slot}->{slot2} of {first}..={last}")
+    })?;
 
-    // The cache: it rebuilds the key, and a tampered one gives no key that opens a slot it should not.
-    let bytes = key.cache_to_bytes();
-    let rebuilt = VrfKey::from_cache_bytes(seed, &root, &bytes);
-    let same = rebuilt
-        .as_ref()
-        .is_some_and(|k| k.root() == root && k.proof(slot) == Some(proof));
-    check!(same, "VrfKey::from_cache_bytes", "slots {first}..={last}");
-    let mut bad = bytes.clone();
+    // A tampered cache: a key it rebuilds opens only slots of the range, and every slot of its own range.
+    let (mut bad, at) = (bytes.clone(), src.below(bytes.len()));
     match src.below(3) {
-        0 => {
-            let at = src.below(bad.len());
-            bad[at] ^= 1 << src.below(8);
-        }
-        1 => bad.truncate(src.below(bad.len())),
+        0 => bad[at] ^= 1 << src.below(8),
+        1 => bad.truncate(at),
         _ => bad.push(src.u8()),
     }
-    if let Some(forged) = VrfKey::from_cache_bytes(seed, &root, &bad) {
-        ctx.note("a tampered cache accepted");
-        let range =
-            u32::from_le_bytes(bad[..4].try_into().unwrap())..=u32::from_le_bytes(bad[4..8].try_into().unwrap());
-        for s in [*range.start(), *range.end()] {
-            let opens = forged.proof(s).is_some_and(|p| verify_vrf_proof(&root, s.into(), &p));
-            refuse!(
-                opens && !(first..=last).contains(&s),
-                "leanVRF tampered cache opening a slot",
-                "slot {s}"
-            );
-            check!(
-                opens,
-                "VrfKey::from_cache_bytes accepting a cache that does not open",
-                "slot {s}"
-            );
-        }
+    let Some(forged) = VrfKey::from_cache_bytes(seed, &root, &bad) else {
+        return Ok(());
+    };
+    ctx.note("a tampered cache accepted");
+    let ends = [&bad[..4], &bad[4..8]].map(|b| u32::from_le_bytes(b.try_into().unwrap()));
+    for s in ends {
+        let opens = forged.proof(s).is_some_and(|p| verify_vrf_proof(&root, s.into(), &p));
+        refuse(
+            opens && !(first..=last).contains(&s),
+            "leanVRF cache opening a slot",
+            || format!("slot {s}"),
+        )?;
+        all(&[("VrfKey::from_cache_bytes of a tampered cache", opens)], || {
+            format!("slot {s}")
+        })?;
     }
     Ok(())
 }

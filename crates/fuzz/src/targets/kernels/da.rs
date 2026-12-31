@@ -2,7 +2,7 @@
 //! against SHAKE256-320 trees built here, every opening it gives verified, and forged openings refused.
 
 use super::reference::{Novel, shake_root, shake40};
-use super::{check, refuse};
+use super::{all, refuse};
 use crate::{Ctx, Outcome, Source};
 use lean_da::{
     BLOB_SYMBOLS, Blob, BlobMatrix, CELL_SYMBOLS, CELLS_PER_ROW, CODEWORD_SYMBOLS, DA_MAX_ROWS, Symbol, verify_cell,
@@ -64,15 +64,12 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     } else {
         src.range(1, 4)
     };
-    let terms: Vec<(usize, Symbol)> = (0..src.range(1, 3))
-        .map(|_| {
-            let k = match src.below(3) {
-                0 => *src.pick(&[0, 1, BLOB_SYMBOLS - 1]),
-                _ => src.below(BLOB_SYMBOLS),
-            };
-            (k, u128::from(src.edgy_u64()) << 64 | u128::from(src.edgy_u64()))
-        })
-        .collect();
+    let mut terms: Vec<(usize, Symbol)> = Vec::new();
+    for _ in 0..src.range(1, 3) {
+        let (edge, any) = (*src.pick(&[0, 1, BLOB_SYMBOLS - 1]), src.below(BLOB_SYMBOLS));
+        let k = if src.chance(1, 3) { edge } else { any };
+        terms.push((k, u128::from(src.edgy_u64()) << 64 | u128::from(src.edgy_u64())));
+    }
     let sparse = sparse_codeword(&terms);
     let mut blobs: Vec<Blob> = vec![sparse[..BLOB_SYMBOLS].try_into().unwrap()];
     for _ in 1..n {
@@ -85,66 +82,46 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         ctx.note("a repeated blob");
         blobs[n - 1] = blobs[0];
     }
-    let Ok(matrix) = BlobMatrix::build(&blobs) else {
-        return Err(crate::Finding::high(
-            "BlobMatrix::build refuses 1 to 32 blobs",
-            format!("{n} blobs"),
-        ));
-    };
-    check!(BlobMatrix::build(&[]).is_err(), "BlobMatrix::build of no blob", "");
-    check!(matrix.n_blobs() == n, "BlobMatrix::n_blobs", "{n} blobs");
-    check!(
-        matrix.row(0).unwrap()[..] == sparse[..],
-        "lean_da's encoding",
-        "coefficients {terms:x?}"
-    );
-    for (i, blob) in blobs.iter().enumerate() {
-        check!(
-            matrix.row(i).unwrap()[..BLOB_SYMBOLS] == blob[..],
-            "lean_da's systematic encoding",
-            "blob {i}"
-        );
-    }
+    let matrix = BlobMatrix::build(&blobs).expect("1 to DA_MAX_ROWS blobs");
 
     // The commitment: the blob roots, padded with the zero codeword's, then the count.
     static PADDING: OnceLock<[u8; 40]> = OnceLock::new();
     let padding = *PADDING.get_or_init(|| blob_root(&[0; CODEWORD_SYMBOLS]));
-    check!(lean_da::root_of_padding_blob() == padding, "root_of_padding_blob", "");
     let mut roots: Vec<[u8; 40]> = (0..n).map(|i| blob_root(matrix.row(i).unwrap())).collect();
     roots.resize(DA_MAX_ROWS, padding);
     let mut count = [0; 32];
     count[0] = n as u8;
     let root = shake40(&[&shake_root(roots)[..], &count].concat());
-    check!(
-        matrix.commitment() == root,
-        "BlobMatrix::commitment",
-        "{n} blobs, coefficients {terms:x?}"
-    );
 
-    // An opening of a cell, then a forgery of it.
+    // An opening of a cell.
     let (i, any) = (src.below(n), src.below(CELLS_PER_ROW));
     let j = *src.pick(&[0, CELLS_PER_ROW - 1, any]);
     let cell = *matrix.cell(i, j).unwrap();
-    check!(
-        cell[..] == matrix.row(i).unwrap()[j * CELL_SYMBOLS..][..CELL_SYMBOLS],
-        "BlobMatrix::cell",
-        "{i} {j}"
-    );
     let column: Vec<_> = matrix.column(j).unwrap().copied().collect();
-    check!(column.len() == n && column[i] == cell, "BlobMatrix::column", "{j}");
     let path = matrix.merkle_path_for_cell(i, j).unwrap();
-    check!(
-        verify_cell(&root, n, i, j, &cell, &path),
-        "verify_cell of an honest opening",
-        "blob {i} cell {j}"
-    );
-    let none = matrix.cell(n, 0).is_none() && matrix.merkle_path_for_cell(n, 0).is_none();
-    check!(
-        none && matrix.cell(0, CELLS_PER_ROW).is_none(),
-        "BlobMatrix out of range",
-        "{n} blobs"
-    );
+    let out_of_range = [matrix.cell(n, 0), matrix.cell(0, CELLS_PER_ROW)]
+        .iter()
+        .all(Option::is_none)
+        && matrix.merkle_path_for_cell(n, 0).is_none();
+    let rows: Vec<&[Symbol]> = (0..n).map(|i| &matrix.row(i).unwrap()[..]).collect();
+    let (row, systematic) = (rows[i], (0..n).all(|i| rows[i][..BLOB_SYMBOLS] == blobs[i][..]));
+    all(
+        &[
+            ("BlobMatrix::build of no blob", BlobMatrix::build(&[]).is_err()),
+            ("BlobMatrix::n_blobs", matrix.n_blobs() == n),
+            ("lean_da's encoding", matrix.row(0).unwrap()[..] == sparse[..]),
+            ("lean_da's systematic encoding", systematic),
+            ("root_of_padding_blob", lean_da::root_of_padding_blob() == padding),
+            ("BlobMatrix::commitment", matrix.commitment() == root),
+            ("BlobMatrix::cell", cell[..] == row[j * CELL_SYMBOLS..][..CELL_SYMBOLS]),
+            ("BlobMatrix::column", column.len() == n && column[i] == cell),
+            ("BlobMatrix out of range", out_of_range),
+            ("verify_cell", verify_cell(&root, n, i, j, &cell, &path)),
+        ],
+        || format!("{n} blobs, coefficients {terms:x?}, blob {i} cell {j}"),
+    )?;
 
+    // A forgery: only a true statement under the same root, count and path may verify.
     let (mut root2, mut n2, mut i2, mut j2, mut cell2, mut path2) = (root, n, i, j, cell, path);
     match src.below(6) {
         0 => root2[src.below(40)] ^= 1 << src.below(8),
@@ -154,13 +131,9 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         4 => cell2[src.below(CELL_SYMBOLS)] ^= 1 << src.below(128),
         _ => path2[src.below(path.len())][src.below(40)] ^= 1 << src.below(8),
     }
-    // A true statement may verify: the claimed cell is the one at the claimed place, under the same root and count.
     let true_statement = root2 == root && n2 == n && path2 == path && matrix.cell(i2, j2) == Some(&cell2);
     let accepted = !true_statement && verify_cell(&root2, n2, i2, j2, &cell2, &path2);
-    refuse!(
-        accepted,
-        "LeanDA cell forgery",
-        "blob {i}->{i2} cell {j}->{j2} of {n}->{n2}"
-    );
-    Ok(())
+    refuse(accepted, "LeanDA cell forgery", || {
+        format!("blob {i}->{i2} cell {j}->{j2} of {n}->{n2}")
+    })
 }

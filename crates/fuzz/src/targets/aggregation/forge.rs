@@ -1,7 +1,7 @@
-//! `aggregate-forge`: a small honest node with one edit to its hint streams (a cell, an entry's length, an entry moved,
-//! dropped or repeated). The guest must refuse it, or prove exactly the honest proof, which it does when the edit
-//! touches nothing it reads: another proof of the same statement means the guest took a witness the honest host would
-//! not give, which the claims do not justify.
+//! `aggregate-forge`: a small honest node with one edit to its hint streams (a cell, an entry moved, dropped or
+//! repeated). The guest must refuse it, or prove exactly the honest proof, which it does when no memory cell changes.
+//! Another proof of the same statement means the guest took a witness the honest host would not give: Critical, but for
+//! the cells [`benign`] names, which the guest never reads.
 
 use super::{Inputs, distinct, fixtures, openings};
 use crate::{Ctx, Finding, Outcome, Rng, Source};
@@ -44,16 +44,13 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         ctx.note("no edit");
         return Ok(());
     };
-    let stream = edit.split(':').next().unwrap_or_default().to_string();
     let (claims, proof) = match result {
         Err(e) => {
             let refusal = take_refusal().unwrap_or_else(|| format!("{e}"));
             // The function that refused, for coverage: `(in function (path:line))`.
             let at = refusal.rsplit(" (in ").next().unwrap_or_default();
-            ctx.note(format!(
-                "{stream}: refused in {}",
-                at.split(" (").next().unwrap_or_default()
-            ));
+            let at = at.split(" (").next().unwrap_or_default();
+            ctx.note(format!("{}: refused in {at}", edit.stream));
             return Ok(());
         }
         Ok(node) => node,
@@ -62,18 +59,65 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         .aggregate()
         .map_err(|e| Finding::high("forge: an honest node fails", format!("{e}: {}", inputs.describe())))?;
     if proof.to_bytes() == honest.1.to_bytes() {
-        ctx.note(format!("{stream}: unread"));
+        ctx.note(format!("{}: unread", edit.stream));
         return Ok(());
     }
-    let verifies = proof.verify(&claims);
-    Err(Finding::critical(
-        format!("forge: the guest accepts an edited {stream} hint"),
-        format!("{edit}; the forged proof verifies: {verifies}; {}", inputs.describe()),
-    ))
+    let detail = format!(
+        "{}; the forged proof verifies: {}; {}",
+        edit.what,
+        proof.verify(&claims),
+        inputs.describe()
+    );
+    match benign(&edit) {
+        Some(Benign::Known(why)) => {
+            ctx.note(format!("{}: accepted, {why}", edit.stream));
+            Ok(())
+        }
+        Some(Benign::Documented(why)) => Err(Finding::low(
+            format!("forge: the guest accepts an edited {} hint ({why})", edit.stream),
+            detail,
+        )),
+        None => Err(Finding::critical(
+            format!("forge: the guest accepts an edited {} hint", edit.stream),
+            detail,
+        )),
+    }
+}
+
+/// One edit of the hint streams.
+struct Edit {
+    stream: String,
+    what: String,
+    /// A single cell's edit: whether its honest value was zero, and whether it sits past the entry's last nonzero cell.
+    cell: Option<(bool, bool)>,
+}
+
+enum Benign {
+    /// Cells the guest never reads: the edit changes the memory the proof commits, not what the guest computes.
+    Known(&'static str),
+    /// Cells `aggregation` documents as unconstrained and harmless, kept as Low to triage.
+    Documented(&'static str),
+}
+
+/// Whether an accepted edit touches only cells the guest does not read, or that `aggregation` documents as free.
+fn benign(edit: &Edit) -> Option<Benign> {
+    let (zero, past_data) = edit.cell?;
+    match edit.stream.as_str() {
+        // A proof's scalars, zero-padded to the guest's fixed capacity.
+        "stream" | "lean_pcs_stream" if past_data => Some(Benign::Known("the stream's zero padding")),
+        // Cap nodes no query reaches are hinted as zero (`merkle_hints`, `tree_hints`).
+        "merkle_caps" | "lean_pcs_caps" if zero => Some(Benign::Known("an unreached cap node")),
+        "merkle_caps" | "lean_pcs_caps" | "merkle_cap_active" | "lean_pcs_cap_active" => {
+            Some(Benign::Documented("a cap cell no path needs"))
+        }
+        // The guest certifies the push and count sides' order and never reads the pull side's.
+        "block_group_order" => Some(Benign::Documented("the pull side's order")),
+        _ => None,
+    }
 }
 
 /// An edit of `streams`, `None` if it changed nothing.
-fn forge(rng: &mut Rng, streams: &mut [(String, Vec<Vec<F192>>)]) -> Option<String> {
+fn forge(rng: &mut Rng, streams: &mut [(String, Vec<Vec<F192>>)]) -> Option<Edit> {
     let live: Vec<usize> = (0..streams.len()).filter(|&s| !streams[s].1.is_empty()).collect();
     if live.is_empty() {
         return None;
@@ -82,10 +126,14 @@ fn forge(rng: &mut Rng, streams: &mut [(String, Vec<Vec<F192>>)]) -> Option<Stri
     let below = |rng: &mut Rng, n: usize| rng.below(n as u64) as usize;
     let e = below(rng, entries.len());
     let before = entries.clone();
+    let mut cell = None;
     let what = match rng.below(8) {
         0..=4 if !entries[e].is_empty() => {
             let c = below(rng, entries[e].len());
-            let mut limbs = entries[e][c].to_limbs();
+            let honest = entries[e][c];
+            let last = entries[e].iter().rposition(|&x| x != F192::ZERO);
+            cell = Some((honest == F192::ZERO, last.is_none_or(|last| c > last)));
+            let mut limbs = honest.to_limbs();
             match rng.below(5) {
                 0 => limbs[below(rng, 3)] ^= 1 << rng.below(64),
                 1 => limbs = [rng.next_u64(), rng.next_u64(), rng.next_u64()],
@@ -94,7 +142,7 @@ fn forge(rng: &mut Rng, streams: &mut [(String, Vec<Vec<F192>>)]) -> Option<Stri
                 _ => limbs = [0; 3],
             }
             entries[e][c] = F192::from_limbs(limbs);
-            format!("entry {e} of {} cell {c}", entries.len())
+            format!("entry {e} of {} cell {c} of {}", entries.len(), entries[e].len())
         }
         5 => {
             let other = below(rng, entries.len());
@@ -111,5 +159,9 @@ fn forge(rng: &mut Rng, streams: &mut [(String, Vec<Vec<F192>>)]) -> Option<Stri
             format!("entry {e} repeated")
         }
     };
-    (*entries != before).then(|| format!("{name}: {what}"))
+    (*entries != before).then(|| Edit {
+        stream: name.clone(),
+        what: format!("{name}: {what}"),
+        cell,
+    })
 }

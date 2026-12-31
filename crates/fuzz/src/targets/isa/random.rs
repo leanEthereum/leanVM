@@ -1,7 +1,7 @@
 //! `isa-random`: functions, then `main`, which runs straight-line steps and calls them, each in a static frame or a
 //! buffer, now and then a last call that halts from its own frame; bytecode and memory sized near powers of two.
 
-use super::gen::{Frame, Info, Prog, addr, function, garbage, word};
+use super::asm::{Frame, Info, Prog, addr, function, garbage, word};
 use super::{Case, STATIC_BASE};
 use crate::Source;
 use isa::Op;
@@ -79,10 +79,10 @@ pub fn finish(src: &mut Source, mut prog: Prog, mut main: Frame, public_input: [
     let min = 1usize << src.below(13);
     let len = (prog.code.len() + 1).next_power_of_two().max(min);
     let pad_word = word(src.u64());
-    let mut dead: Vec<Op> = (0..len).map(|_| garbage(src)).collect();
+    let dead: Vec<Op> = (0..len).map(|_| garbage(src)).collect();
     prog.finish(len, |i| {
         if jump {
-            std::mem::replace(&mut dead[i], Op::Xor { a: 0, b: 0, c: 0 })
+            dead[i]
         } else {
             Op::Set {
                 o: pad_cell,
@@ -149,7 +149,8 @@ pub fn build(src: &mut Source) -> Case {
         };
         main.wrote(skip, Info::of(addr(after)));
         main.base = after;
-        call(src, &mut prog, &mut main, prog.funcs.len() - 1);
+        let f = prog.funcs.len() - 1;
+        call(src, &mut prog, &mut main, f);
         return finish(src, prog, main, public_input, true);
     }
     finish(src, prog, main, public_input, false)

@@ -15,7 +15,13 @@ fn len(src: &mut Source, max: usize) -> usize {
 }
 
 /// Whether `batch` writes the `out_len`-byte `one` of each `each`-byte input of `data`.
-fn batched(data: &[u8], each: usize, out_len: usize, batch: impl Fn(&mut [u8]), one: impl Fn(&[u8]) -> Vec<u8>) -> bool {
+fn batched(
+    data: &[u8],
+    each: usize,
+    out_len: usize,
+    batch: impl Fn(&mut [u8]),
+    one: impl Fn(&[u8]) -> Vec<u8>,
+) -> bool {
     let count = data.len().checked_div(each).unwrap_or(0);
     let mut out = vec![0; out_len * count];
     batch(&mut out);
@@ -30,7 +36,12 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     let mut cuts: Vec<usize> = (0..src.below(4)).map(|_| src.below(n + 1)).collect();
     cuts.sort_unstable();
     let ends = || cuts.iter().copied().chain([n]);
-    let parts: Vec<&[u8]> = [0].into_iter().chain(cuts.iter().copied()).zip(ends()).map(|(a, b)| &data[a..b]).collect();
+    let parts: Vec<&[u8]> = [0]
+        .into_iter()
+        .chain(cuts.iter().copied())
+        .zip(ends())
+        .map(|(a, b)| &data[a..b])
+        .collect();
     let mut hasher = keccak256::Hasher::new();
     let mut midway = true;
     for (part, end) in parts.iter().zip(ends()) {
@@ -52,8 +63,11 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     let (count, short, squeeze) = (src.size(70), src.size(RATE - 1), len(src, 2 * RATE + 1));
     let shorts = src.bulk(count * short);
     let many = |o: &mut [u8]| keccak256::hash_many(&inputs, each, o);
+    let many = batched(&inputs, each, 32, many, |i| keccak256(i).to_vec());
     let many_320 = |o: &mut [u8]| keccak256::shake256_320_hash_many(&inputs, each, o);
+    let many_320 = batched(&inputs, each, 40, many_320, |i| shake256(i, 40));
     let many_shake = |o: &mut [u8]| keccak256::shake256_many(&shorts, short, o, squeeze);
+    let many_shake = batched(&shorts, short, squeeze, many_shake, |i| shake256(i, squeeze));
     all(
         &[
             ("keccak256::hash", keccak256::hash(&data) == want),
@@ -65,9 +79,9 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
             ("keccak256::shake256", out == shake256(&data, out_len)),
             ("lean_pcs::shake256_320", lean_pcs::shake256_320(&data).0[..] == shake40),
             ("verifier::sponge", verifier::sponge::<40>(&data, 0x1F)[..] == shake40),
-            ("keccak256::hash_many", batched(&inputs, each, 32, many, |i| keccak256(i).to_vec())),
-            ("keccak256::shake256_320_hash_many", batched(&inputs, each, 40, many_320, |i| shake256(i, 40))),
-            ("keccak256::shake256_many", batched(&shorts, short, squeeze, many_shake, |i| shake256(i, squeeze))),
+            ("keccak256::hash_many", many),
+            ("keccak256::shake256_320_hash_many", many_320),
+            ("keccak256::shake256_many", many_shake),
         ],
         || format!("{parts:x?} to {out_len}; {each} each: {inputs:x?}; {short} to {squeeze}: {shorts:x?}"),
     )?;
@@ -92,7 +106,10 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     });
     let grind = keccak256::first_nonce(&state, at, nonces.clone(), out, mask);
     all(
-        &[("keccak256::keccak_f_many", got == want), ("keccak256::first_nonce", grind == first)],
+        &[
+            ("keccak256::keccak_f_many", got == want),
+            ("keccak256::first_nonce", grind == first),
+        ],
         || format!("{states:x?}; lane {at} {nonces:?} out {out} mask {mask:x}"),
     )
 }

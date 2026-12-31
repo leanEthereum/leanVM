@@ -7,8 +7,8 @@
 //! on the halt pc, which never runs but turns segments off, gives the same memory and rows, and now and then the same
 //! proof.
 
-use super::gen::{Frame, Info, Kind, Prog, addr, word};
-use super::random::{ONE, call, finish, start};
+use super::asm::{Frame, Kind, Prog, addr, word};
+use super::random::{ONE, finish, start};
 use super::{Case, STATIC_BASE, check};
 use crate::honest::{self, Witness};
 use crate::{Ctx, Finding, Outcome, Source};
@@ -130,17 +130,11 @@ fn one_loop(src: &mut Source, ctx: &Ctx, prog: &mut Prog, main: &mut Frame, func
         });
     }
     if frames == Frames::Computed {
-        main.op(Op::Deref {
-            o1: p,
-            o2: SELF,
-            o3: p,
-        });
+        main.op(Op::Deref { o1: p, o2: SELF, o3: p });
     }
     let t = main.set(addr(main.pc() + 2));
     main.op(Op::Jump { oc: ONE, od: t, of: p });
-    let main_per_run = std::mem::take(&mut main.per_run);
     prog.flush(main);
-    main.per_run = main_per_run;
 
     // The body.
     let head = prog.code.len() as u32;
@@ -168,7 +162,7 @@ fn one_loop(src: &mut Source, ctx: &Ctx, prog: &mut Prog, main: &mut Frame, func
     if frames == Frames::Computed {
         body.cells.remove(&NEXT);
         let s = body.fresh(1);
-        stride_set = Some(body.code.len());
+        stride_set = Some((body.code.len(), s));
         body.set_at(s, F192::ONE);
         body.op(Op::Mul { a: SELF, b: s, c: NEXT });
         body.wrote(NEXT, Kind::NzK.info());
@@ -303,9 +297,9 @@ fn one_loop(src: &mut Source, ctx: &Ctx, prog: &mut Prog, main: &mut Frame, func
         o: exit,
         k: addr(end).into(),
     };
-    if let Some(at) = stride_set {
+    if let Some((at, o)) = stride_set {
         body.code[at] = Op::Set {
-            o: body.code[at].set_cell(),
+            o,
             k: addr(stride).into(),
         };
     }
@@ -350,8 +344,22 @@ fn one_loop(src: &mut Source, ctx: &Ctx, prog: &mut Prog, main: &mut Frame, func
     ));
 
     // The entries, per iteration.
+    // The argument's next value per custom stream.
+    let mut next_arg: Vec<F192> = customs
+        .iter()
+        .map(|(_, c)| match *c {
+            Custom::Arg { a0, r, .. } => word(a0) * word(r),
+            Custom::Scratch { .. } => F192::ZERO,
+        })
+        .collect();
     let spare = frame0 + (n as u32 + 1) * stride;
-    let fp = |k: usize| if detour == Some(k) { spare } else { frame0 + k as u32 * stride };
+    let fp = |k: usize| {
+        if detour == Some(k) {
+            spare
+        } else {
+            frame0 + k as u32 * stride
+        }
+    };
     for k in 0..n {
         let more = word(u64::from(k + 1 < n));
         let ex = word(u64::from(extra[k]));
@@ -360,15 +368,13 @@ fn one_loop(src: &mut Source, ctx: &Ctx, prog: &mut Prog, main: &mut Frame, func
             Frames::Computed => vec![more, ex],
         };
         prog.push_entry(&loop_stream, entry);
-        for (name, custom) in &customs {
+        for ((name, custom), next) in customs.iter().zip(&mut next_arg) {
             let v = match *custom {
                 Custom::Scratch { base, width } => addr(base + k as u32 * width),
-                Custom::Arg { a0, r, until } => {
-                    if k < until {
-                        word(a0) * F192::from(primitives::field::F64(r)).pow_k(k as u64 + 1)
-                    } else {
-                        word(src.u64().max(1))
-                    }
+                Custom::Arg { r, until, .. } => {
+                    let v = if k < until { *next } else { word(src.u64().max(1)) };
+                    *next = *next * word(r);
+                    v
                 }
             };
             prog.push_entry(name, vec![v]);
@@ -380,7 +386,6 @@ fn one_loop(src: &mut Source, ctx: &Ctx, prog: &mut Prog, main: &mut Frame, func
         }
     }
     main.base = prog.code.len() as u32;
-    let _ = Info::ANY;
 }
 
 /// The program with a `Print` hint on its halt pc: it never runs, and a printing program runs no segment.

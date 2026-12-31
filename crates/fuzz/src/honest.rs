@@ -126,7 +126,10 @@ pub fn prove_honest(
         Ok(Ok(proved)) => proved,
         Ok(Err(e)) => {
             return Err(Finding::high(
-                format!("liveness: prove refuses a valid run: {}", crate::findings::normalize(&e)),
+                format!(
+                    "liveness: prove refuses a valid run: {}",
+                    crate::findings::normalize(&e)
+                ),
                 detail(&e),
             ));
         }
@@ -139,7 +142,10 @@ pub fn prove_honest(
     let elapsed = start.elapsed();
     if elapsed > PROVE_BUDGET {
         return Err(Finding::high(
-            format!("liveness: prove of a run within the caps over {}s", PROVE_BUDGET.as_secs()),
+            format!(
+                "liveness: prove of a run within the caps over {}s",
+                PROVE_BUDGET.as_secs()
+            ),
             detail(&format!("took {elapsed:?}, stats {stats:?}")),
         ));
     }
@@ -200,7 +206,11 @@ fn same_in_another_tier(
     match again {
         Ok(Ok((again, _))) if again == proof => Ok(()),
         Ok(Ok(_)) => Err(Finding::high(
-            format!("determinism: tiers {} and {} prove differently", name(here), name(other)),
+            format!(
+                "determinism: tiers {} and {} prove differently",
+                name(here),
+                name(other)
+            ),
             detail,
         )),
         Ok(Err(e)) => Err(Finding::high(
@@ -254,7 +264,10 @@ impl Fixture {
 
 /// The directory of the Lean back end's compiled test programs.
 fn compiled_dir() -> &'static Path {
-    Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../prover/lean_vm_core/tests/compiled"))
+    Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../prover/lean_vm_core/tests/compiled"
+    ))
 }
 
 /// The honest fixtures, in name order: every compiled test program that runs on its inputs (`<name>.inputs`, else a

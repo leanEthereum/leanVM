@@ -10,8 +10,8 @@ use crate::{Cost, Ctx, Finding, Outcome, Source, Target};
 use isa::{CompiledProgram, Op, Program, RHint};
 use primitives::field::F192;
 
+mod asm;
 mod edge;
-mod gen;
 mod loops;
 mod random;
 
@@ -48,7 +48,7 @@ pub struct Case {
 }
 
 /// The case of a finished program.
-fn case(prog: gen::Prog, main_frame: u32, public_input: [F192; 2], valid: bool) -> Case {
+fn case(prog: asm::Prog, main_frame: u32, public_input: [F192; 2], valid: bool) -> Case {
     Case {
         program: program(prog.code, prog.hints, main_frame),
         witness: prog.witness,
@@ -108,7 +108,7 @@ fn mutate(src: &mut Source, case: &mut Case) {
     match src.below(4) {
         0 => {
             let at = src.below(len);
-            c.prog[at] = gen::garbage(src);
+            c.prog[at] = asm::garbage(src);
         }
         1 => {
             let at = src.below(len);
@@ -116,16 +116,28 @@ fn mutate(src: &mut Source, case: &mut Case) {
                 Op::Xor { a, b, c } => Op::Mul { a, b, c },
                 Op::Mul { a, b, c } => Op::Xor { a, b: bump(b, src), c },
                 Op::Set { o, k } => Op::Set { o: bump(o, src), k },
-                Op::Deref { o1, o2, o3 } => Op::Deref { o1, o2: bump(o2, src), o3 },
+                Op::Deref { o1, o2, o3 } => Op::Deref {
+                    o1,
+                    o2: bump(o2, src),
+                    o3,
+                },
                 Op::Jump { oc, od, of } => Op::Jump { oc: od, od: oc, of },
-                Op::Keccak { m, tail, b8, cap, out, x, .. } => Op::Keccak {
+                Op::Keccak {
                     m,
                     tail,
                     b8,
                     cap,
                     out,
                     x,
-                    flags: *src.pick(gen::valid_flags()),
+                    ..
+                } => Op::Keccak {
+                    m,
+                    tail,
+                    b8,
+                    cap,
+                    out,
+                    x,
+                    flags: *src.pick(asm::valid_flags()),
                 },
             };
         }
@@ -138,7 +150,11 @@ fn mutate(src: &mut Source, case: &mut Case) {
                     _ => {
                         let entries = &mut case.witness[s].1;
                         if let Some(e) = entries.last_mut() {
-                            if src.bool() { e.push(F192::ONE) } else { drop(e.pop()) }
+                            if src.bool() {
+                                e.push(F192::ONE)
+                            } else {
+                                let _ = e.pop();
+                            }
                         }
                     }
                 }
@@ -168,13 +184,17 @@ pub fn with_repro(f: Finding, case: &Case, what: &str) -> Finding {
 /// The oracle on one case. A run of a valid program must succeed and read no unwritten cell; every run that does
 /// goes to [`honest::prove_honest`].
 pub fn check(src: &mut Source, ctx: &Ctx, case: &Case, what: &str) -> Outcome {
-    let run = honest::execute(&case.program, &case.witness, case.public_input).map_err(|f| with_repro(f, case, what))?;
+    let run =
+        honest::execute(&case.program, &case.witness, case.public_input).map_err(|f| with_repro(f, case, what))?;
     match run {
         Err(e) => {
             ctx.note(format!("fault {}", fault_kind(&e.fault)));
             if case.valid {
                 return Err(Finding::high(
-                    format!("{what}: a program valid by construction faults: {}", fault_kind(&e.fault)),
+                    format!(
+                        "{what}: a program valid by construction faults: {}",
+                        fault_kind(&e.fault)
+                    ),
                     format!("{e}\n{}", repro(case)),
                 ));
             }
@@ -186,7 +206,11 @@ pub fn check(src: &mut Source, ctx: &Ctx, case: &Case, what: &str) -> Outcome {
                 if case.valid {
                     return Err(Finding::high(
                         format!("{what}: a program valid by construction reads unwritten cells"),
-                        format!("cells {:?}\n{}", &exec.unconstrained_reads[..exec.unconstrained_reads.len().min(8)], repro(case)),
+                        format!(
+                            "cells {:?}\n{}",
+                            &exec.unconstrained_reads[..exec.unconstrained_reads.len().min(8)],
+                            repro(case)
+                        ),
                     ));
                 }
                 return Ok(());
@@ -195,6 +219,7 @@ pub fn check(src: &mut Source, ctx: &Ctx, case: &Case, what: &str) -> Outcome {
             ctx.note(format!("bytecode 2^{}", case.program.prog.len().trailing_zeros()));
         }
     }
-    honest::prove_honest(src, ctx, &case.program, &case.witness, case.public_input).map_err(|f| with_repro(f, case, what))?;
+    honest::prove_honest(src, ctx, &case.program, &case.witness, case.public_input)
+        .map_err(|f| with_repro(f, case, what))?;
     Ok(())
 }

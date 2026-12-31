@@ -2,7 +2,7 @@
 //! reference; the multilinear kernels of `primitives`; and leanPCS's commit, open and verify.
 
 use super::reference::{evaluate, shake_root, shake40};
-use super::{check, e, refuse, ve, words};
+use super::{all, e, refuse, ve, words};
 use crate::{Ctx, Finding, Outcome, Source};
 use dispatch::{__tiers_here, __with_tier, TieredProver};
 use primitives::field::{F64, F192};
@@ -23,7 +23,7 @@ fn in_tiers<T: PartialEq + std::fmt::Debug>(kernel: &str, want: &T, detail: &str
     Ok(())
 }
 
-/// The multilinear extension of `words`, zero past their end, at `point`, bit `k` of an index variable `k`: the table
+/// The multilinear extension of `words`, zero past their end, at `point`, variable `k` an index's bit `k`: the table
 /// folded one variable at a time, lowest first.
 fn mle(words: &[u64], point: &[E]) -> E {
     let mut table: Vec<E> = words.iter().map(|&w| E::from(K(w))).collect();
@@ -97,44 +97,33 @@ fn multilinear(src: &mut Source, ctx: &Ctx) -> Outcome {
     let want = mle(&w, &point);
     let detail = format!("{} words, point {point:?}: {w:x?}", w.len());
     in_tiers("mle_eval", &want, &detail, || TieredProver::mle_eval(&w, &point))?;
-    let (table, pf): (Vec<F64>, Vec<F192>) = (
-        w.iter().copied().map(F64).collect(),
-        point.iter().map(|&p| p.into()).collect(),
-    );
-    check!(E::from(mle_eval_par(&table, &pf)) == want, "mle_eval_par", "{detail}");
-    if w.len() == 1 << n {
-        check!(
-            E::from(mle_eval(&table, &pf)) == want,
-            "multilinear::mle_eval",
-            "{detail}"
-        );
-    }
+    let table: Vec<F64> = w.iter().copied().map(F64).collect();
+    let pf: Vec<F192> = point.iter().map(|&p| p.into()).collect();
+    let full = w.len() < 1 << n || E::from(mle_eval(&table, &pf)) == want;
 
     // eq(r, .) at every vertex: the product of r_k or 1 + r_k by bit k.
-    let n = src.size(17);
-    let r: Vec<E> = (0..n).map(|_| ve(e(src))).collect();
-    let mut want = vec![E::ONE];
+    let m = src.size(17);
+    let (r, x): (Vec<E>, Vec<E>) = (0..m).map(|_| (ve(e(src)), ve(e(src)))).unzip();
+    let mut eq = vec![E::ONE];
     for &rk in &r {
-        want = (0..2 * want.len())
-            .map(|i| want[i % want.len()] * if i >= want.len() { rk } else { E::ONE + rk })
+        eq = (0..2 * eq.len())
+            .map(|i| eq[i % eq.len()] * if i >= eq.len() { rk } else { E::ONE + rk })
             .collect();
     }
-    let rf: Vec<F192> = r.iter().map(|&x| x.into()).collect();
+    let (rf, xf): (Vec<F192>, Vec<F192>) = r.iter().zip(&x).map(|(&a, &b)| (F192::from(a), F192::from(b))).unzip();
     let as_e = |t: Vec<F192>| t.into_iter().map(E::from).collect::<Vec<_>>();
-    check!(as_e(eq_table(&rf)) == want, "eq_table", "{r:?}");
-    if n <= 12 {
-        check!(as_e(eq_table_serial(&rf)) == want, "eq_table_serial", "{r:?}");
-    }
-    let x: Vec<E> = (0..n).map(|_| ve(e(src))).collect();
-    let xf: Vec<F192> = x.iter().map(|&v| v.into()).collect();
     let prod: E = r.iter().zip(&x).map(|(&a, &b)| E::ONE + a + b).product();
-    check!(
-        E::from(eq_eval(&rf, &xf)) == prod,
-        "multilinear::eq_eval",
-        "{r:?} {x:?}"
-    );
-    check!(verifier::eq_eval(&r, &x) == prod, "verifier::eq_eval", "{r:?} {x:?}");
-    Ok(())
+    all(
+        &[
+            ("mle_eval_par", E::from(mle_eval_par(&table, &pf)) == want),
+            ("multilinear::mle_eval", full),
+            ("eq_table", as_e(eq_table(&rf)) == eq),
+            ("eq_table_serial", m > 12 || as_e(eq_table_serial(&rf)) == eq),
+            ("multilinear::eq_eval", E::from(eq_eval(&rf, &xf)) == prod),
+            ("verifier::eq_eval", verifier::eq_eval(&r, &x) == prod),
+        ],
+        || format!("{detail}; eq at {r:?}, {x:?}"),
+    )
 }
 
 /// Commit, open and verify the smallest leanPCS polynomial, then forge the claim or the proof.
@@ -143,44 +132,27 @@ fn lean_pcs_round_trip(src: &mut Source) -> Outcome {
     let w = words(src, 1 << n);
     let point: Vec<E> = (0..n).map(|_| ve(e(src))).collect();
     let (claim, proof) = lean_pcs::open(lean_pcs::commit(w.clone()), &point);
-    check!(
-        claim.value == mle(&w, &point),
-        "lean_pcs::open's value",
-        "point {point:?}"
-    );
-    check!(
-        lean_pcs::verify(&claim, &proof),
-        "lean_pcs::verify of an honest proof",
-        "point {point:?}"
-    );
     let decoded = lean_pcs::LeanPcsClaim::decode(&claim.encode());
-    check!(decoded.as_ref() == Some(&claim), "LeanPcsClaim::decode", "{claim:?}");
+    all(
+        &[
+            ("lean_pcs::open's value", claim.value == mle(&w, &point)),
+            ("lean_pcs::verify of an honest proof", lean_pcs::verify(&claim, &proof)),
+            ("LeanPcsClaim::decode", decoded.as_ref() == Some(&claim)),
+        ],
+        || format!("{claim:?}"),
+    )?;
 
     let (mut forged, mut bad) = (claim.clone(), proof.clone());
-    let what = match src.below(5) {
-        0 => {
-            let i = src.below(bad.len());
-            bad[i] ^= 1 << src.below(8);
-            format!("a proof with byte {i} flipped")
-        }
-        1 => {
-            bad.truncate(src.below(bad.len()));
-            "a truncated proof".into()
-        }
-        2 => {
-            bad.push(src.u8());
-            "a proof with a byte appended".into()
-        }
-        3 => {
-            forged.value = forged.value + ve(e(src)) + E::ONE;
-            "another value".into()
-        }
-        _ => {
-            forged.point[src.below(n)] += E::ONE;
-            "another point".into()
-        }
-    };
+    let (at, delta) = (src.below(bad.len()), ve(e(src)) + E::ONE);
+    match src.below(5) {
+        0 => bad[at] ^= 1 << src.below(8),
+        1 => bad.truncate(at),
+        2 => bad.push(src.u8()),
+        3 => forged.value += delta,
+        _ => forged.point[at % n] += delta,
+    }
     let accepted = (forged != claim || bad != proof) && lean_pcs::verify(&forged, &bad);
-    refuse!(accepted, "leanPCS opening proof forgery", "{what}: point {point:?}");
-    Ok(())
+    refuse(accepted, "leanPCS opening proof forgery", || {
+        format!("{forged:?} with byte {at}")
+    })
 }

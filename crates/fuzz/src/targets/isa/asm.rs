@@ -93,8 +93,6 @@ pub enum Kind {
     NzK,
     Bit,
     Zero,
-    /// `g^e`, `e < 2^bits`.
-    GPow(u32),
 }
 
 impl Kind {
@@ -109,7 +107,7 @@ impl Kind {
             Kind::Any => Info::ANY,
             Kind::Lanes => Info { k: false, ..k },
             Kind::K | Kind::Bit => k,
-            Kind::NzK | Kind::GPow(_) => Info { nz: true, ..k },
+            Kind::NzK => Info { nz: true, ..k },
             Kind::Zero => Info::of(F192::ZERO),
         }
     }
@@ -122,7 +120,6 @@ impl Kind {
             Kind::NzK => word(src.edgy_u64().max(1)),
             Kind::Bit => word(src.below(2) as u64),
             Kind::Zero => F192::ZERO,
-            Kind::GPow(bits) => addr(src.below(1 << bits) as u32),
         }
     }
 
@@ -248,10 +245,7 @@ impl Prog {
         let halt = addr(len as u32 - 1);
         for &i in &self.halt_fixups {
             if let Op::Set { o, .. } = self.code[i] {
-                self.code[i] = Op::Set {
-                    o,
-                    k: halt.into(),
-                };
+                self.code[i] = Op::Set { o, k: halt.into() };
             }
         }
     }
@@ -339,7 +333,12 @@ impl Frame {
 
     /// A written cell whose info satisfies `ok`.
     pub fn pick(&self, src: &mut Source, ok: impl Fn(&Info) -> bool) -> Option<(u32, Info)> {
-        let cells: Vec<(u32, Info)> = self.cells.iter().filter(|(_, i)| ok(i)).map(|(&c, &i)| (c, i)).collect();
+        let cells: Vec<(u32, Info)> = self
+            .cells
+            .iter()
+            .filter(|(_, i)| ok(i))
+            .map(|(&c, &i)| (c, i))
+            .collect();
         (!cells.is_empty()).then(|| cells[src.below(cells.len())])
     }
 
@@ -414,7 +413,11 @@ impl Frame {
         };
         let (c, ic) = self.pick(src, |_| true).unwrap();
         let b = self.fresh(1);
-        self.op(if src.bool() { Op::Mul { a, b, c } } else { Op::Mul { a: b, b: a, c } });
+        self.op(if src.bool() {
+            Op::Mul { a, b, c }
+        } else {
+            Op::Mul { a: b, b: a, c }
+        });
         self.wrote(b, Info::div(ic, ia));
     }
 
@@ -459,7 +462,11 @@ impl Frame {
             // Copy into the buffer, or link the fresh buffer cell to a fresh frame cell.
             0 if src.chance(1, 3) => {
                 let f = self.fresh(1);
-                self.op(Op::Deref { o1: ptr, o2: off, o3: f });
+                self.op(Op::Deref {
+                    o1: ptr,
+                    o2: off,
+                    o3: f,
+                });
                 self.heap[r].linked.push(off);
                 self.linked.push(f);
                 if src.bool() {
@@ -473,19 +480,31 @@ impl Frame {
             }
             0 => {
                 let (w, iw) = self.pick(src, |_| true).unwrap();
-                self.op(Op::Deref { o1: ptr, o2: off, o3: w });
+                self.op(Op::Deref {
+                    o1: ptr,
+                    o2: off,
+                    o3: w,
+                });
                 self.heap[r].cells.insert(off, iw);
             }
             1 => {
                 let iw = self.heap[r].cells[&off];
                 let f = self.fresh(1);
-                self.op(Op::Deref { o1: ptr, o2: off, o3: f });
+                self.op(Op::Deref {
+                    o1: ptr,
+                    o2: off,
+                    o3: f,
+                });
                 self.wrote(f, iw);
             }
             // A linked buffer cell: never read, but touched again it links one more cell.
             _ => {
                 let f = self.fresh(1);
-                self.op(Op::Deref { o1: ptr, o2: off, o3: f });
+                self.op(Op::Deref {
+                    o1: ptr,
+                    o2: off,
+                    o3: f,
+                });
                 self.linked.push(f);
             }
         }
@@ -538,6 +557,11 @@ impl Frame {
     /// cells shaped as they pin it elsewhere.
     pub fn keccak(&mut self, src: &mut Source) {
         let flags = *src.pick(valid_flags());
+        self.keccak_with(src, flags);
+    }
+
+    /// `KECCAK` of `flags`.
+    pub fn keccak_with(&mut self, src: &mut Source, flags: KeccakFlags) {
         let masks = read_masks(flags);
         let m: [u32; 4] = std::array::from_fn(|k| self.kread(src, masks[k]));
         let tail = self.krun(src, &masks[4..8]);
@@ -595,9 +619,13 @@ impl Frame {
                     bits: dest,
                     nbits,
                 });
-                self.bits_written(dest, base, nbits, |j| {
-                    iv.val.map(|v| word(v.to_limbs()[j as usize / 64] >> (j % 64) & 1))
-                }, Kind::Bit);
+                self.bits_written(
+                    dest,
+                    base,
+                    nbits,
+                    |j| iv.val.map(|v| word(v.to_limbs()[j as usize / 64] >> (j % 64) & 1)),
+                    Kind::Bit,
+                );
             }
             1 => {
                 let nbits = src.range(1, 22) as u32;
@@ -633,11 +661,17 @@ impl Frame {
                     start_cell: start_cell.map(|(_, c)| c),
                 });
                 let mask = (1u128 << digit_bits) - 1;
-                self.bits_written(dest, base, ndigits, |j| {
-                    let from = u64::from(s) + u64::from(digit_bits) * u64::from(j);
-                    let d = if from >= 128 { 0 } else { (n >> from) & mask };
-                    Some(addr(d as u32))
-                }, Kind::NzK);
+                self.bits_written(
+                    dest,
+                    base,
+                    ndigits,
+                    |j| {
+                        let from = u64::from(s) + u64::from(digit_bits) * u64::from(j);
+                        let d = if from >= 128 { 0 } else { (n >> from) & mask };
+                        Some(addr(d as u32))
+                    },
+                    Kind::NzK,
+                );
             }
             3 => {
                 let (value, iv) = self.pick(src, |_| true).unwrap();
@@ -654,13 +688,19 @@ impl Frame {
                     count,
                 });
                 // The run checked spans `at + count` cells from the base; the cells written are its last `count`.
-                self.bits_written(dest, base, at + count, |j| {
-                    let i = j.checked_sub(at)?;
-                    let v = iv.val?;
-                    let bit = |b: u32| v.to_limbs()[b as usize / 64] >> (b % 64) & 1;
-                    let n = (0..width).fold(0u32, |n, b| n | (bit(start + i * width + b) as u32) << b);
-                    Some(addr(n))
-                }, Kind::NzK);
+                self.bits_written(
+                    dest,
+                    base,
+                    at + count,
+                    |j| {
+                        let i = j.checked_sub(at)?;
+                        let v = iv.val?;
+                        let bit = |b: u32| v.to_limbs()[b as usize / 64] >> (b % 64) & 1;
+                        let n = (0..width).fold(0u32, |n, b| n | (bit(start + i * width + b) as u32) << b);
+                        Some(addr(n))
+                    },
+                    Kind::NzK,
+                );
                 // The first `at` cells of the run are not written.
                 self.unwrite(dest, base, at);
             }
@@ -670,7 +710,9 @@ impl Frame {
                 let base = self.fresh(len);
                 self.hint(RHint::FieldLimbs { value, base, len });
                 for j in 0..len {
-                    let info = iv.val.map_or(Kind::K.info(), |v| Info::of(word(v.to_limbs()[j as usize])));
+                    let info = iv
+                        .val
+                        .map_or(Kind::K.info(), |v| Info::of(word(v.to_limbs()[j as usize])));
                     self.wrote(base + j, info);
                 }
                 self.unwrite(dest, 0, 0);
@@ -686,11 +728,14 @@ impl Frame {
                     if self.linked.contains(&c) {
                         Some(false)
                     } else {
-                        self.cells.get(&c).map_or(Some(false), |i| if i.nz { Some(true) } else { i.val.map(|v| !v.is_zero()) })
+                        self.cells.get(&c).map_or(Some(false), |i| {
+                            if i.nz { Some(true) } else { i.val.map(|v| !v.is_zero()) }
+                        })
                     }
                 });
-                let value: Option<u128> =
-                    value.enumerate().try_fold(0, |w, (j, b)| b.map(|b| w | u128::from(b) << j));
+                let value: Option<u128> = value
+                    .enumerate()
+                    .try_fold(0, |w, (j, b)| b.map(|b| w | u128::from(b) << j));
                 self.hint(RHint::Log2Ceil {
                     bits: BitsDest::Stack(bits),
                     dst,
@@ -699,7 +744,11 @@ impl Frame {
                 });
                 let info = match value {
                     Some(w) => {
-                        let cl = if w <= 1 { 0 } else { u128::BITS - (w - 1).leading_zeros() };
+                        let cl = if w <= 1 {
+                            0
+                        } else {
+                            u128::BITS - (w - 1).leading_zeros()
+                        };
                         Info::of(addr(cl.max(floor)))
                     }
                     None => Kind::NzK.info(),
@@ -904,10 +953,7 @@ impl Frame {
         match base {
             Some(b) => self.set_at(ptr, addr(b)),
             None => {
-                self.hint(RHint::Alloc {
-                    ptr,
-                    size: func.frame,
-                });
+                self.hint(RHint::Alloc { ptr, size: func.frame });
                 self.wrote(ptr, Kind::NzK.info());
             }
         }
@@ -962,7 +1008,10 @@ pub fn function(src: &mut Source, prog: &mut Prog, entry: u32, steps: usize, hal
     f.wrote(CALLER_FP, Kind::NzK.info());
     f.wrote(RET, Kind::NzK.info());
     f.wrote(SELF, Kind::NzK.info());
-    let args: Vec<Info> = (0..nargs).map(|_| Kind::pick(src).info()).map(|i| Info { val: None, ..i }).collect();
+    let args: Vec<Info> = (0..nargs)
+        .map(|_| Kind::pick(src).info())
+        .map(|i| Info { val: None, ..i })
+        .collect();
     for (i, &a) in args.iter().enumerate() {
         f.wrote(ARGS + i as u32, a);
     }
@@ -983,7 +1032,11 @@ pub fn function(src: &mut Source, prog: &mut Prog, entry: u32, steps: usize, hal
         let t = f.fresh(1);
         f.halt_fixups.push(f.code.len());
         f.set_at(t, F192::ZERO);
-        f.op(Op::Jump { oc: one, od: t, of: one });
+        f.op(Op::Jump {
+            oc: one,
+            od: t,
+            of: one,
+        });
     } else {
         let one = f.need(src, |i| i.k && i.nz, |_| F192::ONE);
         // Return: to the pc in cell `RET`, in the frame in cell `CALLER_FP`.
@@ -993,7 +1046,12 @@ pub fn function(src: &mut Source, prog: &mut Prog, entry: u32, steps: usize, hal
             of: CALLER_FP,
         });
     }
-    let outs: Vec<(u32, Info)> = f.cells.iter().filter(|(&c, _)| c >= ARGS).map(|(&c, &i)| (c, i)).collect();
+    let outs: Vec<(u32, Info)> = f
+        .cells
+        .iter()
+        .filter(|&(&c, _)| c >= ARGS)
+        .map(|(&c, &i)| (c, i))
+        .collect();
     let frame = f.next + src.below(8) as u32;
     prog.flush(&mut f);
     let per_run = f.per_run;
@@ -1012,7 +1070,17 @@ pub fn valid_flags() -> &'static [KeccakFlags] {
     FLAGS.get_or_init(|| {
         let mut all = Vec::new();
         for bits in 0..32u8 {
-            for place in [None, Some(0), Some(2), Some(4), Some(6), Some(8), Some(10), Some(12), Some(14)] {
+            for place in [
+                None,
+                Some(0),
+                Some(2),
+                Some(4),
+                Some(6),
+                Some(8),
+                Some(10),
+                Some(12),
+                Some(14),
+            ] {
                 let f = KeccakFlags {
                     in_odd: bits & 1 != 0,
                     out_odd: bits & 2 != 0,

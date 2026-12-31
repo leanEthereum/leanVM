@@ -50,16 +50,6 @@ pub static TARGETS: &[&Target] = &[
     },
 ];
 
-/// `return Err(High)` unless `cond`, keyed by the kernel alone.
-macro_rules! check {
-    ($cond:expr, $kernel:expr, $($detail:tt)+) => {
-        if !$cond {
-            return Err($crate::Finding::high(format!("{} disagrees with its reference", $kernel), format!($($detail)+)));
-        }
-    };
-}
-pub(crate) use check;
-
 /// High for the first kernel of `checks` that disagrees, with `detail`.
 pub fn all(checks: &[(&str, bool)], detail: impl FnOnce() -> String) -> crate::Outcome {
     match checks.iter().find(|(_, ok)| !ok) {
@@ -223,13 +213,6 @@ pub mod reference {
             (0..DIM)
                 .filter(|b| x >> b & 1 == 1)
                 .fold(0, |acc, b| acc ^ self.w[j][b])
-        }
-
-        /// `X_k` at `x`.
-        pub fn x(&self, k: usize, x: usize) -> K {
-            (0..DIM)
-                .filter(|j| k >> j & 1 == 1)
-                .fold(K::ONE, |acc, j| acc * K(self.w(j, x)))
         }
 
         /// `[X_0(x), ..., X_{n-1}(x)]`, `n` a power of two.
