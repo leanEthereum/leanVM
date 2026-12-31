@@ -3,13 +3,10 @@
 # which mutants survive: a check whose removal no target notices is a blind spot of the fuzzer, or a check something
 # else already enforces. Either way a human should look.
 #
-#   fuzz/mutants.sh [--subject verifier|guest] [--duration 240] [--jobs 2] [--threads 2] [--targets <prefixes>]
-#                   [--only <id substring>] [--list]
+#   fuzz/mutants.sh [--duration 240] [--jobs 2] [--threads 2] [--targets <prefixes>] [--only <id substring>] [--list]
 #
-# `verifier` (the default) disables each `require` and `transcript.checked()` guard of crates/verifier
-# (`mutate_verifier.py`) and fuzzes the soundness targets. `guest` neutralizes each explicit check of the recursion guest
-# (`mutate_guest.py`) and fuzzes the guest and aggregation targets; every mutant rebuilds its own child fixtures, so a
-# guest sweep takes many hours and belongs on a dedicated machine.
+# Each mutant disables one `require` or `transcript.checked()` guard of crates/verifier (`mutate_verifier.py`), and the
+# soundness targets are fuzzed against it.
 #
 # Works on a copy of the working tree under target/mutants, with its own build directory: neither the tree nor a
 # running campaign's binary is touched. Results accumulate in target/mutants/results.tsv; a mutant already there is
@@ -17,7 +14,6 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 WORK=${MUTANTS_DIR:-$ROOT/target/mutants}
-SUBJECT=verifier
 DURATION=240
 JOBS=2
 THREADS=2
@@ -26,7 +22,6 @@ ONLY=""
 LIST=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --subject) SUBJECT=$2; shift 2 ;;
     --duration) DURATION=$2; shift 2 ;;
     --jobs) JOBS=$2; shift 2 ;;
     --threads) THREADS=$2; shift 2 ;;
@@ -37,18 +32,13 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-case "$SUBJECT" in
-  verifier) SRC=crates/verifier/src; MUTATOR=mutate_verifier.py; FEATURES="--no-default-features --features soundness"
-            TARGETS=${TARGETS:-soundness-} ;;
-  guest) SRC=crates/rec_aggregation/guests/lean_ethereum.py; MUTATOR=mutate_guest.py; FEATURES=""
-         TARGETS=${TARGETS:-guest-,aggregat} ;;
-  *) echo "unknown subject $SUBJECT" >&2; exit 2 ;;
-esac
-WORK=$WORK/$SUBJECT
+SRC=crates/verifier/src
+FEATURES="--no-default-features --features soundness"
+TARGETS=${TARGETS:-soundness-}
 TREE=$WORK/tree
 mkdir -p "$WORK/out"
 rsync -a --delete --exclude /target --exclude /.git --exclude /fuzz/target --exclude /fuzz-out "$ROOT/" "$TREE/"
-MUTANTS=$(python3 -I "$ROOT/fuzz/$MUTATOR" list "$TREE/$SRC")
+MUTANTS=$(python3 -I "$ROOT/fuzz/mutate_verifier.py" list "$TREE/$SRC")
 if [[ $LIST == 1 ]]; then
   echo "$MUTANTS"
   exit 0
@@ -58,7 +48,7 @@ export CARGO_TARGET_DIR=$WORK/target
 BIN=$CARGO_TARGET_DIR/fuzz/leanvm-fuzz
 RESULTS=$WORK/results.tsv
 touch "$RESULTS"
-restore() { if [[ -d "$ROOT/$SRC" ]]; then rsync -a "$ROOT/$SRC/" "$TREE/$SRC/"; else cp "$ROOT/$SRC" "$TREE/$SRC"; fi; }
+restore() { rsync -a "$ROOT/$SRC/" "$TREE/$SRC/"; }
 trap restore EXIT
 
 # The unmutated build first: a sweep is only meaningful if it finds nothing.
@@ -67,7 +57,7 @@ echo "$MUTANTS" | while IFS=$'\t' read -r id location kind code; do
   [[ -n "$ONLY" && "$id" != *"$ONLY"* ]] && continue
   grep -q "^$id	\(KILLED\|SURVIVED\|unbuildable\)" "$RESULTS" && continue
   restore
-  python3 -I "$ROOT/fuzz/$MUTATOR" apply "$TREE/$SRC" "$id"
+  python3 -I "$ROOT/fuzz/mutate_verifier.py" apply "$TREE/$SRC" "$id"
   out=$WORK/out/$(echo "$id" | tr ':/' '__')
   rm -rf "$out"
   if ! (cd "$TREE" && cargo build --quiet --profile fuzz -p leanvm-fuzz $FEATURES 2>"$WORK/build.log"); then

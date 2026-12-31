@@ -156,3 +156,4 @@ __pycache__/
 /bindings/zig/**/.zig-cache/
 /bindings/zig/**/zig-out/
 fuzz-out/
+/fuzz/Cargo.lock

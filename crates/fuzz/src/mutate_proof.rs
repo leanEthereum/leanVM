@@ -1,314 +1,320 @@
-//! Structured edits of a VM proof: what a malicious prover sends instead of an honest proof, one edit at a time, aimed
-//! at each part a verifier reads (the announced sizes, the commitment root, the sumcheck and GKR messages, the WHIR
-//! openings, the nonces and the Merkle paths).
+//! A proof's bytes as the tokens its verifier reads, edits of them, and the verdict on an edited leanVM proof.
 //!
-//! An edit made after the fact breaks Fiat-Shamir from that point on, so it mostly tests that the verifier reads
-//! everything and that it fails cleanly. `soundness::transcript_tamper` forges messages the prover then stays
-//! consistent with, which is the stronger attack.
+//! The front of a proof is the transcript: announced sizes, scalars, digests and grinding nonces, in reading order. The
+//! back is the Merkle openings, read from the end. [`tokens`] recovers both from what a walk read ([`verifier::Read`],
+//! `lean_pcs::Replay`), so an edit can aim at one scalar, one nonce, one leaf or one sibling. Every byte of a proof is
+//! read and bound, so any edit must be rejected.
 
-use crate::Source;
-use primitives::field::F128;
-use verifier::MerklePath;
-use verifier::Proof;
-use verifier::{E, K};
+use crate::{Finding, Source, catch};
+use verifier::{Bytecode, E, MerklePath, Summary, VerifierError};
 
-/// The scalars every execution proof starts with: `log_memory`, six table row counts, `log_inv_rate`.
-pub const ANNOUNCED: usize = 8;
-
-/// One edit of `proof`, its name returned for the case's notes. `other` is another honest proof to splice from.
-pub fn mutate(proof: &mut Proof, src: &mut Source, other: Option<&Proof>) -> &'static str {
-    let in_stream = proof.merkle_openings.is_empty() || src.chance(2, 3);
-    if in_stream {
-        mutate_stream(proof, src, other)
-    } else {
-        mutate_merkle(proof, src, other)
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Part {
+    /// The sizes a leanVM proof starts with.
+    Announced,
+    Scalar,
+    /// A scalar whose high limbs are zero and low limb small: a grinding nonce, or rarely a small value.
+    Nonce,
+    /// A Keccak-256 root, sent as 32 bytes and bound as two scalars.
+    Digest,
+    Leaf,
+    Sibling,
 }
 
-/// A position in the stream, biased toward its landmarks: the announcement, the root, the start and the end.
-pub fn stream_position(len: usize, src: &mut Source) -> usize {
-    if len == 0 {
-        return 0;
-    }
-    match src.below(6) {
-        0 => src.below(ANNOUNCED.min(len)),
-        1 => (ANNOUNCED + src.below(2)).min(len - 1),
-        2 => len - 1 - src.below(len.min(32)),
-        _ => src.below(len),
-    }
-}
-
-/// [`perturb`] in the prover's `F128`.
-pub fn perturb_f128(x: F128, src: &mut Source) -> F128 {
-    let e = perturb(E::new(x.c0, x.c1), src);
-    F128::new(e.c0, e.c1)
-}
-
-/// Replace `x` by a value close to it or on an edge.
-pub fn perturb(x: E, src: &mut Source) -> E {
-    let x = F128::new(x.c0, x.c1);
-    let x = match src.below(9) {
-        0 => {
-            let limb = src.below(2);
-            let bit = 1u64 << src.below(64);
-            let mut limbs = x.to_limbs();
-            limbs[limb] ^= bit;
-            F128::new(limbs[0], limbs[1])
+impl Part {
+    pub fn name(self) -> &'static str {
+        match self {
+            Part::Announced => "announced",
+            Part::Scalar => "scalar",
+            Part::Nonce => "nonce",
+            Part::Digest => "digest",
+            Part::Leaf => "leaf",
+            Part::Sibling => "sibling",
         }
-        1 => x + F128::ONE,
-        2 => F128::ZERO,
-        3 => F128::ONE,
-        4 => x * F128::new(2, 0),
-        5 => F128::new(x.c0, x.c1 ^ src.edgy_u64().max(1)),
-        6 => src.f128(),
-        7 => F128::new(x.c0.wrapping_add(1), x.c1),
-        _ => F128::new(src.edgy_u64(), 0),
-    };
-    E::new(x.c0, x.c1)
+    }
 }
 
-fn mutate_stream(proof: &mut Proof, src: &mut Source, other: Option<&Proof>) -> &'static str {
-    let len = proof.stream.len();
-    if len == 0 {
-        proof.stream.push(src.scalar());
-        return "stream/fill-empty";
-    }
-    let i = stream_position(len, src);
-    match src.below(12) {
-        0..=3 => {
-            proof.stream[i] = perturb(proof.stream[i], src);
-            if i < ANNOUNCED {
-                "stream/perturb-announced"
+#[derive(Clone, Copy, Debug)]
+pub struct Token {
+    pub at: usize,
+    pub len: usize,
+    pub part: Part,
+}
+
+/// One query of an opening: its leaf index, its leaf's word count and its path's height.
+pub type Query = (u64, usize, usize);
+
+pub fn queries<D>(paths: &[MerklePath<D>]) -> Vec<Query> {
+    paths
+        .iter()
+        .map(|path| (path.leaf_index, path.leaf.len(), path.siblings.len()))
+        .collect()
+}
+
+/// The tokens of `proof`, front first, then the back in reading order, given the scalars a walk read (`announced` of
+/// them first), each opening's queries, and the tree's digest length. `None` if they do not tile the proof.
+pub fn tokens(
+    proof: &[u8],
+    scalars: &[E],
+    announced: usize,
+    openings: &[Vec<Query>],
+    sibling: usize,
+) -> Option<Vec<Token>> {
+    let mut tokens = Vec::new();
+    let (mut at, mut i) = (0, 0);
+    while i < scalars.len() {
+        let s = scalars[i];
+        if proof.get(at..at + 24) == Some(&s.to_bytes()[..]) {
+            let part = if i < announced {
+                Part::Announced
+            } else if s.c1 == 0 && s.c2 == 0 && s.c0 < 1 << 32 {
+                Part::Nonce
             } else {
-                "stream/perturb"
-            }
-        }
-        4 => {
-            // An announced size on an edge: zero, huge, a high limb, one past a cap.
-            let j = src.below(ANNOUNCED.min(len));
-            let v = match src.below(5) {
-                0 => 0,
-                1 => u64::MAX,
-                2 => 1 << src.below(64),
-                3 => src.below(70) as u64,
-                _ => (1u64 << src.below(40)) + 1,
+                Part::Scalar
             };
-            proof.stream[j] = E::new(v, if src.chance(1, 4) { 1 } else { 0 });
-            "stream/announced-edge"
+            tokens.push(Token { at, len: 24, part });
+            (at, i) = (at + 24, i + 1);
+        } else {
+            let high = scalars.get(i + 1)?;
+            let words = [s.c0, s.c1, high.c0, high.c1].map(u64::to_le_bytes);
+            if s.c2 != 0 || high.c2 != 0 || proof.get(at..at + 32) != Some(words.as_flattened()) {
+                return None;
+            }
+            tokens.push(Token {
+                at,
+                len: 32,
+                part: Part::Digest,
+            });
+            (at, i) = (at + 32, i + 2);
+        }
+    }
+    let mut end = proof.len();
+    // As `Transcript::open_merkle` reads an opening: the distinct leaves ascending, then level by level each sibling no
+    // path gives.
+    for opening in openings {
+        let mut leaves = opening.clone();
+        leaves.sort_unstable();
+        leaves.dedup_by_key(|query| query.0);
+        let mut back = Vec::new();
+        for &(_, words, _) in &leaves {
+            back.push((8 * words, Part::Leaf));
+        }
+        let mut nodes: Vec<u64> = leaves.iter().map(|query| query.0).collect();
+        for _ in 0..leaves.first().map_or(0, |query| query.2) {
+            let mut k = 0;
+            while k < nodes.len() {
+                if nodes[k] % 2 == 0 && nodes.get(k + 1) == Some(&(nodes[k] + 1)) {
+                    k += 2;
+                } else {
+                    back.push((sibling, Part::Sibling));
+                    k += 1;
+                }
+            }
+            nodes = nodes.iter().map(|node| node >> 1).collect();
+            nodes.dedup();
+        }
+        for (len, part) in back {
+            end = end.checked_sub(len)?;
+            tokens.push(Token { at: end, len, part });
+        }
+    }
+    (end == at).then_some(tokens)
+}
+
+/// A scalar near `x` or on an edge.
+pub fn perturb(x: E, src: &mut Source) -> E {
+    let mut limbs = [x.c0, x.c1, x.c2];
+    match src.below(6) {
+        0 => limbs[src.below(3)] ^= 1 << src.below(64),
+        1 => limbs[src.below(3)] = src.edgy_u64(),
+        2 => limbs = [0; 3],
+        3 => limbs = [1, 0, 0],
+        4 => limbs[0] = limbs[0].wrapping_add(1),
+        _ => {
+            let y = src.scalar();
+            limbs = [y.c0, y.c1, y.c2];
+        }
+    }
+    E::new(limbs[0], limbs[1], limbs[2])
+}
+
+/// An announced size on an edge: zero, huge, one past a cap, a high limb set.
+fn announced_edge(x: E, src: &mut Source) -> E {
+    match src.below(6) {
+        0 => E::ZERO,
+        1 => E::new(u64::MAX, 0, 0),
+        2 => E::new(1 << src.below(64), 0, 0),
+        3 => E::new(src.below(70) as u64, 0, 0),
+        4 => E::new(x.c0, 1 << src.below(64), src.below(2) as u64),
+        _ => E::new(x.c0 ^ (1 << src.below(6)), 0, 0),
+    }
+}
+
+fn read_scalar(bytes: &[u8]) -> E {
+    let (words, _) = bytes.as_chunks::<8>();
+    let [c0, c1, c2] = [0, 1, 2].map(|i| u64::from_le_bytes(words[i]));
+    E::new(c0, c1, c2)
+}
+
+/// One edit of `proof`, named for the case's notes. `other` is another proof to splice from.
+pub fn mutate(proof: &[u8], tokens: &[Token], src: &mut Source, other: Option<&[u8]>) -> (Vec<u8>, String) {
+    let mut out = proof.to_vec();
+    if tokens.is_empty() || src.chance(1, 12) {
+        let mut rng = src.rng();
+        return (crate::source::mutate(proof, &mut rng, other), "havoc".into());
+    }
+    // A part first, so the rare ones (nonces, the announcement) are drawn as often as the scalars.
+    let mut parts: Vec<Part> = tokens.iter().map(|t| t.part).collect();
+    parts.sort_unstable();
+    parts.dedup();
+    let part = *src.pick(&parts);
+    let of_part: Vec<Token> = tokens.iter().filter(|t| t.part == part).copied().collect();
+    let t = *src.pick(&of_part);
+    let span = t.at..t.at + t.len;
+    let kind = match src.below(9) {
+        0..=2 => {
+            let bit = src.below(8 * t.len);
+            out[t.at + bit / 8] ^= 1 << (bit % 8);
+            "bit"
+        }
+        3 | 4 if t.len == 24 => {
+            let x = read_scalar(&out[span.clone()]);
+            let y = if part == Part::Announced && src.bool() {
+                announced_edge(x, src)
+            } else {
+                perturb(x, src)
+            };
+            out[span].copy_from_slice(&y.to_bytes());
+            "value"
+        }
+        3 | 4 => {
+            let fill = src.bulk(t.len);
+            out[span].copy_from_slice(&fill);
+            "fill"
         }
         5 => {
-            let j = src.below(len);
-            proof.stream.swap(i, j);
-            "stream/swap"
+            let u = *src.pick(&of_part);
+            if u.len != t.len || u.at == t.at {
+                out[t.at] ^= 0x80;
+                "bit"
+            } else {
+                for k in 0..t.len {
+                    out.swap(t.at + k, u.at + k);
+                }
+                "swap"
+            }
         }
         6 => {
-            proof.stream.insert(i, src.scalar());
-            "stream/insert"
+            if src.bool() {
+                out.drain(span);
+                "delete"
+            } else {
+                let copy = out[span].to_vec();
+                out.splice(t.at..t.at, copy);
+                "duplicate"
+            }
         }
         7 => {
-            proof.stream.remove(i);
-            "stream/delete"
-        }
-        8 => {
-            proof.stream.truncate(i);
-            "stream/truncate"
-        }
-        9 => {
-            for _ in 0..src.range(1, 64) {
-                proof.stream.push(src.scalar());
+            if src.bool() {
+                out.truncate(t.at);
+                "truncate"
+            } else {
+                let len = if src.bool() { 24 * src.range(1, 4) } else { src.range(1, 64) };
+                let extra = src.bulk(len);
+                out.splice(t.at..t.at, extra);
+                "insert"
             }
-            "stream/append"
         }
-        10 => match other.filter(|o| !o.stream.is_empty()) {
-            Some(other) => {
-                let j = src.below(other.stream.len());
-                let n = src.range(1, 64).min(other.stream.len() - j).min(len - i);
-                proof.stream[i..i + n].copy_from_slice(&other.stream[j..j + n]);
-                "stream/splice-other"
+        _ => match other {
+            Some(other) if !other.is_empty() => {
+                // This proof up to a token, the other's from the same offset on.
+                let cut = t.at.min(other.len());
+                out.truncate(cut);
+                out.extend_from_slice(&other[cut..]);
+                "splice"
             }
-            None => {
-                proof.stream[i] += E::new(2, 0);
-                "stream/perturb"
+            _ => {
+                let len = src.range(1, 64);
+                out.extend(src.bulk(len));
+                "append"
             }
         },
-        _ => {
-            // A run of consecutive scalars, as a forged round polynomial would be.
-            let n = src.range(2, 8).min(len - i);
-            for x in &mut proof.stream[i..i + n] {
-                *x = perturb(*x, src);
-            }
-            "stream/perturb-run"
-        }
+    };
+    (out, format!("{kind}/{}", part.name()))
+}
+
+/// Errors only a walk's reading raises, never one of the checks a replay skips. A verification that fails with one of
+/// these read the same transcript as a replay up to it, so the replay fails with it too.
+pub fn structural(error: VerifierError) -> bool {
+    use VerifierError::*;
+    matches!(
+        error,
+        ProofExhausted
+            | ProofNotConsumed
+            | AnnouncedHighLimb
+            | PcsInverseRate
+            | CommittedSize
+            | AnnouncedTableSizes
+            | StackedClaims
+            | WhirShape
+            | QueryCountLadder
+            | WhirNoTerminalLevel
+            | BytecodeShape
+    )
+}
+
+/// Both walks of `proof`, a panic in either a finding.
+pub fn walk_both(
+    bytecode: &Bytecode,
+    public_input: &[u8; 32],
+    proof: &[u8],
+    context: &str,
+) -> Result<(Result<Summary, VerifierError>, Result<Summary, VerifierError>), Finding> {
+    let verdict = catch(|| verifier::verify_execution(bytecode, public_input, proof))
+        .map_err(|(m, l)| Finding::panic(&m, &l).in_context(&format!("verify_execution: {context}")))?;
+    let replay = catch(|| verifier::replay_unchecked(bytecode, public_input, proof))
+        .map_err(|(m, l)| Finding::panic(&m, &l).in_context(&format!("replay_unchecked: {context}")))?;
+    Ok((verdict, replay))
+}
+
+/// A verification and a replay of one proof agree: an accepted proof replays to the same summary, a structural
+/// rejection is the replay's error too, and a proof the replay cannot walk is rejected.
+pub fn agree(
+    verdict: &Result<Summary, VerifierError>,
+    replay: &Result<Summary, VerifierError>,
+    context: &str,
+) -> Result<(), Finding> {
+    let consistent = match (verdict, replay) {
+        (Ok(summary), Ok(replayed)) => summary == replayed,
+        (Ok(_), Err(_)) => false,
+        (Err(error), _) if structural(*error) => replay.as_ref().err() == Some(error),
+        (Err(_), _) => true,
+    };
+    if consistent {
+        return Ok(());
     }
+    let show = |r: &Result<Summary, VerifierError>| r.as_ref().map_or_else(|e| format!("{e:?}"), |_| "Ok".into());
+    Err(Finding::high(
+        format!("replay: verify {} but replay {}", show(verdict), show(replay)),
+        context.to_string(),
+    ))
 }
 
-fn path_mut<'a>(proof: &'a mut Proof, src: &mut Source) -> Option<&'a mut MerklePath> {
-    let phases: Vec<usize> = (0..proof.merkle_openings.len())
-        .filter(|&p| !proof.merkle_openings[p].is_empty())
-        .collect();
-    let &phase = phases.get(src.below(phases.len().max(1)))?;
-    let paths = &mut proof.merkle_openings[phase];
-    let i = src.below(paths.len());
-    Some(&mut paths[i])
-}
-
-fn mutate_merkle(proof: &mut Proof, src: &mut Source, other: Option<&Proof>) -> &'static str {
-    match src.below(14) {
-        0 => {
-            let Some(path) = path_mut(proof, src) else {
-                return "merkle/none";
-            };
-            path.leaf_index = match src.below(4) {
-                0 => path.leaf_index ^ 1,
-                1 => path.leaf_index.wrapping_add(1),
-                2 => src.edgy_u64(),
-                _ => path.leaf_index ^ (1 << src.below(32)),
-            };
-            "merkle/leaf-index"
-        }
-        1 | 2 => {
-            let Some(path) = path_mut(proof, src) else {
-                return "merkle/none";
-            };
-            if path.leaf.is_empty() {
-                path.leaf.push(src.k());
-                return "merkle/leaf-grow";
-            }
-            let i = src.below(path.leaf.len());
-            path.leaf[i] = K(path.leaf[i].0 ^ (1 << src.below(64)));
-            "merkle/leaf-word"
-        }
-        3 => {
-            let Some(path) = path_mut(proof, src) else {
-                return "merkle/none";
-            };
-            if src.bool() {
-                path.leaf.push(src.k());
-                "merkle/leaf-grow"
-            } else {
-                path.leaf.pop();
-                "merkle/leaf-shrink"
-            }
-        }
-        4 | 5 => {
-            let Some(path) = path_mut(proof, src) else {
-                return "merkle/none";
-            };
-            if path.siblings.is_empty() {
-                path.siblings.push(src.array());
-                return "merkle/sibling-grow";
-            }
-            let i = src.below(path.siblings.len());
-            path.siblings[i][src.below(32)] ^= 1 << src.below(8);
-            "merkle/sibling-byte"
-        }
-        6 => {
-            let Some(path) = path_mut(proof, src) else {
-                return "merkle/none";
-            };
-            match src.below(3) {
-                0 => {
-                    path.siblings.pop();
-                    "merkle/sibling-drop"
-                }
-                1 => {
-                    path.siblings.push(src.array());
-                    "merkle/sibling-grow"
-                }
-                _ if path.siblings.len() > 1 => {
-                    let n = path.siblings.len();
-                    path.siblings.swap(src.below(n), src.below(n));
-                    "merkle/sibling-swap"
-                }
-                _ => "merkle/none",
-            }
-        }
-        7 => {
-            let Some(phase) = proof
-                .merkle_openings
-                .iter_mut()
-                .filter(|p| p.len() > 1)
-                .nth(src.below(4))
-            else {
-                return "merkle/none";
-            };
-            let n = phase.len();
-            phase.swap(src.below(n), src.below(n));
-            "merkle/path-swap"
-        }
-        8 => {
-            let Some(phase) = proof.merkle_openings.iter_mut().find(|p| !p.is_empty()) else {
-                return "merkle/none";
-            };
-            let i = src.below(phase.len());
-            if src.bool() {
-                let path = phase[i].clone();
-                phase.insert(i, path);
-                "merkle/path-duplicate"
-            } else {
-                phase.remove(i);
-                "merkle/path-remove"
-            }
-        }
-        9 => {
-            let i = src.below(proof.merkle_openings.len() + 1);
-            match src.below(3) {
-                0 if !proof.merkle_openings.is_empty() => {
-                    proof.merkle_openings.remove(i.min(proof.merkle_openings.len() - 1));
-                    "merkle/phase-remove"
-                }
-                1 => {
-                    proof.merkle_openings.insert(i, Vec::new());
-                    "merkle/phase-empty"
-                }
-                _ if proof.merkle_openings.len() > 1 => {
-                    let n = proof.merkle_openings.len();
-                    proof.merkle_openings.swap(src.below(n), src.below(n));
-                    "merkle/phase-swap"
-                }
-                _ => "merkle/none",
-            }
-        }
-        10 => {
-            // One path at another's position: the leaf a verifier did not ask for, authenticated.
-            let Some(phase) = proof.merkle_openings.iter_mut().find(|p| p.len() > 1) else {
-                return "merkle/none";
-            };
-            let n = phase.len();
-            let (a, b) = (src.below(n), src.below(n));
-            phase[a] = phase[b].clone();
-            "merkle/path-copy"
-        }
-        11 => match other {
-            Some(other) if !other.merkle_openings.is_empty() => {
-                let p = src.below(other.merkle_openings.len().min(proof.merkle_openings.len()).max(1));
-                if let (Some(dst), Some(from)) = (proof.merkle_openings.get_mut(p), other.merkle_openings.get(p))
-                    && !dst.is_empty()
-                    && !from.is_empty()
-                {
-                    let i = src.below(dst.len());
-                    dst[i] = from[src.below(from.len())].clone();
-                    "merkle/splice-other"
-                } else {
-                    "merkle/none"
-                }
-            }
-            _ => "merkle/none",
-        },
-        12 => {
-            // The zero leaf the pruned encoding drops: a verifier that trusted the width would read it.
-            let Some(path) = path_mut(proof, src) else {
-                return "merkle/none";
-            };
-            path.leaf.iter_mut().for_each(|w| *w = K(0));
-            "merkle/leaf-zero"
-        }
-        _ => {
-            let Some(path) = path_mut(proof, src) else {
-                return "merkle/none";
-            };
-            path.siblings.iter_mut().for_each(|s| *s = [0; 32]);
-            "merkle/siblings-zero"
-        }
+/// `verify_execution` and `replay_unchecked` on a proof that must not verify: Critical if it verifies, High if the
+/// walks disagree. Returns the verification's error, for notes.
+pub fn judge_forgery(
+    bytecode: &Bytecode,
+    public_input: &[u8; 32],
+    proof: &[u8],
+    context: &str,
+) -> Result<VerifierError, Finding> {
+    let (verdict, replay) = walk_both(bytecode, public_input, proof, context)?;
+    agree(&verdict, &replay, context)?;
+    match verdict {
+        Ok(_) => Err(Finding::critical(
+            "soundness: a forged leanVM proof verifies",
+            format!("{context}: {} bytes", proof.len()),
+        )),
+        Err(error) => Ok(error),
     }
 }

@@ -1,56 +1,35 @@
-//! `soundness-proof-mutate`: one or several structured edits of an honest proof (`mutate_proof`). A changed proof
-//! that verifies is Critical; a verifier or replay that panics on it is Medium. Edits made after the fact break
-//! Fiat-Shamir, so this mostly drives every check's failure path and the verifier's reading of malformed proofs.
+//! `soundness-proof-mutate`: one to three edits of an honest proof, each aimed at a token its verifier reads. Every
+//! byte is read and bound, so every changed proof must be rejected, and `replay_unchecked` must agree with
+//! `verify_execution` on where the proof stops being walkable.
 
-use super::fixtures::{self, Honest};
-use super::{must_reject, replay_caught, verify_caught};
-use crate::mutate_proof;
+use super::draw;
+use crate::mutate_proof::{judge_forgery, mutate};
 use crate::{Ctx, Outcome, Source};
 
 pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
-    let Some((fixture, rate, honest)) = fixtures::draw(src)? else {
+    let Some(honest) = draw(src, ctx)? else {
         return Ok(());
     };
-    // Another honest proof to splice from: the same program at another rate, or another program.
-    let other = if src.bool() {
-        let other_rate = crate::programs::log_inv_rate(src);
-        fixtures::honest(fixture, other_rate)?
-    } else {
-        fixtures::draw(src)?.map(|(_, _, h)| h)
-    };
-    let mut proof = honest.proof.clone();
-    let n = if src.chance(1, 4) { src.range(2, 6) } else { 1 };
+    let other = if src.chance(1, 4) { draw(src, ctx)?.map(|o| o.proof) } else { None };
+    let mut proof = honest.proof.to_vec();
     let mut edits = Vec::new();
-    for _ in 0..n {
-        edits.push(mutate_proof::mutate(
-            &mut proof,
-            src,
-            other.as_deref().map(|h: &Honest| &h.proof),
-        ));
-    }
-    let what = edits.join("+");
-    if edits.len() == 1 {
-        ctx.note(format!("mutation {what}"));
-    } else {
-        ctx.note("mutation several");
+    for _ in 0..src.range(1, 3) {
+        // Tokens of the honest proof: after an edit that moves bytes they are approximate, which is still an edit.
+        let (edited, what) = mutate(&proof, &honest.tokens, src, other);
+        proof = edited;
+        edits.push(what);
     }
     if proof == honest.proof {
-        ctx.note("mutation unchanged");
         return Ok(());
     }
-    let context = format!("soundness-proof-mutate {}", fixture.name);
-    let replayed = replay_caught(fixture, &proof, &context)?;
-    let verdict = verify_caught(fixture, &proof, &context)?;
-    if let Err(e) = &verdict {
-        ctx.note(format!("{} rejected {}", edits[0], fixtures::error_name(e)));
-    }
-    if let Err(e) = replayed {
-        ctx.note(format!("replay refused {}", fixtures::verifier_error_name(&e)));
-    }
-    must_reject(
-        ctx,
-        verdict,
-        format!("soundness-proof-mutate: a mutated proof verifies ({})", edits[0]),
-        || format!("program {}, rate {rate}, edits {what}", fixture.name),
-    )
+    ctx.note(format!("edit {}", edits[0]));
+    let context = format!(
+        "fixture {} at rate {}, edits {}",
+        honest.fixture.name,
+        honest.log_inv_rate,
+        edits.join(", ")
+    );
+    let error = judge_forgery(honest.fixture.program.bytecode(), &honest.public_input, &proof, &context)?;
+    ctx.note(format!("{} rejected {error:?}", edits[0]));
+    Ok(())
 }

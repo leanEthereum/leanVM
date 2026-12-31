@@ -69,8 +69,9 @@ impl Inputs {
 
     /// `formal/`'s `nodeWeight`, as `aggregate` documents it.
     pub fn weight(&self) -> usize {
-        let child_claims: usize =
-            (self.children.iter()).map(|(c, _)| c.lean_xmss.len() + c.lean_sphincs.len() + c.lean_pcs.len()).sum();
+        let child_claims: usize = (self.children.iter())
+            .map(|(c, _)| c.lean_xmss.len() + c.lean_sphincs.len() + c.lean_pcs.len())
+            .sum();
         8200 * self.children.len()
             + 800 * self.blobs.len()
             + 16 * self.xmss.len()
@@ -89,7 +90,8 @@ impl Inputs {
         }
         c.lean_xmss.extend(self.xmss.iter().map(|(pk, m, _)| (*pk, *m)));
         c.lean_sphincs.extend(self.sphincs.iter().map(|(pk, m, _)| (*pk, *m)));
-        c.lean_pcs.extend(lean_pcs::statement(self.lean_pcs.iter().map(|(claim, _)| claim)));
+        c.lean_pcs
+            .extend(lean_pcs::statement(self.lean_pcs.iter().map(|(claim, _)| claim)));
         sort(&mut c);
         c.da_commitment = match blob_matrix(&self.blobs) {
             Some(matrix) => Some(matrix.commitment()),
@@ -195,13 +197,20 @@ pub fn distinct(src: &mut Source, n: usize, k: usize) -> Vec<usize> {
 pub fn subset(src: &mut Source, all: &AggregateClaims, inputs: &Inputs) -> AggregateClaims {
     fn pick<T: Clone>(src: &mut Source, list: &[T]) -> Vec<T> {
         let keep = src.below(4);
-        list.iter().filter(|_| keep == 0 || src.below(4) < keep).cloned().collect()
+        list.iter()
+            .filter(|_| keep == 0 || src.below(4) < keep)
+            .cloned()
+            .collect()
     }
     let da_commitment = if !inputs.blobs.is_empty() {
         all.da_commitment
     } else {
         let roots: Vec<_> = inputs.children.iter().filter_map(|(c, _)| c.da_commitment).collect();
-        if roots.is_empty() || src.bool() { None } else { Some(*src.pick(&roots)) }
+        if roots.is_empty() || src.bool() {
+            None
+        } else {
+            Some(*src.pick(&roots))
+        }
     };
     AggregateClaims {
         lean_xmss: pick(src, &all.lean_xmss),

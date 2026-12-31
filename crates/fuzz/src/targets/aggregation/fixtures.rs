@@ -17,7 +17,15 @@ pub struct Fixtures {
 
 /// Each child: its rate, the children it takes (earlier fixtures), its raw leanXMSS and leanSPHINCS signers, its
 /// leanPCS openings, its blobs, and whether it publishes only its leanXMSS claims.
-type Plan = (usize, &'static [usize], std::ops::Range<usize>, std::ops::Range<usize>, usize, &'static [u64], bool);
+type Plan = (
+    usize,
+    &'static [usize],
+    std::ops::Range<usize>,
+    std::ops::Range<usize>,
+    usize,
+    &'static [u64],
+    bool,
+);
 
 const PLANS: &[Plan] = &[
     (1, &[], 0..8, 0..0, 0, &[], false),
@@ -46,7 +54,11 @@ impl Fixtures {
                 children
             }
         };
-        Ok(Self { xmss, sphincs, children })
+        Ok(Self {
+            xmss,
+            sphincs,
+            children,
+        })
     }
 }
 
@@ -64,13 +76,22 @@ fn build(xmss: &[Xmss], sphincs: &[Sphincs]) -> Result<Vec<Node>, Finding> {
         };
         if only_xmss {
             let all = inputs.all_claims();
-            inputs.only = Some(AggregateClaims { lean_xmss: all.lean_xmss, ..Default::default() });
+            inputs.only = Some(AggregateClaims {
+                lean_xmss: all.lean_xmss,
+                ..Default::default()
+            });
         }
         let node = inputs.aggregate().map_err(|e| {
-            Finding::high("fixture: an honest child does not aggregate", format!("child {i}: {e} ({})", inputs.describe()))
+            Finding::high(
+                "fixture: an honest child does not aggregate",
+                format!("child {i}: {e} ({})", inputs.describe()),
+            )
         })?;
         if !node.1.verify(&node.0) {
-            return Err(Finding::high("fixture: an honest child does not verify", format!("child {i}")));
+            return Err(Finding::high(
+                "fixture: an honest child does not verify",
+                format!("child {i}"),
+            ));
         }
         children.push(node);
     }

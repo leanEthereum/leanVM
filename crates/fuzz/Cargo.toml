@@ -18,11 +18,11 @@ doc = false
 # Each group of targets is a feature, all on by default, so a group builds alone.
 [features]
 # Empty while the groups are ported; each group joins once it compiles.
-default = []
+default = ["kernels"]
 # Random and edge-case bytecode straight into the VM: every valid run must prove, verify, and prove alike in every tier.
 isa = []
 # A malicious prover: mutated proofs, forged transcript messages, wrong statements.
-soundness = []
+soundness = ["fiat_shamir_prover/fuzzing"]
 # Every byte string a peer can send: proofs, aggregates, claims, signatures, LeanDA.
 decoders = []
 # The public aggregation API: random scenarios must aggregate and verify; adversarial inputs give errors.

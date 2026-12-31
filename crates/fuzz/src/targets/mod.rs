@@ -31,6 +31,8 @@ pub fn all() -> Vec<&'static Target> {
 
 /// Drop every hook a case armed and no prover took, so it cannot fire in the next case.
 pub fn disarm_all() {
+    #[cfg(feature = "soundness")]
+    fiat_shamir_prover::tamper::disarm();
     #[cfg(feature = "aggregation")]
     ::aggregation::fuzzing::disarm();
 }

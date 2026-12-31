@@ -17,13 +17,29 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
 /// A random node over the fixtures.
 pub fn draw(src: &mut Source, f: &super::fixtures::Fixtures, ctx: &Ctx) -> Result<Inputs, Finding> {
     let n_children = if src.chance(1, 3) { 0 } else { src.size(MAX_RECURSIONS) };
-    let children = (0..n_children).map(|_| f.children[src.below(f.children.len())].clone()).collect();
+    let children = (0..n_children)
+        .map(|_| f.children[src.below(f.children.len())].clone())
+        .collect();
     let n_xmss = src.size(f.xmss.len());
-    let xmss = distinct(src, f.xmss.len(), n_xmss).into_iter().map(|i| f.xmss[i].clone()).collect();
+    let xmss = distinct(src, f.xmss.len(), n_xmss)
+        .into_iter()
+        .map(|i| f.xmss[i].clone())
+        .collect();
     let n_sphincs = src.size(f.sphincs.len());
-    let sphincs = distinct(src, f.sphincs.len(), n_sphincs).into_iter().map(|i| f.sphincs[i].clone()).collect();
-    let n_pcs = if src.chance(1, 3) { 1 + src.size(lean_pcs::MAX_CLAIMS_PER_STATEMENT - 1) } else { 0 };
-    let n_blobs = if src.chance(1, 4) { src.range(1, lean_da::DA_MAX_ROWS) } else { 0 };
+    let sphincs = distinct(src, f.sphincs.len(), n_sphincs)
+        .into_iter()
+        .map(|i| f.sphincs[i].clone())
+        .collect();
+    let n_pcs = if src.chance(1, 3) {
+        1 + src.size(lean_pcs::MAX_CLAIMS_PER_STATEMENT - 1)
+    } else {
+        0
+    };
+    let n_blobs = if src.chance(1, 4) {
+        src.range(1, lean_da::DA_MAX_ROWS)
+    } else {
+        0
+    };
     let blobs = (0..n_blobs).map(|_| src.u64()).collect();
     let mut inputs = Inputs {
         children,
@@ -79,7 +95,10 @@ pub fn check(src: &mut Source, ctx: &Ctx, inputs: &Inputs, context: &str) -> Out
         Ok(node) => node,
     };
     if over {
-        return Err(Finding::high(format!("{context}: a node past the budget aggregates"), inputs.describe()));
+        return Err(Finding::high(
+            format!("{context}: a node past the budget aggregates"),
+            inputs.describe(),
+        ));
     }
     let want = inputs.only.clone().unwrap_or_else(|| inputs.all_claims());
     if claims != want {
@@ -89,7 +108,10 @@ pub fn check(src: &mut Source, ctx: &Ctx, inputs: &Inputs, context: &str) -> Out
         ));
     }
     if !proof.verify(&claims) {
-        return Err(Finding::high(format!("{context}: an honest node does not verify"), inputs.describe()));
+        return Err(Finding::high(
+            format!("{context}: an honest node does not verify"),
+            inputs.describe(),
+        ));
     }
     let tiers = dispatch::__tiers_here();
     if tiers.len() > 1 && src.chance(1, 3) {
@@ -98,7 +120,9 @@ pub fn check(src: &mut Source, ctx: &Ctx, inputs: &Inputs, context: &str) -> Out
         let other = *src.pick(&others);
         ctx.note(format!("tier {other:?}"));
         let again = dispatch::__with_tier(other, || inputs.aggregate());
-        let same = again.as_ref().is_ok_and(|(c, p)| *c == claims && p.to_bytes() == proof.to_bytes());
+        let same = again
+            .as_ref()
+            .is_ok_and(|(c, p)| *c == claims && p.to_bytes() == proof.to_bytes());
         if !same {
             return Err(Finding::high(
                 format!("{context}: tiers {here:?} and {other:?} prove a node differently"),

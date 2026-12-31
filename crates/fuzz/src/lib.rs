@@ -211,12 +211,13 @@ pub fn run_case(target: &Target, source: &mut Source, ctx: &Ctx) -> CaseResult {
 
 /// libFuzzer's entry point: one case on `data`, on a thread with a deep stack. A finding at or above
 /// `LEANVM_FUZZ_MIN_SEVERITY` (`medium` by default) is raised as a panic, which libFuzzer reports as a crash and keeps the input of.
-pub fn libfuzzer_case(name: &'static str, data: &[u8]) {
+pub fn libfuzzer_case(name: &str, data: &[u8]) {
     let threshold = std::env::var("LEANVM_FUZZ_MIN_SEVERITY")
         .ok()
         .and_then(|s| Severity::parse(&s))
         .unwrap_or(Severity::Medium);
     let data = data.to_vec();
+    let target = find_target(name).unwrap_or_else(|| panic!("no fuzz target `{name}`"));
     let finding = std::thread::Builder::new()
         .stack_size(1 << 28)
         .spawn(move || {
@@ -226,7 +227,6 @@ pub fn libfuzzer_case(name: &'static str, data: &[u8]) {
                     std::env::var("LEANVM_FUZZ_DEPTH").ok().and_then(|d| d.parse().ok()).unwrap_or(0),
                 );
             }
-            let target = find_target(name).unwrap_or_else(|| panic!("no fuzz target `{name}`"));
             CTX.with(|ctx| run_case(target, &mut Source::from_bytes(&data), ctx).finding)
         })
         .expect("spawn")

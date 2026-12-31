@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # One command for a dedicated machine: the supervised campaign over every target, and optionally libFuzzer jobs on the
-# cheap byte-level targets beside it, both reading and writing the same corpus under $OUT.
+# cheap targets beside it, both reading and writing the same corpus under $OUT.
 #
-#   fuzz/campaign.sh [--duration 24h] [--jobs N] [--libfuzzer-jobs M] [--out DIR] [-- extra `leanvm-fuzz run` args]
+#   fuzz/campaign.sh [--duration 24h] [--jobs N] [--tiers] [--libfuzzer-jobs M] [--out DIR] [-- extra `run` args]
 #
-# libFuzzer needs `cargo install cargo-fuzz` and a nightly toolchain; with --libfuzzer-jobs 0 (the default) it is not used.
+# --tiers builds every CPU tier (`cpu_tiers`, `scripts/tier-rustc`, an x86-64 or generic aarch64 baseline), so the
+# workers prove in each tier this CPU runs. libFuzzer needs `cargo install cargo-fuzz` and a nightly toolchain; with
+# --libfuzzer-jobs 0 (the default) it is not used.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT=fuzz-out
 DURATION=""
 JOBS=""
+TIERS=0
 LIBFUZZER_JOBS=0
 SLICE=1800
 EXTRA=()
@@ -18,6 +21,7 @@ while [[ $# -gt 0 ]]; do
     --out) OUT=$2; shift 2 ;;
     --duration) DURATION=$2; shift 2 ;;
     --jobs) JOBS=$2; shift 2 ;;
+    --tiers) TIERS=1; shift ;;
     --libfuzzer-jobs) LIBFUZZER_JOBS=$2; shift 2 ;;
     --libfuzzer-slice) SLICE=$2; shift 2 ;;
     --) shift; EXTRA=("$@"); break ;;
@@ -25,8 +29,15 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 mkdir -p "$OUT"
-cargo build --profile fuzz -p leanvm-fuzz
-BIN=target/fuzz/leanvm-fuzz
+if [[ $TIERS == 1 ]]; then
+  [[ $(uname -m) == x86_64 ]] && BASE=x86-64 || BASE=generic
+  RUSTFLAGS="-C target-cpu=$BASE" RUSTC_WRAPPER=$PWD/scripts/tier-rustc \
+    cargo build --profile fuzz -p leanvm-fuzz --features cpu_tiers --target-dir target/tiers
+  BIN=target/tiers/fuzz/leanvm-fuzz
+else
+  cargo build --profile fuzz -p leanvm-fuzz
+  BIN=target/fuzz/leanvm-fuzz
+fi
 
 ARGS=(run --out "$OUT")
 [[ -n "$DURATION" ]] && ARGS+=(--duration "$DURATION")
@@ -38,7 +49,7 @@ trap 'kill $SUPERVISOR 2>/dev/null; kill $(jobs -p) 2>/dev/null; wait' EXIT INT 
 if [[ "$LIBFUZZER_JOBS" -gt 0 ]]; then
   # The cheap targets: where coverage guidance pays and a case is microseconds.
   mapfile -t TARGETS < <("$BIN" list | awk '$2 == "cheap" {print $1}')
-  (cd fuzz && ./sync-targets.sh && cargo +nightly fuzz build -O --debug-assertions)
+  (cd fuzz && cargo +nightly fuzz build -O --debug-assertions target)
   END=$(( $(date +%s) + $(echo "${DURATION:-0}" | sed 's/s$//;s/m$/*60/;s/h$/*3600/;s/d$/*86400/' | bc) ))
   for ((j = 0; j < LIBFUZZER_JOBS; j++)); do
     (
@@ -46,7 +57,7 @@ if [[ "$LIBFUZZER_JOBS" -gt 0 ]]; then
       while [[ -z "$DURATION" || $(date +%s) -lt $END ]]; do
         t=${TARGETS[$((i % ${#TARGETS[@]}))]}
         mkdir -p "$OUT/corpus/$t" "$OUT/libfuzzer/$t"
-        (cd fuzz && cargo +nightly fuzz run -O --debug-assertions "$t" "../$OUT/corpus/$t" -- \
+        (cd fuzz && LEANVM_FUZZ_TARGET=$t cargo +nightly fuzz run -O --debug-assertions target "../$OUT/corpus/$t" -- \
           -max_total_time="$SLICE" -artifact_prefix="../$OUT/libfuzzer/$t/" -print_final_stats=1) \
           >> "$OUT/libfuzzer/$t/log.txt" 2>&1 || true
         i=$((i + LIBFUZZER_JOBS))
