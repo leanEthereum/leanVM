@@ -114,10 +114,10 @@ def keccakWrites : List (List Nat) :=
   keccakReads.eraseIdx 2 ++
     [[16, 16], [20], [2, 18], [6, 14], [10, 10], [14, 6], [18, 2]]
 
-/-- A layout, by its row in `keccakLayouts`. -/
+/-- A layout: `i` is row `i` of `keccakLayouts`. -/
 abbrev KeccakLayout : Type := Fin 8
 
-/-- A write mode, by its row in `keccakWrites`. -/
+/-- A write mode: `i` is row `i` of `keccakWrites`. -/
 abbrev KeccakWrite : Type := Fin 14
 
 /-- The number of bytes that each word read holds in a layout. -/
@@ -397,14 +397,14 @@ open LeanVM.Parameters LeanVM.Semantics
 
 The generated code (`Spec/Data/`) writes each instruction with the ISA's constructors and three
 abbreviations: `a i`, the operand `g^i` naming the word `fp[i]` at `fp · g^i`; `k k0 k1 k2`, the
-constant `k0 + k1·y + k2·y^2` by its three 64-bit limbs; and `m i0 … i8`, a `KECCAK`'s nine message
-operands `a i0, …, a i8`. -/
+constant `k0 + k1·y + k2·y^2` by its three 64-bit limbs; and `messageOperands`. -/
 
 def a (i : Nat) : K := addressOfIndex i
 
 def k (k0 k1 k2 : Nat) : E := E.ofLimbs (K.ofBits k0) (K.ofBits k1) (K.ofBits k2)
 
-def m (i0 i1 i2 i3 i4 i5 i6 i7 i8 : Nat) : Vector K 9 :=
+/-- The operands of a `KECCAK`'s nine message words `fp[i0], …, fp[i8]`. -/
+def messageOperands (i0 i1 i2 i3 i4 i5 i6 i7 i8 : Nat) : Vector K 9 :=
   #v[a i0, a i1, a i2, a i3, a i4, a i5, a i6, a i7, a i8]
 
 end LeanVM.Guest.Data
