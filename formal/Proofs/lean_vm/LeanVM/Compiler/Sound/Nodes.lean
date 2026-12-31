@@ -25,21 +25,6 @@ section
 
 variable {κ : ℕ} {Γ : Site κ} {fp : K}
 
-/-! ## Runs of instructions -/
-
-theorem segHolds_append {a b : List LOp} :
-    SegHolds Γ fp (a ++ b) ↔ SegHolds Γ fp a ∧ SegHolds Γ fp b := by
-  induction a with
-  | nil => exact ⟨fun h => ⟨fun _ h => absurd h (Nat.not_lt_zero _), h⟩, fun h => h.2⟩
-  | cons o os ih => rw [List.cons_append, segHolds_cons, segHolds_cons, ih, and_assoc]
-
-/-- Instruction `k` of a run made of a list, one instruction an element. -/
-theorem segHolds_zipIdx {l : List ℕ} {f : ℕ × ℕ → LOp}
-    (h : SegHolds Γ fp (l.zipIdx.map f)) (k : ℕ) (hk : k < l.length) :
-    Holds Γ.L fp (Γ.R (f (l[k], k))) := by
-  have := h k (by simpa using hk)
-  simpa using this
-
 /-! ## What the instructions of a frame's plumbing say -/
 
 theorem holds_deref_read {p off o : ℕ} (h : Holds Γ.L fp (Γ.R (.deref p off o))) :
@@ -122,12 +107,24 @@ theorem jumpAt_wd {oc od of : ℕ} {fall : Prop} {taken : E → E → Prop}
   rw [wd_of_read hc, wd_of_read hd, wd_of_read hf]
   exact ⟨hcK, hfK, h0, h1⟩
 
-theorem frameWords_eq {L : MemoryImage κ} {fp' : K} {o n : ℕ} {ws : List E} (hlen : ws.length = n)
-    (h : ∀ k (hk : k < ws.length), wd L fp' (o + k) = ws[k]) : frameWords L fp' o n = ws := by
-  apply List.ext_getElem (by simp [frameWords, hlen])
-  intro k h1 h2
+/-- **The words a run of instructions writes into a frame**: from cell `o` of the frame at `fp'`, those of the cells of
+`l`, each element's instruction giving its own. -/
+theorem frameWords_of_seg {fp' : K} {o : ℕ} {l : List Cell} {f : Cell × ℕ → LOp} (h : SegHolds Γ fp (l.zipIdx.map f))
+    (hf : ∀ k (hk : k < l.length), Holds Γ.L fp (Γ.R (f (l[k], k))) → wd Γ.L fp' (o + k) = wd Γ.L fp l[k]) :
+    frameWords Γ.L fp' o l.length = l.map (wd Γ.L fp) := by
+  refine List.ext_getElem (by simp [frameWords]) fun k _ hk => ?_
+  rw [List.length_map] at hk
   simp only [frameWords, List.getElem_map, List.getElem_range]
-  exact h k h2
+  exact hf k hk (h _ (List.mem_map.mpr ⟨_, List.mk_mem_zipIdx_iff_getElem?.mpr (List.getElem?_eq_getElem hk), rfl⟩))
+
+/-- The words `DEREF`s of the cells of `l` through `p` put from cell `o` of the frame `p` points at: the caller's
+stores of a call's arguments, and its reads of the returned words. -/
+theorem frameWords_of_derefs {p o : ℕ} {l : List Cell}
+    (h : SegHolds Γ fp (l.zipIdx.map fun (a, k) => LOp.deref p (o + k) a)) :
+    frameWords Γ.L ((wd Γ.L fp p).limb 0) o l.length = l.map (wd Γ.L fp) :=
+  frameWords_of_seg h fun _ _ hd => by
+    rw [wd, wd]
+    exact congrArg (fun o => Option.getD o 0) (holds_deref_read hd)
 
 /-! ## Entering a callee -/
 
@@ -139,11 +136,11 @@ variable {ctx : Ctx} {C : CallRel} {U : FnId → List E → Prop} {slots : Array
 registers**: the callee's contract gives its relation on those words and the continuation. -/
 theorem enter_callee (env : PlaceEnv Γ fp ctx C U slots B) {f : FnId} {n r : ℕ}
     (hcal : isCallee ctx.sigs n r f = true) {fp' : K} {argsW : List E}
-    (hargs : frameWords Γ.L fp' 2 n = argsW) (hself : wd Γ.L fp' (2 + n + r) = ofK fp')
+    (hargs : frameWords Γ.L fp' argBase n = argsW) (hself : wd Γ.L fp' selfFp = ofK fp')
     (hU : U f argsW) {ret : Option (Registers K)} {k : Prop} {d fw : E}
     (hd : d = ofK (addressOfIndex (Γ.ent f))) (hfw : fw.limb 0 = fp')
     (hret : retRegs Γ.L fp' = ret) (hcs : CallSem Γ f ret k d fw) :
-    C f argsW (frameWords Γ.L fp' (2 + n) r) ∧ k := by
+    C f argsW (frameWords Γ.L fp' (argBase + n) r) ∧ k := by
   subst hfw hargs
   obtain ⟨hpost, hk⟩ := hcs hd (env.pre f n r _ hcal hself hU) hret
   exact ⟨env.post f n r _ hcal hpost, hk⟩
@@ -152,12 +149,13 @@ theorem enter_callee (env : PlaceEnv Γ fp ctx C U slots B) {f : FnId} {n r : �
 the callee's precondition `U` holding of the argument words, the callee's relation holds on the
 argument and return words and the code goes on after the returned words are read (or, for a tail
 call, the frame has returned). The cell `sfp` of a call that returns here holds this frame's
-pointer. -/
+pointer; a tail call's `sfp` and `back` are this frame's header cells. -/
 theorem call_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint} {c : CallSite}
     {pos : ℕ} {N : Prop} {kj : E → E → Prop} {kretP : Prop} {khalt : E → E → Prop}
     (hB : pos + stmtSize (.call hints c) ≤ B)
     (hcal : isCallee ctx.sigs c.args.length c.rets.length c.callee = true)
-    (htail : c.tail = true → c.rets = []) (hsfp : c.tail = false → wd Γ.L fp c.sfp = ofK fp)
+    (htail : c.tail = true → c.rets = [] ∧ c.sfp = 1 ∧ c.back = 0)
+    (hsfp : c.tail = false → wd Γ.L fp c.sfp = ofK fp)
     (hsem : PStmt.Sem Γ fp (.call hints c) pos N kj kretP khalt) :
     IsInK (wd Γ.L fp c.oc) ∧ (wd Γ.L fp c.oc = 0 → N) ∧
       (wd Γ.L fp c.oc ≠ 0 → U c.callee (c.args.map (wd Γ.L fp)) →
@@ -167,61 +165,39 @@ theorem call_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint} {c
   obtain ⟨hpre, hj⟩ := hsem
   obtain ⟨hK, hfK, hfall, htaken⟩ := jumpAt_wd hj
   refine ⟨hK, fun h0 => (hfall h0).2, fun hne hU => ?_⟩
-  unfold callPre at hpre
-  obtain ⟨hsets, hrest⟩ := segHolds_append.mp hpre
-  obtain ⟨hAL, hrets₀⟩ := segHolds_append.mp hrest
-  obtain ⟨hstores, hselfS⟩ := segHolds_append.mp hAL
-  obtain ⟨hset', hback⟩ := segHolds_append.mp hsets
-  have hset := (segHolds_cons.mp hset').1
-  have hargs : frameWords Γ.L ((wd Γ.L fp c.nfp).limb 0) 2 c.args.length =
-      c.args.map (wd Γ.L fp) := by
-    refine frameWords_eq (by simp) fun k hk => ?_
-    have hk' : k < c.args.length := by simpa using hk
-    have := holds_deref_read (segHolds_zipIdx hstores k hk')
-    rw [List.getElem_map, wd, wd]
-    exact congrArg (fun o => Option.getD o 0) this
-  have hself := holds_deref_self (segHolds_cons.mp hselfS).1
-  have hd := holds_set_entry env.pow (env.entLt _ _ _ hcal) hset
+  simp only [SegHolds, callPre, List.forall_mem_append, List.forall_mem_cons] at hpre
+  obtain ⟨⟨⟨hset, -⟩, hback⟩, hstores, hself, h1, h0, -⟩ := hpre
   have hgo := htaken hne
+  have enter := fun ret k => enter_callee (ret := ret) (k := k) env hcal (frameWords_of_derefs hstores)
+    (holds_deref_self hself) hU (holds_set_entry env.pow (env.entLt _ _ _ hcal) hset) rfl
   cases ht : c.tail with
   | true =>
-      rw [ht] at hgo hrets₀
-      simp only [↓reduceIte] at hgo hrets₀ ⊢
-      obtain ⟨h1, hr⟩ := segHolds_cons.mp hrets₀
-      obtain ⟨h0, -⟩ := segHolds_cons.mp hr
+      obtain ⟨hr, hs, hb⟩ := htail ht
+      rw [ht] at hgo
+      rw [hs] at h1
+      rw [hb] at h0
       have hret : retRegs Γ.L ((wd Γ.L fp c.nfp).limb 0) = retRegs Γ.L fp := by
         unfold retRegs
         rw [holds_deref_read h1, holds_deref_read h0]
-      obtain ⟨hC, hk⟩ := enter_callee env hcal hargs hself hU hd rfl hret hgo
+      obtain ⟨hC, hk⟩ := enter _ _ hret hgo
       refine ⟨?_, hk⟩
-      rw [htail ht] at hC ⊢
+      rw [hr] at hC ⊢
       simpa [frameWords] using hC
   | false =>
-      rw [ht] at hgo hrets₀ hback
-      simp only [Bool.false_eq_true, ↓reduceIte] at hgo hrets₀ hback ⊢
-      obtain ⟨h1, hr⟩ := segHolds_cons.mp hrets₀
-      obtain ⟨h0, -⟩ := segHolds_cons.mp hr
+      rw [ht] at hgo hback
+      simp only [Bool.false_eq_true, ↓reduceIte] at hgo hback ⊢
       have hbackW : wd Γ.L fp c.back = Γ.tgt (pos + c.args.length + 6) :=
         holds_set_local env.pow (by
           have := env.pcLt
           simp only [stmtSize, ht, Bool.false_eq_true, ↓reduceIte] at hB
-          omega) (segHolds_cons.mp hback).1
+          omega) (hback _ List.mem_cons_self)
       have hret : retRegs Γ.L ((wd Γ.L fp c.nfp).limb 0) =
           some ⟨addressOfIndex (Γ.pc0 + (pos + (callPre pos c).length + 1)), fp⟩ := by
         refine retRegs_of_ofK ?_ (holds_deref_word h1 (hsfp ht))
         rw [holds_deref_word h0 hbackW, callPre_ret ht, Site.tgt]
-      obtain ⟨hC, hsegs, hN⟩ := enter_callee env hcal hargs hself hU hd rfl hret hgo
-      refine ⟨?_, hN⟩
-      have hrw : frameWords Γ.L ((wd Γ.L fp c.nfp).limb 0) (2 + c.args.length) c.rets.length =
-          c.rets.map (wd Γ.L fp) := by
-        refine frameWords_eq (by simp) fun k hk => ?_
-        have hk' : k < c.rets.length := by simpa using hk
-        have := holds_deref_read (segHolds_zipIdx hsegs k hk')
-        rw [List.getElem_map, wd, wd]
-        simp only [argBase] at this
-        exact congrArg (fun o => Option.getD o 0) this
-      rw [hrw] at hC
-      exact hC
+      obtain ⟨hC, hsegs, hN⟩ := enter _ _ hret hgo
+      rw [frameWords_of_derefs hsegs] at hC
+      exact ⟨hC, hN⟩
 
 /-- **A registered loop's closing call**: the next frame of the run, at `fp · g^S`, holds the
 argument words and its own pointer, and returns where this frame does; an argument `SET` there
@@ -243,27 +219,16 @@ theorem loopNext_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint
   obtain ⟨hK, -, hfall, htaken⟩ := jumpAt_wd hj
   refine ⟨hK, hfall, fun hne hU => ?_⟩
   replace hcs := hcs.resolve_right fun hno => hno _ _ hU
-  unfold loopPre at hpre
-  obtain ⟨hA, hT⟩ := segHolds_append.mp hpre
-  obtain ⟨hset', hcopies⟩ := segHolds_append.mp hA
-  have hset := (segHolds_cons.mp hset').1
-  obtain ⟨hm1, hT1⟩ := segHolds_cons.mp hT
-  obtain ⟨hm2, hT2⟩ := segHolds_cons.mp hT1
-  obtain ⟨hm3, -⟩ := segHolds_cons.mp hT2
+  simp only [SegHolds, loopPre, List.forall_mem_append, List.forall_mem_cons] at hpre
+  obtain ⟨⟨⟨hset, -⟩, hcopies⟩, hm1, hm2, hm3, -⟩ := hpre
   have hlimb : (wd Γ.L fp nfp).limb 0 = fp * addressOfIndex Γ.frame := by rw [hnfp]; simp
-  have hargs : frameWords Γ.L (fp * addressOfIndex Γ.frame) 2 args.length =
-      args.map (wd Γ.L fp) := by
-    refine frameWords_eq (by simp) fun k hk => ?_
-    have hk' : k < args.length := by simpa using hk
-    rw [List.getElem_map]
-    exact holds_nextArg (segHolds_zipIdx hcopies k hk') hone fun x hx hxk => by
+  have hargs : frameWords Γ.L (fp * addressOfIndex Γ.frame) argBase args.length = args.map (wd Γ.L fp) :=
+    frameWords_of_seg hcopies fun k hk h => holds_nextArg h hone fun x hx hxk => by
       subst hxk
-      exact hcs x hx hk'
-  have hself : wd Γ.L (fp * addressOfIndex Γ.frame) (2 + args.length) =
-      ofK (fp * addressOfIndex Γ.frame) := by
-    have := holds_mulNext hm1 hone
+      exact hcs x hx hk
+  have hself : wd Γ.L (fp * addressOfIndex Γ.frame) selfFp = ofK (fp * addressOfIndex Γ.frame) := by
     rw [← hnfp, wd, wd]
-    exact congrArg (fun o => Option.getD o 0) this
+    exact congrArg (fun o => Option.getD o 0) (holds_mulNext hm1 hone)
   have hret : retRegs Γ.L (fp * addressOfIndex Γ.frame) = retRegs Γ.L fp := by
     unfold retRegs
     rw [holds_mulNext hm2 hone, holds_mulNext hm3 hone]
@@ -290,20 +255,8 @@ theorem dispatch_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint
   obtain ⟨-, hfK, -, htaken⟩ := jumpAt_wd hjmp
   have hmem : callees[j] ∈ callees := List.getElem_mem hj
   have hgo := htaken (by rw [hone]; exact one_ne_zero) callees[j] hmem
-  unfold dispatchPre at hpre
-  obtain ⟨hA, hT⟩ := segHolds_append.mp hpre
-  obtain ⟨hstores, hfpS⟩ := segHolds_append.mp hA
-  obtain ⟨hselfS, hfpS⟩ := segHolds_cons.mp hfpS
-  have hfps := (segHolds_cons.mp hfpS).1
-  obtain ⟨hsetj, hT1⟩ := segHolds_cons.mp hT
-  obtain ⟨hderj, hT2⟩ := segHolds_cons.mp hT1
-  obtain ⟨hsl, -⟩ := segHolds_cons.mp hT2
-  have hargs : frameWords Γ.L ((wd Γ.L fp nfp).limb 0) 2 args.length = args.map (wd Γ.L fp) := by
-    refine frameWords_eq (by simp) fun k hk => ?_
-    have hk' : k < args.length := by simpa using hk
-    have := holds_deref_read (segHolds_zipIdx hstores k hk')
-    rw [List.getElem_map, wd, wd]
-    exact congrArg (fun o => Option.getD o 0) this
+  simp only [SegHolds, dispatchPre, List.forall_mem_append, List.forall_mem_cons] at hpre
+  obtain ⟨⟨hstores, hself, hfps, -⟩, hsetj, hderj, hsl, -⟩ := hpre
   have hd : wd Γ.L fp entry = ofK (addressOfIndex (Γ.ent callees[j])) := by
     have hread := (holds_slot hsl).2
     rw [hx] at hread
@@ -324,18 +277,10 @@ theorem dispatch_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint
         show _ < 2 ^ 128
         have := env.pcLt
         omega)))
-  obtain ⟨hC, hsegs, hN⟩ := enter_callee env (hcal _ hmem) hargs (holds_deref_self hselfS) hU hd rfl
-    hret hgo
-  refine ⟨?_, hN⟩
-  have hrw : frameWords Γ.L ((wd Γ.L fp nfp).limb 0) (2 + args.length) rets.length =
-      rets.map (wd Γ.L fp) := by
-    refine frameWords_eq (by simp) fun k hk => ?_
-    have hk' : k < rets.length := by simpa using hk
-    have := holds_deref_read (segHolds_zipIdx hsegs k hk')
-    rw [List.getElem_map, wd, wd]
-    exact congrArg (fun o => Option.getD o 0) this
-  rw [hrw] at hC
-  exact hC
+  obtain ⟨hC, hsegs, hN⟩ := enter_callee env (hcal _ hmem) (frameWords_of_derefs hstores) (holds_deref_self hself) hU
+    hd rfl hret hgo
+  rw [frameWords_of_derefs hsegs] at hC
+  exact ⟨hC, hN⟩
 
 end
 
@@ -372,16 +317,16 @@ theorem callIf_finish {c : V} {f : FnId} {args : List V} {lc : Cell} {las : List
 /-- The limbs a loop helper's closing call writes into the next frame (`nextConsts`) are the
 words of its argument cells, where its constant parameters hold their words. -/
 theorem nextConsts_words {consts : List (ℕ × E)} {las : List Cell}
-    (h : ∀ x ∈ consts, wd Γ.L fp (2 + x.1) = x.2) :
+    (h : ∀ x ∈ consts, wd Γ.L fp (3 + x.1) = x.2) :
     ∀ x ∈ nextConsts consts las, ∀ hk : x.1 < las.length,
       wd Γ.L fp las[x.1] = Core.word x.2.1 x.2.2.1 x.2.2.2 := by
   intro x hx hk
   obtain ⟨y, hy, hxy⟩ := List.mem_filterMap.mp hx
-  by_cases hc : (las[y.1]? == some (2 + y.1)) = true
+  by_cases hc : (las[y.1]? == some (3 + y.1)) = true
   · simp only [hc, ↓reduceIte, Option.some.injEq] at hxy
     subst hxy
-    have hl : las[y.1]? = some (2 + y.1) := by simpa using hc
-    have he : las[y.1]'hk = 2 + y.1 := by
+    have hl : las[y.1]? = some (3 + y.1) := by simpa using hc
+    have he : las[y.1]'hk = 3 + y.1 := by
       rw [List.getElem?_eq_getElem hk] at hl
       exact Option.some.inj hl
     dsimp only

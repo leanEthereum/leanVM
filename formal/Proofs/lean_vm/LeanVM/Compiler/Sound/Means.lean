@@ -111,7 +111,7 @@ section
 variable {κ : ℕ} (Γ : Site κ) (fp : K) (ctx : Ctx)
 
 /-- The words a function returns: its frame's return cells. -/
-noncomputable def retWords : List E := frameWords Γ.L fp (2 + ctx.argCells) ctx.retCells
+noncomputable def retWords : List E := frameWords Γ.L fp (3 + ctx.argCells) ctx.retCells
 
 end
 

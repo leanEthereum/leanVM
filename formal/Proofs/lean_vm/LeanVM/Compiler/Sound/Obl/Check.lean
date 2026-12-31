@@ -40,9 +40,9 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 /-- What a function asks of its callers and promises them, as bounds on exponents: argument
 `i` is `g^e` with `e < n` (`pre`), the word at argument `i` times `g^c` is `g^e` with `e < n`
-(`mem`), and after the call frame cell `2 + i` (an argument for `i` below the arity, else a
+(`mem`), and after the call frame cell `3 + i` (an argument for `i` below the arity, else a
 return) is `g^e` with `e < n` (`post`); argument `i` is in the relation tagged `t` (`xpre`,
-`(i, t)`), and after the call frame cell `2 + i` is (`xpost`, the relations' meaning a parameter
+`(i, t)`), and after the call frame cell `3 + i` is (`xpost`, the relations' meaning a parameter
 of the soundness theorems, `xpost` taken from outside the analysis); `ext`: the function asks more
 than that, and the analysis never accepts a call of it. -/
 structure Sig where
@@ -159,7 +159,7 @@ def memOf (ctx : List Hyp) (x : V) (c : Nat) : Option Nat :=
   ctx.foldl (fun o h => minO o (hypMem x c h)) none
 
 /-- The bound a callee's postcondition gives `x`, argument or return of the call: its frame
-cells past the first two, `args ++ rets`. -/
+cells past the first three, `args ++ rets`. -/
 def postOf (s : Sig) (cells : List V) (x : V) : Option Nat :=
   s.post.foldl (fun o p => minO o (if veq (cells.getD p.1 default) x && p.1 < cells.length
     then some p.2 else none)) none
@@ -239,7 +239,7 @@ def after (ctx : List Hyp) : Stmt → List Hyp
   | _ => ctx
 
 /-- What a function promises at its returns: its parameters and the bounds of its frame cells
-past the first two (`Sig.post`). -/
+past the first three (`Sig.post`). -/
 structure Want where
   pars : List V
   post : List (Nat × Nat)
