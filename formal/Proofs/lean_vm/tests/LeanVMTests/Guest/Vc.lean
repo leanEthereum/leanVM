@@ -198,23 +198,23 @@ example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12797)) = some (
     1).toLeanIsaInstruction :=
   guest_fetch_of spLayer_mem (i := 12797) (by decide +kernel) rfl (by decide +kernel)
 
-/-- A value step: the slots `fp[5]` and `fp[31]` read as the input's value bytes (`val`), its
+/-- A value step: the slots `fp[6]` and `fp[31]` read as the input's value bytes (`val`), its
 value placed at byte `0` of the fresh cells from `fp[50]`. -/
 example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 41)) =
-    some (OffsetInstruction.keccak 2 53 4 56 56 54 56 50 5 31
+    some (OffsetInstruction.keccak 3 53 5 56 56 54 56 50 6 31
         (.mk { val := true, place := some 0 })).toLeanIsaInstruction :=
   guest_fetch_of spLayer_mem (i := 41) (by decide +kernel) rfl (by decide +kernel)
 
 /-- A step placing its value at byte `14` (`place := some 7`) of the cells from `fp[64]`. -/
 example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 1710)) =
-    some (OffsetInstruction.keccak 2 3 684 56 56 54 56 64 682 55
+    some (OffsetInstruction.keccak 3 4 684 56 56 54 56 64 682 55
         (.mk { val := true, place := some 7 })).toLeanIsaInstruction :=
   guest_fetch_of spLayer_mem (i := 1710) (by decide +kernel) rfl (by decide +kernel)
 
 /-- A key's first block, its slots `fp[232]` and `fp[234]` feeding its input (`val`), writing its
 thirteen cells from `fp[2250]` in the odd layout (`state`, `outOdd`). -/
 example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12742)) =
-    some (OffsetInstruction.keccak 2 2329 4 56 60 64 56 2250 232 234
+    some (OffsetInstruction.keccak 3 2329 5 56 60 64 56 2250 232 234
         (.mk { outOdd := true, val := true, state := true })).toLeanIsaInstruction :=
   guest_fetch_of spLayer_mem (i := 12742) (by decide +kernel) rfl (by decide +kernel)
 
@@ -226,9 +226,9 @@ example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12792)) =
   guest_fetch_of spLayer_mem (i := 12792) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its last `KECCAK`, a placed digest in the even layout, its value placed at byte `0` of the
-cells from `fp[10]`. -/
+cells from `fp[11]`. -/
 example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12796)) =
-    some (OffsetInstruction.keccak 2375 2376 2317 2318 2319 2377 2324 10 56 56
+    some (OffsetInstruction.keccak 2375 2376 2317 2318 2319 2377 2324 11 56 56
         (.mk { place := some 0 })).toLeanIsaInstruction :=
   guest_fetch_of spLayer_mem (i := 12796) (by decide +kernel) rfl (by decide +kernel)
 
@@ -241,8 +241,8 @@ theorem stmtDigest_mem : stmtDigest ∈ Data.functions := List.getElem_mem _
 example : stmtDigest.entryPc = spLayer.entryPc + spLayer.instructionCount ∧ stmtDigest.instructionCount = 181 := by
   decide +kernel
 
-/-- Its first instruction, `DEREF *(fp[12]·g^0) = fp[56]`. -/
-example : guestProgram.fetch (addressOfIndex stmtDigest.entryPc) = some (OffsetInstruction.deref 12 0
+/-- Its first instruction, `DEREF *(fp[13]·g^0) = fp[56]`. -/
+example : guestProgram.fetch (addressOfIndex stmtDigest.entryPc) = some (OffsetInstruction.deref 13 0
     56).toLeanIsaInstruction :=
   guest_fetch_of stmtDigest_mem (i := 0) (by decide +kernel) rfl (by decide +kernel)
 
@@ -254,19 +254,19 @@ example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 180)) = some 
 /-- Its first `KECCAK`, the sponge's first block, in the even layout, over the zero capacity and
 slots at `fp[16]`, writing its state from `fp[156]` in the odd layout (`state`, `outOdd`). -/
 example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 128)) =
-    some (OffsetInstruction.keccak 2 3 4 5 6 10 16 156 16 16
+    some (OffsetInstruction.keccak 3 4 5 6 7 11 16 156 16 16
         (.mk { outOdd := true, state := true })).toLeanIsaInstruction :=
   guest_fetch_of stmtDigest_mem (i := 128) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its last, the sponge's last block, in the odd layout, reading the previous state's capacity at
-`fp[253]`, writing the digest's two cells from `fp[13]`. -/
+`fp[253]`, writing the digest's two cells from `fp[14]`. -/
 example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 179)) =
-    some (OffsetInstruction.keccak 257 258 259 260 261 266 253 13 16 16
+    some (OffsetInstruction.keccak 257 258 259 260 261 266 253 14 16 16
         (.mk { odd := true, two := true })).toLeanIsaInstruction :=
   guest_fetch_of stmtDigest_mem (i := 179) (by decide +kernel) rfl (by decide +kernel)
 
-/-- `main`'s first instruction, `fp[13] = 1`. -/
-example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInstruction.set 13 1 0
+/-- `main`'s first instruction, `fp[2] = 1`: its own pointer. -/
+example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInstruction.set 2 1 0
     0).toLeanIsaInstruction :=
   guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 0) (by decide +kernel) rfl
     (by decide +kernel)
@@ -293,17 +293,17 @@ example : stmtDigest.code[180]? = some (OffsetInstruction.jump 155 0 1) := by
 /-! ### `KECCAK`'s cells in offset form -/
 
 /-- `sp_layer`'s value step reads its cells at these offsets. -/
-example : keccakIns 2 53 4 56 56 54 56 5 31 =
-    [2, 53, 4, 56, 56, 57, 58, 59, 54, 56, 57, 58, 59, 5, 6, 31, 32] := by decide
+example : keccakIns 3 53 5 56 56 54 56 6 31 =
+    [3, 53, 5, 56, 56, 57, 58, 59, 54, 56, 57, 58, 59, 6, 7, 31, 32] := by decide
 
 /-- The instruction's read cell `c` is at the offset `keccakIns` lists, its written cell `k` at
 `out + k`. -/
 example (c : Fin 17) :
     keccakInputCellOffset
-        (quad (addressOfIndex 2) (addressOfIndex 53) (addressOfIndex 4) (addressOfIndex 56))
+        (quad (addressOfIndex 3) (addressOfIndex 53) (addressOfIndex 5) (addressOfIndex 56))
         (addressOfIndex 56) (addressOfIndex 54) (addressOfIndex 56)
-        (pair (addressOfIndex 5) (addressOfIndex 31)) c =
-      addressOfIndex ((keccakIns 2 53 4 56 56 54 56 5 31).getD c 0) := by
+        (pair (addressOfIndex 6) (addressOfIndex 31)) c =
+      addressOfIndex ((keccakIns 3 53 5 56 56 54 56 6 31).getD c 0) := by
   rw [keccakInputCellOffset_gpow, keccakIns_getD _ _ _ _ _ _ _ _ _ c.isLt]
 
 example (k : ℕ) : g ^ k * addressOfIndex 57 = addressOfIndex (57 + k) := keccakOutOffset_gpow 57 k
