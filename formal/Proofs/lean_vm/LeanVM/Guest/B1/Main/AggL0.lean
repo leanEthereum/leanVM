@@ -56,6 +56,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier (gen BytecodeClaim)
 open LeanVM.Guest.B1.Digest LeanVM.Node
 open LeanVM.Guest.B1 (CompleteAtDem)
+open LeanVM.Core.Value.Keccak (stateOfCells)
 
 @[expose] public section
 
@@ -277,7 +278,7 @@ theorem l0W_complete {rd : Reader} {cs : List ChildClaims} {c m : ℕ} (hc : c <
     have hrl : (rateOf st.pend).length = 8 := by simp [rateOf]
     match rateOf st.pend, hrl with
     | [r0, r1, r2, r3, r4, r5, r6, r7], _ => exact ⟨_, _, _, _, _, _, _, _, rfl⟩
-  have hz := rateOf_limb2 (pend := st.pend) (by rw [hp4])
+  have hz := rateOf_limb2 st.pend
   rw [hr] at hz
   have R0 : ReadsAt rd (gen ^ (ab + 9 * c)) (ofK (addressOfIndex qc) :: [r0, r1, r2, r3, r4, r5, r6, r7]) := by
     rw [← hr]; exact hr0

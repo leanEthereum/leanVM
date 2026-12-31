@@ -68,7 +68,7 @@ theorem outAt_keep {j : Nat} {d d' : Mem 64} (h : OutAt (out m0) (n m0) (sizes m
     exact inRange_off_self (by omega) (by unfold NativeRustcVm.NoWrap at hno; omega)
 
 /-- **The order array, kept** by a change outside the frame. -/
-theorem ordw_keep (hst : StackOk m0 928) (hn : n m0 ≤ 99) {d d' : Mem 64}
+theorem ordw_keep (hst : StackOk m0 928) (hn : n m0 ≤ 98) {d d' : Mem 64}
     (h : WordsAt d (ob m0) (natWords (ord (n m0) (sizes m0)))) {X : BitVec 64 → Prop}
     (hs : NativeRustcVm.SameOutside d d' X)
     (hX : ∀ q, X q → ¬ NativeRustcVm.InRange (stackBelow m0 912) (912 + 8) q) :
@@ -106,7 +106,7 @@ theorem step (hp : Placed code k) (hpre : StackOffsetsPre m0) (hcap : n m0 ≤ c
     Eventually (step1 Host.exe) (fun s ↦ Fail k m0 s ∨ End k m0 s ∨
       (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b18Offset) ∧ Loop m0 (j + 1) s.data)) st := by
   have hst : StackOk m0 928 := hpre.1
-  have hn : n m0 ≤ 99 := hpre.2.1
+  have hn : n m0 ≤ 98 := hpre.2.1
   have hoff : OffStack m0 (out m0) (8 * cap m0) 928 := hpre.2.2.2.2.2.1
   have hno : NativeRustcVm.NoWrap (out m0) (8 * cap m0) := hpre.2.2.2.2.1.2
   have hsoff : OffStack m0 (reg m0 .rdi) (8 * n m0) 928 := hpre.2.2.2.1

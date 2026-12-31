@@ -9,7 +9,7 @@ public import NativeRustcVmArm.Bus.Frame
 /-!
 # `verify_bus_balance`'s frame, its exits
 
-The 7248-byte frame holds framework sizes at 72, the side layouts at 104, 1644 and
+The 7248-byte frame holds framework sizes at 72, the side layouts at 104, 1640 and
 2072, the slot point at 3056, weights at 3152, GKR state at 3536, and the reusable tagged
 result at 5128.
 Saved registers occupy the final 96 bytes. The success and failure branches share

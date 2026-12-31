@@ -53,7 +53,7 @@ theorem ready_virtual {d : Nat} {s : MachineData} (ho : virtualF d = true)
     (rw [plF_virtual ho] at hp; cases hp)
 
 /-- **A stacked column's words loaded** (`b22`, `b27`): column `d`, RAX `d + j`. -/
-theorem loadPair (hF : Facts m0) {c n d j : Nat} (hj : j ≤ 1) (hd : d < 261) (ho : virtualF d = false)
+theorem loadPair (hF : Facts m0) {c n d j : Nat} (hj : j ≤ 1) (hd : d < 260) (ho : virtualF d = false)
     {st : MachineState} (hI : I3 m0 c n st.data) (hax : (reg st.data .rax).toNat = d + j)
     {ds : List Directive} {Sy1 : SState} {x : Exit} {kc : Nat} {Q : MachineState → Prop}
     (hk : ds.IsInfixAt Host.prog kc) {o o' : Int} (hoo : o = (8 * j : Nat)) (ho' : o' = 8 + 8 * j - 2560)
@@ -67,8 +67,8 @@ theorem loadPair (hF : Facts m0) {c n d j : Nat} (hj : j ≤ 1) (hd : d < 261) (
   have hκ := hF.κ_le hd
   have hb := hI.b
   have hkr : NativeRustcVm.Mapped m0.dmem (kk m0 + BitVec.ofNat 64 (8 * d)) 8 :=
-    mapped_off (N := 2088) hF.kr.1 (by omega)
-  have hkn : (kk m0).toNat + 2088 ≤ 2 ^ 64 := hF.kr.2
+    mapped_off (N := 2080) hF.kr.1 (by omega)
+  have hkn : (kk m0).toNat + 2080 ≤ 2 ^ 64 := hF.kr.2
   have hknw : NativeRustcVm.NoWrap (kk m0 + BitVec.ofNat 64 (8 * d)) 8 := by
     unfold NativeRustcVm.NoWrap; rw [toNat_off (by omega)]; omega
   have p1 := hF.part (o := 2560 + 8 * d) (l := 8) hb (by omega)
@@ -131,7 +131,7 @@ theorem loadPair (hF : Facts m0) {c n d j : Nat} (hj : j ≤ 1) (hd : d < 261) (
     exact hdx
 
 /-- **Column `c`'s words** (`b24`, then `b25` or `b27`), to `b28`. -/
-theorem pick0 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 261) {st : MachineState}
+theorem pick0 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 260) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b24Offset)) (hI : I3 m0 c c st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b28Offset) ∧
       I3 m0 c c s.data ∧ Ready3 m0 c s.data) st := by
@@ -158,17 +158,17 @@ theorem pick0 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 261) {st 
     hok hmem hsi hcx hdx hK fun st2 env hpc2 hI2 hR ↦ .done _ ⟨hpc2.trans rfl, hI2, hR⟩
 
 /-- **`b28`**: column `c` stored, column `c + 1`'s words, to `b23`. -/
-theorem pick1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c + 1 < 261) {st : MachineState}
+theorem pick1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c + 1 < 260) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b28Offset)) (hI : I3 m0 c c st.data)
     (hR : Ready3 m0 c st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b23Offset) ∧
       I3 m0 c (c + 1) s.data ∧ Ready3 m0 (c + 1) s.data) st := by
-  have hc0 : c < 261 := by omega
+  have hc0 : c < 260 := by omega
   have hpb := hF.pr
-  have hpn : (pp m0).toNat + 6264 ≤ 2 ^ 64 := hpb.2
+  have hpn : (pp m0).toNat + 6240 ≤ 2 ^ 64 := hpb.2
   have han : (off (pp m0) (24 * c)).toNat = (pp m0).toNat + 24 * c := toNat_off (by omega)
   have hma : NativeRustcVm.Mapped st.data.dmem (off (pp m0) (24 * c)) 24 :=
-    Mapped.keeps (mapped_off (N := 6264) hpb.1 (by omega)) hI.b.fr.kept
+    Mapped.keeps (mapped_off (N := 6240) hpb.1 (by omega)) hI.b.fr.kept
   have hnw := hF.rod.noWrap .keccakVirtual
   rw [length_virtual] at hnw
   unfold NativeRustcVm.NoWrap at hnw
@@ -181,7 +181,7 @@ theorem pick1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c + 1 < 261) 
       (rodataAddr .keccakVirtual + BitVec.ofNat 64 (c + 1)) 1 := by
     have h := hF.prod .keccakVirtual
     unfold NativeRustcVm.Apart at h ⊢
-    rw [length_virtual, show placementsBytes = 6264 from rfl] at h
+    rw [length_virtual, show placementsBytes = 6240 from rfl] at h
     rw [han, hbn]
     omega
   let env := Env.ofMachine st.data [(off (pp m0) (24 * c), 24),
@@ -249,17 +249,17 @@ theorem pick1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c + 1 < 261) 
     hok hmem hsi hcx hdx hK fun st2 env hpc2 hI2 hR ↦ .done _ ⟨hpc2.trans rfl, hI2, hR⟩
 
 /-- **`b23`**: column `c + 1` stored, on to the next pair or out of the loop. -/
-theorem next3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c + 1 < 261) {st : MachineState}
+theorem next3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c + 1 < 260) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b23Offset)) (hI : I3 m0 c (c + 1) st.data)
     (hR : Ready3 m0 (c + 1) st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ (c + 2 < 261 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b24Offset) ∧
-      I3 m0 (c + 2) (c + 2) s.data) ∨ (c + 2 = 261 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b30Offset) ∧
-      I3 m0 261 261 s.data)) st := by
+    Eventually (step1 Host.exe) (fun s ↦ (c + 2 < 260 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b24Offset) ∧
+      I3 m0 (c + 2) (c + 2) s.data) ∨ (c + 2 = 260 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b30Offset) ∧
+      I3 m0 260 260 s.data)) st := by
   have hpb := hF.pr
-  have hpn : (pp m0).toNat + 6264 ≤ 2 ^ 64 := hpb.2
+  have hpn : (pp m0).toNat + 6240 ≤ 2 ^ 64 := hpb.2
   have han : (off (pp m0) (24 * (c + 1))).toNat = (pp m0).toNat + 24 * (c + 1) := toNat_off (by omega)
   have hma : NativeRustcVm.Mapped st.data.dmem (off (pp m0) (24 * (c + 1))) 24 :=
-    Mapped.keeps (mapped_off (N := 6264) hpb.1 (by omega)) hI.b.fr.kept
+    Mapped.keeps (mapped_off (N := 6240) hpb.1 (by omega)) hI.b.fr.kept
   let env := Env.ofMachine st.data [(off (pp m0) (24 * (c + 1)), 24)] (fun _ ↦ 0) 0
   have hwf : env.WF := Env.wf_of ⟨⟨hma, by show (off (pp m0) (24 * (c + 1))).toNat + 24 ≤ 2 ^ 64; omega⟩, trivial⟩
     (List.pairwise_singleton _ _)
@@ -288,27 +288,27 @@ theorem next3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c + 1 < 261) 
         show off (pp m0) (24 * (c + 1)) + BitVec.ofInt 64 (64 : Nat) = _
         rw [BitVec.ofInt_natCast, off_add, show 24 * (c + 1) + 64 = 24 * (c + 2) + 40 by omega]⟩
   simp only [PcOk] at hpc1
-  obtain ⟨hy, hno⟩ := pc_of (P := c + 2 = 261) hpc1 (by
+  obtain ⟨hy, hno⟩ := pc_of (P := c + 2 = 260) hpc1 (by
     rw [eq_eval, hax1]
     show decide (c + 3 = 209) = _
     exact decide_eq_decide.mpr (by omega))
-  by_cases hl : c + 2 = 261
+  by_cases hl : c + 2 = 260
   · refine .done _ (.inr ⟨hl, (hy hl).trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_24_at), ?_⟩)
     rw [← hl]; exact hI1
   · exact .done _ (.inl ⟨by omega, hno hl, hI1⟩)
 
 /-- **The third loop**, from the head at column `c` to `b30` with every placement written. -/
-theorem loop3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 261) {st : MachineState}
+theorem loop3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 260) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b24Offset)) (hI : I3 m0 c c st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b30Offset) ∧ I3 m0 261 261 s.data) st := by
-  refine Sym.loop (fun n s ↦ ∃ c, c < 261 ∧ 261 - c = n ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b24Offset) ∧ I3 m0 c c s.data)
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b30Offset) ∧ I3 m0 260 260 s.data) st := by
+  refine Sym.loop (fun n s ↦ ∃ c, c < 260 ∧ 260 - c = n ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b24Offset) ∧ I3 m0 c c s.data)
     (fun n s ⟨c, hc, hn, hpc, hI⟩ ↦ ?_) ⟨c, hc, rfl, hpc, hI⟩
-  have hc1 : c + 1 < 261 := by have := hI.even; omega
+  have hc1 : c + 1 < 260 := by have := hI.even; omega
   refine Eventually.bind (pick0 hp hF hc hpc hI) fun s1 ⟨hpc1, hI1, hR1⟩ ↦ ?_
   refine Eventually.bind (pick1 hp hF hc1 hpc1 hI1 hR1) fun s2 ⟨hpc2, hI2, hR2⟩ ↦ ?_
   refine Eventually.mono (next3 hp hF hc1 hpc2 hI2 hR2) fun s' h ↦ ?_
   rcases h with ⟨hlt, hpc', hI'⟩ | ⟨-, hpc', hI'⟩
-  · exact Or.inr ⟨261 - (c + 2), by omega, c + 2, hlt, rfl, hpc', hI'⟩
+  · exact Or.inr ⟨260 - (c + 2), by omega, c + 2, hlt, rfl, hpc', hI'⟩
   · exact Or.inl ⟨hpc', hI'⟩
 
 end

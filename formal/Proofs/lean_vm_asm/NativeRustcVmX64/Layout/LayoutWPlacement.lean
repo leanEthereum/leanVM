@@ -6,7 +6,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.LayoutWPlacement.Names
 /-!
 # `LayoutW::placement` on x86-64
 
-The column is `qkeccak`, whose slot is at offset `637`. `b0` reads `present`; `0` (`none`) goes to
+The column is `qkeccak`, whose slot is at offset `635`. `b0` reads `present`; `0` (`none`) goes to
 `b2` with RAX and RDX zero (`Placement`'s default), else `b1` loads the variable count and the
 index and falls into `b2`. Nothing writes memory; the `ret` runs from `retS` (`leaf_ret`).
 -/
@@ -37,7 +37,7 @@ theorem layoutWPlacement_spec (hp : Placed code k) (L : LayoutW) :
   have hpl := placement_eq L hcs
   generalize L.placements[qkeccak] = o at hP hpl
   have hpa : ∀ j, off (reg m .rdi) (128 + placementBytes * qkeccak + j) =
-      reg m .rdi + BitVec.ofNat 64 (637 + j) := fun _ ↦ rfl
+      reg m .rdi + BitVec.ofNat 64 (635 + j) := fun _ ↦ rfl
   have hle : 272 ≤ layoutBytes := by decide
   let env := Env.ofMachine m [(reg m .rdi, 272)]
   have hwf : env.WF := Env.wf_of
@@ -47,10 +47,10 @@ theorem layoutWPlacement_spec (hp : Placed code k) (L : LayoutW) :
     match_ofMachine ⟨rfl, trivial⟩ ⟨known_ptr rfl rfl, trivial⟩ trivial trivial trivial
   have hload : ∀ {j : Nat} {v : UInt64}, NativeRustcVm.WordAt m.dmem
       (off (reg m .rdi) (128 + placementBytes * qkeccak + j)) v →
-      env.load 0 (637 + j) 8 = v.toBitVec :=
+      env.load 0 (635 + j) 8 = v.toBitVec :=
     fun h ↦ Arrays.load_word (by rw [hpa] at h; exact h)
   have hload0 : ∀ {v : UInt64}, NativeRustcVm.WordAt m.dmem
-      (off (reg m .rdi) (128 + placementBytes * qkeccak)) v → env.load 0 637 8 = v.toBitVec :=
+      (off (reg m .rdi) (128 + placementBytes * qkeccak)) v → env.load 0 635 8 = v.toBitVec :=
     fun h ↦ hload (j := 0) h
   rw [show Labels.label NativeRustcVmX64.Vm.LayoutWPlacement.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.LayoutWPlacement.b0Offset) from hp.label NativeRustcVmX64.Vm.LayoutWPlacement.entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf nofun hm
@@ -80,8 +80,8 @@ theorem layoutWPlacement_spec (hp : Placed code k) (L : LayoutW) :
       ⟨h1, h2, ha.trans hax', hd'.trans hdx', fun q _ ↦ by rw [hdm], h4⟩
   cases o with
   | none =>
-    have h0 : env.load 0 637 8 = 0#64 := hload0 hP
-    have hc : SBool.eval env (.cmp .eq .W64 (.bin .and .W64 (.load 0 637 8) (.load 0 637 8)) (.lit 0)) =
+    have h0 : env.load 0 635 8 = 0#64 := hload0 hP
+    have hc : SBool.eval env (.cmp .eq .W64 (.bin .and .W64 (.load 0 635 8) (.load 0 635 8)) (.lit 0)) =
         true := by
       rw [Arrays.eval_test, Arrays.eval_load, h0]; rfl
     have hpc2 := hT hc
@@ -90,8 +90,8 @@ theorem layoutWPlacement_spec (hp : Placed code k) (L : LayoutW) :
       ((hm1.regs .rdx _ hdx1).trans h0) hpc2 (by rw [hpl]; rfl) (by rw [hpl]; rfl)
   | some p =>
     obtain ⟨h1, hvc, hix, hwvc, hwix⟩ := hP
-    have h0 : env.load 0 637 8 = 1#64 := hload0 h1
-    have hc : ¬SBool.eval env (.cmp .eq .W64 (.bin .and .W64 (.load 0 637 8) (.load 0 637 8)) (.lit 0)) =
+    have h0 : env.load 0 635 8 = 1#64 := hload0 h1
+    have hc : ¬SBool.eval env (.cmp .eq .W64 (.bin .and .W64 (.load 0 635 8) (.load 0 635 8)) (.lit 0)) =
         true := by
       rw [Arrays.eval_test, Arrays.eval_load, h0]; decide
     have hpc2 := hF hc

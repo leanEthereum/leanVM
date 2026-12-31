@@ -51,7 +51,7 @@ instance (j : Nat) (S : SState) : Decidable (StoresPrev j S) := by unfold Stores
 
 abbrev CallPtrs (j : Fin 6) (S : SState) : Prop :=
   S.reg .X0 = some (.ptr 0 224) ∧ S.reg .X1 = some (.ptr 0 (Int.ofNat (weightOff j))) ∧
-  S.reg .X2 = some (.ptr 0 637)
+  S.reg .X2 = some (.ptr 0 635)
 
 end
 

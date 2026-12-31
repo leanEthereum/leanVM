@@ -276,7 +276,7 @@ theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
     have := ho7.2
     simp only [off, NativeRustcVm.addr_add_add] at this
     exact this
-  have kp7 : KeepIv [(104, 1644)] m0 st6.data.dmem m7.dmem :=
+  have kp7 : KeepIv [(104, 1640)] m0 st6.data.dmem m7.dmem :=
     keepIv_callL hS hfr6.sp le_bl (by rw [hob]; omega) hs7 (by decide) (by decide)
   have ts7 := ts_call h hfr6 le_bl (by rw [hob]; omega) hk7 hs7 ts6
   have R7 : RegsEq csK st6.data m7 := regsEq_call hcs7 (by decide)
@@ -292,21 +292,21 @@ theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
   have R8 : RegsEq csK m7 st8.data := regsEq_block hm8 (by decide)
   have h21 : (st8.data.regs.getXReg .X23).toBitVec = loc m0 3536 := by
     rw [reg_of hm8 (r := .X23) (r' := .X23) rfl]; exact f21'
-  -- `b5`: `memcpy` of the pull side's layout to `1644`.
+  -- `b5`: `memcpy` of the pull side's layout to `1640`.
   refine at_pc (pass_cond hpc8 hc8) (Fr.runBlock hS N_ge rfl hfr8
     (b5_in_code.trans hp.1 (by simp [b5])) run_b5 rfl rfl (by decide) (by decide)
     fun st9 hfr9 hd9 hm9 hpc9 ↦ ?_)
   have R9 : RegsEq csK st8.data st9.data := regsEq_block hm9 (by decide)
   simp only [PcOk] at hpc9
-  refine mc_call h hmc hfr9 hpc9 (dst := 1644) (src := 3544) (n := 920) (by omega) (by omega)
-    (by omega) (reg_ptr (x := .X0) 1644 hm9 rfl)
+  refine mc_call h hmc hfr9 hpc9 (dst := 1640) (src := 3544) (n := 920) (by omega) (by omega)
+    (by omega) (reg_ptr (x := .X0) 1640 hm9 rfl)
     (reg_add (x := .X1) (o := 3536) (c := 8) hm9 rfl h21)
     (by rw [show st9.data.regs.X2 = st9.data.regs.getXReg .X2 from rfl, ← UInt64.toNat_toBitVec,
       reg_lit hm9 (r := .X2) (n := 920) rfl]; rfl)
     fun m10 hfr10 hb10 hk10 hcs10 hs10 ↦ ?_
-  have hQ10 : BusLayoutWAt m10.dmem (loc m0 1644) (pullL L) :=
+  have hQ10 : BusLayoutWAt m10.dmem (loc m0 1640) (pullL L) :=
     BusLayout.busLayoutWAt_transfer (get_of_copy hb10) (by rw [hd9, hd8]; exact hQ7)
-  have kp10 : KeepIv [(104, 1644)] m0 st9.data.dmem m10.dmem :=
+  have kp10 : KeepIv [(104, 1640)] m0 st9.data.dmem m10.dmem :=
     keepIv_callL hS hfr9.sp le_mem (by omega) hs10 (by decide) (by decide)
   have ts10 := ts_call h hfr9 le_mem (by omega) hk10 hs10 (by rw [hd9, hd8]; exact ts7)
   have R10 : RegsEq csK st9.data m10 := regsEq_call hcs10 (by decide)
@@ -388,11 +388,11 @@ theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
     rw [R15 r hr, R14 r hr, R13 r hr, R12 r hr, RB r hr, R6 r hr, R5 r hr]
   have hzn : (pushL L).depth.toUInt64.toNat = (pushL L).depth :=
     UInt64.toNat_ofNat_of_lt' (by have : UInt64.size = 2 ^ 64 := rfl; exact hP2.depth_lt)
-  have kpB : KeepIv [(104, 1644)] m0 st6.data.dmem m15.dmem :=
+  have kpB : KeepIv [(104, 1640)] m0 st6.data.dmem m15.dmem :=
     (((((((kp7.trans (KeepIv.rfl' hd8)).trans (KeepIv.rfl' hd9)).trans kp10).trans
       (KeepIv.rfl' hd11)).trans (kq12.mono (ivSub (by decide)))).trans (KeepIv.rfl' hd13)).trans
       (KeepIv.rfl' hd14)).trans (kq15.mono (ivSub (by decide)))
-  have kqB : KeepIv [(1644, 2072)] m0 m10.dmem m15.dmem :=
+  have kqB : KeepIv [(1640, 2072)] m0 m10.dmem m15.dmem :=
     ((((KeepIv.rfl' hd11).trans (kq12.mono (ivSub (by decide)))).trans
       (KeepIv.rfl' hd13)).trans (KeepIv.rfl' hd14)).trans (kq15.mono (ivSub (by decide)))
   have RD : RegsEq csH st1.data m15 := fun r hr ↦ by
@@ -419,8 +419,8 @@ theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
       (2 ^ ·)).sum - 1) < 64
     exact Nat.lt_succ_of_le (NativeVm.Math.Layout.bitLength_le (by omega))
   refine hg m15 ⟨hfr15,
-    kpB.blw (lo := 104) (hi := 1644) (by simp) (by omega) (by omega) hP6,
-    kqB.blw (lo := 1644) (hi := 2072) (by simp) (by omega) (by omega) hQ10,
+    kpB.blw (lo := 104) (hi := 1640) (by simp) (by omega) (by omega) hP6,
+    kqB.blw (lo := 1640) (hi := 2072) (by simp) (by omega) (by omega) hQ10,
     hC15, hdep, (RD .X19 (by simp)).trans e19, (RD .X20 (by simp)).trans e20,
     (RD .X21 (by simp)).trans e21, ?_, (RD .X24 (by simp)).trans e24,
     (RD .X25 (by simp)).trans e25, ?_, ?_, ts15⟩
