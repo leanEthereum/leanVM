@@ -394,7 +394,7 @@ private theorem some_of_beq {o : Option V} {u : V} (h : o.any (V.beq u) = true) 
   | none => simp at h
   | some v => rw [V.beq_iff.mp h]
 
-/-- The word a holding `KECCAK` reads in its layout's half word holds `8` bytes. -/
+/-- The word a holding `KECCAK` reads in its layout's word of `8` bytes holds `8`. -/
 theorem readsHalf_holds {rd : Reader} {σ : Val} {u : V} {b : Atom} (hr : readsHalf u b = true) (hb : b.Holds rd σ) :
     WordHolds 8 (σ u) := by
   have key : ∀ {ins outs : List V} {l : KeccakLayout} {w : KeccakWrite} (c : Fin 13), l.size c = 8 →
@@ -409,7 +409,7 @@ theorem readsHalf_holds {rd : Reader} {σ : Val} {u : V} {b : Atom} (hr : readsH
   · exact key 0 (by decide) hb (some_of_beq hr)
   · simp at hr
 
-/-- The word a holding `KECCAK` writes in its layout's half word holds `8` bytes. -/
+/-- The word a holding `KECCAK` writes in its layout's word of `8` bytes holds `8`. -/
 theorem outHalf_holds {rd : Reader} {σ : Val} {o : V} {b : Atom} (hr : outHalf o b = true) (hb : b.Holds rd σ) :
     WordHolds 8 (σ o) := by
   have key : ∀ {ins outs : List V} {r : KeccakLayout} {l : KeccakOutLayout} (c : Fin 13), l.layout.size c = 8 →

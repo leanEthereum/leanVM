@@ -67,8 +67,8 @@ theorem mem_of_defAt : ∀ {l : List Atom} {k : ℕ} {a : Atom}, defAt l k = som
       cases h'
       exact List.mem_cons_self
 
-/-- **A `KECCAK` reading cells with zero top limbs, its half word's middle limb zero, has an input.** Stated on
-`keccakInput`, not on the atom's `Side`: elaborating a term against `Side` of a `KECCAK` makes `whnf`
+/-- **A `KECCAK` reading cells with zero top limbs, its word of `8` bytes with a zero middle limb too, has an input.**
+Stated on `keccakInput`, not on the atom's `Side`: elaborating a term against `Side` of a `KECCAK` makes `whnf`
 evaluate `keccakInput`. -/
 theorem keccak_isSome {σ : Val} {ins : List V} {odd : Bool} (hl : ins.length = 13)
     (ht : ∀ v ∈ ins, (σ v).limb 2 = 0) (hh : ((ins.map σ).getD (halfCell odd).val 0).limb 1 = 0) :
