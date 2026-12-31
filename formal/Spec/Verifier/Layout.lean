@@ -762,9 +762,7 @@ def committedLanes (placed stackLog : Nat) : Nat :=
   (placed + 2 ^ (stackLog - Whir.initialFold) - 1) / 2 ^ (stackLog - Whir.initialFold)
 
 /-- The placements of every column, the stack's log-size and its committed lanes: the committed
-columns (every column but those with a `q_keccak` slot, the `KECCAK` input lanes and the table's
-first fourteen committed columns, and the `KECCAK` virtual columns) stacked by `stackOffsets`, a
-column with a slot at `q_keccak`'s offset plus its slot's `2^κ` words, a virtual column
+columns (every column but the `KECCAK` virtual columns) stacked by `stackOffsets`, a virtual column
 nowhere. -/
 def placementsOf (kappas : List Nat) : List (Option Placement) × Nat × Nat :=
   let blockCols := (List.range kappas.length).filter fun c ↦ c ∉ keccakVirtualColumns

@@ -234,9 +234,9 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
     // `fill_table` checks that each table wrote every window it was given, and the
     // shared columns below write theirs.
     let mut q = witness::alloc_stack(l.shape);
-    // An output or input word is neither in the stack nor in `q_keccak`, so its values
-    // need storage of their own: it carries data for the bus. Every other column
-    // `q_keccak` carries is filled through the slot window handed out below.
+    // An output or run word is neither in the stack nor in `q_keccak`, so its values need
+    // storage of their own: it carries data for the bus. Every column `q_keccak` carries,
+    // the whole-slot input words, is filled through the slot window handed out below.
     let mut words: Vec<Vec<MaybeUninit<F64>>> = (0..verifier::keccak::OUTPUT_WORDS)
         .map(|_| primitives::uninit_vec::<F64>(steps))
         .collect();

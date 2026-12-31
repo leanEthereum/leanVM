@@ -244,9 +244,9 @@ fn prove_execution(
     // KECCAK table is filled to the reduction's floor, so the proof shape is uniform
     // and there is no has/hasn't-KECCAK fork). The Keccak reduction's claims and
     // EVERY leanVM point claim are discharged together by ONE
-    // WHIR over this commitment (below). Input lanes and output words bind through the
-    // memory bus: their value columns route to q_keccak (inputs) and to the reduction's
-    // output claim (outputs), so no separate pin claims are needed.
+    // WHIR over this commitment (below). Input and output words bind through the memory
+    // bus, and the claims on their columns are the reduction's, so no separate pin claims
+    // are needed.
     let (owners, spans) = bus_wiring(program, &w.layout);
     // The columns are windows into `w.q`, so both stages read them in place: the
     // table sumcheck builds a table's few `E` state columns from them on the round
@@ -284,9 +284,8 @@ fn prove_execution(
     let r_pi = ps.sample();
     let output = keccak_output_claim(&mut ps, &table_claims);
     let l = &w.layout;
-    // Memory binds every step's input and output words. Their value columns have no
-    // placement: the input lanes route to q_keccak through `slot_claims`, the virtual
-    // columns' claims are the Keccak reduction's.
+    // Memory binds every step's input and output words. Their columns are virtual: their
+    // claims are the Keccak reduction's.
     let slots = finish_claims(l, bus.claims, &table_claims, r_pi, public_input);
 
     // Run the Keccak reduction over the witness rebuilt from q_keccak's input
