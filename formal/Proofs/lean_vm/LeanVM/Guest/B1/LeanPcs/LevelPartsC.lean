@@ -163,20 +163,17 @@ theorem rcT_complete {κ : ℕ} (hlow : LowDef κ rd) {x b n e : ℕ} (hn : n �
 
 /-- The honest words of the pin of the root `r0`, `r1`, `r2`. -/
 def pinRun (r0 r1 r2 : E) : List E :=
-  [r0 * word 1 0 1 + r1 * word 0 1, word 1 0 1, r0 * word 1 0 1, word 0 1, r1 * word 0 1,
-    r0 * word 1 0 1 + r1 * word 0 1, r2]
+  [r0 + r1 * word 0 1, word 0 1, r1 * word 0 1, r0 + r1 * word 0 1, r2]
 
 /-- **The root's pin holds** where the record holds the root's two scalars, at a valuation holding
 the pin's honest words from the value `b` on. -/
 theorem pinT_complete {lv r0 r1 r2 b : ℕ} {a0 a1 a2 : E} (h0 : σ (.n r0) = a0)
     (h1 : σ (.n r1) = a1) (h2 : σ (.n r2) = a2) (h : RunIs σ b (pinRun a0 a1 a2))
-    (hLo : LoadHolds rd (σ (.n lv)) lvRootLo (a0 * y⁻¹ + a1 * y))
+    (hLo : LoadHolds rd (σ (.n lv)) lvRootLo (a0 + a1 * y))
     (hHi : LoadHolds rd (σ (.n lv)) lvRootHi a2) : AllOk C rd σ (pinT lv r0 r1 r2 b) := by
   simp only [pinT, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds]
-  rw [h.head, h.get 1 rfl, h.get 2 rfl, h.get 3 rfl, h.get 4 rfl, h.get 5 rfl, h.get 6 rfl, h0,
-    h1, h2]
-  exact ⟨by rw [word_y_inv, word_y]; exact hLo, rfl, rfl, rfl, rfl, rfl, e_add_self _, hHi,
-    e_add_self _⟩
+  rw [h.head, h.get 1 rfl, h.get 2 rfl, h.get 3 rfl, h.get 4 rfl, h0, h1, h2]
+  exact ⟨by rw [word_y]; exact hLo, rfl, rfl, rfl, e_add_self _, hHi, e_add_self _⟩
 
 /-! ## Dispatches -/
 
@@ -229,18 +226,6 @@ theorem queryGrind_holds {κ : ℕ} (hκ : 8 ≤ κ) (hlow : LowDef κ rd) {o : 
     ⟨queryGrind_complete hκ hlow hw htb ht hpk hpow hσ, hn⟩
 
 /-! ## The sponge's permutations -/
-
-/-- **A sponge permutation's atom holds** at a valuation whose thirteen read values hold the rate
-of the waiting scalars and the capacity of `S`, and whose output run holds the next state's
-cells. -/
-theorem permA_holds_of {ins outs : List V} (hi : ins.length = 13) (ho : outs.length = 13)
-    {S : KeccakState} {pend : List (E × ℕ)}
-    (hin : ins.map σ = rateOf pend ++ capOf S) (hrun : RunOf σ outs (⟨S, pend⟩ : Fs).perm) :
-    (Atom.keccak ins outs fsFlags).Holds rd σ := by
-  refine holds_keccak_fs_of hi ho (hin ▸ evenCells_carried S pend) fun c ↦ ?_
-  rw [hin, permOf_carried]
-  have := hrun c.val c.isLt
-  rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some] at this
 
 /-- **The address of a permutation's output run holds** at a pointer the memory holds as a run of
 the state the run's values hold. -/
