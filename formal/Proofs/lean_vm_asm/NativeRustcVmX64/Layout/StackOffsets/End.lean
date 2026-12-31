@@ -16,6 +16,7 @@ namespace NativeRustcVmX64.Layout.StackOffsets
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm.Transcript
 open NativeRustcVmX64.Vm.StackOffsets NativeRustcVmX64.Layout.BuildFrame
 open NativeRustcVm.Layout (OffsetsFit)
+open NativeRustcVm.Layout.StackOffsets
 
 public section
 
@@ -72,7 +73,7 @@ theorem finish (hp : Placed code k)
     sameOutside_low hwf1 hm1 (r := 0) rfl (by decide) hw23
   have hout1 := hL.out.keep hcap hno hs1 fun q h hr ↦
     R_not_frame hst hoff hno hr (inRange_mono h (by decide))
-  have hrdi : (reg st1.data .rdi).toNat = (P m0 (n m0)).2 - 1 := by
+  have hrdi : (reg st1.data .rdi).toNat = (P (n m0) (sizes m0) (n m0)).2 - 1 := by
     show (st1.data.regs.get64 .rdi).toNat = _
     rw [hm1.regs .rdi _ hdi]
     exact satsub_eval _ hL.rdx
@@ -90,9 +91,9 @@ theorem finish (hp : Placed code k)
     hpc3 (match0 hb3) hok25 hmem25 fun st4 hm4 hpc4 hrsp4 hsv4 hd4 ↦
       ⟨hpc4, hrsp4, ?_, fun q hq ↦ by rw [hd4]; exact hb3.same q hq, hsv4⟩
   have hfit : n m0 ≤ cap m0 ∧ OffsetsFit (sizes m0) :=
-    ⟨hcap, fit_end (by rw [← hL.rdx]; exact (reg st.data .rdx).isLt)⟩
+    ⟨hcap, fit_end (size_sizes m0) (by rw [← hL.rdx]; exact (reg st.data .rdx).isLt)⟩
   split
-  · rw [stackOffsets_eq]
+  · rw [stackOffsets_eq (size_sizes m0)]
     refine ⟨?_, ?_, ?_⟩
     · rw [kreg hm4 hK25 (by simp)]
       exact hm3.regs .rax _ hax24

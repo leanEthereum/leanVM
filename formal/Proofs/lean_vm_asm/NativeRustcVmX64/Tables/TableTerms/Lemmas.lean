@@ -1,7 +1,6 @@
 module
 
 public import NativeRustcVmX64.Tables.TableTerms.State
-public import NativeRustcVmX64.Tables.TableTerms.Run
 public import NativeRustcVm.Tables.Same
 
 /-!
@@ -61,8 +60,6 @@ theorem load0 {m0 d : MachineData} {F : Nat} {rest : List (BitVec 64 × Nat)}
     (frameEnv m0 d F rest vars ret).load 0 o 8 = w.toBitVec :=
   load_of_wordAt' (r := 0) h
 
-theorem toBitVec_ofBitVec' (x : BitVec 64) : (UInt64.ofBitVec x).toBitVec = x := rfl
-
 /-- The frame's words left alone by a block. -/
 theorem FW.block [Labels] {m0 d d' : MachineData} {rest : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
@@ -74,11 +71,6 @@ theorem FW.block [Labels] {m0 d d' : MachineData} {rest : List (BitVec 64 × Nat
   have := List.all_eq_true.mp (List.all_eq_true.mp hmiss p.1 (List.mem_map_of_mem hp)) w hw
   simp only [hr, bne_self_eq_false, Bool.false_or, Bool.or_eq_true, decide_eq_true_eq] at this
   exact this
-
-/-- `missO` of fewer words. -/
-theorem missO_sub {S : SState} {os os' : List Nat} (h : missO S os = true)
-    (hs : ∀ o ∈ os', o ∈ os) : missO S os' = true :=
-  List.all_eq_true.mpr fun o ho ↦ List.all_eq_true.mp h o (hs o ho)
 
 /-- The frame's words of a body kept by a call at offset `0` changing `Ro` and its stack. -/
 theorem FW.call {m0 d d' : MachineData} {R : BitVec 64 → Prop} (hb : Bd m0 272 N slots R 0 d)
@@ -229,12 +221,6 @@ theorem outs_not_in (h : TableTermsPre a s heights forms m0) {x : BitVec 64} {n 
   · exact NativeRustcVm.Apart.not_inRange (hr.2.2 ⟨ev m0, tableEvalsBytes⟩ (by simp [wsL]))
       hr.1.2 (ev_noWrap h) hx hq
 
-omit [Labels] in
-/-- An input is apart from the stack arguments. -/
-theorem in_args {x : BitVec 64} {n : Nat} (hr : ReadIn m0 x n N (wsL m0)) :
-    NativeRustcVm.Apart x n (argA m0) 24 :=
-  hr.2.2 ⟨argA m0, 24⟩ (by simp [wsL])
-
 /-- An output is not a byte of the read-only data. -/
 theorem outs_not_rodata (h : TableTermsPre a s heights forms m0) {q : BitVec 64} (hq : outs m0 q)
     (t : NativeRustcVm.Data.Item) : ¬ NativeRustcVm.InRange (rodataAddr t) t.bytes.length q := by
@@ -305,15 +291,6 @@ theorem tw_get (h : TableTermsPre a s heights forms m0) {k : Nat} {d : MachineDa
       tablesWords.getD (4 * i + o) 0 := by
   rw [NativeRustcVm.addr_add_add, show 32 * i + 8 * o = 8 * (4 * i + o) by omega]
   exact tword h hb (by omega)
-
-/-- **Stack argument `j`** in a body. -/
-theorem arg_word (h : TableTermsPre a s heights forms m0) {o : Nat} {d : MachineData}
-    (hb : Bd m0 272 N slots (outs m0) o d) {j : Nat} (hj : j < 3) :
-    (wordOf d.dmem (argA m0 + BitVec.ofNat 64 (8 * j))).toBitVec = stackArg m0 j := by
-  have hs := (args_same h hb).sub (o := 8 * j) (k := 8) (by omega)
-  rw [NativeRustcVm.wordOf_congr (d := m0.dmem) fun i hi ↦ hs i hi]
-  unfold stackArg argA
-  rw [NativeRustcVm.addr_add_add (rspOf m0) 8 (8 * j)]
 
 end
 

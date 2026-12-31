@@ -106,31 +106,6 @@ theorem finish_spec (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : Machi
     exact (hs q (fun ho ↦ hq (.inl (.inl ho)))).trans
       (hfr.same q (fun he ↦ hq (he.elim .inr .inl)))
 
-/-- The rejection block writes only the zero tag, via the same epilogue. -/
-theorem reject_spec (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineData}
-    (hfr : Fr m0 F N slots keep (outsO m0) m)
-    (hout : (Env.ofMachine m (rs0 m0)).load 0 40 8 = m0.regs.X0.toBitVec)
-    {G : Array (Array FormW)} (hG : FormsAt m.dmem m0.regs.X1.toBitVec G) :
-    Eventually (step1 Host.exe) (Returned m0 G none) ⟨m, Host.addrOf (k + b37Offset)⟩ := by
-  have hwf := Bus.wf_frame h.stack (show F ≤ N by decide) hfr.kept
-  have hm : Match (Env.ofMachine m (rs0 m0)) sF m :=
-    Bus.match_frame h.stack (by decide) rfl hfr.sp
-  refine exec_then (b37_in_code.trans hp.1 (by simp [b37])) run_b37 hwf hm
-    fun st hm' hpc ↦ ?_
-  have hfr' := Fr.blockA (A := 0) hfr h.stack.2.1 (by decide) hm' hwf rfl (by decide)
-  have hc : st.pc = Host.addrOf (k + b38Offset) := by
-    change st.pc = Host.addrOf (k + b37Offset + b37.length) at hpc
-    simpa only [Nat.add_assoc, b37_next] using hpc
-  have hmem : st.data.dmem = m.dmem := by
-    ext q
-    have he := hm'.sameOutside hwf q (by simp [Written])
-    change st.data.dmem.get? q = m.dmem.get? q at he
-    change (st.data.dmem.get? q = some _) ↔ (m.dmem.get? q = some _)
-    rw [he]
-  have hout' := (hm'.regs .X12 (.load 0 40 8) rfl).trans hout
-  have ht : st.data.regs.getXReg .X8 = 0 := UInt64.toBitVec_inj.mp (hm'.regs .X8 (.lit 0) rfl)
-  exact Gkr.at_pc hc (finish_spec hp h hfr' hout' (hmem.symm ▸ hG) none ht (by simp))
-
 private theorem frame_out (h : Pre L rows bl Fm SL m0) {m m' : MachineData}
     (hf : Fr m0 F N slots keep (outsO m0) m)
     (hm : Match (Env.ofMachine m (rsO m0)) (after b36c s36c) m')

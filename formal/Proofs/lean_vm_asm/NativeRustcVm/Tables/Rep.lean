@@ -59,6 +59,11 @@ def HeightsAt (d : Mem 64) (a : BitVec 64) (heights : Array Nat) : Prop :=
   heights.size = nTables ∧ (∀ h ∈ heights, h ≤ 30) ∧
     WordsAt d a (heights.toList.map Nat.toUInt64)
 
+/-- The rows `table_terms` walks: each table, its log-height, its forms, its weight. -/
+def tableRows (heights : Array Nat) (forms : Array (Array FormW)) (weights : Array EW) :
+    Array (TableW × Nat × Array FormW × EW) :=
+  tablesW.zip (heights.zip (forms.zip weights))
+
 end
 
 public section

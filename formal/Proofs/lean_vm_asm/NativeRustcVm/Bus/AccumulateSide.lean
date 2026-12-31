@@ -85,12 +85,6 @@ theorem ew_add_assoc (a b c : EW) : a + b + c = a + (b + c) :=
 theorem ew_zero_add (a : EW) : 0 + a = a :=
   ew_ext UInt64.zero_xor UInt64.zero_xor UInt64.zero_xor
 
-theorem ew_add_zero (a : EW) : a + 0 = a :=
-  ew_ext UInt64.xor_zero UInt64.xor_zero UInt64.xor_zero
-
-theorem c0_zero : (0 : EW).c0 = 0 := rfl
-theorem c1_zero : (0 : EW).c1 = 0 := rfl
-theorem c2_zero : (0 : EW).c2 = 0 := rfl
 theorem c0_one : (1 : EW).c0 = 1 := rfl
 theorem c1_one : (1 : EW).c1 = 0 := rfl
 theorem c2_one : (1 : EW).c2 = 0 := rfl
@@ -152,26 +146,17 @@ theorem foldl_range_succ {α : Type} (f : α → Nat → α) (a : α) (n : Nat) 
 section
 variable (SL : BusLayoutW) (point fps : Array EW) (beta : EW)
 
-theorem knownN_zero : knownN SL point fps beta 0 = 0 := rfl
-
 theorem knownN_succ (c : Nat) : knownN SL point fps beta (c + 1) =
     knownN SL point fps beta c + fsel SL point c * (beta + fps.getD c 0) :=
   foldl_range_succ _ _ _
 
-theorem onesF_zero : onesF SL point 0 = 1 := rfl
-
 theorem onesF_succ (k : Nat) : onesF SL point (k + 1) = onesF SL point k + fsel SL point k :=
   foldl_range_succ _ _ _
-
-theorem onesT_zero : onesT SL point 0 = onesF SL point SL.framework.size := rfl
 
 theorem onesT_succ (j : Nat) : onesT SL point (j + 1) = onesT SL point j + tsel SL point j :=
   foldl_range_succ _ _ _
 
 end
-
-theorem stAt_zero (F : Array (Array FormW)) (side : Nat) (B : Array BusBlockW) (SL : BusLayoutW)
-    (w : Array EW) (beta : EW) (point : Array EW) : stAt F side B SL w beta point 0 = (F, 0) := rfl
 
 theorem stAt_succ (F : Array (Array FormW)) (side : Nat) (B : Array BusBlockW) (SL : BusLayoutW)
     (w : Array EW) (beta : EW) (point : Array EW) (j : Nat) :
@@ -266,6 +251,10 @@ theorem addScaled_size_le (f other : FormW) (w : EW) : f.size ≤ (f.addScaled o
 
 /-- A slot's form. -/
 @[expose] def slotOf (G : Array (Array FormW)) (o s : Nat) : FormW := (G.getD o #[]).getD s #[]
+
+theorem slotOf_eq {G : Array (Array FormW)} {o s : Nat} (ho : o < G.size) (hs : s < G[o].size) :
+    slotOf G o s = G[o][s] := by
+  simp [slotOf, Array.getD_eq_getD_getElem?, ho, hs]
 
 theorem slotOf_modify (G : Array (Array FormW)) (o s o' s' : Nat) (g : FormW → FormW) :
     slotOf (G.modify o fun row ↦ row.modify s g) o' s' =

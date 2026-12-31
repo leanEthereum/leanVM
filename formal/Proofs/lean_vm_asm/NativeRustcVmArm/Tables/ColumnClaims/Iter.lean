@@ -50,7 +50,7 @@ omit [Host] in
 private theorem flag_byte {c : Nat} (hc : c < 208) :
     (NativeRustcVm.Data.Item.keccakVirtual).bytes[c]'(by rw [flag_length]; exact hc) =
       if isVirtualColumn c then 1 else 0 := by
-  have hc' : c < columnCount := by rw [show columnCount = 208 by decide +kernel]; exact hc
+  have hc' : c < columnCount := by rw [NativeVm.Math.Layout.columnCount_eq]; exact hc
   simp only [NativeRustcVm.Data.Item.bytes, NativeRustcVm.Data.keccakVirtual,
     List.getElem_map, List.getElem_range, isVirtualColumn_eq hc']
 

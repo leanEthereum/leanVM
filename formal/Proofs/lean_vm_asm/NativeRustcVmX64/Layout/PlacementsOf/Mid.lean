@@ -98,18 +98,18 @@ theorem mid (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset.e
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b9Offset)) (hI : I1 m0 208 208 st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b16Offset) ∧ I2 m0 0 s.data) st := by
   have hrsp := hF.rsp
-  have h194 : below 208 = blockList := below_all
-  have hn99 : (below 208).length = 106 := by rw [h194, blockList_length]
+  have hall : below 208 = blockList := below_all
+  have hlen : (below 208).length = 106 := by rw [hall, blockList_length]
   -- the columns and sizes, by position in `blockList`
   have hcols : ∀ (d : MachineData), (∀ q (h : q < (below 208).length),
       WordAt d.dmem (off (fb m0) (880 + 8 * q)) ((below 208)[q]).toUInt64) →
       ∀ q (h : q < 106), WordAt d.dmem (off (fb m0) (880 + 8 * q))
         (blockList[q]'(by rw [blockList_length]; exact h)).toUInt64 := fun d h q hq ↦ by
-    have := h q (by omega); simp only [h194] at this; exact this
+    have := h q (by omega); simp only [hall] at this; exact this
   have hsizes : ∀ (d : MachineData), (∀ q (h : q < (below 208).length),
       WordAt d.dmem (off (fb m0) (32 + 8 * q)) (κ m0 (below 208)[q]).toUInt64) →
       SizesAt m0 d.dmem := fun d h q hq ↦ by
-    have := h q (by omega); simp only [h194] at this; exact this
+    have := h q (by omega); simp only [hall] at this; exact this
   -- `b9`: `memset(block_offsets)`
   obtain ⟨hok9, h97, h96, h92, hw9, hK9⟩ := ok_b9
   refine runGot (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b9Offset + b9.length)).toBitVec) hF
@@ -142,7 +142,7 @@ theorem mid (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset.e
   replace sizes2 : SizesAt m0 st2.data.dmem :=
     fun q hq ↦ keep12 (by omega) (by omega) (sizes2 q hq)
   have out2 := keep12 (by omega) (by omega) hI.out
-  have hr13 : (reg st2.data .r14).toNat = 106 := by rw [hK1 .r14 (by simp [cs]), hI.r14, hn99]
+  have hr13 : (reg st2.data .r14).toNat = 106 := by rw [hK1 .r14 (by simp [cs]), hI.r14, hlen]
   -- `b10`: the count
   obtain ⟨hok10, hmem10, hK10⟩ := ok_b10
   refine step0 hF (b10_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b10 nofun
@@ -304,7 +304,7 @@ theorem mid (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset.e
     fun r hr ↦ (kreg hm10 hK15 (sub5 r hr)).trans ((kreg hm9 hK14 (sub5 r hr)).trans
       ((hK8 r hr).trans (hK1 r (sub5 r hr))))
   have hd := hd10.trans hd9
-  refine ⟨hb10, by omega, ?_, by rw [hK10' .r14 (by simp), hI.r14, hn99],
+  refine ⟨hb10, by omega, ?_, by rw [hK10' .r14 (by simp), hI.r14, hlen],
     (hK10' .rbp (by simp)).trans hI.rbp, (hK10' .r13 (by simp)).trans hI.r13,
     (hK10' .r12 (by simp)).trans hI.r12, (hK10' .r15 (by simp)).trans hI.r15, hd ▸ hout8,
     hd ▸ htot8, fun q hq ↦ hd ▸ hsizes8 q hq,

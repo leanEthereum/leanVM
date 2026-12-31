@@ -39,7 +39,7 @@ structure Rd [Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array N
   r13 : reg d .r13 = evi m0 i
   rbx : reg d .rbx = fR m0 i + 15832#64
   it : It a m0 i acc.2 xs s' d
-  run : preRun heights forms m0 i s = some (acc, si)
+  run : preRun heights forms (wts m0) (fpw m0) (ptw m0) i s = some (acc, si)
   rs : (readScalars (tb i).width).run si = some (xs, s')
 
 end
@@ -84,14 +84,14 @@ omit [Host] in
 /-- A failed table: the whole run fails. -/
 theorem R_none (hh : heights.size = 6) (hf : forms.size = 6) {i : Nat} (hi : i < 6) {f : EW}
     {o : Array (Array EW × Array EW)} {si : TState}
-    (hrun : preRun heights forms m0 i s = some ((f, o), si))
+    (hrun : preRun heights forms (wts m0) (fpw m0) (ptw m0) i s = some ((f, o), si))
     (hr : (readScalars (tb i).width).run si = none) : R heights forms m0 s = none := by
-  have h1 : preRun heights forms m0 (i + 1) s = none := by
-    rw [preRun_succ hh hf hi, hrun]
-    show (stp m0 (f, o) _).run si = none
-    rw [stp_run, hr]
+  have h1 : preRun heights forms (wts m0) (fpw m0) (ptw m0) (i + 1) s = none := by
+    rw [preRun_succ hh hf (wts_size m0) hi, hrun]
+    show (tableTermsStep (fpw m0) (ptw m0) (f, o) _).run si = none
+    rw [step_run, hr]
     rfl
-  rw [R_eq hh hf, preRun_none hh hf h1]
+  rw [R, run_full hh hf (wts_size m0), preRun_none hh hf (wts_size m0) h1]
 
 /-- The state at the call to `read_scalars`, with the row width stored before the payload. -/
 structure Reading (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (acc : Acc)

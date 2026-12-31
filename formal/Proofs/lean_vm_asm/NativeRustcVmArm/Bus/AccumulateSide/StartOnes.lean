@@ -34,16 +34,6 @@ public section
 variable [Host] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
   {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW} {k : Nat}
 
-private theorem transportOnes {m : MachineData} {D : List (Sym × Nat)} {j j' : Nat}
-    (hf : St m0 (onesValues SL m0 j) D m)
-    (hd : ∀ p ∈ D, p.2 < 27 ∨ 29 < p.2) : St m0 (onesValues SL m0 j') D m :=
-  ⟨hf.fr, Holds.congrV hf.hd fun p hp ↦ by
-    have := hd p hp
-    cases p with
-    | mk l i =>
-      unfold onesValues
-      split <;> first | rfl | omega⟩
-
 private theorem finalOnes {m : MachineData} {D : List (Sym × Nat)} {j : Nat}
     (hj : SL.framework.size = j) (hf : St m0 (onesValues SL m0 j) D m) :
     St m0 (frameworkValues SL m0) D m := by

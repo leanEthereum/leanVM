@@ -40,12 +40,12 @@ variable {heights : Array Nat} {forms : Array (Array FormW)} {m0 : MachineData} 
 /-- The fold over the first `i + 1` rows. -/
 theorem preRun_next (hh : heights.size = 6) (hf : forms.size = 6) {i : Nat} (hi : i < 6)
     {f : EW} {o : Array (Array EW × Array EW)} {si s' : TState} {xs : Array EW}
-    (hrun : preRun heights forms m0 i s = some ((f, o), si))
+    (hrun : preRun heights forms (wts m0) (fpw m0) (ptw m0) i s = some ((f, o), si))
     (hr : (readScalars (tb i).width).run si = some (xs, s')) :
-    preRun heights forms m0 (i + 1) s = some (accN heights forms m0 i f o xs, s') := by
-  rw [preRun_succ hh hf hi, hrun]
-  show (stp m0 (f, o) _).run si = _
-  rw [stp_run, hr]
+    preRun heights forms (wts m0) (fpw m0) (ptw m0) (i + 1) s = some (accN heights forms m0 i f o xs, s') := by
+  rw [preRun_succ hh hf (wts_size m0) hi, hrun]
+  show (tableTermsStep (fpw m0) (ptw m0) (f, o) _).run si = _
+  rw [step_run, hr]
   rfl
 
 variable [Host] {k : Nat} {a : NativeRustcVm.Region}
@@ -114,7 +114,7 @@ advanced; the loop head before table `i + 1`, or after the sixth table the exit.
 theorem next_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     (hh : heights.size = 6) (hf : forms.size = 6)
     {i : Nat} (hi : i < 6) {f : EW} {o : Array (Array EW × Array EW)} {si s' : TState}
-    {xs : Array EW} (hrun : preRun heights forms m0 i s = some ((f, o), si))
+    {xs : Array EW} (hrun : preRun heights forms (wts m0) (fpw m0) (ptw m0) i s = some ((f, o), si))
     (hr : (readScalars (tb i).width).run si = some (xs, s'))
     {m : MachineData} (E : Ex a heights m0 i f o xs s' (wt m0 i * smF forms m0 i xs) m)
     (contL : i + 1 < 6 → ∀ m', Head a s heights forms m0 (i + 1) (accN heights forms m0 i f o xs)

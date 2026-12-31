@@ -149,8 +149,8 @@ theorem cnt_step (hp : Placed code k)
     have hc1 : ((cs[i].column.toUInt64.toBitVec.ult (BitVec.ofNat 64 207)) ||
         (cs[i].column.toUInt64.toBitVec == BitVec.ofNat 64 207)) = true := by
       rw [toBitVec_ult_ofNat (by decide), hcolN]
-      by_cases hl209 : cs[i].column < 207
-      · simp [hl209]
+      by_cases hstrict : cs[i].column < 207
+      · simp [hstrict]
       · have : cs[i].column = 207 := by omega
         rw [this]
         rfl
