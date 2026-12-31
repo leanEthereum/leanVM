@@ -66,7 +66,8 @@ theorem foldDispatch_sound {C : CallRel} (hle : CallRel.Le C (coreProgram.Rel rd
     {x fs0 cur claim alphas tabs : E} {rets : List E} {S : KeccakState} {bits n : ℕ}
     (h : ∃ (j : ℕ) (hj : j < foldArms.length), x = ofK (addressOfIndex j) ∧
       C foldArms[j] [fs0, cur, claim, alphas, tabs, gen ^ n] rets) (hx : x = gen ^ bits)
-    (hb : bits < leanPcsGrindArms) (hn : n < ordG) (hS : PtrOf rd fs0 S) (ht : WinTabs rd tabs) : FoldRoundsOut bits n rd S cur claim alphas rets := by
+    (hb : bits < leanPcsGrindArms) (hn : n < ordG) (hS : PtrOf rd fs0 S) (ht : WinTabs rd tabs) :
+    FoldRoundsOut bits n rd S cur claim alphas rets := by
   have hb' : bits < 17 := hb
   obtain ⟨hk, hc⟩ := dispatch_arm h hx (by omega) (by rw [length_foldArms]; decide)
   have hlt : bits < foldRoundsTable.length := by simpa [foldArms] using hk

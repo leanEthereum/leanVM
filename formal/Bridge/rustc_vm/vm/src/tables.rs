@@ -5,10 +5,7 @@ use crate::bus::BusW;
 use crate::data::{TABLE_CLAIM_COUNT, TABLES, WIDTH_CAP};
 use crate::field::{EW, ONE, ZERO, dot, powers};
 use crate::gkr::N_TREES;
-use crate::layout::{
-    FormBuf, LayoutW, MAX_TABLE_LOG, N_TABLES, evaluate, global_column_base,
-    is_virtual_column,
-};
+use crate::layout::{FormBuf, LayoutW, MAX_TABLE_LOG, N_TABLES, evaluate, global_column_base, is_virtual_column};
 use crate::stack::{CLAIM_CAP, ClaimsW, push_claim};
 use crate::transcript::{TState, require};
 

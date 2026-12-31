@@ -29,7 +29,7 @@ allocation the allocator's pointer, and the memory holds own buffer `j`'s words 
 `kappa_base` words and the blocks' offsets (`vtS_sort`).
 
 `vtTSites`: the computed hints not pinned by the next atom: the four framework blocks' offset bits
-(`vtTBitA`), the `104` table blocks' offset digits (`vtTDigA`) and the two limbs (`vt_sites_okT`, by the
+(`vtTBitA`), the table and count blocks' offset digits (`vtTDigA`) and the two limbs (`vt_sites_okT`, by the
 kernel). `vtT_root_exact`: a valid `verify_tables` node at the honest valuation is exact.
 -/
 
