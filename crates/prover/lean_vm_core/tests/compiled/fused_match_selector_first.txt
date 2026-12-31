@@ -9,10 +9,10 @@ S 14 1048576 0 0
 S 2 1 0 0
 D 3 0 4
 S 5 2 0 0
+S 9 4096 0 0
 D 8 3 6
 D 8 2 8
 D 8 1 2
-S 9 4096 0 0
 D 8 0 9
 D 5 13 10
 J 2 10 8
@@ -31,4 +31,4 @@ J 6 0 1
 H 3 alloc 3 1
 H 3 alloc 4 1
 H 5 alloc 6 1
-H 5 allocarm 8 5 2 6 7
+H 6 allocarm 8 5 2 6 7
