@@ -188,8 +188,6 @@ structure Ok : Prop where
   kidIds : ∀ l ∈ X.kss, ∀ s ∈ l, s.id ≠ X.id
   /-- (a) -/
   moded : X.T.Moded X.W.core
-  /-- (f) -/
-  placed : X.T.PlacedZero X.W.core
   /-- (b), at the instance's events. -/
   exactI : ∀ e ∈ X.es, e.Exact X.rd X.σ
   /-- (c) -/
