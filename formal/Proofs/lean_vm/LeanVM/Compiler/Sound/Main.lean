@@ -390,11 +390,8 @@ theorem jt_of_run (hW : W.Compiled) {k : ℕ}
       have hop : (opsOf (jtOf m.frameSize W.slots).code)[s]? = some (.set (m.frameSize + s) kv) := by
         rw [hops, List.getElem?_map, List.getElem?_zipIdx, hv']
         simp
-      obtain ⟨hlen, hop⟩ := List.getElem?_eq_some_iff.mp hop
-      have := hseg s hlen
-      rw [hop] at this
       rw [hbase]
-      exact slot_of_set this hw
+      exact slot_of_set (hseg _ (List.mem_of_getElem? hop)) hw
     · rw [hent]
       simpa [SafeAt, siteOf, World.prog] using hs'
 

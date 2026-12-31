@@ -64,16 +64,7 @@ def Site.tgt (q : ℕ) : E := ofK (addressOfIndex (Γ.pc0 + q))
 
 /-- The instructions `ops`, none a jump, hold. -/
 def SegHolds (ops : List LOp) : Prop :=
-  ∀ i (h : i < ops.length), Holds Γ.L fp (Γ.R ops[i])
-
-variable {Γ fp} in
-/-- A run of instructions holds if its first does and the rest. -/
-theorem segHolds_cons {o : LOp} {os : List LOp} :
-    SegHolds Γ fp (o :: os) ↔ Holds Γ.L fp (Γ.R o) ∧ SegHolds Γ fp os :=
-  ⟨fun h => ⟨h 0 (Nat.zero_lt_succ _), fun i hi => h (i + 1) (Nat.succ_lt_succ hi)⟩,
-    fun ⟨h0, h1⟩ i hi => match i, hi with
-      | 0, _ => h0
-      | i + 1, hi => h1 i (Nat.lt_of_succ_lt_succ hi)⟩
+  ∀ o ∈ ops, Holds Γ.L fp (Γ.R o)
 
 /-- A `JUMP`: its three cells hold words of `K`; `fall` if the condition is zero, else `taken`
 of the target words. -/

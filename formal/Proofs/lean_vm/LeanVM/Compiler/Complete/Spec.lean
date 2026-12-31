@@ -521,7 +521,7 @@ def HW (o : LOp) : Prop :=
 
 /-- Straight-line instructions. -/
 def SegW (ops : List LOp) : Prop :=
-  ∀ i (h : i < ops.length), HW Γ fp Ag ops[i]
+  ∀ o ∈ ops, HW Γ fp Ag o
 
 /-- A call's next frame pointer cell `n` holds its callee frame `kfp`'s address on every memory
 `Ag` admits, the call entered or not. -/

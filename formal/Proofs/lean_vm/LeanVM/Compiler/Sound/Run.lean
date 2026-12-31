@@ -103,12 +103,12 @@ theorem step_op (hL : Loaded prog Γ code) {pos k : ℕ} {o : LOp} (hat : code[p
 theorem seg_run (hL : Loaded prog Γ code) : ∀ (ops : List LOp) (pos k : ℕ),
     (∀ o ∈ ops, o.isJump = false) → CodeAt code pos ops → SafeAt prog Γ fp k pos →
     ∃ k', k = k' + ops.length ∧ SegHolds Γ fp ops ∧ SafeAt prog Γ fp k' (pos + ops.length)
-  | [], pos, k, _, _, hs => ⟨k, rfl, fun _ h => absurd h (Nat.not_lt_zero _), hs⟩
+  | [], pos, k, _, _, hs => ⟨k, rfl, fun _ h => absurd h List.not_mem_nil, hs⟩
   | o :: os, pos, k, hj, hat, hs => by
       obtain ⟨h0, h1⟩ := codeAt_cons.mp hat
       obtain ⟨k1, rfl, ho, hs1⟩ := step_op hL h0 (hj o (by simp)) hs
       obtain ⟨k2, rfl, hos, hs2⟩ := seg_run hL os (pos + 1) k1 (fun o' h => hj o' (by simp [h])) h1 hs1
-      exact ⟨k2, by simp; omega, segHolds_cons.mpr ⟨ho, hos⟩, hs2.cast (by simp; omega)⟩
+      exact ⟨k2, by simp; omega, List.forall_mem_cons.mpr ⟨ho, hos⟩, hs2.cast (by simp; omega)⟩
 
 /-- Through a `JUMP`. -/
 theorem jumpAt_of_run (hL : Loaded prog Γ code) {pos k oc od of : ℕ} {fall : Prop}
