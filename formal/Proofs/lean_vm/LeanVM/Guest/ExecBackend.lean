@@ -31,7 +31,7 @@ advice it assembles, wherever a core run of `main` meets its hypotheses (`RunHyp
   the temporaries, its counts within the budget's instructions.
 
 From them `execute_guest_of`: the executor's run of `guestProgram` on the statement's advice is a
-valid execution within `2^32` committed cells (`committedSize_le`), and
+valid execution within `2^32` committed cells (`committedSizeOf_mono`), and
 `guestExecution_complete_of`: `Security/`'s `GuestCompleteness`, a node `NodeRelation` admits
 under the deployed IV having children the guest accepts (`Child.acceptableChildren`), the deployed
 limits within the budget (`budget_of_limits`).
@@ -61,13 +61,6 @@ theorem budget_of_limits {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
       List.mem_map.mp (show p ∈ w.children.map (childShape bytecode) from hp)
     obtain ⟨h1, h2, h3, h4⟩ := B1.Main.childShape_bounds End.bytecode_length hok hch
     exact (Budget.vsBoundAt_eq_deployedBvAt h1 h2 h3 h4).le).trans (Budget.size_le hlim held heldLeanPcs)
-
-/-- **An execution's committed size within `sizeOf`**: its memory's log-size within `words`',
-its counts within `instrs`. -/
-theorem committedSize_le {t : Execution guestProgram} {words : ℕ} {instrs : Opcode → ℕ}
-    (hm : t.logMemorySize ≤ logMem words) (hi : ∀ op, t.opcodeCount op ≤ instrs op) :
-    t.committedSize ≤ End.sizeOf words instrs :=
-  committedSizeOf_mono hm hi
 
 /-! ## What the executor theorem needs at the guest -/
 
@@ -116,8 +109,8 @@ theorem execute_guest_of (hB : BackendOk W a) (hR : RunOk W keyed) :
     (publicInputOf (statementDigest iv s)) rfl rfl
   rw [hadv, hprog] at key
   obtain ⟨ν, t, he, hv, hcnt, hlog⟩ := key
-  refine ⟨t, he, hv, (committedSize_le (hlog.trans (End.logMem_mono hw))
-    fun op ↦ (hcnt op).trans (hc ν op)).trans hbs⟩
+  exact ⟨t, he, hv, le_trans (committedSizeOf_mono (hlog.trans (End.logMem_mono hw))
+    fun op ↦ (hcnt op).trans (hc ν op)) hbs⟩
 
 /-- **`Security/`'s `GuestCompleteness`** at a world of the guest through the back end whose
 nodes have core runs: a node `NodeRelation` admits under the deployed IV has children the guest
