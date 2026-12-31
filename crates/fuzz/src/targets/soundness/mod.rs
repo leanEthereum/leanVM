@@ -69,13 +69,17 @@ pub fn draw(src: &mut Source, ctx: &Ctx) -> Result<Option<&'static Honest>, Find
 
 pub fn honest(ctx: &Ctx, index: usize, log_inv_rate: usize) -> Result<&'static Honest, Finding> {
     static CACHE: OnceLock<Mutex<HashMap<(usize, usize), &'static Honest>>> = OnceLock::new();
-    if let Some(&honest) = CACHE.get_or_init(Default::default).lock().unwrap().get(&(index, log_inv_rate)) {
+    if let Some(&honest) = CACHE
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap()
+        .get(&(index, log_inv_rate))
+    {
         return Ok(honest);
     }
     let fixture = &fixtures(ctx)[index];
     let context = format!("fixture {} at rate {log_inv_rate}", fixture.name);
-    let proof = catch(|| fixture.proof(log_inv_rate))
-        .map_err(|(m, l)| Finding::panic(&m, &l).in_context(&context))?;
+    let proof = catch(|| fixture.proof(log_inv_rate)).map_err(|(m, l)| Finding::panic(&m, &l).in_context(&context))?;
     let public_input = lean_vm_core::cpu::public_input_bytes(&fixture.public_input);
     let bytecode = fixture.program.bytecode();
     let (verdict, replay) = crate::mutate_proof::walk_both(bytecode, &public_input, proof, &context)?;
@@ -93,6 +97,11 @@ pub fn honest(ctx: &Ctx, index: usize, log_inv_rate: usize) -> Result<&'static H
         summary,
         tokens,
     }));
-    CACHE.get().unwrap().lock().unwrap().insert((index, log_inv_rate), honest);
+    CACHE
+        .get()
+        .unwrap()
+        .lock()
+        .unwrap()
+        .insert((index, log_inv_rate), honest);
     Ok(honest)
 }

@@ -320,7 +320,11 @@ pub fn run(store: &Store, args: CampaignArgs) {
                 let _ = w.child.kill();
                 let _ = w.child.wait();
                 // A case that never returns is a liveness bug: its target's budget is generous.
-                let severity = if key.starts_with("hang") { Severity::High } else { Severity::Medium };
+                let severity = if key.starts_with("hang") {
+                    Severity::High
+                } else {
+                    Severity::Medium
+                };
                 record_dead(store, w, Finding::new(severity, key, detail));
                 *busy_secs.entry(w.target.name).or_default() += w.started.elapsed().as_secs_f64();
                 workers.remove(i);

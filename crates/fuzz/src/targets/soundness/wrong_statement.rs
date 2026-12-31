@@ -37,7 +37,10 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
             match src.below(3) {
                 0 => words[i] ^= 1 << src.below(64),
                 1 => words[i] = src.edgy_u64(),
-                _ => words.swap(i, src.below(words.len())),
+                _ => {
+                    let j = src.below(words.len());
+                    words.swap(i, j);
+                }
             }
             if words == program.stacked_bytecode() {
                 return Ok(());
@@ -55,7 +58,10 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     if what.starts_with("public") && public_input == honest.public_input {
         return Ok(());
     }
-    let context = format!("fixture {} at rate {}: {what}", honest.fixture.name, honest.log_inv_rate);
+    let context = format!(
+        "fixture {} at rate {}: {what}",
+        honest.fixture.name, honest.log_inv_rate
+    );
     let error = judge_forgery(bytecode, &public_input, honest.proof, &context)?;
     ctx.note(format!("{what} rejected {error:?}"));
     Ok(())

@@ -10,7 +10,11 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     let Some(honest) = draw(src, ctx)? else {
         return Ok(());
     };
-    let other = if src.chance(1, 4) { draw(src, ctx)?.map(|o| o.proof) } else { None };
+    let other = if src.chance(1, 4) {
+        draw(src, ctx)?.map(|o| o.proof)
+    } else {
+        None
+    };
     let mut proof = honest.proof.to_vec();
     let mut edits = Vec::new();
     for _ in 0..src.range(1, 3) {
@@ -29,7 +33,12 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         honest.log_inv_rate,
         edits.join(", ")
     );
-    let error = judge_forgery(honest.fixture.program.bytecode(), &honest.public_input, &proof, &context)?;
+    let error = judge_forgery(
+        honest.fixture.program.bytecode(),
+        &honest.public_input,
+        &proof,
+        &context,
+    )?;
     ctx.note(format!("{} rejected {error:?}", edits[0]));
     Ok(())
 }

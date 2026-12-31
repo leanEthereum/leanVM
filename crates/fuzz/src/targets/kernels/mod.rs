@@ -60,15 +60,24 @@ macro_rules! check {
 }
 pub(crate) use check;
 
-/// `return Err(Critical)` if `accepted`: a forgery passed.
-macro_rules! refuse {
-    ($accepted:expr, $what:expr, $($detail:tt)+) => {
-        if $accepted {
-            return Err($crate::Finding::critical(format!("{} accepted", $what), format!($($detail)+)));
-        }
-    };
+/// High for the first kernel of `checks` that disagrees, with `detail`.
+pub fn all(checks: &[(&str, bool)], detail: impl FnOnce() -> String) -> crate::Outcome {
+    match checks.iter().find(|(_, ok)| !ok) {
+        Some((kernel, _)) => Err(crate::Finding::high(
+            format!("{kernel} disagrees with its reference"),
+            detail(),
+        )),
+        None => Ok(()),
+    }
 }
-pub(crate) use refuse;
+
+/// Critical if `accepted`: a forgery of `what` passed.
+pub fn refuse(accepted: bool, what: &str, detail: impl FnOnce() -> String) -> crate::Outcome {
+    match accepted {
+        true => Err(crate::Finding::critical(format!("{what} accepted"), detail())),
+        false => Ok(()),
+    }
+}
 
 /// A `K` element, often on an edge: zero, one, all ones, a single bit, a run of ones.
 pub fn k(src: &mut Source) -> u64 {
@@ -156,52 +165,6 @@ pub mod reference {
         })
     }
 
-    /// Keccak-f\[1600\] from FIPS 202: round constants from the LFSR, rotations from the `(x, y)` walk. Lane `x + 5y`.
-    pub fn keccak_f(a: &mut [u64; 25]) {
-        static TABLES: std::sync::OnceLock<([u64; 24], [u32; 25])> = std::sync::OnceLock::new();
-        let (rc, rho) = TABLES.get_or_init(|| {
-            let rc_bit = |t: usize| {
-                let mut r: u16 = 1;
-                for _ in 0..t % 255 {
-                    r <<= 1;
-                    if r & 0x100 != 0 {
-                        r ^= 0x171;
-                    }
-                }
-                r & 1 == 1
-            };
-            let rc = std::array::from_fn(|i| {
-                (0..7)
-                    .filter(|&j| rc_bit(j + 7 * i))
-                    .fold(0u64, |acc, j| acc | 1 << ((1 << j) - 1))
-            });
-            let mut rho = [0u32; 25];
-            let (mut x, mut y) = (1usize, 0usize);
-            for t in 0..24 {
-                rho[x + 5 * y] = ((t + 1) * (t + 2) / 2 % 64) as u32;
-                (x, y) = (y, (2 * x + 3 * y) % 5);
-            }
-            (rc, rho)
-        });
-        for &round in rc {
-            let c: [u64; 5] = std::array::from_fn(|x| (0..5).fold(0, |acc, y| acc ^ a[x + 5 * y]));
-            for (i, lane) in a.iter_mut().enumerate() {
-                *lane ^= c[(i + 4) % 5] ^ c[(i + 1) % 5].rotate_left(1);
-            }
-            let mut b = [0u64; 25];
-            for x in 0..5 {
-                for y in 0..5 {
-                    b[y + 5 * ((2 * x + 3 * y) % 5)] = a[x + 5 * y].rotate_left(rho[x + 5 * y]);
-                }
-            }
-            for (i, lane) in a.iter_mut().enumerate() {
-                let (x, y) = (i % 5, i / 5);
-                *lane = b[i] ^ (!b[(x + 1) % 5 + 5 * y] & b[(x + 2) % 5 + 5 * y]);
-            }
-            a[0] ^= round;
-        }
-    }
-
     /// Ethereum's Keccak-256, from `sha3`.
     pub fn keccak256(data: &[u8]) -> [u8; 32] {
         use sha3::Digest;
@@ -257,12 +220,16 @@ pub mod reference {
 
         /// The normalized `W_j` at `x`: it is F2-linear, so the sum of its values at the bits of `x`.
         pub fn w(&self, j: usize, x: usize) -> u64 {
-            (0..DIM).filter(|b| x >> b & 1 == 1).fold(0, |acc, b| acc ^ self.w[j][b])
+            (0..DIM)
+                .filter(|b| x >> b & 1 == 1)
+                .fold(0, |acc, b| acc ^ self.w[j][b])
         }
 
         /// `X_k` at `x`.
         pub fn x(&self, k: usize, x: usize) -> K {
-            (0..DIM).filter(|j| k >> j & 1 == 1).fold(K::ONE, |acc, j| acc * K(self.w(j, x)))
+            (0..DIM)
+                .filter(|j| k >> j & 1 == 1)
+                .fold(K::ONE, |acc, j| acc * K(self.w(j, x)))
         }
 
         /// `[X_0(x), ..., X_{n-1}(x)]`, `n` a power of two.

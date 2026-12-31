@@ -103,7 +103,7 @@ pub fn tokens(
         for _ in 0..leaves.first().map_or(0, |query| query.2) {
             let mut k = 0;
             while k < nodes.len() {
-                if nodes[k] % 2 == 0 && nodes.get(k + 1) == Some(&(nodes[k] + 1)) {
+                if nodes[k].is_multiple_of(2) && nodes.get(k + 1) == Some(&(nodes[k] + 1)) {
                     k += 2;
                 } else {
                     back.push((sibling, Part::Sibling));
@@ -219,7 +219,11 @@ pub fn mutate(proof: &[u8], tokens: &[Token], src: &mut Source, other: Option<&[
                 out.truncate(t.at);
                 "truncate"
             } else {
-                let len = if src.bool() { 24 * src.range(1, 4) } else { src.range(1, 64) };
+                let len = if src.bool() {
+                    24 * src.range(1, 4)
+                } else {
+                    src.range(1, 64)
+                };
                 let extra = src.bulk(len);
                 out.splice(t.at..t.at, extra);
                 "insert"
@@ -263,13 +267,35 @@ pub fn structural(error: VerifierError) -> bool {
     )
 }
 
+/// Errors only a check raises, which a replay skips: a replay never returns one.
+pub fn check_only(error: VerifierError) -> bool {
+    use VerifierError::*;
+    matches!(
+        error,
+        GrindingNonce
+            | MerkleRootMismatch
+            | GkrLayer(_)
+            | BusCountZero
+            | BytecodeValue
+            | TableSumcheckTerminal
+            | WhirFinalQuery
+            | WhirTerminal
+            | KeccakProduct
+            | KeccakLayer
+            | KeccakOpening
+    )
+}
+
+/// What a walk of a proof gives.
+pub type Walk = Result<Summary, VerifierError>;
+
 /// Both walks of `proof`, a panic in either a finding.
 pub fn walk_both(
     bytecode: &Bytecode,
     public_input: &[u8; 32],
     proof: &[u8],
     context: &str,
-) -> Result<(Result<Summary, VerifierError>, Result<Summary, VerifierError>), Finding> {
+) -> Result<(Walk, Walk), Finding> {
     let verdict = catch(|| verifier::verify_execution(bytecode, public_input, proof))
         .map_err(|(m, l)| Finding::panic(&m, &l).in_context(&format!("verify_execution: {context}")))?;
     let replay = catch(|| verifier::replay_unchecked(bytecode, public_input, proof))
@@ -278,13 +304,10 @@ pub fn walk_both(
 }
 
 /// A verification and a replay of one proof agree: an accepted proof replays to the same summary, a structural
-/// rejection is the replay's error too, and a proof the replay cannot walk is rejected.
-pub fn agree(
-    verdict: &Result<Summary, VerifierError>,
-    replay: &Result<Summary, VerifierError>,
-    context: &str,
-) -> Result<(), Finding> {
+/// rejection is the replay's error too, a proof the replay cannot walk is rejected, and a replay checks nothing.
+pub fn agree(verdict: &Walk, replay: &Walk, context: &str) -> Result<(), Finding> {
     let consistent = match (verdict, replay) {
+        (_, Err(error)) if check_only(*error) => false,
         (Ok(summary), Ok(replayed)) => summary == replayed,
         (Ok(_), Err(_)) => false,
         (Err(error), _) if structural(*error) => replay.as_ref().err() == Some(error),
@@ -293,7 +316,7 @@ pub fn agree(
     if consistent {
         return Ok(());
     }
-    let show = |r: &Result<Summary, VerifierError>| r.as_ref().map_or_else(|e| format!("{e:?}"), |_| "Ok".into());
+    let show = |r: &Walk| r.as_ref().map_or_else(|e| format!("{e:?}"), |_| "Ok".into());
     Err(Finding::high(
         format!("replay: verify {} but replay {}", show(verdict), show(replay)),
         context.to_string(),

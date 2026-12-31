@@ -1,246 +1,200 @@
-//! The `isa` group: hand-assembled bytecode straight into the VM, bypassing the compiler.
+//! The `isa` group: hand-assembled bytecode straight into the VM, for the prover's liveness.
 //!
-//! The oracle for a program: `execute` returns an `ExecError` or a run, never panics; a run whose every read was of a
-//! written cell proves, and its proof verifies (completeness, High); the proof verifies for no other public input and
-//! for no program with one instruction changed (Critical); and when the generator built the program, the run's memory
-//! holds the values the generator computed by itself.
+//! Every program a generator builds valid runs, and every run that reads no unwritten cell and is within the caps
+//! proves, verifies, and proves alike in another tier ([`crate::honest::prove_honest`]). A program valid by
+//! construction that faults is a finding; an executor panic is one on any program. A loop the executor may run as
+//! parallel segments runs as the serial executor runs it: memory, counts of rows, and, now and then, the proof's bytes.
 
-use crate::programs::{self, fault_kind, prove_honest2};
-use crate::{Cost, Ctx, Finding, Outcome, Source, Target, catch};
-use isa::{CompiledProgram, DerefMode, Op, OutCells, Program};
-use leanvm_core::cpu::ProveError;
-use primitives::field::F128;
+use crate::honest::{self, Witness, fault_kind};
+use crate::{Cost, Ctx, Finding, Outcome, Source, Target};
+use isa::{CompiledProgram, Op, Program, RHint};
+use primitives::field::F192;
 
 mod edge;
-pub mod program;
+mod gen;
+mod loops;
 mod random;
 
 pub static TARGETS: &[&Target] = &[
     &Target {
         name: "isa-random",
-        about: "generated straight-line, jumping, calling and KECCAK programs: no panic, memory as the generator computed, honest runs prove, proofs bind the input and every instruction",
+        about: "random functions and main over every opcode, KECCAK flag word and hint, calls in static frames and buffers: valid runs prove, verify, and prove alike across tiers",
         cost: Cost::Medium,
-        run: random::run,
+        run: run_random,
+    },
+    &Target {
+        name: "isa-loop",
+        about: "loops the executor may run as parallel segments, iterations alike or not, frames above and below LOW: the run is the serial one, and proves",
+        cost: Cost::Medium,
+        run: loops::run,
     },
     &Target {
         name: "isa-edge",
-        about: "bytecode at the edges: exact power-of-two lengths, table rows at powers of two, halting from another frame, self-loops, operands at u32::MAX, tiny main frames, non-power-of-two lengths",
+        about: "corner programs: empty, table rows at powers of two and either side, memory at powers of two, DEREF past the cells, links, invalid hints and witnesses",
         cost: Cost::Medium,
         run: edge::run,
     },
 ];
 
-/// Runs with more steps than this are executed but not proven: a case stays seconds.
-const PROVE_MAX_CYCLES: usize = 1 << 16;
+/// Cells `main` may use: static frames start here.
+pub const STATIC_BASE: u32 = 1 << 12;
 
-/// The program's instructions, one per line with its `pc`, and its main frame: what a finding about a run shows.
-fn listing(program: &Program) -> String {
-    let ops: Vec<String> = program
-        .prog
-        .iter()
-        .enumerate()
-        .map(|(pc, op)| format!("{pc:4} {op:?}"))
-        .collect();
-    format!("main frame {}\n{}", program.main_frame, ops.join("\n"))
+/// A program to run, and whether the generator built it to run.
+pub struct Case {
+    pub program: Program,
+    pub witness: Witness,
+    pub public_input: [F192; 2],
+    pub valid: bool,
 }
 
-/// The whole oracle on one program. `built`, when the generator made it, also checks the run's memory.
-pub fn check(
-    program: &Program,
-    public_input: [F128; 2],
-    built: Option<&program::Built>,
-    src: &mut Source,
-    ctx: &Ctx,
-    context: &str,
-) -> Outcome {
-    let run = catch(|| leanvm_core::cpu::execute(program, &[], public_input))
-        .map_err(|(m, l)| Finding::panic(&m, &l).in_context(context))?;
-    let exec = match run {
-        Err(e) => {
-            ctx.note(format!("fault {}", fault_kind(&e.fault)));
-            if built.is_some_and(|b| !b.broken) {
-                return Err(Finding::high(
-                    format!("{context}: a program the generator ran fails: {}", fault_kind(&e.fault)),
-                    format!("{e}\n\n{}", listing(program)),
-                ));
-            }
-            return Ok(());
-        }
-        Ok(exec) => exec,
-    };
-    ctx.note("ran");
-    if let Some(b) = built {
-        if b.broken {
-            // The mistake sat on a path the run never took (after a callee halted the machine, say).
-            ctx.note("mistake not reached");
-        } else if exec.unconstrained_reads.is_empty() {
-            b.check_memory(&exec.mem, context)?;
-        }
+/// The case of a finished program.
+fn case(prog: gen::Prog, main_frame: u32, public_input: [F192; 2], valid: bool) -> Case {
+    Case {
+        program: program(prog.code, prog.hints, main_frame),
+        witness: prog.witness,
+        public_input,
+        valid,
     }
-    if exec.mem.len() > 1 << programs::PROVE_MAX_LOG_MEM || exec.cycles > PROVE_MAX_CYCLES {
-        ctx.note("too large to prove");
-        return Ok(());
-    }
-    let rate = programs::log_inv_rate(src);
-    if !exec.unconstrained_reads.is_empty() {
-        drop(exec);
-        let refused = catch(|| leanvm_core::cpu::prove(program, &[], public_input, rate))
-            .map_err(|(m, l)| Finding::panic(&m, &l).in_context(context))?;
-        return match refused {
-            Err(ProveError::UnconstrainedReads(_)) => {
-                ctx.note("refused unconstrained reads");
-                Ok(())
-            }
-            other => Err(Finding::high(
-                format!("{context}: a run that read unwritten cells was not refused"),
-                format!("{:?}", other.err()),
-            )),
-        };
-    }
-    drop(exec);
-    let proof = catch(|| prove_honest2(program, &[], public_input, rate, context))
-        .map_err(|(m, l)| Finding::panic(&m, &l).in_context(context))??;
-    let Some(proof) = proof else {
-        ctx.note("witness out of range");
-        return Ok(());
-    };
-    ctx.note("proved");
-
-    // Another public input.
-    let mut other = public_input;
-    let i = src.below(2);
-    {
-        let v = other[i];
-        other[i] = crate::mutate_proof::perturb_f128(v, src);
-    }
-    if other != public_input && leanvm_core::cpu::verify(program, &other, &proof).is_ok() {
-        return Err(Finding::critical(
-            format!("{context}: a proof verifies for another public input"),
-            format!("proven {public_input:?}, accepted {other:?}"),
-        ));
-    }
-
-    // Another program: one instruction changed, the halt slot included.
-    let mut prog = program.prog.to_vec();
-    let at = if src.chance(1, 4) {
-        prog.len() - 1
-    } else {
-        src.below(prog.len())
-    };
-    prog[at] = change(prog[at], src);
-    let before = &program.prog;
-    if prog != *before {
-        let changed = Program::from(CompiledProgram {
-            prog,
-            hints: Default::default(),
-            main_frame: 0,
-            fn_ranges: Vec::new(),
-            src_lines: Vec::new(),
-        });
-        let verdict = catch(|| leanvm_core::cpu::verify(&changed, &public_input, &proof))
-            .map_err(|(m, l)| Finding::panic(&m, &l).in_context(context))?;
-        if verdict.is_ok() {
-            return Err(Finding::critical(
-                format!("{context}: a proof verifies for a program with one instruction changed"),
-                format!(
-                    "slot {at} of {}: {:?} became {:?}",
-                    program.prog.len(),
-                    program.prog[at],
-                    changed.prog[at]
-                ),
-            ));
-        }
-        ctx.note("bound to its program");
-    }
-    Ok(())
 }
 
-/// One instruction changed a little: an operand, a flag, an immediate, the opcode.
-pub fn change(op: Op, src: &mut Source) -> Op {
+pub fn program(prog: Vec<Op>, hints: std::collections::HashMap<u32, Vec<RHint>>, main_frame: u32) -> Program {
+    Program::from(CompiledProgram {
+        prog,
+        hints,
+        main_frame,
+        fn_ranges: Vec::new(),
+        src_lines: Vec::new(),
+        src_files: Vec::new(),
+    })
+}
+
+/// The program as text (`isa`'s line format), its public input and its witness: what a finding about it shows.
+pub fn repro(case: &Case) -> String {
+    let mut out = format!("public {:?}\n", case.public_input);
+    for (name, entries) in &case.witness {
+        for e in entries {
+            let words: Vec<String> = e.iter().map(|w| format!("{:x}:{:x}:{:x}", w.c2, w.c1, w.c0)).collect();
+            out += &format!("witness {name} {}\n", words.join(" "));
+        }
+    }
+    out += &case.program.__to_text();
+    const CAP: usize = 1 << 18;
+    if out.len() > CAP {
+        out.truncate(CAP);
+        out += "\n...";
+    }
+    out
+}
+
+fn run_random(src: &mut Source, ctx: &Ctx) -> Outcome {
+    let mut case = random::build(src);
+    if src.chance(1, 8) {
+        mutate(src, &mut case);
+        ctx.note("mutated");
+    }
+    check(src, ctx, &case, "isa-random")
+}
+
+/// One instruction, operand or hint changed: the program is no longer valid by construction, but the executor must
+/// give an error or a run, and a run proves.
+fn mutate(src: &mut Source, case: &mut Case) {
+    let mut c: CompiledProgram = (*case.program).clone();
+    let len = c.prog.len();
     let bump = |x: u32, src: &mut Source| match src.below(3) {
         0 => x.wrapping_add(1),
         1 => x ^ 1 << src.below(32),
         _ => src.below(64) as u32,
     };
-    match op {
-        Op::Xor { a, b, c } if src.bool() => Op::Mul { a, b, c },
-        Op::Mul { a, b, c } if src.bool() => Op::Xor { a, b, c },
-        Op::Xor { a, b, c } => Op::Xor { a, b: bump(b, src), c },
-        Op::Mul { a, b, c } => Op::Mul { a: bump(a, src), b, c },
-        Op::Set { o, k } => {
-            if src.bool() {
-                Op::Set {
-                    o,
-                    k: crate::mutate_proof::perturb(k, src),
-                }
-            } else {
-                Op::Set { o: bump(o, src), k }
-            }
+    match src.below(4) {
+        0 => {
+            let at = src.below(len);
+            c.prog[at] = gen::garbage(src);
         }
-        Op::Deref { o1, o2, o3, mode } => match src.below(3) {
-            0 => Op::Deref {
-                o1,
-                o2,
-                o3,
-                mode: match mode {
-                    DerefMode::Cell => DerefMode::Pc,
-                    DerefMode::Pc => DerefMode::Fp,
-                    DerefMode::Fp => DerefMode::Cell,
+        1 => {
+            let at = src.below(len);
+            c.prog[at] = match c.prog[at] {
+                Op::Xor { a, b, c } => Op::Mul { a, b, c },
+                Op::Mul { a, b, c } => Op::Xor { a, b: bump(b, src), c },
+                Op::Set { o, k } => Op::Set { o: bump(o, src), k },
+                Op::Deref { o1, o2, o3 } => Op::Deref { o1, o2: bump(o2, src), o3 },
+                Op::Jump { oc, od, of } => Op::Jump { oc: od, od: oc, of },
+                Op::Keccak { m, tail, b8, cap, out, x, .. } => Op::Keccak {
+                    m,
+                    tail,
+                    b8,
+                    cap,
+                    out,
+                    x,
+                    flags: *src.pick(gen::valid_flags()),
                 },
-            },
-            1 => Op::Deref {
-                o1,
-                o2: bump(o2, src),
-                o3,
-                mode,
-            },
-            _ => Op::Deref {
-                o1,
-                o2,
-                o3: bump(o3, src),
-                mode,
-            },
-        },
-        Op::Jump { oc, od, of } => Op::Jump {
-            oc,
-            od: bump(od, src),
-            of,
-        },
-        Op::Keccak {
-            m,
-            tail,
-            b8,
-            cap,
-            out,
-            in_odd,
-            out_odd,
-            out_cells,
-        } => {
-            let mut k = (m, tail, b8, cap, out, in_odd, out_odd, out_cells);
-            match src.below(6) {
-                0 => k.5 = !in_odd,
-                1 => k.6 = !out_odd,
-                2 => {
-                    k.7 = match out_cells {
-                        OutCells::One => OutCells::Two,
-                        OutCells::Two => OutCells::All,
-                        OutCells::All => OutCells::One,
+            };
+        }
+        2 => {
+            // A witness entry one word longer or shorter, or a stream gone.
+            if !case.witness.is_empty() {
+                let s = src.below(case.witness.len());
+                match src.below(3) {
+                    0 => drop(case.witness.remove(s)),
+                    _ => {
+                        let entries = &mut case.witness[s].1;
+                        if let Some(e) = entries.last_mut() {
+                            if src.bool() { e.push(F192::ONE) } else { drop(e.pop()) }
+                        }
                     }
                 }
-                3 => k.0[src.below(4)] = bump(m[0], src),
-                4 => k.1 = bump(tail, src),
-                _ => k.4 = bump(out, src),
             }
-            Op::Keccak {
-                m: k.0,
-                tail: k.1,
-                b8: k.2,
-                cap: k.3,
-                out: k.4,
-                in_odd: k.5,
-                out_odd: k.6,
-                out_cells: k.7,
+        }
+        _ => {
+            // A hint moved to another pc.
+            let pcs: Vec<u32> = c.hints.keys().copied().collect();
+            if !pcs.is_empty() {
+                let from = pcs[src.below(pcs.len())];
+                let hs = c.hints.remove(&from).unwrap();
+                c.hints.entry(src.below(len) as u32).or_default().extend(hs);
             }
         }
     }
+    case.program = Program::from(c);
+    case.valid = false;
+}
+
+/// `f` in `what`'s context, the case's program in its detail.
+pub fn with_repro(f: Finding, case: &Case, what: &str) -> Finding {
+    let mut f = f.in_context(what);
+    f.detail = format!("{}\n{}", f.detail, repro(case));
+    f
+}
+
+/// The oracle on one case. A run of a valid program must succeed and read no unwritten cell; every run that does
+/// goes to [`honest::prove_honest`].
+pub fn check(src: &mut Source, ctx: &Ctx, case: &Case, what: &str) -> Outcome {
+    let run = honest::execute(&case.program, &case.witness, case.public_input).map_err(|f| with_repro(f, case, what))?;
+    match run {
+        Err(e) => {
+            ctx.note(format!("fault {}", fault_kind(&e.fault)));
+            if case.valid {
+                return Err(Finding::high(
+                    format!("{what}: a program valid by construction faults: {}", fault_kind(&e.fault)),
+                    format!("{e}\n{}", repro(case)),
+                ));
+            }
+            return Ok(());
+        }
+        Ok(exec) => {
+            if !exec.unconstrained_reads.is_empty() {
+                ctx.note("reads unwritten cells");
+                if case.valid {
+                    return Err(Finding::high(
+                        format!("{what}: a program valid by construction reads unwritten cells"),
+                        format!("cells {:?}\n{}", &exec.unconstrained_reads[..exec.unconstrained_reads.len().min(8)], repro(case)),
+                    ));
+                }
+                return Ok(());
+            }
+            ctx.note(format!("mem 2^{}", exec.mem.len().trailing_zeros()));
+            ctx.note(format!("bytecode 2^{}", case.program.prog.len().trailing_zeros()));
+        }
+    }
+    honest::prove_honest(src, ctx, &case.program, &case.witness, case.public_input).map_err(|f| with_repro(f, case, what))?;
+    Ok(())
 }
