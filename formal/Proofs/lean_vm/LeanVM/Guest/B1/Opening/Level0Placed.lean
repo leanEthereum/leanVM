@@ -44,8 +44,8 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {rd : Reader} {σ : Val
 
 /-- **A leaf run, placed** on its frame: on arguments whose pointers `spec` names are in `K` and
 readable in the region `R`, the cells `sts` names in `R`, a valuation satisfies its atoms, its
-witness hints' cells holding `h`'s words (those checked in `K` one limb), when its late atoms (`isLate`) hold at every valuation on those
-arguments and hints, the limb hints' cells their words' limbs, that satisfies its other atoms. -/
+witness hints' cells holding `h`'s words (those checked in `K` one limb), when its late atoms (`isLate`) hold at every
+valuation on those arguments and hints, the limb hints' cells their words' limbs, that satisfies its other atoms. -/
 theorem relAtInP_of_run {P : Program} (hP : P.Wf) {f : FnId} {fn : Fn} (hf : P.find? f = some fn)
     {spec : List (ℕ × ℕ × ℕ)} {sts : List (ℕ × ℕ)} {k : ℕ}
     (hpar : fn.params = (List.range k).map V.n) (hok : runOk spec sts fn.body k [] [] = true)

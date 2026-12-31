@@ -139,8 +139,8 @@ theorem chain_digest {cs : List E} {len B : ℕ} {L H : ℕ → E} {fl : ℕ →
       keccak256_eq_absorbChunks, List.length_take, length_cellsBytes, Nat.min_eq_left hlen]
   rw [hW.first (.inl hwr), hW.second (.inl hwr), hdig]
 
-/-- **A chain's message cells have zero top limbs**: each block's `KECCAK` asks a zero top limb of the words it reads, the
-state's plus the message's, and a shared cell is the sum of two halves, each a word of eight bytes. -/
+/-- **A chain's message cells have zero top limbs**: each block's `KECCAK` asks a zero top limb of the words it reads,
+the state's plus the message's, and a shared cell is the sum of two halves, each a word of eight bytes. -/
 theorem chain_tops {P : List E} {B : ℕ} {L H : ℕ → E} {fl : ℕ → KeccakFlags} {is os : ℕ → List E}
     (hr : ∀ k < B, (fl k).read = cellLayout (Keccak.inLayout k))
     (hw : ∀ k, k + 1 < B → (fl k).write = .state (cellOutLayout (Keccak.inLayout (k + 1))))
@@ -266,7 +266,8 @@ theorem oqIns_eq {s : Oq} (hs : s.RowShape) {pk : ℕ → ℕ} {h pr kL : ℕ} {
   have hn := hs.nums
   -- The word of a hinted cell, or its half.
   have hword : ∀ c < 9, 17 * k / 2 + c < s.ncells → σ (.n (halfWord s.B pk h k c)) =
-      chainWord (padCells cs (16 * s.ncells)) (fun j ↦ σ (.n (h + 4 * j))) (fun j ↦ σ (.n (h + 4 * j + 1))) s.B k c := by
+      chainWord (padCells cs (16 * s.ncells)) (fun j ↦ σ (.n (h + 4 * j))) (fun j ↦ σ (.n (h + 4 * j + 1)))
+        s.B k c := by
     intro c hc hm
     unfold halfWord chainWord
     split_ifs

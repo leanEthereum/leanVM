@@ -357,7 +357,8 @@ noncomputable def l0P : List Stmt := (fn% «aggregate_claims_loop0»).body.dropL
 /-- The thirteen values of the last permutation's run. -/
 def l0Cells : List V :=
   .n (val% «aggregate_claims_loop0» "s8.u48.s0.t.s0.t.s0.i0:fs_perm.s0#0") ::
-    (List.range 12).map fun k ↦ .n (630 + k)
+    (List.range 12).map fun k ↦
+      .n ((val% «aggregate_claims_loop0» "s8.u48.s0.t.s0.t.s0.i0:fs_perm.s0#0") + 1 + k)
 
 theorem l0_last : (fn% «aggregate_claims_loop0»).body.getLast? = some (.ret []) := by kernel_rfl
 
@@ -394,7 +395,7 @@ theorem l0_run :
     Atom.frameAddr (l0V 8) l0Cells ∈ blockAtoms (fn% «aggregate_claims_loop0»).body := by
   decide +kernel
 
-theorem l0P_run : l0P[550]? = some (.atom (.frameAddr (l0V 8) l0Cells)) := by kernel_rfl
+theorem l0P_run : l0P[541]? = some (.atom (.frameAddr (l0V 8) l0Cells)) := by kernel_rfl
 
 /-- The loads `aggregate_claims_loop0` may make (pointer, first offset, bound): rows `c` and `c + 1`,
 row `c`'s run's capacity, the child's fresh claim and its pointer's cell, its carried claim and its

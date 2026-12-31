@@ -113,8 +113,9 @@ theorem vk_completeAtDem (h : D.Ok) (hfit : Lift.RunsFit fs cert)
   obtain ⟨m54, m84, m88, m68, m650, mL⟩ := vk_mems
   obtain ⟨w54, w84, w88, w68, w650, wL⟩ := w_eq (D := D) (fs := fs) (cert := cert) (fp := fp) (outs := outs)
   have hy : 5 * D.ny < 2 ^ 64 - 1 := by have := h.2.1; simp only [ny]; omega
+  have hcalls := calls_match h hc hlins
   refine ⟨hlins, hreg, D.σA fs cert rd A fp outs, ?_, vkPre_disp _, by rw [vk_body]; exact hh, ?_, ?_, ?_,
-    hruns.2.2 _ fp, calls_match h hc hlins, loads_in h hc,
+    hruns.2.2 _ fp, hcalls, loads_in h hc,
     limbs_exact (S := vkSt) (w := D.w fs cert fp outs) (gd top_mem rfl)⟩
   · rw [vk_params]
     refine List.ext_getElem (by simp [argsA, vkArgs]) fun i h1 _ ↦ ?_

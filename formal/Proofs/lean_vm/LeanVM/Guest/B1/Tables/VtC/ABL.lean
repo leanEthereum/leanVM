@@ -305,7 +305,7 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
       rw [z66, h0, pow_zero, mul_one]
       simp only [vtTr, l10Ptr, le_refl, ↓reduceIte]
     · obtain ⟨m, hm⟩ : ∃ m, H.n = m + 1 := ⟨H.n - 1, by omega⟩
-      refine win (fps.getD lit% vtNPre 0 + m * fs fn_idx% «verify_tables_loop0» + cert fn_idx% «verify_tables_loop0» (.n 52),
+      refine win (fps.getD lit% vtNPre 0 + m * fs fn_idx% «verify_tables_loop0» + cert fn_idx% «verify_tables_loop0» (.n 48),
           cellsList (zcRec H.Sz H.target H.xsR (0 + m + 1)).1)
         (mU _ (List.mem_map.mpr ⟨m, List.mem_range.mpr (by omega), rfl⟩)) _ 0 13 ?_
         (by rw [cellsList_length])
