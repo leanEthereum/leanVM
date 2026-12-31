@@ -8,7 +8,6 @@ import all LeanVM.Protocol.Extraction.Fast.Lookup
 import all LeanVM.Protocol.Extraction.Fast.Replay
 public import LeanVM.Protocol.Extraction.Fast.Replay
 public import LeanVM.Protocol.Extraction.Fast.Lookup
-import LeanVM.Facts.LayoutNumbers
 
 /-!
 # The fast extractor's data and rewrites
@@ -162,10 +161,6 @@ theorem tableWidthsLit : tableWidths = [15, 15, 8, 13, 14, 137] := by decide +ke
 
 open LeanVM.Protocol.Verifier in
 theorem globalColumnBasesLit : globalColumnBases = [6, 21, 36, 44, 57, 71] := by
-  decide +kernel
-
-open LeanVM.Protocol.Verifier in
-theorem keccakVirtualColumnsLit : keccakVirtualColumns = (List.range 63).map (lit% keccakOutAt + ·) := by
   decide +kernel
 
 open LeanVM.Protocol.Verifier in

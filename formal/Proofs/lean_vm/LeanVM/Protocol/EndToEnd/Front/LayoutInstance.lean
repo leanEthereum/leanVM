@@ -307,22 +307,6 @@ theorem length_pyKappas (prog : LeanIsaProgram) (s : Sizes) :
     (refKappas prog s).length = lit% nGlobalCols := by
   rw [refKappas_eq, List.length_map, length_columns]
 
-/-- The `q_keccak` slot of a global column: lane `l`'s for input lane `l` (the global columns
-from `keccakInAt` up to `keccakOutAt`), `qkeccakSlots + k` for the `KECCAK` table's column
-`k < qkeccakSpare` (global `keccakBase + k`), none otherwise. Checked in the kernel. -/
-theorem keccakSlot_lt : ∀ c : Fin lit% nGlobalCols,
-    keccakSlot c =
-      if lit% keccakInAt ≤ c.val ∧ c.val < lit% keccakOutAt then some (c.val - lit% keccakInAt)
-      else if lit% keccakBase ≤ c.val ∧ c.val < lit% (keccakBase + qkeccakSpare) then
-        some (c.val - lit% (keccakBase - qkeccakSlots))
-      else none := by
-  decide +kernel
-
-/-- The derived columns are the global columns from `keccakOutAt` on. -/
-theorem keccakVirtualColumns_eq_global :
-    keccakVirtualColumns = (List.range 63).map (lit% keccakOutAt + ·) := by
-  decide +kernel
-
 /-- The instance's input lanes are the global columns from `keccakInAt` up to `keccakOutAt`, its
 derived columns those from `keccakOutAt` up to `keccakCntAt`, its spare columns the first
 `qkeccakSpare` from `keccakBase`. -/
@@ -339,10 +323,8 @@ theorem refCol_lanes : ∀ c : Col, (IsLane c ↔ lit% keccakInAt ≤ refCol c �
 (an input lane or a spare column), none otherwise. -/
 theorem keccakSlot_pyCol (c : Col) :
     keccakSlot (refCol c) = if IsVirtual c ∧ ¬ IsDerived c then some (qSlot c).val else none := by
-  have h1 := keccakSlot_lt ⟨refCol c, refCol_lt c⟩
   obtain ⟨hin, hder, hsp, hval⟩ := refCol_lanes c
-  simp only at h1
-  rw [h1]
+  rw [keccakSlot_eq, slotOfCol]
   by_cases h : IsVirtual c ∧ ¬ IsDerived c
   · rw [ite_eq_left h]
     have hv := hval h.1
@@ -367,7 +349,7 @@ theorem keccakSlot_pyCol (c : Col) :
 /-- A global column is derived exactly when its instance column is. -/
 theorem mem_keccakVirtualColumns_pyCol (c : Col) :
     refCol c ∈ keccakVirtualColumns ↔ IsDerived c := by
-  rw [keccakVirtualColumns_eq_global, (refCol_lanes c).2.1]
+  rw [keccakVirtualColumns_eq, (refCol_lanes c).2.1]
   simp only [List.mem_map, List.mem_range]
   constructor
   · rintro ⟨l, hl, he⟩; omega
