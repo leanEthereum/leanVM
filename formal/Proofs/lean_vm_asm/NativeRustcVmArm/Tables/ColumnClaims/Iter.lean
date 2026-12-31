@@ -30,24 +30,24 @@ variable [Host] {k js je i j : Nat} {R : Regs} {ev : Array (Array EW × Array EW
   {cs : Array ColumnClaimW} {m0 : MachineData} {Q : MachineState → Prop}
 
 private theorem guard_false {m : MachineData} {rs : List (BitVec 64 × Nat)} {c j : Nat}
-    (hr : (m.regs.getXReg R.c).toNat = c + j) (hj : c + j < 208) :
+    (hr : (m.regs.getXReg R.c).toNat = c + j) (hj : c + j < 260) :
     (outsideFlag R c).eval (Env.ofMachine m rs) = false := by
   have hsub : (BinOp.apply .sub .W64 (m.regs.getXReg R.c).toBitVec (BitVec.ofNat 64 c)).toNat = j :=
     (sub_lit _ _ (by show c ≤ (m.regs.getXReg R.c).toNat; omega)).trans
       (by show (m.regs.getXReg R.c).toNat - c = j; omega)
   simp only [SBool.eval, Sym.eval, Env.ofMachine_regs, CmpOp.apply, low_W64,
     BitVec.ult, Bus.beq_toNat, hsub, BitVec.toNat_ofNat,
-    Nat.mod_eq_of_lt (show 207 - c < 2 ^ 64 by omega)]
-  by_cases he : j = 207 - c
+    Nat.mod_eq_of_lt (show 259 - c < 2 ^ 64 by omega)]
+  by_cases he : j = 259 - c
   · simp [he]
-  · simp [he, show j < 207 - c by omega]
+  · simp [he, show j < 259 - c by omega]
 
 omit [Host] in
-private theorem flag_length : (NativeRustcVm.Data.Item.keccakVirtual).bytes.length = 208 := by
+private theorem flag_length : (NativeRustcVm.Data.Item.keccakVirtual).bytes.length = 260 := by
   decide +kernel
 
 omit [Host] in
-private theorem flag_byte {c : Nat} (hc : c < 208) :
+private theorem flag_byte {c : Nat} (hc : c < 260) :
     (NativeRustcVm.Data.Item.keccakVirtual).bytes[c]'(by rw [flag_length]; exact hc) =
       if isVirtualColumn c then 1 else 0 := by
   have hc' : c < columnCount := by rw [NativeVm.Math.Layout.columnCount_eq]; exact hc
@@ -73,7 +73,7 @@ private theorem rodata_byte {m : MachineData} {t : NativeRustcVm.Data.Item} {c :
 
 /-- Read the flag. Only the nonvirtual branch can call `push_claim`. -/
 private theorem flag (L : LB k R i js je) (hpre : TableColumnClaimsPre ev cs m0)
-    {m : MachineData} (h : LoopAt R ev cs m0 i j m) (hc : globalColumnBasesW.getD i 0 + j < 208)
+    {m : MachineData} (h : LoopAt R ev cs m0 i j m) (hc : globalColumnBasesW.getD i 0 + j < 260)
     (hreal : ∀ m', LoopAt R ev cs m0 i j m' →
       isVirtualColumn (globalColumnBasesW.getD i 0 + j) = false →
       Eventually (step1 Host.exe) Q ⟨m', Host.addrOf (k + L.jp)⟩)
@@ -132,7 +132,7 @@ private theorem flag (L : LB k R i js je) (hpre : TableColumnClaimsPre ev cs m0)
 
 /-- The scan's byte index is within the virtual-column table. -/
 private theorem scan (L : LB k R i js je) (hpre : TableColumnClaimsPre ev cs m0)
-    {m : MachineData} (h : LoopAt R ev cs m0 i j m) (hc : globalColumnBasesW.getD i 0 + j < 208)
+    {m : MachineData} (h : LoopAt R ev cs m0 i j m) (hc : globalColumnBasesW.getD i 0 + j < 260)
     (cont : ∀ m', LoopAt R ev cs m0 i j m' →
       Eventually (step1 Host.exe) Q ⟨m', Host.addrOf (k + L.jv)⟩) :
     Eventually (step1 Host.exe) Q ⟨m, Host.addrOf (k + js)⟩ := by
@@ -317,7 +317,7 @@ theorem loop (hpush : PushSpec) (L : LB k R i js je) (hpre : TableColumnClaimsPr
   | zero => intro j m h hj; omega
   | succ n ih =>
     intro j m hlen hj h
-    have hc : globalColumnBasesW.getD i 0 + j < 208 := by
+    have hc : globalColumnBasesW.getD i 0 + j < 260 := by
       have := base_le i
       have : (valsOf ev i).size ≤ 189 := vals_le hpre.2.2.1 hi
       omega

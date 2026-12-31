@@ -155,7 +155,7 @@ theorem sum_range_pairs {M : Type} [AddCommMonoid M] (f : ℕ → M) (n : ℕ) :
 
 /-- Two digits' constants are their byte's. -/
 theorem slEncConst_pair (g : ℕ) {a b : ℕ} (hb : b < 16) :
-    wordN (slEncConst (2 * g) a) + wordN (slEncConst (2 * g + 1) b) = eOfNat192 ((16 * a + b) * 2 ^ (8 * g)) := by
+    wordN (slEncConst (2 * g) a) + wordN (slEncConst (2 * g + 1) b) = Value.eOfNat192 ((16 * a + b) * 2 ^ (8 * g)) := by
   have e0 : slEncConst (2 * g) a = 2 ^ (8 * g) * (2 ^ 4 * a) := by
     rw [slEncConst, show 2 * g / 2 = g by omega, show 2 * g % 2 = 0 by omega, pow_add]
     ring
@@ -163,6 +163,7 @@ theorem slEncConst_pair (g : ℕ) {a b : ℕ} (hb : b < 16) :
     rw [slEncConst, show (2 * g + 1) / 2 = g by omega, show (2 * g + 1) % 2 = 1 by omega]
     ring
   rw [e0, e1, wordN_add, xor_mul_two_pow, Value.two_pow_mul_xor hb, wordN_eq, Nat.mul_comm]
+  norm_num
 
 /-- **The encoding's word is the digits' pairs' bytes**. -/
 theorem sl_enc_bytes {d : ℕ → ℕ} (hk : ∀ i < spV, d i < 16)
@@ -232,8 +233,10 @@ theorem sl_digits_sound (hs : Cmd.SatList rd ρ spLayerRef.body) (hctr : ∃ n <
   have hlenM : (wordValue (ρ .m)).length = 20 := length_wordValue _
   have hpl : ((List.range 20).map fun j => UInt8.ofNat (16 * spDigit ρ (2 * j) + spDigit ρ (2 * j + 1))).length =
       20 := by simp
-  have hrow : ρ .enc = valueWord (kstep (thPre (ρ .c0) (ρ .t + wordN spEncType) 0)
-      (wordValue (ρ .m) ++ spCounterBytes (ρ .ctr))) := ((thEnc_iff hlen (spl_counter hctr)).mp henc).2.2
+  have henc' : (thRow (lv .c0) (.add (lv .t) (cn spEncType)) (kn 0) (lv .m) (.add (lv .ctr) (kn (2 ^ 32))) (kn 0)
+      [lv .enc] 0).Sat rd ρ := henc
+  have hrow := ((thEnc_iff (y := .add (lv .ctr) (kn (2 ^ 32))) hlen (spl_counter hctr)).mp henc').2.2
+  simp only [Tm.eval, show word 0 0 = 0 by decide +kernel] at hrow
   have ho := congrArg wordValue (hrow.symm.trans (he.trans (sl_enc_bytes hk fun i h => (heqs i h).2)))
   rw [wordValue_valueWord (length_kstep _ _), wordValue_valueWord hpl, sl_preE hc, kstep] at ho
   refine ⟨?_, sl_digit_sum hk hg hprod htgt, fun i h => ⟨hk i h, (heqs i h).1⟩⟩

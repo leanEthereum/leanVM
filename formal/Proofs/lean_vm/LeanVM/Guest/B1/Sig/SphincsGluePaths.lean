@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Sig.SphincsGluePaths
 
-  The paths' part of `verify_lean_sphincs`'s parts: the windows' arms and the layers' T cells give
-  the premises of `sp_low_path` and `sp_top_path_root`.
+  The paths' part of `verify_lean_sphincs`'s parts: the windows' arms and the layers' words give
+  the premises of `sp_low_arm` and `sp_top_path`.
 -/
 
 module
@@ -17,19 +17,20 @@ import Mathlib.Tactic.IntervalCases
 
 Lower layer `l`'s window takes the arm `spWinArm ρ l`, the leaf of the index's position (`sp_position0`,
 `sp_position1`), and the top layer's three windows' arms are the pieces of the top leaf `I / 2^10`.
-The paths' rows are `sp_low_path` and `sp_top_path_root`, over the layers' T cells (`spg_tcell`) and
-the paths' siblings cut back from `spPathBytes`.
+The paths' rows are `sp_low_arm` and `sp_top_path`, over the layers' words (`spg_tree_cells`) and
+the paths' siblings cut back from `spPathBytes`; the root's word is the key's root (`spRoot_eq`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Core.Value.Keccak
 
 @[expose] public section
 
 variable {rd : Reader} {ρ : SphName → E}
 
-/-- **A lower layer's path climbs** from its leaf slot to the next layer's signed slot. -/
+/-- **A lower layer's path climbs** from its leaf to the value the next layer signs. -/
 theorem spg_low (hs : Cmd.SatList rd ρ sphincsRef) {l : ℕ} (hl : l < 2) :
     Id.run (Sphincs.OverPermutation.climb (m := Id) (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 (spHint ρ).pBytes l
       (Sphincs.position (spIndexOf ρ) l).1) (wordValue (ρ (.leaf l)))
@@ -46,14 +47,14 @@ theorem spg_low (hs : Cmd.SatList rd ρ sphincsRef) {l : ℕ} (hl : l < 2) :
     · rw [sp_position1, hI]; simp only; omega
   have h5 : Sphincs.layerHeights.getD l 0 = 5 := by interval_cases l <;> rfl
   rw [hpos, chunks_spPathBytes, h5]
-  exact sp_low_arm (length_pBytes _) (spg_tcell hs (by omega)) harm
+  exact sp_low_arm (spg_tree_cells hs (by omega)) harm
 
-/-- **The top layer's path climbs** from its leaf slot to the root the digest input's cells hold. -/
+/-- **The top layer's path climbs** from its leaf to the root the hint spells. -/
 theorem spg_top (hs : Cmd.SatList rd ρ sphincsRef) :
     Id.run (Sphincs.OverPermutation.climb (m := Id) (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 (spHint ρ).pBytes 2
       (Sphincs.position (spIndexOf ρ) 2).1) (wordValue (ρ (.leaf 2)))
       (Sphincs.position (spIndexOf ρ) 2).2 (Sphincs.OverPermutation.chunks (spPathBytes ρ 2) HashSig.valueBytes)) =
-      placedBytes (4 : Fin 8) [spDg2.eval ρ, spDg3.eval ρ] := by
+      (spHint ρ).rootBytes := by
   obtain ⟨hl', ht⟩ := sp_layers_arms (sp_ref_parts hs).2.2.2.1
   obtain ⟨hI, -⟩ := sp_hx_pins (sp_ref_parts hs).2.2.2.1
   obtain ⟨a2, h2⟩ := ht 0 (by omega)
@@ -62,7 +63,7 @@ theorem spg_top (hs : Cmd.SatList rd ρ sphincsRef) :
   have p2 := sp_position2 hI
   have a0 := (hl' 0 (by omega)).1
   have a1 := (hl' 1 (by omega)).1
-  have hc := spg_tcell hs (l := 2) (by omega)
+  have hc := spg_tree_cells hs (l := 2) (by omega)
   rw [p2] at hc
   have h5 : Sphincs.layerHeights.getD 2 0 = 20 := rfl
   rw [p2, chunks_spPathBytes, h5]
@@ -71,9 +72,9 @@ theorem spg_top (hs : Cmd.SatList rd ρ sphincsRef) :
     simp only [spWinArms] at a2 a3 a4
     unfold spTopLeaf
     omega
-  have := sp_top_path_root (length_pBytes _) (b0 := spWinArm ρ 2) (b1 := spWinArm ρ 3) (b2 := spWinArm ρ 4)
-    (by simpa [spWinArms] using a2) (by simpa [spWinArms] using a3) hc h2 h3 h4 rfl
-  rw [hleaf] at this
+  have := sp_top_path (b0 := spWinArm ρ 2) (b1 := spWinArm ρ 3) (b2 := spWinArm ρ 4)
+    (by simpa [spWinArms] using a2) (by simpa [spWinArms] using a3) hc h2 h3 h4
+  rw [hleaf, spRoot_eq hs, wordValue_valueWord (length_rootBytes _)] at this
   exact this
 
 end

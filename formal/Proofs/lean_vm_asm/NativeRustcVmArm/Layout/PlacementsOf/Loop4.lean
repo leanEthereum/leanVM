@@ -30,13 +30,13 @@ structure I4 (m0 : MachineData) (j : Nat) (st : MachineData) : Prop where
   body : Bd m0 st
   le : j ≤ 98
   x10 : st.regs.X10.toNat = 8 * (98 - j)
-  x11 : st.regs.X11.toBitVec = fb m0 + BitVec.ofNat 64 (848 + 8 * j)
+  x11 : st.regs.X11.toBitVec = fb m0 + BitVec.ofNat 64 (784 + 8 * j)
   x12 : st.regs.X12 = 1
   x9 : st.regs.X9.toNat = psum (κ m0) j
   x8 : st.regs.X8.toNat = max 16 (log2Ceil (sumF (κ m0) 0))
   x19 : st.regs.X19 = m0.regs.X0
   sizes : ∀ q (h : q < blockList.length),
-    WordAt st.dmem (fb m0 + BitVec.ofNat 64 (848 + 8 * q)) (κ m0 blockList[q]).toUInt64
+    WordAt st.dmem (fb m0 + BitVec.ofNat 64 (784 + 8 * q)) (κ m0 blockList[q]).toUInt64
   pl : ∀ c' < 260, PlacementWAt st.dmem (pp m0 + BitVec.ofNat 64 (24 * c')) (plF (κ m0) c')
 
 end
@@ -76,9 +76,9 @@ theorem mask_toNat (s : Nat) (hs : s < 64) :
     rw [e, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (by omega)]
   omega
 
-/-- The stacked columns' total log-size: at most `44`. -/
+/-- The stacked columns' total log-size: at most `45`. -/
 theorem log2Ceil_sumF_le {κ : Nat → Nat} (hk : ∀ c < 260, κ c ≤ 36) :
-    log2Ceil (sumF κ 0) ≤ 44 := by
+    log2Ceil (sumF κ 0) ≤ 45 := by
   have := sumF_le κ 0 hk
   exact bitLength_le (by omega)
 
@@ -174,19 +174,19 @@ theorem turn4 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {j : Nat}
   -- `b22`: the size
   have hjl : j < blockList.length := by rw [blockList_length]; omega
   have hb1' := hI1.body
-  have f0 := frame_readable hF hb1' (o := 848 + 8 * j) (n := 8) (by omega)
+  have f0 := frame_readable hF hb1' (o := 784 + 8 * j) (n := 8) (by omega)
   have hwf := Arrays.wf_one f0.1 f0.2
-  have hm : Match (Env.ofMachine st1.data [(fb m0 + BitVec.ofNat 64 (848 + 8 * j), 8)]) l22S
+  have hm : Match (Env.ofMachine st1.data [(fb m0 + BitVec.ofNat 64 (784 + 8 * j), 8)]) l22S
       st1.data :=
     match_ofMachine ⟨rfl, nofun, trivial⟩ rfl ⟨by
-      show _ = (fb m0 + BitVec.ofNat 64 (848 + 8 * j)) + BitVec.ofInt 64 0
+      show _ = (fb m0 + BitVec.ofNat 64 (784 + 8 * j)) + BitVec.ofInt 64 0
       rw [Layout.ofInt_zero, BitVec.add_zero]; exact hI1.x11, trivial⟩ trivial trivial trivial
   refine exec_at (infix_of b22_in_code (by simp [b22]) hp) run_b22 hwf hpc2 hm fun st2 hm2 hpc3 ↦ ?_
   have hb2 : Bd m0 st2.data := hb1'.of_block hm hm2 hwf rfl (Arrays.after_eq run_b22 ▸ b22_keep)
   have hd2 : st2.data.dmem = st1.data.dmem := hm2.dmem_eq hwf rfl
   have e2 := Arrays.regs_eq_of hm hm2 [.X8, .X9, .X10, .X12, .X19] rfl
   have hκ := hF.κ_le (lt_of_mem_blockList (List.getElem_mem hjl))
-  have hld : (Env.ofMachine st1.data [(fb m0 + BitVec.ofNat 64 (848 + 8 * j), 8)]).load 0 0 8 =
+  have hld : (Env.ofMachine st1.data [(fb m0 + BitVec.ofNat 64 (784 + 8 * j), 8)]).load 0 0 8 =
       BitVec.ofNat 64 (κ m0 blockList[j]) := by
     rw [Layout.load_word (v := (κ m0 blockList[j]).toUInt64) (by
       simp only [Env.ofMachine_mem0, Arrays.base0, addr_add_zero]; exact hI1.sizes j hjl)]
@@ -242,9 +242,9 @@ theorem turn4 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {j : Nat}
     simp; omega
   · show (st3.data.regs.getXReg .X11).toBitVec = _
     rw [hr3 .X11 rfl, g11]
-    show (fb m0 + BitVec.ofNat 64 (848 + 8 * j)) + BitVec.ofInt 64 8 = _
+    show (fb m0 + BitVec.ofNat 64 (784 + 8 * j)) + BitVec.ofInt 64 8 = _
     rw [show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 from rfl, addr_add_add,
-      show 848 + 8 * j + 8 = 848 + 8 * (j + 1) by omega]
+      show 784 + 8 * j + 8 = 784 + 8 * (j + 1) by omega]
   · rw [show st3.data.regs.X12 = st1.data.regs.X12 from (hr3 .X12 rfl).trans (e2 .X12 (by simp))]
     exact hI1.x12
   · show (st3.data.regs.getXReg .X9).toBitVec.toNat = _
@@ -277,7 +277,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b25Offset)) (hI : I4 m0 98 st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf m0 ∧ PlacementsOfPost m0 s.data) st := by
   have hk36 : ∀ c < 260, κ m0 c ≤ 36 := fun _ hc ↦ hF.κ_le hc
-  have hL44 := log2Ceil_sumF_le hk36
+  have hL45 := log2Ceil_sumF_le hk36
   have hsF := sumF_le (κ m0) 0 hk36
   set L := log2Ceil (sumF (κ m0) 0) with hL
   set sl := max 16 L with hsl

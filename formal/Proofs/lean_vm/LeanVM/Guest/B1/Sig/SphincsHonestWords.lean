@@ -8,7 +8,6 @@ module
 
 public import LeanVM.Guest.B1.Sig.SpValues
 public import LeanVM.Guest.B1.Sig.SpDigestBits
-public import LeanVM.Guest.B1.Sig.ClaimHint
 import LeanVM.Protocol.KeccakHash
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
@@ -354,7 +353,7 @@ theorem h4_eval {ρ : SphName → E} (hh : ∀ i < 13, ρ (.h i) = shHintE pk m 
   show shPn pk 4 = _
   omega
 
-theorem p4_lt : leNat (shP pk) / 2 ^ 128 < 2 ^ 32 := by
+theorem shP4_lt : leNat (shP pk) / 2 ^ 128 < 2 ^ 32 := by
   rw [shP_num (pk := pk)]
   have h0 := shPn_lt (pk := pk) 0
   have h1 := shPn_lt (pk := pk) 1

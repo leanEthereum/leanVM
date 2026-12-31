@@ -6,12 +6,12 @@ from sigseed import sig, cell, num, run, ex, lt
 CAPE = 2 ** 62
 
 # its values' exponent bounds, the products naming one, the orders `e(x) <= e(y) + c`, the cursors in its stream
-# with room for `208` words (`CoreMode.vsPows`, `vsMuls`, `vsLes`, `vsCurs`), as its Lean data says
+# with room for `vsCursRoom` words (`CoreMode.vsPows`, `vsMuls`, `vsLes`, `vsCurs`), as its Lean data says
 VS_POWS = {v: (lo, hi) for v, lo, hi in lean_def('verify_sub', 'Fam', 'vsPows')}
 VS_MULS = {ab: x for ab, x in lean_def('verify_sub', 'Fam', 'vsMuls')}
 VS_LES = lean_def('verify_sub', 'Fam', 'vsLes')
 VS_CURS = lean_def('verify_sub', 'Fam', 'vsCurs')
-VS_STREAM, VS_ROOM = val('verify_sub', 'stream'), 208
+VS_STREAM, VS_ROOM = val('verify_sub', 'stream'), lean_def('verify_sub', 'Fam', 'vsCursRoom')
 
 # its contract: the exponent table at `g_squares` (frame cell 7) that `exponent_tables` writes (`expTabN` words, and its
 # words below `g_squares`), which it reads and holds at return; `defer_out` (frame cell 8) written
@@ -73,7 +73,7 @@ _STREAM = ((((VS_STREAM, 1),), 0), 1, ('num', 0), ('num', 4096))
 
 def vs_room(q):
     """`CoreMode.vsRoom`: a run `x·y^e·g^o·g^(S·[lo, hi))` from a cursor `x` (`VS_CURS`), `y` (if any) and a value
-    bound `hi` of `VS_POWS`: its last index's bound `o + e·b_y + S·(b_hi - 1)` past the cursor, if below `208`; else
+    bound `hi` of `VS_POWS`: its last index's bound `o + e·b_y + S·(b_hi - 1)` past the cursor, if below `vsCursRoom`; else
     None."""
     (bs, off), S, lo, hi = q
     if len(bs) == 1 and bs[0][0] in VS_CURS and bs[0][1] == 1:

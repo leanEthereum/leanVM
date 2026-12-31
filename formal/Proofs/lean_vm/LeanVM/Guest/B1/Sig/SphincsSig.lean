@@ -22,10 +22,9 @@ hint's.
 
 Every byte of the signature is a hinted word's (`spSigBytes`), in the statement's layout
 (`Sphincs.OverPermutation.verifyBytes`): `R` (`rnd[0]`'s sixteen bytes, then the four bytes of `rnd[1]`, a word of
-`K`); per FORS tree its hinted secret and siblings; per layer, from the bottom up, its counter
-(`ctr[j]` in the exponent), its chains' values and its siblings. A layer's counter and chains are
-names of its `sp_layer` call (`ρl l`): a chain's value is its hinted start, or, at its top digit,
-its end: in the key's `vals` slot for the first two chains, else in the key's grid.
+`K`); per FORS tree its hinted secret and siblings; per layer, from the bottom up, its counter (`ctrs[l]`),
+its chains' values and its siblings. A layer's chains are names of its `sp_layer` call (`ρl l`): a chain's
+value is its hinted start, or, at its top digit, its end, in the key's stream.
 -/
 
 namespace LeanVM.Guest.B1.Sig

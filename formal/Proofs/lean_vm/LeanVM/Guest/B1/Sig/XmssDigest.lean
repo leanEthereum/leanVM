@@ -135,7 +135,7 @@ theorem digest_cells (c : XmssWords ρ h rn e) {msg : HashSig.Message} (hm : msg
     (T := tailNum (e % 256) (e / 2 ^ 8 % 256) (e / 2 ^ 16 % 256) (e / 2 ^ 24 % 256))
   have hf0 : wordN (guest_const% LX_FRAME0) = word (2 ^ 32 * 1701581312) 0 := by norm_num [wordN]
   have hf : wordN (guest_const% LX_FRAME) = cellOf 3547239273752718945 212436070454 := by
-    norm_num [wordN, cellOf, word]
+    norm_num [wordN, cellOf, word, K.ofBits_zero]
   have hcells : ([xRnd 0, xDg1, xDg2, xDg3, cn (guest_const% LX_FRAME), xDg5, xDg6, xDg7, kClose] :
       List (Tm XName)).map (Tm.eval ρ) =
       [ρ (.rnd 0), gdg1 (fun i ↦ ρ (.h i)) (ρ (.rnd 1)), gdg2 fun i ↦ ρ (.h i),
@@ -165,8 +165,6 @@ theorem digest_cells (c : XmssWords ρ h rn e) {msg : HashSig.Message} (hm : msg
     cellBytes_cellOf (by norm_num) (by norm_num), leBytes_tailNum h0 h1 h2 h3,
     ← xorRate_pad (R := digestPad) (by rw [hlen]; norm_num) (by rw [hlen]; decide), hin, hbe]
   congr 1
-  simp only [cellsBytes_cons, cellsBytes_nil, List.append_nil, cellBytes_close_digest, digestPad, List.append_assoc]
-  rfl
 
 /-- **The digest's row**: it holds exactly when `rnd[0]` is a cell and `digest[0]` is the hash of
 `R ‖ P ‖ root ‖ FRAME ‖ M ‖ BE_32(e)`, `R` being `rnd`'s bytes. -/
@@ -181,25 +179,25 @@ theorem digest_row (c : XmssWords ρ h rn e) {msg : HashSig.Message} (hm : msg.b
     rfl
   -- the cells but `rnd[0]` are sums of words with zero top limbs
   have ht : (∀ x ∈ ([xRnd 0, xDg1, xDg2, xDg3, cn (guest_const% LX_FRAME), xDg5, xDg6, xDg7, kClose] :
-      List (Tm XName)).map (Tm.eval ρ), x.limb 2 = 0) ↔ (ρ (.rnd 0)).limb 2 = 0 := by
+      List (Tm XName)).map (Tm.eval ρ), x.limb 2 = 0) ∧ (word (2 ^ 63) 0).limb 1 = 0 ↔ (ρ (.rnd 0)).limb 2 = 0 := by
     obtain ⟨e1, e2, e3, e5, e6, e7⟩ := c.words.gdg_eq c.ok c.rn_lt (f := 1701581312)
       (T := tailNum (e % 256) (e / 2 ^ 8 % 256) (e / 2 ^ 16 % 256) (e / 2 ^ 24 % 256))
     have hf0 : wordN (guest_const% LX_FRAME0) = word (2 ^ 32 * 1701581312) 0 := by norm_num [wordN]
     simp only [List.map_cons, List.map_nil, List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true,
       and_true]
-    refine ⟨fun h ↦ h.1, fun h0 ↦ ⟨h0, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩
+    refine ⟨fun h ↦ h.1.1, fun h0 ↦ ⟨⟨h0, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, by decide +kernel⟩⟩
     · exact (congrArg (E.limb · 2) e1).trans rfl
     · exact (congrArg (E.limb · 2) e2).trans rfl
     · exact (congrArg (E.limb · 2) ((congrArg (gdg3 _) hf0).trans e3)).trans rfl
-    · decide +kernel
+    · exact (by decide +kernel : (wordN (guest_const% LX_FRAME)).limb 2 = 0)
     · exact (congrArg (E.limb · 2) e5).trans rfl
     · exact (congrArg (E.limb · 2) e6).trans rfl
     · exact (congrArg (E.limb · 2) ((congrArg (gdg7 _) c.tail_eval).trans e7)).trans rfl
-    · decide +kernel
+    · exact (by decide +kernel : (word (2 ^ 63) 0).limb 2 = 0)
   have hrow := evenRow_iff (w := .value) (outs := [ρ .dig])
     (cells := ([xRnd 0, xDg1, xDg2, xDg3, cn (guest_const% LX_FRAME), xDg5, xDg6, xDg7, kClose] :
       List (Tm XName)).map (Tm.eval ρ)) rfl
-  rw [ht, c.digest_cells hm, keccakWrites_value, ← hh] at hrow
+  rw [show (_ : List E).getD 8 0 = word (2 ^ 63) 0 from rfl, ht, c.digest_cells hm, keccakWrites_value rfl, ← hh] at hrow
   exact ⟨fun h ↦ hrow.mp h.2.2, fun h ↦ ⟨rfl, rfl, hrow.mpr h⟩⟩
 
 end XmssWords

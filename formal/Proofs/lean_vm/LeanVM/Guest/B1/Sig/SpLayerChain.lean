@@ -37,11 +37,12 @@ theorem sl_chain_end {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : SpCells (
   unfold spChainValue
   by_cases h15 : spDigit ρ i = 15
   · rw [ite_eq_left h15, h15]
-    rfl
+    exact sp_chain_kWalk hc.len l tree leaf i 0 15 _ (length_streamValue _ _)
   · rw [ite_eq_right h15]
     have hd : spDigit ρ i < spSteps := by simp only [spSteps]; omega
-    have h := ((wotsChain_iff (pre := fun j => P ++ HashSig.address l tree
-      Sphincs.OverPermutation.AddressType.chain leaf i j) hd (fun j _ => hc.holds_chain hi j)
+    have h := ((wotsChain_iff (rd := rd) (ρ := ρ) (c0 := lv .c0) (tc := lv .t) (val := slVal i (spDigit ρ i))
+      (st := fun k => lv (.st k)) (pre := fun j => P ++ HashSig.address l tree
+        Sphincs.OverPermutation.AddressType.chain leaf i j) hd (fun j _ => hc.holds_chain hi j)
       (fun j _ => hc.pre_chain hi j)).mp hs).2.2
     have e := sp_chain_kWalk hc.len l tree leaf i (15 - spDigit ρ i) (spDigit ρ i) (wordValue (ρ (.start i)))
       (length_wordValue _)

@@ -32,6 +32,8 @@ inductive CcdName where
   | res (br j : ℕ)
   /-- Cell `j` of the empty message's blocks' states. -/
   | run (j : ℕ)
+  /-- The halves of the cells two blocks share: cell `j` of them `half (2 j)` and `half (2 j + 1)`. -/
+  | half (j : ℕ)
   deriving DecidableEq
 
 instance : Coded CcdName where
@@ -48,6 +50,7 @@ instance : Coded CcdName where
     | .d1 => 9
     | .res br j => 4 * j + 10 + br
     | .run j => 4 * j + 12
+    | .half j => 4 * j + 13
 
 /-- The walk `f` in branch `br`, its digest returned. -/
 def ccdWalk (br : ℕ) (f : FnId) : List (Cmd CcdName) :=

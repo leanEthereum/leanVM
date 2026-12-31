@@ -10,6 +10,8 @@ public import LeanVM.Guest.B1.Sig.SpLayerRef
 public import LeanVM.Guest.B1.Sig.Codeword
 public import LeanVM.Guest.B1.Sig.ThRow
 public import LeanVM.Guest.B1.Sig.SharedSpp
+import LeanVM.Core.Value.Tower
+import Mathlib.Tactic.NormNum
 
 /-!
 # What `sp_layer` reads off its names

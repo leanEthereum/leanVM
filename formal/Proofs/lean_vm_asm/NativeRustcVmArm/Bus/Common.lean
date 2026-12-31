@@ -23,6 +23,10 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring
 
 public section
 
+theorem allOf_of {α : Type} {P : α → Prop} : ∀ {l : List α}, (∀ a ∈ l, P a) → AllOf P l
+  | [], _ => trivial
+  | a :: _, h => ⟨h a (List.mem_cons_self ..), allOf_of fun b hb ↦ h b (List.mem_cons_of_mem _ hb)⟩
+
 /-! ## The entry -/
 
 /-- The entry's environment: region 0 the `F` bytes below SP. -/

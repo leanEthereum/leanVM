@@ -191,7 +191,7 @@ private theorem etListK_eq : etListK = etListN.map K.ofBits := by
   rfl
 
 /-- The table's words, by offset, as the compiler folds them. -/
-kernel_lit etWordsN : List ℕ := etListN
+kernel_lit compiled etWordsN : List ℕ := etListN
 
 theorem length_etWordsN : etWordsN.length = 238 := by decide +kernel
 
