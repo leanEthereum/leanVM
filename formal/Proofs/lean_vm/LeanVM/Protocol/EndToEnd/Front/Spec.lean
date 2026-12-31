@@ -138,7 +138,7 @@ theorem errE_eq (L d : ℕ) : (L : ℝ≥0∞) * KeccakGkr.errE d = ((L * d : �
   rw [KeccakGkr.errE, ← div_eq_mul_inv, mul_div_card]
 
 /-- The Keccak phase's lead: the batching challenge and the segment challenge. -/
-noncomputable abbrev keccakLead (L : ℕ) : ℝ≥0∞ := (L : ℝ≥0∞) * KeccakGkr.errE 102
+noncomputable abbrev keccakLead (L : ℕ) : ℝ≥0∞ := (L : ℝ≥0∞) * KeccakGkr.errE 162
 
 /-! ## The bus's depth -/
 
