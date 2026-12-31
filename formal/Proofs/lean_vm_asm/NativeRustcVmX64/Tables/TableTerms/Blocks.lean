@@ -132,21 +132,21 @@ theorem wf_tab (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {
   rw [List.mem_singleton] at hx; subst hx; exact ⟨hm, hnw⟩
 
 theorem wf_ev (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {d : MachineData}
-    (hk : Kept m0.dmem d.dmem) {ret : BitVec 64} : (E m0 d [(evi m0 i, 5296)] ret).WF := by
+    (hk : Kept m0.dmem d.dmem) {ret : BitVec 64} : (E m0 d [(evi m0 i, 5272)] ret).WF := by
   have e := evi_out h hi
   refine frame_wf' (Pre.stack h) (by rw [N_eq]; omega) hk (fun x hx ↦ ?_)
     (List.pairwise_pair.mpr (frame_ap h e.2.2.2.2.1))
   rw [List.mem_singleton] at hx; subst hx; exact ⟨e.1, e.2.1⟩
 
 theorem form_rin (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) :
-    ReadIn m0 (fA m0 + BitVec.ofNat 64 (61080 * i)) 61080 N (wsL m0) :=
+    ReadIn m0 (fA m0 + BitVec.ofNat 64 (60888 * i)) 60888 N (wsL m0) :=
   rin_sub (Pre.fs h) (by
-    rw [show formsBytes = 366480 by decide +kernel]
+    rw [show formsBytes = 365328 by decide +kernel]
     omega)
 
 theorem wf_form (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {d : MachineData}
     (hk : Kept m0.dmem d.dmem) {ret : BitVec 64} :
-    (E m0 d [(fA m0 + BitVec.ofNat 64 (61080 * i), 61080)] ret).WF := by
+    (E m0 d [(fA m0 + BitVec.ofNat 64 (60888 * i), 60888)] ret).WF := by
   have e := form_rin h hi
   refine frame_wf' (Pre.stack h) (by rw [N_eq]; omega) hk (fun x hx ↦ ?_)
     (List.pairwise_pair.mpr (frame_ap h e.2.1))
