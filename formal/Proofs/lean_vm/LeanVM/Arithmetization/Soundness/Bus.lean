@@ -17,8 +17,8 @@ import Mathlib.Tactic.IntervalCases
 # The bus of a satisfying witness
 
 At leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d` and Clean pin `b41c196b`. Specification
-§6 (`doc/leanvm/body/06-bus-interactions.tex`; the state boundary §6.1, the seed and finalize
-flushes of §6.2, the bytecode blocks of §6.4): the messages a witness of `SatisfiedBy` puts on
+§sec:omc (`doc/leanvm/body/04-leanvm-arithmetization.tex`; the state boundary §sec:state, the seed and finalize
+flushes of §sec:lookup, the bytecode blocks of §sec:bytecode): the messages a witness of `SatisfiedBy` puts on
 each channel. No balance is used here. The two blocks' rows are pinned by the witness itself: their
 fixed columns and the derived prover data (`IndexColumnsAreRowIndices`, `SeedRowsAreTheImage`,
 `BytecodeRowsAreTheProgram`, theorems of `Statement`).
@@ -49,7 +49,7 @@ the components' assumptions (`OpRecs`), which the memory channel takes from the 
   first of the witness's interactions, and its pulls are on the state and memory pull channels like
   any row's.
 * The blocks' rows are not read off the prover data: the prover data is derived from them, the
-  memory block's index column is the row index (§6.5, a fixed column) and its words the image's,
+  memory block's index column is the row index (§sec:idxcol, a fixed column) and its words the image's,
   the bytecode block's entries the public program's (fixed columns).
 -/
 
@@ -225,15 +225,15 @@ namespace SatisfiedByB
 
 variable {input : PublicInput} {w : EnsembleWitness (leanIsaEnsemble prog κ)}
 
-/-- The memory block's index column is the row index (§6.5): a fixed column. -/
+/-- The memory block's index column is the row index (§sec:idxcol): a fixed column. -/
 theorem index_columns (h : SatisfiedByB prog input w) : IndexColumnsAreRowIndices w :=
   indexColumnsAreRowIndices w (lt_of_le_of_lt h.caps.logMem_le_maxLogMem (by decide))
 
-/-- The memory block's rows are the image (§6.2): the image is derived from them. -/
+/-- The memory block's rows are the image (§sec:lookup): the image is derived from them. -/
 theorem seed_rows (h : SatisfiedByB prog input w) : SeedRowsAreTheImage w :=
   seedRowsAreTheImage w h.caps.logMem_le_maxLogMem
 
-/-- The bytecode block's rows are the program's (§8.6): fixed columns. -/
+/-- The bytecode block's rows are the program's (§sec:e2e-unrolled): fixed columns. -/
 theorem bytecode_rows (_ : SatisfiedByB prog input w) : BytecodeRowsAreTheProgram prog w :=
   bytecodeRowsAreTheProgram w
 
@@ -470,7 +470,7 @@ theorem opPairs_length_le {input : PublicInput} {w : EnsembleWitness (leanIsaEns
     _ ≤ 6 * 2 ^ 30 := Nat.mul_le_mul_right _ h6
 
 /-- The rows of the six tables read at most `30 · 6 · 2^30` cells, so with the verifier's two
-reads there are fewer than `2^64 - 1`: the read bound of specification Lemma 6.3, derived from
+reads there are fewer than `2^64 - 1`: the read bound of specification Lemma `lem:invcnt`, derived from
 the caps. -/
 theorem opReads_length_lt {input : PublicInput} {w : EnsembleWitness (leanIsaEnsemble prog κ)}
     (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec} (hf : OpRecs w f) :

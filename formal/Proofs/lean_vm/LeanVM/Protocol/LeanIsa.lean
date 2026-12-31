@@ -40,7 +40,7 @@ bytecode finalize count `BYTECODE_FINAL_COUNTERS` at `2^prog.logSize`; the Kecca
 log-heights, each `Component.toM3` of its Clean component with leanISA's separators, directions and
 counted channels (`channelSep`, `channelDir`, the memory and bytecode pulls), and the constraint
 pair of a component with `assert` expressions: its constraints pushed and zeros pulled under
-`consSep` (§6, "Constraints", `sec:constraints`; only `JUMP` has any). The first three are column
+`consSep` (§sec:constraints; only `JUMP` has any). The first three are column
 groups: no flush or count, so the table sumcheck never visits them.
 
 **The bus.** The opcode tables' flushes, and eight boundary blocks equal to the interactions of

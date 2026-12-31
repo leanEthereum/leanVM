@@ -4,8 +4,8 @@ import LeanVM.Arithmetization.Channels
 import LeanVM.Semantics.Lemmas
 import Clean.Air.Balance
 import LeanVM.Arithmetization.Tables.Xor
-import LeanVM.Arithmetization.Tables.MulNative
-import LeanVM.Arithmetization.Tables.SetConstant
+import LeanVM.Arithmetization.Tables.GfMul
+import LeanVM.Arithmetization.Tables.Set
 import LeanVM.Arithmetization.Tables.Deref
 import LeanVM.Arithmetization.Tables.Jump
 import LeanVM.Arithmetization.Tables.Keccak
@@ -52,7 +52,7 @@ bProg`, the per-row reading of `BytecodeRowsAreTheProgram`, unstated by the bloc
 `memRowOf`/`bytecodeRowOf` builds from the image or the program alone is the honest row and
 satisfies the constraints `main` emits (`mem_word_complete`, `bytecode_entry_complete`), with
 any finalize count, `0` included, since nothing checks the finalize counts (specification
-§6.2). Rejections use actual rows and the blocks' own theorems: a changed limb, the address `0`
+§sec:lookup). Rejections use actual rows and the blocks' own theorems: a changed limb, the address `0`
 and an address past the image fail `MemSpec` and hence the constraints in
 every environment over the data (read back through `soundness`); a nonzero spare slot
 fails `BytecodeDecodes` the same way, over any data; a
@@ -124,7 +124,7 @@ example (r : Var BytecodeRow K) : (bytecodeTable.main r).operations 0 =
   rfl
 
 /-- The verifier of `prog`: push `(1, 1)`, pull `(prog.pcFinal, 1)`, both constants, on the state
-pair (specification §6.1; `layout.rs`), then per cell `g^x`, `x < 2`, pull `(g^x, 1, in_x)` and
+pair (specification §sec:state; `layout.rs`), then per cell `g^x`, `x < 2`, pull `(g^x, 1, in_x)` and
 push `(g^x, g, in_x)` on the memory pair (`sec:memchan`). -/
 example (prog : LeanIsaProgram) (pi : Var PublicIO K) :
     ((leanIsaVerifier prog).main pi).operations.interactions =
@@ -187,7 +187,7 @@ def memRow1 : MemRow K := ⟨#v[K.ofBits 4, K.ofBits 5, K.ofBits 6], addressOfIn
 /-- The honest row is bound to the image. -/
 theorem memRow1_spec : MemSpec memRow1 bData := ⟨read_at 1 #v[K.ofBits 4, K.ofBits 5, K.ofBits 6]⟩
 
-/-- Nothing checks the finalize count (specification §6.2): the same row with count `0` is
+/-- Nothing checks the finalize count (specification §sec:lookup): the same row with count `0` is
 bound too. -/
 example : MemSpec { memRow1 with cntFin := 0 } bData :=
   ⟨read_at 1 #v[K.ofBits 4, K.ofBits 5, K.ofBits 6]⟩
@@ -284,10 +284,10 @@ example (data : ProverData K) : ConstraintsHold.Completeness (rowEnv data)
 
 /-- A changed opcode: the row still decodes, so the block accepts it, its `Spec` naming no
 program (leanVM's block carries the program as public columns it does not check) … -/
-def bcRow0' : BytecodeRow K := { bcRow0 with opcode := Opcode.mulNative.busCode }
+def bcRow0' : BytecodeRow K := { bcRow0 with opcode := Opcode.gfmul.busCode }
 
 example : BytecodeDecodes bcRow0' :=
-  ⟨.mulNative (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4), by decide +kernel⟩
+  ⟨.gfmul (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4), by decide +kernel⟩
 
 /-- … and it is not the program's: `BytecodeBindings bProg` rejects it, as the block's fixed entry
 columns do (below), never its circuit. -/
@@ -358,9 +358,9 @@ end LeanVMTests.Arithmetization.Boundary
 ## The bus channels
 
 A classic test for kernel evaluation. The six channels' separators and directions are pinned
-against specification §5.1 and `tables.rs`, the three element orders against §6.1, §6.2,
-§6.4 and the flush builders of `tables.rs`, on literal messages, and the sixteen-slot
-tuples against §5.1. The read gadgets are checked to emit a `pull` then a `push` with the count
+against specification §sec:m3 and `tables.rs`, the three element orders against §sec:state, §sec:lookup,
+§sec:bytecode and the flush builders of `tables.rs`, on literal messages, and the sixteen-slot
+tuples against §sec:m3. The read gadgets are checked to emit a `pull` then a `push` with the count
 advanced by `g`. `imageOf` is read off a two-row prover data, which is `WellShapedData`, and a
 correct memory read satisfies `MemPull.Guarantees` while a wrong word does not; a three-row
 store and the empty store are shown truncated and not well shaped. The bytecode guarantee is
@@ -377,7 +377,7 @@ balance, a pull alone does not.
 
 namespace LeanVMTests.Arithmetization
 
-/-! ### Separators and directions (specification §5.1; `tables.rs`) -/
+/-! ### Separators and directions (specification §sec:m3; `tables.rs`) -/
 
 #guard channelSep StatePull.toRaw = addressOfIndex 0
 #guard channelSep StatePush.toRaw = addressOfIndex 0
@@ -418,7 +418,7 @@ def foreign : RawChannel K where
 #guard channelDir foreign = .push
 example : channelSep foreign ≠ channelSep MemPull.toRaw := by decide +kernel
 
-/-! ### Element orders (specification §6.1, §6.2, §6.4; `tables.rs`) -/
+/-! ### Element orders (specification §sec:state, §sec:lookup, §sec:bytecode; `tables.rs`) -/
 
 def st : Registers K := ⟨addressOfIndex 3, addressOfIndex 5⟩
 def mm : MemMsg K := ⟨addressOfIndex 3 * addressOfIndex 5, addressOfIndex 2, #v[K.ofBits 7, K.ofBits
@@ -453,7 +453,7 @@ example : (toElements Registers.initial).toList = [1, 1] := by
   rw [regs_toElements]
   rfl
 
-/-! ### The sixteen-slot tuples (specification §5.1) -/
+/-! ### The sixteen-slot tuples (specification §sec:m3) -/
 
 #guard (busTuple StatePull.toRaw (toElements st).toList).toList =
   [1, addressOfIndex 3, addressOfIndex 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
@@ -472,7 +472,7 @@ example : (busTuple MemPull.toRaw (toElements mm).toList)[0] = g ∧
   simp only [busTuple_getElem, memMsg_toElements]
   decide +kernel
 
-/-! ### The read gadgets (specification §6.2 "Flush rules") -/
+/-! ### The read gadgets (specification §sec:lookup "Flush rules") -/
 
 /-- `memRead` is a `pull` then a `push`, the count advanced by `g`. -/
 example (a c : Expression K) (v : Vector (Expression K) 3) :
@@ -737,7 +737,7 @@ what the witness programs compute (`jump_env_iff`); Clean's array generator `Cir
 computes the same two values (`#guard`, compiled).
 
 Rejections use actual rows and the tables' own theorems: a changed input limb (`XOR`,
-`MUL_NATIVE`), a changed immediate (`SET_CONSTANT`, which the cell does not hold), a target cell
+`GFMUL`), a changed immediate (`SET`, which the cell does not hold), a target cell
 holding another word than the local cell (`DEREF`), and a wrong output cell in the image (`KECCAK`)
 fail the constraints `main` emits in every environment over the data, read
 back through each table's `soundness`; the two `JUMP` residuals reject the wrong witness `b = 1`
@@ -748,7 +748,7 @@ boundary tests reject it at the block. The `KECCAK` boundary: a row whose output
 but canonical word, consistently in row and image, is bound and fails `KeccakRowValid`, the
 component's assumption, which the Keccak reduction (the verifier's GKR over the rounds) enforces.
 
-The `MUL_NATIVE` row reproduces the Rust verifier's `E` product of two three-limb words from the
+The `GFMUL` row reproduces the Rust verifier's `E` product of two three-limb words from the
 nine-product coordinates, and the `KECCAK` row the first
 permutation of the executor's `keccak_permutes_in_both_layouts` (`cpu/mod.rs` at leanVM
 `4af2cddd`), its output words of Keccak-f[1600] as the pinned verifier's `keccak_f`
@@ -919,12 +919,12 @@ example (get : ℕ → K) :
   rw [show xorRow'.fp * xorRow'.oA = 1 * addressOfIndex 2 from rfl, one_mul, read_at 2 #v[x0, x1, x2]] at hA
   exact absurd (Option.some.inj hA) (by decide +kernel)
 
-/-! ### `MUL_NATIVE` -/
+/-! ### `GFMUL` -/
 
 /-- The four-product coordinates of the Rust operands are the Rust product. -/
 example : E.ofLimbs xyLanes[0] xyLanes[1] xyLanes[2] = mulXY := by decide +kernel
 
-/-- The honest `MUL_NATIVE` row at `pc = g^1`. -/
+/-- The honest `GFMUL` row at `pc = g^1`. -/
 def mulRow : MulRow K :=
   ⟨addressOfIndex 1, 1, addressOfIndex 2, addressOfIndex 3, addressOfIndex 5, #v[x0, x1, x2], #v[y0,
       y1, y2], 1, 1, 1, 1⟩
@@ -939,7 +939,7 @@ theorem mul_bindings : MulBindings (imageOf tabData).2 mulRow := by
 /-- `MulSpec` on the honest row, through the product of the Rust vectors. -/
 theorem mul_spec : MulSpec mulRow ⟨g * addressOfIndex 1, 1⟩ tabData :=
   ⟨mul_bindings, by
-    show execute (imageOf tabData).2 ⟨addressOfIndex 1, 1⟩ (.mulNative (addressOfIndex 2)
+    show execute (imageOf tabData).2 ⟨addressOfIndex 1, 1⟩ (.gfmul (addressOfIndex 2)
         (addressOfIndex 3) (addressOfIndex 5)) =
       some ⟨g * addressOfIndex 1, 1⟩
     simp only [execute, executeWith, one_mul, read_at 2 #v[x0, x1, x2], read_at 3 #v[y0, y1, y2],
@@ -964,16 +964,16 @@ example (get : ℕ → K) :
   rw [show mulRow'.fp * mulRow'.oB = 1 * addressOfIndex 3 from rfl, one_mul, read_at 3 #v[y0, y1, y2]] at hB
   exact absurd (Option.some.inj hB) (by decide +kernel)
 
-/-! ### `SET_CONSTANT` -/
+/-! ### `SET` -/
 
-/-- The honest `SET_CONSTANT` row at `pc = g^2`: the immediate `7 + 8·y + 9·y²` at `g^6`. -/
+/-- The honest `SET` row at `pc = g^2`: the immediate `7 + 8·y + 9·y²` at `g^6`. -/
 def setRow : SetRow K := ⟨addressOfIndex 2, 1, addressOfIndex 6, #v[K.ofBits 7, K.ofBits 8, K.ofBits 9], 1, 1⟩
 
-/-- `SetSpec` on the honest row: `SET_CONSTANT g^6 (7 + 8·y + 9·y²)` executes, the cell holding
+/-- `SetSpec` on the honest row: `SET g^6 (7 + 8·y + 9·y²)` executes, the cell holding
 the immediate. -/
 theorem set_spec : SetSpec setRow ⟨g * addressOfIndex 2, 1⟩ tabData :=
   ⟨by
-    show execute (imageOf tabData).2 ⟨addressOfIndex 2, 1⟩ (.setConstant (addressOfIndex 6) (E.ofLimbs (K.ofBits 7) (K.ofBits 8) (K.ofBits 9))) =
+    show execute (imageOf tabData).2 ⟨addressOfIndex 2, 1⟩ (.set (addressOfIndex 6) (E.ofLimbs (K.ofBits 7) (K.ofBits 8) (K.ofBits 9))) =
       some ⟨g * addressOfIndex 2, 1⟩
     simp only [execute, executeWith, one_mul, read_at 6 #v[K.ofBits 7, K.ofBits 8, K.ofBits 9]]
     decide +kernel⟩
