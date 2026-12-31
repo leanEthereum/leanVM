@@ -29,17 +29,25 @@ use fiat_shamir_prover::ProverState;
 use parallel::SendPtr;
 use primitives::cast_slice;
 use primitives::field::{F64, F192};
-use primitives::hash::{OUT_LEN, hash_many_uninit, lanes, shake256_320_hash_many_uninit};
+use primitives::hash::{
+    OUT_LEN, RATE, STATE_LANES, hash_many_from_state_uninit, hash_many_uninit, lanes,
+    shake256_320_hash_many_from_state_uninit, shake256_320_hash_many_uninit, zero_prefix_state,
+};
 
 /// The hash of a tree of `N`-byte digests, of Keccak-f\[1600\] sponges with the rate of Keccak-256, and how a root is
 /// sent.
 ///
 /// # Safety
 ///
-/// [`TreeHash::hash_many`] writes every byte of `out` or panics: the tree reads the digests it was given to write.
+/// [`TreeHash::hash_many`] and [`TreeHash::hash_many_from_state`] write every byte of `out` or panic: the tree reads
+/// the digests it was given to write.
 pub unsafe trait TreeHash<const N: usize>: 'static {
     /// The digest of each `len`-byte input of `data`, `N` bytes each into `out`.
     fn hash_many(data: &[u8], len: usize, out: &mut [MaybeUninit<u8>]);
+
+    /// [`TreeHash::hash_many`] with every sponge starting from `state`, which has absorbed whole blocks
+    /// ([`zero_prefix_state`]).
+    fn hash_many_from_state(data: &[u8], len: usize, state: &[u64; STATE_LANES], out: &mut [MaybeUninit<u8>]);
 
     /// Sends a root, which binds it.
     fn add_root(ps: &mut ProverState, root: &[u8; N]);
@@ -48,10 +56,15 @@ pub unsafe trait TreeHash<const N: usize>: 'static {
 /// leanVM's trees, of Keccak-256.
 pub struct Keccak256;
 
-// SAFETY: `hash_many_uninit` writes every byte of `out`, or panics on inputs of the wrong length.
+// SAFETY: `hash_many_uninit` and `hash_many_from_state_uninit` write every byte of `out`, or panic on inputs of the
+// wrong length.
 unsafe impl TreeHash<OUT_LEN> for Keccak256 {
     fn hash_many(data: &[u8], len: usize, out: &mut [MaybeUninit<u8>]) {
         hash_many_uninit(data, len, out);
+    }
+
+    fn hash_many_from_state(data: &[u8], len: usize, state: &[u64; STATE_LANES], out: &mut [MaybeUninit<u8>]) {
+        hash_many_from_state_uninit(data, len, state, out);
     }
 
     fn add_root(ps: &mut ProverState, root: &[u8; OUT_LEN]) {
@@ -62,10 +75,15 @@ unsafe impl TreeHash<OUT_LEN> for Keccak256 {
 /// Trees of SHAKE256-320, of 40-byte digests.
 pub struct Shake256_320;
 
-// SAFETY: `shake256_320_hash_many_uninit` writes every byte of `out`, or panics on inputs of the wrong length.
+// SAFETY: `shake256_320_hash_many_uninit` and `shake256_320_hash_many_from_state_uninit` write every byte of `out`, or
+// panic on inputs of the wrong length.
 unsafe impl TreeHash<40> for Shake256_320 {
     fn hash_many(data: &[u8], len: usize, out: &mut [MaybeUninit<u8>]) {
         shake256_320_hash_many_uninit(data, len, out);
+    }
+
+    fn hash_many_from_state(data: &[u8], len: usize, state: &[u64; STATE_LANES], out: &mut [MaybeUninit<u8>]) {
+        shake256_320_hash_many_from_state_uninit(data, len, state, out);
     }
 
     /// A root travels as two scalars: its first three words, then its last two and a zero word.
@@ -102,6 +120,23 @@ impl<const N: usize, H: TreeHash<N>> MerkleBuilder<N, H> {
     pub fn new(num_leaves: usize, row_words: usize, leaf_words: usize) -> Self {
         let cut = if num_leaves >= CUT_FROM { CUT } else { 0 };
         Self::with_cut(num_leaves, row_words, leaf_words, cut)
+    }
+
+    /// [`Self::new`] of leaves of `leaf_words` that are `row_offset` zero words, then a row of `row_words` whose
+    /// first `row_zeros` words are zero, cut or followed by zeros. The whole sponge blocks of zeros every leaf starts
+    /// with are absorbed once for all leaves.
+    pub fn with_zeros(
+        num_leaves: usize,
+        row_words: usize,
+        row_offset: usize,
+        row_zeros: usize,
+        leaf_words: usize,
+    ) -> Self {
+        let leaves = LeafHasher::with_zeros(row_words, row_offset, row_zeros, leaf_words);
+        Self {
+            leaves,
+            ..Self::new(num_leaves, row_words, row_words)
+        }
     }
 
     /// [`Self::new`], cut at level `cut`.
@@ -384,12 +419,18 @@ impl<const N: usize> CutTree<N> {
             .collect()
     }
 
-    /// The leaf at `q`, one of the positions `group` ([`Self::group_positions`]), whose rows are `group_rows`, back to
-    /// back.
+    /// The words of the leaf at `q` that its row holds, from word `row_offset` of the leaf on
+    /// ([`MerkleBuilder::with_zeros`]): `q` is one of the positions `group` ([`Self::group_positions`]), whose rows are
+    /// `group_rows`, back to back.
     pub fn leaf<'a>(&self, group: &[usize], group_rows: &'a [F64], q: usize) -> &'a [F64] {
-        let LeafHasher { row_words, leaf_words } = self.leaves;
+        let LeafHasher {
+            row_words,
+            leaf_words,
+            row_offset,
+            ..
+        } = self.leaves;
         let k = group.binary_search(&q).expect("a fetched row");
-        &group_rows[k * row_words..][..leaf_words]
+        &group_rows[k * row_words..][..row_words.min(leaf_words - row_offset)]
     }
 
     /// The opening of `positions` ([`fiat_shamir_prover::merkle::open`]).
@@ -423,16 +464,31 @@ impl<const N: usize> CutTree<N> {
                 .expect("a sibling is in an opened group");
             local[Self::start(n, level) + (first >> level)]
         };
-        let leaf = |q| self.leaf(group, group_rows, q).iter().map(|word| word.0);
+        let LeafHasher {
+            leaf_words, row_offset, ..
+        } = self.leaves;
+        let leaf = |q| {
+            let held = self.leaf(group, group_rows, q);
+            let zeros = |n| std::iter::repeat_n(0, n);
+            let after = leaf_words - row_offset - held.len();
+            zeros(row_offset)
+                .chain(held.iter().map(|word| word.0))
+                .chain(zeros(after))
+        };
         fiat_shamir_prover::merkle::open(self.num_leaves, positions, node, leaf)
     }
 }
 
-/// Hashes the first `leaf_words` words of each row of `row_words`.
+/// Hashes the first `leaf_words` words of each row of `row_words`, or with [`Self::with_zeros`] the leaf of
+/// `leaf_words` that is `row_offset` zeros, then the row, cut or followed by zeros.
 #[derive(Clone, Copy)]
 struct LeafHasher {
     row_words: usize,
     leaf_words: usize,
+    row_offset: usize,
+    /// The words of the whole sponge blocks of zeros every leaf starts with, which `state` has absorbed.
+    skip: usize,
+    state: [u64; STATE_LANES],
 }
 
 impl LeafHasher {
@@ -442,13 +498,38 @@ impl LeafHasher {
             leaf_words == row_words || leaf_words * lanes() <= TILE_WORDS,
             "the tile holds a batch of leaves"
         );
-        Self { row_words, leaf_words }
+        Self::with_zeros(row_words, 0, 0, leaf_words)
+    }
+
+    /// Rows of `row_words` whose first `row_zeros` words are zero, as leaves of `leaf_words` that are `row_offset` zero
+    /// words, then the row, cut or followed by zeros.
+    fn with_zeros(row_words: usize, row_offset: usize, row_zeros: usize, leaf_words: usize) -> Self {
+        assert!(row_zeros <= row_words && row_offset < leaf_words, "a leaf of a row");
+        // The last block of a leaf is hashed with its padding, so it is never part of the shared prefix.
+        let blocks = ((row_offset + row_zeros) / (RATE / 8)).min((leaf_words - 1) / (RATE / 8));
+        let skip = blocks * (RATE / 8);
+        assert!(
+            (row_offset, skip, leaf_words) == (0, 0, row_words) || (leaf_words - skip) * lanes() <= TILE_WORDS,
+            "the tile holds a batch of leaves"
+        );
+        Self {
+            row_words,
+            leaf_words,
+            row_offset,
+            skip,
+            state: zero_prefix_state(blocks),
+        }
     }
 
     /// Hash one leaf per row into `out`.
     fn hash<const N: usize, H: TreeHash<N>>(&self, rows: &[F64], out: &mut [MaybeUninit<[u8; N]>]) {
-        let Self { row_words, leaf_words } = *self;
+        let Self {
+            row_words, leaf_words, ..
+        } = *self;
         assert_eq!(rows.len(), out.len() * row_words, "one digest per row");
+        if self.row_offset > 0 || self.skip > 0 || leaf_words > row_words {
+            return self.hash_staged::<N, H>(rows, out);
+        }
         if leaf_words == row_words {
             return H::hash_many(cast_slice(rows), 8 * leaf_words, digest_bytes(out));
         }
@@ -461,6 +542,32 @@ impl LeafHasher {
                 leaf.copy_from_slice(&row[..leaf_words]);
             }
             H::hash_many(cast_slice(leaves), 8 * leaf_words, digest_bytes(out));
+        }
+    }
+
+    /// [`Self::hash`] of the leaves of [`Self::with_zeros`]: each is staged in a tile from its word `skip` on and
+    /// hashed from `state`.
+    fn hash_staged<const N: usize, H: TreeHash<N>>(&self, rows: &[F64], out: &mut [MaybeUninit<[u8; N]>]) {
+        let Self {
+            row_words,
+            leaf_words,
+            row_offset,
+            skip,
+            ref state,
+        } = *self;
+        // A staged leaf holds the row's words `from..to` at its word `at`, and zeros around them.
+        let image = leaf_words - skip;
+        let (from, to) = (skip.saturating_sub(row_offset), row_words.min(leaf_words - row_offset));
+        let at = row_offset.saturating_sub(skip);
+        // Whole batches per tile.
+        let per_tile = TILE_WORDS / image / lanes() * lanes();
+        let mut tile = [F64::ZERO; TILE_WORDS];
+        for (out, rows) in out.chunks_mut(per_tile).zip(rows.chunks(per_tile * row_words)) {
+            let leaves = &mut tile[..out.len() * image];
+            for (leaf, row) in leaves.chunks_exact_mut(image).zip(rows.chunks_exact(row_words)) {
+                leaf[at..][..to - from].copy_from_slice(&row[from..to]);
+            }
+            H::hash_many_from_state(cast_slice(leaves), 8 * image, state, digest_bytes(out));
         }
     }
 }
@@ -544,6 +651,60 @@ mod tests {
                 &reference_tree(&data, row_words, leaf_words)[..],
                 "num_leaves={num_leaves} row_words={row_words} leaf_words={leaf_words}"
             );
+        }
+    }
+
+    /// Every leaf around its row hashes, and opens from a cut tree, as its words do: rows of 1 to 70 words whose first
+    /// words are zero or not, after zero words or not, cut or followed by zeros, so that whole sponge blocks of zeros
+    /// head the leaves or not. One block of rows crosses a tile and a batch.
+    #[test]
+    fn leaves_with_zeros_hash_and_open_as_their_words() {
+        let num_leaves = 256;
+        let widths = [1usize, 7, 8, 16, 17, 18, 34, 35, 48, 51, 63, 64, 65, 70];
+        for (row_words, leaf_words) in widths.iter().flat_map(|&r| widths.map(|l| (r, l))) {
+            for row_offset in [0usize, 1, 17, 20, 34, 51, 63].into_iter().filter(|&o| o < leaf_words) {
+                for row_zeros in [0usize, 1, 17, 34, row_words].into_iter().filter(|&z| z <= row_words) {
+                    let mut data = test_words(row_words * num_leaves);
+                    data.chunks_mut(row_words)
+                        .for_each(|row| row[..row_zeros].fill(F64::ZERO));
+                    // Each leaf written out.
+                    let leaves: Vec<F64> = data
+                        .chunks(row_words)
+                        .flat_map(|row| {
+                            let held = &row[..row_words.min(leaf_words - row_offset)];
+                            let after = leaf_words - row_offset - held.len();
+                            let zeros = |n| std::iter::repeat_n(F64::ZERO, n);
+                            zeros(row_offset).chain(held.iter().copied()).chain(zeros(after))
+                        })
+                        .collect();
+                    let want = reference_tree(&leaves, leaf_words, leaf_words);
+                    let context = format!("row_words={row_words} row_offset={row_offset} row_zeros={row_zeros}");
+                    for cut in [0, CUT] {
+                        let builder = Builder {
+                            leaves: LeafHasher::with_zeros(row_words, row_offset, row_zeros, leaf_words),
+                            ..Builder::with_cut(num_leaves, row_words, row_words, cut)
+                        };
+                        builder.absorb(0, &data);
+                        let tree = builder.finish();
+                        let start = CutTree::<OUT_LEN>::start(num_leaves, cut);
+                        assert_eq!(tree.nodes, want[start..], "{context} leaf_words={leaf_words} cut={cut}");
+                        let positions = [3usize, 3, 17, 100, 255];
+                        let group = tree.group_positions(&positions);
+                        let rows: Vec<F64> = group
+                            .iter()
+                            .flat_map(|&q| &data[q * row_words..][..row_words])
+                            .copied()
+                            .collect();
+                        let node = |level, i| want[CutTree::<OUT_LEN>::start(num_leaves, level) + i];
+                        let leaf = |q: usize| leaves[q * leaf_words..][..leaf_words].iter().map(|word| word.0);
+                        assert_eq!(
+                            tree.open::<Keccak256>(&positions, &group, &rows),
+                            fiat_shamir_prover::merkle::open(num_leaves, &positions, node, leaf),
+                            "{context} leaf_words={leaf_words} cut={cut}"
+                        );
+                    }
+                }
+            }
         }
     }
 
