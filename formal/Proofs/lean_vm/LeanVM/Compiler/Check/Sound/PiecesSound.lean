@@ -301,7 +301,7 @@ theorem Seg.of_chain {ms : List Stmt} {firsts : List ℕ} {stages : List (List (
   simp only [headOk, Bool.and_eq_true] at hd
   refine MeansF.of_block fun hf => ?_
   have hone := isOne_ok hd.2.2 hf
-  have hsfp := isSelf_ok env.main hd.2.1 hf
+  have hsfp := isSelfFp_ok env.main hd.2.1 hf
   obtain ⟨nf, F', blocks, Sg, h1, h2, ht⟩ := h Γ fp C U slots B env hsh hf hone hsfp
   dsimp only at h1 h2 ht
   subst h1 h2
@@ -317,11 +317,11 @@ theorem SoundFn.placed {loops : Loops} {sigs : FMap (Nat × Nat)} {shared : List
     (kret : List E → Prop) (env : PlaceEnv Γ fp (ctxOf loops sigs tf) C U slots (blockSize body))
     (hfill : FillsIn slots (blockFills tf.core.id body 0))
     (hsh : ∀ p ∈ shared, ∀ j (h : j < p.1.length), slots[p.2 + j]? = some (.entry p.1[j]))
-    (hself : tf.core.id ≠ 1 → wd Γ.L fp (2 + (sigOf tf).1 + (sigOf tf).2) = ofK fp)
+    (hself : tf.core.id ≠ 1 → wd Γ.L fp 2 = ofK fp)
     (hsem : PStmt.SemList Γ fp body 0 N kj kretP khalt)
     (hobl : OblList C U Γ.L.read (valP Γ.L fp G) tf.core.body True)
-    (hret : tf.core.id = 1 ∨ kretP → kret (frameWords Γ.L fp (2 + (sigOf tf).1) (sigOf tf).2)) :
-    tf.core.params.map (valP Γ.L fp G) = frameWords Γ.L fp 2 (sigOf tf).1 ∧
+    (hret : tf.core.id = 1 ∨ kretP → kret (frameWords Γ.L fp (3 + (sigOf tf).1) (sigOf tf).2)) :
+    tf.core.params.map (valP Γ.L fp G) = frameWords Γ.L fp 3 (sigOf tf).1 ∧
       Stmt.HoldsList C Γ.L.read (valP Γ.L fp G) tf.core.body True kret :=
   h Γ fp C U slots N kj kretP khalt kret
     ⟨env.pow, env.jt, env.self, env.pcLt, env.frameLt, env.main, env.entLt, env.pre, env.post, env.consts⟩

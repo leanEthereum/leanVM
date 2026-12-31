@@ -77,14 +77,13 @@ theorem isNext_ok {f : Facts} (env : PlaceEnv Γ fp ctx C U slots B) {x : Cell} 
     · next hb =>
       have e1 : wd Γ.L fp x = wd Γ.L fp a * wd Γ.L fp b := hf.defs _ _ hx
       have e2 : wd Γ.L fp b = ofK (addressOfIndex Γ.frame) := hf.defs _ _ hb
-      rw [e1, e2, isSelf_ok env.main h1 hf, ofK_mul]
+      rw [e1, e2, isSelfFp_ok env.main h1 hf, ofK_mul]
     · cases h2
   · cases h
 
 /-! ## The function -/
 
-theorem initFacts_ok {ctx : Ctx} (h : ctx.isMain = false →
-    wd Γ.L fp (2 + ctx.argCells + ctx.retCells) = ofK fp) : Ok Γ fp (initFacts ctx) := by
+theorem initFacts_ok {ctx : Ctx} (h : ctx.isMain = false → wd Γ.L fp 2 = ofK fp) : Ok Γ fp (initFacts ctx) := by
   have e : Ok Γ fp {} := ⟨fun _ _ h => by simp at h, fun _ _ _ _ h => by simp at h⟩
   unfold initFacts
   cases hm : ctx.isMain with

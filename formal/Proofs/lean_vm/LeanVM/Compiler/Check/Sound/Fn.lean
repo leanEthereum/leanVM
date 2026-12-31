@@ -420,7 +420,7 @@ theorem ite_ok {c : V} {z nz : List Stmt} (ih : SubOK Γ fp G ctx C U slots B sh
     obtain ⟨hc, hs, hz, hn, hk⟩ := h
     refine ⟨_, ps, rfl, hk, MeansF.of_block fun hf => ?_⟩
     have hc := cellT_ok hP hR hc hf
-    have hs := isSelf_ok env.main hs hf
+    have hs := isSelfFp_ok env.main hs hf
     obtain ⟨b1, t1, h1, ht1, hb1⟩ := (ih.1 _ _ _ hz).block hf
     obtain rfl : t1 = [] := ht1
     rw [List.append_nil] at h1
@@ -456,7 +456,7 @@ theorem call_ok {g : FnId} {args rets : List V}
     have ht : c.tail = false := by simpa using ht
     rw [forall₂_len ha, forall₂_len hr] at hcal
     have hnode := call_node env (by simpa [blockSize] using hB) hcal (fun h => by rw [ht] at h; cases h)
-      (fun _ => isSelf_ok env.main hs hf) hsem
+      (fun _ => isSelfFp_ok env.main hs hf) hsem
     have ha := forall₂_cells ha
     have hr := map_valP_cells (L := Γ.L) (fp := fp) hr
     obtain ⟨hU, hg⟩ : U c.callee (args.map (valP Γ.L fp G)) ∧
@@ -483,15 +483,16 @@ theorem callIf_ok {c : V} {g : FnId} {args : List V} (hb : bare = bareRet ss)
     have ha := cellsT_ok hP hR hf ha
     have hr : cs.rets = [] := List.isEmpty_iff.mp hr
     rw [forall₂_len ha] at hcal
-    have hnode := call_node env (by simpa [blockSize] using hB) (by rw [hr]; exact hcal) (fun _ => hr)
-      (fun htl => by rw [htl] at ht; exact isSelf_ok env.main ht hf) hsem
+    have htl : cs.tail = true → bare = true ∧ ctx.retCells = 0 ∧ cs.sfp = 1 ∧ cs.back = 0 := fun h => by
+      simpa only [h, Bool.cond_true, Bool.and_eq_true, Nat.beq_eq] using ht
+    have hnode := call_node env (by simpa [blockSize] using hB) (by rw [hr]; exact hcal) (fun h => ⟨hr, (htl h).2.2⟩)
+      (fun h => by rw [h] at ht; exact isSelfFp_ok env.main ht hf) hsem
     refine callIf_finish (cellT_ok hP hR ho hf) (forall₂_cells ha) (by rw [hr] at hnode; exact hnode) hG
-      (fun hN hg => hnext hf hN hg) fun htl hkr => ?_
-    rw [htl] at ht
-    simp only [Bool.cond_true, Bool.and_eq_true, Nat.beq_eq] at ht
+      (fun hN hg => hnext hf hN hg) fun h hkr => ?_
+    obtain ⟨hbare, hrc, -⟩ := htl h
     have := hret (Or.inr hkr)
-    rw [retWords, ht.2] at this
-    exact hesc (bareRet_ok (hb ▸ ht.1)) this
+    rw [retWords, hrc] at this
+    exact hesc (bareRet_ok (hb ▸ hbare)) this
   · next hints callee nfp entry oc one las consts ps =>
     simp only [Bool.and_eq_true, Nat.beq_eq, decide_eq_true_eq] at h
     obtain ⟨rfl, hid, hcal, ⟨hbr, hrc⟩, ho, hn, hoc, ha, rfl, hk⟩ := h
@@ -530,7 +531,7 @@ theorem dispatch_ok (hsh : ∀ p ∈ shared, ∀ j (h : j < p.1.length),
     have hre := map_valP_cells (L := Γ.L) (fp := fp) hr
     obtain ⟨hC, hN⟩ := dispatch_node env hB'
       (fun f hf' => by rw [← forall₂_len ha, ← forall₂_len hr]; exact hcal f hf')
-      (isOne_ok ho hf) (isSelf_ok env.main hs hf) hj
+      (isOne_ok ho hf) (isSelfFp_ok env.main hs hf) hj
       ((cellT_ok hP hR hx hf).trans hxj) (hsh _ hmem j hj) (hae ▸ hU j hj hxj) hsem
     rw [hae, ← hre] at hC
     exact ⟨⟨j, hj, hxj, hC⟩, hnext hf hN (hg ⟨j, hj, hxj, hC⟩)⟩
@@ -602,7 +603,7 @@ theorem match_ok {x : V} {arms : List (List Stmt)} {k : Cont}
       by simp, hs.means fun _ => ?_⟩
     refine MeansF.append (xs := .match_ x arms :: ms) (ys := rest) (MeansF.of_block fun hf => ?_) m2
     have hone := isOne_ok ho hf
-    have hsfp := isSelf_ok env.main hsf hf
+    have hsfp := isSelfFp_ok env.main hsf hf
     obtain ⟨nf, F', blocks, Sg, h1, h2, ht⟩ := hc hf hone hsfp
     dsimp only at h1 h2 ht
     subst h1 h2
@@ -687,11 +688,11 @@ def SoundFn (loops : Loops) (sigs : FMap (Nat × Nat)) (shared : List (List FnId
     PlaceEnv Γ fp (ctxT loops sigs fn.id fn.params.length rets) C U slots (blockSize body) →
     FillsIn slots (blockFills fn.id body 0) →
     (∀ p ∈ shared, ∀ j (h : j < p.1.length), slots[p.2 + j]? = some (.entry p.1[j])) →
-    (fn.id ≠ 1 → wd Γ.L fp (2 + fn.params.length + rets) = ofK fp) →
+    (fn.id ≠ 1 → wd Γ.L fp 2 = ofK fp) →
     PStmt.SemList Γ fp body 0 N kj kretP khalt →
     OblList C U Γ.L.read (valP Γ.L fp G) fn.body True →
-    (fn.id = 1 ∨ kretP → kret (frameWords Γ.L fp (2 + fn.params.length) rets)) →
-    fn.params.map (valP Γ.L fp G) = frameWords Γ.L fp 2 fn.params.length ∧
+    (fn.id = 1 ∨ kretP → kret (frameWords Γ.L fp (3 + fn.params.length) rets)) →
+    fn.params.map (valP Γ.L fp G) = frameWords Γ.L fp 3 fn.params.length ∧
       Stmt.HoldsList C Γ.L.read (valP Γ.L fp G) fn.body True kret
 
 /-- The pieces of a function: `body` from the facts `f` to `f'` means `ss`, wherever it is. -/
@@ -711,7 +712,7 @@ theorem Seg.append {ctx : Ctx} {shared : List (List FnId × Nat)} {G : VMap Loc}
 /-- **A function from its body**, one piece of it or many glued. -/
 theorem SoundFn.of_seg {loops : Loops} {sigs : FMap (Nat × Nat)} {shared : List (List FnId × Nat)} {G : VMap Loc}
     {fn : Core.Fn} {rets : Nat} {body : List PStmt} {f' : Facts} {F : Places}
-    (hP : ∀ v l, F v = some l → G[v]? = some l) (hp : runAt F fn.params 2 = true)
+    (hP : ∀ v l, F v = some l → G[v]? = some l) (hp : runAt F fn.params 3 = true)
     (h : Seg (ctxT loops sigs fn.id fn.params.length rets) shared G
       (initFacts (ctxT loops sigs fn.id fn.params.length rets)) f' fn.body body) :
     SoundFn loops sigs shared G fn rets body := by
