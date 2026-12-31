@@ -84,14 +84,14 @@ Instruction & Operands & Semantics\\
 
 \texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits.
 
-\emph{Bytes.} A lane is $8$ bytes: its byte $j$ is its bits $8j$ to $8j+7$. A limb is $8$ bytes in the same way: its byte $j$ is its coefficients of $x^{8j}$ to $x^{8j+7}$. So a state is $200$ bytes, lane $0$ first, and a word is $24$ bytes, limb $c_0$ first. We write $[a,b)$ for the bytes $a$ to $b-1$ of a state. A word \emph{holds $n$ bytes} when all its bytes but the first $n$ are zero.
+\emph{Bytes.} A lane is $8$ bytes: its byte $j$ is its bits $8j$ to $8j+7$. A limb is $8$ bytes in the same way: its byte $j$ is its coefficients of $x^{8j}$ to $x^{8j+7}$. So a state is $200$ bytes, lane $0$ first, and a word is $24$ bytes, limb $c_0$ first. We write $[a,b)$ for the bytes $a$ to $b-1$ of a state. A word \emph{holds $n$ bytes} when all its bytes but the first $n$ are zero: its bytes are always the first ones, from the low end of $c_0$. So a word that holds $8$ bytes is $(c_0,0,0)$, and a word that holds $20$ bytes is $c_0$, $c_1$ and the low $4$ bytes of $c_2$.
 
-\emph{Input.} \texttt{KECCAK} reads thirteen words: nine \emph{message words} $\loc{o_0},\dots,\loc{o_8}$, then four \emph{capacity words} $\loc{\gen^{k}\cdot o_{\mathit{cap}}}$, $k<4$. The input state is the bytes that they hold, laid end to end. A capacity word holds $16$ bytes. A message word holds the number of bytes that the \emph{layout} gives it:
+\emph{Input.} \texttt{KECCAK} reads thirteen words: nine \emph{message words} $\loc{o_0},\dots,\loc{o_8}$, then four \emph{capacity words} $\loc{\gen^{k}\cdot o_{\mathit{cap}}}$, $k<4$. The input state is the bytes that they hold, laid end to end. A capacity word holds $16$ bytes. A message word holds the number of bytes that the \emph{input layout} gives it:
 \begin{center}
 \begin{tabular}{@{}lccccccccc@{}}
 \hline
  & \multicolumn{9}{c}{bytes held by message word}\\
-layout & $0$ & $1$ & $2$ & $3$ & $4$ & $5$ & $6$ & $7$ & $8$\\
+input layout & $0$ & $1$ & $2$ & $3$ & $4$ & $5$ & $6$ & $7$ & $8$\\
 \hline
 even & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $8$\\
 odd & $8$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$\\
@@ -106,13 +106,13 @@ packed $18$ & $18$ & $20$ & $20$ & $20$ & $20$ & $20$ & $18$ & $0$ & $0$\\
 \end{center}
 Each row adds up to $136$ bytes, the \emph{rate}; the capacity words hold the last $64$. For instance, in the head layout message word $3$ holds $[42,62)$ of the input state. \texttt{KECCAK} asserts that each of the thirteen words holds its number of bytes.
 
-\emph{Output.} \texttt{KECCAK} writes the words $\loc{\gen^{k}\cdot o_{\mathit{out}}}$, $k=0,1,\dots$: it asserts that they hold the first bytes of the output state, laid end to end. The \emph{write mode} gives the number of words and the number of bytes that each holds:
+\emph{Output.} \texttt{KECCAK} writes the words $\loc{\gen^{k}\cdot o_{\mathit{out}}}$, $k=0,1,\dots$: it asserts that they hold the first bytes of the output state, laid end to end. The \emph{output layout} gives the number of words and the number of bytes that each holds:
 \begin{center}
 \begin{tabular}{@{}ll@{}}
 \hline
-write mode & bytes held by the words written\\
+output layout & bytes held by the words written\\
 \hline
-state $L$, for each layout $L$ & as the thirteen words read in layout $L$\\
+state $L$, for each input layout $L$ & as the thirteen words read in $L$\\
 two & $16$, $16$\\
 value & $20$\\
 cut $t$, for $t\in\{2,6,10,14,18\}$ & $t$, $20-t$\\
@@ -120,4 +120,4 @@ cut $t$, for $t\in\{2,6,10,14,18\}$ & $t$, $20-t$\\
 \end{tabular}
 \end{center}
 
-\emph{Flags.} $F$ has $23$ flags, one bit each. Bits $0$ to $7$ are the layouts, in the order of their table. Bits $8$ to $22$ are the write modes: the states, in the order of their layouts, two, value, cut $2$ to cut $18$. A valid program (\S\ref{sec:e2e-bc}) sets exactly one layout, exactly one write mode, and no other bit of $F$.
+\emph{Flags.} $F$ names the two layouts, each by one bit: bit $i$ for input layout $i<8$, and bit $8+j$ for output layout $j<15$, both in the order of their tables (the eight states in the order of the input layouts, then two, value, cut $2$ to cut $18$). A valid program (\S\ref{sec:e2e-bc}) sets exactly these two bits of $F$.

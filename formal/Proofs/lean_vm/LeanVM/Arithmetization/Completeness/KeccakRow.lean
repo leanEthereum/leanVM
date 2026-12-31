@@ -42,8 +42,8 @@ the read counts `cnt` and the bytecode count `rbc`. -/
 noncomputable def keccakRowOf {κ : ℕ} (mem : MemoryImage κ) (pc fp : K) (om : Vector K 9)
     (ocap oout : K) (f : KeccakFlags) (cnt : Vector K 26) (rbc : K) : KeccakRow K :=
   let input := keccakInputAt mem fp om ocap f.read
-  ⟨Vector.ofFn fun w : Fin 63 ↦ outputWordK (keccakF1600 input) w,
-    Vector.ofFn fun v : Fin 60 ↦ runWordK input (keccakFlagWord f) v,
+  ⟨Vector.ofFn fun w : Fin (lit% keccakOutputWords) ↦ outputWordK (keccakF1600 input) w,
+    Vector.ofFn fun v : Fin (lit% keccakRunWords) ↦ runWordK input (keccakFlagWord f) v,
     Vector.ofFn fun l : Fin 25 ↦ laneK input l,
     pc, fp, keccakFlagWord f, om, ocap, oout, cnt, rbc⟩
 
