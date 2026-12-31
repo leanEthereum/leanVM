@@ -299,8 +299,8 @@ theorem rate_streamMsg (hn : StreamOk n) {b : ℕ} (hb : b < streamBlocks n) :
 theorem holds_streamMsg (hn : StreamOk n) {b : ℕ} (hb : b < streamBlocks n) (h0 : WordHolds 16 c0)
     (ht : WordHolds 18 t)
     (hst : ∀ i < n, ∃ v : List UInt8, v.length = 20 ∧ streamCells st i = cutWords (streamCut i) v) :
-    (streamLayout b).holds (fun c ↦ streamMsg c0 t st n b c) = true := by
-  refine holds_iff.mpr fun c ↦ ?_
+    (streamLayout b).Holds fun c ↦ streamMsg c0 t st n b c := by
+  intro c
   have hc := c.isLt
   by_cases hb0 : b = 0
   · subst hb0
@@ -397,8 +397,7 @@ theorem streamCmd_iff (hn : StreamOk n) {b : ℕ} (hb : b < streamBlocks n)
     (hprev : b ≠ 0 → StreamWrote ρ c0 t st states out n (b - 1)) :
     (Cmd.keccak (streamIns c0 t st states n b) (streamOuts states out (streamBlocks n) b)
       (streamFlags (streamBlocks n) b)).Sat rd ρ ↔
-    (streamLayout b).holds
-        (fun c ↦ streamMsg (c0.eval ρ) (t.eval ρ) (fun k ↦ (st k).eval ρ) n b c) = true ∧
+    ((streamLayout b).Holds fun c ↦ streamMsg (c0.eval ρ) (t.eval ρ) (fun k ↦ (st k).eval ρ) n b c) ∧
       StreamWrote ρ c0 t st states out n b := by
   have hins : ((streamIns c0 t st states n b).map (Tm.eval ρ)).length = 13 := by
     unfold streamIns
@@ -431,19 +430,11 @@ theorem streamCmd_iff (hn : StreamOk n) {b : ℕ} (hb : b < streamBlocks n)
     simp only [streamState, streamLayout, Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte]
     rfl
 
-/-- Every command of a mapped list holds. -/
-theorem satList_mapCmd {α : Type} {F : α → Cmd X} :
-    ∀ {l : List α}, Cmd.SatList rd ρ (l.map F) ↔ ∀ a ∈ l, (F a).Sat rd ρ
-  | [] => by simp [Cmd.SatList]
-  | a :: l => by
-    rw [List.map_cons, Cmd.satList_cons, satList_mapCmd]
-    simp
-
 /-- `stream_hash`'s commands hold when every block's does. -/
 theorem satList_streamHash : Cmd.SatList rd ρ (streamHash c0 t st states out n) ↔
     ∀ b < streamBlocks n, (Cmd.keccak (streamIns c0 t st states n b) (streamOuts states out (streamBlocks n) b)
       (streamFlags (streamBlocks n) b)).Sat rd ρ := by
-  rw [streamHash, satList_mapCmd]
+  rw [streamHash, satList_map]
   simp only [List.mem_range]
 
 /-- **`stream_hash`, sound**: its commands write the truncated hash of the key's input. -/

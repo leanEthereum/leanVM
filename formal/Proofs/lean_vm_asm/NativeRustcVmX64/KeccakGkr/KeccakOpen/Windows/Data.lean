@@ -31,28 +31,28 @@ end
 
 public section
 
-theorem wordCount : keccakInputWords = 66 := rfl
+theorem wordCount : keccakInputWords = 99 := rfl
 
-theorem windows_shape : ∀ v < 66, inputWordWindows v =
+theorem windows_shape : ∀ v < 99, inputWordWindows v =
     if twoWindows v then [firstWindow v, secondWindow v] else [firstWindow v] := by
   decide +kernel
-theorem wnd_fit : ∀ v < 66,
+theorem wnd_fit : ∀ v < 99,
     let good := fun w : Window ↦ w.slot < 64 ∧ 0 < w.len ∧ w.fromBit + w.len ≤ 64 ∧ w.toBit + w.len ≤ 64
     good (firstWindow v) ∧ (twoWindows v = true → good (secondWindow v)) := by
   decide +kernel
 
 /-- The padded second window of a one-window word has length zero. -/
-theorem second_len : ∀ v < 66, (secondWindow v).len = 0 ↔ twoWindows v = false := by decide +kernel
+theorem second_len : ∀ v < 99, (secondWindow v).len = 0 ↔ twoWindows v = false := by decide +kernel
 
-private theorem table_get : ∀ v < 66, ∀ j < 8,
+private theorem table_get : ∀ v < 99, ∀ j < 8,
     Data.keccakInputWindows[8 * v + j]?.getD 0 =
       ((Data.windowWords (firstWindow v)) ++ (Data.windowWords (secondWindow v)))[j]?.getD 0 := by
   decide +kernel
 
-private theorem table_len : Data.keccakInputWindows.length = 528 := by decide +kernel
+private theorem table_len : Data.keccakInputWindows.length = 792 := by decide +kernel
 
 /-- The selected entry holds both windows, with an all-zero padded second window when absent. -/
-theorem table_at [Labels] {m : MachineData} (h : InputWindowsAt m) {v : Nat} (hv : v < 66) :
+theorem table_at [Labels] {m : MachineData} (h : InputWindowsAt m) {v : Nat} (hv : v < 99) :
     WordsAt m.dmem (tableA v) (Data.windowWords (firstWindow v) ++ Data.windowWords (secondWindow v)) := by
   apply NativeRustcVm.wordsAt_iff.mpr
   intro j hj
@@ -70,7 +70,7 @@ theorem advance_size (gamma : EW) (rho slots row : Array EW) (v : Nat) (w : Wind
 theorem prefix_size (gamma : EW) (rho slots row : Array EW) (v : Nat) :
     (rowPrefix gamma rho slots row v).size = row.size := wordsPrefix_size ..
 
-theorem prefix_succ (gamma : EW) (rho slots row : Array EW) {v : Nat} (hv : v < 66) :
+theorem prefix_succ (gamma : EW) (rho slots row : Array EW) {v : Nat} (hv : v < 99) :
     let p := rowPrefix gamma rho slots row v
     let p' := advance gamma rho slots p v (firstWindow v)
     rowPrefix gamma rho slots row (v + 1) =

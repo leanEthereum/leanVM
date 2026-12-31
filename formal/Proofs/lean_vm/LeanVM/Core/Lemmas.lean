@@ -334,6 +334,13 @@ theorem noRetList_append : ∀ (A B : List Stmt),
   | a :: A, B => by simp only [List.cons_append, Stmt.noRetList, noRetList_append A B, Bool.and_assoc]
 
 /-- Blocks with no `ret`, concatenated, have no `ret`. -/
+theorem noRetList_flatten : ∀ (l : List (List Stmt)), l.all Stmt.noRetList = true →
+    Stmt.noRetList l.flatten = true
+  | [], _ => rfl
+  | A :: l, h => by
+    rw [List.all_cons, Bool.and_eq_true] at h
+    rw [List.flatten_cons, noRetList_append, h.1, noRetList_flatten l h.2]; rfl
+
 theorem noRetList_flatten_range (n : ℕ) (f : ℕ → List Stmt) (h : ∀ i, Stmt.noRetList (f i) = true) :
     Stmt.noRetList ((List.range n).map f).flatten = true := by
   induction n with

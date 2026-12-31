@@ -132,7 +132,7 @@ theorem commitStack_spec (hp : Placed code k)
     stackBelow_callee hsp0 (by omega)
   have hcbN : (stackBelow st0.data 96).toNat = (rspOf m0).toNat - 320 := by
     rw [hcb, stackBelow_toNat (by omega)]
-  have h16N : (off fb 16).toNat = (rspOf m0).toNat - 260 := by
+  have h16N : (off fb 16).toNat = (rspOf m0).toNat - 208 := by
     rw [toNat_off (by omega), hfbN]; omega
   -- `ladder`'s precondition.
   have hpre : LadderPre st0.data := by

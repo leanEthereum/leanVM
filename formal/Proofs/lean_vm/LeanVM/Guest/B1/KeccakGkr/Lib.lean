@@ -210,24 +210,23 @@ theorem runOf_vRun {o : ℕ} {S : KeccakState} (h : RunOf σ (vRun o 13) S) :
 
 /-- **A permutation of the sponge `s`** (`permA`): on the rate values of its waiting scalars and the
 capacity of its state, its output run from `o` is a run of `s.perm`. -/
-theorem permV {rate cap : List V} {o z : ℕ} {s : Fs} (hr : rate.map σ = rateOf s.pend)
-    (hc : CapV σ cap s.state) (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0)
-    (hk : (Atom.keccak (rate ++ cap ++ zeroSlots z) (vRun o 13) fsFlags).Holds rd σ) :
+theorem permV {rate cap : List V} {o : ℕ} {s : Fs} (hr : rate.map σ = rateOf s.pend)
+    (hc : CapV σ cap s.state)
+    (hk : (Atom.keccak (rate ++ cap) (vRun o 13) fsFlags).Holds rd σ) :
     RunOf σ (vRun o 13) s.perm := by
   have hrl : rate.length = 8 := by simpa [rateOf] using congrArg List.length hr
-  rw [holds_keccak_permA (by simp [hrl, hc.length]) (by simp) hz] at hk
+  rw [holds_keccak_fs (by simp [hrl, hc.length]) (by simp)] at hk
   exact permA_carried (S := s.state) (pend := s.pend) (by simp) (by rw [List.map_append, hr, hc])
     hk.2
 
 /-- **The words a permutation reads are `KECCAK` cells**: their top limbs are zero. -/
-theorem permV_cells {ins : List V} {o z : ℕ} (hi : ins.length = 13)
-    (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0)
-    (hk : (Atom.keccak (ins ++ zeroSlots z) (vRun o 13) fsFlags).Holds rd σ) :
+theorem permV_cells {ins : List V} {o : ℕ} (hi : ins.length = 13)
+    (hk : (Atom.keccak ins (vRun o 13) fsFlags).Holds rd σ) :
     ∀ v ∈ ins, (σ v).limb 2 = 0 := by
-  rw [holds_keccak_permA hi (by simp) hz] at hk
+  rw [holds_keccak_fs hi (by simp)] at hk
   intro v hv
   obtain ⟨k, hk', rfl⟩ := List.getElem_of_mem hv
-  exact hk.1 ⟨k, by omega⟩
+  exact hk.1.1 ⟨k, by omega⟩
 
 /-- The rate values of a full queue of waiting scalars: their cells. -/
 theorem rateOf_full {pend : List (E × ℕ)} (h : pend.length = 4) : rateOf pend = pendCells pend := by

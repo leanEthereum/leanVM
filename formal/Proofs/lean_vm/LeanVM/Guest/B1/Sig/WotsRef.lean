@@ -33,6 +33,14 @@ open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Re
 
 variable {X : Type}
 
+/-- Every command of a mapped list holds. -/
+theorem satList_map {α : Type} {F : α → Cmd X} {rd : Reader} {ρ : X → E} :
+    ∀ {l : List α}, Cmd.SatList rd ρ (l.map F) ↔ ∀ a ∈ l, (F a).Sat rd ρ
+  | [] => by simp [Cmd.SatList]
+  | a :: l => by
+    rw [List.map_cons, Cmd.satList_cons, satList_map]
+    simp
+
 /-! ## Constants -/
 
 /-- The word of a number below `2^192`, its limbs (the guest's integer literal, `natWord`). -/

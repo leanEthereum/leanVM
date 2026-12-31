@@ -19,7 +19,7 @@ import Mathlib.Data.Nat.Bitwise
 # The instance weights
 
 The two specializations of `keccak_layer` share this block up to an offset `o` of their values
-(`LayOff`: `127` for `__L0`, `142` for `__L1`; `s` the value `o + 482`, `out` the parameter `8`): the powers `s^0 .. s^5`, the eight factors
+(`LayOff`; `s` the value `o + 482`, `out` the parameter `8`): the powers `s^0 .. s^5`, the eight factors
 (`KECCAK_FAC_START`, `KECCAK_FAC_IDX`), their products (`KECCAK_EMB_A`, `KECCAK_EMB_B`), the
 embeddings stored (`KECCAK_EMB_OUT`) and summed. Its values are binary polynomials in `s` (`Mask`); by
 kernel evaluation (`rmfeCheck`) the sixteen stored at `out[6 + i]` are the embeddings
@@ -404,8 +404,8 @@ def rmfeStores : List ℕ :=
 /-- The sum of the embeddings, as a mask. -/
 def embedXor : ℕ := embedLit.foldl (· ^^^ ·) 0
 
-/-- The block's offsets in `keccak_layer`'s two specializations: `352` (`__L1`), `354` (`__L0`). -/
-def LayOff (o : ℕ) : Prop := o = 352 ∨ o = 354
+/-- The block's offsets in `keccak_layer`'s two specializations: `347` (`__L1`), `350` (`__L0`). -/
+def LayOff (o : ℕ) : Prop := o = 347 ∨ o = 350
 
 /-- The block's masks, checked. -/
 def rmfeCheck (o : ℕ) : Bool :=

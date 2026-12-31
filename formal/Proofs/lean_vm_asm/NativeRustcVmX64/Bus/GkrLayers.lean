@@ -37,7 +37,7 @@ structure Mid [Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW)
   r12 : reg d .r12 = reg m0 .rdi
   r14 : reg d .r14 = reg m0 .rdx
   r15 : (reg d .r15).toNat = n
-  rbx : (reg d .rbx).toNat % 255 = 1
+  rbx : (reg d .rbx).toNat % 256 = 1
   st : ∃ g s, (gkrLayers (reg m0 .rsi).toNat g0).run s0 = (gkrLayers n g).run s ∧
     TStateAt d.dmem (reg m0 .rdi) a s ∧ GkrStateWAt d.dmem (reg m0 .rdx) g ∧
     g.point.size + n ≤ busPointCap
@@ -193,7 +193,7 @@ abbrev Goal (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : Mach
 /-- The common epilogue (`b12`): AL = BL. -/
 theorem exit_spec (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0) {d : MachineData}
     (fr : Fr m0 48 gkrLayersStack slots (outs m0) 8 d)
-    (hbx : (reg d .rbx).toNat % 255 =
+    (hbx : (reg d .rbx).toNat % 256 =
       (okWord ((gkrLayers (reg m0 .rsi).toNat g0).run s0).isSome).toNat)
     (hok : ∀ g' s', (gkrLayers (reg m0 .rsi).toNat g0).run s0 = some (g', s') →
       TStateAt d.dmem (reg m0 .rdi) a s' ∧ GkrStateWAt d.dmem (reg m0 .rdx) g') :
@@ -206,9 +206,9 @@ theorem exit_spec (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0) {d : Machin
   · obtain ⟨w, hw, -⟩ := hw
     rw [hmem] at hw
     cases hw
-  · show (reg st.data .rax).toNat % 255 = _
+  · show (reg st.data .rax).toNat % 256 = _
     rw [reg_val hm hrax]
-    show (UnOp.apply .trunc .W32 (reg d .rbx)).toNat % 255 = _
+    show (UnOp.apply .trunc .W32 (reg d .rbx)).toNat % 256 = _
     rw [trunc32_mod, hbx]
   · intro g' s' he
     rw [hm.dmem_eq hwf hmem]
@@ -309,7 +309,7 @@ theorem decrement_turn (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0)
     (fr : Fr m0 48 gkrLayersStack slots (outs m0) 8 d)
     (hcx : reg d .rcx = BitVec.ofNat 64 (2 ^ 64 - j))
     (h12 : reg d .r12 = reg m0 .rdi) (h14 : reg d .r14 = reg m0 .rdx)
-    (h15 : (reg d .r15).toNat = n) (hbx : (reg d .rbx).toNat % 255 = 1)
+    (h15 : (reg d .r15).toNat = n) (hbx : (reg d .rbx).toNat % 256 = 1)
     (ha : After a s0 g0 m0 (n - j) d) :
     Eventually (step1 Host.exe) (Turn a s0 g0 m0 k n) ⟨d, Host.addrOf (k + b9Offset)⟩ := by
   have hwf := wf0 h fr.frame.kept 0
@@ -367,7 +367,7 @@ theorem testStep (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0)
     {n j : Nat} (hj : j = 1 ∨ j = 2) (hjn : j ≤ n) {d : MachineData}
     (fr : Fr m0 48 gkrLayersStack slots (outs m0) 8 d)
     (h12 : reg d .r12 = reg m0 .rdi) (h14 : reg d .r14 = reg m0 .rdx)
-    (h15 : (reg d .r15).toNat = n) (hbx : (reg d .rbx).toNat % 255 = 1)
+    (h15 : (reg d .r15).toNat = n) (hbx : (reg d .rbx).toNat % 256 = 1)
     {g : GkrStateW} {s : TState} (hsz : g.point.size + n ≤ busPointCap)
     (hal : OkAl d ((gkrStep j g).run s).isSome)
     (hres : ∀ g' s', (gkrStep j g).run s = some (g', s') →
@@ -532,7 +532,7 @@ theorem gkrLayers_spec (hp : Placed code k)
     fun q hq ↦ hm1.get?_mem0 hwf0 fun hw ↦ hq (written_fb hS N_ge (fun w hw ↦ ⟨hw0' w hw,
       belowRet_spec (belowRet_of_pro hpro) w hw (hw0' w hw)⟩) hw)
   obtain ⟨hts1, hgs1⟩ := keep_ts_gs h (hm1.kept hwf0) hs1 h.2.2.1 h.2.2.2.2.2.2.1
-  have hbx1 : (reg st1.data .rbx).toNat % 255 = 1 := by
+  have hbx1 : (reg st1.data .rbx).toNat % 256 = 1 := by
     rw [reg_val hm1 hbx0]; exact merge_one_mod _
   simp only [Keeps, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true,
     beq_iff_eq] at hk0
