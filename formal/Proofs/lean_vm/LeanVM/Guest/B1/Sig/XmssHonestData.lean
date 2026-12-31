@@ -68,7 +68,7 @@ def xdEnd (i : ℕ) : List UInt8 := xdWalk pk e m sig i (3 - xDigit (xdD pk e m 
 def xdEnds : List (List UInt8) := (List.range 80).map (xdEnd pk e m sig)
 
 /-- The one-time key's input. -/
-def xdKeyInput : List UInt8 := xLeafPre (xdP pk) e.val ++ (List.range 80).flatMap (xdEnd pk e m sig)
+def xdKeyInput : List UInt8 := xLeafPre (xdP pk) e.val ++ (xdEnds pk e m sig).flatten
 
 /-- The one-time key's leaf. -/
 def xdLeaf : List UInt8 := kHash (xdKeyInput pk e m sig)
