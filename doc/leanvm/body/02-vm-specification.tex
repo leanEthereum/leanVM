@@ -67,7 +67,7 @@ Instruction & Operands & Semantics\\
 \texttt{SET\_CONSTANT} & $[o,k_0,k_1,k_2]$ & $\loc{o}=k_0+k_1y+k_2y^2$\\
 \texttt{DEREF}         & $[o_1,o_2,o_3]$ & $\mem[\loc{o_1}\cdot o_2]=\loc{o_3}$ (see below)\\
 \texttt{JUMP}          & $[o_c,o_d,o_f]$ & conditional jump (see below)\\
-\texttt{KECCAK}        & $\begin{array}[t]{@{}l@{}}[o_{m_0},\dots,o_{m_3},o_{\mathit{tail}},o_{\mathit{b8}},\\ \;\:o_{\mathit{cap}},o_{\mathit{out}},o_{x_0},o_{x_1};\,F]\end{array}$ & one Keccak permutation (see below)\\
+\texttt{KECCAK}        & $[o_0,\dots,o_8,o_{\mathit{cap}},o_{\mathit{out}};\,F]$ & one Keccak permutation (see below)\\
 \hline
 \end{tabularx}
 \end{center}
@@ -82,41 +82,40 @@ Instruction & Operands & Semantics\\
 
 \vspace{5mm}
 
-\texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits. It reads the input state from thirteen cells and two value slots (below), and writes, in one write mode, the output state, its first two cells, or its first $20$ bytes placed in two or three cells, to the cells $\loc{\gen^k\cdot o_{\mathit{out}}}$. A cell \texttt{KECCAK} reads or writes holds $16$ bytes, in its \emph{low limb} $c_0$ and its \emph{high limb} $c_1$, and its top limb $c_2$ is zero.
+\texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits. It reads its input state from thirteen words, and writes bytes of its output state to at most thirteen words.
 
-Cell $k$ of a state is read at the address below and holds the lanes below, in one of two layouts. The \emph{fill} limb, marked $\cdot$, is ignored on input and zero on output.
+\emph{Bytes.} A state is $200$ bytes: its byte $8\ell+j$ is byte $j$ of lane $\ell$, the lane's bits $8j$ to $8j+7$. Its bytes $0$ to $135$ (lanes $0$ to $16$) are the \emph{rate}, and its bytes $136$ to $199$ the \emph{capacity}. Write $[a,b)$ for the bytes $a$ to $b-1$ of a state. A memory word is $24$ bytes in the same way: its byte $8i+j$ is byte $j$ of its limb $c_i$, the coefficients of $x^{8j}$ to $x^{8j+7}$. A word \emph{holds $n$ bytes}, $0\le n\le24$, when its bytes from byte $n$ on are zero. A word \emph{holds $[a,b)$} when it holds $b-a$ bytes and its byte $j$ is the state's byte $a+j$, for every $j<b-a$. A word that holds no byte is zero: it is \emph{empty}.
+
+\emph{Words read.} \texttt{KECCAK} reads \emph{message word} $c<9$ at $\loc{o_c}$ and \emph{capacity word} $k<4$ at $\loc{\gen^{k}\cdot o_{\mathit{cap}}}$. Capacity word $k$ holds $[136+16k,\,152+16k)$ of the input state. The nine message words hold its rate, in one of four \emph{layouts}, with $s\in\{2,6,10,14,18\}$:
 \begin{center}
-\begin{tabular}{@{}llll@{}}
+\begin{tabularx}{\textwidth}{@{}lllX@{}}
 \hline
-cell $k$ & read at & lanes, even layout & lanes, odd layout\\
+layout & read flag (bit) & output flag (bit) & message word $c$ holds\\
 \hline
-$0$ & $\loc{o_{m_0}}$ & $(0,1)$ & $(\cdot,0)$\\
-$1\le k\le3$ & $\loc{o_{m_k}}$ & $(2k,2k+1)$ & $(2k-1,2k)$\\
-$4\le k\le7$ & $\loc{\gen^{k-4}\cdot o_{\mathit{tail}}}$ & $(2k,2k+1)$ & $(2k-1,2k)$\\
-$8$ & $\loc{o_{\mathit{b8}}}$ & $(16,\cdot)$ & $(15,16)$\\
-$9\le k\le12$ & $\loc{\gen^{k-9}\cdot o_{\mathit{cap}}}$ & $(2k-1,2k)$ & $(2k-1,2k)$\\
-\hline
-\end{tabular}
-\end{center}
-Cells $0$ to $8$ are the \emph{message cells}, cells $9$ to $12$ the capacity. The flags, the bits of $F$, choose the rest:
-\begin{center}
-\begin{tabularx}{\textwidth}{@{}llX@{}}
-\hline
-flag & bit & effect\\
-\hline
-$\kflag{odd}$ & $0$ & read the message cells in the odd layout (else even)\\
-$\kflag{odd}_{\mathrm{out}}$ & $1$ & write the output in the odd layout (else even)\\
-$\kflag{val}$ & $2$ & read input bytes $42$ to $81$ from the two value slots (value read, below)\\
-$\kflag{state}$ & $3$ & write all thirteen cells\\
-$\kflag{two}$ & $4$ & write cells $0$ and $1$, the output's first $32$ bytes\\
-$\kflag{place}_{2c}$ & $5+c$, $c<8$ & write the output's first $20$ bytes at byte $2c$ of cells $0$ and $1$, or of cells $0$ to $2$ when $2c=14$ (placed write, below)\\
+even & no flag & no flag & $[16c,\,16c+16)$ for $c<8$; $[128,136)$ for $c=8$, a half word\\
+odd & $\kflag{odd}$ ($0$) & $\kflag{odd}^{\mathrm{out}}$ ($7$) & $[0,8)$ for $c=0$, a half word; $[16c-8,\,16c+8)$ for $c\ge1$\\
+head & $\kflag{head}$ ($1$) & not an output layout & $[0,16)$, $[16,34)$, $[34,42)$ for $c=0,1,2$; $[42+20(c-3),\,62+20(c-3))$ for $3\le c\le6$; $[122,136)$ for $c=7$; empty for $c=8$\\
+packed $s$ & $\kflag{packed}_s$ ($2+\frac{s-2}{4}$) & $\kflag{packed}^{\mathrm{out}}_s$ ($8+\frac{s-2}{4}$) & $[0,s)$ for $c=0$; $[s+20(c-1),\,\min(s+20c,136))$ for $c\ge1$, empty once $s+20(c-1)\ge136$\\
 \hline
 \end{tabularx}
 \end{center}
-The \emph{write modes} are $\kflag{state}$, $\kflag{two}$ and the placed writes $\kflag{place}_o$. A valid program (\S\ref{sec:e2e-bc}) sets no bit from $13$ on, exactly one write mode, $\kflag{odd}_{\mathrm{out}}$ only with $\kflag{state}$, and $\kflag{val}$ only with $\kflag{odd}=0$.
+The two \emph{half words} are the one exception to this table. A half word has its eight bytes in one limb, $c_0$ in the even layout and $c_1$ in the odd layout, and its limb $c_2$ is zero. The other of its limbs $c_0$ and $c_1$ is its \emph{fill limb}: it holds any value when read, and zero when written.
 
-The \emph{value slot} at $o_x$ is the two cells $\loc{o_x}$ and $\loc{\gen\cdot o_x}$, $32$ bytes. It holds a $20$-byte value at its bytes $0$ to $19$ (the first cell's two limbs and the low $32$ bits of the second's low limb) and zero at its bytes $20$ to $31$.
+A read is an assertion: the execution fails unless each of the thirteen words is as its layout says, zero beyond the bytes that it holds. The input state is the state whose bytes these words hold.
 
-\emph{Value read.} Under $\kflag{val}$, the input's bytes $42$ to $61$ are the value of the slot at $o_{x_0}$ and its bytes $62$ to $81$ the value of the slot at $o_{x_1}$. The message cells hold zero at these bytes. Without $\kflag{val}$, the four cells of both slots are zero.
+\emph{Words written.} \texttt{KECCAK} writes word $k$ at $\loc{\gen^{k}\cdot o_{\mathit{out}}}$, in one of four \emph{write modes}, with $t\in\{2,6,10,14,18\}$:
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}lllX@{}}
+\hline
+write mode & flag (bit) & words written & written word $k$ holds, of the output state\\
+\hline
+state & $\kflag{state}$ ($13$) & $13$ & for $k<9$, what message word $k$ holds in the \emph{output layout}; for $k\ge9$, what capacity word $k-9$ holds\\
+two & $\kflag{two}$ ($14$) & $2$ & $[0,16)$ and $[16,32)$\\
+value & $\kflag{value}$ ($15$) & $1$ & $[0,20)$\\
+cut $t$ & $\kflag{cut}_t$ ($16+\frac{t-2}{4}$) & $2$ & $[0,t)$ and $[t,20)$\\
+\hline
+\end{tabularx}
+\end{center}
+A write is an assertion too: the word at that address is the word that holds these bytes.
 
-\emph{Placed write.} Under $\kflag{place}_o$, the written cells, three when $o=14$ and two otherwise, hold the output's first $20$ bytes at their bytes $o$ to $o+19$, counting $16$ bytes a cell. Their top limbs are zero, and nothing is asserted about their other bytes: $12$ over two cells, $28$ over three.
+\emph{Flags.} The flags are the bits of $F$ that the two tables name. A valid program (\S\ref{sec:e2e-bc}) sets no bit of $F$ from $21$ on, at most one read flag, the flag of exactly one write mode, and at most one output flag, which it sets only with $\kflag{state}$. With no read flag the message words are in the even layout, and with no output flag the written state is.
