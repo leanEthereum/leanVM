@@ -622,7 +622,7 @@ def dispK (pos : ℕ) (gs : List FnId) (nfp back x entry one : ℕ) (args rets :
       chk (decide (fs = gs) &. isC (cod E xv) x &. nms E st.S as &. Nat.beq (len as) (len args) &.
         Nat.beq (len rs) (len rets) &. cZip E rs rets) <| setC st back fun st => natSeqK (Nat.succ pos) fun p1 =>
       storesK E p1 (fun h => h == .allocFrameSel nfp x gs) (fun st => bit st.S x) nfp back args st fun st =>
-      chk (bit st.S x &. bit st.S one &. noH E (Nat.add pos 2) (Nat.add (len args) (Nat.add 4 (len rets)))) <|
+      chk (bit st.S one &. noH E (Nat.add pos 2) (Nat.add (len args) (Nat.add 4 (len rets)))) <|
       setC st entry fun st =>
       -- Through `nfp`: the shared frame's header and arguments stored, the returned words read back.
       putS st (insL st.S rets) fun st =>

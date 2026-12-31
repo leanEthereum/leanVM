@@ -125,7 +125,7 @@ theorem dispK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs gs nfp back x entry one a
           obtain ⟨c1, c2, c3, c4, c5, c6⟩ := b1
           simp only [band_eq, Bool.and_eq_true, len_eq, r3.S] at b2
           have d2 : noHints cx (pos + 2) (args.length + 4 + rets.length) = true := by
-            have := noH_ok hE b2.2.2
+            have := noH_ok hE b2.2
             change noHints cx (pos + 2) (args.length + (4 + rets.length)) = true at this
             rw [← Nat.add_assoc] at this; exact this
           obtain ⟨g1, g2, g3⟩ := nxt_ok h6
@@ -138,7 +138,7 @@ theorem dispK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs gs nfp back x entry one a
                 rs.length == rets.length && (rs.zip rets).all fun q => isCell cx q.1 q.2) = true := by
               rw [show (fs == gs) = true from by rw [of_decide_eq_true c1]; simp, c2,
                 show cellsIn cx s2 as = true from c3, c4, c5, c6]; rfl
-            have e5 := Bool.and_eq_true_iff.mpr ⟨(x0.S x).mpr (Or.inl b2.1), (x0.S one).mpr (Or.inl b2.2.1)⟩
+            have e5 := (x0.S one).mpr (Or.inl b2.1)
             simp only [d2, h4, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
             rw [ite_eq_right (not_true_of e4), h7]
             dsimp only

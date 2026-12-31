@@ -88,42 +88,45 @@ theorem guard_sem (hl : Γ.l.PowOk) {hs : List LHint} {c bdest edest one : Cell}
   · have := sets_sem hb (h1 hv hd' hf')
     exact ⟨this.1, fun _ => this.2⟩
 
-theorem guardsB_op {S : Slots} {base : ℕ} {one : Option Cell} {g : Cell × ℕ × ℕ} {gs : List (Cell × ℕ × ℕ)}
-    {hs : List LHint} {o : LOp} {ss : List PStmt} (h : guardsB S base one (g :: gs) (.op hs o :: ss) = true) :
-    o.isJump = false ∧ ∃ one', guardsB S base one' (g :: gs) ss = true ∧
-      (one' = one ∨ ∃ c, o = .set c (.const 1 0 0) ∧ one' = some c) := by
+/-- An instruction before the branches is no jump, and cell `selfFp` is set to `1` past it only if it was before or
+the instruction sets it. -/
+theorem guardsB_op {S : Slots} {base : ℕ} {own : Bool} {g : Cell × ℕ × ℕ} {gs : List (Cell × ℕ × ℕ)}
+    {hs : List LHint} {o : LOp} {ss : List PStmt} (h : guardsB S base own (g :: gs) (.op hs o :: ss) = true) :
+    o.isJump = false ∧ ∃ own', guardsB S base own' (g :: gs) ss = true ∧
+      (own' = true → own = true ∨ o = .set selfFp (.const 1 0 0)) := by
   obtain ⟨c, a, b⟩ := g
   unfold guardsB at h
   split at h
   · next heq =>
     cases heq
-    exact ⟨rfl, _, h, .inr ⟨_, rfl, rfl⟩⟩
+    refine ⟨rfl, _, h, fun h' => ?_⟩
+    simp only [Bool.or_eq_true, Nat.beq_eq] at h'
+    exact h'.imp_right fun e => by rw [e]
   · next heq =>
     cases heq
     simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
-    exact ⟨h.1, _, h.2, .inl rfl⟩
+    exact ⟨h.1, _, h.2, .inl⟩
   · next heq => cases heq
   · cases h
 
 /-- **The groups' slots are written where their guards are not zero.** -/
-theorem guards_filled (hl : Γ.l.PowOk) {S : Slots} {base : ℕ} : ∀ {ps : List PStmt} {one : Option Cell}
+theorem guards_filled (hl : Γ.l.PowOk) {S : Slots} {base : ℕ} : ∀ {ps : List PStmt} {own : Bool}
     {gs : List (Cell × ℕ × ℕ)} {pos : ℕ} {N : Prop} {kj : E → E → Prop} {kret : Prop} {khalt : E → E → Prop},
-    guardsB S base one gs ps = true → (∀ o, one = some o → wd Γ.L fp o = ofK fp) → fp = 1 →
+    guardsB S base own gs ps = true → (own = true → wd Γ.L fp selfFp = ofK fp) → fp = 1 →
       Γ.pc0 + (pos + blockSize ps) < 2 ^ 128 → PStmt.SemList Γ fp ps pos N kj kret khalt →
       ∀ g ∈ gs, wd Γ.L fp g.1 ≠ 0 → ∀ s v, g.2.1 ≤ s → s < g.2.2 → S.vals[s]? = some v →
         Holds Γ.L fp (Γ.R (.set (base + s) v))
   | _, _, [], _, _, _, _, _, _, _, _, _, _ => fun _ h => nomatch h
   | [], _, _ :: _, _, _, _, _, _, h, _, _, _, _ => by simp [guardsB] at h
-  | .op _ o :: ss, one, g :: gs, pos, N, kj, kret, khalt, h, ho, hfp, hpc, hs => by
+  | .op _ o :: ss, own, g :: gs, pos, N, kj, kret, khalt, h, ho, hfp, hpc, hs => by
       simp only [blockSize, stmtSize] at hpc
-      obtain ⟨hj, one', h, hone⟩ := guardsB_op h
+      obtain ⟨hj, own', h, hown⟩ := guardsB_op h
       have hs := opSem_split hj (show OpSem Γ fp o _ kj from hs)
-      refine guards_filled hl h (fun c hc => ?_) hfp (by simp only [stmtSize]; omega) hs.2
-      rcases hone with rfl | ⟨c', rfl, rfl⟩
-      · exact ho c hc
-      · cases hc
-        rw [holds_set_const hs.1, word_one, hfp, ofK_one]
-  | .ite hs c' bd z he ed oe nz :: ss, one, (c, a, b) :: gs, pos, N, kj, kret, khalt, h, ho, hfp, hpc, hsem => by
+      refine guards_filled hl h (fun hc => ?_) hfp (by simp only [stmtSize]; omega) hs.2
+      rcases hown hc with hc | rfl
+      · exact ho hc
+      · rw [holds_set_const hs.1, word_one, hfp, ofK_one]
+  | .ite hs c' bd z he ed oe nz :: ss, own, (c, a, b) :: gs, pos, N, kj, kret, khalt, h, ho, hfp, hpc, hsem => by
       unfold guardsB at h
       split at h
       · next h1 => cases h1
@@ -131,9 +134,9 @@ theorem guards_filled (hl : Γ.l.PowOk) {S : Slots} {base : ℕ} : ∀ {ps : Lis
       · next h1 =>
         cases h1
         simp only [blockSize, stmtSize, ↓reduceIte] at hpc
-        simp only [Bool.and_eq_true, Nat.beq_eq, decide_eq_true_eq] at h
-        obtain ⟨rfl, hone, hset, hrest⟩ := h
-        obtain ⟨hN, hw⟩ := guard_sem hl (ho _ hone) (by omega) hset hsem
+        simp only [Bool.and_eq_true, Nat.beq_eq] at h
+        obtain ⟨rfl, hown, hset, hrest⟩ := h
+        obtain ⟨hN, hw⟩ := guard_sem hl (ho hown) (by omega) hset hsem
         intro g' hg'
         rcases List.mem_cons.mp hg' with rfl | hg'
         · intro hne s v (h1 : a ≤ s) (h2 : s < b) hv

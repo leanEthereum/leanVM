@@ -207,7 +207,7 @@ theorem World.PlacedAs.head {κ : ℕ} {W : World κ} (hW : W.Compiled) {tf : Tr
 /-- `main`'s body writes the groups' slots in its branches. -/
 theorem World.PlacedAs.guards {κ : ℕ} {W : World κ} (hW : W.Compiled) {tf : TracedFn} {pf : Placed}
     (h : W.PlacedAs tf pf) (hm : tf.core.id = 1) :
-    guardsB W.slots pf.fn.frameSize none W.slots.keys.groups pf.fn.body = true := by
+    guardsB W.slots pf.fn.frameSize false W.slots.keys.groups pf.fn.body = true := by
   obtain ⟨rest, hpl⟩ := h.head hW hm
   have hkeys := hW.keys
   simp only [keysB, keysMainB, hpl, Bool.and_eq_true] at hkeys
