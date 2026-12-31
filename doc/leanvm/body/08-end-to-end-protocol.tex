@@ -57,11 +57,11 @@ The count tree pads the same way, and whatever its padding leaves are, $R_c\neq0
 
 \subsection{The \texttt{KECCAK} claims}\label{sec:e2e-keccak}
 
-The \texttt{KECCAK} table has two kinds of virtual columns (\S\ref{sec:tab-keccak}): its $63$ \emph{output words}, made of bits of the permutation's output, and its $99$ \emph{input words}, made of bits of $\qkeccak$. The table sumcheck (\S\ref{sec:air}) ends at the table's point $\tau=\fc_{<\kbatch}$ with a value claimed for each, $\bar o_w$ for output word $w<63$ and $\bar\iota_v$ for input word $v<99$. These $162$ values are proved by the Keccak reduction (Annex~\ref{annex:keccak}), which takes one claim on the output and one on the input words, both at $\tau$.
+The \texttt{KECCAK} table has two kinds of virtual columns (\S\ref{sec:tab-keccak}): its $64$ \emph{output words}, made of bits of the permutation's output, and its $100$ \emph{input words}, made of bits of $\qkeccak$. The table sumcheck (\S\ref{sec:air}) ends at the table's point $\tau=\fc_{<\kbatch}$ with a value claimed for each, $\bar o_w$ for output word $w<64$ and $\bar\iota_v$ for input word $v<100$. These $164$ values are proved by the Keccak reduction (Annex~\ref{annex:keccak}), which takes one claim on the output and one on the input words, both at $\tau$.
 
-To make two claims of the $162$, the verifier weights them with the powers of one challenge: it samples $\kwc\in\E$, and output word $w$ gets the weight $\kwc^{w}$ and input word $v$ the weight $\kwc^{63+v}$. The claims are
+To make two claims of the $164$, the verifier weights them with the powers of one challenge: it samples $\kwc\in\E$, and output word $w$ gets the weight $\kwc^{w}$ and input word $v$ the weight $\kwc^{64+v}$. The claims are
 \[
-  X=\sum_{w<63}\kwc^{w}\,\bar o_w,\qquad I=\sum_{v<99}\kwc^{63+v}\,\bar\iota_v.
+  X=\sum_{w<64}\kwc^{w}\,\bar o_w,\qquad I=\sum_{v<100}\kwc^{64+v}\,\bar\iota_v.
 \]
 The prover sends nothing in this step: $X$ and $I$ are the verifier's own combinations of values it already holds.
 
