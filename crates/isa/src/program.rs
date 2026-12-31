@@ -142,8 +142,8 @@ mod tests {
         );
         let valid = flags(RateLayout::Packed(18), WriteMode::State(RateLayout::Packed(2)));
         let word = valid.word().expect("a valid word");
-        assert_eq!(word, 1 << 6 | 1 << 8 | 1 << 13);
+        assert_eq!(word, 1 << 7 | 1 << 10);
         assert_eq!(KeccakFlags::of_word(word), Some(valid));
-        assert_eq!(KeccakFlags::of_word(word | 1 << 14), None);
+        assert_eq!(KeccakFlags::of_word(word | 1 << 15), None);
     }
 }

@@ -144,7 +144,7 @@ a_{0,12}(j;\kperm)=a_{1,0}(j;\kperm)\quad\text{for all }\kperm\text{ and }j<1600
 
 We claim both halves at the given point with the same position weights $\kpw$: half $1$ on the output, where $X$ is, and half $0$ on the middle state. The point and the weights are drawn after $\qkeccak$ is committed, so they pin the middle state as firmly as the output: with $\Delta$ the difference between half $0$'s output and the middle state, a wrong one survives only where $\sum_j\kpw_j\,\mle{\Delta_j}(r_{\mathrm{low}},r_{\mathrm{pack}})$ vanishes (\S\ref{sec:e2e-keccak}). The verifier samples $r_{\mathrm{seg}}$ to fold the two claims into one, and the prover sends the middle state's share $c_{\mathrm{st}}$, so the first claim's value is $c_{\mathrm{st}}+\eq(r_{\mathrm{seg}},1)\,X$. The claim carries a coordinate $m$ for the half, and twelve layers prove both halves at once: \eqref{keccak:eq:claim} sums over $m$ too, on $a_{m,12-d}$; layer $d$ crosses round $12(m+1)-d$ of each half, its constant weighted by $\eq(r_{\kbatch-4},m)$; the sumcheck gains a normalized round; and depth $12$ opens as in \S\ref{keccak:openings} over six slot rounds, with $\kpw^{\mathrm{in}}(25m+\ell,z)=\eq(r_{\kbatch-4},m)\,\kpw_{z+64\ell}$, so only $r$'s pack coordinates enter $\kpw^{\mathrm{step}}$.
 
-\paragraph{The input words.} The \texttt{KECCAK} table's input words (\S\ref{sec:tab-keccak}) are words of the committed slots, a run $(\sigma,f,n,t)$ taking its bits from slot $\sigma$ of $\qkeccak$: input word $v<98$, of runs $\mathcal R'_v$, is
+\paragraph{The input words.} The \texttt{KECCAK} table's input words (\S\ref{sec:tab-keccak}) are words of the committed slots, a run $(\sigma,f,n,t)$ taking its bits from slot $\sigma$ of $\qkeccak$: input word $v<99$, of runs $\mathcal R'_v$, is
 \[
   \kinw{v}(\kperm)=\sum_{(\sigma,f,n,t)\in\mathcal R'_v}\ \sum_{z<n}Q_{f+z}(\kperm,\sigma)\,x^{t+z}.
 \]
@@ -155,23 +155,23 @@ Its runs, input lane $\ell$ being slot $\ell$, and the bytes of a chunk or of a 
 \hline
 $v$ & word & runs\\
 \hline
-$k<21$ & flag $k$ & $(52,k,1,0)$\\
-$21+i$, $i<34$ & the chunk $\kib{2+4i}{\min(6+4i,136)}$ & its bytes' runs\\
-$55+j$, $j<4$ & the head $\kib{h_j}{h_j+2}$, $h=(0,8,16,32)$ & $(h_j/8,0,16,0)$\\
-$59+\ell$, $\ell<25$ & $\kin{\ell}$ & $(\ell,0,64,0)$\\
-$84+k$, $k<14$ & $\pc$, $\fp$, $F$, $o_0$ to $o_8$, $o_{\mathit{cap}}$, $o_{\mathit{out}}$ & $(50+k,0,64,0)$\\
+$k<22$ & flag $k$ & $(52,k,1,0)$\\
+$22+i$, $i<34$ & the chunk $\kib{2+4i}{\min(6+4i,136)}$ & its bytes' runs\\
+$56+j$, $j<4$ & the head $\kib{h_j}{h_j+2}$, $h=(0,8,16,32)$ & $(h_j/8,0,16,0)$\\
+$60+\ell$, $\ell<25$ & $\kin{\ell}$ & $(\ell,0,64,0)$\\
+$85+k$, $k<14$ & $\pc$, $\fp$, $F$, $o_0$ to $o_8$, $o_{\mathit{cap}}$, $o_{\mathit{out}}$ & $(50+k,0,64,0)$\\
 \hline
 \end{tabular}
 \end{center}
 Given weights $c'_v$ and a value $I$ at the same point ($\kwc^{63+v}$ and $I$ of \S\ref{sec:e2e-keccak}), we also prove
 \begin{equation}\label{keccak:eq:inwords}
-I=\sum_{v<98}c'_v\,\mle{\kinw{v}}(r_{\mathrm{low}},r_{\mathrm{pack}}).
+I=\sum_{v<99}c'_v\,\mle{\kinw{v}}(r_{\mathrm{low}},r_{\mathrm{pack}}).
 \end{equation}
 
 \paragraph{One opening.} Only $c_{\mathrm{st}}$ is still the prover's word. Checking it against slots $25+\ell$, where half $1$ starts, is \eqref{keccak:eq:chain} at a random point, and the input words are bits of the same commitment at the same point. So the opening of \S\ref{keccak:openings} takes three claims on $\qkeccak$, batched by a challenge $\kmix\in\E$: \eqref{keccak:eq:in}, and at $(r_{\mathrm{low}},r_{\mathrm{pack}})$ the middle state's and the input words', with the weights
 \[
   \kpw^{\mathrm{st}}(25+\ell,z)=\eq(r_{\mathrm{seg}},0)\,\kpw_{z+64\ell},\qquad
-  \kpw^{\mathrm{iw}}(\sigma,z)=\sum_{v<98}c'_v\sum_{(\sigma',f,n,t)\in\mathcal R'_v}[\sigma'=\sigma,\ f\le z<f+n]\,x^{t+z-f},
+  \kpw^{\mathrm{iw}}(\sigma,z)=\sum_{v<99}c'_v\sum_{(\sigma',f,n,t)\in\mathcal R'_v}[\sigma'=\sigma,\ f\le z<f+n]\,x^{t+z-f},
 \]
 $\kpw^{\mathrm{st}}$ zero on the other slots. The one sumcheck over the permutation and the slot proves
 \[
@@ -197,7 +197,7 @@ a term per challenge a false claim must survive (Lemma~\ref{lem:sz}, Fact~\ref{f
 \end{itemize}
 A false normalized claim forces the sent quadratic cofactor to differ from the honest cofactor: their equality-weighted Boolean sums cannot agree. The next claim can become true only at a root of that nonzero difference, with probability at most $2/|\E|$. This argument does not divide by $1+r_j+\fc_j$ and justifies retaining the conservative degree-three bound above.
 
-A round message counts as a whole polynomial of bounded degree, of which the compressed messages of \S\ref{sec:prelim} are a special case, and $(r_{\mathrm{low}},r_{\mathrm{pack}})$ is drawn after $\qkeccak$ is committed. The bound holds over any field of characteristic two in which $x^0,\dots,x^{63}$ are independent over $\Ftwo$, as they are in $\E$. Fiat-Shamir is governed by the largest single term (Definition~\ref{def:rbr}), $92/|\E|$ for $\kpt$. The commitment scheme is not accounted for: the claim is the output, for ring switching and the PCS to discharge.
+A round message counts as a whole polynomial of bounded degree, of which the compressed messages of \S\ref{sec:prelim} are a special case, and $(r_{\mathrm{low}},r_{\mathrm{pack}})$ is drawn after $\qkeccak$ is committed. The bound holds over any field of characteristic two in which $x^0,\dots,x^{63}$ are independent over $\Ftwo$, as they are in $\E$. Fiat-Shamir is governed by the largest single term (Definition~\ref{def:rbr}): of this bound's terms, $92/|\E|$ for $\kpt$. In leanVM the message that carries the word challenge has a larger one (\S\ref{keccak:other}). The commitment scheme is not accounted for: the claim is the output, for ring switching and the PCS to discharge.
 
 \paragraph{The other case, in leanVM.}\label{keccak:other} There the point $(r_{\mathrm{low}},r_{\mathrm{pack}})$ is the \texttt{KECCAK} table's point $\tau$, whose coordinates are challenges of the table sumcheck (\S\ref{sec:air}), and $c_w=\kwc^{w}$, $c'_v=\kwc^{63+v}$ (\S\ref{sec:e2e-keccak}), $\tau$ and $\kwc$ both drawn after $\qkeccak$ is committed, which fixes $\Delta$. Let $\Delta^{w}$ be word $w$ of $\Delta$, built from its bits by the runs $\mathcal R_w$ as $\kout{w}$ is from $a_{24}$. The weights $\kpw$ are linear in the $c_w$ (\S\ref{keccak:claims}), so
 \[
@@ -210,7 +210,7 @@ If \eqref{keccak:eq:chain} fails at bit $z+64\ell$ of permutation $\kperm$, the 
 \[
   G(\kwc,r_{\mathrm{seg}})=\eq(r_{\mathrm{seg}},0)\,H(\tau,\kwc)+\eq(r_{\mathrm{seg}},1)\sum_{w<63}\kwc^{w}\bigl(\mle{o'_w}(\tau)-\bar o_w\bigr)
 \]
-vanishes, $o'_w$ being word $w$ of half $1$'s output, which is $\kout{w}$ when the chain holds. $G$ is nonzero when $H(\tau,\cdot)$ is, or when the chain holds and some $\bar o_w$ is wrong, and has degree $62+1=63$. A wrong $\bar\iota_v$ survives only where $\sum_{v<98}\kwc^{63+v}\bigl(\mle{\kinw{v}}(\tau)-\bar\iota_v\bigr)$, of degree $160$, vanishes, and a wrong public input where a polynomial of degree one in $r_m$ does. The message's error is thus $160/|\E|$ (Lemma~\ref{lem:sz}).
+vanishes, $o'_w$ being word $w$ of half $1$'s output, which is $\kout{w}$ when the chain holds. $G$ is nonzero when $H(\tau,\cdot)$ is, or when the chain holds and some $\bar o_w$ is wrong, and has degree $62+1=63$. A wrong $\bar\iota_v$ survives only where $\sum_{v<99}\kwc^{63+v}\bigl(\mle{\kinw{v}}(\tau)-\bar\iota_v\bigr)$, of degree $161$, vanishes, and a wrong public input where a polynomial of degree one in $r_m$ does. The message's error is thus $161/|\E|$ (Lemma~\ref{lem:sz}), the largest single term of the Keccak reduction in leanVM.
 \end{itemize}
 
 \subsection{Proof of the embedding lemma}\label{keccak:rmfe-proof}

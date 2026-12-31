@@ -86,16 +86,16 @@ Instruction & Operands & Semantics\\
 
 \emph{Bytes.} A state is $200$ bytes: its byte $8\ell+j$ is byte $j$ of lane $\ell$, the lane's bits $8j$ to $8j+7$. Its bytes $0$ to $135$ (lanes $0$ to $16$) are the \emph{rate}, and its bytes $136$ to $199$ the \emph{capacity}. Write $[a,b)$ for the bytes $a$ to $b-1$ of a state. A memory word is $24$ bytes in the same way: its byte $8i+j$ is byte $j$ of its limb $c_i$, the coefficients of $x^{8j}$ to $x^{8j+7}$. A word \emph{holds $n$ bytes}, $0\le n\le24$, when its bytes from byte $n$ on are zero. A word \emph{holds $[a,b)$} when it holds $b-a$ bytes and its byte $j$ is the state's byte $a+j$, for every $j<b-a$. A word that holds no byte is zero: it is \emph{empty}.
 
-\emph{Words read.} \texttt{KECCAK} reads \emph{message word} $c<9$ at $\loc{o_c}$ and \emph{capacity word} $k<4$ at $\loc{\gen^{k}\cdot o_{\mathit{cap}}}$. Capacity word $k$ holds $[136+16k,\,152+16k)$ of the input state. The nine message words hold its rate, in one of four \emph{layouts}, with $s\in\{2,6,10,14,18\}$:
+\emph{Words read.} \texttt{KECCAK} reads \emph{message word} $c<9$ at $\loc{o_c}$ and \emph{capacity word} $k<4$ at $\loc{\gen^{k}\cdot o_{\mathit{cap}}}$. Capacity word $k$ holds $[136+16k,\,152+16k)$ of the input state. The nine message words hold its rate, in one \emph{layout}, with $s\in\{2,6,10,14,18\}$:
 \begin{center}
-\begin{tabularx}{\textwidth}{@{}lllX@{}}
+\begin{tabularx}{\textwidth}{@{}llX@{}}
 \hline
-layout & read flag (bit) & output flag (bit) & message word $c$ holds\\
+layout & flag (bit) & message word $c$ holds\\
 \hline
-even & no flag & no flag & $[16c,\,16c+16)$ for $c<8$; $[128,136)$ for $c=8$, a half word\\
-odd & $\kflag{odd}$ ($0$) & $\kflag{odd}^{\mathrm{out}}$ ($7$) & $[0,8)$ for $c=0$, a half word; $[16c-8,\,16c+8)$ for $c\ge1$\\
-head & $\kflag{head}$ ($1$) & not an output layout & $[0,16)$, $[16,34)$, $[34,42)$ for $c=0,1,2$; $[42+20(c-3),\,62+20(c-3))$ for $3\le c\le6$; $[122,136)$ for $c=7$; empty for $c=8$\\
-packed $s$ & $\kflag{packed}_s$ ($2+\frac{s-2}{4}$) & $\kflag{packed}^{\mathrm{out}}_s$ ($8+\frac{s-2}{4}$) & $[0,s)$ for $c=0$; $[s+20(c-1),\,\min(s+20c,136))$ for $c\ge1$, empty once $s+20(c-1)\ge136$\\
+even & $\kflag{even}$ ($0$) & $[16c,\,16c+16)$ for $c<8$; $[128,136)$ for $c=8$, a half word\\
+odd & $\kflag{odd}$ ($1$) & $[0,8)$ for $c=0$, a half word; $[16c-8,\,16c+8)$ for $c\ge1$\\
+head & $\kflag{head}$ ($2$) & $[0,16)$, $[16,34)$, $[34,42)$ for $c=0,1,2$; $[42+20(c-3),\,62+20(c-3))$ for $3\le c\le6$; $[122,136)$ for $c=7$; empty for $c=8$\\
+packed $s$ & $\kflag{packed}_s$ ($3+\frac{s-2}{4}$) & $[0,s)$ for $c=0$; $[s+20(c-1),\,\min(s+20c,136))$ for $c\ge1$, empty once $s+20(c-1)\ge136$\\
 \hline
 \end{tabularx}
 \end{center}
@@ -103,19 +103,21 @@ The two \emph{half words} are the one exception to this table. A half word has i
 
 A read is an assertion: the execution fails unless each of the thirteen words is as its layout says, zero beyond the bytes that it holds. The input state is the state whose bytes these words hold.
 
-\emph{Words written.} \texttt{KECCAK} writes word $k$ at $\loc{\gen^{k}\cdot o_{\mathit{out}}}$, in one of four \emph{write modes}, with $t\in\{2,6,10,14,18\}$:
+\emph{Words written.} \texttt{KECCAK} writes word $k$ at $\loc{\gen^{k}\cdot o_{\mathit{out}}}$, in one \emph{write mode}, with $s,t\in\{2,6,10,14,18\}$:
 \begin{center}
 \begin{tabularx}{\textwidth}{@{}lllX@{}}
 \hline
 write mode & flag (bit) & words written & written word $k$ holds, of the output state\\
 \hline
-state & $\kflag{state}$ ($13$) & $13$ & for $k<9$, what message word $k$ holds in the \emph{output layout}; for $k\ge9$, what capacity word $k-9$ holds\\
-two & $\kflag{two}$ ($14$) & $2$ & $[0,16)$ and $[16,32)$\\
-value & $\kflag{value}$ ($15$) & $1$ & $[0,20)$\\
-cut $t$ & $\kflag{cut}_t$ ($16+\frac{t-2}{4}$) & $2$ & $[0,t)$ and $[t,20)$\\
+state, even & $\kflag{state}^{\mathrm{even}}$ ($8$) & $13$ & for $k<9$, what message word $k$ holds in the even layout; for $k\ge9$, what capacity word $k-9$ holds\\
+state, odd & $\kflag{state}^{\mathrm{odd}}$ ($9$) & $13$ & the same, in the odd layout\\
+state, packed $s$ & $\kflag{state}^{s}$ ($10+\frac{s-2}{4}$) & $13$ & the same, in the layout packed $s$\\
+two & $\kflag{two}$ ($15$) & $2$ & $[0,16)$ and $[16,32)$\\
+value & $\kflag{value}$ ($16$) & $1$ & $[0,20)$\\
+cut $t$ & $\kflag{cut}_t$ ($17+\frac{t-2}{4}$) & $2$ & $[0,t)$ and $[t,20)$\\
 \hline
 \end{tabularx}
 \end{center}
 A write is an assertion too: the word at that address is the word that holds these bytes.
 
-\emph{Flags.} The flags are the bits of $F$ that the two tables name. A valid program (\S\ref{sec:e2e-bc}) sets no bit of $F$ from $21$ on, at most one read flag, the flag of exactly one write mode, and at most one output flag, which it sets only with $\kflag{state}$. With no read flag the message words are in the even layout, and with no output flag the written state is.
+\emph{Flags.} A valid program (\S\ref{sec:e2e-bc}) sets exactly one layout's flag, exactly one write mode's flag, and no other bit of $F$.

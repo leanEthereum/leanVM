@@ -37,8 +37,8 @@ pub enum Mode {
     Cut(usize),
 }
 
-/// A flag word, read by name: bit 0 `odd`, 1 `head`, 2 to 6 `packed_s`, 7 `out_odd`, 8 to 12 `out_packed_s`, 13
-/// `state`, 14 `two`, 15 `value`, 16 to 20 `cut_t`.
+/// A flag word, read by name: bit 0 `even`, 1 `odd`, 2 `head`, 3 to 7 `packed_s`; 8 `state_even`, 9 `state_odd`, 10 to
+/// 14 `state_packed_s`, 15 `two`, 16 `value`, 17 to 21 `cut_t`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Flags {
     pub read: Rate,
@@ -50,35 +50,27 @@ impl Flags {
     pub fn of(word: u64) -> Self {
         let f = |k: usize| word >> k & 1 == 1;
         let offset = |from: usize| (0..5).find(|&k| f(from + k)).map(|k| OFFSETS[k]);
-        let read = match (f(0), f(1), offset(2)) {
-            (true, _, _) => Rate::Odd,
-            (_, true, _) => Rate::Head,
-            (_, _, Some(s)) => Rate::Packed(s),
-            _ => Rate::Even,
+        let read = match (f(0), f(1), f(2)) {
+            (true, _, _) => Rate::Even,
+            (_, true, _) => Rate::Odd,
+            (_, _, true) => Rate::Head,
+            _ => Rate::Packed(offset(3).expect("a read layout")),
         };
-        let out = match (f(7), offset(8)) {
-            (true, _) => Rate::Odd,
-            (_, Some(s)) => Rate::Packed(s),
-            _ => Rate::Even,
-        };
-        let mode = match (f(13), f(14), f(15)) {
-            (true, _, _) => Mode::State(out),
-            (_, true, _) => Mode::Two,
-            (_, _, true) => Mode::Value,
-            _ => Mode::Cut(offset(16).expect("a write mode")),
+        let mode = match (f(8), f(9), offset(10), f(15), f(16)) {
+            (true, ..) => Mode::State(Rate::Even),
+            (_, true, ..) => Mode::State(Rate::Odd),
+            (_, _, Some(s), ..) => Mode::State(Rate::Packed(s)),
+            (.., true, _) => Mode::Two,
+            (.., true) => Mode::Value,
+            _ => Mode::Cut(offset(17).expect("a write mode")),
         };
         Self { read, mode }
     }
 
-    /// The description's validity rule: no bit from 21 on, at most one of bits 0 to 6, exactly one of bits 13 to 20, at
-    /// most one of bits 7 to 12 and only with `state`.
+    /// The description's validity rule: no bit from 22 on, exactly one of bits 0 to 7, exactly one of bits 8 to 21.
     pub fn valid(word: u64) -> bool {
         let ones = |from: usize, to: usize| (from..to).filter(|&k| word >> k & 1 == 1).count();
-        word >> 21 == 0
-            && ones(0, 7) <= 1
-            && ones(13, 21) == 1
-            && ones(7, 13) <= 1
-            && (ones(7, 13) == 0 || word >> 13 & 1 == 1)
+        word >> 22 == 0 && ones(0, 8) == 1 && ones(8, 22) == 1
     }
 }
 
