@@ -115,10 +115,7 @@ private theorem keccakRow_fromElements_out (v : Vector K (size KeccakRow)) (i : 
       v[i.val]'(by have := i.isLt; show i.val < 137; omega) := by
   simp only [fromElements, ProvableStruct.structFromElements_eq, components,
     ProvableStruct.componentsFromElements, KeccakRow.fromComponents_cons, Fin.getElem_fin,
-    Vector.getElem_cast, Vector.getElem_take, Vector.getElem_drop]
-  congr 1
-  simp only [size]
-  omega
+    Vector.getElem_cast, Vector.getElem_take]
 
 /-- The run words of a typed `KECCAK` row are its cells from `36`, likewise. -/
 private theorem keccakRow_fromElements_inw (v : Vector K (size KeccakRow)) (i : Fin 27) :
@@ -128,8 +125,6 @@ private theorem keccakRow_fromElements_inw (v : Vector K (size KeccakRow)) (i : 
     ProvableStruct.componentsFromElements, KeccakRow.fromComponents_cons, Fin.getElem_fin,
     Vector.getElem_cast, Vector.getElem_take, Vector.getElem_drop]
   congr 1
-  simp only [size]
-  omega
 
 /-- The flag word of a raw `KECCAK` row is its cell `90`. -/
 theorem keccakRowAt_fword {prog : LeanIsaProgram} {κ : ℕ}
