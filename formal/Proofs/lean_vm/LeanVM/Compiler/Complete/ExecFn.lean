@@ -481,7 +481,7 @@ theorem entryS_param (tf : TracedFn) (hm : tf.core.id ≠ 1) {k : ℕ} (hk : k <
 /-- **A. An instance's run is tracked if its callees' are**, given its calls tracked
 (`CtlStmt`). -/
 theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
-  intro hB hC hD a κ₀ W hp hW hdr rd T L streams C hT hH hLc h28 ht28 hm hpz hx hst hhr hdy hCtx I hI f σ
+  intro hB hC hD a κ₀ W hp hW hdr rd T L streams C hT hH hLc h28 ht28 hm hx hst hhr hdy hCtx I hI f σ
     bufs kids hIt id pre pops hkids hpreId hplace hpplace a0 hpre
   have hWc := hW.compiled
   have hCond := hW.conds
@@ -567,7 +567,6 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
     log28 := h28
     total28 := ht28
     moded := hm
-    placed := hpz
     exact := hx
     streamsOf := hst
     heapRuns := hhr

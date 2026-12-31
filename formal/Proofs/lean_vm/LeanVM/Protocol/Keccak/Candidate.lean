@@ -23,8 +23,8 @@ lane `ℓ` of the committed state after twelve rounds (`doc/leanvm` §`keccak:se
   `statesAt col d`: the states `12 - d` rounds into each segment, as bits (depth `d`);
   `statesAt_round`: depth `d` is the round `12(m + 1) - d - 1` of depth `d + 1`
   (`afterRound`), so a layer's specification applies (`claimTrue_round`).
-* The words: `outWord` (a state's `36` output words, `outputWords`: the lanes, the piece, the
-  value windows), `inWord` (a row's `66` input words, `inputWordWindows`, over the slots of `q_keccak`);
+* The words: `outWord` (a state's `63` output words, `outputWords`: the lanes, then runs of its
+  bytes), `inWord` (a row's `99` input words, `inputWordWindows`, over the slots of `q_keccak`);
   `sum_outputWeights`: the first claim's bit weights read the output words.
 * The statements: `outClaimsTrueMid` (the table's output-word claims at `inst`, against the second segment from the
   committed middle state), `midAgree` (the first segment's output and the committed middle state agree at `inst`, word
@@ -78,8 +78,8 @@ theorem claimTrue_round (col : ℕ → K) {d : ℕ} (hd : d < 12) (P : ℕ) (c :
 /-- The multilinear extension over the steps of a `K`-valued function, at `pt`. -/
 def stepMle (pt : List E) (f : ℕ → K) : E := ∑ x ∈ range (2 ^ h), eqAt pt x * ofK (f x)
 
-/-- A state's output word `w` (`outputWords`): lane `w` for `w < 25`, the piece, then the value
-windows. -/
+/-- A state's output word `w` (`outputWords`): lane `w` for `w < 25`, then the runs of bytes
+(`outputRuns`). -/
 def outWord (a : KeccakState) (w : ℕ) : K := K.ofLane (wordOf (outputWordWindows w) (Keccak.lane a))
 
 theorem outWord_eq (a : KeccakState) {w : ℕ} (hw : w < keccakOutputWords) :
@@ -88,8 +88,7 @@ theorem outWord_eq (a : KeccakState) {w : ℕ} (hw : w < keccakOutputWords) :
   rfl
 
 /-- Row `x`'s input word `v` (`inputWordWindows`), over the slots of `q_keccak`: a run word reads
-the input lanes, `F` (slot `flagSlot`) and the partial fills `part_b` and `part_a` (slots
-`partBSlot` and `partASlot`), a whole-slot word its slot (`wholeSlot`). -/
+bits of the input lanes or of `F` (slot `flagSlot`), a whole-slot word its slot (`wholeSlot`). -/
 def inWord (col : ℕ → K) (x v : ℕ) : K :=
   K.ofLane (wordOf (inputWordWindows v) fun s ↦ K.lane (col (x + 2 ^ h * s)))
 

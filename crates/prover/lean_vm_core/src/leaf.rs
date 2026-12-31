@@ -224,6 +224,8 @@ impl LeafBlock {
         for &(source, c) in &self.terms {
             acc ^= c.mul_base_unreduced(match source {
                 Source::Col(i) => cols[i][z],
+                // A product with a zero factor adds nothing: of a `KECCAK` row's flags, two are set.
+                Source::Prod(i, j) if cols[i][z].is_zero() || cols[j][z].is_zero() => continue,
                 Source::Prod(i, j) => cols[i][z] * cols[j][z],
                 Source::Index => index,
             });
@@ -284,7 +286,14 @@ impl LeafBlock {
             for (&(source, _), &c) in self.terms.iter().zip(&coeffs) {
                 match source {
                     Source::Col(i) => acc.add(c, load(cols[i], z)),
-                    Source::Prod(i, j) => acc.add(c, load(cols[i], z) * load(cols[j], z)),
+                    Source::Prod(i, j) => {
+                        // A product one of whose factors is zero on these rows adds nothing: of a `KECCAK` row's
+                        // flags, two are set.
+                        let (a, b) = (load(cols[i], z), load(cols[j], z));
+                        if !a.is_zero() && !b.is_zero() {
+                            acc.add(c, a * b);
+                        }
+                    }
                     Source::Index => acc.add(c, index),
                 }
             }

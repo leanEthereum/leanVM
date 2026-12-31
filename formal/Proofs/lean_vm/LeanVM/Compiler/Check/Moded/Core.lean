@@ -242,18 +242,6 @@ theorem mulT_eq (hE : EnvOk E cx) (h : Rel B f s) (x y z : ℕ) : mulT E f.S x y
       cases isCell cx k z <;> cases isCell cx a x <;> cases isCell cx b y <;> cases s.has x <;> cases s.has y <;> rfl
   | _ => simp [mulT, solveAtom]
 
-theorem kecT_eq (hE : EnvOk E cx) (out : ℕ) (fl : KeccakFlags) : kecT E out fl = keccakTie cx out fl := by
-  funext a
-  cases a with
-  | keccak i o fl' =>
-      simp only [kecT, keccakTie, band_eq, beq_eq', len_eq, cAre_run hE, Bool.and_assoc]
-      congr 2
-      unfold runIs
-      congr 1
-      funext q
-      rw [← cellIs_eq hE, cell_eq hE]
-  | _ => rfl
-
 theorem isOne_ok {k : KVal} (h : isOne k = true) : k = .const 1 0 0 := by
   cases k with
   | const a b c =>
@@ -404,55 +392,15 @@ theorem oDer_ok (hE : EnvOk E cx) (h : Rel B f s) {o1 o2 o3 : ℕ}
         rw [ite_eq_right (by simp [h4])]
         exact res_nxt hn h hk
 
-theorem oKec_ok (hE : EnvOk E cx) (h : Rel B f s) {m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ} {fl : KeccakFlags}
-    (hk : oKec E n f cs f.S m0 m1 m2 m3 tail b8 cap out x0 x1 fl = .ok f' cs' n') :
-    Res B (opAt cx s (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 fl) cs) n f' cs' n' := by
+theorem oKec_ok (h : Rel B f s) {o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out : ℕ} {fl : KeccakFlags}
+    (hk : oKec n f cs f.S o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out fl = .ok f' cs' n') :
+    Res B (opAt cx s (.keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out fl) cs) n f' cs' n' := by
   obtain ⟨h1, hk⟩ := chk_ok ok_ne hk
-  simp only [band_eq, h.S, runIn_has h, Bool.and_eq_true] at h1
-  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9⟩ := h1
-  rw [natSeqK_eq, ife_eq, runIn_has h] at hk
-  have e : (Option.casesOn (motive := fun _ => Bool) fl.place true fun _ => s.hasRun out (keccakOutCount fl) : Bool) =
-      (fl.place.isNone || s.hasRun out (keccakOutCount fl)) := by cases fl.place <;> rfl
-  rw [e] at hk
-  unfold opAt
-  dsimp only
-  have hr : ∀ {s' : MSt}, Same s s' → ∀ b n, s'.hasRun b n = s.hasRun b n := fun hs b n => by
-    unfold MSt.hasRun; simp only [same_has hs]
-  by_cases h2 : (fl.place.isNone || s.hasRun out (keccakOutCount fl)) = true
-  · rw [ite_eq_left h2] at hk
-    rw [ite_eq_right (by
-      rw [Bool.or_eq_true] at h2
-      rcases h2 with h2 | h2
-      · cases hf : fl.place <;> simp [hf] at h2 ⊢
-      · simp [h2])]
-    refine res_fS ?_ (h.addRun _ _) hk
-    simp only [opIn]
-    rw [need_of (by simp only [a1, a2, a3, a4, a5, a6, a7, a8, a9, h2]; rfl)]
-    rfl
-  · rw [ite_eq_right h2] at hk
-    have h2' : (fl.place.isSome && !s.hasRun out (keccakOutCount fl)) = true := by
-      cases hf : fl.place <;> simp_all
-    rw [ite_eq_left h2']
-    rw [kecT_eq hE] at hk
-    rcases seekQ_ok hE ok_ne h hk with ⟨s', cs1, f1, h5, h6, ⟨a, h7, h8⟩, h9, h10, h11⟩ | ⟨-, h5⟩
-    · rw [h5]
-      dsimp only
-      rw [ite_eq_left h10]
-      refine res_fS (s1 := s'.addRun out (keccakOutCount fl)) ?_ ?_ h11
-      · simp only [opIn]
-        rw [need_of (by simp only [same_has h9, hr h9, a1, a2, a3, a4, a5, a6, a7, a8, a9, h7,
-          Option.any_some, h8]; simp)]
-        rfl
-      · refine Rel.foldAdd out _ h6 (fun d => ?_) rfl rfl rfl rfl rfl rfl
-        change bit (insRun f.S out _) d = _
-        rw [bit_insRun, h.S, h6.S, same_has h9]
-        congr 1
-        rw [Bool.eq_iff_iff]
-        simp only [Bool.and_eq_true, decide_eq_true_eq, List.mem_range]
-        constructor
-        · rintro ⟨h1, h2⟩; exact ⟨d - out, h2, by omega⟩
-        · rintro ⟨k, h1, rfl⟩; exact ⟨by omega, by omega⟩
-    · exact absurd h5.symm ok_ne
+  simp only [band_eq, h.S, runIn_has h] at h1
+  rw [natSeqK_eq] at hk
+  refine res_fS ?_ (h.addRun _ _) hk
+  simp only [opIn, List.all_cons, List.all_nil, Bool.and_true, Bool.and_assoc]
+  exact need_of h1
 
 theorem jump_ok (h : Rel B f s) {c d e : ℕ}
     (hk : chk (bit f.S c) (chk (bit f.S d) (chk (bit f.S e) (nxt n f cs))) = .ok f' cs' n') :
@@ -483,7 +431,7 @@ theorem opK_ok (hE : EnvOk E cx) (h : Rel B f s) {o : LOp} (hk : opK E n f cs o 
   | deref o1 o2 o3 => exact oDer_ok hE h hk
   | jump c d e => exact jump_ok h hk
   | slot _ _ _ => exact absurd hk.symm ok_ne
-  | keccak m0 m1 m2 m3 tail b8 cap out x0 x1 fl => exact oKec_ok hE h hk
+  | keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out fl => exact oKec_ok h hk
 
 theorem exitK_ok (h : Rel B f s) {o : LOp} (hk : exitK n f cs o = .ok f' cs' n') :
     Res B ((opIn cx none s o).map (·, cs)) n f' cs' n' := by
