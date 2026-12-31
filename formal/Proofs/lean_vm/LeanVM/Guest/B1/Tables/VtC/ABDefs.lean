@@ -39,7 +39,7 @@ open LeanVM.Guest.B1.VerifySub (ptr loopOut)
 /-- The runs the rounds loop returns, framed from `fps[125]`. -/
 noncomputable def VtHonest.outsL (H : VtHonest) (fs : FnId → ℕ) (cert : FnId → V → ℕ)
     (fps : List ℕ) : Main.Layout :=
-  loopOut fs cert fn_idx% «verify_tables_loop0» 52 (fun k ↦ (zcRec H.Sz H.target H.xsR k).1) H.n 0
+  loopOut fs cert fn_idx% «verify_tables_loop0» 48 (fun k ↦ (zcRec H.Sz H.target H.xsR k).1) H.n 0
     (fps.getD lit% vtNPre 0)
 
 /-- **A memory holding `verify_tables`' words** at frame pointer `fp`, its callees at `fps`. -/

@@ -111,7 +111,7 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
     by_cases hn0 : 0 < H.n
     · rw [(h3 (decide_eq_true hn0)).2]; cases decide (0 < (H.vtD B cert fs κ S₀).n) <;> rfl
     · simp only [show (H.vtD B cert fs κ S₀).n = H.n from rfl, hn0, decide_false, Bool.cond_false]
-  have hL3 : 0 < H.n → r3 = [] ∧ L3 = loopOut fs cert fn_idx% «verify_tables_loop0» 52
+  have hL3 : 0 < H.n → r3 = [] ∧ L3 = loopOut fs cert fn_idx% «verify_tables_loop0» 48
       (fun k ↦ (zcRec H.Sz H.target H.xsR k).1) H.n 0 p3 := fun hn0 ↦ by
     obtain ⟨⟨e1, e2⟩, -⟩ := h3 (decide_eq_true hn0)
     rw [getLastD_snoc] at e2
