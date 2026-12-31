@@ -2,9 +2,9 @@
 //! proves the edited stack as if it were honest (`lean_vm_core::cpu::tamper`), in the base tier, which holds the hook.
 //! The edit reaches the constraints a transcript forgery does not: the tables' row relations, the bus, the counts.
 //!
-//! A proof of an edited live row, memory word, count or Keccak state that verifies is a finding to triage (High): it
-//! is a hole unless the word is free in the relation (a hint read only under a condition, a cell no access touches).
-//! An accepted edit of a padding row is only noted. The prover may refuse or panic: a malicious prover owes nothing.
+//! A proof of an edited live row, memory word, count or Keccak state that verifies is a finding to triage (High),
+//! unless the word is free in the relation, which is only noted: a padding row, a cell no access touches, a hint read
+//! only under a condition. The prover may refuse or panic: a malicious prover owes nothing.
 
 use super::draw;
 use crate::{Ctx, Finding, Outcome, Source, catch};
@@ -13,16 +13,43 @@ use lean_vm_core::cpu::tamper;
 use primitives::field::F64;
 use std::cell::RefCell;
 use std::rc::Rc;
-use verifier::layout::{GLOBAL_COLUMN_BASES, N_TABLES, NUM_GLOBAL_COLUMNS, TABLE_WIDTHS};
+use verifier::layout::{
+    GLOBAL_COLUMN_BASES, KECCAK_FILL_A_COL, KECCAK_FILL_B_COL, KECCAK_FILL_COL, KECCAK_PART_A_COL, KECCAK_PART_B_COL,
+    MEMORY_2, MEMORY_FINAL_COUNTERS, N_TABLES, NUM_GLOBAL_COLUMNS, OP_JUMP, OP_KECCAK, TABLE_WIDTHS,
+};
 
-/// Where an edit landed: its global column, the table and local column it belongs to, its row, and whether the row is
-/// one the run executed.
+/// `JUMP`'s condition and its inverse hint `w`, local columns: `w` is free where the condition is zero.
+const JUMP_COND: usize = 5;
+const JUMP_W: usize = 12;
+
+/// Whether the word at `row` of `column` may take any value in a valid witness: a `KECCAK` row's partial fills, which
+/// only a placed write reads, and `JUMP`'s inverse hint where the condition is zero.
+fn conditionally_free(column: usize, row: usize, stack: &[F64], windows: &[Option<(usize, usize)>]) -> bool {
+    match table_of(column) {
+        Some((OP_KECCAK, local)) => [
+            KECCAK_PART_B_COL,
+            KECCAK_PART_A_COL,
+            KECCAK_FILL_COL,
+            KECCAK_FILL_B_COL,
+            KECCAK_FILL_A_COL,
+        ]
+        .contains(&local),
+        Some((OP_JUMP, JUMP_W)) => {
+            windows[GLOBAL_COLUMN_BASES[OP_JUMP] + JUMP_COND].is_some_and(|(cond, _)| stack[cond + row] == F64(0))
+        }
+        _ => false,
+    }
+}
+
+/// Where an edit landed: its global column, the table and local column it belongs to, its row, and its words.
 #[derive(Clone)]
 struct Edit {
     column: usize,
     table: Option<(usize, usize)>,
     row: usize,
-    live: bool,
+    /// The word may take any value: a padding row, a memory cell no access touches (its final count `g^0`, so its
+    /// seed and its final pull cancel whatever it holds), or a conditionally free column.
+    free: bool,
     before: u64,
     after: u64,
 }
@@ -70,11 +97,14 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
             };
             stack[offset + row] = F64(after);
             let live = table_of(column).is_none_or(|(t, _)| row < rows[t]);
+            let untouched = column <= MEMORY_2
+                && windows[MEMORY_FINAL_COUNTERS].is_some_and(|(counts, _)| stack[counts + row] == F64(1));
+            let free = !live || untouched || conditionally_free(column, row, stack, windows);
             record.borrow_mut().push(Edit {
                 column,
                 table: table_of(column),
                 row,
-                live,
+                free,
                 before,
                 after,
             });
@@ -138,7 +168,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     crate::mutate_proof::agree(&verdict, &replay, &context)?;
     match verdict {
         Err(error) => ctx.note(format!("edited {first} rejected {error:?}")),
-        Ok(_) if edits.iter().all(|e| !e.live) => ctx.note(format!("edited padding of {first} accepted")),
+        Ok(_) if edits.iter().all(|e| e.free) => ctx.note(format!("edited free word of {first} accepted")),
         Ok(_) => {
             return Err(Finding::high(
                 format!("witness tamper: an edited {first} verifies"),

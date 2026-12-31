@@ -88,9 +88,15 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
             format!("{shape}: prover 2^{mu}, verifier 2^{}", verifier.stack_log),
         ));
     }
+    // The verifier places `q_keccak`'s slots too, which the prover reads through `keccak_column`: compare the rest.
     let same = verifier.stack_log == mu
         && verifier.stack_lanes == prover.shape.n_lanes
-        && placements(&verifier.placements) == placements(&prover.placements);
+        && verifier.placements.len() == prover.placements.len()
+        && (prover.placements.iter().zip(&verifier.placements)).all(|(p, v)| match (p, v) {
+            (Some(p), Some(v)) => (p.index, p.variables) == (v.index, v.variables),
+            (Some(_), None) => false,
+            (None, _) => true,
+        });
     if !same {
         return Err(Finding::high(
             "layout: the prover and the verifier build different stacks",
@@ -104,9 +110,4 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         ctx.note("the largest stack");
     }
     Ok(())
-}
-
-/// Each column's first word and log size, `None` for a column nothing commits.
-fn placements(p: &[Option<verifier::Placement>]) -> Vec<Option<(u64, usize)>> {
-    p.iter().map(|p| p.as_ref().map(|p| (p.index, p.variables))).collect()
 }
