@@ -506,8 +506,7 @@ pub(crate) mod keccakt {
     pub const FP: usize = PC + 1;
     pub const FLAG_WORD: usize = PC + 2; // the flags, one word
     pub const O_0: usize = PC + 3; // the g-powers of the eleven offset operands, as `isa::KeccakOp` orders them
-    pub const FILL: usize = O_0 + isa::RATE_CELLS + 2; // the read limb that holds no lane
-    pub const R0: usize = FILL + 1; // a read count per word, in flush order
+    pub const R0: usize = O_0 + isa::RATE_CELLS + 2; // a read count per word, in flush order
     pub const RBC: usize = R0 + crate::keccak::ROW_CELLS;
     pub const N: usize = RBC + 1;
 }
@@ -521,10 +520,10 @@ const _: () = {
 // The KECCAK columns where the verifier expects them.
 const _: () = {
     use verifier::layout::{
-        KECCAK_CNT, KECCAK_FILL_COL, KECCAK_FLAG_COL, KECCAK_HEAD_AT, KECCAK_IN, KECCAK_INW, KECCAK_O0_COL, KECCAK_OUT,
+        KECCAK_CNT, KECCAK_FLAG_COL, KECCAK_HEAD_AT, KECCAK_IN, KECCAK_INW, KECCAK_O0_COL, KECCAK_OUT,
     };
     assert!(keccakt::FLAG_WORD == KECCAK_FLAG_COL && keccakt::V_IN == KECCAK_IN && keccakt::V_OUT == KECCAK_OUT);
-    assert!(keccakt::FILL == KECCAK_FILL_COL && keccakt::O_0 == KECCAK_O0_COL);
+    assert!(keccakt::O_0 == KECCAK_O0_COL);
     assert!(keccakt::V_INW == KECCAK_INW && keccakt::R0 == KECCAK_CNT && keccakt::PC == KECCAK_HEAD_AT);
 };
 
@@ -563,9 +562,8 @@ impl Table for KeccakTable {
                 let mut v = [F64::ZERO; N];
                 v[PC] = ctx.g_at(r.pc);
                 v[FP] = ctx.g_at(r.fp);
-                v[O_0..FILL].copy_from_slice(&k.offsets.map(|o| ctx.g_at(o)));
+                v[O_0..R0].copy_from_slice(&k.offsets.map(|o| ctx.g_at(o)));
                 v[FLAG_WORD] = F64(word);
-                v[FILL] = F64(r.fill);
                 let input = verifier::keccak::run_words(&inputs[j], word);
                 v[V_INW..V_IN].copy_from_slice(&input.map(F64));
                 v[V_OUT..V_INW].copy_from_slice(&verifier::keccak::output_words(&outputs[j]).map(F64));
