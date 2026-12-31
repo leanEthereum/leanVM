@@ -275,10 +275,6 @@ def IsVirtual (c : Col) : Prop := c.1 = opIdx 5 ∧ c.2.val < 162
 
 instance (c : Col) : Decidable (IsVirtual c) := inferInstanceAs (Decidable (_ ∧ _))
 
-/-- A lane is virtual. -/
-theorem IsLane.isVirtual {c : Col} (h : IsLane c) : IsVirtual c :=
-  ⟨h.1, by have := h.2; omega⟩
-
 /-- A spare column is virtual. -/
 theorem IsSpare.isVirtual {c : Col} (h : IsSpare c) : IsVirtual c :=
   ⟨h.1, by have := h.2; omega⟩
@@ -287,10 +283,6 @@ theorem IsSpare.isVirtual {c : Col} (h : IsSpare c) : IsVirtual c :=
 def IsWord (c : Col) : Prop := c.1 = opIdx 5 ∧ c.2.val < 123
 
 instance (c : Col) : Decidable (IsWord c) := inferInstanceAs (Decidable (_ ∧ _))
-
-/-- An output word or run word is virtual. -/
-theorem IsWord.isVirtual {c : Col} (h : IsWord c) : IsVirtual c :=
-  ⟨h.1, by have := h.2; omega⟩
 
 /-- A virtual column is an output word or run word, an input lane or a spare column. -/
 theorem IsVirtual.cases {c : Col} (h : IsVirtual c) : IsWord c ∨ IsLane c ∨ IsSpare c := by

@@ -84,12 +84,6 @@ def word' (e : Expr) : R E := do
 
 def vals (e : Expr) : R (List V) := list val e
 
-def bool (e : Expr) : R Bool := do
-  match ← app e with
-  | (``Bool.true, #[]) => return true
-  | (``Bool.false, #[]) => return false
-  | _ => bad "a Bool" e
-
 def option {α : Type} (f : Expr → R α) (e : Expr) : R (Option α) := do
   match ← app e with
   | (``Option.none, #[_]) => return none
