@@ -56,7 +56,7 @@ theorem vt_absorb_full (s : Fs) (hs : s.pend.length = 4) {l : List E} (h0 : l �
   rw [vt_absorbAll_full hs, absorbAll_short _ _ _ (by simpa using hl)]
   rfl
 
-/-- The padding run, whose zeros `vtZ`, `vtZ + 1` the short messages read. -/
+/-- The padding run, whose zero `vtZ` the short messages read. -/
 theorem vt_padRun {rd : Reader} {σ : Val} (h : VtH rd σ) : PadRunOk σ (vtZ - 1) := by
   obtain ⟨_, hp⟩ := h.sliceAt (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1")
     (padRunT (vtZ - 1)) (by decide +kernel)
@@ -83,23 +83,17 @@ theorem vtCells_map {σ : Val} {t : ℕ} : ∀ {bs : List ℕ}, (∀ b ∈ bs, F
     rw [ih, ← hc]
 
 /-- **The rate a permutation reads** of at most four words packed by `fs_pack`, the padding run's
-zeros past them, its cells `KECCAK` cells: the rate of the scalars waiting. -/
-theorem vt_rate_words {σ : Val} {bs : List ℕ} (hl : bs.length ≤ 4) (h3 : bs.length ≠ 3) {z : ℕ}
-    (hz : PadRunOk σ (z - 1)) (hz1 : 1 ≤ z) (hp : ∀ b ∈ bs, FsPackOk σ (.n b) (b + 1) dsObserve)
+zero past them, its cells `KECCAK` cells: the rate of the scalars waiting. -/
+theorem vt_rate_words {σ : Val} {bs : List ℕ} (hl : bs.length ≤ 4) {z : ℕ}
+    (hz : σ (.n z) = 0) (hp : ∀ b ∈ bs, FsPackOk σ (.n b) (b + 1) dsObserve)
     (hk : ∀ v ∈ rateIns bs.length (vtCells bs) z, (σ v).limb 2 = 0) :
     (rateIns bs.length (vtCells bs) z).map σ = rateOf (bs.map fun b ↦ (σ (.n b), dsObserve)) := by
   have ht : (vtCells bs).take (2 * bs.length) = vtCells bs :=
     List.take_of_length_le (by rw [length_vtCells])
-  have hc : ∀ v ∈ vtCells bs, (σ v).limb 2 = 0 := fun v hv ↦ hk v (by
-    match h : bs.length, hl, h3 with
-    | 0, _, _ => simp [List.length_eq_zero_iff.mp h, vtCells] at hv
-    | 1, _, _ =>
-      exact List.mem_append_left _ (by rw [List.take_of_length_le (by rw [length_vtCells, h])]; exact hv)
-    | 2, _, _ =>
-      exact List.mem_append_left _ (by rw [List.take_of_length_le (by rw [length_vtCells, h])]; exact hv)
-    | 4, _, _ => show v ∈ (vtCells bs).take 8; rw [List.take_of_length_le (by rw [length_vtCells, h])]; exact hv)
+  have hc : ∀ v ∈ vtCells bs, (σ v).limb 2 = 0 := fun v hv ↦
+    hk v (List.mem_append_left _ (by rwa [ht]))
   have e := rateIns_words (ps := bs.map fun b ↦ (σ (.n b), dsObserve)) (by simpa using hl)
-    (by simpa using h3) (rate := vtCells bs) hz hz1 (by
+    (rate := vtCells bs) hz (by
       rw [List.length_map, ht]
       exact vtCells_map hp hc)
   simpa only [List.length_map] using e
@@ -146,22 +140,22 @@ theorem vt_fresh {rd : Reader} {σ : Val} (h : VtH rd σ) {S0 : KeccakState}
   obtain ⟨⟨l3, p3⟩, -⟩ := f3
   obtain ⟨⟨l4, p4⟩, -⟩ := f4
   obtain ⟨⟨l5, p5⟩, -⟩ := f5
-  have hz := vt_padRun h
+  have hz : σ (.n vtZ) = 0 := (vt_padRun h).2.1
   -- the first permutation, from the pointer's five loads
   obtain ⟨_, hl⟩ := h.sliceAt (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0")
     (stLoadT (.n (val% «verify_tables» "sp@1")) (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0")) (by decide +kernel)
   rw [holds_stLoadT] at hl
   have r1 := vt_rate_words (bs := [(val% «verify_tables» "x@1"), (val% «verify_tables» "x@2"), (val% «verify_tables» "x@3"), (val% «verify_tables» "x@4")])
-    (by simp) (by simp) hz (by decide) fun b hb ↦ by
+    (by simp) hz fun b hb ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
       rcases hb with rfl | rfl | rfl | rfl <;> assumption
   have r2 := vt_rate_words (bs := [(val% «verify_tables» "x@5"), (val% «verify_tables» "x@6")])
-    (by simp) (by simp) hz (by decide) fun b hb ↦ by
+    (by simp) hz fun b hb ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
       rcases hb with rfl | rfl <;> assumption
-  have k1 := perm_ptr (o := (val% «verify_tables» "nxt[0]@1")) (z := vtZ) (length_rateIns (by simp)
+  have k1 := perm_ptr (o := (val% «verify_tables» "nxt[0]@1")) (length_rateIns (by simp)
     (by simp [length_vtCells]) _) r1 ht hl.1 (h.sliceAt (pos% «verify_tables» "nxt[0]@1") _ (by decide +kernel))
-  have k2 := perm_next (o := (val% «verify_tables» "nxt[0]@2")) (z := vtZ) (length_rateIns (by simp)
+  have k2 := perm_next (o := (val% «verify_tables» "nxt[0]@2")) (length_rateIns (by simp)
     (by simp [length_vtCells]) _) r2 k1 (h.sliceAt (pos% «verify_tables» "nxt[0]@2") _ (by decide +kernel))
   obtain ⟨_, hc⟩ := h.sliceAt (pos% «verify_tables» "challenge@1~0")
     (challengeT (.n (val% «verify_tables» "nxt[0]@2")) (.n ((val% «verify_tables» "nxt[0]@2") + 1)) (val% «verify_tables» "challenge@1~0")) (by decide +kernel)
