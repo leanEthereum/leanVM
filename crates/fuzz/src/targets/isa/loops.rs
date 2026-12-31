@@ -7,8 +7,8 @@
 //! on the halt pc, which never runs but turns segments off, gives the same memory and rows, and now and then the same
 //! proof.
 
-use super::asm::{Frame, Kind, Prog, addr, word};
-use super::random::{ONE, finish, start};
+use super::asm::{Frame, Kind, LoopRun, Prog, addr, word};
+use super::random::{finish, start};
 use super::{Case, STATIC_BASE, check};
 use crate::honest::{self, Witness};
 use crate::{Ctx, Finding, Outcome, Source};
@@ -66,12 +66,7 @@ fn build(src: &mut Source, ctx: &Ctx) -> Case {
     let funcs = src.below(4);
     let nested = funcs > 0 && src.bool();
     let mut notes = Vec::new();
-    let mut main = start(src, &mut prog, public_input, funcs, |src, prog, f| {
-        (nested && f + 1 == funcs).then(|| {
-            Box::new(|src: &mut Source, prog: &mut Prog, host: &mut Frame| one_loop(src, &mut Vec::new(), prog, host, f, true))
-                as Box<dyn FnMut(&mut Source, &mut Prog, &mut Frame) -> Option<LoopRun>>
-        })
-    });
+    let mut main = start(src, &mut prog, public_input, funcs, nested);
     if nested {
         ctx.note("nested loop");
     }
@@ -106,7 +101,11 @@ pub fn one_loop(
         2 => src.range(30, 80),
         _ => src.range(80, 400),
     };
-    let frames = if src.bool() && !in_fn { Frames::Hinted } else { Frames::Computed };
+    let frames = if src.bool() && !in_fn {
+        Frames::Hinted
+    } else {
+        Frames::Computed
+    };
     let arg = if in_fn {
         *src.pick(&[Arg::None, Arg::Geometric])
     } else {
@@ -163,9 +162,15 @@ pub fn one_loop(
     if frames == Frames::Computed {
         host.op(Op::Deref { o1: p, o2: SELF, o3: p });
     }
+    host.op(Op::Deref {
+        o1: p,
+        o2: HOST,
+        o3: host.self_ptr,
+    });
+    let one = host.need(src, |i| i.val == Some(F192::ONE), |_| F192::ONE);
     let t = host.set(addr(host.pc() + 2));
-    host.op(Op::Jump { oc: ONE, od: t, of: p });
-    prog.flush(main);
+    host.op(Op::Jump { oc: one, od: t, of: p });
+    prog.flush(host);
 
     // The body.
     let head = prog.code.len() as u32;
@@ -214,7 +219,7 @@ pub fn one_loop(
     let one = body.set(F192::ONE);
     // A cell of the next frame this one writes, beyond its argument, and a cell of the previous frame it reads.
     let ahead = src.chance(1, 4).then(|| body.fresh(1));
-    let behind = src.chance(1, 4).then(|| {
+    let behind = (frames == Frames::Hinted && src.chance(1, 4)).then(|| {
         let s = body.fresh(1);
         let at = body.code.len();
         // Patched to `g^-stride` once it is known.
@@ -403,7 +408,7 @@ pub fn one_loop(
             0
         }
     };
-    ctx.note(format!(
+    notes.push(format!(
         "frames {}",
         match frame0 {
             0 => "allocated",
@@ -413,6 +418,31 @@ pub fn one_loop(
         }
     ));
 
+    let spare = frame0 + (n as u32 + 1) * stride;
+    let fp = |k: usize| {
+        if detour == Some(k) {
+            spare
+        } else {
+            frame0 + k as u32 * stride
+        }
+    };
+    host.base = prog.code.len() as u32;
+    let entries = (0..n).map(|k| {
+        let (more, ex) = (word(u64::from(k + 1 < n)), word(u64::from(extra[k])));
+        match frames {
+            Frames::Hinted => vec![addr(fp(k)), addr(fp(k + 1)), more, ex],
+            Frames::Computed => vec![more, ex],
+        }
+    });
+    if in_fn {
+        // What each run of the host pops: no custom stream, so the same entries every run.
+        return Some(LoopRun {
+            fixed: vec![(loop_stream, entries.collect())],
+            extra: (!extra_alloc).then(|| (extra_stream, extra.iter().filter(|&&x| x).count())),
+            body: body_per_run,
+            n,
+        });
+    }
     // The entries, per iteration.
     // The argument's next value per custom stream.
     let mut next_arg: Vec<F192> = customs
@@ -422,21 +452,7 @@ pub fn one_loop(
             Custom::Scratch { .. } => F192::ZERO,
         })
         .collect();
-    let spare = frame0 + (n as u32 + 1) * stride;
-    let fp = |k: usize| {
-        if detour == Some(k) {
-            spare
-        } else {
-            frame0 + k as u32 * stride
-        }
-    };
-    for k in 0..n {
-        let more = word(u64::from(k + 1 < n));
-        let ex = word(u64::from(extra[k]));
-        let entry = match frames {
-            Frames::Hinted => vec![addr(fp(k)), addr(fp(k + 1)), more, ex],
-            Frames::Computed => vec![more, ex],
-        };
+    for (k, entry) in entries.enumerate() {
         prog.push_entry(&loop_stream, entry);
         for ((name, custom), next) in customs.iter().zip(&mut next_arg) {
             let v = match *custom {
@@ -455,7 +471,7 @@ pub fn one_loop(
             prog.push_entry(&extra_stream, e);
         }
     }
-    main.base = prog.code.len() as u32;
+    None
 }
 
 /// The program with a `Print` hint on its halt pc: it never runs, and a printing program runs no segment.

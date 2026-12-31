@@ -22,6 +22,8 @@ pub struct CampaignArgs {
     pub slice: Duration,
     /// `None` draws each worker's `LEANVM_NUM_THREADS`, so proofs run at many thread counts.
     pub threads: Option<usize>,
+    /// The CPUs the drawn thread counts share.
+    pub cpus: usize,
     pub mem_limit_mb: Option<u64>,
     pub timeout_scale: f64,
     pub weights: BTreeMap<String, u32>,
@@ -145,7 +147,6 @@ pub fn run(store: &Store, args: CampaignArgs) {
     let mut seed = fuzz::Rng::new(args.seed);
     let mut spawned = 0u64;
     let mut last_report = Instant::now();
-    let ncpu = std::thread::available_parallelism().map_or(1, |n| n.get());
     let weights: Vec<u32> = args
         .targets
         .iter()
@@ -188,7 +189,7 @@ pub fn run(store: &Store, args: CampaignArgs) {
             let id = format!("w{spawned}");
             spawned += 1;
             let threads = args.threads.unwrap_or_else(|| {
-                let fair = (ncpu / args.jobs).max(1);
+                let fair = (args.cpus / args.jobs).max(1);
                 [1, 2, 3, fair, fair, fair][seed.below(6) as usize]
             });
             let tier = args.tiers[seed.below(args.tiers.len() as u64) as usize].clone();

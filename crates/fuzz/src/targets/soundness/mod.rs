@@ -52,10 +52,23 @@ pub struct Honest {
 }
 
 impl Honest {
-    /// Whether `other` proves the same statement: the same bytecode and public input.
-    pub fn same_statement(&self, other: &Honest) -> bool {
-        self.public_input == other.public_input
-            && self.fixture.program.stacked_bytecode() == other.fixture.program.stacked_bytecode()
+    /// Whether `proof` is an honest proof of this statement, the same bytecode and public input, at some rate. Every
+    /// tier proves alike, so one honest proof per fixture and rate covers them.
+    pub fn is_honest(&self, ctx: &Ctx, proof: &[u8]) -> Result<bool, Finding> {
+        for fixture in fixtures(ctx) {
+            if fixture.public_input != self.fixture.public_input
+                || fixture.program.stacked_bytecode() != self.fixture.program.stacked_bytecode()
+            {
+                continue;
+            }
+            for rate in verifier::MIN_LOG_INV_RATE..=verifier::MAX_LOG_INV_RATE {
+                let honest = catch(|| fixture.proof(rate)).map_err(|(m, l)| Finding::panic(&m, &l))?;
+                if honest == proof {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
     }
 }
 

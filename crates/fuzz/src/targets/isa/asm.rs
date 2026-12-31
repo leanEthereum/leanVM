@@ -156,6 +156,17 @@ pub struct Func {
 pub struct PerRun {
     pub streams: Vec<(String, Vec<Kind>)>,
     pub calls: Vec<usize>,
+    pub loops: Vec<LoopRun>,
+}
+
+/// What one run of a loop pops: its streams' fixed entries, then per iteration taking the extra path an entry of two
+/// words of its extra stream, then its body's, per iteration.
+#[derive(Clone, Debug)]
+pub struct LoopRun {
+    pub fixed: Vec<(String, Vec<Vec<F192>>)>,
+    pub extra: Option<(String, usize)>,
+    pub body: PerRun,
+    pub n: usize,
 }
 
 /// A callee's frame: the caller's frame pointer, the return pc, its own frame pointer, then the arguments.
@@ -225,6 +236,22 @@ impl Prog {
         for &f in &run.calls {
             let run = self.funcs[f].per_run.clone();
             self.draw_run(&run, src);
+        }
+        for l in &run.loops {
+            for (name, entries) in &l.fixed {
+                for e in entries {
+                    self.push_entry(name, e.clone());
+                }
+            }
+            if let Some((name, count)) = &l.extra {
+                for _ in 0..*count {
+                    let e = vec![src.f192(), src.f192()];
+                    self.push_entry(name, e);
+                }
+            }
+            for _ in 0..l.n {
+                self.draw_run(&l.body, src);
+            }
         }
     }
 
@@ -721,18 +748,19 @@ impl Frame {
             }
             _ => {
                 // The log of the integer whose bits are the run's nonzero cells.
-                let nbits = src.range(1, 128) as u32;
-                let bits = self.next.saturating_sub(src.below(nbits as usize + 8) as u32).max(1);
+                // Cells of this frame only: past it, another run's cells.
+                let nbits = src.range(1, 128.min(self.next as usize - 1)) as u32;
+                let bits = self.next - nbits;
                 let floor = src.below(70) as u32;
                 let dst = self.fresh(1);
                 let value = (0..nbits).map(|j| {
                     let c = bits + j;
-                    if self.linked.contains(&c) {
-                        Some(false)
-                    } else {
-                        self.cells.get(&c).map_or(Some(false), |i| {
-                            if i.nz { Some(true) } else { i.val.map(|v| !v.is_zero()) }
-                        })
+                    // A cell the frame did not write may hold what another run wrote, as a loop's previous
+                    // iteration.
+                    match self.cells.get(&c) {
+                        Some(i) if i.nz => Some(true),
+                        Some(i) => i.val.map(|v| !v.is_zero()),
+                        None => None,
                     }
                 });
                 let value: Option<u128> = value
@@ -1002,8 +1030,9 @@ impl Frame {
 }
 
 /// A function's frame being written: its arguments' infos chosen here. `entry` is its first pc.
-/// With `halts`, it ends by jumping to the halt pc in `main`'s frame instead of returning.
-pub fn function(src: &mut Source, prog: &mut Prog, entry: u32, steps: usize, halts: bool) -> Func {
+/// With `halts`, it ends by jumping to the halt pc in `main`'s frame instead of returning; with `inner_loop`, it runs a
+/// loop among its steps.
+pub fn function(src: &mut Source, prog: &mut Prog, entry: u32, steps: usize, halts: bool, inner_loop: bool) -> Func {
     let nargs = src.below(4) as u32;
     let mut f = Frame::new(entry, ARGS + nargs, SELF, 1 << 12);
     f.wrote(CALLER_FP, Kind::NzK.info());
@@ -1016,8 +1045,14 @@ pub fn function(src: &mut Source, prog: &mut Prog, entry: u32, steps: usize, hal
     for (i, &a) in args.iter().enumerate() {
         f.wrote(ARGS + i as u32, a);
     }
-    for _ in 0..steps {
-        if f.full() {
+    let at = inner_loop.then(|| src.below(steps + 1));
+    for i in 0..=steps {
+        if at == Some(i) {
+            let funcs = prog.funcs.len();
+            let run = super::loops::one_loop(src, &mut Vec::new(), prog, &mut f, funcs, true);
+            f.per_run.loops.extend(run);
+        }
+        if f.full() || i == steps {
             break;
         }
         if !prog.funcs.is_empty() && src.chance(1, 12) {

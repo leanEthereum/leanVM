@@ -13,7 +13,8 @@ const ENTRY_TARGET: u32 = 3;
 
 /// The program's start: with functions, a jump past them to `main`, which `Prog::flush` patches through
 /// [`enter_main`]. Returns `main`'s frame, its first cells written.
-pub fn start(src: &mut Source, prog: &mut Prog, public_input: [F192; 2], funcs: usize) -> Frame {
+/// With `nested`, the last function runs a loop.
+pub fn start(src: &mut Source, prog: &mut Prog, public_input: [F192; 2], funcs: usize, nested: bool) -> Frame {
     if funcs > 0 {
         prog.code.push(Op::Set {
             o: ONE,
@@ -28,10 +29,10 @@ pub fn start(src: &mut Source, prog: &mut Prog, public_input: [F192; 2], funcs: 
             od: ENTRY_TARGET,
             of: ONE,
         });
-        for _ in 0..funcs {
+        for i in 0..funcs {
             let entry = prog.code.len() as u32;
             let steps = src.size(40);
-            let f = function(src, prog, entry, steps, false);
+            let f = function(src, prog, entry, steps, false, nested && i + 1 == funcs);
             prog.funcs.push(f);
         }
         prog.code[1] = Op::Set {
@@ -116,7 +117,7 @@ pub fn build(src: &mut Source) -> Case {
     let public_input = src.public_input();
     let mut prog = Prog::new(STATIC_BASE);
     let funcs = src.below(5);
-    let mut main = start(src, &mut prog, public_input, funcs);
+    let mut main = start(src, &mut prog, public_input, funcs, false);
     let steps = src.size(160);
     for _ in 0..steps {
         if main.full() {
@@ -144,7 +145,7 @@ pub fn build(src: &mut Source) -> Case {
         prog.flush(&mut main);
         let entry = prog.code.len() as u32;
         let steps = src.size(20);
-        let f = function(src, &mut prog, entry, steps, true);
+        let f = function(src, &mut prog, entry, steps, true, false);
         prog.funcs.push(f);
         let after = prog.code.len() as u32;
         prog.code[set_pc] = Op::Set {

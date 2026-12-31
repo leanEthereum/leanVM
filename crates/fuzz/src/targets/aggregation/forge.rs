@@ -114,7 +114,9 @@ fn free(streams: &[(String, Vec<Vec<F192>>)], read: &Read, name: &str, e: usize,
     match name {
         "stream" => read.children.get(e).copied().flatten().is_some_and(|len| c >= len),
         "lean_pcs_stream" => read.lean_pcs.get(e).copied().flatten().is_some_and(|len| c >= len),
-        "block_group_order" => entry(name).and_then(|entry| pull_side(entry)).is_some_and(|pull| pull.contains(&c)),
+        "block_group_order" => entry(name)
+            .and_then(|entry| pull_side(entry))
+            .is_some_and(|pull| pull.contains(&c)),
         // Two cells a node, node 0 first; flags one a node.
         "merkle_caps" => entry("merkle_cap_active").is_some_and(|flags| cap_node_free(flags, c / 2)),
         "merkle_cap_active" => entry(name).is_some_and(|flags| cap_flag_free(flags, c, new)),

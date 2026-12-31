@@ -53,6 +53,9 @@ enum Command {
         /// Each worker's `LEANVM_NUM_THREADS`; drawn per worker if omitted, 1 included.
         #[arg(long)]
         threads: Option<usize>,
+        /// The CPUs the campaign may use, which bounds the drawn thread counts: all of them by default.
+        #[arg(long)]
+        cpus: Option<usize>,
         /// Kill and report a worker whose resident set exceeds this many MiB.
         #[arg(long)]
         mem_limit_mb: Option<u64>,
@@ -214,6 +217,7 @@ fn main() {
             depth,
             slice,
             threads,
+            cpus,
             mem_limit_mb,
             timeout_scale,
             weights,
@@ -264,6 +268,7 @@ fn main() {
                     depth,
                     slice: Duration::from_secs(slice),
                     threads,
+                    cpus: cpus.unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get())),
                     mem_limit_mb,
                     timeout_scale,
                     weights,
