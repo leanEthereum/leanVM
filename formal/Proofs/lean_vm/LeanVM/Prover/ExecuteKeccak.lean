@@ -139,7 +139,10 @@ theorem keccak_ok {C : Ctx} {s s' : St} {ins : Array ℕ} {out : ℕ} {f : Kecca
   have hlt := foldlM_cellAt_lt _ _ _ hm1
   rw [foldlM_cellAt_eq _ _ hlt] at hm1
   have hall : ∀ c ∈ (kWrites s.fp out f (keccakF1600 inp)).map (·.1), c < maxCells := by
-    simpa [kWrites] using hlt
+    intro c hc
+    rw [kWrites, List.map_map] at hc
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hc
+    exact hlt x hx
   have hc := exMapM_ok _ _ _ hcells
   have hw := exMapM_ok _ _ _ hwords
   have hceq : cells = kReads s.fp ins :=

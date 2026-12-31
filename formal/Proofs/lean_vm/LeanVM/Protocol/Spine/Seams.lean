@@ -52,7 +52,7 @@ Written from the specification (the Keccak reduction's first claim, `verify_kecc
 section
 
 open LeanVM.Parameters LeanVM.Semantics
-open LeanVM.Protocol.Verifier (outputWords keccakOutputWords windowOffsets outputWordWindows wordOf)
+open LeanVM.Protocol.Verifier (outputWords keccakOutputWords outputWordWindows wordOf)
 
 namespace KeccakZero
 
@@ -194,7 +194,7 @@ def outWordE (a : KeccakState) (w : ℕ) : E := ofK (K.ofLane ((outputWords a).g
 theorem outputWords_getD_lane (a : KeccakState) {w : ℕ} (hw : w < 25) :
     (outputWords a).getD w 0 = Keccak.lane a w := by
   rw [outputWords, List.getD_eq_getElem?_getD, List.getElem?_map,
-    List.getElem?_range (by simp [keccakOutputWords, windowOffsets]; omega)]
+    List.getElem?_range (by rw [keccakOutputWords]; omega)]
   simp [outputWordWindows, hw, wordOf]
 
 /-- Output word `w` of the difference at step `x`: word `w` of the first twelve rounds of the
@@ -217,7 +217,7 @@ theorem holdsOn_nil (c : Column (r.logSteps + 6)) : r.HoldsOn c [] ↔ r.Holds c
   constructor
   · intro h x
     refine (state_ext fun l hl ↦ ?_).symm
-    have e := h ⟨l, by simp [keccakOutputWords, windowOffsets]; omega⟩ x.val x.isLt
+    have e := h ⟨l, by rw [keccakOutputWords]; omega⟩ x.val x.isLt
     rw [dite_eq_left x.isLt, sub_eq_zero, outWordE, outWordE, outputWords_getD_lane _ hl,
       outputWords_getD_lane _ hl] at e
     have hl' : ∀ u : UInt64, (K.ofLane u).lane = u := fun _ ↦ rfl
