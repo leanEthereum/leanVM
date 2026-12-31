@@ -300,6 +300,20 @@ theorem forsOnto_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option 
       List.flatMap_cons]
     simp only [List.append_assoc]
 
+/-- **Off a layer's frame, a chain's value is `Fast.slChainValueA`**, the lane table holding the first `256`
+powers. -/
+theorem slChainNumR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) {fol : Option K} {τ : Val}
+    (h : slnR cellTabs d L fol = slNameA spTabs τ) (i : ℕ) :
+    leBytes (slChainNumR cellTabs d L fol i) 20 = slChainValueA spTabs τ i := by
+  have hd : logGTR d (slnR cellTabs d L fol (.dig i)) 16 = slDigitA spTabs τ i := by
+    rw [h, hl.logGTR_eq (by decide)]
+    rfl
+  unfold slChainNumR slChainValueA slEndA
+  rw [hd, h]
+  by_cases h15 : slDigitA spTabs τ i = 15
+  · rw [ite_eq_left h15, ite_eq_left h15, streamValue_eq (fun k ↦ slNameA spTabs τ (.st k))]
+  · rw [ite_eq_right h15, ite_eq_right h15, wordValue_eq]
+
 /-- **Off the frame map's frames, the check is the claim at `Fast.spSignerA` and `Fast.spSigOfA`**,
 the lane table holding the first `256` powers. -/
 theorem sphincsCheckR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args : List E) :
@@ -356,16 +370,7 @@ theorem sphincsCheckR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args
       ← List.range_eq_range', ← List.append_assoc, hsn, spCounterBytes, firstBytes_eq (by decide)]
     congr 1
     congr 1
-    refine flatMap_congr_left fun i hi ↦ ?_
-    have hdg : logGTR d (slnR cellTabs d L (layerFrR cellTabs d L fo l) (.dig i)) 16 =
-        slDigitA spTabs (τ l) i := by
-      rw [hsln, hl.logGTR_eq (by decide)]
-      rfl
-    unfold slChainNumR slChainValueA slEndA
-    rw [hdg, hsln]
-    split_ifs
-    · exact (streamValue_eq _ i).symm
-    · exact (wordValue_eq _).symm
+    exact flatMap_congr_left fun i _ ↦ slChainNumR_eq hl L hsln i
   unfold sphincsCheckR
   rw [Prod.mk.injEq]
   refine ⟨?_, ?_⟩
