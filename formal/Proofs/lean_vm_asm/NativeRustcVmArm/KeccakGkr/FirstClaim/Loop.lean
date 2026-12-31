@@ -432,7 +432,7 @@ private theorem second_or_done (hp : Placed code k) (hpre : FirstClaimPre inst s
     then _ else _) at hp1
   rw [test] at hp1
   by_cases hh : twoWins w
-  · simp only [hh, not_false_eq_true, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hp1
+  · rw [decide_eq_true hh, Bool.not_true, ite_eq_right Bool.false_ne_true] at hp1
     have rs := KeccakGkr.Match.regs_keep hm hm1 [.X22, .X26, .X28, .X29] (by decide)
     have h1 : HeadAfter0 m0 output w s1.data :=
       ⟨c1, by rw [d1]; exact h.record, by rw [d1]; exact h.next,
@@ -453,7 +453,7 @@ private theorem second_or_done (hp : Placed code k) (hpre : FirstClaimPre inst s
     exact ⟨hp4.trans (hp.label (j := b3Offset) label_2_at), hc4, by
       rw [hd4]; exact saved_word h3.locals (by decide) (by decide) hnext, by
       rw [hd4, weightsPrefix_next output hw]; exact h3.weights⟩
-  · simp only [hh, decide_false, Bool.not_false, ↓reduceIte] at hp1
+  · rw [decide_eq_false hh, Bool.not_false, ite_eq_left rfl] at hp1
     exact .done _ ⟨hp1.trans (hp.label (j := b3Offset) label_2_at), c1,
       by rw [d1]; exact h.next, by
         rw [d1, weightsPrefix_next output hw, not_not.mp hh]; exact h.weights⟩

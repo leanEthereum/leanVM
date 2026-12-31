@@ -76,9 +76,9 @@ theorem mask_toNat (s : Nat) (hs : s < 64) :
     rw [e, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (by omega)]
   omega
 
-/-- The stacked columns' total log-size: at most `44`. -/
+/-- The stacked columns' total log-size: at most `45`. -/
 theorem log2Ceil_sumF_le {κ : Nat → Nat} (hk : ∀ c < 260, κ c ≤ 36) :
-    log2Ceil (sumF κ 0) ≤ 44 := by
+    log2Ceil (sumF κ 0) ≤ 45 := by
   have := sumF_le κ 0 hk
   exact bitLength_le (by omega)
 
@@ -277,7 +277,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b25Offset)) (hI : I4 m0 98 st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf m0 ∧ PlacementsOfPost m0 s.data) st := by
   have hk36 : ∀ c < 260, κ m0 c ≤ 36 := fun _ hc ↦ hF.κ_le hc
-  have hL44 := log2Ceil_sumF_le hk36
+  have hL45 := log2Ceil_sumF_le hk36
   have hsF := sumF_le (κ m0) 0 hk36
   set L := log2Ceil (sumF (κ m0) 0) with hL
   set sl := max 16 L with hsl
