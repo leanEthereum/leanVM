@@ -53,7 +53,7 @@ contain the callee's stack). The results are the model's (`NativeVm.Model`):
 - `stack_offsets(sizes, offsets)` (RDI, RSI; RDX, RCX; rustc dropped `n ≤ 106`): `stackOffsets`
   (RAX = 1, the bit length RDX), or RAX = 0 when `offsets` is shorter or the blocks do not fit a
   `u64` (`OffsetsFit`).
-- `column_kappas(out, log_memory, log_bytecode, heights)` (RDI the `[usize; 261]`; RSI; RDX;
+- `column_kappas(out, log_memory, log_bytecode, heights)` (RDI the `[usize; 260]`; RSI; RDX;
   RCX): `columnKappas`.
 - `placements_of(kappas, placements)` (the 24-byte `Option<(usize, usize)>` result at RDI; RSI,
   RDX; every `kappa ≤ 36`, as `build_layout` gives): `placementsOf`, always `Some` (tag `1`, the
@@ -241,7 +241,7 @@ def StackOffsetsPost (m m' : MachineData) : Prop :=
     else reg m' .rax = 0#64) ∧
     Changes m m' stackOffsetsStack o (8 * (reg m .rcx).toNat) ∧ Saved m m'
 
-/-- `column_kappas`' precondition: the output's `261` words at RDI, the six heights at RCX, the
+/-- `column_kappas`' precondition: the output's `260` words at RDI, the six heights at RCX, the
 keccak table's `+ qkeccakSlotBits` not wrapping. -/
 def ColumnKappasPre (m : MachineData) : Prop :=
   let o := reg m .rdi; let h := reg m .rcx; let s := columnKappasStack
@@ -262,7 +262,7 @@ def ColumnKappasPost (m m' : MachineData) : Prop :=
 /-- `placements_of`'s result, an `Option<(usize, usize)>`: its tag, the two values. -/
 def placementsRetBytes : Nat := 24
 
-/-- `placements_of`'s precondition: the result at RDI, the `261` log-sizes at RSI, each at most
+/-- `placements_of`'s precondition: the result at RDI, the `260` log-sizes at RSI, each at most
 `36`, the placements at RDX. -/
 def PlacementsOfPre (m : MachineData) : Prop :=
   let o := reg m .rdi; let k := reg m .rsi; let p := reg m .rdx; let s := placementsOfStack

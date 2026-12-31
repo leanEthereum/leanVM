@@ -44,7 +44,7 @@ def Regs.bitmap : Regs → Sym
   | _ => .label (itemLabel .keccakVirtual)
 
 /-- The evaluations' byte length and the frame with the evaluations at its saved pointer. -/
-abbrev evB : Nat := 31776
+abbrev evB : Nat := 31632
 abbrev evPtr : Sym := .load 0 16 8
 abbrev clPtr : Sym := .load 0 24 8
 
@@ -95,9 +95,9 @@ def PlacedStep [Host] (s : SState) (x : Exit) (P : SState → Prop) (pc next : I
 def ltW (o b : Nat) : SBool := .cmp .ult .W64 (.load 1 o 8) (.lit b)
 
 def valBytes (t : Nat) : Sym :=
-  let off := 5296 * t + 728
+  let off := 5272 * t + 728
   let w := Sym.bin .mul .W64 (.load 1 off 8) (.lit 8)
-  .ite (ltW off 191) (.bin .add .W64 w (.bin .mul .W64 w (.lit 2))) (.lit 0)
+  .ite (ltW off 190) (.bin .add .W64 w (.bin .mul .W64 w (.lit 2))) (.lit 0)
 
 def emptyTest (t : Nat) : SBool :=
   .cmp .eq .W64 (.bin .and .W64 (valBytes t) (valBytes t)) (.lit 0)
@@ -107,8 +107,8 @@ def addE (x : Sym) (o : Nat) (sw : Bool) : Sym :=
   if sw then .bin .add .W64 (.lit o) x else .bin .add .W64 x (.lit o)
 
 def valueStart (R : Regs) (t : Nat) (x : Sym) : Sym :=
-  let o := 5296 * t + 736
-  let lt := ltW (o - 8) 191
+  let o := 5272 * t + 736
+  let lt := ltW (o - 8) 190
   match R with
   | .direct => .ite lt.not (.lit 8) (addE x o false)
   | .held | .heldAlt => .ite lt (addE x o true) (.reg .r15)
@@ -138,12 +138,12 @@ def PointS (R : Regs) : SState :=
   evalS evPtr (if R = .last then [(.rsi, evPtr)] else [])
 
 def pointStart (R : Regs) (t : Nat) : Sym :=
-  let lt := ltW (5296 * t) 31
-  let p := addE evPtr (5296 * t + 8) (R = .last)
+  let lt := ltW (5272 * t) 31
+  let p := addE evPtr (5272 * t + 8) (R = .last)
   if R = .direct then .ite lt.not (.reg .r15) p else .ite lt p (.lit 8)
 
 def PointOk (R : Regs) (t : Nat) (S : SState) : Prop :=
-  RegsAre S ([(R.p, pointStart R t), (R.l, .ite (ltW (5296 * t) 31).not (.lit 0) (.load 1 (5296 * t) 8)),
+  RegsAre S ([(R.p, pointStart R t), (R.l, .ite (ltW (5272 * t) 31).not (.lit 0) (.load 1 (5272 * t) 8)),
     (R.n, .reg R.n), (R.c, .lit 0), (R.a, .reg R.a), (.rsp, .ptr 0 8)] ++
     match R with
     | .direct => []

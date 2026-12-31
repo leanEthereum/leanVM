@@ -47,7 +47,7 @@ def committedWidths : List Nat :=
 
 theorem globalColumnBasesW_eq : globalColumnBasesW = #[6, 21, 36, 44, 57, 71] := by decide
 
-theorem committedWidths_eq : committedWidths = [15, 15, 8, 13, 14, 28] := by
+theorem committedWidths_eq : committedWidths = [15, 15, 8, 13, 14, 27] := by
   rw [committedWidths, globalColumnBasesW_eq]
   decide +kernel
 
@@ -94,14 +94,14 @@ theorem claimsPrefix_size {ev : Array (Array EW × Array EW)} (hev : ev.size = 6
       decide
     rw [hs t ht']
 
-theorem committedWidths_prefix_six : (committedWidths.take 6).sum = 93 := by
+theorem committedWidths_prefix_six : (committedWidths.take 6).sum = 92 := by
   rw [committedWidths_eq]
   decide
 
 /-- Phase 4 returns one claim per committed table column. -/
 theorem tableColumnClaims_size {ev : Array (Array EW × Array EW)} (hev : ev.size = 6)
     (hwid : ∀ t < 6, (ev.getD t (#[], #[])).2.size = widths.getD t 0) :
-    (tableColumnClaims ev).size = 93 := by
+    (tableColumnClaims ev).size = 92 := by
   rw [← claimsPrefix_six hev, claimsPrefix_size hev hwid 6 le_rfl, committedWidths_prefix_six]
 
 end NativeVm.Math.Tables
