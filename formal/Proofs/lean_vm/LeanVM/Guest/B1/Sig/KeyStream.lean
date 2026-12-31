@@ -59,7 +59,7 @@ theorem length_values (st : ℕ → E) (n : ℕ) : ((List.range n).flatMap (stre
 
 /-- What the padding puts after an input of `n` values: `0x01`, zeros, and `0x80` at the last block's
 end. -/
-def padTail (n : ℕ) : List UInt8 :=
+def padTailBytes (n : ℕ) : List UInt8 :=
   1 :: (List.replicate (136 * streamBlocks n - (42 + 20 * n) - 2) 0 ++ [0x80])
 
 /-- **The padded message in one piece**: a message of `len` bytes in the last of `B` blocks
@@ -142,7 +142,7 @@ instance (n w a b : ℕ) : Decidable (Covers n w a b) := by unfold Covers; infer
 /-- The word `w` holds bytes `a` to `b - 1` of the padding after an input of `n` values, or none. -/
 def PadsAt (n : ℕ) (w : E) (a b : ℕ) : Prop :=
   WordHolds (b - a) w ∧ (a = b ∨ 42 + 20 * n ≤ a) ∧
-    firstBytes (b - a) w = ((padTail n).take (b - (42 + 20 * n))).drop (a - (42 + 20 * n))
+    firstBytes (b - a) w = ((padTailBytes n).take (b - (42 + 20 * n))).drop (a - (42 + 20 * n))
 
 instance (n : ℕ) (w : E) (a b : ℕ) : Decidable (PadsAt n w a b) := by unfold PadsAt; infer_instance
 
@@ -219,7 +219,7 @@ theorem Covers.holds {w a b : ℕ} (h : Covers n w a b)
 
 /-- The padding's word holds, first, the padded input's bytes at its place. -/
 theorem PadsAt.bytes {w : E} {a b : ℕ} (h : PadsAt n w a b) (hab : a ≤ b) :
-    firstBytes (b - a) w = ((keyInput c0 t st n ++ padTail n).take b).drop a := by
+    firstBytes (b - a) w = ((keyInput c0 t st n ++ padTailBytes n).take b).drop a := by
   obtain ⟨-, rfl | ha, h⟩ := h
   · rw [Nat.sub_self, List.drop_eq_nil_of_le (by rw [List.length_take]; exact Nat.min_le_left _ _)]
     rfl
@@ -229,14 +229,14 @@ theorem PadsAt.bytes {w : E} {a b : ℕ} (h : PadsAt n w a b) (hab : a ≤ b) :
     rw [h, List.take_append, length_keyInput, List.drop_append, hnil, hl, List.nil_append]
 
 theorem length_padded (hn : StreamOk n) :
-    (keyInput c0 t st n ++ padTail n).length = 136 * streamBlocks n := by
+    (keyInput c0 t st n ++ padTailBytes n).length = 136 * streamBlocks n := by
   have := hn.2.2.1
-  simp only [padTail, List.length_append, length_keyInput, List.length_cons, List.length_replicate,
+  simp only [padTailBytes, List.length_append, length_keyInput, List.length_cons, List.length_replicate,
     List.length_nil]
   omega
 
 theorem padBytes_keyInput (hn : StreamOk n) :
-    padBytes (keyInput c0 t st n) = keyInput c0 t st n ++ padTail n := by
+    padBytes (keyInput c0 t st n) = keyInput c0 t st n ++ padTailBytes n := by
   rw [padBytes_eq (B := streamBlocks n) (by simpa using hn.2.1) (by simpa using hn.2.2.1), length_keyInput]
   rfl
 
@@ -253,7 +253,7 @@ theorem rate_streamMsg (hn : StreamOk n) {b : ℕ} (hb : b < streamBlocks n) :
     (streamLayout b).rate (fun c ↦ streamMsg c0 t st n b c) =
       ((padBytes (keyInput c0 t st n)).drop (rate * b)).take rate := by
   rw [padBytes_keyInput hn]
-  set T := keyInput c0 t st n ++ padTail n with hT
+  set T := keyInput c0 t st n ++ padTailBytes n with hT
   have hl : T.length = 136 * streamBlocks n := length_padded hn
   refine rate_eq_take (by simp only [List.length_drop, hl, rate]; omega) fun c ↦ ?_
   have hc := c.isLt
@@ -262,7 +262,7 @@ theorem rate_streamMsg (hn : StreamOk n) {b : ℕ} (hb : b < streamBlocks n) :
   by_cases hb0 : b = 0
   · subst hb0
     have hs : T = firstBytes 16 c0 ++ (firstBytes 18 t ++ (firstBytes 8 0 ++
-        ((List.range n).flatMap (streamValue st) ++ padTail n))) := by
+        ((List.range n).flatMap (streamValue st) ++ padTailBytes n))) := by
       simp only [hT, keyInput, thPre, List.append_assoc]
     have h16 := length_firstBytes (n := 16) (by decide) c0
     have h18 := length_firstBytes (n := 18) (by decide) t
@@ -282,7 +282,7 @@ theorem rate_streamMsg (hn : StreamOk n) {b : ℕ} (hb : b < streamBlocks n) :
       rw [hs, ← List.append_assoc, List.take_append, List.take_of_length_le (by simp; omega),
         List.drop_left' (by simp; omega), List.length_append, h16, h18, List.take_left' h8]
     · have hw : streamMsg c0 t st n 0 (3 + j) = st j := by interval_cases j <;> rfl
-      have := (hcov j hj).bytes (c0 := c0) (t := t) (st := st) (padTail n)
+      have := (hcov j hj).bytes (c0 := c0) (t := t) (st := st) (padTailBytes n)
       simp only [hw, streamLayout, ↓reduceIte, Nat.mul_zero, Nat.zero_add]
       exact this
     · have hr : (streamLayout 0).range 8 = (136, 136) := by decide
