@@ -373,16 +373,6 @@ theorem sp_digest_cells (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader rd
 
 /-! ## From the cells to the index and the FORS leaves -/
 
-/-- Byte `t < 16` of a word: its limb `t / 8`'s byte `t mod 8`. -/
-def spEB (w : E) (t : ℕ) : UInt8 := byteOf (w.limb (if t < 8 then 0 else 1)).lane (t % 8)
-
-theorem spEB_wordN (n : ℕ) {t : ℕ} (ht : t < 16) : spEB (wordN n) t = UInt8.ofNat (n / 256 ^ t) := by
-  apply UInt8.toNat_inj.mp
-  unfold spEB
-  rw [byteOf_toNat _ _ (Nat.mod_lt _ (by norm_num)), UInt8.toNat_ofNat']
-  simp only [wordN, word]
-  interval_cases t <;> simp <;> omega
-
 theorem spU8 (N k : ℕ) : UInt8.ofNat (N / 256 ^ k) = UInt8.ofNat (N / 2 ^ (8 * k) % 256) := by
   apply UInt8.toNat_inj.mp
   rw [UInt8.toNat_ofNat', UInt8.toNat_ofNat', Nat.mod_mod, show (256 : ℕ) ^ k = 2 ^ (8 * k) by
@@ -391,21 +381,18 @@ theorem spU8 (N k : ℕ) : UInt8.ofNat (N / 256 ^ k) = UInt8.ofNat (N / 2 ^ (8 *
 /-- **The two cells of numbers spell the digest's bytes**. -/
 theorem cellBytes_wordN_pair (N0 N1 : ℕ) :
     (cellBytes (wordN N0)) ++ (cellBytes (wordN N1)) = spDigestBytes N0 N1 := by
-  have hc : ∀ w : E, cellBytes w = (List.range 16).map (spEB w) := fun w => rfl
-  rw [hc, hc]
-  rw [show spDigestBytes N0 N1 = (List.range 32).map (fun k =>
+  have hc : ∀ n, cellBytes (wordN n) = leBytes n 16 := fun n => by
+    rw [← firstBytes_sixteen, firstBytes_wordN _ (by norm_num)]
+  rw [hc, hc, show spDigestBytes N0 N1 = (List.range 32).map (fun k =>
     UInt8.ofNat ((if k < 16 then N0 else N1) / 2 ^ (8 * (k % 16)) % 256)) from rfl]
   refine List.ext_getElem (by simp) fun k h1 h2 => ?_
+  have hk32 : k < 32 := by simpa using h2
   simp only [List.getElem_map, List.getElem_range]
   by_cases hk : k < 16
-  · rw [List.getElem_append_left (by simpa using hk)]
-    simp only [List.getElem_map, List.getElem_range]
-    rw [spEB_wordN _ hk, ite_eq_left hk, Nat.mod_eq_of_lt hk]
+  · rw [List.getElem_append_left (by simpa using hk), getElem_leBytes, ite_eq_left hk, Nat.mod_eq_of_lt hk]
     exact spU8 N0 k
-  · have h1' : k < 32 := by simpa using h2
-    rw [List.getElem_append_right (by simpa using hk)]
-    simp only [List.getElem_map, List.getElem_range, List.length_map, List.length_range]
-    rw [spEB_wordN _ (by omega), ite_eq_right hk, show k % 16 = k - 16 by omega]
+  · rw [List.getElem_append_right (by simpa using hk), getElem_leBytes, ite_eq_right hk,
+      length_leBytes, show k % 16 = k - 16 by omega]
     exact spU8 N1 (k - 16)
 
 /-- **The digest's cells give the windows' index and the FORS trees' leaves.** -/
