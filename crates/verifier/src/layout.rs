@@ -521,6 +521,12 @@ impl RateLayout {
         }
     }
 
+    /// Its place among the read layouts, in the order of their flags, `None` for a packed layout at an offset that is
+    /// none of [`KECCAK_PACKED`].
+    pub const fn read_index(self) -> Option<usize> {
+        self.index()
+    }
+
     /// The flag naming it as the layout of the words read.
     pub const fn read_flag(self) -> usize {
         match self.index() {
