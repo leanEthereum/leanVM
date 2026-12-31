@@ -33,14 +33,14 @@ open _root_.LeanPcs
 
 /-! ## A digest's cells -/
 
-/-- A digest in the odd layout, `(0, d0) (d1, d2) (d3, d4)`: a node as a `KECCAK` leaves it. -/
+/-- A digest in the odd layout, `(d0, 0) (d1, d2) (d3, d4)`: a node as a `KECCAK` leaves it. -/
 def digestOdd (d : Digest320) : List E :=
-  [E.ofLimbs 0 (K.ofLane d[0]) 0, E.ofLimbs (K.ofLane d[1]) (K.ofLane d[2]) 0,
+  [E.ofLimbs (K.ofLane d[0]) 0 0, E.ofLimbs (K.ofLane d[1]) (K.ofLane d[2]) 0,
     E.ofLimbs (K.ofLane d[3]) (K.ofLane d[4]) 0]
 
 /-- A node read off its three cells in the odd layout. -/
 def nodeOfCells (c0 c1 c2 : E) : Digest320 :=
-  #v[c0.c1.lane, c1.c0.lane, c1.c1.lane, c2.c0.lane, c2.c1.lane]
+  #v[c0.c0.lane, c1.c0.lane, c1.c1.lane, c2.c0.lane, c2.c1.lane]
 
 theorem nodeOfCells_digestOdd (d : Digest320) :
     nodeOfCells ((digestOdd d).getD 0 0) ((digestOdd d).getD 1 0) ((digestOdd d).getD 2 0) =
@@ -55,13 +55,13 @@ theorem nodeOfCells_digestOdd (d : Digest320) :
   · omega
 
 /-- Three cells with the limbs of a node's odd layout are the node read off them. -/
-theorem digestOdd_nodeOfCells {c0 c1 c2 : E} (h00 : c0.limb 0 = 0) (h02 : c0.limb 2 = 0)
+theorem digestOdd_nodeOfCells {c0 c1 c2 : E} (h01 : c0.limb 1 = 0) (h02 : c0.limb 2 = 0)
     (h1 : c1.limb 2 = 0) (h2 : c2.limb 2 = 0) :
     digestOdd (nodeOfCells c0 c1 c2) = [c0, c1, c2] := by
   obtain ⟨a0, a1, a2⟩ := c0
   obtain ⟨b0, b1, b2⟩ := c1
   obtain ⟨d0, d1, d2⟩ := c2
-  obtain rfl : a0 = 0 := h00
+  obtain rfl : a1 = 0 := h01
   obtain rfl : a2 = 0 := h02
   obtain rfl : b2 = 0 := h1
   obtain rfl : d2 = 0 := h2
@@ -119,11 +119,11 @@ theorem nodeOf_eq (l r : Digest320) : nodeOf l r = digest320Of (keccakF1600 (pai
   hashPairWith_eq (M := Id) keccakF1600 l r
 
 /-- A node's `KECCAK` with the node on the left: read and written in the odd layout. -/
-def shFlagsL : KeccakFlags := { odd := true, outOdd := true, state := true }
+def shFlagsL : KeccakFlags := .mk .odd (.state .odd)
 
 /-- A node's `KECCAK` with the node on the right: read in the even layout, written in the odd
 one. -/
-def shFlagsR : KeccakFlags := { outOdd := true, state := true }
+def shFlagsR : KeccakFlags := .mk .even (.state .odd)
 
 /-- **The thirteen cells of a node's hash**, in the odd layout: the left child as it lies, the
 right child's five lanes after it, `0x1F`, and `0x80` in the top byte of the rate's last lane. -/
@@ -143,19 +143,10 @@ theorem stateOfCells_capPairCells (l r : Digest320) :
   rw [← hlane, h, ← hlane]
   interval_cases i <;> rfl
 
-/-- `y` times a word of `K`, divided by `y`. -/
-theorem mul_y_inv_eq {c : E} (h0 : c.limb 0 = 0) (h2 : c.limb 2 = 0) :
-    c * y⁻¹ = ofK (c.limb 1) := by
-  obtain ⟨a0, a1, a2⟩ := c
-  obtain rfl : a0 = 0 := h0
-  obtain rfl : a2 = 0 := h2
-  rw [ofLimbs_mul_y_inv, zero_add, ofK_eq_ofLimbs]
-  rfl
-
 /-- The right child's first two lanes, as `lean_pcs_cap_node` packs them. -/
-theorem capCell3 {k3 : E} (h0 : k3.limb 0 = 0) (h2 : k3.limb 2 = 0) (a : K) :
-    k3 * word 1 0 1 + word 0 1 * ofK a = E.ofLimbs (k3.limb 1) a 0 := by
-  rw [word_y_inv, mul_y_inv_eq h0 h2, word_y, ofK_add_y_mul_ofK]
+theorem capCell3 {k3 : E} (h : IsInK k3) (a : K) : k3 + word 0 1 * ofK a = E.ofLimbs (k3.limb 0) a 0 := by
+  obtain ⟨b, rfl⟩ := (isInK_iff k3).mp h
+  rw [word_y, ofK_add_y_mul_ofK, ofK_eq_ofLimbs, ofLimbs_limb0]
 
 /-- The right child's next two lanes. -/
 theorem capCell4 {k4 : E} (h2 : k4.limb 2 = 0) (a : K) :
@@ -171,15 +162,15 @@ theorem capCell5 {k5 : E} (h2 : k5.limb 2 = 0) :
 /-- **The cells `lean_pcs_cap_node` hashes are `capPairCells`** of the two children read off their
 cells.
 -/
-theorem capCells_eq {k0 k1 k2 k3 k4 k5 : E} (h00 : k0.limb 0 = 0) (h02 : k0.limb 2 = 0)
-    (h1 : k1.limb 2 = 0) (h2 : k2.limb 2 = 0) (h30 : k3.limb 0 = 0) (h32 : k3.limb 2 = 0)
+theorem capCells_eq {k0 k1 k2 k3 k4 k5 : E} (h01 : k0.limb 1 = 0) (h02 : k0.limb 2 = 0)
+    (h1 : k1.limb 2 = 0) (h2 : k2.limb 2 = 0) (h3 : IsInK k3)
     (h4 : k4.limb 2 = 0) (h5 : k5.limb 2 = 0) :
-    [k0, k1, k2, k3 * word 1 0 1 + word 0 1 * ofK (k4.limb 0),
+    [k0, k1, k2, k3 + word 0 1 * ofK (k4.limb 0),
         (k4 + ofK (k4.limb 0)) * word 1 0 1 + word 0 1 * ofK (k5.limb 0),
         (k5 + ofK (k5.limb 0)) * word 1 0 1 + word 0 31, word 0 0, word 0 0,
         word 0 9223372036854775808, word 0 0, word 0 0, word 0 0, word 0 0] =
       capPairCells (nodeOfCells k0 k1 k2) (nodeOfCells k3 k4 k5) := by
-  rw [capPairCells, digestOdd_nodeOfCells h00 h02 h1 h2, capCell3 h30 h32, capCell4 h4, capCell5 h5,
+  rw [capPairCells, digestOdd_nodeOfCells h01 h02 h1 h2, capCell3 h3, capCell4 h4, capCell5 h5,
     word_zero]
   rfl
 
