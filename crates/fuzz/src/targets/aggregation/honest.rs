@@ -31,7 +31,13 @@ pub fn draw(src: &mut Source, f: &super::fixtures::Fixtures, ctx: &Ctx) -> Resul
         .map(|i| f.sphincs[i].clone())
         .collect();
     let n_pcs = if src.chance(1, 3) {
-        1 + src.size(lean_pcs::MAX_CLAIMS_PER_STATEMENT - 1)
+        // Past 16 opening proofs a node's proof holds tens of GiB: only at depth 2.
+        let max = if ctx.depth >= 2 {
+            lean_pcs::MAX_CLAIMS_PER_STATEMENT
+        } else {
+            16
+        };
+        1 + src.size(max - 1)
     } else {
         0
     };

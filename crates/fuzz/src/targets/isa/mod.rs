@@ -70,6 +70,17 @@ pub fn program(prog: Vec<Op>, hints: std::collections::HashMap<u32, Vec<RHint>>,
 
 /// The program as text (`isa`'s line format), its public input and its witness: what a finding about it shows.
 pub fn repro(case: &Case) -> String {
+    let mut out = text(case);
+    const CAP: usize = 1 << 18;
+    if out.len() > CAP {
+        out.truncate(CAP);
+        out += "\n...";
+    }
+    out
+}
+
+/// The whole case as text.
+fn text(case: &Case) -> String {
     let mut out = format!("public {:?}\n", case.public_input);
     for (name, entries) in &case.witness {
         for e in entries {
@@ -78,11 +89,6 @@ pub fn repro(case: &Case) -> String {
         }
     }
     out += &case.program.__to_text();
-    const CAP: usize = 1 << 18;
-    if out.len() > CAP {
-        out.truncate(CAP);
-        out += "\n...";
-    }
     out
 }
 
@@ -219,7 +225,25 @@ pub fn check(src: &mut Source, ctx: &Ctx, case: &Case, what: &str) -> Outcome {
             ctx.note(format!("bytecode 2^{}", case.program.prog.len().trailing_zeros()));
         }
     }
-    honest::prove_honest(src, ctx, &case.program, &case.witness, case.public_input)
+    let proven = honest::prove_honest(src, ctx, &case.program, &case.witness, case.public_input)
         .map_err(|f| with_repro(f, case, what))?;
+    // `LEANVM_FUZZ_DIGESTS=<file>`: a line per proof, the case's digest, the rate and the proof's, for runs of the
+    // same seeds at other thread counts and tiers, or on other machines, to compare.
+    if let (Some(p), Some(path)) = (proven, std::env::var_os("LEANVM_FUZZ_DIGESTS")) {
+        use std::io::Write;
+        let hex = |bytes: &[u8]| {
+            let mut out = [0; 32];
+            keccak256::shake256(&[bytes], &mut out);
+            out.iter().map(|b| format!("{b:02x}")).collect::<String>()
+        };
+        let line = format!(
+            "{what} {} {} {}\n",
+            hex(text(case).as_bytes()),
+            p.log_inv_rate,
+            hex(&p.proof)
+        );
+        let file = std::fs::OpenOptions::new().create(true).append(true).open(path);
+        let _ = file.and_then(|mut f| f.write_all(line.as_bytes()));
+    }
     Ok(())
 }

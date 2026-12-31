@@ -197,9 +197,18 @@ fn forge(rng: &mut Rng, streams: &mut [(String, Vec<Vec<F192>>)], read: &Read) -
             if new == entry[c] || free(streams, read, &streams[s].0, e, c, new) {
                 continue;
             }
-            let len = entry.len();
+            let (len, honest) = (entry.len(), entry[c].to_limbs());
             streams[s].1[e][c] = new;
-            return Some(format!("{}: entry {e} cell {c} of {len}", streams[s].0));
+            let reads = match streams[s].0.as_str() {
+                "stream" => format!(", the replay reads {:?}", read.children.get(e)),
+                "lean_pcs_stream" => format!(", the replay reads {:?}", read.lean_pcs.get(e)),
+                _ => String::new(),
+            };
+            return Some(format!(
+                "{}: entry {e} cell {c} of {len}, limbs {honest:x?} to {:x?}{reads}",
+                streams[s].0,
+                new.to_limbs()
+            ));
         }
         return None;
     }
