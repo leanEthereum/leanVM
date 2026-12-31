@@ -9,9 +9,9 @@ import Mathlib.Tactic.Ring
 The models (`AsmKit.lean`) of `AS/Fast/Runner.lean` and of what a step calls (`Registers.next`,
 `memoryVec`, `stepCapLite`, the final registers).
 
-The dearest instruction is `KECCAK`: its seventeen cells read, its input (the state cells' state and
-the value slots), Keccak-f (`24` rounds of `80380`) and its output's cells or placed write, taken as
-a cap (`execKeccakM`) that the link proves (`execD_price_le`).
+The dearest instruction is `KECCAK`: its thirteen words read and packed into its input's number,
+Keccak-f (`24` rounds of `80380`) and the words written checked, taken as a cap (`execKeccakM`) that
+the link proves (`execD_price_le`).
 -/
 
 namespace LeanVM.Ram.Price.Ext

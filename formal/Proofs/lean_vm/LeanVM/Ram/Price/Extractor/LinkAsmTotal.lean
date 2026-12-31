@@ -29,7 +29,7 @@ import LeanVM.Ram.Price.Extractor.LinkAsmRead
   (cInp + cRep + cIdx + 51000)·N`,
 
 `C₀` and the `c*` the transcript's and the descent's bounds (`LinkParts`). It assembles the
-parts' links (`LinkAsm*.lean`): the input read (`3250`, `1000`, `600` per number of the program,
+parts' links (`LinkAsm*.lean`): the input read (`1750`, `1000`, `600` per number of the program,
 the queries, the proof), the replay with its bookings, the paths' inputs' index, the bytecode's
 words and the seed (`2^19` per instruction), the replay up to the stuck point (`skelOpM`, about
 `2^17.3`, per operation; the body's at most `64` commitments and seven openings besides,

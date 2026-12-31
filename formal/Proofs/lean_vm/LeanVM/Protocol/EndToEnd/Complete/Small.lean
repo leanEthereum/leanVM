@@ -39,8 +39,7 @@ at its table's height (`blocks_total_eq`):
 
 (the four memory columns, `BYTECODE_FINAL_COUNTERS`, `q_keccak` of `2^6` rows per `KECCAK` row,
 and the committed columns of `XOR`, `MUL_NATIVE`, `SET_CONSTANT`, `DEREF`, `JUMP`, `KECCAK`,
-`KECCAK`'s without its twenty-five input lanes, its sixty-three virtual columns and the fourteen
-columns riding `q_keccak`'s spare slots), `τ_j = ⌈log₂ rows_j⌉`, and `τ₅` at least `9`
+`KECCAK`'s without its `162` virtual columns, the output and input words), `τ_j = ⌈log₂ rows_j⌉`, and `τ₅` at least `9`
 (`TABLE_LOG_FLOORS`). At the witness's sizes it is the execution's committed size
 (`Execution.committedSize`), so it is within the verifier's cap exactly when that is at most
 `maxCommitted`. Every table then has at most `2^29` rows and the memory at most `2^30` words, since
