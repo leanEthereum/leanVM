@@ -63,7 +63,8 @@ also requires a reference function without calls; `Map.checkC` accepts calls.
 
 **The map is inferred** (`infer`) by the same walk, unverified: a wrong map fails the check. A
 hinted value is named where a command first reads it, after later values (a value a `ret` reads
-first is not named, and the inferred map fails). A function's module computes the map at
+first is not named, and the inferred map fails); the high half of a cell two blocks share, where the product that ties
+it to the cell reads it. A function's module computes the map at
 elaboration (`LeanVM.Guest.Ref.Elab`) and the kernel checks it (`Map.check_sem_iff`); `Linked`
 infers it in the kernel too, which suits small functions only (naming a value late rewrites the
 entries after it).
@@ -625,7 +626,12 @@ def Acc.atom [Coded X] (a : Acc X) : Atom → List (Cmd X) → Acc X × List (Cm
   | .const d c, rs => a.assign d (.const c) rs
   | .copy d s, rs => a.assign d (a.h s) rs
   | .add d x y, rs => a.assign d (.add (a.h x) (a.h y)) rs
-  | .mul d x y, rs => a.assign d (.mul (a.h x) (a.h y)) rs
+  | .mul d x y, rs =>
+      -- a cell's high half, hinted, is first read here, before the command that ties the halves to it (`splitCmds`)
+      let a := match rs with
+        | .eq _ (.add _ (.mul _ t)) :: _ => a.name y t
+        | _ => a
+      a.assign d (.mul (a.h x) (a.h y)) rs
   | .load d _ _, .load td _ _ :: rs => (a.name d td, rs)
   | .touch t p, .load td tp _ :: rs => ((a.name t td).name p tp, rs)
   | .keccak _ [o0, o1] _, .hash2 _ _ _ _ t0 t1 :: rs => ((a.name o0 t0).name o1 t1, rs)
