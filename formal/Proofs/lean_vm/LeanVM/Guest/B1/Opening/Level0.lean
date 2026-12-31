@@ -378,9 +378,6 @@ theorem mem_l0LeafT_xor {z b pr kL k : ℕ} (hk : k < l0Bk z) (hk0 : k ≠ 0) {a
     (ha : Stmt.atom a ∈ l0XorT z b pr kL k) : Stmt.atom a ∈ l0LeafT z b pr kL :=
   mem_l0LeafT hk (by rw [l0BlockT, ite_eq_right hk0]; exact List.mem_append_left _ ha)
 
-theorem keccakOutCount_l0Flags (z k : ℕ) : keccakOutCount (l0Flags z k) = l0OutN z k := by
-  unfold l0Flags l0OutN keccakOutCount; split <;> rfl
-
 /-- The words block `k` of the leaf hash reads. -/
 def l0Ins (z b pr kL k : ℕ) : List V :=
   if k = 0 then ((List.range 9).map fun c ↦ V.n (l0V z b pr 0 c)) ++ (List.range 4).map fun c ↦ V.n (pr + 1 + c)
