@@ -229,32 +229,37 @@ theorem derived_getD (q : Column (verifierLayout prog s).stackLog) (k : Fin lit%
   unfold virtCell
   by_cases hko : k.val < lit% keccakOutputWords
   · simp only [hko, ↓reduceIte]
-    have hd : derivedCol k = outCol ⟨k.val, hko⟩ := rfl
+    have hd : derivedCol k = outCol ⟨k.val, hko⟩ := by
+      simp only [derivedCol, outCol, Sigma.mk.injEq, heq_eq_eq, true_and]
+      ext; simp only; omega
     rw [hd, Vector.getD, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem
       (by rw [Vector.size_toArray]; exact hx), Option.getD_some]
     refine (column_outCol prog s (toI prog s q) ⟨k.val, hko⟩ ⟨x, hx⟩).trans ?_
     rw [segment_state, outWordsOf_getElem]
     rfl
   simp only [hko, ↓reduceIte]
-  rw [Vector.getD, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem
-      (by rw [Vector.size_toArray]; exact hx), Option.getD_some]
   by_cases hkr : k.val < lit% (keccakOutputWords + keccakRunWords)
   · have hd : derivedCol k = inwCol ⟨k.val - lit% keccakOutputWords, by omega⟩ := by
       simp only [derivedCol, inwCol, Sigma.mk.injEq, heq_eq_eq, true_and]
       ext; simp only; omega
-    rw [hd]
+    rw [hd, Vector.getD, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem
+      (by rw [Vector.size_toArray]; exact hx), Option.getD_some]
     exact (column_inwCol prog s (toI prog s q) ⟨k.val - lit% keccakOutputWords, by omega⟩
         ⟨x, hx⟩).trans
       (inWordsOf_getElem prog s q ⟨k.val - lit% keccakOutputWords, by omega⟩ ⟨x, hx⟩)
   -- A whole-slot input word: its column is its slot's word, and its windows read that slot alone.
-  have hv : IsVirtual (derivedCol k) := ⟨rfl, by simp only [derivedCol]; omega⟩
+  have hv : IsVirtual (derivedCol k) := ⟨rfl, by have := k.isLt; unfold derivedCol; dsimp only; omega⟩
   have hw : keccakRunWords ≤ k.val - lit% keccakOutputWords := by
     have : keccakRunWords = lit% keccakRunWords := by decide +kernel
     omega
   have hslot : wholeSlot (k.val - lit% keccakOutputWords) < 64 :=
-    wholeSlot_lt (by have : keccakInputWords = lit% keccakInputWords := by decide +kernel; omega)
+    wholeSlot_lt (by
+      have : keccakInputWords = lit% keccakInputWords := by decide +kernel
+      omega)
   have hc : (derivedCol k).2.val - 36 = k.val - lit% keccakOutputWords := by
     simp only [derivedCol]; omega
+  rw [Vector.getD, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem
+      (by rw [Vector.size_toArray]; exact hx), Option.getD_some]
   refine (column_wholeSlot prog s (toI prog s q) (derivedCol k) hv
     (by simp only [derivedCol]; omega) ⟨x, hx⟩).trans ?_
   rw [hc, word_eq_qkOf prog s q _ hslot ⟨x, hx⟩, KeccakGkr.inWord, inputWordWindows_whole hw,
