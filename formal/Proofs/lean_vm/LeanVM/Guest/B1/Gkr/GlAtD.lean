@@ -77,7 +77,7 @@ def GlOutD (o j : ℕ) (s : Fs) (st : GkrState) (D : GkStepD) (P eL eR ec : ℕ)
 `i - 1`, its frames from `fpL`. -/
 def glRecA (fs : FnId → ℕ) (cert : FnId → V → ℕ) (f : FnId) (a fpL : ℕ) : ℕ → ℕ
   | 0 => a
-  | i + 1 => fpL + i * fs f + cert f (.n 524)
+  | i + 1 => fpL + i * fs f + cert f (.n 519)
 
 /-- Layer `j`'s call of its loop at `x_m = g^m` (`j = 4m + p`), the head run at `a`. -/
 noncomputable def glKid (fs : FnId → ℕ) (cert : FnId → V → ℕ) (p o m j : ℕ) (s : Fs) (st : GkrState)
@@ -88,7 +88,7 @@ noncomputable def glKid (fs : FnId → ℕ) (cert : FnId → V → ℕ) (p o m j
     fun ps ↦ glLoopLin fs cert (glLoopName p o) s st D p m (eR + 3 * P) ec (eP + 40 * (j + 1))
       ((D.st' s st 2).point ++ if o = 1 then [0] else []) 0 a (ps.getLastD 0),
     fun ps rets Lout Ldem ↦ (rets = [] ∧
-      Lout = loopOut fs cert (glLoopName p o) 524 (glSt s st D p) m 0 (ps.getLastD 0)) ∧ Ldem = []⟩
+      Lout = loopOut fs cert (glLoopName p o) 519 (glSt s st D p) m 0 (ps.getLastD 0)) ∧ Ldem = []⟩
 
 /-- Layer `j`'s demand: the records from `P`, the head run at `a`, the loop's frames from `fpL`, and
 the next slot, its pointer `g^tN`. -/
@@ -101,7 +101,7 @@ noncomputable def glDem (fs : FnId → ℕ) (cert : FnId → V → ℕ) (p o m j
 /-! ## Small facts -/
 
 theorem gla_recA_succ (f : FnId) (a fpL i : ℕ) :
-    glRecA fs cert f a fpL (i + 1) = glRecA fs cert f (fpL + cert f (.n 524)) (fpL + fs f) i := by
+    glRecA fs cert f a fpL (i + 1) = glRecA fs cert f (fpL + cert f (.n 519)) (fpL + fs f) i := by
   cases i with
   | zero => simp [glRecA]
   | succ i => simp only [glRecA]; ring
@@ -120,7 +120,7 @@ theorem gla_recs_read {rd : Reader} {f : FnId} {s : Fs} {st : GkrState} {D : GkS
     rcases i with _ | i
     · exact h0
     · have h1' : ReadsAt rd (ptr (hE + 3 * (k + 1)))
-          (glRecs fs cert f s st D p ec m (k + 1) (fp + cert f (.n 524)) (fp + fs f)) := by
+          (glRecs fs cert f s st D p ec m (k + 1) (fp + cert f (.n 519)) (fp + fs f)) := by
         rw [show hE + 3 * (k + 1) = hE + 3 * k + 3 by ring, ptr_add (hE + 3 * k) 3]
         exact h1
       have := gla_recs_read d (k + 1) _ _ (by omega) h1' i (by omega)
@@ -358,7 +358,7 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
     · exact ⟨a, rfl⟩
     · exact (show _ ∧ False from ho').2.elim
   have hoL : decide (1 + gen ^ m ≠ 0) = true → (oL.1 = [] ∧
-      oL.2 = loopOut fs cert (glLoopName p o) 524 (glSt s st D p) m 0 fpL) ∧ dL = [] := ho'.1
+      oL.2 = loopOut fs cert (glLoopName p o) 519 (glSt s st D p) m 0 fpL) ∧ dL = [] := ho'.1
   have hRl : (glRecs fs cert (glLoopName p o) s st D p ec m 0 (fp + r0) fpL).length = 3 * (m + 1) :=
     glRecs_length m 0 (Nat.sub_zero m) _ _
   have hRl' : (glRecs fs cert (glLoopName p o) s st D p ec m 0 (fp + r0) ([fpL].getD 0 0)).length =
@@ -394,7 +394,7 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
     cases ht : decide (1 + gen ^ m ≠ 0)
     · rfl
     · exact (hoL ht).2
-  have mLoop : ∀ i < m, ReadsAt rd (ptr (fpL + i * fs (glLoopName p o) + cert (glLoopName p o) (.n 524)))
+  have mLoop : ∀ i < m, ReadsAt rd (ptr (fpL + i * fs (glLoopName p o) + cert (glLoopName p o) (.n 519)))
       (cellsList (glSt s st D p (i + 1))) := by
     intro i hi
     have ht := gla_taken_of_pos (m := m) (by omega) hm16
