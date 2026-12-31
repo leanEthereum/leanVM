@@ -7,7 +7,7 @@
 module
 
 import LeanVM.Cli.FastBytecode
-public import Spec.LeanIsa
+public import LeanVM.Facts.KeccakWords
 public import Spec.Verifier.Layout
 
 /-!

@@ -164,7 +164,7 @@ theorem xh_chain_arm {i : ℕ} (hi : i < 80) : Cmd.SatList rd (xHonestAt rd p pk
         exact ite_eq_left rfl
       rw [this, xdHint_pBytes]
       exact congrArg (fun v ↦ valueWord (kWalk _ _ k v)) hv.symm
-    · refine (streamCells_hinted (values := xdEnds pk e m sig) (fun _ ↦ rfl) (by simpa [xdEnds] using hi)).trans ?_
+    · refine (streamCells_hinted (length_of_mem_xdEnds pk e m sig) (fun _ ↦ rfl) (by simpa [xdEnds] using hi)).trans ?_
       rw [xdHint_pBytes, show (xdEnds pk e m sig)[i]'(by simpa [xdEnds] using hi) = xdEnd pk e m sig i by simp [xdEnds]]
       exact congrArg (fun v ↦ cutWords _ (kWalk _ _ _ v)) hv.symm
 
@@ -208,11 +208,8 @@ leaf is its hash. -/
 theorem xKey_holds : Cmd.SatList rd (xHonestAt rd p pk e m sig) xKey := by
   have c := xdWords (rd := rd) (p := p) (pk := pk) (e := e) (m := m) (sig := sig)
   refine streamHash_hinted (values := xdEnds pk e m sig) (pre := xLeafPre (xdP pk) e.val) streamOk_80 (by simp [xdEnds])
-    (fun v hv ↦ ?_) ⟨⟨c.c0_holds, c.tpk_holds, by decide +kernel⟩, xdHint_pBytes (m := m) ▸ c.leaf_pre⟩ (fun _ ↦ rfl)
+    (length_of_mem_xdEnds pk e m sig) ⟨⟨c.c0_holds, c.tpk_holds, by decide +kernel⟩, xdHint_pBytes (m := m) ▸ c.leaf_pre⟩ (fun _ ↦ rfl)
     (fun _ ↦ rfl) rfl
-  simp only [xdEnds, List.mem_map, List.mem_range] at hv
-  obtain ⟨i, hi, rfl⟩ := hv
-  exact length_xdEnd pk e m sig hi
 
 end
 end LeanVM.Guest.B1.Sig

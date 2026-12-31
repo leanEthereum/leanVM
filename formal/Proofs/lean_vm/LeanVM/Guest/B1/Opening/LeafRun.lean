@@ -132,7 +132,7 @@ def plainB (f : KeccakFlags) : Bool :=
     | .even | .odd => true
     | _ => false) &&
   match f.write with
-    | 0 | 1 | .two => true
+    | 0 | 1 | 7 => true
     | _ => false
 
 /-- An atom of a leaf run, the next free number `k`, the facts `ks` (`LeafFact`) and the ranges `ts` of values
@@ -311,7 +311,7 @@ theorem keccak_holds_plain {rd : Reader} {σ : Val} {ins outs : List V} {f : Kec
       exact (keccakWrites_two h2).mpr
         ⟨(hw 0 (by simp)).trans (by rw [leafOutCell, ho]; rfl), (hw 1 (by simp)).trans (by rw [leafOutCell, ho]; rfl)⟩
   · refine (keccakWrites_state hs).mpr fun c ↦ ?_
-    have hc : c.val < outs.length := by rw [hol, keccakOutCount, hs]; exact c.isLt
+    have hc : c.val < outs.length := by rw [hol, keccakOutCount, hs, KeccakWrite.words_state]; exact c.isLt
     rw [getD_lt (by rw [List.length_map]; exact hc), List.getElem_map, hw c hc, leafOutCell,
       show Fin.ofNat 13 c.val = c from Fin.ext (Nat.mod_eq_of_lt c.isLt), Value.Keccak.layout_cellOutLayout,
       Value.Keccak.stateWord_cells]
@@ -614,11 +614,9 @@ theorem _root_.LeanVM.Core.Atom.run_facts {a : Atom} (hok : atomOk spec sts k ks
     · exact old hr
     · have hol : outs.length = keccakOutCount f := Nat.eq_of_beq_eq_true hok.1.1.1.1.1.2
       have h13 : outs.length = 13 := by
+        have key : ∀ w : KeccakWrite, Nat.blt w.val 7 = true → w.words = 13 := by decide
         rw [hol, keccakOutCount]
-        unfold stateOut at hc
-        split at hc
-        · rename_i hw; rw [hw]; rfl
-        · simp at hc
+        exact key _ hc
       have hlt : (Value.Keccak.halfCell (outOdd f)).val < outs.length := by
         rw [h13]; exact (Value.Keccak.halfCell (outOdd f)).isLt
       refine ⟨by simp only [Atom.defs]; omega, ?_⟩

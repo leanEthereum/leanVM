@@ -38,14 +38,16 @@ private theorem littleEndianLane_past {b : List UInt8} {i : ℕ} (h : b.length �
   rw [littleEndianLane_eq_drop, List.drop_eq_nil_of_le h]
   exact leLane_nil 0
 
+theorem ofBytes_cell {b : List UInt8} (h : b.length ≤ 16) : E.ofBytes b = cellOfBytes b := by
+  simp only [E.ofBytes, cellOfBytes, littleEndianLane_past (b := b) (i := 2) h]
+  rfl
+
 theorem ofBytes_take_sixteen (b : List UInt8) : E.ofBytes (b.take 16) = cellOfBytes b := by
   have h : ∀ i < 2, littleEndianLane (b.take 16) i = littleEndianLane b i := fun i hi ↦
     Core.Value.Keccak.littleEndianLane_congr fun k hk ↦ by
       simp only [List.getD_eq_getElem?_getD, List.getElem?_take]
       rw [ite_eq_left (by omega)]
-  simp only [E.ofBytes, cellOfBytes, h 0 (by decide), h 1 (by decide), littleEndianLane_past (b := b.take 16) (i := 2)
-    (by simp)]
-  rfl
+  rw [ofBytes_cell (by simp), cellOfBytes, h 0 (by decide), h 1 (by decide), cellOfBytes]
 
 theorem ofBytes_low {b : List UInt8} (h : b.length ≤ 8) : E.ofBytes b = lowBytesWord b := by
   simp only [E.ofBytes, lowBytesWord, littleEndianLane_past (b := b) (i := 1) (by omega),
@@ -59,6 +61,12 @@ theorem map_ofBytes_value {bs : List (List UInt8)} (h : ∀ b ∈ bs, b.length �
     bs.map E.ofBytes = bs.map valueWord :=
   List.map_congr_left fun b hb ↦ ofBytes_value (h b hb)
 
+theorem map_ofBytes_chunks (n : ℕ) (x : List UInt8) :
+    (HashSig.chunks n HashSig.valueBytes x).map E.ofBytes = (HashSig.chunks n HashSig.valueBytes x).map valueWord :=
+  map_ofBytes_value fun b hb ↦ by
+    obtain ⟨i, -, rfl⟩ := List.mem_map.mp hb
+    simp [HashSig.valueBytes]
+
 /-- `cellsOfBytes`, cell by cell. -/
 theorem cellsOfBytes_eq (b : List UInt8) :
     cellsOfBytes b = (List.range (b.length / 16)).map fun i ↦ cellOfBytes (b.drop (16 * i)) := by
@@ -67,9 +75,7 @@ theorem cellsOfBytes_eq (b : List UInt8) :
 
 theorem randomizerHint_eq {r : List UInt8} (h : r.length ≤ 20) :
     randomizerHint r = [cellOfBytes (r.take 16), lowBytesWord (r.drop 16)] := by
-  have e := ofBytes_take_sixteen (r.take 16)
-  rw [List.take_take, Nat.min_self] at e
-  rw [randomizerHint, e, ofBytes_low (by simp; omega)]
+  rw [randomizerHint, ofBytes_cell (by simp), ofBytes_low (by simp; omega)]
 
 theorem indexWord_low (v : ℕ) : indexWord v = lowBytesWord (List.replicate 4 0 ++ HashSig.bigEndian 4 v) :=
   ofBytes_low (by simp [HashSig.bigEndian])

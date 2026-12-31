@@ -26,14 +26,12 @@ open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Re
 variable {pk : Sphincs.PublicKey} {m : HashSig.Message} {σ : Sphincs.Signature} {rd : Reader} {bb p : E}
 
 /-- **The FORS key's rows hold.** -/
-theorem forsKey_sat : Cmd.SatList rd (sphHonest pk m σ rd bb p) spForsKey := by
-  refine streamHash_hinted (values := shRoots pk m σ) streamOk_17 (by simp [shRoots, Sphincs.forsTreeCount]) ?_
+theorem forsKey_sat : Cmd.SatList rd (sphHonest pk m σ rd bb p) spForsKey :=
+  streamHash_hinted (values := shRoots pk m σ) streamOk_17 (by simp [shRoots, Sphincs.forsTreeCount])
+    length_of_mem_shRoots
     (thPre_adr length_shP (type := Sphincs.OverPermutation.AddressType.forsRoots) (by decide) shTree_lt
       (by decide) (by decide) rho_c0 rho_tr wordN_zero)
     (fun _ => rfl) (fun _ => rfl) rfl
-  intro v hv
-  obtain ⟨ch, -, rfl⟩ := List.mem_map.mp hv
-  exact length_forsAt 10
 
 end
 end LeanVM.Guest.B1.Sig

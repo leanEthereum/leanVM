@@ -209,9 +209,9 @@ theorem sphincsLayer_eq (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ =
 /-- **The FORS trees' hints** as `Prover.sphincsHints` pushes them, tree by tree. -/
 theorem fors_hints_eq :
     ((shIndices pk m σ).zip σ.forsOpenings).flatMap (fun x =>
-      [("sp_fors", [valueWord (x.2.take HashSig.valueBytes)]),
+      [("sp_fors", [E.ofBytes (x.2.take HashSig.valueBytes)]),
         ("sp_fors_sibs", (HashSig.chunks Sphincs.forsTreeHeight HashSig.valueBytes
-          (x.2.drop HashSig.valueBytes)).map valueWord),
+          (x.2.drop HashSig.valueBytes)).map E.ofBytes),
         ("sp_fors_q", (List.range (Sphincs.forsTreeHeight / 2 + 1)).map fun z =>
           Prover.indexWord (x.1 / 2 ^ (Sphincs.forsTreeHeight / 2) * 2 ^ (Sphincs.forsTreeHeight / 2) /
             2 ^ z))]) =
@@ -223,18 +223,18 @@ theorem fors_hints_eq :
             2 ^ z))]) := by
   rw [forsOpenings_eq, shIndices_eq, zip_map_range', List.flatMap_map]
   refine List.flatMap_congr fun ch hc => ?_
-  show [("sp_fors", [valueWord ((shOpen σ ch).take HashSig.valueBytes)]),
+  show [("sp_fors", [E.ofBytes ((shOpen σ ch).take HashSig.valueBytes)]),
     ("sp_fors_sibs", (HashSig.chunks Sphincs.forsTreeHeight HashSig.valueBytes
-      ((shOpen σ ch).drop HashSig.valueBytes)).map valueWord), _] = _
-  rw [siblings_eq (List.mem_range.mp hc)]
+      ((shOpen σ ch).drop HashSig.valueBytes)).map E.ofBytes), _] = _
+  rw [Prover.ofBytes_value (by simp [HashSig.valueBytes]), Prover.map_ofBytes_chunks, siblings_eq (List.mem_range.mp hc)]
   rfl
 
 /-- **The counters' hints** are the layers'. -/
 theorem ctr_hints_eq : ((List.range Sphincs.layerHeights.length).map σ.layer).map
-    (fun part => Prover.lowBytesWord (part.take 4)) = (List.range 3).map (shCtrE σ) := by
+    (fun part => E.ofBytes (part.take 4)) = (List.range 3).map (shCtrE σ) := by
   rw [List.map_map, show Sphincs.layerHeights.length = 3 from rfl]
   refine List.map_congr_left fun l hl => ?_
-  rw [Function.comp_apply, layer_eq (List.mem_range.mp hl), shCtrE]
+  rw [Function.comp_apply, layer_eq (List.mem_range.mp hl), shCtrE, Prover.ofBytes_low (by simp)]
 
 theorem shLayersRaw_eq (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = true) : shLayersRaw pk m σ = shLayers pk m σ := by
   unfold shLayersRaw shLayers
@@ -258,13 +258,24 @@ theorem sphincsHints_eq (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ =
       (congrArg₂ List.cons ?e (congrArg₂ List.cons ?f (congrArg₂ List.cons ?g rfl))))))
     case a => exact rfl
     case b => exact rfl
-    case c => exact rfl
+    case c => exact congrArg (fun x => (("sp_junk", x :: _) : Pop)) (Prover.ofBytes_low (by simp))
     case d => exact congrArg (Prod.mk "sp_ctr") ctr_hints_eq
-    case e => exact rfl
+    case e =>
+      refine congrArg (fun x => (("sp_index", _ ++ x) : Pop)) (List.flatMap_congr fun w _ => ?_)
+      dsimp only
+      rw [Prover.ofBytes_low (by simp), Prover.ofBytes_low (by simp)]
     case f => exact rfl
     case g => exact rfl
   · exact fors_hints_eq
-  · rfl
+  · show (shLayersRaw pk m σ).flatMap _ = (shLayersRaw pk m σ).flatMap _
+    rw [shLayersRaw_eq hv]
+    refine List.flatMap_congr fun x hx => ?_
+    obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hx
+    dsimp only [shLayerPops3]
+    rw [Prover.map_ofBytes_chunks, Prover.map_ofBytes_value fun b hb => ?_]
+    · rfl
+    · obtain ⟨z, hz, rfl⟩ := List.mem_map.mp hb
+      exact (length_shPathSib (List.mem_range.mp hl) (List.mem_range.mp hz)).le
   · rfl
 
 /-! ## Streams -/
@@ -287,7 +298,7 @@ theorem stream_claim :
 
 theorem stream_rand :
     (List.range 2).map (fun j => sphHonest pk m σ rd bb p (.rnd j)) = Prover.randomizerHint (shR σ) :=
-  map_getD_range' _ 0 rfl
+  (Prover.randomizerHint_eq length_shR.le).symm
 
 theorem stream_junk :
     (List.range 5).map (fun j => sphHonest pk m σ rd bb p (.junk j)) =

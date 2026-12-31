@@ -58,11 +58,11 @@ variable {rd : Reader} {p : E} {pk : PublicKey} {e : LeafIndex} {m : Message} {s
 theorem xh_claimHint :
     (List.range (guest_const% CLAIM_HINT)).map (fun i => xHonestAt rd p pk e m sig (.h i)) =
       claimHint (xdRoot pk) (xdP pk) m.bytes.toList :=
-  xp_map_getD_range _ 0 (by rw [claimHint_eq]; rfl)
+  xp_map_getD_range _ 0 (by rw [claimHint_eq (by simp [xd_len_root])]; rfl)
 
 theorem xh_randHint :
     (List.range 2).map (fun j => xHonestAt rd p pk e m sig (.rnd j)) = randomizerHint (xdR sig) :=
-  rfl
+  (randomizerHint_eq xd_len_R.le).symm
 
 theorem xh_indexHint :
     (List.range 4).map (fun w => xHonestAt rd p pk e m sig (.his w)) =
@@ -104,7 +104,8 @@ theorem xh_digitsHint :
 
 theorem xh_streamHint :
     (List.range 92).map (fun k => xHonestAt rd p pk e m sig (.st k)) = keyStream (xdEnds pk e m sig) :=
-  xp_map_getD_range _ 0 (by rw [length_keyStream, xdEnds, List.length_map, List.length_range]; rfl)
+  xp_map_getD_range _ 0 (by
+    rw [length_keyStream (length_of_mem_xdEnds pk e m sig), xdEnds, List.length_map, List.length_range]; rfl)
 
 /-- **The chains' starts** are their hint, a word a chain. -/
 theorem xh_startsHint :

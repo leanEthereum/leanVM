@@ -49,7 +49,7 @@ variable (rd : Reader) (p : E) (pk : PublicKey) (e : LeafIndex) (m : Message) (s
 def xdH (i : ℕ) : E := (claimHint (xdRoot pk) (xdP pk) m.bytes.toList).getD i 0
 
 /-- The randomizer's hint, entry `j`. -/
-def xdRnd (j : ℕ) : E := (randomizerHint (xdR sig)).getD j 0
+def xdRnd (j : ℕ) : E := [cellOfBytes ((xdR sig).take 16), lowBytesWord ((xdR sig).drop 16)].getD j 0
 
 /-- **The names' honest words**, at the leaf index `e`. -/
 def xHonestAt : XName → E

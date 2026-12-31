@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.Names
-public import Spec.Guest.Prover
+public import LeanVM.Guest.HintWords
 import Mathlib.Data.List.Basic
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.SplitIfs
@@ -35,18 +35,22 @@ theorem streamAt_succ (i : ℕ) : streamAt (i + 1) = streamAt i + if streamCut i
   unfold streamAt streamCut
   split_ifs <;> omega
 
-/-- **The hinted stream**: each value's words, cut where a block ends. -/
-theorem keyStream_eq (vs : List (List UInt8)) :
+/-- **The hinted stream** of values of `20` bytes: each value's words, cut where a block ends. -/
+theorem keyStream_eq {vs : List (List UInt8)} (hv : ∀ v ∈ vs, v.length = 20) :
     Prover.keyStream vs = vs.zipIdx.flatMap fun p ↦ cutWords (streamCut p.2) p.1 := by
-  refine List.flatMap_congr fun p _ ↦ ?_
-  simp only [cutWords, streamCut, HashSig.valueBytes, rate]
+  refine List.flatMap_congr fun p hp ↦ ?_
+  have hl : p.1.length = 20 := hv _ (List.fst_mem_of_mem_zipIdx hp)
+  have nil_iff (l : List UInt8) : decide (l ≠ []) = decide (0 < l.length) := by cases l <;> simp
+  dsimp only [rate, HashSig.valueBytes]
   by_cases h : 20 ≤ 136 - (42 + 20 * p.2) % 136
-  · have hc : (42 + 20 * p.2) / 136 = (42 + 20 * p.2 + 19) / 136 := by omega
-    simp only [h, hc, ↓reduceIte]
-    rfl
-  · have hc : ¬ (42 + 20 * p.2) / 136 = (42 + 20 * p.2 + 19) / 136 := by omega
-    have h0 : ¬ 136 - (42 + 20 * p.2) % 136 = 0 := by omega
-    simp only [h, hc, h0, ↓reduceIte]
+  · have hc : streamCut p.2 = 0 := ite_eq_left (by omega)
+    rw [hc, cutWords, ite_eq_left rfl, List.take_of_length_le (by omega), List.drop_eq_nil_of_le (by omega)]
+    simp [List.filter, nil_iff, hl, Prover.ofBytes_value]
+  · have hc : streamCut p.2 = 136 - (42 + 20 * p.2) % 136 := ite_eq_right (by omega)
+    have h0 : 0 < 136 - (42 + 20 * p.2) % 136 := by omega
+    rw [hc, cutWords, ite_eq_right (by omega)]
+    generalize 136 - (42 + 20 * p.2) % 136 = cut at *
+    simp [List.filter, nil_iff, hl, Nat.ne_of_gt h0, wordOfBytes, List.take_of_length_le (Nat.le_of_eq hl), show cut < 20 by omega]
 
 /-- The words of the values from the `s`-th on: value `s + i`'s are `streamAt (s + i) - streamAt s`
 words in. -/
@@ -75,18 +79,19 @@ private theorem stream_from : ∀ (vs : List (List UInt8)) (s : ℕ),
       congr 1
       omega
 
-theorem length_keyStream (vs : List (List UInt8)) : (Prover.keyStream vs).length = streamWords vs.length := by
+theorem length_keyStream {vs : List (List UInt8)} (hv : ∀ v ∈ vs, v.length = 20) :
+    (Prover.keyStream vs).length = streamWords vs.length := by
   have := (stream_from vs 0).1
   rw [show streamAt 0 = 0 from rfl, Nat.zero_add, Nat.zero_add] at this
-  rw [keyStream_eq, this]
+  rw [keyStream_eq hv, this]
   unfold streamAt streamWords
   omega
 
 /-- **Value `i`'s words in the hinted stream.** -/
-theorem streamCells_keyStream {vs : List (List UInt8)} {i : ℕ} (hi : i < vs.length) :
+theorem streamCells_keyStream {vs : List (List UInt8)} (hv : ∀ v ∈ vs, v.length = 20) {i : ℕ} (hi : i < vs.length) :
     streamCells (fun k ↦ (Prover.keyStream vs).getD k 0) i = cutWords (streamCut i) vs[i] := by
   have h := ((stream_from vs 0).2 i hi).2
-  simp only [Nat.zero_add, show streamAt 0 = 0 from rfl, Nat.sub_zero, ← keyStream_eq] at h
+  simp only [Nat.zero_add, show streamAt 0 = 0 from rfl, Nat.sub_zero, ← keyStream_eq hv] at h
   unfold streamCells
   split
   · rename_i h0
