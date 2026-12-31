@@ -97,7 +97,7 @@ theorem Walks.dispatch {x : V} {fs : List FnId} {args rets : List V} {e : Env} {
     simp only [Stmt.usesList, Stmt.uses, List.append_nil, List.mem_cons, List.mem_append] at hv ⊢
     tauto)
   refine ⟨[.dispatch h ts nfp back lx entry one sfp first las lrs], ps1, Φ4, rfl, l04, ?_, fun v hv => ?_,
-    fun es he => ⟨st2, rfl, i4⟩, fun _ _ h => (nomatch h), i4.bd⟩
+    fun es he => ⟨st2, rfl, i4⟩, i4.bd⟩
   · have hcl0 : cl[i₀]? = some ⟨ts[j], args, rets, true⟩ := by
       have := hp.cl 0 (by simp [outEs, calls, Ev.call?])
       simpa [outEs, calls, Ev.call?] using this

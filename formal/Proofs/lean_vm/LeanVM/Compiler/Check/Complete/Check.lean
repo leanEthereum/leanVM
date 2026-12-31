@@ -326,8 +326,8 @@ def fallAt (ps : List PStmt) : Option CSt → Option Res
   | some st => some (.fall st ps)
   | none => none
 
-/-- A fused `match` of calls: the selector and the arguments known, the frame's own pointer in the cell `sfp`, the shared
-frame's pointer, the return address and the entry new, the table one of `e.shared`. -/
+/-- A fused `match` of calls: the selector and the arguments known, the frame's own pointer in the cell `sfp`, the
+shared frame's pointer, the return address and the entry new, the table one of `e.shared`. -/
 def ckDisp (x : V) (fs : List FnId) (args rets : List V) (e : Env) (ss : List Stmt) (st : CSt) (ps : List PStmt) :
     Option Res :=
   match ps with

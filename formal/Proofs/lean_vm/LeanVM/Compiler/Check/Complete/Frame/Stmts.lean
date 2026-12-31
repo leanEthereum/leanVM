@@ -51,7 +51,7 @@ theorem Walks.ret {vs : List V} {one : ℕ} (hm : e.id ≠ 1) (h1 : isOne e st o
   have ha := atRun_ok hE hi hr
   have ho := isOne_ok hi h1
   have hmf : ctx.isMain = false := by rw [hS.hmain]; simpa using hm
-  refine ⟨[.ret hh one], ps, Φ, rfl, Le.refl _, ?_, fun v hv => ?_, fun _ h => (nomatch h), ?_, hi.bd⟩
+  refine ⟨[.ret hh one], ps, Φ, rfl, Le.refl _, ?_, fun v hv => ?_, fun _ h => (nomatch h), hi.bd⟩
   · refine blkW_ops_ctl (ops := []) hS.hok rfl (fun _ h => nomatch h)
       fun hp Ψ hΨ σ' hσ kh cs pos ks next kj kret khalt hX hk => ?_
     have hkr : kret := by simpa [hmf] using hk
@@ -63,9 +63,6 @@ theorem Walks.ret {vs : List V} {one : ℕ} (hm : e.id ≠ 1) (h1 : isOne e st o
       (fun h0 => by rw [hfo] at h0; exact one_ne_zero h0) fun _ => hkr
   · obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem (ret_vals v hv)
     exact Good.of_cell (ha k hk).1 (ha k hk).2
-  · intro es vs1 he _ k hk
-    cases he
-    exact (ha k hk).1
 
 /-- **The return of `main`**, to the end of the program. -/
 theorem Walks.halt {vs : List V} {one dest : ℕ} (hm : e.id = 1) (h1 : isOne e st one = true)
@@ -77,7 +74,7 @@ theorem Walks.halt {vs : List V} {one dest : ℕ} (hm : e.id = 1) (h1 : isOne e 
   obtain ⟨Φ1, l1, i1, hd⟩ := hi.wr hE hf (I.kw .endSentinel)
   have ho := l1 _ _ (isOne_ok hi h1)
   refine ⟨[.halt hh one dest], ps, Φ1, rfl, l1, ?_, fun v hv => (allKnown_ok hi hr v (ret_vals v hv)).mono l1,
-    fun _ h => (nomatch h), fun _ _ _ h => absurd hm h, i1.bd⟩
+    fun _ h => (nomatch h), i1.bd⟩
   refine blkW_ops_ctl (ops := []) hS.hok rfl (fun _ h => nomatch h)
     fun hp Ψ hΨ σ' hσ kh cs pos ks next kj kret khalt hX hk => ?_
   have hkh : khalt := by simpa [hmt] using hk
@@ -90,8 +87,8 @@ theorem Walks.halt {vs : List V} {one dest : ℕ} (hm : e.id = 1) (h1 : isOne e 
     (by rw [hfo]; exact one_K) (fun h0 => by rw [hfo] at h0; exact one_ne_zero h0) fun _ => ⟨?_, hkh⟩⟩
   rw [hfo, hE.main hm, ofK_gpow_zero]
 
-/-- What `siteN` gives: the callee's frame pointer and entry in their cells, and its return target in the cells `sfp` and
-`back`, this frame's header for a tail call, else the frame's own pointer and the return address `bk`. -/
+/-- What `siteN` gives: the callee's frame pointer and entry in their cells, and its return target in the cells `sfp`
+and `back`, this frame's header for a tail call, else the frame's own pointer and the return address `bk`. -/
 theorem siteN_ok {I : Inst} {Φ : PF} (hE : EnvOK e I) (h : Inv e I st Φ) {s : CallSite} (hc : siteN e st s = some st1)
     (kfp bk : ℕ) : ∃ Φ1, Le Φ Φ1 ∧ Inv e I st1 Φ1 ∧ Φ1 s.nfp = some (ofK (addressOfIndex kfp)) ∧
       Φ1 s.entry = some (I.kw (.entry s.callee)) ∧
@@ -151,8 +148,7 @@ theorem Walks.call {f : FnId} {args rets : List V} {c : CallSite} (hself : c.cal
   have fo := l03 _ _ (isOne_ok hi hone)
   have hu : ∀ v ∈ args ++ rets, v ∉ I.tmps := fun v hv => hp.uses v (by
     simpa [Stmt.usesList, Stmt.uses] using hv)
-  refine ⟨[.call hh c], ps, Φ3, rfl, l03, ?_, fun v hv => ?_, fun es he => ⟨st2, rfl, i3⟩,
-    fun _ _ h => (nomatch h), i3.bd⟩
+  refine ⟨[.call hh c], ps, Φ3, rfl, l03, ?_, fun v hv => ?_, fun es he => ⟨st2, rfl, i3⟩, i3.bd⟩
   · have hcl0 : cl[i₀]? = some ⟨c.callee, args, rets, true⟩ := by
       have := hp.cl 0 (by simp [walk1, outEs, calls, Ev.call?])
       simpa [walk1, outEs, calls, Ev.call?] using this

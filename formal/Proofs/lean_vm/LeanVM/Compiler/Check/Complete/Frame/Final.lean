@@ -428,7 +428,7 @@ theorem walkWords_of_check (hEm : Emitted W tf pf) (hta : TmpsApart tf pf)
         show (blockOps pf.fn.body 0)[0 + i]? = _
         rw [Nat.zero_add, List.getElem?_eq_getElem hi], hEm.fillsIn⟩)
   rw [hwI] at hpost
-  obtain ⟨Φ3, l3, ⟨hs, hlen, hhs, hW⟩, g3, -, -, hbd⟩ := hpost.whole (by simp) (by simp)
+  obtain ⟨Φ3, l3, ⟨hs, hlen, hhs, hW⟩, g3, -, hbd⟩ := hpost.whole (by simp) (by simp)
   have hΨ : Ext Φ3 fun n => (Φ3 n).getD 0 := fun n w hn => by simp [hn]
   refine ⟨fun n => (Φ3 n).getD 0, fun i => hs.getD i (0, 0), fun σ' hσ => ⟨fun _ _ => ?_, ?_⟩⟩
   · -- the clauses

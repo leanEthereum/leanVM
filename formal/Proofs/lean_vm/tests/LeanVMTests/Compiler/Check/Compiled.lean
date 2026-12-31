@@ -80,7 +80,7 @@ noncomputable def soundB (o : Out) : Bool :=
 /-- The completeness check, with no table of instructions. -/
 noncomputable def completeB (o : Out) : Bool :=
   tmpsApartB (tfOf o) (pfOf o) &&
-    checkC (givenOf loops #[] tables o.1.1.id (tabOf o) ⟨.leaf 0, .leaf 0⟩) o.1.1 (tfOf o).rets o.2.1
+    checkC (givenOf loops #[] tables o.1.1.id (tabOf o) ⟨.leaf 0, .leaf 0⟩) o.1.1 o.2.1
 
 /-- Every function of the program passes both. -/
 noncomputable def checks (p : List Out × Tables) : Bool :=

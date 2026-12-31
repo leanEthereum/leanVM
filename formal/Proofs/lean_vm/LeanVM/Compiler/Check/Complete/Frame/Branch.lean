@@ -185,16 +185,16 @@ theorem Post.whole {κ₀ : ℕ} {Γ : Site κ₀} {Ag : Val → (ℕ → E) →
     {o : Out} {i₀ pos : ℕ} (h : Post Γ Ag cl ctx e I Φ ps r ss [] o i₀ pos)
     (hd : ∀ st1 ps1, r = .fall st1 ps1 → ps1 = []) (hns : o ≠ .stuck) :
     ∃ Φ1, Le Φ Φ1 ∧ BlkW Γ I ctx Ag cl (Ext Φ1) ps ss [] o i₀ pos ∧ (∀ v ∈ pathVals I.σ ss o, Good I Φ1 v) ∧
-      (∀ es, o = .fall es → ∃ st1, r = .fall st1 [] ∧ Inv e I st1 Φ1) ∧ RetCells e I o ∧ Bd I Φ1 := by
-  obtain ⟨blk, ps1, Φ1, rfl, a2, a3, a4, a5, a6, a7⟩ := h
+      (∀ es, o = .fall es → ∃ st1, r = .fall st1 [] ∧ Inv e I st1 Φ1) ∧ Bd I Φ1 := by
+  obtain ⟨blk, ps1, Φ1, rfl, a2, a3, a4, a5, a6⟩ := h
   cases o with
   | stuck => exact absurd rfl hns
   | fall es =>
     obtain ⟨st1, hr, i1⟩ := a5 es rfl
     obtain rfl := hd _ _ hr
-    exact ⟨Φ1, a2, by rwa [List.append_nil], a4, fun _ _ => ⟨st1, hr, i1⟩, a6, a7⟩
+    exact ⟨Φ1, a2, by rwa [List.append_nil], a4, fun _ _ => ⟨st1, hr, i1⟩, a6⟩
   | ret es vs =>
-    refine ⟨Φ1, a2, ?_, a4, fun _ h => (nomatch h), a6, a7⟩
+    refine ⟨Φ1, a2, ?_, a4, fun _ h => (nomatch h), a6⟩
     have := a3.append_ret (blk₂ := ps1) (ss₂ := [])
     rwa [List.append_nil ss] at this
 
@@ -237,7 +237,7 @@ theorem Walks.ite {e : Env} {st : CSt} {c : V} {z n : List Stmt} {h : List LHint
       cases he
       · exact (out_fall hm).1
       · exact (out_exit hm).1
-    obtain ⟨Φ2, l2, b2, g2, f2, c2, d2⟩ := (hz hS [] i₀ (pos + 2) i1 (fun _ _ => Through.nil _)
+    obtain ⟨Φ2, l2, b2, g2, f2, d2⟩ := (hz hS [] i₀ (pos + 2) i1 (fun _ _ => Through.nil _)
       ⟨fun v hv => hp.uses v (by simp [Stmt.usesList, Stmt.uses, hv]),
         fun v hv => hp.tmps v (by simp [Stmt.tmpsList, Stmt.tmps, hv]), hnsb,
         fun ev h => hes ev (List.mem_append_right _ h), hcl, hOz, hFz⟩).whole hdz hnsb
@@ -265,7 +265,7 @@ theorem Walks.ite {e : Env} {st : CSt} {c : V} {z n : List Stmt} {h : List LHint
     have l03 := l02.trans l3
     refine ⟨[_], ps, Φ3, rfl, l03, blkW_iteZ1 (rest := []) hS.hI hS.hAg hS.hkw hS.hlocB hσ hu hcK hnsb
       (b2.mono (ext_le l3)) hO (hi.slot hlc0 l03) (i1.slot hbd1 (l2.trans l3)) (hi.slot hsf0 l03) hel,
-      fun v hv => ?_, fun es hes1 => ?_, c2.pre, d3⟩
+      fun v hv => ?_, fun es hes1 => ?_, d3⟩
     · rcases List.mem_append.mp (hpv v hv) with hv | hv
       · rw [List.mem_singleton.mp hv]; exact gc.mono l03
       · exact (g2 v hv).mono l3
@@ -274,7 +274,7 @@ theorem Walks.ite {e : Env} {st : CSt} {c : V} {z n : List Stmt} {h : List LHint
   · -- the other block
     simp only [hσ, ↓reduceIte] at hnsb hes hcl hpv ⊢
     have hdn : ∀ st1 ps1, rn = .fall st1 ps1 → ps1 = [] := by rintro st1 ps1 rfl; exact (out_fall hm1).1
-    obtain ⟨Φ2, l2, b2, g2, f2, c2, d2⟩ := (hn hS [] i₀ (elseAt pos zb he) i1 (fun _ _ => Through.nil _)
+    obtain ⟨Φ2, l2, b2, g2, f2, d2⟩ := (hn hS [] i₀ (elseAt pos zb he) i1 (fun _ _ => Through.nil _)
       ⟨fun v hv => hp.uses v (by simp [Stmt.usesList, Stmt.uses, hv]),
         fun v hv => hp.tmps v (by simp [Stmt.tmpsList, Stmt.tmps, hv]), hnsb,
         fun ev h => hes ev (List.mem_append_right _ h), hcl, (by
@@ -287,7 +287,7 @@ theorem Walks.ite {e : Env} {st : CSt} {c : V} {z n : List Stmt} {h : List LHint
     have l02 := l1.trans l2
     refine ⟨[_], ps, Φ2, rfl, l02, blkW_iteN (rest := []) hS.hI hS.hAg hS.hkw hS.hlocB hσ hu hcK hnsb
       (fun h => by simpa [h] using b2) hnil hO (hi.slot hlc0 l02) (i1.slot hbd1 l2) (hi.slot hsf0 l02),
-      fun v hv => ?_, fun es hes1 => ?_, c2.pre, d2⟩
+      fun v hv => ?_, fun es hes1 => ?_, d2⟩
     · rcases List.mem_append.mp (hpv v hv) with hv | hv
       · rw [List.mem_singleton.mp hv]; exact gc.mono l02
       · exact g2 v hv
