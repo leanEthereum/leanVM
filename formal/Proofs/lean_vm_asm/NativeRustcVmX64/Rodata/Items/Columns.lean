@@ -15,10 +15,6 @@ open NativeRustcX64 (dataAt)
 
 set_option Elab.async false
 
-public theorem data_keccakSlot :
-    dataAt (itemLabel .keccakSlot) Vm.rodata = some (Item.bytes .keccakSlot) := by
-  decide +kernel
-
 public theorem data_keccakVirtual :
     dataAt (itemLabel .keccakVirtual) Vm.rodata = some (Item.bytes .keccakVirtual) := by
   decide +kernel

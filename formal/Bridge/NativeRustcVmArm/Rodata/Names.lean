@@ -33,8 +33,7 @@ namespace NativeRustcVmArm
     Vm.Symbols.rodata17Label,
     Vm.Symbols.rodata18Label,
     Vm.Symbols.rodata19Label,
-    Vm.Symbols.rodata20Label,
-    Vm.Symbols.rodata21Label ]
+    Vm.Symbols.rodata20Label ]
 
 /-- The labels the proved code refers to outside its functions and the tables above: the panic
 entries it calls, and the data that only its panic paths (blocks ending in a call to a panic
