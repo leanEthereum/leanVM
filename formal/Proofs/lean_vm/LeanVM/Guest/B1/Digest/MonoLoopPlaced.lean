@@ -171,7 +171,7 @@ theorem monoLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {f
   have hblk : ∀ j < M, LoopBlockInP κ fn Lin j (gen ^ M) [gen ^ c, base] (gapPops o (s0 + G * j) G) := by
     intro j hj rd hlow hm
     obtain ⟨tok, hF⟩ := hfr rd hlow hm j hj
-    obtain ⟨ρ, hx, hn', hc, hmk, hs0, -, hg, hsat⟩ := mlFrame_bwdAt hF (gen ^ M)
+    obtain ⟨ρ, hx, hn', hc, hmk, hs0, -, hg, hsat⟩ := mlFrame_bwdAt (by simp only [rate] at hB; omega) hF (gen ^ M)
     -- the self-call, the loop from `g^(j + 1)` on the honest memory
     have hcall : gen ^ (j + 1) + gen ^ M ≠ 0 →
         coreProgram.Rel rd f [gen ^ (j + 1), gen ^ M, gen ^ c, base] [] := by
