@@ -12,7 +12,8 @@ public import LeanVM.Compiler.Sound.Means
 # Placed calls
 
 What the instructions around a call say of the callee's frame, and what a placed call gives with the callee's contract:
-`call_node`, a loop helper's closing call `loopNext_node`, a `match` of calls `dispatch_node`.
+`call_node`, a `match` of calls `dispatch_node`, both through the frame their `callStores` write (`stored_callee`), and
+a loop helper's closing call `loopNext_node`.
 -/
 
 namespace LeanVM.Compiler
@@ -38,7 +39,7 @@ theorem holds_deref_word {p off o : ℕ} {w : E} (h : Holds Γ.L fp (Γ.R (.dere
     (ho : wd Γ.L fp o = w) : Γ.L.read ((wd Γ.L fp p).limb 0 * addressOfIndex off) = some w :=
   ho ▸ (holds_deref h).2
 
-/-- **The callee's frame holds its own pointer**, by the caller's store of the cell `nfp` of that
+/-- **The callee's frame holds its own frame pointer**, by the caller's store of the cell `nfp` of that
 pointer through itself. -/
 theorem holds_deref_self {nfp off : ℕ} (h : Holds Γ.L fp (Γ.R (.deref nfp off nfp))) :
     wd Γ.L ((wd Γ.L fp nfp).limb 0) off = ofK ((wd Γ.L fp nfp).limb 0) := by
@@ -92,11 +93,17 @@ theorem holds_set_frame {o : ℕ} (hpow : Γ.l.PowOk) (hlt : Γ.frame < 2 ^ 128)
     wd Γ.L fp o = ofK (addressOfIndex Γ.frame) :=
   (wd_of_read h).trans (Γ.l.immediateWord_pow hpow hlt)
 
-/-- A table read: the cell holds the slot at the selector. -/
-theorem holds_slot {x first dst : ℕ} (h : Holds Γ.L fp (Γ.R (.slot x first dst))) :
-    IsInK (wd Γ.L fp x) ∧ Γ.L.read ((wd Γ.L fp x).limb 0 *
-      addressOfIndex (Γ.l.tablesBase + first)) = some (wd Γ.L fp dst) :=
-  holds_deref (Γ := Γ) (p := x) (off := Γ.l.tablesBase + first) (o := dst) h
+/-- A table read at the selector `j`: the cell holds slot `first + j`. -/
+theorem holds_slot {x first dst j : ℕ} (h : Holds Γ.L fp (Γ.R (.slot x first dst)))
+    (hx : wd Γ.L fp x = ofK (addressOfIndex j)) :
+    Γ.L.read (addressOfIndex (Γ.l.tablesBase + (first + j))) = some (wd Γ.L fp dst) := by
+  have hread := (holds_deref (Γ := Γ) (p := x) (off := Γ.l.tablesBase + first) (o := dst) h).2
+  have e : (ofK (addressOfIndex j)).limb 0 * addressOfIndex (Γ.l.tablesBase + first) =
+      addressOfIndex (Γ.l.tablesBase + (first + j)) := by
+    simp only [limb_ofK, Fin.val_zero, ↓reduceIte, addressOfIndex, ← pow_add]
+    congr 1
+    omega
+  rwa [hx, e] at hread
 
 /-- A jump, in the words of its cells. -/
 theorem jumpAt_wd {oc od of : ℕ} {fall : Prop} {taken : E → E → Prop}
@@ -132,7 +139,7 @@ section
 
 variable {ctx : Ctx} {C : CallRel} {U : FnId → List E → Prop} {slots : Array KVal} {B : ℕ}
 
-/-- **A frame holding the argument words, its own pointer, the callee's entry and the return
+/-- **A frame holding the argument words, its own frame pointer, the callee's entry and the return
 registers**: the callee's contract gives its relation on those words and the continuation. -/
 theorem enter_callee (env : PlaceEnv Γ fp ctx C U slots B) {f : FnId} {n r : ℕ}
     (hcal : isCallee ctx.sigs n r f = true) {fp' : K} {argsW : List E}
@@ -145,62 +152,48 @@ theorem enter_callee (env : PlaceEnv Γ fp ctx C U slots B) {f : FnId} {n r : �
   obtain ⟨hpost, hk⟩ := hcs hd (env.pre f n r _ hcal hself hU) hret
   exact ⟨env.post f n r _ hcal hpost, hk⟩
 
-/-- **A call**: its condition is in `K`; at zero the code goes on, and at a nonzero condition,
-the callee's precondition `U` holding of the argument words, the callee's relation holds on the
-argument and return words and the code goes on after the returned words are read (or, for a tail
-call, the frame has returned). The cell `sfp` of a call that returns here holds this frame's
-pointer; a tail call's `sfp` and `back` are this frame's header cells. -/
+/-- **A jump into a callee whose frame the caller stored** (`callStores`), the cell `back` holding the address of
+instruction `q`: the stored frame holds the argument words, its own frame pointer, this frame's pointer and that
+address, so the callee's relation holds on the argument words and the words read back after its return to `q`, and the
+code goes on. -/
+theorem stored_callee (env : PlaceEnv Γ fp ctx C U slots B) {f : FnId} {nfp back : Cell} {args rets : List Cell}
+    (hcal : isCallee ctx.sigs args.length rets.length f = true) (hst : SegHolds Γ fp (callStores nfp back args))
+    (hself : wd Γ.L fp selfFp = ofK fp) {q : ℕ} (hback : wd Γ.L fp back = Γ.tgt q)
+    (hU : U f (args.map (wd Γ.L fp))) {N : Prop} {d : E} (hd : d = ofK (addressOfIndex (Γ.ent f)))
+    (hcs : CallSem Γ f (some ⟨addressOfIndex (Γ.pc0 + q), fp⟩) (SegHolds Γ fp (callRets nfp args.length rets) ∧ N) d
+      (wd Γ.L fp nfp)) :
+    C f (args.map (wd Γ.L fp)) (rets.map (wd Γ.L fp)) ∧ N := by
+  simp only [SegHolds, callStores, List.forall_mem_append, List.forall_mem_cons] at hst
+  obtain ⟨hargs, hown, h1, h0, -⟩ := hst
+  obtain ⟨hC, hrets, hN⟩ := enter_callee env hcal (frameWords_of_derefs hargs) (holds_deref_self hown) hU hd rfl
+    (retRegs_of_ofK (holds_deref_word h0 hback) (holds_deref_word h1 hself)) hcs
+  rw [frameWords_of_derefs hrets] at hC
+  exact ⟨hC, hN⟩
+
+/-- **A call**: its condition is in `K`; at zero the code goes on, and at a nonzero condition, the callee's
+precondition `U` holding of the argument words, the callee's relation holds on the argument and return words and the
+code goes on after the returned words are read. -/
 theorem call_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint} {c : CallSite}
     {pos : ℕ} {N : Prop} {kj : E → E → Prop} {kretP : Prop} {khalt : E → E → Prop}
     (hB : pos + stmtSize (.call hints c) ≤ B)
-    (hcal : isCallee ctx.sigs c.args.length c.rets.length c.callee = true)
-    (htail : c.tail = true → c.rets = [] ∧ c.sfp = 1 ∧ c.back = 0)
-    (hsfp : c.tail = false → wd Γ.L fp c.sfp = ofK fp)
+    (hcal : isCallee ctx.sigs c.args.length c.rets.length c.callee = true) (hself : wd Γ.L fp selfFp = ofK fp)
     (hsem : PStmt.Sem Γ fp (.call hints c) pos N kj kretP khalt) :
     IsInK (wd Γ.L fp c.oc) ∧ (wd Γ.L fp c.oc = 0 → N) ∧
       (wd Γ.L fp c.oc ≠ 0 → U c.callee (c.args.map (wd Γ.L fp)) →
-        C c.callee (c.args.map (wd Γ.L fp)) (c.rets.map (wd Γ.L fp)) ∧
-          (if c.tail then kretP else N)) := by
+        C c.callee (c.args.map (wd Γ.L fp)) (c.rets.map (wd Γ.L fp)) ∧ N) := by
   simp only [PStmt.Sem] at hsem
   obtain ⟨hpre, hj⟩ := hsem
-  obtain ⟨hK, hfK, hfall, htaken⟩ := jumpAt_wd hj
+  obtain ⟨hK, -, hfall, htaken⟩ := jumpAt_wd hj
   refine ⟨hK, fun h0 => (hfall h0).2, fun hne hU => ?_⟩
   simp only [SegHolds, callPre, List.forall_mem_append, List.forall_mem_cons] at hpre
-  obtain ⟨⟨⟨hset, -⟩, hback⟩, hstores, hself, h1, h0, -⟩ := hpre
-  have hgo := htaken hne
-  have enter := fun ret k => enter_callee (ret := ret) (k := k) env hcal (frameWords_of_derefs hstores)
-    (holds_deref_self hself) hU (holds_set_entry env.pow (env.entLt _ _ _ hcal) hset) rfl
-  cases ht : c.tail with
-  | true =>
-      obtain ⟨hr, hs, hb⟩ := htail ht
-      rw [ht] at hgo
-      rw [hs] at h1
-      rw [hb] at h0
-      have hret : retRegs Γ.L ((wd Γ.L fp c.nfp).limb 0) = retRegs Γ.L fp := by
-        unfold retRegs
-        rw [holds_deref_read h1, holds_deref_read h0]
-      obtain ⟨hC, hk⟩ := enter _ _ hret hgo
-      refine ⟨?_, hk⟩
-      rw [hr] at hC ⊢
-      simpa [frameWords] using hC
-  | false =>
-      rw [ht] at hgo hback
-      simp only [Bool.false_eq_true, ↓reduceIte] at hgo hback ⊢
-      have hbackW : wd Γ.L fp c.back = Γ.tgt (pos + c.args.length + 6) :=
-        holds_set_local env.pow (by
-          have := env.pcLt
-          simp only [stmtSize, ht, Bool.false_eq_true, ↓reduceIte] at hB
-          omega) (hback _ List.mem_cons_self)
-      have hret : retRegs Γ.L ((wd Γ.L fp c.nfp).limb 0) =
-          some ⟨addressOfIndex (Γ.pc0 + (pos + (callPre pos c).length + 1)), fp⟩ := by
-        refine retRegs_of_ofK ?_ (holds_deref_word h1 (hsfp ht))
-        rw [holds_deref_word h0 hbackW, callPre_ret ht, Site.tgt]
-      obtain ⟨hC, hsegs, hN⟩ := enter _ _ hret hgo
-      rw [frameWords_of_derefs hsegs] at hC
-      exact ⟨hC, hN⟩
+  obtain ⟨⟨hset, hback, -⟩, hst⟩ := hpre
+  have hpc := env.pcLt
+  simp only [stmtSize] at hB
+  exact stored_callee env hcal hst hself (holds_set_local env.pow (by omega) hback) hU
+    (holds_set_entry env.pow (env.entLt _ _ _ hcal) hset) (htaken hne)
 
 /-- **A registered loop's closing call**: the next frame of the run, at `fp · g^S`, holds the
-argument words and its own pointer, and returns where this frame does; an argument `SET` there
+argument words and its own frame pointer, and returns where this frame does; an argument `SET` there
 writes the word of its cell. -/
 theorem loopNext_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint} {callee : FnId}
     {nfp entry oc one : Cell} {args : List Cell} {consts : List (ℕ × ℕ × ℕ × ℕ)} {pos : ℕ} {N : Prop}
@@ -239,11 +232,11 @@ theorem loopNext_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint
 /-- **A fused `match` of calls**: at a selector in range, the table jump enters the callee the
 selector names, on the shared frame. -/
 theorem dispatch_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint}
-    {callees : List FnId} {nfp back x entry one sfp : Cell} {first : ℕ} {args rets : List Cell}
+    {callees : List FnId} {nfp back x entry one : Cell} {first : ℕ} {args rets : List Cell}
     {pos : ℕ} {N : Prop} {kj : E → E → Prop} {kretP : Prop} {khalt : E → E → Prop}
     (hB : pos + (args.length + 6 + rets.length) ≤ B)
     (hcal : ∀ f ∈ callees, isCallee ctx.sigs args.length rets.length f = true)
-    (hone : wd Γ.L fp one = 1) (hsfp : wd Γ.L fp sfp = ofK fp) {j : ℕ} (hj : j < callees.length)
+    (hone : wd Γ.L fp one = 1) (hself : wd Γ.L fp selfFp = ofK fp) {j : ℕ} (hj : j < callees.length)
     (hx : wd Γ.L fp x = ofK (addressOfIndex j))
     (hslot : slots[first + j]? = some (.entry callees[j]))
     (hU : U callees[j] (args.map (wd Γ.L fp)))
@@ -252,35 +245,15 @@ theorem dispatch_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint
     C callees[j] (args.map (wd Γ.L fp)) (rets.map (wd Γ.L fp)) ∧ N := by
   simp only [PStmt.Sem] at hsem
   obtain ⟨hpre, hjmp⟩ := hsem
-  obtain ⟨-, hfK, -, htaken⟩ := jumpAt_wd hjmp
   have hmem : callees[j] ∈ callees := List.getElem_mem hj
-  have hgo := htaken (by rw [hone]; exact one_ne_zero) callees[j] hmem
+  have hgo := (jumpAt_wd hjmp).2.2.2 (by rw [hone]; exact one_ne_zero) callees[j] hmem
   simp only [SegHolds, dispatchPre, List.forall_mem_append, List.forall_mem_cons] at hpre
-  obtain ⟨⟨hstores, hself, hfps, -⟩, hsetj, hderj, hsl, -⟩ := hpre
-  have hd : wd Γ.L fp entry = ofK (addressOfIndex (Γ.ent callees[j])) := by
-    have hread := (holds_slot hsl).2
-    rw [hx] at hread
-    have e : (ofK (addressOfIndex j)).limb 0 * addressOfIndex (Γ.l.tablesBase + first) =
-        addressOfIndex (Γ.l.tablesBase + (first + j)) := by
-      simp only [limb_ofK, Fin.val_zero, ↓reduceIte, addressOfIndex, ← pow_add]
-      congr 1
-      omega
-    rw [e, env.jt (first + j) _ _ hslot rfl] at hread
-    exact (Option.some.inj hread).symm.trans
-      (Γ.l.immediateWord_pow env.pow (env.entLt _ _ _ (hcal _ hmem)))
-  have hret : retRegs Γ.L ((wd Γ.L fp nfp).limb 0) =
-      some ⟨addressOfIndex (Γ.pc0 + (pos + args.length + 6)), fp⟩ := by
-    refine retRegs_of_ofK ?_ (holds_deref_word hfps hsfp)
-    rw [holds_deref_read hderj]
-    exact (show Γ.L.read (fp * addressOfIndex back) = some _ from hsetj).trans
-      (congrArg some (Γ.l.immediateWord_pow env.pow (by
-        show _ < 2 ^ 128
-        have := env.pcLt
-        omega)))
-  obtain ⟨hC, hsegs, hN⟩ := enter_callee env (hcal _ hmem) (frameWords_of_derefs hstores) (holds_deref_self hself) hU
-    hd rfl hret hgo
-  rw [frameWords_of_derefs hsegs] at hC
-  exact ⟨hC, hN⟩
+  obtain ⟨⟨⟨hback, -⟩, hst⟩, hsl, -⟩ := hpre
+  have hpc := env.pcLt
+  have hread := holds_slot hsl hx
+  rw [env.jt (first + j) _ _ hslot rfl] at hread
+  exact stored_callee env (hcal _ hmem) hst hself (holds_set_local env.pow (by omega) hback) hU
+    ((Option.some.inj hread).symm.trans (Γ.l.immediateWord_pow env.pow (env.entLt _ _ _ (hcal _ hmem)))) hgo
 
 end
 
@@ -291,16 +264,15 @@ section
 variable {κ : ℕ} {Γ : Site κ} {fp : K} {F : VMap Loc} {ctx : Ctx} {C : CallRel}
   {U : FnId → List E → Prop} {slots : Array KVal} {B : ℕ}
 
-/-- The conditional call ending a loop helper, from what its node gives. -/
+/-- A conditional call, from what its node gives: where the condition is nonzero the node gives `k`, the code after the
+call's return (`N`) or the frame's own return. -/
 theorem callIf_finish {c : V} {f : FnId} {args : List V} {lc : Cell} {las : List Cell}
-    {N kretP g next : Prop} {kret : List E → Prop} {tail : Bool}
+    {N k g next : Prop} {kret : List E → Prop}
     (hlc : wd Γ.L fp lc = valP Γ.L fp F c)
     (hlas : las.map (wd Γ.L fp) = args.map (valP Γ.L fp F))
     (hnode : IsInK (wd Γ.L fp lc) ∧ (wd Γ.L fp lc = 0 → N) ∧
-      (wd Γ.L fp lc ≠ 0 → U f (las.map (wd Γ.L fp)) →
-        C f (las.map (wd Γ.L fp)) [] ∧ (if tail then kretP else N)))
-    (hG : Obl C U Γ.L.read (valP Γ.L fp F) (.callIf c f args) g) (hnext : N → g → next)
-    (hesc : tail = true → kretP → next) :
+      (wd Γ.L fp lc ≠ 0 → U f (las.map (wd Γ.L fp)) → C f (las.map (wd Γ.L fp)) [] ∧ k))
+    (hG : Obl C U Γ.L.read (valP Γ.L fp F) (.callIf c f args) g) (hnext : N → g → next) (hk : k → g → next) :
     Stmt.Holds C Γ.L.read (valP Γ.L fp F) (.callIf c f args) next kret := by
   rw [hlc, hlas] at hnode
   obtain ⟨hK, hfall, htaken⟩ := hnode
@@ -308,25 +280,22 @@ theorem callIf_finish {c : V} {f : FnId} {args : List V} {lc : Cell} {las : List
     ((valP Γ.L fp F c ≠ 0 → C f (args.map (valP Γ.L fp F)) []) → g) := hG hK
   by_cases h0 : valP Γ.L fp F c = 0
   · exact ⟨hK, fun hne => absurd h0 hne, hnext (hfall h0) (hg fun hne => absurd h0 hne)⟩
-  · obtain ⟨hC, hk⟩ := htaken h0 (hU h0)
-    refine ⟨hK, fun _ => hC, ?_⟩
-    cases tail with
-    | true => exact hesc rfl hk
-    | false => exact hnext hk (hg fun _ => hC)
+  · obtain ⟨hC, hk'⟩ := htaken h0 (hU h0)
+    exact ⟨hK, fun _ => hC, hk hk' (hg fun _ => hC)⟩
 
 /-- The limbs a loop helper's closing call writes into the next frame (`nextConsts`) are the
 words of its argument cells, where its constant parameters hold their words. -/
 theorem nextConsts_words {consts : List (ℕ × E)} {las : List Cell}
-    (h : ∀ x ∈ consts, wd Γ.L fp (3 + x.1) = x.2) :
+    (h : ∀ x ∈ consts, wd Γ.L fp (argBase + x.1) = x.2) :
     ∀ x ∈ nextConsts consts las, ∀ hk : x.1 < las.length,
       wd Γ.L fp las[x.1] = Core.word x.2.1 x.2.2.1 x.2.2.2 := by
   intro x hx hk
   obtain ⟨y, hy, hxy⟩ := List.mem_filterMap.mp hx
-  by_cases hc : (las[y.1]? == some (3 + y.1)) = true
+  by_cases hc : (las[y.1]? == some (argBase + y.1)) = true
   · simp only [hc, ↓reduceIte, Option.some.injEq] at hxy
     subst hxy
-    have hl : las[y.1]? = some (3 + y.1) := by simpa using hc
-    have he : las[y.1]'hk = 3 + y.1 := by
+    have hl : las[y.1]? = some (argBase + y.1) := by simpa using hc
+    have he : las[y.1]'hk = argBase + y.1 := by
       rw [List.getElem?_eq_getElem hk] at hl
       exact Option.some.inj hl
     dsimp only
