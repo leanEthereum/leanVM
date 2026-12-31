@@ -6,6 +6,7 @@
 
 module
 
+import LeanVM.Guest.LitRef
 public import LeanVM.Guest.B1.Tables.VtC.ABody
 public import LeanVM.Guest.B1.Tables.VtC.APure
 public import LeanVM.Guest.B1.Tables.VtC.ATree
@@ -52,9 +53,9 @@ structure VtObl (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (H : 
     (vtBsW W H.n)
   hepc : ∀ fp, CompleteAtDem fs cert κ fn_idx% «eq_prefix_chain_rev» (fun _ ↦ D.LE fp)
     [ptr (D.peq fp), D.chi, ptr (D.bk fp), ptr (D.z1 fp), gen ^ D.n]
-    (fun _ rets L Ld ↦ (rets = [] ∧ L = []) ∧ Ld = []) exT ((vtBsW W H.n).getD 126 0)
+    (fun _ rets L Ld ↦ (rets = [] ∧ L = []) ∧ Ld = []) exT ((vtBsW W H.n).getD lit% (vtNPre + 1) 0)
   hloopB : 0 < D.n → D.n * fs fn_idx% «verify_tables_loop0» + fs (tailKey fn_idx% «verify_tables_loop0») ≤
-    (vtBsW W H.n).getD 125 0
+    (vtBsW W H.n).getD lit% vtNPre 0
   own : ℕ → List ℕ → List (List E × Main.Layout) → List Main.Layout → List (List E)
   hown : ∀ fp fps outs dems, List.Forall₂ (fun c s => c.length ≤ s) (own fp fps outs dems) H.sizes
   rets : ℕ → List ℕ → List (List E × Main.Layout) → List Main.Layout → List E

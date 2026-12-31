@@ -75,7 +75,7 @@ def RegsAre (S : SState) (l : List (Reg64 × Sym)) : Prop := ∀ p ∈ l, S.reg 
 instance (S : SState) (l : List (Reg64 × Sym)) : Decidable (RegsAre S l) := by
   unfold RegsAre; infer_instance
 
-def kfo : List Nat := [88, 96, 168, 152, 144, 189, 128, 120, 112, 104, 160]
+def kfo : List Nat := [88, 96, 168, 152, 144, 188, 128, 120, 112, 104, 160]
 
 def weightsExcept (j : Nat) : List Nat :=
   ((List.range 6).filter (· ≠ j)).flatMap fun i ↦ [woff i, woff i + 8, woff i + 16]

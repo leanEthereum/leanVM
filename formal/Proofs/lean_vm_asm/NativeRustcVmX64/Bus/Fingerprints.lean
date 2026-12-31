@@ -308,7 +308,7 @@ private theorem input {m : MachineData} {st : MachineState} {k : Nat} (hp : Plac
     exit_in_first wf4 (fun _ _ ↦ rfl) hp4 (vecMatch hf4) fun st5 hm5 hp5 ↦ ?_
   obtain ⟨hs5, hw5, e1, e2, e3, e4, e5⟩ := in_first_ok
   have hf5 := hf4.advance_input hst wf4 hm5 hs5 (fun _ e ↦ by cases e; exact hf4.r13.symm)
-  have hm0 := copied (j := 637) (i := 0) hm5 hw5 (fun _ hp ↦ hp) (by decide)
+  have hm0 := copied (j := 635) (i := 0) hm5 hw5 (fun _ hp ↦ hp) (by decide)
   rw [hf4.keep_ew hst ho hin hoin (i := 0) (by decide)] at hm0
   have ks := BF.keep_local wf4 hm5 hs5 (j := 176) (by decide) (by decide) (.inl (by decide))
     (BF.keep_local wf3 hm4 hs4 (j := 176) (by decide) (by decide) (.inl (by decide))
@@ -340,7 +340,7 @@ private theorem input {m : MachineData} {st : MachineState} {k : Nat} (hp : Plac
       ([sepMemW, ewOf m.dmem (reg m .rcx), ewOf m.dmem (stackArg m 3)] ++ ewsOf m.dmem (reg m .rdx) 3) := by
     rw [words]
     exact append_ew (j := 176) ks (append_ew (j := 200) ki (append_ew (j := 224) kc
-      (append_ew (j := 637) hm0 (append_ew (j := 272) kma (append_ew (j := 296) kmb
+      (append_ew (j := 635) hm0 (append_ew (j := 272) kma (append_ew (j := 296) kmb
         (empty_ews _ _))))))
   have ex : reg st5.data .rdi = off (out m) 24 := by
     have eq := hm5.regs _ _ e1

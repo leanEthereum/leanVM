@@ -9,6 +9,7 @@
 
 module
 
+import LeanVM.Guest.LitRef
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
 public import LeanVM.Guest.B1.Tables.VtC.AMain
@@ -35,12 +36,12 @@ open LeanVM.Guest.B1.VerifySub (ptr loopOut)
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-theorem vtBsW_length (W : VtWords fs) (n : ℕ) : (vtBsW W n).length = 127 := by
+theorem vtBsW_length (W : VtWords fs) (n : ℕ) : (vtBsW W n).length = lit% (vtNPre + 2) := by
   rw [vtBsW, vtBs, List.length_map, vt_ncalls]
 
 /-- The prefix's calls are entered and `125`. -/
 theorem vt_pureKids (σ : Val) (L : Main.Layout) :
-    ((flatCalls vtPreA σ).map (pureKidD σ L)).length = 125 ∧ ∀ k ∈ (flatCalls vtPreA σ).map (pureKidD σ L), k.taken = true := by
+    ((flatCalls vtPreA σ).map (pureKidD σ L)).length = lit% vtNPre ∧ ∀ k ∈ (flatCalls vtPreA σ).map (pureKidD σ L), k.taken = true := by
   refine ⟨by rw [List.length_map, flatCalls_length, vtPreA_calls.1], fun k hk ↦ ?_⟩
   obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hk
   obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hc
@@ -60,7 +61,7 @@ set_option maxRecDepth 100000 in
 /-- **The two callees after the prefix complete with an empty demand within their bounds.** -/
 theorem vt_tailDem {κ : ℕ} (hfit : Lift.RunsFit fs cert) {H : VtHonest} {B : VtBases} {S₀ : KeccakState}
     {W : VtWords fs} {ω : Opcode → FnId → ℕ} {Ww : VtWeights ω} (O : VtObl fs cert κ H B S₀ W Ww) (fp : ℕ) :
-    KidsDem fs cert κ exT [O.D.loopK fs cert fp, O.D.epcK fp] ((vtBsW W H.n).drop 125) := by
+    KidsDem fs cert κ exT [O.D.loopK fs cert fp, O.D.epcK fp] ((vtBsW W H.n).drop lit% vtNPre) := by
   have hb : ∀ (l : List ℕ) (m : ℕ), (l.drop m).headD 0 = l.getD m 0 := by
     intro l m
     induction l generalizing m with
@@ -104,12 +105,12 @@ theorem vt_kidsBound {κ : ℕ} {H : VtHonest} {B : VtBases} {S₀ : KeccakState
   obtain ⟨hl, ht⟩ := vt_pureKids (O.D.σS fp) (O.D.LinP fp)
   have h1 := kidsDBound_taken (fs := fs) _ (vtBsW W H.n) ht
   rw [hl] at h1
-  obtain ⟨b5, b6, hd⟩ : ∃ b5 b6, (vtBsW W H.n).drop 125 = [b5, b6] := by
-    have : ((vtBsW W H.n).drop 125).length = 2 := by rw [List.length_drop, vtBsW_length]
-    match h : (vtBsW W H.n).drop 125, this with
+  obtain ⟨b5, b6, hd⟩ : ∃ b5 b6, (vtBsW W H.n).drop lit% vtNPre = [b5, b6] := by
+    have : ((vtBsW W H.n).drop lit% vtNPre).length = 2 := by rw [List.length_drop, vtBsW_length]
+    match h : (vtBsW W H.n).drop lit% vtNPre, this with
     | [b5, b6], _ => exact ⟨b5, b6, rfl⟩
-  have hsum : (vtBsW W H.n).sum = ((vtBsW W H.n).take 125).sum + (b5 + b6) := by
-    conv_lhs => rw [← List.take_append_drop 125 (vtBsW W H.n)]
+  have hsum : (vtBsW W H.n).sum = ((vtBsW W H.n).take lit% vtNPre).sum + (b5 + b6) := by
+    conv_lhs => rw [← List.take_append_drop lit% vtNPre (vtBsW W H.n)]
     rw [List.sum_append, hd]
     simp only [List.sum_cons, List.sum_nil]
     omega

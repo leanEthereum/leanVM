@@ -43,15 +43,6 @@ abbrev nCountGroups : ℕ := nBlockGroups - countGroup0
 /-- Block group `j`'s first block. -/
 def bgs (j : ℕ) : ℕ := blockGroupStart.getD j 0
 
-/-- A push or pull side's blocks. -/
-abbrev nSideBlocks : ℕ := bgs nSideGroups
-
-/-- The count side's blocks, from its first. -/
-abbrev countBlock0 : ℕ := bgs countGroup0
-
-/-- The count side's blocks. -/
-abbrev nCountBlocks : ℕ := nBlocks - countBlock0
-
 /-- The count side's block keys. -/
 def keysC : List ℕ := (blockKappaSrc.drop countBlock0).map (· + 2)
 

@@ -62,6 +62,7 @@ namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Core.Value.Keccak (cellsOfState stateOfCells)
 
 @[expose] public section
 
@@ -122,15 +123,16 @@ theorem PtrOf.loads {rd : Reader} {p : E} {S : KeccakState} (h : PtrOf rd p S) {
       Option.getD_some]
 
 /-- **The five words `ws` a permutation loads through `p`** (`state=sp`, `sp` a pointer): word `j`
-at `p·g^(8 + j)`, a `KECCAK` cell (its top limb zero). -/
+at `p·g^(8 + j)`, a `KECCAK` cell (its top limb zero), the first one of eight bytes (the state's lane `16`). -/
 def CapAt (rd : Reader) (p : E) (ws : List E) : Prop :=
-  ws.length = 5 ∧ ∀ j < 5, LoadHolds rd p (8 + j) (ws.getD j 0) ∧ (ws.getD j 0).limb 2 = 0
+  ws.length = 5 ∧ (∀ j < 5, LoadHolds rd p (8 + j) (ws.getD j 0) ∧ (ws.getD j 0).limb 2 = 0) ∧
+    (ws.getD 0 0).limb 1 = 0
 
 /-- **The words loaded through a pointer naming `S`** are `capOf S`. -/
 theorem CapAt.eq_capOf {rd : Reader} {p : E} {ws : List E} {S : KeccakState} (h : CapAt rd p ws)
     (hp : PtrOf rd p S) : ws = capOf S :=
   hp.loads h.1 fun j hj ↦ by
-    have := (h.2 j hj).1
+    have := (h.2.1 j hj).1
     rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [h.1]; exact hj),
       Option.getD_some] at this
 
@@ -140,7 +142,7 @@ theorem cellsOfState_limb2 (S : KeccakState) (odd : Bool) (c : Fin 13) :
 
 theorem PtrAt.capAt {rd : Reader} {p : E} {S : KeccakState} (h : PtrAt rd p S) :
     CapAt rd p (capOf S) :=
-  ⟨rfl, fun j hj ↦ ⟨h j hj, by interval_cases j <;> rfl⟩⟩
+  ⟨rfl, fun j hj ↦ ⟨h j hj, by interval_cases j <;> rfl⟩, rfl⟩
 
 /-- **The run a frame's `addr` names**: the address of a thirteen-value run whose words are a
 state's cells is a run of that state. -/

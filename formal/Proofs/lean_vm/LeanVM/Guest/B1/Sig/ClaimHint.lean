@@ -379,14 +379,15 @@ theorem rangeRow_iff {rd : Reader} {ρ : X → E} {vs : List (Tm X)} {spare : Tm
   have hhold : (KeccakLayout.packed 0).holds (fun c ↦ (rangeWords xs).getD c 0) = true ↔
       ∀ v ∈ vs, WordHolds 20 (word 0 0 1 * v.eval ρ) := by
     have hget : ∀ i < vs.length, (rangeWords xs).getD (1 + i) 0 = word 0 0 1 * xs.getD i 0 := fun i hi ↦ by
-      rw [rangeWords, List.append_assoc, List.getD_append_right _ _ _ _ (by simp), List.getD_append _ _ _ _ (by simp; omega)]
+      rw [rangeWords, List.append_assoc, List.getD_append_right _ _ _ _ (by simp),
+        List.getD_append _ _ _ _ (by simp; omega)]
       simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (hxl ▸ hi : i < xs.length)]
     have hz : ∀ i, vs.length ≤ i → (rangeWords xs).getD (1 + i) 0 = 0 := fun i hi ↦ by
       rw [rangeWords, List.append_assoc, List.getD_append_right _ _ _ _ (by simp),
         List.getD_append_right _ _ _ _ (by simp; omega), List.getD_eq_getElem?_getD, List.getElem?_replicate]
       split <;> rfl
     have hsize : ∀ i < 6, (KeccakLayout.packed 0).size (1 + i) = 20 := by decide
-    rw [holds_iff ⟨by decide, by decide⟩]
+    rw [holds_iff]
     constructor
     · intro h v hv
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv

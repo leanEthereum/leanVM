@@ -110,14 +110,14 @@ private theorem fill_value {d : MachineData} (h : ColumnKappasPre m) (hb : bdy m
     rw [height_load h hb (by decide), UInt64.ofBitVec_toBitVec]
 
 omit [Host] in
-private theorem filled_copy {d d' : MachineData} (h : Filled m d 261)
-    (hc : NativeRustcX64.BytesAt d'.dmem (out m) (NativeRustcX64.bytesOf d.dmem (off (fb m) 16) 2088)) :
+private theorem filled_copy {d d' : MachineData} (h : Filled m d 260)
+    (hc : NativeRustcX64.BytesAt d'.dmem (out m) (NativeRustcX64.bytesOf d.dmem (off (fb m) 16) 2080)) :
     WordsAt d'.dmem (out m) (natWords (columnKappas (reg m .rsi).toNat (reg m .rdx).toNat (hs m))) := by
   unfold natWords
   rw [NativeRustcVm.wordsAt_iff]
   intro c hc'
   have hsz := columnKappas_size' (reg m .rsi).toNat (reg m .rdx).toNat (hs m)
-  have hc'': c < 261 := by simpa [hsz] using hc'
+  have hc'': c < 260 := by simpa [hsz] using hc'
   have hca : c < (columnKappas (reg m .rsi).toNat (reg m .rdx).toNat (hs m)).size := by omega
   have he := columnKappas_getD (reg m .rsi).toNat (reg m .rdx).toNat (hs m) hc''
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hca, Option.getD_some] at he
@@ -140,7 +140,7 @@ private theorem loop (hp : Placed code k) (hst : StackOk m F) {st : MachineState
     (hax : reg st.data .rax = ((hs m).getD 5 0).toUInt64.toBitVec)
     (hbx : reg st.data .rbx = out m) (hf : Filled m st.data (72 + 8 * j)) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b4Offset) ∧
-      bdy m 8 s.data ∧ reg s.data .rbx = out m ∧ Filled m s.data 261) st := by
+      bdy m 8 s.data ∧ reg s.data .rbx = out m ∧ Filled m s.data 260) st := by
   let j' : Fin 17 := ⟨j, hj⟩
   let E := frameEnv m st.data F [] (fun _ ↦ 0) 0
   have hwf : E.WF := fr_wf0 hb hst le_rfl
@@ -295,10 +295,10 @@ theorem columnKappas_spec (hp : Placed code k)
     (fun a ha ↦ ⟨(hw4 a ha).1, (hw4 a ha).2.trans (by decide)⟩)
   have edi4 : reg st4.data .rdi = out m := (hm4.regs .rdi _ hdi4).trans hbx3
   have esi4 : reg st4.data .rsi = off (fb m) 16 := (hm4.regs .rsi _ hsi4).trans (eval_ptr0 16)
-  have edx4 : (reg st4.data .rdx).toNat = 2088 := by
+  have edx4 : (reg st4.data .rdx).toNat = 2080 := by
     show (st4.data.regs.get64 .rdx).toNat = _
     rw [hm4.regs .rdx _ hdx4]; rfl
-  have hf4 : Filled m st4.data 261 := by
+  have hf4 : Filled m st4.data 260 := by
     intro c hc
     refine NativeRustcVm.BytesAt.of_sameOutside (hf3 c hc)
       (sameOutside_low hwf3 hm4 rfl (by decide) hw4) ?_

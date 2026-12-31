@@ -38,6 +38,7 @@ open LeanVM.Protocol.Compile (challengeOf)
 open LeanVM.Guest.B1.VerifySub (ptr ptr_add)
 open LeanVM.Guest.B1.Whir (FnIs osParams)
 open _root_.LeanPcs
+open LeanVM.Core.Value.Keccak (cellsOfState)
 
 @[expose] public section
 

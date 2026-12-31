@@ -231,7 +231,7 @@ theorem ewAt_write_loads [Labels] {env : Env} {S : SState} {m : MachineData} (hm
 /-- The prologue's unaligned stack copy is moved to the packed coefficient field. -/
 theorem initForm_coeff [Labels] {env : Env} {m : MachineData} {b p : BitVec 64}
     (hm : Match env (after initForm initFormS) m) (hwf : env.WF)
-    (hb : env.regions[1]? = some (b, 20360)) (hp : env.regions[0]? = some (p, 120))
+    (hb : env.regions[1]? = some (b, 20296)) (hp : env.regions[0]? = some (p, 120))
     {x : EW} (hx : NativeRustcVm.EWAt env.mem0 (off p 18) x) :
     NativeRustcVm.EWAt m.dmem (off b 16) x := by
   obtain ⟨_, _, hword, _, hlast, _⟩ := ok_initForm
@@ -277,7 +277,7 @@ theorem ult_of_toNat {a c : BitVec 64} {x y : Nat} (ha : a.toNat = x) (hc : c.to
 
 /-- `test al, al`, `je`: AL is `0`. -/
 theorem test_al (x : BitVec 64) :
-    CmpOp.eq.apply .W8 (BinOp.and.apply .W8 x x) (BitVec.ofNat 64 0) = decide (x.toNat % 256 = 0) := by
+    CmpOp.eq.apply .W8 (BinOp.and.apply .W8 x x) (BitVec.ofNat 64 0) = decide (x.toNat % 255 = 0) := by
   simp only [CmpOp.apply, BinOp.apply, low, ext, Width.bits, BitVec.and_self]
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, BitVec.toNat_eq]
   simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]

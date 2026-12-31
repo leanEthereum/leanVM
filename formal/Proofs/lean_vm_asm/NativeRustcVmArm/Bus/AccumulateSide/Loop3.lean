@@ -52,12 +52,12 @@ theorem tableForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (hbf : Spec (Labels.label NativeRustcVmArm.Vm.BlockForm.entryLabel) BlockFormPre BlockFormPost)
     {j : Nat} (hj : j < bl.length) {m : MachineData}
     (hst : St m0 (TV SL m0 L rows bl Fm j) tableEqKept m)
-    (hsel : NativeRustcVm.EWAt m.dmem (frameWord m0 637) (tsl SL m0 j))
+    (hsel : NativeRustcVm.EWAt m.dmem (frameWord m0 635) (tsl SL m0 j))
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm j).1)
     {R : MachineState → Prop}
     (cont : ∀ m', St m0 (TV SL m0 L rows bl Fm j) tableTag m' →
       FormBufAt m'.dmem m0.regs.X2.toBitVec (gf m0 (BA L rows bl) j) →
-      NativeRustcVm.EWAt m'.dmem (frameWord m0 637) (tsl SL m0 j) →
+      NativeRustcVm.EWAt m'.dmem (frameWord m0 635) (tsl SL m0 j) →
       FormsAt m'.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm j).1 →
       Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b26Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b25Offset)⟩ := by
@@ -65,12 +65,12 @@ theorem tableForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hwf := wf1 h hst.fr.kept (blockRegion h hj)
   have hm : Match (Env.ofMachine m ((base m0 F, F + 0) :: rs)) sB m :=
     matchR h hst.fr.sp (blockCursor hst (r := .X23) (by decide))
-  have h0 := tval_load (rs := (base m0 F, F + 0) :: rs) (r := 0) (o := 637) rfl hsel.limb0
-  have h1 := tval_load (rs := (base m0 F, F + 0) :: rs) (r := 0) (o := 256) rfl
+  have h0 := tval_load (rs := (base m0 F, F + 0) :: rs) (r := 0) (o := 635) rfl hsel.limb0
+  have h1 := tval_load (rs := (base m0 F, F + 0) :: rs) (r := 0) (o := 255) rfl
     (by simpa only [frameWord, NativeRustcVm.addr_add_add] using hsel.limb1)
   have h2 := tval_load (rs := (base m0 F, F + 0) :: rs) (r := 0) (o := 264) rfl
     (by simpa only [frameWord, NativeRustcVm.addr_add_add] using hsel.limb2)
-  let dSel : List (Sym × Nat) := [(.load 0 637 8, 40), (.load 0 256 8, 41), (.load 0 264 8, 42)]
+  let dSel : List (Sym × Nat) := [(.load 0 635 8, 40), (.load 0 255 8, 41), (.load 0 264 8, 42)]
   have hS : Holds ((base m0 F, F + 0) :: rs) (TV SL m0 L rows bl Fm j) dSel m := by
     intro p hp
     simp only [dSel, List.mem_cons, List.mem_nil_iff, or_false] at hp
@@ -120,11 +120,11 @@ theorem tableForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       · exact not_inRange_of_apart ha hforms.1.2 hscratch.1.2 hi ho
       · exact not_inRange_of_apart hforms.2 hforms.1.2 (Bus.stack_noWrap h.stack) hi
           (Bus.inRange_callee h.stack.2.1 hb.fr.sp le_bf ho)
-    have hsame := same_block (F_le h) hs hwf (o := 637) (n := 24) (by decide) (by decide)
+    have hsame := same_block (F_le h) hs hwf (o := 635) (n := 24) (by decide) (by decide)
     have hcall := same_call hb.fr.sp (le_bf.trans (N_le h)) (outs_frame h)
       (lo := 0) (n' := 0) (NativeRustcVm.SameOutside.mono hc fun _ hq ↦
         hq.elim (fun hq ↦ .inr (.inr (.inr hq))) .inl)
-      (o := 637) (n := 24) (by decide) (by decide) (.inr (by decide))
+      (o := 635) (n := 24) (by decide) (by decide) (.inr (by decide))
     exact cont m' ⟨hs'.fr, Holds.cons hs'.hd htag⟩ hg
       (EWAt.of_same hsel (hsame.trans hcall) le_rfl) hmore
 
@@ -157,12 +157,12 @@ theorem tableOwnerCheck (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     {j : Nat} (hj : j < bl.length) {m : MachineData}
     (hst : St m0 (TV SL m0 L rows bl Fm j) tableBlockKept m)
     (hg : FormBufAt m.dmem m0.regs.X2.toBitVec (gf m0 (BA L rows bl) j))
-    (hsel : NativeRustcVm.EWAt m.dmem (frameWord m0 637) (tsl SL m0 j))
+    (hsel : NativeRustcVm.EWAt m.dmem (frameWord m0 635) (tsl SL m0 j))
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm j).1)
     {R : MachineState → Prop}
     (cont : ∀ m', St m0 (TV SL m0 L rows bl Fm j) tableOwner m' →
       FormBufAt m'.dmem m0.regs.X2.toBitVec (gf m0 (BA L rows bl) j) →
-      NativeRustcVm.EWAt m'.dmem (frameWord m0 637) (tsl SL m0 j) →
+      NativeRustcVm.EWAt m'.dmem (frameWord m0 635) (tsl SL m0 j) →
       FormsAt m'.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm j).1 →
       Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b28Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b27Offset)⟩ := by
@@ -221,7 +221,7 @@ theorem tableOwnerCheck (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
         (frameworkWrites h.stack hs hwf (by decide)) fun _ hi ↦
           not_inRange_of_apart ho.2 ho.1.2 (Bus.stack_noWrap h.stack) hi)
     have hsel' := EWAt.of_same hsel
-      (same_block (F_le h) hs hwf (o := 637) (n := 24) (by decide) (by decide)) le_rfl
+      (same_block (F_le h) hs hwf (o := 635) (n := 24) (by decide) (by decide)) le_rfl
     have hG' := forms_wrOk h (.inl rfl) hs hwf (by decide) hG
     cases st with | mk data ptr =>
       dsimp at pc

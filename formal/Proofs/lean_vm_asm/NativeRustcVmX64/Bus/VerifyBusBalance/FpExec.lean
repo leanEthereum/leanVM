@@ -46,8 +46,8 @@ public theorem fpExit42 : exec b42 sideBusS =
     some (after b42 sideBusS, .cond (wordZ 88) label_22) :=
   fpStage42.trans (by rw [after_eq fpStage42]; rfl)
 
-public theorem fpOk42 : Mid 88 (after b42 sideBusS) ∧ W01 0 0 369688 369712 (after b42 sideBusS) ∧
-    Wrote 1 [(369688, .load 0 128 8), (369696, .load 0 136 8), (369704, .load 0 144 8)]
+public theorem fpOk42 : Mid 88 (after b42 sideBusS) ∧ W01 0 0 368536 368560 (after b42 sideBusS) ∧
+    Wrote 1 [(368536, .load 0 128 8), (368544, .load 0 136 8), (368552, .load 0 144 8)]
       (after b42 sideBusS) ∧
     Keeps [.rbx, .rbp, .r12, .r13, .r14, .r15] (after b42 sideBusS) := by
   decide +kernel
