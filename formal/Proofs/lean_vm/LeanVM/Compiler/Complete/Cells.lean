@@ -134,7 +134,6 @@ def tmpsApartB (tf : TracedFn) (pf : Placed) : Bool :=
       nmapSeq (cellCounts set (blockOps pf.fn.body 0)) fun counts =>
         apartWith tf pf (Stmt.tmpsList tf.core.body) set counts &&
           distinctCells pf.locs (Stmt.tmpsList tf.core.body) {} &&
-          !set.contains (2 + tf.core.params.length + tf.rets) &&
           noShift0 pf.locs && tmpOpsB set (blockOps pf.fn.body 0)
 
 theorem freshOnce_eq (tf : TracedFn) : freshOnce tf (Stmt.tmpsList tf.core.body) = tf.core.freshB := by

@@ -226,7 +226,7 @@ def Def.op? (n : ℕ) : Def → Option LOp
   | .xor a b => some (.xor a b n)
   | .mul a b => some (.mul a b n)
   | .load p off => some (.deref p off n)
-  | .fpw => none
+  | .selfFp => none
 
 /-- **The instruction of a definition holds where the definition is true.** -/
 theorem DefOK.op (hO : InstOK e I) (h : Inv e I st Φ) {n : ℕ} {Ψ : ℕ → E} (hΨ : Ext Φ Ψ) :
@@ -240,7 +240,7 @@ theorem DefOK.op (hO : InstOK e I) (h : Inv e I st Φ) {n : ℕ} {Ψ : ℕ → E
     refine ⟨by rw [h.fw h1 hΨ]; exact (h3 rd hrd).1, fun ht => absurd ht (h.dom _ _ h2).2.2.2, fun _ rd _ hr => ?_⟩
     rw [h.fw h1 hΨ, h.fw h2 hΨ]
     exact (h3 rd hr).2
-  | .fpw, _, ho, _ => nomatch ho
+  | .selfFp, _, ho, _ => nomatch ho
 
 theorem defC_ok (hE : EnvOK e I) (h : Inv e I st Φ) {c : ℕ} {x : Def} (w : E)
     (hd : ∀ Φ1, Le Φ Φ1 → Φ1 c = some w → DefOK I Φ1 c x) (hc : defC e st c x = some st1) :

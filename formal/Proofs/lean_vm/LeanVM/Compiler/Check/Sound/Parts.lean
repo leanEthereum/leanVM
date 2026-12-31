@@ -65,8 +65,8 @@ inductive Fact where
   | const (c0 c1 c2 : Nat)
   | xor (a b : Cell)
   | mul (a b : Cell)
-  /-- The frame's own pointer. -/
-  | self
+  /-- The frame's own pointer (`selffp`). -/
+  | selfFp
   /-- `g^S`, `S` the frame's size. -/
   | frame
 
@@ -114,9 +114,9 @@ def isConst (f : Facts) (x : Cell) (c0 : Nat) : Bool :=
 def isOne (f : Facts) (x : Cell) : Bool := isConst f x 1
 
 /-- The cell holds the frame's own pointer; in `main`, at frame `1`, the constant `1` is it. -/
-def isSelf (f : Facts) (main : Bool) (x : Cell) : Bool :=
+def isSelfFp (f : Facts) (main : Bool) (x : Cell) : Bool :=
   match f.defs.get x with
-  | some .self => true
+  | some .selfFp => true
   | some (.const a b c) => main && (Nat.beq a 1 && (Nat.beq b 0 && Nat.beq c 0))
   | _ => false
 
@@ -300,8 +300,8 @@ variable (main : Bool)
 /-- `p` is the address of the frame's cell `base`. -/
 def isAddr (f : Facts) (p : V) (base : Nat) : Bool :=
   match F p with
-  | some (.shifted s e) => isSelf f main s && Nat.beq e base
-  | some (.cell x) => mat f (isSelf f main) base matFuel x 1
+  | some (.shifted s e) => isSelfFp f main s && Nat.beq e base
+  | some (.cell x) => mat f (isSelfFp f main) base matFuel x 1
   | none => false
 
 /-- The facts give the relation, with no instruction. -/
@@ -384,7 +384,7 @@ def callOk (g : FnId) (n r : Nat) (c : CallSite) : Bool :=
 /-- The next frame's pointer: the frame's own times `g^S`. -/
 def isNext (f : Facts) (x : Cell) : Bool :=
   match f.defs.get x with
-  | some (.mul a b) => isSelf f ctx.isMain a && (match f.defs.get b with
+  | some (.mul a b) => isSelfFp f ctx.isMain a && (match f.defs.get b with
       | some .frame => true
       | _ => false)
   | _ => false
@@ -405,9 +405,9 @@ def stageOk (nx : Option V) (ca : Exit → Exit → List (List PStmt) → Bool) 
 
 end
 
-/-- What a function starts with: its frame holds its own pointer past the return cells, but `main`'s. -/
+/-- What a function starts with: its frame holds its own pointer in cell `2`, but `main`'s, which no caller wrote. -/
 def initFacts (ctx : Ctx) : Facts :=
-  bif ctx.isMain then {} else ⟨Trie.nil.set (2 + ctx.argCells + ctx.retCells) .self, .nil⟩
+  bif ctx.isMain then {} else ⟨Trie.nil.set 2 .selfFp, .nil⟩
 
 /-- What else the program's proof takes of a function's placement. -/
 def checkHead (tf : TracedFn) (pf : Placed) : Bool :=

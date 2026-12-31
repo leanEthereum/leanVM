@@ -1008,8 +1008,8 @@ theorem look_loopNext (h : List LHint) (callee : FnId) (nfp entry oc one : Cell)
         · cases hc
     · cases hc
 
-theorem look_dispatch (h : List LHint) (callees : List FnId) (nfp joinCell x entry one sfp : Cell) (first : ℕ)
-    (args rets : List Cell) : LS cx σ (.dispatch h callees nfp joinCell x entry one sfp first args rets) := by
+theorem look_dispatch (h : List LHint) (callees : List FnId) (nfp back x entry one sfp : Cell) (first : ℕ)
+    (args rets : List Cell) : LS cx σ (.dispatch h callees nfp back x entry one sfp first args rets) := by
   intro pos exit cs st st' cs' hc hns
   simp only [chkS] at hc
   split at hc
@@ -1035,7 +1035,7 @@ theorem look_dispatch (h : List LHint) (callees : List FnId) (nfp joinCell x ent
                 obtain ⟨as, rfl, hb⟩ := drain_bq h1
                 have hcs : ctrlSplit (as.map Stmt.atom ++ Stmt.dispatch xv fs as' rs :: rest) =
                     some (.dispatch xv fs as' rs, rest) := by rw [ctrlSplit_atoms]; rfl
-                have eo : (opsS σ (.dispatch h callees nfp joinCell x entry one sfp first args rets)
+                have eo : (opsS σ (.dispatch h callees nfp back x entry one sfp first args rets)
                     (as.map Stmt.atom ++ Stmt.dispatch xv fs as' rs :: rest)).2 = (rest, true) := by
                   simp only [opsS, hcs]
                 rw [eo]
@@ -1050,7 +1050,7 @@ theorem look_dispatch (h : List LHint) (callees : List FnId) (nfp joinCell x ent
                 refine ⟨rfl, sels_tail σ hw1, atomsEv as ++ es, by rw [walk_atoms, walk_fall_cons hw1, pre_pre], ?_⟩
                 rw [bufHints_append, pick_bufs σ xv as' rs fs 0 es hes]
                 have hq : QEq st2 (readRets (((((st3.addH nfp (2 + args.length + rets.length)).addH nfp 1).add
-                    joinCell).addH nfp 0).add entry) nfp args.length rets) :=
+                    back).addH nfp 0).add entry) nfp args.length rets) :=
                   (qeq_storeArgs h3).trans (((((qeq_addH _ _ _).trans (qeq_addH _ _ _)).trans (qeq_add _ _)).trans
                     (qeq_addH _ _ _)).trans ((qeq_add _ _).trans (qeq_readRets _ _ _ _)))
                 have := (hb.trans (fireHD_bq h2)).qeq_right hq
@@ -1486,8 +1486,8 @@ theorem look_stmt : ∀ s : PStmt, LS cx σ s
   | .chain _ _ _ _ _ _ _ stages => look_chain (look_stages stages)
   | .call h c => look_call h c
   | .loopNext h callee nfp entry oc one args consts => look_loopNext h callee nfp entry oc one args consts
-  | .dispatch h callees nfp joinCell x entry one sfp first args rets =>
-      look_dispatch h callees nfp joinCell x entry one sfp first args rets
+  | .dispatch h callees nfp back x entry one sfp first args rets =>
+      look_dispatch h callees nfp back x entry one sfp first args rets
   | .ret h one => look_ret h one
   | .halt h one dest => look_halt h one dest
 

@@ -206,12 +206,12 @@ noncomputable def piece (k : CheckT.Known) : Bool :=
     [one, .op [] (.xor 2 3 10), .op [] (.deref 2 1 11)] (initFacts cx) (pieceEnd.kc (2 ^ 100 - 1) k)
 
 example : [(⟨[], []⟩ : CheckT.Known), ⟨[(12, .const 1 0 0), (10, .xor 2 3)], [(2, 1, 11)]⟩,
-    ⟨[(4, .self)], []⟩].map piece = [true, true, true] := by
+    ⟨[(4, .selfFp)], []⟩].map piece = [true, true, true] := by
   decide +kernel
 /-- Facts the piece does not have. -/
 example : [(⟨[(12, .const 2 0 0)], []⟩ : CheckT.Known), ⟨[(10, .mul 2 3)], []⟩, ⟨[(11, .const 1 0 0)], []⟩, ⟨[], [(2,
     1, 12)]⟩,
-    ⟨[], [(2, 2, 11)]⟩, ⟨[(5, .self)], []⟩].map piece = [false, false, false, false, false, false] := by decide +kernel
+    ⟨[], [(2, 2, 11)]⟩, ⟨[(5, .selfFp)], []⟩].map piece = [false, false, false, false, false, false] := by decide +kernel
 
 end LeanVMTests.Compiler.Check.Sound
 

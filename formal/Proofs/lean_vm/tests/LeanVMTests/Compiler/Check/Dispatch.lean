@@ -21,7 +21,7 @@ known. -/
 noncomputable def ck (sh : List (List FnId × Nat)) (fs : List FnId) (p : PStmt) : Bool :=
   (ckDisp ⟨[], 0, 0⟩ fs [⟨[], 0, 1⟩] [⟨[], 0, 2⟩]
     ⟨P, ⟨.leaf 0, .leaf 0⟩, 10, 9, 2, 1, fun _ => false, sh, [], []⟩ []
-    ⟨111 <<< 64, 108 <<< 64, 3 <<< 64, 0, [(5, .fpw), (6, .const 1 0 0)]⟩ [p]).isSome
+    ⟨111 <<< 64, 108 <<< 64, 3 <<< 64, 0, [(5, .selfFp), (6, .const 1 0 0)]⟩ [p]).isSome
 
 abbrev sh : List (List FnId × Nat) := [([5, 6], 40), ([5, 6, 7], 42)]
 

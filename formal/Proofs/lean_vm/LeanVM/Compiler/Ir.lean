@@ -138,9 +138,17 @@ structure Lowered where
 
 /-! ## The placed IR -/
 
+/-- The cell of a frame that holds the frame's own pointer (`selffp`), after the return pc and the caller's frame
+pointer in cells `0` and `1`. -/
+def selfFp : Cell := 2
+
+/-- The first argument cell of a frame. -/
+def argBase : Nat := 3
+
 /-- A call's cells: the callee's frame pointer `nfp`, the cell holding its entry, the jump's
-condition `oc`, the cell `sfp` holding this frame's pointer, the cell `back` holding the return
-address, and the caller's cells of its arguments and returns, in the callee's order. -/
+condition `oc`, the cells `sfp` and `back` holding the callee's return target (this frame's pointer
+and the return address; this frame's own return target for a tail call), and the caller's cells of
+its arguments and returns, in the callee's order. -/
 structure CallSite where
   callee : FnId
   nfp : Cell
@@ -152,7 +160,8 @@ structure CallSite where
   rets : List Cell
   /-- The callee is a loop helper whose frames are reserved in one run. -/
   loop : Option LoopCount
-  /-- The callee takes over this frame's return target: `sfp` and `back` are not read. -/
+  /-- The callee takes over this frame's return target: `sfp` and `back` are this frame's header cells, `1` and `0`,
+  and no return address is set. -/
   tail : Bool
   deriving Inhabited
 
@@ -179,8 +188,8 @@ inductive PStmt where
   | loopNext (hints : List LHint) (callee : FnId) (nfp entry oc one : Cell) (args : List Cell)
       (consts : List (Nat × Nat × Nat × Nat))
   /-- A fused `match` of calls on one shared frame, through the shared table at `first`; `sfp`
-  holds this frame's pointer. -/
-  | dispatch (hints : List LHint) (callees : List FnId) (nfp joinCell x entry one sfp : Cell)
+  holds this frame's pointer, `back` the return address. -/
+  | dispatch (hints : List LHint) (callees : List FnId) (nfp back x entry one sfp : Cell)
       (first : Nat) (args rets : List Cell)
   /-- `return`: `JUMP one 0 1`. -/
   | ret (hints : List LHint) (one : Cell)

@@ -58,8 +58,8 @@ inductive Def where
   | mul (a b : Nat)
   /-- The word at the pointer in the cell `p` past `off`. -/
   | load (p off : Nat)
-  /-- The frame pointer. -/
-  | fpw
+  /-- The frame's own pointer (`selffp`). -/
+  | selfFp
   deriving DecidableEq
 
 /-- A table of numbers: a tree on the low bits of an index divided by 256, each leaf 256 entries packed. -/
@@ -101,7 +101,7 @@ def Tabs.dec (tb : Tabs) (x : Nat) : Option Def :=
     ife (Nat.beq t 0) (some (.mul (Nat.land p 1048575) (Nat.shiftRight p 20)))
     (ife (Nat.beq t 1) (some (.const p 0 0))
     (ife (Nat.beq t 2) (some (.xor (Nat.land p 1048575) (Nat.shiftRight p 20)))
-    (ife (Nat.beq t 3) (some .fpw)
+    (ife (Nat.beq t 3) (some .selfFp)
     (ife (Nat.beq t 4) (some (.load (Nat.land p 1048575) (Nat.shiftRight p 20)))
     (ife (Nat.beq t 5) (natSeqK (tb.wat p) fun w => some (.const (Nat.land w 18446744073709551615)
         (Nat.land (Nat.shiftRight w 64) 18446744073709551615) (Nat.shiftRight w 128))) none)))))
@@ -116,14 +116,14 @@ def Tabs.has (tb : Tabs) (n : Nat) (d : Def) : Bool :=
   | .xor a b => Nat.blt a 1048576 &. Nat.beq (tb.at n) (enc 2 a b)
   | .mul a b => Nat.blt a 1048576 &. Nat.beq (tb.at n) (enc 0 a b)
   | .load p off => Nat.blt p 1048576 &. Nat.beq (tb.at n) (enc 4 p off)
-  | .fpw => Nat.beq (tb.at n) 3
+  | .selfFp => Nat.beq (tb.at n) 3
 
 def Def.eqB : Def → Def → Bool
   | .const a b c, .const x y z => Nat.beq a x &. (Nat.beq b y &. Nat.beq c z)
   | .xor a b, .xor x y => Nat.beq a x &. Nat.beq b y
   | .mul a b, .mul x y => Nat.beq a x &. Nat.beq b y
   | .load a b, .load x y => Nat.beq a x &. Nat.beq b y
-  | .fpw, .fpw => true
+  | .selfFp, .selfFp => true
   | _, _ => false
 
 /-- A definition of the cell `n` in the list satisfies `p`. -/
@@ -151,8 +151,8 @@ structure Env where
   size : Nat
   id : FnId
   nargs : Nat
-  nrets : Nat
-  reg : FnId → Bool
+  /-- The function is a loop helper whose frames are reserved in one run. -/
+  reg : Bool
   /-- The jump tables of callees the program is given, each with its first slot. -/
   shared : List (List FnId × Nat)
   /-- Constant parameters of the function, by position, as limbs. -/
@@ -193,8 +193,8 @@ def isDef (e : Env) (st : CSt) (n : Nat) (d : Def) : Bool := (bit st.F n &. e.tb
 
 def isOne (e : Env) (st : CSt) (n : Nat) : Bool := isDef e st n (.const 1 0 0)
 
-/-- The cell holds the frame pointer (`main`, at frame `0`: `1`). -/
-def isFp (e : Env) (st : CSt) (n : Nat) : Bool := isDef e st n .fpw |. (Nat.beq e.id 1 &. isOne e st n)
+/-- The cell holds the frame's own pointer (`main`, at frame `0`: `1`). -/
+def isSelfFp (e : Env) (st : CSt) (n : Nat) : Bool := isDef e st n .selfFp |. (Nat.beq e.id 1 &. isOne e st n)
 
 /-! ## Values and their places -/
 

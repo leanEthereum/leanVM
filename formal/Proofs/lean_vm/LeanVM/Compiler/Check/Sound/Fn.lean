@@ -517,7 +517,7 @@ theorem dispatch_ok (hsh : ∀ p ∈ shared, ∀ j (h : j < p.1.length),
   unfold chkST at h
   refine node_of env h fun ps f h => ?_
   split at h
-  · next hints cs nfp joinCell lx entry one sfp first las lrs ps =>
+  · next hints cs nfp back lx entry one sfp first las lrs ps =>
     simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at h
     obtain ⟨rfl, hmem, hcal, ho, hs, hx, ha, hr, hk⟩ := h
     refine ⟨_, ps, rfl, hk, ?_⟩

@@ -68,7 +68,7 @@ def cands (ps : List PStmt) : List Ent :=
   | _ => []
 def pFact : Fact → String
   | .const a b c => s!"(.const {a} {b} {c})" | .xor a b => s!"(.xor {a} {b})" | .mul a b => s!"(.mul {a} {b})"
-  | .self => ".self" | .frame => ".frame"
+  | .selfFp => ".selfFp" | .frame => ".frame"
 def pKnown (k : CheckT.Known) : String :=
   s!"⟨{pList (k.defs.map fun (a, x) => s!"({a}, {pFact x})")}, \
     {pList (k.loads.map fun (a, b, c) => s!"({a}, {b}, {c})")}⟩"
@@ -180,7 +180,7 @@ def soundChunks (loops : Loops) (sigs : FMap (Nat × Nat)) (shd : List (List FnI
   -- the facts at each cut: all that hold, then the fewest, the last cut first; a cut without a chain has no stage
   let mut ks : Array (List Ent) := #[]
   let mut f0 := initFacts ctx
-  let mut prev : List Ent := [.inl (2 + ctx.argCells + ctx.retCells, .self)]
+  let mut prev : List Ent := [.inl (2, .selfFp)]
   let mut links : Array (Nat × Nat × Nat × PStmt) := #[]
   let mut a := 0; let mut q0 := 0
   for (c, n, p, ch) in cuts.toList ++ [(body.length, 0, parts.length, .ret [] 0)] do

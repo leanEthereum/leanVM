@@ -129,8 +129,8 @@ def PStmt.Sem : PStmt → ℕ → Prop → (E → E → Prop) → Prop → (E �
   | .loopNext _ callee nfp entry oc one args consts, _, next, _, kret, _ =>
       SegHolds Γ fp (loopPre callee nfp entry one args consts) ∧
       JumpAt Γ fp oc entry nfp next (CallSem Γ callee (retRegs Γ.L fp) kret)
-  | .dispatch _ callees nfp joinCell x entry one sfp first args rets, pos, next, _, _, _ =>
-      SegHolds Γ fp (dispatchPre pos nfp joinCell x entry sfp first args rets) ∧
+  | .dispatch _ callees nfp back x entry one sfp first args rets, pos, next, _, _, _ =>
+      SegHolds Γ fp (dispatchPre pos nfp back x entry sfp first args) ∧
       JumpAt Γ fp one entry nfp True
         (fun d f => ∀ callee ∈ callees, CallSem Γ callee
           (some ⟨addressOfIndex (Γ.pc0 + (pos + args.length + 6)), fp⟩)

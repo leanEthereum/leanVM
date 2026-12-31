@@ -42,8 +42,8 @@ def stmtHints : PStmt → List (List LHint)
   | .call hints c => (emitCall 0 hints c).map (·.hints)
   | .loopNext hints callee nfp entry oc one args consts =>
       (emitLoopNext hints callee nfp entry oc one args consts).map (·.hints)
-  | .dispatch hints callees nfp joinCell x entry one sfp first args rets =>
-      (emitDispatch 0 hints callees nfp joinCell x entry one sfp first args rets).map (·.hints)
+  | .dispatch hints callees nfp back x entry one sfp first args rets =>
+      (emitDispatch 0 hints callees nfp back x entry one sfp first args rets).map (·.hints)
   | .ret hints _ => [hints]
   | .halt hints _ _ => [hints, []]
 
@@ -79,9 +79,9 @@ theorem emitCall_hints (pos : Nat) (hints : List LHint) (c : CallSite) :
   cases c.tail <;> simp [bare]
 
 theorem emitDispatch_hints (pos : Nat) (hints : List LHint) (callees : List FnId)
-    (nfp joinCell x entry one sfp : Cell) (first : Nat) (args rets : List Cell) :
-    (emitDispatch pos hints callees nfp joinCell x entry one sfp first args rets).map (·.hints) =
-      (emitDispatch 0 hints callees nfp joinCell x entry one sfp first args rets).map (·.hints) := by
+    (nfp back x entry one sfp : Cell) (first : Nat) (args rets : List Cell) :
+    (emitDispatch pos hints callees nfp back x entry one sfp first args rets).map (·.hints) =
+      (emitDispatch 0 hints callees nfp back x entry one sfp first args rets).map (·.hints) := by
   simp [emitDispatch, bare]
 
 mutual
@@ -176,9 +176,9 @@ theorem stmtHints_loopNext (h : List LHint) (callee : FnId) (nfp entry oc one : 
     List.mem_cons, List.not_mem_nil, or_false, bare, Function.comp_apply] at hl
   rcases hl with ⟨_, _, rfl⟩ | rfl | rfl | rfl | rfl <;> rfl
 
-theorem stmtHints_dispatch (h : List LHint) (callees : List FnId) (nfp joinCell x entry one sfp : Cell)
+theorem stmtHints_dispatch (h : List LHint) (callees : List FnId) (nfp back x entry one sfp : Cell)
     (first : Nat) (args rets : List Cell) :
-    ∃ tl, stmtHints (.dispatch h callees nfp joinCell x entry one sfp first args rets) =
+    ∃ tl, stmtHints (.dispatch h callees nfp back x entry one sfp first args rets) =
       (h ++ [.allocFrameSel nfp x callees]) :: tl ∧ ∀ l ∈ tl, l = [] := by
   simp only [stmtHints]
   unfold emitDispatch

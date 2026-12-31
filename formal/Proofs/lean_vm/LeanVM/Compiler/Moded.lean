@@ -504,13 +504,13 @@ def stepOp (cx : MCx) (st : MSt) (hs : List LHint) (o : LOp) (cs : List Stmt) :
       | none => none
   | none => none
 
-/-- The arguments' stores into a callee frame through `nfp`, from slot `2`. -/
+/-- The arguments' stores into a callee frame through `nfp`, from slot `3`. -/
 def storeArgs (st : MSt) (nfp : Cell) (args : List Cell) : Option MSt :=
-  need (args.all st.has) ((List.range args.length).foldl (fun st k => st.addH nfp (2 + k)) st)
+  need (args.all st.has) ((List.range args.length).foldl (fun st k => st.addH nfp (3 + k)) st)
 
-/-- The returned words read back through `nfp`, from slot `2 + nargs`. -/
+/-- The returned words read back through `nfp`, from slot `3 + nargs`. -/
 def readRets (st : MSt) (nfp nargs : Nat) (rets : List Cell) : MSt :=
-  rets.zipIdx.foldl (fun st (r, i) => (st.add r).addH nfp (2 + nargs + i)) st
+  rets.zipIdx.foldl (fun st (r, i) => (st.add r).addH nfp (3 + nargs + i)) st
 
 /-- The value list `vs` held in cells, those cells written. -/
 def cellsIn (cx : MCx) (st : MSt) (vs : List V) : Bool := namesIn cx st vs
@@ -524,7 +524,7 @@ def shorter {α : Type} : List α → Nat → Bool
 /-- The reservation of a callee's frame a call emits (`emitCall`). -/
 def callRes (cs : CallSite) : LHint :=
   match cs.loop with
-  | some count => .allocLoopFrames cs.nfp cs.callee count (argBase + cs.args.length + 1)
+  | some count => .allocLoopFrames cs.nfp cs.callee count (argBase + cs.args.length)
   | none => .allocFrame cs.nfp cs.callee
 
 /-- The hints at instruction `i` of the code `l`, none past its end. -/
@@ -695,7 +695,7 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
               match st0.bind (storeArgs · c.nfp c.args) with
               | some st =>
                   if !st.has c.sfp then none else
-                  let st := ((st.addH c.nfp (2 + n + c.rets.length)).addH c.nfp 1).addH c.nfp 0
+                  let st := ((st.addH c.nfp 2).addH c.nfp 1).addH c.nfp 0
                   if !st.has c.oc then none else
                   some (readRets st c.nfp n c.rets, rest)
               | none => none
@@ -717,7 +717,7 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
               else some (st, rest)
           | none => none
       | _ => none
-  | .dispatch _ callees nfp joinCell x entry one sfp _ args rets, pos, _, cs, st =>
+  | .dispatch _ callees nfp back x entry one sfp _ args rets, pos, _, cs, st =>
       if !(noHints cx (pos + 1) (args.length + 5 + rets.length) &&
           (hintsAt cx pos).getLast? == some (.allocFrameSel nfp x callees)) then none else
       match drain cx st cs with
@@ -729,7 +729,7 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
               match storeArgs st nfp args with
               | some st =>
                   if !st.has sfp then none else
-                  let st := (((st.addH nfp (2 + args.length + rets.length)).addH nfp 1).add joinCell).addH nfp 0
+                  let st := (((st.addH nfp 2).addH nfp 1).add back).addH nfp 0
                   if !(st.has x && st.has one) then none else
                   let st := st.add entry
                   some (readRets st nfp args.length rets, rest)
@@ -801,12 +801,10 @@ end
 
 /-! ## The check -/
 
-/-- The cells written when a function starts: its header and, but in `main`, its arguments and
-its own pointer past its return cells (its caller's stores). -/
+/-- The cells written when a function starts: its return target and, but in `main`, its own pointer and its
+arguments (its caller's stores). -/
 def entryS (tf : TracedFn) : MSt :=
-  let st : MSt := ({} : MSt).addRun 0 2
-  if tf.core.id == 1 then st
-  else (st.addRun 2 tf.core.params.length).add (2 + tf.core.params.length + tf.rets)
+  ({} : MSt).addRun 0 (if tf.core.id == 1 then 2 else 3 + tf.core.params.length)
 
 /-- The pointer an atom reads or writes the heap through that its placement may keep shifted: a
 load's, a heap-writing hint's. -/

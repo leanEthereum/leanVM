@@ -83,7 +83,7 @@ def factEq : Fact → Fact → Bool
   | .const a b c, .const a' b' c' => Nat.beq a a' && (Nat.beq b b' && Nat.beq c c')
   | .xor a b, .xor a' b' => Nat.beq a a' && Nat.beq b b'
   | .mul a b, .mul a' b' => Nat.beq a a' && Nat.beq b b'
-  | .self, .self => true
+  | .selfFp, .selfFp => true
   | .frame, .frame => true
   | _, _ => false
 
@@ -113,7 +113,7 @@ def pieceEnd (W : Nat) (k : Known) : Cont := fun ps f =>
 
 /-- What the check asks of the head of a chain. -/
 def headOk (ctx : Ctx) (F : Places) (f : Facts) (x : V) (lx one sfp : Cell) : Bool :=
-  cellIs F f x lx && (isSelf f ctx.isMain sfp && isOne f one)
+  cellIs F f x lx && (isSelfFp f ctx.isMain sfp && isOne f one)
 
 end
 end LeanVM.Compiler.CheckT

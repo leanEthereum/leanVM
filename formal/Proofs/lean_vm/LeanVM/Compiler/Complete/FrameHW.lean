@@ -272,25 +272,25 @@ theorem loopPre_segW (hr : Rds Ag fp size w) {callee : FnId} {nfp entry one : �
 /-- **A fused `match` of calls before its jump**: the arguments, the callee's own pointer and the
 header (the join and the word of the cell `sfp`) written into the callee frame `kfp`, the entry read
 from the table at the selector. -/
-theorem dispatchPre_segW (hr : Rds Ag fp size w) {nfp joinCell x entry sfp first pos kfp j : ℕ}
-    {args rets : List Cell} (hnfp : nfp < size) (hjc : joinCell < size) (hx : x < size)
+theorem dispatchPre_segW (hr : Rds Ag fp size w) {nfp back x entry sfp first pos kfp j : ℕ}
+    {args rets : List Cell} (hnfp : nfp < size) (hjc : back < size) (hx : x < size)
     (hen : entry < size) (hsf : sfp < size) (hkw : w nfp = ofK (addressOfIndex kfp))
     (hargs : ∀ k (hk : k < args.length), args[k] < size ∧
       ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
         L.read (addressOfIndex (kfp + (argBase + k))) = some (w args[k]))
     (hself : ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
       L.read (addressOfIndex (kfp + (argBase + args.length + rets.length))) = some (w nfp))
-    (hjw : w joinCell = OffsetInstruction.immediateWord
+    (hjw : w back = OffsetInstruction.immediateWord
       (resolveK Γ.l Γ.pc0 Γ.frame (.local (pos + args.length + 6))).1
       (resolveK Γ.l Γ.pc0 Γ.frame (.local (pos + args.length + 6))).2.1
       (resolveK Γ.l Γ.pc0 Γ.frame (.local (pos + args.length + 6))).2.2)
     (hhdr : ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
-      L.read (addressOfIndex (kfp + 0)) = some (w joinCell) ∧
+      L.read (addressOfIndex (kfp + 0)) = some (w back) ∧
         L.read (addressOfIndex (kfp + 1)) = some (w sfp))
     (hj : w x = ofK (addressOfIndex j))
     (hslot : ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
       L.read (addressOfIndex (Γ.l.tablesBase + (first + j))) = some (w entry)) :
-    SegW Γ fp Ag (dispatchPre pos nfp joinCell x entry sfp first args rets) := by
+    SegW Γ fp Ag (dispatchPre pos nfp back x entry sfp first args) := by
   unfold dispatchPre
   refine segW_append.mpr ⟨segW_append.mpr ⟨segW_zipIdx fun k hk =>
     derefAt_hw hr hnfp (hargs k hk).1 hkw (hargs k hk).2, segW_cons.mpr

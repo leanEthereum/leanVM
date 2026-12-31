@@ -269,9 +269,9 @@ theorem loopNext_ok (h : List LHint) (callee : FnId) (nfp entry oc one : Cell)
         cle_refl _⟩, tf⟩
   all_goals simp at hal
 
-theorem dispatch_ok (h : List LHint) (callees : List FnId) (nfp joinCell x entry one sfp : Cell)
+theorem dispatch_ok (h : List LHint) (callees : List FnId) (nfp back x entry one sfp : Cell)
     (first : ℕ) (args rets : List Cell) :
-    SOk keyed σ (.dispatch h callees nfp joinCell x entry one sfp first args rets) := by
+    SOk keyed σ (.dispatch h callees nfp back x entry one sfp first args rets) := by
   intro cs k hal hns
   obtain ⟨s, rest, hcs⟩ := ctrl_of hal (fun _ _ => nofun)
   obtain ⟨es0, hw⟩ := walk_ctrlSplit_some σ hcs
@@ -447,8 +447,8 @@ theorem stmt_ok : ∀ s : PStmt, SOk keyed σ s
   | .call h c => call_ok h c
   | .loopNext h callee nfp entry oc one args consts =>
       loopNext_ok h callee nfp entry oc one args consts
-  | .dispatch h callees nfp joinCell x entry one sfp first args rets =>
-      dispatch_ok h callees nfp joinCell x entry one sfp first args rets
+  | .dispatch h callees nfp back x entry one sfp first args rets =>
+      dispatch_ok h callees nfp back x entry one sfp first args rets
   | .ret h one => ret_ok h one
   | .halt h one dest => halt_ok h one dest
 

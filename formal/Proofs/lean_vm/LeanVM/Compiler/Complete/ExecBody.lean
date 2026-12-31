@@ -175,10 +175,10 @@ structure BodyHyps : Prop where
   loop : ∀ (h : List LHint) (callee : FnId) (nfp entry oc one : Cell) (args : List Cell)
     (consts : List (ℕ × ℕ × ℕ × ℕ)), callee ∈ loopNexts X.pf.fn.body →
     X.TS ck X.Fin kret khalt (.loopNext h callee nfp entry oc one args consts)
-  disp : ∀ (h : List LHint) (callees : List FnId) (nfp joinCell x entry one sfp : Cell) (first : ℕ)
+  disp : ∀ (h : List LHint) (callees : List FnId) (nfp back x entry one sfp : Cell) (first : ℕ)
     (args rets : List Cell), (callees, nfp, x) ∈ dispatchSites X.pf.fn.body →
     (first, callees.map some) ∈ tablesOf X.pf.fn.body → (∀ g ∈ callees, X.CallTab none g) →
-    X.TS ck X.Fin kret khalt (.dispatch h callees nfp joinCell x entry one sfp first args rets)
+    X.TS ck X.Fin kret khalt (.dispatch h callees nfp back x entry one sfp first args rets)
   halt : ∀ (h : List LHint) (one dest : Cell), X.TS ck X.Fin kret khalt (.halt h one dest)
 
 variable {X ck kret khalt}
@@ -197,8 +197,8 @@ theorem stmt_tracked (H : X.BodyHyps ck kret khalt) : ∀ s : PStmt, X.InB [s] �
   | .call h c, hb, hc => H.call h c (hb.1 c (by simp [callSites])) (okT_iff.mp hc)
   | .loopNext h callee nfp entry oc one args consts, hb, _ =>
       H.loop h callee nfp entry oc one args consts (hb.2.2.1 _ (by simp [loopNexts]))
-  | .dispatch h callees nfp joinCell x entry one sfp first args rets, hb, hc =>
-      H.disp h callees nfp joinCell x entry one sfp first args rets (hb.2.1 _ (by simp [dispatchSites]))
+  | .dispatch h callees nfp back x entry one sfp first args rets, hb, hc =>
+      H.disp h callees nfp back x entry one sfp first args rets (hb.2.1 _ (by simp [dispatchSites]))
         (hb.2.2.2 _ (by simp [tablesOf])) fun g hg => okT_iff.mp (List.all_eq_true.mp hc g hg)
   | .ret h one, _, _ => ts_ret X H.ok H.head H.jump ck kret khalt H.ret H.fnx H.frets h one
   | .halt h one dest, _, _ => H.halt h one dest

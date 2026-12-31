@@ -106,8 +106,8 @@ def pmS (keyed top : Bool) : PStmt → PM
   | .loopNext _ callee nfp entry _ one args consts =>
       ⟨some (opsCnt (loopPre callee nfp entry one args consts) + jumpCnt),
         some (opsCnt (loopPre callee nfp entry one args consts) + jumpCnt)⟩
-  | .dispatch _ _ nfp joinCell x entry _ sfp first args rets =>
-      ⟨some (opsCnt (dispatchPre 0 nfp joinCell x entry sfp first args rets) + jumpCnt +
+  | .dispatch _ _ nfp back x entry _ sfp first args rets =>
+      ⟨some (opsCnt (dispatchPre 0 nfp back x entry sfp first args) + jumpCnt +
         opsCnt (callRets nfp args.length rets)), none⟩
   | .ret _ _ => ⟨none, some jumpCnt⟩
   | .halt _ _ _ => ⟨none, some setJump⟩

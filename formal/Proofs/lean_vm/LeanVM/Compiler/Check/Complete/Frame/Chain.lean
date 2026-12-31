@@ -359,7 +359,7 @@ theorem leLen_ok {α β : Type} : ∀ {as : List α} {bs : List β}, leLen as bs
 
 /-- What the head of a chain checks. -/
 theorem headC_ok {lx entry : ℕ} (h : headC e x st jn lx entry one sfp = some st1) : atCell e st x lx = true ∧
-    isOne e st one = true ∧ isFp e st sfp = true ∧ news e [jn, entry] st = some st1 := by
+    isOne e st one = true ∧ isSelfFp e st sfp = true ∧ news e [jn, entry] st = some st1 := by
   obtain ⟨h1, h2⟩ := ife_some h
   simp only [band_iff] at h1
   exact ⟨h1.1, h1.2.1, h1.2.2, h2⟩

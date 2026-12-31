@@ -134,7 +134,7 @@ end
 section
 variable (ctx : Ctx) (shared : List (List FnId × Nat)) (R : V → Nat) (F : Places) (W : Nat)
 
-def retT (vs : List V) : Bool := Nat.beq vs.length ctx.retCells && runT R F vs (2 + ctx.argCells)
+def retT (vs : List V) : Bool := Nat.beq vs.length ctx.retCells && runT R F vs (3 + ctx.argCells)
 
 mutual
 /-- A block, from an open chain or none, then `k` on what is left. -/
@@ -153,7 +153,7 @@ def chkST : Stmt → Bool → Option V → Option Open → List PStmt → Facts 
       | some _ => false
       | none => skipT W ps f fun ps f => match ps with
         | .ite _ lc _ sfp zero hasElse _ one nonzero :: ps =>
-            cellT R F f c lc && (isSelf f ctx.isMain sfp &&
+            cellT R F f c lc && (isSelfFp f ctx.isMain sfp &&
             (chkBT z none zero f (fun ps _ => exitOk .last ps) &&
             ((match hasElse with
               | true => isOne f one && chkBT nz none nonzero f (fun ps _ => exitOk .last ps)
@@ -163,7 +163,7 @@ def chkST : Stmt → Bool → Option V → Option Open → List PStmt → Facts 
       | some o => stageOk F nx (fun e e' bs => chkArmsT arms bs f e e') (fun o => k o ps f) o
       | none => skipT W ps f fun ps f => match ps with
         | .chain _ join lx _ one sfp firsts stages :: ps =>
-            cellT R F f x lx && (isSelf f ctx.isMain sfp && (isOne f one &&
+            cellT R F f x lx && (isSelfFp f ctx.isMain sfp && (isOne f one &&
               stageOk F nx (fun e e' bs => chkArmsT arms bs f e e') (fun o => k o ps f)
                 ⟨join, one, sfp, firsts, stages⟩))
         | _ => false
@@ -171,7 +171,7 @@ def chkST : Stmt → Bool → Option V → Option Open → List PStmt → Facts 
       | some _ => false
       | none => skipT W ps f fun ps f => match ps with
         | .call _ c :: ps =>
-            callOk ctx g args.length rets.length c && (!c.tail && (isSelf f ctx.isMain c.sfp && (isOne f c.oc &&
+            callOk ctx g args.length rets.length c && (!c.tail && (isSelfFp f ctx.isMain c.sfp && (isOne f c.oc &&
               (cellsT R F f args c.args && (areT R F rets c.rets && k none ps f)))))
         | _ => false
   | .callIf c g args, bare, _, o, ps, f, k => match o with
@@ -179,7 +179,8 @@ def chkST : Stmt → Bool → Option V → Option Open → List PStmt → Facts 
       | none => skipT W ps f fun ps f => match ps with
         | .call _ cs :: ps =>
             callOk ctx g args.length 0 cs &&
-              ((bif cs.tail then bare && Nat.beq ctx.retCells 0 else isSelf f ctx.isMain cs.sfp) &&
+              ((bif cs.tail then bare && (Nat.beq ctx.retCells 0 && (Nat.beq cs.sfp 1 && Nat.beq cs.back 0))
+                else isSelfFp f ctx.isMain cs.sfp) &&
               (cs.rets.isEmpty && (cellT R F f c cs.oc && (cellsT R F f args cs.args && k none ps f))))
         | .loopNext _ callee nfp _ oc one las consts :: ps =>
             Nat.beq callee g && (Nat.beq g ctx.id && (isCallee ctx.sigs args.length 0 g &&
@@ -193,7 +194,7 @@ def chkST : Stmt → Bool → Option V → Option Open → List PStmt → Facts 
         | .dispatch _ cs _ _ lx _ one sfp first las lrs :: ps =>
             decide (cs = fs) && (decide ((fs, first) ∈ shared) &&
               ((fs.all fun g => isCallee ctx.sigs args.length rets.length g) &&
-              (isOne f one && (isSelf f ctx.isMain sfp && (cellT R F f x lx && (cellsT R F f args las &&
+              (isOne f one && (isSelfFp f ctx.isMain sfp && (cellT R F f x lx && (cellsT R F f args las &&
               (areT R F rets lrs && k none ps f)))))))
         | _ => false
   | .ret vs, _, _, o, ps, f, k => match o with

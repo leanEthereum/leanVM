@@ -255,9 +255,9 @@ theorem loopNext_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint
 
 /-- **A fused `match` of calls.** -/
 theorem dispatch_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint)
-    (callees : List FnId) (nfp joinCell x entry one sfp : Cell) (first : ℕ) (args rets : List Cell) :
+    (callees : List FnId) (nfp back x entry one sfp : Cell) (first : ℕ) (args rets : List Cell) :
     SW prog Γ₀ L fp σ hdr FS Ag cl KR
-      (.dispatch h callees nfp joinCell x entry one sfp first args rets) := by
+      (.dispatch h callees nfp back x entry one sfp first args rets) := by
   intro cs pos ks kids next next' kj kj' kret khalt hK hn hj hw
   rcases hcs : ctrlSplit cs with _ | ⟨s, rest⟩
   · simp [wS, hcs] at hw
@@ -345,8 +345,8 @@ theorem stmt_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) :
   | .call h c => call_w hx h c
   | .loopNext h callee nfp entry oc one args consts =>
       loopNext_w hx h callee nfp entry oc one args consts
-  | .dispatch h callees nfp joinCell x entry one sfp first args rets =>
-      dispatch_w hx h callees nfp joinCell x entry one sfp first args rets
+  | .dispatch h callees nfp back x entry one sfp first args rets =>
+      dispatch_w hx h callees nfp back x entry one sfp first args rets
   | .ret h one => ret_w hx h one
   | .halt h one dest => halt_w hx h one dest
 

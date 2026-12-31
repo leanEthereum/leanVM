@@ -93,11 +93,11 @@ def CtlStmt : Prop :=
     (∀ (h : List LHint) (callee : FnId) (nfp entry oc one : Cell) (args : List Cell)
       (consts : List (ℕ × ℕ × ℕ × ℕ)), callee ∈ loopNexts X.pf.fn.body →
       X.TS ck X.Fin (X.f ≠ 1) (X.f = 1) (.loopNext h callee nfp entry oc one args consts)) ∧
-    (∀ (h : List LHint) (callees : List FnId) (nfp joinCell x entry one sfp : Cell) (first : ℕ)
+    (∀ (h : List LHint) (callees : List FnId) (nfp back x entry one sfp : Cell) (first : ℕ)
       (args rets : List Cell), (callees, nfp, x) ∈ dispatchSites X.pf.fn.body →
       (first, callees.map some) ∈ tablesOf X.pf.fn.body → (∀ g ∈ callees, X.CallTab none g) →
       X.TS ck X.Fin (X.f ≠ 1) (X.f = 1)
-        (.dispatch h callees nfp joinCell x entry one sfp first args rets)) ∧
+        (.dispatch h callees nfp back x entry one sfp first args rets)) ∧
     (X.W.core.loop X.f = true → (∀ c ∈ (calls X.es).getLast?, c.taken = false) →
       X.nxtOf X.bufs.length (calls X.es).length =
         X.I.cur + (X.I.t.total X.W.fsB - X.I.t.block X.W.fsB X.W.core.loop))

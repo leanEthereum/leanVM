@@ -140,7 +140,7 @@ def placeStmtL : Stmt → List Stmt → Array LTree → L (Array LTree)
       let head ← lineHere
       let n0 ← placedCount
       let lc ← cellOf c
-      let sfp ← selfFp
+      let sfp := selfFp
       let one ← oneCell
       let bdest ← fresh
       let hints ← takeHints
@@ -227,8 +227,8 @@ end
 
 /-- `placeBody`, with the lines of the function's statements. -/
 def placeBodyL (tf : TracedFn) : L (List LTree) := do
-  tf.core.params.zipIdx.forM fun (v, k) => bindTo v (.cell (2 + k))
-  let acc ← placeBlockL tf.core.body #[]
+  let acc ← tracked (← lineHere) (placeHead tf) #[]
+  let acc ← placeBlockL tf.core.body acc
   let acc ← flushL [] acc
   if !(← getThe St).rest.isEmpty then failP "the trace goes on past the function"
   return acc.toList

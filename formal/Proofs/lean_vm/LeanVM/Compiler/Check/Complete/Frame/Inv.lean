@@ -121,10 +121,10 @@ def DefOK (I : Inst) (Φ : PF) (n : ℕ) : Def → Prop
   | .xor a b => ∃ wa wb, Φ a = some wa ∧ Φ b = some wb ∧ Φ n = some (wa + wb)
   | .mul a b => ∃ wa wb, Φ a = some wa ∧ Φ b = some wb ∧ Φ n = some (wa * wb)
   | .load p off => ∃ wp w, Φ p = some wp ∧ Φ n = some w ∧ ∀ rd, I.Rd rd → LoadHolds rd wp off w
-  | .fpw => Φ n = some I.fpw
+  | .selfFp => Φ n = some I.fpw
 
 theorem DefOK.mono {I : Inst} {Φ Φ1 : PF} (hl : Le Φ Φ1) {n : ℕ} : ∀ {x : Def}, DefOK I Φ n x → DefOK I Φ1 n x
-  | .const _ _ _, h | .fpw, h => hl _ _ h
+  | .const _ _ _, h | .selfFp, h => hl _ _ h
   | .xor _ _, ⟨a, b, h1, h2, h3⟩ | .mul _ _, ⟨a, b, h1, h2, h3⟩ => ⟨a, b, hl _ _ h1, hl _ _ h2, hl _ _ h3⟩
   | .load _ _, ⟨a, b, h1, h2, h3⟩ => ⟨a, b, hl _ _ h1, hl _ _ h2, h3⟩
 
@@ -311,7 +311,7 @@ theorem Inv.fw (h : Inv e I st Φ) {n : ℕ} {w : E} (hn : Φ n = some w) {Ψ : 
 theorem isOne_ok (h : Inv e I st Φ) {n : ℕ} (hc : isOne e st n = true) : Φ n = some 1 :=
   (isDef_ok h hc).trans (congrArg some word_one)
 
-theorem isFp_ok (hE : EnvOK e I) (h : Inv e I st Φ) {n : ℕ} (hc : isFp e st n = true) : Φ n = some I.fpw := by
+theorem isFp_ok (hE : EnvOK e I) (h : Inv e I st Φ) {n : ℕ} (hc : isSelfFp e st n = true) : Φ n = some I.fpw := by
   rcases bor_iff.mp hc with hc | hc
   · exact isDef_ok h hc
   · obtain ⟨hi, hc⟩ := band_iff.mp hc

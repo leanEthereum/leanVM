@@ -37,9 +37,7 @@ def callPre (pos : Nat) (c : CallSite) : List LOp :=
   [LOp.set c.entry (.entry c.callee)] ++
     (if c.tail then [] else [LOp.set c.back (.local (pos + c.args.length + 6))]) ++
     ((c.args.zipIdx.map fun (a, k) => LOp.deref c.nfp (argBase + k) a) ++
-      [LOp.deref c.nfp (argBase + c.args.length + c.rets.length) c.nfp] ++
-      (if c.tail then [LOp.deref c.nfp 1 1, LOp.deref c.nfp 0 0]
-       else [LOp.deref c.nfp 1 c.sfp, LOp.deref c.nfp 0 c.back]))
+      [LOp.deref c.nfp selfFp c.nfp, LOp.deref c.nfp 1 c.sfp, LOp.deref c.nfp 0 c.back])
 
 /-- A call's instructions after its jump: the returned words read back. -/
 def callRets (nfp : Cell) (nargs : Nat) (rets : List Cell) : List LOp :=
@@ -49,15 +47,14 @@ def callRets (nfp : Cell) (nargs : Nat) (rets : List Cell) : List LOp :=
 def loopPre (callee : FnId) (nfp entry one : Cell) (args : List Cell)
     (consts : List (Nat × Nat × Nat × Nat)) : List LOp :=
   [LOp.set entry (.entry callee)] ++ (args.zipIdx.map (nextArg one consts)) ++
-    [LOp.mulNextFrame nfp one (argBase + args.length), LOp.mulNextFrame 1 one 1,
+    [LOp.mulNextFrame nfp one selfFp, LOp.mulNextFrame 1 one 1,
       LOp.mulNextFrame 0 one 0]
 
 /-- A fused `match` of calls before its jump, the first instruction at `pos`. -/
-def dispatchPre (pos : Nat) (nfp joinCell x entry sfp : Cell) (first : Nat) (args rets : List Cell) :
-    List LOp :=
+def dispatchPre (pos : Nat) (nfp back x entry sfp : Cell) (first : Nat) (args : List Cell) : List LOp :=
   (args.zipIdx.map fun (a, k) => LOp.deref nfp (argBase + k) a) ++
-    [LOp.deref nfp (argBase + args.length + rets.length) nfp, LOp.deref nfp 1 sfp] ++
-    [LOp.set joinCell (.local (pos + args.length + 6)), LOp.deref nfp 0 joinCell,
+    [LOp.deref nfp selfFp nfp, LOp.deref nfp 1 sfp] ++
+    [LOp.set back (.local (pos + args.length + 6)), LOp.deref nfp 0 back,
       LOp.slot x first entry]
 
 mutual
@@ -78,8 +75,8 @@ def stmtOps : PStmt → Nat → List LOp
       callPre pos c ++ [LOp.jump c.oc c.entry c.nfp] ++ callRets c.nfp c.args.length c.rets
   | .loopNext _ callee nfp entry oc one args consts, _ =>
       loopPre callee nfp entry one args consts ++ [LOp.jump oc entry nfp]
-  | .dispatch _ _ nfp joinCell x entry one sfp first args rets, pos =>
-      dispatchPre pos nfp joinCell x entry sfp first args rets ++ [LOp.jump one entry nfp] ++
+  | .dispatch _ _ nfp back x entry one sfp first args rets, pos =>
+      dispatchPre pos nfp back x entry sfp first args ++ [LOp.jump one entry nfp] ++
         callRets nfp args.length rets
   | .ret _ one, _ => [LOp.jump one 0 1]
   | .halt _ one dest, _ => [LOp.set dest .endSentinel, LOp.jump one dest one]
@@ -121,9 +118,8 @@ theorem loopPre_length (callee : FnId) (nfp entry one : Cell) (args : List Cell)
   simp [loopPre]
   omega
 
-theorem dispatchPre_length (pos : Nat) (nfp joinCell x entry sfp : Cell) (first : Nat)
-    (args rets : List Cell) :
-    (dispatchPre pos nfp joinCell x entry sfp first args rets).length = args.length + 5 := by
+theorem dispatchPre_length (pos : Nat) (nfp back x entry sfp : Cell) (first : Nat) (args : List Cell) :
+    (dispatchPre pos nfp back x entry sfp first args).length = args.length + 5 := by
   simp [dispatchPre]
 
 mutual
@@ -202,9 +198,9 @@ theorem emitLoopNext_ops (hints : List LHint) (callee : FnId) (nfp entry oc one 
   simp [emitLoopNext, loopPre, bare, Function.comp_def]
 
 theorem emitDispatch_ops (pos : Nat) (hints : List LHint) (callees : List FnId)
-    (nfp joinCell x entry one sfp : Cell) (first : Nat) (args rets : List Cell) :
-    (emitDispatch pos hints callees nfp joinCell x entry one sfp first args rets).map (·.op) =
-      dispatchPre pos nfp joinCell x entry sfp first args rets ++ [LOp.jump one entry nfp] ++
+    (nfp back x entry one sfp : Cell) (first : Nat) (args rets : List Cell) :
+    (emitDispatch pos hints callees nfp back x entry one sfp first args rets).map (·.op) =
+      dispatchPre pos nfp back x entry sfp first args ++ [LOp.jump one entry nfp] ++
         callRets nfp args.length rets := by
   simp only [emitDispatch, dispatchPre, callRets]
   split <;> rename_i h <;> rw [h] <;> simp [bare, Function.comp_def]

@@ -274,7 +274,7 @@ theorem loopNext_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint
 /-- **A fused `match` of calls**: at a selector in range, the table jump enters the callee the
 selector names, on the shared frame. -/
 theorem dispatch_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint}
-    {callees : List FnId} {nfp joinCell x entry one sfp : Cell} {first : ℕ} {args rets : List Cell}
+    {callees : List FnId} {nfp back x entry one sfp : Cell} {first : ℕ} {args rets : List Cell}
     {pos : ℕ} {N : Prop} {kj : E → E → Prop} {kretP : Prop} {khalt : E → E → Prop}
     (hB : pos + (args.length + 6 + rets.length) ≤ B)
     (hcal : ∀ f ∈ callees, isCallee ctx.sigs args.length rets.length f = true)
@@ -282,7 +282,7 @@ theorem dispatch_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint
     (hx : wd Γ.L fp x = ofK (addressOfIndex j))
     (hslot : slots[first + j]? = some (.entry callees[j]))
     (hU : U callees[j] (args.map (wd Γ.L fp)))
-    (hsem : PStmt.Sem Γ fp (.dispatch hints callees nfp joinCell x entry one sfp first args rets) pos N
+    (hsem : PStmt.Sem Γ fp (.dispatch hints callees nfp back x entry one sfp first args rets) pos N
       kj kretP khalt) :
     C callees[j] (args.map (wd Γ.L fp)) (rets.map (wd Γ.L fp)) ∧ N := by
   simp only [PStmt.Sem] at hsem
@@ -319,7 +319,7 @@ theorem dispatch_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint
       some ⟨addressOfIndex (Γ.pc0 + (pos + args.length + 6)), fp⟩ := by
     refine retRegs_of_ofK ?_ (holds_deref_word hfps hsfp)
     rw [holds_deref_read hderj]
-    exact (show Γ.L.read (fp * addressOfIndex joinCell) = some _ from hsetj).trans
+    exact (show Γ.L.read (fp * addressOfIndex back) = some _ from hsetj).trans
       (congrArg some (Γ.l.immediateWord_pow env.pow (by
         show _ < 2 ^ 128
         have := env.pcLt

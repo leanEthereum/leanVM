@@ -33,7 +33,7 @@ def Fact.Sem (o : Cell) : Fact → Prop
   | .const a b c => wd Γ.L fp o = Core.word a b c
   | .xor a b => wd Γ.L fp o = wd Γ.L fp a + wd Γ.L fp b
   | .mul a b => wd Γ.L fp o = wd Γ.L fp a * wd Γ.L fp b
-  | .self => wd Γ.L fp o = ofK fp
+  | .selfFp => wd Γ.L fp o = ofK fp
   | .frame => wd Γ.L fp o = ofK (addressOfIndex Γ.frame)
 
 /-- A `DEREF` of a cell, in words. -/
@@ -146,8 +146,8 @@ theorem isOne_ok {f : Facts} {x : Cell} (h : isOne f x = true) (hf : Ok Γ fp f)
     wd Γ.L fp x = 1 := (isConst_ok h hf).trans word_one
 
 theorem isSelf_ok {f : Facts} {main : Bool} {x : Cell} (hm : main = true → fp = 1)
-    (h : isSelf f main x = true) (hf : Ok Γ fp f) : wd Γ.L fp x = ofK fp := by
-  unfold isSelf at h
+    (h : isSelfFp f main x = true) (hf : Ok Γ fp f) : wd Γ.L fp x = ofK fp := by
+  unfold isSelfFp at h
   split at h
   · next hx => exact hf.defs _ _ hx
   · next hx =>

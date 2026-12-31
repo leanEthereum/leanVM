@@ -202,7 +202,7 @@ theorem Post.whole {κ₀ : ℕ} {Γ : Site κ₀} {Ag : Val → (ℕ → E) →
 (`he` false) the other block is empty. -/
 theorem Walks.ite {e : Env} {st : CSt} {c : V} {z n : List Stmt} {h : List LHint} {lc bd sfp ed one : ℕ} {he : Bool}
     {zb nb ps : List PStmt} {rz rn r : Res} {m m1 : Sm} {rest : List Stmt} (hlc : atCell e st c lc = true)
-    (hbd : fr e st bd = true) (hsf : isFp e st sfp = true) (hone : he = true → isOne e st one = true)
+    (hbd : fr e st bd = true) (hsf : isSelfFp e st sfp = true) (hone : he = true → isOne e st one = true)
     (hnil : he = false → n = []) (hz : Walks e z (st.wr bd) zb rz)
     (hm : (if he = true then Leave.exit ed else .fall).out e rz = some m)
     (hn : Walks e n (st.wr bd) (if he = true then nb else []) rn) (hm1 : Leave.fall.out e rn = some m1)

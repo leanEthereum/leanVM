@@ -157,14 +157,12 @@ theorem callPre_noJump (pos : ℕ) (c : CallSite) : ∀ o ∈ callPre pos c, o.i
   intro o ho
   unfold callPre at ho
   simp only [List.mem_append, List.mem_cons, List.mem_map, List.not_mem_nil, or_false] at ho
-  rcases ho with (rfl | ho) | (⟨_, _, rfl⟩ | rfl) | ho
+  rcases ho with (rfl | ho) | ⟨_, _, rfl⟩ | rfl | rfl | rfl
   · rfl
   · split at ho
     · simp at ho
     · obtain rfl := List.mem_singleton.mp ho; rfl
-  · rfl
-  · rfl
-  · split at ho <;> simp at ho <;> rcases ho with rfl | rfl <;> rfl
+  all_goals rfl
 
 theorem callRets_noJump (nfp : Cell) (nargs : ℕ) (rets : List Cell) :
     ∀ o ∈ callRets nfp nargs rets, o.isJump = false := by
@@ -189,8 +187,8 @@ theorem loopPre_noJump (callee : FnId) (nfp entry one : Cell) (args : List Cell)
   · exact nextArg_noJump _ _ _
   all_goals rfl
 
-theorem dispatchPre_noJump (pos : ℕ) (nfp joinCell x entry sfp : Cell) (first : ℕ) (args rets : List Cell) :
-    ∀ o ∈ dispatchPre pos nfp joinCell x entry sfp first args rets, o.isJump = false := by
+theorem dispatchPre_noJump (pos : ℕ) (nfp back x entry sfp : Cell) (first : ℕ) (args : List Cell) :
+    ∀ o ∈ dispatchPre pos nfp back x entry sfp first args, o.isJump = false := by
   intro o ho
   simp only [dispatchPre, List.mem_append, List.mem_cons, List.mem_map, List.not_mem_nil, or_false]
     at ho
@@ -332,12 +330,12 @@ theorem PStmt.sem_of_run (hL : Loaded prog Γ code) {n : ℕ}
       subst hk2
       exact callSem_of_run hC (by omega) hs2
         (fun k' hk' r hr hs' => hret k' (by omega) r hr hs')
-  | .dispatch _ callees nfp joinCell x entry one sfp first args rets, pos, k, next, kj, kret, khalt,
+  | .dispatch _ callees nfp back x entry one sfp first args rets, pos, k, next, kj, kret, khalt,
       hat, hk, hs, hnext, hjump, hret, hhalt => by
       simp only [stmtOps, codeAt_append, codeAt_cons, List.length_append, List.length_cons,
         List.length_nil, dispatchPre_length] at hat
       obtain ⟨⟨hpre, hj, -⟩, hrets⟩ := hat
-      obtain ⟨k1, rfl, hsegs, hs1⟩ := seg_run hL _ pos k (dispatchPre_noJump _ _ _ _ _ _ _ _ _) hpre hs
+      obtain ⟨k1, rfl, hsegs, hs1⟩ := seg_run hL _ pos k (dispatchPre_noJump _ _ _ _ _ _ _ _) hpre hs
       rw [dispatchPre_length] at hs1
       simp only [PStmt.Sem]
       refine ⟨hsegs, jumpAt_of_run hL hj hs1 (fun _ _ _ => trivial)

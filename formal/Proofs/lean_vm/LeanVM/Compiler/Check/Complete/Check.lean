@@ -157,8 +157,8 @@ def sameCell (e : Env) (st : CSt) (a b : V) : Bool :=
 /-- The place of `p` is the address of the frame's cell `c`: the frame's own pointer shifted by it, or that made a
 product. -/
 def isAddr (e : Env) (st : CSt) (p : V) (c : Nat) : Bool :=
-  pl e.P p false fun _ y => ife (isCell y) (mat e st (isFp e st) c matFuel y 1)
-    (isFp e st (base y) &. Nat.beq (shift y) c)
+  pl e.P p false fun _ y => ife (isCell y) (mat e st (isSelfFp e st) c matFuel y 1)
+    (isSelfFp e st (base y) &. Nat.beq (shift y) c)
 
 def hintIn : Hint → List V
   | .witness _ d => heapIn d
@@ -256,9 +256,11 @@ def news (e : Env) : List Nat → CSt → Option CSt
   | c :: cs, st => ife (fr e st c) (news e cs (st.wr c)) none
 
 /-- The new cells of a call site: the callee's frame pointer and entry and, of a call that returns here, the return
-address, with the frame pointer in the cell `sfp`. -/
+address, with the frame's own pointer in the cell `sfp`. A tail call's return target is the frame's own: its header's
+cells. -/
 def siteN (e : Env) (st : CSt) (s : CallSite) : Option CSt :=
-  ife s.tail (news e [s.nfp, s.entry] st) (ife (isFp e st s.sfp) (news e [s.nfp, s.entry, s.back] st) none)
+  ife s.tail (ife (Nat.beq s.sfp 1 &. Nat.beq s.back 0) (news e [s.nfp, s.entry] st) none)
+    (ife (isSelfFp e st s.sfp) (news e [s.nfp, s.entry, s.back] st) none)
 
 /-- `callIf c f args` at a call site: its new cells, the condition's and the arguments' cells, no return cell. -/
 def siteC (e : Env) (st : CSt) (c : V) (f : FnId) (args : List V) (s : CallSite) : Option CSt :=
@@ -296,8 +298,8 @@ def closingC (c : V) (f : FnId) (args : List V) (e : Env) (st : CSt) : List PStm
       | some st => endC e st ps
       | none => none) none
   | .op _ (.set k .frameSize) :: .op _ (.mul a b n) :: ps =>
-    ife (Nat.beq f e.id &. (e.reg f &. (fr e st k &. (fr e (st.wr k) n &.
-        ((isFp e st a &. Nat.beq b k) |. (isFp e st b &. Nat.beq a k))))))
+    ife (Nat.beq f e.id &. (e.reg &. (fr e st k &. (fr e (st.wr k) n &.
+        ((isSelfFp e st a &. Nat.beq b k) |. (isSelfFp e st b &. Nat.beq a k))))))
       (match drain e ps ((st.wr k).wr n) with
        | (st, ps) => nextC c f args e st n ps) none
   | _ => none
@@ -332,7 +334,7 @@ def ckDisp (x : V) (fs : List FnId) (args rets : List V) (e : Env) (ss : List St
   | .dispatch _ cs nfp join lx entry one sfp first las lrs :: ps =>
     match tableAt first e.shared with
     | some ts =>
-      ife (calleesOk e.id fs cs ts &. (atCell e st x lx &. (isOne e st one &. (isFp e st sfp &.
+      ife (calleesOk e.id fs cs ts &. (atCell e st x lx &. (isOne e st one &. (isSelfFp e st sfp &.
           atCells e st args las))))
         (match news e [nfp, join, entry] st with
          | some st => fallAt ps (puts e ss rets lrs st)
@@ -418,7 +420,7 @@ def stageC (o : Och) (nx : Option V) (run : Leave → Leave → List (List PStmt
 
 /-- The state in the arms of a chain's first stage, at the selector `x`. -/
 def headC (e : Env) (x : V) (st : CSt) (join lx entry one sfp : Nat) : Option CSt :=
-  ife (atCell e st x lx &. (isOne e st one &. isFp e st sfp)) (news e [join, entry] st) none
+  ife (atCell e st x lx &. (isOne e st one &. isSelfFp e st sfp)) (news e [join, entry] st) none
 
 /-- `as` is no longer than `bs`. -/
 def leLen {α β : Type} : List α → List β → Bool
@@ -481,7 +483,7 @@ def ckS (e : Env) : Stmt → List Stmt → CSt → List PStmt → Option Res
   | .ite c z n, _, st, ps =>
     match ps with
     | .ite _ lc bd sfp zb he ed one nb :: ps =>
-      ife (atCell e st c lc &. (fr e st bd &. (isFp e st sfp &. ife he (isOne e st one) (isNil n))))
+      ife (atCell e st c lc &. (fr e st bd &. (isSelfFp e st sfp &. ife he (isOne e st one) (isNil n))))
         (Sm.go st (fun st => some (.fall st ps))
           (match ckL e z (st.wr bd) zb with
            | some r =>
@@ -508,7 +510,7 @@ def ckS (e : Env) : Stmt → List Stmt → CSt → List PStmt → Option Res
   | .ret vs, _, st, ps =>
     match ps with
     | .ret _ one :: _ =>
-      ife (bnot (Nat.beq e.id 1) &. (isOne e st one &. atRun e st vs (Nat.add 2 e.nargs))) (some .ret) none
+      ife (bnot (Nat.beq e.id 1) &. (isOne e st one &. atRun e st vs (Nat.add 3 e.nargs))) (some .ret) none
     | .halt _ one dest :: _ =>
       ife (Nat.beq e.id 1 &. (isOne e st one &. (fr e st dest &. allKnown st vs))) (some .ret) none
     | _ => none
@@ -559,11 +561,10 @@ def tmpSet (e : Env) : List V → Nat → Option Nat
     | some c => ife (Nat.ble 2 c &. Nat.blt c e.size) (natSeqK (ins W c) fun W => tmpSet e ts W) none
     | none => none
 
-/-- The parameters in their cells; the frame's own pointer in the one after the return cells, but in `main`. -/
+/-- The parameters in their cells; the frame's own pointer in cell `2`, but in `main`. -/
 def initC (e : Env) (params : List V) (W : Nat) : Option CSt :=
-  match putRun e [] params 2 ⟨W, 0, 0, 0, []⟩ with
-  | some st => ife (Nat.beq e.id 1) (some st)
-      (natSeqK (Nat.add 2 (Nat.add e.nargs e.nrets)) fun c => defC e st c .fpw)
+  match putRun e [] params 3 ⟨W, 0, 0, 0, []⟩ with
+  | some st => ife (Nat.beq e.id 1) (some st) (defC e st 2 .selfFp)
   | none => none
 
 /-! ## Frame addresses
@@ -637,7 +638,7 @@ def stB (size : Nat) : PStmt → Bool
   | .ite _ c bd sfp z h ed one n =>
     lt3 size c bd sfp &. (blB size z &. ife h (lt3 size ed one one &. blB size n) true)
   | .chain _ join x entry one sfp _ sg => lt3 size join x entry &. (lt3 size one sfp sfp &. sgB size sg)
-  | .call _ c => lt3 size c.entry c.nfp c.oc &. (lt3 size c.sfp c.back 1 &.
+  | .call _ c => lt3 size c.entry c.nfp c.oc &. (lt3 size c.sfp c.back c.back &.
       (allLt size c.args &. allLt size c.rets))
   | .loopNext _ _ nfp entry oc one args _ => lt3 size nfp entry oc &. (lt3 size one 1 1 &. allLt size args)
   | .dispatch _ _ nfp join x entry one sfp _ args rets =>
@@ -657,19 +658,19 @@ end
 
 /-! ## The check -/
 
-/-- What the check is given beside the function: the places, the table of the instructions, the registered loop helpers,
-the jump tables of callees, each with its first slot, constant parameters of the function, by position, as limbs, and
-the jump tables' slots if it is `main`. -/
+/-- What the check is given beside the function: the places, the table of the instructions, whether it is a registered
+loop helper, the jump tables of callees, each with its first slot, constant parameters of the function, by position, as
+limbs, and the jump tables' slots if it is `main`. -/
 structure Given where
   P : PlaceTable
   tb : Tabs
-  reg : FnId → Bool := fun _ => false
+  reg : Bool := false
   shared : List (List FnId × Nat) := []
   kcs : List (Nat × Nat × Nat × Nat) := []
   tabs : List KVal := []
 
-def envOf (G : Given) (fn : Core.Fn) (rets : Nat) (pf : PFn) : Env :=
-  ⟨G.P, G.tb, pf.frameSize, fn.id, fn.params.length, rets, G.reg, G.shared, G.kcs, G.tabs⟩
+def envOf (G : Given) (fn : Core.Fn) (pf : PFn) : Env :=
+  ⟨G.P, G.tb, pf.frameSize, fn.id, fn.params.length, G.reg, G.shared, G.kcs, G.tabs⟩
 
 /-- The set of the header's two cells. -/
 def header : Nat := 55340232221128654848
@@ -679,9 +680,9 @@ def retB : Option Res → Bool
   | some .ret => true
   | _ => false
 
-/-- **The check of a placed function** of `rets` return cells. -/
-def checkC (G : Given) (fn : Core.Fn) (rets : Nat) (pf : PFn) : Bool :=
-  let e := envOf G fn rets pf
+/-- **The check of a placed function.** -/
+def checkC (G : Given) (fn : Core.Fn) (pf : PFn) : Bool :=
+  let e := envOf G fn pf
   Nat.ble 2 e.size &. (blB e.size pf.body &. (addrL e fn.body &.
     match tmpSet e (Stmt.tmpsList fn.body) header with
     | some W =>

@@ -297,7 +297,7 @@ theorem initC_ok {e : Env} {I : Inst} (hO : InstOK e I) {params : List V} {W : �
     · cases h
       exact ⟨Φ1, i1, g1, fun hne => absurd (Nat.eq_of_beq_eq_true hm) hne⟩
     · rw [natSeqK_eq] at h
-      obtain ⟨Φ2, l2, i2, h2⟩ := defC_ok hE i1 (x := .fpw) _ (fun _ _ h => h) h
+      obtain ⟨Φ2, l2, i2, h2⟩ := defC_ok hE i1 (x := .selfFp) _ (fun _ _ h => h) h
       exact ⟨Φ2, i2, fun v hv => (g1 v hv).mono l2, fun _ => by rw [Nat.add_assoc]; exact h2⟩
   · cases h
 

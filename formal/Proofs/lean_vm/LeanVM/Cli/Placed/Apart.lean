@@ -95,8 +95,7 @@ def apartText (f : FnData) : String :=
         s!"tf{j}.core.body"
         ("core", s!"(Apart.low_of ah{j}) (Apart.retAt_ne _)") cells
         (fun b => (apartL (#[], #[]) b).1.foldl (fun m v => m ||| cell v) 0) (cuts 150000 namesS f.tf.core.body)
-      s!"kernel_rfl ah{j} : Apart.headOk {T} tab{j} tf{j}.core.params (Apart.retAt tf{j}.core.params) tf{j}.rets = \
-        true\n\n" ++
+      s!"kernel_rfl ah{j} : Apart.headOk {T} tab{j} tf{j}.core.params = true\n\n" ++
       o ++ c ++ s!"theorem ap{j} : Apart.Facts tf{j} pf{j} :=\n  Apart.facts_of ah{j} {ot}\n    {ct}\n\n"
 
 end GuestPlaced

@@ -235,9 +235,10 @@ noncomputable def noShiftT (t : PlaceTable) : Bool :=
 
 /-! ## The whole check -/
 
-/-- What is asked beside the two walks: `np` parameters, `nr` returned words. -/
-noncomputable def headOk (T : ℕ) (t : PlaceTable) (ps : List V) (r nr : ℕ) : Bool :=
-  band (Nat.beq (Nat.land T 3) 0) (band (off (Nat.shiftRight T (Nat.add r nr))) (band (fromW T t ps 2) (noShiftT t)))
+/-- What is asked beside the two walks: no temporary in the header's first two cells, the parameters `ps` in the cells
+from `3` on, no place a shift by `g^0`. -/
+noncomputable def headOk (T : ℕ) (t : PlaceTable) (ps : List V) : Bool :=
+  band (Nat.beq (Nat.land T 3) 0) (band (fromW T t ps 3) (noShiftT t))
 
 /-- The walk goes from the cells `M` met to `M'`. -/
 noncomputable def goes (w : W) (M M' : ℕ) : Bool := Nat.beq (w M Nat.succ) (Nat.succ M')
@@ -250,11 +251,11 @@ noncomputable def takeR {α : Type} (l : List α) (n : ℕ) : List α :=
 noncomputable def len {α : Type} (l : List α) : ℕ := List.rec (motive := fun _ => ℕ) 0 (fun _ _ r => Nat.succ r) l
 
 /-- The cell of the first returned word of a function of parameters `ps`. -/
-noncomputable def retAt (ps : List V) : ℕ := Nat.add 2 (len ps)
+noncomputable def retAt (ps : List V) : ℕ := Nat.add 3 (len ps)
 
 /-- **The check of function `tf`**, its places the table `t`, its placed body `b`. -/
 noncomputable def apartB (T I : ℕ) (t : PlaceTable) (tf : TracedFn) (b : List PStmt) : Bool :=
-  band (headOk T t tf.core.params (retAt tf.core.params) tf.rets)
+  band (headOk T t tf.core.params)
     (band (goes (opsW T b) 0 T) (goes (coreW T I t (retAt tf.core.params) tf.core.body) 0 T))
 
 end

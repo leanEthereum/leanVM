@@ -514,9 +514,9 @@ theorem loopNext_runs (hL : Loaded prog Γ code) (h : List LHint) (callee : FnId
     simp only [Pi.add_apply, ksum_cons]
     omega
 
-theorem opsCnt_dispatchPre (pos : ℕ) (nfp joinCell x entry sfp : Cell) (first : ℕ) (args rets : List Cell) :
-    opsCnt (dispatchPre pos nfp joinCell x entry sfp first args rets) =
-      opsCnt (dispatchPre 0 nfp joinCell x entry sfp first args rets) := by
+theorem opsCnt_dispatchPre (pos : ℕ) (nfp back x entry sfp : Cell) (first : ℕ) (args : List Cell) :
+    opsCnt (dispatchPre pos nfp back x entry sfp first args) =
+      opsCnt (dispatchPre 0 nfp back x entry sfp first args) := by
   unfold opsCnt dispatchPre
   funext op
   simp only [List.map_append, List.map_cons, List.map_nil, List.sum_append, List.sum_cons]
@@ -524,8 +524,8 @@ theorem opsCnt_dispatchPre (pos : ℕ) (nfp joinCell x entry sfp : Cell) (first 
 
 /-- **A fused dispatch.** -/
 theorem dispatch_runs (hL : Loaded prog Γ code) (h : List LHint) (callees : List FnId)
-    (nfp joinCell x entry one sfp : Cell) (first : ℕ) (args rets : List Cell) :
-    SRuns prog Γ fp code σ (.dispatch h callees nfp joinCell x entry one sfp first args rets) := by
+    (nfp back x entry one sfp : Cell) (first : ℕ) (args rets : List Cell) :
+    SRuns prog Γ fp code σ (.dispatch h callees nfp back x entry one sfp first args rets) := by
   intro cs pos ks next kj kret khalt hat hc
   simp only [stmtOps, codeAt_append, codeAt_cons] at hat
   obtain ⟨⟨hpre, hj, -⟩, hrets⟩ := hat
@@ -536,14 +536,14 @@ theorem dispatch_runs (hL : Loaded prog Γ code) (h : List LHint) (callees : Lis
   simp only [cplS, hcs] at hc
   obtain ⟨hseg, hjmp⟩ := hc
   simp only [opsS, hcs]
-  have hlen := dispatchPre_length pos nfp joinCell x entry sfp first args rets
-  have r0 := seg_runC hL _ pos (dispatchPre_noJump pos nfp joinCell x entry sfp first args rets) hpre hseg
+  have hlen := dispatchPre_length pos nfp back x entry sfp first args
+  have r0 := seg_runC hL _ pos (dispatchPre_noJump pos nfp back x entry sfp first args) hpre hseg
   rcases jump_runC hL hj hjmp with ⟨hfalse, -⟩ | ⟨d, f, ⟨hf, g, -, hd, r, ⟨hrr, hrun⟩, rfl, hsr, hn⟩, r1⟩
   · exact hfalse.elim
   · subst hd hf
     have r1' := runC_cast r1 (by rw [limb_ofK, limb_ofK]) rfl
     have hrets' : CodeAt code (pos + args.length + 6) (callRets nfp args.length rets) := by
-      have e : pos + (dispatchPre pos nfp joinCell x entry sfp first args rets ++
+      have e : pos + (dispatchPre pos nfp back x entry sfp first args ++
           [LOp.jump one entry nfp]).length = pos + args.length + 6 := by
         simp [hlen]; omega
       rw [← e]
@@ -690,8 +690,8 @@ theorem stmt_runs (hL : Loaded prog Γ code) : ∀ s : PStmt, SRuns prog Γ fp c
   | .call h c => call_runs hL h c
   | .loopNext h callee nfp entry oc one args consts =>
       loopNext_runs hL h callee nfp entry oc one args consts
-  | .dispatch h callees nfp joinCell x entry one sfp first args rets =>
-      dispatch_runs hL h callees nfp joinCell x entry one sfp first args rets
+  | .dispatch h callees nfp back x entry one sfp first args rets =>
+      dispatch_runs hL h callees nfp back x entry one sfp first args rets
   | .ret h one => ret_runs hL h one
   | .halt h one dest => halt_runs hL h one dest
 
