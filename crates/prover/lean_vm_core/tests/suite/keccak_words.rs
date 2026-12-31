@@ -144,7 +144,7 @@ fn rows_of_every_flag_word_follow_the_model() {
         let state: [u64; 25] = std::array::from_fn(|_| rng.next());
         let bytes = state_bytes(&state);
         // The message words at nine cells of their own, in reverse order, and the capacity run.
-        let message = message_words(model.read, &bytes, rng.next());
+        let message = message_words(model.read, &bytes);
         let mut m = [0; 9];
         for c in (0..9).rev() {
             m[c] = asm.constants(&[message[c]]);
@@ -203,7 +203,7 @@ fn stream_hash(asm: &mut Asm, bytes: &[u8], chained: Option<(usize, &[u8])>) -> 
         block[..preimage.len()].copy_from_slice(preimage);
         block[preimage.len()] ^= PAD_FIRST;
         block[RATE - 1] ^= PAD_LAST;
-        let message = asm.constants(&message_words(Rate::Even, &block, 0));
+        let message = asm.constants(&message_words(Rate::Even, &block));
         let at = 42 + 20 * v;
         let mode = if at / RATE == (at + 19) / RATE {
             WriteMode::Value
@@ -220,7 +220,7 @@ fn stream_hash(asm: &mut Asm, bytes: &[u8], chained: Option<(usize, &[u8])>) -> 
         block[..RATE].copy_from_slice(&padded[b * RATE..(b + 1) * RATE]);
         let ranges = keccak_model::ranges(rate(b));
         let mut m = [0; 9];
-        for (c, word) in message_words(rate(b), &block, 0).into_iter().enumerate() {
+        for (c, word) in message_words(rate(b), &block).into_iter().enumerate() {
             let (from, to) = (b * RATE + ranges[c].0, b * RATE + ranges[c].1);
             // The stream's word: a word of the chained value is the one its row wrote, the first or the second.
             let stream = match chained {
@@ -373,6 +373,79 @@ fn a_value_is_written_then_read_in_head() {
     proves(&program);
 }
 
+/// A message of 16-byte cells over two blocks: the cell `c` holding the even block's last eight bytes and the odd
+/// block's first eight is split in two words, `low` and `high`, tied to it by `low + y high = c`, one `MUL` and one
+/// `XOR`. The even block reads `low` as its ninth word and the odd block `high`, added to the state, as its first.
+/// Returns the program and the cells of the digest, of `low` and of the odd block's first word.
+fn split_cell_hash(msg: &[u8], low: Word, high: Word) -> (Program, u32, u32, u32) {
+    use primitives::hash::{PAD_FIRST, PAD_LAST};
+    assert!((136..264).contains(&msg.len()));
+    let mut padded = msg.to_vec();
+    padded.resize(272, 0);
+    padded[msg.len()] ^= PAD_FIRST;
+    padded[271] ^= PAD_LAST;
+    let cells: Vec<Word> = padded.chunks(16).map(word_of).collect();
+    let mut asm = Asm::new();
+    let message = asm.constants(&cells);
+    let zeros = asm.constants(&[[0; 3]; 4]);
+    let (low_at, high_at) = (asm.constants(&[low]), asm.constants(&[high]));
+    let y = asm.constants(&[[0, 1, 0]]);
+    let shifted = asm.alloc(1);
+    asm.prog.push(Op::Mul {
+        a: high_at,
+        b: y,
+        c: shifted,
+    });
+    asm.prog.push(Op::Xor {
+        a: low_at,
+        b: shifted,
+        c: message + 8,
+    });
+    let mut first = run_of(message);
+    first[8] = low_at;
+    let state = asm.alloc(13);
+    asm.keccak(first, zeros, state, RateLayout::Even, WriteMode::State(RateLayout::Odd));
+    let mut second = [0; 9];
+    second[0] = asm.xor(high_at, state);
+    for c in 1..9 {
+        second[c] = asm.xor(message + 8 + c as u32, state + c as u32);
+    }
+    let digest = asm.alloc(2);
+    asm.keccak(second, state + 9, digest, RateLayout::Odd, WriteMode::Two);
+    (asm.program(), digest, low_at, second[0])
+}
+
+/// A lane-aligned message over two blocks is its Keccak-256 once the cell the blocks share is split, and the blocks'
+/// reads pin the two halves to eight bytes each: other words with the same `low + y high` are refused by the block
+/// that reads them, so the split needs no range check.
+#[test]
+fn a_cell_shared_by_two_blocks_is_split() {
+    let msg: Vec<u8> = (0..200u32).map(|i| (i * 11 + 5) as u8).collect();
+    let lanes = |at: usize| u64::from_le_bytes(msg[at..at + 8].try_into().unwrap());
+    let (lo, hi) = (lanes(128), lanes(136));
+    let (program, digest, ..) = split_cell_hash(&msg, [lo, 0, 0], [hi, 0, 0]);
+    let exec = execute(&program, &[], PI).unwrap();
+    assert!(exec.unconstrained_reads.is_empty());
+    assert_eq!(digest_bytes(&exec, digest), primitives::hash::hash(&msg).to_vec());
+    assert_eq!(exec.rows()[5], 2);
+    proves(&program);
+    // `(lo, x, 0) + y (hi + x, 0, 0)` is the cell too, and so is `(lo + x, 0, 0) + y (hi + x, 0, x)`, as `y^3 = y + 1`:
+    // the even block refuses the first `low`, the odd block the second `high`.
+    let x = 0x0123_4567_89ab_cdef;
+    let (program, _, low_at, _) = split_cell_hash(&msg, [lo, x, 0], [hi ^ x, 0, 0]);
+    let err = execute(&program, &[], PI).err().expect("a low half of sixteen bytes");
+    assert_eq!(err.fault, Fault::KeccakInput { cell: low_at }, "{err}");
+    let (program, _, _, odd_first) = split_cell_hash(&msg, [lo ^ x, 0, 0], [hi ^ x, 0, x]);
+    let err = execute(&program, &[], PI).err().expect("a high half past eight bytes");
+    assert_eq!(err.fault, Fault::KeccakInput { cell: odd_first }, "{err}");
+    // Halves that are not the cell's fail the tie.
+    let (program, ..) = split_cell_hash(&msg, [lo ^ 1, 0, 0], [hi, 0, 0]);
+    let err = execute(&program, &[], PI)
+        .err()
+        .expect("a low half that is not the cell's");
+    assert!(matches!(err.fault, Fault::Conflict { .. }), "{err}");
+}
+
 /// A row reading the words of a state in `read`, the nine message words then the four capacity cells, word `bad` with
 /// the low bit of its byte `byte` set; and the cell of that word.
 fn faulty(read: RateLayout, bad: usize, byte: usize) -> (Program, u32) {
@@ -384,7 +457,7 @@ fn faulty(read: RateLayout, bad: usize, byte: usize) -> (Program, u32) {
     };
     let state: [u64; 25] = std::array::from_fn(|l| 0x0202_0202_0202_0202 * (l as u64 + 1));
     let bytes = state_bytes(&state);
-    let mut words: Vec<Word> = message_words(rate, &bytes, 0)
+    let mut words: Vec<Word> = message_words(rate, &bytes)
         .into_iter()
         .chain(capacity_cells(&bytes))
         .collect();
@@ -401,11 +474,11 @@ fn faulty(read: RateLayout, bad: usize, byte: usize) -> (Program, u32) {
 #[test]
 fn a_word_holding_a_byte_beyond_its_count_is_rejected() {
     use RateLayout::{Even, Head, Odd, Packed};
-    // The layout, the word and the bytes it holds; a word with a fill limb holds any sixteen.
+    // The layout, the word and the bytes it holds.
     #[rustfmt::skip]
     let cases = [
-        (Even, 0, 16), (Even, 7, 16), (Even, 8, 16),
-        (Odd, 0, 16), (Odd, 5, 16), (Odd, 8, 16),
+        (Even, 0, 16), (Even, 7, 16), (Even, 8, 8),
+        (Odd, 0, 8), (Odd, 5, 16), (Odd, 8, 16),
         (Head, 0, 16), (Head, 1, 18), (Head, 2, 8), (Head, 3, 20), (Head, 6, 20), (Head, 7, 14), (Head, 8, 0),
         (Packed(2), 0, 2), (Packed(2), 1, 20), (Packed(2), 7, 14), (Packed(2), 8, 0),
         (Packed(6), 0, 6), (Packed(6), 7, 10), (Packed(6), 8, 0),
