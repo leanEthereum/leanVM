@@ -50,13 +50,13 @@ end
 
 public section
 
-/-- **A claim is placed** iff its column is below `260` and its placement's `present` word is
+/-- **A claim is placed** iff its column is below `262` and its placement's `present` word is
 nonzero. -/
 theorem onStack_isSome {d : Mem 64} {a : BitVec 64} {layout : LayoutW} (hl : LayoutWAt d a layout)
     (c : ColumnClaimW) : (c.onStack layout).isSome =
-      (decide (c.column < 260) && NativeRustcVm.wordOf d (off a (128 + 24 * c.column)) != 0) := by
+      (decide (c.column < 262) && NativeRustcVm.wordOf d (off a (128 + 24 * c.column)) != 0) := by
   unfold ColumnClaimW.onStack
-  by_cases hc : c.column < 260
+  by_cases hc : c.column < 262
   · have hc' : c.column < layout.placements.size := by
       rw [hl.placements_size]; exact hc
     rw [Array.getElem?_eq_getElem hc']
@@ -70,7 +70,7 @@ theorem onStack_isSome {d : Mem 64} {a : BitVec 64} {layout : LayoutW} (hl : Lay
       rw [hp] at hw
       simp [hc, NativeRustcVm.wordOf_of_wordAt (show NativeRustcVm.WordAt d
         (off a (128 + 24 * c.column)) 1 from hw.1)]
-  · rw [Array.getElem?_eq_none (by rw [hl.placements_size]; show 260 ≤ c.column; omega)]
+  · rw [Array.getElem?_eq_none (by rw [hl.placements_size]; show 262 ≤ c.column; omega)]
     simp [hc]
 
 section
@@ -107,13 +107,13 @@ theorem Parts.column_word {st : MachineData} (hf : VFr m0 st) {i : Nat} (hi : i 
   exact NativeRustcVm.Layout.WordAt.of_same (hc.claims i hi).column (hs.sub hk) le_rfl
 
 /-- A column's placement word, in a state of the frame. -/
-theorem Parts.place_word {st : MachineData} (hf : VFr m0 st) {c : Nat} (hc : c < 260) :
+theorem Parts.place_word {st : MachineData} (hf : VFr m0 st) {c : Nat} (hc : c < 262) :
     NativeRustcVm.wordOf st.dmem (m0.regs.X1.toBitVec + BitVec.ofNat 64 (128 + 24 * c)) =
       NativeRustcVm.wordOf m0.dmem (off m0.regs.X1.toBitVec (128 + 24 * c)) := by
   have hs := h.same_in hf mem_lay
   refine NativeRustcVm.wordOf_congr fun j hj ↦ ?_
   rw [NativeRustcVm.addr_add_add]
-  exact hs _ (by show _ < 6368; omega)
+  exact hs _ (by show _ < 6416; omega)
 
 end
 

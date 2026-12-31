@@ -18,7 +18,7 @@ structure SideRegs (m0 m : MachineData) (pt : Array EW) : Prop where
   layout : m.regs.getXReg .X20 = m0.regs.X1
   count : (m.regs.getXReg .X22).toNat = pt.size
   point : (m.regs.getXReg .X23).toBitVec = loc m0 3552
-  buf : (m.regs.getXReg .X24).toBitVec = off m0.regs.X3.toBitVec 365328
+  buf : (m.regs.getXReg .X24).toBitVec = off m0.regs.X3.toBitVec 390096
 
 end
 
@@ -31,7 +31,7 @@ theorem match_side (h : VerifyBusBalancePre a s0 L pub m0) {m : MachineData} (hf
     (hr : AllOf (fun p ↦ (m.regs.getXReg p.1).toBitVec = p.2.eval (sideEnv m0 m)) known)
     (ha : AllOf (fun p ↦ p.1.eval (sideEnv m0 m) =
       (sideEnv m0 m).base p.2.1 + BitVec.ofInt 64 p.2.2) aliases := by exact trivial) :
-    Match (sideEnv m0 m) (init [(7184,true),(388856,false)] (.ptr 0 0) known [] [] aliases) m :=
+    Match (sideEnv m0 m) (init [(7184,true),(415000,false)] (.ptr 0 0) known [] [] aliases) m :=
   match_ofMachine ⟨rfl, fun _ ↦ Bus.base_aligned (pre_stack h) N_ge rfl, rfl, nofun, trivial⟩
     (by change m.regs.SP.toBitVec = base m0 7184 + 0#64; rw [BitVec.add_zero]; exact hf.sp)
     hr trivial trivial ha
@@ -107,8 +107,8 @@ theorem acc_ready {m m' : MachineData} {S : SState} {pt : Array EW}
     (reg_of hm (r := .X6) (r' := .X20) (hr.get (by simp [accRegs]))).trans K.layout,
     reg_ptr (x := .X7) ol hm (hr.get (by simp [accRegs]))⟩
   · change (m'.regs.getXReg .X2).toBitVec = _
-    rw [hm.regs .X2 (.bin .add .W64 (.reg .X19) (.lit 368560)) (hr.get (by simp [accRegs]))]
-    change BinOp.apply .add .W64 (m.regs.getXReg .X19).toBitVec 368560#64 = _
+    rw [hm.regs .X2 (.bin .add .W64 (.reg .X19) (.lit 393328)) (hr.get (by simp [accRegs]))]
+    change BinOp.apply .add .W64 (m.regs.getXReg .X19).toBitVec 393328#64 = _
     rw [K.bus]
     simp only [BinOp.apply, low_W64, ext_W64, scratch, busScratchOff_eq, off]
   · change (m'.regs.getXReg .X3).toNat = _

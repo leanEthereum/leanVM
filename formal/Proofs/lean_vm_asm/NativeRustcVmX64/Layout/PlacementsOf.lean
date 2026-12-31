@@ -64,7 +64,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
   set L := log2Ceil (sumF (κ m0) 0) with hL
   set P := sumF (κ m0) 0 with hP
   have hL45 : L ≤ 45 := hF.L_le
-  have hP' : P ≤ 260 * 2 ^ 36 := hF.sumF_le' 0
+  have hP' : P ≤ 262 * 2 ^ 36 := hF.sumF_le' 0
   have hrdx0 : (reg st.data .rdx).toNat = P := by rw [hI.rdx, psum_all]
   set sl := max 16 L with hsl
   -- `b35`: the shift `sl - 6`
@@ -72,7 +72,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
   refine step0 hF (b35_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b35 nofun hpc hI.b hok4
     hmem4 fun st1 hm1 hpc1 hb1 hd1 ↦ ?_
   have hsh : ((Sym.bin .add .W64 (.reg .rax) (.lit 18446744073709551610)).eval
-      (frameEnv m0 st.data 4496 [] (fun _ ↦ 0) 0)).toNat = sl - 6 :=
+      (frameEnv m0 st.data 4512 [] (fun _ ↦ 0) 0)).toNat = sl - 6 :=
     (sub6_eval (reg st.data .rax) (by rw [hI.rax]; omega)).trans (by rw [hI.rax])
   have hcx1 : (reg st1.data .rcx).toNat = sl - 6 := by
     show (st1.data.regs.get64 .rcx).toNat = _; rw [hm1.regs .rcx _ hcx4]; exact hsh
@@ -85,9 +85,9 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
   refine step0 hF (b36_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b36 nofun
     ((hno1 (by omega)).trans rfl) hb1 hok5 hmem5 fun st2 hm2 hpc2 hb2 hd2 ↦ ?_
   have hmask : ((Sym.un .not .W64 (.bin .shl .W64 (.lit 18446744073709551615) (.reg .rcx))).eval
-      (frameEnv m0 st1.data 4496 [] (fun _ ↦ 0) 0)).toNat = 2 ^ (sl - 6) - 1 :=
+      (frameEnv m0 st1.data 4512 [] (fun _ ↦ 0) 0)).toNat = 2 ^ (sl - 6) - 1 :=
     mask_eval (reg st1.data .rcx) hcx1 (by omega)
-  have hdx1 : ((Sym.reg .rdx).eval (frameEnv m0 st1.data 4496 [] (fun _ ↦ 0) 0)).toNat = P := by
+  have hdx1 : ((Sym.reg .rdx).eval (frameEnv m0 st1.data 4512 [] (fun _ ↦ 0) 0)).toNat = P := by
     show (reg st1.data .rdx).toNat = _; rw [hK1 .rdx (by simp)]; exact hrdx0
   have hpow : 2 ^ (sl - 6) ≤ 2 ^ 39 := Nat.pow_le_pow_right (by decide) (by omega)
   simp only [PcOk] at hpc2
@@ -130,7 +130,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
       simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb'
       obtain ⟨rfl, rfl⟩ := hb'
       exact hq
-  have hb4 : B m0 8 st4.data := hb2.of_written hF.stack (by decide) hwf hm4 hok7 (L := 4448)
+  have hb4 : B m0 8 st4.data := hb2.of_written hF.stack (by decide) hwf hm4 hok7 (L := 4464)
     (by decide) slots_ge slots_le fun q h ↦ Or.inl ⟨Or.inr (hin q h), hF.R_frame (Or.inr (hin q h))⟩
   have hsame : NativeRustcVm.SameOutside st2.data.dmem st4.data.dmem (NativeRustcVm.InRange (oo m0) 24) :=
     fun q hq ↦ hm4.get?_mem0 hwf fun h ↦ hq (hin q h)
@@ -148,7 +148,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
   refine hb4.done hF.stack (by decide) (b39_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b39
     (hpc4.trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_32_at)) (match0 hb4) hepi hmem8
     fun st5 hm5 hpc5 hrsp5 hsv5 hd5 ↦ ⟨hpc5, hrsp5, ?_⟩
-  have hsz : (natsOf m0 (reg m0 .rsi) columnCountW).size = 260 := by
+  have hsz : (natsOf m0 (reg m0 .rsi) columnCountW).size = 262 := by
     simp [natsOf, columnCountW, NativeRustcVm.wordsOf]
   obtain ⟨r2, r1s, r1⟩ := NativeVm.Math.Layout.placementsOf_spec _ hsz
   have r3 := placementsOf_lanes _ hsz
@@ -170,14 +170,14 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
     exact w0
   · rw [hd5, hr2, ← u64_of hax3]; exact w8
   · rw [hd5, hr3, ← u64_of hdx3]; exact w16
-  · have hc' : c < 260 := by rw [r1s] at hc; exact hc
+  · have hc' : c < 262 := by rw [r1s] at hc; exact hc
     have := r1 c hc'
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hc, Option.getD_some] at this
     rw [this, hd5]
     refine pl_keep hsame (fun i hi h' ↦ ?_) (hd ▸ hI.pl c hc')
     have hin' : NativeRustcVm.InRange (pp m0) placementsBytes (off (off (pp m0) (24 * c)) i) := by
       rw [off_off]
-      exact inRange_off_self (b := pp m0) (N := 6240) (j := 24 * c + i) (by omega) (by omega)
+      exact inRange_off_self (b := pp m0) (N := 6288) (j := 24 * c + i) (by omega) (by omega)
     exact not_inRange_of_apart hF.aop hF.or_.2 hF.pr.2 h' hin'
   · rw [hd5]
     exact hb4.same q fun h ↦ hq (or_assoc.mp h)

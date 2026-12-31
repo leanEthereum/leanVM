@@ -64,10 +64,10 @@ private theorem extend_call (h : VerifyBusBalancePre a s0 L pub m0) (hext : Byte
   have subBus : busBytecodePointOff + (8 + 24 * 67) ≤ busBytes := by
     rw [busBytecodePointOff_eq, busBytes_eq]
     decide
-  have hbn' : (reg m0 .rcx).toNat + 388856 ≤ 2 ^ 64 := by
+  have hbn' : (reg m0 .rcx).toNat + 415000 ≤ 2 ^ 64 := by
     rw [← busBytes_eq]
     exact hbn
-  have e : (byteDst m0).toNat = (reg m0 .rcx).toNat + 366920 := by
+  have e : (byteDst m0).toNat = (reg m0 .rcx).toNat + 391688 := by
     change (off (reg m0 .rcx) busBytecodePointOff).toNat = _
     rw [busBytecodePointOff_eq, toNat_off (by omega)]
   have nowrap : NativeRustcVm.NoWrap (byteDst m0) (8 + 24 * 67) := by
@@ -140,7 +140,7 @@ private theorem appendSlot (hp : Placed code k) (h : VerifyBusBalancePre a s0 L 
     change InRange (fb m0) 7072 (off (off (reg m0 .rcx) busBytecodePointOff) i) at hq
     rw [off_off, busBytecodePointOff_eq] at hq
     exact NativeRustcVm.Apart.not_inRange_add hbus.2.2.2.2.1 hbus.2.1 (noWrap_stackBelow hS)
-      (i := 366920 + i) (by rw [busBytes_eq]; omega) (inRange_mono (frame_stack hS hq) (by omega))
+      (i := 391688 + i) (by rw [busBytes_eq]; omega) (inRange_mono (frame_stack hS hq) (by omega))
   have hbp' := NativeRustcVm.Layout.BufEWAt.of_same hbp he (by decide)
   have hsz : (pt.extract 0 L.logBytecode).toList.length + sp.size ≤ 67 := by
     have := At.psz
@@ -187,7 +187,7 @@ private theorem appendPrefix (hp : Placed code k) (h : VerifyBusBalancePre a s0 
       show E.load 0 104 8 = reg m0 .rcx + BitVec.ofInt 64 0
       rw [load_loc A.sm.wordBus, UInt64.toBitVec_ofBitVec, ofInt_zero64, BitVec.add_zero], trivial⟩
   refine exec_then (infix_of b38_in_code (by simp [b38]) hp) valueExtend.run hwf (fun _ _ ↦ rfl) hm fun t ht hpc ↦ ?_
-  have hw : W01 80 160 366920 366928 valueExtend.out := by decide
+  have hw : W01 80 160 391688 391696 valueExtend.out := by decide
   have hmid : Mid 80 valueExtend.out := by decide
   have hbus := pre_bus h
   have hbn := hbus.2.1
@@ -210,13 +210,13 @@ private theorem appendPrefix (hp : Placed code k) (h : VerifyBusBalancePre a s0 
   have hzero : WordAt t.data.dmem (byteDst m0) 0 := by
     change WordAt t.data.dmem (off (reg m0 .rcx) busBytecodePointOff) 0
     rw [busBytecodePointOff_eq]
-    exact wordAt_write ht (r := 1) (o := 366920) (v := .lit 0) rfl (by rw [busBytes_eq]; decide) (by decide)
+    exact wordAt_write ht (r := 1) (o := 391688) (v := .lit 0) rfl (by rw [busBytes_eq]; decide) (by decide)
   have hbuf : NativeRustcVm.bufEWOf t.data.dmem (byteDst m0) = [] := by
     unfold NativeRustcVm.bufEWOf
     rw [NativeRustcVm.wordOf_of_wordAt hzero]
     rfl
   have hdi : reg t.data .rdi = byteDst m0 := by
-    have hh := ht.regs .rdi (.bin .add .W64 (.load 0 104 8) (.lit 366920)) rfl
+    have hh := ht.regs .rdi (.bin .add .W64 (.load 0 104 8) (.lit 391688)) rfl
     change reg t.data .rdi = _ at hh
     rw [hh, NativeRustcVmX64.Arrays.eval_add, NativeRustcVmX64.Arrays.eval_load,
       load_loc A.sm.wordBus, UInt64.toBitVec_ofBitVec, NativeRustcVmX64.Arrays.eval_lit,
@@ -254,7 +254,7 @@ private theorem appendPrefix (hp : Placed code k) (h : VerifyBusBalancePre a s0 
     ((regz .r14 (by simp) (by simp [nsp]) rfl).trans A.regs.r14)
     ((regz .r15 (by simp) (by simp [nsp]) rfl).trans A.regs.r15)
     ((regz .rbp (by simp) (by simp [nsp]) rfl).trans A.regs.rbp)
-  · let arg : Sym := .bin .add .W64 (.load 0 104 8) (.lit 366920)
+  · let arg : Sym := .bin .add .W64 (.load 0 104 8) (.lit 391688)
     have hh : reg t.data .rbx = arg.eval E := ht.regs .rbx arg rfl
     have hd' : reg t.data .rdi = arg.eval E := ht.regs .rdi arg rfl
     exact (hzR .rbx (by simp [nsp])).trans ((hsv .rbx rfl).trans (hh.trans (hd'.symm.trans hdi)))
