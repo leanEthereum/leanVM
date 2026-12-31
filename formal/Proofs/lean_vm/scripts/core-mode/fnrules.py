@@ -15,7 +15,7 @@ Tables (each a dict by core name, or a list of entries whose first field is a co
   ST_LOOPS     stream-cursor loops `(D, v, S)` (`CoreMode.stLoops`)
   SPLITS       `g`-power splits (`CoreMode.splitsC`)
   CTR_PRE      loops whose run preconditions may be over the counter (`infer.py`)
-  CONTRACTS    contracts given by hand (`sigc.py`), as `Mode.Sig` literal fields past the entry
+  CONTRACTS    contracts given by hand (`sigc.py`), as `sigseed.sig` writes them
   SEM_XPOST, SEM_XPRE: the semantic contracts' exemptions of the static signatures (`sem.py`, `CFun.xpost`, `xpre`)
   LK_LOOPS     the functions with a passed stream, the length of its run (`sem.py`, `CoreMode.lkK`)
   LK_SRC       the functions that own a stream they pass down, its value (`sem.py`, `CoreMode.lkSrcK`)

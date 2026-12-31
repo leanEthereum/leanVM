@@ -13,9 +13,9 @@ def _reads(cap, flags, lo, hi):
 
 CONTRACTS = {
     # the nodes `1 <= x < e(nodes_g)`
-    'lean_pcs_cap': sig(range(5), None, [], preR=_reads(2, 3, num(1), ex(4))),
+    'lean_pcs_cap': sig(3, 0, preR=_reads(3, 4, num(1), ex(5))),
     # its loop (`xn, nodes_g, flags, cap`): the nodes from the counter's
-    'lean_pcs_cap_loop0': sig(range(6), 6, [], preR=_reads(5, 4, ex(2), ex(3)), term=[lt(ex(2), ex(3))]),
+    'lean_pcs_cap_loop0': sig(4, 0, preR=_reads(6, 5, ex(3), ex(4)), term=[lt(ex(3), ex(4))]),
 }
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to

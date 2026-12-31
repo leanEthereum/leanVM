@@ -1,5 +1,5 @@
 """`gkr_layer`'s rules: its specializations `gkr_layer__L{par}_L{odd}` and their loops."""
-from sigseed import sig, cell, num, ex, run, prun, stream
+from sigseed import sig, cell, num, ex, run, prun, stream, caller_stream
 import fnrules
 from fnrules import valf, lean_def
 
@@ -50,37 +50,37 @@ REC, ROW0 = LS, 40
 
 
 def _layer(p, o):
-    rec = [(2, 1), (6, 2 * LS), (7, LS)]
-    row = [(4, 1), (6, 40)]
-    tail = [(4, 1), (5, 8), (6, 40)]
+    rec = [(3, 1), (7, 2 * LS), (8, LS)]
+    row = [(5, 1), (7, 40)]
+    tail = [(5, 1), (6, 8), (7, 40)]
     fs, fs1 = (run(cell(r + LFS, rec), num(0), num(1), 1, 0) for r in (0, 2 * REC))
     return sig(
-        range(9), None, [],
+        7, 0,
         pre=[cell(k, rec) for k in range(REC)] + [cell(ROW0 + c, row) for c in range(2 * p)] +
         [cell(ROW0 + 2 * p + q, tail) for q in range(2 - o)],
-        preR=[run(cell(ROW0, row), num(0), ex(5), 8, 2 * p + q) for q in range(8)] + [stream(8), fs],
+        preR=[run(cell(ROW0, row), num(0), ex(6), 8, 2 * p + q) for q in range(8)] + [stream(9), fs],
         post=[cell(2 * REC + k, rec) for k in range(REC)] + [cell(2 * ROW0 + c, row) for c in range(2 * p + 2)] +
         [cell(2 * ROW0 + 2 * p + 2 + q, tail) for q in range(2)],
-        postR=[run(cell(2 * ROW0, row), num(0), ex(5), 8, 2 * p + 2 + q) for q in range(8)],
+        postR=[run(cell(2 * ROW0, row), num(0), ex(6), 8, 2 * p + 2 + q) for q in range(8)],
         preP=[prun(fs, _SP)], postP=[prun(fs1, _SP)])
 
 
 # `gkr_layer`'s loop (`y, x_m, head, qrow, nqrow`): `8` rounds from the record `head·y^SLOTS` (`SLOTS` words, its
 # cursor the second), the point `qrow·y^8`, the record `head·y^SLOTS·g^SLOTS` and the cells `nqrow·y^8·g^q` written; the stream
-# is its caller's parameter `stream` (`CoreMode.stLoops`), cell `2 + stream`. Each record's sponge slot has the sponge's
+# is its caller's parameter `stream` (`CoreMode.stLoops`). Each record's sponge slot has the sponge's
 # cells past it.
 def _layer_loop():
-    rd = [(2, SLOTS), (4, 1)]
+    rd = [(3, SLOTS), (5, 1)]
     fs = run(cell(RFS, rd), num(0), num(1), 1, 0)
-    fs1 = run(cell(0, [(4, 1)]), ex(2), ex(3), SLOTS, SLOTS + RFS)
+    fs1 = run(cell(0, [(5, 1)]), ex(3), ex(4), SLOTS, SLOTS + RFS)
     return sig(
-        range(7), 7, [],
+        5, 0,
         pre=[cell(f, rd) for f in range(SLOTS)],
-        preR=[run(cell(0, [(5, 1)]), ex(2), ex(3), 8, q) for q in range(8)] +
-        ['⟨⟨0, 0, [((.hp 1 %d), 1)]⟩, (.num 0), (.num 4096), 1, 0⟩' % (2 + GL_STREAM), fs],
-        term=['(%s, %s)' % (ex(2), ex(3))],
-        postL=[run(cell(0, [(4, 1)]), ex(2), ex(3), SLOTS, SLOTS + f) for f in range(SLOTS)] +
-        [run(cell(0, [(6, 1)]), ex(2), ex(3), 8, q) for q in range(8)],
+        preR=[run(cell(0, [(6, 1)]), ex(3), ex(4), 8, q) for q in range(8)] +
+        [caller_stream(GL_STREAM), fs],
+        term=['(%s, %s)' % (ex(3), ex(4))],
+        postL=[run(cell(0, [(5, 1)]), ex(3), ex(4), SLOTS, SLOTS + f) for f in range(SLOTS)] +
+        [run(cell(0, [(7, 1)]), ex(3), ex(4), 8, q) for q in range(8)],
         preP=[prun(fs, _SP)], postLP=[prun(fs1, _SP)])
 
 

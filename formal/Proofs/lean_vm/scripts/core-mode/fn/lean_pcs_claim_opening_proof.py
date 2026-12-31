@@ -5,8 +5,8 @@ them (`fn/lean_pcs_level.py`'s `tabs`); the claim hash's five cells written at `
 import fnrules
 from sigseed import cell, sig
 
-CONTRACTS = {'lean_pcs_claim_opening_proof': sig(range(4), None, [], preR=fnrules.rule('lean_pcs_level').tabs(3),
-                                      post=[cell(j, [(2, 1)]) for j in range(5)])}
+CONTRACTS = {'lean_pcs_claim_opening_proof': sig(2, 0, preR=fnrules.rule('lean_pcs_level').tabs(4),
+                                      post=[cell(j, [(3, 1)]) for j in range(5)])}
 
 
 def arg_bound_mono(k, x):

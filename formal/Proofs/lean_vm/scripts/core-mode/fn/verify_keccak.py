@@ -7,7 +7,7 @@ the stream (`ST_LOOPS`); its counts."""
 # its callees' runs (`der`)
 FEATURES = {'verify_keccak': [{'postQ', 'hv', 'der'}]}
 
-from sigseed import sig, cell, num, ex, run, prun, stream
+from sigseed import sig, cell, num, ex, run, prun, stream, caller_stream
 import fnrules
 from fnrules import val, lean_def
 
@@ -16,7 +16,7 @@ WEIGHTS = fnrules.guest_const('KECCAK_OUT_WORDS') + fnrules.guest_const('KECCAK_
 SLOTS = fnrules.guest_const('OPEN_SLOTS')
 # a round record's sponge slot (a pointer to the sponge), and the sponge's cells past it (`sigc.SPONGE_CELLS`)
 RFS, _SP = fnrules.guest_const('ROUND_FS'), range(8, fnrules.guest_const('KECCAK_STATE'))
-_FS = run(cell(RFS, [(2, SLOTS), (4, 1)]), num(0), num(1), 1, 0)
+_FS = run(cell(RFS, [(3, SLOTS), (5, 1)]), num(0), num(1), 1, 0)
 # the pack coordinates of `rho` it reads, the slot coordinates it writes past `z_vals·tau_g`, the slices
 PACK_LOG = fnrules.guest_const('KECCAK_PACK_LOG')
 SLOT_LOG = fnrules.guest_const('QKECCAK_SLOT_LOG')
@@ -37,25 +37,25 @@ ST_LOOPS = {e[0]: e[1:] for e in lean_def('verify_keccak', 'Data', 'stLoops')}
 # and the ring map's first challenge
 CONTRACTS = {
     'verify_keccak': sig(
-        range(12), None, [12, 13, 14],
-        pre=[cell(k, [(3, 1)]) for k in range(1 + VK_RD)] + [cell(k, [(5, 1)]) for k in range(PACK_LOG)] +
-        [cell(k, [(6, 1)]) for k in range(WEIGHTS)],
-        preR=[run(cell(0, [(5, 1)]), num(0), ex(4), 1, 0), stream(11)],
-        post=[cell(k, [(4, 1), (9, 1)]) for k in range(SLOT_LOG)] + [cell(k, [(9, 1)]) for k in range(PACK_LOG)] +
-        [cell(k, [(10, 1)]) for k in range(SLICES)],
-        postR=[run(cell(0, [(9, 1)]), num(0), ex(4, SLOT_LOG), 1, 0), run(cell(0, [(10, 1)]), num(0), num(SLICES), 1, 0)]),
+        10, 3,
+        pre=[cell(k, [(4, 1)]) for k in range(1 + VK_RD)] + [cell(k, [(6, 1)]) for k in range(PACK_LOG)] +
+        [cell(k, [(7, 1)]) for k in range(WEIGHTS)],
+        preR=[run(cell(0, [(6, 1)]), num(0), ex(5), 1, 0), stream(12)],
+        post=[cell(k, [(5, 1), (10, 1)]) for k in range(SLOT_LOG)] + [cell(k, [(10, 1)]) for k in range(PACK_LOG)] +
+        [cell(k, [(11, 1)]) for k in range(SLICES)],
+        postR=[run(cell(0, [(10, 1)]), num(0), ex(5, SLOT_LOG), 1, 0), run(cell(0, [(11, 1)]), num(0), num(SLICES), 1, 0)]),
     # its loop `(x, N, rounds, z_pack, last_point, point)` over the pack coordinates past the first `PACK_LOG`: the
     # round at `x` from the record `rounds·x^SLOTS`, up to `N = pack_g`, two words past the record's cursor (its caller's
     # stream, `ST_LOOPS`); it writes `z_pack·x` and the next record; each record's sponge slot has the sponge's cells past it
     'verify_keccak_loop0': sig(
-        range(8), 8, [],
-        pre=[cell(k, [(2, SLOTS), (4, 1)]) for k in range(SLOTS)],
-        preR=[run(cell(0, [(6, 1)]), ex(2), ex(3), 1, 0), run(cell(0, [(7, 1)]), ex(2), ex(3), 1, 0),
-              '⟨⟨0, 0, [((.hp 1 %d), 1)]⟩, (.num 0), (.num 4096), 1, 0⟩' % (2 + VK_STREAM), _FS],
-        term=['(%s, %s)' % (ex(2), ex(3))],
-        postL=[run(cell(0, [(5, 1)]), ex(2), ex(3), 1, 0)] +
-        [run(cell(0, [(4, 1)]), ex(2), ex(3), SLOTS, SLOTS + f) for f in range(SLOTS)],
-        preP=[prun(_FS, _SP)], postLP=[prun(run(cell(0, [(4, 1)]), ex(2), ex(3), SLOTS, SLOTS + RFS), _SP)]),
+        6, 0,
+        pre=[cell(k, [(3, SLOTS), (5, 1)]) for k in range(SLOTS)],
+        preR=[run(cell(0, [(7, 1)]), ex(3), ex(4), 1, 0), run(cell(0, [(8, 1)]), ex(3), ex(4), 1, 0),
+              caller_stream(VK_STREAM), _FS],
+        term=['(%s, %s)' % (ex(3), ex(4))],
+        postL=[run(cell(0, [(6, 1)]), ex(3), ex(4), 1, 0)] +
+        [run(cell(0, [(5, 1)]), ex(3), ex(4), SLOTS, SLOTS + f) for f in range(SLOTS)],
+        preP=[prun(_FS, _SP)], postLP=[prun(run(cell(0, [(5, 1)]), ex(3), ex(4), SLOTS, SLOTS + RFS), _SP)]),
 }
 
 CAPE = 2 ** 62

@@ -13,22 +13,22 @@ _SP = range(8, fnrules.guest_const('KECCAK_STATE'))
 # `4n .. 4n + r - 1` (`m4 = g^(4n)`), from the record of layer `4n` and its row to those of layer `4n + r`. Each
 # record's sponge slot has the sponge's cells past it.
 def _last(r, o):
-    rec = [(2, 1), (6, 2 * LS), (7, LS)]
+    rec = [(3, 1), (7, 2 * LS), (8, LS)]
     fs, fs1 = (run(cell(d + LFS, rec), num(0), num(1), 1, 0) for d in (0, 2 * LS * r))
     if r == 0:
         # no layer: the record it is given is the last
-        return sig(range(9), None, [9], pre=[cell(k, rec) for k in range(REC)], preR=[fs],
+        return sig(7, 1, pre=[cell(k, rec) for k in range(REC)], preR=[fs],
                    post=[cell(k, rec) for k in range(REC)], preP=[prun(fs, _SP)], postP=[prun(fs, _SP)])
-    row = [(4, 1), (6, 40)]
-    tail = [(4, 1), (5, 8), (6, 40)]
+    row = [(5, 1), (7, 40)]
+    tail = [(5, 1), (6, 8), (7, 40)]
     return sig(
-        range(9), None, [9],
+        7, 1,
         pre=[cell(k, rec) for k in range(REC)] + [cell(ROW0 + q, tail) for q in range(2 - o)],
-        preR=[run(cell(ROW0, row), num(0), ex(5), 8, q) for q in range(8)] + [stream(8), fs],
+        preR=[run(cell(ROW0, row), num(0), ex(6), 8, q) for q in range(8)] + [stream(9), fs],
         post=[cell(2 * LS * t + k, rec) for t in range(1, r + 1) for k in range(REC)] +
         [cell(ROW0 * (r + 1) + c, row) for c in range(2 * r)] +
         [cell(ROW0 * (t + 1) + 2 * t + q, tail) for t in range(1, r + 1) for q in range(2)],
-        postR=[run(cell(ROW0 * (r + 1), row), num(0), ex(5), 8, 2 * r + q) for q in range(8)],
+        postR=[run(cell(ROW0 * (r + 1), row), num(0), ex(6), 8, 2 * r + q) for q in range(8)],
         preP=[prun(fs, _SP)], postP=[prun(fs1, _SP)])
 
 

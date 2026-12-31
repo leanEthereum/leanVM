@@ -44,8 +44,8 @@ def records(depth, cap, o, lo, hi, S, ds):
 # `decode_query_windows(squeezed_word, queries, tabs)`: the window tables read, the word's positions and their
 # windows' pointers written at `queries`, each pointer's windows in its frame.
 def _contract(depth, cap):
-    postR, postP = records(depth, cap, 3, num(0), num(per_word(depth)), 1, [0])
-    return sig(range(5), None, [], preR=tab_runs(depth, cap, 4), postR=postR, postP=postP)
+    postR, postP = records(depth, cap, 4, num(0), num(per_word(depth)), 1, [0])
+    return sig(3, 0, preR=tab_runs(depth, cap, 5), postR=postR, postP=postP)
 
 
 CONTRACTS = {k: _contract(*s) for k, s in fnrules.shapes('decode_query_windows').items()}

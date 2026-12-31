@@ -4,32 +4,33 @@ from sigseed import cell, ex, num, run, sig
 
 LEAN_PCS_MIN_VARIABLES, LEAN_PCS_CLAIM_REC, LEAN_PCS_N_SIZES = (
     fnrules.guest_const(c) for c in ('LEAN_PCS_MIN_VARIABLES', 'LEAN_PCS_CLAIM_REC', 'LEAN_PCS_N_SIZES'))
-_TERM = ['(%s, %s)' % (ex(2), ex(3))]
+_TERM = ['(%s, %s)' % (ex(3), ex(4))]
 
 
 def _bytes(o):
-    """`tabs[g^v] = v` for each byte `v`, read at hinted bytes' exponents (`byte_value`), `tabs` the parameter at `o`."""
+    """`tabs[g^v] = v` for each byte `v`, read at hinted bytes' exponents (`byte_value`), `tabs` the parameter in frame
+    cell `o`."""
     return run(cell(0, [(o, 1)]), num(0), num(fnrules.guest_const('BYTE_VALUES')), 1, 0)
 
 
 def _each(o, k=0, stride=1):
-    """The loop's cell `k` at parameter `o`, `stride` cells a step, from the counter to the bound."""
-    return run(cell(k, [(o, 1)]), ex(2), ex(3), stride, 0)
+    """The loop's cell `k` at the parameter in frame cell `o`, `stride` cells a step, from the counter to the bound."""
+    return run(cell(k, [(o, 1)]), ex(3), ex(4), stride, 0)
 
 
 # the point's `n` coordinates at `point`, `n = log(nsel) + LEAN_PCS_MIN_VARIABLES`
-_POINT = run(cell(0, [(4, 1)]), num(0), ex(2, LEAN_PCS_MIN_VARIABLES), 1, 0)
+_POINT = run(cell(0, [(5, 1)]), num(0), ex(3, LEAN_PCS_MIN_VARIABLES), 1, 0)
 
 CONTRACTS = {
     # `lean_pcs_claim(nsel, tabs, point, out)`: `n`'s byte `tabs[g^n]` and the byte table read; the record's cells
     # written at `out`, the point's coordinates at `point`.
-    'lean_pcs_claim': sig(range(6), None, [], pre=[cell(LEAN_PCS_MIN_VARIABLES, [(2, 1), (3, 1)])], preR=[_bytes(3)],
-                     post=[cell(j, [(5, 1)]) for j in range(LEAN_PCS_CLAIM_REC)], postR=[_POINT]),
+    'lean_pcs_claim': sig(4, 0, pre=[cell(LEAN_PCS_MIN_VARIABLES, [(3, 1), (4, 1)])], preR=[_bytes(4)],
+                     post=[cell(j, [(6, 1)]) for j in range(LEAN_PCS_CLAIM_REC)], postR=[_POINT]),
     # `lean_pcs_claim_loop0(m, pairs_g, tabs, point, cells, carry)`: from `m` to `pairs_g`, the carry `carry[m]` and the
     # byte table read; the next carry, two elements and three cells written a step.
-    'lean_pcs_claim_loop0': sig(range(8), 8, [], pre=[cell(0, [(2, 1), (7, 1)])], preR=[_bytes(4)], term=_TERM,
-                           postL=[_each(7, 1)] + [_each(5, k, 2) for k in range(2)]
-                           + [_each(6, k, 3) for k in range(2, 5)]),
+    'lean_pcs_claim_loop0': sig(6, 0, pre=[cell(0, [(3, 1), (8, 1)])], preR=[_bytes(5)], term=_TERM,
+                           postL=[_each(8, 1)] + [_each(6, k, 2) for k in range(2)]
+                           + [_each(7, k, 3) for k in range(2, 5)]),
 }
 
 def _top(k):

@@ -5,10 +5,10 @@ from sigseed import cell, sig
 
 
 # `fold_final_msg(msg, point)` over `n` coordinates: the `2^n` message words and the `n` coordinates read, and still
-# there at return; its value in frame cell `4`.
+# there at return; its value in frame cell `5`.
 def _contract(n):
-    cells = [cell(j, [(o, 1)]) for j, o in sorted([(j, 2) for j in range(2 ** n)] + [(j, 3) for j in range(n)])]
-    return sig(range(4), None, [4], pre=cells, post=cells)
+    cells = [cell(j, [(o, 1)]) for j, o in sorted([(j, 3) for j in range(2 ** n)] + [(j, 4) for j in range(n)])]
+    return sig(2, 1, pre=cells, post=cells)
 
 
 CONTRACTS = {k: _contract(*s) for k, s in fnrules.shapes('fold_final_msg').items() if s[0] <= 2}

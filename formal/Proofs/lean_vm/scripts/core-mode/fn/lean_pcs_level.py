@@ -34,21 +34,21 @@ SP = range(8, fnrules.guest_const('KECCAK_STATE'))
 
 # the next record's pointer to its sponge, the heap cell `lv·g^(LEAN_PCS_LV + LV_FS)`: a pointer run of one point, which a
 # loop helper's call takes (`loopcc.py`), with the sponge's thirteen cells behind it
-_NEXT = run(cell(_LEAN_PCS_LV + fnrules.guest_const('LV_FS'), [(2, 1)]), num(0), num(1), 1, 0)
+_NEXT = run(cell(_LEAN_PCS_LV + fnrules.guest_const('LV_FS'), [(3, 1)]), num(0), num(1), 1, 0)
 
 
 def sponge(k):
     """Cell `k` of the sponge behind the record's pointer, the heap word `lv·g^LV_FS`."""
-    return '⟨0, %d, [((.hp 2 %d), 1)]⟩' % (k, fnrules.guest_const('LV_FS'))
+    return '⟨0, %d, [((.hp 3 %d), 1)]⟩' % (k, fnrules.guest_const('LV_FS'))
 
 
 def _contract(base, folds):
-    return sig(range(6), None, [],
-               pre=[cell(k, [(2, 1)]) for k in _LV] + [cell(k, [(3, 1)]) for k in _LS] +
-               [cell(k, [(2, 1)]) for k in _ROOT] + [sponge(k) for k in SP],
-               preR=tabs(5),
-               post=[cell(k, [(2, 1)]) for k in _OUT],
-               postR=[run(cell(0, [(4, 1)]), num(0), num(folds), 1, 0), _NEXT],
+    return sig(4, 0,
+               pre=[cell(k, [(3, 1)]) for k in _LV] + [cell(k, [(4, 1)]) for k in _LS] +
+               [cell(k, [(3, 1)]) for k in _ROOT] + [sponge(k) for k in SP],
+               preR=tabs(6),
+               post=[cell(k, [(3, 1)]) for k in _OUT],
+               postR=[run(cell(0, [(5, 1)]), num(0), num(folds), 1, 0), _NEXT],
                postP=[prun(_NEXT, range(fnrules.guest_const('KECCAK_STATE')))])
 
 
