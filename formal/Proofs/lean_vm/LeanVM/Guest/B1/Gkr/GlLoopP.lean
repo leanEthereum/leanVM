@@ -73,14 +73,14 @@ theorem gl_xs_length {D : GkStepD} (h4 : ∀ c ∈ D.cs, c.length = 4) : 4 * D.c
 /-! ## The loops' body -/
 
 /-- The eight loops' body before the guarded call of the next iteration and the return. -/
-noncomputable def glLA : List Stmt := (glLoopFn 0 0).body.take 504
+noncomputable def glLA : List Stmt := (glLoopFn 0 0).body.take 499
 
 private theorem glLoop_bodyB : ∀ p < 4, ∀ o < 2,
-    stmtsEqb (glLoopFn p o).body (loopBody glLA 559 561 (glLoopName p o)) = true := by
+    stmtsEqb (glLoopFn p o).body (loopBody glLA 554 556 (glLoopName p o)) = true := by
   decide +kernel
 
 theorem glLoop_body {p o : ℕ} (hp : p < 4) (ho : o < 2) :
-    (glLoopFn p o).body = loopBody glLA 559 561 (glLoopName p o) :=
+    (glLoopFn p o).body = loopBody glLA 554 556 (glLoopName p o) :=
   stmtsEqb_sound (glLoop_bodyB p hp o ho)
 
 private theorem glLoop_paramsB : ∀ p < 4, ∀ o < 2, (glLoopFn p o).params = loopParams := by
@@ -101,14 +101,14 @@ theorem glLA_atoms : AllAtoms glLA := by
   | atom a => exact ⟨a, rfl⟩
   | _ => simp at this
 
-theorem glLA_addrS : glLA.filterMap Main.Stmt.addrS = [(.n 554, .n 524)] := by decide +kernel
+theorem glLA_addrS : glLA.filterMap Main.Stmt.addrS = [(.n 549, .n 519)] := by decide +kernel
 
 theorem glLA_allocSz : glLA.filterMap Main.Stmt.allocSz = [] := by decide +kernel
 
 theorem glLA_noLoadIte : glLA.all noLoadIte = true := by decide +kernel
 
-theorem glLA_run : Stmt.atom (.frameAddr (.n 554) (vRun 524 13)) ∈ glLA :=
-  gl_mem_of_eqb 493 (by decide +kernel)
+theorem glLA_run : Stmt.atom (.frameAddr (.n 549) (vRun 519 13)) ∈ glLA :=
+  gl_mem_of_eqb 488 (by decide +kernel)
 
 /-- The loops' loads: the record (`7`), the cursor's words (`14`), the capacity through the
 record's pointer (`13`), the eq factors (`11`) and the challenges' cells (`12`). -/
@@ -139,14 +139,14 @@ record `k + 1 + i` at the run of iteration `k + i`, its frame `i` frames on from
 noncomputable def glRecs (fs : FnId → ℕ) (cert : FnId → V → ℕ) (f : FnId) (s : Fs) (st : GkrState)
     (D : GkStepD) (p ec m k a fp : ℕ) : List E :=
   glRecW s st D p ec k a ++ (List.range (m - k)).flatMap fun i ↦
-    glRecW s st D p ec (k + 1 + i) (fp + i * fs f + cert f (.n 524))
+    glRecW s st D p ec (k + 1 + i) (fp + i * fs f + cert f (.n 519))
 
 section
 variable {f : FnId} {s : Fs} {st : GkrState} {D : GkStepD} {p ec m : ℕ}
 
 theorem glRecs_succ {k : ℕ} (hk : k < m) (a fp : ℕ) :
     glRecs fs cert f s st D p ec m k a fp = glRecW s st D p ec k a ++
-      glRecs fs cert f s st D p ec m (k + 1) (fp + cert f (.n 524)) (fp + fs f) := by
+      glRecs fs cert f s st D p ec m (k + 1) (fp + cert f (.n 519)) (fp + fs f) := by
   unfold glRecs
   congr 1
   rw [show m - k = m - (k + 1) + 1 by omega, List.range_succ_eq_map, List.flatMap_cons,
@@ -156,7 +156,7 @@ theorem glRecs_succ {k : ℕ} (hk : k < m) (a fp : ℕ) :
   · congr 1
     funext i
     rw [show k + 1 + Nat.succ i = k + 1 + 1 + i by omega,
-      show fp + Nat.succ i * fs f + cert f (.n 524) = fp + fs f + i * fs f + cert f (.n 524) by
+      show fp + Nat.succ i * fs f + cert f (.n 519) = fp + fs f + i * fs f + cert f (.n 519) by
         rw [Nat.succ_mul]; ring]
 
 theorem glRecs_length : ∀ (d k : ℕ), m - k = d → ∀ a fp,
@@ -192,18 +192,18 @@ theorem glIter_placed (hp : p < 4) (ho : o < 2) (hcl : D.cs.length = st.point.le
     (h4 : ∀ c ∈ D.cs, c.length = 4) (hlen : 2 * p + 8 * m ≤ st.point.length) (hE ec rowE : ℕ)
     {nrow : List E} (hnrow : ∃ rest, nrow = (D.st' s st 2).point ++ rest) :
     ∀ k < m, ∀ a fp rd, MemL rd (glLoopLin fs cert (glLoopName p o) s st D p m hE ec rowE nrow k a fp) →
-      ReadsAt rd (ptr (fp + cert (glLoopName p o) (.n 524))) (cellsList (glSt s st D p (k + 1))) →
+      ReadsAt rd (ptr (fp + cert (glLoopName p o) (.n 519))) (cellsList (glSt s st D p (k + 1))) →
       ∃ σ : Val, loopParams.map σ = [gen ^ k, gen ^ m, ptr hE, ptr (rowE + 2 * p),
           ptr (rowE + 42 + 2 * p)] ∧
-        (∀ x, Stmt.atom x ∈ glLA → x.Holds rd σ) ∧ σ (.n 559) = gen ^ k * gen + gen ^ m ∧
-        σ (.n 561) = gen ^ k * gen ∧ σ (.n 554) = ptr (fp + cert (glLoopName p o) (.n 524)) ∧
+        (∀ x, Stmt.atom x ∈ glLA → x.Holds rd σ) ∧ σ (.n 554) = gen ^ k * gen + gen ^ m ∧
+        σ (.n 556) = gen ^ k * gen ∧ σ (.n 549) = ptr (fp + cert (glLoopName p o) (.n 519)) ∧
         ∀ q ∈ glLA.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧
           (RegionL (glLoopLin fs cert (glLoopName p o) s st D p m hE ec rowE nrow k a fp) i ∨
-            RegionL [(fp + cert (glLoopName p o) (.n 524), cellsList (glSt s st D p (k + 1)))] i) := by
+            RegionL [(fp + cert (glLoopName p o) (.n 519), cellsList (glSt s st D p (k + 1)))] i) := by
   intro k hk a fp rd hL hrun
   set f := glLoopName p o with hf
   set Lin := glLoopLin fs cert f s st D p m hE ec rowE nrow k a fp with hLin
-  set t' := fp + cert f (.n 524) with ht'
+  set t' := fp + cert f (.n 519) with ht'
   obtain ⟨rest, rfl⟩ := hnrow
   -- the words
   have mA : (a, cellsList (glSt s st D p k)) ∈ Lin := .head _
@@ -222,7 +222,7 @@ theorem glIter_placed (hp : p < 4) (ho : o < 2) (hcl : D.cs.length = st.point.le
   -- records `k` and `k + 1`
   have erec : glRecs fs cert f s st D p ec m k a fp = glRecW s st D p ec k a ++
       (glRecW s st D p ec (k + 1) t' ++ (List.range (m - (k + 1))).flatMap fun i ↦
-        glRecW s st D p ec (k + 1 + 1 + i) (fp + fs f + i * fs f + cert f (.n 524))) := by
+        glRecW s st D p ec (k + 1 + 1 + i) (fp + fs f + i * fs f + cert f (.n 519))) := by
     rw [glRecs_succ hk]
     rfl
   have hrec' := hrec
@@ -287,12 +287,12 @@ theorem glIter_placed (hp : p < 4) (ho : o < 2) (hcl : D.cs.length = st.point.le
   have m12 : σ (.n 12) = σ (.n 4) * σ (.n 10) := hA (.mul (.n 12) (.n 4) (.n 10)) (gl_mem_of_eqb 7 (by decide +kernel))
   have l13 : LoadHolds rd (σ (.n 7)) 0 (σ (.n 13)) := hA (.load (.n 13) (.n 7) 0) (gl_mem_of_eqb 8 (by decide +kernel))
   have l14 : LoadHolds rd (σ (.n 7)) 1 (σ (.n 14)) := hA (.load (.n 14) (.n 7) 1) (gl_mem_of_eqb 9 (by decide +kernel))
-  have l554 : LoadHolds rd (σ (.n 7)) 3 (σ (.n 554)) := hA (.load (.n 554) (.n 7) 3) (gl_mem_of_eqb 494 (by decide +kernel))
-  have c557 : σ (.n 557) = word 2 0 := hA (.const (.n 557) (word 2 0)) (gl_mem_of_eqb 499 (by decide +kernel))
-  have m558 : σ (.n 558) = σ (.n 0) * σ (.n 557) := hA (.mul (.n 558) (.n 0) (.n 557)) (gl_mem_of_eqb 500 (by decide +kernel))
-  have a559 : σ (.n 559) = σ (.n 558) + σ (.n 1) := hA (.add (.n 559) (.n 558) (.n 1)) (gl_mem_of_eqb 501 (by decide +kernel))
-  have c560 : σ (.n 560) = word 2 0 := hA (.const (.n 560) (word 2 0)) (gl_mem_of_eqb 502 (by decide +kernel))
-  have m561 : σ (.n 561) = σ (.n 0) * σ (.n 560) := hA (.mul (.n 561) (.n 0) (.n 560)) (gl_mem_of_eqb 503 (by decide +kernel))
+  have l549 : LoadHolds rd (σ (.n 7)) 3 (σ (.n 549)) := hA (.load (.n 549) (.n 7) 3) (gl_mem_of_eqb 489 (by decide +kernel))
+  have c552 : σ (.n 552) = word 2 0 := hA (.const (.n 552) (word 2 0)) (gl_mem_of_eqb 494 (by decide +kernel))
+  have m553 : σ (.n 553) = σ (.n 0) * σ (.n 552) := hA (.mul (.n 553) (.n 0) (.n 552)) (gl_mem_of_eqb 495 (by decide +kernel))
+  have a554 : σ (.n 554) = σ (.n 553) + σ (.n 1) := hA (.add (.n 554) (.n 553) (.n 1)) (gl_mem_of_eqb 496 (by decide +kernel))
+  have c555 : σ (.n 555) = word 2 0 := hA (.const (.n 555) (word 2 0)) (gl_mem_of_eqb 497 (by decide +kernel))
+  have m556 : σ (.n 556) = σ (.n 0) * σ (.n 555) := hA (.mul (.n 556) (.n 0) (.n 555)) (gl_mem_of_eqb 498 (by decide +kernel))
   -- the pointers
   have P7 : σ (.n 7) = ptr (hE + 3 * k) := by
     rw [m7, m6, m5, p2, p0, ptr_add]; ring
@@ -307,11 +307,11 @@ theorem glIter_placed (hp : p < 4) (ho : o < 2) (hcl : D.cs.length = st.point.le
     rw [P7] at l14
     rw [ptr_add]
     exact loadHolds_unique l14 (by rw [ptr_add]; exact (loadHolds_mul_gen_pow _ _ _ _ _).mpr R1)
-  have P554 : σ (.n 554) = ptr t' := by
-    rw [P7] at l554
-    exact loadHolds_unique l554 (by rw [ptr_add]; exact (loadHolds_mul_gen_pow _ _ _ _ _).mpr R3)
-  refine ⟨σ, hpar, hA, by rw [a559, m558, c557, word_gen, p0, p1], by rw [m561, c560, word_gen, p0],
-    P554, fun q hq ↦ ?_⟩
+  have P549 : σ (.n 549) = ptr t' := by
+    rw [P7] at l549
+    exact loadHolds_unique l549 (by rw [ptr_add]; exact (loadHolds_mul_gen_pow _ _ _ _ _).mpr R3)
+  refine ⟨σ, hpar, hA, by rw [a554, m553, c552, word_gen, p0, p1], by rw [m556, c555, word_gen, p0],
+    P549, fun q hq ↦ ?_⟩
   -- the loads
   have hb := List.all_eq_true.mp glLA_loads q hq
   have hxl := gl_xs_length (D := D) h4
@@ -340,10 +340,10 @@ theorem glLoop_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) (hp : p < 
     CompleteAtDem fs cert κ (glLoopName p o)
       (glLoopLin fs cert (glLoopName p o) s st D p m hE ec rowE nrow 0 a)
       [1, gen ^ m, ptr hE, ptr (rowE + 2 * p), ptr (rowE + 42 + 2 * p)]
-      (fun fp rets Lout Ldem ↦ (rets = [] ∧ Lout = loopOut fs cert (glLoopName p o) 524 (glSt s st D p) m 0 fp) ∧
+      (fun fp rets Lout Ldem ↦ (rets = [] ∧ Lout = loopOut fs cert (glLoopName p o) 519 (glSt s st D p) m 0 fp) ∧
         Ldem = [])
       (fun _ _ ↦ True) (m * fs (glLoopName p o) + fs (tailKey (glLoopName p o))) := by
-  have hrun : cert (glLoopName p o) (.n 524) + 13 ≤ fs (glLoopName p o) := by
+  have hrun : cert (glLoopName p o) (.n 519) + 13 ≤ fs (glLoopName p o) := by
     have := hfit _ _ (glLoop_find p o hp ho) _ _ _ (by
       rw [glLoop_body hp ho, loopBody]
       exact mem_blockAtoms (List.mem_append_left _ glLA_run))
@@ -375,7 +375,7 @@ theorem glLoop_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) (hp : p < 
     obtain ⟨q, hq, h1, h2⟩ := hi
     simp only [glLoopLin, List.mem_cons, List.not_mem_nil, or_false] at hq
     have hl := glRecs_length (fs := fs) (cert := cert) (f := glLoopName p o) (s := s) (st := st) (D := D)
-      (p := p) (ec := ec) (m := m) (m - (k + 1)) (k + 1) rfl (fp + cert (glLoopName p o) (.n 524))
+      (p := p) (ec := ec) (m := m) (m - (k + 1)) (k + 1) rfl (fp + cert (glLoopName p o) (.n 519))
       (fp + fs (glLoopName p o))
     have hl0 := glRecs_length (fs := fs) (cert := cert) (f := glLoopName p o) (s := s) (st := st) (D := D)
       (p := p) (ec := ec) (m := m) (m - k) k rfl a fp

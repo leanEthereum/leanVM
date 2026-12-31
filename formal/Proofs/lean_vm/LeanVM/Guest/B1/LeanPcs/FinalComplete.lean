@@ -184,7 +184,7 @@ structure FinalMem (rd : Reader) (W : FinalWords) : Prop where
   fs : LoadHolds rd W.lv lvFs W.fs0
   cur : LoadHolds rd W.lv lvCursor W.cur
   claim : LoadHolds rd W.lv lvClaim W.claim
-  rootLo : LoadHolds rd W.lv lvRootLo (W.r0 * y⁻¹ + W.r1 * y)
+  rootLo : LoadHolds rd W.lv lvRootLo (W.r0 + W.r1 * y)
   rootHi : LoadHolds rd W.lv lvRootHi W.r2
   grind : LoadHolds rd W.ls lsGrind (gen ^ W.bits)
   sqz : LoadHolds rd W.ls lsSqz (gen ^ W.sq)

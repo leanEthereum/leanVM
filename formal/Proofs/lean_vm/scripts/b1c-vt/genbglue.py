@@ -1,8 +1,8 @@
 # usage: python3 -I genbglue.py > ../../LeanVM/Guest/B1/Tables/VtC/BGlueGen.lean
-# verify_tables' bus sides outside the selectors: one lemma per slice, `vtB_glue0` on, and `vtBCuts`, the
-# lengths of the slices and of the selectors' windows between them, in order; in a slice, the statements beyond evaluation by kind (reads of the cursor, fp_w, claim_pool,
-# block_index_mle and gkr_leaves; the KECCAKs), the others (stores, dispatches, calls), the KECCAKs' rate
-# cells' top limbs and the state their capacity cells are taken as hypotheses.
+# verify_tables' bus sides outside the selectors: one lemma per slice, `vtB_glue0` on, and `vtBCuts`, the lengths of the
+# slices and of the selectors' windows between them, in order. In a slice, the statements beyond evaluation go by kind:
+# the reads of the cursor, fp_w, claim_pool, block_index_mle and gkr_leaves, and the KECCAKs; the others (stores,
+# dispatches, calls), the KECCAKs' rate cells' top limbs and the state their capacity cells hold are hypotheses.
 import re, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vtflat
