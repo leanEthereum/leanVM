@@ -72,7 +72,7 @@ def keccakAgree (f : LeanVM.Core.Fn) (c : CompiledFunction) : Bool := Id.run do
   let mut off : Std.HashMap LeanVM.Core.V Nat := {}
   for ((vs, ka), (cs, ki)) in as.zip is do
     if ka != ki || vs.isEmpty then return false
-    let cs := cs (vs.length - 17)
+    let cs := cs (vs.length - 13)
     if vs.length != cs.length then return false
     for (v, k) in vs.zip cs do
       match off[v]? with
