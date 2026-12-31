@@ -12,7 +12,7 @@ use isa::{KeccakFlags, Op, Stats};
 use primitives::field::F192;
 use std::time::Instant;
 
-/// The largest scale, as a log of rows and cells, at each depth: depth 1 fits a 24 GiB worker at rate 4.
+/// The largest scale, as a log of rows and cells, at each depth: depth 1 stays within a campaign worker's memory limit at every rate.
 fn max_log(depth: u8) -> usize {
     match depth {
         0 => 14,
