@@ -28,7 +28,7 @@ theorem claimCall (h : VerifyBusBalancePre a s0 L pub m0) (hclaim : PushClaimSpe
     (hc : t.pc = Labels.label NativeRustcVmX64.Vm.PushClaim.entryLabel ∧ retOf t.data = next)
     (hts : TStateAt t.data.dmem (reg m0 .rdi) a s) (hxs : ClaimsWAt t.data.dmem (reg m0 .r8) xs)
     (hcap : xs.size < claimCap) (hpt : EWsAt t.data.dmem (loc m0 2368) pt.toList) (hp : pt.size ≤ 63)
-    (hj : j ≤ 30) (ho₁ : 88 ≤ o) (ho₂ : o + 24 ≤ 7264) (hv : EWAt t.data.dmem (loc m0 o) v)
+    (hj : j ≤ 30) (ho₁ : 88 ≤ o) (ho₂ : o + 24 ≤ 7072) (hv : EWAt t.data.dmem (loc m0 o) v)
     (edi : reg t.data .rdi = reg m0 .r8) (esi : (reg t.data .rsi).toNat = id)
     (edx : reg t.data .rdx = loc m0 2368) (ecx : reg t.data .rcx = (min j pt.size).toUInt64.toBitVec)
     (e8 : reg t.data .r8 = loc m0 o) {R : MachineState → Prop}
@@ -39,7 +39,7 @@ theorem claimCall (h : VerifyBusBalancePre a s0 L pub m0) (hclaim : PushClaimSpe
       KeepIv claimIv m0 t.data.dmem u.dmem → Eventually (step1 Host.exe) R ⟨u, next⟩) :
     Eventually (step1 Host.exe) R t := by
   have hS := pre_stack h
-  have hle : 7264 - 80 + pushClaimStack ≤ NN := le_pc
+  have hle : 7072 - 80 + pushClaimStack ≤ NN := le_pc
   have en : (reg t.data .rcx).toNat = min j pt.size := by rw [ecx, toNat_u64 (by omega)]
   have he : SliceOk t.data (reg t.data .rdx) (reg t.data .rcx) pushClaimStack := by
     unfold SliceOk
@@ -83,10 +83,10 @@ theorem pushBlock (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0) (
     (hdi : S.reg .rdi = some (.load 0 112 8)) (hsi : S.reg .rsi = some (.lit id))
     (hdx : S.reg .rdx = some (.reg .r12)) (hcx : S.reg .rcx = some len)
     (h8 : S.reg .r8 = some (.ptr 0 o)) (hid : id < 2 ^ 64) (hj : j ≤ 30)
-    (ho₁ : 88 ≤ o) (ho₂ : o + 24 ≤ 7264) {w sp pt tv mem : Array EW} {beta mf bf v : EW}
+    (ho₁ : 88 ≤ o) (ho₂ : o + 24 ≤ 7072) {w sp pt tv mem : Array EW} {beta mf bf v : EW}
     {s : TState} {xs : Array ColumnClaimW} {d : MachineData} (A : ClSt a L m0 w sp pt tv mem beta mf bf s xs d)
     (hs : xs.size < claimCap) (hv : EWAt d.dmem (loc m0 o) v)
-    (hlen : len.eval (frameEnv m0 d 7264 [] (fun _ ↦ 0) (Host.addrOf (k + i + b.length)).toBitVec) =
+    (hlen : len.eval (frameEnv m0 d 7072 [] (fun _ ↦ 0) (Host.addrOf (k + i + b.length)).toBitVec) =
       (min j pt.size).toUInt64.toBitVec)
     (next : ∀ d', ClSt a L m0 w sp pt tv mem beta mf bf s (xs.push ⟨id, pt.extract 0 j, v⟩) d' →
       boolRet d' = 1 → Eventually (step1 Host.exe) (Goal a s0 L pub m0) ⟨d', Host.addrOf (k + i')⟩) :
@@ -135,7 +135,7 @@ section
 variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {pub : Vector UInt64 4} {m0 : MachineData} {k : Nat}
 
 theorem scalarGot (h : VerifyBusBalancePre a s0 L pub m0) {N o n : Nat} {t : MachineData}
-    (hf : St m0 80 t) (hn : 7264 - 80 + N ≤ NN) (ho : o + n ≤ 7264) :
+    (hf : St m0 80 t) (hn : 7072 - 80 + N ≤ NN) (ho : o + n ≤ 7072) :
     GotAt t N [(reg m0 .rdi, tstateBytes), (a.addr, a.size), (loc m0 o, n), (rcAddr, 192)] ["memcpy"] := by
   refine cal_got h hf (by decide) hn (by decide) fun l hl b hb ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
@@ -149,7 +149,7 @@ theorem keepOne (h : VerifyBusBalancePre a s0 L pub m0) {ivs : List (Nat × Nat)
     (hf : St m0 80 x)
     (hs : NativeRustcVm.SameOutside x.dmem u.dmem
       (fun q ↦ InRange (stackBelow x readScalarStack) readScalarStack q ∨ LocalT m0 416 32 q))
-    (hle : ivs.all (fun p ↦ decide (p.2 ≤ 7264)) = true)
+    (hle : ivs.all (fun p ↦ decide (p.2 ≤ 7072)) = true)
     (hge : ivs.all (fun p ↦ decide (80 ≤ p.1)) = true)
     (hdis : ivs.all (fun p ↦ decide (p.2 ≤ 416) || decide (416 + 32 ≤ p.1)) = true) :
     KeepIv ivs m0 x.dmem u.dmem :=
@@ -157,8 +157,8 @@ theorem keepOne (h : VerifyBusBalancePre a s0 L pub m0) {ivs : List (Nat × Nat)
 
 /-- The claims kept by a call writing its stack, a local and the transcript. -/
 theorem clKeepRead (h : VerifyBusBalancePre a s0 L pub m0) {d d' : Mem 64} {st : MachineData}
-    (hsp : rspOf st = loc m0 80) {N : Nat} (hle : 7264 - 80 + N ≤ NN) {o n : Nat}
-    (hon : o + n ≤ 7264)
+    (hsp : rspOf st = loc m0 80) {N : Nat} (hle : 7072 - 80 + N ≤ NN) {o n : Nat}
+    (hon : o + n ≤ 7072)
     (hsame : NativeRustcVm.SameOutside d d' (fun q ↦ InRange (stackBelow st N) N q ∨ LocalT m0 o n q))
     {xs : Array ColumnClaimW} (hcl : ClaimsWAt d (reg m0 .r8) xs) : ClaimsWAt d' (reg m0 .r8) xs := by
   refine NativeRustcVm.Tables.ClaimsWAt.of_same hcl (Same.of_sameOutside hsame fun j hj hj' ↦ ?_)
@@ -184,7 +184,7 @@ theorem readOne (h : VerifyBusBalancePre a s0 L pub m0) (hspec : ReadOneSpec a)
         (fun q ↦ InRange (stackBelow t.data readScalarStack) readScalarStack q ∨ LocalT m0 416 32 q) →
       (∀ r, calleeSaved r = true → reg u r = reg t.data r) →
       Eventually (step1 Host.exe) R ⟨u, next⟩) : Eventually (step1 Host.exe) R t := by
-  have hle : 7264 - 80 + readScalarStack ≤ NN := le_rs
+  have hle : 7072 - 80 + readScalarStack ≤ NN := le_rs
   refine callF h (c := 80) (Nc := readScalarStack) (lo := 416) (len := 32) (by decide) hle (by decide)
     (X := LocalT m0 416 32) (fun _ hx ↦ hx.elim .inr (fun ht ↦ .inl (.inl ht)))
     (hspec s) hf hpc ?_ ?_ fun u hu hq he hk ↦ ?_

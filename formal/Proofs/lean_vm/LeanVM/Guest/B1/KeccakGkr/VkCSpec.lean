@@ -38,7 +38,7 @@ def vkEvL : List Stmt := vkT.filter fun s ↦ !pinB s
 /-- `verify_keccak`'s number of parameters. -/
 abbrev vkNParams : ℕ := 10
 
-theorem vk_chk : Fwd.chk vkNParams vkEvL = some 3990 := by decide +kernel
+theorem vk_chk : Fwd.chk vkNParams vkEvL = some 4299 := by decide +kernel
 
 /-- The stores of the body. -/
 def vkSt : List Atom := storesOf vkNParams vkEvL

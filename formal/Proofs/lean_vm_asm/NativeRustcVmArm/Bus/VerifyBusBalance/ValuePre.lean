@@ -14,14 +14,14 @@ public section
 
 abbrev memoryLow (L : LayoutW) (pt : Array EW) := pt.extract 0 L.logMemory
 abbrev bytecodeLow (L : LayoutW) (pt : Array EW) := pt.extract 0 L.logBytecode
-abbrev busPointBuf (m0 : MachineData) := off m0.regs.X3.toBitVec 368072
-abbrev busPointValue (m0 : MachineData) := off m0.regs.X3.toBitVec 369688
+abbrev busPointBuf (m0 : MachineData) := off m0.regs.X3.toBitVec 366920
+abbrev busPointValue (m0 : MachineData) := off m0.regs.X3.toBitVec 368536
 
 /-- Read-only frame values needed by the claims, the bytecode point, and three sides. -/
 structure ClaimInputs (m0 : MachineData) (L : LayoutW) (sp w pt tv : Array EW) (beta : EW)
     (d : Mem 64) : Prop where
   push : BusLayoutWAt d (loc m0 104) (pushL L)
-  pull : BusLayoutWAt d (loc m0 1644) (pullL L)
+  pull : BusLayoutWAt d (loc m0 1640) (pullL L)
   count : BusLayoutWAt d (loc m0 2072) (countL L)
   slotAt : NativeRustcVm.EWsAt d (loc m0 3056) sp.toList
   sp_size : sp.size = 4
@@ -84,9 +84,9 @@ structure AtFinal [Labels] (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW
   x20 : m.regs.getXReg .X20 = m0.regs.X1
   x22 : (m.regs.getXReg .X22).toNat = pt.size
   x23 : (m.regs.getXReg .X23).toBitVec = loc m0 3616
-  x24 : (m.regs.getXReg .X24).toBitVec = off m0.regs.X3.toBitVec 366480
+  x24 : (m.regs.getXReg .X24).toBitVec = off m0.regs.X3.toBitVec 365328
   x26 : (m.regs.getXReg .X26).toBitVec = loc m0 5128
-  x29 : m.regs.getXReg .X29 = 101800
+  x29 : m.regs.getXReg .X29 = 101480
 
 end
 

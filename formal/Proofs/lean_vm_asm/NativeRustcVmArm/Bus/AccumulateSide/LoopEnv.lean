@@ -74,7 +74,7 @@ theorem tableLayoutWord (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < bl.leng
 
 abbrev tablePaddingGuard : SBool :=
   (SBool.ite (.not (.cmp .ult .W64 (.bin .add .W64 (.reg .X28) (.reg .X29)) (.reg .X29)))
-    (.not (.cmp .ult .W64 (.bin .add .W64 (.reg .X28) (.reg .X29)) (.lit 256))) (.lit true)).not
+    (.not (.cmp .ult .W64 (.bin .add .W64 (.reg .X28) (.reg .X29)) (.lit 255))) (.lit true)).not
 
 theorem tablePaddingGuard_ok {env : Env} {o : Nat} (ho : o < 6)
     (hstart : env.regs .X29 = (tableWord o 2).toBitVec)

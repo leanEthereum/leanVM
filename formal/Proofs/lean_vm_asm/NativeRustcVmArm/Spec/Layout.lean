@@ -47,7 +47,7 @@ crate's structs as `NativeRustcVm.Layout`'s representations (`LayoutWAt`, `FormB
 - `insertion_sort(order, |i, j| …)` (X0, X1; the closure's `sizes` X2, X3): `insertionSort`.
 - `stack_offsets(sizes, offsets)` (X0, X1; X2, X3; rustc dropped `n ≤ 106`): `stackOffsets`, or
   `None` when `offsets` is shorter or the blocks do not fit a `u64` (`OffsetsFit`).
-- `column_kappas(out, log_memory, log_bytecode, heights)` (X0 the `[usize; 261]`; X1; X2; X3):
+- `column_kappas(out, log_memory, log_bytecode, heights)` (X0 the `[usize; 260]`; X1; X2; X3):
   `columnKappas`.
 - `placements_of(kappas, placements)` (the 24-byte `Option<(usize, usize)>` result at X0; X1, X2;
   every `kappa ≤ 36`, as `build_layout` gives): `placementsOf`, always `Some` (tag `1`, the stack's
@@ -91,17 +91,17 @@ def layoutWPlacementStack : Nat := 0
 def stackPointStack : Nat := 16 + selectorPointStack
 /-- `insertion_sort` uses no stack. -/
 def insertionSortStack : Nat := 0
-/-- The stack `stack_offsets` uses: 64 bytes of saved registers and 848 bytes of locals
+/-- The stack `stack_offsets` uses: 64 bytes of saved registers and 784 bytes of locals
 (`memset`, `insertion_sort` and `bit_length` use none). -/
-def stackOffsetsStack : Nat := 64 + 848 + insertionSortStack + bitLengthStack
+def stackOffsetsStack : Nat := 64 + 784 + insertionSortStack + bitLengthStack
 /-- `column_kappas` uses no stack. -/
 def columnKappasStack : Nat := 0
-/-- The stack `placements_of` uses: 80 bytes of saved registers, 4208 bytes of locals,
+/-- The stack `placements_of` uses: 80 bytes of saved registers, 4432 bytes of locals,
 and `stack_offsets`'s stack. -/
-def placementsOfStack : Nat := 80 + 4208 + stackOffsetsStack
-/-- The stack `build_layout` uses: 96 bytes of saved registers, 1696 bytes of locals, and
+def placementsOfStack : Nat := 80 + 4432 + stackOffsetsStack
+/-- The stack `build_layout` uses: 96 bytes of saved registers, 2112 bytes of locals, and
 `placements_of`'s stack. -/
-def buildLayoutStack : Nat := 96 + 1696 + placementsOfStack
+def buildLayoutStack : Nat := 96 + 2112 + placementsOfStack
 /-- The stack `read_announced_sizes` uses: its 288-byte frame and `read_scalars`' or
 `build_layout`'s. -/
 def readAnnouncedSizesStack : Nat := 288 + max readScalarsStack buildLayoutStack
@@ -237,11 +237,11 @@ def InsertionSortPost (m m' : MachineData) : Prop :=
       (natsOf m m.regs.X0 m.regs.X1.toNat))) ∧
     Changes m m' insertionSortStack o (8 * m.regs.X1.toNat) ∧ Saved m m'
 
-/-- `stack_offsets`' precondition: at most `106` sizes (X0, X1), the offsets (X2, X3) apart. -/
+/-- `stack_offsets`' precondition: at most `98` sizes (X0, X1), the offsets (X2, X3) apart. -/
 def StackOffsetsPre (m : MachineData) : Prop :=
   let a := m.regs.X0.toBitVec; let n := 8 * m.regs.X1.toNat
   let o := m.regs.X2.toBitVec; let k := 8 * m.regs.X3.toNat
-  StackOk m stackOffsetsStack ∧ m.regs.X1.toNat ≤ 106 ∧ Readable m a n ∧
+  StackOk m stackOffsetsStack ∧ m.regs.X1.toNat ≤ 98 ∧ Readable m a n ∧
     OffStack m a n stackOffsetsStack ∧ Readable m o k ∧ OffStack m o k stackOffsetsStack ∧
     Apart a n o k
 
@@ -255,7 +255,7 @@ def StackOffsetsPost (m m' : MachineData) : Prop :=
     else m'.regs.X0 = 0) ∧
     Changes m m' stackOffsetsStack o (8 * m.regs.X3.toNat) ∧ Saved m m'
 
-/-- `column_kappas`' precondition: the output's `261` words at X0, the six heights at X3, the
+/-- `column_kappas`' precondition: the output's `260` words at X0, the six heights at X3, the
 keccak table's `+ qkeccakSlotBits` not wrapping. -/
 def ColumnKappasPre (m : MachineData) : Prop :=
   let o := m.regs.X0.toBitVec; let h := m.regs.X3.toBitVec
@@ -273,7 +273,7 @@ def ColumnKappasPost (m m' : MachineData) : Prop :=
 /-- `placements_of`'s result, an `Option<(usize, usize)>`: its tag, the two values. -/
 def placementsRetBytes : Nat := 24
 
-/-- `placements_of`'s precondition: the result at X0, the `261` log-sizes at X1, each at most `36`,
+/-- `placements_of`'s precondition: the result at X0, the `260` log-sizes at X1, each at most `36`,
 the placements at X2. -/
 def PlacementsOfPre (m : MachineData) : Prop :=
   let o := m.regs.X0.toBitVec; let k := m.regs.X1.toBitVec; let p := m.regs.X2.toBitVec

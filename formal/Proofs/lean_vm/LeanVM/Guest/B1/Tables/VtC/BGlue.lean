@@ -143,7 +143,8 @@ theorem vtB_keccakAt {rate cap outs : List V} (hl : args.length = 16) (n : ℕ)
     (hr : rate.length = 8) (ho : outs.length = 13) (hk : ∀ v ∈ rate, (vtσ rd wo args v).limb 2 = 0)
     {S : KeccakState} (hc : cap.map (vtσ rd wo args) = capOf S) :
     VSH (coreProgram.Rel rd) rd (vtσ rd wo args) (.atom (.keccak (rate ++ cap) outs fsFlags)) :=
-  VerifySub.keccakA_complete hr ho (vt_goodAt (rd := rd) (w := wo) hl n _ heq) hk hc
+  VerifySub.keccakA_complete (by simpa [hr, capOf] using congrArg List.length hc) ho
+    (vt_goodAt (rd := rd) (w := wo) hl n _ heq) (VerifySub.evenCells_of hr hk hc)
 
 /-- **A stream read, complete.** -/
 theorem vtc_fsNext (hl : args.length = 16) {cur : V} {off b pos : ℕ}
