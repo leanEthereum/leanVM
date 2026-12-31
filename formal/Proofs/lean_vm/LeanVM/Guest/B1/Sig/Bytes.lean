@@ -207,6 +207,14 @@ theorem cellNat_eOfNat192 {n : Nat} (h : n < 2 ^ 128) : cellNat (eOfNat192 n) = 
 
 /-! ## The word of a number -/
 
+/-- The word of three limbs' numbers. -/
+theorem ofLimbs_ofBits {a b : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (c : ℕ) :
+    E.ofLimbs (K.ofBits a) (K.ofBits b) (K.ofBits c) = eOfNat192 (a + 2 ^ 64 * (b + 2 ^ 64 * c)) := by
+  have e1 : (a + 2 ^ 64 * (b + 2 ^ 64 * c)) % 2 ^ 64 = a := by omega
+  have e2 : (a + 2 ^ 64 * (b + 2 ^ 64 * c)) / 2 ^ 64 % 2 ^ 64 = b := by omega
+  have e3 : (a + 2 ^ 64 * (b + 2 ^ 64 * c)) / 2 ^ 128 = c := by omega
+  rw [eOfNat192, ← K.ofBits_mod (a + _), ← K.ofBits_mod ((a + _) / 2 ^ 64), e1, e2, e3]
+
 /-- The bytes of the word of `n`. -/
 theorem toBytes_eOfNat192 (n : ℕ) : E.toBytes (eOfNat192 n) = leBytes n 24 := by
   have h (m : ℕ) : K.toBytes (K.ofBits m) = leBytes m 8 := by
