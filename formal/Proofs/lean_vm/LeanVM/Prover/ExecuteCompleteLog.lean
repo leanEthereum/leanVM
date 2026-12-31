@@ -285,8 +285,7 @@ def Decodable : LeanIsaInstruction → Prop
   | .setConstant o _ => IsOff o
   | .deref o1 o2 o3 => IsOff o1 ∧ IsOff o2 ∧ IsOff o3
   | .jump c d f => IsOff c ∧ IsOff d ∧ IsOff f
-  | .keccak om otail ob8 ocap oout ox _ =>
-    (∀ c, IsOff (keccakInputCellOffset om otail ob8 ocap ox c)) ∧ IsOff oout
+  | .keccak om ocap oout _ => (∀ c, IsOff (keccakInputCellOffset om ocap c)) ∧ IsOff oout
 
 /-- Every offset of an `Op` is below `maxCells`. -/
 def OpSmall : Op → Prop
@@ -315,7 +314,7 @@ theorem optMapM_isSome {α β : Type} (f : α → Option β) :
 theorem decode_small {ins : LeanIsaInstruction} {op : Op} (h : decode ins = some op) :
     OpSmall op := by
   cases ins with
-  | keccak om otail ob8 ocap oout ox flags =>
+  | keccak om ocap oout flags =>
     simp only [decode, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at h
     obtain ⟨l, hl, k, hk, rfl⟩ := h
@@ -334,10 +333,10 @@ theorem decode_small {ins : LeanIsaInstruction} {op : Op} (h : decode ins = some
 theorem decode_complete {ins : LeanIsaInstruction} (h : Decodable ins) :
     ∃ op, decode ins = some op := by
   cases ins with
-  | keccak om otail ob8 ocap oout ox flags =>
+  | keccak om ocap oout flags =>
     obtain ⟨hin, hout⟩ := h
     obtain ⟨l, hl⟩ := Option.isSome_iff_exists.mp (optMapM_isSome
-      (fun c ↦ offOf (keccakInputCellOffset om otail ob8 ocap ox c)) (List.finRange 17)
+      (fun c ↦ offOf (keccakInputCellOffset om ocap c)) (List.finRange 13)
       fun c _ ↦ Option.isSome_iff_exists.mpr (offOf_complete (hin c)))
     obtain ⟨k, hk⟩ := offOf_complete hout
     exact ⟨_, by
