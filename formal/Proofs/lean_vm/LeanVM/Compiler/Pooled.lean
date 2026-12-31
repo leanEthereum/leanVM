@@ -32,7 +32,7 @@ statements) and the trace's allocations:
   window of the padding run, a buffer's run) are named otherwise than as one cell read, so they
   stay, and stay consecutive;
 * every other statement names it only as one cell it reads (an operand, a pointer, a branch's
-  condition, a selector, a call's argument, a KECCAK message cell `m0..m3` or `b8`), never as a
+  condition, a selector, a call's argument, a KECCAK message word), never as a
   destination, a cell of a run, a returned value or a parameter, nor as the source of a copy into
   a sponge run (`Kind.joined`), whose copies are dropped only when their sources lie in
   consecutive cells;
@@ -112,8 +112,8 @@ def atom (s : PoolScan) : Atom → PoolScan
   | .rangeCheck x y t1 t2 k => (s.rds [x, k]).oths [y, t1, t2]
   | .keccak ins outs _ =>
       let ix := ins.zipIdx
-      let s := s.rds (ix.filterMap fun (v, i) => if i < 4 || i == 8 then some v else none)
-      (s.oths (ix.filterMap fun (v, i) => if i < 4 || i == 8 then none else some v)).oths outs
+      let s := s.rds (ix.filterMap fun (v, i) => if i < 9 then some v else none)
+      (s.oths (ix.filterMap fun (v, i) => if i < 9 then none else some v)).oths outs
   | .frameAddr p run => s.oths (p :: run)
   | .hint h => s.oths h.vals
   | .touch t p => (s.rd p).oth t

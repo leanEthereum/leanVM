@@ -24,7 +24,7 @@ right before `F`, it takes the cell of the other value (its partner) if that one
 and the copy, its two values in one cell, emits nothing. `markJoinedLines` rewrites the trace so that placement does this:
 
 * **run splitting**: a `Kind.cell` run is cut into the segments some statement needs in
-  consecutive cells (a KECCAK's tail, cap and output runs, an `addr` run, a hint's destination);
+  consecutive cells (a KECCAK's cap and output runs, an `addr` run, a hint's destination);
   a run under a windows hint (`at` folded into its destination), or with a need across runs,
   stays whole;
 * **merges**: a segment (or one value placement takes from a pool: a `const`, `add`, `load`, or a
@@ -223,8 +223,7 @@ def within (parent : Array Nat) (outer : Nat) : Nat → Nat → Bool
 /-- The runs of values a statement needs in consecutive cells, and the values whose whole run it
 needs (a windows hint writes from before its first value). -/
 def needRuns : Atom → List (List V) × List V
-  | .keccak ins outs _ => ([(ins.drop 4).take 4, (ins.drop 9).take 4, (ins.drop 13).take 2, (ins.drop 15).take 2,
-      outs], [])
+  | .keccak ins outs _ => ([(ins.drop 9).take 4, outs], [])
   | .frameAddr _ run => ([run], [])
   | .hint h =>
     match h with
