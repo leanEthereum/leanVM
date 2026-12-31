@@ -58,6 +58,8 @@ mod encode;
 mod gathered;
 mod kernels;
 mod layers;
+#[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
+mod neon;
 mod openings;
 mod plan;
 mod scratch;

@@ -4,6 +4,9 @@
 use core::arch::x86_64::__m512i;
 use primitives::field::F64;
 
+#[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
+use crate::ntt::neon;
+
 /// Visit every row group of a fused multi-layer block.
 ///
 /// ```text
@@ -21,7 +24,7 @@ use primitives::field::F64;
 /// - A source, when given, is a separate buffer of the block's length, cut the same way.
 /// - With no source, a group is read in place.
 #[inline(always)]
-fn fused_rows<const N: usize>(
+pub(super) fn fused_rows<const N: usize>(
     block: &mut [F64],
     src: Option<&[F64]>,
     stride_rows: usize,
@@ -157,7 +160,33 @@ pub(super) fn butterfly_interleaved_fused_3layer(
         // SAFETY: this code is compiled only where PCLMULQDQ and AVX2 (and VPCLMULQDQ when enabled) are present.
         unsafe { sweep(block, src, t, eighth, num_ntts) }
     }
+    #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
+    {
+        #[inline]
+        #[target_feature(enable = "neon,aes")]
+        fn sweep(block: &mut [F64], src: Option<&[F64]>, t: &[F64; 7], eighth: usize, num_ntts: usize) {
+            neon::fused_sweep::<8, 7>(
+                block,
+                src,
+                eighth,
+                num_ntts,
+                t,
+                #[inline(always)]
+                |v, t| {
+                    radix8_schedule(
+                        #[inline(always)]
+                        |top, bot, k| neon::butterfly_regs(v, top, bot, t[k]),
+                    );
+                },
+                #[inline(always)]
+                |src, rows| radix8_butterflies(src, rows, t),
+            );
+        }
+        // SAFETY: the aes target feature is enabled at compile time, and NEON is in the aarch64 baseline.
+        unsafe { sweep(block, src, t, eighth, num_ntts) }
+    }
     #[cfg(not(any(
+        all(target_arch = "aarch64", target_feature = "aes"),
         all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"),
         all(target_arch = "x86_64", target_feature = "pclmulqdq", target_feature = "avx2")
     )))]
@@ -286,7 +315,33 @@ pub(super) fn butterfly_interleaved_fused_2layer(
         // SAFETY: as in `butterfly_interleaved_fused_3layer`.
         unsafe { sweep(block, src, t, quarter, num_ntts) }
     }
+    #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
+    {
+        #[inline]
+        #[target_feature(enable = "neon,aes")]
+        fn sweep(block: &mut [F64], src: Option<&[F64]>, t: &[F64; 3], quarter: usize, num_ntts: usize) {
+            neon::fused_sweep::<4, 3>(
+                block,
+                src,
+                quarter,
+                num_ntts,
+                t,
+                #[inline(always)]
+                |v, t| {
+                    radix4_schedule(
+                        #[inline(always)]
+                        |top, bot, k| neon::butterfly_regs(v, top, bot, t[k]),
+                    );
+                },
+                #[inline(always)]
+                |src, rows| radix4_butterflies(src, rows, t),
+            );
+        }
+        // SAFETY: as in `butterfly_interleaved_fused_3layer`.
+        unsafe { sweep(block, src, t, quarter, num_ntts) }
+    }
     #[cfg(not(any(
+        all(target_arch = "aarch64", target_feature = "aes"),
         all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"),
         all(target_arch = "x86_64", target_feature = "pclmulqdq", target_feature = "avx2")
     )))]
@@ -441,15 +496,12 @@ fn butterfly_lanes_neon(top: &mut [F64], bot: &mut [F64], twiddle: u64) -> usize
 #[target_feature(enable = "neon,aes")]
 fn butterfly_lanes_neon_8(top: &mut [F64], bot: &mut [F64], twiddle: u64) {
     use core::arch::aarch64::*;
-    use primitives::field::gf2_64::aarch64::{pmull, pmull_hi, reduce_pair_pmull4};
     use primitives::{load_at, store_at};
 
     let v: [uint64x2_t; 4] = std::array::from_fn(|i| load_at(bot, 2 * i));
     let tw = vdupq_n_u64(twiddle);
     for i in 0..4 {
-        // SAFETY: the function carries the aes target feature the helpers need.
-        let prod = unsafe { reduce_pair_pmull4(pmull(vgetq_lane_u64::<0>(v[i]), twiddle), pmull_hi(v[i], tw)) };
-        let new_u = veorq_u64(load_at(top, 2 * i), prod);
+        let new_u = neon::mul_xor(load_at(top, 2 * i), v[i], tw);
         store_at(top, 2 * i, new_u);
         store_at(bot, 2 * i, veorq_u64(v[i], new_u));
     }
@@ -478,7 +530,6 @@ fn transpose_butterfly_lanes_neon(top: &mut [F64], bot: &mut [F64], twiddle: u64
 #[target_feature(enable = "neon,aes")]
 fn transpose_butterfly_lanes_neon_8(top: &mut [F64], bot: &mut [F64], twiddle: u64) {
     use core::arch::aarch64::*;
-    use primitives::field::gf2_64::aarch64::{pmull, pmull_hi, reduce_pair_pmull4};
     use primitives::{load_at, store_at};
 
     let u: [uint64x2_t; 4] = std::array::from_fn(|i| load_at(top, 2 * i));
@@ -486,10 +537,8 @@ fn transpose_butterfly_lanes_neon_8(top: &mut [F64], bot: &mut [F64], twiddle: u
     let tw = vdupq_n_u64(twiddle);
     for i in 0..4 {
         let s = veorq_u64(u[i], v[i]);
-        // SAFETY: the function carries the aes target feature the helpers need.
-        let prod = unsafe { reduce_pair_pmull4(pmull(vgetq_lane_u64::<0>(s), twiddle), pmull_hi(s, tw)) };
         store_at(top, 2 * i, s);
-        store_at(bot, 2 * i, veorq_u64(v[i], prod));
+        store_at(bot, 2 * i, neon::mul_xor(v[i], s, tw));
     }
 }
 
