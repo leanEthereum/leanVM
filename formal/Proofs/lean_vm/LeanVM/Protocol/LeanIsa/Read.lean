@@ -235,7 +235,7 @@ theorem column_spare (c : Col) (h : IsSpare c) (x : Fin (2 ^ s.τ 5)) :
     have hr : Verifier.keccakRunWords = 27 := by decide
     have hs : Verifier.qkeccakSlots = 50 := by decide
     have h' := h.2
-    simp only [qSlot, Verifier.wholeSlot, hr, hs, if_pos h']
+    simp only [qSlot, Verifier.wholeSlot, hr, hs]
     split_ifs <;> omega
   rw [← hw]
   exact column_whole prog s q c h.isVirtual (by have := h.2; omega) x

@@ -914,8 +914,7 @@ theorem qSlot_spare {c : Col} (h : IsSpare c) :
       50) = c.2.val
   unfold spareColumn
   have h' := h.2
-  rw [if_pos h']
-  omega
+  split_ifs <;> omega
 
 /-- `QKECCAK` of a witness (`crates/lean_vm_core/src/keccak.rs`, `cpu/layout.rs`): slot
 `l < 25` of step `x` is input lane `l` of row `x`, slot `25 + l` lane `l` of its state after

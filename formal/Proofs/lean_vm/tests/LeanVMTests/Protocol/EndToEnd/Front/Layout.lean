@@ -65,17 +65,10 @@ def s₃ : Sizes := ⟨18, by decide, ![3, 200000, 17, 0, 65, 5]⟩
 #guard decide ((verifierLayout prog4 s₃).placements = (verifierLayout prog4 s₂).placements)
 #guard decide (LayoutOk s₁)
 
-/-- The placement the instance gives a column: none for a derived column; for an input lane or a
-column riding a spare slot, the column of `QKECCAK`'s block at its slot (input lane `l`, the
-table's column `18 + l`: `l`; the `KECCAK` table's columns `0 … 13`: `50 … 63`, written out here
-rather than read off `qSlot`); otherwise its block's offset. -/
+/-- The placement the instance gives a column: none for a virtual column (an output or input
+word); otherwise its block's offset. -/
 def instancePlacement (prog : LeanIsaProgram) (s : Sizes) (c : Col) : Option Placement :=
-  if IsDerived c then none
-  else if h : IsVirtual c then
-    let slot := if c.2.val < 14 then 50 + c.2.val else c.2.val - 18
-    some
-      { variableCount := s.τ 5,
-        index := (blocks prog s).offset (keccakBlock prog s) + slot * 2 ^ s.τ 5 }
+  if h : IsVirtual c then none
   else some { variableCount := kappa prog s c, index := (blocks prog s).offset (blockOf c h) }
 
 /-- The verifier's placement of every column agrees with the instance's. -/
@@ -95,11 +88,11 @@ example (c : Col) (h : ¬ IsVirtual c) :
       { variableCount := kappa prog4 s₂ c, index := (blocks prog4 s₂).offset (blockOf c h) } :=
   placement_committed prog4 s₂ c h
 
-example (c : Col) (h : IsDerived c) :
+example (c : Col) (h : IsVirtual c) :
     (verifierLayout prog4 s₂).placements.getD (refCol c) none = none :=
   placements_derived prog4 s₂ c h
 
-example (c : Col) (hc : ¬ IsDerived c) (z : Vector E (kappa prog4 s₁ c)) (v : E)
+example (c : Col) (hc : ¬ IsVirtual c) (z : Vector E (kappa prog4 s₁ c)) (v : E)
     (q : Column (leanIsaμ prog4 s₁)) :
     StackClaim.Holds (leanIsaμ prog4 s₁)
         ((⟨refCol c, z.toList, v⟩ : Verifier.ColumnClaim).stackClaim (verifierLayout prog4 s₁)) q ↔
