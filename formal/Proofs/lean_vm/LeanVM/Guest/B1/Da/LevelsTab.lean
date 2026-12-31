@@ -15,6 +15,7 @@ import LeanVM.Guest.Data.ValNames.da_levels__L
 public import LeanVM.Guest.B1.Main.Loops
 public import LeanVM.Guest.B1.Da.Tree
 import LeanVM.Core.Value.Bits
+import LeanVM.Guest.Value.KeccakChain
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.FinCases
 
@@ -92,46 +93,43 @@ theorem ptr_sound {p tree x : V} {k e : ℕ} (h : ptrOk atoms p tree x k e = tru
 
 /-- The loop's loads: the left child's cells, then the right child's, through `pa`. -/
 def lvlLoads (pa c0 : ℕ) : List Atom :=
-  [.load (.n (c0 + 0)) (.n pa) 0, .load (.n (c0 + 1)) (.n pa) 1, .load (.n (c0 + 2)) (.n pa) 2,
-    .load (.n (c0 + 13)) (.n pa) 3, .load (.n (c0 + 3)) (.n pa) 4, .load (.n (c0 + 8)) (.n pa) 5]
+  [.load (.n (c0 + 10)) (.n pa) 0, .load (.n (c0 + 11)) (.n pa) 1, .load (.n (c0 + 12)) (.n pa) 2,
+    .load (.n (c0 + 13)) (.n pa) 3, .load (.n (c0 + 0)) (.n pa) 4, .load (.n (c0 + 5)) (.n pa) 5]
 
 /-- The hinted low limbs of the right child's last two cells. -/
 def lvlHints (c0 : ℕ) : List Atom :=
-  [.hint (.limbs (.n (c0 + 3)) [.n (c0 + 4)]), .hint (.limbs (.n (c0 + 8)) [.n (c0 + 9)])]
+  [.hint (.limbs (.n (c0 + 0)) [.n (c0 + 1)]), .hint (.limbs (.n (c0 + 5)) [.n (c0 + 6)])]
 
 /-- The constants, sums and products that form the block the loop hashes. -/
 def lvlPure (c0 : ℕ) : List Atom :=
-  [.add (.n (c0 + 5)) (.n (c0 + 3)) (.n (c0 + 4)), .const (.n (c0 + 6)) (word 1 0 1),
-    .mul (.n (c0 + 7)) (.n (c0 + 5)) (.n (c0 + 6)),
-    .add (.n (c0 + 10)) (.n (c0 + 8)) (.n (c0 + 9)), .const (.n (c0 + 11)) (word 1 0 1),
-    .mul (.n (c0 + 12)) (.n (c0 + 10)) (.n (c0 + 11)),
-    .const (.n (c0 + 14)) (word 1 0 1), .mul (.n (c0 + 15)) (.n (c0 + 13)) (.n (c0 + 14)),
-    .const (.n (c0 + 16)) (word 0 1), .mul (.n (c0 + 17)) (.n (c0 + 16)) (.n (c0 + 4)),
-    .add (.n (c0 + 18)) (.n (c0 + 15)) (.n (c0 + 17)),
-    .const (.n (c0 + 19)) (word 0 1), .mul (.n (c0 + 20)) (.n (c0 + 19)) (.n (c0 + 9)),
-    .add (.n (c0 + 21)) (.n (c0 + 7)) (.n (c0 + 20)),
-    .const (.n (c0 + 22)) (word 0 31), .add (.n (c0 + 23)) (.n (c0 + 12)) (.n (c0 + 22)),
+  [.add (.n (c0 + 2)) (.n (c0 + 0)) (.n (c0 + 1)), .const (.n (c0 + 3)) (word 1 0 1),
+    .mul (.n (c0 + 4)) (.n (c0 + 2)) (.n (c0 + 3)),
+    .add (.n (c0 + 7)) (.n (c0 + 5)) (.n (c0 + 6)), .const (.n (c0 + 8)) (word 1 0 1),
+    .mul (.n (c0 + 9)) (.n (c0 + 7)) (.n (c0 + 8)),
+    .const (.n (c0 + 14)) (word 0 1), .mul (.n (c0 + 15)) (.n (c0 + 14)) (.n (c0 + 1)),
+    .add (.n (c0 + 16)) (.n (c0 + 13)) (.n (c0 + 15)),
+    .const (.n (c0 + 17)) (word 0 1), .mul (.n (c0 + 18)) (.n (c0 + 17)) (.n (c0 + 6)),
+    .add (.n (c0 + 19)) (.n (c0 + 4)) (.n (c0 + 18)),
+    .const (.n (c0 + 20)) (word 0 31), .add (.n (c0 + 21)) (.n (c0 + 9)) (.n (c0 + 20)),
+    .const (.n (c0 + 22)) (word 0 9223372036854775808),
     .const (.n (c0 + 24)) (word 0 0), .const (.n (c0 + 25)) (word 0 0),
-    .const (.n (c0 + 26)) (word 0 9223372036854775808),
-    .const (.n (c0 + 28)) (word 0 0), .const (.n (c0 + 29)) (word 0 0),
-    .const (.n (c0 + 30)) (word 0 0), .const (.n (c0 + 31)) (word 0 0)]
+    .const (.n (c0 + 26)) (word 0 0), .const (.n (c0 + 27)) (word 0 0)]
 
 /-- The two splits' range checks. -/
 def lvlAsserts (c0 : ℕ) : List Atom :=
-  [.assertInK (.n (c0 + 4)) (.n (c0 + 7)), .assertInK (.n (c0 + 9)) (.n (c0 + 12))]
+  [.assertInK (.n (c0 + 1)) (.n (c0 + 4)), .assertInK (.n (c0 + 6)) (.n (c0 + 9))]
 
-/-- The thirteen state cells the loop's `KECCAK` reads. -/
+/-- The thirteen words the loop's `KECCAK` reads. -/
 def lvlIns (c0 : ℕ) : List V :=
-  [.n (c0 + 0), .n (c0 + 1), .n (c0 + 2), .n (c0 + 18), .n (c0 + 21), .n (c0 + 23), .n (c0 + 24),
-    .n (c0 + 25), .n (c0 + 26), .n (c0 + 28), .n (c0 + 29), .n (c0 + 30), .n (c0 + 31)]
+  [.n (c0 + 10), .n (c0 + 11), .n (c0 + 12), .n (c0 + 16), .n (c0 + 19), .n (c0 + 21), .n (c0 + 24),
+    .n (c0 + 24), .n (c0 + 22), .n (c0 + 24), .n (c0 + 25), .n (c0 + 26), .n (c0 + 27)]
 
 def lvlKec (c0 : ℕ) : Atom :=
-  .keccak (lvlIns c0 ++ [.n (c0 + 28), .n (c0 + 29), .n (c0 + 28), .n (c0 + 29)])
-    ((List.range 13).map fun j => .n (c0 + 32 + j)) shFlagsL
+  .keccak (lvlIns c0) ((List.range 13).map fun j => .n (c0 + 28 + j)) shFlagsL
 
 /-- The stores of the node's three cells through `pb`. -/
 def lvlStores (pb c0 : ℕ) : List Atom :=
-  [.load (.n (c0 + 32)) (.n pb) 0, .load (.n (c0 + 33)) (.n pb) 1, .load (.n (c0 + 34)) (.n pb) 2]
+  [.load (.n (c0 + 28)) (.n pb) 0, .load (.n (c0 + 29)) (.n pb) 1, .load (.n (c0 + 30)) (.n pb) 2]
 
 def lvlAtoms (pa pb c0 : ℕ) : List Atom :=
   lvlLoads pa c0 ++ lvlHints c0 ++ lvlPure c0 ++ lvlAsserts c0 ++ [lvlKec c0] ++ lvlStores pb c0
@@ -145,12 +143,12 @@ theorem forall_lvlAtoms {P : Atom → Prop} {pa pb c0 : ℕ} :
 /-- The loads hold exactly when the children's cells are the loaded values. -/
 theorem lvl_loads {pa c0 : ℕ} (h : ∀ a ∈ lvlLoads pa c0, a.Holds rd σ) {l r : LeanPcs.Digest320}
     (hl : ReadsAt rd (σ (.n pa)) (digestOdd l)) (hr : ReadsAt rd (σ (.n pa) * gen ^ 3) (digestOdd r)) :
-    σ (.n (c0 + 0)) = E.ofLimbs 0 (K.ofLane l[0]) 0 ∧
-      σ (.n (c0 + 1)) = E.ofLimbs (K.ofLane l[1]) (K.ofLane l[2]) 0 ∧
-      σ (.n (c0 + 2)) = E.ofLimbs (K.ofLane l[3]) (K.ofLane l[4]) 0 ∧
-      σ (.n (c0 + 13)) = E.ofLimbs 0 (K.ofLane r[0]) 0 ∧
-      σ (.n (c0 + 3)) = E.ofLimbs (K.ofLane r[1]) (K.ofLane r[2]) 0 ∧
-      σ (.n (c0 + 8)) = E.ofLimbs (K.ofLane r[3]) (K.ofLane r[4]) 0 := by
+    σ (.n (c0 + 10)) = E.ofLimbs (K.ofLane l[0]) 0 0 ∧
+      σ (.n (c0 + 11)) = E.ofLimbs (K.ofLane l[1]) (K.ofLane l[2]) 0 ∧
+      σ (.n (c0 + 12)) = E.ofLimbs (K.ofLane l[3]) (K.ofLane l[4]) 0 ∧
+      σ (.n (c0 + 13)) = E.ofLimbs (K.ofLane r[0]) 0 0 ∧
+      σ (.n (c0 + 0)) = E.ofLimbs (K.ofLane r[1]) (K.ofLane r[2]) 0 ∧
+      σ (.n (c0 + 5)) = E.ofLimbs (K.ofLane r[3]) (K.ofLane r[4]) 0 := by
   simp only [lvlLoads, List.forall_mem_cons, Atom.Holds] at h
   obtain ⟨a0, a1, a2, a3, a4, a5, -⟩ := h
   have left : ∀ i (hi : i < 3), LoadHolds rd (σ (.n pa)) i ((digestOdd l)[i]'hi) := fun i hi => hl i hi
@@ -162,60 +160,44 @@ theorem lvl_loads {pa c0 : ℕ} (h : ∀ a ∈ lvlLoads pa c0, a.Holds rd σ) {l
 
 /-- **The block the loop hashes is the two children's**, its hints the low limbs. -/
 theorem lvl_cells {c0 : ℕ} (h : ∀ a ∈ lvlPure c0, a.Holds rd σ) {l r : LeanPcs.Digest320}
-    (h0 : σ (.n (c0 + 0)) = E.ofLimbs 0 (K.ofLane l[0]) 0)
-    (h1 : σ (.n (c0 + 1)) = E.ofLimbs (K.ofLane l[1]) (K.ofLane l[2]) 0)
-    (h2 : σ (.n (c0 + 2)) = E.ofLimbs (K.ofLane l[3]) (K.ofLane l[4]) 0)
-    (h3 : σ (.n (c0 + 13)) = E.ofLimbs 0 (K.ofLane r[0]) 0)
-    (h4 : σ (.n (c0 + 3)) = E.ofLimbs (K.ofLane r[1]) (K.ofLane r[2]) 0)
-    (h5 : σ (.n (c0 + 8)) = E.ofLimbs (K.ofLane r[3]) (K.ofLane r[4]) 0)
-    (lo4 : σ (.n (c0 + 4)) = ofK (K.ofLane r[1])) (lo5 : σ (.n (c0 + 9)) = ofK (K.ofLane r[3])) :
+    (h0 : σ (.n (c0 + 10)) = E.ofLimbs (K.ofLane l[0]) 0 0)
+    (h1 : σ (.n (c0 + 11)) = E.ofLimbs (K.ofLane l[1]) (K.ofLane l[2]) 0)
+    (h2 : σ (.n (c0 + 12)) = E.ofLimbs (K.ofLane l[3]) (K.ofLane l[4]) 0)
+    (h3 : σ (.n (c0 + 13)) = E.ofLimbs (K.ofLane r[0]) 0 0)
+    (h4 : σ (.n (c0 + 0)) = E.ofLimbs (K.ofLane r[1]) (K.ofLane r[2]) 0)
+    (h5 : σ (.n (c0 + 5)) = E.ofLimbs (K.ofLane r[3]) (K.ofLane r[4]) 0)
+    (lo4 : σ (.n (c0 + 1)) = ofK (K.ofLane r[1])) (lo5 : σ (.n (c0 + 6)) = ofK (K.ofLane r[3])) :
     (lvlIns c0).map σ = capPairCells l r := by
   simp only [lvlPure, List.forall_mem_cons, Atom.Holds] at h
-  obtain ⟨e5, e6, e7, e10, e11, e12, e14, e15, e16, e17, e18, e19, e20, e21, e22, e23, e24, e25,
-    e26, e28, e29, e30, e31, -⟩ := h
+  obtain ⟨e2, e3, e4, e7, e8, e9, e14, e15, e16, e17, e18, e19, e20, e21, e22, e24, e25, e26, e27, -⟩ := h
   simp only [lvlIns, List.map_cons, List.map_nil]
-  rw [e18, e15, e17, e21, e7, e20, e23, e12, e5, e10, e6, e11, e14, e16, e19, e22, e24, e25, e26,
-    e28, e29, e30, e31, h0, h1, h2, h3, h4, h5, lo4, lo5]
-  refine (capCells_eq (k0 := E.ofLimbs 0 (K.ofLane l[0]) 0)
+  rw [e16, e15, e19, e4, e18, e21, e9, e2, e7, e3, e8, e14, e17, e20, e22, e24, e25, e26, e27, h0, h1, h2, h3,
+    h4, h5, lo4, lo5]
+  refine (capCells_eq (k0 := E.ofLimbs (K.ofLane l[0]) 0 0)
     (k1 := E.ofLimbs (K.ofLane l[1]) (K.ofLane l[2]) 0)
-    (k2 := E.ofLimbs (K.ofLane l[3]) (K.ofLane l[4]) 0) (k3 := E.ofLimbs 0 (K.ofLane r[0]) 0)
+    (k2 := E.ofLimbs (K.ofLane l[3]) (K.ofLane l[4]) 0) (k3 := E.ofLimbs (K.ofLane r[0]) 0 0)
     (k4 := E.ofLimbs (K.ofLane r[1]) (K.ofLane r[2]) 0)
-    (k5 := E.ofLimbs (K.ofLane r[3]) (K.ofLane r[4]) 0) rfl rfl rfl rfl rfl rfl rfl rfl).trans ?_
+    (k5 := E.ofLimbs (K.ofLane r[3]) (K.ofLane r[4]) 0) rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl).trans ?_
   exact congr (congrArg capPairCells (nodeOfCells_digestOdd l)) (nodeOfCells_digestOdd r)
 
-/-- The input of the loop's `KECCAK` exists, its slots zero. -/
-theorem lvl_input {c0 : ℕ} {l r : LeanPcs.Digest320} (hc : (lvlIns c0).map σ = capPairCells l r)
-    (z28 : σ (.n (c0 + 28)) = 0) (z29 : σ (.n (c0 + 29)) = 0) :
-    ∃ input, keccakInput shFlagsL (cellsOf ((lvlIns c0 ++ [V.n (c0 + 28), V.n (c0 + 29),
-      V.n (c0 + 28), V.n (c0 + 29)]).map σ)) = some input := by
-  have e : (lvlIns c0 ++ [V.n (c0 + 28), V.n (c0 + 29), V.n (c0 + 28), V.n (c0 + 29)]).map σ =
-      capPairCells l r ++ [0, 0, 0, 0] := by
-    rw [List.map_append, hc]
-    simp only [List.map_cons, List.map_nil, z28, z29]
-  rw [e]
-  refine ⟨_, (keccakInput_noVal (by rfl) _ _).mpr ⟨fun c => ?_, fun k => ?_, rfl⟩⟩
-  · fin_cases c <;> rfl
-  · fin_cases k <;> rfl
+/-- The input of the loop's `KECCAK` exists. -/
+theorem lvl_input {c0 : ℕ} {l r : LeanPcs.Digest320} (hc : (lvlIns c0).map σ = capPairCells l r) :
+    ∃ input, keccakInput shFlagsL.read (cellsOf ((lvlIns c0).map σ)) = some input := by
+  rw [hc]
+  exact ⟨_, (keccakInput_cells (odd := true)).mpr ⟨⟨fun c => by fin_cases c <;> rfl, rfl⟩, rfl⟩⟩
 
 /-- **The `KECCAK` over the two children's block writes their node.** -/
 theorem lvl_out {c0 : ℕ} (h : (lvlKec c0).Holds rd σ) {l r : LeanPcs.Digest320}
     (hc : (lvlIns c0).map σ = capPairCells l r) :
-    [σ (.n (c0 + 32)), σ (.n (c0 + 33)), σ (.n (c0 + 34))] = digestOdd (nodeOf l r) := by
+    [σ (.n (c0 + 28)), σ (.n (c0 + 29)), σ (.n (c0 + 30))] = digestOdd (nodeOf l r) := by
   obtain ⟨-, -, hk⟩ := h
-  rw [List.map_append, hc, keccakHolds_noVal (by rfl)] at hk
-  obtain ⟨-, -, hw⟩ := hk
-  have e : ∀ s : List E,
-      stateOfCells (cellsOf (capPairCells l r ++ s)) shFlagsL.odd = LeanPcs.pairBlock l r := fun s => by
-    rw [show cellsOf (capPairCells l r ++ s) = cellsOf (capPairCells l r) from
-      funext fun c => by fin_cases c <;> rfl]
-    exact stateOfCells_capPairCells l r
-  rw [e] at hw
+  rw [hc, keccakHolds_cells (odd := true) rfl, stateOfCells_capPairCells] at hk
+  have hw := fun c => hk.2.cell_all (odd := true) rfl c
   rw [nodeOf_eq, digestOdd_digest320Of_cells]
   generalize keccakF1600 (LeanPcs.pairBlock l r) = O at hw ⊢
-  change ∀ c : Fin 13, c.val < 13 → _ at hw
-  have w0 : σ (.n (c0 + 32)) = cellsOfState O true 0 := hw 0 (by decide)
-  have w1 : σ (.n (c0 + 33)) = cellsOfState O true 1 := hw 1 (by decide)
-  have w2 : σ (.n (c0 + 34)) = cellsOfState O true 2 := hw 2 (by decide)
+  have w0 : σ (.n (c0 + 28)) = cellsOfState O true 0 := hw 0
+  have w1 : σ (.n (c0 + 29)) = cellsOfState O true 1 := hw 1
+  have w2 : σ (.n (c0 + 30)) = cellsOfState O true 2 := hw 2
   rw [w0, w1, w2]
 
 /-! ## A level loop -/
@@ -264,13 +246,13 @@ theorem lvl_step {f : FnId} {j offA offB : ℕ} (hidx : f = j + 1)
   obtain ⟨h0, h1, h2', h3, h4, h5⟩ := lvl_loads hld hl hr
   have hpure' := hpure
   simp only [lvlPure, List.forall_mem_cons, Atom.Holds] at hpure'
-  obtain ⟨e5, e6, e7, e10, e11, e12, -⟩ := hpure'
+  obtain ⟨e2, e3, e4, e7, e8, e9, -⟩ := hpure'
   simp only [lvlAsserts, List.forall_mem_cons, Atom.Holds] at hass
-  obtain ⟨⟨k4, k7⟩, ⟨k9, k12⟩, -⟩ := hass
-  rw [e7, e5, e6, word_y_inv] at k7
-  rw [e12, e10, e11, word_y_inv] at k12
-  have lo4 := ((split_iff _ _).mp ⟨k4, k7⟩).2
-  have lo5 := ((split_iff _ _).mp ⟨k9, k12⟩).2
+  obtain ⟨⟨k1, k4⟩, ⟨k6, k9⟩, -⟩ := hass
+  rw [e4, e2, e3, word_y_inv] at k4
+  rw [e9, e7, e8, word_y_inv] at k9
+  have lo4 := ((split_iff _ _).mp ⟨k1, k4⟩).2
+  have lo5 := ((split_iff _ _).mp ⟨k6, k9⟩).2
   rw [h4] at lo4
   rw [h5] at lo5
   have hout := lvl_out hk (lvl_cells hpure h0 h1 h2' h3 h4 h5 lo4 lo5)
