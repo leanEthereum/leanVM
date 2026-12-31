@@ -231,7 +231,7 @@ theorem ewAt_write_loads [Labels] {env : Env} {S : SState} {m : MachineData} (hm
 /-- The prologue's unaligned stack copy is moved to the packed coefficient field. -/
 theorem initForm_coeff [Labels] {env : Env} {m : MachineData} {b p : BitVec 64}
     (hm : Match env (after initForm initFormS) m) (hwf : env.WF)
-    (hb : env.regions[1]? = some (b, 7912)) (hp : env.regions[0]? = some (p, 120))
+    (hb : env.regions[1]? = some (b, 20360)) (hp : env.regions[0]? = some (p, 120))
     {x : EW} (hx : NativeRustcVm.EWAt env.mem0 (off p 18) x) :
     NativeRustcVm.EWAt m.dmem (off b 16) x := by
   obtain ⟨_, _, hword, _, hlast, _⟩ := ok_initForm
@@ -283,10 +283,10 @@ theorem test_al (x : BitVec 64) :
   simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
   omega
 
-/-- **A span word of `TUPLES`**, at the tuple RDI below `161`. -/
+/-- **A span word of `TUPLES`**, at the tuple RDI below `149`. -/
 theorem eval_spanWord [Labels] {env : Env} {o : Nat}
     (hx : (Sym.reg .rdi).eval env = BitVec.ofNat 64 ((Sym.reg .rdi).eval env).toNat)
-    (hX : ((Sym.reg .rdi).eval env).toNat < 161) :
+    (hX : ((Sym.reg .rdi).eval env).toNat < 149) :
     (spanWord o).eval env = env.load 1 (o + 16 * ((Sym.reg .rdi).eval env).toNat) 8 := by
   unfold spanWord
   rw [eval_slotLoad hx (by omega) 160 0 (Nat.zero_le _) (by omega)]

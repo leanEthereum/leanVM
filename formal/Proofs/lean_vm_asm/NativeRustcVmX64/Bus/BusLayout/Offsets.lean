@@ -82,7 +82,7 @@ theorem sizes_keep' {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : Mac
   frameWord_keep hst (by omega) hs (by omega) han (h j hj)
 
 theorem offs_keep {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : MachineData}
-    {d d' : DataMem} {a n : Nat} (hst : StackOk m0 busLayoutStack) (hn : nf m0 + bl.length ≤ 60)
+    {d d' : DataMem} {a n : Nat} (hst : StackOk m0 busLayoutStack) (hn : nf m0 + bl.length ≤ 56)
     (h : OffsAt d L bl m0) (hd : a + n ≤ 1472) (han : a + n ≤ 2000)
     (hs : NativeRustcVm.SameOutside d d' (NativeRustcVm.InRange (off (fb m0) a) n)) :
     OffsAt d' L bl m0 := fun j hj ↦
@@ -312,7 +312,7 @@ theorem offsets_run (hp : Placed code k)
   have bd6 := Body.of_block hst hN bd5 hwf5 hm6 hmid6 hw6 slots_le
   have hs6 := sameOutside_sub hwf5 hm6 (r := 0) rfl (show 992 ≤ 2000 + 8 by omega) (lo := 8)
     fun w hw ↦ ⟨hw6 w hw, hbd6 w hw⟩
-  rw [show 992 - 8 = 984 by rfl] at hs6
+  rw [show 992 - 8 = 920 by rfl] at hs6
   simp only [PcOk] at hpc6
   have K6 : ∀ r ∈ [Reg64.rbx, .r14, .r15], reg st6.data r = reg st.data r := fun r hr ↦
     (hk6.reg' hm6 (by

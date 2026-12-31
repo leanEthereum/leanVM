@@ -111,7 +111,7 @@ theorem pull_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
   obtain ⟨s58, w58, r58, a58⟩ := cert58
   obtain ⟨hf3, hs3⟩ := side_block h hfd he he' s58 (by decide) w58
   have T3 := SideTrack.block h T2 hfd he' (by decide) hs3 (by decide)
-  have hkeep := keepIv_block he' (side_wf h hfd) (sizes := [7248,153560]) rfl (ivs := [(6880,6904),(6936,7032)]) (by decide) (by decide)
+  have hkeep := keepIv_block he' (side_wf h hfd) (sizes := [7248,390072]) rfl (ivs := [(6880,6904),(6936,7032)]) (by decide) (by decide)
   have u3 := NativeRustcVm.Layout.EWAt.of_same u2
     (hkeep.sameIn (lo := 6880) (hi := 6904) (n := 24) (by decide) (by decide) (by decide)) le_rfl
   have fp3 := NativeRustcVm.Tables.EWsAt.of_same fp

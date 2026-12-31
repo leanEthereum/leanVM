@@ -95,7 +95,7 @@ theorem l12 (hp : Placed code k) (hst : StackOk m0 928) {st : MachineState}
     exact congrArg BitVec.toNat hI.regs.r15
 
 /-- **A turn of the one-word loop** `b11`: word `c + j` written. -/
-theorem step11 (hp : Placed code k) (hst : StackOk m0 928) (hn : n m0 ≤ 106) {c j : Nat}
+theorem step11 (hp : Placed code k) (hst : StackOk m0 928) (hn : n m0 ≤ 99) {c j : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b11Offset)) (hI : Inv11 m0 c j st.data) :
     Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b12Offset) ∧ Init m0 (n m0) s.data) ∨
       (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b11Offset) ∧ Inv11 m0 c (j + 1) s.data)) st := by
@@ -149,7 +149,7 @@ theorem step11 (hp : Placed code k) (hst : StackOk m0 928) (hn : n m0 ≤ 106) {
       exact hdx1
 
 /-- **The one-word loop**, to `b12` and then `b13`. -/
-theorem loop11 (hp : Placed code k) (hst : StackOk m0 928) (hn : n m0 ≤ 106) {c j : Nat}
+theorem loop11 (hp : Placed code k) (hst : StackOk m0 928) (hn : n m0 ≤ 99) {c j : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b11Offset)) (hI : Inv11 m0 c j st.data) :
     Eventually (step1 Host.exe) (At13 k m0) st := by
   refine Eventually.bind (Sym.loop (Q := fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b12Offset) ∧
@@ -163,7 +163,7 @@ theorem loop11 (hp : Placed code k) (hst : StackOk m0 928) (hn : n m0 ≤ 106) {
       hI'⟩
 
 /-- `b10`: the one-word loop's start. -/
-theorem l10 (hp : Placed code k) (hst : StackOk m0 928) (hn : n m0 ≤ 106) {c : Nat}
+theorem l10 (hp : Placed code k) (hst : StackOk m0 928) (hn : n m0 ≤ 99) {c : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b10Offset)) (hP : Pre10 m0 c st.data) :
     Eventually (step1 Host.exe) (At13 k m0) st := by
   obtain ⟨hok, hmem, hrdx, hK⟩ := ok_b10
@@ -186,7 +186,7 @@ abbrev At9 (k : Nat) (m0 : MachineData) (s : MachineState) : Prop :=
     (reg s.data .rax).toNat = n m0 % 8
 
 /-- **A turn of the eight-word loop** `b8`: words `8 q` to `8 q + 7` written. -/
-theorem step8 (hp : Placed code k) (hst : StackOk m0 928) (hn : n m0 ≤ 106) {q : Nat}
+theorem step8 (hp : Placed code k) (hst : StackOk m0 928) (hn : n m0 ≤ 99) {q : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b8Offset)) (hI : Inv8 m0 q st.data) :
     Eventually (step1 Host.exe) (fun s ↦ At9 k m0 s ∨
       (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b8Offset) ∧ Inv8 m0 (q + 1) s.data)) st := by
@@ -257,7 +257,7 @@ theorem step8 (hp : Placed code k) (hst : StackOk m0 928) (hn : n m0 ≤ 106) {q
       ⟨hinit, by omega, hrcx', hr13', hrdx', hrax'⟩⟩)
 
 /-- `b10` from `b9`'s fall-through, or `b12`. -/
-theorem l9 (hp : Placed code k) (hst : StackOk m0 928) (hn : n m0 ≤ 106) {st : MachineState}
+theorem l9 (hp : Placed code k) (hst : StackOk m0 928) (hn : n m0 ≤ 99) {st : MachineState}
     (h : At9 k m0 st) : Eventually (step1 Host.exe) (At13 k m0) st := by
   obtain ⟨hpc, hI, hrcx, hr13, hrax⟩ := h
   obtain ⟨hok, hmem, hK⟩ := ok_b9

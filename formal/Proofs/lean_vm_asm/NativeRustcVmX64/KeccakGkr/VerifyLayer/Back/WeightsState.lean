@@ -208,7 +208,7 @@ theorem wLocal_frame (g : Geo m) {d d' : DataMem} (h : SameOutside d d' (wLocal 
   rw [off, hs, hb] at hq
   omega
 
-theorem wLocal_scratch (g : Geo m) {o : Nat} (ho : o < 168336) : ¬wLocal m (off (sA m) o) := by
+theorem wLocal_scratch (g : Geo m) {o : Nat} (ho : o < 169776) : ¬wLocal m (off (sA m) o) := by
   have ha := g.sa ho
   have hb := g.fbN
   have hs := g.hss
