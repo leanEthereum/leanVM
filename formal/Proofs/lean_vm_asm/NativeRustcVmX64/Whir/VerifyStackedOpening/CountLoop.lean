@@ -48,8 +48,8 @@ theorem Head.m_cnt {j : Nat} {st : MachineData} (hh : Head a s layout cs m0 j st
 theorem Head.m_cntB {j : Nat} {st : MachineData} (hh : Head a s layout cs m0 j st)
     (h9 : (reg st .r9).toNat ≤ 259) {ret : BitVec 64} : Match (cntEnv m0 st j ret) cntBS st :=
   match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨hh.cb.ok.fr.rsp_eval, trivial⟩ trivial
-    ⟨by show ((t3 (.reg .r9)).eval _).toNat < 622
-        rw [toNat_t3 _ (by show (reg st .r9).toNat < _; omega)]; show 3 * (reg st .r9).toNat < 622
+    ⟨by show ((t3 (.reg .r9)).eval _).toNat < 778
+        rw [toNat_t3 _ (by show (reg st .r9).toNat < _; omega)]; show 3 * (reg st .r9).toNat < 778
         omega, trivial⟩
     ⟨by show reg st .rax = _; rw [hh.rax]; rfl,
       by show reg st .rsi = _
@@ -59,9 +59,9 @@ theorem Head.m_cntB {j : Nat} {st : MachineData} (hh : Head a s layout cs m0 j s
 theorem Head.m_cntA {j : Nat} {st : MachineData} (hh : Head a s layout cs m0 j st)
     (hdi : (reg st .rdi).toNat ≤ 259) {ret : BitVec 64} : Match (cntEnv m0 st j ret) cntAS st :=
   match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨hh.cb.ok.fr.rsp_eval, trivial⟩ trivial
-    ⟨by show ((t3 (.reg .rdi)).eval _).toNat < 622
+    ⟨by show ((t3 (.reg .rdi)).eval _).toNat < 778
         rw [toNat_t3 _ (by show (reg st .rdi).toNat < _; omega)]
-        show 3 * (reg st .rdi).toNat < 622
+        show 3 * (reg st .rdi).toNat < 778
         omega, trivial⟩
     ⟨by show reg st .rax = _; rw [hh.rax]; rfl,
       by show reg st .rsi = _

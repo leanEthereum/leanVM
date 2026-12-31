@@ -235,24 +235,26 @@ def lowHalf (c : E) : E := E.ofLimbs (c.limb 0) 0 0
 /-- The word of a cell's last eight bytes. -/
 def highHalf (c : E) : E := E.ofLimbs (c.limb 1) 0 0
 
+/-- A word that holds eight bytes is its low half. -/
+theorem WordHolds.eq_lowHalf {x : E} (hx : WordHolds 8 x) : x = lowHalf x := by
+  refine hx.ext (n := 8) ?_ ?_
+  · rw [WordHolds, lowHalf, E.toBytes, ofLimbs_limb1, ofLimbs_limb2, List.append_assoc,
+      List.drop_left' (length_kToBytes _)]
+    rfl
+  · rw [firstBytes, firstBytes, E.toBytes, E.toBytes, List.append_assoc, List.append_assoc,
+      List.take_left' (length_kToBytes _), List.take_left' (length_kToBytes _)]
+    rfl
+
 /-- **A cell split into its halves**: two words of eight bytes that sum to the cell, the second times `y`. -/
 theorem split_cell {L H c : E} (hL : WordHolds 8 L) (hH : WordHolds 8 H) :
     L + y * H = c ↔ L = lowHalf c ∧ H = highHalf c ∧ c.limb 2 = 0 := by
-  have half : ∀ {x : E}, WordHolds 8 x → x = E.ofLimbs (x.limb 0) 0 0 := by
-    intro x hx
-    refine hx.ext (n := 8) ?_ ?_
-    · rw [WordHolds, E.toBytes, ofLimbs_limb1, ofLimbs_limb2, List.append_assoc, List.drop_left' (length_kToBytes _)]
-      rfl
-    · rw [firstBytes, firstBytes, E.toBytes, E.toBytes, List.append_assoc, List.append_assoc,
-        List.take_left' (length_kToBytes _), List.take_left' (length_kToBytes _), ofLimbs_limb0]
-      rfl
   have e : L + y * H = E.ofLimbs (L.limb 0) (H.limb 0) 0 := by
-    conv_lhs => rw [half hL, half hH]
+    conv_lhs => rw [hL.eq_lowHalf, hH.eq_lowHalf, lowHalf, lowHalf]
     rw [← ofK_eq_ofLimbs, ← ofK_eq_ofLimbs, ofK_add_y_mul_ofK]
   rw [e]
   constructor
   · rintro rfl
-    exact ⟨half hL, half hH, rfl⟩
+    exact ⟨hL.eq_lowHalf, hH.eq_lowHalf, rfl⟩
   · rintro ⟨h1, h2, h3⟩
     rw [h1, h2]
     exact (eq_ofLimbs_of_limb2 h3).symm

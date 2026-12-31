@@ -63,7 +63,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
       PlacementsOfPost m0 s.data) st := by
   set L := log2Ceil (sumF (κ m0) 0) with hL
   set P := sumF (κ m0) 0 with hP
-  have hL44 : L ≤ 44 := hF.L_le
+  have hL45 : L ≤ 45 := hF.L_le
   have hP' : P ≤ 260 * 2 ^ 36 := hF.sumF_le' 0
   have hrdx0 : (reg st.data .rdx).toNat = P := by rw [hI.rdx, psum_all]
   set sl := max 16 L with hsl
@@ -89,7 +89,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
     mask_eval (reg st1.data .rcx) hcx1 (by omega)
   have hdx1 : ((Sym.reg .rdx).eval (frameEnv m0 st1.data 4496 [] (fun _ ↦ 0) 0)).toNat = P := by
     show (reg st1.data .rdx).toNat = _; rw [hK1 .rdx (by simp)]; exact hrdx0
-  have hpow : 2 ^ (sl - 6) ≤ 2 ^ 38 := Nat.pow_le_pow_right (by decide) (by omega)
+  have hpow : 2 ^ (sl - 6) ≤ 2 ^ 39 := Nat.pow_le_pow_right (by decide) (by omega)
   simp only [PcOk] at hpc2
   obtain ⟨-, hno2⟩ := pc_of (P := 2 ^ 64 ≤ (2 ^ (sl - 6) - 1) + P) hpc2
     (by rw [addC_eval, hmask, hdx1])

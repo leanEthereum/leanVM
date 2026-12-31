@@ -83,7 +83,7 @@ theorem turnC (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     · exact table_in_prefix h.scratchOk (show 8 ≤ formBufBytes by decide)
   have eo : e.regs .r14 = BitVec.ofNat 64 o := hs.hd.reg (r := .r14) (i := 27) (by decide)
   have es : e.load 0 80 8 = reg m0 .rdx := table_load hs.hd (o := 72) (i := 1) (by decide)
-  have Hb : (tableOff.eval e).toNat < 149 := by rw [tableOff_eval ho eo]; omega
+  have Hb : (tableOff.eval e).toNat < 161 := by rw [tableOff_eval ho eo]; omega
   have hm : Match e tableS m := hs.mt ⟨rfl,rfl,rfl,trivial⟩ ⟨rfl,trivial⟩ ⟨Hb,trivial⟩
     ⟨by change e.load 0 80 8 = _ + 0#64; rw [es,BitVec.add_zero]; rfl, trivial⟩
   let D := DTableCore ++ DTablePad ++ DTableOnes ++ [(Lw 64,9),(Rg .r14,27)]

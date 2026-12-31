@@ -1241,7 +1241,7 @@ theorem readMem (mem : Array (Vector K 3)) (hs : mem.size = 32) (k : ℕ) (hk : 
 /-- Word `c` read is at `c + 2`. -/
 theorem kCellOffset (c : Fin 13) :
     keccakInputCellOffset kOm.get (addressOfIndex 11) c = addressOfIndex (c.val + 2) := by
-  fin_cases c <;> simp [keccakInputCellOffset, kOm, Vector.get, addressOfIndex, ← pow_add]
+  fin_cases c <;> simp [keccakInputCellOffset, kOm, Vector.get, addressOfIndex, ← pow_add, ← pow_succ']
 
 /-- The permutation of the row's lanes, as a state: one kernel evaluation of Keccak-f[1600], in its
 scalar form (`keccakF_eq_keccakFScalar`). -/

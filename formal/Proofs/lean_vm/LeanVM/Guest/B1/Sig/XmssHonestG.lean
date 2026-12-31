@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Sig.XmssSoundG
 public import LeanVM.Guest.B1.Sig.KeyStreamHint
 import LeanVM.Core.Value.Tower
 import LeanVM.Parameters.Generator
+import Mathlib.Data.List.GetD
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
 

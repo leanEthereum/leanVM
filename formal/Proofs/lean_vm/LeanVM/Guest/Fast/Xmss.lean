@@ -74,8 +74,8 @@ def xmssSigOfA (T : XmssTabs) (σ : Val) : Signature := xSigOf (xNameA T σ)
 theorem xNameIdx_spec {x : XName} {j : ℕ} (h : xNameIdx x = some j) :
     j < xWordsSize ∧ xWordName j = some x := by
   cases x <;> simp only [xNameIdx, Option.ite_none_right_eq_some, Option.some.injEq,
-    reduceCtorEq] at h <;> (try obtain ⟨hx, rfl⟩ := h) <;> (try subst h) <;> (try subst hx) <;>
-    unfold xWordName xWordsSize <;> (refine ⟨by omega, ?_⟩; split_ifs <;> first | omega | simp)
+    reduceCtorEq] at h <;> unfold xWordName xWordsSize <;>
+    (refine ⟨by omega, ?_⟩; split_ifs <;> first | omega | (simp; done) | (simp; omega))
 
 /-- A name's agreement. -/
 abbrev XAgree (ρ ρ' : XName → E) : Prop := ∀ x, (xNameIdx x).isSome → ρ x = ρ' x
@@ -104,9 +104,10 @@ theorem chainEnd (h : XAgree ρ ρ') {i : ℕ} (hi : i < 80) : xChainEnd ρ i = 
     unfold streamAt streamCut
     split_ifs <;> omega
   unfold xChainEnd streamValue streamCells
+  dsimp only
   split
-  · rw [h.st (by omega)]
-  · rw [h.st (by omega), h.st (by omega)]
+  · rw [h.st (k := streamAt i) (by omega)]
+  · rw [h.st (k := streamAt i) (by omega), h.st (k := streamAt i + 1) (by omega)]
 
 theorem chainVal (h : XAgree ρ ρ') {i d : ℕ} (hi : i < 80) : xChainVal ρ i d = xChainVal ρ' i d := by
   unfold xChainVal
