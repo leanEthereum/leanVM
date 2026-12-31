@@ -118,7 +118,7 @@ def kOut : Vector K 36 :=
 /-- The `KECCAK` row's flags: the even layout, writing two output cells. -/
 def kFlags : KeccakFlags := { two := true }
 
-/-- The `KECCAK` row's input words (`inputWords`) under `kFlags`'s word: the flags' bits (bit `4`),
+/-- The `KECCAK` row's run words (`runWords`) under `kFlags`'s word: the flags' bits (bit `4`),
 the value words over input bytes `(42, 48, 2), (80, 82, 0), (42, 50, 0), (50, 58, 0), (58, 62, 0),
 (62, 70, 0), (70, 78, 0), (78, 82, 0)`, then the six partial-fill words, zero. -/
 def kInw : Vector K 27 :=
@@ -243,9 +243,9 @@ def kCnt : Vector K 30 :=
 /-- Slot `8`, the executor's `KECCAK` row in frame `g^14`, with output words `L` (`kOut` for the
 honest prover): a block in the even layout (flags `kFlags`), the fill limb `0x5555`. -/
 def kRow (L : Vector K 36) : KeccakRow K :=
-  ⟨addressOfIndex 8, addressOfIndex 14, keccakFlagWord kFlags, 0, 0, #v[1, g, 1, g],
+  ⟨L, kInw, kLin, addressOfIndex 8, addressOfIndex 14, keccakFlagWord kFlags, 0, 0, #v[1, g, 1, g],
       addressOfIndex 2, addressOfIndex 6, addressOfIndex 7, addressOfIndex 11,
-      #v[addressOfIndex 13, addressOfIndex 15], K.ofBits 0x5555, 0, 0, kLin, L, kInw, kCnt, 1⟩
+      #v[addressOfIndex 13, addressOfIndex 15], K.ofBits 0x5555, 0, 0, kCnt, 1⟩
 /-- Slot `9`, the `JUMP` back to slot `8`. -/
 def jumpRow9 : JumpRow K :=
   ⟨addressOfIndex 9, addressOfIndex 14, addressOfIndex 24, addressOfIndex 25, addressOfIndex 26, 1,
