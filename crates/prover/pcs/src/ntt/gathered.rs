@@ -144,13 +144,23 @@ impl<'a> GatheredPass<'a> {
                 let stream = stream.as_ref();
                 match &self.staging {
                     Some(staging) => {
+                        // Whether `stage` holds only zeros, which every block's transform leaves as they are.
+                        let mut zeroed = false;
                         for (octet, batch_range) in octet_runs(lo, hi, batches, octets, false) {
                             for t in batch_range {
                                 let r = t * self.batch;
-                                staging.fill(stage, r, octet);
+                                let zero = staging.zero(r, octet);
+                                if !zero {
+                                    staging.fill(stage, r, octet);
+                                } else if !zeroed {
+                                    stage.fill(F64::ZERO);
+                                }
+                                zeroed = zero;
                                 for block in self.blocks.clone().rev() {
                                     let dst = win.row(self.block_rows, block, r) + 8 * octet;
-                                    if block == self.blocks.start {
+                                    if zero {
+                                        self.drain(stage, stream, base, dst);
+                                    } else if block == self.blocks.start {
                                         self.transform_and_drain(ntt, stage, None, stream, base, block, dst);
                                     } else {
                                         self.transform_and_drain(ntt, scratch, Some(&*stage), stream, base, block, dst);
@@ -233,8 +243,15 @@ impl<'a> GatheredPass<'a> {
         block: usize,
         dst: usize,
     ) {
-        let (layer, g, num_ntts, step) = (self.layer, self.g, self.num_ntts, self.step);
+        let (layer, g) = (self.layer, self.g);
         ntt.run_layers(buf, from, layer + g, self.width, layer, layer, block, None);
+        self.drain(buf, stream, base, dst);
+    }
+
+    /// Write a transformed group in `buf` back to word `dst` on.
+    #[inline(always)]
+    fn drain(&self, buf: &[F64], stream: Option<&Stream>, base: parallel::SendPtr<F64>, dst: usize) {
+        let (num_ntts, step) = (self.num_ntts, self.step);
         // Write the group back: `buf` row `i` lands `i * step` rows after word `dst`, in pieces of `piece` words
         // `piece_stride` apart. A streaming write moves whole aligned cache lines: `piece` is then 8.
         let row_stride = step * num_ntts;

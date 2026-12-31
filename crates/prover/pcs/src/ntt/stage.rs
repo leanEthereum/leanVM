@@ -29,17 +29,11 @@ use super::window::STREAM_MIN_WORDS;
 /// - Each lane adds a contiguous burst of words to an L1-resident tile.
 /// - The finished tile goes out as one contiguous run.
 /// - That keeps an n-way gather at a `2^log_rows` stride near memory bandwidth.
-pub(super) fn transpose_lane_major(
-    out: &mut [MaybeUninit<F64>],
-    msg: &[F64],
-    n_lanes: usize,
-    row_words: usize,
-    log_rows: usize,
-) {
-    let rows = 1usize << log_rows;
+pub(super) fn transpose_lane_major(out: &mut [MaybeUninit<F64>], lanes: &Lanes<'_>, row_words: usize, log_rows: usize) {
+    let (rows, n_lanes) = (1usize << log_rows, lanes.n_lanes);
     assert!(n_lanes > 0, "a commitment needs at least one lane");
     assert!(n_lanes <= row_words, "a row holds its lanes");
-    assert_eq!(msg.len(), n_lanes * rows, "message is n_lanes contiguous lane blocks");
+    assert_eq!(lanes.rows, rows, "lane blocks of 2^log_rows words");
     assert_eq!(out.len(), row_words * rows, "the output is whole padded rows");
 
     /// Words per cache-resident row tile.
@@ -65,7 +59,7 @@ pub(super) fn transpose_lane_major(
                 if lane >= n_lanes {
                     slots.for_each(|slot| *slot = F64::ZERO);
                 } else {
-                    let src = &msg[lane * rows + r0..][..tile_rows];
+                    let src = &lanes.words[lanes.start(lane) + r0..][..tile_rows];
                     for (slot, &word) in slots.zip(src) {
                         *slot = word;
                     }
@@ -142,6 +136,14 @@ impl<'a> Stage<'a> {
         }
     }
 
+    /// Whether [`Stage::fill`] of these residues and octet would write only zeros, by the lanes' shapes.
+    pub(super) fn zero(&self, t0: usize, octet: usize) -> bool {
+        let Lanes { n_lanes, shapes, .. } = self.lanes;
+        !shapes.is_empty()
+            && (8 * octet..8 * octet + 8)
+                .all(|w| w >= n_lanes || !shapes[w].allows_residues(t0, BATCH, 1 << self.log_step, self.msg_rows))
+    }
+
     /// Transpose one octet of lanes of a batch of [`BATCH`] consecutive residues from `t0` into `stage`.
     ///
     /// - Message row `j` is `msg_rows` words apart per lane block, and word `w` of a row is lane block `w` of the
@@ -154,25 +156,25 @@ impl<'a> Stage<'a> {
     #[inline]
     pub(super) fn fill(&self, stage: &mut [F64], t0: usize, octet: usize) {
         let Self {
-            lanes: Lanes { words: msg, n_lanes },
+            lanes,
             log_step,
             msg_rows,
         } = *self;
         // SAFETY: AVX-512F is enabled at compile time.
         #[cfg(all(target_arch = "x86_64", target_feature = "avx512f"))]
         unsafe {
-            fill_stage_tiles(stage, msg, t0, log_step, msg_rows, n_lanes, octet)
+            fill_stage_tiles(stage, &lanes, t0, log_step, msg_rows, octet)
         }
         // SAFETY: AVX2 is enabled at compile time.
         #[cfg(all(target_arch = "x86_64", target_feature = "avx2", not(target_feature = "avx512f")))]
         unsafe {
-            fill_stage_tiles(stage, msg, t0, log_step, msg_rows, n_lanes, octet)
+            fill_stage_tiles(stage, &lanes, t0, log_step, msg_rows, octet)
         }
         #[cfg(not(any(
             all(target_arch = "x86_64", target_feature = "avx512f"),
             all(target_arch = "x86_64", target_feature = "avx2", not(target_feature = "avx512f"))
         )))]
-        fill_stage_tiles(stage, msg, t0, log_step, msg_rows, n_lanes, octet);
+        fill_stage_tiles(stage, &lanes, t0, log_step, msg_rows, octet);
     }
 }
 
@@ -187,21 +189,14 @@ impl<'a> Stage<'a> {
     target_feature(enable = "avx2"),
     inline
 )]
-fn fill_stage_tiles(
-    stage: &mut [F64],
-    msg: &[F64],
-    t0: usize,
-    log_step: usize,
-    msg_rows: usize,
-    n_lanes: usize,
-    octet: usize,
-) {
+fn fill_stage_tiles(stage: &mut [F64], lanes: &Lanes<'_>, t0: usize, log_step: usize, msg_rows: usize, octet: usize) {
     let rows = stage.len() / (BATCH * 8);
     if rows == 0 {
         return;
     }
+    let n_lanes = lanes.n_lanes;
     assert_eq!(stage.len(), rows * BATCH * 8);
-    assert!(t0 + ((rows - 1) << log_step) + 8 <= msg_rows && n_lanes * msg_rows <= msg.len());
+    assert!(t0 + ((rows - 1) << log_step) + 8 <= msg_rows && msg_rows <= lanes.rows);
 
     // The lines of a tile that are padding lanes.
     let pad_lines = (0..8).filter(|k| 8 * octet + k >= n_lanes).fold(0u8, |m, k| m | 1 << k);
@@ -211,9 +206,9 @@ fn fill_stage_tiles(
             core::ptr::null()
         } else {
             let block = 8 * octet + k;
-            // SAFETY: `block < n_lanes`, `t0 + ((rows - 1) << log_step) + 8 <= msg_rows`,
-            // and `n_lanes * msg_rows <= msg.len()`.
-            unsafe { msg.as_ptr().add(block * msg_rows + t0) }
+            // SAFETY: `block < n_lanes`, so its `lanes.rows` words lie inside `lanes.words` (`Lanes`), and
+            // `t0 + ((rows - 1) << log_step) + 8 <= msg_rows <= lanes.rows`.
+            unsafe { lanes.words.as_ptr().add(lanes.start(block) + t0) }
         }
     });
     let step = 1usize << log_step;

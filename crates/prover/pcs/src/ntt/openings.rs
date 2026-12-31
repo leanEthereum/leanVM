@@ -75,15 +75,19 @@ impl AdditiveNttF64 {
                     &words[(sub * sub_len) % words.len()..][..sub_len]
                 })
             }
-            Codeword::Nothing(plan, n_lanes) => {
-                let log_sub = plan.log_sub();
-                let mut subs: Vec<usize> = positions.iter().map(|q| q >> log_sub).collect();
-                subs.dedup();
-                let built = Rebuild::new(&plan, Lanes { words: msg, n_lanes }, &subs).run(self);
-                let sub_len = plan.sub_len();
-                self.finished_rows(&plan, positions, |i, _| &built[i * sub_len..][..sub_len])
-            }
+            Codeword::Nothing(plan, n_lanes) => self.rebuilt_rows(&plan, Lanes::new(msg, n_lanes, &[]), positions),
         }
+    }
+
+    /// The rows at the sorted `positions` of a [`Codeword::Nothing`] of `plan`, back to back, recomputed from its
+    /// lane-major message `lanes`.
+    pub(crate) fn rebuilt_rows(&self, plan: &Plan, lanes: Lanes<'_>, positions: &[usize]) -> Vec<F64> {
+        let log_sub = plan.log_sub();
+        let mut subs: Vec<usize> = positions.iter().map(|q| q >> log_sub).collect();
+        subs.dedup();
+        let built = Rebuild::new(plan, lanes, &subs).run(self);
+        let sub_len = plan.sub_len();
+        self.finished_rows(plan, positions, |i, _| &built[i * sub_len..][..sub_len])
     }
 
     /// The rows at `positions` (sorted), back to back, from the sub-blocks before their deep layers.
@@ -141,7 +145,7 @@ impl<'a> Rebuild<'a> {
         let (rows, log_step) = (1usize << g, plan.log_sub());
         let msg_rows = 1usize << (log_d - start);
         assert!(plan.rebuilds_from_lanes(), "one gathered pass reads the lanes");
-        assert_eq!(lanes.words.len(), lanes.n_lanes * msg_rows);
+        assert_eq!(lanes.rows, msg_rows);
         let mut next = 0;
         let cosets = subs
             .chunk_by(|a, b| a >> g == b >> g)

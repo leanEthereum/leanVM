@@ -93,10 +93,22 @@ impl AdditiveNttF64 {
         keep: Keep,
         on_rows: &RowSink<'_>,
     ) -> Codeword {
-        assert!(0 < n_lanes && n_lanes <= num_ntts, "a row holds its lanes");
+        self.encode_lanes(Lanes::new(msg, n_lanes, &[]), num_ntts, log_inv_rate, keep, on_rows)
+    }
+
+    /// [`Self::encode_lane_major`] of `lanes`, read through their block map. The encode trusts the lanes' shapes, if
+    /// `lanes` has any: it skips the transforms of a batch of rows they say is zero.
+    pub(crate) fn encode_lanes(
+        &self,
+        lanes: Lanes<'_>,
+        num_ntts: usize,
+        log_inv_rate: usize,
+        keep: Keep,
+        on_rows: &RowSink<'_>,
+    ) -> Codeword {
+        let (n_lanes, msg_rows) = (lanes.n_lanes, lanes.rows);
+        assert!(n_lanes <= num_ntts, "a row holds its lanes");
         assert!(log_inv_rate >= 1, "a codeword has at least two cosets");
-        let msg_rows = msg.len() / n_lanes;
-        assert_eq!(msg.len(), n_lanes * msg_rows, "the message is n_lanes lane blocks");
         let log_d = log2_strict_usize(msg_rows) + log_inv_rate;
         let by_halves = keep == Keep::Nothing && Plan::new(log_d, num_ntts, log_inv_rate).rebuilds_from_lanes();
         let defer_deep = keep != Keep::Whole;
@@ -107,7 +119,7 @@ impl AdditiveNttF64 {
         let data = unsafe {
             primitives::filled_vec((held * msg_rows) * num_ntts, |data| {
                 for first in (0..1usize << log_inv_rate).step_by(held).rev() {
-                    let src = Source::Lanes(Lanes { words: msg, n_lanes });
+                    let src = Source::Lanes(lanes);
                     let mut win = Window::uninit(data, num_ntts, first * msg_rows);
                     done = Some(self.transform(&mut win, log_inv_rate, src, Some(on_rows), defer_deep));
                 }

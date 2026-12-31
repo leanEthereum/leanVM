@@ -51,7 +51,8 @@
 //! 6. `gathered.rs` and `stage.rs`: the far layers and the lane-major stage.
 //! 7. `deep.rs`: the near layers.
 //! 8. `openings.rs`: the rows read back.
-//! 9. `kernels.rs`, `scratch.rs` and `tests.rs`.
+//! 9. `split.rs`: zero and sparse lanes split off a lane-major encode, filled into the rows it hands over.
+//! 10. `kernels.rs`, `scratch.rs` and `tests.rs`.
 
 mod deep;
 mod encode;
@@ -64,6 +65,8 @@ mod openings;
 mod plan;
 mod scratch;
 mod source;
+#[cfg_attr(not(test), allow(dead_code))]
+mod split;
 mod stage;
 #[cfg(test)]
 mod tests;
@@ -72,4 +75,5 @@ mod window;
 
 pub(crate) use encode::{Codeword, Keep};
 pub(crate) use kernels::transpose_butterfly_lanes;
+pub use source::LaneShape;
 pub use twiddles::AdditiveNttF64;

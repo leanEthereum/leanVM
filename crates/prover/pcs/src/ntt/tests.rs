@@ -7,7 +7,8 @@ use primitives::log2_strict_usize;
 use rand::{Rng, SeedableRng, rngs::StdRng};
 
 use super::encode::{Codeword, Keep};
-use super::source::Source;
+use super::source::{LaneShape, Lanes, Source};
+use super::split::Split;
 use super::stage::transpose_lane_major;
 use super::twiddles::AdditiveNttF64;
 use super::window::Window;
@@ -229,7 +230,7 @@ fn lane_major_msg_encode_matches_per_lane_reference() {
         // SAFETY: the transpose writes every word.
         let mut got = unsafe {
             primitives::filled_vec(row_words << log_rows, |out| {
-                transpose_lane_major(out, &msg, n_lanes, row_words, log_rows)
+                transpose_lane_major(out, &Lanes::new(&msg, n_lanes, &[]), row_words, log_rows)
             })
         };
         got.resize((row_words << log_rows) << log_inv_rate, F64::ZERO);
@@ -275,7 +276,7 @@ fn lane_major_encode_matches_transpose_then_in_place() {
         // SAFETY: the transpose writes every word.
         let mut want = unsafe {
             primitives::filled_vec(row_words << log_rows, |out| {
-                transpose_lane_major(out, &msg, n_lanes, row_words, log_rows)
+                transpose_lane_major(out, &Lanes::new(&msg, n_lanes, &[]), row_words, log_rows)
             })
         };
         want.resize((row_words << log_rows) << log_inv_rate, F64::ZERO);
@@ -301,6 +302,172 @@ fn lane_major_encode_matches_transpose_then_in_place() {
             }
         }
     }
+}
+
+/// Lanes of random shapes, each zero where its shape says: zero lanes, sparse lanes of every period and offset, dense
+/// lanes, in runs of eight that share a shape and alone.
+fn shaped_lanes(rng: &mut StdRng, n_lanes: usize, log_rows: usize) -> (Vec<LaneShape>, Vec<F64>) {
+    let random_shape = |rng: &mut StdRng| match rng.random_range(0..4) {
+        0 => LaneShape::Dense,
+        1 => LaneShape::Zero,
+        _ => {
+            let log_period = rng.random_range(0..=log_rows as u32 + 1);
+            let period = 1usize << log_period;
+            LaneShape::Sparse {
+                log_period,
+                offset: rng.random_range(0..period),
+                len: match rng.random_range(0..3) {
+                    0 => 1,
+                    1 => rng.random_range(1..=period.min(80)),
+                    _ => rng.random_range(1..=period),
+                },
+            }
+        }
+    };
+    let mut shapes = Vec::new();
+    while shapes.len() < n_lanes {
+        let run = if rng.random() { 8 } else { 1 };
+        let shape = random_shape(rng);
+        shapes.extend(std::iter::repeat_n(shape, run.min(n_lanes - shapes.len())));
+    }
+    let mut msg = Vec::new();
+    for shape in &shapes {
+        msg.extend((0..1usize << log_rows).map(|r| if shape.allows(r) { rng.random() } else { F64::ZERO }));
+    }
+    (shapes, msg)
+}
+
+/// Every shape of a lane: zero lanes, dense ones, and runs of every period up to `log_period`, offset and length.
+fn every_shape(log_period: u32) -> impl Iterator<Item = LaneShape> {
+    let sparse = (0..=log_period).flat_map(|log_period| {
+        let period = 1usize << log_period;
+        (0..period).flat_map(move |offset| {
+            (1..=period).map(move |len| LaneShape::Sparse {
+                log_period,
+                offset,
+                len,
+            })
+        })
+    });
+    [LaneShape::Dense, LaneShape::Zero].into_iter().chain(sparse)
+}
+
+/// A shape within a lane allows the rows of the lane the shape allows.
+#[test]
+fn a_shape_within_a_lane_allows_its_rows() {
+    let log_rows = 4;
+    for shape in every_shape(log_rows as u32 + 2) {
+        let within = shape.within(log_rows);
+        assert!(
+            (0..1usize << log_rows).all(|r| within.allows(r) == shape.allows(r)),
+            "{shape:?}, {within:?}"
+        );
+        assert!(!matches!(within, LaneShape::Sparse { log_period, .. } if log_period as usize > log_rows));
+    }
+}
+
+/// `allows_residues` is the brute-force search for an allowed row among the residues, for every shape within a small
+/// lane.
+#[test]
+fn allows_residues_finds_every_allowed_row() {
+    let log_rows = 5;
+    let rows = 1usize << log_rows;
+    for shape in every_shape(log_rows as u32) {
+        for step in (0..=log_rows).map(|k| 1usize << k) {
+            for width in 1..=step {
+                for lo in 0..=step - width {
+                    let brute = (0..rows).any(|j| (lo..lo + width).contains(&(j % step)) && shape.allows(j));
+                    assert_eq!(
+                        shape.allows_residues(lo, width, step, rows),
+                        brute,
+                        "{shape:?}, step {step}, residues {lo}..{}",
+                        lo + width
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// An encode told its lanes' shapes skips the transforms of their zeros, and a split one encodes the dense lanes and
+/// fills the zero and sparse ones into the rows it hands over. Both give the rows of the plain encode, handed over and
+/// read back, kept whole, before their deep layers or as nothing. So does a split of the lanes from a later one, the
+/// lanes before it zero and left out.
+#[test]
+fn shaped_and_split_lanes_give_the_plain_encode() {
+    let mut rng = StdRng::seed_from_u64(0x5B17);
+    let mut splits = 0;
+    for (log_rows, log_inv_rate, n_lanes) in [
+        (13usize, 2usize, 47usize),
+        (14, 1, 40),
+        (13, 1, 17),
+        (12, 2, 64),
+        (5, 2, 7),
+        (16, 1, 64),
+    ] {
+        let log_d = log_rows + log_inv_rate;
+        let ntt = AdditiveNttF64::standard(log_d);
+        let row_words = n_lanes.next_multiple_of(8);
+        let len = (row_words << log_rows) << log_inv_rate;
+        let positions: Vec<usize> = (0..1 << log_d).step_by(5).collect();
+        let plain = |msg: &[F64]| {
+            let mut want = vec![F64::ZERO; len];
+            let on_rows = sink_into(&mut want, row_words);
+            ntt.encode_lane_major(msg, n_lanes, row_words, log_inv_rate, Keep::Whole, &on_rows);
+            drop(on_rows);
+            want
+        };
+        // The rows the encode of `lanes`, filled into `split`'s rows if any, hands over and reads back are `want`'s.
+        let check = |lanes: Lanes, split: Option<&Split>, want: &[F64], context: &str| {
+            for keep in [Keep::Whole, Keep::BeforeDeep, Keep::Nothing] {
+                let mut got = vec![F64::ZERO; len];
+                let fill = sink_into(&mut got, row_words);
+                let codeword = match split {
+                    None => ntt.encode_lanes(lanes, row_words, log_inv_rate, keep, &fill),
+                    Some(split) => {
+                        let on_rows = |row, rows: &[F64]| split.with_rows(&ntt, row, rows, &fill);
+                        ntt.encode_lanes(lanes, split.dense_words, log_inv_rate, keep, &on_rows)
+                    }
+                };
+                drop(fill);
+                assert!(got == want, "handed-over rows, {context}");
+                let rows = match &codeword {
+                    Codeword::Nothing(plan, _) => ntt.rebuilt_rows(plan, lanes, &positions),
+                    codeword => ntt.rows(codeword, &[], &positions),
+                };
+                let rows = match split {
+                    None => rows,
+                    Some(split) => split.rows_at(&ntt, &positions, &rows),
+                };
+                let want_rows: Vec<F64> = positions
+                    .iter()
+                    .flat_map(|&q| &want[q * row_words..][..row_words])
+                    .copied()
+                    .collect();
+                assert!(rows == want_rows, "opened rows, {context}");
+            }
+        };
+        for _ in 0..4 {
+            let (shapes, msg) = shaped_lanes(&mut rng, n_lanes, log_rows);
+            let shapes: Vec<LaneShape> = shapes.iter().map(|shape| shape.within(log_rows)).collect();
+            let context = format!("log_rows={log_rows}, rate={log_inv_rate}, n_lanes={n_lanes}, shapes={shapes:?}");
+            let want = plain(&msg);
+            check(Lanes::new(&msg, n_lanes, &shapes), None, &want, &context);
+            if let Some(split) = Split::new(&ntt, Lanes::new(&msg, n_lanes, &shapes), 0, row_words, log_inv_rate) {
+                splits += 1;
+                check(split.dense_lanes(&msg), Some(&split), &want, &context);
+            }
+            let (first, rows) = (n_lanes / 3, 1usize << log_rows);
+            let mut zeroed = msg.clone();
+            zeroed[..first * rows].fill(F64::ZERO);
+            let tail = &zeroed[first * rows..];
+            let lanes = Lanes::new(tail, n_lanes - first, &shapes[first..]);
+            let split = Split::new(&ntt, lanes, first, row_words, log_inv_rate).expect("lanes left out split");
+            let context = format!("from lane {first}, {context}");
+            check(split.dense_lanes(tail), Some(&split), &plain(&zeroed), &context);
+        }
+    }
+    assert!(splits > 0, "some shapes split");
 }
 
 /// Without the deep writeback, the handed-over rows and the rows finished on demand
