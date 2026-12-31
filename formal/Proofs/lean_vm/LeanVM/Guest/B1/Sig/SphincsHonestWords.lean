@@ -6,6 +6,7 @@
 
 module
 
+public import LeanVM.Guest.B1.Sig.SharedSph
 public import LeanVM.Guest.B1.Sig.SpValues
 public import LeanVM.Guest.B1.Sig.SpDigestBits
 import LeanVM.Protocol.KeccakHash
