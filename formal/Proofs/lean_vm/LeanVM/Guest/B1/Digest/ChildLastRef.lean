@@ -87,8 +87,8 @@ def cclRef (k : ℕ) : Func CcName where
     else
       unroll 0 k cclClaim ++ recLoads .rc (.v .st) 0 ++
         absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
-          (appR (cclMsg (claimCells * k))
-          ((padTail (claimCells * k)).map Tm.const)) (blocks (claimCells * k)) [.v (.out 0), .v (.out 1)] .two
+          (appR (cclMsg (claimCells * k)) ((padTail (claimCells * k)).map Tm.const)) (blocks (claimCells * k))
+          [.v (.out 0), .v (.out 1)] .two
   rets := [.v (.out 0), .v (.out 1)]
 
 /-- Claim `j` of a child's list, at the offset `o`: `o` passes the range check against `last_g`,
@@ -220,12 +220,13 @@ theorem cclRef_bwdAt {k : ℕ} {offs cells args rets : List E} (hm : ChildLastAt
     have hc : cells = [] := List.eq_nil_of_length_eq_zero hl
     have ho : offs = [] := List.eq_nil_of_length_eq_zero hlo
     subst hc ho
-    obtain ⟨g, hw, hg⟩ := absorbCmds_of_chainR (rd := rd) (st := recTms CcName.rc) (tk := fun j => .v (CcName.run j)) (sp := fun j => .v (CcName.half j))
+    obtain ⟨g, w, hg⟩ := absorbCmds_of_chainR (rd := rd) (st := recTms CcName.rc)
+      (tk := fun j => .v (CcName.run j)) (sp := fun j => .v (CcName.half j))
       (P := (padCells [0] 0).map Tm.const) (out := [.v (.out 0), .v (.out 1)])
         (fun _ hj => absurd hj (by omega)) (chain_zero.mpr hch)
     let ρ : CcName → E := fun
       | .st => st | .ent => ent | .marks => marks | .lastg => lastg
-      | .rc c => init.getD c 0 | .run j => g j | .half j => hw j | .out j => if j = 0 then d0 else d1 | _ => 0
+      | .rc c => init.getD c 0 | .run j => g j | .half j => w j | .out j => if j = 0 then d0 else d1 | _ => 0
     have hT : (recTms CcName.rc).map (Tm.eval ρ) = init := recTms_of hst.1 fun _ => rfl
     refine ⟨ρ, fun _ => rfl, rfl, ?_, rfl⟩
     show Cmd.SatList rd ρ (cclRef 0).body
@@ -236,14 +237,15 @@ theorem cclRef_bwdAt {k : ℕ} {offs cells args rets : List E} (hm : ChildLastAt
     let ry : ℕ → E := fun j => if hj : j < k then y j hj else 0
     let rt1 : ℕ → E := fun j => if hj : j < k then t1 j hj else 0
     let rt2 : ℕ → E := fun j => if hj : j < k then t2 j hj else 0
-    obtain ⟨g, hw, hg⟩ := absorbCmds_of_chainR (rd := rd) (st := recTms CcName.rc) (tk := fun j => .v (CcName.run j)) (sp := fun j => .v (CcName.half j))
+    obtain ⟨g, w, hg⟩ := absorbCmds_of_chainR (rd := rd) (st := recTms CcName.rc)
+      (tk := fun j => .v (CcName.run j)) (sp := fun j => .v (CcName.half j))
       (P := appR (cclMsg (claimCells * k)) ((padTail (claimCells * k)).map Tm.const))
       (out := [.v (.out 0), .v (.out 1)])
         (splitVars_pad (by simp [cclMsg]) (by simp [cclMsg])) hch
     let ρ : CcName → E := fun
       | .st => st | .ent => ent | .marks => marks | .lastg => lastg
       | .off j => offs.getD j 0 | .ry j => ry j | .rt1 j => rt1 j | .rt2 j => rt2 j
-      | .cell i => cells.getD i 0 | .rc c => init.getD c 0 | .run j => g j | .half j => hw j
+      | .cell i => cells.getD i 0 | .rc c => init.getD c 0 | .run j => g j | .half j => w j
       | .out j => if j = 0 then d0 else d1
     have hT : (recTms CcName.rc).map (Tm.eval ρ) = init := recTms_of hst.1 fun _ => rfl
     refine ⟨ρ, fun _ => rfl, rfl, ?_, rfl⟩

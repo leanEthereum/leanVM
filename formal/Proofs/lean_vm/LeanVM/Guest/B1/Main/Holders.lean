@@ -768,7 +768,7 @@ theorem da_rel {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Si
     rw [hdv]
     congr 1
     rw [r0, r1, r2, r3]
-    exact daBytes_eq root z
+    exact daMsg_digestOdd root z
   · have hd0 : lg σ 10 = 0 := by omega
     have hdec : (decWit σ rd wX wS wP wD wV wA).daMatrix = none := by
       unfold decWit; simp only [nDirect_eq, hd, ↓reduceIte]

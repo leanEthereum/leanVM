@@ -83,7 +83,7 @@ def capRef (depth : ℕ) : Func CapName :=
 theorem hash2_tops {l0 l1 r0 r1 o0 o1 : E}
     (h : KeccakWords (hash2Ins l0 l1 r0 r1) [o0, o1] hash2Flags) :
     l0.limb 2 = 0 ∧ l1.limb 2 = 0 ∧ r0.limb 2 = 0 ∧ r1.limb 2 = 0 := by
-  have ht := ((keccakHolds_noVal rfl).mp h.2.2).1
+  have ht := ((keccakHolds_cells (odd := false) rfl).mp h.2.2).1.1
   exact ⟨by simpa [cellsOf, hash2Ins, hash2Msgs] using ht 0, by simpa [cellsOf, hash2Ins, hash2Msgs] using ht 1,
     by simpa [cellsOf, hash2Ins, hash2Msgs] using ht 2, by simpa [cellsOf, hash2Ins, hash2Msgs] using ht 3⟩
 

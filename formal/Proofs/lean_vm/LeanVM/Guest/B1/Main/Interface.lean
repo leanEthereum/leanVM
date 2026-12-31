@@ -347,18 +347,6 @@ noncomputable def dvClaim (σ : Val) : DaClaim :=
   ⟨LeanPcs.nodeOfCells (σ (.n (val% «main» "root_0"))) (σ (.n (val% «main» "root_1")))
       (σ (.n (val% «main» "root_2"))), σ (.n (val% «main» "z"))⟩
 
-/-- The bytes the direct DA check hashes, the root's three cells then `z`'s low limbs and its top limb
-past the first `8`, are those `daClaimDigest` hashes. -/
-theorem daBytes_eq (root : LeanPcs.Digest320) (z : E) :
-    (Value.Keccak.cellsBytes (LeanPcs.digestOdd root ++ [E.ofLimbs (z.limb 0) (z.limb 1) 0, ofK (z.limb 2)])).drop 8 =
-      LeanPcs.digestBytes root ++ E.toBytes z ++ List.replicate 8 0 := by
-  obtain ⟨⟨l⟩, hl⟩ := root
-  match l, hl with
-  | [_, _, _, _, _], _ =>
-    simp [LeanPcs.digestOdd, Value.Keccak.cellsBytes, Value.Keccak.cellBytes, E.toBytes, LeanPcs.digestBytes,
-      List.append_assoc]
-    rfl
-
 /-- **The slot of the raw leanPCS statement `j`**: the slot of the leanPCS region holding its mark
 `n_raw_x + n_raw_s + j`, relative to the region (`main_loop5` writes the mark
 `MARK · n_raw_x · n_raw_s · g^j` in the slot it checks the statement at). -/

@@ -223,8 +223,9 @@ theorem hData_bounds (hl : GuestLimits s w) (fs : FnId → ℕ) (fp : ℕ) :
     | some p => exact length_daCells _
   · show (((w.daMatrix.map fun p => daCells p.1).getD [0, 0, 0, 0]).getD 0 0).limb 2 = 0 ∧
       (((w.daMatrix.map fun p => daCells p.1).getD [0, 0, 0, 0]).getD 1 0).limb 2 = 0 ∧
-      (((w.daMatrix.map fun p => daCells p.1).getD [0, 0, 0, 0]).getD 2 0).limb 2 = 0
-    cases w.daMatrix <;> exact ⟨rfl, rfl, rfl⟩
+      (((w.daMatrix.map fun p => daCells p.1).getD [0, 0, 0, 0]).getD 2 0).limb 2 = 0 ∧
+      (((w.daMatrix.map fun p => daCells p.1).getD [0, 0, 0, 0]).getD 0 0).limb 1 = 0
+    cases w.daMatrix <;> exact ⟨rfl, rfl, rfl, rfl⟩
 
 /-! ## `main`'s words on an honest memory -/
 
@@ -278,9 +279,10 @@ theorem hMainMem (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytec
     | some p =>
       have e1 : hOwnDa w = daClaimDigest p.1 := by simp [hOwnDa, hw]
       have e2 : MainIn.ownDa ((hData iv s w).toIn fs fp) =
-          digestCells (keccak256 ((cellsBytes (daPre (daCells p.1))).drop 8)) := by
+          digestCells (keccak256 (daMsg ((daCells p.1).getD 0 0) ((daCells p.1).getD 1 0) ((daCells p.1).getD 2 0)
+            ((daCells p.1).getD 3 0))) := by
         simp [MainIn.ownDa, hData, MainData.toIn, hw]
-      rw [e1, daClaimDigest, ← daBytes_eq p.1.daRoot p.1.membershipChallenge] at this
+      rw [e1, daClaimDigest, ← daMsg_digestOdd p.1.daRoot p.1.membershipChallenge] at this
       rw [e2]; exact this
     | none =>
       have e1 : hOwnDa w = zeroDigest := by simp [hOwnDa, hw]

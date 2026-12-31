@@ -30,7 +30,7 @@ set_option exponentiation.threshold 512
 
 @[expose] public section
 
-/-! ## Primitives on three limbs -/
+/-! ## Primitives on several limbs -/
 
 theorem limbs_le_four {x : ℕ} (h : x < 2 ^ 256) : limbs x ≤ 4 :=
   (LeanVM.Ram.Lang.limbs_le_iff (L := 4) (by omega)).2 h

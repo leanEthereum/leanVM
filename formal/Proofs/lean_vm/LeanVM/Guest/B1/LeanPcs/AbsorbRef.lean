@@ -156,7 +156,7 @@ theorem absorbPairM_of_state {blk st : E} {S : KeccakState} {cells : List E}
     (hout : RecState rd (st * gen ^ keccakState) (absorbChunks 2 S (cellsBytes cells))) :
     AbsorbPairM rd [blk, st] [] :=
   ⟨rfl, _, hS, cells, hl, hrd, _,
-    ChainR.of_stateFrom (InitR.stateCells S) hc (by decide), hout⟩
+    ChainR.of_stateFrom (InitR.stateCells S) hc (by decide) (by simp), hout⟩
 
 /-! ## The loop over the pairs -/
 

@@ -140,7 +140,8 @@ theorem layerA_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (
       (cur := .n (valf% «keccak_layer» "cursor@1")) (muB := muB first) (prodTab first) 0 p hp
     have hga : GoodS rd S w σ (.atom (.load (.n (b + j)) (.n (valf% «keccak_layer» "sp@1")) (8 + j))) :=
       hg1 _ (List.mem_append_right _ (hk' _ (by interval_cases j <;> simp [prodPosT, hpb, stLoadT])))
-    rw [load_val hga (hS0 _ _) (hpa j hj), List.getD_eq_getElem]
+    rw [load_val (w := w) hga (hS0 _ _) (hpa j hj)]
+    exact List.getD_eq_getElem _ _ (by simp [capOf]; omega)
   have hbase8 : ∀ v ∈ secABase8 first, (σ (.n v)).limb 1 = 0 := by
     intro v hv
     obtain ⟨p, hp, hpv⟩ := List.mem_filterMap.mp hv

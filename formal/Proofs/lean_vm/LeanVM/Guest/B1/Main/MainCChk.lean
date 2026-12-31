@@ -78,8 +78,7 @@ def mSideOk : Atom → Bool
       (.n (val% «main» "s74#3"), .n (val% «main» "s74#4")), (.n (val% «main» "s80#1"), .n (val% «main» "own_0")),
       (.n (val% «main» "s81#1"), .n (val% «main» "own_1"))])
   | .assertInK x y => decide (x = .n (val% «main» "top[0]")) && decide (y = .n (val% «main» "top[0]"))
-  | .keccak ins outs f => decide (ins = mDaIns) && !f.val && f.place.isNone &&
-      decide (outs.length = keccakOutCount f)
+  | .keccak ins outs f => decide (ins = mDaIns) && decide (f = daFlags) && decide (outs.length = keccakOutCount f)
   | _ => false
 
 /-- The stores of `main`'s body. -/
@@ -177,8 +176,6 @@ def mDefAtoms : List Atom :=
     .const (.n (val% «main» "s63#0")) (word 2 0),
     .add (.n (val% «main» "s63#1")) (.n (val% «main» "meta[10]")) (.n (val% «main» "s63#0")),
     .const (.n (val% «main» "da_one")) (word 1 0),
-    .const (.n (val% «main» "da_zero0")) (word 0 0),
-    .const (.n (val% «main» "da_zero1")) (word 0 0),
     .const (.n (val% «main» "da_close")) (word 0 9223372036854775808),
     .const (.n (val% «main» "da_cap0")) (word 0 0),
     .const (.n (val% «main» "da_cap1")) (word 0 0),

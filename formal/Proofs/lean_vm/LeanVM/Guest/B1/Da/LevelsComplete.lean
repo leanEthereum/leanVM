@@ -80,13 +80,9 @@ theorem loopPre_mem {fn : Fn} {s : Stmt} (h : s ∈ loopPre fn) : s ∈ fn.body 
 /-- A `KECCAK` with its equations holds where its input exists and it writes its output run. -/
 theorem keccak_of_good {S : List Atom} {w : ℕ → E} {σ : Val} {ins outs : List V} {f : KeccakFlags}
     {input : KeccakState} (g : Good rd S w σ (.keccak ins outs f))
-    (hi : keccakInput f (cellsOf (ins.map σ)) = some input) (hp : f.place = none)
-    (ho : outs.length = keccakOutCount f) : Atom.Holds rd σ (.keccak ins outs f) := by
-  refine holds_of_good g ?_
-  show KecSide rd σ ins outs f
-  unfold KecSide
-  rw [ite_eq_left ⟨Option.isSome_of_eq_some hi, hp⟩]
-  exact ho
+    (hi : keccakInput f.read (cellsOf (ins.map σ)) = some input) (ho : outs.length = keccakOutCount f) :
+    Atom.Holds rd σ (.keccak ins outs f) :=
+  holds_of_good g ⟨Option.isSome_of_eq_some hi, ho⟩
 
 /-- **A level's atoms hold** where their equations do, the children and their node in memory. -/
 theorem lvl_holds {S : List Atom} {w : ℕ → E} {σ : Val} {pa pb c0 : ℕ} (hpab : pa ≠ pb)
@@ -122,28 +118,25 @@ theorem lvl_holds {S : List Atom} {w : ℕ → E} {σ : Val} {pa pb c0 : ℕ} (h
   -- the hinted limbs
   simp only [lvlHints, List.forall_mem_cons] at ghint
   obtain ⟨g4, g5, -⟩ := ghint
-  have lo4 : σ (.n (c0 + 4)) = ofK ((σ (.n (c0 + 3))).limb 0) := g4 0 (by simp)
-  have lo5 : σ (.n (c0 + 9)) = ofK ((σ (.n (c0 + 8))).limb 0) := g5 0 (by simp)
+  have lo4 : σ (.n (c0 + 1)) = ofK ((σ (.n (c0 + 0))).limb 0) := g4 0 (by simp)
+  have lo5 : σ (.n (c0 + 6)) = ofK ((σ (.n (c0 + 5))).limb 0) := g5 0 (by simp)
   have hpure' := hpure
   simp only [lvlPure, List.forall_mem_cons, Atom.Holds] at hpure'
-  obtain ⟨e5, e6, e7, e10, e11, e12, -⟩ := hpure'
+  obtain ⟨e2, e3, e4, e7, e8, e9, -⟩ := hpure'
   have hass : ∀ a ∈ lvlAsserts c0, a.Holds rd σ := by
-    have s4 := (split_iff (σ (.n (c0 + 3))) (σ (.n (c0 + 4)))).mpr ⟨by rw [h4]; rfl, lo4⟩
-    have s5 := (split_iff (σ (.n (c0 + 8))) (σ (.n (c0 + 9)))).mpr ⟨by rw [h5]; rfl, lo5⟩
+    have s4 := (split_iff (σ (.n (c0 + 0))) (σ (.n (c0 + 1)))).mpr ⟨by rw [h4]; rfl, lo4⟩
+    have s5 := (split_iff (σ (.n (c0 + 5))) (σ (.n (c0 + 6)))).mpr ⟨by rw [h5]; rfl, lo5⟩
     simp only [lvlAsserts, List.forall_mem_cons, Atom.Holds]
-    rw [e7, e5, e6, e12, e10, e11, word_y_inv]
+    rw [e4, e2, e3, e9, e7, e8, word_y_inv]
     exact ⟨s4, s5, by simp⟩
   rw [h4] at lo4
   rw [h5] at lo5
   have hc := lvl_cells hpure h0 h1 h2 h3 h4 h5 lo4 lo5
   -- the `KECCAK`: its input exists
   have hk : (lvlKec c0).Holds rd σ := by
-    have h := hpure
-    simp only [lvlPure, List.forall_mem_cons, Atom.Holds] at h
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, e28, e29, -⟩ := h
-    obtain ⟨input, hi⟩ := lvl_input hc (e28.trans word_zero) (e29.trans word_zero)
+    obtain ⟨input, hi⟩ := lvl_input hc
     unfold lvlKec at gk ⊢
-    exact keccak_of_good gk hi rfl rfl
+    exact keccak_of_good gk hi rfl
   have hout := lvl_out hk hc
   have hst : ∀ a ∈ lvlStores pb c0, a.Holds rd σ := by
     simp only [lvlStores, List.forall_mem_cons, Atom.Holds]
