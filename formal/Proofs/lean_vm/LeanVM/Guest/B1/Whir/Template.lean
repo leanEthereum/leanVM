@@ -79,7 +79,7 @@ def osRun (k n : ℕ) : List V := (List.range n).map fun j ↦ .n (k + j)
 cells `xs`, the padding run's zeros from `z` past them (`rateIns`), then the state's five cells
 `cap .. cap + 4`, its value slots the zeros `z`, `z + 1`. -/
 def osPerm (k : ℕ) (xs : List ℕ) (z cap out : ℕ) : Stmt :=
-  permA (rateIns k (xs.map V.n) z ++ osRun cap 5) (osRun out 13) z
+  permA (rateIns k (xs.map V.n) z ++ osRun cap 5) (osRun out 13)
 
 /-- The padding run a frame's first permutation that reads a zero sets, at its
 first use: the statements, its first cell (its zeros follow) and the next free value. -/

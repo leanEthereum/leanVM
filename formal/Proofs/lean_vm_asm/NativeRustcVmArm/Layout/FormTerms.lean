@@ -8,7 +8,7 @@ public import NativeRustcVm.Layout.Forms
 /-!
 # `form_terms`
 
-One environment, region 0 `FORMS` at its label. A form above `726` (`b0`'s branch, `b2`): the
+One environment, region 0 `FORMS` at its label. A form above `676` (`b0`'s branch, `b2`): the
 empty slice, and `formAt` is empty there. Else `b1` loads the form's span
 (`forms_words`), which lies in `TERMS` (`formStart_add_le`), and returns its terms
 (`termsAt_formAt`).
@@ -22,7 +22,7 @@ open NativeRustcVm.Transcript (off)
 
 public section
 
-theorem formAt_of_ge {i : Nat} (h : 727 ≤ i) : formAt i = #[] := by
+theorem formAt_of_ge {i : Nat} (h : 677 ≤ i) : formAt i = #[] := by
   unfold formAt
   rw [List.getElem?_eq_none (by rw [allForms_length]; exact h)]
   rfl
@@ -35,10 +35,10 @@ theorem size_formAt {i : Nat} (h : i < NativeRustcVm.Data.allForms.length) :
     (formAt i).size = NativeRustcVm.Data.allForms[i].terms.length := by
   simp [formAt_of_lt h, FormW.ofForm]
 
-/-- `b1`'s checks pass on a span inside `TERMS`: its end does not wrap, and is below `1088`. -/
-theorem span_ult (s l : Nat) (h : s + l ≤ 1087) :
+/-- `b1`'s checks pass on a span inside `TERMS`: its end does not wrap, and is below `1644`. -/
+theorem span_ult (s l : Nat) (h : s + l ≤ 1643) :
     (BitVec.ofNat 64 l + BitVec.ofNat 64 s).ult (BitVec.ofNat 64 s) = false ∧
-      (BitVec.ofNat 64 l + BitVec.ofNat 64 s).ult (BitVec.ofNat 64 1088) = true := by
+      (BitVec.ofNat 64 l + BitVec.ofNat 64 s).ult (BitVec.ofNat 64 1644) = true := by
   have hl : (BitVec.ofNat 64 l + BitVec.ofNat 64 s).toNat = l + s := by
     rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
   constructor
@@ -63,7 +63,7 @@ theorem formTerms_spec (hp : Placed code k) :
   change BytesAt m.dmem (rodataAddr .terms) (NativeRustcVm.Data.terms.flatMap Term.bytes) at hT
   change NativeRustcVm.NoWrap _ (NativeRustcVm.Data.forms.flatMap Span.bytes).length at hFn
   rw [length_forms_bytes] at hFn
-  let env := Env.ofMachine m [(rodataAddr .forms, 11632)]
+  let env := Env.ofMachine m [(rodataAddr .forms, 10832)]
   have hwf : env.WF := Env.wf_of
     ⟨⟨by have := NativeRustcVm.BytesAt.mapped (d := m.dmem) hF; rwa [length_forms_bytes] at this,
       hFn⟩, trivial⟩
@@ -76,17 +76,17 @@ theorem formTerms_spec (hp : Placed code k) :
   simp only [PcOk] at hpc
   sym_simp at hpc
   have hx0 : env.regs .X0 = m.regs.X0.toBitVec := rfl
-  by_cases hi : 726 < m.regs.X0.toNat
+  by_cases hi : 676 < m.regs.X0.toNat
   · -- `b2`: the empty slice.
-    have hc : (!(m.regs.X0.toBitVec.ult (BitVec.ofNat 64 726)) &&
-        !(m.regs.X0.toBitVec == BitVec.ofNat 64 726)) = true := by
+    have hc : (!(m.regs.X0.toBitVec.ult (BitVec.ofNat 64 676)) &&
+        !(m.regs.X0.toBitVec == BitVec.ofNat 64 676)) = true := by
       simp only [BitVec.ult, BitVec.toNat_ofNat, Bool.and_eq_true, Bool.not_eq_eq_eq_not,
         Bool.not_true, decide_eq_false_iff_not, beq_eq_false_iff_ne]
-      refine ⟨by show ¬ m.regs.X0.toNat < 726 % 2 ^ 64; omega, fun he ↦ ?_⟩
+      refine ⟨by show ¬ m.regs.X0.toNat < 676 % 2 ^ 64; omega, fun he ↦ ?_⟩
       have := congrArg BitVec.toNat he
       simp only [BitVec.toNat_ofNat] at this
       show False
-      have : m.regs.X0.toNat = 726 := this
+      have : m.regs.X0.toNat = 676 := this
       omega
     simp only [hx0, hc, ↓reduceIte] at hpc
     rw [hp.label (j := NativeRustcVmArm.Vm.FormTerms.b2Offset) NativeRustcVmArm.Vm.FormTerms.label_2_at] at hpc
@@ -100,25 +100,25 @@ theorem formTerms_spec (hp : Placed code k) :
       rw [this]; rfl
     · rw [formAt_of_ge (by omega)]
       intro j hj; exact absurd hj (by simp)
-    · rw [formAt_of_ge (by omega)]; exact Or.inl rfl
+    · intro h; rw [allForms_length] at h; omega
     · exact NativeRustcVm.SameOutside.of_eq (hm2.dmem_eq hwf rfl) _
     · exact Match.saved hm hm2 hwf rfl (by decide)
   · -- `b1`: the form's span.
     have hi' : m.regs.X0.toNat < NativeRustcVm.Data.allForms.length := by rw [allForms_length]; omega
-    have hc : (!(m.regs.X0.toBitVec.ult (BitVec.ofNat 64 726)) &&
-        !(m.regs.X0.toBitVec == BitVec.ofNat 64 726)) = false := by
+    have hc : (!(m.regs.X0.toBitVec.ult (BitVec.ofNat 64 676)) &&
+        !(m.regs.X0.toBitVec == BitVec.ofNat 64 676)) = false := by
       simp only [BitVec.ult, BitVec.toNat_ofNat, Bool.and_eq_false_imp, Bool.not_eq_eq_eq_not,
         Bool.not_true, decide_eq_false_iff_not, Bool.not_false, beq_iff_eq]
       intro h
       apply BitVec.eq_of_toNat_eq
       simp only [BitVec.toNat_ofNat]
-      show m.regs.X0.toNat = 726 % 2 ^ 64
-      have : ¬ m.regs.X0.toNat < 726 % 2 ^ 64 := h
+      show m.regs.X0.toNat = 676 % 2 ^ 64
+      have : ¬ m.regs.X0.toNat < 676 % 2 ^ 64 := h
       omega
     simp only [hx0, hc, Bool.false_eq_true, ↓reduceIte] at hpc
     rw [NativeRustcVmArm.Vm.FormTerms.b0_length, NativeRustcVmArm.Vm.FormTerms.b0Length] at hpc
     have hm1' : Match env S1 st.data := by
-      have := hm1.addBound (x := .reg .X0) (n := 727) (by show m.regs.X0.toNat < 727; omega)
+      have := hm1.addBound (x := .reg .X0) (n := 677) (by show m.regs.X0.toNat < 677; omega)
       rwa [← after_eq run_b0] at this
     refine exec_at (infix_of b1_in_code (by simp [b1]) hp) run_b1 hwf hpc hm1'
       fun st2 hm2 hpc2 ↦ .done _ ?_
@@ -150,7 +150,7 @@ theorem formTerms_spec (hp : Placed code k) :
       congr 1
       apply BitVec.eq_of_toNat_eq
       simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
-      have hs : formStart m.regs.X0.toNat < 1088 := by omega
+      have hs : formStart m.regs.X0.toNat < 1644 := by omega
       omega
     have hdm : st2.data.dmem = m.dmem := hm2.dmem_eq hwf rfl
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -162,7 +162,7 @@ theorem formTerms_spec (hp : Placed code k) :
       omega
     · rw [haddr, hdm]; exact termsAt_formAt hT _ hi'
     · rw [size_formAt hi']
-      exact Or.inr ⟨_, by rw [terms_length]; exact hle, haddr⟩
+      exact fun _ ↦ ⟨_, formStart_lt _ hi', by rw [terms_length]; exact hle, haddr⟩
     · exact NativeRustcVm.SameOutside.of_eq hdm _
     · exact Match.saved hm hm2 hwf rfl (by decide)
 

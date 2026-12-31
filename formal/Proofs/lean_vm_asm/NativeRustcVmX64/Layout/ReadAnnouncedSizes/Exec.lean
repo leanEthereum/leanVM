@@ -20,7 +20,7 @@ open NativeRustcVmX64.Transcript NativeRustcVmX64.Tables.Body
 
 @[expose] public section
 
-def slots : Slots := [(280, .r15), (272, .r14), (264, .r13), (256, .r12), (248, .rbx)]
+def slots : Slots := [(280, .r15), (272, .r14), (264, .r13), (256, .r12), (637, .rbx)]
 def entryS : SState :=
   (init [296, 8] [(.rsp, .ptr 0 288)] [] [] [(.gotSlot "memset", 1, 0)]).withKnownBytes
     1 0 8 (.label "memset")
@@ -92,7 +92,7 @@ public theorem exit_b7 : exec b7 frS = some (after b7 frS, .cond (cnz 160) label
   run_b7.trans (by rw [after_eq run_b7]; rfl)
 public theorem exit_b8 : exec b8 frS = some (after b8 frS, .cond (cnz 184) label_13) :=
   run_b8.trans (by rw [after_eq run_b8]; rfl)
-public theorem exit_b9 : exec b9 frS = some (after b9 frS, .cond (cnz 208) label_13) :=
+public theorem exit_b9 : exec b9 frS = some (after b9 frS, .cond (cnz 261) label_13) :=
   run_b9.trans (by rw [after_eq run_b9]; rfl)
 public theorem exit_b10 : exec b10 frS = some (after b10 frS, .cond (cnz 232) label_13) :=
   run_b10.trans (by rw [after_eq run_b10]; rfl)

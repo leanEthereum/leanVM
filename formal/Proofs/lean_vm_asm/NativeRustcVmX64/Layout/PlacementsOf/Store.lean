@@ -43,7 +43,7 @@ end
 variable [Host] {k : Nat} {m0 : MachineData}
 
 /-- **A block storing column `c`'s placement** at the first region, the column's three words. -/
-theorem stored (hF : Facts m0) {c : Nat} (hc : c < 208) {st : MachineState}
+theorem stored (hF : Facts m0) {c : Nat} (hc : c < 261) {st : MachineState}
     (hI : Kept3 m0 c st.data) (hR : Ready3 m0 c st.data) {rest : List (BitVec 64 × Nat)}
     {S0 Sy1 : SState} {ds : List Directive} {kc : Nat} {x : Exit} {Q : MachineState → Prop}
     (hk : ds.IsInfixAt Host.prog kc) (hx : exec ds S0 = some (Sy1, x)) (hret : ∀ l, x ≠ .call l)
@@ -66,7 +66,7 @@ theorem stored (hF : Facts m0) {c : Nat} (hc : c < 208) {st : MachineState}
       Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st := by
   have hpb := hF.pr
-  have hpn : (pp m0).toNat + 4992 ≤ 2 ^ 64 := hpb.2
+  have hpn : (pp m0).toNat + 6264 ≤ 2 ^ 64 := hpb.2
   set a := off (pp m0) (24 * c) with ha
   have han : a.toNat = (pp m0).toNat + 24 * c := toNat_off (by omega)
   have hna : NativeRustcVm.NoWrap a 24 := by unfold NativeRustcVm.NoWrap; omega
@@ -83,8 +83,8 @@ theorem stored (hF : Facts m0) {c : Nat} (hc : c < 208) {st : MachineState}
   have hinR : ∀ q, NativeRustcVm.InRange a 24 q → R m0 q := fun q h ↦ by
     rw [inRange_iff' hna, han] at h
     refine Or.inl ?_
-    show NativeRustcVm.InRange (pp m0) 4992 q
-    have hpb2 : NativeRustcVm.NoWrap (pp m0) 4992 := hpb.2
+    show NativeRustcVm.InRange (pp m0) 6264 q
+    have hpb2 : NativeRustcVm.NoWrap (pp m0) 6264 := hpb.2
     rw [inRange_iff' hpb2]
     omega
   have hb1 : B m0 8 st1.data := hI.b.of_written hF.stack (by decide) hwf hm1 hok (L := 4224)

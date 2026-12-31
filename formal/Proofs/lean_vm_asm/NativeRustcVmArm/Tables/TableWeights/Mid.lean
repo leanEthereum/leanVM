@@ -73,7 +73,7 @@ theorem callMul (hmul : MulSpec) (hst : StackOk m0 tableWeightsStack)
       ¬ InRange (off (fb m0) productOff) 24 (off (fb m0) o) := by
     change ¬ NativeRustcVm.InRange (off (fb m0) 224) 24 (off (fb m0) o)
     rw [inRange_off_iff (by have : F = 368 := rfl; omega) (by decide)]
-    change o < 224 ∨ 248 ≤ o at ho'
+    change o < 224 ∨ 637 ≤ o at ho'
     omega
   have notChanged {o : Nat} (ho : o < F) (ho' : o < productOff ∨ productOff + 24 ≤ o) :
       ¬ (InRange (off (fb m0) productOff) 24 (off (fb m0) o) ∨
@@ -85,7 +85,7 @@ theorem callMul (hmul : MulSpec) (hst : StackOk m0 tableWeightsStack)
     have hp : 272 ≤ p.1 ∧ p.1 + 8 ≤ F := by
       have hg : ∀ p ∈ slots, 272 ≤ p.1 := by decide
       exact ⟨hg p hm, slots_le p hm⟩
-    exact notChanged (by omega) (Or.inr (by change 248 ≤ p.1 + i; omega))
+    exact notChanged (by omega) (Or.inr (by change 637 ≤ p.1 + i; omega))
   have same' := NativeRustcVm.SameOutside.trans' f.same
     (NativeRustcVm.SameOutside.mono hso fun _ hr ↦ hr.elim
       (fun hi ↦ frame_stack hst (inRange_of_off hfn (by decide) hi)) (fun hi ↦ (calleeIn hi).1))

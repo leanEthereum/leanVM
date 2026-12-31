@@ -178,9 +178,9 @@ theorem keccakWords_block {flags : KeccakFlags} (hv : flags.val = false) {S : Ke
     Ref.KeccakWords (blockWords f g) outs flags ↔
       outs.length = keccakOutCount flags ∧ (∀ i < 9, (blk.getD i 0).limb 2 = 0) ∧
         KeccakWrites flags (absorbBlock S (blockBytes flags.odd blk)) outs := by
-  have hI : ∀ c : Fin 13, cells13 (blockWords f g) c =
+  have hI : ∀ c : Fin 13, cellsOf (blockWords f g) c =
       cellsOfState S flags.odd c + if c.val < 9 then blk.getD c 0 else 0 := fun c => by
-    rw [cells13, ← cellN_fin]
+    rw [cellsOf, ← cellN_fin]
     by_cases h9 : c.val < 9
     · rw [getD_blockWords_rate f g h9, hf c h9, ite_pos' h9]
     · rw [getD_blockWords_cap f g (by omega) c.isLt, hg _ (by omega), ite_neg' h9, add_zero,

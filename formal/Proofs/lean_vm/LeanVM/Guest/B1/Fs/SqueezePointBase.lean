@@ -24,7 +24,7 @@ no_rate, 0)`: a permutation of the zero rate, the pad run's zeros), storing each
 and returns a pointer to the last state.
 
 `vc` computes each deployed function's condition with each permutation's thirteen output cells
-left as words the permutation writes (`KeccakWrites`, the rule `keccakWrites_all` erased), so that
+left as words the permutation writes (`KeccakWrites`, the rule `keccakWrites_even` erased), so that
 each permutation reads five words rather than the whole chain before it: `first` stored, the five
 words loaded through `fs0`, then round by round the permutation of the zero rate over the five
 cells `8..12` of the run before it (`runCap`) and its challenge stored, then the returned run.
@@ -79,7 +79,7 @@ def SpfR (rd : Reader) (point : E) (rets : List E) : ℕ → ℕ → List E → 
       w = ys.getD j 0) ∧ [x] = rets
   | k, n + 1, ys => topsZero (runCap ys)
       (∃ y0 y1 y2 y3 y4 y5 y6 y7 y8 y9 y10 y11 y12,
-        KeccakWrites fsFlags (keccakF1600 (stateOfCells (cells13 ([0, 0, 0, 0, 0, 0, 0, 0] ++ runCap ys)) false))
+        KeccakWrites fsFlags (keccakF1600 (stateOfCells (cellsOf ([0, 0, 0, 0, 0, 0, 0, 0] ++ runCap ys)) false))
           [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12] ∧
         LoadHolds rd point (k + 1) (y0 + y * y * y1) ∧
         SpfR rd point rets (k + 1) n [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12])
@@ -99,7 +99,7 @@ private theorem spfR_succ (rd : Reader) (point : E) (rets : List E) (k n : ℕ) 
     (h : permOf (rateOf [] ++ c) = (⟨S0, []⟩ : Fs).perm) :
     SpfR rd point rets k (n + 1) ys ↔ LoadHolds rd point (k + 1) (challengeOf (⟨S0, []⟩ : Fs).perm) ∧
       SpfR rd point rets (k + 1) n (cellsList (⟨S0, []⟩ : Fs).perm) := by
-  have hO : keccakF1600 (stateOfCells (cells13 ([0, 0, 0, 0, 0, 0, 0, 0] ++ runCap ys)) false) =
+  have hO : keccakF1600 (stateOfCells (cellsOf ([0, 0, 0, 0, 0, 0, 0, 0] ++ runCap ys)) false) =
       (⟨S0, []⟩ : Fs).perm := by
     rw [← h, rateOf_nil, hc]
     rfl

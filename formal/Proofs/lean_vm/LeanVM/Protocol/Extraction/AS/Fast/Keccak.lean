@@ -337,28 +337,31 @@ private theorem pushLimbD_some {r : Option (ℕ × ℕ)} (hr : ∀ r' ∈ r, r'.
 says. -/
 theorem rateNumD_eq (l : KeccakLayout) (cells : Fin 13 → E) : ∀ cs : List (Fin 9),
     rateNumD l cells cs =
-      if cs.all fun c : Fin 9 ↦ (List.finRange 3).all fun i ↦
+      if cs.all fun c : Fin 9 ↦ (List.finRange 3).all fun i : Fin 3 ↦
           limbHolds (l.limb c i) ((cells (c.castLE (by decide))).limb i) then
-        some (bytesNum (cs.flatMap fun c : Fin 9 ↦ (List.finRange 3).flatMap fun i ↦
+        some (bytesNum (cs.flatMap fun c : Fin 9 ↦ (List.finRange 3).flatMap fun i : Fin 3 ↦
           limbBytes (l.limb c i) ((cells (c.castLE (by decide))).limb i)))
       else none
   | [] => rfl
   | c :: cs => by
     have h3 : List.finRange 3 = [0, 1, 2] := rfl
-    have e0 : limbRangeD l c 0 = l.limb c 0 := limbRangeD_eq l c 0
-    have e1 : limbRangeD l c 1 = l.limb c 1 := limbRangeD_eq l c 1
-    have e2 : limbRangeD l c 2 = l.limb c 2 := limbRangeD_eq l c 2
-    have p0 := @pushLimbD_some (l.limb c 0) (limb_len_le l c 0)
-    have p1 := @pushLimbD_some (l.limb c 1) (limb_len_le l c 1)
-    have p2 := @pushLimbD_some (l.limb c 2) (limb_len_le l c 2)
+    have e0 : limbRangeD l c 0 = l.limb c ((0 : Fin 3) : ℕ) := limbRangeD_eq l c 0
+    have e1 : limbRangeD l c 1 = l.limb c ((1 : Fin 3) : ℕ) := limbRangeD_eq l c 1
+    have e2 : limbRangeD l c 2 = l.limb c ((2 : Fin 3) : ℕ) := limbRangeD_eq l c 2
+    have p0 := @pushLimbD_some (l.limb c ((0 : Fin 3) : ℕ)) (limb_len_le l c 0)
+    have p1 := @pushLimbD_some (l.limb c ((1 : Fin 3) : ℕ)) (limb_len_le l c 1)
+    have p2 := @pushLimbD_some (l.limb c ((2 : Fin 3) : ℕ)) (limb_len_le l c 2)
     rw [rateNumD, rateNumD_eq l cells cs]
     simp only [e0, e1, e2, List.all_cons, List.flatMap_cons, h3, List.all_nil, Bool.and_true,
       List.flatMap_nil, List.append_nil, List.append_assoc]
     generalize (cs.all _) = q
     cases q
     · simp only [Bool.and_false, Bool.false_eq_true, ↓reduceIte, pushLimbD_none]
-    simp only [Bool.and_true, ↓reduceIte, p2]
-    split_ifs <;> simp_all [pushLimbD_none]
+    by_cases h0 : limbHolds (l.limb c ((0 : Fin 3) : ℕ)) ((cells (c.castLE (by decide))).limb 0) = true <;>
+      by_cases h1 : limbHolds (l.limb c ((1 : Fin 3) : ℕ)) ((cells (c.castLE (by decide))).limb 1) = true <;>
+      by_cases h2 : limbHolds (l.limb c ((2 : Fin 3) : ℕ)) ((cells (c.castLE (by decide))).limb 2) = true <;>
+      simp only [h0, h1, h2, p0, p1, p2, pushLimbD_none, Bool.and_true, Bool.and_false,
+        Bool.and_self, Bool.false_eq_true, ↓reduceIte]
 
 /-- **`keccakInputD` is `keccakInput`.** -/
 theorem keccakInputD_eq (l : KeccakLayout) (cells : Fin 13 → E) :
@@ -380,9 +383,10 @@ theorem keccakInputD_eq (l : KeccakLayout) (cells : Fin 13 → E) :
   simp only [hh, true_and, ↓reduceIte]
   refine ite_congr rfl (fun _ ↦ congrArg some ?_) fun _ ↦ rfl
   refine congrArg Vector.ofFn (funext fun i ↦ ?_)
-  split_ifs with hi
-  · rw [littleEndianLane_eq_laneOf]
-  · rw [show capCellD i = Fin.natAdd 9 (Fin.ofNat 4 ((i.val - 17) / 2)) from Fin.ext (by
+  by_cases hi : i.val < 17
+  · simp only [hi, ↓reduceIte, littleEndianLane_eq_laneOf]
+  · simp only [hi, ↓reduceIte]
+    rw [show capCellD i = Fin.natAdd 9 (Fin.ofNat 4 ((i.val - 17) / 2)) from Fin.ext (by
         simp only [capCellD, Fin.natAdd, Fin.ofNat]; omega),
       show capLimbD i = if i.val % 2 = 1 then 0 else 1 by
         unfold capLimbD; split_ifs <;> rfl]

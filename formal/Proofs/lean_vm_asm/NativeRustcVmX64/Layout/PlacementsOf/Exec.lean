@@ -142,7 +142,7 @@ public theorem exit_b2 : exec b2 bodyS =
 public theorem ok_b2 : MidOk 4272 8 slots (after b2 bodyS) = true ∧
     (after b2 bodyS).mem = [] ∧
     (after b2 bodyS).reg .rcx = some (.lit 1) ∧
-    (after b2 bodyS).reg .rax = some (.lit 1664) ∧
+    (after b2 bodyS).reg .rax = some (.lit 2088) ∧
     (after b2 bodyS).reg .rbp = some (.label (NativeRustcVmX64.itemLabel .keccakVirtual)) ∧
     Keeps (after b2 bodyS) [.rbx, .r12, .r14, .r15] = true := by
   decide +kernel
@@ -171,7 +171,7 @@ public theorem ok_b5 : AOk slots (after b5 (tabS .rcx 1)) = true ∧
 
 public theorem exit_b6 : exec b6 bodyS =
     some (after b6 bodyS,
-      .cond (SBool.cmp .ult .W64 (.reg .r14) (.lit 106)).not
+      .cond (SBool.cmp .ult .W64 (.reg .r14) (.lit 99)).not
         NativeRustcVmX64.Vm.PlacementsOf.label_31) :=
   run_b6.trans (by rw [after_eq run_b6])
 public theorem ok_b6 : MidOk 4272 8 slots (after b6 bodyS) = true ∧
@@ -239,7 +239,7 @@ public theorem ok_b11 : MidOk 4272 0 slots (after b11 gotS) = true ∧
 
 public theorem exit_b12 : exec b12 bodyS =
     some (after b12 bodyS,
-      .cond (SBool.cmp .ult .W64 (.reg .r14) (.lit 107)).not
+      .cond (SBool.cmp .ult .W64 (.reg .r14) (.lit 100)).not
         NativeRustcVmX64.Vm.PlacementsOf.label_31) :=
   run_b12.trans (by rw [after_eq run_b12])
 public theorem ok_b12 : MidOk 4272 8 slots (after b12 bodyS) = true ∧
@@ -255,7 +255,7 @@ public theorem ok_b13 : MidOk 4272 0 slots (after b13 bodyS) = true ∧
     (after b13 bodyS).reg .rdi = some (.ptr 0 16) ∧
     (after b13 bodyS).reg .rsi = some (.reg .r14) ∧
     (after b13 bodyS).reg .rdx = some (.ptr 0 1712) ∧
-    (after b13 bodyS).reg .rcx = some (.lit 106) ∧
+    (after b13 bodyS).reg .rcx = some (.lit 99) ∧
     (∀ w ∈ (after b13 bodyS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     Keeps (after b13 bodyS) cs = true := by
   decide +kernel
@@ -277,7 +277,7 @@ public theorem exit_b15 : exec b15 gotS =
 public theorem ok_b15 : MidOk 4272 0 slots (after b15 gotS) = true ∧
     (after b15 gotS).reg .rdi = some (.ptr 0 2560) ∧
     (after b15 gotS).reg .rsi = some (.lit 0) ∧
-    (after b15 gotS).reg .rdx = some (.lit 1664) ∧
+    (after b15 gotS).reg .rdx = some (.lit 2088) ∧
     (after b15 gotS).reg .r13 = some (.reg .rdx) ∧
     (∀ w ∈ (after b15 gotS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     Keeps (after b15 gotS) [.rbx, .rbp, .r12, .r14, .r15] = true := by
@@ -305,7 +305,7 @@ public theorem ok_b17 : MidOk 4272 8 slots (after b17 bodyS) = true ∧
 
 public theorem exit_b18 : exec b18 rdS =
     some (after b18 rdS,
-      .cond (SBool.cmp .ult .W64 (.load 0 0 8) (.lit 208)).not
+      .cond (SBool.cmp .ult .W64 (.load 0 0 8) (.lit 261)).not
         NativeRustcVmX64.Vm.PlacementsOf.label_31) :=
   run_b18.trans (by rw [after_eq run_b18])
 public theorem ok_b18 : AOk slots (after b18 rdS) = true ∧

@@ -51,7 +51,7 @@ theorem callTables (hp : Placed code k)
   have eRdx : reg st1.data .rdx = off (reg m0 .r8) workBusOff := (hm1.regs .rdx _ hrdx).trans hr14
   have eRcx : reg st1.data .rcx = off (reg m0 .r8) workEvalsOff := (hm1.regs .rcx _ hrcx).trans (wptr workEvalsOff)
   have eRbp : reg st1.data .rbp = off (reg m0 .r8) workEvalsOff := (hm1.regs .rbp _ hrbp').trans (wptr workEvalsOff)
-  have hsW : ∀ {o n : Nat}, o + n ≤ 801568 →
+  have hsW : ∀ {o n : Nat}, o + n ≤ 1040000 →
       NativeRustcVm.Layout.Same st.data.dmem st1.data.dmem (off (reg m0 .r8) o) n :=
     fun hle ↦ g.keep (hs1.mono fun _ hq ↦ hq.chg) (by decide) hle (Or.inr (Nat.zero_le _))
   have hts1 := g.keepT hts hk1 hs1 (by decide) (by decide)
@@ -60,7 +60,7 @@ theorem callTables (hp : Placed code k)
   have hws : ∀ {o n : Nat}, o + n ≤ workEvalsOff →
       ReadIn st1.data (off (reg m0 .r8) o) n tablePhaseStack
         [⟨reg m0 .rdi, tstateBytes⟩, ⟨off (reg m0 .r8) workEvalsOff, tableEvalsBytes⟩] := fun hle ↦ by
-    have hb : workEvalsOff < 801568 := by decide
+    have hb : workEvalsOff < 1040000 := by decide
     refine ⟨hC.readable g (by omega) (by omega), hC.offStack g (by omega) (by omega) hN, ?_⟩
     simp only [List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq]
     exact ⟨g.apartWT (by omega) (by omega), g.apartW (by omega) (by decide) (Or.inl hle)⟩
