@@ -119,27 +119,27 @@ theorem batchDots (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m
   have hpre' := hpre
   obtain ⟨hs, _, _, _, _, _, _, _, _, hl, _, _, _, hv, hfit, _, _⟩ := hpre'
   obtain ⟨hvo, hvi⟩ := hfit
-  have hv36 : 36 ≤ values.size := hvo
-  have hv102 : 102 ≤ values.size := hvi
+  have hvOut : 63 ≤ values.size := hvo
+  have hvIn : 162 ≤ values.size := hvi
   let ws := powers x (keccakOutputWords + keccakInputWords)
-  have hsz' : ws.size = 102 := NativeVm.Math.Tables.powers_size ..
+  have hsz' : ws.size = 162 := NativeVm.Math.Tables.powers_size ..
   let ow := ws.extract 0 keccakOutputWords
   let iw := ws.extract keccakOutputWords (keccakOutputWords + keccakInputWords)
-  have how : ow.size = 36 := by simp [ow, Array.size_extract, hsz']; decide
-  have hiw : iw.size = 66 := by simp [iw, Array.size_extract, hsz']; decide
+  have how : ow.size = 63 := by simp [ow, Array.size_extract, hsz']; decide
+  have hiw : iw.size = 99 := by simp [iw, Array.size_extract, hsz']; decide
   have hN : 3648 + dotStack ≤ verifyKeccakStack := by decide
   refine stepGuard hb (b3_in_code.trans hp.1 (by simp [b3])) e3 ?_ rfl rfl (by decide) fun m6 hb6 hd6 hrs6 ↦ ?_
-  · have hlt : 36 ≤ m.regs.X24.toNat := by rw [hr.x24, ← hv]; exact hv36
+  · have hlt : 63 ≤ m.regs.X24.toNat := by rw [hr.x24, ← hv]; exact hvOut
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, Env.ofMachine_regs]
-    change (m.regs.X24.toBitVec.ult 35#64 || m.regs.X24.toBitVec == 35#64) = false
-    have hu : m.regs.X24.toBitVec.ult 35#64 = false := by
-      rw [BitVec.ult_eq_decide, UInt64.toNat_toBitVec, show (35#64 : BitVec 64).toNat = 35 from rfl]
+    change (m.regs.X24.toBitVec.ult 62#64 || m.regs.X24.toBitVec == 62#64) = false
+    have hu : m.regs.X24.toBitVec.ult 62#64 = false := by
+      rw [BitVec.ult_eq_decide, UInt64.toNat_toBitVec, show (62#64 : BitVec 64).toNat = 62 from rfl]
       exact decide_eq_false (by omega)
-    have he : (m.regs.X24.toBitVec == 35#64) = false := by
+    have he : (m.regs.X24.toBitVec == 62#64) = false := by
       rw [beq_eq_false_iff_ne]
       intro h
       have h' := congrArg BitVec.toNat h
-      rw [UInt64.toNat_toBitVec, show (35#64 : BitVec 64).toNat = 35 from rfl] at h'
+      rw [UInt64.toNat_toBitVec, show (62#64 : BitVec 64).toNat = 62 from rfl] at h'
       omega
     rw [hu, he]
     rfl
@@ -168,8 +168,8 @@ theorem batchDots (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m
   have ow6 : EWsAt st6.data.dmem (wordWeightsA m0) ow.toList := by
     simpa only [ow, off, Nat.zero_add, Nat.mul_zero, NativeRustcVm.addr_add_zero] using extractAt ker6 0 keccakOutputWords
   simp only [PcOk, Nat.add_assoc, b4_next] at pc6
-  refine callBatch hpre hdot pc6 hb6' (n := 36) (o := wordWeightsOff) (i := keccakOut) (d := 32)
-    (by decide) how (by decide) hv36 (by decide) (framePtr h6 (r := .X0) rfl) h1
+  refine callBatch hpre hdot pc6 hb6' (n := 63) (o := wordWeightsOff) (i := keccakOut) (d := 32)
+    (by decide) how (by decide) hvOut (by decide) (framePtr h6 (r := .X0) rfl) h1
     (congrArg BitVec.toNat (h6.regs .X2 _ rfl)) h3 (congrArg BitVec.toNat (h6.regs .X4 _ rfl)) ow6
     fun m7 hb7 hout hw7 hsv7 ↦ ?_
   have hr7 := hr6'.kept hsv7.1
@@ -178,10 +178,10 @@ theorem batchDots (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m
   have ts7 := keepTs hpre hb6' hN (by rw [hd6']; exact hts) hw7 hsv7.2.2
     (fun _ h ↦ h.elim (fun h => Or.inr (Or.inl (NativeRustcVm.InRange.of_sub h (base_noWrap (frame_le.trans hs.2.1)) (by decide)))) Or.inl)
   refine stepGuard hb7 (b5_in_code.trans hp.1 (by simp [b5])) e5 ?_ rfl rfl (by decide) fun m8 hb8 hd8 hrs8 ↦ ?_
-  · have hlt : 102 ≤ m7.regs.X24.toNat := by rw [hr7.x24, ← hv]; exact hv102
+  · have hlt : 162 ≤ m7.regs.X24.toNat := by rw [hr7.x24, ← hv]; exact hvIn
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, Env.ofMachine_regs]
-    change (m7.regs.X24.toBitVec.ult 102#64) = false
-    rw [BitVec.ult_eq_decide, UInt64.toNat_toBitVec, show (102#64 : BitVec 64).toNat = 102 from rfl]
+    change (m7.regs.X24.toBitVec.ult 162#64) = false
+    rw [BitVec.ult_eq_decide, UInt64.toNat_toBitVec, show (162#64 : BitVec 64).toNat = 162 from rfl]
     exact decide_eq_false (by omega)
   rw [Nat.add_assoc, b5_next]
   have hr8 := hr7.kept hrs8
@@ -205,8 +205,8 @@ theorem batchDots (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m
   have hiAddr : off (wordWeightsA m0) (24 * keccakOutputWords) = V6.iwAddr m0 := NativeRustcVm.addr_add_add ..
   have iw8 : EWsAt st8.data.dmem (V6.iwAddr m0) iw.toList := hiAddr ▸ extractAt ker8 keccakOutputWords keccakInputWords
   simp only [PcOk, Nat.add_assoc, b6_next] at pc8
-  refine callBatch hpre hdot pc8 hb8' (n := 66) (o := wordWeightsOff + 24 * keccakOutputWords) (i := keccakInw) (d := 56)
-    (by decide) hiw (by decide) hv102 (by decide) (framePtr h8 (r := .X0) rfl) h1'
+  refine callBatch hpre hdot pc8 hb8' (n := 99) (o := wordWeightsOff + 24 * keccakOutputWords) (i := keccakInw) (d := 56)
+    (by decide) hiw (by decide) hvIn (by decide) (framePtr h8 (r := .X0) rfl) h1'
     (congrArg BitVec.toNat (h8.regs .X2 _ rfl)) h3' (congrArg BitVec.toNat (h8.regs .X4 _ rfl)) iw8
     fun z hb9 hinp hw9 hsv9 ↦ ?_
   have ker9 := V6.scratch_row_keep hpre (by rw [hsz']; decide) ker8 hw9

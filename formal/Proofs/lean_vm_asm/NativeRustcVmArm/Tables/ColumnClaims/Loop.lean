@@ -75,7 +75,7 @@ abbrev failed : SBool := .cmp .eq .W32 (.reg .X0) (.lit 0)
 abbrev realFlag : SBool := .not (.bit .W32 (.load 1 0 1) 0)
 abbrev outsideFlag (R : Regs) (c : Nat) : SBool :=
   let off := subReg R.c c
-  .and (.not (.cmp .ult .W64 off (.lit (207 - c)))) (.not (.cmp .eq .W64 off (.lit (207 - c))))
+  .and (.not (.cmp .ult .W64 off (.lit (259 - c)))) (.not (.cmp .eq .W64 off (.lit (259 - c))))
 
 abbrev Preserves (S T : SState) (rs : List XReg) : Prop :=
   rs.all (fun r ↦ (S.reg r).isSome && T.reg r == S.reg r) = true
