@@ -235,7 +235,8 @@ theorem grindLoop_holdsAt {κ : ℕ} (hκ : 8 ≤ κ) (hlow : LowDef κ rd) {bit
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using hk), Option.getD_some,
       getElem_vRun, L (50 + k) (by omega)]
     interval_cases k <;> rfl
-  have hkeccak := permA_holds_of (rd := rd) (rfl : List.length _ = 13) (by simp) hins (nonceState_two .. ▸ hrun)
+  have hkeccak := permA_holds_of (rd := rd) (outs := vRun 50 13) rfl (by simp) hins
+    (by rw [← nonceState_two, ← hS']; exact hrun)
   have hcl : ChallengeLanesOk σ (.n 50) (.n 51) 63 := challengeLanesOk_of_vals
     (by rw [L 51 (by omega)]; rfl) fun i hi ↦ by
       rw [L (63 + i) (by omega), L 50 (by omega), L 51 (by omega)]
