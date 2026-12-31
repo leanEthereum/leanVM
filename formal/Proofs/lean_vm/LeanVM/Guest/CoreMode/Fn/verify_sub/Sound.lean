@@ -48,7 +48,7 @@ theorem vs_exps {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePr
         σ (V.n v) = Protocol.Verifier.gen ^ E v) ∧
       (∀ x y c, (x, y, c) ∈ CoreMode.vsLes → E x ≤ E y + c) ∧
       ∃ gK, (∀ x ∈ CoreMode.vsCurs, ∃ gX ≤ gK, σ (V.n x) = σ (.n (val% «verify_sub» "stream")) * Protocol.Verifier.gen ^ gX) ∧
-        gK + 208 ≤ 4096 := by
+        gK + CoreMode.vsCursRoom ≤ 4096 := by
   obtain ⟨W⟩ := vs_valsI hr hI ht
   have hroom := W.hroom
   have hsL := W.hsL
@@ -162,12 +162,12 @@ theorem vsBase_rep {σ : Val} (hM : σ (.n (val% «verify_sub» "size_sel")) = �
     · cases h
 
 /-- **A run within the room past a cursor is in the stream** (`vsRoom`), at exponents `E` within `vsPows` and the
-cursors `g^gX` past the stream's base, `gX ≤ gK`, `gK + 208 ≤ 4096`. -/
+cursors `g^gX` past the stream's base, `gX ≤ gK`, `gK + CoreMode.vsCursRoom ≤ 4096`. -/
 theorem vsRoom_sub {σ : Val} {E : ℕ → ℕ}
     (hP : ∀ v lo hi, (v, lo, hi) ∈ CoreMode.vsPows → lo ≤ E v ∧ E v ≤ hi ∧ σ (V.n v) = Protocol.Verifier.gen ^ E v)
     {gK : ℕ} (hC : ∀ x ∈ CoreMode.vsCurs, ∃ gX ≤ gK,
       σ (V.n x) = σ (.n (val% «verify_sub» "stream")) * Protocol.Verifier.gen ^ gX)
-    (hroom : gK + 208 ≤ 4096) {q : CoreMode.CRun} {t : ℕ} (hq : CoreMode.vsRoom q = some t) (ht : t < 208) :
+    (hroom : gK + CoreMode.vsCursRoom ≤ 4096) {q : CoreMode.CRun} {t : ℕ} (hq : CoreMode.vsRoom q = some t) (ht : t < CoreMode.vsCursRoom) :
     (CRes.subR q ⟨⟨[(val% «verify_sub» "stream", 1)], 0⟩, 1, .num 0, .num 4096⟩).Holds σ := by
   obtain ⟨⟨bs, o⟩, S, lo, hi⟩ := q
   simp only [CoreMode.vsRoom, Option.bind_eq_some_iff, Option.map_eq_some_iff] at hq

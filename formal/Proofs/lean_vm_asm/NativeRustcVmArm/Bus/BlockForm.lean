@@ -157,6 +157,7 @@ private theorem step (hp : Placed code k) (hft : FormTerms) (hadd : AddScaled)
           have hk := hkk
           rw [terms_length] at hk
           have hb : termBytes = 32 := rfl
+          have hi : i < termBytes * (formAt ((tsp m).start + j)).size := hi
           rw [hb] at hi ⊢
           omega
         rw [(hR3.bytesAt .terms) _ hit, (hR5.bytesAt .terms) _ hit]

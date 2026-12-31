@@ -82,21 +82,6 @@ variable [Host] {k : Nat}
 omit [Host] in
 theorem pS_le : 2208 + placementsOfStack ≤ SS := by decide
 
-omit [Host] in
-/-- The callee's stack below the frame is off the stack's top `96` bytes. -/
-theorem callee_not_top {m0 st : MachineData} {n' : Nat} (hsp1 : 2208 ≤ m0.regs.SP.toNat)
-    (hn : 2208 + n' ≤ m0.regs.SP.toNat)
-    (hsp : st.regs.SP.toBitVec = m0.regs.SP.toBitVec - BitVec.ofNat 64 2208) {p : BitVec 64}
-    (h : InRange (stackBelow st n') n' p) :
-    ¬InRange (m0.regs.SP.toBitVec - BitVec.ofNat 64 96) 96 p := by
-  have e1 := sp_toNat_sub (m0 := m0) hsp1
-  have e2 : (stackBelow st n').toNat = m0.regs.SP.toNat - 2208 - n' := by
-    unfold stackBelow
-    rw [hsp, Arrays.toNat_sub_ofNat (by rw [e1]; omega), e1]
-  have hnw : NoWrap (stackBelow st n') n' := by
-    unfold NoWrap; rw [e2]; have := m0.regs.SP.toNat_lt; omega
-  exact not_top_of_low (by omega) hnw (by rw [e2]; omega) h
-
 /-- **`placements_of`, the stack's log-size and lanes, the return.** -/
 theorem finish (hp : Placed code k)
     (hpl : Spec (Labels.label NativeRustcVmArm.Vm.PlacementsOf.entryLabel) PlacementsOfPre PlacementsOfPost)

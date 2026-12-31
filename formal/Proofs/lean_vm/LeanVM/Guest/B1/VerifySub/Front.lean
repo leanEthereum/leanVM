@@ -81,7 +81,7 @@ theorem vsTabsT_holds {c d : ℕ} {X : Prop}
 /-! ## The seed -/
 
 /-- The seed's permutation's read values: the IV's and the public input's cells, zeros. -/
-abbrev vsSeedIns : List V := [.n (val% «verify_sub» "iv_0"), .n (val% «verify_sub» "iv_1"), .n (val% «verify_sub» "pi_0"), .n (val% «verify_sub» "pi_1"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]")]
+abbrev vsSeedIns : List V := .n (val% «verify_sub» "iv_0") :: .n (val% «verify_sub» "iv_1") :: .n (val% «verify_sub» "pi_0") :: .n (val% «verify_sub» "pi_1") :: List.replicate 9 (.n (val% «verify_sub» "s3#0[1]"))
 
 /-- The head: the padding run, the seed's permutation. -/
 theorem vsHeadT_holds (h : Stmt.HoldsList C rd σ vsHeadT next kret) :
@@ -96,14 +96,14 @@ theorem vsHeadT_holds (h : Stmt.HoldsList C rd σ vsHeadT next kret) :
 
 /-- Thirteen cells holding two digests' halves, then zeros, hold the seed input. -/
 theorem stateOfCells_seed (iv pi : Digest256) :
-    stateOfCells (fun c : Fin 13 ↦ [(digestHalves iv).1, (digestHalves iv).2, (digestHalves pi).1,
+    Keccak.stateOfCells (fun c : Fin 13 ↦ [(digestHalves iv).1, (digestHalves iv).2, (digestHalves pi).1,
       (digestHalves pi).2, 0, 0, 0, 0, 0, 0, 0, 0, 0].getD c.val 0) false = Compile.seedInput iv pi := by
-  rw [stateOfCells_eq_ofFn, Keccak.seedInput_eq]
+  rw [Keccak.stateOfCells, Keccak.seedInput_eq]
   apply Vector.ext
   intro i hi
   rw [Vector.getElem_ofFn]
-  interval_cases i <;> simp [cellLane, digestHalves, LeanVM.Semantics.laneCell,
-    LeanVM.Semantics.laneLimb, limb_zero]
+  interval_cases i <;> simp [digestHalves, Keccak.laneCell, Keccak.laneCellIdx,
+    Keccak.laneLimb, Keccak.laneLimbIdx, limb_zero]
 
 /-- **The seed**: the four cells are two digests' halves, and the permutation's output run is a
 run of the seed state. -/
@@ -112,13 +112,9 @@ theorem vs_seed (hpad : PadRunOk σ 7) (hk : Tables.PermHolds σ vsSeedIns 12)
     ∃ iv pi : Digest256, (σ (.n (val% «verify_sub» "iv_0")), σ (.n (val% «verify_sub» "iv_1"))) = digestHalves iv ∧
       (σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1"))) = digestHalves pi ∧
       RunOf σ (vRun 12 13) (keccakF1600 (Compile.seedInput iv pi)) := by
-  obtain ⟨-, h8, h9, h10, h11⟩ := hpad
+  have h8 : σ (.n (val% «verify_sub» "s3#0[1]")) = 0 := hpad.zero (z := 8) (by decide)
   have hins : vsSeedIns.map σ = [σ (.n (val% «verify_sub» "iv_0")), σ (.n (val% «verify_sub» "iv_1")), σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1")), 0, 0, 0, 0, 0, 0, 0, 0, 0] := by
-    have h8' : σ (.n (val% «verify_sub» "s3#0[1]")) = 0 := h8
-    have h9' : σ (.n (val% «verify_sub» "s3#0[2]")) = 0 := h9
-    have h10' : σ (.n (val% «verify_sub» "s3#0[3]")) = 0 := h10
-    have h11' : σ (.n (val% «verify_sub» "s3#0[4]")) = 0 := h11
-    simp [vsSeedIns, h8', h9', h10', h11']
+    simp [vsSeedIns, List.replicate, h8]
   refine ⟨digestFromHalves (σ (.n (val% «verify_sub» "iv_0")), σ (.n (val% «verify_sub» "iv_1"))), digestFromHalves (σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1"))),
     (digestScalars_digestOfScalars _ (hl _ (by simp)) (hl _ (by simp))).symm,
     (digestScalars_digestOfScalars _ (hl _ (by simp)) (hl _ (by simp))).symm, ?_⟩
@@ -221,8 +217,8 @@ def HalfAt (rd : Reader) (σ : Val) (off b : ℕ) : Prop :=
   LoadHolds rd (σ (.n (val% «verify_sub» "stream"))) off (σ (.n b)) ∧ FsPackCellOk σ (.n b) (b + 1) dsObserve
 
 theorem vsRootsT_holds (h : Stmt.HoldsList C rd σ vsRootsT next kret) :
-    Tables.PermHolds σ (vsRateOf 1 ++ vRun 71 5) 321 ∧ (∀ v ∈ vsRateOf 1, (σ v).limb 2 = 0) ∧
-      HalfAt rd σ 8 334 ∧ HalfAt rd σ 9 337 ∧ next := by
+    Tables.PermHolds σ (vsRateOf 1 ++ vRun 71 5) 309 ∧ (∀ v ∈ vsRateOf 1, (σ v).limb 2 = 0) ∧
+      HalfAt rd σ 8 322 ∧ HalfAt rd σ 9 325 ∧ next := by
   rw [vsRootsT, holdsList_append, holds_cons1] at h
   have z1 := Tables.permLimbs_of (by simp [vsRateOf]) h
   obtain ⟨p1, h⟩ := Tables.permHolds_of (by simp [vsRateOf]) h
