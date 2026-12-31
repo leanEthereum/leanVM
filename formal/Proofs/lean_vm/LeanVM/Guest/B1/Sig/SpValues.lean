@@ -367,40 +367,36 @@ theorem tk2_eval {p4 l0 l1 top : ℕ} (hp4 : ρ (.h 4) = eOfNat192 p4) (hp : p4 
   congr 1
   ring
 
-theorem spForsType_eq : spForsType = 3 * 2 ^ 104 := rfl
-theorem spRootsType_eq : spRootsType = 4 * 2 ^ 104 := rfl
-theorem spTreeType_eq : spTreeType = 2 * 2 ^ 104 := rfl
-
 theorem tf_eval {p4 l0 l1 top : ℕ} (hp4 : ρ (.h 4) = eOfNat192 p4) (hp : p4 < 2 ^ 32)
     (hx : IdxHx ρ l0 l1 top) (ht : top < 2 ^ 20) (hl0 : l0 < 32) (hl : l1 < 32) :
     (spTf : Tm SphName).eval ρ = eOfNat192 (spWord1 p4 0 (32 * top + l1) 3 l0) := by
   have e : (spTf : Tm SphName).eval ρ = (spTk 0 : Tm SphName).eval ρ + wordN spForsType := rfl
-  rw [e, tk0_eval hp4 hp hx ht hl0 hl, spForsType_eq, addType hp (by norm_num) (by norm_num)]
+  rw [e, tk0_eval hp4 hp hx ht hl0 hl, show spForsType = 3 * 2 ^ 104 from rfl, addType hp (by norm_num) (by norm_num)]
 
 theorem tr_eval {p4 l0 l1 top : ℕ} (hp4 : ρ (.h 4) = eOfNat192 p4) (hp : p4 < 2 ^ 32)
     (hx : IdxHx ρ l0 l1 top) (ht : top < 2 ^ 20) (hl0 : l0 < 32) (hl : l1 < 32) :
     (spTr : Tm SphName).eval ρ = eOfNat192 (spWord1 p4 0 (32 * top + l1) 4 l0) := by
   have e : (spTr : Tm SphName).eval ρ = (spTk 0 : Tm SphName).eval ρ + wordN spRootsType := rfl
-  rw [e, tk0_eval hp4 hp hx ht hl0 hl, spRootsType_eq, addType hp (by norm_num) (by norm_num)]
+  rw [e, tk0_eval hp4 hp hx ht hl0 hl, show spRootsType = 4 * 2 ^ 104 from rfl, addType hp (by norm_num) (by norm_num)]
 
 theorem tl0_eval {p4 l0 l1 top : ℕ} (hp4 : ρ (.h 4) = eOfNat192 p4) (hp : p4 < 2 ^ 32)
     (hx : IdxHx ρ l0 l1 top) (ht : top < 2 ^ 20) (hl : l1 < 32) :
     (spTl 0 : Tm SphName).eval ρ = eOfNat192 (spWord1 p4 0 (32 * top + l1) 2 0) := by
   have e : (spTl 0 : Tm SphName).eval ρ = (spTc 0 : Tm SphName).eval ρ + wordN spTreeType := rfl
-  rw [e, tc0_eval hp4 hp hx ht hl, spTreeType_eq, addType hp (by norm_num) (by norm_num)]
+  rw [e, tc0_eval hp4 hp hx ht hl, show spTreeType = 2 * 2 ^ 104 from rfl, addType hp (by norm_num) (by norm_num)]
 
 theorem tl1_eval {p4 l0 l1 top : ℕ} (hp4 : ρ (.h 4) = eOfNat192 p4) (hp : p4 < 2 ^ 32)
     (hx : IdxHx ρ l0 l1 top) (ht : top < 2 ^ 20) :
     (spTl 1 : Tm SphName).eval ρ = eOfNat192 (spWord1 p4 1 top 2 0) := by
   have e : (spTl 1 : Tm SphName).eval ρ = (spTc 1 : Tm SphName).eval ρ + wordN spTreeType := rfl
-  rw [e, tc1_eval hp4 hp hx ht, spTreeType_eq, addType hp (by norm_num) (by norm_num)]
+  rw [e, tc1_eval hp4 hp hx ht, show spTreeType = 2 * 2 ^ 104 from rfl, addType hp (by norm_num) (by norm_num)]
 
 theorem tl2_eval {p4 : ℕ} (hp4 : ρ (.h 4) = eOfNat192 p4) (hp : p4 < 2 ^ 32) :
     (spTl 2 : Tm SphName).eval ρ = eOfNat192 (spWord1 p4 2 0 2 0) := by
   have e : (spTl 2 : Tm SphName).eval ρ = ρ (.h 4) + word (2 ^ 33) 0 + wordN spTreeType := rfl
   have h : p4 ^^^ 2 ^ 33 = spWord1 p4 2 0 0 0 := by
     rw [xor_pow (by omega), spWord1, be4_zero]; ring
-  rw [e, hp4, word_eq0 (by norm_num), ← eOfNat192_xor, h, spTreeType_eq, addType hp (by norm_num) (by norm_num)]
+  rw [e, hp4, word_eq0 (by norm_num), ← eOfNat192_xor, h, show spTreeType = 2 * 2 ^ 104 from rfl, addType hp (by norm_num) (by norm_num)]
 
 /-! ## A node's address words -/
 
@@ -410,7 +406,7 @@ theorem adrsW_xor {z : ℕ} (hz : z < 256) (a b : ℕ) :
   rw [adrsW_zero, wordN_adrsW hz, wordN_adrsW hz, beW_xor, ← wordN_add]
   ring
 
-theorem indexWord_eq (v : ℕ) : Prover.indexWord v = wordN (adrsW 0 v) := by
+theorem sph_indexWord_eq (v : ℕ) : Prover.indexWord v = wordN (adrsW 0 v) := by
   have h4 : beW v = 2 ^ 32 * be4 v := by unfold beW be4; ring
   have hb := be4_lt v
   rw [adrsW_zero, wordN_eq, h4, Prover.indexWord, sph_lowBytesWord_eq, List.take_of_length_le (by simp),
@@ -465,7 +461,7 @@ theorem forsLow_a {ch z b h : ℕ} (hz : z ≤ 5) (hb : b < 32) (hh : h < 32)
       wordN (adrsW z (ch * 2 ^ (10 - z) + (32 * h + b) / 2 ^ z)) := by
   rw [spHeight_eq]
   show ρ (.fq ch z) + wordN _ = _
-  rw [hfq, indexWord_eq, adrsW_xor (by omega), fors_xor hz hb hh]
+  rw [hfq, sph_indexWord_eq, adrsW_xor (by omega), fors_xor hz hb hh]
 
 /-- The hinted `Q` cells of the top windows (`sp_top_q`): cell `k` is window `1`'s part of the
 nodes' indices `1` to `7`, then window `2`'s `1` to `14`. -/
@@ -511,7 +507,7 @@ theorem topA {top w r b z : ℕ} (hw : w < 3) (hr : r < 7 - w / 2) (ht : top < 2
     rw [hq, hq, show (1 - 1) * 7 + z - 1 = r by omega, show (2 - 1) * 7 + z - 1 = 7 + r by omega]
     have hr7 : r < 7 := by omega
     have hr7' : ¬ 7 + r < 7 := by omega
-    simp only [qH, hr7, hr7', ↓reduceIte, indexWord_eq]
+    simp only [qH, hr7, hr7', ↓reduceIte, sph_indexWord_eq]
     rw [show r + 1 = z by omega, show 7 + r - 6 = z by omega, add_comm, add_comm (wordN (adrsW z _)),
       adrsW_xor hz20, adrsW_xor hz20, ← hd]
     congr 2
@@ -520,7 +516,7 @@ theorem topA {top w r b z : ℕ} (hw : w < 3) (hr : r < 7 - w / 2) (ht : top < 2
     simp only [List.foldl_cons, List.foldl_nil, Tm.eval]
     rw [hq, show (2 - 1) * 7 + z - 1 = 7 + (7 + r) by omega]
     have hr7' : ¬ 7 + (7 + r) < 7 := by omega
-    simp only [qH, hr7', ↓reduceIte, indexWord_eq]
+    simp only [qH, hr7', ↓reduceIte, sph_indexWord_eq]
     rw [show 7 + (7 + r) - 6 = z by omega, add_comm, adrsW_xor hz20, ← hd, topPart0_div (by omega),
       Nat.zero_xor, Nat.xor_comm]
   · rw [show List.range' (2 + 1) (2 - 2) = [] from rfl]

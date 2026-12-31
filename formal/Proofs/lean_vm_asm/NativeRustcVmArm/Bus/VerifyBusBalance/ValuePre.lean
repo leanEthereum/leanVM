@@ -61,7 +61,8 @@ structure AtValue [Labels] (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW
   ts : TStateAt m.dmem m0.regs.X0.toBitVec a s
   cl : ClaimsWAt m.dmem m0.regs.X4.toBitVec (claimsOf L pt mem mf bf)
 
-/-- The frame's word at `80 + 8 j`, for `j < 15`, holds the address of the emptied form `j + 3`. -/
+/-- The frame's word at `80 + 8 j`, for `j < 15`, holds the address of form `j + 3`, which
+`b45` spills and `b53` empties the form through. -/
 @[expose] def Spilled (m0 : MachineData) (d : Mem 64) : Prop :=
   ∀ j < 15, NativeRustcVm.WordAt d (loc m0 (80 + 8 * j))
     (UInt64.ofBitVec (off m0.regs.X3.toBitVec (20296 * (j + 3))))
