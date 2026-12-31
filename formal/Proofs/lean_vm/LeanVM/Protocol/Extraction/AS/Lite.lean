@@ -37,10 +37,10 @@ open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 attribute [local instance] lexOrd
 
 /-- The tables' widths. -/
-kernel_lit tableWidthsL : List Nat := tables.map Table.width
+kernel_lit compiled tableWidthsL : List Nat := tables.map Table.width
 
 /-- The tables' push counts. -/
-kernel_lit pushCountsL : List Nat := tables.map fun t ↦ t.flushes.push.length
+kernel_lit compiled pushCountsL : List Nat := tables.map fun t ↦ t.flushes.push.length
 
 /-- The skeleton of the first `k` tables' reads. -/
 def skTablesL (k : ℕ) : List Op := (tableWidthsL.take k).flatMap fun w ↦ List.replicate w .read
