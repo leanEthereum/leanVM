@@ -65,7 +65,7 @@ inductive Fact where
   | const (c0 c1 c2 : Nat)
   | xor (a b : Cell)
   | mul (a b : Cell)
-  /-- The frame's own pointer (`selffp`). -/
+  /-- The frame's own frame pointer (`selffp`). -/
   | selfFp
   /-- `g^S`, `S` the frame's size. -/
   | frame
@@ -113,7 +113,7 @@ def isConst (f : Facts) (x : Cell) (c0 : Nat) : Bool :=
 
 def isOne (f : Facts) (x : Cell) : Bool := isConst f x 1
 
-/-- The cell holds the frame's own pointer; in `main`, at frame `1`, the constant `1` is it. -/
+/-- The cell holds the frame's own frame pointer; in `main`, at frame `1`, the constant `1` is it. -/
 def isSelfFp (f : Facts) (main : Bool) (x : Cell) : Bool :=
   match f.defs.get x with
   | some .selfFp => true
@@ -329,22 +329,22 @@ inductive Exit where
   /-- It falls through. -/
   | last
   /-- It jumps to the join of its `match`. -/
-  | join (join one sfp : Cell)
+  | join (join one : Cell)
   /-- It jumps through the table `nf` of the chain's next `match`, its selector in cell `lx`. -/
-  | next (lx nf one sfp : Cell)
+  | next (lx nf one : Cell)
 
-/-- The jump of an exit, the last of the block. -/
+/-- The jump of an exit, the last of the block, its frame pointer the cell `selfFp`'s. -/
 def isExit (ex : Exit) (h : List LHint) (o : LOp) (ps : List PStmt) : Bool :=
   match h with
   | _ :: _ => false
   | [] => match ex with
     | .last => false
-    | .join j one sfp => match o, ps with
-        | .jump a b c, [] => Nat.beq a one && (Nat.beq b j && Nat.beq c sfp)
+    | .join j one => match o, ps with
+        | .jump a b c, [] => Nat.beq a one && (Nat.beq b j && Nat.beq c selfFp)
         | _, _ => false
-    | .next lx nf one sfp => match o, ps with
+    | .next lx nf one => match o, ps with
         | .slot x n e, [.op [] (.jump a b c)] =>
-            Nat.beq x lx && (Nat.beq n nf && (Nat.beq a one && (Nat.beq b e && Nat.beq c sfp)))
+            Nat.beq x lx && (Nat.beq n nf && (Nat.beq a one && (Nat.beq b e && Nat.beq c selfFp)))
         | _, _ => false
 
 /-- What is left of a block whose statements are all taken: instructions, then its exit. -/
@@ -360,7 +360,6 @@ def exitOk (ex : Exit) : List PStmt → Bool
 structure Open where
   join : Cell
   one : Cell
-  sfp : Cell
   firsts : List Nat
   stages : List (List (List PStmt))
 
@@ -381,7 +380,7 @@ variable (ctx : Ctx) (shared : List (List FnId × Nat)) (F : Places)
 def callOk (g : FnId) (n r : Nat) (c : CallSite) : Bool :=
   Nat.beq c.callee g && isCallee ctx.sigs n r g
 
-/-- The next frame's pointer: the frame's own times `g^S`. -/
+/-- The next frame's pointer: the frame's own frame pointer times `g^S`. -/
 def isNext (f : Facts) (x : Cell) : Bool :=
   match f.defs.get x with
   | some (.mul a b) => isSelfFp f ctx.isMain a && (match f.defs.get b with
@@ -393,21 +392,22 @@ def isNext (f : Facts) (x : Cell) : Bool :=
 def stageOk (nx : Option V) (ca : Exit → Exit → List (List PStmt) → Bool) (k : Option Open → Bool)
     (o : Open) : Bool :=
   match o with
-  | ⟨join, one, sfp, firsts, stages⟩ => match firsts, stages with
-    | [_], [blocks] => ca (.join join one sfp) .last blocks && k none
+  | ⟨join, one, firsts, stages⟩ => match firsts, stages with
+    | [_], [blocks] => ca (.join join one) .last blocks && k none
     | _ :: nf :: fs, blocks :: b' :: stages => match nx with
         | some x' => match F x' with
-            | some (.cell lx) => ca (.next lx nf one sfp) (.next lx nf one sfp) blocks &&
-                k (some ⟨join, one, sfp, nf :: fs, b' :: stages⟩)
+            | some (.cell lx) => ca (.next lx nf one) (.next lx nf one) blocks &&
+                k (some ⟨join, one, nf :: fs, b' :: stages⟩)
             | _ => false
         | none => false
     | _, _ => false
 
 end
 
-/-- What a function starts with: its frame holds its own pointer in cell `2`, but `main`'s, which no caller wrote. -/
+/-- What a function starts with: its frame holds its own frame pointer in the cell `selfFp`, but `main`'s, which no
+caller wrote. -/
 def initFacts (ctx : Ctx) : Facts :=
-  bif ctx.isMain then {} else ⟨Trie.nil.set 2 .selfFp, .nil⟩
+  bif ctx.isMain then {} else ⟨Trie.nil.set selfFp .selfFp, .nil⟩
 
 /-- What else the program's proof takes of a function's placement. -/
 def checkHead (tf : TracedFn) (pf : Placed) : Bool :=

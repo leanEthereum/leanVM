@@ -66,8 +66,8 @@ def Defs.op (d : Defs) (o : LOp) : Defs :=
 mutual
 partial def defsS (d : Defs) : PStmt → Defs
   | .op _ o => d.op o
-  | .ite _ _ _ _ z _ _ _ n => defsArms d [z, n]
-  | .chain _ _ _ _ _ _ _ st => st.foldl defsArms d
+  | .ite _ _ _ z _ _ _ n => defsArms d [z, n]
+  | .chain _ _ _ _ _ _ st => st.foldl defsArms d
   | _ => d
 partial def defsB (d : Defs) (b : List PStmt) : Defs := b.foldl defsS d
 partial def defsArms (d : Defs) (as : List (List PStmt)) : Defs :=
@@ -115,7 +115,7 @@ def tabsOf (f : FnData) : Tabs := Id.run do
     match left.getD (c, v) 0 with
     | 0 => if d.loads.contains (c, v) && ((d.code.getD c []).lookup v).isNone then d := d.add c v tabled
     | n + 1 => left := left.insert (c, v) n
-  if f.tf.core.id != 1 then d := d.add 2 3 1
+  if f.tf.core.id != 1 then d := d.add selfFp 3 1
   let d1 := d
   return ⟨tableTree (d1.at) f.pf.fn.frameSize 68 256,
     tableTree (fun i => d1.words.getD i 0) d1.words.size 192 32⟩
@@ -141,8 +141,8 @@ def pSm : Sm → String
   | .fall W L K => s!"(.fall ({nhex W}) ({nhex L}) ({nhex K}))"
 def pLeave : Leave → String
   | .fall => ".fall"
-  | .join a b c => s!"(.join {a} {b} {c})"
-  | .next x a b c => s!"(.next {pV x} {a} {b} {c})"
+  | .join a b => s!"(.join {a} {b})"
+  | .next x a b => s!"(.next {pV x} {a} {b})"
   | .exit ed => s!"(.exit {ed})"
 
 /-- A function of more instructions is checked in pieces. -/
@@ -255,19 +255,19 @@ partial def chainFrom (c : PieceCtx) (i A : Nat) (u : String) (st : CSt) (ss : L
     PieceM Unit := do
   let j := c.j
   let e := c.e
-  let .chain hs jn lx entry one sfp firsts Sg :: ps1 := ps | throw "chain"
+  let .chain hs jn lx entry one firsts Sg :: ps1 := ps | throw "chain"
   let mine : Part → Bool := fun p => match p with
-    | .chain _ (.chain _ jn1 _ _ _ _ f1 _) _ _ => jn1 == jn && f1 == firsts
+    | .chain _ (.chain _ jn1 _ _ _ f1 _) _ _ => jn1 == jn && f1 == firsts
     | _ => false
   let some (.chain cn _ _ sts) := c.parts.find? mine | throw s!"{j}: a chain without its slices"
   let k := Sg.length
   let some x0 := ss.head?.bind selOf | throw "match"
-  let some sh := headC e x0 st jn lx entry one sfp | throw s!"{j}: the head of the chain at {i}"
+  let some sh := headC e x0 st jn lx entry one | throw s!"{j}: the head of the chain at {i}"
   addState s!"{u}_0" sh.W sh.L sh.K s!"u{u}.F" s!"u{u}.D"
   let gs := pList ((List.range k).map fun g => s!"g{cn}_{g}")
-  let mut txt := s!"theorem hp{u} : body{j}.drop {A} = .chain {pHints hs} {jn} {lx} {entry} {one} {sfp} \
+  let mut txt := s!"theorem hp{u} : body{j}.drop {A} = .chain {pHints hs} {jn} {lx} {entry} {one} \
     {pNats firsts} {gs} :: body{j}.drop {A + 1} := by kernel_rfl\n\n" ++
-    s!"theorem hh{u} : isSt u{u}_0 (headC e{j} {pV x0} u{u} {jn} {lx} {entry} {one} {sfp}) = true := by \
+    s!"theorem hh{u} : isSt u{u}_0 (headC e{j} {pV x0} u{u} {jn} {lx} {entry} {one}) = true := by \
       kernel_rfl\n\n"
   let mut s := sh
   let mut rest := ss
@@ -277,8 +277,8 @@ partial def chainFrom (c : PieceCtx) (i A : Nat) (u : String) (st : CSt) (ss : L
     let ig := i + g
     addRun (ig, 1, armsSize blocks)
     let nx := rest1.head?.bind selOf
-    let (ex, exl) ← if g + 1 == k then pure (Leave.join jn one sfp, Leave.fall) else match nx with
-      | some x1 => pure (Leave.next x1 (firsts.getD (g + 1) 0) one sfp, Leave.next x1 (firsts.getD (g + 1) 0) one sfp)
+    let (ex, exl) ← if g + 1 == k then pure (Leave.join jn one, Leave.fall) else match nx with
+      | some x1 => pure (Leave.next x1 (firsts.getD (g + 1) 0) one, Leave.next x1 (firsts.getD (g + 1) 0) one)
       | none => throw "next stage"
     let us := un
     let aT := s!"(armsAt cb{j} {ig})"
@@ -400,7 +400,7 @@ def completePieces (loops : Loops) (slots : List KVal) (shared : List (List FnId
     inPieces (s!"/-- What the check of function {j} is given. -/\nnoncomputable def G{j} : Given :=\n  \
       Complete.givenOf loopsG slotsG.vals (tablesEnd outsG) tf{j}.core.id tab{j} tD{j}\n\n" ++
       s!"noncomputable def e{j} : CheckC.Env :=\n  \
-        ⟨tab{j}, tD{j}, {e.size}, {e.id}, {e.nargs}, G{j}.reg, G{j}.shared, G{j}.kcs, G{j}.tabs⟩\n\n" ++
+        ⟨tab{j}, tD{j}, {e.size}, {e.id}, G{j}.reg, G{j}.shared, G{j}.kcs, G{j}.tabs⟩\n\n" ++
       s!"noncomputable def cb{j} : List Stmt := tf{j}.core.body\n\n" ++ o.states)
   let checks := o.checks.toList.map fun (n, s) => (⟨j, n, inPieces s, false⟩ : Chunk)
   return ⟨j, 0, ctx, false⟩ :: checks ++

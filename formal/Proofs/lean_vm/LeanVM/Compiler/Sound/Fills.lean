@@ -26,10 +26,10 @@ open LeanVM.Core
 mutual
 /-- The slots a placed statement fills. -/
 def stmtFills (f : FnId) : PStmt → Nat → List Fill
-  | .ite _ _ _ _ zero hasElse _ _ nonzero, pos =>
+  | .ite _ _ _ zero hasElse _ _ nonzero, pos =>
       blockFills f zero (pos + 2) ++
         (if hasElse then blockFills f nonzero (elseAt pos zero hasElse) else [])
-  | .chain _ _ _ _ _ _ firsts stages, pos => stagesFills f firsts stages (pos + 3)
+  | .chain _ _ _ _ _ firsts stages, pos => stagesFills f firsts stages (pos + 3)
   | _, _ => []
 
 def blockFills (f : FnId) : List PStmt → Nat → List Fill
@@ -77,13 +77,13 @@ mutual
 theorem emitStmt_fills (f : FnId) : ∀ (s : PStmt) (acc : Rev LInstr × Rev Fill),
     (emitStmt f s acc).2.toList = acc.2.toList ++ stmtFills f s acc.1.size
   | .op _ _, (code, fills) => by simp [emitStmt, stmtFills]
-  | .ite hints c bdest sfp zero hasElse edest one nonzero, (code, fills) => by
+  | .ite hints c bdest zero hasElse edest one nonzero, (code, fills) => by
       have hz := emitBlock_fills f zero
         (((code.push ⟨.set bdest (.local (elseAt code.size zero hasElse)), hints⟩).push
-          (bare (.jump c bdest sfp))), fills)
+          (bare (.jump c bdest selfFp))), fills)
       have hsz := size_emitBlock f zero
         (((code.push ⟨.set bdest (.local (elseAt code.size zero hasElse)), hints⟩).push
-          (bare (.jump c bdest sfp))), fills)
+          (bare (.jump c bdest selfFp))), fills)
       cases hasElse with
       | false =>
           simp only [emitStmt, stmtFills, elseAt, Bool.false_eq_true, ↓reduceIte, Bool.not_false,
@@ -96,13 +96,13 @@ theorem emitStmt_fills (f : FnId) : ∀ (s : PStmt) (acc : Rev LInstr × Rev Fil
             Rev.size_push] at hz hsz ⊢
           rw [hn, hz]
           simp only [Rev.size_push, hsz, List.append_assoc]
-  | .chain _ join x entry one sfp firsts stages, (code, fills) => by
+  | .chain _ join x entry one firsts stages, (code, fills) => by
       simp only [emitStmt, stmtFills]
       rw [emitStages_fills]
       simp [Rev.size_push]
   | .call _ c, (code, fills) => by simp [emitStmt, stmtFills]
   | .loopNext _ _ _ _ _ _ _ _, (code, fills) => by simp [emitStmt, stmtFills]
-  | .dispatch _ _ _ _ _ _ _ _ _ _ _, (code, fills) => by simp [emitStmt, stmtFills]
+  | .dispatch _ _ _ _ _ _ _ _ _ _, (code, fills) => by simp [emitStmt, stmtFills]
   | .ret _ _, (code, fills) => by simp [emitStmt, stmtFills]
   | .halt _ _ _, (code, fills) => by simp [emitStmt, stmtFills]
 

@@ -326,13 +326,6 @@ def fireH (cx : MCx) (st : MSt) (hs : List LHint) : Option MSt :=
   | some st' => need st'.hq.isEmpty st'
   | none => none
 
-/-- Hints fire at a fused dispatch's head: all but the last as at a control statement's head
-(`fireH`), the last the callee frame's reservation into `ptr` by the selector in `sel`. -/
-def fireHD (cx : MCx) (st : MSt) (hs : List LHint) (ptr sel : Cell) : Option MSt :=
-  match fireH cx st hs.dropLast with
-  | some st' => need (st'.has sel) ({ st' with res := true }.add ptr)
-  | none => none
-
 /-! ## Instructions -/
 
 /-- A `DEREF` of `ptr` at `off` into `dst` is the core load `cur`, with its cells. -/
@@ -504,13 +497,13 @@ def stepOp (cx : MCx) (st : MSt) (hs : List LHint) (o : LOp) (cs : List Stmt) :
       | none => none
   | none => none
 
-/-- The arguments' stores into a callee frame through `nfp`, from slot `3`. -/
+/-- The arguments' stores into a callee frame through `nfp`, from slot `argBase`. -/
 def storeArgs (st : MSt) (nfp : Cell) (args : List Cell) : Option MSt :=
-  need (args.all st.has) ((List.range args.length).foldl (fun st k => st.addH nfp (3 + k)) st)
+  need (args.all st.has) (st.addHRun nfp argBase args.length)
 
-/-- The returned words read back through `nfp`, from slot `3 + nargs`. -/
+/-- The returned words read back through `nfp`, from slot `argBase + nargs`. -/
 def readRets (st : MSt) (nfp nargs : Nat) (rets : List Cell) : MSt :=
-  rets.zipIdx.foldl (fun st (r, i) => (st.add r).addH nfp (3 + nargs + i)) st
+  rets.zipIdx.foldl (fun st (r, i) => (st.add r).addH nfp (argBase + nargs + i)) st
 
 /-- The value list `vs` held in cells, those cells written. -/
 def cellsIn (cx : MCx) (st : MSt) (vs : List V) : Bool := namesIn cx st vs
@@ -520,12 +513,6 @@ def shorter {α : Type} : List α → Nat → Bool
   | _, 0 => false
   | [], _ + 1 => true
   | _ :: l, n + 1 => shorter l n
-
-/-- The reservation of a callee's frame a call emits (`emitCall`). -/
-def callRes (cs : CallSite) : LHint :=
-  match cs.loop with
-  | some count => .allocLoopFrames cs.nfp cs.callee count (argBase + cs.args.length)
-  | none => .allocFrame cs.nfp cs.callee
 
 /-- The hints at instruction `i` of the code `l`, none past its end. -/
 def Lowered.hintsAt (l : Lowered) (i : Nat) : List LHint := (l.code[i]?.map (·.hints)).getD []
@@ -549,19 +536,35 @@ def sameBufs (cx : MCx) (base w : MSt) : Bool :=
   | some b, some w => w.bq == b.bq && w.cq == b.cq
   | _, _ => false
 
-/-- The core statements after a call that leaves the frame (a loop's closing call, a tail call)
-begin with the `return` of no value: nothing the core path names after the call is skipped. -/
+/-- The core statements after a loop's closing call, which leaves the frame, begin with the `return` of no value:
+nothing the core path names after the call is skipped. -/
 def retNext : List Stmt → Bool
   | .ret [] :: _ => true
   | _ => false
 
-/-- The hints at a call's first store, past the `SET`s of the callee's entry and of the return address: `HeapBuf`
-hints moved there, then its frame's reservation. -/
-def callStoreHints (hs : List LHint) (c : CallSite) : Option (List LHint) :=
+/-- The hints at the first store of a callee's frame: `HeapBuf` hints moved there, then the frame's reservation
+`res`. -/
+def storeHints (hs : List LHint) (res : LHint) : Option (List LHint) :=
   match hs.getLast? with
-  | some r => if r == callRes c && (hs.dropLast.all fun h => (bufHint? h).isSome) then
+  | some r => if r == res && (hs.dropLast.all fun h => (bufHint? h).isSome) then
       some hs.dropLast else none
   | none => none
+
+/-- **A callee's frame stored** through `nfp` (`callStores`), the hints at the first store `hs`: the `HeapBuf` hints
+moved there fire, then the frame's reservation `res`; the stores read the arguments' cells, the frame's own frame
+pointer and the return address in `back`, all written, and write the callee's header and arguments. -/
+def storesSt (cx : MCx) (st : MSt) (hs : List LHint) (res : LHint) (nfp back : Cell) (args : List Cell) :
+    Option MSt :=
+  match storeHints hs res with
+  | none => none
+  | some moved =>
+      match fireH cx st moved with
+      | none => none
+      | some st =>
+          match (lhintIn cx [] st res).bind (storeArgs · nfp args) with
+          | none => none
+          | some st =>
+              need (st.has nfp && st.has selfFp && st.has back) (((st.addH nfp selfFp).addH nfp 1).addH nfp 0)
 
 /-- An arm leaving through the next stage's table: its exit reads slot `x` of the table at
 `first`, `x` the cell of the next `match`'s selector `xv`, and jumps. -/
@@ -591,9 +594,9 @@ mutual
 (each callee's entry), a chain's stages' (one arm each, an arm's first instruction). -/
 def tablesOf : List PStmt → List (Nat × List (Option FnId))
   | [] => []
-  | .dispatch _ callees _ _ _ _ _ _ first _ _ :: ss => (first, callees.map some) :: tablesOf ss
-  | .ite _ _ _ _ zero _ _ _ nonzero :: ss => tablesOf zero ++ tablesOf nonzero ++ tablesOf ss
-  | .chain _ _ _ _ _ _ firsts stages :: ss => tablesStages firsts stages ++ tablesOf ss
+  | .dispatch _ callees _ _ _ _ _ first _ _ :: ss => (first, callees.map some) :: tablesOf ss
+  | .ite _ _ _ zero _ _ _ nonzero :: ss => tablesOf zero ++ tablesOf nonzero ++ tablesOf ss
+  | .chain _ _ _ _ _ firsts stages :: ss => tablesStages firsts stages ++ tablesOf ss
   | _ :: ss => tablesOf ss
 
 /-- The tables of a chain's stages, the first slots `fs`. -/
@@ -629,19 +632,19 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
         | some (st, []) => (opIn cx none st o).map (·, [])
         | _ => none
       else stepOp cx st (hintsAt cx pos) o cs
-  | .ite _ c bdest sfp zero hasElse edest one nonzero, pos, _, cs, st =>
+  | .ite _ c bdest zero hasElse edest one nonzero, pos, _, cs, st =>
       if !(noHints cx (pos + 1) 1 && (!hasElse || noHints cx (pos + 2 + blockSize zero) 2)) then none
       else
       match drain cx st cs with
       | some (st, .ite cv z n :: rest) =>
           match fireH cx st (hintsAt cx pos) with
           | some st =>
-              if !(st.has c && st.has sfp && cellsIn cx st [cv]) then none else
+              if !(st.has c && st.has selfFp && cellsIn cx st [cv]) then none else
               let st0 := st.add bdest
               match chkL cx zero (pos + 2) 0 z st0.fresh with
               | some stZ =>
                   if hasElse then
-                    if !(stZ.has one && stZ.has sfp) then none else
+                    if !(stZ.has one && stZ.has selfFp) then none else
                     let stZ := stZ.add edest
                     match chkL cx nonzero (pos + 2 + blockSize zero + 2) 0 n st0.fresh with
                     | some stN =>
@@ -655,25 +658,21 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
               | none => none
           | none => none
       | _ => none
-  | .chain _ join x entry one sfp firsts stages, pos, _, cs, st =>
+  | .chain _ join x entry one firsts stages, pos, _, cs, st =>
       if !noHints cx (pos + 1) 2 then none else
       match drain cx st cs with
       | some (st, cs@(.match_ xv _ :: _)) =>
           match fireH cx st (hintsAt cx pos) with
           | some st =>
-              if !(st.has x && st.has one && st.has sfp && isCell cx xv x &&
+              if !(st.has x && st.has one && st.has selfFp && isCell cx xv x &&
                   chainTied cx firsts stages cs) then none else
               chkStages cx stages (pos + 3) cs ((st.add join).add entry)
           | none => none
       | _ => none
   | .call _ c, pos, _, cs, st =>
       let n := c.args.length
-      if c.tail then none else
       if !(noHints cx (pos + 1) 1 && noHints cx (pos + 3) (n + 3 + c.rets.length)) then none
       else
-      match callStoreHints (hintsAt cx (pos + 2)) c with
-      | none => none
-      | some moved =>
       match drain cx st cs with
       | some (st, s :: rest) =>
           match fireH cx st (hintsAt cx pos) with
@@ -686,18 +685,9 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
                     args.length == c.args.length && c.rets.isEmpty && c.loop.isSome
                 | _ => false
               if !ok then none else
-              match fireH cx ((st.add c.entry).add c.back) moved with
-              | none => none
-              | some st =>
-              let st0 := match c.loop with
-                | some (.bound cell _) => need (st.has cell) ({ st with res := true }.add c.nfp)
-                | _ => some ({ st with res := true }.add c.nfp)
-              match st0.bind (storeArgs · c.nfp c.args) with
-              | some st =>
-                  if !st.has c.sfp then none else
-                  let st := ((st.addH c.nfp 2).addH c.nfp 1).addH c.nfp 0
-                  if !st.has c.oc then none else
-                  some (readRets st c.nfp n c.rets, rest)
+              match storesSt cx ((st.add c.entry).add c.back) (hintsAt cx (pos + 2)) (callRes c) c.nfp c.back
+                  c.args with
+              | some st => if !st.has c.oc then none else some (readRets st c.nfp n c.rets, rest)
               | none => none
           | none => none
       | _ => none
@@ -717,22 +707,19 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
               else some (st, rest)
           | none => none
       | _ => none
-  | .dispatch _ callees nfp back x entry one sfp _ args rets, pos, _, cs, st =>
-      if !(noHints cx (pos + 1) (args.length + 5 + rets.length) &&
-          (hintsAt cx pos).getLast? == some (.allocFrameSel nfp x callees)) then none else
+  | .dispatch _ callees nfp back x entry one _ args rets, pos, _, cs, st =>
+      if !(noHints cx (pos + 2) (args.length + 4 + rets.length)) then none else
       match drain cx st cs with
       | some (st, .dispatch xv fs as rs :: rest) =>
-          match fireHD cx st (hintsAt cx pos) nfp x with
+          match fireH cx st (hintsAt cx pos) with
           | some st =>
               if !(fs == callees && isCell cx xv x && cellsIn cx st as && as.length == args.length &&
                   rs.length == rets.length && (rs.zip rets).all fun q => isCell cx q.1 q.2) then none else
-              match storeArgs st nfp args with
+              match storesSt cx (st.add back) (hintsAt cx (pos + 1)) (.allocFrameSel nfp x callees) nfp back
+                  args with
               | some st =>
-                  if !st.has sfp then none else
-                  let st := (((st.addH nfp 2).addH nfp 1).add back).addH nfp 0
                   if !(st.has x && st.has one) then none else
-                  let st := st.add entry
-                  some (readRets st nfp args.length rets, rest)
+                  some (readRets (st.add entry) nfp args.length rets, rest)
               | none => none
           | none => none
       | _ => none
@@ -801,10 +788,10 @@ end
 
 /-! ## The check -/
 
-/-- The cells written when a function starts: its return target and, but in `main`, its own pointer and its
-arguments (its caller's stores). `main` sets its own pointer itself, by its first instruction (`placeHead`). -/
+/-- The cells written when a function starts: its return target and, but in `main`, its own frame pointer and its
+arguments (its caller's stores). `main` sets its own frame pointer itself, by its first instruction (`placeHead`). -/
 def entryS (tf : TracedFn) : MSt :=
-  ({} : MSt).addRun 0 (if tf.core.id == 1 then 2 else 3 + tf.core.params.length)
+  ({} : MSt).addRun 0 (if tf.core.id == 1 then selfFp else argBase + tf.core.params.length)
 
 /-- The pointer an atom reads or writes the heap through that its placement may keep shifted: a
 load's, a heap-writing hint's. -/

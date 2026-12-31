@@ -34,14 +34,8 @@ def elseAt (pos : Nat) (zero : List PStmt) (hasElse : Bool) : Nat :=
 
 /-- A call's instructions before its jump, the first at instruction `pos`. -/
 def callPre (pos : Nat) (c : CallSite) : List LOp :=
-  [LOp.set c.entry (.entry c.callee)] ++
-    (if c.tail then [] else [LOp.set c.back (.local (pos + c.args.length + 6))]) ++
-    ((c.args.zipIdx.map fun (a, k) => LOp.deref c.nfp (argBase + k) a) ++
-      [LOp.deref c.nfp selfFp c.nfp, LOp.deref c.nfp 1 c.sfp, LOp.deref c.nfp 0 c.back])
-
-/-- A call's instructions after its jump: the returned words read back. -/
-def callRets (nfp : Cell) (nargs : Nat) (rets : List Cell) : List LOp :=
-  rets.zipIdx.map fun (r, i) => LOp.deref nfp (argBase + nargs + i) r
+  [LOp.set c.entry (.entry c.callee), LOp.set c.back (.local (pos + c.args.length + 6))] ++
+    callStores c.nfp c.back c.args
 
 /-- A loop helper's closing call before its jump. -/
 def loopPre (callee : FnId) (nfp entry one : Cell) (args : List Cell)
@@ -51,32 +45,29 @@ def loopPre (callee : FnId) (nfp entry one : Cell) (args : List Cell)
       LOp.mulNextFrame 0 one 0]
 
 /-- A fused `match` of calls before its jump, the first instruction at `pos`. -/
-def dispatchPre (pos : Nat) (nfp back x entry sfp : Cell) (first : Nat) (args : List Cell) : List LOp :=
-  (args.zipIdx.map fun (a, k) => LOp.deref nfp (argBase + k) a) ++
-    [LOp.deref nfp selfFp nfp, LOp.deref nfp 1 sfp] ++
-    [LOp.set back (.local (pos + args.length + 6)), LOp.deref nfp 0 back,
-      LOp.slot x first entry]
+def dispatchPre (pos : Nat) (nfp back x entry : Cell) (first : Nat) (args : List Cell) : List LOp :=
+  [LOp.set back (.local (pos + args.length + 6))] ++ callStores nfp back args ++ [LOp.slot x first entry]
 
 mutual
 /-- The instructions of a placed statement whose first is instruction `pos` of its function. -/
 def stmtOps : PStmt → Nat → List LOp
   | .op _ o, _ => [o]
-  | .ite _ c bdest sfp zero hasElse edest one nonzero, pos =>
-      [LOp.set bdest (.local (elseAt pos zero hasElse)), LOp.jump c bdest sfp] ++
+  | .ite _ c bdest zero hasElse edest one nonzero, pos =>
+      [LOp.set bdest (.local (elseAt pos zero hasElse)), LOp.jump c bdest selfFp] ++
         blockOps zero (pos + 2) ++
         (if hasElse then
           [LOp.set edest (.local (elseAt pos zero hasElse + blockSize nonzero)),
-            LOp.jump one edest sfp] ++ blockOps nonzero (elseAt pos zero hasElse)
+            LOp.jump one edest selfFp] ++ blockOps nonzero (elseAt pos zero hasElse)
         else [])
-  | .chain _ join x entry one sfp firsts stages, pos =>
+  | .chain _ join x entry one firsts stages, pos =>
       [LOp.set join (.local (pos + 3 + stagesSize stages)), LOp.slot x (firsts.headD 0) entry,
-        LOp.jump one entry sfp] ++ stagesOps stages (pos + 3)
+        LOp.jump one entry selfFp] ++ stagesOps stages (pos + 3)
   | .call _ c, pos =>
       callPre pos c ++ [LOp.jump c.oc c.entry c.nfp] ++ callRets c.nfp c.args.length c.rets
   | .loopNext _ callee nfp entry oc one args consts, _ =>
       loopPre callee nfp entry one args consts ++ [LOp.jump oc entry nfp]
-  | .dispatch _ _ nfp back x entry one sfp first args rets, pos =>
-      dispatchPre pos nfp back x entry sfp first args ++ [LOp.jump one entry nfp] ++
+  | .dispatch _ _ nfp back x entry one first args rets, pos =>
+      dispatchPre pos nfp back x entry first args ++ [LOp.jump one entry nfp] ++
         callRets nfp args.length rets
   | .ret _ one, _ => [LOp.jump one 0 1]
   | .halt _ one dest, _ => [LOp.set dest .endSentinel, LOp.jump one dest one]
@@ -96,17 +87,11 @@ end
 
 /-! ## Lengths -/
 
-theorem callPre_length (pos : Nat) (c : CallSite) :
-    (callPre pos c).length = 1 + (if c.tail then 0 else 1) + c.args.length + 3 := by
-  unfold callPre
-  split <;> simp <;> omega
+theorem callStores_length (nfp back : Cell) (args : List Cell) : (callStores nfp back args).length = args.length + 3 := by
+  simp [callStores]
 
-/-- Where a call that returns here returns: the instruction its `SET` of the return address names. -/
-theorem callPre_ret {pos : Nat} {c : CallSite} (h : c.tail = false) :
-    pos + (callPre pos c).length + 1 = pos + c.args.length + 6 := by
-  rw [callPre_length, h]
-  simp only [Bool.false_eq_true, ↓reduceIte]
-  omega
+theorem callPre_length (pos : Nat) (c : CallSite) : (callPre pos c).length = c.args.length + 5 := by
+  simp [callPre, callStores_length]
 
 theorem callRets_length (nfp : Cell) (nargs : Nat) (rets : List Cell) :
     (callRets nfp nargs rets).length = rets.length := by
@@ -118,19 +103,19 @@ theorem loopPre_length (callee : FnId) (nfp entry one : Cell) (args : List Cell)
   simp [loopPre]
   omega
 
-theorem dispatchPre_length (pos : Nat) (nfp back x entry sfp : Cell) (first : Nat) (args : List Cell) :
-    (dispatchPre pos nfp back x entry sfp first args).length = args.length + 5 := by
-  simp [dispatchPre]
+theorem dispatchPre_length (pos : Nat) (nfp back x entry : Cell) (first : Nat) (args : List Cell) :
+    (dispatchPre pos nfp back x entry first args).length = args.length + 5 := by
+  simp [dispatchPre, callStores_length]
 
 mutual
 theorem stmtOps_length : ∀ (s : PStmt) (pos : Nat), (stmtOps s pos).length = stmtSize s
   | .op _ _, _ => rfl
-  | .ite _ _ _ _ zero hasElse _ _ nonzero, pos => by
+  | .ite _ _ _ zero hasElse _ _ nonzero, pos => by
       simp only [stmtOps, stmtSize, List.length_append, List.length_cons, List.length_nil,
         blockOps_length zero]
       cases hasElse <;> simp [blockOps_length nonzero]
       omega
-  | .chain _ _ _ _ _ _ _ stages, pos => by
+  | .chain _ _ _ _ _ _ stages, pos => by
       simp only [stmtOps, stmtSize, List.length_append, List.length_cons, List.length_nil,
         stagesOps_length stages]
   | .call _ c, _ => by
@@ -139,7 +124,7 @@ theorem stmtOps_length : ∀ (s : PStmt) (pos : Nat), (stmtOps s pos).length = s
   | .loopNext _ _ _ _ _ _ _ _, _ => by
       simp only [stmtOps, stmtSize, List.length_append, loopPre_length, List.length_cons,
         List.length_nil]
-  | .dispatch _ _ _ _ _ _ _ _ _ _ _, _ => by
+  | .dispatch _ _ _ _ _ _ _ _ _ _, _ => by
       simp only [stmtOps, stmtSize, List.length_append, dispatchPre_length, callRets_length,
         List.length_cons, List.length_nil]
   | .ret _ _, _ => rfl
@@ -184,12 +169,14 @@ theorem opsR_appendList (code : Rev LInstr) (is : List LInstr) :
 theorem opsR_length (code : Rev LInstr) : (opsR code).length = code.size := by
   simp [opsR, Rev.size_eq_length]
 
+theorem hintFirst_ops (hs : List LHint) : ∀ os : List LOp, (hintFirst hs os).map (·.op) = os
+  | [] => rfl
+  | _ :: _ => by simp [hintFirst, bare, Function.comp_def]
+
 theorem emitCall_ops (pos : Nat) (hints : List LHint) (c : CallSite) :
     (emitCall pos hints c).map (·.op) =
       callPre pos c ++ [LOp.jump c.oc c.entry c.nfp] ++ callRets c.nfp c.args.length c.rets := by
-  simp only [emitCall, callPre, callRets]
-  cases c.tail <;> simp only [Bool.false_eq_true, ↓reduceIte] <;>
-    (split <;> rename_i h <;> rw [h] <;> simp [bare, Function.comp_def])
+  simp [emitCall, callPre, hintFirst_ops, bare, Function.comp_def]
 
 theorem emitLoopNext_ops (hints : List LHint) (callee : FnId) (nfp entry oc one : Cell)
     (args : List Cell) (consts : List (Nat × Nat × Nat × Nat)) :
@@ -198,21 +185,20 @@ theorem emitLoopNext_ops (hints : List LHint) (callee : FnId) (nfp entry oc one 
   simp [emitLoopNext, loopPre, bare, Function.comp_def]
 
 theorem emitDispatch_ops (pos : Nat) (hints : List LHint) (callees : List FnId)
-    (nfp back x entry one sfp : Cell) (first : Nat) (args rets : List Cell) :
-    (emitDispatch pos hints callees nfp back x entry one sfp first args rets).map (·.op) =
-      dispatchPre pos nfp back x entry sfp first args ++ [LOp.jump one entry nfp] ++
+    (nfp back x entry one : Cell) (first : Nat) (args rets : List Cell) :
+    (emitDispatch pos hints callees nfp back x entry one first args rets).map (·.op) =
+      dispatchPre pos nfp back x entry first args ++ [LOp.jump one entry nfp] ++
         callRets nfp args.length rets := by
-  simp only [emitDispatch, dispatchPre, callRets]
-  split <;> rename_i h <;> rw [h] <;> simp [bare, Function.comp_def]
+  simp [emitDispatch, dispatchPre, hintFirst_ops, bare, Function.comp_def]
 
 mutual
 theorem emitStmt_ops (f : FnId) : ∀ (s : PStmt) (acc : Rev LInstr × Rev Fill),
     opsR (emitStmt f s acc).1 = opsR acc.1 ++ stmtOps s acc.1.size
   | .op _ _, (code, fills) => by simp [emitStmt, stmtOps, opsR_push]
-  | .ite hints c bdest sfp zero hasElse edest one nonzero, (code, fills) => by
+  | .ite hints c bdest zero hasElse edest one nonzero, (code, fills) => by
       have hz := emitBlock_ops f zero
         (((code.push ⟨.set bdest (.local (elseAt code.size zero hasElse)), hints⟩).push
-          (bare (.jump c bdest sfp))), fills)
+          (bare (.jump c bdest selfFp))), fills)
       cases hasElse with
       | false =>
           simp only [emitStmt, stmtOps, elseAt, Bool.false_eq_true, ↓reduceIte, Bool.not_false,
@@ -229,14 +215,14 @@ theorem emitStmt_ops (f : FnId) : ∀ (s : PStmt) (acc : Rev LInstr × Rev Fill)
             at hlen
           simp [opsR_push, bare, Rev.size_push]
           rw [hlen]
-  | .chain _ join x entry one sfp firsts stages, (code, fills) => by
+  | .chain _ join x entry one firsts stages, (code, fills) => by
       simp only [emitStmt, stmtOps]
       rw [emitStages_ops]
       simp [opsR_push, bare, Rev.size_push]
   | .call _ c, (code, fills) => by simp [emitStmt, stmtOps, opsR_appendList, emitCall_ops]
   | .loopNext _ _ _ _ _ _ _ _, (code, fills) => by
       simp [emitStmt, stmtOps, opsR_appendList, emitLoopNext_ops]
-  | .dispatch _ _ _ _ _ _ _ _ _ _ _, (code, fills) => by
+  | .dispatch _ _ _ _ _ _ _ _ _ _, (code, fills) => by
       simp [emitStmt, stmtOps, opsR_appendList, emitDispatch_ops]
   | .ret _ _, (code, fills) => by simp [emitStmt, stmtOps, opsR_push]
   | .halt _ _ _, (code, fills) => by simp [emitStmt, stmtOps, opsR_push, bare]

@@ -23,7 +23,7 @@ closing jump.
 It is read off the instructions alone, so it claims nothing the instructions do not check. Where
 a jump goes depends on what its cells hold, which emission does not know: every continuation of a
 taken jump is under the hypotheses that name its target (the target cell holds the pc meant, the
-frame cell holds this frame's pointer, a callee's frame holds the return registers, the callee's
+cell `selfFp` holds the frame's own frame pointer, a callee's frame holds the return registers, the callee's
 precondition holds). The soundness check discharges them from the facts of the instructions before
 (`Check/Sound/`), and `PStmt.sem_of_run` proves the meaning of a run with no invariant at all.
 
@@ -31,8 +31,8 @@ precondition holds). The soundness check discharges them from the facts of the i
 * `ite`: the branch taken by the condition word, the `else` block entered at its own pc;
 * `chain`: a jump into any arm of any stage (`StagesJump`), an arm's exit a jump into a later
   stage or to the join;
-* `call`, `loopNext`, `dispatch`: the callee's postcondition at the frame the jump names, then
-  the returned words read back, or this frame's return for a tail call.
+* `call`, `dispatch`: the callee's postcondition at the frame the jump names, then the returned words read back;
+* `loopNext`: the postcondition of the next frame of the run, which returns for this one.
 -/
 
 namespace LeanVM.Compiler
@@ -90,13 +90,13 @@ mutual
 /-- The meaning of a placed statement whose first instruction is `pos`. -/
 def PStmt.Sem : PStmt → ℕ → Prop → (E → E → Prop) → Prop → (E → E → Prop) → Prop
   | .op _ o, _, next, kj, _, _ => OpSem Γ fp o next kj
-  | .ite _ c bdest sfp zero hasElse edest one nonzero, pos, next, kj, kret, khalt =>
+  | .ite _ c bdest zero hasElse edest one nonzero, pos, next, kj, kret, khalt =>
       Holds Γ.L fp (Γ.R (.set bdest (.local (elseAt pos zero hasElse)))) ∧
-      JumpAt Γ fp c bdest sfp
+      JumpAt Γ fp c bdest selfFp
         (PStmt.SemList zero (pos + 2)
           (if hasElse then
             Holds Γ.L fp (Γ.R (.set edest (.local (elseAt pos zero hasElse + blockSize nonzero)))) ∧
-            JumpAt Γ fp one edest sfp
+            JumpAt Γ fp one edest selfFp
               (PStmt.SemList nonzero (elseAt pos zero hasElse) next kj kret khalt)
               (fun d f => d = Γ.tgt (elseAt pos zero hasElse + blockSize nonzero) → f = ofK fp →
                 next)
@@ -104,24 +104,21 @@ def PStmt.Sem : PStmt → ℕ → Prop → (E → E → Prop) → Prop → (E �
         (fun d f => d = Γ.tgt (elseAt pos zero hasElse) → f = ofK fp →
           if hasElse then PStmt.SemList nonzero (elseAt pos zero hasElse) next kj kret khalt
           else next)
-  | .chain _ join x entry one sfp firsts stages, pos, next, _, kret, khalt =>
+  | .chain _ join x entry one firsts stages, pos, next, _, kret, khalt =>
       Holds Γ.L fp (Γ.R (.set join (.local (pos + 3 + stagesSize stages)))) ∧
       Holds Γ.L fp (Γ.R (.slot x (firsts.headD 0) entry)) ∧
-      JumpAt Γ fp one entry sfp True (PStmt.StagesJump stages (pos + 3) next kret khalt)
-  | .call _ c, pos, next, _, kret, _ =>
+      JumpAt Γ fp one entry selfFp True (PStmt.StagesJump stages (pos + 3) next kret khalt)
+  | .call _ c, pos, next, _, _, _ =>
       SegHolds Γ fp (callPre pos c) ∧
       JumpAt Γ fp c.oc c.entry c.nfp
         (SegHolds Γ fp (callRets c.nfp c.args.length c.rets) ∧ next)
-        (if c.tail then CallSem Γ c.callee (retRegs Γ.L fp) kret
-         else CallSem Γ c.callee
-          (some ⟨addressOfIndex (Γ.pc0 + (pos + (callPre pos c).length + 1)), fp⟩)
-          (SegHolds Γ fp (callRets c.nfp c.args.length c.rets) ∧
-            next))
+        (CallSem Γ c.callee (some ⟨addressOfIndex (Γ.pc0 + (pos + c.args.length + 6)), fp⟩)
+          (SegHolds Γ fp (callRets c.nfp c.args.length c.rets) ∧ next))
   | .loopNext _ callee nfp entry oc one args consts, _, next, _, kret, _ =>
       SegHolds Γ fp (loopPre callee nfp entry one args consts) ∧
       JumpAt Γ fp oc entry nfp next (CallSem Γ callee (retRegs Γ.L fp) kret)
-  | .dispatch _ callees nfp back x entry one sfp first args rets, pos, next, _, _, _ =>
-      SegHolds Γ fp (dispatchPre pos nfp back x entry sfp first args) ∧
+  | .dispatch _ callees nfp back x entry one first args rets, pos, next, _, _, _ =>
+      SegHolds Γ fp (dispatchPre pos nfp back x entry first args) ∧
       JumpAt Γ fp one entry nfp True
         (fun d f => ∀ callee ∈ callees, CallSem Γ callee
           (some ⟨addressOfIndex (Γ.pc0 + (pos + args.length + 6)), fp⟩)
