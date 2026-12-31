@@ -7,7 +7,7 @@ public meta import Bridge.NativeRustcVmArm.Code.Vm.VerifyBusBalance
 /-!
 # `verify_bus_balance`'s blocks, run by the symbolic executor
 
-`entryS` describes the 7248-byte frame and caller layout at entry; `frS` describes
+`entryS` describes the 7184-byte frame and caller layout at entry; `frS` describes
 the frame after allocation. These are the layout, challenge and GKR blocks, and the exits.
 -/
 
@@ -18,10 +18,10 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.VerifyBusBalance
 @[expose] public section
 
 /-- At the entry: the frame (region 0) below SP, the layout at X1. -/
-def entryS : SState := init [(7248, true), (5120, false)] (.ptr 0 7248) [(.X1, .ptr 1 0)]
+def entryS : SState := init [(7184, true), (6368, false)] (.ptr 0 7184) [(.X1, .ptr 1 0)]
 
 /-- In the frame: region 0 at SP. -/
-def frS : SState := init [(7248, true)] (.ptr 0 0)
+def frS : SState := init [(7184, true)] (.ptr 0 0)
 
 
 end

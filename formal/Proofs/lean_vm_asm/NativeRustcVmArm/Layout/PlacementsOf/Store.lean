@@ -215,6 +215,7 @@ theorem store17 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat
   rw [v12] at n16
   have hnew : PlacementWAt st1.data.dmem (pp m0 + BitVec.ofNat 64 (24 * c)) (plF (κ m0) c) := by
     rw [hpl]
+    generalize sumF (κ m0) (keyF (κ m0) c) = o at hidx n16 ⊢
     exact ⟨n0, show κ m0 c < 2 ^ 64 by omega, hidx, n8, n16⟩
   have e1 := Arrays.regs_eq_of hm hm1 [.X20, .X22, .X23, .X24, .X25, .X21, .X19] rfl
   have g8 := hm1.regs .X8 _ rfl

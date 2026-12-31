@@ -144,14 +144,14 @@ theorem cnt_step (hp : Placed code k)
       m0.regs.X5.toBitVec + BitVec.ofNat 64 (8 + 904 * (i + 1)) := by
     rw [hc.x10, BitVec.add_assoc, ← BitVec.ofNat_add,
       show 8 + 904 * i + 904 = 8 + 904 * (i + 1) by omega]
-  by_cases hle : cs[i].column ≤ 207
+  by_cases hle : cs[i].column ≤ 259
   · -- `b2`: the placement's `present` bit
-    have hc1 : ((cs[i].column.toUInt64.toBitVec.ult (BitVec.ofNat 64 207)) ||
-        (cs[i].column.toUInt64.toBitVec == BitVec.ofNat 64 207)) = true := by
+    have hc1 : ((cs[i].column.toUInt64.toBitVec.ult (BitVec.ofNat 64 259)) ||
+        (cs[i].column.toUInt64.toBitVec == BitVec.ofNat 64 259)) = true := by
       rw [toBitVec_ult_ofNat (by decide), hcolN]
-      by_cases hstrict : cs[i].column < 207
+      by_cases hstrict : cs[i].column < 259
       · simp [hstrict]
-      · have : cs[i].column = 207 := by omega
+      · have : cs[i].column = 259 := by omega
         rw [this]
         rfl
     simp only [hc1, ↓reduceIte] at hpc3
@@ -159,9 +159,9 @@ theorem cnt_step (hp : Placed code k)
       at hpc3
     have hlin := h.in_ok hf3 mem_lay
     simp only at hlin
-    have hlb : NativeRustcVm.Layout.layoutBytes = 5120 := rfl
+    have hlb : NativeRustcVm.Layout.layoutBytes = 6368 := rfl
     rw [hlb] at hlin
-    let env2 := Env.ofMachine st3.data [(m0.regs.X1.toBitVec, 5120)]
+    let env2 := Env.ofMachine st3.data [(m0.regs.X1.toBitVec, 6368)]
     have hwf2 : env2.WF :=
       Env.wf_of ⟨⟨hlin.1, hlin.2.1⟩, trivial⟩ (List.pairwise_singleton _ _)
     have hx12 : env2.regs .X12 = BitVec.ofNat 64 cs[i].column := by
@@ -173,7 +173,7 @@ theorem cnt_step (hp : Placed code k)
         ⟨by
           show (st3.data.regs.getXReg .X9).toBitVec = _
           rw [k3 .X9 rfl, hc.x9]; simp [Sym.eval], trivial⟩ trivial
-        ⟨by show ((t3 .X12).eval env2).toNat < 622; rw [t3_eval hx12 (by omega)]; omega, trivial⟩
+        ⟨by show ((t3 .X12).eval env2).toNat < 778; rw [t3_eval hx12 (by omega)]; omega, trivial⟩
         trivial
     have hk2 : b2.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b2Offset) := b2_in_code.trans hp.1 (List.cons_ne_nil _ _)
     refine exec_at hk2 run_b2 hwf2 hpc3 hm2 fun st2 hm2' hpc2 ↦ ?_
@@ -259,11 +259,11 @@ theorem cnt_step (hp : Placed code k)
       · simp only [he, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc2
         exact .inl ⟨hpc2, by omega⟩
   · -- `b4`: not placed
-    have hc1 : ((cs[i].column.toUInt64.toBitVec.ult (BitVec.ofNat 64 207)) ||
-        (cs[i].column.toUInt64.toBitVec == BitVec.ofNat 64 207)) = false := by
+    have hc1 : ((cs[i].column.toUInt64.toBitVec.ult (BitVec.ofNat 64 259)) ||
+        (cs[i].column.toUInt64.toBitVec == BitVec.ofNat 64 259)) = false := by
       rw [toBitVec_ult_ofNat (by decide), hcolN]
-      have h1 : ¬cs[i].column < 207 := by omega
-      have h2 : cs[i].column.toUInt64.toBitVec ≠ BitVec.ofNat 64 207 := fun he ↦ by
+      have h1 : ¬cs[i].column < 259 := by omega
+      have h2 : cs[i].column.toUInt64.toBitVec ≠ BitVec.ofNat 64 259 := fun he ↦ by
         have := congrArg BitVec.toNat he
         rw [UInt64.toNat_toBitVec, hcolN] at this
         simp at this

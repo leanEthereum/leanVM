@@ -37,10 +37,10 @@ private theorem guard_false {m : MachineData} {rs : List (BitVec 64 × Nat)} {c 
       (by show (m.regs.getXReg R.c).toNat - c = j; omega)
   simp only [SBool.eval, Sym.eval, Env.ofMachine_regs, CmpOp.apply, low_W64,
     BitVec.ult, Bus.beq_toNat, hsub, BitVec.toNat_ofNat,
-    Nat.mod_eq_of_lt (show 207 - c < 2 ^ 64 by omega)]
-  by_cases he : j = 207 - c
+    Nat.mod_eq_of_lt (show 259 - c < 2 ^ 64 by omega)]
+  by_cases he : j = 259 - c
   · simp [he]
-  · simp [he, show j < 207 - c by omega]
+  · simp [he, show j < 259 - c by omega]
 
 omit [Host] in
 private theorem flag_length : (NativeRustcVm.Data.Item.keccakVirtual).bytes.length = 260 := by

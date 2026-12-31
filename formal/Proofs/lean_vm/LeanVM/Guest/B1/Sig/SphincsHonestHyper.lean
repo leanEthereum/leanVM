@@ -141,9 +141,9 @@ theorem spCur_eval (l z : ℕ) :
 theorem rho_tl {l : ℕ} (hl : l < 3) : (spTl l : Tm SphName).eval (sphHonest pk m σ rd bb p) =
     eOfNat192 (spWord1 (leNat (shP pk) / 2 ^ 128) l (shTreeL pk m σ l) Sphincs.OverPermutation.AddressType.tree 0) := by
   interval_cases l
-  · rw [shTreeL_zero]; exact tl0_eval rho_h4 p4_lt shHx_idx shTop_lt shL1_lt
-  · rw [shTreeL_one]; exact tl1_eval rho_h4 p4_lt shHx_idx shTop_lt
-  · rw [shTreeL_two]; exact tl2_eval rho_h4 p4_lt
+  · rw [shTreeL_zero]; exact tl0_eval rho_h4 shP4_lt shHx_idx shTop_lt shL1_lt
+  · rw [shTreeL_one]; exact tl1_eval rho_h4 shP4_lt shHx_idx shTop_lt
+  · rw [shTreeL_two]; exact tl2_eval rho_h4 shP4_lt
 
 /-! ## A node's row -/
 
@@ -335,7 +335,7 @@ theorem topArm_sat {w : ℕ} (hw : w < 3) (h : HyperOk pk m σ) :
       rw [Cmd.satList_unroll]
       intro z hz1 hz2
       simp only [Cmd.satList_cons, Cmd.satList_nil, and_true]
-      exact (topQ_pin h0 hw hP hz1 (by omega)).trans (indexWord_eq _)
+      exact (topQ_pin h0 hw hP hz1 (by omega)).trans (sph_indexWord_eq _)
 
 /-! ## The hypertree -/
 

@@ -68,13 +68,10 @@ theorem kToBytes_inj {a b : K} (h : K.toBytes a = K.toBytes b) : a = b := by
   simp only [K.toBytes, littleEndianLane_wordBytes_append] at h
   exact congrArg K.ofLane h
 
-theorem eToBytes_inj {x y : E} (h : E.toBytes x = E.toBytes y) : x = y :=
-  E.eq_of_bytes fun j _ ↦ by rw [h]
-
 /-- **The bytes a word holds determine it.** -/
 theorem WordHolds.ext {n : ℕ} {x y : E} (hx : WordHolds n x) (hy : WordHolds n y)
     (h : firstBytes n x = firstBytes n y) : x = y := by
-  apply eToBytes_inj
+  refine E.eq_of_bytes fun j _ ↦ congrArg (fun l : List UInt8 ↦ l.getD j 0) ?_
   rw [← List.take_append_drop n (E.toBytes x), ← List.take_append_drop n (E.toBytes y), hx, hy]
   exact congrArg (· ++ _) h
 
@@ -323,16 +320,6 @@ theorem rate_eq_take {l : KeccakLayout} {w : Fin 9 → E} {bs : List UInt8} (hbs
   rw [← flatMap_ranges (r := fun c : Fin 9 ↦ l.range c) hbs (finRange_tiles l).1 fun c ↦ (range_bounds l c (by omega)).2.1 c.isLt]
   exact List.flatMap_congr fun c _ ↦ hw c
 
-/-- **The words of a byte string's ranges hold its first `136` bytes.** -/
-theorem rate_wordOfBytes (l : KeccakLayout) {bs : List UInt8} (h : 136 ≤ bs.length) :
-    l.rate (fun c ↦ wordOfBytes bs (l.range c).1 (l.range c).2) = bs.take 136 :=
-  rate_eq_take h fun c ↦
-    firstBytes_wordOfBytes (((range_bounds l c (by omega)).2.1 c.isLt).trans h) (size_le l (by omega))
-
-/-- **The words of a byte string's ranges are as the layout says.** -/
-theorem holds_wordOfBytes (l : KeccakLayout) (bs : List UInt8) :
-    l.Holds (fun c ↦ wordOfBytes bs (l.range c).1 (l.range c).2) := fun _ ↦ wordHolds_wordOfBytes _ _ _
-
 /-- **The message words of a state plus a block's nine words**, and its capacity words: they are as the layout says
 exactly when the block's are, and hold the state with the block's bytes XORed into its rate. -/
 theorem stateOfWords_block {l : KeccakLayout} {S : KeccakState} {blk : Fin 9 → E} {I : Fin 13 → E}
@@ -422,8 +409,7 @@ theorem stateWord_zero (l : KeccakLayout) (c : ℕ) : stateWord l zeroState c = 
   have hr : ∀ n k : ℕ, (List.replicate n (0 : UInt8)).getD k 0 = 0 := fun n k ↦ by
     rw [List.getD_eq_getElem?_getD, List.getElem?_replicate]
     split <;> rfl
-  refine eToBytes_inj (List.ext_getD 0 (by simp) fun k hk ↦ ?_)
-  rw [length_eToBytes] at hk
+  refine E.eq_of_bytes fun k hk ↦ ?_
   rw [stateWord, hb, getD_toBytes_wordOfBytes _ _ _ hk, hr, ite_self, show E.toBytes 0 = List.replicate 24 0 from rfl, hr]
 
 /-- **The state written** in an output layout is its thirteen words. -/
