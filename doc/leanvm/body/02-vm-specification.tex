@@ -122,4 +122,4 @@ cut $t$, for $t\in\{2,6,10,14,18\}$ & $t$, $20-t$\\
 
 \emph{Half words.} There is one exception. The word of $8$ bytes in the even and odd layouts is a \emph{half word}: its $8$ bytes are its limb $c_0$ in the even layout and its limb $c_1$ in the odd layout, and its limb $c_2$ is zero. Its other limb is its \emph{fill limb}: any value in the input, zero in the output.
 
-\emph{Flags.} $F$ has $22$ flags, one bit each. Bits $0$ to $7$ are the layouts, in the order of their table. Bits $8$ to $21$ are the write modes: state even, state odd, state packed $2$ to state packed $18$, two, value, cut $2$ to cut $18$. A valid program (\S\ref{sec:e2e-bc}) sets exactly one layout, exactly one write mode, and no other bit of $F$. We write $\kflag{m}$ for the flag of a layout or of a write mode $m$.
+\emph{Flags.} $F$ has $22$ flags, one bit each. Bits $0$ to $7$ are the layouts, in the order of their table. Bits $8$ to $21$ are the write modes: state even, state odd, state packed $2$ to state packed $18$, two, value, cut $2$ to cut $18$. A valid program (\S\ref{sec:e2e-bc}) sets exactly one layout, exactly one write mode, and no other bit of $F$.
