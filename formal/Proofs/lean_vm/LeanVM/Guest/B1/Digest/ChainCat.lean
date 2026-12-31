@@ -138,7 +138,8 @@ theorem ChainR.replicate_zero {P : List E} {B : ℕ} {last : KeccakWrite} {out :
     fun lo hi ws k => List.map_congr_left fun c _ => by
       unfold prevCell
       split
-      · simp [List.getD_eq_getElem?_getD, List.getElem?_replicate]
+      · rw [List.getD_eq_getElem?_getD, List.getElem?_replicate]
+        split <;> rfl
       · rfl
   unfold ChainR
   simp only [h]

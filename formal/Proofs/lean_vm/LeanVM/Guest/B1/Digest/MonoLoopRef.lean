@@ -176,8 +176,8 @@ theorem mlFrame_fwdAt {G nb : ℕ} {cS : E} {ρ : MlName → E}
   rw [mlFrame, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append,
     Cmd.satList_append, Cmd.satList_unroll, recLoads_iff, recLoads_iff,
     mlRec_eval, recAt_zero] at h
-  obtain ⟨⟨⟨⟨⟨hA, hcl⟩, hB⟩, hst⟩, hch⟩, hC⟩ := h
-  simp only [Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat, mlRec_eval, Tm.eval] at hA hB
+  obtain ⟨⟨⟨⟨⟨hA, hcl⟩, hE⟩, hst⟩, hch⟩, hC⟩ := h
+  simp only [Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat, mlRec_eval, Tm.eval] at hA hE
   let G' : List E := mlGaps ρ G
   have hG : ∀ j, j < G → ρ (.gap j) = G'.getD j 0 := fun j hj => by
     simp [G', mlGaps, List.getD_eq_getElem?_getD, hj]
@@ -187,7 +187,7 @@ theorem mlFrame_fwdAt {G nb : ℕ} {cS : E} {ρ : MlName → E}
     | succ j ih => simp only [mlSlot, Tm.eval, slotW, ih (by omega), hG j (by omega)]
   refine ⟨hA,
     (List.range (claimCells * G)).map fun i => ρ (.cell i), by simp [mlGaps], by simp,
-    fun j hj => ?_, by rw [← hslot G le_rfl]; exact hB, hst,
+    fun j hj => ?_, by rw [← hslot G le_rfl]; exact hE, hst,
     _, ?_, hC⟩
   · have h := hcl j (Nat.zero_le j) hj
     rw [mlClaim, List.cons_append, List.cons_append, List.nil_append, Cmd.satList_cons,

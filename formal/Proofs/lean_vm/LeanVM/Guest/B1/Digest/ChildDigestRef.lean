@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChainRef
+public import LeanVM.Guest.B1.Digest.Chain
 public import LeanVM.Guest.B1.Digest.ClaimSpecs
 public import LeanVM.Guest.Ref.Link
 
@@ -62,7 +62,7 @@ def ccdWalk (br : ℕ) (f : FnId) : List (Cmd CcdName) :=
 def ccdRef : Func CcdName where
   params := [.e, .base, .lim, .ng]
   body := [.ifNz (.add (.v .ng) (.const (word 1 0)))
-      (sponge (fun j => .v (.run j)) [] 0 [.v .d0, .v .d1])
+      (sponge (fun j => .v (.run j)) (fun j => .v (.half j)) [] 0 [.v .d0, .v .d1])
       [.call fn_idx% «list_split» (fun rd => coreProgram.Rel rd fn_idx% «list_split») [.v .ng]
           [.v .b, .v .g, .v .r],
         .ifNz (.add (.v .mono) (.const (word 2 0))) (ccdWalk 0 fn_idx% «child_claim_list_mono»)
