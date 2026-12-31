@@ -6,6 +6,7 @@
 
 module
 
+public import LeanVM.Guest.KernelLit
 public import LeanVM.Protocol.Extraction.AS.TopC
 public import LeanVM.Protocol.EndToEnd.Sound.SkelPairs
 public import LeanVM.Protocol.Extraction.Fast.AfterRoot
@@ -36,15 +37,10 @@ open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 attribute [local instance] lexOrd
 
 /-- The tables' widths. -/
-def tableWidthsL : List ℕ := [15, 15, 8, 13, 14, 189]
+kernel_lit compiled tableWidthsL : List Nat := tables.map Table.width
 
 /-- The tables' push counts. -/
-def pushCountsL : List ℕ := [5, 5, 3, 5, 6, 28]
-
-theorem tableWidthsL_eq : tables.map Table.width = tableWidthsL := by decide +kernel
-
-theorem pushCountsL_eq : tables.map (fun t ↦ t.flushes.push.length) = pushCountsL := by
-  decide +kernel
+kernel_lit compiled pushCountsL : List Nat := tables.map fun t ↦ t.flushes.push.length
 
 /-- The skeleton of the first `k` tables' reads. -/
 def skTablesL (k : ℕ) : List Op := (tableWidthsL.take k).flatMap fun w ↦ List.replicate w .read
