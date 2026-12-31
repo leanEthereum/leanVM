@@ -9,7 +9,8 @@ specification's description (§2): a word is `24` bytes.
 
 * The flag word of every layout and write mode.
 * Every layout: the words that hold a state read back as that state (`keccakInput`), and a byte set where
-  the layout holds none, of any word, is refused. Read in another layout they are refused or another state.
+  the layout holds none, of any word, is refused. Read in another layout they are refused or another
+  state.
 * Every write mode: the words `keccakWritten` gives.
 * The step (`executeWith`), its operands apart: Keccak-256 of the empty message and a permutation, both
   computed outside Lean, in every write mode; a word missing or wrong fails.
@@ -61,14 +62,11 @@ def sizes : KeccakLayout → List Nat
   | .packed 3 => [14, 20, 20, 20, 20, 20, 20, 2, 0]
   | .packed 4 => [18, 20, 20, 20, 20, 20, 18, 0, 0]
 
-/-- The thirteen words that hold a state of bytes `s`, `24` bytes each. -/
-def model (l : KeccakLayout) (s : List UInt8) : List (List UInt8) :=
-  (cutInto s (sizes l ++ [16, 16, 16, 16])).map pad
+/-- The bytes that each of the thirteen words of a state holds: the message words, then the capacity's. -/
+def allSizes (l : KeccakLayout) : List Nat := sizes l ++ [16, 16, 16, 16]
 
-/-- The bytes of a word that its layout gives no byte of the state. -/
-def beyond (l : KeccakLayout) (c : Nat) : List Nat :=
-  let held := if c < 9 then (sizes l).getD c 0 else 16
-  List.range' held (24 - held)
+/-- The thirteen words that hold a state of bytes `s`, `24` bytes each. -/
+def model (l : KeccakLayout) (s : List UInt8) : List (List UInt8) := (cutInto s (allSizes l)).map pad
 
 /-- The words a write mode writes of an output of bytes `h`, `24` bytes each. -/
 def modelWrites (h : List UInt8) : KeccakWrite → List (List UInt8)
@@ -90,7 +88,7 @@ def sample : KeccakState := Vector.ofFn fun l ↦ (l.val.toUInt64 + 1) * 0x9e377
 #guard layouts.all fun l ↦ keccakInput l (cells ((model l (bytesOf sample)).map wordOf)) == some sample
 
 -- A byte set beyond those a word holds.
-#guard layouts.all fun l ↦ (List.range 13).all fun c ↦ (beyond l c).all fun b ↦
+#guard layouts.all fun l ↦ (allSizes l).zipIdx.all fun (held, c) ↦ (List.range' held (24 - held)).all fun b ↦
   let ws := (model l (bytesOf sample)).modify c (·.set b 1)
   keccakInput l (cells (ws.map wordOf)) == none
 

@@ -62,8 +62,6 @@ pub(crate) struct Krow {
     pub(crate) fp: u32,
     pub(crate) r: [u32; crate::keccak::ROW_CELLS],
     pub(crate) bytecode_read: u32,
-    /// The read limb with no lane.
-    pub(crate) fill: u64,
 }
 
 /// A row's place in the bus: its pc, how often that pc ran before it, and the access counts it read, in order.

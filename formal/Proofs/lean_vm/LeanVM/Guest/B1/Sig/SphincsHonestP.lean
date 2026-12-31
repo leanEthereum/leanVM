@@ -174,14 +174,13 @@ theorem shd_digest_block {h : Hint} (ho : h.Ok) {rn : ℕ} (hrn : rn < 2 ^ 32) (
 /-- **The digest row's reads**: the words `H_msg`'s row reads are the guest's sums over the hint. -/
 theorem shd_dig_ins (ρ : SphName → E) :
     ([ρ (.rnd 0), (spDg1.eval ρ), spDg2.eval ρ, spDg3.eval ρ, (cn spFrame : Tm SphName).eval ρ, spDg5.eval ρ,
-        spDg6.eval ρ, spDg7.eval ρ, (kClose : Tm SphName).eval ρ] ++ [0, 0, 0, 0] ++ [0, 0, 0, 0]) =
+        spDg6.eval ρ, spDg7.eval ρ, (kClose : Tm SphName).eval ρ] ++ [0, 0, 0, 0]) =
     [ρ (.rnd 0), gdg1 (fun k => ρ (.h k)) (ρ (.rnd 1)), gdg2 (fun k => ρ (.h k)),
       gdg3 (fun k => ρ (.h k)) (word (2 ^ 32 * shdF) 0), wordN spFrame, gdg5 (fun k => ρ (.h k)),
-      gdg6 (fun k => ρ (.h k)), gdg7 (fun k => ρ (.h k)) (word 1 0), word (2 ^ 63) 0] ++ [0, 0, 0, 0] ++
-        [0, 0, 0, 0] := by
+      gdg6 (fun k => ρ (.h k)), gdg7 (fun k => ρ (.h k)) (word 1 0), word (2 ^ 63) 0] ++ [0, 0, 0, 0] := by
   rw [← shd_frame0_word]
   simp only [spDg1, spDg2, spDg3, spDg5, spDg6, spDg7, gdg1, gdg2, gdg3, gdg5, gdg6, gdg7, gq, spQ, spH, sv, Tm.eval]
-  simp only [yW_eq, show (word 1 0 : E) = 1 from rfl, mul_one]
+  simp only [show (yT : Tm SphName) = .const y from rfl, Tm.eval, show (word 1 0 : E) = 1 from rfl, mul_one]
 
 /-! ## The ranges -/
 
@@ -337,32 +336,38 @@ theorem spDigCmd_holds : Cmd.Sat rd (sphHonest pk m σ rd bb p) spDigCmd := by
   have hrn := shR_drop_lt (σ := σ)
   obtain ⟨g1, g2, g3, g5, g6, g7⟩ := hw.gdg_eq ho hrn (f := shdF) (T := 1)
   have hins : List.map (Tm.eval ρ) ([sv (SphName.rnd 0), spDg1, spDg2, spDg3, cn spFrame, spDg5, spDg6, spDg7,
-      kClose] ++ zeroRun ++ [kn 0, kn 0, kn 0, kn 0]) =
+      kClose] ++ zeroRun) =
       [ρ (.rnd 0), cellOf (leNat ((shR σ).drop 16) + 2 ^ 32 * (shHint pk m).p 0)
           ((shHint pk m).p 1 + 2 ^ 32 * (shHint pk m).p 2),
         cellOf ((shHint pk m).p 3 + 2 ^ 32 * (shHint pk m).p 4) (shHint pk m).l0,
         cellOf (shHint pk m).l1 ((shHint pk m).rt + 2 ^ 32 * shdF), wordN spFrame,
         cellOf ((shHint pk m).m 0) ((shHint pk m).m 1), cellOf ((shHint pk m).m 2) ((shHint pk m).m 3),
-        cellOf ((shHint pk m).m 4) 1, word (2 ^ 63) 0] ++ [0, 0, 0, 0] ++ [0, 0, 0, 0] := by
+        cellOf ((shHint pk m).m 4) 1, word (2 ^ 63) 0] ++ [0, 0, 0, 0] := by
     have := shd_dig_ins ρ
     have e1 : (fun k => ρ (.h k)) = shHintE pk m := rfl
     have e2 : ρ (.rnd 1) = shRndE σ 1 := rfl
     rw [e1, e2, g1, g2, g3, g5, g6, g7] at this
     rw [← this]
     rfl
-  refine ⟨by simp [zeroRun], by simp [keccakOutCount, KeccakFlagBits.written], ?_⟩
+  refine ⟨rfl, rfl, ?_⟩
   show KeccakHolds _ (List.map (Tm.eval ρ) _) _
   rw [hins]
   have hR := shR_bytes (σ := σ)
   have hblk := shd_digest_block ho hrn (ρ (.rnd 0))
   have hr0 : ρ (.rnd 0) = shRndE σ 0 := rfl
   rw [hr0, hR, shHint_pBytes, shHint_rootBytes, shHint_msgBytes] at hblk
-  refine spFreshRow_mpr (by rfl) ?_ (data := shInput pk m σ) ?_ hblk rfl
+  refine (evenRow_iff rfl).mpr ⟨?_, ?_⟩
   · intro x hx
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
-  · simp [shInput, Sphincs.OverPermutation.messageDigestInput, length_shR, length_shP, length_shRoot, length_shMsg,
-      HashSig.frame, Sphincs.contextString]
+  · have hd : (shInput pk m σ).length < 136 := by
+      simp [shInput, Sphincs.OverPermutation.messageDigestInput, length_shR, length_shP, length_shRoot, length_shMsg,
+        HashSig.frame, Sphincs.contextString]
+    have h : ([ρ (.d 0), ρ (.d 1)] : List E) = [(digestHalves (keccak256 (shInput pk m σ))).1,
+      (digestHalves (keccak256 (shInput pk m σ))).2] := rfl
+    rw [keccak256_one _ hd, digestHalves_digestOf] at h
+    rw [← xorRate_take, show rate = 136 from rfl, hblk]
+    exact (keccakWrites_two rfl).mpr (by simpa using h)
 
 end P
 

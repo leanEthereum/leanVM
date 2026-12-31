@@ -48,7 +48,7 @@ noncomputable def spSigBytes (ρ : SphName → E) (ρl : ℕ → LName → E) : 
     (List.range Sphincs.forsTreeCount).flatMap (fun ch => wordValue (ρ (.fsec ch)) ++
       (List.range Sphincs.forsTreeHeight).flatMap fun z =>
         wordValue (ρ (.fsib ch z))) ++
-    (List.range 3).flatMap fun l => spCounterBytes (ρl l) ++
+    (List.range 3).flatMap fun l => spCounterBytes (ρ (.ctr l)) ++
       (List.range Sphincs.chainCount).flatMap (fun i => spChainValue (ρl l) i) ++
       (List.range (Sphincs.layerHeights.getD l 0)).flatMap fun z =>
         wordValue (ρ (.sib l z))

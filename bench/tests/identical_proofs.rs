@@ -261,7 +261,6 @@ struct Case {
 fn case(rng: &mut Rng, fl: KeccakFlags) -> Case {
     let model = Flags::of(fl.word().expect("a valid flag word"));
     let a: [u64; 25] = std::array::from_fn(|_| rng.next());
-    let fill = rng.next();
     let input = state_bytes(&a);
     let mut h = a;
     keccak256::keccak_f(&mut h);
@@ -271,7 +270,7 @@ fn case(rng: &mut Rng, fl: KeccakFlags) -> Case {
     }
     Case {
         flags: fl,
-        cells: message_words(model.read, &input, fill),
+        cells: message_words(model.read, &input),
         cap: capacity_cells(&input),
         out,
     }
@@ -355,7 +354,7 @@ fn keccak_row_reading_one_cell_many_times_proves_identically() {
     for (l, lane) in a.iter_mut().enumerate() {
         *lane = u64::from_le_bytes(bytes[8 * l..8 * l + 8].try_into().unwrap());
     }
-    let words = message_words(Rate::Head, &bytes, 0);
+    let words = message_words(Rate::Head, &bytes);
     let mut prog: Vec<Op> = (words.iter().zip(2..))
         .map(|(&[c0, c1, c2], o)| Op::Set {
             o,

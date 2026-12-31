@@ -6,7 +6,6 @@ public import LeanVM.Protocol.Extraction.AS.Fast.Keccak
 public import LeanVM.Protocol.Extraction.Fast.RunVec
 import LeanVM.Protocol.Extraction.Run
 import LeanVM.Semantics.Lemmas
-import LeanVM.Facts.KeccakWords
 
 /-!
 # The candidate run, on the dictionary
@@ -107,13 +106,11 @@ structure KConsts where
   pi : Array ℕ
   /-- Each lane's rotation (`rhoTable`). -/
   rho : Array ℕ
-  /-- The nine message words (`List.finRange 9`). -/
-  message : List (Fin 9)
-  /-- The thirteen words a step reads, and at most writes (`List.finRange 13`). -/
+  /-- The thirteen words a step reads (`List.finRange 13`). -/
   cells : List (Fin 13)
 
 /-- The tables. -/
-def KConsts.std : KConsts := ⟨keccakRC, piTable, rhoTable, List.finRange 9, List.finRange 13⟩
+def KConsts.std : KConsts := ⟨keccakRC, piTable, rhoTable, List.finRange 13⟩
 
 /-- The memory word at address `a`: its index from table `tagMem`, then the vector. -/
 def readD (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (a : K) : Option E :=
@@ -147,29 +144,41 @@ theorem readCellsD_eq (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp : K)
     readCellsD d κ mem fp offset KConsts.std.cells = readCells (readD d κ mem) fp offset :=
   readCellsD_foldr d κ mem fp offset _
 
-/-- The words that the write mode `write` writes, over the indices `cs`, are at `[g^k · o_out]`:
-those of the output `s`, `n` its number (`writtenD`). -/
-def keccakOutD (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp oout : K) (write : KeccakWrite)
-    (s : KeccakState) (n : ℕ) : List (Fin 13) → Bool
+/-- The words from `[g^k · o_out]` on hold the bytes `ranges` of the number `n`, a range a word. -/
+def keccakOutD (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp oout : K) (n k : ℕ) :
+    List (ℕ × ℕ) → Bool
   | [] => true
-  | c :: cs =>
-    (!decide (c.val < write.words) ||
-      decide (readD d κ mem (fp * (g ^ c.val * oout)) = some (writtenD write s n c.val))) &&
-      keccakOutD d κ mem fp oout write s n cs
+  | r :: rs =>
+    decide (readD d κ mem (fp * (g ^ k * oout)) = some (rangeWordD n r)) &&
+      keccakOutD d κ mem fp oout n (k + 1) rs
+
+theorem keccakOutD_iff (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp oout : K) (n : ℕ) :
+    ∀ (rs : List (ℕ × ℕ)) (k : ℕ), keccakOutD d κ mem fp oout n k rs = true ↔
+      ∀ i < rs.length, readD d κ mem (fp * (g ^ (k + i) * oout)) =
+        some ((rs.map (rangeWordD n)).getD i 0)
+  | [], _ => by simp [keccakOutD]
+  | r :: rs, k => by
+    rw [keccakOutD, Bool.and_eq_true, keccakOutD_iff d κ mem fp oout n rs (k + 1),
+      decide_eq_true_eq]
+    constructor
+    · rintro ⟨h0, h⟩ (_ | i) hi
+      · exact h0
+      · rw [show k + (i + 1) = k + 1 + i by omega]
+        exact h i (by simpa using hi)
+    · intro h
+      refine ⟨h 0 (by simp), fun i hi ↦ ?_⟩
+      rw [show k + 1 + i = k + (i + 1) by omega]
+      exact h (i + 1) (by simpa using hi)
 
 /-- **`keccakOutD` is the step's output check.** -/
-theorem keccakOutD_iff (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp oout : K)
-    (write : KeccakWrite) (s : KeccakState) : ∀ cs : List (Fin 13),
-    keccakOutD d κ mem fp oout write s (packState s) cs = true ↔
-      ∀ c ∈ cs, c.val < (keccakWritten write s).length →
-        readD d κ mem (fp * (g ^ c.val * oout)) = some ((keccakWritten write s).getD c.val 0)
-  | [] => by simp [keccakOutD]
-  | c :: cs => by
-    rw [keccakOutD, Bool.and_eq_true, keccakOutD_iff d κ mem fp oout write s cs,
-      List.forall_mem_cons, length_keccakWritten]
-    by_cases hc : c.val < write.words
-    · simp [hc, writtenD_eq write s hc]
-    · simp [hc]
+theorem keccakOutD_written (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp oout : K)
+    (write : KeccakWrite) (s : KeccakState) :
+    keccakOutD d κ mem fp oout (packState s) 0 write.ranges = true ↔
+      ∀ k : Fin 13, k.val < (keccakWritten write s).length →
+        readD d κ mem (fp * (g ^ k.val * oout)) = some ((keccakWritten write s).getD k.val 0) := by
+  have h13 := length_ranges_le write
+  simp only [keccakOutD_iff, keccakWritten_eq, List.length_map, Nat.zero_add]
+  exact ⟨fun h k hk ↦ h k.val hk, fun h i hi ↦ h ⟨i, by omega⟩ hi⟩
 
 /-- The address a `DEREF` reads through the pointer `p`. -/
 def derefAddr (p : E) (o : K) : K := p.limb 0 * o
@@ -211,10 +220,10 @@ def execD (d : Dict) (kc : KConsts) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Re
   | .keccak om ocap oout f =>
     match readCellsD d κ mem r.fp (keccakInputCellOffset om ocap) kc.cells with
     | some cells =>
-      match keccakInputD f.read cells kc.message with
+      match keccakInputD f.read cells kc.cells with
       | some input =>
         let s := keccakFD kc.pi kc.rho kc.rc input
-        if keccakOutD d κ mem r.fp oout f.write s (packState s) kc.cells then some r.next
+        if keccakOutD d κ mem r.fp oout (packState s) 0 f.write.ranges then some r.next
         else none
       | none => none
     | none => none
@@ -255,12 +264,11 @@ theorem execD_eq (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Registers 
     | none => rfl
     | some cells =>
       simp only [Option.bind_some]
-      cases keccakInputD f.read cells (List.finRange 9) with
+      cases keccakInputD f.read cells (List.finRange 13) with
       | none => rfl
       | some input =>
-        have h := keccakOutD_iff d κ mem r.fp oout f.write (keccakF1600 input) (List.finRange 13)
-        simp only [List.mem_finRange, true_implies] at h
-        simp only [Option.bind_some, keccakFD_eq, guard_bind, h, Option.pure_def]
+        simp only [Option.bind_some, keccakFD_eq, guard_bind, keccakOutD_written,
+          Option.pure_def]
 
 /-- `stepVec` on the tables `tagMem`, `tagCode`. -/
 def stepD (d : Dict) (kc : KConsts) (prog : LeanIsaProgram) (κ : ℕ) (mem : Vector E (2 ^ κ))
