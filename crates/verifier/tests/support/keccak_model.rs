@@ -80,15 +80,6 @@ impl Flags {
             && ones(7, 13) <= 1
             && (ones(7, 13) == 0 || word >> 13 & 1 == 1)
     }
-
-    /// The words the row writes.
-    pub fn written(&self) -> usize {
-        match self.mode {
-            Mode::State(_) => 13,
-            Mode::Two | Mode::Cut(_) => 2,
-            Mode::Value => 1,
-        }
-    }
 }
 
 /// Up to eight bytes, little endian.

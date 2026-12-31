@@ -8,6 +8,7 @@ use dispatch::TieredProver as P;
 
 mod benchmark;
 mod fibonacci;
+mod keccak_rows;
 mod report;
 mod signing;
 
@@ -57,6 +58,7 @@ fn run(cli: Cli) {
             );
         }
         Command::Fibonacci { n } => fibonacci::run_fibonacci(n, cli.log_inv_rate, plan),
+        Command::KeccakRows { n } => keccak_rows::run_keccak_rows(n, cli.log_inv_rate, plan),
         Command::Sign { xmss, sphincs } => signing::run_signing(xmss, sphincs, plan),
     }
 }
@@ -166,6 +168,12 @@ enum Command {
     Fibonacci {
         /// Number of recurrence steps.
         #[arg(long, default_value = "2000000")]
+        n: usize,
+    },
+    /// Prove and verify a chain of signature hashes of one value, one `KECCAK` row each.
+    KeccakRows {
+        /// Number of rows.
+        #[arg(long, default_value = "16384")]
         n: usize,
     },
     /// Generate keys and sign with each on the prover's thread pool, then verify. At least one count must be nonzero.

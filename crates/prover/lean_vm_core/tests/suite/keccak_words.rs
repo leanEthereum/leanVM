@@ -159,7 +159,12 @@ fn rows_of_every_flag_word_follow_the_model() {
     assert_eq!(exec.rows()[5], words.len());
     assert!(exec.unconstrained_reads.is_empty());
     for (model, out, written) in &rows {
-        assert_eq!(written.len(), model.written());
+        let count = match model.mode {
+            Mode::State(_) => 13,
+            Mode::Two | Mode::Cut(_) => 2,
+            Mode::Value => 1,
+        };
+        assert_eq!(written.len(), count);
         for k in 0..13 {
             let want = written.get(k).copied().unwrap_or([0; 3]);
             assert_eq!(word_at(&exec, out + k as u32), want, "{model:?}: written word {k}");
