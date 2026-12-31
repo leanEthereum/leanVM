@@ -21,8 +21,8 @@ import Mathlib.Tactic.Ring
 The honest words of each run a hint fills are the entry the signature's hints push
 (`xmssHints`, through `xmssHints_eq`): the claim's hint (`xh_claimHint`), the randomizer
 (`xh_randHint`), the index's shifts and windows (`xh_indexHint`, `xh_windowsHint`), the digit groups
-(`xh_digitsHint`), the chains' starts (`xh_startsHint`), the key's stream (`xh_streamHint`), the siblings (`xh_sibsHint`) and the Q cells (`xh_qHint`). The guest pops
-them in the order of `xmssHints`.
+(`xh_digitsHint`), the chains' starts (`xh_startsHint`), the key's stream (`xh_streamHint`), the
+siblings (`xh_sibsHint`) and the Q cells (`xh_qHint`). The guest pops them in the order of `xmssHints`.
 -/
 
 namespace LeanVM.Guest.B1.Sig
