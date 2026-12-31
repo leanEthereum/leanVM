@@ -60,7 +60,7 @@ def vtCuts {α : Type} (n : Nat) : Nat → List α → List (List α)
 def vtChunkConsts : MetaM (Array Expr) := do
   let c := `LeanVM.Guest.Fn ++ `«verify_tables» ++ `core ++ `body
   let some (.defnInfo v) := (← getEnv).find? c | throwError "vt_chunks%: no body"
-  let (``Core.flatR, #[l]) := v.value.getAppFnArgs | throwError "vt_chunks%: not a concatenation{indentExpr v.value}"
+  let (``Core.flatR, #[_, l]) := v.value.getAppFnArgs | throwError "vt_chunks%: not a concatenation{indentExpr v.value}"
   vtListElems l
 
 /-- `vt_chunks%`: `verify_tables`' chunks, the last without its `ret`. -/
@@ -106,6 +106,7 @@ noncomputable def vtPre : List Stmt := vtChunks.flatten
 theorem vtPre_noRet : Stmt.noRetList vtPre = true :=
   Core.noRetList_flatten vtChunks (by decide +kernel)
 
+set_option maxRecDepth 100000 in
 theorem verify_tables_body : (core% «verify_tables» body) = vtPre ⧺ [.ret vtRets] := by kernel_rfl
 
 noncomputable def vtCheck : Bool :=
@@ -124,6 +125,7 @@ theorem vtFound : ∃ fn : Fn, coreProgram.find? fn_idx% «verify_tables» = som
 chunks' literals when this module is elaborated; `vtTab_flatten` checks it). -/
 noncomputable def vtTab : List (List (List Stmt)) := vt_tab%
 
+set_option maxRecDepth 100000 in
 theorem vtTab_flatten : (vtTab.map List.flatten).flatten = vtPre := by kernel_rfl
 
 /-- The lengths of `vtTab`'s groups. -/

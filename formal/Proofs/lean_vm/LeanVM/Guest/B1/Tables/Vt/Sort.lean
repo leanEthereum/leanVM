@@ -28,7 +28,7 @@ import Mathlib.Tactic.Ring
 `vt_rank0`, `vt_rank`: what a rank's template gives (`VtRankFacts`). `vt_side_cert`: when every
 group's key is `g^(RANK_STRIDE κ - b0)` and its size `g^(len·2^κ)`, the ranks of a side certify its groups'
 order strictly descending in the key (`tb_group_offsets`), so every block's offset is its
-`stackOffsets` offset. `vt_sort`: the push side's `60` blocks and the count side's `49`, their
+`stackOffsets` offset. `vt_sort`: the push side's blocks and the count side's, their
 log-sizes `vtKap` of the memory's log-size and the tables' heights.
 -/
 
@@ -372,8 +372,8 @@ variable {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ)
 include hμ
 
 /-- **`verify_tables`' block certification**: with `kappa_base` the memory's log-size
-and the tables' heights and the exponent tables in place, the push side's `60` blocks and the
-count side's `49` hold `g^` the `stackOffsets` offsets of their side's log-sizes in `block_off`. -/
+and the tables' heights and the exponent tables in place, the push side's blocks and the
+count side's hold `g^` the `stackOffsets` offsets of their side's log-sizes in `block_off`. -/
 theorem vt_sort {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd σ) {lm : ℕ}
     {τ : ℕ → ℕ} (hlm : lm ≤ 32) (hτ : ∀ t < 6, τ t < 33)
     (hkb : ∀ i < 8, σ (.n ((val% «verify_tables» "kb[0]") + i)) = gen ^ ([0, lm] ++ vtTauList τ).getD i 0)

@@ -11,6 +11,7 @@ import LeanVM.Guest.B1.KeccakGkr.FsComplete
 public import LeanVM.Guest.B1.Fwd.Canon
 public import LeanVM.Guest.B1.KeccakGkr.Lib
 import LeanVM.Guest.B1.Digest.PairComplete
+import Mathlib.Data.List.GetD
 
 /-!
 # Blocks, completely

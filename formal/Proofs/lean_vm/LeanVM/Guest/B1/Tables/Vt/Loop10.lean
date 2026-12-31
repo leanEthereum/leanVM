@@ -164,11 +164,11 @@ theorem l10_step {rd : Reader} {N rounds rkb cprod : E} (d : ℕ) (x : E)
   set ws : List E := [σ (.n 38), σ (.n 39), σ (.n 40), σ (.n 41), σ (.n 42)] with hws
   have hrate : (rateIns 3 [.n 17, .n 19, .n 26, .n 28, .n 35, .n 37] 44 ++ vRun 38 5).map σ =
       rateOf [(σ (.n 11), dsObserve), (σ (.n 20), dsObserve), (σ (.n 29), dsObserve)] ++ ws := by
-    rw [List.map_append, rateIns_words (ps := [(σ (.n 11), dsObserve), (σ (.n 20), dsObserve),
-      (σ (.n 29), dsObserve)]) (by simp) hpad.2.1 (by
-        simp only [pendCells, List.flatMap_cons, List.flatMap_nil, List.cons_append, List.nil_append,
-          ← c0, ← c1, ← c2]
-        rfl)]
+    rw [List.map_append]
+    refine congrArg₂ (· ++ ·) (rateIns_words (ps := [(σ (.n 11), dsObserve), (σ (.n 20), dsObserve),
+      (σ (.n 29), dsObserve)]) (by simp) hpad.2.1 ?_) rfl
+    simp only [pendCells, List.flatMap_cons, List.flatMap_nil, List.cons_append, List.nil_append,
+      ← c0, ← c1, ← c2]
     rfl
   have hrun := permA_loaded (by simp) hrate (fun c ↦ hout c)
   have hcap : CapAt rd (σ (.n 10)) ws := by
