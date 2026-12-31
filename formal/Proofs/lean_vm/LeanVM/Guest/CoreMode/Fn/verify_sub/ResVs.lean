@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fn.verify_sub.Front
+public import LeanVM.Guest.CoreMode.Fn.verify_sub.Fam
 import LeanVM.Guest.CoreMode.Fam.MonoChain
 import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.EndExecW
@@ -82,7 +83,7 @@ structure VsVals (r : PRef) (σ : Core.Val) : Type where
   hroomT : gG + 115 + Tables.nColEvals ≤ 4096
   hroomK : gT + vkWords (hs.getD 5 0) ≤ 4096
   hroom : gK + CoreMode.vsCursRoom ≤ 4096
-  hTP : ∃ pi lm w p v, Tables.TablesPre pi lm w p v r.img.read ([527, 528, 0, 1, 320, 319, 119, 26, 4, 567, 523, 6, 530, 531, 529, 25].map fun i ↦ σ (.n i))
+  hTP : ∃ pi lm w p v, Tables.TablesPre pi lm w p v r.img.read ([515, 516, 0, 1, 308, 307, 119, 26, 4, 555, 511, 6, 518, 519, 517, 25].map fun i ↦ σ (.n i))
 
 end
 
@@ -119,8 +120,8 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs
     Value.gen_pow_inj (by have := VerifySub.mem_size_le (by omega) r.img hbpR; omega)
       (by have := F.hdep34; omega) (hgmu.symm.trans F.h316)
   -- the virtual columns' claims
-  have hall := VerifySub.allRet_tablesSeg (claimedBytecodeValue ⟨F.bus.bytecodePoint, σ (.n 571)⟩)
-    (VerifySub.layoutOf_ok bc F.logMem F.hrowsL) F.pi F.slots (σ (.n 523)) F.r.2.1 F.r.2.2
+  have hall := VerifySub.allRet_tablesSeg (claimedBytecodeValue ⟨F.bus.bytecodePoint, σ (.n (val% «verify_sub» "bc_value"))⟩)
+    (VerifySub.layoutOf_ok bc F.logMem F.hrowsL) F.pi F.slots (σ (.n 511)) F.r.2.1 F.r.2.2
   obtain ⟨row, hvirt⟩ := VerifySub.RunsTo.allRet F.hT (sp := ⟨F.S3, [], none⟩) ⟨rfl, rfl, rfl⟩ hall
   have hpts' : ∀ j (p : List E), (F.claims.map (·.point))[j]? = some p →
       (j < Tables.nPooled →
@@ -143,8 +144,8 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs
   have hτ9 : 9 ≤ τ := VerifySub.tau_ge F.hrowsL
   have hτ28 : τ ≤ 28 := by have := F.hτ25; omega
   -- the point-copy loop: the table's point, cut to `τ`, at `rho`
-  have hrho : ReadsAt r.img.read (σ (.n 577)) (chis.take τ) := by
-    have hne : σ (.n 579) ≠ 0 := by
+  have hrho : ReadsAt r.img.read (σ (.n 565)) (chis.take τ) := by
+    have hne : σ (.n 567) ≠ 0 := by
       rw [F.h576, F.h571]; exact VerifySub.vs_one_add_gpow_ne (by omega) (by omega)
     have hc := Res.KidRel.rel (F.hloop hne)
     simp only [List.map_cons, List.map_nil, F.h577, F.h571] at hc
@@ -194,12 +195,12 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs
       show 11 + F.xsG.length + F.xsT.length + vkWords τ ≤ 4096
       omega, hroom := by omega,
     hTP := ⟨_, _, _, _, _, F.hTP⟩ }⟩
-  · show σ (.n 528) = σ (.n 25) * _
+  · show σ (.n 516) = σ (.n 25) * _
     rw [F.h525, F.h523, mul_assoc, ← pow_add]
-  · show σ (.n 569) = σ (.n 25) * _
+  · show σ (.n 557) = σ (.n 25) * _
     rw [F.h566, F.h525, F.h523]
     simp only [mul_assoc, ← pow_add, Nat.add_assoc]
-  · show σ (.n 587) = σ (.n 25) * _
+  · show σ (.n 575) = σ (.n 25) * _
     rw [e585, F.h566, F.h525, F.h523]
     simp only [mul_assoc, ← pow_add, Nat.add_assoc]
 

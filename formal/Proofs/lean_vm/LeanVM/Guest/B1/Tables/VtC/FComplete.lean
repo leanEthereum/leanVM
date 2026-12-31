@@ -20,6 +20,7 @@ public import LeanVM.Guest.B1.Eq.MeaningP
 import LeanVM.Guest.B1.Tables.VtC.BMain
 import LeanVM.Guest.B1.Tables.VtC.BGlue
 import LeanVM.Guest.B1.Tables.Vt.Pi
+import LeanVM.Guest.B1.Tables.Perms
 import LeanVM.Core.Value.Tower
 import Mathlib.Tactic.IntervalCases
 

@@ -1,0 +1,128 @@
+/-
+  LeanVM.Guest.Exact.ClaimStates
+
+  The digests of a claim list and of a child's, exact on every valid tree: each function that continues a state from
+  memory does so from one its caller wrote.
+-/
+
+module
+
+public import LeanVM.Guest.Exact.State
+public import LeanVM.Guest.CoreRef
+public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Core.Value.Bits
+import LeanVM.Guest.B1.Common.Find
+
+/-!
+# The claim digests, exact
+
+`claim_list_chain`, `child_claim_list_mono` and `child_claim_list_any` write thirteen zeros at `S`, then run two loops
+over states and a last block, each continuing where the one before stopped:
+
+* `__loop0` from `S` over `n₀` iterations, `__loop1` from `S·n₀^K` over `n₁`, the last block from `S·n₀^K·n₁^K`
+  (`K = 13`, or `14` with a child's last claim beside each state);
+* each iteration's state is the last `KECCAK`'s of the one before (`stateLoopOk`), so the word `8` a block loads holds
+  `8` bytes (`loop_state`), or it is one of the zeros, when the loops before ran no iteration.
+
+So `claim_list_digest` and `child_claim_list_digest` are `ExactWhen` any arguments.
+-/
+
+namespace LeanVM.Guest.Memory
+
+open LeanVM.Core.Memory LeanVM.Core LeanVM.Parameters
+
+@[expose] public section
+
+/-- The names of the last block's specializations, at `0` to `16` claims. -/
+def lastIds (first : FnId) : List FnId := (List.range 17).map (first - 1 + · + 1)
+
+theorem claim_list_last_exact : ∀ g ∈ lastIds fn_idx% «claim_list_last__L0», ExactWhen g (StateArg 0) :=
+  exactWhen_leaves (j := idx% «claim_list_last__L0») (by decide +kernel)
+
+theorem child_claim_list_last_exact : ∀ g ∈ lastIds fn_idx% «child_claim_list_last__L0», ExactWhen g (StateArg 0) :=
+  exactWhen_leaves (j := idx% «child_claim_list_last__L0») (by decide +kernel)
+
+theorem child_claim_list_mono_last_exact :
+    ∀ g ∈ lastIds fn_idx% «child_claim_list_mono_last__L0», ExactWhen g (StateArg 0) :=
+  exactWhen_leaves (j := idx% «child_claim_list_mono_last__L0») (by decide +kernel)
+
+/-! ## The loops -/
+
+theorem chain_loop0_ok : stateLoopOk 3 13 idx% «claim_list_chain_loop0» = true := by decide +kernel
+
+theorem chain_loop1_ok : stateLoopOk 3 13 idx% «claim_list_chain_loop1» = true := by decide +kernel
+
+theorem mono_loop0_ok : stateLoopOk 2 14 idx% «child_claim_list_mono_loop0» = true := by decide +kernel
+
+theorem mono_loop1_ok : stateLoopOk 2 14 idx% «child_claim_list_mono_loop1» = true := by decide +kernel
+
+theorem any_loop0_ok : stateLoopOk 5 13 idx% «child_claim_list_any_loop0» = true := by decide +kernel
+
+theorem any_loop1_ok : stateLoopOk 5 13 idx% «child_claim_list_any_loop1» = true := by decide +kernel
+
+/-! ## The chains -/
+
+/-- A body's statements before its return. -/
+noncomputable def beforeRet (fn : Fn) : List Stmt := fn.body.dropLast
+
+/-- A body's returned values. -/
+noncomputable def retVals (fn : Fn) : List V := match fn.body.getLast? with
+  | some (.ret vs) => vs
+  | _ => []
+
+theorem claim_list_tail_exact : ∀ g ∈ [fn_idx% «claim_list_tail»], ExactWhen g (StateArg 0) := by
+  intro g hg
+  obtain rfl := List.mem_singleton.mp hg
+  exact exactWhen_pass (fn := fn% «claim_list_tail») (ss := beforeRet fn% «claim_list_tail»)
+    (vs := retVals fn% «claim_list_tail») (S := .n 0) (find% «claim_list_tail») (by kernel_rfl) (by kernel_rfl)
+    (last := lastIds fn_idx% «claim_list_last__L0») (by decide +kernel) (by decide +kernel) claim_list_last_exact
+
+theorem claim_list_chain_exact {A : Reader → List E → Prop} : ExactWhen fn_idx% «claim_list_chain» A :=
+  exactWhen_chain (fn := fn% «claim_list_chain») (ss := beforeRet fn% «claim_list_chain»)
+    (vs := retVals fn% «claim_list_chain») (s := 3) (K := 13) (f0 := fn_idx% «claim_list_chain_loop0»)
+    (f1 := fn_idx% «claim_list_chain_loop1») (find% «claim_list_chain») (by kernel_rfl) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) chain_loop0_ok (by decide +kernel) chain_loop1_ok claim_list_tail_exact
+
+theorem child_claim_list_mono_exact {A : Reader → List E → Prop} : ExactWhen fn_idx% «child_claim_list_mono» A :=
+  exactWhen_chain (fn := fn% «child_claim_list_mono») (ss := beforeRet fn% «child_claim_list_mono»)
+    (vs := retVals fn% «child_claim_list_mono») (s := 2) (K := 14) (f0 := fn_idx% «child_claim_list_mono_loop0»)
+    (f1 := fn_idx% «child_claim_list_mono_loop1») (find% «child_claim_list_mono») (by kernel_rfl) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) mono_loop0_ok (by decide +kernel) mono_loop1_ok
+    child_claim_list_mono_last_exact
+
+theorem child_claim_list_any_exact {A : Reader → List E → Prop} : ExactWhen fn_idx% «child_claim_list_any» A :=
+  exactWhen_chain (fn := fn% «child_claim_list_any») (ss := beforeRet fn% «child_claim_list_any»)
+    (vs := retVals fn% «child_claim_list_any») (s := 5) (K := 13) (f0 := fn_idx% «child_claim_list_any_loop0»)
+    (f1 := fn_idx% «child_claim_list_any_loop1») (find% «child_claim_list_any») (by kernel_rfl) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) any_loop0_ok (by decide +kernel) any_loop1_ok child_claim_list_last_exact
+
+/-! ## The digests -/
+
+theorem list_split_exactFree : ExactFreeG fn_idx% «list_split» :=
+  exactFreeG_of (j := idx% «list_split») (by decide +kernel)
+
+/-- **Every valid tree of `claim_list_digest` is exact.** -/
+theorem claim_list_digest_exact : ExactWhen fn_idx% «claim_list_digest» fun _ _ ↦ True := by
+  refine exactWhen_calls (find% «claim_list_digest») (by decide +kernel) fun g hg ↦ ?_
+  have : g ∈ [fn_idx% «list_split», fn_idx% «claim_list_chain»] :=
+    List.elem_iff.mp (List.all_eq_true.mp (show (Stmt.blockCallees (fn% «claim_list_digest»).body).all
+      ([fn_idx% «list_split», fn_idx% «claim_list_chain»].elem ·) = true by decide +kernel) g hg)
+  rcases List.mem_cons.mp this with rfl | this
+  · exact exactWhen_of_free list_split_exactFree
+  · exact List.mem_singleton.mp this ▸ claim_list_chain_exact
+
+/-- **Every valid tree of `child_claim_list_digest` is exact.** -/
+theorem child_claim_list_digest_exact : ExactWhen fn_idx% «child_claim_list_digest» fun _ _ ↦ True := by
+  refine exactWhen_calls (find% «child_claim_list_digest») (by decide +kernel) fun g hg ↦ ?_
+  have : g ∈ [fn_idx% «list_split», fn_idx% «child_claim_list_mono», fn_idx% «child_claim_list_any»] :=
+    List.elem_iff.mp (List.all_eq_true.mp (show (Stmt.blockCallees (fn% «child_claim_list_digest»).body).all
+      ([fn_idx% «list_split», fn_idx% «child_claim_list_mono», fn_idx% «child_claim_list_any»].elem ·) = true by
+        decide +kernel) g hg)
+  rcases List.mem_cons.mp this with rfl | this
+  · exact exactWhen_of_free list_split_exactFree
+  rcases List.mem_cons.mp this with rfl | this
+  · exact child_claim_list_mono_exact
+  · exact List.mem_singleton.mp this ▸ child_claim_list_any_exact
+
+end
+end LeanVM.Guest.Memory

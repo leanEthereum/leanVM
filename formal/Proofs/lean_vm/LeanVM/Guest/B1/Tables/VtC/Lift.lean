@@ -234,7 +234,7 @@ noncomputable def loopK (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : �
     (val% «verify_tables» "nxt[0]@2") fp)
       (ps.getLastD 0),
     fun ps rets L Ld ↦ (rets = [] ∧
-      L = loopOut fs cert fn_idx% «verify_tables_loop0» 52 (fun k ↦ (zcRec D.S0 D.cl0 D.xs k).1) D.n 0
+      L = loopOut fs cert fn_idx% «verify_tables_loop0» 48 (fun k ↦ (zcRec D.S0 D.cl0 D.xs k).1) D.n 0
         (ps.getLastD 0)) ∧ Ld = []⟩
 
 /-- **`eq_prefix_chain_rev`.** -/

@@ -23,8 +23,8 @@ import LeanVM.KernelRfl
   thirteen cells of `permOf` of its inputs; `carries_absorb`, `carries_squeeze`:
   `Fs.absorb` and `Fs.squeeze` are `absorb` and `squeeze` (`Spec/Verifier/Transcript.lean`,
   at `Id` and `keccakF1600`) on the carried sponge.
-* `RunsTo.bind`, `runsTo_ret`: runs compose (`RunsFromG.bind` through a ground challenge); `runsTo_readE`, `runsTo_readN`, `runsTo_sampleE`,
-  `runsTo_sampleN`: the Spec's reads and samples as runs on the carried sponge
+* `RunsTo.bind`, `runsTo_ret`: runs compose (`RunsFromG.bind` through a ground challenge); `runsTo_readE`,
+  `runsTo_readN`, `runsTo_sampleE`, `runsTo_sampleN`: the Spec's reads and samples as runs on the carried sponge
   (`Fs.absorb … dsObserve`, `Fs.squeeze`).
 * `runsToG_grind`: a proof of work, the nonce absorbed with `dsPowNonce` and permuted, `powOk`
   of the permutation's lane `3` (`Fs.GrindOk`), its challenge left ground; `runsFromG_sample`
@@ -112,7 +112,8 @@ written in the even layout. -/
 abbrev fsFlags : KeccakFlags := .mk .even (.state .even)
 
 /-- **The Fiat-Shamir permutation's relation**: the thirteen words it reads have a zero top limb
-(`KECCAK` cells), the ninth holds eight bytes (the state's lane `16`), and its output run holds the thirteen cells, in the even layout, of `permOf` of the words. -/
+(`KECCAK` cells), the ninth holds eight bytes (the state's lane `16`), and its output run holds the thirteen cells, in
+the even layout, of `permOf` of the words. -/
 theorem keccakHolds_fs {ins outs : List E} :
     KeccakHolds fsFlags ins outs ↔
       ((∀ k : Fin 13, (ins.getD k.val 0).limb 2 = 0) ∧ (ins.getD 8 0).limb 1 = 0) ∧
@@ -121,8 +122,8 @@ theorem keccakHolds_fs {ins outs : List E} :
   simp only [show KeccakOutLayout.even.layout = Value.Keccak.cellLayout false from rfl, Value.Keccak.stateWord_cells]
   rfl
 
-/-- **`fs_perm`'s atom holds** exactly when its thirteen input values have a zero top limb, the ninth's limb `1` is zero and its thirteen
-output values are the cells of `permOf` of its input words. -/
+/-- **`fs_perm`'s atom holds** exactly when its thirteen input values have a zero top limb, the ninth's limb `1` is zero
+and its thirteen output values are the cells of `permOf` of its input words. -/
 theorem holds_keccak_fs {rd : Reader} {σ : Val} {ins outs : List V} (hi : ins.length = 13)
     (ho : outs.length = 13) :
     (Atom.keccak ins outs fsFlags).Holds rd σ ↔

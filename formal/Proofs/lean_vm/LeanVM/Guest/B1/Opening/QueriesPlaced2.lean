@@ -254,7 +254,8 @@ theorem oqIter0_run {s : Oq} (hs : s.RowShape) (hb0 : s.base = 0) (hpd : s.pd = 
   have hpB : blockPops rd σ (oqLoop0B s) =
       [("merkle_slots", [gen ^ slot, gen ^ tie]), oqRowE s w.2.1] := by
     unfold oqLoop0B
-    simp only [blockPops_append, oqSlot_pops, oqRow_pops, blockPops_noWit (oqLeafT_noWit _ _ _ _ _), blockPops_noWit (halvesT_noWit _ _ _),
+    simp only [blockPops_append, oqSlot_pops, oqRow_pops, blockPops_noWit (oqLeafT_noWit _ _ _ _ _),
+      blockPops_noWit (halvesT_noWit _ _ _),
       blockPops_noWit (oqSplitsT_noWit _ _ _), blockPops_noWit (dotT_noWit _ _ _ _),
       blockPops_noWit (show noWit (oqPadT (oqK2 s oqB0)) = true from rfl), s0, s1]
     have e : rowPop σ oqB0 s.ncells = oqRowE s w.2.1 := by

@@ -205,13 +205,13 @@ def outHalf (o : V) : Atom → Bool
   | .keccak _ outs (.mk _ (.state .odd)) => decide (outs[0]? = some o)
   | _ => false
 
-/-- **`u` holds `8` bytes by the run**, the values `ws` holding `8`: a `KECCAK` of it reads `u` (or a copy) as its word of
-`8` bytes, or so it is, at most `n` sums deep, of `o + u`, `o` one of `ws` or a `KECCAK`'s output of `8` bytes. -/
+/-- **`u` holds `8` bytes by the run**, the values `ws` holding `8`: a `KECCAK` of it reads `u` as its word of `8`
+bytes, or, `n` steps deep, so it does a copy of `u`, or `o + u` with `o` one of `ws` or a `KECCAK`'s output of `8`
+bytes. One pass of the run a step, which ends at the first atom that shows it. -/
 def holds8 (ws : List V) (run : List Atom) : ℕ → V → Bool
-  | 0, u => run.any (readsHalf u) || run.any fun b ↦ match b with
-    | .copy w u' => decide (u' = u) && run.any (readsHalf w)
-    | _ => false
-  | n + 1, u => holds8 ws run 0 u || run.any fun b ↦ match b with
+  | 0, _ => false
+  | n + 1, u => run.any fun b ↦ readsHalf u b || match b with
+    | .copy d u' => decide (u' = u) && holds8 ws run n d
     | .add d a b => (decide (a = u) && (decide (b ∈ ws) || run.any (outHalf b)) && holds8 ws run n d) ||
         (decide (b = u) && (decide (a ∈ ws) || run.any (outHalf a)) && holds8 ws run n d)
     | _ => false
@@ -219,8 +219,8 @@ def holds8 (ws : List V) (run : List Atom) : ℕ → V → Bool
 /-- **`c` is split into `lo` and `hi`** in the run: `c = lo + t`, `t = y·hi`, both halves of `8` bytes. -/
 def isSplit (ws : List V) (run : List Atom) (c lo hi : V) : Bool :=
   run.any fun b ↦ match b with
-    | .add c' lo' t => decide (c' = c) && decide (lo' = lo) && holds8 ws run 2 lo && run.any fun b ↦ match b with
-      | .mul t' k hi' => decide (t' = t) && decide (hi' = hi) && hasConst run k (word 0 1) && holds8 ws run 2 hi
+    | .add c' lo' t => decide (c' = c) && decide (lo' = lo) && holds8 ws run 4 lo && run.any fun b ↦ match b with
+      | .mul t' k hi' => decide (t' = t) && decide (hi' = hi) && hasConst run k (word 0 1) && holds8 ws run 4 hi
       | _ => false
     | _ => false
 
@@ -425,21 +425,13 @@ theorem outHalf_holds {rd : Reader} {σ : Val} {o : V} {b : Atom} (hr : outHalf 
 /-- A word `holds8` names holds `8` bytes, the atoms of the run holding, those of `ws` holding `8`. -/
 theorem holds8_holds {rd : Reader} {σ : Val} {ws : List V} {run : List Atom} (hh : ∀ b ∈ run, b.Holds rd σ)
     (h8 : ∀ v ∈ ws, WordHolds 8 (σ v)) : ∀ (n : ℕ) {u : V}, holds8 ws run n u = true → WordHolds 8 (σ u)
-  | 0, u, h => by
-    simp only [holds8, Bool.or_eq_true, List.any_eq_true] at h
-    rcases h with ⟨b, hb, h⟩ | ⟨b, hb, h⟩
-    · exact readsHalf_holds h (hh b hb)
-    · cases b with
-      | copy w u' =>
-        simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at h
-        obtain ⟨rfl, b', hb', h'⟩ := h
-        have hc : σ w = σ u' := hh _ hb
-        exact hc ▸ readsHalf_holds h' (hh b' hb')
-      | _ => simp at h
+  | 0, _, h => by simp [holds8] at h
   | n + 1, u, h => by
-    rw [holds8, Bool.or_eq_true, List.any_eq_true] at h
-    rcases h with h | ⟨b, hb, h⟩
-    · exact holds8_holds hh h8 0 h
+    rw [holds8, List.any_eq_true] at h
+    obtain ⟨b, hb, h⟩ := h
+    rw [Bool.or_eq_true] at h
+    rcases h with h | h
+    · exact readsHalf_holds h (hh b hb)
     · have known : ∀ {o : V}, (decide (o ∈ ws) || run.any (outHalf o)) = true → WordHolds 8 (σ o) := by
         intro o ho
         simp only [Bool.or_eq_true, decide_eq_true_eq, List.any_eq_true] at ho
@@ -447,6 +439,11 @@ theorem holds8_holds {rd : Reader} {σ : Val} {ws : List V} {run : List Atom} (h
         · exact h8 _ ho
         · exact outHalf_holds ho (hh b' hb')
       cases b with
+      | copy d u' =>
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+        obtain ⟨rfl, h⟩ := h
+        have hc : σ d = σ u' := hh _ hb
+        exact hc ▸ holds8_holds hh h8 n h
       | add d x z =>
         have e : σ d = σ x + σ z := hh _ hb
         simp only [Bool.or_eq_true (decide _ && _ && _), Bool.and_eq_true, decide_eq_true_eq] at h
@@ -475,7 +472,7 @@ theorem isSplit_eq {rd : Reader} {σ : Val} {ws : List V} {run : List Atom} {c l
       have e2 : σ t' = σ k * σ hi' := hh _ hb2
       rw [hasConst_eq hk hh, word_y] at e2
       rw [e2] at e1
-      exact (split_cell (holds8_holds hh h8 2 hl) (holds8_holds hh h8 2 hr)).mp e1.symm
+      exact (split_cell (holds8_holds hh h8 4 hl) (holds8_holds hh h8 4 hr)).mp e1.symm
     | _ => simp at h
   | _ => simp at h
 
