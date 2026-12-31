@@ -20,6 +20,15 @@ pub(super) fn low_limb(bytes: &[u8]) -> F192 {
     F192::new(u64::from_le_bytes(limb), 0, 0)
 }
 
+/// At most 24 bytes as the word that holds them, little-endian, eight bytes a limb, zero past them: how a `KECCAK` reads
+/// a message word of that many bytes. A 20-byte hash value is one such word.
+pub(super) fn bytes_word(bytes: &[u8]) -> F192 {
+    let mut limbs = [0; 24];
+    limbs[..bytes.len()].copy_from_slice(bytes);
+    let limb = |k: usize| u64::from_le_bytes(limbs[8 * k..8 * k + 8].try_into().unwrap());
+    F192::new(limb(0), limb(1), limb(2))
+}
+
 /// A Merkle leaf as the guest's cells, two words each: two K lanes at level 0, the last cell one lane if their count is
 /// odd, and two thirds of an E lane deeper.
 pub(super) fn leaf_cells(leaf: &[verifier::K]) -> Vec<F192> {

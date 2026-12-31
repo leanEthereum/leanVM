@@ -467,10 +467,14 @@ def MONO_REC : Nat := KECCAK_STATE + 1
 
 /-! ## Hashes over values -/
 
-/-! Every hash of either scheme is Th(P, A, x) = Keccak-256(P | A | x), 20-byte values: P, FIPS 205's 22-byte compressed address A, then the values from byte 42, one KECCAK row each in the even layout (`keccak_row`). Cell 0 is P[0..16]; cell 1 P[16..20], the layer, the tree (big endian), the type and the key pair's first two bytes; cell 2's low limb the key pair's last two bytes, the address words w2 and w3's first two bytes, its high limb w3's last two; cells 3 to 7 zero but for a node's padding, PAD_NODE at cell 5's byte 2; cell 8 the closing byte, CLOSE; the capacity zero. A row of one or two values reads them from slots (`val`), two cells holding a value at their first 20 bytes: the value, then the padding slot [1, 0] (`th_value`) or the second value (`th_node`). A hash's value is placed at byte 0 of a fresh slot. A many-valued input (a one-time key, the FORS key) is a stream of cells, block 0 reading its first two values from slots and the rest from GRID0 on, hinted (`stream_hash`). Its grid holds it from cell GRID_AT, inside the slots' values and so zero, which makes block 0's cells 4 to 7 one run. -/
+/-! Every hash of either scheme is Th(P, A, x) = Keccak-256(P | A | x), 20-byte values: P, FIPS 205's 22-byte compressed address A, then the values from byte STREAM_HEAD, VALUE_BYTES each, one KECCAK row a block (`keccak_row`), the first in the `head` layout. Word 0 is P[0..16]; word 1 P[16..20], the layer, the tree (big endian), the type and the key pair's first two bytes; word 2 the address's last ten bytes: its low limb the key pair's last two bytes, the address words w2 and w3's first two bytes, its high limb w3's last two; words 3 to 6 the values, one word each, then the padding's first byte, a word 1; word 7 the block's last fourteen bytes, the closing byte CLOSE_HEAD at its byte 13; the capacity zero. A hash's value is one word (`value`). A many-valued input (a one-time key, the FORS key) is a stream of words, a value across two blocks two words, its later blocks in the `packed` layouts (`stream_hash`). CLOSE is the closing byte in the even layout's cell 8, and PAD_NODE, GRID0 and GRID_AT are unused. -/
 
 def PAD_NODE : Nat := 2 ^ 16
 def CLOSE : Nat := 2 ^ 63
+def CLOSE_HEAD : Nat := 2 ^ 111
+def KECCAK_RATE : Nat := 136
+def STREAM_HEAD : Nat := 42
+def VALUE_BYTES : Nat := 20
 def GRID0 : Nat := LeanVM.Guest.Placeholders.GRID0
 def GRID_AT : Nat := GRID0 - 1
 
