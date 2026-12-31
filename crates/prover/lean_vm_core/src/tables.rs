@@ -496,17 +496,17 @@ impl Table for JumpTable {
 struct KeccakTable;
 
 pub(crate) mod keccakt {
-    use primitives::hash::STATE_LANES;
-    use verifier::keccak::{OUTPUT_WORDS, RUN_WORDS};
+    pub use verifier::layout::{
+        KECCAK_CNT as R0, // a read count per word, in flush order
+        KECCAK_FLAG_COL as FLAG_WORD,
+        KECCAK_HEAD_AT as PC, // the head, in the spare slots' order
+        KECCAK_IN as V_IN,    // the 25 input lanes, in lane order
+        KECCAK_INW as V_INW,  // the run words: the flags, then runs of the input's bytes
+        KECCAK_O0_COL as O_0, // the g-powers of the eleven offset operands, as `isa::KeccakOp` orders them
+        KECCAK_OUT as V_OUT,  // the output words
+    };
 
-    pub const V_OUT: usize = 0; // the output words …
-    pub const V_INW: usize = V_OUT + OUTPUT_WORDS; // … the run words: the flags, then words of the input …
-    pub const V_IN: usize = V_INW + RUN_WORDS; // … the 25 input lanes, in lane order, then the head
-    pub const PC: usize = V_IN + STATE_LANES;
     pub const FP: usize = PC + 1;
-    pub const FLAG_WORD: usize = PC + 2; // the flags, one word
-    pub const O_0: usize = PC + 3; // the g-powers of the eleven offset operands, as `isa::KeccakOp` orders them
-    pub const R0: usize = O_0 + isa::RATE_CELLS + 2; // a read count per word, in flush order
     pub const RBC: usize = R0 + crate::keccak::ROW_CELLS;
     pub const N: usize = RBC + 1;
 }
@@ -517,16 +517,6 @@ const _: () = {
     assert!(set::N == TABLE_WIDTHS[OP_SET] && deref::N == TABLE_WIDTHS[OP_DEREF] && jump::N == TABLE_WIDTHS[OP_JUMP]);
     assert!(keccakt::N == TABLE_WIDTHS[verifier::layout::OP_KECCAK]);
 };
-// The KECCAK columns where the verifier expects them.
-const _: () = {
-    use verifier::layout::{
-        KECCAK_CNT, KECCAK_FLAG_COL, KECCAK_HEAD_AT, KECCAK_IN, KECCAK_INW, KECCAK_O0_COL, KECCAK_OUT,
-    };
-    assert!(keccakt::FLAG_WORD == KECCAK_FLAG_COL && keccakt::V_IN == KECCAK_IN && keccakt::V_OUT == KECCAK_OUT);
-    assert!(keccakt::O_0 == KECCAK_O0_COL);
-    assert!(keccakt::V_INW == KECCAK_INW && keccakt::R0 == KECCAK_CNT && keccakt::PC == KECCAK_HEAD_AT);
-};
-
 impl Table for KeccakTable {
     fn n_committed_columns(&self) -> usize {
         keccakt::N
