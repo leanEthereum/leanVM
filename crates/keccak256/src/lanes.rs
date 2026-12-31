@@ -430,7 +430,7 @@ macro_rules! dispatch {
 }
 
 /// How many states the batched entry points permute at once on this CPU. They take any count, and permute the
-/// remainder one at a time.
+/// remainder as one zero-extended group, or one at a time when its inputs are long.
 pub fn lanes() -> usize {
     dispatch!(lanes_with() -> usize)
 }
@@ -529,16 +529,47 @@ pub fn hash_many_from_state_uninit(data: &[u8], len: usize, state: &[u64; STATE_
     dispatch!(hash_many_with(data: &[u8], len: usize, state: &[u64; STATE_LANES], out: &mut [MaybeUninit<u8>]))
 }
 
-/// [`hash_many_from_state_uninit`] on backend `S`, [`Lane::WIDTH`] inputs at a time and the remainder one at a time.
+/// [`hash_many_from_state_uninit`] on backend `S`, [`Lane::WIDTH`] inputs at a time and the remainder as [`pads`]
+/// says.
 #[inline(always)]
 fn hash_many_with<S: Lane>(data: &[u8], len: usize, state: &[u64; STATE_LANES], out: &mut [MaybeUninit<u8>]) {
     let n = out.len() / OUT_LEN;
     for (g, digests) in out.chunks_exact_mut(S::WIDTH * OUT_LEN).enumerate() {
         hash_group::<S>(&data[g * S::WIDTH * len..][..S::WIDTH * len], len, state, digests);
     }
+    let rest = n % S::WIDTH;
+    if pads::<S>(rest, len) {
+        let (mut buf, mut digests) = ([0; PADDED_BYTES], [MaybeUninit::uninit(); MAX_WIDTH * OUT_LEN]);
+        buf[..rest * len].copy_from_slice(&data[(n - rest) * len..]);
+        hash_group::<S>(&buf[..S::WIDTH * len], len, state, &mut digests[..S::WIDTH * OUT_LEN]);
+        out[(n - rest) * OUT_LEN..].copy_from_slice(&digests[..rest * OUT_LEN]);
+        wipe_remainder(&mut buf[..rest * len], &mut digests[..rest * OUT_LEN]);
+        return;
+    }
     for i in n / S::WIDTH * S::WIDTH..n {
         out[i * OUT_LEN..][..OUT_LEN].write_copy_of_slice(&hash_from_state(&data[i * len..][..len], state));
     }
+}
+
+/// Bytes of the stack buffer a remainder is zero-extended to a whole group in.
+const PADDED_BYTES: usize = 4096;
+
+/// Whether a batch's remainder of `rest` inputs of `len` bytes, fewer than [`Lane::WIDTH`], is hashed as one whole
+/// group, zero-extended in a [`PADDED_BYTES`] buffer, its extra digests dropped: one permutation of a group costs less
+/// than one per input of the remainder (with three states a group, a tree level of 16 nodes is five groups and one
+/// such remainder).
+#[inline(always)]
+fn pads<S: Lane>(rest: usize, len: usize) -> bool {
+    rest > 0 && S::WIDTH > 1 && S::WIDTH * len <= PADDED_BYTES
+}
+
+/// [`wipe`](crate::wipe) of a remainder's copied inputs and of its digests, as an input can be secret.
+#[inline(always)]
+fn wipe_remainder(inputs: &mut [u8], digests: &mut [MaybeUninit<u8>]) {
+    crate::wipe(inputs);
+    digests.fill(MaybeUninit::new(0));
+    core::hint::black_box(&mut *digests);
+    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
 }
 
 /// The digests of [`Lane::WIDTH`] inputs of `len` bytes, input `l` at `inputs[l * len..]`.
@@ -617,14 +648,24 @@ pub fn shake256_320_hash_many_from_state_uninit(
 /// The bytes of a 320-bit digest.
 const SHAKE_320_LEN: usize = 40;
 
-/// [`shake256_320_hash_many_from_state_uninit`] on backend `S`, [`Lane::WIDTH`] inputs at a time and the remainder one
-/// at a time.
+/// [`shake256_320_hash_many_from_state_uninit`] on backend `S`, [`Lane::WIDTH`] inputs at a time and the remainder as
+/// [`pads`] says.
 #[inline(always)]
 fn shake_many_with<S: Lane>(data: &[u8], len: usize, state: &[u64; STATE_LANES], out: &mut [MaybeUninit<u8>]) {
     let n = out.len() / SHAKE_320_LEN;
     for (g, out) in out.chunks_exact_mut(S::WIDTH * SHAKE_320_LEN).enumerate() {
         let inputs = &data[g * S::WIDTH * len..][..S::WIDTH * len];
         first_row(&absorb_group::<S>(inputs, len, state, crate::SHAKE_PAD_FIRST), out);
+    }
+    let rest = n % S::WIDTH;
+    if pads::<S>(rest, len) {
+        let (mut buf, mut rows) = ([0; PADDED_BYTES], [MaybeUninit::uninit(); MAX_WIDTH * SHAKE_320_LEN]);
+        buf[..rest * len].copy_from_slice(&data[(n - rest) * len..]);
+        let st = absorb_group::<S>(&buf[..S::WIDTH * len], len, state, crate::SHAKE_PAD_FIRST);
+        first_row(&st, &mut rows[..S::WIDTH * SHAKE_320_LEN]);
+        out[(n - rest) * SHAKE_320_LEN..].copy_from_slice(&rows[..rest * SHAKE_320_LEN]);
+        wipe_remainder(&mut buf[..rest * len], &mut rows[..rest * SHAKE_320_LEN]);
+        return;
     }
     for i in n / S::WIDTH * S::WIDTH..n {
         let st = absorb_group::<u64>(&data[i * len..][..len], len, state, crate::SHAKE_PAD_FIRST);
