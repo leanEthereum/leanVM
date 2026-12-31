@@ -64,6 +64,7 @@ theorem kidsOBound_kids (A : VkAt) (KP KR fp : ℕ) :
     kidsOBound fs (D.kidsA fs cert A fp) (D.Bs fs KP KR) = (D.Bs fs KP KR).sum := by
   simp [kidsA, kids, kidsOBound, layKid, kid4, kidL, kid6, Bs, List.range_succ, Nat.add_assoc]
 
+set_option maxRecDepth 4000 in
 theorem w_eq {fp : ℕ} {outs : List (List E × Main.Layout)} :
     D.w fs cert fp outs 53 = ptr (vkB53 fs fp) ∧ D.w fs cert fp outs 92 = ptr (D.b92 fs fp) ∧
     D.w fs cert fp outs 96 = ptr (D.b96 fs fp) ∧
