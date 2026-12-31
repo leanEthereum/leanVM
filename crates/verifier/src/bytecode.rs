@@ -121,21 +121,20 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
         && (0..n).all(instruction)
 }
 
-/// The bytecode slot of a `KECCAK`'s flag word: after the opcode and the ten offsets.
-pub const KECCAK_BYTECODE_FLAG_SLOT: usize = 14;
+/// The bytecode slot of a `KECCAK`'s flag word, the tuple's last: after the opcode and the eleven offsets.
+pub const KECCAK_BYTECODE_FLAG_SLOT: usize = 15;
 
-/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): no bit from `KECCAK_FLAGS` on; exactly one write mode,
-/// the state, its first two cells or a placed write; the odd output layout only for the state; the value slots read
-/// on an even row.
+/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): no bit from `KECCAK_FLAGS` on; at most one layout of the
+/// message words; exactly one write mode; at most one layout of the written state, and only under `state`.
 pub fn keccak_flags_are_valid(word: u64) -> bool {
-    let flag = |k: usize| word >> k & 1 == 1;
-    let modes = (word >> KECCAK_FLAG_PLACE).count_ones()
-        + u32::from(flag(KECCAK_FLAG_STATE))
-        + u32::from(flag(KECCAK_FLAG_TWO));
+    let set = |from: usize, to: usize| (word >> from & ((1 << (to - from)) - 1)).count_ones();
+    let read_layouts = set(KECCAK_FLAG_ODD, KECCAK_FLAG_OUT_ODD);
+    let out_layouts = set(KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_STATE);
+    let modes = set(KECCAK_FLAG_STATE, KECCAK_FLAGS);
     word >> KECCAK_FLAGS == 0
+        && read_layouts <= 1
         && modes == 1
-        && !(flag(KECCAK_FLAG_OUT_ODD) && !flag(KECCAK_FLAG_STATE))
-        && !(flag(KECCAK_FLAG_VAL) && flag(KECCAK_FLAG_IN_ODD))
+        && out_layouts <= set(KECCAK_FLAG_STATE, KECCAK_FLAG_TWO)
 }
 
 #[cfg(test)]
@@ -145,7 +144,7 @@ mod tests {
     use crate::multilinear::multilinear_eval;
 
     /// A program of one instruction of the table `op`, every operand slot set, and the slot after its last operand:
-    /// 7, 8 for a `SET`, 15 for a `KECCAK`, whose last operand is its flag word.
+    /// 7, 8 for a `SET`, 16 for a `KECCAK`, whose last operand is its flag word.
     fn one_instruction(op: usize) -> (Vec<u64>, usize) {
         let operands_end = match op {
             OP_KECCAK => KECCAK_BYTECODE_FLAG_SLOT + 1,
