@@ -105,9 +105,6 @@ structure St where
   guards : List (V × V) := []
   /-- The constants set in this scope (`B.poolConst`). -/
   consts : List E := []
-  /-- The constants a `keccak_row` tail cell has taken (`Keccak.rowCell`): the first use of a constant there sets the
-  run's cell itself, a later one copies the constant's pooled cell. Never reverted. -/
-  runConsts : List E := []
   /-- The frame cells a store of a literal zero wrote: write-once, each holds
   zero once written. Never reverted. -/
   zeroCells : List V := []

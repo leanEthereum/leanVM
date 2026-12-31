@@ -288,9 +288,146 @@ def matchBuiltin : TestProgram where
       | 1 => r[0] := (2 ^ 65 + 1 : Nat)
     publish r[0] r[0]])]
 
+/-! ## `keccak_row` on byte words
+
+The bytes of `keccak_words`, hashed here by the statement's Keccak-256: a 42-byte header, two 20-byte values `x` and `y`, `Th1 = H(header | x)` and `Th2 = H(header | Th1 | y)` cut to 20 bytes, and the stream `header | c0 | c1 | c2 | c3 | Th2 | Th1 | y`, 182 bytes in two blocks, `Th2` across them. -/
+
+namespace KeccakWords
+
+open LeanVM.Protocol.KeccakHash
+
+/-- `n` bytes, byte `i` being `a·i + b`. -/
+def bytes (n a b : Nat) : List UInt8 := (List.range n).map fun i => UInt8.ofNat (a * i + b)
+
+/-- The bytes `[a, b)` of `bs` as the number they spell, the first byte lowest: `natWord` of it is the word holding them. -/
+def le (bs : List UInt8) (a b : Nat) : Nat := ((bs.take b).drop a).foldr (fun x acc => x.toNat + 256 * acc) 0
+
+/-- The first 20 bytes of Keccak-256. -/
+def th (bs : List UInt8) : List UInt8 := (digestBytes (keccak256 bs)).take 20
+
+def header : List UInt8 := bytes 42 3 1
+def x : List UInt8 := bytes 20 7 5
+def y : List UInt8 := bytes 20 11 2
+def consts : List UInt8 := bytes 80 13 9
+def th1 : List UInt8 := th (header ++ x)
+def th2 : List UInt8 := th (header ++ th1 ++ y)
+def stream : List UInt8 := header ++ consts ++ th2 ++ th1 ++ y
+def digest : List UInt8 := digestBytes (keccak256 stream)
+
+end KeccakWords
+
+open KeccakWords in
+/-- `keccak_row` on byte words, each hash one `KECCAK`. `Th1` reads the `head` layout (the header in three words of 16, 16 and 10 bytes, a 20-byte value one word, the padding's `0x01` and `0x80` constant words) and writes one word (`value`). `Th2` reads `Th1` as a value and writes its own cut at byte 14 (`cut`), the two words a stream takes of a value across its blocks. The stream's first block reads `head` and writes its state in the next block's layout (`state`, `out_packed`); the second reads `packed` at byte 6, each word the stream's added to the state's, the capacity in place, and writes the digest's two cells (`two`). Published: `H(stream)`. -/
+def keccakWords : TestProgram where
+  name := "keccak_words"
+  publicInput := [natWord (le digest 0 16), natWord (le digest 16 32)]
+  program := [("main", [mainOf do
+    let h0 := le header 0 16
+    let h1 := le header 16 32
+    let h2 := le header 32 42
+    let xw := le x 0 20
+    let yw := le y 0 20
+    -- the closing 0x80, byte 135 of a block: byte 13 of `head`'s word 7, byte 9 of word 7 packed at 6
+    let closeHead : Nat := 0x80 * 2 ^ (8 * 13)
+    let closePacked : Nat := 0x80 * 2 ^ (8 * 9)
+    let t1 ← B.stackBuf 1
+    keccak_row [h0, h1, h2, xw, 1, 0, 0, closeHead] t1 (head := 1) (value := 1)
+    let t2 ← B.stackBuf 2
+    keccak_row [h0, h1, h2, t1[0], yw, 1, 0, closeHead] t2 (head := 1) (cut := 14)
+    let c0 := le consts 0 20
+    let c1 := le consts 20 40
+    let c2 := le consts 40 60
+    let c3 := le consts 60 80
+    let st ← B.stackBuf 13
+    keccak_row [h0, h1, h2, c0, c1, c2, c3, t2[0]] st (head := 1) (state := 1) (out_packed := 6)
+    let out ← B.stackBuf 2
+    keccak_row [st[0] + t2[1], st[1] + t1[0], st[2] + yw, st[3] + 1, st[4], st[5], st[6], st[7] + closePacked, st[8]] out (cap := st[9:13]) (packed := 6) (two := 1)
+    publish out[0] out[1]])]
+
+/-! ## A stream of values over six blocks
+
+The bytes of `keccak_stream`: the header, then 38 values of 20 bytes, 802 bytes in six blocks. Block `b ≥ 1` starts `(2 + 4b) mod 20` bytes into a value, so the five later blocks read the five packed layouts, and the five values across two blocks are cut at 14, 10, 6, 2 and 18 bytes. -/
+
+namespace KeccakStream
+
+open LeanVM.Protocol.KeccakHash KeccakWords
+
+/-- The stream's values. -/
+def count : Nat := 38
+
+/-- The byte value `j` starts at. -/
+def start (j : Nat) : Nat := 42 + 20 * j
+
+/-- Whether value `j` lies across two blocks. -/
+def across (j : Nat) : Bool := start j / 136 != (start j + 19) / 136
+
+/-- What the hash of the value `j` across two blocks reads after the header. -/
+def seed (j : Nat) : List UInt8 := bytes 20 3 j
+
+/-- Value `j`: a hash's when it lies across two blocks, else constant bytes. -/
+def value (j : Nat) : List UInt8 := if across j then th (header ++ seed j) else bytes 20 (j + 2) (5 * j)
+
+def stream : List UInt8 := header ++ (List.range count).flatMap value
+def digest : List UInt8 := digestBytes (keccak256 stream)
+def blocks : Nat := stream.length / 136 + 1
+
+/-- The padded stream's constant bytes: the values across two blocks zero. -/
+def consts : List UInt8 :=
+  let known := header ++ (List.range count).flatMap fun j => if across j then List.replicate 20 0 else value j
+  ((known ++ List.replicate (blocks * 136 - known.length) 0).modify known.length (· ^^^ padFirst)).modify
+    (blocks * 136 - 1) (· ^^^ padLast)
+
+/-- The layout block `b` is read in: `head`, then packed at `(2 + 4b) mod 20`. -/
+def layout (b : Nat) : LeanVM.Semantics.KeccakLayout :=
+  if b = 0 then .head else .packed (Fin.ofNat 5 ((2 + 4 * b) % 20 / 4))
+
+end KeccakStream
+
+open KeccakWords (header le) in
+open KeccakStream in
+/-- A stream hash as a signature's key compression runs it, the rows built by the builder (`B.keccakRow`). Each value across two blocks is a hash cut where its first block ends (`cut`), its two words read by the two blocks. Block 0 reads `head` and each later block the packed layout its offset gives, every word the stream's (a constant, or a cut value's part) added to the state's, which the block before wrote in that layout (`state`, `out_packed`); the last block writes the digest's two cells (`two`). Published: `H(stream)`. -/
+def keccakStream : TestProgram where
+  name := "keccak_stream"
+  publicInput := [natWord (le digest 0 16), natWord (le digest 16 32)]
+  program := [("main", [mainOf do
+    let h0 := le header 0 16
+    let h1 := le header 16 32
+    let h2 := le header 32 42
+    let closeHead : Nat := 0x80 * 2 ^ (8 * 13)
+    -- the values across two blocks: value `j`'s two words, cut after its bytes in the earlier block
+    let mut cuts : List (Nat × List V) := []
+    for j in [0:count] do
+      if across j then
+        let x := le (seed j) 0 20
+        let parts ← B.stackBuf 2
+        keccak_row [h0, h1, h2, x, 1, 0, 0, closeHead] parts (head := 1) (cut := 136 - start j % 136)
+        cuts := cuts ++ [(j, parts)]
+    let mut st : List V := []
+    for b in [0:blocks] do
+      let mut ws : List RowWord := []
+      for c in [0:9] do
+        let r := (layout b).wordRange c
+        -- the word's constant bytes, and the part of a value across two blocks it is: the first, or block `b`'s word 0
+        let k := le consts (136 * b + r.1) (136 * b + r.2)
+        let part : Option V := cuts.findSome? fun (j, parts) =>
+          if start j == 136 * b + r.1 then parts[0]? else if start j / 136 + 1 == b && c == 0 then parts[1]? else none
+        let sum : List Ex := (if b = 0 then [] else [Ex.w ⟨st.getD c default⟩]) ++
+          (if k = 0 then [] else [Ex.c (natWord k)]) ++ (part.map fun v => Ex.w ⟨v⟩).toList
+        ws := ws ++ [match sum with
+          | [] => RowWord.zero
+          | e :: es => ToRow.row (es.foldl (· + ·) e)]
+      let last := b + 1 == blocks
+      let dst ← B.stackBuf (if last then 2 else 13)
+      B.keccakRow (.words ws) dst
+        { head := b == 0, packed := if b = 0 then 0 else (2 + 4 * b) % 20, state := !last, two := last,
+          outPacked := if last then 0 else (2 + 4 * (b + 1)) % 20 }
+        (cap := if b = 0 then none else some (.frame (st.drop 9)))
+      st := dst
+    publish st[0] st[1]])]
+
 /-- The compiler's test programs. -/
 def all : List TestProgram := [conditionals, constParams, fibonacci, fibonacciBench,
-  hashHeapChain, hashSlices, heapbufDyn, hint, «match», matchArms, matchBuiltin, runtimeLoop, wotsWalk,
+  hashHeapChain, hashSlices, heapbufDyn, hint, keccakStream, keccakWords, «match», matchArms, matchBuiltin, runtimeLoop, wotsWalk,
   zeroPower]
 
 end LeanVMTests.Programs.Basic

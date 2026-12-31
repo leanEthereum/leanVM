@@ -57,16 +57,15 @@ def lowerProgram (p : List TracedFn) : Except String (List Lowered × Slots) :=
   (lowerPlaced p).map fun r => (r.1.map fun pf => (emitFn pf.fn).1, r.2)
 
 /-- Every frame offset of an instruction is below `2^28`, the bound within which the executor
-decodes an operand (`Prover/Execute.lean`), a `KECCAK`'s `tail + 3`, `cap + 3`, `x0 + 1` and `x1 + 1` included. -/
+decodes an operand (`Prover/Execute.lean`), a `KECCAK`'s `cap + 3` included. -/
 def offsetsOkB : Core.OffsetInstruction → Bool
   | .xor a b c => decide (a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28)
   | .mul a b c => decide (a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28)
   | .set o _ _ _ => decide (o < 2 ^ 28)
   | .deref a b c => decide (a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28)
   | .jump a b c => decide (a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28)
-  | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 _ =>
-      decide (m0 < 2 ^ 28 ∧ m1 < 2 ^ 28 ∧ m2 < 2 ^ 28 ∧ m3 < 2 ^ 28 ∧ tail + 3 < 2 ^ 28 ∧
-        b8 < 2 ^ 28 ∧ cap + 3 < 2 ^ 28 ∧ out < 2 ^ 28 ∧ x0 + 1 < 2 ^ 28 ∧ x1 + 1 < 2 ^ 28)
+  | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out _ =>
+      [o0, o1, o2, o3, o4, o5, o6, o7, o8, cap + 3, out].all (· < 2 ^ 28)
 
 /-- The assembled program, if every frame offset of its code is below `2^28` (`offsetsOkB`). -/
 def checkCode (a : Assembled) : Except String Assembled :=
