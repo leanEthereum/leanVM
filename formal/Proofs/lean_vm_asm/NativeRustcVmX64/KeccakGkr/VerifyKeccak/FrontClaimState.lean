@@ -215,15 +215,15 @@ private theorem dot_input (hp : Placed code k) (hpre : VerifyKeccakPre a s inst 
     ((hsv.1 .r15 rfl).trans ((keeps_reg hm (by decide +kernel : Keeps (after b6 bodyS) [.rbx, .rbp, .r15]) (by simp)).trans h.scratchReg))
     ((hsv.1 .r12 rfl).trans ((hm.regs .r12 (.ptr 0 152) (by decide +kernel)).trans (eval_ptr0 inputValueOff))))
 
-private theorem guard_short {d : MachineData} (h : 106 ≤ (reg d .r12).toNat) :
-    (SBool.or (.cmp .ult .W64 (.reg .r12) (.lit 78)) (.cmp .eq .W64 (.reg .r12) (.lit 78))).eval
+private theorem guard_short {d : MachineData} (h : 102 ≤ (reg d .r12).toNat) :
+    (SBool.or (.cmp .ult .W64 (.reg .r12) (.lit 35)) (.cmp .eq .W64 (.reg .r12) (.lit 35))).eval
       (frontEnv m d []) = false := by
-  change (decide ((reg d .r12).toNat < 78) || (reg d .r12 == 78#64)) = false
-  have he : reg d .r12 ≠ 78#64 := fun he ↦ by rw [he] at h; contradiction
-  simp [Nat.not_lt_of_ge (show 78 ≤ (reg d .r12).toNat by omega), he]
+  change (decide ((reg d .r12).toNat < 35) || (reg d .r12 == 35#64)) = false
+  have he : reg d .r12 ≠ 35#64 := fun he ↦ by rw [he] at h; contradiction
+  simp [Nat.not_lt_of_ge (show 35 ≤ (reg d .r12).toNat by omega), he]
 
-private theorem guard_long {d : MachineData} (h : 106 ≤ (reg d .r12).toNat) :
-    (SBool.cmp .ult .W64 (.reg .r12) (.lit 106)).eval (frontEnv m d []) = false :=
+private theorem guard_long {d : MachineData} (h : 102 ≤ (reg d .r12).toNat) :
+    (SBool.cmp .ult .W64 (.reg .r12) (.lit 102)).eval (frontEnv m d []) = false :=
   decide_eq_false (Nat.not_lt.mpr h)
 
 /-- Run both checked dot calls and leave the exact batches in the frame and scratch. -/

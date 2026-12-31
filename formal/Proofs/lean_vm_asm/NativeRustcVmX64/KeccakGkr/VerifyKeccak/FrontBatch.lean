@@ -382,7 +382,7 @@ theorem powers_step (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values
   have hdi : reg st.data .rdi = off (frontBase m) challengeOff :=
     (hmt.regs .rdi (.ptr 0 128) (by decide +kernel)).trans (eval_ptr0 challengeOff)
   have hdx : (reg st.data .rdx).toNat = wordCount := by
-    rw [matchedReg hmt (r := .rdx) (v := .lit 63) (by decide +kernel)]; rfl
+    rw [matchedReg hmt (r := .rdx) (v := .lit wordCount) (by decide +kernel)]; rfl
   let z : Sym := .bin .add .W64 (.lit 165888) (.reg .rbp)
   have hz : z.eval E = (wordEqRegion m).addr := by
     show 165888#64 + reg d .rbp = _
