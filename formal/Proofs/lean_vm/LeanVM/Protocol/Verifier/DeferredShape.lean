@@ -226,13 +226,13 @@ theorem foldl_place_snd (w : ℕ → ℕ) :
 
 /-- The push side's GKR depth is at least the bytecode's log-size. -/
 theorem busLayout_depth_ge (logMemory logBytecode : ℕ) (blocks : List BusBlock) :
-    logBytecode ≤ (busLayout [0, logMemory, logBytecode] blocks).depth := by
-  show logBytecode ≤ (stackOffsets ([0, logMemory, logBytecode] ++ blocks.map (·.logRows))).2
+    logBytecode ≤ (busLayout [0, 1, logMemory, logBytecode] blocks).depth := by
+  show logBytecode ≤ (stackOffsets ([0, 1, logMemory, logBytecode] ++ blocks.map (·.logRows))).2
   unfold stackOffsets
   simp only
   rw [foldl_place_snd, zero_add]
   apply le_log2Ceil_of_two_pow_le
-  refine List.le_sum_of_mem (List.mem_map.mpr ⟨2, ?_, rfl⟩)
+  refine List.le_sum_of_mem (List.mem_map.mpr ⟨3, ?_, rfl⟩)
   rw [(List.mergeSort_perm _ _).mem_iff, List.mem_range]
   simp
 
@@ -259,8 +259,8 @@ theorem readSizes_shape {bytecode : List K} {x : Layout × ℕ}
     · simp at ho
 
 /-- The bus returns its bytecode point of length `logBytecode + busBits`. -/
-theorem verifyBusBalance_bytecodePoint {layout : Layout} {b : BusResult}
-    (h : VerifierProgram.Returns (verifyBusBalance layout) b) :
+theorem verifyBusBalance_bytecodePoint {layout : Layout} {publicInput : Digest256} {b : BusResult}
+    (h : VerifierProgram.Returns (verifyBusBalance layout publicInput) b) :
     b.bytecodePoint.length = layout.logBytecode + busBits := by
   unfold verifyBusBalance at h
   obtain ⟨slot, hs, h⟩ := VerifierProgram.returns_bind h
@@ -286,7 +286,7 @@ theorem verifyExecution_shaped {c : BytecodeClaim} {bytecode : List K} {publicIn
   obtain ⟨⟨layout, r⟩, hl, h⟩ := VerifierProgram.returns_bind h
   iterate 2 obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   obtain ⟨_, hb, h⟩ := VerifierProgram.returns_bind h
-  iterate 2 obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
+  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   obtain ⟨⟨_, _, _⟩, -, h⟩ := VerifierProgram.returns_bind h
   obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   obtain ⟨_, -, hv⟩ := VerifierProgram.returns_bind h

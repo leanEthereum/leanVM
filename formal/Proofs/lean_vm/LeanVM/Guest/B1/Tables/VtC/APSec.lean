@@ -53,7 +53,7 @@ variable (H : VtHonest) (B : VtBases)
 /-- Own buffer `j`'s honest words, the records' pointers aside. -/
 noncomputable def ownW0 (j : ℕ) : List E := (H.ownW B (fun _ ↦ 0)).getD j []
 
-theorem ownW_length (tr : ℕ → E) : (H.ownW B tr).length = 130 := by
+theorem ownW_length (tr : ℕ → E) : (H.ownW B tr).length = 131 := by
   have := congrArg List.length (H.ownW_lengths B tr)
   rw [List.length_map, H.sizes_length] at this
   exact this
@@ -84,30 +84,30 @@ theorem ownW0_mid {k : ℕ} (hk : k < 2) : H.ownW0 B (16 + k) =
     List.getD_append _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega)]
   simp [VtHonest.shW_length, show 16 + k - 4 - 12 = k by omega]
 
-theorem ownW0_F {b : ℕ} (hb : b < 3) : H.ownW0 B (18 + b) = offBits (H.offP.getD b 0) := by
+theorem ownW0_F {b : ℕ} (hb : b < 4) : H.ownW0 B (18 + b) = offBits (H.offP.getD b 0) := by
   unfold ownW0 VtHonest.ownW
   simp only [List.append_assoc]
   rw [List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega), List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega),
     List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega), List.getD_append _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega)]
   simp [List.getD_eq_getElem?_getD, VtHonest.shW_length, show 18 + b - 4 - 12 - 2 = b by omega, hb]
 
-theorem ownW0_P {i : ℕ} (hi : i < 56) : H.ownW0 B (21 + i) =
-    offDigits (H.offP.getD (3 + i) 0) (H.τ (vtPushSel.getD i default).2.2.2.1) := by
+theorem ownW0_P {i : ℕ} (hi : i < 56) : H.ownW0 B (22 + i) =
+    offDigits (H.offP.getD (4 + i) 0) (H.τ (vtPushSel.getD i default).2.2.2.1) := by
   unfold ownW0 VtHonest.ownW
   simp only [List.append_assoc]
   rw [List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega), List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega),
     List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega), List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega),
     List.getD_append _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega)]
-  simp [List.getD_eq_getElem?_getD, VtHonest.shW_length, show 21 + i - 4 - 12 - 2 - 3 = i by omega, hi]
+  simp [List.getD_eq_getElem?_getD, VtHonest.shW_length, show 22 + i - 4 - 12 - 2 - 4 = i by omega, hi]
 
-theorem ownW0_C {i : ℕ} (hi : i < 49) : H.ownW0 B (77 + i) =
+theorem ownW0_C {i : ℕ} (hi : i < 49) : H.ownW0 B (78 + i) =
     offDigits (H.offC.getD i 0) (H.τ (vtCountSel.getD i default).2.2.2.1) := by
   unfold ownW0 VtHonest.ownW
   simp only [List.append_assoc]
   rw [List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega), List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega),
     List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega), List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega),
     List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega), List.getD_append _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega)]
-  simp [List.getD_eq_getElem?_getD, VtHonest.shW_length, show 77 + i - 4 - 12 - 2 - 3 - 56 = i by omega, hi]
+  simp [List.getD_eq_getElem?_getD, VtHonest.shW_length, show 78 + i - 4 - 12 - 2 - 4 - 56 = i by omega, hi]
 
 end VtHonest
 
@@ -121,9 +121,9 @@ theorem vt_linP_lin (hm : MemL rd (H.linP B fs S₀ fp)) {q : ℕ × List E} (hq
   hm q (List.mem_append_left _ hq)
 
 /-- Own buffer `j` (not the records) in `linP`. -/
-theorem vt_linP_ownMem {j : ℕ} (hj : j < 130) (h125 : j ≠ 126) :
+theorem vt_linP_ownMem {j : ℕ} (hj : j < 131) (h125 : j ≠ 127) :
     (H.ownJ fs fp j, H.ownW0 B j) ∈ H.linP B fs S₀ fp := by
-  have hb : (H.ownAt fs fp).length = 130 := H.ownAt_length fs fp
+  have hb : (H.ownAt fs fp).length = 131 := H.ownAt_length fs fp
   have ho := H.ownW_length B (fun _ ↦ 0)
   refine List.mem_append_right _ (List.mem_eraseIdx_iff_getElem?.mpr ⟨j, h125, ?_⟩)
   rw [bufL, List.getElem?_zip_eq_some]
@@ -132,7 +132,7 @@ theorem vt_linP_ownMem {j : ℕ} (hj : j < 130) (h125 : j ≠ 126) :
       List.getElem?_eq_getElem (by omega), List.getD_eq_getElem _ _ (by omega)]
   · rw [VtHonest.ownW0, List.getElem?_eq_getElem (by omega), List.getD_eq_getElem _ _ (by omega)]
 
-theorem vt_linP_own (hm : MemL rd (H.linP B fs S₀ fp)) {j : ℕ} (hj : j < 130) (h125 : j ≠ 126) :
+theorem vt_linP_own (hm : MemL rd (H.linP B fs S₀ fp)) {j : ℕ} (hj : j < 131) (h125 : j ≠ 127) :
     ReadsAt rd (ptr (H.ownJ fs fp j)) (H.ownW0 B j) :=
   hm _ (vt_linP_ownMem hj h125)
 
@@ -149,7 +149,7 @@ variable {rd : Reader} {w : ℕ → E} {κ : ℕ}
 
 local notation "σv" => vtσ rd w (H.args B)
 
-theorem vtAllocVars_lt : ∀ j < 126, vtAllocVars.getD j 0 < (val% «verify_tables» "x@6") := by decide +kernel
+theorem vtAllocVars_lt : ∀ j < 127, vtAllocVars.getD j 0 < (val% «verify_tables» "x@6") := by decide +kernel
 
 theorem vtSelK_lt : (∀ i < 56, vtSelKP i + 1 < (val% «verify_tables» "x@6")) ∧ ∀ i < 49, vtSelKC i + 1 < (val% «verify_tables» "x@6") := by decide +kernel
 
@@ -158,14 +158,14 @@ theorem vtAllocVars_at :
     (∀ t < 6, vtAllocVars.getD (4 + 2 * t) 0 = vtShV t + 11 ∧ vtAllocVars.getD (5 + 2 * t) 0 = vtShV t + 15) ∧
     vtAllocVars.getD 16 0 = val% «verify_tables» "zeta1" ∧
     vtAllocVars.getD 17 0 = val% «verify_tables» "block_index_mle" ∧
-    (∀ b < 3, vtAllocVars.getD (18 + b) 0 = vtFwW b + 6) ∧
-    (∀ i < 56, vtAllocVars.getD (21 + i) 0 = (vtPushSel.getD i default).2.2.1) ∧
-    (∀ i < 49, vtAllocVars.getD (77 + i) 0 = (vtCountSel.getD i default).2.2.1) := by
+    (∀ b < 4, vtAllocVars.getD (18 + b) 0 = vtFwW b + 6) ∧
+    (∀ i < 56, vtAllocVars.getD (22 + i) 0 = (vtPushSel.getD i default).2.2.1) ∧
+    (∀ i < 49, vtAllocVars.getD (78 + i) 0 = (vtCountSel.getD i default).2.2.1) := by
   decide +kernel
 
 /-- An own buffer below the records, through the oracle. -/
 theorem vt_ownRead (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < (val% «verify_tables» "x@6"), w i = vtWb H cert fs fp i)
-    {j v : ℕ} (hj : j < 126) (hv : vtAllocVars.getD j 0 = v) : ReadsAt rd (w v) (H.ownW0 B j) := by
+    {j v : ℕ} (hj : j < 127) (hv : vtAllocVars.getD j 0 = v) : ReadsAt rd (w v) (H.ownW0 B j) := by
   rw [← hv, hw _ (vtAllocVars_lt j hj), vtWb_alloc H cert fs fp (by omega)]
   exact vt_linP_own hm (by omega) (by omega)
 
@@ -175,8 +175,8 @@ theorem vtP_secS (hκ : 14 ≤ κ) (hs : VtShape H) (hlow : LowDef κ rd) (hm : 
     (hw : ∀ i < (val% «verify_tables» "x@6"), w i = vtWb H cert fs fp i) :
     (∀ s ∈ (vtPre.drop 0).take (pos% «verify_tables» "block_index_mle"), VSH (coreProgram.Rel rd) rd σv s) ∧
       (∀ i < 8, σv (.n ((val% «verify_tables» "kb[0]") + i)) = gen ^ ([0, H.lm] ++ vtTauList H.τ).getD i 0) ∧
-      (∀ x < 59, σv (.n (vtBoffV x)) = gen ^ (stackOffsets (vtSizesP H.lm H.τ)).1.getD x 0) ∧
-      (∀ x < 49, σv (.n (vtBoffV (118 + x))) = gen ^ (stackOffsets (vtSizesC H.τ)).1.getD x 0) ∧
+      (∀ x < 60, σv (.n (vtBoffV x)) = gen ^ (stackOffsets (vtSizesP H.lm H.τ)).1.getD x 0) ∧
+      (∀ x < 49, σv (.n (vtBoffV (120 + x))) = gen ^ (stackOffsets (vtSizesC H.τ)).1.getD x 0) ∧
       (∀ t < 6, σv (.n (vtShLen t)) = gen ^ (H.point.length - H.τ t)) ∧
       σv (.n (val% «verify_tables» "zeta1")) = w (val% «verify_tables» "zeta1") ∧
       (∀ t < 6, σv (.n (vtEqV t)) = w (vtShV t + 11) ∧ σv (.n (vtGV t)) = w (vtShV t + 15)) ∧
@@ -193,7 +193,7 @@ theorem vtP_secS (hκ : 14 ≤ κ) (hs : VtShape H) (hlow : LowDef κ rd) (hm : 
   have mRows : ReadsAt rd (ptr B.rows) (H.rows.map eOfNat) := lin (B.rows, H.rows.map eOfNat) (by simp [VtHonest.linL])
   have mSq : ReadsAt rd (ptr B.sq) expTableWordsW := lin (B.sq, expTableWordsW) (by simp [VtHonest.linL])
   obtain ⟨a03, aSh, a16, -, -, -, -⟩ := vtAllocVars_at
-  have own := fun {j v : ℕ} (hj : j < 126) (hv : vtAllocVars.getD j 0 = v) ↦
+  have own := fun {j v : ℕ} (hj : j < 127) (hv : vtAllocVars.getD j 0 = v) ↦
     vt_ownRead H B cert fs S₀ fp (rd := rd) hm hw hj hv
   have o0 : ReadsAt rd (w (val% «verify_tables» "group_key")) (vtGKeyW H.lm H.τ) := by
     simpa [VtHonest.ownW0_head H B (j := 0) (by norm_num)] using own (j := 0) (by norm_num) (a03 0 (by norm_num))
@@ -245,13 +245,13 @@ set_option maxRecDepth 20000 in
 /-- **The bus sides' hypotheses before the bytecode's value** on a memory holding `linP`. -/
 theorem vtP_hypA (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ rd)
     (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < (val% «verify_tables» "x@6"), w i = vtWb H cert fs fp i) :
-    VtBHypA rd w (H.args B) ⟨H.point, H.lm, H.rows, H.weights, H.xs5, H.bv, H.values, H.bc⟩ := by
+    VtBHypA rd w (H.args B) ⟨H.point, H.lm, H.rows, H.weights, H.xs5, H.bv, H.values, H.bc, H.pi⟩ := by
   obtain ⟨sV, skb, sP, sC, sSh, s699, sSp, -⟩ := vtP_secS H B cert fs S₀ fp hκ hs hlow hm hw
   obtain ⟨hlm, hlmμ, h19, hμ33, hr, hτ31, hτμ, hwl, hll, hfitP, hfitC, hbc⟩ := hs
   have hl : (H.args B).length = 16 := rfl
   have lin : ∀ q ∈ (H.linL B).tail, ReadsAt rd (ptr q.1) q.2 := fun q hq ↦ vt_linP_lin hm (vt_linL_mem hq)
   obtain ⟨-, aSh, a16, a17, aF, aP, aC⟩ := vtAllocVars_at
-  have own := fun {j v : ℕ} (hj : j < 126) (hv : vtAllocVars.getD j 0 = v) ↦
+  have own := fun {j v : ℕ} (hj : j < 127) (hv : vtAllocVars.getD j 0 = v) ↦
     vt_ownRead H B cert fs S₀ fp (rd := rd) hm hw hj hv
   have hx5 := h.hx5
   have mCur : ReadsAt rd (ptr B.cur) H.curW := lin (B.cur, H.curW) (by simp [VtHonest.linL])
@@ -265,14 +265,14 @@ theorem vtP_hypA (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ
     exact (readsAt_append.mp (readsAt_append.mp m).1).1
   have hpool : ∀ i < 5, LoadHolds rd ((H.args B).getD 11 0) i (H.xs5.getD i 0) := by
     intro i hi
-    have m : ReadsAt rd (ptr B.pool) (H.xs5 ++ List.replicate nColEvals 0 ++ H.pcW) := mPool
-    have m4 := (readsAt_append.mp (readsAt_append.mp m).1).1
+    have m : ReadsAt rd (ptr B.pool) (H.xs5 ++ List.replicate nColEvals 0) := mPool
+    have m4 := (readsAt_append.mp m).1
     show LoadHolds rd (ptr B.pool) i _
     rw [List.getD_eq_getElem H.xs5 0 (by omega)]
     exact m4 i (by omega)
   have hwB := fun {i : ℕ} (hi : i < (val% «verify_tables» "x@6")) ↦ hw i hi
   exact
-    { hl := hl, hlow := hlow.mono hκ, hml := hμ33, hlmμ := hlmμ, h19 := h19, hr := hr, hτμ := hτμ,
+    { hl := hl, hlow := hlow.mono hκ, hml := hμ33, hlmμ := hlmμ, h19 := h19, h1p := le_trans (by norm_num) h19, hpi := rfl, hr := hr, hτμ := hτμ,
       hmu := rfl, hz := mZeta, hxl := hx5, hcur := hcur, hpool := hpool, hidxc := mIdxc,
       hcap := fun i hi ↦ ⟨_, mFs (8 + i) (by simp [cellsList]; omega), by
         interval_cases i
@@ -287,8 +287,8 @@ theorem vtP_hypA (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ
       hidxB := by simpa [VtHonest.ownW0_mid H B (k := 1) (by norm_num)] using own (j := 17) (by norm_num) a17,
       hfitP := hfitP, hfitC := hfitC,
       hbitsF := fun b hb ↦ (VtHonest.ownW0_F H B hb) ▸ own (j := 18 + b) (by omega) (aF b hb),
-      hdigP := fun i hi ↦ (VtHonest.ownW0_P H B hi) ▸ own (j := 21 + i) (by omega) (aP i hi),
-      hdigC := fun i hi ↦ (VtHonest.ownW0_C H B hi) ▸ own (j := 77 + i) (by omega) (aC i hi),
+      hdigP := fun i hi ↦ (VtHonest.ownW0_P H B hi) ▸ own (j := 22 + i) (by omega) (aP i hi),
+      hdigC := fun i hi ↦ (VtHonest.ownW0_C H B hi) ▸ own (j := 78 + i) (by omega) (aC i hi),
       hwF := fun b hb ↦ by
         have h1 : vtFwW b + 11 < (val% «verify_tables» "x@6") := by interval_cases b <;> decide
         exact ⟨(hwB (by omega)).trans (vtWb_fw H cert fs fp hb).1, (hwB h1).trans (vtWb_fw H cert fs fp hb).2⟩,
@@ -297,7 +297,8 @@ theorem vtP_hypA (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ
       hwC := fun i hi ↦ ⟨(hwB (by have := vtSelK_lt.2 i hi; simp only [vtSelKC] at this; omega)).trans (vtWb_count H cert fs fp hi).1,
         (hwB (vtSelK_lt.2 i hi)).trans (vtWb_count H cert fs fp hi).2⟩,
       hwI := ⟨(hwB (by decide)).trans (vtWb_misc H cert fs fp).2.2.1,
-        (hwB (by decide)).trans (vtWb_misc H cert fs fp).2.2.2⟩ }
+        (hwB (by decide)).trans (vtWb_misc H cert fs fp).2.2.2.1,
+        (hwB (by decide)).trans (vtWb_misc H cert fs fp).2.2.2.2⟩ }
 
 set_option maxRecDepth 20000 in
 /-- **Statements `0 ..< selector_sums[2]`** on a memory holding `linP`. -/

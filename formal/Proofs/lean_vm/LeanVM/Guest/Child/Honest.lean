@@ -43,7 +43,7 @@ abbrev ChildSpec (A : HonestProverWithHash) (prog : LeanIsaProgram) (input : Pub
     A prog input t ρ fuel = Rom.honestComp? (leanVmSeed (bytecodeWords prog) (publicInputDigest
         input))
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
-      (leanVmProver prog s ρ (stackOf prog s w)) fuel
+      (leanVmProver prog s ρ input (stackOf prog s w)) fuel
 
 end
 end LeanVM.Guest.Child

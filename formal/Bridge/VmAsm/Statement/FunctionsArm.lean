@@ -139,7 +139,7 @@ def vmFunctions : List (String × Program) := [
     (NativeRustcVmArm.Vm.TableTerms.entryLabel, NativeRustcVmArm.Vm.TableTerms.code),
     (NativeRustcVmArm.Vm.TableWeights.entryLabel, NativeRustcVmArm.Vm.TableWeights.code),
     (NativeRustcVmArm.Vm.TableSumcheck.entryLabel, NativeRustcVmArm.Vm.TableSumcheck.code),
-    (NativeRustcVmArm.Vm.PublicInputPhase.entryLabel, NativeRustcVmArm.Vm.PublicInputPhase.code),
+    (NativeRustcVmArm.Vm.InputLimbs.entryLabel, NativeRustcVmArm.Vm.InputLimbs.code),
     (NativeRustcVmArm.Vm.TableColumnClaims.entryLabel, NativeRustcVmArm.Vm.TableColumnClaims.code),
     (NativeRustcVmArm.Vm.VerifyExecution.entryLabel, NativeRustcVmArm.Vm.VerifyExecution.code),
     (NativeRustcVmArm.Vm.Seed.entryLabel, NativeRustcVmArm.Vm.Seed.code),

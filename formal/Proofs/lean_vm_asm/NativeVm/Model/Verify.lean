@@ -19,10 +19,9 @@ computedBytecodeValue`), and the end check (`runProof`: the proof's bytes all re
 | 2 | `commitStack`, `readOod` (`Stack`) | `commitStack`, `readOod` |
 | 3 | `verifyBusBalance` (`Gkr`, `Bus`) | `verifyBusBalance` |
 | 4 | `tablePhase`, `tableColumnClaims` (`Tables`) | `tablePhase`, `tableColumnClaims` |
-| 5 | `publicInputPhase` (`PublicInput`) | `publicInputPhase` |
-| 6 | `keccakPhase` (`KeccakGkr`) | `keccakPhase`, `verifyKeccak` |
-| 7 | `ringSwitch`, `verifyStackedOpening` (`RingSwitch`, `Whir`) | `ringSwitch`, `verifyStackedOpening` |
-| 8 | `Program.evaluate` (`Program`) | `computedBytecodeValue` |
+| 5 | `keccakPhase` (`KeccakGkr`) | `keccakPhase`, `verifyKeccak` |
+| 6 | `ringSwitch`, `verifyStackedOpening` (`RingSwitch`, `Whir`) | `ringSwitch`, `verifyStackedOpening` |
+| 7 | `Program.evaluate` (`Program`) | `computedBytecodeValue` |
 -/
 
 @[expose] public section
@@ -45,21 +44,18 @@ def verifyExecution (program : Program) (publicInput : Vector UInt64 4) : VM Uni
   commitStack layout.stackLog layout.stackLanes logInverseRate
   let ood ← readOod layout.stackLog
   -- 3] the bus
-  let bus ← verifyBusBalance layout
+  let bus ← verifyBusBalance layout publicInput
   -- 4] the table sumcheck, and the tables' column claims
   let evaluations ← tablePhase layout bus
   let claims := bus.claims ++ tableColumnClaims evaluations
-  -- 5] the public input
-  let publicClaims ← publicInputPhase layout publicInput
-  let claims := claims ++ publicClaims
-  -- 6] KECCAK validity, by GKR over the rounds
+  -- 5] KECCAK validity, by GKR over the rounds
   let (keccakPoint, keccakSlices) ← keccakPhase layout evaluations
-  -- 7] ring switching, then one opening of the stack for every claim with a placement
+  -- 6] ring switching, then one opening of the stack for every claim with a placement
   let (target, coefficients) ← ringSwitch keccakSlices
   verifyStackedOpening layout.stackLog logInverseRate
     (#[ringSwitchClaim layout target keccakPoint coefficients] ++
       claims.filterMap (·.onStack layout) ++ #[ood])
-  -- 8] the bus's bytecode claim, last: a pass over the program
+  -- 7] the bus's bytecode claim, last: a pass over the program
   let value ← liftOpt (program.evaluate bus.bytecodePoint)
   require (value == bus.bytecodeValue)
 

@@ -30,15 +30,16 @@ as `vt_asm_totals`); every load reads inside the buffers `vtBufsB`.
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value
-open LeanVM.Guest.B1.Fwd LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Guest.B1.Fwd LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.EndToEnd.Complete (blockSel)
 
 @[expose] public section
 
 /-- `block_index_mle`'s honest words: the index MLE of the memory's and the bytecode's prefixes
-at the push side's memory and bytecode blocks. -/
-def vtIdxBufW (point : List E) (lm : ℕ) : List E := (List.range 167).map fun b ↦
-  if b = 1 then indexMle (point.take lm) else if b = 2 then indexMle (point.take 19) else 0
+at the push side's public-input, memory and bytecode blocks. -/
+def vtIdxBufW (point : List E) (lm : ℕ) : List E := (List.range 169).map fun b ↦
+  if b = 1 then indexMle (point.take 1) else if b = 2 then indexMle (point.take lm)
+  else if b = 3 then indexMle (point.take 19) else 0
 
 /-- The honest data of the bus sides. -/
 structure VtBIn where
@@ -59,13 +60,16 @@ structure VtBIn where
   leaves : List E
   /-- The guest's bytecode. -/
   bc : List K
+  /-- The public input. -/
+  pi : Digest256
 
 /-- The buffers the bus sides read and write: the cursor (the framework's words and the bytecode's
-value), `fp_w`, `claim_pool`, `block_index_mle`, `gkr_leaves`. -/
+value), `fp_w`, `claim_pool`, `block_index_mle`, `gkr_leaves`, the point `zeta`. -/
 def vtBufsBIdx : List (ℕ × ℕ) :=
   [(0, 13), (val% «verify_tables» "cursor@1", 6), (val% «verify_tables» "fp_w", 16),
   (val% «verify_tables» "claim_pool", 5),
-    (val% «verify_tables» "block_index_mle", 167), (val% «verify_tables» "gkr_leaves", 3)]
+    (val% «verify_tables» "block_index_mle", 169), (val% «verify_tables» "gkr_leaves", 3),
+    (val% «verify_tables» "zeta", 1)]
 
 /-- The buffers, as pointers and lengths. -/
 def vtBufsB (σ : Val) : List (E × ℕ) := vtBufsBIdx.map fun q ↦ (σ (.n q.1), q.2)
@@ -77,6 +81,9 @@ structure VtBHyp (rd : Reader) (wo : ℕ → E) (args : List E) (D : VtBIn) : Pr
   hml : D.point.length < 33
   hlmμ : D.lm ≤ D.point.length
   h19 : 19 ≤ D.point.length
+  h1p : 1 ≤ D.point.length
+  /-- The public input's two words. -/
+  hpi : (args.getD 2 0, args.getD 3 0) = digestHalves D.pi
   hr : D.rows.length = 6
   hτμ : ∀ t < 6, vtHt D.rows t ≤ D.point.length
   hmu : args.getD 5 0 = gen ^ D.point.length
@@ -95,9 +102,9 @@ structure VtBHyp (rd : Reader) (wo : ℕ → E) (args : List E) (D : VtBIn) : Pr
   /-- The earlier statements' values (`vtS_complete`). -/
   ekb : ∀ i < 8, vtσ rd wo args (.n ((val% «verify_tables» "kb[0]") + i)) = gen ^ ([0,
   D.lm] ++ vtTauList (vtHt D.rows)).getD i 0
-  eoP : ∀ x < 59, vtσ rd wo args (.n (vtBoffV x)) =
+  eoP : ∀ x < 60, vtσ rd wo args (.n (vtBoffV x)) =
     gen ^ (stackOffsets (vtSizesP D.lm (vtHt D.rows))).1.getD x 0
-  eoC : ∀ x < 49, vtσ rd wo args (.n (vtBoffV (118 + x))) =
+  eoC : ∀ x < 49, vtσ rd wo args (.n (vtBoffV (120 + x))) =
     gen ^ (stackOffsets (vtSizesC (vtHt D.rows))).1.getD x 0
   eSh : ∀ t < 6, vtσ rd wo args (.n (vtShLen t)) = gen ^ (D.point.length - vtHt D.rows t)
   e699 : vtσ rd wo args (.n (val% «verify_tables» "zeta1")) = wo (val% «verify_tables» "zeta1")
@@ -116,29 +123,30 @@ structure VtBHyp (rd : Reader) (wo : ℕ → E) (args : List E) (D : VtBIn) : Pr
   hfitP : ((vtSizesP D.lm (vtHt D.rows)).map (2 ^ ·)).sum ≤ 2 ^ D.point.length
   hfitC : ((vtSizesC (vtHt D.rows)).map (2 ^ ·)).sum ≤ 2 ^ D.point.length
   /-- The offsets' bits and digits at the hinted buffers. -/
-  hbitsF : ∀ b < 3, ReadsAt rd (wo (vtFwW b + 6))
+  hbitsF : ∀ b < 4, ReadsAt rd (wo (vtFwW b + 6))
     (offBits ((stackOffsets (vtSizesP D.lm (vtHt D.rows))).1.getD b 0))
   hdigP : ∀ i < 56, ReadsAt rd (wo (vtPushSel.getD i default).2.2.1)
-    (offDigits ((stackOffsets (vtSizesP D.lm (vtHt D.rows))).1.getD (3 + i) 0)
+    (offDigits ((stackOffsets (vtSizesP D.lm (vtHt D.rows))).1.getD (4 + i) 0)
       (vtHt D.rows (vtPushSel.getD i default).2.2.2.1))
   hdigC : ∀ i < 49, ReadsAt rd (wo (vtCountSel.getD i default).2.2.1)
     (offDigits ((stackOffsets (vtSizesC (vtHt D.rows))).1.getD i 0)
       (vtHt D.rows (vtCountSel.getD i default).2.2.2.1))
   /-- The callees' returns. -/
-  hwF : ∀ b < 3, wo (vtFwW b + 10) =
+  hwF : ∀ b < 4, wo (vtFwW b + 10) =
       blockSel (vtSizesP D.lm (vtHt D.rows)) D.point.length b D.point ∧
     wo (vtFwW b + 11) = gen ^ (stackOffsets (vtSizesP D.lm (vtHt D.rows))).1.getD b 0
   hwP : ∀ i < 56, wo (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1) =
-      blockSel (vtSizesP D.lm (vtHt D.rows)) D.point.length (3 + i) D.point ∧
+      blockSel (vtSizesP D.lm (vtHt D.rows)) D.point.length (4 + i) D.point ∧
     wo (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1 + 1) =
-      gen ^ (stackOffsets (vtSizesP D.lm (vtHt D.rows))).1.getD (3 + i) 0
+      gen ^ (stackOffsets (vtSizesP D.lm (vtHt D.rows))).1.getD (4 + i) 0
   hwC : ∀ i < 49, wo (vtSelE (vtCountSel.getD i default).2.2.1
       (vtCountSel.getD i default).2.2.2.1) =
       blockSel (vtSizesC (vtHt D.rows)) D.point.length i D.point ∧
     wo (vtSelE (vtCountSel.getD i default).2.2.1 (vtCountSel.getD i default).2.2.2.1 + 1) =
       gen ^ (stackOffsets (vtSizesC (vtHt D.rows))).1.getD i 0
-  hwI : wo (val% «verify_tables» "coord_val@1") = indexMle (D.point.take D.lm) ∧ wo
-    (val% «verify_tables» "coord_val@2") = indexMle (D.point.take 19)
+  hwI : wo (val% «verify_tables» "coord_val@1") = indexMle (D.point.take 1) ∧
+    wo (val% «verify_tables» "coord_val@6") = indexMle (D.point.take D.lm) ∧
+    wo (val% «verify_tables» "coord_val@2") = indexMle (D.point.take 19)
   /-- The bytecode's size. -/
   hbc : D.bc.length = 2 ^ 23
 

@@ -115,7 +115,7 @@ def termBases (bs : List ℕ) (sqE e pb pb1 : ℕ) : TermBases :=
 
 /-- The terminal's arguments at its bases. -/
 noncomputable def termArgsH (B : TermBases) : List E :=
-  termArgs B S.H.rm (gen ^ S.d) (gen ^ S.nT) (gen ^ S.logMem) (gen ^ S.τ) S.lam S.w.inner
+  termArgs B (gen ^ S.d) (gen ^ S.nT) (gen ^ S.τ) S.lam S.w.inner
     S.w.residual S.w.target (gen ^ max 16 (log2Ceil (Tables.stackTotal S.kappas)))
 
 private theorem ctab_len : S.ctab.length = 64 := by
@@ -155,7 +155,7 @@ theorem termPre (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ)
   simp only [TermPre, ChildSegs.termArgsH, termArgs, termBases]
   rw [S.layout_logMemory, S.layout_heights]
   refine ⟨hct, hP, committed_lt32 (Tables.columnKappas_length _ _ _) (S.stackTotal_le hbl), ?_, ?_, S.hmu32,
-    S.hlm1, (S.h30.trans (by norm_num)), ?_, heights_length6 S.rowsN S.hrowsL, hhs, by trivial,
+    ?_, heights_length6 S.rowsN S.hrowsL, hhs,
     by rw [ChildSegs.τ, S.layout_heights], mK, gTabs_of_exp hexp, by trivial,
     by rw [S.kc_point_length, ChildSegs.τ, S.layout_heights], mV, S.ctab_len, mT, hwl, ?_, ?_,
     S.oodZ_length, mO, by rw [hsl]⟩
@@ -203,7 +203,7 @@ theorem term_via (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ) (sqE : ℕ) (a
     rw [@ite_pos' _ _ (Classical.propDecidable _) _ _ hok]
   obtain ⟨⟨e10, e11, e134, e135, e291, -, hL3⟩, ⟨pb, pb1, -, hL14⟩⟩ := hok
   have hargs : ((S.honQ bs sqE a).term pv).args = S.termArgsH (termBases bs sqE e291 pb pb1) := by
-    show termArgs (ChildSegs.termB bs sqE pv) _ _ _ _ _ _ _ _ _ _ = _
+    show termArgs (ChildSegs.termB bs sqE pv) _ _ _ _ _ _ _ _ = _
     simp only [ChildSegs.termB, ChildSegs.termBs, hL3, hL14]
     rfl
   rw [hLin, hargs, hL3, hL14]
@@ -256,16 +256,16 @@ theorem term_via (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ) (sqE : ℕ) (a
 exact at every node; skipped, its tail frame within that bound. -/
 theorem term_kidOk {fs : FnId → ℕ} {cert : FnId → V → ℕ} (hbl : bytecode.length = 2 ^ 23) {κ : ℕ} (hκ : 6 ≤ κ)
     (W : VsWordsOs fs) (bs : List ℕ) (sqE : ℕ) (a : ℕ × ℕ × ℕ) :
-    KidOk fs cert κ (S.honQ bs sqE a).term (termBound fs W.Beqc W.K15 W.Bcs W.Brs)
+    KidOk fs cert κ (S.honQ bs sqE a).term (termBound fs W.Beqc W.Bcs W.Brs)
       (fun rd t ↦ (∀ op, Budget.WeighsLe coreProgram (W.ωv op) (termWB W.toVsWords op) t) ∧
         t.Every (ExactAt coreProgram rd)) := fun pv ↦
   ⟨fun ht ↦ S.term_via hbl bs sqE a pv ht (fun f L as O ↦ CompleteAtDTBR fs cert κ f L as O
       (fun rd t ↦ (∀ op, Budget.WeighsLe coreProgram (W.ωv op) (termWB W.toVsWords op) t) ∧
         t.Every (ExactAt coreProgram rd))
-      (termBound fs W.Beqc W.K15 W.Bcs W.Brs)) fun Lin B hpre hreg ↦
+      (termBound fs W.Beqc W.Bcs W.Brs)) fun Lin B hpre hreg ↦
     check_opening_terminal_completeAtBWE κ hκ B Lin (nc := S.nT) (by have := S.nT_le hbl; omega) rfl
-      (fun rd _ hm ↦ hpre rd hm) hreg (S.bus_point_le34 hbl) S.fin W.hEqc W.hL15 W.hCsF
-      W.hrs W.ωv W.Weqc W.W15 W.Wst W.Wcs W.Wrsw W.hEqcW W.hStW W.hCsW W.h15W W.hrswW,
+      (fun rd _ hm ↦ hpre rd hm) hreg (S.bus_point_le34 hbl) S.fin W.hEqc W.hCsF
+      W.hrs W.ωv W.Weqc W.Wst W.Wcs W.Wrsw W.hEqcW W.hStW W.hCsW W.hrswW,
     fun _ ↦ (W.htl fn_idx% «check_opening_terminal»).trans (by unfold termBound; omega)⟩
 
 end ChildSegs

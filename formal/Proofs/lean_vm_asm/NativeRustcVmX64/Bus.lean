@@ -3,6 +3,7 @@ module
 public import NativeRustcVmX64.Bus.Fingerprints
 public import NativeRustcVmX64.Bus.BlockForm
 public import NativeRustcVmX64.Bus.BusLayout
+public import NativeRustcVmX64.Bus.InputLimbs
 
 /-!
 # `bus.rs` on x86-64: the finished contracts
@@ -22,3 +23,7 @@ from its callees' contracts; the guards check they use Lean's three axioms only.
 /-- info: 'NativeRustcVmX64.Bus.BusLayout.busLayout_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms NativeRustcVmX64.Bus.BusLayout.busLayout_spec
+
+/-- info: 'NativeRustcVmX64.Bus.InputLimbs.inputLimbs_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms NativeRustcVmX64.Bus.InputLimbs.inputLimbs_spec

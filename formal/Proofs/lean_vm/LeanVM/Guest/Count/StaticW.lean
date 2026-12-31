@@ -2,8 +2,9 @@
   LeanVM.Guest.Count.StaticW
 
   The instruction counts of `verify_tables`' and `check_opening_terminal`'s statically bounded
-  callees, `verify_tables_loop0`, `shared_selector_tables_loop0` and `check_opening_terminal_loop0`, by index, read off the `W` count certificates
-  (`Memory/GuestCnt`), per opcode at `Deployed.ωArm Deployed.xmssArmC op`.
+  callees and of the loops `verify_tables_loop0` and `shared_selector_tables_loop0`, by index, read
+  off the `W` count certificates (`Memory/GuestCnt`), per opcode at
+  `Deployed.ωArm Deployed.xmssArmC op`.
 -/
 
 module

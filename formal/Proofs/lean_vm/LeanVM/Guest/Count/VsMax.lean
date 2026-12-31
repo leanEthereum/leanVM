@@ -42,9 +42,9 @@ theorem vkBound_eq : B1.VerifySub.vkBound = vkBoundV := vkBoundV_eq
 
 /-- The terminal's bound, at the lookups by index. -/
 kernel_lit termBoundV : ℕ :=
-  B1.VerifySub.termBound fsFast vsWords.Beqc vsWords.K15 vsWords.Bcs vsWords.Brs
+  B1.VerifySub.termBound fsFast vsWords.Beqc vsWords.Bcs vsWords.Brs
 
-theorem termBound_eq : B1.VerifySub.termBound Deployed.fs vsWords.Beqc vsWords.K15 vsWords.Bcs vsWords.Brs =
+theorem termBound_eq : B1.VerifySub.termBound Deployed.fs vsWords.Beqc vsWords.Bcs vsWords.Brs =
     termBoundV := by
   rw [← termBoundV_eq, fsFast_eq]
 

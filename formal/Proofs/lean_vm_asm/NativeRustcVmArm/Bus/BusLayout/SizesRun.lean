@@ -7,8 +7,8 @@ public import NativeRustcVmArm.Bus.BusLayout.Heights
 # `bus_layout`: from the entry to the sizes
 
 `sizes_run`: the prologue `b0` and `memset` of the sizes; `b1` the sizes' count; the framework's
-sizes (`b2`-`b4`, `fw_step`, at most three); `b5` the loop's registers (`from_b5`); the heights'
-loop (`loop_step`) to `.LBusLayout_8` (`Done`).
+sizes (`b2`-`b5`, `fw_step`, at most four); `b6` the loop's registers (`from_b5`); the heights'
+loop (`loop_step`) to `.LBusLayout_9` (`Done`).
 -/
 
 namespace NativeRustcVmArm.Bus.BusLayout
@@ -20,7 +20,7 @@ open NativeRustcVm (wordOf wordsOf WordAt WordsAt)
 
 public section
 
-/-- Between `b1` and `b5`: `j` framework sizes written. -/
+/-- Between `b1` and `b6`: `j` framework sizes written. -/
 structure FwInv (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : MachineData) (j : Nat)
     (st : MachineData) : Prop where
   fr : Frm m0 st
@@ -32,7 +32,7 @@ structure FwInv (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : Machine
 
 /-- A framework-size block's environment: the frame, the first `j + 1` framework sizes. -/
 abbrev envW (st m0 : MachineData) (j : Nat) : Env :=
-  Env.ofMachine st [(fb m0, 2000), (m0.regs.X1.toBitVec, 8 * (j + 1))]
+  Env.ofMachine st [(fb m0, 2032), (m0.regs.X1.toBitVec, 8 * (j + 1))]
 
 section
 variable [Host] {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 st : MachineData}
@@ -53,7 +53,7 @@ theorem fw_match (hpre : BusLayoutPre L bl m0) (hI : FwInv L bl m0 j st) :
   have h := Bus.match_frame2 (r := .X25) (n := 8 * (j + 1)) hpre.1 (by decide) rfl hI.fr.sp
   rwa [hI.regs.x25] at h
 
-/-- **A framework size written** (`b2`, `b3`, `b4`). -/
+/-- **A framework size written** (`b2`, `b3`, `b4`, `b5`). -/
 theorem fw_step (hpre : BusLayoutPre L bl m0) (hI : FwInv L bl m0 j st) (hj : j < nf m0)
     {S' : SState} {st' : MachineData} (hm' : Match (envW st m0 j) S' st')
     (hsp' : S'.sp = .ptr 0 0)
@@ -77,15 +77,15 @@ end
 
 variable [Host] {k : Nat}
 
-/-- **From `b5`**: the loop's registers, then the heights' loop to `.LBusLayout_8`. -/
+/-- **From `b6`**: the loop's registers, then the heights' loop to `.LBusLayout_9`. -/
 theorem from_b5 (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data.Block}
     {m0 : MachineData} (hpre : BusLayoutPre L bl m0) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b5Offset)) (hI : FwInv L bl m0 (nf m0) st.data) :
+    (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b6Offset)) (hI : FwInv L bl m0 (nf m0) st.data) :
     Eventually (step1 Host.exe) (Done L bl m0 k) st := by
   have hbl1 : 1 ≤ bl.length := hpre.2.2.2.2.1
   have hx4 : m0.regs.X4.toNat = bl.length := hpre.2.2.2.2.2.2.1
   have hn54 := pre_n hpre
-  refine exec_at (infix_of b5_in_code (by simp [b5]) hp) run_b5 (Env.wf_nil _) hpc (match_nil _)
+  refine exec_at (infix_of b6_in_code (by simp [b6]) hp) run_b6 (Env.wf_nil _) hpc (match_nil _)
     fun st1 hm1 hpc1 ↦ ?_
   have hfr1 : Frm m0 st1.data := Fr.ofBlock hI.fr (match_nil _) hm1 (Env.wf_nil _) rfl rfl rfl
     (ofBlock_keep (by decide))
@@ -94,7 +94,7 @@ theorem from_b5 (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
   have h8 := hm1.regs .X8 _ rfl
   have h9 := hm1.regs .X9 _ rfl
   simp only [PcOk] at hpc1
-  rw [lbl_6 hp] at hpc1
+  rw [lbl_7 hp] at hpc1
   have hL0 : LInv L bl m0 0 st1.data := by
     refine ⟨hfr1, hI.regs.keep fun r hr ↦ K r (by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hr ⊢
@@ -107,27 +107,27 @@ theorem from_b5 (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
       show (UnOp.apply (.ubfm 61 60) .W64 (st.data.regs.getXReg .X20).toBitVec).toNat = _
       rw [lsl3, UInt64.toNat_toBitVec, hI.regs.x20]
       show 8 * m0.regs.X2.toNat % 2 ^ 64 = 8 * (m0.regs.X2.toNat + 0)
-      have : m0.regs.X2.toNat ≤ 3 := hpre.2.1
+      have : m0.regs.X2.toNat ≤ 4 := hpre.2.1
       omega
     · rw [h9]
       sym_simp
       rw [Env.ofMachine_regs, hI.regs.x24]
-  refine Sym.loop (fun n st ↦ st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b7Offset) ∧ ∃ i, bl.length - i = n ∧
+  refine Sym.loop (fun n st ↦ st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b8Offset) ∧ ∃ i, bl.length - i = n ∧
     LInv L bl m0 i st.data) (fun n st ⟨hpc, i, hn, hL⟩ ↦ ?_) ⟨hpc1, 0, rfl, hL0⟩
   refine Eventually.mono (loop_step hp hpre hpc hL) fun st' h ↦ ?_
   rcases h with h | ⟨hpc', hL'⟩
   · exact Or.inl h
   · exact Or.inr ⟨bl.length - (i + 1), by have := hL.lt; omega, hpc', i + 1, rfl, hL'⟩
 
-/-- **The sizes**: from the entry to `.LBusLayout_8`. -/
+/-- **The sizes**: from the entry to `.LBusLayout_9`. -/
 theorem sizes_run (hp : Placed code k)
     (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost) {L : LayoutW}
     {bl : List NativeRustcVm.Data.Block} {m0 : MachineData} (hpre : BusLayoutPre L bl m0) :
     Eventually (step1 Host.exe) (Done L bl m0 k) ⟨m0, Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b0Offset)⟩ := by
   have hS := hpre.1
   have hN : busLayoutStack ≤ m0.regs.SP.toNat := hS.2.1
-  have hF : 2000 ≤ busLayoutStack := by decide
-  have hnf3 : nf m0 ≤ 3 := hpre.2.1
+  have hF : 2032 ≤ busLayoutStack := by decide
+  have hnf3 : nf m0 ≤ 4 := hpre.2.1
   have hx4 : m0.regs.X4.toNat = bl.length := hpre.2.2.2.2.2.2.1
   have hbl := pre_n hpre
   have hwf := Bus.wf_env0 hS hF
@@ -143,14 +143,14 @@ theorem sizes_run (hp : Placed code k)
   have e23 : st1.data.regs.getXReg .X23 = m0.regs.X3 := mov_reg (r' := .X3) hm1 rfl
   have e0 : st1.data.regs.X0.toBitVec = fa m0 8 := by
     rw [show st1.data.regs.X0 = st1.data.regs.getXReg .X0 from rfl, hm1.regs .X0 _ rfl]; rfl
-  have e2 : st1.data.regs.X2.toNat = 472 := by
+  have e2 : st1.data.regs.X2.toNat = 480 := by
     rw [show st1.data.regs.X2 = st1.data.regs.getXReg .X2 from rfl, ← UInt64.toNat_toBitVec,
       hm1.regs .X2 _ rfl]; rfl
-  have hfb : (fb m0).toNat = m0.regs.SP.toNat - 2000 := base_toNat (by omega)
+  have hfb : (fb m0).toNat = m0.regs.SP.toNat - 2032 := base_toNat (by omega)
   have hlt := m0.regs.SP.toNat_lt
   have h8 : (fa m0 8).toNat = (fb m0).toNat + 8 := NativeRustcVm.toNat_add_ofNat (by omega)
   -- `memset` of the sizes.
-  refine Fr.callW hfr1 keep_callee hms (W := InRange (fa m0 8) 472)
+  refine Fr.callW hfr1 keep_callee hms (W := InRange (fa m0 8) 480)
     (fun m' h ↦ ⟨by rw [← e0, ← e2]; exact h.2.2.1, h.2.2.2⟩)
     (fun q hq ↦ .inl (inRange_local hN hF (by omega) hq))
     (fun p hp' i hi ↦ slot_not_local (by omega) (by revert p; decide) (by
@@ -164,8 +164,8 @@ theorem sizes_run (hp : Placed code k)
   have hregs2 : Regs m0 m2 := hregs1.keep fun r hr ↦ K2 r (by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr ⊢
     rcases hr with rfl | rfl | rfl | rfl | rfl <;> simp)
-  -- `b1`: the sizes' count; no framework sizes: to `b5`.
-  have hwf2 := Bus.wf_frame (F := 2000) hS hF hfr2.kept
+  -- `b1`: the sizes' count; no framework sizes: to `b6`.
+  have hwf2 := Bus.wf_frame (F := 2032) hS hF hfr2.kept
   have hm2 := Bus.match_frame (m := m2) hS hF rfl hfr2.sp
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) run_b1 hwf2 rfl hm2
     fun st3 hm3 hpc3 ↦ ?_
@@ -185,13 +185,13 @@ theorem sizes_run (hp : Placed code k)
     rw [Env.ofMachine_regs, Env.ofMachine_regs, BitVec.toNat_add, UInt64.toNat_toBitVec,
       UInt64.toNat_toBitVec, K2 .X22 (by simp), e22, hregs2.x20, hx4]
     show (bl.length + m0.regs.X2.toNat) % 2 ^ 64 = m0.regs.X2.toNat + bl.length
-    have : m0.regs.X2.toNat ≤ 3 := hpre.2.1
+    have : m0.regs.X2.toNat ≤ 4 := hpre.2.1
     omega
   have hx20 : ∀ st : MachineData, Regs m0 st → (st.regs.getXReg .X20).toNat = nf m0 :=
     fun st h ↦ by rw [h.x20]
   obtain ⟨hpcT3, hpcF3⟩ := pc_of_cond hpc3
   by_cases h0 : nf m0 = 0
-  · refine from_b5 hp hpre ((hpcT3 ?_).trans (lbl_4 hp)) (h0 ▸ hI0)
+  · refine from_b5 hp hpre ((hpcT3 ?_).trans (lbl_5 hp)) (h0 ▸ hI0)
     rw [eval_eq_lit _ _ _ .X20 (by decide), hx20 _ hregs2, h0]; rfl
   have hpc3 := hpcF3 (by rw [eval_eq_lit _ _ _ .X20 (by decide), hx20 _ hregs2]; simp [h0])
   -- `b2`: framework size `0`.
@@ -201,7 +201,7 @@ theorem sizes_run (hp : Placed code k)
     (by decide)
   obtain ⟨hpcT4, hpcF4⟩ := pc_of_cond hpc4
   by_cases h1 : nf m0 = 1
-  · refine from_b5 hp hpre ((hpcT4 ?_).trans (lbl_4 hp)) (h1 ▸ hI1)
+  · refine from_b5 hp hpre ((hpcT4 ?_).trans (lbl_5 hp)) (h1 ▸ hI1)
     rw [eval_eq_lit _ _ _ .X20 (by decide), hx20 _ hI0.regs, h1]; rfl
   have hpc4 := hpcF4 (by rw [eval_eq_lit _ _ _ .X20 (by decide), hx20 _ hI0.regs]; simp [h1])
   -- `b3`: framework size `1`.
@@ -211,16 +211,26 @@ theorem sizes_run (hp : Placed code k)
     (by decide)
   obtain ⟨hpcT5, hpcF5⟩ := pc_of_cond hpc5
   by_cases h2 : nf m0 = 2
-  · refine from_b5 hp hpre ((hpcT5 ?_).trans (lbl_4 hp)) (h2 ▸ hI2)
+  · refine from_b5 hp hpre ((hpcT5 ?_).trans (lbl_5 hp)) (h2 ▸ hI2)
     rw [eval_eq_lit _ _ _ .X20 (by decide), hx20 _ hI1.regs, h2]; rfl
   have hpc5 := hpcF5 (by rw [eval_eq_lit _ _ _ .X20 (by decide), hx20 _ hI1.regs]; simp [h2])
-  -- `b4`: framework size `2`, then `b5`.
+  -- `b4`: framework size `2`.
   refine exec_at (infix_of b4_in_code (by simp [b4]) hp) run_b4 (fw_wf hpre hI2 (by omega)) hpc5
     (fw_match hpre hI2) fun st6 hm6 hpc6 ↦ ?_
   have hI3 := fw_step hpre hI2 (by omega) hm6 rfl (ofBlock_keep (by decide)) rfl (by decide)
     (by decide)
-  simp only [PcOk] at hpc6
-  exact from_b5 hp hpre hpc6 (show nf m0 = 3 by omega ▸ hI3)
+  obtain ⟨hpcT6, hpcF6⟩ := pc_of_cond hpc6
+  by_cases h3 : nf m0 = 3
+  · refine from_b5 hp hpre ((hpcT6 ?_).trans (lbl_5 hp)) (h3 ▸ hI3)
+    rw [eval_eq_lit _ _ _ .X20 (by decide), hx20 _ hI2.regs, h3]; rfl
+  have hpc6 := hpcF6 (by rw [eval_eq_lit _ _ _ .X20 (by decide), hx20 _ hI2.regs]; simp [h3])
+  -- `b5`: framework size `3`, then `b6`.
+  refine exec_at (infix_of b5_in_code (by simp [b5]) hp) run_b5 (fw_wf hpre hI3 (by omega)) hpc6
+    (fw_match hpre hI3) fun st7 hm7 hpc7 ↦ ?_
+  have hI4 := fw_step hpre hI3 (by omega) hm7 rfl (ofBlock_keep (by decide)) rfl (by decide)
+    (by decide)
+  simp only [PcOk] at hpc7
+  exact from_b5 hp hpre hpc7 (show nf m0 = 4 by omega ▸ hI4)
 
 end
 

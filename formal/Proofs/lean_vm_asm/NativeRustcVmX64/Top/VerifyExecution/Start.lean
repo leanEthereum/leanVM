@@ -181,7 +181,7 @@ theorem readSizes (hp : Placed code k)
     cases r.isSome <;> rfl
   simp only [PcOk, hc] at hpc3
   cases r with
-  | none => exact fail hp g h3 (hpc3.trans (lbl_13 hp))
+  | none => exact fail hp g h3 (hpc3.trans (lbl_12 hp))
   | some p =>
     obtain ⟨⟨L, rate⟩, s'⟩ := p
     have hpc : st3.pc = Host.addrOf (k + b2Offset) := by

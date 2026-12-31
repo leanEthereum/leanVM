@@ -73,7 +73,7 @@ noncomputable def vsBsWith {fs : FnId → ℕ} (W : VsWordsOs fs) (Bvk os : ℕ)
     armMax W.Kst squeezeNames, Tables.vbgMax fs W.vbg, Tables.vtMax fs W.vt,
     32 * W.Krho + fs fn_idx% «verify_sub_loop0», W.Kst fn_idx% «keccak_claims», Bvk,
     fs fn_idx% «ring_switch_target» + rstBufs + W.B14, os,
-    termBound fs W.Beqc W.K15 W.Bcs W.Brs]
+    termBound fs W.Beqc W.Bcs W.Brs]
 
 /-- **The callees' bounds at one stack log**: `open_stacked`'s at the arm of `μ`, whatever the
 rate `r`. -/

@@ -17,11 +17,11 @@ public section
 variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
   {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData} {k : Nat}
 
-private abbrev cutT : Sym := .load 2 72 8
+private abbrev cutT : Sym := .load 2 88 8
 private abbrev cmpT : SBool := .cmp .ult .W64 (.reg .r14) cutT
 private abbrev lenT : Sym := .ite cmpT (.reg .r8) (.bin .sub .W64 (.reg .r14) cutT)
 private abbrev idxT : Sym := .ite (.not (.cmp .ult .W64 cutT (.lit 64))) (.reg .r8)
-  (.bin .shr .W64 (.load 2 80 8) cutT)
+  (.bin .shr .W64 (.load 2 96 8) cutT)
 private abbrev ptrT : Sym := .ite cmpT (.reg .r10) (.bin .add .W64 (.reg .r11)
   (.bin .mul .W64 (.bin .add .W64 cutT (.bin .mul .W64 cutT (.lit 2))) (.lit 8)))
 
@@ -62,11 +62,11 @@ theorem turnA (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hjS : j < SL.tables.size := by omega
   have hpl := tb_place h hjS
   let pl := off (stackArg m0 1) (16 * j)
-  have hb : 16 * j + 88 ≤ busLayoutBytes := by
-    change 16 * j + 88 ≤ 72 + 16 * maxBlocks
+  have hb : 16 * j + 104 ≤ busLayoutBytes := by
+    change 16 * j + 104 ≤ 88 + 16 * maxBlocks
     omega
-  have hplIn : In m0 pl 88 := In.sub h.slIn hb (by decide)
-  let rest := [(rspOf m0 + 8#64, 80), (pl, 88)]
+  have hplIn : In m0 pl 104 := In.sub h.slIn hb (by decide)
+  let rest := [(rspOf m0 + 8#64, 80), (pl, 104)]
   let ret := (Host.addrOf (k + b13Offset + b13.length)).toBitVec
   let e := envRo m0 m rest ret
   have hwf : e.WFRo := wfRo h hst.fr.kept fun p hp ↦ by
@@ -75,20 +75,20 @@ theorem turnA (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     · exact h.argsIn.1
     · exact hplIn.1
   have hl0 : e.load 1 8 8 = stackArg m0 1 := St.arg h hst (fun _ q ↦ q) (i := 1) (by decide)
-  have hl72 : e.load 2 72 8 = BitVec.ofNat 64 (tpl SL j).variableCount :=
-    St.load h hst (fun _ q ↦ q) h.slIn (r := 2) (j := 16 * j) rfl (o' := 72)
-      (by omega) (by rw [show 16*j+72 = 72+16*j by omega]; exact hpl.2.2.1)
-  have hl80 : e.load 2 80 8 = BitVec.ofNat 64 (tpl SL j).index :=
-    St.load h hst (fun _ q ↦ q) h.slIn (r := 2) (j := 16 * j) rfl (o' := 80)
+  have hl72 : e.load 2 88 8 = BitVec.ofNat 64 (tpl SL j).variableCount :=
+    St.load h hst (fun _ q ↦ q) h.slIn (r := 2) (j := 16 * j) rfl (o' := 88)
+      (by omega) (by rw [show 16*j+88 = 88+16*j by omega]; exact hpl.2.2.1)
+  have hl80 : e.load 2 96 8 = BitVec.ofNat 64 (tpl SL j).index :=
+    St.load h hst (fun _ q ↦ q) h.slIn (r := 2) (j := 16 * j) rfl (o' := 96)
       hb
-      (by rw [show 16 * j + 80 = 72 + 16 * j + 8 by omega, ← off_off]; exact hpl.2.2.2)
+      (by rw [show 16 * j + 96 = 88 + 16 * j + 8 by omega, ← off_off]; exact hpl.2.2.2)
   have hr15 := hst.hd.reg (r := .r15) (i := 9) (by decide)
   have hm : Match e placeS m :=
     St.mt hst ⟨rfl, rfl, rfl, trivial⟩ trivial trivial (allOf_append argAliases_ok ⟨by
       change BinOp.apply .add .W64 (e.load 1 8 8) (m.regs.get64 .r15) = pl + 0#64
       rw [table_add64, hl0, hr15, BitVec.add_zero]
       rfl, trivial⟩)
-  refine St.run h (rest := rest) (sz := [296, 80, 88]) (ret := ret) (vs := fun _ ↦ 0)
+  refine St.run h (rest := rest) (sz := [296, 80, 104]) (ret := ret) (vs := fun _ ↦ 0)
     (o' := 0) rfl
     (infix_of b13_in_code (by simp [b13]) hp) run_b13 (fun _ _ ↦ rfl) hst.fr hst.same
     (hst.hd.reg0 (by decide) rfl) (by decide) hwf hm (by decide) (by decide)
@@ -105,8 +105,8 @@ theorem turnA (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     rw [eval_select_count hz, hn, show cutT.eval e = _ from hl72, table_u64 hpl.1]
   have hsidx : (idxT.eval e).toNat = (tpl SL j).index >>> (tpl SL j).variableCount := by
     change ((Sym.ite (ult cutT (.lit 64)).not (.reg .r8)
-      (.bin .shr .W64 (.load 2 80 8) cutT)).eval e).toNat = _
-    rw [eval_select_shift hz, show cutT.eval e = _ from hl72, show (Sym.load 2 80 8).eval e = _ from hl80,
+      (.bin .shr .W64 (.load 2 96 8) cutT)).eval e).toNat = _
+    rw [eval_select_shift hz, show cutT.eval e = _ from hl72, show (Sym.load 2 96 8).eval e = _ from hl80,
       table_u64 hpl.1, table_u64 hpl.2.1]
   have hsi : (reg st.data .rsi).toNat = _ := (congrArg BitVec.toNat (hm'.regs .rsi lenT rfl)).trans hslen
   have hdx : (reg st.data .rdx).toNat = _ := (congrArg BitVec.toNat (hm'.regs .rdx idxT rfl)).trans hsidx

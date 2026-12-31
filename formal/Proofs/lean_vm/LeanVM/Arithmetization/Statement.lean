@@ -36,8 +36,7 @@ is transcribed: the caps (`crates/verifier/src/lib.rs` and
 `crates/verifier/src/layout.rs`, the
 announcement checks of `walk` and `build_layout`, which replace `read_public` of `a386121f`;
 §6.2 "Instance caps", `06-bus-interactions.tex`), the nonzero count product (§6.2 "The count
-product"; `cpu/layout.rs`, the count channel of the six tables' read-count columns), the public words against the committed memory (§8.2,
-`08-end-to-end-protocol.tex`), the public parts of the bus the verifier forms itself, the
+product"; `cpu/layout.rs`, the count channel of the six tables' read-count columns), the public parts of the bus the verifier forms itself, the
 index column and the program's share of the bytecode blocks (§8.6; §6.5,
 `06-bus-interactions.tex`), and the `KECCAK` validity the verifier establishes outside the bus
 (`verifier/src/lib.rs`). This file is the accept relation of
@@ -137,10 +136,9 @@ proofs project the conjunct they consume by name. Its `constraints` field is Cle
 the `JUMP` and `KECCAK` tables emit assertions (`tables.rs`; the other components and the
 verifier have none), so the field reduces to the `JUMP` residuals on every `JUMP` row and the
 `KECCAK` constraints on every `KECCAK` row.
-The `public_input_eq` field is read by no component: the lanes bind the run through
-`word0_eq` and `word1_eq`, the two public words at `g^0` and `g^1` of the image the data
-names (§8.2, the evaluation claim against the committed memory; spelled as
-`HoldsPublicInput` spells it, through `MemoryImage.read`).
+The `public_input_eq` field fixes what the verifier component reads: its two memory reads carry
+the public input's words (`sec:memchan`), so the memory balance binds the image's cells `g^0` and
+`g^1` to them (`Soundness.MemChannel`, `input_reads_sound`).
 
 **The trace.** `AssignmentRepresents w t` says what a witness of `SatisfiedBy` is a witness
 of: the image the data names is the trace's (`κ_eq`, `image_eq`; `assignmentRepresents_image`
@@ -176,8 +174,8 @@ are proved in `LeanVM.Arithmetization.Soundness` (`mem_channel_sound`,
   and the bytecode block's fixed columns, which pin the block's public columns to it
   (`BytecodeRowsAreTheProgram prog`, a theorem). `log_mem` enters through the memory block's
   height; the prover data is derived, never chosen.
-* The public words are not on the bus (§8.2): `word0_eq` and `word1_eq` read the image the
-  data names, as `HoldsPublicInput` reads the trace's.
+* The public words are on the memory channel: the verifier's two reads, so the statement needs no
+  conjunct on the image for them.
 * The state pull carries no guarantee: `AssignmentRepresents` claims the
   run's steps are rows, and nothing about the rows that are not.
 -/
@@ -375,12 +373,11 @@ def KeccakTableValid (w : EnsembleWitness (leanIsaEnsemble prog κ)) : Prop :=
 at `2^κ` words: the relation the proof system proves and extracts (issue #13). `constraints` is
 Clean's, with the fixed columns and the derived prover data in the witness itself; the three
 balances are `BalancedPair`; `counts_nonzero` and `caps` are the verifier's checks;
-`keccak_valid` is the Keccak reduction's; the two words are §8.2's evaluation claim against the
-committed memory. -/
+`keccak_valid` is the Keccak reduction's. -/
 structure SatisfiedBy (prog : LeanIsaProgram) (input : PublicInput)
     (w : EnsembleWitness (leanIsaEnsemble prog κ)) : Prop where
-  /-- The public input is the run's: the four lanes (`PublicIO`). No component reads them; the
-  run is bound to them by `word0_eq` and `word1_eq`. -/
+  /-- The public input is the run's: the four lanes (`PublicIO`), which the verifier's two memory
+  reads carry. -/
   public_input_eq : w.publicInput = PublicIO.ofInput input
   /-- Every component's constraints hold on every row (Clean): the `JUMP` residuals and the
   `KECCAK` constraints, the other components having none. -/
@@ -397,10 +394,6 @@ structure SatisfiedBy (prog : LeanIsaProgram) (input : PublicInput)
   caps : Caps w
   /-- The `KECCAK` table is valid. -/
   keccak_valid : KeccakTableValid w
-  /-- The first word of the image is `input₀ + input₁·y` (§8.2). -/
-  word0_eq : (imageOf w.data).2.read (addressOfIndex 0) = some input.word0
-  /-- The second word of the image is `input₂ + input₃·y` (§8.2). -/
-  word1_eq : (imageOf w.data).2.read (addressOfIndex 1) = some input.word1
 
 /-! ## The trace a witness represents -/
 

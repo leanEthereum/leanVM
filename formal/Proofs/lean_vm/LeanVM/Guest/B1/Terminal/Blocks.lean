@@ -48,13 +48,11 @@ theorem eq_valOf {p : E} {k : ℕ} {w : E} (h : LoadHolds rd p k w) : w = valOf 
 def cLow (e : ℕ → ℕ) (j : ℕ) : ℕ := e (claimKappaSrc j) + claimKappaAdj j
 
 /-- Claim `j`'s term of the sum at the power `L`: the chain's value at `zeta_eq_chain` or
-`chi_eq_chain` at its low length or the public input's chain value (`pi_eq`), and the column's
-selector. -/
+`chi_eq_chain` at its low length, and the column's selector. -/
 noncomputable def claimTerm (rd : Reader) (σ : Val) (e : ℕ → ℕ) (L : E) (j : ℕ) : E :=
   match termKind j with
   | 0 => L * valOf rd (σ (.n (val% «check_opening_terminal» "zeta_eq_chain"))) (cLow e j) * σ (.n (selV (termCol j)))
   | 1 => L * valOf rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain"))) (cLow e j) * σ (.n (selV (termCol j)))
-  | 2 => L * σ (.n (val% «check_opening_terminal» "pi_eq")) * σ (.n (selV (termCol j)))
   | _ => 0
 
 /-- **A low length**: `kb[src]·g^adj`. -/
@@ -81,14 +79,6 @@ theorem zrT_sound {ch kr sel lr r acc n : ℕ} {L : E} (hkr : σ (.n kr) = gen ^
   obtain ⟨e0, l1, e2, e3, e4, e5, hn⟩ := h
   rw [e0, hkr, loadHolds_mul_gen_pow, Nat.add_zero] at l1
   exact ⟨by rw [e4, e3, e2, hl, valOf_eq l1], by rw [e5, hl], hn⟩
-
-theorem pT_sound {sel lr r acc : ℕ} {L : E} (hl : σ (.n lr) = L) {next : Prop}
-    {kret : List E → Prop} (h : Stmt.HoldsList C rd σ (pT sel lr r acc) next kret) :
-    σ (.n (r + 2)) = σ (.n acc) + L * σ (.n (val% «check_opening_terminal» "pi_eq")) * σ (.n sel) ∧
-      σ (.n (r + 3)) = L * σ (.n (val% «check_opening_terminal» "lam_cl")) ∧ next := by
-  simp only [pT, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
-  obtain ⟨e0, e1, e2, e3, hn⟩ := h
-  exact ⟨by rw [e2, e1, e0, hl], by rw [e3, hl], hn⟩
 
 /-- An array's entry below a bound every entry is below. -/
 theorem getD_fst_lt {l : List (ℕ × ℕ × ℕ)} {n : ℕ} (hn : 0 < n) (h : (l.all fun p ↦ decide (p.1 < n)) = true)
@@ -122,9 +112,9 @@ theorem claimT_sound {e : ℕ → ℕ} (he : ∀ i < kbLen, σ (.n (kbV i)) = ge
     {L : E} (hl : σ (.n lr) = L) {rest : List Stmt} {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ ((claimT j r acc lr).1 ++ rest) next kret) :
     σ (.n (claimT j r acc lr).2.2.1) = σ (.n acc) + claimTerm rd σ e L j ∧
-      σ (.n (claimT j r acc lr).2.2.2) = (if termKind j < 3 then L * σ (.n (val% «check_opening_terminal» "lam_cl")) else L) ∧
+      σ (.n (claimT j r acc lr).2.2.2) = (if termKind j < 2 then L * σ (.n (val% «check_opening_terminal» "lam_cl")) else L) ∧
       Stmt.HoldsList C rd σ rest next kret := by
-  rcases hk : termKind j with _ | _ | _ | k
+  rcases hk : termKind j with _ | _ | k
   · simp only [claimT, claimTerm, hk, List.append_assoc] at h ⊢
     obtain ⟨hkr, h⟩ := claimKap_sound he h
     rw [holdsList_append] at h
@@ -134,13 +124,9 @@ theorem claimT_sound {e : ℕ → ℕ} (he : ∀ i < kbLen, σ (.n (kbV i)) = ge
     obtain ⟨hkr, h⟩ := claimKap_sound he h
     rw [holdsList_append] at h
     obtain ⟨e1, e2, h⟩ := zrT_sound hkr hl h
-    exact ⟨e1, by simpa using e2, h⟩
-  · simp only [claimT, claimTerm, hk] at h ⊢
-    rw [holdsList_append] at h
-    obtain ⟨e1, e2, h⟩ := pT_sound hl h
     exact ⟨e1, by simpa using e2, h⟩
   · simp only [claimT, claimTerm, hk, List.nil_append] at h ⊢
-    exact ⟨by simp, by simpa [show ¬ (k + 1 + 1 + 1 < 3) by omega] using hl, h⟩
+    exact ⟨by simp, by simpa [show ¬ (k + 1 + 1 < 2) by omega] using hl, h⟩
 
 /-- **The claims' blocks**: over the claims `s, …, s + n - 1`, the power `λ^(1 + rk s)` at `lr`
 and `rk` counting the kept claims, the sum's value is the start plus every claim's term at its
@@ -148,7 +134,7 @@ power, and the final power is `λ^(1 + rk (s + n))`. -/
 theorem claimsT_sound {e : ℕ → ℕ} (he : ∀ i < kbLen, σ (.n (kbV i)) = gen ^ e i) {rk : ℕ → ℕ}
     {lam : E} (h9 : σ (.n (val% «check_opening_terminal» "lam_cl")) = lam) :
     ∀ (n s r acc lr : ℕ) {next : Prop} {kret : List E → Prop},
-      (∀ j < s + n, rk (j + 1) = rk j + if termKind j < 3 then 1 else 0) →
+      (∀ j < s + n, rk (j + 1) = rk j + if termKind j < 2 then 1 else 0) →
       σ (.n lr) = lam ^ (1 + rk s) →
       Stmt.HoldsList C rd σ (claimsT (List.range' s n) r acc lr).1 next kret →
       σ (.n (claimsT (List.range' s n) r acc lr).2.2.1) =

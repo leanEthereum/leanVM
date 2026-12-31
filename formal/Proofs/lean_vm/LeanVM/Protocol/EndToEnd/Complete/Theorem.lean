@@ -45,7 +45,7 @@ The verifier is the program `leanVmVerifierProgram` (`LeanVM.Protocol.Verifier`)
 leanVM. Its honest prover (`honestStrategy`) is assembled
 (`Complete.Assemble`) from the phases' honest scripts: the announcement, the commitment and its
 out-of-domain sample (`Complete.Sizes`), the bus (`Complete.Bus`), the table sumcheck
-(`Complete.Table`), the public input (`Complete.Public`), the
+(`Complete.Table`), the
 Keccak phase (`Complete.KeccakPhase`, the batch's and the Keccak reduction's honest provers
 `hClaims`, `KeccakGkr.hKeccak`), ring switching (`Complete.Ring`) and the WHIR
 opening
@@ -79,15 +79,15 @@ open LeanVM.Protocol.Whir.Complete LeanVM.Protocol.KeccakHash
 open Air.Flat (EnsembleWitness)
 
 /-- The honest phases of the leanVM verifier for the stack `q`. -/
-noncomputable def leanVmPhases (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) :
-    Phases :=
-  ⟨hBus prog s q, hTable prog s q, hKeccakPhase prog s q, hRing⟩
+noncomputable def leanVmPhases (prog : LeanIsaProgram) (s : Sizes) (input : PublicInput)
+    (q : Column (leanIsaμ prog s)) : Phases :=
+  ⟨hBus prog s input q, hTable prog s q, hKeccakPhase prog s q, hRing⟩
 
 attribute [local irreducible] Follows in
 /-- The phases are honest for a stack satisfying `M3Honest`. -/
 theorem leanVmPhases_honest {prog : LeanIsaProgram} {s : Sizes} {input : PublicInput}
     {q : Column (leanIsaμ prog s)} (hq : M3Honest (inst prog s) input q) :
-    (leanVmPhases prog s q).Honest prog s q := by
+    (leanVmPhases prog s input q).Honest prog s input q := by
   refine ⟨fun cs ↦ ?_, fun bus hb cs ↦ ?_, fun _ htrue z hl cs ↦ ?_, fun r hr cs ↦ ?_⟩
   · dsimp only [leanVmPhases]
     exact follows_verifyBusBalance hq cs
@@ -96,9 +96,9 @@ theorem leanVmPhases_honest {prog : LeanIsaProgram} {s : Sizes} {input : PublicI
   · exact follows_ringSwitch_leanIsa r hr cs
 
 /-- The honest strategy of the leanVM verifier for the stack `q` and the rate `ρ`. -/
-noncomputable def leanVmProver (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ)
+noncomputable def leanVmProver (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ) (input : PublicInput)
     (q : Column (leanIsaμ prog s)) : Strategy :=
-  honestStrategy prog s ρ q (leanVmPhases prog s q)
+  honestStrategy prog s ρ q (leanVmPhases prog s input q)
 
 /-- **Interactive perfect completeness from the relation.** For sizes admissible for the program,
 a valid rate and a stack satisfying `M3Honest` of the leanISA instance on the input and zero past
@@ -109,12 +109,12 @@ theorem runI_leanVmProgram {prog : LeanIsaProgram} {s : Sizes}
     {q : Column (leanIsaμ prog s)} (hs : s.Admissible prog) (hρ : validRate ρ)
     (hq : M3Honest (inst prog s) input q) (hz : ZeroPastBlocks prog s q) (chal : List Ev → E) :
     runI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) (leanVmProver
-        prog s ρ q)
+        prog s ρ input q)
         chal = some true ∧
       shapedI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) (leanVmProver
-          prog s ρ q)
+          prog s ρ input q)
         chal :=
-  runI_leanVmProgram_of hs hρ hq.1 hz _ (leanVmPhases_honest hq) chal
+  runI_leanVmProgram_of hs hρ hz _ (leanVmPhases_honest hq) chal
 
 /-- **Perfect completeness of the leanVM verifier, interactively.** A witness satisfying
 leanISA's constraint system on the input, at admissible sizes, gives, for every valid rate, a
