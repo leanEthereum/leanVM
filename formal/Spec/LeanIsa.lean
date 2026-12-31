@@ -95,8 +95,8 @@ An operand `o` names the word at `fp · o`, written `[o]`. -/
 /-- The bytes of a value: an output's first `20`. -/
 def keccakValueBytes : Nat := 20
 
-/-- The `2 + 4p` bytes that word `0` holds, in the layout packed `s` and under the write mode cut
-`t`: `2`, `6`, `10`, `14` or `18`. -/
+/-- The number of bytes that word `0` holds, `s` in the layout packed `s` and `t` under the write
+mode cut `t`: `2 + 4p`, one of `2`, `6`, `10`, `14` and `18`. -/
 def packOffset (p : Fin 5) : Nat := 2 + 4 * p.val
 
 /-- The layout of a `KECCAK`'s nine message words: the bytes of the rate that each holds
@@ -108,7 +108,8 @@ inductive KeccakLayout
   | odd
   /-- Words of `16`, `18` and `8` bytes, four of `20`, one of `14`, an empty one. -/
   | head
-  /-- Packed `s`, `s = packOffset p`: word `0` the first `s` bytes, then `20` bytes a word. -/
+  /-- Packed `s`, `s = packOffset p`: word `0` the first `s` bytes, then `20` bytes a word up
+  to the rate's end. -/
   | packed (p : Fin 5)
   deriving DecidableEq
 
@@ -288,7 +289,7 @@ def keccakInput (read : KeccakLayout) (cells : Fin 13 → E) : Option KeccakStat
     if l.val < 17 then Protocol.KeccakHash.littleEndianLane rate l.val
     else ((capacity (Fin.ofNat 4 ((l.val - 17) / 2))).limb (if l.val % 2 = 1 then 0 else 1)).lane)
 
-/-- The number of words a write mode writes from `[o_out]` on. -/
+/-- The number of words a write mode writes from `[o_out]` on, `keccakWritten`'s length. -/
 def KeccakWrite.words : KeccakWrite → Nat
   | .state _ => 13
   | .two => 2
@@ -471,7 +472,8 @@ def flagBitOfWrite : KeccakWrite → Nat
   | .value => 16
   | .cut p => 17 + p.val
 
-/-- `KECCAK`'s flag word `F`: two bits set, one of bits `0` to `7` and one of bits `8` to `21`. -/
+/-- `KECCAK`'s flag word `F` (specification §2): two bits set, the layout's, one of bits `0` to `7`,
+and the write mode's, one of bits `8` to `21`. -/
 def keccakFlagWord (f : KeccakFlags) : K :=
   K.ofBits (2 ^ flagBitOfRead f.read + 2 ^ flagBitOfWrite f.write)
 
