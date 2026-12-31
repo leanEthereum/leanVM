@@ -438,7 +438,6 @@ private theorem b12_r8 : (after b12 callS).reg .r8 = some (.lit 50) := by decide
 private theorem b12_r9 : (after b12 callS).reg .r9 = some (row1) := by decide +kernel
 private theorem b12_r12 : (after b12 callS).reg .r12 = some (.load 0 72 8) := by decide +kernel
 private theorem b12_r14 : (after b12 callS).reg .r14 = some pack3 := by decide +kernel
-private theorem b12_r15 : (after b12 callS).reg .r15 = some (.reg .r15) := by decide +kernel
 private theorem b12_rbx : (after b12 callS).reg .rbx = some (.reg .rbx) := by decide +kernel
 private theorem b12_rbp : (after b12 callS).reg .rbp = some (.reg .rbp) := by decide +kernel
 private theorem b12_r13 : (after b12 callS).reg .r13 = some (.reg .r13) := by decide +kernel

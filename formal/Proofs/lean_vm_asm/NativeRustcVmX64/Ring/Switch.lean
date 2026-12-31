@@ -17,7 +17,6 @@ public section
 
 variable [Host] {m : MachineData} {a : NativeRustcVm.Region} {s : TState} {k : Nat}
 
-private abbrev SetSpec := Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost
 private abbrev SampleSpec := ∀ a s,
   Spec (Labels.label NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel)
     (SampleChallengesPre a s) (SampleChallengesPost a s)
