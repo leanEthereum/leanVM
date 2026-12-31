@@ -147,10 +147,40 @@ theorem keccakIota_eq {τ s : ℕ} (hs : s < 12) (hτ : 4 ≤ τ) {c : KeccakCla
 
 /-! ## The flips -/
 
+/-- A scaled weight's value. -/
+theorem scaleT_holds {w sc b : ℕ} {next : Prop} {kret : List E → Prop}
+    (h : Stmt.HoldsList C rd σ (scaleT w sc b).1 next kret) :
+    σ (.n (scaleT w sc b).2.2) = σ (.n w) * word sc 0 ∧ next := by
+  by_cases hsc : sc = 1
+  · simp only [scaleT, hsc, ↓reduceIte, Stmt.HoldsList] at h ⊢
+    exact ⟨by rw [word_one, mul_one], h⟩
+  · simp only [scaleT, hsc, ↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h ⊢
+    obtain ⟨e0, e1, hn⟩ := h
+    exact ⟨by rw [e1, e0], hn⟩
+
+theorem flip0Sum_noRet : ∀ (ks : List ℕ) (b acc : ℕ), Stmt.noRetList (flip0Sum ks b acc).1 = true
+  | [], _, _ => rfl
+  | k :: ks, b, acc => by
+    simp only [flip0Sum, List.cons_append, Stmt.noRetList, Core.noRetList_append, flip0Sum_noRet ks, scaleT]
+    split <;> rfl
+
 theorem flip0T_noRet (i b : ℕ) : Stmt.noRetList (flip0T i b) = true := by
-  unfold flip0T
-  rw [Core.noRetList_append, Core.noRetList_append, noRetList_flatten_map _ (fun _ ↦ rfl)]
+  rw [flip0T, Core.noRetList_append, Core.noRetList_append, flip0Sum_noRet]
   rfl
+
+/-- The size of the windows' statements does not depend on where they start. -/
+theorem flip0Sum_next : ∀ (ks : List ℕ) (b b' acc acc' : ℕ),
+    (flip0Sum ks b acc).2.1 + b' = (flip0Sum ks b' acc').2.1 + b
+  | [], b, b', _, _ => Nat.add_comm _ _
+  | k :: ks, b, b', acc, acc' => by
+    have hs : (scaleT b (owinScale.getD k 0) (b + 1)).2.1 + b' =
+        (scaleT b' (owinScale.getD k 0) (b' + 1)).2.1 + b := by
+      unfold scaleT; split <;> simp only <;> omega
+    have := flip0Sum_next ks ((scaleT b (owinScale.getD k 0) (b + 1)).2.1 + 1)
+      ((scaleT b' (owinScale.getD k 0) (b' + 1)).2.1 + 1) (scaleT b (owinScale.getD k 0) (b + 1)).2.1
+      (scaleT b' (owinScale.getD k 0) (b' + 1)).2.1
+    simp only [flip0Sum]
+    omega
 
 theorem flipsT_noRet (s b : ℕ) (j : ℕ) :
     Stmt.noRetList (flipT s ((iotaUsed s).getD j 0) (flipB s b j)) = true := by
@@ -175,44 +205,49 @@ theorem owinWord_lt : ∀ k < owinWord.length, owinWord.getD k 0 < keccakOutputW
 theorem owinsAt_lt {z k : ℕ} (hk : k ∈ owinsAt z) : k < owinWord.length :=
   List.mem_range.1 (List.mem_filter.1 hk).1
 
+/-- **The windows' sum**, from the word weights `cs` at `weights` (`4`). -/
+theorem flip0Sum_holds {cs : List E} (hcsL : cs.length = keccakOutputWords) (hcs : ReadsAt rd (σ (.n 4)) cs) :
+    ∀ (ks : List ℕ) (b acc : ℕ) {next : Prop} {kret : List E → Prop}, (∀ k ∈ ks, k < owinWord.length) →
+      Stmt.HoldsList C rd σ (flip0Sum ks b acc).1 next kret →
+      σ (.n (flip0Sum ks b acc).2.2) = σ (.n acc) +
+          (ks.map fun k ↦ cs.getD (owinWord.getD k 0) 0 * word (owinScale.getD k 0) 0).sum ∧ next
+  | [], _, _, _, _, _, h => ⟨by simp [flip0Sum], h⟩
+  | k :: ks, b, acc, next, kret, hk, h => by
+    have hw := owinWord_lt k (hk k List.mem_cons_self)
+    simp only [flip0Sum, List.cons_append, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
+    obtain ⟨lw, h⟩ := h
+    rw [holdsList_append] at h
+    obtain ⟨es, h⟩ := scaleT_holds h
+    simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
+    obtain ⟨ea, h⟩ := h
+    obtain ⟨e, hn⟩ := flip0Sum_holds hcsL hcs ks _ _ (fun k' h' ↦ hk k' (List.mem_cons_of_mem _ h')) h
+    have el : σ (.n b) = cs.getD (owinWord.getD k 0) 0 := by
+      rw [List.getD_eq_getElem _ _ (by omega)]
+      exact loadHolds_unique lw (hcs _ (by omega))
+    refine ⟨?_, hn⟩
+    simp only [flip0Sum]
+    rw [e, ea, es, el, List.map_cons, List.sum_cons, add_assoc]
+
 /-- **The first claim's flip `i`**: `flip0W cs (2^i - 1)·x^(2^i - 1)`, from the word weights `cs`
 at `weights` (`4`). -/
 theorem flip0T_holds {i b : ℕ} (hi : i < 7) {cs : List E} (hcsL : cs.length = keccakOutputWords)
     (hcs : ReadsAt rd (σ (.n 4)) cs) {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ (flip0T i b) next kret) :
-    σ (.n (b + 4 * (owinsAt (2 ^ i - 1)).length + 2)) = flip0W cs (2 ^ i - 1) * gen ^ (2 ^ i - 1) ∧
-      next := by
-  have hload : ∀ {w v : ℕ}, w < keccakOutputWords → LoadHolds rd (σ (.n 4)) w (σ (.n v)) →
-      σ (.n v) = cs.getD w 0 := fun {w v} hw hl ↦ by
-    rw [List.getD_eq_getElem _ _ (by omega)]
-    exact loadHolds_unique hl (hcs w (by omega))
+    σ (.n (b + flipSz 0 i - 1)) = flip0W cs (2 ^ i - 1) * gen ^ (2 ^ i - 1) ∧ next := by
   rw [flip0T, holdsList_append, holdsList_append] at h
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
   obtain ⟨l0, h⟩ := h
-  obtain ⟨hall, h⟩ := (holdsList_range_flatten _ _ (fun _ ↦ rfl) _ _).1 h
-  obtain ⟨ec, em, hn⟩ := h
-  have acc : ∀ j ≤ (owinsAt (2 ^ i - 1)).length, σ (.n (b + 4 * j)) = cs.getD 0 0 +
-      (((owinsAt (2 ^ i - 1)).take j).map fun k ↦ cs.getD (owinWord.getD k 0) 0 * word (owinScale.getD k 0) 0).sum := by
-    intro j
-    induction j with
-    | zero => intro _; simpa using hload (by decide) l0
-    | succ j ih =>
-      intro hj
-      have hb := hall j (by omega)
-      simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at hb
-      obtain ⟨lw, ec, em, ea⟩ := hb
-      have hk : (owinsAt (2 ^ i - 1)).getD j 0 ∈ (owinsAt (2 ^ i - 1)) := by
-        rw [List.getD_eq_getElem _ _ (by omega)]; exact List.getElem_mem _
-      rw [show b + 4 * (j + 1) = b + 4 * j + 4 by ring, ea, em, ec, ih (by omega),
-        hload (owinWord_lt _ (owinsAt_lt hk)) lw, List.take_add_one, List.map_append,
-        List.sum_append, add_assoc]
-      congr 2
-      simp [List.getElem?_eq_getElem (show j < (owinsAt (2 ^ i - 1)).length by omega), List.getD_eq_getElem?_getD]
-  refine ⟨?_, hn⟩
+  obtain ⟨es, ec, em, hn⟩ := flip0Sum_holds hcsL hcs _ _ _ (fun k hk ↦ owinsAt_lt hk) h
+  have e0 : σ (.n b) = cs.getD 0 0 := by
+    rw [List.getD_eq_getElem _ _ (by rw [hcsL]; decide)]
+    exact loadHolds_unique l0 (hcs 0 (by rw [hcsL]; decide))
   have hz : 2 ^ i - 1 < 64 := by
     have : 2 ^ i ≤ 2 ^ 6 := Nat.pow_le_pow_right (by norm_num) (by omega)
     omega
-  rw [em, ec, acc _ le_rfl, List.take_length, word_two_pow hz]
+  refine ⟨?_, hn⟩
+  have hb := flip0Sum_next (owinsAt (2 ^ i - 1)) (b + 1) 1 b 0
+  rw [show b + flipSz 0 i - 1 = (flip0Sum (owinsAt (2 ^ i - 1)) (b + 1) b).2.1 + 1 by
+    simp only [flipSz, ↓reduceIte]; omega, em, ec, es, e0, word_two_pow hz]
   rfl
 
 /-- **The first claim's flips.** -/
@@ -227,9 +262,7 @@ theorem flipsT_holds0 {b : ℕ} {cs : List E} (hcsL : cs.length = keccakOutputWo
   obtain ⟨e, hj, hgi⟩ := flipOf_mem (b := b) hi
   have hb := hall _ hj
   simp only [flipT, ↓reduceIte, hgi] at hb
-  rw [e, flipV, hgi, show flipSz 0 i = 3 + 4 * (owinsAt (2 ^ i - 1)).length from rfl,
-    show flipB 0 b ((iotaUsed 0).idxOf i) + (3 + 4 * (owinsAt (2 ^ i - 1)).length) - 1 =
-      flipB 0 b ((iotaUsed 0).idxOf i) + 4 * (owinsAt (2 ^ i - 1)).length + 2 by omega]
+  rw [e, flipV, hgi]
   exact (flip0T_holds (iotaUsed_lt hi) hcsL hcs hb).1
 
 /-- **A later claim's flips**: its weights at `2^i - 1`, read from its record's

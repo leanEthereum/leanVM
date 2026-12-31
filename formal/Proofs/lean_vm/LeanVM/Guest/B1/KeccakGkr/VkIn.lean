@@ -79,7 +79,7 @@ theorem slCells_mem {b g j : ℕ} (hj : j < 4) : V.n (slB b (4 * g + j) + 6) ∈
 the five words loaded through the pointer `ptr` naming `S`, each later one on the run before's cells
 `8..12`; the last run holds the state after the last full queue. -/
 theorem slicesT_holds {cur dst ptr : V} {b : ℕ} {S : KeccakState} (ht : PtrOf rd (σ ptr) S)
-    (hz : σ (.n 63) = 0 ∧ σ (.n (63 + 1)) = 0) {next : Prop} {kret : List E → Prop}
+    {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ (slicesT cur dst ptr b) next kret) :
     ReadsAt rd (σ cur) ((List.range 64).map fun z ↦ σ (.n (slB b z))) ∧
       (∀ z < 64, LoadHolds rd (σ dst) z (σ (.n (slB b z)))) ∧
@@ -96,7 +96,7 @@ theorem slicesT_holds {cur dst ptr : V} {b : ℕ} {S : KeccakState} (ht : PtrOf 
         FsPackOk σ (.n (slB b (4 * g + j))) (slB b (4 * g + j) + 1) dsObserve) ∧
         LoadHolds rd (σ dst) (4 * g + j) (σ (.n (slB b (4 * g + j))))) ∧
       (g = 0 → StLoadOk rd σ ptr (b + 36)) ∧
-      (Atom.keccak (slCells b g ++ slCap b g ++ zeroSlots 63) (vRun (slP b g) 13) fsFlags).Holds
+      (Atom.keccak (slCells b g ++ slCap b g) (vRun (slP b g) 13) fsFlags).Holds
         rd σ := by
     intro g hg16
     have hgg := hg g hg16
@@ -121,7 +121,7 @@ theorem slicesT_holds {cur dst ptr : V} {b : ℕ} {S : KeccakState} (ht : PtrOf 
   have T : ∀ g < 16, ∀ j < 4, (σ (.n (slB b (4 * g + j) + 6))).limb 2 = 0 := fun g hg j hj ↦
     permV_cells (ins := slCells b g ++ slCap b g)
       (by have : (slCap b g).length = 5 := by unfold slCap; split <;> simp
-          simp [slCells, this, List.range_succ]) hz (G g hg).2.2 _
+          simp [slCells, this, List.range_succ]) (G g hg).2.2 _
       (List.mem_append_left _ (slCells_mem hj))
   set f : ℕ → E := fun z ↦ σ (.n (slB b z)) with hf'
   have hw : ∀ g, slWords σ b g = (List.range 4).map fun j ↦ f (4 * g + j) := fun g ↦ rfl
@@ -147,7 +147,7 @@ theorem slicesT_holds {cur dst ptr : V} {b : ℕ} {S : KeccakState} (ht : PtrOf 
           ← slWords_cons, absorbAll_short _ _ _ (by simp [slWords])]
         rfl
       · have hrun := permV (s := ⟨X, (slWords σ b g).map (·, dsObserve)⟩)
-          (slGroup_rate (fun j hj ↦ ((G g (by omega)).1 j hj).1.2) (T g (by omega))) hc hz (G g (by omega)).2.2
+          (slGroup_rate (fun j hj ↦ ((G g (by omega)).1 j hj).1.2) (T g (by omega))) hc (G g (by omega)).2.2
         rw [← hX] at hrun
         have := (runOf_vRun hrun).2.2
         simpa [slCap] using this
