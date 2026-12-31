@@ -41,12 +41,12 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- The atoms the head and the steps' values come from. -/
 theorem u_mems :
     Stmt.atom (.hint (.allocDyn (.n 53) (.n 52))) ∈ vkT ∧ Stmt.atom (.hint (.alloc (.n 92) 286)) ∈ vkT ∧
-    addrT step0I (vRun 67 13) ∈ vkT ∧ addrT 679 (vRun 658 13) ∈ vkT ∧
+    addrT step0I (vRun 67 13) ∈ vkT ∧ addrT 633 (vRun 612 13) ∈ vkT ∧
     Stmt.atom (.hint (.bitsExp (.n 13) 5 (.stack [.n 14, .n 15, .n 16, .n 17, .n 18]))) ∈ vkT ∧
     Stmt.atom (.load (.n 167) (.n 56) 0) ∈ vkT ∧ Stmt.atom (.const (.n 168) (word 1 0)) ∈ vkT ∧
     Stmt.atom (.add (.n 169) (.n 168) (.n 167)) ∈ vkT ∧ Stmt.atom (.copy (.n 170) (.n 167)) ∈ vkT := by
   have h : [Stmt.atom (.hint (.allocDyn (.n 53) (.n 52))), .atom (.hint (.alloc (.n 92) 286)),
-      addrT step0I (vRun 67 13), addrT 679 (vRun 658 13),
+      addrT step0I (vRun 67 13), addrT 633 (vRun 612 13),
       .atom (.hint (.bitsExp (.n 13) 5 (.stack [.n 14, .n 15, .n 16, .n 17, .n 18]))),
       .atom (.load (.n 167) (.n 56) 0), .atom (.const (.n 168) (word 1 0)),
       .atom (.add (.n 169) (.n 168) (.n 167)), .atom (.copy (.n 170) (.n 167))].all
@@ -92,7 +92,7 @@ variable {D : VkData} {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
 theorem u_w :
     D.w fs cert fp outs 53 = ptr (vkB53 fs fp) ∧ D.w fs cert fp outs 92 = ptr (D.b92 fs fp) ∧
     D.w fs cert fp outs step0I = ptr (fp + cert fn_idx% «verify_keccak» (.n 67)) ∧
-    D.w fs cert fp outs 679 = ptr (fp + cert fn_idx% «verify_keccak» (.n 658)) := by
+    D.w fs cert fp outs 633 = ptr (fp + cert fn_idx% «verify_keccak» (.n 612)) := by
   simp (config := { decide := true }) [w]
 
 /-- The buffers' bases and the frame runs' addresses. -/
@@ -100,11 +100,11 @@ theorem u_bases :
     D.σA fs cert rd A fp outs (.n 53) = ptr (vkB53 fs fp) ∧
     D.σA fs cert rd A fp outs (.n 92) = ptr (D.b92 fs fp) ∧
     D.σA fs cert rd A fp outs (.n step0I) = ptr (fp + cert fn_idx% «verify_keccak» (.n 67)) ∧
-    D.σA fs cert rd A fp outs (.n 679) = ptr (fp + cert fn_idx% «verify_keccak» (.n 658)) := by
+    D.σA fs cert rd A fp outs (.n 633) = ptr (fp + cert fn_idx% «verify_keccak» (.n 612)) := by
   obtain ⟨m53, m92, mS, m679, -⟩ := u_mems
   obtain ⟨w54, w84, wS, w668⟩ := u_w (D := D) (fs := fs) (cert := cert) (fp := fp) (outs := outs)
   have eS : D.σA fs cert rd A fp outs (.n step0I) = D.w fs cert fp outs step0I := σA_good mS rfl
-  have e679 : D.σA fs cert rd A fp outs (.n 679) = D.w fs cert fp outs 679 := σA_good m679 rfl
+  have e679 : D.σA fs cert rd A fp outs (.n 633) = D.w fs cert fp outs 633 := σA_good m679 rfl
   exact ⟨(σA_allocDyn m53).trans w54, (σA_alloc m92).trans w84, eS.trans wS, e679.trans w668⟩
 
 /-! ## The caller's words -/

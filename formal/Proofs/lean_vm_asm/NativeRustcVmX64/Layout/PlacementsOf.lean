@@ -63,7 +63,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
       PlacementsOfPost m0 s.data) st := by
   set L := log2Ceil (sumF (κ m0) 0) with hL
   set P := sumF (κ m0) 0 with hP
-  have hL44 : L ≤ 44 := hF.L_le
+  have hL45 : L ≤ 45 := hF.L_le
   have hP' : P ≤ 260 * 2 ^ 36 := hF.sumF_le' 0
   have hrdx0 : (reg st.data .rdx).toNat = P := by rw [hI.rdx, psum_all]
   set sl := max 16 L with hsl

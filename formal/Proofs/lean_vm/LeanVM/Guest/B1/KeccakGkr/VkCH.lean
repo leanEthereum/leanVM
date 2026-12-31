@@ -36,8 +36,8 @@ variable {C : CallRel} {rd : Reader} {w : ℕ → E} {σ : Val}
 
 /-- The pointers the final section reads through, and their ranges. -/
 def finPs : List (V × ℕ × ℕ) :=
-  [(.n 4, 0, lit% nVirtualCols), (.n 7, 0, 4), (.n 8, 0, 64), (.n 92, 267, 286), (.n 718, 3, 5), (.n 719, 0, 6),
-    (.n 1661, 0, 1), (.n 1766, 0, 6), (.n 3019, 0, 25)]
+  [(.n 4, 0, lit% nVirtualCols), (.n 7, 0, 4), (.n 8, 0, 64), (.n 92, 267, 286), (.n 672, 3, 5), (.n 673, 0, 6),
+    (.n 1615, 0, 1), (.n 1720, 0, 6), (.n 2973, 0, 25)]
 
 theorem fin_ker : vkFinA.all isAtom = true ∧ (resid (atomsL vkFinA)).all (ldR finPs) = true := by
   decide +kernel
@@ -57,29 +57,29 @@ theorem vkFinA_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ vkFi
     ∀ {next : Prop} {kret : List E → Prop}, next → Stmt.HoldsList C rd σ vkFinA next kret :=
   vkFinA_completeS fin_st hσ hg hW
 
-theorem vkE_eq : vkE = 3978 := by decide +kernel
+theorem vkE_eq : vkE = 4287 := by decide +kernel
 
 set_option maxRecDepth 4000 in
 /-- **The check and the return, completely**: the checked value the slot rounds' claim, and the
 address of the slices' last run placed, the last state's challenge copied. -/
 theorem vkFinTail_complete (hg : ∀ s ∈ vkFinTail, GoodS rd vkSt w σ s)
-    (hchk : σ (.n (vkE + 5)) = σ (.n 725))
-    (hA : (Atom.frameAddr (.n (vkE + 6)) (vRun (slP 726 15) 13)).Holds rd σ) :
-    σ (.n (vkE + 7)) = σ (.n (vkE + 6)) ∧ σ (.n (vkE + 10)) = σ (.n 724) * gen ^ 64 ∧
-      σ (.n (vkE + 11)) = σ (.n (slP 726 15 + 15)) ∧
+    (hchk : σ (.n (vkE + 5)) = σ (.n 679))
+    (hA : (Atom.frameAddr (.n (vkE + 6)) (vRun (slP 680 15) 13)).Holds rd σ) :
+    σ (.n (vkE + 7)) = σ (.n (vkE + 6)) ∧ σ (.n (vkE + 10)) = σ (.n 678) * gen ^ 64 ∧
+      σ (.n (vkE + 11)) = σ (.n (slP 680 15 + 15)) ∧
       ∀ {next : Prop} {kret : List E → Prop},
         kret [σ (.n (vkE + 7)), σ (.n (vkE + 10)), σ (.n (vkE + 11))] →
         Stmt.HoldsList C rd σ vkFinTail next kret := by
   have gA : ∀ a, Stmt.atom a ∈ vkFinTail → Good rd vkSt w σ a := fun a h ↦ hg (.atom a) h
   have p7 : σ (.n (vkE + 7)) = σ (.n (vkE + 6)) := gA (.copy (.n (vkE + 7)) (.n (vkE + 6))) (by simp [vkFinTail])
   have c8 : σ (.n (vkE + 8)) = word 27 0 := gA (.const (.n (vkE + 8)) (word 27 0)) (by simp [vkFinTail])
-  have m9 := good_mul (by show 724 < vkE + 9 ∧ vkE + 8 < vkE + 9; rw [vkE_eq]; omega)
-    (gA (.mul (.n (vkE + 9)) (.n 724) (.n (vkE + 8))) (by simp [vkFinTail]))
+  have m9 := good_mul (by show 678 < vkE + 9 ∧ vkE + 8 < vkE + 9; rw [vkE_eq]; omega)
+    (gA (.mul (.n (vkE + 9)) (.n 678) (.n (vkE + 8))) (by simp [vkFinTail]))
   have p10 : σ (.n (vkE + 10)) = σ (.n (vkE + 9)) :=
     gA (.copy (.n (vkE + 10)) (.n (vkE + 9))) (by simp [vkFinTail])
-  have e10 : σ (.n (vkE + 10)) = σ (.n 724) * gen ^ 64 := by rw [p10, m9, c8, word_g64]
-  have p11 : σ (.n (vkE + 11)) = σ (.n (slP 726 15 + 15)) :=
-    gA (.copy (.n (vkE + 11)) (.n (slP 726 15 + 15))) (by simp [vkFinTail])
+  have e10 : σ (.n (vkE + 10)) = σ (.n 678) * gen ^ 64 := by rw [p10, m9, c8, word_g64]
+  have p11 : σ (.n (vkE + 11)) = σ (.n (slP 680 15 + 15)) :=
+    gA (.copy (.n (vkE + 11)) (.n (slP 680 15 + 15))) (by simp [vkFinTail])
   refine ⟨p7, e10, p11, fun {next kret} hk ↦ ?_⟩
   simp only [vkFinTail, addrT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil]
   exact ⟨by rw [hchk]; exact e_add_self _, hA, p7, c8, m9, p10, p11, hk⟩

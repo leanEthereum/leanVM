@@ -225,9 +225,9 @@ private theorem tgt_step (h : Parts a s layout target coefficients point slices 
     have hw : E1.load 0 120 8 = off (layA m0) 128 := fw_load (FW.one ht1.place) (o := 120) List.mem_cons_self
     have hm : Match E1 place2S st1.data := match_ofMachine ⟨rfl, rfl, trivial⟩
       ⟨hok1.fr.rsp_eval, trivial⟩ trivial
-      ⟨by show ((t3 (.reg .rax)).eval E1).toNat < 622
+      ⟨by show ((t3 (.reg .rax)).eval E1).toNat < 778
           rw [toNat_t3 _ (by show (reg st1.data .rax).toNat < _; omega)]
-          show 3 * (reg st1.data .rax).toNat < 622
+          show 3 * (reg st1.data .rax).toNat < 778
           omega, trivial⟩
       ⟨by show E1.load 0 120 8 = off (layA m0) 128; exact hw, trivial⟩
     refine h.run hp b35_in_code (List.cons_ne_nil _ _) (hpc1.trans (by rw [Nat.add_assoc, b34_next]))

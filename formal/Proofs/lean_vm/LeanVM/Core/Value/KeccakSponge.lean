@@ -148,6 +148,11 @@ theorem keccak256_eq_absorbChunks (data : List UInt8) :
 /-- The layout block `k` is read in: its parity (`in_odd: k % 2 == 1`). -/
 def inLayout (k : ℕ) : Bool := k % 2 == 1
 
+/-- The layout of the block after `b`: the other one. -/
+theorem inLayout_succ (b : Nat) : inLayout (b + 1) = !inLayout b := by
+  simp only [inLayout]
+  rcases Nat.mod_two_eq_zero_or_one b with h2 | h2 <;> simp [h2, Nat.add_mod]
+
 /-- Block `k` of cells `P` read from cell `17k / 2` in its layout is bytes `136k` on. -/
 theorem blockBytes_drop (P : List E) (k : ℕ) :
     blockBytes (inLayout k) (P.drop (17 * k / 2)) = (cellsBytes P).drop (rate * k) := by
