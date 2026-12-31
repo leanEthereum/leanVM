@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.Ref.Lang
 public import LeanVM.Core.Value.KeccakWords
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # The signature checks' names
