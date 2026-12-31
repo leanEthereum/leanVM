@@ -73,6 +73,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
 struct Read {
     children: Vec<Option<usize>>,
     lean_pcs: Vec<Option<usize>>,
+    blobs: bool,
 }
 
 impl Read {
@@ -92,7 +93,11 @@ impl Read {
         let lean_pcs = (inputs.lean_pcs.iter())
             .map(|(claim, proof)| lean_pcs::replay(claim, proof).ok().map(|r| r.scalars.len()))
             .collect();
-        Self { children, lean_pcs }
+        Self {
+            children,
+            lean_pcs,
+            blobs: !inputs.blobs.is_empty(),
+        }
     }
 }
 
@@ -110,6 +115,8 @@ impl Read {
 ///   it only for chains 0 and 1; the end rides the key's stream).
 /// - `child_mono`: another value than `g` for one that is not `g`, the guest reading it only as `g` or not
 ///   (`childClaimListDigest`, `StatementsAndClaimLists.lean`).
+/// - `da_pick`: without blobs, another slot holding the same DA digest, which the statement publishes alike: a child's
+///   (`child_da`) or the node's own, which holds zeros.
 fn free(streams: &[(String, Vec<Vec<F192>>)], read: &Read, name: &str, e: usize, c: usize, new: F192) -> bool {
     let entry = |stream: &str| Some(&streams.iter().find(|(n, _)| n == stream)?.1[e]);
     match name {
@@ -128,6 +135,17 @@ fn free(streams: &[(String, Vec<Vec<F192>>)], read: &Read, name: &str, e: usize,
         "child_mono" => {
             let g = F192::from(g_pow(1));
             entry(name).is_some_and(|mono| mono[c] != g && new != g)
+        }
+        "da_pick" if !read.blobs => {
+            let digests = streams
+                .iter()
+                .find(|(n, _)| n == "child_da")
+                .map_or(&[][..], |(_, d)| d);
+            let slot = |x| {
+                let k = exponent(x, digests.len() + 1)?;
+                Some(digests.get(k).map_or([F192::ZERO; 2], |d| [d[0], d[1]]))
+            };
+            entry(name).is_some_and(|pick| slot(pick[c]).is_some() && slot(pick[c]) == slot(new))
         }
         _ => false,
     }

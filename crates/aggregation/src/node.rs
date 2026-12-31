@@ -10,7 +10,7 @@ use super::deferred::{DeferredBytecodeClaim, aggregate_deferred_claims, bytecode
 use super::error::AggregateError;
 use super::guest::{fiat_shamir_iv_scalars, unified_guest};
 #[cfg(feature = "fuzzing")]
-use super::hints::{EXECUTE_ONLY, RUN};
+use super::hints::{EXECUTE_ONLY, LEAF_LIE, RUN};
 #[cfg(any(test, feature = "fuzzing"))]
 use super::hints::{FORGE, REFUSAL};
 use super::hints::{Hints, lean_sphincs_hints, lean_xmss_hints};
@@ -311,6 +311,11 @@ pub fn aggregate(
 
     let defer = if children.is_empty() {
         let leaf = DeferredBytecodeClaim::leaf();
+        #[cfg(feature = "fuzzing")]
+        let leaf = DeferredBytecodeClaim {
+            bytecode_value: leaf.bytecode_value + LEAF_LIE.take(),
+            ..leaf
+        };
         hints.push("leaf_defer", vec![leaf.bytecode_value]);
         leaf
     } else {

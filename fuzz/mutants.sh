@@ -68,7 +68,7 @@ build() {
 fuzz() {
   rm -rf "$2"
   mkdir -p "$2/cache"
-  [[ -d $BASELINE/cache/fixtures ]] && cp -R "$BASELINE/cache/fixtures" "$2/cache/"
+  [[ -d $BASELINE/cache ]] && cp -R "$BASELINE/cache/." "$2/cache/"
   local n slice
   n=$("$1" list | awk -v p="$TARGETS" 'BEGIN{split(p, a, ",")} {for (i in a) if (index($1, a[i]) == 1) {print; break}}' | wc -l)
   slice=$(( DURATION * JOBS / (n > 0 ? n : 1) ))

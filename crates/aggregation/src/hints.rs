@@ -52,6 +52,8 @@ thread_local! {
     /// The run of the last node stopped there: its stats and memory size, or why it failed.
     pub(super) static RUN: std::cell::RefCell<Option<Result<(isa::Stats, usize), String>>> =
         const { std::cell::RefCell::new(None) };
+    /// What the next leaf this thread aggregates adds to its deferred value.
+    pub(super) static LEAF_LIE: std::cell::Cell<F192> = const { std::cell::Cell::new(F192::ZERO) };
 }
 
 /// The `hint_witness` streams of a run: each a name and its entries, in the order the guest pops them.

@@ -22,7 +22,7 @@ pub static TARGETS: &[&Target] = &[
     },
     &Target {
         name: "aggregate-api",
-        about: "adversarial aggregate calls (bad signatures and opening proofs, forged children, invalid requests): the documented error, and nothing unbacked ever verifies",
+        about: "adversarial aggregate calls (bad signatures and opening proofs, forged children, lying deferred claims, invalid requests): the documented error, and nothing unbacked ever verifies",
         cost: Cost::Heavy,
         run: api::run,
     },

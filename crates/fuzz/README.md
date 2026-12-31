@@ -87,4 +87,4 @@ A malicious prover needs access no honest caller has. Each hook sits behind a `f
 - `lean_vm_core::cpu::tamper`: edits the committed witness between building and committing it. While it is armed, the bus check (`gkr`) lets the unbalanced products through, for the verifier to refuse.
 - `lean_vm_core::cpu::__take_segment_loops`: counts the loops the executor ran as parallel segments, and those that merged.
 - `pcs::whir::__set_keep_codeword_max_bytes`: lowers the size above which a codeword is not kept, so those paths run at small sizes; `pcs::whir::__corrupt_final_level`: corrupts the final WHIR level's message, which only the final queries can catch.
-- `aggregation::fuzzing`: `forge_next` edits a node's hint streams before it is proved; `execute_next` stops it after its run, returning the run's stats.
+- `aggregation::fuzzing`: `forge_next` edits a node's hint streams before it is proved; `execute_next` stops it after its run, returning the run's stats. `lie_in_next_leaf` makes the next leaf defer a false bytecode claim, which only `AggregateProof::verify` can refuse.

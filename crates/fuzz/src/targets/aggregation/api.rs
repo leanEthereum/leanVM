@@ -1,5 +1,6 @@
 //! `aggregate-api`: one adversarial edit of a small valid node. An invalid signature or opening proof gives its error,
 //! a malformed request `InvalidInput`, and a forged child an error: an aggregate over anything invalid never verifies.
+//! A leaf that lies about its deferred value, which the guest does not check, proves, but its proof never verifies.
 
 use super::fixtures::Fixtures;
 use super::{Inputs, Node, distinct, element, fixtures, kind, openings};
@@ -14,6 +15,8 @@ enum Expect {
     Error(AggregateError),
     /// Any error. `true` when only a child's proof bytes are forged, its claims its own.
     Invalid(bool),
+    /// A proof that does not verify, or an error.
+    Unverified,
 }
 
 pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
@@ -57,7 +60,7 @@ fn invalid_input(why: &'static str) -> Expect {
 
 /// Edit `inputs` one way, returning the edit's name and what it must give.
 fn edit(src: &mut Source, f: &Fixtures, inputs: &mut Inputs) -> (String, Expect) {
-    match src.below(14) {
+    match src.below(16) {
         0 if !inputs.xmss.is_empty() => {
             let i = src.below(inputs.xmss.len());
             let (pk, message, sig) = &mut inputs.xmss[i];
@@ -162,6 +165,20 @@ fn edit(src: &mut Source, f: &Fixtures, inputs: &mut Inputs) -> (String, Expect)
             )
         }
         12 => declare(src, f, inputs),
+        13 => {
+            inputs.lean_pcs = openings(src, lean_pcs::MAX_CLAIMS_PER_STATEMENT);
+            if inputs.xmss.is_empty() && inputs.sphincs.is_empty() && inputs.children.is_empty() {
+                inputs.xmss.push(f.xmss[src.below(f.xmss.len())].clone());
+            }
+            assert!(inputs.weight() > NODE_BUDGET);
+            // Were the check gone, the node would only run, not prove.
+            aggregation::fuzzing::execute_next();
+            (
+                "over the size budget".into(),
+                invalid_input("the node exceeds the size budget"),
+            )
+        }
+        14 => lying_leaf(src, f, inputs),
         _ => {
             let mut child = f.children[src.below(f.children.len())].clone();
             child.0.lean_xmss.reverse();
@@ -180,11 +197,44 @@ fn edit(src: &mut Source, f: &Fixtures, inputs: &mut Inputs) -> (String, Expect)
     }
 }
 
+/// `aggregate`'s documented budget.
+const NODE_BUDGET: usize = 800_000;
+
+/// A leaf whose deferred value is not the bytecode's: the node itself, or a child of it.
+fn lying_leaf(src: &mut Source, f: &Fixtures, inputs: &mut Inputs) -> (String, Expect) {
+    let delta = match element(src) {
+        verifier::E::ZERO => verifier::E::ONE,
+        delta => delta,
+    };
+    aggregation::fuzzing::lie_in_next_leaf(delta.into());
+    if src.bool() {
+        inputs.children.clear();
+        return ("a leaf's deferred value".into(), Expect::Unverified);
+    }
+    let leaf = Inputs {
+        xmss: vec![f.xmss[src.below(f.xmss.len())].clone()],
+        rate: inputs.rate,
+        ..Default::default()
+    };
+    match leaf.aggregate() {
+        Ok(node) => {
+            inputs.children.push(node);
+            (
+                "a child's deferred value".into(),
+                Expect::Error(AggregateError::InvalidChild),
+            )
+        }
+        // The guest refuses the lie itself: the node is the honest one.
+        Err(e) => (format!("a lying leaf: {}", kind(&e)), Expect::Valid),
+    }
+}
+
 /// A child whose proof, claims or DA root are not its own.
 fn forge_child(src: &mut Source, f: &Fixtures, inputs: &mut Inputs) -> (String, Expect) {
     let i = src.below(inputs.children.len());
     let honest = inputs.children[i].0.clone();
-    let edit = src.below(8);
+    let edit = src.below(9);
+    let mut false_claim = false;
     let (claims, proof) = &mut inputs.children[i];
     let what = match edit {
         0 | 1 => {
@@ -225,17 +275,31 @@ fn forge_child(src: &mut Source, f: &Fixtures, inputs: &mut Inputs) -> (String, 
             };
             "another DA root"
         }
-        _ => {
+        7 => {
             if !claims.lean_xmss.is_empty() {
                 let j = src.below(claims.lean_xmss.len());
                 claims.lean_xmss[j].1[src.below(32)] ^= 1;
             }
             "a leanXMSS claim's message"
         }
+        _ => {
+            // The deferred claim leads the bytes: each coordinate of its point, then its value, 24 bytes each.
+            let vars = aggregation::unified_guest().stacked_bytecode().len().trailing_zeros() as usize;
+            let mut bytes = proof.to_bytes();
+            let (point, value) = bytes[..(vars + 1) * 24].split_at_mut(vars * 24);
+            // An edited point can keep the value: only an edited value is sure to make the claim false.
+            false_claim = src.bool();
+            flip(src, if false_claim { value } else { point });
+            *proof = AggregateProof::from_bytes(&bytes).expect("the length is kept");
+            "its deferred claim's bits"
+        }
     };
     super::sort(claims);
     let expect = if proof.verify(claims) {
         Expect::Valid
+    } else if false_claim {
+        // Its value is recomputed from its point before anything is proved.
+        Expect::Error(AggregateError::InvalidChild)
     } else {
         Expect::Invalid(*claims == honest)
     };
@@ -289,6 +353,11 @@ fn judge(ctx: &Ctx, inputs: &Inputs, what: &str, expect: Expect) -> Outcome {
     }
     let detail = || format!("{what}: {}, got {:?}", inputs.describe(), result.as_ref().err());
     match (expect, &result) {
+        (Expect::Unverified, Ok((claims, proof))) if proof.verify(claims) => Err(Finding::critical(
+            format!("api: {what}: a false deferred claim verifies"),
+            detail(),
+        )),
+        (Expect::Unverified, _) => Ok(()),
         (Expect::Valid, Ok((claims, proof))) if !proof.verify(claims) => Err(Finding::high(
             format!("api: {what}: a valid node does not verify"),
             detail(),
@@ -303,7 +372,8 @@ fn judge(ctx: &Ctx, inputs: &Inputs, what: &str, expect: Expect) -> Outcome {
             format!("api: {what}: {} instead of {}", kind(e), kind(&want)),
             detail(),
         )),
-        (Expect::Error(_), Ok(node)) => accepted(inputs, what, node, false, detail()),
+        // A child the node should have refused still has its claims.
+        (Expect::Error(want), Ok(node)) => accepted(inputs, what, node, want == AggregateError::InvalidChild, detail()),
         (Expect::Invalid(own_claims), Ok(node)) => accepted(inputs, what, node, own_claims, detail()),
     }
 }

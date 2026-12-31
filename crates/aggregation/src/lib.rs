@@ -83,7 +83,7 @@ pub use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 #[cfg(feature = "fuzzing")]
 #[doc(hidden)]
 pub mod fuzzing {
-    use super::hints::{EXECUTE_ONLY, FORGE, REFUSAL, RUN};
+    use super::hints::{EXECUTE_ONLY, FORGE, LEAF_LIE, REFUSAL, RUN};
     use primitives::field::F192;
 
     /// Edit the next node's hint streams, each a name and its entries in the order the guest pops them, before it is
@@ -96,11 +96,18 @@ pub mod fuzzing {
     pub fn disarm() {
         FORGE.with(|f| f.borrow_mut().take());
         EXECUTE_ONLY.with(|e| e.set(false));
+        LEAF_LIE.take();
     }
 
     /// Stop the next node this thread aggregates after its run, with `AggregateError::ProvingFailed`.
     pub fn execute_next() {
         EXECUTE_ONLY.with(|e| e.set(true));
+    }
+
+    /// Make the next leaf this thread aggregates defer its value plus `delta`, in its hint and its statement: a lie
+    /// the guest does not check, which only [`AggregateProof::verify`](super::AggregateProof::verify) refuses.
+    pub fn lie_in_next_leaf(delta: F192) {
+        LEAF_LIE.set(delta);
     }
 
     /// The run of the last node [`execute_next`] stopped: its stats and memory size, or why it failed.
