@@ -12,8 +12,8 @@ public import LeanVM.Compiler.Sound.Means
 # Placed calls
 
 What the instructions around a call say of the callee's frame, and what a placed call gives with the callee's contract:
-`call_node`, a `match` of calls `dispatch_node`, both through the frame their `callStores` write (`stored_callee`), and
-a loop helper's closing call `loopNext_node`.
+`call_node`, a `match` of calls `dispatch_node`, both through the frame their `callStores` write (`callStores_frame`,
+`stored_callee`), and a loop helper's closing call `loopNext_node`.
 -/
 
 namespace LeanVM.Compiler
@@ -152,10 +152,21 @@ theorem enter_callee (env : PlaceEnv Γ fp ctx C U slots B) {f : FnId} {n r : �
   obtain ⟨hpost, hk⟩ := hcs hd (env.pre f n r _ hcal hself hU) hret
   exact ⟨env.post f n r _ hcal hpost, hk⟩
 
-/-- **A jump into a callee whose frame the caller stored** (`callStores`), the cell `back` holding the address of
-instruction `q`: the stored frame holds the argument words, its own frame pointer, this frame's pointer and that
-address, so the callee's relation holds on the argument words and the words read back after its return to `q`, and the
-code goes on. -/
+/-- **The frame a caller stores** (`callStores`), at the frame pointer of the cell `nfp`: it holds the words of the
+argument cells, its own frame pointer, and as return registers the address the cell `back` holds and the caller's frame
+pointer. -/
+theorem callStores_frame {nfp back : Cell} {args : List Cell} {a : K} (h : SegHolds Γ fp (callStores nfp back args))
+    (hself : wd Γ.L fp selfFp = ofK fp) (hback : wd Γ.L fp back = ofK a) :
+    frameWords Γ.L ((wd Γ.L fp nfp).limb 0) argBase args.length = args.map (wd Γ.L fp) ∧
+      wd Γ.L ((wd Γ.L fp nfp).limb 0) selfFp = ofK ((wd Γ.L fp nfp).limb 0) ∧
+      retRegs Γ.L ((wd Γ.L fp nfp).limb 0) = some ⟨a, fp⟩ := by
+  simp only [SegHolds, callStores, List.forall_mem_append, List.forall_mem_cons] at h
+  obtain ⟨hargs, hown, h1, h0, -⟩ := h
+  exact ⟨frameWords_of_derefs hargs, holds_deref_self hown,
+    retRegs_of_ofK (holds_deref_word h0 hback) (holds_deref_word h1 hself)⟩
+
+/-- **A jump into a callee whose frame the caller stored**, the cell `back` holding the address of instruction `q`: the
+callee's relation holds on the argument words and the words read back after its return to `q`, and the code goes on. -/
 theorem stored_callee (env : PlaceEnv Γ fp ctx C U slots B) {f : FnId} {nfp back : Cell} {args rets : List Cell}
     (hcal : isCallee ctx.sigs args.length rets.length f = true) (hst : SegHolds Γ fp (callStores nfp back args))
     (hself : wd Γ.L fp selfFp = ofK fp) {q : ℕ} (hback : wd Γ.L fp back = Γ.tgt q)
@@ -163,10 +174,8 @@ theorem stored_callee (env : PlaceEnv Γ fp ctx C U slots B) {f : FnId} {nfp bac
     (hcs : CallSem Γ f (some ⟨addressOfIndex (Γ.pc0 + q), fp⟩) (SegHolds Γ fp (callRets nfp args.length rets) ∧ N) d
       (wd Γ.L fp nfp)) :
     C f (args.map (wd Γ.L fp)) (rets.map (wd Γ.L fp)) ∧ N := by
-  simp only [SegHolds, callStores, List.forall_mem_append, List.forall_mem_cons] at hst
-  obtain ⟨hargs, hown, h1, h0, -⟩ := hst
-  obtain ⟨hC, hrets, hN⟩ := enter_callee env hcal (frameWords_of_derefs hargs) (holds_deref_self hown) hU hd rfl
-    (retRegs_of_ofK (holds_deref_word h0 hback) (holds_deref_word h1 hself)) hcs
+  obtain ⟨hargs, hown, hret⟩ := callStores_frame hst hself hback
+  obtain ⟨hC, hrets, hN⟩ := enter_callee env hcal hargs hown hU hd rfl hret hcs
   rw [frameWords_of_derefs hrets] at hC
   exact ⟨hC, hN⟩
 
