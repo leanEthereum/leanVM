@@ -34,7 +34,7 @@ use std::borrow::Cow;
 use std::marker::PhantomData;
 use std::mem::MaybeUninit;
 use std::ops::Deref;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicU8, Ordering};
 
 use verifier::{INITIAL_FOLDING_FACTOR, QUERY_GRINDING_BITS, WhirConfig};
 
@@ -148,11 +148,32 @@ impl<'a, const N: usize, H> From<&'a ProverData<N, H>> for Oracle<'a, N, H> {
 ///   the commit keeps none and encodes half of the cosets at a time; otherwise it keeps them as below.
 const KEEP_CODEWORD_MAX_BYTES: usize = 1 << 32;
 
-static LOW_MEMORY: AtomicBool = AtomicBool::new(false);
+/// How much memory the proofs may take. Each mode gives the same proofs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Memory {
+    /// The fastest, the default.
+    Full,
+    /// Less memory than [`Memory::Full`], more time.
+    Medium,
+    /// The least memory, the most time.
+    Low,
+}
+
+static MEMORY: AtomicU8 = AtomicU8::new(Memory::Full as u8);
+
+/// Sets the memory mode of the proofs that follow, in the whole process.
+pub fn set_memory(memory: Memory) {
+    MEMORY.store(memory as u8, Ordering::Relaxed);
+}
+
+/// The memory mode [`set_memory`] set last, [`Memory::Full`] if none.
+pub fn memory() -> Memory {
+    [Memory::Full, Memory::Medium, Memory::Low][usize::from(MEMORY.load(Ordering::Relaxed))]
+}
 
 /// Sets whether commits keep an L0 codeword only up to 1 GiB, not 4 GiB: lower peak memory, slower proving.
 pub fn set_low_memory(on: bool) {
-    LOW_MEMORY.store(on, Ordering::Relaxed);
+    set_memory(if on { Memory::Low } else { Memory::Full });
 }
 
 /// Commit to the `F64` message of a `2^log_n`-word witness: the message is its
@@ -176,7 +197,7 @@ pub fn commit_oracle<const N: usize, H: TreeHash<N>>(
     log_n: usize,
     log_inv_rate: usize,
 ) -> ProverData<N, H> {
-    let max_keep = if LOW_MEMORY.load(Ordering::Relaxed) {
+    let max_keep = if memory() != Memory::Full {
         KEEP_CODEWORD_MAX_BYTES / 4
     } else {
         KEEP_CODEWORD_MAX_BYTES
@@ -321,7 +342,7 @@ pub fn commit_oracle_with<const N: usize, H: TreeHash<N>>(
                 .in_scope(|| Split::new(&ntt, lanes, 0, row_words, log_inv_rate))
                 .map(Box::new);
             let encoded = split.as_ref().map_or(row_words, |split| split.dense_words);
-            let max_keep = if LOW_MEMORY.load(Ordering::Relaxed) {
+            let max_keep = if memory() != Memory::Full {
                 KEEP_CODEWORD_MAX_BYTES / 4
             } else {
                 KEEP_CODEWORD_MAX_BYTES

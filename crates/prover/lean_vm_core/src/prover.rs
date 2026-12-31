@@ -35,6 +35,12 @@ impl BaseProver {
         pcs::whir::set_low_memory(on)
     }
 
+    /// Sets the memory mode of the proofs that follow. Each mode gives the same proofs.
+    #[doc(hidden)]
+    pub fn set_memory(memory: crate::Memory) {
+        pcs::whir::set_memory(memory)
+    }
+
     /// Prove an execution of `program` on `public_input` at the code rate `2^-log_inv_rate`, or say why there is none.
     /// `witness` names the streams of its `hint_witness` calls, each with one entry per call, in the order they are
     /// popped, and no two with one name.

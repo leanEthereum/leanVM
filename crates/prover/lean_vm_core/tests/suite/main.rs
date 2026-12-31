@@ -7,6 +7,7 @@ mod common;
 mod fixes;
 mod fixture;
 mod inputs;
+mod low_memory;
 mod portable_verifier;
 mod vm;
 mod vm_proofs;

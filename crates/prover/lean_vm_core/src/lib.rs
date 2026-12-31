@@ -32,6 +32,10 @@ mod witness;
 
 pub use prover::{BaseProver, ShakeOracle};
 
+/// The memory modes of the proofs ([`BaseProver::set_memory`]).
+#[doc(hidden)]
+pub use ::pcs::whir::Memory;
+
 /// Whether `scripts/tier-rustc` compiled this copy with a CPU tier's target features (`crates/tiers`).
 #[doc(hidden)]
 pub const __TIER: bool = cfg!(leanvm_tier);
