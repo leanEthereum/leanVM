@@ -161,8 +161,7 @@ theorem Walks.callIf {c : V} {f : FnId} {args : List V} {h : List LHint} {s : Ca
     siteC_ok hS.toEnvOK hi hsite (I.kf.getD i₀ 0) (pos + s.args.length + 6)
   have hbk : I.kw (.local (pos + s.args.length + 6)) = Γ.tgt (pos + s.args.length + 6) :=
     hS.kwLocal hp (by simp only [stmtSize, htail, Bool.false_eq_true, ↓reduceIte]; omega)
-  refine ⟨[.call h s], ps, Φ1, rfl, l1, ?_, fun v hv => hg v (pathVals_callIf v hv), fun _ _ => ⟨_, rfl, i1⟩,
-    fun _ _ h => (nomatch h), i1.bd⟩
+  refine ⟨[.call h s], ps, Φ1, rfl, l1, ?_, fun v hv => hg v (pathVals_callIf v hv), fun _ _ => ⟨_, rfl, i1⟩, i1.bd⟩
   refine blkW_ops_ctl' (ops := []) hS.hok [(Γ.tgt (pos + (callPre pos s).length + 1), ofK (addressOfIndex I.fp))]
     (by simp [outEs, calls_callIf])
     ⟨fun _ h hm => by

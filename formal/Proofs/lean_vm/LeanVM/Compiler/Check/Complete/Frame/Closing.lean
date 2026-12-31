@@ -144,14 +144,13 @@ theorem closing_post (hS : SiteOK Γ Ag cl ctx e I) {c : V} {f : FnId} {args : L
       exact ⟨fun v hv => by simp [Stmt.usesList, Stmt.uses] at hv, fun v hv => by simp [Stmt.tmpsList, Stmt.tmps] at hv,
         (fun h => nomatch h), fun _ h => (nomatch h), fun j hj => absurd hj (Nat.not_lt_zero _), hd.ops, hd.fills⟩)
   rw [hwr] at h2
-  obtain ⟨blk2, ps2, Φ2, rfl, l2, b2, -, -, -, d2⟩ := h2
+  obtain ⟨blk2, ps2, Φ2, rfl, l2, b2, -, -, d2⟩ := h2
   refine ⟨blk ++ blk2, ps2, Φ2, by rw [List.append_assoc], l1.trans l2, ?_, fun v hv => (hg v ?_).mono l2,
-    fun _ h => (nomatch h), fun es vs he _ k hk => ?_, d2⟩
+    fun _ h => (nomatch h), d2⟩
   · have := BlkWK.append_ret (hW.mono (ext_le l2)) b2 rfl
     rwa [List.append_nil] at this
   · refine pathVals_callIf (σ := I.σ) (f := f) v ?_
     simpa [pathVals, outEs, retVals, pathSels, sels1, walk1] using hv
-  · cases he; exact absurd hk (Nat.not_lt_zero _)
 
 /-- The callee's header is this frame's. -/
 theorem hsOk_hdr (hm : ctx.isMain = false) (bc : List Call) : HsOk I ctx bc [I.hdr] :=

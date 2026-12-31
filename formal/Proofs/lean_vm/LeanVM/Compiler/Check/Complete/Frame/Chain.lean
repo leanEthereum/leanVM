@@ -180,7 +180,7 @@ def OPost (Γ : Site κ₀) (Ag : Val → (ℕ → E) → (ℕ → E × E) → (
   j < (o.stages.headD []).length ∧ ∃ blk ps1 Φ1, ps = blk ++ ps1 ∧ Le Φ Φ1 ∧
     StagesW (Γ := Γ) (Ag := Ag) (cl := cl) (ctx := ctx) (I := I) (Ext Φ1) o.stages blk ss tl out i₀ q (o.at q j) ∧
     (∀ v ∈ pathVals I.σ ss out, Good I Φ1 v) ∧ (∀ es, out = .fall es → ∃ st1, r = .fall st1 ps1 ∧ Inv e I st1 Φ1) ∧
-    RetCells e I out ∧ Bd I Φ1
+    Bd I Φ1
 
 /-- The words a chain's cells give on the patched frames. -/
 theorem fixed_fwd {st : CSt} {Φ Φ1 : PF} (h : Inv e I st Φ) (hl : Le Φ Φ1) {n : ℕ} {w : E} (hn : Φ n = some w)
@@ -240,7 +240,7 @@ theorem WalksO.stage (hR : Runs e ex exl arms blocks st m) (hA : After e ex exl 
   obtain ⟨ra, ma, hra, hout, hsm⟩ := hall j1 hj hjb
   have hAo : OpsIn I q (armsOps blocks q) := by
     have := hp.sops; simp only [stagesOps] at this; exact this.left
-  obtain ⟨blk, ps2, Φ2, hbs, l2, b2, g2, f2, c2, d2⟩ := hra hS [] i₀ (q + armsSize (blocks.take j1)) hi
+  obtain ⟨blk, ps2, Φ2, hbs, l2, b2, g2, f2, d2⟩ := hra hS [] i₀ (q + armsSize (blocks.take j1)) hi
     (fun _ _ => Through.nil _) ⟨fun v hv => hpl.uses v (by
         simpa [Stmt.usesList, Stmt.uses] using Or.inr (usesArms_get arms j1 hj v hv)),
       fun v hv => hpl.tmps v (by simpa [Stmt.tmpsList, Stmt.tmps] using tmpsArms_get arms j1 hj v hv),
@@ -251,10 +251,10 @@ theorem WalksO.stage (hR : Runs e ex exl arms blocks st m) (hA : After e ex exl 
   cases ho : walk I.σ arms[j1] with
   | stuck => exact absurd ho hpl.ns
   | ret es vs =>
-    rw [ho] at b2 g2 c2
+    rw [ho] at b2 g2
     have b3 := b2.append_ret (blk₂ := ps2) (ss₂ := [])
     rw [List.append_nil, ← hbs] at b3
-    refine ⟨hjb, [], ps, Φ2, rfl, l2, stagesW_ret hjb hj hxj hne hxS b3, fun v hv => ?_, fun _ h => (nomatch h), c2, d2⟩
+    refine ⟨hjb, [], ps, Φ2, rfl, l2, stagesW_ret hjb hj hxj hne hxS b3, fun v hv => ?_, fun _ h => (nomatch h), d2⟩
     rcases List.mem_cons.mp (pathVals_match hj hsel v
       (pathVals_append_ret (a := [.match_ x arms]) (hws.trans ho) v hv)) with rfl | hv
     · exact hgx.mono l2
@@ -269,11 +269,10 @@ theorem WalksO.stage (hR : Runs e ex exl arms blocks st m) (hA : After e ex exl 
       StagesW (Γ := Γ) (Ag := Ag) (cl := cl) (ctx := ctx) (I := I) (Ext Φ3) (blocks :: Sg) blk2
         (.match_ x arms :: ss) tl ((walk I.σ ss).pre es) i₀ q (q + armsSize (blocks.take j1)) →
       (∀ v ∈ pathVals I.σ ss (walk I.σ ss), Good I Φ3 v) →
-      (∀ es, walk I.σ ss = .fall es → ∃ st1, r = .fall st1 ps1 ∧ Inv e I st1 Φ3) → RetCells e I (walk I.σ ss) →
-      Bd I Φ3 → OPost Γ Ag cl ctx e I Φ ⟨jn, one, sfp, firsts, blocks :: Sg⟩ ps r (.match_ x arms :: ss) tl
+      (∀ es, walk I.σ ss = .fall es → ∃ st1, r = .fall st1 ps1 ∧ Inv e I st1 Φ3) → Bd I Φ3 → OPost Γ Ag cl ctx e I Φ ⟨jn, one, sfp, firsts, blocks :: Sg⟩ ps r (.match_ x arms :: ss) tl
         ((Out.fall es).seq (walk I.σ ss)) i₀ q j1 := by
-    intro blk2 ps1 Φ3 e3 l3 b3 g3 f3 c3 d3
-    refine ⟨hjb, blk2, ps1, Φ3, e3, l2.trans l3, b3, fun v hv => ?_, fun es1 he => ?_, c3.pre, d3⟩
+    intro blk2 ps1 Φ3 e3 l3 b3 g3 f3 d3
+    refine ⟨hjb, blk2, ps1, Φ3, e3, l2.trans l3, b3, fun v hv => ?_, fun es1 he => ?_, d3⟩
     · rcases pathVals_append (a := [.match_ x arms]) hns v hv with hv | hv
       · rcases List.mem_cons.mp (pathVals_match hj hsel v hv) with rfl | hv
         · exact hgx.mono (l2.trans l3)
@@ -288,12 +287,12 @@ theorem WalksO.stage (hR : Runs e ex exl arms blocks st m) (hA : After e ex exl 
     obtain ⟨hps2, rfl⟩ := out_join hout
     obtain ⟨W, L, K, rfl, i3⟩ := hsm _ _ _ (hi.sm l2 i2)
     have hsz : q + stagesSize [blocks] = q + armsSize blocks := by simp [stagesSize]
-    obtain ⟨blk2, ps1, Φ3, e3, l3, b3, g3, f3, c3, d3⟩ := hA W L K rfl hS tl (i₀ + (calls es).length)
+    obtain ⟨blk2, ps1, Φ3, e3, l3, b3, g3, f3, d3⟩ := hA W L K rfl hS tl (i₀ + (calls es).length)
       (q + armsSize blocks) i3 (fun _ _ => Through.nil _) (hsz ▸ hprs)
     have hbj : blocks[j1] = blk ++ (if j1 + 1 != blocks.length then [PStmt.op [] (.jump one jn sfp)] else []) := by
       rw [hbs, hps2]
       by_cases hl : j1 + 1 = blocks.length <;> simp [hl]
-    refine fin e3 l3 ?_ g3 f3 c3 d3
+    refine fin e3 l3 ?_ g3 f3 d3
     refine stagesW_join hjb hj hbj hxj hne hxS (o₁ := .fall es) rfl (b2.mono (ext_le l3))
       (fun es1 h => by cases h; exact b3) fun _ Ψ hΨ σ' _ kh _ => ?_
     have hfj := fixed_fwd hi (l2.trans l3) hcj hΨ σ' kh
@@ -324,7 +323,7 @@ theorem WalksO.stage (hR : Runs e ex exl arms blocks st m) (hA : After e ex exl 
     simp only [stagesOps] at hso1
     replace hso1 := hso1.right
     rw [armsOps_length] at hso1
-    obtain ⟨hlenb, blk2, ps1, Φ4, e4, l4, b4, g4, f4, c4, d4⟩ := hA W L K rfl hS tl (i₀ + (calls es).length)
+    obtain ⟨hlenb, blk2, ps1, Φ4, e4, l4, b4, g4, f4, d4⟩ := hA W L K rfl hS tl (i₀ + (calls es).length)
       (q + armsSize blocks) rfl i4
       ((show Cells I Φ o1 (q + armsSize blocks) from ⟨by rw [hsz]; exact hcj, hco, hcf⟩).mono (l2.trans l3))
       { hsz.symm ▸ hprs with
@@ -342,7 +341,7 @@ theorem WalksO.stage (hR : Runs e ex exl arms blocks st m) (hA : After e ex exl 
       simp only [Nat.zero_add] at this
       simp only [stagesFills, List.tail_cons, List.headD_cons, List.mem_append]
       exact Or.inr (Or.inl this))
-    refine fin e4 l24 ?_ g4 f4 c4 d4
+    refine fin e4 l24 ?_ g4 f4 d4
     refine stagesW_next hjb hj hbs hxj hne hxS (o₁ := .fall es) rfl (b2.mono (ext_le l24))
       (fun es1 h => by cases h; exact b4) fun _ _ _ Ψ hΨ σ' _ kh => ?_
     have hfo := fixed_fwd hi l04 hco hΨ σ' kh
@@ -392,10 +391,10 @@ theorem Walks.chain {hs : List LHint} {lx entry : ℕ} {b : List (List PStmt)} {
   have hfl : ∀ f k i, (k, KVal.at f i) ∈ stagesFills f o.firsts o.stages (pos + 3) → ∀ σ' Ψ kh κ
       (L : MemoryImage κ), Ag σ' Ψ kh κ L → L.read (addressOfIndex (Γ.l.tablesBase + k)) = some (Γ.tgt i) :=
     fun f k i hm => hF f k i (by simpa [blockFills, stmtFills] using hm)
-  obtain ⟨hjb, blk, ps2, Φ3, rfl, l3, b3, g3, f3, c3, d3⟩ := hO hS tl i₀ (pos + 3) rfl i2 ⟨hj2, ho2, hs2⟩
+  obtain ⟨hjb, blk, ps2, Φ3, rfl, l3, b3, g3, f3, d3⟩ := hO hS tl i₀ (pos + 3) rfl i2 ⟨hj2, ho2, hs2⟩
     { hp1 with sops := hAo, sfills := hfl, len := Nat.succ_le_succ (leLen_ok hlen), le := hle } (gx.mono l2) ⟨hxj, hne⟩
   refine ⟨[PStmt.chain hs jn lx entry one sfp firsts (b :: Sg)] ++ blk, ps2, Φ3, rfl, l2.trans l3,
-    blkW_chainS (Nat.succ_le_succ (leLen_ok hlen)) b3 fun _ Ψ hΨ σ' _ kh _ => ?_, g3, f3, c3, d3⟩
+    blkW_chainS (Nat.succ_le_succ (leLen_ok hlen)) b3 fun _ Ψ hΨ σ' _ kh _ => ?_, g3, f3, d3⟩
   have hf : ∀ {n w}, Φ2 n = some w → n < I.size ∧ Complete.fwd I.hdr ⟨patchT I Ψ σ', kh⟩ n = w := fun hn =>
     fixed_fwd i2 l3 hn hΨ σ' kh
   have hrd := hS.rds Ψ σ' kh
