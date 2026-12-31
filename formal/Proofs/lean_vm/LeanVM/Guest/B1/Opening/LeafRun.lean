@@ -143,7 +143,7 @@ def outOdd (f : KeccakFlags) : Bool := match f.write with
   | _ => false
 
 /-- A `KECCAK` that writes its state. -/
-def stateOut (f : KeccakFlags) : Bool := Nat.blt f.write.val 7
+def stateOut (f : KeccakFlags) : Bool := Nat.blt f.write.val 8
 
 /-- A `KECCAK` in layouts of `16`-byte cells, its output the state or the digest's two cells. -/
 def plainB (f : KeccakFlags) : Bool :=
@@ -151,7 +151,7 @@ def plainB (f : KeccakFlags) : Bool :=
     | .even | .odd => true
     | _ => false) &&
   match f.write with
-    | 0 | 1 | 7 => true
+    | 0 | 1 | 8 => true
     | _ => false
 
 /-- An atom of a leaf run, the next free number `k`, the facts `ks` (`LeafFact`) and the ranges `ts` of values
@@ -632,7 +632,7 @@ theorem _root_.LeanVM.Core.Atom.run_facts {a : Atom} (hok : atomOk spec sts k ks
     · exact old hr
     · have hol : outs.length = keccakOutCount f := Nat.eq_of_beq_eq_true hok.1.1.1.1.1.2
       have h13 : outs.length = 13 := by
-        have key : ∀ w : KeccakWrite, Nat.blt w.val 7 = true → w.words = 13 := by decide
+        have key : ∀ w : KeccakWrite, Nat.blt w.val 8 = true → w.words = 13 := by decide
         rw [hol, keccakOutCount]
         exact key _ hc
       have hlt : (Value.Keccak.halfCell (outOdd f)).val < outs.length := by
