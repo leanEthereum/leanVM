@@ -8,9 +8,8 @@ import Spec.LeanIsa
 specification's description (§2): a word is `24` bytes.
 
 * The flag word of every layout and write mode.
-* Every layout: the words that hold a state read back as that state (`keccakInput`), whatever the fill
-  limb, and a byte set where the layout holds none, of any word, is refused. Read in another layout
-  they are refused or another state.
+* Every layout: the words that hold a state read back as that state (`keccakInput`), and a byte set where
+  the layout holds none, of any word, is refused. Read in another layout they are refused or another state.
 * Every write mode: the words `keccakWritten` gives.
 * The step (`executeWith`), its operands apart: Keccak-256 of the empty message and a permutation, both
   computed outside Lean, in every write mode; a word missing or wrong fails.
@@ -62,21 +61,18 @@ def sizes : KeccakLayout → List Nat
   | .packed 3 => [14, 20, 20, 20, 20, 20, 20, 2, 0]
   | .packed 4 => [18, 20, 20, 20, 20, 20, 18, 0, 0]
 
-/-- The thirteen words that hold a state of bytes `s`, `24` bytes each, a fill limb `fill`. -/
-def model (l : KeccakLayout) (s fill : List UInt8) : List (List UInt8) :=
-  ((cutInto (s.take 136) (sizes l)).zipIdx.map fun (b, c) ↦
-    if l = .even ∧ c = 8 then pad (b ++ fill) else if l = .odd ∧ c = 0 then pad (fill ++ b)
-    else pad b) ++ (cutInto (s.drop 136) [16, 16, 16, 16]).map pad
+/-- The thirteen words that hold a state of bytes `s`, `24` bytes each. -/
+def model (l : KeccakLayout) (s : List UInt8) : List (List UInt8) :=
+  (cutInto s (sizes l ++ [16, 16, 16, 16])).map pad
 
-/-- The bytes of a word that its layout gives no byte of the state, nor the fill limb. -/
+/-- The bytes of a word that its layout gives no byte of the state. -/
 def beyond (l : KeccakLayout) (c : Nat) : List Nat :=
   let held := if c < 9 then (sizes l).getD c 0 else 16
-  let held := if (l = .even ∧ c = 8) ∨ (l = .odd ∧ c = 0) then 16 else held
   List.range' held (24 - held)
 
 /-- The words a write mode writes of an output of bytes `h`, `24` bytes each. -/
 def modelWrites (h : List UInt8) : KeccakWrite → List (List UInt8)
-  | .state out => model out.layout h (List.replicate 8 0)
+  | .state out => model out.layout h
   | .two => [pad (h.take 16), pad ((h.drop 16).take 16)]
   | .value => [pad (h.take 20)]
   | .cut p => [pad (h.take (2 + 4 * p)), pad ((h.take 20).drop (2 + 4 * p))]
@@ -89,22 +85,18 @@ def cells (ws : List E) (c : Fin 13) : E := ws.getD c.val 0
 /-- A sample state. -/
 def sample : KeccakState := Vector.ofFn fun l ↦ (l.val.toUInt64 + 1) * 0x9e3779b97f4a7c15
 
-def someFill : List UInt8 := (List.range 8).map fun i ↦ (0xa1 + i).toUInt8
-def noFill : List UInt8 := List.replicate 8 0
-
 /-! ## The layouts -/
 
-#guard layouts.all fun l ↦ [someFill, noFill].all fun fill ↦
-  keccakInput l (cells ((model l (bytesOf sample) fill).map wordOf)) == some sample
+#guard layouts.all fun l ↦ keccakInput l (cells ((model l (bytesOf sample)).map wordOf)) == some sample
 
 -- A byte set beyond those a word holds.
 #guard layouts.all fun l ↦ (List.range 13).all fun c ↦ (beyond l c).all fun b ↦
-  let ws := (model l (bytesOf sample) someFill).modify c (·.set b 1)
+  let ws := (model l (bytesOf sample)).modify c (·.set b 1)
   keccakInput l (cells (ws.map wordOf)) == none
 
 -- Another layout does not read the same state.
 #guard layouts.all fun l ↦ layouts.all fun l' ↦
-  l == l' || keccakInput l' (cells ((model l (bytesOf sample) noFill).map wordOf)) != some sample
+  l == l' || keccakInput l' (cells ((model l (bytesOf sample)).map wordOf)) != some sample
 
 /-! ## The write modes -/
 
@@ -148,7 +140,7 @@ def digestWords (w : KeccakWrite) : List E := (modelWrites emptyDigest w).map wo
 
 -- The digest under every mode that writes it, the block read in every layout.
 #guard layouts.all fun l ↦ (writes.drop 7).all fun w ↦
-  holds ⟨l, w⟩ ((model l (bytesOf emptyBlock) someFill).map wordOf) (digestWords w)
+  holds ⟨l, w⟩ ((model l (bytesOf emptyBlock)).map wordOf) (digestWords w)
 
 /-- A permutation's input and output computed outside Lean, by leanVM's verifier: a `64`-byte message's
 block, and lanes whose first four are the message's Keccak-256,
@@ -167,7 +159,7 @@ def output : KeccakState :=
     0xe5177d767bf6bd92]
 
 /-- The block's thirteen words in a layout, and the output's under a write mode. -/
-def blockWords (l : KeccakLayout) : List E := (model l (bytesOf block) someFill).map wordOf
+def blockWords (l : KeccakLayout) : List E := (model l (bytesOf block)).map wordOf
 def outWords (w : KeccakWrite) : List E := (modelWrites (bytesOf output) w).map wordOf
 
 #guard layouts.all fun l ↦ writes.all fun w ↦ holds ⟨l, w⟩ (blockWords l) (outWords w)
