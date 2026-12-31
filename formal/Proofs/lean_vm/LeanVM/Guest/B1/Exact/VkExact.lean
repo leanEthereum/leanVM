@@ -41,8 +41,8 @@ def vkVs : List V := [.n (vkE + 7), .n (vkE + 10), .n (vkE + 11)]
 
 /-- The body but its return. -/
 def vkPre : List Stmt :=
-  vkHeadT ⧺ vkFirstT ⧺ vkStepsT ⧺ vkOpenT ⧺ slicesT (.n 724) (.n 8) (.n 723) 726 ⧺
-    challengeT (.n (slP 726 15)) (.n (slP 726 15 + 1)) (slP 726 15 + 13) ⧺ vkFinPre
+  vkHeadT ⧺ vkFirstT ⧺ vkStepsT ⧺ vkOpenT ⧺ slicesT (.n 678) (.n 8) (.n 677) 680 ⧺
+    challengeT (.n (slP 680 15)) (.n (slP 680 15 + 1)) (slP 680 15 + 13) ⧺ vkFinPre
 
 open LeanVM.Guest.KernelLit in
 kernel_rfl vkFinT_pre : vkFinT = vkFinPre ⧺ [.ret vkVs]

@@ -21,9 +21,9 @@ import Mathlib.Data.List.GetD
 each atom reads values numbered below the next free number and defines the next ones (a constant,
 a sum, a product, a copy, a load through a parameter at an offset `spec` lists, a `KECCAK` in a layout of
 `16`-byte cells (`plainB`) whose words have a zero top limb (`ts`, the ranges of such values: constants, sums
-and copies of them, `KECCAK` outputs, witness words, limbs and the high half of a cell split in two) and whose
-half word a zero limb `1` too (`ks`, `LeafFact`), a witness hint into frame cells, a word's limbs hinted), or is
-late (`isLate`): a check that values are in `K`, or a store, a load at a cell `sts` lists, whose word
+and copies of them, `KECCAK` outputs, witness words and limbs) and whose half word a zero limb `1` too (`ks`,
+`LeafFact`), a witness hint into frame cells, a word's limbs hinted), checks that a value is the sum of its two hinted
+halves (`splitOk`), or is late (`isLate`): a check that values are in `K`, or a store, a load at a cell `sts` lists, whose word
 is a value already defined.
 
 `exists_run`: such a block has a valuation satisfying every atom but the late ones, equal to a given
@@ -72,15 +72,19 @@ def topOk (ts : List (ℕ × ℕ)) : V → Bool
   | ⟨[], 0, j⟩ => ts.any fun r ↦ Nat.ble r.1 j && Nat.blt j r.2
   | _ => false
 
-/-- `ks` holds the fact of code `c` on `v` (`LeafFact`). -/
-def hasF (ks : List (ℕ × ℕ)) (c : ℕ) : V → Bool
-  | ⟨[], 0, j⟩ => ks.any fun r ↦ Nat.beq r.1 j && Nat.beq r.2 c
+/-- `ks` holds the fact of code `c` and parameter `w` on `v` (`LeafFact`). -/
+def hasF (ks : List (ℕ × ℕ × ℕ)) (c w : ℕ) : V → Bool
+  | ⟨[], 0, j⟩ => ks.any fun r ↦ Nat.beq r.1 j && Nat.beq r.2.1 c && Nat.beq r.2.2 w
   | _ => false
 
-/-- `ks` holds that `b` is the low limb of `a`. -/
-def lowOf (ks : List (ℕ × ℕ)) (b : V) : V → Bool
-  | ⟨[], 0, j⟩ => hasF ks (Nat.add j 4) b
+/-- `ks` holds that `b` is `Y` times the high limb of the value numbered `d`. -/
+def highOf (ks : List (ℕ × ℕ × ℕ)) (d : ℕ) : V → Bool
+  | ⟨[], 0, j⟩ => ks.any fun r ↦ Nat.beq r.1 j && Nat.beq r.2.1 5 &&
+      ks.any fun q ↦ Nat.beq q.1 r.2.2 && Nat.beq q.2.1 4 && Nat.beq q.2.2 d
   | _ => false
+
+/-- `ks` holds that the value numbered `d` is `a + b`, its low limb and `Y` times its high one. -/
+def splitOk (ks : List (ℕ × ℕ × ℕ)) (d : ℕ) (a b : V) : Bool := hasF ks 3 d a && highOf ks d b
 
 /-- A load `off` words past `p` is one of `spec`'s: through the parameter `q.1`, at an offset from
 `q.2.1` up to `q.2.2`. -/
@@ -99,9 +103,10 @@ def isLate (sts : List (ℕ × ℕ)) : Atom → Bool
   | .assertInK _ _ => true
   | _ => false
 
-/-- The values an atom of a leaf run defines, a late one none. -/
+/-- The values an atom of a leaf run defines, a late one and the check of two halves (a sum of later values) none. -/
 def _root_.LeanVM.Core.Atom.defs (sts : List (ℕ × ℕ)) : Atom → List V
-  | .const d _ | .add d _ _ | .mul d _ _ | .copy d _ => [d]
+  | .const d _ | .mul d _ _ | .copy d _ => [d]
+  | .add d a _ => bif Nat.blt d.idx a.idx then [] else [d]
   | .load d p off => bif storeAt sts p off then [] else [d]
   | .keccak _ outs _ => outs
   | .hint (.witness _ (.stack cells)) => cells
@@ -134,41 +139,47 @@ def plainB (f : KeccakFlags) : Bool :=
 
 /-- An atom of a leaf run, the next free number `k`, the facts `ks` (`LeafFact`) and the ranges `ts` of values
 with a zero top limb. -/
-def atomOk (spec : List (ℕ × ℕ × ℕ)) (sts : List (ℕ × ℕ)) (k : ℕ) (ks ts : List (ℕ × ℕ)) : Atom → Bool
+def atomOk (spec : List (ℕ × ℕ × ℕ)) (sts : List (ℕ × ℕ)) (k : ℕ) (ks : List (ℕ × ℕ × ℕ))
+    (ts : List (ℕ × ℕ)) : Atom → Bool
   | .const d _ => isN k d
-  | .add d a b | .mul d a b => isN k d && below k a && below k b
+  | .add d a b => bif Nat.blt d.idx a.idx then below k d && splitOk ks d.idx a b else isN k d && below k a && below k b
+  | .mul d a b => isN k d && below k a && below k b
   | .copy d s => isN k d && below k s
   | .load d p off => bif storeAt sts p off then below k d else isN k d && loadOk spec p off
   | .assertInK a b => below k a && below k b
   | .keccak ins outs f => Nat.beq ins.length 13 && Nat.beq outs.length (keccakOutCount f) &&
       plainB f && ins.all (below k) && ins.all (topOk ts) &&
-      hasF ks 0 (ins.getD (Value.Keccak.halfCell (inOdd f)).val (.n 0)) && consec k outs
+      hasF ks 0 0 (ins.getD (Value.Keccak.halfCell (inOdd f)).val (.n 0)) && consec k outs
   | .hint (.witness _ (.stack cells)) => consec k cells && Nat.blt k (k + cells.length)
   | .hint (.limbs v cells) => below k v && consec k cells && Nat.blt k (k + cells.length)
   | _ => false
 
 /-- `x` added to `l` when `c` holds. -/
-def consIf (c : Bool) (x : ℕ × ℕ) (l : List (ℕ × ℕ)) : List (ℕ × ℕ) := bif c then x :: l else l
+def consIf {α : Type} (c : Bool) (x : α) (l : List α) : List α := bif c then x :: l else l
+
+/-- The facts on the limbs of `v`, whose top limb is zero, hinted at `k` and `m`. -/
+def limbFacts (k m v : ℕ) (ks : List (ℕ × ℕ × ℕ)) : List (ℕ × ℕ × ℕ) :=
+  (k, 0, 0) :: (m, 0, 0) :: (k, 3, v) :: (m, 4, v) :: ks
 
 /-- The facts after an atom (`LeafFact`), what a `KECCAK` asks of its half word: a limb `1` is zero in a constant or a
-sum of such values, in the half cell of a state written, in a hinted low limb and in a witness word checked in `K`; and
-in the high half of a cell, the cell plus its low limb over `Y`. -/
-def leafFactsOf (k : ℕ) (ks ts : List (ℕ × ℕ)) : Atom → List (ℕ × ℕ)
-  | .const _ c => consIf (decide (c.limb 1 = 0)) (k, 0) (consIf (decide (c = word 1 0 1)) (k, 2) ks)
-  | .add _ a b => consIf (hasF ks 0 a && hasF ks 0 b) (k, 0) (consIf (lowOf ks b a) (k, 1) ks)
-  | .mul _ a b => consIf (hasF ks 1 a && hasF ks 2 b) (k, 0) ks
-  | .assertInK a _ => consIf (hasF ks 3 a) (a.idx, 0) ks
-  | .keccak _ _ f => consIf (stateOut f) (k + (Value.Keccak.halfCell (outOdd f)).val, 0) ks
-  | .hint (.witness _ (.stack cells)) => (k + cells.length - 1, 3) :: ks
-  | .hint (.limbs v _) => consIf (topOk ts v) (k, 0) (consIf (topOk ts v) (k, v.idx + 4) ks)
+sum of such values, in the half cell of a state written, in a word's hinted limbs and in a witness word checked in `K`.
+The others say what a word's halves are, for the check of their sum. -/
+def leafFactsOf (k : ℕ) (ks : List (ℕ × ℕ × ℕ)) (ts : List (ℕ × ℕ)) : Atom → List (ℕ × ℕ × ℕ)
+  | .const _ c => consIf (decide (c.limb 1 = 0)) (k, 0, 0) (consIf (decide (c = word 0 1)) (k, 2, 0) ks)
+  | .add d a b => bif Nat.blt d.idx a.idx then ks else consIf (hasF ks 0 0 a && hasF ks 0 0 b) (k, 0, 0) ks
+  | .mul _ a b => consIf (hasF ks 2 0 a) (k, 5, b.idx) ks
+  | .assertInK a _ => consIf (hasF ks 1 0 a) (a.idx, 0, 0) ks
+  | .keccak _ _ f => consIf (stateOut f) (k + (Value.Keccak.halfCell (outOdd f)).val, 0, 0) ks
+  | .hint (.witness _ (.stack cells)) => (k + cells.length - 1, 1, 0) :: ks
+  | .hint (.limbs v cells) =>
+      bif topOk ts v && Nat.beq (k + cells.length) (k + 2) then limbFacts k (k + 1) v.idx ks else ks
   | _ => ks
 
 /-- The ranges of values with a zero top limb after an atom: a constant with one, a sum or copy of
-such values, the high half of a cell, a `KECCAK`'s outputs, a witness hint's words, a word's limbs. -/
-def leafTopsOf (k : ℕ) (ks ts : List (ℕ × ℕ)) : Atom → List (ℕ × ℕ)
+such values, a `KECCAK`'s outputs, a witness hint's words, a word's limbs. -/
+def leafTopsOf (k : ℕ) (ts : List (ℕ × ℕ)) : Atom → List (ℕ × ℕ)
   | .const _ c => consIf (decide (c.limb 2 = 0)) (k, k + 1) ts
-  | .add _ a b => consIf (topOk ts a && topOk ts b) (k, k + 1) ts
-  | .mul _ a b => consIf (hasF ks 1 a && hasF ks 2 b) (k, k + 1) ts
+  | .add d a b => bif Nat.blt d.idx a.idx then ts else consIf (topOk ts a && topOk ts b) (k, k + 1) ts
   | .copy _ a => consIf (topOk ts a) (k, k + 1) ts
   | .keccak _ outs _ => (k, k + outs.length) :: ts
   | .hint (.witness _ (.stack cells)) => (k, k + cells.length) :: ts
@@ -177,12 +188,12 @@ def leafTopsOf (k : ℕ) (ks ts : List (ℕ × ℕ)) : Atom → List (ℕ × ℕ
 
 /-- **A leaf run**: atoms in order from the next free number `k`, then a return. -/
 def runOk (spec : List (ℕ × ℕ × ℕ)) (sts : List (ℕ × ℕ)) :
-    List Stmt → ℕ → List (ℕ × ℕ) → List (ℕ × ℕ) → Bool
+    List Stmt → ℕ → List (ℕ × ℕ × ℕ) → List (ℕ × ℕ) → Bool
   | [], _, _, _ => false
   | .atom a :: ss, k, ks, ts =>
     atomOk spec sts k ks ts a &&
       runOk spec sts ss (k + (a.defs sts).length) (leafFactsOf k ks ts a)
-        (leafTopsOf k ks ts a)
+        (leafTopsOf k ts a)
   | .ret vs :: ss, k, _, _ => ss.isEmpty && vs.all (below k)
   | _ :: _, _, _, _ => false
 
@@ -225,23 +236,36 @@ theorem consec_mem {k : ℕ} {vs : List V} (h : consec k vs = true) {v : V} (hv 
   obtain ⟨c, hc, rfl⟩ := List.getElem_of_mem hv
   exact ⟨k + c, by omega, by omega, consec_get h c hc⟩
 
-theorem hasF_eq {ks : List (ℕ × ℕ)} {c : ℕ} : ∀ {v : V}, hasF ks c v = true → ∃ j, v = .n j ∧ (j, c) ∈ ks
+theorem hasF_eq {ks : List (ℕ × ℕ × ℕ)} {c w : ℕ} : ∀ {v : V}, hasF ks c w v = true → ∃ j, v = .n j ∧ (j, c, w) ∈ ks
   | ⟨[], 0, j⟩, h => by
     simp only [hasF, List.any_eq_true, Bool.and_eq_true, Nat.beq_eq] at h
-    obtain ⟨⟨i, d⟩, hr, h1, h2⟩ := h
+    obtain ⟨⟨i, d, u⟩, hr, ⟨h1, h2⟩, h3⟩ := h
     obtain rfl : i = j := h1
     obtain rfl : d = c := h2
+    obtain rfl : u = w := h3
     exact ⟨i, rfl, hr⟩
   | ⟨[], _ + 1, _⟩, h => by simp [hasF] at h
   | ⟨_ :: _, _, _⟩, h => by simp [hasF] at h
 
-theorem lowOf_eq {ks : List (ℕ × ℕ)} {b : V} : ∀ {a : V}, lowOf ks b a = true →
-    ∃ i j, a = .n i ∧ b = .n j ∧ (j, i + 4) ∈ ks
-  | ⟨[], 0, i⟩, h => by
-    obtain ⟨j, rfl, hj⟩ := hasF_eq (show hasF ks (i + 4) b = true from h)
-    exact ⟨i, j, rfl, rfl, hj⟩
-  | ⟨[], _ + 1, _⟩, h => by simp [lowOf] at h
-  | ⟨_ :: _, _, _⟩, h => by simp [lowOf] at h
+theorem highOf_eq {ks : List (ℕ × ℕ × ℕ)} {d : ℕ} : ∀ {b : V}, highOf ks d b = true →
+    ∃ j i, b = .n j ∧ (j, 5, i) ∈ ks ∧ (i, 4, d) ∈ ks
+  | ⟨[], 0, j⟩, h => by
+    simp only [highOf, List.any_eq_true, Bool.and_eq_true, Nat.beq_eq] at h
+    obtain ⟨⟨j', c, i⟩, hr, ⟨h1, h2⟩, ⟨i', c', d'⟩, hq, ⟨h3, h4⟩, h5⟩ := h
+    obtain rfl : j' = j := h1
+    obtain rfl : c = 5 := h2
+    obtain rfl : i' = i := h3
+    obtain rfl : c' = 4 := h4
+    obtain rfl : d' = d := h5
+    exact ⟨j', i', rfl, hr, hq⟩
+  | ⟨[], _ + 1, _⟩, h => by simp [highOf] at h
+  | ⟨_ :: _, _, _⟩, h => by simp [highOf] at h
+
+/-- A value numbered below another is a sum's check, else the sum defines it. -/
+theorem blt_of_isN {k : ℕ} {d a : V} (hd : isN k d = true) (ha : below k a = true) : Nat.blt d.idx a.idx = false := by
+  obtain ⟨j, hj, rfl⟩ := below_eq ha
+  rw [isN_eq hd]
+  exact Bool.eq_false_iff.mpr fun h ↦ by have : k < j := Nat.blt_eq.mp h; omega
 
 /-- A load of `spec`: its pointer a parameter of `spec`, its offset in that parameter's range. -/
 theorem loadOk_eq {spec : List (ℕ × ℕ × ℕ)} {p : V} {off : ℕ} (h : loadOk spec p off = true) :
@@ -289,14 +313,14 @@ theorem keccak_holds_plain {rd : Reader} {σ : Val} {ins outs : List V} {f : Kec
     (hw : ∀ c (hc : c < outs.length), σ outs[c] =
       leafOutCell f (keccakF1600 (stateOfCells (cellsOf (ins.map σ)) (inOdd f))) c) :
     (Atom.keccak ins outs f).Holds rd σ := by
-  refine ⟨hi, hol, (Core.Keccak.keccakHolds_cells (plainB_read hpl)).mpr ⟨⟨ht, hh⟩, ?_⟩⟩
+  refine ⟨hi, hol, (keccakHolds_cells (plainB_read hpl)).mpr ⟨⟨ht, hh⟩, ?_⟩⟩
   rcases plainB_write hpl with ⟨h2, ho⟩ | hs
   · rw [keccakOutCount, h2] at hol
     match outs, hol, hw with
     | [a, b], _, hw =>
-      exact (Core.Keccak.keccakWrites_two h2).mpr
+      exact (keccakWrites_two h2).mpr
         ⟨(hw 0 (by simp)).trans (by rw [leafOutCell, ho]; rfl), (hw 1 (by simp)).trans (by rw [leafOutCell, ho]; rfl)⟩
-  · refine (Core.Keccak.keccakWrites_state hs).mpr fun c ↦ ?_
+  · refine (keccakWrites_state hs).mpr fun c ↦ ?_
     have hc : c.val < outs.length := by rw [hol, keccakOutCount, hs]; exact c.isLt
     rw [getD_lt (by rw [List.length_map]; exact hc), List.getElem_map, hw c hc, leafOutCell,
       show Fin.ofNat 13 c.val = c from Fin.ext (Nat.mod_eq_of_lt c.isLt), Value.Keccak.layout_cellOutLayout,
@@ -324,7 +348,7 @@ noncomputable def _root_.LeanVM.Core.Atom.run (sts : List (ℕ × ℕ)) (rd : Re
   fun v ↦ if v ∈ a.defs sts then a.outV rd h σ v else σ v
 
 variable {rd : Reader} {h σ : Val} {spec : List (ℕ × ℕ × ℕ)} {sts : List (ℕ × ℕ)}
-  {ks ts : List (ℕ × ℕ)} {k : ℕ}
+  {ks : List (ℕ × ℕ × ℕ)} {ts : List (ℕ × ℕ)} {k : ℕ}
 
 theorem _root_.LeanVM.Core.Atom.run_of_mem {a : Atom} {v : V} (hv : v ∈ a.defs sts) :
     a.run sts rd h σ v = a.outV rd h σ v :=
@@ -338,8 +362,11 @@ theorem atomOk_defs {a : Atom} (hok : atomOk spec sts k ks ts a = true) {v : V}
   cases a with
   | const d c => exact one hok hv
   | add d a b =>
-    simp only [atomOk, Bool.and_eq_true] at hok
-    exact one hok.1.1 hv
+    cases hl : Nat.blt d.idx a.idx
+    · simp only [atomOk, hl, Bool.cond_false, Bool.and_eq_true] at hok
+      simp only [Atom.defs, hl, Bool.cond_false] at hv ⊢
+      exact one hok.1.1 hv
+    · simp [Atom.defs, hl] at hv
   | mul d a b =>
     simp only [atomOk, Bool.and_eq_true] at hok
     exact one hok.1.1 hv
@@ -387,7 +414,7 @@ theorem _root_.LeanVM.Core.Atom.run_of_below {a : Atom}
 
 /-- **An atom's values are numbered below the next free number.** -/
 theorem atomOk_vals {a : Atom} (hok : atomOk spec sts k ks ts a = true) (hsp : ∀ q ∈ spec, q.1 < k)
-    (hst : ∀ s ∈ sts, s.1 < k) : NumBelow (k + (a.defs sts).length) a.vals := by
+    (hst : ∀ s ∈ sts, s.1 < k) (hks : ∀ r ∈ ks, r.1 < k) : NumBelow (k + (a.defs sts).length) a.vals := by
   have lo : ∀ {v : V}, below k v = true → ∃ j < k + (a.defs sts).length, v = .n j := fun hv ↦ by
     obtain ⟨j, hj, e⟩ := below_eq hv
     exact ⟨j, by omega, e⟩
@@ -400,12 +427,20 @@ theorem atomOk_vals {a : Atom} (hok : atomOk spec sts k ks ts a = true) (hsp : �
     simp only [Atom.vals, List.mem_singleton] at hv
     exact df (by simp [Atom.defs, hv])
   | add d a b =>
-    simp only [atomOk, Bool.and_eq_true] at hok
     simp only [Atom.vals, List.mem_cons, List.not_mem_nil, or_false] at hv
-    rcases hv with rfl | rfl | rfl
-    · exact df (by simp [Atom.defs])
-    · exact lo hok.1.2
-    · exact lo hok.2
+    cases hl : Nat.blt d.idx a.idx
+    · simp only [atomOk, hl, Bool.cond_false, Bool.and_eq_true] at hok
+      rcases hv with rfl | rfl | rfl
+      · exact df (by simp [Atom.defs, hl])
+      · exact lo hok.1.2
+      · exact lo hok.2
+    · simp only [atomOk, hl, Bool.cond_true, splitOk, Bool.and_eq_true] at hok
+      rcases hv with rfl | rfl | rfl
+      · exact lo hok.1
+      · obtain ⟨j, rfl, hj⟩ := hasF_eq hok.2.1
+        exact ⟨j, by have := hks _ hj; omega, rfl⟩
+      · obtain ⟨j, i, rfl, hj, -⟩ := highOf_eq hok.2.2
+        exact ⟨j, by have := hks _ hj; omega, rfl⟩
   | mul d a b =>
     simp only [atomOk, Bool.and_eq_true] at hok
     simp only [Atom.vals, List.mem_cons, List.not_mem_nil, or_false] at hv
@@ -460,32 +495,34 @@ theorem atomOk_vals {a : Atom} (hok : atomOk spec sts k ks ts a = true) (hsp : �
     | _ => simp [atomOk] at hok
   | _ => simp [atomOk] at hok
 
-/-- A fact `r` of a run on `σ` and the witness words `h`, on the value numbered `r.1`, by its code `r.2`: `0`, its limb
-`1` is zero; `1`, its limbs `0` and `2` are; `2`, it is `Y⁻¹`; `3`, it is a witness word; `v + 4`, it is the low limb of
-value `v < k`, whose top limb is zero. -/
-def LeafFact (h σ : Val) (k : ℕ) (r : ℕ × ℕ) : Prop :=
-  match r.2 with
+/-- A fact `r` of a run on `σ` and the witness words `h`, on the value numbered `r.1`, by its code `r.2.1` and its
+parameter `v = r.2.2 < k`: `0`, its limb `1` is zero; `1`, it is a witness word; `2`, it is `Y`; `3`, it is the low limb
+of value `v`, whose top limb is zero; `4`, it is the high limb of value `v`; `5`, it is `Y` times value `v`. -/
+def LeafFact (h σ : Val) (k : ℕ) (r : ℕ × ℕ × ℕ) : Prop :=
+  match r.2.1 with
   | 0 => (σ (.n r.1)).limb 1 = 0
-  | 1 => (σ (.n r.1)).limb 0 = 0 ∧ (σ (.n r.1)).limb 2 = 0
-  | 2 => σ (.n r.1) = word 1 0 1
-  | 3 => σ (.n r.1) = h (.n r.1)
-  | v + 4 => v < k ∧ σ (.n r.1) = ofK ((σ (.n v)).limb 0) ∧ (σ (.n v)).limb 2 = 0
+  | 1 => σ (.n r.1) = h (.n r.1)
+  | 2 => σ (.n r.1) = word 0 1
+  | 3 => r.2.2 < k ∧ σ (.n r.1) = ofK ((σ (.n r.2.2)).limb 0) ∧ (σ (.n r.2.2)).limb 2 = 0
+  | 4 => r.2.2 < k ∧ σ (.n r.1) = ofK ((σ (.n r.2.2)).limb 1)
+  | _ => r.2.2 < k ∧ σ (.n r.1) = word 0 1 * σ (.n r.2.2)
 
 /-- A fact depends on the values below `k` alone. -/
-theorem LeafFact.congr {σ' : Val} {k' : ℕ} {r : ℕ × ℕ} (hr : r.1 < k) (hk : k ≤ k')
+theorem LeafFact.congr {σ' : Val} {k' : ℕ} {r : ℕ × ℕ × ℕ} (hr : r.1 < k) (hk : k ≤ k')
     (he : ∀ j < k, σ' (.n j) = σ (.n j)) (hf : LeafFact h σ k r) : LeafFact h σ' k' r := by
-  obtain ⟨j, c⟩ := r
+  obtain ⟨j, c, v⟩ := r
   match c with
-  | 0 | 1 | 2 | 3 => simpa only [LeafFact, he j hr] using hf
-  | v + 4 =>
-    obtain ⟨hv, h1, h2⟩ := hf
-    exact ⟨by omega, by simp only [he j hr, he v hv]; exact ⟨h1, h2⟩⟩
+  | 0 | 1 | 2 => simpa only [LeafFact, he j hr] using hf
+  | 3 | 4 | _ + 5 =>
+    have hv : v < k := hf.1
+    simp only [LeafFact, he j hr, he v hv] at hf ⊢
+    exact ⟨by omega, hf.2⟩
 
 /-- **What a run keeps**: the pointers `spec` loads through and `sts` stores through are
 parameters, `spec`'s in `K` and readable; the facts of `ks` hold (`LeafFact`);
 the values of `ts` have a zero top limb. -/
-structure RunInv (rd : Reader) (h : Val) (spec : List (ℕ × ℕ × ℕ)) (sts : List (ℕ × ℕ)) (ks ts : List (ℕ × ℕ))
-    (k : ℕ) (σ : Val) : Prop where
+structure RunInv (rd : Reader) (h : Val) (spec : List (ℕ × ℕ × ℕ)) (sts : List (ℕ × ℕ))
+    (ks : List (ℕ × ℕ × ℕ)) (ts : List (ℕ × ℕ)) (k : ℕ) (σ : Val) : Prop where
   lt : ∀ q ∈ spec, q.1 < k
   st : ∀ s ∈ sts, s.1 < k
   ptr : ∀ q ∈ spec, IsInK (σ (.n q.1)) ∧
@@ -493,7 +530,7 @@ structure RunInv (rd : Reader) (h : Val) (spec : List (ℕ × ℕ × ℕ)) (sts 
   fact : ∀ r ∈ ks, r.1 < k ∧ LeafFact h σ k r
   top : ∀ r ∈ ts, r.2 ≤ k ∧ ∀ j, r.1 ≤ j → j < r.2 → (σ (.n j)).limb 2 = 0
 
-theorem mem_consIf {c : Bool} {x r : ℕ × ℕ} {l : List (ℕ × ℕ)} (hr : r ∈ consIf c x l) : r ∈ l ∨ (c = true ∧ r = x) := by
+theorem mem_consIf {α : Type} {c : Bool} {x r : α} {l : List α} (hr : r ∈ consIf c x l) : r ∈ l ∨ (c = true ∧ r = x) := by
   cases c
   · exact Or.inl hr
   · rcases List.mem_cons.mp hr with rfl | hr
@@ -506,31 +543,30 @@ theorem topOk_limb2 (hI : RunInv rd h spec sts ks ts k σ) {v : V} (hv : topOk t
   obtain ⟨j, rfl, r, hr, h1, h2⟩ := topOk_eq hv
   exact (hI.top r hr).2 j h1 h2
 
-/-- **A word of limb `1` alone, over `Y`, is that limb.** -/
-theorem mul_yInv_of_limbs {x : E} (h0 : x.limb 0 = 0) (h2 : x.limb 2 = 0) : x * word 1 0 1 = ofK (x.limb 1) := by
-  rw [show word 1 0 1 = y⁻¹ from y_inv.symm, eq_ofLimbs x, h0, h2, ofLimbs_mul_y_inv, zero_add, ofLimbs_limb1,
-    ofK_eq_ofLimbs]
-
-/-- **What `leafFactsOf` names of a product**: the high half of a cell. -/
-theorem high_mul (hI : RunInv rd h spec sts ks ts k σ) {a b : V} (hc : (hasF ks 1 a && hasF ks 2 b) = true) :
-    σ a * σ b = ofK ((σ a).limb 1) := by
-  rw [Bool.and_eq_true] at hc
-  obtain ⟨i, rfl, hi⟩ := hasF_eq hc.1
-  obtain ⟨j, rfl, hj⟩ := hasF_eq hc.2
-  obtain ⟨h0, h2⟩ : (σ (.n i)).limb 0 = 0 ∧ (σ (.n i)).limb 2 = 0 := (hI.fact _ hi).2
-  rw [show σ (.n j) = word 1 0 1 from (hI.fact _ hj).2, mul_yInv_of_limbs h0 h2]
+/-- **A value `splitOk` names is the sum of its halves.** -/
+theorem split_sum (hI : RunInv rd h spec sts ks ts k σ) {d a b : V} (hd : below k d = true)
+    (hs : splitOk ks d.idx a b = true) : σ d = σ a + σ b := by
+  obtain ⟨v, -, rfl⟩ := below_eq hd
+  rw [splitOk, Bool.and_eq_true] at hs
+  obtain ⟨i, rfl, hi⟩ := hasF_eq hs.1
+  obtain ⟨j, u, rfl, hj, hu⟩ := highOf_eq hs.2
+  have h3 : v < k ∧ σ (.n i) = ofK ((σ (.n v)).limb 0) ∧ (σ (.n v)).limb 2 = 0 := (hI.fact _ hi).2
+  have h4 : v < k ∧ σ (.n u) = ofK ((σ (.n v)).limb 1) := (hI.fact _ hu).2
+  have h5 : u < k ∧ σ (.n j) = word 0 1 * σ (.n u) := (hI.fact _ hj).2
+  rw [h3.2.1, h5.2, h4.2, show word 0 1 = y from rfl, Value.ofK_add_y_mul_ofK]
+  exact Value.eq_ofLimbs_of_limb2 h3.2.2
 
 /-- **A run keeps `RunInv`'s facts**: the values below `k` keep theirs, and an atom's new ones hold (`leafFactsOf`), a
 witness word checked in `K` having a zero limb `1`. -/
 theorem _root_.LeanVM.Core.Atom.run_facts {a : Atom} (hok : atomOk spec sts k ks ts a = true)
-    (hL : ∀ x y, a = .assertInK x y → (h x).limb 1 = 0) (hI : RunInv rd h spec sts ks ts k σ) {r : ℕ × ℕ}
+    (hL : ∀ x y, a = .assertInK x y → (h x).limb 1 = 0) (hI : RunInv rd h spec sts ks ts k σ) {r : ℕ × ℕ × ℕ}
     (hr : r ∈ leafFactsOf k ks ts a) :
     r.1 < k + (a.defs sts).length ∧ LeafFact h (a.run sts rd h σ) (k + (a.defs sts).length) r := by
   have old : r ∈ ks → r.1 < k + (a.defs sts).length ∧
       LeafFact h (a.run sts rd h σ) (k + (a.defs sts).length) r := fun hr ↦ by
     obtain ⟨h1, h2⟩ := hI.fact r hr
     exact ⟨by omega, h2.congr h1 (by omega) fun j hj ↦ Atom.run_below hok hj⟩
-  have limb1 : ∀ {v : V}, hasF ks 0 v = true → (σ v).limb 1 = 0 := fun hv ↦ by
+  have limb1 : ∀ {v : V}, hasF ks 0 0 v = true → (σ v).limb 1 = 0 := fun hv ↦ by
     obtain ⟨j, rfl, hj⟩ := hasF_eq hv
     exact (hI.fact _ hj).2
   -- The word of the value `k`, when the atom defines it.
@@ -547,30 +583,31 @@ theorem _root_.LeanVM.Core.Atom.run_facts {a : Atom} (hok : atomOk spec sts k ks
       · exact ⟨by simp [Atom.defs], hv.trans (of_decide_eq_true hc)⟩
     · exact ⟨by simp [Atom.defs], (congrArg (E.limb · 1) hv).trans (of_decide_eq_true hc)⟩
   | add d a b =>
-    simp only [atomOk, Bool.and_eq_true] at hok
-    have hv := new d hok.1.1 (by simp [Atom.defs])
-    rcases mem_consIf hr with hr | ⟨hc, rfl⟩
-    · rcases mem_consIf hr with hr | ⟨hc, rfl⟩
+    cases hl : Nat.blt d.idx a.idx
+    · simp only [leafFactsOf, hl, Bool.cond_false] at hr
+      simp only [atomOk, hl, Bool.cond_false, Bool.and_eq_true] at hok
+      rcases mem_consIf hr with hr | ⟨hc, rfl⟩
       · exact old hr
-      · obtain ⟨i, j, rfl, rfl, hj⟩ := lowOf_eq hc
-        obtain ⟨-, h1, h2⟩ := (hI.fact _ hj).2
-        refine ⟨by simp [Atom.defs], ?_⟩
-        show (Atom.run sts rd h σ _ (.n k)).limb 0 = 0 ∧ (Atom.run sts rd h σ _ (.n k)).limb 2 = 0
-        rw [hv]
-        simp only at h1 h2
+      · have hv := new d hok.1.1 (by simp [Atom.defs, hl])
+        simp only [Bool.and_eq_true] at hc
+        refine ⟨by simp [Atom.defs, hl], (congrArg (E.limb · 1) hv).trans ?_⟩
         simp only [Atom.outV]
-        rw [limb_add, limb_add, h1, h2]
-        exact ⟨k_add_self _, zero_add _⟩
-    · simp only [Bool.and_eq_true] at hc
-      refine ⟨by simp [Atom.defs], (congrArg (E.limb · 1) hv).trans ?_⟩
-      simp only [Atom.outV]
-      rw [limb_add, limb1 hc.1, limb1 hc.2, add_zero]
+        rw [limb_add, limb1 hc.1, limb1 hc.2, add_zero]
+    · simp only [leafFactsOf, hl, Bool.cond_true] at hr
+      exact old hr
   | mul d a b =>
-    simp only [atomOk, Bool.and_eq_true] at hok
-    have hv := new d hok.1.1 (by simp [Atom.defs])
+    have hok' := hok
+    simp only [atomOk, Bool.and_eq_true] at hok'
+    have hv := new d hok'.1.1 (by simp [Atom.defs])
     rcases mem_consIf hr with hr | ⟨hc, rfl⟩
     · exact old hr
-    · exact ⟨by simp [Atom.defs], (congrArg (E.limb · 1) (hv.trans (high_mul hI hc))).trans rfl⟩
+    · obtain ⟨i, rfl, hi⟩ := hasF_eq hc
+      obtain ⟨j, hj, rfl⟩ := below_eq hok'.2
+      have hy : σ (.n i) = word 0 1 := (hI.fact _ hi).2
+      refine ⟨by simp [Atom.defs], show j < _ by omega, ?_⟩
+      show Atom.run sts rd h σ _ (.n k) = word 0 1 * Atom.run sts rd h σ _ (.n j)
+      rw [hv, Atom.run_below hok hj, ← hy]
+      rfl
   | assertInK a b =>
     rcases mem_consIf hr with hr | ⟨hc, rfl⟩
     · exact old hr
@@ -625,28 +662,47 @@ theorem _root_.LeanVM.Core.Atom.run_facts {a : Atom} (hok : atomOk spec sts k ks
       have hok' := hok
       simp only [atomOk, Bool.and_eq_true, Nat.blt_eq] at hok'
       obtain ⟨⟨hw, hcs⟩, hlt⟩ := hok'
-      have hm := consec_get hcs 0 (by omega)
-      have hv : Atom.run sts rd h σ (.hint (.limbs w cells)) (.n k) = ofK ((σ w).limb 0) := by
-        rw [Atom.run_of_mem (show V.n k ∈ (Atom.hint (.limbs w cells)).defs sts from hm ▸ List.getElem_mem _)]
-        have e0 : cells.headD (.n k) = .n k := by
-          cases cells with
-          | nil => rfl
-          | cons v vs => exact hm
-        simp only [Atom.outV]
-        rw [e0, Nat.sub_self]
-        rfl
-      rcases mem_consIf hr with hr | ⟨hc, rfl⟩
-      · rcases mem_consIf hr with hr | ⟨hc, rfl⟩
-        · exact old hr
-        · obtain ⟨i, hi, rfl⟩ := below_eq hw
-          obtain ⟨j, e, r, hr, h1, h2⟩ := topOk_eq hc
-          obtain rfl := n_inj e
-          refine ⟨by simp only [Atom.defs]; omega, show i < _ by omega, ?_⟩
+      simp only [leafFactsOf] at hr
+      cases hc : topOk ts w && Nat.beq (k + cells.length) (k + 2)
+      · rw [hc] at hr
+        exact old hr
+      rw [hc] at hr
+      rw [Bool.and_eq_true] at hc
+      have h2 : cells.length = 2 := by have : k + cells.length = k + 2 := Nat.eq_of_beq_eq_true hc.2; omega
+      obtain ⟨i, hi, rfl⟩ := below_eq hw
+      have htop : (σ (.n i)).limb 2 = 0 := topOk_limb2 hI hc.1
+      match cells, h2, hcs with
+      | [c0, c1], _, hcs =>
+        have e0 : c0 = .n k := consec_get hcs 0 (by simp)
+        have e1 : c1 = .n (k + 1) := consec_get hcs 1 (by simp)
+        subst e0 e1
+        have hv0 : Atom.run sts rd h σ (.hint (.limbs (.n i) [.n k, .n (k + 1)])) (.n k) = ofK ((σ (.n i)).limb 0) := by
+          rw [Atom.run_of_mem (by simp [Atom.defs])]
+          simp only [Atom.outV, List.headD_cons, Nat.sub_self]
+          rfl
+        have hv1 : Atom.run sts rd h σ (.hint (.limbs (.n i) [.n k, .n (k + 1)])) (.n (k + 1)) =
+            ofK ((σ (.n i)).limb 1) := by
+          rw [Atom.run_of_mem (by simp [Atom.defs])]
+          simp only [Atom.outV, List.headD_cons]
+          rw [show (V.n (k + 1)).idx - (V.n k).idx = 1 by show k + 1 - k = 1; omega]
+          rfl
+        have hvi := Atom.run_below (rd := rd) (h := h) (σ := σ) hok hi
+        have hl : (Atom.defs sts (.hint (.limbs (.n i) [.n k, .n (k + 1)]))).length = 2 := rfl
+        rw [hl]
+        simp only [Bool.cond_true, limbFacts, List.mem_cons] at hr
+        rcases hr with rfl | rfl | rfl | rfl | hr
+        · exact ⟨by omega, (congrArg (E.limb · 1) hv0).trans rfl⟩
+        · exact ⟨by omega, (congrArg (E.limb · 1) hv1).trans rfl⟩
+        · refine ⟨by omega, show i < k + 2 by omega, ?_⟩
           show Atom.run sts rd h σ _ (.n k) = ofK ((Atom.run sts rd h σ _ (.n i)).limb 0) ∧
             (Atom.run sts rd h σ _ (.n i)).limb 2 = 0
-          rw [Atom.run_below hok hi]
-          exact ⟨hv, (hI.top r hr).2 i h1 h2⟩
-      · exact ⟨by simp only [Atom.defs]; omega, (congrArg (E.limb · 1) hv).trans rfl⟩
+          rw [hvi]
+          exact ⟨hv0, htop⟩
+        · refine ⟨by omega, show i < k + 2 by omega, ?_⟩
+          show Atom.run sts rd h σ _ (.n (k + 1)) = ofK ((Atom.run sts rd h σ _ (.n i)).limb 1)
+          rw [hvi]
+          exact hv1
+        · exact old hr
     | _ => exact old hr
   | _ => exact old hr
 
@@ -654,7 +710,7 @@ theorem _root_.LeanVM.Core.Atom.run_facts {a : Atom} (hok : atomOk spec sts k ks
 zero top limb when `leafTopsOf` adds it. -/
 theorem _root_.LeanVM.Core.Atom.run_tops {a : Atom} (hok : atomOk spec sts k ks ts a = true)
     (hK : ∀ v, (h v).limb 2 = 0) (hI : RunInv rd h spec sts ks ts k σ) {r : ℕ × ℕ}
-    (hr : r ∈ leafTopsOf k ks ts a) :
+    (hr : r ∈ leafTopsOf k ts a) :
     r.2 ≤ k + (a.defs sts).length ∧
       ∀ j, r.1 ≤ j → j < r.2 → (a.run sts rd h σ (.n j)).limb 2 = 0 := by
   have old : r ∈ ts → r.2 ≤ k + (a.defs sts).length ∧
@@ -680,21 +736,17 @@ theorem _root_.LeanVM.Core.Atom.run_tops {a : Atom} (hok : atomOk spec sts k ks 
     · exact old hr
     · exact new d hok (by simp [Atom.defs]) (by simpa [Atom.outV] using hc) hr
   | add d a b =>
-    simp only [atomOk, Bool.and_eq_true] at hok
-    rcases mem_consIf hr with hr | ⟨hc, hr⟩
-    · exact old hr
-    · simp only [Bool.and_eq_true] at hc
-      refine new d hok.1.1 (by simp [Atom.defs]) ?_ hr
-      simp only [Atom.outV]
-      rw [limb_add, top hok.1.2 hc.1, top hok.2 hc.2, add_zero]
-  | mul d a b =>
-    simp only [atomOk, Bool.and_eq_true] at hok
-    rcases mem_consIf hr with hr | ⟨hc, hr⟩
-    · exact old hr
-    · refine new d hok.1.1 (by simp [Atom.defs]) ?_ hr
-      simp only [Atom.outV]
-      rw [high_mul hI hc]
-      rfl
+    cases hl : Nat.blt d.idx a.idx
+    · simp only [leafTopsOf, hl, Bool.cond_false] at hr
+      simp only [atomOk, hl, Bool.cond_false, Bool.and_eq_true] at hok
+      rcases mem_consIf hr with hr | ⟨hc, hr⟩
+      · exact old hr
+      · simp only [Bool.and_eq_true] at hc
+        refine new d hok.1.1 (by simp [Atom.defs, hl]) ?_ hr
+        simp only [Atom.outV]
+        rw [limb_add, top hok.1.2 hc.1, top hok.2 hc.2, add_zero]
+    · simp only [leafTopsOf, hl, Bool.cond_true] at hr
+      exact old hr
   | copy d s =>
     simp only [atomOk, Bool.and_eq_true] at hok
     rcases mem_consIf hr with hr | ⟨hc, hr⟩
@@ -741,7 +793,7 @@ theorem _root_.LeanVM.Core.Atom.run_tops {a : Atom} (hok : atomOk spec sts k ks 
 theorem _root_.LeanVM.Core.Atom.run_inv {a : Atom} (hok : atomOk spec sts k ks ts a = true)
     (hK : ∀ v, (h v).limb 2 = 0) (hL : ∀ x y, a = .assertInK x y → (h x).limb 1 = 0)
     (hI : RunInv rd h spec sts ks ts k σ) :
-    RunInv rd h spec sts (leafFactsOf k ks ts a) (leafTopsOf k ks ts a) (k + (a.defs sts).length)
+    RunInv rd h spec sts (leafFactsOf k ks ts a) (leafTopsOf k ts a) (k + (a.defs sts).length)
       (a.run sts rd h σ) := by
   refine ⟨fun q hq ↦ by have := hI.lt q hq; omega, fun s hs ↦ by have := hI.st s hs; omega,
     fun q hq ↦ ?_, fun r hr ↦ Atom.run_facts hok hL hI hr, fun r hr ↦ Atom.run_tops hok hK hI hr⟩
@@ -756,11 +808,16 @@ theorem _root_.LeanVM.Core.Atom.run_holds {a : Atom} (hok : atomOk spec sts k ks
   cases a with
   | const d c => exact Atom.run_of_mem (by simp [Atom.defs])
   | add d a b =>
-    simp only [atomOk, Bool.and_eq_true] at hok'
     show _ = _ + _
-    rw [Atom.run_of_mem (by simp [Atom.defs]), Atom.run_of_below hok hok'.1.2,
-      Atom.run_of_below hok hok'.2]
-    rfl
+    cases hl : Nat.blt d.idx a.idx
+    · simp only [atomOk, hl, Bool.cond_false, Bool.and_eq_true] at hok'
+      rw [Atom.run_of_mem (by simp [Atom.defs, hl]), Atom.run_of_below hok hok'.1.2,
+        Atom.run_of_below hok hok'.2]
+      rfl
+    · have hrun : ∀ v, Atom.run sts rd h σ (.add d a b) v = σ v := fun v ↦
+        ite_eq_right (by simp [Atom.defs, hl])
+      simp only [atomOk, hl, Bool.cond_true, Bool.and_eq_true] at hok'
+      rw [hrun, hrun, hrun, split_sum hI hok'.1 hok'.2]
   | mul d a b =>
     simp only [atomOk, Bool.and_eq_true] at hok'
     show _ = _ * _
@@ -820,7 +877,7 @@ theorem _root_.LeanVM.Core.Atom.run_holds {a : Atom} (hok : atomOk spec sts k ks
 /-- **A leaf run has a valuation**: equal to `σ` below `k`, satisfying every atom that is not late, the
 witness hints' cells holding `h`'s words, the limb hints' cells their words' limbs. -/
 theorem exists_run (hK : ∀ v, (h v).limb 2 = 0) : ∀ (ss : List Stmt) (k : ℕ)
-    (ks ts : List (ℕ × ℕ)) (σ : Val), runOk spec sts ss k ks ts = true →
+    (ks : List (ℕ × ℕ × ℕ)) (ts : List (ℕ × ℕ)) (σ : Val), runOk spec sts ss k ks ts = true →
     (∀ x y, Stmt.atom (.assertInK x y) ∈ ss → (h x).limb 1 = 0) → RunInv rd h spec sts ks ts k σ →
     ∃ σ' : Val, (∀ j < k, σ' (.n j) = σ (.n j)) ∧
       (∀ a, Stmt.atom a ∈ ss → isLate sts a = false → a.Holds rd σ') ∧
@@ -835,7 +892,7 @@ theorem exists_run (hK : ∀ v, (h v).limb 2 = 0) : ∀ (ss : List Stmt) (k : �
       exists_run hK ss _ _ _ (a.run sts rd h σ) hss (fun x y hm ↦ hL x y (List.mem_cons_of_mem _ hm))
         (Atom.run_inv ha hK (fun x y e ↦ hL x y (by simp [e])) hI)
     have hag : ∀ v ∈ a.vals, σ' v = a.run sts rd h σ v := fun v hv ↦ by
-      obtain ⟨j, hj, rfl⟩ := atomOk_vals ha hI.lt hI.st v hv
+      obtain ⟨j, hj, rfl⟩ := atomOk_vals ha hI.lt hI.st (fun r hr ↦ (hI.fact r hr).1) v hv
       exact h1 j hj
     refine ⟨σ', fun j hj ↦ (h1 j (by omega)).trans (Atom.run_below ha hj), fun b hb hns ↦ ?_,
       fun s cells hb v hv ↦ ?_, fun w cells hb c hc ↦ ?_⟩
@@ -878,8 +935,8 @@ theorem exists_run (hK : ∀ v, (h v).limb 2 = 0) : ∀ (ss : List Stmt) (k : �
 /-! ## The block's shape -/
 
 /-- **A leaf run is atoms, each passing `atomOk` somewhere, then a return.** -/
-theorem runOk_atoms : ∀ (ss : List Stmt) (k : ℕ) (ks ts : List (ℕ × ℕ)), runOk spec sts ss k ks ts = true →
-    ∃ (A : List Atom) (vs : List V), ss = A.map Stmt.atom ++ [.ret vs] ∧
+theorem runOk_atoms : ∀ (ss : List Stmt) (k : ℕ) (ks : List (ℕ × ℕ × ℕ)) (ts : List (ℕ × ℕ)),
+    runOk spec sts ss k ks ts = true → ∃ (A : List Atom) (vs : List V), ss = A.map Stmt.atom ++ [.ret vs] ∧
       ∀ a ∈ A, ∃ k' ks' ts', atomOk spec sts k' ks' ts' a = true
   | [], _, _, _, hok => by simp [runOk] at hok
   | .atom a :: ss, k, ks, ts, hok => by
@@ -981,12 +1038,14 @@ noncomputable def topOkK (ts : List (ℕ × ℕ)) (v : V) : Bool :=
     (ListK.anyK ts fun r ↦ Nat.ble (Nat.succ r.1) (numS v) && Nat.ble (numS v) r.2)
 
 /-- `hasF`. -/
-noncomputable def hasFK (ks : List (ℕ × ℕ)) (c : ℕ) (v : V) : Bool :=
-  andK% (Nat.ble 1 (numS v)) (ListK.anyK ks fun r ↦ Nat.beq (Nat.succ r.1) (numS v) && Nat.beq r.2 c)
+noncomputable def hasFK (ks : List (ℕ × ℕ × ℕ)) (c w : ℕ) (v : V) : Bool :=
+  andK% (Nat.ble 1 (numS v))
+    (ListK.anyK ks fun r ↦ Nat.beq (Nat.succ r.1) (numS v) && Nat.beq r.2.1 c && Nat.beq r.2.2 w)
 
-/-- `lowOf`. -/
-noncomputable def lowOfK (ks : List (ℕ × ℕ)) (b a : V) : Bool :=
-  andK% (Nat.ble 1 (numS a)) (hasFK ks (Nat.add (numS a) 3) b)
+/-- `highOf`. -/
+noncomputable def highOfK (ks : List (ℕ × ℕ × ℕ)) (d : ℕ) (v : V) : Bool :=
+  andK% (Nat.ble 1 (numS v)) (ListK.anyK ks fun r ↦ Nat.beq (Nat.succ r.1) (numS v) && Nat.beq r.2.1 5 &&
+    ListK.anyK ks fun q ↦ Nat.beq q.1 r.2.2 && Nat.beq q.2.1 4 && Nat.beq q.2.2 d)
 
 /-- `loadOk`. -/
 noncomputable def loadOkK (spec : List (ℕ × ℕ × ℕ)) (p : V) (off : ℕ) : Bool :=
@@ -1006,18 +1065,18 @@ noncomputable def consecK (vs : List V) (k : ℕ) (nx : ℕ → Bool) : Bool :=
   List.rec (motive := fun _ ↦ ℕ → Bool) nx (fun v _ ih k ↦ andK% (isNK k v) (succK k ih)) vs k
 
 /-- The checker's sets: the facts, the ranges with a zero top limb. -/
-abbrev LeafSets : Type := List (ℕ × ℕ) × List (ℕ × ℕ)
+abbrev LeafSets : Type := List (ℕ × ℕ × ℕ) × List (ℕ × ℕ)
 
 /-- A hint of a leaf run, then `nx` at the next free number and the sets. -/
 noncomputable def hintK : Hint → ℕ → LeafSets → (ℕ → LeafSets → Bool) → Bool :=
   Hint.rec (motive := fun _ ↦ ℕ → LeafSets → (ℕ → LeafSets → Bool) → Bool)
     (fun _ d k S nx ↦ Dest.rec (motive := fun _ ↦ Bool)
-      (fun cells ↦ consecK cells k fun k' ↦ andK% (Nat.blt k k') (nx k' ((k' - 1, 3) :: S.1, (k, k') :: S.2)))
+      (fun cells ↦ consecK cells k fun k' ↦ andK% (Nat.blt k k') (nx k' ((k' - 1, 1, 0) :: S.1, (k, k') :: S.2)))
       (fun _ _ _ ↦ false) d)
     (fun _ _ _ _ _ _ _ ↦ false) (fun _ _ _ _ _ _ ↦ false) (fun _ _ _ _ _ _ _ _ _ _ ↦ false)
     (fun _ _ _ _ _ _ _ _ ↦ false)
     (fun v cells k S nx ↦ andK% (belowK k v) (consecK cells k fun k' ↦ andK% (Nat.blt k k')
-      (nx k' (consIf (topOkK S.2 v) (k, 0) (consIf (topOkK S.2 v) (k, v.idx + 4) S.1), (k, k') :: S.2))))
+      (nx k' (bif topOkK S.2 v && Nat.beq k' (k + 2) then limbFacts k (k + 1) v.idx S.1 else S.1, (k, k') :: S.2))))
     (fun _ _ _ _ _ _ _ ↦ false) (fun _ _ _ _ _ ↦ false) (fun _ _ _ _ _ ↦ false)
     (fun _ _ _ _ _ ↦ false)
 
@@ -1028,14 +1087,16 @@ noncomputable def atomK : Atom → List (ℕ × ℕ × ℕ) → List (ℕ × ℕ
   Atom.rec (motive := fun _ ↦ List (ℕ × ℕ × ℕ) → List (ℕ × ℕ) → ℕ → LeafSets →
       (ℕ → LeafSets → Bool) → Bool)
     (fun d c _ _ k S nx ↦ andK% (isNK k d) (succK k fun k' ↦
-      nx k' (consIf (decide (c.limb 1 = 0)) (k, 0) (consIf (decide (c = word 1 0 1)) (k, 2) S.1),
+      nx k' (consIf (decide (c.limb 1 = 0)) (k, 0, 0) (consIf (decide (c = word 0 1)) (k, 2, 0) S.1),
         consIf (decide (c.limb 2 = 0)) (k, k + 1) S.2)))
+    (fun d a b _ _ k S nx ↦ Bool.rec (motive := fun _ ↦ Bool)
+      (andK% (isNK k d) (andK% (belowK k a) (andK% (belowK k b)
+        (succK k fun k' ↦ nx k' (consIf (hasFK S.1 0 0 a && hasFK S.1 0 0 b) (k, 0, 0) S.1,
+          consIf (topOkK S.2 a && topOkK S.2 b) (k, k + 1) S.2)))))
+      (andK% (belowK k d) (andK% (hasFK S.1 3 d.idx a) (andK% (highOfK S.1 d.idx b) (nx k S))))
+      (Nat.blt d.idx a.idx))
     (fun d a b _ _ k S nx ↦ andK% (isNK k d) (andK% (belowK k a) (andK% (belowK k b)
-      (succK k fun k' ↦ nx k' (consIf (hasFK S.1 0 a && hasFK S.1 0 b) (k, 0) (consIf (lowOfK S.1 b a) (k, 1) S.1),
-        consIf (topOkK S.2 a && topOkK S.2 b) (k, k + 1) S.2)))))
-    (fun d a b _ _ k S nx ↦ andK% (isNK k d) (andK% (belowK k a) (andK% (belowK k b)
-      (succK k fun k' ↦ nx k' (consIf (hasFK S.1 1 a && hasFK S.1 2 b) (k, 0) S.1,
-        consIf (hasFK S.1 1 a && hasFK S.1 2 b) (k, k + 1) S.2)))))
+      (succK k fun k' ↦ nx k' (consIf (hasFK S.1 2 0 a) (k, 5, b.idx) S.1, S.2)))))
     (fun d a _ _ k S nx ↦ andK% (isNK k d) (andK% (belowK k a)
       (succK k fun k' ↦ nx k' (S.1, consIf (topOkK S.2 a) (k, k + 1) S.2))))
     (fun d p off spec sts k S nx ↦ Bool.rec (motive := fun _ ↦ Bool)
@@ -1044,11 +1105,11 @@ noncomputable def atomK : Atom → List (ℕ × ℕ × ℕ) → List (ℕ × ℕ
     (fun _ _ _ _ _ _ _ ↦ false) (fun _ _ _ _ _ _ _ _ ↦ false)
     (fun _ _ _ _ _ _ _ _ _ _ ↦ false)
     (fun a b _ _ k S nx ↦ andK% (belowK k a) (andK% (belowK k b)
-      (nx k (consIf (hasFK S.1 3 a) (a.idx, 0) S.1, S.2))))
+      (nx k (consIf (hasFK S.1 1 0 a) (a.idx, 0, 0) S.1, S.2))))
     (fun ins outs f _ _ k S nx ↦ Nat.beq ins.length 13 && Nat.beq outs.length (keccakOutCount f) &&
       plainB f && ListK.allK ins (belowK k) && ListK.allK ins (topOkK S.2) &&
-      hasFK S.1 0 (ins.getD (Value.Keccak.halfCell (inOdd f)).val (.n 0)) && consecK outs k fun k' ↦
-        nx k' (consIf (stateOut f) (k + (Value.Keccak.halfCell (outOdd f)).val, 0) S.1, (k, k') :: S.2))
+      hasFK S.1 0 0 (ins.getD (Value.Keccak.halfCell (inOdd f)).val (.n 0)) && consecK outs k fun k' ↦
+        nx k' (consIf (stateOut f) (k + (Value.Keccak.halfCell (outOdd f)).val, 0, 0) S.1, (k, k') :: S.2))
     (fun _ _ _ _ _ _ _ ↦ false) (fun x _ _ k S nx ↦ hintK x k S nx)
     (fun _ _ _ _ _ _ _ ↦ false)
 
@@ -1099,7 +1160,7 @@ theorem loadOkK_eq (spec : List (ℕ × ℕ × ℕ)) (p : V) (off : ℕ) :
   rw [ListK.anyK_eq]
   exact congrArg _ (funext fun q ↦ by rw [isNK_eq])
 
-theorem hasFK_eq (ks : List (ℕ × ℕ)) (c : ℕ) : hasFK ks c = hasF ks c := by
+theorem hasFK_eq (ks : List (ℕ × ℕ × ℕ)) (c w : ℕ) : hasFK ks c w = hasF ks c w := by
   funext ⟨p, t, j⟩
   cases p with
   | cons => rfl
@@ -1108,12 +1169,12 @@ theorem hasFK_eq (ks : List (ℕ × ℕ)) (c : ℕ) : hasFK ks c = hasF ks c := 
     | succ => rfl
     | zero =>
       show andK% (Nat.ble 1 (j + 1))
-        (ListK.anyK ks fun r ↦ Nat.beq (Nat.succ r.1) (j + 1) && Nat.beq r.2 c) = _
+        (ListK.anyK ks fun r ↦ Nat.beq (Nat.succ r.1) (j + 1) && Nat.beq r.2.1 c && Nat.beq r.2.2 w) = _
       rw [andK_eq, Nat.ble_eq_true_of_le (Nat.succ_le_succ (Nat.zero_le j)), Bool.true_and,
         ListK.anyK_eq]
       rfl
 
-theorem lowOfK_eq (ks : List (ℕ × ℕ)) (b : V) : lowOfK ks b = lowOf ks b := by
+theorem highOfK_eq (ks : List (ℕ × ℕ × ℕ)) (d : ℕ) : highOfK ks d = highOf ks d := by
   funext ⟨p, t, j⟩
   cases p with
   | cons => rfl
@@ -1121,9 +1182,11 @@ theorem lowOfK_eq (ks : List (ℕ × ℕ)) (b : V) : lowOfK ks b = lowOf ks b :=
     cases t with
     | succ => rfl
     | zero =>
-      show andK% (Nat.ble 1 (j + 1)) (hasFK ks (Nat.add (j + 1) 3) b) = _
-      rw [andK_eq, Nat.ble_eq_true_of_le (Nat.succ_le_succ (Nat.zero_le j)), Bool.true_and, hasFK_eq,
-        show Nat.add (j + 1) 3 = Nat.add j 4 from Nat.succ_add j 3]
+      show andK% (Nat.ble 1 (j + 1))
+        (ListK.anyK ks fun r ↦ Nat.beq (Nat.succ r.1) (j + 1) && Nat.beq r.2.1 5 &&
+          ListK.anyK ks fun q ↦ Nat.beq q.1 r.2.2 && Nat.beq q.2.1 4 && Nat.beq q.2.2 d) = _
+      rw [andK_eq, Nat.ble_eq_true_of_le (Nat.succ_le_succ (Nat.zero_le j)), Bool.true_and,
+        ListK.anyK_eq]
       rfl
 
 theorem storeAtK_eq (sts : List (ℕ × ℕ)) (p : V) (off : ℕ) :
@@ -1146,24 +1209,27 @@ theorem consecK_eq : ∀ (vs : List V) (k : ℕ) (nx : ℕ → Bool),
 theorem atomK_eq (a : Atom) (nx : ℕ → LeafSets → Bool) :
     atomK a spec sts k (ks, ts) nx =
       (atomOk spec sts k ks ts a &&
-        nx (k + (a.defs sts).length) (leafFactsOf k ks ts a, leafTopsOf k ks ts a)) := by
+        nx (k + (a.defs sts).length) (leafFactsOf k ks ts a, leafTopsOf k ts a)) := by
   cases a with
   | const d c =>
     show andK% (isNK k d) (succK k fun k' ↦
-        nx k' (consIf (decide (c.limb 1 = 0)) (k, 0) (consIf (decide (c = word 1 0 1)) (k, 2) ks),
+        nx k' (consIf (decide (c.limb 1 = 0)) (k, 0, 0) (consIf (decide (c = word 0 1)) (k, 2, 0) ks),
           consIf (decide (c.limb 2 = 0)) (k, k + 1) ts)) = _
     rw [andK_eq, isNK_eq, succK_eq]
     rfl
   | add d a b =>
-    show andK% (isNK k d) (andK% (belowK k a) (andK% (belowK k b) (succK k fun k' ↦
-      nx k' (consIf (hasFK ks 0 a && hasFK ks 0 b) (k, 0) (consIf (lowOfK ks b a) (k, 1) ks),
-        consIf (topOkK ts a && topOkK ts b) (k, k + 1) ts)))) = _
-    simp [andK_eq, isNK_eq, belowK_eq, succK_eq, topOkK_eq, hasFK_eq, lowOfK_eq, atomOk, Atom.defs, leafFactsOf,
-      leafTopsOf, Bool.and_assoc]
+    show Bool.rec (motive := fun _ ↦ Bool)
+      (andK% (isNK k d) (andK% (belowK k a) (andK% (belowK k b) (succK k fun k' ↦
+        nx k' (consIf (hasFK ks 0 0 a && hasFK ks 0 0 b) (k, 0, 0) ks,
+          consIf (topOkK ts a && topOkK ts b) (k, k + 1) ts)))))
+      (andK% (belowK k d) (andK% (hasFK ks 3 d.idx a) (andK% (highOfK ks d.idx b) (nx k (ks, ts)))))
+      (Nat.blt d.idx a.idx) = _
+    simp only [andK_eq, isNK_eq, belowK_eq, hasFK_eq, highOfK_eq, topOkK_eq, succK_eq]
+    cases hl : Nat.blt d.idx a.idx <;>
+      simp [atomOk, splitOk, Atom.defs, leafFactsOf, leafTopsOf, hl, Bool.and_assoc]
   | mul d a b =>
     show andK% (isNK k d) (andK% (belowK k a) (andK% (belowK k b) (succK k fun k' ↦
-      nx k' (consIf (hasFK ks 1 a && hasFK ks 2 b) (k, 0) ks,
-        consIf (hasFK ks 1 a && hasFK ks 2 b) (k, k + 1) ts)))) = _
+      nx k' (consIf (hasFK ks 2 0 a) (k, 5, b.idx) ks, ts)))) = _
     simp [andK_eq, isNK_eq, belowK_eq, succK_eq, hasFK_eq, atomOk, Atom.defs, leafFactsOf, leafTopsOf,
       Bool.and_assoc]
   | copy d a =>
@@ -1179,14 +1245,14 @@ theorem atomK_eq (a : Atom) (nx : ℕ → LeafSets → Bool) :
     cases hsa : storeAt sts p off <;>
       simp [atomOk, Atom.defs, leafFactsOf, leafTopsOf, hsa, Bool.and_assoc]
   | assertInK a b =>
-    show andK% (belowK k a) (andK% (belowK k b) (nx k (consIf (hasFK ks 3 a) (a.idx, 0) ks, ts))) = _
+    show andK% (belowK k a) (andK% (belowK k b) (nx k (consIf (hasFK ks 1 0 a) (a.idx, 0, 0) ks, ts))) = _
     simp [andK_eq, belowK_eq, hasFK_eq, atomOk, Atom.defs, leafFactsOf, leafTopsOf, Bool.and_assoc]
   | keccak ins outs f =>
     show (Nat.beq ins.length 13 && Nat.beq outs.length (keccakOutCount f) && plainB f &&
       ListK.allK ins (belowK k) && ListK.allK ins (topOkK ts) &&
-      hasFK ks 0 (ins.getD (Value.Keccak.halfCell (inOdd f)).val (.n 0)) &&
+      hasFK ks 0 0 (ins.getD (Value.Keccak.halfCell (inOdd f)).val (.n 0)) &&
       consecK outs k fun k' ↦
-        nx k' (consIf (stateOut f) (k + (Value.Keccak.halfCell (outOdd f)).val, 0) ks, (k, k') :: ts)) = _
+        nx k' (consIf (stateOut f) (k + (Value.Keccak.halfCell (outOdd f)).val, 0, 0) ks, (k, k') :: ts)) = _
     simp only [consecK_eq, belowK_eq, hasFK_eq, topOkK_eq, ListK.allK_eq, atomOk, Atom.defs,
       leafFactsOf, leafTopsOf, Bool.and_assoc]
   | hint x =>
@@ -1194,19 +1260,19 @@ theorem atomK_eq (a : Atom) (nx : ℕ → LeafSets → Bool) :
     | witness s d =>
       cases d with
       | stack cells =>
-        show consecK cells k (fun k' ↦ andK% (Nat.blt k k') (nx k' ((k' - 1, 3) :: ks, (k, k') :: ts))) = _
+        show consecK cells k (fun k' ↦ andK% (Nat.blt k k') (nx k' ((k' - 1, 1, 0) :: ks, (k, k') :: ts))) = _
         rw [consecK_eq, andK_eq, ← Bool.and_assoc]; rfl
       | heap => rfl
     | limbs w cells =>
       show andK% (belowK k w) (consecK cells k fun k' ↦ andK% (Nat.blt k k')
-        (nx k' (consIf (topOkK ts w) (k, 0) (consIf (topOkK ts w) (k, w.idx + 4) ks), (k, k') :: ts))) = _
+        (nx k' (bif topOkK ts w && Nat.beq k' (k + 2) then limbFacts k (k + 1) w.idx ks else ks, (k, k') :: ts))) = _
       rw [andK_eq, belowK_eq, consecK_eq, andK_eq, topOkK_eq, ← Bool.and_assoc, ← Bool.and_assoc]
       rfl
     | _ => rfl
   | _ => rfl
 
 /-- **The kernel's form is the check.** -/
-theorem runOkK_eq : ∀ (ss : List Stmt) (k : ℕ) (ks ts : List (ℕ × ℕ)),
+theorem runOkK_eq : ∀ (ss : List Stmt) (k : ℕ) (ks : List (ℕ × ℕ × ℕ)) (ts : List (ℕ × ℕ)),
     runOkK spec sts ss k (ks, ts) = runOk spec sts ss k ks ts
   | [], _, _, _ => rfl
   | .atom a :: ss, k, ks, ts => by

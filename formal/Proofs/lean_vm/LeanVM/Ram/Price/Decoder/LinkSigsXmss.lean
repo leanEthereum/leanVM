@@ -12,7 +12,7 @@ import LeanVM.Ram.Price.Decoder.LinkSplit
 # Compiled prices: a raw leanXMSS check off its frame
 
 `xmssCheckR` (`Guest/DecodeR/Xmss.lean`) reads `main_loop3`'s words off its frame (`xw_le`), the
-digest's number (`xDigestR_le`), `80` chains' values off the key's stream or the hinted starts
+digest's number, `80` chains' values off the key's stream or the hinted starts
 (`xChainNumR_le`, a digit off the digest's number, `xDigitR_le`) and `32` siblings', each value's
 `20` bytes off its word's number (`wordNat_le`) or its two words' (`cutNat_le`, `digest20Onto_le`), the
 key's and the message's bytes and the randomizer's: **`xmssCheck_le`**.
@@ -254,15 +254,6 @@ theorem streamAt_lt {i : ℕ} (hi : i < 80) : Guest.B1.Sig.streamAt i < 91 := by
   unfold Guest.B1.Sig.streamAt
   omega
 
-/-- **The digest's number**: a frame word, its number. -/
-theorem xDigestR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
-    (fo : Option K) : xDigestR.c0.price T d L fo ≤ cW + 1600 := by
-  have f := xw_le h hT fo (j := 16) (by norm_num)
-  have w := wordNat_le (xwR T d L fo 16)
-  rw [xDigestR.c0.price_eq]
-  link_norm
-  omega
-
 /-- **Chain `i`'s digit**, off the digest's number below `2^192`: `3200`. -/
 theorem xDigitR_le {D i : ℕ} (hD : D < 2 ^ 192) (hi : i < 80) : xDigitR.c0.price D i ≤ 3200 := by
   have p := powSqN_le 2 (3 - i % 4) 4 (by omega) (by omega) (by norm_num)
@@ -407,7 +398,8 @@ theorem xmssBytesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : S
   have f15 := xw_le h hT fo (j := 15) (by norm_num)
   have f0 := xw_le h hT fo (j := 13) (by norm_num)
   have f1 := xw_le h hT fo (j := 14) (by norm_num)
-  have dg := xDigestR_le h hT fo
+  have f16 := xw_le h hT fo (j := 16) (by norm_num)
+  have dg := wordNat_le (xwR T d L fo 16)
   have c := Guest.B1.Sig.cellNat_lt (xwR T d L fo 13)
   have cn := cellNat_le (xwR T d L fo 13)
   have hb16 : ∀ tl, bytesOntoC.price 16 (Guest.B1.Sig.cellNat (xwR T d L fo 13)) tl ≤ 4900 :=
@@ -437,7 +429,7 @@ theorem length_xMsgBytesR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : O
 /-- **A raw leanXMSS check off its frame**: the key's and the message's bytes, the signature's
 bytes (`2264`, the leaf index first), the claim's two `40` bytes. -/
 theorem xmssCheck_le {Dl : ℕ} (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
-    (L : MemoryImage κ) (fo : Option K) : xmssCheckRC.price T d L fo ≤ 1400000 := by
+    (L : MemoryImage κ) (fo : Option K) : xmssCheckRC.price T d L fo ≤ 1450000 := by
   have hF := hT.xmssFrame
   have k := xKeyBytesR_le (h L) hF fo
   have m := xMsgBytesR_le (h L) hF fo

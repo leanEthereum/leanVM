@@ -128,7 +128,7 @@ end LeanVM.Ram.Price.Dec
 
 The decoder's input (the program, then the execution, `Ram/Lang/Flat/Read.lean`'s
 `readDecoderInput`) read off an honest encoding in place: the memory `913` a number
-(`readMemory_c0_le`), the execution (`readExecution_c0_le`), **the input** at most `1100` a number and `25000` a `KECCAK` instruction
+(`readMemory_c0_le`), the execution (`readExecution_c0_le`), **the input** at most `1100` a number and `8000` a `KECCAK` instruction
 of the program (`readDecoderInputC_le`, the program's read `readProgram_price`).
 -/
 
@@ -199,13 +199,13 @@ theorem readExecution_c0_le {prog : LeanIsaProgram} {t : Execution prog} {i : �
   ops3
   kit_omega [read_atoms]
 
-/-- **The decoder's input read**: `1100` a number, `25000` a `KECCAK` instruction of the program. -/
+/-- **The decoder's input read**: `1100` a number, `8000` a `KECCAK` instruction of the program. -/
 theorem readDecoderInputC_le (prog : LeanIsaProgram) (t : Execution prog)
     (hA : (CostMachine.encodeGuestWitnessDecoderInput prog t).length < 2 ^ 190)
     (hκ : t.logMemorySize < 64) :
     readDecoderInputC.price (CostMachine.encodeGuestWitnessDecoderInput prog t).toArray ≤
       1100 * (CostMachine.encodeGuestWitnessDecoderInput prog t).length +
-        25000 * keccakCount (List.ofFn prog.instructions) + 2000 := by
+        8000 * keccakCount (List.ofFn prog.instructions) + 2000 := by
   change (CostMachine.encode prog ++ CostMachine.encode t).length < 2 ^ 190 at hA
   change readDecoderInputC.price (CostMachine.encode prog ++ CostMachine.encode t).toArray ≤
     1100 * (CostMachine.encode prog ++ CostMachine.encode t).length + _ + _
@@ -232,7 +232,7 @@ words, its obligations holding, an input of `n` numbers and an output of `o`, th
 
   `1100·n + 600·o + 217700·S + (698 + readersWord)·2^κ + decConst`:
 
-the input read (`1100` a number, `25000` each of the guest's at most `140000` `KECCAK` instructions,
+the input read (`1100` a number, `8000` each of the guest's at most `140000` `KECCAK` instructions,
 `keccakCount_guest_le`), the baby-step tables (`2^33`, once), the lane table
 (`698` a power, `2^max(κ, 19)` of them) and the pc table, the replay (`217700` a step, every bound
 off the lane table), the sites' cells, the readers and the children's walks with the node's raw
@@ -250,7 +250,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.De
 /-- The decoder's constant price: the baby-step tables, the readers', the node's raw leanPCS
 statements', the program's `KECCAK` instructions read, the rest. -/
 def decConst : ℕ :=
-  2 ^ 33 + readersConst + rawLeanPcsConst + 112 * dlB + 25000 * 140000 + 388300000
+  2 ^ 33 + readersConst + rawLeanPcsConst + 112 * dlB + 8000 * 140000 + 388300000
 
 set_option linter.concreteInstances false
 
