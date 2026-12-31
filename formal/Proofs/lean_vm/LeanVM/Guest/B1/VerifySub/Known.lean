@@ -81,13 +81,13 @@ theorem kn_stackTotal_lt {kappas : List ℕ} (hl : kappas.length = Tables.nGloba
     rcases hc : kappas[c]? with _ | z
     · simp
     · simp only [Option.getD_some]; exact hk z (List.mem_of_getElem? hc))
-  have hlen : (Tables.committedKappas kappas).length ≤ 2 ^ 8 := by
+  have hlen : (Tables.committedKappas kappas).length ≤ 2 ^ 9 := by
     simp only [Tables.committedKappas, Tables.committedCols, List.length_map]
     exact (List.length_filter_le _ _).trans (by simp only [List.length_range, hl]; decide +kernel)
   simp only [List.length_map, smul_eq_mul] at hle
   unfold Tables.stackTotal
   calc _ ≤ _ := hle
-    _ ≤ 2 ^ 8 * 2 ^ 40 := Nat.mul_le_mul_right _ hlen
+    _ ≤ 2 ^ 9 * 2 ^ 40 := Nat.mul_le_mul_right _ hlen
     _ < 2 ^ 60 := by norm_num
 
 /-- The bound `check_opening_terminal`'s dispatches need of `kappa_base`'s entry `i`: `kb[0] = g^0`

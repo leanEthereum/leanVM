@@ -113,7 +113,7 @@ def vsZeroRate : List V := rateIns 0 [] 8
 stream, `table_rows`. -/
 def vsHeadT : List Stmt :=
   [vsAlloc 6 Tables.nClaims] ⧺ padRunT 7 ⧺
-  [permA (.n (val% «verify_sub» "iv_0") :: .n (val% «verify_sub» "iv_1") :: .n (val% «verify_sub» "pi_0") :: .n (val% «verify_sub» "pi_1") :: List.replicate 9 (.n (val% «verify_sub» "s3#0[1]"))) (vRun 12 13),
+  [permA (.n (val% «verify_sub» "iv_0") :: .n (val% «verify_sub» "iv_1") :: .n (val% «verify_sub» "pi_0") :: .n (val% «verify_sub» "pi_1") :: List.replicate 6 (.n (val% «verify_sub» "s3#0[1]")) ++ vRun (val% «verify_sub» "s3#0[1]" + 1) 3) (vRun 12 13),
     vsAlloc 25 4096, .atom (.hint (.witness "stream" (.heap (.n (val% «verify_sub» "stream")) 0 4096))), vsAlloc 26 Tables.nTables]
 
 /-- Announced word `k`'s value. -/

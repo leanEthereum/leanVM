@@ -81,7 +81,7 @@ theorem vsTabsT_holds {c d : ℕ} {X : Prop}
 /-! ## The seed -/
 
 /-- The seed's permutation's read values: the IV's and the public input's cells, zeros. -/
-abbrev vsSeedIns : List V := .n (val% «verify_sub» "iv_0") :: .n (val% «verify_sub» "iv_1") :: .n (val% «verify_sub» "pi_0") :: .n (val% «verify_sub» "pi_1") :: List.replicate 9 (.n (val% «verify_sub» "s3#0[1]"))
+abbrev vsSeedIns : List V := .n (val% «verify_sub» "iv_0") :: .n (val% «verify_sub» "iv_1") :: .n (val% «verify_sub» "pi_0") :: .n (val% «verify_sub» "pi_1") :: List.replicate 6 (.n (val% «verify_sub» "s3#0[1]")) ++ vRun (val% «verify_sub» "s3#0[1]" + 1) 3
 
 /-- The head: the padding run, the seed's permutation. -/
 theorem vsHeadT_holds (h : Stmt.HoldsList C rd σ vsHeadT next kret) :
@@ -112,9 +112,14 @@ theorem vs_seed (hpad : PadRunOk σ 7) (hk : Tables.PermHolds σ vsSeedIns 12)
     ∃ iv pi : Digest256, (σ (.n (val% «verify_sub» "iv_0")), σ (.n (val% «verify_sub» "iv_1"))) = digestHalves iv ∧
       (σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1"))) = digestHalves pi ∧
       RunOf σ (vRun 12 13) (keccakF1600 (Compile.seedInput iv pi)) := by
-  have h8 : σ (.n (val% «verify_sub» "s3#0[1]")) = 0 := hpad.zero (z := 8) (by decide)
+  obtain ⟨-, h8, h9, h10, h11⟩ := hpad
   have hins : vsSeedIns.map σ = [σ (.n (val% «verify_sub» "iv_0")), σ (.n (val% «verify_sub» "iv_1")), σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1")), 0, 0, 0, 0, 0, 0, 0, 0, 0] := by
-    simp [vsSeedIns, List.replicate, h8]
+    have h8' : σ (.n (val% «verify_sub» "s3#0[1]")) = 0 := h8
+    have h9' : σ (.n (val% «verify_sub» "s3#0[1]" + 1)) = 0 := h9
+    have h10' : σ (.n (val% «verify_sub» "s3#0[1]" + 1 + 1)) = 0 := h10
+    have h11' : σ (.n (val% «verify_sub» "s3#0[1]" + 1 + 2)) = 0 := h11
+    simp only [vsSeedIns, List.replicate, vRun, List.range_succ, List.range_zero, List.nil_append, List.cons_append,
+      List.map_cons, List.map_nil, Nat.add_zero, h8', h9', h10', h11']
   refine ⟨digestFromHalves (σ (.n (val% «verify_sub» "iv_0")), σ (.n (val% «verify_sub» "iv_1"))), digestFromHalves (σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1"))),
     (digestScalars_digestOfScalars _ (hl _ (by simp)) (hl _ (by simp))).symm,
     (digestScalars_digestOfScalars _ (hl _ (by simp)) (hl _ (by simp))).symm, ?_⟩
