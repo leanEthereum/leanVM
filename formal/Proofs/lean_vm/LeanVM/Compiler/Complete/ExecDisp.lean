@@ -60,8 +60,8 @@ namespace IW
 variable {X : IW} {ck : List (Opcode → ℕ)}
 
 /-- **A fused dispatch, tracked.** -/
-theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint} {callees : List FnId}
-    {nfp back x entry one : Cell} {first : ℕ} {args rets : List Cell}
+theorem ts_disp (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) {kret khalt : Prop} {h : List LHint}
+    {callees : List FnId} {nfp back x entry one : Cell} {first : ℕ} {args rets : List Cell}
     (hds : (callees, nfp, x) ∈ dispatchSites X.pf.fn.body)
     (htb : (first, callees.map some) ∈ tablesOf X.pf.fn.body) (hct : ∀ g ∈ callees, X.CallTab none g) :
     X.TS ck X.Fin kret khalt (.dispatch h callees nfp back x entry one first args rets) := by
@@ -103,7 +103,7 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
     ⟨((fireH_bq h2).2 ((hbd.2 r).2)).2, ((fireH_bq h2).2 ((hbd.2 r).2)).1⟩
   have hnxt : IW.bufsOf (hintsAt X.cx pos) ≠ [] → X.nxtOf nb nc = X.I.cur + (X.bufs.take nb).sum :=
     fun hne => nxtOf_nil (hA.take_nil fun r => hne (hres2 r).2) nb
-  obtain ⟨as, a2, rfl, hhint, hg2, hI2⟩ := head_tracked X hX pos hpos _ _ st st1 st2 h1 h2 hop en nb _ a hA.inv
+  obtain ⟨as, a2, rfl, hhint, hg2, hI2⟩ := hH X hX pos hpos _ _ st st1 st2 h1 h2 hop en nb _ a hA.inv
     hp.lead hpairs hnxt
   rw [nxtOf_add] at hI2
   obtain ⟨as0, rfl⟩ := hcur
