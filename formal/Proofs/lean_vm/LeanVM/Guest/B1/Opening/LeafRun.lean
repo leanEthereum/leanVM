@@ -23,15 +23,15 @@ a sum, a product, a copy, a load through a parameter at an offset `spec` lists, 
 `16`-byte cells (`plainB`) whose words have a zero top limb (`ts`, the ranges of such values: constants, sums
 and copies of them, `KECCAK` outputs, witness words and limbs) and whose half word a zero limb `1` too (`ks`,
 `LeafFact`), a witness hint into frame cells, a word's limbs hinted), checks that a value is the sum of its two hinted
-halves (`splitOk`), or is late (`isLate`): a check that values are in `K`, or a store, a load at a cell `sts` lists, whose word
-is a value already defined.
+halves (`splitOk`), or is late (`isLate`): a check that values are in `K`, or a store, a load at a cell `sts` lists,
+whose word is a value already defined.
 
 `exists_run`: such a block has a valuation satisfying every atom but the late ones, equal to a given
 one below `k`, to the witness hints' words `h` (each with a zero top limb, and a zero limb `1` where the block
-checks it in `K`) on their cells and to the words' limbs on the limb hints' cells, when the memory holds a word at every load `spec` allows. The
-late atoms hold there when their caller shows it from the others (`noLate`, `not_late_of_noLate`).
-`runOk_atoms`, `atomOk_kind`: the block is atoms and a return, its loads `spec`'s or `sts`', placing
-nothing.
+checks it in `K`) on their cells and to the words' limbs on the limb hints' cells, when the memory holds a word at every
+load `spec` allows. The late atoms hold there when their caller shows it from the others (`noLate`,
+`not_late_of_noLate`). `runOk_atoms`, `atomOk_kind`: the block is atoms and a return, its loads `spec`'s or `sts`',
+placing nothing.
 
 `runOkK` is the check as the kernel evaluates it, equal to `runOk` (`runOkK_eq`): one dispatch a
 statement, by the recursors, the next free number evaluated at each step
@@ -530,7 +530,8 @@ structure RunInv (rd : Reader) (h : Val) (spec : List (ℕ × ℕ × ℕ)) (sts 
   fact : ∀ r ∈ ks, r.1 < k ∧ LeafFact h σ k r
   top : ∀ r ∈ ts, r.2 ≤ k ∧ ∀ j, r.1 ≤ j → j < r.2 → (σ (.n j)).limb 2 = 0
 
-theorem mem_consIf {α : Type} {c : Bool} {x r : α} {l : List α} (hr : r ∈ consIf c x l) : r ∈ l ∨ (c = true ∧ r = x) := by
+theorem mem_consIf {α : Type} {c : Bool} {x r : α} {l : List α} (hr : r ∈ consIf c x l) :
+    r ∈ l ∨ (c = true ∧ r = x) := by
   cases c
   · exact Or.inl hr
   · rcases List.mem_cons.mp hr with rfl | hr

@@ -150,8 +150,8 @@ def l0PrepT (z b : ℕ) : List Stmt :=
 
 /-! ## The leaf hash -/
 
-/-- Whether a block adds a value for message cell `m`, or for the half of it that it reads: a hinted cell, or an even count's padding
-`0x01` alone in the cell after them, except at the `0x80` cell. -/
+/-- Whether a block adds a value for message cell `m`, or for the half of it that it reads: a hinted cell, or an even
+count's padding `0x01` alone in the cell after them, except at the `0x80` cell. -/
 def l0Has (z m : ℕ) : Bool :=
   decide (m < l0N z) || (decide (m = l0N z) && decide (l0Lanes z % 2 = 0) && decide (m ≠ l0Lc z))
 
