@@ -8,7 +8,6 @@ module
 
 public import LeanVM.Guest.B1.Sig.SpValues
 public import LeanVM.Guest.B1.Sig.SpDigestBits
-public import LeanVM.Guest.B1.Sig.ClaimHint
 import LeanVM.Protocol.KeccakHash
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
