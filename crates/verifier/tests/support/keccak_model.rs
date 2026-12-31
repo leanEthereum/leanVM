@@ -113,7 +113,7 @@ pub fn ranges(layout: Rate) -> [(usize, usize); 9] {
         Rate::Odd => std::array::from_fn(|c| ((16 * c).saturating_sub(8), 16 * c + 8)),
         #[rustfmt::skip]
         Rate::Head => [
-            (0, 16), (16, 32), (32, 42), (42, 62), (62, 82), (82, 102), (102, 122), (122, 136), (0, 0),
+            (0, 16), (16, 34), (34, 42), (42, 62), (62, 82), (82, 102), (102, 122), (122, 136), (0, 0),
         ],
         Rate::Packed(s) => {
             let mut ranges = [(0, 0); 9];

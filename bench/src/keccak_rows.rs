@@ -36,8 +36,8 @@ fn program(rows: usize) -> (Program, u32) {
     // jump's cells, and the values from cell 14 on.
     let constants = [
         word(&HEADER[..16]),
-        word(&HEADER[16..32]),
-        word(&HEADER[32..]),
+        word(&HEADER[16..34]),
+        word(&HEADER[34..]),
         word(&[1]),
         E::ZERO,
         word(&close),

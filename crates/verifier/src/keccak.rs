@@ -35,8 +35,8 @@ pub const VALUE_BYTES: usize = 20;
 /// of a signature hash starts at a byte that is 2 modulo 4, so a limb of it is two chunks.
 pub const CHUNKS: usize = (RATE_BYTES - 2).div_ceil(4);
 /// The two-byte heads of the input, each `[b, b + 2)` for a byte `b` here: what a word holds before the first chunk
-/// of its limb, in a packed layout's word 0 and in the header's third word.
-pub const INPUT_HEADS: [usize; 4] = [0, 8, 16, 40];
+/// of its limb, in a packed layout's word 0, or after its lanes, in the header's second word.
+pub const INPUT_HEADS: [usize; 4] = [0, 8, 16, 32];
 /// The output's heads, for a packed output layout's word 0 and a cut write.
 pub const OUTPUT_HEADS: [usize; 3] = [0, 8, 16];
 /// The output's tail, its bytes `[18, 20)`: a value's last two.

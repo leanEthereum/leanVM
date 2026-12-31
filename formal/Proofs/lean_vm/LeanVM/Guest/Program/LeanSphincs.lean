@@ -30,32 +30,32 @@ def spMdBits (ch w k q : Nat) : Nat :=
     let v := if p / SP_CELL_BITS = q then k % 2 ^ n * 2 ^ (8 * (p / 8 % 16) + 7 - p % 8) else 0
     if (p / 8 - 1) / 16 = q then v + k / 2 ^ n * 2 ^ (8 * ((p / 8 - 1) % 16)) else v
 
-/-- FORS tree ch's leaf and its nodes 1 to SP_FORS_HALF (`sp_fors_low`), node z's children ordered by bit z - 1 of b, the leaf index's low half. Node z's address words are (z, (ch, index) >> z): the arm's constant for z, ch and b, plus kp and fq[z], the high half's, which its arm pins. -/
-inline_fn spForsLowNodes (c0 tf kp one close : Word) (sec cur sib fq : List V) (ch b : Nat) : Unit := do
+/-- FORS tree ch's leaf and its nodes 1 to SP_FORS_HALF (`sp_fors_low`), node z's children ordered by bit z - 1 of b, the leaf index's low half. Node z's address words are (z, (ch, index) >> z): the arm's constant for z, ch and b, plus fq[z], the high half's, which its arm pins. -/
+inline_fn spForsLowNodes (c0 tf one close : Word) (sec cur sib fq : List V) (ch b : Nat) : Unit := do
   for z in [0:SP_FORS_HALF + 1] do
-    let a ← val (kp + fq[z] + adrsCell z (ch * 2 ^ (SP_FORS_HEIGHT - z) + b / 2 ^ z))
+    let a ← val (fq[z] + adrsCell z (ch * 2 ^ (SP_FORS_HEIGHT - z) + b / 2 ^ z))
     if z = 0 then
       thValue c0 tf a sec[0] one close cur[0:1] 0
     else
       thNode c0 tf a one close cur sib cur[z:z + 1] z (b / 2 ^ (z - 1) % 2) 0
 
 /-- FORS tree ch's leaf, over its hinted secret, and its low nodes (`spForsLowNodes`). Writes into `dsts` acc with b's bits, digest cell q's. -/
-inline_fn spForsLow (c0 tf kp one close : Word) (sec cur sib fq : List V) (acc : FW) (ch b q : Nat) (dsts : List V) : Unit := do
-  spForsLowNodes c0 tf kp one close sec cur sib fq ch b
+inline_fn spForsLow (c0 tf one close : Word) (sec cur sib fq : List V) (acc : FW) (ch b q : Nat) (dsts : List V) : Unit := do
+  spForsLowNodes c0 tf one close sec cur sib fq ch b
   dsts[0] := acc + spMdBits ch 0 b q
 
 /-- `sp_fors_low` for a half across digest cells q and q + 1: writes both accumulators into `dsts`. -/
-inline_fn spForsLow2 (c0 tf kp one close : Word) (sec cur sib fq : List V) (acc accNext : FW) (ch b q : Nat) (dsts : List V) : Unit := do
-  spForsLowNodes c0 tf kp one close sec cur sib fq ch b
+inline_fn spForsLow2 (c0 tf one close : Word) (sec cur sib fq : List V) (acc accNext : FW) (ch b q : Nat) (dsts : List V) : Unit := do
+  spForsLowNodes c0 tf one close sec cur sib fq ch b
   dsts[0] := acc + spMdBits ch 0 b q
   dsts[1] := accNext + spMdBits ch 0 b (q + 1)
 
-/-- FORS tree ch's nodes from SP_FORS_HALF + 1 up, ordered by the bits of hb, the leaf index's high half, their address words kp and the arm's constants. The top node writes the root, the FORS key's input value ch: the word `stream_at ch` of the key's stream `roots`, two words when a block boundary cuts it. Pins fq, the high half's part of the low nodes' address words, and writes into `dsts` acc with its bits. -/
-inline_fn spForsHigh (c0 tf kp one close : Word) (cur sib fq roots : List V) (acc : FW) (ch hb q : Nat) (dsts : List V) : Unit := do
+/-- FORS tree ch's nodes from SP_FORS_HALF + 1 up, ordered by the bits of hb, the leaf index's high half, their address words the arm's constants. The top node writes the root, the FORS key's input value ch: the word `stream_at ch` of the key's stream `roots`, two words when a block boundary cuts it. Pins fq, the high half's part of the low nodes' address words, and writes into `dsts` acc with its bits. -/
+inline_fn spForsHigh (c0 tf one close : Word) (cur sib fq roots : List V) (acc : FW) (ch hb q : Nat) (dsts : List V) : Unit := do
   for z in [0:SP_FORS_HALF + 1] do
     fq[z] := adrsWords 0 (hb * 2 ^ (SP_FORS_HALF - z))
   for z in [SP_FORS_HALF + 1:SP_FORS_HEIGHT + 1] do
-    let a ← val (kp + adrsWords z (ch * 2 ^ (SP_FORS_HEIGHT - z) + hb / 2 ^ (z - SP_FORS_HALF)))
+    let a : FW := adrsWords z (ch * 2 ^ (SP_FORS_HEIGHT - z) + hb / 2 ^ (z - SP_FORS_HALF))
     let bit := hb / 2 ^ (z - 1 - SP_FORS_HALF) % 2
     if z = SP_FORS_HEIGHT then
       let cut := streamCut ch
@@ -67,7 +67,7 @@ inline_fn spForsHigh (c0 tf kp one close : Word) (cur sib fq roots : List V) (ac
   dsts[0] := acc + spMdBits ch 1 hb q
 
 /-- FORS tree ch, its leaf index's two halves dispatched in turn, over its hinted secret and siblings, a word each. The leaf's bits are digest cell acc's, the low half's reaching into acc_next's for one tree a cell. Returns both accumulators. -/
-inline_fn spForsTree (c0 tf kp one close : Word) (fw roots : List V) (acc accNext : FW) (ch : Nat) : FW × FW := do
+inline_fn spForsTree (c0 tf one close : Word) (fw roots : List V) (acc accNext : FW) (ch : Nat) : FW × FW := do
   let sec ← B.stackBuf 1
   hint_witness sec "sp_fors"
   let sib ← B.stackBuf SP_FORS_HEIGHT
@@ -81,33 +81,33 @@ inline_fn spForsTree (c0 tf kp one close : Word) (fw roots : List V) (acc accNex
   if (SP_FORS_HEIGHT * ch + SP_FORS_HEIGHT - 1) / SP_CELL_BITS = q then
     vm_match log fw[2 * ch] into low = [_]
       for b < SP_FORS_ARMS =>
-        spForsLow c0 tf kp one close sec cur sib fq acc ch b q low
+        spForsLow c0 tf one close sec cur sib fq acc ch b q low
     acc := low[0]
   else
     vm_match log fw[2 * ch] into low = [_, _]
       for b < SP_FORS_ARMS =>
-        spForsLow2 c0 tf kp one close sec cur sib fq acc accNext ch b q low
+        spForsLow2 c0 tf one close sec cur sib fq acc accNext ch b q low
     acc := low[0]
     accNext := low[1]
   noChain
   vm_match log fw[2 * ch + 1] into high = [_]
     for hb < SP_FORS_ARMS =>
-      spForsHigh c0 tf kp one close cur sib fq roots acc ch hb q high
+      spForsHigh c0 tf one close cur sib fq roots acc ch hb q high
   return (high[0], accNext)
 
 /-- Chain i of the encoding at its digit v. Writes into `dsts` v folded into `encoded` where the encoding's word holds digit i: byte i // 2, its high nibble for an even i. -/
-inline_fn spDigit (c0 tc one close : Word) (ja stream starts : List V) (encoded : FW) (i v : Nat) (dsts : List V) : Unit := do
-  wotsChain c0 tc one close ja stream starts i v SP_CHAIN_STEPS
+inline_fn spDigit (c0 tc one close : Word) (stream starts : List V) (encoded : FW) (i v : Nat) (dsts : List V) : Unit := do
+  wotsChain c0 tc one close stream starts i v SP_CHAIN_STEPS
   dsts[0] := encoded + (v * 2 ^ (8 * (i / 2) + 4 * (1 - i % 2)) : Nat)
 
 set_option maxHeartbeats 4000000 in
-/-- One layer's key, its hashes' word 1 t (P's last bytes, the layer, the tree and the key pair's first bytes) and kp (the key pair's last bytes), on the word `signed` the hash below wrote. The encoding reads it, then the word of the counter's four bytes `ctr`, below 2^32, and the padding; its digits are dispatched one at a time (`sp_digit`), their sum the target and their nibbles its output's; the key hashes its stream of chain ends, hinted, each walked chain's last step writing its end again. Returns the key, the tree's leaf, a word. -/
-guest_fn spLayer (c0 t kp signed ctr : Word) : Word := do
+/-- One layer's key, its hashes' word 1 t (P's last bytes, the layer, the tree and the key pair), on the word `signed` the hash below wrote. The encoding reads it, then the word of the counter's four bytes `ctr`, below 2^32, and the padding; its digits are dispatched one at a time (`sp_digit`), their sum the target and their nibbles its output's; the key hashes its stream of chain ends, hinted, each walked chain's last step writing its end again. Returns the key, the tree's leaf, a word. -/
+guest_fn spLayer (c0 t signed ctr : Word) : Word := do
   -- The padding's two bytes in a hash of values: the word 1 after them, and the block's last byte.
   let one ← val (1 : Ex)
   let close ← val (CLOSE_HEAD : Ex)
   let enc ← B.stackBuf 1
-  keccak_row [c0, t + SP_ENC_TYPE, kp, signed, ctr + X32, 0, 0, close] enc (head := 1) (value := 1)
+  keccak_row [c0, t + SP_ENC_TYPE, 0, signed, ctr + X32, 0, 0, close] enc (head := 1) (value := 1)
   let stream ← B.stackBuf (streamWords SP_V)
   hint_witness stream "sp_stream"
   let digits ← B.stackBuf SP_V
@@ -121,24 +121,22 @@ guest_fn spLayer (c0 t kp signed ctr : Word) : Word := do
     if i ≠ 0 then
       digitProduct ← val (digitProduct * digits[i])
   assert digitProduct == GEN ^ SP_TARGET_SUM
-  let ja ← B.stackBuf SP_CHAIN_STEPS
-  stepWords ja kp SP_CHAIN_STEPS
   let mut encoded : FW := 0
   for i in [0:32] do
     vm_match log digits[i] into e = [_]
       for v < SP_CHAIN_LENGTH =>
-        spDigit c0 t one close ja stream starts encoded i v e
+        spDigit c0 t one close stream starts encoded i v e
     encoded := e[0]
   noChain
   for i in [32:SP_V] do
     vm_match log digits[i] into e = [_]
       for v < SP_CHAIN_LENGTH =>
-        spDigit c0 t one close ja stream starts encoded i v e
+        spDigit c0 t one close stream starts encoded i v e
     encoded := e[0]
   enc[0] := encoded
   let leaf ← B.stackBuf 1
   let states ← B.stackBuf (KECCAK_STATE * (streamBlocks SP_V - 1))
-  streamHash c0 (← val (t + SP_PK_TYPE)) kp stream states leaf SP_V
+  streamHash c0 (← val (t + SP_PK_TYPE)) stream states leaf SP_V
   return leaf[0]
 
 /-- A lower layer's path, its 5 levels one window: node z's children ordered by bit z - 1 of b, its leaf, digest bit `at_` of acc's on; node z's address words (z, leaf >> z) the arm's constants. The root writes the word out[0], the next layer's signed value. Writes into `dsts` the leaf and acc with b. -/
@@ -231,36 +229,36 @@ inline_fn verifyLeanSphincs (signer tabs : Word) : Unit := do
   assert log wins[2] < 128
   assert log wins[3] < 128
   assert log wins[4] < 64
-  -- Each layer's hashes' word 1: P's last bytes, the layer, the tree, a type added per hash, and the key pair's first bytes; and its key pair's last bytes. The bottom tree is the index from bit 5, the middle one the top leaf.
+  -- Each layer's hashes' word 1 at key pair 0, a tree node's: P's last bytes, the layer, the tree, a type added per hash; and with its key pair, tk, whose last two bytes are the top limb. The bottom tree is the index from bit 5, the middle one the top leaf.
   let tree0 ← val (hx[2] + hx[6] + hx[10] + X32 * Ex.v hx[1])
   let t0 ← val (h[4] + Y_TOWER * tree0)
-  let kp0 ← val (GEN ^ 8 * Ex.v hx[0])
+  let tk0 ← val (t0 + (Y_SQ * 2 ^ 8 : Nat) * Ex.v hx[0])
   let t1 ← val (h[4] + (2 ^ 32 : Nat) + Y_TOWER * (hx[3] + hx[7] + hx[11]))
-  let kp1 ← val (GEN ^ 8 * Ex.v hx[1])
+  let tk1 ← val (t1 + (Y_SQ * 2 ^ 8 : Nat) * Ex.v hx[1])
   let t2 ← val (h[4] + (2 ^ 33 : Nat) + Y_TOWER * (hx[4] + hx[8] + hx[12]))
-  let kp2 ← val (hx[5] + hx[9] + hx[13])
+  let tk2 ← val (t2 + Y_SQ * (hx[5] + hx[9] + hx[13]))
   -- FORS: each tree from its leaf to its root, the roots the FORS key's stream, every word of it written by a tree's top node, then its three rows.
   let fw ← B.stackBuf (2 * SP_FORS_TREES)
   hint_witness fw "sp_fors_windows"
   for i in [0:2 * SP_FORS_TREES] do
     assert log fw[i] < SP_FORS_ARMS
   let roots ← B.stackBuf (streamWords SP_FORS_TREES)
-  let tf ← val (t0 + SP_FORS_TYPE)
+  let tf ← val (tk0 + SP_FORS_TYPE)
   let mut acc0 : FW := 0
   let mut acc1 : FW := 0
   for ch in [0:SP_FORS_TREES] do
     if SP_FORS_HEIGHT * ch / SP_CELL_BITS = 0 then
-      (acc0, acc1) ← spForsTree c0 tf kp0 one close fw roots acc0 acc1 ch
+      (acc0, acc1) ← spForsTree c0 tf one close fw roots acc0 acc1 ch
     if SP_FORS_HEIGHT * ch / SP_CELL_BITS = 1 then
-      (acc1, _) ← spForsTree c0 tf kp0 one close fw roots acc1 0 ch
+      (acc1, _) ← spForsTree c0 tf one close fw roots acc1 0 ch
   let signed0 ← B.stackBuf 1
   let rstates ← B.stackBuf (KECCAK_STATE * (streamBlocks SP_FORS_TREES - 1))
-  streamHash c0 (← val (t0 + SP_ROOTS_TYPE)) kp0 roots rstates signed0 SP_FORS_TREES
+  streamHash c0 (← val (tk0 + SP_ROOTS_TYPE)) roots rstates signed0 SP_FORS_TREES
   -- The hypertree, bottom up: each layer's key signs what the layer below wrote (`sp_layer`), then its path over the hinted siblings, a word each, from the key's leaf. The bottom leaf is digest byte 26's low 5 bits, the middle one byte 25's.
   let sib0 ← B.stackBuf 5
   hint_witness sib0 "sp_sibs"
   let cur0 ← B.stackBuf 5
-  let leaf0 ← spLayer.call c0 t0 kp0 signed0[0] ctrs[0]
+  let leaf0 ← spLayer.call c0 tk0 signed0[0] ctrs[0]
   cur0[0] := leaf0
   let signed1 ← B.stackBuf 1
   vm_match log wins[0] into p0 = [hx[0], _]
@@ -270,7 +268,7 @@ inline_fn verifyLeanSphincs (signer tabs : Word) : Unit := do
   let sib1 ← B.stackBuf 5
   hint_witness sib1 "sp_sibs"
   let cur1 ← B.stackBuf 5
-  let leaf1 ← spLayer.call c0 t1 kp1 signed1[0] ctrs[1]
+  let leaf1 ← spLayer.call c0 tk1 signed1[0] ctrs[1]
   cur1[0] := leaf1
   let signed2 ← B.stackBuf 1
   vm_match log wins[1] into p1 = [hx[1], _]
@@ -280,7 +278,7 @@ inline_fn verifyLeanSphincs (signer tabs : Word) : Unit := do
   let sib2 ← B.stackBuf SP_TOP_HEIGHT
   hint_witness sib2 "sp_sibs"
   let cur2 ← B.stackBuf SP_TOP_HEIGHT
-  let leaf2 ← spLayer.call c0 t2 kp2 signed2[0] ctrs[2]
+  let leaf2 ← spLayer.call c0 tk2 signed2[0] ctrs[2]
   cur2[0] := leaf2
   -- The top windows' parts of the address words below them: window u's for nodes 1 to 7 u, from 7 (u - 1). The top tree is 0 and its nodes' key pair 0.
   let q ← B.stackBuf SP_TOP_Q

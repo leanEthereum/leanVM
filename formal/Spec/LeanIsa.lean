@@ -192,7 +192,7 @@ from byte `n` on. A `KECCAK` reads thirteen words: nine message words, which a l
   its limb `1` is a fill limb;
 * odd: word `0` holds bytes `0` to `7` in limb `1`, its limb `0` a fill limb; word `c ≥ 1` holds
   bytes `16c − 8` to `16c + 7`;
-* head: words `0` and `1` hold `16` bytes, word `2` holds `10` (a `42`-byte header), words `3` to
+* head: words `0`, `1` and `2` hold `16`, `18` and `8` bytes (a `42`-byte header), words `3` to
   `6` hold `20` bytes each, word `7` the last `14`; word `8` is empty;
 * packed at `s` (`packOffset`): word `0` holds the first `s` bytes, each later word the next `20`,
   cut at byte `136`; the words past it are empty.
@@ -226,7 +226,7 @@ def KeccakLayout.wordRange : KeccakLayout → Nat → Nat × Nat
   | .even, c => (16 * c, min (16 * c + 16) 136)
   | .odd, c => (16 * c - 8, 16 * c + 8)
   | .head, c =>
-      if c < 2 then (16 * c, 16 * c + 16) else if c = 2 then (32, 42)
+      if c = 0 then (0, 16) else if c = 1 then (16, 34) else if c = 2 then (34, 42)
       else if c < 7 then (42 + 20 * (c - 3), 62 + 20 * (c - 3))
       else if c = 7 then (122, 136) else (136, 136)
   | .packed i, c =>

@@ -317,14 +317,14 @@ def digest : List UInt8 := digestBytes (keccak256 stream)
 end KeccakWords
 
 open KeccakWords in
-/-- `keccak_row` on byte words, each hash one `KECCAK`. `Th1` reads the `head` layout (the header in three words of 16, 16 and 10 bytes, a 20-byte value one word, the padding's `0x01` and `0x80` constant words) and writes one word (`value`). `Th2` reads `Th1` as a value and writes its own cut at byte 14 (`cut`), the two words a stream takes of a value across its blocks. The stream's first block reads `head` and writes its state in the next block's layout (`state`, `out_packed`); the second reads `packed` at byte 6, each word the stream's added to the state's, the capacity in place, and writes the digest's two cells (`two`). Published: `H(stream)`. -/
+/-- `keccak_row` on byte words, each hash one `KECCAK`. `Th1` reads the `head` layout (the header in three words of 16, 18 and 8 bytes, a 20-byte value one word, the padding's `0x01` and `0x80` constant words) and writes one word (`value`). `Th2` reads `Th1` as a value and writes its own cut at byte 14 (`cut`), the two words a stream takes of a value across its blocks. The stream's first block reads `head` and writes its state in the next block's layout (`state`, `out_packed`); the second reads `packed` at byte 6, each word the stream's added to the state's, the capacity in place, and writes the digest's two cells (`two`). Published: `H(stream)`. -/
 def keccakWords : TestProgram where
   name := "keccak_words"
   publicInput := [natWord (le digest 0 16), natWord (le digest 16 32)]
   program := [("main", [mainOf do
     let h0 := le header 0 16
-    let h1 := le header 16 32
-    let h2 := le header 32 42
+    let h1 := le header 16 34
+    let h2 := le header 34 42
     let xw := le x 0 20
     let yw := le y 0 20
     -- the closing 0x80, byte 135 of a block: byte 13 of `head`'s word 7, byte 9 of word 7 packed at 6
@@ -391,8 +391,8 @@ def keccakStream : TestProgram where
   publicInput := [natWord (le digest 0 16), natWord (le digest 16 32)]
   program := [("main", [mainOf do
     let h0 := le header 0 16
-    let h1 := le header 16 32
-    let h2 := le header 32 42
+    let h1 := le header 16 34
+    let h2 := le header 34 42
     let closeHead : Nat := 0x80 * 2 ^ (8 * 13)
     -- the values across two blocks: value `j`'s two words, cut after its bytes in the earlier block
     let mut cuts : List (Nat × List V) := []

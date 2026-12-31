@@ -393,8 +393,8 @@ pub enum RateLayout {
     Even,
     /// Word 0 holds a fill limb then lane 0, word `c >= 1` bytes `[16 c - 8, 16 c + 8)`.
     Odd,
-    /// A signature hash's first block: a 42-byte header in words 0, 1 and 2, four 20-byte values in words 3 to 6, the
-    /// last 14 bytes in word 7.
+    /// A signature hash's first block: a 42-byte header in words 0, 1 and 2, of 16, 18 and 8 bytes, four 20-byte values
+    /// in words 3 to 6, the last 14 bytes in word 7.
     Head,
     /// A later block of a stream of 20-byte values: word 0 the `s` bytes ending a value, then a value a word, the last
     /// one cut at the rate's end.
@@ -407,8 +407,9 @@ impl RateLayout {
         match (self, c) {
             (Self::Even, _) => (16 * c, 16 * c + 16),
             (Self::Odd, _) => (16 * c - 8, 16 * c + 8),
-            (Self::Head, 0 | 1) => (16 * c, 16 * c + 16),
-            (Self::Head, 2) => (32, 42),
+            (Self::Head, 0) => (0, 16),
+            (Self::Head, 1) => (16, 34),
+            (Self::Head, 2) => (34, 42),
             (Self::Head, 3..=6) => (42 + VALUE_BYTES * (c - 3), 42 + VALUE_BYTES * (c - 2)),
             (Self::Head, 7) => (42 + 4 * VALUE_BYTES, RATE_BYTES),
             (Self::Head, _) => (0, 0),

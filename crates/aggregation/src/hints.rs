@@ -106,11 +106,10 @@ pub(super) fn value_words(values: &[[u8; lx::N]]) -> Vec<F192> {
     values.iter().map(|value| bytes_word(value)).collect()
 }
 
-/// `BE32(v)` where an address's `w3` sits in a hash's word 2: its first two bytes at bits 48 to 64, its last two at 64 to
-/// 80.
+/// `BE32(v)` where an address's `w3` sits in a hash's word 2: its bits 32 to 64.
 pub(super) fn index_word(v: u64) -> F192 {
     let b = (v as u32).to_be_bytes().map(u64::from);
-    F192::new(b[0] << 48 | b[1] << 56, b[2] | b[3] << 8, 0)
+    F192::new(b[0] << 32 | b[1] << 40 | b[2] << 48 | b[3] << 56, 0, 0)
 }
 
 /// `BE32(v)` where a hash's word 1 holds a tree's last four bytes: bits 8 to 40 of its high limb, as a low limb.

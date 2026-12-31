@@ -11,7 +11,7 @@ public import LeanVM.Guest.Program.WotsC
 /-!
 # leanXMSS signature verification
 
-The claim's hint, R, the leaf index's windows, the digest's bytes in the exponent, every chain's start and the one-time key's stream are hinted; the cells of every hash are built as `claim_cells` and the section above say. The leaf index e rides the signature's witness, not the claim: his[w] is e >> (LX_WINDOW w), a field's value, each window hinted again in the exponent, range checked and dispatched on by the path (`lx_window`), so the index the keys and the digest hash is the one the path takes. Its bytes, most significant first, are BE32(e): the key pair's at the hashes' byte 30 (word 1's bits 112 to 128, word 2's bits 0 to 16) and the digest's tail.
+The claim's hint, R, the leaf index's windows, the digest's bytes in the exponent, every chain's start and the one-time key's stream are hinted; the cells of every hash are built as `claim_cells` and the section above say. The leaf index e rides the signature's witness, not the claim: his[w] is e >> (LX_WINDOW w), a field's value, each window hinted again in the exponent, range checked and dispatched on by the path (`lx_window`), so the index the keys and the digest hash is the one the path takes. Its bytes, most significant first, are BE32(e): the key pair's at the hashes' byte 30 (word 1's bits 112 to 144) and the digest's tail.
 -/
 
 namespace LeanVM.Guest.Program
@@ -21,9 +21,9 @@ open LeanVM.Parameters LeanVM.Core LeanVM.Dsl
 @[expose] public section
 
 /-- The DIGIT_GROUP chains of byte g of the digest at the digits of its value v, most significant first. Writes into `dsts` the digits' sum folded into `product`, in the exponent, and v folded into `encoded` where the digest's word holds byte g. -/
-inline_fn lxGroup (c0 tc one close : Word) (ja stream starts powers : List V) (product encoded : FW) (g v : Nat) (dsts : List V) : Unit := do
+inline_fn lxGroup (c0 tc one close : Word) (stream starts powers : List V) (product encoded : FW) (g v : Nat) (dsts : List V) : Unit := do
   for r in [0:DIGIT_GROUP] do
-    wotsChain c0 tc one close ja stream starts (DIGIT_GROUP * g + r) (v / CHAIN_LENGTH ^ (DIGIT_GROUP - 1 - r) % CHAIN_LENGTH) CHAIN_STEPS
+    wotsChain c0 tc one close stream starts (DIGIT_GROUP * g + r) (v / CHAIN_LENGTH ^ (DIGIT_GROUP - 1 - r) % CHAIN_LENGTH) CHAIN_STEPS
   dsts[0] := product * powers[arrInt DIGIT_SUMS v]
   dsts[1] := encoded + (v * 2 ^ (8 * g) : Nat)
 
@@ -84,8 +84,8 @@ inline_fn verifyLeanXmss (signer : Word) : Unit := do
   -- The padding's two bytes in a hash of values: the word 1 after them, and the block's last byte.
   let one ← val (1 : Ex)
   let close ← val (CLOSE_HEAD : Ex)
-  -- The hashes' words 1: a chain step's (type CHAIN, the key pair's first bytes), the one-time key's, a node's (key pair 0).
-  let tc ← val (h[4] + Y_TOWER * (GEN ^ 48 * b3 + GEN ^ 56 * b2))
+  -- The hashes' words 1: a chain step's (type CHAIN, the key pair, its last two bytes the top limb), the one-time key's, a node's (key pair 0).
+  let tc ← val (h[4] + Y_TOWER * (GEN ^ 48 * b3 + GEN ^ 56 * b2) + Y_SQ * kp)
   let tpk ← val (tc + LX_LEAF_TYPE)
   let tt ← val (h[4] + LX_NODE_TYPE)
   -- The digest Keccak-256(R | P | root | FRAME | M | BE32(e)), one even row, its first 20 bytes the codeword's digits, one word.
@@ -105,21 +105,19 @@ inline_fn verifyLeanXmss (signer : Word) : Unit := do
   let powers ← B.stackBuf (DIGIT_GROUP * CHAIN_STEPS + 1)
   for s in [0:DIGIT_GROUP * CHAIN_STEPS + 1] do
     powers[s] := GEN ^ s
-  let ja ← B.stackBuf CHAIN_STEPS
-  stepWords ja kp CHAIN_STEPS
   let mut digitProduct : FW := 1
   let mut encoded : FW := 0
   for g in [0:16] do
     vm_match log groups[g] into sums = [_, _]
       for v < DIGIT_GROUPS =>
-        lxGroup c0 tc one close ja stream starts powers digitProduct encoded g v sums
+        lxGroup c0 tc one close stream starts powers digitProduct encoded g v sums
     digitProduct := sums[0]
     encoded := sums[1]
   noChain
   for g in [16:V_CHAINS / DIGIT_GROUP] do
     vm_match log groups[g] into sums = [_, _]
       for v < DIGIT_GROUPS =>
-        lxGroup c0 tc one close ja stream starts powers digitProduct encoded g v sums
+        lxGroup c0 tc one close stream starts powers digitProduct encoded g v sums
     digitProduct := sums[0]
     encoded := sums[1]
   digest[0] := encoded
@@ -127,7 +125,7 @@ inline_fn verifyLeanXmss (signer : Word) : Unit := do
   -- The one-time public key, Th(P, (WOTS_PK, e, 0, 0), ends), a row a block (`stream_hash`): node 0.
   let cur ← B.stackBuf LX_HEIGHT
   let states ← B.stackBuf (KECCAK_STATE * (streamBlocks V_CHAINS - 1))
-  streamHash c0 tpk kp stream states cur[0:1] V_CHAINS
+  streamHash c0 tpk stream states cur[0:1] V_CHAINS
   -- The path, a window at a time, over the hinted siblings, a word each. q holds each window's part of the address words of the nodes below it, window u's for nodes 1 to LX_WINDOW u from 4 u (u - 1), hinted and pinned by its arm.
   let sib ← B.stackBuf LX_HEIGHT
   hint_witness sib "lx_sibs"

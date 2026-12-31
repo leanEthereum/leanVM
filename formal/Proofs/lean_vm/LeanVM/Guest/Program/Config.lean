@@ -467,7 +467,7 @@ def MONO_REC : Nat := KECCAK_STATE + 1
 
 /-! ## Hashes over values -/
 
-/-! Every hash of either scheme is Th(P, A, x) = Keccak-256(P | A | x), 20-byte values: P, FIPS 205's 22-byte compressed address A, then the values from byte STREAM_HEAD, VALUE_BYTES each, one KECCAK row a block (`keccak_row`), the first in the `head` layout. Word 0 is P[0..16]; word 1 P[16..20], the layer, the tree (big endian), the type and the key pair's first two bytes; word 2 the address's last ten bytes: its low limb the key pair's last two bytes, the address words w2 and w3's first two bytes, its high limb w3's last two; words 3 to 6 the values, one word each, then the padding's first byte, a word 1; word 7 the block's last fourteen bytes, the closing byte CLOSE_HEAD at its byte 13; the capacity zero. A hash's value is one word (`value`). A many-valued input (a one-time key, the FORS key) is a stream of words, a value across two blocks two words, its later blocks in the `packed` layouts (`stream_hash`). CLOSE is the closing byte in the even layout's cell 8, and PAD_NODE, GRID0 and GRID_AT are unused. -/
+/-! Every hash of either scheme is Th(P, A, x) = Keccak-256(P | A | x), 20-byte values: P, FIPS 205's 22-byte compressed address A, then the values from byte STREAM_HEAD, VALUE_BYTES each, one KECCAK row a block (`keccak_row`), the first in the `head` layout. Word 0 is P[0..16]; word 1 the next 18 bytes: P[16..20], the layer, the tree (big endian), the type and the key pair, whose last two bytes are its top limb; word 2 the address words w2 and w3, eight bytes, a compile-time constant where the hash's place in its key or tree is; words 3 to 6 the values, one word each, then the padding's first byte, a word 1; word 7 the block's last fourteen bytes, the closing byte CLOSE_HEAD at its byte 13; the capacity zero. A hash's value is one word (`value`). A many-valued input (a one-time key, the FORS key) is a stream of words, a value across two blocks two words, its later blocks in the `packed` layouts (`stream_hash`). CLOSE is the closing byte in the even layout's cell 8, and PAD_NODE, GRID0 and GRID_AT are unused. -/
 
 def PAD_NODE : Nat := 2 ^ 16
 def CLOSE : Nat := 2 ^ 63
@@ -478,10 +478,10 @@ def VALUE_BYTES : Nat := 20
 def GRID0 : Nat := LeanVM.Guest.Placeholders.GRID0
 def GRID_AT : Nat := GRID0 - 1
 
-/-! The address words' places: w2's last byte at cell 2's bit 40, w3's last at bit 72. -/
+/-! The address words' places: w2's last byte at word 2's bit 24, w3's last at bit 56. -/
 
-def W2_AT : Nat := 2 ^ 40
-def W3_AT : Nat := 2 ^ 72
+def W2_AT : Nat := 2 ^ 24
+def W3_AT : Nat := 2 ^ 56
 /-- `GEN ** 32`, the integer whose word is `g^32` -/
 def X32 : Nat := 2 ^ 32
 

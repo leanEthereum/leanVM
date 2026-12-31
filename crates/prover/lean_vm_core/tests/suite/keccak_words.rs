@@ -327,7 +327,7 @@ fn a_chained_value_is_written_into_a_stream() {
 /// head layout, its value written as one word. The message words of a hash of the 42-byte `header` and one or two
 /// values at the cells `values`.
 fn th(asm: &mut Asm, header: &[u8; 42], values: &[u32], out: u32) {
-    let head = asm.constants(&[word_of(&header[..16]), word_of(&header[16..32]), word_of(&header[32..])]);
+    let head = asm.constants(&[word_of(&header[..16]), word_of(&header[16..34]), word_of(&header[34..])]);
     // The padding's first byte follows the last value: a word of its own, `[0x01, 0, ...]`, or the first byte of
     // word 5.
     let one = asm.constants(&[[1, 0, 0]]);
@@ -406,7 +406,7 @@ fn a_word_holding_a_byte_beyond_its_count_is_rejected() {
     let cases = [
         (Even, 0, 16), (Even, 7, 16), (Even, 8, 16),
         (Odd, 0, 16), (Odd, 5, 16), (Odd, 8, 16),
-        (Head, 0, 16), (Head, 1, 16), (Head, 2, 10), (Head, 3, 20), (Head, 6, 20), (Head, 7, 14), (Head, 8, 0),
+        (Head, 0, 16), (Head, 1, 18), (Head, 2, 8), (Head, 3, 20), (Head, 6, 20), (Head, 7, 14), (Head, 8, 0),
         (Packed(2), 0, 2), (Packed(2), 1, 20), (Packed(2), 7, 14), (Packed(2), 8, 0),
         (Packed(6), 0, 6), (Packed(6), 7, 10), (Packed(6), 8, 0),
         (Packed(10), 0, 10), (Packed(10), 7, 6), (Packed(10), 8, 0),
