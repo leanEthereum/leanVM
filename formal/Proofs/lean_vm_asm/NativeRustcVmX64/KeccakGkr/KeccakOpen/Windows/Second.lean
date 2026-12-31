@@ -46,7 +46,7 @@ variable [Host] {k : Nat} {a : Region} {s : TState} {inst rho : Array EW} {first
 
 /-- `b28`, `b29`: the second window's end stays within its word. -/
 private theorem second_bounds (hp : Placed code k) (h : PreOk a s inst first claim rho m)
-    {st : MachineState} {v : Nat} (hv : v < 99) (hw : twoWindows v = true)
+    {st : MachineState} {v : Nat} (hv : v < 100) (hw : twoWindows v = true)
     (hpc : st.pc = Host.addrOf (k + b28Offset)) (hb : Body m st.data) (hr : reg st.data .rdx = tableA v)
     (h15 : reg st.data .r15 = wnat (secondWindow v).len) (hsPtr : frameWord m st.data 64 (slotsA m)) :
     WinRun (fun u ↦ u.pc = Host.addrOf (k + b30Offset) ∧ Body m u.data ∧ u.data.dmem = st.data.dmem ∧
@@ -90,7 +90,7 @@ private theorem second_bounds (hp : Placed code k) (h : PreOk a s inst first cla
 
 /-- `b30`: read the second slot and shift; multiply by the word's saved scale. -/
 private theorem second_scale (hp : Placed code k) (hmul : MulSpec) (h : PreOk a s inst first claim rho m)
-    {st : MachineState} {v : Nat} {gamma : EW} {xs : Array EW} (hv : v < 99) (hw : twoWindows v = true)
+    {st : MachineState} {v : Nat} {gamma : EW} {xs : Array EW} (hv : v < 100) (hw : twoWindows v = true)
     (hpc : st.pc = Host.addrOf (k + b30Offset)) (hb : Body m st.data) (hr : reg st.data .rdx = tableA v)
     (hax : reg st.data .rax = wnat (secondWindow v).fromBit) (h15 : reg st.data .r15 = wnat (secondWindow v).len)
     (hsi : reg st.data .rsi = slotsA m)
@@ -140,7 +140,7 @@ private theorem second_scale (hp : Placed code k) (hmul : MulSpec) (h : PreOk a 
 
 /-- At the end of either the first or the second window the next outer turn is ready. -/
 public theorem second_run (hp : Placed code k) (hmul : MulSpec) (hkmul : KmulSpec) (h : PreOk a s inst first claim rho m)
-    {st : MachineState} {v : Nat} {gamma : EW} {xs row : Array EW} (hv : v < 99)
+    {st : MachineState} {v : Nat} {gamma : EW} {xs row : Array EW} (hv : v < 100)
     (hpc : st.pc = Host.addrOf (k + b27Offset)) (hb : Body m st.data)
     (hx : EWsAt st.data.dmem (slotsA m) xs.toList) (hxs : xs.size = 64)
     (hsPtr : frameWord m st.data 64 (slotsA m)) (hc : frameWord m st.data 56 (committedA m))

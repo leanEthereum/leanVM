@@ -18,7 +18,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.VerifyBusBalance
 @[expose] public section
 
 /-- At the entry: the frame (region 0) below SP, the layout at X1. -/
-def entryS : SState := init [(7184, true), (6368, false)] (.ptr 0 7184) [(.X1, .ptr 1 0)]
+def entryS : SState := init [(7184, true), (6416, false)] (.ptr 0 7184) [(.X1, .ptr 1 0)]
 
 /-- In the frame: region 0 at SP. -/
 def frS : SState := init [(7184, true)] (.ptr 0 0)

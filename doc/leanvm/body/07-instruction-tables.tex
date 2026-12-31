@@ -114,20 +114,20 @@ Virtual columns:
 
 \begin{itemize}
 \item the $64$ output words $\kout{w}$: the $25$ output lanes $\kout{\ell}=\kob{8\ell}{8\ell+8}$; the $34$ \emph{chunks} $\kout{25+i}=\kob{2+4i}{\min(6+4i,136)}$, $i<34$; the four \emph{heads} $\kout{59+j}=\kob{h_j}{h_j+2}$, $(h_0,h_1,h_2,h_3)=(0,8,16,32)$; the \emph{tail} $\kout{63}=\kob{18}{20}$;
-\item the $100$ input words $\kinw{v}$, made of bits of $\qkeccak$ (\S\ref{keccak:segments}): the $23$ flags, $\kinw{k}$ being bit $k$ of $F$; the same chunks and heads of the input, $\kinw{23+i}$ for $i<34$ and $\kinw{57+j}$ for $j<4$; the $25$ input lanes $\kin{\ell}=\kib{8\ell}{8\ell+8}$; then $\pc$, $\fp$, the flag word $F$ and the eleven offsets $o_0,\dots,o_8$, $o_{\mathit{cap}}$, $o_{\mathit{out}}$.
+\item the $100$ input words $\kinw{v}$, made of bits of $\qkeccak$ (\S\ref{keccak:segments}): the $23$ flags, $\kinw{k}$ being bit $k$ of $F$; the same chunks and heads of the input, $\kinw{23+i}$ for $i<34$ and $\kinw{57+j}$ for $j<4$; the $25$ input lanes $\kin{\ell}=\kib{8\ell}{8\ell+8}$; then $\pc$, $\fp$, the flag word $F$ and the eleven offsets $o_0,\dots,o_9$, $o_{\mathit{out}}$.
 \end{itemize}
 
-Committed columns: the $27$ counts, $r_c$ for message word $c<9$, $r_{9+k}$ for capacity word $k<4$, $r_{13+k}$ for written word $k<13$, then $r_{\mathrm{bc}}$.
+Committed columns: the $27$ counts, $r_c$ for the word read $c<13$, $r_{13+k}$ for written word $k<13$, then $r_{\mathrm{bc}}$.
 
 (The middle state of the GKR for Keccak, after $12$ rounds, $\kmid{\ell}$, is also committed, see Annex~\ref{annex:keccak}).
 
 \paragraph{Limbs.} A word that \texttt{KECCAK} reads or writes (\S\ref{sec:vm}) holds the bytes $a$ to $b-1$ of its state, written $[a,b)$: $a$ is the number of bytes that the words before it hold, and $b-a$ its own. Its limb $i<3$ is the state's bytes $[a+8i,\,\min(a+8i+8,b))$, zero when $a+8i\ge b$. Every nonzero limb is a lane, a chunk, a head, the tail, or the sum of two of them, the second times $x^{8n}$ when the first is $n$ bytes. A $20$-byte word of the head or packed layouts starts at a byte that is $2$ modulo $4$, so each of its limbs is one or two chunks: $\kib{42}{50}=\kib{42}{46}+x^{32}\,\kib{46}{50}$. A head or the tail completes a limb that starts or ends at another byte: $\kob{16}{20}=\kob{16}{18}+x^{16}\,\kob{18}{20}$.
 
-\paragraph{Words read.} For a layout $L$, let $m^{L}_{c,i}$ be limb $i$ of message word $c$ in $L$, on the input state. The row reads limb $i$ of message word $c$ as
+\paragraph{Words read.} For an input layout $L$, let $m^{L}_{c,i}$ be limb $i$ of word $c<9$ in $L$, on the input state. The row reads limb $i$ of word $c<9$ as
 \[
   u_{c,i}=\sum_{L}F_{L}\,m^{L}_{c,i},
 \]
-$L$ ranging over the input layouts and $F_L$ being the flag of $L$, a bit of $F$, which the bytecode read binds. A valid program sets exactly one of these flags, so $u_{c,i}$ is $m^{L}_{c,i}$ for the input layout $L$ that $F$ names. Capacity word $k$ is $(\kin{17+2k},\kin{18+2k},0)$, under no flag. Memory holds the word that the row reads, so that word holds the number of bytes that its layout gives it: the assertion of \S\ref{sec:vm}.
+$L$ ranging over the input layouts and $F_L$ being the flag of $L$, a bit of $F$, which the bytecode read binds. A valid program sets exactly one of these flags, so $u_{c,i}$ is $m^{L}_{c,i}$ for the input layout $L$ that $F$ names. Word $9+k$, $k<4$, is $(\kin{17+2k},\kin{18+2k},0)$, under no flag. Memory holds the word that the row reads, so that word holds the number of bytes that its layout gives it: the assertion of \S\ref{sec:vm}.
 
 \paragraph{Words written.} For an output layout $M$ that writes word $k<9$, let $d^{M}_{k,i}$ be limb $i$ of written word $k$ in $M$, on the output state. The row writes limb $i$ of word $k<9$ as
 \[
@@ -139,11 +139,11 @@ $M$ ranging over the output layouts that write word $k$ and $F_M$ being the flag
 \item \textbf{Flushes:} $28$ a side.
   \begin{itemize}
   \item \textbf{State:} \pull\ $\tup{\dsep{ST},\pc,\fp}$, \push\ $\tup{\dsep{ST},\gen\cdot\pc,\fp}$.
-  \item \textbf{Bytecode:} $\rdf{\dsep{BC},\pc,r_{\mathrm{bc}},\opc{KEC},o_0,\dots,o_8,o_{\mathit{cap}},o_{\mathit{out}},F}$.
-  \item \textbf{Memory, words read:} the nine message words, then the four capacity words:
+  \item \textbf{Bytecode:} $\rdf{\dsep{BC},\pc,r_{\mathrm{bc}},\opc{KEC},o_0,\dots,o_9,o_{\mathit{out}},F}$.
+  \item \textbf{Memory, words read:}
     \begin{align*}
       &\rdf{\dsep{MEM},\fp\cdot o_c,r_c,u_{c,0},u_{c,1},u_{c,2}}\quad(c<9),\\
-      &\rdf{\dsep{MEM},\gen^{k}\fp\cdot o_{\mathit{cap}},r_{9+k},\kin{17+2k},\kin{18+2k},0}\quad(k<4).
+      &\rdf{\dsep{MEM},\gen^{k}\fp\cdot o_9,r_{9+k},\kin{17+2k},\kin{18+2k},0}\quad(k<4).
     \end{align*}
   \item \textbf{Memory, words written:}
     \begin{align*}

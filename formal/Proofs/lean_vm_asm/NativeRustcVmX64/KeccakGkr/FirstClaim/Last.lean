@@ -36,7 +36,7 @@ private theorem keep_spills {d d' : DataMem} {j : Nat} (h : InnerKeeps m0 d d') 
 
 private theorem word_step (hp : Placed code k) (hpre : FirstClaimPre inst segment words m0)
     (hmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
-    {j : Nat} (hj : j < 63) {s : MachineState} (hc : s.pc = Host.addrOf (k + b5Offset))
+    {j : Nat} (hj : j < 64) {s : MachineState} (hc : s.pc = Host.addrOf (k + b5Offset))
     (hi : WordInv m0 words j s.data) :
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b4Offset) ∧
       Restart m0 words j s'.data) s := by
@@ -75,10 +75,10 @@ private theorem word_step (hp : Placed code k) (hpre : FirstClaimPre inst segmen
       hbody, hd ▸ hspills.args, hd ▸ hspills.next, hd ▸ ew ▸ h2.w⟩
 
 private theorem advance_word (hp : Placed code k) (h : PreOk inst segment words m0)
-    {j : Nat} (hj : j < 63) {s : MachineState} (hc : s.pc = Host.addrOf (k + b4Offset))
+    {j : Nat} (hj : j < 64) {s : MachineState} (hc : s.pc = Host.addrOf (k + b4Offset))
     (hi : Restart m0 words j s.data) :
     Eventually (step1 Host.exe) (fun s' ↦
-      (j + 1 < 63 ∧ s'.pc = Host.addrOf (k + b5Offset) ∧ WordInv m0 words (j + 1) s'.data) ∨
+      (j + 1 < 64 ∧ s'.pc = Host.addrOf (k + b5Offset) ∧ WordInv m0 words (j + 1) s'.data) ∨
       (s'.pc = Host.addrOf (k + b21Offset) ∧ WDone m0 words s'.data)) s := by
   let env := frameEnv m0 s.data 1328 [(argA m0,16)]
   have hwf : env.WF := wf_body h hi.body.frame.kept
@@ -88,9 +88,9 @@ private theorem advance_word (hp : Placed code k) (h : PreOk inst segment words 
   have he : st.data.dmem = s.data.dmem := hm.dmem_eq hwf hmem
   have hb := hi.body.of_mem (Frame.of_block hi.body.frame hwf hm hmid slots_le') he
   have hx : (Sym.load 0 120 8).eval env = BitVec.ofNat 64 (j + 1) := load_wordslot hi.next
-  have ht := eq_nat (x := .load 0 120 8) (y := .lit 63) hx rfl (by omega) (by decide)
+  have ht := eq_nat (x := .load 0 120 8) (y := .lit 64) hx rfl (by omega) (by decide)
   simp only [PcOk, ht] at hc'
-  by_cases hj' : j + 1 = 63
+  by_cases hj' : j + 1 = 64
   · simp only [hj', decide_true, ite_true] at hc'
     have hweights : weightPrefix words (j + 1) = keccakOutputWeights words := by
       rw [hj', keccakOutputWeights_wordsPrefix]; rfl
@@ -101,17 +101,17 @@ private theorem advance_word (hp : Placed code k) (h : PreOk inst segment words 
       he ▸ hi.w, (hm.regs .rdi _ hdx).trans (load_arg h hi.body.same (i := 1) (by decide)),
       (hm.regs .rax _ hcx).trans hx⟩)
 
-/-- All 63 output words contribute their exact windows to the bit weights. -/
+/-- All 64 output words contribute their exact windows to the bit weights. -/
 theorem output_weight_loop (hp : Placed code k) (hpre : FirstClaimPre inst segment words m0)
     (hmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
     {s : MachineState} (hc : s.pc = Host.addrOf (k + b5Offset)) (hi : WordInv m0 words 0 s.data) :
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b21Offset) ∧ WDone m0 words s'.data) s :=
-  loop (fun n (s : MachineState) ↦ ∃ j, n = 63 - j ∧ j < 63 ∧
+  loop (fun n (s : MachineState) ↦ ∃ j, n = 64 - j ∧ j < 64 ∧
       s.pc = Host.addrOf (k + b5Offset) ∧ WordInv m0 words j s.data)
     (fun _ s ⟨j, hn, hj, hc, hi⟩ ↦ (word_step hp hpre hmul hj hc hi).bind fun st ⟨hc, hi⟩ ↦
       (advance_word hp (preOk hpre) hj hc hi).mono fun s' hs ↦ by
         rcases hs with ⟨hlt, hc, hi⟩ | hd
-        · exact Or.inr ⟨63 - (j + 1), by omega, j + 1, rfl, hlt, hc, hi⟩
+        · exact Or.inr ⟨64 - (j + 1), by omega, j + 1, rfl, hlt, hc, hi⟩
         · exact Or.inl hd)
     ⟨0, rfl, by decide, hc, hi⟩
 

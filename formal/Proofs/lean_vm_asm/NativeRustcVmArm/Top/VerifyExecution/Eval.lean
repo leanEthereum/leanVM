@@ -24,11 +24,11 @@ public section
 
 /-- The two fields of `BusW` read by the final bytecode check. -/
 @[expose] def BytecodeClaimAt (d : DataMem) (w : BitVec 64) (bus : BusResultW) : Prop :=
-  BufEWAt d (off w 374088) 67 bus.bytecodePoint.toList ∧ EWAt d (off w 375704) bus.bytecodeValue
+  BufEWAt d (off w 398904) 67 bus.bytecodePoint.toList ∧ EWAt d (off w 400520) bus.bytecodeValue
 
 /-- The bus result supplies the bytecode point and value. -/
 theorem BytecodeClaimAt.of_bus {d : DataMem} {w : BitVec 64} {bus : BusResultW}
-    (h : NativeRustcVm.Bus.BusWAt d (off w 7168) bus) : BytecodeClaimAt d w bus := by
+    (h : NativeRustcVm.Bus.BusWAt d (off w 7216) bus) : BytecodeClaimAt d w bus := by
   have hp := h.bytecode_point
   have hv := h.bytecode_value
   rw [NativeRustcVm.Bus.busBytecodePointOff_eq, off_off] at hp
@@ -37,10 +37,10 @@ theorem BytecodeClaimAt.of_bus {d : DataMem} {w : BitVec 64} {bus : BusResultW}
 
 /-- Keeping the point and value's bytes keeps the bytecode claim. -/
 theorem BytecodeClaimAt.of_same {d d' : DataMem} {w : BitVec 64} {bus : BusResultW}
-    (h : BytecodeClaimAt d w bus) (hs : NativeRustcVm.Layout.Same d d' (off w 374088) 1640) :
+    (h : BytecodeClaimAt d w bus) (hs : NativeRustcVm.Layout.Same d d' (off w 398904) 1640) :
     BytecodeClaimAt d' w bus := by
   have hv := hs.sub (o := 1616) (k := 24) (by decide)
-  rw [show off w 374088 + 1616#64 = off w 375704 from off_off w 374088 1616] at hv
+  rw [show off w 398904 + 1616#64 = off w 400520 from off_off w 398904 1616] at hv
   exact ⟨NativeRustcVm.Layout.BufEWAt.of_same h.1 hs (by decide),
     NativeRustcVm.Layout.EWAt.of_same h.2 hv le_rfl⟩
 
@@ -57,7 +57,7 @@ private theorem walkBytecode_run (p : NativeVm.Model.Program) (bus : BusResultW)
 private abbrev evalFrame (m0 : MachineData) : BitVec 64 := stackBelow m0 144
 
 private def evalEnv (m0 st : MachineData) : Env :=
-  Env.ofMachine st [(evalFrame m0, 144), (m0.regs.X4.toBitVec, 375728)]
+  Env.ofMachine st [(evalFrame m0, 144), (m0.regs.X4.toBitVec, 400544)]
 
 variable [Host] {k : Nat} {a : Region} {m0 : MachineData}
 
@@ -72,15 +72,15 @@ private theorem evalEnv_ok {st : MachineData} (h : At m0 st) (g : Geo a m0) :
   have hwN := g.wN
   have hwS := g.wS
   refine Env.wf_of ⟨⟨h.frameMapped g, show (evalFrame m0).toNat + 144 ≤ 2 ^ 64 by rw [hF]; omega⟩,
-    ⟨h.mapped (Mapped.within (a' := m0.regs.X4.toBitVec) (n' := 375728) g.mW (by omega)
-      le_rfl (by omega)), show m0.regs.X4.toBitVec.toNat + 375728 ≤ 2 ^ 64 by omega⟩,
+    ⟨h.mapped (Mapped.within (a' := m0.regs.X4.toBitVec) (n' := 400544) g.mW (by omega)
+      le_rfl (by omega)), show m0.regs.X4.toBitVec.toNat + 400544 ≤ 2 ^ 64 by omega⟩,
     trivial⟩ (List.pairwise_pair.mpr (show (evalFrame m0).toNat + 144 ≤ m0.regs.X4.toBitVec.toNat ∨
-      m0.regs.X4.toBitVec.toNat + 375728 ≤ (evalFrame m0).toNat by rw [hF]; omega))
+      m0.regs.X4.toBitVec.toNat + 400544 ≤ (evalFrame m0).toNat by rw [hF]; omega))
 
 private theorem evalEnv_match {st : MachineData} (h : At m0 st) (g : Geo a m0)
     {known : List (XReg × Sym)} (hk : AllOf (fun p ↦
       (st.regs.getXReg p.1).toBitVec = p.2.eval (evalEnv m0 st)) known) :
-    Match (evalEnv m0 st) (init [(144, true), (375728, false)] (.ptr 0 0) known) st := by
+    Match (evalEnv m0 st) (init [(144, true), (400544, false)] (.ptr 0 0) known) st := by
   have hal := g.al
   have hF := evalFrame_toNat g
   exact match_ofMachine ⟨rfl, fun _ ↦ show (evalFrame m0).toNat % 16 = 0 by rw [hF]; omega,
@@ -109,7 +109,7 @@ private theorem evalBlock {st st' : MachineData} (h : At m0 st) (g : Geo a m0) {
     (hreg .X21 (by simp [kept])).trans h.x21⟩, hm'.dmem_eq hwf hmem⟩
 
 private theorem cmpEnv_match {st : MachineData} (h : At m0 st) (g : Geo a m0)
-    (hx : st.regs.X22.toBitVec = off m0.regs.X4.toBitVec 372736) : Match (evalEnv m0 st) cmpS st :=
+    (hx : st.regs.X22.toBitVec = off m0.regs.X4.toBitVec 397312) : Match (evalEnv m0 st) cmpS st :=
   evalEnv_match h g ⟨hx, trivial⟩
 
 private def limbEq (i j : Nat) : SBool :=
@@ -134,29 +134,29 @@ private theorem ew_beq (c v : EW) :
 
 private theorem compareValue (hp : Placed code k) (g : Geo a m0) {st : MachineState}
     (h : At m0 st.data) (hpc : st.pc = Host.addrOf (k + b19Offset))
-    (hx : st.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 372736)
+    (hx : st.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 397312)
     {s : TState} (hts : TStateAt st.data.dmem m0.regs.X0.toBitVec a s) (c v : EW)
     (hc : EWAt st.data.dmem (off (evalFrame m0) 24) c)
-    (hv : EWAt st.data.dmem (off m0.regs.X4.toBitVec 375704) v) :
+    (hv : EWAt st.data.dmem (off m0.regs.X4.toBitVec 400520) v) :
     Eventually (step1 Host.exe) (Done a m0 (if c == v then some ((), s) else none)) st := by
   obtain ⟨hc0, hc1, hc2⟩ := NativeRustcVm.ewAt_iff.mp hc
   obtain ⟨hv0, hv1, hv2⟩ := NativeRustcVm.ewAt_iff.mp hv
   rw [show off (evalFrame m0) 24 + 8#64 = off (evalFrame m0) 32 from off_off _ 24 8] at hc1
   rw [show off (evalFrame m0) 24 + 16#64 = off (evalFrame m0) 40 from off_off _ 24 16] at hc2
-  rw [show off m0.regs.X4.toBitVec 375704 + 8#64 = off m0.regs.X4.toBitVec 375712
-    from off_off _ 375704 8] at hv1
-  rw [show off m0.regs.X4.toBitVec 375704 + 16#64 = off m0.regs.X4.toBitVec 375720
-    from off_off _ 375704 16] at hv2
+  rw [show off m0.regs.X4.toBitVec 400520 + 8#64 = off m0.regs.X4.toBitVec 400528
+    from off_off _ 400520 8] at hv1
+  rw [show off m0.regs.X4.toBitVec 400520 + 16#64 = off m0.regs.X4.toBitVec 400536
+    from off_off _ 400520 16] at hv2
   rw [ew_beq]
   have hm := cmpEnv_match h g hx
   refine exec_at (hb19 hp) run_cmp0 (evalEnv_ok h g) hpc hm fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨h1, hd1⟩ := evalBlock h g hm hm1 (by decide) rfl
   have hz1 : st1.data.regs.X0 = 0 := UInt64.toBitVec_inj.mp (hm1.regs .X0 (.lit 0) rfl)
-  have hx1 : st1.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 372736 :=
-    hm1.regs .X22 (.ptr 1 372736) rfl
-  change st1.pc = (if (limbEq 24 375704).not.eval (evalEnv m0 st.data) then
+  have hx1 : st1.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 397312 :=
+    hm1.regs .X22 (.ptr 1 397312) rfl
+  change st1.pc = (if (limbEq 24 400520).not.eval (evalEnv m0 st.data) then
     Labels.label label_13 else Host.addrOf (k + b19Offset + b19.length)) at hpc1
-  rw [show (limbEq 24 375704).not.eval (evalEnv m0 st.data) = !(c.c0 == v.c0) from
+  rw [show (limbEq 24 400520).not.eval (evalEnv m0 st.data) = !(c.c0 == v.c0) from
     congrArg Bool.not (limbEq_eval hc0 hv0)] at hpc1
   cases h0 : c.c0 == v.c0 with
   | false =>
@@ -167,11 +167,11 @@ private theorem compareValue (hp : Placed code k) (g : Geo a m0) {st : MachineSt
     have hm := cmpEnv_match h1 g hx1
     refine exec_at (hb20 hp) run_cmp1 (evalEnv_ok h1 g) hpc1 hm fun st2 hm2 hpc2 ↦ ?_
     obtain ⟨h2, hd2⟩ := evalBlock h1 g hm hm2 (by decide) rfl
-    have hx2 : st2.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 372736 :=
-      hm2.regs .X22 (.ptr 1 372736) rfl
-    change st2.pc = (if (limbEq 32 375712).not.eval (evalEnv m0 st1.data) then
+    have hx2 : st2.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 397312 :=
+      hm2.regs .X22 (.ptr 1 397312) rfl
+    change st2.pc = (if (limbEq 32 400528).not.eval (evalEnv m0 st1.data) then
       Labels.label label_13 else Host.addrOf (k + b20Offset + b20.length)) at hpc2
-    rw [show (limbEq 32 375712).not.eval (evalEnv m0 st1.data) = !(c.c1 == v.c1) from
+    rw [show (limbEq 32 400528).not.eval (evalEnv m0 st1.data) = !(c.c1 == v.c1) from
       congrArg Bool.not (limbEq_eval (hd1 ▸ hc1) (hd1 ▸ hv1))] at hpc2
     cases h1eq : c.c1 == v.c1 with
     | false =>
@@ -184,10 +184,10 @@ private theorem compareValue (hp : Placed code k) (g : Geo a m0) {st : MachineSt
       have hm := cmpEnv_match h2 g hx2
       refine exec_at (hb21 hp) run_cmp2 (evalEnv_ok h2 g) hpc2 hm fun st3 hm3 hpc3 ↦ ?_
       obtain ⟨h3, hd3⟩ := evalBlock h2 g hm hm3 (by decide) rfl
-      have he := limbEq_eval (st := st2.data) (i := 40) (j := 375720)
+      have he := limbEq_eval (st := st2.data) (i := 40) (j := 400536)
         (hd2 ▸ hd1 ▸ hc2) (hd2 ▸ hd1 ▸ hv2)
       have hv' : st3.data.regs.X0 = okWord (c.c2 == v.c2) := by
-        have hr := hm3.regs .X0 (.ite (limbEq 40 375720).not (.lit 0) (.lit 1)) rfl
+        have hr := hm3.regs .X0 (.ite (limbEq 40 400536).not (.lit 0) (.lit 1)) rfl
         apply UInt64.toBitVec_inj.mp
         refine hr.trans ?_
         simp only [Sym.eval, SBool.eval, he]
@@ -205,16 +205,16 @@ private theorem compareValue (hp : Placed code k) (g : Geo a m0) {st : MachineSt
 
 private theorem evalResult (hp : Placed code k) (g : Geo a m0) {st : MachineState}
     (h : At m0 st.data) (hpc : st.pc = Host.addrOf (k + b18Offset))
-    (hx : st.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 372736)
+    (hx : st.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 397312)
     {s : TState} (hts : TStateAt st.data.dmem m0.regs.X0.toBitVec a s) (v : EW) (ev : Option EW)
     (hout : OptEWAt st.data.dmem (off (evalFrame m0) 16) ev)
-    (hv : EWAt st.data.dmem (off m0.regs.X4.toBitVec 375704) v) :
+    (hv : EWAt st.data.dmem (off m0.regs.X4.toBitVec 400520) v) :
     Eventually (step1 Host.exe) (Done a m0 (ev.bind fun c ↦ if c == v then some ((), s) else none)) st := by
   have hm := cmpEnv_match h g hx
   refine exec_at (hb18 hp) run_evalTag (evalEnv_ok h g) hpc hm fun st' hm' hpc' ↦ ?_
   obtain ⟨h', hd⟩ := evalBlock h g hm hm' (by decide) rfl
-  have hx' : st'.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 372736 :=
-    hm'.regs .X22 (.ptr 1 372736) rfl
+  have hx' : st'.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 397312 :=
+    hm'.regs .X22 (.ptr 1 397312) rfl
   have htag {w : UInt64} (hw : WordAt st.data.dmem (off (evalFrame m0) 16) w) :
       (SBool.cmp .eq .W64 (.load 0 16 8) (.lit 0)).eval (evalEnv m0 st.data) = (w == 0) := by
     have hl : (evalEnv m0 st.data).load 0 16 8 = w.toBitVec := load_wordAt hw
@@ -235,15 +235,15 @@ private theorem evalResult (hp : Placed code k) (g : Geo a m0) {st : MachineStat
 private theorem evalPre (g : Geo a m0) {st : MachineData} (h : At m0 st)
     (e0 : st.regs.X0.toBitVec = off (evalFrame m0) 16)
     (e1 : st.regs.X1 = m0.regs.X1) (e2 : st.regs.X2 = m0.regs.X2)
-    (e3 : st.regs.X3.toBitVec = off m0.regs.X4.toBitVec 374096)
-    (e4 : st.regs.X4.toNat ≤ 67) (e5 : st.regs.X5.toBitVec = off m0.regs.X4.toBitVec 787768)
-    (e6 : st.regs.X6.toBitVec = off m0.regs.X4.toBitVec 984376) : ProgramEvaluatePre st := by
+    (e3 : st.regs.X3.toBitVec = off m0.regs.X4.toBitVec 398912)
+    (e4 : st.regs.X4.toNat ≤ 67) (e5 : st.regs.X5.toBitVec = off m0.regs.X4.toBitVec 814296)
+    (e6 : st.regs.X6.toBitVec = off m0.regs.X4.toBitVec 1010904) : ProgramEvaluatePre st := by
   have hN : programEvaluateStack ≤ 17984 := by decide
-  have hp : 374096 + 24 * st.regs.X4.toNat ≤ 375704 := by omega
+  have hp : 398912 + 24 * st.regs.X4.toNat ≤ 400520 := by omega
   have hF := evalFrame_toNat g
   have ho : (off (evalFrame m0) 16).toNat = m0.regs.SP.toBitVec.toNat - 144 + 16 := by
     rw [toNat_addr (by rw [hF]; have := m0.regs.SP.toBitVec.isLt; omega), hF]
-  have hap : ∀ {o n : Nat}, o < 1040000 → o + n ≤ 1040000 →
+  have hap : ∀ {o n : Nat}, o < 1064000 → o + n ≤ 1064000 →
       NativeRustcVm.Apart (off (evalFrame m0) 16) 32 (off m0.regs.X4.toBitVec o) n := by
     intro o n ho' hn'
     show _ ∨ _
@@ -251,7 +251,7 @@ private theorem evalPre (g : Geo a m0) {st : MachineData} (h : At m0 st)
     have := g.wS
     have := g.s
     omega
-  have hbp : ∀ {o n : Nat}, o < 1040000 → o + n ≤ 1040000 →
+  have hbp : ∀ {o n : Nat}, o < 1064000 → o + n ≤ 1064000 →
       NativeRustcVm.Apart (off m0.regs.X4.toBitVec o) n m0.regs.X1.toBitVec (8 * m0.regs.X2.toNat) := by
     intro o n ho' hn'
     show _ ∨ _
@@ -285,25 +285,25 @@ private theorem evalPre (g : Geo a m0) {st : MachineData} (h : At m0 st)
 
 private def EvalWrites (m0 st : MachineData) (q : BitVec 64) : Prop :=
   InRange (off (evalFrame m0) 16) 32 q ∨
-  InRange (off m0.regs.X4.toBitVec 787768) (24 * lowCount) q ∨
-  InRange (off m0.regs.X4.toBitVec 984376) scaledBytes q ∨
+  InRange (off m0.regs.X4.toBitVec 814296) (24 * lowCount) q ∨
+  InRange (off m0.regs.X4.toBitVec 1010904) scaledBytes q ∨
   InRange (stackBelow st programEvaluateStack) programEvaluateStack q
 
 private theorem evalWrites_where (g : Geo a m0) {st : MachineData} (h : At m0 st) {q : BitVec 64}
     (hq : EvalWrites m0 st q) :
     (m0.regs.SP.toBitVec.toNat - 18128 ≤ q.toNat ∧ q.toNat < m0.regs.SP.toBitVec.toNat - 144 + 48) ∨
-      InRange (off m0.regs.X4.toBitVec 787768) 247296 q := by
+      InRange (off m0.regs.X4.toBitVec 814296) 247296 q := by
   have hs := g.s
   have hF := evalFrame_toNat g
   have hsl := m0.regs.SP.toBitVec.isLt
   have hN : programEvaluateStack ≤ 17984 := by decide
   have hl : 24 * lowCount = 196608 := rfl
   have hc : scaledBytes = 50688 := rfl
-  have ha := g.wAddr (o := 787768) (by decide)
+  have ha := g.wAddr (o := 814296) (by decide)
   have hn : (off (evalFrame m0) 16).toNat + 32 ≤ 2 ^ 64 := by
     rw [toNat_addr (by rw [hF]; omega), hF]
     omega
-  have hwide := (inRange_nat (p := q) (show (off m0.regs.X4.toBitVec 787768).toNat + 247296 ≤ 2 ^ 64 by rw [ha]; have := g.wN; omega)).mpr
+  have hwide := (inRange_nat (p := q) (show (off m0.regs.X4.toBitVec 814296).toNat + 247296 ≤ 2 ^ 64 by rw [ha]; have := g.wN; omega)).mpr
   have ho : (off (evalFrame m0) 16).toNat = m0.regs.SP.toBitVec.toNat - 144 + 16 := by rw [toNat_addr (by rw [hF]; omega), hF]
   rcases hq with hq | hq | hq | hq
   · have hr := (inRange_nat hn).mp hq
@@ -329,8 +329,8 @@ theorem callEval (hp : Placed code k)
     Eventually (step1 Host.exe)
       (Done a m0 ((walkBytecode (progOf m0 m0.regs.X1 m0.regs.X2) bus).run s)) st := by
   obtain ⟨⟨hbound, hlen, hpt⟩, hv⟩ := hbus
-  rw [show off m0.regs.X4.toBitVec 374088 + 8#64 = off m0.regs.X4.toBitVec 374096
-    from off_off _ 374088 8] at hpt
+  rw [show off m0.regs.X4.toBitVec 398904 + 8#64 = off m0.regs.X4.toBitVec 398912
+    from off_off _ 398904 8] at hpt
   have hm : Match (evalEnv m0 st.data) evalS st.data :=
     evalEnv_match h g ⟨by
       show st.data.regs.X21.toBitVec = m0.regs.X4.toBitVec + 0#64
@@ -341,9 +341,9 @@ theorem callEval (hp : Placed code k)
   have hdCount : bus.bytecodePoint.toList.length.toUInt64.toNat = bus.bytecodePoint.size := by
     simp only [Array.length_toList, Nat.toUInt64_eq, UInt64.toNat_ofNat']
     omega
-  have hld : (evalEnv m0 st.data).load 1 374088 8 = bus.bytecodePoint.toList.length.toUInt64.toBitVec :=
+  have hld : (evalEnv m0 st.data).load 1 398904 8 = bus.bytecodePoint.toList.length.toUInt64.toBitVec :=
     load_wordAt hlen
-  let valid := SBool.cmp .ult .W64 (.load 1 374088 8) (.lit 68)
+  let valid := SBool.cmp .ult .W64 (.load 1 398904 8) (.lit 68)
   have hvalid : valid.eval (evalEnv m0 st.data) = true := by
     simp only [valid, SBool.eval, Sym.eval, CmpOp.apply, low_W64, BitVec.ult, decide_eq_true_eq,
       hld, UInt64.toNat_toBitVec, hdCount]
@@ -355,15 +355,15 @@ theorem callEval (hp : Placed code k)
     (UInt64.toBitVec_inj.mp (hm1.regs .X1 (.reg .X20) rfl)).trans h.x20
   have e2 : st1.data.regs.X2 = m0.regs.X2 :=
     (UInt64.toBitVec_inj.mp (hm1.regs .X2 (.reg .X19) rfl)).trans h.x19
-  have e3 : st1.data.regs.X3.toBitVec = off m0.regs.X4.toBitVec 374096 :=
-    (hm1.regs .X3 (.ite valid (.ptr 1 374096) (.lit 8)) rfl).trans (hi.trans rfl)
+  have e3 : st1.data.regs.X3.toBitVec = off m0.regs.X4.toBitVec 398912 :=
+    (hm1.regs .X3 (.ite valid (.ptr 1 398912) (.lit 8)) rfl).trans (hi.trans rfl)
   have e4 : st1.data.regs.X4.toNat = bus.bytecodePoint.size := by
     have hr : st1.data.regs.X4.toBitVec = bus.bytecodePoint.toList.length.toUInt64.toBitVec :=
-      (hm1.regs .X4 (.ite valid (.load 1 374088 8) (.lit 0)) rfl).trans (hi.trans hld)
+      (hm1.regs .X4 (.ite valid (.load 1 398904 8) (.lit 0)) rfl).trans (hi.trans hld)
     rw [← UInt64.toNat_toBitVec, hr, UInt64.toNat_toBitVec, hdCount]
-  have e5 : st1.data.regs.X5.toBitVec = off m0.regs.X4.toBitVec 787768 := hm1.regs .X5 (.ptr 1 787768) rfl
-  have e6 : st1.data.regs.X6.toBitVec = off m0.regs.X4.toBitVec 984376 := hm1.regs .X6 (.ptr 1 984376) rfl
-  have e22 : st1.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 372736 := hm1.regs .X22 (.ptr 1 372736) rfl
+  have e5 : st1.data.regs.X5.toBitVec = off m0.regs.X4.toBitVec 814296 := hm1.regs .X5 (.ptr 1 814296) rfl
+  have e6 : st1.data.regs.X6.toBitVec = off m0.regs.X4.toBitVec 1010904 := hm1.regs .X6 (.ptr 1 1010904) rfl
+  have e22 : st1.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 397312 := hm1.regs .X22 (.ptr 1 397312) rfl
   have hprog : progOf st1.data m0.regs.X1 m0.regs.X2 = progOf m0 m0.regs.X1 m0.regs.X2 := by
     have hw := h1.bc g (NativeRustcVm.length_wordsOf ..) (wordsAt_wordsOf g.mB)
     have he := NativeRustcVm.wordsOf_of_wordsAt hw
@@ -406,7 +406,7 @@ theorem callEval (hp : Placed code k)
     · have := g.inW (by decide) (by decide) hw
       omega)) (n := 24) le_rfl
   have hpc2' : st2.pc = Host.addrOf (k + b18Offset) := hpc2.trans (by rw [Nat.add_assoc, b17_next])
-  have h22 : st2.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 372736 := by
+  have h22 : st2.data.regs.X22.toBitVec = off m0.regs.X4.toBitVec 397312 := by
     rw [show st2.data.regs.X22 = st1.data.regs.X22 from hsv.1 .X22 rfl]
     exact e22
   exact evalResult hp g h2 hpc2' h22 hts2 bus.bytecodeValue _ hout hv2
