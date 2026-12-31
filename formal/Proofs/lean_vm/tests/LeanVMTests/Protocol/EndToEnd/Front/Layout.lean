@@ -175,32 +175,27 @@ test_runs runs := [
 
 /-! ## The `KECCAK` table's word lookups
 
-`valueWord` and `windowWord` find their word by `idxOf`, which gives the list's length on a miss:
-every value run and window the table asks for is one of the lists'. -/
+`limbColumns` finds a run's word by `idxOf`, which gives the list's length on a miss, and gives no column where no run
+starts: the columns of every limb of every word are words of the table that hold its bytes, one after another. -/
 
-/-- A run `valueColumn` asks for: empty, a whole lane, or one of `valueWords`. -/
-def valueRunListed (fromByte toByte atByte : ℕ) : Bool :=
-  toByte ≤ fromByte || (fromByte % 8 == 0 && toByte == fromByte + 8 && atByte == 0) ||
-    valueWords.contains (fromByte, toByte, atByte)
+/-- The bytes that the columns of limb `i` of a word hold, each column from the bit it is shifted by: `none` for a
+column that is no word. -/
+def limbBytes (lanesAt runsAt : ℕ) (runs : List (ℕ × ℕ)) (range : ℕ × ℕ) (i : ℕ) : Option (List ℕ) := do
+  let bytes ← (limbColumns lanesAt runsAt runs range i).mapM fun (column, shift) ↦ do
+    let (a, b) ← if column < runsAt then some (8 * (column - lanesAt), 8 * (column - lanesAt) + 8)
+      else runs[column - runsAt]?
+    return (List.range' a (b - a)).zipIdx.map fun (byte, k) ↦ (byte, shift / 8 + k)
+  let bytes := bytes.flatten
+  if bytes.map (·.2) = List.range bytes.length then return bytes.map (·.1) else none
 
--- The message cells' limbs under `val` (`keccakLimbTerms`).
-#guard (List.range 13).all fun cell ↦ [false, true].all fun high ↦
-  let lanes := cellLanes false cell
-  match if high then lanes.2 else lanes.1 with
-  | none => true
-  | some lane =>
-    let fromByte := max (8 * lane) (valueAt 0)
-    valueRunListed fromByte (min (8 * lane + 8) (valueAt 1 + keccakValueBytes)) (fromByte % 8)
+/-- The bytes of limb `i` of the word that holds `[a, b)`. -/
+def wordLimb (range : ℕ × ℕ) (i : ℕ) : List ℕ :=
+  ((List.range' range.1 (range.2 - range.1)).drop (8 * i)).take 8
 
--- The value slots' limbs (`keccakSlotLimbs`).
-#guard (List.range 4).all fun k ↦ [0, 1].all fun j ↦
-  let start := valueAt (k / 2) + 16 * (k % 2)
-  valueRunListed (start + 8 * j) (min (start + 8 * j + 8) (valueAt (k / 2) + keccakValueBytes)) 0
-
--- The placed writes' windows (`keccakPlaceLimb`): a limb the value meets is read at a listed shift.
-#guard (List.range 8).all fun c ↦ (List.range (2 * placedCellsAt (2 * c))).all fun k ↦
-  8 * k + 8 ≤ 2 * c || 2 * c + keccakValueBytes ≤ 8 * k ||
-    let s : Int := 8 * k - 2 * c
-    s == 0 || s == 8 || s == 16 || windowOffsets.contains s
+-- The lanes are placed at `0` and the runs past them: `limbColumns` is given both places.
+#guard keccakLayouts.all fun layout ↦ (List.range 13).all fun c ↦ (List.range 3).all fun i ↦
+  limbBytes 0 25 inputRuns (layout.range c) i = some (wordLimb (layout.range c) i)
+#guard keccakWrites.all fun mode ↦ mode.ranges.all fun range ↦ (List.range 3).all fun i ↦
+  limbBytes 0 25 outputRuns range i = some (wordLimb range i)
 
 end LeanVMTests.Protocol.EndToEnd.Front.Layout
