@@ -73,10 +73,10 @@ theorem copy_keep {d d' d'' : DataMem} {a b : BitVec 64} {n : Nat}
   rw [show off b i = b + BitVec.ofNat 64 i from rfl, hs i hi]
   exact get_of_copy hb i hi x hx
 
-/-- **A side's layout copied**: its depth word stored at `b`, its other `976` bytes copied. -/
+/-- **A side's layout copied**: its depth word stored at `b`, its other `912` bytes copied. -/
 theorem blw_copy {d d' : DataMem} {a b : BitVec 64} {BL : BusLayoutW} (h : BusLayoutWAt d a BL)
     (hw : NativeRustcVm.WordAt d' b BL.depth.toUInt64)
-    (hc : ∀ i < 976, ∀ x, d.get? (off (off a 8) i) = some x → d'.get? (off (off b 8) i) = some x) :
+    (hc : ∀ i < 912, ∀ x, d.get? (off (off a 8) i) = some x → d'.get? (off (off b 8) i) = some x) :
     BusLayoutWAt d' b BL := by
   refine busLayoutWAt_transfer (fun i hi x hx ↦ ?_) h
   rcases Nat.lt_or_ge i 8 with h8 | h8
@@ -180,8 +180,8 @@ theorem bl_call (h : VerifyBusBalancePre a s0 L pub m0)
       Eventually (step1 Host.exe) R ⟨m2, next⟩) :
     Eventually (step1 Host.exe) R st := by
   have hS := pre_stack h
-  have hob : optBusLayoutBytes = 992 := rfl
-  have hle : 7264 - 80 + busLayoutStack ≤ NN := le_bl
+  have hob : optBusLayoutBytes = 928 := rfl
+  have hle : 7072 - 80 + busLayoutStack ≤ NN := le_bl
   have hlen : it.bytes.length = 16 * (sideBlocks side).length := by
     rw [hit, blocks_bytes_length]
   have hro := cal_ro h fr (by omega) hle it
@@ -228,8 +228,8 @@ theorem mc_call (h : VerifyBusBalancePre a s0 L pub m0)
     (hmc : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {st : MachineState} {next : Int64} {R : MachineState → Prop} (fr : St m0 80 st.data)
     (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel ∧ retOf st.data = next)
-    {dst src n : Nat} (hd1 : 88 ≤ dst) (hd : dst + n ≤ 7216) (hs1 : 88 ≤ src)
-    (hs : src + n ≤ 7216) (hap : dst + n ≤ src ∨ src + n ≤ dst)
+    {dst src n : Nat} (hd1 : 88 ≤ dst) (hd : dst + n ≤ 7024) (hs1 : 88 ≤ src)
+    (hs : src + n ≤ 7024) (hap : dst + n ≤ src ∨ src + n ≤ dst)
     (xdi : reg st.data .rdi = loc m0 dst) (xsi : reg st.data .rsi = loc m0 src)
     (xdx : (reg st.data .rdx).toNat = n)
     (cont : ∀ m2, St m0 88 m2 →
@@ -241,7 +241,7 @@ theorem mc_call (h : VerifyBusBalancePre a s0 L pub m0)
       Eventually (step1 Host.exe) R ⟨m2, next⟩) :
     Eventually (step1 Host.exe) R st := by
   have hS := pre_stack h
-  have hle : 7264 - 80 + 0 ≤ NN := le_mem
+  have hle : 7072 - 80 + 0 ≤ NN := le_mem
   refine callF h (c := 80) (Nc := 0) (lo := dst) (len := n)
     (X := NativeRustcVm.InRange (loc m0 dst) n) (by omega) hle hd
     (fun q hq ↦ .inr hq) hmc fr hpc ?_

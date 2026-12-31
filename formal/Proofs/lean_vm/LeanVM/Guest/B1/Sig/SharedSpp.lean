@@ -41,9 +41,9 @@ structure SpCells (c0 t : E) (P : List UInt8) (layer tree keyPair : ℕ) : Prop 
   t : firstBytes 18 t = P.drop 16 ++ HashSig.bigEndian 1 layer ++ HashSig.bigEndian 8 tree ++
     0 :: HashSig.bigEndian 4 keyPair
 
-theorem zipWith_xor_zero : ∀ A : List UInt8, List.zipWith (· ^^^ ·) A (List.replicate A.length 0) = A
-  | [] => rfl
-  | a :: A => by simp [List.replicate_succ, zipWith_xor_zero A]
+theorem zipWith_xor_zero : ∀ {A : List UInt8} {n : ℕ}, A.length = n → List.zipWith (· ^^^ ·) A (List.replicate n 0) = A
+  | [], _, h => by subst h; rfl
+  | a :: A, _, h => by subst h; simp [List.replicate_succ, zipWith_xor_zero (A := A) rfl]
 
 /-- The word of a type `ty`, byte `13` of word `1`. -/
 theorem firstBytes_type {ty : ℕ} (h : ty < 256) :
@@ -67,8 +67,8 @@ theorem SpCells.t_type (h : SpCells c0 t P layer tree keyPair) {ty : ℕ} (hty :
   have hA : (P.drop 16 ++ HashSig.bigEndian 1 layer ++ HashSig.bigEndian 8 tree).length = 13 := by
     simp [h.len, HashSig.bigEndian]
   have hX : (HashSig.bigEndian 4 keyPair).length = 4 := by simp [HashSig.bigEndian]
-  rw [firstBytes_add, h.t, firstBytes_type hty, List.zipWith_append (by simp [hA]), List.zipWith_cons_cons]
-  conv_lhs => rw [← hA, zipWith_xor_zero, ← hX, zipWith_xor_zero]
+  rw [firstBytes_add, h.t, firstBytes_type hty, List.zipWith_append (by rw [hA, List.length_replicate]),
+    List.zipWith_cons_cons, zipWith_xor_zero hA, zipWith_xor_zero hX, UInt8.zero_xor]
   simp [HashSig.bigEndian, Nat.toUInt8]
 
 /-- **A row's first three words hold their bytes.** -/

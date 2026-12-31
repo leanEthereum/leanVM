@@ -224,7 +224,7 @@ def openHead : List Stmt :=
 
 /-- The seed's permutation's read values: the seed's three cells, then zeros. -/
 abbrev openSeedIns : List V :=
-  [.n 16, .n 17, .n 18, .n 20, .n 20, .n 21, .n 22, .n 23, .n 20, .n 20, .n 21, .n 22, .n 23]
+  [.n 16, .n 17, .n 18, .n 20, .n 20, .n 20, .n 20, .n 20, .n 20, .n 20, .n 21, .n 22, .n 23]
 
 /-- **`lean_pcs_open`'s sponge**: the seed's three cells loaded from the claim's record, its
 permutation from the zero state (output run from `24`) and the pointer naming the sponge (`37`). -/
@@ -233,7 +233,7 @@ def openSeed : List Stmt :=
     .atom (.load (.n 18) (.n 1) 8), .atom (.const (.n 19) (word 1 0)),
     .atom (.const (.n 20) 0), .atom (.const (.n 21) 0), .atom (.const (.n 22) 0),
     .atom (.const (.n 23) 0),
-    permA openSeedIns (vRun 24 13) 20, addrT 37 (vRun 24 13)]
+    permA openSeedIns (vRun 24 13), addrT 37 (vRun 24 13)]
 
 /-- **Level `0`'s start, written to the chain**: the sponge's pointer, the stream, the claim's value
 (`38`) and the commitment's root as its two scalars (`47`, `52`). -/

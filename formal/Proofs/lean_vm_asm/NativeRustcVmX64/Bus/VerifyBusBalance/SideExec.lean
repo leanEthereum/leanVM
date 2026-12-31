@@ -17,11 +17,11 @@ open NativeRustcVmX64.Transcript NativeRustcVmX64.Bus
 @[expose] public section
 
 /-- The blocks that load the bus pointer out of its saved slot. -/
-def sideBusS : SState := init [7272, 388856] [(.rsp, .ptr 0 88)] (aliases := [(.load 0 104 8, 1, 0)])
+def sideBusS : SState := init [7080, 388856] [(.rsp, .ptr 0 88)] (aliases := [(.load 0 104 8, 1, 0)])
 
 /-- Byte ranges of the persistent side inputs in the local frame. -/
 abbrev sideIv : List (Nat × Nat) :=
-  [(88, 112), (128, 152), (184, 232), (312, 384), (2024, 2192), (2288, 3880), (3880, 7216)]
+  [(88, 112), (128, 152), (184, 232), (312, 384), (2024, 2192), (2288, 3880), (3880, 7024)]
 
 /-- Every write in region zero misses every supplied frame interval. -/
 abbrev MissIv (ivs : List (Nat × Nat)) (s : SState) : Prop :=
@@ -55,7 +55,7 @@ abbrev accWords (sideL tree : Nat) (fo wt pt : Sym) : List (Nat × Sym) :=
     (80, .ptr 0 tree)]
 
 abbrev countWords : List (Nat × Sym) :=
-  [(8, .reg .r14), (16, .ptr 0 6232), (24, .lit 8), (32, .lit 0),
+  [(8, .reg .r14), (16, .ptr 0 6104), (24, .lit 8), (32, .lit 0),
     (40, .label (NativeRustcVmX64.itemLabel .one)), (48, .lit 1),
     (56, .label (NativeRustcVmX64.itemLabel .zero)), (64, .load 0 96 8), (72, .load 0 88 8),
     (80, .ptr 0 2336)]
@@ -153,7 +153,7 @@ theorem exit_b55 : exec b55 (fS 40) =
   run_b55.trans (by rw [after_eq run_b55])
 
 theorem ok_b55 : Mid 0 (after b55 (fS 40)) ∧ W0 0 88 (after b55 (fS 40)) ∧
-    Wrote 0 (accWords 5248 2312 (.reg .r12) (.reg .rbx) (.load 0 96 8)) (after b55 (fS 40)) ∧
+    Wrote 0 (accWords 5184 2312 (.reg .r12) (.reg .rbx) (.load 0 96 8)) (after b55 (fS 40)) ∧
     (after b55 (fS 40)).reg .rdi = some (.ptr 0 152) ∧
     (after b55 (fS 40)).reg .rsi = some (.load 0 104 8) ∧
     (after b55 (fS 40)).reg .rdx = some (.reg .r15) ∧

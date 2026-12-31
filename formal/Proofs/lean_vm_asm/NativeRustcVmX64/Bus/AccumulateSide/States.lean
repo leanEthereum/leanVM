@@ -23,7 +23,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm
 abbrev F : Nat := 288
 
 def slots : Slots :=
-  [(280, .rbp), (272, .r15), (264, .r14), (255, .r13), (635, .r12), (240, .rbx)]
+  [(280, .rbp), (272, .r15), (264, .r14), (256, .r13), (248, .r12), (240, .rbx)]
 
 def argAliases : List (Sym × Nat × Int) :=
   (List.range 10).map fun i ↦ (.ptr 0 ((296 + 8 * i : Nat) : Int), 1, ((8 * i : Nat) : Int))
@@ -65,7 +65,7 @@ def tupleS : SState :=
 /-- The byte offset of table `r14`'s entry in `TABLES`. -/
 def tableOff : Sym := .bin .shl .W64 (Rg .r14) (.lit 5)
 def tableS : SState :=
-  inS [192, 8] [(Lw 72, 2, 0)] [(NativeRustcVmX64.itemLabel .tables, 1)] [(tableOff, 149)]
+  inS [192, 8] [(Lw 72, 2, 0)] [(NativeRustcVmX64.itemLabel .tables, 1)] [(tableOff, 161)]
 def padS : SState :=
   inS [80, 128] (argAliases ++ [(.load 1 0 8, 2, 0)]) [] [(Rg .r14, 6)]
 def treeS : SState := inS [80, 24] (argAliases ++ [(.load 1 72 8, 2, 0)])

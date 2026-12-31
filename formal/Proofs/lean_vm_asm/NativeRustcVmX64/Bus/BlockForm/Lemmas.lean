@@ -277,7 +277,7 @@ theorem ult_of_toNat {a c : BitVec 64} {x y : Nat} (ha : a.toNat = x) (hc : c.to
 
 /-- `test al, al`, `je`: AL is `0`. -/
 theorem test_al (x : BitVec 64) :
-    CmpOp.eq.apply .W8 (BinOp.and.apply .W8 x x) (BitVec.ofNat 64 0) = decide (x.toNat % 255 = 0) := by
+    CmpOp.eq.apply .W8 (BinOp.and.apply .W8 x x) (BitVec.ofNat 64 0) = decide (x.toNat % 256 = 0) := by
   simp only [CmpOp.apply, BinOp.apply, low, ext, Width.bits, BitVec.and_self]
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, BitVec.toNat_eq]
   simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
@@ -289,7 +289,7 @@ theorem eval_spanWord [Labels] {env : Env} {o : Nat}
     (hX : ((Sym.reg .rdi).eval env).toNat < 149) :
     (spanWord o).eval env = env.load 1 (o + 16 * ((Sym.reg .rdi).eval env).toNat) 8 := by
   unfold spanWord
-  rw [eval_slotLoad hx (by omega) 160 0 (Nat.zero_le _) (by omega)]
+  rw [eval_slotLoad hx (by omega) 148 0 (Nat.zero_le _) (by omega)]
   rfl
 
 end

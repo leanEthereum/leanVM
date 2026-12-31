@@ -179,7 +179,7 @@ private theorem alias_addr (x : BitVec 64) (n i : Nat) :
   rw [← off_off, BitVec.ofInt_neg, BitVec.ofInt_natCast, off, ← BitVec.sub_eq_add_neg, BitVec.add_sub_cancel]
 
 private theorem al_one (x : BitVec 64) :
-    (BinOp.apply .merge .W8 x 1#64).toNat % 255 = 1 := by
+    (BinOp.apply .merge .W8 x 1#64).toNat % 256 = 1 := by
   have e : low .W8 (x.replaceLow (low .W8 1#64)) = low .W8 1#64 := by
     apply BitVec.eq_of_getLsbD_eq
     intro i hi

@@ -37,6 +37,7 @@ open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Whir (queryGrind AllOk StmtOk allOk_cons allOk_nil holdsList_flat
   gcInlineT_flat)
 open _root_.LeanPcs
+open LeanVM.Core.Value.Keccak (cellsOfState)
 
 @[expose] public section
 
@@ -232,21 +233,14 @@ theorem queryGrind_holds {κ : ℕ} (hκ : 8 ≤ κ) (hlow : LowDef κ rd) {o : 
 /-- **A sponge permutation's atom holds** at a valuation whose thirteen read values hold the rate
 of the waiting scalars and the capacity of `S`, and whose output run holds the next state's
 cells. -/
-theorem permA_holds_of {ins outs : List V} (hi : ins.length = 13) (ho : outs.length = 13) {z : ℕ}
-    (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0) {S : KeccakState} {pend : List (E × ℕ)}
+theorem permA_holds_of {ins outs : List V} (hi : ins.length = 13) (ho : outs.length = 13)
+    {S : KeccakState} {pend : List (E × ℕ)}
     (hin : ins.map σ = rateOf pend ++ capOf S) (hrun : RunOf σ outs (⟨S, pend⟩ : Fs).perm) :
-    (Atom.keccak (ins ++ zeroSlots z) outs fsFlags).Holds rd σ := by
-  refine (holds_keccak_permA hi ho hz).mpr ⟨fun k ↦ ?_, fun c ↦ ?_⟩
-  · have hmem : σ (ins[k.val]'(by omega)) ∈ ins.map σ :=
-      List.mem_map.mpr ⟨_, List.getElem_mem _, rfl⟩
-    rw [hin] at hmem
-    rcases List.mem_append.mp hmem with h | h
-    · exact Whir.rateOf_limb2 pend _ h
-    · exact Whir.capOf_limb2 S _ h
-  · rw [hin, permOf_carried]
-    have := hrun c.val c.isLt
-    rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some]
-      at this
+    (Atom.keccak ins outs fsFlags).Holds rd σ := by
+  refine holds_keccak_fs_of hi ho (hin ▸ evenCells_carried S pend) fun c ↦ ?_
+  rw [hin, permOf_carried]
+  have := hrun c.val c.isLt
+  rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some] at this
 
 /-- **The address of a permutation's output run holds** at a pointer the memory holds as a run of
 the state the run's values hold. -/
@@ -279,12 +273,12 @@ theorem runOf_of_run {o : ℕ} {S : KeccakState} (h : RunIs σ o (cellsList S)) 
 /-- **A sponge permutation's atom holds** at a valuation whose eight rate values hold the rate of
 the waiting scalars, whose capacity run holds the capacity of `S` and whose output run the next
 state's cells. -/
-theorem permA_holds_runs {rate : List V} (hr : rate.length = 8) {c o z : ℕ}
-    (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0) {S : KeccakState} {pend : List (E × ℕ)}
+theorem permA_holds_runs {rate : List V} (hr : rate.length = 8) {c o : ℕ}
+    {S : KeccakState} {pend : List (E × ℕ)}
     (hrate : rate.map σ = rateOf pend) (hcap : RunIs σ c (capOf S))
     (hout : RunIs σ o (cellsList (⟨S, pend⟩ : Fs).perm)) :
-    (Atom.keccak ((rate ++ vRun c 5) ++ zeroSlots z) (vRun o 13) fsFlags).Holds rd σ := by
-  refine permA_holds_of (by simp [hr]) (by simp) hz ?_ (runOf_of_run hout)
+    (Atom.keccak (rate ++ vRun c 5) (vRun o 13) fsFlags).Holds rd σ := by
+  refine permA_holds_of (by simp [hr]) (by simp) ?_ (runOf_of_run hout)
   rw [List.map_append, hrate]
   exact congrArg (rateOf pend ++ ·) hcap.map_vRun
 

@@ -130,8 +130,8 @@ theorem vt_tab_claims {rows : List ℕ} (hr : rows.length = 6) {forms3 : List (L
     vt_piece_claims rows _ σ (t := 4) (by norm_num), vt_piece_claims rows _ σ (t := 5) (by norm_num)]
   have hsplit : List.range vtNEv = List.range 15 ++ ((List.range 15).map (15 + ·) ++
       ((List.range 8).map (30 + ·) ++ ((List.range 13).map (38 + ·) ++
-      ((List.range 14).map (51 + ·) ++ (List.range 137).map (65 + ·))))) := by
-    rw [show vtNEv = 15 + (15 + (8 + (13 + (14 + 137)))) from rfl]
+      ((List.range 14).map (51 + ·) ++ (List.range lit% vtKeccakWidth).map (65 + ·))))) := by
+    rw [show vtNEv = 15 + (15 + (8 + (13 + (14 + lit% vtKeccakWidth)))) from rfl]
     simp only [List.range_add, List.map_append, List.map_map, Function.comp_def]
     simp only [← Nat.add_assoc, Nat.reduceAdd]
   rw [vtTabClaims, hsplit]

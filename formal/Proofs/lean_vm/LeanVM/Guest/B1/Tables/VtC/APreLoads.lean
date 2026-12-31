@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Tables.VtC.APSec
+import LeanVM.Guest.LitRef
 import LeanVM.Guest.B1.Tables.VtC.InBuf
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.ValRef
@@ -116,7 +117,7 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
   obtain ⟨hlm, hlmμ, h19, hμ33, hr, hτ31, hτμ, hwl, hll, hfitP, hfitC, hbc⟩ := hs
   have hx5 := h.hx5
   -- the allocations through the oracle
-  have own : ∀ {j v n : ℕ}, j < 127 → vtAllocVars.getD j 0 = v → n ≤ (H.ownW0 B j).length →
+  have own : ∀ {j v n : ℕ}, j < lit% vtOwnZ → vtAllocVars.getD j 0 = v → n ≤ (H.ownW0 B j).length →
       ∃ q' ∈ bufs, q'.1 = w v ∧ n ≤ q'.2 := fun {j v n} hj hv hn ↦ by
     rw [← hv, hw _ (vtAllocVars_lt j hj), vtWb_alloc H cert fs fp (by omega)]
     exact mem _ (vt_linP_ownMem (by omega) (by omega)) n hn
@@ -179,7 +180,7 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
   -- statements `block_index_mle ..< x@6`
   have e787 : vtσ rd w (H.args B) (.n
       (val% «verify_tables» "block_index_mle")) = w (val% «verify_tables» "block_index_mle") :=
-    vt_allocAt hl (pos% «verify_tables» "block_index_mle") (k := 169) (by decide +kernel)
+    vt_allocAt hl (pos% «verify_tables» "block_index_mle") (k := lit% nBlocks) (by decide +kernel)
   have LB := loadsInBuf_mono (b2 := bufs) (fun q hq ↦ ?_) (vtP_loadsB (vtσ rd w (H.args B)))
   rotate_left
   · simp only [vtBufsB, vtBufsBIdx, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -195,7 +196,7 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
     · obtain ⟨q', h1, h2, h3⟩ := mem _ (lin (B.pool, H.poolW) (by simp [VtHonest.linL])) 5
         (by simp [VtHonest.poolW, hx5])
       exact ⟨q', h1, by rw [h2, p 11 (by norm_num)]; rfl, h3⟩
-    · obtain ⟨q', h1, h2, h3⟩ := own (j := 17) (n := 169) (by norm_num) a17
+    · obtain ⟨q', h1, h2, h3⟩ := own (j := 17) (n := lit% nBlocks) (by norm_num) a17
         (by rw [VtHonest.ownW0_mid H B (k := 1) (by norm_num)]; simp [vtIdxBufW])
       exact ⟨q', h1, by rw [h2, e787], h3⟩
     · obtain ⟨q', h1, h2, h3⟩ := mem _ (lin (B.leaves, H.values) (by simp [VtHonest.linL])) 3 (by simp only; omega)

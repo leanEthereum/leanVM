@@ -8,7 +8,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.BitLength.Names
 /-!
 # `build_layout` on x86-64: the body, words, conditions, the epilogue
 
-The body (`B m0 o`): `BuildFrame.Bd` with the 1776-byte frame, `build_layout`'s stack and the
+The body (`B m0 o`): `BuildFrame.Bd` with the 2192-byte frame, `build_layout`'s stack and the
 layout as output. Words of a region kept by a block missing them (`Ws.keep`) or written by it
 (`wordAt_write`); the conditions the executor states (`c0_eval`, `flag_or`, `cRow_eval`); the
 epilogue (`epi`, `fail`); a call of `bit_length` (`callBL`).
@@ -27,22 +27,22 @@ open NativeRustcVm.Layout.BuildLayout
 /-- The output: the layout. -/
 abbrev R (m0 : MachineData) : BitVec 64 → Prop := NativeRustcVm.InRange (ll m0) layoutBytes
 /-- **The body**, RSP at the frame's offset `o`. -/
-abbrev B (m0 : MachineData) (o : Nat) (d : MachineData) : Prop := Bd m0 1776 6992 slots (R m0) o d
+abbrev B (m0 : MachineData) (o : Nat) (d : MachineData) : Prop := Bd m0 2192 7568 slots (R m0) o d
 /-- The frame's base. -/
-abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 1776
+abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 2192
 
 section
 variable [Labels]
 
 /-- The facts of the precondition the blocks use. -/
 structure Facts (bc : Nat) (m0 : MachineData) : Prop where
-  stack : StackOk m0 6992
-  rod : RodataAt m0 6992
+  stack : StackOk m0 7568
+  rod : RodataAt m0 7568
   size : nN m0 = bc
   rr : Readable m0 (rp m0) 48
-  ro : OffStack m0 (rp m0) 48 6992
+  ro : OffStack m0 (rp m0) 48 7568
   lr : Readable m0 (ll m0) layoutBytes
-  lo : OffStack m0 (ll m0) layoutBytes 6992
+  lo : OffStack m0 (ll m0) layoutBytes 7568
   lrod : RodataApart (ll m0) layoutBytes
   ap : Apart (rp m0) 48 (ll m0) layoutBytes
   got : GotAt m0 buildLayoutStack [(rp m0, 48), (ll m0, layoutBytes)] ["memcpy", "memset"]
@@ -57,9 +57,9 @@ end
 
 public section
 
-theorem SS_eq : buildLayoutStack = 6992 := rfl
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1776 := by decide
-theorem slots_ge : ∀ p ∈ slots, 1728 ≤ p.1 := by decide
+theorem SS_eq : buildLayoutStack = 7568 := rfl
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 2192 := by decide
+theorem slots_ge : ∀ p ∈ slots, 2144 ≤ p.1 := by decide
 theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
 
 /-- A register a block keeps (`Keeps`). -/
@@ -239,33 +239,33 @@ section
 variable [Labels] {bc : Nat}
 
 theorem Facts.of_pre (h : BuildLayoutPre bc m0) : Facts bc m0 := by
-  have hn : buildLayoutStack = 6992 := by decide
+  have hn : buildLayoutStack = 7568 := by decide
   have htab : 8 * nTables = 48 := by rw [NativeVm.Model.nTables_eq_six]
   simp only [BuildLayoutPre, hn, htab] at h
   exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1,
     h.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2⟩
 
-theorem Facts.rsp (hF : Facts bc m0) : 6992 ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=
+theorem Facts.rsp (hF : Facts bc m0) : 7568 ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=
   ⟨hF.stack.1, hF.stack.2.1⟩
 
-theorem Facts.fb_toNat (hF : Facts bc m0) : (fb m0).toNat = (rspOf m0).toNat - 1776 :=
+theorem Facts.fb_toNat (hF : Facts bc m0) : (fb m0).toNat = (rspOf m0).toNat - 2192 :=
   stackBelow_toNat (by have := hF.rsp; omega)
 
-theorem Facts.off_toNat (hF : Facts bc m0) {o : Nat} (ho : o < 1784) :
-    (off (fb m0) o).toNat = (rspOf m0).toNat - 1776 + o := by
+theorem Facts.off_toNat (hF : Facts bc m0) {o : Nat} (ho : o < 2200) :
+    (off (fb m0) o).toNat = (rspOf m0).toNat - 2192 + o := by
   have := hF.rsp
   rw [toNat_off (by rw [hF.fb_toNat]; omega), hF.fb_toNat]
 
-theorem Facts.sb_toNat (hF : Facts bc m0) : (stackBelow m0 6992).toNat = (rspOf m0).toNat - 6992 :=
+theorem Facts.sb_toNat (hF : Facts bc m0) : (stackBelow m0 7568).toNat = (rspOf m0).toNat - 7568 :=
   stackBelow_toNat hF.rsp.1
 
 theorem Facts.lnw (hF : Facts bc m0) : (ll m0).toNat + 6368 ≤ 2 ^ 64 := hF.lr.2
 
 /-- The layout apart from the frame. -/
 theorem Facts.lay_apart (hF : Facts bc m0) {n : Nat} (hn : n ≤ 6368) :
-    NativeRustcVm.Apart (fb m0) (1776 + 8) (ll m0) n := by
-  show NativeRustcVm.Apart (stackBelow m0 1776) (1776 + 8) (ll m0) n
-  have := apart_frame hF.lo hF.rsp.1 (show 1776 ≤ 6992 by decide)
+    NativeRustcVm.Apart (fb m0) (2192 + 8) (ll m0) n := by
+  show NativeRustcVm.Apart (stackBelow m0 2192) (2192 + 8) (ll m0) n
+  have := apart_frame hF.lo hF.rsp.1 (show 2192 ≤ 7568 by decide)
   unfold NativeRustcVm.Apart at this ⊢
   rw [layoutBytes_eq] at this
   omega
@@ -278,7 +278,7 @@ theorem Facts.lay_R (hF : Facts bc m0) {o n : Nat} (h : o + n ≤ 6368) {q : Bit
 
 /-- The output apart from the frame. -/
 theorem Facts.R_frame (hF : Facts bc m0) {q : BitVec 64} (h : R m0 q) :
-    ¬ NativeRustcVm.InRange (fb m0) (1776 + 8) q :=
+    ¬ NativeRustcVm.InRange (fb m0) (2192 + 8) q :=
   not_inRange_of_apart (apart_frame hF.lo hF.rsp.1 (by decide)) hF.lr.2
     (frame_noWrap hF.stack (by decide)) h
 
@@ -291,7 +291,7 @@ variable [Host] {k : Nat} {bc : Nat}
 /-- A body in the frame's environment, RSP at offset `8`. -/
 theorem match0 {d : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} (hb : B m0 8 d)
     (hr : RegionsOk [] rest) :
-    Match (frameEnv m0 d 1776 rest (fun _ ↦ 0) ret) bodyS d :=
+    Match (frameEnv m0 d 2192 rest (fun _ ↦ 0) ret) bodyS d :=
   match_ofMachine ⟨rfl, hr⟩ ⟨hb.fr.rsp_eval, trivial⟩ trivial trivial trivial
 
 /-- **A block of the frame alone** keeps the body. -/
@@ -299,9 +299,9 @@ theorem run0 (hF : Facts bc m0) {ds : List Directive} {kk : Nat} {Sy1 : SState} 
     {st : MachineState} {o' : Nat} {ret : BitVec 64} {Q : MachineState → Prop}
     (hk : ds.IsInfixAt Host.prog kk) (hx : exec ds bodyS = some (Sy1, x))
     (hret : ∀ l, x = .call l → ret = (Host.addrOf (kk + ds.length)).toBitVec)
-    (hpc : st.pc = Host.addrOf kk) (hb : B m0 8 st.data) (hok : MidOk 1776 o' slots Sy1 = true)
-    (cont : ∀ st', Match (frameEnv m0 st.data 1776 [] (fun _ ↦ 0) ret) Sy1 st'.data →
-      PcOk (frameEnv m0 st.data 1776 [] (fun _ ↦ 0) ret) x (Host.addrOf (kk + ds.length)) st' →
+    (hpc : st.pc = Host.addrOf kk) (hb : B m0 8 st.data) (hok : MidOk 2192 o' slots Sy1 = true)
+    (cont : ∀ st', Match (frameEnv m0 st.data 2192 [] (fun _ ↦ 0) ret) Sy1 st'.data →
+      PcOk (frameEnv m0 st.data 2192 [] (fun _ ↦ 0) ret) x (Host.addrOf (kk + ds.length)) st' →
       B m0 o' st'.data → Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st := by
   have hwf := fr_wf0 (vars := fun _ ↦ 0) (ret := ret) hb hF.stack (by decide)
@@ -314,9 +314,9 @@ theorem step0 (hF : Facts bc m0) {ds : List Directive} {kk : Nat} {Sy1 : SState}
     (hx : exec ds bodyS = some (Sy1, x))
     (hret : ∀ l, x = .call l → (0 : BitVec 64) = (Host.addrOf (kk + ds.length)).toBitVec)
     (hpc : st.pc = Host.addrOf kk) (hb : B m0 8 st.data)
-    (hok : MidOk 1776 8 slots Sy1 = true) (hmem : Sy1.mem = [])
-    (cont : ∀ st', Match (frameEnv m0 st.data 1776 [] (fun _ ↦ 0) 0) Sy1 st'.data →
-      PcOk (frameEnv m0 st.data 1776 [] (fun _ ↦ 0) 0) x (Host.addrOf (kk + ds.length)) st' →
+    (hok : MidOk 2192 8 slots Sy1 = true) (hmem : Sy1.mem = [])
+    (cont : ∀ st', Match (frameEnv m0 st.data 2192 [] (fun _ ↦ 0) 0) Sy1 st'.data →
+      PcOk (frameEnv m0 st.data 2192 [] (fun _ ↦ 0) 0) x (Host.addrOf (kk + ds.length)) st' →
       B m0 8 st'.data → st'.data.dmem = st.data.dmem → Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st :=
   run0 hF hk hx hret hpc hb hok fun st' hm' hpc' hb' ↦
