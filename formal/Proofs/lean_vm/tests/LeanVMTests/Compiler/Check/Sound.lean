@@ -219,9 +219,9 @@ example : [(⟨[], []⟩ : CheckT.Known), ⟨[(12, .const 1 0 0), (10, .xor 3 4)
     ⟨[(2, .selfFp)], []⟩].map piece = [true, true, true] := by
   decide +kernel
 /-- Facts the piece does not have. -/
-example : [(⟨[(12, .const 2 0 0)], []⟩ : CheckT.Known), ⟨[(10, .mul 3 4)], []⟩, ⟨[(11, .const 1 0 0)], []⟩, ⟨[], [(3,
-    1, 12)]⟩,
-    ⟨[], [(3, 2, 11)]⟩, ⟨[(3, .selfFp)], []⟩].map piece = [false, false, false, false, false, false] := by decide +kernel
+example : [(⟨[(12, .const 2 0 0)], []⟩ : CheckT.Known), ⟨[(10, .mul 3 4)], []⟩, ⟨[(11, .const 1 0 0)], []⟩,
+    ⟨[], [(3, 1, 12)]⟩, ⟨[], [(3, 2, 11)]⟩, ⟨[(3, .selfFp)], []⟩].map piece =
+    [false, false, false, false, false, false] := by decide +kernel
 
 end LeanVMTests.Compiler.Check.Sound
 
