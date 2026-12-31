@@ -48,7 +48,7 @@ structure SpParts (ρ : SphName → E) (ρl : ℕ → LName → E) (P root : Lis
   /-- Layer `l`'s WOTS+C signature reaches its leaf slot from its signed slot. -/
   wots : ∀ l < 3, Id.run (wotsPublicKeyFromSignature (m := Id) LeanVM.Semantics.keccakF1600 P l
     (position index l).1 (position index l).2 (wordValue (ρ (.signed l)))
-    (spCounterBytes (ρl l) ++ spChainBytes (ρl l))) = some (wordValue (ρ (.leaf l)))
+    (spCounterBytes (ρ (.ctr l)) ++ spChainBytes (ρl l))) = some (wordValue (ρ (.leaf l)))
   /-- A lower layer's path climbs from its leaf slot to the next layer's signed slot. -/
   low : ∀ l < 2, Id.run (climb (m := Id) (treeNode (m := Id) LeanVM.Semantics.keccakF1600 P l
     (position index l).1) (wordValue (ρ (.leaf l))) (position index l).2

@@ -208,7 +208,7 @@ take, they sum to the target, and each arm's chain holds. -/
 theorem sl_digits_sound (hs : Cmd.SatList rd ρ spLayerRef.body) (hctr : ∃ n < 2 ^ 32, ρ .ctr = word n 0)
     {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : SpCells (ρ .c0) (ρ .t) P l tree leaf) :
     Id.run (Sphincs.OverPermutation.digits (m := Id) keccakF1600 P l tree leaf (wordValue (ρ .m))
-        (spCounterBytes ρ)) = (List.range spV).map (spDigit ρ) ∧
+        (spCounterBytes (ρ .ctr))) = (List.range spV).map (spDigit ρ) ∧
       ((List.range spV).map (spDigit ρ)).sum = Sphincs.targetSum ∧
       ∀ i < spV, spDigit ρ i < 16 ∧ Cmd.SatList rd ρ (slChain i (spDigit ρ i)) := by
   simp only [spLayerRef, Cmd.satList_append, Cmd.satList_cons, Cmd.satList_nil, and_true] at hs
@@ -228,12 +228,12 @@ theorem sl_digits_sound (hs : Cmd.SatList rd ρ spLayerRef.body) (hctr : ∃ n <
   have heqs := fun i (h : i < spV) => sl_digit_eqs (harm i h).2.2
   have hk := fun i (h : i < spV) => (harm i h).1
   have hg := fun i (h : i < spV) => (harm i h).2.1
-  have hlen := length_spCounterBytes ρ
+  have hlen := length_spCounterBytes (ρ .ctr)
   have hlenM : (wordValue (ρ .m)).length = 20 := length_wordValue _
   have hpl : ((List.range 20).map fun j => UInt8.ofNat (16 * spDigit ρ (2 * j) + spDigit ρ (2 * j + 1))).length =
       20 := by simp
   have hrow : ρ .enc = valueWord (kstep (thPre (ρ .c0) (ρ .t + wordN spEncType) 0)
-      (wordValue (ρ .m) ++ spCounterBytes ρ)) := ((thEnc_iff hlen (spl_counter hctr)).mp henc).2.2
+      (wordValue (ρ .m) ++ spCounterBytes (ρ .ctr))) := ((thEnc_iff hlen (spl_counter hctr)).mp henc).2.2
   have ho := congrArg wordValue (hrow.symm.trans (he.trans (sl_enc_bytes hk fun i h => (heqs i h).2)))
   rw [wordValue_valueWord (length_kstep _ _), wordValue_valueWord hpl, sl_preE hc, kstep] at ho
   refine ⟨?_, sl_digit_sum hk hg hprod htgt, fun i h => ⟨hk i h, (heqs i h).1⟩⟩
