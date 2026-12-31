@@ -106,7 +106,7 @@ packed $18$ & $18$ & $20$ & $20$ & $20$ & $20$ & $20$ & $18$ & $0$ & $0$\\
 \end{center}
 Each row adds up to $136$ bytes, the \emph{rate}; the capacity words hold the last $64$. For instance, in the head layout message word $3$ holds $[42,62)$ of the input state. \texttt{KECCAK} asserts that each of the thirteen words holds its number of bytes.
 
-\emph{Output.} \texttt{KECCAK} writes the words $\loc{\gen^{k}\cdot o_{\mathit{out}}}$, $k=0,1,\dots$: it asserts that they hold the first bytes of the output state, laid end to end. The \emph{write mode} gives how many words, and the number of bytes that each holds:
+\emph{Output.} \texttt{KECCAK} writes the words $\loc{\gen^{k}\cdot o_{\mathit{out}}}$, $k=0,1,\dots$: it asserts that they hold the first bytes of the output state, laid end to end. The \emph{write mode} gives the number of words and the number of bytes that each holds:
 \begin{center}
 \begin{tabular}{@{}ll@{}}
 \hline
