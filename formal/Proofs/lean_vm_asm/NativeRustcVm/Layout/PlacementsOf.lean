@@ -8,8 +8,7 @@ public import NativeRustcVm.Layout.Values
 # `placements_of`'s model facts
 
 - The stacked columns `blockList` (`106` of them), those below `c` (`below c`).
-- `KECCAK_SLOT` and `KECCAK_VIRTUAL`'s bytes at column `c` (`slot_get`, `virtual_get`): `255` for no
-  slot (`slotF`), `1` for a virtual column (`virtualF`).
+- `KECCAK_VIRTUAL`'s bytes at column `c` (`virtual_get`): `1` for a virtual column (`virtualF`).
 - The offsets `stack_offsets` gives the stacked columns' sizes (`ow_getD`, `ow_snd`) and their
   bounds (`sumF_le`, `fit`).
 - The sizes of the first `j` stacked columns (`psum`), all of them the stack's (`psum_all`), and the
@@ -52,19 +51,8 @@ theorem below_length_lt {c : Nat} (hc : c < 208) (hb : isBlockF c = true) :
 
 /-! ## The bytes -/
 
-theorem length_slot : (NativeRustcVm.Data.Item.bytes .keccakSlot).length = 208 := by
-  simp [NativeRustcVm.Data.Item.bytes, NativeRustcVm.Data.keccakSlot, NativeVm.Math.Layout.columnCount_eq]
-
 theorem length_virtual : (NativeRustcVm.Data.Item.bytes .keccakVirtual).length = 208 := by
   simp [NativeRustcVm.Data.Item.bytes, NativeRustcVm.Data.keccakVirtual, NativeVm.Math.Layout.columnCount_eq]
-
-theorem slot_get {c : Nat} (hc : c < 208) :
-    (NativeRustcVm.Data.Item.bytes .keccakSlot)[c]'(by rw [length_slot]; exact hc) =
-      NativeRustcVm.Data.slotByte (slotF c) := by
-  change NativeRustcVm.Data.keccakSlot[c]'(by
-    simp [NativeRustcVm.Data.keccakSlot, NativeVm.Math.Layout.columnCount_eq, hc]) = _
-  simp only [NativeRustcVm.Data.keccakSlot, List.getElem_map, List.getElem_range]
-  rw [keccakSlot_eq c hc]
 
 theorem virtual_get {c : Nat} (hc : c < 208) :
     (NativeRustcVm.Data.Item.bytes .keccakVirtual)[c]'(by rw [length_virtual]; exact hc) =
@@ -73,37 +61,6 @@ theorem virtual_get {c : Nat} (hc : c < 208) :
     simp [NativeRustcVm.Data.keccakVirtual, NativeVm.Math.Layout.columnCount_eq, hc]) = _
   simp only [NativeRustcVm.Data.keccakVirtual, List.getElem_map, List.getElem_range]
   rw [keccakVirtual_eq c hc]
-
-theorem slotF_lt {c s : Nat} (h : slotF c = some s) : s < 64 := by
-  unfold slotF at h; split_ifs at h <;> simp at h <;> omega
-
-theorem slotByte_none {c : Nat} : NativeRustcVm.Data.slotByte (slotF c) = 255 ↔ slotF c = none := by
-  constructor
-  · intro h
-    cases hs : slotF c with
-    | none => rfl
-    | some s =>
-      rw [hs] at h
-      have := slotF_lt hs
-      simp only [NativeRustcVm.Data.slotByte] at h
-      have := congrArg UInt8.toNat h
-      simp [Nat.toUInt8, UInt8.toNat_ofNat] at this
-      omega
-  · intro h; rw [h]; rfl
-
-theorem slotByte_255 {c : Nat} :
-    (NativeRustcVm.Data.slotByte (slotF c)).toNat = 255 ↔ slotF c = none := by
-  rw [← slotByte_none]
-  constructor
-  · intro h; apply UInt8.toNat.inj; rw [h]; rfl
-  · intro h; rw [h]; rfl
-
-theorem slotByte_toNat {c s : Nat} (h : slotF c = some s) :
-    (NativeRustcVm.Data.slotByte (slotF c)).toNat = s := by
-  rw [h]
-  have := slotF_lt h
-  simp [NativeRustcVm.Data.slotByte, Nat.toUInt8]
-  omega
 
 /-! ## The offsets -/
 
@@ -213,8 +170,7 @@ theorem placementsOf_lanes (kappas : Array Nat) (hk : kappas.size = 208) :
   have hb := blockCols_toList kappas.size hk
   unfold NativeVm.Model.placementsOf
   simp only []
-  generalize Array.filter (fun c ↦ (keccakSlotTable[c]?.getD none).isNone &&
-        !isVirtualColumn c) (Array.range kappas.size) = bw at hb ⊢
+  generalize Array.filter (fun c ↦ !isVirtualColumn c) (Array.range kappas.size) = bw at hb ⊢
   rw [← Array.foldl_toList, Array.toList_map, hb, List.foldl_map, foldl_pow_eq, Nat.zero_add,
     placed_eq]
   rfl
