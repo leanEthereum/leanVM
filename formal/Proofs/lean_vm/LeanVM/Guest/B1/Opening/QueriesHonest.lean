@@ -321,7 +321,8 @@ theorem val_leaf {i : ℕ} (hi : i < d.s.chainLen) : d.val (d.kL + i) = d.leafV 
 theorem val_split {p r : ℕ} (hp : p < d.s.I / 2) (hr : r < 10) :
     d.val (d.ch + 10 * p + r) = (d.splitL p).getD r 0 := by
   have hl := d.splitVals_length
-  rw [ch_off, show d.b + (d.rowVals.length + (d.halfVals.length + (d.padVals.length + d.leafVals.length))) + 10 * p + r =
+  rw [ch_off, show d.b + (d.rowVals.length + (d.halfVals.length + (d.padVals.length + d.leafVals.length))) +
+      10 * p + r =
       d.b + (d.rowVals.length + (d.halfVals.length + (d.padVals.length + (d.leafVals.length + (10 * p + r))))) by omega,
     val_add, vals_eq]
   repeat rw [List.getD_append_right _ _ _ _ (by omega), Nat.add_sub_cancel_left]

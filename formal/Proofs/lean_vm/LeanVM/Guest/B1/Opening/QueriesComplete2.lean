@@ -117,7 +117,8 @@ theorem W_half (hs : d.s.RowShape) {k : ℕ} (hk : k < d.s.B) :
         simp only [hB, rate]
         norm_num
         rfl
-  · rw [show (Value.Keccak.halfCell (inLayout k)).val = 0 by simp [inLayout, h, Value.Keccak.halfCell], ite_eq_left (by omega)]
+  · rw [show (Value.Keccak.halfCell (inLayout k)).val = 0 by simp [inLayout, h, Value.Keccak.halfCell],
+      ite_eq_left (by omega)]
     rfl
 
 theorem leafO_limb2 : ∀ k c, (d.leafO k c).limb 2 = 0
@@ -399,7 +400,8 @@ theorem oqLeaf_complete (hs : d.s.RowShape) (hv : d.Hv σ)
           simp only [hk0, hc, ↓reduceIte]
           congr 1; ext; simp; omega
       refine keccak_holds_plain (plainB_oqBlockFlags _ _) (by simp) (fun c ↦ by rw [eI]; exact d.leafI_limb2 k c)
-        (by rw [eI, inOdd_oqBlockFlags]; exact d.leafI_half hs hk) (by simp [keccakOutCount_oqBlockFlags]) fun c hc => ?_
+        (by rw [eI, inOdd_oqBlockFlags]; exact d.leafI_half hs hk)
+        (by simp [keccakOutCount_oqBlockFlags]) fun c hc => ?_
       simp only [List.length_map, List.length_range] at hc
       rw [eI, inOdd_oqBlockFlags]
       simp only [List.getElem_map, List.getElem_range]
@@ -436,7 +438,8 @@ theorem oqLeaf_digest (hs : d.s.RowShape) (hrow : d.row.length = 2 * d.s.ncells)
     (hpad : σ (.n d.prV) = word 1 0) (hz : ∀ i < 4, σ (.n (d.prV + 1 + i)) = word 0 0) :
     (σ (.n (oqOut d.s d.kL (d.s.B - 1) 0)), σ (.n (oqOut d.s d.kL (d.s.B - 1) 1))) =
       digestHalves d.leaf :=
-  oqLeaf_sound (rd := fun _ ↦ none) hs (d.oqHalves_complete (rd := fun _ ↦ none) hs hv) (d.oqLeaf_complete (rd := fun _ ↦ none) hs hv hpad hz) hpad
+  oqLeaf_sound (rd := fun _ ↦ none) hs (d.oqHalves_complete (rd := fun _ ↦ none) hs hv)
+    (d.oqLeaf_complete (rd := fun _ ↦ none) hs hv hpad hz) hpad
     (fun i hi ↦ by rw [hz i hi, word_zero]) (by simp)
     (fun j hj ↦ by rw [d.sigma_cell hv hj]; simp [List.getD_eq_getElem?_getD, hj])
     (d.leaf_bytes hrow)
