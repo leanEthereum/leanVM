@@ -301,7 +301,8 @@ theorem l0Pad_vals {z b pr : ℕ} (hz : z < zeroLanesCap) (hP : ∀ a, Stmt.atom
         unfold l0PadT; rw [ite_eq_left hcnd]; exact List.mem_append_left _ (by simp))
       simp only [Atom.Holds] at c1 a1
       rw [ite_eq_left (show _ ∧ _ ∧ _ from ⟨hq.1, hcnd⟩), ite_eq_left (show 17 * k / 2 + c < l0N z by omega),
-        ite_eq_left (show 17 * k / 2 + c = l0Lanes z / 2 by omega), ite_eq_right (show ¬ l0Lanes z % 2 = 0 by omega), show b + (17 * k / 2 + c) = b + l0N z - 1 by omega, l0Q]
+        ite_eq_left (show 17 * k / 2 + c = l0Lanes z / 2 by omega), ite_eq_right (show ¬ l0Lanes z % 2 = 0 by omega),
+        show b + (17 * k / 2 + c) = b + l0N z - 1 by omega, l0Q]
       by_cases hb : l0N z = l0Lc z + 1
       · have c2 := mem (a := .const (.n (l0P z b + 2)) (l0W80 z)) (by
           unfold l0PadT; rw [ite_eq_left hcnd, ite_eq_left hb]; exact List.mem_append_right _ (by simp))

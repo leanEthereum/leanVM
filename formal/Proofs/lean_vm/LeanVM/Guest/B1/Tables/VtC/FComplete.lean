@@ -20,6 +20,7 @@ public import LeanVM.Guest.B1.Eq.MeaningP
 import LeanVM.Guest.B1.Tables.VtC.BMain
 import LeanVM.Guest.B1.Tables.VtC.BGlue
 import LeanVM.Guest.B1.Tables.Vt.Pi
+import LeanVM.Guest.B1.Tables.Perms
 import LeanVM.Core.Value.Tower
 import Mathlib.Tactic.IntervalCases
 
@@ -193,30 +194,39 @@ theorem vtF_rateTop (hl : args.length = 16) {j : ℕ} (hj : j < vtNPerm) :
 
 theorem vtF_spNoStore : noStoreB vtSp = true := by decide +kernel
 
+/-- The reads of the table sumcheck's sponge pointer are statements. -/
+theorem vtCap_mem : ∀ i < 5, Stmt.atom (.load (.n (vtCap0 + i)) (.n vtSp) (8 + i)) ∈ vtPre := by
+  intro i hi
+  refine vt_mem_slice (vtPre_drop _ ▸ vtCap_check) ?_
+  simp only [vtCapT, stLoadT]
+  interval_cases i <;> simp
+
+/-- The first permutation's state cells are the state's a memory holds at the table sumcheck's sponge
+pointer. -/
+theorem vtF_stateCap0 (hl : args.length = 16) {Sp : KeccakState}
+    (hsp : PtrAt rd (vtσ rd w args (.n vtSp)) Sp) :
+    (vtStateIn 0).map (vtσ rd w args) = capOf Sp :=
+  stLoadT_capOf (p := .n vtSp) (b := vtCap0) (fun i hi ↦
+    (vtB_readM hl (vtCap_mem i hi) (not_mem_vtSL vtF_spNoStore _ _) (hsp i hi)).2) hsp.ptrOf
+
+/-- A permutation's state cells are the last five of the one's before. -/
+theorem vtStateIn_succ (j : ℕ) : vtStateIn (j + 1) = (vRun (vtPermData.getD j (0, 0)).2 13).drop 8 := by
+  rw [vRun_drop8]; rfl
+
 /-- **The permutations' state cells are a state's**, the first's read through the table sumcheck's
 sponge pointer from a memory holding a state's there. -/
 theorem vtF_stateCap (hl : args.length = 16) {Sp : KeccakState}
     (hsp : PtrAt rd (vtσ rd w args (.n vtSp)) Sp) :
     ∀ j ≤ vtNPerm, ∃ S, (vtStateIn j).map (vtσ rd w args) = capOf S := by
-  have hs : ∀ s ∈ vtCapT, s ∈ vtPre := fun s hs ↦ vt_mem_slice (vtPre_drop _ ▸ vtCap_check) hs
   intro j
   induction j with
-  | zero =>
-    refine fun _ ↦ ⟨Sp, List.ext_getElem (by simp [vtStateIn, capOf]) fun i hi hi' ↦ ?_⟩
-    have h5 : i < 5 := by simpa [vtStateIn] using hi
-    have hm : Stmt.atom (.load (.n (vtCap0 + i)) (.n vtSp) (8 + i)) ∈ vtPre := hs _ (by
-      simp only [vtCapT, stLoadT]
-      interval_cases i <;> simp)
-    have := (vtB_readM hl hm (not_mem_vtSL vtF_spNoStore _ _) (hsp i h5)).1
-    simpa [vtStateIn, vRun, List.getD_eq_getElem?_getD, hi'] using this
+  | zero => exact fun _ ↦ ⟨Sp, vtF_stateCap0 hl hsp⟩
   | succ j ih =>
     intro hj
     obtain ⟨S, hS⟩ := ih (by omega)
     obtain ⟨S', hS'⟩ := vtB_keccakRun (rd := rd) (wo := w) hl _ (vtPerm_check j (by omega))
       (length_rateIns (by norm_num) (by rw [length_vtRate]) _) (by simp) (vtF_rateTop hl (by omega)) hS
-    refine ⟨S', ?_⟩
-    rw [vtStateIn, ite_eq_right_of_eq_false _ _ (eq_false (by omega)), Nat.add_sub_cancel, ← vRun_drop8]
-    exact hS'.cap_eq (by simp)
+    exact ⟨S', by rw [vtStateIn_succ]; exact hS'.cap_eq (by simp)⟩
 
 /-- **Permutation `j` holds** by evaluation. -/
 theorem vtF_perm (hl : args.length = 16) {Sp : KeccakState}
