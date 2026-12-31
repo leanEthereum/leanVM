@@ -10,14 +10,17 @@ module
 public import Spec.LeanIsa
 import Common.Lanes
 import LeanVM.Protocol.KeccakHash
+import LeanVM.Parameters.Field
 import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.FinCases
 
 /-!
 # Words as bytes
 
 `byteOf w k` is byte `k` of `w`, little endian (`wordBytes`). Two words are equal when their eight
 bytes are (`eq_of_bytes`), and the bytes of `^^^`, `&&&`, `|||`, of a shift by whole bytes and of
-`littleEndianLane` are those of the operands (`byteOf_xor`, …, `byteOf_littleEndianLane`). The
+`littleEndianLane` are those of the operands (`byteOf_xor`, …, `byteOf_littleEndianLane`). A word that holds a run of bytes
+(`wordOfBytes`) is read limb by limb (`limb_wordOfBytes`) or byte by byte (`getD_toBytes_wordOfBytes`). The
 `KECCAK` row's words (`Spec/Verifier/Layout.lean`) are byte windows, so their identities
 reduce to identities of bytes.
 -/
@@ -25,6 +28,7 @@ reduce to identities of bytes.
 namespace LeanVM.Semantics
 
 open LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters (ofLimbs_limb)
 
 @[expose] public section
 
@@ -128,13 +132,55 @@ theorem byteOf_littleEndianLane_at (bs : List UInt8) (l : ℕ) {k : ℕ} (hk : k
   rwa [wordBytes_eq_map, List.getD_eq_getElem _ _ (by simpa using hk), List.getElem_map,
     List.getElem_range] at h
 
+/-- The limb that holds `[a, b)` of `bytes`, at most eight bytes, from its byte `0` on, zero beyond. -/
+def runLimb (bytes : List UInt8) (a b : ℕ) : LeanVM.Parameters.K :=
+  LeanVM.Parameters.K.ofLane (littleEndianLane ((bytes.take b).drop a) 0)
+
 /-- The bytes of a limb that holds `[a, b)` of `bytes`: byte `a + k` below `b`, zero from there. -/
-theorem byteOf_limbOfBytes (bytes : List UInt8) (a b : ℕ) {k : ℕ} (hk : k < 8) :
-    byteOf (limbOfBytes bytes a b).lane k = if a + k < b then bytes.getD (a + k) 0 else 0 := by
+theorem byteOf_runLimb (bytes : List UInt8) (a b : ℕ) {k : ℕ} (hk : k < 8) :
+    byteOf (runLimb bytes a b).lane k = if a + k < b then bytes.getD (a + k) 0 else 0 := by
   show byteOf (littleEndianLane _ 0) k = _
   rw [byteOf_littleEndianLane _ hk, List.getD_eq_getElem?_getD, List.getElem?_drop,
     List.getElem?_take, List.getD_eq_getElem?_getD]
   split_ifs <;> rfl
+
+/-- Limb `i` of the word that holds `[a, b)` of `bytes` holds them from byte `a + 8i` on. -/
+theorem limb_wordOfBytes (bytes : List UInt8) (a b : ℕ) (i : Fin 3) :
+    (wordOfBytes bytes a b).limb i = runLimb bytes (a + 8 * i) b := by
+  have h : (wordOfBytes bytes a b).limb i =
+      LeanVM.Parameters.K.ofLane (littleEndianLane ((bytes.take b).drop a) i) := by
+    fin_cases i <;> rfl
+  rw [h, runLimb]
+  congr 1
+  refine eq_of_bytes fun k hk ↦ ?_
+  rw [byteOf_littleEndianLane_at _ _ hk, byteOf_littleEndianLane _ hk]
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_drop, Nat.add_assoc]
+
+/-- Byte `j` of a word is byte `j % 8` of its limb `j / 8`. -/
+theorem getD_toBytes (x : LeanVM.Parameters.E) (i : Fin 3) {k : ℕ} (hk : k < 8) :
+    x.toBytes.getD (8 * i + k) 0 = byteOf (x.limb i).lane k := by
+  fin_cases i <;> interval_cases k <;> rfl
+
+theorem length_toBytes (x : LeanVM.Parameters.E) : x.toBytes.length = 24 := rfl
+
+/-- **A word that holds `[a, b)` of `bytes`, byte by byte**: byte `a + j` below `b`, zero from
+there. -/
+theorem getD_toBytes_wordOfBytes (bytes : List UInt8) (a b : ℕ) {j : ℕ} (hj : j < 24) :
+    (wordOfBytes bytes a b).toBytes.getD j 0 = if a + j < b then bytes.getD (a + j) 0 else 0 := by
+  have h := getD_toBytes (wordOfBytes bytes a b) ⟨j / 8, by omega⟩ (k := j % 8) (by omega)
+  rw [limb_wordOfBytes, byteOf_runLimb _ _ _ (by omega)] at h
+  simpa only [Nat.div_add_mod, Nat.add_assoc] using h
+
+/-- **Two words with the same bytes are equal.** -/
+theorem E.eq_of_bytes {x y : LeanVM.Parameters.E}
+    (h : ∀ j < 24, x.toBytes.getD j 0 = y.toBytes.getD j 0) : x = y := by
+  have hl : ∀ i : Fin 3, x.limb i = y.limb i := fun i ↦ by
+    have hb := LeanVM.Semantics.eq_of_bytes (a := (x.limb i).lane) (b := (y.limb i).lane)
+      fun k hk ↦ by rw [← getD_toBytes x i hk, ← getD_toBytes y i hk, h _ (by omega)]
+    have ha : LeanVM.Parameters.K.ofLane (x.limb i).lane = LeanVM.Parameters.K.ofLane (y.limb i).lane :=
+      congrArg _ hb
+    exact ha
+  rw [← ofLimbs_limb x, ← ofLimbs_limb y, hl 0, hl 1, hl 2]
 
 /-- The bytes of a state are its lanes'. -/
 theorem getD_stateBytes (S : KeccakState) {i : ℕ} (hi : i < 200) :

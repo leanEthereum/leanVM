@@ -65,7 +65,7 @@ noncomputable def readAddrs {κ : ℕ} (mem : MemoryImage κ) (fp : K) : LeanIsa
   | .jump oc od of => [fp * oc, fp * od, fp * of]
   | .keccak om ocap oout f =>
       (List.finRange 13).map (fun c ↦ fp * keccakInputCellOffset om ocap c) ++
-        (List.range f.write.words).map fun k ↦ fp * (g ^ k * oout)
+        (List.range f.write.ranges.length).map fun k ↦ fp * (g ^ k * oout)
 
 /-- The reads of an instruction's row: each cell it reads, with its count (`cnt` at its position)
 and the limbs the image holds there. -/
@@ -79,7 +79,7 @@ noncomputable def readsOf {κ : ℕ} (mem : MemoryImage κ) (fp : K) (cnt : ℕ 
 /-- A `KECCAK` row's twenty-six read counts in the circuit's order: those of the reads made, which
 come first, then `1`. -/
 noncomputable def keccakCnt (f : KeccakFlags) (cnt : ℕ → K) : Vector K 26 :=
-  Vector.ofFn fun j ↦ if j.val < 13 + f.write.words then cnt j else 1
+  Vector.ofFn fun j ↦ if j.val < 13 + f.write.ranges.length then cnt j else 1
 
 /-- The `KECCAK` row of a skeleton, with the read counts `cnt` and the bytecode count `rbc`. -/
 noncomputable def keccakRowOfSk {κ : ℕ} (mem : MemoryImage κ) (sk : Skel) (om : Fin 9 → K)
@@ -94,7 +94,7 @@ noncomputable def skipsOf {κ : ℕ} (mem : MemoryImage κ) (sk : Skel) (cnt : �
   match sk.ins with
   | .keccak om ocap oout f =>
       let r := keccakRowOfSk mem sk om ocap oout f cnt 1
-      ((List.finRange 26).drop (13 + f.write.words)).map fun j : Fin 26 ↦
+      ((List.finRange 26).drop (13 + f.write.ranges.length)).map fun j : Fin 26 ↦
         (keccakAddr id r j, 1, #v[keccakLimb id r j 0, keccakLimb id r j 1, keccakLimb id r j 2])
   | _ => []
 
@@ -263,8 +263,8 @@ theorem gatedSends_zero (l : List (K × K × K × Vector K 3)) (h : ∀ x ∈ l,
 /-- The cells a `KECCAK` reads are the addresses of its row's reads, as many as it makes. -/
 theorem readAddrs_keccak {κ : ℕ} (mem : MemoryImage κ) (r : KeccakRow K) (f : KeccakFlags) :
     readAddrs mem r.fp (.keccak r.om.get r.ocap r.oout f) =
-      ((List.finRange 26).take (13 + f.write.words)).map fun j : Fin 26 ↦ keccakAddr id r j := by
-  have hle := keccakWrite_words_le f.write
+      ((List.finRange 26).take (13 + f.write.ranges.length)).map fun j : Fin 26 ↦ keccakAddr id r j := by
+  have hle := keccakWrite_length_le f.write
   refine List.ext_getElem (by simp [readAddrs]; omega) fun j h1 h2 ↦ ?_
   simp only [readAddrs, List.length_append, List.length_map, List.length_finRange,
     List.length_range] at h1
@@ -281,7 +281,7 @@ theorem readAddrs_keccak {κ : ℕ} (mem : MemoryImage κ) (r : KeccakRow K) (f 
 address, which is an address of the image. -/
 theorem keccakLimbs_read {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K} {f : KeccakFlags}
     (hv : KeccakRowValid r) (hb : KeccakBound mem r) (hF : r.fword = keccakFlagWord f) {j : ℕ}
-    (hj : j < 13 + f.write.words) :
+    (hj : j < 13 + f.write.ranges.length) :
     #v[keccakLimb id r j 0, keccakLimb id r j 1, keccakLimb id r j 2] =
         mem.limbsAt (keccakAddr id r j) ∧ ∃ w, mem.read (keccakAddr id r j) = some w := by
   have h := (keccak_holds_of hv hb).2 j (by
@@ -302,7 +302,7 @@ theorem keccak_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Fi
   have hb := keccakRowOf_bound hexec (keccakCnt f cnt) rbc
   have hv := keccakRowOf_valid mem pc fp om ocap oout f (keccakCnt f cnt) rbc
   have hskip : skipsOf mem ⟨pc, fp, .keccak om ocap oout f⟩ cnt =
-      ((List.finRange 26).drop (13 + f.write.words)).map fun j : Fin 26 ↦
+      ((List.finRange 26).drop (13 + f.write.ranges.length)).map fun j : Fin 26 ↦
         (keccakAddr id (keccakRowOf mem pc fp om ocap oout f (keccakCnt f cnt) rbc) j, 1,
           #v[keccakLimb id (keccakRowOf mem pc fp om ocap oout f (keccakCnt f cnt) rbc) j 0,
             keccakLimb id (keccakRowOf mem pc fp om ocap oout f (keccakCnt f cnt) rbc) j 1,
@@ -325,23 +325,23 @@ theorem keccak_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Fi
   generalize keccakRowOf mem pc fp om ocap oout f (keccakCnt f cnt) rbc = r at *
   subst hpc hfp hrom hcap hout hrbc
   rw [keccak_sends_gen _ _ _ _ (eval_rowVar _ data), KeccakRow.entry_eq hF,
-    ← List.take_append_drop (13 + f.write.words) (List.finRange 26), List.map_append, gatedSends,
+    ← List.take_append_drop (13 + f.write.ranges.length) (List.finRange 26), List.map_append, gatedSends,
     List.flatMap_append, ← gatedSends, ← gatedSends]
-  have hmem {j : Fin 26} (hj : j ∈ (List.finRange 26).take (13 + f.write.words)) :
-      j.val < 13 + f.write.words := by
+  have hmem {j : Fin 26} (hj : j ∈ (List.finRange 26).take (13 + f.write.ranges.length)) :
+      j.val < 13 + f.write.ranges.length := by
     obtain ⟨n, hn, rfl⟩ := List.getElem_of_mem hj
     simp only [List.length_take, List.length_finRange] at hn
     simp only [List.getElem_take, List.getElem_finRange, Fin.val_cast]
     omega
-  have hmem' {j : Fin 26} (hj : j ∈ (List.finRange 26).drop (13 + f.write.words)) :
-      ¬ j.val < 13 + f.write.words := by
+  have hmem' {j : Fin 26} (hj : j ∈ (List.finRange 26).drop (13 + f.write.ranges.length)) :
+      ¬ j.val < 13 + f.write.ranges.length := by
     obtain ⟨n, hn, rfl⟩ := List.getElem_of_mem hj
     simp only [List.getElem_drop, List.getElem_finRange, Fin.val_cast]
     omega
   rw [gatedSends_one _ fun x hx ↦ ?_, gatedSends_zero _ fun x hx ↦ ?_, List.take_append_drop,
     ← List.append_assoc]
   · congr 1
-    · have hreads : (((List.finRange 26).take (13 + f.write.words)).map (keccakGatedRead r)).map
+    · have hreads : (((List.finRange 26).take (13 + f.write.ranges.length)).map (keccakGatedRead r)).map
           (·.2) = readsOf mem r.fp cnt (.keccak r.om.get r.ocap r.oout f) := by
         rw [readsOf, readAddrs_keccak]
         refine List.ext_getElem (by simp) fun j h1 h2 ↦ ?_
@@ -349,7 +349,7 @@ theorem keccak_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Fi
         simp only [List.getElem_map, List.getElem_take, List.getElem_finRange, List.getElem_mapIdx,
           keccakGatedRead, hcnt, keccakCnt, Fin.val_cast]
         rw [(keccakLimbs_read hv hb hF (j := j) (by omega)).1]
-        simp [show j < 13 + f.write.words by omega]
+        simp [show j < 13 + f.write.ranges.length by omega]
       rw [hreads]
       simp [sendsOf, Registers.next]
     · congr 1
