@@ -187,7 +187,7 @@ private theorem appendPrefix (hp : Placed code k) (h : VerifyBusBalancePre a s0 
       show E.load 0 104 8 = reg m0 .rcx + BitVec.ofInt 64 0
       rw [load_loc A.sm.wordBus, UInt64.toBitVec_ofBitVec, ofInt_zero64, BitVec.add_zero], trivial⟩
   refine exec_then (infix_of b38_in_code (by simp [b38]) hp) valueExtend.run hwf (fun _ _ ↦ rfl) hm fun t ht hpc ↦ ?_
-  have hw : W01 80 160 366920 144016 valueExtend.out := by decide
+  have hw : W01 80 160 366920 366928 valueExtend.out := by decide
   have hmid : Mid 80 valueExtend.out := by decide
   have hbus := pre_bus h
   have hbn := hbus.2.1
