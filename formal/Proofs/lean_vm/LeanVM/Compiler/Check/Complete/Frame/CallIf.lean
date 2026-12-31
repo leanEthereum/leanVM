@@ -12,7 +12,7 @@ public import LeanVM.Compiler.Check.Complete.Frame.Stmts
 # A conditional call that comes back
 
 `Walks.callIf`: a conditional call that comes back. `callIf_words` has the words of a placed `callIf`, tail call or not,
-entered or skipped: the callee's frame is there either way, with its header, arguments and own pointer (`AgKids`).
+entered or skipped: the callee's frame is there either way, with its header, own pointer and arguments (`AgKids`).
 -/
 
 namespace LeanVM.Compiler.CheckC
@@ -41,14 +41,14 @@ theorem pathVals_callIf {σ : Val} {c : V} {f : FnId} {args : List V} :
 variable {κ₀ : ℕ} {Γ : Site κ₀} {Ag : Val → (ℕ → E) → (ℕ → E × E) → (κ : ℕ) → MemoryImage κ → Prop} {cl : List Call}
   {ctx : Compiler.Ctx} {e : Env} {I : Inst} {st st1 : CSt} {Φ : PF}
 
-/-- What `siteC` gives, the return address of a call that returns here `bk`. -/
+/-- What `siteC` gives, `bk` the return address of a call that returns here. -/
 theorem siteC_ok (hE : EnvOK e I) (h : Inv e I st Φ) {c : V} {f : FnId} {args : List V} {s : CallSite}
     (hc : siteC e st c f args s = some st1) (kfp bk : ℕ) : ∃ Φ1, Le Φ Φ1 ∧ Inv e I st1 Φ1 ∧
       s.callee = f ∧ s.rets = [] ∧
       Φ1 s.nfp = some (ofK (addressOfIndex kfp)) ∧ Φ1 s.entry = some (I.kw (.entry f)) ∧ Φ1 s.oc = some (I.σ c) ∧
       s.args.length = args.length ∧
       (∀ k (hk : k < s.args.length) (hk1 : k < args.length), Φ1 s.args[k] = some (I.σ args[k])) ∧
-      (s.tail = false → Φ1 s.sfp = some I.fpw ∧ Φ1 s.back = some (I.kw (.local bk))) ∧
+      (if s.tail then s.sfp = 1 ∧ s.back = 0 else Φ1 s.sfp = some I.fpw ∧ Φ1 s.back = some (I.kw (.local bk))) ∧
       ∀ v ∈ c :: args, Good I Φ1 v := by
   obtain ⟨hb, hn⟩ := ife_some hc
   simp only [band_iff, Nat.beq_eq] at hb
@@ -64,7 +64,8 @@ theorem siteC_ok (hE : EnvOK e I) (h : Inv e I st Φ) {c : V} {f : FnId} {args :
   | nil => rfl
   | cons _ _ => rw [hs] at hr; cases hr
 
-/-- **The words of a conditional call**, tail call or not. -/
+/-- **The words of a conditional call**, tail call or not: its callee's header `hh` is the words of the cells `back` and
+`sfp`. -/
 theorem callIf_words (hS : SiteOK Γ Ag cl ctx e I) (hi : Inv e I st Φ) {c : V} {f : FnId} {args : List V}
     {h : List LHint} {s : CallSite} {hh : E × E} {i₀ pos : ℕ} {tl : List Stmt}
     (hcal : s.callee = f) (hrets : s.rets = [])
@@ -73,8 +74,9 @@ theorem callIf_words (hS : SiteOK Γ Ag cl ctx e I) (hi : Inv e I st Φ) {c : V}
     (fn : Φ s.nfp = some (ofK (addressOfIndex (I.kf.getD i₀ 0)))) (fe : Φ s.entry = some (I.kw (.entry f)))
     (fc : Φ s.oc = some (I.σ c)) (hla : s.args.length = args.length)
     (ha : ∀ k (hk : k < s.args.length) (hk1 : k < args.length), Φ s.args[k] = some (I.σ args[k]))
-    (fb : s.tail = false → Φ s.sfp = some I.fpw ∧ Φ s.back = some (I.kw (.local (pos + s.args.length + 6))))
-    (hq : s.tail = false → pos + s.args.length + 6 ≤ I.ops.length)
+    (fb : if s.tail then s.sfp = 1 ∧ s.back = 0
+      else Φ s.sfp = some I.fpw ∧ Φ s.back = some (I.kw (.local (pos + s.args.length + 6))))
+    (hq : s.tail = false → I.kw (.local (pos + s.args.length + 6)) = Γ.tgt (pos + s.args.length + 6))
     (hhh : hh = if s.tail then I.hdr else (Γ.tgt (pos + (callPre pos s).length + 1), ofK (addressOfIndex I.fp)))
     {Ψ : ℕ → E} (hΨ : Ext Φ Ψ) {σ' : Val} (hσ : I.Same σ') {kh : ℕ → E × E} {cs : List Stmt} {ks : List (ℕ × ℕ)}
     {next : List Stmt → List (ℕ × ℕ) → Prop} {kj : List (ℕ × ℕ) → E → E → Prop} {kret khalt : Prop}
@@ -103,27 +105,24 @@ theorem callIf_words (hS : SiteOK Γ Ag cl ctx e I) (hi : Inv e I st Φ) {c : V}
   have hrs : SegW Γ I.fp (Ag σ' Ψ kh) (callRets s.nfp s.args.length s.rets) := by
     rw [hrets]
     exact callRets_segW hrd (hsz fn) hfn fun k hk => absurd hk (Nat.not_lt_zero _)
+  obtain ⟨hsf, hbk, hret⟩ := site_ret hE hi fb hΨ σ' kh
+  have hw : (fwd I.hdr ⟨patchT I Ψ σ', kh⟩ s.back, fwd I.hdr ⟨patchT I Ψ σ', kh⟩ s.sfp) = hh := by
+    rw [hret, hhh]
+    cases ht : s.tail
+    · rw [callPre_ret ht, hq ht]; rfl
+    · rfl
   simp only [wLc, wS, hcs]
   refine ⟨fun κ L hL => (hrd κ L hL _ (hsz fn)).trans (congrArg some hfn),
-    callPre_segW (kh := hh) hrd hE.two (hsz fe) (hsz fn) (fun ht => ⟨hsz (fb ht).1, hsz (fb ht).2⟩) hent1
-    (fun ht => (hi.fwd (fb ht).2 hΨ σ' kh).trans (hS.hkw _)) hfn
+    callPre_segW hrd (hsz fe) (hsz fn) hsf hbk hent1
+    (fun ht => (hi.fwd ((ite_eq_right (Bool.ne_true_of_eq_false ht)).mp fb).2 hΨ σ' kh).trans (hS.hkw _)) hfn
     (fun k hk => ⟨(hargs1 k hk (hla ▸ hk)).1, fun κ L hL => by
       rw [(hargs1 k hk (hla ▸ hk)).2]
-      exact (hS.hKid σ' Ψ kh κ L hL i₀ _ kfp hcl hkf).2.2.1 k (hla ▸ hk)⟩)
-    (fun κ L hL => by
-      rw [hfn]
-      have := (hS.hKid σ' Ψ kh κ L hL i₀ _ kfp hcl hkf).2.2.2.1
-      simpa [hla, hrets, argBase] using this)
+      exact (hS.hKid σ' Ψ kh κ L hL i₀ _ kfp hcl hkf).2.2.2.1 k (hla ▸ hk)⟩)
+    (fun κ L hL => by rw [hfn]; exact (hS.hKid σ' Ψ kh κ L hL i₀ _ kfp hcl hkf).2.2.1)
     (fun κ L hL => by
       have := hS.hKid σ' Ψ kh κ L hL i₀ _ kfp hcl hkf
-      rw [hkh] at this
-      exact ⟨this.1, this.2.1⟩) (by
-      rw [hhh]
-      cases ht : s.tail
-      · rw [callPre_ret ht]
-        exact Prod.ext ((hS.hlocB _ (hq ht)).symm.trans ((hS.hkw _).symm.trans (hi.fwd (fb ht).2 hΨ σ' kh).symm))
-          (hi.fwd (fb ht).1 hΨ σ' kh).symm
-      · simp [fwd]),
+      rw [hkh, ← hw] at this
+      exact ⟨this.1, this.2.1⟩),
     jw_of hrd (hsz fc) (hsz fe) (hsz fn) (by rw [hfc]; exact hcK) (by rw [hfe1]; exact isInK_ofK _)
       (by rw [hfn]; exact isInK_ofK _)
       (fun h0 => ⟨fun ht => ht (by rw [hσc, ← hfc]; exact h0), hrs, hnext1⟩) fun h0 => ?_⟩
@@ -160,11 +159,8 @@ theorem Walks.callIf {c : V} {f : FnId} {args : List V} {h : List LHint} {s : Ca
   obtain ⟨hu, hcK, hcl⟩ := hp.callIf hS (es := []) (by simp [outEs])
   obtain ⟨Φ1, l1, i1, hcal, hrets, fn, fe, fc, hla, ha, fb, hg⟩ :=
     siteC_ok hS.toEnvOK hi hsite (I.kf.getD i₀ 0) (pos + s.args.length + 6)
-  have hq : pos + s.args.length + 6 ≤ I.ops.length := by
-    have := hp.ops.len (by simp [blockOps, stmtOps])
-    rw [blockOps_length] at this
-    simp only [blockSize, stmtSize, htail, Bool.false_eq_true, ↓reduceIte] at this
-    omega
+  have hbk : I.kw (.local (pos + s.args.length + 6)) = Γ.tgt (pos + s.args.length + 6) :=
+    hS.kwLocal hp (by simp only [stmtSize, htail, Bool.false_eq_true, ↓reduceIte]; omega)
   refine ⟨[.call h s], ps, Φ1, rfl, l1, ?_, fun v hv => hg v (pathVals_callIf v hv), fun _ _ => ⟨_, rfl, i1⟩,
     fun _ _ h => (nomatch h), i1.bd⟩
   refine blkW_ops_ctl' (ops := []) hS.hok [(Γ.tgt (pos + (callPre pos s).length + 1), ofK (addressOfIndex I.fp))]
@@ -183,7 +179,7 @@ theorem Walks.callIf {c : V} {f : FnId} {args : List V} {h : List LHint} {s : Ca
   simp only [outEs, calls_callIf] at hks
   have hk1 := hk tl rfl
   rw [calls_callIf] at hk1
-  exact callIf_words hS i1 hcal hrets hu hcK hcl fn fe fc hla ha fb (fun _ => hq) (by rw [htail]; rfl) hΨ hσ
+  exact callIf_words hS i1 hcal hrets hu hcK hcl fn fe fc hla ha fb (fun _ => hbk) (by rw [htail]; rfl) hΨ hσ
     (by rw [hcs]; rfl) hks hk1 fun h => by rw [htail] at h; cases h
 
 end

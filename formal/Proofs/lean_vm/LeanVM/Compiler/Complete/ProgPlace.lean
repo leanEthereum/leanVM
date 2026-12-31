@@ -18,9 +18,8 @@ public import LeanVM.Core.Memory.SizeTotal
 * `fnOf_spec`, `fnOf_of_mem`: `World.fnOf` finds every function of a compiled program, placed.
 * `fsB_fn`, `fsB_main`: the layout's frame of a function is its placed frame, `main`'s with the
   jump tables after it from `tablesBase`.
-* `placed_params`, `placed_rets`, `placed_size`: a placed function has its parameters in the
-  argument cells, every `return`'s values in the return cells, and a frame that holds the calling
-  convention's cells (with its own pointer, but in `main`), from `PlacedOk`.
+* `placed_params`, `placed_rets`: a placed function has its parameters in the argument cells and
+  every `return`'s values in the return cells, from `PlacedOk`.
 * `no_main_call`: no path calls `main`.
 -/
 

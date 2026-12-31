@@ -19,8 +19,8 @@ asks (`FrameOK`), and its `frameAddr`s point at their cells. `famB_ok`: under th
 conditions, `famB` is a frame family `FnConds.frame` gives. `frame_covers`: on any memory covering the honest writes at
 the back end's data (the honest memory, or an extension of it), every running instance holds `FHB`: its own cells are
 the family's words, its header the caller's `hdrB` (of `K` but for `main`), each callee's frame its header, its
-arguments (a running callee's family words at its parameters' cells, a phantom's written ones) and its own pointer,
-and a loop helper's last callee frame right after its own.
+own pointer and its arguments (a running callee's family words at cell `2` and at its parameters' cells, a phantom's
+written ones), and a loop helper's last callee frame right after its own.
 -/
 
 namespace LeanVM.Compiler.Complete

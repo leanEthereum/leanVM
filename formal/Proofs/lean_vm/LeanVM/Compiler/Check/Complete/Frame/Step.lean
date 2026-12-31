@@ -219,7 +219,7 @@ theorem Ops.mono {Φ1 : PF} (hl : Le Φ Φ1) {ops : List PStmt} (h : Ops I Φ op
   let ⟨a, b, c, d⟩ := h s hs
   ⟨a, b, c, fun Ψ hΨ => d Ψ (hΨ.mono hl)⟩
 
-/-- The instruction that computes the cell `n` by a definition: none for the frame pointer's cell, which the caller
+/-- The instruction that computes the cell `n` by a definition: none for the frame's own pointer, which the caller
 writes. -/
 def Def.op? (n : ℕ) : Def → Option LOp
   | .const x y z => some (.set n (.const x y z))

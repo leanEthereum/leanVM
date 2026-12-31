@@ -97,7 +97,7 @@ theorem hw_at (hA : Ag κ L) {o : LOp} (h : HW Γ₀ fp Ag o) :
 /-- Straight-line instructions on frame words hold on the memory. -/
 theorem segW_at (hA : Ag κ L) {ops : List LOp} (h : SegW Γ₀ fp Ag ops) :
     SegHolds (onL Γ₀ L) (addressOfIndex fp) ops :=
-  fun i hi => h i hi κ L hA
+  fun o ho => h o ho κ L hA
 
 theorem idx_mul (a b : ℕ) : addressOfIndex a * addressOfIndex b = addressOfIndex (a + b) := by
   simp [Parameters.addressOfIndex, pow_add]

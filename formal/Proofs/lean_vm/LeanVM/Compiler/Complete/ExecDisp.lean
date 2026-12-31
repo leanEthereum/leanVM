@@ -56,9 +56,10 @@ theorem ts_chain_env (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) {kret kh
 
 end IW
 
-/-- The state after a fused dispatch's stores and its join's `SET`, from the state at its frame's reservation. -/
-def dispSt (nfp back : Cell) (nargs nrets : ℕ) (st3 : MSt) : MSt :=
-  (((st3.addH nfp (2 + nargs + nrets)).addH nfp 1).add back).addH nfp 0
+/-- The state after a fused dispatch's stores and its return address's `SET`, from the state at its
+frame's reservation. -/
+def dispSt (nfp back : Cell) (st3 : MSt) : MSt :=
+  (((st3.addH nfp 2).addH nfp 1).add back).addH nfp 0
 
 /-- **What the check gives of a fused dispatch.** -/
 theorem disp_parse {cx : MCx} {h : List LHint} {callees : List FnId} {nfp back x entry one sfp : Cell}
@@ -73,9 +74,9 @@ theorem disp_parse {cx : MCx} {h : List LHint} {callees : List FnId} {nfp back x
       as.length = args.length ∧ rs.length = rets.length ∧
       (rs.zip rets).all (fun q => isCell cx q.1 q.2) = true ∧
       storeArgs ({ s2 with res := true }.add nfp) nfp args = some st3 ∧ st3.has sfp = true ∧
-      (dispSt nfp back args.length rets.length st3).has x = true ∧
-      (dispSt nfp back args.length rets.length st3).has one = true ∧
-      st' = readRets ((dispSt nfp back args.length rets.length st3).add entry) nfp args.length rets := by
+      (dispSt nfp back st3).has x = true ∧
+      (dispSt nfp back st3).has one = true ∧
+      st' = readRets ((dispSt nfp back st3).add entry) nfp args.length rets := by
   simp only [chkS] at hc
   split at hc
   · cases hc
@@ -112,38 +113,33 @@ theorem disp_parse {cx : MCx} {h : List LHint} {callees : List FnId} {nfp back x
     · cases hc
   · cases hc
 
-/-- **A dispatch's instructions before its jump, on the check's state**: the stores, the join's
-`SET`, the return address's store, the table read. -/
-theorem dispatchPre_fold (cx : MCx) {pos nfp back x entry sfp first : ℕ} {args rets : List Cell}
+/-- **A dispatch's instructions before its jump, on the check's state**: the stores, the return
+address's `SET` and store, the table read. -/
+theorem dispatchPre_fold (cx : MCx) {pos nfp back x entry sfp first : ℕ} {args : List Cell}
     {st0 st3 : MSt} (hn : st0.has nfp = true) (h3 : storeArgs st0 nfp args = some st3)
     (hsf : st3.has sfp = true)
-    (hx : (dispSt nfp back args.length rets.length st3).has x = true) :
+    (hx : (dispSt nfp back st3).has x = true) :
     (dispatchPre pos nfp back x entry sfp first args).foldlM (opIn cx none) st0 =
-      some ((dispSt nfp back args.length rets.length st3).add entry) := by
+      some ((dispSt nfp back st3).add entry) := by
   unfold dispSt at hx ⊢
   unfold storeArgs at h3
   obtain ⟨ha, rfl⟩ := need_some h3
-  have hn' : ((List.range args.length).foldl (fun st k => st.addH nfp (2 + k)) st0).has nfp = true := by
-    unfold MSt.has; rw [foldl_addH_S nfp (2 + ·)]; exact hn
-  generalize hS : (List.range args.length).foldl (fun st k => st.addH nfp (2 + k)) st0 = S at hn' hx hsf
+  have hn' : ((List.range args.length).foldl (fun st k => st.addH nfp (3 + k)) st0).has nfp = true := by
+    unfold MSt.has; rw [MSt.foldAddH_S]; exact hn
+  generalize hS : (List.range args.length).foldl (fun st k => st.addH nfp (3 + k)) st0 = S at hn' hx hsf
   unfold dispatchPre
   rw [List.foldlM_append, List.foldlM_append,
     stores_fold cx nfp args 0 st0 hn (fun a h => List.all_eq_true.mp ha a h), ← List.range_eq_range', hS]
-  have e0 : opIn cx none S (.deref nfp (argBase + args.length + rets.length) nfp) =
-      some (S.addH nfp (2 + args.length + rets.length)) := by simp [opIn, hn', argBase]
-  have e1 : opIn cx none (S.addH nfp (2 + args.length + rets.length)) (.deref nfp 1 sfp) =
-      some ((S.addH nfp (2 + args.length + rets.length)).addH nfp 1) := by simp [opIn, has_addH, hn', hsf]
-  have e2 : opIn cx none ((S.addH nfp (2 + args.length + rets.length)).addH nfp 1)
-      (.set back (.local (pos + args.length + 6))) =
-      some (((S.addH nfp (2 + args.length + rets.length)).addH nfp 1).add back) := by simp [opIn]
-  have e3 : opIn cx none (((S.addH nfp (2 + args.length + rets.length)).addH nfp 1).add back)
-      (.deref nfp 0 back) =
-      some ((((S.addH nfp (2 + args.length + rets.length)).addH nfp 1).add back).addH nfp 0) := by
+  have e0 : opIn cx none S (.deref nfp selfFp nfp) = some (S.addH nfp 2) := by simp [opIn, hn', selfFp]
+  have e1 : opIn cx none (S.addH nfp 2) (.deref nfp 1 sfp) = some ((S.addH nfp 2).addH nfp 1) := by
+    simp [opIn, has_addH, hn', hsf]
+  have e2 : opIn cx none ((S.addH nfp 2).addH nfp 1) (.set back (.local (pos + args.length + 6))) =
+      some (((S.addH nfp 2).addH nfp 1).add back) := by simp [opIn]
+  have e3 : opIn cx none (((S.addH nfp 2).addH nfp 1).add back) (.deref nfp 0 back) =
+      some ((((S.addH nfp 2).addH nfp 1).add back).addH nfp 0) := by
     simp [opIn, has_addH, MSt.has_add, hn']
-  have e4 : opIn cx none ((((S.addH nfp (2 + args.length + rets.length)).addH nfp 1).add back).addH nfp 0)
-      (.slot x first entry) =
-      some (((((S.addH nfp (2 + args.length + rets.length)).addH nfp 1).add back).addH nfp 0).add
-        entry) := by
+  have e4 : opIn cx none ((((S.addH nfp 2).addH nfp 1).add back).addH nfp 0) (.slot x first entry) =
+      some (((((S.addH nfp 2).addH nfp 1).add back).addH nfp 0).add entry) := by
     simp [opIn, need, hx]
   simp only [List.foldlM_cons, List.foldlM_nil, e0, e1, Option.pure_def, Option.bind_eq_bind,
     Option.bind_some, e2, e3, e4]
@@ -227,7 +223,7 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
       (as0.map Stmt.atom ++ (as.map Stmt.atom ++ Stmt.dispatch xv callees as1 rs :: csk'))).2.1 = csk' := by
     simp [opsS, hcs']
   obtain ⟨hS3, hR3, hC3, hH3⟩ := storeArgs_spec h3
-  set st5 := (dispSt nfp back args.length rets.length st3).add entry with hst5
+  set st5 := (dispSt nfp back st3).add entry with hst5
   have hres' : (readRets st5 nfp args.length rets).res = true := by
     unfold readRets
     rw [readRets_res]
@@ -391,13 +387,10 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
   have hops := hX.ops_le
   have hentry : X.L.read (addressOfIndex X.fp * addressOfIndex entry) =
       some (ofK (addressOfIndex (X.W.ent callees[j]))) := by
-    obtain ⟨iS, hiS, hsl⟩ := List.mem_iff_getElem.mp
-      (show LOp.slot x first entry ∈ dispatchPre pos nfp back x entry sfp first args by
-        simp [dispatchPre])
-    have hh := hseg0 iS hiS
-    rw [hsl] at hh
-    have hatS := hatP0 iS hiS
-    rw [hsl] at hatS
+    have hmS : LOp.slot x first entry ∈ dispatchPre pos nfp back x entry sfp first args := by
+      simp [dispatchPre]
+    have hh := hseg0 _ hmS
+    obtain ⟨iS, hatS⟩ := codeAt_mem hatP0 hmS
     obtain ⟨opS, -, hofS, hsmS⟩ := hX.op hatS
     cases hofS
     simp only [OpSmall] at hsmS
@@ -431,15 +424,7 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
   have hWst : ∀ off src, LOp.deref nfp off src ∈ dispatchPre pos nfp back x entry sfp first args →
       st5.hasH nfp off = true → J.fp + off < X.U ∧ a4.W (J.fp + off) := by
     intro off src hmem hH
-    obtain ⟨i, hi, heq⟩ := List.mem_iff_getElem.mp hmem
-    have hh := hseg0 i hi
-    rw [heq] at hh
-    have hat1 := hatP0 i hi
-    rw [heq] at hat1
-    obtain ⟨op, -, hof, hsm⟩ := hX.op hat1
-    cases hof
-    simp only [OpSmall] at hsm
-    have hlt := (hX.deref_kid hh hkf hsm.2.1 hkle).1
+    have hlt := (hX.deref_kid hatP0 hseg0 hkf hkle hmem).2.1
     exact ⟨hlt, hm4.H nfp off hH (J.fp + off) (by rw [hnfpM]; simp [pow_add]) (by omega)⟩
   have hfpI : LOp.deref nfp 1 sfp ∈ dispatchPre pos nfp back x entry sfp first args := by
     simp [dispatchPre]
@@ -497,30 +482,17 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
     entry := by
       intro tf htf hname' c' hc'
       obtain rfl : tf = tfg := eq_of_name hnd htf htfg (by rw [hname', hJn, ← hgn, ← hfn])
-      rcases entryS_cases hc' with hlt | ⟨-, h2', h3'⟩ | ⟨-, rfl⟩
-      · have h01 : c' = 0 ∨ c' = 1 := by
-          match c', hlt with
-          | 0, _ => exact Or.inl rfl
-          | 1, _ => exact Or.inr rfl
-          | n + 2, h => exact absurd h (by simp)
-        rcases h01 with rfl | rfl
-        · exact (hWst 0 back (by simp [dispatchPre]) (MSt.hasH_addH.mpr (Or.inl ⟨rfl, rfl⟩))).2
-        · exact (hWst _ _ hfpI hH51).2
-      · obtain ⟨i, rfl⟩ := Nat.exists_eq_add_of_le h2'
-        rw [hfn, hpl] at h3'
-        have hi : i < args.length := by omega
+      refine entryS_of (P := fun c' => a4.W (J.fp + c')) ?_ ?_ ?_ (fun i hi => ?_) hc'
+      · exact (hWst 0 back (by simp [dispatchPre]) (MSt.hasH_addH.mpr (Or.inl ⟨rfl, rfl⟩))).2
+      · exact (hWst _ _ hfpI hH51).2
+      · exact (hWst 2 nfp (by simp [dispatchPre, selfFp])
+          (MSt.hasH_addH.mpr (Or.inr (MSt.hasH_addH.mpr (Or.inr (MSt.hasH_addH.mpr (Or.inl ⟨rfl, rfl⟩))))))).2
+      · rw [hfn, hpl] at hi
         exact (hWst (argBase + i) args[i] (by
             simp only [dispatchPre, List.mem_append, List.mem_map]
             exact Or.inl (Or.inl ⟨(args[i], i),
               List.mk_mem_zipIdx_iff_getElem?.mpr (List.getElem?_eq_getElem hi), rfl⟩))
           (MSt.hasH_addH.mpr (Or.inr (MSt.hasH_addH.mpr (Or.inr (MSt.hasH_addH.mpr (Or.inr (hH3 i hi)))))))).2
-      · -- The callee's own frame pointer: the dispatch stores it after as many return cells as the callee has.
-        have hrl' : rets.length = tf.rets := by
-          obtain ⟨pfg, -, hpag⟩ := fnOf_of_mem hWc htf
-          rw [← (hWc.fn tf htf pfg hpag).retsLen vs' (walk_retP _ (by rw [hfn]; exact hw')), hvl]
-        rw [hfn, hpl, ← hrl']
-        exact (hWst (argBase + args.length + rets.length) nfp (by simp [dispatchPre])
-          (MSt.hasH_addH.mpr (Or.inr (MSt.hasH_addH.mpr (Or.inr (MSt.hasH_addH.mpr (Or.inl ⟨rfl, rfl⟩))))))).2
     tables := fun s hs h => hI4.tables s hs
       (hct callees[j] (List.getElem_mem hj) (fun _ h => nomatch h) s (hJn ▸ h))
     written := hpre'

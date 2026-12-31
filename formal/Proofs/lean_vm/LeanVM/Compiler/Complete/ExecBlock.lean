@@ -233,14 +233,9 @@ theorem PairsL.take {nb : ℕ} {A B : List RHint} (h : X.PairsL nb (A ++ B)) : X
   exact h k rh (by rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp hk).1]; exact hk)
 
 /-- The function's entry state has empty `HeapBuf` queues. -/
-theorem entryS_queues (tf : TracedFn) : (entryS tf).bq = [] ∧ (entryS tf).cq = [] := by
-  have h1 := qeq_addRun ({} : MSt) 0 2
-  unfold entryS
-  split
-  · exact ⟨h1.1, h1.2.1⟩
-  · have h3 := (h1.trans (qeq_addRun _ 2 tf.core.params.length)).trans
-      (qeq_add _ (2 + tf.core.params.length + tf.rets))
-    exact ⟨h3.1, h3.2.1⟩
+theorem entryS_queues (tf : TracedFn) : (entryS tf).bq = [] ∧ (entryS tf).cq = [] :=
+  have h := qeq_addRun ({} : MSt) 0 (if tf.core.id == 1 then 2 else 3 + tf.core.params.length)
+  ⟨h.1, h.2.1⟩
 
 /-- **The `HeapBuf` hints of the body pair with the path's `HeapBuf` atoms** (`bufs_pair` from the
 entry state), the start of the body's tracked walk. -/

@@ -1049,8 +1049,8 @@ theorem look_dispatch (h : List LHint) (callees : List FnId) (nfp back x entry o
                 have hw1 : walk1 σ (.dispatch xv fs as' rs) = .fall es := by rw [walk1]; exact hes
                 refine ⟨rfl, sels_tail σ hw1, atomsEv as ++ es, by rw [walk_atoms, walk_fall_cons hw1, pre_pre], ?_⟩
                 rw [bufHints_append, pick_bufs σ xv as' rs fs 0 es hes]
-                have hq : QEq st2 (readRets (((((st3.addH nfp (2 + args.length + rets.length)).addH nfp 1).add
-                    back).addH nfp 0).add entry) nfp args.length rets) :=
+                have hq : QEq st2 (readRets (((((st3.addH nfp 2).addH nfp 1).add back).addH nfp 0).add entry) nfp
+                    args.length rets) :=
                   (qeq_storeArgs h3).trans (((((qeq_addH _ _ _).trans (qeq_addH _ _ _)).trans (qeq_add _ _)).trans
                     (qeq_addH _ _ _)).trans ((qeq_add _ _).trans (qeq_readRets _ _ _ _)))
                 have := (hb.trans (fireHD_bq h2)).qeq_right hq
@@ -1114,7 +1114,7 @@ theorem call_tail {c : CallSite} {rest cs' : List Stmt} {st' : MSt} (o : Option 
     (h : (match o.bind (storeArgs · c.nfp c.args) with
       | some st =>
           if !st.has c.sfp then none else
-          let st := ((st.addH c.nfp (2 + c.args.length + c.rets.length)).addH c.nfp 1).addH c.nfp 0
+          let st := ((st.addH c.nfp 2).addH c.nfp 1).addH c.nfp 0
           if !st.has c.oc then none else
           some (readRets st c.nfp c.args.length c.rets, rest)
       | none => none) = some (st', cs')) :

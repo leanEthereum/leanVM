@@ -161,7 +161,7 @@ structure BodyHyps : Prop where
     X.nxtOf X.bufs.length (calls X.es).length =
       X.I.cur + (X.I.t.total X.W.fsB - X.I.t.block X.W.fsB X.W.core.loop)
   /-- The returned values' cells. -/
-  frets : ∀ k (hk : k < X.vs.length), cellP X.pf.locs X.vs[k] = some (2 + X.tf.core.params.length + k)
+  frets : ∀ k (hk : k < X.vs.length), cellP X.pf.locs X.vs[k] = some (3 + X.tf.core.params.length + k)
   ite : ∀ (h : List LHint) (c bdest sfp : Cell) (zero : List PStmt) (hasElse : Bool) (edest one : Cell)
     (nonzero : List PStmt), X.TL ck X.Fin kret khalt zero → X.TL ck X.Fin kret khalt nonzero →
     X.TS ck X.Fin kret khalt (.ite h c bdest sfp zero hasElse edest one nonzero)

@@ -77,7 +77,7 @@ theorem nextArgs_fold (cx : MCx) (one : Cell) (consts : List (ℕ × ℕ × ℕ 
 theorem loopPre_eq (callee : FnId) (nfp entry one : Cell) (args : List Cell) (consts : List (ℕ × ℕ × ℕ × ℕ)) :
     loopPre callee nfp entry one args consts = LOp.set entry (.entry callee) ::
       (args.zipIdx.map (nextArg one consts) ++
-        [LOp.mulNextFrame nfp one (argBase + args.length), LOp.mulNextFrame 1 one 1,
+        [LOp.mulNextFrame nfp one selfFp, LOp.mulNextFrame 1 one 1,
           LOp.mulNextFrame 0 one 0]) := by
   simp [loopPre]
 
@@ -118,7 +118,7 @@ theorem kidPos_last {fs : FnId → ℕ} {lp : FnId → Bool} {p : ℕ × ℕ} {f
 
 theorem loopPre_get (callee : FnId) (nfp entry one : Cell) (args : List Cell) (consts : List (ℕ × ℕ × ℕ × ℕ)) :
     (loopPre callee nfp entry one args consts)[args.length + 1]? =
-      some (LOp.mulNextFrame nfp one (argBase + args.length)) ∧
+      some (LOp.mulNextFrame nfp one selfFp) ∧
     (loopPre callee nfp entry one args consts)[args.length + 2]? = some (LOp.mulNextFrame 1 one 1) ∧
     (loopPre callee nfp entry one args consts)[args.length + 3]? = some (LOp.mulNextFrame 0 one 0) := by
   rw [loopPre_eq]
@@ -379,7 +379,7 @@ theorem ts_loop (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
     refine ⟨(loopPre X.f nfp entry one args consts).length + 1, _, _, a3,
       hs3.trans (by
         rw [show X.pc0 + (pos + 1 + (args.zipIdx.map (nextArg one consts) ++
-            [LOp.mulNextFrame nfp one (argBase + args.length), LOp.mulNextFrame 1 one 1,
+            [LOp.mulNextFrame nfp one selfFp, LOp.mulNextFrame 1 one 1,
               LOp.mulNextFrame 0 one 0]).length) = X.pc0 + (pos + (loopPre X.f nfp entry one args consts).length)
             by rw [hlenP]; simp; omega]
         exact TJ), fun x hx => hg3 _ (hg2 _ hx), Or.inl ⟨?_, rfl, hopsT, ⟨[], by rw [hopsC]; rfl⟩, en1 ++ [e], nc + 1,
@@ -441,30 +441,16 @@ theorem ts_loop (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
         intro tf htf hname c' hc'
         obtain rfl : tf = X.tf := eq_of_name hE.chk.compiled.nodup
           htf htfX (by rw [hname, hJn])
-        rw [hJk, show kfp + c' = X.fp + (X.frame + c') by rw [hkfpv]; omega]
-        rcases entryS_cases hc' with hlt | ⟨-, h2', h3'⟩ | ⟨-, rfl⟩
-        · have h01 : c' = 0 ∨ c' = 1 := by
-            match c', hlt with
-            | 0, _ => exact Or.inl rfl
-            | 1, _ => exact Or.inr rfl
-            | n + 2, h => exact absurd h (by simp)
-          rcases h01 with rfl | rfl
-          · exact (hwr _ _ (loopPre_get X.f nfp entry one args consts).2.2).1 0 one 0 rfl
-          · exact (hwr _ _ (loopPre_get X.f nfp entry one args consts).2.1).1 1 one 1 rfl
-        · obtain ⟨i, rfl⟩ := Nat.exists_eq_add_of_le h2'
-          have hi : i < args.length := by rw [← hparl]; exact Nat.lt_of_add_lt_add_left h3'
-          have hj := hwr (i + 1) _ (loopPre_get_arg X.f nfp entry one args consts hi)
+        have hfp : ∀ c, J.fp + c = X.fp + (X.frame + c) := fun c => by rw [hJk, hkfpv]; omega
+        refine entryS_of (P := fun c' => a3.W (J.fp + c')) ?_ ?_ ?_ (fun i hi => ?_) hc' <;> rw [hfp]
+        · exact (hwr _ _ (loopPre_get X.f nfp entry one args consts).2.2).1 0 one 0 rfl
+        · exact (hwr _ _ (loopPre_get X.f nfp entry one args consts).2.1).1 1 one 1 rfl
+        · exact (hwr _ _ (loopPre_get X.f nfp entry one args consts).1).1 nfp one 2 rfl
+        · have hj := hwr (i + 1) _ (loopPre_get_arg X.f nfp entry one args consts (hparl ▸ hi))
           unfold nextArg at hj
           split at hj
           · exact hj.2 _ _ _ _ rfl
           · exact hj.1 _ _ _ rfl
-        · -- A loop helper returns nothing: its own frame pointer's cell follows its arguments'.
-          have hr0 : X.tf.rets = 0 := by
-            obtain ⟨-, -, hpaX, -⟩ := fnOf_spec hE.fnOf
-            rw [← (hE.chk.compiled.fn X.tf htfX X.pf hpaX).retsLen X.vs (walk_retP _ hX.walk), ← hes.2]
-            rfl
-          rw [hparl, hr0]
-          exact (hwr _ _ (loopPre_get X.f nfp entry one args consts).1).1 nfp one _ rfl
       tables := fun s hs h => hI4.tables s hs (hX.tabSees s (hJn ▸ h))
       written := fun x b hx hxb hb => hI4.written x b (by rw [dsteps_all hX hcur3 hnbE.le]; exact hx) hxb hb
       ret := fun _ => by
@@ -508,7 +494,7 @@ theorem ts_loop (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
       · rw [← hes.2] at hk'; exact absurd hk' (Nat.not_lt_zero _)
     refine ⟨_, pcJ, fpJ, aJ, hs3.trans (by
         rw [show X.pc0 + (pos + 1 + (args.zipIdx.map (nextArg one consts) ++
-            [LOp.mulNextFrame nfp one (argBase + args.length), LOp.mulNextFrame 1 one 1,
+            [LOp.mulNextFrame nfp one selfFp, LOp.mulNextFrame 1 one 1,
               LOp.mulNextFrame 0 one 0]).length) = X.pc0 + (pos + (loopPre X.f nfp entry one args consts).length)
             by rw [hlenP]; simp; omega]
         exact TJ.trans TSJ), fun x hx => hpost.grows _ (hg3 _ (hg2 _ hx)),

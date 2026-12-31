@@ -133,6 +133,12 @@ theorem codeAt_le {code : List LOp} {p : ℕ} {ops : List LOp} (h : CodeAt code 
   have := (List.getElem?_eq_some_iff.mp this).1
   cases ops <;> simp_all <;> omega
 
+/-- An instruction of a run of the code is at a position of the code. -/
+theorem codeAt_mem {code : List LOp} {p : ℕ} {ops : List LOp} (h : CodeAt code p ops) {o : LOp}
+    (ho : o ∈ ops) : ∃ i, code[p + i]? = some o := by
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp ho
+  exact ⟨i, h i hi⟩
+
 theorem Ok.end_lt (hX : X.Ok) {pos q : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.body 0)[pos]? = some o)
     (hq : q ≤ (blockOps X.pf.fn.body 0).length) : X.pc0 + q < X.C.ops.size := by
   have hlen : (blockOps X.pf.fn.body 0).length = X.l.code.size := by

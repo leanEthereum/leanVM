@@ -215,7 +215,7 @@ theorem Walks.ite {e : Env} {st : CSt} {c : V} {z n : List Stmt} {h : List LHint
   obtain ⟨-, -, hOz, hOn⟩ := opsIn_ite hO
   obtain ⟨hFz, hFn⟩ := fillsIn_ite hF
   obtain ⟨gc, hlc0⟩ := atCell_ok hE hi hlc
-  have hsf0 := isFp_ok hE hi hsf
+  have hsf0 := isSelfFp_ok hE hi hsf
   obtain ⟨Φ1, l1, i1, hbd1⟩ := hi.wr hE hbd (setW I pos)
   have hu : c ∉ I.tmps := hp.uses c (by simp [Stmt.usesList, Stmt.uses])
   have hnsb : (if I.σ c = 0 then walk I.σ z else walk I.σ n) ≠ .stuck := fun h => hp.ns (by rw [hw, h]; rfl)
