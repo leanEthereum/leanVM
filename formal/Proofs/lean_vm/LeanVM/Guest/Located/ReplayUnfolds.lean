@@ -62,10 +62,6 @@ theorem unfoldsV_replay (hpa : PlacesAgree) {input : PublicInput} {t : Execution
     (relL_iff coreProgram f args rets).mp h
   obtain ⟨j, hj1, hj2, rfl⟩ := mem_guestTraced htf
   obtain rfl : j = f := (coreOf_id hj1 hj2).symm.trans hname
-  have hj2' : 2 ≤ j := by
-    by_contra hlt
-    obtain rfl : j = 1 := by omega
-    exact hpre.1 rfl
   have hent : (guestW L).ent j = guestEntries.getD j 0 := by
     rw [guestEntries_fnOf hj2]
     exact ent_fnOf Compiled.Cpl.guest_compiles hj2
@@ -80,7 +76,7 @@ theorem unfoldsV_replay (hpa : PlacesAgree) {input : PublicInput} {t : Execution
     mem_statesIn hS hn ((run_le_of_halts hT hn).trans hfuel)
   have htest : enteredTest L.read j args rets
       ⟨addressOfIndex (guestEntries.getD j 0), fp⟩ j = true := by
-    have hs : selfTest L.read j fp = true := selfTest_iff.mpr ⟨hj2', hself⟩
+    have hs : selfTest L.read fp = true := selfTest_iff.mpr hself
     simp only [enteredTest, Bool.and_eq_true, decide_eq_true_eq, and_true, true_and, hs]
     exact ⟨by rw [hargs]; exact hw1.symm, by rw [hargs, hrets]; exact hw2.symm⟩
   -- the replay finds a frame
@@ -102,12 +98,12 @@ theorem unfoldsV_replay (hpa : PlacesAgree) {input : PublicInput} {t : Execution
     obtain rfl : j = j' := hname'.symm
     rw [hargs] at hw1'
     rw [hargs, hrets] at hw2'
-    have hself := (selfTest_iff.mp hself').2
+    have hself := selfTest_iff.mp hself'
     have hpre' : (guestW L).Pre j r.fp := by
       refine ⟨hpre.1, hpre.2.1, tfOf j, getElem_mem_guestTraced hj1 hj2, coreOf_id hj1 hj2, hself, ?_⟩
-      have hw : LeanVM.Compiler.frameWords L r.fp 3 (coreOf j).params.length =
-          LeanVM.Compiler.frameWords L fp 3 (coreOf j).params.length := hw1'.trans hw1
-      show (guestW L).U j (LeanVM.Compiler.frameWords L r.fp 3 (coreOf j).params.length)
+      have hw : Compiler.frameWords L r.fp Compiler.argBase (coreOf j).params.length =
+          Compiler.frameWords L fp Compiler.argBase (coreOf j).params.length := hw1'.trans hw1
+      show (guestW L).U j (Compiler.frameWords L r.fp Compiler.argBase (coreOf j).params.length)
       rw [hw]
       exact hU
     obtain ⟨n', hrun⟩ := run_of_mem_statesIn hS hr

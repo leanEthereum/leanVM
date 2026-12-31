@@ -21,7 +21,7 @@ first-order with the dictionary an argument:
   each step only following a `JUMP` (`stepR`); a valid execution's steps all succeed, so each is
   `step`'s (`stepR_eq`);
 * **the entries, filed as the run goes** (`fileR`): each state, under the key of each function
-  entered at its pc (the pc table), its frame, unless the key has one, if the function's
+  entered at its pc (the pc table), its frame, unless the key has one, if the frame's
   self test passes (`selfR`, `selfR_eq`); the key packed as the
   frame is read (`entryAddrR`, `entryAddrR_eq`); the frame map reads the map (`framesR`).
 
@@ -40,10 +40,10 @@ attribute [local instance] lexOrd
 
 /-! ## The self test -/
 
-/-- **Function `j`'s self test at the frame `fp`** (`selfTest`): a function other than `main`, its
-frame holding its own pointer in cell `2`. -/
-def selfR (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) (j : ℕ) : Bool :=
-  decide (2 ≤ j) && decide (wordR d L (fp * Parameters.g * Parameters.g) = ofK fp)
+/-- **The self test of the frame `fp`** (`selfTest`): it holds its own frame pointer in cell
+`Compiler.selfFp`, the word at `fp · g · g`. -/
+def selfR (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) : Bool :=
+  decide (wordR d L (fp * Parameters.g * Parameters.g) = ofK fp)
 
 /-! ## The algorithm -/
 
@@ -59,7 +59,8 @@ def packWordsR (d : Dict) {κ : ℕ} (L : MemoryImage κ) : K → ℕ → ℕ �
   | a, n + 1, acc => packWordsR d L (a * Parameters.g) n (pushWord acc (wordR d L a))
 
 /-- **The entry map's key of function `j` entered at the frame `fp`** (`callAddr (entryKey …)`):
-its arguments' and returns' words read off the frame from cell `3` on, packed as read. -/
+its arguments' and returns' words read off the frame from cell `Compiler.argBase` on, the word at
+`fp · g · g · g`, packed as read. -/
 def entryAddrR (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) (j : ℕ) : ℕ :=
   let p := packWordsR d L (fp * Parameters.g * Parameters.g * Parameters.g)
     (Guest.DecoderTables.guestArgCounts.getD j 0) (keyBase + j)
@@ -71,7 +72,7 @@ the self test passes (`fileState`'s step). -/
 def fileOne (d : Dict) {κ : ℕ} (L : MemoryImage κ) (r : Registers K) (j : ℕ) : Dict :=
   let k := entryAddrR d L r.fp j
   if d.get k = 0 then
-    if selfR d L r.fp j then d.set k (laneCode r.fp + 1) else d
+    if selfR d L r.fp then d.set k (laneCode r.fp + 1) else d
   else d
 
 /-- The functions `js` filed at state `r`, in order. -/
@@ -125,8 +126,7 @@ noncomputable def decodeR (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaP
 /-! ## The self test is `selfTest` -/
 
 /-- **The self test is `selfTest`** at the table's read. -/
-theorem selfR_eq (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) (j : ℕ) :
-    selfR d L fp j = selfTest (rdR d L) j fp := by
+theorem selfR_eq (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) : selfR d L fp = selfTest (rdR d L) fp := by
   rw [selfR, selfTest, mul_assoc, ← pow_two]
   rfl
 
@@ -149,26 +149,27 @@ theorem wordsWith_eq_wordsFrom (rd : Reader) (fp : K) (o n : ℕ) :
   rw [wordsFrom_gpow, List.range'_eq_map_range, List.map_map]
   rfl
 
-/-- **The key packed as read is the entry's** (`entryKeyT`). -/
+/-- **The key packed as read is the entry's** (`entryKey`). -/
 theorem entryAddrR_eq (d : Dict) {κ : ℕ} (L : MemoryImage κ) (r : Registers K) (j : ℕ) :
-    entryAddrR d L r.fp j = callAddr (Guest.DecoderTables.entryKeyT (rdR d L) r j) := by
-  have h3 : r.fp * Parameters.g * Parameters.g * Parameters.g = r.fp * addressOfIndex 3 := by
+    entryAddrR d L r.fp j = callAddr (entryKey (rdR d L) r j) := by
+  have hargs : r.fp * Parameters.g * Parameters.g * Parameters.g = r.fp * addressOfIndex Compiler.argBase := by
+    show _ = r.fp * Parameters.g ^ 3
     rw [mul_assoc, mul_assoc, ← pow_two, ← pow_succ']
-  have h4 : r.fp * addressOfIndex 3 * Parameters.g ^ Guest.DecoderTables.guestArgCounts.getD j 0 =
-      r.fp * addressOfIndex (3 + Guest.DecoderTables.guestArgCounts.getD j 0) := by
+  have hrets (n : ℕ) : r.fp * addressOfIndex Compiler.argBase * Parameters.g ^ n =
+      r.fp * addressOfIndex (Compiler.argBase + n) := by
     rw [mul_assoc, addressOfIndex, addressOfIndex, ← pow_add]
-  simp only [entryAddrR, packWordsR_eq, h3, h4, Guest.DecoderTables.entryKeyT, callAddr, callKey,
+  simp only [entryAddrR, packWordsR_eq, hargs, hrets, entryKey, callAddr, callKey,
     keyDigits, wordsWith_eq_wordsFrom, packF, packF_append, Nat.one_mul]
 
 /-- **Function `j` filed is the map's filing if absent** at the entry's key. -/
 theorem fileOne_eq (d : Dict) {κ : ℕ} (L : MemoryImage κ) (r : Registers K) (j : ℕ) :
     fileOne d L r j =
-      if (emGet d (Guest.DecoderTables.entryKeyT (rdR d L) r j)).isSome then d
-      else if selfR d L r.fp j then emSet d (Guest.DecoderTables.entryKeyT (rdR d L) r j) r.fp
+      if (emGet d (entryKey (rdR d L) r j)).isSome then d
+      else if selfR d L r.fp then emSet d (entryKey (rdR d L) r j) r.fp
       else d := by
   unfold fileOne emGet emSet
   rw [entryAddrR_eq]
-  rcases h : d.get (callAddr (Guest.DecoderTables.entryKeyT (rdR d L) r j)) with _ | c <;> simp [h]
+  rcases h : d.get (callAddr (entryKey (rdR d L) r j)) with _ | c <;> simp [h]
 
 /-! ## The tables survive -/
 
@@ -316,13 +317,12 @@ theorem emGet_fileR (hN : N ≤ 2 ^ 64 - 1) {d : Dict}
   | nil => simp [fileFns]
   | cons j js ih =>
     have hj := hjs j List.mem_cons_self
-    have hpre : selfR d L r.fp j = selfTest L.read j r.fp := by
+    have hpre : selfR d L r.fp = selfTest L.read r.fp := by
       rw [selfR_eq, rdR_eq hd hN hκ]
-    have hkey : Guest.DecoderTables.entryKeyT (rdR d L) r j = entryKey (L.read) r j := by
-      rw [Guest.DecoderTables.entryKeyT_eq _ _ hj, rdR_eq hd hN hκ]
-    have hd' := powsOK_fileIf hd (entryKey (L.read) r j) (selfTest L.read j r.fp) r.fp
+    have hkey : entryKey (rdR d L) r j = entryKey (L.read) r j := by rw [rdR_eq hd hN hκ]
+    have hd' := powsOK_fileIf hd (entryKey (L.read) r j) (selfTest L.read r.fp) r.fp
     have hc' : PcsOK (if (emGet d (entryKey (L.read) r j)).isSome then d
-        else if selfTest L.read j r.fp then emSet d (entryKey (L.read) r j) r.fp else d) := by
+        else if selfTest L.read r.fp then emSet d (entryKey (L.read) r j) r.fp else d) := by
       split
       · exact hc
       · split

@@ -3,17 +3,11 @@ module
 public import LeanVM.Guest.Located.ReplayFast
 
 /-!
-# The replay's entry keys, from the guest's tables
+# The replay's pc table, one entry at a time
 
 The replayed frame map files each state under the key of every function entered at its pc
-(`Located.pcTable`, `Located.entryKey`). Restated with the guest's tables (`GuestTables.lean`,
-literals of the decoder program):
-
-* `pcTableT`: the functions entered at each pc, from `guestEntries`;
-* `entryKeyT`: a state's key under a function entered at its pc, the argument and return counts
-  from `guestArgCounts` and `guestRetCounts`.
-
-They are the replay's own (`pcTableT_eq`, `entryKeyT_eq`), which reads the same tables.
+(`Located.pcTable`). `pcTableT` is that table as a fold of `addEntry`, function `j`'s entry filed
+at its entry pc's code, the step the decoder's fill and its price follow (`pcTableT_eq`).
 -/
 
 namespace LeanVM.Guest.DecoderTables
@@ -32,16 +26,8 @@ def addEntry (m : SortedMap ℕ (List ℕ)) (j : ℕ) : SortedMap ℕ (List ℕ)
 /-- **The functions entered at each pc** (`pcTable`), from the table of entries. -/
 def pcTableT : SortedMap ℕ (List ℕ) := (List.range nFns).foldl addEntry .empty
 
-/-- The key under which state `r`, at function `j`'s entry, files its frame (`entryKey`). -/
-def entryKeyT (rd : Reader) (r : Registers K) (j : ℕ) : CallKey :=
-  callKey j (wordsWith rd r.fp 3 (guestArgCounts.getD j 0))
-    (wordsWith rd r.fp (3 + guestArgCounts.getD j 0) (guestRetCounts.getD j 0))
-
 /-- **The table of entries is the guest's.** -/
 theorem pcTableT_eq : pcTableT = pcTable := rfl
-
-theorem entryKeyT_eq (rd : Reader) (r : Registers K) {j : ℕ} (_ : j < nFns) :
-    entryKeyT rd r j = entryKey rd r j := rfl
 
 end
 

@@ -27,8 +27,8 @@ index `j` (`coreOf j`, `Fn.id`). From them:
 
 * `fs f`: function `f`'s frame size, at least the header; `main`'s holds the jump table after its
   own cells (`mainFrame`); at the tail key of a function (`Memory.tailKey`, a skipped call's
-  phantom), the words the back end's skipped call reserves (`tailN`: header, own pointer,
-  arguments), which every function's frame holds (`tailN_le_all`, by the kernel).
+  phantom), the words the back end's skipped call reserves (`tailN`: the header, the frame's own
+  frame pointer, the arguments), which every function's frame holds (`tailN_le_all`, by the kernel).
   `fsN j` is `fs` by index.
 * `pathMax f op`: the most instructions of opcode `op` one path through `f`'s placed code runs
   (`pmaxOf`, the back end's `Complete.pmaxP`), `main_loop3`'s separately counted arms
@@ -75,9 +75,9 @@ def mainFrame : ℕ := Data.mainCells + Data.jtSlots
 def fsN (j : ℕ) : ℕ := bif Nat.beq j 1 then mainFrame else max 2 (fsAt j)
 
 /-- **The words a skipped call of compiled function `j` reserves**: the back end's
-(`Compiler.World.tailB`, `emitCall`'s `allocLoopFrames` tail), its header, its own pointer and its
-arguments. -/
-noncomputable def tailN (j : ℕ) : ℕ := 3 + (coreOf j).params.length
+(`Compiler.World.tailB`, `emitCall`'s `allocLoopFrames` tail), its header, its own frame pointer
+and its arguments (the cells below `Compiler.argBase`, then one a parameter). -/
+noncomputable def tailN (j : ℕ) : ℕ := Compiler.argBase + (coreOf j).params.length
 
 /-- A phantom's frame size, at its tail key (`Memory.tailKey`). -/
 noncomputable def tailFs (f : FnId) : ℕ :=
@@ -223,12 +223,14 @@ of both lists, where a lookup by index (`coreOf`, `fsAt`) walks its list from th
 noncomputable def tailNLe : List Fn → List ℕ → ℕ → Bool
   | [], _, _ => true
   | fn :: fns, sizes, j =>
-    Nat.ble (3 + fn.params.length) (bif Nat.beq j 1 then mainFrame else max 2 (sizes.getD 0 0)) &&
+    Nat.ble (Compiler.argBase + fn.params.length)
+        (bif Nat.beq j 1 then mainFrame else max 2 (sizes.getD 0 0)) &&
       tailNLe fns (sizes.drop 1) (j + 1)
 
 theorem tailNLe_spec : ∀ {fns : List Fn} {sizes : List ℕ} {j : ℕ}, tailNLe fns sizes j = true →
     ∀ {i : ℕ} (hi : i < fns.length),
-      3 + fns[i].params.length ≤ bif Nat.beq (j + i) 1 then mainFrame else max 2 (sizes.getD i 0)
+      Compiler.argBase + fns[i].params.length ≤
+        bif Nat.beq (j + i) 1 then mainFrame else max 2 (sizes.getD i 0)
   | _ :: _, _, _, h, 0, _ => by
     simp only [tailNLe, Bool.and_eq_true] at h
     exact Nat.le_of_ble_eq_true h.1
@@ -283,7 +285,7 @@ theorem fs_lt (f : FnId) : fs f < 2 ^ 30 := by
     | none => unfold tailFs; rw [hj]; norm_num
 
 theorem two_le_tailN (j : ℕ) : 2 ≤ tailN j := by
-  unfold tailN
+  unfold tailN Compiler.argBase
   omega
 
 theorem two_le_tailFs (f : FnId) : 2 ≤ tailFs f := by
