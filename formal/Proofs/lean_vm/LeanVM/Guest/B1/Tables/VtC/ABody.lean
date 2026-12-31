@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Tables.VtC.AObl
+import LeanVM.Guest.LitRef
 import LeanVM.Guest.B1.Tables.VtC.ABodyB
 import LeanVM.Guest.B1.Tables.VtC.AHList
 import LeanVM.Guest.B1.Tables.VtC.AHTail
@@ -76,14 +77,14 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
           outRegion (atAllD [] ((H.vtD B cert fs κ S₀).kids fs cert fp) fps dems) outs i)) ∧
       H.vtQ B cert fs S₀ fp fps rd σ := by
   intro fp fps outs dems hfl hdl hge ho
-  have hA : (flatCalls vtPreA ((H.vtD B cert fs κ S₀).σS fp)).length = 125 := by
+  have hA : (flatCalls vtPreA ((H.vtD B cert fs κ S₀).σS fp)).length = lit% vtNPre := by
     rw [flatCalls_length]; exact vtPreA_calls.1
-  have hkl : ((H.vtD B cert fs κ S₀).kids fs cert fp).length = 125 + 2 := by
+  have hkl : ((H.vtD B cert fs κ S₀).kids fs cert fp).length = lit% vtNPre + 2 := by
     simp only [VtKidsIn.kids, List.length_append, List.length_map, hA, List.length_cons, List.length_nil]
-  have hol : outs.length = 125 + 2 := by rw [ho.length, length_atAllD _ _ _ _ hfl hdl, hkl]
-  obtain ⟨fA, p3, p4, rfl, hfA⟩ := split2 fps 125 (hfl.trans hkl)
-  obtain ⟨dA, d3, d4, rfl, hdA⟩ := split2 dems 125 (hdl.trans hkl)
-  obtain ⟨oA, ⟨r3, L3⟩, ⟨r4, L4⟩, rfl, hoA⟩ := split2 outs 125 hol
+  have hol : outs.length = lit% vtNPre + 2 := by rw [ho.length, length_atAllD _ _ _ _ hfl hdl, hkl]
+  obtain ⟨fA, p3, p4, rfl, hfA⟩ := split2 fps lit% vtNPre (hfl.trans hkl)
+  obtain ⟨dA, d3, d4, rfl, hdA⟩ := split2 dems lit% vtNPre (hdl.trans hkl)
+  obtain ⟨oA, ⟨r3, L3⟩, ⟨r4, L4⟩, rfl, hoA⟩ := split2 outs lit% vtNPre hol
   have hfA' : fA.length = ((flatCalls vtPreA ((H.vtD B cert fs κ S₀).σS fp)).map
       (pureKidD ((H.vtD B cert fs κ S₀).σS fp) ((H.vtD B cert fs κ S₀).LinP fp))).length := by
     rw [List.length_map, hA, hfA]
@@ -119,9 +120,9 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
       (pureKidD ((H.vtD B cert fs κ S₀).σS fp) ((H.vtD B cert fs κ S₀).LinP fp))) fA dA with hKAd
   set KT : List Kid := [((H.vtD B cert fs κ S₀).loopK fs cert fp).at fA p3 d3,
         ((H.vtD B cert fs κ S₀).epcK fp).at (fA ++ [p3]) p4 []] with hKTd
-  have g123 : (fA ++ [p3, p4]).getD 125 0 = p3 := by
-    rw [List.getD_append_right fA _ 0 125 (by omega), hfA, Nat.sub_self]; rfl
-  have htake : (fA ++ [p3, p4]).take 125 = fA := by
+  have g123 : (fA ++ [p3, p4]).getD lit% vtNPre 0 = p3 := by
+    rw [List.getD_append_right fA _ 0 lit% vtNPre (by omega), hfA, Nat.sub_self]; rfl
+  have htake : (fA ++ [p3, p4]).take lit% vtNPre = fA := by
     rw [← hfA]; exact List.take_left
   have hoA2 : ∀ o ∈ oA, o.2 = [] := by
     intro o ho'
