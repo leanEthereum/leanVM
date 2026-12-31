@@ -398,9 +398,11 @@ theorem oKec_ok (h : Rel B f s) {o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out : ℕ} {fl :
   obtain ⟨h1, hk⟩ := chk_ok ok_ne hk
   simp only [band_eq, h.S, runIn_has h] at h1
   rw [natSeqK_eq] at hk
+  change Res B ((opIn cx none s _).map (·, cs)) n f' cs' n'
   refine res_fS ?_ (h.addRun _ _) hk
   simp only [opIn, List.all_cons, List.all_nil, Bool.and_true, Bool.and_assoc]
-  exact need_of h1
+  rw [need_of h1]
+  rfl
 
 theorem jump_ok (h : Rel B f s) {c d e : ℕ}
     (hk : chk (bit f.S c) (chk (bit f.S d) (chk (bit f.S e) (nxt n f cs))) = .ok f' cs' n') :

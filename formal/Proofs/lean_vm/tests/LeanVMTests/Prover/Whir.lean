@@ -53,19 +53,13 @@ def input (x : ℕ) : KeccakState :=
 /-- Every step's flag word: every one of the `keccakFlagCount` flag bits set. -/
 def flags : UInt64 := 2 ^ keccakFlagCount - 1
 
-/-- Every step's partial fills. -/
-def partB : UInt64 := 0x0123456789ABCDEF
-def partA : UInt64 := 0xFEDCBA9876543210
-
-/-- The column: inputs, the middle state, the flag word, the two partial fills, zeros. -/
+/-- The column: inputs, the middle state, the flag word, zeros. -/
 def qk : Array K := Array.ofFn (n := 2 ^ 10) fun n ↦
   let x := n.val % 16
   let o := n.val / 16
   if o < 25 then K.ofLane (Keccak.lane (input x) o)
   else if o < 50 then K.ofLane (Keccak.lane (roundsOf 0 12 (input x)) (o - 25))
-  else if o = flagSlot then K.ofLane flags
-  else if o = partBSlot then K.ofLane partB
-  else if o = partASlot then K.ofLane partA else 0
+  else if o = flagSlot then K.ofLane flags else 0
 
 def col (n : ℕ) : K := qk.getD n 0
 
@@ -78,7 +72,7 @@ def output : List E := (List.range keccakOutputWords).map fun w ↦
 
 /-- Input word `v` at step `x`: a run word of the row, or a whole slot of the column. -/
 def inputWord (x v : ℕ) : K :=
-  if v < keccakRunWords then K.ofLane ((runWords (input x) flags partB partA).getD v 0)
+  if v < keccakRunWords then K.ofLane ((runWords (input x) flags).getD v 0)
   else col (x + 16 * wholeSlot v)
 
 /-- The input words' true claims at `inst`. -/

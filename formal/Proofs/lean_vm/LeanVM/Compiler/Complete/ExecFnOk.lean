@@ -138,7 +138,8 @@ theorem lopOf_exec {lay : Layout} {pc0 S : ℕ} {o : LOp} {op : LeanVM.Prover.Ex
     rw [he]
     have := c.isLt
     unfold keccakInOff
-    split_ifs <;> simp <;> omega
+    split_ifs <;> simp
+    omega
 
 variable {κ₀ : ℕ} {W : World κ₀}
 

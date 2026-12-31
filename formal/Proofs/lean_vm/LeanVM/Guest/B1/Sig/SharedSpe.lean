@@ -31,7 +31,7 @@ Each is the premise of one step of `Sphincs.OverPermutation.verifyBytes` (`SpVer
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Core LeanVM.Parameters LeanVM.Semantics Sphincs Sphincs.OverPermutation
-open LeanVM.Core.Value.Keccak (cellBytes)
+open LeanVM.Core.Value.Keccak (cellBytes wordValue)
 open HashSig (valueBytes)
 
 @[expose] public section
@@ -44,18 +44,18 @@ structure SpParts (ρ : SphName → E) (ρl : ℕ → LName → E) (P root : Lis
   md : spMdOf (cellBytes (ρ (.d 0)) ++ cellBytes (ρ (.d 1))) = (index, indices)
   /-- The FORS signature reaches the bottom layer's signed slot. -/
   fors : Id.run (forsPublicKeyFromSignature (m := Id) LeanVM.Semantics.keccakF1600 P (position index 0).1
-    (position index 0).2 indices (spForsBytes ρ)) = slotValue (ρ (.signed 0 0)) (ρ (.signed 0 1))
+    (position index 0).2 indices (spForsBytes ρ)) = wordValue (ρ (.signed 0))
   /-- Layer `l`'s WOTS+C signature reaches its leaf slot from its signed slot. -/
   wots : ∀ l < 3, Id.run (wotsPublicKeyFromSignature (m := Id) LeanVM.Semantics.keccakF1600 P l
-    (position index l).1 (position index l).2 (slotValue (ρ (.signed l 0)) (ρ (.signed l 1)))
-    (spCounterBytes (ρl l) ++ spChainBytes (ρl l))) = some (slotValue (ρ (.leaf l 0)) (ρ (.leaf l 1)))
+    (position index l).1 (position index l).2 (wordValue (ρ (.signed l)))
+    (spCounterBytes (ρ (.ctr l)) ++ spChainBytes (ρl l))) = some (wordValue (ρ (.leaf l)))
   /-- A lower layer's path climbs from its leaf slot to the next layer's signed slot. -/
   low : ∀ l < 2, Id.run (climb (m := Id) (treeNode (m := Id) LeanVM.Semantics.keccakF1600 P l
-    (position index l).1) (slotValue (ρ (.leaf l 0)) (ρ (.leaf l 1))) (position index l).2
-    (chunks (spPathBytes ρ l) valueBytes)) = slotValue (ρ (.signed (l + 1) 0)) (ρ (.signed (l + 1) 1))
+    (position index l).1) (wordValue (ρ (.leaf l))) (position index l).2
+    (chunks (spPathBytes ρ l) valueBytes)) = wordValue (ρ (.signed (l + 1)))
   /-- The top layer's path climbs from its leaf slot to the root. -/
   top : Id.run (climb (m := Id) (treeNode (m := Id) LeanVM.Semantics.keccakF1600 P 2
-    (position index 2).1) (slotValue (ρ (.leaf 2 0)) (ρ (.leaf 2 1))) (position index 2).2
+    (position index 2).1) (wordValue (ρ (.leaf 2))) (position index 2).2
     (chunks (spPathBytes ρ 2) valueBytes)) = root
 
 end

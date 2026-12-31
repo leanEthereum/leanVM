@@ -370,7 +370,7 @@ private theorem leaf_eq (P : HashSig.PublicParameter) (key : LeanXmss.LeafIndex)
   simp only [wotsLeaf, LeanXmss.hashDomainAddress, HashSig.digestsPayload, List.flatMap_def,
     List.map_ofFn]
   congr 1
-  exact (ends_eq P key digits values x vals hv hx hvals).symm
+  exact (congrArg List.flatten (ends_eq P key digits values x vals hv hx hvals)).symm
 
 private theorem digitSum_eq (d : List UInt8) (hd : d.length = 32) :
     HashSig.digitSum (HashSig.digestDigits (BitVec.ofNat 160 (ofLittleEndian d)) : LeanXmss.Encoding) =

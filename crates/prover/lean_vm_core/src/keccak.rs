@@ -115,8 +115,9 @@ mod tests {
             .collect()
     }
 
-    /// A padded message laid out in cells of 16 bytes, block `k`'s nine words from cell `17k / 2` in the layout of its
-    /// parity, each block added to the previous output, hashes to its Keccak-256.
+    /// A padded message laid out in cells of 16 bytes hashes to its Keccak-256: block `k` reads nine words in the
+    /// layout of its parity, each block added to the previous output. The cell an even block ends in and the odd block
+    /// after it starts in is split: the even block reads its low limb as a word, the odd one its high limb.
     #[test]
     fn blocks_absorb_a_message() {
         use isa::RateLayout::{Even, Odd};
@@ -129,15 +130,21 @@ mod tests {
             padded[n] ^= PAD_FIRST;
             padded[blocks * RATE - 1] ^= PAD_LAST;
             let limb = |c: &[u8]| u64::from_le_bytes(c.try_into().unwrap());
-            let cells: Vec<isa::Limbs> = (padded.as_chunks::<16>().0.iter())
-                .map(|c| [limb(&c[..8]), limb(&c[8..]), 0])
+            let cells: Vec<[u64; 2]> = (padded.as_chunks::<16>().0.iter())
+                .map(|c| [limb(&c[..8]), limb(&c[8..])])
                 .collect();
             let mut state = [0; STATE_LANES];
             for k in 0..blocks {
-                // The limb beside the rate's odd lane is the neighbouring block's: the read does not take it.
-                let block = |c: usize| if c < 9 { cells[17 * k / 2 + c] } else { [0; 3] };
-                let reads: [isa::Limbs; isa::STATE_CELLS] = std::array::from_fn(block);
-                let (lanes, _) = isa::keccak_input(if k % 2 == 1 { Odd } else { Even }, &reads).expect("a block");
+                // An even block starts at cell `17 k / 2`; an odd one in the high limb of the cell half a cell before.
+                let at = 17 * k / 2;
+                let whole = |c: usize| [cells[at + c][0], cells[at + c][1], 0];
+                let reads: [isa::Limbs; isa::STATE_CELLS] = std::array::from_fn(|c| match (k % 2, c) {
+                    (_, 9..) => [0; 3],
+                    (0, 8) => [cells[at + 8][0], 0, 0],
+                    (1, 0) => [cells[at][1], 0, 0],
+                    (_, c) => whole(c),
+                });
+                let lanes = isa::keccak_input(if k % 2 == 1 { Odd } else { Even }, &reads).expect("a block");
                 for (lane, block) in state.iter_mut().zip(lanes) {
                     *lane ^= block;
                 }

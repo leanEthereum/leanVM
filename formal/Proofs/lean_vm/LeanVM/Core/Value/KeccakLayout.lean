@@ -22,13 +22,16 @@ import Mathlib.Tactic.IntervalCases
 # The cells of a Keccak state
 
 A cell is a word that holds sixteen bytes, its limb `0` then its limb `1` (`cellBytes`; the Rust's `pack_16_bytes`),
-its limb `2` zero: the words of the layouts even and odd (`cellLayout`), a half word its eight bytes in the limb a
-whole cell would hold them in. Lane `l` of a state is limb `laneLimbIdx odd l` of cell `laneCellIdx odd l`
-(`stateOfCells`, `cellsOfState`, `cellLanes`). The guest reads block `k` of a message from its cell `17k/2` in the
-layout of `k`'s parity: a block of `136` bytes is `8.5` cells, so an odd block starts in its first cell's limb `1`,
-which the odd layout places at lane `0`. XORing the block's nine cells into the previous output, which `KECCAK` wrote
-in that same layout, XORs its seventeen lanes into the rate (`stateOfCells_xor`), and the instruction is `absorbBlock`
-(`keccak_block`).
+its limb `2` zero: the words of the layouts even and odd (`cellLayout`) but one, a half word of eight bytes, word `8` of
+the even layout and word `0` of the odd one. Lane `l` of a state is limb `laneLimbIdx odd l` of cell
+`laneCellIdx odd l` (`stateOfCells`, `cellsOfState`, `cellLanes`).
+
+The guest reads block `k` of a message from its cell `17k/2` in the layout of `k`'s parity: a block of `136` bytes is
+`8.5` cells, so an even block ends with the low half of a cell (`lowHalf`), and the odd block after it starts with the
+high half of the same cell (`highHalf`), two words of eight bytes the guest splits the cell into (`split_cell`). The
+nine words of a block are `blockWord` of its nine cells. XORing them into the previous output, which `KECCAK` wrote in
+that same layout, XORs the block's seventeen lanes into the rate (`stateOfCells_xor`), and the instruction is
+`absorbBlock` (`keccak_block`).
 
 * `leLane_cellsBytes`: lane `l` of the bytes of cells is limb `l % 2` of cell `l / 2`;
 * `stateOfWords_cells`, `stateWord_cells`: the two layouts' instances of the words of any layout
@@ -149,13 +152,14 @@ theorem layout_cellOutLayout (odd : Bool) : (cellOutLayout odd).layout = cellLay
 def laneCellIdx (odd : Bool) (l : ℕ) : ℕ := if odd ∨ 17 ≤ l then (l + 1) / 2 else l / 2
 
 /-- The limb of `laneCellIdx odd l` holding lane `l`. -/
-def laneLimbIdx (odd : Bool) (l : ℕ) : ℕ := if odd ∨ 17 ≤ l then (l + 1) % 2 else l % 2
+def laneLimbIdx (odd : Bool) (l : ℕ) : ℕ :=
+  if odd ∧ l = 0 then 0 else if odd ∨ 17 ≤ l then (l + 1) % 2 else l % 2
 
 theorem laneCellIdx_lt (odd : Bool) {l : ℕ} (hl : l < 25) : laneCellIdx odd l < 13 := by
   unfold laneCellIdx; split <;> omega
 
 theorem laneLimbIdx_lt (odd : Bool) (l : ℕ) : laneLimbIdx odd l < 2 := by
-  unfold laneLimbIdx; split <;> omega
+  unfold laneLimbIdx; split_ifs <;> omega
 
 /-- The cell holding lane `l < 25`. -/
 def laneCell (odd : Bool) (l : Fin 25) : Fin 13 := ⟨laneCellIdx odd l, laneCellIdx_lt odd l.isLt⟩
@@ -167,14 +171,14 @@ def laneLimb (odd : Bool) (l : ℕ) : Fin 3 := ⟨laneLimbIdx odd l, by have := 
 def stateOfCells (cells : Fin 13 → E) (odd : Bool) : KeccakState :=
   Vector.ofFn fun l ↦ ((cells (laneCell odd l)).limb (laneLimb odd l)).lane
 
-/-- The lanes cell `c` holds in limbs `0` and `1`, in the layout `odd`; `none` marks a fill limb. -/
+/-- The lanes cell `c` holds in limbs `0` and `1`, in the layout `odd`; `none` marks a limb that holds no byte. -/
 def cellLanes (odd : Bool) (c : ℕ) : Option ℕ × Option ℕ :=
   if 9 ≤ c ∨ (odd ∧ 1 ≤ c) then (some (2 * c - 1), some (2 * c))
-  else if odd then (none, some 0)
+  else if odd then (some 0, none)
   else if c = 8 then (some 16, none)
   else (some (2 * c), some (2 * c + 1))
 
-/-- The thirteen cells holding a state in the layout `odd`, a fill limb zero. -/
+/-- The thirteen cells holding a state in the layout `odd`. -/
 def cellsOfState (S : KeccakState) (odd : Bool) (c : Fin 13) : E :=
   let limb := fun (l : Option ℕ) ↦ match l with
     | some l => K.ofLane (Keccak.lane S l)
@@ -224,20 +228,70 @@ layout the block starts at the first cell's limb `1`. -/
 def blockBytes (odd : Bool) (blk : List E) : List UInt8 :=
   if odd then (cellsBytes blk).drop 8 else cellsBytes blk
 
-/-- Lane `l` of a block is where its cells hold it in the block's layout. -/
+/-- The word of a cell's first eight bytes. -/
+def lowHalf (c : E) : E := E.ofLimbs (c.limb 0) 0 0
+
+/-- The word of a cell's last eight bytes. -/
+def highHalf (c : E) : E := E.ofLimbs (c.limb 1) 0 0
+
+/-- **A cell split into its halves**: two words of eight bytes that sum to the cell, the second times `y`. -/
+theorem split_cell {L H c : E} (hL : WordHolds 8 L) (hH : WordHolds 8 H) :
+    L + y * H = c ↔ L = lowHalf c ∧ H = highHalf c ∧ c.limb 2 = 0 := by
+  have half : ∀ {x : E}, WordHolds 8 x → x = E.ofLimbs (x.limb 0) 0 0 := by
+    intro x hx
+    refine hx.ext (n := 8) ?_ ?_
+    · rw [WordHolds, E.toBytes, ofLimbs_limb1, ofLimbs_limb2, List.append_assoc, List.drop_left' (length_kToBytes _)]
+      rfl
+    · rw [firstBytes, firstBytes, E.toBytes, E.toBytes, List.append_assoc, List.append_assoc,
+        List.take_left' (length_kToBytes _), List.take_left' (length_kToBytes _), ofLimbs_limb0]
+  have e : L + y * H = E.ofLimbs (L.limb 0) (H.limb 0) 0 := by
+    conv_lhs => rw [half hL, half hH]
+    rw [← ofK_eq_ofLimbs, ← ofK_eq_ofLimbs, ofK_add_y_mul_ofK]
+  rw [e]
+  constructor
+  · rintro rfl
+    exact ⟨half hL, half hH, rfl⟩
+  · rintro ⟨h1, h2, h3⟩
+    rw [h1, h2]
+    exact (eq_ofLimbs_of_limb2 h3).symm
+
+/-- **Word `c < 9` of a block** read from its nine cells `blk` in the layout `odd`: the cell, but the half the block
+covers of the cell it shares with the next block or the one before. -/
+def blockWord (odd : Bool) (blk : List E) (c : ℕ) : E :=
+  if odd ∧ c = 0 then highHalf (blk.getD 0 0)
+  else if ¬ odd ∧ c = 8 then lowHalf (blk.getD 8 0)
+  else blk.getD c 0
+
+/-- Lane `l` of a block is where its words hold it in the block's layout. -/
 theorem leLane_blockBytes (odd : Bool) (blk : List E) {l : ℕ} (hl : l < 17) :
     littleEndianLane (blockBytes odd blk) l =
-      ((blk.getD (laneCellIdx odd l) 0).limb (laneLimb odd l)).lane := by
+      ((blockWord odd blk (laneCellIdx odd l)).limb (laneLimb odd l)).lane := by
   cases odd
-  · simp only [blockBytes, Bool.false_eq_true, ↓reduceIte, leLane_cellsBytes, laneCellIdx,
-      laneLimb, laneLimbIdx, false_or, show ¬ 17 ≤ l by omega]
-  · simp only [blockBytes, ↓reduceIte, ← leLane_succ, leLane_cellsBytes, laneCellIdx, laneLimb,
-      laneLimbIdx, true_or]
+  · simp only [blockBytes, Bool.false_eq_true, ↓reduceIte, leLane_cellsBytes]
+    have hc : laneCellIdx false l = l / 2 := by simp [laneCellIdx, show ¬ 17 ≤ l by omega]
+    have hi : laneLimb false l = ⟨l % 2, by omega⟩ :=
+      Fin.ext (by simp [laneLimb, laneLimbIdx, show ¬ 17 ≤ l by omega])
+    rw [hc, hi, blockWord]
+    simp only [Bool.false_eq_true, false_and, not_false_eq_true, true_and, ↓reduceIte]
+    split
+    · obtain rfl : l = 16 := by omega
+      rfl
+    · rfl
+  · simp only [blockBytes, ↓reduceIte, ← leLane_succ, leLane_cellsBytes]
+    have hc : laneCellIdx true l = (l + 1) / 2 := by simp [laneCellIdx]
+    rw [hc, blockWord]
+    simp only [true_and, not_true_eq_false, false_and, ↓reduceIte]
+    split
+    · obtain rfl : l = 0 := by omega
+      rfl
+    · have hi : laneLimb true l = ⟨(l + 1) % 2, by omega⟩ :=
+        Fin.ext (by simp [laneLimb, laneLimbIdx, show ¬ l = 0 by omega])
+      rw [hi]
 
-/-- **The cells of a state plus a block's nine cells hold the state with the block XORed into
+/-- **The cells of a state plus a block's nine words hold the state with the block XORed into
 its rate**, in the block's layout. -/
 theorem stateOfCells_xor {S : KeccakState} {odd : Bool} {blk : List E} {I : Fin 13 → E}
-    (hI : ∀ c : Fin 13, I c = cellsOfState S odd c + if c.val < 9 then blk.getD c 0 else 0) :
+    (hI : ∀ c : Fin 13, I c = cellsOfState S odd c + if c.val < 9 then blockWord odd blk c else 0) :
     stateOfCells I odd = xorRate S (blockBytes odd blk) := by
   apply Vector.ext
   intro i hi
@@ -253,10 +307,10 @@ theorem stateOfCells_xor {S : KeccakState} {odd : Bool} {blk : List E} {I : Fin 
       lane_zero, UInt64.xor_zero]
 
 /-- **One `KECCAK` absorbs a block**: inputs that are the cells of `S` in the block's layout plus
-the block's nine cells (the capacity cells unchanged) permute to `absorbBlock S (blockBytes inOdd
+the block's nine words (the capacity cells unchanged) permute to `absorbBlock S (blockBytes inOdd
 blk)`. -/
 theorem keccak_block {S : KeccakState} {inOdd : Bool} {blk : List E} {I : Fin 13 → E}
-    (hI : ∀ c : Fin 13, I c = cellsOfState S inOdd c + if c.val < 9 then blk.getD c 0 else 0) :
+    (hI : ∀ c : Fin 13, I c = cellsOfState S inOdd c + if c.val < 9 then blockWord inOdd blk c else 0) :
     keccakF1600 (stateOfCells I inOdd) = absorbBlock S (blockBytes inOdd blk) := by
   rw [stateOfCells_xor hI, absorbBlock_eq]
 
@@ -307,80 +361,112 @@ theorem stateOfWords_cells (odd : Bool) (cells : Fin 13 → E) :
       · show 1 = _; omega
     rw [hc, hl]
 
-/-- The bytes that limb `i < 2` of a cell holds are its lane's (`cellLanes`). -/
-private theorem limb_cells : ∀ odd : Bool, ∀ c < 9, ∀ i < 2,
-    (cellLayout odd).limb c i = (if i = 0 then (cellLanes odd c).1 else (cellLanes odd c).2).map
-      (fun l ↦ (8 * l, 8 * l + 8)) ∧
-    ∀ l ∈ (if i = 0 then (cellLanes odd c).1 else (cellLanes odd c).2), l < 25 := by decide
-
-/-- Limb `2` of a cell holds no byte. -/
-private theorem limb_cells_two (odd : Bool) (c : ℕ) (hc : c < 9) : ∃ a, (cellLayout odd).limb c 2 = some (a, a) := by
-  refine ⟨(((cellLayout odd).limb c 2).getD (0, 0)).1, ?_⟩
-  revert odd c
-  decide
-
 /-- **A state's words in either layout of cells are its cells.** -/
 theorem stateWord_cells (odd : Bool) (S : KeccakState) (c : Fin 13) :
     stateWord (cellLayout odd) S c = cellsOfState S odd c := by
-  have e : ∀ i < 25, limbOfBytes (stateBytes S) (8 * i) (8 * i + 8) = K.ofLane (Keccak.lane S i) := by
-    intro i hi
+  have e : ∀ i b : ℕ, i < 25 → 8 * i + 8 ≤ b → limbOfBytes (stateBytes S) (8 * i) b = K.ofLane (Keccak.lane S i) := by
+    intro i b hi hb
     rw [← littleEndianLane_stateBytes S hi, littleEndianLane_eq_drop, limbOfBytes]
     refine congrArg K.ofLane (littleEndianLane_congr fun k hk ↦ ?_)
     simp only [List.getD_eq_getElem?_getD, List.getElem?_drop, List.getElem?_take, Nat.mul_zero, Nat.zero_add,
-      Nat.add_lt_add_iff_left, hk, ↓reduceIte]
-  have z : ∀ a, limbOfBytes (stateBytes S) a a = 0 := fun a ↦ by
-    rw [limbOfBytes, List.drop_eq_nil_of_le (by simp)]
+      show 8 * i + k < b by omega, ↓reduceIte]
+  have z : ∀ a b : ℕ, b ≤ a → limbOfBytes (stateBytes S) a b = 0 := fun a b h ↦ by
+    rw [limbOfBytes, List.drop_eq_nil_of_le (by simp; omega)]
     exact congrArg K.ofLane (leLane_nil 0)
   by_cases h9 : c.val < 9
-  · obtain ⟨h0, l0⟩ := limb_cells odd c.val h9 0 (by omega)
-    obtain ⟨h1, l1⟩ := limb_cells odd c.val h9 1 (by omega)
-    obtain ⟨a, h2⟩ := limb_cells_two odd c.val h9
-    simp only [one_ne_zero, ↓reduceIte] at h0 l0 h1 l1
-    simp only [stateWord, h9, ↓reduceIte, KeccakLayout.word, h0, h1, h2, z, cellsOfState]
-    rcases o0 : (cellLanes odd c.val).1 with _ | l <;> rcases o1 : (cellLanes odd c.val).2 with _ | l' <;>
-      simp only [Option.map_none, Option.map_some]
-    · rw [e l' (l1 l' o1)]
-    · rw [e l (l0 l o0)]
-    · rw [e l (l0 l o0), e l' (l1 l' o1)]
+  · simp only [stateWord, h9, ↓reduceIte, word_eq, wordOfBytes, cellsOfState, cellLanes, show ¬ 9 ≤ c.val by omega,
+      false_or]
+    cases odd
+    · simp only [cellLayout, Bool.false_eq_true, ↓reduceIte, KeccakLayout.range, false_and]
+      rw [z (16 * c.val + 16) _ (by omega), show 16 * c.val = 8 * (2 * c.val) by omega, e _ _ (by omega) (by omega)]
+      split
+      · rename_i h
+        rw [z _ _ (by omega), h]
+      · rw [show 8 * (2 * c.val) + 8 = 8 * (2 * c.val + 1) by omega, e _ _ (by omega) (by omega)]
+    · simp only [cellLayout, ↓reduceIte, KeccakLayout.range, true_and]
+      rw [z (16 * c.val - 8 + 16) _ (by omega)]
+      split
+      · rw [show 16 * c.val - 8 = 8 * (2 * c.val - 1) by omega, e _ _ (by omega) (by omega),
+          show 8 * (2 * c.val - 1) + 8 = 8 * (2 * c.val) by omega, e _ _ (by omega) (by omega)]
+      · have h0 : c.val = 0 := by omega
+        rw [h0, z _ _ (by omega)]
+        exact congrArg (E.ofLimbs · 0 0) (e 0 _ (by omega) (by omega))
   · simp only [stateWord, h9, ↓reduceIte, capacityWord, cellsOfState, cellLanes, show 9 ≤ c.val by omega, true_or,
       show 17 + 2 * (c.val - 9) = 2 * c.val - 1 by omega, show 18 + 2 * (c.val - 9) = 2 * c.val by omega]
 
 /-- The words that hold the first sixteen bytes and the next sixteen of a state are its cells `0` and `1`. -/
 theorem wordOfBytes_cell (S : KeccakState) {c : ℕ} (hc : c < 8) :
     wordOfBytes (stateBytes S) (16 * c) (16 * c + 16) = cellsOfState S false ⟨c, by omega⟩ := by
-  rw [← stateWord_cells]
-  simp only [stateWord, show c < 9 by omega, ↓reduceIte, KeccakLayout.word, cellLayout, Bool.false_eq_true,
-    KeccakLayout.limb, show ¬ c = 8 by omega, false_and, and_false, reduceCtorEq, KeccakLayout.range,
-    show min (16 * c + 16) 136 = 16 * c + 16 by omega, limbOfBytes_min, wordOfBytes]
-  rfl
+  rw [← stateWord_cells, stateWord, ite_eq_left (by simp only; omega), word_eq]
+  simp only [cellLayout, Bool.false_eq_true, ↓reduceIte, KeccakLayout.range,
+    show min (16 * c + 16) 136 = 16 * c + 16 by omega]
 
-/-- The words are as a layout of cells says when their limbs `2` are zero. -/
-theorem readsHold_cells {odd : Bool} {cells : Fin 13 → E} : ReadsHold (cellLayout odd) cells ↔ TopsZero cells := by
-  have h01 : ∀ odd : Bool, ∀ c < 9, ∀ i < 2, ∀ r ∈ (cellLayout odd).limb c i, r.2 - r.1 = 8 := by decide
+/-- The half word of a layout of cells: word `8` of the even one, word `0` of the odd one. -/
+def halfCell (odd : Bool) : Fin 13 := if odd then 0 else 8
+
+/-- The words are as a layout of cells says when their limbs `2` are zero, and the half word's limb `1`. -/
+theorem readsHold_cells {odd : Bool} {cells : Fin 13 → E} :
+    ReadsHold (cellLayout odd) cells ↔ TopsZero cells ∧ (cells (halfCell odd)).limb 1 = 0 := by
+  have zero : ∀ a : K, K.toBytes a = List.replicate 8 0 ↔ a = 0 := fun a ↦
+    ⟨fun h ↦ kToBytes_inj h, fun h ↦ h ▸ rfl⟩
+  have h16 : ∀ x : E, WordHolds 16 x ↔ x.limb 2 = 0 := fun x ↦ by
+    rw [WordHolds, E.toBytes, List.drop_left' (by simp)]
+    exact zero _
+  have h8 : ∀ x : E, WordHolds 8 x ↔ x.limb 2 = 0 ∧ x.limb 1 = 0 := fun x ↦ by
+    rw [WordHolds, E.toBytes, List.append_assoc, List.drop_left' (by simp),
+      show List.replicate (24 - 8) (0 : UInt8) = List.replicate 8 0 ++ List.replicate 8 0 from rfl,
+      List.append_inj_iff_of_length_eq (by simp), zero, zero, and_comm]
+  have hs : ∀ odd : Bool, ∀ c : Fin 9,
+      (cellLayout odd).size c = if c.castLE (by decide) = halfCell odd then 8 else 16 := by decide
+  have key : ∀ c : Fin 9, WordHolds ((cellLayout odd).size c) (messageWords cells c) ↔
+      (cells (c.castLE (by decide))).limb 2 = 0 ∧
+        (c.castLE (by decide) = halfCell odd → (cells (halfCell odd)).limb 1 = 0) := by
+    intro c
+    rw [hs, messageWords]
+    split
+    · rename_i h
+      rw [h8, h]
+      simp
+    · rename_i h
+      rw [h16]
+      simp [h]
+  have hh : ∀ odd : Bool, ∃ c : Fin 9, c.castLE (by decide) = halfCell odd := by decide
+  rw [ReadsHold, holds_iff]
+  simp only [key]
   constructor
-  · rintro ⟨hm, hc⟩ c
-    by_cases h9 : c.val < 9
-    · obtain ⟨a, ha⟩ := limb_cells_two odd c.val h9
-      have := holds_eq_true_iff.mp hm ⟨c.val, h9⟩ 2 a a ha
-      rw [Nat.sub_self, List.drop_zero] at this
-      exact kToBytes_inj (List.eq_replicate_iff.mpr ⟨length_kToBytes _, this⟩)
-    · have := hc ⟨c.val - 9, by omega⟩
-      rwa [show Fin.natAdd 9 (⟨c.val - 9, _⟩ : Fin 4) = c from Fin.ext (by simp; omega)] at this
-  · refine fun h ↦ ⟨holds_eq_true_iff.mpr fun c i a b hl x hx ↦ ?_, fun k ↦ h _⟩
-    by_cases hi : i.val < 2
-    · have := h01 odd c.val c.isLt i.val hi (a, b) hl
-      simp only at this
-      rw [this, List.drop_eq_nil_of_le (by simp)] at hx
-      exact absurd hx (by simp)
-    · obtain rfl : i = 2 := Fin.ext (by show i.val = 2; omega)
-      rw [show messageWords cells c = cells _ from rfl, h] at hx
-      exact List.eq_of_mem_replicate (n := 8) (List.mem_of_mem_drop hx)
+  · rintro ⟨hm, hc⟩
+    refine ⟨fun c ↦ ?_, ?_⟩
+    · by_cases h9 : c.val < 9
+      · exact (hm ⟨c.val, h9⟩).1
+      · have := hc ⟨c.val - 9, by omega⟩
+        rwa [show Fin.natAdd 9 (⟨c.val - 9, _⟩ : Fin 4) = c from Fin.ext (by simp; omega)] at this
+    · obtain ⟨c, h⟩ := hh odd
+      exact (hm c).2 h
+  · rintro ⟨h2, h1⟩
+    exact ⟨fun c ↦ ⟨h2 _, fun _ ↦ h1⟩, fun k ↦ h2 _⟩
 
 /-- **A `KECCAK`'s input in either layout of cells** is the state its thirteen cells hold, when their limbs `2` are
-zero. -/
+zero, and the half word's limb `1`. -/
 theorem keccakInput_cells {odd : Bool} {cells : Fin 13 → E} {input : KeccakState} :
-    keccakInput (cellLayout odd) cells = some input ↔ TopsZero cells ∧ input = stateOfCells cells odd := by
+    keccakInput (cellLayout odd) cells = some input ↔
+      (TopsZero cells ∧ (cells (halfCell odd)).limb 1 = 0) ∧ input = stateOfCells cells odd := by
   rw [keccakInput_eq_some_iff, readsHold_cells, stateOfWords_cells]
+
+/-- The words of a block of cells are as the block's layout says. -/
+theorem holds_blockWord {odd : Bool} {blk : List E} (h : ∀ c < 9, (blk.getD c 0).limb 2 = 0) :
+    (cellLayout odd).holds (fun c ↦ blockWord odd blk c) = true := by
+  let I : Fin 13 → E := fun c ↦ if c.val < 9 then blockWord odd blk c else 0
+  have hI : ReadsHold (cellLayout odd) I := by
+    refine readsHold_cells.mpr ⟨fun c ↦ ?_, by cases odd <;> rfl⟩
+    simp only [I]
+    split
+    · unfold blockWord
+      split_ifs <;> first | rfl | exact h _ ‹_›
+    · exact limb_zero 2
+  have hm : messageWords I = fun c ↦ blockWord odd blk c := by
+    funext c
+    simp only [messageWords, I, Fin.val_castLE, c.isLt, ↓reduceIte]
+  exact hm ▸ hI.1
 
 end
 end LeanVM.Core.Value.Keccak

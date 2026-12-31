@@ -100,7 +100,7 @@ mode cut `t`: `2 + 4p`, one of `2`, `6`, `10`, `14` and `18`. -/
 def packOffset (p : Fin 5) : Nat := 2 + 4 * p.val
 
 /-- The layout of a `KECCAK`'s nine message words: the bytes of the rate that each holds
-(`KeccakLayout.range`, `KeccakLayout.limb`). -/
+(`KeccakLayout.range`). -/
 inductive KeccakLayout
   /-- `16` bytes a word, word `8` the last `8`. -/
   | even
@@ -125,7 +125,7 @@ def KeccakOutLayout.layout : KeccakOutLayout → KeccakLayout
   | .odd => .odd
   | .packed p => .packed p
 
-/-- The write mode of a `KECCAK`: the words it writes of its output state (`keccakWritten`). -/
+/-- The write mode of a `KECCAK`: what it writes of its output state (`KeccakWrite.ranges`). -/
 inductive KeccakWrite
   /-- The whole state, its rate in the output layout `out`. -/
   | state (out : KeccakOutLayout)
@@ -190,16 +190,16 @@ noncomputable def LeanIsaProgram.fetch (program : LeanIsaProgram) (pc : K) : Opt
 
 Specification §2, "KECCAK". A state is `200` bytes, lane `0`'s first: bytes `0` to `135`, lanes `0`
 to `16`, are its *rate*, bytes `136` to `199` its *capacity*. `[a, b)` is its bytes `a` to `b − 1`.
-A memory word is `24` bytes, limb `0`'s first. A word *holds `n` bytes* when its bytes from byte `n`
-on are zero, and *holds `[a, b)`* when it holds `b − a` bytes and they are the state's `[a, b)`; a
-word that holds no byte is zero, *empty*. A `KECCAK` reads thirteen words: nine message words, which
-hold the rate in a layout (`KeccakLayout`), then four capacity words, which hold the capacity, `16`
-bytes each. -/
+A memory word is `24` bytes, limb `0`'s first. A word *holds `[a, b)`* when its first `b − a` bytes
+are the state's `[a, b)` and the others are zero. A state is held by thirteen words: nine message
+words hold the rate, in a layout, and four capacity words the capacity. A `KECCAK` reads the
+thirteen words of its input state, and writes words that hold bytes of its output state. -/
 
-/-- The bytes `[a, b)` of the rate that message word `c < 9` holds; `a = b` for an empty word. Where
-its bytes are in it is `KeccakLayout.limb`'s to say: the two half words, word `8` of the even layout
-and word `0` of the odd one, are the exception to "a word holds `[a, b)`". -/
+/-- The bytes `[a, b)` that word `c < 13` of a state holds, its rate in the layout `l`: message word
+`c`, or, from `c = 9` on, capacity word `c − 9`. An empty word has `a = b`. In every layout the
+thirteen ranges are, in order, the state's `200` bytes. -/
 def KeccakLayout.range (l : KeccakLayout) (c : Nat) : Nat × Nat :=
+  if 9 ≤ c then (16 * c - 8, 16 * c + 8) else
   match l with
   | .even => (16 * c, min (16 * c + 16) 136)
   | .odd => (16 * c - 8, 16 * c + 8)
@@ -210,59 +210,21 @@ def KeccakLayout.range (l : KeccakLayout) (c : Nat) : Nat × Nat :=
       if c = 0 then (0, packOffset p)
       else (min (packOffset p + 20 * (c - 1)) 136, min (packOffset p + 20 * c) 136)
 
-/-- The bytes `[a, b)` of the rate, at most eight, that limb `i < 3` of message word `c < 9` holds
-from its byte `0` on, zero beyond; `none` for a *fill limb*, which holds any value when read and
-zero when written. Limb `i` of a word that holds `[a, b)` holds `[a + 8i, a + 8i + 8)` cut at `b`. A
-half word has its eight bytes in limb `0` in the even layout and in limb `1` in the odd one; the
-other of the two is its fill limb. -/
-def KeccakLayout.limb (l : KeccakLayout) (c i : Nat) : Option (Nat × Nat) :=
-  if l = .even ∧ c = 8 ∧ i = 1 then none
-  else if l = .odd ∧ c = 0 then
-    if i = 0 then none else if i = 1 then some (0, 8) else some (8, 8)
-  else
-    let (a, b) := l.range c
-    some (min (a + 8 * i) b, min (a + 8 * i + 8) b)
-
-/-- Whether the nine message words are as a layout says: each limb zero beyond the bytes it holds,
-a fill limb any value. -/
-def KeccakLayout.holds (l : KeccakLayout) (words : Fin 9 → E) : Bool :=
-  (List.finRange 9).all fun c ↦ (List.finRange 3).all fun i ↦
-    match l.limb c.val i.val with
-    | some (a, b) => ((K.toBytes ((words c).limb i)).drop (b - a)).all (· == 0)
-    | none => true
-
-/-- The rate that the nine message words hold in a layout: the bytes that their limbs hold, one
-after the other. In every layout the limbs' `[a, b)` are, in this order, bytes `0` to `135`, each
-once. -/
-def KeccakLayout.rate (l : KeccakLayout) (words : Fin 9 → E) : List UInt8 :=
-  (List.finRange 9).flatMap fun c ↦ (List.finRange 3).flatMap fun i ↦
-    match l.limb c.val i.val with
-    | some (a, b) => (K.toBytes ((words c).limb i)).take (b - a)
-    | none => []
-
-/-- The limb holding `[a, b)` of `bytes`, at most eight bytes, from its byte `0` on, zero beyond. -/
-def limbOfBytes (bytes : List UInt8) (a b : Nat) : K :=
-  K.ofLane (Protocol.KeccakHash.littleEndianLane ((bytes.take b).drop a) 0)
+/-- The bytes `[a, b)` of the output state that each word written holds, from `[o_out]` on. -/
+def KeccakWrite.ranges : KeccakWrite → List (Nat × Nat)
+  | .state out => (List.range 13).map out.layout.range
+  | .two => [(0, 16), (16, 32)]
+  | .value => [(0, keccakValueBytes)]
+  | .cut p => [(0, packOffset p), (packOffset p, keccakValueBytes)]
 
 /-- The word that holds `[a, b)` of `bytes`, at most `24` bytes. -/
 def wordOfBytes (bytes : List UInt8) (a b : Nat) : E :=
-  E.ofLimbs (limbOfBytes bytes a b) (limbOfBytes bytes (a + 8) b) (limbOfBytes bytes (a + 16) b)
-
-/-- What message word `c` holds in a layout, of a state's `bytes`, a fill limb zero. -/
-def KeccakLayout.word (l : KeccakLayout) (bytes : List UInt8) (c : Nat) : E :=
-  let limb := fun (i : Nat) ↦ match l.limb c i with
-    | some (a, b) => limbOfBytes bytes a b
-    | none => 0
+  let limb := fun i ↦ K.ofLane (Protocol.KeccakHash.littleEndianLane ((bytes.take b).drop a) i)
   E.ofLimbs (limb 0) (limb 1) (limb 2)
 
 /-- A state's `200` bytes, lane `0`'s first. -/
 def stateBytes (s : KeccakState) : List UInt8 :=
   (List.range 25).flatMap fun l ↦ Protocol.KeccakHash.wordBytes (Keccak.lane s l)
-
-/-- The capacity word `k < 4` of a state: it holds `[136 + 16k, 152 + 16k)`, lanes `17 + 2k` and
-`18 + 2k`. -/
-def capacityWord (s : KeccakState) (k : Nat) : E :=
-  E.ofLimbs (K.ofLane (Keccak.lane s (17 + 2 * k))) (K.ofLane (Keccak.lane s (18 + 2 * k))) 0
 
 /-- The offset of read word `c`: `o_c` for the message word `c < 9`, then `g^k · o_cap` for the
 capacity word `k = c − 9`. -/
@@ -276,44 +238,18 @@ def readCells (read : K → Option E) (fp : K) (offset : Fin 13 → K) : Option 
     let rest ← acc
     pure fun c' ↦ if c' = c then v else rest c') (some fun _ ↦ 0)
 
-/-- **The input state of a `KECCAK`** that reads its message in the layout `read`, from the thirteen
-words `cells`: the state whose rate the nine message words hold (`KeccakLayout.rate`) and whose
-capacity, lanes `17` to `24`, the four capacity words hold. `none` if a word is not as its layout
-says, zero beyond the bytes it holds (`KeccakLayout.holds`; a capacity word's limb `2` is zero). -/
+/-- **The input state of a `KECCAK`** that reads its message in the layout `read`: the state that
+the thirteen words `cells` hold, its bytes the first `b − a` of each word, one word after the other;
+`none` if another byte of a word is not zero. -/
 def keccakInput (read : KeccakLayout) (cells : Fin 13 → E) : Option KeccakState := do
-  let message := fun (c : Fin 9) ↦ cells (c.castLE (by decide))
-  let capacity := fun (k : Fin 4) ↦ cells (Fin.natAdd 9 k)
-  guard (read.holds message = true ∧ ∀ k : Fin 4, (capacity k).limb 2 = 0)
-  let rate := read.rate message
-  pure (Vector.ofFn fun l : Fin 25 ↦
-    if l.val < 17 then Protocol.KeccakHash.littleEndianLane rate l.val
-    else ((capacity (Fin.ofNat 4 ((l.val - 17) / 2))).limb (if l.val % 2 = 1 then 0 else 1)).lane)
+  let size := fun (c : Fin 13) ↦ (read.range c).2 - (read.range c).1
+  guard (∀ c, ((cells c).toBytes.drop (size c)).all (· == 0) = true)
+  let bytes := (List.finRange 13).flatMap fun c ↦ (cells c).toBytes.take (size c)
+  pure (Vector.ofFn fun l ↦ Protocol.KeccakHash.littleEndianLane bytes l)
 
-/-- The number of words a write mode writes from `[o_out]` on, `keccakWritten`'s length. -/
-def KeccakWrite.words : KeccakWrite → Nat
-  | .state _ => 13
-  | .two => 2
-  | .value => 1
-  | .cut _ => 2
-
-/-- **The words a `KECCAK` writes** from `[o_out]` on, of its output state, under a write mode:
-
-* `state out`: what the nine message words hold in the output layout `out`, then the four capacity
-  words;
-* `two`: the words that hold `[0, 16)` and `[16, 32)`;
-* `value`: the word that holds `[0, 20)`;
-* `cut`, at `t`: the words that hold `[0, t)` and `[t, 20)`.
-
-Each is a whole word, zero beyond the bytes it holds. -/
+/-- **The words a `KECCAK` writes** of its output state under a write mode, from `[o_out]` on. -/
 def keccakWritten (write : KeccakWrite) (output : KeccakState) : List E :=
-  let bytes := stateBytes output
-  match write with
-  | .state out => (List.range 9).map (out.layout.word bytes) ++
-      (List.range 4).map (capacityWord output)
-  | .two => [wordOfBytes bytes 0 16, wordOfBytes bytes 16 32]
-  | .value => [wordOfBytes bytes 0 keccakValueBytes]
-  | .cut p =>
-      [wordOfBytes bytes 0 (packOffset p), wordOfBytes bytes (packOffset p) keccakValueBytes]
+  write.ranges.map fun (a, b) ↦ wordOfBytes (stateBytes output) a b
 
 /-! ## One step -/
 

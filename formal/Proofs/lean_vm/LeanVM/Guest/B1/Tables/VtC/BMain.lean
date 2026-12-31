@@ -736,9 +736,8 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
           .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[2]"),
           .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[3]"),
           .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[4]")])
-              (outs := vRun (val% «verify_tables» "nxt[0]@1") 13) (z := vtZ) (pos% «verify_tables» "nxt[0]@1")
-      (by decide +kernel) rfl ⟨(vt_constAt hl (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[1]") (by decide +kernel)).trans word_zero,
-        (vt_constAt hl (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[2]") (by decide +kernel)).trans word_zero⟩ hk1220 _ ?_
+              (outs := vRun (val% «verify_tables» "nxt[0]@1") 13) (pos% «verify_tables» "nxt[0]@1")
+      (by decide +kernel) rfl (by simp) hk1220 _ ?_
     rw [show vRun (val% «verify_tables» "nxt[0]@1") 13 = (List.range 13).map fun j ↦ V.n ((val% «verify_tables» "nxt[0]@1") + j) from rfl,
         List.mem_map]
     exact ⟨8 + k, List.mem_range.mpr (by omega), by rw [show (val% «verify_tables» "nxt[0]@1") + (8 + k) = (val% «verify_tables» "nxt[8]@1") + k by omega]⟩
