@@ -607,7 +607,7 @@ def loopK (pos : ℕ) (g nfp entry oc one : ℕ) (args : List ℕ) (consts : Lis
         noH E (Nat.succ pos) (Nat.add (len args) 4)) (nxt (Nat.add pos (Nat.add (len args) 5)) st rest)
   | _ => .no
 
-def dispK (pos : ℕ) (gs : List FnId) (nfp jc x entry one sfp : ℕ) (args rets : List ℕ) (cs : List Stmt) (st : St) :
+def dispK (pos : ℕ) (gs : List FnId) (nfp back x entry one sfp : ℕ) (args rets : List ℕ) (cs : List Stmt) (st : St) :
     R :=
   match cs with
   | .dispatch xv fs as rs :: rest => chk (bit E.HM pos) <|
@@ -615,7 +615,7 @@ def dispK (pos : ℕ) (gs : List FnId) (nfp jc x entry one sfp : ℕ) (args rets
       chk (hs.getLast? == some (.allocFrameSel nfp x gs)) <| fireHs E hs.dropLast st fun st => chk (bit st.S x) <|
       putRes st fun st => setC st nfp fun st =>
       chk (decide (fs = gs) &. isC (cod E xv) x &. nms E st.S as &. Nat.beq (len as) (len args) &.
-        Nat.beq (len rs) (len rets) &. cZip E rs rets &. allL (bit st.S) args &. bit st.S sfp) <| setC st jc fun st =>
+        Nat.beq (len rs) (len rets) &. cZip E rs rets &. allL (bit st.S) args &. bit st.S sfp) <| setC st back fun st =>
       chk (bit st.S one &. noH E (Nat.succ pos) (Nat.add (len args) (Nat.add 5 (len rets)))) <| setC st entry fun st =>
       putS st (insL st.S rets) fun st => putH st nfp (runB 0 (Nat.add 3 (Nat.add (len args) (len rets)))) fun st =>
         nxt (Nat.add pos (Nat.add (len args) (Nat.add 6 (len rets)))) st rest
@@ -651,8 +651,8 @@ def wS : PStmt → ℕ → Bool → List Stmt → St → R
   | .call _ c, pos, _, cs, st => drainK E (fun cs st => callK E pos c cs st) cs st
   | .loopNext _ g nfp entry oc one args consts, pos, _, cs, st =>
       drainK E (fun cs st => loopK E pos g nfp entry oc one args consts cs st) cs st
-  | .dispatch _ gs nfp jc x entry one sfp _ args rets, pos, _, cs, st =>
-      drainK E (fun cs st => dispK E pos gs nfp jc x entry one sfp args rets cs st) cs st
+  | .dispatch _ gs nfp back x entry one sfp _ args rets, pos, _, cs, st =>
+      drainK E (fun cs st => dispK E pos gs nfp back x entry one sfp args rets cs st) cs st
   | .ret _ one, pos, _, cs, st => drainK E (fun cs st => retK E pos one cs st) cs st
   | .halt _ one dest, pos, _, cs, st => drainK E (fun cs st => haltK E pos one dest cs st) cs st
 

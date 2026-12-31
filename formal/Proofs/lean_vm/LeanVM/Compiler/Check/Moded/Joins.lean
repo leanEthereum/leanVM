@@ -71,8 +71,8 @@ theorem Ext.foldAddH (o lo : ℕ) : ∀ (l : List ℕ) {s s' : MSt} {C D}, Ext s
       simp only [List.mem_cons, exists_eq_or_imp]
       tauto)
 
-/-- **A callee frame's stores**: the arguments from slot `3`, then the callee's own pointer and its return target, in the
-slots `2`, `1` and `0`. Through `nfp`, the slots below `3 + n`. -/
+/-- **A callee frame's stores**: the arguments from slot `3`, then the callee's own pointer and its return target, in
+the slots `2`, `1` and `0`. Through `nfp`, the slots below `3 + n`. -/
 theorem Ext.stores (s : MSt) (nfp n : ℕ) :
     Ext s ((((s.addHRun nfp 3 n).addH nfp 2).addH nfp 1).addH nfp 0) (fun _ => False)
       (fun o j => o = nfp ∧ j < 3 + n) :=
@@ -98,8 +98,8 @@ theorem Ext.readRetsFrom (nfp n : ℕ) : ∀ (rets : List ℕ) (i : ℕ) {s s' :
         omega)).congr (by intro c; simp only [List.mem_cons]; tauto) fun o j => by
           simp only [List.length_cons]; omega
 
-/-- **The returned words read back** through `nfp`, after the callee frame's stores (`Ext.stores`): the cells `rets`, and
-through `nfp` the slots below `3 + n + rets.length`, the callee's whole signature. -/
+/-- **The returned words read back** through `nfp`, after the callee frame's stores (`Ext.stores`): the cells `rets`,
+and through `nfp` the slots below `3 + n + rets.length`, the callee's whole signature. -/
 theorem Ext.readRets (nfp n : ℕ) (rets : List ℕ) {s s' : MSt} {C} (h : Ext s s' C (fun o j => o = nfp ∧ j < 3 + n)) :
     Ext s (readRets s' nfp n rets) (fun c => C c ∨ c ∈ rets) (fun o j => o = nfp ∧ j < 3 + n + rets.length) :=
   Ext.readRetsFrom nfp n rets 0 h

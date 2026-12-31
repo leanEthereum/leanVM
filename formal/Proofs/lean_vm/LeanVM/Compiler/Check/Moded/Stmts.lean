@@ -12,8 +12,6 @@ open LeanVM.Compiler.Kernel LeanVM.Core LeanVM.Core.Memory LeanVM.Semantics Lean
 
 variable {E : Env} {cx : MCx} {B s : MSt} {f f' : St} {cs cs' : List Stmt} {n' pos : ℕ} {z : R}
 
-theorem not_true_of {b : Bool} (h : b = true) : ¬ (!b) = true := by rw [h]; simp
-
 theorem callK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs c ex}
     (hk : drainK E (fun cs st => callK E pos c cs st) cs f = .ok f' cs' n') :
     Out B (chkS cx (.call hs c) pos ex cs s) (pos + stmtSize (.call hs c)) f' cs' n' := by
@@ -68,8 +66,7 @@ theorem callK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs c ex}
         rw [← Nat.add_assoc] at this; exact this
       let S1 := S0.addHRun c.nfp 3 c.args.length
       have x1 := Ext.stores S0 c.nfp c.args.length
-      have x3 := x1.readRets c.nfp c.args.length c.rets
-      refine ⟨_, ?_, r2.ext x3 ?_ rfl ?_ ?_ rfl rfl rfl, ?_⟩
+      refine ⟨_, ?_, r2.ext (x1.readRets c.nfp c.args.length c.rets) ?_ rfl ?_ ?_ rfl rfl rfl, ?_⟩
       · have q0 : S1.has c.sfp = true := (x1.S _).mpr (Or.inl b11)
         have q1 : (((S1.addH c.nfp 2).addH c.nfp 1).addH c.nfp 0).has c.oc = true := (x1.S _).mpr (Or.inl b9)
         simp only [b1, hn0, hn, b5, b6, h4, Bool.and_self, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
@@ -266,7 +263,7 @@ theorem wS_ok (hE : EnvOk E cx) : ∀ (st : PStmt) {B f s pos ex cs f' cs' n'}, 
   | .call _ c, _, _, _, _, _, _, _, _, _, h, hk => callK_ok hE h (by rw [wS] at hk; exact hk)
   | .loopNext _ g nfp entry oc one args consts, _, _, _, _, _, _, _, _, _, h, hk =>
       Out.mono (loopK_ok hE h (by rw [wS] at hk; exact hk)) (by rw [stmtSize])
-  | .dispatch _ gs nfp jc x entry one sfp _ args rets, _, _, _, _, _, _, _, _, _, h, hk =>
+  | .dispatch _ gs nfp back x entry one sfp _ args rets, _, _, _, _, _, _, _, _, _, h, hk =>
       Out.mono (dispK_ok hE h (by rw [wS] at hk; exact hk)) (by rw [stmtSize])
   | .ret _ one, _, _, _, _, _, _, _, _, _, h, hk => Out.mono (retK_ok hE h (by rw [wS] at hk; exact hk))
       (by rw [stmtSize])
