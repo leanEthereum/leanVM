@@ -12,8 +12,8 @@
 //! - [`th`], the tweakable hash of leanXMSS and leanSPHINCS, keyed by FIPS 205's compressed address [`adrs`], and
 //!   [`frame`], FIPS 205's pure framing of a context.
 //!
-//! The batched forms permute [`lanes()`] states at once in vector registers (AVX-512, AVX2 or NEON, the only
-//! architecture-specific code here) and are byte-identical to the one-input forms.
+//! The batched forms permute [`lanes()`] states at once (AVX-512, AVX2, or NEON with one more state in the integer
+//! registers, the only architecture-specific code here) and are byte-identical to the one-input forms.
 //!
 //! The state is 25 little-endian 64-bit lanes, lane `x + 5y` holding `A[x, y]`. The first `RATE / 8` lanes are the
 //! rate: a message block is XORed into them before each permutation, and the digest is read off the first

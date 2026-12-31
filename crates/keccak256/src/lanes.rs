@@ -1,7 +1,7 @@
 //! The permutation over any lane type, and the batched entry points that permute several states at once, one vector
-//! register per state lane: AVX-512 (eight states), AVX2 (four), NEON on little-endian AArch64 (two, with the SHA3
-//! instructions where the CPU has them), or one at a time elsewhere. Every batched function is byte-identical to its
-//! one-input form.
+//! register per state lane: AVX-512 (eight states), AVX2 (four), on little-endian AArch64 two in NEON (with the SHA3
+//! instructions where the CPU has them) beside a third in the integer registers, or one at a time elsewhere. Every
+//! batched function is byte-identical to its one-input form.
 //!
 //! Each entry point takes the widest backend the CPU runs. With the `std` feature it asks the OS, so a build for the
 //! architecture's baseline still uses every backend; without it, the build's target features decide.
@@ -311,6 +311,72 @@ impl Lane for u64 {
     }
 }
 
+/// Two backends side by side, `A`'s states first: every operation runs on both, so their instructions interleave and
+/// the vector and the integer units work at once.
+#[cfg(all(target_arch = "aarch64", target_endian = "little", target_feature = "neon"))]
+#[derive(Clone, Copy)]
+struct Pair<A, B>(A, B);
+
+#[cfg(all(target_arch = "aarch64", target_endian = "little", target_feature = "neon"))]
+impl<A: Lane, B: Lane> Lane for Pair<A, B> {
+    const WIDTH: usize = A::WIDTH + B::WIDTH;
+
+    #[inline(always)]
+    fn load(src: &[u64]) -> Self {
+        Pair(A::load(&src[..A::WIDTH]), B::load(&src[A::WIDTH..Self::WIDTH]))
+    }
+    #[inline(always)]
+    fn store(self, dst: &mut [u64]) {
+        self.0.store(&mut dst[..A::WIDTH]);
+        self.1.store(&mut dst[A::WIDTH..Self::WIDTH]);
+    }
+    #[inline(always)]
+    fn splat(x: u64) -> Self {
+        Pair(A::splat(x), B::splat(x))
+    }
+    #[inline(always)]
+    fn xor(self, o: Self) -> Self {
+        Pair(self.0.xor(o.0), self.1.xor(o.1))
+    }
+    #[inline(always)]
+    fn rotl<const N: i32>(self) -> Self {
+        Pair(self.0.rotl::<N>(), self.1.rotl::<N>())
+    }
+    #[inline(always)]
+    fn chi(a: Self, b: Self, c: Self) -> Self {
+        Pair(A::chi(a.0, b.0, c.0), B::chi(a.1, b.1, c.1))
+    }
+    #[inline(always)]
+    fn xor5(a: Self, b: Self, c: Self, d: Self, e: Self) -> Self {
+        Pair(A::xor5(a.0, b.0, c.0, d.0, e.0), B::xor5(a.1, b.1, c.1, d.1, e.1))
+    }
+    #[inline(always)]
+    fn theta_d(c_prev: Self, c_next: Self) -> Self {
+        Pair(A::theta_d(c_prev.0, c_next.0), B::theta_d(c_prev.1, c_next.1))
+    }
+    #[inline(always)]
+    fn absorb(st: &mut [Self; STATE_LANES], inputs: &[u8], len: usize, at: usize, words: usize) {
+        let (mut a, mut b) = (st.map(|lane| lane.0), st.map(|lane| lane.1));
+        A::absorb(&mut a, inputs, len, at, words);
+        B::absorb(&mut b, &inputs[A::WIDTH * len..], len, at, words);
+        *st = core::array::from_fn(|i| Pair(a[i], b[i]));
+    }
+    #[inline(always)]
+    fn digests(st: &[Self; STATE_LANES], out: &mut [MaybeUninit<u8>]) {
+        let (x, y) = out.split_at_mut(A::WIDTH * OUT_LEN);
+        A::digests(&st.map(|lane| lane.0), x);
+        B::digests(&st.map(|lane| lane.1), y);
+    }
+}
+
+/// The AArch64 backend with SHA3: two states in NEON, χ in `BCAX`, and a third in the integer registers.
+#[cfg(all(target_arch = "aarch64", target_endian = "little", target_feature = "neon"))]
+type Sha3Lane = Pair<arm::Neon<true>, u64>;
+/// The AArch64 backend without SHA3: two states in NEON and a third in the integer registers, which the NEON code
+/// leaves idle.
+#[cfg(all(target_arch = "aarch64", target_endian = "little", target_feature = "neon"))]
+type NoSha3Lane = Pair<arm::Neon<false>, u64>;
+
 /// Whether the CPU runs target feature `$f`: the OS's answer with `std`, else whether the build enables it.
 #[cfg(any(
     all(target_arch = "x86_64", target_feature = "sse2"),
@@ -341,7 +407,7 @@ macro_rules! dispatch {
                 dispatch!(@first $with, $params, $args, $ret; "avx512f" => x86::Avx512, "avx2" => x86::Avx2; u64)
             }
             all(target_arch = "aarch64", target_endian = "little", target_feature = "neon") => {
-                dispatch!(@first $with, $params, $args, $ret; "sha3" => arm::Neon<true>; arm::Neon<false>)
+                dispatch!(@first $with, $params, $args, $ret; "sha3" => Sha3Lane; NoSha3Lane)
             }
             _ => $with::<u64> $args,
         }
@@ -902,7 +968,7 @@ mod tests {
             all(target_arch = "x86_64", target_feature = "sse2") => {
                 if cpu_has!("avx512f") { 8 } else if cpu_has!("avx2") { 4 } else { 1 }
             }
-            all(target_arch = "aarch64", target_endian = "little", target_feature = "neon") => 2,
+            all(target_arch = "aarch64", target_endian = "little", target_feature = "neon") => 3,
             _ => 1,
         };
         assert_eq!(lanes(), widest);
@@ -923,8 +989,10 @@ mod tests {
         #[cfg(all(target_arch = "aarch64", target_endian = "little", target_feature = "neon"))]
         {
             matches_the_scalar_backend::<arm::Neon<false>>();
+            matches_the_scalar_backend::<NoSha3Lane>();
             if cpu_has!("sha3") {
                 matches_the_scalar_backend::<arm::Neon<true>>();
+                matches_the_scalar_backend::<Sha3Lane>();
             }
         }
     }
