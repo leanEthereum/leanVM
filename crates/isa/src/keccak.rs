@@ -140,8 +140,8 @@ static WRITE_LIMBS: [[[Limb; 3]; STATE_CELLS]; KECCAK_WRITE_MODES] = {
 /// words in the layout `read`, then the four capacity cells. `Err(c)` names read `c`, whose word holds a byte beyond
 /// those its layout gives it.
 pub fn keccak_input(read: RateLayout, reads: &[Limbs; STATE_CELLS]) -> Result<[u64; STATE_LANES], usize> {
-    // The even and odd layouts are lanes: sixteen bytes a word, but for `half`, the word of eight. Lane `l` is limb
-    // `j % 2` of word `j / 2`, for `j` the lane's place among the low limbs, a limb further past the half word.
+    // The even and odd layouts are lanes: sixteen bytes a word, but for word `half`, of eight. Lane `l` is limb
+    // `j % 2` of word `j / 2`, for `j` the lane's place among the low limbs, a limb further past the word of eight bytes.
     let lanes_of = |half: usize| -> Result<[u64; STATE_LANES], usize> {
         let whole = |(c, word): (usize, &Limbs)| word[2] == 0 && (c != half || word[1] == 0);
         if let Some(c) = reads.iter().enumerate().position(|at| !whole(at)) {
