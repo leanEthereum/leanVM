@@ -149,8 +149,8 @@ theorem xmss_fallPops {σ σ'' : Val} (hag : AgreeBelow xHi (xPatch σ (xHonestA
   simp only [List.map_nil, List.append_nil]
   rw [hid, hid, hpre, hpost]
   simp only [xPreExp, xPostExp, List.map_cons, List.map_nil, List.map_map, Function.comp_def, Tm.eval]
-  rw [xh_claimHint, xh_randHint, xh_edgeHint, xh_indexHint, xh_windowsHint, xh_digitsHint, xh_startsHint,
-    xh_gridHint, xh_sibsHint, xh_qHint]
+  rw [xh_claimHint, xh_randHint, xh_indexHint, xh_windowsHint, xh_digitsHint, xh_startsHint, xh_streamHint,
+    xh_sibsHint, xh_qHint]
   rfl
 
 /-- **`verify_lean_xmss` is complete**: on a memory holding its first `256` words and, at

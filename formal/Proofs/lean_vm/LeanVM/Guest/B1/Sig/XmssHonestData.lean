@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.XmssHonestCells
 public import LeanVM.Guest.B1.Sig.XmssWots
+public import LeanVM.Guest.B1.Sig.ChainRows
 public import Spec.Guest.Prover
 public import LeanVM.Guest.XmssFields
 import Common.LeanXmss.Codec
@@ -19,12 +20,14 @@ import Mathlib.Tactic.NormNum
 
 A key `pk`, a leaf index `e`, a message `m` and a signature `sig` give the run's values as bytes
 (`xdD` the digest, `xdWalk` a chain's value past its digit, `xdLeaf`, `xdNode`), and the signature's
-hints are those values' cells (`xmssHints_eq`).
+hints are those values' words (`xmssHints_eq`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Prover LeanVM.Protocol.KeccakHash
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core.Value.Keccak
+open LeanVM.Protocol.KeccakHash
+open LeanVM.Guest.Prover hiding valueWord
 open HashSig LeanXmss
 
 @[expose] public section
@@ -61,11 +64,14 @@ def xdWalk (i k : ℕ) : List UInt8 :=
 /-- Chain `i`'s end. -/
 def xdEnd (i : ℕ) : List UInt8 := xdWalk pk e m sig i (3 - xDigit (xdD pk e m sig) i)
 
-/-- The chain ends' bytes, the one-time key's values. -/
-def xdEnds : List UInt8 := (List.range 80).flatMap (xdEnd pk e m sig)
+/-- The chain ends, the one-time key's values. -/
+def xdEnds : List (List UInt8) := (List.range 80).map (xdEnd pk e m sig)
+
+/-- The one-time key's input. -/
+def xdKeyInput : List UInt8 := xLeafPre (xdP pk) e.val ++ (List.range 80).flatMap (xdEnd pk e m sig)
 
 /-- The one-time key's leaf. -/
-def xdLeaf : List UInt8 := kHash (xLeafPre (xdP pk) e.val ++ xdEnds pk e m sig)
+def xdLeaf : List UInt8 := kHash (xdKeyInput pk e m sig)
 
 /-- Node `z` of the path. -/
 def xdNode (z : ℕ) : List UInt8 := xTreeNode (xdP pk) e.val (xdSib sig) (xdLeaf pk e m sig) z
@@ -75,22 +81,17 @@ def xdHints : List (String × Entry) :=
   let shifts := (List.range 4).map fun v ↦ e.val / 2 ^ (8 * v)
   [("lx_claim", claimHint (xdRoot pk) (xdP pk) m.bytes.toList),
     ("lx_rand", randomizerHint (xdR sig)),
-    ("lx_stream_edge", (keyStream (xdEnds pk e m sig)).2),
     ("lx_index", shifts.map lowWord),
     ("lx_windows", shifts.map fun x ↦ count (x % 2 ^ 8)),
     ("lx_digits", digitHints ((List.range 80).map fun i ↦ xDigit (xdD pk e m sig) i)),
-    ("wots_chain", (List.range 80).flatMap fun i ↦ bytesCells (xdVal sig i)),
-    ("lx_stream", (keyStream (xdEnds pk e m sig)).1),
-    ("lx_sibs", (List.range 32).flatMap fun l ↦ bytesCells (xdSib sig l)),
+    ("wots_chain", (List.range 80).map fun i ↦ valueWord (xdVal sig i)),
+    ("lx_stream", keyStream (xdEnds pk e m sig)),
+    ("lx_sibs", (List.range 32).map fun l ↦ valueWord (xdSib sig l)),
     ("lx_q", lxQ e.val)]
 
 theorem finRange_map_val {α : Type} (n : ℕ) (g : ℕ → α) :
     (List.finRange n).map (fun i : Fin n ↦ g i.val) = (List.range n).map g :=
   List.ext_getElem (by simp) fun i h1 h2 ↦ by simp
-
-theorem finRange_flatMap_val {α : Type} (n : ℕ) (g : ℕ → List α) :
-    (List.finRange n).flatMap (fun i : Fin n ↦ g i.val) = (List.range n).flatMap g := by
-  rw [List.flatMap_def, List.flatMap_def, finRange_map_val n g]
 
 /-- The digest, as bytes. -/
 theorem xdD_digest : littleEndianBytes 20 (Id.run (Fields.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m sig.fields.randomizer)) =
@@ -112,56 +113,36 @@ theorem xdEnd_eq (i : ChainIndex) :
   rw [← xEnd_recover, xdDigit_eq, pk_parameter_bytes, sig_value_bytes]
   rfl
 
-theorem xdEnds_eq : List.flatMap (littleEndianBytes 20)
-    (List.map (fun i : ChainIndex ↦ Id.run (Fields.recoverChain (m := Id) keccakF1600
-      pk.fields.parameter e i
-      (digestDigits (Id.run (Fields.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m sig.fields.randomizer)) i)
-      (sig.fields.chainValues i))) (List.finRange chainCount)) = xdEnds pk e m sig := by
-  rw [List.flatMap_def, List.map_map]
-  have h : (List.finRange chainCount).map ((littleEndianBytes 20) ∘ fun i : ChainIndex ↦
-      Id.run (Fields.recoverChain (m := Id) keccakF1600 pk.fields.parameter e i
-      (digestDigits (Id.run (Fields.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m sig.fields.randomizer)) i)
-      (sig.fields.chainValues i))) = (List.finRange chainCount).map
-      (fun i : ChainIndex ↦ xdEnd pk e m sig i.val) :=
-    List.map_congr_left fun i _ ↦ xdEnd_eq pk e m sig i
-  rw [h, finRange_map_val chainCount (xdEnd pk e m sig), xdEnds, List.flatMap_def]
-  rfl
+theorem xdEnds_eq : (List.finRange chainCount).map (fun i : ChainIndex ↦
+    littleEndianBytes 20 (Id.run (Fields.recoverChain (m := Id) keccakF1600 pk.fields.parameter e i
+      (digestDigits (Id.run (Fields.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m
+        sig.fields.randomizer)) i) (sig.fields.chainValues i)))) = xdEnds pk e m sig :=
+  (List.map_congr_left fun i _ ↦ xdEnd_eq pk e m sig i).trans (finRange_map_val chainCount (xdEnd pk e m sig))
 
-theorem list10_congr {α : Type} {a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 b1 b2 b3 b4 b5 b6 b7 b8 b9 b10 : α}
+theorem list9_congr {α : Type} {a1 a2 a3 a4 a5 a6 a7 a8 a9 b1 b2 b3 b4 b5 b6 b7 b8 b9 : α}
     (h1 : a1 = b1) (h2 : a2 = b2) (h3 : a3 = b3) (h4 : a4 = b4) (h5 : a5 = b5) (h6 : a6 = b6)
-    (h7 : a7 = b7) (h8 : a8 = b8) (h9 : a9 = b9) (h10 : a10 = b10) :
-    [a1, a2, a3, a4, a5, a6, a7, a8, a9, a10] = [b1, b2, b3, b4, b5, b6, b7, b8, b9, b10] := by
-  subst h1 h2 h3 h4 h5 h6 h7 h8 h9 h10
+    (h7 : a7 = b7) (h8 : a8 = b8) (h9 : a9 = b9) :
+    [a1, a2, a3, a4, a5, a6, a7, a8, a9] = [b1, b2, b3, b4, b5, b6, b7, b8, b9] := by
+  subst h1 h2 h3 h4 h5 h6 h7 h8 h9
   rfl
 
 theorem xmssHints_eq (hidx : sig.fields.leafIndex = e) :
     xmssHintsFields pk.fields m sig.fields = xdHints pk e m sig := by
   unfold xmssHintsFields xdHints
   simp only [hidx]
-  refine list10_congr (congrArg _ ?_) (congrArg _ ?_) (congrArg _ ?_) (congrArg _ ?_) (congrArg _ ?_)
-    (congrArg _ ?_) (congrArg _ ?_) (congrArg _ ?_) (congrArg _ ?_) (congrArg _ ?_)
+  refine list9_congr (congrArg _ ?_) (congrArg _ ?_) rfl rfl (congrArg _ ?_) (congrArg _ ?_)
+    (congrArg _ ?_) (congrArg _ ?_) rfl
   · exact congrArg₂ (fun a b ↦ claimHint a b m.bytes.toList) (pk_root_bytes pk) (pk_parameter_bytes pk)
   · exact congrArg randomizerHint (sig_randomizer_bytes sig)
-  · exact congrArg (fun L ↦ (keyStream L).2) (xdEnds_eq pk e m sig)
-  · rfl
-  · rfl
   · exact congrArg digitHints ((List.map_congr_left fun i _ ↦ xdDigit_eq pk e m sig i).trans
       (finRange_map_val chainCount fun i ↦ xDigit (xdD pk e m sig) i))
-  · exact (List.flatMap_congr fun i _ ↦ congrArg bytesCells (sig_value_bytes sig i)).trans
-      (finRange_flatMap_val chainCount fun i ↦ bytesCells (xdVal sig i))
-  · exact congrArg (fun L ↦ (keyStream L).1) (xdEnds_eq pk e m sig)
-  · exact (List.flatMap_congr fun i _ ↦ congrArg bytesCells (sig_sibling_bytes sig i)).trans
-      (finRange_flatMap_val logLifetime fun l ↦ bytesCells (xdSib sig l))
-  · rfl
+  · exact (List.map_congr_left fun i _ ↦ congrArg valueWord (sig_value_bytes sig i)).trans
+      (finRange_map_val chainCount fun i ↦ valueWord (xdVal sig i))
+  · exact congrArg keyStream (xdEnds_eq pk e m sig)
+  · exact (List.map_congr_left fun i _ ↦ congrArg valueWord (sig_sibling_bytes sig i)).trans
+      (finRange_map_val logLifetime fun l ↦ valueWord (xdSib sig l))
 
 /-! ## Lengths -/
-
-theorem length_kWalk {pre : ℕ → List UInt8} {x : List UInt8} (hx : x.length = 20) :
-    ∀ (n j : ℕ), (kWalk pre j n x).length = 20
-  | 0, _ => hx
-  | n + 1, j => by
-    rw [kWalk]
-    exact length_kWalk (length_kstep _ _) n (j + 1)
 
 theorem sig_length : sig.bytes.toList.length = 2264 := Vector.length_toList
 
@@ -181,34 +162,17 @@ theorem length_xdWalk {i : ℕ} (hi : i < 80) (k : ℕ) : (xdWalk pk e m sig i k
 theorem length_xdEnd {i : ℕ} (hi : i < 80) : (xdEnd pk e m sig i).length = 20 :=
   length_xdWalk pk e m sig hi _
 
-theorem length_flatMap_range_const {α : Type} {f : ℕ → List α} {k : ℕ} :
-    ∀ {n : ℕ}, (∀ i < n, (f i).length = k) → ((List.range n).flatMap f).length = k * n
-  | 0, _ => rfl
-  | n + 1, h => by
-    rw [List.range_succ, List.flatMap_append, List.length_append,
-      length_flatMap_range_const (fun i hi ↦ h i (by omega)), List.flatMap_singleton, h n (by omega), Nat.mul_succ]
-
-theorem length_xdEnds : (xdEnds pk e m sig).length = 1600 :=
-  length_flatMap_range_const (fun _ hi ↦ length_xdEnd pk e m sig hi)
-
-theorem ofFn_flatten_range (f : ℕ → List UInt8) (n : ℕ) :
-    (List.ofFn fun i : Fin n ↦ f i.val).flatten = (List.range n).flatMap f := by
-  rw [List.ofFn_eq_map, ← List.flatMap_def, finRange_flatMap_val]
+theorem length_xdNode (z : ℕ) : (xdNode pk e m sig z).length = 20 := by
+  cases z with
+  | zero => exact length_kHash _
+  | succ z => exact length_kstep _ _
 
 theorem xdLeaf_eq : xLeaf (xdP pk) e.val (xEnd (xdP pk) e.val (xdD pk e m sig)
     (fun i : Fin chainCount ↦ xdVal sig i.val)) = xdLeaf pk e m sig := by
-  have h : (List.ofFn fun i : Fin chainCount ↦ xEnd (xdP pk) e.val (xdD pk e m sig)
-      (fun i : Fin chainCount ↦ xdVal sig i.val) i).flatten = xdEnds pk e m sig :=
-    ofFn_flatten_range (xdEnd pk e m sig) chainCount
-  exact congrArg (fun L ↦ kHash (xLeafPre (xdP pk) e.val ++ L)) h
-
-/-- **The stream's second edge** is a word of at most two bytes, when the values are `1600` bytes. -/
-theorem keyStream_edge1 {v : List UInt8} (hv : v.length = 1600) :
-    ∃ c : List UInt8, c.length ≤ 2 ∧ (keyStream v).2.getD 1 0 = lowBytesWord c := by
-  refine ⟨(((List.replicate 82 0 ++ v.drop 40).drop (16 * ((42 + v.length - 1) / 16) + 8)).take 8), ?_, ?_⟩
-  · simp only [List.length_take, List.length_drop, List.length_append, List.length_replicate, hv]
-    omega
-  · simp only [keyStream, List.getD_cons_succ, List.getD_cons_zero]
+  have h : (List.ofFn fun i : Fin chainCount ↦ xdEnd pk e m sig i.val) = xdEnds pk e m sig := by
+    rw [List.ofFn_eq_map]
+    exact finRange_map_val chainCount (xdEnd pk e m sig)
+  exact congrArg (fun L : List (List UInt8) ↦ kHash (xLeafPre (xdP pk) e.val ++ L.flatten)) h
 
 /-- **A verifying signature**: the digest is a codeword and the path folds the leaf into the root. -/
 theorem xd_check (hv : verifyWithKeccak pk m sig = true) (hidx : sig.fields.leafIndex = e) :

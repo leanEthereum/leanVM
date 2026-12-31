@@ -74,30 +74,30 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- `verify_tables_loop0`'s atoms, `sumcheck_round4` inlined on the record `rounds·x^3` (value `7`):
 the record's cursor (`8`), claim (`9`) and pointer (`10`), the three words read and packed (`fsNextT`),
-the pointer's five state cells (`stLoadT`), the third word's tail run, the padding run, the
-permutation, its challenge (`challengeT`), its address stored as the next record's pointer. -/
+the pointer's five state cells (`stLoadT`), the padding run, the permutation, its challenge
+(`challengeT`), its address stored as the next record's pointer. -/
 def l10Atoms : List Stmt :=
   [.atom (.mul (.n 5) (.n 0) (.n 0)), .atom (.mul (.n 6) (.n 5) (.n 0)), .atom (.mul (.n 7) (.n 2) (.n 6)),
     .atom (.load (.n 8) (.n 7) 1), .atom (.load (.n 9) (.n 7) 2), .atom (.load (.n 10) (.n 7) 0)] ⧺
   fsNextT (.n 8) 0 11 ⧺ fsNextT (.n 8) 1 20 ⧺ fsNextT (.n 8) 2 29 ⧺
-  stLoadT (.n 10) 38 ⧺ tail3T (.n 35) (.n 37) 43 ⧺ padRunT 47 ⧺
-  [permA (rateIns 3 [.n 17, .n 19, .n 26, .n 28, .n 35, .n 37] 43 ++ vRun 38 5) (vRun 52 13) 48] ⧺
-  challengeT (.n 52) (.n 53) 65 ⧺
-  [addrT 68 (vRun 52 13), .atom (.load (.n 68) (.n 7) 3),
-    .atom (.const (.n 69) (word 1 0)), .atom (.add (.n 70) (.n 69) (.n 67)), .atom (.mul (.n 71) (.n 70) (.n 29)),
-    .atom (.add (.n 72) (.n 20) (.n 71)), .atom (.mul (.n 73) (.n 70) (.n 72)), .atom (.add (.n 74) (.n 9) (.n 73)),
-    .atom (.mul (.n 75) (.n 67) (.n 74)), .atom (.add (.n 76) (.n 11) (.n 75)),
-    .atom (.mul (.n 77) (.n 3) (.n 0)), .atom (.load (.n 67) (.n 77) 0),
-    .atom (.const (.n 78) (word 8 0)), .atom (.mul (.n 79) (.n 8) (.n 78)),
-    .atom (.load (.n 79) (.n 7) 4), .atom (.load (.n 76) (.n 7) 5),
-    .atom (.mul (.n 80) (.n 4) (.n 0)), .atom (.load (.n 81) (.n 80) 0), .atom (.mul (.n 82) (.n 81) (.n 67)),
-    .atom (.mul (.n 83) (.n 4) (.n 0)), .atom (.load (.n 82) (.n 83) 1),
-    .atom (.const (.n 84) (word 2 0)), .atom (.mul (.n 85) (.n 0) (.n 84)), .atom (.add (.n 86) (.n 85) (.n 1)),
-    .atom (.const (.n 87) (word 2 0)), .atom (.mul (.n 88) (.n 0) (.n 87))]
+  stLoadT (.n 10) 38 ⧺ padRunT 43 ⧺
+  [permA (rateIns 3 [.n 17, .n 19, .n 26, .n 28, .n 35, .n 37] 44 ++ vRun 38 5) (vRun 48 13)] ⧺
+  challengeT (.n 48) (.n 49) 61 ⧺
+  [addrT 64 (vRun 48 13), .atom (.load (.n 64) (.n 7) 3),
+    .atom (.const (.n 65) (word 1 0)), .atom (.add (.n 66) (.n 65) (.n 63)), .atom (.mul (.n 67) (.n 66) (.n 29)),
+    .atom (.add (.n 68) (.n 20) (.n 67)), .atom (.mul (.n 69) (.n 66) (.n 68)), .atom (.add (.n 70) (.n 9) (.n 69)),
+    .atom (.mul (.n 71) (.n 63) (.n 70)), .atom (.add (.n 72) (.n 11) (.n 71)),
+    .atom (.mul (.n 73) (.n 3) (.n 0)), .atom (.load (.n 63) (.n 73) 0),
+    .atom (.const (.n 74) (word 8 0)), .atom (.mul (.n 75) (.n 8) (.n 74)),
+    .atom (.load (.n 75) (.n 7) 4), .atom (.load (.n 72) (.n 7) 5),
+    .atom (.mul (.n 76) (.n 4) (.n 0)), .atom (.load (.n 77) (.n 76) 0), .atom (.mul (.n 78) (.n 77) (.n 63)),
+    .atom (.mul (.n 79) (.n 4) (.n 0)), .atom (.load (.n 78) (.n 79) 1),
+    .atom (.const (.n 80) (word 2 0)), .atom (.mul (.n 81) (.n 0) (.n 80)), .atom (.add (.n 82) (.n 81) (.n 1)),
+    .atom (.const (.n 83) (word 2 0)), .atom (.mul (.n 84) (.n 0) (.n 83))]
 
 /-- `verify_tables_loop0`'s body: its atoms, the next iteration, the return. -/
 def l10Body : List Stmt :=
-  l10Atoms ⧺ [.callIf (.n 86) fn_idx% «verify_tables_loop0» [.n 88, .n 1, .n 2, .n 3, .n 4], .ret []]
+  l10Atoms ⧺ [.callIf (.n 82) fn_idx% «verify_tables_loop0» [.n 84, .n 1, .n 2, .n 3, .n 4], .ret []]
 
 theorem l10_atomsB : l10Atoms.all (fun s ↦ match s with | .atom _ => true | _ => false) = true := by
   decide +kernel
@@ -141,33 +141,31 @@ theorem l10_step {rd : Reader} {N rounds rkb cprod : E} (d : ℕ) (x : E)
   simp only [List.cons.injEq, and_true] at hpar
   obtain ⟨e0, e1, e2, e3, e4⟩ := hpar
   rw [hb, l10Body, l10Atoms] at hbody
-  simp only [holdsList_append, holds_fsNextT, holds_stLoadT, holds_tail3T, holds_padRunT,
+  simp only [holdsList_append, holds_fsNextT, holds_stLoadT, holds_padRunT,
     holds_challengeT, Stmt.HoldsList, Stmt.Holds, permA, addrT] at hbody
-  obtain ⟨m5, m6, m7, l8, l9, l10, ⟨f0, p0⟩, ⟨f1, p1⟩, ⟨f2, p2⟩, hst, ht3, hpad, hk, hc, ha, hrec,
-    c69, a70, m71, a72, m73, a74, m75, a76, m77, lrk, c78, m79, lnc, lncl, m80, lcp, m82, m83, lcp1,
-    c84, m85, a86, c87, m88, -, hcall, -⟩ := hbody
-  simp only [Atom.Holds] at m5 m6 m7 l8 l9 l10 hrec c69 a70 m71 a72 m73 a74 m75 a76 m77 lrk c78 m79
-  simp only [Atom.Holds] at lnc lncl m80 lcp m82 m83 lcp1 c84 m85 a86 c87 m88
+  obtain ⟨m5, m6, m7, l8, l9, l10, ⟨f0, p0⟩, ⟨f1, p1⟩, ⟨f2, p2⟩, hst, hpad, hk, hc, ha, hrec,
+    c65, a66, m67, a68, m69, a70, m71, a72, m73, lrk, c74, m75, lnc, lncl, m76, lcp, m78, m79, lcp1,
+    c80, m81, a82, c83, m84, -, hcall, -⟩ := hbody
+  simp only [Atom.Holds] at m5 m6 m7 l8 l9 l10 hrec c65 a66 m67 a68 m69 a70 m71 a72 m73 lrk c74 m75
+  simp only [Atom.Holds] at lnc lncl m76 lcp m78 m79 lcp1 c80 m81 a82 c83 m84
   -- the permutation: its words are `KECCAK` cells, its output the next state
-  have hz : σ (.n 48) = 0 ∧ σ (.n (48 + 1)) = 0 := ⟨hpad.2.1, hpad.2.2.1⟩
-  rw [holds_keccak_permA (by simp [rateIns]) (by simp) hz] at hk
+  rw [holds_keccak_fs (by simp [rateIns]) (by simp)] at hk
   obtain ⟨hlimb, hout⟩ := hk
-  have hl : ∀ i (hi : i < 13), (σ ((rateIns 3 [.n 17, .n 19, .n 26, .n 28, .n 35, .n 37] 43 ++
+  have hl : ∀ i (hi : i < 13), (σ ((rateIns 3 [.n 17, .n 19, .n 26, .n 28, .n 35, .n 37] 44 ++
       vRun 38 5)[i]'(by simp [rateIns]; omega))).limb 2 = 0 := fun i hi ↦ hlimb ⟨i, hi⟩
   have z17 := hl 0 (by omega)
   have z26 := hl 2 (by omega)
-  have z43 := hl 4 (by omega)
+  have z35 := hl 4 (by omega)
   simp only [rateIns, List.cons_append, List.nil_append, List.take, vRun, List.getElem_cons_zero,
-    List.getElem_cons_succ] at z17 z26 z43
-  rw [ht3.1] at z43
+    List.getElem_cons_succ] at z17 z26 z35
   have c0 := fsPackT_cells p0 z17
   have c1 := fsPackT_cells p1 z26
-  have c2 := fsPackT_cells p2 z43
+  have c2 := fsPackT_cells p2 z35
   set ws : List E := [σ (.n 38), σ (.n 39), σ (.n 40), σ (.n 41), σ (.n 42)] with hws
-  have hrate : (rateIns 3 [.n 17, .n 19, .n 26, .n 28, .n 35, .n 37] 43 ++ vRun 38 5).map σ =
+  have hrate : (rateIns 3 [.n 17, .n 19, .n 26, .n 28, .n 35, .n 37] 44 ++ vRun 38 5).map σ =
       rateOf [(σ (.n 11), dsObserve), (σ (.n 20), dsObserve), (σ (.n 29), dsObserve)] ++ ws := by
-    rw [List.map_append, rateIns_words_three (ps := [(σ (.n 11), dsObserve), (σ (.n 20), dsObserve),
-      (σ (.n 29), dsObserve)]) rfl ht3 (by
+    rw [List.map_append, rateIns_words (ps := [(σ (.n 11), dsObserve), (σ (.n 20), dsObserve),
+      (σ (.n 29), dsObserve)]) (by simp) hpad.2.1 (by
         simp only [pendCells, List.flatMap_cons, List.flatMap_nil, List.cons_append, List.nil_append,
           ← c0, ← c1, ← c2]
         rfl)]
@@ -191,15 +189,15 @@ theorem l10_step {rd : Reader} {N rounds rkb cprod : E} (d : ℕ) (x : E)
     rw [Fs.ofWords, absorbAll_short _ _ _ (by simp)]
     rfl
   have hch := runOf_challenge hrun hc
-  have hch67 : σ (.n 67) = challengeOf (⟨ofCap ws, [(σ (.n 11), dsObserve), (σ (.n 20), dsObserve),
+  have hch63 : σ (.n 63) = challengeOf (⟨ofCap ws, [(σ (.n 11), dsObserve), (σ (.n 20), dsObserve),
       (σ (.n 29), dsObserve)]⟩ : Fs).perm := hch
   have hstate := addrT_stateAt (by simp) ha hrun
   rw [e0] at m5 m6
   rw [e2] at m7
   rw [m6, m5, show x * x * x = x ^ 3 by ring] at m7
   rw [m7] at l8 l9 l10 hrec lncl lnc
-  refine ⟨⟨σ (.n 8), σ (.n 9), σ (.n 79), σ (.n 76), σ (.n 67), l8, l9, ?_, ?_, lncl, ?_,
-    σ (.n 81), ?_, ?_⟩, fun hne ↦ ?_⟩
+  refine ⟨⟨σ (.n 8), σ (.n 9), σ (.n 75), σ (.n 72), σ (.n 63), l8, l9, ?_, ?_, lncl, ?_,
+    σ (.n 77), ?_, ?_⟩, fun hne ↦ ?_⟩
   · simp only [MeaningSumcheckRound4]
     refine ⟨σ (.n 10), σ (.n 11), σ (.n 20), σ (.n 29), l10, fun k hk ↦ ?_, ws, hcap, ?_⟩
     · simp only [List.length_cons, List.length_nil] at hk
@@ -208,19 +206,19 @@ theorem l10_step {rd : Reader} {N rounds rkb cprod : E} (d : ℕ) (x : E)
       · exact f1
       · exact f2
     · rw [hsq]
-      refine ⟨σ (.n 68), hstate, hrec, ?_⟩
-      have h76 : σ (.n 76) = σ (.n 11) + σ (.n 67) * (σ (.n 9) + (1 + σ (.n 67)) *
-          (σ (.n 20) + (1 + σ (.n 67)) * σ (.n 29))) := by
-        rw [a76, m75, a74, m73, a72, m71, a70, c69, word_one]
-      rw [m79, c78, word_eight, h76, round4_eval, hch67]
+      refine ⟨σ (.n 64), hstate, hrec, ?_⟩
+      have h72 : σ (.n 72) = σ (.n 11) + σ (.n 63) * (σ (.n 9) + (1 + σ (.n 63)) *
+          (σ (.n 20) + (1 + σ (.n 63)) * σ (.n 29))) := by
+        rw [a72, m71, a70, m69, a68, m67, a66, c65, word_one]
+      rw [m75, c74, word_eight, h72, round4_eval, hch63]
   · exact lnc
-  · rw [m77, e3, e0] at lrk; exact lrk
-  · rw [m80, e4, e0] at lcp; exact lcp
-  · rw [m83, e4, e0, m82] at lcp1; exact lcp1
-  · have e86 : σ (.n 86) = x * gen + N := by rw [a86, m85, c84, e0, e1, B1.word_gen]
-    have e88 : σ (.n 88) = x * gen := by rw [m88, c87, e0, B1.word_gen]
-    have := hcall (by rw [e86]; exact hne)
-    simpa only [List.map_cons, List.map_nil, e88, e1, e2, e3, e4] using this
+  · rw [m73, e3, e0] at lrk; exact lrk
+  · rw [m76, e4, e0] at lcp; exact lcp
+  · rw [m79, e4, e0, m78] at lcp1; exact lcp1
+  · have e82 : σ (.n 82) = x * gen + N := by rw [a82, m81, c80, e0, e1, B1.word_gen]
+    have e84 : σ (.n 84) = x * gen := by rw [m84, c83, e0, B1.word_gen]
+    have := hcall (by rw [e82]; exact hne)
+    simpa only [List.map_cons, List.map_nil, e84, e1, e2, e3, e4] using this
 
 end
 end LeanVM.Guest.B1.Tables

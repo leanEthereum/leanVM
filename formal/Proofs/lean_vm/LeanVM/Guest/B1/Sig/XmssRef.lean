@@ -170,7 +170,7 @@ def xGroups : List (Cmd XName) :=
 
 /-- **The one-time key's blocks** (`stream_hash`) over the eighty chain ends: the leaf, `cur[0]`. -/
 def xKey : List (Cmd XName) :=
-  streamHash xC0 xTpk xSt (fun j => .v (.state j)) (.v (.cur 0)) (guest_const% V_CHAINS)
+  streamHash xC0 xTpk xSt (fun j => .v (.state j)) (.v (.cur 0)) (guest_const% V)
 
 /-! ## The path -/
 

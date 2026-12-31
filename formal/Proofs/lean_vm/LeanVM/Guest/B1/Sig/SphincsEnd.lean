@@ -64,10 +64,10 @@ theorem sp_verify (hs : Cmd.SatList rd ρ sphincsRef) {ρl : ℕ → LName → E
     (spMsg (spHint ρ)).bytes.toList (spSigOf ρ ρl).bytes.toList) = true
   rw [spSigOf_bytes, spSigBytes_eq, spPk_bytes, spMsg_bytes]
   have hlay : ∀ l < 3, ∀ root, Id.run (Sphincs.OverPermutation.climb (m := Id) (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600
-      (spHint ρ).pBytes l (Sphincs.position index l).1) (slotValue (ρ (.leaf l 0)) (ρ (.leaf l 1)))
+      (spHint ρ).pBytes l (Sphincs.position index l).1) (wordValue (ρ (.leaf l)))
       (Sphincs.position index l).2 (Sphincs.OverPermutation.chunks (spPathBytes ρ l) HashSig.valueBytes)) = root →
       Id.run (Sphincs.OverPermutation.verifyLayer (m := Id) keccakF1600 (spHint ρ).pBytes index l
-        (slotValue (ρ (.signed l 0)) (ρ (.signed l 1))) (spLayerBytes ρ ρl l)) = some root :=
+        (wordValue (ρ (.signed l))) (spLayerBytes ρ ρl l)) = some root :=
     fun l hl root hc => verifyLayer_of keccakF1600 (hctr l) (hch l) (hp.wots l hl) hc
   have h0 : (spLayerBytes ρ ρl 0).length = 4 + Sphincs.chainCount * HashSig.valueBytes + 5 * HashSig.valueBytes :=
     length_spLayerBytes ρ ρl 0
@@ -84,24 +84,24 @@ theorem sp_verify (hs : Cmd.SatList rd ρ sphincsRef) {ρl : ℕ → LName → E
   have hF : Id.run (Sphincs.OverPermutation.forsPublicKeyFromSignature (m := Id) keccakF1600
       (((spHint ρ).pBytes ++ (spHint ρ).rootBytes).take HashSig.valueBytes) (Sphincs.position index 0).1
       (Sphincs.position index 0).2 indices (spForsBytes ρ)) =
-      slotValue (ρ (.signed 0 0)) (ρ (.signed 0 1)) := by
+      wordValue (ρ (.signed 0)) := by
     rw [t]
     exact hp.fors
   have l0 : Id.run (Sphincs.OverPermutation.verifyLayer (m := Id) keccakF1600
       (((spHint ρ).pBytes ++ (spHint ρ).rootBytes).take HashSig.valueBytes) index 0
-      (slotValue (ρ (.signed 0 0)) (ρ (.signed 0 1))) (spLayerBytes ρ ρl 0)) =
-      some (slotValue (ρ (.signed 1 0)) (ρ (.signed 1 1))) := by
+      (wordValue (ρ (.signed 0))) (spLayerBytes ρ ρl 0)) =
+      some (wordValue (ρ (.signed 1))) := by
     rw [t]
     exact hlay 0 (by omega) _ (hp.low 0 (by omega))
   have l1 : Id.run (Sphincs.OverPermutation.verifyLayer (m := Id) keccakF1600
       (((spHint ρ).pBytes ++ (spHint ρ).rootBytes).take HashSig.valueBytes) index 1
-      (slotValue (ρ (.signed 1 0)) (ρ (.signed 1 1))) (spLayerBytes ρ ρl 1)) =
-      some (slotValue (ρ (.signed 2 0)) (ρ (.signed 2 1))) := by
+      (wordValue (ρ (.signed 1))) (spLayerBytes ρ ρl 1)) =
+      some (wordValue (ρ (.signed 2))) := by
     rw [t]
     exact hlay 1 (by omega) _ (hp.low 1 (by omega))
   have l2 : Id.run (Sphincs.OverPermutation.verifyLayer (m := Id) keccakF1600
       (((spHint ρ).pBytes ++ (spHint ρ).rootBytes).take HashSig.valueBytes) index 2
-      (slotValue (ρ (.signed 2 0)) (ρ (.signed 2 1))) (spLayerBytes ρ ρl 2)) =
+      (wordValue (ρ (.signed 2))) (spLayerBytes ρ ρl 2)) =
       some (((spHint ρ).pBytes ++ (spHint ρ).rootBytes).drop HashSig.valueBytes) := by
     rw [t, d]
     exact hlay 2 (by omega) _ hp.top

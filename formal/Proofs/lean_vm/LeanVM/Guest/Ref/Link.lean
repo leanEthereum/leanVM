@@ -311,11 +311,11 @@ theorem Map.define_def (m : Map X) (K : Nat) (d : V) (t : Tm X) : m.define K d t
   cases vEqb d (.n d.idx) <;> cases (m.h d).eqb t <;> rfl
 
 /-- What a `keccak` of 64 bytes reads after its four message cells: the padding's `0x01`, zeros,
-the last rate byte's `0x80`, the zero capacity and the zero slots (`hash2Ins`). -/
+the last rate byte's `0x80` and the zero capacity (`hash2Ins`). -/
 def pad64 : List (Tm X) :=
   [.const (word 1 0), .const (word 0 0), .const (word 0 0), .const (word 0 0),
     .const (word 9223372036854775808 0), .const (word 0 0), .const (word 0 0), .const (word 0 0),
-    .const (word 0 0), .const (word 0 0), .const (word 0 0), .const (word 0 0), .const (word 0 0)]
+    .const (word 0 0)]
 
 /-- Define `d` as `t`; or, `d` known or an owner, answer the command `a == t'` with `a` its term
 and `t'` the term `t`. -/
@@ -678,7 +678,7 @@ def LinkedC [Coded X] (f : Fn) (r : Func X) : Bool := (infer f r).checkC f r
 
 /-! ## One `KECCAK` of 64 bytes -/
 
-/-- **A `KECCAK` of four cells, the 64-byte padding, the zero capacity and the zero slots, into two
+/-- **A `KECCAK` of four cells, the 64-byte padding and the zero capacity, into two
 cells**, is `Cmd.hash2`'s relation. -/
 theorem keccak_pair_iff {rd : Reader} {σ : Val} {ins : List V} {o0 o1 : V} {a0 a1 b0 b1 : E}
     (hins : ins.map σ = hash2Ins a0 a1 b0 b1) :
@@ -1178,8 +1178,8 @@ private theorem Map.dispArms_bwd {ρ : X → E} {K : Nat} {args rets : List V} :
       exact ⟨by simpa using hj', hc⟩
 
 omit [DecidableEq X] in
-/-- The words of a `KECCAK` of four cells, the 64-byte padding, the zero capacity and the zero
-slots into two, split. -/
+/-- The words of a `KECCAK` of four cells, the 64-byte padding and the zero capacity into two,
+split. -/
 private theorem pair_words {ins : List V} {o0 o1 : V} {f : V → E} {l0 l1 r0 r1 t0 t1 : Tm X}
     {ρ : X → E}
     (e : (ins ++ [o0, o1]).map f = ([l0, l1, r0, r1] ++ pad64 ++ [t0, t1]).map (Tm.eval ρ)) :
