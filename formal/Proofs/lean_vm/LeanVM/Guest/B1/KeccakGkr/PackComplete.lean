@@ -129,13 +129,13 @@ theorem packRound_mem {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap : List
   · exact Or.inl (Or.inr hs)
 
 /-- **A round, completely**: on a valuation satisfying the round's equations, its `pre` holding,
-its coordinate and two words in memory (not stores), its capacity values `T`'s, its zero cells
+its coordinate and two words in memory (not stores), its capacity values `T`'s, the padding run's
 zero and its challenge's slot (a store) holding the honest challenge, every atom of the round
 holds, and its challenge, next claim and output run are `eqRound`'s. -/
 theorem packRound_complete {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap : List V} {z : ℕ}
     {cl : V} (hbc : b + 18 < c)
     (hg : ∀ s ∈ packRoundT pp cu pt q b c pre cap z cl, GoodS rd S w σ s)
-    (hpre : ∀ a, Stmt.atom a ∈ pre → a.Holds rd σ) (hz : ∀ j < 4, σ (.n (z + j)) = 0)
+    (hpre : ∀ a, Stmt.atom a ∈ pre → a.Holds rd σ) (hz : σ (.n z) = 0)
     {T : KeccakState} (hcap : CapV σ cap T)
     (s1 : Atom.load (.n b) pp q ∉ S) (s2 : Atom.load (.n (b + 1)) cu (2 * q) ∉ S)
     (s3 : Atom.load (.n (b + 10)) cu (2 * q + 1) ∉ S) (s4 : Atom.load (.n (c + 15)) pt q ∈ S)
@@ -160,28 +160,19 @@ theorem packRound_complete {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap :
     fun s hs ↦ hg s (m1 s (List.mem_cons_of_mem _ hs))
   have c2 := fsPack_cells_limb2 (x := .n (b + 10)) (b := b + 11) (t := dsObserve) (by simp)
     fun s hs ↦ hg s (m2 s (List.mem_cons_of_mem _ hs))
-  have hcl5 : cap.length = 5 := hcap.length
-  have hins : ∀ v ∈ rate2 b z ++ cap, (σ v).limb 2 = 0 := by
+  have hins : ∀ v ∈ rate2 b z, (σ v).limb 2 = 0 := by
     intro v hv
-    rcases List.mem_append.mp hv with hv | hv
-    · simp only [rate2, rateIns, List.take, List.cons_append, List.nil_append, List.mem_cons,
-        List.not_mem_nil, or_false] at hv
-      rcases hv with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact c1.1
-      · exact c1.2
-      · exact c2.1
-      · exact c2.2
-      · exact zero_limb2 (by simpa using hz 0 (by omega))
-      · exact zero_limb2 (hz 1 (by omega))
-      · exact zero_limb2 (hz 2 (by omega))
-      · exact zero_limb2 (hz 3 (by omega))
-    · exact capV_limb2 hcap v hv
+    rcases mem_rateIns hv with h | rfl
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+      rcases h with rfl | rfl | rfl | rfl
+      exacts [c1.1, c1.2, c2.1, c2.2]
+    · exact zero_limb2 hz
   -- the permutation
-  have gk : Good rd S w σ (.keccak (rate2 b z ++ cap ++ zeroSlots z) (vRun c 13) fsFlags) :=
-    hg (.atom (.keccak (rate2 b z ++ cap ++ zeroSlots z) (vRun c 13) fsFlags))
+  have gk : Good rd S w σ (.keccak (rate2 b z ++ cap) (vRun c 13) fsFlags) :=
+    hg (.atom (.keccak (rate2 b z ++ cap) (vRun c 13) fsFlags))
       (by simp [packRoundT, permA])
-  have hk := keccakA_complete (by simp [rate2, rateIns, hcl5]) (by simp) gk
-    ⟨hz 0 (by omega), hz 1 (by omega)⟩ hins
+  have hk := keccakA_complete (by simp [rate2, rateIns, hcap.length]) (by simp) gk
+    (evenCells_of (by simp [rate2, rateIns]) hins hcap)
   -- `challenge_from_state`
   have gc : ∀ x, Stmt.atom x ∈ challengeT (.n c) (.n (c + 1)) (c + 13) → Good rd S w σ x :=
     fun x hx ↦ hg (.atom x) (m4 _ hx)
@@ -347,10 +338,8 @@ theorem pack8Block_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 363 =
   have ecap : ∀ j < 5, σ (.n (36 + j)) = (capOf T).getD j 0 := fun j hj ↦
     load_val (w := w) (g0 (.atom (.load (.n (36 + j)) (.n 14) (8 + j)))
       (by interval_cases j <;> simp [pkPre, stLoadT])) (pack8S_head j hj) (hload j hj)
-  have hz : ∀ j < 4, σ (.n (42 + j)) = 0 := by
-    intro j hj
-    have := g0 (.atom (.const (.n (42 + j)) 0)) (by interval_cases j <;> simp [pkPre, padRunT])
-    simpa [GoodS, Good] using this
+  have hz : σ (.n 42) = 0 := by
+    simpa [GoodS, Good] using g0 (.atom (.const (.n 42) 0)) (by simp [pkPre, padRunT])
   have gP : ∀ a, Stmt.atom a ∈ pkPre 0 → Good rd pack8S w σ a := fun a ha ↦ g0 (.atom a) ha
   have hpre : ∀ k < 8, ∀ a, Stmt.atom a ∈ pkPre k → a.Holds rd σ := by
     intro k _ a ha
@@ -557,29 +546,18 @@ theorem packRemBlock_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 56 
     have hj : j < 5 := by simpa using h1
     simp only [List.getElem_map, getElem_vRun]
     rw [ecap j hj, List.getD_eq_getElem _ _ h2]
-  have hz : ∀ j < 4, σ (.n (34 + j)) = 0 := by
-    intro j hj
-    have := gA (.const (.n (34 + j)) 0) (by interval_cases j <;> simp [packRemPre, padRunT])
-    simpa [Good] using this
-  have hins : ∀ v ∈ rate2 9 34 ++ vRun 28 5, (σ v).limb 2 = 0 := by
+  have hz : σ (.n 34) = 0 := gA (.const (.n 34) 0) (by simp [packRemPre, padRunT])
+  have hins : ∀ v ∈ rate2 9 34, (σ v).limb 2 = 0 := by
     intro v hv
-    rcases List.mem_append.mp hv with hv | hv
-    · simp only [rate2, rateIns, List.take, List.cons_append, List.nil_append, List.mem_cons,
-        List.not_mem_nil, or_false] at hv
-      rcases hv with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact c1.1
-      · exact c1.2
-      · exact c2.1
-      · exact c2.2
-      · exact zero_limb2 (by simpa using hz 0 (by omega))
-      · exact zero_limb2 (hz 1 (by omega))
-      · exact zero_limb2 (hz 2 (by omega))
-      · exact zero_limb2 (hz 3 (by omega))
-    · exact capV_limb2 hcap v hv
-  have gk : Good rd packRemS w σ (.keccak (rate2 9 34 ++ vRun 28 5 ++ zeroSlots 34) (vRun 38 13)
+    rcases mem_rateIns hv with h | rfl
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+      rcases h with rfl | rfl | rfl | rfl
+      exacts [c1.1, c1.2, c2.1, c2.2]
+    · exact zero_limb2 hz
+  have gk : Good rd packRemS w σ (.keccak (rate2 9 34 ++ vRun 28 5) (vRun 38 13)
       fsFlags) := gA _ (by simp [packRemPre, permA])
   have hk := keccakA_complete (by simp [rate2, rateIns]) (by simp) gk
-    ⟨hz 0 (by omega), hz 1 (by omega)⟩ hins
+    (evenCells_of (by simp [rate2, rateIns]) hins hcap)
   have HC : ∀ a, Stmt.atom a ∈ challengeT (.n 38) (.n 39) 51 → a.Holds rd σ := by
     intro a ha
     have hm := mc _ ha

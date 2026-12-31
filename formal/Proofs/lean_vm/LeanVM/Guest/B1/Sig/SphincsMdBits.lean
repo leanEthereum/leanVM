@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SpIndex
+public import LeanVM.Guest.B1.Sig.SphincsDigest
 public import LeanVM.Guest.B1.Sig.Addr
 public import LeanVM.Guest.B1.Sig.IfaceBase
 public import LeanVM.Guest.B1.Sig.ClaimHint
@@ -44,15 +45,7 @@ open LeanVM.Core.Value.Keccak (cellBytes)
 
 variable {rd : Reader} {ρ : SphName → E}
 
-/-! ## The reference commands' parts -/
-
-/-- The reference commands' parts. -/
-theorem sp_ref_parts (hs : Cmd.SatList rd ρ sphincsRef) :
-    Cmd.SatList rd ρ spPrologue ∧ (∀ ch < spTrees, Cmd.SatList rd ρ (spForsTree ch)) ∧
-      Cmd.SatList rd ρ spForsKey ∧ Cmd.SatList rd ρ spLayers ∧ Cmd.SatList rd ρ spDigest := by
-  simp only [sphincsRef, Cmd.satList_append, Cmd.satList_unroll] at hs
-  obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := hs
-  exact ⟨h1, fun ch hch => h2 ch (Nat.zero_le _) hch, h3, h4, h5⟩
+/-! ## A FORS tree's dispatches -/
 
 /-- **A FORS tree's dispatches**: their arms, the low half's rows and accumulators, the high half's
 rows and pins, and its accumulator. -/
@@ -265,13 +258,6 @@ theorem sp_byte_n {X : Type} {rd : Reader} {ρ : X → E} (hr : ImageReader rd)
   rw [← hx]
   exact h2
 
-/-- `junk[0]`'s `range_row`: a word of `K` below `2^32`. -/
-theorem sp_junk0 (h : Cmd.SatList rd ρ spRangeRows) : ∃ n < 2 ^ 32, ρ (.junk 0) = word n 0 := by
-  simp only [spRangeRows, Cmd.satList_cons, Cmd.satList_nil, and_true] at h
-  obtain ⟨-, -, -, h3⟩ := h
-  obtain ⟨ht, ⟨-, -, -, hu⟩, -⟩ := (valRow_iff (thFlags_val 0)).mp h3.2.2
-  exact slotTail_word hu (ht 16)
-
 /-- **The hinted bits**: `junk[0]` is a word of `K` below `2^32` and the loads `tmp[1..4]` read the
 bytes `junk[1..4]` spell, below `256`, `64`, `128`, `8`. -/
 theorem sp_junks (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader rd) (hb : ByteBits rd (ρ .bb)) :
@@ -281,7 +267,7 @@ theorem sp_junks (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader rd) (hb :
   obtain ⟨hpro, -, -, -, hdig⟩ := sp_ref_parts hs
   simp only [spPrologue, Cmd.satList_append, Cmd.satList_unroll, Cmd.satList_cons, Cmd.satList_nil,
     and_true] at hpro
-  obtain ⟨⟨⟨⟨⟨⟨-, hrows⟩, hjr⟩, -⟩, -⟩, -⟩, -⟩ := hpro
+  obtain ⟨⟨⟨⟨⟨-, hjr⟩, -⟩, -⟩, -⟩, -⟩ := hpro
   simp only [spJunkRanges, Cmd.satList_cons, Cmd.satList_nil, and_true] at hjr
   obtain ⟨r1, r2, r3, r4⟩ := hjr
   simp only [spDigest, spJunkByte, Cmd.satList_cons, Cmd.satList_nil, and_true] at hdig
@@ -291,7 +277,7 @@ theorem sp_junks (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader rd) (hb :
   obtain ⟨n2, e2⟩ := sp_byte_n (n := 64) hr hb' (by omega) (by omega) spBound64_eq r2 l2
   obtain ⟨n3, e3⟩ := sp_byte_n (n := 128) hr hb' (by omega) (by omega) spBound128_eq r3 l3
   obtain ⟨n4, e4⟩ := sp_byte_n (n := 8) hr hb' (by omega) (by omega) spBound8_eq r4 l4
-  obtain ⟨n0, h0, e0⟩ := sp_junk0 hrows
+  obtain ⟨n0, h0, e0⟩ := (sp_range_words hs).2.2.1
   exact ⟨_, _, _, _, n0, n1, n2, n3, n4, h0, e1, e2, e3, e4, e0⟩
 
 /-! ## The digest's cells -/

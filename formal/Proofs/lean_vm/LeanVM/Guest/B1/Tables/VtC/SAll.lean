@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Tables.VtC.SP2
+import LeanVM.Guest.LitRef
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
 import Mathlib.Data.List.GetD
@@ -67,10 +68,10 @@ theorem vtS_complete (hl : args.length = 16) (hlow : LowDefB 14 rd) {lm : ℕ} (
     (∀ s ∈ (vtPre.drop 0).take (pos% «verify_tables» "block_index_mle"), VSH (coreProgram.Rel rd) rd σv s) ∧
       (∀ i < 8, σv (.n ((val% «verify_tables» "kb[0]") + i)) = gen ^ ([0, lm] ++ vtTauList τ).getD i 0) ∧
       (∀ i < 4, σv (.n ((val% «verify_tables» "group_key") + i)) = w ((val% «verify_tables» "group_key") + i)) ∧
-      (∀ x < 60, σv (.n (vtBoffV x)) =
-        gen ^ (stackOffsets ((List.range 60).map (vtKap lm τ))).1.getD x 0) ∧
-      (∀ x < 49, σv (.n (vtBoffV (120 + x))) =
-        gen ^ (stackOffsets ((List.range 49).map fun c ↦ vtKap lm τ (120 + c))).1.getD x 0) ∧
+      (∀ x < lit% nSideBlocks, σv (.n (vtBoffV x)) =
+        gen ^ (stackOffsets ((List.range lit% nSideBlocks).map (vtKap lm τ))).1.getD x 0) ∧
+      (∀ x < lit% nCountBlocks, σv (.n (vtBoffV (lit% countBlock0 + x))) =
+        gen ^ (stackOffsets ((List.range lit% nCountBlocks).map fun c ↦ vtKap lm τ (lit% countBlock0 + c))).1.getD x 0) ∧
       (∀ t < 6, σv (.n (vtPadV t)) = paddingWeight (point.take (τ t)) (n t)) ∧
       (∀ t < 6, σv (.n (vtShLen t)) = gen ^ (point.length - τ t)) ∧
       σv (.n (val% «verify_tables» "zeta1")) = w (val% «verify_tables» "zeta1") ∧

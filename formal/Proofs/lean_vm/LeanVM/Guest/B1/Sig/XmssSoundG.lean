@@ -160,8 +160,10 @@ def xChainVal (ρ : XName → E) (i d : ℕ) : List UInt8 :=
   if d = 3 then xChainEnd ρ i else wordValue (ρ (.start i))
 
 theorem length_xChainVal (ρ : XName → E) (i d : ℕ) : (xChainVal ρ i d).length = 20 := by
-  unfold xChainVal xChainEnd
-  split <;> simp
+  unfold xChainVal
+  split
+  · exact length_streamValue _ _
+  · exact length_wordValue _
 
 variable {h : Hint} {rn e : ℕ}
 

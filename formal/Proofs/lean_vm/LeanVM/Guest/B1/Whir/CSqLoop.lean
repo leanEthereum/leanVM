@@ -34,6 +34,7 @@ namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Core.Value.Keccak (cellsOfState)
 
 @[expose] public section
 
@@ -221,14 +222,10 @@ theorem sqIterC'_holds (lv : OsLv) (hpw : digitsVal (osPowDigits (192 / lv.depth
     rateIns_words (ps := []) (rate := ([] : List ℕ).map V.n) (z := 13) (by simp)
       (PadRunOk.zero (by simpa using hpad) (by omega)) (by simp [pendCells])
   have hperm : StmtOk (fun _ _ _ ↦ True) rd σ (osPerm 0 [] 13 7 17) := by
-    rw [osPerm, permA, stmtOk_atom,
-      holds_keccak_fs (by simp [rateIns, osRun]) (by simp [osRun])]
+    rw [osPerm, permA, stmtOk_atom]
     have hin : (rateIns 0 (([] : List ℕ).map V.n) 13 ++ osRun 7 5).map σ = rateOf [] ++ capOf S := by
       rw [List.map_append, hrate, hcapm]
-    refine ⟨tops_of_map (by simp [rateIns, osRun]) hin fun w hw ↦ ?_, fun c ↦ ?_⟩
-    · rcases List.mem_append.mp hw with hw | hw
-      · exact rateOf_limb2 _ w hw
-      · exact capOf_limb2 S w hw
+    refine holds_keccak_fs_of (by simp [rateIns, osRun]) (by simp [osRun]) (hin ▸ evenCells_carried S []) fun c ↦ ?_
     rw [hin, permOf_carried, hPe]
     simp only [osRun, List.getElem_map, List.getElem_range]
     exact hout c.val c.isLt

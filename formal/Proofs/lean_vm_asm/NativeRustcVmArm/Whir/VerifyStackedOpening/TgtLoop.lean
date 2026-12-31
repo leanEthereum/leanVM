@@ -365,7 +365,7 @@ theorem tgt_step (hp : Placed code k)
     obtain ⟨d1, pc1⟩ := st1
     simp only at hc1
     subst hc1
-    exact absent ht1 (by rw [onStack_isSome h.lay cs[i]]; simp [show ¬cs[i].column < 208 by omega])
+    exact absent ht1 (by rw [onStack_isSome h.lay cs[i]]; simp [show ¬cs[i].column < 260 by omega])
   have hc : (!decide (cs[i].column < 207) && !(cs[i].column.toUInt64.toBitVec == 207#64)) = false := by
     by_cases hlt : cs[i].column < 207
     · simp [hlt]
@@ -402,7 +402,7 @@ theorem tgt_step (hp : Placed code k)
     rw [load_eq_wordOf]
     exact congrArg UInt64.toBitVec (h.place_word ht1.com.fr (by omega))
   have hsome := onStack_isSome h.lay cs[i]
-  simp only [show decide (cs[i].column < 208) = true from decide_eq_true (by omega), Bool.true_and] at hsome
+  simp only [show decide (cs[i].column < 260) = true from decide_eq_true (by omega), Bool.true_and] at hsome
   simp only [PcOk] at hc2
   sym_simp at hc2
   rw [hidx2, hw] at hc2

@@ -30,13 +30,13 @@ private structure WordDone (a : Region) (m : MachineData) (t : TState) (p sl : A
   row : EWsAt st.dmem (comRowA m) row.toList
 
 private theorem restore (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m)
-    (hiw : iw.size = 66) (hs : slots.size = 64) (hin : inputs.size = 64)
-    (hv : v < 66) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b17Offset))
+    (hiw : iw.size = 99) (hs : slots.size = 64) (hin : inputs.size = 64)
+    (hv : v < 99) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b17Offset))
     (H : WordDone a m t p sl gamma value iw slots inputs row v st.data) :
     Eventually (step1 Host.exe) (fun u ↦
-      (u.pc = Host.addrOf (k + b18Offset) ∧ v + 1 < 66 ∧
+      (u.pc = Host.addrOf (k + b18Offset) ∧ v + 1 < 99 ∧
         WordHead a m t p sl gamma value iw slots inputs row (v + 1) u.data) ∨
-      (u.pc = Host.addrOf (k + Check.entryOff) ∧ v + 1 = 66 ∧
+      (u.pc = Host.addrOf (k + Check.entryOff) ∧ v + 1 = 99 ∧
         Fixed a m t p sl gamma value iw slots inputs u.data ∧ Check.Ready m gamma value 0 u.data ∧
         EWsAt u.data.dmem (comRowA m) row.toList)) st := by
   let env := frameEnv m st.data
@@ -49,8 +49,8 @@ private theorem restore (hp : Placed code k) (h : KeccakOpenPre a s inst first c
     (by rw [hd]; exact fun _ hh ↦ hh) (by rw [hd]; exact fun _ _ ↦ rfl)
   simp only [PcOk] at hpU
   sym_simp at hpU
-  rw [ln, nat_beq (by omega) (by decide : 66 < 2 ^ 64)] at hpU
-  by_cases e : v + 1 = 66
+  rw [ln, nat_beq (by omega) (by decide : 99 < 2 ^ 64)] at hpU
+  by_cases e : v + 1 = 99
   · simp only [e, decide_true, ↓reduceIte] at hpU
     refine .inr ⟨hpU.trans (hp.label (j := b39Offset) label_22_at), e, F, ?_, by rw [hd]; exact H.row⟩
     exact ⟨(hm.regs .X20 (.reg .X20) rfl).trans H.x20, fun h ↦ absurd h (by decide),
@@ -62,8 +62,8 @@ private theorem restore (hp : Placed code k) (h : KeccakOpenPre a s inst first c
       by rw [hd]; exact H.row⟩
 
 private theorem word_step (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m)
-    (hmul : MulSpec) (hkmul : KmulSpec) (hiw : iw.size = 66) (hs : slots.size = 64)
-    (hin : inputs.size = 64) (hrow : row.size = 64) (hv : v < 66) {st : MachineState}
+    (hmul : MulSpec) (hkmul : KmulSpec) (hiw : iw.size = 99) (hs : slots.size = 64)
+    (hin : inputs.size = 64) (hrow : row.size = 64) (hv : v < 99) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b18Offset))
     (H : WordHead a m t p sl gamma value iw slots inputs (wordPrefix gamma iw slots row v) v st.data) :
     Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b17Offset) ∧
@@ -149,15 +149,15 @@ private theorem word_step (hp : Placed code k) (h : KeccakOpenPre a s inst first
     exact Y.row
 
 private theorem loop (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m)
-    (hmul : MulSpec) (hkmul : KmulSpec) (hiw : iw.size = 66) (hs : slots.size = 64)
+    (hmul : MulSpec) (hkmul : KmulSpec) (hiw : iw.size = 99) (hs : slots.size = 64)
     (hin : inputs.size = 64) (hrow : row.size = 64) :
-    ∀ v < 66, ∀ {st : MachineState}, st.pc = Host.addrOf (k + b18Offset) →
+    ∀ v < 99, ∀ {st : MachineState}, st.pc = Host.addrOf (k + b18Offset) →
       WordHead a m t p sl gamma value iw slots inputs (wordPrefix gamma iw slots row v) v st.data →
       Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + Check.entryOff) ∧
         Fixed a m t p sl gamma value iw slots inputs u.data ∧ Check.Ready m gamma value 0 u.data ∧
         EWsAt u.data.dmem (comRowA m) (addInputWindows gamma iw slots row).toList) st := by
   intro v hv
-  induction eq : 66 - v generalizing v with
+  induction eq : 99 - v generalizing v with
   | zero => omega
   | succ n ih =>
     intro st hpc H
@@ -177,7 +177,7 @@ theorem windows_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim
     Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + Check.entryOff) ∧
       Fixed a m t p sl gamma value iw slots inputs u.data ∧ Check.Ready m gamma value 0 u.data ∧
       EWsAt u.data.dmem (comRowA m) (addInputWindows gamma iw slots row).toList) st := by
-  have hiw : iw.size = 66 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hiw : iw.size = 99 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   exact loop hp h hmul hkmul hiw hs hin hrow 0 (by decide) hpc
     ⟨⟨H.body, H.data, H.w24, H.w64, H.w80, H.w88, H.w120, H.iw, H.slots, H.inputRow⟩,
       congrArg UInt64.toBitVec H.x22, H.x19, H.row⟩

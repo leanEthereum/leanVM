@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.Sig.KeyStream
 public import LeanVM.Guest.B1.Sig.KeyStreamHint
 public import LeanVM.Guest.B1.Sig.ChainRows
+import Mathlib.Data.List.GetD
 
 /-!
 # A key's rows, honestly

@@ -1,29 +1,26 @@
 /-
   LeanVM.Guest.B1.Sig.SphincsGlueCells
 
-  The cells of `verify_lean_sphincs` as bytes of `P ‖ ADRS`: `EP0`, the T cells of the layers and
-  of FORS, the key pairs' cells, from the hint and the index's pins.
+  The hashes' words `0` and `1` in `verify_lean_sphincs` as bytes of `P ‖ ADRS`, from the hint and the
+  index's pins.
 -/
 
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsMdBits
 public import LeanVM.Guest.B1.Sig.SphincsDigest
-public import LeanVM.Guest.B1.Sig.SharedSpl
 public import LeanVM.Guest.B1.Sig.SharedSpp
-public import LeanVM.Guest.B1.Sig.SphincsFors
 import LeanVM.Core.Value.Tower
 import Mathlib.Tactic.IntervalCases
 
 /-!
-# The cells as bytes
+# The hashes' words
 
-The hint's words `h[0..5]` are `P` (`spHint`), the hashes' cell `0` (`spC0`) is `P`'s first sixteen
-bytes. Layer `l`'s T cell `spTc l` is `h[4]` plus the layer and the tree's bytes and, for the top
-layer, the leaf's third byte (`sp_hx_pins` gives its words), the key pair's cell `spKp l` the leaf's
-last two bytes. These are the conditions of `SpLayerCells` (a layer's call), `SpTCell` (a path's
-rows) and `SpForsAddr` (FORS's rows), for the layer's position `Sphincs.position` of the index the
-windows spell (`spIndexOf`).
+The hint's words `h[0..5]` are `P` (`spHint`), and the hashes' word `0` (`spC0`) is `P`'s first sixteen
+bytes. Layer `l`'s word `1` is `h[4]` plus the layer, the tree and, but for a path's rows, the key pair
+(`sp_hx_pins` gives its limbs), at the layer's position `Sphincs.position` of the index the windows spell
+(`spIndexOf`). So both are the words `SpCells` asks: of a layer's key, and for the bottom one of FORS
+(`spg_key_cells`), and of a layer's path (`spg_tree_cells`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -71,242 +68,88 @@ theorem spg_be8 {t0 t1 t2 t3 : ℕ} (h0 : t0 < 256) (h1 : t1 < 256) (h2 : t2 < 2
   simp only [List.length_cons, List.length_nil] at hk
   interval_cases k <;> simp [Nat.toUInt8] <;> omega
 
-/-- **A T cell's two limbs' bytes**: `p4` (the last four bytes of `P`), the layer `L`, the tree's
-eight bytes, a zero type byte and the key pair's first two bytes, here `0` and `c`. -/
-theorem spg_tbytes {p4 L tree c : ℕ} (hp : p4 < 2 ^ 32) (hL : L < 256) (ht : tree < 2 ^ 32)
-    (hc : c < 256) :
-    cellBytes (cellOf (p4 + 2 ^ 32 * L) (spBeTree tree + 2 ^ 56 * c)) =
-      leBytes p4 4 ++ HashSig.bigEndian 1 L ++ HashSig.bigEndian 8 tree ++ [0, 0, UInt8.ofNat c] := by
+/-- A word of three numbers below `2^64` is their number's. -/
+theorem word_eq_wordN3 {a b c : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (hc : c < 2 ^ 64) :
+    word a b c = wordN (a + 256 ^ 8 * (b + 256 ^ 8 * c)) := by
+  unfold wordN
+  congr 1 <;> norm_num <;> omega
+
+/-- **Word `1` of a hash**, its type byte zero: `P`'s last four bytes `p4`, the layer `L`, the tree and the
+key pair `leaf`. -/
+theorem spg_word1 {p4 L tree leaf : ℕ} (hp : p4 < 2 ^ 32) (hL : L < 256) (ht : tree < 2 ^ 32)
+    (hl : leaf < 2 ^ 24) :
+    WordHolds 18 (word (p4 + 2 ^ 32 * L) (spMid tree leaf) (kpNum leaf)) ∧
+      firstBytes 18 (word (p4 + 2 ^ 32 * L) (spMid tree leaf) (kpNum leaf)) =
+        leBytes p4 4 ++ HashSig.bigEndian 1 L ++ HashSig.bigEndian 8 tree ++ 0 :: HashSig.bigEndian 4 leaf := by
   obtain ⟨t0, t1, t2, t3, h0, h1, h2, h3, rfl⟩ := spg_bytes4 ht
-  have hA : p4 + 2 ^ 32 * L < 2 ^ 64 := by omega
-  have hB : spBeTree (t0 + 256 * t1 + 65536 * t2 + 16777216 * t3) + 2 ^ 56 * c < 2 ^ 64 := by
-    unfold spBeTree; omega
-  rw [cellBytes_cellOf hA hB, leBytes_pack32 hp, spg_leBytes4 hL, spg_be8 h0 h1 h2 h3,
-    show spBeTree (t0 + 256 * t1 + 65536 * t2 + 16777216 * t3) = t3 * 2 ^ 8 + t2 * 2 ^ 16 + t1 * 2 ^ 24 +
-      t0 * 2 ^ 32 by unfold spBeTree; omega, spg_hiBytes h0 h1 h2 h3, spl_bigEndian_one]
-  simp
+  have hc : leaf / 2 ^ 16 % 256 < 256 := Nat.mod_lt _ (by norm_num)
+  have hT : spBeTree (t0 + 256 * t1 + 65536 * t2 + 16777216 * t3) =
+      t3 * 2 ^ 8 + t2 * 2 ^ 16 + t1 * 2 ^ 24 + t0 * 2 ^ 32 := by unfold spBeTree; omega
+  have hM : spMid (t0 + 256 * t1 + 65536 * t2 + 16777216 * t3) leaf =
+      t3 * 2 ^ 8 + t2 * 2 ^ 16 + t1 * 2 ^ 24 + t0 * 2 ^ 32 + 2 ^ 56 * (leaf / 2 ^ 16 % 256) := by
+    rw [spMid, hT, sp_xor_add_of_lt (s := 56) (by omega) (Nat.dvd_mul_left _ _), Nat.mul_comm (2 ^ 56)]
+  have hk := kpNum_lt leaf
+  have hkb : leBytes (kpNum leaf) 2 = [UInt8.ofNat (leaf / 2 ^ 8 % 256), UInt8.ofNat (leaf % 256)] := by
+    rw [show 2 = 1 + 1 from rfl, kpNum, show 2 ^ 8 * (leaf % 2 ^ 8) = 256 ^ 1 * (leaf % 2 ^ 8) from rfl,
+      leBytes_add_mul _ _ _ _ (by norm_num; omega), leBytes_one, leBytes_one]
+    rfl
+  have hbe : HashSig.bigEndian 4 leaf = [0, UInt8.ofNat (leaf / 2 ^ 16 % 256), UInt8.ofNat (leaf / 2 ^ 8 % 256),
+      UInt8.ofNat (leaf % 256)] := by
+    rw [bigEndian_four, Nat.div_eq_of_lt (by omega : leaf < 256 ^ 3)]
+    simp only [List.cons.injEq, and_true, Nat.toUInt8]
+    refine ⟨rfl, ?_, ?_, ?_⟩ <;> apply UInt8.toNat_inj.mp <;> simp only [toNat_uint8_ofNat] <;> norm_num
+  have hML : spMid (t0 + 256 * t1 + 65536 * t2 + 16777216 * t3) leaf < 2 ^ 64 := by rw [hM]; omega
+  rw [word_eq_wordN3 (by omega) hML (by omega)]
+  refine ⟨wordHolds_wordN (by norm_num) (by norm_num; omega), ?_⟩
+  rw [firstBytes_wordN _ (by norm_num), show 18 = 8 + (8 + 2) from rfl,
+    leBytes_add_mul _ _ _ _ (by norm_num; omega), leBytes_add_mul _ _ _ _ (by norm_num; omega), leBytes_pack32 hp,
+    spg_leBytes4 hL, hM, spg_hiBytes h0 h1 h2 h3, hkb, hbe, spg_be8 h0 h1 h2 h3, bigEndian_one]
+  simp [Nat.toUInt8]
 
-theorem spg_take2 {leaf : ℕ} (h : leaf < 2 ^ 24) :
-    (HashSig.bigEndian 4 leaf).take 2 = [0, UInt8.ofNat (leaf / 2 ^ 16 % 256)] := by
-  show [(leaf / 256 ^ 3).toUInt8, (leaf / 256 ^ 2).toUInt8] = _
-  rw [Nat.div_eq_of_lt (by omega : leaf < 256 ^ 3)]
-  apply List.ext_getElem (by simp)
-  intro k hk _
-  apply UInt8.toNat_inj.mp
-  simp only [List.length_cons, List.length_nil] at hk
-  interval_cases k <;> simp [Nat.toUInt8]
+/-! ## The hashes' words -/
 
-theorem spg_drop2 (leaf : ℕ) :
-    (HashSig.bigEndian 4 leaf).drop 2 = [UInt8.ofNat (leaf / 256 % 256), UInt8.ofNat (leaf % 256)] := by
-  show [(leaf / 256 ^ 1).toUInt8, (leaf / 256 ^ 0).toUInt8] = _
-  apply List.ext_getElem (by simp)
-  intro k hk _
-  apply UInt8.toNat_inj.mp
-  simp only [List.length_cons, List.length_nil] at hk
-  interval_cases k <;> simp [Nat.toUInt8]
-
-/-- **A key pair's cell**: the word `a + 256 b` of two bytes holds them in its first two bytes. -/
-theorem spg_kpBytes {N a b : ℕ} (ha : a < 256) (hb : b < 256) (hN : N = a + 256 * b) :
-    (cellBytes (word N 0)).take 10 = [UInt8.ofNat a, UInt8.ofNat b] ++ List.replicate 8 0 := by
-  have hl : N < 2 ^ 64 := by omega
-  rw [show word N 0 = cellOf N 0 from rfl, cellBytes_cellOf hl (by omega), List.take_append,
-    List.take_of_length_le (by simp)]
-  have e0 : leBytes N 8 = [UInt8.ofNat a, UInt8.ofNat b, 0, 0, 0, 0, 0, 0] := by
-    refine List.ext_getElem (by simp) fun k hk _ => ?_
-    rw [getElem_leBytes]
-    simp only [length_leBytes] at hk
-    apply UInt8.toNat_inj.mp
-    rw [toNat_uint8_ofNat]
-    interval_cases k <;> simp <;> omega
-  have e1 : leBytes 0 8 = List.replicate 8 0 := by decide
-  rw [e0, e1]
-  simp [List.replicate_succ]
-
-/-! ## The hint's bytes -/
-
-theorem spg_pBytes_take (h : Hint) : h.pBytes.take 16 =
-    leBytes (h.p 0) 4 ++ leBytes (h.p 1) 4 ++ leBytes (h.p 2) 4 ++ leBytes (h.p 3) 4 := by
-  simp only [Hint.pBytes]
-  exact List.take_left' (by simp)
-
-/-- **`EP0`**, the hashes' first cell, is `P`'s first sixteen bytes. -/
-theorem spg_c0 (hs : Cmd.SatList rd ρ sphincsRef) :
-    cellBytes (spC0.eval ρ) = (spHint ρ).pBytes.take 16 := by
+/-- **The hashes' words** `0` and `1` spell `P ‖ ADRS`, its type byte zero, when word `1` is `h[4]` plus the
+layer, the tree and the key pair. -/
+theorem spg_cells (hs : Cmd.SatList rd ρ sphincsRef) {t : E} {l tree leaf : ℕ} (hl : l < 3) (ht : tree < 2 ^ 32)
+    (hleaf : leaf < 2 ^ 24) (e : t = ρ (.h 4) + word (2 ^ 32 * l) (spMid tree leaf) (kpNum leaf)) :
+    SpCells (spC0.eval ρ) t (spHint ρ).pBytes l tree leaf := by
   obtain ⟨ho, hw, -⟩ := sp_hint hs
-  have e : spC0.eval ρ = cellOf ((spHint ρ).p 0 + 2 ^ 32 * (spHint ρ).p 1)
-      ((spHint ρ).p 2 + 2 ^ 32 * (spHint ρ).p 3) := by
-    simp only [spC0, spH, sv, gk, kn, Tm.eval, yW_eq]
-    rw [hw.pack_p ho (i := 0) (j := 1) (by decide) (by decide),
-      hw.pack_p ho (i := 2) (j := 3) (by decide) (by decide), pack_y]
-  have a := ho.p 0 (by decide)
-  have b := ho.p 1 (by decide)
-  have c := ho.p 2 (by decide)
-  have d := ho.p 3 (by decide)
-  rw [e, cellBytes_cellOf (by omega) (by omega), spg_pBytes_take, leBytes_pack32 a, leBytes_pack32 c]
-  simp only [List.append_assoc]
+  have hp := ho.p 4 (by decide)
+  have h1 : t = word ((spHint ρ).p 4 + 2 ^ 32 * l) (spMid tree leaf) (kpNum leaf) := by
+    rw [e, show ρ (.h 4) = _ from hw.p 4 (by decide), spw_add_top,
+      sp_xor_add_of_lt (s := 32) hp (Nat.dvd_mul_right _ _), Nat.zero_xor, Nat.zero_xor]
+  obtain ⟨hh, hb⟩ := spg_word1 (L := l) hp (by omega) ht hleaf
+  rw [h1]
+  exact ⟨length_pBytes _, hw.gc0_holds ho, hw.gc0_bytes ho, hh, by rw [hb, pBytes_drop]⟩
 
-/-! ## The T cells -/
-
-/-- **A layer's T cell as bytes**: `h[4]` (`p4`), the layer, the tree's eight bytes, a zero type byte
-and the key pair's first two bytes, at the layer's position in the index. -/
-theorem spg_tc_bytes {I p4 l : ℕ} (hI : I < 2 ^ 30) (hp : p4 < 2 ^ 32) (hl : l < 3) :
-    cellBytes (word p4 0 + word (spTcLo l) (spTcHi I l)) =
-      leBytes p4 4 ++ HashSig.bigEndian 1 l ++ HashSig.bigEndian 8 (Sphincs.position I l).1 ++
-        0 :: (HashSig.bigEndian 4 (Sphincs.position I l).2).take 2 := by
+/-- The layers' positions in an index below `2^30`: their trees and leaves are small. -/
+theorem spg_position_lt {I l : ℕ} (hI : I < 2 ^ 30) (hl : l < 3) :
+    (Sphincs.position I l).1 < 2 ^ 32 ∧ (Sphincs.position I l).2 < 2 ^ 24 := by
   interval_cases l
-  · have p0 := sp_position0 I
-    have e : word p4 0 + word (spTcLo 0) (spTcHi I 0) =
-        cellOf (p4 + 2 ^ 32 * 0) (spBeTree (I / 2 ^ 5) + 2 ^ 56 * 0) := by
-      unfold spTcLo spTcHi
-      rw [ite_eq_left (by norm_num), ite_eq_left (by norm_num), p0, spw_add]
-      simp [cellOf, word, K.ofBits_zero]
-    rw [e, spg_tbytes hp (by norm_num) (by omega) (by norm_num), p0, spg_take2 (by omega)]
-    have : I % 32 / 65536 % 256 = 0 := by omega
-    simp [this]
-  · have p1 := sp_position1 I
-    have e : word p4 0 + word (spTcLo 1) (spTcHi I 1) =
-        cellOf (p4 + 2 ^ 32 * 1) (spBeTree (I / 2 ^ 10) + 2 ^ 56 * 0) := by
-      unfold spTcLo spTcHi
-      rw [ite_eq_right (by norm_num), ite_eq_left (by norm_num), p1, spw_add,
-        show p4 ^^^ 2 ^ (31 + 1) = p4 + 2 ^ 32 * 1 by
-          rw [Nat.xor_comm, ← two_pow_add_eq_xor (i := 32) (by omega)]; omega]
-      simp [cellOf, word, K.ofBits_zero]
-    rw [e, spg_tbytes hp (by norm_num) (by omega) (by norm_num), p1, spg_take2 (by omega)]
-    have : I / 32 % 32 / 65536 % 256 = 0 := by omega
-    simp [this]
-  · have p2 := sp_position2 hI
-    have e : word p4 0 + word (spTcLo 2) (spTcHi I 2) =
-        cellOf (p4 + 2 ^ 32 * 2) (spBeTree 0 + 2 ^ 56 * (I / 2 ^ 10 / 2 ^ 16 % 256)) := by
-      unfold spTcLo spTcHi
-      rw [ite_eq_right (by norm_num), ite_eq_right (by norm_num), p2, spw_add,
-        show p4 ^^^ 2 ^ (31 + 2) = p4 + 2 ^ 32 * 2 by
-          rw [Nat.xor_comm, ← two_pow_add_eq_xor (i := 33) (by omega)]; omega]
-      simp [cellOf, word, spBeTree, K.ofBits_zero, Nat.mul_comm]
-    rw [e, spg_tbytes hp (by norm_num) (by norm_num) (by omega), p2, spg_take2 (by omega)]
+  · rw [sp_position0]; constructor <;> omega
+  · rw [sp_position1]; constructor <;> omega
+  · rw [sp_position2 hI]; constructor <;> omega
 
-/-- The window table's address types, as the numbers the constants add at byte `13`. -/
-theorem spTreeType_eq_addressType : spTreeType = Sphincs.OverPermutation.AddressType.tree * 2 ^ 104 := by
-  simp only [spTreeType, Sphincs.OverPermutation.AddressType.tree]
-  decide +kernel
+/-- **A layer's key's words** `0` and `1`, at the layer's position in the index the windows spell. -/
+theorem spg_key_cells (hs : Cmd.SatList rd ρ sphincsRef) {l : ℕ} (hl : l < 3) :
+    SpCells (spC0.eval ρ) ((spTk l).eval ρ) (spHint ρ).pBytes l (Sphincs.position (spIndexOf ρ) l).1
+      (Sphincs.position (spIndexOf ρ) l).2 := by
+  obtain ⟨hI, -, hk⟩ := sp_hx_pins (sp_ref_parts hs).2.2.2.1
+  obtain ⟨h1, h2⟩ := spg_position_lt hI hl
+  exact spg_cells hs hl h1 h2 (hk l hl)
 
-theorem spForsType_eq_addressType : spForsType = Sphincs.OverPermutation.AddressType.forsTree * 2 ^ 104 := by
-  simp only [spForsType, Sphincs.OverPermutation.AddressType.forsTree]
-  decide +kernel
-
-theorem spRootsType_eq_addressType : spRootsType = Sphincs.OverPermutation.AddressType.forsRoots * 2 ^ 104 := by
-  simp only [spRootsType, Sphincs.OverPermutation.AddressType.forsRoots]
-  decide +kernel
-
-/-- **A T cell plus a type constant**: the type's byte at `13`. -/
-theorem spg_T_ty {x : E} {A X : List UInt8} {ty : ℕ} (hA : A.length = 13) (hX : X.length = 2)
-    (hty : ty < 256) (h : cellBytes x = A ++ 0 :: X) :
-    cellBytes (x + wordN (ty * 2 ^ 104)) = A ++ HashSig.bigEndian 1 ty ++ X := by
-  rw [spl_cellBytes_type hA hX hty h, spl_bigEndian_one]
-  simp
-
-/-- **A layer's T cell as bytes** of `P ‖ ADRS`: the layer, the tree and the key pair's first two
-bytes, at the layer's position in the index the windows spell. -/
-theorem spg_tc (hs : Cmd.SatList rd ρ sphincsRef) {l : ℕ} (hl : l < 3) :
-    cellBytes ((spTc l).eval ρ) = (spHint ρ).pBytes.drop 16 ++ HashSig.bigEndian 1 l ++
-      HashSig.bigEndian 8 (Sphincs.position (spIndexOf ρ) l).1 ++
-      0 :: (HashSig.bigEndian 4 (Sphincs.position (spIndexOf ρ) l).2).take 2 := by
-  obtain ⟨ho, hw, -⟩ := sp_hint hs
-  obtain ⟨hI, -, -, ht, -⟩ := sp_hx_pins (sp_ref_parts hs).2.2.2.1
-  rw [ht l hl, pBytes_drop, hw.p 4 (by decide)]
-  exact spg_tc_bytes hI (ho.p 4 (by decide)) hl
-
-theorem spg_take2_small {leaf : ℕ} (h : leaf < 32) : (HashSig.bigEndian 4 leaf).take 2 = [0, 0] := by
-  rw [spg_take2 (by omega), show leaf / 2 ^ 16 % 256 = 0 by omega]
-  rfl
-
-theorem spg_leaf_lt {I l : ℕ} (hl : l < 2) : (Sphincs.position I l).2 < 32 := by
-  interval_cases l
-  · rw [sp_position0]; omega
-  · rw [sp_position1]; omega
-
-/-- **A path's T cell**: `P ‖ ADRS` of the layer's tree, of type `TREE`, its key pair's bytes zero. -/
-theorem spg_tl (hs : Cmd.SatList rd ρ sphincsRef) {l : ℕ} (hl : l < 3) :
-    cellBytes ((spTl l).eval ρ) = (spHint ρ).pBytes.drop 16 ++ HashSig.bigEndian 1 l ++
-      HashSig.bigEndian 8 (Sphincs.position (spIndexOf ρ) l).1 ++ HashSig.bigEndian 1 Sphincs.OverPermutation.AddressType.tree ++
-      [0, 0] := by
-  obtain ⟨ho, hw, -⟩ := sp_hint hs
-  obtain ⟨hI, -⟩ := sp_hx_pins (sp_ref_parts hs).2.2.2.1
-  have hlen : ((spHint ρ).pBytes.drop 16 ++ HashSig.bigEndian 1 l ++
-      HashSig.bigEndian 8 (Sphincs.position (spIndexOf ρ) l).1).length = 13 := by
-    simp [length_pBytes, HashSig.bigEndian]
+/-- **A layer's path's words** `0` and `1`, its key pair zero. -/
+theorem spg_tree_cells (hs : Cmd.SatList rd ρ sphincsRef) {l : ℕ} (hl : l < 3) :
+    SpCells (spC0.eval ρ) ((spTb l).eval ρ) (spHint ρ).pBytes l (Sphincs.position (spIndexOf ρ) l).1 0 := by
+  obtain ⟨hI, ht, -⟩ := sp_hx_pins (sp_ref_parts hs).2.2.2.1
+  refine spg_cells hs hl (spg_position_lt hI hl).1 (by norm_num) ?_
+  rw [spMid_small _ (by norm_num), show kpNum 0 = 0 from rfl]
   by_cases h2 : l = 2
   · subst h2
-    have p2 := sp_position2 hI
-    have hx : cellBytes (ρ (.h 4) + word (2 ^ 33) 0) = (spHint ρ).pBytes.drop 16 ++ HashSig.bigEndian 1 2 ++
-        HashSig.bigEndian 8 (Sphincs.position (spIndexOf ρ) 2).1 ++ 0 :: [0, 0] := by
-      have e : ρ (.h 4) + word (2 ^ 33) 0 = cellOf ((spHint ρ).p 4 + 2 ^ 32 * 2) (spBeTree 0 + 2 ^ 56 * 0) := by
-        rw [hw.p 4 (by decide), spw_add,
-          show (spHint ρ).p 4 ^^^ 2 ^ 33 = (spHint ρ).p 4 + 2 ^ 32 * 2 by
-            rw [Nat.xor_comm, ← two_pow_add_eq_xor (i := 33) (by have := ho.p 4 (by decide); omega)]; omega]
-        simp [cellOf, word, spBeTree, K.ofBits_zero]
-      rw [e, spg_tbytes (ho.p 4 (by decide)) (by norm_num) (by norm_num) (by norm_num), pBytes_drop, p2]
-      simp
-    have h := spg_T_ty (ty := Sphincs.OverPermutation.AddressType.tree) hlen rfl (by decide) hx
-    simp only [spTl, ite_true, Tm.eval, spH, sv, kn, cn, spTreeType_eq_addressType]
-    exact h
-  · have h := spg_T_ty (x := (spTc l).eval ρ) (ty := Sphincs.OverPermutation.AddressType.tree)
-      (A := (spHint ρ).pBytes.drop 16 ++ HashSig.bigEndian 1 l ++
-        HashSig.bigEndian 8 (Sphincs.position (spIndexOf ρ) l).1) (X := [0, 0]) hlen rfl (by decide)
-      (by rw [spg_tc hs hl, spg_take2_small (spg_leaf_lt (by omega))])
-    simp only [spTl, h2, ite_false, Tm.eval, cn, spTreeType_eq_addressType]
-    exact h
-
-/-- **A key pair's cell** holds the leaf's last two bytes: its first ten bytes. -/
-theorem spg_kp (hs : Cmd.SatList rd ρ sphincsRef) {l : ℕ} (hl : l < 3) :
-    (cellBytes ((spKp l).eval ρ)).take 10 =
-      (HashSig.bigEndian 4 (Sphincs.position (spIndexOf ρ) l).2).drop 2 ++ List.replicate 8 0 := by
-  obtain ⟨hI, -, -, -, hk⟩ := sp_hx_pins (sp_ref_parts hs).2.2.2.1
-  rw [hk l hl, spg_drop2]
-  by_cases h2 : l = 2
-  · subst h2
-    rw [sp_position2 hI]
-    exact spg_kpBytes (by omega) (by omega) (by unfold spKpNum; rw [ite_eq_right (by norm_num), sp_position2 hI]; omega)
-  · have := spg_leaf_lt (I := spIndexOf ρ) (l := l) (by omega)
-    refine spg_kpBytes (by omega) (by omega) ?_
-    unfold spKpNum
-    rw [ite_eq_left (by omega)]
-    omega
-
-/-- **FORS's cells** are `P ‖ ADRS` of the tree and key pair at the index's bottom position. -/
-theorem spg_forsAddr (hs : Cmd.SatList rd ρ sphincsRef) :
-    SpForsAddr ρ (spHint ρ).pBytes (Sphincs.position (spIndexOf ρ) 0).1 (Sphincs.position (spIndexOf ρ) 0).2 := by
-  obtain ⟨hI, -, -, -, hk⟩ := sp_hx_pins (sp_ref_parts hs).2.2.2.1
-  have hlen : ((spHint ρ).pBytes.drop 16 ++ HashSig.bigEndian 1 0 ++
-      HashSig.bigEndian 8 (Sphincs.position (spIndexOf ρ) 0).1).length = 13 := by
-    simp [length_pBytes, HashSig.bigEndian]
-  have hleaf := spg_leaf_lt (I := spIndexOf ρ) (l := 0) (by omega)
-  have ht := spg_tc hs (l := 0) (by omega)
-  rw [spg_take2_small hleaf] at ht
-  refine ⟨length_pBytes _, hleaf, spg_c0 hs, ?_, ?_, ?_⟩
-  · have := spg_T_ty (ty := Sphincs.OverPermutation.AddressType.forsTree) hlen rfl (by decide) ht
-    simp only [spTf, Tm.eval, cn, spForsType_eq_addressType]
-    rw [this, spg_take2_small hleaf]
-  · have := spg_T_ty (ty := Sphincs.OverPermutation.AddressType.forsRoots) hlen rfl (by decide) ht
-    simp only [spTr, Tm.eval, cn, spRootsType_eq_addressType]
-    rw [this, spg_take2_small hleaf]
-  · rw [hk 0 (by norm_num)]
-    unfold spKpNum
-    rw [ite_eq_left (by norm_num)]
-    rw [Nat.mul_comm]
-
-/-- **A layer's call's cells** are `P ‖ ADRS` of the layer's tree and key pair, when its arguments
-are the hashes' cell `0`, the layer's T cell and its key pair's cell. -/
-theorem spg_layerCells (hs : Cmd.SatList rd ρ sphincsRef) {l : ℕ} (hl : l < 3) {ρ' : LName → E}
-    (hc0 : ρ' .c0 = spC0.eval ρ) (ht : ρ' .t = (spTc l).eval ρ) (hkp : ρ' .kp = (spKp l).eval ρ) :
-    SpLayerCells ρ' (spHint ρ).pBytes l (Sphincs.position (spIndexOf ρ) l).1
-      (Sphincs.position (spIndexOf ρ) l).2 :=
-  ⟨length_pBytes _, by rw [hc0]; exact spg_c0 hs, by rw [ht]; exact spg_tc hs hl,
-    by rw [hkp]; exact spg_kp hs hl⟩
-
-/-- **A path's cells** are `P ‖ ADRS` of the layer's tree. -/
-theorem spg_tcell (hs : Cmd.SatList rd ρ sphincsRef) {l : ℕ} (hl : l < 3) :
-    SpTCell (spC0.eval ρ) ((spTl l).eval ρ) (spHint ρ).pBytes l (Sphincs.position (spIndexOf ρ) l).1 :=
-  ⟨spg_c0 hs, spg_tl hs hl⟩
+    rw [sp_position2 hI, spTb, ite_eq_left rfl]
+    rfl
+  · rw [spTb, ite_eq_right h2]
+    exact ht l (by omega)
 
 end
 end LeanVM.Guest.B1.Sig

@@ -35,7 +35,7 @@ execution executes (`Execution.count_eq_runRows`). The stacked size counts every
 at its table's height (`blocks_total_eq`):
 
   `4·2^logMem + 2^logSize + 2^(τ₅ + 6) + 15·2^τ₀ + 15·2^τ₁ + 8·2^τ₂ + 13·2^τ₃ + 14·2^τ₄ +
-  35·2^τ₅`
+  27·2^τ₅`
 
 (the four memory columns, `BYTECODE_FINAL_COUNTERS`, `q_keccak` of `2^6` rows per `KECCAK` row,
 and the committed columns of `XOR`, `MUL_NATIVE`, `SET_CONSTANT`, `DEREF`, `JUMP`, `KECCAK`,
@@ -67,19 +67,19 @@ open Air.Flat (EnsembleWitness)
 /-! ## The stacked size -/
 
 /-- The committed columns, by table: four of the memory, `BYTECODE_FINAL_COUNTERS`, `QKECCAK`,
-then those of the six opcode tables (`15, 15, 8, 13, 14`, and `35` for `KECCAK`, whose input lanes
+then those of the six opcode tables (`15, 15, 8, 13, 14`, and `27` for `KECCAK`, whose virtual columns,
 are `q_keccak`'s, whose virtual columns are not committed and whose columns `0 … 13`
 ride `q_keccak`'s spare slots). -/
 theorem committedColumns_tables : committedColumns.map (fun c ↦ c.1) =
     List.replicate 4 0 ++ [1, 2] ++ List.replicate 15 3 ++ List.replicate 15 4 ++
       List.replicate 8 5 ++ List.replicate 13 6 ++ List.replicate 14 7 ++
-        List.replicate 35 8 := by
+        List.replicate 27 8 := by
   decide +kernel
 
 /-- **The stacked size**: every committed column at its table's height. -/
 theorem blocks_total_eq (prog : LeanIsaProgram) (s : Sizes) : (LeanIsa.blocks prog s).total =
     4 * 2 ^ s.logMem + 2 ^ prog.logSize + 2 ^ (s.τ 5 + 6) + 15 * 2 ^ s.τ 0 +
-      15 * 2 ^ s.τ 1 + 8 * 2 ^ s.τ 2 + 13 * 2 ^ s.τ 3 + 14 * 2 ^ s.τ 4 + 35 * 2 ^ s.τ 5 := by
+      15 * 2 ^ s.τ 1 + 8 * 2 ^ s.τ 2 + 13 * 2 ^ s.τ 3 + 14 * 2 ^ s.τ 4 + 27 * 2 ^ s.τ 5 := by
   rw [Blocks.total_eq_sum]
   have h1 : ∑ b : Fin (LeanIsa.blocks prog s).n, 2 ^ (LeanIsa.blocks prog s).size b =
       ((LeanIsa.stackOrder prog s).map fun c ↦ 2 ^ kappa prog s c).sum :=

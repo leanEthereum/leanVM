@@ -92,23 +92,23 @@ theorem verify_keccak_holds_of (rd : Reader) (hK : keccak_layer_Spec rd) :
   obtain ⟨S3, ms, pt, s4, hsqg, hmsL, hmsR, hP, hptR, hpe4, ht712, h713, h708, l3, l4, h695, hb⟩ :=
     vkOpenT_holds ht643 hτ1 hτ2 h12 htg hpad hchiL hchi hcr' hb
   have hptL : pt.length = τ + qkeccakSlotBits := by
-    have := plainRun_length ms (c'.value + σ (.n 673) * (σ (.n 83) + σ (.n 673) * σ (.n 5)))
+    have := plainRun_length ms (c'.value + σ (.n 627) * (σ (.n 83) + σ (.n 627) * σ (.n 5)))
       ⟨S3, []⟩
     rw [hP, hmsL] at this; exact this
   -- the slices
   have hs4 : s4 = ⟨s4.state, []⟩ := Fs.eq_of_pend hpe4
-  obtain ⟨hslR, hslL, hpend, hrunS, hb⟩ := slicesT_holds (cur := .n 724) (dst := .n 8)
-    (ptr := .n 723) (b := 726) ht712.ptrOf ⟨hpad.2.1, hpad.2.2.1⟩ hb
+  obtain ⟨hslR, hslL, hpend, hrunS, hb⟩ := slicesT_holds (cur := .n 678) (dst := .n 8)
+    (ptr := .n 677) (b := 680) ht712.ptrOf hb
   -- the ring switch's first challenge
   obtain ⟨hch, hb⟩ := (holds_challengeT _ _ _ _ _).1 hb
-  have hmf : σ (.n (slP 726 15 + 15)) = _ := Tables.runOf_challenge hrunS hch
-  set slices := (List.range 64).map fun z ↦ σ (.n (slB 726 z)) with hslE
+  have hmf : σ (.n (slP 680 15 + 15)) = _ := Tables.runOf_challenge hrunS hch
+  set slices := (List.range 64).map fun z ↦ σ (.n (slB 680 z)) with hslE
   have hslices : slices.length = 64 := by simp [hslE]
   have hsget : ∀ z < 64, LoadHolds rd (σ (.n 8)) z (slices.getD z 0) := fun z hz ↦ by
     rw [hslE, List.getD_eq_getElem _ _ (by simpa using hz), List.getElem_map, List.getElem_range]
     exact hslL z hz
   -- the check
-  have hsp : ReadsAt rd (σ (.n 719)) (pt.drop τ) := by
+  have hsp : ReadsAt rd (σ (.n 673)) (pt.drop τ) := by
     intro k hk
     rw [h708, loadHolds_mul_gen_pow, List.getElem_drop]
     exact hptR _ (by simp at hk; omega)
@@ -121,9 +121,9 @@ theorem verify_keccak_holds_of (rd : Reader) (hK : keccak_layer_Spec rd) :
   have hc'mu : c'.mu.length = 16 := hcr'.1
   have hfin : dot (vkWeights τ (chis.take τ) (es, σ (.n 5))
       (keccakFirstClaim (chis.take τ) [σ (.n 82)] (keccakOutputWeights cs, σ (.n 6)) (σ (.n 83)))
-      c' (σ (.n 673)) pt) slices = σ (.n 725) := by
+      c' (σ (.n 627)) pt) slices = σ (.n 679) := by
     rw [vk_check hτ1 (by simp; omega) (es, σ (.n 5)) (σ (.n 6)) (σ (.n 83)) (σ (.n 82)) hc'pt hc'mu
-      hlocL hw (σ (.n 673)) (by rw [hptL, qkeccakSlotBits_eq']) hslices, h714,
+      hlocL hw (σ (.n 627)) (by rw [hptL, qkeccakSlotBits_eq']) hslices, h714,
       loadHolds_unique l2616 l3, loadHolds_unique lE l4]
   -- the run
   have habs : (⟨(⟨S, []⟩ : Fs).perm, []⟩ : Fs).absorb (σ (.n 83)) dsObserve =
@@ -136,9 +136,9 @@ theorem verify_keccak_holds_of (rd : Reader) (hK : keccak_layer_Spec rd) :
     have := hsget z (by rw [hslices] at hz; exact hz)
     rwa [List.getD_eq_getElem _ _ hz] at this
   have hfl : (ms.flatMap fun m ↦ [m.1, m.2]).length = 2 * ms.length := pairs_length ms
-  have e644 : σ (.n 1) * gen ^ 1 * gen ^ xsL.length = σ (.n 652) := by rw [h644, pow_one]
+  have e644 : σ (.n 1) * gen ^ 1 * gen ^ xsL.length = σ (.n 606) := by rw [h644, pow_one]
   have e713 : σ (.n 1) * gen ^ 1 * gen ^ xsL.length * gen ^ (ms.flatMap fun m ↦ [m.1, m.2]).length =
-      σ (.n 724) := by rw [e644, h713, hfl, hmsL]
+      σ (.n 678) := by rw [e644, h713, hfl, hmsL]
   refine ⟨[σ (.n 83)] ++ xsL ++ ms.flatMap (fun m ↦ [m.1, m.2]) ++ slices, pt, slices,
     σ (.n (vkE + 7)), _, ?_, hrun, hpend, hptR, hslR8, hptL, hslices, hst.ptrOf, ?_⟩
   · rw [List.append_assoc, List.append_assoc, readsAt_append, readsAt_append, readsAt_append]

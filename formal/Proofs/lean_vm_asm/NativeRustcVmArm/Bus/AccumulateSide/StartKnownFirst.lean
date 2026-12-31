@@ -188,7 +188,7 @@ private theorem known_product (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     rw [hb'] at hb
     cases hb
     have hbnd := (show ∀ w ∈ (after b2 sF).mem,
-      (224 ≤ w.off ∧ w.off + w.n ≤ 637) ∨ (80 ≤ w.off ∧ w.off + w.n ≤ 128) by decide) w hw
+      (224 ≤ w.off ∧ w.off + w.n ≤ 248) ∨ (80 ≤ w.off ∧ w.off + w.n ≤ 128) by decide) w hw
     have hbase := base_toNat (m0 := m0) (F := F) (F_le h)
     have hsp := m0.regs.SP.toNat_lt
     have h224 : (frameWord m0 224).toNat = (base m0 F).toNat + 224 := NativeRustcVm.toNat_add_ofNat (by

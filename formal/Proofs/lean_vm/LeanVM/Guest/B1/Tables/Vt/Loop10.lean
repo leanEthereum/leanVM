@@ -150,7 +150,7 @@ theorem l10_step {rd : Reader} {N rounds rkb cprod : E} (d : ℕ) (x : E)
   simp only [Atom.Holds] at lnc lncl m76 lcp m78 m79 lcp1 c80 m81 a82 c83 m84
   -- the permutation: its words are `KECCAK` cells, its output the next state
   rw [holds_keccak_fs (by simp [rateIns]) (by simp)] at hk
-  obtain ⟨hlimb, hout⟩ := hk
+  obtain ⟨⟨hlimb, h8⟩, hout⟩ := hk
   have hl : ∀ i (hi : i < 13), (σ ((rateIns 3 [.n 17, .n 19, .n 26, .n 28, .n 35, .n 37] 44 ++
       vRun 38 5)[i]'(by simp [rateIns]; omega))).limb 2 = 0 := fun i hi ↦ hlimb ⟨i, hi⟩
   have z17 := hl 0 (by omega)
@@ -181,7 +181,7 @@ theorem l10_step {rd : Reader} {N rounds rkb cprod : E} (d : ℕ) (x : E)
       · exact hl 12 (by omega)
     refine capAt_iff.mpr ⟨_, _, _, _, _, rfl, hst 0 (by omega), hst 1 (by omega), hst 2 (by omega),
       hst 3 (by omega), hst 4 (by omega), hw 0 (by omega), hw 1 (by omega), hw 2 (by omega),
-      hw 3 (by omega), hw 4 (by omega)⟩
+      hw 3 (by omega), hw 4 (by omega), h8⟩
   have hsq : ((Fs.ofWords ws).absorbAll [σ (.n 11), σ (.n 20), σ (.n 29)] dsObserve).squeeze =
       (challengeOf (⟨ofCap ws, [(σ (.n 11), dsObserve), (σ (.n 20), dsObserve),
         (σ (.n 29), dsObserve)]⟩ : Fs).perm, ⟨(⟨ofCap ws, [(σ (.n 11), dsObserve),

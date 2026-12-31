@@ -35,10 +35,10 @@ theorem size_formAt {i : Nat} (h : i < NativeRustcVm.Data.allForms.length) :
     (formAt i).size = NativeRustcVm.Data.allForms[i].terms.length := by
   simp [formAt_of_lt h, FormW.ofForm]
 
-/-- `b1`'s checks pass on a span inside `TERMS`: its end does not wrap, and is below `1644`. -/
-theorem span_ult (s l : Nat) (h : s + l ≤ 1643) :
+/-- `b1`'s checks pass on a span inside `TERMS`: its end does not wrap, and is below `1640`. -/
+theorem span_ult (s l : Nat) (h : s + l ≤ 1639) :
     (BitVec.ofNat 64 l + BitVec.ofNat 64 s).ult (BitVec.ofNat 64 s) = false ∧
-      (BitVec.ofNat 64 l + BitVec.ofNat 64 s).ult (BitVec.ofNat 64 1644) = true := by
+      (BitVec.ofNat 64 l + BitVec.ofNat 64 s).ult (BitVec.ofNat 64 1640) = true := by
   have hl : (BitVec.ofNat 64 l + BitVec.ofNat 64 s).toNat = l + s := by
     rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
   constructor
@@ -150,7 +150,7 @@ theorem formTerms_spec (hp : Placed code k) :
       congr 1
       apply BitVec.eq_of_toNat_eq
       simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
-      have hs : formStart m.regs.X0.toNat < 1644 := by omega
+      have hs : formStart m.regs.X0.toNat < 1640 := by omega
       omega
     have hdm : st2.data.dmem = m.dmem := hm2.dmem_eq hwf rfl
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩

@@ -127,7 +127,7 @@ theorem point_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (.
 
 /-- The Horner section of a specialization. -/
 def hornerS (first : ℕ) : List Stmt :=
-  hornerT (fun k ↦ ((prodTab first).getD k default).a) (layOff first + 834) (layOff first + 916)
+  hornerT (fun k ↦ ((prodTab first).getD k default).a) (layOff first + 829) (layOff first + 911)
 
 theorem horner_kernel {first : ℕ} (hf : first < 2) :
     (hornerS first).all isAtom = true ∧ resid (atomsL (hornerS first)) = [] := by

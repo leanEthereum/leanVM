@@ -8,6 +8,8 @@ module
 
 public import LeanVM.Guest.B1.Sig.Names
 public import Spec.Guest.Prover
+import Mathlib.Data.List.Basic
+import Mathlib.Data.List.GetD
 import Mathlib.Tactic.SplitIfs
 
 /-!
@@ -39,10 +41,12 @@ theorem keyStream_eq (vs : List (List UInt8)) :
   refine List.flatMap_congr fun p _ ↦ ?_
   simp only [cutWords, streamCut, HashSig.valueBytes, rate]
   by_cases h : 20 ≤ 136 - (42 + 20 * p.2) % 136
-  · rw [ite_eq_left h, ite_eq_left (by omega : (42 + 20 * p.2) / 136 = (42 + 20 * p.2 + 19) / 136), ite_eq_left rfl]
+  · have hc : (42 + 20 * p.2) / 136 = (42 + 20 * p.2 + 19) / 136 := by omega
+    simp only [h, hc, ↓reduceIte]
     rfl
-  · rw [ite_eq_right h, ite_eq_right (by omega : ¬ (42 + 20 * p.2) / 136 = (42 + 20 * p.2 + 19) / 136),
-      ite_eq_right (by omega)]
+  · have hc : ¬ (42 + 20 * p.2) / 136 = (42 + 20 * p.2 + 19) / 136 := by omega
+    have h0 : ¬ 136 - (42 + 20 * p.2) % 136 = 0 := by omega
+    simp only [h, hc, h0, ↓reduceIte]
 
 /-- The words of the values from the `s`-th on: value `s + i`'s are `streamAt (s + i) - streamAt s`
 words in. -/
@@ -60,7 +64,7 @@ private theorem stream_from : ∀ (vs : List (List UInt8)) (s : ℕ),
     simp only [List.zipIdx_cons, List.flatMap_cons, List.length_append, List.length_cons]
     refine ⟨by rw [← Nat.add_assoc, ← hs, hl]; congr 1; omega, fun i hi ↦ ?_⟩
     rcases i with _ | i
-    · refine ⟨le_rfl, fun r hr ↦ ?_⟩
+    · refine ⟨Nat.le_refl _, fun r hr ↦ ?_⟩
       simp only [Nat.add_zero, Nat.sub_self, Nat.zero_add, List.getElem_cons_zero] at hr ⊢
       exact List.getD_append _ _ _ _ hr
     · obtain ⟨hle, hg⟩ := hg i (by omega)
@@ -88,12 +92,14 @@ theorem streamCells_keyStream {vs : List (List UInt8)} {i : ℕ} (hi : i < vs.le
   · rename_i h0
     have := h 0 (by rw [length_cutWords, ite_eq_left h0]; omega)
     rw [Nat.add_zero] at this
+    dsimp only
     rw [this, cutWords, ite_eq_left h0]
     rfl
   · rename_i h0
     have hl : (cutWords (streamCut i) vs[i]).length = 2 := by rw [length_cutWords, ite_eq_right h0]
     have h1 := h 0 (by omega)
     rw [Nat.add_zero] at h1
+    dsimp only
     rw [h1, h 1 (by omega), cutWords, ite_eq_right h0]
     rfl
 

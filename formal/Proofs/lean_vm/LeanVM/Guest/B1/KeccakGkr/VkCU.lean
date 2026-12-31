@@ -202,18 +202,18 @@ theorem calls_match (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
   · obtain rfl | rfl | rfl : i = 12 ∨ i = 13 ∨ i = 14 := by omega
     · rw [kids_12]
       refine ⟨rfl, rfl, fun _ ↦ ⟨?_, ?_⟩⟩
-      · show [D.σA fs cert rd A fp outs (.n 679), D.σA fs cert rd A fp outs (.n 652),
-          D.σA fs cert rd A fp outs (.n 678), D.σA fs cert rd A fp outs (.n 7)] = _
+      · show [D.σA fs cert rd A fp outs (.n 633), D.σA fs cert rd A fp outs (.n 606),
+          D.σA fs cert rd A fp outs (.n 632), D.σA fs cert rd A fp outs (.n 7)] = _
         rw [b679, e652, e678, p7]; rfl
       · show (vkCalls.getD 12 default).2.2.2.map _ = _
         exact rets_map (by norm_num) (by rw [u_kid4 hc, l12]; rfl)
     · rw [kids_13]
       refine ⟨rfl, ?_, fun _ ↦ ⟨?_, ?_⟩⟩
-      · show decide (D.σA fs cert rd A fp outs (.n 709) ≠ 0) = true
+      · show decide (D.σA fs cert rd A fp outs (.n 663) ≠ 0) = true
         exact decide_eq_true n709
-      · show [D.σA fs cert rd A fp outs (.n 710), D.σA fs cert rd A fp outs (.n 11),
-          D.σA fs cert rd A fp outs (.n 53), D.σA fs cert rd A fp outs (.n 712),
-          D.σA fs cert rd A fp outs (.n 706), D.σA fs cert rd A fp outs (.n 714)] = _
+      · show [D.σA fs cert rd A fp outs (.n 664), D.σA fs cert rd A fp outs (.n 11),
+          D.σA fs cert rd A fp outs (.n 53), D.σA fs cert rd A fp outs (.n 666),
+          D.σA fs cert rd A fp outs (.n 660), D.σA fs cert rd A fp outs (.n 668)] = _
         rw [e710, h11, b53, e712, e706, e714]
         simp only [kidL, rounds_len h, nm]
       · show ([] : List V).map _ = _
@@ -222,8 +222,8 @@ theorem calls_match (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
         rw [ho.1]; rfl
     · rw [kids_14]
       refine ⟨rfl, rfl, fun _ ↦ ⟨?_, ?_⟩⟩
-      · show [D.σA fs cert rd A fp outs (.n 720), D.σA fs cert rd A fp outs (.n 721),
-          D.σA fs cert rd A fp outs (.n 722), D.σA fs cert rd A fp outs (.n 719)] = _
+      · show [D.σA fs cert rd A fp outs (.n 674), D.σA fs cert rd A fp outs (.n 675),
+          D.σA fs cert rd A fp outs (.n 676), D.σA fs cert rd A fp outs (.n 673)] = _
         rw [e720, e721, e722, e719]; rfl
       · show (vkCalls.getD 14 default).2.2.2.map _ = _
         obtain ⟨q, hq, -⟩ := ctx_kid6 hc
