@@ -12,10 +12,10 @@ def _message(n):
     first `n` written to `out`; it returns the challenge, the proof-of-work lane, the sponge and the cursor `n + 1`
     words on."""
     return sig(
-        range(5), None, [5, 6, 7, 8],
-        pre=[cell(k, [(3, 1)]) for k in range(n + 1)],
-        postR=[run(cell(0, [(3, 1)]), num(0), num(n + 1), 1, 0), run(cell(0, [(4, 1)]), num(0), num(n), 1, 0)],
-        retV=['(8, %s)' % cell(n + 1, [(3, 1)])])
+        3, 4,
+        pre=[cell(k, [(4, 1)]) for k in range(n + 1)],
+        postR=[run(cell(0, [(4, 1)]), num(0), num(n + 1), 1, 0), run(cell(0, [(5, 1)]), num(0), num(n), 1, 0)],
+        retV=['(9, %s)' % cell(n + 1, [(4, 1)])])
 
 
 CONTRACTS = {k: _message(n) for k, n in WORDS.items()}

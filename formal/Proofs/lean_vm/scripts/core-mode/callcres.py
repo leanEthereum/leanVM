@@ -548,11 +548,11 @@ _XC = {}
 
 def res_fam(k, r):
     """`CoreMode.resFam` at the parameters `xc_params(k)`: an exponent bound of a range checked value (`rc`), of a
-    parameter whose bound its call sites carry and the quotient of two dereferenced addresses (`exp`), `column_selector`'s lowest
-    digit in its strided table (`cs`), an exponent bound `p·g` of a value range checked against `p` (`rcv`), a residual
-    of a family under branch conditions; a top-level selector's word times `g^c` below `n` (`sel`, the solver's run
-    bounds, `sel_facts`); under branch conditions also `e(x) < e(p)` on the path they name (`path`, `path_rc`).
-    (Top-level selectors' own `sel` residuals come from `callc`'s own guarantees only.)"""
+    parameter whose bound its call sites carry and the quotient of two dereferenced addresses (`exp`),
+    `column_selector`'s lowest digit in its strided table (`cs`), an exponent bound `p·g` of a value range checked
+    against `p` (`rcv`), a residual of a family under branch conditions; a top-level selector's word times `g^c` below
+    `n` (`sel`, the solver's run bounds, `sel_facts`); under branch conditions also `e(x) < e(p)` on the path they name
+    (`path`, `path_rc`). (Top-level selectors' own `sel` residuals come from `callc`'s own guarantees only.)"""
     import callc
     params, body = I.CORE[k]
     if r[0] == 'under':

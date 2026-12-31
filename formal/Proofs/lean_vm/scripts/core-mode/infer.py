@@ -35,6 +35,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.setrecursionlimit(100000)
 import coreir
 from heapc import stmts  # noqa: E402
+from sigseed import ARG  # noqa: E402
 if __name__ == '__main__':
     # `rules.py` and `objs.py` import this module by name: one instance, one `SIGS`
     sys.modules.setdefault('infer', sys.modules[__name__])
@@ -1217,10 +1218,10 @@ class Pass:
         return None
 
     def argword(self, st, args, a):
-        """The word at cell `d` past argument `q - 2`'s word: the value a top-level `load` names there, as its
-        monomial."""
+        """The word at cell `d` past the word of the argument at the frame cell `q` (`a`, `('hpw', q, d)`): the value a
+        top-level `load` names there, as its monomial."""
         import callc
-        n = callc.hp_val_s(self.body, args[a[1] - 2], a[2])
+        n = callc.hp_val_s(self.body, args[a[1] - ARG], a[2])
         return self.mono(st, n) if n is not None else None
 
     def call(self, st, f, args, rets, cond=None, conditional=False, conds=None, record=True):
@@ -1234,9 +1235,9 @@ class Pass:
             # `HSig.gw`), the values a top-level `load` names; its passed stream (`lk`), the caller's own or the value
             # the caller owns (`sem.lk_arg`)
             import sem
-            self.ginst = [mk(((a[1] - 2, 1),), 0) if a[0] in ('hp1', 'link') else
+            self.ginst = [mk(((a[1] - ARG, 1),), 0) if a[0] in ('hp1', 'link') else
                           sem.lk_arg(self.key, self.sig) if a[0] == 'lk' else
-                          self.argword(st, args, ('hpw', a[1][0] + 2, a[1][1]) if a[0] == 'gw' else a)
+                          self.argword(st, args, ('hpw', ARG + a[1][0], a[1][1]) if a[0] == 'gw' else a)
                           for a in G.ghosts]
             if None in self.ginst:
                 self.ginst = None

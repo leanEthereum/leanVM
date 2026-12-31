@@ -7,9 +7,9 @@ LANES = 5
 
 # `lean_pcs_statement(hl, slot, ksel)`, `k = log(ksel) + 1` claims: the `LANES k` lanes read at `hl`, a strand a lane of a
 # claim's hash, the three cells of the statement's hash written at `slot`.
-CONTRACTS = {'lean_pcs_statement': sig(range(5), None, [],
-                                  preR=[run(cell(d, [(2, 1)]), num(0), ex(4, 1), LANES, 0) for d in range(LANES)],
-                                  post=[cell(j, [(3, 1)]) for j in range(3)])}
+CONTRACTS = {'lean_pcs_statement': sig(3, 0,
+                                  preR=[run(cell(d, [(3, 1)]), num(0), ex(5, 1), LANES, 0) for d in range(LANES)],
+                                  post=[cell(j, [(4, 1)]) for j in range(3)])}
 
 
 def _lane(k):

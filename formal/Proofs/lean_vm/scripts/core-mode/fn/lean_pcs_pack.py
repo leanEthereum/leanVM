@@ -5,12 +5,12 @@ from sigseed import cell, ex, lt, num, run, sig
 CONTRACTS = {
     # `lean_pcs_pack(lanes, cells, n_g)`: the `log(n_g)` cells written at `cells`. The two lanes a cell read at `lanes` are
     # its semantic contract's (`CoreMode/Fam/HashSemDefs.lean`): its caller holds them as strands of another stride.
-    'lean_pcs_pack': sig(range(5), None, [], postR=[run(cell(0, [(3, 1)]), num(0), ex(4), 1, 0)]),
+    'lean_pcs_pack': sig(3, 0, postR=[run(cell(0, [(4, 1)]), num(0), ex(5), 1, 0)]),
     # its loop (`i, n_g, cells, lanes`): each iteration's two lanes read, its cell written.
-    'lean_pcs_pack_loop0': sig(range(6), 6, [],
-                          preR=[run(cell(d, [(5, 1)]), ex(2), ex(3), 2, 0) for d in range(2)],
-                          term=[lt(ex(2), ex(3))],
-                          postL=[run(cell(0, [(4, 1)]), ex(2), ex(3), 1, 0)]),
+    'lean_pcs_pack_loop0': sig(4, 0,
+                          preR=[run(cell(d, [(6, 1)]), ex(3), ex(4), 2, 0) for d in range(2)],
+                          term=[lt(ex(3), ex(4))],
+                          postL=[run(cell(0, [(5, 1)]), ex(3), ex(4), 1, 0)]),
 }
 
 

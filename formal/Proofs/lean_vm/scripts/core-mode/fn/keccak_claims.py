@@ -9,8 +9,8 @@ WORDS = fnrules.guest_const('KECCAK_OUT_WORDS') + fnrules.guest_const('KECCAK_IN
 # `keccak_claims(fs0, words, weights)`: the words read; the weights written; it returns the sponge, the input words'
 # value and the output words'
 CONTRACTS = {
-    'keccak_claims': sig(range(5), None, [5, 6, 7], pre=[cell(k, [(3, 1)]) for k in range(WORDS)],
-                         post=[cell(k, [(4, 1)]) for k in range(WORDS)]),
+    'keccak_claims': sig(3, 3, pre=[cell(k, [(4, 1)]) for k in range(WORDS)],
+                         post=[cell(k, [(5, 1)]) for k in range(WORDS)]),
 }
 SPONGE = {k: (0, 0) for k in fnrules.names('keccak_claims')}
 

@@ -9,12 +9,12 @@ def _hints(depth):
     `0` of `cap` and the nodes' cells from `3`, hinted as one run; past `leaves`, the `3 · 2^depth` cells of the cap's
     leaves; past `reached`, their `2^depth` flags."""
     leaves = 2 ** depth
-    return sig(range(2), None, [2, 3, 4],
-               post=[cell(0, [(2, 1)])] + [cell(j, [(2, 1)]) for j in range(3, 6 * leaves)]
-               + [cell(j, [(3, 1)]) for j in range(3 * leaves)] + [cell(j, [(4, 1)]) for j in range(leaves)],
-               postR=[run(cell(3, [(2, 1)]), num(0), num(6 * leaves - 3), 1, 0),
-                      run(cell(0, [(3, 1)]), num(0), num(3 * leaves), 1, 0),
-                      run(cell(0, [(4, 1)]), num(0), num(leaves), 1, 0)])
+    return sig(0, 3,
+               post=[cell(0, [(3, 1)])] + [cell(j, [(3, 1)]) for j in range(3, 6 * leaves)]
+               + [cell(j, [(4, 1)]) for j in range(3 * leaves)] + [cell(j, [(5, 1)]) for j in range(leaves)],
+               postR=[run(cell(3, [(3, 1)]), num(0), num(6 * leaves - 3), 1, 0),
+                      run(cell(0, [(4, 1)]), num(0), num(3 * leaves), 1, 0),
+                      run(cell(0, [(5, 1)]), num(0), num(leaves), 1, 0)])
 
 
 CONTRACTS = {k: _hints(depth) for k, (depth,) in fnrules.shapes('lean_pcs_cap_hints').items()}

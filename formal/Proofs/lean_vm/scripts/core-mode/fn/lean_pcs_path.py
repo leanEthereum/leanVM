@@ -3,7 +3,7 @@ the path before it, `c < 3 + QW w`: the first path or one past the previous cap 
 path's position (`c = 2`), or one that parts `d = c - 3` levels below the cap's leaves (`c >= 3`), at bit `b` of window
 `i`. A path's record is read by cells `REC_*`; a window's run holds, for each level `r` it hashed, its hinted sibling
 at `LEAN_PCS_BLK r + LEAN_PCS_SIB ..` and the node above it at `LEAN_PCS_BLK (r + 1)`."""
-from sigseed import cell, num, ex, run, prun, sig
+from sigseed import ARG, cell, num, ex, run, prun, sig
 import fnrules
 
 QW = fnrules.guest_const('QW')
@@ -16,8 +16,8 @@ PART_ARMS = fnrules.guest_const('LEAN_PCS_PART_ARMS')
 # the cells of a window's run that a caller reads
 run_cells = fnrules.rule('shake_window').run_cells
 
-# the frame cells of `lean_pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags)`, and of its returned `0`
-LEAF, REC, PREV, LINKS, XI, TABS, CAP, FLAGS, RET = range(2, 11)
+# the frame cells of `lean_pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags)`, which returns `0`
+LEAF, REC, PREV, LINKS, XI, TABS, CAP, FLAGS = range(ARG, ARG + 8)
 
 
 def one(o, k):
@@ -70,7 +70,7 @@ def _contract(c, w):
             # `shake_part`'s arm is runtime, and at least `b` levels (`arm_range`): each such arm gives `b` levels' cells
             made(i, b)
     post.append(cell(REC_REST, [(REC, 1)]))
-    return sig(range(RET), None, [RET], pre=pre, preR=preR, post=post, postR=postR, postP=postP)
+    return sig(8, 1, pre=pre, preR=preR, post=post, postR=postR, postP=postP)
 
 
 CONTRACTS = {k: _contract(c, w) for k, (c, w) in fnrules.shapes('lean_pcs_path').items()}
@@ -155,7 +155,7 @@ def xruns(d, links, g):
 
 def _param(k, cell_):
     """The value of `k`'s parameter in frame cell `cell_`."""
-    return fnrules.I.CORE[fnrules.I.callee(k)][0][cell_ - 2]
+    return fnrules.I.CORE[fnrules.I.callee(k)][0][cell_ - ARG]
 
 
 def _links(k):
