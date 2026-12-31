@@ -12,22 +12,57 @@ use std::ops::Add;
 
 pub const BUS_BITS: usize = 4; // bus communicates tuples of 2^BUS_BITS field elements
 
+/// A monomial of degree at most 2 in a table's columns: `1`, `x_i`, or `x_i x_j` with `i <= j`. Ordered as the list of
+/// its columns.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Monomial {
+    columns: [usize; 2],
+    degree: usize,
+}
+
+impl Monomial {
+    fn of(columns: &[usize]) -> Self {
+        let mut monomial = Self {
+            columns: [0; 2],
+            degree: columns.len(),
+        };
+        monomial.columns[..columns.len()].copy_from_slice(columns);
+        monomial
+    }
+
+    fn columns(&self) -> &[usize] {
+        &self.columns[..self.degree]
+    }
+}
+
+impl Ord for Monomial {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.columns().cmp(other.columns())
+    }
+}
+
+impl PartialOrd for Monomial {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
 /// A polynomial of degree at most 2 in a table's columns.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Form {
-    terms: BTreeMap<Vec<usize>, E>, // monomial -> coefficient; [] is 1, [i] is x_i, [i, j] is x_i*x_j
+    terms: BTreeMap<Monomial, E>, // monomial -> coefficient
 }
 
 impl Form {
-    fn term(monomial: Vec<usize>, coefficient: E) -> Self {
+    fn term(monomial: &[usize], coefficient: E) -> Self {
         Self {
-            terms: BTreeMap::from([(monomial, coefficient)]),
+            terms: BTreeMap::from([(Monomial::of(monomial), coefficient)]),
         }
     }
 
     pub fn add_scaled(&mut self, other: &Form, weight: E) {
-        for (monomial, &coefficient) in &other.terms {
-            *self.terms.entry(monomial.clone()).or_default() += weight * coefficient;
+        for (&monomial, &coefficient) in &other.terms {
+            *self.terms.entry(monomial).or_default() += weight * coefficient;
         }
     }
 
@@ -36,16 +71,45 @@ impl Form {
         forms.into_iter().fold(Form::default(), |acc, form| acc + form)
     }
 
-    /// Its monomials and their coefficients.
+    /// Its monomials, each the list of its columns, and their coefficients.
     pub fn terms(&self) -> impl Iterator<Item = (&[usize], E)> {
-        self.terms.iter().map(|(monomial, &c)| (&monomial[..], c))
+        self.terms.iter().map(|(monomial, &c)| (monomial.columns(), c))
     }
 
+    /// Its value on a row. The products sharing their first column are summed before it multiplies them, and a
+    /// coefficient in `K` scales as one.
     pub fn evaluate(&self, column: &[E]) -> E {
-        self.terms
-            .iter()
-            .map(|(monomial, &c)| monomial.iter().fold(c, |acc, &index| acc * column[index]))
-            .sum()
+        let scaled = |value: E, c: E| match (c.c1, c.c2) {
+            (0, 0) if c.c0 == 1 => value,
+            (0, 0) => value * K(c.c0),
+            _ => value * c,
+        };
+        let mut total = E::ZERO;
+        // The first column of the products being summed, and the sum of their second columns, scaled.
+        let (mut first, mut partners) = (usize::MAX, E::ZERO);
+        for (monomial, &c) in &self.terms {
+            match *monomial.columns() {
+                [] => total += c,
+                [i] => total += scaled(column[i], c),
+                [i, j] => {
+                    if i != first {
+                        if first != usize::MAX {
+                            total += column[first] * partners;
+                        }
+                        (first, partners) = (i, E::ZERO);
+                    }
+                    // A zero column, as a padding row mostly holds, takes its products with it.
+                    if column[i] != E::ZERO && column[j] != E::ZERO {
+                        partners += scaled(column[j], c);
+                    }
+                }
+                _ => unreachable!("a monomial has degree at most 2"),
+            }
+        }
+        if first != usize::MAX {
+            total += column[first] * partners;
+        }
+        total
     }
 }
 
@@ -142,15 +206,15 @@ pub fn gpow(index: u64) -> E {
 }
 
 pub fn constant(value: E) -> Form {
-    Form::term(vec![], value)
+    Form::term(&[], value)
 }
 
 fn col(index: usize, exponent: u64) -> Form {
-    Form::term(vec![index], gpow(exponent))
+    Form::term(&[index], gpow(exponent))
 }
 
 fn prod(a: usize, b: usize, exponent: u64) -> Form {
-    Form::term(vec![a.min(b), a.max(b)], gpow(exponent))
+    Form::term(&[a.min(b), a.max(b)], gpow(exponent))
 }
 
 /// The VM state's domain separator, the first coordinate of its bus tuples: `g^0` (§sec:arith).
@@ -641,14 +705,14 @@ fn limb_form(limb: Limb, fill: Option<usize>) -> BTreeMap<usize, E> {
 /// `base + Σ flag·(other + base)` over `others`, each a flag and what the limb holds under it, at most one flag set:
 /// the limb `base`, or the limb of the flag that is set.
 fn selected_limb(base: &BTreeMap<usize, E>, others: &[(usize, BTreeMap<usize, E>)]) -> Form {
-    let mut form = Form::sum(base.iter().map(|(&column, &c)| Form::term(vec![column], c)));
+    let mut form = Form::sum(base.iter().map(|(&column, &c)| Form::term(&[column], c)));
     for (flag, other) in others {
         let mut delta = base.clone();
         for (&column, &c) in other {
             *delta.entry(column).or_default() += c;
         }
         for (column, c) in delta.into_iter().filter(|&(_, c)| c != E::ZERO) {
-            form = form + Form::term(vec![column.min(*flag), column.max(*flag)], c);
+            form = form + Form::term(&[column.min(*flag), column.max(*flag)], c);
         }
     }
     form
@@ -1151,7 +1215,7 @@ mod tests {
             for (push, pull) in t.flushes.push().iter().zip(t.flushes.pull()) {
                 let separator = |form: &Form| {
                     assert!(
-                        form.terms.keys().all(Vec::is_empty),
+                        form.terms.keys().all(|monomial| monomial.degree == 0),
                         "table {table}: slot 0 reads a column"
                     );
                     form.evaluate(&[])
