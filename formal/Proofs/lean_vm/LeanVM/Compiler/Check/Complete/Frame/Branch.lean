@@ -116,13 +116,13 @@ block falls through. -/
 theorem blkW_iteZ1 (hI : I.Ok) (hAg : AgOwn I Ag) (hkw : ∀ k, I.kw k = kwOf Γ k)
     (hlocB : ∀ q, q ≤ I.ops.length → kwOf Γ (.local q) = Γ.tgt q)
     {C : (ℕ → E) → Prop} {c : V} {z nz rest tl : List Stmt} {i₀ pos : ℕ}
-    {h : List LHint} {lc bdest sfp edest one : ℕ} {zb nb : List PStmt} {e : Bool}
+    {h : List LHint} {lc bdest edest one : ℕ} {zb nb : List PStmt} {e : Bool}
     (hσ0 : I.σ c = 0) (hu : c ∉ I.tmps) (hcK : IsInK (I.σ c)) (hns : walk I.σ z ≠ .stuck)
     (hbz : BlkW Γ I ctx Ag cl C zb z [] (walk I.σ z) i₀ (pos + 2))
     (hO : OpsIn I pos (stmtOps (.ite h lc bdest zb e edest one nb) pos))
     (hlc : 2 ≤ lc ∧ lc < I.size ∧ ∀ Ψ, C Ψ → Ψ lc = I.σ c)
     (hbd : 2 ≤ bdest ∧ bdest < I.size ∧ ∀ Ψ, C Ψ → Ψ bdest = setW I pos)
-    (hsf : 2 ≤ sfp ∧ sfp < I.size ∧ ∀ Ψ, C Ψ → Ψ sfp = I.fpw)
+    (hsf : selfFp < I.size ∧ ∀ Ψ, C Ψ → Ψ selfFp = I.fpw)
     (hel : (∃ es, walk I.σ z = .fall es) → e = true → (2 ≤ edest ∧ edest < I.size ∧
       ∀ Ψ, C Ψ → Ψ edest = setW I (pos + 2 + blockSize zb)) ∧
       (2 ≤ one ∧ one < I.size ∧ ∀ Ψ, C Ψ → Ψ one = 1)) :
@@ -145,7 +145,7 @@ theorem blkW_iteZ1 (hI : I.Ok) (hAg : AgOwn I Ag) (hkw : ∀ k, I.kw k = kwOf Γ
     unfold stmtSize at hlen
     cases e <;> simp at hlen ⊢ <;> omega)
   simp only [wLc, wS, hcs']
-  refine ⟨set_hw hr hbd.2.1 hfb, jw_of hr hlc.2.1 hbd.2.1 hsf.2.1
+  refine ⟨set_hw hr hbd.2.1 hfb, jw_of hr hlc.2.1 hbd.2.1 hsf.1
     (by rw [hfc]; exact hcK) (by rw [hfb, hloc₀]; exact isInK_ofK _)
     (by rw [hfs]; exact isInK_ofK _) (fun _ => ⟨by rw [hσ c hu, hσ0], ?_⟩)
     (fun h0 => absurd (hfc.trans hσ0) h0)⟩
@@ -171,7 +171,7 @@ theorem blkW_iteZ1 (hI : I.Ok) (hAg : AgOwn I Ag) (hkw : ∀ k, I.kw k = kwOf Γ
         simp at hlen ⊢
         omega)
       simp only [↓reduceIte]
-      exact ⟨set_hw hr helt hfe, jw_of hr holt helt hsf.2.1
+      exact ⟨set_hw hr helt hfe, jw_of hr holt helt hsf.1
         (by rw [hfo]; exact (isInK_iff 1).mpr ⟨1, ofK_one.symm⟩)
         (by rw [hfe, hloc']; exact isInK_ofK _) (by rw [hfs]; exact isInK_ofK _)
         (fun h0 => absurd (hfo.symm.trans h0) one_ne_zero)
@@ -200,9 +200,9 @@ theorem Post.whole {κ₀ : ℕ} {Γ : Site κ₀} {Ag : Val → (ℕ → E) →
 
 /-- **A branch**, from its two blocks, each from the state with the target's cell written. Without an `else` block
 (`he` false) the other block is empty. -/
-theorem Walks.ite {e : Env} {st : CSt} {c : V} {z n : List Stmt} {h : List LHint} {lc bd sfp ed one : ℕ} {he : Bool}
+theorem Walks.ite {e : Env} {st : CSt} {c : V} {z n : List Stmt} {h : List LHint} {lc bd ed one : ℕ} {he : Bool}
     {zb nb ps : List PStmt} {rz rn r : Res} {m m1 : Sm} {rest : List Stmt} (hlc : atCell e st c lc = true)
-    (hbd : fr e st bd = true) (hsf : isSelfFp e st sfp = true) (hone : he = true → isOne e st one = true)
+    (hbd : fr e st bd = true) (hsf : isSelfFp e st selfFp = true) (hone : he = true → isOne e st one = true)
     (hnil : he = false → n = []) (hz : Walks e z (st.wr bd) zb rz)
     (hm : (if he = true then Leave.exit ed else .fall).out e rz = some m)
     (hn : Walks e n (st.wr bd) (if he = true then nb else []) rn) (hm1 : Leave.fall.out e rn = some m1)
@@ -264,7 +264,7 @@ theorem Walks.ite {e : Env} {st : CSt} {c : V} {z n : List Stmt} {h : List LHint
             fun _ _ => hi.sm (l02.trans l3) i3⟩
     have l03 := l02.trans l3
     refine ⟨[_], ps, Φ3, rfl, l03, blkW_iteZ1 (rest := []) hS.hI hS.hAg hS.hkw hS.hlocB hσ hu hcK hnsb
-      (b2.mono (ext_le l3)) hO (hi.slot hlc0 l03) (i1.slot hbd1 (l2.trans l3)) (hi.slot hsf0 l03) hel,
+      (b2.mono (ext_le l3)) hO (hi.slot hlc0 l03) (i1.slot hbd1 (l2.trans l3)) (hi.slot hsf0 l03).2 hel,
       fun v hv => ?_, fun es hes1 => ?_, d3⟩
     · rcases List.mem_append.mp (hpv v hv) with hv | hv
       · rw [List.mem_singleton.mp hv]; exact gc.mono l03
@@ -286,7 +286,7 @@ theorem Walks.ite {e : Env} {st : CSt} {c : V} {z n : List Stmt} {h : List LHint
           · exact hFn rfl)⟩).whole hdn hnsb
     have l02 := l1.trans l2
     refine ⟨[_], ps, Φ2, rfl, l02, blkW_iteN (rest := []) hS.hI hS.hAg hS.hkw hS.hlocB hσ hu hcK hnsb
-      (fun h => by simpa [h] using b2) hnil hO (hi.slot hlc0 l02) (i1.slot hbd1 l2) (hi.slot hsf0 l02),
+      (fun h => by simpa [h] using b2) hnil hO (hi.slot hlc0 l02) (i1.slot hbd1 l2) (hi.slot hsf0 l02).2,
       fun v hv => ?_, fun es hes1 => ?_, d2⟩
     · rcases List.mem_append.mp (hpv v hv) with hv | hv
       · rw [List.mem_singleton.mp hv]; exact gc.mono l02

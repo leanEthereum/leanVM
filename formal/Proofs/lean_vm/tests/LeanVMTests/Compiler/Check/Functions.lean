@@ -9,7 +9,7 @@ is given with three tables of instructions, the function's own, an empty one and
 differ. "The table read" has a function whose verdict the table changes.
 
 Function `9` has the parameters `2` and `3`, in the cells `3` and `4`, and returns one word, in the cell `5`. The cell
-`2` holds the frame's own pointer, the cell `6` holds `1`.
+`2` holds the frame's own frame pointer, the cell `6` holds `1`.
 -/
 
 set_option maxRecDepth 20000
@@ -52,7 +52,7 @@ def wide : LOp → Nat
 /-- The codes `f` of the first 64 cells, packed. -/
 def codes (f : Nat → Nat) : T := .leaf ((List.range 64).foldl (fun a c => a + 2 ^ (68 * c) * f c) 0)
 
-/-- The table of the instructions `ops`, the first that defines a cell, and of the frame's own pointer. -/
+/-- The table of the instructions `ops`, the first that defines a cell, and of the frame's own frame pointer. -/
 def own (ops : List LOp) : Tabs :=
   let es := (2, 3) :: ops.flatMap entry
   ⟨codes fun c => (es.lookup c).getD 0, .leaf ((ops.map wide).foldl max 0)⟩
@@ -106,7 +106,7 @@ example : ck [] [add 10 2 3, mul 9 10 2, rt] [mu 20 3 5, xo 3 4 20, ret] = some 
 example : ck [] [add 10 2 3, mul 9 10 2, rt] [mu 20 3 5, ret] = some false := by decide +kernel
 /-- A value over a parameter. -/
 example : ck [(10, .cell 3)] [add 10 2 3, mul 9 10 2, rt] [xo 3 4 3, mu 3 3 5, ret] = some false := by decide +kernel
-/-- A value over the frame's own pointer. -/
+/-- A value over the frame's own frame pointer. -/
 example : ck [(10, .cell 2)] [add 10 2 3, mul 9 10 2, rt] [xo 3 4 2, mu 2 3 5, ret] = some false := by decide +kernel
 /-- A value over the header, and past the frame. -/
 example : ck [(10, .cell 1)] [add 10 2 3, mul 9 10 2, rt] [xo 3 4 1, mu 1 3 5, ret] = some false := by decide +kernel
@@ -118,8 +118,10 @@ example : ck [] [add 10 2 3, mul 9 10 2, rt] [xo 3 4 20, mu 20 3 5, xo 3 4 5, re
 /-- A cell past the frame; no return. -/
 example : ck [] [add 10 2 3, mul 9 10 2, rt] [xo 3 4 20, mu 20 3 5, ret] 20 = some false := by decide +kernel
 example : ck [] [add 10 2 3, mul 9 10 2, rt] [xo 3 4 20, mu 20 3 5] = some false := by decide +kernel
-/-- The value returned is not in the return cell. -/
-example : ck [(9, .cell 24)] [add 10 2 3, mul 9 10 2, rt] [xo 3 4 20, mu 20 3 24, ret] = some false := by decide +kernel
+/-- The value returned is in another cell than the return cell: this check asks that it is known, the soundness check
+that it is in its cell. A value returned that no statement gives. -/
+example : ck [(9, .cell 24)] [add 10 2 3, mul 9 10 2, rt] [xo 3 4 20, mu 20 3 24, ret] = some true := by decide +kernel
+example : ck [] [add 10 2 3, mul 9 10 2, .ret [n 12]] [xo 3 4 20, mu 20 3 5, ret] = some false := by decide +kernel
 
 /-! ## Constants -/
 
@@ -144,19 +146,19 @@ example : ck [(11, .cell 20)] [add 10 2 3, mul 11 2 3, eq 10 11, mul 9 10 2, rt]
     [xo 3 4 20, mu 3 4 20, mu 20 3 5, ret] = some true := by decide +kernel
 /-- With a branch before the values, which may return. -/
 example : ck [(11, .cell 20)] [.ite (n 2) [mul 9 2 2, rt] [], add 10 2 3, mul 11 2 3, eq 10 11, mul 9 10 2, rt]
-    [.ite [] 3 25 2 [mu 3 3 5, ret] false 0 0 [], xo 3 4 20, mu 3 4 20, mu 20 3 5, ret] = some true := by decide +kernel
+    [.ite [] 3 25 [mu 3 3 5, ret] false 0 0 [], xo 3 4 20, mu 3 4 20, mu 20 3 5, ret] = some true := by decide +kernel
 /-- The equality is of other values; it comes after a branch that may return. -/
 example : ck [(11, .cell 20)] [add 10 2 3, mul 11 2 3, eq 10 2, mul 9 10 2, rt]
     [xo 3 4 20, mu 3 4 20, mu 20 6 3, mu 20 3 5, ret] = some false := by decide +kernel
 example : ck [(11, .cell 20)] [add 10 2 3, mul 11 2 3, .ite (n 2) [mul 9 2 2, rt] [], eq 10 11, mul 9 10 2, rt]
-    [xo 3 4 20, mu 3 4 20, .ite [] 3 25 2 [mu 3 3 5, ret] false 0 0 [], mu 20 3 5, ret] = some false := by
+    [xo 3 4 20, mu 3 4 20, .ite [] 3 25 [mu 3 3 5, ret] false 0 0 [], mu 20 3 5, ret] = some false := by
   decide +kernel
 
 /-! ## Branches
 
 `if x == 0: a else: b`, then the rest. `10` is set by both arms. -/
 
-def br (a b : List PStmt) : PStmt := .ite [] 3 25 2 a true 26 6 b
+def br (a b : List PStmt) : PStmt := .ite [] 3 25 a true 26 6 b
 
 example : ck [(11, .cell 20)] [.ite (n 2) [add 10 2 3] [mul 11 2 3], mul 9 2 3, rt]
     [br [xo 3 4 20] [mu 3 4 20], mu 3 4 5, ret] = some true := by decide +kernel
@@ -175,16 +177,24 @@ example : ck [] [.ite (n 2) [add 10 2 3] [mul 11 2 3], mul 9 10 3, rt]
 example : ck [] [.ite (n 2) [add 10 2 3] [mul 11 2 3], mul 9 2 3, rt]
     [br [mu 3 4 21] [xo 3 4 20], mu 3 4 5, ret] = some false := by decide +kernel
 /-- An `if` with nothing in either arm. -/
-example : ck [] [.ite (n 2) [] [], mul 9 2 3, rt] [.ite [] 3 25 2 [] true 26 6 [], mu 3 4 5, ret] = some true := by
+example : ck [] [.ite (n 2) [] [], mul 9 2 3, rt] [.ite [] 3 25 [] true 26 6 [], mu 3 4 5, ret] = some true := by
   decide +kernel
 /-- The cell of the branch's target is a value's. -/
 example : ck [] [add 10 2 3, .ite (n 2) [] [], mul 9 2 3, rt]
-    [xo 3 4 20, .ite [] 3 20 2 [] true 26 6 [], mu 3 4 5, ret] = some false := by decide +kernel
-/-- The branch is on another value; its frame pointer is not the frame's. -/
-example : ck [] [.ite (n 2) [] [], mul 9 2 3, rt] [.ite [] 4 25 2 [] true 26 6 [], mu 3 4 5, ret] = some false := by
+    [xo 3 4 20, .ite [] 3 20 [] true 26 6 [], mu 3 4 5, ret] = some false := by decide +kernel
+/-- The branch is on another value. -/
+example : ck [] [.ite (n 2) [] [], mul 9 2 3, rt] [.ite [] 4 25 [] true 26 6 [], mu 3 4 5, ret] = some false := by
   decide +kernel
-example : ck [] [.ite (n 2) [] [], mul 9 2 3, rt] [.ite [] 3 25 6 [] true 26 6 [], mu 3 4 5, ret] = some false := by
-  decide +kernel
+
+/-- `main` with a branch on the constant `10`, placed as `pb`: its jumps take the frame pointer from the cell `2`. -/
+noncomputable def mainBr (pb : List PStmt) : Bool :=
+  checkC { P := table base, tb := empty } ⟨1, [], [const 10 (word 5 0 0), .ite (n 10) [] [], .ret []]⟩
+    ⟨1, pb ++ [one, st 20 5, .ite [] 20 25 [] true 26 6 [], .halt [] 6 27], 40⟩
+
+/-- `main` has set its own frame pointer, the constant `1`, in the cell `2`; it has not; it has set another constant. -/
+example : mainBr [st 2 1] = true := by decide +kernel
+example : mainBr [] = false := by decide +kernel
+example : mainBr [st 2 2] = false := by decide +kernel
 
 /-! ## Loads -/
 
@@ -209,7 +219,7 @@ does not list, and the load `12` repeats `11` without an instruction: only the t
 noncomputable def again (tb : Tabs) : Bool :=
   verdictBy ([(11, .cell 20), (12, .cell 20)] ++ base)
     [.call 11 [n 2] [n 10], load 11 2 3, load 12 2 3, eq 10 11, mul 9 10 12, rt]
-    [one, .call [] ⟨11, 26, 27, 6, 2, 28, [3], [20], none, false⟩, ld 3 3 20, mu 20 20 5, ret] 40 tb
+    [one, .call [] ⟨11, 26, 27, 6, 28, [3], [20], none⟩, ld 3 3 20, mu 20 20 5, ret] 40 tb
 
 example : again (own [.deref 3 3 20]) = true := by decide +kernel
 /-- An empty table, a false one, the load at another offset. -/
@@ -221,7 +231,7 @@ example : again (own [.deref 3 4 20]) = false := by decide +kernel
 noncomputable def both (tb : Tabs) : Bool :=
   verdictBy ([(11, .cell 20), (12, .cell 20), (13, .cell 20), (14, .cell 20)] ++ base)
     [.call 11 [n 2] [n 10], load 11 2 3, load 12 2 4, load 13 2 3, load 14 2 4, eq 10 11, eq 10 12, mul 9 13 14, rt]
-    [one, .call [] ⟨11, 26, 27, 6, 2, 28, [3], [20], none, false⟩, ld 3 3 20, ld 3 4 20, mu 20 20 5, ret] 40 tb
+    [one, .call [] ⟨11, 26, 27, 6, 28, [3], [20], none⟩, ld 3 3 20, ld 3 4 20, mu 20 20 5, ret] 40 tb
 
 /-- The mark of the cell `20`: the walk lists its loads. -/
 def mark : Tabs := ⟨codes fun c => bif Nat.beq c 20 then 7 else 0, .leaf 0⟩
@@ -233,7 +243,7 @@ example : again mark = true := by decide +kernel
 
 /-! ## Shifted places
 
-The address `30` of a run is kept as the frame's own pointer, in the cell `2`, shifted by the run's first cell. -/
+The address `30` of a run is kept as the frame's own frame pointer, in the cell `2`, shifted by the run's first cell. -/
 
 /-- A load at `1` past the pointer `30`, by an instruction through the cell `2` at `off`. -/
 noncomputable def fa (p : Loc) (run : List V) (l : List (Nat × Loc)) (off : Nat) : Option Bool :=
@@ -247,7 +257,8 @@ example : fa (.shifted 2 30) run lr 31 = some true := by decide +kernel
 /-- The load's offset forgets the shift, or is off by one. -/
 example : fa (.shifted 2 30) run lr 1 = some false := by decide +kernel
 example : fa (.shifted 2 30) run lr 32 = some false := by decide +kernel
-/-- The pointer is shifted by another cell than the run's first; from a cell that is not the frame's own pointer. -/
+/-- The pointer is shifted by another cell than the run's first; from a cell that is not the frame's own frame
+pointer. -/
 example : fa (.shifted 2 29) run lr 30 = some false := by decide +kernel
 example : fa (.shifted 6 30) run lr 31 = some false := by decide +kernel
 /-- The run is not in consecutive cells, passes the end of the frame, is empty, or has a cell already written. -/
@@ -282,7 +293,7 @@ example : ck ((30, .shifted 2 30) :: (11, .cell 24) :: lr) [.atom (.frameAddr (n
 /-- A shifted argument of a call. -/
 noncomputable def call (x : Nat) : Option Bool :=
   ck ((30, .shifted 2 30) :: lr) [.atom (.frameAddr (n 30) run), .call 11 [n 30, n 2] [n 10], mul 9 10 2, rt]
-    (mat30 (2 ^ 30) ++ [.call [] ⟨11, 26, 27, 6, 2, 28, [x, 3], [20], none, false⟩, mu 20 3 5, ret])
+    (mat30 (2 ^ 30) ++ [.call [] ⟨11, 26, 27, 6, 28, [x, 3], [20], none⟩, mu 20 3 5, ret])
 
 example : call 24 = some true := by decide +kernel
 example : call 2 = some false := by decide +kernel

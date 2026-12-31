@@ -140,27 +140,27 @@ theorem Runs.seg {as : List (List Stmt)} {b : List (List PStmt)} {bs : List (Lis
 theorem Runs.cast {as : List (List Stmt)} {bs : List (List PStmt)} (h : Runs e ex exl as bs st m1)
     (hm : smEqB m1 m = true) : Runs e ex exl as bs st m := h.imp (SmOK.same hm)
 
-variable {x x1 : V} {arms : List (List Stmt)} {jn one sfp c0 nf : Nat} {fs : List Nat}
+variable {x x1 : V} {arms : List (List Stmt)} {jn one c0 nf : Nat} {fs : List Nat}
   {b b1 : List (List PStmt)} {Sg : List (List (List PStmt))} {W L K : Nat} {r : Res}
 
 /-- **A stage, then the rest of its chain.** -/
 theorem WalksO.next (hd : ss = .match_ x arms :: ss1) (hn : nextSel ss1 = some x1)
-    (h : Runs e (.next x1 nf one sfp) (.next x1 nf one sfp) arms b st (.fall W L K))
-    (h1 : WalksO e ss1 ⟨jn, one, sfp, nf :: fs, b1 :: Sg⟩ ⟨W, L, K, st.F, st.D⟩ ps r) :
-    WalksO e ss ⟨jn, one, sfp, c0 :: nf :: fs, b :: b1 :: Sg⟩ st ps r := by
+    (h : Runs e (.next x1 nf one) (.next x1 nf one) arms b st (.fall W L K))
+    (h1 : WalksO e ss1 ⟨jn, one, nf :: fs, b1 :: Sg⟩ ⟨W, L, K, st.F, st.D⟩ ps r) :
+    WalksO e ss ⟨jn, one, c0 :: nf :: fs, b :: b1 :: Sg⟩ st ps r := by
   rw [hd]
   exact WalksO.stage (Sg := b1 :: Sg) h ⟨x1, c0, nf, fs, hn, rfl, rfl, rfl, fun _ _ _ he => by cases he; exact h1⟩
 
 /-- **The last stage, then the block after the chain.** -/
-theorem WalksO.last (hd : ss = .match_ x arms :: ss1) (h : Runs e (.join jn one sfp) .fall arms b st (.fall W L K))
-    (h1 : Walks e ss1 ⟨W, L, K, st.F, st.D⟩ ps r) : WalksO e ss ⟨jn, one, sfp, fs, [b]⟩ st ps r := by
+theorem WalksO.last (hd : ss = .match_ x arms :: ss1) (h : Runs e (.join jn one) .fall arms b st (.fall W L K))
+    (h1 : Walks e ss1 ⟨W, L, K, st.F, st.D⟩ ps r) : WalksO e ss ⟨jn, one, fs, [b]⟩ st ps r := by
   rw [hd]
   exact WalksO.stage (Sg := []) h ⟨rfl, rfl, fun _ _ _ he => by cases he; exact h1⟩
 
 /-- **Into a chain.** -/
 theorem Walks.into {hh : List LHint} {lx entry : Nat} (hd : ss = .match_ x arms :: ss1)
-    (hb : isSt st1 (headC e x st jn lx entry one sfp) = true) (hl : leLen Sg ss1 = true)
-    (h : WalksO e ss ⟨jn, one, sfp, fs, b :: Sg⟩ st1 ps r) :
+    (hb : isSt st1 (headC e x st jn lx entry one) = true) (hl : leLen Sg ss1 = true)
+    (h : WalksO e ss ⟨jn, one, fs, b :: Sg⟩ st1 ps r) :
     Walks e ss st (.chain hh jn lx entry one fs (b :: Sg) :: ps) r := by
   unfold isSt at hb
   split at hb
@@ -204,8 +204,9 @@ theorem arB_cons (n : Nat) {b : List (List PStmt)} {bs : List (List (List PStmt)
 
 theorem sgB_cons (n : Nat) (h : arB n b = true) (h1 : sgB n Sg = true) : sgB n (b :: Sg) = true := band_iff.mpr ⟨h, h1⟩
 
-theorem blB_chain (n : Nat) {hs : List LHint} {lx entry : Nat} (h : (lt3 n jn lx entry && lt3 n one sfp sfp) = true)
-    (h1 : sgB n Sg = true) : blB n [.chain hs jn lx entry one fs Sg] = true := by
+theorem blB_chain (n : Nat) {hs : List LHint} {lx entry : Nat}
+    (h : (lt3 n jn lx entry && lt3 n one selfFp selfFp) = true) (h1 : sgB n Sg = true) :
+    blB n [.chain hs jn lx entry one fs Sg] = true := by
   rw [Bool.and_eq_true] at h
   simp only [blB, stB, band_iff, h.1, h.2, h1, true_and]
 

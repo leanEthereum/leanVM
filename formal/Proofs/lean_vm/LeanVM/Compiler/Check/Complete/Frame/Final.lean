@@ -479,7 +479,7 @@ theorem walkWords_of_check (hEm : Emitted W tf pf) (hta : TmpsApart tf pf)
       · obtain ⟨w, h1, h2⟩ := hg.held hl
         rw [hSv v ht, h2]
         exact congrArg (· * _) (hword n w h1).2.2.symm
-    · exact (hword 2 _ (l3 _ _ (g2 hr))).2.2
+    · exact (hword selfFp _ (l3 _ _ (g2 hr))).2.2
     · have hi : i < hs.length := by rw [hlen]; exact (List.getElem?_eq_some_iff.mp hc).1
       show IsInK (hs.getD i (0, 0)).1 ∧ IsInK (hs.getD i (0, 0)).2
       rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]

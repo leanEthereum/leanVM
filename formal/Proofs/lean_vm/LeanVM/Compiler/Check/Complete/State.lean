@@ -269,19 +269,10 @@ def isAt (e : Env) (st : CSt) (y x : Nat) : Bool :=
 /-- The cell `x` holds the known value `v`: its place, or a shifted value made a product. -/
 def atCell (e : Env) (st : CSt) (v : V) (x : Nat) : Bool := pl e.P v false fun i y => bit st.K i &. isAt e st y x
 
-/-- `v` is known, its place the cell `n`. -/
-def inCell (e : Env) (st : CSt) (v : V) (n : Nat) : Bool :=
-  pl e.P v false fun i y => bit st.K i &. (isCell y &. Nat.beq y n)
-
 /-- The values are known at these cells. -/
 def atCells (e : Env) (st : CSt) (vs : List V) : List Nat → Bool :=
   List.rec (motive := fun _ => List Nat → Bool) (fun cs => List.isEmpty cs)
     (fun v _ r cs => List.rec (motive := fun _ => Bool) false (fun c cs _ => atCell e st v c &. r cs) cs) vs
-
-/-- The values are known, their places the cells from `c` on. -/
-def atRun (e : Env) (st : CSt) : List V → Nat → Bool
-  | [], _ => true
-  | v :: vs, c => inCell e st v c &. atRun e st vs (Nat.succ c)
 
 /-- The cells `x`, `y` hold `a`, `b`, in some order. -/
 def pair (e : Env) (st : CSt) (a b : V) (x y : Nat) : Bool :=

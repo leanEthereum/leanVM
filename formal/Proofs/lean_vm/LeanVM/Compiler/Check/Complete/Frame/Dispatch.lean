@@ -50,7 +50,7 @@ theorem Walks.dispatch {x : V} {fs : List FnId} {args rets : List V} {e : Env} {
   split at hc
   swap
   · cases hc
-  next h cs nfp back lx entry one sfp first las lrs ps1 =>
+  next h cs nfp back lx entry one first las lrs ps1 =>
   split at hc
   swap
   · cases hc
@@ -101,60 +101,31 @@ theorem Walks.dispatch {x : V} {fs : List FnId} {args rets : List V} {e : Env} {
   · have hcl0 : cl[i₀]? = some ⟨ts[j], args, rets, true⟩ := by
       have := hp.cl 0 (by simp [outEs, calls, Ev.call?])
       simpa [outEs, calls, Ev.call?] using this
-    refine blkW_ops_ctl' (ops := []) hS.hok [(Γ.tgt (pos + las.length + 6), ofK (addressOfIndex I.fp))]
-      (by simp [outEs, calls, Ev.call?])
-      ⟨fun _ h hm => by
-        simp only [List.mem_singleton] at hm
-        subst hm
-        exact ⟨isInK_ofK _, isInK_ofK _⟩,
-      fun j' hj' c hc hf => by
-        obtain rfl : j' = 0 := by simp at hj'; omega
-        simp [outEs, calls, Ev.call?] at hc
-        subst hc
-        exact absurd (hf.trans hS.hid) (hself _ (List.getElem_mem _))⟩
+    refine blkW_ops_ctl' (ops := []) hS.hok _ (by simp [outEs, calls, Ev.call?])
+      (hsOk_back Γ (pos + las.length + 6) (c0 := ⟨ts[j], args, rets, true⟩) (by simp [outEs, calls, Ev.call?])
+        fun hf => hself _ (List.getElem_mem _) (hf.trans hS.hid))
       (fun _ h => nomatch h)
       fun Ψ hΨ σ' hσ kh cs ks next kj kret khalt hXo hcs hks hk => ?_
     simp only [outEs, calls, Ev.call?, List.filterMap_cons, List.filterMap_nil] at hks
     obtain ⟨kfp, ks', rfl, hkf, hkh⟩ := ksAt_one hks
     have hcs' : ctrlSplit cs = some (.dispatch x ts args rets, tl) := by rw [hcs]; rfl
     have hrd := hS.rds Ψ σ' kh
-    have hkfp : I.kf.getD i₀ 0 = kfp := by simp [List.getD_eq_getElem?_getD, hkf]
+    rw [show I.kf.getD i₀ 0 = kfp by simp [List.getD_eq_getElem?_getD, hkf]] at fn
     have hsz : ∀ {n w}, Φ4 n = some w → n < I.size := fun hn => (i4.dom _ _ hn).2.2.1
     have hfw : ∀ {n w}, Φ4 n = some w → Complete.fwd I.hdr ⟨patchT I Ψ σ', kh⟩ n = w := fun hn => i4.fwd hn hΨ σ' kh
     have hfn := hfw fn
-    rw [hkfp] at hfn
-    have hkid := fun κ L hL => hS.hKid σ' Ψ kh κ L hL i₀ _ kfp hcl0 hkf
-    have hargs1 : ∀ k (hk : k < las.length) (hk1 : k < args.length), las[k] < I.size ∧
-        Complete.fwd I.hdr ⟨patchT I Ψ σ', kh⟩ las[k] = σ' args[k] := fun k hk hk1 =>
-      have hg := l04 _ _ (ha k hk hk1)
-      ⟨hsz hg, (hfw hg).trans (hσ _ (hu _ (List.mem_append_left _ (List.getElem_mem _)))).symm⟩
-    have hrets1 : ∀ k (hk : k < lrs.length) (hk1 : k < rets.length), lrs[k] < I.size ∧
-        Complete.fwd I.hdr ⟨patchT I Ψ σ', kh⟩ lrs[k] = σ' rets[k] := fun k hk hk1 =>
-      have hg := hr k hk hk1
-      ⟨hsz hg, (hfw hg).trans (hσ _ (hu _ (List.mem_append_right _ (List.getElem_mem _)))).symm⟩
     simp only [wLc, wS, hcs']
-    refine ⟨dispatchPre_segW hrd (hsz fn) (hsz fb) (hsz fx) (hsz fe) (hsz fs) hfn
-      (fun k hk => ⟨(hargs1 k hk (hla ▸ hk)).1, fun κ L hL => by
-        rw [(hargs1 k hk (hla ▸ hk)).2]
-        exact (hkid κ L hL).2.2.2.1 k (hla ▸ hk)⟩)
-      (fun κ L hL => by rw [hfn]; exact (hkid κ L hL).2.2.1)
-      ((hfw fb).trans (hS.hkw _))
-      (fun κ L hL => by
-        have := hkid κ L hL
-        rw [hkh] at this
-        rw [hfw fb, hfw fs, hbk]
-        exact ⟨this.1, this.2.1⟩)
+    refine ⟨dispatchPre_segW hrd (hsz fb) (hsz fx) (hsz fe) ((hfw fb).trans (hS.hkw _))
+      (stores_segW hS i4 hcl0 hkf fn fb fs hbk hla (fun k hk hk1 => l04 _ _ (ha k hk hk1))
+        (fun v hv => hu v (List.mem_append_left _ hv)) hΨ hσ hkh)
       ((hfw fx).trans hxj)
       (fun κ L hL => by rw [hfw fe]; exact hS.hshared _ hmem σ' Ψ kh κ L hL j hj),
       jw_of hrd (hsz fo) (hsz fe) (hsz fn) (by rw [hfw fo]; exact one_K) (by rw [hfw fe]; exact isInK_ofK _)
         (by rw [hfn]; exact isInK_ofK _) (fun h0 => absurd (hfw fo ▸ h0) one_ne_zero) fun _ => ?_⟩
-    refine ⟨ts[j], List.getElem_mem _, ⟨⟨_, hcl0, rfl, rfl⟩, hfw fe, hfn, hkh⟩, callRets_segW hrd
-      (hsz fn) hfn fun k hk => ⟨(hrets1 k hk (hlr ▸ hk)).1, fun κ L hL => ?_⟩, ?_⟩
-    · rw [(hrets1 k hk (hlr ▸ hk)).2]
-      have := (hkid κ L hL).2.2.2.2.1 rfl k (hlr ▸ hk)
-      simpa [argBase, hla] using this
-    · have := hk tl rfl
-      simpa [outEs, calls, Ev.call?] using this
+    refine ⟨ts[j], List.getElem_mem _, ⟨⟨_, hcl0, rfl, rfl⟩, hfw fe, hfn, hkh⟩,
+      rets_segW hS i4 hcl0 hkf fn hla hlr hr (fun v hv => hu v (List.mem_append_right _ hv)) hΨ hσ kh, ?_⟩
+    have := hk tl rfl
+    simpa [outEs, calls, Ev.call?] using this
   · have hv1 : v = x ∨ v ∈ args ∨ v ∈ rets := by
       simp [pathVals, outEs, retVals, pathSels, sels1, hw, Ev.uses] at hv
       tauto

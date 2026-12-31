@@ -11,9 +11,8 @@ public import LeanVM.Compiler.Check.Complete.Frame.CallIf
 /-!
 # A call that closes its block
 
-`Walks.closing`: the block `[callIf c f args, return []]` that `closingC` accepts, for a tail call (`callIf` placed as a
-call whose return target is this frame's header) and for a registered loop helper's call into the next frame of its run
-(`loopNext`).
+`Walks.closing`: the block `[callIf c f args, return []]` that `closingC` accepts, a registered loop helper's call into
+the next frame of its run (`loopNext`), which gets this frame's header.
 
 It is a statement about the block: a closing call that is taken is the frame's return, and a statement that falls
 through has no return to give.
@@ -115,7 +114,7 @@ theorem loopNext_words (hS : SiteOK Γ Ag cl ctx e I) (hi : Inv e I st Φ) {c : 
         rwa [← hcc] at h
       have h1 := (hkid κ L hL).2.2.2.1 y.1 (hla ▸ hk)
       have h2 := (hkid κ L hL).2.2.2.2.2 y hy (hla ▸ hk)
-      rw [hadr, hw, show argBase + y.1 = 3 + y.1 from rfl, h1]
+      rw [hadr, hw, h1]
       exact congrArg some h2)
     (fun κ L hL => by rw [hfn, hadr]; exact (hkid κ L hL).2.2.1)
     (fun κ L hL => by
@@ -168,29 +167,9 @@ theorem Walks.closing {c : V} {f : FnId} {args : List V} (hc : closingC c f args
     simp [walk, walk1, Out.seq, Out.pre, callIfEs]
   rw [hw] at hp ⊢
   obtain ⟨hu, hcK, hcl⟩ := hp.callIf hS (es := []) (by simp [outEs])
-  have hmain : ∀ {st ps r}, endC e st ps = some r → ctx.isMain = false := fun h => by
-    rw [hS.hmain]; simpa using (endC_ok h).2.1
   unfold closingC at hc
   split at hc
-  · -- a tail call
-    next h s ps1 =>
-    obtain ⟨htail, hc⟩ := ife_some hc
-    split at hc
-    · next st1 hsite =>
-      have hm := hmain hc
-      obtain ⟨Φ1, l1, i1, hcal, hrets, fn, fe, fc, hla, ha, fb, hg⟩ :=
-        siteC_ok hE hi hsite (I.kf.getD i₀ 0) (pos + s.args.length + 6)
-      refine closing_post (blk := [.call h s]) hS hp hc l1 i1 hg ?_
-      refine blkWK_ops_ctl (ops := []) hS.hok [I.hdr] (by simp [outEs, calls_callIf]) (hsOk_hdr hm _)
-        (fun _ h => nomatch h) fun _ _ Ψ hΨ σ' hσ kh cs ks next kj kret khalt _ hcs hks hk hKr => ?_
-      simp only [outEs, calls_callIf] at hks
-      have hk1 := hk _ rfl
-      rw [calls_callIf] at hk1
-      exact callIf_words hS i1 hcal hrets hu hcK hcl fn fe fc hla ha fb (fun h => by rw [htail] at h; cases h)
-        (by rw [htail]; rfl) hΨ hσ (by rw [hcs]; rfl) hks hk1 fun _ => by simpa [hm] using hKr
-    · cases hc
-  · -- the next frame of the run
-    next h1 k h2 a b n ps1 =>
+  · next h1 k h2 a b n ps1 =>
     replace hc := ife_some hc
     obtain ⟨hb, hc⟩ := hc
     simp only [band_iff, bor_iff, Nat.beq_eq] at hb
@@ -208,7 +187,7 @@ theorem Walks.closing {c : V} {f : FnId} {args : List V} (hc : closingC c f args
         obtain ⟨hb, hc⟩ := hc
         simp only [band_iff, Nat.beq_eq] at hb
         obtain ⟨rfl, rfl, hen, hone, hoc, hargs, hcs⟩ := hb
-        have hm := hmain hc
+        have hm : ctx.isMain = false := by rw [hS.hmain]; simpa using (endC_ok hc).2.1
         obtain ⟨Φ4, l4, i4, e4⟩ := i3.wr hE hen (I.kw (.entry e.id))
         have l24 := l3.trans l4
         have l14 := l2.trans l24

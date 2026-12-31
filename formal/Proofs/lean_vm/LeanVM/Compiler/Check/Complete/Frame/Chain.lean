@@ -89,9 +89,9 @@ theorem tmpsArms_get : ∀ (arms : List (List Stmt)) (j : ℕ) (hj : j < arms.le
     simpa [Stmt.tmpsArms] using Or.inr (tmpsArms_get as j (Nat.lt_of_succ_lt_succ hj) v hv)
 
 /-- What an arm that falls through leaves by, and its summary. -/
-theorem out_join {jn one sfp : ℕ} {ps : List PStmt} {c : Prop} [Decidable c]
-    (h : (if c then Leave.fall else .join jn one sfp).out e (.fall st ps) = some m) :
-    ps = (if c then [] else [.op [] (.jump one jn sfp)]) ∧ m = st.sm := by
+theorem out_join {jn one : ℕ} {ps : List PStmt} {c : Prop} [Decidable c]
+    (h : (if c then Leave.fall else .join jn one).out e (.fall st ps) = some m) :
+    ps = (if c then [] else [.op [] (.jump one jn selfFp)]) ∧ m = st.sm := by
   by_cases hc : c
   · simp only [hc, ↓reduceIte] at h ⊢
     exact out_fall h
@@ -104,9 +104,9 @@ theorem out_join {jn one sfp : ℕ} {ps : List PStmt} {c : Prop} [Decidable c]
       exact ⟨rfl, rfl⟩
     · cases h
 
-theorem out_next {x : V} {nf one sfp : ℕ} {ps : List PStmt}
-    (h : (Leave.next x nf one sfp).out e (.fall st ps) = some m) :
-    ∃ lx c, ps = [.op [] (.slot lx nf c), .op [] (.jump one c sfp)] ∧ atCell e st x lx = true ∧ fr e st c = true ∧
+theorem out_next {x : V} {nf one : ℕ} {ps : List PStmt}
+    (h : (Leave.next x nf one).out e (.fall st ps) = some m) :
+    ∃ lx c, ps = [.op [] (.slot lx nf c), .op [] (.jump one c selfFp)] ∧ atCell e st x lx = true ∧ fr e st c = true ∧
       m = (st.wr c).sm := by
   simp only [Leave.out] at h
   split at h
@@ -153,14 +153,14 @@ def Pick (I : Inst) (x : V) (j : ℕ) : Prop :=
 /-- The first instruction of the arm `j` of the first stage left, the stages from `q` on. -/
 def Och.at (o : Och) (q j : ℕ) : ℕ := q + armsSize ((o.stages.headD []).take j)
 
-/-- The chain's cells hold the join past the stages left, `1` and the frame pointer. -/
+/-- The chain's cells hold the join past the stages left and `1`, the cell `selfFp` the frame's own frame pointer. -/
 structure Cells (I : Inst) (Φ : PF) (o : Och) (q : ℕ) : Prop where
   join : Φ o.join = some (I.kw (.local (q + stagesSize o.stages)))
   one : Φ o.one = some 1
-  sfp : Φ o.sfp = some I.fpw
+  self : Φ selfFp = some I.fpw
 
 theorem Cells.mono {Φ Φ1 : PF} {o : Och} {q : ℕ} (hl : Le Φ Φ1) (h : Cells I Φ o q) : Cells I Φ1 o q :=
-  ⟨hl _ _ h.join, hl _ _ h.one, hl _ _ h.sfp⟩
+  ⟨hl _ _ h.join, hl _ _ h.one, hl _ _ h.self⟩
 
 /-- What the walk of `ss` from the open chain `o` at `q` asks of where they are: the stages left in the final placement,
 their tables' slots filled, no more of them than statements, then `ps` for `Pre`. -/
@@ -200,21 +200,21 @@ def WalksO (e : Env) (ss : List Stmt) (o : Och) (st : CSt) (ps : List PStmt) (r 
       OPost Γ Ag cl ctx e I Φ o ps r ss tl (walk I.σ ss) i₀ q j
 
 variable {e : Env} {st st1 : CSt} {ps : List PStmt} {r : Res} {ss : List Stmt} {x : V} {arms : List (List Stmt)}
-  {jn one sfp : ℕ} {firsts : List ℕ} {blocks : List (List PStmt)} {Sg : List (List (List PStmt))} {ex exl : Leave}
+  {jn one : ℕ} {firsts : List ℕ} {blocks : List (List PStmt)} {Sg : List (List (List PStmt))} {ex exl : Leave}
   {m : Sm}
 
 /-- What follows a stage: the block after the chain, or the open chain left, from the state the arms leave. -/
-def After (e : Env) (ex exl : Leave) (m : Sm) (jn one sfp : ℕ) (firsts : List ℕ) (Sg : List (List (List PStmt)))
+def After (e : Env) (ex exl : Leave) (m : Sm) (jn one : ℕ) (firsts : List ℕ) (Sg : List (List (List PStmt)))
     (ss : List Stmt) (st : CSt) (ps : List PStmt) (r : Res) : Prop :=
   match Sg with
-  | [] => ex = .join jn one sfp ∧ exl = .fall ∧
+  | [] => ex = .join jn one ∧ exl = .fall ∧
       ∀ W L K, m = .fall W L K → Walks e ss ⟨W, L, K, st.F, st.D⟩ ps r
-  | b :: Sg => ∃ x1 c0 nf fs, nextSel ss = some x1 ∧ firsts = c0 :: nf :: fs ∧ ex = .next x1 nf one sfp ∧ exl = ex ∧
-      ∀ W L K, m = .fall W L K → WalksO e ss ⟨jn, one, sfp, nf :: fs, b :: Sg⟩ ⟨W, L, K, st.F, st.D⟩ ps r
+  | b :: Sg => ∃ x1 c0 nf fs, nextSel ss = some x1 ∧ firsts = c0 :: nf :: fs ∧ ex = .next x1 nf one ∧ exl = ex ∧
+      ∀ W L K, m = .fall W L K → WalksO e ss ⟨jn, one, nf :: fs, b :: Sg⟩ ⟨W, L, K, st.F, st.D⟩ ps r
 
 /-- **One stage of an open chain**, from its arms and what follows it. -/
-theorem WalksO.stage (hR : Runs e ex exl arms blocks st m) (hA : After e ex exl m jn one sfp firsts Sg ss st ps r) :
-    WalksO e (.match_ x arms :: ss) ⟨jn, one, sfp, firsts, blocks :: Sg⟩ st ps r := by
+theorem WalksO.stage (hR : Runs e ex exl arms blocks st m) (hA : After e ex exl m jn one firsts Sg ss st ps r) :
+    WalksO e (.match_ x arms :: ss) ⟨jn, one, firsts, blocks :: Sg⟩ st ps r := by
   intro κ₀ Γ Ag cl ctx I hS Φ tl i₀ q x0 arms0 rest0 j hss hi hcs hp hgx hpk
   have hE := hS.toEnvOK
   cases hss
@@ -270,7 +270,7 @@ theorem WalksO.stage (hR : Runs e ex exl arms blocks st m) (hA : After e ex exl 
         (.match_ x arms :: ss) tl ((walk I.σ ss).pre es) i₀ q (q + armsSize (blocks.take j1)) →
       (∀ v ∈ pathVals I.σ ss (walk I.σ ss), Good I Φ3 v) →
       (∀ es, walk I.σ ss = .fall es → ∃ st1, r = .fall st1 ps1 ∧ Inv e I st1 Φ3) → Bd I Φ3 →
-      OPost Γ Ag cl ctx e I Φ ⟨jn, one, sfp, firsts, blocks :: Sg⟩ ps r (.match_ x arms :: ss) tl
+      OPost Γ Ag cl ctx e I Φ ⟨jn, one, firsts, blocks :: Sg⟩ ps r (.match_ x arms :: ss) tl
         ((Out.fall es).seq (walk I.σ ss)) i₀ q j1 := by
     intro blk2 ps1 Φ3 e3 l3 b3 g3 f3 d3
     refine ⟨hjb, blk2, ps1, Φ3, e3, l2.trans l3, b3, fun v hv => ?_, fun es1 he => ?_, d3⟩
@@ -290,7 +290,7 @@ theorem WalksO.stage (hR : Runs e ex exl arms blocks st m) (hA : After e ex exl 
     have hsz : q + stagesSize [blocks] = q + armsSize blocks := by simp [stagesSize]
     obtain ⟨blk2, ps1, Φ3, e3, l3, b3, g3, f3, d3⟩ := hA W L K rfl hS tl (i₀ + (calls es).length)
       (q + armsSize blocks) i3 (fun _ _ => Through.nil _) (hsz ▸ hprs)
-    have hbj : blocks[j1] = blk ++ (if j1 + 1 != blocks.length then [PStmt.op [] (.jump one jn sfp)] else []) := by
+    have hbj : blocks[j1] = blk ++ (if j1 + 1 != blocks.length then [PStmt.op [] (.jump one jn selfFp)] else []) := by
       rw [hbs, hps2]
       by_cases hl : j1 + 1 = blocks.length <;> simp [hl]
     refine fin e3 l3 ?_ g3 f3 d3
@@ -314,7 +314,7 @@ theorem WalksO.stage (hR : Runs e ex exl arms blocks st m) (hA : After e ex exl 
     -- the arm the next selector picks, whose first instruction the arm's entry cell holds
     obtain ⟨j2, -, hxj2, hne2, -, -⟩ := walkArms_pick (x := x1) arms' 0 fun h => hns (by rw [walk, walk1, h]; rfl)
     simp only [Nat.zero_add] at hxj2 hne2
-    set o1 : Och := ⟨jn, one, sfp, nf :: fs, b :: Sg⟩ with ho1
+    set o1 : Och := ⟨jn, one, nf :: fs, b :: Sg⟩ with ho1
     obtain ⟨Φ3, l3, i3, hc3⟩ := i2.wr hE hfc (Γ.tgt (o1.at (q + armsSize blocks) j2))
     obtain ⟨gx1, hlx2⟩ := atCell_ok hE i2 hlx
     obtain ⟨W, L, K, rfl, i4⟩ := hsm _ _ _ (hi.sm (l2.trans l3) i3)
@@ -358,16 +358,16 @@ theorem leLen_ok {α β : Type} : ∀ {as : List α} {bs : List β}, leLen as bs
   | _ :: _, _ :: _, h => Nat.succ_le_succ (leLen_ok h)
 
 /-- What the head of a chain checks. -/
-theorem headC_ok {lx entry : ℕ} (h : headC e x st jn lx entry one sfp = some st1) : atCell e st x lx = true ∧
-    isOne e st one = true ∧ isSelfFp e st sfp = true ∧ news e [jn, entry] st = some st1 := by
+theorem headC_ok {lx entry : ℕ} (h : headC e x st jn lx entry one = some st1) : atCell e st x lx = true ∧
+    isOne e st one = true ∧ isSelfFp e st selfFp = true ∧ news e [jn, entry] st = some st1 := by
   obtain ⟨h1, h2⟩ := ife_some h
   simp only [band_iff] at h1
   exact ⟨h1.1, h1.2.1, h1.2.2, h2⟩
 
 /-- **A block that starts with a chain**, from the open chain at its first stage. -/
 theorem Walks.chain {hs : List LHint} {lx entry : ℕ} {b : List (List PStmt)} {rest : List Stmt}
-    (hb : headC e x st jn lx entry one sfp = some st1) (hlen : leLen Sg ss = true)
-    (hO : WalksO e (.match_ x arms :: ss) ⟨jn, one, sfp, firsts, b :: Sg⟩ st1 ps r) :
+    (hb : headC e x st jn lx entry one = some st1) (hlen : leLen Sg ss = true)
+    (hO : WalksO e (.match_ x arms :: ss) ⟨jn, one, firsts, b :: Sg⟩ st1 ps r) :
     Walks e (.match_ x arms :: ss) st (.chain hs jn lx entry one firsts (b :: Sg) :: ps) r rest := by
   intro κ₀ Γ Ag cl ctx I hS Φ tl i₀ pos hi _ hp
   have hE := hS.toEnvOK
@@ -376,7 +376,7 @@ theorem Walks.chain {hs : List LHint} {lx entry : ℕ} {b : List (List PStmt)} {
   obtain ⟨hset, hslo, hjmp, hAo, hle⟩ := opsIn_chain hOp
   obtain ⟨j, -, hxj, hne, -, -⟩ := walkArms_pick (x := x) arms 0 fun h => hp.ns (by rw [walk, walk1, h]; rfl)
   simp only [Nat.zero_add] at hxj hne
-  set o : Och := ⟨jn, one, sfp, firsts, b :: Sg⟩ with ho
+  set o : Och := ⟨jn, one, firsts, b :: Sg⟩ with ho
   obtain ⟨Φ2, l2, i2, e2⟩ := news_ok hE [I.kw (.local (pos + 3 + stagesSize o.stages)), Γ.tgt (o.at (pos + 3) j)] rfl
     hi hn
   simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at e2
