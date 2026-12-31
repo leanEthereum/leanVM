@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Tables.VtC.AObl
 public import LeanVM.Guest.B1.Tables.VtC.BMain
 public import LeanVM.Guest.B1.Tables.VtC.SLoads
+import LeanVM.Guest.LitRef
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.B1.Tables.Vt.SelsAll
@@ -53,7 +54,7 @@ variable (H : VtHonest) (B : VtBases)
 /-- Own buffer `j`'s honest words, the records' pointers aside. -/
 noncomputable def ownW0 (j : ℕ) : List E := (H.ownW B (fun _ ↦ 0)).getD j []
 
-theorem ownW_length (tr : ℕ → E) : (H.ownW B tr).length = 131 := by
+theorem ownW_length (tr : ℕ → E) : (H.ownW B tr).length = lit% vtNOwn := by
   have := congrArg List.length (H.ownW_lengths B tr)
   rw [List.length_map, H.sizes_length] at this
   exact this
@@ -91,7 +92,7 @@ theorem ownW0_F {b : ℕ} (hb : b < 4) : H.ownW0 B (18 + b) = offBits (H.offP.ge
     List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega), List.getD_append _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega)]
   simp [List.getD_eq_getElem?_getD, VtHonest.shW_length, show 18 + b - 4 - 12 - 2 = b by omega, hb]
 
-theorem ownW0_P {i : ℕ} (hi : i < 56) : H.ownW0 B (22 + i) =
+theorem ownW0_P {i : ℕ} (hi : i < lit% nTableBlocks) : H.ownW0 B (22 + i) =
     offDigits (H.offP.getD (4 + i) 0) (H.τ (vtPushSel.getD i default).2.2.2.1) := by
   unfold ownW0 VtHonest.ownW
   simp only [List.append_assoc]
@@ -100,14 +101,14 @@ theorem ownW0_P {i : ℕ} (hi : i < 56) : H.ownW0 B (22 + i) =
     List.getD_append _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega)]
   simp [List.getD_eq_getElem?_getD, VtHonest.shW_length, show 22 + i - 4 - 12 - 2 - 4 = i by omega, hi]
 
-theorem ownW0_C {i : ℕ} (hi : i < 49) : H.ownW0 B (78 + i) =
+theorem ownW0_C {i : ℕ} (hi : i < lit% nCountBlocks) : H.ownW0 B (lit% vtOwnC + i) =
     offDigits (H.offC.getD i 0) (H.τ (vtCountSel.getD i default).2.2.2.1) := by
   unfold ownW0 VtHonest.ownW
   simp only [List.append_assoc]
   rw [List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega), List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega),
     List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega), List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega),
     List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega), List.getD_append _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega)]
-  simp [List.getD_eq_getElem?_getD, VtHonest.shW_length, show 78 + i - 4 - 12 - 2 - 4 - 56 = i by omega, hi]
+  simp [List.getD_eq_getElem?_getD, VtHonest.shW_length, show lit% vtOwnC + i - 4 - 12 - 2 - 4 - lit% nTableBlocks = i by omega, hi]
 
 end VtHonest
 
@@ -121,9 +122,9 @@ theorem vt_linP_lin (hm : MemL rd (H.linP B fs S₀ fp)) {q : ℕ × List E} (hq
   hm q (List.mem_append_left _ hq)
 
 /-- Own buffer `j` (not the records) in `linP`. -/
-theorem vt_linP_ownMem {j : ℕ} (hj : j < 131) (h125 : j ≠ 127) :
+theorem vt_linP_ownMem {j : ℕ} (hj : j < lit% vtNOwn) (h125 : j ≠ lit% vtOwnZ) :
     (H.ownJ fs fp j, H.ownW0 B j) ∈ H.linP B fs S₀ fp := by
-  have hb : (H.ownAt fs fp).length = 131 := H.ownAt_length fs fp
+  have hb : (H.ownAt fs fp).length = lit% vtNOwn := H.ownAt_length fs fp
   have ho := H.ownW_length B (fun _ ↦ 0)
   refine List.mem_append_right _ (List.mem_eraseIdx_iff_getElem?.mpr ⟨j, h125, ?_⟩)
   rw [bufL, List.getElem?_zip_eq_some]
@@ -132,7 +133,7 @@ theorem vt_linP_ownMem {j : ℕ} (hj : j < 131) (h125 : j ≠ 127) :
       List.getElem?_eq_getElem (by omega), List.getD_eq_getElem _ _ (by omega)]
   · rw [VtHonest.ownW0, List.getElem?_eq_getElem (by omega), List.getD_eq_getElem _ _ (by omega)]
 
-theorem vt_linP_own (hm : MemL rd (H.linP B fs S₀ fp)) {j : ℕ} (hj : j < 131) (h125 : j ≠ 127) :
+theorem vt_linP_own (hm : MemL rd (H.linP B fs S₀ fp)) {j : ℕ} (hj : j < lit% vtNOwn) (h125 : j ≠ lit% vtOwnZ) :
     ReadsAt rd (ptr (H.ownJ fs fp j)) (H.ownW0 B j) :=
   hm _ (vt_linP_ownMem hj h125)
 
@@ -149,9 +150,9 @@ variable {rd : Reader} {w : ℕ → E} {κ : ℕ}
 
 local notation "σv" => vtσ rd w (H.args B)
 
-theorem vtAllocVars_lt : ∀ j < 127, vtAllocVars.getD j 0 < (val% «verify_tables» "x@6") := by decide +kernel
+theorem vtAllocVars_lt : ∀ j < lit% vtOwnZ, vtAllocVars.getD j 0 < (val% «verify_tables» "x@6") := by decide +kernel
 
-theorem vtSelK_lt : (∀ i < 56, vtSelKP i + 1 < (val% «verify_tables» "x@6")) ∧ ∀ i < 49, vtSelKC i + 1 < (val% «verify_tables» "x@6") := by decide +kernel
+theorem vtSelK_lt : (∀ i < lit% nTableBlocks, vtSelKP i + 1 < (val% «verify_tables» "x@6")) ∧ ∀ i < lit% nCountBlocks, vtSelKC i + 1 < (val% «verify_tables» "x@6") := by decide +kernel
 
 theorem vtAllocVars_at :
     (∀ j < 4, vtAllocVars.getD j 0 = (val% «verify_tables» "group_key") + j) ∧
@@ -159,13 +160,13 @@ theorem vtAllocVars_at :
     vtAllocVars.getD 16 0 = val% «verify_tables» "zeta1" ∧
     vtAllocVars.getD 17 0 = val% «verify_tables» "block_index_mle" ∧
     (∀ b < 4, vtAllocVars.getD (18 + b) 0 = vtFwW b + 6) ∧
-    (∀ i < 56, vtAllocVars.getD (22 + i) 0 = (vtPushSel.getD i default).2.2.1) ∧
-    (∀ i < 49, vtAllocVars.getD (78 + i) 0 = (vtCountSel.getD i default).2.2.1) := by
+    (∀ i < lit% nTableBlocks, vtAllocVars.getD (22 + i) 0 = (vtPushSel.getD i default).2.2.1) ∧
+    (∀ i < lit% nCountBlocks, vtAllocVars.getD (lit% vtOwnC + i) 0 = (vtCountSel.getD i default).2.2.1) := by
   decide +kernel
 
 /-- An own buffer below the records, through the oracle. -/
 theorem vt_ownRead (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < (val% «verify_tables» "x@6"), w i = vtWb H cert fs fp i)
-    {j v : ℕ} (hj : j < 127) (hv : vtAllocVars.getD j 0 = v) : ReadsAt rd (w v) (H.ownW0 B j) := by
+    {j v : ℕ} (hj : j < lit% vtOwnZ) (hv : vtAllocVars.getD j 0 = v) : ReadsAt rd (w v) (H.ownW0 B j) := by
   rw [← hv, hw _ (vtAllocVars_lt j hj), vtWb_alloc H cert fs fp (by omega)]
   exact vt_linP_own hm (by omega) (by omega)
 
@@ -175,8 +176,8 @@ theorem vtP_secS (hκ : 14 ≤ κ) (hs : VtShape H) (hlow : LowDef κ rd) (hm : 
     (hw : ∀ i < (val% «verify_tables» "x@6"), w i = vtWb H cert fs fp i) :
     (∀ s ∈ (vtPre.drop 0).take (pos% «verify_tables» "block_index_mle"), VSH (coreProgram.Rel rd) rd σv s) ∧
       (∀ i < 8, σv (.n ((val% «verify_tables» "kb[0]") + i)) = gen ^ ([0, H.lm] ++ vtTauList H.τ).getD i 0) ∧
-      (∀ x < 60, σv (.n (vtBoffV x)) = gen ^ (stackOffsets (vtSizesP H.lm H.τ)).1.getD x 0) ∧
-      (∀ x < 49, σv (.n (vtBoffV (120 + x))) = gen ^ (stackOffsets (vtSizesC H.τ)).1.getD x 0) ∧
+      (∀ x < lit% nSideBlocks, σv (.n (vtBoffV x)) = gen ^ (stackOffsets (vtSizesP H.lm H.τ)).1.getD x 0) ∧
+      (∀ x < lit% nCountBlocks, σv (.n (vtBoffV (lit% countBlock0 + x))) = gen ^ (stackOffsets (vtSizesC H.τ)).1.getD x 0) ∧
       (∀ t < 6, σv (.n (vtShLen t)) = gen ^ (H.point.length - H.τ t)) ∧
       σv (.n (val% «verify_tables» "zeta1")) = w (val% «verify_tables» "zeta1") ∧
       (∀ t < 6, σv (.n (vtEqV t)) = w (vtShV t + 11) ∧ σv (.n (vtGV t)) = w (vtShV t + 15)) ∧
@@ -193,7 +194,7 @@ theorem vtP_secS (hκ : 14 ≤ κ) (hs : VtShape H) (hlow : LowDef κ rd) (hm : 
   have mRows : ReadsAt rd (ptr B.rows) (H.rows.map eOfNat) := lin (B.rows, H.rows.map eOfNat) (by simp [VtHonest.linL])
   have mSq : ReadsAt rd (ptr B.sq) expTableWordsW := lin (B.sq, expTableWordsW) (by simp [VtHonest.linL])
   obtain ⟨a03, aSh, a16, -, -, -, -⟩ := vtAllocVars_at
-  have own := fun {j v : ℕ} (hj : j < 127) (hv : vtAllocVars.getD j 0 = v) ↦
+  have own := fun {j v : ℕ} (hj : j < lit% vtOwnZ) (hv : vtAllocVars.getD j 0 = v) ↦
     vt_ownRead H B cert fs S₀ fp (rd := rd) hm hw hj hv
   have o0 : ReadsAt rd (w (val% «verify_tables» "group_key")) (vtGKeyW H.lm H.τ) := by
     simpa [VtHonest.ownW0_head H B (j := 0) (by norm_num)] using own (j := 0) (by norm_num) (a03 0 (by norm_num))
@@ -251,7 +252,7 @@ theorem vtP_hypA (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ
   have hl : (H.args B).length = 16 := rfl
   have lin : ∀ q ∈ (H.linL B).tail, ReadsAt rd (ptr q.1) q.2 := fun q hq ↦ vt_linP_lin hm (vt_linL_mem hq)
   obtain ⟨-, aSh, a16, a17, aF, aP, aC⟩ := vtAllocVars_at
-  have own := fun {j v : ℕ} (hj : j < 127) (hv : vtAllocVars.getD j 0 = v) ↦
+  have own := fun {j v : ℕ} (hj : j < lit% vtOwnZ) (hv : vtAllocVars.getD j 0 = v) ↦
     vt_ownRead H B cert fs S₀ fp (rd := rd) hm hw hj hv
   have hx5 := h.hx5
   have mCur : ReadsAt rd (ptr B.cur) H.curW := lin (B.cur, H.curW) (by simp [VtHonest.linL])
@@ -274,10 +275,7 @@ theorem vtP_hypA (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ
   exact
     { hl := hl, hlow := hlow.mono hκ, hml := hμ33, hlmμ := hlmμ, h19 := h19, h1p := le_trans (by norm_num) h19, hpi := rfl, hr := hr, hτμ := hτμ,
       hmu := rfl, hz := mZeta, hxl := hx5, hcur := hcur, hpool := hpool, hidxc := mIdxc,
-      hcap := fun i hi ↦ ⟨_, mFs (8 + i) (by simp [cellsList]; omega), by
-        interval_cases i
-        exacts [cellsOfState_limb2 S₀ false 8, cellsOfState_limb2 S₀ false 9, cellsOfState_limb2 S₀ false 10,
-          cellsOfState_limb2 S₀ false 11, cellsOfState_limb2 S₀ false 12]⟩,
+      hcap := ⟨S₀, ptrAt_of_reads mFs⟩,
       ekb := skb, eoP := sP, eoC := sC, eSh := sSh, e699 := s699, eSp := sSp,
       hz1 := by simpa [VtHonest.ownW0_mid H B (k := 0) (by norm_num)] using own (j := 16) (by norm_num) a16,
       hrun := fun t ht ↦ by
@@ -288,7 +286,7 @@ theorem vtP_hypA (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ
       hfitP := hfitP, hfitC := hfitC,
       hbitsF := fun b hb ↦ (VtHonest.ownW0_F H B hb) ▸ own (j := 18 + b) (by omega) (aF b hb),
       hdigP := fun i hi ↦ (VtHonest.ownW0_P H B hi) ▸ own (j := 22 + i) (by omega) (aP i hi),
-      hdigC := fun i hi ↦ (VtHonest.ownW0_C H B hi) ▸ own (j := 78 + i) (by omega) (aC i hi),
+      hdigC := fun i hi ↦ (VtHonest.ownW0_C H B hi) ▸ own (j := lit% vtOwnC + i) (by omega) (aC i hi),
       hwF := fun b hb ↦ by
         have h1 : vtFwW b + 11 < (val% «verify_tables» "x@6") := by interval_cases b <;> decide
         exact ⟨(hwB (by omega)).trans (vtWb_fw H cert fs fp hb).1, (hwB h1).trans (vtWb_fw H cert fs fp hb).2⟩,

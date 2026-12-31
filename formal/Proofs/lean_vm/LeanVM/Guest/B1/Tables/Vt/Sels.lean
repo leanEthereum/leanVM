@@ -12,6 +12,7 @@ module
 public import LeanVM.Guest.B1.Tables.Vt.PushPad
 public import LeanVM.Guest.B1.Tables.Vt.CountTotal
 public import LeanVM.Guest.B1.Tables.Vt.Sort
+import LeanVM.Guest.LitRef
 import LeanVM.Protocol.EndToEnd.Complete.BusSide
 public import LeanVM.Guest.B1.Tables.Vt.SelFw
 import LeanVM.Guest.B1.Selectors.Glue
@@ -119,11 +120,11 @@ def vtSizesP (lm : ℕ) (τ : ℕ → ℕ) : List ℕ := [0, 1, lm, 19] ++ vtPus
 /-- The count side's log-sizes. -/
 def vtSizesC (τ : ℕ → ℕ) : List ℕ := vtCountPadData.map fun x ↦ τ x.2.1
 
-theorem vt_srcP : ∀ i < 56, blockKappaSrc.getD (4 + i) 0 = (vtPushPadData.getD i default).2.1 + 2 ∧
+theorem vt_srcP : ∀ i < lit% nTableBlocks, blockKappaSrc.getD (4 + i) 0 = (vtPushPadData.getD i default).2.1 + 2 ∧
     blockKappaAdj (4 + i) = 0 ∧ (vtPushPadData.getD i default).2.1 < 6 := by decide +kernel
 
-theorem vt_srcC : ∀ i < 49, blockKappaSrc.getD (120 + i) 0 = (vtCountPadData.getD i default).2.1 + 2 ∧
-    blockKappaAdj (120 + i) = 0 ∧ (vtCountPadData.getD i default).2.1 < 6 := by decide +kernel
+theorem vt_srcC : ∀ i < lit% nCountBlocks, blockKappaSrc.getD (lit% countBlock0 + i) 0 = (vtCountPadData.getD i default).2.1 + 2 ∧
+    blockKappaAdj (lit% countBlock0 + i) = 0 ∧ (vtCountPadData.getD i default).2.1 < 6 := by decide +kernel
 
 theorem vt_tau_getD (lm : ℕ) (τ : ℕ → ℕ) {t : ℕ} (ht : t < 6) :
     ([0, lm] ++ vtTauList τ).getD (t + 2) 0 = τ t := by
@@ -131,12 +132,12 @@ theorem vt_tau_getD (lm : ℕ) (τ : ℕ → ℕ) {t : ℕ} (ht : t < 6) :
   rw [List.getD_eq_getElem _ _ (by simp [vtTauList, nTables]; omega)]
   simp [vtTauList]
 
-theorem vtPushPadData_length : vtPushPadData.length = 56 := rfl
+theorem vtPushPadData_length : vtPushPadData.length = lit% nTableBlocks := rfl
 
-theorem vtCountPadData_length : vtCountPadData.length = 49 := rfl
+theorem vtCountPadData_length : vtCountPadData.length = lit% nCountBlocks := rfl
 
 /-- The push side's cells hold its sizes. -/
-theorem vt_kapP (lm : ℕ) (τ : ℕ → ℕ) {c : ℕ} (hc : c < 60) :
+theorem vt_kapP (lm : ℕ) (τ : ℕ → ℕ) {c : ℕ} (hc : c < lit% nSideBlocks) :
     vtKap lm τ c = (vtSizesP lm τ).getD c 0 := by
   rcases Nat.lt_or_ge c 4 with h4 | h4
   · have hs : ∀ c < 4, blockKappaSrc.getD c 0 = [0, 0, 1, 0].getD c 0 ∧
@@ -155,8 +156,8 @@ theorem vt_kapP (lm : ℕ) (τ : ℕ → ℕ) {c : ℕ} (hc : c < 60) :
       Option.map_some, Option.getD_some, Nat.add_zero]
 
 /-- The count side's cells hold its sizes. -/
-theorem vt_kapC (lm : ℕ) (τ : ℕ → ℕ) {c : ℕ} (hc : c < 49) :
-    vtKap lm τ (120 + c) = (vtSizesC τ).getD c 0 := by
+theorem vt_kapC (lm : ℕ) (τ : ℕ → ℕ) {c : ℕ} (hc : c < lit% nCountBlocks) :
+    vtKap lm τ (lit% countBlock0 + c) = (vtSizesC τ).getD c 0 := by
   obtain ⟨e1, e2, e3⟩ := vt_srcC c hc
   have hi : c < vtCountPadData.length := by rw [vtCountPadData_length]; omega
   rw [vtKap, e1, e2, vt_tau_getD lm τ e3, vtSizesC]

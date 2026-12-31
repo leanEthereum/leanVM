@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Guest.B1.Tables.VtC.ABF
+import LeanVM.Guest.LitRef
 import LeanVM.Guest.B1.Tables.VtC.APull
 import LeanVM.Guest.B1.Tables.Vt.AsmRun
 import LeanVM.Guest.B1.Tables.Vt.AsmClaims
@@ -79,11 +80,11 @@ set_option maxRecDepth 100000 in
 theorem vt_allocSz : (vtPre.filterMap Stmt.allocSz).map (fun x ↦ x.2) =
     ([.inl 26, .inl 26, .inl 26, .inl 26] : List (ℕ ⊕ V)) ++
       ((List.range 6).flatMap fun t ↦ ([.inr (.n (vtShV t + 10)), .inr (.n (vtShV t + 14))] : List (ℕ ⊕ V))) ++
-      ([.inr (.n (val% «verify_tables» "g_bus_mu")), .inl 169, .inr (.n (val% «verify_tables» "offset_bits@1~0")),
+      ([.inr (.n (val% «verify_tables» "g_bus_mu")), .inl lit% nBlocks, .inr (.n (val% «verify_tables» "offset_bits@1~0")),
       .inr (.n (val% «verify_tables» "offset_bits@2~0")),
       .inr (.n (val% «verify_tables» "offset_bits@4~0")),
       .inr (.n (val% «verify_tables» "offset_bits@3~0"))] : List (ℕ ⊕ V)) ++
-      List.replicate 105 (Sum.inl 9 : ℕ ⊕ V) ++ ([.inl 105, .inl 35, .inl 34, .inl 35] : List (ℕ ⊕ V)) := by
+      List.replicate lit% (nTableBlocks + nCountBlocks) (Sum.inl 9 : ℕ ⊕ V) ++ ([.inl 105, .inl 35, .inl 34, .inl 35] : List (ℕ ⊕ V)) := by
   decide +kernel
 
 section
@@ -224,11 +225,7 @@ theorem vtAB_window (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S
     simpa [VtHonest.chiW, zcChis, zcRkW, VtHonest.pts, List.getD_eq_getElem?_getD, List.getElem?_reverse,
       hi, show H.n - 1 - (H.n - 1 - i) = i by omega, show H.n - 1 - i < H.n by omega] using this
   have sp := vtAB_spRun h hs hn hS₀ M
-  have hsp : ∀ i < 5, ∃ v, LoadHolds rd (σh (.n vtSp)) (8 + i) v ∧ v.limb 2 = 0 := fun i hi ↦
-    ⟨_, sp (8 + i) (by rw [cellsList_length]; omega), by
-      interval_cases i
-      exacts [cellsOfState_limb2 _ false 8, cellsOfState_limb2 _ false 9, cellsOfState_limb2 _ false 10,
-        cellsOfState_limb2 _ false 11, cellsOfState_limb2 _ false 12]⟩
+  have hsp := ptrAt_of_reads sp
   -- the evaluations
   have hevs : vtEvs σh = H.sentW := by
     apply List.ext_getElem (by rw [vtEvs_length, hsl])
@@ -266,30 +263,10 @@ theorem vtAB_window (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S
     (vt_pull_good hl) hz1 z1 hs.hwl hW z0 (fun t ht ↦ vtAB_n_ge hr ht) hnp hpl hcp hpe hch hsp hsl hcur hfin
   exact ⟨fV, hF, hevs⟩
 
-/-- The last permutation's state cells, the outputs of the evaluations' last, are `KECCAK` cells. -/
-theorem vtAB_stTop (hs : VtShape H) (hn : H.n < 31) (h : H.Ok) (hS₀ : capOf S₀ = capOf H.S)
-    (M : VtMem H B cert fs S₀ fp fps rd) : ∀ v ∈ vtStateIn vtNPerm, (σh v).limb 2 = 0 := by
-  have hl : (H.args B).length = 16 := rfl
-  have sp := vtAB_spRun h hs hn hS₀ M
-  have hsp : ∀ i < 5, ∃ v, LoadHolds rd (σh (.n vtSp)) (8 + i) v ∧ v.limb 2 = 0 := fun i hi ↦
-    ⟨_, sp (8 + i) (by rw [cellsList_length]; omega), by
-      interval_cases i
-      exacts [cellsOfState_limb2 _ false 8, cellsOfState_limb2 _ false 9, cellsOfState_limb2 _ false 10,
-        cellsOfState_limb2 _ false 11, cellsOfState_limb2 _ false 12]⟩
-  have j1 : vtNPerm - 1 < vtNPerm := by decide
-  have hin : ∀ v ∈ rateIns 4 (vtRate (4 * (vtNPerm - 1)) 4) vtZ ++ vtStateIn (vtNPerm - 1), (σh v).limb 2 = 0 :=
-    fun v hv ↦ by
-      rcases List.mem_append.mp hv with h' | h'
-      · exact vtF_rateTop hl j1 v h'
-      · exact vtF_stateTop hl hsp _ j1 v h'
-  intro v hv
-  refine vtB_keccakOut (rd := rd) (wo := vtWb H cert fs fp) hl
-    (ins := rateIns 4 (vtRate (4 * (vtNPerm - 1)) 4) vtZ ++ vtStateIn (vtNPerm - 1))
-    (outs := vRun (vtPermData.getD (vtNPerm - 1) (0, 0)).2 13) _ (vtPerm_check _ j1)
-    (length_vtIns (by norm_num) _) (by simp) hin v ?_
-  simp only [vtStateIn, show vtNPerm ≠ 0 by decide, ↓reduceIte, vRun, List.mem_map, List.mem_range] at hv ⊢
-  obtain ⟨i, hi, rfl⟩ := hv
-  exact ⟨8 + i, by omega, by rw [Nat.add_assoc]⟩
+/-- The last permutation's capacity cells, the outputs of the evaluations' last, are a state's. -/
+theorem vtAB_stCap (hs : VtShape H) (hn : H.n < 31) (h : H.Ok) (hS₀ : capOf S₀ = capOf H.S)
+    (M : VtMem H B cert fs S₀ fp fps rd) : ∃ S, (vtStateIn vtNPerm).map σh = capOf S :=
+  vtF_stateCap (w := vtWb H cert fs fp) rfl (ptrAt_of_reads (vtAB_spRun h hs hn hS₀ M)) _ le_rfl
 
 /-- **Statements `vtZtLo ..< vtZtHi`**: the last permutation and its squeeze, the run returned. -/
 theorem vtAB_tail (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S₀ = capOf H.S)
@@ -301,7 +278,7 @@ theorem vtAB_tail (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   have hS : VtHS 0 (pos% «verify_tables» "g_zc_n") rd σh := VtHS.of_vsh (by simpa using vtAB_bus h hs M)
   have hz : σh (.n vtZ) = 0 := (vt_padRunS hS (by decide)).2.1
   have hc := vt_cap_capOf hF (stateAt_of_readsAt (vtAB_spRun h hs hn hS₀ M)).ptrOf
-  have hst := vtAB_stTop hs hn h hS₀ M
+  obtain ⟨_, hst⟩ := vtAB_stCap hs hn h hS₀ M
   have hK : VtHS vtLastAt vtPiHi rd σh := VtHS.of_vsh (vt_blockR hl vtLastAt (vtPiHi - vtLastAt)
     [vtLastT]
               (by decide +kernel) fun s hs _ ↦ by

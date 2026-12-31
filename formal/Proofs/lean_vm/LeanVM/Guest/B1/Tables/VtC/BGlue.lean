@@ -115,7 +115,7 @@ end LeanVM.Guest.B1.Tables
 
 `vtc_fsNext`: a
 stream read `fsNextT` of a word the memory holds holds, its word the memory's and its cells
-`fsPackVals`. `vt_addAt`: a sum on the honest valuation. `vtB_keccakOut`: a Fiat-Shamir
+`fsPackVals`. `vt_addAt`: a sum on the honest valuation. `vtB_keccakRun`: a Fiat-Shamir
 permutation's outputs are `KECCAK` cells once its inputs are.
 -/
 
@@ -136,13 +136,14 @@ theorem vt_zero (hl : args.length = 16) : vtσ rd wo args (.n vtZ) = 0 :=
   (vt_constAt hl (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[1]")
     (by decide +kernel)).trans word_zero
 
-/-- **A Fiat-Shamir permutation holds by evaluation** once the words it reads are `KECCAK` cells: the
-evaluator computes its outputs from them. -/
-theorem vtB_keccakAt {ins outs : List V} (hl : args.length = 16) (n : ℕ)
-    (heq : stmtsEqb [.atom (.keccak ins outs fsFlags)] ((vtAt n).take 1) = true)
-    (hi : ins.length = 13) (ho : outs.length = 13) (htop : ∀ v ∈ ins, (vtσ rd wo args v).limb 2 = 0) :
-    VSH (coreProgram.Rel rd) rd (vtσ rd wo args) (.atom (.keccak ins outs fsFlags)) :=
-  VerifySub.keccakA_complete hi ho (vt_goodAt (rd := rd) (w := wo) hl n _ heq) htop
+/-- **A Fiat-Shamir permutation holds by evaluation** once its rate cells are `KECCAK` cells and its
+capacity cells a state's: the evaluator computes its outputs from the words it reads. -/
+theorem vtB_keccakAt {rate cap outs : List V} (hl : args.length = 16) (n : ℕ)
+    (heq : stmtsEqb [.atom (.keccak (rate ++ cap) outs fsFlags)] ((vtAt n).take 1) = true)
+    (hr : rate.length = 8) (ho : outs.length = 13) (hk : ∀ v ∈ rate, (vtσ rd wo args v).limb 2 = 0)
+    {S : KeccakState} (hc : cap.map (vtσ rd wo args) = capOf S) :
+    VSH (coreProgram.Rel rd) rd (vtσ rd wo args) (.atom (.keccak (rate ++ cap) outs fsFlags)) :=
+  VerifySub.keccakA_complete hr ho (vt_goodAt (rd := rd) (w := wo) hl n _ heq) hk hc
 
 /-- **A stream read, complete.** -/
 theorem vtc_fsNext (hl : args.length = 16) {cur : V} {off b pos : ℕ}
@@ -230,17 +231,15 @@ theorem vt_addAt (hl : args.length = 16) (n : ℕ) {d x y : V}
     (heq : stmtsEqb [.atom (.add d x y)] ((vtAt n).take 1) = true) : σv d = σv x + σv y :=
   vt_goodAt (rd := rd) (w := wo) hl n _ heq
 
-/-- **A Fiat-Shamir permutation's outputs are `KECCAK` cells** on the honest valuation once its
-inputs are: they are the cells of a state. -/
-theorem vtB_keccakOut (hl : args.length = 16) {ins outs : List V} (n : ℕ)
-    (heq : stmtsEqb [.atom (.keccak ins outs fsFlags)] ((vtAt n).take 1) = true)
-    (hi : ins.length = 13) (ho : outs.length = 13) (htop : ∀ v ∈ ins, (σv v).limb 2 = 0) :
-    ∀ v ∈ outs, (σv v).limb 2 = 0 := by
-  have h := ((holds_keccak_fs hi ho).mp (vtB_keccakAt (rd := rd) (wo := wo) hl n heq hi ho htop)).2
-  intro v hv
-  obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hv
-  rw [h ⟨j, by omega⟩]
-  exact cellsOfState_limb2 _ _ _
+/-- **A Fiat-Shamir permutation's output run is a state's** on the honest valuation once its rate
+cells are `KECCAK` cells and its capacity cells a state's. -/
+theorem vtB_keccakRun (hl : args.length = 16) {rate cap outs : List V} (n : ℕ)
+    (heq : stmtsEqb [.atom (.keccak (rate ++ cap) outs fsFlags)] ((vtAt n).take 1) = true)
+    (hr : rate.length = 8) (ho : outs.length = 13) (hk : ∀ v ∈ rate, (σv v).limb 2 = 0)
+    {S : KeccakState} (hc : cap.map σv = capOf S) : ∃ S', RunOf σv outs S' := by
+  have hcl : cap.length = 5 := by simpa [capOf] using congrArg List.length hc
+  exact ⟨_, runOf_of_holds ho ((holds_keccak_fs (by simp [hr, hcl]) ho).mp
+    (vtB_keccakAt (rd := rd) (wo := wo) hl n heq hr ho hk hc)).2⟩
 
 /-- `vtc_packTopM` at a position. -/
 theorem vtc_packTop (hl : args.length = 16) {x : V} {b t pos : ℕ} (hx : x.idx < b)

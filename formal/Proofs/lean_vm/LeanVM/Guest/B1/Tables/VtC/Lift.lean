@@ -15,6 +15,7 @@ public import LeanVM.Guest.B1.Tables.VtC.Flat
 public import LeanVM.Guest.B1.Tables.Kids.Loop10C
 public import LeanVM.Guest.Memory.LiftPure
 public import LeanVM.Guest.B1.Common.RunsInj
+import LeanVM.Guest.LitRef
 import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.B1.Tables.Vt.EvalsT
 import LeanVM.Guest.ValRef
@@ -192,7 +193,7 @@ def notCallIfB : Stmt → Bool
   | _ => true
 
 /-- The prefix's `125` calls, none conditional. -/
-theorem vtPreA_calls : (vtPreA.filter callB).length = 125 ∧ vtPreA.all notCallIfB = true := by
+theorem vtPreA_calls : (vtPreA.filter callB).length = lit% vtNPre ∧ vtPreA.all notCallIfB = true := by
   rw [vtPreA]; decide +kernel
 
 /-- **A call of the prefix at the valuation `σ`**, reading `L`: its arguments and returns `σ`'s, no
