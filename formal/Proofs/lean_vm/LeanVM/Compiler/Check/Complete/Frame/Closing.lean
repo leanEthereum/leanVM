@@ -12,7 +12,7 @@ public import LeanVM.Compiler.Check.Complete.Frame.CallIf
 # A call that closes its block
 
 `Walks.closing`: the block `[callIf c f args, return []]` that `closingC` accepts, for a tail call (`callIf` placed as a
-call with this frame's header) and for a registered loop helper's call into the next frame of its run (`loopNext`).
+call whose return target is this frame's header) and for a registered loop helper's call into the next frame of its run (`loopNext`).
 
 It is a statement about the block: a closing call that is taken is the frame's return, and a statement that falls
 through has no return to give.
@@ -104,7 +104,7 @@ theorem loopNext_words (hS : SiteOK Γ Ag cl ctx e I) (hi : Inv e I st Φ) {c : 
     loopPre_segW hrd hE.two (hsz fe) (hsz fn) (hsz fo) hfo (hfe.trans (hS.hkw _))
     (fun k hk _ => ⟨(hargs1 k hk (hla ▸ hk)).1, fun κ L hL => by
       rw [(hargs1 k hk (hla ▸ hk)).2, hadr]
-      exact (hkid κ L hL).2.2.1 k (hla ▸ hk)⟩)
+      exact (hkid κ L hL).2.2.2.1 k (hla ▸ hk)⟩)
     (fun k hk c0 c1 c2 hl κ L hL => by
       obtain ⟨y, hy, hyx⟩ := hcs0 _ (mem_of_lookup hl)
       simp only [Prod.mk.injEq] at hyx
@@ -112,14 +112,11 @@ theorem loopNext_words (hS : SiteOK Γ Ag cl ctx e I) (hi : Inv e I st Φ) {c : 
       have hw : Core.word c0 c1 c2 = y.2 := by
         have h := word_limbsOf y.2
         rwa [← hcc] at h
-      have h1 := (hkid κ L hL).2.2.1 y.1 (hla ▸ hk)
+      have h1 := (hkid κ L hL).2.2.2.1 y.1 (hla ▸ hk)
       have h2 := (hkid κ L hL).2.2.2.2.2 y hy (hla ▸ hk)
-      rw [hadr, hw, show argBase + y.1 = 2 + y.1 from rfl, h1]
+      rw [hadr, hw, show argBase + y.1 = 3 + y.1 from rfl, h1]
       exact congrArg some h2)
-    (fun κ L hL => by
-      rw [hfn, hadr]
-      have := (hkid κ L hL).2.2.2.1
-      simpa [hla, argBase] using this)
+    (fun κ L hL => by rw [hfn, hadr]; exact (hkid κ L hL).2.2.1)
     (fun κ L hL => by
       have := hkid κ L hL
       rw [hkh] at this
@@ -181,16 +178,16 @@ theorem Walks.closing {c : V} {f : FnId} {args : List V} (hc : closingC c f args
     split at hc
     · next st1 hsite =>
       have hm := hmain hc
-      obtain ⟨Φ1, l1, i1, hcal, hrets, fn, fe, fc, hla, ha, -, hg⟩ := siteC_ok hE hi hsite (I.kf.getD i₀ 0) 0
+      obtain ⟨Φ1, l1, i1, hcal, hrets, fn, fe, fc, hla, ha, fb, hg⟩ :=
+        siteC_ok hE hi hsite (I.kf.getD i₀ 0) (pos + s.args.length + 6)
       refine closing_post (blk := [.call h s]) hS hp hc l1 i1 hg ?_
       refine blkWK_ops_ctl (ops := []) hS.hok [I.hdr] (by simp [outEs, calls_callIf]) (hsOk_hdr hm _)
         (fun _ h => nomatch h) fun _ _ Ψ hΨ σ' hσ kh cs ks next kj kret khalt _ hcs hks hk hKr => ?_
       simp only [outEs, calls_callIf] at hks
       have hk1 := hk _ rfl
       rw [calls_callIf] at hk1
-      exact callIf_words hS i1 hcal hrets hu hcK hcl fn fe fc hla ha (fun h => by rw [htail] at h; cases h)
-        (fun h => by rw [htail] at h; cases h) (by rw [htail]; rfl) hΨ hσ (by rw [hcs]; rfl)
-        hks hk1 fun _ => by simpa [hm] using hKr
+      exact callIf_words hS i1 hcal hrets hu hcK hcl fn fe fc hla ha fb (fun h => by rw [htail] at h; cases h)
+        (by rw [htail]; rfl) hΨ hσ (by rw [hcs]; rfl) hks hk1 fun _ => by simpa [hm] using hKr
     · cases hc
   · -- the next frame of the run
     next h1 k h2 a b n ps1 =>

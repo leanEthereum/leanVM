@@ -326,17 +326,17 @@ def fallAt (ps : List PStmt) : Option CSt → Option Res
   | some st => some (.fall st ps)
   | none => none
 
-/-- A fused `match` of calls: the selector and the arguments known, the frame pointer in the cell `sfp`, the shared
-frame's pointer, the join and the entry new, the table one of `e.shared`. -/
+/-- A fused `match` of calls: the selector and the arguments known, the frame's own pointer in the cell `sfp`, the shared
+frame's pointer, the return address and the entry new, the table one of `e.shared`. -/
 def ckDisp (x : V) (fs : List FnId) (args rets : List V) (e : Env) (ss : List Stmt) (st : CSt) (ps : List PStmt) :
     Option Res :=
   match ps with
-  | .dispatch _ cs nfp join lx entry one sfp first las lrs :: ps =>
+  | .dispatch _ cs nfp back lx entry one sfp first las lrs :: ps =>
     match tableAt first e.shared with
     | some ts =>
       ife (calleesOk e.id fs cs ts &. (atCell e st x lx &. (isOne e st one &. (isSelfFp e st sfp &.
           atCells e st args las))))
-        (match news e [nfp, join, entry] st with
+        (match news e [nfp, back, entry] st with
          | some st => fallAt ps (puts e ss rets lrs st)
          | none => none) none
     | none => none
@@ -641,8 +641,8 @@ def stB (size : Nat) : PStmt → Bool
   | .call _ c => lt3 size c.entry c.nfp c.oc &. (lt3 size c.sfp c.back c.back &.
       (allLt size c.args &. allLt size c.rets))
   | .loopNext _ _ nfp entry oc one args _ => lt3 size nfp entry oc &. (lt3 size one 1 1 &. allLt size args)
-  | .dispatch _ _ nfp join x entry one sfp _ args rets =>
-    lt3 size nfp join x &. (lt3 size entry one sfp &. (allLt size args &. allLt size rets))
+  | .dispatch _ _ nfp back x entry one sfp _ args rets =>
+    lt3 size nfp back x &. (lt3 size entry one sfp &. (allLt size args &. allLt size rets))
   | .ret _ one => lt3 size one 1 1
   | .halt _ one dest => lt3 size one dest dest
 def blB (size : Nat) : List PStmt → Bool

@@ -74,7 +74,7 @@ variable {loops : Loops} {slots : Array KVal} {tf : TracedFn} {pf : Placed} {t :
 theorem cplChecked_of (hta : tmpsApartB tf pf = true) (hl : pf.locs = t.locs)
     (h : Checked (givenOf loops slots tables tf.core.id t tb) tf.core pf.fn) :
     CplChecked loops slots tables tf pf :=
-  ⟨hta, _, ⟨fun v l h => by rw [hl, t.locs_get]; exact h, fun _ h => h, fun _ h => h, fun _ h => h,
+  ⟨hta, _, ⟨fun v l h => by rw [hl, t.locs_get]; exact h, fun h => h, fun _ h => h, fun _ h => h,
     fun s k h => by
       simp only [givenOf] at h
       cases hm : Nat.beq tf.core.id 1 with

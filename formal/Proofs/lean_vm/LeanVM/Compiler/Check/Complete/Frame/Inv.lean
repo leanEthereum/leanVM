@@ -199,7 +199,7 @@ theorem dec_of_has {n : ℕ} {x : Def} (h : tb.has n x = true) : tb.dec (tb.at n
   | xor | mul | load =>
     refine dec_enc (by decide) h fun c h1 h2 h3 => ?_
     simp only [Tabs.dec, natSeqK_eq, h1, h2, h3]; rfl
-  | fpw =>
+  | selfFp =>
     rw [show tb.at n = _ from Nat.eq_of_beq_eq_true h]; rfl
 
 theorem Def.eqB_eq {x y : Def} (h : x.eqB y = true) : x = y := by
