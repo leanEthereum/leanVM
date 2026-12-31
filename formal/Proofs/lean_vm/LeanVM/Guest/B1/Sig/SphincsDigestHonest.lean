@@ -588,7 +588,7 @@ theorem sph_digest (hbb : ∀ v < 256, LoadHolds rd bb v (word v 0)) :
     have hj : shJunk pk m σ j = Prover.count (shJunkN pk m σ j) := by
       simp [shJunk, show j ≠ 0 by omega]
     rw [hj, count_eq]
-    exact sh_loadHolds_mul_gen (hbb _ (shJunkN_lt h1 h2))
+    exact loadHolds_mul_gen (hbb _ (shJunkN_lt h1 h2))
   unfold spDigest
   refine ⟨?_, hld 2 (by norm_num) (by norm_num), hld 3 (by norm_num) (by norm_num),
     hld 4 (by norm_num) (by norm_num), hld 1 (by norm_num) (by norm_num), ?_, trivial⟩

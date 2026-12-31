@@ -21,8 +21,7 @@ import Mathlib.Tactic.IntervalCases
 
 Keccak-256 of a message shorter than a block is the first four lanes of one permutation of its padded
 block (`keccak256_one`), so the scheme's hash truncated to `20` bytes is the output's value
-(`le20_keccakHash_one`, `le20_th`). `byteOf_lane` and `padBlock_getD` read lanes and a padded block
-byte by byte.
+(`le20_keccakHash_one`, `le20_th`). `padBlock_getD` reads a padded block byte by byte.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -33,12 +32,6 @@ open LeanVM.Core.Value.Keccak
 @[expose] public section
 
 /-! ## Bytes -/
-
-/-- Byte `k` of lane `l` of a byte string: its byte `8 l + k`. -/
-theorem byteOf_lane (bs : List UInt8) (l : Nat) {k : Nat} (hk : k < 8) :
-    byteOf (littleEndianLane bs l) k = bs.getD (8 * l + k) 0 := by
-  rw [littleEndianLane_eq_drop, byteOf_littleEndianLane _ hk, List.getD_eq_getElem?_getD,
-    List.getD_eq_getElem?_getD, List.getElem?_drop]
 
 /-- Byte `j` of a padded block: the data's, then `0x01`, zeros and the last byte's `0x80`. -/
 theorem padBlock_getD (data : List UInt8) (h : data.length < 135) {j : Nat} (hj : j < 136) :

@@ -72,7 +72,7 @@ theorem sl_word_pow (s : ℕ) (hs : s < 16) : word (2 ^ s) 0 = ofK (addressOfInd
   interval_cases s <;> decide +kernel
 
 /-- The target sum in the exponent. -/
-theorem spTargetW_eq_addr : spTargetW = ofK (addressOfIndex 375) := by decide +kernel
+theorem spTargetW_eq_addr : spTargetW = ofK (addressOfIndex Sphincs.targetSum) := by decide +kernel
 
 /-- **The products**: after digit `i`, the product's term is `g` to the sum of the digits so far. -/
 theorem sl_prod_eval {d : ℕ → ℕ} (hg : ∀ i < spV, ρ (.dig i) = ofK (addressOfIndex (d i)))
@@ -110,22 +110,20 @@ theorem sum_digits_le {d : ℕ → ℕ} (hd : ∀ i < spV, d i < 16) :
     have := hd n (by omega)
     omega
 
-/-- **The digits sum to the target**, `375`. -/
+/-- **The digits sum to the target**. -/
 theorem sl_digit_sum {d : ℕ → ℕ} (hk : ∀ i < spV, d i < 16)
     (hg : ∀ i < spV, ρ (.dig i) = ofK (addressOfIndex (d i)))
     (hp : ∀ i < spV, i ≠ 0 → ρ (.prod i) = (slProdTerm i).eval ρ)
     (ht : ρ (.prod (spV - 1)) = spTargetW) :
     ((List.range spV).map d).sum = Sphincs.targetSum := by
-  have h : ofK (addressOfIndex ((List.range (spV - 1 + 1)).map d).sum) = ofK (addressOfIndex 375) := by
+  have h : ofK (addressOfIndex ((List.range (spV - 1 + 1)).map d).sum) = ofK (addressOfIndex Sphincs.targetSum) := by
     rw [← spTargetW_eq_addr, ← ht, hp (spV - 1) (by decide) (by decide),
       sl_prod_eval hg hp (spV - 1) (by decide)]
   rw [show spV - 1 + 1 = spV from rfl] at h
   have hle := sum_digits_le hk spV le_rfl
   have hV : 15 * spV ≤ 600 := by decide
-  have e := gpow_injOn (by simp only [Set.mem_Iio]; omega) (by simp only [Set.mem_Iio]; omega)
+  exact gpow_injOn (by simp only [Set.mem_Iio]; omega) (by simp only [Set.mem_Iio]; decide)
     (ofK_injective h)
-  rw [show Sphincs.targetSum = 375 from rfl]
-  exact e
 
 /-! ## The encoding's word -/
 
@@ -162,7 +160,7 @@ theorem slEncConst_pair (g : ℕ) {a b : ℕ} (hb : b < 16) :
   have e1 : slEncConst (2 * g + 1) b = 2 ^ (8 * g) * b := by
     rw [slEncConst, show (2 * g + 1) / 2 = g by omega, show (2 * g + 1) % 2 = 1 by omega]
     ring
-  rw [e0, e1, wordN_add, xor_mul_two_pow, Value.two_pow_mul_xor hb, wordN_eq, Nat.mul_comm]
+  rw [e0, e1, wordN_add, ← mul_two_pow_xor, Value.two_pow_mul_xor hb, wordN_eq, Nat.mul_comm]
   norm_num
 
 /-- **The encoding's word is the digits' pairs' bytes**. -/

@@ -75,16 +75,7 @@ theorem spf_pre {P : List UInt8} {tree leaf ch s z : ℕ} (hA : SpForsCells ρ P
 the leaf index `32 hb + b`. -/
 theorem spf_low_place {ch hb b z : ℕ} (hh : hb < 32) (hb' : b < 32) (hz : z ≤ 5) :
     (ch * 2 ^ (10 - z) + b / 2 ^ z) ^^^ hb * 2 ^ (5 - z) = ch * 2 ^ (10 - z) + (32 * hb + b) / 2 ^ z := by
-  have hb2 : b / 2 ^ z < 2 ^ (5 - z) := by interval_cases z <;> omega
-  have hs : (32 * hb + b) / 2 ^ z = 2 ^ (5 - z) * hb + b / 2 ^ z := by interval_cases z <;> omega
-  have h1 : ch * 2 ^ (10 - z) + b / 2 ^ z = 2 ^ (5 - z) * (2 ^ 5 * ch) + b / 2 ^ z := by
-    rw [show 10 - z = 5 - z + 5 by omega, pow_add]
-    ring
-  have h2 : hb * 2 ^ (5 - z) = 2 ^ (5 - z) * hb + 0 := by ring
-  have h3 := xor_split (s := 5 - z) (a := 2 ^ 5 * ch) (b := hb) hb2 (Nat.two_pow_pos _)
-  rw [two_pow_mul_xor (by omega), Nat.xor_zero] at h3
-  rw [h1, h2, h3, hs, show 10 - z = 5 - z + 5 by omega, pow_add]
-  ring
+  rw [Nat.xor_comm, show hb * 2 ^ (5 - z) = 32 * hb / 2 ^ z by interval_cases z <;> omega, fors_xor hz hb' hh]
 
 /-- A FORS node or leaf, over at most 40 bytes. -/
 theorem spf_forsNode_kstep {P : List UInt8} (hP : P.length = 20) (tree leaf c z i : ℕ) {x : List UInt8}

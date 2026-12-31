@@ -7,6 +7,7 @@
 
 module
 
+public import LeanVM.Guest.B1.Sig.Bytes
 public import LeanVM.Guest.B1.Sig.ThRow
 public import LeanVM.Guest.B1.Sig.SpToNat
 public import Common.LeanSphincs.OverPermutation
@@ -27,8 +28,9 @@ row's output value (`sp_digits_nibbles`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Core.Value.Keccak LeanVM.Guest Sphincs Sphincs.OverPermutation
-open HashSig (HashInput valueBytes ofBigEndian bigEndian address)
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Core.Value.Keccak
+open LeanVM.Guest Sphincs Sphincs.OverPermutation
+open HashSig (HashInput valueBytes ofBigEndian address)
 
 @[expose] public section
 
@@ -36,8 +38,6 @@ open HashSig (HashInput valueBytes ofBigEndian bigEndian address)
 theorem sp_length_outputValue (s : KeccakState) : (outputValue s).length = 20 := by
   rw [outputValue_eq_take, List.length_take, length_digestBytes]
   rfl
-
-@[simp] theorem length_bigEndian (w x : ℕ) : (bigEndian w x).length = w := by simp [bigEndian]
 
 @[simp] theorem length_address (layer tree type keyPair w2 w3 : ℕ) :
     (address layer tree type keyPair w2 w3).length = 22 := by

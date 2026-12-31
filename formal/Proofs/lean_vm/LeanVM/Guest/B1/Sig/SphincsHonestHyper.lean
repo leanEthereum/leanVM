@@ -111,7 +111,7 @@ theorem treeNode_kstep {P : List UInt8} (hP : P.length = 20) (layer tree z i : �
     Id.run (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 P layer tree z i x) =
       kstep (P ++ HashSig.address layer tree Sphincs.OverPermutation.AddressType.tree 0 z i) x := by
   show Id.run (Sphincs.OverPermutation.tweakableHash (m := Id) keccakF1600 P _ x) = _
-  refine sph_th_kstep ?_
+  refine sp_th_kstep ?_
   simp [HashSig.address, hP]
   omega
 
@@ -139,7 +139,8 @@ theorem spCur_eval (l z : ℕ) :
 /-! ## The prefixes -/
 
 theorem rho_tl {l : ℕ} (hl : l < 3) : (spTl l : Tm SphName).eval (sphHonest pk m σ rd bb p) =
-    eOfNat192 (spWord1 (leNat (shP pk) / 2 ^ 128) l (shTreeL pk m σ l) Sphincs.OverPermutation.AddressType.tree 0) := by
+    eOfNat192 (addrWord1 (leNat (shP pk) / 2 ^ 128) l (shTreeL pk m σ l)
+      Sphincs.OverPermutation.AddressType.tree 0) := by
   interval_cases l
   · rw [shTreeL_zero]; exact tl0_eval rho_h4 shP4_lt shHx_idx shTop_lt shL1_lt
   · rw [shTreeL_one]; exact tl1_eval rho_h4 shP4_lt shHx_idx shTop_lt
@@ -256,13 +257,6 @@ theorem acc_top {w : ℕ} (hw : w < 3) :
   · simp only [h0, ↓reduceIte] at this
     exact this
 
-theorem top_bit {X : ℕ} {n r : ℕ} (hn : n ≤ 7) (hr : r < n) : X % 2 ^ n / 2 ^ r % 2 = X / 2 ^ r % 2 := by
-  interval_cases n <;> interval_cases r <;> omega
-
-theorem hyper_div_le {c k z : ℕ} (h : z ≤ k) : c * 2 ^ k / 2 ^ z = c * 2 ^ (k - z) := by
-  rw [show c * 2 ^ k = c * 2 ^ (k - z) * 2 ^ z by rw [mul_assoc, ← pow_add, Nat.sub_add_cancel h]]
-  exact Nat.mul_div_cancel _ (by positivity)
-
 /-- **The `q` cells a window above pins**, at the honest words. -/
 theorem topQ_pin {w b z : ℕ} (hw : w ≠ 0) (hw3 : w < 3) (hP : topPart (shTop pk m σ) w = b * 2 ^ (7 * w))
     (hz1 : 1 ≤ z) (hz : z ≤ spTopLo w) :
@@ -271,10 +265,10 @@ theorem topQ_pin {w b z : ℕ} (hw : w ≠ 0) (hw3 : w < 3) (hP : topPart (shTop
   unfold qH
   have hlo : spTopLo w = 7 * w := rfl
   obtain rfl | rfl : w = 1 ∨ w = 2 := by omega
-  · rw [ite_eq_left (by omega), hP, hyper_div_le (by omega)]
+  · rw [ite_eq_left (by omega), hP, mul_two_pow_div (by omega)]
     congr 3
     omega
-  · rw [ite_eq_right (by omega), hP, hyper_div_le (by omega)]
+  · rw [ite_eq_right (by omega), hP, mul_two_pow_div (by omega)]
     congr 3
     omega
 
@@ -302,10 +296,10 @@ theorem topArm_sat {w : ℕ} (hw : w < 3) (h : HyperOk pk m σ) :
     simp only [Cmd.satList_cons, Cmd.satList_nil, and_true]
     have hr' : r < 7 - w / 2 := hn ▸ hr
     have ha := topA (ρ := sphHonest pk m σ rd bb p) (top := shTop pk m σ) (w := w) (r := r) (b := b)
-      (z := spTopLo w + r + 1) hw hr' ht hb rfl (fun _ => rfl)
+      (z := spTopLo w + r + 1) hw hr' ht hb rfl
+      (fun u hu hu3 => qH_eq (by omega) hu3 (by omega) (by omega))
     have hbit : b / 2 ^ r % 2 = shLeafL pk m σ 2 / 2 ^ (spTopLo w + r + 1 - 1) % 2 := by
-      rw [shLeafL_two, show spTopLo w + r + 1 - 1 = 7 * w + r by omega, hb, top_bit (X := shTop pk m σ / 2 ^ (7 * w)) (by omega) hr',
-        Nat.div_div_eq_div_mul, ← pow_add]
+      rw [shLeafL_two, show spTopLo w + r + 1 - 1 = 7 * w + r by omega, hb, topPart_bit hr']
     rw [← shLeafL_two] at ha
     refine pathNode_row (l := 2) (by norm_num) hk (by omega) (by omega) ha hbit ?_
     split_ifs with h20
@@ -335,7 +329,7 @@ theorem topArm_sat {w : ℕ} (hw : w < 3) (h : HyperOk pk m σ) :
       rw [Cmd.satList_unroll]
       intro z hz1 hz2
       simp only [Cmd.satList_cons, Cmd.satList_nil, and_true]
-      exact (topQ_pin h0 hw hP hz1 (by omega)).trans (sph_indexWord_eq _)
+      exact (topQ_pin h0 hw hP hz1 (by omega)).trans (indexWord_eq _)
 
 /-! ## The hypertree -/
 

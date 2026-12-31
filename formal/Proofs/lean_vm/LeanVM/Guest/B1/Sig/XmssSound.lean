@@ -126,13 +126,6 @@ theorem sigBytes_sibling {e : ℕ} {R : List UInt8} (hR : R.length = 20) {cv sb 
   rw [show 1624 + 20 * z = 4 + (1620 + 20 * z) by omega, ← List.drop_drop, sigBytes_drop_four]
   exact sigTail_sibling hR hc hs hz
 
-/-! ## The theorem -/
-
-theorem hint_claimCells_limb2 (h : Hint) : ∀ c ∈ h.claimCells, c.limb 2 = 0 := by
-  intro c hc
-  simp only [Hint.claimCells, List.mem_cons, List.not_mem_nil, or_false] at hc
-  rcases hc with rfl | rfl | rfl | rfl | rfl <;> rfl
-
 /-! ## What the check reads -/
 
 /-- A key whose bytes are the hint's `P`, then its root. -/
@@ -198,7 +191,7 @@ theorem xmssRef_out_gen {rd : Reader} {ρ : XName → E} (hs : Cmd.SatList rd ρ
   have hcl : LeanXmssClaim.bytes (pk, msg) = h.rootBytes ++ h.pBytes ++ h.msgBytes := by
     simp only [LeanXmssClaim.bytes, claimBytes, hpkroot, hpkp, hmsg]
   refine ⟨h, rn, e, c, fun i hi ↦ ?_, ?_⟩
-  · rw [hcl, ← Hint.claimCells_bytes ho, cellsOfBytes_cellsBytes _ (hint_claimCells_limb2 h)]
+  · rw [hcl, ← Hint.claimCells_bytes ho, cellsOfBytes_cellsBytes _ (h.claimCells_limb2)]
     exact hload i hi
   · have hk : e < lifetime := by simpa [lifetime, logLifetime] using he
     refine xmss_verify_of_bytes pk ⟨e, hk⟩ msg sig ?_ (xgDigest ρ) (fun i ↦ xChainEnd ρ i) (xNodeVal ρ) ?_
