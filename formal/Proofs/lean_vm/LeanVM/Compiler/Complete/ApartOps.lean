@@ -224,7 +224,7 @@ theorem call_ok (c : CallSite) (hs : List LHint) (pos : ℕ) :
   simp only [off_lor, off_shr, off_cells] at h2
   obtain ⟨⟨hn, he, ho⟩, ⟨hs, hb⟩, ha, hr⟩ := h2
   refine ⟨?_, h3⟩
-  simp only [stmtOps, callPre, List.forall_mem_append, List.forall_mem_cons]
+  simp only [stmtOps, callPre, List.forall_mem_append, List.forall_mem_singleton, List.forall_mem_cons]
   refine ⟨⟨⟨⟨by simp [opCells, he], ?_⟩, quiet_args hn ha (fun i => argBase + i), by simp [opCells, hn],
     by simp [opCells, hn, hs], by simp [opCells, hn, hb]⟩, by simp [opCells, he, ho, hn]⟩, quiet_rets _ hn hr⟩
   cases tail <;> simp [opCells, hb]
