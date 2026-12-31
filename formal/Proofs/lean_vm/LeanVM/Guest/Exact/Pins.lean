@@ -14,6 +14,7 @@ import LeanVM.Core.Value.Tower
 import LeanVM.Core.Value.Conjugate
 public import LeanVM.Parameters.Field
 public import LeanVM.Core.Value.KeccakLayout
+import LeanVM.Guest.Value.KeccakChain
 
 /-!
 # Pinned in context
@@ -38,7 +39,7 @@ the guest does with it:
   `v`'s two low limbs;
 * `pinsPairTop`, `pinsPairLow` (`pack_pair`): the same two pins with the atoms found anywhere in the
   context, the cell's zero top limb from a `KECCAK` of the run reading it or `o + u`, `o` an output
-  of a `KECCAK` without a placed write (`topZero`: an absorb).
+  of a `KECCAK` that writes `16`-byte cells (`topZero`: an absorb).
 
 `exact_of_pins`, `exact_of_pins_except`, `exact_of_pins_sites`: a path of a body passing the check is
 exact (`exact_of_pinned`, `exact_of_pinned_except`, `exact_of_sites` with the context).
@@ -47,6 +48,7 @@ exact (`exact_of_pinned`, `exact_of_pinned_except`, `exact_of_sites` with the co
 namespace LeanVM.Core
 
 open LeanVM.Core LeanVM.Guest LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Core.Value.Keccak (cellsOfState)
 
 @[expose] public section
 
@@ -127,12 +129,12 @@ theorem armsPinOk_of_atomsAll : ∀ (as : List (List Stmt)), Stmt.armsAtomsAll (
 end
 end
 
-/-- A `KECCAK` reading `u` among its cells. -/
+/-- A `KECCAK` in a layout of `16`-byte cells reading `u`. -/
 def readsCell (u : V) : Atom → Bool
-  | .keccak ins _ _ => ins.any fun v ↦ decide (v = u)
+  | .keccak ins _ (.mk .even _) | .keccak ins _ (.mk .odd _) => ins.any fun v ↦ decide (v = u)
   | _ => false
 
-/-- An atom of `run` is a `KECCAK` reading `u`, or reading a copy of `u` made in `run`. -/
+/-- An atom of `run` is a `KECCAK` in a layout of `16`-byte cells reading `u`, or reading a copy of `u` made in `run`. -/
 def keccakReads (run : List Atom) (u : V) : Bool :=
   run.any (readsCell u) ||
     run.any fun b ↦ match b with
@@ -170,9 +172,10 @@ def pinsConj : Atom → List Stmt → Bool
       decide (a'' = a) && decide (b'' = b) && decide (t' = t)
   | _, _ => false
 
-/-- A `KECCAK` without a placed write whose output run holds `o`. -/
+/-- A `KECCAK` that writes `16`-byte cells whose output run holds `o`. -/
 def outCell (o : V) : Atom → Bool
-  | .keccak _ outs f => f.place.isNone && outs.any fun w ↦ decide (w = o)
+  | .keccak _ outs (.mk _ (.state .even)) | .keccak _ outs (.mk _ (.state .odd)) | .keccak _ outs (.mk _ .two) =>
+    outs.any fun w ↦ decide (w = o)
   | _ => false
 
 /-- **`u` has a zero top limb by the run**: a `KECCAK` of it reads `u` (or a copy), or reads `o + u`
@@ -264,26 +267,22 @@ theorem lane_pin {v l : E} (hl : IsInK l) (hz : ((v + l) * word 1 0 1).limb 2 = 
   rw [word_y_inv, add_ofK_mul_y_inv, ofLimbs_limb2] at hz
   rw [k_add_eq_zero_iff.mp hz]
 
-/-- A `KECCAK` that holds reads cells with zero top limbs. -/
-theorem keccakHolds_tops {f : KeccakFlags} {ins outs : List E} (h : KeccakHolds f ins outs) :
-    Keccak.TopsZero (cellsOf ins) := by
-  obtain ⟨input, hi, -⟩ := h
-  cases hv : f.val
-  · exact ((Keccak.keccakInput_noVal hv _ _).mp hi).1
-  · exact ((Keccak.keccakInput_val hv _ _).mp hi).1
-
-/-- A cell a holding `KECCAK` reads has a zero top limb. -/
+/-- A cell a holding `KECCAK` reads in a layout of `16`-byte cells has a zero top limb. -/
 theorem readsCell_top {rd : Reader} {σ : Val} {u : V} {b : Atom} (hr : readsCell u b = true)
     (hb : b.Holds rd σ) : (σ u).limb 2 = 0 := by
-  cases b with
-  | keccak ins outs flags =>
-    obtain ⟨hlen, -, hk⟩ := hb
-    simp only [readsCell, List.any_eq_true, decide_eq_true_eq] at hr
+  have key : ∀ {ins outs : List V} {f : KeccakFlags} (odd : Bool), f.read = Keccak.cellLayout odd →
+      (Atom.keccak ins outs f).Holds rd σ → (ins.any fun v ↦ decide (v = u)) = true → (σ u).limb 2 = 0 := by
+    intro ins outs f odd hf ⟨hlen, -, hk⟩ hr
+    simp only [List.any_eq_true, decide_eq_true_eq] at hr
     obtain ⟨v, hv, rfl⟩ := hr
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
-    have ht := keccakHolds_tops hk ⟨i, by omega⟩
+    have ht := ((keccakHolds_cells hf).mp hk).1.1 ⟨i, by omega⟩
     simpa [cellsOf, List.getD_eq_getElem?_getD, hi] using ht
-  | _ => simp [readsCell] at hr
+  unfold readsCell at hr
+  split at hr
+  · exact key false rfl hb hr
+  · exact key true rfl hb hr
+  · simp at hr
 
 /-- A word a holding `KECCAK` of the run reads, or a copy of it reads, has a zero top limb. -/
 theorem keccakReads_top {rd : Reader} {σ : Val} {run : List Atom} {u : V} (hr : keccakReads run u = true)
@@ -300,24 +299,32 @@ theorem keccakReads_top {rd : Reader} {σ : Val} {run : List Atom} {u : V} (hr :
       exact readsCell_top hr' (hh b' hb')
     | _ => simp at hr
 
-/-- An output cell of a holding `KECCAK` without a placed write has a zero top limb. -/
+/-- A cell a holding `KECCAK` writes has a zero top limb, but in a packed layout or a value. -/
 theorem outCell_top {rd : Reader} {σ : Val} {o : V} {b : Atom} (hr : outCell o b = true) (hb : b.Holds rd σ) :
     (σ o).limb 2 = 0 := by
-  cases b with
-  | keccak ins outs f =>
-    obtain ⟨-, hlen, input, -, hw⟩ := hb
-    simp only [outCell, Bool.and_eq_true, Option.isNone_iff_eq_none, List.any_eq_true, decide_eq_true_eq] at hr
-    obtain ⟨hp, w, hw', rfl⟩ := hr
+  have key : ∀ {ins outs : List V} {f : KeccakFlags}, (∀ (O : KeccakState) (os : List E),
+      KeccakWrites f O os → ∀ i < keccakOutCount f, (os.getD i 0).limb 2 = 0) →
+      (Atom.keccak ins outs f).Holds rd σ → (outs.any fun w ↦ decide (w = o)) = true → (σ o).limb 2 = 0 := by
+    intro ins outs f hf ⟨-, hlen, input, -, hw⟩ hr
+    simp only [List.any_eq_true, decide_eq_true_eq] at hr
+    obtain ⟨w, hw', rfl⟩ := hr
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw'
-    have h13 : f.written ≤ 13 := by simp only [KeccakFlagBits.written, hp]; split <;> omega
-    have hi' : i < f.written := by rw [hlen] at hi; exact hi
-    simp only [KeccakWrites, hp] at hw
-    have e := hw ⟨i, by omega⟩ hi'
-    simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hi, Option.map_some,
-      Option.getD_some] at e
-    rw [e]
-    simp [cellsOfState]
-  | _ => simp [outCell] at hr
+    simpa [List.getD_eq_getElem?_getD, hi] using hf _ _ hw i (hlen ▸ hi)
+  have state : ∀ {f : KeccakFlags} (odd : Bool), f.write = .state (Keccak.cellOutLayout odd) →
+      ∀ (O : KeccakState) (os : List E), KeccakWrites f O os → ∀ i < keccakOutCount f, (os.getD i 0).limb 2 = 0 := by
+    intro f odd hf O os h i hi
+    rw [keccakOutCount, hf] at hi
+    rw [h.cell_all hf ⟨i, hi⟩]
+    rfl
+  unfold outCell at hr
+  split at hr
+  · exact key (state false rfl) hb hr
+  · exact key (state true rfl) hb hr
+  · refine key (fun O os h i hi ↦ ?_) hb hr
+    match i, hi with
+    | 0, _ => rw [h.first (.inl rfl)]; rfl
+    | 1, _ => rw [h.second (.inl rfl)]; rfl
+  · simp at hr
 
 /-- A word `topZero` names has a zero top limb, the atoms of the run holding. -/
 theorem topZero_top {rd : Reader} {σ : Val} {run : List Atom} {u : V} (hr : topZero run u = true)

@@ -50,7 +50,7 @@ def endp : BitVec 64 := reg m0 .r8 + BitVec.ofNat 64 (24 * n m0)
 
 def kf : List (Nat × BitVec 64) :=
   [(88, reg m0 .rdi), (96, reg m0 .rdx), (168, reg m0 .rcx), (152, endp m0),
-    (144, hword m0 0), (189, hword m0 1), (128, hword m0 2), (120, hword m0 3),
+    (144, hword m0 0), (136, hword m0 1), (128, hword m0 2), (120, hword m0 3),
     (112, hword m0 4), (104, hword m0 5), (160, reg m0 .r8)]
 
 def Fixed (st : MachineData) : Prop := ∀ p ∈ kf m0, fw m0 st p.1 = p.2

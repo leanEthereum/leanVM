@@ -7,6 +7,7 @@
 
 module
 
+import LeanVM.Guest.LitRef
 public import LeanVM.Guest.B1.Tables.VtC.AObl
 public import LeanVM.Guest.B1.Tables.VtC.APKids
 public import LeanVM.Guest.B1.Tables.VtC.APEpc
@@ -42,7 +43,7 @@ theorem vt_epcOk {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} (h : H.Ok) (hs : Vt
 
 /-- **The rounds loop's run within its bound.** -/
 theorem vt_loopB (W : VtWords fs) {n : ℕ} (hn : 0 < n) :
-    n * fs fn_idx% «verify_tables_loop0» + fs (tailKey fn_idx% «verify_tables_loop0») ≤ (vtBsW W n).getD 125 0 := by
+    n * fs fn_idx% «verify_tables_loop0» + fs (tailKey fn_idx% «verify_tables_loop0») ≤ (vtBsW W n).getD lit% vtNPre 0 := by
   rw [(vtBsW_tail W n).1, vtRunB]
   simp only [show n ≠ 0 by omega, ↓reduceIte]
   have := Nat.mul_le_mul_left n W.hK10

@@ -122,7 +122,7 @@ whole share of the two bytecode blocks" itself; `layout.rs`,
 **The `KECCAK` validity.** `KeccakTableValid w` is what the verifier establishes of the `KECCAK`
 table outside the bus: every row's words are its lanes' (`KeccakRowValid`, the component's
 `Assumptions`: its output words are those of Keccak-f[1600] of its input lanes, by the Keccak
-reduction, and its input words those of its lanes, flag word and fill limb, by the same reduction
+reduction, and its input words those of its lanes and flag word, by the same reduction
 at the table's point). Clean's
 `EnsembleWitness.Constraints` does not include a component's `Assumptions`, and its
 `AssumptionsConsistency` sources them from the public input alone, so the fact is a conjunct of the

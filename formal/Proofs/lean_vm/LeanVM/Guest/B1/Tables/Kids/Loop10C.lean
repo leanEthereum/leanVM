@@ -310,8 +310,7 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
       (by rw [v10]; exact hcap j hj)
   have v44 : σ (.n 44) = 0 := gA (.const (.n 44) 0) (l10_mem 42 (by rfl))
   -- the permutation
-  set ins : List V := rateIns 3 [.n 17, .n 19, .n 26, .n 28, .n 35, .n 37] 44 ++ vRun 38 5 with hins
-  have hil : ins.length = 13 := by simp [hins, rateIns, vRun]
+  set rate : List V := rateIns 3 [.n 17, .n 19, .n 26, .n 28, .n 35, .n 37] 44 with hrate
   have hcl : (capOf Sk).length = 5 := by simp [capOf]
   have hv : (vRun 38 5).map σ = capOf Sk := by
     apply List.ext_getElem (by simp [vRun, hcl])
@@ -328,43 +327,39 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
   have c28 : σ (.n 28) = (Keccak.scalarCells c2 Compile.dsObserve).2 := e1.2
   have c35 : σ (.n 35) = (Keccak.scalarCells c3 Compile.dsObserve).1 := e2.1
   have c37 : σ (.n 37) = (Keccak.scalarCells c3 Compile.dsObserve).2 := e2.2
-  have hmap : ins.map σ = pendCells ([c0, c2, c3].map (·, Compile.dsObserve)) ++
+  have hmap : (rate ++ vRun 38 5).map σ = pendCells ([c0, c2, c3].map (·, Compile.dsObserve)) ++
       List.replicate (8 - 2 * [c0, c2, c3].length) 0 ++ capOf Sk := by
-    rw [hins, List.map_append, hv]
+    rw [hrate, List.map_append, hv]
     simp only [rateIns, List.take, List.map_cons, List.map_nil, List.cons_append, List.nil_append,
       List.replicate, Nat.reduceMul, Nat.reduceSub, v44, c17, c19, c26, c28, c35, c37, pendCells, List.flatMap_cons, List.flatMap_nil, List.length_cons,
       List.length_nil]
     rfl
-  have hlimb : ∀ v ∈ ins, (σ v).limb 2 = 0 := by
+  have hlimb : ∀ v ∈ rate, (σ v).limb 2 = 0 := by
     intro v hv'
-    simp only [hins, rateIns, vRun, List.take, List.replicate, Nat.reduceMul, Nat.reduceSub, List.cons_append, List.nil_append, List.mem_cons,
-      List.mem_map, List.mem_range] at hv'
-    rcases hv' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | ⟨j, hj, rfl⟩
-    · rw [c17]; exact (scalarCells_limb2 _ _).1
-    · rw [c19]; exact (scalarCells_limb2 _ _).2
-    · rw [c26]; exact (scalarCells_limb2 _ _).1
-    · rw [c28]; exact (scalarCells_limb2 _ _).2
-    · rw [c35]; exact (scalarCells_limb2 _ _).1
-    · rw [c37]; exact (scalarCells_limb2 _ _).2
+    rcases mem_rateIns hv' with h | rfl
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+      rcases h with rfl | rfl | rfl | rfl | rfl | rfl
+      · rw [c17]; exact (scalarCells_limb2 _ _).1
+      · rw [c19]; exact (scalarCells_limb2 _ _).2
+      · rw [c26]; exact (scalarCells_limb2 _ _).1
+      · rw [c28]; exact (scalarCells_limb2 _ _).2
+      · rw [c35]; exact (scalarCells_limb2 _ _).1
+      · rw [c37]; exact (scalarCells_limb2 _ _).2
     · rw [v44]; exact limb_zero 2
-    · rw [v44]; exact limb_zero 2
-    · rw [vc j hj]
-      interval_cases j
-      exacts [cellsOfState_limb2 Sk false 8, cellsOfState_limb2 Sk false 9, cellsOfState_limb2 Sk false 10,
-        cellsOfState_limb2 Sk false 11, cellsOfState_limb2 Sk false 12]
-  have gk : Good rd l10S w σ (.keccak ins (vRun 48 13) fsFlags) :=
-    gA _ (l10_mem 46 (by rw [hins]; rfl))
-  have hk : (Atom.keccak ins (vRun 48 13) fsFlags).Holds rd σ :=
-    VerifySub.keccakA_complete hil (by simp [vRun]) gk hlimb
+  have gk : Good rd l10S w σ (.keccak (rate ++ vRun 38 5) (vRun 48 13) fsFlags) :=
+    gA _ (l10_mem 46 (by rw [hrate]; rfl))
+  have hk : (Atom.keccak (rate ++ vRun 38 5) (vRun 48 13) fsFlags).Holds rd σ :=
+    VerifySub.keccakA_complete (by simp [hrate, rateIns]) (by simp [vRun]) gk
+      (VerifySub.evenCells_of (by simp [hrate, rateIns]) hlimb hv)
   set s := ((⟨Sk, []⟩ : Fs).absorbAll [c0, c2, c3] Compile.dsObserve).squeeze with hs
-  have hsq : s = (Compile.challengeOf (permOf (ins.map σ)), ⟨permOf (ins.map σ), []⟩) := by
+  have hsq : s = (Compile.challengeOf (permOf ((rate ++ vRun 38 5).map σ)), ⟨permOf ((rate ++ vRun 38 5).map σ), []⟩) := by
     rw [hs, ← ((sim_ofWords Sk).absorbAll [c0, c2, c3] Compile.dsObserve).squeeze,
       ofWords_absorbAll_squeeze _ _ _ (by simp), hmap]
     rfl
   have hz : zcRec S0 cl0 xs (k + 1) = (s.2.state, polyEval [c0, cl + sumE [c2, c3], c2, c3] s.1) := by
     rw [zcRec.eq_2]
   have hch : zcCh S0 cl0 xs k = s.1 := by unfold zcCh; rfl
-  have hS1 : (zcRec S0 cl0 xs (k + 1)).1 = permOf (ins.map σ) := by
+  have hS1 : (zcRec S0 cl0 xs (k + 1)).1 = permOf ((rate ++ vRun 38 5).map σ) := by
     rw [hz, hsq]
   have hout : ∀ c (hc : c < 13), σ (.n (48 + c)) = cellsOfState (zcRec S0 cl0 xs (k + 1)).1 false ⟨c, hc⟩ := by
     intro c hc

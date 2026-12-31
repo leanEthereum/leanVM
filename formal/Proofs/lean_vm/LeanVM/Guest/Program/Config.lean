@@ -678,15 +678,15 @@ def LV_SCALE : Nat := 8
 def LV_OOD : Nat := 9
 def LEAN_PCS_LV : Nat := 10
 
-/-! SHAKE256-320: Keccak-f on blocks of 136 bytes, the last padded 0x1F .. 0x80, and a digest the state's lanes 0 to 4. A digest (d0 .. d4) is three cells in the odd layout, (0, d0) (d1, d2) (d3, d4), which a KECCAK writing its state in that layout leaves in the state's first three cells. A path's hinted sibling is in the even layout instead, (d0, d1) (d2, d3) (d4, 0). -/
+/-! SHAKE256-320: Keccak-f on blocks of 136 bytes, the last padded 0x1F .. 0x80, and a digest the state's lanes 0 to 4. A digest (d0 .. d4) is three cells in the odd layout, (d0) (d1, d2) (d3, d4), which a KECCAK writing its state in that layout leaves in the state's first three cells. A path's hinted sibling is in the even layout instead, (d0, d1) (d2, d3) (d4, 0). -/
 
 def LEAN_PCS_PAD : Nat := 31
 def LEAN_PCS_PAD_HI : Nat := LEAN_PCS_PAD * Y_TOWER
 def LEAN_PCS_CLOSE_HI : Nat := CLOSE * Y_TOWER
 
-/-! A window's run (`shake_levels`): a block of LEAN_PCS_BLK cells a level, block r the node entering level r, then, from LEAN_PCS_SIB, the level's sibling as its cells 0, 2 and 1 and four cells of the level's block. The block after the last level's is the node above. -/
+/-! A window's run (`shake_levels`): a block of LEAN_PCS_BLK cells a level, block r the node entering level r, then, from LEAN_PCS_SIB, the level's sibling as its cells 0, 2 and 1. The block after the last level's is the node above. -/
 
-def LEAN_PCS_BLK : Nat := 20
+def LEAN_PCS_BLK : Nat := KECCAK_STATE + 3
 def LEAN_PCS_SIB : Nat := KECCAK_STATE
 def LEAN_PCS_TOP : Nat := LEAN_PCS_BLK * QW
 def LEAN_PCS_RUN : Nat := LEAN_PCS_TOP + KECCAK_STATE

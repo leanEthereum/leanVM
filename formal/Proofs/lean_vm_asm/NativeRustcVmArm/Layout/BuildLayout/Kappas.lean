@@ -44,7 +44,7 @@ theorem Facts.lay_toNat {bc : Nat} {m0 : MachineData} (hF : Facts bc m0) {o : Na
     (ho : o < layoutBytes) : (ll m0 + BitVec.ofNat 64 o).toNat = (ll m0).toNat + o := by
   have := hF.lr.2
   unfold NoWrap at this
-  have : layoutBytes = 6392 := rfl
+  have : layoutBytes = 6368 := rfl
   exact toNat_add_ofNat (by omega)
 
 /-- A part of the layout is apart from the stack. -/

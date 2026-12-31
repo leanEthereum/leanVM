@@ -7,7 +7,7 @@ public import NativeRustcVm.Layout.Values
 /-!
 # `placements_of`'s model facts
 
-- The stacked columns `blockList` (`99` of them), those below `c` (`below c`).
+- The stacked columns `blockList` (`98` of them), those below `c` (`below c`).
 - `KECCAK_VIRTUAL`'s bytes at column `c` (`virtual_get`): `1` for a virtual column (`virtualF`).
 - The offsets `stack_offsets` gives the stacked columns' sizes (`ow_getD`, `ow_snd`) and their
   bounds (`sumF_le`, `fit`).
@@ -36,25 +36,25 @@ theorem below_succ (c : Nat) :
   rw [List.range_succ, List.filter_append]
   cases h : isBlockF c <;> simp [h]
 
-theorem below_all : below 261 = blockList := rfl
+theorem below_all : below 260 = blockList := rfl
 
-theorem below_length_le {c : Nat} (hc : c ≤ 261) : (below c).length ≤ 99 := by
+theorem below_length_le {c : Nat} (hc : c ≤ 260) : (below c).length ≤ 98 := by
   rw [← blockList_length, ← below_all]
   exact ((List.range_sublist.mpr hc).filter _).length_le
 
 /-- A stacked column has a free slot after the previously gathered columns. -/
-theorem below_length_lt {c : Nat} (hc : c < 261) (hb : isBlockF c = true) :
-    (below c).length < 99 := by
+theorem below_length_lt {c : Nat} (hc : c < 260) (hb : isBlockF c = true) :
+    (below c).length < 98 := by
   have h := below_length_le (c := c + 1) (by omega)
   simp only [below_succ, hb, ↓reduceIte, List.length_append, List.length_singleton] at h
   omega
 
 /-! ## The bytes -/
 
-theorem length_virtual : (NativeRustcVm.Data.Item.bytes .keccakVirtual).length = 261 := by
+theorem length_virtual : (NativeRustcVm.Data.Item.bytes .keccakVirtual).length = 260 := by
   simp [NativeRustcVm.Data.Item.bytes, NativeRustcVm.Data.keccakVirtual, NativeVm.Math.Layout.columnCount_eq]
 
-theorem virtual_get {c : Nat} (hc : c < 261) :
+theorem virtual_get {c : Nat} (hc : c < 260) :
     (NativeRustcVm.Data.Item.bytes .keccakVirtual)[c]'(by rw [length_virtual]; exact hc) =
       if virtualF c then 1 else 0 := by
   change (NativeRustcVm.Data.keccakVirtual.map fun b ↦ if b then (1 : UInt8) else 0)[c]'(by
@@ -85,8 +85,8 @@ theorem ow_snd (κ : Nat → Nat) : (stackOffsets (sizesOf κ)).2 = log2Ceil (su
 theorem ow_size (κ : Nat → Nat) : (stackOffsets (sizesOf κ)).1.size = blockList.length := by
   rw [(stackOffsets_spec _).2.1, sizesOf_size]
 
-theorem foldl_sumStep_le (κ : Nat → Nat) (kr : Nat) (hk : ∀ c < 261, κ c ≤ 36) :
-    ∀ (l : List Nat) (a : Nat), (∀ c ∈ l, c < 261) →
+theorem foldl_sumStep_le (κ : Nat → Nat) (kr : Nat) (hk : ∀ c < 260, κ c ≤ 36) :
+    ∀ (l : List Nat) (a : Nat), (∀ c ∈ l, c < 260) →
       l.foldl (sumStep κ kr) a ≤ a + l.length * 2 ^ 36
   | [], a, _ => by simp
   | c :: l, a, h => by
@@ -102,13 +102,13 @@ theorem foldl_sumStep_le (κ : Nat → Nat) (kr : Nat) (hk : ∀ c < 261, κ c �
     omega
 
 /-- The sizes of stacked columns at most `2 ^ 36` each. -/
-theorem sumF_le (κ : Nat → Nat) (kr : Nat) (hk : ∀ c < 261, κ c ≤ 36) :
-    sumF κ kr ≤ 261 * 2 ^ 36 := by
-  have := foldl_sumStep_le κ kr hk (List.range 261) 0 (fun c hc ↦ List.mem_range.mp hc)
+theorem sumF_le (κ : Nat → Nat) (kr : Nat) (hk : ∀ c < 260, κ c ≤ 36) :
+    sumF κ kr ≤ 260 * 2 ^ 36 := by
+  have := foldl_sumStep_le κ kr hk (List.range 260) 0 (fun c hc ↦ List.mem_range.mp hc)
   simpa [sumF] using this
 
 /-- **The stacked columns fit a `u64`.** -/
-theorem fit (κ : Nat → Nat) (hk : ∀ c < 261, κ c ≤ 36) : OffsetsFit (sizesOf κ) := by
+theorem fit (κ : Nat → Nat) (hk : ∀ c < 260, κ c ≤ 36) : OffsetsFit (sizesOf κ) := by
   refine ⟨fun s hs ↦ ?_, ?_⟩
   · simp only [sizesOf, List.mem_toArray, List.mem_map] at hs
     obtain ⟨c, hc, rfl⟩ := hs
@@ -140,30 +140,30 @@ theorem placed_eq (κ : Nat → Nat) :
 /-- The sizes `2^κ` of the first `j` stacked columns. -/
 @[expose] def psum (κ : Nat → Nat) (j : Nat) : Nat := ((blockList.take j).map fun c ↦ 2 ^ κ c).sum
 
-theorem psum_succ (κ : Nat → Nat) {j : Nat} (hj : j < 99) :
+theorem psum_succ (κ : Nat → Nat) {j : Nat} (hj : j < 98) :
     psum κ (j + 1) = psum κ j + 2 ^ κ (blockList[j]'(by rw [blockList_length]; exact hj)) := by
   unfold psum
   rw [List.take_add_one, List.getElem?_eq_getElem (by rw [blockList_length]; exact hj)]
   simp only [Option.toList_some, List.map_append, List.sum_append, List.map_cons, List.map_nil,
     List.sum_cons, List.sum_nil, Nat.add_zero]
 
-theorem psum_all (κ : Nat → Nat) : psum κ 99 = sumF κ 0 := by
+theorem psum_all (κ : Nat → Nat) : psum κ 98 = sumF κ 0 := by
   rw [← placed_eq]
   unfold psum
-  rw [show 99 = blockList.length from blockList_length.symm, List.take_length]
+  rw [show 98 = blockList.length from blockList_length.symm, List.take_length]
 
 theorem psum_le (κ : Nat → Nat) (j : Nat) : psum κ j ≤ sumF κ 0 := by
   rw [← psum_all]
   unfold psum
   have h := congrArg (fun l ↦ (l.map fun c ↦ 2 ^ κ c).sum) (List.take_append_drop j blockList)
   simp only [List.map_append, List.sum_append] at h
-  rw [show blockList.take 99 = blockList from by
-    rw [show 99 = blockList.length from blockList_length.symm, List.take_length]]
+  rw [show blockList.take 98 = blockList from by
+    rw [show 98 = blockList.length from blockList_length.symm, List.take_length]]
   omega
 
 /-- **The committed lanes**: the stacked columns' sizes, rounded up to a lane of `2^(stackLog - 6)`
 words. -/
-theorem placementsOf_lanes (kappas : Array Nat) (hk : kappas.size = 261) :
+theorem placementsOf_lanes (kappas : Array Nat) (hk : kappas.size = 260) :
     (NativeVm.Model.placementsOf kappas).2.2 =
       (sumF (kappas.getD · 0) 0 + 2 ^ ((NativeVm.Model.placementsOf kappas).2.1 - 6) - 1) >>>
         ((NativeVm.Model.placementsOf kappas).2.1 - 6) := by

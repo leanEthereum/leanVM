@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Tables.VtC.APSec
 public import LeanVM.Guest.B1.Eq.EqPrefixRev
 public import LeanVM.Guest.B1.Tables.Kids.Direct
 public import LeanVM.Guest.B1.Tables.Kids.Walk
+import LeanVM.Guest.LitRef
 import LeanVM.Guest.B1.Tables.VtC.ZSetup
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.eq_prefix_chain_rev
@@ -130,19 +131,19 @@ theorem vt_epcOk' {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} (_h : H.Ok) (hs : 
   have hpe : fn_idx% «eq_prefix_chain_rev» ∈ vtPureKidS := by decide
   have hex : ExactOk fn_idx% «eq_prefix_chain_rev» :=
     .free (exactFreeG_of_callee (j := idx% «verify_tables») (by decide +kernel))
-  have m0 : (H.ownJ fs fp 130, H.ownW0 B 130) ∈ L := List.mem_cons_self
+  have m0 : (H.ownJ fs fp lit% (vtOwnZ + 3), H.ownW0 B lit% (vtOwnZ + 3)) ∈ L := List.mem_cons_self
   have m1 : (B.chi, H.chiW) ∈ L := List.mem_cons_of_mem _ List.mem_cons_self
-  have m2 : (H.ownJ fs fp 129, H.ownW0 B 129) ∈ L := List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  have m2 : (H.ownJ fs fp lit% (vtOwnZ + 2), H.ownW0 B lit% (vtOwnZ + 2)) ∈ L := List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
   have m3 : (H.ownJ fs fp 16, H.point.map (1 + ·)) ∈ L :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-  have w130 : H.ownW0 B 130 = ((List.range (H.n + 1)).map (prefixProd 1 H.chiW ((H.point.map (1 + ·)).take H.n))).take 35 ++
+  have w130 : H.ownW0 B lit% (vtOwnZ + 3) = ((List.range (H.n + 1)).map (prefixProd 1 H.chiW ((H.point.map (1 + ·)).take H.n))).take 35 ++
       List.replicate (35 - (H.n + 1)) 0 := by
     simp [VtHonest.ownW0, VtHonest.ownW, List.getD_eq_getElem?_getD, VtHonest.shW_length]
-  have w129 : H.ownW0 B 129 = (zcRkW H.Sz H.target H.xsR H.n).take 34 ++ List.replicate (34 - H.n) 0 := by
+  have w129 : H.ownW0 B lit% (vtOwnZ + 2) = (zcRkW H.Sz H.target H.xsR H.n).take 34 ++ List.replicate (34 - H.n) 0 := by
     simp [VtHonest.ownW0, VtHonest.ownW, List.getD_eq_getElem?_getD, VtHonest.shW_length]
   have hchiL : H.chiW.length = H.n := by simp [VtHonest.chiW, zcChis, zcRkW]
   have hrel : ∀ rd, LowDef κ rd → MemL rd L → coreProgram.RelIn rd (RegionL L) fn_idx% «eq_prefix_chain_rev»
-      [ptr (H.ownJ fs fp 130), ptr B.chi, ptr (H.ownJ fs fp 129), ptr (H.ownJ fs fp 16), gen ^ H.n] [] := by
+      [ptr (H.ownJ fs fp lit% (vtOwnZ + 3)), ptr B.chi, ptr (H.ownJ fs fp lit% (vtOwnZ + 2)), ptr (H.ownJ fs fp 16), gen ^ H.n] [] := by
     intro rd hlow hm
     have hP := hm _ m0
     have hchi := hm _ m1
@@ -157,7 +158,7 @@ theorem vt_epcOk' {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} (_h : H.Ok) (hs : 
       have : 2 ^ 14 ≤ 2 ^ κ := Nat.pow_le_pow_right (by norm_num) hκ
       omega)
     have hrel0 : coreProgram.Rel rd fn_idx% «eq_prefix_chain_rev»
-        [ptr (H.ownJ fs fp 130), ptr B.chi, ptr (H.ownJ fs fp 129), ptr (H.ownJ fs fp 16), gen ^ H.n] [] := by
+        [ptr (H.ownJ fs fp lit% (vtOwnZ + 3)), ptr B.chi, ptr (H.ownJ fs fp lit% (vtOwnZ + 2)), ptr (H.ownJ fs fp 16), gen ^ H.n] [] := by
       refine (eq_prefix_chain_rev_holds rd _ _).mpr ⟨rfl, z_rcd (by omega) (hlow' _ (by omega))
         (hlow' _ (by omega)), H.n, by omega, rfl, zc_chiRev hrk' hchi, zcChis H.Sz H.target H.xsR H.n,
         (H.point.map (1 + ·)).take H.n, by simp [zcChis, zcRkW], by simp; omega, hchi,
@@ -172,8 +173,8 @@ theorem vt_epcOk' {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} (_h : H.Ok) (hs : 
     (fun rd _ _ t r hn hv hb ↦ W.hKf _ (List.mem_append_right _ hpe) (by decide) (by decide) (by decide) rd t _ r hn hv hb)
     hrel
   show CompleteAtDem fs cert κ fn_idx% «eq_prefix_chain_rev» (fun _ ↦ L)
-    [ptr (H.ownJ fs fp 130), ptr B.chi, ptr (H.ownJ fs fp 129), ptr (H.ownJ fs fp 16), gen ^ H.n]
-    (fun _ rets L Ld ↦ (rets = [] ∧ L = []) ∧ Ld = []) exT ((vtBsW W H.n).getD 126 0)
+    [ptr (H.ownJ fs fp lit% (vtOwnZ + 3)), ptr B.chi, ptr (H.ownJ fs fp lit% (vtOwnZ + 2)), ptr (H.ownJ fs fp 16), gen ^ H.n]
+    (fun _ rets L Ld ↦ (rets = [] ∧ L = []) ∧ Ld = []) exT ((vtBsW W H.n).getD lit% (vtNPre + 1) 0)
   rw [(vtBsW_tail W H.n).2]
   exact CompleteAtDem.ofFBT (VerifySub.CompleteAtFBT.toE (T := fun _ ↦ Tree.PlacedIn coreProgram fs cert (RegionL L))
     (Out := fun _ ↦ Returns []) (fun fp ↦ hD fp) hex)

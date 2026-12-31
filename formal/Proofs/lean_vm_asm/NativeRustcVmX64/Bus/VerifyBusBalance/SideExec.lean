@@ -17,11 +17,11 @@ open NativeRustcVmX64.Transcript NativeRustcVmX64.Bus
 @[expose] public section
 
 /-- The blocks that load the bus pointer out of its saved slot. -/
-def sideBusS : SState := init [7272, 390072] [(.rsp, .ptr 0 88)] (aliases := [(.load 0 104 8, 1, 0)])
+def sideBusS : SState := init [7080, 388856] [(.rsp, .ptr 0 88)] (aliases := [(.load 0 104 8, 1, 0)])
 
 /-- Byte ranges of the persistent side inputs in the local frame. -/
 abbrev sideIv : List (Nat × Nat) :=
-  [(88, 112), (128, 152), (184, 232), (312, 384), (2024, 2192), (2288, 3880), (3880, 7216)]
+  [(88, 112), (128, 152), (184, 232), (312, 384), (2024, 2192), (2288, 3880), (3880, 7024)]
 
 /-- Every write in region zero misses every supplied frame interval. -/
 abbrev MissIv (ivs : List (Nat × Nat)) (s : SState) : Prop :=
@@ -55,13 +55,13 @@ abbrev accWords (sideL tree : Nat) (fo wt pt : Sym) : List (Nat × Sym) :=
     (80, .ptr 0 tree)]
 
 abbrev countWords : List (Nat × Sym) :=
-  [(8, .reg .r14), (16, .ptr 0 6232), (24, .lit 8), (32, .lit 0),
+  [(8, .reg .r14), (16, .ptr 0 6104), (24, .lit 8), (32, .lit 0),
     (40, .label (NativeRustcVmX64.itemLabel .one)), (48, .lit 1),
     (56, .label (NativeRustcVmX64.itemLabel .zero)), (64, .load 0 96 8), (72, .load 0 88 8),
     (80, .ptr 0 2336)]
 
 abbrev totalsWords : List (Nat × Sym) :=
-  totalCopy 368000 240 ++ totalCopy 368024 264 ++ totalCopy 368048 288
+  totalCopy 366848 240 ++ totalCopy 366872 264 ++ totalCopy 366896 288
 end
 
 set_option Elab.async false
@@ -84,12 +84,12 @@ public section
 theorem exit_b50 : exec b50 sideBusS = some (after b50 sideBusS, .call NativeRustcVmX64.Vm.Kpow.entryLabel) :=
   run_b50.trans (by rw [after_eq run_b50])
 
-theorem ok_b50 : Mid 80 (after b50 sideBusS) ∧ W01 80 120 0 366480 (after b50 sideBusS) ∧
+theorem ok_b50 : Mid 80 (after b50 sideBusS) ∧ W01 80 120 0 365328 (after b50 sideBusS) ∧
     MissIv sideIv (after b50 sideBusS) ∧ Wrote 0 [(112, .reg .rax)] (after b50 sideBusS) ∧
-    Wrote 1 ((List.range 18).map fun i ↦ (20360 * i, .lit 0)) (after b50 sideBusS) ∧
+    Wrote 1 ((List.range 18).map fun i ↦ (20296 * i, .lit 0)) (after b50 sideBusS) ∧
     (after b50 sideBusS).reg .rdi = some (.lit 1) ∧
     (after b50 sideBusS).reg .r15 = some (.load 0 104 8) ∧
-    (after b50 sideBusS).reg .rbx = some (.bin .add .W64 (.load 0 104 8) (.lit 369712)) ∧
+    (after b50 sideBusS).reg .rbx = some (.bin .add .W64 (.load 0 104 8) (.lit 368560)) ∧
     Keeps [.rbp, .r12, .r13, .r14] (after b50 sideBusS) := by
   decide +kernel
 
@@ -153,7 +153,7 @@ theorem exit_b55 : exec b55 (fS 40) =
   run_b55.trans (by rw [after_eq run_b55])
 
 theorem ok_b55 : Mid 0 (after b55 (fS 40)) ∧ W0 0 88 (after b55 (fS 40)) ∧
-    Wrote 0 (accWords 5248 2312 (.reg .r12) (.reg .rbx) (.load 0 96 8)) (after b55 (fS 40)) ∧
+    Wrote 0 (accWords 5184 2312 (.reg .r12) (.reg .rbx) (.load 0 96 8)) (after b55 (fS 40)) ∧
     (after b55 (fS 40)).reg .rdi = some (.ptr 0 152) ∧
     (after b55 (fS 40)).reg .rsi = some (.load 0 104 8) ∧
     (after b55 (fS 40)).reg .rdx = some (.reg .r15) ∧
@@ -191,9 +191,9 @@ theorem exit_b59 : exec b59 sideBusS =
     some (after b59 sideBusS, .call NativeRustcVmX64.Vm.BufEW63Extend.entryLabel) :=
   run_b59.trans (by rw [after_eq run_b59])
 
-theorem ok_b59 : Mid 80 (after b59 sideBusS) ∧ W01 80 312 366480 366488 (after b59 sideBusS) ∧
+theorem ok_b59 : Mid 80 (after b59 sideBusS) ∧ W01 80 312 365328 365336 (after b59 sideBusS) ∧
     MissIv (sideIv ++ [(240, 288)]) (after b59 sideBusS) ∧
-    Wrote 0 (totalCopy 288 424) (after b59 sideBusS) ∧ Wrote 1 [(366480, .lit 0)] (after b59 sideBusS) := by
+    Wrote 0 (totalCopy 288 424) (after b59 sideBusS) ∧ Wrote 1 [(365328, .lit 0)] (after b59 sideBusS) := by
   decide +kernel
 
 theorem exit_b60 : exec b60 (fS 88) = some (after b60 (fS 88), .cond alZ lF) :=
@@ -204,7 +204,7 @@ theorem ok_b60 : TestOk (after b60 (fS 88)) := by decide +kernel
 theorem exit_b61 : exec b61 sideBusS = some (after b61 sideBusS, .jump label_29) :=
   run_b61.trans (by rw [after_eq run_b61])
 
-theorem ok_b61 : Mid 88 (after b61 sideBusS) ∧ W01 0 0 368000 368072 (after b61 sideBusS) ∧
+theorem ok_b61 : Mid 88 (after b61 sideBusS) ∧ W01 0 0 366848 366920 (after b61 sideBusS) ∧
     Wrote 1 totalsWords (after b61 sideBusS) := by decide +kernel
 
 end
