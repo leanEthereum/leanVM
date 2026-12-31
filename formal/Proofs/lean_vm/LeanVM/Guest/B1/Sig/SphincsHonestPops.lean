@@ -229,6 +229,13 @@ theorem fors_hints_eq :
   rw [siblings_eq (List.mem_range.mp hc)]
   rfl
 
+/-- **The counters' hints** are the layers'. -/
+theorem ctr_hints_eq : ((List.range Sphincs.layerHeights.length).map σ.layer).map
+    (fun part => Prover.lowBytesWord (part.take 4)) = (List.range 3).map (shCtrE σ) := by
+  rw [List.map_map, show Sphincs.layerHeights.length = 3 from rfl]
+  refine List.map_congr_left fun l hl => ?_
+  rw [Function.comp_apply, layer_eq (List.mem_range.mp hl), shCtrE]
+
 theorem shLayersRaw_eq (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = true) : shLayersRaw pk m σ = shLayers pk m σ := by
   unfold shLayersRaw shLayers
   rw [show (List.map σ.layer (List.range Sphincs.layerHeights.length)).zipIdx =
@@ -252,18 +259,14 @@ theorem sphincsHints_eq (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ =
     case a => exact rfl
     case b => exact rfl
     case c => exact rfl
-    case d =>
-      refine Prod.ext rfl ?_
-      show List.map _ (List.map _ [0, 1, 2]) = _
-      simp only [List.map_cons, List.map_nil, layer_eq (show 0 < 3 by norm_num), layer_eq (show 1 < 3 by norm_num),
-        layer_eq (show 2 < 3 by norm_num)]
-      rfl
+    case d => exact congrArg (Prod.mk "sp_ctr") ctr_hints_eq
     case e => exact rfl
     case f => exact rfl
     case g => exact rfl
   · exact fors_hints_eq
   · rfl
   · rfl
+
 /-! ## Streams -/
 
 theorem map_getD_range' {α : Type} (l : List α) (d : α) {n : ℕ} (hn : l.length = n) :
