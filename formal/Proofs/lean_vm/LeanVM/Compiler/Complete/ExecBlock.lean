@@ -234,7 +234,7 @@ theorem PairsL.take {nb : ℕ} {A B : List RHint} (h : X.PairsL nb (A ++ B)) : X
 
 /-- The function's entry state has empty `HeapBuf` queues. -/
 theorem entryS_queues (tf : TracedFn) : (entryS tf).bq = [] ∧ (entryS tf).cq = [] :=
-  have h := qeq_addRun ({} : MSt) 0 (if tf.core.id == 1 then 2 else 3 + tf.core.params.length)
+  have h := qeq_addRun ({} : MSt) 0 (if tf.core.id == 1 then selfFp else argBase + tf.core.params.length)
   ⟨h.1, h.2.1⟩
 
 /-- **The `HeapBuf` hints of the body pair with the path's `HeapBuf` atoms** (`bufs_pair` from the

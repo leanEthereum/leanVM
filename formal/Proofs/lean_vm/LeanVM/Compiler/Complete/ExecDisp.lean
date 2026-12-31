@@ -46,7 +46,7 @@ theorem Env.tables (hX : X.Ok) (hE : X.Env ck) {t : ℕ × List (Option FnId)} (
 /-- **A chain of `match`es at an instance in its run runs tracked**, given its arms' blocks: its
 stages' tables are written. -/
 theorem ts_chain_env (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) {kret khalt : Prop}
-    {h : List LHint} {join x entry one sfp : Cell} {firsts : List ℕ} {stages : List (List (List PStmt))}
+    {h : List LHint} {join x entry one : Cell} {firsts : List ℕ} {stages : List (List (List PStmt))}
     (hm : ∀ t ∈ tablesOf [.chain h join x entry one firsts stages], t ∈ tablesOf X.pf.fn.body)
     (hT : ∀ st ∈ stages, ∀ pa ∈ st, X.TL ck X.Fin kret khalt pa) :
     X.TS ck X.Fin kret khalt (.chain h join x entry one firsts stages) :=

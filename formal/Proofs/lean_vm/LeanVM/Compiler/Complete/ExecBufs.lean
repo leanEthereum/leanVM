@@ -56,7 +56,7 @@ noncomputable def pbS : PStmt → List Stmt → ℕ → List RHint
       | none => []
   | .call _ _, _, pos => bufsAt cx pos ++ bufsAt cx (pos + 2)
   | .loopNext .., _, pos => bufsAt cx pos
-  | .dispatch .., _, pos => bufsAt cx pos
+  | .dispatch .., _, pos => bufsAt cx pos ++ bufsAt cx (pos + 1)
   | .ret _ _, _, pos => bufsAt cx pos
   | .halt _ _ _, _, pos => bufsAt cx pos
 
@@ -574,7 +574,7 @@ theorem qeq_storeArgs {st st' : MSt} {nfp : Cell} {args : List Cell} (h : storeA
     QEq st st' := by
   unfold storeArgs at h
   obtain ⟨-, rfl⟩ := need_some h
-  exact qeq_foldl _ (fun st k => qeq_addH st _ _) _ _
+  exact qeq_addHRun _ _ _ _
 
 theorem qeq_readRets (st : MSt) (nfp nargs : ℕ) (rets : List Cell) : QEq st (readRets st nfp nargs rets) :=
   qeq_foldl _ (fun st _ => (qeq_add st _).trans (qeq_addH _ _ _)) _ _
@@ -585,21 +585,60 @@ theorem bq_res {st st' : MSt} (h1 : st'.bq = st.bq) (h2 : st'.cq = st.cq) (h3 : 
   rw [h1, h2] at hk
   simpa using hk
 
-theorem fireHD_bq {st st' : MSt} {hs : List LHint} {ptr sel : Cell} (h : fireHD cx st hs ptr sel = some st') :
-    BQ cx.locs cx.pk st st' (IW.bufsOf hs.dropLast) [] := by
-  unfold fireHD at h
-  split at h
-  · next s1 h1 =>
-    obtain ⟨-, rfl⟩ := need_some h
-    simpa using (fireH_bq h1).trans (bq_res (cx := cx) (st := s1) (st' := { s1 with res := true }.add ptr) rfl rfl
-      (fun _ => rfl))
-  · cases h
+/-- A callee frame's reservation is no `HeapBuf` hint. -/
+theorem bufHint?_res {res : LHint} (hr : opHint res = false) : bufHint? res = none := by
+  cases res <;> first | rfl | cases hr
 
-/-- A list of hints whose last is no `HeapBuf` hint: its `HeapBuf` hints are those before it. -/
-theorem bufsOf_of_last {hs : List LHint} {h : LHint} (hl : hs.getLast? = some h) (hb : bufHint? h = none) :
-    IW.bufsOf hs = IW.bufsOf hs.dropLast := by
-  conv_lhs => rw [← List.dropLast_append_getLast? _ hl]
-  simp [IW.bufsOf, List.filterMap_append, hb]
+theorem callRes_opHint (c : CallSite) : opHint (callRes c) = false := by
+  unfold callRes; split <;> rfl
+
+/-- **What the check's step for a callee's stored frame gives** (`storesSt`): the hints at the first store are
+`HeapBuf` hints `moved`, which fire, then the frame's reservation `res`, which fires after them; the arguments are
+stored; the cells the header's stores read are written. -/
+theorem storesSt_spec {st st' : MSt} {hs : List LHint} {res : LHint} {nfp back : Cell} {args : List Cell}
+    (h : storesSt cx st hs res nfp back args = some st') :
+    ∃ moved st1 st2 st3, moved ++ [res] = hs ∧ fireH cx st moved = some st1 ∧
+      lhintIn cx [] st1 res = some st2 ∧ storeArgs st2 nfp args = some st3 ∧ st3.has nfp = true ∧
+      st3.has selfFp = true ∧ st3.has back = true ∧ st' = ((st3.addH nfp selfFp).addH nfp 1).addH nfp 0 := by
+  unfold storesSt at h
+  cases hm : storeHints hs res with
+  | none => simp [hm] at h
+  | some moved =>
+  simp only [hm] at h
+  cases h1 : fireH cx st moved with
+  | none => simp [h1] at h
+  | some st1 =>
+  simp only [h1] at h
+  cases h3 : (lhintIn cx [] st1 res).bind (storeArgs · nfp args) with
+  | none => simp [h3] at h
+  | some st3 =>
+  simp only [h3] at h
+  obtain ⟨st2, h2, h3⟩ := Option.bind_eq_some_iff.mp h3
+  obtain ⟨hc, rfl⟩ := need_some h
+  simp only [Bool.and_eq_true] at hc
+  refine ⟨moved, st1, st2, st3, ?_, h1, h2, h3, hc.1.1, hc.1.2, hc.2, rfl⟩
+  unfold storeHints at hm
+  split at hm
+  · next r hr =>
+    split at hm
+    · next hc' =>
+      simp only [Option.some.injEq] at hm
+      subst hm
+      simp only [Bool.and_eq_true, beq_iff_eq] at hc'
+      rw [← hc'.1]
+      exact List.dropLast_append_getLast? _ hr
+    · cases hm
+  · cases hm
+
+/-- **A callee's frame stored**: the queues pair beyond the `HeapBuf` hints at the first store. -/
+theorem storesSt_bq {st st' : MSt} {hs : List LHint} {res : LHint} {nfp back : Cell} {args : List Cell}
+    (hr : opHint res = false) (h : storesSt cx st hs res nfp back args = some st') :
+    BQ cx.locs cx.pk st st' (IW.bufsOf hs) [] := by
+  obtain ⟨moved, st1, st2, st3, rfl, h1, h2, h3, -, -, -, rfl⟩ := storesSt_spec h
+  obtain ⟨b2, c2, r2⟩ := res_lhintIn h2
+  have hb := ((fireH_bq h1).trans (bq_res b2 c2 r2)).qeq_right
+    ((qeq_storeArgs h3).trans (((qeq_addH _ _ _).trans (qeq_addH _ _ _)).trans (qeq_addH _ _ _)))
+  simpa [IW.bufsOf, List.filterMap_append, bufHint?_res hr] using hb
 
 /-- A function's exit: the queues pair up exactly. -/
 theorem cq_done {st : MSt} (h : bufsDone cx st = true) : CQ cx.locs cx.pk st [] [] := by
@@ -649,29 +688,87 @@ theorem bq_base {base : MSt} {ws : List MSt} : BQ cx.locs cx.pk base (joinAll ba
   obtain ⟨j1, j2, j3, -⟩ := joinAll_q base ws
   exact bq_res j1 j2 j3
 
-/-- The `HeapBuf` hints at a call's first store are those moved there. -/
-theorem bufsOf_callStore {hs moved : List LHint} {c : CallSite} (h : callStoreHints hs c = some moved) :
-    IW.bufsOf hs = IW.bufsOf moved := by
-  unfold callStoreHints at h
-  split at h
-  · next r hr =>
-    split at h
-    · next hc =>
-      simp only [Option.some.injEq] at h
-      subst h
-      obtain ⟨l', rfl⟩ := List.getLast?_eq_some_iff.mp hr
-      have hb : bufHint? r = none := by
-        simp only [Bool.and_eq_true] at hc
-        have h1 := hc.1
-        cases r with
-        | resolved rh =>
-            exfalso
-            unfold callRes at h1
-            split at h1 <;> exact absurd (beq_iff_eq.mp h1) (by simp)
-        | _ => rfl
-      simp [IW.bufsOf, List.filterMap_append, hb]
-    · cases h
-  · cases h
+/-- **What the check gives of a call.** -/
+theorem call_parse {h : List LHint} {c : CallSite} {pos : ℕ} {exit : Bool} {cs cs' : List Stmt}
+    {st st' : MSt} (hc : chkS cx (.call h c) pos exit cs st = some (st', cs')) :
+    ∃ st1 s st2 st3, noHints cx (pos + 1) 1 = true ∧
+      noHints cx (pos + 3) (c.args.length + 3 + c.rets.length) = true ∧
+      drain cx st cs = some (st1, s :: cs') ∧ fireH cx st1 (hintsAt cx pos) = some st2 ∧
+      ((∃ f args rets, s = .call f args rets ∧ f = c.callee ∧ cellsIn cx st2 args = true ∧
+          args.length = c.args.length ∧ rets.length = c.rets.length ∧
+          (rets.zip c.rets).all (fun q => isCell cx q.1 q.2) = true) ∨
+        (∃ cv f args, s = .callIf cv f args ∧ f = c.callee ∧ cellsIn cx st2 (cv :: args) = true ∧
+          args.length = c.args.length ∧ c.rets = [] ∧ c.loop.isSome = true)) ∧
+      storesSt cx ((st2.add c.entry).add c.back) (hintsAt cx (pos + 2)) (callRes c) c.nfp c.back c.args =
+        some st3 ∧
+      st3.has c.oc = true ∧ st' = readRets st3 c.nfp c.args.length c.rets := by
+  simp only [chkS] at hc
+  obtain ⟨hnh, hc⟩ := ite_none hc
+  have hnh' : noHints cx (pos + 1) 1 = true ∧
+      noHints cx (pos + 3) (c.args.length + 3 + c.rets.length) = true := by simpa using hnh
+  cases h1 : drain cx st cs with
+  | none => simp [h1] at hc
+  | some p =>
+  obtain ⟨st1, cs1⟩ := p
+  cases cs1 with
+  | nil => simp [h1] at hc
+  | cons s rest =>
+  simp only [h1] at hc
+  cases h2 : fireH cx st1 (hintsAt cx pos) with
+  | none => simp [h2] at hc
+  | some st2 =>
+  simp only [h2] at hc
+  obtain ⟨hok, hc⟩ := ite_none hc
+  cases h3 : storesSt cx ((st2.add c.entry).add c.back) (hintsAt cx (pos + 2)) (callRes c) c.nfp c.back
+      c.args with
+  | none => simp [h3] at hc
+  | some st3 =>
+  simp only [h3] at hc
+  obtain ⟨hoc, hc⟩ := ite_none hc
+  simp only [Option.some.injEq, Prod.mk.injEq] at hc
+  obtain ⟨rfl, rfl⟩ := hc
+  refine ⟨st1, s, st2, st3, hnh'.1, hnh'.2, rfl, rfl, ?_, h3, by simpa using hoc, rfl⟩
+  cases s with
+  | call f args rets =>
+      simp only [Bool.not_eq_true', Bool.not_eq_false, Bool.and_eq_true, beq_iff_eq] at hok
+      exact Or.inl ⟨f, args, rets, rfl, hok.1.1.1.1, hok.1.1.1.2, hok.1.1.2, hok.1.2, hok.2⟩
+  | callIf cv f args =>
+      simp only [Bool.not_eq_true', Bool.not_eq_false, Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at hok
+      exact Or.inr ⟨cv, f, args, rfl, hok.1.1.1.1, hok.1.1.1.2, hok.1.1.2, hok.1.2, hok.2⟩
+  | _ => simp at hok
+
+/-- **What the check gives of a fused dispatch.** -/
+theorem disp_parse {h : List LHint} {callees : List FnId} {nfp back x entry one : Cell} {first : ℕ}
+    {args rets : List Cell} {pos : ℕ} {exit : Bool} {cs cs' : List Stmt} {st st' : MSt}
+    (hc : chkS cx (.dispatch h callees nfp back x entry one first args rets) pos exit cs st = some (st', cs')) :
+    ∃ st1 xv as rs st2 st3, noHints cx (pos + 2) (args.length + 4 + rets.length) = true ∧
+      drain cx st cs = some (st1, .dispatch xv callees as rs :: cs') ∧
+      fireH cx st1 (hintsAt cx pos) = some st2 ∧ isCell cx xv x = true ∧ cellsIn cx st2 as = true ∧
+      as.length = args.length ∧ rs.length = rets.length ∧
+      (rs.zip rets).all (fun q => isCell cx q.1 q.2) = true ∧
+      storesSt cx (st2.add back) (hintsAt cx (pos + 1)) (.allocFrameSel nfp x callees) nfp back args =
+        some st3 ∧
+      st3.has x = true ∧ st3.has one = true ∧ st' = readRets (st3.add entry) nfp args.length rets := by
+  simp only [chkS] at hc
+  obtain ⟨hnh, hc⟩ := ite_none hc
+  split at hc
+  · next st1 xv fs as rs rest h1 =>
+    split at hc
+    · next st2 h2 =>
+      obtain ⟨hcnd, hc⟩ := ite_none hc
+      simp only [Bool.not_eq_true', Bool.not_eq_false, Bool.and_eq_true, beq_iff_eq] at hcnd
+      obtain ⟨⟨⟨⟨⟨rfl, hcx⟩, hcin⟩, hal⟩, hrl⟩, hz⟩ := hcnd
+      split at hc
+      · next st3 h3 =>
+        obtain ⟨hxo, hc⟩ := ite_none hc
+        simp only [Bool.not_eq_true', Bool.not_eq_false, Bool.and_eq_true] at hxo
+        simp only [Option.some.injEq, Prod.mk.injEq] at hc
+        obtain ⟨rfl, rfl⟩ := hc
+        exact ⟨st1, xv, as, rs, st2, st3, by simpa using hnh, h1, h2, hcx, hcin, hal, hrl, hz, h3, hxo.1, hxo.2,
+          rfl⟩
+      · cases hc
+    · cases hc
+  · cases hc
 
 end More
 
@@ -1008,175 +1105,54 @@ theorem look_loopNext (h : List LHint) (callee : FnId) (nfp entry oc one : Cell)
         · cases hc
     · cases hc
 
-theorem look_dispatch (h : List LHint) (callees : List FnId) (nfp back x entry one sfp : Cell) (first : ℕ)
+theorem look_dispatch (h : List LHint) (callees : List FnId) (nfp back x entry one : Cell) (first : ℕ)
     (args rets : List Cell) : LS cx σ (.dispatch h callees nfp back x entry one first args rets) := by
   intro pos exit cs st st' cs' hc hns
-  simp only [chkS] at hc
-  split at hc
-  · cases hc
-  next hne =>
-  have hl : (hintsAt cx pos).getLast? = some (.allocFrameSel nfp x callees) := by
-    simp only [Bool.not_eq_true', Bool.not_eq_false, Bool.and_eq_true, beq_iff_eq] at hne
-    exact hne.2
-  · split at hc
-    · next st1 xv fs as' rs rest h1 =>
-      split at hc
-      · next st2 h2 =>
-        split at hc
-        · cases hc
-        · split at hc
-          · next st3 h3 =>
-            split at hc
-            · cases hc
-            · split at hc
-              · cases hc
-              · simp only [Option.some.injEq, Prod.mk.injEq] at hc
-                obtain ⟨rfl, rfl⟩ := hc
-                obtain ⟨as, rfl, hb⟩ := drain_bq h1
-                have hcs : ctrlSplit (as.map Stmt.atom ++ Stmt.dispatch xv fs as' rs :: rest) =
-                    some (.dispatch xv fs as' rs, rest) := by rw [ctrlSplit_atoms]; rfl
-                have eo : (opsS σ (.dispatch h callees nfp back x entry one first args rets)
-                    (as.map Stmt.atom ++ Stmt.dispatch xv fs as' rs :: rest)).2 = (rest, true) := by
-                  simp only [opsS, hcs]
-                rw [eo]
-                refine ⟨fun _ => ?_, fun h => by simp at h⟩
-                have hns' := hns
-                rw [walk_atoms, ns_pre] at hns'
-                have hp : NS (pick σ xv as' rs 0 fs) := by
-                  have := ns_head hns'
-                  rwa [walk1] at this
-                obtain ⟨es, hes⟩ := pick_fall σ xv as' rs fs 0 hp
-                have hw1 : walk1 σ (.dispatch xv fs as' rs) = .fall es := by rw [walk1]; exact hes
-                refine ⟨rfl, sels_tail σ hw1, atomsEv as ++ es, by rw [walk_atoms, walk_fall_cons hw1, pre_pre], ?_⟩
-                rw [bufHints_append, pick_bufs σ xv as' rs fs 0 es hes]
-                have hq : QEq st2 (readRets (((((st3.addH nfp 2).addH nfp 1).add back).addH nfp 0).add entry) nfp
-                    args.length rets) :=
-                  (qeq_storeArgs h3).trans (((((qeq_addH _ _ _).trans (qeq_addH _ _ _)).trans (qeq_add _ _)).trans
-                    (qeq_addH _ _ _)).trans ((qeq_add _ _).trans (qeq_readRets _ _ _ _)))
-                have := (hb.trans (fireHD_bq h2)).qeq_right hq
-                simp only [pbS, bufsAt]
-                rw [bufsOf_of_last hl rfl]
-                simpa using this
-          · cases hc
-      · cases hc
-    · cases hc
-
-open Classical in
-theorem look_call_of {h : List LHint} {c : CallSite} {pos : ℕ} {as : List Atom} {s : Stmt}
-    {rest : List Stmt} {st st5 st' : MSt} {moved : List LHint} (ht : c.tail = false)
-    (hm : callStoreHints (hintsAt cx (pos + 2)) c = some moved)
-    (hs2 : (∃ f a r, s = .call f a r) ∨ (∃ cv f a, s = .callIf cv f a))
-    (hB5 : BQ cx.locs cx.pk st st5 (IW.bufsOf (hintsAt cx pos) ++ IW.bufsOf moved) (bufHints (atomsEv as)))
-    (hq : QEq st5 st') :
-    ((opsS σ (.call h c) (as.map Stmt.atom ++ s :: rest)).2.2 = true →
-        ctrlSplit (opsS σ (.call h c) (as.map Stmt.atom ++ s :: rest)).2.1 = ctrlSplit rest ∧
-        (∀ v ∈ pathSels σ rest, v ∈ pathSels σ (as.map Stmt.atom ++ s :: rest)) ∧
-        ∃ E, walk σ (as.map Stmt.atom ++ s :: rest) = (walk σ rest).pre E ∧
-          BQ cx.locs cx.pk st st' (pbS cx σ (.call h c) (as.map Stmt.atom ++ s :: rest) pos) (bufHints E)) ∧
-    ((opsS σ (.call h c) (as.map Stmt.atom ++ s :: rest)).2.2 = false →
-      ∃ E vs, walk σ (as.map Stmt.atom ++ s :: rest) = .ret E vs ∧
-        CQ cx.locs cx.pk st (pbS cx σ (.call h c) (as.map Stmt.atom ++ s :: rest) pos) (bufHints E)) := by
-  have hnot : ∀ a, s ≠ .atom a := by
-    rintro a rfl; rcases hs2 with ⟨_, _, _, h⟩ | ⟨_, _, _, h⟩ <;> cases h
-  have hcs : ctrlSplit (as.map Stmt.atom ++ s :: rest) = some (s, rest) := by
-    rw [ctrlSplit_atoms, ctrlSplit_ctl hnot]
-  have hev : ∃ evs, walk1 σ s = .fall evs ∧ bufHints evs = [] := by
-    rcases hs2 with ⟨f, a, r, rfl⟩ | ⟨cv, f, a, rfl⟩
-    · exact ⟨_, by rw [walk1], rfl⟩
-    · refine ⟨_, by rw [walk1], ?_⟩
-      split <;> rfl
-  obtain ⟨evs, hw1, hbe⟩ := hev
-  have hpb : pbS cx σ (.call h c) (as.map Stmt.atom ++ s :: rest) pos =
-      IW.bufsOf (hintsAt cx pos) ++ IW.bufsOf moved := by
-    simp only [pbS, bufsAt, bufsOf_callStore hm]
-  rw [hpb]
-  refine ⟨fun hf => ⟨?_, sels_tail σ hw1, atomsEv as ++ evs, ?_, ?_⟩, fun hf => ?_⟩
-  · simp only [opsS, hcs]; split <;> rfl
-  · rw [walk_atoms, walk_fall_cons hw1, pre_pre]
-  · rw [bufHints_append, hbe, List.append_nil]
-    exact hB5.qeq_right hq
-  · -- A call that returns here falls through.
-    simp only [opsS, hcs] at hf
-    split at hf
-    · next hct => rw [ht] at hct; exact absurd hct.1 Bool.false_ne_true
-    · cases hf
-
-theorem call_st0 {c : CallSite} {st3 st0 : MSt}
-    (h : (match c.loop with
-      | some (.bound cell _) => need (st3.has cell) ({ st3 with res := true }.add c.nfp)
-      | _ => some ({ st3 with res := true }.add c.nfp)) = some st0) :
-    st0.bq = st3.bq ∧ st0.cq = st3.cq ∧ st0.res = true := by
-  split at h
-  · obtain ⟨-, rfl⟩ := need_some h; exact ⟨rfl, rfl, rfl⟩
-  · simp only [Option.some.injEq] at h; subst h; exact ⟨rfl, rfl, rfl⟩
-
-theorem call_tail {c : CallSite} {rest cs' : List Stmt} {st' : MSt} (o : Option MSt)
-    (h : (match o.bind (storeArgs · c.nfp c.args) with
-      | some st =>
-          if !st.has c.sfp then none else
-          let st := ((st.addH c.nfp 2).addH c.nfp 1).addH c.nfp 0
-          if !st.has c.oc then none else
-          some (readRets st c.nfp c.args.length c.rets, rest)
-      | none => none) = some (st', cs')) :
-    ∃ st0, o = some st0 ∧ QEq st0 st' ∧ cs' = rest := by
-  split at h
-  · next st4 h4 =>
-    simp only [Option.bind_eq_some_iff] at h4
-    obtain ⟨st0, h0, h4⟩ := h4
-    have q4 := qeq_storeArgs h4
-    dsimp only at h
-    obtain ⟨-, h⟩ := ite_none h
-    obtain ⟨-, h⟩ := ite_none h
-    simp only [Option.some.injEq, Prod.mk.injEq] at h
-    obtain ⟨rfl, rfl⟩ := h
-    exact ⟨st0, h0, q4.trans ((((qeq_addH _ _ _).trans (qeq_addH _ _ _)).trans (qeq_addH _ _ _)).trans
-      (qeq_readRets _ _ _ _)), rfl⟩
-  · cases h
+  obtain ⟨st1, xv, as', rs, st2, st3, -, h1, h2, -, -, -, -, -, h3, -, -, rfl⟩ := disp_parse hc
+  obtain ⟨as, rfl, hb⟩ := drain_bq h1
+  have hcs : ctrlSplit (as.map Stmt.atom ++ Stmt.dispatch xv callees as' rs :: cs') =
+      some (.dispatch xv callees as' rs, cs') := by rw [ctrlSplit_atoms]; rfl
+  have eo : (opsS σ (.dispatch h callees nfp back x entry one first args rets)
+      (as.map Stmt.atom ++ Stmt.dispatch xv callees as' rs :: cs')).2 = (cs', true) := by
+    simp only [opsS, hcs]
+  rw [eo]
+  refine ⟨fun _ => ?_, fun h => by simp at h⟩
+  rw [walk_atoms, ns_pre] at hns
+  have hp : NS (pick σ xv as' rs 0 callees) := by
+    have := ns_head hns
+    rwa [walk1] at this
+  obtain ⟨es, hes⟩ := pick_fall σ xv as' rs callees 0 hp
+  have hw1 : walk1 σ (.dispatch xv callees as' rs) = .fall es := by rw [walk1]; exact hes
+  refine ⟨rfl, sels_tail σ hw1, atomsEv as ++ es, by rw [walk_atoms, walk_fall_cons hw1, pre_pre], ?_⟩
+  rw [bufHints_append, pick_bufs σ xv as' rs callees 0 es hes]
+  have := (((hb.trans (fireH_bq h2)).trans (BQ.of_qeq (qeq_add _ back))).trans (storesSt_bq rfl h3)).qeq_right
+    ((qeq_add _ entry).trans (qeq_readRets _ _ _ _))
+  simpa [pbS, bufsAt] using this
 
 theorem look_call (h : List LHint) (c : CallSite) : LS cx σ (.call h c) := by
   intro pos exit cs st st' cs' hc hns
-  simp only [chkS] at hc
-  have ht : c.tail = false := by simpa using (ite_none hc).1
-  replace hc := (ite_none (ite_none hc).2).2
-  cases hm : callStoreHints (hintsAt cx (pos + 2)) c with
-  | none => simp [hm] at hc
-  | some moved =>
-  simp only [hm] at hc
-  cases h1 : drain cx st cs with
-  | none => simp [h1] at hc
-  | some p =>
-  obtain ⟨st1, cs1⟩ := p
-  cases cs1 with
-  | nil => simp [h1] at hc
-  | cons s rest =>
-  simp only [h1] at hc
-  cases h2 : fireH cx st1 (hintsAt cx pos) with
-  | none => simp [h2] at hc
-  | some st2 =>
-  simp only [h2] at hc
-  have hs2 : (∃ f a r, s = .call f a r) ∨ (∃ cv f a, s = .callIf cv f a) := by
-    cases s <;> simp at hc ⊢
+  obtain ⟨st1, s, st2, st3, -, -, h1, h2, hs, h3, -, rfl⟩ := call_parse hc
   obtain ⟨as, rfl, hb⟩ := drain_bq h1
-  have key : ∃ st3, fireH cx ((st2.add c.entry).add c.back) moved = some st3 ∧
-      ∃ st0, (match c.loop with
-        | some (.bound cell _) => need (st3.has cell) ({ st3 with res := true }.add c.nfp)
-        | _ => some ({ st3 with res := true }.add c.nfp)) = some st0 ∧ QEq st0 st' ∧ cs' = rest := by
-    rcases hs2 with ⟨f, a, r, rfl⟩ | ⟨cv, f, a, rfl⟩ <;>
-    · simp only at hc
-      split at hc
-      · cases hc
-      split at hc
-      · cases hc
-      next st3 h3 =>
-      exact ⟨st3, h3, call_tail _ hc⟩
-  obtain ⟨st3, h3, st0, h0, q5, rfl⟩ := key
-  obtain ⟨b0, c0, r0⟩ := call_st0 h0
-  have hB5 := ((((hb.trans (fireH_bq h2)).trans (BQ.of_qeq ((qeq_add _ _).trans (qeq_add _ _)))).trans
-    (fireH_bq h3)).trans (bq_res b0 c0 fun _ => r0))
-  simp only [List.append_nil, List.nil_append] at hB5
-  exact look_call_of ht hm hs2 hB5 q5
+  have hnot : ∀ a, s ≠ .atom a := by
+    rintro a rfl; rcases hs with ⟨_, _, _, h, _⟩ | ⟨_, _, _, h, _⟩ <;> cases h
+  have hcs : ctrlSplit (as.map Stmt.atom ++ s :: cs') = some (s, cs') := by
+    rw [ctrlSplit_atoms, ctrlSplit_ctl hnot]
+  obtain ⟨evs, hw1, hbe⟩ : ∃ evs, walk1 σ s = .fall evs ∧ bufHints evs = [] := by
+    rcases hs with ⟨f, a, r, rfl, -⟩ | ⟨cv, f, a, rfl, -⟩
+    · exact ⟨_, by rw [walk1], rfl⟩
+    · refine ⟨_, by rw [walk1], ?_⟩
+      split <;> rfl
+  have eo : (opsS σ (.call h c) (as.map Stmt.atom ++ s :: cs')).2 = (cs', true) := by
+    simp only [opsS, hcs]
+  rw [eo]
+  refine ⟨fun _ => ⟨rfl, sels_tail σ hw1, atomsEv as ++ evs, by rw [walk_atoms, walk_fall_cons hw1, pre_pre], ?_⟩,
+    fun h => by simp at h⟩
+  rw [bufHints_append, hbe]
+  have := (((hb.trans (fireH_bq h2)).trans (BQ.of_qeq ((qeq_add _ c.entry).trans (qeq_add _ c.back)))).trans
+    (storesSt_bq (callRes_opHint c) h3)).qeq_right (qeq_readRets _ _ _ _)
+  simpa [pbS, bufsAt] using this
 
-theorem look_ite {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasElse : Bool}
+theorem look_ite {h : List LHint} {c bdest : Cell} {zero : List PStmt} {hasElse : Bool}
     {edest one : Cell} {nonzero : List PStmt} (hz : LL cx σ zero) (hn : LL cx σ nonzero) :
     LS cx σ (.ite h c bdest zero hasElse edest one nonzero) := by
   intro pos exit cs st st' cs' hc hns
@@ -1434,7 +1410,7 @@ theorem look_stagesCons {pas : List (List PStmt)} {sts : List (List (List PStmt)
   | .dispatch .. :: _, h => simp [chkStages] at h
   | .ret _ :: _, h => simp [chkStages] at h
 
-theorem look_chain {h : List LHint} {join x entry one sfp : Cell} {firsts : List ℕ}
+theorem look_chain {h : List LHint} {join x entry one : Cell} {firsts : List ℕ}
     {stages : List (List (List PStmt))} (hst : LSt cx σ stages) :
     LS cx σ (.chain h join x entry one firsts stages) := by
   intro pos exit cs st st' cs' hc hns
@@ -1487,7 +1463,7 @@ theorem look_stmt : ∀ s : PStmt, LS cx σ s
   | .call h c => look_call h c
   | .loopNext h callee nfp entry oc one args consts => look_loopNext h callee nfp entry oc one args consts
   | .dispatch h callees nfp back x entry one first args rets =>
-      look_dispatch h callees nfp back x entry one sfp first args rets
+      look_dispatch h callees nfp back x entry one first args rets
   | .ret h one => look_ret h one
   | .halt h one dest => look_halt h one dest
 
