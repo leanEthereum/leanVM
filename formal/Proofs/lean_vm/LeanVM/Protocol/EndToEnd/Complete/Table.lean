@@ -563,7 +563,7 @@ def honestVirt (z : Vector E (s.τ 5)) : List Verifier.ColumnClaim :=
       colEval prog s q ⟨opIdx 5, virtIdx j⟩ z⟩
 
 /-- The virtual columns are, among the `KECCAK` table's columns, those from `keccakOut` up to
-`keccakCnt`. -/
+`keccakCommitted`. -/
 theorem finRange_filter_virt :
     (List.finRange (width (opIdx 5))).filter
         (fun i ↦ globalColumnBases.getD 5 0 + i.val ∈ keccakVirtualColumns) =
