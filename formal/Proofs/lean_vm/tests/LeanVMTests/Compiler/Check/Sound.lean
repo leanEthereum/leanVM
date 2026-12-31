@@ -23,14 +23,14 @@ def loops : Loops := ({} : Loops).insert 7 ⟨true, none, []⟩
 def R : V → Nat := fun ⟨_, _, k⟩ => bif Nat.blt k 100 then k else 0
 
 /-- The verdict on a function of `n` parameters and `r` returned words, in one piece, every fact learned: with the codes
-and with none. `none` if they differ. Parameter `k` is the value `3 + k`, in the cell `3 + k`, and the frame's own
-pointer is in the cell `2`, where `main`, function `1`, sets it itself. -/
+and with none. `none` if they differ. Parameter `k` is the value `argBase + k`, in the cell `argBase + k`, and the
+frame's own frame pointer is in the cell `selfFp`, where `main`, function `1`, sets it itself. -/
 noncomputable def ck (id : FnId) (n r : Nat) (b : List Stmt) (p : List PStmt) (sh : List (List FnId × Nat) := [])
     (sigs := sigs) : Option Bool :=
   let W := 2 ^ 100 - 1
-  let params := (List.range n).map fun k => .n (3 + k)
+  let params := (List.range n).map fun k => .n (argBase + k)
   let cx := ctxT loops sigs id n r
-  let v := fun R => runAt P params 3 && chkBT.kc cx sh R P W b none p (initFacts cx) (pieceEnd.kc W ⟨[], []⟩)
+  let v := fun R => runAt P params argBase && chkBT.kc cx sh R P W b none p (initFacts cx) (pieceEnd.kc W ⟨[], []⟩)
   bif v R == v (fun _ => 0) then some (v R) else none
 
 abbrev set (o c : Nat) : PStmt := .op [] (.set o (.const c 0 0))
@@ -61,7 +61,7 @@ noncomputable def ld := fun e => ck 9 1 0 [.atom (.load (.n 20) (.n 303) 1), .re
 example : ld 4 = some true := by decide +kernel
 example : ld 3 = some false := by decide +kernel
 noncomputable def mt := fun c => ck 9 1 1 [.call 5 [.n 303] [.n 20], .atom (.copy (.n 4) (.n 20)), .ret [.n 4]]
-  [one, set 10 c, .op [] (.mul 3 10 11), .call [] ⟨5, 30, 31, 12, 2, 32, [11], [20], none, false⟩,
+  [one, set 10 c, .op [] (.mul 3 10 11), .call [] ⟨5, 30, 31, 12, 32, [11], [20], none⟩,
     .op [] (.mul 20 12 4), .ret [] 12]
 example : mt 8 = some true := by decide +kernel
 example : mt 16 = some false := by decide +kernel
@@ -81,8 +81,8 @@ noncomputable def cse := fun b => ck 9 3 0 [.atom (.add (.n 20) (.n 3) (.n 4)), 
 example : cse 4 = some true := by decide +kernel
 example : cse 5 = some false := by decide +kernel
 
-/-! `frame_addr`: the run's cells and the pointer's shift from the frame's own, in the cell `2`, and from no other
-cell. -/
+/-! `frame_addr`: the run's cells and the pointer's shift from the frame's own frame pointer, in the cell `selfFp`, and
+from no other cell. -/
 noncomputable def fa := fun p r => ck 9 1 0 [.atom (.frameAddr (.n p) [.n 40, .n r]), .ret []] [one, .ret [] 12]
 example : fa 4002 41 = some true := by decide +kernel
 example : fa 3902 41 = some false := by decide +kernel
@@ -92,80 +92,81 @@ example : fa 4003 41 = some false := by decide +kernel
 
 /-! What a block computes is not known after it. -/
 noncomputable def leak := fun (b : Bool) => ck 9 1 0 [.ite (.n 3) [] [], .ret []]
-  (if b then [one, .ite [] 3 30 2 [] false 0 0 [], .ret [] 12] else [.ite [] 3 30 2 [one] false 0 0 [], .ret [] 12])
+  (if b then [one, .ite [] 3 30 [] false 0 0 [], .ret [] 12] else [.ite [] 3 30 [one] false 0 0 [], .ret [] 12])
 example : leak true = some true := by decide +kernel
 example : leak false = some false := by decide +kernel
 
-/-! A registered loop's closing call: the frame's own pointer, in the cell `2`, times the frame's size. -/
+/-! A registered loop's closing call: the frame's own frame pointer, in the cell `selfFp`, times the frame's size. -/
 noncomputable def lp := fun (id : FnId) (fs : PStmt) (a t : Nat) (rest : List Stmt) => ck id 1 0 ([.callIf (.n 3) 7
     [.n 3]] ++ rest)
   [one, fs, .op [] (.mul a 10 11), .loopNext [] 7 11 30 3 12 [3] [], .ret [] t]
 abbrev fsz : PStmt := .op [] (.set 10 .frameSize)
-example : lp 7 fsz 2 12 [.ret []] = some true := by decide +kernel
-example : lp 7 (set 10 99) 2 12 [.ret []] = some false := by decide +kernel
+example : lp 7 fsz selfFp 12 [.ret []] = some true := by decide +kernel
+example : lp 7 (set 10 99) selfFp 12 [.ret []] = some false := by decide +kernel
 example : lp 7 fsz 3 12 [.ret []] = some false := by decide +kernel
-example : lp 9 fsz 2 12 [.ret []] = some false := by decide +kernel
-example : lp 7 fsz 2 12 [.atom (.hint (.bitsExp (.n 3) 0 (.stack []))), .ret []] = some false := by decide +kernel
+example : lp 9 fsz selfFp 12 [.ret []] = some false := by decide +kernel
+example : lp 7 fsz selfFp 12 [.atom (.hint (.bitsExp (.n 3) 0 (.stack []))), .ret []] = some false := by decide +kernel
 -- the limbs a `SET` writes into the next frame are those of the function's constant parameters
 example : ck 7 1 0 [.callIf (.n 3) 7 [.n 3], .ret []]
-  [one, fsz, .op [] (.mul 2 10 11), .loopNext [] 7 11 30 3 12 [3] [(0, 1, 0, 0)], .ret [] 12] = some false :=
+  [one, fsz, .op [] (.mul selfFp 10 11), .loopNext [] 7 11 30 3 12 [3] [(0, 1, 0, 0)], .ret [] 12] = some false :=
     by decide +kernel
 
-/-! A tail call: only before a bare `return`, its return target the frame's own, the cells `1` and `0`. -/
+/-! A conditional call: the condition's cell, no returned word, and the code goes on after it. -/
 def sigs9 : FMap (Nat × Nat) := sigs.insert 9 (1, 0)
-noncomputable def tl := fun (sfp back : Nat) (tail : Bool) (rest : List Stmt) (ops : List PStmt) =>
-  ck 9 1 0 ([.callIf (.n 3) 9 [.n 3]] ++ rest ++ [.ret []])
-    ([one, .call [] ⟨9, 30, 31, 3, sfp, back, [3], [], none, tail⟩] ++ ops ++ [.ret [] 12]) (sigs := sigs9)
-example : tl 1 0 true [] [] = some true := by decide +kernel
-example : tl 2 0 true [] [] = some false := by decide +kernel
-example : tl 1 32 true [] [] = some false := by decide +kernel
-example : tl 1 0 true [.atom (.touch (.n 3) (.n 3))] [.op [] (.deref 3 0 3)] = some false := by decide +kernel
-example : tl 2 32 false [.atom (.touch (.n 3) (.n 3))] [.op [] (.deref 3 0 3)] = some true := by decide +kernel
+noncomputable def cc := fun (oc : Nat) (rets : List Nat) =>
+  ck 9 1 0 [.callIf (.n 3) 9 [.n 3], .atom (.touch (.n 3) (.n 3)), .ret []]
+    [one, .call [] ⟨9, 30, 31, oc, 32, [3], rets, none⟩, .op [] (.deref 3 0 3), .ret [] 12] (sigs := sigs9)
+example : cc 3 [] = some true := by decide +kernel
+example : cc 12 [] = some false := by decide +kernel
+example : cc 3 [20] = some false := by decide +kernel
 
-/-! A call that returns has the frame's own pointer: the cell `2`, which `main` sets to `1` itself. -/
-noncomputable def cl := fun (id : FnId) (sfp : Nat) (head : List PStmt) (last : PStmt) =>
-  ck id 1 0 [.call 7 [.n 3] [], .ret []]
-    (head ++ [one, .call [] ⟨7, 30, 31, 12, sfp, 32, [3], [], none, false⟩, last])
-example : cl 9 2 [] (.ret [] 12) = some true := by decide +kernel
-example : cl 9 12 [] (.ret [] 12) = some false := by decide +kernel
-example : cl 9 3 [] (.ret [] 12) = some false := by decide +kernel
-example : cl 1 2 [set 2 1] (.halt [] 12 33) = some true := by decide +kernel
-example : cl 1 12 [set 2 1] (.halt [] 12 33) = some true := by decide +kernel
-example : cl 1 2 [] (.halt [] 12 33) = some false := by decide +kernel
-example : cl 1 2 [set 2 2] (.halt [] 12 33) = some false := by decide +kernel
-example : cl 1 3 [set 2 1] (.halt [] 12 33) = some false := by decide +kernel
+/-! A call reads the frame's own frame pointer from the cell `selfFp`: a caller wrote it, but `main`'s, which `main`
+sets to `1` itself. -/
+noncomputable def cl := fun (id : FnId) (head : List PStmt) (last : PStmt) =>
+  ck id 1 0 [.call 7 [.n 3] [], .ret []] (head ++ [one, .call [] ⟨7, 30, 31, 12, 32, [3], [], none⟩, last])
+example : cl 9 [] (.ret [] 12) = some true := by decide +kernel
+example : cl 1 [set selfFp 1] (.halt [] 12 33) = some true := by decide +kernel
+example : cl 1 [] (.halt [] 12 33) = some false := by decide +kernel
+example : cl 1 [set selfFp 2] (.halt [] 12 33) = some false := by decide +kernel
+example : cl 1 [set 13 1] (.halt [] 12 33) = some false := by decide +kernel
 
-/-! A `match`: selector, the arms' jumps to the join, the last arm's end, their number. -/
-noncomputable def mc := fun (lx j : Nat) (last : List PStmt) (n : Nat) =>
+/-! A `match`: selector, the arms' jumps to the join with the frame pointer of the cell `selfFp`, the last arm's end,
+their number. -/
+noncomputable def mc := fun (lx j s : Nat) (last : List PStmt) (n : Nat) =>
   ck 9 1 0 [.match_ (.n 3) (List.replicate n []), .ret []]
-    [one, .chain [] 30 lx 31 12 2 [0] [[[.op [] (.jump 12 j 2)], [.op [] (.jump 12 j 2)], last]], .ret [] 12]
-example : mc 3 30 [] 3 = some true := by decide +kernel
-example : mc 4 30 [] 3 = some false := by decide +kernel
-example : mc 3 31 [] 3 = some false := by decide +kernel
-example : mc 3 30 [.op [] (.jump 12 30 2)] 3 = some false := by decide +kernel
-example : mc 3 30 [] 2 = some false := by decide +kernel
+    [one, .chain [] 30 lx 31 12 [0] [[[.op [] (.jump 12 j s)], [.op [] (.jump 12 j s)], last]], .ret [] 12]
+example : mc 3 30 selfFp [] 3 = some true := by decide +kernel
+example : mc 4 30 selfFp [] 3 = some false := by decide +kernel
+example : mc 3 31 selfFp [] 3 = some false := by decide +kernel
+example : mc 3 30 12 [] 3 = some false := by decide +kernel
+example : mc 3 30 selfFp [.op [] (.jump 12 30 selfFp)] 3 = some false := by decide +kernel
+example : mc 3 30 selfFp [] 2 = some false := by decide +kernel
 
 /-! Two `match`es, one chain: the first's arms read the second's table at its selector. -/
 noncomputable def ch := fun (x nf e e' : Nat) (stages : Nat) =>
   ck 9 2 0 [.match_ (.n 3) [[]], .match_ (.n 4) [[], []], .ret []]
-    [one, .chain [] 30 3 31 12 2 [0, 1]
-      ([[[.op [] (.slot x nf e), .op [] (.jump 12 e' 2)]], [[.op [] (.jump 12 30 2)], []]].take stages), .ret [] 12]
+    [one, .chain [] 30 3 31 12 [0, 1]
+      ([[[.op [] (.slot x nf e), .op [] (.jump 12 e' selfFp)]], [[.op [] (.jump 12 30 selfFp)], []]].take stages),
+      .ret [] 12]
 example : ch 4 1 32 32 2 = some true := by decide +kernel
 example : ch 3 1 32 32 2 = some false := by decide +kernel
 example : ch 4 0 32 32 2 = some false := by decide +kernel
 example : ch 4 1 32 33 2 = some false := by decide +kernel
 example : ch 4 1 32 32 1 = some false := by decide +kernel
 
-/-! `dispatch`: the shared table, the callees, the selector, the frame's own pointer, in the cell `2`. -/
-noncomputable def ds := fun (sh : List (List FnId × Nat)) (cs : List FnId) (x sfp : Nat) =>
-  ck 9 2 0 [.dispatch (.n 3) [5, 5] [.n 4] [.n 20], .ret []]
-    [one, .dispatch [] cs 30 31 x 32 12 sfp 7 [4] [20], .ret [] 12] sh
-example : ds [([5, 5], 7)] [5, 5] 3 2 = some true := by decide +kernel
-example : ds [([5, 5], 6)] [5, 5] 3 2 = some false := by decide +kernel
-example : ds [] [5, 5] 3 2 = some false := by decide +kernel
-example : ds [([5, 5], 7)] [5] 3 2 = some false := by decide +kernel
-example : ds [([5, 5], 7)] [5, 5] 4 2 = some false := by decide +kernel
-example : ds [([5, 5], 7)] [5, 5] 3 12 = some false := by decide +kernel
+/-! `dispatch`: the shared table, the callees, the selector, and in `main` the frame's own frame pointer, which it
+sets. -/
+noncomputable def ds (sh : List (List FnId × Nat)) (cs : List FnId) (x : Nat) (id : FnId := 9)
+    (head : List PStmt := []) (last : PStmt := .ret [] 12) : Option Bool :=
+  ck id 2 0 [.dispatch (.n 3) [5, 5] [.n 4] [.n 20], .ret []]
+    (head ++ [one, .dispatch [] cs 30 31 x 32 12 7 [4] [20], last]) sh
+example : ds [([5, 5], 7)] [5, 5] 3 = some true := by decide +kernel
+example : ds [([5, 5], 6)] [5, 5] 3 = some false := by decide +kernel
+example : ds [] [5, 5] 3 = some false := by decide +kernel
+example : ds [([5, 5], 7)] [5] 3 = some false := by decide +kernel
+example : ds [([5, 5], 7)] [5, 5] 4 = some false := by decide +kernel
+example : ds [([5, 5], 7)] [5, 5] 3 1 [set selfFp 1] (.halt [] 12 33) = some true := by decide +kernel
+example : ds [([5, 5], 7)] [5, 5] 3 1 [] (.halt [] 12 33) = some false := by decide +kernel
 
 /-! `KECCAK`: the inputs in order, the outputs consecutive, the flags. -/
 def fl : KeccakFlags := { state := true }
@@ -216,7 +217,7 @@ noncomputable def piece (k : CheckT.Known) : Bool :=
     [one, .op [] (.xor 3 4 10), .op [] (.deref 3 1 11)] (initFacts cx) (pieceEnd.kc (2 ^ 100 - 1) k)
 
 example : [(⟨[], []⟩ : CheckT.Known), ⟨[(12, .const 1 0 0), (10, .xor 3 4)], [(3, 1, 11)]⟩,
-    ⟨[(2, .selfFp)], []⟩].map piece = [true, true, true] := by
+    ⟨[(selfFp, .selfFp)], []⟩].map piece = [true, true, true] := by
   decide +kernel
 /-- Facts the piece does not have. -/
 example : [(⟨[(12, .const 2 0 0)], []⟩ : CheckT.Known), ⟨[(10, .mul 3 4)], []⟩, ⟨[(11, .const 1 0 0)], []⟩,

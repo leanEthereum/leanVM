@@ -281,7 +281,7 @@ def SubOK : Stmt → Prop
 
 /-- The stages of `o` are those of `match x arms` and of the `match`es `ms` after it. -/
 def ChainT (x : V) (arms : List (List Stmt)) (ms : List Stmt) (f : Facts) (o : Open) : Prop :=
-  Ok Γ fp f → wd Γ.L fp o.one = 1 → wd Γ.L fp o.sfp = ofK fp →
+  Ok Γ fp f → wd Γ.L fp o.one = 1 → wd Γ.L fp selfFp = ofK fp →
     ∃ nf F' blocks Sg, o.firsts = nf :: F' ∧ o.stages = blocks :: Sg ∧
       TailOK Γ fp G ctx C U slots B o.join nf x arms ms F' blocks Sg
 
@@ -321,28 +321,25 @@ theorem arms_ok {f : Facts} {ex exL : Exit} (hf : Ok Γ fp f) :
         arms_ok hf as bs (fun a ha => ih a (List.mem_cons_of_mem _ ha)) h.2⟩
 
 /-- **The last stage of a chain**, from its arms. -/
-theorem chain_last {x : V} {arms : List (List Stmt)} {f : Facts} {join one sfp : Cell} {nf : ℕ}
-    {blocks : List (List PStmt)}
-    (h : Ok Γ fp f → ArmsP Γ fp G ctx C U slots B (.join join one sfp) .last arms blocks) :
-    ChainT Γ fp G ctx C U slots B x arms [] f ⟨join, one, sfp, [nf], [blocks]⟩ :=
-  fun hf hone hsfp => ⟨nf, [], blocks, [], rfl, rfl,
-    tail_closed hone hsfp (h hf)⟩
+theorem chain_last {x : V} {arms : List (List Stmt)} {f : Facts} {join one : Cell} {nf : ℕ}
+    {blocks : List (List PStmt)} (h : Ok Γ fp f → ArmsP Γ fp G ctx C U slots B (.join join one) .last arms blocks) :
+    ChainT Γ fp G ctx C U slots B x arms [] f ⟨join, one, [nf], [blocks]⟩ :=
+  fun hf hone hself => ⟨nf, [], blocks, [], rfl, rfl, tail_closed hone hself (h hf)⟩
 
 /-- **A stage before the rest of its chain.** -/
 theorem chain_cons (env : PlaceEnv Γ fp ctx C U slots B) {x x' : V} {arms arms' : List (List Stmt)}
-    {ms : List Stmt} {f : Facts} {join one sfp lx : Cell} {nf0 nf : ℕ} {fs : List ℕ}
+    {ms : List Stmt} {f : Facts} {join one lx : Cell} {nf0 nf : ℕ} {fs : List ℕ}
     {blocks : List (List PStmt)} {stages : List (List (List PStmt))} (hx : G[x']? = some (.cell lx))
-    (h : Ok Γ fp f → ArmsP Γ fp G ctx C U slots B (.next lx nf one sfp) (.next lx nf one sfp) arms blocks)
-    (hc : ChainT Γ fp G ctx C U slots B x' arms' ms f ⟨join, one, sfp, nf :: fs, stages⟩) :
-    ChainT Γ fp G ctx C U slots B x arms (.match_ x' arms' :: ms) f
-      ⟨join, one, sfp, nf0 :: nf :: fs, blocks :: stages⟩ := by
-  intro hf hone hsfp
-  obtain ⟨nf', F', blocks', Sg, h1, h2, ht⟩ := hc hf hone hsfp
+    (h : Ok Γ fp f → ArmsP Γ fp G ctx C U slots B (.next lx nf one) (.next lx nf one) arms blocks)
+    (hc : ChainT Γ fp G ctx C U slots B x' arms' ms f ⟨join, one, nf :: fs, stages⟩) :
+    ChainT Γ fp G ctx C U slots B x arms (.match_ x' arms' :: ms) f ⟨join, one, nf0 :: nf :: fs, blocks :: stages⟩ := by
+  intro hf hone hself
+  obtain ⟨nf', F', blocks', Sg, h1, h2, ht⟩ := hc hf hone hself
   dsimp only at h1 h2 ht
   cases h1
   subst h2
   exact ⟨nf0, nf :: fs, blocks, blocks' :: Sg, rfl, rfl,
-    tail_open hone hsfp env (valP_of_cell hx).symm (h hf) ht⟩
+    tail_open hone hself env (valP_of_cell hx).symm (h hf) ht⟩
 
 section
 
@@ -359,7 +356,7 @@ theorem stage_ok {x : V} {arms : List (List Stmt)} {ss : List Stmt} {ps : List P
     (h : stageOk F (nextSel ss) (fun e e' bs => chkArmsT ctx shared R F W arms bs f e e')
       (fun o => chkBT ctx shared R F W ss o ps f k) o = true) :
     OpenP Γ fp G ctx C U slots B (.match_ x arms :: ss) ps f k o := by
-  obtain ⟨join, one, sfp, firsts, stages⟩ := o
+  obtain ⟨join, one, firsts, stages⟩ := o
   unfold stageOk at h
   dsimp only at h
   split at h
@@ -415,7 +412,7 @@ theorem ite_ok {c : V} {z nz : List Stmt} (ih : SubOK Γ fp G ctx C U slots B sh
   unfold chkST at h
   refine node_of env h fun ps f h => ?_
   split at h
-  · next hints lc bdest sfp zero hasElse edest one nonzero ps =>
+  · next hints lc bdest zero hasElse edest one nonzero ps =>
     simp only [Bool.and_eq_true] at h
     obtain ⟨hc, hs, hz, hn, hk⟩ := h
     refine ⟨_, ps, rfl, hk, MeansF.of_block fun hf => ?_⟩
@@ -447,23 +444,20 @@ theorem call_ok {g : FnId} {args rets : List V}
   split at h
   · next hints c ps =>
     simp only [Bool.and_eq_true] at h
-    obtain ⟨hc, ht, hs, ho, ha, hr, hk⟩ := h
+    obtain ⟨hc, hs, ho, ha, hr, hk⟩ := h
     obtain ⟨rfl, hcal⟩ := callOk_ok hc
     refine ⟨_, ps, rfl, hk, ?_⟩
     intro pos N kj kretP khalt g next kret hf hB _ hsem hG hnext _ _
     have ha := cellsT_ok hP hR hf ha
     have hr := areT_ok hP hR hr
-    have ht : c.tail = false := by simpa using ht
     rw [forall₂_len ha, forall₂_len hr] at hcal
-    have hnode := call_node env (by simpa [blockSize] using hB) hcal (fun h => by rw [ht] at h; cases h)
-      (fun _ => isSelfFp_ok env.main hs hf) hsem
+    have hnode := call_node env (by simpa [blockSize] using hB) hcal (isSelfFp_ok env.main hs hf) hsem
     have ha := forall₂_cells ha
     have hr := map_valP_cells (L := Γ.L) (fp := fp) hr
     obtain ⟨hU, hg⟩ : U c.callee (args.map (valP Γ.L fp G)) ∧
       (C c.callee (args.map (valP Γ.L fp G)) (rets.map (valP Γ.L fp G)) → g) := hG
     obtain ⟨hC, hN⟩ := hnode.2.2 (by rw [isOne_ok ho hf]; exact one_ne_zero) (ha ▸ hU)
     rw [ha, ← hr] at hC
-    rw [ht] at hN
     exact ⟨hC, hnext hf hN (hg hC)⟩
   · cases h
 
@@ -476,23 +470,17 @@ theorem callIf_ok {c : V} {g : FnId} {args : List V} (hb : bare = bareRet ss)
   split at h
   · next hints cs ps =>
     simp only [Bool.and_eq_true] at h
-    obtain ⟨hc, ht, hr, ho, ha, hk⟩ := h
+    obtain ⟨hc, hs, hr, ho, ha, hk⟩ := h
     obtain ⟨rfl, hcal⟩ := callOk_ok hc
     refine ⟨_, ps, rfl, hk, ?_⟩
-    intro pos N kj kretP khalt g next kret hf hB _ hsem hG hnext hret hesc
+    intro pos N kj kretP khalt g next kret hf hB _ hsem hG hnext _ _
     have ha := cellsT_ok hP hR hf ha
     have hr : cs.rets = [] := List.isEmpty_iff.mp hr
     rw [forall₂_len ha] at hcal
-    have htl : cs.tail = true → bare = true ∧ ctx.retCells = 0 ∧ cs.sfp = 1 ∧ cs.back = 0 := fun h => by
-      simpa only [h, Bool.cond_true, Bool.and_eq_true, Nat.beq_eq] using ht
-    have hnode := call_node env (by simpa [blockSize] using hB) (by rw [hr]; exact hcal) (fun h => ⟨hr, (htl h).2.2⟩)
-      (fun h => by rw [h] at ht; exact isSelfFp_ok env.main ht hf) hsem
-    refine callIf_finish (cellT_ok hP hR ho hf) (forall₂_cells ha) (by rw [hr] at hnode; exact hnode) hG
-      (fun hN hg => hnext hf hN hg) fun h hkr => ?_
-    obtain ⟨hbare, hrc, -⟩ := htl h
-    have := hret (Or.inr hkr)
-    rw [retWords, hrc] at this
-    exact hesc (bareRet_ok (hb ▸ hbare)) this
+    have hnode := call_node env (by simpa [blockSize] using hB) (by rw [hr]; exact hcal) (isSelfFp_ok env.main hs hf)
+      hsem
+    rw [hr] at hnode
+    exact callIf_finish (cellT_ok hP hR ho hf) (forall₂_cells ha) hnode hG (hnext hf) (hnext hf)
   · next hints callee nfp entry oc one las consts ps =>
     simp only [Bool.and_eq_true, Nat.beq_eq, decide_eq_true_eq] at h
     obtain ⟨rfl, hid, hcal, ⟨hbr, hrc⟩, ho, hn, hoc, ha, rfl, hk⟩ := h
@@ -503,8 +491,7 @@ theorem callIf_ok {c : V} {g : FnId} {args : List V} (hb : bare = bareRet ss)
     have hcs := env.consts.imp_left fun h =>
       nextConsts_words (las := las) (consts := constsOf ctx.loops callee) (by rw [hid]; exact h)
     have hnode := loopNext_node env hcal (isOne_ok ho hf) (isNext_ok env hn hf) hcs hsem
-    refine callIf_finish (tail := true) (cellT_ok hP hR hoc hf) (forall₂_cells ha) hnode hG
-      (fun hN hg => hnext hf hN hg) fun _ hkr => ?_
+    refine callIf_finish (cellT_ok hP hR hoc hf) (forall₂_cells ha) hnode hG (hnext hf) fun hkr _ => ?_
     have := hret (Or.inr hkr)
     rw [retWords, hrc] at this
     exact hesc (bareRet_ok (hb ▸ hbr)) this
@@ -518,7 +505,7 @@ theorem dispatch_ok (hsh : ∀ p ∈ shared, ∀ j (h : j < p.1.length),
   unfold chkST at h
   refine node_of env h fun ps f h => ?_
   split at h
-  · next hints cs nfp back lx entry one sfp first las lrs ps =>
+  · next hints cs nfp back lx entry one first las lrs ps =>
     simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at h
     obtain ⟨rfl, hmem, hcal, ho, hs, hx, ha, hr, hk⟩ := h
     refine ⟨_, ps, rfl, hk, ?_⟩
@@ -592,7 +579,7 @@ theorem match_ok {x : V} {arms : List (List Stmt)} {k : Cont}
   unfold chkST at h
   obtain ⟨ps1, f1, h1, qs, rfl, hs⟩ := skipT_ok (Γ := Γ) (fp := fp) env.pow env.frameLt _ _ _ h
   split at h1
-  · next hints join lx entry one sfp firsts stages ps1 =>
+  · next hints join lx entry one firsts stages ps1 =>
     simp only [Bool.and_eq_true] at h1
     obtain ⟨hx, hsf, ho, hst⟩ := h1
     obtain ⟨x', arms', ms, rest, he, hc, ps2, f2, h2, q2, rfl, m2⟩ :=
@@ -603,11 +590,11 @@ theorem match_ok {x : V} {arms : List (List Stmt)} {k : Cont}
       by simp, hs.means fun _ => ?_⟩
     refine MeansF.append (xs := .match_ x arms :: ms) (ys := rest) (MeansF.of_block fun hf => ?_) m2
     have hone := isOne_ok ho hf
-    have hsfp := isSelfFp_ok env.main hsf hf
-    obtain ⟨nf, F', blocks, Sg, h1, h2, ht⟩ := hc hf hone hsfp
+    have hself := isSelfFp_ok env.main hsf hf
+    obtain ⟨nf, F', blocks, Sg, h1, h2, ht⟩ := hc hf hone hself
     dsimp only at h1 h2 ht
     subst h1 h2
-    exact chain_sem hone hsfp env (cellT_ok hP hR hx hf) ht
+    exact chain_sem hone hself env (cellT_ok hP hR hx hf) ht
   · cases h1
 
 /-- Nothing but a `match` goes on with a chain. -/
@@ -688,11 +675,11 @@ def SoundFn (loops : Loops) (sigs : FMap (Nat × Nat)) (shared : List (List FnId
     PlaceEnv Γ fp (ctxT loops sigs fn.id fn.params.length rets) C U slots (blockSize body) →
     FillsIn slots (blockFills fn.id body 0) →
     (∀ p ∈ shared, ∀ j (h : j < p.1.length), slots[p.2 + j]? = some (.entry p.1[j])) →
-    (fn.id ≠ 1 → wd Γ.L fp 2 = ofK fp) →
+    (fn.id ≠ 1 → wd Γ.L fp selfFp = ofK fp) →
     PStmt.SemList Γ fp body 0 N kj kretP khalt →
     OblList C U Γ.L.read (valP Γ.L fp G) fn.body True →
-    (fn.id = 1 ∨ kretP → kret (frameWords Γ.L fp (3 + fn.params.length) rets)) →
-    fn.params.map (valP Γ.L fp G) = frameWords Γ.L fp 3 fn.params.length ∧
+    (fn.id = 1 ∨ kretP → kret (frameWords Γ.L fp (argBase + fn.params.length) rets)) →
+    fn.params.map (valP Γ.L fp G) = frameWords Γ.L fp argBase fn.params.length ∧
       Stmt.HoldsList C Γ.L.read (valP Γ.L fp G) fn.body True kret
 
 /-- The pieces of a function: `body` from the facts `f` to `f'` means `ss`, wherever it is. -/
@@ -712,7 +699,7 @@ theorem Seg.append {ctx : Ctx} {shared : List (List FnId × Nat)} {G : VMap Loc}
 /-- **A function from its body**, one piece of it or many glued. -/
 theorem SoundFn.of_seg {loops : Loops} {sigs : FMap (Nat × Nat)} {shared : List (List FnId × Nat)} {G : VMap Loc}
     {fn : Core.Fn} {rets : Nat} {body : List PStmt} {f' : Facts} {F : Places}
-    (hP : ∀ v l, F v = some l → G[v]? = some l) (hp : runAt F fn.params 3 = true)
+    (hP : ∀ v l, F v = some l → G[v]? = some l) (hp : runAt F fn.params argBase = true)
     (h : Seg (ctxT loops sigs fn.id fn.params.length rets) shared G
       (initFacts (ctxT loops sigs fn.id fn.params.length rets)) f' fn.body body) :
     SoundFn loops sigs shared G fn rets body := by

@@ -68,8 +68,8 @@ theorem opSem_split {o : LOp} (hj : o.isJump = false) {N : Prop} {kj : E → E �
 written. -/
 theorem guard_sem (hl : Γ.l.PowOk) {hs : List LHint} {c bdest edest one : Cell} {nz : List PStmt} {vs : List KVal}
     {base pos : ℕ} {N : Prop} {kj : E → E → Prop} {kret : Prop} {khalt : E → E → Prop}
-    (hsfp : wd Γ.L fp selfFp = ofK fp)
-    (hpc : Γ.pc0 + (pos + 4 + blockSize nz) < 2 ^ 128) (hb : setsB base nz vs = true)
+    (hself : wd Γ.L fp selfFp = ofK fp) (hpc : Γ.pc0 + (pos + 4 + blockSize nz) < 2 ^ 128)
+    (hb : setsB base nz vs = true)
     (h : PStmt.Sem Γ fp (.ite hs c bdest [] true edest one nz) pos N kj kret khalt) :
     N ∧ (wd Γ.L fp c ≠ 0 → SetsHold Γ fp base vs) := by
   simp only [PStmt.Sem, ↓reduceIte, PStmt.SemList] at h
@@ -77,14 +77,14 @@ theorem guard_sem (hl : Γ.l.PowOk) {hs : List LHint} {c bdest edest one : Cell}
   have he : elseAt pos [] true = pos + 4 := rfl
   have hd' : d = Γ.tgt (elseAt pos [] true) := by
     rw [← holds_set_local hl (by omega) hset, wd_of_read hd]
-  have hf' : f = ofK fp := by rw [← hsfp, wd_of_read hf]
+  have hf' : f = ofK fp := by rw [← hself, wd_of_read hf]
   rw [wd_of_read hc]
   by_cases hv : vc = 0
   · refine ⟨?_, fun h => absurd hv h⟩
     obtain ⟨hset', vo, d', f', ho, hd2, hf2, -, -, -, g0, g1⟩ := h0 hv
     by_cases hvo : vo = 0
     · exact (sets_sem hb (g0 hvo)).1
-    · exact g1 hvo (by rw [← holds_set_local hl (by omega) hset', wd_of_read hd2]) (by rw [← hsfp, wd_of_read hf2])
+    · exact g1 hvo (by rw [← holds_set_local hl (by omega) hset', wd_of_read hd2]) (by rw [← hself, wd_of_read hf2])
   · have := sets_sem hb (h1 hv hd' hf')
     exact ⟨this.1, fun _ => this.2⟩
 
@@ -173,8 +173,8 @@ def CallsPre (Γ : Site κ) (fp : K) (ok : Option Cell → FnId → Bool) (Pre :
 variable {ok : Option Cell → FnId → Bool} {Pre : FnId → K → Prop}
 
 mutual
-theorem PStmt.sem_pre (H : CallsPre Γ fp ok Pre) : ∀ (s : PStmt) {pos : ℕ} {N N' : Prop} {kj kj' : E → E → Prop} {kret : Prop}
-    {khalt : E → E → Prop}, s.callsB ok = true → (N → N') → (∀ d f, kj d f → kj' d f) →
+theorem PStmt.sem_pre (H : CallsPre Γ fp ok Pre) : ∀ (s : PStmt) {pos : ℕ} {N N' : Prop} {kj kj' : E → E → Prop}
+    {kret : Prop} {khalt : E → E → Prop}, s.callsB ok = true → (N → N') → (∀ d f, kj d f → kj' d f) →
       PStmt.Sem Γ fp s pos N kj kret khalt → PStmt.Sem (Γ.withPre Pre) fp s pos N' kj' kret khalt
   | .op _ o, _, _, _, _, _, _, _, _, hN, hj, h => by
       cases o <;> first | exact JumpAt.imp hN (fun _ => hj) h | exact h.imp_right hN
@@ -183,7 +183,8 @@ theorem PStmt.sem_pre (H : CallsPre Γ fp ok Pre) : ∀ (s : PStmt) {pos : ℕ} 
       refine h.imp_right (JumpAt.imp (PStmt.semList_pre H z hc.1 ?_ hj) fun _ d f ht hd hf => ?_)
       · cases he with
         | false => exact hN
-        | true => exact And.imp_right (JumpAt.imp (PStmt.semList_pre H nz hc.2 hN hj) fun _ d f ht hd hf => hN (ht hd hf))
+        | true =>
+          exact And.imp_right (JumpAt.imp (PStmt.semList_pre H nz hc.2 hN hj) fun _ d f ht hd hf => hN (ht hd hf))
       · have := ht hd hf
         cases he with
         | false => exact hN this
@@ -202,16 +203,16 @@ theorem PStmt.sem_pre (H : CallsPre Γ fp ok Pre) : ∀ (s : PStmt) {pos : ℕ} 
   | .halt _ _ _, _, _, _, _, _, _, _, _, _, _, h => h
 
 /-- **The meaning of a body asks its callees' preconditions only of the calls the check allows.** -/
-theorem PStmt.semList_pre (H : CallsPre Γ fp ok Pre) : ∀ (ss : List PStmt) {pos : ℕ} {N N' : Prop} {kj kj' : E → E → Prop} {kret : Prop}
-    {khalt : E → E → Prop}, callsL ok ss = true → (N → N') → (∀ d f, kj d f → kj' d f) →
+theorem PStmt.semList_pre (H : CallsPre Γ fp ok Pre) : ∀ (ss : List PStmt) {pos : ℕ} {N N' : Prop}
+    {kj kj' : E → E → Prop} {kret : Prop} {khalt : E → E → Prop}, callsL ok ss = true → (N → N') → (∀ d f, kj d f → kj' d f) →
       PStmt.SemList Γ fp ss pos N kj kret khalt → PStmt.SemList (Γ.withPre Pre) fp ss pos N' kj' kret khalt
   | [], _, _, _, _, _, _, _, _, hN, _, h => hN h
   | s :: ss, _, _, _, _, _, _, _, hc, hN, hj, h => by
       simp only [callsL, Bool.and_eq_true] at hc
       exact PStmt.sem_pre H s hc.1 (PStmt.semList_pre H ss hc.2 hN hj) hj h
 
-theorem PStmt.stagesJump_pre (H : CallsPre Γ fp ok Pre) : ∀ (st : List (List (List PStmt))) {pos : ℕ} {N N' : Prop} {kret : Prop}
-    {khalt : E → E → Prop}, callsSg ok st = true → (N → N') → ∀ d f,
+theorem PStmt.stagesJump_pre (H : CallsPre Γ fp ok Pre) : ∀ (st : List (List (List PStmt))) {pos : ℕ} {N N' : Prop}
+    {kret : Prop} {khalt : E → E → Prop}, callsSg ok st = true → (N → N') → ∀ d f,
       PStmt.StagesJump Γ fp st pos N kret khalt d f → PStmt.StagesJump (Γ.withPre Pre) fp st pos N' kret khalt d f
   | [], _, _, _, _, _, _, hN, _, _, h => fun hd hf => hN (h hd hf)
   | s :: ss, _, _, _, _, _, hc, hN, d, f, h => by
@@ -219,13 +220,14 @@ theorem PStmt.stagesJump_pre (H : CallsPre Γ fp ok Pre) : ∀ (st : List (List 
       exact And.imp (PStmt.armsJump_pre H s hc.1 (PStmt.stagesJump_pre H ss hc.2 hN) d f)
         (PStmt.stagesJump_pre H ss hc.2 hN d f) h
 
-theorem PStmt.armsJump_pre (H : CallsPre Γ fp ok Pre) : ∀ (as : List (List PStmt)) {pos : ℕ} {kj kj' : E → E → Prop} {kret : Prop}
-    {khalt : E → E → Prop}, callsA ok as = true → (∀ d f, kj d f → kj' d f) → ∀ d f,
+theorem PStmt.armsJump_pre (H : CallsPre Γ fp ok Pre) : ∀ (as : List (List PStmt)) {pos : ℕ} {kj kj' : E → E → Prop}
+    {kret : Prop} {khalt : E → E → Prop}, callsA ok as = true → (∀ d f, kj d f → kj' d f) → ∀ d f,
       PStmt.ArmsJump Γ fp as pos kj kret khalt d f → PStmt.ArmsJump (Γ.withPre Pre) fp as pos kj' kret khalt d f
   | [], _, _, _, _, _, _, _, _, _, h => h
   | a :: as, _, _, _, _, _, hc, hj, d, f, h => by
       simp only [callsA, Bool.and_eq_true] at hc
-      exact And.imp (fun h hd hf => PStmt.semList_pre H a hc.1 (hj _ _) hj (h hd hf)) (PStmt.armsJump_pre H as hc.2 hj d f) h
+      exact And.imp (fun h hd hf => PStmt.semList_pre H a hc.1 (hj _ _) hj (h hd hf))
+        (PStmt.armsJump_pre H as hc.2 hj d f) h
 end
 
 end

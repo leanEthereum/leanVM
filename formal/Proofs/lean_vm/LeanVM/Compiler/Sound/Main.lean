@@ -236,8 +236,8 @@ theorem semList_preArgs (hW : W.Compiled) {tf : TracedFn} {pf : Placed} {pre pos
     (hsem : PStmt.SemList (siteOf W.L W.fns W.slots pre f W.Pre W.Post) fp pf.fn.body 0 N kj kret khalt) :
     PStmt.SemList (siteOf W.L W.fns W.slots pre f W.PreArgs W.Post) fp pf.fn.body 0 N kj kret khalt := by
   exact PStmt.semList_pre (Γ := siteOf W.L W.fns W.slots pre f W.Pre W.Post) (Pre := W.PreArgs)
-    (fun oc g hok hoc fp' ⟨hne, hrest⟩ => ⟨hne, jt_callee hW hat hjt hfp hsem oc g hok hoc, hrest⟩) _ (hat.placed.calls hW)
-    id (fun _ _ => id) hsem
+    (fun oc g hok hoc fp' ⟨hne, hrest⟩ => ⟨hne, jt_callee hW hat hjt hfp hsem oc g hok hoc, hrest⟩) _
+    (hat.placed.calls hW) id (fun _ _ => id) hsem
 
 /-- **Parameter `k` of a function is the word of its frame's cell `argBase + k`**, at every frame. -/
 theorem World.params_vf (hW : W.Compiled) {tf : TracedFn} (htf : tf ∈ W.p) (fp : K) :
