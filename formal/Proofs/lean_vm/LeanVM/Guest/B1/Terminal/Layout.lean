@@ -67,8 +67,7 @@ theorem colOfCommitted_all :
 theorem colOfCommitted_facts {cc : ℕ} (hcc : cc < Tables.nCommittedCols) :
     colOfCommitted cc < Tables.nGlobalCols ∧ colOfCommitted cc ∉ keccakVirtualColumns := by
   have := List.all_eq_true.mp colOfCommitted_all cc (List.mem_range.mpr hcc)
-  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at this
-  exact this
+  simpa only [Bool.and_eq_true, decide_eq_true_eq] using this
 
 /-- The guest's tables of the committed columns' `kappa_base` sources and adjustments
 (`COL_KAPPA_SRC`, `COL_KAPPA_ADJ`, `colSrcT`, `colAdjT`) are the placement's. -/
@@ -103,7 +102,6 @@ theorem placementsOf_getD (kappas : List ℕ) {g : ℕ} (hg : g < kappas.length)
   unfold placementsOf Tables.committedKappas Tables.committedCols
   simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_zipIdx,
     List.getElem?_eq_getElem hg, Option.map_some, Option.getD_some, zero_add]
-  rfl
 
 theorem placementsOf_snd (kappas : List ℕ) :
     (placementsOf kappas).2.1 = max Whir.minLogStack (stackOffsets (Tables.committedKappas kappas)).2 :=
