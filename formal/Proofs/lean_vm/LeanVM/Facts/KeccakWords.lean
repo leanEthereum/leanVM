@@ -14,7 +14,7 @@ public import Spec.LeanIsa
 
 * `KeccakLayout.limb_tiles`: the runs `[a, b)` of the rate that the limbs of the nine message words hold
   (`KeccakLayout.limb`) are bytes `0` to `135` in order, which `KeccakLayout.rate` concatenates.
-* `KeccakWrite.words`: the number of words a write mode writes, `keccakWritten`'s length (`length_keccakWritten`).
+* `length_keccakWritten`: a write mode writes `KeccakWrite.words` words, `keccakWritten`'s length.
 -/
 
 namespace LeanVM.Semantics
@@ -32,13 +32,7 @@ theorem KeccakLayout.limb_tiles (l : KeccakLayout) :
   | packed p => revert p; decide
   | _ => decide
 
-/-- The number of words a write mode writes from `[o_out]` on. -/
-def KeccakWrite.words : KeccakWrite → Nat
-  | .state _ => 13
-  | .two => 2
-  | .value => 1
-  | .cut _ => 2
-
+/-- A write mode writes `KeccakWrite.words` words. -/
 theorem length_keccakWritten (write : KeccakWrite) (output : KeccakState) :
     (keccakWritten write output).length = write.words := by
   cases write <;> simp [keccakWritten, KeccakWrite.words]

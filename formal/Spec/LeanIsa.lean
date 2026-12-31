@@ -288,6 +288,13 @@ def keccakInput (read : KeccakLayout) (cells : Fin 13 → E) : Option KeccakStat
     if l.val < 17 then Protocol.KeccakHash.littleEndianLane rate l.val
     else ((capacity (Fin.ofNat 4 ((l.val - 17) / 2))).limb (if l.val % 2 = 1 then 0 else 1)).lane)
 
+/-- The number of words a write mode writes from `[o_out]` on. -/
+def KeccakWrite.words : KeccakWrite → Nat
+  | .state _ => 13
+  | .two => 2
+  | .value => 1
+  | .cut _ => 2
+
 /-- **The words a `KECCAK` writes** from `[o_out]` on, of its output state, under a write mode:
 
 * `state out`: what the nine message words hold in the output layout `out`, then the four capacity
