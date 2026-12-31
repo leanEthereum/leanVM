@@ -19,6 +19,7 @@ import Mathlib.Data.List.GetD
 import Mathlib.Algebra.BigOperators.Ring.Finset
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.FinCases
 
 /-!
@@ -199,6 +200,7 @@ theorem byteCell_01 (n : ℕ) : byteCell (8 * n) 1 = if n % 2 = 0 then word 1 0 
   rcases Nat.mod_two_eq_zero_or_one n with h | h
   · rw [show 8 * n % 16 = 0 by omega, ite_eq_left h]; norm_num
   · rw [show 8 * n % 16 = 8 by omega, ite_eq_right (show ¬ 8 < 8 by omega), ite_eq_right (show ¬ n % 2 = 0 by omega)]
+    norm_num
 
 /-- **The padded message cells of a leaf**: cell `m` up to the `0x80` cell is the cell plus its padding bytes,
 `0x01` at the cell of byte `8n` and `0x80` at the `0x80` cell. -/
@@ -281,8 +283,15 @@ theorem l0Pad_vals {z b pr : ℕ} (hz : z < zeroLanesCap) (hP : ∀ a, Stmt.atom
     have hnl : 17 * k / 2 + c + 1 = l0N z → l0Lanes z % 2 = 1 → l0Low z = false := fun e _ ↦ by
       cases hl : l0Low z
       · rfl
-      · obtain ⟨h1, h2⟩ := hlow hl; omega
-    rw [getD_l0Pad hz _ hcs hm, getD_l0Cs, byteCell_01, l0V, ite_eq_right (by omega), ite_eq_right (by omega)]
+      · obtain ⟨h1, h2⟩ := hlow hl
+        have : k < 4 := by omega
+        interval_cases k <;> omega
+    have hv : l0V z b pr k c = if 17 * k / 2 + c + 1 = l0N z ∧ l0Lanes z % 2 = 1 ∧ ¬ l0Low z = true then l0Q z b
+        else if 17 * k / 2 + c < l0N z then b + (17 * k / 2 + c) else pr := by
+      unfold l0V
+      rw [ite_eq_right (show ¬ (k % 2 = 1 ∧ c = 0) by omega),
+        ite_eq_right (show ¬ (k % 2 = 0 ∧ c = 8 ∧ k / 2 < l0Hs z) by omega)]
+    rw [getD_l0Pad hz _ hcs hm, getD_l0Cs, byteCell_01, hv]
     by_cases hq : 17 * k / 2 + c + 1 = l0N z ∧ l0Lanes z % 2 = 1
     · -- an odd count's last cell, padded in the leaf's statements
       have hl := hnl hq.1 hq.2
@@ -294,23 +303,25 @@ theorem l0Pad_vals {z b pr : ℕ} (hz : z < zeroLanesCap) (hP : ∀ a, Stmt.atom
       have a1 := mem (a := .add (.n (l0P z b + 1)) (.n (b + l0N z - 1)) (.n (l0P z b))) (by
         unfold l0PadT; rw [ite_eq_left hcnd]; exact List.mem_append_left _ (by simp))
       simp only [Atom.Holds] at c1 a1
-      rw [ite_eq_left ⟨hq.1, hcnd⟩, ite_eq_left (by omega), ite_eq_left (by omega),
-        ite_eq_right (show ¬ l0Lanes z % 2 = 0 by omega), show b + (17 * k / 2 + c) = b + l0N z - 1 by omega, l0Q]
+      rw [ite_eq_left (show _ ∧ _ ∧ _ from ⟨hq.1, hcnd⟩), ite_eq_left (show 17 * k / 2 + c < l0N z by omega),
+        ite_eq_left (show 17 * k / 2 + c = l0Lanes z / 2 by omega), ite_eq_right (show ¬ l0Lanes z % 2 = 0 by omega), show b + (17 * k / 2 + c) = b + l0N z - 1 by omega, l0Q]
       by_cases hb : l0N z = l0Lc z + 1
       · have c2 := mem (a := .const (.n (l0P z b + 2)) (l0W80 z)) (by
           unfold l0PadT; rw [ite_eq_left hcnd, ite_eq_left hb]; exact List.mem_append_right _ (by simp))
         have a2 := mem (a := .add (.n (l0P z b + 3)) (.n (l0P z b + 1)) (.n (l0P z b + 2))) (by
           unfold l0PadT; rw [ite_eq_left hcnd, ite_eq_left hb]; exact List.mem_append_right _ (by simp))
         simp only [Atom.Holds] at c2 a2
-        rw [ite_eq_left (by omega), ite_eq_left hb, a2, c2, a1, c1]
-      · rw [ite_eq_right (by omega), ite_eq_right hb, a1, c1, add_zero]
-    · rw [ite_eq_right (fun h ↦ hq ⟨h.1, h.2.1⟩)]
+        rw [ite_eq_left (show 17 * k / 2 + c = l0Lc z by omega), ite_eq_left hb, a2, c2, a1, c1]
+      · rw [ite_eq_right (show ¬ 17 * k / 2 + c = l0Lc z by omega), ite_eq_right hb, a1, c1, add_zero]
+    · rw [ite_eq_right (show ¬ (17 * k / 2 + c + 1 = l0N z ∧ l0Lanes z % 2 = 1 ∧ ¬ l0Low z = true) from
+        fun h ↦ hq ⟨h.1, h.2.1⟩)]
       by_cases hm' : 17 * k / 2 + c < l0N z
       · -- a hinted cell: neither padding byte
-        rw [ite_eq_left hm', ite_eq_left hm', ite_eq_right (by omega), ite_eq_right (by omega), add_zero, add_zero]
+        rw [ite_eq_left hm', ite_eq_right (show ¬ 17 * k / 2 + c = l0Lanes z / 2 by omega),
+          ite_eq_right (show ¬ 17 * k / 2 + c = l0Lc z by omega), add_zero, add_zero, ite_eq_left hm']
       · obtain ⟨e, hev', hne⟩ := hh'.resolve_left hm'
-        rw [ite_eq_right hm', ite_eq_right hm', ite_eq_left (by omega), ite_eq_left hev', ite_eq_right hne, hpad,
-          zero_add, add_zero]
+        rw [ite_eq_right hm', ite_eq_left (show 17 * k / 2 + c = l0Lanes z / 2 by omega), ite_eq_left hev',
+          ite_eq_right hne, ite_eq_right hm', hpad, zero_add, add_zero]
   · have hge : ¬ m < l0N z := fun h ↦ by rw [(l0Has_iff z m).mpr (Or.inl h)] at hh; exact absurd hh (by decide)
     have hne : m ≠ l0Lanes z / 2 := by
       intro he
@@ -335,23 +346,29 @@ theorem l0Pad_vals {z b pr : ℕ} (hz : z < zeroLanesCap) (hP : ∀ a, Stmt.atom
         · omega
       rw [ite_eq_right hne, zero_add]
   · have hj1 : 17 * j + 8 < l0N z := by have := hmid (2 * j) (by omega); omega
-    rw [getD_l0Pad hz _ hcs (by omega), getD_l0Cs, ite_eq_left hj1, byteCell_01, l0V, l0V, ite_eq_right (by omega),
-      ite_eq_left (show (2 * j + 1) % 2 = 1 ∧ 0 = 0 by omega), show (2 * j + 1) / 2 = j by omega,
-      show 2 * j / 2 = j by omega, ite_eq_right (by omega : ¬ 17 * j + 8 = l0Lc z), add_zero]
+    have hhi : l0V z b pr (2 * j + 1) 0 = if j < l0Hs z then b + l0N z + 4 * j + 1 else pr := by
+      unfold l0V
+      rw [ite_eq_left (show (2 * j + 1) % 2 = 1 ∧ 0 = 0 by omega), show (2 * j + 1) / 2 = j by omega]
+    rw [getD_l0Pad hz _ hcs (by omega), getD_l0Cs, ite_eq_left hj1, byteCell_01, hhi,
+      ite_eq_right (show ¬ 17 * j + 8 = l0Lc z by omega), add_zero, l0V,
+      ite_eq_right (show ¬ (2 * j % 2 = 1 ∧ 8 = 0) by omega), show 2 * j / 2 = j by omega,
+      show 17 * (2 * j) / 2 + 8 = 17 * j + 8 by omega]
     by_cases hjs : j < l0Hs z
     · -- two lanes, their halves hinted
       have := halves_sum (rd := rd) (n := l0Hs z) (pk := (b + ·)) (h := b + l0N z) (fun a ha ↦ hP a (by
         unfold l0PrepT; exact List.mem_append_left _ (List.mem_append_right _ ha))) hjs
-      rw [ite_eq_left (by omega), ite_eq_left hjs, this, ite_eq_right (by omega), add_zero]
+      rw [ite_eq_left (show 2 * j % 2 = 0 ∧ 8 = 8 ∧ j < l0Hs z by omega), ite_eq_left hjs, this,
+        ite_eq_right (show ¬ 17 * j + 8 = l0Lanes z / 2 by omega), add_zero]
     · -- one lane, the padding the other half
       have hl : l0Low z = true := by
         cases h : l0Low z
         · have := hlow' h; omega
         · rfl
       obtain ⟨h1, h2⟩ := hlow hl
-      rw [ite_eq_right (by omega), ite_eq_right hjs, ite_eq_right (fun h ↦ h.2.2 hl), ite_eq_left (by omega),
-        ite_eq_left (by omega), ite_eq_right (by omega), hpad, word_y, show word 1 0 = 1 from rfl, mul_one,
-        show 17 * (2 * j) / 2 + 8 = 17 * j + 8 by omega]
+      rw [ite_eq_right (show ¬ (2 * j % 2 = 0 ∧ 8 = 8 ∧ j < l0Hs z) by omega), ite_eq_right hjs,
+        ite_eq_right (show ¬ (17 * j + 8 + 1 = l0N z ∧ l0Lanes z % 2 = 1 ∧ ¬ l0Low z = true) from
+          fun h ↦ h.2.2 hl), ite_eq_left hj1, ite_eq_left (show 17 * j + 8 = l0Lanes z / 2 by omega),
+        ite_eq_right (show ¬ l0Lanes z % 2 = 0 by omega), hpad, word_y, show word 1 0 = 1 from rfl, mul_one]
 
 /-! ## The leaf hash's blocks -/
 
@@ -485,7 +502,7 @@ theorem l0Leaf_tops {z b pr kL : ℕ} (hz : z < zeroLanesCap) (hP : ∀ a, Stmt.
     (hzr : ∀ i < 4, σ (.n (pr + 1 + i)) = 0) :
     (∀ m < l0N z, (σ (.n (b + m))).limb 2 = 0) ∧
       (l0Lanes z % 2 = 1 → (σ (.n (b + l0N z - 1))).limb 1 = 0) := by
-  obtain ⟨-, -, -, hle, -, -, -⟩ := l0_shape z hz
+  obtain ⟨hB2, -, -, hle, -, -, -⟩ := l0_shape z hz
   have hlc : l0Lc z = 17 * (l0Bk z - 1) / 2 + 8 := rfl
   refine ⟨fun m hm ↦ ?_, fun hodd ↦ ?_⟩
   · have key := chain_tops (fl := l0Flags z) (is := fun k ↦ (l0Ins z b pr kL k).map σ)
@@ -744,7 +761,7 @@ theorem l0RowOk_of {z w D : ℕ} (hz : z < zeroLanesCap) {eqw : V} {b pr kL : �
     (hD : ∀ a, Stmt.atom a ∈ l0FoldT z w b D → a.Holds rd σ) :
     L0RowOk rd z (σ eqw) (l0Row z b σ) (σ (.n (l0Dig z kL))) (σ (.n (l0Dig z kL + 1)))
       (σ (.n (l0Val z D))) := by
-  obtain ⟨htop, hodd⟩ := l0Leaf_tops hz hP hL hpad
+  obtain ⟨htop, hodd⟩ := l0Leaf_tops hz hP hL hpad hzr
   refine ⟨length_l0Row z b σ, l0Leaf_sound hz hP hL hpad hzr, fun _ hal hE ↦ ?_⟩
   exact l0Fold_sound hz hD ((length_l0Row z b σ).trans_le (l0Lanes_le_two_mul_l0N z))
     (fun c hc ↦ (rowCell_l0Row hc (htop c hc) hodd).symm) hal (l0Load_sound hW hal hE)
