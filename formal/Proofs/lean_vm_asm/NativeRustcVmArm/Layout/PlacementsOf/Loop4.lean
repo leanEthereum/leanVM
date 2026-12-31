@@ -1,14 +1,14 @@
 module
 
-public import NativeRustcVmArm.Layout.PlacementsOf.Turn3
+public import NativeRustcVmArm.Layout.PlacementsOf.Loop3
 
 /-!
-# `placements_of`: the stacked columns' sizes summed (`b28` to `b32`)
+# `placements_of`: the stacked columns' sizes summed (`b20` to `b23`)
 
-After the third loop, `b28` takes the stack's log-size `max(16, total_log)` into X8, `8 n` into
-X10, the sum `0` into X9 and `block_sizes` into X11 (`to4`, `I4 m0 0`). At `.L23` (`I4 m0 j`) the
-sizes `2^κ` of the first `j` stacked columns are summed in X9 (`psum`); a turn (`turn4`: `b29`,
-`b30`, `b31`) adds the `j`th, and `loop4` all `106`, to `.L26` (`b33`).
+After the third loop, `b20` takes the stack's log-size `max(16, total_log)` into X8, `8 n` into
+X10, the sum `0` into X9 and `block_sizes` into X11 (`to4`, `I4 m0 0`). At `.L16` (`I4 m0 j`) the
+sizes `2^κ` of the first `j` stacked columns are summed in X9 (`psum`); a turn (`turn4`: `b21`,
+`b22`, `b23`) adds the `j`th, and `loop4` all `106`, to `.L19` (`b25`).
 -/
 
 namespace NativeRustcVmArm.Layout.PlacementsOf
@@ -25,7 +25,7 @@ open NativeRustcVm.Layout.PlacementsOf
 section
 variable [Labels]
 
-/-- **The fourth loop** at `.L23`: the sizes of the first `j` stacked columns summed. -/
+/-- **The fourth loop** at `.L16`: the sizes of the first `j` stacked columns summed. -/
 structure I4 (m0 : MachineData) (j : Nat) (st : MachineData) : Prop where
   body : Bd m0 st
   le : j ≤ 106
@@ -44,6 +44,20 @@ end
 end
 
 public section
+
+/-- `lslv`'s value without overflow. -/
+theorem shl_toNat {x y : BitVec 64} {a b : Nat} (hx : x.toNat = a) (hy : y.toNat = b)
+    (hb : b < 64) (hlt : a * 2 ^ b < 2 ^ 64) :
+    (x <<< (y.toNat % RegWidth.W64.bits)).toNat = a * 2 ^ b := by
+  rw [show y.toNat % RegWidth.W64.bits = b from by rw [hy]; exact Nat.mod_eq_of_lt hb,
+    BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, hx]
+  exact Nat.mod_eq_of_lt hlt
+
+/-- `adds` without a carry. -/
+theorem carry_ok {x y : BitVec 64} (h : x.toNat + y.toNat < 2 ^ 64) :
+    (!(BitVec.unsigned (x + y) != BitVec.unsigned x + BitVec.unsigned y)) = true := by
+  simp only [BitVec.unsigned, BitVec.toNat_add, Nat.mod_eq_of_lt h, Int.natCast_add,
+    bne_self_eq_false, Bool.not_false]
 
 /-- `~(-1 << s)`, the mask of `s` ones. -/
 theorem mask_toNat (s : Nat) (hs : s < 64) :
@@ -82,12 +96,12 @@ theorem I4.mono [Labels] {m0 st st' : MachineData} {j : Nat} (h : I4 m0 j st) (h
 
 variable [Host] {k : Nat}
 
-/-- **`b28`**: the stack's log-size, the sum's start; at `.L23`. -/
+/-- **`b20`**: the stack's log-size, the sum's start; at `.L16`. -/
 theorem to4 (hp : Placed code k) {m0 : MachineData} {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b28Offset)) (hI : I3 m0 208 st.data) :
+    (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b20Offset)) (hI : I3 m0 208 st.data) :
     Eventually (step1 Host.exe)
-      (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b29Offset) ∧ I4 m0 0 s.data) st := by
-  refine regs_step (infix_of b28_in_code (by simp [b28]) hp) run_b28 (rk run_b28) hI.body hpc
+      (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset) ∧ I4 m0 0 s.data) st := by
+  refine regs_step (infix_of b20_in_code (by simp [b20]) hp) run_b20 (rk run_b20) hI.body hpc
     fun st1 hm1 hpc1 hb1 hd1 hr1 ↦ ?_
   have g8 := hm1.regs .X8 _ rfl
   have g9 := hm1.regs .X9 _ rfl
@@ -109,7 +123,7 @@ theorem to4 (hp : Placed code k) {m0 : MachineData} {st : MachineState}
   rw [e23, ofNat_ult' hL64 (by decide), ofNat_beq' hL64 (by decide)] at g8
   rw [e21] at g10
   simp only [PcOk] at hpc1
-  refine .done _ ⟨pc_of hpc1 (show k + NativeRustcVmArm.Vm.PlacementsOf.b28Offset + b28.length = k + NativeRustcVmArm.Vm.PlacementsOf.b29Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b28_next]),
+  refine .done _ ⟨pc_of hpc1 (show k + NativeRustcVmArm.Vm.PlacementsOf.b20Offset + b20.length = k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b20_next]),
     hb1, by omega, ?_, ?_, ?_, ?_, ?_, ?_, hd1 ▸ hI.sizes, hd1 ▸ hI.pl⟩
   · show (st1.data.regs.getXReg .X10).toBitVec.toNat = _
     rw [g10]; decide
@@ -133,16 +147,16 @@ theorem to4 (hp : Placed code k) {m0 : MachineData} {st : MachineState}
   · rw [show st1.data.regs.X19 = st.data.regs.X19 from hr1 .X19 rfl]; exact hI.x19
 
 
-/-- **A turn** of the fourth loop from `.L23`: the `j`th size added, or out at `.L26`. -/
+/-- **A turn** of the fourth loop from `.L16`: the `j`th size added, or out at `.L19`. -/
 theorem turn4 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {j : Nat}
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b29Offset))
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset))
     (hI : I4 m0 j st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ (j < 106 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b29Offset) ∧
-      I4 m0 (j + 1) s.data) ∨ (j = 106 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b33Offset) ∧
+    Eventually (step1 Host.exe) (fun s ↦ (j < 106 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset) ∧
+      I4 m0 (j + 1) s.data) ∨ (j = 106 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b25Offset) ∧
       I4 m0 106 s.data)) st := by
   have hle := hI.le
-  -- `b29`: the end?
-  refine regs_step (infix_of b29_in_code (by simp [b29]) hp) run_b29 (rk run_b29) hI.body hpc
+  -- `b21`: the end?
+  refine regs_step (infix_of b21_in_code (by simp [b21]) hp) run_b21 (rk run_b21) hI.body hpc
     fun st1 hm1 hpc1 hb1 hd1 hr1 ↦ ?_
   have hI1 := hI.mono hb1 hd1 (regs_of hr1 _ rfl)
   have e10 : (Env.ofMachine st.data []).regs .X10 = BitVec.ofNat 64 (8 * (106 - j)) := by
@@ -155,20 +169,20 @@ theorem turn4 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {j : Nat}
   obtain ⟨f1, t1⟩ := Arrays.pc_cond hpc1
   by_cases hj : j = 106
   · subst hj
-    exact .done _ (.inr ⟨rfl, (f1 (by decide)).trans (hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.b33Offset) NativeRustcVmArm.Vm.PlacementsOf.label_26_at), hI1⟩)
-  have hpc2 := pc_of (t1 (by simp; omega)) (show k + NativeRustcVmArm.Vm.PlacementsOf.b29Offset + b29.length = k + NativeRustcVmArm.Vm.PlacementsOf.b30Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b29_next])
-  -- `b30`: the size
+    exact .done _ (.inr ⟨rfl, (f1 (by decide)).trans (hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.b25Offset) NativeRustcVmArm.Vm.PlacementsOf.label_19_at), hI1⟩)
+  have hpc2 := pc_of (t1 (by simp; omega)) (show k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset + b21.length = k + NativeRustcVmArm.Vm.PlacementsOf.b22Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b21_next])
+  -- `b22`: the size
   have hjl : j < blockList.length := by rw [blockList_length]; omega
   have hb1' := hI1.body
   have f0 := frame_readable hF hb1' (o := 848 + 8 * j) (n := 8) (by omega)
   have hwf := Arrays.wf_one f0.1 f0.2
-  have hm : Match (Env.ofMachine st1.data [(fb m0 + BitVec.ofNat 64 (848 + 8 * j), 8)]) l30S
+  have hm : Match (Env.ofMachine st1.data [(fb m0 + BitVec.ofNat 64 (848 + 8 * j), 8)]) l22S
       st1.data :=
     match_ofMachine ⟨rfl, nofun, trivial⟩ rfl ⟨by
       show _ = (fb m0 + BitVec.ofNat 64 (848 + 8 * j)) + BitVec.ofInt 64 0
       rw [Layout.ofInt_zero, BitVec.add_zero]; exact hI1.x11, trivial⟩ trivial trivial trivial
-  refine exec_at (infix_of b30_in_code (by simp [b30]) hp) run_b30 hwf hpc2 hm fun st2 hm2 hpc3 ↦ ?_
-  have hb2 : Bd m0 st2.data := hb1'.of_block hm hm2 hwf rfl (Arrays.after_eq run_b30 ▸ b30_keep)
+  refine exec_at (infix_of b22_in_code (by simp [b22]) hp) run_b22 hwf hpc2 hm fun st2 hm2 hpc3 ↦ ?_
+  have hb2 : Bd m0 st2.data := hb1'.of_block hm hm2 hwf rfl (Arrays.after_eq run_b22 ▸ b22_keep)
   have hd2 : st2.data.dmem = st1.data.dmem := hm2.dmem_eq hwf rfl
   have e2 := Arrays.regs_eq_of hm hm2 [.X8, .X9, .X10, .X12, .X19] rfl
   have hκ := hF.κ_le (lt_of_mem_blockList (List.getElem_mem hjl))
@@ -185,9 +199,9 @@ theorem turn4 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {j : Nat}
   rw [hld, ofNat_ult' (by omega) (by decide)] at hpc3
   have hpc4 := pc_of ((Arrays.pc_cond hpc3).2 (by
       simp only [Bool.not_eq_true', decide_eq_false_iff_not, not_not]; omega))
-    (show k + NativeRustcVmArm.Vm.PlacementsOf.b30Offset + b30.length = k + NativeRustcVmArm.Vm.PlacementsOf.b31Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b30_next])
-  -- `b31`: the sum
-  refine regs_step (infix_of b31_in_code (by simp [b31]) hp) run_b31 (rk run_b31) hb2 hpc4
+    (show k + NativeRustcVmArm.Vm.PlacementsOf.b22Offset + b22.length = k + NativeRustcVmArm.Vm.PlacementsOf.b23Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b22_next])
+  -- `b23`: the sum
+  refine regs_step (infix_of b23_in_code (by simp [b23]) hp) run_b23 (rk run_b23) hb2 hpc4
     fun st3 hm3 hpc5 hb3 hd3 hr3 ↦ ?_
   have g9 := hm3.regs .X9 _ rfl
   have g10 := hm3.regs .X10 _ rfl
@@ -216,7 +230,7 @@ theorem turn4 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {j : Nat}
       ((Env.ofMachine st2.data []).regs .X9).toNat < 2 ^ 64 := by rw [hsh, v9]; omega
   simp only [PcOk] at hpc5
   sym_simp at hpc5
-  have hpc6 := ((Arrays.pc_cond hpc5).1 (carry_ok hsum)).trans (hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.b29Offset) NativeRustcVmArm.Vm.PlacementsOf.label_23_at)
+  have hpc6 := ((Arrays.pc_cond hpc5).1 (carry_ok hsum)).trans (hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.b21Offset) NativeRustcVmArm.Vm.PlacementsOf.label_16_at)
   refine .done _ (.inl ⟨by omega, hpc6, hb3, by omega, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩)
   · show (st3.data.regs.getXReg .X10).toBitVec.toNat = _
     rw [g10]
@@ -243,13 +257,13 @@ theorem turn4 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {j : Nat}
   · rw [hd3, hd2]; exact hI1.sizes
   · rw [hd3, hd2]; exact hI1.pl
 
-/-- **The fourth loop**, from `.L23` to `.L26` with every stacked column's size summed. -/
+/-- **The fourth loop**, from `.L16` to `.L19` with every stacked column's size summed. -/
 theorem loop4 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {j : Nat}
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b29Offset))
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset))
     (hI : I4 m0 j st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b33Offset) ∧
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b25Offset) ∧
       I4 m0 106 s.data) st := by
-  refine Sym.loop (fun n s ↦ ∃ j, 107 - j = n ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b29Offset) ∧
+  refine Sym.loop (fun n s ↦ ∃ j, 107 - j = n ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset) ∧
       I4 m0 j s.data) (fun n s ⟨j, hn, hpc, hI⟩ ↦ ?_) ⟨j, rfl, hpc, hI⟩
   refine Eventually.mono (turn4 hp hF hpc hI) fun s h ↦ ?_
   rcases h with ⟨hlt, hpc', hI'⟩ | ⟨_, hpc', hI'⟩
@@ -257,18 +271,18 @@ theorem loop4 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {j : Nat}
   · exact Or.inl ⟨hpc', hI'⟩
 
 
-/-- **`b33` to `b35` and the epilogue**: the lanes `(placed + 2^shift - 1) >> shift`, the result
+/-- **`b25` to `b27` and the epilogue**: the lanes `(placed + 2^shift - 1) >> shift`, the result
 `Some((stack_log, lanes))` stored, the placements the model's. -/
 theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b33Offset)) (hI : I4 m0 106 st.data) :
+    (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b25Offset)) (hI : I4 m0 106 st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf m0 ∧ PlacementsOfPost m0 s.data) st := by
   have hk36 : ∀ c < 208, κ m0 c ≤ 36 := fun _ hc ↦ hF.κ_le hc
   have hL44 := log2Ceil_sumF_le hk36
   have hsF := sumF_le (κ m0) 0 hk36
   set L := log2Ceil (sumF (κ m0) 0) with hL
   set sl := max 16 L with hsl
-  -- `b33`: the shift
-  refine regs_step (infix_of b33_in_code (by simp [b33]) hp) run_b33 (rk run_b33) hI.body hpc
+  -- `b25`: the shift
+  refine regs_step (infix_of b25_in_code (by simp [b25]) hp) run_b25 (rk run_b25) hI.body hpc
     fun st1 hm1 hpc1 hb1 hd1 hr1 ↦ ?_
   have e8 : (Env.ofMachine st.data []).regs .X8 = BitVec.ofNat 64 sl := by
     apply BitVec.eq_of_toNat_eq
@@ -286,14 +300,14 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
   rw [e8] at hpc1
   simp only [esub, ofNat_ult' (show sl - 6 < 2 ^ 64 by omega) (show 64 < 2 ^ 64 by decide)] at hpc1
   have hpc2 := pc_of ((Arrays.pc_cond hpc1).2 (by simp; omega))
-    (show k + NativeRustcVmArm.Vm.PlacementsOf.b33Offset + b33.length = k + NativeRustcVmArm.Vm.PlacementsOf.b34Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b33_next])
+    (show k + NativeRustcVmArm.Vm.PlacementsOf.b25Offset + b25.length = k + NativeRustcVmArm.Vm.PlacementsOf.b26Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b25_next])
   have x10 : st1.data.regs.X10.toNat = sl - 6 := by
     show (st1.data.regs.getXReg .X10).toBitVec.toNat = _
     rw [g10, esub]
     simp
     omega
-  -- `b34`: the sum rounded up
-  refine regs_step (infix_of b34_in_code (by simp [b34]) hp) run_b34 (rk run_b34) hb1 hpc2
+  -- `b26`: the sum rounded up
+  refine regs_step (infix_of b26_in_code (by simp [b26]) hp) run_b26 (rk run_b26) hb1 hpc2
     fun st2 hm2 hpc3 hb2 hd2 hr2 ↦ ?_
   have v10 : ((Env.ofMachine st1.data []).regs .X10).toNat = sl - 6 := x10
   have v9 : ((Env.ofMachine st1.data []).regs .X9).toNat = sumF (κ m0) 0 := by
@@ -315,11 +329,11 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
   simp only [PcOk] at hpc3
   sym_simp at hpc3
   have hpc4 := pc_of ((Arrays.pc_cond hpc3).2 (by simpa using carry_ok hsum))
-    (show k + NativeRustcVmArm.Vm.PlacementsOf.b34Offset + b34.length = k + NativeRustcVmArm.Vm.PlacementsOf.b35Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b34_next])
+    (show k + NativeRustcVmArm.Vm.PlacementsOf.b26Offset + b26.length = k + NativeRustcVmArm.Vm.PlacementsOf.b27Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b26_next])
   have x9 : st2.data.regs.X9.toNat = sumF (κ m0) 0 + (2 ^ (sl - 6) - 1) := by
     show (st2.data.regs.getXReg .X9).toBitVec.toNat = _
     rw [g9, BitVec.toNat_add, Nat.mod_eq_of_lt hsum, v9, hmask]
-  -- `b35`: the result
+  -- `b27`: the result
   have hb2' := hb2.loose
   have hwf := Arrays.wf_one (m := st2.data) (fun i hi ↦ hb2.kept _ (hF.orr.1 i hi)) hF.orr.2
   have x19 : st2.data.regs.X19 = m0.regs.X0 := by
@@ -330,9 +344,9 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
       show _ = oo m0 + BitVec.ofInt 64 0
       rw [Layout.ofInt_zero, BitVec.add_zero]; exact congrArg UInt64.toBitVec x19, trivial⟩
       trivial trivial trivial
-  refine exec_at (infix_of b35_in_code (by simp [b35]) hp) run_b35 hwf hpc4 hm
+  refine exec_at (infix_of b27_in_code (by simp [b27]) hp) run_b27 hwf hpc4 hm
     fun st3 hm3 hpc5 ↦ ?_
-  obtain ⟨k35, w35, f0, f8, f16⟩ := Arrays.after_eq run_b35 ▸ b35_facts
+  obtain ⟨k35, w35, f0, f8, f16⟩ := Arrays.after_eq run_b27 ▸ b27_facts
   have hb3 := Arrays.Body.of_write hb2' hF.stack hm hm3 hwf (fun p _ ↦ BitVec.isLt _) k35 w35
     hF.oo_off (by decide) slots_le
   have hs3 := Layout.same_of_region hm3 hwf (r := 0) (b := oo m0) (sz := placementsRetBytes) rfl w35
@@ -341,7 +355,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
   have n16 := Layout.Match.wordAt_write hm3 (r := 0) (o := 16) rfl (by decide) f16
   rw [addr_add_zero] at n0
   simp only [PcOk] at hpc5
-  refine Eventually.mono (epi hp hF (hpc5.trans (hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.b37Offset) NativeRustcVmArm.Vm.PlacementsOf.label_30_at)) hb3)
+  refine Eventually.mono (epi hp hF (hpc5.trans (hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.b29Offset) NativeRustcVmArm.Vm.PlacementsOf.label_23_at)) hb3)
     fun s ⟨hs1, hsv, hsd⟩ ↦ ⟨hs1, ?_⟩
   have hsz : (natsOf m0 m0.regs.X1 columnCountW).size = 208 := by simp [natsOf, columnCountW]
   obtain ⟨r2, r1s, r1⟩ := NativeVm.Math.Layout.placementsOf_spec _ hsz

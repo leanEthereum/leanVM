@@ -335,18 +335,18 @@ theorem Bd.loose {m0 st : MachineData} (hb : Bd m0 st) :
     Body m0 4288 SS slots 0 (2 ^ 64) st :=
   ⟨hb.sp, hb.frame, hb.regs, fun _ h ↦ absurd (.inl (BitVec.isLt _)) h, hb.kept⟩
 
-/-- **The epilogue** `b37`: the frame popped. -/
+/-- **The epilogue** `b29`: the frame popped. -/
 theorem epi (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b37Offset))
+    (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b29Offset))
     (hb : Body m0 4288 SS slots 0 (2 ^ 64) st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf m0 ∧ Saved m0 s.data ∧
       s.data.dmem = st.data.dmem) st := by
   obtain ⟨hwf, hm⟩ := hb.exit_match hF.stack (by decide) (by decide)
-  refine exec_at (infix_of b37_in_code (by simp [b37]) hp) run_b37 hwf hpc hm
+  refine exec_at (infix_of b29_in_code (by simp [b29]) hp) run_b29 hwf hpc hm
     fun st' hm' hpc' ↦ .done _ ?_
   obtain ⟨hsaved, hx30, hdm⟩ := hb.saved hm' hwf
-    (List.mem_map.mpr ⟨(4216, .X30), by simp [slots], rfl⟩)
-    (Arrays.after_eq run_b37 ▸ b37_restores).1 (Arrays.after_eq run_b37 ▸ b37_restores).2
+    (List.mem_map.mpr ⟨(4224, .X30), by simp [slots], rfl⟩)
+    (Arrays.after_eq run_b29 ▸ b29_restores).1 (Arrays.after_eq run_b29 ▸ b29_restores).2
   refine ⟨?_, hsaved, hdm⟩
   simp only [PcOk] at hpc'
   rw [hpc']
