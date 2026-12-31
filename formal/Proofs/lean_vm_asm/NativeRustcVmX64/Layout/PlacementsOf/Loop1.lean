@@ -29,12 +29,12 @@ variable [Labels]
 /-- **The first loop**: the stacked columns below `c` gathered, in the turn at column `p`. -/
 structure I1 (m0 : MachineData) (c p : Nat) (d : MachineData) : Prop where
   b : B m0 8 d
-  le : c ≤ 260
+  le : c ≤ 262
   pc : p ≤ c
   cp : c ≤ p + 2
   even : p % 2 = 0
   rcx : (reg d .rcx).toNat = p + 1
-  rax : (reg d .rax).toNat = 2080 - 8 * p
+  rax : (reg d .rax).toNat = 2096 - 8 * p
   r14 : (reg d .r14).toNat = (below c).length
   rbx : reg d .rbx = oo m0
   rbp : reg d .rbp = rodataAddr .keccakVirtual
@@ -75,7 +75,7 @@ theorem I1.of {c p : Nat} {d d' : MachineData} (h : I1 m0 c p d) (hb : B m0 8 d'
   sizes := by rw [hd]; exact h.sizes
 
 /-- A column not stacked leaves the stacked columns. -/
-theorem I1.skip {c p : Nat} {d : MachineData} (h : I1 m0 c p d) (hc : c < 260) (hp : c < p + 2)
+theorem I1.skip {c p : Nat} {d : MachineData} (h : I1 m0 c p d) (hc : c < 262) (hp : c < p + 2)
     (hn : isBlockF c = false) : I1 m0 (c + 1) p d := by
   have e : below (c + 1) = below c := by rw [below_succ, hn]; simp
   exact ⟨h.b, by omega, by have := h.pc; omega, by omega, h.even, h.rcx, h.rax, e ▸ h.r14, h.rbx,
@@ -84,7 +84,7 @@ theorem I1.skip {c p : Nat} {d : MachineData} (h : I1 m0 c p d) (hc : c < 260) (
 /-- **`memset` on a part of the frame**: its precondition. -/
 theorem memset_pre (hF : Facts m0) {d : MachineData} (hb : B m0 0 d) {o n : Nat}
     (hrdi : reg d .rdi = off (fb m0) o) (hrdx : (reg d .rdx).toNat = n) (h8 : 8 ≤ o)
-    (hon : o + n ≤ 4448) : MemsetPre d := by
+    (hon : o + n ≤ 4464) : MemsetPre d := by
   have hsp := hb.rsp0
   have hp := hF.part (o := o) (l := n) hb (by omega)
   unfold MemsetPre
@@ -97,11 +97,11 @@ theorem memset_pre (hF : Facts m0) {d : MachineData} (hb : B m0 0 d) {o n : Nat}
 /-- **`memset` on a part of the frame**: the body after it. -/
 theorem memset_post (hF : Facts m0) {d d' : MachineData} (hb : B m0 0 d) {o n : Nat}
     (hrdi : reg d .rdi = off (fb m0) o) (hrdx : (reg d .rdx).toNat = n)
-    (hon : o + n ≤ 4448) (hpost : MemsetPost d d') (hrsp : rspOf d' = rspOf d + 8#64) :
+    (hon : o + n ≤ 4464) (hpost : MemsetPost d d') (hrsp : rspOf d' = rspOf d + 8#64) :
     B m0 8 d' := by
   obtain ⟨-, -, hso, hsv⟩ := hpost
   rw [show reg d .rdi = off (fb m0) o from hrdi, show (reg d .rdx).toNat = n from hrdx] at hso
-  have hnot : ∀ j, 4448 ≤ j → j < 4504 → ¬ NativeRustcVm.InRange (off (fb m0) o) n
+  have hnot : ∀ j, 4464 ≤ j → j < 4520 → ¬ NativeRustcVm.InRange (off (fb m0) o) n
       (off (fb m0) j) := fun j h1 h2 h ↦ by
     rw [inRange_off_iff (by omega) (by omega)] at h; omega
   exact hb.call hsv hrsp hso
@@ -121,13 +121,13 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
       ⟨m0, Labels.label NativeRustcVmX64.Vm.PlacementsOf.entryLabel⟩ := by
   rw [show Labels.label NativeRustcVmX64.Vm.PlacementsOf.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b0Offset) from hp.label NativeRustcVmX64.Vm.PlacementsOf.entry_at]
   have hslot := hF.got.1 "memset" (by simp)
-  have hwf0 : (frameEnv m0 m0 4496 [(gotAddr "memset", 8)] (fun _ ↦ 0)
+  have hwf0 : (frameEnv m0 m0 4512 [(gotAddr "memset", 8)] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b0Offset + b0.length)).toBitVec).WF :=
     frame_wf ⟨frame_mapped hF.stack (by decide), frame_noWrap hF.stack (by decide)⟩
       (by intro x hx; simp only [List.mem_singleton] at hx; subst x
           exact ⟨hF.got.mapped (by simp), hslot.2.1⟩)
       (List.pairwise_pair.mpr (apart_frame hslot.2.2.1 hF.stack.1 (by decide)).symm)
-  have hm0 : Match (frameEnv m0 m0 4496 [(gotAddr "memset", 8)] (fun _ ↦ 0)
+  have hm0 : Match (frameEnv m0 m0 4512 [(gotAddr "memset", 8)] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b0Offset + b0.length)).toBitVec)
       entryS m0 := by
     apply Match.withKnownBytes
@@ -152,7 +152,7 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
   have hwf1 := fr_wf0 (vars := fun _ ↦ 0)
     (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b1Offset + b1.length)).toBitVec)
     hb2 hF.stack (by decide)
-  have hmCached : Match (frameEnv m0 st2.data 4496 [] (fun _ ↦ 0)
+  have hmCached : Match (frameEnv m0 st2.data 4512 [] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b1Offset + b1.length)).toBitVec)
       cachedS st2.data :=
     match_ofMachine ⟨rfl, trivial⟩

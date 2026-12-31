@@ -31,28 +31,28 @@ end
 
 public section
 
-theorem wordCount : keccakInputWords = 99 := rfl
+theorem wordCount : keccakInputWords = 100 := rfl
 
-private theorem shapes : ∀ v : Fin 99,
+private theorem shapes : ∀ v : Fin 100,
     inputWordWindows v = if splitWord v then [firstWin v, secondWin v] else [firstWin v] := by
   decide +kernel
 
-theorem first_fits {v : Nat} (hv : v < 99) :
+theorem first_fits {v : Nat} (hv : v < 100) :
     (firstWin v).slot < 64 ∧ 0 < (firstWin v).len ∧
       (firstWin v).fromBit + (firstWin v).len ≤ 64 ∧ (firstWin v).toBit + (firstWin v).len ≤ 64 := by
-  have h : ∀ v : Fin 99, (firstWin v).slot < 64 ∧ 0 < (firstWin v).len ∧
+  have h : ∀ v : Fin 100, (firstWin v).slot < 64 ∧ 0 < (firstWin v).len ∧
       (firstWin v).fromBit + (firstWin v).len ≤ 64 ∧ (firstWin v).toBit + (firstWin v).len ≤ 64 := by
     decide +kernel
   exact h ⟨v, hv⟩
 
-theorem second_fits {v : Nat} (hv : v < 99) (hs : splitWord v) :
+theorem second_fits {v : Nat} (hv : v < 100) (hs : splitWord v) :
     (secondWin v).slot < 64 ∧ 0 < (secondWin v).len ∧ (secondWin v).fromBit = 0 ∧
       (secondWin v).toBit + (secondWin v).len ≤ 64 := by
-  have h : ∀ v : Fin 99, splitWord v → (secondWin v).slot < 64 ∧ 0 < (secondWin v).len ∧
+  have h : ∀ v : Fin 100, splitWord v → (secondWin v).slot < 64 ∧ 0 < (secondWin v).len ∧
       (secondWin v).fromBit = 0 ∧ (secondWin v).toBit + (secondWin v).len ≤ 64 := by decide +kernel
   exact h ⟨v, hv⟩ hs
 
-theorem prefix_succ (gamma : EW) (iw weights row : Array EW) {v : Nat} (hv : v < 99) :
+theorem prefix_succ (gamma : EW) (iw weights row : Array EW) {v : Nat} (hv : v < 100) :
     wordPrefix gamma iw weights row (v + 1) =
       let lo := window (wordPrefix gamma iw weights row v) (firstWin v) (scale gamma iw weights v (firstWin v))
       if splitWord v then window lo (secondWin v) (scale gamma iw weights v (secondWin v)) else lo := by
@@ -63,15 +63,15 @@ theorem prefix_succ (gamma : EW) (iw weights row : Array EW) {v : Nat} (hv : v <
 private def record (v : Nat) : List UInt64 :=
   Data.windowWords (firstWin v) ++ Data.windowWords (secondWin v)
 
-private theorem tableWords : Data.keccakInputWindows.length = 792 := by decide +kernel
+private theorem tableWords : Data.keccakInputWindows.length = 800 := by decide +kernel
 
-theorem tableBytes : (Data.Item.bytes .keccakInputWindows).length = 6336 := by decide +kernel
+theorem tableBytes : (Data.Item.bytes .keccakInputWindows).length = 6400 := by decide +kernel
 
-private theorem record_exact : ∀ (v : Fin 99) (j : Fin 8),
+private theorem record_exact : ∀ (v : Fin 100) (j : Fin 8),
     Data.keccakInputWindows.getD (8 * v.val + j.val) 0 = (record v).getD j 0 := by
   decide +kernel
 
-private theorem record_word [Labels] {d : DataMem} {v j : Nat} (hv : v < 99) (hj : j < 8)
+private theorem record_word [Labels] {d : DataMem} {v j : Nat} (hv : v < 100) (hj : j < 8)
     (h : NativeRustcVm.BytesAt d inputWindowsAddr (Data.Item.bytes .keccakInputWindows)) :
     WordAt d (off (recordAddr v) (8 * j)) ((record v).getD j 0) := by
   have hj' : 8 * v + j < Data.keccakInputWindows.length := by rw [tableWords]; omega
@@ -84,7 +84,7 @@ private theorem record_word [Labels] {d : DataMem} {v j : Nat} (hv : v < 99) (hj
   rwa [show 8 * (8 * v + j) = 64 * v + 8 * j by omega, ← addr_add_add] at he
 
 /-- The first window descriptor's four words. -/
-theorem record_first [Labels] {d : DataMem} {v : Nat} (hv : v < 99)
+theorem record_first [Labels] {d : DataMem} {v : Nat} (hv : v < 100)
     (h : NativeRustcVm.BytesAt d inputWindowsAddr (Data.Item.bytes .keccakInputWindows)) :
     WordAt d (recordAddr v) (firstWin v).slot.toUInt64 ∧
     WordAt d (off (recordAddr v) 8) (firstWin v).fromBit.toUInt64 ∧
@@ -96,7 +96,7 @@ theorem record_first [Labels] {d : DataMem} {v : Nat} (hv : v < 99)
     record_word hv (j := 3) (by decide) h⟩
 
 /-- The second descriptor's length is zero for a word with one window. -/
-theorem record_second [Labels] {d : DataMem} {v : Nat} (hv : v < 99)
+theorem record_second [Labels] {d : DataMem} {v : Nat} (hv : v < 100)
     (h : NativeRustcVm.BytesAt d inputWindowsAddr (Data.Item.bytes .keccakInputWindows)) :
     WordAt d (off (recordAddr v) 32) (secondWin v).slot.toUInt64 ∧
     WordAt d (off (recordAddr v) 40) (secondWin v).fromBit.toUInt64 ∧

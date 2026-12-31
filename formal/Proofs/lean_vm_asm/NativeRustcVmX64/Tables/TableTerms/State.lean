@@ -44,10 +44,10 @@ abbrev wA (m0 : MachineData) : BitVec 64 := stackArg m0 1
 abbrev ev (m0 : MachineData) : BitVec 64 := stackArg m0 2
 
 /-- Table `i`'s evaluations' entry. -/
-def evi (m0 : MachineData) (i : Nat) : BitVec 64 := ev m0 + BitVec.ofNat 64 (5272 * i)
+def evi (m0 : MachineData) (i : Nat) : BitVec 64 := ev m0 + BitVec.ofNat 64 (5320 * i)
 
 /-- Table `i`'s three forms. -/
-def fR (m0 : MachineData) (i : Nat) : BitVec 64 := fA m0 + BitVec.ofNat 64 (60888 * i)
+def fR (m0 : MachineData) (i : Nat) : BitVec 64 := fA m0 + BitVec.ofNat 64 (65016 * i)
 
 /-- The outputs: `out`, the `TState`, the evaluations' entries. -/
 def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
@@ -106,7 +106,7 @@ the entries before it `o`. -/
 structure It (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (o : Array (Array EW × Array EW))
     (xs : Array EW) (s' : TState) (d : MachineData) : Prop where
   ts : TStateAt d.dmem (tA m0) a s'
-  vals : NativeRustcVm.BufEWAt d.dmem (evi m0 i + BitVec.ofNat 64 728) 189 xs.toList
+  vals : NativeRustcVm.BufEWAt d.dmem (evi m0 i + BitVec.ofNat 64 728) 191 xs.toList
   evs : ∀ j (h : j < o.size), TableEvalAt d.dmem (evi m0 j) o[j]
   osz : o.size = i
 
@@ -120,7 +120,7 @@ structure Head (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (fo
   fw : FW m0 d (cws m0 ++ walks m0 i)
   rsi : reg d .rsi = BitVec.ofNat 64 (32 * i)
   r13 : reg d .r13 = evi m0 i
-  rbx : reg d .rbx = fR m0 i + 40600#64
+  rbx : reg d .rbx = fR m0 i + 43352#64
   rdi : reg d .rdi = acc.1.c0.toBitVec
   rdx : reg d .rdx = acc.1.c1.toBitVec
   rcx : reg d .rcx = acc.1.c2.toBitVec

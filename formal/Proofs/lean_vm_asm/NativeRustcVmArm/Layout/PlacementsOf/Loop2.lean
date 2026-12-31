@@ -26,7 +26,7 @@ variable [Labels]
 /-- **The third loop** at `.L13`: the placements of the columns below `c` written. -/
 structure I3 (m0 : MachineData) (c : Nat) (st : MachineData) : Prop where
   body : Bd m0 st
-  le : c ≤ 260
+  le : c ≤ 262
   x8 : st.regs.X8.toNat = c
   x9 : st.regs.X9.toBitVec = pp m0 + BitVec.ofNat 64 (24 * c + 16)
   keep : Keep m0 st
@@ -42,7 +42,7 @@ structure I3 (m0 : MachineData) (c : Nat) (st : MachineData) : Prop where
 
 /-- The sizes of the stacked columns fit a `u64` with room. -/
 theorem Facts.sumF_le {m0 : MachineData} (hF : Facts m0) (kr : Nat) :
-    sumF (κ m0) kr ≤ 260 * 2 ^ 36 :=
+    sumF (κ m0) kr ≤ 262 * 2 ^ 36 :=
   NativeRustcVm.Layout.PlacementsOf.sumF_le _ kr fun _ hc ↦ hF.κ_le hc
 
 theorem I2.keep' {m0 st : MachineData} {i : Nat} (h : I2 m0 i st) : Keep m0 st :=
@@ -61,7 +61,7 @@ theorem turn2 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {i : Nat} 
   have hn : blockList.length = 98 := blockList_length
   have hil : i < blockList.length := by omega
   set c := blockList[i] with hc
-  have hclt : c < 260 := lt_of_mem_blockList (List.getElem_mem hil)
+  have hclt : c < 262 := lt_of_mem_blockList (List.getElem_mem hil)
   -- `b14`: the column
   have f0 := frame_readable hF hb (o := 8 * i) (n := 8) (by omega)
   have hwf := Arrays.wf_one f0.1 f0.2
@@ -133,7 +133,7 @@ theorem turn2 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {i : Nat} 
     obtain ⟨-, rfl, rfl⟩ := hreg _ _ _ b sz (w16 w hw') hb'
     obtain ⟨a1, a2⟩ := frame_low hF (by omega) hin
     exact ⟨.inr a1, a2⟩
-  have keep : ∀ {o : Nat} {v : UInt64}, o + 8 ≤ 4512 → (o + 8 ≤ 2352 + 8 * c ∨ 2360 + 8 * c ≤ o) →
+  have keep : ∀ {o : Nat} {v : UInt64}, o + 8 ≤ 4528 → (o + 8 ≤ 2352 + 8 * c ∨ 2360 + 8 * c ≤ o) →
       WordAt st1.data.dmem (fb m0 + BitVec.ofNat 64 o) v →
       WordAt st2.data.dmem (fb m0 + BitVec.ofNat 64 o) v := fun h1 h2 h ↦
     keep_frame hF hm3 hwf2 rfl h1 (fun w hw b sz hb' ↦ by

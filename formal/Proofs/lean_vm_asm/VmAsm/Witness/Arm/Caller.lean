@@ -15,7 +15,7 @@ open SphincsAsm.Witness (HoldsAt)
 @[expose] public section
 
 abbrev ctx : UInt64 := 0x10000000
-abbrev areas : Areas := ⟨0x10001000, 0x10002000, 0x10003000, 130000⟩
+abbrev areas : Areas := ⟨0x10001000, 0x10002000, 0x10003000, 133000⟩
 abbrev proofBytes : List UInt8 := [0]
 abbrev bytecode : List UInt64 := [0]
 abbrev pubWords : Vector UInt64 4 := Vector.replicate 4 0
