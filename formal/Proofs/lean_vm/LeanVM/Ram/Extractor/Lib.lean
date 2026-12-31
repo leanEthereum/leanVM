@@ -3,6 +3,7 @@ module
 -- What `ram_compile` reads, compiles or rewrites with, for the compiled extractors.
 public import LeanVM.Ram.Library  -- shake: keep
 public import LeanVM.Ram.Extractor.Rewrites  -- shake: keep
+public import LeanVM.Facts.Layout  -- shake: keep
 public import LeanVM.Protocol.Extraction.AS.Fast.Sponge
 public import LeanVM.Protocol.Extraction.AS.Fast.Words  -- shake: keep
 public import LeanVM.Protocol.Extraction.AS.Fast.Runner
@@ -16,8 +17,9 @@ import LeanVM.Ram.Compiler
 /-!
 # The fast extractor's library, for `ram_compile`
 
-The encodings of the fast extractor's types and its rewrites (`Ram/Extractor/Rewrites.lean`),
-registered for `ram_compile` over the compiler's library (`Ram/Library.lean`).
+The encodings of the fast extractor's types and its rewrites (`Ram/Extractor/Rewrites.lean`, and
+the virtual columns' literal form, `Facts/Layout.lean`'s `keccakVirtualColumns_eq`), registered for
+`ram_compile` over the compiler's library (`Ram/Library.lean`).
 -/
 
 namespace LeanVM.Ram.Extractor
@@ -61,7 +63,7 @@ ram_rewrite LeanVM.Ram.Extractor.takeBytes_eq_walk
 ram_rewrite LeanVM.Ram.Extractor.tablesLength
 ram_rewrite LeanVM.Ram.Extractor.tableWidthsLit
 ram_rewrite LeanVM.Ram.Extractor.globalColumnBasesLit
-ram_rewrite LeanVM.Ram.Extractor.keccakVirtualColumnsLit
+ram_rewrite LeanVM.Protocol.Verifier.keccakVirtualColumns_eq
 ram_rewrite LeanVM.Ram.Extractor.columnKappasLit
 ram_rewrite LeanVM.Ram.Extractor.keccakSlotOfLit
 ram_rewrite LeanVM.Ram.Extractor.keccakInLit

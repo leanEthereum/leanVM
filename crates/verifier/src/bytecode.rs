@@ -142,8 +142,27 @@ pub fn keccak_flags_are_valid(word: u64) -> bool {
 mod tests {
     use super::*;
     use crate::field::xorshift;
-    use crate::layout::OP_XOR;
     use crate::multilinear::multilinear_eval;
+
+    /// A slot set past an instruction's operands is no program: from slot 7 on, 8 for a `SET`.
+    #[test]
+    fn a_slot_past_the_operands_is_refused() {
+        for op in [OP_XOR, OP_MUL, OP_SET, OP_DEREF, OP_JUMP] {
+            let operands_end = if op == OP_SET { 8 } else { 7 };
+            let mut stacked_bytecode = vec![0u64; 1 << BUS_BITS];
+            stacked_bytecode[3] = 1 << op;
+            stacked_bytecode[4..operands_end].fill(1);
+            assert!(Bytecode::new(&stacked_bytecode).is_ok());
+            for slot in operands_end..1 << BUS_BITS {
+                stacked_bytecode[slot] = 1;
+                assert_eq!(
+                    Bytecode::new(&stacked_bytecode).err(),
+                    Some(VerifierError::BytecodeShape)
+                );
+                stacked_bytecode[slot] = 0;
+            }
+        }
+    }
 
     #[test]
     fn evaluate_matches_the_fold() {

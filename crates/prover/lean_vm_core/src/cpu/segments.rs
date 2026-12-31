@@ -704,25 +704,19 @@ impl Machine for Segment<'_> {
     fn abandoned(&self) -> bool {
         self.abandoned
     }
-    fn g_note(&mut self, k: usize) {
+    fn g_note(&mut self, k: usize) -> F64 {
         if self.g.covers(k) {
-            self.cache.insert(self.g.pow(k).0, k as u32);
+            let p = self.g.pow(k);
+            self.cache.insert(p.0, k as u32);
+            p
         } else {
             self.abandoned = true;
+            F64::ONE
         }
     }
     #[inline(always)]
     fn g_grow(&mut self, upto: usize) {
         self.abandoned |= !self.g.covers(upto);
-    }
-    #[inline(always)]
-    fn g_pow(&mut self, k: usize) -> F64 {
-        if self.g.covers(k) {
-            self.g.pow(k)
-        } else {
-            self.abandoned = true;
-            F64::ONE
-        }
     }
     #[inline(always)]
     fn g_log_below(&mut self, x: F64, bound: usize) -> Option<u32> {

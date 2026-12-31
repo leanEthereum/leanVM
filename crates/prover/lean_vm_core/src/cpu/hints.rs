@@ -166,14 +166,15 @@ impl GPow {
         }
     }
 
-    /// Announce that `g^k` may come back for inversion, because the interpreter
+    /// `g^k`, announced: it may come back for inversion, because the interpreter
     /// is about to store it in memory as an address. Covers `k` first. Idempotent.
-    pub fn note(&mut self, k: usize) {
+    pub fn note(&mut self, k: usize) -> F64 {
         self.grow_to(k);
         let x = self.pow(k);
         if self.index.find(x).is_none() {
             self.index.insert(x, k as u32);
         }
+        x
     }
 
     /// The discrete log of `x`, if it is a g-power below `MAX_CELLS`, covering it.

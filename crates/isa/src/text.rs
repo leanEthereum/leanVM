@@ -368,13 +368,11 @@ impl Program {
                     }
                     lines.push((pc, (at, file)));
                 }
-                _ => {
-                    prog.push(fields.op(tag)?);
-                    // A field past the operands is none of this instruction's: the line is of another format.
-                    if fields.rest.next().is_some() {
-                        return Err(format!("`{line}` is long"));
-                    }
-                }
+                _ => prog.push(fields.op(tag)?),
+            }
+            // A field past the line's own is none of its: the line is of another format.
+            if fields.rest.next().is_some() {
+                return Err(format!("`{line}` is long"));
             }
         }
         let size = size.ok_or("no `size` line")?;
@@ -407,19 +405,21 @@ impl Program {
 mod tests {
     use super::*;
 
-    /// Every instruction, every hint kind, the source files and the source lines survive the format.
+    /// Every instruction, every hint kind, the source files and the source lines.
+    const TEXT: &str = "size 16\nmain_frame 9\nF main 0 7\n\
+                        X 1 2 3\nM 1 2 3\nS 4 5 6 7\nD 1 2 3\nJ 1 2 3\nK 1 2 3 4 5 6 7 8 9 10 11\n\
+                        K 1 2 3 4 5 6 7 8 9 10 4100\n\
+                        H 0 frame 7\nH 0 frames 1 2 3 4 5\nH 1 alloc 1 2\nH 1 allocdyn 1 2\nH 1 allocarm 1 2 3 4 5 6\n\
+                        H 2 wstack s 1 2\n\
+                        H 2 wheap s 1 2 3\nH 3 log2 stack 1 2 3 4\nH 3 bits 1 heap 2 3\nH 3 bitsexp 1 stack 2 3\n\
+                        H 4 digits 1 stack 2 3 4 5 6 -\nH 4 digits 1 heap 2 3 4 5 6 7\nH 4 windows 1 stack 2 3 4 5 6\n\
+                        H 5 limbs 1 2 3\nH 5 inverse 1 2\nH 5 print 1 a label\nP 1 a/b.lean\nL 0 0\nL 2 7 1\nL 5 9\n";
+
+    /// Every line of [`TEXT`] survives the format.
     #[test]
     fn text_round_trips() {
-        let text = "size 16\nmain_frame 9\nF main 0 7\n\
-                    X 1 2 3\nM 1 2 3\nS 4 5 6 7\nD 1 2 3\nJ 1 2 3\nK 1 2 3 4 5 6 7 8 9 10 11\n\
-                    K 1 2 3 4 5 6 7 8 9 10 4100\n\
-                    H 0 frame 7\nH 0 frames 1 2 3 4 5\nH 1 alloc 1 2\nH 1 allocdyn 1 2\nH 1 allocarm 1 2 3 4 5 6\n\
-                    H 2 wstack s 1 2\n\
-                    H 2 wheap s 1 2 3\nH 3 log2 stack 1 2 3 4\nH 3 bits 1 heap 2 3\nH 3 bitsexp 1 stack 2 3\n\
-                    H 4 digits 1 stack 2 3 4 5 6 -\nH 4 digits 1 heap 2 3 4 5 6 7\nH 4 windows 1 stack 2 3 4 5 6\n\
-                    H 5 limbs 1 2 3\nH 5 inverse 1 2\nH 5 print 1 a label\nP 1 a/b.lean\nL 0 0\nL 2 7 1\nL 5 9\n";
-        let program = Program::__from_text(text).unwrap();
-        assert_eq!(program.__to_text(), text);
+        let program = Program::__from_text(TEXT).unwrap();
+        assert_eq!(program.__to_text(), TEXT);
         assert_eq!(program.prog.len(), 16);
         assert_eq!(
             program.src_lines,
@@ -434,13 +434,25 @@ mod tests {
         assert!(flags.val);
     }
 
-    /// An instruction's line with a field past its operands is refused, not read without it.
+    /// A line of any kind with a field past its own is refused, not read without it. A `print`'s label is the rest
+    /// of its line, and an `L` line's third field is its file.
     #[test]
-    fn an_instruction_with_a_field_too_many_is_refused() {
-        let program = |line: &str| Program::__from_text(&format!("size 2\nmain_frame 1\n{line}\n"));
-        for line in ["X 1 2 3", "S 4 5 6 7", "D 1 2 3", "J 1 2 3"] {
-            assert!(program(line).is_ok(), "{line}");
-            assert!(program(&format!("{line} 0")).is_err(), "{line} 0");
+    fn a_line_with_a_field_too_many_is_refused() {
+        for (i, line) in TEXT.lines().enumerate() {
+            let long = match line.split(' ').collect::<Vec<_>>()[..] {
+                ["H", _, "print", ..] => continue,
+                ["L", _, _] => format!("{line} 1 0"),
+                _ => format!("{line} 0"),
+            };
+            let lines: Vec<&str> = TEXT
+                .lines()
+                .enumerate()
+                .map(|(j, l)| if j == i { &long } else { l })
+                .collect();
+            assert_eq!(
+                Program::__from_text(&lines.join("\n")).err(),
+                Some(format!("`{long}` is long"))
+            );
         }
     }
 
