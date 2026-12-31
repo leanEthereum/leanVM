@@ -3,6 +3,9 @@
 #[global_allocator]
 static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
 
+#[cfg(feature = "memfuncs")]
+use memfuncs as _;
+
 use clap::{Parser, Subcommand};
 use dispatch::TieredProver as P;
 

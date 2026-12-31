@@ -25,6 +25,8 @@ lean_vm_core.workspace = true
 dispatch = { workspace = true, features = ["cpu_tiers"] }
 allocator.workspace = true
 bench_harness.workspace = true
+# Our `memcpy`, `memmove`, `memset` and `bcmp` in place of the C library's.
+memfuncs = { workspace = true, optional = true }
 rand.workspace = true
 tracing.workspace = true
 clap = { version = "4", features = ["derive"] }

@@ -12,6 +12,9 @@ use dispatch::{__tiers_here, __with_tier, Tier, TieredProver as P};
 use isa::{CompiledProgram, KeccakFlags, Op, Program, RHint};
 use verifier::E;
 
+#[cfg(feature = "memfuncs")]
+use memfuncs as _;
+
 // The verifier's layout tests read the flags this file does not.
 #[allow(dead_code)]
 #[path = "../../crates/verifier/tests/support/keccak_model.rs"]
