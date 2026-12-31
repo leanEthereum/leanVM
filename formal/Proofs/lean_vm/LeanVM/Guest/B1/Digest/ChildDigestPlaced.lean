@@ -346,7 +346,7 @@ theorem cc_completeAtQ (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout}
         (sp := fun j => .v (CcdName.half j)) (msg := []) (out := [.v .d0, .v .d1]) rfl (by simp) rfl
         (HashR.honest [] (by simp))
       exact ⟨f, w, 0, 0, 0, fun _ => ⟨rfl, rfl, rfl⟩, fun h => absurd h0 h, fun _ => hf' _ rfl
-        (by simp only [List.map_cons, List.map_nil, Tm.eval, ccRho]; rw [hd h0]) (fun _ => rfl) fun _ => rfl⟩
+        (by simp only [List.map_cons, List.map_nil, Tm.eval, ccRho]; rw [hd h0]; rfl) (fun _ => rfl) fun _ => rfl⟩
     · exact ⟨fun _ => 0, fun _ => 0, _, _, _, fun h => absurd h h0, fun _ => ⟨rfl, rfl, rfl⟩, fun h => absurd h h0⟩
   set ρ := ccRho (gen ^ eP) base (gen ^ L) (gen ^ n) b g r (ccHint mono) d0 d1 run half with hρ
   obtain ⟨s0, s2, s3, s4, sC, s5, s6, s7, sm, sC2, r1, r1', r2, r2'⟩ := ccσ ρ
