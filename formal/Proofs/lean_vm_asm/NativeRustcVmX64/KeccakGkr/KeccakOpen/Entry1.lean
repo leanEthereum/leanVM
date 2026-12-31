@@ -14,13 +14,13 @@ open NativeRustcVm (Region EWAt)
 @[expose] public section
 
 abbrev gammaA (m0 : MachineData) := off (fbA m0) 256
-abbrev mulA (m0 : MachineData) := off (fbA m0) 24
+abbrev mulA (m0 : MachineData) := off (fbA m0) 32
 abbrev foldedA (m0 : MachineData) := off (fbA m0) 152
 abbrev gamma (s : TState) := s.sponge.squeeze.1
 abbrev tAfter (s : TState) : TState := {s with sponge := s.sponge.squeeze.2}
 
 structure EntryLocals (m0 d : MachineData) (inst : Array EW) (s : TState) : Prop where
-  transcript : frameWord m0 d 0 (tA m0)
+  transcript : frameWord m0 d 16 (tA m0)
   firstPtr : frameWord m0 d 8 (reg m0 .rcx)
   claimPtr : frameWord m0 d 128 (reg m0 .r8)
   instSize : frameWord m0 d 136 (BitVec.ofNat 64 inst.size)
@@ -50,6 +50,7 @@ structure Batched (a : Region) (s : TState) (inst : Array EW) (claim : KeccakCla
   locals : EntryLocals m0 d inst s
   value : ClaimLimbs claim d
   product : EWAt d.dmem (mulA m0) (gamma s * (openCommitted m0 + gamma s * openInputValue m0))
+  out : reg d .rbx = oA m0
 
 end
 
@@ -59,11 +60,11 @@ variable {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakCla
 
 /-- Transport the fixed spills and the sampled challenge across a block or a call. -/
 theorem EntryLocals.keep (h : EntryLocals m0 d inst s)
-    (hw : ∀ o ∈ [0, 8, 128, 136, 240], ∀ j < 8,
+    (hw : ∀ o ∈ [16, 8, 128, 136, 240], ∀ j < 8,
       d'.dmem.get? (off (fbA m0) (o + 8 + j)) = d.dmem.get? (off (fbA m0) (o + 8 + j)))
     (hg : ∀ j < 24, d'.dmem.get? (off (fbA m0) (256 + j)) = d.dmem.get? (off (fbA m0) (256 + j))) :
     EntryLocals m0 d' inst s := by
-  have keep {o : Nat} {x : BitVec 64} (ho : o ∈ [0, 8, 128, 136, 240]) (hx : frameWord m0 d o x) :
+  have keep {o : Nat} {x : BitVec 64} (ho : o ∈ [16, 8, 128, 136, 240]) (hx : frameWord m0 d o x) :
       frameWord m0 d' o x := by
     apply bytesAt_congr hx
     intro j hj
@@ -309,7 +310,7 @@ theorem mul_input (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
     exact hcomm.1
   have c1 : e.load 3 8 8 = (openCommitted m0).c1.toBitVec := load_of_wordAt hcomm.2.1
   have c2 : e.load 3 16 8 = (openCommitted m0).c2.toBitVec := load_of_wordAt hcomm.2.2
-  have ht0 : reg t.data .rdi = mulA m0 := hm.regs _ (.ptr 0 24) (by decide +kernel)
+  have ht0 : reg t.data .rdi = mulA m0 := hm.regs _ (.ptr 0 32) (by decide +kernel)
   have ht1 : reg t.data .rsi = gammaA m0 := hm.regs _ (.ptr 0 256) (by decide +kernel)
   have ht2 : reg t.data .rdx = stackArg m0 0 := (hm.regs _ (.load 1 0 8) (by decide +kernel)).trans
     (args_load h hI.body (env := e) rfl rfl (i := 0) (by decide))
@@ -326,11 +327,11 @@ theorem mul_input (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
   refine call_then hpt hmul hpre fun u hpu hsp ⟨he, hmem, hsv⟩ ↦ .done _ ?_
   rw [ht0, ht1, ht2, NativeRustcVm.ewOf_of_ewAt hg, keep_scalar h hb hin] at he
   rw [ht0] at hmem
-  obtain ⟨hbody, hms, hframe⟩ := local_product h hb (o := 24) (by decide) hsv hsp hmem
-  have hu {j : Nat} (hj : j < F + 8) (hW : ¬W j) (ha : j < 24 ∨ 48 ≤ j) :
+  obtain ⟨hbody, hms, hframe⟩ := local_product h hb (o := 32) (by decide) hsv hsp hmem
+  have hu {j : Nat} (hj : j < F + 8) (hW : ¬W j) (ha : j < 32 ∨ 56 ≤ j) :
       u.data.dmem.get? (off (fbA m0) j) = d.dmem.get? (off (fbA m0) j) :=
     (hframe j hj ha).trans (keep hj hW)
-  have keepW {o v} (hW : ∀ j < 8, ¬ W (o+8+j)) (hlt : o+16 ≤ F+8) (ha : o+16 ≤ 24 ∨ 48 ≤ o+8)
+  have keepW {o v} (hW : ∀ j < 8, ¬ W (o+8+j)) (hlt : o+16 ≤ F+8) (ha : o+16 ≤ 32 ∨ 56 ≤ o+8)
       (hw : frameWord m0 d o v) : frameWord m0 u.data o v := by
     refine bytesAt_congr hw fun j hj ↦ ?_
     rw [NativeRustcVm.length_wordBytes] at hj
@@ -367,13 +368,13 @@ theorem mul_batch (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
     (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b2Offset)) (hI : BeforeBatch a s inst claim m0 st.data) :
     Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b3Offset) ∧ Batched a s inst claim m0 u.data) st := by
-  let e := frameEnv m0 st.data F [] (fun _ ↦ 0) (Host.addrOf (k + b2Offset + b2.length)).toBitVec
-  have hwf : e.WF := frame_only_wf h.stack hI.body.fr.kept
+  let e := frameEnv m0 st.data F (argPairs m0) (fun _ ↦ 0) (Host.addrOf (k + b2Offset + b2.length)).toBitVec
+  have hwf : e.WF := args_wf h hI.body
   refine exec_at (infix_of b2_in_code (by simp [b2]) hp) run_b2 hwf (fun _ _ ↦ rfl) hpc
-    (mid_match hI.body) fun t hm hpt ↦ ?_
-  have hw : FrameOnly (after b2 midS) := by unfold FrameOnly; decide +kernel
+    (args_match hI.body) fun t hm hpt ↦ ?_
+  have hw : FrameOnly (after b2 (argsS [] [])) := by unfold FrameOnly; decide +kernel
   have hb : BodyAt m0 0 t.data := hI.body.frameBlock h.stack hwf hm (by decide +kernel) (after_eq run_b2 ▸ hw)
-  have ht0 : reg t.data .rdi = mulA m0 := hm.regs _ (.ptr 0 24) (by decide +kernel)
+  have ht0 : reg t.data .rdi = mulA m0 := hm.regs _ (.ptr 0 32) (by decide +kernel)
   have ht1 : reg t.data .rsi = gammaA m0 := hm.regs _ (.ptr 0 256) (by decide +kernel)
   have ht2 : reg t.data .rdx = foldedA m0 := hm.regs _ (.ptr 0 152) (by decide +kernel)
   have hpre : EWMulPre t.data := by
@@ -384,7 +385,7 @@ theorem mul_batch (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
   have keepB {j : Nat} (hj : j < F + 8) (hlo : 8 ≤ j) (hhi : j < 152 ∨ 176 ≤ j) :
       t.data.dmem.get? (off (fbA m0) j) = st.data.dmem.get? (off (fbA m0) j) :=
     hm.get?_mem0 hwf (not_written0 hwf hm (by decide +kernel) hj fun w hw hr ↦ by
-      have hh : ∀ w ∈ (after b2 midS).mem, w.off + w.n ≤ 8 ∨ (152 ≤ w.off ∧ w.off + w.n ≤ 176) := by decide +kernel
+      have hh : ∀ w ∈ (after b2 (argsS [] [])).mem, w.off + w.n ≤ 8 ∨ (152 ≤ w.off ∧ w.off + w.n ≤ 176) := by decide +kernel
       have := hh w (by rwa [after_eq run_b2])
       omega)
   have hg : EWAt t.data.dmem (gammaA m0) (gamma s) := by
@@ -394,31 +395,31 @@ theorem mul_batch (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
     exact keepB (by change 256+j < 456; omega) (by omega) (by omega)
   let x := gamma s * openInputValue m0
   obtain ⟨l0,l1,l2⟩ := NativeRustcVm.ewAt_iff.mp hI.product
-  have w0 : e.load 0 24 8 = x.c0.toBitVec := load_of_wordAt l0
-  have w1 : e.load 0 32 8 = x.c1.toBitVec := by
+  have w0 : e.load 0 32 8 = x.c0.toBitVec := load_of_wordAt l0
+  have w1 : e.load 0 40 8 = x.c1.toBitVec := by
     apply load_of_wordAt
-    change NativeRustcVm.WordAt st.data.dmem (off (fbA m0) 32) x.c1
-    exact (off_add (fbA m0) 24 8) ▸ l1
-  have w2 : e.load 0 40 8 = x.c2.toBitVec := by
+    change NativeRustcVm.WordAt st.data.dmem (off (fbA m0) 40) x.c1
+    exact (off_add (fbA m0) 32 8) ▸ l1
+  have w2 : e.load 0 48 8 = x.c2.toBitVec := by
     apply load_of_wordAt
-    change NativeRustcVm.WordAt st.data.dmem (off (fbA m0) 40) x.c2
-    exact (off_add (fbA m0) 24 16) ▸ l2
+    change NativeRustcVm.WordAt st.data.dmem (off (fbA m0) 48) x.c2
+    exact (off_add (fbA m0) 32 16) ▸ l2
   have hfold : EWAt t.data.dmem (foldedA m0) (openCommitted m0 + x) := by
-    let v0 : Sym := .bin .xor .W64 (.reg .r12) (.load 0 24 8)
-    let v1 : Sym := .bin .xor .W64 (.reg .rbx) (.load 0 32 8)
-    let v2 : Sym := .bin .xor .W64 (.reg .rbp) (.load 0 40 8)
+    let v0 : Sym := .bin .xor .W64 (.reg .r12) (.load 0 32 8)
+    let v1 : Sym := .bin .xor .W64 (.reg .rbx) (.load 0 40 8)
+    let v2 : Sym := .bin .xor .W64 (.reg .rbp) (.load 0 48 8)
     have he := Match.ewAt_write hm (r := 0) (o := 152) (v0 := v0) (v1 := v1) (v2 := v2) rfl
       (by decide) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    change EWAt _ _ ⟨UInt64.ofBitVec (reg st.data .r12 ^^^ e.load 0 24 8),
-      UInt64.ofBitVec (reg st.data .rbx ^^^ e.load 0 32 8), UInt64.ofBitVec (reg st.data .rbp ^^^ e.load 0 40 8)⟩ at he
+    change EWAt _ _ ⟨UInt64.ofBitVec (reg st.data .r12 ^^^ e.load 0 32 8),
+      UInt64.ofBitVec (reg st.data .rbx ^^^ e.load 0 40 8), UInt64.ofBitVec (reg st.data .rbp ^^^ e.load 0 48 8)⟩ at he
     rw [hI.r12, hI.rbx, hI.rbp, w0, w1, w2, ← UInt64.toBitVec_xor, ← UInt64.toBitVec_xor,
       ← UInt64.toBitVec_xor, UInt64.ofBitVec_toBitVec, UInt64.ofBitVec_toBitVec, UInt64.ofBitVec_toBitVec] at he
     exact he
   refine call_then hpt hmul hpre fun u hpu hsp ⟨he, hmem, hsv⟩ ↦ .done _ ?_
   rw [ht0, ht1, ht2, NativeRustcVm.ewOf_of_ewAt hg, NativeRustcVm.ewOf_of_ewAt hfold] at he
   rw [ht0] at hmem
-  obtain ⟨hbody, hms, hframe⟩ := local_product h hb (o := 24) (by decide) hsv hsp hmem
-  have heq {j : Nat} (hj : j < F + 8) (hlo : 8 ≤ j) (hm : j < 24 ∨ 48 ≤ j) (hn : j < 152 ∨ 176 ≤ j) :
+  obtain ⟨hbody, hms, hframe⟩ := local_product h hb (o := 32) (by decide) hsv hsp hmem
+  have heq {j : Nat} (hj : j < F + 8) (hlo : 8 ≤ j) (hm : j < 32 ∨ 56 ≤ j) (hn : j < 152 ∨ 176 ≤ j) :
       u.data.dmem.get? (off (fbA m0) j) = st.data.dmem.get? (off (fbA m0) j) :=
     (hframe j hj hm).trans (keepB hj hlo hn)
   have hl := hI.locals.keep (fun o ho j hj ↦ by
@@ -430,7 +431,9 @@ theorem mul_batch (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
   exact ⟨by rwa [Nat.add_assoc, b2_next] at hpu, hbody, ht, hl,
     ⟨(hsv.1 .r15 rfl).trans ((hm.regs _ (.reg .r15) (by decide +kernel)).trans hI.value.lo),
      (hsv.1 .r13 rfl).trans ((hm.regs _ (.reg .r13) (by decide +kernel)).trans hI.value.mid),
-     (hsv.1 .r14 rfl).trans ((hm.regs _ (.reg .r14) (by decide +kernel)).trans hI.value.hi)⟩, he⟩
+     (hsv.1 .r14 rfl).trans ((hm.regs _ (.reg .r14) (by decide +kernel)).trans hI.value.hi)⟩, he,
+    (hsv.1 .rbx rfl).trans ((hm.regs _ (.load 1 16 8) (by decide +kernel)).trans
+      (args_load h hI.body (env := e) rfl rfl (i := 2) (by decide)))⟩
 
 end
 

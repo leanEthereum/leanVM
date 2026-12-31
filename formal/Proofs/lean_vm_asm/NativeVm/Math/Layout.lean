@@ -13,7 +13,7 @@ model's `placementsOf` equal to that (`placementsOf_getD`, `placementsOf_snd`):
   offset is the sum of `2^size` over the blocks before it in that order (`stackOffsets_getD`), and
   the total the sum over all (`stackOffsets_snd`);
 * the stacked blocks are the global columns `isBlockF` says (`blockCols_toList`, the tabulated
-  `keccakSlot` and virtual column membership read as `slotF`, `virtualF`), and the order on them compares the key
+  virtual column membership read as `virtualF`), and the order on them compares the key
   `κ · 256 + (255 - c)`, larger first (`keyF`), so the offset of column `c` is `sumF κ (keyF κ c)`,
   the sum of `2^κ` over the block columns of larger key, and the total `sumF κ 0`;
 * each column's log-size is `kapF` of the announced sizes (`columnKappas_getD`).
@@ -29,23 +29,20 @@ open LeanVM NativeVm.Model NativeVm.Equiv LeanVM.Parameters LeanVM.Protocol.Veri
 
 /-! ## The columns -/
 
-/-- A stacked global column: not a `q_keccak` slot or a `KECCAK` virtual column. -/
-def isBlockF (c : Nat) : Bool := decide (c < 71 ∨ (85 ≤ c ∧ c < 89) ∨ 177 ≤ c)
-
-/-- A global column's `q_keccak` slot. -/
-def slotF (c : Nat) : Option Nat :=
-  if 71 ≤ c ∧ c < 85 then some (c - 21) else if 89 ≤ c ∧ c < 114 then some (c - 89) else none
+/-- A stacked global column: not a `KECCAK` virtual column. -/
+def isBlockF (c : Nat) : Bool := decide (c < 71 ∨ 173 ≤ c)
 
 /-- A `KECCAK` virtual column. -/
-def virtualF (c : Nat) : Bool := decide (114 ≤ c ∧ c < 177)
-
-theorem keccakSlot_eq : ∀ c < 208, keccakSlot c = slotF c := by decide +kernel
+def virtualF (c : Nat) : Bool := decide (71 ≤ c ∧ c < 173)
 
 theorem keccakVirtual_eq : ∀ c < 208, decide (c ∈ keccakVirtualColumns) = virtualF c := by
   decide +kernel
 
-theorem isBlockF_eq : ∀ c < 208, isBlockF c = ((slotF c).isNone && !virtualF c) := by
-  decide +kernel
+theorem isBlockF_eq (c : Nat) : isBlockF c = !virtualF c := by
+  unfold isBlockF virtualF
+  rw [Bool.eq_iff_iff]
+  simp only [decide_eq_true_eq, Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not]
+  omega
 
 /-! ## Sums -/
 
@@ -197,15 +194,13 @@ theorem lt_of_mem_blockList {c : Nat} (h : c ∈ blockList) : c < 208 :=
 
 /-- The model's block columns are `blockList`. -/
 theorem blockCols_toList (n : Nat) (hn : n = 208) :
-    ((Array.range n).filter fun c ↦ ((keccakSlotTable[c]?).getD none).isNone &&
-      !isVirtualColumn c).toList = blockList := by
+    ((Array.range n).filter fun c ↦ !isVirtualColumn c).toList = blockList := by
   subst hn
   rw [Array.toList_filter, Array.toList_range, blockList]
   refine List.filter_congr fun c hc ↦ ?_
   have hc' : c < 208 := List.mem_range.mp hc
   have hcc : c < columnCount := by rw [columnCount_eq]; exact hc'
-  rw [keccakSlotTable_get hcc, isVirtualColumn_eq hcc, keccakSlot_eq c hc',
-    keccakVirtual_eq c hc', isBlockF_eq c hc']
+  rw [isVirtualColumn_eq hcc, keccakVirtual_eq c hc', isBlockF_eq c]
 
 theorem list_eq_map_range (l : List Nat) : l = (List.range l.length).map (l.getD · 0) := by
   refine List.ext_getElem (by simp) fun i h1 h2 ↦ ?_
@@ -263,28 +258,20 @@ theorem sum_all (κ : Nat → Nat) (sizes : Array Nat) (hsz : sizes.size = block
   exact congrArg List.sum (List.map_congr_left fun q h ↦ by
     simp only [Function.comp_apply]; rw [hs q (List.mem_range.mp h)])
 
-/-- A column's placement, as the code lays it: a `q_keccak` slot inside `q_keccak`'s block, a
-virtual column nowhere, a block column at the sizes of the blocks of larger key. -/
+/-- A column's placement, as the code lays it: a virtual column nowhere, a block column at the
+sizes of the blocks of larger key. -/
 def plF (κ : Nat → Nat) (c : Nat) : Option Placement :=
-  match slotF c with
-  | some s => some ⟨κ c, sumF κ (keyF κ qkeccak) + s * 2 ^ κ c⟩
-  | none => if virtualF c then none else some ⟨κ c, sumF κ (keyF κ c)⟩
+  if virtualF c then none else some ⟨κ c, sumF κ (keyF κ c)⟩
 
-theorem plF_slot {κ : Nat → Nat} {c s : Nat} (h : slotF c = some s) :
-    plF κ c = some ⟨κ c, sumF κ (keyF κ qkeccak) + s * 2 ^ κ c⟩ := by
-  unfold plF; rw [h]
-
-theorem plF_block {κ : Nat → Nat} {c : Nat} (h : slotF c = none) (ho : virtualF c = false) :
+theorem plF_block {κ : Nat → Nat} {c : Nat} (ho : virtualF c = false) :
     plF κ c = some ⟨κ c, sumF κ (keyF κ c)⟩ := by
-  unfold plF; rw [h]; simp [ho]
+  unfold plF; simp [ho]
 
-theorem plF_virtual {κ : Nat → Nat} {c : Nat} (h : slotF c = none) (ho : virtualF c = true) :
-    plF κ c = none := by
-  unfold plF; rw [h]; simp [ho]
+theorem plF_virtual {κ : Nat → Nat} {c : Nat} (ho : virtualF c = true) : plF κ c = none := by
+  unfold plF; simp [ho]
 
-theorem mem_blockList {c : Nat} (hc : c < 208) (h : (slotF c).isNone = true) (h' : virtualF c = false) :
-    c ∈ blockList :=
-  List.mem_filter.mpr ⟨List.mem_range.mpr hc, by rw [isBlockF_eq c hc, h, h']; rfl⟩
+theorem mem_blockList {c : Nat} (hc : c < 208) (h' : virtualF c = false) : c ∈ blockList :=
+  List.mem_filter.mpr ⟨List.mem_range.mpr hc, by rw [isBlockF_eq c, h']; rfl⟩
 
 /-- **`placementsOf`, column by column.** -/
 theorem placementsOf_spec (kappas : Array Nat) (hk : kappas.size = 208) :
@@ -294,8 +281,7 @@ theorem placementsOf_spec (kappas : Array Nat) (hk : kappas.size = 208) :
   have hb := blockCols_toList kappas.size hk
   unfold Model.placementsOf
   simp only []
-  generalize Array.filter (fun c ↦ (keccakSlotTable[c]?.getD none).isNone &&
-        !isVirtualColumn c) (Array.range kappas.size) = bw at hb ⊢
+  generalize Array.filter (fun c ↦ !isVirtualColumn c) (Array.range kappas.size) = bw at hb ⊢
   have hbsz : bw.size = blockList.length := by rw [← Array.length_toList, hb]
   have hsizes : ∀ q < blockList.length,
       (bw.map fun x ↦ kappas.getD x 0).getD q 0 = kappas.getD (blockList.getD q 0) 0 := by
@@ -330,19 +316,16 @@ theorem placementsOf_spec (kappas : Array Nat) (hk : kappas.size = 208) :
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_zipIdx,
     Array.getElem?_eq_getElem hck]
   simp only [Option.map_some, Option.getD_some, Nat.zero_add]
-  rw [keccakSlotTable_get hcc, isVirtualColumn_eq hcc, keccakSlot_eq c hc, keccakVirtual_eq c hc]
+  rw [isVirtualColumn_eq hcc, keccakVirtual_eq c hc]
   have hκ : kappas[c]'hck = kappas.getD c 0 := by
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hck]
     rfl
   unfold plF
-  rcases hs : slotF c with _ | sl
-  · by_cases ho : virtualF c = true
-    · simp [ho]
-    · rw [Bool.not_eq_true] at ho
-      simp only [ho, Bool.false_eq_true, ↓reduceIte]
-      rw [hoff c (mem_blockList hc (by simp [hs]) ho), hκ]
-  · simp only []
-    rw [hoff qkeccak (by decide), hκ]
+  by_cases ho : virtualF c = true
+  · simp [ho]
+  · rw [Bool.not_eq_true] at ho
+    simp only [ho, Bool.false_eq_true, ↓reduceIte]
+    rw [hoff c (mem_blockList hc ho), hκ]
 
 /-! ## The columns' log-sizes -/
 
@@ -464,7 +447,7 @@ theorem sumF_congr {κ κ' : Nat → Nat} (h : ∀ c < 208, κ c = κ' c) (kr : 
 theorem plF_congr {κ κ' : Nat → Nat} (h : ∀ c < 208, κ c = κ' c) {c : Nat} (hc : c < 208) :
     plF κ c = plF κ' c := by
   unfold plF
-  simp only [keyF, h c hc, h qkeccak (by decide), sumF_congr h]
+  simp only [keyF, h c hc, sumF_congr h]
 
 /-! ## Powers of two and bit lengths -/
 
@@ -677,8 +660,7 @@ theorem placementsOf_lanes_le (kappas : Array Nat) :
     (Model.placementsOf kappas).2.2 ≤ 2 ^ Whir.initialFold := by
   unfold Model.placementsOf
   simp only []
-  generalize Array.filter (fun c ↦ (keccakSlotTable[c]?.getD none).isNone &&
-        !isVirtualColumn c) (Array.range kappas.size) = bw
+  generalize Array.filter (fun c ↦ !isVirtualColumn c) (Array.range kappas.size) = bw
   generalize hs : bw.map (kappas.getD · 0) = sizes
   obtain ⟨h2, -, -⟩ := stackOffsets_spec sizes
   generalize Model.stackOffsets sizes = sw at h2 ⊢

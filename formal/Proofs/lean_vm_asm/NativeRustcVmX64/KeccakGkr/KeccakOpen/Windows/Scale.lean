@@ -22,17 +22,15 @@ abbrev times24 (i : Sym) : Sym := .bin .mul .W64 (.bin .add .W64 i (.bin .mul .W
 abbrev indexed24 (base i : Sym) : Sym := .bin .add .W64 base (times24 i)
 abbrev emulLabel := NativeRustcVmX64.Vm.EWMul.entryLabel
 abbrev WinRun [Host] (R : MachineState → Prop) (st : MachineState) := Eventually (step1 Host.exe) R st
-abbrev prepOff (b : Bool) := if b then b29Offset else b22Offset
+abbrev prepOff (b : Bool) := if b then b31Offset else b22Offset
 
 /-- The window after its field multiplication but before spilling its limbs for the inner loop. -/
 structure Scaled (b : Bool) (m d : MachineData) (w : Window) (value : EW) : Prop where
   body : Body m d
-  product : EWAt d.dmem (off (fbA m) 24) value
-  r14 : reg d .r14 = if b then wnat w.len else cell m w.fromBit
-  rbx : reg d .rbx = wnat (if b then w.toBit else w.len)
-  /-- The first window's output bit, read from the table before the multiplication. -/
-  r15 : b = false → reg d .r15 = wnat w.toBit
-  committedPtr : frameWord m d 48 (committedA m)
+  product : EWAt d.dmem (off (fbA m) 32) value
+  cursor : reg d .r14 = cell m w.fromBit
+  length : reg d (if b then .r15 else .rbx) = wnat w.len
+  outBit : reg d (if b then .rbx else .r15) = wnat w.toBit
 
 end
 
@@ -50,7 +48,7 @@ theorem indexed24_eval [Labels] {E : Env} {x i : Sym} {n : Nat} {p : BitVec 64}
   change x.eval E + (times24 i).eval E = _
   rw [hx, times24_eval hi]
 
-theorem table_word {d : MachineData} [Labels] {v j : Nat} (hd : InputWindowsAt d) (hv : v < 27)
+theorem table_word {d : MachineData} [Labels] {v j : Nat} (hd : InputWindowsAt d) (hv : v < 66)
     (hj : j < (NativeRustcVm.Data.windowWords (firstWindow v) ++ NativeRustcVm.Data.windowWords (secondWindow v)).length) :
     WordAt d.dmem (off (tableA v) (8 * j))
       (NativeRustcVm.Data.windowWords (firstWindow v) ++ NativeRustcVm.Data.windowWords (secondWindow v))[j] :=
@@ -102,34 +100,35 @@ theorem mul_into {E : Env} {next : Int64} (h : PreOk a s inst first claim rho m)
 
 end
 
-private def prepB : Bool → List Directive | false => b22 | true => b29
-private abbrev endSym (b : Bool) := indexed24 (if b then .load 0 56 8 else .reg .r14) (.reg (if b then .r14 else .rbx))
+private def prepB : Bool → List Directive | false => b22 | true => b31
+private abbrev lenReg (b : Bool) : Reg64 := if b then .r15 else .rbx
+private abbrev endSym (b : Bool) := indexed24 (.reg .r14) (.reg (lenReg b))
 
 private theorem prep_cert (b : Bool) : exec (prepB b) frameS = some (after (prepB b) frameS, .fall) := by
   cases b
   · exact e22.trans (by simp only [prepB, after_eq e22])
-  · exact e29.trans (by simp only [prepB, after_eq e29])
+  · exact e31.trans (by simp only [prepB, after_eq e31])
 
 private theorem prep_ok (b : Bool) :
     let S := after (prepB b) frameS
-    mid 8 S ∧ frameWrites S ∧ writesOnly S [64, 72, 80, 88] ∧
-      S.reg (curReg b) = some (if b then .load 0 56 8 else .reg .r14) ∧
+    mid 8 S ∧ frameWrites S ∧ writesOnly S [80, 88, 96, 104] ∧
+      S.reg .r14 = some (.reg .r14) ∧
       S.reg (bitReg b) = some (if b then .reg .rbx else .reg .r15) ∧
-      winWord S 0 88 (endSym b) ∧ winWord S 0 80 (.load 0 24 8) ∧
-      winWord S 0 72 (.load 0 32 8) ∧ winWord S 0 64 (.load 0 40 8) := by
+      winWord S 0 104 (endSym b) ∧ winWord S 0 96 (.load 0 32 8) ∧
+      winWord S 0 88 (.load 0 40 8) ∧ winWord S 0 80 (.load 0 48 8) := by
   cases b
   · dsimp only [prepB]; rw [after_eq e22]; decide +kernel
-  · dsimp only [prepB]; rw [after_eq e29]; decide +kernel
+  · dsimp only [prepB]; rw [after_eq e31]; decide +kernel
 
 variable [Host] {k : Nat} {a : Region} {s : TState} {inst rho : Array EW} {first claim : KeccakClaimW} {m : MachineData}
 
 /-- Spill the scale and install the end pointer and first bit index. -/
 public theorem prepare (hp : Placed code k) (h : PreOk a s inst first claim rho m) (b : Bool)
-    {w : Window} {v : EW} (hbase : b = true → w.fromBit = 0)
+    {w : Window} {v : EW}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + prepOff b)) (hi : Scaled b m st.data w v) :
     WinRun (fun u ↦ u.pc = Host.addrOf (k + startOff b) ∧ BitSetup b m u.data w.fromBit w.len v ∧
       reg u.data (bitReg b) = wnat w.toBit ∧
-      SameOutside st.data.dmem u.data.dmem (StackChanged m [64, 72, 80, 88]) ∧ Kept st.data.dmem u.data.dmem) st := by
+      SameOutside st.data.dmem u.data.dmem (StackChanged m [80, 88, 96, 104]) ∧ Kept st.data.dmem u.data.dmem) st := by
   let E := frameEnv m st.data F [] (fun _ ↦ 0) 0
   have hwf : E.WF := frame_only_wf h.stack hi.body.fr.kept
   have hm : Match E frameS st.data :=
@@ -137,55 +136,44 @@ public theorem prepare (hp : Placed code k) (h : PreOk a s inst first claim rho 
   have hblk : (prepB b).IsInfixAt Host.prog (k + prepOff b) := by
     cases b
     · exact infix_of b22_in_code (by change b22 ≠ []; simp [b22]) hp
-    · exact infix_of b29_in_code (by change b29 ≠ []; simp [b29]) hp
+    · exact infix_of b31_in_code (by change b31 ≠ []; simp [b31]) hp
   refine exec_at hblk (prep_cert b) hwf nofun hpc hm fun u hu hpu ↦ .done _ ?_
   obtain ⟨hmid, hfw, hwr, h14, hbit', hstop, hlo, hhi, htop⟩ := prep_ok b
   have hb := hi.body.frameBlock h.stack hwf hu hmid hfw
   obtain ⟨q0, q1, q2⟩ := NativeRustcVm.ewAt_iff.mp hi.product
-  have he0 : E.load 0 24 8 = v.c0.toBitVec := load_of_wordAt q0
-  have he1 : E.load 0 32 8 = v.c1.toBitVec := by
+  have he0 : E.load 0 32 8 = v.c0.toBitVec := load_of_wordAt q0
+  have he1 : E.load 0 40 8 = v.c1.toBitVec := by
     apply load_of_wordAt
-    change WordAt st.data.dmem (off (fbA m) 32) v.c1
-    rw [← off_off (fbA m) 24 8]
+    change WordAt st.data.dmem (off (fbA m) 40) v.c1
+    rw [← off_off (fbA m) 32 8]
     exact q1
-  have he2 : E.load 0 40 8 = v.c2.toBitVec := by
+  have he2 : E.load 0 48 8 = v.c2.toBitVec := by
     apply load_of_wordAt
-    change WordAt st.data.dmem (off (fbA m) 40) v.c2
-    rw [← off_off (fbA m) 24 16]
+    change WordAt st.data.dmem (off (fbA m) 48) v.c2
+    rw [← off_off (fbA m) 32 16]
     exact q2
   have endV : (endSym b).eval E = cell m (w.fromBit + w.len) := by
-    cases b
-    · change (indexed24 (.reg .r14) (.reg .rbx)).eval E = _
-      have he := indexed24_eval (E := E) (x := .reg .r14) (i := .reg .rbx)
-        (n := w.len) (p := cell m w.fromBit) hi.r14 hi.rbx
-      rw [he, cell, cell, off_off, Nat.mul_add]
-    · change (indexed24 (.load 0 56 8) (.reg .r14)).eval E = _
-      have he := indexed24_eval (E := E) (x := .load 0 56 8) (i := .reg .r14)
-        (n := w.len) (p := committedA m) (load_frame hi.committedPtr) hi.r14
-      rw [he, hbase rfl, Nat.zero_add]
-  have hstop' : frameWord m u.data 80 (cell m (w.fromBit + w.len)) := by
-    have he := wordAt_write hu (r := 0) (o := 88) rfl (by decide) hstop
+    have hlen : (Sym.reg (lenReg b)).eval E = wnat w.len := by cases b <;> exact hi.length
+    have he := indexed24_eval (E := E) (x := .reg .r14) (i := .reg (lenReg b))
+      (n := w.len) (p := cell m w.fromBit) hi.cursor hlen
+    rw [he, cell, cell, off_off, Nat.mul_add]
+  have hstop' : frameWord m u.data 96 (cell m (w.fromBit + w.len)) := by
+    have he := wordAt_write hu (r := 0) (o := 104) rfl (by decide) hstop
     rwa [endV] at he
-  have hptr : reg u.data (curReg b) = cell m w.fromBit := by
-    change u.data.regs.get64 (curReg b) = _
+  have hptr : reg u.data .r14 = cell m w.fromBit := by
+    change u.data.regs.get64 .r14 = _
     rw [hu.regs _ _ h14]
-    cases b
-    · exact hi.r14
-    · change E.load 0 56 8 = _
-      rw [hbase rfl, cell, Nat.mul_zero, off_zero]
-      exact load_frame hi.committedPtr
+    exact hi.cursor
   have hidx : reg u.data (bitReg b) = wnat w.toBit := by
     change u.data.regs.get64 (bitReg b) = _
     rw [hu.regs _ _ hbit']
-    cases b
-    · exact hi.r15 rfl
-    · exact hi.rbx
+    cases b <;> exact hi.outBit
   have hn : prepOff b + (prepB b).length = startOff b := by cases b <;> decide +kernel
   exact ⟨by simpa only [PcOk, Nat.add_assoc, hn] using hpu,
     ⟨hb, hptr, hstop',
-      by simpa only [Sym.eval, he0] using wordAt_write hu (r := 0) (o := 80) rfl (by decide) hlo,
-      by simpa only [Sym.eval, he1] using wordAt_write hu (r := 0) (o := 72) rfl (by decide) hhi,
-      by simpa only [Sym.eval, he2] using wordAt_write hu (r := 0) (o := 64) rfl (by decide) htop⟩,
+      by simpa only [Sym.eval, he0] using wordAt_write hu (r := 0) (o := 96) rfl (by decide) hlo,
+      by simpa only [Sym.eval, he1] using wordAt_write hu (r := 0) (o := 88) rfl (by decide) hhi,
+      by simpa only [Sym.eval, he2] using wordAt_write hu (r := 0) (o := 80) rfl (by decide) htop⟩,
     hidx, frame_stack_writes hwf hu hwr (by decide), hu.kept hwf⟩
 
 end NativeRustcVmX64.KeccakGkr.KeccakOpen.Windows

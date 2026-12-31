@@ -2,14 +2,14 @@
 
 use lean_vm_core::leaf::{Block, Coord};
 use std::collections::{BTreeMap, HashMap};
-use verifier::layout::{GLOBAL_COLUMN_BASES, TABLE_WIDTHS, block_kappa_sources, keccak_column};
+use verifier::layout::{GLOBAL_COLUMN_BASES, TABLE_WIDTHS, block_kappa_sources, keccak_virtual};
 use verifier::layout::{MEMORY_0, MEMORY_1, MEMORY_2};
 
 /// One entry of the guest's claim pool.
 pub(super) enum ClaimSite {
     /// A committed column read by a framework bus block of kappa source `source`.
     Framework { column: usize, source: (usize, usize) },
-    /// A table column's evaluation, which the prover sends, a KECCAK value lane's ([`keccak_column`]) included.
+    /// A table column's evaluation, which the prover sends, a KECCAK virtual column's ([`keccak_virtual`]) included.
     TableColumn { column: usize, table: usize },
     /// One of the three PI memory limbs (MEMORY_0, MEMORY_1, MEMORY_2).
     MemoryLimb { column: usize },
@@ -130,10 +130,10 @@ pub(super) fn claim_pool(sides: &[Vec<Block>; 3], kbc: usize) -> (Vec<ClaimSite>
             let key = (column, blk.kappa);
             let fresh = !slot_of.contains_key(&key);
             if fresh {
-                // Why the guest reads every `q_keccak` slot claim's instance point off `chi`: a virtual value column
-                // is referenced only by its own table's bus blocks, which the table sumcheck settles.
+                // A virtual column is referenced only by its own table's bus blocks, which the table sumcheck
+                // settles: its claim is at the table's point, where the Keccak reduction takes it.
                 assert!(
-                    keccak_column(column).is_none(),
+                    !keccak_virtual(column),
                     "a framework block must not reference a virtual value column"
                 );
                 slot_of.insert(key, pool.len());

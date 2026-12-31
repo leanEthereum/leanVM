@@ -19,21 +19,30 @@ set_option linter.concreteInstances false
 
 @[expose] public section
 
-abbrev entryOff := b37Offset
+abbrev entryOff := b39Offset
 abbrev F : Nat := 448
 abbrev N : Nat := keccakOpenStack
 
+/-- The pointer registers the final arithmetic holds after its first `n` reloads: the scratch,
+then the output's point, then the output. -/
+def readyRegs : Nat → List XReg
+  | 0 => [.X20]
+  | 1 => [.X20, .X21]
+  | _ => [.X19, .X20, .X21]
+
 /-- The window pass sets up these pointers and values for the final arithmetic. -/
-structure Ready (m : MachineData) (gamma value : EW) (st : MachineData) : Prop where
-  x19 : st.regs.X19.toBitVec = scA m
-  x23 : st.regs.X23.toBitVec = oA m
-  x25 : st.regs.X25.toBitVec = off (oA m) 8
-  w8 : WordAt st.dmem (loc m 8) value.c2
-  w16 : WordAt st.dmem (loc m 16) value.c1
-  w24 : WordAt st.dmem (loc m 24) m.regs.X2
-  w32 : WordAt st.dmem (loc m 32) (UInt64.ofBitVec (off m.regs.X4.toBitVec (pointOff + 8)))
-  w40 : WordAt st.dmem (loc m 40) (m.regs.X2 - 4)
-  w48 : WordAt st.dmem (loc m 48) value.c0
+structure Ready (m : MachineData) (gamma value : EW) (n : Nat) (st : MachineData) : Prop where
+  x20 : st.regs.X20.toBitVec = scA m
+  x21 : 1 ≤ n → st.regs.X21.toBitVec = off (oA m) 8
+  x19 : 2 ≤ n → st.regs.X19.toBitVec = oA m
+  w16 : WordAt st.dmem (loc m 16) (m.regs.X2 - 4)
+  w24 : WordAt st.dmem (loc m 24) (UInt64.ofBitVec (off (oA m) 8))
+  w32 : WordAt st.dmem (loc m 32) value.c0
+  w40 : WordAt st.dmem (loc m 40) value.c2
+  w48 : WordAt st.dmem (loc m 48) value.c1
+  w56 : WordAt st.dmem (loc m 56) m.regs.X2
+  w64 : WordAt st.dmem (loc m 64) (UInt64.ofBitVec (oA m))
+  w72 : WordAt st.dmem (loc m 72) (UInt64.ofBitVec (off m.regs.X4.toBitVec (pointOff + 8)))
   w96 : WordAt st.dmem (loc m 96) (UInt64.ofBitVec (comRowA m))
   w128 : WordAt st.dmem (loc m 128) m.regs.X1
   w136 : WordAt st.dmem (loc m 136) m.regs.X4
@@ -45,9 +54,9 @@ structure Opening (a : Region) (m : MachineData) (t : TState) (p sl : Array EW) 
   out : KeccakOutAt st.dmem (oA m) p sl
   pointSize : p.size = m.regs.X2.toNat + qkeccakSlotBits
 
-structure State (m orig : MachineData) (gamma value : EW) (st : MachineData) : Prop where
+structure State (m orig : MachineData) (gamma value : EW) (n : Nat) (st : MachineData) : Prop where
   body : Body m st
-  ready : Ready m gamma value st
+  ready : Ready m gamma value n st
   same : SameOutside orig.dmem st.dmem (InRange (stackBelow m N) N)
   kept : Kept orig.dmem st.dmem
 
@@ -60,7 +69,7 @@ end
 public section
 
 variable {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
-  {m orig st st' : MachineData} {gamma value : EW}
+  {m orig st st' : MachineData} {gamma value : EW} {r : Nat}
 
 
 theorem frameReadable (hS : StackOk m N) (hb : Body m st) : Readable st (fbA m) F :=
@@ -110,27 +119,43 @@ theorem Clobber.keepLocal (hb : Body m st) {n o p : Nat} {bs : List UInt8}
       omega
     exact not_inRange_below hbelow hq
 
-theorem Ready.keep (h : Ready m gamma value st) (hb : Body m st) (hS : StackOk m N)
+theorem readyRegs_saved (r : Nat) : ∀ x ∈ readyRegs r, calleeSaved x = true := by
+  match r with
+  | 0 | 1 => decide
+  | _ + 2 => simp only [readyRegs]; decide
+
+theorem Ready.of_regs (h : Ready m gamma value r st)
+    (hr : ∀ x ∈ readyRegs r, st'.regs.getXReg x = st.regs.getXReg x)
+    (w : ∀ p : Nat, ∀ v : UInt64, p + 8 ≤ 176 → WordAt st.dmem (loc m p) v → WordAt st'.dmem (loc m p) v)
+    (g : EWAt st'.dmem (loc m 328) gamma) : Ready m gamma value r st' := by
+  refine ⟨(congrArg UInt64.toBitVec (hr .X20 ?_)).trans h.x20,
+    fun hn ↦ (congrArg UInt64.toBitVec (hr .X21 ?_)).trans (h.x21 hn),
+    fun hn ↦ (congrArg UInt64.toBitVec (hr .X19 ?_)).trans (h.x19 hn),
+    w _ _ (by decide) h.w16, w _ _ (by decide) h.w24, w _ _ (by decide) h.w32, w _ _ (by decide) h.w40,
+    w _ _ (by decide) h.w48, w _ _ (by decide) h.w56, w _ _ (by decide) h.w64, w _ _ (by decide) h.w72,
+    w _ _ (by decide) h.w96, w _ _ (by decide) h.w128, w _ _ (by decide) h.w136, g⟩
+  · match r with
+    | 0 | 1 | _ + 2 => simp [readyRegs]
+  · match r, hn with
+    | 1, _ | _ + 2, _ => simp [readyRegs]
+  · match r, hn with
+    | _ + 2, _ => simp [readyRegs]
+
+theorem Ready.keep (h : Ready m gamma value r st) (hb : Body m st) (hS : StackOk m N)
     {n o : Nat} (hle : F + n ≤ N) (hlo : 176 ≤ o) (hhi : o + 24 ≤ 328)
     (hs : SameOutside st.dmem st'.dmem (Clobber m st n o)) (hr : Saved st st') :
-    Ready m gamma value st' := by
-  have w {p : Nat} {v : UInt64} (hp : p + 8 ≤ 176) (hw : WordAt st.dmem (loc m p) v) :
-      WordAt st'.dmem (loc m p) v := by
-    have hlen : (NativeRustcVm.wordBytes v).length = 8 := NativeRustcVm.length_wordBytes _
+    Ready m gamma value r st' := by
+  refine h.of_regs (fun x hx ↦ hr.1 x (readyRegs_saved r x hx)) (fun p v hp hw ↦ ?_) ?_
+  · have hlen : (NativeRustcVm.wordBytes v).length = 8 := NativeRustcVm.length_wordBytes _
     exact Clobber.keepLocal hb hs (by omega) (by change o + 24 ≤ 448; omega)
       (by rw [hlen]; change p + 8 ≤ 448; omega) (.inl (by omega)) hS hw
-  refine ⟨(congrArg UInt64.toBitVec (hr.1 .X19 rfl)).trans h.x19,
-    (congrArg UInt64.toBitVec (hr.1 .X23 rfl)).trans h.x23,
-    (congrArg UInt64.toBitVec (hr.1 .X25 rfl)).trans h.x25, w (by decide) h.w8, w (by decide) h.w16,
-    w (by decide) h.w24, w (by decide) h.w32, w (by decide) h.w40, w (by decide) h.w48, w (by decide) h.w96,
-    w (by decide) h.w128, w (by decide) h.w136, ?_⟩
-  exact Clobber.keepLocal hb hs (by omega) (by change o + 24 ≤ 448; omega)
-    (by rw [NativeRustcVm.length_ewBytes]; decide) (.inr hhi) hS h.gammaAt
+  · exact Clobber.keepLocal hb hs (by omega) (by change o + 24 ≤ 448; omega)
+      (by rw [NativeRustcVm.length_ewBytes]; decide) (.inr hhi) hS h.gammaAt
 
-theorem State.call (h : State m orig gamma value st) (hS : StackOk m N)
+theorem State.call (h : State m orig gamma value r st) (hS : StackOk m N)
     (hws : WsOff m N (wsOf m)) {n o : Nat} (hle : F + n ≤ N) (hlo : 176 ≤ o) (hhi : o + 24 ≤ 328)
     (hs : SameOutside st.dmem st'.dmem (Clobber m st n o)) (hr : Saved st st') :
-    State m orig gamma value st' := by
+    State m orig gamma value r st' := by
   have ho : o + 24 ≤ F := Nat.le_trans hhi (by decide)
   have hb := h.body.call_local hS hle (fun p hp ↦ ⟨Nat.le_trans (by decide : 328 ≤ 352)
     (slots_le p hp).1, (slots_le p hp).2⟩) (by decide : 328 ≤ F) hws hs

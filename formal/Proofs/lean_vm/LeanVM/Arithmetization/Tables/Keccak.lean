@@ -27,13 +27,14 @@ import Mathlib.Tactic.Abel
 The columns are `keccakColumns` (`Spec/Verifier/Layout.lean`), the flushes `flushesKeccak`;
 the table has no constraints.
 
-**The row** `KeccakRow` is the column list: `pc, fp`, the flag word `F` (`fword`), a placed write's
-partial fills `part_b` and `part_a`; the operands `o_m₀, …, o_m₃` (`om`), `o_tail`, `o_b8`, `o_cap`,
-`o_out`, `o_x₀`, `o_x₁` (`ox`); the read limb's fill `fill` and a placed write's whole fills
-`fill_b` and `fill_a`; the 25 input lanes (`lin`), the 36 output words (`out`), the 27 input words
-(`inw`: the flags, bits of `F`, then words of the lanes and of the partial fills); a memory count
-per cell (`cnt`: the thirteen state cells and the four value-slot cells read, then the thirteen
-cells written) and the bytecode count `rbc`.
+**The row** `KeccakRow` is the column list: the 36 output words (`out`), the 27 run words (`inw`:
+the flags, bits of `F`, then words of the lanes and of the partial fills), the 25 input lanes
+(`lin`); `pc, fp`, the flag word `F` (`fword`), a placed write's partial fills `part_b` and
+`part_a`; the operands `o_m₀, …, o_m₃` (`om`), `o_tail`, `o_b8`, `o_cap`, `o_out`, `o_x₀`, `o_x₁`
+(`ox`); the read limb's fill `fill` and a placed write's whole fills `fill_b` and `fill_a`; a
+memory count per cell (`cnt`: the thirteen state cells and the four value-slot cells read, then the
+thirteen cells written) and the bytecode count `rbc`. The input lanes and the head's first
+fourteen columns are input words too, each a whole slot of `q_keccak`: they equal themselves.
 
 **The flushes** are `flushesKeccak`'s: the state step, the bytecode read, the seventeen cells read
 and the thirteen writes (the first two always, then the gates `state + place₇` and `state`).
@@ -51,6 +52,12 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
 
 /-- The `KECCAK` columns, in the order of `keccakColumns`. -/
 structure KeccakRow (α : Type) where
+  /-- The output words (`outputWords`). -/
+  out : Vector α 36
+  /-- The run words (`runWords`). -/
+  inw : Vector α 27
+  /-- The input state's lanes. -/
+  lin : Vector α 25
   /-- The program counter. -/
   pc : α
   /-- The frame pointer. -/
@@ -79,12 +86,6 @@ structure KeccakRow (α : Type) where
   fillB : α
   /-- A placed write's whole fill `fill_a`, a limb past its value. -/
   fillA : α
-  /-- The input state's lanes. -/
-  lin : Vector α 25
-  /-- The output words (`outputWords`). -/
-  out : Vector α 36
-  /-- The input words (`inputWords`). -/
-  inw : Vector α 27
   /-- The read counts: the seventeen cells read, then the thirteen writes. -/
   cnt : Vector α 30
   /-- The read count of the bytecode entry at `pc`. -/
@@ -94,17 +95,17 @@ structure KeccakRow (α : Type) where
 /-- The input state of a row. -/
 def KeccakRow.lanes (r : KeccakRow K) : KeccakState := Vector.ofFn fun l ↦ r.lin[l].lane
 
-/-- Input word `v`, zero past them. -/
+/-- Run word `v`, zero past them. -/
 def KeccakRow.inwCol (r : KeccakRow K) (v : ℕ) : K := if h : v < 27 then r.inw[v] else 0
 
 /-- Output word `w`, zero past them. -/
 def KeccakRow.outCol (r : KeccakRow K) (w : ℕ) : K := if h : w < 36 then r.out[w] else 0
 
 /-- **A row's words are its lanes'**: its output words are those of Keccak-f[1600] of its input
-lanes, its input words those of its lanes, flag word and partial fills (the Keccak reduction). -/
+lanes, its run words those of its lanes, flag word and partial fills (the Keccak reduction). -/
 def KeccakRowValid (r : KeccakRow K) : Prop :=
   (∀ w : Fin 36, r.out[w] = outputWordK (keccakF1600 r.lanes) w) ∧
-    ∀ v : Fin 27, r.inw[v] = inputWordK r.lanes r.fword r.partB r.partA v
+    ∀ v : Fin 27, r.inw[v] = runWordK r.lanes r.fword r.partB r.partA v
 
 /-- Output word `w` past the output words is `0`. -/
 theorem outputWordK_of_le (S : KeccakState) {w : ℕ} (hw : 36 ≤ w) : outputWordK S w = 0 := by
@@ -112,24 +113,24 @@ theorem outputWordK_of_le (S : KeccakState) {w : ℕ} (hw : 36 ≤ w) : outputWo
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by simp [keccakOutputWords, windowOffsets]; omega)]
   rfl
 
-/-- Input word `v` past the input words is `0`. -/
-theorem inputWordK_of_le (L : KeccakState) (F pb pa : K) {v : ℕ} (hv : 27 ≤ v) :
-    inputWordK L F pb pa v = 0 := by
-  unfold inputWordK inputWords
-  have hn : keccakInputWords = 27 := by decide
+/-- Run word `v` past the run words is `0`. -/
+theorem runWordK_of_le (L : KeccakState) (F pb pa : K) {v : ℕ} (hv : 27 ≤ v) :
+    runWordK L F pb pa v = 0 := by
+  unfold runWordK runWords
+  have hn : keccakRunWords = 27 := by decide
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by simp [hn]; omega)]
   rfl
 
-/-- **A valid row's input words** are its lanes', flag word and partial fills' (`inputWordK`), in
+/-- **A valid row's run words** are its lanes', flag word and partial fills' (`runWordK`), in
 every column, zero past the last. -/
 theorem KeccakRowValid.inwCol_eq {r : KeccakRow K} (hv : KeccakRowValid r) :
-    r.inwCol = inputWordK r.lanes r.fword r.partB r.partA := by
+    r.inwCol = runWordK r.lanes r.fword r.partB r.partA := by
   funext v
   by_cases h : v < 27
   · simp only [KeccakRow.inwCol, h, ↓reduceDIte]
     exact hv.2 ⟨v, h⟩
   · simp only [KeccakRow.inwCol, h, ↓reduceDIte]
-    exact (inputWordK_of_le _ _ _ _ (by omega)).symm
+    exact (runWordK_of_le _ _ _ _ (by omega)).symm
 
 /-- **A valid row's output words** are its permutation's, in every column. -/
 theorem KeccakRowValid.outCol_eq {r : KeccakRow K} (hv : KeccakRowValid r) :
@@ -160,12 +161,12 @@ theorem eq_true_of_bitK {b : Bool} (h : bitK b = 1) : b = true := by
   · exact absurd h (by simp [bitK])
   · rfl
 
-/-- A flag word's flags as words: input word `k < 13` of a row whose flag word is the combination
+/-- A flag word's flags as words: run word `k < 13` of a row whose flag word is the combination
 `f`'s is `f`'s bit `k`. -/
-theorem inputWordK_flag (L : KeccakState) (f : KeccakFlags) (pb pa : K) {k : ℕ} (hk : k < 13) :
-    inputWordK L (keccakFlagWord f) pb pa k = bitK (keccakFlagBit f.toKeccakFlagBits k) := by
-  have hn : keccakInputWords = 27 := by decide
-  rw [inputWordK_eq L _ pb pa (by omega), ← wordBit_keccakFlagWord f hk]
+theorem runWordK_flag (L : KeccakState) (f : KeccakFlags) (pb pa : K) {k : ℕ} (hk : k < 13) :
+    runWordK L (keccakFlagWord f) pb pa k = bitK (keccakFlagBit f.toKeccakFlagBits k) := by
+  have hn : keccakRunWords = 27 := by decide
+  rw [runWordK_eq L _ pb pa (by omega), ← wordBit_keccakFlagWord f hk]
   have hw : inputWordWindows k = [⟨flagSlot, k, 1, 0⟩] := by
     simp [inputWordWindows, keccakFlagCount, hk]
   rw [hw]
@@ -446,7 +447,7 @@ theorem keccak_bound_of {κ : ℕ} {mem : MemoryImage κ}
     {pc fp F pb pa otail ob8 ocap oout fill fb fa rbc : K} {om : Vector K 4} {ox : Vector K 2}
     {L : Vector K 25} {O : Vector K 36} {W : Vector K 27} {cnt : Vector K 30}
     (hv : KeccakRowValid
-      ⟨pc, fp, F, pb, pa, om, otail, ob8, ocap, oout, ox, fill, fb, fa, L, O, W, cnt, rbc⟩)
+      ⟨O, W, L, pc, fp, F, pb, pa, om, otail, ob8, ocap, oout, ox, fill, fb, fa, cnt, rbc⟩)
     {ins : LeanIsaInstruction}
     (hdec : decode (#v[Opcode.keccak.busCode] ++ #v[om[0], om[1], om[2], om[3], otail, ob8, ocap,
       oout, ox[0], ox[1], F, 0]) = some ins)
@@ -480,14 +481,14 @@ theorem keccak_bound_of {κ : ℕ} {mem : MemoryImage κ}
     (w10 : W[3] = 1 → mem.read (fp * ((g ^ 10) * oout)) = some (keccakWrites O W fb fa pa 10))
     (w11 : W[3] = 1 → mem.read (fp * ((g ^ 11) * oout)) = some (keccakWrites O W fb fa pa 11))
     (w12 : W[3] = 1 → mem.read (fp * ((g ^ 12) * oout)) = some (keccakWrites O W fb fa pa 12)) :
-    KeccakBound mem ⟨pc, fp, F, pb, pa, om, otail, ob8, ocap, oout, ox, fill, fb, fa, L, O, W, cnt,
+    KeccakBound mem ⟨O, W, L, pc, fp, F, pb, pa, om, otail, ob8, ocap, oout, ox, fill, fb, fa, cnt,
         rbc⟩ ∧
       (W[3] + W[12] = 0 ∨ W[3] + W[12] = 1) ∧ (W[3] = 0 ∨ W[3] = 1) := by
   obtain ⟨-, hinw⟩ := hv
   rw [keccak_tuple] at hdec
   obtain ⟨f, rfl⟩ := keccak_flags_of_decode hdec
   have hW : ∀ k (hk : k < 13), W[k] = bitK (keccakFlagBit f.toKeccakFlagBits k) := fun k hk ↦
-    (hinw ⟨k, by omega⟩).trans (inputWordK_flag _ f _ _ hk)
+    (hinw ⟨k, by omega⟩).trans (runWordK_flag _ f _ _ hk)
   have hc := keccakCells_eq f L W fill hW
   have hwr := keccakWrites_eq f O W fb fa pa hW
   obtain ⟨gw2, gw⟩ := keccak_gates f W hW
@@ -519,9 +520,9 @@ theorem keccak_holds_of {κ : ℕ} {mem : MemoryImage κ}
     {pc fp F pb pa otail ob8 ocap oout fill fb fa rbc : K} {om : Vector K 4} {ox : Vector K 2}
     {L : Vector K 25} {O : Vector K 36} {W : Vector K 27} {cnt : Vector K 30}
     (hv : KeccakRowValid
-      ⟨pc, fp, F, pb, pa, om, otail, ob8, ocap, oout, ox, fill, fb, fa, L, O, W, cnt, rbc⟩)
+      ⟨O, W, L, pc, fp, F, pb, pa, om, otail, ob8, ocap, oout, ox, fill, fb, fa, cnt, rbc⟩)
     (h : KeccakBound mem
-      ⟨pc, fp, F, pb, pa, om, otail, ob8, ocap, oout, ox, fill, fb, fa, L, O, W, cnt, rbc⟩) :
+      ⟨O, W, L, pc, fp, F, pb, pa, om, otail, ob8, ocap, oout, ox, fill, fb, fa, cnt, rbc⟩) :
     (∃ ins, decode (#v[Opcode.keccak.busCode] ++ #v[om[0], om[1], om[2], om[3], otail, ob8, ocap,
         oout, ox[0], ox[1], F, 0]) = some ins) ∧
       (mem.read (fp * om[0]) = some (keccakCells L W fill 0)) ∧
@@ -557,7 +558,7 @@ theorem keccak_holds_of {κ : ℕ} {mem : MemoryImage κ}
   obtain ⟨-, hinw⟩ := hv
   obtain ⟨f, rfl, hb⟩ := h
   have hW : ∀ k (hk : k < 13), W[k] = bitK (keccakFlagBit f.toKeccakFlagBits k) := fun k hk ↦
-    (hinw ⟨k, by omega⟩).trans (inputWordK_flag _ f _ _ hk)
+    (hinw ⟨k, by omega⟩).trans (runWordK_flag _ f _ _ hk)
   have hc := keccakCells_eq f L W fill hW
   have hwr := keccakWrites_eq f O W fb fa pa hW
   obtain ⟨gw2, gw⟩ := keccak_gates f W hW
@@ -687,7 +688,7 @@ def keccakTable : GeneralFormalCircuit K KeccakRow Registers where
   soundness := by
     circuit_proof_start [StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
       memRead, memReadIf, bytecodeRead]
-    obtain ⟨_, _, _, _, _, hom, _, _, _, _, hox, _, _, _, hlin, hout, hinw, _, _⟩ := h_input
+    obtain ⟨hout, hinw, hlin, _, _, _, _, _, hom, _, _, _, _, hox, _, _, _, _, _⟩ := h_input
     simp only [← Vector.getElem_map (Expression.eval env), hom, hox, hlin, hout, hinw] at h_holds
     obtain ⟨⟨ins, hdec⟩, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16,
       w0, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12⟩ := h_holds
@@ -700,7 +701,7 @@ def keccakTable : GeneralFormalCircuit K KeccakRow Registers where
   completeness := by
     circuit_proof_start [StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
       memRead, memReadIf, bytecodeRead]
-    obtain ⟨_, _, _, _, _, hom, _, _, _, _, hox, _, _, _, hlin, hout, hinw, _, _⟩ := h_input
+    obtain ⟨hout, hinw, hlin, _, _, _, _, _, hom, _, _, _, _, hox, _, _, _, _, _⟩ := h_input
     simp only [← Vector.getElem_map (Expression.eval env.toEnvironment), hom, hox, hlin, hout,
       hinw]
     exact keccak_holds_of h_assumptions.1 h_assumptions.2

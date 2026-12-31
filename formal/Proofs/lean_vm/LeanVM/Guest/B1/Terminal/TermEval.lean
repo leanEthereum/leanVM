@@ -90,7 +90,7 @@ theorem good_rets {w : ℕ → E} {s : Stmt} (h : GoodS rd S w σ s) :
 
 /-! ## The head -/
 
-/-- **The head, completely**: the chains' buffers, the slot points, the public input's chain (its
+/-- **The head, completely**: the chains' buffers, the public input's chain (its
 first two words stored, its loop, its value at `g^m`), the base `kappa_base`, the selector
 tables. -/
 theorem head_complete (hS : StoresAtPi S) {b0 : ℕ} {outs : List (List E × Main.Layout)}
@@ -105,7 +105,6 @@ theorem head_complete (hS : StoresAtPi S) {b0 : ℕ} {outs : List (List E × Mai
       (∀ q ∈ termHeadT.filterMap Stmt.loadS, AddrIn R (σ q.1) q.2) ∧
       σ (.n (val% «check_opening_terminal» "zeta_eq_chain")) = ofK (addressOfIndex b0) ∧ σ (.n (val% «check_opening_terminal» "s1#0")) = word 1 0 ∧
       σ (.n (val% «check_opening_terminal» "chi_eq_chain")) = ofK (addressOfIndex (b0 + 35)) ∧ σ (.n (val% «check_opening_terminal» "s3#0")) = word 1 0 ∧
-      σ (.n (val% «check_opening_terminal» "slot_point")) = σ (.n (val% «check_opening_terminal» "point")) * σ (.n (val% «check_opening_terminal» "tau_keccak_g")) ∧ σ (.n (val% «check_opening_terminal» "slot_point1")) = σ (.n (val% «check_opening_terminal» "point1")) * σ (.n (val% «check_opening_terminal» "tau_keccak_g")) ∧
       σ (.n (val% «check_opening_terminal» "pi_chain")) = ofK (addressOfIndex (b0 + 70)) ∧
       σ (.n (val% «check_opening_terminal» "s9#1")) = word 2 0 + gen ^ m ∧ σ (.n (val% «check_opening_terminal» "s9#2")) = word 2 0 ∧
       σ (.n (val% «check_opening_terminal» "pi_eq")) = (piW rm ps m).getD m 0 ∧ (∀ i < kbLen, σ (.n (kbV i)) = kbw.getD i 0) ∧
@@ -114,15 +113,13 @@ theorem head_complete (hS : StoresAtPi S) {b0 : ℕ} {outs : List (List E × Mai
   simp only [termHeadT, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, or_imp,
     forall_and, forall_eq, List.mem_map, List.mem_range, forall_exists_index, and_imp,
     forall_apply_eq_imp_iff₂] at mm
-  obtain ⟨⟨⟨g0, g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11, g12, g13, g14, g15, g16, g17, g18,
+  obtain ⟨⟨⟨g0, g1, g2, g3, g4, g5, g8, g9, g10, g11, g12, g13, g14, g15, g16, g17, g18,
     g19⟩, gk⟩, g28⟩ := mm
   have e20 : σ (.n (val% «check_opening_terminal» "zeta_eq_chain")) = ofK (addressOfIndex b0) := by rw [good_hint_alloc g0]; simp [termW]
   have e21 := good_const g1
   have e22 : σ (.n (val% «check_opening_terminal» "chi_eq_chain")) = ofK (addressOfIndex (b0 + 35)) := by
     rw [good_hint_alloc g3]; simp [termW]
   have e23 := good_const g4
-  have e24 := goodS_mul g6 (by omega) (by omega)
-  have e25 := goodS_mul g7 (by omega) (by omega)
   have e26 : σ (.n (val% «check_opening_terminal» "pi_chain")) = ofK (addressOfIndex (b0 + 70)) := by
     rw [good_hint_alloc g8]; simp [termW]
   have e27 := good_const g9
@@ -156,20 +153,18 @@ theorem head_complete (hS : StoresAtPi S) {b0 : ℕ} {outs : List (List E × Mai
   have a24 : ∀ k ≤ m, AddrIn R (σ (.n (val% «check_opening_terminal» "pi_chain"))) k := fun k hk =>
     ⟨b0 + 70 + k, by rw [e26, Main.addr_ofK], api k hk⟩
   have hw2 : word 2 0 = gen := word_gen
-  refine ⟨fun s hs => ?_, fun q hq => ?_, e20, e21, e22, e23, e24, e25, e26,
+  refine ⟨fun s hs => ?_, fun q hq => ?_, e20, e21, e22, e23, e26,
     by rw [e31, e30, e6], e32, e34, fun i hi => (kl i hi).1, e43⟩
   · simp only [termHeadT, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map,
       List.mem_range] at hs
     rcases hs with ((rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-      rfl | rfl | rfl | rfl | rfl | rfl | rfl) | ⟨i, hi, rfl⟩) | rfl
+      rfl | rfl | rfl | rfl | rfl) | ⟨i, hi, rfl⟩) | rfl
     · trivial
     · exact e21
     · trivial
     · trivial
     · exact e23
     · trivial
-    · exact e24
-    · exact e25
     · trivial
     · exact e27
     · exact s0

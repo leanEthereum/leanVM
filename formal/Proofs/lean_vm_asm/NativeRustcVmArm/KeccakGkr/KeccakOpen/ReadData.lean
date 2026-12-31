@@ -27,12 +27,12 @@ structure ReadAt (a : Region) (m0 : MachineData) (t : TState) (p sl : Array EW)
   ts : TStateAt st.dmem (tA m0) a t
   pointSize : p.size = m0.regs.X2.toNat + qkeccakSlotBits
   words : BatchWords m0 gamma st
-  x19 : st.regs.X19 = value.c1
-  x20 : st.regs.X20 = value.c2
-  x21 : st.regs.X21 = value.c0
-  x22 : st.regs.X22 = m0.regs.X2
-  x23 : st.regs.X23.toBitVec = oA m0
-  x25 : st.regs.X25.toBitVec = off (oA m0) 8
+  x21 : st.regs.X21 = value.c1
+  x23 : st.regs.X23 = value.c2
+  x25 : st.regs.X25 = value.c0
+  x26 : st.regs.X26 = m0.regs.X2
+  x22 : st.regs.X22.toBitVec = oA m0
+  x27 : st.regs.X27.toBitVec = off (oA m0) 8
   x29 : st.regs.X29 = m0.regs.X7
 
 end

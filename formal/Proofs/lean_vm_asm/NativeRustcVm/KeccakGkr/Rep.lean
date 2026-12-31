@@ -95,7 +95,7 @@ def rowsBytes : Nat := 3072
 def wordWeightsOff : Nat := rowsOff + rowsBytes
 
 /-- `KeccakScratch`'s bytes. -/
-def scratchBytes : Nat := 167400
+def scratchBytes : Nat := 168336
 
 /-- The slot weights' rows end to end. -/
 def rowsFlat (rows : Array (Array EW)) : List EW := rows.toList.flatMap (·.toList)

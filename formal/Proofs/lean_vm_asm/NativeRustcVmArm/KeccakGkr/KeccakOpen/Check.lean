@@ -23,7 +23,7 @@ theorem check_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim i
     (hmul : MulSpec) (hmle : MleSpec) (heq : EqSpec) (hdot : DotSpec)
     {t : TState} {p sl : Array EW} {gamma value : EW} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + entryOff)) (hb : Body m st.data)
-    (data : Opening a m t p sl st.data) (ready : Ready m gamma value st.data)
+    (data : Opening a m t p sl st.data) (ready : Ready m gamma value 0 st.data)
     (hinputs : EWsAt st.data.dmem (inRowA m) (inputRow inst.size claim p).toList)
     (hrow : EWsAt st.data.dmem (comRowA m)
       (addInputWindows gamma iw (slotKernel inst.size p) (committedRow inst.size first p)).toList)

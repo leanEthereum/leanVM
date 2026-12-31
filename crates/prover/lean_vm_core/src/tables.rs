@@ -491,23 +491,23 @@ impl Table for JumpTable {
 
 /// `KECCAK`: the Keccak-f\[1600\] permutation of a state whose rate nine message words give, each at its own offset,
 /// in the layout the flags name, and whose capacity lanes the four cells from `cap` give.
-/// The input lanes are `q_keccak`'s slots, and the output and input words' claims go to the Keccak reduction
-/// ([`verifier::layout::keccak_column`]).
+/// The output and input words' claims go to the Keccak reduction ([`verifier::layout::keccak_virtual`]): an input word
+/// is a run of a slot's bits or a whole slot of `q_keccak`, an input lane or a head column riding a spare slot.
 struct KeccakTable;
 
 pub(crate) mod keccakt {
     use primitives::hash::STATE_LANES;
-    use verifier::keccak::{INPUT_WORDS, OUTPUT_WORDS};
+    use verifier::keccak::{OUTPUT_WORDS, RUN_WORDS};
 
-    pub const PC: usize = 0;
-    pub const FP: usize = 1;
-    pub const FLAG_WORD: usize = 2; // the flags, one word
-    pub const O_0: usize = 3; // the g-powers of the eleven offset operands, as `isa::KeccakOp` orders them
+    pub const V_OUT: usize = 0; // the output words …
+    pub const V_INW: usize = V_OUT + OUTPUT_WORDS; // … the run words: the flags, then words of the input …
+    pub const V_IN: usize = V_INW + RUN_WORDS; // … the 25 input lanes, in lane order, then the head
+    pub const PC: usize = V_IN + STATE_LANES;
+    pub const FP: usize = PC + 1;
+    pub const FLAG_WORD: usize = PC + 2; // the flags, one word
+    pub const O_0: usize = PC + 3; // the g-powers of the eleven offset operands, as `isa::KeccakOp` orders them
     pub const FILL: usize = O_0 + isa::RATE_CELLS + 2; // the read limb that holds no lane
-    pub const V_IN: usize = FILL + 1; // the 25 input lanes, in lane order …
-    pub const V_OUT: usize = V_IN + STATE_LANES; // … the output words
-    pub const V_INW: usize = V_OUT + OUTPUT_WORDS; // the input words: the flags, then words of the input
-    pub const R0: usize = V_INW + INPUT_WORDS; // a read count per word, in flush order
+    pub const R0: usize = FILL + 1; // a read count per word, in flush order
     pub const RBC: usize = R0 + crate::keccak::ROW_CELLS;
     pub const N: usize = RBC + 1;
 }
@@ -521,11 +521,11 @@ const _: () = {
 // The KECCAK columns where the verifier expects them.
 const _: () = {
     use verifier::layout::{
-        KECCAK_CNT, KECCAK_FILL_COL, KECCAK_FLAG_COL, KECCAK_IN, KECCAK_INW, KECCAK_O0_COL, KECCAK_OUT,
+        KECCAK_CNT, KECCAK_FILL_COL, KECCAK_FLAG_COL, KECCAK_HEAD_AT, KECCAK_IN, KECCAK_INW, KECCAK_O0_COL, KECCAK_OUT,
     };
     assert!(keccakt::FLAG_WORD == KECCAK_FLAG_COL && keccakt::V_IN == KECCAK_IN && keccakt::V_OUT == KECCAK_OUT);
     assert!(keccakt::FILL == KECCAK_FILL_COL && keccakt::O_0 == KECCAK_O0_COL);
-    assert!(keccakt::V_INW == KECCAK_INW && keccakt::R0 == KECCAK_CNT);
+    assert!(keccakt::V_INW == KECCAK_INW && keccakt::R0 == KECCAK_CNT && keccakt::PC == KECCAK_HEAD_AT);
 };
 
 impl Table for KeccakTable {
@@ -566,8 +566,8 @@ impl Table for KeccakTable {
                 v[O_0..FILL].copy_from_slice(&k.offsets.map(|o| ctx.g_at(o)));
                 v[FLAG_WORD] = F64(word);
                 v[FILL] = F64(r.fill);
-                let input = verifier::keccak::input_words(&inputs[j], word);
-                v[V_INW..R0].copy_from_slice(&input.map(F64));
+                let input = verifier::keccak::run_words(&inputs[j], word);
+                v[V_INW..V_IN].copy_from_slice(&input.map(F64));
                 v[V_OUT..V_INW].copy_from_slice(&verifier::keccak::output_words(&outputs[j]).map(F64));
                 v[R0..RBC].copy_from_slice(&r.r.map(|c| ctx.g_at(c)));
                 v[RBC] = ctx.g_at(r.bytecode_read);

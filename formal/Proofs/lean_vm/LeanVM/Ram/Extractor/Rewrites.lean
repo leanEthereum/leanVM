@@ -177,22 +177,6 @@ theorem columnKappasLit (logMemory logBytecode : ℕ) (tableLogHeights : List �
   unfold columnKappas
   rw [e, tables_shape]
 
-open LeanVM.Protocol.Verifier in
-theorem keccakInLit : keccakIn = 18 := by decide +kernel
-
-open LeanVM.Protocol.Verifier in
-theorem keccakSlotOfLit (l : ℕ) : keccakSlotOf l =
-    if 18 ≤ l ∧ l < 18 + 25 then some (l - 18)
-    else ([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].idxOf? l).map (50 + ·) := by
-  unfold keccakSlotOf
-  rw [show keccakIn = 18 by decide +kernel, show qkeccakSlots = 50 by decide +kernel,
-    show qkeccakSpare = 14 by decide +kernel]
-  by_cases h : l < 14
-  · interval_cases l <;> decide +kernel
-  · have hn : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].idxOf? l = none := by
-      rw [List.idxOf?_eq_none_iff]; simp; omega
-    simp [h, hn]
-
 open LeanVM.Semantics in
 /-- The opcodes' bus codes `g^0, …, g^5` as words. -/
 theorem opcodeCodeLit (o : Opcode) : Opcode.busCode o = K.ofLane (match o with

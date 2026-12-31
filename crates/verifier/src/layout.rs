@@ -3,7 +3,9 @@
 use crate::bytecode::Bytecode;
 use crate::field::{E, K};
 use crate::hash::{STATE_LANES, keccak_f};
-use crate::keccak::{INPUT_WORDS, KeccakShape, OUTPUT_WORDS, RATE_BYTES, VALUE_BYTES, bytes_word, output_words};
+use crate::keccak::{
+    INPUT_WORDS, KeccakShape, OUTPUT_WORDS, RATE_BYTES, RUN_WORDS, VALUE_BYTES, bytes_word, output_words,
+};
 use crate::multilinear::{Placement, log2_ceil, log2_strict, stack_offsets};
 use crate::whir::INITIAL_FOLDING_FACTOR;
 use crate::{VerifierError, require};
@@ -719,7 +721,7 @@ fn selected_limb(base: &BTreeMap<usize, E>, others: &[(usize, BTreeMap<usize, E>
 }
 
 fn flushes_keccak() -> Flushes {
-    let [pc, fp, flag_word, o_cap, o_out, fill] = cols(KECCAK_HEAD, ["pc", "fp", "F", "o_cap", "o_out", "fill"]);
+    let [pc, fp, flag_word, o_cap, o_out, fill] = ["pc", "fp", "F", "o_cap", "o_out", "fill"].map(keccak_head);
     let o_m: [usize; KECCAK_READS] = std::array::from_fn(|c| KECCAK_O0_COL + c);
     let flag = |k: usize| KECCAK_INW + k;
     let state = flag(KECCAK_FLAG_STATE);
@@ -794,12 +796,12 @@ const SET_COLUMNS: &[&str] = &["pc", "fp", "o", "k_0", "k_1", "k_2", "cnt", "cnt
 const DEREF_COLUMNS: &[&str] = &["pc", "fp", "o1", "o2", "o3", "ptr", "v3_0", "v3_1", "v3_2", "cnt_ptr", "cnt_target", "cnt_local", "cnt_bc"];
 #[rustfmt::skip]
 const JUMP_COLUMNS: &[&str] = &["pc", "fp", "o_c", "o_d", "o_f", "v_cond", "v_pc", "v_fp", "cnt_c", "cnt_d", "cnt_f", "cnt_bc", "w", "b"];
-// KECCAK's columns: these, then the input lanes `in_l` (q_keccak's slots), the output words (`keccak::output_words`),
-// the input words (`keccak::input_words`: the flags, bits of `F`, then words of the input lanes), a read count `cnt_c`
-// for each word read (the nine message words, the four capacity cells) then each written, and `cnt_bc`. Only `fill`
-// and the counts are committed in blocks of their own: an input lane is a slot of q_keccak, the output and input
-// words' claims go to the Keccak reduction, and the 14 head columns before `fill` ride q_keccak's spare slots, `F` at
-// `keccak::FLAG_SLOT`. `fill` is a read's limb with no lane.
+// KECCAK's columns: the output words (`keccak::output_words`), the input words (`keccak::INPUT_WORDS`: the run words
+// `inw_v`, then the input lanes `in_l` and the head's first `QKECCAK_SPARE` columns, each a whole slot of q_keccak),
+// the rest of the head, `fill`, a read count `cnt_c` for each word read (the nine message words, the four capacity
+// cells) then each written, and `cnt_bc`. The output and input words are virtual: their claims go to the Keccak
+// reduction, and only the columns past them are committed. The head's first 14 columns ride q_keccak's spare slots,
+// `F` at `keccak::FLAG_SLOT`. `fill` is a read's limb with no lane.
 #[rustfmt::skip]
 const KECCAK_HEAD: &[&str] = &[
     "pc", "fp", "F", "o_0", "o_1", "o_2", "o_3", "o_4", "o_5", "o_6", "o_7", "o_8", "o_cap", "o_out", "fill",
@@ -825,93 +827,50 @@ pub const KECCAK_FLAG_TWO: usize = 14;
 pub const KECCAK_FLAG_VALUE: usize = 15;
 pub const KECCAK_FLAG_CUT: usize = 16;
 pub const KECCAK_FLAGS: usize = 21;
-/// The columns of the flag word, of the first message word's offset and of the read limb with no lane.
-pub const KECCAK_FLAG_COL: usize = col_index(KECCAK_HEAD, "F");
-pub const KECCAK_O0_COL: usize = col_index(KECCAK_HEAD, "o_0");
-pub const KECCAK_FILL_COL: usize = col_index(KECCAK_HEAD, "fill");
-pub const KECCAK_IN: usize = KECCAK_HEAD.len();
-pub const KECCAK_OUT: usize = KECCAK_IN + STATE_LANES;
+pub const KECCAK_OUT: usize = 0;
 pub const KECCAK_INW: usize = KECCAK_OUT + OUTPUT_WORDS;
-pub const KECCAK_CNT: usize = KECCAK_INW + INPUT_WORDS;
+pub const KECCAK_IN: usize = KECCAK_INW + RUN_WORDS;
+pub const KECCAK_HEAD_AT: usize = KECCAK_IN + STATE_LANES;
+pub const KECCAK_CNT: usize = KECCAK_HEAD_AT + KECCAK_HEAD.len();
+/// The first committed column: the virtual ones are the output and input words before it.
+pub const KECCAK_COMMITTED: usize = KECCAK_INW + INPUT_WORDS;
+/// The local column of the head's column `name`.
+const fn keccak_head(name: &str) -> usize {
+    KECCAK_HEAD_AT + col_index(KECCAK_HEAD, name)
+}
+/// The columns of the flag word, of the first message word's offset and of the read limb with no lane.
+pub const KECCAK_FLAG_COL: usize = keccak_head("F");
+pub const KECCAK_O0_COL: usize = keccak_head("o_0");
+pub const KECCAK_FILL_COL: usize = keccak_head("fill");
 /// Read counts: the words read (the message words, the capacity cells), then a state's words written.
 pub const KECCAK_COUNTS: usize = 2 * KECCAK_STATE_CELLS;
 const KECCAK_CNT_BC: usize = KECCAK_CNT + KECCAK_COUNTS;
 
-/// The local KECCAK column riding spare slot `k` ([`keccak_column`]): its committed columns in
-/// local order, the head's then the read counts.
-pub const fn spare_local(k: usize) -> usize {
-    if k < KECCAK_IN { k } else { KECCAK_CNT + (k - KECCAK_IN) }
-}
-
 /// Slots of the run the committed states occupy, and the ones they leave over.
 pub const QKECCAK_SLOTS: usize = STATE_LANES * (crate::hash::ROUNDS / KECCAK_DEPTH);
 pub const QKECCAK_SPARE: usize = (1 << log2_ceil(QKECCAK_SLOTS as u64)) - QKECCAK_SLOTS;
-// Every spare slot needs a committed column of the table to put in it, distinct from the others
-// and neither an input lane nor a word. It holds at this depth, not at every divisor of 24.
-const _: () = {
-    let mut k = 0;
-    while k < QKECCAK_SPARE {
-        let local = spare_local(k);
-        assert!(k == 0 || spare_local(k - 1) < local);
-        assert!(local < KECCAK_IN || (local >= KECCAK_CNT && local < TABLE_WIDTHS[OP_KECCAK]));
-        k += 1;
-    }
-};
-// The input-word claim weighs `F` at `keccak::FLAG_SLOT`: it must be the spare slot its column rides.
-const _: () = {
-    let slot = crate::keccak::FLAG_SLOT;
-    assert!(slot >= QKECCAK_SLOTS && slot - QKECCAK_SLOTS < QKECCAK_SPARE);
-    assert!(spare_local(slot - QKECCAK_SLOTS) == KECCAK_FLAG_COL);
-};
+// The input words are the run words, then the whole slots: the input lanes, then the head's columns riding the spare
+// slots, which the flag word is among. It holds at this depth, not at every divisor of 24.
+const _: () = assert!(KECCAK_COMMITTED == KECCAK_HEAD_AT + QKECCAK_SPARE);
+const _: () = assert!(KECCAK_FLAG_COL < KECCAK_COMMITTED && KECCAK_FILL_COL == KECCAK_COMMITTED);
 
-/// The slot of `q_keccak` the global column `column` IS, if it is one: an input lane (slot = lane), or one of the
-/// KECCAK table's own columns riding a slot past the committed states. The layers weigh none of those spare slots, and
-/// the input-word claim weighs only the one holding `F` (`keccak::FLAG_SLOT`), exactly its column. So the stack
-/// carries those columns there rather than a block of zeros and a block of its own.
-pub fn qkeccak_slot(column: usize) -> Option<usize> {
-    let local = column.checked_sub(GLOBAL_COLUMN_BASES[OP_KECCAK])?;
-    if let Some(k) = (0..QKECCAK_SPARE).find(|&k| spare_local(k) == local) {
-        return Some(QKECCAK_SLOTS + k);
-    }
-    (KECCAK_IN..KECCAK_OUT).contains(&local).then(|| local - KECCAK_IN)
-}
-
-/// A KECCAK column with no block of its own in the stack.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum KeccakColumn {
-    /// A column whose words are `q_keccak`'s slot `s`, so a claim on it is a claim on that slot: an input lane
-    /// (slot = lane), or one of the columns riding the spare slots ([`qkeccak_slot`]).
-    Slot(usize),
-    /// A column with no words in the commitment: an output word or an input word, whose claims the Keccak reduction
-    /// takes on.
-    Virtual,
-}
-
-impl KeccakColumn {
-    pub fn is_virtual(self) -> bool {
-        self == Self::Virtual
-    }
-}
-
-/// The global column `column` as a KECCAK column with no block of its own in the stack, if it is one: the columns
-/// `stacked_blocks` leaves out.
-pub fn keccak_column(column: usize) -> Option<KeccakColumn> {
-    if let Some(slot) = qkeccak_slot(column) {
-        return Some(KeccakColumn::Slot(slot));
-    }
-    let local = column.checked_sub(GLOBAL_COLUMN_BASES[OP_KECCAK])?;
-    (KECCAK_OUT..KECCAK_CNT)
-        .contains(&local)
-        .then_some(KeccakColumn::Virtual)
+/// Whether the global column `column` is one of KECCAK's virtual columns, committed nowhere: an output word or an
+/// input word, whose claims the Keccak reduction takes on. An input word that is a whole slot has its words in
+/// q_keccak, and the input-word claim opens them there.
+pub fn keccak_virtual(column: usize) -> bool {
+    let base = GLOBAL_COLUMN_BASES[OP_KECCAK];
+    (base + KECCAK_OUT..base + KECCAK_COMMITTED).contains(&column)
 }
 
 fn keccak_columns() -> Vec<String> {
-    let lanes = |prefix: &'static str| (0..STATE_LANES).map(move |lane| format!("{prefix}_{lane}"));
+    let lanes = (0..STATE_LANES).map(|lane| format!("in_{lane}"));
     let counts = (0..KECCAK_COUNTS).map(|cell| format!("cnt_{cell}"));
     let head = KECCAK_HEAD.iter().map(|name| name.to_string());
-    head.chain(lanes("in"))
-        .chain((0..OUTPUT_WORDS).map(|w| format!("out_{w}")))
-        .chain((0..INPUT_WORDS).map(|v| format!("inw_{v}")))
+    (0..OUTPUT_WORDS)
+        .map(|w| format!("out_{w}"))
+        .chain((0..RUN_WORDS).map(|v| format!("inw_{v}")))
+        .chain(lanes)
+        .chain(head)
         .chain(counts)
         .chain(["cnt_bc".to_string()])
         .collect()
@@ -1020,15 +979,10 @@ fn column_kappas(tables: &[Table], log_memory: usize, log_bytecode: usize, table
     kappas
 }
 
-/// The columns with a block of their own in the stack, out of `columns`. A column q_keccak carries gets none: it is
-/// one of its slots, 2^height words, whether an input lane or a KECCAK column riding a spare slot (`qkeccak_slot`). An
-/// output word and an input word are not committed at all, nothing ever opening them.
+/// The columns with a block of their own in the stack, out of `columns`: all but KECCAK's virtual ones
+/// ([`keccak_virtual`]).
 fn stacked_blocks(columns: usize) -> Vec<usize> {
-    let base = GLOBAL_COLUMN_BASES[OP_KECCAK];
-    let outputs = base + KECCAK_OUT..base + KECCAK_CNT;
-    (0..columns)
-        .filter(|column| qkeccak_slot(*column).is_none() && !outputs.contains(column))
-        .collect()
+    (0..columns).filter(|&column| !keccak_virtual(column)).collect()
 }
 
 /// The stack of columns of these log sizes: each stacked column's offset, its log size, floored at the PCS minimum,
@@ -1052,15 +1006,19 @@ pub fn committed_lanes(placed: u64, stack_log: usize) -> usize {
     placed.div_ceil(1 << (stack_log - INITIAL_FOLDING_FACTOR)) as usize
 }
 
-/// Each column's place in the stack at the announced sizes, `None` for a column with no block of its own
-/// ([`keccak_column`]), with the stack's log size and the lanes its commitment encodes: `build_layout`'s stack.
+/// Each column's place in the stack at the announced sizes, `None` for a virtual column ([`keccak_virtual`]), with
+/// the stack's log size and the lanes its commitment encodes: `build_layout`'s stack.
 pub fn stacked_placements(
     log_memory: usize,
     log_bytecode: usize,
     table_log_heights: &[usize],
 ) -> (Vec<Option<Placement>>, usize, usize) {
-    let kappas = column_kappas(&tables(), log_memory, log_bytecode, table_log_heights);
-    let (offsets, stack_log, lanes) = stack(&kappas);
+    placements_of(&column_kappas(&tables(), log_memory, log_bytecode, table_log_heights))
+}
+
+/// Each column's place in the stack of columns of log sizes `kappas` ([`stacked_placements`]).
+fn placements_of(kappas: &[usize]) -> (Vec<Option<Placement>>, usize, usize) {
+    let (offsets, stack_log, lanes) = stack(kappas);
     let placements = (kappas.iter().enumerate())
         .map(|(column, &variables)| offsets.get(&column).map(|&index| Placement { variables, index }))
         .collect();
@@ -1070,7 +1028,7 @@ pub fn stacked_placements(
 /// Each column's log size as a source and an offset, for the recursion guest's in-circuit certification of the
 /// stack's size: `Some((source, adj))` is `kappa = value(source) + adj`, where source 0 is the constant 0 (the
 /// bytecode's count column takes `adj = log_bytecode`), source 1 is `log_memory`, and source `2 + t` is table `t`'s
-/// log height. `None` marks a column with no block of its own ([`keccak_column`]). It evaluates to `column_kappas` on
+/// log height. `None` marks a virtual column ([`keccak_virtual`]). It evaluates to `column_kappas` on
 /// the stacked columns (`column_kappa_sources_are_the_stack`).
 pub fn column_kappa_sources(log_bytecode: usize) -> Vec<Option<(usize, usize)>> {
     let mut sources = vec![Some((0, 0)); N_COLUMNS];
@@ -1086,7 +1044,7 @@ pub fn column_kappa_sources(log_bytecode: usize) -> Vec<Option<(usize, usize)>> 
         sources[base..base + TABLE_WIDTHS[table]].fill(Some((2 + table, 0)));
     }
     for (column, source) in sources.iter_mut().enumerate() {
-        if keccak_column(column).is_some() {
+        if keccak_virtual(column) {
             *source = None;
         }
     }
@@ -1142,18 +1100,7 @@ pub fn build_layout<'a>(
 
     let keccak = keccak_shape(&table_log_heights);
     let kappas = column_kappas(&tables, log_memory, log_bytecode, &table_log_heights);
-    let (offsets, stack_log, stack_lanes) = stack(&kappas);
-    let placement = |(column, &kappa): (usize, &usize)| {
-        let index = match qkeccak_slot(column) {
-            Some(slot) => offsets[&QKECCAK] + ((slot as u64) << kappa),
-            None => *offsets.get(&column)?,
-        };
-        Some(Placement {
-            variables: kappa,
-            index,
-        })
-    };
-    let placements = kappas.iter().enumerate().map(placement).collect();
+    let (placements, stack_log, stack_lanes) = placements_of(&kappas);
     Ok(Layout {
         log_memory,
         log_bytecode,
@@ -1248,7 +1195,7 @@ mod tests {
             for (column, (placement, source)) in placements.iter().zip(&sources).enumerate() {
                 let kappa = source.map(|(source, adj)| values[source] + adj);
                 assert_eq!(placement.map(|p| p.variables), kappa, "column {column}");
-                assert_eq!(placement.is_none(), keccak_column(column).is_some(), "column {column}");
+                assert_eq!(placement.is_none(), keccak_virtual(column), "column {column}");
             }
             let mut stacked: Vec<Placement> = placements.into_iter().flatten().collect();
             stacked.sort_by_key(|p| p.index);
@@ -1378,7 +1325,7 @@ mod tests {
     }
 
     fn head(name: &str) -> usize {
-        col_index(KECCAK_HEAD, name)
+        KECCAK_HEAD_AT + col_index(KECCAK_HEAD, name)
     }
 
     /// The input lanes and the input words of a row of flag word `word`.
@@ -1386,7 +1333,7 @@ mod tests {
         for (l, &lane) in a.iter().enumerate() {
             cols[KECCAK_IN + l] = E::from(K(lane));
         }
-        for (v, x) in crate::keccak::input_words(a, word).into_iter().enumerate() {
+        for (v, x) in crate::keccak::run_words(a, word).into_iter().enumerate() {
             cols[KECCAK_INW + v] = E::from(K(x));
         }
     }
@@ -1563,28 +1510,14 @@ mod tests {
         }
     }
 
-    /// The table's widths: the columns in blocks of their own, those riding q_keccak's spare slots, and the virtual
-    /// words.
+    /// The table's widths: the virtual words, and the columns committed in blocks of their own.
     #[test]
     fn keccak_table_widths() {
         let base = GLOBAL_COLUMN_BASES[OP_KECCAK];
-        let kinds = |f: fn(Option<KeccakColumn>) -> bool| (base..N_COLUMNS).filter(|&c| f(keccak_column(c))).count();
-        let own = kinds(|k| k.is_none());
-        let riding = kinds(|k| matches!(k, Some(KeccakColumn::Slot(s)) if s >= QKECCAK_SLOTS));
-        let lanes = kinds(|k| matches!(k, Some(KeccakColumn::Slot(s)) if s < QKECCAK_SLOTS));
-        let words = kinds(|k| k == Some(KeccakColumn::Virtual));
-        assert_eq!(
-            (own, riding, lanes, words),
-            (
-                1 + KECCAK_COUNTS + 1,
-                QKECCAK_SPARE,
-                STATE_LANES,
-                OUTPUT_WORDS + INPUT_WORDS
-            )
-        );
-        assert_eq!(
-            (OUTPUT_WORDS, INPUT_WORDS, KECCAK_FLAGS, KECCAK_COUNTS),
-            (63, 59, 21, 26)
-        );
+        let words = (base..N_COLUMNS).filter(|&c| keccak_virtual(c)).count();
+        assert_eq!(words, OUTPUT_WORDS + INPUT_WORDS);
+        assert_eq!(N_COLUMNS - base - words, 1 + KECCAK_COUNTS + 1);
+        assert_eq!(INPUT_WORDS, RUN_WORDS + STATE_LANES + QKECCAK_SPARE);
+        assert_eq!((OUTPUT_WORDS, RUN_WORDS, KECCAK_FLAGS, KECCAK_COUNTS), (63, 59, 21, 26));
     }
 }

@@ -43,7 +43,7 @@ private theorem output_windows_length :
     (NativeRustcVm.Data.Item.bytes .keccakOutputWindows).length = 2304 := by decide +kernel
 
 private theorem input_windows_length :
-    (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length = 1728 := by decide +kernel
+    (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length = 4224 := by decide +kernel
 
 private theorem project_length : (rmfeProjectW.toList.flatMap NativeRustcVm.wordBytes).length = 128 := by
   rw [NativeRustcVm.length_wordsBytes]

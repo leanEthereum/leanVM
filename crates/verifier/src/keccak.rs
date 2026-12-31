@@ -12,7 +12,7 @@ use std::ops::{Add, AddAssign};
 use crate::field::{E, K};
 pub use crate::hash::STATE_LANES;
 use crate::hash::{KECCAK_PI, KECCAK_RC, KECCAK_RHO, ROUNDS};
-use crate::layout::{K_BITS, KECCAK_FLAG_COL, KECCAK_FLAGS, QKECCAK_SLOTS, QKECCAK_SPARE};
+use crate::layout::{K_BITS, KECCAK_FLAG_COL, KECCAK_FLAGS, KECCAK_HEAD_AT, QKECCAK_SLOTS, QKECCAK_SPARE};
 use crate::multilinear::{dot, eq_eval, eq_kernel, log2_ceil, multilinear_eval, poly_eval};
 use crate::transcript::{Transcript, sumcheck};
 use crate::{VerifierError, require};
@@ -82,10 +82,13 @@ pub const OW_HEAD: usize = OW_CHUNK + CHUNKS;
 pub const OW_TAIL: usize = OW_HEAD + OUTPUT_HEADS.len();
 /// The words a claim on the output weighs.
 pub const OUTPUT_WORDS: usize = OW_TAIL + 1;
-/// The input words: the flags, bits of `F`, the chunks from [`IW_CHUNK`], the heads from [`IW_HEAD`].
+/// The run words, the input words of runs of a slot's bits: the flags, bits of `F`, the chunks from [`IW_CHUNK`], the
+/// heads from [`IW_HEAD`].
 pub const IW_CHUNK: usize = KECCAK_FLAGS;
 pub const IW_HEAD: usize = IW_CHUNK + CHUNKS;
-pub const INPUT_WORDS: usize = IW_HEAD + INPUT_HEADS.len();
+pub const RUN_WORDS: usize = IW_HEAD + INPUT_HEADS.len();
+/// The input words: the run words, then the whole slots, the input lanes and the spare slots ([`whole_slot`]).
+pub const INPUT_WORDS: usize = RUN_WORDS + STATE_LANES + QKECCAK_SPARE;
 
 /// The index of `b` in `heads`.
 const fn head_index(heads: &[usize], b: usize) -> Option<usize> {
@@ -197,7 +200,18 @@ pub fn output_words(output: &[u64; STATE_LANES]) -> [u64; OUTPUT_WORDS] {
 }
 
 /// q_keccak's slot holding the KECCAK flag word `F`: the spare slots carry the table's head columns in order.
-pub const FLAG_SLOT: usize = QKECCAK_SLOTS + KECCAK_FLAG_COL;
+pub const FLAG_SLOT: usize = QKECCAK_SLOTS + KECCAK_FLAG_COL - KECCAK_HEAD_AT;
+
+/// The slot input word `v` is whole, past the run words: input lane `l` is slot `l`, and spare slot `k` slot
+/// `QKECCAK_SLOTS + k`.
+pub const fn whole_slot(v: usize) -> usize {
+    let k = v - RUN_WORDS;
+    if k < STATE_LANES {
+        k
+    } else {
+        QKECCAK_SLOTS + k - STATE_LANES
+    }
+}
 
 static INPUT_WINDOWS: WordWindows<INPUT_WORDS, 2> = {
     let mut t = WordWindows::new();
@@ -208,6 +222,8 @@ static INPUT_WINDOWS: WordWindows<INPUT_WORDS, 2> = {
         } else if v < IW_HEAD {
             let (from, to) = chunk_bytes(v - IW_CHUNK);
             t.push_all(v, byte_windows(from, to, 0));
+        } else if v >= RUN_WORDS {
+            t.push(v, window(whole_slot(v), 0, 64, 0));
         } else {
             let from = INPUT_HEADS[v - IW_HEAD];
             t.push_all(v, byte_windows(from, from + 2, 0));
@@ -222,8 +238,8 @@ pub fn input_word_windows(v: usize) -> &'static [Window] {
     INPUT_WINDOWS.get(v)
 }
 
-/// A row's input words, from its input lanes and its flag word.
-pub fn input_words(lanes: &[u64; STATE_LANES], flags: u64) -> [u64; INPUT_WORDS] {
+/// A row's run words, from its input lanes and its flag word.
+pub fn run_words(lanes: &[u64; STATE_LANES], flags: u64) -> [u64; RUN_WORDS] {
     let slot = |s: usize| if s == FLAG_SLOT { flags } else { lanes[s] };
     std::array::from_fn(|v| word_of(input_word_windows(v), slot))
 }
@@ -470,7 +486,7 @@ pub fn input_slice_weights(rho: &[E], slots: &[E]) -> [E; 64] {
 /// The reduction: a claim on every segment's output at `instance`, `depth` layers down to the committed states, then
 /// one opening of them. The last segment's output is the permutation's: `output` weighs its bits (bit `j` is bit
 /// `j % 64` of lane `j / 64`) and `output_value` claims the weighted sum at `instance`. The other segments' outputs are
-/// committed. `inputs` weighs the input words ([`input_words`]) and `input_value` claims their weighted sum at
+/// committed. `inputs` weighs the input words ([`input_word_windows`]) and `input_value` claims their weighted sum at
 /// `instance`, opened at bit level with the committed states. Returns the opening's point and its 64 slices, the bits
 /// of `q_keccak` there.
 pub(crate) fn verify_keccak(

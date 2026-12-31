@@ -45,19 +45,19 @@ theorem executeWith_keccak_of_row {κ : ℕ} {mem : MemoryImage κ} {r : KeccakR
     (hv : KeccakRowValid r) :
     executeWith mem.read ⟨r.pc, r.fp⟩ (.keccak r.om.get r.otail r.ob8 r.ocap r.oout r.ox.get f) =
       some (Registers.next ⟨r.pc, r.fp⟩) := by
-  have hWc : r.inwCol = inputWordK r.lanes (keccakFlagWord f) r.partB r.partA := by
+  have hWc : r.inwCol = runWordK r.lanes (keccakFlagWord f) r.partB r.partA := by
     rw [hv.inwCol_eq, hF]
   have hOc := hv.outCol_eq
   have hcells : readCells mem.read r.fp (keccakInputCellOffset r.om.get r.otail r.ob8 r.ocap r.ox.get) =
       some (rowCells f.toKeccakFlagBits r.lanes
-        (inputWordK r.lanes (keccakFlagWord f) r.partB r.partA) r.fill) := by
+        (runWordK r.lanes (keccakFlagWord f) r.partB r.partA) r.fill) := by
     rw [readCells_eq_some_iff]
     intro c
     rw [hb.cells c, hWc]
   have hin := keccakInput_rowCells f r.lanes r.fill r.partB r.partA
   have hw : ∀ c, f.writes c = true → mem.read (r.fp * (g ^ c.val * r.oout)) =
       some (writeCell f.toKeccakFlagBits (outputWordK (keccakF1600 r.lanes))
-        (inputWordK r.lanes (keccakFlagWord f) r.partB r.partA) r.fillB r.fillA r.partA c) :=
+        (runWordK r.lanes (keccakFlagWord f) r.partB r.partA) r.fillB r.fillA r.partA c) :=
     fun c hc ↦ by rw [hb.writes c hc, hOc, hWc]
   simp only [executeWith, hcells, hin, Option.bind_eq_bind, Option.bind_some]
   rcases hp : f.place with _ | pc
@@ -73,7 +73,7 @@ theorem executeWith_keccak_of_row {κ : ℕ} {mem : MemoryImage κ} {r : KeccakR
       omega
     have hread := mapM_eq_some_map (fun k ↦ mem.read (r.fp * (g ^ k * r.oout)))
       (writeCell f.toKeccakFlagBits (outputWordK (keccakF1600 r.lanes))
-        (inputWordK r.lanes (keccakFlagWord f) r.partB r.partA) r.fillB r.fillA r.partA)
+        (runWordK r.lanes (keccakFlagWord f) r.partB r.partA) r.fillB r.fillA r.partA)
       (List.range (placedCells pc)) fun k hk ↦ by
         rw [List.mem_range] at hk
         exact hw ⟨k, by omega⟩ ((KeccakFlagBits.writes_iff f.valid ⟨k, by omega⟩).mpr (by

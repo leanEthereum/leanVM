@@ -17,7 +17,7 @@ from sigseed import sig, cell, num, ex, run
 
 # its contract. Parameter `i` is frame cell `3 + i`: `g_squares` 3, `zeta` 4, `chi` 5, `g_bus_mu` 7, `g_zc_n` 8, `g_log_mem`
 # 9, `tau_keccak_g` 10, `kappa_base` 11, `col_offsets` 13, `z_vals` 14, `c_table` 15, `point` 16, `point1` 17, `ood_z` 21,
-# `gmv` 22. The slot point `point·tau_keccak_g`, `kappa_base` (`N_TABLES + 2`), `col_offsets` (`N_COMMITTED_COLS`),
+# `gmv` 22. `kappa_base` (`N_TABLES + 2`), `col_offsets` (`N_COMMITTED_COLS`),
 # `c_table` (`BASE_FIELD_BITS`), `point`, `point1` (the selectors' `4·SEL_NIBBLES` coordinates) written; the runs it
 # reads: `zeta` and `chi` to the bus and table depths, `z_vals` to `τ + QKECCAK_SLOT_LOG`, `point1` to each depth, `ood_z`
 # to the stack's log, the exponent tables' `SEL_NIBBLES` nibble rows of `16` at `g_squares·g^SIZE_BITS`
@@ -36,7 +36,7 @@ def _hp(i, c):
 
 def _pre():
     """Its cells, by offset then base, `point1`'s first `QKECCAK_SLOT_LOG` last."""
-    cs = [(k, [(10, 1), (16, 1)]) for k in range(_QS)] + [(k, [(11, 1)]) for k in range(_NK)] + \
+    cs = [(k, [(11, 1)]) for k in range(_NK)] + \
         [(k, [(13, 1)]) for k in range(_NC)] + [(k, [(15, 1)]) for k in range(_BF)] + \
         [(k, [(16, 1)]) for k in range(_SP)] + [(k, [(17, 1)]) for k in range(_QS, _SP)]
     cs.sort(key=lambda c: (c[0], c[1][0][0]))
@@ -50,7 +50,7 @@ CONTRACTS = {'check_opening_terminal': sig(
           run(cell(0, [(14, 1)]), num(0), ex(10, _QS), 1, 0)] +
     [run(cell(0, [(17, 1)]), num(0), h, 1, 0) for h in _DEPTHS] +
     [run(cell(0, [(17, 1)]), num(1), ex(9), 1, 0), run(cell(0, [(21, 1)]), num(0), ex(22), 1, 0)] + _TAB,
-    post=[cell(k, [(10, 1), (16, 1)]) for k in range(_QS)],
+    post=[],
     postR=[run(cell(0, [(4, 1)]), num(0), ex(7), 1, 0), run(cell(0, [(5, 1)]), num(0), ex(8), 1, 0),
            run(cell(0, [(11, 1)]), num(0), num(_NK), 1, 0), run(cell(0, [(13, 1)]), num(0), num(_NC), 1, 0),
            run(cell(0, [(14, 1)]), num(0), ex(10, _QS), 1, 0), run(cell(0, [(15, 1)]), num(0), num(_BF), 1, 0)] +

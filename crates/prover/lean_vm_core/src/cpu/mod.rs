@@ -16,8 +16,8 @@ use crate::witness;
 use fiat_shamir_prover::ProverState;
 use primitives::field::{F64, F192, g_pow};
 use verifier::layout::{
-    BYTECODE_FINAL_COUNTERS, GLOBAL_COLUMN_BASES, KeccakColumn, MEMORY_0, MEMORY_1, MEMORY_2, MEMORY_FINAL_COUNTERS,
-    N_COLUMNS, NUM_GLOBAL_COLUMNS, TABLE_WIDTHS, block_kappa_sources, keccak_column,
+    BYTECODE_FINAL_COUNTERS, GLOBAL_COLUMN_BASES, MEMORY_0, MEMORY_1, MEMORY_2, MEMORY_FINAL_COUNTERS, N_COLUMNS,
+    NUM_GLOBAL_COLUMNS, TABLE_WIDTHS, block_kappa_sources, keccak_virtual,
 };
 
 mod execute;
@@ -243,9 +243,9 @@ fn prove_execution(
     // KECCAK table is filled to the reduction's floor, so the proof shape is uniform
     // and there is no has/hasn't-KECCAK fork). The Keccak reduction's claims and
     // EVERY leanVM point claim are discharged together by ONE
-    // WHIR over this commitment (below). Input lanes and output words bind through the
-    // memory bus: their value columns route to q_keccak (inputs) and to the reduction's
-    // output claim (outputs), so no separate pin claims are needed.
+    // WHIR over this commitment (below). Input and output words bind through the memory
+    // bus, and the claims on their columns are the reduction's, so no separate pin claims
+    // are needed.
     let (owners, spans) = bus_wiring(program, &w.layout);
     // The columns are windows into `w.q`, so both stages read them in place: the
     // table sumcheck builds a table's few `E` state columns from them on the round
@@ -283,9 +283,8 @@ fn prove_execution(
     let r_pi = ps.sample();
     let output = keccak_output_claim(&mut ps, &table_claims);
     let l = &w.layout;
-    // Memory binds every step's input and output words. Their value columns have no
-    // placement: the input lanes route to q_keccak through `slot_claims`, the virtual
-    // columns' claims are the Keccak reduction's.
+    // Memory binds every step's input and output words. Their columns are virtual: their
+    // claims are the Keccak reduction's.
     let slots = finish_claims(l, bus.claims, &table_claims, r_pi, public_input);
 
     // Run the Keccak reduction over the witness rebuilt from q_keccak's input
@@ -328,7 +327,7 @@ fn finish_claims(
     for (t, table) in tables::tables().iter().enumerate() {
         for c in 0..table.n_committed_columns() {
             let col = GLOBAL_COLUMN_BASES[t] + c;
-            if keccak_column(col).is_some_and(KeccakColumn::is_virtual) {
+            if keccak_virtual(col) {
                 continue; // the Keccak reduction's (`keccak_output_claim`)
             }
             claims.push(ColumnClaim {
@@ -339,7 +338,13 @@ fn finish_claims(
         }
     }
     claims.extend(bind_pi_claim(r_pi, public_input, l));
-    slot_claims(l, claims)
+    (claims.into_iter())
+        .map(|c| pcs::StackClaim::Point {
+            offset: l.window(c.col).0,
+            low_point: c.point,
+            value: c.value,
+        })
+        .collect()
 }
 
 /// The public-input binding (§sec:e2e-pi): each committed `MEM` limb at
@@ -394,36 +399,6 @@ pub fn verify(
 ) -> Result<verifier::Summary, verifier::VerifierError> {
     let _span = tracing::info_span!("Verify").entered();
     verifier::verify_execution(program.bytecode(), &public_input_bytes(public_input), proof)
-}
-
-/// Lift `ColumnClaim`s to located PCS claims: a claim on column `c` lives in
-/// the slot at the column's offset, with the claim's point as the low point.
-///
-/// The columns `q_keccak` carries are virtual: they have no committed placement. A claim
-/// `col(r) = v` on one (at the `n_log`-dim instance point `r`) is re-routed to the equal
-/// `q_keccak` slot evaluation: an ordinary claim on the committed `QKECCAK` column at the
-/// point whose low coords are `r` and whose next `SLOT_LOG` are the slot's bits. No
-/// downstream special-casing: it folds into the one opening like every other point claim.
-fn slot_claims(l: &Layout, claims: Vec<ColumnClaim>) -> Vec<pcs::StackClaim> {
-    claims
-        .into_iter()
-        .map(|c| {
-            // A KECCAK value column (always virtual): its bus claim at instance point
-            // `c.point` is a claim on the slot's `2^n_log` words of QKECCAK.
-            if let Some(KeccakColumn::Slot(slot)) = keccak_column(c.col) {
-                return pcs::StackClaim::Point {
-                    offset: l.window(QKECCAK).0 + (slot << c.point.len()),
-                    low_point: c.point,
-                    value: c.value,
-                };
-            }
-            pcs::StackClaim::Point {
-                offset: l.window(c.col).0,
-                low_point: c.point,
-                value: c.value,
-            }
-        })
-        .collect()
 }
 
 #[cfg(test)]

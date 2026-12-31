@@ -231,7 +231,7 @@ def vsIdxWords : List ℕ :=
 def vsFpwWord : E := word 16384 0
 
 /-- `g^(KECCAK_OUT_POOL - N_BUS_CLAIMS)` (`vsOutWord_eq`). -/
-def vsOutWord : E := word 474989023199232 0
+def vsOutWord : E := word 54 0
 
 /-- The bus's GKR at the cursor past the eleven words read, `idx_tab`, the tables, the table's point
 copied into `rho` (`verify_sub_loop0`), the Keccak reduction's claims (`keccak_claims`) and the

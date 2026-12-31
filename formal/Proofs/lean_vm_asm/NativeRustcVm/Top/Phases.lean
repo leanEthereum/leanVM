@@ -112,7 +112,7 @@ theorem readAnnouncedSizes_some {n : Nat} {s s' : TState} {L : LayoutW} {rate : 
     show ((((NativeVm.Math.Layout.layoutA n a).placements[0]?).getD none).getD default).variableCount ≤ 30
     rw [show NativeVm.Math.Layout.layoutA n a = NativeVm.Math.Layout.layoutF (NativeVm.Math.Layout.lmA a) (bitLength n - 5)
       (NativeVm.Math.Layout.rowsA a) from rfl, hp]
-    simp only [NativeVm.Math.Layout.plF, NativeVm.Math.Layout.slotF, NativeVm.Math.Layout.virtualF,
+    simp only [NativeVm.Math.Layout.plF, NativeVm.Math.Layout.virtualF,
       NativeVm.Math.Layout.kapF]
     simp only [ite_eq_left (by decide : 0 < LeanVM.Protocol.Verifier.bytecodeFinalCounters)]
     exact hlm

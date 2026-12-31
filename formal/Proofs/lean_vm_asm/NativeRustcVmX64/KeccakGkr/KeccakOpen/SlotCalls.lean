@@ -402,18 +402,18 @@ end
 private abbrev condSlot : SBool := .cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.reg .rax)) (.lit 0)
 
 private abbrev callS := argsS [] []
-private abbrev pack3 : Sym :=
-  .bin .add .W64 (.load 0 104 8) (.bin .mul .W64 (.load 0 104 8) (.lit 2))
+private abbrev less4 : Sym := .bin .add .W64 (.reg .r15) (.lit 18446744073709551612)
+private abbrev pack3 : Sym := .bin .add .W64 less4 (.bin .mul .W64 less4 (.lit 2))
 private abbrev row1 : Sym := .bin .add .W64 (.load 1 8 8) (.lit 162816)
 private abbrev row2 : Sym := .bin .add .W64 (.load 1 8 8) (.lit 164352)
-private abbrev packs : Sym := .bin .add .W64 (.lit 104) (.reg .r15)
-private abbrev inputWeightsPtr : Sym := .bin .add .W64 (.lit 166752) (.reg .r14)
+private abbrev packs : Sym := .bin .add .W64 (.lit 104) (.load 0 112 8)
+private abbrev inputWeightsPtr : Sym := .bin .add .W64 (.lit 166752) (.reg .rbx)
 
-private theorem writes12 : ∀ w ∈ (after b12 callS).mem, w.n = 8 ∧ w.off ∈ ([0,8,176] : List Nat) :=
+private theorem writes12 : ∀ w ∈ (after b12 callS).mem, w.n = 8 ∧ w.off ∈ ([0,184,192] : List Nat) :=
   by decide +kernel
-private theorem writes14 : ∀ w ∈ (after b14 callS).mem, w.n = 8 ∧ w.off ∈ ([0,56] : List Nat) :=
+private theorem writes14 : ∀ w ∈ (after b14 callS).mem, w.n = 8 ∧ w.off ∈ ([0,64] : List Nat) :=
   by decide +kernel
-private theorem writes16 : ∀ w ∈ (after b16 midS).mem, w.n = 8 ∧ w.off ∈ ([112,120,192,200] : List Nat) :=
+private theorem writes16 : ∀ w ∈ (after b16 midS).mem, w.n = 8 ∧ w.off ∈ ([112,176,208] : List Nat) :=
   by decide +kernel
 
 private theorem call12 : exec b12 callS =
@@ -430,45 +430,44 @@ private theorem b14_nonempty : b14 ≠ [] := by decide +kernel
 private theorem b12_frame : FrameOnly (after b12 callS) := by unfold FrameOnly; decide +kernel
 private theorem b12_layout : MidOk F 0 slots (after b12 callS) = true := by decide +kernel
 private theorem b12_writesIn : writesIn (after b12 callS) = true := by decide +kernel
-private theorem b12_rdi : (after b12 callS).reg .rdi = some (.bin .add .W64 (.load 0 96 8) (.bin .mul .W64 pack3 (.lit 8))) := by decide +kernel
+private theorem b12_rdi : (after b12 callS).reg .rdi = some (.bin .add .W64 (.load 0 120 8) (.bin .mul .W64 pack3 (.lit 8))) := by decide +kernel
 private theorem b12_rsi : (after b12 callS).reg .rsi = some (.reg .r12) := by decide +kernel
 private theorem b12_rdx : (after b12 callS).reg .rdx = some (.bin .add .W64 (.load 1 8 8) (.lit 38400)) := by decide +kernel
-private theorem b12_rcx : (after b12 callS).reg .rcx = some (.reg .r14) := by decide +kernel
+private theorem b12_rcx : (after b12 callS).reg .rcx = some (.load 0 72 8) := by decide +kernel
 private theorem b12_r8 : (after b12 callS).reg .r8 = some (.lit 50) := by decide +kernel
 private theorem b12_r9 : (after b12 callS).reg .r9 = some (row1) := by decide +kernel
-private theorem b12_r14 : (after b12 callS).reg .r14 = some (.reg .r14) := by decide +kernel
+private theorem b12_r12 : (after b12 callS).reg .r12 = some (.load 0 72 8) := by decide +kernel
+private theorem b12_r14 : (after b12 callS).reg .r14 = some pack3 := by decide +kernel
 private theorem b12_r15 : (after b12 callS).reg .r15 = some (.reg .r15) := by decide +kernel
 private theorem b12_rbx : (after b12 callS).reg .rbx = some (.reg .rbx) := by decide +kernel
 private theorem b12_rbp : (after b12 callS).reg .rbp = some (.reg .rbp) := by decide +kernel
 private theorem b12_r13 : (after b12 callS).reg .r13 = some (.reg .r13) := by decide +kernel
-private theorem b12_word0 : ∀ i < 8, findWrite 0 (0 + 8 + i) (after b12 callS).mem = some (pack3, i) := by decide +kernel
-private theorem b12_word168 : ∀ i < 8, findWrite 0 (168 + 8 + i) (after b12 callS).mem = some (row1, i) := by decide +kernel
+private theorem b12_word176 : ∀ i < 8, findWrite 0 (176 + 8 + i) (after b12 callS).mem = some (row1, i) := by decide +kernel
+private theorem b12_word184 : ∀ i < 8, findWrite 0 (184 + 8 + i) (after b12 callS).mem = some (.reg .r14, i) := by decide +kernel
 
 private theorem b14_frame : FrameOnly (after b14 callS) := by unfold FrameOnly; decide +kernel
 private theorem b14_layout : MidOk F 0 slots (after b14 callS) = true := by decide +kernel
 private theorem b14_writesIn : writesIn (after b14 callS) = true := by decide +kernel
-private theorem b14_rdi : (after b14 callS).reg .rdi = some (.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.load 0 8 8) (.lit 8))) := by decide +kernel
-private theorem b14_rsi : (after b14 callS).reg .rsi = some (.reg .r13) := by decide +kernel
+private theorem b14_rdi : (after b14 callS).reg .rdi = some (.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.reg .r14) (.lit 8))) := by decide +kernel
+private theorem b14_rsi : (after b14 callS).reg .rsi = some (.reg .rbp) := by decide +kernel
 private theorem b14_rdx : (after b14 callS).reg .rdx = some (.load 1 8 8) := by decide +kernel
 private theorem b14_rcx : (after b14 callS).reg .rcx = some (.bin .add .W64 (.load 1 8 8) (.lit 161880)) := by decide +kernel
 private theorem b14_r8 : (after b14 callS).reg .r8 = some (.lit 25) := by decide +kernel
 private theorem b14_r9 : (after b14 callS).reg .r9 = some (row2) := by decide +kernel
-private theorem b14_r12 : (after b14 callS).reg .r12 = some (.reg .r14) := by decide +kernel
-private theorem b14_r14 : (after b14 callS).reg .r14 = some (.load 1 8 8) := by decide +kernel
-private theorem b14_r15 : (after b14 callS).reg .r15 = some (.reg .r15) := by decide +kernel
-private theorem b14_rbp : (after b14 callS).reg .rbp = some (.reg .rbp) := by decide +kernel
-private theorem b14_word48 : ∀ i < 8, findWrite 0 (48 + 8 + i) (after b14 callS).mem = some (row2, i) := by decide +kernel
+private theorem b14_r12 : (after b14 callS).reg .r12 = some (.reg .r12) := by decide +kernel
+private theorem b14_rbx : (after b14 callS).reg .rbx = some (.load 1 8 8) := by decide +kernel
+private theorem b14_r13 : (after b14 callS).reg .r13 = some (.reg .r13) := by decide +kernel
+private theorem b14_word56 : ∀ i < 8, findWrite 0 (56 + 8 + i) (after b14 callS).mem = some (row2, i) := by decide +kernel
 
 private theorem b16_frame : FrameOnly (after b16 midS) := by unfold FrameOnly; decide +kernel
 private theorem b16_layout : MidOk F 8 slots (after b16 midS) = true := by decide +kernel
 private theorem b16_writesIn : writesIn (after b16 midS) = true := by decide +kernel
-private theorem b16_r14 : (after b16 midS).reg .r14 = some (inputWeightsPtr) := by decide +kernel
+private theorem b16_rbx : (after b16 midS).reg .rbx = some (inputWeightsPtr) := by decide +kernel
 private theorem b16_r12 : (after b16 midS).reg .r12 = some (.reg .r12) := by decide +kernel
-private theorem b16_rax : (after b16 midS).reg .rax = some (.lit 0) := by decide +kernel
-private theorem b16_word104 : ∀ i < 8, findWrite 0 (104 + 8 + i) (after b16 midS).mem = some (.reg .r12, i) := by decide +kernel
-private theorem b16_word184 : ∀ i < 8, findWrite 0 (184 + 8 + i) (after b16 midS).mem = some (inputWeightsPtr, i) := by decide +kernel
-private theorem b16_word112 : ∀ i < 8, findWrite 0 (112 + 8 + i) (after b16 midS).mem = some (packs, i) := by decide +kernel
-private theorem b16_word192 : ∀ i < 8, findWrite 0 (192 + 8 + i) (after b16 midS).mem = some (.reg .rbp, i) := by decide +kernel
+private theorem b16_r14 : (after b16 midS).reg .r14 = some (.lit 0) := by decide +kernel
+private theorem b16_word104 : ∀ i < 8, findWrite 0 (104 + 8 + i) (after b16 midS).mem = some (packs, i) := by decide +kernel
+private theorem b16_word168 : ∀ i < 8, findWrite 0 (168 + 8 + i) (after b16 midS).mem = some (.reg .r13, i) := by decide +kernel
+private theorem b16_word200 : ∀ i < 8, findWrite 0 (200 + 8 + i) (after b16 midS).mem = some (inputWeightsPtr, i) := by decide +kernel
 
 private theorem b13_empty : (after b13 midS).mem = [] := by decide +kernel
 private theorem b13_regs (r : Reg64) (hn : r ≠ .rsp) : (after b13 midS).reg r = some (.reg r) := by
@@ -562,14 +561,28 @@ private structure InputsPass (a : Region) (inst : Array EW) (claim : KeccakClaim
   out : KeccakOutAt d.dmem (oA m0) x.pt x.sl
   row : EWsAt d.dmem (inputsA m0) (x.inputsRow inst claim).toList
   sls : EWsAt d.dmem (slotsA m0) (x.slotWeights inst).toList
-  keep : FrameKeep m0 start d [0,8,176]
-  scale : frameWord m0 d 0 (BitVec.ofNat 64 (3 * (inst.size - 4)))
-  rowPtr : frameWord m0 d 168 (inputsA m0)
-  r14 : reg d .r14 = slotsA m0
-  r15 : reg d .r15 = oA m0
+  keep : FrameKeep m0 start d [0,184,192]
+  value0 : frameWord m0 d 184 x.value.c0.toBitVec
+  rowPtr : frameWord m0 d 176 (inputsA m0)
+  r14 : reg d .r14 = BitVec.ofNat 64 (3 * (inst.size - 4))
+  r12 : reg d .r12 = slotsA m0
   rbx : reg d .rbx = off (reg m0 .rcx) 424
-  rbp : reg d .rbp = x.value.c1.toBitVec
-  r13 : reg d .r13 = 1#64
+  rbp : reg d .rbp = 1#64
+  r13 : reg d .r13 = x.value.c2.toBitVec
+
+omit [Host] in
+/-- The evaluation rules for a sum and a product, over arbitrary operands: the kernel never evaluates them. -/
+private theorem eval_add [Labels] (E : Env) (x y : Sym) : (Sym.bin .add .W64 x y).eval E = x.eval E + y.eval E := rfl
+
+omit [Host] in
+private theorem eval_mul [Labels] (E : Env) (x y : Sym) : (Sym.bin .mul .W64 x y).eval E = x.eval E * y.eval E := rfl
+
+omit [Host] in
+private theorem less4_value {n : Nat} (h : 4 ≤ n) :
+    BitVec.ofNat 64 n + 18446744073709551612#64 = BitVec.ofNat 64 (n - 4) := by
+  rw [show n = n - 4 + 4 by omega, BitVec.ofNat_add, BitVec.add_assoc,
+    show (4#64 : BitVec 64) + 18446744073709551612#64 = 0 by decide, Nat.add_sub_cancel]
+  exact BitVec.add_zero _
 
 set_option maxRecDepth 65536 in
 private theorem inputs_pass (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
@@ -582,40 +595,43 @@ private theorem inputs_pass (hp : Placed code k) (h : PreOk a s inst first claim
   have wf : env.WF := args_wf h hI.body
   have ha : env.load 1 8 8 = openScratch m0 :=
     args_load h hI.body rfl rfl (i := 1) (by decide)
+  have h4 : less4.eval env = BitVec.ofNat 64 (inst.size - 4) := by
+    rw [less4, eval_add, show (Sym.reg .r15).eval env = BitVec.ofNat 64 inst.size from hI.r15]
+    exact less4_value h.instMin
   have hscale : pack3.eval env = BitVec.ofNat 64 (3 * (inst.size - 4)) := by
-    change BinOp.apply .add .W64 (env.load 0 104 8) (BinOp.apply .mul .W64 (env.load 0 104 8) 2#64) = _
-    rw [frame_load hI.packSize]
-    simpa only [BinOp.apply, low_W64, ext_W64] using pack3_value (inst.size - 4)
+    rw [pack3, eval_add, eval_mul, h4]
+    exact pack3_value _
   refine exec_at (infix_of b12_in_code b12_nonempty hp) call12 wf (fun _ _ ↦ rfl)
     hpc (args_match hI.body) fun u hu pc ↦ ?_
   have honly : FrameOnly (after b12 callS) := b12_frame
   have hb : BodyAt m0 0 u.data := hI.body.frameBlock h.stack wf hu b12_layout honly
   have same := block_same h wf hu honly (b := false)
-  have hcopy : FrameKeep m0 st.data u.data [0,8,176] :=
+  have hcopy : FrameKeep m0 st.data u.data [0,184,192] :=
     fun ho hmiss hw ↦ block_word wf hu b12_writesIn writes12 ho hmiss hw
+  have hsl : env.load 0 72 8 = slotsA m0 := frame_load hI.slotsPtr
   have hr : RowArgs false inst m0 u.data := by
     constructor
-    · rw [reg_eq hu .rdi (.bin .add .W64 (.load 0 96 8) (.bin .mul .W64 pack3 (.lit 8))) b12_rdi]
-      change env.load 0 96 8 + pack3.eval env * 8#64 = _
-      rw [frame_load hI.claimPoint, hscale, pack3_bytes]
+    · rw [reg_eq hu .rdi (.bin .add .W64 (.load 0 120 8) (.bin .mul .W64 pack3 (.lit 8))) b12_rdi]
+      rw [eval_add, eval_mul, show (Sym.load 0 120 8).eval env = off (reg m0 .r8) 424 from
+          frame_load hI.claimPoint, hscale, show (Sym.lit 8).eval env = 8#64 from rfl, pack3_bytes]
       exact off_off _ _ _
     · exact (hu.regs .rsi (.reg .r12) b12_rsi).trans hI.r12
     · rw [reg_eq hu .rdx (.bin .add .W64 (.load 1 8 8) (.lit 38400)) b12_rdx]
       change env.load 1 8 8 + 38400#64 = _
       rw [ha]; rfl
     · simpa only [slotFirst, Bool.false_eq_true, ↓reduceIte, Nat.mul_zero, off_zero] using
-        (hu.regs .rcx (.reg .r14) b12_rcx).trans hI.r14
+        (hu.regs .rcx (.load 0 72 8) b12_rcx).trans hsl
     · exact hu.regs .r8 (.lit 50) b12_r8
     · rw [reg_eq hu .r9 row1 b12_r9]
       change env.load 1 8 8 + 162816#64 = off (inputsA m0) 0
       rw [ha, off_zero]; rfl
-  have fs : frameWord m0 u.data 0 (BitVec.ofNat 64 (3 * (inst.size - 4))) := by
-    have hw := frame_store hu (o := 0) (by decide) pack3 b12_word0
-    change frameWord m0 u.data 0 (pack3.eval env) at hw
-    rwa [hscale] at hw
-  have fr : frameWord m0 u.data 168 (inputsA m0) := by
-    have w := frame_store hu (o := 168) (by decide) row1 b12_word168
-    change frameWord m0 u.data 168 (env.load 1 8 8 + 162816#64) at w
+  have f0 : frameWord m0 u.data 184 x.value.c0.toBitVec := by
+    have hw := frame_store hu (o := 184) (by decide) (.reg .r14) b12_word184
+    change frameWord m0 u.data 184 (reg st.data .r14) at hw
+    rwa [hI.r14] at hw
+  have fr : frameWord m0 u.data 176 (inputsA m0) := by
+    have w := frame_store hu (o := 176) (by decide) row1 b12_word176
+    change frameWord m0 u.data 176 (env.load 1 8 8 + 162816#64) at w
     rwa [ha] at w
   have hs := slot_same h same hI.ptSize hI.slotsAt
   refine call_then pc (hsw _ _ _) (row_pre h false hb hr hI.ptSize hs) fun v pv sp post ↦ ?_
@@ -643,24 +659,40 @@ private theorem inputs_pass (hp : Placed code k) (h : PreOk a s inst first claim
     row := by simpa only [hd] using hrw
     sls := by simpa only [hd] using hs'
     keep := fun ho hn hh ↦ carry ho (hcopy ho hn hh)
-    scale := carry (by decide) fs
+    value0 := carry (by decide) f0
     rowPtr := carry (by decide) fr
-    r14 := (keep (by decide) (by decide)).trans ((hu.regs .r14 (.reg .r14) b12_r14).trans hI.r14)
-    r15 := (keep (by decide) (by decide)).trans ((hu.regs .r15 (.reg .r15) b12_r15).trans hI.r15)
+    r14 := (keep (by decide) (by decide)).trans ((hu.regs .r14 pack3 b12_r14).trans hscale)
+    r12 := (keep (by decide) (by decide)).trans ((hu.regs .r12 (.load 0 72 8) b12_r12).trans hsl)
     rbx := (keep (by decide) (by decide)).trans ((hu.regs .rbx (.reg .rbx) b12_rbx).trans hI.rbx)
     rbp := (keep (by decide) (by decide)).trans ((hu.regs .rbp (.reg .rbp) b12_rbp).trans hI.rbp)
     r13 := (keep (by decide) (by decide)).trans ((hu.regs .r13 (.reg .r13) b12_r13).trans hI.r13) }
 
 private structure RowsBuilt (a : Region) (inst : Array EW) (first claim : KeccakClaimW)
     (x : OpenData) (m0 d : MachineData) : Prop where
-  ready : Ready a inst claim x m0 d
+  body : Body m0 d
+  ts : TStateAt d.dmem (tA m0) a x.state
+  out : KeccakOutAt d.dmem (oA m0) x.pt x.sl
+  ptSize : x.pt.size = inst.size + qkeccakSlotBits
+  inputs : EWsAt d.dmem (inputsA m0) (x.inputsRow inst claim).toList
   slotsAt : EWsAt d.dmem (slotsA m0) (x.slotWeights inst).toList
   committed : EWsAt d.dmem (committedA m0) (x.committedRow inst first).toList
-  value0 : frameWord m0 d 232 x.value.c0.toBitVec
+  ptPtr : frameWord m0 d 120 (off (oA m0) 8)
+  committedPtr : frameWord m0 d 56 (committedA m0)
+  packSize : frameWord m0 d 192 (BitVec.ofNat 64 (inst.size - 4))
+  claimPoint : frameWord m0 d 112 (off (reg m0 .r8) 424)
+  gamma : NativeRustcVm.EWAt d.dmem (off (fbA m0) 256) x.gamma
+  claimPtr : frameWord m0 d 128 (reg m0 .r8)
+  inputsPtr : frameWord m0 d 176 (inputsA m0)
+  slicesPtr : frameWord m0 d 224 (off (oA m0) 872)
+  instSize : frameWord m0 d 136 (BitVec.ofNat 64 inst.size)
+  instPtr : frameWord m0 d 240 (reg m0 .rsi)
+  value0 : frameWord m0 d 184 x.value.c0.toBitVec
+  value1 : frameWord m0 d 232 x.value.c1.toBitVec
+  outPtr : frameWord m0 d 104 (oA m0)
+  slotsPtr : frameWord m0 d 64 (slotsA m0)
   r12 : reg d .r12 = slotsA m0
-  r14 : reg d .r14 = openScratch m0
-  r15 : reg d .r15 = oA m0
-  rbp : reg d .rbp = x.value.c1.toBitVec
+  rbx : reg d .rbx = openScratch m0
+  r13 : reg d .r13 = x.value.c2.toBitVec
 
 set_option maxRecDepth 65536 in
 private theorem committed_pass (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
@@ -678,15 +710,15 @@ private theorem committed_pass (hp : Placed code k) (h : PreOk a s inst first cl
   have honly : FrameOnly (after b14 callS) := b14_frame
   have hb : BodyAt m0 0 u.data := p.body.frameBlock h.stack wf hu b14_layout honly
   have same := block_same h wf hu honly (b := true)
-  have keep2 : FrameKeep m0 w.data u.data [0,56] :=
+  have keep2 : FrameKeep m0 w.data u.data [0,64] :=
     fun ho hn hh ↦ block_word wf hu b14_writesIn writes14 ho hn hh
   have hr : RowArgs true inst m0 u.data := by
     constructor
-    · rw [reg_eq hu .rdi (.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.load 0 8 8) (.lit 8))) b14_rdi]
-      change reg w.data .rbx + env.load 0 8 8 * 8#64 = _
-      rw [p.rbx, frame_load p.scale, pack3_bytes]
+    · rw [reg_eq hu .rdi (.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.reg .r14) (.lit 8))) b14_rdi]
+      change reg w.data .rbx + reg w.data .r14 * 8#64 = _
+      rw [p.rbx, p.r14, pack3_bytes]
       exact off_off _ _ _
-    · exact (hu.regs .rsi (.reg .r13) b14_rsi).trans p.r13
+    · exact (hu.regs .rsi (.reg .rbp) b14_rsi).trans p.rbp
     · exact (hu.regs .rdx (.load 1 8 8) b14_rdx).trans ha
     · rw [reg_eq hu .rcx (.bin .add .W64 (.load 1 8 8) (.lit 161880)) b14_rcx]
       change env.load 1 8 8 + 161880#64 = off (off (openScratch m0) eqOff) 600
@@ -695,9 +727,9 @@ private theorem committed_pass (hp : Placed code k) (h : PreOk a s inst first cl
     · rw [reg_eq hu .r9 row2 b14_r9]
       change env.load 1 8 8 + 164352#64 = off (off (openScratch m0) rowsOff) 1536
       rw [ha, off_off]; rfl
-  have fr : frameWord m0 u.data 48 (committedA m0) := by
-    have wr := frame_store hu (o := 48) (by decide) row2 b14_word48
-    change frameWord m0 u.data 48 (env.load 1 8 8 + 164352#64) at wr
+  have fr : frameWord m0 u.data 56 (committedA m0) := by
+    have wr := frame_store hu (o := 56) (by decide) row2 b14_word56
+    change frameWord m0 u.data 56 (env.load 1 8 8 + 164352#64) at wr
     rwa [ha] at wr
   have hs := slot_same h same hI.ptSize p.sls
   refine call_then pc (hsw _ _ _) (row_pre h true hb hr hI.ptSize hs) fun v pv sp post ↦ ?_
@@ -713,13 +745,11 @@ private theorem committed_pass (hp : Placed code k) (h : PreOk a s inst first cl
     change NativeRustcVm.WordAt z.data.dmem _ _
     rw [hd]; exact ret.fw ho hh
   have zr12 : reg z.data .r12 = slotsA m0 := (keep (by decide) (by decide)).trans
-    ((hu.regs .r12 (.reg .r14) b14_r12).trans p.r14)
-  have zr14 : reg z.data .r14 = openScratch m0 := (keep (by decide) (by decide)).trans
-    ((hu.regs .r14 (.load 1 8 8) b14_r14).trans ha)
-  have zr15 : reg z.data .r15 = oA m0 := (keep (by decide) (by decide)).trans
-    ((hu.regs .r15 (.reg .r15) b14_r15).trans p.r15)
-  have zbp : reg z.data .rbp = x.value.c1.toBitVec := (keep (by decide) (by decide)).trans
-    ((hu.regs .rbp (.reg .rbp) b14_rbp).trans p.rbp)
+    ((hu.regs .r12 (.reg .r12) b14_r12).trans p.r12)
+  have zbx : reg z.data .rbx = openScratch m0 := (keep (by decide) (by decide)).trans
+    ((hu.regs .rbx (.load 1 8 8) b14_rbx).trans ha)
+  have z13 : reg z.data .r13 = x.value.c2.toBitVec := (keep (by decide) (by decide)).trans
+    ((hu.regs .r13 (.reg .r13) b14_r13).trans p.r13)
   have full : SameOutside w.data.dmem z.data.dmem (RowWrite m0 true) := by
     rw [hd]; exact same_trans same ret.same
   have live := kept_live h full
@@ -729,26 +759,37 @@ private theorem committed_pass (hp : Placed code k) (h : PreOk a s inst first cl
     rw [hd, show committedA m0 = off (inputsA m0) 1536 from (off_off ..).symm]
     exact ret.row
   have saved {o : Nat} {v' : BitVec 64} (ho : o + 16 ≤ F + 8)
-      (h0 : ∀ j ∈ ([0,8,176] : List Nat), j + 8 ≤ o + 8 ∨ o + 16 ≤ j)
-      (h1 : ∀ j ∈ ([0,56] : List Nat), j + 8 ≤ o + 8 ∨ o + 16 ≤ j)
+      (h0 : ∀ j ∈ ([0,184,192] : List Nat), j + 8 ≤ o + 8 ∨ o + 16 ≤ j)
+      (h1 : ∀ j ∈ ([0,64] : List Nat), j + 8 ≤ o + 8 ∨ o + 16 ≤ j)
       (hh : frameWord m0 st.data o v') : frameWord m0 z.data o v' :=
     carry ho (keep2 ho h1 (p.keep ho h0 hh))
   refine .done _ ⟨by rwa [Nat.add_assoc, b15_next] at pz, ?_⟩
-  refine ⟨⟨bz, live.1, live.2, ip, rows, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩,
-    slot_same h full ip p.sls, commit, ?_, zr12, zr14, zr15, zbp⟩
-  · exact saved (by decide) (by decide) (by decide) hI.ptPtr
-  · exact carry (by decide) fr
-  · exact saved (by decide) (by decide) (by decide) hI.packSize
-  · exact saved (by decide) (by decide) (by decide) hI.claimPoint
-  · refine gamma_keep hI.gamma fun {o} {_} hm0 hh ↦ ?_
-    rcases hm0 with he | he | he <;> subst o <;> exact saved (by decide) (by decide) (by decide) hh
-  · exact saved (by decide) (by decide) (by decide) hI.claimPtr
-  · exact carry (by decide) (keep2 (by decide) (by decide) p.rowPtr)
-  · exact saved (by decide) (by decide) (by decide) hI.slicesPtr
-  · exact saved (by decide) (by decide) (by decide) hI.instSize
-  · exact saved (by decide) (by decide) (by decide) hI.instPtr
-  · exact saved (by decide) (by decide) (by decide) hI.value2
-  · exact saved (by decide) (by decide) (by decide) hI.value0
+  exact {
+    body := bz
+    ts := live.1
+    out := live.2
+    ptSize := ip
+    inputs := rows
+    slotsAt := slot_same h full ip p.sls
+    committed := commit
+    ptPtr := saved (by decide) (by decide) (by decide) hI.ptPtr
+    committedPtr := carry (by decide) fr
+    packSize := saved (by decide) (by decide) (by decide) hI.packSize
+    claimPoint := saved (by decide) (by decide) (by decide) hI.claimPoint
+    gamma := gamma_keep hI.gamma fun {o} {_} hm0 hh ↦ by
+      rcases hm0 with he | he | he <;> subst o <;> exact saved (by decide) (by decide) (by decide) hh
+    claimPtr := saved (by decide) (by decide) (by decide) hI.claimPtr
+    inputsPtr := carry (by decide) (keep2 (by decide) (by decide) p.rowPtr)
+    slicesPtr := saved (by decide) (by decide) (by decide) hI.slicesPtr
+    instSize := saved (by decide) (by decide) (by decide) hI.instSize
+    instPtr := saved (by decide) (by decide) (by decide) hI.instPtr
+    value0 := carry (by decide) (keep2 (by decide) (by decide) p.value0)
+    value1 := saved (by decide) (by decide) (by decide) hI.value1
+    outPtr := saved (by decide) (by decide) (by decide) hI.outPtr
+    slotsPtr := saved (by decide) (by decide) (by decide) hI.slotsPtr
+    r12 := zr12
+    rbx := zbx
+    r13 := z13 }
 
 private theorem window_entry (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
     {z : MachineState} (pz : z.pc = Host.addrOf (k + b16Offset))
@@ -756,16 +797,16 @@ private theorem window_entry (hp : Placed code k) (h : PreOk a s inst first clai
     Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b18Offset) ∧
       WindowInput a inst first claim x m0 u.data) z := by
   let env := frameEnv m0 z.data F [] (fun _ ↦ 0) 0
-  have wf : env.WF := frame_only_wf h.stack p.ready.body.fr.kept
+  have wf : env.WF := frame_only_wf h.stack p.body.fr.kept
   refine exec_at (infix_of b16_in_code (by simp [b16]) hp) slot_window wf nofun pz
-    (mid_match p.ready.body) fun fin hm pf ↦ ?_
+    (mid_match p.body) fun fin hm pf ↦ ?_
   rw [← after_eq slot_window] at hm
-  have bf : Body m0 fin.data := p.ready.body.frameBlock h.stack wf hm b16_layout b16_frame
-  have keep : FrameKeep m0 z.data fin.data [112,120,192,200] :=
+  have bf : Body m0 fin.data := p.body.frameBlock h.stack wf hm b16_layout b16_frame
+  have keep : FrameKeep m0 z.data fin.data [112,176,208] :=
     fun ho hn hh ↦ block_word wf hm b16_writesIn writes16 ho hn hh
   have same := block_same h wf hm b16_frame (b := true)
-  have live := kept_live h same (hm.kept wf) p.ready.ts p.ready.out
-  have inputs := first_row_same h same p.ready.inputs
+  have live := kept_live h same (hm.kept wf) p.ts p.out
+  have inputs := first_row_same h same p.inputs
   have commit : EWsAt fin.data.dmem (committedA m0) (x.committedRow inst first).toList := by
     have sm : SameOutside z.data.dmem fin.data.dmem (InRange (fbA m0) F) :=
       fun q hn ↦ hm.get?_mem0 wf fun hw' ↦ hn (written_frame wf b16_frame hw')
@@ -780,41 +821,55 @@ private theorem window_entry (hp : Placed code k) (h : PreOk a s inst first clai
     rw [show committedA m0 = off (inputsA m0) 1536 from (off_off ..).symm]
     refine NativeRustcVm.Tables.EWsAt.of_same row (same_region (r := r) sm hrow away) ?_
     rw [Array.length_toList, NativeVm.Math.Keccak.slotRow_size]
-  have r14f : reg fin.data .r14 = inputWeightsA m0 := by
-    rw [reg_eq hm .r14 inputWeightsPtr b16_r14]
-    change 166752#64 + reg z.data .r14 = _
-    rw [p.r14, BitVec.add_comm]; rfl
+  have rbxf : reg fin.data .rbx = inputWeightsA m0 := by
+    rw [reg_eq hm .rbx inputWeightsPtr b16_rbx]
+    change 166752#64 + reg z.data .rbx = _
+    rw [p.rbx, BitVec.add_comm]; rfl
   have r12f : reg fin.data .r12 = slotsA m0 :=
     (hm.regs .r12 (.reg .r12) b16_r12).trans p.r12
-  refine .done _ ⟨pf.trans ((hp.label label_13_at).trans (by rfl)), ?_⟩
-  refine ⟨⟨bf, live.1, live.2, p.ready.ptSize, inputs, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩,
-    slot_same h same p.ready.ptSize p.slotsAt, commit, ?_, ?_, ?_, ?_, ?_, ?_, r14f, r12f⟩
-  · exact keep (by decide) (by decide) p.ready.ptPtr
-  · exact keep (by decide) (by decide) p.ready.committedPtr
-  · exact keep (by decide) (by decide) p.ready.packSize
-  · exact keep (by decide) (by decide) p.ready.claimPoint
-  · refine gamma_keep p.ready.gamma fun {o} {_} he hh ↦ ?_
-    rcases he with he | he | he <;> subst o <;> exact keep (by decide) (by decide) hh
-  · exact keep (by decide) (by decide) p.ready.claimPtr
-  · exact keep (by decide) (by decide) p.ready.inputsPtr
-  · exact keep (by decide) (by decide) p.ready.slicesPtr
-  · exact keep (by decide) (by decide) p.ready.instSize
-  · exact keep (by decide) (by decide) p.ready.instPtr
-  · exact keep (by decide) (by decide) p.ready.value2
-  · have hh := frame_store hm (o := 104) (by decide) (.reg .r12) b16_word104
-    change frameWord m0 fin.data 104 (reg z.data .r12) at hh
-    rwa [p.r12] at hh
-  · have hh := frame_store hm (o := 112) (by decide) packs b16_word112
-    change frameWord m0 fin.data 112 (104#64 + reg z.data .r15) at hh
-    rwa [p.r15, BitVec.add_comm] at hh
-  · have hh := frame_store hm (o := 184) (by decide) inputWeightsPtr b16_word184
-    have e := (hm.regs .r14 inputWeightsPtr b16_r14).symm.trans r14f
+  have packPtr : frameWord m0 fin.data 104 (off (oA m0) 104) := by
+    have hh := frame_store hm (o := 104) (by decide) packs b16_word104
+    have hw : (frameEnv m0 z.data F [] (fun _ ↦ 0) 0).load 0 112 8 = oA m0 := frame_load p.outPtr
+    change frameWord m0 fin.data 104 (104#64 + (frameEnv m0 z.data F [] (fun _ ↦ 0) 0).load 0 112 8) at hh
+    rwa [hw, BitVec.add_comm] at hh
+  have value2 : frameWord m0 fin.data 168 x.value.c2.toBitVec := by
+    have hh := frame_store hm (o := 168) (by decide) (.reg .r13) b16_word168
+    change frameWord m0 fin.data 168 (reg z.data .r13) at hh
+    rwa [p.r13] at hh
+  have weightsPtr : frameWord m0 fin.data 200 (inputWeightsA m0) := by
+    have hh := frame_store hm (o := 200) (by decide) inputWeightsPtr b16_word200
+    have e := (hm.regs .rbx inputWeightsPtr b16_rbx).symm.trans rbxf
     rwa [e] at hh
-  · exact keep (by decide) (by decide) p.value0
-  · have hh := frame_store hm (o := 192) (by decide) (.reg .rbp) b16_word192
-    change frameWord m0 fin.data 192 (reg z.data .rbp) at hh
-    rwa [p.rbp] at hh
-  · exact hm.regs .rax (.lit 0) b16_rax
+  refine .done _ ⟨pf.trans ((hp.label label_13_at).trans (by rfl)), ?_⟩
+  exact {
+    ready := {
+      body := bf
+      ts := live.1
+      out := live.2
+      ptSize := p.ptSize
+      inputs := inputs
+      ptPtr := keep (by decide) (by decide) p.ptPtr
+      committedPtr := keep (by decide) (by decide) p.committedPtr
+      packSize := keep (by decide) (by decide) p.packSize
+      packPtr := packPtr
+      claimPoint := keep (by decide) (by decide) p.claimPoint
+      gamma := gamma_keep p.gamma fun {o} {_} he hh ↦ by
+        rcases he with he | he | he <;> subst o <;> exact keep (by decide) (by decide) hh
+      claimPtr := keep (by decide) (by decide) p.claimPtr
+      inputsPtr := keep (by decide) (by decide) p.inputsPtr
+      slicesPtr := keep (by decide) (by decide) p.slicesPtr
+      instSize := keep (by decide) (by decide) p.instSize
+      instPtr := keep (by decide) (by decide) p.instPtr
+      value0 := keep (by decide) (by decide) p.value0
+      value1 := keep (by decide) (by decide) p.value1
+      value2 := value2 }
+    slotsAt := slot_same h same p.ptSize p.slotsAt
+    committed := commit
+    slotsPtr := keep (by decide) (by decide) p.slotsPtr
+    inputWeightsPtr := weightsPtr
+    r14 := hm.regs .r14 (.lit 0) b16_r14
+    rbx := rbxf
+    r12 := r12f }
 
 public section
 

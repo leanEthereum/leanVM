@@ -85,7 +85,7 @@ theorem byteOf_part_high (x : UInt64) {j : ℕ} (hj : j < 8) :
 limb `k` of a write at the even byte `o`, when `8k + j < o` in the limb the value starts in. -/
 theorem byteOf_placeLimb_below (S L : KeccakState) (F pb pa fb fa : K) {o k j : ℕ} (he : o % 2 = 0)
     (hj : j < 8) (h1 : 8 * k < o) (h1' : o < 8 * k + 8) (h2 : 8 * k + j < o) :
-    byteOf (placeLimb (outputWordK S) (inputWordK L F pb pa) fb fa pa o k).lane j =
+    byteOf (placeLimb (outputWordK S) (runWordK L F pb pa) fb fa pa o k).lane j =
       byteOf pb.lane j := by
   unfold placeLimb
   simp only [keccakValueBytes]
@@ -101,7 +101,7 @@ theorem byteOf_placeLimb_below (S L : KeccakState) (F pb pa fb fa : K) {o k j : 
     K.lane_ofLane, byteOf_valueWindow _ _ hj]
   have hc : ¬ (0 ≤ (8 * k : ℤ) - o + j ∧ (8 * k : ℤ) - o + j < 20) := by omega
   simp only [hc, ↓reduceIte, Semantics.K.lane_zero, byteOf_zero, UInt8.xor_zero', UInt8.zero_xor']
-  obtain ⟨p1, p2, p3, -⟩ := inputWordK_parts L F pb pa
+  obtain ⟨p1, p2, p3, -⟩ := runWordK_parts L F pb pa
   obtain ⟨m1, m2, m3⟩ := byteOf_part_low pb.lane hj
   have : o - 8 * k = 2 ∨ o - 8 * k = 4 ∨ o - 8 * k = 6 := by omega
   rcases this with e | e | e <;> rw [e]
@@ -113,7 +113,7 @@ theorem byteOf_placeLimb_below (S L : KeccakState) (F pb pa fb fa : K) {o k j : 
 limb `k` of a write at the even byte `o`, when `o + 20 ≤ 8k + j` in the limb the value ends in. -/
 theorem byteOf_placeLimb_above (S L : KeccakState) (F pb pa fb fa : K) {o k j : ℕ} (he : o % 2 = 0)
     (hj : j < 8) (h1 : 8 * k < o + 20) (h1' : o + 20 < 8 * k + 8) (h2 : o + 20 ≤ 8 * k + j) :
-    byteOf (placeLimb (outputWordK S) (inputWordK L F pb pa) fb fa pa o k).lane j =
+    byteOf (placeLimb (outputWordK S) (runWordK L F pb pa) fb fa pa o k).lane j =
       byteOf pa.lane j := by
   unfold placeLimb
   simp only [keccakValueBytes]
@@ -129,7 +129,7 @@ theorem byteOf_placeLimb_above (S L : KeccakState) (F pb pa fb fa : K) {o k j : 
     byteOf_valueWindow _ _ hj]
   have hc : ¬ (0 ≤ (8 * k : ℤ) - o + j ∧ (8 * k : ℤ) - o + j < 20) := by omega
   simp only [hc, ↓reduceIte, Semantics.K.lane_zero, byteOf_zero, UInt8.xor_zero', UInt8.zero_xor']
-  obtain ⟨-, -, -, p4, p5, p6⟩ := inputWordK_parts L F pb pa
+  obtain ⟨-, -, -, p4, p5, p6⟩ := runWordK_parts L F pb pa
   obtain ⟨m1, m2, m3⟩ := byteOf_part_high pa.lane hj
   have : o + 20 - 8 * k = 2 ∨ o + 20 - 8 * k = 4 ∨ o + 20 - 8 * k = 6 := by omega
   rcases this with e | e | e <;> rw [e]
@@ -222,7 +222,7 @@ theorem placedLimb_eq {pc : Fin 8} (S L : KeccakState) (F : K) {written : List E
     (hf : placeFills (2 * pc.val) (cellLaneList written) = (fb, pb, pa, fa)) {k : ℕ}
     (hk : k < 2 * placedCells pc) :
     (cellLimb written k).lane =
-      (placeLimb (outputWordK S) (inputWordK L F (K.ofLane pb) (K.ofLane pa)) (K.ofLane fb)
+      (placeLimb (outputWordK S) (runWordK L F (K.ofLane pb) (K.ofLane pa)) (K.ofLane fb)
         (K.ofLane fa) (K.ofLane pa) (2 * pc.val) k).lane := by
   have hll : (cellLaneList written).length = 2 * placedCells pc := by
     rw [cellLaneList_length, hlen]
@@ -275,7 +275,7 @@ theorem writtenCell_eq {f : KeccakFlagBits} {pc : Fin 8} (hp : f.place = some pc
     (hf : placeFills (2 * pc.val) (cellLaneList written) = (fb, pb, pa, fa)) {c : ℕ}
     (hc : c < placedCells pc) :
     written.getD c 0 =
-      writeCell f (outputWordK S) (inputWordK L F (K.ofLane pb) (K.ofLane pa)) (K.ofLane fb)
+      writeCell f (outputWordK S) (runWordK L F (K.ofLane pb) (K.ofLane pa)) (K.ofLane fb)
         (K.ofLane fa) (K.ofLane pa) c := by
   have hmem : written.getD c 0 ∈ written := by
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)]
