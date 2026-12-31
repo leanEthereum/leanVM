@@ -125,18 +125,17 @@ theorem Mem.get_of_written {m : Mem} {c : ℕ} (h : m.written c = true) : ∃ v,
 theorem Mem.get_of_not_written {m : Mem} {c : ℕ} (h : ¬ m.written c = true) : m.get c = none :=
   Option.not_isSome_iff_eq_none.mp h
 
-theorem deref_exec {rd : K → Option E} {pc fp a b c a2 : ℕ} {mode : DerefMode} {p v2 v3 : E}
+theorem deref_exec {rd : K → Option E} {pc fp a b c a2 : ℕ} {p v : E}
     (hp : rd (g ^ (fp + a)) = some p) (hpK : IsInK p) (hgb : g ^ a2 = p.limb 0 * g ^ b)
-    (h3 : rd (g ^ (fp + c)) = some v3) (h2 : rd (g ^ a2) = some v2)
-    (hv : v2 = derefSource mode ⟨g ^ pc, g ^ fp⟩ v3) :
-    executeWith rd ⟨g ^ pc, g ^ fp⟩ (.deref (g ^ a) (g ^ b) (g ^ c) mode) =
+    (h3 : rd (g ^ (fp + c)) = some v) (h2 : rd (g ^ a2) = some v) :
+    executeWith rd ⟨g ^ pc, g ^ fp⟩ (.deref (g ^ a) (g ^ b) (g ^ c)) =
       some ⟨g ^ (pc + 1), g ^ fp⟩ := by
-  simp only [executeWith, ← pow_add, hp, ← hgb, h3, h2, hv, hpK, guard, Option.pure_def,
+  simp only [executeWith, ← pow_add, hp, ← hgb, h3, h2, hpK, guard, Option.pure_def,
     Option.failure_eq_none, next_gpow, Option.bind_eq_bind, Option.bind_some, ↓reduceIte]
 
-theorem deref_spec {C : Ctx} {s s' : St} {a b c : ℕ} {mode : DerefMode} (hs : s.Good)
-    (hfp : s.fp < maxCells) (hpc : s.pc < C.ops.size) (e : runOp C s (.deref a b c mode) = .ok s') :
-    OpSpec (.deref (g ^ a) (g ^ b) (g ^ c) mode) C.ops.size s s' := by
+theorem deref_spec {C : Ctx} {s s' : St} {a b c : ℕ} (hs : s.Good)
+    (hfp : s.fp < maxCells) (hpc : s.pc < C.ops.size) (e : runOp C s (.deref a b c) = .ok s') :
+    OpSpec (.deref (g ^ a) (g ^ b) (g ^ c)) C.ops.size s s' := by
   simp only [runOp, bind_ok] at e
   obtain ⟨a1, ha1, p, hp, e⟩ := e
   by_cases hpK : IsInK p
@@ -153,49 +152,35 @@ theorem deref_spec {C : Ctx} {s s' : St} {a b c : ℕ} {mode : DerefMode} (hs : 
   have hpc2 := f2.pc
   have hfp2 := f2.fp
   have hwf2 := f2.good.wf
+  -- The cells `a2` and `fp + c` hold one word in every final memory: the written one's, or
+  -- their link's.
   have key : ∃ m0, s2.mem ≤ m0 ∧ m0.WF ∧
       m' = ((m0.ensure (s.fp + a)).ensure a2).ensure (s2.fp + c) ∧
       ∀ M rd, m0 ≤ M → Final M rd → (s2.fp + c < M.used → a2 < M.used →
-        ∃ v2 v3, rd (g ^ (s2.fp + c)) = some v3 ∧ rd (g ^ a2) = some v2 ∧
-          v2 = derefSource mode ⟨g ^ s2.pc, g ^ s2.fp⟩ v3) := by
-    cases mode with
-    | cell =>
-      simp only at hm'
-      split_ifs at hm' with hw2 hw3
-      · simp only [bind_ok, pure_ok] at hm'
-        obtain ⟨m0, hm0, rfl⟩ := hm'
-        obtain ⟨w, hw⟩ := Mem.get_of_written hw2
-        obtain ⟨h1, h2, h3⟩ := Mem.put_ok hwf2 hm0
-        refine ⟨m0, h1, h2, rfl, fun M rd hM hF _ _ ↦
-          ⟨w, w, ?_, hF.get (Mem.le_trans h1 hM) hw, rfl⟩⟩
-        rw [Mem.peek_of_get hw] at h3
-        exact hF.get hM h3
-      · simp only [bind_ok, pure_ok] at hm'
-        obtain ⟨m0, hm0, rfl⟩ := hm'
-        obtain ⟨w, hw⟩ := Mem.get_of_written hw3
-        obtain ⟨h1, h2, h3⟩ := Mem.put_ok hwf2 hm0
-        refine ⟨m0, h1, h2, rfl, fun M rd hM hF _ _ ↦
-          ⟨w, w, hF.get (Mem.le_trans h1 hM) hw, ?_, rfl⟩⟩
-        rw [Mem.peek_of_get hw] at h3
-        exact hF.get hM h3
-      · simp only [bind_ok, pure_ok] at hm'
-        obtain ⟨m0, rfl, rfl⟩ := hm'
-        obtain ⟨h1, h2, h3, -, -⟩ :=
-          Mem.link_ok hwf2 (Mem.get_of_not_written hw2) (Mem.get_of_not_written hw3)
-        refine ⟨_, h1, h2, rfl, fun M rd hM hF hu3 hu2 ↦
-          ⟨M.peek a2, M.peek (s2.fp + c), hF.read _ hu3, hF.read _ hu2, ?_⟩⟩
-        exact hF.links _ (hM.links _ h3)
-    | pc =>
-      simp only [bind_ok, pure_ok] at hm'
+        ∃ v, rd (g ^ (s2.fp + c)) = some v ∧ rd (g ^ a2) = some v) := by
+    split_ifs at hm' with hw2 hw3
+    · simp only [bind_ok, pure_ok] at hm'
       obtain ⟨m0, hm0, rfl⟩ := hm'
+      obtain ⟨w, hw⟩ := Mem.get_of_written hw2
       obtain ⟨h1, h2, h3⟩ := Mem.put_ok hwf2 hm0
-      refine ⟨m0, h1, h2, rfl, fun M rd hM hF hu3 _ ↦ ⟨_, _, hF.read _ hu3, hF.get hM h3, ?_⟩⟩
-      simp only [derefSource, pow_add, mul_comm]
-    | fp =>
-      simp only [bind_ok, pure_ok] at hm'
+      refine ⟨m0, h1, h2, rfl, fun M rd hM hF _ _ ↦ ⟨w, ?_, hF.get (Mem.le_trans h1 hM) hw⟩⟩
+      rw [Mem.peek_of_get hw] at h3
+      exact hF.get hM h3
+    · simp only [bind_ok, pure_ok] at hm'
       obtain ⟨m0, hm0, rfl⟩ := hm'
+      obtain ⟨w, hw⟩ := Mem.get_of_written hw3
       obtain ⟨h1, h2, h3⟩ := Mem.put_ok hwf2 hm0
-      exact ⟨m0, h1, h2, rfl, fun M rd hM hF hu3 _ ↦ ⟨_, _, hF.read _ hu3, hF.get hM h3, rfl⟩⟩
+      refine ⟨m0, h1, h2, rfl, fun M rd hM hF _ _ ↦ ⟨w, hF.get (Mem.le_trans h1 hM) hw, ?_⟩⟩
+      rw [Mem.peek_of_get hw] at h3
+      exact hF.get hM h3
+    · simp only [bind_ok, pure_ok] at hm'
+      obtain ⟨m0, rfl, rfl⟩ := hm'
+      obtain ⟨h1, h2, h3, -, -⟩ :=
+        Mem.link_ok hwf2 (Mem.get_of_not_written hw2) (Mem.get_of_not_written hw3)
+      refine ⟨_, h1, h2, rfl, fun M rd hM hF hu3 hu2 ↦ ⟨M.peek (s2.fp + c), hF.read _ hu3, ?_⟩⟩
+      have hl : M.peek a2 = M.peek (s2.fp + c) := hF.links _ (hM.links _ h3)
+      rw [← hl]
+      exact hF.read _ hu2
   obtain ⟨m0, hle0, hwf0, rfl, hval⟩ := key
   have hle1 : m0 ≤ ((m0.ensure (s.fp + a)).ensure a2).ensure (s2.fp + c) :=
     Mem.le_trans (Mem.le_trans (Mem.le_ensure _ _) (Mem.le_ensure _ _)) (Mem.le_ensure _ _)
@@ -203,12 +188,12 @@ theorem deref_spec {C : Ctx} {s s' : St} {a b c : ℕ} {mode : DerefMode} (hs : 
     Mem.le_trans f2.le (Mem.le_trans hle0 hle1),
     f2.steps, by rw [hpc2]; exact hpc, by rw [hfp2]; exact hfp, ?_⟩
   intro M rd hM hF
-  obtain ⟨v2, v3, h3, h2, hv⟩ := hval M rd (Mem.le_trans hle1 hM) hF
+  obtain ⟨v, h3, h2⟩ := hval M rd (Mem.le_trans hle1 hM) hF
     (lt_of_lt_of_le (by simp) hM.used) (lt_of_lt_of_le (by simp) hM.used)
   rw [hfp2] at h3
-  simp only [hpc2, hfp2] at hv ⊢
+  simp only [hpc2, hfp2]
   exact deref_exec (hF.get (Mem.le_trans f2.le (Mem.le_trans hle0 (Mem.le_trans hle1 hM))) hp')
-    hpK hgb h3 h2 hv
+    hpK hgb h3 h2
 
 theorem eq_zero_of_limbs {x : E} (h0 : x.limb 0 = 0) (hx : IsInK x) : x = 0 :=
   E.ext fun i ↦ by fin_cases i <;> simp [h0, hx.1, hx.2, limb_zero]

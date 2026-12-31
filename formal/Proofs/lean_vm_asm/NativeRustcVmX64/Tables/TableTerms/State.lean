@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcVmX64.Tables.TableTerms.Exec
-public import NativeRustcVmX64.Tables.TableTerms.Model
+public import NativeRustcVm.Tables.TableTerms
 public import NativeRustcVmX64.Spec.Tables
 
 /-!
@@ -9,9 +9,9 @@ public import NativeRustcVmX64.Spec.Tables
 
 From the entry state `m0`: the 272-byte frame at `fb m0` with the pushed registers (`slots`), the
 outputs (`outs`: `out`, the `TState`, the evaluations' entries), the three stack arguments at
-`argA m0`, the frame's words (`FW`), the model's rows and its fold over the first `i`
-(`preRun`), the loop head before table `i` (`Head`), the iteration's outputs (`It`). The
-precondition's parts by name (`Pre.*`).
+`argA m0`, the frame's words (`FW`), what the model reads (`wts`, `fpw`, `ptw`), the loop head
+before table `i` (`Head`), the iteration's outputs (`It`). The precondition's parts by name
+(`Pre.*`).
 -/
 
 namespace NativeRustcVmX64.Tables.TableTerms
@@ -20,6 +20,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm
 open NativeVm.Model NativeRustcVm.Tables NativeRustcVm.Layout NativeRustcVm.Bus
 open NativeRustcVmX64.Tables.Body
 open NativeRustcVm (wordOf ewsOf)
+open NativeRustcVm.Tables.TableTerms
 
 @[expose] public section
 
@@ -80,22 +81,8 @@ def fpw (m0 : MachineData) : Array EW := arrE m0 (reg m0 .rdx) 3
 /-- The point. -/
 def ptw (m0 : MachineData) : Array EW := slice m0 (reg m0 .rcx) (reg m0 .r8)
 
-/-- The rows. -/
-def rowsL (heights : Array Nat) (forms : Array (Array FormW)) (m0 : MachineData) :
-    List (TableW × Nat × Array FormW × EW) :=
-  (tableRows heights forms (wts m0)).toList
-
-/-- The accumulator. -/
-abbrev Acc : Type := EW × Array (Array EW × Array EW)
-
-/-- One table. -/
-def stp (m0 : MachineData) : Acc → TableW × Nat × Array FormW × EW → VM Acc :=
-  tableTermsStep (fpw m0) (ptw m0)
-
-/-- The fold over the first `i` rows. -/
-def preRun (heights : Array Nat) (forms : Array (Array FormW)) (m0 : MachineData) (i : Nat)
-    (s : TState) : Option (Acc × TState) :=
-  (((rowsL heights forms m0).take i).foldlM (stp m0) (0, #[])).run s
+theorem wts_size (m0 : MachineData) : (wts m0).size = 6 := by
+  simp [wts, NativeRustcVm.ewsOf, nTables, NativeVm.Math.Tables.tablesW_size]
 
 /-- The model's result. -/
 def R (heights : Array Nat) (forms : Array (Array FormW)) (m0 : MachineData) (s : TState) :
@@ -137,7 +124,7 @@ structure Head (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (fo
   rdi : reg d .rdi = acc.1.c0.toBitVec
   rdx : reg d .rdx = acc.1.c1.toBitVec
   rcx : reg d .rcx = acc.1.c2.toBitVec
-  run : preRun heights forms m0 i s = some (acc, si)
+  run : preRun heights forms (wts m0) (fpw m0) (ptw m0) i s = some (acc, si)
   osz : acc.2.size = i
   ts : TStateAt d.dmem (tA m0) a si
   evs : ∀ j (h : j < acc.2.size), TableEvalAt d.dmem (evi m0 j) acc.2[j]

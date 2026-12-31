@@ -271,29 +271,12 @@ theorem rel_entry (tf : TracedFn) : Rel {} ⟨entryN tf, 0, .nil, .nil, none, .e
     ⟨fun c => bit_zero c, fun c => bit_zero c, fun o k => bit_zero k, rfl, rfl, rfl, rfl, rfl, fun _ => by
       simp, fun _ => by simp,
       fun _ _ => by simp, fun _ _ => by simp [GL.mem]⟩
-  have key : ∀ {f : St} {s : MSt} {n : ℕ}, Rel {} f s → (∀ d, bit f.S d = decide (d < n)) →
-      Rel {} { f with S := runB 0 n } s := fun h hS =>
-    { h with S := fun c => by rw [← h.S, hS, bit_runB]; simp }
-  have h1 := h0.addRun 0 2
+  have key : ∀ n, Rel {} ⟨runB 0 n, 0, .nil, .nil, none, .e, false⟩ (({} : MSt).addRun 0 n) := fun n =>
+    have h1 := h0.addRun 0 n
+    { h1 with S := fun c => by rw [← h1.S, bit_insRun, bit_zero, bit_runB, Bool.false_or] }
   unfold entryN entryS
-  rw [ife_eq, beq_eq']
-  dsimp only
-  by_cases hi : (tf.core.id == 1) = true
-  · rw [ite_eq_left hi, ite_eq_left hi]
-    refine key h1 fun d => ?_
-    rw [bit_insRun, bit_zero, Bool.eq_iff_iff]; simp
-  · rw [ite_eq_right hi, ite_eq_right hi]
-    have h2 := h1.addRun 2 tf.core.params.length
-    by_cases hr : registeredFn tf = true
-    · rw [ite_eq_left hr, hr]
-      refine key (h2.ins (2 + tf.core.params.length)) fun d => ?_
-      rw [bit_ins, bit_insRun, bit_insRun, bit_zero, Bool.eq_iff_iff, len_eq]
-      simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, Bool.false_eq_true, false_or]
-      change _ ↔ d < 2 + (tf.core.params.length + 1); omega
-    · rw [ite_eq_right hr, Bool.not_eq_true _ |>.mp hr]
-      refine key h2 fun d => ?_
-      rw [bit_insRun, bit_insRun, bit_zero, Bool.eq_iff_iff, len_eq]
-      simp [ife]; omega
+  rw [ife_eq, beq_eq', len_eq]
+  exact key _
 
 theorem unpack_zero : unpackLoc 0 = none := by
   rcases unpack_cases 0 with ⟨_, h⟩ | ⟨h, _⟩ | ⟨h, _⟩

@@ -38,20 +38,20 @@ theorem heights_length6 (rowsN : List ℕ) (h : rowsN.length = 6) :
 /-- **The stack's total**, column by column. -/
 theorem stackTotal_eq (lm h0 h1 h2 h3 h4 h5 : ℕ) :
     Tables.stackTotal (columnKappas lm 19 [h0, h1, h2, h3, h4, h5]) =
-      4 * 2 ^ lm + 2 ^ 19 + 15 * 2 ^ h0 + 15 * 2 ^ h1 + 8 * 2 ^ h2 + 15 * 2 ^ h3 + 14 * 2 ^ h4 +
+      4 * 2 ^ lm + 2 ^ 19 + 15 * 2 ^ h0 + 15 * 2 ^ h1 + 8 * 2 ^ h2 + 13 * 2 ^ h3 + 14 * 2 ^ h4 +
         99 * 2 ^ h5 := by
   unfold Tables.stackTotal Tables.committedKappas
   rw [Tables.columnKappas_length]
   unfold Tables.committedCols
-  rw [Tables.nGlobalCols_eq, stackSum_columnKappas, pow_add]
+  rw [stackSum_columnKappas, pow_add]
   ring
 
 /-- The push side's total over its log-sizes, the `19` of the bytecode's block a variable `t`: the
 kernel then never meets the numeral `2 ^ 19` in a sum, which it adds in unary. -/
 private theorem pushSum_eq (lm t h0 h1 h2 h3 h4 h5 : ℕ) :
-    (([0, lm, t] ++ (List.replicate 5 h0 ++ List.replicate 5 h1 ++ List.replicate 3 h2 ++
+    (([0, 1, lm, t] ++ (List.replicate 5 h0 ++ List.replicate 5 h1 ++ List.replicate 3 h2 ++
         List.replicate 5 h3 ++ List.replicate 6 h4 ++ List.replicate 32 h5)).map (2 ^ ·)).sum =
-      1 + 2 ^ lm + 2 ^ t + 5 * 2 ^ h0 + 5 * 2 ^ h1 + 3 * 2 ^ h2 + 5 * 2 ^ h3 + 6 * 2 ^ h4 +
+      3 + 2 ^ lm + 2 ^ t + 5 * 2 ^ h0 + 5 * 2 ^ h1 + 3 * 2 ^ h2 + 5 * 2 ^ h3 + 6 * 2 ^ h4 +
         32 * 2 ^ h5 := by
   simp only [List.map_append, List.map_replicate, List.sum_append, List.sum_replicate,
     List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, smul_eq_mul]
@@ -60,7 +60,7 @@ private theorem pushSum_eq (lm t h0 h1 h2 h3 h4 h5 : ℕ) :
 /-- **The push side's total**, block by block. -/
 theorem pushTot_eq (lm h0 h1 h2 h3 h4 h5 : ℕ) :
     pushTot lm [h0, h1, h2, h3, h4, h5] =
-      1 + 2 ^ lm + 2 ^ 19 + 5 * 2 ^ h0 + 5 * 2 ^ h1 + 3 * 2 ^ h2 + 5 * 2 ^ h3 + 6 * 2 ^ h4 +
+      3 + 2 ^ lm + 2 ^ 19 + 5 * 2 ^ h0 + 5 * 2 ^ h1 + 3 * 2 ^ h2 + 5 * 2 ^ h3 + 6 * 2 ^ h4 +
         32 * 2 ^ h5 := by
   unfold pushTot
   rw [show (List.range nPush).map (fun b ↦ 2 ^ pushKappa lm [h0, h1, h2, h3, h4, h5] b) =
@@ -68,20 +68,14 @@ theorem pushTot_eq (lm h0 h1 h2 h3 h4 h5 : ℕ) :
     (List.map_map ..).symm, pushKappas_eq]
   exact pushSum_eq lm 19 h0 h1 h2 h3 h4 h5
 
-/-- **The push side fits the stack**: its total is at most the stack's plus one. -/
-theorem pushTot_le_stack (lm : ℕ) {hs : List ℕ} (hl : hs.length = 6) :
-    pushTot lm hs ≤ Tables.stackTotal (columnKappas lm 19 hs) + 1 := by
-  match hs, hl with
-  | [h0, h1, h2, h3, h4, h5], _ =>
-    rw [pushTot_eq, stackTotal_eq]
-    omega
-
 /-- **The push side is at most half the stack**, but for the bytecode's column and two words. -/
 theorem pushTot_le_half (lm : ℕ) {hs : List ℕ} (hl : hs.length = 6) :
     2 * pushTot lm hs ≤ Tables.stackTotal (columnKappas lm 19 hs) + 2 ^ 19 + 2 := by
   match hs, hl with
   | [h0, h1, h2, h3, h4, h5], _ =>
     rw [pushTot_eq, stackTotal_eq]
+    have := Nat.one_le_two_pow (n := lm)
+    have := Nat.one_le_two_pow (n := h5)
     omega
 
 theorem pushTot_ge (lm : ℕ) {hs : List ℕ} (hl : hs.length = 6) :
@@ -194,10 +188,6 @@ theorem stackTotal_le (hbl : bytecode.length = 2 ^ 23) : Tables.stackTotal S.kap
   exact log2Ceil_le_iff.mp (by
     show log2Ceil (Tables.stackTotal (columnKappas S.logMem 19 (Tables.tableHeightsOf S.rowsN))) ≤ 32
     omega)
-
-theorem pow_le_bound {a b k : ℕ} (hk : 0 < k) (h : k * 2 ^ a ≤ 2 ^ b) : a ≤ b := by
-  have : 2 ^ a ≤ 2 ^ b := le_trans (Nat.le_mul_of_pos_left _ hk) h
-  exact (Nat.pow_le_pow_iff_right (by norm_num)).mp this
 
 /-- **The tables' heights are below `31`, the `KECCAK` table's at most `25`**: each table's columns are
 at least `8` of the stack's `2^32` words at its height, the `KECCAK` table's `99`. -/

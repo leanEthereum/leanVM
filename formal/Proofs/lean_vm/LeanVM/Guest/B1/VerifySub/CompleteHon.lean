@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.VerifySub.C.SlotsHon
 public import LeanVM.Guest.B1.VerifySub.H.Facts
 public import LeanVM.Guest.B1.VerifySub.C.ReadsHon
 public import LeanVM.Guest.B1.VerifySub.C.SpongeHon
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 /-!
 # `verify_sub` at its honest slots
@@ -73,7 +75,7 @@ theorem verify_sub_completeHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 
       OutsOk (kidsAt (vsKidsAt S fs cert sqE (S.honQAt fs cert sqE) fp) [] outs) outs → ∀ rd, LowDef κ rd →
       MemL rd (S.lfr cert fp ++ bufL (fp + fs fn_idx% «verify_sub») vsSizes S.ownW) → MemL rd Lin →
       MemL rd (outsL (kidsAt (vsKidsAt S fs cert sqE (S.honQAt fs cert sqE) fp) [] outs) outs) →
-      vsσAt fs cert args rd fp 0 outs (.n 1976) = S.target ∧
+      vsσAt fs cert args rd fp 0 outs (.n (val% «verify_sub» "batch_target")) = S.target ∧
       ReadsAt rd (args.getD 5 0) (S.rG.2.1.take 19 ++ S.H.slots ++ [(outs.getD 7 ([], [])).1.getD 3 0])) :
     CompleteAtDTBR fs cert κ fn_idx% «verify_sub» Lin args (Returns [])
       (fun rd t => (Budget.FlatShape coreProgram fn_idx% «verify_sub»
@@ -92,7 +94,7 @@ theorem verify_sub_completeHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 
   have hS : ReadsAt rd (ptr ((vsBases fs fp).getD 1 0)) (S.ownW.getD 1 []) :=
     (Main.memL_append.mp hB).2 _ (vs_own_memV rfl (i := 1) (by norm_num))
   have Ch : VsChain S (vsσAt fs cert args rd fp 0 outs) := vs_chain (vs_spongeIn S ho hlen hLo hS hl hpi hiv hs3)
-  exact ⟨⟨Ch, htg⟩, vs_readsInHon hbl S ho hlen hexp hl ha4 hout r75, ⟨r3, r70, r71, r75, hdef⟩,
+  exact ⟨⟨Ch, htg⟩, vs_readsInHon hbl S ho hlen hexp hl ha4 hout r75, ⟨r3, r70, r71, vs_vtRw S ho hlen, r75, hdef⟩,
     fun V W ↦ vs_slotFrames S V ho hlen hbl W⟩
 end
 end LeanVM.Guest.B1.VerifySub

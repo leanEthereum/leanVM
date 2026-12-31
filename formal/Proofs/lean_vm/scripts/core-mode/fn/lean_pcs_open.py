@@ -26,14 +26,14 @@ _tabs, _SP = fnrules.rule('lean_pcs_level').tabs, fnrules.rule('lean_pcs_level')
 def _open():
     """`lean_pcs_open(nsel, crec, point, tabs)`: the claim record's nine cells read at `crec`, the claim's point, a
     coordinate a variable (`nsel`'s exponent past `LEAN_PCS_MIN_VARIABLES` of them), the tables."""
-    coords = run(cell(0, [(4, 1)]), num(0), ex(2, _C('LEAN_PCS_MIN_VARIABLES')), 1, 0)
-    return sig(range(6), None, [], pre=[cell(k, [(3, 1)]) for k in (6, 7, 8, 5, 0, 1, 2, 3, 4)],
-               preR=_tabs(5) + [coords])
+    coords = run(cell(0, [(5, 1)]), num(0), ex(3, _C('LEAN_PCS_MIN_VARIABLES')), 1, 0)
+    return sig(4, 0, pre=[cell(k, [(4, 1)]) for k in (6, 7, 8, 5, 0, 1, 2, 3, 4)],
+               preR=_tabs(6) + [coords])
 
 
 def _over(o, k, s):
-    """A loop's cell `k` at parameter `o`, `s` cells a step, from the counter to the bound."""
-    return run(cell(k, [(o, 1)]), ex(2), ex(3), s, 0)
+    """A loop's cell `k` at the parameter in frame cell `o`, `s` cells a step, from the counter to the bound."""
+    return run(cell(k, [(o, 1)]), ex(3), ex(4), s, 0)
 
 
 def _loop0():
@@ -41,11 +41,11 @@ def _loop0():
     sponge with the sponge's cells behind it (a pointer run of one point), the shape rows from `xl` on, the window
     tables; each level's record cells and the next record's start written, the next record's pointer with its
     sponge, and each level's `LEAN_PCS_FOLD` challenges at `pt·g·xl^LEAN_PCS_FOLD`."""
-    row = run(cell(_C('LV_FS'), [(2, _LEAN_PCS_LV), (4, 1)]), num(0), num(1), 1, 0)
-    nxt = _over(4, _LEAN_PCS_LV + _C('LV_FS'), _LEAN_PCS_LV)
-    return sig(range(8), 8, [], pre=[cell(k, [(2, _LEAN_PCS_LV), (4, 1)]) for k in _LV],
-               preR=_tabs(7) + [_over(5, k, _LEAN_PCS_LS) for k in _LS] + [row], term=[lt(ex(2), ex(3))],
-               postL=[_over(4, k, _LEAN_PCS_LV) for k in _OUT] + [_over(6, 1 + j, _FOLD) for j in range(_FOLD)],
+    row = run(cell(_C('LV_FS'), [(3, _LEAN_PCS_LV), (5, 1)]), num(0), num(1), 1, 0)
+    nxt = _over(5, _LEAN_PCS_LV + _C('LV_FS'), _LEAN_PCS_LV)
+    return sig(6, 0, pre=[cell(k, [(3, _LEAN_PCS_LV), (5, 1)]) for k in _LV],
+               preR=_tabs(8) + [_over(6, k, _LEAN_PCS_LS) for k in _LS] + [row], term=[lt(ex(3), ex(4))],
+               postL=[_over(5, k, _LEAN_PCS_LV) for k in _OUT] + [_over(7, 1 + j, _FOLD) for j in range(_FOLD)],
                preP=[prun(row, _SP)],
                postLP=[prun(nxt, range(_C('KECCAK_STATE')))])
 
@@ -55,9 +55,9 @@ def _loop1():
     of `chain` and of the shape's row `xl` (`fn/lean_pcs_glued.py`), and the running pair at `acc·xl^2`; the next pair
     written."""
     g = fnrules.rule('lean_pcs_glued')
-    return sig(range(9), 9, [], pre=[cell(k, [(2, 2), (8, 1)]) for k in (0, 1)],
-               preR=[_over(4, k, _LEAN_PCS_LV) for k in g.LV] + [_over(5, k, _LEAN_PCS_LS) for k in g.LS],
-               term=[lt(ex(2), ex(3))], postL=[_over(8, k, 2) for k in (2, 3)])
+    return sig(7, 0, pre=[cell(k, [(3, 2), (9, 1)]) for k in (0, 1)],
+               preR=[_over(5, k, _LEAN_PCS_LV) for k in g.LV] + [_over(6, k, _LEAN_PCS_LS) for k in g.LS],
+               term=[lt(ex(3), ex(4))], postL=[_over(9, k, 2) for k in (2, 3)])
 
 
 CONTRACTS = {

@@ -1,6 +1,7 @@
 module
 
 public import Spec.Prover.Witness
+public import Spec.LeanVm
 
 /-!
 # The columns and the stack of an execution, executable
@@ -57,10 +58,9 @@ def qkeccakColumn (R : Array (Array K)) (h : Nat) (mids : Array KeccakState) : A
     else if k < 50 then laneK (mids.getD x zeroState) (k - 25)
     else cellAt R x (k - 50)
 
-/-- The opcode table of a global column from `6` on (by `globalColumnBases`). -/
-def tableIndexOf (c : Nat) : Nat :=
-  if c < 21 then 0 else if c < 36 then 1 else if c < 44 then 2 else if c < 59 then 3
-  else if c < 73 then 4 else 5
+/-- The opcode table of a global column from `globalColumnCount` on: the last whose first column
+(`globalColumnBases`) is at most `c`. -/
+def tableIndexOf (c : Nat) : Nat := globalColumnBases.countP (· ≤ c) - 1
 
 /-- The `KECCAK` table's output word column `i` (`keccakOut ≤ i < keccakInw`) at the height `2^h`:
 its rows' words, then the padding row's (`Table.padding`). -/
@@ -87,11 +87,12 @@ def columnAt {κ : Nat} (img : MemoryImage κ) (acc : Rows) (logs : List Nat)
       keccakOutColumn (acc.tabs.getD 5 #[]) (logs.getD 5 0) i
     else tableColumn (acc.tabs.getD j #[]) (logs.getD j 0) i
 
-/-- **Every column of the instance**, by its global column number (`210` of them); the
-`KECCAK` states computed once per row, for `qkeccak`. -/
+/-- **Every column of the instance**, by its global column number: the `globalColumnCount`
+columns no table owns, then each table's (`tableWidths`); the `KECCAK` states computed once per
+row, for `qkeccak`. -/
 def colsOf {κ : Nat} (img : MemoryImage κ) (acc : Rows) (logs : List Nat) : Array (Array K) :=
   let mids := midStates (acc.tabs.getD 5 #[]) (logs.getD 5 0)
-  Array.ofFn (n := 210) fun c ↦ columnAt img acc logs mids c.val
+  Array.ofFn (n := globalColumnCount + tableWidths.sum) fun c ↦ columnAt img acc logs mids c.val
 
 /-! ## The stack -/
 

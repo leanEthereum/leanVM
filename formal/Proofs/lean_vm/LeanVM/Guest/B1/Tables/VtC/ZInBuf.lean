@@ -21,8 +21,8 @@ import Mathlib.Tactic.NormNum
 # The loads, inside buffers
 
 `vtZ_inBuf`: the loads of `vtZLo ..< vtZHi`, `n ≤ 34`, read the records (`3(n + 1)` of the `105`
-words of `zc_rounds`, the last one `3n` on) and the first running product (of the `35` of `zc_cprod`). `vtZt_inBuf`: those of
-`vtZtLo ..< vtZtHi` read `claim_pool` at `nPooled ..< nPooled + 3`.
+words of `zc_rounds`, the last one `3n` on) and the first running product (of the `35` of `zc_cprod`). `vtZt_inBuf`:
+`vtZtLo ..< vtZtHi` loads nothing.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -70,15 +70,12 @@ theorem vtZ_inBuf (hl : args.length = 16) {n : ℕ} (hn : σv (.n
   · exact ⟨(σv (.n (val% «verify_tables» "zc_rounds")), 105), bR, 3 * n, by simpa using vL, by simp; omega⟩
   · exact ⟨(σv (.n (val% «verify_tables» "zc_rounds")), 105), bR, 3 * n, by simpa using vL, by simp; omega⟩
 
-/-- **The loads of `vtZtLo ..< vtZtHi`** read `claim_pool`. -/
-theorem vtZt_inBuf {bufs : List (E × ℕ)} {N : ℕ} (b11 : (σv (.n (val% «verify_tables» "claim_pool")),
-    N) ∈ bufs) (hN : nPooled + 3 ≤ N) :
+/-- **`vtZtLo ..< vtZtHi` loads nothing.** -/
+theorem vtZt_inBuf {bufs : List (E × ℕ)} :
     LoadsInBuf σv bufs ((vtPre.drop vtZtLo).take (vtZtHi - vtZtLo)) := by
   intro d p off hm
   have hr := vt_load_rest zTail_rest hm
-  simp only [zTRest, List.mem_cons, Stmt.atom.injEq, Atom.load.injEq, reduceCtorEq, false_or,
-    or_false, List.not_mem_nil] at hr
-  rcases hr with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ <;> exact vt_inBuf_direct b11 (by omega)
+  simp only [zTRest, vtLastT, permA, List.mem_cons, Stmt.atom.injEq, reduceCtorEq, or_false, List.not_mem_nil] at hr
 
 end
 

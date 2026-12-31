@@ -17,6 +17,7 @@ import LeanVM.Guest.B1.KeccakGkr.Lib
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.B1.Tables.Perms
 import LeanVM.Guest.B1.KeccakGkr.VkCU1
+import LeanVM.Facts.LayoutNumbers
 
 /-!
 # The opening, the slices, the final check, on the layout
@@ -261,7 +262,7 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     intro q hq off h1 h2
     simp only [finPs, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only at h1 h2 ⊢
-    · have hl : 63 ≤ keccakOutputWords + keccakInputWords := by decide
+    · have hl : lit% nVirtualCols ≤ keccakOutputWords + keccakInputWords := by decide
       rw [p4]
       exact exV (ct_wts hc) (by rw [List.length_append, h.2.2.2.1, h.2.2.2.2.1]; omega)
     · exact exV hzs (by rw [List.length_take, hptL]; omega)

@@ -13,6 +13,7 @@ public import LeanVM.Protocol.EndToEnd.Front.RingFidelity
 public import LeanVM.Protocol.EndToEnd.Front.CommitDoom
 public import LeanVM.Protocol.EndToEnd.Sound.Returns
 public import LeanVM.Protocol.Compile.SpecRules.Grind
+import LeanVM.Facts.LayoutNumbers
 
 /-!
 # The front phases
@@ -262,10 +263,10 @@ theorem candsS_ncard (hS : S.Finite) (hSL : S.ncard ≤ L) (W : Word) :
     (candsS prog s S W).ncard ≤ L :=
   (Set.ncard_image_le hS).trans hSL
 
-/-- **The Keccak phase, to `FrontPost`**, for at most `212` claims, its slices followed by a group
+/-- **The Keccak phase, to `FrontPost`**, for at most `nGlobalCols - 1` claims, its slices followed by a group
 of lead `T`. -/
 noncomputable def keccakPart (hs : s.Admissible prog) (hSL : S.ncard ≤ L) (hL : L ≤ 2 ^ 12)
-    {T : ℝ≥0∞} (hT : T ≤ εmsg) (claims : List Verifier.ColumnClaim) (hcl : claims.length ≤ 212) :
+    {T : ℝ≥0∞} (hT : T ≤ εmsg) (claims : List Verifier.ColumnClaim) (hcl : claims.length ≤ lit% (nGlobalCols - 1)) :
     Spec (keccakPhaseClaims (verifierLayout prog s) claims) (KeccakPre prog s (CS prog s S) claims)
       (FrontPost prog s S) εmsg (keccakLead L) T :=
   have he := frontErrors (prog := prog) (s := s) hs hL
@@ -281,11 +282,11 @@ noncomputable def keccakPart (hs : s.Admissible prog) (hSL : S.ncard ≤ L) (hL 
     le_rfl le_rfl le_rfl
 
 open Classical in
-/-- **The Keccak phase at the table sumcheck's point** `pt`, after at most `209` claims of the
-table phase holding the virtual claims at `pt`'s low coordinates: the batching and segment
+/-- **The Keccak phase at the table sumcheck's point** `pt`, after at most `nGlobalCols - 1` claims of
+the table phase holding the virtual claims at `pt`'s low coordinates: the batching and segment
 challenges, one group of lead `keccakLead L`. -/
 noncomputable def keccakAt (hs : s.Admissible prog) (hSL : S.ncard ≤ L) (hL : L ≤ 2 ^ 12)
-    {T : ℝ≥0∞} (hT : T ≤ εmsg) (cl : List Verifier.ColumnClaim) (hcl : cl.length ≤ 209)
+    {T : ℝ≥0∞} (hT : T ≤ εmsg) (cl : List Verifier.ColumnClaim) (hcl : cl.length ≤ lit% (nGlobalCols - 1))
     (pt : Vector E (leanIsaInstance prog s).τmax) :
     Spec (keccakPhaseClaims (verifierLayout prog s) cl)
       (fun h ↦ VirtAt s cl pt.toList ∧
@@ -293,7 +294,7 @@ noncomputable def keccakAt (hs : s.Admissible prog) (hSL : S.ncard ≤ L) (hL : 
           (leanIsaInstance prog s).auxAt pt.toList (toI prog s q)) h)
       (FrontPost prog s S) εmsg (keccakLead L) T :=
   if hv : VirtAt s cl pt.toList then
-    (keccakPart hs hSL hL hT cl (hcl.trans (by norm_num))).mono
+    (keccakPart hs hSL hL hT cl hcl).mono
       (fun _ hp ↦ keccakPre_of prog s (CS prog s S) (by simp) hv hp.2)
       (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
   else Spec.dead.mono (fun _ hp ↦ hv hp.1) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
@@ -314,14 +315,14 @@ noncomputable def frontSpecAt (hs : s.Admissible prog) (hS : S.Finite) (hSL : S.
     ((Sound.Spec.retInv (busTableSpec_leanIsa prog s input (fl := some (keccakRegion prog s))
         (candsS prog s S) (candsS_finite hS) (candsS_ncard hS hSL) he.1 he.2.2.1
         he.2.2.2.1 he.2.2.2.2.1 he.2.2.2.2.2.1 he.2.2.2.2.2.2.1 he.2.2.2.2.2.2.2.1)
-      (fun cl ↦ cl.length ≤ 209) (fun l a h ↦ retOK_busTable _ _ _ l a h)).mono
+      (fun cl ↦ cl.length ≤ lit% (nGlobalCols - 1)) (fun l a h ↦ retOK_busTable _ _ _ l a h)).mono
       (Pre' := fun h ↦ (∃ W, firstWord h = some W) ∧
         ∀ q ∈ S, ¬ M3Holds (leanIsaInstance prog s) input (toI prog s q))
       (fun _ hp ↦ by
         obtain ⟨⟨W, hW⟩, hd⟩ := hp
         exact ⟨W, hW, by rintro _ ⟨q, hq, rfl⟩ hin; exact hd q hq hin⟩)
       (fun _ _ h ↦ h) le_rfl he.2.1 le_rfl).bind' fun cl ↦
-    if hcl : cl.length ≤ 209 then
+    if hcl : cl.length ≤ lit% (nGlobalCols - 1) then
       (Spec.exPre fun pt ↦ keccakAt hs hSL hL hT cl hcl pt).mono
         (fun h hp ↦ tablePost_keccakDoom prog s (candsS prog s S) input (CS prog s S)
           (fun _ q hq _ _ ↦ ⟨q, hq, rfl⟩) cl h hp.1) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl

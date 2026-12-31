@@ -1,14 +1,14 @@
 """`statement_digest`'s rules: its contract and its constant count (`scripts/count`)."""
-from sigseed import sig, cell, num, run
+from sigseed import ARG, sig, cell, num, run
 from fnrules import guest_const
 
 # `defer`'s frame cell, past the `STMT_HEADER` header parameters
-_DEFER = 2 + guest_const('STMT_HEADER')
+_DEFER = ARG + guest_const('STMT_HEADER')
 # the deferred words, read at `defer`
 _WORDS = guest_const('DEFER_STMT_CELLS')
 
 # `statement_digest(iv_0, .., da_1, defer)`: the deferred words at `defer`, held at entry and at return
-CONTRACTS = {'statement_digest': sig(range(_DEFER + 1), None, [_DEFER + 1, _DEFER + 2],
+CONTRACTS = {'statement_digest': sig(guest_const('STMT_HEADER') + 1, 2,
                                      pre=[cell(k, [(_DEFER, 1)]) for k in range(_WORDS)],
                                      postR=[run(cell(0, [(_DEFER, 1)]), num(0), num(_WORDS), 1, 0)])}
 

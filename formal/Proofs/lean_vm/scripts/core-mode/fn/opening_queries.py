@@ -30,21 +30,21 @@ def reads(base, folds, path_depth, eqw, queries, tabs, n_last):
 
 
 # every query's fold, written at its return
-_FOLDS = run(cell(Q_FOLD, [(5, 1)]), num(0), ex(9, 1), 1, 0)
+_FOLDS = run(cell(Q_FOLD, [(6, 1)]), num(0), ex(10, 1), 1, 0)
 
 
 # `opening_queries(cap, flags, eqw, queries, tabs, n_iters_g, odd_g, n_last, zeros)`: every query's fold written
 def _main(base, folds, path_depth):
-    pre, preR, preP = reads(base, folds, path_depth, 4, 5, 6, 9)
-    return sig(range(11), None, [], pre=pre, preR=preR, preP=preP, postR=[_FOLDS])
+    pre, preR, preP = reads(base, folds, path_depth, 5, 6, 7, 10)
+    return sig(9, 0, pre=pre, preR=preR, preP=preP, postR=[_FOLDS])
 
 
 # its loop (`xi, n_iters_g, links, queries, n_last, zeros, eqw, tabs, cap, flags`): the run of the path before the
 # iteration's first read at `links·xi^paths`, `paths` the positions an iteration opens.
 def _loop(base, folds, path_depth):
-    pre, preR, preP = reads(base, folds, path_depth, 8, 5, 9, 6)
-    return sig(range(12), 12, [], pre=pre + [cell(0, [(2, 2 if base else 1), (4, 1)])], preR=preR, preP=preP,
-               term=[lt(ex(2), ex(3))])
+    pre, preR, preP = reads(base, folds, path_depth, 9, 6, 10, 7)
+    return sig(10, 0, pre=pre + [cell(0, [(3, 2 if base else 1), (5, 1)])], preR=preR, preP=preP,
+               term=[lt(ex(3), ex(4))])
 
 
 CONTRACTS = {}

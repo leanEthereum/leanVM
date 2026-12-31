@@ -1,7 +1,6 @@
 module
 
 public import NativeRustcVmX64.Tables.TableTerms.Entry
-public import NativeRustcVmX64.Tables.TableTerms.Run
 
 /-!
 # `table_terms`: the exits (x86-64)
@@ -17,6 +16,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm
 open NativeVm.Model NativeRustcVm.Tables NativeRustcVm.Layout NativeRustcVm.Bus
 open NativeRustcVmX64.Tables.Body NativeRustcVmX64.Sumcheck NativeRustcVmX64.Vm.TableTerms
 open NativeRustcVm (wordOf ewsOf)
+open NativeRustcVm.Tables.TableTerms
 
 public section
 
@@ -137,7 +137,7 @@ theorem exit_some (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       exact .inl hq
   obtain ⟨kts, kev⟩ := out_keep h (out_same hm1 hwf hmid hW) (hm1.kept hwf)
   have hrun : R heights forms m0 s = some (acc, si) := by
-    rw [R_eq hh hf, H.run]
+    rw [R, run_full hh hf (wts_size m0), H.run]
   simp only [PcOk] at hpc
   refine at_pc (hpc.trans (lbl_7 hp)) (exit14 hp h hb1 fun d' hd ↦ ?_)
   rw [hrun, hd]

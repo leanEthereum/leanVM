@@ -41,7 +41,7 @@ def LOp.cells : LOp → List Cell
   | .set o _ => [o]
   | .xor a b c => [a, b, c]
   | .mul a b c => [a, b, c]
-  | .deref o1 _ o3 mode => if mode = .cell then [o1, o3] else [o1]
+  | .deref o1 _ o3 => [o1, o3]
   | .jump oc od of => [oc, od, of]
   | .slot x _ dst => [x, dst]
   | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
@@ -67,7 +67,6 @@ def RHint.cells : RHint → List Cell
   | .windowsExp value dest skip _ _ count => value :: dest.cells (skip + count)
   | .fieldLimbs value base len => [value, base + len - 1]
   | .inverse value dst => [value, dst]
-  | .cellAddress ptr cell => [ptr, cell]
 
 def LHint.cells : LHint → List Cell
   | .nextFrameAddress => []

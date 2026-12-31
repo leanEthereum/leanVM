@@ -16,6 +16,7 @@ public import LeanVM.Guest.B1.Common.Sponge
 public import LeanVM.Guest.GuestConst
 public import LeanVM.Guest.Data.Consts
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Facts.LayoutNumbers
 
 /-!
 # `verify_tables`: the interface
@@ -27,14 +28,13 @@ beta, claim_pool, chi, idxc_tab, gkr_leaves, stream)` (`G` the guest
 (`busLayout`), certifies every table's log-height to be `max (log2Ceil rows) floor` (by
 `padding_weight`), reads the framework's `N_BUS_CLAIMS` column claims and the bytecode's share of its
 leaf, the stacked bytecode's value at the slot point, decomposes the
-three GKR leaf values (`accumulateSide`), runs the one table sumcheck after its `ξ`
-(`tablePhase`) and binds the public input (`publicInputPhase`). Every claim is sent: the bus's
-`N_BUS_CLAIMS` values and the public input's three are pooled (`claim_pool`, the first `nBusClaims`
-slots and the three from `nPooled`); the tables' `N_COL_EVALS` column evaluations stay where the
-stream holds them, and the function returns their address (`col_eval_words`).
+three GKR leaf values (`accumulateSide`), the public input's block among them, runs the one table
+sumcheck after its `ξ` (`tablePhase`) and squeezes `keccak_claims`' challenge. Every claim is sent:
+the bus's `N_BUS_CLAIMS` values are pooled (`claim_pool`, the first `nBusClaims` slots); the tables'
+`N_COL_EVALS` column evaluations stay where the stream holds them, and the function returns their
+address (`col_eval_words`).
 
-What it runs is `tablesSeg`: `verifyBusBalance` after the GKR walk (`busRest`), `tablePhase`,
-`publicInputPhase`. The bytecode's value at the slot point is read from the stream and
+What it runs is `tablesSeg`: `verifyBusBalance` after the GKR walk (`busRest`), then `tablePhase`. The bytecode's value at the slot point is read from the stream and
 returned: the deferred claim `verify_sub` exports. For every check `ev` of the fixed polynomial
 that accepts that value at that point, the run is the specification's.
 
@@ -101,11 +101,12 @@ def layoutOf (bytecode : List K) (logMemory : ℕ) (tableRows : List ℕ) : Layo
 
 /-- `verifyBusBalance` after the GKR walk and its count root's check, from its slot point,
 `β`, point and values: the framework's claims, the bytecode's share (the stacked bytecode's value
-at the slot point), its check `ev`, and the leaf decomposition. -/
+at the slot point), its check `ev`, and the leaf decomposition, the public input's block holding the
+limbs of the line through `publicInput`'s halves. -/
 def busRest (ev : List K → List E → E → VerifierProgram Unit) (layout : Layout)
-    (slotPoint : List E) (beta : E) (point treeValues : List E) : VerifierProgram BusResult := do
+    (publicInput : Digest256) (slotPoint : List E) (beta : E) (point treeValues : List E) : VerifierProgram BusResult := do
   let weights := eqKernel slotPoint
-  let frameworkLogRows := [0, layout.logMemory, layout.logBytecode]
+  let frameworkLogRows := [0, 1, layout.logMemory, layout.logBytecode]
   let pushLayout := busLayout frameworkLogRows layout.push
   let pullLayout := busLayout frameworkLogRows layout.pull
   let countLayout := busLayout [] layout.count
@@ -121,48 +122,57 @@ def busRest (ev : List K → List E → E → VerifierProgram Unit) (layout : La
       bytecodeFinal⟩]
   let value ← VerifierProgram.readScalar
   ev layout.bytecode (bytecodeLow ++ slotPoint) value
-  let fp := fingerprints weights memory memoryLow bytecodeLow value
+  let halves := digestHalves publicInput
+  let z := point.headD 0
+  let input := ([0, 1, 2] : List (Fin 3)).map fun limb ↦
+    (1 + z) * ofK (halves.1.limb limb) + z * ofK (halves.2.limb limb)
+  let fp := fingerprints weights input (point.take 1) memory memoryLow bytecodeLow value
   let pcFinal := gpow (2 ^ layout.logBytecode - 1)
   let forms0 : List (List Form) := tables.map fun _ ↦ [{}, {}, {}]
-  let (forms1, total0) := accumulateSide forms0 0 layout.push pushLayout (fp (gpow 0) 1 1)
+  let (forms1, total0) := accumulateSide forms0 0 layout.push pushLayout (fp (gpow 0) (gpow 1) 1 1)
     weights beta point (treeValues.getD 0 0)
   let (forms2, total1) := accumulateSide forms1 1 layout.pull pullLayout
-    (fp pcFinal memoryFinal bytecodeFinal) weights beta point (treeValues.getD 1 0)
+    (fp pcFinal 1 memoryFinal bytecodeFinal) weights beta point (treeValues.getD 1 0)
   let (forms3, total2) := accumulateSide forms2 2 layout.count countLayout [] [1] 0 point
     (treeValues.getD 2 0)
   return ⟨claims, bytecodeLow ++ slotPoint, value, point, forms3, [total0, total1, total2]⟩
 
-/-- What `verify_tables` runs: the bus after GKR, the table phase and the public input's binding,
-on the claim list (`verifyExecutionClaims`); the bus result and every column claim, the bus's, the
-tables', the public input's. -/
+/-- What `verify_tables` runs: the bus after GKR and the table phase, on the claim list
+(`verifyExecutionClaims`); the bus result and every column claim, the bus's and the tables'. -/
 def tablesSeg (ev : List K → List E → E → VerifierProgram Unit) (layout : Layout)
     (publicInput : Digest256) (slotPoint : List E) (beta : E) (point treeValues : List E) :
     VerifierProgram (BusResult × List ColumnClaim) := do
-  let bus ← busRest ev layout slotPoint beta point treeValues
+  let bus ← busRest ev layout publicInput slotPoint beta point treeValues
   let claims ← tablePhaseClaims layout bus
-  let publicClaims ← publicInputPhase layout publicInput
-  return (bus, claims ++ publicClaims)
+  return (bus, claims)
 
 /-! ## The claims -/
 
 /-- `N_CLAIMS`: the column claims the pool holds. -/
 abbrev nClaims : ℕ := guest_const% N_CLAIMS
 
-/-- The claims before the public input's: `N_CLAIMS - 3`. -/
-abbrev nPooled : ℕ := nClaims - 3
+/-- The pooled claims: all `N_CLAIMS`. -/
+abbrev nPooled : ℕ := nClaims
 
-/-- The claims' global columns, in `tablesSeg`'s order: the bus's, each table's columns, the
-public input's. -/
+/-- The claims' global columns, in `tablesSeg`'s order: the bus's, then each table's columns. -/
 def claimColumns : List ℕ :=
   [memory0, memory1, memory2, memoryFinalCounters, bytecodeFinalCounters] ++
-    tables.flatMap (fun t ↦ (List.range t.width).map (globalColumnBases.getD t.opcode 0 + ·)) ++
-    [memory0, memory1, memory2]
+    tables.flatMap (fun t ↦ (List.range t.width).map (globalColumnBases.getD t.opcode 0 + ·))
 
 /-- `N_BUS_CLAIMS`: the bus's pooled claims, the pool's first slots. -/
 abbrev nBusClaims : ℕ := guest_const% N_BUS_CLAIMS
 
 /-- `N_COL_EVALS`: the tables' column evaluations, read where the stream holds them. -/
 abbrev nColEvals : ℕ := nPooled - nBusClaims
+
+/-- `KECCAK_OUT_POOL`: the pool's slot of the first `KECCAK` virtual column's claim. -/
+abbrev virtAt : ℕ := guest_const% KECCAK_OUT_POOL
+
+/-- The pool's slot past the `KECCAK` virtual columns' claims. -/
+abbrev virtEnd : ℕ := virtAt + lit% nVirtualCols
+
+/-- The first `KECCAK` virtual column's evaluation among the tables': `KECCAK_OUT_POOL - N_BUS_CLAIMS`. -/
+abbrev virtEval : ℕ := virtAt - nBusClaims
 
 /-- `N_TABLES`: the tables. -/
 abbrev nTables : ℕ := guest_const% N_TABLES
@@ -180,21 +190,19 @@ def claimLowDim (logMem : ℕ) (taus : List ℕ) (j : ℕ) : ℕ :=
   (0 :: logMem :: taus).getD (claimKappaSrc.getD j 0) 0 + claimKappaAdj j
 
 /-- **`TCtx`**, what `verify_tables` hands `check_opening_terminal` and `verify_keccak`, over
-`[zeta, chi, rm, g_bus_mu, g_zc_n]`, of the claims: they are `claimColumns`'s; the bus's lie
+`[zeta, chi, g_bus_mu, g_zc_n]`, of the claims: they are `claimColumns`'s; the bus's lie
 on a prefix of the bus point at `zeta`, the tables' on a prefix of the table sumcheck's point
-`chis` at `chi`, the public input's at `(rm, 0, …, 0)`; and the first `nPooled` have the low
-dimension `claimLowDim` of the layout. -/
+`chis` at `chi`; and each has the low dimension `claimLowDim` of the layout. -/
 def TCtx (rd : Reader) (layout : Layout) (bus : BusResult) (claims : List ColumnClaim) :
     List E → Prop
-  | [zeta, chi, rm, gmu, gzcn] =>
+  | [zeta, chi, gmu, gzcn] =>
       ∃ chis : List E, ReadsAt rd zeta bus.point ∧ gmu = gen ^ bus.point.length ∧
         ReadsAt rd chi chis ∧ gzcn = gen ^ chis.length ∧ chis.length ≤ bus.point.length ∧
         claims.length = nClaims ∧ claims.map (·.column) = claimColumns ∧
         ∀ j (p : List E), (claims.map (·.point))[j]? = some p →
           (j < nPooled → p.length = claimLowDim layout.logMemory layout.tableLogHeights j) ∧
           (j < nBusClaims → p = bus.point.take p.length) ∧
-          (nBusClaims ≤ j → j < nPooled → p = chis.take p.length) ∧
-          (nPooled ≤ j → p = rm :: List.replicate ((layout.placement memory0).variableCount - 1) 0)
+          (nBusClaims ≤ j → j < nPooled → p = chis.take p.length)
   | _ => False
 
 /-! ## `verify_tables` -/
@@ -254,18 +262,17 @@ def TablesPre (pi : Digest256) (logMem : ℕ) (slotPoint point values : List E) 
 the row counts `rows` are integer words in `table_rows`, and their log-heights, below `31`, in
 `dims_g`; for the layout they give and every check `ev` that accepts the returned value `bv` at
 the bus result's bytecode point, from `S` the words `xs` at the cursor run `tablesSeg` to
-the bus result and the column claims, ending at a state `S'` with nothing waiting; of the
-`N_CLAIMS` claims, the bus's `N_BUS_CLAIMS` values and the public input's three
-are in `claim_pool` (its first slots, and the three from `nPooled`) and the tables' `N_COL_EVALS` at
-`col_eval_words`; `TCtx` holds of them; and the function returns a pointer to a run of `S'`, the cursor
-past `xs`, `g^n` (the table sumcheck's rounds), `bv`, the public input's challenge and
-`col_eval_words`. -/
+the bus result and the column claims, ending at a sponge `s` whose squeeze is the challenge
+`rWord` of `keccakClaims` and a sponge `S'` with nothing waiting; of the `N_CLAIMS` claims, the
+bus's `N_BUS_CLAIMS` values are in `claim_pool` (its first slots) and the tables' `N_COL_EVALS` at
+`col_eval_words`; `TCtx` holds of them; and the function returns a pointer to a run of `S'`, the
+cursor past `xs`, `g^n` (the table sumcheck's rounds), `bv`, `rWord` and `col_eval_words`. -/
 def TablesOut (bytecode : List K) (pi : Digest256) (logMem : ℕ) (slotPoint point values : List E)
     (rd : Reader) : List E → List E → Prop
   | [fs0, cur, _, _, zeta, gmu, dims, rows, _, _, beta, pool, chi, _, _, _],
-      [t', cur', gzcn, bv, rm, cew] =>
+      [t', cur', gzcn, bv, rWord, cew] =>
       ∀ S : KeccakState, PtrOf rd fs0 S →
-      ∃ (xs : List E) (S' : KeccakState) (rowsN : List ℕ) (bus : BusResult)
+      ∃ (xs : List E) (s : Fs) (S' : KeccakState) (rowsN : List ℕ) (bus : BusResult)
         (claims : List ColumnClaim),
         rowsN.length = nTables ∧ ReadsAt rd rows (rowsN.map eOfNat) ∧
         ReadsAt rd dims (gen ^ logMem :: (tableHeightsOf rowsN).map (gen ^ ·)) ∧
@@ -273,12 +280,12 @@ def TablesOut (bytecode : List K) (pi : Digest256) (logMem : ℕ) (slotPoint poi
         bus.bytecodePoint = point.take (layoutOf bytecode logMem rowsN).logBytecode ++ slotPoint ∧
         (∀ ev, BytecodeAt ev bytecode bus.bytecodePoint bv →
           RunsTo (tablesSeg ev (layoutOf bytecode logMem rowsN) pi slotPoint beta point values)
-            ⟨S, []⟩ xs (bus, claims) ⟨S', []⟩) ∧
+            ⟨S, []⟩ xs (bus, claims) s) ∧
+        s.squeeze = (rWord, ⟨S', []⟩) ∧
         claims.length = nClaims ∧
         ReadsAt rd pool ((claims.take nBusClaims).map (·.value)) ∧
         ReadsAt rd cew (((claims.drop nBusClaims).take nColEvals).map (·.value)) ∧
-        ReadsAt rd (pool * gen ^ nPooled) ((claims.drop nPooled).map (·.value)) ∧
-        TCtx rd (layoutOf bytecode logMem rowsN) bus claims [zeta, chi, rm, gmu, gzcn] ∧
+        TCtx rd (layoutOf bytecode logMem rowsN) bus claims [zeta, chi, gmu, gzcn] ∧
         StateAt rd t' S' ∧ cur' = cur * gen ^ xs.length
   | _, _ => False
 

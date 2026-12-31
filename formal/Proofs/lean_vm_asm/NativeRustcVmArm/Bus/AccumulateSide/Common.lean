@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcVmArm.Bus.AccumulateSide.Exec
-public import NativeRustcVmArm.Bus.AccumulateSide.Model
+public import NativeRustcVm.Bus.AccumulateSide
 public import NativeRustcVmArm.Bus.AccumulateSide.Pre
 public import NativeRustcVmArm.Bus.GkrCommon
 public import NativeRustcVmArm.Bus.Frame

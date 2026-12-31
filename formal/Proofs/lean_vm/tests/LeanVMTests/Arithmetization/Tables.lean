@@ -365,7 +365,7 @@ advanced by `g`. `imageOf` is read off a two-row prover data, which is `WellShap
 correct memory read satisfies `MemPull.Guarantees` while a wrong word does not; a three-row
 store and the empty store are shown truncated and not well shaped. The bytecode guarantee is
 decodability alone, program- and data-free: an instruction's entry passes on
-every data, a flag pair that is no store mode and a nonzero spare slot fail at every counter,
+every data, a `DEREF` and an `XOR` entry with a nonzero spare slot fail at every counter,
 and the guarantee is the same proposition on any two data.
 
 The last section exhibits Clean's bus over `K`: `-1 = 1`, so an interaction's direction is its
@@ -631,8 +631,8 @@ example (pc c : K) (data : ProverData K) :
     BytecodePull.Guarantees ⟨pc, c, Opcode.jump.busCode, #v[1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]⟩ data :=
   ⟨_, decode_entry (.jump 1 1 1)⟩
 
-/-- An entry that decodes to nothing is no bytecode read at any counter: the flag pair `(1, 1)`
-is no store mode. -/
+/-- An entry that decodes to nothing is no bytecode read at any counter: `DEREF`'s spare slots
+are nonzero. -/
 example (pc c : K) (data : ProverData K) :
     ¬ BytecodePull.Guarantees ⟨pc, c, Opcode.deref.busCode, #v[1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0]⟩ data := by
   rintro ⟨ins, hdec⟩
@@ -640,7 +640,7 @@ example (pc c : K) (data : ProverData K) :
     decide +kernel
   exact nomatch h.symm.trans hdec
 
-/-- Nor is a nonzero spare slot. -/
+/-- Nor is `XOR`'s with a nonzero last slot. -/
 example (pc c : K) (data : ProverData K) :
     ¬ BytecodePull.Guarantees ⟨pc, c, Opcode.xor.busCode, #v[1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1]⟩
         data := by
@@ -721,8 +721,8 @@ end LeanVMTests.Arithmetization
 
 A classic test for kernel evaluation: the fixtures decide `E` arithmetic and `Regs`
 equalities in the kernel. One prover data serves the five small tables: a thirty-two-word image
-(`κ = 5`) holding the cells of one instruction per opcode, a `DEREF` in each of the three store
-modes and a `JUMP` on each branch, read through `imageOf` at literal indices as in the channel
+(`κ = 5`) holding the cells of one instruction per opcode, a `JUMP` on each branch and a `DEREF`
+whose target holds another word, read through `imageOf` at literal indices as in the channel
 tests; `KECCAK` has a thirty-two-word image of its own. There is no
 program fixture: the tables are program-free, each row naming the instruction it executes in its
 own columns.
@@ -731,15 +731,14 @@ For each table: the honest row is bound (`*Bindings`, over `imageOf tabData`) an
 functional specification (`*Spec`, with `execute` of the row's instruction decided in
 the kernel, which also names the successor `main` returns), and every valid execution of the
 fixture yields a satisfying row from the execution alone (`*_exec_complete`, on the row
-`*RowOf` reads back from the image): the `DEREF` executions in the three store modes, the `JUMP`
+`*RowOf` reads back from the image): the `JUMP`
 executions on both branches in their honest environment `jumpEnv`, whose two witness slots are
 what the witness programs compute (`jump_env_iff`); Clean's array generator `Circuit.witgen`
 computes the same two values (`#guard`, compiled).
 
-Rejections use actual rows and the tables' own theorems: the counterexample to a
-step-only contract, a `DEREF` row with the flag pair `(1, 1)`, executes from its registers
-and fails its bindings; a changed input limb (`XOR`, `MUL_NATIVE`), a changed immediate
-(`SET_CONSTANT`, which the cell does not hold), and a wrong output cell in the image (`KECCAK`)
+Rejections use actual rows and the tables' own theorems: a changed input limb (`XOR`,
+`MUL_NATIVE`), a changed immediate (`SET_CONSTANT`, which the cell does not hold), a target cell
+holding another word than the local cell (`DEREF`), and a wrong output cell in the image (`KECCAK`)
 fail the constraints `main` emits in every environment over the data, read
 back through each table's `soundness`; the two `JUMP` residuals reject the wrong witness `b = 1`
 at `v_cond = 0` (`flags_sound`). What a table does not reject is a row
@@ -777,12 +776,10 @@ def xyLanes : Vector K 3 :=
     x0 * y2 + x1 * y1 + x2 * y0 + x2 * y2]
 
 /-- The image, thirty-two words: `x`, `y`, `x + y`, `x · y` at `2..5`; the `SET` immediate at
-`6`; the `pc`-mode `DEREF` pointer `g^8` at `7`, its target `g²·g³` (the return address of
-`pc = g^3`) at `8`, its local cell at `9`; the `JUMP` cells `c = 1`, `d = g^6`, `f = 1` at
-`10..12` and the untaken condition `c = 0` at `13`; zero at `16..24`; the
-`cell`-mode `DEREF` pointer `g^26` at `25`, its target at `26` holding the local word at `27`;
-the `fp`-mode `DEREF` pointer `g^29` at `28`, its target at `29` holding `fp = 1`, its local cell
-at `30`; zero elsewhere. -/
+`6`; the rejected `DEREF`'s pointer `g^8` at `7`, its target at `8` holding another word than
+its local cell at `9`; the `JUMP` cells `c = 1`, `d = g^6`, `f = 1` at `10..12` and the untaken
+condition `c = 0` at `13`; zero at `16..24`; the `DEREF` pointer `g^26` at `25`, its target at
+`26` holding the local word at `27`; zero elsewhere. -/
 def memTable : Array (Vector K 3) :=
   #[#v[0, 0, 0], #v[0, 0, 0],
     #v[x0, x1, x2], #v[y0, y1, y2], #v[x0 + y0, x1 + y1, x2 + y2], xyLanes,
@@ -793,7 +790,7 @@ def memTable : Array (Vector K 3) :=
     #v[0, 0, 0], #v[0, 0, 0], #v[0, 0, 0], #v[0, 0, 0], #v[0, 0, 0], #v[0, 0, 0],
     #v[0, 0, 0], #v[0, 0, 0], #v[0, 0, 0],
     #v[addressOfIndex 26, 0, 0], #v[K.ofBits 3, K.ofBits 4, 0], #v[K.ofBits 3, K.ofBits 4, 0],
-    #v[addressOfIndex 29, 0, 0], #v[1, 0, 0], #v[K.ofBits 9, K.ofBits 9, 0],
+    #v[0, 0, 0], #v[0, 0, 0], #v[0, 0, 0],
     #v[0, 0, 0]]
 
 /-- The prover data of an image, its one table matched on arity so that the kernel never
@@ -1007,131 +1004,69 @@ example (get : ℕ → K) :
 
 /-! ### `DEREF` -/
 
-/-- The honest `DEREF` row at `pc = g^3` in `pc` mode (`f_pc = 1`, `f_fp = 0`): pointer `g^8`
-at `g^7`, local cell `g^9`, target `g^8 · 1` holding `g² · g^3`. -/
-def derefRow : DerefRow K :=
-  ⟨addressOfIndex 3, 1, addressOfIndex 7, 1, addressOfIndex 9, 1, 0, addressOfIndex 8, #v[K.ofBits
-      5, K.ofBits 6, 0], 1, 1, 1, 1⟩
-
-/-- The `cell`-mode row at `pc = g^6`: pointer `g^26` at `g^25`, local cell `g^27`, target
+/-- The honest `DEREF` row at `pc = g^6`: pointer `g^26` at `g^25`, local cell `g^27`, target
 `g^26 · 1` holding the local word. -/
-def derefCellRow : DerefRow K :=
-  ⟨addressOfIndex 6, 1, addressOfIndex 25, 1, addressOfIndex 27, 0, 0, addressOfIndex 26, #v[K.ofBits 3, K.ofBits 4, 0], 1, 1, 1, 1⟩
+def derefRow : DerefRow K :=
+  ⟨addressOfIndex 6, 1, addressOfIndex 25, 1, addressOfIndex 27, addressOfIndex 26,
+    #v[K.ofBits 3, K.ofBits 4, 0], 1, 1, 1, 1⟩
 
-/-- The `fp`-mode row at `pc = g^7`: pointer `g^29` at `g^28`, local cell `g^30` (read, not
-stored), target `g^29 · 1` holding `fp = 1`. -/
-def derefFpRow : DerefRow K :=
-  ⟨addressOfIndex 7, 1, addressOfIndex 28, 1, addressOfIndex 30, 0, 1, addressOfIndex 29, #v[K.ofBits 9, K.ofBits 9, 0], 1, 1, 1, 1⟩
-
-theorem deref_bindings : DerefBindings (imageOf tabData).2 derefRow .pc := by
-  refine ⟨rfl, ?_, ?_⟩
-  · show (imageOf tabData).2.read (1 * addressOfIndex 7) = some (E.ofLimbs (addressOfIndex 8) 0 0)
-    rw [one_mul]; exact read_at 7 #v[addressOfIndex 8, 0, 0]
-  · show (imageOf tabData).2.read (1 * addressOfIndex 9) = some (E.ofLimbs (K.ofBits 5) (K.ofBits 6) 0)
-    rw [one_mul]; exact read_at 9 #v[K.ofBits 5, K.ofBits 6, 0]
-
-theorem derefCell_bindings : DerefBindings (imageOf tabData).2 derefCellRow .cell := by
-  refine ⟨rfl, ?_, ?_⟩
+theorem deref_bindings : DerefBindings (imageOf tabData).2 derefRow := by
+  refine ⟨?_, ?_⟩
   · show (imageOf tabData).2.read (1 * addressOfIndex 25) = some (E.ofLimbs (addressOfIndex 26) 0 0)
     rw [one_mul]; exact read_at 25 #v[addressOfIndex 26, 0, 0]
   · show (imageOf tabData).2.read (1 * addressOfIndex 27) = some (E.ofLimbs (K.ofBits 3) (K.ofBits 4) 0)
     rw [one_mul]; exact read_at 27 #v[K.ofBits 3, K.ofBits 4, 0]
 
-theorem derefFp_bindings : DerefBindings (imageOf tabData).2 derefFpRow .fp := by
-  refine ⟨rfl, ?_, ?_⟩
-  · show (imageOf tabData).2.read (1 * addressOfIndex 28) = some (E.ofLimbs (addressOfIndex 29) 0 0)
-    rw [one_mul]; exact read_at 28 #v[addressOfIndex 29, 0, 0]
-  · show (imageOf tabData).2.read (1 * addressOfIndex 30) = some (E.ofLimbs (K.ofBits 9) (K.ofBits 9) 0)
-    rw [one_mul]; exact read_at 30 #v[K.ofBits 9, K.ofBits 9, 0]
-
-/-- `DEREF g^7 1 g^9` in `pc` mode executes from `(g^3, 1)`: the target holds the return address
-`g² · g^3`. -/
+/-- `DEREF g^25 1 g^27` executes from `(g^6, 1)`: the target holds the local word. -/
 theorem deref_exec :
-    execute (imageOf tabData).2 ⟨addressOfIndex 3, 1⟩ (.deref (addressOfIndex 7) 1 (addressOfIndex
-        9) .pc) =
-      some ⟨g * addressOfIndex 3, 1⟩ := by
-  simp only [execute, executeWith, one_mul, mul_one, read_lit 7 (addressOfIndex 8) 0,
-      Option.bind_eq_bind,
-    Option.bind_some, guard, isInK_ofLimbs, ite_true, limb_ofLimbs, Matrix.cons_val_zero,
-    read_lit 9 (K.ofBits 5) (K.ofBits 6), read_lit 8 (g ^ 2 * addressOfIndex 3) 0, derefSource, ofK_eq_ofLimbs]
-  decide +kernel
-
-/-- In `cell` mode from `(g^6, 1)`: the target holds the local word. -/
-theorem derefCell_exec :
     execute (imageOf tabData).2 ⟨addressOfIndex 6, 1⟩ (.deref (addressOfIndex 25) 1 (addressOfIndex
-        27) .cell) =
+        27)) =
       some ⟨g * addressOfIndex 6, 1⟩ := by
   simp only [execute, executeWith, one_mul, mul_one, read_lit 25 (addressOfIndex 26) 0,
       Option.bind_eq_bind,
     Option.bind_some, guard, isInK_ofLimbs, ite_true, limb_ofLimbs, Matrix.cons_val_zero,
-    read_lit 27 (K.ofBits 3) (K.ofBits 4), read_lit 26 (K.ofBits 3) (K.ofBits 4), derefSource]
+    read_lit 27 (K.ofBits 3) (K.ofBits 4), read_lit 26 (K.ofBits 3) (K.ofBits 4)]
   decide +kernel
 
-/-- In `fp` mode from `(g^7, 1)`: the target holds `fp = 1`; the local cell is read all the
-same. -/
-theorem derefFp_exec :
-    execute (imageOf tabData).2 ⟨addressOfIndex 7, 1⟩ (.deref (addressOfIndex 28) 1 (addressOfIndex
-        30) .fp) =
-      some ⟨g * addressOfIndex 7, 1⟩ := by
-  simp only [execute, executeWith, one_mul, mul_one, read_lit 28 (addressOfIndex 29) 0,
-      Option.bind_eq_bind,
-    Option.bind_some, guard, isInK_ofLimbs, ite_true, limb_ofLimbs, Matrix.cons_val_zero,
-    read_lit 30 (K.ofBits 9) (K.ofBits 9), read_lit 29 1 0, derefSource, ofK_eq_ofLimbs]
-  decide +kernel
+/-- `DerefSpec` on the honest row: the bindings and the execution. -/
+theorem deref_spec : DerefSpec derefRow ⟨g * addressOfIndex 6, 1⟩ tabData :=
+  ⟨deref_bindings, deref_exec⟩
 
-/-- `DerefSpec` in each store mode: the bindings and the execution, with the same mode. -/
-theorem deref_spec : DerefSpec derefRow ⟨g * addressOfIndex 3, 1⟩ tabData :=
-  ⟨.pc, deref_bindings, deref_exec⟩
-
-theorem derefCell_spec : DerefSpec derefCellRow ⟨g * addressOfIndex 6, 1⟩ tabData :=
-  ⟨.cell, derefCell_bindings, derefCell_exec⟩
-
-theorem derefFp_spec : DerefSpec derefFpRow ⟨g * addressOfIndex 7, 1⟩ tabData :=
-  ⟨.fp, derefFp_bindings, derefFp_exec⟩
-
-/-- A valid execution in each store mode alone yields a satisfying row
-(`deref_exec_complete`); its successor is the one `DerefSpec` names. -/
+/-- A valid execution alone yields a satisfying row (`deref_exec_complete`); its successor is
+the one `DerefSpec` names. -/
 example : ConstraintsHold.Completeness (rowEnv tabData)
     ((derefTable.main (const (derefRowOf (imageOf tabData).2
-      (addressOfIndex 3) 1 (addressOfIndex 7) 1 (addressOfIndex 9) .pc 1 1 1 1))).operations 0) :=
+      (addressOfIndex 6) 1 (addressOfIndex 25) 1 (addressOfIndex 27) 1 1 1 1))).operations 0) :=
   deref_exec_complete deref_exec 1 1 1 1
 
-example : ConstraintsHold.Completeness (rowEnv tabData)
-    ((derefTable.main (const (derefRowOf (imageOf tabData).2
-      (addressOfIndex 6) 1 (addressOfIndex 25) 1 (addressOfIndex 27) .cell 1 1 1
-          1))).operations 0) :=
-  deref_exec_complete derefCell_exec 1 1 1 1
+/-- A row whose target cell holds another word than its local cell: pointer `g^8` at `g^7`,
+local cell `g^9`, target `g^8 · 1` holding `g² · g^3`. It is bound… -/
+def derefRow' : DerefRow K :=
+  ⟨addressOfIndex 3, 1, addressOfIndex 7, 1, addressOfIndex 9, addressOfIndex 8,
+    #v[K.ofBits 5, K.ofBits 6, 0], 1, 1, 1, 1⟩
 
-example : ConstraintsHold.Completeness (rowEnv tabData)
-    ((derefTable.main (const (derefRowOf (imageOf tabData).2
-      (addressOfIndex 7) 1 (addressOfIndex 28) 1 (addressOfIndex 30) .fp 1 1 1 1))).operations 0) :=
-  deref_exec_complete derefFp_exec 1 1 1 1
+example : DerefBindings (imageOf tabData).2 derefRow' := by
+  refine ⟨?_, ?_⟩
+  · show (imageOf tabData).2.read (1 * addressOfIndex 7) = some (E.ofLimbs (addressOfIndex 8) 0 0)
+    rw [one_mul]; exact read_at 7 #v[addressOfIndex 8, 0, 0]
+  · show (imageOf tabData).2.read (1 * addressOfIndex 9) = some (E.ofLimbs (K.ofBits 5) (K.ofBits 6) 0)
+    rw [one_mul]; exact read_at 9 #v[K.ofBits 5, K.ofBits 6, 0]
 
-/-- The counterexample to a step-only contract: the honest row with the flag pair
-`(1, 1)` executes the `pc`-mode instruction from its registers (the flags are no input of
-`execute`)… -/
-def invalidDeref : DerefRow K := { derefRow with fpc := 1, ffp := 1 }
+/-- …and fails `DerefSpec` for every successor… -/
+theorem derefRow'_not_spec (next : Registers K) : ¬ DerefSpec derefRow' next tabData := by
+  intro h
+  obtain ⟨-, h2, -⟩ := (deref_refines_iff _ _ _).mp h
+  rw [show derefRow'.p * derefRow'.o2 = addressOfIndex 8 * 1 from rfl, mul_one,
+    read_at 8 #v[g ^ 2 * addressOfIndex 3, 0, 0]] at h2
+  exact absurd (Option.some.inj h2) (by decide +kernel)
 
-example : execute (imageOf tabData).2 ⟨invalidDeref.pc, invalidDeref.fp⟩
-    (.deref (addressOfIndex 7) 1 (addressOfIndex 9) .pc) = some ⟨g * addressOfIndex 3, 1⟩ :=
-  deref_exec
-
-/-- …and fails `DerefSpec` for every successor: `(1, 1)` is no store mode's flags. -/
-example (next : Registers K) : ¬ DerefSpec invalidDeref next tabData := by
-  rintro ⟨mode, ⟨hflags, -, -⟩, -⟩
-  cases mode <;> exact absurd hflags (by decide +kernel)
-
-/-- The flag pair `(1, 1)` cannot be pulled either: its bytecode tuple decodes to nothing, at
-this counter or any other and over any data. -/
-example (pc : K) (data : ProverData K) :
-    ¬ BytecodePull.Guarantees ⟨pc, 1, Opcode.deref.busCode, #v[addressOfIndex 7, 1, addressOfIndex
-        9, 1, 1, 0, 0, 0, 0, 0, 0, 0]⟩
-      data := by
-  rintro ⟨ins, hdec⟩
-  have h : decode (#v[Opcode.deref.busCode] ++ #v[addressOfIndex 7, 1, addressOfIndex 9, 1, 1, 0, 0,
-      0, 0, 0, 0, 0]) = none := by
-    decide +kernel
-  exact nomatch h.symm.trans hdec
+/-- …so the constraints `main` emits on it fail in every environment over the fixture
+(`soundness`, read back). -/
+example (get : ℕ → K) :
+    ¬ ConstraintsHold.Soundness ⟨get, tabData⟩ ((derefTable.main (const derefRow')).operations 0) :=
+  fun h ↦ derefRow'_not_spec _
+    (derefTable.soundness 0 ⟨get, tabData⟩ (const derefRow') derefRow' ProvableType.eval_const
+      trivial h).1
 
 /-! ### `JUMP` -/
 

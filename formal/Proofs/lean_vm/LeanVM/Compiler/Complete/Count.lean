@@ -94,20 +94,19 @@ mutual
 separately counted function counts none of its arms (`armsP` does). -/
 def pmS (keyed top : Bool) : PStmt → PM
   | .op _ o => ⟨some (lopCnt o), none⟩
-  | .ite _ _ _ _ zero hasElse _ _ nonzero =>
+  | .ite _ _ _ zero hasElse _ _ nonzero =>
       PM.alt
         (PM.after setJump ⟨(pmL keyed false zero).fall.map (· + if hasElse then setJump else 0),
           (pmL keyed false zero).ret⟩)
         (if hasElse then PM.after setJump (pmL keyed false nonzero) else ⟨some setJump, none⟩)
-  | .chain _ _ _ _ _ _ _ stages => PM.after chainHead (pmStages keyed (keyed && top) stages)
+  | .chain _ _ _ _ _ _ stages => PM.after chainHead (pmStages keyed (keyed && top) stages)
   | .call _ c =>
-      ⟨some (opsCnt (callPre c) + jumpCnt + opsCnt (callRets c.nfp c.args.length c.rets)),
-        if c.tail then some (opsCnt (callPre c) + jumpCnt) else none⟩
+      ⟨some (opsCnt (callPre 0 c) + jumpCnt + opsCnt (callRets c.nfp c.args.length c.rets)), none⟩
   | .loopNext _ callee nfp entry _ one args consts =>
       ⟨some (opsCnt (loopPre callee nfp entry one args consts) + jumpCnt),
         some (opsCnt (loopPre callee nfp entry one args consts) + jumpCnt)⟩
-  | .dispatch _ _ nfp joinCell x entry _ first args rets =>
-      ⟨some (opsCnt (dispatchPre 0 nfp joinCell x entry first args) + jumpCnt +
+  | .dispatch _ _ nfp back x entry _ first args rets =>
+      ⟨some (opsCnt (dispatchPre 0 nfp back x entry first args) + jumpCnt +
         opsCnt (callRets nfp args.length rets)), none⟩
   | .ret _ _ => ⟨none, some jumpCnt⟩
   | .halt _ _ _ => ⟨none, some setJump⟩
@@ -165,7 +164,7 @@ a top-level chain with its core selector's number and its arms' counts. -/
 def armsGo (keyed : Bool) : List PStmt → List Stmt → List (ℕ × List (List ℕ))
   | [], _ => []
   | .op _ _ :: ps, cs => armsGo keyed ps cs
-  | .chain _ _ _ _ _ _ _ stages :: ps, cs =>
+  | .chain _ _ _ _ _ _ stages :: ps, cs =>
       match ctrlSplit cs with
       | some (s, rest) =>
           stageCnts keyed ((s :: rest).take stages.length) stages ++
@@ -193,12 +192,12 @@ instruction for none, a control statement for the next control statement of `cs`
 of the core statements after it. -/
 def alS : PStmt → List Stmt → (List Stmt → Bool) → Bool
   | .op _ _, cs, k => k cs
-  | .ite _ _ _ _ zero hasElse _ _ nonzero, cs, k =>
+  | .ite _ _ _ zero hasElse _ _ nonzero, cs, k =>
       match ctrlSplit cs with
       | some (.ite _ z n, rest) =>
           alL zero z && (if hasElse then alL nonzero n else (ctrlSplit n).isNone) && k rest
       | _ => false
-  | .chain _ _ _ _ _ _ _ stages, cs, k =>
+  | .chain _ _ _ _ _ _ stages, cs, k =>
       match ctrlSplit cs with
       | some (s, rest) =>
           decide (stages.length ≤ (s :: rest).length) &&

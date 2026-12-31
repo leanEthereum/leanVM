@@ -1,4 +1,4 @@
-"""`keccak_claims`' rules: its contract (`CONTRACTS`) and the sponge it carries (`sigc.SPONGE`)."""
+"""`keccak_claims`' rules: its contract (`CONTRACTS`)."""
 from sigseed import sig, cell
 import fnrules
 
@@ -6,13 +6,12 @@ import fnrules
 # the input words'
 WORDS = fnrules.guest_const('KECCAK_OUT_WORDS') + fnrules.guest_const('KECCAK_IN_WORDS')
 
-# `keccak_claims(fs0, words, weights)`: the words read; the weights written; it returns the sponge, the input words'
-# value and the output words'
+# `keccak_claims(r_word, words, weights)`: the words read; the weights written; it returns the input words' value and
+# the output words'
 CONTRACTS = {
-    'keccak_claims': sig(range(5), None, [5, 6, 7], pre=[cell(k, [(3, 1)]) for k in range(WORDS)],
-                         post=[cell(k, [(4, 1)]) for k in range(WORDS)]),
+    'keccak_claims': sig(3, 2, pre=[cell(k, [(4, 1)]) for k in range(WORDS)],
+                         post=[cell(k, [(5, 1)]) for k in range(WORDS)]),
 }
-SPONGE = {k: (0, 0) for k in fnrules.names('keccak_claims')}
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand

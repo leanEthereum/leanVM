@@ -17,6 +17,7 @@ import LeanVM.Guest.B1.KeccakGkr.VkBody
 import LeanVM.Guest.B1.KeccakGkr.VkHoldsOf
 import LeanVM.Guest.B1.KeccakGkr.VkCE
 public import LeanVM.Core.Memory.Atoms
+import LeanVM.Facts.LayoutNumbers
 
 /-!
 # The loads and the frame runs
@@ -88,7 +89,7 @@ theorem loads_in (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
   have hslL : D.slices.length = 64 := h.2.2.2.2.2.2.2.1
   have hxL := xs_len h
   have hpL := point_len h
-  have hwL : 63 ≤ keccakOutputWords + keccakInputWords := by decide +kernel
+  have hwL : lit% nVirtualCols ≤ keccakOutputWords + keccakInputWords := by decide +kernel
   have hrL : D.rounds.length = D.nm := by simp [rounds, nm, ms_len h]; omega
   have hny : D.ny = D.τ - 3 := rfl
   have hnm : D.nm = D.τ - 4 := rfl

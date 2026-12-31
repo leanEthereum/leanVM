@@ -29,9 +29,9 @@ public import LeanVM.Guest.B1.Tables.InterfaceP
 passes `Arm.noWitBlockG j G`, `G` the bit set `Arm.nwBits` of the body's callees (but `verify_sub`'s three whose pops
 are read), each subtree's function checked once. `stmtAt l a s`: statement `a` of `l` is `s`.
 
-* `verify_sub` (`vsShape_ok`): the stream's hint at `8`, the table logs' at `111`, `certify_placement` at `314`, `verify_tables` at `506`, the `open_stacked` dispatch at `1665`;
+* `verify_sub` (`vsShape_ok`): the stream's hint at `8`, the table logs' at `111`, `certify_placement`, `verify_tables` and the `open_stacked` dispatch;
 * `certify_placement` (`cpShape_ok`): the group order's hint at `138`;
-* `verify_tables` (`vtShape_ok`): the block group order's hint at `12`, `zc_tau_max`'s at `2387`.
+* `verify_tables` (`vtShape_ok`): the block group order's hint at `12`, `zc_tau_max`'s at `g_zc_n`'s statement.
 -/
 
 /-!
@@ -120,7 +120,7 @@ def vsVtS : Stmt :=
 
 /-- `verify_sub`'s dispatch to `open_stacked`. -/
 def vsOsS : Stmt :=
-  .dispatch (.n (val% «verify_sub» "size_sel")) vsOpen ([val% «verify_sub» "rate_sel", val% «verify_sub» "sumcheck_target~1", val% «verify_sub» "target@151",
+  .dispatch (.n (val% «verify_sub» "size_sel")) vsOpen ([val% «verify_sub» "rate_sel", val% «verify_sub» "sumcheck_target~1", val% «verify_sub» "batch_target",
       val% «verify_sub» "x@9", val% «verify_sub» "x@10", val% «verify_sub» "g_total", val% «verify_sub» "cursor@3",
       val% «verify_sub» "sumcheck_target~3", val% «verify_sub» "g_squares"].map .n)
     ((List.range 5).map fun k => .n ((val% «verify_sub» "sumcheck_target") + k))
@@ -151,7 +151,9 @@ noncomputable def cpShapeOk : Bool :=
   let l := (fn% «certify_placement»).body
   let j := idx% «certify_placement»
   let G := Arm.nwBits (Data.calleesJ j)
-  segOk j G l 0 138 && stmtAt l 138 (.atom cpOrdA) && Arm.noWitBlockG j G (l.drop 139)
+  segOk j G l 0 (pos% «certify_placement» "group_order" + 1) &&
+    stmtAt l (pos% «certify_placement» "group_order" + 1) (.atom cpOrdA) &&
+    Arm.noWitBlockG j G (l.drop (pos% «certify_placement» "group_order" + 2))
 
 theorem cpShape_ok : cpShapeOk = true := by decide +kernel
 

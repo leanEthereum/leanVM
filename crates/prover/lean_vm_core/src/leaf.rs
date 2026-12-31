@@ -43,7 +43,7 @@ pub enum Coord {
     /// A sum of `Const`/`Col`/`Scaled`/`Prod` terms: any degree-2 form over the
     /// table's columns, which is all §sec:m3 asks of a coordinate. This is what
     /// carries a value a row DERIVES from its columns (an `XOR`/`MUL` result, a
-    /// `DEREF` store, a `JUMP` successor) without committing a column for it. Like [`Coord::Prod`],
+    /// `JUMP` successor) without committing a column for it. Like [`Coord::Prod`],
     /// only a table's blocks may carry one: the table sumcheck settles them,
     /// while a framework block has to split into per-column openings.
     Sum(Vec<Coord>),

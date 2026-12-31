@@ -8,6 +8,8 @@ module
 
 public import LeanVM.Guest.B1.VerifySub.CompleteBTE
 public import LeanVM.Guest.B1.VerifySub.C.OblHon
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 /-!
 # `verify_sub` on its oracle's valuation
@@ -68,7 +70,7 @@ theorem verify_sub_completeO {bytecode : List K} {iv : Digest256} {c : Child} {S
       OutsOk (kidsAt (vsKidsAt S fs cert sqE Q fp) [] outs) outs → ∀ rd, LowDef κ rd →
       MemL rd (S.lfr cert fp ++ bufL (fp + fs fn_idx% «verify_sub») vsSizes (own fp)) → MemL rd Lin →
       MemL rd (outsL (kidsAt (vsKidsAt S fs cert sqE Q fp) [] outs) outs) →
-      (VsChain S (vsσAt fs cert args rd fp 0 outs) ∧ vsσAt fs cert args rd fp 0 outs (.n 1976) = S.target) ∧
+      (VsChain S (vsσAt fs cert args rd fp 0 outs) ∧ vsσAt fs cert args rd fp 0 outs (.n (val% «verify_sub» "batch_target")) = S.target) ∧
       VsReadsIn (vsWo 0 (vsBases fs fp) (vsRunsAt cert fp) outs) args (S.hs.map Hints.count)
         (fun i ↦ RegionL Lin i ∨ RegionL (S.lfr cert fp ++ bufL (fp + fs fn_idx% «verify_sub») vsSizes (own fp)) i ∨
           outRegion (kidsAt (vsKidsAt S fs cert sqE Q fp) [] outs) outs i) ∧

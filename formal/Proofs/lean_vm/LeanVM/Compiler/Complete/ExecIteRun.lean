@@ -133,6 +133,12 @@ theorem codeAt_le {code : List LOp} {p : ℕ} {ops : List LOp} (h : CodeAt code 
   have := (List.getElem?_eq_some_iff.mp this).1
   cases ops <;> simp_all <;> omega
 
+/-- An instruction of a run of the code is at a position of the code. -/
+theorem codeAt_mem {code : List LOp} {p : ℕ} {ops : List LOp} (h : CodeAt code p ops) {o : LOp}
+    (ho : o ∈ ops) : ∃ i, code[p + i]? = some o := by
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp ho
+  exact ⟨i, h i hi⟩
+
 theorem Ok.end_lt (hX : X.Ok) {pos q : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.body 0)[pos]? = some o)
     (hq : q ≤ (blockOps X.pf.fn.body 0).length) : X.pc0 + q < X.C.ops.size := by
   have hlen : (blockOps X.pf.fn.body 0).length = X.l.code.size := by
@@ -190,12 +196,12 @@ theorem jumpAt_cond (hX : X.Ok) {oc od of : ℕ} (hoc : oc < maxCells) {fall : P
 
 /-- **A branch runs tracked**, given its blocks: past it the slots `t` are written, if they are past the block run. -/
 theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List (Opcode → ℕ)}
-    {kret khalt : Prop} {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasElse : Bool}
+    {kret khalt : Prop} {h : List LHint} {c bdest : Cell} {zero : List PStmt} {hasElse : Bool}
     {edest one : Cell} {nonzero : List PStmt} {t : ℕ → Prop}
     (hz : X.M (X.fp + c) = 0 → X.TLTo (X.withTab t).Mid ck X.Fin kret khalt zero)
     (hn : X.M (X.fp + c) ≠ 0 → X.TLTo (X.withTab t).Mid ck X.Fin kret khalt nonzero)
     (hne : hasElse = false → ∀ s, t s → X.tab s) :
-    X.TSTo (X.withTab t).Mid ck X.Fin kret khalt (.ite h c bdest sfp zero hasElse edest one nonzero) := by
+    X.TSTo (X.withTab t).Mid ck X.Fin kret khalt (.ite h c bdest zero hasElse edest one nonzero) := by
   intro pos exit cs csk csk' st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr hlen hF1
     hF2 hex hsl hsk
   have hall := codeAt_le hat (by simp [stmtOps])
@@ -219,15 +225,15 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
   · cases hc
   next st2 h2 =>
   obtain ⟨hcnd, hc⟩ := ite_none hc
-  have hcnd' : st2.has c = true ∧ st2.has sfp = true ∧ cellsIn X.cx st2 [cv] = true := by
-    revert hcnd; cases st2.has c <;> cases st2.has sfp <;> cases cellsIn X.cx st2 [cv] <;> simp
+  have hcnd' : st2.has c = true ∧ st2.has selfFp = true ∧ cellsIn X.cx st2 [cv] = true := by
+    revert hcnd; cases st2.has c <;> cases st2.has selfFp <;> cases cellsIn X.cx st2 [cv] <;> simp
   split at hc
   swap
   · cases hc
   next stZ hZ =>
   -- the join
   obtain ⟨stZ', stN, hZe, hZn, hsZ, hsN, hZres, rfl, rfl⟩ : ∃ stZ' stN,
-      (hasElse = true → stZ.has one = true ∧ stZ.has sfp = true ∧ stZ' = stZ.add edest ∧
+      (hasElse = true → stZ.has one = true ∧ stZ.has selfFp = true ∧ stZ' = stZ.add edest ∧
         chkL X.cx nonzero (pos + 2 + blockSize zero + 2) 0 n (st2.add bdest).fresh = some stN) ∧
       (hasElse = false → stZ' = stZ ∧ n = [] ∧ stN = (st2.add bdest).fresh) ∧
       sameBufs X.cx (st2.add bdest) stZ' = true ∧
@@ -242,8 +248,8 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
         obtain ⟨hsb, hc⟩ := ite_none hc
         simp only [Option.some.injEq, Prod.mk.injEq] at hc
         obtain ⟨rfl, rfl⟩ := hc
-        have hoz' : stZ.has one = true ∧ stZ.has sfp = true := by
-          revert hoz; cases stZ.has one <;> cases stZ.has sfp <;> simp
+        have hoz' : stZ.has one = true ∧ stZ.has selfFp = true := by
+          revert hoz; cases stZ.has one <;> cases stZ.has selfFp <;> simp
         have hsb' : sameBufs X.cx (st2.add bdest) (stZ.add edest) = true ∧
             sameBufs X.cx (st2.add bdest) stN = true := by
           revert hsb
@@ -266,7 +272,7 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
   have hop : (hintsAt X.cx pos).all opHint = true := by
     unfold fireH at h2; simpa using (ite_none h2).1
   obtain ⟨as', hcsk', hbd⟩ := drain_bq h1d
-  have hpb0 : ∃ R, pbS X.cx X.σ (.ite h c bdest sfp zero hasElse edest one nonzero) csk pos =
+  have hpb0 : ∃ R, pbS X.cx X.σ (.ite h c bdest zero hasElse edest one nonzero) csk pos =
       bufsAt X.cx pos ++ R := by
     rw [hcsk']; simp only [pbS, ctrlSplit_atoms, ctrlSplit]
     split_ifs
@@ -319,7 +325,7 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
     fun cc hcc => Or.inl (hI2.minv.S cc hcc)
   have hnoh1 := hX.noHint hpos1 (by simpa using noHints_at hnh1 (i := 0) (by omega))
     (a2.add (· = X.fp + bdest))
-  have hbelse : elseAt pos zero hasElse ≤ pos + stmtSize (.ite h c bdest sfp zero hasElse edest one nonzero) := by
+  have hbelse : elseAt pos zero hasElse ≤ pos + stmtSize (.ite h c bdest zero hasElse edest one nonzero) := by
     cases hasElse <;> simp [elseAt, stmtSize] <;> omega
   have hjc : ∀ ws : List MSt, (joinAll (st2.add bdest) ws).cur = none := fun ws => by
     cases ws <;> exact hcur2
@@ -337,7 +343,7 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
     obtain ⟨op, -, hof, hsm⟩ := hX.op h1
     cases hof
     exact hsm.1
-  rcases jump_tracked X hX (pos + 1) c bdest sfp h1 _ _ (jumpAt_cond hX hoff hjmp)
+  rcases jump_tracked X hX (pos + 1) c bdest selfFp h1 _ _ (jumpAt_cond hX hoff hjmp)
       (fun d fv ⟨_, _, hd, hf, _⟩ => ⟨X.pc0 + elseAt pos zero hasElse, X.fp,
         by rw [hd, tgt_limb]; rfl, by rw [hf, limb_ofK],
         hX.end_lt h0 (by omega), hX.fp_lt⟩)
@@ -347,14 +353,14 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
     rw [show X.pc0 + (pos + 1) + 1 = X.pc0 + (pos + 2) by omega,
       show X.pc0 + (pos + 1) = X.pc0 + pos + 1 by omega] at T1
     simp only [hcv, ↓reduceIte] at hpb hcont
-    have hopsS : opsS X.σ (.ite h c bdest sfp zero hasElse edest one nonzero)
+    have hopsS : opsS X.σ (.ite h c bdest zero hasElse edest one nonzero)
         (as.map Stmt.atom ++ Stmt.ite cv z n :: rest) = (setJump + (opsL X.σ zero z).1 +
           (if hasElse && (opsL X.σ zero z).2 then setJump else 0), rest, (opsL X.σ zero z).2) := by
       simp only [opsS, hcsk, hcv, ↓reduceIte]
-    have hopsS' : (opsS X.σ (.ite h c bdest sfp zero hasElse edest one nonzero)
+    have hopsS' : (opsS X.σ (.ite h c bdest zero hasElse edest one nonzero)
         (as0.map Stmt.atom ++ (as.map Stmt.atom ++ Stmt.ite cv z n :: rest))).2.1 = rest := by
       simp only [opsS, hcs, hcv, ↓reduceIte]
-    have hpbS : pbS X.cx X.σ (.ite h c bdest sfp zero hasElse edest one nonzero)
+    have hpbS : pbS X.cx X.σ (.ite h c bdest zero hasElse edest one nonzero)
         (as.map Stmt.atom ++ Stmt.ite cv z n :: rest) pos = bufsAt X.cx pos ++ pbL X.cx X.σ zero z (pos + 2) := by
       simp only [pbS, hcsk, hcv, ↓reduceIte]
     have TZ := hz hM0 (pos + 2) 0 z z ((st2.add bdest).fresh) stZ _ (fun _ _ _ => False)
@@ -376,7 +382,7 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
     obtain ⟨Ez, hEz, -⟩ := ((look_block zero (pos + 2) 0 z _ stZ hZ hpb.ns).1 hoz)
     have hrest : X.PathK enZ rest K := hcont Ez hEz enZ hpZ'
     have hnbe : nb + (IW.bufsOf (hintsAt X.cx pos)).length + (pbL X.cx X.σ zero z (pos + 2)).length =
-        nb + (pbS X.cx X.σ (.ite h c bdest sfp zero hasElse edest one nonzero)
+        nb + (pbS X.cx X.σ (.ite h c bdest zero hasElse edest one nonzero)
           (as.map Stmt.atom ++ Stmt.ite cv z n :: rest) pos).length := by
       rw [hpbS, List.length_append]; simp only [bufsAt]; omega
     rw [hnbe] at hAZ
@@ -390,7 +396,7 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
         ⟨[], by rw [hopsS']; rfl⟩, enZ, ncZ, hjoin stZ _ _ _ _ (by simp) hsZ hZc hAZ hga1, hrest,
         by rw [hopsS']; exact hnext⟩).cast_e (by simp [stmtSize]; omega)
     | true =>
-      obtain ⟨hone, hsfp, rfl, -⟩ := hZe rfl
+      obtain ⟨hone, hself, rfl, -⟩ := hZe rfl
       simp only [↓reduceIte] at hnext hnat
       obtain ⟨hs2, hj2⟩ := hnext
       simp only [codeAt_cons] at hnat
@@ -406,10 +412,10 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
         fun cc hcc => Or.inl (hAZ.inv.minv.S cc hcc)
       have hq3 : elseAt pos zero true + blockSize nonzero ≤ (blockOps X.pf.fn.body 0).length := by
         have := hbelse; simp [elseAt, stmtSize] at hall ⊢; omega
-      rcases jump_tracked X hX _ one edest sfp hat3 _ _ (jumpAt_reads hj2)
+      rcases jump_tracked X hX _ one edest selfFp hat3 _ _ (jumpAt_reads hj2)
           (fun d fv ⟨⟨hd, hf, _⟩, _⟩ => ⟨X.pc0 + (elseAt pos zero true + blockSize nonzero), X.fp,
             by rw [hd, tgt_limb]; rfl, by rw [hf, limb_ofK], hX.end_lt h0 hq3, hX.fp_lt⟩)
-          _ _ hnoh3 (hWZ _ hone) (Or.inr rfl) (hWZ _ hsfp) with
+          _ _ hnoh3 (hWZ _ hone) (Or.inr rfl) (hWZ _ hself) with
         ⟨hfalse, -⟩ | ⟨d, fv, pc3, fp3, ⟨⟨hd, hf, hnx⟩, -⟩, e1, e2, T3⟩
       · exact hfalse.elim
       obtain ⟨rfl, rfl⟩ := tgt_land hX (hX.end_lt h0 hq3) (by rw [e1, hd]) (by rw [e2, hf])
@@ -431,13 +437,13 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
     | false =>
       obtain ⟨-, rfl, rfl⟩ := hZn rfl
       simp only [Bool.false_eq_true, ↓reduceIte] at hk
-      have hopsS : opsS X.σ (.ite h c bdest sfp zero false edest one nonzero)
+      have hopsS : opsS X.σ (.ite h c bdest zero false edest one nonzero)
           (as.map Stmt.atom ++ Stmt.ite cv z [] :: rest) = (setJump, rest, true) := by
         simp only [opsS, hcsk, hcv, ↓reduceIte, Bool.false_eq_true]
-      have hopsS' : (opsS X.σ (.ite h c bdest sfp zero false edest one nonzero)
+      have hopsS' : (opsS X.σ (.ite h c bdest zero false edest one nonzero)
           (as0.map Stmt.atom ++ (as.map Stmt.atom ++ Stmt.ite cv z [] :: rest))).2.1 = rest := by
         simp only [opsS, hcs, hcv, ↓reduceIte, Bool.false_eq_true]
-      have hpbS : pbS X.cx X.σ (.ite h c bdest sfp zero false edest one nonzero)
+      have hpbS : pbS X.cx X.σ (.ite h c bdest zero false edest one nonzero)
           (as.map Stmt.atom ++ Stmt.ite cv z [] :: rest) pos = bufsAt X.cx pos := by
         simp only [pbS, hcsk, hcv, ↓reduceIte, Bool.false_eq_true]
       have hpn := hpb.nil_eq
@@ -458,14 +464,14 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
       obtain ⟨-, -, hnzat⟩ := hnat
       have hel' : pos + 1 + 1 + blockSize zero + 1 + 1 = elseAt pos zero true := by simp [elseAt]
       rw [hel'] at hnzat
-      have hopsS : opsS X.σ (.ite h c bdest sfp zero true edest one nonzero)
+      have hopsS : opsS X.σ (.ite h c bdest zero true edest one nonzero)
           (as.map Stmt.atom ++ Stmt.ite cv z n :: rest) = (setJump + (opsL X.σ nonzero n).1, rest,
             (opsL X.σ nonzero n).2) := by
         simp only [opsS, hcsk, hcv, ↓reduceIte]
-      have hopsS' : (opsS X.σ (.ite h c bdest sfp zero true edest one nonzero)
+      have hopsS' : (opsS X.σ (.ite h c bdest zero true edest one nonzero)
           (as0.map Stmt.atom ++ (as.map Stmt.atom ++ Stmt.ite cv z n :: rest))).2.1 = rest := by
         simp only [opsS, hcs, hcv, ↓reduceIte]
-      have hpbS : pbS X.cx X.σ (.ite h c bdest sfp zero true edest one nonzero)
+      have hpbS : pbS X.cx X.σ (.ite h c bdest zero true edest one nonzero)
           (as.map Stmt.atom ++ Stmt.ite cv z n :: rest) pos =
             bufsAt X.cx pos ++ pbL X.cx X.σ nonzero n (elseAt pos zero true) := by
         simp only [pbS, hcsk, hcv, ↓reduceIte]
@@ -481,7 +487,7 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
         (fun v hv => hsk v (by
           rw [pathSels_atoms]
           exact sels1_pathSels X.σ _ _ v (by simp only [sels1, hcv, ↓reduceIte]; exact hv)))
-      refine TN.bindG (e2 := pos + stmtSize (.ite h c bdest sfp zero true edest one nonzero))
+      refine TN.bindG (e2 := pos + stmtSize (.ite h c bdest zero true edest one nonzero))
         (fun a1 hga1 hN1 => ?_) (fun d f a1 hk => ?_)
       swap
       · obtain ⟨_, _, _, _, _, hf⟩ := hk; exact hf.elim
@@ -490,7 +496,7 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
       have hrest : X.PathK enN rest K := hcont En hEn' enN hpN.nil_eq
       have hnbe : nb + (IW.bufsOf (hintsAt X.cx pos)).length +
           (pbL X.cx X.σ nonzero n (elseAt pos zero true)).length =
-          nb + (pbS X.cx X.σ (.ite h c bdest sfp zero true edest one nonzero)
+          nb + (pbS X.cx X.σ (.ite h c bdest zero true edest one nonzero)
             (as.map Stmt.atom ++ Stmt.ite cv z n :: rest) pos).length := by
         rw [hpbS, List.length_append]; simp only [bufsAt]; omega
       rw [hnbe] at hAN
@@ -500,10 +506,10 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
           by rw [hopsS']; exact hnext⟩).cast_e (by simp [elseAt, stmtSize]; omega)
 
 theorem ts_ite (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List (Opcode → ℕ)}
-    {kret khalt : Prop} {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasElse : Bool}
+    {kret khalt : Prop} {h : List LHint} {c bdest : Cell} {zero : List PStmt} {hasElse : Bool}
     {edest one : Cell} {nonzero : List PStmt} (hz : X.TL ck X.Fin kret khalt zero)
     (hn : X.TL ck X.Fin kret khalt nonzero) :
-    X.TS ck X.Fin kret khalt (.ite h c bdest sfp zero hasElse edest one nonzero) :=
+    X.TS ck X.Fin kret khalt (.ite h c bdest zero hasElse edest one nonzero) :=
   ts_iteTo hX hH hEn (t := X.tab) (fun _ => hz) (fun _ => hn) fun _ _ h => h
 
 end IW

@@ -105,8 +105,8 @@ variable {F : Places} (hP : ∀ v l, F v = some l → G[v]? = some l)
   (hpow : Γ.l.PowOk) (hfr : Γ.frame < 2 ^ 128)
 
 include hpow hfr in
-theorem opSem_plain {o : LOp} (h : plain o = true) {pos : ℕ} {N : Prop} {kj : E → E → Prop}
-    (hs : OpSem Γ fp o pos N kj) : OpRel Γ fp o ∧ N := by
+theorem opSem_plain {o : LOp} (h : plain o = true) {N : Prop} {kj : E → E → Prop}
+    (hs : OpSem Γ fp o N kj) : OpRel Γ fp o ∧ N := by
   cases o with
   | jump => cases h
   | _ => exact ⟨opRel_of_holds hpow hfr rfl hs.1, hs.2⟩
@@ -114,7 +114,7 @@ theorem opSem_plain {o : LOp} (h : plain o = true) {pos : ℕ} {N : Prop} {kj : 
 omit hP in
 include hpow hfr in
 theorem opSem_mi {f : Facts} {m : Mi} {o : LOp} (h : miOp F f m o = true) (hf : Ok Γ fp f)
-    {pos : ℕ} {N : Prop} {kj : E → E → Prop} (hs : OpSem Γ fp o pos N kj) : OpRel Γ fp o ∧ N := by
+    {N : Prop} {kj : E → E → Prop} (hs : OpSem Γ fp o N kj) : OpRel Γ fp o ∧ N := by
   by_cases hp : plain o = true
   · exact opSem_plain hpow hfr hp hs
   · cases o with
@@ -175,7 +175,7 @@ theorem exitOk_ok {ex : Exit} : ∀ {ps : List PStmt}, exitOk ex ps = true →
           · exact ⟨_, _, rfl⟩
           · exact hq.1 _ hs
         · refine hq.2 (pos + stmtSize (.op hh o)) N kj kretP khalt ?_
-          have hs' : OpSem Γ fp o pos _ kj := hs
+          have hs' : OpSem Γ fp o _ kj := hs
           cases o with
           | jump => cases hp
           | _ => exact hs'.2

@@ -16,6 +16,7 @@ namespace NativeRustcVmArm.Bus.AccumulateSide
 open NativeRustcArm NativeRustcArm.Sym
 open NativeVm.Model NativeRustcVmArm.Ring NativeRustcVm.Bus NativeRustcVm.Layout
 open NativeRustcVm.Transcript (off)
+open NativeRustcVm.Bus.AccumulateSide
 
 public section
 
@@ -112,11 +113,6 @@ theorem sta_shape (h : Pre L rows bl Fm SL m0) (j : Nat) :
   refine ⟨h1.trans s1, fun o ho ↦ ?_⟩
   rw [h2 o (by rw [h1] at ho; exact ho) ho]
   exact s2 o (by rw [h1] at ho; exact ho)
-
-omit [Labels] in
-theorem slotOf_eq {G : Array (Array FormW)} {o s : Nat} (ho : o < G.size) (hs : s < G[o].size) :
-    slotOf G o s = G[o][s] := by
-  simp [slotOf, Array.getD_eq_getD_getElem?, ho, hs]
 
 omit [Labels] in
 theorem BA_size : (BA L rows bl).size = bl.length := by simp [BA]

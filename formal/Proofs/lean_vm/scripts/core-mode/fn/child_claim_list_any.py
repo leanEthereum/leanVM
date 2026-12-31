@@ -1,42 +1,42 @@
 """`child_claim_list_any`'s rules: its contract and its loops', the ghost family `cm` at the slots its callees hint and
 range check (`CoreMode.CmReads.idx`), the helpers of `child_claim_list_last`'s."""
 
-from sigseed import cell, num, ex, run, sig
+from sigseed import ARG, cell, num, ex, run, sig
 from fnrules import I, lean_def, guest_const
 
 # a claim's cells, at the head of its slot; a slot's, the reads' stride (`CoreMode.slotStride`)
 _CC, _SL, _ST = guest_const('CLAIM_CELLS'), guest_const('SLOT_CELLS'), guest_const('KECCAK_STATE')
 _GROUP = guest_const('CLAIM_GROUP')
-# the caller's table (its cell `2`), read in its first `limit` slots (its cell `4`)
-_TABLE = [run('⟨0, 0, [((.hp 1 2), 1)]⟩', num(0), '(.ex (.hp 1 4) 0)', _SL, d) for d in range(_CC)]
-# its own table, `limit` its cell `4`
-_OWN = [run(cell(0, [(2, 1)]), num(0), ex(4), _SL, d) for d in range(_CC)]
+# the caller's table (its cell `3`), read in its first `limit` slots (its cell `5`)
+_TABLE = [run('⟨0, 0, [((.hp 1 3), 1)]⟩', num(0), '(.ex (.hp 1 5) 0)', _SL, d) for d in range(_CC)]
+# its own table, `limit` its cell `5`
+_OWN = [run(cell(0, [(3, 1)]), num(0), ex(5), _SL, d) for d in range(_CC)]
 
 
 def _loop():
     """A frame loop `(x, n, entries, base, last, chain)`: record `x`'s state at entry, the caller's table read, the next
     record's state written."""
-    return sig(range(8), 8, [], pre=[cell(d, [(2, _ST), (7, 1)]) for d in range(_ST)], preR=_TABLE,
-               term=['(%s, %s)' % (ex(2), ex(3))], postL=[run(cell(0, [(7, 1)]), ex(2), ex(3), _ST, _ST + d)
+    return sig(6, 0, pre=[cell(d, [(3, _ST), (8, 1)]) for d in range(_ST)], preR=_TABLE,
+               term=['(%s, %s)' % (ex(3), ex(4))], postL=[run(cell(0, [(8, 1)]), ex(3), ex(4), _ST, _ST + d)
                                                          for d in range(_ST)])
 
 
 def _last(k):
     """`child_claim_list_last__L{k}(state, entries, marks, last)`: the record's state, the caller's table read for `k`
     claims."""
-    st = [run(cell(0, [(2, 1)]), num(0), num(_ST), 1, 0)]
-    return sig(range(6), None, [6, 7], preR=st + (_TABLE if k else []), postR=st)
+    st = [run(cell(0, [(3, 1)]), num(0), num(_ST), 1, 0)]
+    return sig(4, 2, preR=st + (_TABLE if k else []), postR=st)
 
 
 # its walk and its loops (by their numbers, `claim_list_digest.LOOPS`)
-CONTRACTS = {'child_claim_list_any': sig(range(8), None, [8, 9], preR=_OWN, postR=_OWN)}
+CONTRACTS = {'child_claim_list_any': sig(6, 2, preR=_OWN, postR=_OWN)}
 CONTRACTS.update({'child_claim_list_any_loop%d' % i: _loop() for i in range(2)})
 
 # its callees reading its table (`CoreMode.cmK`), as its Lean data says: their table parameter, the offsets hinted, the
-# caller's cells linked
+# caller's parameters linked
 CM_LOOPS = {f: (w[1:], ds) for f, w, ds in lean_def('child_claim_list_any', 'Data', 'loops')}
 _ENT, _O1, _O2, _OS = lean_def('child_claim_list_any', 'Data', 'lastShape')
-CM_LOOPS.update({'child_claim_list_last__L%d' % (j + 1): ((_ENT, [_O1] + [_O2 + _OS * i for i in range(j)]), [2, 4])
+CM_LOOPS.update({'child_claim_list_last__L%d' % (j + 1): ((_ENT, [_O1] + [_O2 + _OS * i for i in range(j)]), [0, 2])
                  for j in range(_GROUP - 1)})
 
 
@@ -61,11 +61,11 @@ def ghost(k, r):
 
 
 def gl(k, np):
-    """Its caller's cells its ghost slots, `{d: (slot, 0)}`, or None."""
+    """Its caller's cells its ghost slots, `{d: (slot, 0)}`, or None: parameter `p`'s cell is `ARG + p`."""
     e = CM_LOOPS.get(k)
     if e is None:
         return None
-    return {d: (np + j, 0) for j, d in enumerate(e[1])}
+    return {ARG + p: (np + j, 0) for j, p in enumerate(e[1])}
 
 
 # ---- its counts (`scripts/count`)

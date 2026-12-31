@@ -13,6 +13,8 @@ public import LeanVM.Guest.B1.VerifySub.H.Lin
 import LeanVM.Guest.B1.VerifySub.H.Runs
 import LeanVM.Guest.B1.VerifySub.H.Vt
 import LeanVM.Guest.B1.Digest.PairComplete
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The first two slots, honestly
@@ -79,6 +81,17 @@ theorem vs_vtBv : (outs.getD 7 ([], [])).1.getD 3 0 = S.H.bv := by
   obtain ⟨q, hq, -⟩ := h7
   rw [hq]; rfl
 
+/-- **`verify_tables`' fifth result is `keccak_claims`' challenge.** -/
+theorem vs_vtRw : (outs.getD 7 ([], [])).1.getD 4 0 = S.H.rWord := by
+  have e7 : kidAt (S.kids bs sqE a (S.honQ bs sqE a)) [] outs 7 =
+      ⟨fn_idx% «verify_tables», true, S.H.args (S.vtB bs sqE (outs.take 7)),
+        S.H.linLAt (S.vtB bs sqE (outs.take 7)) (S.gkSt (outs.take 7)), S.H.vtOut (S.vtB bs sqE (outs.take 7))⟩ := by
+    rw [vs_kidAt_take]; rfl
+  have h7 : S.H.vtOut (S.vtB bs sqE (outs.take 7)) (outs.getD 7 ([], [])).1 (outs.getD 7 ([], [])).2 := by
+    have h := vs_outAt S ho hlen (j := 7) (by norm_num) (by rw [e7]); rw [e7] at h; exact h
+  obtain ⟨q, hq, -⟩ := h7
+  rw [hq]; rfl
+
 end
 
 set_option maxRecDepth 100000 in
@@ -94,7 +107,7 @@ theorem vs_slotVals {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildS
     (ha4 : args.getD 4 0 = ptr sqE)
     (h10 : (outs.getD 10 ([], [])).1.getD 1 0 = ptr (ChildSegs.cK S bs) * gen ^ S.xsKk.length)
     (Ch : VsChain S (vsσ rd (vsWo 0 bs ra outs) args))
-    (htarget : vsσ rd (vsWo 0 bs ra outs) args (.n 1976) = S.target) :
+    (htarget : vsσ rd (vsWo 0 bs ra outs) args (.n (val% «verify_sub» "batch_target")) = S.target) :
     VsSlotVals S bs sqE (vsσ rd (vsWo 0 bs ra outs) args) := by
   have hl := D.hl
   have hroot : ∀ k < 2, vsσ rd (vsWo 0 bs ra outs) args (.n (vsWv (8 + k))) = [S.x0, S.x1].getD k 0 :=
@@ -111,7 +124,7 @@ theorem vs_slotVals {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildS
   · rw [(vs_sizesV hl D.hr1 D.hlm1 D.h112 D.h120).2.1, hr, Whir.rateSel, gen_pow_eq_ofK]
   · rw [← hx]; exact hroot 0 (by norm_num)
   · rw [← hx]; exact hroot 1 (by norm_num)
-  · rw [show (585 : ℕ) = (vsRetVarsV.getD 10 []).getD 1 0 by decide, vs_oracle_ret (rd := rd) 0 bs ra outs hl (j := 10) (k := 1) (by norm_num) (by decide), h10]
+  · rw [show (587 : ℕ) = (vsRetVarsV.getD 10 []).getD 1 0 by decide, vs_oracle_ret (rd := rd) 0 bs ra outs hl (j := 10) (k := 1) (by norm_num) (by decide), h10]
     show _ = ptr (ChildSegs.cK S bs + S.xsK.length + S.xsR.length)
     rw [S.hxsK, S.xsKc_nil, S.ring_inv.1, List.nil_append, List.length_nil, Nat.add_zero, ptr_add]
 

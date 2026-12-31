@@ -33,9 +33,7 @@ def Fact.Sem (o : Cell) : Fact → Prop
   | .const a b c => wd Γ.L fp o = Core.word a b c
   | .xor a b => wd Γ.L fp o = wd Γ.L fp a + wd Γ.L fp b
   | .mul a b => wd Γ.L fp o = wd Γ.L fp a * wd Γ.L fp b
-  | .self => wd Γ.L fp o = ofK fp
-  | .atSelf => IsInK (wd Γ.L fp o) ∧
-      Γ.L.read ((wd Γ.L fp o).limb 0 * addressOfIndex 0) = some (ofK fp)
+  | .selfFp => wd Γ.L fp o = ofK fp
   | .frame => wd Γ.L fp o = ofK (addressOfIndex Γ.frame)
 
 /-- A `DEREF` of a cell, in words. -/
@@ -53,20 +51,18 @@ def OpRel : LOp → Prop
   | .set o .frameSize => wd Γ.L fp o = ofK (addressOfIndex Γ.frame)
   | .xor a b c => wd Γ.L fp c = wd Γ.L fp a + wd Γ.L fp b
   | .mul a b c => wd Γ.L fp c = wd Γ.L fp a * wd Γ.L fp b
-  | .deref p off o .cell => LoadSem Γ fp p off o
-  | .deref p off _ .fp => IsInK (wd Γ.L fp p) ∧
-      Γ.L.read ((wd Γ.L fp p).limb 0 * addressOfIndex off) = some (ofK fp)
+  | .deref p off o => LoadSem Γ fp p off o
   | .jump z a b => wd Γ.L fp z = 0 → IsInK (wd Γ.L fp a) ∧ IsInK (wd Γ.L fp b)
   | .keccak m0 m1 m2 m3 t b8 cap out x0 x1 fl =>
-      ∃ pc, Holds Γ.L pc fp (.keccak m0 m1 m2 m3 t b8 cap out x0 x1 fl)
+      Holds Γ.L fp (.keccak m0 m1 m2 m3 t b8 cap out x0 x1 fl)
   | _ => True
 
 end
 
 variable {κ : ℕ} {Γ : Site κ} {fp : K}
 
-theorem opRel_of_holds (hpow : Γ.l.PowOk) (hfr : Γ.frame < 2 ^ 128) {pc : ℕ} {o : LOp}
-    (hj : plain o = true) (h : Holds Γ.L pc fp (Γ.R o)) : OpRel Γ fp o := by
+theorem opRel_of_holds (hpow : Γ.l.PowOk) (hfr : Γ.frame < 2 ^ 128) {o : LOp}
+    (hj : plain o = true) (h : Holds Γ.L fp (Γ.R o)) : OpRel Γ fp o := by
   cases o with
   | set o v => cases v with
     | const a b c => exact holds_set_const h
@@ -74,12 +70,9 @@ theorem opRel_of_holds (hpow : Γ.l.PowOk) (hfr : Γ.frame < 2 ^ 128) {pc : ℕ}
     | _ => trivial
   | xor a b c => exact holds_xor h
   | mul a b c => exact holds_mul h
-  | deref p off o m => cases m with
-    | cell => exact holds_deref h
-    | fp => exact holds_deref_fp h
-    | pc => trivial
+  | deref p off o => exact holds_deref h
   | jump => cases hj
-  | keccak => exact ⟨pc, h⟩
+  | keccak => exact h
   | _ => trivial
 
 /-! ## Learning -/
@@ -123,13 +116,6 @@ theorem learnLoad_ok {f : Facts} {p off o : ℕ} {k : Facts → Bool}
     · exact ⟨f, h, fun h _ => h⟩
     · exact key t (fun _ _ h hf => hf.loads _ _ _ _ ht h) h
 
-theorem isAtSelf_ok {f : Facts} {p : Cell} (h : isAtSelf f p = true) (hf : Ok Γ fp f) :
-    Fact.Sem Γ fp p .atSelf := by
-  unfold isAtSelf at h
-  split at h
-  · next hx => exact hf.defs _ _ hx
-  · cases h
-
 theorem learn_ok {f : Facts} {o : LOp} {k : Facts → Bool} (h : learn f o k = true) :
     ∃ f', k f' = true ∧ (Ok Γ fp f → OpRel Γ fp o → Ok Γ fp f') := by
   have triv : k f = true → ∃ f', k f' = true ∧ (Ok Γ fp f → OpRel Γ fp o → Ok Γ fp f') :=
@@ -141,24 +127,7 @@ theorem learn_ok {f : Facts} {o : LOp} {k : Facts → Bool} (h : learn f o k = t
     | _ => exact triv h
   | xor a b c => exact learnDef_ok h
   | mul a b c => exact learnDef_ok h
-  | deref p off o m => cases m with
-    | cell =>
-      rcases cond_elim (show (bif _ then _ else _) = true from h) with ⟨hc, h⟩ | ⟨-, h⟩
-      · rw [Bool.and_eq_true, Nat.beq_eq] at hc
-        obtain ⟨f', hk, hf'⟩ := learnDef_ok (Γ := Γ) (fp := fp) h
-        refine ⟨f', hk, fun hf hr => hf' hf ?_⟩
-        have h1 := (isAtSelf_ok hc.2 hf).2
-        have h2 := (show LoadSem Γ fp p off o from hr).2
-        rw [hc.1, h1] at h2
-        exact (Option.some.inj h2).symm
-      · exact learnLoad_ok h
-    | fp =>
-      rcases cond_elim (show (bif _ then _ else _) = true from h) with ⟨hc, h⟩ | ⟨-, h⟩
-      · rw [Nat.beq_eq] at hc
-        subst hc
-        exact learnDef_ok h
-      · exact triv h
-    | pc => exact triv h
+  | deref p off o => exact learnLoad_ok h
   | _ => exact triv h
 
 /-! ## Reading -/
@@ -176,9 +145,9 @@ theorem isConst_ok {f : Facts} {x : Cell} {c : ℕ} (h : isConst f x c = true) (
 theorem isOne_ok {f : Facts} {x : Cell} (h : isOne f x = true) (hf : Ok Γ fp f) :
     wd Γ.L fp x = 1 := (isConst_ok h hf).trans word_one
 
-theorem isSelf_ok {f : Facts} {main : Bool} {x : Cell} (hm : main = true → fp = 1)
-    (h : isSelf f main x = true) (hf : Ok Γ fp f) : wd Γ.L fp x = ofK fp := by
-  unfold isSelf at h
+theorem isSelfFp_ok {f : Facts} {main : Bool} {x : Cell} (hm : main = true → fp = 1)
+    (h : isSelfFp f main x = true) (hf : Ok Γ fp f) : wd Γ.L fp x = ofK fp := by
+  unfold isSelfFp at h
   split at h
   · next hx => exact hf.defs _ _ hx
   · next hx =>
@@ -413,8 +382,7 @@ theorem miOp_ok {f : Facts} {m : Mi} {o : LOp} (h : miOp F f m o = true) (hf : O
     · next m0 m1 m2 m3 t b8 cap out x0 x1 fl' =>
       simp only [Bool.and_eq_true, decide_eq_true_eq, Nat.beq_eq] at h
       obtain ⟨rfl, hins, hlen, houts⟩ := h
-      obtain ⟨pc, hk⟩ := ho
-      obtain ⟨ws, os, hwl, hol, hrd, hwr, hrel⟩ := keccakHolds_of_holds Γ.L hk
+      obtain ⟨ws, os, hwl, hol, hrd, hwr, hrel⟩ := keccakHolds_of_holds Γ.L ho
       rw [← keccakIns_eq] at hins
       have hi := cellsAre_ok hP hf hins
       have hil := (forall₂_getElem hi).1
@@ -512,10 +480,10 @@ theorem miPool_ok {main : Bool} (hm : main = true → fp = 1) {f : Facts} {m : M
           split at h2
           · next s e hs =>
             rw [Bool.and_eq_true, Nat.beq_eq] at h2
-            rw [valP, hP _ _ hs, ← h2.2, ← isSelf_ok hm h2.1 hf]
+            rw [valP, hP _ _ hs, ← h2.2, ← isSelfFp_ok hm h2.1 hf]
             rfl
           · next x hx =>
-            have := mat_ok (w := ofK fp) hf (fun y hy => isSelf_ok hm hy hf) _ _ _ h2
+            have := mat_ok (w := ofK fp) hf (fun y hy => isSelfFp_ok hm hy hf) _ _ _ h2
             rw [ofBits_one, mul_one] at this
             rw [valP_of_cell (hP _ _ hx), this]
           · cases h2

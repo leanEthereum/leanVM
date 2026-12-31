@@ -28,7 +28,7 @@ mod trace;
 pub(crate) use execute::Cell;
 pub use execute::{ExecError, Execution, Fault, Memory, execute};
 use isa::Program;
-pub use isa::{DerefMode, Op, Stats};
+pub use isa::{Op, Stats};
 pub use layout::*;
 pub(crate) use trace::{Drow, Jrow, Krow, Rows, Srow, Trace, Xrow};
 
@@ -413,6 +413,16 @@ mod tests {
             rows[table] = (1usize << 32).div_ceil(t.count_columns().len());
             assert!(layout_of(1, 1, rows).shape.mu > pcs::MAX_STACKED_LOG);
         }
+    }
+
+    /// The bus's two boundary reads bind the public input: a run on one input does not prove under another.
+    #[test]
+    #[should_panic(expected = "push and pull products must agree")]
+    fn a_run_proves_only_its_own_public_input() {
+        let program = from_bytecode(vec![Op::Xor { a: 0, b: 1, c: 2 }, Op::Xor { a: 0, b: 0, c: 3 }], 4);
+        let mut blocks = crate::keccak::Blocks::default();
+        let exec = execute::execute_with(&program, &[], [w(1), w(2)], &mut blocks.0).expect("the run halts");
+        let _ = prove_execution(&program, exec, blocks, [w(1), w(3)], pcs::MIN_LOG_INV_RATE);
     }
 
     /// `SET` of a prover word.

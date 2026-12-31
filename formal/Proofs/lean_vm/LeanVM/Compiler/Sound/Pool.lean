@@ -106,41 +106,33 @@ theorem ofK_gpow_add (a b : ℕ) :
 
 /-! ## What an instruction says of the frame's words -/
 
-variable {Γ : Site κ} {pc : ℕ}
+variable {Γ : Site κ}
 
 theorem holds_set_const {o c0 c1 c2 : ℕ}
-    (h : Holds Γ.L pc fp (Γ.R (.set o (.const c0 c1 c2)))) : wd Γ.L fp o = Core.word c0 c1 c2 :=
+    (h : Holds Γ.L fp (Γ.R (.set o (.const c0 c1 c2)))) : wd Γ.L fp o = Core.word c0 c1 c2 :=
   wd_of_read h
 
 /-- A `SET` of a pc of the function. -/
-theorem holds_set_local {pc o i : ℕ} (hpow : Γ.l.PowOk) (hlt : Γ.pc0 + i < 2 ^ 128)
-    (h : Holds Γ.L pc fp (Γ.R (.set o (.local i)))) : wd Γ.L fp o = Γ.tgt i :=
+theorem holds_set_local {o i : ℕ} (hpow : Γ.l.PowOk) (hlt : Γ.pc0 + i < 2 ^ 128)
+    (h : Holds Γ.L fp (Γ.R (.set o (.local i)))) : wd Γ.L fp o = Γ.tgt i :=
   (wd_of_read h).trans (Γ.l.immediateWord_pow hpow hlt)
 
-theorem holds_xor {a b c : ℕ} (h : Holds Γ.L pc fp (Γ.R (.xor a b c))) :
+theorem holds_xor {a b c : ℕ} (h : Holds Γ.L fp (Γ.R (.xor a b c))) :
     wd Γ.L fp c = wd Γ.L fp a + wd Γ.L fp b := by
   obtain ⟨va, vb, ha, hb, hc⟩ := h
   rw [wd_of_read ha, wd_of_read hb, wd_of_read hc]
 
-theorem holds_mul {a b c : ℕ} (h : Holds Γ.L pc fp (Γ.R (.mul a b c))) :
+theorem holds_mul {a b c : ℕ} (h : Holds Γ.L fp (Γ.R (.mul a b c))) :
     wd Γ.L fp c = wd Γ.L fp a * wd Γ.L fp b := by
   obtain ⟨va, vb, ha, hb, hc⟩ := h
   rw [wd_of_read ha, wd_of_read hb, wd_of_read hc]
 
-/-- A `DEREF` of a cell: its pointer is in `K` and the word it points at is the cell's. -/
-theorem holds_deref {p off o : ℕ} (h : Holds Γ.L pc fp (Γ.R (.deref p off o .cell))) :
+/-- A `DEREF`: its pointer is in `K` and the word it points at is the cell's. -/
+theorem holds_deref {p off o : ℕ} (h : Holds Γ.L fp (Γ.R (.deref p off o))) :
     IsInK (wd Γ.L fp p) ∧
       Γ.L.read ((wd Γ.L fp p).limb 0 * addressOfIndex off) = some (wd Γ.L fp o) := by
   obtain ⟨pw, v, hp, hK, ho, hr⟩ := h
   rw [wd_of_read hp, wd_of_read ho]
-  exact ⟨hK, hr⟩
-
-/-- A `DEREF` storing the frame pointer. -/
-theorem holds_deref_fp {p off o : ℕ} (h : Holds Γ.L pc fp (Γ.R (.deref p off o .fp))) :
-    IsInK (wd Γ.L fp p) ∧
-      Γ.L.read ((wd Γ.L fp p).limb 0 * addressOfIndex off) = some (ofK fp) := by
-  obtain ⟨pw, v, hp, hK, ho, hr⟩ := h
-  rw [wd_of_read hp]
   exact ⟨hK, hr⟩
 
 end

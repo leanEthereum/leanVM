@@ -116,17 +116,17 @@ block falls through. -/
 theorem blkW_iteZ1 (hI : I.Ok) (hAg : AgOwn I Ag) (hkw : ∀ k, I.kw k = kwOf Γ k)
     (hlocB : ∀ q, q ≤ I.ops.length → kwOf Γ (.local q) = Γ.tgt q)
     {C : (ℕ → E) → Prop} {c : V} {z nz rest tl : List Stmt} {i₀ pos : ℕ}
-    {h : List LHint} {lc bdest sfp edest one : ℕ} {zb nb : List PStmt} {e : Bool}
+    {h : List LHint} {lc bdest edest one : ℕ} {zb nb : List PStmt} {e : Bool}
     (hσ0 : I.σ c = 0) (hu : c ∉ I.tmps) (hcK : IsInK (I.σ c)) (hns : walk I.σ z ≠ .stuck)
     (hbz : BlkW Γ I ctx Ag cl C zb z [] (walk I.σ z) i₀ (pos + 2))
-    (hO : OpsIn I pos (stmtOps (.ite h lc bdest sfp zb e edest one nb) pos))
+    (hO : OpsIn I pos (stmtOps (.ite h lc bdest zb e edest one nb) pos))
     (hlc : 2 ≤ lc ∧ lc < I.size ∧ ∀ Ψ, C Ψ → Ψ lc = I.σ c)
     (hbd : 2 ≤ bdest ∧ bdest < I.size ∧ ∀ Ψ, C Ψ → Ψ bdest = setW I pos)
-    (hsf : 2 ≤ sfp ∧ sfp < I.size ∧ ∀ Ψ, C Ψ → Ψ sfp = I.fpw)
+    (hsf : selfFp < I.size ∧ ∀ Ψ, C Ψ → Ψ selfFp = I.fpw)
     (hel : (∃ es, walk I.σ z = .fall es) → e = true → (2 ≤ edest ∧ edest < I.size ∧
       ∀ Ψ, C Ψ → Ψ edest = setW I (pos + 2 + blockSize zb)) ∧
       (2 ≤ one ∧ one < I.size ∧ ∀ Ψ, C Ψ → Ψ one = 1)) :
-    BlkW Γ I ctx Ag cl C [.ite h lc bdest sfp zb e edest one nb] [.ite c z nz] (rest ++ tl)
+    BlkW Γ I ctx Ag cl C [.ite h lc bdest zb e edest one nb] [.ite c z nz] (rest ++ tl)
       ((walk I.σ z).pre [.inK c]) i₀ pos := by
   obtain ⟨hset, hjmp, -, hOe⟩ := opsIn_ite hO
   obtain ⟨hs, hl, hh, hW⟩ := hbz
@@ -137,7 +137,7 @@ theorem blkW_iteZ1 (hI : I.Ok) (hAg : AgOwn I Ag) (hkw : ∀ k, I.kw k = kwOf Γ
   have hr : Rds (Ag σ' Ψ kh) I.fp I.size (fwd I.hdr ⟨patchT I Ψ σ', kh⟩) :=
     fun κ L hL n hn => hAg σ' Ψ kh κ L hL n hn
   obtain ⟨hfc, hfb, hfs⟩ := ite_fwd hI hkw hΨ σ' kh hjmp hset hlc hbd hsf
-  have hlen : pos + stmtSize (.ite h lc bdest sfp zb e edest one nb) ≤ I.ops.length := by
+  have hlen : pos + stmtSize (.ite h lc bdest zb e edest one nb) ≤ I.ops.length := by
     have := hO.len (by simp [stmtOps])
     rwa [stmtOps_length] at this
   have hloc₀ := hlocB (elseAt pos zb e) (by
@@ -145,7 +145,7 @@ theorem blkW_iteZ1 (hI : I.Ok) (hAg : AgOwn I Ag) (hkw : ∀ k, I.kw k = kwOf Γ
     unfold stmtSize at hlen
     cases e <;> simp at hlen ⊢ <;> omega)
   simp only [wLc, wS, hcs']
-  refine ⟨set_hw hr hbd.2.1 hfb, jw_of hr hlc.2.1 hbd.2.1 hsf.2.1
+  refine ⟨set_hw hr hbd.2.1 hfb, jw_of hr hlc.2.1 hbd.2.1 hsf.1
     (by rw [hfc]; exact hcK) (by rw [hfb, hloc₀]; exact isInK_ofK _)
     (by rw [hfs]; exact isInK_ofK _) (fun _ => ⟨by rw [hσ c hu, hσ0], ?_⟩)
     (fun h0 => absurd (hfc.trans hσ0) h0)⟩
@@ -171,7 +171,7 @@ theorem blkW_iteZ1 (hI : I.Ok) (hAg : AgOwn I Ag) (hkw : ∀ k, I.kw k = kwOf Γ
         simp at hlen ⊢
         omega)
       simp only [↓reduceIte]
-      exact ⟨set_hw hr helt hfe, jw_of hr holt helt hsf.2.1
+      exact ⟨set_hw hr helt hfe, jw_of hr holt helt hsf.1
         (by rw [hfo]; exact (isInK_iff 1).mpr ⟨1, ofK_one.symm⟩)
         (by rw [hfe, hloc']; exact isInK_ofK _) (by rw [hfs]; exact isInK_ofK _)
         (fun h0 => absurd (hfo.symm.trans h0) one_ne_zero)
@@ -185,29 +185,29 @@ theorem Post.whole {κ₀ : ℕ} {Γ : Site κ₀} {Ag : Val → (ℕ → E) →
     {o : Out} {i₀ pos : ℕ} (h : Post Γ Ag cl ctx e I Φ ps r ss [] o i₀ pos)
     (hd : ∀ st1 ps1, r = .fall st1 ps1 → ps1 = []) (hns : o ≠ .stuck) :
     ∃ Φ1, Le Φ Φ1 ∧ BlkW Γ I ctx Ag cl (Ext Φ1) ps ss [] o i₀ pos ∧ (∀ v ∈ pathVals I.σ ss o, Good I Φ1 v) ∧
-      (∀ es, o = .fall es → ∃ st1, r = .fall st1 [] ∧ Inv e I st1 Φ1) ∧ RetCells e I o ∧ Bd I Φ1 := by
-  obtain ⟨blk, ps1, Φ1, rfl, a2, a3, a4, a5, a6, a7⟩ := h
+      (∀ es, o = .fall es → ∃ st1, r = .fall st1 [] ∧ Inv e I st1 Φ1) ∧ Bd I Φ1 := by
+  obtain ⟨blk, ps1, Φ1, rfl, a2, a3, a4, a5, a6⟩ := h
   cases o with
   | stuck => exact absurd rfl hns
   | fall es =>
     obtain ⟨st1, hr, i1⟩ := a5 es rfl
     obtain rfl := hd _ _ hr
-    exact ⟨Φ1, a2, by rwa [List.append_nil], a4, fun _ _ => ⟨st1, hr, i1⟩, a6, a7⟩
+    exact ⟨Φ1, a2, by rwa [List.append_nil], a4, fun _ _ => ⟨st1, hr, i1⟩, a6⟩
   | ret es vs =>
-    refine ⟨Φ1, a2, ?_, a4, fun _ h => (nomatch h), a6, a7⟩
+    refine ⟨Φ1, a2, ?_, a4, fun _ h => (nomatch h), a6⟩
     have := a3.append_ret (blk₂ := ps1) (ss₂ := [])
     rwa [List.append_nil ss] at this
 
 /-- **A branch**, from its two blocks, each from the state with the target's cell written. Without an `else` block
 (`he` false) the other block is empty. -/
-theorem Walks.ite {e : Env} {st : CSt} {c : V} {z n : List Stmt} {h : List LHint} {lc bd sfp ed one : ℕ} {he : Bool}
+theorem Walks.ite {e : Env} {st : CSt} {c : V} {z n : List Stmt} {h : List LHint} {lc bd ed one : ℕ} {he : Bool}
     {zb nb ps : List PStmt} {rz rn r : Res} {m m1 : Sm} {rest : List Stmt} (hlc : atCell e st c lc = true)
-    (hbd : fr e st bd = true) (hsf : isFp e st sfp = true) (hone : he = true → isOne e st one = true)
+    (hbd : fr e st bd = true) (hsf : isSelfFp e st selfFp = true) (hone : he = true → isOne e st one = true)
     (hnil : he = false → n = []) (hz : Walks e z (st.wr bd) zb rz)
     (hm : (if he = true then Leave.exit ed else .fall).out e rz = some m)
     (hn : Walks e n (st.wr bd) (if he = true then nb else []) rn) (hm1 : Leave.fall.out e rn = some m1)
     (hr : ∀ W L K, m.join m1 = .fall W L K → r = .fall ⟨W, L, K, st.F, st.D⟩ ps) :
-    Walks e [.ite c z n] st (.ite h lc bd sfp zb he ed one nb :: ps) r rest := by
+    Walks e [.ite c z n] st (.ite h lc bd zb he ed one nb :: ps) r rest := by
   refine Walks.single fun {κ₀ Γ Ag cl ctx I} hS {Φ} tl i₀ pos hi _ hp => ?_
   have hE := hS.toEnvOK
   have hw : walk1 I.σ (.ite c z n) = (if I.σ c = 0 then walk I.σ z else walk I.σ n).pre [.inK c] := rfl
@@ -215,7 +215,7 @@ theorem Walks.ite {e : Env} {st : CSt} {c : V} {z n : List Stmt} {h : List LHint
   obtain ⟨-, -, hOz, hOn⟩ := opsIn_ite hO
   obtain ⟨hFz, hFn⟩ := fillsIn_ite hF
   obtain ⟨gc, hlc0⟩ := atCell_ok hE hi hlc
-  have hsf0 := isFp_ok hE hi hsf
+  have hsf0 := isSelfFp_ok hE hi hsf
   obtain ⟨Φ1, l1, i1, hbd1⟩ := hi.wr hE hbd (setW I pos)
   have hu : c ∉ I.tmps := hp.uses c (by simp [Stmt.usesList, Stmt.uses])
   have hnsb : (if I.σ c = 0 then walk I.σ z else walk I.σ n) ≠ .stuck := fun h => hp.ns (by rw [hw, h]; rfl)
@@ -237,7 +237,7 @@ theorem Walks.ite {e : Env} {st : CSt} {c : V} {z n : List Stmt} {h : List LHint
       cases he
       · exact (out_fall hm).1
       · exact (out_exit hm).1
-    obtain ⟨Φ2, l2, b2, g2, f2, c2, d2⟩ := (hz hS [] i₀ (pos + 2) i1 (fun _ _ => Through.nil _)
+    obtain ⟨Φ2, l2, b2, g2, f2, d2⟩ := (hz hS [] i₀ (pos + 2) i1 (fun _ _ => Through.nil _)
       ⟨fun v hv => hp.uses v (by simp [Stmt.usesList, Stmt.uses, hv]),
         fun v hv => hp.tmps v (by simp [Stmt.tmpsList, Stmt.tmps, hv]), hnsb,
         fun ev h => hes ev (List.mem_append_right _ h), hcl, hOz, hFz⟩).whole hdz hnsb
@@ -264,8 +264,8 @@ theorem Walks.ite {e : Env} {st : CSt} {c : V} {z n : List Stmt} {h : List LHint
             fun _ _ => hi.sm (l02.trans l3) i3⟩
     have l03 := l02.trans l3
     refine ⟨[_], ps, Φ3, rfl, l03, blkW_iteZ1 (rest := []) hS.hI hS.hAg hS.hkw hS.hlocB hσ hu hcK hnsb
-      (b2.mono (ext_le l3)) hO (hi.slot hlc0 l03) (i1.slot hbd1 (l2.trans l3)) (hi.slot hsf0 l03) hel,
-      fun v hv => ?_, fun es hes1 => ?_, c2.pre, d3⟩
+      (b2.mono (ext_le l3)) hO (hi.slot hlc0 l03) (i1.slot hbd1 (l2.trans l3)) (hi.slot hsf0 l03).2 hel,
+      fun v hv => ?_, fun es hes1 => ?_, d3⟩
     · rcases List.mem_append.mp (hpv v hv) with hv | hv
       · rw [List.mem_singleton.mp hv]; exact gc.mono l03
       · exact (g2 v hv).mono l3
@@ -274,7 +274,7 @@ theorem Walks.ite {e : Env} {st : CSt} {c : V} {z n : List Stmt} {h : List LHint
   · -- the other block
     simp only [hσ, ↓reduceIte] at hnsb hes hcl hpv ⊢
     have hdn : ∀ st1 ps1, rn = .fall st1 ps1 → ps1 = [] := by rintro st1 ps1 rfl; exact (out_fall hm1).1
-    obtain ⟨Φ2, l2, b2, g2, f2, c2, d2⟩ := (hn hS [] i₀ (elseAt pos zb he) i1 (fun _ _ => Through.nil _)
+    obtain ⟨Φ2, l2, b2, g2, f2, d2⟩ := (hn hS [] i₀ (elseAt pos zb he) i1 (fun _ _ => Through.nil _)
       ⟨fun v hv => hp.uses v (by simp [Stmt.usesList, Stmt.uses, hv]),
         fun v hv => hp.tmps v (by simp [Stmt.tmpsList, Stmt.tmps, hv]), hnsb,
         fun ev h => hes ev (List.mem_append_right _ h), hcl, (by
@@ -286,8 +286,8 @@ theorem Walks.ite {e : Env} {st : CSt} {c : V} {z n : List Stmt} {h : List LHint
           · exact hFn rfl)⟩).whole hdn hnsb
     have l02 := l1.trans l2
     refine ⟨[_], ps, Φ2, rfl, l02, blkW_iteN (rest := []) hS.hI hS.hAg hS.hkw hS.hlocB hσ hu hcK hnsb
-      (fun h => by simpa [h] using b2) hnil hO (hi.slot hlc0 l02) (i1.slot hbd1 l2) (hi.slot hsf0 l02),
-      fun v hv => ?_, fun es hes1 => ?_, c2.pre, d2⟩
+      (fun h => by simpa [h] using b2) hnil hO (hi.slot hlc0 l02) (i1.slot hbd1 l2) (hi.slot hsf0 l02).2,
+      fun v hv => ?_, fun es hes1 => ?_, d2⟩
     · rcases List.mem_append.mp (hpv v hv) with hv | hv
       · rw [List.mem_singleton.mp hv]; exact gc.mono l02
       · exact g2 v hv

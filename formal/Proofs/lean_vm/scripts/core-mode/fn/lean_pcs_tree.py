@@ -11,9 +11,9 @@ def _tree(folds):
     its semantic precondition's (`CoreMode/Fam/LeanPcsRecDefs.lean`'s `leanPcsTreeSem`); every query's fold written at
     return, as `lean_pcs_queries` leaves it. The eq table, the cap and its flags are buffers of its own or of
     `lean_pcs_cap_hints`. It returns the root's three cells."""
-    _, preR = _Q.reads(0, 0, 2, 4, ex(5))
-    return sig(range(8), None, [8, 9, 10], pre=[cell(j, [(3, 1)]) for j in range(folds)], preR=preR,
-               postR=[run(cell(_Q.Q_FOLD, [(2, 1)]), num(0), ex(5), 1, 0)])
+    _, preR = _Q.reads(0, 0, 3, 5, ex(6))
+    return sig(6, 3, pre=[cell(j, [(4, 1)]) for j in range(folds)], preR=preR,
+               postR=[run(cell(_Q.Q_FOLD, [(3, 1)]), num(0), ex(6), 1, 0)])
 
 
 CONTRACTS = {k: _tree(folds) for k, (_, folds) in fnrules.shapes('lean_pcs_tree').items()}

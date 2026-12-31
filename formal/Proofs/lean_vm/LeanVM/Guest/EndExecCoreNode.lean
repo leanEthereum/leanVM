@@ -28,24 +28,24 @@ import LeanVM.Guest.CoreMode.Fam.ResF
 # The certificates' facts at every node
 
 An honest instance's ghost words of its kind (`ghostsOf`): its own parameter words (`HSig.gw`, the
-memory's words at its cells), or the words at the cells `ghostDs` of the frame its header names (a
+memory's words at its cells), or the words of the parameters `ghostPs` in the frame its header names (a
 stream cursor loop's stream, a claim table and its count of slots, or the table alone). A
 function with a passed stream (`CoreMode.lkK`) has one more, the word passed down to its instance
 (`LkW`), which is no function of the instance: `GhostsAt` is the relation.
 
-The certificate data: the heap certificates `hc`, and for each function the frame cells `xc` its
-entry knows to hold powers of `g`. `famB hc xc f fn`, per function: its residuals of families, `xc`
+The certificate data: the heap certificates `hc`, and for each function its parameters `xc` its
+entry knows to be powers of `g`. `famB hc xc f fn`, per function: its residuals of families, `xc`
 among its parameters whose bounds every call site carries (`xcB`), its parameters `V.n 0, V.n 1, …`,
 its ghost words' check (`ghostB`: a passed stream's ghost, or its kind `kindB`), its termination
 facts its loop counter's (`termB`), its back-solved products' other factors nonzero (`Res.mulNzB`
 from `nzOf`), and each call site's ghost monomials (`linkB`: a loop's tail call its own ghosts,
-another call its parameter `d - 2` for the callee's caller cell `d`, a callee's passed stream the
+another call the parameters the callee's ghost words are (`ghostPs`), a callee's passed stream the
 caller's own or the value it owns).
 
 `instFacts_of`: at an honest instance of a function passing `famB`, every field of
 `HeapModed.InstFacts` at its ghost words. `kidCtx_ghosts`: an entered callee's ghost words are its
-caller's monomials at the call (`kidG`): the header names the caller's frame, whose cell `d` holds
-its parameter `d - 2`, or, at a loop's tail call, keeps the loop's; a passed stream's word is passed
+caller's monomials at the call (`kidG`): the header names the caller's frame, whose cell `argBase + p` holds
+its parameter `p`, or, at a loop's tail call, keeps the loop's; a passed stream's word is passed
 down by construction (`LkW`). `nodeFacts_allAt`: the honest tree, every node at its ghost words,
 `main` at none.
 -/
@@ -54,11 +54,12 @@ namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.CoreMode (CFun CRes HCert HSig CCell CIdx ResF EntryF GwOk GwR LtF idxC slotW vw gargsOf
-  gargsW ghostDs resOkF gwSlotsF gwFam mlSub stSub cmSub stK cmK mlK setG setG_eq ngB paramsN GB capE rep_of
+  gargsW ghostPs resOkF gwSlotsF gwFam mlSub stSub cmSub stK cmK mlK setG setG_eq ngB paramsN GB capE rep_of
   rep_const valW_baseC CRun lkK lkSrcK lkSlotsF)
 open LeanVM.Guest.Bridge (stmtsOf evsC walk_callS walk_atomS)
 open LeanVM.Guest.HeapModed (InstFacts NodeFacts kidG withGhosts withGhosts_eq)
 open LeanVM.Prover.Exec
+open LeanVM.Compiler (argBase)
 
 @[expose] public section
 
@@ -66,16 +67,18 @@ variable {κ : ℕ}
 
 /-! ## Ghost words -/
 
-/-- **The word at cell `d` of the frame whose address a header word names** (`0` past the memory). -/
-noncomputable def hdrW (img : MemoryImage κ) (h : E) (d : ℕ) : E := (img.read (h.limb 0 * addressOfIndex d)).getD 0
+/-- **The word of parameter `p` in the frame whose address a header word names**, its cell `argBase + p` (`0` past the
+memory). -/
+noncomputable def hdrW (img : MemoryImage κ) (h : E) (p : ℕ) : E :=
+  (img.read (h.limb 0 * addressOfIndex (argBase + p))).getD 0
 
 /-- **An instance's ghost words**: the values of its body the registry lists (`FnReg.vgLoops`), its own
-parameter words (`HSig.gw`) at its valuation, or the words at the cells `ghostDs` of the frame its header names. -/
+parameter words (`HSig.gw`) at its valuation, or the words of the parameters `ghostPs` in the frame its header names. -/
 noncomputable def ghostsOf (img : MemoryImage κ) (hc : FnId → HCert) (J : Inst) : List E :=
   match J.t with
   | .node f σ _ _ => match CoreMode.FnReg.vgLoops.lookup f with
     | some vs => vs.map fun v ↦ σ (V.n v)
-    | none => bif (hc f).sig.gw.isEmpty then (ghostDs f).map (hdrW img J.hdr.2)
+    | none => bif (hc f).sig.gw.isEmpty then (ghostPs f).map (hdrW img J.hdr.2)
         else (hc f).sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0
   | .phantom .. => []
 
@@ -104,8 +107,8 @@ theorem ghostsAt_none {r : PRef} {hc : FnId → HCert} {J : Inst} {g : List E} (
     GhostsAt r hc J g ↔ ghostsOf r.img hc J = g := by
   simp only [GhostsAt, h]
 
-theorem hdrW_ofK (img : MemoryImage κ) (a d : ℕ) :
-    hdrW img (ofK (addressOfIndex a)) d = (img.read (addressOfIndex a * addressOfIndex d)).getD 0 := by
+theorem hdrW_ofK (img : MemoryImage κ) (a p : ℕ) :
+    hdrW img (ofK (addressOfIndex a)) p = (img.read (addressOfIndex a * addressOfIndex (argBase + p))).getD 0 := by
   simp [hdrW]
 
 /-- A word of the memory by its index, through its address. -/
@@ -121,9 +124,10 @@ theorem getD_read (hκ : κ ≤ 28) (img : MemoryImage κ) {n : ℕ} (hn : n < 2
       cases this
     · rfl
 
-theorem hdrW_ref (hκ : κ ≤ 28) (img : MemoryImage κ) {a d : ℕ} (h : a + d < maxCells) :
-    hdrW img (ofK (addressOfIndex a)) d = refMem img (a + d) := by
-  rw [hdrW_ofK, show addressOfIndex a * addressOfIndex d = addressOfIndex (a + d) by simp [pow_add]]
+theorem hdrW_ref (hκ : κ ≤ 28) (img : MemoryImage κ) {a p : ℕ} (h : a + (argBase + p) < maxCells) :
+    hdrW img (ofK (addressOfIndex a)) p = refMem img (a + (argBase + p)) := by
+  rw [hdrW_ofK,
+    show addressOfIndex a * addressOfIndex (argBase + p) = addressOfIndex (a + (argBase + p)) by simp [pow_add]]
   exact getD_read hκ img (by unfold maxCells LeanVM.Parameters.Whir.maxLogStack at h; omega)
 
 /-- A loop's tail call passes its own ghost words: the monomials of its ghost values. -/
@@ -171,22 +175,22 @@ theorem nzOf_ok {f : FnId} {v : V} (h : v ∈ nzOf f) : NzVal f v := by
   rw [← hp.2]
   exact nzList_ok p hp.1
 
-/-- **The frame cells `xc` hold parameters whose bounds, below `2^62`, every call site carries** (`FnReg.expCarry`). -/
+/-- **The parameters `xc` have bounds, below `2^62`, that every call site carries** (`FnReg.expCarry`). -/
 noncomputable def xcB (f : FnId) (np : ℕ) (xc : List ℕ) : Bool :=
-  xc.all fun o ↦ CoreMode.FnReg.expCarry.any fun c ↦
-    c.1 == f && Nat.beq o (2 + c.2.1) && Nat.blt c.2.1 np && Nat.ble c.2.2.2 (2 ^ 62)
+  xc.all fun x ↦ CoreMode.FnReg.expCarry.any fun c ↦
+    c.1 == f && Nat.beq x c.2.1 && Nat.blt c.2.1 np && Nat.ble c.2.2.2 (2 ^ 62)
 
 /-- **The ghost kind**: ghost words that are values of the body (`CoreMode.vgK`): one per value, each below `GB`, no
-own parameter word nor caller cell family, and its callers' view of its preconditions (its exempt runs `xpre` left
-out) naming no ghost slot (`HeapModed.preFreeB`); otherwise no own parameter words and one ghost per caller cell
-(`ghostDs`), or own parameter words as the ghosts and no caller cell family. -/
+own parameter word nor caller parameter family, and its callers' view of its preconditions (its exempt runs `xpre`
+left out) naming no ghost slot (`HeapModed.preFreeB`); otherwise no own parameter words and one ghost per caller
+parameter (`ghostPs`), or own parameter words as the ghosts and no caller parameter family. -/
 noncomputable def kindB (H : HCert) (xpre : List CRun) (f : FnId) (fn : Fn) : Bool :=
   match CoreMode.vgK fn with
   | some vs => H.sig.gw.isEmpty && Nat.beq H.sig.ghosts vs.length && vs.all (Nat.blt · GB) &&
       (CoreMode.FnReg.cmLoops.lookup f).isNone && (CoreMode.stLoops.lookup f).isNone &&
       (CoreMode.FnReg.mlLoops.lookup f).isNone &&
       HeapModed.preFreeB fn.params.length (HeapModed.viewS H.sig xpre [])
-  | none => bif H.sig.gw.isEmpty then Nat.beq H.sig.ghosts (ghostDs f).length
+  | none => bif H.sig.gw.isEmpty then Nat.beq H.sig.ghosts (ghostPs f).length
     else (CoreMode.FnReg.cmLoops.lookup f).isNone && (CoreMode.stLoops.lookup f).isNone &&
       (CoreMode.FnReg.mlLoops.lookup f).isNone && gwSlotsF fn H
 
@@ -212,7 +216,7 @@ theorem ghostsOf_lk {img : MemoryImage κ} {hc : FnId → HCert} {J : Inst} {f :
     ghostsOf img hc J = (hc f).sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0 := by
   obtain ⟨-, -, -, -, -, hcm, hst, hml⟩ := CoreMode.lkSlotsF_spec hs
   have hvf : CoreMode.FnReg.vgLoops.lookup f = none := by rw [← hid]; exact hvk
-  have hds : ghostDs f = [] := by rw [← hid]; exact CoreMode.ghostDs_none hcm hst hml
+  have hds : ghostPs f = [] := by rw [← hid]; exact CoreMode.ghostPs_none hcm hst hml
   simp only [ghostsOf, ht, hvf, hds, List.map_nil]
   cases hgw : (hc f).sig.gw.isEmpty
   · rfl
@@ -287,7 +291,7 @@ noncomputable def lkArgB (H : HCert) (fn : Fn) (m : Option CCell) : Bool :=
 /-- **Each call site's ghost monomials**: none for a callee whose ghost words are values of its body (`FnReg.vgLoops`,
 its own); a callee with a passed stream (`FnReg.lkLoops`) gets for each of its own parameter words a monomial `gwArgB`
 accepts, then the stream's (`lkArgB`); a call of `f` itself is a loop's tail call passing its ghost values, `f` naming
-no own parameter word; a callee of caller cells (`ghostDs`) gets the parameter `d - 2` for each cell `d`; a callee of
+no own parameter word; a callee of caller parameters (`ghostPs`) gets each of them, a parameter of `f`; a callee of
 own parameter words (`HSig.gw`) gets for each one a monomial `gwArgB` accepts. -/
 noncomputable def linkB (hc : FnId → HCert) (f : FnId) (fn : Fn) : Bool :=
   Res.sitesB (fun g args _ ↦
@@ -299,8 +303,8 @@ noncomputable def linkB (hc : FnId → HCert) (f : FnId) (fn : Fn) : Bool :=
     else bif g == f then decide (gargsOf (hc f).gargs g args = (List.range (hc f).sig.ghosts).map fun j ↦ ⟨[(GB + j, 1)], 0⟩) &&
       fn.loop && (hc f).sig.gw.isEmpty && Memory.calleeOkLR (fun g ↦ !Nat.beq g f) (loopBody fn)
     else bif (hc g).sig.gw.isEmpty then
-      decide (gargsOf (hc f).gargs g args = (ghostDs g).map fun d ↦ ⟨[(d - 2, 1)], 0⟩) &&
-        (ghostDs g).all fun d ↦ Nat.ble 2 d && Nat.blt (d - 2) fn.params.length && Nat.blt (d - 2) GB
+      decide (gargsOf (hc f).gargs g args = (ghostPs g).map fun p ↦ ⟨[(p, 1)], 0⟩) &&
+        (ghostPs g).all fun p ↦ Nat.blt p fn.params.length && Nat.blt p GB
     else Nat.beq (gargsOf (hc f).gargs g args).length (hc g).sig.gw.length &&
       ((hc g).sig.gw.zip (gargsOf (hc f).gargs g args)).all fun p ↦ gwArgB (hc f) fn args p.1.1 p.2) fn.body
 
@@ -456,7 +460,7 @@ theorem vg_main : (CoreMode.FnReg.vgLoops.lookup fn_idx% «main»).isNone = true
 /-- `main` has no passed stream. -/
 theorem lk_main : (CoreMode.FnReg.lkLoops.lookup fn_idx% «main»).isNone = true := by decide +kernel
 
-/-- **A function's checks against the certificate data** (`hc`, its frame cells `xc`, its runs exempt from its callers'
+/-- **A function's checks against the certificate data** (`hc`, its parameters `xc`, its runs exempt from its callers'
 view `xp`), its back-solved products' (`Res.mulNzB`) apart. -/
 noncomputable def famRest (hc : FnId → HCert) (xc : List ℕ) (xp : List CRun × List CRun) (f : FnId) (fn : Fn) : Bool :=
   resOkF fn (hc f) xc && xcB f fn.params.length xc && paramsN fn.params 0 && ghostB (hc f) xp.1 f fn &&
@@ -574,19 +578,14 @@ theorem instFacts_of (hr : r.Ok) {hc : FnId → HCert} {xc : List ℕ} {pows : E
   obtain ⟨fn', hf', -, es, vs, hw, -, hh, -⟩ := hv
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
   have hpe : pathEvs σ fn.body = es := by simp [pathEvs, hw]
-  have hpar : ∀ k < fn.params.length, CoreMode.Rd r.img I.fp (2 + k) = some (σ (V.n k)) := fun k hk ↦ by
-    have h1 := hr.param_read hI ht hf hk
-    have hpk : fn.params[k] = V.n k := Option.some.inj ((List.getElem?_eq_getElem hk).symm.trans (hget k hk))
-    rw [hpk] at h1
-    simpa [CoreMode.Rd] using h1
-  have hx : CoreMode.ExpW r.img xc I.fp := by
-    intro o ho
-    obtain ⟨c, hc, hcx⟩ := List.any_eq_true.mp (List.all_eq_true.mp hxc o ho)
+  have hx : CoreMode.ExpP σ xc := by
+    intro x hx
+    obtain ⟨c, hc, hcx⟩ := List.any_eq_true.mp (List.all_eq_true.mp hxc x hx)
     simp only [Bool.and_eq_true, beq_iff_eq, Nat.beq_eq, Nat.blt_eq, Nat.ble_eq] at hcx
     obtain ⟨⟨⟨hcf, rfl⟩, hk⟩, hhi⟩ := hcx
     obtain ⟨e, -, he, hσ⟩ := expCarryQ_all hr I hI c hc σ bufs kids (by rw [ht, hcf]) fn (by rw [hcf]; exact hf)
       (V.n c.2.1) (hget _ hk)
-    exact ⟨e, by omega, by rw [hpar _ hk, hσ]⟩
+    exact ⟨e, by omega, hσ⟩
   have hag : ∀ g, ∀ m < GB, withGhosts σ g (V.n m) = σ (V.n m) := fun g m hm ↦ withGhosts_eq hm
   -- the termination facts
   have hentry : EntryF (hc f) (fn.params.map σ) := by
@@ -705,7 +704,7 @@ theorem instFacts_of (hr : r.Ok) {hc : FnId → HCert} {xc : List ℕ} {pows : E
     refine ⟨by rw [List.length_append, List.length_map, hgh]; rfl, ?_, CoreMode.GwR.ok hR, hentry, hmulL, hmulR,
       hsem _ (fun vs' h ↦ by rw [hvk] at h; cases h), hself,
       fun vs' h ↦ by simp only [semDOf, hvf] at h; cases h⟩
-    exact resOkF_instG hr hI ht hf hres hpar hx (hag _)
+    exact resOkF_instG hr hI ht hf hres hx (hag _)
       (fun x hx ↦ by cases x <;> simp [mlSub, hml] at hx)
       (fun x hx ↦ by cases x <;> simp [stSub, hst] at hx)
       (fun x hx ↦ by rw [CoreMode.cmSub_none hcm] at hx; cases hx)
@@ -738,7 +737,7 @@ theorem instFacts_of (hr : r.Ok) {hc : FnId → HCert} {xc : List ℕ} {pows : E
     have hmlK : mlK fn = none := by simp only [mlK, hname]; exact hml
     refine ⟨by rw [List.length_map, hgh], ?_, CoreMode.gwOk_nil hgw0 _ _, hentry, hmulL, hmulR, hsem _ hvg,
       hself, fun vs' h ↦ HeapModed.preFree_of hfree⟩
-    exact resOkF_instG hr hI ht hf hres hpar hx (hag _)
+    exact resOkF_instG hr hI ht hf hres hx (hag _)
       (fun x hx ↦ by cases x <;> simp [mlSub, hmlK] at hx)
       (fun x hx ↦ by cases x <;> simp [stSub, hstK] at hx)
       (fun x hx ↦ by rw [CoreMode.cmSub_none hcmK] at hx; cases hx)
@@ -759,7 +758,7 @@ theorem instFacts_of (hr : r.Ok) {hc : FnId → HCert} {xc : List ℕ} {pows : E
       HeapModed.PreFree r.img.read (HeapModed.viewOf hc (semDOf xpreOf xpostOf) f) fn.params.length :=
     fun vs' h ↦ by simp only [semDOf, hvf] at h; cases h
   rw [kindB, hvk] at hkind
-  have hG : ghostsOf r.img hc I = bif (hc f).sig.gw.isEmpty then (ghostDs f).map (hdrW r.img I.hdr.2)
+  have hG : ghostsOf r.img hc I = bif (hc f).sig.gw.isEmpty then (ghostPs f).map (hdrW r.img I.hdr.2)
       else (hc f).sig.gw.map fun x ↦ (r.img.read (x.1.addrW (vw σ))).getD 0 := by
     simp only [ghostsOf, ht, hvf]
   cases hgw : (hc f).sig.gw.isEmpty
@@ -777,12 +776,12 @@ theorem instFacts_of (hr : r.Ok) {hc : FnId → HCert} {xc : List ℕ} {pows : E
     refine ⟨?_, ?_, CoreMode.GwR.ok hR, hentry, hmulL, hmulR, hsem _ (hvg _), hself, hfree⟩
     · simp only [gwSlotsF, Bool.and_eq_true, Nat.beq_eq] at hslots
       rw [List.length_map]; exact hslots.1.1.1.symm
-    · exact resOkF_instG hr hI ht hf hres hpar hx (hag g)
+    · exact resOkF_instG hr hI ht hf hres hx (hag g)
         (fun x hx ↦ by cases x <;> simp [mlSub, hmlK] at hx)
         (fun x hx ↦ by cases x <;> simp [stSub, hstK] at hx)
         (fun x hx ↦ by rw [CoreMode.cmSub_none hcmK] at hx; cases hx)
         (fun x hx ↦ gwFam_inst hr hI ht hf (fun v hv ↦ setG_eq hv) hng hR hx) (vgOpen _) (lkOpen _ _)
-  · -- the caller's cells
+  · -- the caller's parameters
     simp only [hgw, Bool.cond_true, Nat.beq_eq] at hkind
     rw [hG, hgw, Bool.cond_true]
     have hgw0 : (hc f).sig.gw = [] := List.isEmpty_iff.mp hgw
@@ -794,12 +793,12 @@ theorem instFacts_of (hr : r.Ok) {hc : FnId → HCert} {xc : List ℕ} {pows : E
     | some p =>
       obtain ⟨a, ha, hd, hsub⟩ := CoreMode.FnReg.cmLoops_ok (fn.id, p) (CoreMode.lookup_memL hcm) hr I hI σ
         bufs kids (by rw [hname]; exact ht) fn (by rw [hname]; exact hf) hcm
-      have hds : ghostDs f = p.2 := by rw [← hname]; exact CoreMode.ghostDs_cm hcm
-      have hg : (ghostDs f).map (hdrW r.img I.hdr.2) = p.2.map fun d ↦ refMem r.img (a + d) := by
+      have hds : ghostPs f = p.2 := by rw [← hname]; exact CoreMode.ghostPs_cm hcm
+      have hg : (ghostPs f).map (hdrW r.img I.hdr.2) = p.2.map fun d ↦ refMem r.img (a + (argBase + d)) := by
         rw [hds, ha]
         exact List.map_congr_left fun d hdm ↦ hdrW_ref hκ r.img (hd d hdm)
       rw [hg]
-      exact resOkF_instG hr hI ht hf hres hpar hx (hag _)
+      exact resOkF_instG hr hI ht hf hres hx (hag _)
         (fun x hx ↦ by cases x <;> simp [mlSub, cmK_mlK hcm] at hx)
         (fun x hx ↦ by cases x <;> simp [stSub, cmK_stK hcm] at hx) hsub (hvx _) (vgOpen _) (lkOpen _ _)
     | none =>
@@ -807,25 +806,25 @@ theorem instFacts_of (hr : r.Ok) {hc : FnId → HCert} {xc : List ℕ} {pows : E
     | some p =>
       obtain ⟨D, v, S⟩ := p
       obtain ⟨a, ha, haD, hsub⟩ := st_inst hr hI ht hf hsk
-      have hds : ghostDs f = [D] := by rw [← hname]; exact CoreMode.ghostDs_st hcm hsk
+      have hds : ghostPs f = [D] := by rw [← hname]; exact CoreMode.ghostPs_st hcm hsk
       rw [hds, ha, List.map_singleton, hdrW_ref hκ r.img haD]
-      exact resOkF_instG hr hI ht hf hres hpar hx (hag _)
+      exact resOkF_instG hr hI ht hf hres hx (hag _)
         (fun x hx ↦ by cases x <;> simp [mlSub, stK_mlK hsk] at hx) hsub
         (fun x hx ↦ by rw [CoreMode.cmSub_none hcm] at hx; cases hx) (hvx _) (vgOpen _) (lkOpen _ _)
     | none =>
     cases hmk : mlK fn with
     | some p =>
-      obtain ⟨a, ha, ha2, hsub⟩ := CoreMode.FnReg.mlLoops_ok (fn.id, p) (CoreMode.lookup_memL hmk) hr I hI σ
+      obtain ⟨a, ha, haLt, hsub⟩ := CoreMode.FnReg.mlLoops_ok (fn.id, p) (CoreMode.lookup_memL hmk) hr I hI σ
         bufs kids (by rw [hname]; exact ht) fn (by rw [hname]; exact hf) hmk
-      have hds : ghostDs f = [2] := by rw [← hname]; exact CoreMode.ghostDs_ml hcm hsk hmk
-      rw [hds, ha, List.map_singleton, hdrW_ref hκ r.img ha2]
-      exact resOkF_instG hr hI ht hf hres hpar hx (hag _) hsub
+      have hds : ghostPs f = [0] := by rw [← hname]; exact CoreMode.ghostPs_ml hcm hsk hmk
+      rw [hds, ha, List.map_singleton, hdrW_ref hκ r.img (p := 0) haLt]
+      exact resOkF_instG hr hI ht hf hres hx (hag _) hsub
         (fun x hx ↦ by cases x <;> simp [stSub, hsk] at hx)
         (fun x hx ↦ by rw [CoreMode.cmSub_none hcm] at hx; cases hx) (hvx _) (vgOpen _) (lkOpen _ _)
     | none =>
-      have hds : ghostDs f = [] := by rw [← hname]; exact CoreMode.ghostDs_none hcm hsk hmk
+      have hds : ghostPs f = [] := by rw [← hname]; exact CoreMode.ghostPs_none hcm hsk hmk
       rw [hds, List.map_nil]
-      exact resOkF_instG hr hI ht hf hres hpar hx (hag _)
+      exact resOkF_instG hr hI ht hf hres hx (hag _)
         (fun x hx ↦ by cases x <;> simp [mlSub, hmk] at hx)
         (fun x hx ↦ by cases x <;> simp [stSub, hsk] at hx)
         (fun x hx ↦ by rw [CoreMode.cmSub_none hcm] at hx; cases hx) (hvx _) (vgOpen _) (lkOpen _ _)
@@ -1189,10 +1188,10 @@ theorem kidCtx_ghosts (hr : r.Ok) {hc : FnId → HCert} {xcOf : FnId → List �
   rw [ghostsAt_none (show lkOf J = none by rw [lkOf_node hJt, hgc]; exact hlc)]
   simp only [hlc, Option.isSome_none, Bool.cond_false] at hs
   have hGI : CoreMode.FnReg.vgLoops.lookup f = none → ghostsOf r.img hc I =
-      bif (hc f).sig.gw.isEmpty then (ghostDs f).map (hdrW r.img I.hdr.2)
+      bif (hc f).sig.gw.isEmpty then (ghostPs f).map (hdrW r.img I.hdr.2)
       else (hc f).sig.gw.map fun x ↦ (r.img.read (x.1.addrW (vw σ))).getD 0 := fun h ↦ by
     simp only [ghostsOf, hIt, h]
-  have hGJ : ghostsOf r.img hc J = bif (hc g).sig.gw.isEmpty then (ghostDs g).map (hdrW r.img J.hdr.2)
+  have hGJ : ghostsOf r.img hc J = bif (hc g).sig.gw.isEmpty then (ghostPs g).map (hdrW r.img J.hdr.2)
       else (hc g).sig.gw.map fun x ↦ (r.img.read (x.1.addrW (vw σJ))).getD 0 := by
     simp only [ghostsOf, hJt, hgc, hvc]
   by_cases hcf : c.f = f
@@ -1235,24 +1234,23 @@ theorem kidCtx_ghosts (hr : r.Ok) {hc : FnId → HCert} {xcOf : FnId → List �
     have hp := hall _ (List.getElem_mem hj)
     rw [List.getElem_zip] at hp
     exact gwArg_val hw hh hσJ hgI' hp
-  · -- a callee of caller cells: its header names this frame, whose cells hold this function's parameters
-    simp only [hgwc, Bool.cond_true, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, Nat.ble_eq,
-      Nat.blt_eq] at hs
+  · -- a callee of caller parameters: its header names this frame, whose cells hold this function's parameters
+    simp only [hgwc, Bool.cond_true, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, Nat.blt_eq] at hs
     obtain ⟨hga, hds⟩ := hs
     have hnl : ¬ (fn.loop = true ∧ i + 1 = (calls es).length) := fun ⟨hl, hi⟩ ↦ hcf (loop_last hf hl hw hh hci hi)
     have hH := (hr.kidHdr I hI f σ bufs kids hIt fn hf es vs hw i c hci).2 hnl
     rw [hga, hGJ, hgwc, Bool.cond_true, List.map_map, hhdr, hH]
     refine List.map_congr_left fun d hd ↦ ?_
-    obtain ⟨⟨h2, hlt⟩, hgb⟩ := hds d hd
+    obtain ⟨hlt, hgb⟩ := hds d hd
     have hrd := hr.param_read hI hIt hf hlt
-    have hpk : fn.params[d - 2] = V.n (d - 2) := by
-      have := congrArg (·[d - 2]?) hpN
+    have hpk : fn.params[d] = V.n d := by
+      have := congrArg (·[d]?) hpN
       simp only [List.getElem?_map, List.getElem?_range hlt, Option.map_some] at this
       exact Option.some.inj ((List.getElem?_eq_getElem hlt).symm.trans this)
-    rw [hpk, show 2 + (d - 2) = d by omega] at hrd
+    rw [hpk] at hrd
     simp only [Function.comp, hdrW_ofK, hrd, Option.getD_some, CoreMode.CCell.valW, CoreMode.prodW, pow_one,
       mul_one, addressOfIndex, pow_zero, ofK_one, vw]
-    exact (withGhosts_eq (show (V.n (d - 2)).idx < GB from hgb)).symm
+    exact (withGhosts_eq (show (V.n d).idx < GB from hgb)).symm
 
 end
 
@@ -1280,7 +1278,7 @@ theorem nodeFacts_allAt {r : PRef} (hr : r.Ok) {hc : FnId → HCert} {pows : FnI
   · cases ht : J.t with
     | node f σ bufs kids =>
       obtain rfl := hm f σ bufs kids ht
-      have hd : ghostDs fn_idx% «main» = [] := by decide
+      have hd : ghostPs fn_idx% «main» = [] := by decide
       have hv : CoreMode.FnReg.vgLoops.lookup fn_idx% «main» = none := Option.isNone_iff_eq_none.mp vg_main
       rw [ghostsAt_none (by rw [lkOf_node ht]; exact Option.isNone_iff_eq_none.mp lk_main)]
       simp only [ghostsOf, ht, hv, hmain, List.isEmpty_nil, Bool.cond_true, hd, List.map_nil]

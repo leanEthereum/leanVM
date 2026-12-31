@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use super::super::execute::{Execution, Lanes, execute_as};
-use super::super::{DerefMode, ExecError, Op, Program, to_scalar};
+use super::super::{ExecError, Op, Program, to_scalar};
 use super::{FIRST, LOOPS, LOW, may_be_loop};
 use isa::{KeccakFlags, RHint};
 use primitives::field::{F64, F192, g_pow};
@@ -42,12 +42,7 @@ fn set(o: usize, k: F192) -> Op {
 }
 
 fn deref(o1: u32, o3: u32) -> Op {
-    Op::Deref {
-        o1,
-        o2: 0,
-        o3,
-        mode: DerefMode::Cell,
-    }
+    Op::Deref { o1, o2: 0, o3 }
 }
 
 /// One iteration's witness: the cells its four `DEREF`s equate with frame cells 24..28, the cells three heap hints
@@ -353,6 +348,31 @@ fn keccak_steps_are_the_serial_ones() {
     assert_eq!(divergence(&run), (None, (merges(), merges())), "merged");
     shift_frames(&mut run, FRAME0, FIRST + 1);
     assert_eq!(divergence(&run), (None, (merges(), 0)), "fallen back");
+}
+
+/// A loop whose every iteration takes its extra path in a frame of its own past the shared g-power table: two of its
+/// heap writes put there the condition and the frame its `JUMP` back reads. Below `LOW` the segments own no cell and
+/// reach that frame through their overlays, so they merge; above `LOW` it lies past every segment's cells, so they give
+/// up. The run is the serial one either way.
+#[test]
+fn a_frame_past_the_g_power_table_is_serial() {
+    const FAR: usize = 1 << 20;
+    for (frame0, merged) in [(LOWER[0], merges()), (FRAME0, 0)] {
+        let iterations: Vec<_> = (0..ITERATIONS)
+            .map(|i| Iteration {
+                wptrs: [FAR + i * STRIDE + 5, FAR + i * STRIDE + 35, 2008 + 16 * i],
+                values: [1, g_pow(frame0 + i * STRIDE).0, 7],
+                extra: true,
+                ..benign(i)
+            })
+            .collect();
+        let mut run = plain(frame0, &iterations, false);
+        for (i, entry) in run.1[6].1.iter_mut().enumerate() {
+            entry[1] = address(FAR + i * STRIDE);
+        }
+        assert!(execute(&run, false).0.is_ok(), "frame0 {frame0}");
+        assert_eq!(divergence(&run), (None, (merges(), merged)), "frame0 {frame0}");
+    }
 }
 
 /// A segment sees its own cells as memory holds them when the loop dispatches, so a run whose prefix writes or links a

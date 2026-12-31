@@ -177,6 +177,9 @@ def leanVmCost : ℕ :=
   8 + 2 + oodCost + busCost + tableCost + 4 + keccakCost 27 30 + ringCost +
     (4 + whirBound)
 
+/-- The cost, evaluated. -/
+theorem leanVmCost_eq : leanVmCost = 55137 := by decide +kernel
+
 /-! ## Sumcheck rounds -/
 
 section Phases

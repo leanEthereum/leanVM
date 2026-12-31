@@ -121,12 +121,12 @@ theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
   obtain ⟨rows, -, -, -, hrows⟩ := hlay.rows
   have hob : optBusLayoutBytes = 992 := rfl
   -- `b0`: the prologue, the framework sizes; `bus_layout` of the push side.
-  have hwf0 : (Env.ofMachine m0 [(base m0 7248, 7248), (m0.regs.X1.toBitVec, 5168)]).WF :=
+  have hwf0 : (Env.ofMachine m0 [(base m0 7248, 7248), (m0.regs.X1.toBitVec, 5120)]).WF :=
     Bus.wf_frame2 hS N_ge (fun _ h ↦ h) hlo.1 hlo.2
-  have hm0 : Match (Env.ofMachine m0 [(base m0 7248, 7248), (m0.regs.X1.toBitVec, 5168)])
+  have hm0 : Match (Env.ofMachine m0 [(base m0 7248, 7248), (m0.regs.X1.toBitVec, 5120)])
       entryS m0 :=
-    match_ofMachine (sregions := [(7248, true), (5168, false)])
-      (regions := [(base m0 7248, 7248), (m0.regs.X1.toBitVec, 5168)])
+    match_ofMachine (sregions := [(7248, true), (5120, false)])
+      (regions := [(base m0 7248, 7248), (m0.regs.X1.toBitVec, 5120)])
       ⟨rfl, fun _ ↦ Bus.base_aligned hS N_ge rfl, rfl, nofun, trivial⟩
       (by simp only [Sym.eval, Env.base_ofMachine_eq, List.getElem?_cons_zero, Option.map_some,
             Option.getD_some]

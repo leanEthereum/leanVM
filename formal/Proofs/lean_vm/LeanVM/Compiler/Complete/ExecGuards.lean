@@ -42,8 +42,6 @@ theorem sKeeps_addRun (st : MSt) (b n : ℕ) : SKeeps st (st.addRun b n) := fun 
 
 theorem sKeeps_addHRun (st : MSt) (p a n : ℕ) : SKeeps st (st.addHRun p a n) := sKeeps_of_eq (MSt.addHRun_S st p a n)
 
-set_option linter.unusedTactic false in
-set_option linter.extra.unreachableTactic false in
 theorem sKeeps_lhintIn {cx : MCx} {fired : List Core.Hint} {st st' : MSt} {lh : LHint}
     (h : lhintIn cx fired st lh = some st') : SKeeps st st' := by
   have hd : ∀ {d : BitsDest} {pos len : ℕ}, destIn st d pos len = some st' → SKeeps st st' := fun {d _ _} h => by
@@ -156,8 +154,6 @@ theorem chkS_set {cx : MCx} {hs : List LHint} {o : Cell} {k : KVal} {pos : ℕ} 
     split at h
     · cases h
     split at h
-    · cases h
-    split at h
     · next st1 cs1 h1 =>
       split at h
       · next st2 h2 =>
@@ -223,10 +219,10 @@ mutual
 theorem callsB_mono {ok ok' : Option Cell → FnId → Bool} (H : ∀ oc g, ok oc g = true → ok' oc g = true) :
     ∀ s : PStmt, s.callsB ok = true → s.callsB ok' = true
   | .op _ _, h => h
-  | .ite _ _ _ _ z _ _ _ n, h => by
+  | .ite _ _ _ z _ _ _ n, h => by
       simp only [PStmt.callsB, Bool.and_eq_true] at h ⊢
       exact ⟨callsL_mono H z h.1, callsL_mono H n h.2⟩
-  | .chain _ _ _ _ _ _ _ st, h => callsSg_mono H st h
+  | .chain _ _ _ _ _ _ st, h => callsSg_mono H st h
   | .call _ _, h => H _ _ h
   | .loopNext _ _ _ _ _ _ _ _, h => H _ _ h
   | .dispatch _ gs _ _ _ _ _ _ _ _, h => by
@@ -320,22 +316,22 @@ theorem guards_tracked (hH : HeadTrackedStmt) (hEn : EnterStmt) {base : ℕ}
     (hok : ∀ t : ℕ → Prop, (∀ s, t0 s → t s) →
       (∀ g ∈ gs0, X.M (X.fp + g.1) ≠ 0 → ∀ s, g.2.1 ≤ s → s < g.2.2 → t s) →
       ∀ oc g, ok oc g = true → (X.withTab t).okT oc g = true) :
-    ∀ (ps : List PStmt) (one : Option Cell) (gs : List (Cell × ℕ × ℕ)) (t : ℕ → Prop), (∀ s, t0 s → t s) →
+    ∀ (ps : List PStmt) (own : Bool) (gs : List (Cell × ℕ × ℕ)) (t : ℕ → Prop), (∀ s, t0 s → t s) →
       (∀ g ∈ gs0, g ∈ gs ∨ (X.M (X.fp + g.1) ≠ 0 → ∀ s, g.2.1 ≤ s → s < g.2.2 → t s)) →
-      guardsB X.W.slots base one gs ps = true → X.InB ps → callsL ok ps = true →
+      guardsB X.W.slots base own gs ps = true → X.InB ps → callsL ok ps = true →
       (X.withTab t).TLTo (X.withTab t0).Mid ck X.Fin kret khalt ps
   | ps, _, [], t, h0, hg, _, hb, hc => by
       have := block_tracked (H t h0) ps hb (callsL_mono (hok t h0 fun g hm => (hg g hm).resolve_left (nomatch ·)) ps hc)
       exact TLTo.mono (X := X.withTab t) this fun _ _ _ _ _ _ h => Mid.weaken (X := X.withTab t) h0 h
   | [], _, _ :: _, _, _, _, h, _, _ => by simp [guardsB] at h
-  | .op hh o :: ss, one, g :: gs, t, h0, hg, h, hb, hc => by
-      obtain ⟨-, one', h, -⟩ := guardsB_op h
+  | .op hh o :: ss, own, g :: gs, t, h0, hg, h, hb, hc => by
+      obtain ⟨-, own', h, -⟩ := guardsB_op h
       simp only [callsL, Bool.and_eq_true] at hc
       have HB := H t h0
       exact tl_consTo (X.withTab t) HB.drain (t := t) HB.ok (fun _ h => h) h0
         (ts_op (X.withTab t) HB.ok HB.op ck X.Fin kret khalt hh o)
-        (guards_tracked hH hEn hbase H hok ss one' (g :: gs) t h0 hg h hb.cons.2 hc.2)
-  | .ite hh c' bd sfp z he ed oe nz :: ss, one, (c, a, b) :: gs, t, h0, hg, h, hb, hc => by
+        (guards_tracked hH hEn hbase H hok ss own' (g :: gs) t h0 hg h hb.cons.2 hc.2)
+  | .ite hh c' bd z he ed oe nz :: ss, own, (c, a, b) :: gs, t, h0, hg, h, hb, hc => by
       unfold guardsB at h
       split at h
       · next h1 => cases h1
@@ -350,7 +346,7 @@ theorem guards_tracked (hH : HeadTrackedStmt) (hEn : EnterStmt) {base : ℕ}
         have h0' : ∀ s, t0 s → t' s := fun s h => .inl (h0 s h)
         have HB' := H t' h0'
         refine tl_consTo (X.withTab t) HB.drain (t := t') HB'.ok (fun _ h => .inl h) h0' ?_
-          (guards_tracked hH hEn hbase H hok ss one gs t' h0' (fun g hm => ?_) hrest hb.cons.2 hc.2)
+          (guards_tracked hH hEn hbase H hok ss own gs t' h0' (fun g hm => ?_) hrest hb.cons.2 hc.2)
         · refine ts_iteTo (X := X.withTab t) HB.ok hH hEn (t := t') (fun hM => ?_) (fun hM => ?_) (fun h => nomatch h)
           · exact TLTo.mono (X := X.withTab t) (tl_nil (X.withTab t) HB.ok HB.drain ck X.Fin kret khalt)
               fun _ _ _ _ _ _ h => Mid.weaken (X := X.withTab t)
@@ -382,7 +378,7 @@ theorem fn_body_tracked (hH : HeadTrackedStmt) (hEn : EnterStmt)
     (H : ∀ t : ℕ → Prop, (∀ s, X.tab s → t s) → (X.withTab t).BodyHyps ck kret khalt)
     (hcalls : callsL (X.W.slots.keys.callB X.f) X.pf.fn.body = true)
     (hmain : X.f = 1 → X.W.layout.tablesBase = X.fp + X.pf.fn.frameSize ∧
-      guardsB X.W.slots X.pf.fn.frameSize none X.W.slots.keys.groups X.pf.fn.body = true) :
+      guardsB X.W.slots X.pf.fn.frameSize false X.W.slots.keys.groups X.pf.fn.body = true) :
     X.TL ck X.Fin kret khalt X.pf.fn.body := by
   have hok : ∀ t : ℕ → Prop, (∀ s, X.tab s → t s) →
       (X.f = 1 → ∀ g ∈ X.W.slots.keys.groups, X.M (X.fp + g.1) ≠ 0 → ∀ s, g.2.1 ≤ s → s < g.2.2 → t s) →
@@ -390,7 +386,7 @@ theorem fn_body_tracked (hH : HeadTrackedStmt) (hEn : EnterStmt)
     okT_iff.mpr (callTab_of (X := X.withTab t) (fun s hs' => h0 s ((hs s).mpr hs')) hg h)
   by_cases hm : X.f = 1
   · obtain ⟨hbase, hg⟩ := hmain hm
-    exact guards_tracked hH hEn hbase (t0 := X.tab) H (fun t h0 hg => hok t h0 fun _ => hg) _ none _ X.tab
+    exact guards_tracked hH hEn hbase (t0 := X.tab) H (fun t h0 hg => hok t h0 fun _ => hg) _ false _ X.tab
       (fun _ h => h) (fun g hm => .inl hm) hg .body hcalls
   · exact body_tracked (H X.tab fun _ h => h) (callsL_mono (hok X.tab (fun _ h => h) fun h => absurd h hm) _ hcalls)
 

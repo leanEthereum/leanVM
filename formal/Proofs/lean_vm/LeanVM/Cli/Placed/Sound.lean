@@ -31,8 +31,8 @@ partial def valsB (ss : List Stmt) : List V := ss.flatMap valsS
 end
 partial def dispsB (ps : List PStmt) : List (List FnId × Nat) := ps.flatMap fun
   | .dispatch _ cs _ _ _ _ _ f _ _ => [(cs, f)]
-  | .ite _ _ _ _ z _ _ _ n => dispsB z ++ dispsB n
-  | .chain _ _ _ _ _ _ _ st => st.flatMap (·.flatMap dispsB)
+  | .ite _ _ _ z _ _ _ n => dispsB z ++ dispsB n
+  | .chain _ _ _ _ _ _ st => st.flatMap (·.flatMap dispsB)
   | _ => []
 
 partial def drops (ok : Nat → Bool) (W a n : Nat) : Nat :=
@@ -55,23 +55,20 @@ partial def goodL {α} (ok : List α → Bool) (l : List α) : List α :=
   if l.isEmpty || ok l then l else if l.length ≤ 1 then [] else
   let h := l.length / 2
   goodL ok (l.take h) ++ goodL ok (l.drop h)
-/-- The facts a piece can leave: a cell loaded at offset 0 of a cell that stores its frame's address holds that
-address. -/
+/-- The facts a piece can leave. -/
 def cands (ps : List PStmt) : List Ent :=
-  let selfs : Std.HashSet Nat := ps.foldl (fun h s => match s with | .op _ (.deref p 0 _ .fp) => h.insert p | _ => h) {}
   ps.flatMap fun
   | .op _ o => match o with
     | .set o (.const a b c) => [.inl (o, .const a b c)]
     | .set o .frameSize => [.inl (o, .frame)]
     | .xor a b c => [.inl (c, .xor a b)]
     | .mul a b c => [.inl (c, .mul a b)]
-    | .deref p off o .cell => if off == 0 && selfs.contains p then [.inl (o, .self)] else [.inr (p, off, o)]
-    | .deref p 0 _ .fp => [.inl (p, .atSelf)]
+    | .deref p off o => [.inr (p, off, o)]
     | _ => []
   | _ => []
 def pFact : Fact → String
   | .const a b c => s!"(.const {a} {b} {c})" | .xor a b => s!"(.xor {a} {b})" | .mul a b => s!"(.mul {a} {b})"
-  | .self => ".self" | .atSelf => ".atSelf" | .frame => ".frame"
+  | .selfFp => ".selfFp" | .frame => ".frame"
 def pKnown (k : CheckT.Known) : String :=
   s!"⟨{pList (k.defs.map fun (a, x) => s!"({a}, {pFact x})")}, \
     {pList (k.loads.map fun (a, b, c) => s!"({a}, {b}, {c})")}⟩"
@@ -157,7 +154,7 @@ def soundChunks (loops : Loops) (sigs : FMap (Nat × Nat)) (shd : List (List FnI
   -- the big chains: core index, statements, part
   let mut cuts : Array (Nat × Nat × Nat × PStmt) := #[]
   let mut chs := pb.filterMap fun s => match s with
-    | .chain _ _ _ _ _ _ _ st => some (s, st.length)
+    | .chain _ _ _ _ _ _ st => some (s, st.length)
     | _ => none
   let mut bigs := parts.zipIdx.filterMap fun (p, i) => match p with
     | .chain s => some (i, s)
@@ -183,7 +180,7 @@ def soundChunks (loops : Loops) (sigs : FMap (Nat × Nat)) (shd : List (List FnI
   -- the facts at each cut: all that hold, then the fewest, the last cut first; a cut without a chain has no stage
   let mut ks : Array (List Ent) := #[]
   let mut f0 := initFacts ctx
-  let mut prev : List Ent := [.inl (2 + ctx.argCells, .self)]
+  let mut prev : List Ent := [.inl (selfFp, .selfFp)]
   let mut links : Array (Nat × Nat × Nat × PStmt) := #[]
   let mut a := 0; let mut q0 := 0
   for (c, n, p, ch) in cuts.toList ++ [(body.length, 0, parts.length, .ret [] 0)] do
@@ -220,11 +217,11 @@ def soundChunks (loops : Loops) (sigs : FMap (Nat × Nat)) (shd : List (List FnI
   let stageOf (i s : Nat) : Option (List (List Stmt) × List (List PStmt) × Exit × Exit × Nat × V) :=
     let (c, n, _, ch) := cuts[i]!
     match ch with
-    | .chain _ join _ _ one sfp firsts sts =>
+    | .chain _ join _ _ one firsts sts =>
       let sel (i : Nat) : V := match body.getD (c + i) default with | .match_ x _ => x | _ => default
       let ar := match body.getD (c + s) default with | .match_ _ a => a | _ => []
       let nlx := match P (sel (s + 1)) with | some (.cell n) => n | _ => 0
-      let ex : Exit := if s + 1 == n then .join join one sfp else .next nlx (firsts.getD (s + 1) 0) one sfp
+      let ex : Exit := if s + 1 == n then .join join one else .next nlx (firsts.getD (s + 1) 0) one
       some (ar, sts.getD s [], ex, if s + 1 == n then .last else ex, nlx, sel s)
     | _ => none
   for i in (List.range cuts.size).reverse do
@@ -232,7 +229,7 @@ def soundChunks (loops : Loops) (sigs : FMap (Nat × Nat)) (shd : List (List FnI
     let ok (l : List Ent) : Bool :=
       let f := (known l).facts
       (n == 0 || match cuts[i]!.2.2.2 with
-        | .chain _ _ lx _ one sfp _ _ => headOk ctx P f ((stageOf i 0).map (·.2.2.2.2.2) |>.getD default) lx one sfp
+        | .chain _ _ lx _ one _ _ => headOk ctx P f ((stageOf i 0).map (·.2.2.2.2.2) |>.getD default) lx one
         | _ => false) &&
       pieceOk (i + 1) f (known (ks.getD (i + 1) [])) all &&
       ((List.range n).map fun s => Task.spawn fun _ => match stageOf i s with
@@ -255,12 +252,12 @@ def soundChunks (loops : Loops) (sigs : FMap (Nat × Nat)) (shd : List (List FnI
   for (cut, i) in cuts.toList.zipIdx do
     let (c, n, q, ch) := cut
     if n == 0 then continue
-    let .chain _ _ _ _ _ _ _ _ := ch | throw "chain"
+    let .chain _ _ _ _ _ _ _ := ch | throw "chain"
     let f := (known ks[i]!).facts
     let mut term := ""
     let mut sels : List String := []
     let pEx : Exit → String
-      | .last => ".last" | .join a b c => s!"(.join {a} {b} {c})" | .next a b c d => s!"(.next {a} {b} {c} {d})"
+      | .last => ".last" | .join a b => s!"(.join {a} {b})" | .next a b c => s!"(.next {a} {b} {c})"
     for s in (List.range n).reverse do
       let some (ar, bs, ex, exL, _, x) := stageOf i s | throw "stage"
       let aT := s!"(armsT (fn{j}.body.getD {c + s} default))"

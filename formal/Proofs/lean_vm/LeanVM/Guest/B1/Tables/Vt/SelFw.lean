@@ -21,7 +21,7 @@ import Mathlib.Tactic.NormNum
 /-!
 # The framework blocks' selectors
 
-The push side's framework blocks `0 .. 2` (state, memory, bytecode) take their selector from
+The push side's framework blocks `0 .. 3` (state, public input, memory, bytecode) take their selector from
 `block_selector` over `1 + ζ` and the index MLE's factors above their `κ` (`vtFwSelT`).
 `vt_fwblock`: the block's eq weight is `eqAbove ⟨κ, offset⟩` at the bus point.
 -/
@@ -64,16 +64,28 @@ theorem vtFw0_check : stmtsEqb (vtFwSelT (val% «verify_tables» "sel_len_g@1") 
     ((vtAt (pos% «verify_tables» "sel_len_g@1")).take (vtFwSelT (val% «verify_tables» "sel_len_g@1") 0 (val% «verify_tables» "kb[0]") none).length) = true := by
   decide +kernel
 
-theorem vtFw1_check : stmtsEqb (vtFwSelT (val% «verify_tables» "sel_len_g@2") 1 (val% «verify_tables» "kb[1]") (some (val% «verify_tables» "eq_hi@1")))
-    ((vtAt (pos% «verify_tables» "sel_len_g@2")).take (vtFwSelT (val% «verify_tables» "sel_len_g@2") 1 (val% «verify_tables» "kb[1]") (some (val% «verify_tables» "eq_hi@1"))).length) = true := by
+theorem vtFw1_check : stmtsEqb (vtFwSelT (val% «verify_tables» "sel_len_g@2") 1 (val% «verify_tables» "kappa_g@1") (some (val% «verify_tables» "eq_hi@1")))
+    ((vtAt (pos% «verify_tables» "sel_len_g@2")).take (vtFwSelT (val% «verify_tables» "sel_len_g@2") 1 (val% «verify_tables» "kappa_g@1") (some (val% «verify_tables» "eq_hi@1"))).length) = true := by
   decide +kernel
 
-theorem vtFw2_check : stmtsEqb (vtFwSelT (val% «verify_tables» "sel_len_g@3") 2 (val% «verify_tables» "kappa_g@2") (some (val% «verify_tables» "selector_sum@1")))
-    ((vtAt (pos% «verify_tables» "sel_len_g@3")).take (vtFwSelT (val% «verify_tables» "sel_len_g@3") 2 (val% «verify_tables» "kappa_g@2") (some (val% «verify_tables» "selector_sum@1"))).length) = true := by
+theorem vtFw2_check : stmtsEqb (vtFwSelT (val% «verify_tables» "sel_len_g@4") 2 (val% «verify_tables» "kb[1]") (some (val% «verify_tables» "selector_sum@1")))
+    ((vtAt (pos% «verify_tables» "sel_len_g@4")).take (vtFwSelT (val% «verify_tables» "sel_len_g@4") 2 (val% «verify_tables» "kb[1]") (some (val% «verify_tables» "selector_sum@1"))).length) = true := by
   decide +kernel
 
-/-- Block `2`'s `kappa_g = kb[0]·g^19` (the bytecode's). -/
-theorem vt_fw2_kappa {rd : Reader} {σ : Val} (h : VtH rd σ) :
+theorem vtFw3_check : stmtsEqb (vtFwSelT (val% «verify_tables» "sel_len_g@3") 3 (val% «verify_tables» "kappa_g@2") (some (val% «verify_tables» "sel_len_g@4" + 12)))
+    ((vtAt (pos% «verify_tables» "sel_len_g@3")).take (vtFwSelT (val% «verify_tables» "sel_len_g@3") 3 (val% «verify_tables» "kappa_g@2") (some (val% «verify_tables» "sel_len_g@4" + 12))).length) = true := by
+  decide +kernel
+
+/-- Block `1`'s `kappa_g = kb[0]·g^1` (the public input's). -/
+theorem vt_fw1_kappa {rd : Reader} {σ : Val} (h : VtH rd σ) :
+    σ (.n (val% «verify_tables» "kappa_g@1")) = σ (.n (val% «verify_tables» "kb[0]")) * gen ^ 1 := by
+  have c := h.atomAt (pos% «verify_tables» "kappa_g@1~0") (.const (.n (val% «verify_tables» "kappa_g@1~0")) (word 2 0)) (by decide +kernel)
+  have m := h.atomAt (pos% «verify_tables» "kappa_g@1") (.mul (.n (val% «verify_tables» "kappa_g@1")) (.n (val% «verify_tables» "kb[0]")) (.n (val% «verify_tables» "kappa_g@1~0"))) (by decide +kernel)
+  simp only [Atom.Holds] at c m
+  rw [m, c, show (2 : ℕ) = 2 ^ 1 by norm_num, word_two_pow (by norm_num)]
+
+/-- Block `3`'s `kappa_g = kb[0]·g^19` (the bytecode's). -/
+theorem vt_fw3_kappa {rd : Reader} {σ : Val} (h : VtH rd σ) :
     σ (.n (val% «verify_tables» "kappa_g@2")) = σ (.n (val% «verify_tables» "kb[0]")) * gen ^ 19 := by
   have c := h.atomAt (pos% «verify_tables» "kappa_g@2~0") (.const (.n (val% «verify_tables» "kappa_g@2~0")) (word 524288 0)) (by decide +kernel)
   have m := h.atomAt (pos% «verify_tables» "kappa_g@2") (.mul (.n (val% «verify_tables» "kappa_g@2")) (.n (val% «verify_tables» "kb[0]")) (.n (val% «verify_tables» "kappa_g@2~0"))) (by decide +kernel)

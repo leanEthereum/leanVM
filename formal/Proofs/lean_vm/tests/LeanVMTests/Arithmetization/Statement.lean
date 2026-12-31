@@ -148,7 +148,7 @@ def walkProg : LeanIsaProgram :=
     | 3 => .jump (addressOfIndex 41) (addressOfIndex 42) (addressOfIndex 43)
     | 4 => .xor 1 1 1
     | 5 => .jump g (addressOfIndex 2) (addressOfIndex 6)
-    | 6 => .deref (addressOfIndex 6) 1 1 .cell
+    | 6 => .deref (addressOfIndex 6) 1 1
     | 7 => .jump g (addressOfIndex 3) (addressOfIndex 6)
     | 8 => .keccak (quad 1 g 1 g) (addressOfIndex 2) (addressOfIndex 6) (addressOfIndex 7)
         (addressOfIndex 11) (pair (addressOfIndex 13) (addressOfIndex 15)) kFlags
@@ -226,10 +226,10 @@ def xorRow : XorRow K := ⟨addressOfIndex 4, addressOfIndex 5, 1, 1, 1, #v[0, 0
 /-- Slot `5`, the `JUMP` back to slot `4`. -/
 def jumpRow5 : JumpRow K := ⟨addressOfIndex 5, addressOfIndex 5, g, addressOfIndex 2, addressOfIndex
     6, 1, addressOfIndex 4, addressOfIndex 5, 1, 1, 1, 1⟩
-/-- Slot `6`, `DEREF` in `cell` mode: the pointer `g^5` at `g^11`, the local and target cell
-both `g^5` (its fourth and fifth reads). -/
+/-- Slot `6`, `DEREF`: the pointer `g^5` at `g^11`, the local and target cell both `g^5` (its
+fourth and fifth reads). -/
 def derefRow : DerefRow K :=
-  ⟨addressOfIndex 6, addressOfIndex 5, addressOfIndex 6, 1, 1, 0, 0, addressOfIndex 5, #v[0, 0, 0],
+  ⟨addressOfIndex 6, addressOfIndex 5, addressOfIndex 6, 1, 1, addressOfIndex 5, #v[0, 0, 0],
       g, g ^ 4, g ^ 3, 1⟩
 /-- Slot `7`, the `JUMP` back to slot `6`. -/
 def jumpRow7 : JumpRow K := ⟨addressOfIndex 7, addressOfIndex 5, g, addressOfIndex 3, addressOfIndex

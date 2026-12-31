@@ -9,6 +9,7 @@ tie glcLastBody gkr_last_layers__L
 # VerifySub
 LeanVM/Guest/B1/VerifySub/Bus.lean verify_sub
 LeanVM/Guest/B1/VerifySub/C/Body.lean verify_sub
+LeanVM/Guest/B1/VerifySub/C/Slots.lean verify_sub
 LeanVM/Guest/B1/VerifySub/C/Vals.lean verify_sub
 LeanVM/Guest/B1/VerifySub/CLoads.lean verify_sub
 LeanVM/Guest/B1/VerifySub/ChildPopsHon.lean verify_sub
@@ -171,7 +172,6 @@ LeanVM/Guest/B1/Terminal/HoldsOf.lean check_opening_terminal
 LeanVM/Guest/B1/Terminal/Template.lean check_opening_terminal
 LeanVM/Guest/B1/Terminal/TermEval.lean check_opening_terminal
 LeanVM/Guest/B1/Terminal/TermFacts.lean check_opening_terminal
-LeanVM/Guest/B1/Terminal/PiChain.lean check_opening_terminal_loop0
 LeanVM/Guest/B1/Terminal/EqPrefixIn.lean eq_prefix_run__L
 # Whir: the level functions' templates over their families
 LeanVM/Guest/B1/Whir/HelperT.lean@lpBody level_positions__L

@@ -13,6 +13,7 @@ sys.path.append(os.path.join(HERE, '..'))
 import infer as I  # noqa: E402
 sys.modules.setdefault('infer', I)
 import route, callc, loopc  # noqa: E402
+from sigseed import ARG, par  # noqa: E402
 
 CORE, STABLE = I.CORE, I.STABLE
 No = callc.No
@@ -57,12 +58,12 @@ def own_of(k, S, drop=(), extra=()):
     G = S.get(k)
     if G is None:
         raise No('no mode signature')
-    if G['self'] == ('id', 'none'):
-        raise No('no self cell')
+    if k not in I.IS_LOOP:
+        raise No('not a loop')
     if 0 not in G['entry'] or 1 not in G['entry']:
         raise No('header')
     # the parameters' cells the tail call passes on unchanged
-    ps = [2 + b for b, a in enumerate(body[-2][3]) if a == params[b]]
+    ps = [ARG + b for b, a in enumerate(body[-2][3]) if a == params[b]]
     G2 = dict(G)
     G2['preP'], G2['postLP'] = [], []
     # the caller's cells as ghost slots
@@ -200,15 +201,15 @@ def infer_one(k, S, hcsig=None, drop=(), extra=()):
     import callcres
     # an entry run's bound a parameter's exponent plus an offset, its cell one the tail call passes
     # on, the room for the offset by the parameter's exponent fact as a residual
-    ps = [2 + b for b, a in enumerate(body[-2][3]) if a == params[b]]
+    ps = [ARG + b for b, a in enumerate(body[-2][3]) if a == params[b]]
     for b in [bd for r in list(G['preR']) + [p[0] for p in G['preP']] for bd in (r[1], r[2])]:
         if b[0] == 'ex' and b[1][0] == 'fr' and b[2] != 0:
             if b[1][1] not in ps:
                 raise No('offset bound not passed on')
-            m = callcres.expq_bound(k, b[1][1] - 2)
+            m = callcres.expq_bound(k, par(b[1][1], np))
             if m is None or m + b[2] > 2 ** 62:
                 raise No('offset bound without an exponent fact')
-            x = ('lt', ('val', b[1][1] - 2), ('num', m))
+            x = ('lt', ('val', par(b[1][1], np)), ('num', m))
             if x not in H.res:
                 H.res.append(x)
     if H.res and not callcres.res_ok(k, H.res):

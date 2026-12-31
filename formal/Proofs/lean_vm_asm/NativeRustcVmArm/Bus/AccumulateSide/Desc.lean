@@ -9,11 +9,12 @@ namespace NativeRustcVmArm.Bus.AccumulateSide
 
 open NativeRustcArm NativeRustcArm.Sym
 open NativeVm.Model NativeRustcVmArm.Ring NativeRustcVm.Bus NativeRustcVm.Layout
+open NativeRustcVm.Bus.AccumulateSide
 
 @[expose] public section
 
 abbrev tableWord (o c : Nat) : UInt64 :=
-  NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (4 * o + c) 0
+  NativeRustcVm.Tables.TableTerms.tablesWords.getD (4 * o + c) 0
 
 /-- The two sums, remaining count, and cursors carried from one turn to the next. -/
 def turnValues (SL : BusLayoutW) (m0 : MachineData) (B : Array BusBlockW)

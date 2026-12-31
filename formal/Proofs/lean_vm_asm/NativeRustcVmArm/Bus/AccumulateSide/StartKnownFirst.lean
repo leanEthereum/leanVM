@@ -11,6 +11,7 @@ namespace NativeRustcVmArm.Bus.AccumulateSide
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeRustcVmArm.Vm.AccumulateSide
 open NativeRustcVm.Bus NativeRustcVm.Layout NativeVm.Model
 open NativeRustcVm (EWAt wordOf)
+open NativeRustcVm.Bus.AccumulateSide
 
 set_option linter.concreteInstances false
 

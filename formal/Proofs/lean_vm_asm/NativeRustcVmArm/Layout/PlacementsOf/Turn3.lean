@@ -6,7 +6,7 @@ public import NativeRustcVmArm.Layout.PlacementsOf.Loop3
 # `placements_of`: a turn of the third loop
 
 From `.L16`: `b21` (`b21a`, `b21b`) loads column `c`'s slot byte and log-size; a slot goes to
-`slot3`; else `b26` loads the output byte: an output lane is stored as `none` (`store20`), a
+`slot3`; else `b26` loads the virtual byte: a virtual column is stored as `none` (`store20`), a
 stacked column's offset is loaded (`b27a`) and stored (`store27`).
 -/
 
@@ -18,40 +18,41 @@ open NativeVm.Model NativeRustcVm.Layout LeanVM.Protocol.Verifier NativeVm.Math.
 open NativeRustcVm (WordAt WordsAt wordOf addr_add_add addr_add_zero toNat_add_ofNat)
 open NativeRustcVmArm.Arrays (Body calleeRegs inSlots keepsAll restores)
 open NativeRustcVmArm.Layout.BuildLayout (toNat_toUInt64')
+open NativeRustcVm.Layout.PlacementsOf
 
 public section
 
 variable [Host] {k : Nat}
 
-/-- **A stacked column or an output lane** (`b26`, then `b20` or `b27`). -/
-theorem rest3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 210)
+/-- **A stacked column or a virtual column** (`b26`, then `b20` or `b27`). -/
+theorem rest3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 208)
     (hs : slotF c = none) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b26Offset))
     (hI : I3 m0 c st.data) (x11 : st.data.regs.X11.toNat = κ m0 c) :
     Eventually (step1 Host.exe) (Next3 k m0 c) st := by
   have hκ := hF.κ_le hc
   refine byte_step (infix_of b26_in_code (by simp [b26]) hp) run_b26 b26_keep hF hI.body hpc
-    .keccakVirtual (by rw [length_out]; exact hc) hI.keep.x25 hI.x9 (idxB_eval · .X25 .X9)
+    .keccakVirtual (by rw [length_virtual]; exact hc) hI.keep.x25 hI.x9 (idxB_eval · .X25 .X9)
     fun st1 hpc1 hb1 hd1 hr1 hl1 _ ↦ ?_
   have hI1 := hI.mono hb1 hd1 (regs_of hr1 _ rfl)
   have x11' : st1.data.regs.X11.toNat = κ m0 c := by
     rw [show st1.data.regs.X11 = st.data.regs.X11 from hr1 .X11 rfl]; exact x11
   simp only [PcOk] at hpc1
   sym_simp at hpc1
-  rw [hl1, out_get hc] at hpc1
+  rw [hl1, virtual_get hc] at hpc1
   obtain ⟨f1, t1⟩ := Arrays.pc_cond hpc1
   cases ho : virtualF c with
   | true =>
     simp only [ho, ite_true] at f1 t1
-    exact store20 hp hF hc ((f1 (by decide)).trans (hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.b20Offset) NativeRustcVmArm.Vm.PlacementsOf.label_15_at)) hI1 (plF_out hs ho)
+    exact store20 hp hF hc ((f1 (by decide)).trans (hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.b20Offset) NativeRustcVmArm.Vm.PlacementsOf.label_15_at)) hI1 (plF_virtual hs ho)
   | false =>
     simp only [ho] at f1 t1
     have hpc2 := pc_of (t1 (by decide)) (show k + NativeRustcVmArm.Vm.PlacementsOf.b26Offset + b26.length = k + NativeRustcVmArm.Vm.PlacementsOf.b27Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b26_next])
     have hblk : c ∈ blockList := mem_blockList hc (by rw [hs]; rfl) ho
     -- `b27a`: the offset
     have hb1 := hI1.body
-    have hr := frame_readable hF hb1 (o := 2592 + 8 * c) (n := 8) (by omega)
+    have hr := frame_readable hF hb1 (o := 2544 + 8 * c) (n := 8) (by omega)
     have hwf := Arrays.wf_one hr.1 hr.2
-    have hm : Match (Env.ofMachine st1.data [(fb m0 + BitVec.ofNat 64 (2592 + 8 * c), 8)]) l20S
+    have hm : Match (Env.ofMachine st1.data [(fb m0 + BitVec.ofNat 64 (2544 + 8 * c), 8)]) l20S
         st1.data :=
       match_ofMachine ⟨rfl, nofun, trivial⟩ rfl trivial trivial trivial ⟨by
         show (idx .X26 .X9).eval _ = _
@@ -84,7 +85,7 @@ theorem rest3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} 
       exact toNat_toUInt64' (by omega)
 
 /-- **A turn** of the third loop from `.L16`. -/
-theorem turn3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 210)
+theorem turn3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 208)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset)) (hI : I3 m0 c st.data) :
     Eventually (step1 Host.exe) (Next3 k m0 c) st := by
   have hκ := hF.κ_le hc

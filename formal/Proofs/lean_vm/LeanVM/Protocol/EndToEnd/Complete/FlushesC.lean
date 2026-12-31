@@ -402,19 +402,14 @@ def flushesDerefC : FlushesC :=
   let c := columnIndexByName derefColumns
   let pc := c "pc"
   let fp := c "fp"
-  let fPc := c "f_pc"
-  let fFp := c "f_fp"
   let v3 := [c "v3_0", c "v3_1", c "v3_2"]
-  let gated := fun lane ↦ [FormC.col lane, FormC.prod fPc lane, FormC.prod fFp lane]
-  let store : List FormC :=
-    [FormC.sum (gated (v3.getD 0 0) ++ [FormC.prod fPc pc 2, FormC.prod fFp fp]),
-      FormC.sum (gated (v3.getD 1 0)), FormC.sum (gated (v3.getD 2 0))]
   let f : FlushesC := {}
   let f := f.stateStep pc fp
   let f := f.bytecode pc (c "cnt_bc") opDeref
-    [FormC.col (c "o1"), FormC.col (c "o2"), FormC.col (c "o3"), FormC.col fPc, FormC.col fFp]
+    [FormC.col (c "o1"), FormC.col (c "o2"), FormC.col (c "o3"), FormC.const .zero,
+      FormC.const .zero]
   let f := f.memoryCols (FormC.prod fp (c "o1")) (c "cnt_ptr") [c "ptr"]
-  let f := f.memory (FormC.prod (c "ptr") (c "o2")) (c "cnt_target") store
+  let f := f.memoryCols (FormC.prod (c "ptr") (c "o2")) (c "cnt_target") v3
   f.memoryCols (FormC.prod fp (c "o3")) (c "cnt_local") v3
 
 /-- `flushes_jump()`, symbolically. -/

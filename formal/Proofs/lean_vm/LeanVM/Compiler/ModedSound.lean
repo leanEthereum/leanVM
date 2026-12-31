@@ -228,9 +228,9 @@ inductive OpOf : LOp → Op → Prop
   | set {o : ℕ} {kv : KVal} {k : E} : OpOf (.set o kv) (.set o k)
   | xor {x y z : ℕ} : OpOf (.xor x y z) (.xor x y z)
   | mul {x y z : ℕ} : OpOf (.mul x y z) (.mul x y z)
-  | deref {o1 o2 o3 : ℕ} {m : DerefMode} : OpOf (.deref o1 o2 o3 m) (.deref o1 o2 o3 m)
+  | deref {o1 o2 o3 : ℕ} : OpOf (.deref o1 o2 o3) (.deref o1 o2 o3)
   | jump {c d f : ℕ} : OpOf (.jump c d f) (.jump c d f)
-  | slot {x first dst o2 : ℕ} : OpOf (.slot x first dst) (.deref x o2 dst .cell)
+  | slot {x first dst o2 : ℕ} : OpOf (.slot x first dst) (.deref x o2 dst)
   | keccak {m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ} {f : KeccakFlags} {ins : Array ℕ} :
       (∀ c : Fin 17, let i := ins.getD c.val 0
         i = m0 ∨ i = m1 ∨ i = m2 ∨ i = m3 ∨ (tail ≤ i ∧ i < tail + 4) ∨ i = b8 ∨
@@ -242,11 +242,11 @@ check's state after it. -/
 theorem opIn_sound {cx : MCx} {cur : Option Atom} {o : LOp} {op : Op}
     (h : opIn cx cur st o = some st') (hop : OpOf o op) (hI : MInv M fp st a)
     (hset : ∀ c k c0 c1 c2, op = .set c k → o = .set c (.const c0 c1 c2) → M (fp + c) = word c0 c1 c2)
-    (hderef : ∀ o1 o2 o3 m, op = .deref o1 o2 o3 m →
+    (hderef : ∀ o1 o2 o3, op = .deref o1 o2 o3 →
       ∃ b < maxCells, (M (fp + o1)).limb 0 * g ^ o2 = g ^ b)
-    (hload : ∀ o1 o2 o3, o = .deref o1 o2 o3 .cell → loadOk cx cur o1 o2 o3 = true →
+    (hload : ∀ o1 o2 o3, o = .deref o1 o2 o3 → loadOk cx cur o1 o2 o3 = true →
       ∀ b, (M (fp + o1)).limb 0 * g ^ o2 = g ^ b → b < maxCells → a.W b ∨ a.W (fp + o3))
-    (hslot : ∀ x first dst o2, o = .slot x first dst → op = .deref x o2 dst .cell →
+    (hslot : ∀ x first dst o2, o = .slot x first dst → op = .deref x o2 dst →
       ∀ b, (M (fp + x)).limb 0 * g ^ o2 = g ^ b → b < maxCells → a.W b)
     (hsolve : ∀ x y z c, o = .mul x y z → cur = some c →
       (solveAtom cx true x y z c = true → M (fp + y) ≠ 0 ∨ a.W (fp + x)) ∧
@@ -302,49 +302,41 @@ theorem opIn_sound {cx : MCx} {cur : Option Atom} {o : LOp} {op : Op}
       · have g1 : Grows a (a.add fun c ↦ c = fp + x ∨ c = fp + y ∨ c = fp + z) := grows_add _ _
         exact ((hI.add g1 (Or.inr (Or.inl rfl))).add (fun _ h => h) (Or.inr (Or.inr (Or.inl rfl)))).add
           (fun _ h => h) (Or.inr (Or.inr (Or.inr rfl)))
-  | @deref o1 o2 o3 m =>
+  | @deref o1 o2 o3 =>
       simp only [opIn] at h
       split at h
       · cases h
       next h1 =>
       simp only [Bool.not_eq_true', Bool.not_eq_false] at h1
-      obtain ⟨b, hb, hbm⟩ := hderef o1 o2 o3 m rfl
+      obtain ⟨b, hb, hbm⟩ := hderef o1 o2 o3 rfl
       have hslot1 : ∀ {a' : Track}, a'.W b → ∀ b', (M (fp + o1)).limb 0 * g ^ o2 = g ^ b' →
           b' < maxCells → a'.W b' := fun hw b' hm hb' => cell_eq hbm hm hb hb' ▸ hw
-      cases m with
-      | cell =>
-          refine ⟨_, ⟨hI.S _ h1, b, hb, hbm, rfl⟩, ?_⟩
-          have g1 := grows_add a fun c ↦ (a.W b ∨ a.W (fp + o3)) ∧ (c = b ∨ c = fp + o3)
-          cases h3 : st.has o3
-          · cases hH : st.hasH o1 o2
-            · cases hL : loadOk cx cur o1 o2 o3
-              · simp only [h3, hH, hL, Bool.false_eq_true, ↓reduceIte, Option.some.injEq] at h
-                subst h
-                exact hI.mono g1
-              · simp only [h3, hH, hL, Bool.false_eq_true, ↓reduceIte, Option.some.injEq] at h
-                subst h
-                have hw := hload o1 o2 o3 rfl hL b hbm hb
-                exact (hI.add g1 (Or.inr ⟨hw, Or.inr rfl⟩)).addH (fun _ h => h)
-                  (hslot1 (Or.inr ⟨hw, Or.inl rfl⟩))
-            · simp only [h3, hH, Bool.false_eq_true, ↓reduceIte, Option.some.injEq] at h
-              subst h
-              exact hI.add g1 (Or.inr ⟨Or.inl (hI.H _ _ hH b hbm hb), Or.inr rfl⟩)
-          · simp only [h3, ↓reduceIte, Option.some.injEq] at h
+      refine ⟨_, ⟨hI.S _ h1, b, hb, hbm, rfl⟩, ?_⟩
+      have g1 := grows_add a fun c ↦ (a.W b ∨ a.W (fp + o3)) ∧ (c = b ∨ c = fp + o3)
+      cases h3 : st.has o3
+      · cases hH : st.hasH o1 o2
+        · cases hL : loadOk cx cur o1 o2 o3
+          · simp only [h3, hH, hL, Bool.false_eq_true, ↓reduceIte, Option.some.injEq] at h
             subst h
-            exact hI.addH g1 (hslot1 (Or.inr ⟨Or.inr (hI.S _ h3), Or.inl rfl⟩))
-      | pc =>
-          cases h
-          exact ⟨_, ⟨hI.S _ h1, b, hb, hbm, rfl⟩, hI.addH (grows_add _ _) (hslot1 (Or.inr rfl))⟩
-      | fp =>
-          cases h
-          exact ⟨_, ⟨hI.S _ h1, b, hb, hbm, rfl⟩, hI.addH (grows_add _ _) (hslot1 (Or.inr rfl))⟩
+            exact hI.mono g1
+          · simp only [h3, hH, hL, Bool.false_eq_true, ↓reduceIte, Option.some.injEq] at h
+            subst h
+            have hw := hload o1 o2 o3 rfl hL b hbm hb
+            exact (hI.add g1 (Or.inr ⟨hw, Or.inr rfl⟩)).addH (fun _ h => h)
+              (hslot1 (Or.inr ⟨hw, Or.inl rfl⟩))
+        · simp only [h3, hH, Bool.false_eq_true, ↓reduceIte, Option.some.injEq] at h
+          subst h
+          exact hI.add g1 (Or.inr ⟨Or.inl (hI.H _ _ hH b hbm hb), Or.inr rfl⟩)
+      · simp only [h3, ↓reduceIte, Option.some.injEq] at h
+        subst h
+        exact hI.addH g1 (hslot1 (Or.inr ⟨Or.inr (hI.S _ h3), Or.inl rfl⟩))
   | jump =>
       obtain ⟨hb, rfl⟩ := need_some h
       simp only [Bool.and_eq_true] at hb
       exact ⟨a, ⟨hI.S _ hb.1.1, hI.S _ hb.1.2, hI.S _ hb.2, hjump _ _ _ rfl, rfl⟩, hI⟩
   | @slot x first dst o2 =>
       obtain ⟨hb, rfl⟩ := need_some h
-      obtain ⟨b, hb', hbm⟩ := hderef x o2 dst .cell rfl
+      obtain ⟨b, hb', hbm⟩ := hderef x o2 dst rfl
       have hw := hslot x first dst o2 rfl rfl b hbm hb'
       exact ⟨_, ⟨hI.S _ hb, b, hb', hbm, rfl⟩,
         hI.add (grows_add _ _) (Or.inr ⟨Or.inl hw, Or.inr rfl⟩)⟩
@@ -419,7 +411,6 @@ inductive HintOf : LHint → LeanVM.Prover.Exec.Hint → Prop
         (.windowsExp v (destOf d) skip start width count)
   | fieldLimbs {v base len : ℕ} : HintOf (.resolved (.fieldLimbs v base len)) (.fieldLimbs v base len)
   | inverse {v dst : ℕ} : HintOf (.resolved (.inverse v dst)) (.inverse v dst)
-  | cellAddress {ptr cell : ℕ} : HintOf (.resolved (.cellAddress ptr cell)) (.cellAddress ptr cell)
 
 theorem grows_alloc (a : Track) (p n : ℕ) : Grows a (a.alloc p n) := fun _ h => Or.inl h
 
@@ -547,10 +538,6 @@ theorem lhintIn_sound {C : LeanVM.Prover.Exec.Ctx} {U : ℕ} {cx : MCx} {fired :
       exact hI.addRun (grows_add _ _) fun k hk => Or.inr ⟨by omega, by omega⟩
   | inverse =>
       obtain ⟨-, rfl⟩ := need_some hr
-      obtain ⟨-, -, -, -, rfl⟩ := hat
-      exact hI.add (grows_add _ _) (Or.inr rfl)
-  | cellAddress =>
-      cases hr
       obtain ⟨-, -, -, -, rfl⟩ := hat
       exact hI.add (grows_add _ _) (Or.inr rfl)
 

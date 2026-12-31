@@ -4,10 +4,10 @@ from sigseed import sig, cell
 
 # `plain_round(fs0, cursor, claim)`: the round's two stream words from the cursor read; it returns the sponge, the
 # cursor two words on, the claim and the challenge
-CONTRACTS = {k: sig(range(5), None, [5, 6, 7, 8],
-                    pre=[cell(0, [(3, 1)]), cell(1, [(3, 1)])],
-                    post=[cell(0, [(3, 1)]), cell(1, [(3, 1)])],
-                    retV=['(6, %s)' % cell(2, [(3, 1)])])
+CONTRACTS = {k: sig(3, 4,
+                    pre=[cell(0, [(4, 1)]), cell(1, [(4, 1)])],
+                    post=[cell(0, [(4, 1)]), cell(1, [(4, 1)])],
+                    retV=['(7, %s)' % cell(2, [(4, 1)])])
              for k in fnrules.names('plain_round')}
 
 # a pointer to the sponge at entry (parameter 0), one to the next sponge returned (return 0)

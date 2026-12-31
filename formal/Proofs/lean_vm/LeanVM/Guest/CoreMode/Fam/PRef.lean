@@ -8,6 +8,7 @@
 
 module
 
+public import LeanVM.Compiler.Frame
 public import LeanVM.Guest.Memory.HonestX
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.CoreMode.Fam.SlotPops
@@ -22,12 +23,12 @@ placement, `main`'s header `hdr`, a tree `T`, and a memory `img`. `PRef.Ok`: `T`
 on some reader (`HonestAt`: valid, placed, its frames' cells consistent), every function's frame has
 its two header words, and `img`, of at most `2^28` words, covers the honest writes (`Covers`), so `T`
 is valid on it (`Covers.valid`) and every frame cell reads back there; a node's parameters are its
-frame's cells from `2`, and a callee's header names its caller's frame, or keeps the caller's at a
+frame's cells from `Compiler.argBase`, and a callee's header names its caller's frame, or keeps the caller's at a
 loop helper's last call; and the offsets into claim tables its nodes pop are whole slots (`SlotQ`).
 
 The families' soundness is stated at the honest instances of such a run (`honestInsts`), so that it
-holds at any placement that provides these facts: the back end's (the compiler's own checks give
-the parameters' cells and the headers) or the reference run's (`Ref.toP`).
+holds at any placement that provides these facts, as the back end's does (`Compiled.Cpl.ref_of_run`:
+the compiler's own checks give the parameters' cells and the headers).
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -64,9 +65,10 @@ structure PRef.Ok (r : PRef) : Prop where
   total : r.T.total r.fs ≤ 2 ^ r.κ
   /-- The memory has at least `2^23` words. -/
   log23 : 23 ≤ r.κ
-  /-- A node's parameters are its frame's cells from `2`. -/
+  /-- A node's parameter `k` is in its frame's cell `Compiler.argBase + k`. -/
   params : ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ f σ bufs kids, I.t = .node f σ bufs kids →
-    ∀ fn, coreProgram.find? f = some fn → ∀ k (hk : k < fn.params.length), (2 + k, σ fn.params[k]) ∈ r.C I
+    ∀ fn, coreProgram.find? f = some fn →
+      ∀ k (hk : k < fn.params.length), (Compiler.argBase + k, σ fn.params[k]) ∈ r.C I
   /-- A callee's header: a loop helper's last call keeps its caller's, another call names its caller's frame. -/
   kidHdr : ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ f σ bufs kids, I.t = .node f σ bufs kids →
     ∀ fn, coreProgram.find? f = some fn → ∀ es vs, walk σ fn.body = .ret es vs → ∀ i c, (calls es)[i]? = some c →
@@ -89,11 +91,11 @@ theorem valid : r.T.Valid coreProgram r.img.read [] [] := by
 theorem fs_pos : ∀ f fn, coreProgram.find? f = some fn → 1 ≤ r.fs f :=
   fun f fn hf ↦ le_trans (by norm_num) (hr.fs2 f fn hf)
 
-/-- **A node's parameter reads back** in its frame's cell `2 + k`. -/
+/-- **A node's parameter reads back** in its frame's cell `Compiler.argBase + k`. -/
 theorem param_read {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {f : FnId} {σ : Val}
     {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn} (hf : coreProgram.find? f = some fn)
     {k : ℕ} (hk : k < fn.params.length) :
-    r.img.read (addressOfIndex I.fp * addressOfIndex (2 + k)) = some (σ fn.params[k]) := by
+    r.img.read (addressOfIndex I.fp * addressOfIndex (Compiler.argBase + k)) = some (σ fn.params[k]) := by
   obtain ⟨rd, hH⟩ := hr.honest
   exact hr.covers.read_C hH.toHonest hI (hr.params I hI f σ bufs kids ht fn hf k hk)
 

@@ -80,7 +80,7 @@ theorem runOp_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} 
   · obtain ⟨rfl, rfl, rfl⟩ := hop; exact xor_complete hs hrd hsm hpc hsz hnext hex hmo
   · obtain ⟨rfl, rfl, rfl⟩ := hop; exact mul_complete hs hrd hsm hpc hsz hnext hex hmo
   · obtain ⟨rfl, rfl⟩ := hop; exact set_complete hs hrd hsm hpc hsz hnext hex
-  · obtain ⟨rfl, rfl, rfl, rfl⟩ := hop; exact deref_complete hs hrd hsm hpc hsz hnext hex hmo
+  · obtain ⟨rfl, rfl, rfl⟩ := hop; exact deref_complete hs hrd hsm hpc hsz hnext hex hmo
   · obtain ⟨rfl, rfl, rfl⟩ := hop; exact jump_complete hs hrd hsm hpc hsz hnext hex hmo
   · obtain ⟨rfl, rfl, l, rfl, hl⟩ := hop
     exact keccak_complete hs hrd hl hsm hpc hsz hnext hex hmo
@@ -244,7 +244,7 @@ def initMem (adv : Advice) (input : PublicInput) : Except Fault Mem :=
 
 /-- The executor's initial state on the memory `m`. -/
 def initSt (C : Ctx) (adv : Advice) (m : Mem) : St :=
-  ⟨m, Dlog.empty.grow (max (C.ops.size + 2) adv.mainFrame), 0, 0, adv.mainFrame, ∅, 0⟩
+  ⟨m, Dlog.empty.grow (max C.ops.size adv.mainFrame), 0, 0, adv.mainFrame, ∅, 0⟩
 
 theorem refRd_img {κ : ℕ} (hκ : κ ≤ 28) (img : MemoryImage κ) : RefRd img.read (refMem img) := by
   intro c v hc h
@@ -329,7 +329,7 @@ theorem execute_complete_inv {prog : LeanIsaProgram} {input : PublicInput} {adv 
     rw [((hf.agree.links p hp).2).get_eq]
   refine ⟨⟨sf.mem.image.1, sf.mem.image.2, sf.steps⟩, ?_, hsf, fun i ↦ ?_, fun op ↦ ?_,
     sf, hinvf, rfl⟩
-  · have ef' : loop C maxSteps ⟨m2, Dlog.empty.grow (max (C.ops.size + 2) adv.mainFrame), 0, 0,
+  · have ef' : loop C maxSteps ⟨m2, Dlog.empty.grow (max C.ops.size adv.mainFrame), 0, 0,
         adv.mainFrame, ∅, 0⟩ = .ok sf := ef
     unfold execute
     rw [hC, ok_bind]

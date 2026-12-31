@@ -2212,8 +2212,7 @@ theorem corr_keccakPhase (cols : Array (Array K))
   have hl' : KeccakGkr.virtOf claims = Claims.laneClaims (evaluations.getD opKeccak ([], [])) := hl
   unfold keccakPhaseProve hKeccakPhase
   dsimp only
-  have h36 : keccakOutputWords = 36 := by decide
-  have h27 : keccakInputWords = 27 := by decide
+  obtain ⟨h36, h27⟩ := Claims.keccakWord_counts
   have hpt : ((EndToEnd.Complete.virtOf claims).headD default).point =
       (evaluations.getD opKeccak ([], [])).1 := by
     rw [hl]; rfl

@@ -91,10 +91,9 @@ theorem term_dispSmall : termPre.all dispSmall = true := by decide +kernel
 /-- The other calls of the terminal name no selector. -/
 theorem term_other_names : ([(none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "zeta_eq_chain"), .n (val% «check_opening_terminal» "s1#0"), .n (val% «check_opening_terminal» "zeta"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "g_bus_mu")], []),
       (none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "chi_eq_chain"), .n (val% «check_opening_terminal» "s3#0"), .n (val% «check_opening_terminal» "chi"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "g_zc_n")], []),
-      (some (.n (val% «check_opening_terminal» "s9#1")), fn_idx% «check_opening_terminal_loop0», [.n (val% «check_opening_terminal» "s9#2"), .n (val% «check_opening_terminal» "g_log_mem"), .n (val% «check_opening_terminal» "pi_chain"), .n (val% «check_opening_terminal» "point1")], []),
       (none, fn_idx% «selector_tables», [.n (val% «check_opening_terminal» "point"), .n (val% «check_opening_terminal» "point1")], [.n (val% «check_opening_terminal» "sel_eq")])] ++
     [(none, fn_idx% «ring_switch_weight», [.n (val% «check_opening_terminal» "z_vals"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "c_table"), .n (val% «check_opening_terminal» "s23#2")], [.n (val% «check_opening_terminal» "s23#0")]),
-      (none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "ood_chain"), .n (val% «check_opening_terminal» "lam_pow@149"), .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")], [])] :
+      (none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "ood_chain"), .n (val% «check_opening_terminal» "lam_out"), .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")], [])] :
         List (Option V × FnId × List V × List V)).all
       (fun t ↦ (List.range 32).all fun κ ↦ t.2.1 != Tables.lName B1.columnSelectorS κ) = true := by
   decide +kernel
@@ -183,7 +182,7 @@ theorem csQ_step (hr : r.Ok) :
       rw [hbody0, VerifySub.termT, holdsList_append, holdsList_append, holdsList_append, VerifySub.termHeadT,
         holdsList_append, holdsList_append] at hb
       simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil] at hb
-      obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hb⟩ := hb
+      obtain ⟨-, -, -, -, -, -, -, -, hb⟩ := hb
       obtain ⟨hkbl, hb⟩ := VerifySub.kbLoads_holds VerifySub.kbLen hb
       simp only [Stmt.HoldsList] at hb
       obtain ⟨-, hb⟩ := hb
@@ -194,7 +193,7 @@ theorem csQ_step (hr : r.Ok) :
       have hT := termQ_all hr I hI _ σI bufsI kidsI hIt rfl _ hfI
       rw [term_fn hfI] at hT
       simp only [VerifySub.termParams, List.map_cons, List.map_nil, TermFront] at hT
-      obtain ⟨lm, hs, -, -, -, hl, h31, hm30, -, -, -, hkbR, -, -, hP, -, hst, hG, -⟩ := hT
+      obtain ⟨lm, hs, -, -, -, hl, h31, hm30, -, -, -, hkbR, -, hP, -, hst, hG, -⟩ := hT
       set KC := Tables.committedKappas (columnKappas lm Tables.guestLogBytecode hs) with hKCdef
       have hKC := Tables.committedKappas_columnKappas lm hs hl
       have hKClen : KC.length = Tables.nCommittedCols := Tables.committedKappas_length _ hP.1

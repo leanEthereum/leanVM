@@ -17,6 +17,7 @@ namespace NativeRustcVmArm.Bus.AccumulateSide
 
 open NativeRustcArm NativeRustcArm.Sym
 open NativeVm.Model NativeRustcVmArm.Ring NativeRustcVm.Bus NativeRustcVm.Layout
+open NativeRustcVm.Bus.AccumulateSide
 
 @[expose] public section
 
@@ -84,10 +85,10 @@ def Tx [Labels] : Nat → UInt64
   | 99 => UInt64.ofBitVec (m0.regs.X4.toBitVec + BitVec.ofNat 64 (8 + 16 * j))
   | 100 => (B.size - j).toUInt64
   | 101 => (gf m0 B j).size.toUInt64
-  | 102 => NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (5 * (blk B j).owner + 4) 0
-  | 103 => NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (5 * (blk B j).owner + 3) 0
+  | 102 => NativeRustcVm.Tables.TableTerms.tablesWords.getD (5 * (blk B j).owner + 4) 0
+  | 103 => NativeRustcVm.Tables.TableTerms.tablesWords.getD (5 * (blk B j).owner + 3) 0
   | 104 => UInt64.ofBitVec (NativeRustcVmArm.rodataAddr .padding + BitVec.ofNat 64 (24 *
-      (NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (5 * (blk B j).owner + 3) 0).toNat))
+      (NativeRustcVm.Tables.TableTerms.tablesWords.getD (5 * (blk B j).owner + 3) 0).toNat))
   | 106 => (pw m0 B j).c0 | 107 => (pw m0 B j).c1
   | 108 => (sp1 SL m0 B j).c0 | 109 => (sp1 SL m0 B j).c1
   | 110 => (ev m0 B j).c0 | 111 => (ev m0 B j).c1

@@ -58,10 +58,8 @@ inductive Def where
   | mul (a b : Nat)
   /-- The word at the pointer in the cell `p` past `off`. -/
   | load (p off : Nat)
-  /-- The frame pointer. -/
-  | fpw
-  /-- The address of the next cell. -/
-  | self
+  /-- The frame's own frame pointer (`selffp`). -/
+  | selfFp
   deriving DecidableEq
 
 /-- A table of numbers: a tree on the low bits of an index divided by 256, each leaf 256 entries packed. -/
@@ -103,11 +101,10 @@ def Tabs.dec (tb : Tabs) (x : Nat) : Option Def :=
     ife (Nat.beq t 0) (some (.mul (Nat.land p 1048575) (Nat.shiftRight p 20)))
     (ife (Nat.beq t 1) (some (.const p 0 0))
     (ife (Nat.beq t 2) (some (.xor (Nat.land p 1048575) (Nat.shiftRight p 20)))
-    (ife (Nat.beq t 3) (some .fpw)
+    (ife (Nat.beq t 3) (some .selfFp)
     (ife (Nat.beq t 4) (some (.load (Nat.land p 1048575) (Nat.shiftRight p 20)))
     (ife (Nat.beq t 5) (natSeqK (tb.wat p) fun w => some (.const (Nat.land w 18446744073709551615)
-        (Nat.land (Nat.shiftRight w 64) 18446744073709551615) (Nat.shiftRight w 128)))
-    (ife (Nat.beq t 6) (some .self) none))))))
+        (Nat.land (Nat.shiftRight w 64) 18446744073709551615) (Nat.shiftRight w 128))) none)))))
 
 /-- The cell `n` has the code of `d`. -/
 def Tabs.has (tb : Tabs) (n : Nat) (d : Def) : Bool :=
@@ -119,16 +116,14 @@ def Tabs.has (tb : Tabs) (n : Nat) (d : Def) : Bool :=
   | .xor a b => Nat.blt a 1048576 &. Nat.beq (tb.at n) (enc 2 a b)
   | .mul a b => Nat.blt a 1048576 &. Nat.beq (tb.at n) (enc 0 a b)
   | .load p off => Nat.blt p 1048576 &. Nat.beq (tb.at n) (enc 4 p off)
-  | .fpw => Nat.beq (tb.at n) 3
-  | .self => Nat.beq (tb.at n) 6
+  | .selfFp => Nat.beq (tb.at n) 3
 
 def Def.eqB : Def → Def → Bool
   | .const a b c, .const x y z => Nat.beq a x &. (Nat.beq b y &. Nat.beq c z)
   | .xor a b, .xor x y => Nat.beq a x &. Nat.beq b y
   | .mul a b, .mul x y => Nat.beq a x &. Nat.beq b y
   | .load a b, .load x y => Nat.beq a x &. Nat.beq b y
-  | .fpw, .fpw => true
-  | .self, .self => true
+  | .selfFp, .selfFp => true
   | _, _ => false
 
 /-- A definition of the cell `n` in the list satisfies `p`. -/
@@ -155,8 +150,8 @@ structure Env where
   tb : Tabs
   size : Nat
   id : FnId
-  nargs : Nat
-  reg : FnId → Bool
+  /-- The function is a loop helper whose frames are reserved in one run. -/
+  reg : Bool
   /-- The jump tables of callees the program is given, each with its first slot. -/
   shared : List (List FnId × Nat)
   /-- Constant parameters of the function, by position, as limbs. -/
@@ -197,8 +192,8 @@ def isDef (e : Env) (st : CSt) (n : Nat) (d : Def) : Bool := (bit st.F n &. e.tb
 
 def isOne (e : Env) (st : CSt) (n : Nat) : Bool := isDef e st n (.const 1 0 0)
 
-/-- The cell holds the frame pointer (`main`, at frame `0`: `1`). -/
-def isFp (e : Env) (st : CSt) (n : Nat) : Bool := isDef e st n .fpw |. (Nat.beq e.id 1 &. isOne e st n)
+/-- The cell holds the frame's own frame pointer (`main`, at frame `0`: `1`). -/
+def isSelfFp (e : Env) (st : CSt) (n : Nat) : Bool := isDef e st n .selfFp |. (Nat.beq e.id 1 &. isOne e st n)
 
 /-! ## Values and their places -/
 
@@ -274,19 +269,10 @@ def isAt (e : Env) (st : CSt) (y x : Nat) : Bool :=
 /-- The cell `x` holds the known value `v`: its place, or a shifted value made a product. -/
 def atCell (e : Env) (st : CSt) (v : V) (x : Nat) : Bool := pl e.P v false fun i y => bit st.K i &. isAt e st y x
 
-/-- `v` is known, its place the cell `n`. -/
-def inCell (e : Env) (st : CSt) (v : V) (n : Nat) : Bool :=
-  pl e.P v false fun i y => bit st.K i &. (isCell y &. Nat.beq y n)
-
 /-- The values are known at these cells. -/
 def atCells (e : Env) (st : CSt) (vs : List V) : List Nat → Bool :=
   List.rec (motive := fun _ => List Nat → Bool) (fun cs => List.isEmpty cs)
     (fun v _ r cs => List.rec (motive := fun _ => Bool) false (fun c cs _ => atCell e st v c &. r cs) cs) vs
-
-/-- The values are known, their places the cells from `c` on. -/
-def atRun (e : Env) (st : CSt) : List V → Nat → Bool
-  | [], _ => true
-  | v :: vs, c => inCell e st v c &. atRun e st vs (Nat.succ c)
 
 /-- The cells `x`, `y` hold `a`, `b`, in some order. -/
 def pair (e : Env) (st : CSt) (a b : V) (x y : Nat) : Bool :=

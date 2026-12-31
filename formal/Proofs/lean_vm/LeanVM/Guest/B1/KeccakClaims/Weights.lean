@@ -10,11 +10,12 @@ public import Spec.Verifier.Lib
 import LeanVM.Protocol.Keccak.Multilinear
 import LeanVM.Protocol.Keccak.Rmfe
 import Mathlib.Data.List.GetD
+import LeanVM.Facts.LayoutNumbers
 
 /-!
 # `keccak_claims`' weights
 
-`keccak_claims(fs0, words, weights)` (`LeanVM/Guest/Program/`) squeezes one challenge `rWord`; place
+`keccak_claims(r_word, words, weights)` (`LeanVM/Guest/Program/`) takes the challenge `rWord`; place
 `p` of `words` and `weights` holds word `p`, the output words then the input words. The guest
 writes `kcPw rWord p` at place `p`, each power the one before times `rWord`, and sums the output words and
 the input words under them (`kcOut`, `kcIn`).
@@ -43,14 +44,14 @@ def kcSum : List E → E
   | [] => 0
   | a :: as => as.foldl (· + ·) a
 
-/-- The output words' sum (places `0 … 35`): the first word, its weight `1`, then each word times
+/-- The output words' sum (the first `keccakOutputWords` places): the first word, its weight `1`, then each word times
 its weight. -/
 def kcOut (rWord : E) (xs : List E) : E :=
-  kcSum (xs.getD 0 0 :: (List.range' 1 35).map fun p ↦ kcPw rWord p * xs.getD p 0)
+  kcSum (xs.getD 0 0 :: (List.range' 1 lit% (keccakOutputWords - 1)).map fun p ↦ kcPw rWord p * xs.getD p 0)
 
-/-- The input words' sum (places `36 … 62`): each word times its weight. -/
+/-- The input words' sum (the `keccakInputWords` places after them): each word times its weight. -/
 def kcIn (rWord : E) (xs : List E) : E :=
-  kcSum ((List.range' 36 27).map fun p ↦ kcPw rWord p * xs.getD p 0)
+  kcSum ((List.range' lit% keccakOutputWords lit% keccakInputWords).map fun p ↦ kcPw rWord p * xs.getD p 0)
 
 /-! ## The weights -/
 
@@ -100,15 +101,16 @@ theorem kcOut_eq (rWord : E) {outs ins : List E} (ho : outs.length = keccakOutpu
       dot ((powers rWord (keccakOutputWords + keccakInputWords)).take keccakOutputWords) outs := by
   have hl : ((powers rWord (keccakOutputWords + keccakInputWords)).take keccakOutputWords).length =
       keccakOutputWords := by rw [List.length_take, kcPowers_length]; rfl
-  have hO : keccakOutputWords = 36 := rfl
-  have hI : keccakInputWords = 27 := rfl
-  have hw : ∀ j < 36, ((powers rWord (keccakOutputWords + keccakInputWords)).take keccakOutputWords).getD j 0 =
-      rWord ^ j := fun j hj ↦ by
+  have hO : keccakOutputWords = lit% keccakOutputWords := rfl
+  have hI : keccakInputWords = lit% keccakInputWords := rfl
+  have hw : ∀ j < lit% keccakOutputWords,
+      ((powers rWord (keccakOutputWords + keccakInputWords)).take keccakOutputWords).getD j 0 =
+        rWord ^ j := fun j hj ↦ by
     rw [getD_take_lt _ (by exact hj), powers_getD rWord (by omega)]
-  have hx : ∀ j < 36, (outs ++ ins).getD j 0 = outs.getD j 0 := fun j hj ↦
+  have hx : ∀ j < lit% keccakOutputWords, (outs ++ ins).getD j 0 = outs.getD j 0 := fun j hj ↦
     List.getD_append _ _ _ _ (by rw [ho]; exact hj)
   rw [dot_eq _ _ (hl.trans ho.symm), hl]
-  change _ = ∑ j ∈ range (35 + 1), _
+  change _ = ∑ j ∈ range (lit% (keccakOutputWords - 1) + 1), _
   rw [sum_range_succ', kcOut, kcSum_eq, List.sum_cons, sum_range', add_comm]
   refine congrArg₂ (· + ·) (sum_congr rfl fun i hi ↦ ?_) ?_
   · have := mem_range.mp hi
@@ -121,8 +123,8 @@ theorem kcIn_eq (rWord : E) {outs ins : List E} (ho : outs.length = keccakOutput
     (hi : ins.length = keccakInputWords) :
     kcIn rWord (outs ++ ins) =
       dot ((powers rWord (keccakOutputWords + keccakInputWords)).drop keccakOutputWords) ins := by
-  have hO : keccakOutputWords = 36 := rfl
-  have hI : keccakInputWords = 27 := rfl
+  have hO : keccakOutputWords = lit% keccakOutputWords := rfl
+  have hI : keccakInputWords = lit% keccakInputWords := rfl
   have hl : ((powers rWord (keccakOutputWords + keccakInputWords)).drop keccakOutputWords).length =
       keccakInputWords := by rw [List.length_drop, kcPowers_length]; rfl
   rw [dot_eq _ _ (hl.trans hi.symm), hl, kcIn, kcSum_eq, sum_range']

@@ -52,8 +52,8 @@ back and is computable; `setRowOf_refines` and `set_exec_complete` are the `XOR`
 
 ## Wrong readings excluded
 
-* The immediate's three limbs are bytecode coordinates `4, 5, 6` of the entry, the slots `DEREF`
-  uses for `o₂, o₃, f_pc`; coordinate `7`, `DEREF`'s `f_fp`, is a spare zero (`entry`).
+* The immediate's three limbs are bytecode coordinates `4, 5, 6` of the entry, the first two
+  the slots `DEREF` uses for `o₂, o₃`; coordinate `7` is a spare zero (`entry`).
 * The word read at `fp·o` is the immediate itself, all three limbs: a row whose cell holds any
   other word fails `SetRefines` (the mutated row in the tests). A row whose immediate is not the
   program's at its counter is the bus's to reject (`Soundness.BytecodeChannel`), as it is for
@@ -97,21 +97,9 @@ fall-through `(g·pc, fp)`. -/
 theorem set_refines_iff {κ : ℕ} (mem : MemoryImage κ) (r : SetRow K) (next : Registers K) :
     SetRefines mem r next ↔
       mem.read (r.fp * r.o) = some (E.ofLimbs r.k[0] r.k[1] r.k[2]) ∧
-        next = Registers.next ⟨r.pc, r.fp⟩ := by
-  constructor
-  · rintro ⟨hexec⟩
-    simp only [execute, executeWith, Option.bind_eq_bind] at hexec
-    cases hc : mem.read (r.fp * r.o) with
-    | none => rw [hc] at hexec; exact absurd hexec (by simp)
-    | some c =>
-      rw [hc, Option.bind_some, guard_bind_eq_some_iff] at hexec
-      obtain ⟨rfl, h⟩ := hexec
-      simp only [Option.pure_def, Option.some.injEq] at h
-      exact ⟨rfl, h.symm⟩
-  · rintro ⟨hk, rfl⟩
-    refine ⟨?_⟩
-    simp only [execute, executeWith, hk, Option.bind_eq_bind, Option.bind_some, guard_bind_eq_some_iff,
-      Option.pure_def, true_and]
+        next = Registers.next ⟨r.pc, r.fp⟩ :=
+  ⟨fun ⟨h⟩ ↦ (readEq_eq_some_iff (r := ⟨r.pc, r.fp⟩) _ _ next).mp h,
+    fun h ↦ ⟨(readEq_eq_some_iff (r := ⟨r.pc, r.fp⟩) _ _ next).mpr h⟩⟩
 
 /-! ## The adapter to the prover data -/
 

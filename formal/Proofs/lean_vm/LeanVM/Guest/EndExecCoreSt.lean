@@ -17,11 +17,11 @@ import Clean.Circuit.Explicit
 # The stream-cursor family, sound
 
 At an honest instance of a stream-cursor loop (`stK`, each its function's own, `FnReg.stLoops`) its header names its
-caller's frame `a`, whose cell `D` holds the proof stream, and the cursor the body loads from its record is `M (a +
-D)·g^q` with room for an iteration's words (`EndExec.StOk`, proved by the loop's function); with its ghost words that
-stream and the frame's address (`setG σ [M (a + D), g^a]`), each read of the family (`stSub`) lies in the stream, `q + c
-< 4096` (`stSub_holds`; `st_inst`, `EndExecCore`). `stK_mlK`, `cmK_mlK`, `cmK_stK`: the ghost families' functions are
-distinct, by their registries.
+caller's frame `a`, whose parameter `D` (its cell `argBase + D`) is the proof stream, and the cursor the body loads from its
+record is `M (a + (argBase + D))·g^q` with room for an iteration's words (`EndExec.StLoopOk`, proved by the loop's function);
+with its ghost word that stream (`setG σ [M (a + (argBase + D))]`), each read of the family (`stSub`) lies in the stream,
+`q + c < 4096` (`stSub_holds`; `st_inst`, `EndExecCore`). `stK_mlK`, `cmK_mlK`, `cmK_stK`: the ghost families'
+functions are distinct, by their registries.
 -/
 
 namespace LeanVM.Guest.EndExec

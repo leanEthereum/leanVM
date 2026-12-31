@@ -57,7 +57,7 @@ channel's `Guarantees`: `MemPull` states the whole lookup fact, `MemoryImage.rea
 named by the prover data, since the image is committed and lives nowhere else; `BytecodePull`
 states only that the pulled entry decodes, through `decode`, to an instruction, a static fact
 about the tuple that names no program (the paragraph on the program below), which is all a table
-needs (`DEREF`'s flag pair must be a store mode's) and which `Soundness.BytecodeChannel` derives
+needs (`KECCAK`'s flag word must be a valid combination's) and which `Soundness.BytecodeChannel` derives
 from the lookup theorem together with the strong fact, that the entry is the program's at the
 pulled counter. The state pull carries no guarantee: a pulled state need not be reachable, since a
 balanced witness may hold closed walks disjoint from the run, and what the state channel yields is
@@ -125,11 +125,10 @@ blocks" itself (§8.6, Bus 4).
 * A table whose row count is not a power of two within its cap is silently truncated by
   `imageOf` (a three-row store yields a one-bit image, tests) and is not `WellShapedData`; the
   empty store is not either, since its image still has one word.
-* The bytecode guarantee is not `True`: `DEREF`'s constraints are defined at the flag pair
-  `(1, 1)`, which is no store mode's (`tables.rs`), so its soundness needs the pulled
-  entry to decode; that every entry on the bus does is a fact about the public program
-  (`decode_entry` on the block's rows), and `Soundness.BytecodeChannel` derives it (tests: the
-  pair `(1, 1)` is rejected at every counter).
+* The bytecode guarantee is not `True`: `KECCAK`'s gates are defined at a flag word that is
+  no valid combination's (`tables.rs`), so its soundness needs the pulled entry to decode
+  (`keccak_flags_of_decode`); that every entry on the bus does is a fact about the public
+  program (`decode_entry` on the block's rows), and `Soundness.BytecodeChannel` derives it.
 * The bytecode guarantee names no program: neither one read off the prover data, which the
   prover chooses, nor a parameter, which would put the program into every
   table's type. `BytecodePull.Guarantees` is the same proposition on every data
@@ -225,8 +224,8 @@ def MemPush : Channel K MemMsg where
   Guarantees _ _ := True
 
 /-- The bytecode pull, separator `g^2`: the pulled entry decodes to an instruction (`decode`). A
-static fact about the tuple alone, naming no program and reading no data: it is what the `DEREF`
-table needs (a flag pair that is no store mode decodes to nothing) and what every entry of the
+static fact about the tuple alone, naming no program and reading no data: it is what the `KECCAK`
+table needs (a flag word that is no valid combination's decodes to nothing) and what every entry of the
 public program satisfies (`decode_entry`). That the entry is the program's at the pulled counter
 is `Soundness.BytecodeChannel`'s, specification Theorem 6.4 on the bytecode pair from the
 block's rows (`BytecodeRowsAreTheProgram`); the module docstring says why neither a program

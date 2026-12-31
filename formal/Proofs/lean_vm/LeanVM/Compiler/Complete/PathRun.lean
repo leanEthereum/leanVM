@@ -90,14 +90,14 @@ def ArW (xv : V) (pas : List (List PStmt)) : Prop :=
 variable {prog Γ₀ L fp σ hdr FS Ag cl KR}
 
 /-- A straight-line instruction on frame words holds on the memory. -/
-theorem hw_at (hA : Ag κ L) {pc : ℕ} {o : LOp} (h : HW Γ₀ fp Ag pc o) :
-    Holds L pc (addressOfIndex fp) ((onL Γ₀ L).R o) :=
+theorem hw_at (hA : Ag κ L) {o : LOp} (h : HW Γ₀ fp Ag o) :
+    Holds L (addressOfIndex fp) ((onL Γ₀ L).R o) :=
   h κ L hA
 
 /-- Straight-line instructions on frame words hold on the memory. -/
-theorem segW_at (hA : Ag κ L) {ops : List LOp} {pos : ℕ} (h : SegW Γ₀ fp Ag ops pos) :
-    SegHolds (onL Γ₀ L) (addressOfIndex fp) ops pos :=
-  fun i hi => h i hi κ L hA
+theorem segW_at (hA : Ag κ L) {ops : List LOp} (h : SegW Γ₀ fp Ag ops) :
+    SegHolds (onL Γ₀ L) (addressOfIndex fp) ops :=
+  fun o ho => h o ho κ L hA
 
 theorem idx_mul (a b : ℕ) : addressOfIndex a * addressOfIndex b = addressOfIndex (a + b) := by
   simp [Parameters.addressOfIndex, pow_add]
@@ -135,23 +135,11 @@ theorem op_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint) (o :
   cases o
   case jump oc od of =>
     simp only [wS] at hw
-    simp only [cplS, OpSem, FpSem, true_and]
+    simp only [cplS, OpSem]
     exact jw_at hx.ag hw (hn _ _ _ hK) (fun d f => hj _ _ d f hK)
-  case deref p off d mode =>
-    cases mode
-    case fp =>
-      simp only [wS, FpW] at hw
-      simp only [cplS, OpSem, FpSem]
-      refine ⟨?_, hw.1 κ L hx.ag, hn _ _ _ hK hw.2.2⟩
-      simp only [onL, idx_mul]
-      exact hw.2.1 κ L hx.ag
-    all_goals
-      simp only [wS] at hw
-      simp only [cplS, OpSem, FpSem, true_and]
-      exact ⟨hw.1 κ L hx.ag, hn _ _ _ hK hw.2⟩
   all_goals
     simp only [wS] at hw
-    simp only [cplS, OpSem, FpSem, true_and]
+    simp only [cplS, OpSem]
     exact ⟨hw.1 κ L hx.ag, hn _ _ _ hK hw.2⟩
 
 /-- **The empty block.** -/
@@ -173,10 +161,10 @@ theorem cons_w {s : PStmt} {ss : List PStmt} (hs : SW prog Γ₀ L fp σ hdr FS 
   | cons _ _ => exact h.elim
 
 /-- **An `ite`.** -/
-theorem ite_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) {h : List LHint} {c bdest sfp : Cell}
+theorem ite_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) {h : List LHint} {c bdest : Cell}
     {zero nonzero : List PStmt} {hasElse : Bool} {edest one : Cell}
     (hz : LW prog Γ₀ L fp σ hdr FS Ag cl KR zero) (hnz : LW prog Γ₀ L fp σ hdr FS Ag cl KR nonzero) :
-    SW prog Γ₀ L fp σ hdr FS Ag cl KR (.ite h c bdest sfp zero hasElse edest one nonzero) := by
+    SW prog Γ₀ L fp σ hdr FS Ag cl KR (.ite h c bdest zero hasElse edest one nonzero) := by
   intro cs pos ks kids next next' kj kj' kret khalt hK hn hj hw
   rcases hcs : ctrlSplit cs with _ | ⟨s, rest⟩
   · simp [wS, hcs] at hw
@@ -230,20 +218,12 @@ theorem call_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint) (c
   obtain ⟨hkf, hpre, hjw⟩ := hw
   refine ⟨by simp only [onL, idx_mul]; exact hkf κ L hx.ag, segW_at hx.ag hpre, jw_at hx.ag hjw
     (fun ⟨h0, hr, hnx⟩ => ⟨h0, segW_at hx.ag hr, hn _ _ _ hK' hnx⟩)
-    (fun d f ⟨ht, hrest⟩ => ⟨ht, ?_⟩)⟩
-  cases htl : c.tail
-  · simp only [htl, Bool.false_eq_true, ↓reduceIte] at hrest ⊢
-    obtain ⟨hcw, hr, hnx⟩ := hrest
-    obtain ⟨ck', kids'', he, -, hd, hf, r, hrun, rfl⟩ := callee_ret hx hK hcw
-    cases he
-    refine ⟨hd, hf, _, hrun, ?_, segW_at hx.ag hr, hn _ _ _ hK' hnx⟩
-    simp only [tgt_limb, limb_ofK]
-    rfl
-  · simp only [htl, ↓reduceIte] at hrest ⊢
-    obtain ⟨hcw, hk⟩ := hrest
-    obtain ⟨ck', kids'', he, -, hd, hf, r, hrun, rfl⟩ := callee_ret hx hK hcw
-    cases he
-    exact ⟨hd, hf, _, hrun, hx.ret, hk⟩
+    (fun d f ⟨ht, hcw, hr, hnx⟩ => ?_)⟩
+  obtain ⟨ck', kids'', he, -, hd, hf, r, hrun, rfl⟩ := callee_ret hx hK hcw
+  cases he
+  refine ⟨ht, hd, hf, _, hrun, ?_, segW_at hx.ag hr, hn _ _ _ hK' hnx⟩
+  simp only [tgt_limb, limb_ofK]
+  rfl
 
 /-- **A loop helper's closing call.** -/
 theorem loopNext_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint) (callee : FnId)
@@ -267,9 +247,9 @@ theorem loopNext_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint
 
 /-- **A fused `match` of calls.** -/
 theorem dispatch_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint)
-    (callees : List FnId) (nfp joinCell x entry one : Cell) (first : ℕ) (args rets : List Cell) :
+    (callees : List FnId) (nfp back x entry one : Cell) (first : ℕ) (args rets : List Cell) :
     SW prog Γ₀ L fp σ hdr FS Ag cl KR
-      (.dispatch h callees nfp joinCell x entry one first args rets) := by
+      (.dispatch h callees nfp back x entry one first args rets) := by
   intro cs pos ks kids next next' kj kj' kret khalt hK hn hj hw
   rcases hcs : ctrlSplit cs with _ | ⟨s, rest⟩
   · simp [wS, hcs] at hw
@@ -333,9 +313,9 @@ theorem stagesCons_w {st : List (List PStmt)} {sts : List (List (List PStmt))}
 
 /-- **A chain of `match`es.** -/
 theorem chain_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) {h : List LHint}
-    {join x entry one sfp : Cell} {firsts : List ℕ} {stages : List (List (List PStmt))}
+    {join x entry one : Cell} {firsts : List ℕ} {stages : List (List (List PStmt))}
     (hst : StW prog Γ₀ L fp σ hdr FS Ag cl KR stages) :
-    SW prog Γ₀ L fp σ hdr FS Ag cl KR (.chain h join x entry one sfp firsts stages) := by
+    SW prog Γ₀ L fp σ hdr FS Ag cl KR (.chain h join x entry one firsts stages) := by
   intro cs pos ks kids next next' kj kj' kret khalt hK hn hj hw
   rcases hcs : ctrlSplit cs with _ | ⟨s, rest⟩
   · simp [wS, hcs] at hw
@@ -352,13 +332,13 @@ mutual
 theorem stmt_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) :
     ∀ s : PStmt, SW prog Γ₀ L fp σ hdr FS Ag cl KR s
   | .op h o => op_w hx h o
-  | .ite _ _ _ _ zero _ _ _ nonzero => ite_w hx (block_w hx zero) (block_w hx nonzero)
-  | .chain _ _ _ _ _ _ _ stages => chain_w hx (stages_w hx stages)
+  | .ite _ _ _ zero _ _ _ nonzero => ite_w hx (block_w hx zero) (block_w hx nonzero)
+  | .chain _ _ _ _ _ _ stages => chain_w hx (stages_w hx stages)
   | .call h c => call_w hx h c
   | .loopNext h callee nfp entry oc one args consts =>
       loopNext_w hx h callee nfp entry oc one args consts
-  | .dispatch h callees nfp joinCell x entry one first args rets =>
-      dispatch_w hx h callees nfp joinCell x entry one first args rets
+  | .dispatch h callees nfp back x entry one first args rets =>
+      dispatch_w hx h callees nfp back x entry one first args rets
   | .ret h one => ret_w hx h one
   | .halt h one dest => halt_w hx h one dest
 

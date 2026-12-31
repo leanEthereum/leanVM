@@ -101,7 +101,7 @@ theorem kidRead_valid {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntrie
     {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀)
     (hD : End.DecoderObligations) {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t) {c : ℕ} :
-    let d' := replayR guestProgram t.memory genPows t.stepCount
+    let d' := replayR guestProgram t.memory t.stepCount
       (tablesR d t.logMemorySize guestProgram) Registers.initial
     c < gLogR d' dl₀ (mw cellTabs d' t.memory (val% «main» "meta[9]")) →
     let r := vsPiR cellTabs whirTabs d' t.memory dl₀
