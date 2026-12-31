@@ -46,13 +46,10 @@ def withFirst (pf : Placed) (s : PStmt) : Placed := { pf with fn := { pf.fn with
 /-- The call sites of `pf` that reserve a run of frames: their callees are loop helpers. -/
 def runSites (pf : Placed) : List CallSite := (Complete.callSites pf.fn.body).filter (·.loop.isSome)
 
--- A call of a loop helper that reserves one frame, no run, is rejected.
+-- A call of a loop helper that reserves one frame, no run, is rejected, and so is a fused dispatch into a loop helper.
 #guard programs.all fun t => (placed t).all fun (tf, pf, _) => (runSites pf).all fun cs =>
-  !Complete.loopB (loops t) tf (withFirst pf (.call [] { cs with loop := none }))
-
--- A fused dispatch into a loop helper is rejected.
-#guard programs.all fun t => (placed t).all fun (tf, pf, _) => (runSites pf).all fun cs =>
-  !Complete.loopB (loops t) tf (withFirst pf (.dispatch [] [cs.callee] 0 0 0 0 0 0 0 [] []))
+  !Complete.loopB (loops t) tf (withFirst pf (.call [] { cs with loop := none })) &&
+    !Complete.loopB (loops t) tf (withFirst pf (.dispatch [] [cs.callee] 0 0 0 0 0 0 0 [] []))
 
 /-- A conditional call of each callee of a loop count of `pf`, its guard no sum of its start and
 its end. -/
