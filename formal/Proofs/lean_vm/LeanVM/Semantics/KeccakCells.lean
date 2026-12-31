@@ -123,30 +123,33 @@ theorem wordOf_byteWindows (S : KeccakState) {a b : ℕ} (hab : a < b) (h8 : b �
   apply eq_of_bytes
   intro j hj
   rw [byteOf_limbOfBytes _ _ _ hj, K.lane_ofLane, byteWindows]
-  dsimp only
   have first := byteOf_window (Keccak.lane S (a / 8)) (f := a % 8)
     (n := min ((a / 8 + 1) * 8) b - a) (t := 0) (by omega) (by omega) (by omega) hj
-  split_ifs with hs hjb hjb
-  all_goals simp only [wordOf, List.foldl_cons, List.foldl_nil, byteOf_xor, byteOf_zero,
-    UInt8.zero_xor]
-  all_goals simp only [Nat.mul_zero] at first
-  all_goals rw [first]
-  1, 2 =>
-    have second := byteOf_window (Keccak.lane S (min ((a / 8 + 1) * 8) b / 8)) (f := 0)
+  simp only [Nat.mul_zero] at first
+  by_cases hs : min ((a / 8 + 1) * 8) b < b
+  · have second := byteOf_window (Keccak.lane S (min ((a / 8 + 1) * 8) b / 8)) (f := 0)
       (n := b - min ((a / 8 + 1) * 8) b) (t := min ((a / 8 + 1) * 8) b - a) (by omega) (by omega)
       (by omega) hj
     simp only [Nat.mul_zero] at second
-    rw [second]
-  · rw [getD_stateBytes _ (by omega)]
-    by_cases h : j < min ((a / 8 + 1) * 8) b - a
-    · rw [ite_eq_left (by omega), ite_eq_right (by omega), UInt8.xor_zero]
-      congr 2 <;> omega
-    · rw [ite_eq_right (by omega), ite_eq_left (by omega), UInt8.zero_xor]
-      congr 2 <;> omega
-  · rw [ite_eq_right (by omega), ite_eq_right (by omega), UInt8.xor_zero]
-  · rw [getD_stateBytes _ (by omega), ite_eq_left (by omega)]
-    congr 2 <;> omega
-  · rw [ite_eq_right (by omega)]
+    simp only [hs, ↓reduceIte, wordOf, List.foldl_cons, List.foldl_nil, byteOf_xor, byteOf_zero,
+      UInt8.zero_xor]
+    rw [first, second]
+    by_cases hjb : a + j < b
+    · rw [ite_eq_left hjb, getD_stateBytes _ (by omega)]
+      by_cases h : j < min ((a / 8 + 1) * 8) b - a
+      · rw [ite_eq_left (by omega), ite_eq_right (by omega), UInt8.xor_zero,
+          show (a + j) / 8 = a / 8 by omega, show (a + j) % 8 = a % 8 + (j - 0) by omega]
+      · rw [ite_eq_right (by omega), ite_eq_left (by omega), UInt8.zero_xor,
+          show (a + j) / 8 = min ((a / 8 + 1) * 8) b / 8 by omega,
+          show (a + j) % 8 = 0 + (j - (min ((a / 8 + 1) * 8) b - a)) by omega]
+    · rw [ite_eq_right hjb, ite_eq_right (by omega), ite_eq_right (by omega), UInt8.xor_zero]
+  · simp only [hs, ↓reduceIte, wordOf, List.foldl_cons, List.foldl_nil, byteOf_xor, byteOf_zero,
+      UInt8.zero_xor]
+    rw [first]
+    by_cases hjb : a + j < b
+    · rw [ite_eq_left hjb, getD_stateBytes _ (by omega), ite_eq_left (by omega),
+        show (a + j) / 8 = a / 8 by omega, show (a + j) % 8 = a % 8 + (j - 0) by omega]
+    · rw [ite_eq_right hjb, ite_eq_right (by omega)]
 
 /-- `x^(8s)` times a word whose top `s` bytes are zero is the word moved up `s` bytes. -/
 private theorem gpow_mul_ofLane {w : UInt64} {s : ℕ} (hs : s < 8)
@@ -206,6 +209,13 @@ theorem limbOfBytes_min (bytes : List UInt8) (a b : ℕ) :
   by_cases h : a + k < b
   · rw [ite_eq_left (by omega), ite_eq_left h, show min a b = a by omega]
   · rw [ite_eq_right (by omega), ite_eq_right h]
+
+/-- The word that holds `[a, b)`, limb by limb. -/
+private theorem wordOfBytes_eq (bytes : List UInt8) (a b : ℕ) :
+    wordOfBytes bytes a b = E.ofLimbs (limbOfBytes bytes (min a b) (min (a + 8) b))
+      (limbOfBytes bytes (min (a + 8) b) (min (a + 8 + 8) b))
+      (limbOfBytes bytes (min (a + 16) b) (min (a + 16 + 8) b)) := by
+  rw [limbOfBytes_min, limbOfBytes_min, limbOfBytes_min, wordOfBytes]
 
 /-! ## The table's words -/
 
@@ -267,7 +277,8 @@ theorem runWordK_run (L : KeccakState) (F : K) {r : ℕ × ℕ} (hr : r ∈ inpu
   congr 1
   unfold wordOf
   refine List.foldl_ext _ _ _ fun acc w hw ↦ ?_
-  rw [ite_eq_right (by rw [flagSlot_eq]; have := hs w hw; omega)]
+  dsimp only
+  rw [ite_eq_right (show ¬ w.slot = flagSlot by rw [flagSlot_eq]; have := hs w hw; omega)]
 
 /-! ## A limb is a sum of columns -/
 
@@ -298,18 +309,21 @@ private theorem limbColumns_sum (S : KeccakState) (col : ℕ → K) {lanesAt run
     have := limbOfBytes_lane S (l := a / 8) (by omega)
     rw [show 8 * (a / 8) = a by omega] at this
     simp [hl (a / 8) (by omega), this]
-  · simp only [Covered, Bool.or_eq_true, decide_eq_true_eq, h0, Bool.and_eq_true, hlane,
-      false_or] at hc
+  · have hc' : (match runs.find? fun run ↦ run.1 = a ∧ run.2 ≤ b with
+        | none => false
+        | some (_, m) => a ≤ m && (m = b || (m < b && runs.contains (m, b)))) = true := by
+      simpa [Covered, h0, hlane] using hc
     cases hf : runs.find? fun run ↦ run.1 = a ∧ run.2 ≤ b with
-    | none => simp [hf] at hc
+    | none => rw [hf] at hc'; cases hc'
     | some r =>
       obtain ⟨a', m⟩ := r
       have hmem := List.mem_of_find?_eq_some hf
       have hp := List.find?_some hf
       simp only [decide_eq_true_eq] at hp
       obtain ⟨rfl, -⟩ := hp
-      simp only [hf, Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true, List.contains_iff_mem] at hc
-      obtain ⟨ham, rfl | ⟨hmb, hmem'⟩⟩ := hc
+      simp only [hf, Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true,
+        List.contains_iff_mem] at hc'
+      obtain ⟨ham, rfl | ⟨hmb, hmem'⟩⟩ := hc'
       · simp [hr _ hmem]
       · dsimp only
         rw [ite_eq_left hmb]
@@ -384,8 +398,8 @@ theorem rowCells_limb (read : KeccakLayout) (L : KeccakState) (fill : K) {c : Fi
 /-- The bytes that the message words hold, word by word and limb by limb: byte `j` of limb `i` of
 word `c`. -/
 private def heldBytes (l : KeccakLayout) : List (Fin 9 × Fin 3 × ℕ) :=
-  (List.finRange 9).flatMap fun c ↦ (List.finRange 3).flatMap fun i ↦
-    match l.limb c i with
+  (List.finRange 9).flatMap fun (c : Fin 9) ↦ (List.finRange 3).flatMap fun (i : Fin 3) ↦
+    match l.limb c.val i.val with
     | some (a, b) => (List.range (b - a)).map (c, i, ·)
     | none => []
 
@@ -468,10 +482,10 @@ private theorem holds_iff (l : KeccakLayout) (words : Fin 9 → E) :
   | none => simp
   | some r =>
     obtain ⟨a, b⟩ := r
-    simp only [Option.some.injEq, Prod.mk.injEq, and_imp, forall_eq', K.toBytes, wordBytes_eq_map]
+    simp only [Option.some.injEq, Prod.mk.injEq, and_imp, K.toBytes, wordBytes_eq_map]
     rw [← List.map_drop, List.all_map, List.all_eq_true]
     constructor
-    · intro hz k hk hb
+    · rintro hz _ _ rfl rfl k hk hb
       have := hz k (by
         rw [List.range_eq_range', List.drop_range', List.mem_range'_1]; omega)
       simpa using this
@@ -499,19 +513,27 @@ private theorem keccakInput_eq_some_iff (read : KeccakLayout) (cells : Fin 13 �
   constructor
   · rintro rfl
     refine ⟨fun l hl ↦ by rw [lane_ofFn _ (by omega), ite_eq_left hl], fun k ↦ ?_⟩
-    fin_cases k <;> exact ⟨lane_ofFn _ (by decide), lane_ofFn _ (by decide)⟩
+    rw [lane_ofFn _ (show 17 + 2 * k.val < 25 by omega),
+      lane_ofFn _ (show 18 + 2 * k.val < 25 by omega)]
+    fin_cases k <;> exact ⟨rfl, rfl⟩
   · rintro ⟨h1, h2⟩
     refine state_ext fun l hl ↦ ?_
     rw [lane_ofFn _ hl]
-    split_ifs with h
-    · exact (h1 l h).symm
-    · dsimp only at h
-      obtain ⟨a0, b0⟩ := h2 0
-      obtain ⟨a1, b1⟩ := h2 1
-      obtain ⟨a2, b2⟩ := h2 2
-      obtain ⟨a3, b3⟩ := h2 3
-      interval_cases l
-      exacts [a0.symm, b0.symm, a1.symm, b1.symm, a2.symm, b2.symm, a3.symm, b3.symm]
+    by_cases h : l < 17
+    · rw [ite_eq_left h]
+      exact (h1 l h).symm
+    · rw [ite_eq_right h]
+      dsimp only
+      obtain ⟨h0, h1⟩ := h2 (Fin.ofNat 4 ((l - 17) / 2))
+      have hk : (Fin.ofNat 4 ((l - 17) / 2)).val = (l - 17) / 2 := Nat.mod_eq_of_lt (by omega)
+      rw [hk] at h0 h1
+      split_ifs with hodd
+      · rw [← h0]
+        congr 1
+        omega
+      · rw [← h1]
+        congr 1
+        omega
 
 /-- **The input a row's words form is its lanes**: `keccakInput` of the words a row with lanes `L`
 reads in a layout (`rowCells`) is `L`. -/
@@ -592,14 +614,13 @@ theorem keccakWritten_getD (write : KeccakWrite) (S : KeccakState) {k : ℕ} (hk
     · rw [List.getD_append _ _ _ _ (by simpa using h), List.getD_eq_getElem _ _ (by simpa using h),
         List.getElem_map, List.getElem_range, KeccakLayout.word]
       dsimp only
-      congr 1 <;> cases out.layout.limb k _ <;> rfl
+      congr 1
     · rw [List.getD_append_right _ _ _ _ (by simp; omega),
         List.getD_eq_getElem _ _ (by simp; omega)]
       simp
   all_goals
     simp only [KeccakWrite.words] at hk
-    interval_cases k <;>
-      simp [keccakWritten, writeCell, writtenLimb, wordOfBytes, runLimb, limbOfBytes_min]
+    interval_cases k <;> exact wordOfBytes_eq _ _ _
 
 /-! ## Reading the words -/
 
