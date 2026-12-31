@@ -75,7 +75,7 @@ end LeanVM.Guest.B1.VerifySub
   `s`, `s` times it);
 * `sel_value`: committed column `c`'s selector is `selProd` of its offset's bits above its size,
   the offset a multiple of `2^κ`;
-* the sizes of `columnKappas` (`kappas_small`, `kappas_keccak`, `committedKappas_small`).
+* the sizes of `columnKappas` (`kappas_small`, `committedKappas_small`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -149,19 +149,6 @@ theorem six_of_length {hs : List ℕ} (hl : hs.length = Tables.nPlaceTables) :
     ∃ h0 h1 h2 h3 h4 h5, hs = [h0, h1, h2, h3, h4, h5] := by
   match hs, hl with
   | [h0, h1, h2, h3, h4, h5], _ => exact ⟨h0, h1, h2, h3, h4, h5, rfl⟩
-
-/-- `KECCAK`'s columns (global, from `keccakBase`) have its log-height. -/
-theorem kappas_keccak {lm lb : ℕ} {hs : List ℕ} (hl : hs.length = Tables.nPlaceTables) {g : ℕ}
-    (h1 : lit% keccakBase ≤ g) (h2 : g < lit% Tables.nGlobalCols) :
-    (columnKappas lm lb hs).getD g 0 = hs.getD 5 0 := by
-  obtain ⟨a0, a1, a2, a3, a4, a5, rfl⟩ := six_of_length hl
-  rw [columnKappas_eq, List.getD_eq_getElem?_getD,
-    List.getElem?_append_right (by simp only [List.length_append, List.length_cons,
-      List.length_nil, List.length_replicate]; omega), List.getElem?_replicate]
-  simp only [List.length_append, List.length_cons, List.length_nil, List.length_replicate]
-  split
-  · rfl
-  · omega
 
 theorem kappas_small {lm lb : ℕ} {hs : List ℕ} (hl : hs.length = Tables.nPlaceTables) :
     (columnKappas lm lb hs).take 6 = [lm, lm, lm, lm, lb, hs.getD 5 0 + 6] := by
@@ -243,7 +230,7 @@ end LeanVM.Guest.B1.VerifySub
 /-!
 # `check_opening_terminal`, assembled
 
-The body is the template (`termFound`); its head gives the chains, the slot points, the public
+The body is the template (`termFound`); its head gives the chains, the public
 input's chain, the base `kappa_base` and the selector tables, its selectors' blocks each committed
 column's selector (`Terminal/Support`, the offsets aligned by `stackOffsets_dvd`), its claims'
 blocks the sum of the claims' terms at their powers of `λ` (`claimsT_sound`), each its batched
@@ -336,18 +323,18 @@ theorem kbLoads_holds {C : CallRel} {rd : Reader} {σ : Val} {p : ℕ} :
 
 /-- The claims kept before `j + 1`. -/
 theorem poolRank_succ {j : ℕ} (hj : j < Tables.nClaims) :
-    poolRank (j + 1) = poolRank j + if termKind j < 4 then 1 else 0 := by
+    poolRank (j + 1) = poolRank j + if termKind j < 3 then 1 else 0 := by
   unfold poolRank
   rw [List.range_succ, List.filter_append, List.length_append, Nat.add_left_cancel_iff]
   have h5 := termKind_lt hj
-  by_cases h : termKind j = 4
+  by_cases h : termKind j = 3
   · have hm := (claimCol_out hj).mpr h
-    have hk : ¬ termKind j < 4 := by omega
+    have hk : ¬ termKind j < 3 := by omega
     simp only [List.filter_cons, List.filter_nil, hm, not_true_eq_false, decide_false,
       Bool.false_eq_true, ↓reduceIte, hk, List.length_nil]
   · have hm : Tables.claimColumns.getD j 0 ∉ keccakVirtualColumns :=
       fun hm ↦ h ((claimCol_out hj).mp hm)
-    have hk : termKind j < 4 := by omega
+    have hk : termKind j < 3 := by omega
     simp only [List.filter_cons, List.filter_nil, hm, not_false_eq_true, decide_true,
       ↓reduceIte, hk, List.length_singleton]
 
@@ -366,7 +353,7 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
   rw [hbody, termT, holdsList_append, holdsList_append, holdsList_append, termHeadT,
     holdsList_append, holdsList_append] at hb
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil] at hb
-  obtain ⟨-, e21, hcz, -, e23, hcr, e24, e25, -, -, -, l28, e29, l29, e30, e31, e32, -, hloop, e33,
+  obtain ⟨-, e21, hcz, -, e23, hcr, -, -, -, l28, e29, l29, e30, e31, e32, -, hloop, e33,
     l34, hb⟩ := hb
   obtain ⟨hkbl, hb⟩ := kbLoads_holds kbLen hb
   simp only [Stmt.HoldsList] at hb
@@ -451,16 +438,6 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
   rw [e23, word_one] at hcr
   have hzc := chain_value ((hep _ _ _).mp hcz) hgmu hbus40 hzR hxl40 hpt1
   have hrc := chain_value ((hep _ _ _).mp hcr) hgzc (by omega) hchR hxl40 hpt1
-  -- the slot points
-  have hs1 : ∀ k < 6, valOf rd (σ (.n (val% «check_opening_terminal» "slot_point"))) k = x.getD (τ + k) 0 := fun k hk ↦ by
-    have l := readsAt_getD hpt (k := τ + k)
-      (by rw [padPoint_length hxl40]; simp only [termPointCap]; omega)
-    rw [← loadHolds_mul_gen_pow, ← hgtau, ← e24] at l
-    rw [valOf_eq l, padPoint_getD]
-  have hs0 : ∀ k < 6, valOf rd (σ (.n (val% «check_opening_terminal» "slot_point1"))) k = 1 + x.getD (τ + k) 0 := fun k hk ↦ by
-    have l := readsAt_getD hpt1 (k := τ + k) (by rw [hpl40]; simp only [termPointCap]; omega)
-    rw [← loadHolds_mul_gen_pow, ← hgtau, ← e25] at l
-    rw [valOf_eq l, x1_getD hxl40 (by simp only [termPointCap]; omega)]
   -- the public input's chain
   have hlmL : layout.logMemory ≤ layout.stackLog := by
     have := hK 0 (by decide); rw [hmem 0 (by decide)] at this; exact this
@@ -514,8 +491,7 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
     rw [this, hmem 0 (by decide)]
   have T : ClaimsCtx rd σ layout kappas claims bus.point chis x (σ (.n (val% «check_opening_terminal» "rm"))) :=
     { hkap := hkap, hKC := hKC, hP := hP, hx := hxl, hL := hSL28, hK := hK,
-      hq := stackOffsets_dvd KC 5, hK4 := hK4,
-      hlane := fun g h1 h2 ↦ kappas_keccak hHL h1 (by omega), hmem := hmem,
+      hmem := hmem,
       hlm := hlm1, hmem0 := hmem0, hcols := hcols, hzs := hbus40, hchis := hchL,
       hpz := fun j hj ↦ (hpts j _ (hptj j (by omega))).2.1 hj,
       hpc := fun j h1 h2 ↦ (hpts j _ (hptj j (by omega))).2.2.1 h1 h2,
@@ -524,7 +500,7 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
       hsel := fun c hc ↦ hselc c hc,
       hzc := fun n h1 h2 ↦ hzc n h1 (by rw [hxl]; exact h2),
       hrc := fun n h1 h2 ↦ hrc n h1 (by rw [hxl]; exact h2),
-      hs1 := hs1, hs0 := hs0, hpi := h34 }
+      hpi := h34 }
   -- the tail: the ring switch's claim
   have hq4 := placement_committed hkap hP (cc := 5) (by decide)
   rw [committedCols_getD (by decide), show colOfCommitted 5 = 5 from rfl] at hq4

@@ -468,21 +468,16 @@ def s₃ : Sizes := ⟨18, by decide, ![3, 2 ^ 17 + 1, 17, 0, 100, 5]⟩
 #guard (List.finRange 6).map s₃.τ = (List.finRange 6).map s₂.τ
 #guard (List.finRange 6).map s₂.τ = [2, 18, 5, 0, 7, 9]
 
-/-- Every column's offset in the stack, in global order: its block's; a `KECCAK` input lane's or
-spare column's, `QKECCAK`'s offset plus its slot times the table's height (the column is the
-column of `QKECCAK`'s block at that slot); `none` for a derived column (an output or an input
-word), which nothing commits. -/
+/-- Every column's offset in the stack, in global order: its block's; `none` for a virtual column
+(an output or an input word), which nothing commits. -/
 def offsets (prog : LeanIsaProgram) (s : Sizes) : List (Option ℕ) :=
   let bs := blocks prog s
-  let kb := bs.offset (keccakBlock prog s)
   columns.map fun c ↦
-    if IsDerived c then none
-    else if h : IsVirtual c then
-      some (kb + (qSlot c).val * 2 ^ s.τ 5)
+    if h : IsVirtual c then none
     else some (bs.offset (blockOf c h))
 
 /-- The pinned verifier's offsets (`build_layout`, `placementsOf` of the statement's
-transcription): a placement's index, `none` for a derived column. -/
+transcription): a placement's index, `none` for a virtual column. -/
 def verifierOffsets (s : Sizes) : List (Option ℕ) :=
   (placementsOf (refKappas prog4 s)).1.map (·.map (·.index))
 

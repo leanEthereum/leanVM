@@ -101,6 +101,7 @@ theorem ct_claim12 (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
   rw [ct_σ84, ptr_mul_gen_pow, ← D.layer_y h (k := 12) le_rfl]
   exact hr
 
+set_option maxRecDepth 4000 in
 /-- **The opening, the slices, their last challenge, the final check and the return, on the
 layout.** -/
 theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)

@@ -19,8 +19,8 @@ import LeanVM.Guest.LitRef
 /-!
 # The committed columns' sizes
 
-`committedCols nGlobalCols` is every global column but `KECCAK`'s columns with a `q_keccak` slot
-and its virtual columns (`committedCols_global`). Over the
+`committedCols nGlobalCols` is every global column but `KECCAK`'s virtual columns
+(`committedCols_global`). Over the
 base `[0, log_mem, τ_0, …, τ_5]`, the sources `colKappaSrc`, `colKappaAdj` give exactly
 `committedKappas (columnKappas log_mem BYTECODE_LOG τ)` (`committedKappas_columnKappas`).
 
@@ -36,10 +36,9 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-/-- The committed columns: all but `KECCAK`'s columns with a `q_keccak` slot and its virtual
-columns. -/
+/-- The committed columns: all but `KECCAK`'s virtual columns. -/
 theorem committedCols_global :
-    committedCols nGlobalCols = List.range 71 ++ [85, 86, 87, 88] ++ (List.range 31).map (· + 177) :=
+    committedCols nGlobalCols = List.range 71 ++ (List.range 35).map (· + 173) :=
   stackedColumns_eq
 
 theorem committedCols_length : (committedCols nGlobalCols).length = nCommittedCols := by

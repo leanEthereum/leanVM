@@ -23,7 +23,7 @@ The completeness counterpart of `Terminal/Blocks`: on a valuation satisfying the
 equations (`GoodS`, the evaluator's), whose stores are the public input's chain's only
 (`StoresAtPi`), a block holds once its loads read words (`LoadHolds`); its loads lie in a region
 `R` when their addresses do (`AddrIn`). `kapT_complete`: a low length's `g`-power;
-`zrT_complete`, `qT_complete`, `pT_complete`: the three kinds of block; `claimsT_complete`: all
+`zrT_complete`, `pT_complete`: the two kinds of block; `claimsT_complete`: all
 of them.
 -/
 
@@ -126,62 +126,6 @@ theorem zrT_complete (hS : StoresAtPi S) {ch kr sel lr r acc n : ℕ} (hch' : ch
     subst hq
     exact ach
 
-/-- **A `q_keccak` lane's claim, completely.** -/
-theorem qT_complete (hS : StoresAtPi S) {s kr lr r acc n : ℕ} (hsel : selV qkCol < r) (hkr : kr < r)
-    (hlr : lr < r) (hr : 26 < r) (hg : ∀ t ∈ qT s kr lr r acc, GoodS rd S w σ t)
-    (ekr : σ (.n kr) = gen ^ n)
-    (hslot : ∀ k < 6, ∀ t, (t = val% «check_opening_terminal» "slot_point" ∨ t = val% «check_opening_terminal» "slot_point1") →
-      (∃ v, LoadHolds rd (σ (.n t)) k v) ∧ AddrIn R (σ (.n t)) k)
-    (hch : ∃ v, LoadHolds rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain")) * gen ^ n) 0 v) (ach : AddrIn R (σ (.n (val% «check_opening_terminal» "chi_eq_chain")) * gen ^ n) 0) :
-    (∀ t ∈ qT s kr lr r acc, Fwd.SHolds C rd σ t) ∧
-      ∀ q ∈ (qT s kr lr r acc).filterMap Stmt.loadS, AddrIn R (σ q.1) q.2 := by
-  have m : ∀ t, t ∈ qT s kr lr r acc → GoodS rd S w σ t := hg
-  simp only [qT, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at m
-  obtain ⟨g0, g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11, g12, g13, g14, g15, g16, g17⟩ := m
-  obtain ⟨CH, hch⟩ := hch
-  have hsp : ∀ k < 6, slotPt s k = val% «check_opening_terminal» "slot_point" ∨ slotPt s k = val% «check_opening_terminal» "slot_point1" := fun k _ => by
-    unfold slotPt; split <;> simp
-  have ls : ∀ k < 6, ∀ d, GoodS rd S w σ (.atom (.load (.n d) (.n (slotPt s k)) k)) →
-      (Atom.load (.n d) (.n (slotPt s k)) k).Holds rd σ := fun k hk d g => by
-    obtain ⟨v, hv⟩ := (hslot k hk _ (hsp k hk)).1
-    exact (good_load_eq hS (n_ne_piChain (by rcases hsp k hk with h | h <;> rw [h] <;> decide)) g hv).2
-  have e11 := goodS_mul g11 (by omega) (by omega)
-  rw [ekr] at e11
-  rw [← e11] at hch ach
-  obtain ⟨-, l12⟩ := good_load_eq hS (n_ne_piChain (by omega)) g12 hch
-  refine ⟨fun t ht => ?_, fun q hq => ?_⟩
-  · simp only [qT, List.mem_cons, List.not_mem_nil, or_false] at ht
-    rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-      rfl | rfl | rfl | rfl | rfl
-    · exact ls 5 (by decide) _ g0
-    · exact ls 4 (by decide) _ g1
-    · exact goodS_mul g2 (by omega) (by omega)
-    · exact ls 3 (by decide) _ g3
-    · exact goodS_mul g4 (by omega) (by omega)
-    · exact ls 2 (by decide) _ g5
-    · exact goodS_mul g6 (by omega) (by omega)
-    · exact ls 1 (by decide) _ g7
-    · exact goodS_mul g8 (by omega) (by omega)
-    · exact ls 0 (by decide) _ g9
-    · exact goodS_mul g10 (by omega) (by omega)
-    · exact (by rw [e11, ekr] : σ (.n (r + 11)) = σ (.n (val% «check_opening_terminal» "chi_eq_chain")) * σ (.n kr))
-    · exact l12
-    · exact goodS_mul g13 (by omega) (by omega)
-    · exact goodS_mul g14 (by omega) (by omega)
-    · exact goodS_mul g15 (by omega) (by omega)
-    · exact good_add g16
-    · exact goodS_mul g17 (by omega) (by omega)
-  · simp only [qT, List.filterMap_cons, Stmt.loadS, List.filterMap_nil, List.mem_cons,
-      List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact (hslot 5 (by decide) _ (hsp 5 (by decide))).2
-    · exact (hslot 4 (by decide) _ (hsp 4 (by decide))).2
-    · exact (hslot 3 (by decide) _ (hsp 3 (by decide))).2
-    · exact (hslot 2 (by decide) _ (hsp 2 (by decide))).2
-    · exact (hslot 1 (by decide) _ (hsp 1 (by decide))).2
-    · exact (hslot 0 (by decide) _ (hsp 0 (by decide))).2
-    · exact ach
-
 /-- **A public input's claim, completely**: no load. -/
 theorem pT_complete {sel lr r acc : ℕ} (hsel : sel < r) (hlr : lr < r) (hr : 34 < r)
     (hg : ∀ t ∈ pT sel lr r acc, GoodS rd S w σ t) :
@@ -207,7 +151,7 @@ def ClaimIn (rd : Reader) (σ : Val) (R : ℕ → Prop) (e : ℕ → ℕ) (j : �
   match termKind j with
   | 0 => (∃ v, LoadHolds rd (σ (.n (val% «check_opening_terminal» "zeta_eq_chain")) * gen ^ cLow e j) 0 v) ∧
       AddrIn R (σ (.n (val% «check_opening_terminal» "zeta_eq_chain")) * gen ^ cLow e j) 0
-  | 1 | 3 => (∃ v, LoadHolds rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain")) * gen ^ cLow e j) 0 v) ∧
+  | 1 => (∃ v, LoadHolds rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain")) * gen ^ cLow e j) 0 v) ∧
       AddrIn R (σ (.n (val% «check_opening_terminal» "chi_eq_chain")) * gen ^ cLow e j) 0
   | _ => True
 
@@ -224,9 +168,7 @@ theorem selV_lt {c : ℕ} (hc : c < Tables.nCommittedCols) : selV c < claimsStar
 
 /-- **The claims' blocks, completely.** -/
 theorem claimsT_complete (hS : StoresAtPi S) {e : ℕ → ℕ}
-    (he : ∀ i < kbLen, σ (.n (kbV i)) = gen ^ e i)
-    (hslot : ∀ k < 6, ∀ t, (t = val% «check_opening_terminal» "slot_point" ∨ t = val% «check_opening_terminal» "slot_point1") →
-      (∃ v, LoadHolds rd (σ (.n t)) k v) ∧ AddrIn R (σ (.n t)) k) :
+    (he : ∀ i < kbLen, σ (.n (kbV i)) = gen ^ e i) :
     ∀ (js : List ℕ) (r acc lr : ℕ), claimsStart ≤ r → acc < r → lr < r → (∀ j ∈ js, j < Tables.nClaims) →
       (∀ j ∈ js, ClaimIn rd σ R e j) →
       (∀ s ∈ (claimsT js r acc lr).1, GoodS rd S w σ s) →
@@ -240,7 +182,6 @@ theorem claimsT_complete (hS : StoresAtPi S) {e : ℕ → ℕ}
     have hin' : ∀ j' ∈ js, ClaimIn rd σ R e j' := fun j' h => hin j' (List.mem_cons_of_mem _ h)
     have hij := hin j List.mem_cons_self
     have hsel : selV (termCol j) < r := lt_of_lt_of_le (selV_lt (termCol_lt hj)) hr
-    have hsel4 : selV qkCol < r := lt_of_lt_of_le (selV_lt (by decide)) hr
     simp only [claimsT, List.mem_append, List.filterMap_append] at hg ⊢
     have hg1 : ∀ s ∈ (claimT j r acc lr).1, GoodS rd S w σ s := fun s h => hg s (Or.inl h)
     have hg2 := fun s h => hg s (Or.inr h)
@@ -255,7 +196,7 @@ theorem claimsT_complete (hS : StoresAtPi S) {e : ℕ → ℕ}
         σ (.n (kapT (claimKappaSrc j) (claimKappaAdj j) r).2.1) = gen ^ cLow e j := fun hgk => by
       rw [(hkap hgk).2.2.1, he _ (claimKappaSrc_lt j), ← pow_add]; rfl
     unfold ClaimIn at hij
-    rcases hk : termKind j with _ | _ | _ | _ | k
+    rcases hk : termKind j with _ | _ | _ | k
     all_goals simp only [hk] at hg1 hg2 hij ⊢
     · simp only [List.mem_append] at hg1 ⊢
       have hgk := fun s h => hg1 s (Or.inl h)
@@ -264,7 +205,7 @@ theorem claimsT_complete (hS : StoresAtPi S) {e : ℕ → ℕ}
       obtain ⟨b1, b2⟩ := zrT_complete (C := C) (R := R) hS (show 20 < (claimKap j r).2.2 by
           have := claimsStart_gt; simp only [kbV, kbLen] at this; omega) k3 (by omega) (by omega) (by
           have := claimsStart_gt; simp only [kbV, kbLen] at this; omega) (fun s h => hg1 s (Or.inr h)) (ekr hgk) hij.1 hij.2
-      obtain ⟨c1, c2⟩ := claimsT_complete hS he hslot js _ _ _ (by omega) (by omega) (by omega)
+      obtain ⟨c1, c2⟩ := claimsT_complete hS he js _ _ _ (by omega) (by omega) (by omega)
         hjs' hin' hg2
       refine ⟨fun s h => ?_, fun q h => ?_⟩
       · rcases h with (h | h) | h
@@ -282,7 +223,7 @@ theorem claimsT_complete (hS : StoresAtPi S) {e : ℕ → ℕ}
       obtain ⟨b1, b2⟩ := zrT_complete (C := C) (R := R) hS (show 22 < (claimKap j r).2.2 by
           have := claimsStart_gt; simp only [kbV, kbLen] at this; omega) k3 (by omega) (by omega) (by
           have := claimsStart_gt; simp only [kbV, kbLen] at this; omega) (fun s h => hg1 s (Or.inr h)) (ekr hgk) hij.1 hij.2
-      obtain ⟨c1, c2⟩ := claimsT_complete hS he hslot js _ _ _ (by omega) (by omega) (by omega)
+      obtain ⟨c1, c2⟩ := claimsT_complete hS he js _ _ _ (by omega) (by omega) (by omega)
         hjs' hin' hg2
       refine ⟨fun s h => ?_, fun q h => ?_⟩
       · rcases h with (h | h) | h
@@ -295,28 +236,10 @@ theorem claimsT_complete (hS : StoresAtPi S) {e : ℕ → ℕ}
         · exact c2 q h
     · obtain ⟨b1, b2⟩ := pT_complete (C := C) (R := R) hsel hlr (by
           have := claimsStart_gt; simp only [kbV, kbLen] at this; omega) hg1
-      obtain ⟨c1, c2⟩ := claimsT_complete hS he hslot js _ _ _ (by omega) (by omega) (by omega)
+      obtain ⟨c1, c2⟩ := claimsT_complete hS he js _ _ _ (by omega) (by omega) (by omega)
         hjs' hin' hg2
       exact ⟨fun s h => h.elim (b1 s) (c1 s), fun q h => h.elim (b2 q) (c2 q)⟩
-    · simp only [List.mem_append] at hg1 ⊢
-      have hgk := fun s h => hg1 s (Or.inl h)
-      obtain ⟨k1, k2, -, k3, k4⟩ := hkap hgk
-      have k5 : r ≤ (claimKap j r).2.2 := k4
-      obtain ⟨b1, b2⟩ := qT_complete (C := C) (R := R) hS (by omega) k3 (by omega) (by
-          have := claimsStart_gt; simp only [kbV, kbLen] at this; omega) (fun s h => hg1 s (Or.inr h)) (ekr hgk) hslot
-          hij.1 hij.2
-      obtain ⟨c1, c2⟩ := claimsT_complete hS he hslot js _ _ _ (by omega) (by omega) (by omega)
-        hjs' hin' hg2
-      refine ⟨fun s h => ?_, fun q h => ?_⟩
-      · rcases h with (h | h) | h
-        · exact k1 s h
-        · exact b1 s h
-        · exact c1 s h
-      · rw [List.filterMap_append, k2, List.nil_append] at h
-        rcases h with h | h
-        · exact b2 q h
-        · exact c2 q h
-    · obtain ⟨c1, c2⟩ := claimsT_complete hS he hslot js _ _ _ hr hacc hlr hjs' hin' hg2
+    · obtain ⟨c1, c2⟩ := claimsT_complete hS he js _ _ _ hr hacc hlr hjs' hin' hg2
       exact ⟨fun s h => h.elim (fun h => by simp at h) (c1 s),
         fun q h => h.elim (fun h => by simp at h) (c2 q)⟩
 

@@ -398,14 +398,14 @@ theorem keccak_sends_gated (pc fp partB partA : K) (om : Fin 4 → K) (otail ob8
     (ox : Fin 2 → K) (fill fillB fillA : K) (L : Vector K 25) (O : Vector K 36) (W : Vector K 27)
     (rbc : K) (f : KeccakFlags) (cnt : ℕ → K) (data : ProverData K)
     (g1 : W[3] + W[12] = bitK (f.writes 2)) (g3 : W[3] = bitK f.state) :
-    rowSends (opcodeComponent keccakTable) (Environment.fromArray (rawRow (⟨pc, fp, keccakFlagWord f, partB, partA, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap, oout,
-          #v[ox 0, ox 1], fill, fillB, fillA, L, O, W,
+    rowSends (opcodeComponent keccakTable) (Environment.fromArray (rawRow (⟨O, W, L, pc, fp, keccakFlagWord f, partB, partA, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap, oout,
+          #v[ox 0, ox 1], fill, fillB, fillA,
           keccakCnt f cnt, rbc⟩ : KeccakRow K))
         data) =
       sendsOf pc fp (Registers.next ⟨pc, fp⟩) rbc (busEntry (.keccak om otail ob8 ocap oout ox f))
           [] ++
-        gatedSends ((withCnts cnt 0 (keccakItems ⟨pc, fp, keccakFlagWord f, partB, partA, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap, oout,
-          #v[ox 0, ox 1], fill, fillB, fillA, L, O, W,
+        gatedSends ((withCnts cnt 0 (keccakItems ⟨O, W, L, pc, fp, keccakFlagWord f, partB, partA, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap, oout,
+          #v[ox 0, ox 1], fill, fillB, fillA,
           keccakCnt f cnt, rbc⟩ f)).map fun x ↦ (bitK x.1, x.2)) := by
   rw [rowSends_mk, keccak_sends_gen _ _ _ _ (eval_rowVar _ data)]
   simp only [g1]
@@ -422,12 +422,12 @@ theorem keccakItems_read {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K} {f 
     (hv : KeccakRowValid r) (hb : KeccakBound mem r) (hw : r.fword = keccakFlagWord f) :
     ∀ x ∈ keccakItems r f, x.1 = true →
       x.2.2 = mem.limbsAt x.2.1 ∧ ∃ w, mem.read x.2.1 = some w := by
-  obtain ⟨pc, fp, F, partB, partA, om, otail, ob8, ocap, oout, ox, fill, fillB, fillA, L, O, W, cn,
+  obtain ⟨O, W, L, pc, fp, F, partB, partA, om, otail, ob8, ocap, oout, ox, fill, fillB, fillA, cn,
     rbc⟩ := r
   simp only at hw
   subst hw
   have hW : ∀ k (hk : k < 13), W[k] = bitK (keccakFlagBit f.toKeccakFlagBits k) := fun k hk ↦
-    (hv.2 ⟨k, by omega⟩).trans (inputWordK_flag _ f _ _ hk)
+    (hv.2 ⟨k, by omega⟩).trans (runWordK_flag _ f _ _ hk)
   obtain ⟨g1, g3⟩ := keccak_gates' f W hW
   obtain ⟨-, m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, w0, w1,
     w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12⟩ := keccak_holds_of hv hb
@@ -485,17 +485,17 @@ theorem keccak_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Fi
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   generalize keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc = r
     at hb hv hfields ⊢
-  obtain ⟨pc', fp', F, partB, partA, om', otail', ob8', ocap', oout', ox', fill, fillB, fillA, L, O,
-    W, cn, rbc'⟩ := r
+  obtain ⟨O, W, L, pc', fp', F, partB, partA, om', otail', ob8', ocap', oout', ox', fill, fillB,
+    fillA, cn, rbc'⟩ := r
   obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := hfields
   have hW : ∀ k (hk : k < 13), W[k] = bitK (keccakFlagBit f.toKeccakFlagBits k) := fun k hk ↦
-    (hv.2 ⟨k, by omega⟩).trans (inputWordK_flag _ f _ _ hk)
+    (hv.2 ⟨k, by omega⟩).trans (runWordK_flag _ f _ _ hk)
   obtain ⟨g1, g3⟩ := keccak_gates' f W hW
   have hvals := keccakItems_read hv hb rfl
   have hP := sendsOf_gated_perm pc fp (Registers.next ⟨pc, fp⟩) rbc
     (busEntry (.keccak om otail ob8 ocap oout ox f)) []
-    (withCnts cnt 0 (keccakItems ⟨pc, fp, keccakFlagWord f, partB, partA, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap, oout,
-          #v[ox 0, ox 1], fill, fillB, fillA, L, O, W,
+    (withCnts cnt 0 (keccakItems ⟨O, W, L, pc, fp, keccakFlagWord f, partB, partA, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap, oout,
+          #v[ox 0, ox 1], fill, fillB, fillA,
           keccakCnt f cnt, rbc⟩ f))
   refine (chanOf_perm n ((List.Perm.of_eq (keccak_sends_gated pc fp partB partA om otail ob8 ocap oout
     ox fill fillB fillA L O W rbc f cnt data g1 g3)).trans hP)).trans (List.Perm.of_eq ?_)
@@ -503,8 +503,8 @@ theorem keccak_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Fi
     withCnts_off]
   simp only [readsOf, readAddrs, Nat.zero_add]
   rw [show (keccakGates f).zip (keccakAddrs fp om otail ob8 ocap oout ox) =
-      (keccakItems ⟨pc, fp, keccakFlagWord f, partB, partA, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap,
-        oout, #v[ox 0, ox 1], fill, fillB, fillA, L, O, W, keccakCnt f cnt, rbc⟩ f).map
+      (keccakItems ⟨O, W, L, pc, fp, keccakFlagWord f, partB, partA, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap,
+        oout, #v[ox 0, ox 1], fill, fillB, fillA, keccakCnt f cnt, rbc⟩ f).map
         (fun x ↦ (x.1, x.2.1)) from rfl, List.filter_map, List.map_map]
   rfl
 

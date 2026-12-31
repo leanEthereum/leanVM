@@ -143,12 +143,12 @@ theorem errE_eq (L d : ℕ) : (L : ℝ≥0∞) * KeccakGkr.errE d = ((L * d : �
   rw [KeccakGkr.errE, ← div_eq_mul_inv, mul_div_card]
 
 /-- The Keccak phase's lead: the batching challenge and the segment challenge. -/
-noncomputable abbrev keccakLead (L : ℕ) : ℝ≥0∞ := (L : ℝ≥0∞) * KeccakGkr.errE 63
+noncomputable abbrev keccakLead (L : ℕ) : ℝ≥0∞ := (L : ℝ≥0∞) * KeccakGkr.errE 102
 
 /-- The public input's lead: its challenge, then the Keccak phase's lead, one group. -/
 noncomputable abbrev pubLead (L : ℕ) : ℝ≥0∞ := (L : ℝ≥0∞) * ((overE 1 : ℝ≥0) : ℝ≥0∞) + keccakLead L
 
-theorem pubLead_eq (L : ℕ) : pubLead L = ((L * 64 : ℕ) : ℝ≥0∞) / Fintype.card E := by
+theorem pubLead_eq (L : ℕ) : pubLead L = ((L * 103 : ℕ) : ℝ≥0∞) / Fintype.card E := by
   rw [pubLead, keccakLead, coe_overE_E, mul_div_card, errE_eq, div_card_add]
   congr 2
   ring

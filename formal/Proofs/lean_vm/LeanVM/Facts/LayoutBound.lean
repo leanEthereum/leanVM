@@ -135,20 +135,6 @@ theorem stackOffsets_le (sizes : List ℕ) (s : ℕ) (hs : ∀ x ∈ sizes, x �
   simp only [List.length_mergeSort, List.length_range, Nat.zero_add] at h2
   omega
 
-/-- A Keccak slot is below `64`. -/
-theorem keccakSlot_lt {c v : ℕ} (h : keccakSlot c = some v) : v < 64 := by
-  unfold keccakSlot at h
-  split at h
-  · unfold keccakSlotOf at h
-    split at h
-    · cases h
-      have : qkeccakSlots + qkeccakSpare = 64 := by decide
-      omega
-    · split at h
-      · cases h; omega
-      · cases h
-  · cases h
-
 /-- **The placements' offsets**: at most `nGlobalCols` columns of log-size at most `40`, so at most
 `nStackedCols` blocks: every placement's offset below `2^48`. -/
 theorem placementsOf_index_lt (kappas : List ℕ) (hn : kappas.length ≤ lit% nGlobalCols)
@@ -156,8 +142,7 @@ theorem placementsOf_index_lt (kappas : List ℕ) (hn : kappas.length ≤ lit% n
     ∀ o ∈ (placementsOf kappas).1, ∀ p : Placement, o = some p → p.index < 2 ^ 48 := by
   unfold placementsOf
   dsimp only
-  set cols := (List.range kappas.length).filter fun c ↦
-    decide ((keccakSlot c).isNone = true ∧ c ∉ keccakVirtualColumns)
+  set cols := (List.range kappas.length).filter fun c ↦ decide (c ∉ keccakVirtualColumns)
   have hcl : cols.length ≤ lit% nStackedCols :=
     ((List.range_sublist.2 hn).filter _).length_le.trans nStackedCols_eq.le
   have hoff := stackOffsets_le (cols.map (kappas.getD · 0)) 40 (fun x hx ↦ by
@@ -174,26 +159,13 @@ theorem placementsOf_index_lt (kappas : List ℕ) (hn : kappas.length ≤ lit% n
     · have := hoff _ h; omega
     · rw [h]; omega
   intro o ho p hp
-  obtain ⟨⟨kappa, column⟩, hm, rfl⟩ := List.mem_map.1 ho
-  have hkap : kappa ≤ 40 := hk _ (List.fst_mem_of_mem_zipIdx hm)
+  obtain ⟨⟨kappa, column⟩, -, rfl⟩ := List.mem_map.1 ho
   dsimp only at hp
-  generalize hks : keccakSlot column = ks at hp
-  cases ks with
-  | some slot =>
-    obtain rfl := Option.some.inj hp.symm
-    have hslot := keccakSlot_lt hks
-    have h1 : slot * 2 ^ kappa ≤ 63 * 2 ^ 40 :=
-      Nat.mul_le_mul (by omega) (Nat.pow_le_pow_right (by norm_num) hkap)
-    have := hget qkeccak
-    show offs.getD (cols.idxOf qkeccak) 0 + slot * 2 ^ kappa < 2 ^ 48
-    omega
-  | none =>
-    dsimp only at hp
-    split_ifs at hp
-    obtain rfl := Option.some.inj hp.symm
-    have := hget column
-    show offs.getD (cols.idxOf column) 0 < 2 ^ 48
-    omega
+  split_ifs at hp
+  obtain rfl := Option.some.inj hp.symm
+  have := hget column
+  show offs.getD (cols.idxOf column) 0 < 2 ^ 48
+  omega
 
 private theorem log2Ceil_le_30 {r : ℕ} (h : r ≤ 2 ^ 30) : log2Ceil r ≤ 30 := by
   unfold log2Ceil bitLength

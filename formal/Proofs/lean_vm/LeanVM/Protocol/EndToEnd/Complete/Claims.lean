@@ -72,7 +72,7 @@ theorem trueClaims_append {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanI
   rcases List.mem_append.mp hcl with h | h
   exacts [ha cl h, hb cl h]
 
-/-- A true claim on no derived column, placed on the stack by the verifier's layout, holds of the
+/-- A true claim on no virtual column, placed on the stack by the verifier's layout, holds of the
 stack. -/
 theorem TrueClaim.holds {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanIsaμ prog s)}
     {cl : Verifier.ColumnClaim} (h : TrueClaim prog s q cl)
@@ -82,15 +82,14 @@ theorem TrueClaim.holds {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanIsa
   exact (onStack_holds_iff prog s c ((mem_keccakVirtualColumns_pyCol c).not.mp hout) z _ q).mpr
     rfl
 
-/-- The point a claim on a column that is not derived is placed at has the stack's
-length. -/
-theorem length_stackPoint (prog : LeanIsaProgram) (s : Sizes) (c : Col) (hc : ¬ IsDerived c)
+/-- The point a claim on a committed column is placed at has the stack's length. -/
+theorem length_stackPoint (prog : LeanIsaProgram) (s : Sizes) (c : Col) (hc : ¬ IsVirtual c)
     (z : Vector E (kappa prog s c)) :
     (((verifierLayout prog s).placement (refCol c)).stackPoint z.toList
       (verifierLayout prog s).stackLog).length = leanIsaμ prog s := by
   rw [stackPoint_eq_extend prog s c hc z, Vector.length_toList]
 
-/-- A true claim's weight on no derived column is multilinear on the stack's cube. -/
+/-- A true claim's weight on no virtual column is multilinear on the stack's cube. -/
 theorem TrueClaim.multilinear {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanIsaμ prog s)}
     {cl : Verifier.ColumnClaim} (h : TrueClaim prog s q cl)
     (hout : cl.column ∉ keccakVirtualColumns) :

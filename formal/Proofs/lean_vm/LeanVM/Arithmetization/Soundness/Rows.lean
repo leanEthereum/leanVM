@@ -422,7 +422,7 @@ its flags are the word's bits. -/
 theorem keccak_gates_bits {r : KeccakRow K} (hv : KeccakRowValid r) {f : KeccakFlags}
     (hF : r.fword = keccakFlagWord f) : ∀ y ∈ (keccakRecOf r).gated, y.1 = 0 ∨ y.1 = 1 := by
   have hW : ∀ k (hk : k < 13), r.inw[k] = bitK (keccakFlagBit f.toKeccakFlagBits k) :=
-    fun k hk ↦ (hv.2 ⟨k, by omega⟩).trans (by rw [hF]; exact inputWordK_flag _ f _ _ hk)
+    fun k hk ↦ (hv.2 ⟨k, by omega⟩).trans (by rw [hF]; exact runWordK_flag _ f _ _ hk)
   obtain ⟨gw1, gw⟩ := keccak_gates f r.inw hW
   have g3 := gw 3 (by decide)
   have e : (keccakRecOf r).gated.map (·.1) =

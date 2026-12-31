@@ -25,7 +25,7 @@ import Mathlib.Tactic.LinearCombination
 `KECCAK` reads seventeen cells: thirteen state cells, the rate lanes `0…16` two to a cell in one of
 two layouts and the capacity lanes `17…24` in cells `9…12` (`cellLanes`), then two value slots of
 two cells each, and forms its input from them (`keccakInput`, `Spec.LeanIsa`). The table holds
-the input lanes `L` and the input words `W` (`inputWords`); a state cell's limb holding lane `l` is
+the input lanes `L` and the run words `W` (`runWords`); a state cell's limb holding lane `l` is
 `L l`, a limb holding no lane the column `fill`, and under `val` the lanes `6…9` and the words
 `W 13`, `W 14` are added to their limbs, so that memory holds zero at the values' bytes, while the
 slots hold the values (`rowCells`, `flushesKeccak`). This module proves the facts the
@@ -85,10 +85,10 @@ theorem lane_ofFn (F : Fin 25 → UInt64) {j : ℕ} (hj : j < 25) :
 /-- Output word `w` of a state (`outputWords`), as a `K` word. -/
 def outputWordK (S : KeccakState) (w : ℕ) : K := K.ofLane ((outputWords S).getD w 0)
 
-/-- Input word `v` (`inputWords`) of the lanes `L`, the flag word `F` and the partial fills `pb`
+/-- Run word `v` (`runWords`) of the lanes `L`, the flag word `F` and the partial fills `pb`
 (`part_b`) and `pa` (`part_a`). -/
-def inputWordK (L : KeccakState) (F pb pa : K) (v : ℕ) : K :=
-  K.ofLane ((inputWords L F.lane pb.lane pa.lane).getD v 0)
+def runWordK (L : KeccakState) (F pb pa : K) (v : ℕ) : K :=
+  K.ofLane ((runWords L F.lane pb.lane pa.lane).getD v 0)
 
 /-! ## Words as bytes -/
 
@@ -179,12 +179,12 @@ theorem partBSlot_eq : partBSlot = 53 := by decide
 
 theorem partASlot_eq : partASlot = 54 := by decide
 
-/-- An input word is its windows' word over the lanes, the flag word and the partial fills. -/
-theorem inputWordK_eq (L : KeccakState) (F pb pa : K) {v : ℕ} (hv : v < keccakInputWords) :
-    inputWordK L F pb pa v = K.ofLane (wordOf (inputWordWindows v) fun s ↦
+/-- A run word is its windows' word over the lanes, the flag word and the partial fills. -/
+theorem runWordK_eq (L : KeccakState) (F pb pa : K) {v : ℕ} (hv : v < keccakRunWords) :
+    runWordK L F pb pa v = K.ofLane (wordOf (inputWordWindows v) fun s ↦
       if s = flagSlot then F.lane else if s = partBSlot then pb.lane
       else if s = partASlot then pa.lane else Keccak.lane L s) := by
-  unfold inputWordK inputWords
+  unfold runWordK runWords
   rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hv]
   rfl
 
@@ -208,19 +208,19 @@ theorem inputWordWindows_table :
 /-- The input words the rows read: `W 13` is lane `5` with its low `16` bits cleared, `W 14` lane
 `10`'s low `16` bits, `W 15` and `W 16` the first `16` bytes of the first value, `W 17` its last
 `4`, `W 18` and `W 19` the first `16` bytes of the second, `W 20` its last `4`. -/
-theorem inputWordK_table (L : KeccakState) (F pb pa : K) :
-    inputWordK L F pb pa 13 = K.ofLane (Keccak.lane L 5 >>> 16 <<< 16) ∧
-      inputWordK L F pb pa 14 = K.ofLane (Keccak.lane L 10 &&& 65535) ∧
-      inputWordK L F pb pa 15 = K.ofLane (Keccak.lane L 5 >>> 16 ^^^ Keccak.lane L 6 <<< 48) ∧
-      inputWordK L F pb pa 16 = K.ofLane (Keccak.lane L 6 >>> 16 ^^^ Keccak.lane L 7 <<< 48) ∧
-      inputWordK L F pb pa 17 = K.ofLane (Keccak.lane L 7 >>> 16 &&& 4294967295) ∧
-      inputWordK L F pb pa 18 = K.ofLane (Keccak.lane L 7 >>> 48 ^^^ Keccak.lane L 8 <<< 16) ∧
-      inputWordK L F pb pa 19 = K.ofLane (Keccak.lane L 8 >>> 48 ^^^ Keccak.lane L 9 <<< 16) ∧
-      inputWordK L F pb pa 20 = K.ofLane (Keccak.lane L 9 >>> 48 ^^^
+theorem runWordK_table (L : KeccakState) (F pb pa : K) :
+    runWordK L F pb pa 13 = K.ofLane (Keccak.lane L 5 >>> 16 <<< 16) ∧
+      runWordK L F pb pa 14 = K.ofLane (Keccak.lane L 10 &&& 65535) ∧
+      runWordK L F pb pa 15 = K.ofLane (Keccak.lane L 5 >>> 16 ^^^ Keccak.lane L 6 <<< 48) ∧
+      runWordK L F pb pa 16 = K.ofLane (Keccak.lane L 6 >>> 16 ^^^ Keccak.lane L 7 <<< 48) ∧
+      runWordK L F pb pa 17 = K.ofLane (Keccak.lane L 7 >>> 16 &&& 4294967295) ∧
+      runWordK L F pb pa 18 = K.ofLane (Keccak.lane L 7 >>> 48 ^^^ Keccak.lane L 8 <<< 16) ∧
+      runWordK L F pb pa 19 = K.ofLane (Keccak.lane L 8 >>> 48 ^^^ Keccak.lane L 9 <<< 16) ∧
+      runWordK L F pb pa 20 = K.ofLane (Keccak.lane L 9 >>> 48 ^^^
         (Keccak.lane L 10 &&& 65535) <<< 16) := by
   obtain ⟨t13, t14, t15, t16, t17, t18, t19, t20, -⟩ := inputWordWindows_table
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  all_goals rw [inputWordK_eq L F pb pa (by decide)]
+  all_goals rw [runWordK_eq L F pb pa (by decide)]
   all_goals congr 1
   all_goals
     first | rw [t13] | rw [t14] | rw [t15] | rw [t16] | rw [t17] | rw [t18] | rw [t19] | rw [t20]
@@ -231,17 +231,17 @@ theorem inputWordK_table (L : KeccakState) (F pb pa : K) :
       byteOf_shiftLeft', byteOf_shiftRight']
 
 /-- The input words of `part_b`'s and `part_a`'s low bytes (`iwPartLo`). -/
-theorem inputWordK_parts (L : KeccakState) (F pb pa : K) :
-    inputWordK L F pb pa iwPartLo = K.ofLane (pb.lane &&& 65535) ∧
-      inputWordK L F pb pa (iwPartLo + 1) = K.ofLane (pb.lane &&& 4294967295) ∧
-      inputWordK L F pb pa (iwPartLo + 2) = K.ofLane (pb.lane &&& 281474976710655) ∧
-      inputWordK L F pb pa (iwPartLo + 3) = K.ofLane (pa.lane &&& 65535) ∧
-      inputWordK L F pb pa (iwPartLo + 4) = K.ofLane (pa.lane &&& 4294967295) ∧
-      inputWordK L F pb pa (iwPartLo + 5) = K.ofLane (pa.lane &&& 281474976710655) := by
+theorem runWordK_parts (L : KeccakState) (F pb pa : K) :
+    runWordK L F pb pa iwPartLo = K.ofLane (pb.lane &&& 65535) ∧
+      runWordK L F pb pa (iwPartLo + 1) = K.ofLane (pb.lane &&& 4294967295) ∧
+      runWordK L F pb pa (iwPartLo + 2) = K.ofLane (pb.lane &&& 281474976710655) ∧
+      runWordK L F pb pa (iwPartLo + 3) = K.ofLane (pa.lane &&& 65535) ∧
+      runWordK L F pb pa (iwPartLo + 4) = K.ofLane (pa.lane &&& 4294967295) ∧
+      runWordK L F pb pa (iwPartLo + 5) = K.ofLane (pa.lane &&& 281474976710655) := by
   obtain ⟨-, -, -, -, -, -, -, -, t1, t2, t3, t4, t5, t6⟩ := inputWordWindows_table
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   all_goals
-    rw [inputWordK_eq L F pb pa (by decide)]
+    rw [runWordK_eq L F pb pa (by decide)]
     congr 1
   · rw [t1]; simp [wordOf, flagSlot_eq, partBSlot_eq, partASlot_eq]
   · rw [t2]; simp [wordOf, flagSlot_eq, partBSlot_eq, partASlot_eq]
@@ -370,20 +370,20 @@ theorem guard_bind_eq_some {p : Prop} [Decidable p] {α : Type} (f : Unit → Op
 /-- **The input a row's cells form is its lanes**: `keccakInput` of the cells a row with lanes `L`
 reads under valid flags `f` (`rowCells`) is `L`. -/
 theorem keccakInput_rowCells (f : KeccakFlags) (L : KeccakState) (fill pb pa : K) :
-    keccakInput f (rowCells f.toKeccakFlagBits L (inputWordK L (keccakFlagWord f) pb pa) fill) =
+    keccakInput f (rowCells f.toKeccakFlagBits L (runWordK L (keccakFlagWord f) pb pa) fill) =
       some L := by
   have hvo := KeccakFlagBits.val_odd f.valid
   generalize keccakFlagWord f = F
-  obtain ⟨w13, w14, w15, w16, w17, w18, w19, w20⟩ := inputWordK_table L F pb pa
+  obtain ⟨w13, w14, w15, w16, w17, w18, w19, w20⟩ := runWordK_table L F pb pa
   have hlane := fun {l : ℕ} (hl : l < 25) ↦
-    lane_stateOfCells_rowCells f.toKeccakFlagBits L (inputWordK L F pb pa) fill hl
+    lane_stateOfCells_rowCells f.toKeccakFlagBits L (runWordK L F pb pa) fill hl
   obtain ⟨⟨odd, outOdd, val, state, two, place⟩, hv⟩ := f
   simp only at hvo hlane
   unfold keccakInput
   simp only [rowCells_natAdd]
   cases val
   · have hs : stateOfCells (fun c ↦ rowCells ⟨odd, outOdd, false, state, two, place⟩ L
-        (inputWordK L F pb pa) fill (c.castLE (by decide))) odd = L := by
+        (runWordK L F pb pa) fill (c.castLE (by decide))) odd = L := by
       refine state_ext fun l hl ↦ ?_
       rw [hlane hl]
       cases odd <;> interval_cases l <;> simp [laneCell, laneLimb, cellExtra, laneK]
@@ -440,7 +440,7 @@ theorem rowCells_of_keccakInput (f : KeccakFlags) (cells : Fin 17 → E) (input 
     (fill pb pa : K) (hfill0 : f.odd = true → (cells 0).limb 0 = fill)
     (hfill8 : f.odd = false → (cells 8).limb 1 = fill)
     (hin : keccakInput f cells = some input) (c : Fin 17) :
-    cells c = rowCells f.toKeccakFlagBits input (inputWordK input (keccakFlagWord f) pb pa) fill
+    cells c = rowCells f.toKeccakFlagBits input (runWordK input (keccakFlagWord f) pb pa) fill
       c := by
   have hvo := KeccakFlagBits.val_odd f.valid
   generalize keccakFlagWord f = F
@@ -498,7 +498,7 @@ theorem rowCells_of_keccakInput (f : KeccakFlags) (cells : Fin 17 → E) (input 
       refine E.ext_limbs ?_ ?_ (by rw [ht, rowCells_limb_two]) <;> apply K.ext_lane <;>
         simp (disch := first | decide | omega) [rowCells, slotValue, cellLanes, rowLimb, cellExtra,
           laneK, hrest, l5, l6, l7, l8, l9, l10, lane_stateOfCells, laneCell, laneLimb, hfill8,
-          limb_ofLimbs, inputWordK_table, h6, h7, h8, h9]
+          limb_ofLimbs, runWordK_table, h6, h7, h8, h9]
     all_goals guard_bytes
 
 /-! ## The cells a row writes -/
@@ -603,7 +603,7 @@ limb `k` of a write at the even byte `o`, when `8k + j` is in `o` to `o + 19`, i
 value byte `8k + j - o`. -/
 theorem byteOf_placeLimb (S L : KeccakState) (F pb pa fb fa : K) {o k j : ℕ} (he : o % 2 = 0)
     (hj : j < 8) (h1 : o ≤ 8 * k + j) (h2 : 8 * k + j < o + keccakValueBytes) :
-    byteOf (placeLimb (outputWordK S) (inputWordK L F pb pa) fb fa pa o k).lane j =
+    byteOf (placeLimb (outputWordK S) (runWordK L F pb pa) fb fa pa o k).lane j =
       (outputValue S).getD (8 * k + j - o) 0 := by
   simp only [keccakValueBytes] at h2
   unfold placeLimb
@@ -618,9 +618,9 @@ theorem byteOf_placeLimb (S L : KeccakState) (F pb pa fb fa : K) {o k j : ℕ} (
   have e : ((8 * k : ℤ) - o + j).toNat = 8 * k + j - o := by omega
   have hc : 0 ≤ (8 * k : ℤ) - o + j ∧ (8 * k : ℤ) - o + j < 20 := by omega
   simp only [hc, and_self, ↓reduceIte, e]
-  obtain ⟨p1, p2, p3, p4, p5, p6⟩ := inputWordK_parts L F pb pa
+  obtain ⟨p1, p2, p3, p4, p5, p6⟩ := runWordK_parts L F pb pa
   have hb : byteOf (if o ≤ 8 * k then (0 : K) else
-      inputWordK L F pb pa (iwPartLo + (o - 8 * k) / 2 - 1)).lane j = 0 := by
+      runWordK L F pb pa (iwPartLo + (o - 8 * k) / 2 - 1)).lane j = 0 := by
     split_ifs with h
     · simp
     · have : o - 8 * k = 2 ∨ o - 8 * k = 4 ∨ o - 8 * k = 6 := by omega
@@ -632,7 +632,7 @@ theorem byteOf_placeLimb (S L : KeccakState) (F pb pa fb fa : K) {o k j : ℕ} (
       · rw [show iwPartLo + 6 / 2 - 1 = iwPartLo + 2 by omega, p3, K.lane_ofLane]
         exact m3 (by omega)
   have hd : byteOf (if 8 * k + 8 ≤ o + keccakValueBytes then (0 : K) else
-      pa + inputWordK L F pb pa (iwPartLo + 3 + (o + keccakValueBytes - 8 * k) / 2 - 1)).lane j =
+      pa + runWordK L F pb pa (iwPartLo + 3 + (o + keccakValueBytes - 8 * k) / 2 - 1)).lane j =
       0 := by
     split_ifs with h
     · simp
@@ -681,7 +681,7 @@ bytes `2·pc` to `2·pc + 19` (`placedBytes`). -/
 theorem placedBytes_writeCell (f : KeccakFlagBits) (S L : KeccakState) (F pb pa fb fa : K)
     {pc : Fin 8} (hp : f.place = some pc) :
     placedBytes pc ((List.range (placedCells pc)).map
-      (writeCell f (outputWordK S) (inputWordK L F pb pa) fb fa pa)) = outputValue S := by
+      (writeCell f (outputWordK S) (runWordK L F pb pa) fb fa pa)) = outputValue S := by
   have hlen : (outputValue S).length = 20 := by
     simp [outputValue, Protocol.KeccakHash.wordBytes, keccakValueBytes]
   have hpc : placedCells pc = (2 * pc.val + 35) / 16 := rfl
@@ -693,7 +693,7 @@ theorem placedBytes_writeCell (f : KeccakFlagBits) (S L : KeccakState) (F pb pa 
   by_cases hi : i < 20
   · have hlt : 2 * pc.val + i <
         16 * ((List.range (placedCells pc)).map
-          (writeCell f (outputWordK S) (inputWordK L F pb pa) fb fa pa)).length := by
+          (writeCell f (outputWordK S) (runWordK L F pb pa) fb fa pa)).length := by
       rw [List.length_map, List.length_range, hpc]; omega
     have hi' : i < (outputValue S).length := by omega
     simp only [keccakValueBytes, hi, ↓reduceIte]
