@@ -45,6 +45,7 @@ namespace LeanVM.Guest.B1.Main
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest
+open LeanVM.Core.Value.Keccak (stateOfCells)
 
 @[expose] public section
 
@@ -209,17 +210,6 @@ theorem perm_packed4_complete {a b c e : E} {S : KeccakState} {K : KeccakState �
   rw [scalarRate_topsOf]
   exact (permFrom_iff (pend := [a, b, c, e].map (·, 1)) (by simp) (some S) K).mpr hK
 
-/-- The rate cells of at most four scalars are `KECCAK` cells. -/
-theorem rateOf_limb2 {pend : List (E × ℕ)} (hl : pend.length ≤ 4) : ∀ w ∈ rateOf pend, w.limb 2 = 0 := by
-  intro w hw
-  rw [← tagRate_eq pend hl] at hw
-  simp only [tagRate, pendCells, List.mem_append, List.mem_flatMap, List.mem_cons,
-    List.not_mem_nil, or_false, List.mem_replicate] at hw
-  rcases hw with ⟨p, -, rfl | rfl⟩ | ⟨-, rfl⟩
-  · rfl
-  · rfl
-  · exact limb_zero 2
-
 /-- **The next row's cells**: two packed words on hinted top limbs in `K` and two zeros' cells,
 once their top limbs are zero, are the rate cells of the four waiting. -/
 theorem tail_cells {a b la lb : E} (hla : IsInK la) (hlb : IsInK lb)
@@ -301,10 +291,9 @@ theorem permFrom_none {q : E} {rate : List E} {K : KeccakState → Prop} (h : Pe
     ∃ ws, CapAt rd q ws ∧ (∀ w ∈ rate, w.limb 2 = 0) ∧
       K (keccakF1600 (stateOfCells (cellsOf (rate ++ ws)) false)) := by
   obtain ⟨w0, g0, w1, g1, w2, g2, w3, g3, w4, g4, hT⟩ := h
-  obtain ⟨hz, hK⟩ := (topsZero_iff _ _).mp hT
-  have t : ∀ w ∈ [w0, w1, w2, w3, w4], w.limb 2 = 0 := fun w hw ↦ hz w (List.mem_append_right _ hw)
+  obtain ⟨hz, ⟨t, h1⟩, hK⟩ := (readsEven_iff _ _ _).mp hT
   exact ⟨_, capAt_iff.mpr ⟨_, _, _, _, _, rfl, g0, g1, g2, g3, g4, t w0 (by simp), t w1 (by simp),
-    t w2 (by simp), t w3 (by simp), t w4 (by simp)⟩, fun w hw ↦ hz w (List.mem_append_left _ hw), hK⟩
+    t w2 (by simp), t w3 (by simp), t w4 (by simp), h1⟩, hz, hK⟩
 
 /-- **An iteration of `aggregate_claims_loop0`**: child `x`'s absorption, and the next iteration
 unless the loop ends. -/
