@@ -73,7 +73,7 @@ noncomputable def soundB (o : Out) : Bool :=
   let fn := (tfOf o).core
   let cx := ctxT loops sigs fn.id fn.params.length (tfOf o).rets
   let W := 2 ^ o.2.1.frameSize - 1
-  runAt (tabOf o).places fn.params 3 &&
+  runAt (tabOf o).places fn.params argBase &&
     chkBT.kc cx tables.shared (fun _ => 0) (tabOf o).places W fn.body none o.2.1.body (initFacts cx)
       (pieceEnd.kc W ⟨[], []⟩)
 
@@ -121,7 +121,7 @@ def withFrame (o : Out) (n : Nat) : Out := (o.1, { o.2.1 with frameSize := n }, 
 /-- Each function's head passes (`headOk`), as it does with a frame of the calling convention's cells alone, and is
 refused with one cell fewer. -/
 example : [matchArms, conditionals].all (fun (l, _) => l.all fun o =>
-    let n := 3 + (tfOf o).core.params.length + (tfOf o).rets
+    let n := argBase + (tfOf o).core.params.length + (tfOf o).rets
     headOk (tfOf o) (pfOf o) && headOk (tfOf o) (pfOf (withFrame o n)) &&
       !headOk (tfOf o) (pfOf (withFrame o (n - 1)))) = true := by decide +kernel
 

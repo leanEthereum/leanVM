@@ -88,17 +88,9 @@ theorem Walks.callIf {c : V} {f : FnId} {args : List V} {h : List LHint} {s : Ca
   have hbk : I.kw (.local (pos + s.args.length + 6)) = Γ.tgt (pos + s.args.length + 6) :=
     hS.kwLocal hp (by simp only [stmtSize]; omega)
   refine ⟨[.call h s], ps, Φ1, rfl, l1, ?_, fun v hv => hg v (pathVals_callIf v hv), fun _ _ => ⟨_, rfl, i1⟩, i1.bd⟩
-  refine blkW_ops_ctl' (ops := []) hS.hok [(Γ.tgt (pos + s.args.length + 6), ofK (addressOfIndex I.fp))]
-    (by simp [outEs, calls_callIf])
-    ⟨fun _ h hm => by
-      simp only [List.mem_singleton] at hm
-      subst hm
-      exact ⟨isInK_ofK _, isInK_ofK _⟩,
-    fun j hj c hc hf => by
-      obtain rfl : j = 0 := by simp at hj; omega
-      simp only [outEs, calls_callIf, List.getElem?_cons_zero, Option.some.injEq] at hc
-      subst hc
-      exact absurd (hf.trans hS.hid) hself⟩
+  refine blkW_ops_ctl' (ops := []) hS.hok _ (by simp [outEs, calls_callIf])
+    (hsOk_back Γ (pos + s.args.length + 6) (c0 := ⟨f, args, [], decide (I.σ c ≠ 0)⟩)
+      (by simp only [outEs, calls_callIf]) fun hf => hself (hf.trans hS.hid))
     (fun _ h => nomatch h)
     fun Ψ hΨ σ' hσ kh cs ks next kj kret khalt _ hcs hks hk => ?_
   simp only [outEs, calls_callIf] at hks

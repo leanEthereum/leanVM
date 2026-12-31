@@ -204,8 +204,9 @@ theorem arB_cons (n : Nat) {b : List (List PStmt)} {bs : List (List (List PStmt)
 
 theorem sgB_cons (n : Nat) (h : arB n b = true) (h1 : sgB n Sg = true) : sgB n (b :: Sg) = true := band_iff.mpr ⟨h, h1⟩
 
-theorem blB_chain (n : Nat) {hs : List LHint} {lx entry : Nat} (h : (lt3 n jn lx entry && lt3 n one selfFp selfFp) = true)
-    (h1 : sgB n Sg = true) : blB n [.chain hs jn lx entry one fs Sg] = true := by
+theorem blB_chain (n : Nat) {hs : List LHint} {lx entry : Nat}
+    (h : (lt3 n jn lx entry && lt3 n one selfFp selfFp) = true) (h1 : sgB n Sg = true) :
+    blB n [.chain hs jn lx entry one fs Sg] = true := by
   rw [Bool.and_eq_true] at h
   simp only [blB, stB, band_iff, h.1, h.2, h1, true_and]
 

@@ -11,8 +11,9 @@ public import LeanVM.Compiler.Check.Complete.Frame.Walk
 /-!
 # Returns and calls
 
-`Walks.ret`, `Walks.halt`, `Walks.call`: from what the walk checks of the placed statement. `stores_segW`: the stores of a
-callee's frame, of a call, a conditional call and a fused `match` of calls alike.
+`Walks.ret`, `Walks.halt`, `Walks.call`: from what the walk checks of the placed statement. A call, a conditional call
+and a fused `match` of calls share the stores of the callee's frame (`stores_segW`), the reads of the returned words
+(`rets_segW`) and the callee's header (`hsOk_back`).
 -/
 
 namespace LeanVM.Compiler.CheckC
@@ -105,8 +106,7 @@ variable {κ₀ : ℕ} {Γ : Site κ₀} {Ag : Val → (ℕ → E) → (ℕ → 
 
 /-- **A callee's frame stored** (`callStores`), for the call `i₀` of the path, whose callee's frame is at `kfp`: the
 arguments from the cells `las`, the callee's own frame pointer from the cell `nfp`, and its header `kh i₀`, the return
-address `bk` from the cell `back` and this frame's own frame pointer from the cell `selfFp`. A call, a conditional call
-and a fused `match` of calls store it so. -/
+address `bk` from the cell `back` and this frame's own frame pointer from the cell `selfFp`. -/
 theorem stores_segW (hS : SiteOK Γ Ag cl ctx e I) (hi : Inv e I st Φ) {nfp back kfp bk i₀ : ℕ} {las : List ℕ}
     {f : FnId} {args rets : List V} {tk : Bool} (hcl : cl[i₀]? = some ⟨f, args, rets, tk⟩)
     (hkf : I.kf[i₀]? = some kfp) (fn : Φ nfp = some (ofK (addressOfIndex kfp)))
@@ -128,6 +128,33 @@ theorem stores_segW (hS : SiteOK Γ Ag cl ctx e I) (hi : Inv e I st Φ) {nfp bac
     rw [hkh] at this
     rw [hi.fwd fb hΨ σ' kh, hi.fwd fs hΨ σ' kh, hbk]
     exact ⟨this.1, this.2.1⟩
+
+/-- **The returned words read back** (`callRets`) from the callee's frame of the call `i₀` of the path, entered, into
+the cells `lrs`. -/
+theorem rets_segW (hS : SiteOK Γ Ag cl ctx e I) (hi : Inv e I st Φ) {nfp kfp i₀ : ℕ} {las lrs : List ℕ} {f : FnId}
+    {args rets : List V} (hcl : cl[i₀]? = some ⟨f, args, rets, true⟩) (hkf : I.kf[i₀]? = some kfp)
+    (fn : Φ nfp = some (ofK (addressOfIndex kfp))) (hla : las.length = args.length) (hlr : lrs.length = rets.length)
+    (hr : ∀ k (hk : k < lrs.length) (hk1 : k < rets.length), Φ lrs[k] = some (I.σ rets[k]))
+    (hu : ∀ v ∈ rets, v ∉ I.tmps) {Ψ : ℕ → E} (hΨ : Ext Φ Ψ) {σ' : Val} (hσ : I.Same σ') (kh : ℕ → E × E) :
+    SegW Γ I.fp (Ag σ' Ψ kh) (callRets nfp las.length lrs) := by
+  have hsz : ∀ {n w}, Φ n = some w → n < I.size := fun hn => (hi.dom _ _ hn).2.2.1
+  refine callRets_segW (hS.rds Ψ σ' kh) (hsz fn) (hi.fwd fn hΨ σ' kh)
+    fun k hk => ⟨hsz (hr k hk (hlr ▸ hk)), fun κ L hL => ?_⟩
+  rw [(hi.fwd (hr k hk (hlr ▸ hk)) hΨ σ' kh).trans (hσ _ (hu _ (List.getElem_mem _))).symm]
+  have := (hS.hKid σ' Ψ kh κ L hL i₀ _ kfp hcl hkf).2.2.2.2.1 rfl k (hlr ▸ hk)
+  simpa [hla] using this
+
+/-- **The header a call that comes back gives its callee**, another function: the return address `bk` and this frame's
+own frame pointer. -/
+theorem hsOk_back (Γ : Site κ₀) (bk : ℕ) {bc : List Call} {c0 : Call} (hbc : bc = [c0]) (hne : c0.f ≠ ctx.id) :
+    HsOk I ctx bc [(Γ.tgt bk, ofK (addressOfIndex I.fp))] := by
+  subst hbc
+  refine ⟨fun _ h hm => ?_, fun j hj c hc hf => ?_⟩
+  · rw [List.mem_singleton.mp hm]
+    exact ⟨isInK_ofK _, isInK_ofK _⟩
+  · obtain rfl : j = 0 := by simpa using hj
+    cases hc
+    exact absurd hf hne
 
 end
 
@@ -156,17 +183,9 @@ theorem Walks.call {f : FnId} {args rets : List V} {c : CallSite} (hself : c.cal
   · have hcl0 : cl[i₀]? = some ⟨c.callee, args, rets, true⟩ := by
       have := hp.cl 0 (by simp [walk1, outEs, calls, Ev.call?])
       simpa [walk1, outEs, calls, Ev.call?] using this
-    refine blkW_ops_ctl' (ops := []) hS.hok [(Γ.tgt (pos + c.args.length + 6), ofK (addressOfIndex I.fp))]
-      (by simp [walk1, outEs, calls, Ev.call?])
-      ⟨fun _ h hm => by
-        simp only [List.mem_singleton] at hm
-        subst hm
-        exact ⟨isInK_ofK _, isInK_ofK _⟩,
-      fun j hj c hc hf => by
-        obtain rfl : j = 0 := by simp at hj; omega
-        simp [walk1, outEs, calls, Ev.call?] at hc
-        subst hc
-        exact absurd (hf.trans hS.hid) hself⟩
+    refine blkW_ops_ctl' (ops := []) hS.hok _ (by simp [walk1, outEs, calls, Ev.call?])
+      (hsOk_back Γ (pos + c.args.length + 6) (c0 := ⟨c.callee, args, rets, true⟩)
+        (by simp [walk1, outEs, calls, Ev.call?]) fun hf => hself (hf.trans hS.hid))
       (fun _ h => nomatch h)
       fun Ψ hΨ σ' hσ kh cs ks next kj kret khalt hXo hcs hks hk => ?_
     simp only [walk1, outEs, calls, Ev.call?, List.filterMap_cons, List.filterMap_nil] at hks
@@ -179,11 +198,6 @@ theorem Walks.call {f : FnId} {args rets : List V} {c : CallSite} (hself : c.cal
     have hfn := i3.fwd fn hΨ σ' kh
     have hfe1 := hfe.trans ((hS.hkw _).trans (hS.hent c.callee))
     have hsz : ∀ {n w}, Φ3 n = some w → n < I.size := fun hn => (i3.dom _ _ hn).2.2.1
-    have hkid := fun κ L hL => hS.hKid σ' Ψ kh κ L hL i₀ _ kfp hcl0 hkf
-    have hrets1 : ∀ k (hk : k < c.rets.length) (hk1 : k < rets.length), c.rets[k] < I.size ∧
-        Complete.fwd I.hdr ⟨patchT I Ψ σ', kh⟩ c.rets[k] = σ' rets[k] := fun k hk hk1 =>
-      have hg := hr k hk hk1
-      ⟨hsz hg, (i3.fwd hg hΨ σ' kh).trans (hσ _ (hu _ (List.mem_append_right _ (List.getElem_mem _)))).symm⟩
     simp only [wLc, wS, hcs']
     refine ⟨fun κ L hL => (hrd κ L hL _ (hsz fn)).trans (congrArg some hfn),
       callPre_segW hrd (hsz fe) (hsz (l3 _ _ e2b)) (hfe.trans (hS.hkw _))
@@ -192,13 +206,10 @@ theorem Walks.call {f : FnId} {args rets : List V} {c : CallSite} (hself : c.cal
           (fun v hv => hu v (List.mem_append_left _ hv)) hΨ hσ hkh),
       jw_of hrd (hsz fo) (hsz fe) (hsz fn) (by rw [hfo]; exact one_K) (by rw [hfe1]; exact isInK_ofK _)
         (by rw [hfn]; exact isInK_ofK _) (fun h0 => absurd (hfo ▸ h0) one_ne_zero) fun _ => ?_⟩
-    refine ⟨trivial, ⟨⟨_, hcl0, rfl, rfl⟩, hfe1, hfn, hkh⟩, callRets_segW hrd
-      (hsz fn) hfn fun k hk => ⟨(hrets1 k hk (hlr ▸ hk)).1, fun κ L hL => ?_⟩, ?_⟩
-    · rw [(hrets1 k hk (hlr ▸ hk)).2]
-      have := (hkid κ L hL).2.2.2.2.1 rfl k (hlr ▸ hk)
-      simpa [hla] using this
-    · have := hk tl rfl
-      simpa [walk1, outEs, calls, Ev.call?] using this
+    refine ⟨trivial, ⟨⟨_, hcl0, rfl, rfl⟩, hfe1, hfn, hkh⟩,
+      rets_segW hS i3 hcl0 hkf fn hla hlr hr (fun v hv => hu v (List.mem_append_right _ hv)) hΨ hσ kh, ?_⟩
+    have := hk tl rfl
+    simpa [walk1, outEs, calls, Ev.call?] using this
   · have hv1 : v ∈ args ++ rets := by
       simpa [walk1, pathVals, outEs, retVals, pathSels, sels1, Ev.uses] using hv
     exact (List.mem_append.mp hv1).elim (fun h => (ga v h).mono l03) (g3 v)
