@@ -448,8 +448,8 @@ def AgOwn (I : Inst) (Ag : Val → (ℕ → E) → (ℕ → E × E) → (κ : �
     L.read (addressOfIndex (I.fp + n)) = some (fwd I.hdr ⟨patchT I Ψ σ', kh⟩ n)
 
 /-- The memories `Ag` hold the path's callee frames (`AgOf`'s `FrameOK.kid` and third part): call
-`i` of `cl` at the callee frame `I.kf[i]` has its header `kh i`, its arguments and its own
-pointer, an entered call its returns; and it passes its callee's constant
+`i` of `cl` at the callee frame `I.kf[i]` has its header `kh i`, its own pointer and its
+arguments, an entered call its returns; and it passes its callee's constant
 parameters as their words (`FrameOK.kcs`). -/
 def AgKids (ctx : Compiler.Ctx) (I : Inst)
     (Ag : Val → (ℕ → E) → (ℕ → E × E) → (κ : ℕ) → MemoryImage κ → Prop) (cl : List Call) : Prop :=
@@ -457,10 +457,10 @@ def AgKids (ctx : Compiler.Ctx) (I : Inst)
     cl[i]? = some c → I.kf[i]? = some kfp →
     L.read (addressOfIndex (kfp + 0)) = some (kh i).1 ∧
     L.read (addressOfIndex (kfp + 1)) = some (kh i).2 ∧
-    (∀ k (hk : k < c.args.length), L.read (addressOfIndex (kfp + (2 + k))) = some (σ' c.args[k])) ∧
-    L.read (addressOfIndex (kfp + (2 + c.args.length + c.rets.length))) = some (ofK (addressOfIndex kfp)) ∧
+    L.read (addressOfIndex (kfp + 2)) = some (ofK (addressOfIndex kfp)) ∧
+    (∀ k (hk : k < c.args.length), L.read (addressOfIndex (kfp + (3 + k))) = some (σ' c.args[k])) ∧
     (c.taken = true → ∀ k (hk : k < c.rets.length),
-      L.read (addressOfIndex (kfp + (2 + c.args.length + k))) = some (σ' c.rets[k])) ∧
+      L.read (addressOfIndex (kfp + (3 + c.args.length + k))) = some (σ' c.rets[k])) ∧
     ∀ x ∈ constsOf ctx.loops c.f, ∀ hk : x.1 < c.args.length, σ' c.args[x.1] = x.2
 
 section

@@ -151,36 +151,24 @@ theorem jw_of {hdr : E × E} {FS : FrameSpec} (h : Rds Ag fp size (fwd hdr FS)) 
 
 /-! ## Segments -/
 
-theorem segW_nil : SegW Γ fp Ag [] := fun _ hi => absurd hi (Nat.not_lt_zero _)
-
-theorem segW_cons {o : LOp} {os : List LOp} : SegW Γ fp Ag (o :: os) ↔ HW Γ fp Ag o ∧ SegW Γ fp Ag os :=
-  ⟨fun h => ⟨h 0 (Nat.zero_lt_succ _), fun i hi => h (i + 1) (Nat.succ_lt_succ hi)⟩,
-    fun ⟨h0, h1⟩ i hi => match i, hi with
-      | 0, _ => h0
-      | i + 1, hi => h1 i (Nat.lt_of_succ_lt_succ hi)⟩
-
-theorem segW_append {a b : List LOp} : SegW Γ fp Ag (a ++ b) ↔ SegW Γ fp Ag a ∧ SegW Γ fp Ag b := by
-  induction a with
-  | nil => exact ⟨fun h => ⟨segW_nil, h⟩, fun h => h.2⟩
-  | cons o os ih => rw [List.cons_append, segW_cons, segW_cons, ih, and_assoc]
-
 /-- A run made of a list, one instruction an element. -/
 theorem segW_zipIdx {l : List ℕ} {f : ℕ × ℕ → LOp}
     (h : ∀ k (hk : k < l.length), HW Γ fp Ag (f (l[k], k))) :
     SegW Γ fp Ag (l.zipIdx.map f) := by
-  intro i hi
-  simp only [List.length_map, List.length_zipIdx] at hi
-  simpa using h i hi
+  intro o ho
+  obtain ⟨⟨a, k⟩, hm, rfl⟩ := List.mem_map.mp ho
+  obtain ⟨hk, he⟩ : ∃ hk : k < l.length, l[k] = a :=
+    List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp hm)
+  subst he
+  exact h k hk
 
 /-! ## The calls' instructions -/
 
 /-- **A call's instructions before its jump**: the entry and, of a call that returns here, the
 return address; the arguments and the callee's own pointer copied into the callee frame `kfp`; its
-header `kh` there: this frame's header for a tail call, else the words of the cells `back` and
-`sfp`. -/
-theorem callPre_segW (hr : Rds Ag fp size w) {c : CallSite} {pos kfp : ℕ} {kh : E × E}
-    (hs : 2 ≤ size) (hen : c.entry < size) (hnfp : c.nfp < size)
-    (hsb : c.tail = false → c.sfp < size ∧ c.back < size)
+header there, the words of the cells `back` and `sfp`. -/
+theorem callPre_segW (hr : Rds Ag fp size w) {c : CallSite} {pos kfp : ℕ}
+    (hen : c.entry < size) (hnfp : c.nfp < size) (hsf : c.sfp < size) (hbk : c.back < size)
     (hent : w c.entry = OffsetInstruction.immediateWord
       (resolveK Γ.l Γ.pc0 Γ.frame (.entry c.callee)).1 (resolveK Γ.l Γ.pc0 Γ.frame (.entry c.callee)).2.1
       (resolveK Γ.l Γ.pc0 Γ.frame (.entry c.callee)).2.2)
@@ -193,30 +181,22 @@ theorem callPre_segW (hr : Rds Ag fp size w) {c : CallSite} {pos kfp : ℕ} {kh 
       ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
         L.read (addressOfIndex (kfp + (argBase + k))) = some (w c.args[k]))
     (hself : ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
-      L.read (addressOfIndex (kfp + (argBase + c.args.length + c.rets.length))) = some (w c.nfp))
+      L.read (addressOfIndex (kfp + selfFp)) = some (w c.nfp))
     (hhdr : ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
-      L.read (addressOfIndex (kfp + 0)) = some kh.1 ∧ L.read (addressOfIndex (kfp + 1)) = some kh.2)
-    (hkh : kh = if c.tail then (w 0, w 1) else (w c.back, w c.sfp)) :
+      L.read (addressOfIndex (kfp + 0)) = some (w c.back) ∧
+        L.read (addressOfIndex (kfp + 1)) = some (w c.sfp)) :
     SegW Γ fp Ag (callPre pos c) := by
   unfold callPre
-  refine segW_append.mpr ⟨segW_append.mpr ⟨segW_cons.mpr ⟨set_hw hr hen hent, segW_nil⟩, ?_⟩,
-    segW_append.mpr ⟨segW_append.mpr ⟨segW_zipIdx fun k hk => ?_,
-      segW_cons.mpr ⟨derefAt_hw hr hnfp hnfp hkw hself, segW_nil⟩⟩, ?_⟩⟩
+  refine List.forall_mem_append.mpr ⟨List.forall_mem_append.mpr
+      ⟨List.forall_mem_singleton.mpr (set_hw hr hen hent), ?_⟩,
+    List.forall_mem_append.mpr ⟨segW_zipIdx fun k hk =>
+      derefAt_hw hr hnfp (hargs k hk).1 hkw (hargs k hk).2, ?_⟩⟩
   · cases ht : c.tail
-    · simp only [Bool.false_eq_true, ↓reduceIte]
-      exact segW_cons.mpr ⟨set_hw hr (hsb ht).2 (hback ht), segW_nil⟩
-    · exact segW_nil
-  · exact derefAt_hw hr hnfp (hargs k hk).1 hkw (hargs k hk).2
-  · cases ht : c.tail
-    · simp only [ht, Bool.false_eq_true, ↓reduceIte] at hkh ⊢
-      subst hkh
-      exact segW_cons.mpr ⟨derefAt_hw hr hnfp (hsb ht).1 hkw fun κ L hA => (hhdr κ L hA).2,
-        segW_cons.mpr ⟨derefAt_hw hr hnfp (hsb ht).2 hkw fun κ L hA => (hhdr κ L hA).1, segW_nil⟩⟩
-    · simp only [ht, ↓reduceIte] at hkh ⊢
-      subst hkh
-      exact segW_cons.mpr ⟨derefAt_hw hr hnfp (by omega) hkw fun κ L hA => (hhdr κ L hA).2,
-        segW_cons.mpr ⟨derefAt_hw hr hnfp (by omega) hkw fun κ L hA => (hhdr κ L hA).1,
-          segW_nil⟩⟩
+    · exact List.forall_mem_singleton.mpr (set_hw hr hbk (hback ht))
+    · exact fun _ h => nomatch h
+  · exact List.forall_mem_cons.mpr ⟨derefAt_hw hr hnfp hnfp hkw hself, List.forall_mem_cons.mpr
+      ⟨derefAt_hw hr hnfp hsf hkw fun κ L hA => (hhdr κ L hA).2, List.forall_mem_singleton.mpr
+        (derefAt_hw hr hnfp hbk hkw fun κ L hA => (hhdr κ L hA).1)⟩⟩
 
 /-- **A call's instructions after its jump**: the returned words read back from the callee frame
 `kfp`. -/
@@ -229,7 +209,7 @@ theorem callRets_segW (hr : Rds Ag fp size w) {nfp nargs kfp : ℕ} {rets : List
   segW_zipIdx fun k hk => derefAt_hw hr hnfp (hrets k hk).1 hkw (hrets k hk).2
 
 /-- **A loop helper's closing call before its jump**: the entry; the arguments (each copied, or
-the word its limbs name set), the next frame's self pointer and this frame's header copied into
+the word its limbs name set), the next frame's own pointer and this frame's header copied into
 the next frame. -/
 theorem loopPre_segW (hr : Rds Ag fp size w) {callee : FnId} {nfp entry one : ℕ}
     {args : List Cell} {consts : List (ℕ × ℕ × ℕ × ℕ)} (hs : 2 ≤ size) (hen : entry < size)
@@ -244,7 +224,7 @@ theorem loopPre_segW (hr : Rds Ag fp size w) {callee : FnId} {nfp entry one : �
       ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
         L.read (addressOfIndex (fp + (Γ.frame + (argBase + k)))) = some (Core.word c0 c1 c2))
     (hself : ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
-      L.read (addressOfIndex (fp + (Γ.frame + (argBase + args.length)))) = some (w nfp))
+      L.read (addressOfIndex (fp + (Γ.frame + selfFp))) = some (w nfp))
     (hhdr : ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
       L.read (addressOfIndex (fp + (Γ.frame + 1))) = some (w 1) ∧
         L.read (addressOfIndex (fp + (Γ.frame + 0))) = some (w 0)) :
@@ -263,23 +243,23 @@ theorem loopPre_segW (hr : Rds Ag fp size w) {callee : FnId} {nfp entry one : �
         exact setNextFrame_hw (hcs k hk c0 c1 c2 hl)
     | none => exact hm _ _ (hargs k hk hl).1 (hargs k hk hl).2
   unfold loopPre
-  refine segW_append.mpr ⟨segW_append.mpr ⟨segW_cons.mpr ⟨set_hw hr hen hent, segW_nil⟩,
-    segW_zipIdx hn⟩, ?_⟩
-  exact segW_cons.mpr ⟨hm _ _ hnfp hself, segW_cons.mpr ⟨hm _ _ (by omega)
-    (fun κ L hA => (hhdr κ L hA).1), segW_cons.mpr ⟨hm _ _ (by omega)
-    (fun κ L hA => (hhdr κ L hA).2), segW_nil⟩⟩⟩
+  exact List.forall_mem_append.mpr ⟨List.forall_mem_append.mpr
+      ⟨List.forall_mem_singleton.mpr (set_hw hr hen hent), segW_zipIdx hn⟩,
+    List.forall_mem_cons.mpr ⟨hm _ _ hnfp hself, List.forall_mem_cons.mpr
+      ⟨hm _ _ (by omega) fun κ L hA => (hhdr κ L hA).1, List.forall_mem_singleton.mpr
+        (hm _ _ (by omega) fun κ L hA => (hhdr κ L hA).2)⟩⟩⟩
 
 /-- **A fused `match` of calls before its jump**: the arguments, the callee's own pointer and the
-header (the join and the word of the cell `sfp`) written into the callee frame `kfp`, the entry read
-from the table at the selector. -/
+header (the words of the cells `back`, set to the join, and `sfp`) written into the callee frame
+`kfp`, the entry read from the table at the selector. -/
 theorem dispatchPre_segW (hr : Rds Ag fp size w) {nfp back x entry sfp first pos kfp j : ℕ}
-    {args rets : List Cell} (hnfp : nfp < size) (hjc : back < size) (hx : x < size)
+    {args : List Cell} (hnfp : nfp < size) (hbk : back < size) (hx : x < size)
     (hen : entry < size) (hsf : sfp < size) (hkw : w nfp = ofK (addressOfIndex kfp))
     (hargs : ∀ k (hk : k < args.length), args[k] < size ∧
       ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
         L.read (addressOfIndex (kfp + (argBase + k))) = some (w args[k]))
     (hself : ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
-      L.read (addressOfIndex (kfp + (argBase + args.length + rets.length))) = some (w nfp))
+      L.read (addressOfIndex (kfp + selfFp)) = some (w nfp))
     (hjw : w back = OffsetInstruction.immediateWord
       (resolveK Γ.l Γ.pc0 Γ.frame (.local (pos + args.length + 6))).1
       (resolveK Γ.l Γ.pc0 Γ.frame (.local (pos + args.length + 6))).2.1
@@ -292,12 +272,13 @@ theorem dispatchPre_segW (hr : Rds Ag fp size w) {nfp back x entry sfp first pos
       L.read (addressOfIndex (Γ.l.tablesBase + (first + j))) = some (w entry)) :
     SegW Γ fp Ag (dispatchPre pos nfp back x entry sfp first args) := by
   unfold dispatchPre
-  refine segW_append.mpr ⟨segW_append.mpr ⟨segW_zipIdx fun k hk =>
-    derefAt_hw hr hnfp (hargs k hk).1 hkw (hargs k hk).2, segW_cons.mpr
-    ⟨derefAt_hw hr hnfp hnfp hkw hself, segW_cons.mpr
-      ⟨derefAt_hw hr hnfp hsf hkw fun κ L hA => (hhdr κ L hA).2, segW_nil⟩⟩⟩, ?_⟩
-  exact segW_cons.mpr ⟨set_hw hr hjc hjw, segW_cons.mpr ⟨derefAt_hw hr hnfp hjc hkw
-    fun κ L hA => (hhdr κ L hA).1, segW_cons.mpr ⟨slot_hw hr hx hen hj hslot, segW_nil⟩⟩⟩
+  exact List.forall_mem_append.mpr ⟨List.forall_mem_append.mpr ⟨segW_zipIdx fun k hk =>
+      derefAt_hw hr hnfp (hargs k hk).1 hkw (hargs k hk).2, List.forall_mem_cons.mpr
+      ⟨derefAt_hw hr hnfp hnfp hkw hself, List.forall_mem_singleton.mpr
+        (derefAt_hw hr hnfp hsf hkw fun κ L hA => (hhdr κ L hA).2)⟩⟩,
+    List.forall_mem_cons.mpr ⟨set_hw hr hbk hjw, List.forall_mem_cons.mpr
+      ⟨derefAt_hw hr hnfp hbk hkw fun κ L hA => (hhdr κ L hA).1, List.forall_mem_singleton.mpr
+        (slot_hw hr hx hen hj hslot)⟩⟩⟩
 
 /-! ## A `KECCAK`'s cells -/
 

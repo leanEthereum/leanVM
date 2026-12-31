@@ -115,9 +115,6 @@ theorem Runs.goes {w : W} {R : ℕ → ℕ → Prop} (h : Runs w R) {M M' : ℕ}
 def OpOk (T : ℕ) (o : LOp) : Prop :=
   ∀ c ∈ opCells o, T.testBit c = true → ∃ p, o = .deref p 0 c ∧ T.testBit p = false
 
-/-- An instruction names no cell of `T`. -/
-def Quiet (T : ℕ) (o : LOp) : Prop := ∀ c ∈ opCells o, T.testBit c = false
-
 /-- **What the instructions `ops` do to the cells of `T` met**: `M'` has those of `M` and those `ops` name, each once.
 -/
 structure Acc (T : ℕ) (ops : List LOp) (M M' : ℕ) : Prop where
@@ -131,7 +128,8 @@ theorem Acc.append {a b : List LOp} {M M' M'' : ℕ} (h : Acc T a M M') (h' : Ac
   ok o ho := (List.mem_append.mp ho).elim (h.ok o) (h'.ok o)
   cnt c hc := by rw [h'.cnt c hc, h.cnt c hc, List.flatMap_append, List.count_append, Nat.add_assoc]
 
-theorem Acc.quiet {ops : List LOp} (h : ∀ o ∈ ops, Quiet T o) (M : ℕ) : Acc T ops M M where
+/-- Instructions that name no cell of `T` meet none. -/
+theorem Acc.quiet {ops : List LOp} (h : ∀ o ∈ ops, ∀ c ∈ opCells o, T.testBit c = false) (M : ℕ) : Acc T ops M M where
   ok o ho := fun c hc ht => absurd (h o ho c hc) (by simp [ht])
   cnt c hc := by
     rw [List.count_eq_zero_of_not_mem, Nat.add_zero]
@@ -139,25 +137,23 @@ theorem Acc.quiet {ops : List LOp} (h : ∀ o ∈ ops, Quiet T o) (M : ℕ) : Ac
     obtain ⟨o, ho, hco⟩ := List.mem_flatMap.mp hm
     exact absurd (h o ho c hco) (by simp [hc])
 
-theorem quiet_of {o : LOp} (h : ∀ c ∈ opCells o, T.testBit c = false) : Quiet T o := h
-
 theorem runs_quiet {w : W} {ops : List LOp}
-    (h : ∀ M k z, z ≠ 0 → w M k = z → (∀ o ∈ ops, Quiet T o) ∧ k M = z) : Runs w (Acc T ops) :=
+    (h : ∀ M k z, z ≠ 0 → w M k = z → (∀ o ∈ ops, ∀ c ∈ opCells o, T.testBit c = false) ∧ k M = z) :
+    Runs w (Acc T ops) :=
   fun M k z hz hw => ⟨M, Acc.quiet (h M k z hz hw).1 M, (h M k z hz hw).2⟩
 
 /-- The walk of one instruction. -/
 theorem opW_ok (o : LOp) : Runs (fun M k => opW T o M k) (Acc T [o]) := by
   intro M k z hz h
   cases o with
-  | setNextFrame c a b d => exact
-    ⟨M, .quiet (by simp only [List.forall_mem_singleton]; exact quiet_of (by simp [opCells])) M, h⟩
+  | setNextFrame c a b d => exact ⟨M, .quiet (List.forall_mem_singleton.mpr (by simp [opCells])) M, h⟩
   | deref p j d =>
     change ife _ _ _ = z at h
     cases hc : off (Nat.lor (Nat.shiftRight T p) (Nat.shiftRight T d)) with
     | true =>
       rw [hc] at h
       rw [off_lor, off_shr, off_shr] at hc
-      exact ⟨M, .quiet (by simp only [List.forall_mem_singleton]; exact quiet_of (by simp [opCells, hc])) M, h⟩
+      exact ⟨M, .quiet (List.forall_mem_singleton.mpr (by simp [opCells, hc])) M, h⟩
     | false =>
       rw [hc] at h
       obtain ⟨h1, h2⟩ := ife_ne hz h
@@ -183,9 +179,7 @@ theorem opW_ok (o : LOp) : Runs (fun M k => opW T o M k) (Acc T [o]) := by
     obtain ⟨h1, h2⟩ := ife_ne hz h
     simp only [band_iff, off_lor, off_shr] at h1
     obtain ⟨⟨⟨⟨a0, a1⟩, a2, a3⟩, a4⟩, hr, hx, ho⟩ := h1
-    refine ⟨M, .quiet ?_ M, h2⟩
-    simp only [List.forall_mem_singleton]
-    refine quiet_of (fun c hc => ?_)
+    refine ⟨M, .quiet (List.forall_mem_singleton.mpr fun c hc => ?_) M, h2⟩
     simp only [opCells, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map, List.mem_range] at hc
     rcases hc with
       ((((((rfl | rfl | rfl | rfl | rfl) | ⟨k, hk, rfl⟩) | ⟨k, hk, rfl⟩) | ⟨k, hk, rfl⟩) | ⟨k, hk, rfl⟩) | ⟨k, hk, rfl⟩)
@@ -202,7 +196,7 @@ theorem opW_ok (o : LOp) : Runs (fun M k => opW T o M k) (Acc T [o]) := by
   | _ =>
     obtain ⟨h1, h2⟩ := ife_ne hz h
     simp only [off_lor, off_shr] at h1
-    exact ⟨M, .quiet (by simp only [List.forall_mem_singleton]; exact quiet_of (by simp [opCells, h1])) M, h2⟩
+    exact ⟨M, .quiet (List.forall_mem_singleton.mpr (by simp [opCells, h1])) M, h2⟩
 
 theorem five_iff (a b c d e : ℕ) : five T a b c d e = true ↔
     ((T.testBit a = false ∧ T.testBit b = false) ∧ (T.testBit c = false ∧ T.testBit d = false) ∧
@@ -213,21 +207,14 @@ theorem five_iff (a b c d e : ℕ) : five T a b c d e = true ↔
 /-- Loads and stores between `nfp` and the cells `l`. -/
 theorem quiet_args {nfp : Cell} {l : List Cell} (hn : T.testBit nfp = false) (hl : ∀ c ∈ l, T.testBit c = false)
     (g : ℕ → ℕ) :
-    ∀ o ∈ l.zipIdx.map (fun x => LOp.deref nfp (g x.2) x.1), Quiet T o := by
+    ∀ o ∈ l.zipIdx.map (fun x => LOp.deref nfp (g x.2) x.1), ∀ c ∈ opCells o, T.testBit c = false := by
   intro o ho
   obtain ⟨x, hx, rfl⟩ := List.mem_map.mp ho
-  refine quiet_of ?_
   simp [opCells, hn, hl x.1 (List.fst_mem_of_mem_zipIdx hx)]
 
 theorem quiet_rets {nfp : Cell} {l : List Cell} (n : ℕ) (hn : T.testBit nfp = false)
     (hl : ∀ c ∈ l, T.testBit c = false) :
-    ∀ o ∈ callRets nfp n l, Quiet T o := quiet_args hn hl (fun i => argBase + n + i)
-
-section
-variable (h0 : T.testBit 0 = false) (h1 : T.testBit 1 = false)
-include h0 h1
-
-set_option linter.unusedSectionVars false
+    ∀ o ∈ callRets nfp n l, ∀ c ∈ opCells o, T.testBit c = false := quiet_args hn hl (fun i => argBase + n + i)
 
 theorem call_ok (c : CallSite) (hs : List LHint) (pos : ℕ) :
     Runs (wCall T hs c) (Acc T (stmtOps (.call hs c) pos)) := by
@@ -237,52 +224,25 @@ theorem call_ok (c : CallSite) (hs : List LHint) (pos : ℕ) :
   simp only [off_lor, off_shr, off_cells] at h2
   obtain ⟨⟨hn, he, ho⟩, ⟨hs, hb⟩, ha, hr⟩ := h2
   refine ⟨?_, h3⟩
-  simp only [stmtOps, callPre, List.forall_mem_append, List.forall_mem_singleton]
-  refine ⟨⟨⟨⟨quiet_of (by simp [opCells, he]), ?_⟩, ⟨quiet_args hn ha (fun i => argBase + i),
-    quiet_of (by simp [opCells, hn])⟩, ?_⟩, quiet_of (by simp [opCells, he, ho, hn])⟩, quiet_rets _ hn hr⟩
-  · split
-    · simp
-    · simp only [List.forall_mem_singleton]; exact quiet_of (by simp [opCells, hb])
-  · split
-    · simp only [List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
-      exact ⟨quiet_of (by simp [opCells, hn, h1]), quiet_of (by simp [opCells, hn, h0])⟩
-    · simp only [List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
-      exact ⟨quiet_of (by simp [opCells, hn, hs]), quiet_of (by simp [opCells, hn, hb])⟩
+  simp only [stmtOps, callPre, List.forall_mem_append, List.forall_mem_singleton, List.forall_mem_cons]
+  refine ⟨⟨⟨⟨by simp [opCells, he], ?_⟩, quiet_args hn ha (fun i => argBase + i), by simp [opCells, hn],
+    by simp [opCells, hn, hs], by simp [opCells, hn, hb]⟩, by simp [opCells, he, ho, hn]⟩, quiet_rets _ hn hr⟩
+  cases tail <;> simp [opCells, hb]
 
-theorem next_ok (hs : List LHint) (callee : FnId) (nfp entry oc one : Cell) (args : List Cell)
-    (ks : List (ℕ × ℕ × ℕ × ℕ))
-    (pos : ℕ) : Runs (wNext T hs callee nfp entry oc one args ks)
-      (Acc T (stmtOps (.loopNext hs callee nfp entry oc one args ks) pos)) := by
-  refine runs_quiet fun M k z hz h => ?_
-  obtain ⟨h2, h3⟩ := ife_ne hz h
-  simp only [off_lor, off_shr, off_cells] at h2
-  obtain ⟨⟨⟨hn, he⟩, ho, h4⟩, ha⟩ := h2
-  refine ⟨?_, h3⟩
-  simp only [stmtOps, loopPre, List.forall_mem_append, List.forall_mem_singleton, List.forall_mem_cons]
-  refine ⟨⟨⟨quiet_of (by simp [opCells, he]), fun o ho => ?_⟩, quiet_of (by simp [opCells, hn, h4]),
-    quiet_of (by simp [opCells, h1, h4]), quiet_of (by simp [opCells, h0, h4])⟩,
-    quiet_of (by simp [opCells, he, ho, hn])⟩
-  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp ho
-  unfold nextArg
-  split
-  · exact quiet_of (by simp [opCells])
-  · exact quiet_of (by simp [opCells, h4, ha x.1 (List.fst_mem_of_mem_zipIdx hx)])
-
-theorem disp_ok (hs : List LHint) (cs : List FnId) (nfp join x entry one sfp : Cell) (first : ℕ)
+theorem disp_ok (hs : List LHint) (cs : List FnId) (nfp back x entry one sfp : Cell) (first : ℕ)
     (args rets : List Cell) (pos : ℕ) :
-    Runs (wDisp T hs cs nfp join x entry one sfp first args rets)
-      (Acc T (stmtOps (.dispatch hs cs nfp join x entry one sfp first args rets) pos)) := by
+    Runs (wDisp T hs cs nfp back x entry one sfp first args rets)
+      (Acc T (stmtOps (.dispatch hs cs nfp back x entry one sfp first args rets) pos)) := by
   refine runs_quiet fun M k z hz h => ?_
   obtain ⟨h2, h3⟩ := ife_ne hz h
   simp only [band_iff, five_iff, off_lor, off_shr, off_cells] at h2
-  obtain ⟨⟨⟨hn, hj⟩, ⟨hx, he⟩, ho⟩, hs, ha, hr⟩ := h2
+  obtain ⟨⟨⟨hn, hb⟩, ⟨hx, he⟩, ho⟩, hs, ha, hr⟩ := h2
   refine ⟨?_, h3⟩
   simp only [stmtOps, dispatchPre, List.forall_mem_append, List.forall_mem_singleton, List.forall_mem_cons]
-  exact ⟨⟨⟨⟨quiet_args hn ha (fun i => argBase + i), quiet_of (by simp [opCells, hn]),
-    quiet_of (by simp [opCells, hn, hs])⟩, quiet_of (by simp [opCells, hj]), quiet_of (by simp [opCells, hn, hj]),
-    quiet_of (by simp [opCells, hx, he])⟩, quiet_of (by simp [opCells, ho, he, hn])⟩, quiet_rets _ hn hr⟩
+  exact ⟨⟨⟨⟨quiet_args hn ha (fun i => argBase + i), by simp [opCells, hn], by simp [opCells, hn, hs]⟩,
+    by simp [opCells, hb], by simp [opCells, hn, hb], by simp [opCells, hx, he]⟩, by simp [opCells, ho, he, hn]⟩,
+    quiet_rets _ hn hr⟩
 
-omit h0 h1 in
 theorem runs_cons {α β : Type} (x : α) (y : β) {a b : W} {o o' : List LOp} (ha : Runs a (Acc T o))
     (hb : Runs b (Acc T o')) :
     Runs (wCons x y a b) (Acc T (o ++ o')) := by
@@ -291,11 +251,33 @@ theorem runs_cons {α β : Type} (x : α) (y : β) {a b : W} {o o' : List LOp} (
   obtain ⟨M'', hM', h''⟩ := hb M' k z hz h'
   exact ⟨M'', hM.append hM', h''⟩
 
-omit h0 h1 in
 theorem runs_nil : Runs wNil (Acc T []) := fun M _ _ _ h => ⟨M, .quiet (by simp) M, h⟩
 
+/-! ## Statements
+
+A loop helper's closing call and a `return` name the cells `0` and `1` of the frame's header, no temporary's. -/
+
+theorem next_ok (h0 : T.testBit 0 = false) (h1 : T.testBit 1 = false) (hs : List LHint) (callee : FnId)
+    (nfp entry oc one : Cell) (args : List Cell) (ks : List (ℕ × ℕ × ℕ × ℕ)) (pos : ℕ) :
+    Runs (wNext T hs callee nfp entry oc one args ks)
+      (Acc T (stmtOps (.loopNext hs callee nfp entry oc one args ks) pos)) := by
+  refine runs_quiet fun M k z hz h => ?_
+  obtain ⟨h2, h3⟩ := ife_ne hz h
+  simp only [off_lor, off_shr, off_cells] at h2
+  obtain ⟨⟨⟨hn, he⟩, ho, h4⟩, ha⟩ := h2
+  refine ⟨?_, h3⟩
+  simp only [stmtOps, loopPre, List.forall_mem_append, List.forall_mem_singleton, List.forall_mem_cons]
+  refine ⟨⟨⟨by simp [opCells, he], fun o ho => ?_⟩, by simp [opCells, hn, h4], by simp [opCells, h1, h4],
+    by simp [opCells, h0, h4]⟩, by simp [opCells, he, ho, hn]⟩
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp ho
+  unfold nextArg
+  split
+  · simp [opCells]
+  · simp [opCells, h4, ha x.1 (List.fst_mem_of_mem_zipIdx hx)]
+
 mutual
-theorem stmtW_ok : ∀ (s : PStmt) (pos : ℕ), Runs (stmtW T s) (Acc T (stmtOps s pos))
+theorem stmtW_ok (h0 : T.testBit 0 = false) (h1 : T.testBit 1 = false) :
+    ∀ (s : PStmt) (pos : ℕ), Runs (stmtW T s) (Acc T (stmtOps s pos))
   | .op _ o, _ => opW_ok o
   | .ite hs c bd sfp z els ed one n, pos => by
       intro M k y hy h
@@ -303,68 +285,69 @@ theorem stmtW_ok : ∀ (s : PStmt) (pos : ℕ), Runs (stmtW T s) (Acc T (stmtOps
       obtain ⟨h2, h3⟩ := ife_ne hy h
       simp only [off_lor, off_shr] at h2
       obtain ⟨⟨hc, hb⟩, hs⟩ := h2
-      obtain ⟨M', hM, h4⟩ := opsW_ok z (pos + 2) M _ y hy h3
+      obtain ⟨M', hM, h4⟩ := opsW_ok h0 h1 z (pos + 2) M _ y hy h3
       simp only [stmtOps]
       have a1 : Acc T [LOp.set bd (.local (elseAt pos z els)), LOp.jump c bd sfp] M M := .quiet (by
         simp only [List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
-        exact ⟨quiet_of (by simp [opCells, hb]), quiet_of (by simp [opCells, hc, hb, hs])⟩) M
+        exact ⟨by simp [opCells, hb], by simp [opCells, hc, hb, hs]⟩) M
       cases els with
       | false => exact ⟨M', by simpa using a1.append hM, h4⟩
       | true =>
         change ife _ (opsW T n M' k) 0 = y at h4
         obtain ⟨h5, h6⟩ := ife_ne hy h4
         simp only [off_lor, off_shr] at h5
-        obtain ⟨M'', hM', h7⟩ := opsW_ok n (elseAt pos z true) M' _ y hy h6
+        obtain ⟨M'', hM', h7⟩ := opsW_ok h0 h1 n (elseAt pos z true) M' _ y hy h6
         refine ⟨M'', (a1.append hM).append (Acc.append (.quiet ?_ M') hM'), h7⟩
         simp only [List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
-        exact ⟨quiet_of (by simp [opCells, h5]), quiet_of (by simp [opCells, h5, hs])⟩
+        exact ⟨by simp [opCells, h5], by simp [opCells, h5, hs]⟩
   | .chain hs join x entry one sfp fs sts, pos => by
       intro M k y hy h
       change ife _ (stagesW T sts M k) 0 = y at h
       obtain ⟨h2, h3⟩ := ife_ne hy h
       rw [five_iff] at h2
       obtain ⟨⟨hj, hx⟩, ⟨he, ho⟩, hs⟩ := h2
-      obtain ⟨M', hM, h4⟩ := stagesW_ok sts (pos + 3) M _ y hy h3
+      obtain ⟨M', hM, h4⟩ := stagesW_ok h0 h1 sts (pos + 3) M _ y hy h3
       refine ⟨M', Acc.append (.quiet ?_ M) hM, h4⟩
       simp only [List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
-      exact ⟨quiet_of (by simp [opCells, hj]), quiet_of (by simp [opCells, hx, he]),
-        quiet_of (by simp [opCells, ho, he, hs])⟩
-  | .call hs c, pos => call_ok h0 h1 c hs pos
+      exact ⟨by simp [opCells, hj], by simp [opCells, hx, he], by simp [opCells, ho, he, hs]⟩
+  | .call hs c, pos => call_ok c hs pos
   | .loopNext hs c n e oc one a ks, pos => next_ok h0 h1 hs c n e oc one a ks pos
-  | .dispatch hs cs n j x e one sfp f a r, pos => disp_ok h0 h1 hs cs n j x e one sfp f a r pos
+  | .dispatch hs cs n b x e one sfp f a r, pos => disp_ok hs cs n b x e one sfp f a r pos
   | .ret _ one, _ => runs_quiet fun M k z hz h => by
       obtain ⟨h2, h3⟩ := ife_ne hz h
       rw [off_shr] at h2
       refine ⟨?_, h3⟩
       simp only [stmtOps, List.forall_mem_singleton]
-      exact quiet_of (by simp [opCells, h0, h1, h2])
+      simp [opCells, h0, h1, h2]
   | .halt _ one dest, _ => runs_quiet fun M k z hz h => by
       obtain ⟨h2, h3⟩ := ife_ne hz h
       simp only [off_lor, off_shr] at h2
       refine ⟨?_, h3⟩
       simp only [stmtOps, List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
-      exact ⟨quiet_of (by simp [opCells, h2]), quiet_of (by simp [opCells, h2])⟩
+      exact ⟨by simp [opCells, h2], by simp [opCells, h2]⟩
 
 /-- **The walk of a placed block.** -/
-theorem opsW_ok : ∀ (b : List PStmt) (pos : ℕ), Runs (opsW T b) (Acc T (blockOps b pos))
+theorem opsW_ok (h0 : T.testBit 0 = false) (h1 : T.testBit 1 = false) :
+    ∀ (b : List PStmt) (pos : ℕ), Runs (opsW T b) (Acc T (blockOps b pos))
   | [], _ => runs_nil
   | s :: ss, pos => by
       rw [blockOps]
-      exact (runs_cons s ss (stmtW_ok s pos) (opsW_ok ss _) : Runs (wCons s ss (stmtW T s) (opsW T ss)) _)
+      exact (runs_cons s ss (stmtW_ok h0 h1 s pos) (opsW_ok h0 h1 ss _) : Runs (wCons s ss (stmtW T s) (opsW T ss)) _)
 
-theorem armsW_ok : ∀ (as : List (List PStmt)) (pos : ℕ), Runs (armsW T as) (Acc T (armsOps as pos))
+theorem armsW_ok (h0 : T.testBit 0 = false) (h1 : T.testBit 1 = false) :
+    ∀ (as : List (List PStmt)) (pos : ℕ), Runs (armsW T as) (Acc T (armsOps as pos))
   | [], _ => runs_nil
   | a :: as, pos => by
       rw [armsOps]
-      exact (runs_cons a as (opsW_ok a pos) (armsW_ok as _) : Runs (wCons a as (opsW T a) (armsW T as)) _)
+      exact (runs_cons a as (opsW_ok h0 h1 a pos) (armsW_ok h0 h1 as _) : Runs (wCons a as (opsW T a) (armsW T as)) _)
 
-theorem stagesW_ok : ∀ (ss : List (List (List PStmt))) (pos : ℕ), Runs (stagesW T ss) (Acc T (stagesOps ss pos))
+theorem stagesW_ok (h0 : T.testBit 0 = false) (h1 : T.testBit 1 = false) :
+    ∀ (ss : List (List (List PStmt))) (pos : ℕ), Runs (stagesW T ss) (Acc T (stagesOps ss pos))
   | [], _ => runs_nil
   | s :: ss, pos => by
       rw [stagesOps]
-      exact (runs_cons s ss (armsW_ok s pos) (stagesW_ok ss _) : Runs (wCons s ss (armsW T s) (stagesW T ss)) _)
-end
-
+      exact (runs_cons s ss (armsW_ok h0 h1 s pos) (stagesW_ok h0 h1 ss _) :
+        Runs (wCons s ss (armsW T s) (stagesW T ss)) _)
 end
 
 end
