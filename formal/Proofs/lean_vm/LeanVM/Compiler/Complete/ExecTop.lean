@@ -165,7 +165,7 @@ theorem tracked_run_of (hA : FnTrackedStmt) (hP : PrologueStmt) : TrackedRunStmt
       have hseg := hseg0 (advOf a streams) C hCtx hpro a0
       have hIt' : I.t = .node 1 σ bufs kids := by rw [hIt, hTc]
       have hIT := inst_tracked (T := reT W T ν) hA hB hC hD hp hW
-        (by rw [reT, name_retemp]; exact hR.main) hH hL hκ (by rw [htot]; exact hR.total28) hm (hE.placed ν) hx hst
+        (by rw [reT, name_retemp]; exact hR.main) hH hL hκ (by rw [htot]; exact hR.total28) hm hx hst
         (by rw [htot]; exact hhr) hdy (by rw [hP']; exact hCtx) _ I hI (Nat.lt_succ_self _) 1 σ bufs
         kids hIt' [] [] []
       have hpre : InstPre W (reT W T ν) L C I [] [] (a0.addRun W.layout.tablesBase W.slots.early) := by
