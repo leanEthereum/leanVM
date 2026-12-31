@@ -219,7 +219,7 @@ def prog0 : LeanVM.Semantics.LeanIsaProgram := ⟨0, by decide, fun _ ↦ .jump 
 def components : List (Component K) := (leanIsaEnsemble prog0 2).tables
 
 -- The widths are the Rust's committed column counts, and the blocks' row widths.
-example : components.map Component.width = [15, 15, 8, 13, 14, 189, 5, 15] := by decide +kernel
+example : components.map Component.width = [15, 15, 8, 13, 14, 191, 5, 15] := by decide +kernel
 
 -- The six opcode components' facts are `LeanIsa.opcodeOk`'s (count columns, degrees, messages'
 -- widths, read counts); their `assert` expressions' widths are checked below. The memory and

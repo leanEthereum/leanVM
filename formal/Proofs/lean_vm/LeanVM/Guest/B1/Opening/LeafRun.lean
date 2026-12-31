@@ -142,8 +142,8 @@ def outOdd (f : KeccakFlags) : Bool := match f.write with
   | 1 => true
   | _ => false
 
-/-- A `KECCAK` that writes its state. -/
-def stateOut (f : KeccakFlags) : Bool := Nat.blt f.write.val 8
+/-- A `KECCAK` that writes its state: the states are the rows before `two`. -/
+def stateOut (f : KeccakFlags) : Bool := Nat.blt f.write.val KeccakWrite.two.val
 
 /-- A `KECCAK` in layouts of `16`-byte cells, its output the state or the digest's two cells. -/
 def plainB (f : KeccakFlags) : Bool :=
@@ -632,7 +632,7 @@ theorem _root_.LeanVM.Core.Atom.run_facts {a : Atom} (hok : atomOk spec sts k ks
     · exact old hr
     · have hol : outs.length = keccakOutCount f := Nat.eq_of_beq_eq_true hok.1.1.1.1.1.2
       have h13 : outs.length = 13 := by
-        have key : ∀ w : KeccakWrite, Nat.blt w.val 8 = true → w.words = 13 := by decide
+        have key : ∀ w : KeccakWrite, Nat.blt w.val KeccakWrite.two.val = true → w.words = 13 := by decide
         rw [hol, keccakOutCount]
         exact key _ hc
       have hlt : (Value.Keccak.halfCell (outOdd f)).val < outs.length := by
