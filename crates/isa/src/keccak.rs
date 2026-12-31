@@ -21,7 +21,8 @@ impl KeccakOp {
     /// If `op` is no `KECCAK`.
     pub fn of(op: &Op) -> Self {
         let Op::Keccak { m, cap, out, flags } = *op else {
-            unreachable!("not a KECCAK: {op:?}")
+            // Without `op`: formatting it takes its address, which keeps every instruction the executor runs in memory.
+            unreachable!("not a KECCAK")
         };
         let mut offsets = [out; RATE_CELLS + 2];
         offsets[..RATE_CELLS].copy_from_slice(&m);
