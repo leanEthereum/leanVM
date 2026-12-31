@@ -19,7 +19,9 @@ both are there (`pairQ`), so a hint that comes before its atom is paired later o
 needs the pairing when the hint fires. `pbL` lists the `HeapBuf` hints `σ`'s path through a placed
 block fires, in order; `bufs_pair`: on a block the check accepts, the hints fired and the atoms
 passed pair up beyond the queues (`BQ`, for any continuation), or, on a path that returns, pair up
-exactly (`CQ`); after a callee frame's reservation (`MSt.res`) no `HeapBuf` hint fires.
+exactly (`CQ`); after a callee frame's reservation (`MSt.res`) no `HeapBuf` hint fires. A call and a fused `match`
+store their callee's frame by one step of the check (`storesSt`): `storesSt_spec` says what the step accepts,
+`call_parse` and `disp_parse` what the check gives of each statement.
 -/
 
 namespace LeanVM.Compiler.Complete
@@ -585,6 +587,62 @@ theorem bq_res {st st' : MSt} (h1 : st'.bq = st.bq) (h2 : st'.cq = st.cq) (h3 : 
   rw [h1, h2] at hk
   simpa using hk
 
+/-- A function's exit: the queues pair up exactly. -/
+theorem cq_done {st : MSt} (h : bufsDone cx st = true) : CQ cx.locs cx.pk st [] [] := by
+  refine ⟨?_, fun _ => rfl⟩
+  unfold bufsDone at h
+  split at h
+  · next st3 h3 =>
+    unfold pairBufs at h3
+    simp only [Option.map_eq_some_iff] at h3
+    obtain ⟨q, hq, rfl⟩ := h3
+    simp only [Bool.and_eq_true, List.isEmpty_iff] at h
+    have := (pairQ_iff _ _ hq [] []).mpr (by simp only [h.1, h.2]; exact List.Forall₂.nil)
+    simpa using this
+  · cases h
+
+theorem joinAll_q (base : MSt) : ∀ ws : List MSt, (joinAll base ws).bq = base.bq ∧
+    (joinAll base ws).cq = base.cq ∧ (base.res = true → (joinAll base ws).res = true) ∧
+    ∀ w ∈ ws, w.res = true → (joinAll base ws).res = true
+  | [] => ⟨rfl, rfl, id, fun _ h => by simp at h⟩
+  | w :: ws => by
+      refine ⟨rfl, rfl, fun h => ?_, fun w' hw h => ?_⟩
+      · simp [joinAll, h]
+      · simp only [joinAll, Bool.or_eq_true, List.any_eq_true]
+        exact Or.inr ⟨w', hw, h⟩
+
+/-- A way joined, its queues paired as the base's. -/
+theorem bq_join {base w : MSt} {ws : List MSt} (h : sameBufs cx base w = true) (hw : w ∈ ws) :
+    BQ cx.locs cx.pk w (joinAll base ws) [] [] := by
+  obtain ⟨j1, j2, -, j4⟩ := joinAll_q base ws
+  refine ⟨fun KF KA hk => ?_, fun hr => ⟨rfl, j4 w hw hr⟩⟩
+  rw [j1, j2] at hk
+  unfold sameBufs at h
+  split at h
+  · next b w' hb hw' =>
+    simp only [Bool.and_eq_true, beq_iff_eq] at h
+    unfold pairBufs at hb hw'
+    simp only [Option.map_eq_some_iff] at hb hw'
+    obtain ⟨q, hq, rfl⟩ := hb
+    obtain ⟨q', hq', rfl⟩ := hw'
+    have e1 := (pairQ_iff _ _ hq KF KA).mp hk
+    simp only at h
+    rw [← h.1, ← h.2] at e1
+    simpa using (pairQ_iff _ _ hq' KF KA).mpr e1
+  · cases h
+
+theorem bq_base {base : MSt} {ws : List MSt} : BQ cx.locs cx.pk base (joinAll base ws) [] [] := by
+  obtain ⟨j1, j2, j3, -⟩ := joinAll_q base ws
+  exact bq_res j1 j2 j3
+
+end More
+
+/-! ## A callee's stored frame, a call and a fused dispatch in the check -/
+
+section Calls
+
+variable {cx : MCx}
+
 /-- A callee frame's reservation is no `HeapBuf` hint. -/
 theorem bufHint?_res {res : LHint} (hr : opHint res = false) : bufHint? res = none := by
   cases res <;> first | rfl | cases hr
@@ -639,54 +697,6 @@ theorem storesSt_bq {st st' : MSt} {hs : List LHint} {res : LHint} {nfp back : C
   have hb := ((fireH_bq h1).trans (bq_res b2 c2 r2)).qeq_right
     ((qeq_storeArgs h3).trans (((qeq_addH _ nfp selfFp).trans (qeq_addH _ nfp 1)).trans (qeq_addH _ nfp 0)))
   simpa [IW.bufsOf, List.filterMap_append, bufHint?_res hr] using hb
-
-/-- A function's exit: the queues pair up exactly. -/
-theorem cq_done {st : MSt} (h : bufsDone cx st = true) : CQ cx.locs cx.pk st [] [] := by
-  refine ⟨?_, fun _ => rfl⟩
-  unfold bufsDone at h
-  split at h
-  · next st3 h3 =>
-    unfold pairBufs at h3
-    simp only [Option.map_eq_some_iff] at h3
-    obtain ⟨q, hq, rfl⟩ := h3
-    simp only [Bool.and_eq_true, List.isEmpty_iff] at h
-    have := (pairQ_iff _ _ hq [] []).mpr (by simp only [h.1, h.2]; exact List.Forall₂.nil)
-    simpa using this
-  · cases h
-
-theorem joinAll_q (base : MSt) : ∀ ws : List MSt, (joinAll base ws).bq = base.bq ∧
-    (joinAll base ws).cq = base.cq ∧ (base.res = true → (joinAll base ws).res = true) ∧
-    ∀ w ∈ ws, w.res = true → (joinAll base ws).res = true
-  | [] => ⟨rfl, rfl, id, fun _ h => by simp at h⟩
-  | w :: ws => by
-      refine ⟨rfl, rfl, fun h => ?_, fun w' hw h => ?_⟩
-      · simp [joinAll, h]
-      · simp only [joinAll, Bool.or_eq_true, List.any_eq_true]
-        exact Or.inr ⟨w', hw, h⟩
-
-/-- A way joined, its queues paired as the base's. -/
-theorem bq_join {base w : MSt} {ws : List MSt} (h : sameBufs cx base w = true) (hw : w ∈ ws) :
-    BQ cx.locs cx.pk w (joinAll base ws) [] [] := by
-  obtain ⟨j1, j2, -, j4⟩ := joinAll_q base ws
-  refine ⟨fun KF KA hk => ?_, fun hr => ⟨rfl, j4 w hw hr⟩⟩
-  rw [j1, j2] at hk
-  unfold sameBufs at h
-  split at h
-  · next b w' hb hw' =>
-    simp only [Bool.and_eq_true, beq_iff_eq] at h
-    unfold pairBufs at hb hw'
-    simp only [Option.map_eq_some_iff] at hb hw'
-    obtain ⟨q, hq, rfl⟩ := hb
-    obtain ⟨q', hq', rfl⟩ := hw'
-    have e1 := (pairQ_iff _ _ hq KF KA).mp hk
-    simp only at h
-    rw [← h.1, ← h.2] at e1
-    simpa using (pairQ_iff _ _ hq' KF KA).mpr e1
-  · cases h
-
-theorem bq_base {base : MSt} {ws : List MSt} : BQ cx.locs cx.pk base (joinAll base ws) [] [] := by
-  obtain ⟨j1, j2, j3, -⟩ := joinAll_q base ws
-  exact bq_res j1 j2 j3
 
 /-- **What the check gives of a call.** -/
 theorem call_parse {h : List LHint} {c : CallSite} {pos : ℕ} {exit : Bool} {cs cs' : List Stmt}
@@ -770,7 +780,7 @@ theorem disp_parse {h : List LHint} {callees : List FnId} {nfp back x entry one 
     · cases hc
   · cases hc
 
-end More
+end Calls
 
 /-! ## Cursors and paths -/
 
