@@ -45,6 +45,7 @@ theorem HoldsBytes.append {c1 c2 : List E} {d1 d2 : Bytes} (h1 : cellsBytes c1 =
 
 /-! ## Top limbs -/
 
+/-- A byte's cell has a zero top limb. -/
 theorem limb2_byteCell (pos v : ℕ) : (byteCell pos v).limb 2 = 0 := by
   unfold byteCell
   split <;> rfl
