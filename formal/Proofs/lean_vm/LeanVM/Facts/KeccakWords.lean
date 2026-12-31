@@ -49,29 +49,24 @@ def packOffset (p : Fin 5) : Nat := 2 + 4 * p.val
 /-- Packed `s`, `s = packOffset p`. -/
 def KeccakLayout.packed (p : Fin 5) : KeccakLayout := ⟨3 + p.val, by omega⟩
 
-/-- The layouts that a state is written in: all but `head`. -/
-inductive KeccakOutLayout
-  | even
-  | odd
-  | packed (p : Fin 5)
-  deriving DecidableEq
+/-- The layouts that a state is written in: all of them. -/
+abbrev KeccakOutLayout : Type := KeccakLayout
 
-def KeccakOutLayout.layout : KeccakOutLayout → KeccakLayout
-  | .even => .even
-  | .odd => .odd
-  | .packed p => .packed p
+@[match_pattern] abbrev KeccakOutLayout.even : KeccakOutLayout := KeccakLayout.even
+@[match_pattern] abbrev KeccakOutLayout.odd : KeccakOutLayout := KeccakLayout.odd
+@[match_pattern] abbrev KeccakOutLayout.head : KeccakOutLayout := KeccakLayout.head
+abbrev KeccakOutLayout.packed (p : Fin 5) : KeccakOutLayout := KeccakLayout.packed p
+
+def KeccakOutLayout.layout (out : KeccakOutLayout) : KeccakLayout := out
 
 /-- The whole state, in the layout `out`. -/
-def KeccakWrite.state : KeccakOutLayout → KeccakWrite
-  | .even => 0
-  | .odd => 1
-  | .packed p => ⟨2 + p.val, by omega⟩
+def KeccakWrite.state (out : KeccakOutLayout) : KeccakWrite := ⟨out.val, by omega⟩
 /-- The first `32` bytes, in two words. -/
-@[match_pattern] def KeccakWrite.two : KeccakWrite := 7
+@[match_pattern] def KeccakWrite.two : KeccakWrite := 8
 /-- The first `20` bytes, in one word. -/
-@[match_pattern] def KeccakWrite.value : KeccakWrite := 8
+@[match_pattern] def KeccakWrite.value : KeccakWrite := 9
 /-- The first `20` bytes, cut at byte `packOffset p` into two words. -/
-def KeccakWrite.cut (p : Fin 5) : KeccakWrite := ⟨9 + p.val, by omega⟩
+def KeccakWrite.cut (p : Fin 5) : KeccakWrite := ⟨10 + p.val, by omega⟩
 
 /-- `cases` on a layout, by the rows' names. -/
 @[elab_as_elim, cases_eliminator] theorem KeccakLayout.byName {motive : KeccakLayout → Prop} (even : motive .even)
@@ -91,24 +86,25 @@ def KeccakWrite.cut (p : Fin 5) : KeccakWrite := ⟨9 + p.val, by omega⟩
     ∀ w, motive w
   | 0 => state .even
   | 1 => state .odd
-  | 2 => state (.packed 0)
-  | 3 => state (.packed 1)
-  | 4 => state (.packed 2)
-  | 5 => state (.packed 3)
-  | 6 => state (.packed 4)
-  | 7 => two
-  | 8 => value
-  | 9 => cut 0
-  | 10 => cut 1
-  | 11 => cut 2
-  | 12 => cut 3
-  | 13 => cut 4
+  | 2 => state .head
+  | 3 => state (.packed 0)
+  | 4 => state (.packed 1)
+  | 5 => state (.packed 2)
+  | 6 => state (.packed 3)
+  | 7 => state (.packed 4)
+  | 8 => two
+  | 9 => value
+  | 10 => cut 0
+  | 11 => cut 1
+  | 12 => cut 2
+  | 13 => cut 3
+  | 14 => cut 4
 
 /-- Every layout, in the order of the table. -/
 def KeccakLayout.all : List KeccakLayout := List.finRange 8
 
 /-- Every write mode, in the order of the table. -/
-def KeccakWrite.all : List KeccakWrite := List.finRange 14
+def KeccakWrite.all : List KeccakWrite := List.finRange 15
 
 /-! ## The bytes of each word -/
 
@@ -156,9 +152,7 @@ theorem flatMap_wordRun {α : Type} (sizes : List Nat) (bs : List α) (n : Nat) 
 
 theorem KeccakWrite.ranges_state (out : KeccakOutLayout) :
     (KeccakWrite.state out).ranges = (List.range 13).map out.layout.range := by
-  cases out with
-  | packed p => revert p; decide
-  | _ => decide
+  revert out; decide
 
 theorem KeccakWrite.ranges_two : KeccakWrite.two.ranges = [(0, 16), (16, 32)] := by decide
 
@@ -172,9 +166,7 @@ theorem KeccakWrite.ranges_cut (p : Fin 5) :
 def KeccakWrite.words (w : KeccakWrite) : Nat := w.sizes.length
 
 @[simp] theorem KeccakWrite.words_state (out : KeccakOutLayout) : (KeccakWrite.state out).words = 13 := by
-  cases out with
-  | packed p => revert p; decide
-  | _ => decide
+  revert out; decide
 
 @[simp] theorem KeccakWrite.words_two : KeccakWrite.two.words = 2 := by decide
 

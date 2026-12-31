@@ -490,12 +490,13 @@ pub const KECCAK_READ_LAYOUTS: [RateLayout; 8] = {
     use RateLayout::*;
     [Even, Odd, Head, Packed(2), Packed(6), Packed(10), Packed(14), Packed(18)]
 };
-/// What a `KECCAK` can write: a state in every layout but the head's.
+/// What a `KECCAK` can write: a state in each layout, in their order, or some of its first bytes.
 #[rustfmt::skip]
-pub const KECCAK_WRITE_MODES: [WriteMode; 14] = {
+pub const KECCAK_WRITE_MODES: [WriteMode; 15] = {
     use {RateLayout::*, WriteMode::*};
     [
-        State(Even), State(Odd), State(Packed(2)), State(Packed(6)), State(Packed(10)), State(Packed(14)), State(Packed(18)),
+        State(Even), State(Odd), State(Head),
+        State(Packed(2)), State(Packed(6)), State(Packed(10)), State(Packed(14)), State(Packed(18)),
         Two, Value, Cut(2), Cut(6), Cut(10), Cut(14), Cut(18),
     ]
 };
@@ -1106,7 +1107,8 @@ mod tests {
     }
 
     /// The description's rule for a flag word: bit 0 `even`, 1 `odd`, 2 `head`, 3 to 7 `packed_s`, one of them, then 8
-    /// `state_even`, 9 `state_odd`, 10 to 14 `state_packed_s`, 15 `two`, 16 `value`, 17 to 21 `cut_t`, one of them.
+    /// `state_even`, 9 `state_odd`, 10 `state_head`, 11 to 15 `state_packed_s`, 16 `two`, 17 `value`, 18 to 22 `cut_t`, one
+    /// of them.
     fn described_modes(word: u64) -> Option<(RateLayout, WriteMode)> {
         let mut bits = (0..64).filter(|&k| word >> k & 1 == 1);
         let (read, write) = (bits.next()?, bits.next()?);
@@ -1123,22 +1125,23 @@ mod tests {
         let write = match write {
             8 => WriteMode::State(RateLayout::Even),
             9 => WriteMode::State(RateLayout::Odd),
-            10..=14 => WriteMode::State(RateLayout::Packed(4 * (write - 10) + 2)),
-            15 => WriteMode::Two,
-            16 => WriteMode::Value,
-            17..=21 => WriteMode::Cut(4 * (write - 17) + 2),
+            10 => WriteMode::State(RateLayout::Head),
+            11..=15 => WriteMode::State(RateLayout::Packed(4 * (write - 11) + 2)),
+            16 => WriteMode::Two,
+            17 => WriteMode::Value,
+            18..=22 => WriteMode::Cut(4 * (write - 18) + 2),
             _ => return None,
         };
         Some((read, write))
     }
 
-    /// `keccak_modes` is the description's rule on every word below `2^23`, and on words with a high bit, and
+    /// `keccak_modes` is the description's rule on every word below `2^24`, and on words with a high bit, and
     /// `keccak_flag_word` its inverse.
     #[test]
     fn keccak_modes_are_the_descriptions() {
         let state = 1 << KECCAK_FLAG_WRITE;
-        let high = [1u64 << 23, 1 << 40, 1 << 63].map(|h| [h, h | 1, h | state, h | state | 1]);
-        for word in (0..1u64 << 23).chain(high.into_iter().flatten()) {
+        let high = [1u64 << 24, 1 << 40, 1 << 63].map(|h| [h, h | 1, h | state, h | state | 1]);
+        for word in (0..1u64 << 24).chain(high.into_iter().flatten()) {
             assert_eq!(keccak_modes(word), described_modes(word), "word {word:#x}");
         }
         for (read, write) in all_modes() {
@@ -1342,6 +1345,6 @@ mod tests {
         assert_eq!(words, OUTPUT_WORDS + INPUT_WORDS);
         assert_eq!(N_COLUMNS - base - words, KECCAK_COUNTS + 1);
         assert_eq!(INPUT_WORDS, RUN_WORDS + STATE_LANES + QKECCAK_SPARE);
-        assert_eq!((OUTPUT_WORDS, RUN_WORDS, KECCAK_FLAGS, KECCAK_COUNTS), (63, 60, 22, 26));
+        assert_eq!((OUTPUT_WORDS, RUN_WORDS, KECCAK_FLAGS, KECCAK_COUNTS), (64, 61, 23, 26));
     }
 }

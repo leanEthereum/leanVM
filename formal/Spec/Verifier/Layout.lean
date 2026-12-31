@@ -181,7 +181,7 @@ def inputRuns : List (Nat × Nat) := keccakChunks ++ [(0, 2), (8, 10), (16, 18),
 
 /-- The runs `[a, b)` of the output's bytes that are output words: the chunks, the heads, then the
 tail, a value's last two bytes. -/
-def outputRuns : List (Nat × Nat) := keccakChunks ++ [(0, 2), (8, 10), (16, 18), (18, 20)]
+def outputRuns : List (Nat × Nat) := keccakChunks ++ [(0, 2), (8, 10), (16, 18), (18, 20), (32, 34)]
 
 /-- The words a claim on the output weighs: its `25` lanes, then its runs of bytes
 (`outputRuns`). -/

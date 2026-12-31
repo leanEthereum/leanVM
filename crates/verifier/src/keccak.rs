@@ -35,8 +35,9 @@ pub const VALUE_BYTES: usize = 20;
 /// The state's runs of bytes `[a, b)` that are words: the rate from byte 2 on, four bytes a run, the last one two (a
 /// value of a signature hash starts at a byte that is 2 modulo 4), then two bytes from each of `heads`.
 /// Of two runs from one byte, the longer is first: the layout's `limb_columns` relies on it.
-const fn byte_runs(heads: [usize; 4]) -> [(usize, usize); 38] {
-    let mut runs = [(0, 0); 38];
+const fn byte_runs<const H: usize, const N: usize>(heads: [usize; H]) -> [(usize, usize); N] {
+    assert!(N == 34 + H);
+    let mut runs = [(0, 0); N];
     let mut k = 0;
     while k < runs.len() {
         runs[k] = match k {
@@ -53,8 +54,8 @@ const fn byte_runs(heads: [usize; 4]) -> [(usize, usize); 38] {
 /// of the head layout's second.
 pub const INPUT_RUNS: [(usize, usize); 38] = byte_runs([0, 8, 16, 32]);
 /// The runs of the output's bytes that are output words. The heads start the last limb of a packed layout's or a cut
-/// write's first word, or end a value.
-pub const OUTPUT_RUNS: [(usize, usize); 38] = byte_runs([0, 8, 16, 18]);
+/// write's first word, or of the head layout's second, or end a value.
+pub const OUTPUT_RUNS: [(usize, usize); 39] = byte_runs([0, 8, 16, 18, 32]);
 
 /// A word's run of bits: `len` bits of `slot` (a lane, or a committed slot of q_keccak) from bit `from`, placed at bit
 /// `to` of the word.
@@ -106,7 +107,7 @@ pub fn output_word_windows(w: usize) -> Vec<Window> {
 
 /// Writes to `words` the words holding the runs `runs` of the state's bytes.
 #[inline(always)]
-fn write_runs(lanes: &[u64; STATE_LANES], runs: &[(usize, usize); 38], words: &mut [u64]) {
+fn write_runs(lanes: &[u64; STATE_LANES], runs: &[(usize, usize)], words: &mut [u64]) {
     let mut bytes = [0; 8 * STATE_LANES];
     for (to, lane) in bytes.as_chunks_mut().0.iter_mut().zip(lanes) {
         *to = lane.to_le_bytes();

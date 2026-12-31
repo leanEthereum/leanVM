@@ -634,6 +634,21 @@ mod tests {
         }
     }
 
+    /// A state written in each layout is the words the next `KECCAK` reads in it.
+    #[test]
+    fn a_state_written_in_a_layout_is_read_back_in_it() {
+        let pi = [w(7), w(11)];
+        let mut prog: Vec<Op> = (2..15).map(|c| set(c, F192::ZERO)).collect();
+        for (r, layout) in KECCAK_READ_LAYOUTS.into_iter().enumerate() {
+            let at = 40 * r as u32 + 20;
+            prog.push(keccak(run_of(2), 11, at, RateLayout::Even, WriteMode::State(layout)));
+            prog.push(keccak(run_of(at), at + 9, at + 20, layout, WriteMode::Value));
+        }
+        let program = padded_program(prog, 64, 400);
+        let (exec, blocks) = run(&program, pi);
+        assert!(!refused(&program, exec, blocks, pi), "the rows verify");
+    }
+
     /// A proof of a run whose written word is not the output's, here one bit of it flipped in memory, is refused, in
     /// every write mode.
     #[test]

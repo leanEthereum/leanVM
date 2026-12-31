@@ -127,22 +127,21 @@ mod tests {
         }
     }
 
-    /// A packed layout or a cut at an offset that is none of the five, and a state written in the head layout, encode
-    /// no word; a valid word's flags are read back from it.
+    /// A packed layout or a cut at an offset that is none of the five encodes no word; a valid word's flags are read
+    /// back from it.
     #[test]
     fn invalid_keccak_flags_have_no_word() {
         use crate::{KeccakFlags, RateLayout, WriteMode};
         let flags = |read, write| KeccakFlags { read, write };
         assert_eq!(flags(RateLayout::Packed(4), WriteMode::Two).word(), None);
         assert_eq!(flags(RateLayout::Even, WriteMode::Cut(20)).word(), None);
-        assert_eq!(flags(RateLayout::Even, WriteMode::State(RateLayout::Head)).word(), None);
         assert_eq!(
             flags(RateLayout::Even, WriteMode::State(RateLayout::Packed(3))).word(),
             None
         );
         let valid = flags(RateLayout::Packed(18), WriteMode::State(RateLayout::Packed(2)));
         let word = valid.word().expect("a valid word");
-        assert_eq!(word, 1 << 7 | 1 << 10);
+        assert_eq!(word, 1 << 7 | 1 << 11);
         assert_eq!(KeccakFlags::of_word(word), Some(valid));
         assert_eq!(KeccakFlags::of_word(word | 1 << 15), None);
     }

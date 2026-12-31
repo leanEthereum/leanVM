@@ -109,16 +109,16 @@ words', then the four capacity words'. -/
 def keccakReads : List (List Nat) := keccakLayouts.map (· ++ [16, 16, 16, 16])
 
 /-- The number of bytes that each word written holds, a row a *write mode* (§2): the state in each
-layout but head, two, value, then cut `2`, `6`, `10`, `14` and `18`. -/
+layout, two, value, then cut `2`, `6`, `10`, `14` and `18`. -/
 def keccakWrites : List (List Nat) :=
-  keccakReads.eraseIdx 2 ++
+  keccakReads ++
     [[16, 16], [20], [2, 18], [6, 14], [10, 10], [14, 6], [18, 2]]
 
 /-- A layout: `i` is row `i` of `keccakLayouts`. -/
 abbrev KeccakLayout : Type := Fin 8
 
 /-- A write mode: `i` is row `i` of `keccakWrites`. -/
-abbrev KeccakWrite : Type := Fin 14
+abbrev KeccakWrite : Type := Fin 15
 
 /-- The number of bytes that each word read holds in a layout. -/
 def KeccakLayout.sizes (layout : KeccakLayout) : List Nat := keccakReads.getD layout []

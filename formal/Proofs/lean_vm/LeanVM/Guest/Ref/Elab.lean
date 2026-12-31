@@ -62,6 +62,7 @@ private partial def decFlags (e : Expr) : MetaM LeanVM.Semantics.KeccakFlags := 
     match e.getAppFnArgs with
     | (``LeanVM.Semantics.KeccakOutLayout.even, _) => return .even
     | (``LeanVM.Semantics.KeccakOutLayout.odd, _) => return .odd
+    | (``LeanVM.Semantics.KeccakOutLayout.head, _) => return .head
     | (``LeanVM.Semantics.KeccakOutLayout.packed, #[p]) => return .packed (← decFin5 p)
     | _ => throwError "decFlags: {e}"
   let write (e : Expr) : MetaM LeanVM.Semantics.KeccakWrite := do
@@ -158,10 +159,11 @@ def flagsE (f : LeanVM.Semantics.KeccakFlags) : Expr :=
   let write : Expr := match f.write with
     | 0 => state (mkConst ``LeanVM.Semantics.KeccakOutLayout.even)
     | 1 => state (mkConst ``LeanVM.Semantics.KeccakOutLayout.odd)
-    | 7 => mkConst ``LeanVM.Semantics.KeccakWrite.two
-    | 8 => mkConst ``LeanVM.Semantics.KeccakWrite.value
-    | w => if w.val < 7 then state (split ``LeanVM.Semantics.KeccakOutLayout.packed (w.val - 2))
-        else split ``LeanVM.Semantics.KeccakWrite.cut (w.val - 9)
+    | 2 => state (mkConst ``LeanVM.Semantics.KeccakOutLayout.head)
+    | 8 => mkConst ``LeanVM.Semantics.KeccakWrite.two
+    | 9 => mkConst ``LeanVM.Semantics.KeccakWrite.value
+    | w => if w.val < 8 then state (split ``LeanVM.Semantics.KeccakOutLayout.packed (w.val - 3))
+        else split ``LeanVM.Semantics.KeccakWrite.cut (w.val - 10)
   mkApp2 (mkConst ``LeanVM.Semantics.KeccakFlags.mk) read write
 
 /-- The term of a term over names. -/

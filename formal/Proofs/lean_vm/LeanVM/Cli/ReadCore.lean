@@ -110,6 +110,7 @@ def keccakOutLayout (e : Expr) : R LeanVM.Semantics.KeccakOutLayout := do
   match e.consumeMData.getAppFnArgs with
   | (``LeanVM.Semantics.KeccakOutLayout.even, #[]) => return .even
   | (``LeanVM.Semantics.KeccakOutLayout.odd, #[]) => return .odd
+  | (``LeanVM.Semantics.KeccakOutLayout.head, #[]) => return .head
   | (``LeanVM.Semantics.KeccakOutLayout.packed, #[p]) => return .packed (← fin5 p)
   | _ => bad "an output layout of KECCAK" e
 
