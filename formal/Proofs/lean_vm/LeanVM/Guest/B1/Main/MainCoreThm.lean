@@ -67,28 +67,19 @@ theorem mem_of_defAt : ∀ {l : List Atom} {k : ℕ} {a : Atom}, defAt l k = som
       cases h'
       exact List.mem_cons_self
 
-/-- **A `KECCAK` without `val` reading words with zero top limbs, its slots zero, has an input.** Stated on
+/-- **A `KECCAK` reading cells with zero top limbs, its half word's middle limb zero, has an input.** Stated on
 `keccakInput`, not on the atom's `Side`: elaborating a term against `Side` of a `KECCAK` makes `whnf`
 evaluate `keccakInput`. -/
-theorem keccak_isSome {σ : Val} {ins : List V} {f : KeccakFlags} (hl : ins.length = 17) (hv : f.val = false)
-    (ht : ∀ v ∈ ins, (σ v).limb 2 = 0) (hz : ∀ v ∈ ins.drop 13, σ v = 0) :
-    (keccakInput f (cellsOf (ins.map σ))).isSome = true := by
+theorem keccak_isSome {σ : Val} {ins : List V} {odd : Bool} (hl : ins.length = 13)
+    (ht : ∀ v ∈ ins, (σ v).limb 2 = 0) (hh : ((ins.map σ).getD (halfCell odd).val 0).limb 1 = 0) :
+    (keccakInput (cellLayout odd) (cellsOf (ins.map σ))).isSome = true := by
   have htz : TopsZero (cellsOf (ins.map σ)) := fun c => by
     have hc : c.val < ins.length := by rw [hl]; exact c.isLt
     show ((ins.map σ).getD c.val 0).limb 2 = 0
     simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hc, Option.map_some,
       Option.getD_some]
     exact ht _ (List.getElem_mem hc)
-  have hsl : ∀ k : Fin 4, cellsOf (ins.map σ) (Fin.natAdd 13 k) = 0 := fun k => by
-    have hk : 13 + k.val < ins.length := by rw [hl]; omega
-    have hm : ins[13 + k.val] ∈ ins.drop 13 := by
-      have h := List.getElem_mem (show k.val < (ins.drop 13).length by simp only [List.length_drop, hl]; omega)
-      rwa [List.getElem_drop] at h
-    show (ins.map σ).getD (13 + k.val) 0 = 0
-    simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hk, Option.map_some,
-      Option.getD_some]
-    exact hz _ hm
-  exact Option.isSome_iff_exists.mpr ⟨_, (keccakInput_noVal hv (cellsOf (ins.map σ)) _).mpr ⟨htz, hsl, rfl⟩⟩
+  exact Option.isSome_iff_exists.mpr ⟨_, keccakInput_cells.mpr ⟨⟨htz, hh⟩, rfl⟩⟩
 
 /-- `mTouches`, listed. -/
 theorem mTouches_eq : mTouches = [((val% «main» "s13#0"), 0), ((val% «main» "s14#0"), 1), ((val% «main» "s15#0"), 2),
@@ -278,7 +269,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     have h := Digest.atom_mem_of_atomsIn ha; clear * - h; simp only [mFlat, List.mem_append]; tauto)
   have hDa0 := da_ok
   simp only [daOk, Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hDa0
-  obtain ⟨-, -, -, -, hc1, hm1, htl, -, hc2, hm2, ha, hcp, -, -, -, -, -, -, -, -, hkec, -, -⟩ := hDa0
+  obtain ⟨-, -, -, -, hc1, hm1, htl, -, hc2, hm2, ha, -, -, -, -, -, -, hkec, -, -⟩ := hDa0
   have v80 : σ (.n (val% «main» "root_0")) = m.daR.getD 0 0 := by rw [hO (by decide)]; simp [mOrc]
   have v81 : σ (.n (val% «main» "root_1")) = m.daR.getD 1 0 := by rw [hO (by decide)]; simp [mOrc]
   have v82 : σ (.n (val% «main» "root_2")) = m.daR.getD 2 0 := by rw [hO (by decide)]; simp [mOrc]
@@ -298,27 +289,17 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
   have vlow : σ (.n (val% «main» "z_low")) =
       E.ofLimbs ((m.daR.getD 3 0).limb 0) ((m.daR.getD 3 0).limb 1) 0 := by
     rw [(hgA _ (inDa ha) : σ _ = σ _ + σ _), m87, c86, vtop, vz, word_y_sq, top_pin_eq]
-  have vcp : σ (.n (val% «main» "da_top")) = σ (.n (val% «main» "top[0]")) := hgA _ (inDa hcp)
   have vone : σ (.n (val% «main» "da_one")) = word 1 0 := gC _ _ (mD rfl)
   have vclose : σ (.n (val% «main» "da_close")) = word 0 9223372036854775808 := gC _ _ (mD rfl)
-  have vz0 : σ (.n (val% «main» "da_zero0")) = word 0 0 := gC _ _ (mD rfl)
-  have vz1 : σ (.n (val% «main» "da_zero1")) = word 0 0 := gC _ _ (mD rfl)
   have vc0 : σ (.n (val% «main» "da_cap0")) = word 0 0 := gC _ _ (mD rfl)
   have vc1 : σ (.n (val% «main» "da_cap1")) = word 0 0 := gC _ _ (mD rfl)
   have vc2 : σ (.n (val% «main» "da_cap2")) = word 0 0 := gC _ _ (mD rfl)
   have vc3 : σ (.n (val% «main» "da_cap3")) = word 0 0 := gC _ _ (mD rfl)
-  have hslots : ∀ v ∈ mDaIns.drop 13, σ v = 0 := by
-    intro v hv
-    simp only [mDaIns, List.drop, List.mem_cons, List.not_mem_nil, or_false] at hv
-    rcases hv with rfl | rfl | rfl | rfl <;> first
-      | rw [vc0, word_zero] | rw [vc1, word_zero]
   have htops : ∀ v ∈ mDaIns, (σ v).limb 2 = 0 := by
     simp only [mDaIns, List.forall_mem_cons]
-    exact ⟨by rw [v80]; exact hb.daTop.1, by rw [v81]; exact hb.daTop.2.1, by rw [v82]; exact hb.daTop.2.2,
-      by rw [vlow]; rfl, by rw [vcp, vtop]; exact (ofK_isInK _).2, by rw [vone]; rfl, by rw [vz0]; rfl,
-      by rw [vz1]; rfl, by rw [vclose]; rfl, by rw [vc0]; rfl, by rw [vc1]; rfl, by rw [vc2]; rfl,
-      by rw [vc3]; rfl, by rw [vc0]; rfl, by rw [vc1]; rfl, by rw [vc0]; rfl, by rw [vc1]; rfl,
-      by simp⟩
+    exact ⟨by rw [v80]; exact hb.daTop.1, by rw [v81]; exact hb.daTop.2.1, by rw [v82]; exact hb.daTop.2.2.1,
+      by rw [vlow]; rfl, by rw [vtop]; exact (ofK_isInK _).2, by rw [vone]; rfl, by rw [vc0]; rfl, by rw [vc0]; rfl,
+      by rw [vclose]; rfl, by rw [vc0]; rfl, by rw [vc1]; rfl, by rw [vc2]; rfl, by rw [vc3]; rfl, by simp⟩
   -- the side conditions
   have hS : ∀ a ∈ atomsIn mFlat, a ∉ mStores → needsSide a = true →
       a.Holds rd σ ∨ Side rd mStores σ a := by
@@ -417,14 +398,12 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
       rw [vtop]
       exact ⟨ofK_isInK _, ofK_isInK _⟩
     | keccak ins outs f =>
-      simp only [mSideOk, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true', Option.isNone_iff_eq_none] at hok
-      have hi : ins = mDaIns := hok.1.1.1
-      have hin := keccak_isSome (σ := σ) (by rw [hi]; rfl) hok.1.1.2 (fun v h => htops v (hi ▸ h))
-        (fun v h => hslots v (hi ▸ h))
-      show KecSide rd σ ins outs f
-      unfold KecSide
-      rw [ite_eq_left ⟨hin, hok.1.2⟩]
-      exact hok.2
+      simp only [mSideOk, Bool.and_eq_true, decide_eq_true_eq] at hok
+      obtain ⟨⟨rfl, rfl⟩, hout⟩ := hok
+      have hin := keccak_isSome (σ := σ) (odd := true) (ins := mDaIns) rfl htops
+        (show (σ (.n (val% «main» "root_0"))).limb 1 = 0 by rw [v80]; exact hb.daTop.2.2.2)
+      show KecSide σ mDaIns outs daFlags
+      exact ⟨hin, hout⟩
     | _ => simp [mSideOk] at hok
   -- the stores' words
   have hleafc : ∀ k < 23, σ (.n ((val% «main» "s77.t.s1.u0.s0#0") + k)) = 0 := by
@@ -470,10 +449,9 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     simp only [MainIn.ownDa, h1, ↓reduceIte] at hown
     -- the `KECCAK`'s outputs, from the atoms but the stores
     have hK := hns _ hkec (by rw [mStores_eq]; simp [mStoresL])
-    simp only [Atom.Holds, mDaIns, List.map_cons, List.map_nil, v80, v81, v82, vlow, vcp, vtop, vone, vz0, vz1,
-      vclose, vc0, vc1, vc2, vc3] at hK
+    simp only [Atom.Holds, mDaIns, List.map_cons, List.map_nil, v80, v81, v82, vlow, vtop, vone, vclose, vc0, vc1, vc2, vc3] at hK
     have hd := (daKeccak_sound hK.2.2).2
-    change _ = digestCells (keccak256 ((cellsBytes (daPre m.daR)).drop 8)) at hd
+    change _ = digestCells (keccak256 (daMsg (m.daR.getD 0 0) (m.daR.getD 1 0) (m.daR.getD 2 0) (m.daR.getD 3 0))) at hd
     simp only [digestCells, List.cons.injEq, and_true] at hd
     obtain ⟨e0, e1⟩ := hd
     have := mem_storesIn sDa ha haS

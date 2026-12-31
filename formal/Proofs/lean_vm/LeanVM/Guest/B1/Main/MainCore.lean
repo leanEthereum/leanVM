@@ -106,15 +106,11 @@ the IV's halves, the window tables and the fresh claims. -/
 def MainIn.kidPfArgs (m : MainIn) (x : E) : List E :=
   [x, gen ^ m.nc, m.a394, (digestHalves m.iv).1, (digestHalves m.iv).2, m.et, m.a400]
 
-/-- The cells the direct DA check reads, of `da_verify`'s returns `[root_0, root_1, root_2, z]`: the root's
-three cells, `z`'s low limbs, its top limb. It hashes their bytes past the first `8`. -/
-def daPre (r : List E) : List E :=
-  [r.getD 0 0, r.getD 1 0, r.getD 2 0, E.ofLimbs ((r.getD 3 0).limb 0) ((r.getD 3 0).limb 1) 0,
-    ofK ((r.getD 3 0).limb 2)]
-
 /-- The own DA digest's cells: the checked claim's digest, or zeros. -/
 noncomputable def MainIn.ownDa (m : MainIn) : List E :=
-  if m.nd = 1 then digestCells (keccak256 ((cellsBytes (daPre m.daR)).drop 8)) else [0, 0]
+  if m.nd = 1 then
+    digestCells (keccak256 (daMsg (m.daR.getD 0 0) (m.daR.getD 1 0) (m.daR.getD 2 0) (m.daR.getD 3 0)))
+  else [0, 0]
 
 /-- **`main`'s oracle**: hints, `HeapBuf`s, calls' returns. -/
 noncomputable def mOrc (m : MainIn) (j : ℕ) : E :=
@@ -137,7 +133,7 @@ noncomputable def mOrc (m : MainIn) (j : ℕ) : E :=
 noncomputable def mσ (rd : Reader) (m : MainIn) : Val := B1.Val.ofArgs (ev rd (mOrc m) [] mFlatE)
 
 /-- The counts' bounds (`assert_gpow`'s, below the `M` words the memory defines, and the range checks'), the picked DA
-slot, the checked claim's cells, its root's cells' zero top limbs. -/
+slot, the checked claim's words, its root's words of `8`, `16` and `16` bytes. -/
 structure MainBounds (M : ℕ) (m : MainIn) : Prop where
   lx : m.nlx < M
   xd : m.nxd < M
@@ -154,7 +150,8 @@ structure MainBounds (M : ℕ) (m : MainIn) : Prop where
   pick : m.pick ≤ m.nc
   pickD : m.nd = 1 → m.pick = m.nc
   daR : m.nd = 1 → m.daR.length = 4
-  daTop : (m.daR.getD 0 0).limb 2 = 0 ∧ (m.daR.getD 1 0).limb 2 = 0 ∧ (m.daR.getD 2 0).limb 2 = 0
+  daTop : (m.daR.getD 0 0).limb 2 = 0 ∧ (m.daR.getD 1 0).limb 2 = 0 ∧ (m.daR.getD 2 0).limb 2 = 0 ∧
+    (m.daR.getD 0 0).limb 1 = 0
 
 /-- **The words `main` stores or reads in its buffers and its header**: the first and last running counts, the
 own and the published DA digests, the leaf's deferred claim, the header. -/
