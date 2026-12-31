@@ -85,18 +85,17 @@ def dpadBody : List Stmt :=
 def dpadOk (fn : Fn) : Bool := decide (fn.params = [.n (val% «da_pad» "roots"), .n (val% «da_pad» "n_blob_g"), .n (val% «da_pad» "gap_g")]) && stmtsEqb fn.body dpadBody
 
 /-- The constants the commitment's block holds after the tree root and the count: the zero cell,
-`0x1F`, two zero cells, the rate's last bit, then the zero capacity and slots. -/
+`0x1F`, two zero cells, the rate's last bit, then the zero capacity. -/
 def commitTail : List (ℕ × ℕ) :=
-  [(0, 0), (31, 0), (0, 0), (0, 0), (0, 9223372036854775808), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0),
-    (0, 0), (0, 0)]
+  [(0, 0), (31, 0), (0, 0), (0, 0), (0, 9223372036854775808), (0, 0), (0, 0), (0, 0), (0, 0)]
 
 /-- A `KECCAK` in the odd layout, writing its state, that reads `r0, r1, r2, n` then `commitTail`
 and writes `o0, o1, o2` first. -/
 def commitOk (atoms : List Atom) (r0 r1 r2 n o0 o1 o2 : V) : Bool :=
   atoms.any fun
     | .keccak ins outs f =>
-      decide (ins.take 4 = [r0, r1, r2, n]) && decide (ins.length = 17) && decide (outs.take 3 = [o0, o1, o2]) &&
-      decide (f.val = false) && decide (f.place = none) && f.state && f.odd && f.outOdd &&
+      decide (ins.take 4 = [r0, r1, r2, n]) && decide (ins.length = 13) && decide (outs.take 3 = [o0, o1, o2]) &&
+      decide (f = LeanPcs.shFlagsL) &&
       ((ins.drop 4).zip commitTail).all fun p => atoms.any (isConstAt p.1 p.2.1 p.2.2)
     | _ => false
 
@@ -123,9 +122,9 @@ theorem commit_sound {rd : Reader} {σ : Val} {atoms : List Atom} {r0 r1 r2 n o0
   cases a with
   | keccak ins outs f =>
     simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    obtain ⟨⟨⟨⟨⟨⟨⟨⟨h4, hlen⟩, ho⟩, hv⟩, hp⟩, hs⟩, hodd⟩, hout⟩, htail⟩ := h
+    obtain ⟨⟨⟨⟨h4, hlen⟩, ho⟩, rfl⟩, htail⟩ := h
     have htl : (ins.drop 4).map σ = commitTail.map fun c => word c.1 c.2 := by
-      have hl : (ins.drop 4).length = 13 := by rw [List.length_drop, hlen]
+      have hl : (ins.drop 4).length = 9 := by rw [List.length_drop, hlen]
       refine List.ext_getElem (by rw [List.length_map, List.length_map, hl]; rfl) fun i h1 h2 => ?_
       rw [List.length_map] at h1 h2
       have hm : ((ins.drop 4)[i], commitTail[i]) ∈ (ins.drop 4).zip commitTail :=
@@ -140,11 +139,11 @@ theorem commit_sound {rd : Reader} {σ : Val} {atoms : List Atom} {r0 r1 r2 n o0
       rw [countCells, ← ht]
       simp [commitTail, word_zero, LeanPcs.word_padLo, ← LeanPcs.word_closeHi]
     obtain ⟨-, -, hK⟩ := hH
-    have hw := hK.out_plain hv
-    rw [hins, hodd, stateOfCells_countCells] at hw
+    have hw := hK.out_plain (odd := true) rfl
+    rw [hins, stateOfCells_countCells] at hw
     have hc : ∀ j : Fin 13, (([o0, o1, o2] ++ outs.drop 3).map σ).getD j 0 =
         cellsOfState (keccakF1600 (countBlock t r)) true j := fun j => by
-      rw [← ho, List.take_append_drop, hw.cell_all hp hs j, hout]
+      rw [← ho, List.take_append_drop, hw.cell_all (odd := true) rfl j]
     rw [digestOdd_count t hr, ← hc 0, ← hc 1, ← hc 2]
     rfl
   | _ => simp at h
