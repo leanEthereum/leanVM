@@ -103,13 +103,6 @@ theorem ChainR.half_one {init P : List E} {last : KeccakWrite} {out : List E} {S
     show (cellsOfState S0 false 8).limb 1 = 0 from rfl, zero_add] at this
   simpa [chainWord] using this
 
-/-- A word whose upper limbs are zero holds eight bytes. -/
-theorem wordHolds_eight {x : E} (h2 : x.limb 2 = 0) (h1 : x.limb 1 = 0) : WordHolds 8 x := by
-  have e := eq_ofLimbs_of_limb2 h2
-  rw [h1] at e
-  rw [e]
-  exact wordHolds_lowHalf _
-
 /-! ## A state's cells, by number -/
 
 /-- Cell `c` of the state `S` in the layout `odd`, zero past the thirteenth. -/

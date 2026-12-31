@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Arithmetization.Tables.Keccak
 import LeanVM.Semantics.Lemmas
+import LeanVM.Core.Value.KeccakWords
 
 @[expose] public section
 
@@ -16,7 +17,7 @@ import LeanVM.Semantics.Lemmas
 
 `executeWith_keccak_of_row`: a row bound to the image under the flags `f` (`KeccakBindings`)
 executes the `KECCAK` its columns name from its registers to the fall-through. The words it reads
-form its lanes (`keccakInput_eq_some_iff`), and the words it writes are the instruction's of its output.
+form its lanes (`keccakInput_eq_some_iff_stateWord`), and the words it writes are the instruction's of its output.
 Nothing depends on another row.
 -/
 
@@ -31,9 +32,9 @@ theorem executeWith_keccak_of_row {κ : ℕ} {mem : MemoryImage κ} {r : KeccakR
     executeWith mem.read ⟨r.pc, r.fp⟩ (.keccak r.om r.ocap r.oout f) =
       some (Registers.next ⟨r.pc, r.fp⟩) := by
   have hcells : readCells mem.read r.fp (keccakInputCellOffset r.om r.ocap) =
-      some fun c : Fin 13 ↦ rowCells f.read r.lanes c := (readCells_eq_some_iff _ _ _ _).mpr hb.cells
-  have hinput : keccakInput f.read (fun c : Fin 13 ↦ rowCells f.read r.lanes c) = some r.lanes :=
-    keccakInput_eq_some_iff.mpr fun _ ↦ rfl
+      some fun c : Fin 13 ↦ stateWord f.read r.lanes c := (readCells_eq_some_iff _ _ _ _).mpr hb.cells
+  have hinput : keccakInput f.read (fun c : Fin 13 ↦ stateWord f.read r.lanes c) = some r.lanes :=
+    Core.Value.Keccak.keccakInput_eq_some_iff_stateWord.mpr fun _ ↦ rfl
   have hwrites : ∀ k : Fin 13, k.val < (keccakWritten f.write (keccakF1600 r.lanes)).length →
       mem.read (r.fp * (g ^ k.val * r.oout)) =
         some ((keccakWritten f.write (keccakF1600 r.lanes)).getD k.val 0) := fun k hk ↦

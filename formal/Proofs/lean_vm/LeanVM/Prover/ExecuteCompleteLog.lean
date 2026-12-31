@@ -315,7 +315,8 @@ theorem decode_small {ins : LeanIsaInstruction} {op : Op} (h : decode ins = some
     OpSmall op := by
   cases ins with
   | keccak om ocap oout flags =>
-    simp only [decode, keccakReadOffsets_eq, List.mapM_map, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+    simp only [decode, keccakReadOffsets_eq, List.mapM_map, Option.bind_eq_bind, Option.bind_eq_some_iff,
+      Option.pure_def,
       Option.some.injEq] at h
     obtain ⟨l, hl, k, hk, rfl⟩ := h
     refine ⟨fun i hi ↦ ?_, offOf_lt hk⟩
@@ -340,7 +341,8 @@ theorem decode_complete {ins : LeanIsaInstruction} (h : Decodable ins) :
       fun c _ ↦ Option.isSome_iff_exists.mpr (offOf_complete (hin c)))
     obtain ⟨k, hk⟩ := offOf_complete hout
     exact ⟨_, by
-      simp only [decode, keccakReadOffsets_eq, List.mapM_map, hl, hk, Option.bind_eq_bind, Option.bind_some, Option.pure_def]; rfl⟩
+      simp only [decode, keccakReadOffsets_eq, List.mapM_map, hl, hk, Option.bind_eq_bind, Option.bind_some,
+        Option.pure_def]; rfl⟩
   | xor a b c =>
     obtain ⟨⟨x, hx⟩, ⟨y, hy⟩, ⟨z, hz⟩⟩ :=
       And.imp offOf_complete (And.imp offOf_complete offOf_complete) h

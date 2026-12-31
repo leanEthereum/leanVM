@@ -166,7 +166,8 @@ theorem decode_ok {ins : LeanIsaInstruction} {op : Op} (h : decode ins = some op
     OpOf ins op := by
   cases ins with
   | keccak om ocap oout flags =>
-    simp only [decode, keccakReadOffsets_eq, List.mapM_map, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+    simp only [decode, keccakReadOffsets_eq, List.mapM_map, Option.bind_eq_bind, Option.bind_eq_some_iff,
+      Option.pure_def,
       Option.some.injEq] at h
     obtain ⟨l, hl, k, hk, rfl⟩ := h
     exact ⟨rfl, offOf_ok hk, l, rfl,

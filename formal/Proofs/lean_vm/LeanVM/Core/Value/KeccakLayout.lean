@@ -406,15 +406,6 @@ def halfCell (odd : Bool) : Fin 13 := if odd then 0 else 8
 /-- The words are as a layout of cells says when their limbs `2` are zero, and the half word's limb `1`. -/
 theorem readsHold_cells {odd : Bool} {cells : Fin 13 → E} :
     ReadsHold (cellLayout odd) cells ↔ TopsZero cells ∧ (cells (halfCell odd)).limb 1 = 0 := by
-  have zero : ∀ a : K, K.toBytes a = List.replicate 8 0 ↔ a = 0 := fun a ↦
-    ⟨fun h ↦ kToBytes_inj h, fun h ↦ h ▸ rfl⟩
-  have h16 : ∀ x : E, WordHolds 16 x ↔ x.limb 2 = 0 := fun x ↦ by
-    rw [WordHolds, E.toBytes, List.drop_left' (by simp)]
-    exact zero _
-  have h8 : ∀ x : E, WordHolds 8 x ↔ x.limb 2 = 0 ∧ x.limb 1 = 0 := fun x ↦ by
-    rw [WordHolds, E.toBytes, List.append_assoc, List.drop_left' (by simp),
-      show List.replicate (24 - 8) (0 : UInt8) = List.replicate 8 0 ++ List.replicate 8 0 from rfl, ← zero, ← zero]
-    exact ⟨fun h ↦ (List.append_inj h (by simp)).symm, fun h ↦ by rw [h.1, h.2]⟩
   have hs : ∀ odd : Bool, ∀ c : Fin 13, (cellLayout odd).size c = if c = halfCell odd then 8 else 16 := by decide
   have key : ∀ c : Fin 13, WordHolds ((cellLayout odd).size c) (cells c) ↔
       (cells c).limb 2 = 0 ∧ (c = halfCell odd → (cells (halfCell odd)).limb 1 = 0) := by
@@ -422,10 +413,10 @@ theorem readsHold_cells {odd : Bool} {cells : Fin 13 → E} :
     rw [hs]
     split
     · rename_i h
-      rw [h8, h]
+      rw [wordHolds_eight_iff, h]
       simp
     · rename_i h
-      rw [h16]
+      rw [wordHolds_sixteen_iff]
       simp [h]
   simp only [ReadsHold, key]
   exact ⟨fun h ↦ ⟨fun c ↦ (h c).1, (h _).2 rfl⟩, fun h c ↦ ⟨h.1 c, fun _ ↦ h.2⟩⟩

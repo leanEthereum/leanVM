@@ -1262,7 +1262,7 @@ output words at `15, 16`. -/
 theorem keccak_bindings_of (O : Vector K 63) (mem : Array (Vector K 3)) (hs : mem.size = 32)
     (hc : ∀ c : Fin 13, E.ofLimbs (mem[c.val + 2]'(by rw [hs]; omega))[0]
       (mem[c.val + 2]'(by rw [hs]; omega))[1] (mem[c.val + 2]'(by rw [hs]; omega))[2] =
-        rowCells .even keccakRow.lanes c)
+        stateWord .even keccakRow.lanes c)
     (hw : ∀ k : Fin 2, E.ofLimbs (mem[k.val + 15]'(by rw [hs]; omega))[0]
       (mem[k.val + 15]'(by rw [hs]; omega))[1] (mem[k.val + 15]'(by rw [hs]; omega))[2] =
         (keccakWritten .two (keccakF1600 keccakRow.lanes)).getD k 0) :
@@ -1320,7 +1320,7 @@ def badCap : Array (Vector K 3) := kMem.set! 11 #v[1, 0, 0]
 example : ¬ KeccakBindings (imageOf (dataOf badCap)).2 keccakRow kFlags1 := fun h ↦ by
   have h9 := h.cells 9
   change (imageOf (dataOf badCap)).2.read (1 * keccakInputCellOffset kOm (addressOfIndex 11) 9) =
-    some (rowCells .even keccakRow.lanes 9) at h9
+    some (stateWord .even keccakRow.lanes 9) at h9
   rw [one_mul, kCellOffset, show ((9 : Fin 13) : ℕ) + 2 = 11 from rfl,
     readMem badCap (by decide +kernel) 11 (by decide) _ rfl] at h9
   exact absurd (Option.some.inj h9) (by decide +kernel)

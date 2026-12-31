@@ -240,11 +240,6 @@ theorem padBytes_keyInput (hn : StreamOk n) :
   rw [padBytes_eq (B := streamBlocks n) (by simpa using hn.2.1) (by simpa using hn.2.2.1), length_keyInput]
   rfl
 
-theorem range_le (b : ℕ) {c : ℕ} (hc : c < 9) :
-    ((streamLayout b).range c).1 ≤ ((streamLayout b).range c).2 := by
-  have key : ∀ l : KeccakLayout, ∀ c < 9, (l.range c).1 ≤ (l.range c).2 := by decide
-  exact key _ c hc
-
 /-- **Block `b`'s words hold bytes `136 b` to `136 b + 135` of the padded input.** -/
 theorem rate_streamMsg (hn : StreamOk n) {b : ℕ} (hb : b < streamBlocks n) :
     (streamLayout b).rate (fun c ↦ streamMsg c0 t st n b c) =
@@ -252,9 +247,9 @@ theorem rate_streamMsg (hn : StreamOk n) {b : ℕ} (hb : b < streamBlocks n) :
   rw [padBytes_keyInput hn]
   set T := keyInput c0 t st n ++ padTailBytes n with hT
   have hl : T.length = 136 * streamBlocks n := length_padded hn
-  refine rate_eq_take (by simp only [List.length_drop, hl, rate]; omega) fun c ↦ ?_
+  refine rate_eq_take fun c ↦ ?_
   have hc := c.isLt
-  have hle := range_le b hc
+  have hle := ((streamLayout b).range_le c (by omega)).1
   rw [List.take_drop, List.drop_drop, KeccakLayout.size, ← Nat.add_sub_add_left (136 * b)]
   by_cases hb0 : b = 0
   · subst hb0
@@ -422,7 +417,8 @@ theorem streamCmd_iff (hn : StreamOk n) {b : ℕ} (hb : b < streamBlocks n)
     refine (keccakWrites_value rfl).trans ?_
     rw [← hl, ← hB, outputValue_absorb]
   · simp only [streamFlags, streamOuts, StreamWrote, hl, ↓reduceIte, List.map_map]
-    refine (keccakWrites_state (o := .packed (streamPack (b + 1))) rfl).trans (Fin.forall_iff.trans (forall₂_congr fun c hc ↦ ?_))
+    refine (keccakWrites_state (o := .packed (streamPack (b + 1))) rfl).trans
+      (Fin.forall_iff.trans (forall₂_congr fun c hc ↦ ?_))
     rw [List.getD_map_range _ hc]
     simp only [streamState, streamLayout, Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte]
     rfl

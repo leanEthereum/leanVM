@@ -600,7 +600,7 @@ theorem kRow_valid : KeccakRowValid (kRow kOut) := by
   decide +kernel
 
 /-- The honest row's cells are the image's. -/
-theorem kRow_cells : ∀ c, kCells c = rowCells kFlags.read (kRow kOut).lanes c := by
+theorem kRow_cells : ∀ c, kCells c = stateWord kFlags.read (kRow kOut).lanes c := by
   decide +kernel
 
 /-- The honest row is bound to the image under `kFlags`: its words read are the image's, its two
@@ -619,7 +619,8 @@ theorem kRow_bindings : KeccakBindings (walkImage kOut) (kRow kOut) kFlags where
 /-- The closed walk's `KECCAK` is a step: the row is bound and valid. -/
 theorem walk_keccakStep :
     executeWith (walkImage kOut).read ⟨(kRow kOut).pc, (kRow kOut).fp⟩
-        (.keccak (kRow kOut).om (kRow kOut).ocap (kRow kOut).oout kFlags) = some (Registers.next ⟨(kRow kOut).pc, (kRow kOut).fp⟩) :=
+        (.keccak (kRow kOut).om (kRow kOut).ocap (kRow kOut).oout kFlags) = some (Registers.next ⟨(kRow kOut).pc,
+          (kRow kOut).fp⟩) :=
   executeWith_keccak_of_row kRow_bindings
 
 /-- The extended program is a valid execution of the executor's on the same input. -/

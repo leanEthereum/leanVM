@@ -232,7 +232,8 @@ theorem guard_bind {p : Prop} [Decidable p] {α : Type} (x : Option α) :
 
 /-- A word holds at most its `24` bytes. -/
 theorem range_len_le (l : KeccakLayout) (c : Fin 13) : (l.range c).2 - (l.range c).1 ≤ 24 := by
-  revert l c; decide
+  have := l.range_le c c.isLt
+  omega
 
 /-- **The words, packed**: the number of the bytes they hold, if each is zero beyond them. -/
 theorem packWordsD_eq (read : KeccakLayout) (cells : Fin 13 → E) : ∀ cs : List (Fin 13),
