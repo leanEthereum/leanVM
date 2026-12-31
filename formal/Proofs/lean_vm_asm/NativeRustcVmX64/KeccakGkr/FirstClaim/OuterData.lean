@@ -47,9 +47,12 @@ theorem windows_fit : ∀ j < 63,
     (win2 j).fromBit = 0 ∧ (twoWin j = true → 0 < (win2 j).len) := by
   decide +kernel
 
-/-- The compiler's one-window test, `j - 35 < 2⁶⁴ - 6` unsigned (`oneWindowS`). -/
+/-- Every first window starts at bit `0` of its word: the compiler loads no `toBit`. -/
+theorem win1_toBit : ∀ j < 63, (win1 j).toBit = 0 := by decide +kernel
+
+/-- The compiler's one-window test, a mask's bit `j` (`oneWindowS`). -/
 theorem one_window : ∀ j < 63,
-    CmpOp.apply .ult .W64 (18446744073709551581#64 + BitVec.ofNat 64 j) 18446744073709551610#64 = !twoWin j := by
+    CmpOp.apply .bit .W64 9127295244826574847#64 (BitVec.ofNat 64 j) = !twoWin j := by
   decide +kernel
 
 theorem weightPrefix_size (words : Array EW) (j : Nat) : (weightPrefix words j).size = 1600 := by

@@ -180,7 +180,7 @@ theorem bl_call (h : VerifyBusBalancePre a s0 L pub m0)
       Eventually (step1 Host.exe) R ⟨m2, next⟩) :
     Eventually (step1 Host.exe) R st := by
   have hS := pre_stack h
-  have hob : optBusLayoutBytes = 992 := rfl
+  have hob : optBusLayoutBytes = 928 := rfl
   have hle : 7072 - 80 + busLayoutStack ≤ NN := le_bl
   have hlen : it.bytes.length = 16 * (sideBlocks side).length := by
     rw [hit, blocks_bytes_length]

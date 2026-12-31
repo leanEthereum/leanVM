@@ -24,6 +24,7 @@ the paths' siblings cut back from `spPathBytes`; the root's word is the key's ro
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Core.Value.Keccak
 
 @[expose] public section
 

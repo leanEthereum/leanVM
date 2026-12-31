@@ -219,7 +219,7 @@ def prog0 : LeanVM.Semantics.LeanIsaProgram := ⟨0, by decide, fun _ ↦ .jump 
 def components : List (Component K) := (leanIsaEnsemble prog0 2).tables
 
 -- The widths are the Rust's committed column counts, and the blocks' row widths.
-example : components.map Component.width = [15, 15, 8, 13, 14, 137, 5, 15] := by decide +kernel
+example : components.map Component.width = [15, 15, 8, 13, 14, 189, 5, 15] := by decide +kernel
 
 -- The six opcode components' facts are `LeanIsa.opcodeOk`'s (count columns, degrees, messages'
 -- widths, read counts); their `assert` expressions' widths are checked below. The memory and
@@ -266,13 +266,13 @@ example : [opcodeComponent xorTable, opcodeComponent mulTable, opcodeComponent s
     bytecodeComponent prog0].all fun c ↦ decide (UnitMultiplicities c) := by
   decide +kernel
 
--- `KECCAK`'s are too, but for the eleven gated pulls (Clean's `pullIf`, multiplicity the gate): the
--- writes of output cells `2` to `12`. The M3 table flushes them unconditionally, as the Rust does.
--- Sixty-four interactions in all: the state step, the bytecode, seventeen reads and thirteen
+-- `KECCAK`'s are too, but for the twelve gated pulls (Clean's `pullIf`, multiplicity the gate): the
+-- writes of output words `1` to `12`. The M3 table flushes them unconditionally, as the Rust does.
+-- Fifty-six interactions in all: the state step, the bytecode, thirteen reads and thirteen
 -- writes, each a pair. Compiled: the kernel does not unfold the `KECCAK` table's interactions.
 #guard ((opcodeComponent keccakTable).rowOperations.interactions.filter fun i ↦
-    !decide (∃ m, i.mult.constValue = some m ∧ (m = 1 ∨ m = -1))).length = 11
-#guard (opcodeComponent keccakTable).rowOperations.interactions.length = 64
+    !decide (∃ m, i.mult.constValue = some m ∧ (m = 1 ∨ m = -1))).length = 12
+#guard (opcodeComponent keccakTable).rowOperations.interactions.length = 56
 example : (opcodeComponent xorTable).rowOperations.interactions.all fun i ↦
     decide (i.mult.constValue = some 1) := by
   decide +kernel
@@ -486,14 +486,14 @@ def verifierOffsets (s : Sizes) : List (Option ℕ) :=
 #guard (placementsOf (refKappas prog4 s₁)).2.2 = ((blocks prog4 s₁).total + 2 ^ 18 - 1) / 2 ^ 18
 #guard offsets prog4 s₁ = verifierOffsets s₁
 #guard (offsets prog4 s₁).take 6 =
-  [some 4194304, some 4259840, some 4325376, some 4390912, some 9175368, some 0]
+  [some 4194304, some 4259840, some 4325376, some 4390912, some 8651080, some 0]
 
 #guard leanIsaμ prog4 s₂ = 23
 #guard (placementsOf (refKappas prog4 s₂)).2.1 = 23
 #guard (placementsOf (refKappas prog4 s₂)).2.2 = ((blocks prog4 s₂).total + 2 ^ 17 - 1) / 2 ^ 17
 #guard offsets prog4 s₂ = verifierOffsets s₂
 #guard (offsets prog4 s₂).take 6 =
-  [some 0, some 262144, some 524288, some 786432, some 5033472, some 4980736]
+  [some 0, some 262144, some 524288, some 786432, some 5029376, some 4980736]
 
 /-! ### Admissible sizes -/
 
@@ -526,7 +526,7 @@ example : (boundary prog4 s₁).map (fun b ↦ (b.κ, b.side)) =
 #guard (keccakRegion prog4 s₂).col == keccakCol
 
 -- The instance's count columns are the opcode tables' read counts.
-#guard (List.finRange 9).map (fun j ↦ (counts j).length) = [0, 0, 0, 4, 4, 2, 4, 4, 31]
+#guard (List.finRange 9).map (fun j ↦ (counts j).length) = [0, 0, 0, 4, 4, 2, 4, 4, 27]
 
 /-- The instance meets the bus phase's conditions and the degree bound at every size. -/
 example (prog : LeanIsaProgram) (s : Sizes) :

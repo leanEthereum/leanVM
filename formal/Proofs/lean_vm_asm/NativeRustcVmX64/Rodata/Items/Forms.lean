@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmX64.Rodata.Items.Basic
+public import NativeRustcVm.Layout.FastForms
 
 /-!
 # The bytes of the program's data items: Forms
@@ -21,6 +22,7 @@ public theorem data_forms :
 
 public theorem data_terms :
     dataAt (itemLabel .terms) Vm.rodata = some (Item.bytes .terms) := by
+  rw [show Item.bytes .terms = termsFast.1.flatMap Term.bytes from by rw [← termsFast.2]; rfl]
   decide +kernel
 
 end NativeRustcVmX64.Rodata

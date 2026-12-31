@@ -193,7 +193,7 @@ theorem setup_second (hp : Placed code k) (h : PreOk inst segment words m0)
   have hb := hi.body.of_mem (Frame.of_block hi.body.frame hwf hu hmid slots_le') he
   have hi' := transport hi hb he (atoms_eq hu hat (by simp)) (atoms_eq hu hat (by simp)) (atoms_eq hu hat (by simp))
   have ht : oneWindowS.eval e = !twoWin j := by
-    change CmpOp.apply .ult .W64 (18446744073709551581#64 + e.load 0 128 8) 18446744073709551610#64 = _
+    change CmpOp.apply .bit .W64 9127295244826574847#64 (e.load 0 128 8) = _
     rw [load_wordslot hi.spills.index]
     exact one_window j hj
   cases hh : twoWin j
