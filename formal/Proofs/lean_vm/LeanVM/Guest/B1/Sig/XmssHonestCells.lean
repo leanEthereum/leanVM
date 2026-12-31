@@ -1,13 +1,13 @@
 /-
   LeanVM.Guest.B1.Sig.XmssHonestCells
 
-  The cells an honest prover hints for bytes, and what they hold: a value's two cells (`bytesCells`),
-  a number's cell (`lowBytesWord`), a cell of sixteen bytes (`cellOfBytes`).
+  The words an honest prover hints for bytes, and what they hold: a number's word (`lowBytesWord`), a
+  cell of sixteen bytes (`cellOfBytes`), an index's part of an address word (`indexWord`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.ThRow
+public import LeanVM.Guest.B1.Sig.Addr
 public import LeanVM.Guest.B1.Sig.ClaimHint
 public import LeanVM.Guest.B1.Sig.Bytes
 public import Spec.Guest.Prover
@@ -17,17 +17,17 @@ import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.NormNum
 
 /-!
-# Honest cells
+# Honest words
 
-A value of `20` bytes is hinted as its slot's two cells (`bytesCells`): its first sixteen bytes as
-a cell, its last four bytes in the low limb of a second cell. The slot holds the value
-(`bytesCells_slot`), its second cell is canonical (`bytesCells_tail`) and every cell has a zero
-top limb.
+A run of at most eight bytes is hinted as a word of `K`, the word of the number whose little-endian
+bytes they are (`lowBytesWord_eq`); sixteen bytes as a cell (`cellBytes_cellOfBytes`). `BE_32(v)` where
+word `2` holds an address's `w3` is the guest's constant `adrs_words(0, v)` (`indexWord_eq`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Prover
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
+open LeanVM.Guest.Prover hiding valueWord
 open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -70,61 +70,9 @@ theorem cellBytes_cellOfBytes (c : List UInt8) : cellBytes (cellOfBytes c) = pad
   rw [show (1 : ℕ) = 0 + 1 from rfl, leLane_succ, wordBytes_leLane0, wordBytes_leLane0,
     show (16 : ℕ) = 8 + 8 from rfl, padN_add]
 
-theorem cellBytes_lowBytesWord (c : List UInt8) :
-    cellBytes (lowBytesWord c) = padN c 8 ++ List.replicate 8 0 := by
-  show wordBytes (littleEndianLane c 0) ++ wordBytes 0 = _
-  rw [wordBytes_leLane0]
-  congr 1
-
 theorem cellOfBytes_limb2 (c : List UInt8) : (cellOfBytes c).limb 2 = 0 := rfl
 
-/-! ## A value's two cells -/
-
-theorem bytesCells_limb2' (v : List UInt8) (j : ℕ) : ((bytesCells v).getD j 0).limb 2 = 0 := by
-  rcases j with _ | _ | j
-  · rfl
-  · rfl
-  · simp [bytesCells, List.getD_eq_getElem?_getD, limb_zero]
-
-/-- **A value's cells hold it** at byte `0`. -/
-theorem placedBytes_bytesCells {v : List UInt8} (hv : v.length = 20) :
-    placedBytes 0 (bytesCells v) = v := by
-  rw [placedBytes_cellBytes]
-  simp only [bytesCells, cellsBytes_cons, cellsBytes_nil, List.append_nil, cellBytes_cellOfBytes,
-    cellBytes_lowBytesWord]
-  have h4 : (v.drop 16).take 4 = v.drop 16 := List.take_of_length_le (by simp [hv])
-  have hp : padN ((v.drop 16).take 4) 8 = v.drop 16 ++ List.replicate 4 0 := by
-    rw [h4, show (8 : ℕ) = 4 + 4 from rfl, padN_add, padN_of_length (by simp [hv]),
-      List.drop_eq_nil_of_le (as := v.drop 16) (i := 4) (by simp [hv]), padN_nil]
-  rw [padN_of_length (c := v.take 16) (by simp [hv]), hp]
-  simp only [Fin.val_zero, Nat.mul_zero, List.drop_zero, keccakValueBytes, List.append_assoc]
-  rw [← List.append_assoc (v.take 16), List.take_append_drop]
-  exact List.take_left' hv
-
-/-! ## Lanes -/
-
-theorem leLane_shr_zero (c : List UInt8) {j : ℕ} (hj : j < 8) (hc : c.length ≤ j) :
-    littleEndianLane c 0 >>> (8 * j).toUInt64 = 0 := by
-  apply eq_of_bytes
-  intro k hk
-  rw [byteOf_shiftRight _ hj hk, byteOf_zero]
-  split
-  · rw [byteOf_lane c 0 (by omega), Nat.mul_zero, Nat.zero_add, List.getD_eq_getElem?_getD,
-      List.getElem?_eq_none (by omega)]
-    rfl
-  · rfl
-
-theorem leLane_shr32 {c : List UInt8} (hc : c.length ≤ 4) : littleEndianLane c 0 >>> 32 = 0 :=
-  leLane_shr_zero c (j := 4) (by norm_num) hc
-
-theorem leLane_shr16 {c : List UInt8} (hc : c.length ≤ 2) : littleEndianLane c 0 >>> 16 = 0 :=
-  leLane_shr_zero c (j := 2) (by norm_num) hc
-
-theorem slotTail_lowBytesWord {c : List UInt8} (hc : c.length ≤ 4) : SlotTail (lowBytesWord c) :=
-  ⟨leLane_shr32 hc, rfl⟩
-
-theorem slotTail_bytesCells (v : List UInt8) : SlotTail ((bytesCells v).getD 1 0) :=
-  slotTail_lowBytesWord (by simp)
+/-! ## Words of `K` -/
 
 theorem leNat_replicate_zero (m : ℕ) : leNat (List.replicate m 0) = 0 := by
   induction m with
@@ -169,6 +117,16 @@ theorem lowBytesWord_eq {c : List UInt8} (hc : c.length ≤ 8) :
     rcases this with h | h
     · exact absurd h (by positivity)
     · exact h
+
+/-- **`indexWord v` is the address word `adrs_words(0, v)`.** -/
+theorem indexWord_eq (v : ℕ) : indexWord v = wordN (adrsW 0 v) := by
+  have h0 : ∀ c : List UInt8, E.toBytes (lowBytesWord c) = wordBytes (littleEndianLane c 0) ++ List.replicate 16 0 :=
+    fun c ↦ List.append_assoc _ _ _
+  refine WordHolds.ext (n := 8) ?_ (adrsW_holds (by norm_num) v) ?_
+  · rw [WordHolds, indexWord, h0, List.drop_left' (by simp)]
+  · rw [adrsW_bytes (by norm_num), firstBytes, indexWord, h0, List.take_left' (by simp), wordBytes_leLane0,
+      padN_of_length (by simp [HashSig.bigEndian])]
+    rfl
 
 /-! ## Chunks -/
 
