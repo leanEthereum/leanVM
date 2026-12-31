@@ -77,13 +77,13 @@ theorem shRunCell_plain (h1 : 1 ≤ levels) (h6 : levels ≤ 6) {i : ℕ} (hi : 
   have hge := shRet_ge k levels
   have hRet : shRet k levels = shA k levels + 11 + (96 - 16 * levels) := rfl
   have hA : shA k levels = shC k levels := rfl
-  have hC1 : 25 ≤ shC k 1 := by
+  have hC1 : 23 ≤ shC k 1 := by
     have h : shC k 1 = shC k 0 + 19 + 2 * (k / 2 ^ 0 % 2) + (if (0 : ℕ) = 0 then 5 else 0) :=
       shC_succ k 0
     rw [shC_zero] at h
     omega
-  have hCl : 25 ≤ shC k levels := hC1.trans (shC_mono k h1)
-  have hCr : 4 ≤ shC k r ∧ (1 ≤ r → 25 ≤ shC k r) :=
+  have hCl : 23 ≤ shC k levels := hC1.trans (shC_mono k h1)
+  have hCr : 4 ≤ shC k r ∧ (1 ≤ r → 23 ≤ shC k r) :=
     ⟨by have := shC_mono k (Nat.zero_le r); rwa [shC_zero] at this,
       fun h ↦ hC1.trans (shC_mono k h)⟩
   have hOl : shO k (levels - 1) + 13 = shC k levels := by

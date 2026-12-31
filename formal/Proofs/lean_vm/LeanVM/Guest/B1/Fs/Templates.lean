@@ -337,6 +337,18 @@ theorem permA_loaded {ins outs : List V} (ho : outs.length = 13) {ws : List E}
   rw [hin, permOf_ofCap] at h
   exact runOf_of_holds ho h
 
+/-- **A sponge permutation's atom holds** at a valuation whose thirteen read values hold the rate
+of the waiting scalars and the capacity of `S`, and whose output run holds the next state's
+cells. -/
+theorem permA_holds_of {ins outs : List V} (hi : ins.length = 13) (ho : outs.length = 13)
+    {S : KeccakState} {pend : List (E × ℕ)}
+    (hin : ins.map σ = rateOf pend ++ capOf S) (hrun : RunOf σ outs (⟨S, pend⟩ : Fs).perm) :
+    (Atom.keccak ins outs fsFlags).Holds rd σ := by
+  refine holds_keccak_fs_of hi ho (hin ▸ evenCells_carried S pend) fun c ↦ ?_
+  rw [hin, permOf_carried]
+  have := hrun c.val c.isLt
+  rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some] at this
+
 /-! ## The returned pointer -/
 
 /-- `fs_ptr(nxt)`: the address of the output run `outs` into `b`. -/

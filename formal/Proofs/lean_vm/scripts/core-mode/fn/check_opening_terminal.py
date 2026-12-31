@@ -17,10 +17,10 @@ from sigseed import sig, cell, num, ex, run
 
 # its contract. Parameter `i` is frame cell `3 + i`: `g_squares` 3, `zeta` 4, `chi` 5, `g_bus_mu` 6, `g_zc_n` 7,
 # `tau_keccak_g` 8, `kappa_base` 9, `col_offsets` 11, `z_vals` 12, `c_table` 13, `point` 14, `point1` 15, `ood_z` 19,
-# `gmv` 20. `kappa_base` (`N_TABLES + 2`), `col_offsets` (`N_COMMITTED_COLS`),
-# `c_table` (`BASE_FIELD_BITS`), `point`, `point1` (the selectors' `4·SEL_NIBBLES` coordinates) written; the runs it
-# reads: `zeta` and `chi` to the bus and table depths, `z_vals` to `τ + QKECCAK_SLOT_LOG`, `point1` to each depth, `ood_z`
-# to the stack's log, the exponent tables' `SEL_NIBBLES` nibble rows of `16` at `g_squares·g^SIZE_BITS`
+# `gmv` 20. `kappa_base` (`N_TABLES + 2`), `col_offsets` (`N_COMMITTED_COLS`), `c_table` (`BASE_FIELD_BITS`), `point`,
+# `point1` (the selectors' `4·SEL_NIBBLES` coordinates) written; the runs it reads: `zeta` and `chi` to the bus and table
+# depths, `z_vals` to `τ + QKECCAK_SLOT_LOG`, `point1` to each depth, `ood_z` to the stack's log, the exponent tables'
+# `SEL_NIBBLES` nibble rows of `16` at `g_squares·g^SIZE_BITS`
 _QS, _NK = fnrules.guest_const('QKECCAK_SLOT_LOG'), fnrules.guest_const('N_TABLES') + 2
 _NC, _BF = fnrules.guest_const('N_COMMITTED_COLS'), fnrules.guest_const('BASE_FIELD_BITS')
 _SB, _SN = fnrules.guest_const('SIZE_BITS'), fnrules.guest_const('SEL_NIBBLES')
@@ -50,7 +50,6 @@ CONTRACTS = {'check_opening_terminal': sig(
           run(cell(0, [(12, 1)]), num(0), ex(8, _QS), 1, 0)] +
     [run(cell(0, [(15, 1)]), num(0), h, 1, 0) for h in _DEPTHS] +
     [run(cell(0, [(19, 1)]), num(0), ex(20), 1, 0)] + _TAB,
-    post=[],
     postR=[run(cell(0, [(4, 1)]), num(0), ex(6), 1, 0), run(cell(0, [(5, 1)]), num(0), ex(7), 1, 0),
            run(cell(0, [(9, 1)]), num(0), num(_NK), 1, 0), run(cell(0, [(11, 1)]), num(0), num(_NC), 1, 0),
            run(cell(0, [(12, 1)]), num(0), ex(8, _QS), 1, 0), run(cell(0, [(13, 1)]), num(0), num(_BF), 1, 0)] +

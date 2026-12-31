@@ -314,17 +314,13 @@ def dvOut (S : KeccakState) : List E :=
     stateCell S 7, stateCell S 8, stateCell S 9, stateCell S 10, stateCell S 11, stateCell S 12]
 
 /-- **The commitment's `KECCAK` holds** on its cells, the tree root `t` and the count `r`. -/
-theorem keccakHolds_count {f : KeccakFlags} (hv : f.val = false) (hodd : f.odd = true)
-    (hp : f.place = none) (ho : f.outOdd = true) (r : ℕ) (t : LeanPcs.Digest320) :
-    KeccakHolds f (countCells t r) (dvOut (keccakF1600 (countBlock t r))) := by
-  refine (keccakHolds_noVal hv).mpr ⟨fun c ↦ ?_, fun j ↦ ?_, ?_⟩
+theorem keccakHolds_count (r : ℕ) (t : LeanPcs.Digest320) :
+    KeccakHolds LeanPcs.shFlagsL (countCells t r) (dvOut (keccakF1600 (countBlock t r))) := by
+  refine (keccakHolds_cells (odd := true) rfl).mpr ⟨⟨fun c ↦ ?_, rfl⟩, ?_⟩
   · fin_cases c <;> rfl
-  · fin_cases j <;> rfl
-  · rw [hodd, stateOfCells_countCells]
-    simp only [KeccakWrites, hp]
-    intro c _
-    rw [ho]
-    fin_cases c <;> rfl
+  · rw [stateOfCells_countCells]
+    generalize keccakF1600 (countBlock t r) = O
+    exact (keccakWrites_odd rfl).mpr ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- `da_verify`'s valuation, its count table at `g^tb`, its roots' tree's root `t`, the state `S` its
 last `KECCAK` writes. -/
@@ -332,8 +328,8 @@ def dvVals (r L : ℕ) (z : E) (q : ℕ × ℕ × ℕ × ℕ) (bw bb : ℕ) (t :
     (tb : ℕ) : List E :=
   [gen ^ tb, gen ^ r, gen ^ (2 ^ L - r), z, gen ^ q.1, gen ^ (q.2.1 + 2 ^ 7), gen ^ q.2.2.1, gen ^ q.2.2.2,
     gen ^ bw, word 7607 0, gen ^ bb, word 1 0, word 1 0 + gen ^ r, word 1 0] ++ digestOdd t ++
-  [gen ^ tb * gen ^ r, word r 0, word 0 9223372036854775808, word 0 0, word 31 0, word 0 0, word 0 0,
-    word 1 0, word 0 0, word 0 0, word 0 0, word 0 0] ++ dvOut S ++ [stateCell S 0, stateCell S 1, stateCell S 2, z]
+  [gen ^ tb * gen ^ r, word r 0, word 31 0, word 0 9223372036854775808, word 1 0, word 0 0, word 0 0, word 0 0,
+    word 0 0] ++ dvOut S ++ [stateCell S 0, stateCell S 1, stateCell S 2, z]
 
 /-- **`da_verify`'s honest valuation exposing its challenge `z`.** -/
 def dvQz (r L : ℕ) (z : E) (σ : Val) : Prop := dvQ r L σ ∧ σ (.n (val% «da_verify» "z")) = z
@@ -357,8 +353,7 @@ theorem dv_sholds {rd : Reader} (r L : ℕ) (z : E) (q : ℕ × ℕ × ℕ × �
     (hS : S = keccakF1600 (countBlock t r)) (tb : ℕ)
     (hload : LoadHolds rd (gen ^ tb * gen ^ r) 0 (word r 0)) :
     ∀ st ∈ dvP, SHolds (fun _ _ _ => True) rd (Val.ofArgs (dvVals r L z q bw bb t S tb)) st := by
-  have hk : ∀ f : KeccakFlags, f.val = false → f.odd = true → f.place = none → f.outOdd = true →
-      KeccakHolds f (countCells t r) (dvOut S) := fun f a b c d => hS ▸ keccakHolds_count a b c d r t
+  have hk : KeccakHolds LeanPcs.shFlagsL (countCells t r) (dvOut S) := hS ▸ keccakHolds_count r t
   simp only [countCells, digestOdd, dvOut, List.cons_append, List.nil_append] at hk
   intro st hs
   simp only [dvP, core_eq% «da_verify», core_eq% «da_verify» body, List.dropLast_cons_cons,
@@ -368,7 +363,7 @@ theorem dv_sholds {rd : Reader} (r L : ℕ) (z : E) (q : ℕ × ℕ × ℕ × �
     List.cons_append, List.nil_append, List.getD_cons_succ, List.getD_cons_zero, word_zero]
   all_goals first
     | exact ⟨by rw [word_one]; exact one_add_gen_isInK _, fun _ => True.intro⟩
-    | exact ⟨rfl, rfl, hk _ rfl rfl rfl rfl⟩
+    | exact ⟨rfl, rfl, hk⟩
     | exact hload
 
 /-- `da_verify` dispatches nothing. -/

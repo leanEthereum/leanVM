@@ -496,7 +496,7 @@ theorem vtB_completeA {D : VtBIn} (H : VtBHypA rd wo args D) :
     (rdc 4 (by norm_num)).2 (f5.1 _ (by simp [fsNextT, fsPackT])) h1231 hr1220 hc1220
   -- every statement
   refine vtB_cover (vtBCuts.take 12) (pos% «verify_tables» "block_index_mle") fun i hi ↦ ?_
-  simp only [List.length_cons, List.length_nil] at hi
+  replace hi : i < 12 := hi
   interval_cases i
   · exact vtB_glue0 hl hA1 hA2 hZ
   · exact vtB_tmplAt vtFw0_check vF0
@@ -722,7 +722,7 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
       (pos% «verify_tables» "block_index_mle")).take (span% «verify_tables» "block_index_mle" "g_zc_n"),
       VSH (coreProgram.Rel rd) rd σv s := by
     refine vtB_cover vtBCuts (pos% «verify_tables» "block_index_mle") fun i hi ↦ ?_
-    simp only [List.length_cons, List.length_nil] at hi
+    replace hi : i < 14 := hi
     interval_cases i
     · exact vtB_glue0 hl hA1 hA2 hZ
     · exact vtB_tmplAt vtFw0_check vF0

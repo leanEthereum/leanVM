@@ -13,6 +13,8 @@ public import Spec.Schemes.LeanDa
 public import LeanVM.Guest.B1.Da.Interface
 import LeanVM.Guest.B1.Digest.Chain
 import LeanVM.Guest.B1.LeanPcs.Leaf
+import LeanVM.Guest.B1.Opening.QueriesLeaf
+import LeanVM.ToMathlib.List
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 
