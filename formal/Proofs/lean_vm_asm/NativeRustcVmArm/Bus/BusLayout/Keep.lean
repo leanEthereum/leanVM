@@ -141,7 +141,7 @@ structure PInv (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : MachineD
   x19 : st.regs.getXReg .X19 = m0.regs.X0
   x8 : (st.regs.getXReg .X8).toNat = j
   x9 : (st.regs.getXReg .X9).toNat = min j (nf m0)
-  x10 : (st.regs.getXReg .X10).toBitVec = fa m0 984
+  x10 : (st.regs.getXReg .X10).toBitVec = fa m0 920
   x11 : (st.regs.getXReg .X11).toBitVec = fa m0 1056
   x20 : (st.regs.getXReg .X20).toNat = nf m0
   x21 : (st.regs.getXReg .X21).toNat = nf m0 + bl.length
@@ -168,17 +168,17 @@ theorem b13_mem : ((Bus.after b13 sF).mem.all fun w ↦
     w.r == 0 && decide (968 ≤ w.off) && decide (w.off + w.n ≤ 1952)) = true := by
   rw [Bus.after_eq run_b13]; decide +kernel
 
-theorem b17_lo : ∀ j < 4, ∀ t < 8, findWrite 0 (984 + 16 * j + t) (Bus.after b17 sF16).mem =
-    some (.ite (.cmp .eq .W64 (.reg .X9) (.lit j)) (.reg .X13) (.load 0 (984 + 16 * j) 8), t) := by
+theorem b17_lo : ∀ j < 4, ∀ t < 8, findWrite 0 (920 + 16 * j + t) (Bus.after b17 sF16).mem =
+    some (.ite (.cmp .eq .W64 (.reg .X9) (.lit j)) (.reg .X13) (.load 0 (920 + 16 * j) 8), t) := by
   rw [Bus.after_eq run_b17]; decide +kernel
 
-theorem b17_hi : ∀ j < 4, ∀ t < 8, findWrite 0 (984 + 16 * j + 8 + t) (Bus.after b17 sF16).mem =
-    some (.ite (.cmp .eq .W64 (.reg .X9) (.lit j)) (.reg .X12) (.load 0 (984 + 16 * j + 8) 8),
+theorem b17_hi : ∀ j < 4, ∀ t < 8, findWrite 0 (920 + 16 * j + 8 + t) (Bus.after b17 sF16).mem =
+    some (.ite (.cmp .eq .W64 (.reg .X9) (.lit j)) (.reg .X12) (.load 0 (920 + 16 * j + 8) 8),
       t) := by
   rw [Bus.after_eq run_b17]; decide +kernel
 
 theorem b17_mem : ((Bus.after b17 sF16).mem.all fun w ↦
-    w.r == 0 && decide (984 ≤ w.off) && decide (w.off + w.n ≤ 1048)) = true := by
+    w.r == 0 && decide (920 ≤ w.off) && decide (w.off + w.n ≤ 1048)) = true := by
   rw [Bus.after_eq run_b17]; decide +kernel
 
 theorem b19_lo : ∀ j < 56, ∀ t < 8, findWrite 0 (1056 + 16 * j + t) (Bus.after b19 sT).mem =

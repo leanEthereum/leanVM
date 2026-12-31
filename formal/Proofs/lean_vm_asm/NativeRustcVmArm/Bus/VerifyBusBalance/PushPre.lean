@@ -154,7 +154,7 @@ theorem front_call (h : VerifyBusBalancePre a s0 L pub m0)
     (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.AccumulateSide.entryLabel ∧ retOf st.data = next)
     {Sy : SState} (hm : Match (sideEnv m0 m) Sy st.data) {i ol : Nat} (hi : i < 2)
     {it : NativeRustcVm.Data.Item} (hit : it.bytes = (sideBlocks i).flatMap NativeRustcVm.Data.Block.bytes)
-    (hol : ol + busLayoutBytes ≤ 6904) (hlen : (sideBlocks i).length = 56)
+    (hol : ol + busLayoutBytes ≤ 6904) (hlen : (sideBlocks i).length = 52)
     (hr : RegValues Sy (accRegs i 6904 ol it 56))
     (hw : WordValues Sy 0 (accFrontSlots (3536+24*i))) {sp w pt tv fps : Array EW} {beta : EW}
     (B : SideRegs m0 m pt) (I : ClaimInputs m0 L sp w pt tv beta st.data.dmem)
