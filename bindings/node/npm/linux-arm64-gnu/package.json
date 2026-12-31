@@ -23,7 +23,7 @@
   "homepage": "https://github.com/leanEthereum/leanVM/tree/main/bindings/node#readme",
   "license": "MIT OR Apache-2.0",
   "engines": {
-    "node": ">=18.17.0"
+    "node": "^20.12.0 || >=21.7.0"
   },
   "repository": {
     "type": "git",
