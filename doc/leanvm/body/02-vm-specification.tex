@@ -67,7 +67,7 @@ Instruction & Operands & Semantics\\
 \texttt{SET\_CONSTANT} & $[o,k_0,k_1,k_2]$ & $\loc{o}=k_0+k_1y+k_2y^2$\\
 \texttt{DEREF}         & $[o_1,o_2,o_3]$ & $\mem[\loc{o_1}\cdot o_2]=\loc{o_3}$ (see below)\\
 \texttt{JUMP}          & $[o_c,o_d,o_f]$ & conditional jump (see below)\\
-\texttt{KECCAK}        & $[o_0,\dots,o_8,o_{\mathit{cap}},o_{\mathit{out}};\,F]$ & one Keccak permutation (see below)\\
+\texttt{KECCAK}        & $[o_0,\dots,o_9,o_{\mathit{out}};\,F]$ & one Keccak permutation (see below)\\
 \hline
 \end{tabularx}
 \end{center}
@@ -86,25 +86,24 @@ Instruction & Operands & Semantics\\
 
 \emph{Bytes.} Byte $j$ of a lane is its bits $8j$ to $8j+7$, and byte $j$ of a limb its coefficients of $x^{8j}$ to $x^{8j+7}$. A state is $200$ bytes, lane $0$ first. A word is $24$ bytes, limb $c_0$ first. It \emph{holds $n$ bytes} when its bytes after the first $n$ are zero.
 
-\emph{Input.} \texttt{KECCAK} reads nine \emph{message words} $\loc{o_0},\dots,\loc{o_8}$, then four \emph{capacity words} $\loc{\gen^{k}\cdot o_{\mathit{cap}}}$, $k<4$. The input state is their bytes, laid end to end. A capacity word holds $16$ bytes, and a message word the number that the \emph{input layout} gives:
+\emph{Input.} \texttt{KECCAK} reads the thirteen words that the references below name. The input state is their bytes, laid end to end. The \emph{input layout} gives the number of bytes that each word holds:
 \begin{center}
-\begin{tabular}{@{}lccccccccc@{}}
+\begin{tabular}{@{}l*{13}{c}@{}}
 \hline
-input & \multicolumn{9}{c}{bytes held by message word}\\
-layout & $0$ & $1$ & $2$ & $3$ & $4$ & $5$ & $6$ & $7$ & $8$\\
+input layout & $o_0$ & $o_1$ & $o_2$ & $o_3$ & $o_4$ & $o_5$ & $o_6$ & $o_7$ & $o_8$ & $o_9$ & $\gen o_9$ & $\gen^{2}o_9$ & $\gen^{3}o_9$\\
 \hline
-$0$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $8$\\
-$1$ & $8$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$\\
-$2$ & $16$ & $18$ & $8$ & $20$ & $20$ & $20$ & $20$ & $14$ & $0$\\
-$3$ & $2$ & $20$ & $20$ & $20$ & $20$ & $20$ & $20$ & $14$ & $0$\\
-$4$ & $6$ & $20$ & $20$ & $20$ & $20$ & $20$ & $20$ & $10$ & $0$\\
-$5$ & $10$ & $20$ & $20$ & $20$ & $20$ & $20$ & $20$ & $6$ & $0$\\
-$6$ & $14$ & $20$ & $20$ & $20$ & $20$ & $20$ & $20$ & $2$ & $0$\\
-$7$ & $18$ & $20$ & $20$ & $20$ & $20$ & $20$ & $18$ & $0$ & $0$\\
+$0$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $8$ & $16$ & $16$ & $16$ & $16$\\
+$1$ & $8$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$\\
+$2$ & $16$ & $18$ & $8$ & $20$ & $20$ & $20$ & $20$ & $14$ & $0$ & $16$ & $16$ & $16$ & $16$\\
+$3$ & $2$ & $20$ & $20$ & $20$ & $20$ & $20$ & $20$ & $14$ & $0$ & $16$ & $16$ & $16$ & $16$\\
+$4$ & $6$ & $20$ & $20$ & $20$ & $20$ & $20$ & $20$ & $10$ & $0$ & $16$ & $16$ & $16$ & $16$\\
+$5$ & $10$ & $20$ & $20$ & $20$ & $20$ & $20$ & $20$ & $6$ & $0$ & $16$ & $16$ & $16$ & $16$\\
+$6$ & $14$ & $20$ & $20$ & $20$ & $20$ & $20$ & $20$ & $2$ & $0$ & $16$ & $16$ & $16$ & $16$\\
+$7$ & $18$ & $20$ & $20$ & $20$ & $20$ & $20$ & $18$ & $0$ & $0$ & $16$ & $16$ & $16$ & $16$\\
 \hline
 \end{tabular}
 \end{center}
-A row sums to $136$ bytes, the \emph{rate}. \texttt{KECCAK} asserts that each of the thirteen words holds its number of bytes.
+\texttt{KECCAK} asserts that each word holds its number of bytes.
 
 \emph{Output.} \texttt{KECCAK} writes the words $\loc{\gen^{k}\cdot o_{\mathit{out}}}$, $k=0,1,\dots$ They hold the first bytes of the output state, laid end to end, as many each as the \emph{output layout} gives:
 \begin{center}
@@ -112,7 +111,7 @@ A row sums to $136$ bytes, the \emph{rate}. \texttt{KECCAK} asserts that each of
 \hline
 output layout & bytes held by each word written\\
 \hline
-$j<8$ & as the thirteen words read in input layout $j$\\
+$j<8$ & as in input layout $j$\\
 $8$ & $16$, $16$\\
 $9$ & $20$\\
 $10+p$, $p<5$ & $2+4p$, $18-4p$\\
