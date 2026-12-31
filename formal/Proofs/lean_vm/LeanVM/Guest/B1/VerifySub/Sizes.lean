@@ -19,7 +19,7 @@ import Mathlib.Logic.Equiv.PartialEquiv
 * `stackLog_eq`, `logBytecode_eq`: the layout's stack log-size and bytecode log-size, for the
   guest's bytecode of `2^23` words.
 * `pushDepth_eq`: the push side's bus cube is `log2Ceil` of the sum of `2^κ` over the guest's
-  `nPush` push blocks (`BLOCK_KAPPA_SRC`, `BLOCK_KAPPA_ADJ`), the framework's three first.
+  `nPush` push blocks (`BLOCK_KAPPA_SRC`, `BLOCK_KAPPA_ADJ`), the framework's four first.
 * `readSizes_runsTo`: on the words `logMem`, the `N_TABLES` row counts, `lir`, `readAnnouncedSizes` returns
   the layout `layoutOf` and `lir`.
 -/
@@ -86,7 +86,7 @@ def pushKappa (logMem : ℕ) (hs : List ℕ) (b : ℕ) : ℕ :=
 /-- The push side's blocks (`SIDE_BLOCK_START[1]`). -/
 abbrev nPush : ℕ := Tables.sideBlockStart.getD 1 0
 
-theorem nPush_eq : nPush = 59 := by decide +kernel
+theorem nPush_eq : nPush = 60 := by decide +kernel
 
 theorem tables_push_lengths :
     tables.map (fun t ↦ t.flushes.push.length) = [5, 5, 3, 5, 6, 32] := by decide +kernel
@@ -116,7 +116,7 @@ theorem push_logRows (h0 h1 h2 h3 h4 h5 r0 r1 r2 r3 r4 r5 : ℕ) :
 
 theorem pushKappas_eq (logMem h0 h1 h2 h3 h4 h5 : ℕ) :
     (List.range nPush).map (pushKappa logMem [h0, h1, h2, h3, h4, h5]) =
-      [0, logMem, 19] ++ (List.replicate 5 h0 ++ List.replicate 5 h1 ++ List.replicate 3 h2 ++
+      [0, 1, logMem, 19] ++ (List.replicate 5 h0 ++ List.replicate 5 h1 ++ List.replicate 3 h2 ++
         List.replicate 5 h3 ++ List.replicate 6 h4 ++ List.replicate 32 h5) := by
   rw [nPush_eq]; rfl
 
@@ -124,7 +124,7 @@ theorem pushKappas_eq (logMem h0 h1 h2 h3 h4 h5 : ℕ) :
 the guest's `nPush` push blocks. -/
 theorem pushDepth_eq {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (logMem : ℕ)
     (rowsN : List ℕ) (hlen : rowsN.length = Tables.nTables) :
-    (busLayout [0, logMem, (Tables.layoutOf bytecode logMem rowsN).logBytecode]
+    (busLayout [0, 1, logMem, (Tables.layoutOf bytecode logMem rowsN).logBytecode]
       (Tables.layoutOf bytecode logMem rowsN).push).depth =
       log2Ceil (((List.range nPush).map fun b ↦
         2 ^ pushKappa logMem (Tables.tableHeightsOf rowsN) b).sum) := by

@@ -21,10 +21,10 @@ import LeanVM.Guest.GuestConst
 
 The guest unrolls the selectors' loop and the claims' loop at compile
 time on its tables `COL_KAPPA_SRC`, `COL_KAPPA_ADJ` (`colSrcT`, `colAdjT`),
-`CLAIM_POINT_BUF`, `CLAIM_COMMITTED_COL`, `CLAIM_KAPPA_SRC` and
-`CLAIM_KAPPA_ADJ`; here they are `termKind`, `termCol`, `claimKappaSrc` and `claimKappaAdj`, read from the source's arrays (`Data.arr_*`). A claim's kind is its point's
-buffer: `0` the bus point at `zeta`, `1` the table point at `chi`, `2` the public input's
-`(rm, 0, …, 0)`, `3` a `KECCAK` virtual column (an output word or an input word), which the opening
+`CLAIM_POINT_BUF`, `CLAIM_COMMITTED_COL`, `CLAIM_KAPPA_SRC` and `CLAIM_KAPPA_ADJ`; here they are
+`termKind`, `termCol`, `claimKappaSrc` and `claimKappaAdj`, read from the source's arrays
+(`Data.arr_*`). A claim's kind is its point's buffer: `0` the bus point at `zeta`, `1` the table
+point at `chi`, `2` a `KECCAK` virtual column (an output word or an input word), which the opening
 skips.
 
 Every claim's source and adjustment are its column's, so the guest emits no length check
@@ -46,7 +46,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Gue
 -- entry `j + 1` continues its cached walk to entry `j`.
 
 /-- The kind of claim `j`'s low point (`CLAIM_POINT_BUF`): `0` the bus point, `1` the table point,
-`2` the public input's, `3` a `KECCAK` virtual column (an output word or an input word). -/
+`2` a `KECCAK` virtual column (an output word or an input word). -/
 def termKind (j : ℕ) : ℕ := (Bridge.getR Data.arr_CLAIM_POINT_BUF j (0, 0, 0)).1
 
 /-- Claim `j`'s committed column (`CLAIM_COMMITTED_COL`). -/
@@ -71,7 +71,7 @@ abbrev qkCol : ℕ := guest_const% QKECCAK_COMMITTED_COL
 abbrev slotW : E := word (2 ^ guest_const% QKECCAK_SLOT_LOG) 0
 
 /-- The value holding `kappa_base[i]`, read in the head. -/
-abbrev kbV (i : ℕ) : ℕ := val% «check_opening_terminal» "pi_eq" + 1 + i
+abbrev kbV (i : ℕ) : ℕ := val% «check_opening_terminal» "s3#0" + 1 + i
 
 /-- `kb[src]·g^adj` from value `r`: the statements, the value holding it and the next value; at
 `adj = 0` the compiler uses `kb[src]` itself. -/
@@ -100,21 +100,13 @@ def selKap (c : ℕ) : List Stmt × ℕ × ℕ :=
 /-- The value of committed column `c`'s selector. -/
 def selV (c : ℕ) : ℕ := (selKap c).2.2 + 2
 
-/-- The head: the chains at `zeta` and `chi`, the public input's chain (its loop
-`check_opening_terminal_loop0`) and its value `pi_eq`, the base `kappa_base` (`kbV`, `kbLen`
-values), the selector tables (after them). -/
+/-- The head: the chains at `zeta` and `chi`, the base `kappa_base` (`kbV`, `kbLen` values), the
+selector tables (after them). -/
 def termHeadT : List Stmt :=
   [.atom (.hint (.alloc (.n (val% «check_opening_terminal» "zeta_eq_chain")) 35)), .atom (.const (.n (val% «check_opening_terminal» "s1#0")) (word 1 0)),
     .call fn_idx% «eq_prefix_chain» [.n (val% «check_opening_terminal» "zeta_eq_chain"), .n (val% «check_opening_terminal» "s1#0"), .n (val% «check_opening_terminal» "zeta"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "g_bus_mu")] [],
     .atom (.hint (.alloc (.n (val% «check_opening_terminal» "chi_eq_chain")) 35)), .atom (.const (.n (val% «check_opening_terminal» "s3#0")) (word 1 0)),
-    .call fn_idx% «eq_prefix_chain» [.n (val% «check_opening_terminal» "chi_eq_chain"), .n (val% «check_opening_terminal» "s3#0"), .n (val% «check_opening_terminal» "chi"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "g_zc_n")] [],
-    .atom (.hint (.alloc (.n (val% «check_opening_terminal» "pi_chain")) 35)), .atom (.const (.n (val% «check_opening_terminal» "s7#0")) (word 1 0)),
-    .atom (.load (.n (val% «check_opening_terminal» "s7#0")) (.n (val% «check_opening_terminal» "pi_chain")) 0), .atom (.load (.n (val% «check_opening_terminal» "s8#0")) (.n (val% «check_opening_terminal» "point1")) 0),
-    .atom (.add (.n (val% «check_opening_terminal» "s8#1")) (.n (val% «check_opening_terminal» "rm")) (.n (val% «check_opening_terminal» "s8#0"))), .atom (.load (.n (val% «check_opening_terminal» "s8#1")) (.n (val% «check_opening_terminal» "pi_chain")) 1),
-    .atom (.const (.n (val% «check_opening_terminal» "s9#0")) (word 2 0)), .atom (.add (.n (val% «check_opening_terminal» "s9#1")) (.n (val% «check_opening_terminal» "s9#0")) (.n (val% «check_opening_terminal» "g_log_mem"))),
-    .atom (.const (.n (val% «check_opening_terminal» "s9#2")) (word 2 0)),
-    .callIf (.n (val% «check_opening_terminal» "s9#1")) fn_idx% «check_opening_terminal_loop0» [.n (val% «check_opening_terminal» "s9#2"), .n (val% «check_opening_terminal» "g_log_mem"), .n (val% «check_opening_terminal» "pi_chain"), .n (val% «check_opening_terminal» "point1")],
-    .atom (.mul (.n (val% «check_opening_terminal» "pi_eq~0")) (.n (val% «check_opening_terminal» "pi_chain")) (.n (val% «check_opening_terminal» "g_log_mem"))), .atom (.load (.n (val% «check_opening_terminal» "pi_eq")) (.n (val% «check_opening_terminal» "pi_eq~0")) 0)] ++
+    .call fn_idx% «eq_prefix_chain» [.n (val% «check_opening_terminal» "chi_eq_chain"), .n (val% «check_opening_terminal» "s3#0"), .n (val% «check_opening_terminal» "chi"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "g_zc_n")] []] ++
   (List.range kbLen).map (fun i ↦ .atom (.load (.n (kbV i)) (.n (val% «check_opening_terminal» "kappa_base")) i)) ++
   [.call fn_idx% «selector_tables» [.n (val% «check_opening_terminal» "point"), .n (val% «check_opening_terminal» "point1")] [.n (val% «check_opening_terminal» "sel_eq")]]
 
@@ -141,11 +133,6 @@ def zrT (ch kr sel lr r acc : ℕ) : List Stmt :=
     .atom (.mul (.n (r + 3)) (.n (r + 2)) (.n sel)),
     .atom (.add (.n (r + 4)) (.n acc) (.n (r + 3))), .atom (.mul (.n (r + 5)) (.n lr) (.n (val% «check_opening_terminal» "lam_cl")))]
 
-/-- A public input's claim (kind `2`). -/
-def pT (sel lr r acc : ℕ) : List Stmt :=
-  [.atom (.mul (.n r) (.n lr) (.n (val% «check_opening_terminal» "pi_eq"))), .atom (.mul (.n (r + 1)) (.n r) (.n sel)),
-    .atom (.add (.n (r + 2)) (.n acc) (.n (r + 1))), .atom (.mul (.n (r + 3)) (.n lr) (.n (val% «check_opening_terminal» "lam_cl")))]
-
 /-- Claim `j`'s low length's `g`-power, from value `r`. -/
 def claimKap (j r : ℕ) : List Stmt × ℕ × ℕ := kapT (claimKappaSrc j) (claimKappaAdj j) r
 
@@ -159,7 +146,6 @@ def claimT (j r acc lr : ℕ) : List Stmt × ℕ × ℕ × ℕ :=
   | 1 => ((claimKap j r).1 ++
         zrT (val% «check_opening_terminal» "chi_eq_chain") (claimKap j r).2.1 (selV (termCol j)) lr (claimKap j r).2.2 acc,
       (claimKap j r).2.2 + 6, (claimKap j r).2.2 + 4, (claimKap j r).2.2 + 5)
-  | 2 => (pT (selV (termCol j)) lr r acc, r + 4, r + 2, r + 3)
   | _ => ([], r, acc, lr)
 
 /-- The claims `js` from value `r`, the sum so far at `acc`, the running power at `lr`: the

@@ -471,7 +471,7 @@ end LeanVM.Guest.B1.Tables
 # The bus result's totals and forms
 
 On `layoutOf bc lm rows` (a bytecode of `2^23` words, six row counts), with the selectors of the
-push side's blocks `a₀, a₁, a₂` (framework) and `S c` (table blocks, by the guest's copy cell `c`)
+push side's blocks `a₀, a₁, a₂, a₃` (framework) and `S c` (table blocks, by the guest's copy cell `c`)
 and the count side's `S c`:
 
 * `vt_total0`, `vt_total1`, `vt_total2`: the sides' totals;
@@ -520,23 +520,24 @@ theorem vt_foldl_add (l : List E) (c : E) : l.foldl (· + ·) c = c + l.sum := b
   | cons x l ih => rw [List.foldl_cons, ih, List.sum_cons]; ring
 
 /-- The framework blocks' selectors of a side. -/
-theorem vt_fwSels {blocks : List BusBlock} {p : List E} {a0 a1 a2 : E}
-    (hsz : sideSizes [0, lm, 19] blocks = vtSizesP lm (vtHt rows))
+theorem vt_fwSels {blocks : List BusBlock} {p : List E} {a0 a1 a2 a3 : E}
+    (hsz : sideSizes [0, 1, lm, 19] blocks = vtSizesP lm (vtHt rows))
     (h0 : blockSel (vtSizesP lm (vtHt rows)) p.length 0 p = a0)
     (h1 : blockSel (vtSizesP lm (vtHt rows)) p.length 1 p = a1)
-    (h2 : blockSel (vtSizesP lm (vtHt rows)) p.length 2 p = a2) :
-    sideSels [0, lm, 19] blocks p 0 3 = [a0, a1, a2] := by
+    (h2 : blockSel (vtSizesP lm (vtHt rows)) p.length 2 p = a2)
+    (h3 : blockSel (vtSizesP lm (vtHt rows)) p.length 3 p = a3) :
+    sideSels [0, 1, lm, 19] blocks p 0 4 = [a0, a1, a2, a3] := by
   simp only [sideSels, hsz]
-  simp [List.range_succ, h0, h1, h2]
+  simp [List.range_succ, h0, h1, h2, h3]
 
-/-- A side's total from `accumulateSide_snd`, three framework blocks and the table blocks'
+/-- A side's total from `accumulateSide_snd`, four framework blocks and the table blocks'
 selectors. -/
-theorem vt_side_total (tv β : E) (fps : List E) (hf : fps.length = 3) (a0 a1 a2 T pad : E) :
-    tv + dot [a0, a1, a2] (fps.map (β + ·)) + (sumE ([a0, a1, a2] ++ [T]) + 1) + pad =
-      tv + (a0 * (β + fps.getD 0 0) + a1 * (β + fps.getD 1 0) + a2 * (β + fps.getD 2 0)) +
-        (a0 + a1 + a2 + T + 1) + pad := by
+theorem vt_side_total (tv β : E) (fps : List E) (hf : fps.length = 4) (a0 a1 a2 a3 T pad : E) :
+    tv + dot [a0, a1, a2, a3] (fps.map (β + ·)) + (sumE ([a0, a1, a2, a3] ++ [T]) + 1) + pad =
+      tv + (a0 * (β + fps.getD 0 0) + a1 * (β + fps.getD 1 0) + a2 * (β + fps.getD 2 0) +
+        a3 * (β + fps.getD 3 0)) + (a0 + a1 + a2 + a3 + T + 1) + pad := by
   match fps, hf with
-  | [f0, f1, f2], _ =>
+  | [f0, f1, f2, f3], _ =>
     simp only [dot, sumE, List.map_cons, List.map_nil, List.zipWith_cons_cons,
       List.zipWith_nil_left, List.foldl_cons, List.foldl_nil, List.cons_append, List.nil_append,
       List.getD_cons_zero, List.getD_cons_succ]
@@ -545,72 +546,76 @@ theorem vt_side_total (tv β : E) (fps : List E) (hf : fps.length = 3) (a0 a1 a2
 theorem vt_sumE_sels (fw tb : List E) : sumE (fw ++ tb) = sumE (fw ++ [tb.sum]) := by
   simp only [sumE, List.foldl_append, vt_foldl_add, List.sum_cons, List.sum_nil, add_zero]
 
-theorem vt_fpPush_length (L : Layout) (weights p memory : List E) (share : E) :
-    (vtFpPush L weights p memory share).length = 3 := rfl
+theorem vt_fpPush_length (L : Layout) (weights p input memory : List E) (share : E) :
+    (vtFpPush L weights p input memory share).length = 4 := rfl
 
-theorem vt_fpPull_length (L : Layout) (weights p memory : List E) (mf bf share : E) :
-    (vtFpPull L weights p memory mf bf share).length = 3 := rfl
+theorem vt_fpPull_length (L : Layout) (weights p input memory : List E) (mf bf share : E) :
+    (vtFpPull L weights p input memory mf bf share).length = 4 := rfl
 
 /-- **The push side's total.** -/
-theorem vt_total0 (hbc : bc.length = 2 ^ 23) (weights : List E) (β : E) (p memory : List E)
-    (share tv : E) (a0 a1 a2 : E) (S pw : ℕ → E)
+theorem vt_total0 (hbc : bc.length = 2 ^ 23) (weights : List E) (β : E) (p input memory : List E)
+    (share tv : E) (a0 a1 a2 a3 : E) (S pw : ℕ → E)
     (h0 : blockSel (vtSizesP lm (vtHt rows)) p.length 0 p = a0)
     (h1 : blockSel (vtSizesP lm (vtHt rows)) p.length 1 p = a1)
     (h2 : blockSel (vtSizesP lm (vtHt rows)) p.length 2 p = a2)
+    (h3 : blockSel (vtSizesP lm (vtHt rows)) p.length 3 p = a3)
     (hS : ∀ i < 56, S (vtPushPadData.getD i default).2.2.1 =
-      blockSel (vtSizesP lm (vtHt rows)) p.length (3 + i) p)
+      blockSel (vtSizesP lm (vtHt rows)) p.length (4 + i) p)
     (hpw : ∀ t < 6, paddingWeight (p.take (vtHt rows t)) (vtRw rows t) = pw t)
     (hr : rows.length = 6) :
-    (vtAcc0 (layoutOf bc lm rows) weights β p memory share tv).2 =
-      tv + (a0 * (β + (vtFpPush (layoutOf bc lm rows) weights p memory share).getD 0 0) +
-        a1 * (β + (vtFpPush (layoutOf bc lm rows) weights p memory share).getD 1 0) +
-        a2 * (β + (vtFpPush (layoutOf bc lm rows) weights p memory share).getD 2 0)) +
-      (a0 + a1 + a2 + (vtPushPadData.map fun x ↦ S x.2.2.1).sum + 1) +
+    (vtAcc0 (layoutOf bc lm rows) weights β p input memory share tv).2 =
+      tv + (a0 * (β + (vtFpPush (layoutOf bc lm rows) weights p input memory share).getD 0 0) +
+        a1 * (β + (vtFpPush (layoutOf bc lm rows) weights p input memory share).getD 1 0) +
+        a2 * (β + (vtFpPush (layoutOf bc lm rows) weights p input memory share).getD 2 0) +
+        a3 * (β + (vtFpPush (layoutOf bc lm rows) weights p input memory share).getD 3 0)) +
+      (a0 + a1 + a2 + a3 + (vtPushPadData.map fun x ↦ S x.2.2.1).sum + 1) +
       vtPadSum S pw (weights.getD · 0) (β + 1) vtPushPadData := by
   have hL := (vt_layout_blocks bc lm hr).1
   rw [vtAcc0, hL, vt_layout_logBytecode bc lm rows hbc, vt_layout_logMemory,
     accumulateSide_snd]
-  have hts := vt_tSels (fw := [0, lm, 19]) (blocks := vtPushBlocks rows) (p := p)
-    (data := vtPushPadData) (k := 3) (vt_sizes_push lm)
+  have hts := vt_tSels (fw := [0, 1, lm, 19]) (blocks := vtPushBlocks rows) (p := p)
+    (data := vtPushPadData) (k := 4) (vt_sizes_push lm)
     (by rw [vt_pushBlocks_length, vtPushPadData_length]) S (by rw [vtPushPadData_length]; exact hS)
   simp only [List.length_cons, List.length_nil, Nat.reduceAdd]
-  rw [hts, vt_padSum_push rows p β _ S pw hpw, vt_fwSels (vt_sizes_push lm) h0 h1 h2,
+  rw [hts, vt_padSum_push rows p β _ S pw hpw, vt_fwSels (vt_sizes_push lm) h0 h1 h2 h3,
     vt_sumE_sels, vt_side_total _ _ _ (vt_fpPush_length ..)]
 
 /-- **The pull side's total.** -/
-theorem vt_total1 (hbc : bc.length = 2 ^ 23) (weights : List E) (β : E) (p memory : List E)
-    (mf bf share tv0 tv : E) (a0 a1 a2 : E) (S pw : ℕ → E)
+theorem vt_total1 (hbc : bc.length = 2 ^ 23) (weights : List E) (β : E) (p input memory : List E)
+    (mf bf share tv0 tv : E) (a0 a1 a2 a3 : E) (S pw : ℕ → E)
     (h0 : blockSel (vtSizesP lm (vtHt rows)) p.length 0 p = a0)
     (h1 : blockSel (vtSizesP lm (vtHt rows)) p.length 1 p = a1)
     (h2 : blockSel (vtSizesP lm (vtHt rows)) p.length 2 p = a2)
+    (h3 : blockSel (vtSizesP lm (vtHt rows)) p.length 3 p = a3)
     (hS : ∀ i < 56, S (vtPushPadData.getD i default).2.2.1 =
-      blockSel (vtSizesP lm (vtHt rows)) p.length (3 + i) p)
+      blockSel (vtSizesP lm (vtHt rows)) p.length (4 + i) p)
     (hpw : ∀ t < 6, paddingWeight (p.take (vtHt rows t)) (vtRw rows t) = pw t)
     (hr : rows.length = 6) :
-    (vtAcc1 (layoutOf bc lm rows) weights β p memory mf bf share tv0 tv).2 =
-      tv + (a0 * (β + (vtFpPull (layoutOf bc lm rows) weights p memory mf bf share).getD 0 0) +
-        a1 * (β + (vtFpPull (layoutOf bc lm rows) weights p memory mf bf share).getD 1 0) +
-        a2 * (β + (vtFpPull (layoutOf bc lm rows) weights p memory mf bf share).getD 2 0)) +
-      (a0 + a1 + a2 + (vtPushPadData.map fun x ↦ S x.2.2.1).sum + 1) +
+    (vtAcc1 (layoutOf bc lm rows) weights β p input memory mf bf share tv0 tv).2 =
+      tv + (a0 * (β + (vtFpPull (layoutOf bc lm rows) weights p input memory mf bf share).getD 0 0) +
+        a1 * (β + (vtFpPull (layoutOf bc lm rows) weights p input memory mf bf share).getD 1 0) +
+        a2 * (β + (vtFpPull (layoutOf bc lm rows) weights p input memory mf bf share).getD 2 0) +
+        a3 * (β + (vtFpPull (layoutOf bc lm rows) weights p input memory mf bf share).getD 3 0)) +
+      (a0 + a1 + a2 + a3 + (vtPushPadData.map fun x ↦ S x.2.2.1).sum + 1) +
       vtPadSum S pw (weights.getD · 0) (β + 1) vtPushPadData := by
   have hL := (vt_layout_blocks bc lm hr).2.1
   rw [vtAcc1, hL, vt_layout_logBytecode bc lm rows hbc, vt_layout_logMemory,
     accumulateSide_snd]
-  have hts := vt_tSels (fw := [0, lm, 19]) (blocks := vtPullBlocks rows) (p := p)
-    (data := vtPushPadData) (k := 3) (vt_sizes_pull lm)
+  have hts := vt_tSels (fw := [0, 1, lm, 19]) (blocks := vtPullBlocks rows) (p := p)
+    (data := vtPushPadData) (k := 4) (vt_sizes_pull lm)
     (by rw [vt_pullBlocks_length, vtPushPadData_length]) S (by rw [vtPushPadData_length]; exact hS)
   simp only [List.length_cons, List.length_nil, Nat.reduceAdd]
-  rw [hts, vt_padSum_pull rows p β _ S pw hpw, vt_fwSels (vt_sizes_pull lm) h0 h1 h2,
+  rw [hts, vt_padSum_pull rows p β _ S pw hpw, vt_fwSels (vt_sizes_pull lm) h0 h1 h2 h3,
     vt_sumE_sels, vt_side_total _ _ _ (vt_fpPull_length ..)]
 
 /-- **The count side's total.** -/
-theorem vt_total2 (weights : List E) (β : E) (p memory : List E)
+theorem vt_total2 (weights : List E) (β : E) (p input memory : List E)
     (mf bf share tv0 tv1 tv : E) (S pw W : ℕ → E)
     (hS : ∀ i < 49, S (vtCountPadData.getD i default).2.2.1 =
       blockSel (vtSizesC (vtHt rows)) p.length i p)
     (hpw : ∀ t < 6, paddingWeight (p.take (vtHt rows t)) (vtRw rows t) = pw t)
     (hr : rows.length = 6) :
-    (vtAcc2 (layoutOf bc lm rows) weights β p memory mf bf share tv0 tv1 tv).2 =
+    (vtAcc2 (layoutOf bc lm rows) weights β p input memory mf bf share tv0 tv1 tv).2 =
       tv + ((vtCountPadData.map fun x ↦ S x.2.2.1).sum + 1) +
       vtPadSum S pw W 1 vtCountPadData := by
   have hL := (vt_layout_blocks bc lm hr).2.2
@@ -655,31 +660,31 @@ theorem vt_push_count : ∀ t : Fin 6,
   decide
 
 /-- **Table `t`'s forms** on the three sides, at any row. -/
-theorem vt_forms (hbc : bc.length = 2 ^ 23) (weights : List E) (β : E) (p memory : List E)
+theorem vt_forms (hbc : bc.length = 2 ^ 23) (weights : List E) (β : E) (p input memory : List E)
     (mf bf share tv0 tv1 tv2 : E) (S : ℕ → E)
     (hS : ∀ i < 56, S (vtPushPadData.getD i default).2.2.1 =
-      blockSel (vtSizesP lm (vtHt rows)) p.length (3 + i) p)
+      blockSel (vtSizesP lm (vtHt rows)) p.length (4 + i) p)
     (hSC : ∀ i < 49, S (vtCountPadData.getD i default).2.2.1 =
       blockSel (vtSizesC (vtHt rows)) p.length i p)
     (hr : rows.length = 6) (t : Fin 6) (col : ℕ → E) :
-    (((vtAcc2 (layoutOf bc lm rows) weights β p memory mf bf share tv0 tv1 tv2).1.getD t []).getD 0
+    (((vtAcc2 (layoutOf bc lm rows) weights β p input memory mf bf share tv0 tv1 tv2).1.getD t []).getD 0
         {}).evaluate col =
       vtSideVal ((vtPushPadData.filter fun x ↦ x.2.1 = (t : ℕ)).map fun x ↦ S x.2.2.1) β
         (weights.getD · 0) col (vtBT 0 t) ∧
-    (((vtAcc2 (layoutOf bc lm rows) weights β p memory mf bf share tv0 tv1 tv2).1.getD t []).getD 1
+    (((vtAcc2 (layoutOf bc lm rows) weights β p input memory mf bf share tv0 tv1 tv2).1.getD t []).getD 1
         {}).evaluate col =
       vtSideVal ((vtPushPadData.filter fun x ↦ x.2.1 = (t : ℕ)).map fun x ↦ S x.2.2.1) β
         (weights.getD · 0) col (vtBT 1 t) ∧
-    (((vtAcc2 (layoutOf bc lm rows) weights β p memory mf bf share tv0 tv1 tv2).1.getD t []).getD 2
+    (((vtAcc2 (layoutOf bc lm rows) weights β p input memory mf bf share tv0 tv1 tv2).1.getD t []).getD 2
         {}).evaluate col =
       vtSideVal ((vtCountPadData.filter fun x ↦ x.2.1 = (t : ℕ)).map fun x ↦ S x.2.2.1) 0
         (fun _ ↦ 1) col (vtBT 2 t) := by
   obtain ⟨hpush, hpull, hcount⟩ := vt_layout_blocks bc lm hr
-  have hP := vt_tSels (fw := [0, lm, 19]) (blocks := vtPushBlocks rows) (p := p)
-    (data := vtPushPadData) (k := 3) (vt_sizes_push lm)
+  have hP := vt_tSels (fw := [0, 1, lm, 19]) (blocks := vtPushBlocks rows) (p := p)
+    (data := vtPushPadData) (k := 4) (vt_sizes_push lm)
     (by rw [vt_pushBlocks_length, vtPushPadData_length]) S (by rw [vtPushPadData_length]; exact hS)
-  have hQ := vt_tSels (fw := [0, lm, 19]) (blocks := vtPullBlocks rows) (p := p)
-    (data := vtPushPadData) (k := 3) (vt_sizes_pull lm)
+  have hQ := vt_tSels (fw := [0, 1, lm, 19]) (blocks := vtPullBlocks rows) (p := p)
+    (data := vtPushPadData) (k := 4) (vt_sizes_pull lm)
     (by rw [vt_pullBlocks_length, vtPushPadData_length]) S (by rw [vtPushPadData_length]; exact hS)
   have hC := vt_tSels (fw := []) (blocks := vtCountBlocks rows) (p := p)
     (data := vtCountPadData) (k := 0) vt_sizes_count

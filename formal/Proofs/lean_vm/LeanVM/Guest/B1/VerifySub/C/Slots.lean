@@ -158,13 +158,10 @@ theorem vs_frame12 (W : VsSlotVals S bs sqE σ) :
 open Classical in
 theorem vs_frame13 (W : VsSlotVals S bs sqE σ) :
     FrameOk σ (vsFrame σ 13) (kidAt (S.kids bs sqE a (S.honQ bs sqE a)) [] outs 13) (outs.getD 13 ([], [])) := by
-  have e1 : (kidAt (S.kids bs sqE a (S.honQ bs sqE a)) [] outs 1).taken = true := by rw [vs_kidAt_take]; rfl
   have e3 : (kidAt (S.kids bs sqE a (S.honQ bs sqE a)) [] outs 3).taken = true := by rw [vs_kidAt_take]; rfl
   have e4 : (kidAt (S.kids bs sqE a (S.honQ bs sqE a)) [] outs 4).taken = true := by rw [vs_kidAt_take]; rfl
   have e7 : (kidAt (S.kids bs sqE a (S.honQ bs sqE a)) [] outs 7).taken = true := by rw [vs_kidAt_take]; rfl
   have e12 : (kidAt (S.kids bs sqE a (S.honQ bs sqE a)) [] outs 12).taken = true := by rw [vs_kidAt_take]; rfl
-  have hR1 : Returns [gen ^ S.logMem] (outs.getD 1 ([], [])).1 (outs.getD 1 ([], [])).2 := by
-    have h := vs_outAt S ho hlen (j := 1) (by norm_num) e1; rw [vs_kidAt_take] at h; exact h
   have hC : Tables.cpOut S.logMem S.hs (outs.getD 3 ([], [])).1 (outs.getD 3 ([], [])).2 := by
     have h := vs_outAt S ho hlen (j := 3) (by norm_num) e3; rw [vs_kidAt_take] at h; exact h
   have hR4 : Returns [gen ^ max 16 (log2Ceil (Tables.stackTotal S.kappas))] (outs.getD 4 ([], [])).1
@@ -180,7 +177,7 @@ theorem vs_frame13 (W : VsSlotVals S bs sqE σ) :
     exact ⟨hC, hO⟩
   have ek : kidAt (S.kids bs sqE a (S.honQ bs sqE a)) [] outs 13 =
       ⟨fn_idx% «check_opening_terminal», decide (S.termOk (outs.take 13)),
-        termArgs (ChildSegs.termB bs sqE (outs.take 13)) S.H.rm (gen ^ S.d) (gen ^ S.nT) (gen ^ S.logMem)
+        termArgs (ChildSegs.termB bs sqE (outs.take 13)) (gen ^ S.d) (gen ^ S.nT)
           (gen ^ S.τ) S.lam S.w.inner S.w.residual S.w.target (gen ^ max 16 (log2Ceil (Tables.stackTotal S.kappas))),
         if S.termOk (outs.take 13) then (ChildSegs.cpRes (outs.take 13)).2 ++
           (ChildSegs.osRes (outs.take 13)).2 ++ S.termLin bs sqE else [],
@@ -193,22 +190,19 @@ theorem vs_frame13 (W : VsSlotVals S bs sqE σ) :
   obtain ⟨_, _, _, _, e294, hc, hcL⟩ := hC
   obtain ⟨b, b1, hor, hoL⟩ := hO
   obtain ⟨q9, hq9, -⟩ := hV
-  have r1 := V.ret 1 (by norm_num) (by rw [hR1.1]; simp [vsRetVarsV])
   have r3 := V.ret 3 (by norm_num) (by rw [hc]; simp [vsRetVarsV])
   have r4 := V.ret 4 (by norm_num) (by rw [hR4.1]; simp [vsRetVarsV])
   have r9 := V.ret 7 (by norm_num) (by rw [hq9]; simp [vsRetVarsV])
   have r14 := V.ret 12 (by norm_num) (by rw [hor]; simp [vsRetVarsV])
-  rw [hR1.1] at r1
   rw [hc] at r3
   rw [hR4.1] at r4
   rw [hq9] at r9
   rw [hor] at r14
   simp only [vsNsV, vsRetVarsV, List.getD_cons_succ, List.getD_cons_zero, List.map_cons, List.map_nil,
-    List.cons.injEq] at r1 r3 r4 r9 r14
-  obtain ⟨r120, -⟩ := r1
+    List.cons.injEq] at r3 r4 r9 r14
   obtain ⟨-, r338, -⟩ := r3
   obtain ⟨r339, -⟩ := r4
-  obtain ⟨-, -, r567, -, r569, -⟩ := r9
+  obtain ⟨-, -, r567, -⟩ := r9
   obtain ⟨r1980, r1981, r1982, r1983, r1984, -⟩ := r14
   have hb : ChildSegs.termBs (outs.take 13) = (e294, b, b1) := by
     unfold ChildSegs.termBs ChildSegs.cpRes ChildSegs.osRes
@@ -217,9 +211,9 @@ theorem vs_frame13 (W : VsSlotVals S bs sqE σ) :
   refine frameOk_of rfl ek rfl (decide_eq_true hT).symm (fun _ ↦ ?_) fun _ ↦ V.ret 13 (by norm_num)
     (by rw [hR13.1]; simp [vsRetVarsV])
   show [σ (.n (val% «verify_sub» "g_squares")), σ (.n (val% «verify_sub» "zeta")),
-    σ (.n (val% «verify_sub» "chi")), σ (.n (val% «verify_sub» "rm")),
+    σ (.n (val% «verify_sub» "chi")),
     σ (.n (val% «verify_sub» "g_bus_mu")), σ (.n (val% «verify_sub» "g_zc_n")),
-    σ (.n (val% «verify_sub» "g_log_mem")), σ (.n (val% «verify_sub» "tau_keccak_g")),
+    σ (.n (val% «verify_sub» "tau_keccak_g")),
     σ (.n (val% «verify_sub» "kappa_base")),
     σ (.n (val% «verify_sub» "challenge@22")), σ (.n (val% «verify_sub» "col_offsets")),
     σ (.n (val% «verify_sub» "z_vals")), σ (.n (val% «verify_sub» "c_table")),
@@ -229,7 +223,7 @@ theorem vs_frame13 (W : VsSlotVals S bs sqE σ) :
     σ (.n (val% «verify_sub» "gmv"))] = _
   rw [V.sqE4, vs_al S V (i := 5) (n := val% «verify_sub» "zeta") (by norm_num) rfl,
     vs_al S V (i := 9) (n := val% «verify_sub» "chi") (by norm_num) rfl,
-    r569, V.depth, r567, r120, V.tau,
+    V.depth, r567, V.tau,
     vs_al S V (i := 4) (n := val% «verify_sub» "kappa_base") (by norm_num) rfl, W.lam, r338,
     vs_al S V (i := 11) (n := val% «verify_sub» "z_vals") (by norm_num) rfl,
     vs_al S V (i := 16) (n := val% «verify_sub» "c_table") (by norm_num) rfl, r1981,

@@ -29,9 +29,9 @@ public import LeanVM.Guest.B1.Tables.InterfaceP
 passes `Arm.noWitBlockG j G`, `G` the bit set `Arm.nwBits` of the body's callees (but `verify_sub`'s three whose pops
 are read), each subtree's function checked once. `stmtAt l a s`: statement `a` of `l` is `s`.
 
-* `verify_sub` (`vsShape_ok`): the stream's hint at `8`, the table logs' at `111`, `certify_placement` at `314`, `verify_tables` at `506`, the `open_stacked` dispatch at `1665`;
+* `verify_sub` (`vsShape_ok`): the stream's hint at `8`, the table logs' at `111`, `certify_placement`, `verify_tables` and the `open_stacked` dispatch;
 * `certify_placement` (`cpShape_ok`): the group order's hint at `138`;
-* `verify_tables` (`vtShape_ok`): the block group order's hint at `12`, `zc_tau_max`'s at `2387`.
+* `verify_tables` (`vtShape_ok`): the block group order's hint at `12`, `zc_tau_max`'s at `g_zc_n`'s statement.
 -/
 
 /-!

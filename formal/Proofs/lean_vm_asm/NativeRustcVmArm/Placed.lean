@@ -257,7 +257,7 @@ theorem placed_TableWeights : Placed Vm.TableWeights.code (Classical.choose (hP 
   Classical.choose_spec (hP 117 (by decide))
 theorem placed_TableSumcheck : Placed Vm.TableSumcheck.code (Classical.choose (hP 118 (by decide))) :=
   Classical.choose_spec (hP 118 (by decide))
-theorem placed_PublicInputPhase : Placed Vm.PublicInputPhase.code (Classical.choose (hP 119 (by decide))) :=
+theorem placed_InputLimbs : Placed Vm.InputLimbs.code (Classical.choose (hP 119 (by decide))) :=
   Classical.choose_spec (hP 119 (by decide))
 theorem placed_TableColumnClaims : Placed Vm.TableColumnClaims.code (Classical.choose (hP 120 (by decide))) :=
   Classical.choose_spec (hP 120 (by decide))

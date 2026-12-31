@@ -7,7 +7,7 @@
 
 module
 
-import LeanVM.Protocol.EndToEnd.Complete.BusTables
+public import LeanVM.Protocol.EndToEnd.Complete.BusTables
 public import LeanVM.Protocol.EndToEnd.Complete.BusSide
 public import LeanVM.Protocol.Verifier.BusEv
 import LeanVM.Protocol.Compile.Prog
@@ -35,10 +35,10 @@ open Finset
 
 /-- The tail of `verify_bus_balance` after the reads (`bus.rs`): the bus result from what the
 phase sampled and read. -/
-def busOut (layout : Verifier.Layout) (weights : List E) (beta : E)
+def busOut (layout : Verifier.Layout) (publicInput : Digest256) (weights : List E) (beta : E)
     (point treeValues memory : List E) (memoryFinal bytecodeFinal share : E)
     (bytecodePoint : List E) (value : E) : BusResult :=
-  let frameworkLogRows := [0, layout.logMemory, layout.logBytecode]
+  let frameworkLogRows := [0, 1, layout.logMemory, layout.logBytecode]
   let pushLayout := busLayout frameworkLogRows layout.push
   let pullLayout := busLayout frameworkLogRows layout.pull
   let countLayout := busLayout [] layout.count
@@ -49,49 +49,53 @@ def busOut (layout : Verifier.Layout) (weights : List E) (beta : E)
       memory) ++
     [⟨memoryFinalCounters, memoryLow, memoryFinal⟩, ⟨bytecodeFinalCounters, bytecodeLow,
       bytecodeFinal⟩]
-  let fp := fingerprints weights memory memoryLow bytecodeLow share
+  let fp := fingerprints weights (inputLineLimbs publicInput (point.headD 0)) (point.take 1) memory
+    memoryLow bytecodeLow share
   let pcFinal := Verifier.gpow (2 ^ layout.logBytecode - 1)
   let forms0 : List (List Form) := tables.map fun _ ↦ [{}, {}, {}]
-  let r1 := accumulateSide forms0 0 layout.push pushLayout (fp (Verifier.gpow 0) 1 1)
+  let r1 := accumulateSide forms0 0 layout.push pushLayout
+    (fp (Verifier.gpow 0) (Verifier.gpow 1) 1 1)
     weights beta point (treeValues.getD 0 0)
   let r2 := accumulateSide r1.1 1 layout.pull pullLayout
-    (fp pcFinal memoryFinal bytecodeFinal) weights beta point (treeValues.getD 1 0)
+    (fp pcFinal 1 memoryFinal bytecodeFinal) weights beta point (treeValues.getD 1 0)
   let r3 := accumulateSide r2.1 2 layout.count countLayout [] [1] 0 point (treeValues.getD 2 0)
   ⟨claims, bytecodePoint, value, point, r3.1, [r1.2, r2.2, r3.2]⟩
 
 /-- `verify_bus_balance` reads, then computes `busOut`. -/
-theorem verifyBusBalance_eq (layout : Verifier.Layout) :
-    verifyBusBalance layout = (do
+theorem verifyBusBalance_eq (layout : Verifier.Layout) (publicInput : Digest256) :
+    verifyBusBalance layout publicInput = (do
       let slot ← VerifierProgram.sampleChallenges busBits
       let beta ← VerifierProgram.sampleChallenge
       let g ← verifyGkrGrandProducts
-        (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth
+        (busLayout [0, 1, layout.logMemory, layout.logBytecode] layout.push).depth
       VerifierProgram.require (g.1 ≠ 0)
       let memory ← VerifierProgram.readScalars 3
       let memoryFinal ← VerifierProgram.readScalar
       let bytecodeFinal ← VerifierProgram.readScalar
       let value ← VerifierProgram.readScalar
-      return busOut layout (eqKernel slot) beta g.2.1 g.2.2 memory memoryFinal bytecodeFinal value
+      return busOut layout publicInput (eqKernel slot) beta g.2.1 g.2.2 memory memoryFinal
+        bytecodeFinal value
         (g.2.1.take layout.logBytecode ++ slot) value) := by
   rfl
 
 /-- `verify_bus_balance` reads, checks the bytecode's value, then computes `busOut`. -/
-theorem verifyBusBalanceEv_eq (layout : Verifier.Layout) :
-    verifyBusBalanceEv computedBytecodeValue layout = (do
+theorem verifyBusBalanceEv_eq (layout : Verifier.Layout) (publicInput : Digest256) :
+    verifyBusBalanceEv computedBytecodeValue layout publicInput = (do
       let slot ← VerifierProgram.sampleChallenges busBits
       let beta ← VerifierProgram.sampleChallenge
       let g ← verifyGkrGrandProducts
-        (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth
+        (busLayout [0, 1, layout.logMemory, layout.logBytecode] layout.push).depth
       VerifierProgram.require (g.1 ≠ 0)
       let memory ← VerifierProgram.readScalars 3
       let memoryFinal ← VerifierProgram.readScalar
       let bytecodeFinal ← VerifierProgram.readScalar
       let value ← VerifierProgram.readScalar
       computedBytecodeValue layout.bytecode (g.2.1.take layout.logBytecode ++ slot) value
-      return busOut layout (eqKernel slot) beta g.2.1 g.2.2 memory memoryFinal bytecodeFinal value
+      return busOut layout publicInput (eqKernel slot) beta g.2.1 g.2.2 memory memoryFinal
+        bytecodeFinal value
         (g.2.1.take layout.logBytecode ++ slot) value) := by
-  simp only [verifyBusBalanceEv, verifyBusBalance_eq, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
-    VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
+  simp only [verifyBusBalanceEv, verifyBusBalance_eq _ publicInput, VerifierProgram.bind_eq,
+    VerifierProgram.pure_eq, VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
   rfl
 
 /-! ## The blocks and the depth -/
@@ -127,7 +131,7 @@ theorem layout_count (prog : LeanIsaProgram) (s : Sizes) :
   rw [busBlocks_eq]; rfl
 
 /-- The framework blocks' log-sizes. -/
-def fwLogs (prog : LeanIsaProgram) (s : Sizes) : List ℕ := [0, s.logMem, prog.logSize]
+def fwLogs (prog : LeanIsaProgram) (s : Sizes) : List ℕ := [0, 1, s.logMem, prog.logSize]
 
 /-- The bus's depth: the push side's. -/
 def busDepth (prog : LeanIsaProgram) (s : Sizes) : ℕ :=
@@ -191,14 +195,17 @@ theorem logMem_le_busDepth (prog : LeanIsaProgram) (s : Sizes) : s.logMem ≤ bu
   refine le_busDepth prog s ?_
   rw [blockTotal_sideSizes, fwLogs]
   simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, pow_zero]
-  exact le_add_right (le_add_left (le_add_right le_rfl))
+  exact le_add_right (le_add_left (le_add_left (le_add_right le_rfl)))
+
+theorem one_le_busDepth (prog : LeanIsaProgram) (s : Sizes) : 1 ≤ busDepth prog s :=
+  (Nat.succ_le_of_lt s.logMem_pos).trans (logMem_le_busDepth prog s)
 
 theorem logSize_le_busDepth (prog : LeanIsaProgram) (s : Sizes) : prog.logSize ≤ busDepth prog
     s := by
   refine le_busDepth prog s ?_
   rw [blockTotal_sideSizes, fwLogs]
   simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, pow_zero]
-  exact le_add_right (le_add_left (le_add_left le_rfl))
+  exact le_add_right (le_add_left (le_add_left (le_add_left le_rfl)))
 
 theorem tau_le_busDepth (prog : LeanIsaProgram) (s : Sizes) (t : Fin 6) : s.τ t ≤ busDepth prog
     s := by
@@ -286,7 +293,7 @@ theorem countBlocks_owned :
 variable {s}
 
 theorem busLayout_depth_verifier (prog : LeanIsaProgram) (s : Sizes) :
-    (busLayout [0, (verifierLayout prog s).logMemory, (verifierLayout prog s).logBytecode]
+    (busLayout [0, 1, (verifierLayout prog s).logMemory, (verifierLayout prog s).logBytecode]
       (verifierLayout prog s).push).depth = busDepth prog s := by
   rw [layout_push, busLayout_depth]
   rfl

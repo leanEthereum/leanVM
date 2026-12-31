@@ -334,7 +334,7 @@ theorem xrun_leanVmProgramG {bytecode : List K} {pd : Digest256} {s : VerifierPr
     (hx : xrun H F (leanVmVerifierProgram bytecode pd) s h = some (true, s', hist)) :
     ∃ d, xrun H F (leanVmProgramG bytecode pd) s h = some ((true, d), s', hist) := by
   rw [leanVmVerifierProgram_eq] at hx
-  have hx' := xrun_of_bind_neverRet (leanVmVerifierProgram_cont pd) hx
+  have hx' := xrun_of_bind_neverRet (leanVmVerifierProgram_cont) hx
   rw [← leanVmProgramG_eq, xrun_bind] at hx'
   obtain ⟨⟨⟨b, d⟩, s₁, h₁⟩, hr, hf⟩ := Option.bind_eq_some_iff.mp hx'
   simp only [xrun, Option.some.injEq, Prod.mk.injEq] at hf

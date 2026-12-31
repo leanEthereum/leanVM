@@ -1,17 +1,16 @@
 module
 
 public import Bridge.NativeRustcVmArm.Code.Vm.KeccakPhase.Names
-public import Bridge.NativeRustcVmArm.Code.Vm.PublicInputPhase.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.RingSwitch.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.TableColumnClaims.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.VerifyStackedOpening.Names
-public import NativeRustcVmArm.Top.VerifyExecution.Call7
+public import NativeRustcVmArm.Top.VerifyExecution.Call8
 
 /-!
 # `verify_execution`: the tables' column claims
 
 `b10` calls `table_column_claims` on the tables' evaluations and the column claims; on `None`
-(the claims would not fit) `b11` fails, else the public input (`call7`).
+(the claims would not fit) `b11` fails, else `KECCAK`'s validity (`call8`).
 -/
 
 namespace NativeRustcVmArm.Top.VerifyExecution
@@ -19,10 +18,10 @@ namespace NativeRustcVmArm.Top.VerifyExecution
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.VerifyExecution
 open NativeRustcVm.Transcript NativeVm.Model
 open NativeRustcVm (Region)
-open NativeRustcVm.Top (workAreaBytes walkPublic)
+open NativeRustcVm.Top (workAreaBytes walkKeccak)
 open NativeRustcVm.Layout (LayoutWAt ClaimsWAt OodAt claimCap)
 open NativeRustcVm.Tables (TableEvalsAt)
-open LeanVM.Protocol.Verifier (opKeccak memory0)
+open LeanVM.Protocol.Verifier (opKeccak)
 
 public section
 
@@ -32,8 +31,6 @@ variable [Host] {k : Nat}
 theorem call6 (hp : Placed code k)
     (htc : ∀ evals cs, Spec (Labels.label NativeRustcVmArm.Vm.TableColumnClaims.entryLabel) (TableColumnClaimsPre evals cs)
       (TableColumnClaimsPost evals cs))
-    (hpi : ∀ a s layout pub cs, Spec (Labels.label NativeRustcVmArm.Vm.PublicInputPhase.entryLabel)
-      (PublicInputPhasePre a s layout pub cs) (PublicInputPhasePost a s layout pub cs))
     (hkp : ∀ a s layout evals, Spec (Labels.label NativeRustcVmArm.Vm.KeccakPhase.entryLabel)
       (KeccakPhasePre a s layout evals) (KeccakPhasePost a s layout evals))
     (hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.RingSwitch.entryLabel) (RingSwitchPre a s)
@@ -46,13 +43,12 @@ theorem call6 (hp : Placed code k)
       ProgramEvaluatePost)
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b10Offset)) {rate : Nat} (h23 : st.data.regs.X23.toNat = rate)
-    (h22 : st.data.regs.X22 = m0.regs.X0) (h24 : st.data.regs.X24 = m0.regs.X3)
+    (h22 : st.data.regs.X22 = m0.regs.X0)
     (h27 : st.data.regs.X27 = 159480) (h25 : st.data.regs.X25 = 183624)
-    (h26 : st.data.regs.X26 = 5120) {P : Vector UInt64 4}
-    (hP : NativeRustcVm.WordsAt m0.dmem m0.regs.X3.toBitVec P.toList) {s : TState}
+    (h26 : st.data.regs.X26 = 5120) {s : TState}
     (hts : TStateAt st.data.dmem m0.regs.X0.toBitVec a s) (hroots : s.roots.size ≤ 1) (hop : OpenOk a s)
     {L : LayoutW} (hL : LayoutWAt st.data.dmem m0.regs.X4.toBitVec L)
-    (hvc : (L.placement memory0).variableCount ≤ 31) (hkh : 9 ≤ L.tableLogHeights.getD opKeccak 0) {ev : Array (Array EW × Array EW)}
+    (hkh : 9 ≤ L.tableLogHeights.getD opKeccak 0) {ev : Array (Array EW × Array EW)}
     (hev : TableEvalsAt st.data.dmem (off m0.regs.X4.toBitVec 159480) ev)
     (hsh : ev.size = 6 ∧ ∀ t < 6, (ev.getD t (#[], #[])).2.size = NativeVm.Math.Tables.widths.getD t 0 ∧
       (ev.getD t (#[], #[])).1.size = L.tableLogHeights.getD t 0)
@@ -63,7 +59,7 @@ theorem call6 (hp : Placed code k)
     (hood : OodAt st.data.dmem (off m0.regs.X4.toBitVec 5120) ood)
     {bus : BusResultW} (hbus : BytecodeClaimAt st.data.dmem m0.regs.X4.toBitVec bus) :
     Eventually (step1 Host.exe) (Done a m0
-      ((walkPublic (progOf m0 m0.regs.X1 m0.regs.X2) P bus L rate ood
+      ((walkKeccak (progOf m0 m0.regs.X1 m0.regs.X2) bus L rate ood
         (cs ++ tableColumnClaims ev) ev).run s)) st := by
   have hN : tableColumnClaimsStack ≤ 17984 := by decide
   have hsz := NativeVm.Math.Tables.tableColumnClaims_size hsh.1 fun t ht ↦ (hsh.2 t ht).1
@@ -132,7 +128,6 @@ theorem call6 (hp : Placed code k)
     (hreg3 x).trans ((hsv.1 x hx).trans (UInt64.toBitVec_inj.mp (hm1'.regs x _ hr)))
   have e22 : st3.data.regs.X22 = st.data.regs.X22 := reg .X22 rfl (by rw [after_eq run_b10]; rfl)
   have e23 : st3.data.regs.X23 = st.data.regs.X23 := reg .X23 rfl (by rw [after_eq run_b10]; rfl)
-  have e24 : st3.data.regs.X24 = st.data.regs.X24 := reg .X24 rfl (by rw [after_eq run_b10]; rfl)
   have e25 : st3.data.regs.X25 = st.data.regs.X25 := reg .X25 rfl (by rw [after_eq run_b10]; rfl)
   have e26 : st3.data.regs.X26 = st.data.regs.X26 := reg .X26 rfl (by rw [after_eq run_b10]; rfl)
   have e27 : st3.data.regs.X27 = st.data.regs.X27 := reg .X27 rfl (by rw [after_eq run_b10]; rfl)
@@ -140,14 +135,14 @@ theorem call6 (hp : Placed code k)
     (hsW (o := 0) (n := 5120) (by omega))
   rw [off_zero] at hL2
   have hk5 := hsh.2 5 (by omega)
-  exact call7 hp hpi hkp hrs hvso hpe g h3 hpc3 (rate := rate) (by rw [e23, h23])
-    (e22.trans h22) (e24.trans h24) (e27.trans h27) (e25.trans h25) (e26.trans h26) hP
-    (hd3 ▸ hts2) hroots hop (hd3 ▸ hL2) hvc hkh
+  exact call8 hp hkp hrs hvso hpe g h3 hpc3 (rate := rate) (by rw [e23, h23])
+    (e22.trans h22) (e27.trans h27) (e25.trans h25) (e26.trans h26)
+    (hd3 ▸ hts2) hroots hop (hd3 ▸ hL2)
     (hd3 ▸ NativeRustcVm.Top.TableEvalsAt.of_same hev
       (hsW (o := 159480) (n := NativeRustcVm.Tables.tableEvalsBytes) (by rw [tableEvalsBytes_eq])))
-    hk5.2
+    hk5.2 hkh
     (by unfold KeccakWordValuesFit; rw [show opKeccak = 5 from rfl, hk5.1]; decide)
-    (hd3 ▸ hres hfits) (by rw [Array.size_append, hcs, hsz]; decide)
+    (hd3 ▸ hres hfits)
     (hd3 ▸ NativeRustcVm.Top.OodAt.of_same hood (hsW (o := 5120) (n := 800) (by omega)))
     (hd3 ▸ hbus.of_same (hsW (o := 149928) (n := 1640) (by omega)))
 

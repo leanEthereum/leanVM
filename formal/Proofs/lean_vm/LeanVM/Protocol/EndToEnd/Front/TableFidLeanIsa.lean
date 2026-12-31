@@ -91,7 +91,7 @@ theorem target_leanIsa (w : BusWit) (hp : w.point.length = (leanIsaWith prog s f
     (ha : w.alphas.length = 16) (hm : w.memory.length = 3)
     (hsh : w.share = shareTotal (vecOf (2 ^ 4) w.alphas)
       (slotValues (verifierLayout prog s).bytecode (w.point.take prog.logSize))) (ξ : E) :
-    dot (fpsOf ξ) (w.result (verifierLayout prog s)).totals =
+    dot (fpsOf ξ) (w.result (verifierLayout prog s) (publicInputDigest input)).totals =
       powerBatch (claimed (leanIsaWith prog s fl)
         (busStmt (leanIsaWith prog s fl) (leanIsaWith_conditions prog s fl) input w)) ξ := by
   rw [powerBatch, claimed, Whir.Complete.dot_eq_sum _ _ (by rw [fpsOf_eq]; rfl), fpsOf_eq,
@@ -110,8 +110,8 @@ theorem list_six {α : Type} (l : List α) (d : α) (h : l.length = 6) :
 
 /-- The verifier's shape of the bus phase's forms: six tables, three sides each. -/
 theorem result_forms_shape (w : BusWit) :
-    (w.result (verifierLayout prog s)).forms.length = 6 ∧
-      ∀ t < 6, ((w.result (verifierLayout prog s)).forms.getD t []).length = 3 := by
+    (w.result (verifierLayout prog s) (publicInputDigest input)).forms.length = 6 ∧
+      ∀ t < 6, ((w.result (verifierLayout prog s) (publicInputDigest input)).forms.getD t []).length = 3 := by
   rw [result_forms]
   obtain ⟨a1, a2, -, -⟩ := Complete.accFold_spec 0 (by norm_num) (w.alphas) w.beta
     _ _ Complete.forms0_length Complete.forms0_row
@@ -163,13 +163,13 @@ theorem rowsOf_eq (bus : BusResult) (hf : bus.forms.length = 6) (pt : List E) :
 
 /-- **The verifier's final value** of the table sumcheck, table by table. -/
 theorem refTableTerms_eq (w : BusWit) (ξ : E) (pt : List E) (evs : List (List E))
-    (hs : ReadShape (rowsOf (verifierLayout prog s) (w.result (verifierLayout prog s)) pt) evs) :
+    (hs : ReadShape (rowsOf (verifierLayout prog s) (w.result (verifierLayout prog s) (publicInputDigest input)) pt) evs) :
     (refTableTerms (fpsOf ξ) pt
-        (rowsOf (verifierLayout prog s) (w.result (verifierLayout prog s)) pt) evs 0 []).1 =
+        (rowsOf (verifierLayout prog s) (w.result (verifierLayout prog s) (publicInputDigest input)) pt) evs 0 []).1 =
       ∑ t : Fin 6, (tableWeights (tableLogs s) w.point pt).getD t 0 *
-        refForms ξ ((w.result (verifierLayout prog s)).forms.getD t []) (evs.getD t []) := by
-  obtain ⟨hf6, hf3⟩ := result_forms_shape prog s w
-  set bus := w.result (verifierLayout prog s) with hbus
+        refForms ξ ((w.result (verifierLayout prog s) (publicInputDigest input)).forms.getD t []) (evs.getD t []) := by
+  obtain ⟨hf6, hf3⟩ := result_forms_shape prog s input w
+  set bus := w.result (verifierLayout prog s) (publicInputDigest input) with hbus
   have hrows := rowsOf_eq prog s bus hf6 pt
   have hev : evs.length = 6 := by
     have := hs.length_eq
@@ -307,7 +307,7 @@ theorem rowValue_eq (w : BusWit) (hp : w.point.length = (leanIsaWith prog s fl).
     rowValue (leanIsaWith prog s fl)
         (busStmt (leanIsaWith prog s fl) (leanIsaWith_conditions prog s fl) input w, ξ)
         (stEquiv prog s fl t) e =
-      refForms ξ ((w.result (verifierLayout prog s)).forms.getD t []) ev := by
+      refForms ξ ((w.result (verifierLayout prog s) (publicInputDigest input)).forms.getD t []) ev := by
   have hcol : rowE e = fun i ↦ ev.getD i 0 := funext fun i ↦ (hev i).symm
   unfold rowValue refForms
   rw [← Fin.sum_univ_eq_sum_range]
@@ -315,17 +315,17 @@ theorem rowValue_eq (w : BusWit) (hp : w.point.length = (leanIsaWith prog s fl).
   rw [show (busStmt (leanIsaWith prog s fl) (leanIsaWith_conditions prog s fl) input w).2 =
     Bus.busOut (leanIsaWith_conditions prog s fl) (w.layer (leanIsaWith prog s fl) input)
       (w.vals (leanIsaWith prog s fl)) from rfl,
-    formAt_busOut_forms prog s input w hp ha k t e]
+    formAt_busOut_forms prog s input (publicInputDigest input) w hp ha k t e]
   exact congrArg (fun col ↦ ξ ^ (k : ℕ) *
-    (((w.result (verifierLayout prog s)).forms.getD t []).getD k {}).evaluate col) hcol
+    (((w.result (verifierLayout prog s) (publicInputDigest input)).forms.getD t []).getD k {}).evaluate col) hcol
 
 /-! ## The formula -/
 
 /-- What a read of the right shape is: six lists, one per table, of the table's width. -/
 theorem readShape_facts (w : BusWit) (pt : List E) (evs : List (List E))
-    (hs : ReadShape (rowsOf (verifierLayout prog s) (w.result (verifierLayout prog s)) pt) evs) :
+    (hs : ReadShape (rowsOf (verifierLayout prog s) (w.result (verifierLayout prog s) (publicInputDigest input)) pt) evs) :
     evs.length = 6 ∧ ∀ t : Fin 6, (evs.getD t []).length = width (opIdx t) := by
-  rw [rowsOf_eq prog s _ (result_forms_shape prog s w).1] at hs
+  rw [rowsOf_eq prog s _ (result_forms_shape prog s input w).1] at hs
   have hl := hs.length_eq
   simp only [List.length_cons, List.length_nil] at hl
   refine ⟨hl.symm, fun t ↦ ?_⟩
@@ -340,17 +340,17 @@ values read, the verifier's final value is the table sumcheck's formula. -/
 theorem formula_leanIsa (w : BusWit) (hp : w.point.length = (leanIsaWith prog s fl).μBus)
     (ha : w.alphas.length = 16) (ξ : E) (ch : List E) (evs : List (List E))
     (hch : ch.length = (leanIsaWith prog s fl).τmax)
-    (hs : ReadShape (rowsOf (verifierLayout prog s) (w.result (verifierLayout prog s)) ch.reverse)
+    (hs : ReadShape (rowsOf (verifierLayout prog s) (w.result (verifierLayout prog s) (publicInputDigest input)) ch.reverse)
       evs) :
     (refTableTerms (fpsOf ξ) ch.reverse
-        (rowsOf (verifierLayout prog s) (w.result (verifierLayout prog s)) ch.reverse) evs 0
+        (rowsOf (verifierLayout prog s) (w.result (verifierLayout prog s) (publicInputDigest input)) ch.reverse) evs 0
         []).1 =
       formula (leanIsaWith prog s fl)
         (busStmt (leanIsaWith prog s fl) (leanIsaWith_conditions prog s fl) input w, ξ)
         (vecOf (leanIsaWith prog s fl).τmax ch).reverse
         (vecOf (leanIsaWith prog s fl).tableColumns evs.flatten) := by
-  obtain ⟨hlen, hw⟩ := readShape_facts prog s w _ evs hs
-  rw [refTableTerms_eq prog s w ξ ch.reverse evs hs]
+  obtain ⟨hlen, hw⟩ := readShape_facts prog s input w _ evs hs
+  rw [refTableTerms_eq prog s input w ξ ch.reverse evs hs]
   unfold TableSumcheck.formula
   rw [← (stEquiv prog s fl).sum_comp]
   refine Finset.sum_congr rfl fun t _ ↦ ?_
@@ -382,7 +382,7 @@ theorem refTableTerms_snd (fps pt : List E) :
 /-- The bus phase's claims, listed: the three memory limbs, `MEMORY_FINAL_COUNTERS` and
 `BYTECODE_FINAL_COUNTERS`. -/
 theorem result_claims (w : BusWit) (hm : w.memory.length = 3) :
-    (w.result (verifierLayout prog s)).claims =
+    (w.result (verifierLayout prog s) (publicInputDigest input)).claims =
       [⟨0, w.point.take s.logMem, w.memory.getD 0 0⟩, ⟨1, w.point.take s.logMem, w.memory.getD 1 0⟩,
         ⟨2, w.point.take s.logMem, w.memory.getD 2 0⟩, ⟨3, w.point.take s.logMem, w.mf⟩,
         ⟨4, w.point.take prog.logSize, w.bf⟩] := by
@@ -417,7 +417,7 @@ theorem busOut_columns_mem (w : BusWit) (hp : w.point.length = (leanIsaWith prog
       (w.layer (leanIsaWith prog s fl) input)
       (w.vals (leanIsaWith prog s fl))).columns.toList) :
     (⟨refCol c.col, c.point.toList, c.value⟩ : Verifier.ColumnClaim) ∈
-      (w.result (verifierLayout prog s)).claims := by
+      (w.result (verifierLayout prog s) (publicInputDigest input)).claims := by
   simp only [Bus.busOut, Vector.toList_ofFn, List.mem_ofFn] at hc
   obtain ⟨⟨i, hi⟩, rfl⟩ := hc
   have h5 : (leanIsaWith prog s fl).busClaims = 5 := by
@@ -430,7 +430,7 @@ theorem busOut_columns_mem (w : BusWit) (hp : w.point.length = (leanIsaWith prog
   have hbc := List.getElem_of_eq (boundaryColumns_leanIsa prog s) hiL
   -- The type inferred: stated, it makes the elaborator unfold the instance's columns.
   have hκ := (leanIsaWith_conditions prog s fl).κ_le_of_boundaryColumn (List.getElem_mem hiL)
-  rw [result_claims prog s w hm]
+  rw [result_claims prog s input w hm]
   simp only [Bus.columnPoint, Gkr.lowPoint, Vector.toList_ofFn, Fin.getElem_fin,
     busWit_vals_getElem]
   simp only [busWit_layer_point]
@@ -453,16 +453,16 @@ theorem busOut_columns_mem (w : BusWit) (hp : w.point.length = (leanIsaWith prog
 `t` at the final point is the program's claim on the same column. -/
 theorem finalClaims_mem (ξ : E) (w : BusWit) (ch : List E) (evs : List (List E))
     (hch : ch.length = (leanIsaWith prog s fl).τmax)
-    (hs : ReadShape (rowsOf (verifierLayout prog s) (w.result (verifierLayout prog s)) ch.reverse)
+    (hs : ReadShape (rowsOf (verifierLayout prog s) (w.result (verifierLayout prog s) (publicInputDigest input)) ch.reverse)
       evs)
     (c : ColumnClaim (leanIsaWith prog s fl))
     (hc : c ∈ (finalClaims (leanIsaWith prog s fl) (vecOf _ ch).reverse
       (vecOf (leanIsaWith prog s fl).tableColumns evs.flatten)).toList) :
     (⟨refCol c.col, c.point.toList, c.value⟩ : Verifier.ColumnClaim) ∈
       (refTableTerms (fpsOf ξ) ch.reverse
-        (rowsOf (verifierLayout prog s) (w.result (verifierLayout prog s)) ch.reverse) evs 0
+        (rowsOf (verifierLayout prog s) (w.result (verifierLayout prog s) (publicInputDigest input)) ch.reverse) evs 0
         []).2 := by
-  obtain ⟨hlen, hw⟩ := readShape_facts prog s w _ evs hs
+  obtain ⟨hlen, hw⟩ := readShape_facts prog s input w _ evs hs
   simp only [finalClaims, Vector.toList_ofFn, List.mem_ofFn] at hc
   obtain ⟨k, rfl⟩ := hc
   obtain ⟨⟨j, i⟩, hk⟩ : ∃ p, (columnPos (leanIsaWith prog s fl)).symm k = p := ⟨_, rfl⟩
@@ -476,8 +476,8 @@ theorem finalClaims_mem (ξ : E) (w : BusWit) (ch : List E) (evs : List (List E)
   have hi : i.val < (evs.getD t []).length := by rw [hw t]; exact i.isLt
   simp only [finalClaim, hv]
   rw [refTableTerms_snd, List.nil_append, List.mem_flatMap]
-  refine ⟨(refRow s (w.result (verifierLayout prog s)) ch.reverse t, evs.getD t []), ?_, ?_⟩
-  · rw [rowsOf_eq prog s _ (result_forms_shape prog s w).1, list_six evs [] hlen]
+  refine ⟨(refRow s (w.result (verifierLayout prog s) (publicInputDigest input)) ch.reverse t, evs.getD t []), ?_, ?_⟩
+  · rw [rowsOf_eq prog s _ (result_forms_shape prog s input w).1, list_six evs [] hlen]
     fin_cases t <;> simp
   · refine List.mem_map.mpr ⟨((evs.getD t []).getD i 0, i), ?_, ?_⟩
     · rw [List.mk_mem_zipIdx_iff_getElem?, List.getD_eq_getElem _ _ hi]
@@ -502,7 +502,8 @@ column numbering `refCol`, for every read of the bus phase of the right shape wh
 are sixteen. -/
 theorem tableFid_leanIsa (hI : Bus.Conditions (leanIsaWith prog s fl)) (w : BusWit)
     (hw : w.Shaped (leanIsaWith prog s fl) (verifierLayout prog s)) (ha : w.alphas.length = 16) :
-    TableFid (leanIsaWith prog s fl) hI input (verifierLayout prog s) refCol w where
+    TableFid (leanIsaWith prog s fl) hI input (verifierLayout prog s) (publicInputDigest input)
+      refCol w where
   rounds := rounds_leanIsa prog s
   target ξ := target_leanIsa prog s input w hw.1 ha hw.2.2.1 hw.2.2.2 ξ
   formula ξ ch evs hch hs := formula_leanIsa prog s input w hw.1 ha ξ ch evs hch hs
@@ -510,13 +511,13 @@ theorem tableFid_leanIsa (hI : Bus.Conditions (leanIsaWith prog s fl)) (w : BusW
     simp only [tableOut, tableStmt, Vector.toList_append, List.mem_append] at hc
     rcases hc with hc | hc
     · exact List.mem_append_left _ (busOut_columns_mem prog s input w hw.1 hw.2.2.1 c hc)
-    · exact List.mem_append_right _ (finalClaims_mem prog s ξ w ch evs hch hs c hc)
+    · exact List.mem_append_right _ (finalClaims_mem prog s input ξ w ch evs hch hs c hc)
   rows pt := by
     apply List.ne_nil_of_length_pos
     have hh : (verifierLayout prog s).tableLogHeights.length = 6 := by
       rw [show (verifierLayout prog s).tableLogHeights = tableLogs s from rfl]
       simp [tableLogs]
-    simp only [rowsOf, List.length_zip, Complete.length_tableWeights, (result_forms_shape prog s w).1,
+    simp only [rowsOf, List.length_zip, Complete.length_tableWeights, (result_forms_shape prog s input w).1,
       hh, show tables.length = 6 from rfl]
     norm_num
 
@@ -541,7 +542,7 @@ theorem pushLeaves_eq_pushTotal : (leanIsaWith prog s fl).pushLeaves =
 
 /-- **The bus phase's depth** at the verifier's layout is the instance's `μ_bus`. -/
 theorem busDepth_leanIsa :
-    (busLayout [0, (verifierLayout prog s).logMemory, (verifierLayout prog s).logBytecode]
+    (busLayout [0, 1, (verifierLayout prog s).logMemory, (verifierLayout prog s).logBytecode]
       (verifierLayout prog s).push).depth = (leanIsaWith prog s fl).μBus := by
   rw [Complete.busLayout_depth_verifier, Complete.busDepth, log2Ceil_eq_clog, M3Instance.μBus,
     pushLeaves_eq_pushTotal]
@@ -588,13 +589,14 @@ noncomputable def busTableSpec_leanIsa {L₀ : ℕ} (hfin : ∀ W, (cands W).Fin
     (he3 : roundError L₀ 3 ≤ εmax) (hTf : T ≤ εmax)
     (hxi : xiError L₀ + sumcheckLead
       (List.replicate ((verifierLayout prog s).tableLogHeights.foldl max 0) none) T ≤ εmax) :
-    Spec ((verifyBusBalanceEv computedBytecodeValue (verifierLayout prog s)).bind
+    Spec ((verifyBusBalanceEv computedBytecodeValue (verifierLayout prog s)
+      (publicInputDigest input)).bind
         (tablePhaseClaims (verifierLayout prog s)))
       (HDoom cands (Seam.commit (leanIsaWith prog s fl)) input)
       (TablePost (leanIsaWith prog s fl) cands input refCol) εmax
       (abError (leanIsaWith prog s fl) L₀ + 0) T :=
   busTableSpec (leanIsaWith prog s fl) (leanIsaWith_conditions prog s fl) cands input
-    (verifierLayout prog s) refCol
+    (verifierLayout prog s) (publicInputDigest input) refCol
     (fun w hw h16 ↦ tableFid_leanIsa prog s input (leanIsaWith_conditions prog s fl) w hw h16)
     le_rfl hfin hcard (μBus_ne_zero prog s) (busDepth_leanIsa prog s)
     (bytecode_length_leanIsa prog s) (logBytecode_le_μBus prog s) hlt

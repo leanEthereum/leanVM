@@ -19,14 +19,15 @@ sym_block run_b40 := exec b40 (fS 88)
 
 public section
 
-abbrev ValueRun (s0 : TState) (L : LayoutW) (w sp pt tv mem : Array EW) (beta mf bf : EW) (s : TState) : Prop :=
-  (verifyBusBalance L).run s0 = (readScalar.run s).bind fun z ↦
-    some (resultOf L w beta pt tv mem mf bf z.1 (pt.extract 0 L.logBytecode ++ sp), z.2)
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {pub : Vector UInt64 4} {m0 : MachineData} {k : Nat}
 
-variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData} {k : Nat}
+abbrev ValueRun (s0 : TState) (L : LayoutW) (pub : Vector UInt64 4) (w sp pt tv mem : Array EW) (beta mf bf : EW) (s : TState) : Prop :=
+  (verifyBusBalance L pub).run s0 = (readScalar.run s).bind fun z ↦
+    some (resultOf L pub w beta pt tv mem mf bf z.1 (pt.extract 0 L.logBytecode ++ sp), z.2)
 
-private abbrev byteDst (m0 : MachineData) := off (reg m0 .rdx) busBytecodePointOff
-private abbrev valueIv := claimIv ++ [(136, 160)]
+
+private abbrev byteDst (m0 : MachineData) := off (reg m0 .rcx) busBytecodePointOff
+private abbrev valueIv := claimIv ++ [(128, 152)]
 
 omit [Host] in
 private theorem keepClaims {d d' : Mem 64} {w sp pt tv mem : Array EW} {beta mf bf : EW}
@@ -35,39 +36,39 @@ private theorem keepClaims {d d' : Mem 64} {w sp pt tv mem : Array EW} {beta mf 
   A.keep fun j ⟨p, hp, hl, hh⟩ ↦ hk j ⟨p, List.mem_append_left _ hp, hl, hh⟩
 
 omit [Host] in
-private theorem keepValue {d d' : Mem 64} {v : EW} (hv : EWAt d (loc m0 136) v)
-    (hk : KeepIv valueIv m0 d d') : EWAt d' (loc m0 136) v :=
-  NativeRustcVm.Layout.EWAt.of_same hv (hk.sameIn (by decide : (136, 160) ∈ valueIv) le_rfl le_rfl) le_rfl
+private theorem keepValue {d d' : Mem 64} {v : EW} (hv : EWAt d (loc m0 128) v)
+    (hk : KeepIv valueIv m0 d d') : EWAt d' (loc m0 128) v :=
+  NativeRustcVm.Layout.EWAt.of_same hv (hk.sameIn (by decide : (128, 152) ∈ valueIv) le_rfl le_rfl) le_rfl
 
-private theorem extend_call (h : VerifyBusBalancePre a s0 L m0) (hext : ByteExtend)
+private theorem extend_call (h : VerifyBusBalancePre a s0 L pub m0) (hext : ByteExtend)
     {t : MachineState} {next : Int64} (hf : St m0 80 t.data)
     (hpc : t.pc = Labels.label NativeRustcVmX64.Vm.BufEW67Extend.entryLabel ∧ retOf t.data = next)
     {o : Nat} {xs : Array EW} {pre : List EW} (hsz : pre.length + xs.size ≤ 67)
-    (ho : 88 ≤ o) (ho' : o + 24 * xs.size ≤ 7088)
+    (ho : 88 ≤ o) (ho' : o + 24 * xs.size ≤ 7264)
     (hxs : EWsAt t.data.dmem (loc m0 o) xs.toList)
     (hlen : WordAt t.data.dmem (byteDst m0) pre.length.toUInt64)
     (hpre : NativeRustcVm.bufEWOf t.data.dmem (byteDst m0) = pre)
     (hdi : reg t.data .rdi = byteDst m0) (hsi : reg t.data .rsi = loc m0 o)
     (hdx : (reg t.data .rdx).toNat = xs.size)
     {s : TState} {cs' : Array ColumnClaimW} (hts : TStateAt t.data.dmem (reg m0 .rdi) a s)
-    (hcl : ClaimsWAt t.data.dmem (reg m0 .rcx) cs')
+    (hcl : ClaimsWAt t.data.dmem (reg m0 .r8) cs')
     (cont : ∀ u, St m0 88 u → boolRet u = 1 →
       BufEWAt u.dmem (byteDst m0) 67 (pre ++ xs.toList) → KeepIv valueIv m0 t.data.dmem u.dmem →
       (∀ r, calleeSaved r = true → reg u r = reg t.data r) →
-      TStateAt u.dmem (reg m0 .rdi) a s → ClaimsWAt u.dmem (reg m0 .rcx) cs' →
-      Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨u, next⟩) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) t := by
+      TStateAt u.dmem (reg m0 .rdi) a s → ClaimsWAt u.dmem (reg m0 .r8) cs' →
+      Eventually (step1 Host.exe) (Goal a s0 L pub m0) ⟨u, next⟩) :
+    Eventually (step1 Host.exe) (Goal a s0 L pub m0) t := by
   have hS := pre_stack h
   have hbus := pre_bus h
   have hbn := hbus.2.1
   have subBus : busBytecodePointOff + (8 + 24 * 67) ≤ busBytes := by
     rw [busBytecodePointOff_eq, busBytes_eq]
     decide
-  have hbn' : (reg m0 .rdx).toNat + 153560 ≤ 2 ^ 64 := by
+  have hbn' : (reg m0 .rcx).toNat + 153560 ≤ 2 ^ 64 := by
     rw [← busBytes_eq]
     exact hbn
-  have e : (byteDst m0).toNat = (reg m0 .rdx).toNat + 144008 := by
-    change (off (reg m0 .rdx) busBytecodePointOff).toNat = _
+  have e : (byteDst m0).toNat = (reg m0 .rcx).toNat + 144008 := by
+    change (off (reg m0 .rcx) busBytecodePointOff).toNat = _
     rw [busBytecodePointOff_eq, toNat_off (by omega)]
   have nowrap : NativeRustcVm.NoWrap (byteDst m0) (8 + 24 * 67) := by
     unfold NativeRustcVm.NoWrap
@@ -76,9 +77,9 @@ private theorem extend_call (h : VerifyBusBalancePre a s0 L m0) (hext : ByteExte
   have da : Apart (byteDst m0) (8 + 24 * 67) (stackBelow m0 NN) (NN + 8) :=
     NativeRustcVm.Apart.mono hbus.2.2.2.2.1 (by rw [e]; omega)
       (by rw [e, busBytes_eq]; omega) le_rfl le_rfl
-  have hdest (q : BitVec 64) (hq : InRange (byteDst m0) (8 + 24 * 67) q) : InRange (reg m0 .rdx) busBytes q :=
+  have hdest (q : BitVec 64) (hq : InRange (byteDst m0) (8 + 24 * 67) q) : InRange (reg m0 .rcx) busBytes q :=
     inRange_of_off hbn subBus hq
-  have he : 7088 - 80 + bufEWExtendStack ≤ NN := le_ext
+  have he : 7264 - 80 + bufEWExtendStack ≤ NN := le_ext
   have hn : (NativeRustcVm.wordOf t.data.dmem (byteDst m0)).toNat = pre.length := by
     have hl : pre.length < 2 ^ 64 := by omega
     rw [NativeRustcVm.wordOf_of_wordAt hlen, UInt64.toNat_ofNat_of_lt' hl]
@@ -109,19 +110,19 @@ private theorem extend_call (h : VerifyBusBalancePre a s0 L m0) (hext : ByteExte
         (fun hb ↦ .inr (hdest q hb))) hts hcl
     exact cont u hu hout.1 hout.2 hk hsv hTs hCl
 
-private theorem appendSlot (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
-    (hext : ByteExtend) (next : FpCont a s0 L m0 k)
+private theorem appendSlot (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
+    (hext : ByteExtend) (next : FpCont a s0 L pub m0 k)
     {w sp pt tv mem : Array EW} {beta mf bf v : EW} {s : TState} {d : MachineData}
     (fr : St m0 88 d) (A : ClaimMem m0 L w sp pt tv mem beta mf bf d.dmem)
-    (hv : EWAt d.dmem (loc m0 136) v)
+    (hv : EWAt d.dmem (loc m0 128) v)
     (hbp : BufEWAt d.dmem (byteDst m0) 67 (pt.extract 0 L.logBytecode).toList)
-    (run : (verifyBusBalance L).run s0 = some (resultOf L w beta pt tv mem mf bf v (pt.extract 0 L.logBytecode ++ sp), s))
-    (hts : TStateAt d.dmem (reg m0 .rdi) a s) (hcl : ClaimsWAt d.dmem (reg m0 .rcx) (claimsOf L pt mem mf bf))
-    (rbx : reg d .rbx = (min L.logBytecode pt.size).toUInt64.toBitVec)
-    (r12 : reg d .r12 = loc m0 2168) (r13 : reg d .r13 = byteDst m0)
+    (run : (verifyBusBalance L pub).run s0 = some (resultOf L pub w beta pt tv mem mf bf v (pt.extract 0 L.logBytecode ++ sp), s))
+    (hts : TStateAt d.dmem (reg m0 .rdi) a s) (hcl : ClaimsWAt d.dmem (reg m0 .r8) (claimsOf L pt mem mf bf))
+    (r13 : reg d .r13 = (min L.logBytecode pt.size).toUInt64.toBitVec)
+    (r12 : reg d .r12 = loc m0 2368) (rbx' : reg d .rbx = byteDst m0)
     (r14 : reg d .r14 = reg m0 .rsi) (r15 : reg d .r15 = (min L.logMemory pt.size).toUInt64.toBitVec)
     (rbp : reg d .rbp = L.logBytecode.toUInt64.toBitVec) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b40Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s0 L pub m0) ⟨d, Host.addrOf (k + b40Offset)⟩ := by
   have hm : Mid 80 (after b40 (fS 88)) := by decide
   have hw : W0 80 88 (after b40 (fS 88)) := by decide
   refine claimBlock h (infix_of b40_in_code (by simp [b40]) hp) run_b40
@@ -136,7 +137,7 @@ private theorem appendSlot (hp : Placed code k) (h : VerifyBusBalancePre a s0 L 
     have hbus := pre_bus h
     have hS := pre_stack h
     refine Same.of_sameOutside hs (fun i hi hq ↦ ?_)
-    change InRange (fb m0) 7088 (off (off (reg m0 .rdx) busBytecodePointOff) i) at hq
+    change InRange (fb m0) 7264 (off (off (reg m0 .rcx) busBytecodePointOff) i) at hq
     rw [off_off, busBytecodePointOff_eq] at hq
     exact NativeRustcVm.Apart.not_inRange_add hbus.2.2.2.2.1 hbus.2.1 (noWrap_stackBelow hS)
       (i := 144008 + i) (by rw [busBytes_eq]; omega) (inRange_mono (frame_stack hS hq) (by omega))
@@ -152,8 +153,8 @@ private theorem appendSlot (hp : Placed code k) (h : VerifyBusBalancePre a s0 L 
     rfl
   rw [Nat.add_assoc, b40_next] at hpc
   refine extend_call h hext ht hpc hsz (by decide) (by rw [At.ssz]; decide) At.slot hbp'.2.1 hpbuf
-    ((hmt.regs .rdi (.reg .r13) rfl).trans r13)
-    ((hmt.regs .rsi (.ptr 0 1920) rfl).trans (eval_ptr0 1920)) hex hTs hCl ?_
+    ((hmt.regs .rdi (.reg .rbx) rfl).trans rbx')
+    ((hmt.regs .rsi (.ptr 0 1928) rfl).trans (eval_ptr0 1928)) hex hTs hCl ?_
   intro u hu hal huBp huKeep hsv huTs huCl
   have A' := keepClaims At huKeep
   have hvu := keepValue hv' huKeep
@@ -165,25 +166,25 @@ private theorem appendSlot (hp : Placed code k) (h : VerifyBusBalancePre a s0 L 
     simpa only [Array.toList_append] using (hd ▸ huBp)
   have hr' (r : Reg64) (hs : r ∈ claimRegs) : reg z r = reg d r :=
     (hrz r (claimRegs_saved r hs).2.2).trans (hr r (claimRegs_saved r hs).1 (claimRegs_saved r hs).2.1)
-  exact next ⟨hz, run, ⟨A''.wordBus, A''.pointLen, A''.pointPtr, hd ▸ hvu, A''.mfAt, A''.bfAt,
+  exact next ⟨hz, run, ⟨A''.wordBus, A''.wordPub, A''.pointLen, A''.pointPtr, hd ▸ hvu, A''.mfAt, A''.bfAt,
     A''.memory, A''.msz, A''.betaAt, A''.gkr, A''.weights, A''.wsz, A''.push, A''.pull, A''.count⟩,
-    huBp', hd ▸ huCl, hd ▸ huTs, (hr' .rbx (by simp)).trans rbx, (hr' .r12 (by simp)).trans r12,
+    huBp', hd ▸ huCl, hd ▸ huTs, (hr' .r13 (by simp)).trans r13, (hr' .r12 (by simp)).trans r12,
     (hr' .r14 (by simp)).trans r14, (hr' .r15 (by simp)).trans r15, (hr' .rbp (by simp)).trans rbp⟩
 
-private theorem appendPrefix (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
-    (hext : ByteExtend) (next : FpCont a s0 L m0 k)
+private theorem appendPrefix (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
+    (hext : ByteExtend) (next : FpCont a s0 L pub m0 k)
     {w sp pt tv mem : Array EW} {beta mf bf v : EW} {s : TState} {d : MachineData}
     (A : ClSt a L m0 w sp pt tv mem beta mf bf s (claimsOf L pt mem mf bf) d)
-    (hval : EWAt d.dmem (loc m0 416) v)
-    (hrun : (verifyBusBalance L).run s0 = some (resultOf L w beta pt tv mem mf bf v (pt.extract 0 L.logBytecode ++ sp), s)) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b38Offset)⟩ := by
+    (hval : EWAt d.dmem (loc m0 424) v)
+    (hrun : (verifyBusBalance L pub).run s0 = some (resultOf L pub w beta pt tv mem mf bf v (pt.extract 0 L.logBytecode ++ sp), s)) :
+    Eventually (step1 Host.exe) (Goal a s0 L pub m0) ⟨d, Host.addrOf (k + b38Offset)⟩ := by
   have hS := pre_stack h
-  let E := frameEnv m0 d 7088 [(reg m0 .rdx, busBytes)] (fun _ ↦ 0)
+  let E := frameEnv m0 d 7264 [(reg m0 .rcx, busBytes)] (fun _ ↦ 0)
     (Host.addrOf (k + b38Offset + b38.length)).toBitVec
   have hwf : E.WF := wfBus h A.fr.frame.kept
   have hm : Match E extendByteS d := match_ofMachine ⟨rfl, rfl, trivial⟩
     ⟨A.fr.frame.rsp_eval, trivial⟩ trivial trivial ⟨by
-      show E.load 0 104 8 = reg m0 .rdx + BitVec.ofInt 64 0
+      show E.load 0 104 8 = reg m0 .rcx + BitVec.ofInt 64 0
       rw [load_loc A.sm.wordBus, UInt64.toBitVec_ofBitVec, ofInt_zero64, BitVec.add_zero], trivial⟩
   refine exec_then (infix_of b38_in_code (by simp [b38]) hp) valueExtend.run hwf (fun _ _ ↦ rfl) hm fun t ht hpc ↦ ?_
   have hw : W01 80 160 144008 144016 valueExtend.out := by decide
@@ -193,7 +194,7 @@ private theorem appendPrefix (hp : Placed code k) (h : VerifyBusBalancePre a s0 
   have hf := A.fr.blk hS hwf ht hmid (fun q hq ↦ wr1 hS hw (by decide) (by rw [busBytes_eq]; decide) hbn
     (fun _ hb ↦ .inr (.inl hb)) hq)
   have hs : NativeRustcVm.SameOutside d.dmem t.data.dmem
-      (fun q ↦ InRange (fb m0) 7088 q ∨ InRange (reg m0 .rdx) busBytes q) := by
+      (fun q ↦ InRange (fb m0) 7264 q ∨ InRange (reg m0 .rcx) busBytes q) := by
     intro q hq
     refine ht.get?_mem0 hwf fun hw' ↦ hq (written_fb1 hS N_ge ?_ hbn hw')
     intro w hW
@@ -205,9 +206,9 @@ private theorem appendPrefix (hp : Placed code k) (h : VerifyBusBalancePre a s0 
   have F := A.sm.keep hkeep
   have ⟨hTs, hCl⟩ := tc_keep h (ht.kept hwf) hs
     (fun q hq ↦ hq.elim (fun hf ↦ .inl (frame_stack hS hf)) .inr) A.ts A.cl
-  have hv := clCopyEW ht (src := 416) (dst := 136) (by decide) hval (by decide) (by decide) (by decide)
+  have hv := clCopyEW ht (src := 424) (dst := 128) (by decide) hval (by decide) (by decide) (by decide)
   have hzero : WordAt t.data.dmem (byteDst m0) 0 := by
-    change WordAt t.data.dmem (off (reg m0 .rdx) busBytecodePointOff) 0
+    change WordAt t.data.dmem (off (reg m0 .rcx) busBytecodePointOff) 0
     rw [busBytecodePointOff_eq]
     exact wordAt_write ht (r := 1) (o := 144008) (v := .lit 0) rfl (by rw [busBytes_eq]; decide) (by decide)
   have hbuf : NativeRustcVm.bufEWOf t.data.dmem (byteDst m0) = [] := by
@@ -220,15 +221,15 @@ private theorem appendPrefix (hp : Placed code k) (h : VerifyBusBalancePre a s0 
     rw [hh, NativeRustcVmX64.Arrays.eval_add, NativeRustcVmX64.Arrays.eval_load,
       load_loc A.sm.wordBus, UInt64.toBitVec_ofBitVec, NativeRustcVmX64.Arrays.eval_lit,
       byteDst, busBytecodePointOff_eq]
-  have hsi : reg t.data .rsi = loc m0 2168 := by
-    have hh := ht.regs .rsi (.load 0 120 8) rfl
+  have hsi : reg t.data .rsi = loc m0 2368 := by
+    have hh := ht.regs .rsi (.load 0 96 8) rfl
     change reg t.data .rsi = _ at hh
     rw [hh, NativeRustcVmX64.Arrays.eval_load, load_loc A.sm.pointPtr, UInt64.toBitVec_ofBitVec]
   have hdx : (reg t.data .rdx).toNat = (pt.extract 0 L.logBytecode).size := by
-    have hh : reg t.data .rdx = reg d .rbx := ht.regs .rdx (.reg .rbx) rfl
-    rw [hh, A.regs.rbx, toNat_u64 (by have := F.psz; omega), Array.size_extract]
+    have hh : reg t.data .rdx = reg d .r13 := ht.regs .rdx (.reg .r13) rfl
+    rw [hh, A.regs.r13, toNat_u64 (by have := F.psz; omega), Array.size_extract]
     simp
-  have hpAt : EWsAt t.data.dmem (loc m0 2168) (pt.extract 0 L.logBytecode).toList := by
+  have hpAt : EWsAt t.data.dmem (loc m0 2368) (pt.extract 0 L.logBytecode).toList := by
     simpa [Array.toList_extract, List.extract_eq_take_drop] using F.ptAt.take L.logBytecode
   have hbound : (pt.extract 0 L.logBytecode).size ≤ 63 := by
     have := F.psz
@@ -241,31 +242,29 @@ private theorem appendPrefix (hp : Placed code k) (h : VerifyBusBalancePre a s0 
   intro u hu hal hb hk hsv huTs huCl
   have H := keepClaims F hk
   have hv' := keepValue hv hk
-  have hke : Keeps [.rbx, .rbp, .r14, .r15] valueExtend.out := by decide
-  have ru (r : Reg64) (cr : calleeSaved r = true) (hr : r ∈ [.rbx, .rbp, .r14, .r15]) :=
+  have hke : Keeps [.rbp, .r12, .r13, .r14, .r15] valueExtend.out := by decide
+  have ru (r : Reg64) (cr : calleeSaved r = true) (hr : r ∈ [.rbp, .r12, .r13, .r14, .r15]) :=
     (hsv r cr).trans (hke.reg ht hr)
   refine testAlPhase hp h b39_in_code (by simp [b39]) b39_next run_b39 (by decide) hu hal fun z hz hd hzR ↦ ?_
-  have regz (r : Reg64) (hr : r ∈ [.rbx, .rbp, .r14, .r15]) (hs : r ∈ nsp) (cr : calleeSaved r = true) :=
+  have regz (r : Reg64) (hr : r ∈ [.rbp, .r12, .r13, .r14, .r15]) (hs : r ∈ nsp) (cr : calleeSaved r = true) :=
     (hzR r hs).trans (ru r cr hr)
   refine appendSlot hp h hext next hz (hd ▸ H) (hd ▸ hv') (by simpa only [List.nil_append] using (hd ▸ hb)) hrun
-    (hd ▸ huTs) (hd ▸ huCl) ((regz .rbx (by simp) (by simp [nsp]) rfl).trans A.regs.rbx) ?_ ?_
+    (hd ▸ huTs) (hd ▸ huCl) ((regz .r13 (by simp) (by simp [nsp]) rfl).trans A.regs.r13)
+    ((regz .r12 (by simp) (by simp [nsp]) rfl).trans A.regs.r12) ?_
     ((regz .r14 (by simp) (by simp [nsp]) rfl).trans A.regs.r14)
     ((regz .r15 (by simp) (by simp [nsp]) rfl).trans A.regs.r15)
     ((regz .rbp (by simp) (by simp [nsp]) rfl).trans A.regs.rbp)
-  · have hh : reg t.data .r12 = (Sym.load 0 120 8).eval E := ht.regs .r12 _ rfl
-    have hs : reg t.data .rsi = (Sym.load 0 120 8).eval E := ht.regs .rsi _ rfl
-    exact (hzR .r12 (by simp [nsp])).trans ((hsv .r12 rfl).trans (hh.trans (hs.symm.trans hsi)))
   · let arg : Sym := .bin .add .W64 (.load 0 104 8) (.lit 144008)
-    have hh : reg t.data .r13 = arg.eval E := ht.regs .r13 arg rfl
+    have hh : reg t.data .rbx = arg.eval E := ht.regs .rbx arg rfl
     have hd' : reg t.data .rdi = arg.eval E := ht.regs .rdi arg rfl
-    exact (hzR .r13 (by simp [nsp])).trans ((hsv .r13 rfl).trans (hh.trans (hd'.symm.trans hdi)))
+    exact (hzR .rbx (by simp [nsp])).trans ((hsv .rbx rfl).trans (hh.trans (hd'.symm.trans hdi)))
 
-private theorem value_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
-    (hrs : ReadOneSpec a) (hext : ByteExtend) (next : FpCont a s0 L m0 k)
+private theorem value_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
+    (hrs : ReadOneSpec a) (hext : ByteExtend) (next : FpCont a s0 L pub m0 k)
     {w sp pt tv mem : Array EW} {beta mf bf : EW} {s : TState} {d : MachineData}
     (A : ClSt a L m0 w sp pt tv mem beta mf bf s (claimsOf L pt mem mf bf) d)
-    (hr : ValueRun s0 L w sp pt tv mem beta mf bf s) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b36Offset)⟩ := by
+    (hr : ValueRun s0 L pub w sp pt tv mem beta mf bf s) :
+    Eventually (step1 Host.exe) (Goal a s0 L pub m0) ⟨d, Host.addrOf (k + b36Offset)⟩ := by
   have hm : Mid 80 (after b36 (fS 88)) := by decide
   have hw : W0 80 88 (after b36 (fS 88)) := by decide
   refine claimBlock h (infix_of b36_in_code (by simp [b36]) hp) run_b36
@@ -276,8 +275,8 @@ private theorem value_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L 
   have kreg : Keeps cs (after b36 (fS 88)) := by decide
   have ⟨hTs, hCl⟩ := tc_keep h (ht.kept wf) hs (fun _ hf ↦ .inl (frame_stack (pre_stack h) hf)) A.ts A.cl
   rw [Nat.add_assoc, b36_next] at htpc
-  refine readOne h hrs hf htpc hTs ((ht.regs _ (.ptr 0 408) rfl).trans (eval_ptr0 408))
-    ((ht.regs _ (.reg .r12) rfl).trans A.regs.r12) fun u hu hout huts hs' hsv ↦ ?_
+  refine readOne h hrs hf htpc hTs ((ht.regs _ (.ptr 0 416) rfl).trans (eval_ptr0 416))
+    ((ht.regs _ (.reg .rbx) rfl).trans A.regs.rbx) fun u hu hout huts hs' hsv ↦ ?_
   have ku : KeepIv claimIv m0 t.data.dmem u.dmem :=
     keepLocalT h hf.frame.sp (by decide) le_rs hs' (by decide) (by decide) (by decide) (by decide)
   have hCu := (A.sm.keep hkeep).keep ku
@@ -286,20 +285,20 @@ private theorem value_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L 
     ((after_eq run_b36 ▸ kreg).reg ht (claimRegs_saved r hx).2.1)
   cases he : readScalar.run s with
   | none =>
-    have hz : WordAt u.dmem (loc m0 408) 0 := by rw [he] at hout; exact hout
+    have hz : WordAt u.dmem (loc m0 416) 0 := by rw [he] at hout; exact hout
     refine phaseTest hp h b37_in_code (by simp [b37]) b37_next run_b37 (by decide) hu
       (fun _ ↦ by rw [hr, he]; rfl) fun _ _ _ _ hn ↦ ?_
-    have hl := load4_of_tag (env := frameEnv m0 u 7088 [] (fun _ ↦ 0) 0) (r := 0) (.inl rfl) hz
-    change (!CmpOp.apply .eq .W32 ((frameEnv m0 u 7088 [] (fun _ ↦ 0) 0).load 0 408 4) 1#64) = false at hn
+    have hl := load4_of_tag (env := frameEnv m0 u 7264 [] (fun _ ↦ 0) 0) (r := 0) (.inl rfl) hz
+    change (!CmpOp.apply .eq .W32 ((frameEnv m0 u 7264 [] (fun _ ↦ 0) 0).load 0 416 4) 1#64) = false at hn
     rw [hl] at hn
     contradiction
   | some z =>
     obtain ⟨v, s'⟩ := z
     rw [he] at hout huts
-    have hv : EWAt u.dmem (loc m0 416) v := by simpa only [off_off] using hout.2
+    have hv : EWAt u.dmem (loc m0 424) v := by simpa only [off_off] using hout.2
     refine phaseTest hp h b37_in_code (by simp [b37]) b37_next run_b37 (by decide) hu
       (fun hb ↦ by
-        change (tag32 408).eval (frameEnv m0 u 7088 [] (fun _ ↦ 0) 0) = true at hb
+        change (tag32 416).eval (frameEnv m0 u 7264 [] (fun _ ↦ 0) 0) = true at hb
         rw [tag32_false hout.1] at hb
         contradiction) fun d' hf' hd hregs _ ↦ ?_
     exact appendPrefix hp h hext next ⟨hf', hd ▸ hCu,
@@ -307,12 +306,12 @@ private theorem value_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L 
       (by rw [hr, he]; rfl)
 
 /-- The four remaining pushes, followed by the bytecode value. -/
-theorem claims_rest (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
-    (hclaim : PushClaimSpec) (hrs : ReadOneSpec a) (hext : ByteExtend) (next : FpCont a s0 L m0 k)
+theorem claims_rest (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
+    (hclaim : PushClaimSpec) (hrs : ReadOneSpec a) (hext : ByteExtend) (next : FpCont a s0 L pub m0 k)
     {d : MachineData} {w sp pt tv mem : Array EW} {beta mf bf : EW} {s : TState}
     (A : ClSt a L m0 w sp pt tv mem beta mf bf s #[⟨0, pt.extract 0 L.logMemory, mem.getD 0 0⟩] d)
-    (hr : ValueRun s0 L w sp pt tv mem beta mf bf s) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b28Offset)⟩ := by
+    (hr : ValueRun s0 L pub w sp pt tv mem beta mf bf s) :
+    Eventually (step1 Host.exe) (Goal a s0 L pub m0) ⟨d, Host.addrOf (k + b28Offset)⟩ := by
   have lm := (pre_lay h).log_memory_le
   have lb := (pre_lay h).log_bytecode_le
   refine pushBlock hp h hclaim b28_in_code (by simp [b28]) b28_next run_b28
@@ -329,7 +328,7 @@ theorem claims_rest (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   refine pushTest hp h b33_in_code (by simp [b33]) b33_next run_b33 (by decide) A₆ hal₆ fun _ A₇ ↦ ?_
   refine pushBlock hp h hclaim b34_in_code (by simp [b34]) b34_next run_b34
     (by decide) (by decide) (by decide) rfl rfl rfl rfl rfl (by decide) lb (by decide) (by decide)
-    A₇ (by simp [claimCap]) A₇.sm.bfAt A₇.regs.rbx fun _ A₈ hal₈ ↦ ?_
+    A₇ (by simp [claimCap]) A₇.sm.bfAt A₇.regs.r13 fun _ A₈ hal₈ ↦ ?_
   refine pushTest hp h b35_in_code (by simp [b35]) b35_next run_b35 (by decide) A₈ hal₈ fun _ A₉ ↦ ?_
   refine value_spec hp h hrs hext next ?_ hr
   rw [claimsOf_limbs A₉.sm.msz]

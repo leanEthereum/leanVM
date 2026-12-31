@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.VerifySub.Sizes
 public import LeanVM.Guest.B1.Terminal.KidsDep
 public import LeanVM.Guest.B1.Gkr.VbgAtP
 public import LeanVM.Guest.B1.KeccakClaims.CompleteAt
+public import LeanVM.Guest.B1.Fs.LeafPlaced
 public import LeanVM.Guest.B1.Fs.Message
 public import LeanVM.Guest.B1.KeccakGkr.WinTab
 public import LeanVM.Guest.B1.Bits.Tables
@@ -25,8 +26,8 @@ import LeanVM.Guest.Data.Consts
 # The callees
 
 On the own buffers' first words `bs` (allocation order, `vb bs i`), the exponent tables at `sqE`
-(`vsExpLin`, the window tables at `sqE + winTabAt`) and the frame runs `a` (`frameAddr`s `.n 363`,
-`.n 521`, `sumcheck_target~1`: the states `squeeze_point_from`, `verify_bus_gkr` and `open_stacked` start
+(`vsExpLin`, the window tables at `sqE + winTabAt`) and the frame runs `a` (`frameAddr`s `.n 366`,
+`.n 524`, `sumcheck_target~1`: the states `squeeze_point_from`, `verify_bus_gkr` and `open_stacked` start
 from), the callees in call order:
 
 0, 1. `g_power_of_word` on the rate's and the memory's log's words;
@@ -37,15 +38,15 @@ from), the callees in call order:
 6. `verify_bus_gkr` from the bus challenges' state, on the stream past the eleven words before it;
 7. `verify_tables`;
 8. `verify_sub_loop0`: the point's first `τ` coordinates copied to `rho`;
-9. `keccak_claims` from the state `verify_tables` returns, on the `KECCAK` table's claims;
-10. `verify_keccak` from the state `keccak_claims` returns;
+9. `keccak_claims` under the challenge `verify_tables` returns, on the `KECCAK` table's claims;
+10. `verify_keccak` from the state `verify_tables` returns;
 11. `ring_switch_target` on the slices and the ring map's challenges;
 12. `open_stacked`'s arm of the stack log;
 13. `check_opening_terminal`.
 
 A callee starting from a state a callee before it returned reads that state's run at the address the
-earlier callee's result names (`stAt`), holding the honest state; `squeeze_point_from` and
-`keccak_claims` return exactly the honest state's run (`RunOut`). `certify_placement`,
+earlier callee's result names (`stAt`), holding the honest state; `squeeze_point_from` returns
+exactly the honest state's run (`RunOut`). `certify_placement`,
 `verify_tables`, `open_stacked` and the terminal are the slots of `VsKidSlots` (`H/Slots`' `honQ`
 on an honest child).
 -/
@@ -146,16 +147,15 @@ def busSt : KeccakState := (⟨S.spfFs.state, [(S.oodV, dsObserve)]⟩ : Fs).per
 def kPt : List E := ((keccakVirt S.claims).headD default).point
 def kVals : List E := (keccakVirt S.claims).map (·.value)
 
-/-- The state `verify_tables` returns, `keccak_claims` starts from. -/
+/-- The state `verify_tables` returns, `verify_keccak` starts from. -/
 noncomputable def vtSt : KeccakState := S.H.S'
 
 /-- The `KECCAK` table's claims' values `keccak_claims` reads: the output words', the input words'. -/
 def kOuts : List E := (List.range keccakOutputWords).map fun w ↦ S.kVals.getD w 0
 def kIns : List E := (List.range keccakInputWords).map fun v ↦ S.kVals.getD (keccakInw - keccakOut + v) 0
 
-/-- `keccak_claims`' weights, the state it returns. -/
-noncomputable def kcWs : List E := kcCs S.vtSt ++ kcEs S.vtSt
-noncomputable def kcSt : KeccakState := (kcRs S.vtSt).2.state
+/-- `keccak_claims`' weights. -/
+noncomputable def kcWs : List E := kcCs S.H.rWord ++ kcEs S.H.rWord
 
 /-! ## The cursors -/
 
@@ -183,9 +183,6 @@ def cW : ℕ := S.cR bs + S.xsR.length
 /-- `verify_tables`' result among the results before. -/
 def vtRes (pv : List (List E × Main.Layout)) : List E × Main.Layout := pv.getD 7 ([], [])
 
-/-- `keccak_claims`' result among the results before. -/
-def kcRes (pv : List (List E × Main.Layout)) : List E × Main.Layout := pv.getD 9 ([], [])
-
 /-- **`verify_sub`'s callees on an honest child**: `bs` its buffers in `vsAllocVars`' order (`zeta` 5,
 `ood_z` 6, `chi` 8, `z_vals` 11, `slices` 12, `rho` 13, `word_weights` 14, the ring map 15), `sqE` the
 exponent tables, `a` its three frame runs, `Q` the slots its owners fill. -/
@@ -207,16 +204,16 @@ noncomputable def kids (sqE : ℕ) (a : ℕ × ℕ × ℕ) (Q : VsKidSlots) : Li
     Q.vt,
     fun _ ↦ ⟨fn_idx% «verify_sub_loop0», decide (S.τ ≠ 0), [1, gen ^ S.τ, ptr (vb bs 13), ptr (vb bs 9)],
       [(vb bs 9, S.kPt.take S.τ), (vb bs 13, S.kPt.take S.τ)], Returns []⟩,
-    fun pv ↦ ⟨fn_idx% «keccak_claims», true,
-      [ptr (stAt (vtRes pv) 0), ptr (S.cL bs), ptr (vb bs 14)],
-      [(stAt (vtRes pv) 0, cellsList S.vtSt), (S.cL bs, S.kOuts ++ S.kIns), (vb bs 14, S.kcWs)],
-      RunOut S.kcSt [] [dot (kcEs S.vtSt) S.kIns, dot (kcCs S.vtSt) S.kOuts]⟩,
+    fun _ ↦ ⟨fn_idx% «keccak_claims», true,
+      [S.H.rWord, ptr (S.cL bs), ptr (vb bs 14)],
+      [(S.cL bs, S.kOuts ++ S.kIns), (vb bs 14, S.kcWs)],
+      Returns [dot (kcEs S.H.rWord) S.kIns, dot (kcCs S.H.rWord) S.kOuts]⟩,
     fun pv ↦ ⟨fn_idx% «verify_keccak», true,
-      [ptr (stAt (kcRes pv) 0), ptr (S.cK bs), gen ^ S.τ, ptr (vb bs 13), ptr (vb bs 14),
-        dot (kcEs S.vtSt) S.kIns, dot (kcCs S.vtSt) S.kOuts,
+      [ptr (stAt (vtRes pv) 0), ptr (S.cK bs), gen ^ S.τ, ptr (vb bs 13), ptr (vb bs 14),
+        dot (kcEs S.H.rWord) S.kIns, dot (kcCs S.H.rWord) S.kOuts,
         ptr (vb bs 11), ptr (vb bs 12), ptr (vb bs 1)],
-      [(stAt (kcRes pv) 0, cellsList S.kcSt), (S.cK bs, S.xsKk),
-        (vb bs 13, S.kPt.take S.τ ++ ((⟨S.kcSt, []⟩ : Fs).squeezeN 1).1),
+      [(stAt (vtRes pv) 0, cellsList S.vtSt), (S.cK bs, S.xsKk),
+        (vb bs 13, S.kPt.take S.τ ++ ((⟨S.vtSt, []⟩ : Fs).squeezeN 1).1),
         (vb bs 14, S.kcWs), (vb bs 11, S.kc.2.1), (vb bs 12, S.kc.2.2)],
       StOut S.s6.perm [] [ptr (S.cK bs) * gen ^ S.xsKk.length, S.s6.squeeze.1]⟩,
     fun _ ↦ ⟨fn_idx% «ring_switch_target», true, [ptr (vb bs 12), ptr (vb bs 15)],
