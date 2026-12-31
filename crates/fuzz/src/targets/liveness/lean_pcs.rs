@@ -72,7 +72,6 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         ));
     }
     on_time(
-        ctx,
         "leanPCS commit and open",
         &format!("n {n} low memory {low_memory}"),
         elapsed,

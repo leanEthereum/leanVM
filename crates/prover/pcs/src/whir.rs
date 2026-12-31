@@ -111,6 +111,49 @@ pub fn __set_keep_codeword_max_bytes(bytes: usize) {
     KEEP_MAX_OVERRIDE.store(bytes, Ordering::Relaxed);
 }
 
+#[cfg(feature = "fuzzing")]
+thread_local! {
+    static CORRUPT_FINAL_LEVEL: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+}
+
+/// The next WHIR opening on this thread commits its final level to another polynomial, the folded one with words
+/// XORed from `seed`, and goes on honestly: only the final level's queries can catch it. In this crate's copy only.
+/// Returns the seed no opening took.
+#[cfg(feature = "fuzzing")]
+#[doc(hidden)]
+pub fn __corrupt_final_level(seed: Option<u64>) -> Option<u64> {
+    CORRUPT_FINAL_LEVEL.replace(seed)
+}
+
+/// `p` as the final level commits it: corrupted if the fuzzer asked.
+#[cfg(feature = "fuzzing")]
+fn final_level_message(p: &[F192], final_level: bool) -> Option<Vec<F192>> {
+    if !final_level {
+        return None;
+    }
+    let seed = CORRUPT_FINAL_LEVEL.take()?;
+    let mut state = seed | 1;
+    let mut next = || {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        state
+    };
+    // Every word, or a quarter of them.
+    let every = seed % 2 == 0;
+    Some(
+        p.iter()
+            .map(|&x| {
+                if every || next() % 4 == 0 {
+                    x + F192::new(next(), next(), next())
+                } else {
+                    x
+                }
+            })
+            .collect(),
+    )
+}
+
 /// Sets whether commits keep an L0 codeword only up to 1 GiB, not 4 GiB: lower peak memory, slower proving.
 pub fn set_low_memory(on: bool) {
     LOW_MEMORY.store(on, Ordering::Relaxed);
@@ -767,8 +810,14 @@ pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N
         let k_next = config.folds[level + 1];
         assert!(mu >= k_next);
         let span = tracing::info_span!("Commit", level = level + 1).entered();
+        #[cfg(feature = "fuzzing")]
+        let corrupted = final_level_message(&p, level + 1 == r);
+        #[cfg(feature = "fuzzing")]
+        let committed = corrupted.as_deref().unwrap_or(&p);
+        #[cfg(not(feature = "fuzzing"))]
+        let committed = &p;
         let wtns_next: LigeroWitness<N> =
-            ligero_commit_ext::<N, H>(&p, mu - k_next, k_next, config.log_inv_rates[level + 1]);
+            ligero_commit_ext::<N, H>(committed, mu - k_next, k_next, config.log_inv_rates[level + 1]);
         drop(span);
         H::add_root(ps, &wtns_next.root());
 

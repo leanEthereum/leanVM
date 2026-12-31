@@ -18,7 +18,7 @@ use verifier::keccak::{FLAG_SLOT, PART_A_SLOT, PART_B_SLOT};
 use verifier::layout::{
     GLOBAL_COLUMN_BASES, KECCAK_CNT, KECCAK_FILL_A_COL, KECCAK_FILL_B_COL, KECCAK_FLAG_PLACE, KECCAK_FLAG_STATE,
     KECCAK_READ_CELLS, KECCAK_STATE_CELLS, MEMORY_2, MEMORY_FINAL_COUNTERS, N_TABLES, NUM_GLOBAL_COLUMNS, OP_JUMP,
-    OP_KECCAK, QKECCAK, TABLE_WIDTHS, placed_cells,
+    OP_KECCAK, OP_MUL, OP_SET, OP_XOR, QKECCAK, TABLE_WIDTHS, placed_cells,
 };
 
 /// `JUMP`'s condition and its inverse hint `w`, local columns.
@@ -100,6 +100,63 @@ struct Edit {
     after: u64,
 }
 
+/// The tables' memory reads, as their offset and read-count local columns: the address is `fp * offset`.
+const READS: &[(usize, &[(usize, usize)])] = &[
+    (OP_XOR, &[(2, 11), (3, 12), (4, 13)]),
+    (OP_MUL, &[(2, 11), (3, 12), (4, 13)]),
+    (OP_SET, &[(2, 6)]),
+    (OP_JUMP, &[(2, 8), (3, 9), (4, 10)]),
+];
+/// Every table's frame pointer, local column 1.
+const FP: usize = 1;
+
+/// A coordinated lie the bus cannot see: a cell's last read gets count zero, so its pull and its push (`g * 0`) cancel,
+/// and the cell's final count becomes the one that read pulled, which the previous access pushed. Only the check that
+/// no count is zero (`BusCountZero`) is left to reject it. Empty if no read is found.
+fn last_read_zeroed(stack: &mut [F64], windows: &[Option<(usize, usize)>], rows: &[usize], rng: &mut Rng) -> Vec<Edit> {
+    let Some((counts, cells)) = windows[MEMORY_FINAL_COUNTERS] else {
+        return Vec::new();
+    };
+    let cell_of: std::collections::HashMap<u64, usize> = primitives::field::g_powers(1 << cells)
+        .into_iter()
+        .enumerate()
+        .map(|(i, g)| (g.0, i))
+        .collect();
+    let g = primitives::field::g_pow(1);
+    let (t, reads) = READS[rng.below(READS.len() as u64) as usize];
+    let base = GLOBAL_COLUMN_BASES[t];
+    let start = rng.below(rows[t].max(1) as u64) as usize;
+    for row in (0..rows[t]).map(|r| (r + start) % rows[t]) {
+        for &(offset, count) in reads {
+            let word = |column: usize| windows[base + column].map(|(at, _)| stack[at + row]);
+            let (Some(fp), Some(o), Some(c)) = (word(FP), word(offset), word(count)) else {
+                continue;
+            };
+            let Some(&cell) = cell_of.get(&(fp * o).0) else {
+                continue;
+            };
+            if c == F64(0) || stack[counts + cell] != c * g {
+                continue;
+            }
+            let at = windows[base + count].unwrap().0 + row;
+            stack[at] = F64(0);
+            stack[counts + cell] = c;
+            let edit = |column: usize, row: usize, before: F64, after: F64| Edit {
+                column,
+                table: table_of(column),
+                row,
+                before: before.0,
+                after: after.0,
+            };
+            return vec![
+                edit(base + count, row, c, F64(0)),
+                edit(MEMORY_FINAL_COUNTERS, cell, c * g, c),
+            ];
+        }
+    }
+    Vec::new()
+}
+
 fn what(e: &Edit) -> String {
     match e.table {
         Some((t, c)) => format!("table {t} column {c}"),
@@ -118,9 +175,16 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     // The draws the edit makes once it sees the witness, taken now.
     let mut rng = Rng::new(src.u64());
     let (value, twice, live) = (src.below(5), src.chance(1, 4), src.chance(3, 4));
+    let zero_count = src.chance(1, 4);
     let edits: Rc<RefCell<(Vec<Edit>, Option<&'static str>)>> = Rc::default();
     let record = edits.clone();
     tamper::arm(Box::new(move |stack, windows, rows| {
+        if zero_count {
+            let edits = last_read_zeroed(stack, windows, rows, &mut rng);
+            record.borrow_mut().1 = edits.is_empty().then_some("no last read of a cell found");
+            record.borrow_mut().0.extend(edits);
+            return;
+        }
         let placed: Vec<usize> = (0..windows.len()).filter(|&c| windows[c].is_some()).collect();
         let draw = |rng: &mut Rng| {
             let column = placed[rng.below(placed.len() as u64) as usize];

@@ -114,7 +114,6 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         ));
     }
     on_time(
-        ctx,
         "the run of a node at the budget",
         &format!("{n_children} {n_blobs} {n_openings}"),
         elapsed,

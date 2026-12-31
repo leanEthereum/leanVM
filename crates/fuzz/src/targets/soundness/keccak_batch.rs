@@ -104,10 +104,19 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
             "a cut"
         }
         2 => {
-            shown = match src.below(3) {
+            // Shapes on and past the edges the verifier refuses: no step, fewer than a block, an overflowing count, a
+            // depth not dividing the rounds, a rate out of range.
+            let edgy = [0, 1, 7, 8, 63, 64, usize::MAX, usize::MAX / 2];
+            shown = match src.below(5) {
                 0 => (n_log ^ (1 << src.below(3)), depth, rate),
                 1 => (n_log, *src.pick(&[1, 2, 3, 4, 6, 8, 12, 24]), rate),
-                _ => (n_log, depth, src.log_inv_rate()),
+                2 => (n_log, depth, src.log_inv_rate()),
+                3 => (*src.pick(&edgy).max(&src.below(9)), depth, rate),
+                _ => (
+                    n_log,
+                    *src.pick(&[0, 5, 7, 9, 25, 48, usize::MAX]),
+                    *src.pick(&[0, 1, 4, 5, usize::MAX]),
+                ),
             };
             if shown == (n_log, depth, rate) {
                 return Ok(());

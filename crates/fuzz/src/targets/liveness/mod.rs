@@ -1,12 +1,13 @@
 //! The `liveness` group: honest inputs past the other groups' caps must prove and verify, with the same bytes in every
 //! tier, at every thread count and in low-memory mode, in a time near the fastest seen for their shape.
 //!
-//! Two oracles span processes, through files under `ctx.dir`: a scenario drawn from a small space is proven by many
-//! workers, each in its own tier and thread count, and all must write the same digest
-//! ([`crate::honest::same_everywhere`]); and each shape keeps the fastest time seen, which a case more than [`SLOWDOWN`]
-//! times slower flags ([`on_time`]).
+//! A scenario drawn from a small space is proven by many workers, each in its own tier and thread count, and all must
+//! write the same digest ([`crate::honest::same_everywhere`]). Each shape keeps the fastest time its process has seen,
+//! which a case more than [`SLOWDOWN`] times slower flags ([`on_time`]).
 
-use crate::{Cost, Ctx, Finding, Outcome, Target};
+use crate::{Cost, Finding, Outcome, Target};
+use std::collections::BTreeMap;
+use std::sync::Mutex;
 use std::time::Duration;
 
 mod big;
@@ -53,48 +54,37 @@ const SLOWDOWN: u32 = 5;
 /// A case slower than its shape's fastest by less than this is noise on a shared machine, whatever the ratio.
 const SLACK: Duration = Duration::from_secs(10);
 
-/// A short digest of `bytes`, in hexadecimal.
-fn hex_digest(bytes: &[u8]) -> String {
-    keccak256::hash(bytes)[..16]
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
-}
-
-/// A tag of this build, so that one build's times are not compared with another's.
-fn build_tag() -> &'static str {
-    static TAG: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    TAG.get_or_init(|| {
-        let meta = std::env::current_exe().and_then(std::fs::metadata);
-        let stamp = meta.map_or(String::new(), |m| format!("{:?}{}", m.modified().ok(), m.len()));
-        hex_digest(stamp.as_bytes())[..8].to_string()
-    })
-}
-
-/// `elapsed` for a case of `shape` must be within [`SLOWDOWN`] times the fastest seen in this tier and thread count,
-/// or [`SLACK`] above it. `what` names the class of shapes in the finding's key.
-pub fn on_time(ctx: &Ctx, what: &str, shape: &str, elapsed: Duration) -> Outcome {
-    let key = format!("{what} {shape} {}", crate::pick::case_env());
-    let path = ctx.path(&format!(
-        "liveness/{}/timing/{}",
-        build_tag(),
-        hex_digest(key.as_bytes())
-    ));
-    let best = std::fs::read_to_string(&path)
-        .ok()
-        .and_then(|s| s.trim().parse::<f64>().ok())
-        .map(Duration::from_secs_f64);
-    if best.is_none_or(|best| elapsed < best) {
-        let tmp = path.with_extension(format!("tmp{}", std::process::id()));
-        if std::fs::write(&tmp, elapsed.as_secs_f64().to_string()).is_ok() {
-            let _ = std::fs::rename(&tmp, &path);
+/// `elapsed` for a case of `shape` must be within [`SLOWDOWN`] times the fastest this process has seen for it, or
+/// [`SLACK`] above it. The baseline is the process's own, in its tier and thread count, and a machine whose load
+/// average is past three quarters of its threads judges nothing: a shared machine's load is not a hang. `what` names the
+/// class of shapes in the finding's key.
+pub fn on_time(what: &str, shape: &str, elapsed: Duration) -> Outcome {
+    static FASTEST: Mutex<BTreeMap<String, Duration>> = Mutex::new(BTreeMap::new());
+    let key = format!("{what} {shape}");
+    let best = {
+        let mut fastest = FASTEST.lock().unwrap_or_else(|e| e.into_inner());
+        let best = fastest.get(&key).copied();
+        if best.is_none_or(|best| elapsed < best) {
+            fastest.insert(key.clone(), elapsed);
         }
-    }
+        best
+    };
+    let load = std::fs::read_to_string("/proc/loadavg")
+        .ok()
+        .and_then(|s| s.split(' ').next()?.parse::<f64>().ok());
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()) as f64;
     match best {
-        Some(best) if elapsed > best * SLOWDOWN && elapsed > best + SLACK => Err(Finding::medium(
-            format!("timing: {what} over {SLOWDOWN}x the fastest of its shape"),
-            format!("{key}: {elapsed:?}, fastest {best:?}"),
-        )),
+        Some(best)
+            if elapsed > best * SLOWDOWN && elapsed > best + SLACK && load.is_none_or(|l| l < 0.75 * threads) =>
+        {
+            Err(Finding::medium(
+                format!("timing: {what} over {SLOWDOWN}x the fastest of its shape"),
+                format!(
+                    "{key}, {}: {elapsed:?}, fastest {best:?}, load average {load:?} on {threads} threads",
+                    crate::pick::case_env()
+                ),
+            ))
+        }
         _ => Ok(()),
     }
 }

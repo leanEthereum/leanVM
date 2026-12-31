@@ -50,7 +50,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     for _ in 0..g.range(1, 2) {
         let plan = leaf(&mut g);
         description.push(format!("leaf {plan:?}"));
-        level.push(prove(ctx, &[], &plan, &description)?);
+        level.push(prove(&[], &plan, &description)?);
     }
     let mut root = None;
     for height in 1..=depth {
@@ -63,7 +63,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
             plan.rate = g.range(aggregation::MIN_LOG_INV_RATE, aggregation::MAX_LOG_INV_RATE);
             description.push(format!("height {height}, {fan} children, {plan:?}"));
             ctx.note(format!("fan-in {}", fan.next_power_of_two()));
-            next.push(prove(ctx, &children, &plan, &description)?);
+            next.push(prove(&children, &plan, &description)?);
             root = Some((children, plan));
         }
         level = next;
@@ -128,7 +128,7 @@ fn leaf(g: &mut Source) -> Plan {
 }
 
 /// Aggregate, verify, and time a node.
-fn prove(ctx: &Ctx, children: &[Node], plan: &Plan, description: &[String]) -> Result<Node, Finding> {
+fn prove(children: &[Node], plan: &Plan, description: &[String]) -> Result<Node, Finding> {
     let detail = || format!("{}\n{}", description.join("\n"), crate::pick::case_env());
     let start = Instant::now();
     let (claims, proof) = aggregate(children, plan).map_err(|e| {
@@ -157,7 +157,7 @@ fn prove(ctx: &Ctx, children: &[Node], plan: &Plan, description: &[String]) -> R
         plan.openings.len(),
         plan.rate
     );
-    on_time(ctx, "a recursion node", &shape, elapsed)?;
+    on_time("a recursion node", &shape, elapsed)?;
     Ok((claims, proof))
 }
 

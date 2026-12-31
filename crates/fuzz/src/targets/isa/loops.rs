@@ -282,7 +282,8 @@ pub fn one_loop(
                         o3: a,
                     });
                     linked_arg = true;
-                    notes.push("loop argument through a link".into());
+                    // A test of a linked own cell, the `MUL`'s of `a`: a segment gives up there.
+                    notes.push("unlike: argument through a link".into());
                 }
                 body.op(Op::Mul { a: ARG, b: f, c: a });
                 a

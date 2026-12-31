@@ -20,20 +20,37 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::{Mutex, OnceLock};
 
-/// The forgeries: each sent scalar's index, drawn in one of `regions` (ranges of sent indices, so every stage's checks
-/// get forged messages), and what it is XORed with; and whether one fired with a change.
-fn forgeries(src: &mut Source, regions: &[std::ops::Range<usize>]) -> (Vec<(usize, F192)>, Rc<Cell<bool>>) {
+/// A set of sent scalars forgeries aim at, and whether only a scalar's top limb changes: a leanPCS root's high half,
+/// whose top limb the verifier must find zero.
+struct Aim {
+    indices: Vec<usize>,
+    top_limb: bool,
+}
+
+impl Aim {
+    fn all(indices: impl IntoIterator<Item = usize>) -> Self {
+        Self {
+            indices: indices.into_iter().collect(),
+            top_limb: false,
+        }
+    }
+}
+
+/// The forgeries: one to three sent scalars, each drawn in one of `aims`, and what it is XORed with; and whether one
+/// fired with a change.
+fn forgeries(src: &mut Source, aims: &[Aim]) -> (Vec<(usize, F192)>, Rc<Cell<bool>>) {
+    let aims: Vec<&Aim> = aims.iter().filter(|aim| !aim.indices.is_empty()).collect();
     let forged = (0..src.range(1, 3))
         .map(|_| {
-            let region = src.pick(regions).clone();
-            let len = region.len().max(1);
-            let index = region.start
-                + match src.below(3) {
-                    0 => src.below(len.min(4)),
-                    1 => len - 1 - src.below(len.min(4)),
-                    _ => src.below(len),
-                };
+            let aim = *src.pick(&aims);
+            let len = aim.indices.len();
+            let index = aim.indices[match src.below(3) {
+                0 => src.below(len.min(4)),
+                1 => len - 1 - src.below(len.min(4)),
+                _ => src.below(len),
+            }];
             let delta = match src.below(3) {
+                _ if aim.top_limb => F192::new(0, 0, src.edgy_u64().max(1)),
                 0 => {
                     let (bit, mut limbs) = (src.below(192), [0; 3]);
                     limbs[bit / 64] = 1 << (bit % 64);
@@ -48,14 +65,19 @@ fn forgeries(src: &mut Source, regions: &[std::ops::Range<usize>]) -> (Vec<(usiz
     (forged, Rc::new(Cell::new(false)))
 }
 
-/// The stages of a leanVM proof as ranges of sent scalars: the announcement, the bus and table sumcheck, the Keccak
-/// reduction, the ring switch and stacked opening. Sent scalars are the transcript's scalars but the roots.
-fn regions(honest: &super::Honest) -> Vec<std::ops::Range<usize>> {
+/// The stages of a leanVM proof as sets of sent scalars: the announcement, the bus and table sumcheck, the Keccak
+/// reduction, the ring switch and stacked opening; and the grinding nonces, too few for a uniform draw to hit. Sent
+/// scalars are the transcript's scalars but the roots.
+fn regions(honest: &super::Honest) -> Vec<Aim> {
     let mut sent = 0;
     let mut sent_at_read = Vec::new();
+    let mut nonces = Vec::new();
     for token in &honest.tokens {
         match token.part {
             Part::Announced | Part::Scalar | Part::Nonce => {
+                if token.part == Part::Nonce {
+                    nonces.push(sent);
+                }
                 sent_at_read.push(sent);
                 sent += 1;
             }
@@ -67,10 +89,11 @@ fn regions(honest: &super::Honest) -> Vec<std::ops::Range<usize>> {
     let announced = 2 + honest.summary.table_rows.len();
     let keccak = &honest.summary.keccak_scalars;
     vec![
-        0..announced,
-        announced..at(keccak.start),
-        at(keccak.start)..at(keccak.end),
-        at(keccak.end)..sent,
+        Aim::all(0..announced),
+        Aim::all(announced..at(keccak.start)),
+        Aim::all(at(keccak.start)..at(keccak.end)),
+        Aim::all(at(keccak.end)..sent),
+        Aim::all(nonces),
     ]
 }
 
@@ -86,9 +109,10 @@ fn arm(forged: Vec<(usize, F192)>, fired: Rc<Cell<bool>>) {
 }
 
 pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
-    match src.below(6) {
+    match src.below(7) {
         0 | 1 => lean_pcs(src, ctx),
         2 => other_statement(src, ctx),
+        3 => final_level(src, ctx),
         _ => lean_vm(src, ctx),
     }
 }
@@ -167,8 +191,17 @@ fn lean_pcs(src: &mut Source, ctx: &Ctx) -> Outcome {
     let n = lean_pcs::MIN_VARIABLES + src.below(3);
     let words = src.bulk_u64(1 << n);
     let point: Vec<verifier::E> = (0..n).map(|_| src.scalar()).collect();
-    let sent = lean_pcs_sent(n)?.len();
-    let (forged, fired) = forgeries(src, std::slice::from_ref(&(0..sent)));
+    let sent = lean_pcs_sent(n)?;
+    let of = |part: Part| (0..sent.len()).filter(move |&i| sent[i] == part);
+    let aims = [
+        Aim::all(0..sent.len()),
+        Aim::all(of(Part::Nonce)),
+        Aim {
+            indices: of(Part::Digest).collect(),
+            top_limb: true,
+        },
+    ];
+    let (forged, fired) = forgeries(src, &aims);
     let context = format!("leanPCS opening of 2^{n} words, forged {forged:?}");
     arm(forged, fired.clone());
     let opened = catch(|| __with_tier(Tier::base, || lean_pcs::open(lean_pcs::commit(words), &point)));
@@ -207,12 +240,11 @@ fn lean_pcs_sent(n: usize) -> Result<&'static [Part], Finding> {
     let replay = lean_pcs::replay(&claim, &proof)
         .map_err(|e| Finding::high(format!("honest leanPCS opening rejected: {e:?}"), context))?;
     let sent: Vec<Part> = (replay.scalars.iter())
-        .map(|s| {
-            if s.c1 == 0 && s.c2 == 0 && s.c0 < 1 << 32 {
-                Part::Nonce
-            } else {
-                Part::Scalar
-            }
+        .map(|s| match (s.c1, s.c2) {
+            (0, 0) if s.c0 < 1 << 32 => Part::Nonce,
+            // A root's high half: its last two words and a zero.
+            (c1, 0) if c1 != 0 => Part::Digest,
+            _ => Part::Scalar,
         })
         .collect();
     let sent: &'static [Part] = Box::leak(sent.into_boxed_slice());
@@ -272,5 +304,72 @@ fn other_statement(src: &mut Source, ctx: &Ctx) -> Outcome {
     };
     let error = judge_forgery(program.bytecode(), &public_input, &proof, &context)?;
     ctx.note(format!("proof under another {what} rejected {error:?}"));
+    Ok(())
+}
+
+/// A prover committing its final WHIR level to another polynomial and honest otherwise
+/// (`pcs::whir::__corrupt_final_level`): only the final level's queries can catch it, in a leanVM proof or a leanPCS
+/// opening.
+fn final_level(src: &mut Source, ctx: &Ctx) -> Outcome {
+    let seed = src.u64();
+    if src.bool() {
+        let n = lean_pcs::MIN_VARIABLES + src.below(3);
+        let words = src.bulk_u64(1 << n);
+        let point: Vec<verifier::E> = (0..n).map(|_| src.scalar()).collect();
+        pcs::whir::__corrupt_final_level(Some(seed));
+        let opened = catch(|| __with_tier(Tier::base, || lean_pcs::open(lean_pcs::commit(words), &point)));
+        if pcs::whir::__corrupt_final_level(None).is_some() {
+            ctx.note("leanPCS final level not reached");
+            return Ok(());
+        }
+        let Ok((claim, proof)) = opened else {
+            ctx.note("corrupting leanPCS prover panicked");
+            return Ok(());
+        };
+        let context = format!("leanPCS opening of 2^{n} words, final level corrupted from {seed:#x}");
+        let verdict = catch(|| lean_pcs::verify_with(&claim, &lean_pcs::config(n).unwrap(), &proof))
+            .map_err(|(m, l)| Finding::panic(&m, &l).in_context(&context))?;
+        match verdict {
+            Ok(()) => {
+                return Err(Finding::critical(
+                    "soundness: a leanPCS opening with a corrupted final level verifies",
+                    context,
+                ));
+            }
+            Err(e) => ctx.note(format!("corrupted leanPCS final level rejected {e:?}")),
+        }
+        return Ok(());
+    }
+    let Some(honest) = draw(src, ctx)? else {
+        return Ok(());
+    };
+    let Some(fixture) = honest.fixture else {
+        return Ok(());
+    };
+    pcs::whir::__corrupt_final_level(Some(seed));
+    let proved = catch(|| {
+        __with_tier(Tier::base, || {
+            crate::honest::prove(
+                &fixture.program,
+                &fixture.witness,
+                fixture.public_input,
+                honest.log_inv_rate,
+            )
+        })
+    });
+    if pcs::whir::__corrupt_final_level(None).is_some() {
+        ctx.note("final level not reached");
+        return Ok(());
+    }
+    let Ok(Ok((proof, _))) = proved else {
+        ctx.note("corrupting prover refused");
+        return Ok(());
+    };
+    let context = format!(
+        "{} at rate {}, final level corrupted from {seed:#x}",
+        honest.name, honest.log_inv_rate
+    );
+    let error = judge_forgery(honest.program.bytecode(), &honest.public_input, &proof, &context)?;
+    ctx.note(format!("corrupted final level rejected {error:?}"));
     Ok(())
 }

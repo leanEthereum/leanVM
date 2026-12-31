@@ -3,28 +3,30 @@
 # should catch it, and say which mutants survive: a check whose removal no target notices is a blind spot of the fuzzer,
 # or a check something else already enforces. Either way a human should look.
 #
-#   fuzz/mutants.sh [--duration 240] [--workers 4] [--jobs 4] [--targets <prefixes>] [--weights <t=w,..>]
-#                   [--only <id substring>] [--list]
+#   fuzz/mutants.sh [--subject verifier|aggregation] [--duration 240] [--workers 4] [--jobs 4] [--targets <prefixes>]
+#                   [--weights <t=w,..>] [--only <id substring>] [--list]
 #
-# Each mutant disables one `require` or `transcript.checked()` guard of crates/verifier or leanPCS's verifier
-# (`mutate_verifier.py`), and the soundness and decoder targets are fuzzed against it for `--duration` seconds, with
-# `--jobs` single-threaded fuzz workers. `--workers` mutants run at once, each in a hard-linked copy of the tree with
+# Each mutant disables one check (`mutate_verifier.py`): of crates/verifier or leanPCS's verifier, against which the
+# soundness and decoder targets are fuzzed, or of aggregation's native checks, against the aggregation API and its
+# decoder. Each runs for `--duration` seconds, with `--jobs` single-threaded fuzz workers. `--workers` mutants run at once, each in a hard-linked copy of the tree with
 # its own build directory. The unmutated build runs first: a finding it gives too kills no mutant.
 #
 # Works on a copy of the working tree under target/mutants: neither the tree nor a running campaign's binary is touched.
-# Results accumulate in target/mutants/results.tsv; a mutant already there is skipped, so an interrupted sweep resumes.
+# Results accumulate in target/mutants/results-<subject>.tsv; a mutant already there is skipped, so an interrupted sweep resumes.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 WORK=${MUTANTS_DIR:-$ROOT/target/mutants}
+SUBJECT=verifier
 DURATION=240
 WORKERS=4
 JOBS=4
-TARGETS=soundness-,decode-
+TARGETS=""
 WEIGHTS=""
 ONLY=""
 LIST=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --subject) SUBJECT=$2; shift 2 ;;
     --duration) DURATION=$2; shift 2 ;;
     --workers) WORKERS=$2; shift 2 ;;
     --jobs) JOBS=$2; shift 2 ;;
@@ -37,17 +39,23 @@ while [[ $# -gt 0 ]]; do
 done
 
 MUTATE="python3 -I $ROOT/fuzz/mutate_verifier.py"
-FEATURES="--no-default-features --features soundness,decoders"
+case "$SUBJECT" in
+  verifier) FEATURES="--no-default-features --features soundness,decoders"; TARGETS=${TARGETS:-soundness-,decode-} ;;
+  aggregation) FEATURES="--no-default-features --features aggregation,decoders"
+    TARGETS=${TARGETS:-aggregate-api,decode-aggregate} ;;
+  *) echo "unknown subject $SUBJECT" >&2; exit 2 ;;
+esac
 TREE=$WORK/tree
 mkdir -p "$WORK/out"
 rsync -a --delete --exclude /target --exclude /.git --exclude /fuzz/target --exclude /fuzz-out --exclude /bindings \
   --exclude .lake "$ROOT/" "$TREE/"
-MUTANTS=$($MUTATE list "$TREE")
+MUTANTS=$($MUTATE list "$TREE" "$SUBJECT")
 if [[ $LIST == 1 ]]; then
   echo "$MUTANTS"
   exit 0
 fi
-RESULTS=$WORK/results.tsv
+RESULTS=$WORK/results-$SUBJECT.tsv
+BASELINE=$WORK/baseline-$SUBJECT
 touch "$RESULTS"
 
 # Builds the tree $1 into the target directory $2: the binary, or nothing if it does not build.
@@ -60,7 +68,7 @@ build() {
 fuzz() {
   rm -rf "$2"
   mkdir -p "$2/cache"
-  [[ -d $WORK/baseline/cache/fixtures ]] && cp -R "$WORK/baseline/cache/fixtures" "$2/cache/"
+  [[ -d $BASELINE/cache/fixtures ]] && cp -R "$BASELINE/cache/fixtures" "$2/cache/"
   local n slice
   n=$("$1" list | awk -v p="$TARGETS" 'BEGIN{split(p, a, ",")} {for (i in a) if (index($1, a[i]) == 1) {print; break}}' | wc -l)
   slice=$(( DURATION * JOBS / (n > 0 ? n : 1) ))
@@ -74,16 +82,16 @@ findings() {
 }
 
 # The unmutated build first: a finding it gives is the fuzzer's or the code's, and kills no mutant.
-if [[ ! -s $WORK/baseline.txt ]]; then
-  bin=$(build "$TREE" "$WORK/target") || { echo "the unmutated tree does not build: $WORK/target.build.log" >&2; exit 1; }
-  fuzz "$bin" "$WORK/baseline"
-  { echo "# baseline findings"; findings "$bin" "$WORK/baseline"; } > "$WORK/baseline.txt"
-  cat "$WORK/baseline.txt"
+if [[ ! -s $BASELINE.txt ]]; then
+  bin=$(build "$TREE" "$WORK/target-$SUBJECT") || { echo "the unmutated tree does not build: $WORK/target-$SUBJECT.build.log" >&2; exit 1; }
+  fuzz "$bin" "$BASELINE"
+  { echo "# baseline findings"; findings "$bin" "$BASELINE"; } > "$BASELINE.txt"
+  cat "$BASELINE.txt"
 fi
 
 # Worker $1 runs every mutant whose index is $1 modulo the worker count.
 worker() {
-  local w=$1 tree=$WORK/w$1 target=$WORK/w$1-target last="" k=0
+  local w=$1 tree=$WORK/$SUBJECT-w$1 target=$WORK/$SUBJECT-w$1-target last="" k=0
   rsync -a --delete --link-dest="$TREE" "$TREE/" "$tree/"
   echo "$MUTANTS" | while IFS=$'\t' read -r id location kind code; do
     k=$(( k + 1 ))
@@ -94,14 +102,14 @@ worker() {
     # A fresh copy, newer than the last build, so cargo rebuilds its crate.
     [[ -n $last ]] && cp "$TREE/$last" "$tree/$last.orig" && mv "$tree/$last.orig" "$tree/$last"
     last=$file
-    $MUTATE apply "$tree" "$id"
+    $MUTATE apply "$tree" "$id" "$SUBJECT"
     out=$WORK/out/$(echo "$id" | tr ':/' '__')
     if ! bin=$(build "$tree" "$target"); then
       verdict=unbuildable
       killer=""
     else
       fuzz "$bin" "$out"
-      killer=$(findings "$bin" "$out" | grep -vxF -f "$WORK/baseline.txt" | head -1 || true)
+      killer=$(findings "$bin" "$out" | grep -vxF -f "$BASELINE.txt" | head -1 || true)
       # A sweep that fuzzed nothing proves nothing: say so rather than call the mutant a survivor.
       cases=$(awk 'NR > 2 && $2 ~ /^[0-9]+$/ {n += $2} END {print n + 0}' "$out/stats.txt" 2>/dev/null || echo 0)
       if [[ -n "$killer" ]]; then

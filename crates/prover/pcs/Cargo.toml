@@ -15,7 +15,7 @@ tracing.workspace = true
 verifier.workspace = true
 
 [features]
-# `__set_keep_codeword_max_bytes`, for the fuzzer.
+# `__set_keep_codeword_max_bytes` and `__corrupt_final_level`, for the fuzzer.
 fuzzing = []
 
 [dev-dependencies]

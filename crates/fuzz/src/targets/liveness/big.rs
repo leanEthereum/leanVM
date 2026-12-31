@@ -113,7 +113,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         mem.trailing_zeros(),
         cycles.next_power_of_two().trailing_zeros()
     );
-    on_time(ctx, "a large program", &shape, elapsed)?;
+    on_time("a large program", &shape, elapsed)?;
     if shared {
         same_everywhere(ctx, "liveness-big", &scenario, &proof)?;
     }
