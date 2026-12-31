@@ -55,9 +55,10 @@ private noncomputable def toIsaR (i : OffsetInstruction) : LeanIsaInstruction :=
     (fun o k0 k1 k2 ↦ .setConstant (Data.a o) (Data.k k0 k1 k2))
     (fun a b c ↦ .deref (Data.a a) (Data.a b) (Data.a c))
     (fun a b c ↦ .jump (Data.a a) (Data.a b) (Data.a c))
-    (fun m0 m1 m2 m3 tail b8 cap out x0 x1 flags ↦
-      .keccak (quad (Data.a m0) (Data.a m1) (Data.a m2) (Data.a m3)) (Data.a tail) (Data.a b8)
-        (Data.a cap) (Data.a out) (pair (Data.a x0) (Data.a x1)) flags)
+    (fun o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out flags ↦
+      .keccak (nine (Data.a o0) (Data.a o1) (Data.a o2) (Data.a o3) (Data.a o4) (Data.a o5) (Data.a o6)
+          (Data.a o7) (Data.a o8))
+        (Data.a cap) (Data.a out) flags)
 
 private theorem toIsaR_eq : toIsaR = OffsetInstruction.toLeanIsaInstruction := by
   funext i
