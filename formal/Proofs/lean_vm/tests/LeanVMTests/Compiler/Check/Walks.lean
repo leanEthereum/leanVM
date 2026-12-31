@@ -48,7 +48,8 @@ example : md [xo 5 4 20, mu 20 3 5, ret] = false := by decide +kernel
 /-! ## A callee's frame stored -/
 
 /-- A call of `callee` with the argument in the cell `a`, its frame reserved by `loop`; a dispatch to the functions
-`cs`, its slots from `first` on. The callee's frame pointer is in the cell `26`, the return address in `28` and `27`. -/
+`cs`, its slots from `first` on. The callee's frame pointer is in the cell `26`; the entry and the return address are
+in the cells `27` and `28`, exchanged in the dispatch. -/
 def cl (callee : FnId) (a : Nat) (loop : Option LoopCount := none) : PStmt :=
   .call [] ⟨callee, 26, 27, 6, 28, [a], [20], loop⟩
 def cs (callee : FnId) (loop : Option LoopCount) : PStmt := cl callee 3 loop
