@@ -64,13 +64,13 @@ noncomputable def keccakRowOf {κ : ℕ} (mem : MemoryImage κ) (pc fp : K) (om 
     (otail ob8 ocap oout : K) (ox : Fin 2 → K) (f : KeccakFlags) (cnt : Vector K 30) (rbc : K) :
     KeccakRow K :=
   let F := keccakFillsAt mem fp om otail ob8 ocap oout ox f
-  ⟨pc, fp, keccakFlagWord f, F.2.2.1, F.2.2.2.1, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap, oout,
-    #v[ox 0, ox 1], F.1, F.2.1, F.2.2.2.2,
-    Vector.ofFn fun l : Fin 25 ↦ laneK (keccakInputAt mem fp om otail ob8 ocap ox f) l,
-    Vector.ofFn fun w : Fin 36 ↦
+  ⟨Vector.ofFn fun w : Fin 36 ↦
       outputWordK (keccakF1600 (keccakInputAt mem fp om otail ob8 ocap ox f)) w,
     Vector.ofFn fun i : Fin 27 ↦ runWordK (keccakInputAt mem fp om otail ob8 ocap ox f)
-      (keccakFlagWord f) F.2.2.1 F.2.2.2.1 i, cnt, rbc⟩
+      (keccakFlagWord f) F.2.2.1 F.2.2.2.1 i,
+    Vector.ofFn fun l : Fin 25 ↦ laneK (keccakInputAt mem fp om otail ob8 ocap ox f) l,
+    pc, fp, keccakFlagWord f, F.2.2.1, F.2.2.2.1, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap, oout,
+    #v[ox 0, ox 1], F.1, F.2.1, F.2.2.2.2, cnt, rbc⟩
 
 /-- A row whose input lanes are a state's has that state as its lanes. -/
 theorem KeccakRow.lanes_of_lin {r : KeccakRow K} {X : KeccakState}
