@@ -29,12 +29,12 @@ its block, its `HeapBuf`s those of its paths, its `frameAddr`s at the back end's
 **The honest memory** is `Memory.honest` at the back end's own data:
 * the frame size of `f` is its frame in the layout, `World.fsB` (`main`'s with the jump tables);
   at the tail key of a function (`Memory.tailKey`, the frame of its phantom) the words a loop's
-  untaken call reserves, its header, arguments and own pointer (`emitCall`'s `allocLoopFrames`);
+  untaken call reserves, its header, own pointer and arguments (`emitCall`'s `allocLoopFrames`);
 * the cell of value `v` of `f` is where the back end places it, `World.cellB`;
 * an instance of `f` that runs holds in its frame the words of a frame family as
   `FSOk` asks one at its frame, callee frames and header (`World.famB`, chosen once
   for every memory), and `main`'s frame the jump tables' words past its own cells
-  (`World.cellsB`); a phantom holds what its caller writes: its arguments and its own pointer;
+  (`World.cellsB`); a phantom holds what its caller writes: its own pointer and its arguments;
 * the header of a callee is the frame family's (`World.hdrB`).
 
 **The budget** (`World.progCost`): each instance that runs costs its function's placed path
@@ -82,7 +82,7 @@ def fnOf (f : FnId) : Option (TracedFn × Placed) :=
   | _, _ => none
 
 /-- The words an untaken call of `tf` reserves (`emitCall`'s `allocLoopFrames` tail): its header,
-its arguments and its own pointer. -/
+its own pointer and its arguments. -/
 def tailB (tf : TracedFn) : ℕ := 2 + tf.core.params.length + 1
 
 /-- **The back end's frame size** of `f`: a function's frame in the layout; at the tail key of a
@@ -200,8 +200,8 @@ def tableB : List (ℕ × E) :=
   W.slots.vals.toList.zipIdx.map fun q => (W.layout.tablesBase + q.2, W.slotWordB q.1)
 
 /-- **The cells of each frame of the honest memory**: an instance that runs, its frame family's
-words over its placed frame (`main`: then the jump tables); a phantom, its arguments and its own
-pointer. -/
+words over its placed frame (`main`: then the jump tables); a phantom, its own pointer and its
+arguments. -/
 noncomputable def cellsB (I : Inst) : List (ℕ × E) :=
   match I.t with
   | .node f σ _ _ =>
@@ -214,8 +214,8 @@ noncomputable def cellsB (I : Inst) : List (ℕ × E) :=
   | .phantom f σ =>
       match W.fnOf f with
       | some (tf, _) =>
-          frameB (W.fsB (tailKey f)) (tf.core.params.mapIdx (fun k v => (2 + k, σ v)) ++
-            [(2 + tf.core.params.length, ofK (addressOfIndex I.fp))])
+          frameB (W.fsB (tailKey f))
+            ((2, ofK (addressOfIndex I.fp)) :: tf.core.params.mapIdx fun k v => (3 + k, σ v))
       | none => []
 
 /-! ## The budget -/

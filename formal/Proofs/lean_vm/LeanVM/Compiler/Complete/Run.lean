@@ -197,7 +197,7 @@ theorem seg_runC (hL : Loaded prog Γ code) : ∀ (ops : List LOp) (pos : ℕ),
       simpa using RunC.refl (prog := prog) (L := Γ.L) _
   | o :: os, pos, hj, hat, hs => by
       obtain ⟨h0, h1⟩ := codeAt_cons.mp hat
-      obtain ⟨ho, hos⟩ := segHolds_cons.mp hs
+      obtain ⟨ho, hos⟩ := List.forall_mem_cons.mp hs
       have r1 := op_runC hL h0 (hj o (by simp)) ho
       have r2 := seg_runC hL os (pos + 1) (fun o' h => hj o' (by simp [h])) h1 hos
       have e1 : Γ.pc0 + pos + 1 = Γ.pc0 + (pos + 1) := by omega
