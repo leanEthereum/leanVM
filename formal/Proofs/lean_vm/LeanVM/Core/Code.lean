@@ -31,8 +31,8 @@ after another from pc
 `0` (`consecutive`, decided once per program), `assemble_fetch` gives the instruction at every pc
 of every function, by a proof that evaluates nothing but the one instruction asked for.
 
-A `KECCAK`'s seventeen read cells are at the offsets `keccakIns` (`m0..m3`, the run from `tail`,
-`b8`, the runs from `cap`, `x0` and `x1`) and the cells of its output run at `out + k`, `k` below
+A `KECCAK`'s thirteen read words are at the offsets `keccakIns` (`o0..o8`, then the run from `cap`)
+and the words of its output run at `out + k`, `k` below
 `keccakOutCount`; `keccakInputCellOffset_gpow` and `keccakOutOffset_gpow` turn the instruction's addresses
 into these offsets.
 -/
@@ -45,17 +45,16 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-! ## Instructions -/
 
-/-- The frame offset of read cell `c < 17` of `OffsetInstruction.keccak m0 m1 m2 m3 tail b8 cap _ x0 x1`:
-`m0, …, m3`, then `tail + k` (`k < 4`), `b8`, then `cap + k` (`k < 4`), then `x0 + k` and `x1 + k`
-(`k < 2`) (`keccakInputCellOffset` in offset form, `keccakInputCellOffset_gpow`). -/
-def keccakInOff (m0 m1 m2 m3 tail b8 cap x0 x1 c : ℕ) : ℕ :=
-  if c = 0 then m0 else if c = 1 then m1 else if c = 2 then m2 else if c = 3 then m3
-  else if c < 8 then tail + (c - 4) else if c = 8 then b8 else if c < 13 then cap + (c - 9)
-  else if c < 15 then x0 + (c - 13) else x1 + (c - 15)
+/-- The frame offset of read word `c < 13` of `OffsetInstruction.keccak o0 … o8 cap _`: `o0, …, o8`, then
+`cap + k` (`k < 4`) (`keccakInputCellOffset` in offset form, `keccakInputCellOffset_gpow`). -/
+def keccakInOff (o0 o1 o2 o3 o4 o5 o6 o7 o8 cap c : ℕ) : ℕ :=
+  if c = 0 then o0 else if c = 1 then o1 else if c = 2 then o2 else if c = 3 then o3
+  else if c = 4 then o4 else if c = 5 then o5 else if c = 6 then o6 else if c = 7 then o7
+  else if c = 8 then o8 else cap + (c - 9)
 
-/-- The frame offsets of the seventeen cells a `KECCAK` reads, in order. -/
-def keccakIns (m0 m1 m2 m3 tail b8 cap x0 x1 : ℕ) : List ℕ :=
-  (List.range 17).map (keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1)
+/-- The frame offsets of the thirteen words a `KECCAK` reads, in order. -/
+def keccakIns (o0 o1 o2 o3 o4 o5 o6 o7 o8 cap : ℕ) : List ℕ :=
+  (List.range 13).map (keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 cap)
 
 /-- Whether an instruction is a `JUMP`, the one that may not fall through. -/
 def OffsetInstruction.isJump : OffsetInstruction → Bool
@@ -86,31 +85,31 @@ def consecutive : ℕ → List CompiledFunction → ℕ → Bool
 
 /-! ## Lemmas -/
 
-/-- `KECCAK`'s read offsets in offset form: read cell `c` of the instruction
+/-- `KECCAK`'s read offsets in offset form: read word `c` of the instruction
 `toLeanIsaInstruction` gives is at the frame offset `keccakInOff … c`. -/
-theorem keccakInputCellOffset_gpow (m0 m1 m2 m3 tail b8 cap x0 x1 : ℕ) (c : Fin 17) :
+theorem keccakInputCellOffset_gpow (o0 o1 o2 o3 o4 o5 o6 o7 o8 cap : ℕ) (c : Fin 13) :
     keccakInputCellOffset
-        (quad (addressOfIndex m0) (addressOfIndex m1) (addressOfIndex m2) (addressOfIndex m3))
-        (addressOfIndex tail) (addressOfIndex b8) (addressOfIndex cap)
-        (pair (addressOfIndex x0) (addressOfIndex x1)) c =
-      addressOfIndex (keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1 c.val) := by
-  fin_cases c <;> simp [keccakInputCellOffset, quad, pair, keccakInOff, addressOfIndex, ← pow_succ',
+        (nine (addressOfIndex o0) (addressOfIndex o1) (addressOfIndex o2) (addressOfIndex o3)
+          (addressOfIndex o4) (addressOfIndex o5) (addressOfIndex o6) (addressOfIndex o7)
+          (addressOfIndex o8))
+        (addressOfIndex cap) c =
+      addressOfIndex (keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 cap c.val) := by
+  fin_cases c <;> simp [keccakInputCellOffset, nine, keccakInOff, addressOfIndex, ← pow_succ',
     ← pow_add, Nat.add_comm]
 
-/-- `KECCAK`'s write offsets in offset form: written cell `k` is at `out + k`. -/
+/-- `KECCAK`'s write offsets in offset form: written word `k` is at `out + k`. -/
 theorem keccakOutOffset_gpow (out k : ℕ) : g ^ k * addressOfIndex out = addressOfIndex (out +
     k) := by
   simp [addressOfIndex, ← pow_add, Nat.add_comm]
 
-theorem keccakIns_eq (m0 m1 m2 m3 tail b8 cap x0 x1 : ℕ) :
-    keccakIns m0 m1 m2 m3 tail b8 cap x0 x1 =
-      [m0, m1, m2, m3, tail, tail + 1, tail + 2, tail + 3, b8, cap, cap + 1, cap + 2, cap + 3,
-        x0, x0 + 1, x1, x1 + 1] := by
+theorem keccakIns_eq (o0 o1 o2 o3 o4 o5 o6 o7 o8 cap : ℕ) :
+    keccakIns o0 o1 o2 o3 o4 o5 o6 o7 o8 cap =
+      [o0, o1, o2, o3, o4, o5, o6, o7, o8, cap, cap + 1, cap + 2, cap + 3] := by
   simp [keccakIns, keccakInOff, List.range_succ]
 
-theorem keccakIns_getD (m0 m1 m2 m3 tail b8 cap x0 x1 : ℕ) {c : ℕ} (hc : c < 17) :
-    (keccakIns m0 m1 m2 m3 tail b8 cap x0 x1).getD c 0 =
-      keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1 c := by
+theorem keccakIns_getD (o0 o1 o2 o3 o4 o5 o6 o7 o8 cap : ℕ) {c : ℕ} (hc : c < 13) :
+    (keccakIns o0 o1 o2 o3 o4 o5 o6 o7 o8 cap).getD c 0 =
+      keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 cap c := by
   simp [keccakIns, hc]
 
 /-- Instruction `i` of code in chunks of `chunkLength`, the padding past the end:

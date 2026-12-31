@@ -101,7 +101,14 @@ for i in mul_range 1 (GEN ^ 10) carrying fib do
 
 ### Keccak
 
-`keccak a b out` is one `KECCAK`, the Keccak-256 of at most 128 bytes, with options `(tail := t)`, `(len := n)` (bytes), or with `(state := s)` (a thirteen-cell run, a heap run or a pointer to one) the Fiat-Shamir duplex step in overwrite mode, `out` thirteen cells; `keccak_row cells out` one `KECCAK` with every operand and flag named; `keccak_cells cells out` a message of any compile-time length, one `KECCAK` a block, with `(state := s)`, `(len := n)`, `(final := false)`. An operand is message words written `[pp, addr]` (a word, an `FW`, a number, `0` the padding run's zero, any other term an expression lowered before the hash, in order), a frame run (read in place) or a heap run (one `DEREF` a word). `out` takes the first 1, 2 or 13 cells of the state; if they are already written, the hash is an assertion.
+`keccak a b out` is one `KECCAK`, the Keccak-256 of at most 128 bytes, with options `(tail := t)`, `(len := n)` (bytes), or with `(state := s)` (a thirteen-cell run, a heap run or a pointer to one) the Fiat-Shamir duplex step in overwrite mode, `out` thirteen cells; `keccak_cells cells out` a message of any compile-time length, one `KECCAK` a block, with `(state := s)`, `(len := n)`, `(final := false)`. Both read 16-byte cells. An operand is message words written `[pp, addr]` (a word, an `FW`, a number, `0` the padding run's zero, any other term an expression lowered before the hash, in order), a frame run (read in place) or a heap run (one `DEREF` a word). `out` takes the first 1, 2 or 13 cells of the state (a cell the digest's next 16 bytes); if they are already written, the hash is an assertion.
+
+`keccak_row [w0, …, w8] out` is one `KECCAK` with every operand and flag named, and no padding: nine message words (a list shorter than nine is padded with the zero word; a run of nine cells is read in place), `(cap := run)` the four capacity cells (zero by default), a read layout and a write mode. A word holds at most 24 bytes, limb 0's first, and is zero past the bytes its layout gives it.
+
+- The read layout cuts the block's 136 bytes into the words: none, the even layout (16 bytes a word, word 8 the last 8); `(odd := 1)` (word 0 the first 8 bytes in its middle limb, then 16 a word); `(head := 1)` (a 42-byte header in three words of 16, 16 and 10 bytes, four 20-byte values, the last 14 bytes, word 8 empty); `(packed := s)`, `s` one of 2, 6, 10, 14, 18 (word 0 the first `s` bytes, then 20 bytes a word, cut at the block's end).
+- The write mode, exactly one: `(state := 1)`, thirteen words, the rate in the even layout, or with `(out_odd := 1)` or `(out_packed := s)` in that layout, then the capacity; `(two := 1)`, the output's bytes 0 to 31 in two words; `(value := 1)`, its first 20 bytes in one word; `(cut := t)`, `t` one of 2, 6, 10, 14, 18, its first 20 bytes in two words, `t` bytes then the rest. `out` is the frame run written, of 13, 2, 1 or 2 words. Every write is whole: a written word is zero past its bytes, and a write to a word already written is an assertion.
+
+A byte offset `0` (`packed`, `out_packed`, `cut`) is no flag, so a layout computed at compile time is one statement. Options that are no valid combination, or another byte offset, are a compile error (`a KECCAK with no output`).
 
 ### Constants
 
@@ -174,7 +181,7 @@ A failed assertion stops witness generation, which reports its function and the 
 | `vm_match` | about 7 with the join; `vm_dispatch` arms just `SET` and `JUMP` |
 | function call | about `n_args + n_returns + 6` |
 | loop iteration | body + about 1 `MUL` + 1 `XOR` + the call |
-| `keccak` | 1, plus the padding run once per frame, 1 `XOR` per nonzero cell of a later block, 1 `DEREF` per heap cell |
+| `keccak`, `keccak_row` | 1, plus the padding run once per frame, 1 `XOR` per nonzero cell of a later block, 1 `DEREF` per heap cell |
 | a hint | 0 |
 
 ## Example

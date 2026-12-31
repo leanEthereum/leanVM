@@ -44,8 +44,8 @@ def LOp.cells : LOp → List Cell
   | .deref o1 _ o3 => [o1, o3]
   | .jump oc od of => [oc, od, of]
   | .slot x _ dst => [x, dst]
-  | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
-      [m0, m1, m2, m3, tail + 3, b8, cap + 3, out + keccakOutCount f - 1, x0 + 1, x1 + 1]
+  | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out f =>
+      [o0, o1, o2, o3, o4, o5, o6, o7, o8, cap + 3, out + keccakOutCount f - 1]
 
 def BitsDest.cells (n : Nat) : BitsDest → List Cell
   | .stack base => [base + n - 1]

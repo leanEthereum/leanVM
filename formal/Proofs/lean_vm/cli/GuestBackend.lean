@@ -1,4 +1,3 @@
-import LeanVM.Guest.Program
 import LeanVM.Dsl.Program
 import LeanVM.Cli.Generate
 import LeanVM.Cli.Names
