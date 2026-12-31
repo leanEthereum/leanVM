@@ -29,7 +29,7 @@ def INV_GEN : Nat := LeanVM.Guest.Placeholders.INV_GEN
 
 /-! ## The field, GF(2^192) -/
 
-/-! Tower F192 = F64[Y]/(Y^3+Y+1). Y_TOWER embeds Y and Y_SQ embeds Y^2 for reassembling a word lo + mid*Y + top*Y^2, and Y_INV = Y^2 + 1 splits a word into its limbs once the low one is hinted. A KECCAK cell is a word whose top limb is zero, which the memory bus enforces for every cell a KECCAK reads or writes. COORD_BASIS is the coordinate basis e_i of F192 (which spans the WHOLE field, unlike the g-power basis GEN**i, which spans only F64): a value reconstructs as Σ b_i·COORD_BASIS[i] from its coordinate bits. -/
+/-! Tower F192 = F64[Y]/(Y^3+Y+1). Y_TOWER embeds Y and Y_SQ embeds Y^2 for reassembling a word lo + mid*Y + top*Y^2, and Y_INV = Y^2 + 1 splits a word into its limbs once the low one is hinted. A cell of 16 bytes is a word whose top limb is zero, which the memory bus enforces for every cell a KECCAK reads or writes in its even or odd layout. COORD_BASIS is the coordinate basis e_i of F192 (which spans the WHOLE field, unlike the g-power basis GEN**i, which spans only F64): a value reconstructs as Σ b_i·COORD_BASIS[i] from its coordinate bits. -/
 
 def FIELD_BITS : Nat := 192
 
@@ -225,7 +225,7 @@ def KECCAK_LANES : Nat := 25
 def KECCAK_Z_BITS : Nat := 6
 def KECCAK_LANE_BITS : Nat := 5
 
-/-! The output's words (verifier::keccak::output_words): its lanes, then value windows over lanes 0 to 2, each output window KECCAK_OWIN_* a word's run of a lane's bits [FROM, END), weighing x^z times SCALE on bit z. The input words (verifier::keccak::input_word_windows): the KECCAK_N_FLAGS flags, bits of q_keccak's slot KECCAK_FLAG_SLOT, then byte runs of slots and whole slots, the input windows KECCAK_IWIN_* grouped by their run and SCALE. -/
+/-! The output's words (verifier::keccak::output_words): its lanes, then byte runs of its rate, each output window KECCAK_OWIN_* a word's run of a lane's bits [FROM, END), weighing x^z times SCALE on bit z. The input words (verifier::keccak::input_word_windows): the KECCAK_N_FLAGS flags, bits of q_keccak's slot KECCAK_FLAG_SLOT, then byte runs of slots and whole slots, the input windows KECCAK_IWIN_* grouped by their run and SCALE. -/
 
 def KECCAK_OUT_WORDS : Nat := LeanVM.Guest.Placeholders.KECCAK_OUT_WORDS
 def KECCAK_IN_WORDS : Nat := LeanVM.Guest.Placeholders.KECCAK_IN_WORDS
@@ -438,7 +438,7 @@ def STMT_CELLS : Nat := STMT_DEFER_OFF + 3 * STMT_PAIRS + 2 * (DEFER_STMT_CELLS 
 
 /-! ## The hash -/
 
-/-! Every hash but leanPCS's and LeanDA's commitment's (SHAKE256-320, below) is Keccak-256 (primitives::hash::hash): a block is 136 bytes, eight and a half cells, one KECCAK, a block after the first XORed into the KECCAK_STATE-cell state its predecessor wrote, its rate cells then its capacity cells, and the last output's first two cells are the digest. A hash of runtime length carries its state through a heap run between loop frames, KECCAK_STATE cells a step (`claim_list_chain`). -/
+/-! Every hash but leanPCS's and LeanDA's commitment's (SHAKE256-320, below) is Keccak-256 (primitives::hash::hash): a block is 136 bytes, eight and a half cells, one KECCAK, a block after the first XORed into the KECCAK_STATE-cell state its predecessor wrote, its rate cells then its capacity cells, and the last output's first two cells are the digest (one word in a hash over values, below). A hash of runtime length carries its state through a heap run between loop frames, KECCAK_STATE cells a step (`claim_list_chain`). -/
 
 def KECCAK_STATE : Nat := LeanVM.Guest.Placeholders.KECCAK_STATE
 
@@ -466,16 +466,13 @@ def MONO_REC : Nat := KECCAK_STATE + 1
 
 /-! ## Hashes over values -/
 
-/-! Every hash of either scheme is Th(P, A, x) = Keccak-256(P | A | x), 20-byte values: P, FIPS 205's 22-byte compressed address A, then the values from byte STREAM_HEAD, VALUE_BYTES each, one KECCAK row a block (`keccak_row`), the first in the `head` layout. Word 0 is P[0..16]; word 1 the next 18 bytes: P[16..20], the layer, the tree (big endian), the type and the key pair, whose last two bytes are its top limb; word 2 the address words w2 and w3, eight bytes, a compile-time constant where the hash's place in its key or tree is; words 3 to 6 the values, one word each, then the padding's first byte, a word 1; word 7 the block's last fourteen bytes, the closing byte CLOSE_HEAD at its byte 13; the capacity zero. A hash's value is one word (`value`). A many-valued input (a one-time key, the FORS key) is a stream of words, a value across two blocks two words, its later blocks in the `packed` layouts (`stream_hash`). CLOSE is the closing byte in the even layout's cell 8, and PAD_NODE, GRID0 and GRID_AT are unused. -/
+/-! Every hash of either scheme is Th(P, A, x) = Keccak-256(P | A | x), 20-byte values: P, FIPS 205's 22-byte compressed address A, then the values from byte STREAM_HEAD, VALUE_BYTES each, one KECCAK row a block (`keccak_row`), the first in the `head` layout. Word 0 is P[0..16]; word 1 the next 18 bytes: P[16..20], the layer, the tree (big endian), the type and the key pair, whose last two bytes are its top limb; word 2 the address words w2 and w3, eight bytes, a compile-time constant where the hash's place in its key or tree is; words 3 to 6 the values, one word each, then the padding's first byte, a word 1; word 7 the block's last fourteen bytes, the closing byte CLOSE_HEAD at its byte 13; the capacity zero. A hash's value is one word (`value`). A many-valued input (a one-time key, the FORS key) is a stream of words, a value across two blocks two words, its later blocks in the `packed` layouts (`stream_hash`). CLOSE is the closing byte in the even layout's cell 8. -/
 
-def PAD_NODE : Nat := 2 ^ 16
 def CLOSE : Nat := 2 ^ 63
 def CLOSE_HEAD : Nat := 2 ^ 111
 def KECCAK_RATE : Nat := 136
 def STREAM_HEAD : Nat := 42
 def VALUE_BYTES : Nat := 20
-def GRID0 : Nat := LeanVM.Guest.Placeholders.GRID0
-def GRID_AT : Nat := GRID0 - 1
 
 /-! The address words' places: w2's last byte at word 2's bit 24, w3's last at bit 56. -/
 
@@ -486,7 +483,7 @@ def X32 : Nat := 2 ^ 32
 
 /-! ## WOTS+C (host-supplied) -/
 
-/-! leanXMSS's one-time keys: V chains of CHAIN_LENGTH positions, whose digits are dispatched DIGIT_GROUP at a time, a byte of the digest. The digest's first 20 bytes are placed in a slot. -/
+/-! leanXMSS's one-time keys: V chains of CHAIN_LENGTH positions, whose digits are dispatched DIGIT_GROUP at a time, a byte of the digest. The digest's first 20 bytes are one word. -/
 
 def W : Nat := LeanVM.Guest.Placeholders.W
 /-- `V`, named apart from the core IR's values (`LeanVM.Core.V`), which the guest's functions name -/
@@ -510,11 +507,6 @@ def LX_FRAME0 : Nat := LeanVM.Guest.Placeholders.LX_FRAME0
 def LX_FRAME : Nat := LeanVM.Guest.Placeholders.LX_FRAME
 def SP_FRAME0 : Nat := LeanVM.Guest.Placeholders.SP_FRAME0
 def SP_FRAME : Nat := LeanVM.Guest.Placeholders.SP_FRAME
-
-/-! leanXMSS's one-time public key's input: its last cell LX_LAST, WOTS_BLOCKS blocks. -/
-
-def LX_LAST : Nat := LeanVM.Guest.Placeholders.LX_LAST
-def WOTS_BLOCKS : Nat := LeanVM.Guest.Placeholders.WOTS_BLOCKS
 
 /-! ## LeanXMSS (host-supplied) -/
 
@@ -549,12 +541,6 @@ def SP_TREE_TYPE : Nat := LeanVM.Guest.Placeholders.SP_TREE_TYPE
 def SP_FORS_TYPE : Nat := LeanVM.Guest.Placeholders.SP_FORS_TYPE
 def SP_ROOTS_TYPE : Nat := LeanVM.Guest.Placeholders.SP_ROOTS_TYPE
 def SP_ENC_TYPE : Nat := LeanVM.Guest.Placeholders.SP_ENC_TYPE
-
-/-! The one-time public key's input ends in stream cell SP_LAST, SP_WOTS_BLOCKS blocks; the FORS key's in SP_ROOTS_LAST, three blocks. -/
-
-def SP_LAST : Nat := LeanVM.Guest.Placeholders.SP_LAST
-def SP_WOTS_BLOCKS : Nat := LeanVM.Guest.Placeholders.SP_WOTS_BLOCKS
-def SP_ROOTS_LAST : Nat := LeanVM.Guest.Placeholders.SP_ROOTS_LAST
 
 /-! The top layer's leaf, 20 bits, is dispatched in SP_TOP_WINDOWS windows. -/
 
@@ -730,8 +716,6 @@ def DA_VHAT_COLUMN : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.DA_VH
 def DA_LOG_M : Nat := LOG_BLOB_SYMBOLS + 1
 /-- symbols in a cell -/
 def DA_CELL : Nat := 2 ^ LOG_CELL_SYMBOLS
-/-- SHAKE256 blocks of a cell's digest: 16 bytes a symbol, then the padding's first byte -/
-def DA_CELL_BLOCKS : Nat := (16 * DA_CELL + 136) / 136
 /-- log of the cells per row -/
 def DA_BLOCK_BITS : Nat := DA_LOG_M - LOG_CELL_SYMBOLS
 /-- cells per row -/
