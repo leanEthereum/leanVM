@@ -21,7 +21,7 @@ private abbrev evalRegion (m : MachineData) : Region :=
 private abbrev pointOff : Nat := NativeRustcVm.Tables.tableEvalBytes * opKeccak
 private abbrev valuesOff : Nat := pointOff + NativeRustcVm.Tables.valuesOff
 
-private theorem evalBytes_eq : NativeRustcVm.Tables.tableEvalsBytes = 31776 := by
+private theorem evalBytes_eq : NativeRustcVm.Tables.tableEvalsBytes = 31632 := by
   rw [NativeRustcVm.Tables.tableEvalsBytes, NativeVm.Model.nTables_eq_six]
   rfl
 
@@ -37,7 +37,7 @@ private theorem area_ok {m : MachineData} {n : Nat} {ws rs : List Region}
 
 private theorem call_areas [Labels] {m : MachineData} {a : Region} {p v : Nat}
     (ha : Areas m keccakPhaseStack (keccakPhaseOutputs m) (keccakPhaseInputs a m))
-    (hp : p ≤ 30) (hv : v ≤ 190) :
+    (hp : p ≤ 30) (hv : v ≤ 189) :
     Areas m verifyKeccakStack (keccakPhaseOutputs m)
       [a, ewsRegion (off m.regs.X2.toBitVec (pointOff + 8)) p,
         ewsRegion (off m.regs.X2.toBitVec (valuesOff + 8)) v, rcRegion, projectRegion,
@@ -70,8 +70,8 @@ private theorem call_areas [Labels] {m : MachineData} {a : Region} {p v : Nat}
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact same _ (by simp [keccakPhaseInputs])
-    · exact sub p 26488 (by rw [evalBytes_eq]; decide) (by rw [evalBytes_eq]; omega)
-    · exact sub v 27216 (by rw [evalBytes_eq]; decide) (by rw [evalBytes_eq]; omega)
+    · exact sub p 26368 (by rw [evalBytes_eq]; decide) (by rw [evalBytes_eq]; omega)
+    · exact sub v 27096 (by rw [evalBytes_eq]; decide) (by rw [evalBytes_eq]; omega)
     · exact same _ (by simp [keccakPhaseInputs])
     · exact same _ (by simp [keccakPhaseInputs])
     · exact same _ (by simp [keccakPhaseInputs])
@@ -120,8 +120,8 @@ theorem keccakPhase_spec (hp : Placed code k)
     rw [NativeRustcVm.addr_add_add] at hpv; exact hpv
   have hvv' : NativeRustcVm.EWsAt m0.dmem (off m0.regs.X2.toBitVec (valuesOff + 8)) values.toList := by
     rw [NativeRustcVm.addr_add_add, NativeRustcVm.addr_add_add] at hvv; exact hvv
-  let env := Env.ofMachine m0 [(m0.regs.X2.toBitVec, 31776)]
-  have hr : Mapped m0.dmem m0.regs.X2.toBitVec 31776 ∧ NoWrap m0.regs.X2.toBitVec 31776 := by
+  let env := Env.ofMachine m0 [(m0.regs.X2.toBitVec, 31632)]
+  have hr : Mapped m0.dmem m0.regs.X2.toBitVec 31632 ∧ NoWrap m0.regs.X2.toBitVec 31632 := by
     have hm := he.1
     have hn := he.2
     change NativeRustcVm.Mapped m0.dmem m0.regs.X2.toBitVec NativeRustcVm.Tables.tableEvalsBytes at hm
@@ -133,10 +133,10 @@ theorem keccakPhase_spec (hp : Placed code k)
     match_ofMachine ⟨rfl, fun h ↦ absurd h (by decide), trivial⟩ rfl
       ⟨by show m0.regs.X2.toBitVec = m0.regs.X2.toBitVec + BitVec.ofInt 64 0
           exact (BitVec.add_zero _).symm, trivial⟩ trivial trivial trivial
-  have lp : env.load 0 26480 8 = BitVec.ofNat 64 point.size := load_word hpn'
-  have lv : env.load 0 27208 8 = BitVec.ofNat 64 values.size := load_word hvn'
+  have lp : env.load 0 26360 8 = BitVec.ofNat 64 point.size := load_word hpn'
+  have lv : env.load 0 27088 8 = BitVec.ofNat 64 values.size := load_word hvn'
   have hpl : (BitVec.ofNat 64 point.size).ult 31#64 = true := size_bits (cap := 30) hp30 (by decide)
-  have hvl : (BitVec.ofNat 64 values.size).ult 191#64 = true := size_bits (cap := 190) hvCap (by decide)
+  have hvl : (BitVec.ofNat 64 values.size).ult 190#64 = true := size_bits (cap := 189) hvCap (by decide)
   refine exec_then (b0_in_code.trans hp.1 (by simp [b0])) run_b0 hwf hm0 fun st hm hpc ↦ ?_
   have hd : st.data.dmem = m0.dmem := hm.dmem_eq hwf rfl
   have hs : Saved m0 st.data := Match.saved hm0 hm hwf rfl rfl
@@ -165,7 +165,7 @@ theorem keccakPhase_spec (hp : Placed code k)
       hm.regs .X5 _ rfl]
     sym_simp
     rw [lv, ite_eq_left hvl, BitVec.toNat_ofNat]
-    exact Nat.mod_eq_of_lt (by change values.size ≤ 190 at hvCap; omega)
+    exact Nat.mod_eq_of_lt (by change values.size ≤ 189 at hvCap; omega)
   have x6 : st.data.regs.X6 = m0.regs.X3 := UInt64.toBitVec_inj.mp (hm.regs .X6 _ rfl)
   have x7 : st.data.regs.X7 = m0.regs.X4 := UInt64.toBitVec_inj.mp (hm.regs .X7 _ rfl)
   have hpre' : VerifyKeccakPre a s point values st.data := by

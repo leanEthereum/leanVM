@@ -26,8 +26,8 @@ omit [Host] in
 theorem formScratchTerms [Labels] (h : Pre L rows bl Fm SL m0) {f : FormW}
     (hf : f.size ≤ formCap) : InOk m0 (off m0.regs.X2.toBitVec 8) (termBytes * f.size) N := by
   have hw : 8 + termBytes * f.size ≤ formBufBytes := by
-    change 8 + 32 * f.size ≤ 20360
-    change f.size ≤ 636 at hf
+    change 8 + 32 * f.size ≤ 20296
+    change f.size ≤ 634 at hf
     omega
   exact InOk.sub ((h.outputOk (m0.regs.X2.toBitVec, formBufBytes) (by simp [written])).1)
     hw (by change 8 < formBufBytes; decide)
@@ -55,12 +55,12 @@ theorem tableAddForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     {j : Nat} (hj : j < bl.length) {m : MachineData}
     (hst : St m0 (TV SL m0 L rows bl Fm j) tableOwner m)
     (hg : FormBufAt m.dmem m0.regs.X2.toBitVec (gf m0 (BA L rows bl) j))
-    (hsel : NativeRustcVm.EWAt m.dmem (frameWord m0 637) (tsl SL m0 j))
+    (hsel : NativeRustcVm.EWAt m.dmem (frameWord m0 635) (tsl SL m0 j))
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm j).1)
     {R : MachineState → Prop}
     (cont : ∀ m', St m0 (TV SL m0 L rows bl Fm j) tablePadReady m' →
       FormBufAt m'.dmem m0.regs.X2.toBitVec (gf m0 (BA L rows bl) j) →
-      NativeRustcVm.EWAt m'.dmem (frameWord m0 637) (tsl SL m0 j) →
+      NativeRustcVm.EWAt m'.dmem (frameWord m0 635) (tsl SL m0 j) →
       FormsAt m'.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm (j + 1)).1 →
       Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b29Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b28Offset)⟩ := by
@@ -107,10 +107,10 @@ theorem tableAddForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hlen : (Sym.load 2 0 8).eval env = f.size.toUInt64.toBitVec := by
     rw [load_rk (m := m) (b := b) (n := 8) rfl, NativeRustcVm.addr_add_zero,
       NativeRustcVm.wordOf_of_wordAt hg.len]
-  have hcap : f.size ≤ 636 := hg.len_le
+  have hcap : f.size ≤ 634 := hg.len_le
   have hlenNat : f.size.toUInt64.toNat = f.size :=
     UInt64.toNat_ofNat_of_lt' (by change f.size < 2 ^ 64; omega)
-  have hcond : (SBool.cmp .ult .W64 (.load 2 0 8) (.lit 637)).eval env = true := by
+  have hcond : (SBool.cmp .ult .W64 (.load 2 0 8) (.lit 635)).eval env = true := by
     rw [cmp_ult_lit env hlen (by decide), hlenNat, decide_eq_true_eq]
     omega
   have htab (c : Nat) (hc : c < 4) : (tableLookup c).eval env = (tableWord o c).toBitVec := by
@@ -136,12 +136,12 @@ theorem tableAddForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       ⟨hs'.fr, Holds.sub hs'.hd (by decide)⟩
     have hp0 : st.data.regs.X0.toBitVec = off m0.regs.X1.toBitVec (slotOff m0 o) := by
       rw [show st.data.regs.X0 = st.data.regs.getXReg .X0 from rfl, hm'.regs .X0 _ rfl]
-      change BinOp.apply .add .W64 (BinOp.apply .mul .W64 ((Sym.reg .X21).eval env) 61080#64)
+      change BinOp.apply .add .W64 (BinOp.apply .mul .W64 ((Sym.reg .X21).eval env) 60888#64)
         ((Sym.load 0 72 8).eval env) = _
       rw [howner, Holds.evc hh (i := 22) (by decide)]
-      change BinOp.apply .add .W64 (BinOp.apply .mul .W64 (BitVec.ofNat 64 o) 61080#64)
-        ((m0.regs.X3 * 20360 + m0.regs.X1).toBitVec) = _
-      rw [UInt64.toBitVec_add, UInt64.toBitVec_mul, show (20360 : UInt64).toBitVec = 20360#64 by decide]
+      change BinOp.apply .add .W64 (BinOp.apply .mul .W64 (BitVec.ofNat 64 o) 60888#64)
+        ((m0.regs.X3 * 20296 + m0.regs.X1).toBitVec) = _
+      rw [UInt64.toBitVec_add, UInt64.toBitVec_mul, show (20296 : UInt64).toBitVec = 20296#64 by decide]
       simpa only [BinOp.apply, low_W64, ext_W64, off, slotOff] using
         slot_addr (a := m0.regs.X1.toBitVec) (x2 := m0.regs.X3.toBitVec)
           (o := o) (s := m0.regs.X3.toNat) rfl
@@ -152,18 +152,18 @@ theorem tableAddForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     have hp2 : st.data.regs.X2.toNat = f.size := by
       change (st.data.regs.getXReg .X2).toBitVec.toNat = _
       rw [hm'.regs .X2 _ rfl, tableEvalIte hcond, hlen, UInt64.toNat_toBitVec, hlenNat]
-    have hp3 : st.data.regs.X3.toBitVec = frameWord m0 637 := hm'.regs .X3 _ rfl
+    have hp3 : st.data.regs.X3.toBitVec = frameWord m0 635 := hm'.regs .X3 _ rfl
     have hG' := forms_wrOk h (.inl rfl) hm' hwf (by decide) hG
     have hg' : FormBufAt st.data.dmem b f := by
       refine NativeRustcVm.Tables.FormBufAt.of_same hg (Same.of_sameOutside
         (frameworkWrites h.stack hm' hwf (by decide)) fun _ hi ↦
           not_inRange_of_apart hs.1.2 hs.1.1.2 (Bus.stack_noWrap h.stack) hi)
     have hsel' := EWAt.of_same hsel
-      (same_block (F_le h) hm' hwf (o := 637) (n := 24) (by decide) (by decide)) le_rfl
+      (same_block (F_le h) hm' hwf (o := 635) (n := 24) (by decide) (by decide)) le_rfl
     rw [show k + b28Offset + b28.length = k + b29Offset by rw [Nat.add_assoc, b28_next]] at pc
     have hd := slot_ok h hol
     have ht := formScratchTerms h hg.len_le
-    have hmaps := frame_operand h stc.fr (o := 637) (n := 24) (by decide) (by decide) le_as
+    have hmaps := frame_operand h stc.fr (o := 635) (n := 24) (by decide) (by decide) le_as
     have hforms : InOk m0 m0.regs.X1.toBitVec formsBytes N :=
       (h.outputOk (m0.regs.X1.toBitVec, formsBytes) (by simp [written])).1
     have hfa : Apart m0.regs.X1.toBitVec formsBytes b formBufBytes :=
@@ -177,14 +177,14 @@ theorem tableAddForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       exact NativeRustcVm.toNat_add_ofNat (by omega)
     have hbt : (off b 8).toNat = b.toNat + 8 := by
       have hn := hs.1.1.2
-      change b.toNat + 20360 ≤ 2 ^ 64 at hn
+      change b.toNat + 20296 ≤ 2 ^ 64 at hn
       exact NativeRustcVm.toNat_add_ofNat (by omega)
     have hat : Apart (off m0.regs.X1.toBitVec (slotOff m0 o)) formBufBytes (off b 8) (termBytes * f.size) := by
       apply NativeRustcVm.Apart.mono hfa
       · rw [hfo]; omega
       · rw [hfo]; omega
       · rw [hbt]; omega
-      · rw [hbt]; change b.toNat + 8 + 32 * f.size ≤ b.toNat + 20360; omega
+      · rw [hbt]; change b.toNat + 8 + 32 * f.size ≤ b.toNat + 20296; omega
     obtain ⟨hsz, hrow⟩ := sta_shape h j
     have hi : o < (sta SL m0 (BA L rows bl) Fm j).1.size := by omega
     have hj' : m0.regs.X3.toNat < (sta SL m0 (BA L rows bl) Fm j).1[o].size := by
@@ -203,7 +203,7 @@ theorem tableAddForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       have hkeep := same_call stc.fr.sp (le_as.trans (N_le h)) (outs_frame h)
         (lo := 0) (n' := 0) (NativeRustcVm.SameOutside.mono hc fun _ hq ↦
           hq.elim (fun hq ↦ .inr (.inr (slot_out h hol hq))) .inl)
-        (o := 637) (n := 24) (by decide) (by decide) (.inr (by decide))
+        (o := 635) (n := 24) (by decide) (by decide) (.inr (by decide))
       exact cont m' ⟨hf.fr, Holds.cons hf.hd htag⟩ hg''
         (EWAt.of_same hsel' hkeep le_rfl) hG''
 

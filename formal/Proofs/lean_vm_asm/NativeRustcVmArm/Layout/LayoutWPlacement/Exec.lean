@@ -9,7 +9,7 @@ public meta import NativeRustcVmArm.Layout.Common
 # `LayoutW::placement`'s block, run by the symbolic executor
 
 From `entryS`: region 0 the layout's first `272` bytes from `x0`, the `PlacementAt` of `QKECCAK` at
-their offset `637`. `b0` returns the variable count and the index, or zeros when `present` is `0`.
+their offset `635`. `b0` returns the variable count and the index, or zeros when `present` is `0`.
 -/
 
 namespace NativeRustcVmArm.Layout.LayoutWPlacement
