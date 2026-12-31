@@ -113,15 +113,15 @@ The table has $191$ columns: $164$ are virtual (none has a block of its own in t
 Virtual columns:
 
 \begin{itemize}
-\item the $64$ output words $\kout{w}$: the $25$ output lanes $\kout{\ell}=\kob{8\ell}{8\ell+8}$; the $34$ \emph{chunks} $\kout{25+i}=\kob{2+4i}{\min(6+4i,136)}$, $i<34$; the five \emph{heads} $\kout{59+j}=\kob{g_j}{g_j+2}$, $(g_0,\dots,g_4)=(0,8,16,18,32)$;
-\item the $100$ input words $\kinw{v}$, made of bits of $\qkeccak$ (\S\ref{keccak:segments}): the $23$ flags, $\kinw{k}$ being bit $k$ of $F$; the $34$ chunks $\kinw{23+i}=\kib{2+4i}{\min(6+4i,136)}$, $i<34$; the four heads $\kinw{57+j}=\kib{h_j}{h_j+2}$, $(h_0,h_1,h_2,h_3)=(0,8,16,32)$; the $25$ input lanes $\kin{\ell}=\kib{8\ell}{8\ell+8}$; then $\pc$, $\fp$, the flag word $F$ and the eleven offsets $o_0,\dots,o_8$, $o_{\mathit{cap}}$, $o_{\mathit{out}}$.
+\item the $64$ output words $\kout{w}$: the $25$ output lanes $\kout{\ell}=\kob{8\ell}{8\ell+8}$; the $34$ \emph{chunks} $\kout{25+i}=\kob{2+4i}{\min(6+4i,136)}$, $i<34$; the four \emph{heads} $\kout{59+j}=\kob{h_j}{h_j+2}$, $(h_0,h_1,h_2,h_3)=(0,8,16,32)$; the \emph{tail} $\kout{63}=\kob{18}{20}$;
+\item the $100$ input words $\kinw{v}$, made of bits of $\qkeccak$ (\S\ref{keccak:segments}): the $23$ flags, $\kinw{k}$ being bit $k$ of $F$; the same chunks and heads of the input, $\kinw{23+i}$ for $i<34$ and $\kinw{57+j}$ for $j<4$; the $25$ input lanes $\kin{\ell}=\kib{8\ell}{8\ell+8}$; then $\pc$, $\fp$, the flag word $F$ and the eleven offsets $o_0,\dots,o_8$, $o_{\mathit{cap}}$, $o_{\mathit{out}}$.
 \end{itemize}
 
 Committed columns: the $27$ counts, $r_c$ for message word $c<9$, $r_{9+k}$ for capacity word $k<4$, $r_{13+k}$ for written word $k<13$, then $r_{\mathrm{bc}}$.
 
 (The middle state of the GKR for Keccak, after $12$ rounds, $\kmid{\ell}$, is also committed, see Annex~\ref{annex:keccak}).
 
-\paragraph{Limbs.} A word that \texttt{KECCAK} reads or writes (\S\ref{sec:vm}) holds $[a,b)$ of its state: $a$ is the number of bytes that the words before it hold, and $b-a$ its own. Its limb $i<3$ is the state's bytes $[a+8i,\,\min(a+8i+8,b))$, zero when $a+8i\ge b$. Every nonzero limb is a lane, a chunk, a head, or the sum of two of them, the second times $x^{8n}$ when the first is $n$ bytes. A $20$-byte word of the head or packed layouts starts at a byte that is $2$ modulo $4$, so each of its limbs is one or two chunks: $\kib{42}{50}=\kib{42}{46}+x^{32}\,\kib{46}{50}$. A head completes a limb that starts or ends at another byte: $\kob{16}{20}=\kob{16}{18}+x^{16}\,\kob{18}{20}$.
+\paragraph{Limbs.} A word that \texttt{KECCAK} reads or writes (\S\ref{sec:vm}) holds $[a,b)$ of its state: $a$ is the number of bytes that the words before it hold, and $b-a$ its own. Its limb $i<3$ is the state's bytes $[a+8i,\,\min(a+8i+8,b))$, zero when $a+8i\ge b$. Every nonzero limb is a lane, a chunk, a head, the tail, or the sum of two of them, the second times $x^{8n}$ when the first is $n$ bytes. A $20$-byte word of the head or packed layouts starts at a byte that is $2$ modulo $4$, so each of its limbs is one or two chunks: $\kib{42}{50}=\kib{42}{46}+x^{32}\,\kib{46}{50}$. A head or the tail completes a limb that starts or ends at another byte: $\kob{16}{20}=\kob{16}{18}+x^{16}\,\kob{18}{20}$.
 
 \paragraph{Words read.} For a layout $L$, let $m^{L}_{c,i}$ be limb $i$ of message word $c$ in $L$, on the input state. The row reads limb $i$ of message word $c$ as
 \[
