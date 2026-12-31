@@ -139,7 +139,7 @@ def mCalls (σ : Val) (m : MainIn) : List Call :=
         decide (σ (.n (val% «main» "s59#1")) ≠ 0)⟩,
       ⟨fn_idx% «main_loop6», [.n (val% «main» "pin#2"), .n (val% «main» "pc_slots_g"), .n (val% «main» "pc_table")], [],
         decide (σ (.n (val% «main» "pin#1")) ≠ 0)⟩] ++
-    (if m.nd = 1 then [(⟨fn_idx% «da_verify», [.n (val% «main» "root_0~4")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")], true⟩ : Call)] else []) ++
+    (if m.nd = 1 then [(⟨fn_idx% «da_verify», [.n (val% «main» "root_0~4")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "root_2"), .n (val% «main» "z")], true⟩ : Call)] else []) ++
     [(⟨fn_idx% «main_loop7», [.n (val% «main» "s69#2"), .n (val% «main» "meta[9]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "pc_table"), .n (val% «main» "pc_slots_g"), .n (val% «main» "child_carried"), .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi")], [],
         decide (σ (.n (val% «main» "s69#1")) ≠ 0)⟩ : Call),
       ⟨fn_idx% «main_loop8», [.n (val% «main» "s71#2"), .n (val% «main» "meta[9]"), .n (val% «main» "child_pi"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], [], decide (σ (.n (val% «main» "s69#1")) ≠ 0)⟩] ++

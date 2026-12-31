@@ -3,6 +3,9 @@ module
 public import LeanVM.Guest.DecodeR.Read
 import LeanVM.ToMathlib.List
 import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«da_verify_blob_loop0»
+import LeanVM.Guest.Data.ValNames.«da_verify_blob»
+import LeanVM.Guest.Data.ValNames.«da_verify_loop0»
 import LeanVM.Guest.Data.ValNames.da_verify
 import LeanVM.Guest.Data.ValNames.aggregate_claims
 public import LeanVM.Guest.Sites.Cells
@@ -220,19 +223,20 @@ section Da
 
 open LeanVM.Guest.Fast
 
-/-- `da_verify`'s words and its callees': key `k < 11`. -/
+/-- `da_verify`'s words and its callees': key `k < 12`. -/
 theorem daWords_head :
     siteAt cellTabs.daWords 0 = cellOf (fn_idx% da_verify) (val% «da_verify» "n_blob_g") ∧
     siteAt cellTabs.daWords 1 = cellOf (fn_idx% da_verify) (val% «da_verify» "weights") ∧
     siteAt cellTabs.daWords 2 = cellOf (fn_idx% da_verify) (val% «da_verify» "roots") ∧
-    siteAt cellTabs.daWords 3 = cellOf (fn_idx% da_verify) 8 ∧
-    siteAt cellTabs.daWords 4 = cellOf (fn_idx% da_verify_loop0) 4 ∧
-    siteAt cellTabs.daWords 5 = cellOf (fn_idx% da_verify_loop0) 5 ∧
-    siteAt cellTabs.daWords 6 = cellOf (fn_idx% da_verify_blob) 1 ∧
-    siteAt cellTabs.daWords 7 = cellOf (fn_idx% da_verify_blob_loop0) 4 ∧
-    siteAt cellTabs.daWords 8 = cellOf (fn_idx% da_verify_blob_loop0) 5 ∧
-    siteAt cellTabs.daWords 9 = cellOf (fn_idx% da_verify_blob_loop0) 6 ∧
-    siteAt cellTabs.daWords 10 = cellOf (fn_idx% da_verify_blob_loop0) 7 :=
+    siteAt cellTabs.daWords 3 = cellOf (fn_idx% da_verify_loop0) (val% «da_verify_loop0» "b0") ∧
+    siteAt cellTabs.daWords 4 = cellOf (fn_idx% da_verify_loop0) (val% «da_verify_loop0» "b1") ∧
+    siteAt cellTabs.daWords 5 = cellOf (fn_idx% da_verify_loop0) (val% «da_verify_loop0» "b2") ∧
+    siteAt cellTabs.daWords 6 = cellOf (fn_idx% da_verify_blob) (val% «da_verify_blob» "base") ∧
+    siteAt cellTabs.daWords 7 = cellOf (fn_idx% da_verify_blob_loop0) (val% «da_verify_blob_loop0» "d0~4") ∧
+    siteAt cellTabs.daWords 8 = cellOf (fn_idx% da_verify_blob_loop0) (val% «da_verify_blob_loop0» "d0") ∧
+    siteAt cellTabs.daWords 9 = cellOf (fn_idx% da_verify_blob_loop0) (val% «da_verify_blob_loop0» "d1") ∧
+    siteAt cellTabs.daWords 10 = cellOf (fn_idx% da_verify_blob_loop0) (val% «da_verify_blob_loop0» "d2") ∧
+    siteAt cellTabs.daWords 11 = cellOf (fn_idx% da_verify_blob_loop0) (val% «da_verify_blob_loop0» "s") :=
   ⟨siteAt_pts (daWords_ok conts) (k := 0) (by simp),
     siteAt_pts (daWords_ok conts) (k := 1) (by simp),
     siteAt_pts (daWords_ok conts) (k := 2) (by simp),
@@ -243,11 +247,12 @@ theorem daWords_head :
     siteAt_pts (daWords_ok conts) (k := 7) (by simp),
     siteAt_pts (daWords_ok conts) (k := 8) (by simp),
     siteAt_pts (daWords_ok conts) (k := 9) (by simp),
-    siteAt_pts (daWords_ok conts) (k := 10) (by simp)⟩
+    siteAt_pts (daWords_ok conts) (k := 10) (by simp),
+    siteAt_pts (daWords_ok conts) (k := 11) (by simp)⟩
 
 /-- The cell check's symbol `j`. -/
 theorem daWords_sym {j : ℕ} (hj : j < 128) :
-    siteAt cellTabs.daWords (11 + j) = cellOf (fn_idx% da_verify_cell) (j + 1) := by
+    siteAt cellTabs.daWords (12 + j) = cellOf (fn_idx% da_verify_cell) (j + 1) := by
   refine (siteAt_pts (daWords_ok conts) (by simp; omega)).trans ?_
   simp only [getN_eq]
   rw [List.getD_append_right _ _ _ _ (by simp), List.getD_eq_getElem?_getD]

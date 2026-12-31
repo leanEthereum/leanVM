@@ -60,6 +60,10 @@ theorem flatDigest_c0_le (d : Digest256) (tail : List ℕ) :
     flatDigest.c0.price d tail + 500 + 600 * tail.length ≤ 600 * (flatDigest d tail).length := by
   rw [flatDigest.c0.price_eq]; simp only [flatDigest, List.length_cons]; dl_omega
 
+theorem flatRoot_c0_le (d : LeanPcs.Digest320) (tail : List ℕ) :
+    flatRoot.c0.price d tail + 500 + 600 * tail.length ≤ 600 * (flatRoot d tail).length := by
+  rw [flatRoot.c0.price_eq]; simp only [flatRoot, List.length_cons]; dl_omega
+
 /-- A key's and a message's bytes, `40` each. -/
 theorem flatXmssClaim_c0_le (c : LeanXmssClaim) (tail : List ℕ) :
     flatXmssClaim.c0.price c tail + 500 + 600 * tail.length ≤
@@ -328,14 +332,14 @@ theorem flatDaMatrix_c0_le (o : Option (DaClaim × Da.MatrixWitness)) (tail : Li
       600 * (flatDaMatrix o tail).length := by
   rcases o with _ | ⟨c, m⟩
   · rw [flatDaMatrix.c0.price_eq]; simp only [flatDaMatrix, List.length_cons]; dl_omega
-  · simp only [flatDaMatrix, flatDigest, flatE, List.length_cons] at hw
+  · simp only [flatDaMatrix, flatRoot, flatE, List.length_cons] at hw
     obtain ⟨h1, h2⟩ := flatRows_c0_le m.rows tail (by omega)
     have h3 := flatE_c0_le c.membershipChallenge (m.rows.length :: flatRows m.rows tail)
-    have h4 := flatDigest_c0_le c.daRoot
+    have h4 := flatRoot_c0_le c.daRoot
       (flatE c.membershipChallenge (m.rows.length :: flatRows m.rows tail))
     have l1 := length_c0_le m.rows (by omega)
     rw [flatDaMatrix.c0.price_eq]
-    simp only [flatDaMatrix, flatDigest, flatE, List.length_cons] at h3 h4 ⊢
+    simp only [flatDaMatrix, flatRoot, flatE, List.length_cons] at h3 h4 ⊢
     dl_omega
 
 theorem flatWitness_c0_le (w : NodeWitness) (tail : List ℕ)

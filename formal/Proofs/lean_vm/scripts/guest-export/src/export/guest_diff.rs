@@ -550,7 +550,7 @@ fn refusals(
         InvalidInput("a node with blobs publishes their root"),
     );
     let elsewhere = AggregateClaims {
-        da_commitment: Some([7; 32]),
+        da_commitment: Some([7; 40]),
         ..none.clone()
     };
     refused(

@@ -184,6 +184,18 @@ theorem readsAt_unique {rd : K → Option E} {p : E} {xs ys : List E} (h1 : Read
     (h2 : ReadsAt rd p ys) (hl : xs.length = ys.length) : xs = ys :=
   List.ext_getElem hl fun k hk hk' ↦ loadHolds_unique (h1 k hk) (h2 k hk')
 
+/-- Three words at a pointer. -/
+theorem readsAt_three {rd : Reader} {p a b c : E} :
+    ReadsAt rd p [a, b, c] ↔ LoadHolds rd p 0 a ∧ LoadHolds rd p 1 b ∧ LoadHolds rd p 2 c := by
+  constructor
+  · intro h
+    exact ⟨h 0 (by simp), h 1 (by simp), h 2 (by simp)⟩
+  · rintro ⟨h0, h1, h2⟩ k hk
+    match k, hk with
+    | 0, _ => exact h0
+    | 1, _ => exact h1
+    | 2, _ => exact h2
+
 /-- Blocks without a return, one per index below `n`, hold exactly when each does. -/
 theorem holdsList_range_flatten {C : CallRel} {rd : Reader} {σ : Val} (n : ℕ)
     (blk : ℕ → List Stmt) (h : ∀ i, Stmt.noRetList (blk i) = true) (next : Prop)

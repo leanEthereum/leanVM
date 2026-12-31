@@ -113,7 +113,7 @@ def deployed_value(W, name):
     """`dlK`: the tree over the blob roots' words per row of the padded matrix; `dvC`: its frame, `da_padding`'s,
     `da_vector`'s and `da_weights`' words, the blob loop's phantom, `da_pad`'s and its loop's phantom (its frame when
     it does not run); `dvS`: per blob, the blob loop's iteration past the padding loop's; `dvP`: per row of the
-    padded matrix, the roots (`4`), the padding loop and the tree: each static loop's iteration at `SKt`, its run's
+    padded matrix, the roots (`6`), the padding loop and the tree: each static loop's iteration at `SKt`, its run's
     phantom in the constant."""
     L = W.L
     lp, pad = L('da_verify_loop0'), L('da_pad_loop0')
@@ -126,7 +126,7 @@ def deployed_value(W, name):
     if name == 'dvS':
         return max(0, W.SKt(lp) - W.SKt(pad))
     if name == 'dvP':
-        return 4 + W.SKt(pad) + W.v('dlK')
+        return 6 + W.SKt(pad) + W.v('dlK')
     return None
 
 

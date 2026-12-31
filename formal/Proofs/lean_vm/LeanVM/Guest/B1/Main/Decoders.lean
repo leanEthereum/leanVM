@@ -122,7 +122,7 @@ noncomputable def decWit (σ : Val) (rd : Reader)
     leanPcsClaims := rawLeanPcsClaims rd σ wP
     daMatrix := if nDirect σ = 1 then
       some (dvClaim σ, wD [tabsW σ]
-        [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z"))])
+        [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "root_2")), σ (.n (val% «main» "z"))])
       else none
     batchingHints := wA [σ (.n (val% «main» "meta[9]")), σ (.n (val% «main» "child_pi")),
       σ (.n (val% «main» "child_fresh")), σ (.n (val% «main» "child_carried")),

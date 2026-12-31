@@ -287,11 +287,11 @@ theorem assemble_complete {request : Request} (h : request.Valid) :
     unfold DaDigestHeld
     cases hb : request.blobs with
     | some matrix =>
-      have hroot' : request.claims.daCommitment = some (bytesOfDigest matrix.commitment) := by
+      have hroot' : request.claims.daCommitment = some (bytesOfRoot matrix.commitment) := by
         simpa [Request.daRoots, hb] using hroot
       simp only [Option.map_some]
       refine ⟨?_, h.blobs matrix (by simp [hb])⟩
-      simp only [AggregateClaims.nodeClaims, hroot', digestOfBytes_bytesOfDigest]
+      simp only [AggregateClaims.nodeClaims, hroot', digestOfBytes_bytesOfRoot]
     | none =>
       simp only [Option.map_none]
       have hroot' := hroot

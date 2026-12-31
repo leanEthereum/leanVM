@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Digest.Lists
 
-  Straight-line `KECCAK` chains over loaded cells, checked by evaluation.
+  Straight-line bodies, their loads, and runs of functions found by index.
 -/
 
 module
@@ -11,11 +11,10 @@ import LeanVM.Guest.CoreIds
 public import LeanVM.Guest.CoreData
 
 /-!
-# Chains over loaded cells
+# Straight-line bodies
 
-A straight-line body (`splitBody`: atoms, then a `ret`) that loads its message cells through a
-pointer, hashes them by a padded chain (`ChainSpec.check`) and returns copies of the digest's cells:
-the checks of such a body. `find_of_idx`: function `j` (from `0`) found at its index `j + 1`;
+A straight-line body (`splitBody`: atoms, then a `ret`) and the loads among its atoms
+(`isLoadAt`, `load_sound`). `find_of_idx`: function `j` (from `0`) found at its index `j + 1`;
 `find_run`: a run of them.
 -/
 
@@ -53,13 +52,6 @@ theorem splitBody_eq : ∀ {body : List Stmt} {as : List Atom} {vs : List V},
   | .ret _ :: _ :: _, _, _, h | .ite .. :: _, _, _, h | .match_ .. :: _, _, _, h
   | .call .. :: _, _, _, h | .callIf .. :: _, _, _, h | .dispatch .. :: _, _, _, h => by
     simp [splitBody] at h
-
-/-- The blocks of the `KECCAK` atoms of a list, in order: read and written values. -/
-noncomputable def keccakBlocks (atoms : List Atom) : List (List V × List V) :=
-  List.rec (motive := fun _ => List (List V × List V)) []
-    (fun a _ r => match a with
-      | .keccak i o _ => (i, o) :: r
-      | _ => r) atoms
 
 /-! ## Loads -/
 

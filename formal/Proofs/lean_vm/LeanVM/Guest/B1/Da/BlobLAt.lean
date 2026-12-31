@@ -24,8 +24,8 @@ import LeanVM.Guest.Memory.GuestWf
 /-!
 # The blob loop, within its bound
 
-`da_verify_loop0(x, g^r, w, roots)` (`blobLP`): blob `log x` (`da_verify_blob` on the weights `w`), its root's two
-cells at `roots·x²`, then the next counter `x·g` and the tail call while `x·g ≠ g^r`. On a layout holding the roots'
+`da_verify_loop0(x, g^r, w, roots)` (`blobLP`): blob `log x` (`da_verify_blob` on the weights `w`), its root's three
+cells at `roots·x³`, then the next counter `x·g` and the tail call while `x·g ≠ g^r`. On a layout holding the roots'
 tree at `g^bT` (`rootsCells r L syms`):
 
 * `blobLNH i r Tb Tt`: an iteration's honest shape at the counter `g^i`, its blob by a tree of `Tb`, its tail call
@@ -36,7 +36,7 @@ tree at `g^bT` (`rootsCells r L syms`):
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
@@ -62,7 +62,8 @@ theorem blobL_loop : coreProgram.loop fn_idx% «da_verify_loop0» = true := by
 
 /-- An iteration's calls: the blob, then the tail call, taken unless `i + 1 = r`. -/
 def blobLCalls (i r : ℕ) : List Call :=
-  [⟨fn_idx% «da_verify_blob», [.n (val% «da_verify_loop0» "weights")], [.n (val% «da_verify_loop0» "b0"), .n (val% «da_verify_loop0» "b1")], true⟩] ++
+  [⟨fn_idx% «da_verify_blob», [.n (val% «da_verify_loop0» "weights")],
+    [.n (val% «da_verify_loop0» "b0"), .n (val% «da_verify_loop0» "b1"), .n (val% «da_verify_loop0» "b2")], true⟩] ++
     [⟨fn_idx% «da_verify_loop0», .n (val% «da_verify_loop0» "s5#4") :: (List.range 3).map fun k => V.n (k + (val% «da_verify_loop0» "bound")), [], decide (i + 1 ≠ r)⟩]
 
 /-- **An iteration's honest shape.** -/
@@ -81,7 +82,7 @@ variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 leaves. -/
 theorem blobL_stepAtTB {Bb Bt : ℕ} {Tb Tt : Tree → Prop} {r L i bw bT : ℕ} {syms : ℕ → ℕ → List E}
     {Lin : Layout} (hi : i + 1 ≤ r) (hrL : r ≤ 2 ^ L) (hL : L ≤ 10) (hTm : (bT, rootsCells r L syms) ∈ Lin)
-    (hblob : CompleteAtDTB fs cert 16 fn_idx% «da_verify_blob» Lin [gen ^ bw] (Returns (digestCells (blobLeaf r syms i)))
+    (hblob : CompleteAtDTB fs cert 16 fn_idx% «da_verify_blob» Lin [gen ^ bw] (Returns (digestOdd (blobLeaf r syms i)))
       Tb Bb)
     (htail : i + 1 < r → CompleteAtL fs cert 16 fn_idx% «da_verify_loop0» Lin
       [gen ^ (i + 1), gen ^ r, gen ^ bw, gen ^ bT] (Returns []) Tt (· ≤ Bt))
@@ -116,17 +117,16 @@ theorem blobL_stepAtTB {Bb Bt : ℕ} {Tb Tt : Tree → Prop} {r L i bw bT : ℕ}
   have ht := hRt rd hlow (memL_append.mpr ⟨hmt, hLin⟩)
   have hc := hRc rd hlow (memL_append.mpr ⟨hmc, hLin⟩)
   have hT := reads_of_memL hLin hTm
-  obtain ⟨hl1, hl2⟩ := roots_leaf (r := r) (L := L) (syms := syms) (i := i) (by omega)
-  have h0 : LoadHolds rd (gen ^ bT * (gen ^ i * gen ^ i)) 0 (digestHalves (blobLeaf r syms i)).1 := by
-    rw [← pow_add, loadHolds_mul_gen_pow]
-    exact loadHolds_of_reads hT (by rw [length_rootsCells]; omega) (by rw [show i + i + 0 = 2 * i by ring, hl1])
-  have h1 : LoadHolds rd (gen ^ bT * (gen ^ i * gen ^ i)) 1 (digestHalves (blobLeaf r syms i)).2 := by
-    rw [← pow_add, loadHolds_mul_gen_pow]
-    exact loadHolds_of_reads hT (by rw [length_rootsCells]; omega) (by rw [show i + i + 1 = 2 * i + 1 by ring, hl2])
+  have hslot : ∀ j < 3, LoadHolds rd (gen ^ bT * (gen ^ i * gen ^ i * gen ^ i)) j
+      ((digestOdd (blobLeaf r syms i)).getD j 0) := fun j hj => by
+    rw [← pow_add, ← pow_add, loadHolds_mul_gen_pow]
+    refine loadHolds_of_reads hT (by rw [length_rootsCells]; omega) ?_
+    rw [show i + i + i + j = 3 * i + j by ring, roots_leaf (by omega) hj]
   -- the path
-  set σ := Val.ofArgs [gen ^ i, gen ^ r, gen ^ bw, gen ^ bT, (digestHalves (blobLeaf r syms i)).1,
-    (digestHalves (blobLeaf r syms i)).2, gen ^ i * gen ^ i, gen ^ bT * (gen ^ i * gen ^ i), word 2 0,
-    gen ^ i * word 2 0, gen ^ i * word 2 0 + gen ^ r, word 2 0, gen ^ i * word 2 0] with hσ
+  set σ := Val.ofArgs [gen ^ i, gen ^ r, gen ^ bw, gen ^ bT, (digestOdd (blobLeaf r syms i)).getD 0 0,
+    (digestOdd (blobLeaf r syms i)).getD 1 0, (digestOdd (blobLeaf r syms i)).getD 2 0, gen ^ i * gen ^ i,
+    gen ^ i * gen ^ i * gen ^ i, gen ^ bT * (gen ^ i * gen ^ i * gen ^ i), word 2 0, gen ^ i * word 2 0,
+    gen ^ i * word 2 0 + gen ^ r, word 2 0, gen ^ i * word 2 0] with hσ
   have hw' := Main.walk_straight σ [] blobLP blobLP_straight
   rw [← blobL_body_split] at hw'
   obtain ⟨hpd, hpa, hpad, hpc⟩ := Main.straight_parts σ _ blobLP_straight
@@ -137,7 +137,8 @@ theorem blobL_stepAtTB {Bb Bt : ℕ} {Tb Tt : Tree → Prop} {r L i bw bT : ℕ}
     rw [h10]; exact gen_pow_add_ne (by omega) (by omega)
   have hcalls : calls (blobLP.flatMap (Main.slEvs σ)) = blobLCalls i r := by
     rw [hpc, show blobLP.filterMap Main.Stmt.callS =
-      [(none, fn_idx% «da_verify_blob», [.n (val% «da_verify_loop0» "weights")], [.n (val% «da_verify_loop0» "b0"), .n (val% «da_verify_loop0» "b1")]),
+      [(none, fn_idx% «da_verify_blob», [.n (val% «da_verify_loop0» "weights")],
+          [.n (val% «da_verify_loop0» "b0"), .n (val% «da_verify_loop0» "b1"), .n (val% «da_verify_loop0» "b2")]),
         (some (.n (val% «da_verify_loop0» "s5#2")), fn_idx% «da_verify_loop0», .n (val% «da_verify_loop0» "s5#4") :: (List.range 3).map fun k => V.n (k + (val% «da_verify_loop0» "bound")), [])] from rfl]
     simp only [List.map_cons, List.map_nil, Main.mkCall, htk, blobLCalls, List.cons_append, List.nil_append]
   have hal : allocs σ (blobLP.flatMap (Main.slEvs σ)) = [] := by
@@ -146,16 +147,17 @@ theorem blobL_stepAtTB {Bb Bt : ℕ} {Tb Tt : Tree → Prop} {r L i bw bT : ℕ}
     refine slEvs_holds fun s hs => ?_
     simp only [blobLP, blobLPre, stepAtC, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
       or_false] at hs
-    rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     all_goals simp only [SlOk, Atom.Holds, hσ, ofArgs_n, List.getD_cons_succ, List.getD_cons_zero]
-    exacts [h0, h1, by rw [word_gen, gen_pow_mul_gen]; exact gen_pow_add_isInK _ _]
+    exacts [hslot 0 (by omega), hslot 1 (by omega), hslot 2 (by omega),
+      by rw [word_gen, gen_pow_mul_gen]; exact gen_pow_add_isInK _ _]
   have hargs : (.n (val% «da_verify_loop0» "s5#4") :: (List.range 3).map fun k => V.n (k + (val% «da_verify_loop0» "bound"))).map σ =
       [gen ^ (i + 1), gen ^ r, gen ^ bw, gen ^ bT] := by
     show [gen ^ i * word 2 0, gen ^ r, gen ^ bw, gen ^ bT] = _
     rw [word_gen, gen_pow_mul_gen]
   have hpar : (fn% «da_verify_loop0»).params = (List.range 4).map V.n :=
-    params_of_shape dv_loops_shape.1.1 dv_loops_shape.1.2
-  have hreg' : ∀ {j : ℕ}, j < 4 * 2 ^ L → RegionL Lin (bT + j) := fun hj =>
+    Main.loopShapeF_params dv_loops_shape.1.1 dv_loops_shape.1.2
+  have hreg' : ∀ {j : ℕ}, j < 6 * 2 ^ L → RegionL Lin (bT + j) := fun hj =>
     regionL_of_mem hTm (by rw [length_rootsCells]; exact hj)
   have h := relAtInWT_of_walk_loop (P := coreProgram) (Ts := [Tb]) (Tt := Tt) (fs := fs)
     (cert := cert) (σ := σ) (rd := rd) (R := RegionL Lin) (D := RegionL []) (Dk := fun _ => False)
@@ -182,15 +184,13 @@ theorem blobL_stepAtTB {Bb Bt : ℕ} {Tb Tt : Tree → Prop} {r L i bw bT : ℕ}
     (fun j hj => Or.inl hj)
     (fun A hA => by
       rw [B1.loadAddrs_straight σ _ blobLP_straight,
-        show blobLP.filterMap B1.Stmt.loadS = [(.n (val% «da_verify_loop0» "slot"), 0), (.n (val% «da_verify_loop0» "slot"), 1)] from rfl] at hA
+        show blobLP.filterMap B1.Stmt.loadS = [(.n (val% «da_verify_loop0» "slot"), 0),
+          (.n (val% «da_verify_loop0» "slot"), 1), (.n (val% «da_verify_loop0» "slot"), 2)] from rfl] at hA
       simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hA
-      rcases hA with rfl | rfl
-      · refine ⟨bT + 2 * i, ?_, Or.inr (Or.inl (hreg' (by omega)))⟩
-        show (gen ^ bT * (gen ^ i * gen ^ i)).limb 0 * addressOfIndex 0 = _
-        rw [← pow_add, ← pow_add, limb0_gen_pow_mul]; ring_nf
-      · refine ⟨bT + (2 * i + 1), ?_, Or.inr (Or.inl (hreg' (by omega)))⟩
-        show (gen ^ bT * (gen ^ i * gen ^ i)).limb 0 * addressOfIndex 1 = _
-        rw [← pow_add, ← pow_add, limb0_gen_pow_mul]; ring_nf)
+      have hs : ∀ j, (gen ^ bT * (gen ^ i * gen ^ i * gen ^ i)).limb 0 * addressOfIndex j =
+          addressOfIndex (bT + (3 * i + j)) := fun j => by
+        rw [← pow_add, ← pow_add, ← pow_add, limb0_gen_pow_mul]; ring_nf
+      rcases hA with rfl | rfl | rfl <;> exact ⟨_, hs _, Or.inr (Or.inl (hreg' (by omega)))⟩)
     (fun j hj => by obtain ⟨q, hq, -⟩ := hj; simp at hq)
   have h' := relAtInCT_nodeHonest (Q := fun σ => σ (.n (val% «da_verify_loop0» "xi")) = gen ^ i)
     (cs := fun _ => blobLCalls i r) (bs := fun _ => []) (Ts := [Tb, Tt]) h find_blobL hw' rfl
@@ -204,7 +204,7 @@ theorem blobL_stepAtTB {Bb Bt : ℕ} {Tb Tt : Tree → Prop} {r L i bw bT : ℕ}
 theorem blobL_completeAtTB {Bb Kb : ℕ} {Tb : ℕ → Tree → Prop} {r L bw bT : ℕ} {syms : ℕ → ℕ → List E}
     {Lin : Layout} (hr1 : 1 ≤ r) (hrL : r ≤ 2 ^ L) (hL : L ≤ 10) (hTm : (bT, rootsCells r L syms) ∈ Lin)
     (hblob : ∀ i < r, CompleteAtDTB fs cert 16 fn_idx% «da_verify_blob» Lin [gen ^ bw]
-      (Returns (digestCells (blobLeaf r syms i))) (Tb i) Bb)
+      (Returns (digestOdd (blobLeaf r syms i))) (Tb i) Bb)
     (hK : fs fn_idx% «da_verify_loop0» + Bb ≤ Kb)
     (htk : fs (tailKey fn_idx% «da_verify_loop0») ≤ fs fn_idx% «da_verify_loop0») :
     CompleteAtDTB fs cert 16 fn_idx% «da_verify_loop0» Lin [1, gen ^ r, gen ^ bw, gen ^ bT] (Returns [])

@@ -25,6 +25,9 @@ public import LeanVM.Guest.B1.Da.LevelsTab
 public import LeanVM.Core.Memory.Size
 import LeanVM.Guest.B1.Da.PaddingComplete
 import LeanVM.Guest.Budget.Kids
+public import LeanVM.Guest.GuestConst
+-- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
+import LeanVM.Guest.Data.Consts
 
 /-!
 # Bounded helpers
@@ -129,7 +132,7 @@ structure DvStaticB (fs : FnId → ℕ) (SB SK : FnId → ℕ) : Prop where
     (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «da_pad_loop0» + fs fn_idx% «da_pad_loop0»)
   cell : TotalLeOn coreProgram fs fn_idx% «da_verify_blob_loop0» (fun a => a.getD 0 0 = 1)
     (fun _ => cellB fs SK)
-  blob : fs fn_idx% «da_verify_loop0» + (fs fn_idx% «da_verify_blob» + 641 +
+  blob : fs fn_idx% «da_verify_loop0» + (fs fn_idx% «da_verify_blob» + guest_const% DA_REGION +
     (cellB fs SK + SB fn_idx% «da_levels__L128_L7»)) ≤
       iterK fs SK fn_idx% «da_verify_loop0»
   off : ∀ b < 7, TotalLeOn coreProgram fs (offLoopName b) LoopPre

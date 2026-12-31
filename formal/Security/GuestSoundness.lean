@@ -27,13 +27,13 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 
 /-- **The matrix opens the DA claim `⟨root, z⟩`** (`da_verify`, `formal/Proofs/lean_vm/LeanVM/Guest/Program/`): `1` to
 `LeanDa.maxRows` codewords of `2^14` symbols commit to `root` (the commitment to the matrix they
-form, `LeanDa.commitCells`, over Keccak-f[1600]), and each is orthogonal to the dual codeword of
+form, `LeanDa.commitCells`, SHAKE256-320 over Keccak-f[1600]), and each is orthogonal to the dual codeword of
 `z`, `L(x) = ∏_j (1 + z^(2^j) Ŵ_j(x))` (`LeanDa.dualCodewordAt`, which the guest program builds
 from `z`: `da_vector`, `formal/Proofs/lean_vm/LeanVM/Guest/Program/`). Only where `z` is the root's membership challenge, as
 the deployed outer verifier derives it (`LeanDa.membershipChallenge`; no end statement here
 assumes it), is this LeanDA's membership test on the root's challenge; that such rows are then
 codewords is LeanDA's security, which no statement here states. -/
-def MatrixWitness.Opens (root : Digest256) (z : E) (witness : MatrixWitness) : Prop :=
+def MatrixWitness.Opens (root : LeanPcs.Digest320) (z : E) (witness : MatrixWitness) : Prop :=
   1 ≤ witness.rows.length ∧ witness.rows.length ≤ LeanDa.maxRows ∧
     (∀ row ∈ witness.rows, row.length = 2 ^ LeanDa.logM) ∧
     LeanDa.commitCells keccakF1600 (LeanDa.cellsOfRows witness.rows) = root ∧

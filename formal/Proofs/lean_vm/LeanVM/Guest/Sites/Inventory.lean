@@ -3,6 +3,9 @@ module
 public import LeanVM.Guest.Sites.Check
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«da_verify_blob_loop0»
+import LeanVM.Guest.Data.ValNames.«da_verify_blob»
+import LeanVM.Guest.Data.ValNames.«da_verify_loop0»
 import LeanVM.Guest.Data.ValNames.verify_sub
 import LeanVM.Guest.Data.ValNames.da_verify
 import LeanVM.Guest.Data.ValNames.aggregate_claims
@@ -89,10 +92,14 @@ def layerFrame : Site := line spLayerWordsList.length (fn_idx% sp_layer) (getN s
 def daWords : Site := ofList <|
   [(fn_idx% da_verify, val% «da_verify» "n_blob_g"),
     (fn_idx% da_verify, val% «da_verify» "weights"),
-    (fn_idx% da_verify, val% «da_verify» "roots"), (fn_idx% da_verify, 8),
-    (fn_idx% da_verify_loop0, 4), (fn_idx% da_verify_loop0, 5), (fn_idx% da_verify_blob, 1),
-    (fn_idx% da_verify_blob_loop0, 4), (fn_idx% da_verify_blob_loop0, 5),
-    (fn_idx% da_verify_blob_loop0, 6), (fn_idx% da_verify_blob_loop0, 7)] ++
+    (fn_idx% da_verify, val% «da_verify» "roots"),
+    (fn_idx% da_verify_loop0, val% «da_verify_loop0» "b0"), (fn_idx% da_verify_loop0, val% «da_verify_loop0» "b1"),
+    (fn_idx% da_verify_loop0, val% «da_verify_loop0» "b2"), (fn_idx% da_verify_blob, val% «da_verify_blob» "base"),
+    (fn_idx% da_verify_blob_loop0, val% «da_verify_blob_loop0» "d0~4"),
+    (fn_idx% da_verify_blob_loop0, val% «da_verify_blob_loop0» "d0"),
+    (fn_idx% da_verify_blob_loop0, val% «da_verify_blob_loop0» "d1"),
+    (fn_idx% da_verify_blob_loop0, val% «da_verify_blob_loop0» "d2"),
+    (fn_idx% da_verify_blob_loop0, val% «da_verify_blob_loop0» "s")] ++
     (List.range 128).map fun j ↦ (fn_idx% da_verify_cell, j + 1)
 
 /-- `aggregate_claims`' words (`aggHints`). -/

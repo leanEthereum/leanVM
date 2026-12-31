@@ -39,8 +39,8 @@ loop over the `2^L - r` padding blobs, `dl_rel` the levels, returning `daTree`'s
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory
-open LeanVM.Core.Value.Keccak LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen eOfNat)
 open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
 open LeanVM.Guest.B1 (CompleteAtDTB Kid KidD kidsAt outsL KidsDepBP OutsOk RegionsOk CallsMatch
@@ -82,23 +82,9 @@ theorem namedP_forall₂ {fs : FnId → ℕ} : ∀ (names : List FnId) (Bs : Lis
 variable {rd : Reader} {r L : ℕ} {syms : ℕ → ℕ → List E} {bT : ℕ}
 
 /-- The roots' tree's leaf words. -/
-theorem roots_leaf {i : ℕ} (hi : i < 2 ^ L) :
-    (rootsCells r L syms).getD (2 * i) 0 = (digestHalves (blobLeaf r syms i)).1 ∧
-      (rootsCells r L syms).getD (2 * i + 1) 0 = (digestHalves (blobLeaf r syms i)).2 := by
-  have hl := length_treeCells (length_rootLeaves r L syms)
-  have hp : (pairCells (rootLeaves r L syms)).length = 2 * 2 ^ L := by
-    rw [length_pairCells, length_rootLeaves]
-  have htree : treeCells (rootLeaves r L syms) L = pairCells (rootLeaves r L syms) ++
-      (List.range L).flatMap fun l => pairCells (treeLvl (rootLeaves r L syms) (l + 1)) := by
-    rw [treeCells, List.range_succ_eq_map, List.flatMap_cons, List.flatMap_map]
-    rfl
-  have hp1 := Nat.one_le_two_pow (n := L)
-  have e : ∀ j < 2 * 2 ^ L, (rootsCells r L syms).getD j 0 =
-      (pairCells (rootLeaves r L syms)).getD j 0 := by
-    intro j hj
-    rw [rootsCells, List.getD_append _ _ _ _ (by rw [hl]; omega), htree,
-      List.getD_append _ _ _ _ (by rw [hp]; exact hj)]
-  rw [e _ (by omega), e _ (by omega), (pairCells_getD _ i).1, (pairCells_getD _ i).2]
+theorem roots_leaf {i j : ℕ} (hi : i < 2 ^ L) (hj : j < 3) :
+    (rootsCells r L syms).getD (3 * i + j) 0 = (digestOdd (blobLeaf r syms i)).getD j 0 := by
+  rw [rootsCells, levelCells_leaf _ _ _ (by rw [length_rootLeaves]; exact hi) hj]
   simp [rootLeaves, hi]
 
 /-- **The padding blobs' roots** (`da_pad_loop0`). -/
@@ -107,25 +93,23 @@ theorem padL_rel (hrL : r < 2 ^ L) (hT : ReadsAt rd (gen ^ bT) (rootsCells r L s
   have := loopF_complete (rd := rd) find_padL dv_loops_shape.2.1.1 (N := gen ^ (2 ^ L - r))
     (rest := [gen ^ bT, gen ^ r]) (m := 2 ^ L - r) rfl (fun d hd => ?_) 0 (by omega)
   · rwa [pow_zero] at this
-  obtain ⟨hl1, hl2⟩ := roots_leaf (r := r) (L := L) (syms := syms) (i := r + d) (by omega)
-  have hpad : blobLeaf r syms (r + d) = daPadBlobDigest := by rw [blobLeaf, ite_neg' (by omega)]
-  rw [hpad] at hl1 hl2
-  have hp : gen ^ bT * (gen ^ r * gen ^ r) * (gen ^ d * gen ^ d) = gen ^ bT * gen ^ (2 * (r + d)) := by
+  have hpad : blobLeaf r syms (r + d) = daPadRoot := by rw [blobLeaf, ite_neg' (by omega)]
+  have hp : gen ^ bT * (gen ^ r * gen ^ r * gen ^ r) * (gen ^ d * gen ^ d * gen ^ d) =
+      gen ^ bT * gen ^ (3 * (r + d)) := by
     simp only [← pow_add]
     ring_nf
-  refine padL_block ?_ ?_
-  · rw [hp, loadHolds_mul_gen_pow]
-    exact loadHolds_of_reads hT (by rw [length_rootsCells]; omega) (by rw [Nat.add_zero, hl1])
-  · rw [hp, loadHolds_mul_gen_pow]
-    exact loadHolds_of_reads hT (by rw [length_rootsCells]; omega) hl2
+  refine padL_block fun j hj => ?_
+  rw [hp, loadHolds_mul_gen_pow]
+  refine loadHolds_of_reads hT (by rw [length_rootsCells]; omega) ?_
+  rw [roots_leaf (by omega) hj, hpad]
 
 /-- **The tree over the roots** returns `daTree`'s cells. -/
 theorem dl_rel (hL : L = guest_const% DA_LOG_MAX_ROWS) (hT : ReadsAt rd (gen ^ bT) (rootsCells r L syms)) :
-    coreProgram.Rel rd (daLevelsName L) [gen ^ bT] (digestCells (daTree r L syms)) := by
+    coreProgram.Rel rd (daLevelsName L) [gen ^ bT] (digestOdd (daTree r L syms)) := by
   rw [rootsCells, readsAt_append] at hT
   have hc := da_levels_complete L (Or.inl hL) rd (gen ^ bT) (rootLeaves r L syms) (length_rootLeaves r L syms)
-    (pairCells_digestHalves_limb2 _ _) (treeMem_of_reads (length_rootLeaves r L syms) hT.1)
-  rw [rootLeaves, cellRoot_mRoot] at hc
+    (treeMem_of_reads (length_rootLeaves r L syms) hT.1)
+  rw [rootLeaves, nodeRoot_mRoot] at hc
   exact hc
 
 /-! ## `da_pad` -/

@@ -2,8 +2,7 @@
   LeanVM.Guest.WithHash
 
   The guest's definitions with Keccak-256 a call or a function of its own, beside the permutation:
-  the batching's run with a hash `H` (the deployed hashes as LeanDA's bytes and the schemes' bits
-  are in `LeanVM.Guest.KeccakBytes`), and the batching's statement in the experiment with the two
+  the batching's run with a hash `H`, and the batching's statement in the experiment with the two
   calls (`LeanVM.Protocol.WithHash`). The statement's are over the permutation alone
   (`Security/GuestSoundness.lean`); `LeanVM.Guest.WithHashBridge` proves them these.
 -/
@@ -12,7 +11,7 @@ module
 
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.Batch.Bounded
-public import LeanVM.Guest.KeccakBytes
+public import Common.DigestBytes
 
 @[expose] public section
 
