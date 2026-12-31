@@ -29,7 +29,7 @@ def INV_GEN : Nat := LeanVM.Guest.Placeholders.INV_GEN
 
 /-! ## The field, GF(2^192) -/
 
-/-! Tower F192 = F64[Y]/(Y^3+Y+1). Y_TOWER embeds Y and Y_SQ embeds Y^2 for reassembling a word lo + mid*Y + top*Y^2, and Y_INV = Y^2 + 1 splits a word into its limbs once the low one is hinted. A KECCAK cell is a word whose top limb is zero, which the memory bus enforces for every cell a KECCAK reads or writes. COORD_BASIS is the coordinate basis e_i of F192 (which spans the WHOLE field, unlike the g-power basis GEN**i, which spans only F64): a value reconstructs as Σ b_i·COORD_BASIS[i] from its coordinate bits. -/
+/-! Tower F192 = F64[Y]/(Y^3+Y+1). Y_TOWER embeds Y and Y_SQ embeds Y^2 for reassembling a word lo + mid*Y + top*Y^2, and Y_INV = Y^2 + 1 splits a word into its limbs once the low one is hinted. A cell of 16 bytes is a word whose top limb is zero, which the memory bus enforces for every cell a KECCAK reads or writes in its even or odd layout. COORD_BASIS is the coordinate basis e_i of F192 (which spans the WHOLE field, unlike the g-power basis GEN**i, which spans only F64): a value reconstructs as Σ b_i·COORD_BASIS[i] from its coordinate bits. -/
 
 def FIELD_BITS : Nat := 192
 
@@ -225,7 +225,7 @@ def KECCAK_LANES : Nat := 25
 def KECCAK_Z_BITS : Nat := 6
 def KECCAK_LANE_BITS : Nat := 5
 
-/-! The output's words (verifier::keccak::output_words): its lanes, then value windows over lanes 0 to 2, each output window KECCAK_OWIN_* a word's run of a lane's bits [FROM, END), weighing x^z times SCALE on bit z. The input words (verifier::keccak::input_word_windows): the KECCAK_N_FLAGS flags, bits of q_keccak's slot KECCAK_FLAG_SLOT, then byte runs of slots and whole slots, the input windows KECCAK_IWIN_* grouped by their run and SCALE. -/
+/-! The output's words (verifier::keccak::output_words): its lanes, then byte runs of its rate, each output window KECCAK_OWIN_* a word's run of a lane's bits [FROM, END), weighing x^z times SCALE on bit z. The input words (verifier::keccak::input_word_windows): the KECCAK_N_FLAGS flags, bits of q_keccak's slot KECCAK_FLAG_SLOT, then byte runs of slots and whole slots, the input windows KECCAK_IWIN_* grouped by their run and SCALE. -/
 
 def KECCAK_OUT_WORDS : Nat := LeanVM.Guest.Placeholders.KECCAK_OUT_WORDS
 def KECCAK_IN_WORDS : Nat := LeanVM.Guest.Placeholders.KECCAK_IN_WORDS
@@ -438,7 +438,7 @@ def STMT_CELLS : Nat := STMT_DEFER_OFF + 3 * STMT_PAIRS + 2 * (DEFER_STMT_CELLS 
 
 /-! ## The hash -/
 
-/-! Every hash but leanPCS's and LeanDA's commitment's (SHAKE256-320, below) is Keccak-256 (primitives::hash::hash): a block is 136 bytes, eight and a half cells, one KECCAK, a block after the first XORed into the KECCAK_STATE-cell state its predecessor wrote, its rate cells then its capacity cells, and the last output's first two cells are the digest. A hash of runtime length carries its state through a heap run between loop frames, KECCAK_STATE cells a step (`claim_list_chain`). -/
+/-! Every hash but leanPCS's and LeanDA's commitment's (SHAKE256-320, below) is Keccak-256 (primitives::hash::hash): a block is 136 bytes, eight and a half cells, one KECCAK, a block after the first XORed into the KECCAK_STATE-cell state its predecessor wrote, its rate cells then its capacity cells, and the last output's first two cells are the digest (one word in a hash over values, below). A hash of runtime length carries its state through a heap run between loop frames, KECCAK_STATE cells a step (`claim_list_chain`). -/
 
 def KECCAK_STATE : Nat := LeanVM.Guest.Placeholders.KECCAK_STATE
 
@@ -483,7 +483,7 @@ def X32 : Nat := 2 ^ 32
 
 /-! ## WOTS+C (host-supplied) -/
 
-/-! leanXMSS's one-time keys: V chains of CHAIN_LENGTH positions, whose digits are dispatched DIGIT_GROUP at a time, a byte of the digest. The digest's first 20 bytes are placed in a slot. -/
+/-! leanXMSS's one-time keys: V chains of CHAIN_LENGTH positions, whose digits are dispatched DIGIT_GROUP at a time, a byte of the digest. The digest's first 20 bytes are one word. -/
 
 def W : Nat := LeanVM.Guest.Placeholders.W
 /-- `V`, named apart from the core IR's values (`LeanVM.Core.V`), which the guest's functions name -/
