@@ -42,6 +42,8 @@ inductive CaName where
   | run (j : ℕ)
   /-- Cell `j` the last block writes. -/
   | out (j : ℕ)
+  /-- The halves of the cells two blocks share: cell `j` of them `half (2 j)` and `half (2 j + 1)`. -/
+  | half (j : ℕ)
   deriving DecidableEq
 
 instance : Coded CaName where
@@ -52,14 +54,15 @@ instance : Coded CaName where
     | .ent => 3
     | .base => 4
     | .lastg => 5
-    | .rc c => 8 * c + 7
-    | .off j => 8 * j + 8
-    | .ry j => 8 * j + 9
-    | .rt1 j => 8 * j + 10
-    | .rt2 j => 8 * j + 11
-    | .cell i => 8 * i + 12
-    | .run j => 8 * j + 13
-    | .out j => 8 * j + 14
+    | .rc c => 9 * c + 7
+    | .off j => 9 * j + 8
+    | .ry j => 9 * j + 9
+    | .rt1 j => 9 * j + 10
+    | .rt2 j => 9 * j + 11
+    | .cell i => 9 * i + 12
+    | .run j => 9 * j + 13
+    | .out j => 9 * j + 14
+    | .half j => 9 * j + 15
 
 /-- The record `chain · x^KECCAK_STATE`. -/
 def caSt : Tm CaName := .mul (.v .chain) ((Tm.v .x).powC keccakState)
@@ -85,7 +88,8 @@ def caMsg (n : ℕ) : List (Tm CaName) := (List.range n).map fun i => .v (.cell 
 stored in the next record. -/
 def caFrame (G nb : ℕ) : List (Cmd CaName) :=
   unroll 0 G (caClaim G) ++ recLoads .rc caSt 0 ++
-    chainC (recTms .rc) (fun j => .v (.run j)) (caMsg (claimCells * G)) nb false (recTms .out) ++
+    absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
+          (caMsg (claimCells * G)) nb (recTms .out) (.state .even) ++
     recLoads .out caSt keccakState
 
 /-- The next counter, `x · g`. -/
@@ -107,14 +111,14 @@ def CaFrameM (G nb : ℕ) (rd : Reader) (chain ent base lastg x : E) : Prop :=
   ∃ offs cells : List E, offs.length = G ∧ cells.length = claimCells * G ∧
     (∀ j < G, ChildClaimAt rd ent (base * x ^ G) lastg j (offs.getD j 0) cells) ∧
     ∃ init, RecAt rd (chain * x ^ keccakState) init ∧
-      ∃ out, ChainR init cells nb false out ∧ RecAt rd (chain * x ^ keccakState * gen ^ keccakState) out
+      ∃ out, ChainR init cells nb (.state .even) out ∧ RecAt rd (chain * x ^ keccakState * gen ^ keccakState) out
 
 /-- `CaFrameM` at the offsets `offs` and the cells `cells`. -/
 abbrev CaFrameAt (G nb : ℕ) (rd : Reader) (chain ent base lastg x : E) (offs cells : List E) : Prop :=
   offs.length = G ∧ cells.length = claimCells * G ∧
     (∀ j < G, ChildClaimAt rd ent (base * x ^ G) lastg j (offs.getD j 0) cells) ∧
     ∃ init, RecAt rd (chain * x ^ keccakState) init ∧
-      ∃ out, ChainR init cells nb false out ∧ RecAt rd (chain * x ^ keccakState * gen ^ keccakState) out
+      ∃ out, ChainR init cells nb (.state .even) out ∧ RecAt rd (chain * x ^ keccakState * gen ^ keccakState) out
 
 variable {rd : Reader} {C : CallRel}
 
@@ -149,13 +153,14 @@ private theorem caClaim_iff (ρ : CaName → E) {G : ℕ} (hG : 1 ≤ G) (j : �
 
 /-- A frame calls no function. -/
 theorem caFrame_callsOk (G nb : ℕ) : Cmd.CallsOk C rd (caFrame G nb) := by
-  simp only [caFrame, chainC, recLoads, Cmd.callsOk_append, Cmd.callsOk_unroll]
+  simp only [caFrame, recLoads, Cmd.callsOk_append, Cmd.callsOk_unroll, absorbCmds_callsOk]
   refine ⟨⟨⟨fun j _ _ => ?_, fun _ _ _ => ⟨trivial, trivial⟩⟩,
-    fun _ _ _ => ⟨trivial, trivial⟩⟩, fun _ _ _ => ⟨trivial, trivial⟩⟩
+    trivial⟩, fun _ _ _ => ⟨trivial, trivial⟩⟩
   simp only [caClaim, Cmd.callsOk_append, Cmd.callsOk_unroll]
   exact ⟨⟨trivial, trivial, trivial⟩, fun _ _ _ => ⟨trivial, trivial⟩⟩
 
 private theorem caFrame_fwd {ρ : CaName → E} {G nb : ℕ} (hG : 1 ≤ G)
+    (hB : 17 * nb ≤ 2 * (claimCells * G))
     (h : Cmd.SatList rd ρ (caFrame G nb)) :
     CaFrameM G nb rd (ρ .chain) (ρ .ent) (ρ .base) (ρ .lastg) (ρ .x) := by
   rw [caFrame, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append,
@@ -172,11 +177,12 @@ private theorem caFrame_fwd {ρ : CaName → E} {G nb : ℕ} (hG : 1 ≤ G)
       have : claimCells * (j + 1) ≤ claimCells * G := Nat.mul_le_mul_left _ hj
       rw [Nat.mul_succ] at this; omega
     simpa [List.getD_eq_getElem?_getD, hlt] using hc c hc4
-  · have := chainC_chainR hch
+  · have := absorbCmds_chainR (splitVars_of (by simpa [caMsg] using hB) (by simp [caMsg])) hch
     rwa [caMsg_eval] at this
 
 /-- **A frame's commands from `CaFrameAt`**, at a valuation naming the offsets `offs`. -/
-theorem caFrame_bwdAt {G nb : ℕ} (hG : 1 ≤ G) {chain ent base lastg x : E} {offs cells : List E}
+theorem caFrame_bwdAt {G nb : ℕ} (hG : 1 ≤ G) (hB : 17 * nb ≤ 2 * (claimCells * G))
+    {chain ent base lastg x : E} {offs cells : List E}
     (h : CaFrameAt G nb rd chain ent base lastg x offs cells) (n : E) :
     ∃ ρ : CaName → E, ρ .x = x ∧ ρ .n = n ∧ ρ .chain = chain ∧ ρ .ent = ent ∧
       ρ .base = base ∧ ρ .lastg = lastg ∧ (∀ j, ρ (.off j) = offs.getD j 0) ∧
@@ -186,18 +192,18 @@ theorem caFrame_bwdAt {G nb : ℕ} (hG : 1 ≤ G) {chain ent base lastg x : E} {
   let ry : ℕ → E := fun j => if hj : j < G then y j hj else 0
   let rt1 : ℕ → E := fun j => if hj : j < G then t1 j hj else 0
   let rt2 : ℕ → E := fun j => if hj : j < G then t2 j hj else 0
-  obtain ⟨f, hf⟩ := chainC_of_chainR (rd := rd) (st := recTms CaName.rc) (tk := fun j => .v (.run j))
-    (P := caMsg (claimCells * G)) (out := recTms CaName.out) hch
+  obtain ⟨f, hw, hf⟩ := absorbCmds_of_chainR (rd := rd) (st := recTms CaName.rc) (tk := fun j => .v (.run j)) (sp := fun j => .v (CaName.half j))
+    (P := caMsg (claimCells * G)) (out := recTms CaName.out) (splitVars_of (by simpa [caMsg] using hB) (by simp [caMsg])) hch
   let ρ : CaName → E := fun
     | .x => x | .n => n | .chain => chain | .ent => ent | .base => base
     | .lastg => lastg | .rc c => init.getD c 0 | .off j => offs.getD j 0 | .ry j => ry j | .rt1 j => rt1 j
-    | .rt2 j => rt2 j | .cell i => cells.getD i 0 | .run j => f j | .out j => out.getD j 0
+    | .rt2 j => rt2 j | .cell i => cells.getD i 0 | .run j => f j | .half j => hw j | .out j => out.getD j 0
   have hi : (recTms CaName.rc).map (Tm.eval ρ) = init := recTms_of hinit.1 fun _ => rfl
   have ho : (recTms CaName.out).map (Tm.eval ρ) = out := recTms_of hst.1 fun _ => rfl
   refine ⟨ρ, rfl, rfl, rfl, rfl, rfl, rfl, fun _ => rfl, ?_⟩
   rw [caFrame, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append,
     Cmd.satList_unroll, recLoads_iff, recLoads_iff, caSt_eval, recAt_zero, hi, ho]
-  refine ⟨⟨⟨fun j _ hj => ?_, hinit⟩, hf ρ hi ?_ ho fun _ => rfl⟩, hst⟩
+  refine ⟨⟨⟨fun j _ hj => ?_, hinit⟩, hf ρ hi ?_ ho (fun _ => rfl) fun _ => rfl⟩, hst⟩
   · rw [caClaim_iff ρ hG]
     obtain ⟨-, hmark, hcell⟩ := hcl j hj
     refine ⟨?_, hmark, fun c hc => hcell c hc⟩
@@ -207,17 +213,19 @@ theorem caFrame_bwdAt {G nb : ℕ} (hG : 1 ≤ G) {chain ent base lastg x : E} {
     refine List.ext_getElem (by simp [hl]) fun i h1 h2 => ?_
     simp [ρ, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h2]
 
-private theorem caFrame_bwd {G nb : ℕ} (hG : 1 ≤ G) {chain ent base lastg x : E}
+private theorem caFrame_bwd {G nb : ℕ} (hG : 1 ≤ G) (hB : 17 * nb ≤ 2 * (claimCells * G))
+    {chain ent base lastg x : E}
     (h : CaFrameM G nb rd chain ent base lastg x) (n : E) :
     ∃ ρ : CaName → E, ρ .x = x ∧ ρ .n = n ∧ ρ .chain = chain ∧ ρ .ent = ent ∧
       ρ .base = base ∧ ρ .lastg = lastg ∧ Cmd.SatList rd ρ (caFrame G nb) := by
   obtain ⟨offs, cells, h⟩ := h
-  obtain ⟨ρ, h1, h2, h3, h4, h5, h6, -, hs⟩ := caFrame_bwdAt hG h n
+  obtain ⟨ρ, h1, h2, h3, h4, h5, h6, -, hs⟩ := caFrame_bwdAt hG hB h n
   exact ⟨ρ, h1, h2, h3, h4, h5, h6, hs⟩
 
 /-- **A `child_claim_list_any` loop's body, its self-call under `C`**: frame `x`, then the call at
 `x · g` unless `x · g = n`. -/
-theorem caRef_semC (G nb : ℕ) (hG : 1 ≤ G) (self : FnId) (R : Reader → List E → List E → Prop)
+theorem caRef_semC (G nb : ℕ) (hG : 1 ≤ G) (hB : 17 * nb ≤ 2 * (claimCells * G))
+    (self : FnId) (R : Reader → List E → List E → Prop)
     (x n e b l c : E) :
     (caRef G nb self R).SemC C rd [x, n, e, b, l, c] [] ↔
       CaFrameM G nb rd c e b l x ∧ IsInK (x * gen + n) ∧
@@ -231,13 +239,13 @@ theorem caRef_semC (G nb : ℕ) (hG : 1 ≤ G) (self : FnId) (R : Reader → Lis
     simp only [Cmd.satListC_cons, Cmd.satListC_nil, and_true, Cmd.SatC] at hc
     obtain ⟨hK, -, hcall⟩ := hc
     have hnx : Tm.eval ρ caNext = ρ .x * gen := caNext_eval ρ
-    refine ⟨caFrame_fwd hG hf, ?_, fun h => ?_⟩
+    refine ⟨caFrame_fwd hG hB hf, ?_, fun h => ?_⟩
     · rw [← hnx]; exact hK
     · rw [← hnx] at h
       have := hcall h
       rw [← hnx]; exact this
   · rintro ⟨hf, hK, hcall⟩
-    obtain ⟨ρ, h1, h2, h3, h4, h5, h6, hs⟩ := caFrame_bwd hG hf n
+    obtain ⟨ρ, h1, h2, h3, h4, h5, h6, hs⟩ := caFrame_bwd hG hB hf n
     have hnx : Tm.eval ρ caNext = x * gen := by rw [caNext_eval, h1]
     refine ⟨ρ, by simp [caRef, h1, h2, h3, h4, h5, h6], ?_, rfl⟩
     rw [caRef, Cmd.satListC_append, Cmd.satListC_iff _ (caFrame_callsOk G nb)]

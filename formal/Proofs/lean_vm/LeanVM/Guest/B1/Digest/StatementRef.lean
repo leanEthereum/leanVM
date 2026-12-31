@@ -53,16 +53,19 @@ inductive SdName where
   | state (j : ℕ)
   /-- `st[j]`. -/
   | out (j : ℕ)
+  /-- The halves of the cells two blocks share: cell `j` of them `half (2 j)` and `half (2 j + 1)`. -/
+  | half (j : ℕ)
   deriving DecidableEq
 
 instance : Coded SdName where
   code
-    | .arg i => 6 * i
-    | .cell i => 6 * i + 1
-    | .top p => 6 * p + 2
-    | .lo p => 6 * p + 3
-    | .state j => 6 * j + 4
-    | .out j => 6 * j + 5
+    | .arg i => 7 * i
+    | .cell i => 7 * i + 1
+    | .top p => 7 * p + 2
+    | .lo p => 7 * p + 3
+    | .state j => 7 * j + 4
+    | .out j => 7 * j + 5
+    | .half j => 7 * j + 6
 
 /-- `STMT_PAIRS`: the deferred words' pairs, `DEFER_STMT_CELLS / 2`. -/
 abbrev stmtPairs : ℕ := 12
