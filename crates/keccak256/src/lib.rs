@@ -7,7 +7,7 @@
 //! - [`hash`] / [`Hasher`], Keccak-256 over bytes, [`hash_many`], its batched form over equal-length inputs, and
 //!   [`pad`], a message as its blocks hold it.
 //! - [`shake256`], FIPS 202's SHAKE256 (the schemes' secrets), [`shake256_many`], over one-block inputs,
-//!   [`shake256_320_hash_many_uninit`], over public inputs, and [`hash_secret`], Keccak-256 of a secret.
+//!   [`shake256_320_hash_many`] and its `_uninit` form over public inputs, and [`hash_secret`], Keccak-256 of a secret.
 //! - [`positions`], the permutation one bit position at a time, as `keccak_gkr` proves it.
 //! - [`th`], the tweakable hash of leanXMSS and leanSPHINCS, keyed by FIPS 205's compressed address [`adrs`], and
 //!   [`frame`], FIPS 205's pure framing of a context.
@@ -407,7 +407,7 @@ pub fn hash_pair(left: &[u8; OUT_LEN], right: &[u8; OUT_LEN]) -> [u8; OUT_LEN] {
 }
 
 // Below the code that the pinned verifier assembly compiles, whose panic locations carry its line numbers.
-pub use lanes::shake256_320_hash_many_uninit;
+pub use lanes::{shake256_320_hash_many, shake256_320_hash_many_uninit};
 
 #[cfg(test)]
 mod tests {

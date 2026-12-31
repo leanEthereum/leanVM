@@ -75,10 +75,11 @@ fn public_api_end_to_end() {
     // 3. Two leaves, then a root over both. Both leaves hold claims on the second message; the root's claims are the union.
     let blobs: Vec<lean_da::Blob> = vec![std::array::from_fn(|i| i as u128)];
     let matrix = lean_da::BlobMatrix::build(&blobs).unwrap();
-    let commitment = matrix.commitment();
+    let commitment: lean_da::Digest = matrix.commitment();
+    assert_eq!(commitment.len(), lean_da::DIGEST_BYTES);
     // A cell checks against the commitment alone.
     let cell: &[lean_da::Symbol; lean_da::CELL_SYMBOLS] = matrix.cell(0, 1).unwrap();
-    let path: [_; lean_da::MERKLE_PATH_LEN] = matrix.merkle_path_for_cell(0, 1).unwrap();
+    let path: [lean_da::Digest; lean_da::MERKLE_PATH_LEN] = matrix.merkle_path_for_cell(0, 1).unwrap();
     assert!(lean_da::verify_cell(&commitment, 1, 0, 1, cell, &path));
     assert!(!lean_da::verify_cell(&commitment, 1, 0, 2, cell, &path));
     let left = aggregate(

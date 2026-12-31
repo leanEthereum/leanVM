@@ -103,13 +103,16 @@ structure MainFacts (C : CallRel) (rd : Reader) (σ : Val) : Prop where
   leanPcsPad : ∀ s < lg σ 6 + lg σ 7, LeanPcsPadAt rd (σ (.n (val% «main» "pc_table"))) s
   own : σ (.n (val% «main» "own_da")) = σ (.n (val% «main» "da_digests")) * gen ^ (2 * lg σ 9)
   da : lg σ 10 = 1 →
-    C fn_idx% «da_verify» [tabsW σ] [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z"))] ∧
+    C fn_idx% «da_verify» [tabsW σ] [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "root_2")),
+      σ (.n (val% «main» "z"))] ∧
     LoadHolds rd (σ (.n (val% «main» "own_da"))) 0
-      (digestHalves (keccak256 (cellsBytes [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")),
-        E.ofLimbs ((σ (.n (val% «main» "z"))).limb 0) ((σ (.n (val% «main» "z"))).limb 1) 0, ofK ((σ (.n (val% «main» "z"))).limb 2)]))).1 ∧
+      (digestHalves (keccak256 ((cellsBytes [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")),
+        σ (.n (val% «main» "root_2")), E.ofLimbs ((σ (.n (val% «main» "z"))).limb 0) ((σ (.n (val% «main» "z"))).limb 1) 0,
+        ofK ((σ (.n (val% «main» "z"))).limb 2)]).drop 8))).1 ∧
     LoadHolds rd (σ (.n (val% «main» "own_da"))) 1
-      (digestHalves (keccak256 (cellsBytes [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")),
-        E.ofLimbs ((σ (.n (val% «main» "z"))).limb 0) ((σ (.n (val% «main» "z"))).limb 1) 0, ofK ((σ (.n (val% «main» "z"))).limb 2)]))).2
+      (digestHalves (keccak256 ((cellsBytes [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")),
+        σ (.n (val% «main» "root_2")), E.ofLimbs ((σ (.n (val% «main» "z"))).limb 0) ((σ (.n (val% «main» "z"))).limb 1) 0,
+        ofK ((σ (.n (val% «main» "z"))).limb 2)]).drop 8))).2
   daz : lg σ 10 = 0 → LoadHolds rd (σ (.n (val% «main» "own_da"))) 0 0 ∧ LoadHolds rd (σ (.n (val% «main» "own_da"))) 1 0
   written0 : LoadHolds rd (σ (.n (val% «main» "written"))) 0 (markE * gen ^ (lg σ 2 + lg σ 5 + lg σ 8))
   children : ∀ c < lg σ 9, KidStepC C rd (σ (.n (val% «main» "written"))) (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lx_slots_g")))

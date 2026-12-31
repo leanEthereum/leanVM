@@ -153,6 +153,7 @@
 \newcommand{\nblob}{N_{\mathrm{blob}}}   % rows of the payload matrix, one per blob
 \newcommand{\cellsz}{N_{\mathrm{cell}}}  % symbols in one cell, the sampling unit
 \newcommand{\daroot}{\mathsf{root}}       % the commitment
+\newcommand{\hda}{H_{\mathrm{DA}}}       % LeanDA's tree hash, SHAKE256 read to 320 bits (\S\ref{sec:da-commit})
 \newcommand{\datree}{\mathsf{tree}}       % the root of the tree over the row roots, which \daroot hashes with \nblob
 \newcommand{\dablob}[1]{\mathsf{root}_{#1}}  % the root of row #1's own tree, a leaf of \datree's
 \newcommand{\dual}{L}                    % the random dual codeword membership tests against

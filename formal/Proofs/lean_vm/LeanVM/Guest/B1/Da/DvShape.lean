@@ -45,7 +45,8 @@ def dvCallsS : List (Option V × FnId × List V × List V) :=
     (none, fn_idx% «da_weights», [.n (val% «da_verify» "top_leaves"), .n (val% «da_verify» "cell_factors"), .n (val% «da_verify» "zs"), .n (val% «da_verify» "offsets")], [.n (val% «da_verify» "weights")]),
     (some (.n (val% «da_verify» "s6#1")), fn_idx% «da_verify_loop0», [.n (val% «da_verify» "s6#2"), .n (val% «da_verify» "n_blob_g"), .n (val% «da_verify» "weights"), .n (val% «da_verify» "roots")], []),
     (none, fn_idx% «da_pad», [.n (val% «da_verify» "roots"), .n (val% «da_verify» "n_blob_g"), .n (val% «da_verify» "gap_g")], []),
-    (none, dlTop, [.n (val% «da_verify» "roots")], [.n (val% «da_verify» "r0"), .n (val% «da_verify» "r1")])]
+    (none, dlTop, [.n (val% «da_verify» "roots")],
+      [.n (val% «da_verify» "r0"), .n (val% «da_verify» "r1"), .n (val% «da_verify» "r2")])]
 
 theorem dv_callsSF (σ : Val) : dvP.filterMap (Stmt.callSF σ) = dvCallsS := rfl
 

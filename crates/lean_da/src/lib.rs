@@ -1,4 +1,4 @@
-//! LeanDA with Keccak-256, following <https://ethresear.ch/t/leanda-design-and-benchmark/25642>.
+//! LeanDA with SHAKE256-320, following <https://ethresear.ch/t/leanda-design-and-benchmark/25642>.
 //!
 //! Each payload row contains `k` symbols, 128 bits each, a VM word whose top limb is zero, systematically encoded to
 //! `m = 2k` evaluations on an additive domain inside `K = GF(2^64)`. Each encoded row, a blob,
@@ -14,7 +14,11 @@ mod commit;
 mod encode;
 
 pub use commit::{BlobCountError, BlobMatrix, MERKLE_PATH_LEN, root_of_padding_blob, verify_cell};
-pub use keccak256::Hash;
+
+/// The bytes of a digest of the commitment's trees, SHAKE256 read to 320 bits: 160 bits of collision resistance.
+pub const DIGEST_BYTES: usize = verifier::da::ROOT_BYTES;
+/// A digest of the commitment's trees.
+pub type Digest = [u8; DIGEST_BYTES];
 
 /// Symbols in one blob, as a logarithm: a blob is 128 KiB.
 pub use verifier::da::LOG_BLOB_SYMBOLS;

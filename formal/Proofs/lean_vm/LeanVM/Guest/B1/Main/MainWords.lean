@@ -79,7 +79,7 @@ theorem dvB_le {r L : ℕ} (hr : r ≤ 2 ^ L) (hL : L = guest_const% DA_LOG_MAX_
   have hg := rows_gap_le (a := k1) (b := kp) hr
   have hd : SB (Da.daLevelsName L) ≤ dlK SB * 2 ^ L := by subst hL; exact dl_le SB
   simp only [List.sum_cons, List.sum_nil]
-  have e : 2 ^ L * (4 + kp + dlK SB) = 4 * 2 ^ L + 2 ^ L * kp + dlK SB * 2 ^ L := by ring
+  have e : 2 ^ L * (6 + kp + dlK SB) = 6 * 2 ^ L + 2 ^ L * kp + dlK SB * 2 ^ L := by ring
   omega
 
 /-! ## The claim lists

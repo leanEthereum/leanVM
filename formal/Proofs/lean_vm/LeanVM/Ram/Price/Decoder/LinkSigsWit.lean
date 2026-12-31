@@ -10,6 +10,7 @@ import LeanVM.Ram.Price.Decoder.LinkBytes
 public import LeanVM.Ram.Price.Decoder.LinkRead
 import LeanVM.Ram.Price.Decoder.LinkKit
 import LeanVM.Ram.Price.Decoder.LinkSplit
+import LeanVM.Ram.Price.Decoder.LeanPcsOwed
 
 /-!
 # Compiled prices: the direct DA check's matrix
@@ -34,7 +35,7 @@ theorem dvSymCells_le {T : CellTabs} (hT : TabsSmall T) : dvSymCells.c0.price T 
     simpa using Sharp.map_le f (fun j ↦ dvSymCells.c0.lam0.price T j + capture 1) (c := 119)
       (List.range 128) fun j hj ↦ by
         have := List.mem_range.1 hj
-        have := siteAt_le hT.daWords (k := 11 + j) (by omega)
+        have := siteAt_le hT.daWords (k := 12 + j) (by omega)
         rw [dvSymCells.c0.lam0.price_eq]
         bound_ops
         link_norm
@@ -58,16 +59,17 @@ variable {d : Dict} {κ : ℕ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {
 frame, the cell check's, the symbols. -/
 theorem dvCellSyms_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) {sc : List ℕ} (hsc : ∀ c ∈ sc, c < 2 ^ 14) (hl : sc.length = 128)
-    (a3 b1 x : E) : dvCellSymsR.c0.price T d L sc a3 b1 x ≤ 367000 := by
+    (w base x : E) : dvCellSymsR.c0.price T d L sc w base x ≤ 374000 := by
   have hfw : ∀ fo, fwList.c0.price d L fo sc ≤ 128 * (1086 + 1400) + 60 := fun fo ↦ by
     simpa [hl] using fwList_le (h L) fo sc hsc
   rw [dvCellSymsR.c0.price_eq]
   bound_by [hfw]
-  have := fr_le (h L) (fn_idx% da_verify_blob_loop0) [x, a3, b1] [] (w := 3) rfl (by omega)
-  have := fr_le (h L) (fn_idx% da_verify_cell) [fwR d L (frR d (fn_idx% da_verify_blob_loop0) [x, a3, b1] []) (siteAt T.daWords 7)]
-    [fwR d L (frR d (fn_idx% da_verify_blob_loop0) [x, a3, b1] []) (siteAt T.daWords 8),
-      fwR d L (frR d (fn_idx% da_verify_blob_loop0) [x, a3, b1] []) (siteAt T.daWords 9),
-      fwR d L (frR d (fn_idx% da_verify_blob_loop0) [x, a3, b1] []) (siteAt T.daWords 10)] (w := 4) rfl (by omega)
+  have := fr_le (h L) (fn_idx% da_verify_blob_loop0) [x, w, base] [] (w := 3) rfl (by omega)
+  have := fr_le (h L) (fn_idx% da_verify_cell) [fwR d L (frR d (fn_idx% da_verify_blob_loop0) [x, w, base] []) (siteAt T.daWords 7)]
+    [fwR d L (frR d (fn_idx% da_verify_blob_loop0) [x, w, base] []) (siteAt T.daWords 8),
+      fwR d L (frR d (fn_idx% da_verify_blob_loop0) [x, w, base] []) (siteAt T.daWords 9),
+      fwR d L (frR d (fn_idx% da_verify_blob_loop0) [x, w, base] []) (siteAt T.daWords 10),
+      fwR d L (frR d (fn_idx% da_verify_blob_loop0) [x, w, base] []) (siteAt T.daWords 11)] (w := 5) rfl (by omega)
   have hfr : ∀ fo k, fwRC.price d L fo (siteAt T.daWords k) ≤ 1086 + 1000 := fun fo k ↦
     fwR_le (h L) fo (siteAt_lt14 hT.daWords k)
   have hs : ∀ k, k < 2 ^ 64 → siteAt.c0.price T.daWords k ≤ 176 := fun k hk ↦
@@ -77,14 +79,14 @@ theorem dvCellSyms_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : Tabs
   omega
 
 @[simp] theorem length_dvCellSymsR (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) (sc : List ℕ)
-    (a3 b1 x : E) : (dvCellSymsR T d L sc a3 b1 x).length = sc.length := by
+    (w base x : E) : (dvCellSymsR T d L sc w base x).length = sc.length := by
   simp [dvCellSymsR]
 
 /-- `n` cells' symbols, a row. -/
 theorem dvRowR_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) {sc : List ℕ} (hsc : ∀ c ∈ sc, c < 2 ^ 14) (hl : sc.length = 128)
-    (a3 b1 : E) :
-    ∀ (x : E) (n : ℕ), n < 2 ^ 64 → dvRowR.c0.price T d L sc a3 b1 x n ≤ n * 392000 + 76
+    (w base : E) :
+    ∀ (x : E) (n : ℕ), n < 2 ^ 64 → dvRowR.c0.price T d L sc w base x n ≤ n * 399000 + 76
   | x, 0, _ => by
     rw [dvRowR.c0.price_eq]
     simp only [Nat.rec_zero]
@@ -92,9 +94,9 @@ theorem dvRowR_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
     link_norm
     omega
   | x, n + 1, hn => by
-    have ih := dvRowR_le h hT L hsc hl a3 b1 (x * gen) n (by omega)
-    have := dvCellSyms_le h hT L hsc hl a3 b1 x
-    have := Closed.append_le (dvCellSymsR T d L sc a3 b1 x) (dvRowR T d L sc a3 b1 (x * gen) n)
+    have ih := dvRowR_le h hT L hsc hl w base (x * gen) n (by omega)
+    have := dvCellSyms_le h hT L hsc hl w base x
+    have := Closed.append_le (dvCellSymsR T d L sc w base x) (dvRowR T d L sc w base (x * gen) n)
     rw [dvRowR.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte, length_dvCellSymsR, hl] at *
     bound_ops
@@ -105,18 +107,19 @@ theorem dvRowR_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
 /-- Blob `x`'s row: the blob loop's frame, the blob's, `128` cells. -/
 theorem dvBlobRow_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) {sc : List ℕ} (hsc : ∀ c ∈ sc, c < 2 ^ 14) (hl : sc.length = 128)
-    (a : Array E) (x : E) : dvBlobRowR.c0.price T d L sc a x ≤ 50310000 := by
+    (a : Array E) (x : E) : dvBlobRowR.c0.price T d L sc a x ≤ 51220000 := by
   have hfr : ∀ fo k, fwRC.price d L fo (siteAt T.daWords k) ≤ 1086 + 1000 := fun fo k ↦
     fwR_le (h L) fo (siteAt_lt14 hT.daWords k)
   have hs : ∀ k, k < 2 ^ 64 → siteAt.c0.price T.daWords k ≤ 176 := fun k hk ↦
     siteAt_le hT.daWords hk
-  have hrow : ∀ b1 x, dvRowR.c0.price T d L sc (a.getD 3 0) b1 x 128 ≤ 128 * 392000 + 76 :=
-    fun b1 x ↦ dvRowR_le h hT L hsc hl _ b1 x 128 (by omega)
+  have hrow : ∀ base x, dvRowR.c0.price T d L sc (a.getD 1 0) base x 128 ≤ 128 * 399000 + 76 :=
+    fun base x ↦ dvRowR_le h hT L hsc hl _ base x 128 (by omega)
   have := fr_le (h L) (fn_idx% da_verify_loop0) [x, a.getD 0 0, a.getD 1 0, a.getD 2 0] [] (w := 4) rfl (by omega)
-  have := fr_le (h L) (fn_idx% da_verify_blob) [a.getD 3 0]
-    [fwR d L (frR d (fn_idx% da_verify_loop0) [x, a.getD 0 0, a.getD 1 0, a.getD 2 0] []) (siteAt T.daWords 4),
+  have := fr_le (h L) (fn_idx% da_verify_blob) [a.getD 1 0]
+    [fwR d L (frR d (fn_idx% da_verify_loop0) [x, a.getD 0 0, a.getD 1 0, a.getD 2 0] []) (siteAt T.daWords 3),
+      fwR d L (frR d (fn_idx% da_verify_loop0) [x, a.getD 0 0, a.getD 1 0, a.getD 2 0] []) (siteAt T.daWords 4),
       fwR d L (frR d (fn_idx% da_verify_loop0) [x, a.getD 0 0, a.getD 1 0, a.getD 2 0] []) (siteAt T.daWords 5)]
-    (w := 3) rfl (by omega)
+    (w := 4) rfl (by omega)
   rw [dvBlobRowR.c0.price_eq]
   bound_by [hfr, hs, hrow]
   link_norm
@@ -126,7 +129,7 @@ theorem dvBlobRow_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsS
 theorem dvRowsR_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) {sc : List ℕ} (hsc : ∀ c ∈ sc, c < 2 ^ 14) (hl : sc.length = 128)
     (a : Array E) :
-    ∀ (x : E) (n : ℕ), n < 2 ^ 64 → dvRowsR.c0.price T d L sc a x n ≤ n * 50320000 + 76
+    ∀ (x : E) (n : ℕ), n < 2 ^ 64 → dvRowsR.c0.price T d L sc a x n ≤ n * 51230000 + 76
   | x, 0, _ => by
     rw [dvRowsR.c0.price_eq]
     simp only [Nat.rec_zero]
@@ -143,11 +146,11 @@ theorem dvRowsR_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
     rw [Nat.succ_mul]
     omega
 
-theorem length_dvRowR (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) (sc : List ℕ) (a3 b1 : E) :
-    ∀ x n, (dvRowR T d L sc a3 b1 x n).length = n * sc.length
+theorem length_dvRowR (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) (sc : List ℕ) (w base : E) :
+    ∀ x n, (dvRowR T d L sc w base x n).length = n * sc.length
   | _, 0 => by simp [dvRowR]
   | x, n + 1 => by
-    rw [dvRowR, List.length_append, length_dvCellSymsR, length_dvRowR T L sc a3 b1 _ n]
+    rw [dvRowR, List.length_append, length_dvCellSymsR, length_dvRowR T L sc w base _ n]
     ring
 
 /-- Each blob's row holds `128` cells' symbols. -/
@@ -166,22 +169,22 @@ theorem length_mem_dvRowsR (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) (sc : 
 
 /-- **The direct DA check's matrix off `da_verify`'s frame**: at most `32` blobs' rows. -/
 theorem dvWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
-    (L : MemoryImage κ) (fo : Option K) : dvWitRC.price T d L dl₀ pdl₀ fo ≤ 1950000000 + Dl := by
+    (L : MemoryImage κ) (fo : Option K) : dvWitRC.price T d L dl₀ pdl₀ fo ≤ 1980000000 + Dl := by
   have := dvSymCells_le hT
-  have := siteMap_le hT.daWords (n := 4) (by omega)
-  have := fwList_le (h L) fo ((List.range 4).map (siteAt T.daWords)) fun c hc ↦
-    mem_siteList_lt hT.daWords (n := 4) hc
+  have := siteMap_le hT.daWords (n := 3) (by omega)
+  have := fwList_le (h L) fo ((List.range 3).map (siteAt T.daWords)) fun c hc ↦
+    mem_siteList_lt hT.daWords (n := 3) hc
   have hg := gLogR_le (h L)
-    ((fwList d L fo ((List.range 4).map (siteAt T.daWords))).toArray.getD 0 0)
+    ((fwList d L fo ((List.range 3).map (siteAt T.daWords))).toArray.getD 0 0)
   have := op_lt_le_word_left (a := 32) (b := gLogR d dl₀
-    ((fwList d L fo ((List.range 4).map (siteAt T.daWords))).toArray.getD 0 0)) (by omega)
+    ((fwList d L fo ((List.range 3).map (siteAt T.daWords))).toArray.getD 0 0)) (by omega)
   have := dvRowsR_le h hT L (sc := dvSymCells T) (fun c hc ↦ mem_dvSymCells_lt hT hc)
-    (length_dvSymCells T) (fwList d L fo ((List.range 4).map (siteAt T.daWords))).toArray 1
-    (min (gLogR d dl₀ ((fwList d L fo ((List.range 4).map (siteAt T.daWords))).toArray.getD 0 0))
+    (length_dvSymCells T) (fwList d L fo ((List.range 3).map (siteAt T.daWords))).toArray 1
+    (min (gLogR d dl₀ ((fwList d L fo ((List.range 3).map (siteAt T.daWords))).toArray.getD 0 0))
       32) (by omega)
   have hrows : ∀ r ∈ dvRowsR T d L (dvSymCells T)
-      (fwList d L fo ((List.range 4).map (siteAt T.daWords))).toArray 1
-      (min (gLogR d dl₀ ((fwList d L fo ((List.range 4).map (siteAt T.daWords))).toArray.getD 0 0))
+      (fwList d L fo ((List.range 3).map (siteAt T.daWords))).toArray 1
+      (min (gLogR d dl₀ ((fwList d L fo ((List.range 3).map (siteAt T.daWords))).toArray.getD 0 0))
         32), dvWitRC.lam0.price r + capture 0 ≤ 10500000 + capture cap := fun r hr ↦ by
     have hl := length_mem_dvRowsR T L _ _ _ _ r hr
     have := map_le Guest.B1.Da.symbolOf (fun c ↦ dvWitRC.lam0.lam0.price c + capture 0) (c := 200) r
@@ -294,17 +297,18 @@ theorem tabsR_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall
 /-- **The direct DA check**, if `main` asks for it: its claim, its matrix off `da_verify`'s
 frame. -/
 theorem daOpt_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
-    (L : MemoryImage κ) : daOptRC.price T d L dl₀ pdl₀ ≤ 1951000000 + 2 * Dl := by
+    (L : MemoryImage κ) : daOptRC.price T d L dl₀ pdl₀ ≤ 1981000000 + 2 * Dl := by
   have hmw : ∀ k, k < 2 ^ 64 → mwC.price T d L k ≤ 1086 + 1400 := fun k hk ↦ mw_le (h L) hT.main hk
   have := tabsR_le h hT L
   have := gLogR_le (h L) (mw T d L (val% «main» "meta[10]"))
   have := gLogR_lt d dl₀ (mw T d L (val% «main» "meta[10]"))
   have := fr_le (h L) (fn_idx% da_verify) [tabsR T d L]
-      [mw T d L (val% «main» "root_0"), mw T d L (val% «main» "root_1"),
-        mw T d L (val% «main» "z")] (w := 4) rfl
+      [mw T d L (val% «main» "root_0"), mw T d L (val% «main» "root_1"), mw T d L (val% «main» "root_2"),
+        mw T d L (val% «main» "z")] (w := 5) rfl
     (by omega)
-  have := dvWit_le h hT L (frR d (fn_idx% da_verify) [tabsR T d L] [mw T d L (val% «main» "root_0"), mw T d L (val% «main» "root_1"), mw T d L (val% «main» "z")])
-  have := digestOfCells_le (mw T d L (val% «main» "root_0")) (mw T d L (val% «main» "root_1"))
+  have := dvWit_le h hT L (frR d (fn_idx% da_verify) [tabsR T d L] [mw T d L (val% «main» "root_0"), mw T d L (val% «main» "root_1"), mw T d L (val% «main» "root_2"), mw T d L (val% «main» "z")])
+  have := LeanPcs.nodeOfCells_le (mw T d L (val% «main» "root_0")) (mw T d L (val% «main» "root_1"))
+    (mw T d L (val% «main» "root_2"))
   have := Ext.op_le_word (o := .equal) (a := gLogR d dl₀ (mw T d L (val% «main» "meta[10]")))
     (b := 1) (by omega) (by omega) (by decide)
   rw [daOptRC.price_eq]
@@ -407,7 +411,7 @@ theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
         kidLeanPcsClaims (decWitR T d L dl₀ outs).children * kidLeanPcs +
         outs.length * (1090500 + 2 * Dl) +
         gLogR d dl₀ (mw T d L (val% «main» "meta[2]")) * 3850000 +
-        gLogR d dl₀ (mw T d L (val% «main» "meta[5]")) * 5785000 + P + 1951300000 + 7 * Dl := by
+        gLogR d dl₀ (mw T d L (val% «main» "meta[5]")) * 5785000 + P + 1981300000 + 7 * Dl := by
   obtain ⟨hrx, hrs, hrp⟩ := regionsR_region (d := d) (dl₀ := dl₀) T L
   have hmw : ∀ k, k < 2 ^ 64 → mwC.price T d L k ≤ 1086 + 1400 := fun k hk ↦ mw_le (h L) hT.main hk
   have hgl : ∀ x, gLogRC.price d dl₀ pdl₀ x ≤ 306 + Dl + 250 := gLogR_le (h L)

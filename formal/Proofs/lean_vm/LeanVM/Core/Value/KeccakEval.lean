@@ -15,10 +15,10 @@ public import LeanVM.Protocol.KeccakAbsorb
 # Keccak by kernel evaluation
 
 The guest bakes constants that are Keccak-f[1600] or Keccak-256 of fixed inputs (`AGG_SEED_*`,
-`DA_PAD_*`, the Keccak table's padding row). Their equations are closed propositions, checked by
+the Keccak table's padding row), and LeanDA's padding root `DA_PAD_*`, SHAKE256-320 of zero blocks
+(`absorbChunksN`, `B1/Da/PadRoot.lean`). Their equations are closed propositions, checked by
 `decide +kernel`. The Spec's `keccakF1600` evaluates in the kernel through `UInt64`, `BitVec` and
-`Vector` (lists walked by index), about 4 s and 1.2 GB per permutation; Keccak-256 of 2048 bytes
-took 113 s and 24 GB. Here a lane is a natural number below `2^64` and a state a list of
+`Vector` (lists walked by index), too slowly for these constants. Here a lane is a natural number below `2^64` and a state a list of
 `25`, the round has its lanes written out (`roundN`, as `Fast.Keccak.roundLanes`), and
 every operation is one the kernel computes on literals by GMP (`Nat.xor`, `Nat.land`,
 `Nat.lor`, the shifts, `%`, `-`).
@@ -296,6 +296,50 @@ theorem keccak256_eq_iff (data : List UInt8) (d : Digest256) :
   refine ⟨fun h ↦ h ▸ rfl, fun h ↦ ?_⟩
   apply Vector.toList_inj.mp
   exact List.map_injective_iff.mpr (fun _ _ h ↦ UInt64.toNat_inj.mp h) h
+
+/-! ## Unpadded blocks -/
+
+/-- `absorbChunks` on natural numbers: `n` blocks of `rate` bytes, the message padded already. -/
+def absorbChunksN : ℕ → List ℕ → List ℕ → List ℕ
+  | 0, s, _ => s
+  | n + 1, s, bs => absorbChunksN n (absorbBlockN s (bs.take rate)) (bs.drop rate)
+
+/-- A block of zeros absorbed into a state: its `25` lanes, permuted. -/
+def zeroStepN (s : List ℕ) : List ℕ := keccakFN (List.ofFn fun i : Fin 25 ↦ s.getD i 0)
+
+theorem leLaneN_zeros (n i : ℕ) : leLaneN (List.replicate n 0) i = 0 := by
+  have h (k : ℕ) : (List.replicate n 0).getD k 0 = 0 := by
+    rw [List.getD_eq_getElem?_getD, List.getElem?_replicate]
+    split <;> rfl
+  simp only [leLaneN, h, Nat.zero_shiftLeft, Nat.zero_mod, Nat.or_zero]
+  rfl
+
+theorem absorbBlockN_zero (s : List ℕ) : absorbBlockN s (List.replicate rate 0) = zeroStepN s := by
+  have h (i : ℕ) : (lanesN (List.replicate rate 0) 17).getD i 0 = 0 := by
+    by_cases hi : i < 17
+    · rw [lanesN_getD 17 _ hi, leLaneN_zeros]
+    · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by rw [length_lanesN]; omega)]; rfl
+  simp only [absorbBlockN, zeroStepN, h, Nat.xor_zero, ite_self]
+
+/-- `k` blocks of zeros absorbed into a state: `zeroStepN`, `k` times. -/
+def zerosN : ℕ → List ℕ → List ℕ
+  | 0, s => s
+  | k + 1, s => zerosN k (zeroStepN s)
+
+/-- **`k` blocks of zeros absorbed are `k` permutations of the state** (`absorbBlockN_zero`), so
+the kernel evaluates the permutations alone, not the absorption of each zero byte. -/
+theorem absorbChunksN_zeros (bs : List ℕ) (n : ℕ) : ∀ (k : ℕ) (s : List ℕ),
+    absorbChunksN (k + n) s (List.replicate (rate * k) 0 ++ bs) = absorbChunksN n (zerosN k s) bs
+  | 0, s => by
+    rw [Nat.zero_add, Nat.mul_zero, List.replicate_zero, List.nil_append, zerosN.eq_1]
+  | k + 1, s => by
+    have hle : rate ≤ (List.replicate (rate * (k + 1)) 0).length := by
+      rw [List.length_replicate, Nat.mul_succ]; omega
+    have h1 : min rate (rate * (k + 1)) = rate := Nat.min_eq_left (by rw [Nat.mul_succ]; omega)
+    have h2 : rate * (k + 1) - rate = rate * k := by rw [Nat.mul_succ]; omega
+    rw [show k + 1 + n = (k + n) + 1 by omega, absorbChunksN.eq_2, List.take_append_of_le_length hle,
+      List.drop_append_of_le_length hle, List.take_replicate, List.drop_replicate, h1, h2, absorbBlockN_zero,
+      absorbChunksN_zeros bs n k, zerosN.eq_2]
 
 end
 end LeanVM.Core.Value.KeccakEval

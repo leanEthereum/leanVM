@@ -800,13 +800,4 @@ theorem fwd_rel (x : Common.KState) :
   rw [StateT.run_map]
   exact h
 
-/-- The 32 bytes of a digest are `Digest256.toRpm`'s. -/
-theorem toBytes_eq_toRpm (d : Digest256) : d.toBytes = Digest256.toRpm d := by
-  apply Vector.toList_inj.mp
-  rw [toList_digestToRpm]
-  simp [Digest256.toBytes, digestBytes, lanesBytes]
-
-theorem toBytes_ofRpm (d : Common.DigestBytes) : (Digest256.ofRpm d).toBytes = d := by
-  rw [toBytes_eq_toRpm, digestToRpm_ofRpm]
-
 end LeanVM.RpmVcv

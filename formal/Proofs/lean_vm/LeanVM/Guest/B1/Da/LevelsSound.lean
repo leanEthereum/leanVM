@@ -17,9 +17,9 @@ import Mathlib.Tactic.Ring
 # `da_levels`, sound
 
 `dl_sound`: a checked entry of `dlTab` computes `MeaningDaLevels k`: its level loops (`lvl_step`,
-`loop_sound`) make every node the digest of the previous level's pair (`levels_root`), the leaves
-read by level `0` (or the root's loads at `k = 0`). `da_levels_holds`: the entries, one per
-depth of `DlDepth`, are checked (`LevelsChk*`).
+`loop_sound`) turn each level's cells in memory into the next level's (`pair_reads`,
+`treeLvl_succ_getD`), so the root's loads are the root's cells (`root_loads`).
+`da_levels_holds`: the entries, one per depth of `DlDepth`, are checked (`LevelsChk*`).
 -/
 
 namespace LeanVM.Guest.B1.Da
@@ -32,31 +32,22 @@ open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
 
 variable {rd : Reader}
 
-theorem ptr_pow (tree : E) (a c p : ℕ) : tree * gen ^ a * (gen ^ p) ^ c = tree * gen ^ (a + c * p) := by
-  rw [← pow_mul, mul_assoc, ← pow_add, mul_comm p c]
-
-/-- Reading through `tree·g^a` at `i` is reading `tree` at `a + i`. -/
-theorem shift_load {tree v : E} {a i : ℕ} (h : LoadHolds rd (tree * gen ^ a) i v) :
-    LoadHolds rd tree (a + i) v ∧ memAt rd tree (a + i) = v ∧ memAt rd (tree * gen ^ a) i = v :=
-  ⟨(loadHolds_mul_gen_pow rd _ _ _ _).mp h, memAt_of_load ((loadHolds_mul_gen_pow rd _ _ _ _).mp h),
-    memAt_of_load h⟩
-
-theorem pairCells_range (f : ℕ → E) : ∀ n,
-    pairCells ((List.range n).map fun i => (f (2 * i), f (2 * i + 1))) = (List.range (2 * n)).map f
-  | 0 => rfl
-  | n + 1 => by
-    rw [List.range_succ, List.map_append, pairCells, List.flatMap_append, ← pairCells,
-      pairCells_range f n, show 2 * (n + 1) = 2 * n + 2 by ring, List.range_add, List.map_append,
-      List.map_map]
-    simp [List.range_succ]
-
 theorem off_zero (k : ℕ) : off k 0 = 0 := by simp [off]
 
-theorem off_self (k : ℕ) : off k k = 4 * 2 ^ k - 4 := by simp [off]
+theorem off_self (k : ℕ) : off k k = 6 * 2 ^ k - 6 := by simp [off]
 
 theorem off_lt {k lvl : ℕ} (hk : k ≤ 10) : off k lvl < 2 ^ 64 := by
   have : 2 ^ k ≤ 2 ^ 10 := Nat.pow_le_pow_right (by norm_num) hk
   unfold off; omega
+
+/-- **The root's cells**, at `tree·g^(6·2^k - 6)` where the last level is in memory. -/
+theorem root_loads {tree : E} {k : ℕ} {leaves : List LeanPcs.Digest320} (h : leaves.length = 2 ^ k)
+    (hr : ReadsAt rd (tree * gen ^ off k k) (treeCells (treeLvl leaves k))) (i : ℕ) (hi : i < 3) :
+    LoadHolds rd tree (6 * 2 ^ k - 6 + i) ((digestOdd (nodeRoot k leaves))[i]'hi) := by
+  have h0 := (readsAt_treeCells _ _).mp hr 0 (by rw [length_treeLvl h k le_rfl]; exact Nat.two_pow_pos _)
+  rw [mul_zero, pow_zero, mul_one, off_self] at h0
+  rw [nodeRoot_treeLvl, List.headD_eq_getD]
+  exact (loadHolds_mul_gen_pow _ _ _ _ _).mp (h0 i hi)
 
 /-- **A checked specialization computes its meaning.** -/
 theorem dl_sound {k : ℕ} (hk : k ≤ 10) (hok : dlEntryOk k = true) :
@@ -74,13 +65,14 @@ theorem dl_sound {k : ℕ} (hk : k ≤ 10) (hok : dlEntryOk k = true) :
   split at hdl
   · rename_i P vs hsr
     simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range] at hdl
-    obtain ⟨⟨⟨⟨rfl, hflat⟩, hguards⟩, hr0⟩, hr1⟩ := hdl
+    obtain ⟨⟨⟨⟨⟨rfl, hflat⟩, hguards⟩, hr0⟩, hr1⟩, hr2⟩ := hdl
     rw [splitRet_eq hsr, holdsList_append] at hb
     obtain ⟨hall, hret⟩ := holdsList_flat P (List.all_eq_true.mpr hflat) _ _ hb
     simp only [Stmt.HoldsList, Stmt.Holds, List.map_cons, List.map_nil] at hret
     rw [hparams] at hpar
     subst hpar
     have hat := atoms_of_flat hall
+    intro leaves hlv hreads
     have h2k : 2 ^ k ≤ 2 ^ 10 := Nat.pow_le_pow_right (by norm_num) hk
     -- the levels
     have hlvl : ∀ lvl < k, ∀ p < 2 ^ (k - lvl - 1),
@@ -97,61 +89,31 @@ theorem dl_sound {k : ℕ} (hk : k ≤ 10) (hok : dlEntryOk k = true) :
           obtain ⟨h1, h2⟩ := lvl_step hj hjl hlok (off_lt hk) (off_lt hk) hy
           exact ⟨h1 _ _ rfl, h2⟩)
         (fun hne => by simpa using guardPow_sound (hguards lvl hl) hall (by omega) hne)
-    -- the nodes
-    have hnode : ∀ j < k, ∀ p < 2 ^ (k - j - 1), node rd (σ (.n (valf% «da_levels» "tree"))) k (j + 1) p =
-        nodeCells (node rd (σ (.n (valf% «da_levels» "tree"))) k j (2 * p)) (node rd (σ (.n (valf% «da_levels» "tree"))) k j (2 * p + 1)) := by
-      intro j hj p hp
-      obtain ⟨hld, h0, h1⟩ := hlvl j hj p hp
-      rw [ptr_pow] at hld h0 h1
-      rw [ptr_pow] at h0 h1
-      have m : ∀ i < 4, memAt rd (σ (.n (valf% «da_levels» "tree")) * gen ^ (off k j + 4 * p)) i =
-          memAt rd (σ (.n (valf% «da_levels» "tree"))) (off k j + 4 * p + i) := fun i hi => by
-        obtain ⟨-, e1, e2⟩ := shift_load (hld i hi)
-        rw [e2, ← e1]
-      obtain ⟨-, e0, -⟩ := shift_load h0
-      obtain ⟨-, e1, -⟩ := shift_load h1
-      rw [m 0 (by omega), m 1 (by omega), m 2 (by omega), m 3 (by omega)] at e0 e1
-      simp only [add_zero] at e0
-      simp only [node]
-      rw [e0, e1]
-      have a0 : off k j + 2 * (2 * p) = off k j + 4 * p + 0 := by ring
-      have a1 : off k j + 2 * (2 * p) + 1 = off k j + 4 * p + 1 := by ring
-      have a2 : off k j + 2 * (2 * p + 1) = off k j + 4 * p + 2 := by ring
-      have a3 : off k j + 2 * (2 * p + 1) + 1 = off k j + 4 * p + 3 := by ring
-      rw [a1, a3, a0, a2]
-      simp only [add_zero]
-    have hroot := levels_root hnode
-    -- the leaves
-    have hleaves : (List.range (2 ^ k)).map (node rd (σ (.n (valf% «da_levels» "tree"))) k 0) =
-        (List.range (2 ^ k)).map fun i =>
-          (memAt rd (σ (.n (valf% «da_levels» "tree"))) (2 * i), memAt rd (σ (.n (valf% «da_levels» "tree"))) (2 * i + 1)) := by
-      simp [node, off_zero]
-    have hread : ∀ c < 2 * 2 ^ k, LoadHolds rd (σ (.n (valf% «da_levels» "tree"))) c (memAt rd (σ (.n (valf% «da_levels» "tree"))) c) := by
-      intro c hc
-      rcases Nat.eq_zero_or_pos k with rfl | hk0
-      · have l0 := load_sound hr0 hat
-        have l1 := load_sound hr1 hat
-        simp only [pow_zero, mul_one] at l0 l1
-        rcases (show c = 0 ∨ c = 1 by omega) with rfl | rfl
-        · rw [memAt_of_load l0]; exact l0
-        · rw [memAt_of_load l1]; exact l1
-      · obtain ⟨hld, -, -⟩ := hlvl 0 hk0 (c / 4) (by
-          have : 2 ^ k = 2 * 2 ^ (k - 0 - 1) := by rw [← pow_succ']; congr 1; omega
-          omega)
-        rw [ptr_pow, off_zero, zero_add] at hld
-        obtain ⟨hl, e1, e2⟩ := shift_load (hld (c % 4) (by omega))
-        rw [show 4 * (c / 4) + c % 4 = c by omega] at hl e1
-        rw [e1]; exact hl
-    refine ⟨(List.range (2 ^ k)).map (node rd (σ (.n (valf% «da_levels» "tree"))) k 0), by simp, ?_, ?_⟩
-    · rw [hleaves, pairCells_range (memAt rd (σ (.n (valf% «da_levels» "tree"))))]
-      intro c hc
-      simp only [List.length_map, List.length_range] at hc
-      rw [List.getElem_map, List.getElem_range]
-      exact hread c hc
-    · rw [← hret, hroot]
-      simp only [node, off_self, mul_zero, add_zero]
-      rw [show 4 * 2 ^ k - 4 + 1 = 4 * 2 ^ k - 3 by have := Nat.one_le_two_pow (n := k); omega,
-        memAt_of_load (load_sound hr0 hat), memAt_of_load (load_sound hr1 hat)]
+    -- every level is in memory
+    have hmem : ∀ l ≤ k, ReadsAt rd (σ (.n (valf% «da_levels» "tree")) * gen ^ off k l)
+        (treeCells (treeLvl leaves l)) := by
+      intro l
+      induction l with
+      | zero => intro _; simpa [off_zero, treeLvl] using hreads
+      | succ l ih =>
+        intro hl
+        refine (readsAt_treeCells _ _).mpr fun p hp => ?_
+        rw [length_treeLvl hlv _ hl, show k - (l + 1) = k - l - 1 by omega] at hp
+        obtain ⟨hc0, hc1⟩ := pair_reads (ih (by omega)) (pair_lt_length_treeLvl hlv (by omega) hp)
+        rw [treeLvl_succ_getD hlv (by omega) hp, show gen ^ (3 * p) = (gen ^ p) ^ 3 by rw [← pow_mul, mul_comm]]
+        exact hlvl l (by omega) p hp _ _ hc0 hc1
+    have hload : ∀ (x : V) (i : ℕ) (hi : i < 3),
+        (atomsIn P).any (isLoadAt x (.n (valf% «da_levels» "tree")) (6 * 2 ^ k - 6 + i)) = true →
+          σ x = (digestOdd (nodeRoot k leaves))[i]'hi := fun x i hi h =>
+      loadHolds_unique (load_sound h hat) (root_loads hlv (hmem k le_rfl) i hi)
+    have h1 : 1 ≤ 2 ^ k := Nat.one_le_two_pow
+    have v0 := hload _ 0 (by decide) hr0
+    have v1 := hload _ 1 (by decide)
+      (by rwa [show 6 * 2 ^ k - 6 + 1 = 6 * 2 ^ k - 5 by omega])
+    have v2 := hload _ 2 (by decide)
+      (by rwa [show 6 * 2 ^ k - 6 + 2 = 6 * 2 ^ k - 4 by omega])
+    rw [← hret, v0, v1, v2]
+    rfl
   · exact absurd hdl (by simp)
 
 /-- **`da_levels`' specializations compute their meanings.** -/

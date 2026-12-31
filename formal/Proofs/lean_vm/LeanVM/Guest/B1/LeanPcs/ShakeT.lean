@@ -111,13 +111,6 @@ def shZ : ℕ → ℕ → ℕ
   | _, 0 => 0
   | k, r + 1 => shZ k r + (1 - k / 2 ^ r % 2)
 
-/-- A node's `KECCAK` with the node on the left: read and written in the odd layout. -/
-def shFlagsL : KeccakFlags := { odd := true, outOdd := true, state := true }
-
-/-- A node's `KECCAK` with the node on the right: read in the even layout, written in the odd
-one. -/
-def shFlagsR : KeccakFlags := { outOdd := true, state := true }
-
 /-- The cells level `r`'s `KECCAK` reads: the block's nine, the zero capacity and value slots. -/
 def shIns (k r : ℕ) : List V :=
   let c := shC k r

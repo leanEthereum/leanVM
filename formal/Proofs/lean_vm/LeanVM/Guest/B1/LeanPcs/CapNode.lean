@@ -12,7 +12,6 @@ import LeanVM.Guest.B1.Common.Find
 import LeanVM.Core.Vc
 import LeanVM.Core.Value.Tower
 import LeanVM.Core.Value.KeccakLayout
-import LeanVM.Guest.LeanPcs.ShakeChain
 
 /-!
 # `lean_pcs_cap_node`
@@ -41,47 +40,7 @@ theorem isInK_mul_y_inv_iff (c : E) : IsInK (c * y⁻¹) ↔ c.limb 0 = 0 ∧ c.
   rw [ofLimbs_mul_y_inv, isInK_ofLimbs_iff]
   exact and_comm
 
-/-- `y` times a word of `K`, divided by `y`. -/
-theorem mul_y_inv_eq {c : E} (h0 : c.limb 0 = 0) (h2 : c.limb 2 = 0) :
-    c * y⁻¹ = ofK (c.limb 1) := by
-  obtain ⟨a0, a1, a2⟩ := c
-  obtain rfl : a0 = 0 := h0
-  obtain rfl : a2 = 0 := h2
-  rw [ofLimbs_mul_y_inv, zero_add, ofK_eq_ofLimbs]
-  rfl
-
 theorem word_limb2 (a b : ℕ) : (word a b).limb 2 = 0 := K.ofBits_zero
-
-/-- Three words at a pointer. -/
-theorem readsAt_three {rd : Reader} {p a b c : E} :
-    ReadsAt rd p [a, b, c] ↔ LoadHolds rd p 0 a ∧ LoadHolds rd p 1 b ∧ LoadHolds rd p 2 c := by
-  constructor
-  · intro h
-    exact ⟨h 0 (by simp), h 1 (by simp), h 2 (by simp)⟩
-  · rintro ⟨h0, h1, h2⟩ k hk
-    match k, hk with
-    | 0, _ => exact h0
-    | 1, _ => exact h1
-    | 2, _ => exact h2
-
-/-- Three cells with the limbs of a node's odd layout are the node read off them. -/
-theorem digestOdd_nodeOfCells {c0 c1 c2 : E} (h00 : c0.limb 0 = 0) (h02 : c0.limb 2 = 0)
-    (h1 : c1.limb 2 = 0) (h2 : c2.limb 2 = 0) :
-    digestOdd (nodeOfCells c0 c1 c2) = [c0, c1, c2] := by
-  obtain ⟨a0, a1, a2⟩ := c0
-  obtain ⟨b0, b1, b2⟩ := c1
-  obtain ⟨d0, d1, d2⟩ := c2
-  obtain rfl : a0 = 0 := h00
-  obtain rfl : a2 = 0 := h02
-  obtain rfl : b2 = 0 := h1
-  obtain rfl : d2 = 0 := h2
-  rfl
-
-/-- A state's digest in the odd layout is the first three cells a `KECCAK` writes of it in that
-layout. -/
-theorem digestOdd_digest320Of_cells (O : KeccakState) :
-    digestOdd (digest320Of O) =
-      [cellsOfState O true 0, cellsOfState O true 1, cellsOfState O true 2] := rfl
 
 /-- A node's three cells, with the limbs of the odd layout, and the node read off them. -/
 theorem nodeAt_cells {rd : Reader} {p : E} {d : Digest320} (h : NodeAt rd p d) :
@@ -90,70 +49,14 @@ theorem nodeAt_cells {rd : Reader} {p : E} {d : Digest320} (h : NodeAt rd p d) :
   rw [NodeAt, digestOdd, readsAt_three] at h
   exact ⟨_, _, _, h.1, h.2.1, h.2.2, rfl, rfl, rfl, rfl, nodeOfCells_digestOdd d⟩
 
-/-! ## The cells of a node's hash -/
-
-/-- **The thirteen cells of a node's hash**, in the odd layout: the left child as it lies, the
-right child's five lanes after it, `0x1F`, and `0x80` in the top byte of the rate's last lane. -/
-def capPairCells (l r : Digest320) : List E :=
-  digestOdd l ++
-    [E.ofLimbs (K.ofLane r[0]) (K.ofLane r[1]) 0, E.ofLimbs (K.ofLane r[2]) (K.ofLane r[3]) 0,
-      E.ofLimbs (K.ofLane r[4]) (K.ofBits 31) 0, 0, 0,
-      E.ofLimbs 0 (K.ofBits 9223372036854775808) 0, 0, 0, 0, 0]
-
-/-- **The cells of a node's hash hold the state it permutes.** -/
-theorem stateOfCells_capPairCells (l r : Digest320) :
-    stateOfCells (cells13 (capPairCells l r)) true = pairBlock l r := by
-  refine Vector.ext fun i hi ↦ ?_
-  have h := lane_stateOfCells_nat (cells13 (capPairCells l r)) true i hi
-  have hlane : ∀ S : KeccakState, Keccak.lane S i = S[i] := fun S ↦ by
-    simp [Keccak.lane, Array.getD, hi]
-  rw [← hlane, h, ← hlane]
-  interval_cases i <;> rfl
-
-/-- The right child's first two lanes, as `lean_pcs_cap_node` packs them. -/
-theorem capCell3 {k3 : E} (h0 : k3.limb 0 = 0) (h2 : k3.limb 2 = 0) (a : K) :
-    k3 * word 1 0 1 + word 0 1 * ofK a = E.ofLimbs (k3.limb 1) a 0 := by
-  rw [word_y_inv, mul_y_inv_eq h0 h2, word_y, ofK_add_y_mul_ofK]
-
-/-- The right child's next two lanes. -/
-theorem capCell4 {k4 : E} (h2 : k4.limb 2 = 0) (a : K) :
-    (k4 + ofK (k4.limb 0)) * word 1 0 1 + word 0 1 * ofK a = E.ofLimbs (k4.limb 1) a 0 := by
-  rw [word_y_inv, split_hi h2, word_y, ofK_add_y_mul_ofK]
-
-/-- The right child's last lane, beside the padding's first byte. -/
-theorem capCell5 {k5 : E} (h2 : k5.limb 2 = 0) :
-    (k5 + ofK (k5.limb 0)) * word 1 0 1 + word 0 31 = E.ofLimbs (k5.limb 1) (K.ofBits 31) 0 := by
-  rw [word_y_inv, split_hi h2, ofK_eq_ofLimbs, word, add_limbs]
-  simp
-
-/-- **The cells `lean_pcs_cap_node` hashes are `capPairCells`** of the two children read off their
-cells.
--/
-theorem capCells_eq {k0 k1 k2 k3 k4 k5 : E} (h00 : k0.limb 0 = 0) (h02 : k0.limb 2 = 0)
-    (h1 : k1.limb 2 = 0) (h2 : k2.limb 2 = 0) (h30 : k3.limb 0 = 0) (h32 : k3.limb 2 = 0)
-    (h4 : k4.limb 2 = 0) (h5 : k5.limb 2 = 0) :
-    [k0, k1, k2, k3 * word 1 0 1 + word 0 1 * ofK (k4.limb 0),
-        (k4 + ofK (k4.limb 0)) * word 1 0 1 + word 0 1 * ofK (k5.limb 0),
-        (k5 + ofK (k5.limb 0)) * word 1 0 1 + word 0 31, word 0 0, word 0 0,
-        word 0 9223372036854775808, word 0 0, word 0 0, word 0 0, word 0 0] =
-      capPairCells (nodeOfCells k0 k1 k2) (nodeOfCells k3 k4 k5) := by
-  rw [capPairCells, digestOdd_nodeOfCells h00 h02 h1 h2, capCell3 h30 h32, capCell4 h4, capCell5 h5,
-    word_zero]
-  rfl
-
 /-! ## The function -/
 
 /-- **`lean_pcs_cap_node(node, kid)`**: it returns nothing, the six cells at `kid` are two nodes,
 and the node at `node` is their hash. -/
 def MeaningLeanPcsCapNode (rd : Reader) : List E → List E → Prop
   | [node, kid], rets => rets = [] ∧ ∃ l r : Digest320, NodeAt rd kid l ∧
-      NodeAt rd (kid * gen ^ 3) r ∧ NodeAt rd node (treeHash (digestBytes l ++ digestBytes r))
+      NodeAt rd (kid * gen ^ 3) r ∧ NodeAt rd node (nodeOf l r)
   | _, _ => False
-
-/-- A node's hash is the digest of Keccak-f[1600] of `pairBlock`. -/
-theorem treeHash_pair (l r : Digest320) :
-    treeHash (digestBytes l ++ digestBytes r) = digest320Of (keccakF1600 (pairBlock l r)) :=
-  shake256_320_pair l r
 
 /-- **`lean_pcs_cap_node`'s relation of any depth is its meaning**: it calls nothing. -/
 theorem lean_pcs_cap_node_relN (rd : Reader) (d : ℕ) (args rets : List E) :
@@ -179,7 +82,7 @@ theorem lean_pcs_cap_node_relN (rd : Reader) (d : ℕ) (args rets : List E) :
       exact readsAt_three.mpr ⟨(loadHolds_mul_gen_pow rd kid 3 0 k3).mpr hk3,
         (loadHolds_mul_gen_pow rd kid 3 1 k4).mpr hk4,
             (loadHolds_mul_gen_pow rd kid 3 2 k5).mpr hk5⟩
-    · rw [NodeAt, treeHash_pair, digestOdd_digest320Of_cells, ← e0, ← e1, ← e2]
+    · rw [NodeAt, nodeOf_eq, digestOdd_digest320Of_cells, ← e0, ← e1, ← e2]
       exact readsAt_three.mpr ⟨hn0, hn1, hn2⟩
   · intro hm
     obtain ⟨node, kid, rfl⟩ : ∃ node kid, args = [node, kid] := by
@@ -188,7 +91,7 @@ theorem lean_pcs_cap_node_relN (rd : Reader) (d : ℕ) (args rets : List E) :
     obtain ⟨rfl, l, r, hl, hr, hn⟩ := hm
     obtain ⟨k0, k1, k2, hk0, hk1, hk2, h00, h02, t1, t2, rfl⟩ := nodeAt_cells hl
     obtain ⟨k3, k4, k5, hk3, hk4, hk5, h30, h32, h42, h52, rfl⟩ := nodeAt_cells hr
-    rw [NodeAt, treeHash_pair, digestOdd_digest320Of_cells, readsAt_three] at hn
+    rw [NodeAt, nodeOf_eq, digestOdd_digest320Of_cells, readsAt_three] at hn
     have hc := capCells_eq h00 h02 t1 t2 h30 h32 h42 h52
     refine ⟨node, kid, rfl, k0, hk0, k3, (loadHolds_mul_gen_pow rd kid 3 0 k3).mp hk3, ?_, ?_, k4,
       (loadHolds_mul_gen_pow rd kid 3 1 k4).mp hk4, ofK (k4.limb 0), ofK_isInK _, ?_, k5,

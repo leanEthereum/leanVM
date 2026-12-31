@@ -24,13 +24,9 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 /-- The number of little-endian bytes. -/
 def ofLittleEndian (bytes : List UInt8) : Nat := HashSig.ofBigEndian bytes.reverse
 
-/-- A digest of its 32 bytes, each word little-endian. -/
-def digestOfBytes (bytes : Vector UInt8 32) : Digest256 :=
-  Vector.ofFn fun i ↦ (ofLittleEndian (bytes.toList.drop (8 * i.val) |>.take 8)).toUInt64
-
-/-- A digest's 32 bytes, each word little-endian. -/
-def bytesOfDigest (digest : Digest256) : Vector UInt8 32 :=
-  Vector.ofFn fun i ↦ (digestBytes digest).getD i.val 0
+/-- A DA root's 40 bytes, each word little-endian. -/
+def bytesOfRoot (root : LeanPcs.Digest320) : Vector UInt8 40 :=
+  Vector.ofFn fun i ↦ (LeanPcs.digestBytes root).getD i.val 0
 
 /-- A word of its three limbs' `24` little-endian bytes. -/
 def wordOfBytes (bytes : List UInt8) : E :=
@@ -48,7 +44,7 @@ structure AggregateClaims where
   sphincs : List LeanSphincsClaim
   leanPcs : List LeanPcs.Statement
   /-- The DA root, `none` without blobs. -/
-  daCommitment : Option (Vector UInt8 32)
+  daCommitment : Option (Vector UInt8 40)
   deriving DecidableEq
 
 /-- A claim's bytes: its key's, then its message's. Claims are ordered as these bytes,
@@ -71,7 +67,7 @@ def AggregateClaims.Sorted (claims : AggregateClaims) : Bool :=
 
 /-- **The claims' bytes**: for leanXMSS, then leanSPHINCS, the count on eight little-endian bytes
 and each claim's key and message; for leanPCS, the count on eight little-endian bytes and each
-statement's `40` bytes; then `0`, or `1` and the DA root. -/
+statement's `40` bytes; then `0`, or `1` and the DA root's `40` bytes. -/
 def AggregateClaims.toBytes (claims : AggregateClaims) : List UInt8 :=
   wordBytes claims.xmss.length.toUInt64 ++ claims.xmss.flatMap LeanXmssClaim.key ++
     wordBytes claims.sphincs.length.toUInt64 ++ claims.sphincs.flatMap LeanSphincsClaim.key ++
@@ -94,7 +90,7 @@ def AggregateClaims.ofBytes (bytes : List UInt8) : Option AggregateClaims := do
   let (leanPcs, rest) ← itemsOfBytes 40 rest
   let daCommitment ← match rest with
     | [0] => some none
-    | 1 :: root => if h : root.length = 32 then some (some ⟨root.toArray, by simpa using h⟩) else none
+    | 1 :: root => if h : root.length = 40 then some (some ⟨root.toArray, by simpa using h⟩) else none
     | _ => none
   let part (item : List UInt8) (start : Nat) : Vector UInt8 40 :=
     Vector.ofFn fun j ↦ item.getD (start + j.val) 0
@@ -110,7 +106,7 @@ def AggregateClaims.nodeClaims (claims : AggregateClaims) : NodeClaims where
   daDigest := match claims.daCommitment with
     | none => zeroDigest
     | some root =>
-      let root := digestOfBytes root
+      let root := LeanPcs.digestOfBytes root.toList
       daClaimDigest ⟨root, LeanDa.membershipChallenge root⟩
 
 /-! ## The proof -/

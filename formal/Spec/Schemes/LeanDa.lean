@@ -2,6 +2,7 @@ module
 
 public import Spec.Field
 public import Spec.Verifier.Transcript
+public import Spec.Schemes.LeanPcsVerifier
 
 /-!
 # LeanDA
@@ -18,8 +19,8 @@ namespace LeanDa
 export LeanVM.Parameters (K E K.ofBits K.ofLane K.lane)
 open LeanVM.Parameters (K.toBytes ofK)
 open LeanVM.Semantics (KeccakState keccakF1600)
-open LeanVM.Protocol (Digest256)
-open LeanVM.Protocol.KeccakHash (keccak256With keccak256 digestBytes)
+open LeanVM.Protocol.KeccakHash (keccak256)
+open LeanPcs (Digest320 shake256_320With digestBytes)
 open LeanVM.Protocol.Compile (squeeze seedInput)
 
 /-- The point of index `b` of an additive domain: `Σ_c b_c e_c` with `e_c = x^c`, the basis of
@@ -45,7 +46,7 @@ matrix of `r` rows.
   padded row, a blob, has the Merkle root of its `128` cell digests (`blobRoot`), a padding
   row's that of the zero codeword. A tree hashes neighbours in pairs, level by level. The
   commitment hashes the root of the tree over the padded rows' blob roots with the row count, a
-  32-byte little-endian word (`commitCells`, `countDigest`).
+  32-byte little-endian word (`commitCells`, `countBytes`).
 * **Membership** (the guest program's `da_vector`). The root's challenge `z ∈ E`
   (`membershipChallenge`) gives the dual codeword `L(x) = ∏_j (1 + z^(2^j) Ŵ_j(x))`
   on the domain (Annex D, eq. dual-product, at the challenges `z^(2^j)`), with
@@ -54,10 +55,11 @@ matrix of `r` rows.
   `E`, is orthogonal to `L` (the guest program's `da_verify`).
 
 The row count `r` is a parameter: the deployed algorithms take `1 ≤ r ≤ maxRows`. The algorithms
-take a permutation `π` of the Keccak state as a parameter and hash with Keccak-256 over it
-(`keccak256With`, the hash `H` below): the deployed `π` is Keccak-f[1600], the hash Keccak-256. A
-digest is leanVM's (`Digest256`, four 64-bit words), hashed as its 32 little-endian
-bytes (`digestBytes`).
+take a permutation `π` of the Keccak state as a parameter and hash with SHAKE256-320 over it
+(`LeanPcs.shake256_320With`, the hash `H` below), for 160 bits of collision resistance: the
+deployed `π` is Keccak-f[1600], the hash SHAKE256 read to 320 bits. A digest is leanPCS's
+(`LeanPcs.Digest320`, five 64-bit words), hashed as its 40 little-endian bytes
+(`LeanPcs.digestBytes`).
 -/
 
 /-! ### Shapes -/
@@ -108,16 +110,14 @@ def cellsOfRows (rows : List (List Symbol)) : Fin (rows.length * cellsPerRow) �
 
 /-! ### The commitment
 
-The commitment over a permutation `π`, the hash Keccak-256 over `π`, and the membership challenge
-over Keccak-f[1600]. -/
+The commitment over a permutation `π`, the hash SHAKE256-320 over `π`, and the membership
+challenge over Keccak-f[1600]. -/
 
 /-- A cell's bytes: its symbols' sixteen bytes in order (`Symbol.toBytes`). -/
 def cellBytes (cell : Cell) : List UInt8 := (List.ofFn cell).flatMap Symbol.toBytes
 
-/-- The row count as the commitment hashes it: a 32-byte little-endian word, as the digest of those
-bytes. -/
-def countDigest (r : Nat) : Digest256 :=
-  Vector.ofFn fun i : Fin 4 ↦ UInt64.ofNat (r / 2 ^ (64 * (i : Nat)))
+/-- The row count as the commitment hashes it: a 32-byte little-endian word. -/
+def countBytes (r : Nat) : List UInt8 := (List.range 32).map fun i ↦ UInt8.ofNat (r / 2 ^ (8 * i))
 
 /-- Cell `j` of row `i` of the matrix padded to `maxRows` rows: zero below the `r` rows. -/
 def paddedCell {r : Nat} (cells : Fin (r * cellsPerRow) → Cell) (i j : Nat) : Cell :=
@@ -126,36 +126,36 @@ def paddedCell {r : Nat} (cells : Fin (r * cellsPerRow) → Cell) (i j : Nat) : 
 /-- The label of the membership challenge's transcript. -/
 def membershipLabel : List UInt8 := "leanDA/rs-membership/v1".toUTF8.toList
 
-/-- Keccak-256 over the permutation `π`. -/
-def keccakOver (π : KeccakState → KeccakState) (data : List UInt8) : Digest256 :=
-  Id.run (keccak256With (fun s ↦ pure (π s)) data)
+/-- SHAKE256-320 over the permutation `π`. -/
+def shakeOver (π : KeccakState → KeccakState) (data : List UInt8) : Digest320 :=
+  Id.run (shake256_320With (fun s ↦ pure (π s)) data)
 
 /-- The root of the Merkle tree over the leaves `nodeAt 0 … nodeAt (2^d - 1)`, a tree hashing
 neighbours in pairs, level by level. -/
-def merkleRoot (π : KeccakState → KeccakState) : Nat → (Nat → Digest256) → Digest256
+def merkleRoot (π : KeccakState → KeccakState) : Nat → (Nat → Digest320) → Digest320
   | 0, nodeAt => nodeAt 0
   | d + 1, nodeAt =>
-    merkleRoot π d fun i ↦ keccakOver π (digestBytes (nodeAt (2 * i)) ++ digestBytes (nodeAt (2 * i + 1)))
+    merkleRoot π d fun i ↦ shakeOver π (digestBytes (nodeAt (2 * i)) ++ digestBytes (nodeAt (2 * i + 1)))
 
 /-- **The blob root of padded row `i`**: the Merkle root of its cell digests `e_{i,j} = H(W_{i,j})`
 (for a padding row, those of the zero codeword). -/
 def blobRoot (π : KeccakState → KeccakState) {r : Nat} (cells : Fin (r * cellsPerRow) → Cell)
-    (i : Nat) : Digest256 :=
-  merkleRoot π 7 fun j ↦ keccakOver π (cellBytes (paddedCell cells i j))
+    (i : Nat) : Digest320 :=
+  merkleRoot π 7 fun j ↦ shakeOver π (cellBytes (paddedCell cells i j))
 
 def commitCells (π : KeccakState → KeccakState) {r : Nat} (cells : Fin (r * cellsPerRow) → Cell) :
-    Digest256 :=
-  keccakOver π (digestBytes (merkleRoot π logMaxRows (blobRoot π cells)) ++ digestBytes (countDigest r))
+    Digest320 :=
+  shakeOver π (digestBytes (merkleRoot π logMaxRows (blobRoot π cells)) ++ countBytes r)
 
 /-! ### The membership challenge
 
 The root's challenge is drawn by leanVM's transcript: its duplex sponge (`Verifier/Transcript.lean`:
-`seedInput`, `squeeze`) over Keccak-f[1600], seeded with the label's hash as its IV and the root as
-its public input, then squeezed once. -/
+`seedInput`, `squeeze`) over Keccak-f[1600], seeded with the label's hash as its IV and the root's
+Keccak-256 hash as its public input, then squeezed once. -/
 
-def membershipChallenge (root : Digest256) : E :=
+def membershipChallenge (root : Digest320) : E :=
   (Id.run (squeeze (fun s ↦ pure (keccakF1600 s))
-    ⟨keccakF1600 (seedInput (keccak256 membershipLabel) root), [], none⟩)).1
+    ⟨keccakF1600 (seedInput (keccak256 membershipLabel) (keccak256 (digestBytes root))), [], none⟩)).1
 
 /-! ### Membership (the guest program's `da_vector`) -/
 

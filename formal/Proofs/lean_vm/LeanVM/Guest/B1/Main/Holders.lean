@@ -745,7 +745,7 @@ theorem da_rel {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Si
   have hown := MF.own
   by_cases hd : lg σ 10 = 1
   · have hdec : (decWit σ rd wX wS wP wD wV wA).daMatrix =
-        some (dvClaim σ, wD [tabsW σ] [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z"))]) := by
+        some (dvClaim σ, wD [tabsW σ] [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "root_2")), σ (.n (val% «main» "z"))]) := by
       unfold decWit; simp only [nDirect_eq, hd, ↓reduceIte]
     refine ⟨fun c m h => ?_, fun h => (by rw [hdec] at h; cases h)⟩
     rw [hdec, Option.some.injEq, Prod.mk.injEq] at h
@@ -756,24 +756,19 @@ theorem da_rel {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Si
     have hcw : Da.CountWords rd (tabsW σ) := fun v hv =>
       MF.bytes v (lt_of_le_of_lt hv (by decide))
     obtain ⟨root, z, hop, hrets⟩ := cw.da _ hcall hcw
-    simp only [digestCells, List.cons_append, List.nil_append, List.cons.injEq] at hrets
-    obtain ⟨r0, r1, r2, -⟩ := hrets
+    simp only [LeanPcs.digestOdd, List.cons_append, List.nil_append, List.cons.injEq] at hrets
+    obtain ⟨r0, r1, r2, r3, -⟩ := hrets
     have hdv : dvClaim σ = ⟨root, z⟩ := by
       unfold dvClaim
-      rw [r0, r1, r2, digestOfCells_scalars]
+      rw [r0, r1, r2, r3]
+      exact congrArg (DaClaim.mk · z) (LeanPcs.nodeOfCells_digestOdd root)
     refine ⟨?_, by rw [hdv]; exact hop⟩
     rw [eD, hp1 hd, (daDigestAt_of_loads l0 l1).1, digestOfCells_scalars]
     unfold daClaimDigest
     rw [hdv]
     congr 1
-    rw [show [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")),
-        E.ofLimbs ((σ (.n (val% «main» "z"))).limb 0) ((σ (.n (val% «main» "z"))).limb 1) 0,
-        ofK ((σ (.n (val% «main» "z"))).limb 2)] =
-      [(digestHalves root).1, (digestHalves root).2] ++ [E.ofLimbs (z.limb 0) (z.limb 1) 0, ofK (z.limb 2)] by
-        rw [r0, r1, r2]; rfl,
-      cellsBytes, List.flatMap_append, ← cellsBytes, ← digestBytes_eq_cells]
-    simp [Keccak.cellBytes, E.toBytes, List.append_assoc]
-    decide +kernel
+    rw [r0, r1, r2, r3]
+    exact daBytes_eq root z
   · have hd0 : lg σ 10 = 0 := by omega
     have hdec : (decWit σ rd wX wS wP wD wV wA).daMatrix = none := by
       unfold decWit; simp only [nDirect_eq, hd, ↓reduceIte]

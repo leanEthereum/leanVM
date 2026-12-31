@@ -25,9 +25,9 @@
   </tr>
   <tr>
     <td><a href="#data-availability">leanDA commitment</a></td>
-    <td align="right"><b>6 MiB/s</b></td>
+    <td align="right"><b>5.8 MiB/s</b></td>
     <td><a href="#fibonacci">cheap cycles</a></td>
-    <td align="right"><b>7,3M/s</b></td>
+    <td align="right"><b>7.3M/s</b></td>
   </tr>
 </table>
 
@@ -52,8 +52,8 @@ leanVM is designed for security:
 
 | folder                           |         lines¹ | what                                    |
 | -------------------------------- | -------------: | --------------------------------------- |
-| [`Spec/`](/formal/Spec/)         |          4,710 | the full specification: leanVM (verifier: 1,385, prover: 1,518), aggregation (verifier: 262, prover: 598), leanPCS: 284, leanXMSS / leanSPHINCS: 148, leanDA: 64, leanISA: 263, Keccak: 80, finite fields: 108 |
-| [`Security/`](/formal/Security/) |            549 | proves soundness and completeness of the aggregation² |
+| [`Spec/`](/formal/Spec/)         |          4,743 | the full specification: leanVM (verifier: 1,389, prover: 1,534), aggregation (verifier: 260, prover: 598), leanPCS: 284, leanXMSS / leanSPHINCS: 148, leanDA: 64, leanISA: 278, Keccak: 80, finite fields: 108 |
+| [`Security/`](/formal/Security/) |            550 | proves soundness and completeness of the aggregation² |
 | [`Bridge/`](/formal/Bridge/)     |         10,825 | proves that the machine code of the Rust verifiers of leanVM, leanXMSS and leanSPHINCS (x86-64 and AArch64) complies with the spec |
 | [`Proofs/`](/formal/Proofs/)     | doesn't matter | the proofs, checked by Lean's kernel    |
 
@@ -125,12 +125,12 @@ cargo leanvm-bench aggregate --blobs 32 --log-inv-rate 1 --repeat 3
 
 ```
 aggregation, 32 blobs
-  cycles (VM steps)           : 2,565,576 = 2^21.291
-    details                   : XOR 2^20.063 (42.7%)  MUL 2^19.342 (25.9%)  DEREF 2^19.239 (24.1%)  SET 2^16.608 (3.9%)  KECCAK 2^16.088 (2.7%)  JUMP 2^14.097 (0.7%)  MEMORY 2^21.871  BYTECODE 2^18.682  TOTAL_COMMITTED 2^26.497
-  proof size                  : 340.1 KiB
-  proving time                : 0.655 s ± 2.5%      peak memory 5.704 GiB
-  blob throughput             : 48.849 blobs/s, 6.106 MiB/s
-  verifying                   : 8.307 ms
+  cycles (VM steps)           : 2,701,018 = 2^21.365
+    details                   : XOR 2^20.121 (42.2%)  MUL 2^19.42 (26.0%)  DEREF 2^19.287 (23.7%)  SET 2^16.926 (4.6%)  KECCAK 2^16.088 (2.6%)  JUMP 2^14.651 (1.0%)  MEMORY 2^21.953  BYTECODE 2^18.812TOTAL_COMMITTED 2^26.497
+  proof size                  : 338.7 KiB
+  proving time                : 0.682 s ± 8.4%      peak memory 5.713 GiB
+  blob throughput             : 46.931 blobs/s, 5.866 MiB/s
+  verifying                   : 9.03 ms
 ```
 
 ### leanPCS

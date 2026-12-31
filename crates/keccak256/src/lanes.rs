@@ -500,6 +500,19 @@ fn absorb_group<S: Lane>(inputs: &[u8], len: usize, first: u8) -> [S; STATE_LANE
     st
 }
 
+/// Batched SHAKE256 of `data` split into `len`-byte public inputs, each read to 40 bytes into `out`.
+///
+/// # Panics
+///
+/// If `data` and `out` do not hold the same number of inputs.
+// `#[inline]` keeps it out of the crate's symbols, as `shake256_320_hash_many_uninit` below.
+#[inline]
+pub fn shake256_320_hash_many(data: &[u8], len: usize, out: &mut [u8]) {
+    // SAFETY: the hash writes only whole digests, so the bytes stay initialized.
+    let out = unsafe { &mut *(out as *mut [u8] as *mut [MaybeUninit<u8>]) };
+    shake256_320_hash_many_uninit(data, len, out);
+}
+
 /// Batched SHAKE256 of `data` split into `len`-byte public inputs, each read to 40 bytes into `out`, bytes not yet
 /// written, every one of which it writes.
 ///

@@ -225,7 +225,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (22, "0099dbcb2d02d2486f22d0ce0a35bd46536793e8f7e8f062b305622cafdacd15"),
+        (23, "31fc09de6396e65e450e658c740c48cfbdecd22c9884169bec806cfdf30686b5"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -1903,7 +1903,15 @@ fn aggregate_with_a_da_payload() {
     let received = AggregateProof::from_bytes(&bytes).unwrap();
     assert!(received.verify(&expected));
     let other = AggregateClaims {
-        da_commitment: Some([0; 32]),
+        da_commitment: Some([0; 40]),
+        ..AggregateClaims::default()
+    };
+    assert!(!received.verify(&other));
+    // The statement binds the root's last bytes too.
+    let mut last_byte = matrix.commitment();
+    last_byte[lean_da::DIGEST_BYTES - 1] ^= 1;
+    let other = AggregateClaims {
+        da_commitment: Some(last_byte),
         ..AggregateClaims::default()
     };
     assert!(!received.verify(&other));
@@ -1924,7 +1932,7 @@ fn aggregate_with_a_da_payload() {
 #[test]
 fn invalid_da_selections_are_rejected_before_building_the_proof() {
     let select = AggregateClaims {
-        da_commitment: Some([0xa5; 32]),
+        da_commitment: Some([0xa5; 40]),
         ..AggregateClaims::default()
     };
     let blobs = matrix(&da_rows(1, 3));
@@ -1956,7 +1964,7 @@ fn a_node_passes_on_one_childs_da_root() {
         children[2].0.da_commitment.unwrap(),
     );
     assert_ne!(first, second);
-    let pass_on = |selected: Option<Option<[u8; 32]>>, blobs: &[lean_da::Blob]| {
+    let pass_on = |selected: Option<Option<[u8; 40]>>, blobs: &[lean_da::Blob]| {
         let declare = selected.map(|da_commitment| AggregateClaims {
             lean_xmss: children[0].0.lean_xmss.clone(),
             lean_sphincs: vec![],
