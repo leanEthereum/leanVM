@@ -92,7 +92,7 @@ theorem spNameIdx_le {x : SphName} (hx : SpRead x) (hs : ∀ l z, x ≠ .sib l z
   all_goals simp only []
   all_goals bound_ops
   all_goals link_norm
-  all_goals (try split_ifs)
+  all_goals split_ifs
   all_goals omega
 
 /-- **A read name's word** (`snR`): its entry, the site's cell, the frame's word. -/
@@ -186,16 +186,27 @@ def LRead : LName → Prop
   | .start i => i < 40
   | _ => False
 
+/-- The words of a layer's key's stream. -/
+theorem streamWords_40 : streamWords 40 = 46 := by decide
+
+theorem streamWords_le : Auto.LeanVM.Guest.B1.Sig.streamWords.c0.price 40 ≤ 200 := by
+  rw [Auto.LeanVM.Guest.B1.Sig.streamWords.c0.price_eq]
+  bound_ops
+  link_norm
+  omega
+
 /-- A layer's name's entry (`Fast.slNameIdx`). -/
 theorem slNameIdx_le {x : LName} (hx : LRead x) :
-    Auto.LeanVM.Guest.Fast.slNameIdx.c0.price x ≤ 400 := by
+    Auto.LeanVM.Guest.Fast.slNameIdx.c0.price x ≤ 900 := by
+  have hw := streamWords_le
+  have h46 := streamWords_40
   rw [Auto.LeanVM.Guest.Fast.slNameIdx.c0.price_eq]
   cases x
   all_goals simp only [LRead] at hx
   all_goals simp only []
   all_goals bound_ops
   all_goals link_norm
-  all_goals (try split_ifs)
+  all_goals split_ifs
   all_goals omega
 
 /-- **A layer's name's word** (`slnR`). -/
@@ -207,6 +218,7 @@ theorem slnR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T
   | none => simp only []; link_norm; omega
   | some j =>
     have hj' := (Guest.Fast.slNameIdx_spec hj).1
+    have h46 := streamWords_40
     have e1 := siteAt_le hT (k := j) (by unfold Guest.Fast.slWordsSize at hj'; omega)
     have e2 := fwR_le h fol (siteAt_lt14 hT j)
     simp only []
@@ -214,7 +226,7 @@ theorem slnR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T
     omega
 
 theorem slnR_le' (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.layerFrame) (fol : Option K)
-    {x : LName} (hx : LRead x) : slnR.c0.price T d L fol x ≤ cW + 2100 :=
+    {x : LName} (hx : LRead x) : slnR.c0.price T d L fol x ≤ cW + 2600 :=
   (slnR_le h hT fol (slNameIdx_le hx)).trans (by omega)
 
 theorem spTcR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.sphincsFrame)
@@ -231,7 +243,7 @@ theorem spTcR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small 
 
 /-- **Layer `l`'s hashes' word `1` with its key pair**: `spTcR`'s, then a product. -/
 theorem spTkR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.sphincsFrame)
-    (fo : Option K) {l : ℕ} (hl : l < 3) : spTkR.c0.price T d L fo l ≤ 8 * cW + 60000 := by
+    (fo : Option K) {l : ℕ} (hl : l < 3) : spTkR.c0.price T d L fo l ≤ 8 * cW + 65000 := by
   have e0 := spTcR_le h hT fo hl
   have e1 := spTcR_le h hT fo (l := 2) (by norm_num)
   have e2 := fun hl2 : l < 2 ↦ snR_le' h hT fo (x := .hx l) (by simp [SpRead]; omega) (by simp)
@@ -240,20 +252,21 @@ theorem spTkR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small 
   have e5 := snR_le' h hT fo (x := .hx 13) (by simp [SpRead]) (by simp)
   rw [spTkR.c0.price_eq]
   bound_ops
-  split_ifs with hl2
+  by_cases hl2 : l < 2
   · have := e2 hl2
+    rw [ite_eq_left_of_eq_true _ _ (eq_true hl2)]
     kit_omega [sp_atoms]
-  · kit_omega [sp_atoms]
+  · rw [ite_eq_right_of_eq_false _ _ (eq_false hl2)]
+    kit_omega [sp_atoms]
 
 /-- **Layer `l`'s call's four words.** -/
 theorem layerArgsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.sphincsFrame)
-    (fo : Option K) {l : ℕ} (hl : l < 3) : layerArgsR.c0.price T d L fo l ≤ 14 * cW + 112000 := by
+    (fo : Option K) {l : ℕ} (hl : l < 3) : layerArgsR.c0.price T d L fo l ≤ 14 * cW + 117000 := by
   have e0 := spC0R_le h hT fo
   have e1 := spTkR_le h hT fo hl
   have e2 := snR_le' h hT fo (x := .signed l) (by simp [SpRead, hl]) (by simp)
   have e3 := snR_le' h hT fo (x := .ctr l) (by simp [SpRead, hl]) (by simp)
   rw [layerArgsR.c0.price_eq]
-  bound_ops
   kit_omega [sp_atoms]
 
 theorem length_layerArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (l : ℕ) :
@@ -261,7 +274,7 @@ theorem length_layerArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : O
 
 /-- **Layer `l`'s `sp_layer` frame**: its call's four words, its return's word, the frame's lookup. -/
 theorem layerFrR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.sphincsFrame)
-    (fo : Option K) {l : ℕ} (hl : l < 3) : layerFrR.c0.price T d L fo l ≤ 15 * cW + 145000 := by
+    (fo : Option K) {l : ℕ} (hl : l < 3) : layerFrR.c0.price T d L fo l ≤ 15 * cW + 147000 := by
   have e0 := layerArgsR_le h hT fo hl
   have e1 := snR_le' h hT fo (x := .leaf l) (by simp [SpRead, hl]) (by simp)
   have e2 := fr_le h (fn_idx% sp_layer) (layerArgsR T d L fo l) [snR T d L fo (.leaf l)] (w := 5)
@@ -282,7 +295,7 @@ theorem slChainNumR_lt (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fol : Opt
 or its start's. -/
 theorem slChainNumR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.layerFrame)
     (fol : Option K) {i : ℕ} (hi : i < 40) :
-    slChainNumR.c0.price T d L fol i ≤ 3 * cW + 11000 := by
+    slChainNumR.c0.price T d L fol i ≤ 3 * cW + 12500 := by
   have s0 := slnR_le' h hT fol (x := .dig i) (by simp [LRead, hi])
   have g0 := logGTR_le h (slnR T d L fol (.dig i)) (b := 16) (by norm_num)
   have hv := logGTR_lt d (slnR T d L fol (.dig i)) (b := 16) (by norm_num)
@@ -303,7 +316,7 @@ theorem slChainNumR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : 
 /-- **Chains `i, …`' bytes**, `n` of them. -/
 theorem slChainsOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.layerFrame)
     (fol : Option K) : ∀ n i (tl : List UInt8), i + n ≤ 40 →
-      slChainsOnto.c0.price T d L fol n i tl ≤ n * (3 * cW + 13500) + 100
+      slChainsOnto.c0.price T d L fol n i tl ≤ n * (3 * cW + 15000) + 100
   | 0, i, tl, _ => by
     rw [slChainsOnto.c0.price_eq]
     simp only [Nat.rec_zero]
@@ -324,7 +337,7 @@ theorem slChainsOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT :
 /-- **Layer `l`'s siblings' bytes at heights `z, …`**, `n` of them. -/
 theorem spSibsOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.sphincsFrame)
     (fo : Option K) {l : ℕ} (hl : l < 3) : ∀ n z (tl : List UInt8), z + n ≤ 20 →
-      spSibsOnto.c0.price T d L fo l n z tl ≤ n * (cW + 7200) + 100
+      spSibsOnto.c0.price T d L fo l n z tl ≤ n * (cW + 7400) + 100
   | 0, z, tl, _ => by
     rw [spSibsOnto.c0.price_eq]
     simp only [Nat.rec_zero]
@@ -345,7 +358,7 @@ theorem spSibsOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : S
 /-- **FORS tree `ch`'s siblings' bytes at heights `z, …`**, `n` of them. -/
 theorem forsSibsOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.sphincsFrame)
     (fo : Option K) {ch : ℕ} (hch : ch < 17) : ∀ n z (tl : List UInt8), z + n ≤ 10 →
-      forsSibsOnto.c0.price T d L fo ch n z tl ≤ n * (cW + 4600) + 100
+      forsSibsOnto.c0.price T d L fo ch n z tl ≤ n * (cW + 4800) + 100
   | 0, z, tl, _ => by
     rw [forsSibsOnto.c0.price_eq]
     simp only [Nat.rec_zero]
@@ -366,7 +379,7 @@ theorem forsSibsOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT :
 /-- **FORS trees `ch, …`' bytes**, `n` of them: each one's secret and ten siblings'. -/
 theorem forsOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.sphincsFrame)
     (fo : Option K) : ∀ n ch (tl : List UInt8), ch + n ≤ 17 →
-      forsOnto.c0.price T d L fo n ch tl ≤ n * (11 * cW + 51500) + 100
+      forsOnto.c0.price T d L fo n ch tl ≤ n * (11 * cW + 53500) + 100
   | 0, ch, tl, _ => by
     rw [forsOnto.c0.price_eq]
     simp only [Nat.rec_zero]
@@ -402,7 +415,7 @@ theorem heightsSum_all : heightsSum 0 3 = 30 := by decide
 theorem layerOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) (fo : Option K)
     {l : ℕ} (hl : l < 3) (tl : List UInt8) :
     layerOnto.c0.price T d L fo l tl ≤
-      136 * cW + 700000 + Sphincs.layerHeights.getD l 0 * (cW + 7200) := by
+      136 * cW + 760000 + Sphincs.layerHeights.getD l 0 * (cW + 7400) := by
   have e0 := layerFrR_le h hT.sphincsFrame fo hl
   have hh := layerHeight_le hl
   have e1 := spSibsOnto_le h hT.sphincsFrame fo hl (Sphincs.layerHeights.getD l 0) 0 tl (by omega)
@@ -424,7 +437,7 @@ theorem layerOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Ta
 theorem layersOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) (fo : Option K) :
     ∀ n l (tl : List UInt8), l + n ≤ 3 →
       layersOnto.c0.price T d L fo n l tl ≤
-        n * (136 * cW + 700400) + heightsSum l n * (cW + 7200) + 100
+        n * (136 * cW + 760400) + heightsSum l n * (cW + 7400) + 100
   | 0, l, tl, _ => by
     rw [layersOnto.c0.price_eq]
     simp only [Nat.rec_zero]
@@ -444,7 +457,7 @@ theorem layersOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : T
 
 /-- **The signature's bytes**: `R`'s, the FORS trees', the layers'. -/
 theorem sphincsBytesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) (fo : Option K) :
-    sphincsBytesR.c0.price T d L fo ≤ 627 * cW + 3210000 := by
+    sphincsBytesR.c0.price T d L fo ≤ 627 * cW + 3440000 := by
   have hF := hT.sphincsFrame
   have r0 := snR_le' h hF fo (x := .rnd 0) (by simp [SpRead]) (by simp)
   have r1 := snR_le' h hF fo (x := .rnd 1) (by simp [SpRead]) (by simp)
@@ -466,7 +479,7 @@ theorem sphincsBytesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT 
 /-- **A raw leanSPHINCS check off its frame**: the claim's five cells, their claim, the signature's
 bytes, their array. -/
 theorem sphincsCheck_le {Dl : ℕ} (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
-    (L : MemoryImage κ) (fo : Option K) : sphincsCheckRC.price T d L fo ≤ 4260000 := by
+    (L : MemoryImage κ) (fo : Option K) : sphincsCheckRC.price T d L fo ≤ 4660000 := by
   have e0 := siteAt_le hT.sphincsFrame (k := Guest.Fast.spSignerIdx) (by decide)
   have e1 := fwR_le (h L) fo (siteAt_lt14 hT.sphincsFrame Guest.Fast.spSignerIdx)
   have e2 := claimFromR_le (h L) ((swR T d L fo Guest.Fast.spSignerIdx).limb 0)

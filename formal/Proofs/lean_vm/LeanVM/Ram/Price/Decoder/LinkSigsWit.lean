@@ -243,7 +243,7 @@ variable {d : Dict} {κ : ℕ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {
 (`4` words), its check. -/
 theorem rawXmss_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) {la : List E} (hla : la.length = 3) :
-    ∀ (n : ℕ) (x : E), n < 2 ^ 64 → rawXmssR.c0.price T d L la n x ≤ n * 3850000 + 76
+    ∀ (n : ℕ) (x : E), n < 2 ^ 64 → rawXmssR.c0.price T d L la n x ≤ n * 1490000 + 76
   | 0, x, _ => by
     rw [rawXmssR.c0.price_eq]
     simp only [Nat.rec_zero]
@@ -265,7 +265,7 @@ theorem rawXmss_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
 its check. -/
 theorem rawSphincs_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) {la : List E} (hla : la.length = 5) :
-    ∀ (n : ℕ) (x : E), n < 2 ^ 64 → rawSphincsR.c0.price T d L la n x ≤ n * 5785000 + 76
+    ∀ (n : ℕ) (x : E), n < 2 ^ 64 → rawSphincsR.c0.price T d L la n x ≤ n * 4700000 + 76
   | 0, x, _ => by
     rw [rawSphincsR.c0.price_eq]
     simp only [Nat.rec_zero]
@@ -410,8 +410,8 @@ theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
       Rg + kidClaims (decWitR T d L dl₀ outs).children * kidClaim +
         kidLeanPcsClaims (decWitR T d L dl₀ outs).children * kidLeanPcs +
         outs.length * (1090500 + 2 * Dl) +
-        gLogR d dl₀ (mw T d L (val% «main» "meta[2]")) * 3850000 +
-        gLogR d dl₀ (mw T d L (val% «main» "meta[5]")) * 5785000 + P + 1981300000 + 7 * Dl := by
+        gLogR d dl₀ (mw T d L (val% «main» "meta[2]")) * 1490000 +
+        gLogR d dl₀ (mw T d L (val% «main» "meta[5]")) * 4700000 + P + 1981300000 + 7 * Dl := by
   obtain ⟨hrx, hrs, hrp⟩ := regionsR_region (d := d) (dl₀ := dl₀) T L
   have hmw : ∀ k, k < 2 ^ 64 → mwC.price T d L k ≤ 1086 + 1400 := fun k hk ↦ mw_le (h L) hT.main hk
   have hgl : ∀ x, gLogRC.price d dl₀ pdl₀ x ≤ 306 + Dl + 250 := gLogR_le (h L)
