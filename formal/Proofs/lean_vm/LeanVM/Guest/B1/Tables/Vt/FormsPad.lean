@@ -145,7 +145,7 @@ def vtCountCols : List (List ℕ) :=
     [6, 7],
     [9, 10, 11, 12],
     [8, 9, 10, 11],
-    (List.range 27).map (162 + ·)]
+    (List.range 27).map (164 + ·)]
 
 /-- The count columns are zero on their table's padding row. -/
 theorem vtPadCount : (List.range 6).all (fun t ↦ (vtCountCols.getD t []).all fun l ↦
