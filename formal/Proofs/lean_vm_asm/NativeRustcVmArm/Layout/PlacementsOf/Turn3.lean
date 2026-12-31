@@ -31,19 +31,19 @@ theorem rest3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} 
     Eventually (step1 Host.exe) (Next3 k m0 c) st := by
   have hκ := hF.κ_le hc
   refine byte_step (infix_of b26_in_code (by simp [b26]) hp) run_b26 b26_keep hF hI.body hpc
-    .keccakVirtual (by rw [length_out]; exact hc) hI.keep.x25 hI.x9 (idxB_eval · .X25 .X9)
+    .keccakVirtual (by rw [length_virtual]; exact hc) hI.keep.x25 hI.x9 (idxB_eval · .X25 .X9)
     fun st1 hpc1 hb1 hd1 hr1 hl1 _ ↦ ?_
   have hI1 := hI.mono hb1 hd1 (regs_of hr1 _ rfl)
   have x11' : st1.data.regs.X11.toNat = κ m0 c := by
     rw [show st1.data.regs.X11 = st.data.regs.X11 from hr1 .X11 rfl]; exact x11
   simp only [PcOk] at hpc1
   sym_simp at hpc1
-  rw [hl1, out_get hc] at hpc1
+  rw [hl1, virtual_get hc] at hpc1
   obtain ⟨f1, t1⟩ := Arrays.pc_cond hpc1
   cases ho : virtualF c with
   | true =>
     simp only [ho, ite_true] at f1 t1
-    exact store20 hp hF hc ((f1 (by decide)).trans (hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.b20Offset) NativeRustcVmArm.Vm.PlacementsOf.label_15_at)) hI1 (plF_out hs ho)
+    exact store20 hp hF hc ((f1 (by decide)).trans (hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.b20Offset) NativeRustcVmArm.Vm.PlacementsOf.label_15_at)) hI1 (plF_virtual hs ho)
   | false =>
     simp only [ho] at f1 t1
     have hpc2 := pc_of (t1 (by decide)) (show k + NativeRustcVmArm.Vm.PlacementsOf.b26Offset + b26.length = k + NativeRustcVmArm.Vm.PlacementsOf.b27Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b26_next])
