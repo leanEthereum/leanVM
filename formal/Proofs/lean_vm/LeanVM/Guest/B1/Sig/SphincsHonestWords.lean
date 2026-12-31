@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.SpValues
 public import LeanVM.Guest.B1.Sig.SpDigestBits
+public import LeanVM.Guest.B1.Sig.ClaimHint
 import LeanVM.Protocol.KeccakHash
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
@@ -18,11 +19,11 @@ import Mathlib.Tactic.IntervalCases
 From a key `pk`, a message `m` and a signature `σ`, what the honest prover computes
 (`Prover.sphincsHints`): the digest and what it spells (`shDigest`, `shKv`, `shIndex`, `shIndices`),
 the FORS trees' openings and nodes (`shOpen`, `shFors`), their roots and the FORS key
-(`shRoots`, `shForsKey`), each layer's part of the signature, the slot it signs, its key and its
+(`shRoots`, `shForsKey`), each layer's part of the signature, the value it signs, its key and its
 path's nodes (`shPart`, `shSigned`, `shKey`, `shPathNode`). `sphHonest` gives every name of
-`sphincsRef` its word: the hints as `Prover.sphincsHints` pushes them, the slots as their values'
-canonical cells (`slotCell`), the accumulators as their constants' sums, the range checks'
-witnesses from memory. A name no command reads is `0`.
+`sphincsRef` its word: the hints as `Prover.sphincsHints` pushes them, a value its word
+(`valueWord`), the FORS key's stream the roots' words (`Prover.keyStream`), the accumulators their
+constants' sums, the range checks' witnesses from memory.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -102,11 +103,12 @@ def shFors (ch z : ℕ) : List UInt8 :=
     (Id.run (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) ch 0
       (shS pk m σ ch) (shSec σ ch))) (shS pk m σ ch) (shFsib σ ch) z
 
-/-- The FORS trees' roots and the FORS key. -/
-def shRoots : List UInt8 := (List.range Sphincs.forsTreeCount).flatMap fun ch => shFors pk m σ ch 10
-def shForsKey : List UInt8 :=
-  kHash (shP pk ++ HashSig.address 0 (shTree pk m σ) Sphincs.OverPermutation.AddressType.forsRoots (shLeaf pk m σ) ++
-    shRoots pk m σ)
+/-- The FORS trees' roots, the FORS key's input `P ‖ ADRS ‖ roots` and the FORS key. -/
+def shRoots : List (List UInt8) := (List.range Sphincs.forsTreeCount).map fun ch => shFors pk m σ ch 10
+def shKeyInput : List UInt8 :=
+  shP pk ++ HashSig.address 0 (shTree pk m σ) Sphincs.OverPermutation.AddressType.forsRoots (shLeaf pk m σ) ++
+    (shRoots pk m σ).flatten
+def shForsKey : List UInt8 := kHash (shKeyInput pk m σ)
 
 /-! ## The hypertree -/
 
@@ -127,12 +129,12 @@ def shTreeL (l : ℕ) : ℕ := (Sphincs.position (shIndex pk m σ) l).1
 def shLeafL (l : ℕ) : ℕ := (Sphincs.position (shIndex pk m σ) l).2
 def shHeight (l : ℕ) : ℕ := if l = 2 then 20 else 5
 
-/-- The leaf layer `l`'s WOTS+C signature reaches from the slot `M` it signs. -/
+/-- The leaf layer `l`'s WOTS+C signature reaches from the value `M` it signs. -/
 def shKeyOf (l : ℕ) (M : List UInt8) : List UInt8 :=
   (Id.run (Sphincs.OverPermutation.wotsPublicKeyFromSignature (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l)
     (shLeafL pk m σ l) M ((shPart σ l).take (4 + Sphincs.chainCount * HashSig.valueBytes)))).getD []
 
-/-- The slot layer `l` signs: the FORS key, then the root each layer below reaches. -/
+/-- The value layer `l` signs: the FORS key, then the root each layer below reaches. -/
 def shSigned : ℕ → List UInt8
   | 0 => shForsKey pk m σ
   | l + 1 => climbAt (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l))
@@ -160,10 +162,8 @@ def shEnds (l : ℕ) : List (List UInt8) :=
     Id.run (Sphincs.OverPermutation.chain (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l) (shLeafL pk m σ l) i v
       ((shDigits pk m σ l).getD i 0) (Sphincs.chainLength - 1))
 
-/-- The streams' edges (`sp_edges`): the FORS key's, then each layer's key's. -/
-def shEdgeE (j : ℕ) : E :=
-  ((Prover.keyStream (shRoots pk m σ)).2 ++ ((List.range 3).flatMap fun l =>
-    (Prover.keyStream (shEnds pk m σ l).flatten).2)).getD j 0
+/-- Layer `l`'s counter (`sp_ctr`), its four bytes in `K`. -/
+def shCtrE (l : ℕ) : E := Prover.lowBytesWord ((shPart σ l).take 4)
 
 /-- The index's pieces (`sp_index`). -/
 def shHxE (j : ℕ) : E :=
@@ -174,38 +174,10 @@ def shHxE (j : ℕ) : E :=
       Prover.lowBytesWord (List.replicate 7 0 ++ [kp.getD 1 0]),
       Prover.lowBytesWord [kp.getD 2 0, kp.getD 3 0]]).getD j 0
 
-/-! ## The range rows -/
-
-/-- Range row `r`'s reads: its two slots' cells `(a0, a1)` and `(b0, b1)`, its message cell `2` and its
-message cell `5`. -/
-def shRowW (r : ℕ) : E × E × E × E × E × E :=
-  match r with
-  | 0 => (shHintE pk m 0, shHintE pk m 1, shHintE pk m 1, shHintE pk m 2, yW * shEdgeE pk m σ 3,
-      word (2 ^ 16) 0 * shEdgeE pk m σ 1)
-  | 1 => (shHintE pk m 2, shHintE pk m 3, shHintE pk m 3, shHintE pk m 4, yW * shEdgeE pk m σ 5, 0)
-  | 2 => (shHintE pk m 4, shHintE pk m 5, 0, shHintE pk m 0, yW * shEdgeE pk m σ 7, 0)
-  | _ => (shRndE σ 0, shRndE σ 1, 0, shJunk pk m σ 0, 0, 0)
-
-/-- The value range row `r`'s row writes (its output is unused, so any is honest): the permutation
-of its block. -/
-def shSpareV (r : ℕ) : List UInt8 :=
-  outputValue (keccakF1600 (xorRate zeroState (thBlock 0 0 (shRowW pk m σ r).2.2.2.2.1
-    (shRowW pk m σ r).2.2.2.2.2 (shRowW pk m σ r).1 (shRowW pk m σ r).2.1 (shRowW pk m σ r).2.2.1
-    (shRowW pk m σ r).2.2.2.1 [0, 0, 0])))
-
 /-! ## The words -/
 
 /-- Digest cell `q`'s accumulator after step `s`: the steps' constants up to `s`. -/
 def shAcc (q s : ℕ) : E := wordN (xorL ((List.range (s + 1)).map fun s' => spCst s' (shKv pk m σ s') q))
-
-/-- The FORS key's input: `P ‖ ADRS ‖ roots`. -/
-def shKeyInput : List UInt8 :=
-  shP pk ++ HashSig.address 0 (shTree pk m σ) Sphincs.OverPermutation.AddressType.forsRoots (shLeaf pk m σ) ++ shRoots pk m σ
-
-/-- The state after FORS key block `j / 13`, in the layout of the block after, cell `j % 13`. -/
-noncomputable def shRst (j : ℕ) : E :=
-  cellsOfState (absorbChunks (j / 13 + 1) zeroState (padBytes (shKeyInput pk m σ)))
-    (inLayout (j / 13 + 1)) ⟨j % 13, Nat.mod_lt _ (by norm_num)⟩
 
 /-- The window ranges' bounds as exponents: `g^31`, `g^127`, `g^63`. -/
 def spWinMax' (j : ℕ) : ℕ := if j < 2 then 31 else if j < 4 then 127 else 63
@@ -221,28 +193,27 @@ noncomputable def sphHonest (rd : Reader) (bb p : E) : SphName → E
   | .h k => shHintE pk m k
   | .rnd j => shRndE σ j
   | .junk j => shJunk pk m σ j
-  | .edge j => shEdgeE pk m σ j
-  | .spare r j => slotCell (shSpareV pk m σ r) j
+  | .ctr l => shCtrE σ l
+  | .spare 0 => rangeOut [shHintE pk m 0, shHintE pk m 1, shHintE pk m 2, shHintE pk m 3, shHintE pk m 4, shRndE σ 1]
+  | .spare _ => rangeOut [shJunk pk m σ 0, shCtrE σ 0, shCtrE σ 1, shCtrE σ 2]
   | .rcj i k => shRcWord rd (spJunkMax i) (shJunkN pk m σ (i + 1)) k
-  | .dg _ => 0
   | .d j => [(digestHalves (keccak256 (shInput pk m σ))).1, (digestHalves (keccak256 (shInput pk m σ))).2].getD j 0
   | .hx j => shHxE pk m σ j
   | .win j => Prover.count (shWin pk m σ j)
   | .rcw j k => shRcWord rd (spWinMax' j) (shWin pk m σ j) k
   | .fw i => Prover.count (shFw pk m σ i)
   | .rcf i k => shRcWord rd 31 (shFw pk m σ i) k
-  | .rv j => slotCell (shFors pk m σ (j / 2) 10) (j % 2)
-  | .rg k => (Prover.keyStream (shRoots pk m σ)).1.getD (k - 1) 0
-  | .fsec ch j => slotCell (shSec σ ch) j
-  | .fsib ch k => slotCell (shFsib σ ch (k / 2)) (k % 2)
+  | .roots k => (Prover.keyStream (shRoots pk m σ)).getD k 0
+  | .fsec ch => valueWord (shSec σ ch)
+  | .fsib ch k => valueWord (shFsib σ ch k)
   | .fq ch k => Prover.indexWord (shS pk m σ ch / 2 ^ 5 * 2 ^ 5 / 2 ^ k)
-  | .fcur ch k => slotCell (shFors pk m σ ch (k / 2)) (k % 2)
+  | .fcur ch z => valueWord (shFors pk m σ ch z)
   | .acc q s => shAcc pk m σ q s
-  | .rst j => shRst pk m σ j
-  | .signed l j => slotCell (shSigned pk m σ l) j
-  | .sib l k => slotCell (shPathSib σ l (k / 2)) (k % 2)
-  | .cur l k => slotCell (shPathNode pk m σ l (k / 2)) (k % 2)
-  | .leaf l j => slotCell (shKey pk m σ l) j
+  | .rst j => streamState (shKeyInput pk m σ) (j / 13 + 1) (j % 13)
+  | .signed l => valueWord (shSigned pk m σ l)
+  | .sib l k => valueWord (shPathSib σ l k)
+  | .cur l z => valueWord (shPathNode pk m σ l z)
+  | .leaf l => valueWord (shKey pk m σ l)
   | .q k => qH (shTop pk m σ) k
   | .tmp j => word (shJunkN pk m σ j) 0
 
@@ -301,7 +272,7 @@ theorem shHintE_get (i : ℕ) : shHintE pk m i = (hintList (shHint pk m)).getD i
 
 theorem shRndE_one : shRndE σ 1 = word (leNat ((shR σ).drop 16)) 0 := by
   have hR := length_shR (σ := σ)
-  simp [shRndE, Prover.randomizerHint, Prover.bytesCells, sph_lowBytesWord_eq, hR, List.take_of_length_le]
+  simp [shRndE, Prover.randomizerHint, sph_lowBytesWord_eq, hR, List.take_of_length_le]
 
 /-- **The hint's words are its numbers'.** -/
 theorem shHint_words : (shHint pk m).Words (shHintE pk m) (shRndE σ 1) (leNat ((shR σ).drop 16)) where
@@ -315,11 +286,6 @@ theorem shHint_words : (shHint pk m).Words (shHintE pk m) (shRndE σ 1) (leNat (
 theorem shR_drop_lt : leNat ((shR σ).drop 16) < 2 ^ 32 := by
   have := leNat_lt ((shR σ).drop 16)
   rwa [List.length_drop, length_shR, show 20 - 16 = 4 from rfl, show (256 : ℕ) ^ 4 = 2 ^ 32 by norm_num] at this
-
-theorem leNat_take_drop (L : List UInt8) (k : ℕ) (hk : k ≤ L.length) :
-    leNat L = leNat (L.take k) + 256 ^ k * leNat (L.drop k) := by
-  conv_lhs => rw [← List.take_append_drop k L]
-  rw [leNat_append, List.length_take, min_eq_left hk]
 
 /-- **`P` as the number of its five words.** -/
 theorem leNat_five (L : List UInt8) (h : L.length = 20) :
@@ -352,7 +318,7 @@ variable {rd : Reader} {bb p : E}
 theorem spC0_eval {ρ : SphName → E} (hh : ∀ i < 13, ρ (.h i) = shHintE pk m i) :
     (spC0 : Tm SphName).eval ρ = eOfNat192 (leNat (shP pk) % 2 ^ 128) := by
   have e : (spC0 : Tm SphName).eval ρ = ρ (.h 0) + word (2 ^ 32) 0 * ρ (.h 1) +
-      yW * (ρ (.h 2) + word (2 ^ 32) 0 * ρ (.h 3)) := rfl
+      y * (ρ (.h 2) + word (2 ^ 32) 0 * ρ (.h 3)) := rfl
   have hw := shHint_words (pk := pk) (m := m) (σ := sig0)
   have ho := shHint_ok (pk := pk) (m := m)
   have h0 := shPn_lt (pk := pk) 0
@@ -362,7 +328,7 @@ theorem spC0_eval {ρ : SphName → E} (hh : ∀ i < 13, ρ (.h i) = shHintE pk 
   have h4 := shPn_lt (pk := pk) 4
   rw [e, hh 0 (by norm_num), hh 1 (by norm_num), hh 2 (by norm_num), hh 3 (by norm_num),
     hw.pack_p ho (i := 0) (j := 1) (by norm_num) (by norm_num),
-    hw.pack_p ho (i := 2) (j := 3) (by norm_num) (by norm_num), yW_eq, pack_y,
+    hw.pack_p ho (i := 2) (j := 3) (by norm_num) (by norm_num), pack_y,
     show ∀ a b, cellOf a b = word a b from fun _ _ => rfl, word_eq]
   · congr 1
     rw [shP_num (pk := pk)]

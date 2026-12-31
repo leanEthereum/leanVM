@@ -8,23 +8,22 @@
 module
 
 public import LeanVM.Guest.Ref.Lang
-import LeanVM.Protocol.KeccakHash
+public import LeanVM.Core.Value.KeccakWords
 
 /-!
 # The signature checks' names
 
 A reference function (`XmssRef`, `SphincsRef`, `SpLayerRef`) names the words of a guest function's
 variables. The hinted ones carry the signature (`XmssSig`, `SphincsSig`): its randomizer, its
-chain starts (`start k`, chain `i`'s at `k = 2 i, 2 i + 1`, hinted in one run), its
-siblings, its FORS secrets, its counters, and the key grids whose cells hold the chain ends a
-digit at its top leaves unwalked.
+chain starts, its siblings, its FORS secrets, its counters, and the keys' streams, whose words are
+the chain ends, those a digit at its top leaves unwalked among them.
 
-A run of cells `buf[k]` is the name `buf k`; a value is the two cells of its slot.
+A run of words `buf[k]` is the name `buf k`; a value of `20` bytes is one word (`wordValue`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core.Value.Keccak
 
 @[expose] public section
 
@@ -38,85 +37,112 @@ inductive XName where
   | h (i : ℕ)
   /-- `rnd[j]` (`lx_rand`): `R`'s first sixteen bytes, then its last four in `K`. -/
   | rnd (j : ℕ)
-  /-- `edge[j]` (`lx_stream_edge`): the last stream cell's low limb and its high limb's low bytes. -/
-  | edge (j : ℕ)
-  /-- `spare[j]`, the outputs of the `range_row`s: row `r`'s cells `2 r`, `2 r + 1`. -/
-  | spare (j : ℕ)
+  /-- The output of the `range_row`. -/
+  | spare
   /-- `his[w]`, the index above window `w` (`lx_index`). -/
   | his (w : ℕ)
   /-- `windows[w]`, window `w`'s bits in the exponent (`lx_windows`). -/
   | win (w : ℕ)
   /-- `windows[w]`'s range check: its complement (`j = 0`) and the two words it reads. -/
   | rcw (w j : ℕ)
-  /-- `digest[j]`. -/
-  | dig (j : ℕ)
+  /-- `digest[0]`. -/
+  | dig
   /-- `groups[g]`, digit group `g` in the exponent (`lx_digits`). -/
   | grp (g : ℕ)
   /-- `groups[g]`'s range check. -/
   | rc (g j : ℕ)
-  /-- `starts[k]`, every chain's hinted start (`wots_chain`): chain `i`'s at `k = 2 i, 2 i + 1`. -/
-  | start (k : ℕ)
-  /-- Slot cell `u` of chain `i` in arm `v` of its group's dispatch, `u ≥ 2`: each step's fresh
-  slot. -/
+  /-- `starts[i]`, chain `i`'s hinted start (`wots_chain`). -/
+  | start (i : ℕ)
+  /-- The value chain `i` reaches after `u ≥ 1` steps in arm `v` of its group's dispatch. -/
   | cv (i v u : ℕ)
-  /-- `vals[k]`, the key's first two values' slots. -/
-  | vals (k : ℕ)
-  /-- `grid[k]`, the one-time key's stream from cell `GRID_AT` (`lx_stream` for `1 ≤ k < LX_LAST - GRID_AT`, `grid[0]` zero). -/
+  /-- `stream[k]`, the one-time key's stream (`lx_stream`). -/
   | st (k : ℕ)
-  /-- `digit_product` and the encoding's cell after group `g`. -/
+  /-- `digit_product` and `encoded` after group `g`. -/
   | prod (g : ℕ)
   | encd (g : ℕ)
   /-- `states[j]`, the key's blocks' states. -/
   | state (j : ℕ)
-  /-- `cur[k]`, the path's slots (`cur[0..2]` the leaf). -/
-  | cur (k : ℕ)
-  /-- `sib[k]`, the path's siblings (`lx_sibs`). -/
-  | sib (k : ℕ)
+  /-- `cur[z]`, node `z` of the path below the root, node `0` the leaf. -/
+  | cur (z : ℕ)
+  /-- `sib[z]`, node `z`'s sibling (`lx_sibs`). -/
+  | sib (z : ℕ)
   /-- `q[k]`, the windows' parts of the address words below them (`lx_q`). -/
   | q (k : ℕ)
   /-- A temporary of the reference function, numbered by its writer. -/
   | tmp (k : ℕ)
   deriving DecidableEq
 
-/-! ## Values -/
+/-! ## A key's stream
 
-/-- The value a slot's two cells hold: their first `20` bytes. -/
-def slotValue (a b : E) : List UInt8 := placedBytes 0 [a, b]
+A key hashes `P ‖ A ‖ values`, the values of `20` bytes from byte `42`, in blocks of `136` bytes.
+Its stream is the values' words: one a value, two for a value that a block boundary cuts. -/
 
-/-- The key's stream cell `GRID_AT = GRID0 - 1 = 4`, the grid's first: cell `0` of the grid is zero, the hinted
-cells start at `GRID0 = 5`. -/
-def gridStart : ℕ := 4
+/-- `stream_at(i)`: the stream's word that holds value `i`'s first byte. -/
+def streamAt (i : ℕ) : ℕ := i + (42 + 20 * i) / 136
 
-/-- The place of value `i` of a key's input past its `42`-byte prefix, byte `42 + 20 i`, in the
-cells of the grid, which starts at stream byte `16 * gridStart`: the cell it starts in, the even
-byte of that cell, and the placed write's `c`. -/
-def gridPlace (i : ℕ) : Fin 8 := ⟨(42 + 20 * i) % 16 / 2, by omega⟩
+/-- `stream_cut(i)`: the bytes of value `i` in the block of its first byte when its last byte is in
+the next block, else `0`. -/
+def streamCut (i : ℕ) : ℕ :=
+  if (42 + 20 * i) / 136 = (42 + 20 * i + 19) / 136 then 0 else 136 - (42 + 20 * i) % 136
 
-/-- The value at position `i` of a key's input past its `42`-byte prefix, in its grid `st`: grid
-cell `k` is stream cell `k + 5`, so the value lies at byte `(42 + 20 i) mod 16` of the grid cells
-from `(42 + 20 i) / 16 - 5`, `placedCells` of them. -/
-def gridValue (st : ℕ → E) (i : ℕ) : List UInt8 :=
-  placedBytes (gridPlace i)
-    ((List.range (placedCells (gridPlace i))).map fun k => st ((42 + 20 * i) / 16 - gridStart + k))
+/-- `stream_words(n)`: the words of a stream of `n` values. -/
+def streamWords (n : ℕ) : ℕ := n + (42 + 20 * n - 1) / 136
 
-/-- A placed value has `20` bytes. -/
-theorem length_placedBytes (c : Fin 8) (cs : List E) (h : placedCells c ≤ cs.length) :
-    (placedBytes c cs).length = 20 := by
-  have hc : 2 * c.val + 20 ≤ 16 * cs.length := by
-    have := c.isLt
-    simp only [placedCells, placedCellsAt, keccakValueBytes] at h
+/-- `stream_blocks(n)`: the blocks of a stream of `n` values, padded. -/
+def streamBlocks (n : ℕ) : ℕ := (42 + 20 * n) / 136 + 1
+
+/-- The words that hold a value `v`: one, or two when it is cut after `cut` bytes. -/
+def cutWords (cut : ℕ) (v : List UInt8) : List E :=
+  if cut = 0 then [valueWord v] else [wordOfBytes v 0 cut, wordOfBytes v cut 20]
+
+/-- The value that the words `ws` hold, cut after `cut` bytes when `cut > 0`. -/
+def cutValue (cut : ℕ) (ws : List E) : List UInt8 :=
+  if cut = 0 then wordValue (ws.getD 0 0)
+  else firstBytes cut (ws.getD 0 0) ++ firstBytes (20 - cut) (ws.getD 1 0)
+
+/-- The words of the stream `st` that hold value `i`. -/
+def streamCells {α : Type} (st : ℕ → α) (i : ℕ) : List α :=
+  if streamCut i = 0 then [st (streamAt i)] else [st (streamAt i), st (streamAt i + 1)]
+
+/-- Value `i` of the stream `st`. -/
+def streamValue (st : ℕ → E) (i : ℕ) : List UInt8 := cutValue (streamCut i) (streamCells st i)
+
+theorem length_wordValue (w : E) : (wordValue w).length = 20 := length_firstBytes (by decide) w
+
+theorem length_cutValue {cut : ℕ} (h : cut ≤ 20) (ws : List E) : (cutValue cut ws).length = 20 := by
+  unfold cutValue
+  split_ifs
+  · exact length_wordValue _
+  · rw [List.length_append, length_firstBytes (by omega), length_firstBytes (by omega)]
     omega
-  simp only [placedBytes, List.length_take, List.length_drop, keccakValueBytes]
-  have : (cs.flatMap fun x => K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1)).length = 16 * cs.length := by
-    simpa [LeanVM.Core.Value.Keccak.cellsBytes, LeanVM.Core.Value.Keccak.cellBytes] using
-      LeanVM.Core.Value.Keccak.length_cellsBytes cs
-  omega
 
-@[simp] theorem length_slotValue (a b : E) : (slotValue a b).length = 20 :=
-  length_placedBytes 0 [a, b] (by simp [placedCells, placedCellsAt, keccakValueBytes])
+/-- A value is cut nowhere, or where a packed layout's first word ends. -/
+theorem streamCut_eq (i : ℕ) : streamCut i = 0 ∨ ∃ p : Fin 5, streamCut i = packOffset p := by
+  unfold streamCut
+  split_ifs with h
+  · exact .inl rfl
+  · refine .inr ⟨⟨(136 - (42 + 20 * i) % 136 - 2) / 4, by omega⟩, ?_⟩
+    simp only [packOffset]
+    omega
 
-theorem length_gridValue (st : ℕ → E) (i : ℕ) : (gridValue st i).length = 20 :=
-  length_placedBytes _ _ (by simp)
+theorem streamCut_le (i : ℕ) : streamCut i ≤ 20 := by
+  unfold streamCut
+  split_ifs <;> omega
+
+@[simp] theorem length_streamValue (st : ℕ → E) (i : ℕ) : (streamValue st i).length = 20 :=
+  length_cutValue (streamCut_le i) _
+
+/-- **A value's words are `cutWords` of it**, and hold it: `cutValue` reads it back. -/
+theorem cutValue_cutWords {cut : ℕ} (h : cut ≤ 20) {v : List UInt8} (hv : v.length = 20) :
+    cutValue cut (cutWords cut v) = v := by
+  unfold cutValue cutWords
+  split_ifs with h0
+  · exact ((eq_valueWord_iff hv).mp rfl).2
+  · have h1 := (eq_wordOfBytes_iff (bs := v) (a := 0) (b := cut) (by omega) (by omega)).mp rfl
+    have h2 := (eq_wordOfBytes_iff (bs := v) (a := cut) (b := 20) (by omega) (by omega)).mp rfl
+    simp only [List.getD_cons_zero, List.getD_cons_succ]
+    rw [show firstBytes cut _ = _ from h1.2, h2.2, List.drop_zero, ← hv, List.take_length,
+      List.take_append_drop]
 
 end
 end LeanVM.Guest.B1.Sig

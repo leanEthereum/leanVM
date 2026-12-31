@@ -53,8 +53,8 @@ def OpRel : LOp → Prop
   | .mul a b c => wd Γ.L fp c = wd Γ.L fp a * wd Γ.L fp b
   | .deref p off o => LoadSem Γ fp p off o
   | .jump z a b => wd Γ.L fp z = 0 → IsInK (wd Γ.L fp a) ∧ IsInK (wd Γ.L fp b)
-  | .keccak m0 m1 m2 m3 t b8 cap out x0 x1 fl =>
-      Holds Γ.L fp (.keccak m0 m1 m2 m3 t b8 cap out x0 x1 fl)
+  | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out fl =>
+      Holds Γ.L fp (.keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out fl)
   | _ => True
 
 end
@@ -379,18 +379,18 @@ theorem miOp_ok {f : Facts} {m : Mi} {o : LOp} (h : miOp F f m o = true) (hf : O
   | kec ins outs fl =>
     simp only [miOp] at h
     split at h
-    · next m0 m1 m2 m3 t b8 cap out x0 x1 fl' =>
+    · next o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out fl' =>
       simp only [Bool.and_eq_true, decide_eq_true_eq, Nat.beq_eq] at h
       obtain ⟨rfl, hins, hlen, houts⟩ := h
       obtain ⟨ws, os, hwl, hol, hrd, hwr, hrel⟩ := keccakHolds_of_holds Γ.L ho
       rw [← keccakIns_eq] at hins
       have hi := cellsAre_ok hP hf hins
       have hil := (forall₂_getElem hi).1
-      have hl17 : (keccakIns m0 m1 m2 m3 t b8 cap x0 x1).length = 17 := by simp [keccakIns]
+      have hl13 : (keccakIns o0 o1 o2 o3 o4 o5 o6 o7 o8 cap).length = 13 := by simp [keccakIns]
       have hws : ws = ins.map (valP Γ.L fp G) := by
-        refine list_eq_of_getD (by simp [hwl, hil, hl17]) fun c hc => ?_
+        refine list_eq_of_getD (by simp [hwl, hil, hl13]) fun c hc => ?_
         rw [hwl] at hc
-        rw [← forall₂_cells hi, getD_map_wd _ (by rw [hl17]; exact hc), keccakIns_getD _ _ _ _ _ _ _ _ _ hc]
+        rw [← forall₂_cells hi, getD_map_wd _ (by rw [hl13]; exact hc), keccakIns_getD _ _ _ _ _ _ _ _ _ _ hc]
         exact (wd_of_read (hrd c hc)).symm
       have hos : os = outs.map (valP Γ.L fp G) := by
         refine list_eq_of_getD (by simp [hol, hlen]) fun k hk' => ?_
@@ -400,7 +400,7 @@ theorem miOp_ok {f : Facts} {m : Mi} {o : LOp} (h : miOp F f m o = true) (hf : O
           List.getElem?_eq_getElem hko, Option.map_some, Option.getD_some,
           valP_of_cell (runAt_ok hP houts k hko)]
         exact (wd_of_read (hwr k hk')).symm
-      refine ⟨by rw [hil, hl17], hlen, ?_⟩
+      refine ⟨by rw [hil, hl13], hlen, ?_⟩
       rw [← hws, ← hos]
       exact hrel
     · cases h

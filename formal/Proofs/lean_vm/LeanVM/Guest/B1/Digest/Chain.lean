@@ -217,10 +217,10 @@ theorem length_blockIns (init P : List E) (ws : ℕ → List E) (k : ℕ) :
     (blockIns init P ws k).length = 17 := by
   simp [blockIns]
 
-theorem cells13_blockIns (init P : List E) (ws : ℕ → List E) (k : ℕ) (c : Fin 13) :
-    cells13 (blockIns init P ws k) c =
+theorem cellsOf_blockIns (init P : List E) (ws : ℕ → List E) (k : ℕ) (c : Fin 13) :
+    cellsOf (blockIns init P ws k) c =
       prevCell init ws k c + if c.val < 9 then (P.drop (17 * k / 2)).getD c 0 else 0 := by
-  simp [cells13, blockIns, List.getD_eq_getElem?_getD, List.getElem?_append_left, List.getElem?_drop]
+  simp [cellsOf, blockIns, List.getD_eq_getElem?_getD, List.getElem?_append_left, List.getElem?_drop]
 
 /-- Read word `c < 13` of block `k`. -/
 theorem getD_blockIns (init P : List E) (ws : ℕ → List E) (k : ℕ) {c : ℕ} (hc : c < 13) :
@@ -317,7 +317,7 @@ theorem ChainR.writes {init P : List E} {B : ℕ} {final : Bool} {out : List E} 
     intro hk
     obtain ⟨-, -, hK⟩ := h 0 hk
     exact hK.out_block (chainFlags_val ..) (S := S0) (blk := P) fun c => by
-      rw [cells13_blockIns, prevCell, ite_eq_left rfl, h0]
+      rw [cellsOf_blockIns, prevCell, ite_eq_left rfl, h0]
       rfl
   | succ k ih =>
     intro hk
@@ -327,7 +327,7 @@ theorem ChainR.writes {init P : List E} {B : ℕ} {final : Bool} {out : List E} 
     have hall : (chainFlags final out.length B k).state = true := by simp [chainFlags]; omega
     exact hK.out_block (chainFlags_val ..) (S := chainOut S0 P k)
       (blk := P.drop (17 * (k + 1) / 2)) fun c => by
-        rw [cells13_blockIns, prevCell, ite_eq_right (Nat.succ_ne_zero k),
+        rw [cellsOf_blockIns, prevCell, ite_eq_right (Nat.succ_ne_zero k),
           Nat.add_sub_cancel, hp.cell_all rfl hall c, chainFlags_outOdd (by omega)]
         rfl
 
@@ -471,7 +471,7 @@ theorem ChainR.of_writes {init P : List E} {B : ℕ} {final : Bool} {out : List 
       exact hl
     · rw [ite_eq_right he]
       simp [keccakOutCount, KeccakFlagBits.written, chainFlags]; omega
-  · rw [cells13_blockIns, prevCell]
+  · rw [cellsOf_blockIns, prevCell]
     rcases k with _ | k
     · rw [ite_eq_left rfl, h0]; rfl
     · rw [ite_eq_right (Nat.succ_ne_zero k), Nat.add_sub_cancel, getD_ofFn13]

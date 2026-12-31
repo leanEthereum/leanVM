@@ -278,7 +278,7 @@ theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
     ok_b4 fr7 (fun hc ↦ by rw [tag8_false ho7.1] at hc; cases hc) fun d8 fr8 hd8 hk8 _ ↦ ?_
   have c8 : ∀ r ∈ cs, reg d8 r = reg st4.data r := fun r hr' ↦
     (hk8 r (cs_saved r hr').2).trans (c7 r hr')
-  -- `b5`: `memcpy(5248, 2296, 984)`.
+  -- `b5`: `memcpy(5248, 2296, 920)`.
   rw [show k + NativeRustcVmX64.Vm.VerifyBusBalance.b4Offset + b4.length = k + NativeRustcVmX64.Vm.VerifyBusBalance.b5Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyBusBalance.b4_next]]
   have hwf9 := wf_copy h fr8.frame.kept (vars := fun _ ↦ 0)
     (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b5Offset + b5.length)).toBitVec)
@@ -301,7 +301,7 @@ theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
   have c9 : ∀ r ∈ cs, reg st9.data r = reg st4.data r := fun r hr' ↦
     (hk9.reg hm9 hr').trans (c8 r hr')
   simp only [PcOk] at hpc9
-  refine mc_call h hmc fr9 hpc9 (dst := 5248) (src := 2296) (n := 984) (by omega) (by omega)
+  refine mc_call h hmc fr9 hpc9 (dst := 5248) (src := 2296) (n := 920) (by omega) (by omega)
     (by omega) (by omega) (by omega) ((hm9.regs .rdi _ hrdi9).trans (eval_ptr0 5248))
     ((hm9.regs .rsi _ hrsi9).trans (eval_ptr0 2296))
     (by rw [show reg st9.data .rdx = _ from hm9.regs .rdx _ hrdx9]; rfl)
@@ -428,7 +428,7 @@ theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
   have c14 : ∀ r ∈ cs, reg st14.data r = reg st4.data r := fun r hr' ↦
     (hk14.reg hm14 hr').trans (c13 r hr')
   simp only [PcOk] at hpc14
-  refine mc_call h hmc fr14 hpc14 (dst := 6232) (src := 2296) (n := 984) (by omega) (by omega)
+  refine mc_call h hmc fr14 hpc14 (dst := 6232) (src := 2296) (n := 920) (by omega) (by omega)
     (by omega) (by omega) (by omega) ((hm14.regs .rdi _ hrdi14).trans (eval_ptr0 6232))
     ((hm14.regs .rsi _ hrsi14).trans (eval_ptr0 2296))
     (by rw [show reg st14.data .rdx = _ from hm14.regs .rdx _ hrdx14]; rfl)
@@ -467,7 +467,7 @@ theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
     NativeRustcVm.Layout.WordAt.of_same wT ((k5.sameIn (lo := 112) (hi := 128) (by simp)
       (by omega) (by omega)).trans (k6.sameIn (lo := 112) (hi := 128) (by simp) (by omega)
       (by omega))) le_rfl
-  have hb : busLayoutBytes = 984 := busLayoutBytes_eq
+  have hb : busLayoutBytes = 920 := busLayoutBytes_eq
   exact hg m15 ⟨fr15, NativeRustcVm.Layout.WordAt.of_same wCl'
       (kE.sameIn (lo := 112) (hi := 128) (by simp) (by omega) (by omega)) le_rfl,
     NativeRustcVm.Layout.WordAt.of_same wBus

@@ -340,7 +340,7 @@ theorem aggregate_claims_val {C : CallRel} {rd : Reader} (_hm : MemOk rd)
   subst hr
   refine ⟨rfl, ?_⟩
   -- the last row's permutation, named
-  set N := keccakF1600 (stateOfCells (cells13 ([r0, r1, r2, r3, r4, r5, r6, r7] ++ ws)) false) with hNdef
+  set N := keccakF1600 (stateOfCells (cellsOf ([r0, r1, r2, r3, r4, r5, r6, r7] ++ ws)) false) with hNdef
   have hpN : PtrOf rd p N := (stateAt_iff.mpr ⟨hpK, hps⟩).ptrOf
   -- the sumcheck
   obtain ⟨rounds, hrl, hrdm, hrsp, p', -, hret⟩ :=

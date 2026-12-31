@@ -80,15 +80,6 @@ theorem low_shr {T c n : ℕ} (h : Nat.beq (Nat.mod (Nat.shiftRight T c) (Nat.sh
   have := congrArg (Nat.testBit · k) h
   simpa [Nat.testBit_mod_two_pow, hk, Nat.testBit_shiftRight] using this
 
-theorem low_two {T c d n m : ℕ} (hm : m = 2 ^ n - 1)
-    (h : Nat.beq (Nat.land (Nat.lor (Nat.shiftRight T c) (Nat.shiftRight T d)) m) 0 = true) {k : ℕ} (hk : k < n) :
-    T.testBit (c + k) = false ∧ T.testBit (d + k) = false := by
-  subst hm
-  rw [Nat.beq_eq] at h
-  change (T >>> c ||| T >>> d) &&& (2 ^ n - 1) = 0 at h
-  have := congrArg (Nat.testBit · k) h
-  simpa [Nat.testBit_and, Nat.testBit_or, Nat.testBit_two_pow_sub_one, hk, Nat.testBit_shiftRight] using this
-
 theorem meet_ne {c M z : ℕ} {k : ℕ → ℕ} (hz : z ≠ 0) (h : meet c M k = z) :
     M.testBit c = false ∧ k (M ||| 1 <<< c) = z := by
   unfold meet at h
@@ -175,23 +166,16 @@ theorem opW_ok (o : LOp) : Runs (fun M k => opW T o M k) (Acc T [o]) := by
         by_cases e : c = d
         · subst e; simp [h3]
         · simp [e, Ne.symm e]
-  | keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
+  | keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out f =>
     obtain ⟨h1, h2⟩ := ife_ne hz h
     simp only [band_iff, off_lor, off_shr] at h1
-    obtain ⟨⟨⟨⟨a0, a1⟩, a2, a3⟩, a4⟩, hr, hx, ho⟩ := h1
-    refine ⟨M, .quiet (List.forall_mem_singleton.mpr fun c hc => ?_) M, h2⟩
-    simp only [opCells, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map, List.mem_range] at hc
-    rcases hc with
-      ((((((rfl | rfl | rfl | rfl | rfl) | ⟨k, hk, rfl⟩) | ⟨k, hk, rfl⟩) | ⟨k, hk, rfl⟩) | ⟨k, hk, rfl⟩) | ⟨k, hk, rfl⟩)
-    · exact a0
-    · exact a1
-    · exact a2
-    · exact a3
-    · exact a4
-    · exact (low_two (n := 4) (by decide) hr hk).1
-    · exact (low_two (n := 4) (by decide) hr hk).2
-    · exact (low_two (n := 2) (by decide) hx hk).1
-    · exact (low_two (n := 2) (by decide) hx hk).2
+    obtain ⟨⟨⟨⟨a0, a1⟩, a2, a3⟩, ⟨a4, a5⟩, ⟨a6, a7⟩, a8⟩, hc, ho⟩ := h1
+    refine ⟨M, .quiet (List.forall_mem_singleton.mpr fun c hm => ?_) M, h2⟩
+    simp only [opCells, List.mem_append, List.mem_map, List.mem_range] at hm
+    rcases hm with (hm | ⟨k, hk, rfl⟩) | ⟨k, hk, rfl⟩
+    · revert c
+      simp [a0, a1, a2, a3, a4, a5, a6, a7, a8]
+    · exact low_shr hc hk
     · exact low_shr ho hk
   | _ =>
     obtain ⟨h1, h2⟩ := ife_ne hz h

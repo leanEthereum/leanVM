@@ -92,14 +92,14 @@ theorem Facts.of_pre (h : PlacementsOfPre m0) : Facts m0 :=
   let ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩ := h
   ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩
 
-theorem Facts.κ_le (hF : Facts m0) {c : Nat} (hc : c < 208) : κ m0 c ≤ 36 := by
-  have hs : (natsOf m0 (reg m0 .rsi) columnCountW).size = 208 := by
+theorem Facts.κ_le (hF : Facts m0) {c : Nat} (hc : c < 261) : κ m0 c ≤ 36 := by
+  have hs : (natsOf m0 (reg m0 .rsi) columnCountW).size = 261 := by
     simp [natsOf, columnCountW, NativeRustcVm.wordsOf]
   have := hF.kle _ (Array.getElem_mem (xs := natsOf m0 (reg m0 .rsi) columnCountW) (i := c)
     (by rw [hs]; exact hc))
   simpa [Array.getD, hs, hc] using this
 
-theorem Facts.sumF_le' (hF : Facts m0) (kr : Nat) : sumF (κ m0) kr ≤ 208 * 2 ^ 36 :=
+theorem Facts.sumF_le' (hF : Facts m0) (kr : Nat) : sumF (κ m0) kr ≤ 261 * 2 ^ 36 :=
   sumF_le _ kr fun _ hc ↦ hF.κ_le hc
 
 /-! ## The frame's geometry -/
@@ -169,7 +169,7 @@ theorem Facts.R_frame (hF : Facts m0) {q : BitVec 64} (h : R m0 q) :
 /-! ## Reads -/
 
 /-- The log-sizes' bytes are neither the output's nor the stack's. -/
-theorem Facts.kk_out (hF : Facts m0) {q : BitVec 64} (h : NativeRustcVm.InRange (kk m0) 1664 q) :
+theorem Facts.kk_out (hF : Facts m0) {q : BitVec 64} (h : NativeRustcVm.InRange (kk m0) 2088 q) :
     ¬ (R m0 q ∨ NativeRustcVm.InRange (stackBelow m0 5216) 5216 q) := by
   rintro ((h' | h') | h')
   · exact not_inRange_of_apart hF.ap hF.kr.2 hF.pr.2 h h'
@@ -179,7 +179,7 @@ theorem Facts.kk_out (hF : Facts m0) {q : BitVec 64} (h : NativeRustcVm.InRange 
 
 /-- **A log-size in a body**: as at the entry. -/
 theorem kap_same (hF : Facts m0) {oo : Nat} {d : MachineData} (hb : B m0 oo d) {c : Nat}
-    (hc : c < 208) :
+    (hc : c < 261) :
     wordOf d.dmem (kk m0 + BitVec.ofNat 64 (8 * c)) = wordOf m0.dmem (kk m0 + BitVec.ofNat 64 (8 * c)) :=
   NativeRustcVm.wordOf_congr fun i hi ↦ by
     rw [NativeRustcVm.addr_add]
@@ -187,7 +187,7 @@ theorem kap_same (hF : Facts m0) {oo : Nat} {d : MachineData} (hb : B m0 oo d) {
     exact hb.same _ (hF.kk_out (inRange_off_self (by omega) (by rw [kappasBytes_eq] at this; omega)))
 
 omit [Labels] in
-theorem κ_eq (m0 : MachineData) {c : Nat} (hc : c < 208) :
+theorem κ_eq (m0 : MachineData) {c : Nat} (hc : c < 261) :
     κ m0 c = (wordOf m0.dmem (kk m0 + BitVec.ofNat 64 (8 * c))).toNat := by
   simp [natsOf, NativeRustcVm.wordsOf, columnCountW, hc]
 

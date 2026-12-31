@@ -288,7 +288,7 @@ theorem row_perm {p q : E} {st : Fs} (hrow : RowR rd p st) (hq : LoadHolds rd p 
     {r0 r1 r2 r3 r4 r5 r6 r7 : E} (hr : ReadsAt rd (p * gen) [r0, r1, r2, r3, r4, r5, r6, r7])
     (hz : ∀ w ∈ [r0, r1, r2, r3, r4, r5, r6, r7], w.limb 2 = 0)
     {ws : List E} (hw : CapAt rd q ws) :
-    keccakF1600 (stateOfCells (cells13 ([r0, r1, r2, r3, r4, r5, r6, r7] ++ ws)) false) = st.perm := by
+    keccakF1600 (stateOfCells (cellsOf ([r0, r1, r2, r3, r4, r5, r6, r7] ++ ws)) false) = st.perm := by
   obtain ⟨-, ⟨q', hq', hptr⟩, cells, hl, hreads, hpin⟩ := hrow
   obtain rfl : q = q' := loadHolds_unique hq hq'
   obtain rfl := readsAt_unique hreads hr (by simp [hl])
@@ -299,7 +299,7 @@ theorem row_perm {p q : E} {st : Fs} (hrow : RowR rd p st) (hq : LoadHolds rd p 
 zero, and `K` of the permutation. -/
 theorem permFrom_none {q : E} {rate : List E} {K : KeccakState → Prop} (h : PermFrom rd q rate none K) :
     ∃ ws, CapAt rd q ws ∧ (∀ w ∈ rate, w.limb 2 = 0) ∧
-      K (keccakF1600 (stateOfCells (cells13 (rate ++ ws)) false)) := by
+      K (keccakF1600 (stateOfCells (cellsOf (rate ++ ws)) false)) := by
   obtain ⟨w0, g0, w1, g1, w2, g2, w3, g3, w4, g4, hT⟩ := h
   obtain ⟨hz, hK⟩ := (topsZero_iff _ _).mp hT
   have t : ∀ w ∈ [w0, w1, w2, w3, w4], w.limb 2 = 0 := fun w hw ↦ hz w (List.mem_append_right _ hw)

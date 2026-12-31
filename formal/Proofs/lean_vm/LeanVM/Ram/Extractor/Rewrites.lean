@@ -56,96 +56,151 @@ theorem decideIsInK (x : E) {inst : Decidable (IsInK x)} :
     @decide (IsInK x) inst = decide (x.limb 1 = 0 ∧ x.limb 2 = 0) :=
   decide_eq_decide.2 Iff.rfl
 
-/-- The number of a `KECCAK` flag word (`keccakFlagWord`), one term per flag. -/
-def flagBitsNat (f : LeanVM.Semantics.KeccakFlagBits) : ℕ :=
-  (if f.odd then 1 else 0) + (if f.outOdd then 2 else 0) + (if f.val then 4 else 0) +
-    (if f.state then 8 else 0) + (if f.two then 16 else 0) +
-    (match f.place with | some c => 32 <<< c.val | none => 0)
+/-! ### A `KECCAK`'s flag word -/
 
-open LeanVM.Semantics in
-/-- `KECCAK`'s flag word, its terms as literals. -/
-theorem keccakFlagWordBits (flags : KeccakFlags) :
-    LeanVM.Arithmetization.keccakFlagWord flags = K.ofBits (flagBitsNat flags.toKeccakFlagBits) := by
-  obtain ⟨⟨odd, outOdd, val, state, two, place⟩, -⟩ := flags
-  have ho : ∀ b : Bool, b.toNat = if b then 1 else 0 := fun b ↦ by cases b <;> rfl
-  simp only [LeanVM.Arithmetization.keccakFlagWord, flagBitsNat, ho, mul_ite, mul_one, mul_zero]
-  congr 1
-  rcases place with _ | c <;> simp [Nat.shiftLeft_eq, pow_add]
+open LeanVM.Semantics LeanVM.Arithmetization
 
-/-- Bit `k` of a number. -/
-theorem wordBitShift (n k : ℕ) :
-    LeanVM.Arithmetization.wordBit n k = decide ((n >>> k) % 2 = 1) := by
-  simp only [LeanVM.Arithmetization.wordBit, Nat.shiftRight_eq_div_pow]
+/-- A read layout's flag, as a number (`flagBitOfRead`). -/
+def readFlagNat (l : KeccakLayout) : ℕ :=
+  match l with
+  | .even => 1
+  | .odd => 2
+  | .head => 4
+  | .packed p => 8 <<< p.val
 
-/-- The one of eight bits from bit `k` of `n` set alone, written out. -/
-def oneOfC (n k : ℕ) : Option (Option (Fin 8)) :=
-  let b := (n >>> k) % 256
-  if b = 0 then some none else if b = 1 then some (some 0) else if b = 2 then some (some 1)
-  else if b = 4 then some (some 2) else if b = 8 then some (some 3)
-  else if b = 16 then some (some 4) else if b = 32 then some (some 5)
-  else if b = 64 then some (some 6) else if b = 128 then some (some 7) else none
+/-- A write mode's flag, as a number (`flagBitOfWrite`). -/
+def writeFlagNat (m : KeccakWrite) : ℕ :=
+  match m with
+  | .state out =>
+    match out with
+    | .even => 256
+    | .odd => 512
+    | .packed p => 1024 <<< p.val
+  | .two => 32768
+  | .value => 65536
+  | .cut p => 131072 <<< p.val
 
-theorem findPow2 (b : ℕ) : ((List.finRange 8).find? fun s : Fin 8 ↦ decide (b = 2 ^ s.val)) =
-    if b = 1 then some 0 else if b = 2 then some 1 else if b = 4 then some 2 else if b = 8 then some 3
-    else if b = 16 then some 4 else if b = 32 then some 5 else if b = 64 then some 6
-    else if b = 128 then some 7 else none := by
-  rw [show List.finRange 8 = [0, 1, 2, 3, 4, 5, 6, 7] from rfl]
-  simp only [List.find?_cons, List.find?_nil, Fin.val_zero, Fin.isValue]
-  norm_num
-  split_ifs <;> simp_all
+/-- The number of a `KECCAK` flag word (`keccakFlagWord`). -/
+def flagsNat (f : KeccakFlags) : ℕ := readFlagNat f.read + writeFlagNat f.write
 
-theorem oneOfWritten (n k : ℕ) : LeanVM.Arithmetization.oneOf? n k = oneOfC n k := by
-  simp only [LeanVM.Arithmetization.oneOf?, oneOfC, ← Nat.shiftRight_eq_div_pow, findPow2]
-  split_ifs <;> rfl
+theorem readFlagNat_eq (l : KeccakLayout) : readFlagNat l = 2 ^ flagBitOfRead l := by
+  cases l with
+  | packed p => revert p; decide
+  | _ => rfl
 
-/-- Bit `k` of `n`. -/
-def natBitC (n k : ℕ) : Bool := decide ((n >>> k) % 2 = 1)
+theorem writeFlagNat_eq (m : KeccakWrite) : writeFlagNat m = 2 ^ flagBitOfWrite m := by
+  rcases m with (_ | _ | p) | _ | _ | p
+  case state.packed => revert p; decide
+  case cut => revert p; decide
+  all_goals rfl
 
-open LeanVM.Semantics in
-/-- `flagBitsOf?` written out: the bits of the number `n`, the placed write's one of eight. -/
-def flagBitsOfC (n : ℕ) : Option KeccakFlagBits :=
-  match oneOfC n 5 with
-  | some place => some ⟨natBitC n 0, natBitC n 1, natBitC n 2, natBitC n 3, natBitC n 4, place⟩
-  | none => none
+theorem readFlagNat_lt (l : KeccakLayout) : readFlagNat l < 2 ^ 8 := by
+  rw [readFlagNat_eq]
+  exact Nat.pow_lt_pow_right (by norm_num) (flagBitOfRead_lt l)
 
-open LeanVM.Semantics in
-/-- `keccakFlags?` written out: the bits, the validity, the word. -/
-def keccakFlagsC (w : K) : Option KeccakFlags :=
-  match flagBitsOfC w.lane.toNat with
-  | some bits =>
-    if h : bits.valid = true then
-      if flagBitsNat bits = w.lane.toNat then some ⟨bits, h⟩ else none
-    else none
-  | none => none
+theorem writeFlagNat_lt (m : KeccakWrite) : writeFlagNat m < 2 ^ 22 := by
+  rw [writeFlagNat_eq]
+  exact Nat.pow_lt_pow_right (by norm_num) (flagBitOfWrite_mem m).2
 
-theorem flagBitsNat_lt (f : LeanVM.Semantics.KeccakFlagBits) : flagBitsNat f < 2 ^ 13 := by
-  have hs : (match f.place with | some c => 32 <<< c.val | none => 0) ≤ 2 ^ 12 := by
-    rcases f.place with _ | c
-    · exact Nat.zero_le _
-    · show 32 <<< c.val ≤ _
-      rw [Nat.shiftLeft_eq]
-      calc 32 * 2 ^ c.val ≤ 32 * 2 ^ 7 :=
-            Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by norm_num) (by omega))
-        _ = 2 ^ 12 := by norm_num
-  have hb : ∀ (b : Bool) (c : ℕ), (if b then c else 0) ≤ c := fun b c ↦ by cases b <;> simp
-  have := hb f.odd 1; have := hb f.outOdd 2; have := hb f.val 4; have := hb f.state 8
-  have := hb f.two 16
-  unfold flagBitsNat
+theorem flagsNat_lt (f : KeccakFlags) : flagsNat f < 2 ^ 23 := by
+  have := readFlagNat_lt f.read
+  have := writeFlagNat_lt f.write
+  unfold flagsNat
   omega
 
-open LeanVM.Semantics in
-theorem keccakFlagsWritten (w : K) : LeanVM.Arithmetization.keccakFlags? w = keccakFlagsC w := by
-  have hw : ∀ bits h, (LeanVM.Arithmetization.keccakFlagWord ⟨bits, h⟩ = w) =
-      (flagBitsNat bits = w.lane.toNat) := fun bits h ↦ by
-    rw [keccakFlagWordBits]
-    refine propext ⟨fun e ↦ ?_, fun e ↦ ?_⟩
-    · rw [← e]
-      exact (UInt64.toNat_ofNat_of_lt' ((flagBitsNat_lt bits).trans (by norm_num))).symm
-    · show K.ofLane (UInt64.ofNat _) = w
-      rw [e, UInt64.ofNat_toNat]
-  simp only [LeanVM.Arithmetization.keccakFlags?, LeanVM.Arithmetization.flagBitsOf?, keccakFlagsC,
-    flagBitsOfC, natBitC, oneOfWritten, wordBitShift, hw]
-  cases oneOfC w.lane.toNat 5 <;> rfl
+/-- `KECCAK`'s flag word, its flags as literals. -/
+theorem keccakFlagWord_eq_flagsNat (f : KeccakFlags) :
+    keccakFlagWord f = K.ofBits (flagsNat f) := by
+  rw [keccakFlagWord, flagsNat, readFlagNat_eq, writeFlagNat_eq]
+
+/-- The read layout of the flag `b`. -/
+def readOfFlagC (b : ℕ) : Option KeccakLayout :=
+  if b = 1 then some .even else if b = 2 then some .odd else if b = 4 then some .head
+  else if b = 8 then some (.packed 0) else if b = 16 then some (.packed 1)
+  else if b = 32 then some (.packed 2) else if b = 64 then some (.packed 3)
+  else if b = 128 then some (.packed 4) else none
+
+/-- The output layout of a written state of the flag `256 · b`. -/
+def stateOfFlagC (b : ℕ) : Option KeccakOutLayout :=
+  if b = 1 then some .even else if b = 2 then some .odd else if b = 4 then some (.packed 0)
+  else if b = 8 then some (.packed 1) else if b = 16 then some (.packed 2)
+  else if b = 32 then some (.packed 3) else if b = 64 then some (.packed 4) else none
+
+/-- The write mode of the flag `256 · b`, but for a written state. -/
+def valueOfFlagC (b : ℕ) : Option KeccakWrite :=
+  if b = 128 then some .two else if b = 256 then some .value else if b = 512 then some (.cut 0)
+  else if b = 1024 then some (.cut 1) else if b = 2048 then some (.cut 2)
+  else if b = 4096 then some (.cut 3) else if b = 8192 then some (.cut 4) else none
+
+/-- The write mode of the flag `256 · b`. -/
+def writeOfFlagC (b : ℕ) : Option KeccakWrite :=
+  match stateOfFlagC b with
+  | some out => some (.state out)
+  | none => valueOfFlagC b
+
+theorem readOfFlagC_iff {b : ℕ} {l : KeccakLayout} :
+    readOfFlagC b = some l ↔ b = readFlagNat l := by
+  constructor
+  · intro h
+    unfold readOfFlagC at h
+    split_ifs at h <;> cases h <;> assumption
+  · rintro rfl
+    cases l with
+    | packed p => revert p; decide
+    | _ => rfl
+
+theorem writeOfFlagC_iff {b : ℕ} {m : KeccakWrite} :
+    writeOfFlagC b = some m ↔ 256 * b = writeFlagNat m := by
+  constructor
+  · intro h
+    unfold writeOfFlagC at h
+    split at h
+    · rename_i out hout
+      cases h
+      unfold stateOfFlagC at hout
+      split_ifs at hout <;> cases hout <;> subst b <;> rfl
+    · unfold valueOfFlagC at h
+      split_ifs at h <;> cases h <;> subst b <;> rfl
+  · intro h
+    have key : ∀ m, writeOfFlagC (writeFlagNat m / 256) = some m := by
+      rintro ((_ | _ | p) | _ | _ | p)
+      case state.packed => revert p; decide
+      case cut => revert p; decide
+      all_goals rfl
+    rw [← key m, ← h, Nat.mul_div_cancel_left _ (by norm_num)]
+
+/-- `keccakFlags?` written out: the word's low byte is a read layout's flag, and the rest a write
+mode's. -/
+def keccakFlagsC (w : K) : Option KeccakFlags :=
+  match readOfFlagC (w.lane.toNat % 256), writeOfFlagC (w.lane.toNat / 256) with
+  | some read, some write => some ⟨read, write⟩
+  | _, _ => none
+
+theorem keccakFlagsC_iff {w : K} {f : KeccakFlags} :
+    keccakFlagsC w = some f ↔ w.lane.toNat = flagsNat f := by
+  obtain ⟨read, write⟩ := f
+  have h8 := readFlagNat_lt read
+  have hw : 256 ∣ writeFlagNat write := by
+    rw [writeFlagNat_eq]
+    exact pow_dvd_pow 2 (flagBitOfWrite_mem write).1
+  have h : keccakFlagsC w = some ⟨read, write⟩ ↔
+      readOfFlagC (w.lane.toNat % 256) = some read ∧
+        writeOfFlagC (w.lane.toNat / 256) = some write := by
+    unfold keccakFlagsC
+    cases readOfFlagC (w.lane.toNat % 256) <;> cases writeOfFlagC (w.lane.toNat / 256) <;> simp
+  rw [h, readOfFlagC_iff, writeOfFlagC_iff]
+  change _ ↔ _ = readFlagNat read + writeFlagNat write
+  omega
+
+theorem keccakFlagsWritten (w : K) : keccakFlags? w = keccakFlagsC w := by
+  refine Option.ext fun f ↦ ?_
+  rw [keccakFlags?_eq_some_iff, keccakFlagsC_iff, keccakFlagWord_eq_flagsNat]
+  constructor
+  · rintro rfl
+    exact UInt64.toNat_ofNat_of_lt' ((flagsNat_lt f).trans (by norm_num))
+  · intro h
+    show w = K.ofLane (UInt64.ofNat _)
+    rw [← h, UInt64.ofNat_toNat]
 
 /-- `kToNat`: the word's number. -/
 theorem kToNatLane (a : K) : LeanVM.Protocol.Verifier.kToNat a = (K.lane a).toNat := rfl
@@ -157,7 +212,7 @@ theorem tablesLength : LeanVM.Protocol.Verifier.tables.length = 6 := by decide +
 literals. -/
 
 open LeanVM.Protocol.Verifier in
-theorem tableWidthsLit : tableWidths = [15, 15, 8, 13, 14, 137] := by decide +kernel
+theorem tableWidthsLit : tableWidths = [15, 15, 8, 13, 14, 190] := by decide +kernel
 
 open LeanVM.Protocol.Verifier in
 theorem globalColumnBasesLit : globalColumnBases = [6, 21, 36, 44, 57, 71] := by
@@ -168,7 +223,7 @@ theorem columnKappasLit (logMemory logBytecode : ℕ) (tableLogHeights : List �
     columnKappas logMemory logBytecode tableLogHeights =
       [logMemory, logMemory, logMemory, logMemory, logBytecode,
           tableLogHeights.getD opKeccak 0 + qkeccakSlotBits] ++
-        [(15, 0), (15, 1), (8, 2), (13, 3), (14, 4), (137, 5)].flatMap fun p ↦
+        [(15, 0), (15, 1), (8, 2), (13, 3), (14, 4), (190, 5)].flatMap fun p ↦
           List.replicate p.1 (tableLogHeights.getD p.2 0) := by
   have e : tables.flatMap (fun t ↦ List.replicate t.width (tableLogHeights.getD t.opcode 0)) =
       (tables.map fun t ↦ (t.width, t.opcode)).flatMap

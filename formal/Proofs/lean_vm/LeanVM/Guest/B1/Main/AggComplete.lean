@@ -464,7 +464,7 @@ theorem aggW_complete {rd : Reader} {m b0 : ℕ} (hm0 : 0 < m)
     | [r0, r1, r2, r3, r4, r5, r6, r7], _ => exact ⟨_, _, _, _, _, _, _, _, rfl⟩
   rw [hr] at ratem hz
   obtain ⟨b1, b2, b3, b4, b5, b6, b7, b8⟩ := loads8 ratem
-  have hN : keccakF1600 (stateOfCells (cells13 ([r0, r1, r2, r3, r4, r5, r6, r7] ++
+  have hN : keccakF1600 (stateOfCells (cellsOf ([r0, r1, r2, r3, r4, r5, r6, r7] ++
       capOf (aggAbs cs).state)) false) = (aggAbs cs).perm := by
     rw [← hr]; exact permOf_carried (aggAbs cs).state (aggAbs cs).pend
   -- the records, the weights, the point

@@ -125,10 +125,10 @@ def oqLeafI (s : Oq) (pk : ℕ → ℕ) (pr kL : ℕ) (σ : Val) : ℕ → Fin 1
   | 0, c => if c.val < 9 then σ (.n (pk c.val)) else σ (.n (pr + (c.val - 8)))
   | k + 1, c => if c.val < 9 then σ (.n (oqIn s kL (k + 1) c.val)) else σ (.n (oqOut s kL k c.val))
 
-theorem cells13_block (f g : ℕ → V) (zs : List V) (c : Fin 13) :
-    cells13 ((((List.range 9).map f) ++ ((List.range 4).map g) ++ zs).map σ) c =
+theorem cellsOf_block (f g : ℕ → V) (zs : List V) (c : Fin 13) :
+    cellsOf ((((List.range 9).map f) ++ ((List.range 4).map g) ++ zs).map σ) c =
       if c.val < 9 then σ (f c.val) else σ (g (c.val - 9)) := by
-  fin_cases c <;> simp [cells13, List.range_succ]
+  fin_cases c <;> simp [cellsOf, List.range_succ]
 
 /-- A hash row's value slots, the padding run's zeros, read zero. -/
 theorem slots_zero {pr : ℕ} (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0) {xs : List V}
@@ -165,7 +165,7 @@ theorem keccakOutCount_oqBlockFlags (s : Oq) (k : ℕ) :
 read words and its outputs' words. -/
 theorem oqBlock_keccak {s : Oq} {pk : ℕ → ℕ} {pr kL k : ℕ} (hk : k < s.B)
     (hA : ∀ a, Stmt.atom a ∈ oqLeafT s pk pr kL → a.Holds rd σ) :
-    ∃ ins : List V, (∀ c : Fin 13, cells13 (ins.map σ) c = oqLeafI s pk pr kL σ k c) ∧
+    ∃ ins : List V, (∀ c : Fin 13, cellsOf (ins.map σ) c = oqLeafI s pk pr kL σ k c) ∧
       KeccakHolds (oqBlockFlags s k) (ins.map σ)
         (((List.range (oqOutN s k)).map fun c ↦ V.n (oqOut s kL k c)).map σ) := by
   rcases k with _ | k
@@ -174,14 +174,14 @@ theorem oqBlock_keccak {s : Oq} {pk : ℕ → ℕ} {pr kL k : ℕ} (hk : k < s.B
         oqZeroSlots pr)
       ((List.range (oqOutN s 0)).map fun c ↦ V.n (oqOut s kL 0 c)) (oqBlockFlags s 0)) ∈ _))
     refine ⟨_, fun c ↦ ?_, hv⟩
-    fin_cases c <;> simp [cells13, oqZeroSlots, List.range_succ, oqLeafI]
+    fin_cases c <;> simp [cellsOf, oqZeroSlots, List.range_succ, oqLeafI]
   · obtain ⟨-, -, hv⟩ := hA _ (mem_oqLeafT hk (by simp [oqBlockT] : Stmt.atom (.keccak
       (((List.range 9).map fun c ↦ V.n (oqIn s kL (k + 1) c)) ++
         ((List.range 4).map fun c ↦ V.n (oqOut s kL k (9 + c))) ++ oqZeroSlots pr)
       ((List.range (oqOutN s (k + 1))).map fun c ↦ V.n (oqOut s kL (k + 1) c))
       (oqBlockFlags s (k + 1))) ∈ _))
     refine ⟨_, fun c ↦ ?_, hv⟩
-    rw [cells13_block]
+    rw [cellsOf_block]
     simp only [oqLeafI]
     split
     · rfl

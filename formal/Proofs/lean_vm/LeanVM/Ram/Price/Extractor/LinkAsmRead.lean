@@ -245,7 +245,7 @@ theorem readK4_price {i : ℕ} {f : Fin 4 → K} (h : At A i (CostMachine.encode
   kit_omega [read_atoms]
 
 theorem readKFn_price {n i : ℕ} {f : Fin n → K} (h : At A i (CostMachine.encode f))
-    (hA : A.size < 2 ^ 190) (hn : n ≤ 6) : readKFn.c0.price n A i ≤ 925 * n + 600 := by
+    (hA : A.size < 2 ^ 190) (hn : n ≤ 9) : readKFn.c0.price n A i ≤ 925 * n + 600 := by
   have hs := at_le_size h
   rw [CostMachine.encode_fun] at h hs
   have hl : ((List.ofFn f).flatMap CostMachine.encode).length = n := by
@@ -290,10 +290,8 @@ theorem flag_atoms : call 4 = 69 ∧ call 5 = 81 ∧ call 6 = 93 ∧ call 7 = 10
     num = 24 ∧ case = 29 := by
   and_intros <;> rfl
 
-theorem ite_le_add {c : Prop} [Decidable c] (a b : ℕ) : (if c then a else b) ≤ a + b := by
-  split <;> omega
-
-theorem op_shl_fin {c : ℕ} (hc : c ≤ 2 ^ 22) (s : Fin 8) : op .shiftLeft c s.val ≤ word :=
+theorem op_shl_fin {c n : ℕ} (hc : c ≤ 2 ^ 22) (hn : n = 5) (s : Fin n) :
+    op .shiftLeft c s.val ≤ word :=
   op_shl_le_word (by omega) (by omega) (shl_lt (a := 23) (by omega) (by omega))
 
 theorem finOfNat_price_le (a : ℕ) (ha : a < 2 ^ 64) : Fin.ofNat.c4.price a ≤ 100 := by
@@ -301,75 +299,51 @@ theorem finOfNat_price_le (a : ℕ) (ha : a < 2 ^ 64) : Fin.ofNat.c4.price a ≤
   bound_ops
   kit_omega [flag_atoms]
 
-theorem oneOfC_price_le (n k : ℕ) (hn : n < 2 ^ 64) (hk : k < 64) :
-    LeanVM.Ram.Extractor.oneOfC.c0.price n k ≤ 2000 := by
-  have : n >>> k ≤ n := Nat.shiftRight_le n k
-  have : n >>> k % 256 < 256 := Nat.mod_lt _ (by omega)
+theorem readFlagNat_price_le (l : KeccakLayout) : readFlagNat.c0.price l ≤ 300 := by
+  rw [readFlagNat.c0.price_eq]
+  rcases l with _ | _ | _ | p <;> dsimp only <;>
+    (try have := op_shl_fin (c := 8) (by norm_num) rfl p) <;> kit_omega [flag_atoms]
+
+theorem writeFlagNat_price_le (m : KeccakWrite) : writeFlagNat.c0.price m ≤ 400 := by
+  rw [writeFlagNat.c0.price_eq]
+  rcases m with (_ | _ | p) | _ | _ | p <;> dsimp only <;>
+    (try have := op_shl_fin (c := 1024) (by norm_num) rfl p) <;>
+    (try have := op_shl_fin (c := 131072) (by norm_num) rfl p) <;> kit_omega [flag_atoms]
+
+theorem flagsNat_price_le (f : KeccakFlags) : flagsNat.c0.price f ≤ 1000 := by
+  have := readFlagNat_price_le f.read
+  have := writeFlagNat_price_le f.write
+  have := readFlagNat_lt f.read
+  have := writeFlagNat_lt f.write
+  rw [flagsNat.c0.price_eq]
+  bound_ops
+  kit_omega [flag_atoms]
+
+theorem readOfFlagC_price_le (b : ℕ) (hb : b < 2 ^ 64) : readOfFlagC.c0.price b ≤ 1500 := by
   have := finOfNat_price_le 0 (by norm_num); have := finOfNat_price_le 1 (by norm_num)
   have := finOfNat_price_le 2 (by norm_num); have := finOfNat_price_le 3 (by norm_num)
-  have := finOfNat_price_le 4 (by norm_num); have := finOfNat_price_le 5 (by norm_num)
-  have := finOfNat_price_le 6 (by norm_num); have := finOfNat_price_le 7 (by norm_num)
-  rw [LeanVM.Ram.Extractor.oneOfC.c0.price_eq]
+  have := finOfNat_price_le 4 (by norm_num)
+  rw [readOfFlagC.c0.price_eq]
   bound_ops
   repeat' split
   all_goals kit_omega [flag_atoms]
 
-theorem natBitC_price_le (n k : ℕ) (hn : n < 2 ^ 64) (hk : k < 64) :
-    LeanVM.Ram.Extractor.natBitC.c0.price n k ≤ 200 := by
-  have : n >>> k ≤ n := Nat.shiftRight_le n k
-  have : n >>> k % 2 < 2 := Nat.mod_lt _ (by omega)
-  rw [LeanVM.Ram.Extractor.natBitC.c0.price_eq]
+theorem writeOfFlagC_price_le (b : ℕ) (hb : b < 2 ^ 64) : writeOfFlagC.c0.price b ≤ 2500 := by
+  have := finOfNat_price_le 0 (by norm_num); have := finOfNat_price_le 1 (by norm_num)
+  have := finOfNat_price_le 2 (by norm_num); have := finOfNat_price_le 3 (by norm_num)
+  have := finOfNat_price_le 4 (by norm_num)
+  rw [writeOfFlagC.c0.price_eq]
   bound_ops
-  kit_omega [flag_atoms]
+  repeat' split
+  all_goals kit_omega [flag_atoms]
 
-theorem cond_le_add (c : Bool) (a b : ℕ) : (bif c then a else b) ≤ a + b := by
-  cases c <;> simp
-
-theorem op_add_le_word {a b : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) : op .add a b ≤ word :=
-  op_le_word ha hb
-
-theorem op_equal_le_word {a b : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) : op .equal a b ≤ word :=
-  op_le_word ha hb
-
-theorem valid_price_le (f : KeccakFlagBits) :
-    LeanVM.Ram.Auto.LeanVM.Semantics.KeccakFlagBits.valid.c0.price f ≤ 5000 := by
-  have := Bool.toNat_le f.state
-  have := Bool.toNat_le f.two
-  rw [LeanVM.Ram.Auto.LeanVM.Semantics.KeccakFlagBits.valid.c0.price_eq]
-  cases_opts <;>
-    simp only [Option.isSome_none, Option.isSome_some, Bool.toNat_false, Bool.toNat_true] <;>
-    bound_by [@ite_le_add, @cond_le_add, @op_add_le_word, @op_equal_le_word] <;>
-    kit_omega [flag_atoms]
-
-theorem flagBitsNat_price_le (f : KeccakFlagBits) :
-    LeanVM.Ram.Extractor.flagBitsNat.c0.price f ≤ 4000 := by
-  obtain ⟨odd, outOdd, val, state, two, place⟩ := f
-  rw [LeanVM.Ram.Extractor.flagBitsNat.c0.price_eq]
-  rcases place with _ | c <;> dsimp only <;>
-    (try (have := op_shl_fin (c := 32) (by norm_num) c
-          have := shl_lt (k := 32) (a := 6) (s := c.val) (b := 13) (by norm_num) (by omega)
-          generalize op .shiftLeft 32 c.val = _z at *)) <;>
-    bound_by [@ite_le_add] <;> bound_ops <;> kit_omega [flag_atoms]
-
-theorem flagBitsOfC_price_le (n : ℕ) (hn : n < 2 ^ 64) :
-    LeanVM.Ram.Extractor.flagBitsOfC.c0.price n ≤ 6000 := by
-  have := oneOfC_price_le n 5 hn (by omega)
-  rw [LeanVM.Ram.Extractor.flagBitsOfC.c0.price_eq]
-  cases_opts <;> bound_by [natBitC_price_le] <;> kit_omega [flag_atoms]
-
-theorem keccakFlagsC_price_le (w : K) :
-    LeanVM.Ram.Extractor.keccakFlagsC.c0.price w ≤ 23000 := by
+theorem keccakFlagsC_price_le (w : K) : keccakFlagsC.c0.price w ≤ 5000 := by
   have hw := w.lane.toNat_lt
-  have := flagBitsOfC_price_le w.lane.toNat hw
-  rw [LeanVM.Ram.Extractor.keccakFlagsC.c0.price_eq]
-  cases_opts
-  · kit_omega [flag_atoms]
-  · rename_i bits
-    have := valid_price_le bits
-    have := flagBitsNat_price_le bits
-    have := flagBitsNat_lt bits
-    bound_ops
-    split <;> (try split) <;> kit_omega [flag_atoms]
+  have := readOfFlagC_price_le (w.lane.toNat % 256) (by omega)
+  have := writeOfFlagC_price_le (w.lane.toNat / 256) (by omega)
+  rw [keccakFlagsC.c0.price_eq]
+  bound_ops
+  cases_opts <;> kit_omega [flag_atoms]
 
 end Flags
 
@@ -399,28 +373,20 @@ theorem readK3_price {i : ℕ} {x : (K × K) × K} (h : At A i (CostMachine.enco
   simp only [readK_at h1, readK_at h2, readK_at h3, len_k, Nat.add_assoc, Nat.reduceAdd]
   kit_omega [read_atoms]
 
-theorem readKeccak_price {i : ℕ} {om : Fin 4 → K} {t b c o : K} {x : Fin 2 → K} {f : KeccakFlags}
-    (h : At A i (CostMachine.encode om ++ (CostMachine.encode t ++ (CostMachine.encode b ++
-      (CostMachine.encode c ++ (CostMachine.encode o ++ (CostMachine.encode x ++
-        CostMachine.encode f)))))))
+theorem readKeccak_price {i : ℕ} {om : Fin 9 → K} {c o : K} {f : KeccakFlags}
+    (h : At A i (CostMachine.encode om ++ (CostMachine.encode c ++ (CostMachine.encode o ++
+      CostMachine.encode f))))
     (hA : A.size < 2 ^ 190) : readKeccak.c0.price A i ≤ 34000 := by
-  have hv : (CostMachine.encode om).length = 4 := len_k4 om
-  have hx : (CostMachine.encode x).length = 2 := len_k2 x
-  simp only [At.append, len_k, hv, hx, Nat.add_assoc, Nat.reduceAdd] at h
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h
-  have htbc : At A (i + 4) (CostMachine.encode (((t, b), c) : (K × K) × K)) := by
-    change At _ _ ((CostMachine.encode t ++ CostMachine.encode b) ++ CostMachine.encode c)
-    simp only [At.append, List.length_append, len_k, Nat.add_assoc, Nat.reduceAdd]
-    exact ⟨⟨h2, h3⟩, h4⟩
+  have hv : (CostMachine.encode om).length = 9 := len_k9 om
+  simp only [At.append, len_k, hv, Nat.add_assoc, Nat.reduceAdd] at h
+  obtain ⟨h1, h2, h3, h4⟩ := h
   have c1 := readKFn_price h1 hA (by norm_num)
-  have c2 := readK3_price htbc hA
-  have c3 := readK_price h5 hA
-  have c4 := readKFn_price h6 hA (by norm_num)
-  have c5 := readKFlags_price h7 hA
+  have c2 := readK_price h2 hA
+  have c3 := readK_price h3 hA
+  have c4 := readKFlags_price h4 hA
   rw [readKeccak.c0.price_eq]
-  simp only [readKFn_at h1, hv, readK3_at htbc, len_k3, Nat.add_assoc, Nat.reduceAdd,
-    readK_at h5, len_k, readKFn_at h6, hx, readKFlags_at h7]
-  have : ctor 7 = 97 := rfl
+  simp only [readKFn_at h1, hv, readK_at h2, len_k, Nat.add_assoc, Nat.reduceAdd, readK_at h3,
+    readKFlags_at h4]
   kit_omega [read_atoms]
 
 theorem len_instr_ge (x : LeanIsaInstruction) : 4 ≤ (CostMachine.encode x).length := by
@@ -454,13 +420,12 @@ theorem readInstr_price {i : ℕ} {x : LeanIsaInstruction} (h : At A i (CostMach
     ops3
     simp only [isKeccak, Bool.false_eq_true, ↓reduceIte]
     kit_omega [read_atoms]
-  | keccak om t b c o x f =>
-    change At A i (5 :: (CostMachine.encode om ++ (CostMachine.encode t ++ (CostMachine.encode b ++
-      (CostMachine.encode c ++ (CostMachine.encode o ++ (CostMachine.encode x ++
-        CostMachine.encode f))))))) at h
+  | keccak om c o f =>
+    change At A i (5 :: (CostMachine.encode om ++ (CostMachine.encode c ++
+      (CostMachine.encode o ++ CostMachine.encode f)))) at h
     rw [At.cons] at h
     have := readKeccak_price h.2 hA
-    have := length_encode_keccak om t b c o x f
+    have := length_encode_keccak om c o f
     simp only [h.1]
     tags
     ops3
@@ -638,8 +603,8 @@ theorem readExtractorInput_price_le (prog : LeanIsaProgram) (input : PublicInput
   have hq := length_le_flatMap (fun x : PermutationQuery KeccakState × KeccakState ↦ by
     rw [len_query]; omega) (permutationQueriesVcv T)
   have c1 := readProgram_price h0 hA'
-  have hk : 12 * keccakCount (List.ofFn prog.instructions) + 1 ≤ (CostMachine.encode prog).length := by
-    have := twelve_mul_keccakCount_le (List.ofFn prog.instructions)
+  have hk : 13 * keccakCount (List.ofFn prog.instructions) + 1 ≤ (CostMachine.encode prog).length := by
+    have := thirteen_mul_keccakCount_le (List.ofFn prog.instructions)
     change _ ≤ (prog.logSize :: (List.ofFn prog.instructions).flatMap CostMachine.encode).length
     rw [List.length_cons]
     omega

@@ -11,7 +11,7 @@ public meta import NativeRustcVmX64.Transcript.Frame
 /-!
 # `commit_stack`'s blocks, run by the symbolic executor (x86-64)
 
-Region 0 the 224-byte frame and the return address (R15, R14, RBX pushed at `216`, `208`, `200`;
+Region 0 the 224-byte frame and the return address (R15, R14, RBX pushed at `216`, `261`, `200`;
 `ladder`'s result at `16` to `200`; the call's return address at `0`). `entryS` at the entry (`b0`:
 the prologue, R14 the `TState`, R15 `μ`, RBX the lanes, `call ladder` on the frame); `retS` from
 the return (`b1`: the tag; `b2`: the count in `1..7`; `b3`: AL = `0`, the epilogue; `b4`: level
@@ -26,7 +26,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.CommitStack NativeRus
 @[expose] public section
 
 /-- The frame's slots. -/
-def slots : Slots := [(216, .r15), (208, .r14), (200, .rbx)]
+def slots : Slots := [(216, .r15), (261, .r14), (200, .rbx)]
 
 def entryS : SState := init [232] [(.rsp, .ptr 0 224)]
 def retS : SState := init [232] [(.rsp, .ptr 0 8)]

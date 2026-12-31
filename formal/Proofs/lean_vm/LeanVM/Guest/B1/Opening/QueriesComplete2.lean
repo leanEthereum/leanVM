@@ -99,7 +99,7 @@ theorem leafI_limb2 (k : ℕ) (c : Fin 13) : (d.leafI k c).limb 2 = 0 := by
 
 /-- A `KECCAK`'s read cells' top limbs are zero when its state cells' are and its slots read
 zero. -/
-theorem tops13 {ws : List E} (h13 : ∀ c : Fin 13, (cells13 ws c).limb 2 = 0)
+theorem tops13 {ws : List E} (h13 : ∀ c : Fin 13, (cellsOf ws c).limb 2 = 0)
     (hz : ∀ k : Fin 4, ws.getD (13 + k) 0 = 0) : Value.Keccak.TopsZero (cellsOf ws) := fun c ↦ by
   by_cases h : c.val < 13
   · exact h13 ⟨c.val, h⟩
@@ -196,13 +196,13 @@ theorem oqLeaf_complete (hs : d.s.RowShape) (hv : d.Hv σ)
     subst hk0
     simp only [List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
     subst ha
-    have eI : cells13 ((((List.range 9).map fun c ↦ V.n (d.b + c)) ++
+    have eI : cellsOf ((((List.range 9).map fun c ↦ V.n (d.b + c)) ++
         [V.n (d.prV + 1), V.n (d.prV + 2), V.n (d.prV + 3), V.n (d.prV + 4)] ++
         oqZeroSlots d.prV).map σ) = d.leafI 0 := by
       funext c
       rw [show ([.n (d.prV + 1), .n (d.prV + 2), .n (d.prV + 3), .n (d.prV + 4)] : List V) =
           (List.range 4).map fun c ↦ V.n (d.prV + 1 + c) by simp [List.range_succ],
-        cells13_block]
+        cellsOf_block]
       by_cases hc : c.val < 9
       · simp only [hc, ↓reduceIte, leafI]
         rw [sP _ (by rcases hnums with h | h <;> omega)]
@@ -279,11 +279,11 @@ theorem oqLeaf_complete (hs : d.s.RowShape) (hv : d.Hv σ)
     · -- the permutation
       simp only [List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
       subst ha
-      have eI : cells13 ((((List.range 9).map fun c ↦ V.n (oqIn d.s d.kL k c)) ++
+      have eI : cellsOf ((((List.range 9).map fun c ↦ V.n (oqIn d.s d.kL k c)) ++
           ((List.range 4).map fun c ↦ V.n (oqOut d.s d.kL (k - 1) (9 + c))) ++
           oqZeroSlots d.prV).map σ) = d.leafI k := by
         funext c
-        rw [cells13_block]
+        rw [cellsOf_block]
         split
         · rename_i hc; exact sin k (by omega) hk c.val hc
         · rename_i hc

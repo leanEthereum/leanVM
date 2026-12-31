@@ -9,7 +9,7 @@ import Mathlib.Data.Nat.Notation
 
 Reading a `KECCAK` instruction costs more than its numbers (its flag word is decoded), so a
 program's read is priced by its numbers and its `KECCAK` instructions (`keccakCount`). A `KECCAK`
-is `12` numbers (`twelve_mul_keccakCount_le`), and the deployed guest has at most `140000` of them
+is `13` numbers (`thirteen_mul_keccakCount_le`), and the deployed guest has at most `140000` of them
 (`keccakCount_guest_le`, the kernel counting the statement's blocks).
 -/
 
@@ -42,19 +42,19 @@ theorem keccakCount_append (l l' : List LeanIsaInstruction) :
     keccakCount (l ++ l') = keccakCount l + keccakCount l' :=
   List.countP_append
 
-/-- A `KECCAK` instruction is `12` numbers. -/
-theorem length_encode_keccak (om : Fin 4 → K) (t b c o : K) (x : Fin 2 → K) (f : KeccakFlags) :
-    (CostMachine.encode (LeanIsaInstruction.keccak om t b c o x f)).length = 12 := rfl
+/-- A `KECCAK` instruction is `13` numbers. -/
+theorem length_encode_keccak (om : Fin 9 → K) (c o : K) (f : KeccakFlags) :
+    (CostMachine.encode (LeanIsaInstruction.keccak om c o f)).length = 13 := rfl
 
-/-- At most one `KECCAK` per `12` numbers. -/
-theorem twelve_mul_keccakCount_le :
-    ∀ l : List LeanIsaInstruction, 12 * keccakCount l ≤ (l.flatMap CostMachine.encode).length
+/-- At most one `KECCAK` per `13` numbers. -/
+theorem thirteen_mul_keccakCount_le :
+    ∀ l : List LeanIsaInstruction, 13 * keccakCount l ≤ (l.flatMap CostMachine.encode).length
   | [] => by simp
   | x :: l => by
-    have ih := twelve_mul_keccakCount_le l
+    have ih := thirteen_mul_keccakCount_le l
     rw [keccakCount_cons, keccakCount_singleton, List.flatMap_cons, List.length_append]
     cases x with
-    | keccak om t b c o x f =>
+    | keccak om c o f =>
       simp only [isKeccak, ↓reduceIte, length_encode_keccak]
       omega
     | _ =>
