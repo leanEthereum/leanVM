@@ -1145,8 +1145,8 @@ theorem look_call (h : List LHint) (c : CallSite) : LS cx σ (.call h c) := by
   have eo : (opsS σ (.call h c) (as.map Stmt.atom ++ s :: cs')).2 = (cs', true) := by
     simp only [opsS, hcs]
   rw [eo]
-  refine ⟨fun _ => ⟨rfl, sels_tail σ hw1, atomsEv as ++ evs, by rw [walk_atoms, walk_fall_cons hw1, pre_pre], ?_⟩,
-    fun h => by simp at h⟩
+  refine ⟨fun _ => ⟨rfl, sels_tail σ hw1, atomsEv as ++ evs, ?_, ?_⟩, fun h => by simp at h⟩
+  · rw [walk_atoms, walk_fall_cons hw1, pre_pre]
   rw [bufHints_append, hbe]
   have := (((hb.trans (fireH_bq h2)).trans (BQ.of_qeq ((qeq_add st2 c.entry).trans (qeq_add _ c.back)))).trans
     (storesSt_bq (callRes_opHint c) h3)).qeq_right (qeq_readRets st3 c.nfp c.args.length c.rets)

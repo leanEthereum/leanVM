@@ -62,12 +62,14 @@ theorem entryS_of {tf : TracedFn} {P : ℕ → Prop} (h0 : P 0) (h1 : P 1) (h2 :
     (ha : ∀ i < tf.core.params.length, P (argBase + i)) {c : ℕ} (h : (entryS tf).has c = true) : P c := by
   have hc : c < argBase + tf.core.params.length := by
     have := entryS_has.mp h
-    split at this <;> simp only [selfFp, argBase] at this ⊢ <;> omega
-  match c, hc with
-  | 0, _ => exact h0
-  | 1, _ => exact h1
-  | 2, _ => exact h2
-  | i + 3, hc => rw [Nat.add_comm]; exact ha i (by simp only [argBase] at hc; omega)
+    split at this
+    · exact lt_of_lt_of_le this (by simp only [selfFp, argBase]; omega)
+    · exact this
+  rcases Nat.lt_or_ge c argBase with hlt | hge
+  · have : c = 0 ∨ c = 1 ∨ c = selfFp := by simp only [argBase, selfFp] at hlt ⊢; omega
+    rcases this with rfl | rfl | rfl <;> assumption
+  · obtain ⟨i, rfl⟩ := Nat.exists_eq_add_of_le hge
+    exact ha i (by omega)
 
 section Inst
 
