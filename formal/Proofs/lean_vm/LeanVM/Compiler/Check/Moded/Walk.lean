@@ -592,6 +592,7 @@ def callK (pos : ℕ) (c : CallSite) (cs : List Stmt) (st : St) : R :=
         | some (.bound cell _) => bit st.S cell
         | _ => true) <| putRes st fun st => setC st c.nfp fun st => chk (allL (bit st.S) c.args) <|
             chk (bit st.S c.sfp) <| chk (bit st.S c.oc) <|
+      -- Through `nfp`: the return target, the own pointer and the arguments stored, the returned words read back.
       putH st c.nfp (runB 0 (Nat.add 3 (Nat.add n m))) fun st =>
         putS st (insL st.S c.rets) fun st =>
           chk (noH E (Nat.add pos 3) (Nat.add n (Nat.add 3 m))) (nxt (Nat.add pos (Nat.add n (Nat.add 6 m))) st rest)
@@ -617,6 +618,7 @@ def dispK (pos : ℕ) (gs : List FnId) (nfp back x entry one sfp : ℕ) (args re
       chk (decide (fs = gs) &. isC (cod E xv) x &. nms E st.S as &. Nat.beq (len as) (len args) &.
         Nat.beq (len rs) (len rets) &. cZip E rs rets &. allL (bit st.S) args &. bit st.S sfp) <| setC st back fun st =>
       chk (bit st.S one &. noH E (Nat.succ pos) (Nat.add (len args) (Nat.add 5 (len rets)))) <| setC st entry fun st =>
+      -- Through `nfp`: the return target, the own pointer and the arguments stored, the returned words read back.
       putS st (insL st.S rets) fun st => putH st nfp (runB 0 (Nat.add 3 (Nat.add (len args) (len rets)))) fun st =>
         nxt (Nat.add pos (Nat.add (len args) (Nat.add 6 (len rets)))) st rest
   | _ => .no
