@@ -3,7 +3,10 @@
 
 use crate::{CAP_CELLS, KeccakFlags, Op, RATE_CELLS, STATE_CELLS};
 use verifier::keccak::STATE_LANES;
-use verifier::layout::{Limb, RateLayout, WriteMode, keccak_capacity_limb};
+use verifier::layout::{
+    KECCAK_FLAG_STATE_EVEN, KECCAK_READ_LAYOUTS, KECCAK_WRITE_MODES, Limb, RateLayout, WriteMode, keccak_capacity_limb,
+    keccak_read_layout, keccak_write_mode,
+};
 
 /// A memory word as its three limbs, low first.
 pub type Limbs = [u64; 3];
@@ -76,65 +79,144 @@ fn set_bytes(lanes: &mut [u64; STATE_LANES], from: usize, to: usize, limb: u64) 
     }
 }
 
-/// The state a `KECCAK` permutes, and `fill`, the read limb that holds no byte of it, from the thirteen words it reads
-/// in [`KeccakOp::cell_parts`]' order: the nine message words in the layout `read`, then the four capacity cells.
-/// `Err(c)` names read `c`, whose word holds a byte beyond those its layout gives it.
-pub fn keccak_input(read: RateLayout, reads: &[Limbs; STATE_CELLS]) -> Result<([u64; STATE_LANES], u64), usize> {
-    // The layout a constant, the loop compiles to straight-line moves.
-    #[inline(always)]
-    fn input(limb_of: impl Fn(usize, usize) -> Limb, reads: &[Limbs; STATE_CELLS]) -> Result<([u64; 25], u64), usize> {
-        let (mut lanes, mut fill) = ([0; STATE_LANES], 0);
-        for (c, word) in reads.iter().enumerate() {
-            for (i, &limb) in word.iter().enumerate() {
-                match limb_of(c, i) {
-                    Limb::Bytes(from, to) if limb & !low_bytes(to - from) == 0 => set_bytes(&mut lanes, from, to, limb),
-                    Limb::Fill => fill = limb,
-                    Limb::Zero if limb == 0 => {}
-                    _ => return Err(c),
-                }
-            }
+/// What each limb of the thirteen words a `KECCAK` reads holds, the nine message words in `layout` then the capacity
+/// cells.
+const fn read_limbs(layout: RateLayout) -> [[Limb; 3]; STATE_CELLS] {
+    let mut limbs = [[Limb::Zero; 3]; STATE_CELLS];
+    let mut c = 0;
+    while c < STATE_CELLS {
+        let mut i = 0;
+        while i < 3 {
+            limbs[c][i] = if c < RATE_CELLS {
+                layout.limb(c, i)
+            } else {
+                keccak_capacity_limb(c - RATE_CELLS, i)
+            };
+            i += 1;
         }
-        Ok((lanes, fill))
+        c += 1;
     }
-    let of = |layout: RateLayout| {
-        move |c: usize, i: usize| match c.checked_sub(RATE_CELLS) {
-            None => layout.limb(c, i),
-            Some(k) => keccak_capacity_limb(k, i),
+    limbs
+}
+
+/// [`read_limbs`] of each read layout, in the order of their flags.
+static READ_LIMBS: [[[Limb; 3]; STATE_CELLS]; KECCAK_READ_LAYOUTS] = {
+    let mut limbs = [[[Limb::Zero; 3]; STATE_CELLS]; KECCAK_READ_LAYOUTS];
+    let mut l = 0;
+    while l < KECCAK_READ_LAYOUTS {
+        limbs[l] = read_limbs(keccak_read_layout(l));
+        l += 1;
+    }
+    limbs
+};
+
+/// What each limb of the thirteen words holds under the write mode `write`, of the output.
+const fn write_limbs(write: WriteMode) -> [[Limb; 3]; STATE_CELLS] {
+    let mut limbs = [[Limb::Zero; 3]; STATE_CELLS];
+    let mut k = 0;
+    while k < STATE_CELLS {
+        let mut i = 0;
+        while i < 3 {
+            limbs[k][i] = write.limb(k, i);
+            i += 1;
         }
+        k += 1;
+    }
+    limbs
+}
+
+/// [`write_limbs`] of each write mode, in the order of their flags.
+static WRITE_LIMBS: [[[Limb; 3]; STATE_CELLS]; KECCAK_WRITE_MODES] = {
+    let mut limbs = [[[Limb::Zero; 3]; STATE_CELLS]; KECCAK_WRITE_MODES];
+    let mut m = 0;
+    while m < KECCAK_WRITE_MODES {
+        limbs[m] = write_limbs(keccak_write_mode(m));
+        m += 1;
+    }
+    limbs
+};
+
+/// The state a `KECCAK` permutes, from the thirteen words it reads in [`KeccakOp::cell_parts`]' order: the nine message
+/// words in the layout `read`, then the four capacity cells. `Err(c)` names read `c`, whose word holds a byte beyond
+/// those its layout gives it.
+pub fn keccak_input(read: RateLayout, reads: &[Limbs; STATE_CELLS]) -> Result<[u64; STATE_LANES], usize> {
+    // The even and odd layouts are lanes: sixteen bytes a word, but for `half`, the word of eight. Lane `l` is limb
+    // `j % 2` of word `j / 2`, for `j` the lane's place among the low limbs, a limb further past the half word.
+    let lanes_of = |half: usize| -> Result<[u64; STATE_LANES], usize> {
+        let whole = |(c, word): (usize, &Limbs)| word[2] == 0 && (c != half || word[1] == 0);
+        if let Some(c) = reads.iter().enumerate().position(|at| !whole(at)) {
+            return Err(c);
+        }
+        let limbs = reads.as_flattened();
+        Ok(std::array::from_fn(|l| {
+            let j = l + usize::from(l > 2 * half);
+            limbs[3 * (j / 2) + j % 2]
+        }))
     };
     match read {
-        RateLayout::Even => input(of(RateLayout::Even), reads),
-        RateLayout::Odd => input(of(RateLayout::Odd), reads),
-        RateLayout::Head => input(of(RateLayout::Head), reads),
-        layout => input(of(layout), reads),
+        RateLayout::Even => lanes_of(RATE_CELLS - 1),
+        RateLayout::Odd => lanes_of(0),
+        layout => {
+            let table = match layout.read_index() {
+                Some(index) => &READ_LIMBS[index],
+                None => &read_limbs(layout),
+            };
+            let mut lanes = [0; STATE_LANES];
+            for (c, (word, limbs)) in reads.iter().zip(table).enumerate() {
+                for (&limb, at) in word.iter().zip(limbs) {
+                    match *at {
+                        Limb::Bytes(from, to) if limb & !low_bytes(to - from) == 0 => {
+                            set_bytes(&mut lanes, from, to, limb)
+                        }
+                        Limb::Zero if limb == 0 => {}
+                        _ => return Err(c),
+                    }
+                }
+            }
+            Ok(lanes)
+        }
     }
 }
 
 /// The words a `KECCAK` of mode `write` writes from `out` on, of the output `lanes`: the first `write.words()` of
 /// them.
 pub fn keccak_writes(write: WriteMode, lanes: &[u64; STATE_LANES]) -> [Limbs; STATE_CELLS] {
-    #[inline(always)]
-    fn words(write: WriteMode, lanes: &[u64; STATE_LANES]) -> [Limbs; STATE_CELLS] {
-        let mut out = [[0; 3]; STATE_CELLS];
-        for (k, word) in out.iter_mut().enumerate().take(write.words()) {
-            for (i, limb) in word.iter_mut().enumerate() {
-                if let Limb::Bytes(from, to) = write.limb(k, i) {
-                    *limb = bytes_of(lanes, from, to);
+    match write {
+        // Word `k` is lanes `2 k` and `2 k + 1`, the capacity's a lane further: word 8 is lane 16 alone.
+        WriteMode::State(RateLayout::Even) => std::array::from_fn(|k| match k {
+            0..8 => [lanes[2 * k], lanes[2 * k + 1], 0],
+            8 => [lanes[16], 0, 0],
+            _ => [lanes[2 * k - 1], lanes[2 * k], 0],
+        }),
+        // Word 0 is lane 0 alone, word `k` lanes `2 k - 1` and `2 k`.
+        WriteMode::State(RateLayout::Odd) => std::array::from_fn(|k| match k {
+            0 => [lanes[0], 0, 0],
+            _ => [lanes[2 * k - 1], lanes[2 * k], 0],
+        }),
+        WriteMode::Two => {
+            let mut out = [[0; 3]; STATE_CELLS];
+            (out[0], out[1]) = ([lanes[0], lanes[1], 0], [lanes[2], lanes[3], 0]);
+            out
+        }
+        write => {
+            let table = match write.flag() {
+                Some(flag) => &WRITE_LIMBS[flag - KECCAK_FLAG_STATE_EVEN],
+                None => &write_limbs(write),
+            };
+            let mut out = [[0; 3]; STATE_CELLS];
+            for (word, limbs) in out.iter_mut().zip(table).take(write.words()) {
+                for (limb, at) in word.iter_mut().zip(limbs) {
+                    if let Limb::Bytes(from, to) = *at {
+                        *limb = bytes_of(lanes, from, to);
+                    }
                 }
             }
+            out
         }
-        out
-    }
-    match write {
-        WriteMode::State(RateLayout::Even) => words(WriteMode::State(RateLayout::Even), lanes),
-        WriteMode::State(RateLayout::Odd) => words(WriteMode::State(RateLayout::Odd), lanes),
-        WriteMode::Two => words(WriteMode::Two, lanes),
-        WriteMode::Value => words(WriteMode::Value, lanes),
-        write => words(write, lanes),
     }
 }
 
-/// The thirteen words a state takes in memory, its rate in `layout`, a fill limb zero.
+/// The thirteen words a state takes in memory, its rate in `layout`.
 pub fn cells_of_state(layout: RateLayout, lanes: &[u64; STATE_LANES]) -> [Limbs; STATE_CELLS] {
     keccak_writes(WriteMode::State(layout), lanes)
 }
@@ -146,7 +228,7 @@ pub fn cells_of_state(layout: RateLayout, lanes: &[u64; STATE_LANES]) -> [Limbs;
 /// If a word holds a byte beyond those its layout gives it.
 pub fn state_of_cells(layout: RateLayout, cell: impl Fn(usize) -> Limbs) -> [u64; STATE_LANES] {
     let reads: [Limbs; STATE_CELLS] = std::array::from_fn(cell);
-    keccak_input(layout, &reads).expect("a state's words").0
+    keccak_input(layout, &reads).expect("a state's words")
 }
 
 const _: () = assert!(RATE_CELLS + CAP_CELLS == STATE_CELLS);
@@ -187,7 +269,7 @@ mod tests {
         let rate: Vec<u8> = state[..17].iter().flat_map(|l| l.to_le_bytes()).collect();
         for layout in layouts().into_iter().filter(|&l| l != RateLayout::Head) {
             let words = cells_of_state(layout, &state);
-            assert_eq!(keccak_input(layout, &words), Ok((state, 0)), "{layout:?}");
+            assert_eq!(keccak_input(layout, &words), Ok(state), "{layout:?}");
         }
         for layout in layouts() {
             // The words of the head layout are no written state's: build them from the layout's limbs.
@@ -212,8 +294,8 @@ mod tests {
                 (0..rate.len()).collect::<Vec<_>>(),
                 "{layout:?} tiles the rate in order"
             );
-            assert_eq!(keccak_input(layout, &words), Ok((state, 0)), "{layout:?}");
-            // Every byte of every word, set where the layout holds none, is refused, but in a fill limb.
+            assert_eq!(keccak_input(layout, &words), Ok(state), "{layout:?}");
+            // Every byte of every word, set where the layout holds none, is refused.
             for c in 0..STATE_CELLS {
                 for b in 0..24 {
                     let limb = match c.checked_sub(RATE_CELLS) {
@@ -223,7 +305,6 @@ mod tests {
                     let free = match limb {
                         Limb::Bytes(from, to) => b % 8 >= to - from,
                         Limb::Zero => true,
-                        Limb::Fill => continue,
                     };
                     if free {
                         let mut bad = words;

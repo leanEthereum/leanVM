@@ -27,8 +27,8 @@ its `q_keccak` words by `qkOf` (`qkOf_eq`). Word `x` of slot `slot` of the Kecca
 
 The virtual columns of `KECCAK` (`derivedCol k`, global column `keccakOutAt + k`) hold, at step `x`
 (`virtCell`): output word `k` of twelve rounds from the committed middle state
-(`k < keccakOutputWords`), and input word `k - keccakOutputWords`: a run word over the input lanes,
-`F`, `part_b` and `part_a`, or a whole slot (`derived_getD`). So a virtual claim holds of a candidate exactly when the
+(`k < keccakOutputWords`), and input word `k - keccakOutputWords`: a run word over the input lanes
+and `F`, or a whole slot (`derived_getD`). So a virtual claim holds of a candidate exactly when the
 extension of `virtCell k` over the steps is its value (`virtHolds_iff`), and a claim on `QKECCAK`
 exactly when it is the extension of `q_keccak`. The instance's Keccak predicate is `RegionValid`,
 every step's committed middle state twelve rounds of its input (`aux_iff_regionValid`); along a
@@ -89,17 +89,17 @@ theorem outWordsOf_getElem (S : KeccakState) (w : Fin lit% keccakOutputWords) :
   rw [outWordsOf, Fin.getElem_fin, Vector.getElem_ofFn, KeccakGkr.outWord_eq S w.isLt, K.ofBits,
     UInt64.ofNat_toNat]
 
-/-- The run words read the input lanes and `q_keccak`'s slots `52`, `53` and `54` only. -/
+/-- The run words read the input lanes and the flag word's slot only. -/
 theorem inputWindows_slots : ∀ v < keccakRunWords, ∀ win ∈ inputWordWindows v,
-    win.slot < 25 ∨ win.slot = flagSlot ∨ win.slot = partBSlot ∨ win.slot = partASlot := by
+    win.slot < 25 ∨ win.slot = flagSlot := by
   decide +kernel
 
 /-- An input word past the run words is its slot whole. -/
 theorem inputWordWindows_whole {v : ℕ} (hv : keccakRunWords ≤ v) :
     inputWordWindows v = [⟨wholeSlot v, 0, 64, 0⟩] := by
-  have : keccakFlagCount ≤ iwPartLo ∧ iwPartLo ≤ keccakRunWords := by decide
+  have : keccakFlagCount ≤ keccakRunWords := Nat.le_add_right _ _
   simp only [inputWordWindows, show ¬ v < keccakFlagCount by omega,
-    show ¬ v < iwPartLo by omega, hv, ↓reduceIte]
+    show ¬ v < keccakRunWords by omega, ↓reduceIte]
 
 /-- The word of a whole slot is the slot's lane. -/
 theorem wordOf_whole (slot : ℕ) (f : ℕ → UInt64) : wordOf [⟨slot, 0, 64, 0⟩] f = f slot := by
@@ -107,7 +107,7 @@ theorem wordOf_whole (slot : ℕ) (f : ℕ → UInt64) : wordOf [⟨slot, 0, 64,
 
 /-- A whole-slot input word's slot is one of `q_keccak`'s. -/
 theorem wholeSlot_lt {v : ℕ} (hv : v < keccakInputWords) : wholeSlot v < 64 := by
-  have : keccakRunWords = 27 ∧ keccakInputWords = 66 ∧ qkeccakSlots = 50 := by decide
+  have : keccakRunWords = 60 ∧ keccakInputWords = 99 ∧ qkeccakSlots = 50 := by decide
   unfold wholeSlot
   split_ifs
   all_goals omega
@@ -191,25 +191,18 @@ theorem inWordsOf_getElem (q : Column (verifierLayout prog s).stackLog)
     (inWordsOf ((keccakRegion prog s).state
           ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) (toI prog s q)) 0 x)
         ((keccakRegion prog s).word
-          ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) (toI prog s q)) flagSlot x)
-        ((keccakRegion prog s).word
-          ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) (toI prog s q)) partBSlot x)
-        ((keccakRegion prog s).word
-          ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) (toI prog s q)) partASlot
+          ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) (toI prog s q)) flagSlot
             x))[v] =
       KeccakGkr.inWord (s.τ 5) (qkOf (verifierLayout prog s) q) x.val v.val := by
   have hv : v.val < keccakRunWords := v.isLt
   rw [inWordsOf, Fin.getElem_fin, Vector.getElem_ofFn, runWords, List.getD_eq_getElem?_getD, List.getElem?_map,
     List.getElem?_range hv, Option.map_some, Option.getD_some, K.ofBits, UInt64.ofNat_toNat,
-    KeccakGkr.inWord, word_eq_qkOf prog s q flagSlot (by decide) x,
-    word_eq_qkOf prog s q partBSlot (by decide) x, word_eq_qkOf prog s q partASlot (by decide) x]
+    KeccakGkr.inWord, word_eq_qkOf prog s q flagSlot (by decide) x]
   refine congrArg K.ofLane (wordOf_congr _ fun win hwin ↦ ?_)
-  rcases inputWindows_slots v.val hv win hwin with hl | hf | hf | hf
-  · have hfs : 25 ≤ flagSlot ∧ 25 ≤ partBSlot ∧ 25 ≤ partASlot := by decide +kernel
-    have h52 : win.slot ≠ flagSlot := by omega
-    have h53 : win.slot ≠ partBSlot := by omega
-    have h54 : win.slot ≠ partASlot := by omega
-    simp only [h52, h53, h54, ↓reduceIte]
+  rcases inputWindows_slots v.val hv win hwin with hl | hf
+  · have hfs : 25 ≤ flagSlot := by decide +kernel
+    have hne : win.slot ≠ flagSlot := by omega
+    simp only [hne, ↓reduceIte]
     unfold KeccakRegion.state laneState
     rw [Keccak.lane, Vector.toArray_ofFn, Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
     simp only [hl, ↓reduceDIte, Option.getD_some]
@@ -217,9 +210,6 @@ theorem inWordsOf_getElem (q : Column (verifierLayout prog s).stackLog)
       ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) (toI prog s q)) i x)
       (Nat.zero_add win.slot)).trans (word_eq_qkOf prog s q win.slot (by omega) x))
   · simp only [hf, ↓reduceIte]
-  · simp only [hf, show partBSlot ≠ flagSlot by decide, ↓reduceIte]
-  · simp only [hf, show partASlot ≠ flagSlot by decide, show partASlot ≠ partBSlot by decide,
-      ↓reduceIte]
 
 /-- **The virtual columns of a candidate's reading** are its `virtCell`s. -/
 theorem derived_getD (q : Column (verifierLayout prog s).stackLog) (k : Fin lit% nVirtualCols)
@@ -256,7 +246,7 @@ theorem derived_getD (q : Column (verifierLayout prog s).stackLog) (k : Fin lit%
     wholeSlot_lt (by
       have : keccakInputWords = lit% keccakInputWords := by decide +kernel
       omega)
-  have hc : (derivedCol k).2.val - 36 = k.val - lit% keccakOutputWords := by
+  have hc : (derivedCol k).2.val - 63 = k.val - lit% keccakOutputWords := by
     simp only [derivedCol]; omega
   rw [Vector.getD, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem
       (by rw [Vector.size_toArray]; exact hx), Option.getD_some]

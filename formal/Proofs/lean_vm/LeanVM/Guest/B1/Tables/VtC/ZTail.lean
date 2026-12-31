@@ -68,15 +68,14 @@ local notation "σv" => vtσ rd w args
 /-- **The last permutation holds** by evaluation, the state cells it reads `KECCAK` cells. -/
 theorem vtZt_perm (hl : args.length = 16) (hst : ∀ v ∈ vtStateIn vtNPerm, (σv v).limb 2 = 0) :
     VSH (coreProgram.Rel rd) rd σv vtLastT := by
-  have hzs := vt_zeros (rd := rd) (w := w) (args := args) hl
   refine vtB_keccakAt (rd := rd) (wo := w)
     (ins := rateIns vtNLast (vtRate (4 * vtNPerm) vtNLast) vtZ ++ vtStateIn vtNPerm)
-    (outs := vRun vtLastOut 13) (z := vtZ) hl vtLastAt vtLast_check (length_vtIns (by decide) _)
-    (by simp) ⟨hzs 0 (by norm_num), hzs 1 (by norm_num)⟩ fun v hv ↦ ?_
+    (outs := vRun vtLastOut 13) hl vtLastAt vtLast_check (length_vtIns (by decide) _)
+    (by simp) fun v hv ↦ ?_
   rcases List.mem_append.mp hv with h | h
-  · rcases mem_rateIns h with h | ⟨i, hi, rfl⟩
+  · rcases mem_rateIns h with h | rfl
     · exact vtc_rateTop hl (by decide) v h
-    · rw [hzs i hi]; rfl
+    · rw [vt_zero hl]; rfl
   · exact hst v h
 
 /-- **The tail's statements, completely.** -/

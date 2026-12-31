@@ -18,6 +18,7 @@ public import LeanVM.Guest.B1.Tables.Vt.AsmForms
 public import LeanVM.Guest.B1.Eq.MeaningP
 import LeanVM.Guest.B1.Tables.VtC.BMain
 import LeanVM.Guest.B1.Tables.VtC.BGlue
+import LeanVM.Guest.B1.Tables.Vt.Pi
 import LeanVM.Core.Value.Tower
 import Mathlib.Tactic.IntervalCases
 
@@ -178,21 +179,16 @@ theorem vtF_ev (hl : args.length = 16) {evs : List E}
 
 /-! ## The permutations -/
 
-/-- The padding run's zeros. -/
-theorem vtF_z (hl : args.length = 16) :
-    vtσ rd w args (.n vtZ) = 0 ∧ vtσ rd w args (.n (vtZ + 1)) = 0 :=
-  ⟨(vt_constAt hl (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[1]") (by decide +kernel)).trans word_zero,
-    (vt_constAt hl (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[2]") (by decide +kernel)).trans word_zero⟩
-
 /-- Permutation `j`'s rate cells, the evaluations' `fs_pack` cells, are `KECCAK` cells. -/
 theorem vtF_rateTop (hl : args.length = 16) {j : ℕ} (hj : j < vtNPerm) :
     ∀ v ∈ rateIns 4 (vtRate (4 * j) 4) vtZ, (vtσ rd w args v).limb 2 = 0 := by
   intro v hv
-  simp only [rateIns] at hv
   have hk : 4 * j + 4 ≤ vtNEv := by
     have : 4 * vtNPerm ≤ vtNEv := by decide
     omega
-  exact vtc_rateTop hl hk v (List.mem_of_mem_take hv)
+  rcases mem_rateIns hv with h | rfl
+  · exact vtc_rateTop hl hk v h
+  · rw [vt_zero hl]; rfl
 
 theorem vtF_spNoStore : noStoreB vtSp = true := by decide +kernel
 
@@ -222,9 +218,8 @@ theorem vtF_stateTop (hl : args.length = 16)
         · exact vtF_rateTop hl (by omega) v h
         · exact ih (by omega) v h
     refine vtB_keccakOut (rd := rd) (wo := w) hl (ins := rateIns 4 (vtRate (4 * j) 4) vtZ ++ vtStateIn j)
-      (outs := vRun (vtPermData.getD j (0, 0)).2 13) (z := vtZ) _ (vtPerm_check j (by omega))
-      (by rw [List.length_append, length_rateIns (by norm_num) (by simp [vtRate, vtCells, List.range_succ])]
-          simp [vtStateIn]) (vtF_z hl) hin v ?_
+      (outs := vRun (vtPermData.getD j (0, 0)).2 13) _ (vtPerm_check j (by omega))
+      (length_vtIns (by norm_num) j) (by simp) hin v ?_
     simp only [vtStateIn, show j + 1 ≠ 0 by omega, ↓reduceIte, Nat.add_sub_cancel, vRun, List.mem_map,
       List.mem_range] at hv ⊢
     obtain ⟨i, hi, rfl⟩ := hv
@@ -234,11 +229,8 @@ theorem vtF_stateTop (hl : args.length = 16)
 theorem vtF_perm (hl : args.length = 16)
     (hsp : ∀ i < 5, ∃ v, LoadHolds rd (vtσ rd w args (.n vtSp)) (8 + i) v ∧ v.limb 2 = 0) {j : ℕ}
     (hj : j < vtNPerm) : VSH (coreProgram.Rel rd) rd (vtσ rd w args) (vtPermT j) :=
-  vtB_keccakAt (ins := rateIns 4 (vtRate (4 * j) 4) vtZ ++ vtStateIn j) (z := vtZ) hl _
-    (vtPerm_check j hj)
-    (by rw [List.length_append, length_rateIns (by norm_num) (by simp [vtRate, vtCells, List.range_succ])]
-        simp [vtStateIn])
-    (by simp) (vtF_z hl) fun v hv ↦ by
+  vtB_keccakAt (ins := rateIns 4 (vtRate (4 * j) 4) vtZ ++ vtStateIn j) hl _
+    (vtPerm_check j hj) (length_vtIns (by norm_num) j) (by simp) fun v hv ↦ by
       rcases List.mem_append.mp hv with h | h
       · exact vtF_rateTop hl hj v h
       · exact vtF_stateTop hl hsp j hj v h

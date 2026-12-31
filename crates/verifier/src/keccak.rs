@@ -194,9 +194,39 @@ pub fn word_of<'a>(windows: impl IntoIterator<Item = &'a Window>, slots: impl Fn
     })
 }
 
-/// A step's output words, as field words.
+/// The state's bytes `[from, to)`, at most eight, from a word's byte 0.
+#[inline(always)]
+const fn state_bytes(lanes: &[u64; STATE_LANES], from: usize, to: usize) -> u64 {
+    let (lane, shift) = (from / 8, 8 * (from % 8));
+    let mut word = lanes[lane] >> shift;
+    if shift != 0 && to > 8 * (lane + 1) {
+        word |= lanes[lane + 1] << (64 - shift);
+    }
+    if to - from < 8 {
+        word &= (1 << (8 * (to - from))) - 1;
+    }
+    word
+}
+
+/// A state's chunks, then its two-byte runs from the bytes `heads`.
+#[inline(always)]
+fn chunks_and_heads(lanes: &[u64; STATE_LANES], heads: &[usize], words: &mut [u64]) {
+    for (i, word) in words[..CHUNKS].iter_mut().enumerate() {
+        let (from, to) = chunk_bytes(i);
+        *word = state_bytes(lanes, from, to);
+    }
+    for (word, &from) in words[CHUNKS..].iter_mut().zip(heads) {
+        *word = state_bytes(lanes, from, from + 2);
+    }
+}
+
+/// A step's output words, as field words: each the word of its windows ([`output_word_windows`]).
 pub fn output_words(output: &[u64; STATE_LANES]) -> [u64; OUTPUT_WORDS] {
-    std::array::from_fn(|w| word_of(output_word_windows(w), |l| output[l]))
+    let mut words = [0; OUTPUT_WORDS];
+    words[..OW_CHUNK].copy_from_slice(output);
+    chunks_and_heads(output, &OUTPUT_HEADS, &mut words[OW_CHUNK..OW_TAIL]);
+    words[OW_TAIL] = state_bytes(output, OUTPUT_TAIL, OUTPUT_TAIL + 2);
+    words
 }
 
 /// q_keccak's slot holding the KECCAK flag word `F`: the spare slots carry the table's head columns in order.
@@ -240,8 +270,12 @@ pub fn input_word_windows(v: usize) -> &'static [Window] {
 
 /// A row's run words, from its input lanes and its flag word.
 pub fn run_words(lanes: &[u64; STATE_LANES], flags: u64) -> [u64; RUN_WORDS] {
-    let slot = |s: usize| if s == FLAG_SLOT { flags } else { lanes[s] };
-    std::array::from_fn(|v| word_of(input_word_windows(v), slot))
+    let mut words = [0; RUN_WORDS];
+    for (v, word) in words[..IW_CHUNK].iter_mut().enumerate() {
+        *word = flags >> v & 1;
+    }
+    chunks_and_heads(lanes, &INPUT_HEADS, &mut words[IW_CHUNK..]);
+    words
 }
 
 /// Sixteen bits embed in a binary polynomial of degree at most 23, and a product of two embeddings projects to the
@@ -599,6 +633,24 @@ mod tests {
         }
         for t in challenges {
             assert!(generates(layer_point(t)), "{t:?}");
+        }
+    }
+
+    /// The words computed from the lanes are the words of their windows.
+    #[test]
+    fn the_words_are_their_windows() {
+        let mut x = 0x0123_4567_89ab_cdefu64;
+        for _ in 0..50 {
+            let lanes: [u64; STATE_LANES] = std::array::from_fn(|_| {
+                x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                x ^ x >> 29
+            });
+            let flags = x >> 40 & ((1 << KECCAK_FLAGS) - 1);
+            let output: [u64; OUTPUT_WORDS] = std::array::from_fn(|w| word_of(output_word_windows(w), |l| lanes[l]));
+            assert_eq!(output_words(&lanes), output);
+            let slot = |s: usize| if s == FLAG_SLOT { flags } else { lanes[s] };
+            let run: [u64; RUN_WORDS] = std::array::from_fn(|v| word_of(input_word_windows(v), slot));
+            assert_eq!(run_words(&lanes, flags), run);
         }
     }
 

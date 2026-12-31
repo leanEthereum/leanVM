@@ -8,7 +8,6 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsHonestWords
-import LeanVM.Guest.B1.Sig.Addr
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
@@ -238,9 +237,6 @@ theorem sp_cells_nat {N0 N1 : ℕ} (h0 : N0 < 2 ^ 128) (h1 : N1 < 2 ^ 128) :
 
 /-! ## The accumulators -/
 
-theorem wordN_xor {a b : ℕ} (ha : a < 2 ^ 128) (hb : b < 2 ^ 128) : wordN a + wordN b = wordN (a ^^^ b) := by
-  rw [wordN_eq ha, wordN_eq hb, wordN_eq (Nat.xor_lt_two_pow (n := 128) ha hb), eOfNat192_xor]
-
 /-- Whether the last writer of cell `q` before step `s` is `spAccLast`: nothing between writes it. -/
 def spLastOkB (q s : ℕ) : Bool :=
   match spAccLast q s with
@@ -274,7 +270,6 @@ theorem acc_step {ρ : SphName → E} {kv : ℕ → ℕ} (hk : ∀ s < 39, kv s 
   intro s hs q hq hw
   set c : ℕ → ℕ := fun j => spCst j (kv j) q with hc
   have hz : ∀ j < 39, spWrites q j = false → c j = 0 := fun j hj h => spCst_zero j hj _ (hk j hj) q hq h
-  have hlt : ∀ j < 39, c j < 2 ^ 128 := fun j hj => (spCst_place j hj _ (hk j hj) q hq).2
   have hok := spLastOk_spec hq hs hw
   rw [hA q hq s hs hw, xorL_range_succ]
   cases hl : spAccLast q s with
@@ -300,9 +295,7 @@ theorem acc_step {ρ : SphName → E} {kv : ℕ → ℕ} (hk : ∀ s < 39, kv s 
       show _ = ρ (.acc q s')
       rw [hprev]
     · show _ = ρ (.acc q s') + wordN (c s)
-      rw [hprev, wordN_xor (xorL_lt fun x hx => ?_) (hlt s hs)]
-      obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hx
-      exact hlt j (by have := List.mem_range.mp hj; omega)
+      rw [hprev, wordN_add]
 
 /-! ## The index and the FORS leaves from the fields -/
 
@@ -527,12 +520,12 @@ theorem acc0_eq : shAcc pk m σ 0 25 = shDig pk m σ 0 := by
     calc _ = xorL ((List.range (26 + 13)).map fun j => spCst j (kvOf (shN pk m σ 0) (shN pk m σ 1) j) 0) := hz.symm
       _ = spX (kvOf (shN pk m σ 0) (shN pk m σ 1)) 0 := rfl
       _ = shN pk m σ 0 := hc.symm
-  rw [shDig_eq, shAcc_eq, show 25 + 1 = 26 from rfl, h26, wordN_eq (shN_lt 0)]
+  rw [shDig_eq, shAcc_eq, show 25 + 1 = 26 from rfl, h26, wordN_eq]
 
 /-- Cell `1`'s accumulator at step `38` is the constants' sum. -/
 theorem acc1_eq : shAcc pk m σ 1 38 = eOfNat192 (spX (kvOf (shN pk m σ 0) (shN pk m σ 1)) 1) := by
   rw [shAcc_eq]
-  exact wordN_eq (spX_lt (kvOf_lt _ _) (by norm_num))
+  exact wordN_eq _
 
 theorem mul_word_pow {s v : ℕ} (h : 2 ^ s * v < 2 ^ 64) :
     word v 0 * word (2 ^ s) 0 = eOfNat192 (2 ^ s * v) := by
@@ -557,7 +550,7 @@ theorem sph_d1_eval {ρ : SphName → E} (hd : ρ (.d 1) = shDig pk m σ 1)
     (hacc : ρ (.acc 1 38) = eOfNat192 (spX (kvOf (shN pk m σ 0) (shN pk m σ 1)) 1))
     (ht : ∀ j, ρ (.tmp j) = word (shJunkN pk m σ j) 0) (hj : ρ (.junk 0) = shJunk pk m σ 0) :
     ρ (.d 1) = (Tm.add (Tm.add (Tm.add (sv (.acc 1 38)) (Tm.mul (sv (.tmp 2)) (kn (2 ^ 40))))
-        (Tm.mul (sv (.tmp 3)) (kn (2 ^ 49)))) (Tm.mul yTm (Tm.add (Tm.add (Tm.mul (sv (.tmp 4)) (kn (2 ^ 21)))
+        (Tm.mul (sv (.tmp 3)) (kn (2 ^ 49)))) (Tm.mul yT (Tm.add (Tm.add (Tm.mul (sv (.tmp 4)) (kn (2 ^ 21)))
           (Tm.mul (sv (.junk 0)) (kn (2 ^ 24)))) (Tm.mul (sv (.tmp 1)) (kn (2 ^ 56)))))).eval ρ := by
   have hc := (sp_cells_nat (shN_lt (pk := pk) (m := m) (σ := σ) 0) (shN_lt (pk := pk) (m := m) (σ := σ) 1)).2
   obtain ⟨b1, b2, b3, b4⟩ := shJunkN_eq (pk := pk) (m := m) (σ := σ)
@@ -569,7 +562,7 @@ theorem sph_d1_eval {ρ : SphName → E} (hd : ρ (.d 1) = shDig pk m σ 1)
     simp only [shJunk, ↓reduceIte]
     rw [sph_lowBytesWord_eq, List.take_of_length_le (by simp), b0]
   show ρ (.d 1) = ρ (.acc 1 38) + ρ (.tmp 2) * word (2 ^ 40) 0 + ρ (.tmp 3) * word (2 ^ 49) 0 +
-    yW * (ρ (.tmp 4) * word (2 ^ 21) 0 + ρ (.junk 0) * word (2 ^ 24) 0 + ρ (.tmp 1) * word (2 ^ 56) 0)
+    y * (ρ (.tmp 4) * word (2 ^ 21) 0 + ρ (.junk 0) * word (2 ^ 24) 0 + ρ (.tmp 1) * word (2 ^ 56) 0)
   rw [hd, hacc, ht, ht, ht, ht, hj, hj0, shDig_eq]
   have bn := shN_lt (pk := pk) (m := m) (σ := σ) 1
   have l2 : shJunkN pk m σ 2 < 2 ^ 6 := by rw [b2]; exact Nat.mod_lt _ (by norm_num)
@@ -578,7 +571,7 @@ theorem sph_d1_eval {ρ : SphName → E} (hd : ρ (.d 1) = shDig pk m σ 1)
   have l1 : shJunkN pk m σ 1 < 2 ^ 8 := by rw [b1]; exact Nat.mod_lt _ (by norm_num)
   have l0 : shN pk m σ 1 / 2 ^ 88 % 2 ^ 32 < 2 ^ 32 := Nat.mod_lt _ (by norm_num)
   rw [mul_word_pow (by omega), mul_word_pow (by omega), mul_word_pow (by omega), mul_word_pow (by omega),
-    mul_word_pow (by omega), ← eOfNat192_xor, ← eOfNat192_xor, ← eOfNat192_xor, ← eOfNat192_xor, yW_eq,
+    mul_word_pow (by omega), ← eOfNat192_xor, ← eOfNat192_xor, ← eOfNat192_xor, ← eOfNat192_xor,
     y_mul_eOfNat192 (Nat.xor_lt_two_pow (Nat.xor_lt_two_pow (by omega) (by omega)) (by omega)), ← eOfNat192_xor]
   congr 1
   exact (d1_num hc b1 b2 b3 b4 rfl).symm

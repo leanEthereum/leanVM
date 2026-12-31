@@ -10,6 +10,7 @@ module
 public import LeanVM.Core
 public import LeanVM.Core.Value.KeccakLayout
 public import LeanVM.Core.Word
+import LeanVM.Core.Value.Tower
 import Mathlib.Tactic.FinCases
 import Mathlib.Data.Fintype.Basic
 
@@ -182,7 +183,7 @@ def Atom.rel (rd : Reader) : Atom → List E → Prop
   | .assertNe .., [x, i, p] => p = x * i ∧ p = 1
   | .rangeCheck .., [x, y, t1, t2, k] => LoadHolds rd x 0 t1 ∧ k = x * y ∧ LoadHolds rd y 0 t2
   | .assertInK .., [a, b] => IsInK a ∧ IsInK b
-  | .keccak ins outs flags, ws => ins.length = 17 ∧ outs.length = keccakOutCount flags ∧
+  | .keccak ins outs flags, ws => ins.length = 13 ∧ outs.length = keccakOutCount flags ∧
       KeccakHolds flags (ws.take ins.length) (ws.drop ins.length)
   | .frameAddr _ run, p :: ws => IsInK p ∧ ∀ (k : Nat) (_ : k < run.length) (w : E),
       rd (p.limb 0 * addressOfIndex k) = some w → w = ws.getD k 0
@@ -459,117 +460,182 @@ end
 
 /-! ## A `KECCAK`'s relation
 
-A `KECCAK` atom's condition is its relation (`Core.KeccakHolds`). Its flags are the program's,
-`KeccakFlags.mk` of literal bits, whose fields `vc` reduces; the rules below then read its input,
-the state its thirteen state cells hold with both slots zero (`keccakHolds_plain`) or under `val`
-the state `valCells` hold (`keccakHolds_val`), and give each written cell's word as an equation
-(`keccakWrites_one`, `keccakWrites_two`, `keccakWrites_all`), so that `vc` substitutes it: a
-function of the cells read. A placed write stays an equation of bytes (`keccakWrites_placed`). -/
+A `KECCAK` atom's condition is its relation (`Core.KeccakHolds`). Its flags are the program's, `KeccakFlags.mk` of a
+read layout and a write mode, whose fields `vc` reduces. The rules below then read its input, the state its words hold
+in the layout (`keccakHolds_even`, `keccakHolds_odd`, `keccakHolds_words`), and give each written word as an equation
+(`keccakWrites_two`, `keccakWrites_value`, `keccakWrites_cut`, `keccakWrites_even`, `keccakWrites_odd`,
+`keccakWrites_packed`), so that `vc` substitutes it: a function of the words read.
 
-/-- The thirteen state cells of a `KECCAK`, from the list of the words it reads (`0` past its end). -/
-def cells13 (ws : List E) (c : Fin 13) : E := ws.getD c.val 0
+`keccakHolds_block` is the relation of a `KECCAK` that absorbs a block, in any layout, and `keccakHolds_head` that of a
+fresh one in the layout head, on its words. -/
 
 section Keccak
 
+open Value.Keccak LeanVM.Protocol.KeccakHash
+
 variable {f : KeccakFlags} {ins outs : List E} {O : KeccakState}
 
-/-- A zero slot word read as `word 0 0` is zero. -/
-theorem word_zero_eq_zero : (LeanVM.Core.word 0 0 = 0) = True := eq_true rfl
+/-- **A `KECCAK`**: its words are as its layout says, and the output is Keccak-f[1600] of the state they hold. -/
+theorem keccakHolds_words {l : KeccakLayout} (hr : f.read = l) : KeccakHolds f ins outs ↔
+    ReadsHold l (cellsOf ins) ∧ KeccakWrites f (keccakF1600 (stateOfWords l (cellsOf ins))) outs := by
+  subst hr
+  simp only [KeccakHolds, keccakInput_eq_some_iff, and_assoc, exists_and_left, exists_eq_left]
 
-/-- The state cells of `cellsOf` are `cells13`. -/
-theorem stateCells_cellsOf (ws : List E) : Value.Keccak.stateCells (cellsOf ws) = cells13 ws := rfl
+/-- **A `KECCAK` in a layout of `16`-byte cells**: its words' limbs `2` are zero, and the half word's limb `1`, and the
+output is Keccak-f[1600] of the state they hold. -/
+theorem keccakHolds_cells {odd : Bool} (hr : f.read = cellLayout odd) : KeccakHolds f ins outs ↔
+    (TopsZero (cellsOf ins) ∧ (cellsOf ins (halfCell odd)).limb 1 = 0) ∧
+      KeccakWrites f (keccakF1600 (stateOfCells (cellsOf ins) odd)) outs := by
+  rw [keccakHolds_words hr, readsHold_cells, stateOfWords_cells]
 
-/-- **A `KECCAK` without `val`**: its cells' top limbs are zero, both slots read zero, and the output
-is Keccak-f[1600] of the state its thirteen state cells hold. -/
-theorem keccakHolds_noVal (hv : f.val = false) :
-    KeccakHolds f ins outs ↔ Value.Keccak.TopsZero (cellsOf ins) ∧
-      (∀ k : Fin 4, ins.getD (13 + k) 0 = 0) ∧
-      KeccakWrites f (keccakF1600 (stateOfCells (cells13 ins) f.odd)) outs := by
-  unfold KeccakHolds
-  simp only [Value.Keccak.keccakInput_noVal hv, stateCells_cellsOf]
+private theorem forall_fin_thirteen {P : Fin 13 → Prop} : (∀ c, P c) ↔
+    P 0 ∧ P 1 ∧ P 2 ∧ P 3 ∧ P 4 ∧ P 5 ∧ P 6 ∧ P 7 ∧ P 8 ∧ P 9 ∧ P 10 ∧ P 11 ∧ P 12 := by
   constructor
-  · rintro ⟨_, ⟨ht, hz, rfl⟩, hw⟩
-    exact ⟨ht, fun k ↦ hz k, hw⟩
-  · rintro ⟨ht, hz, hw⟩
-    exact ⟨_, ⟨ht, fun k ↦ hz k, rfl⟩, hw⟩
+  · intro h
+    exact ⟨h 0, h 1, h 2, h 3, h 4, h 5, h 6, h 7, h 8, h 9, h 10, h 11, h 12⟩
+  · rintro ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ c
+    fin_cases c <;> assumption
 
-/-- `keccakHolds_noVal` on the seventeen words read, for `vc`. -/
-theorem keccakHolds_plain (hv : f.val = false)
-    {a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 z0 z1 z2 z3 : E} :
-    KeccakHolds f [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, z0, z1, z2, z3] outs ↔
-      (a0.limb 2 = 0 ∧ a1.limb 2 = 0 ∧ a2.limb 2 = 0 ∧ a3.limb 2 = 0 ∧ a4.limb 2 = 0 ∧
-        a5.limb 2 = 0 ∧ a6.limb 2 = 0 ∧ a7.limb 2 = 0 ∧ a8.limb 2 = 0 ∧ a9.limb 2 = 0 ∧
-        a10.limb 2 = 0 ∧ a11.limb 2 = 0 ∧ a12.limb 2 = 0) ∧
-      (z0 = 0 ∧ z1 = 0 ∧ z2 = 0 ∧ z3 = 0) ∧
-        KeccakWrites f (keccakF1600 (stateOfCells (cells13 [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9,
-          a10, a11, a12]) f.odd)) outs := by
-  rw [keccakHolds_noVal hv]
-  constructor
-  · rintro ⟨ht, hz, hw⟩
-    exact ⟨⟨ht 0, ht 1, ht 2, ht 3, ht 4, ht 5, ht 6, ht 7, ht 8, ht 9, ht 10, ht 11, ht 12⟩,
-      ⟨hz 0, hz 1, hz 2, hz 3⟩, hw⟩
-  · rintro ⟨⟨t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12⟩, ⟨h0, h1, h2, h3⟩, hw⟩
-    refine ⟨fun c ↦ ?_, fun k ↦ ?_, hw⟩
-    · fin_cases c
-      all_goals first
-        | assumption
-        | (simp [cellsOf, h0, h1, h2, h3, E.limb]; rfl)
-    · fin_cases k <;> assumption
+section Words
 
-/-- **A `val` block**: its cells' top limbs are zero, its reads are `ValReads`, and the output is
-Keccak-f[1600] of the state `valCells` hold. -/
-theorem keccakHolds_val (hv : f.val = true) :
-    KeccakHolds f ins outs ↔ Value.Keccak.TopsZero (cellsOf ins) ∧ Value.Keccak.ValReads (cellsOf ins) ∧
-      KeccakWrites f (keccakF1600 (stateOfCells (Value.Keccak.valCells (cellsOf ins)) false)) outs := by
-  unfold KeccakHolds
-  simp only [Value.Keccak.keccakInput_val hv]
-  constructor
-  · rintro ⟨_, ⟨ht, hr, rfl⟩, hw⟩
-    exact ⟨ht, hr, hw⟩
-  · rintro ⟨ht, hr, hw⟩
-    exact ⟨_, ⟨ht, hr, rfl⟩, hw⟩
+variable {a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 : E}
 
-/-- **One cell written**, without a placed write. -/
-theorem keccakWrites_one (hp : f.place = none) (hw : f.written = 1) {y : E} :
-    KeccakWrites f O [y] ↔ y = cellsOfState O f.outOdd 0 := by
-  rw [KeccakWrites, hp, hw]
-  constructor
-  · intro h; exact h 0 (by decide)
-  · intro h c hc
-    obtain rfl : c = 0 := Fin.ext (by omega)
-    exact h
+/-- `keccakHolds_cells` in the even layout on the thirteen words read, for `vc`. -/
+theorem keccakHolds_even (hr : f.read = .even) :
+    KeccakHolds f [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12] outs ↔
+      (a0.limb 2 = 0 ∧ a1.limb 2 = 0 ∧ a2.limb 2 = 0 ∧ a3.limb 2 = 0 ∧ a4.limb 2 = 0 ∧ a5.limb 2 = 0 ∧
+        a6.limb 2 = 0 ∧ a7.limb 2 = 0 ∧ a8.limb 2 = 0 ∧ a9.limb 2 = 0 ∧ a10.limb 2 = 0 ∧ a11.limb 2 = 0 ∧
+        a12.limb 2 = 0 ∧ a8.limb 1 = 0) ∧
+      KeccakWrites f (keccakF1600 (stateOfCells
+        (cellsOf [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12]) false)) outs := by
+  rw [keccakHolds_cells (odd := false) hr]
+  refine and_congr_left' ((and_congr_left' forall_fin_thirteen).trans ?_)
+  simp only [and_assoc]
+  rfl
 
-/-- **Two cells written**, without a placed write. -/
-theorem keccakWrites_two (hp : f.place = none) (hw : f.written = 2) {y0 y1 : E} :
-    KeccakWrites f O [y0, y1] ↔ y0 = cellsOfState O f.outOdd 0 ∧ y1 = cellsOfState O f.outOdd 1 := by
-  rw [KeccakWrites, hp, hw]
+/-- `keccakHolds_cells` in the odd layout on the thirteen words read, for `vc`. -/
+theorem keccakHolds_odd (hr : f.read = .odd) :
+    KeccakHolds f [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12] outs ↔
+      (a0.limb 2 = 0 ∧ a1.limb 2 = 0 ∧ a2.limb 2 = 0 ∧ a3.limb 2 = 0 ∧ a4.limb 2 = 0 ∧ a5.limb 2 = 0 ∧
+        a6.limb 2 = 0 ∧ a7.limb 2 = 0 ∧ a8.limb 2 = 0 ∧ a9.limb 2 = 0 ∧ a10.limb 2 = 0 ∧ a11.limb 2 = 0 ∧
+        a12.limb 2 = 0 ∧ a0.limb 1 = 0) ∧
+      KeccakWrites f (keccakF1600 (stateOfCells
+        (cellsOf [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12]) true)) outs := by
+  rw [keccakHolds_cells (odd := true) hr]
+  refine and_congr_left' ((and_congr_left' forall_fin_thirteen).trans ?_)
+  simp only [and_assoc]
+  rfl
+
+end Words
+
+/-- **A `KECCAK` absorbs a block**: one that reads the words of `S`, in its layout, plus the block's nine words, holds
+exactly when the block's words are as the layout says and the output is `absorbBlock S` of the bytes they hold. -/
+theorem keccakHolds_block {S : KeccakState} {blk : Fin 9 → E}
+    (hI : ∀ c : Fin 13, cellsOf ins c = stateWord f.read S c + if h : c.val < 9 then blk ⟨c.val, h⟩ else 0) :
+    KeccakHolds f ins outs ↔
+      f.read.holds blk = true ∧ KeccakWrites f (absorbBlock S (f.read.rate blk)) outs := by
+  simp only [KeccakHolds, keccakInput_block hI, and_assoc, exists_and_left, exists_eq_left, absorbBlock_eq]
+
+/-- **A fresh `KECCAK` in the layout head**: words of `16`, `18` and `8` bytes, four of `20` and one of `14`, the last
+one empty, the capacity zero; its output is one permutation of the bytes they hold, one word after the other. -/
+theorem keccakHolds_head (hr : f.read = .head) {h0 h1 h2 v0 v1 v2 v3 e z : E} :
+    KeccakHolds f [h0, h1, h2, v0, v1, v2, v3, e, z, 0, 0, 0, 0] outs ↔
+      (WordHolds 16 h0 ∧ WordHolds 18 h1 ∧ WordHolds 8 h2 ∧ WordHolds 20 v0 ∧ WordHolds 20 v1 ∧ WordHolds 20 v2 ∧
+        WordHolds 20 v3 ∧ WordHolds 14 e ∧ z = 0) ∧
+      KeccakWrites f (keccakF1600 (xorRate zeroState (firstBytes 16 h0 ++ firstBytes 18 h1 ++ firstBytes 8 h2 ++
+        firstBytes 20 v0 ++ firstBytes 20 v1 ++ firstBytes 20 v2 ++ firstBytes 20 v3 ++ firstBytes 14 e))) outs := by
+  let blk : Fin 9 → E := fun c ↦ [h0, h1, h2, v0, v1, v2, v3, e, z].getD c.val 0
+  rw [keccakHolds_block (S := zeroState) (blk := blk) fun c ↦ by
+    rw [stateWord_zero, zero_add]; fin_cases c <;> rfl, hr, holds_iff, rate_eq, absorbBlock_eq]
+  refine and_congr ?_ (Iff.of_eq ?_)
+  · constructor
+    · intro h
+      exact ⟨h 0, h 1, h 2, h 3, h 4, h 5, h 6, h 7, wordHolds_zero_iff.mp (h 8)⟩
+    · rintro ⟨g0, g1, g2, g3, g4, g5, g6, g7, g8⟩ c
+      have g8 := wordHolds_zero_iff.mpr g8
+      fin_cases c <;> assumption
+  · rw [show List.finRange 9 = [0, 1, 2, 3, 4, 5, 6, 7, 8] from rfl]
+    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc]
+    rfl
+
+/-! ### The words written -/
+
+/-- **The state written**: the thirteen words of the output layout. -/
+theorem keccakWrites_state {o : KeccakOutLayout} (hw : f.write = .state o) :
+    KeccakWrites f O outs ↔ ∀ c : Fin 13, outs.getD c.val 0 = stateWord o.layout O c := by
+  simp only [KeccakWrites, hw, length_keccakWritten, KeccakWrite.words, getD_keccakWritten_state]
+  exact forall_congr' fun c ↦ ⟨fun h ↦ h c.isLt, fun h _ ↦ h⟩
+
+section Words
+
+variable {y0 y1 y2 y3 y4 y5 y6 y7 y8 y9 y10 y11 y12 : E}
+
+/-- **The state written in the even layout**, all thirteen cells. -/
+theorem keccakWrites_even (hw : f.write = .state .even) :
+    KeccakWrites f O [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12] ↔
+      let F := cellsOfState O false
+      y0 = F 0 ∧ y1 = F 1 ∧ y2 = F 2 ∧ y3 = F 3 ∧ y4 = F 4 ∧ y5 = F 5 ∧ y6 = F 6 ∧ y7 = F 7 ∧
+        y8 = F 8 ∧ y9 = F 9 ∧ y10 = F 10 ∧ y11 = F 11 ∧ y12 = F 12 := by
+  rw [keccakWrites_state hw]
+  simp only [show KeccakOutLayout.even.layout = cellLayout false from rfl, stateWord_cells]
+  exact forall_fin_thirteen
+
+/-- **The state written in the odd layout**, all thirteen cells. -/
+theorem keccakWrites_odd (hw : f.write = .state .odd) :
+    KeccakWrites f O [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12] ↔
+      let F := cellsOfState O true
+      y0 = F 0 ∧ y1 = F 1 ∧ y2 = F 2 ∧ y3 = F 3 ∧ y4 = F 4 ∧ y5 = F 5 ∧ y6 = F 6 ∧ y7 = F 7 ∧
+        y8 = F 8 ∧ y9 = F 9 ∧ y10 = F 10 ∧ y11 = F 11 ∧ y12 = F 12 := by
+  rw [keccakWrites_state hw]
+  simp only [show KeccakOutLayout.odd.layout = cellLayout true from rfl, stateWord_cells]
+  exact forall_fin_thirteen
+
+/-- **The state written in a packed layout**, all thirteen words. -/
+theorem keccakWrites_packed {p : Fin 5} (hw : f.write = .state (.packed p)) :
+    KeccakWrites f O [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12] ↔
+      let F := stateWord (.packed p) O
+      y0 = F 0 ∧ y1 = F 1 ∧ y2 = F 2 ∧ y3 = F 3 ∧ y4 = F 4 ∧ y5 = F 5 ∧ y6 = F 6 ∧ y7 = F 7 ∧
+        y8 = F 8 ∧ y9 = F 9 ∧ y10 = F 10 ∧ y11 = F 11 ∧ y12 = F 12 := by
+  rw [keccakWrites_state hw]
+  exact forall_fin_thirteen
+
+private theorem keccakWrites_pair {w0 w1 : E} (hw : keccakWritten f.write O = [w0, w1]) :
+    KeccakWrites f O [y0, y1] ↔ y0 = w0 ∧ y1 = w1 := by
+  rw [KeccakWrites, hw]
   constructor
-  · intro h; exact ⟨h 0 (by decide), h 1 (by decide)⟩
-  · rintro ⟨h0, h1⟩ c hc
-    match c, hc with
+  · intro h; exact ⟨h 0 Nat.zero_lt_two, h 1 Nat.one_lt_two⟩
+  · rintro ⟨h0, h1⟩ k hk
+    match k, hk with
     | ⟨0, _⟩, _ => exact h0
     | ⟨1, _⟩, _ => exact h1
 
-/-- **The state written**, all thirteen cells. -/
-theorem keccakWrites_all (hp : f.place = none) (hw : f.written = 13)
-    {y0 y1 y2 y3 y4 y5 y6 y7 y8 y9 y10 y11 y12 : E} :
-    KeccakWrites f O [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12] ↔
-      let F := cellsOfState O f.outOdd
-      y0 = F 0 ∧ y1 = F 1 ∧ y2 = F 2 ∧ y3 = F 3 ∧ y4 = F 4 ∧ y5 = F 5 ∧ y6 = F 6 ∧ y7 = F 7 ∧
-        y8 = F 8 ∧ y9 = F 9 ∧ y10 = F 10 ∧ y11 = F 11 ∧ y12 = F 12 := by
-  rw [KeccakWrites, hp, hw]
-  constructor
-  · intro h
-    exact ⟨h 0 (by decide), h 1 (by decide), h 2 (by decide), h 3 (by decide), h 4 (by decide),
-      h 5 (by decide), h 6 (by decide), h 7 (by decide), h 8 (by decide), h 9 (by decide),
-      h 10 (by decide), h 11 (by decide), h 12 (by decide)⟩
-  · rintro ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ c _
-    fin_cases c <;> assumption
+/-- **The first `32` bytes written**: the state's cells `0` and `1` in the even layout. -/
+theorem keccakWrites_two (hw : f.write = .two) :
+    KeccakWrites f O [y0, y1] ↔ y0 = cellsOfState O false 0 ∧ y1 = cellsOfState O false 1 :=
+  keccakWrites_pair (by
+    rw [hw]
+    exact congrArg₂ (fun a b ↦ [a, b]) (wordOfBytes_cell O (c := 0) (by decide))
+      (wordOfBytes_cell O (c := 1) (by decide)))
 
-/-- **A placed write**: the output's value at byte `2c` of its cells, each with a zero limb `2`. -/
-theorem keccakWrites_placed {c : Fin 8} (hp : f.place = some c) :
-    KeccakWrites f O outs ↔ (∀ x ∈ outs, x.limb 2 = 0) ∧ placedBytes c outs = outputValue O := by
-  rw [KeccakWrites, hp]
+/-- **The value written**, in one word. -/
+theorem keccakWrites_value (hw : f.write = .value) : KeccakWrites f O [y0] ↔ y0 = valueWord (outputValue O) := by
+  rw [KeccakWrites, hw, valueWord, outputValue, wordOfBytes_take _ _ (by decide)]
+  constructor
+  · intro h; exact h 0 Nat.zero_lt_one
+  · intro h k hk
+    obtain rfl : k = 0 := Fin.ext (Nat.lt_one_iff.mp hk)
+    exact h
+
+/-- **The value written cut at byte `t`** into two words. -/
+theorem keccakWrites_cut {p : Fin 5} (hw : f.write = .cut p) :
+    KeccakWrites f O [y0, y1] ↔ y0 = wordOfBytes (outputValue O) 0 (packOffset p) ∧
+      y1 = wordOfBytes (outputValue O) (packOffset p) 20 :=
+  keccakWrites_pair (by
+    rw [hw, outputValue, wordOfBytes_take _ _ (by unfold packOffset keccakValueBytes; omega),
+      wordOfBytes_take _ _ (by decide)]
+    rfl)
+
+end Words
 
 end Keccak
 

@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Sig.KBlock
 
-  A `KECCAK` row's input state from its message cells, byte by byte, and Keccak-256 of one or two
-  blocks as the rows' outputs.
+  Keccak-256 of a message shorter than a block, and the schemes' truncated hash, as the value of one
+  permutation's output.
 -/
 
 module
@@ -17,15 +17,12 @@ import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 
 /-!
-# Rows as blocks
+# One block
 
-A row's input state is compared with a block XORed into the zero state's rate
-(`xorRate zeroState`): whole, for a fresh block's cells, or lane by lane,
-each lane byte by byte (`eq_of_bytes`): `byteOf_lane` a block's lane's bytes, `padBlock_getD` a padded block's bytes.
-
-Keccak-256 of a message shorter than a block is the first four lanes of one permutation
-(`keccak256_one`); the scheme's hash truncated to 20 bytes is the output's value
-(`le20_keccakHash`, `outputValue_eq_take`).
+Keccak-256 of a message shorter than a block is the first four lanes of one permutation of its padded
+block (`keccak256_one`), so the scheme's hash truncated to `20` bytes is the output's value
+(`le20_keccakHash_one`, `le20_th`). `byteOf_lane` and `padBlock_getD` read lanes and a padded block
+byte by byte.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -34,8 +31,6 @@ open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Proto
 open LeanVM.Core.Value.Keccak
 
 @[expose] public section
-
-/-! ## A fresh block and the even layout by lane -/
 
 /-! ## Bytes -/
 
@@ -76,21 +71,7 @@ theorem byteOf_ofNat' (n : Nat) {k : Nat} (hk : k < 8) :
 
 @[simp] theorem lane_ofBits (n : Nat) : (K.ofBits n).lane = UInt64.ofNat n := rfl
 
-/-- A block's permutation input reads only its first `136` bytes. -/
-theorem xorRate_take (S : KeccakState) (bs : List UInt8) :
-    xorRate S (bs.take rate) = xorRate S bs := by
-  rw [xorRate, xorRate]
-  refine congrArg Vector.ofFn (funext fun i ↦ ?_)
-  split
-  · rename_i hi
-    congr 1
-    apply eq_of_bytes
-    intro k hk
-    rw [byteOf_lane _ _ hk, byteOf_lane _ _ hk, List.getD_eq_getElem?_getD,
-      List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left (by simp only [rate]; omega)]
-  · rfl
-
-/-! ## Keccak-256 of one or two blocks -/
+/-! ## Keccak-256 of one block -/
 
 /-- **Keccak-256 of a message shorter than a block**: one permutation of its padded block. -/
 theorem keccak256_one (data : List UInt8) (h : data.length < 136) :
@@ -149,10 +130,6 @@ theorem le20_keccakHash (data : List UInt8) :
   apply UInt8.toNat_inj.mp
   refine (toNat_truncByte _ h1).trans ?_
   rw [foldr_div_mod, List.getD_eq_getElem _ _ (by omega)]
-
-/-- **An output's value is its digest's first 20 bytes.** -/
-theorem outputValue_eq_take (s : KeccakState) : outputValue s = (digestBytes (digestOf s)).take 20 := by
-  simp [outputValue, keccakValueBytes, digestBytes, digestOf, List.range_succ, wordBytes]
 
 /-- **A one-block hash's truncation is the output's value**: `Th`'s 20 bytes from one row. -/
 theorem le20_keccakHash_one (data : List UInt8) (h : data.length < 136) :

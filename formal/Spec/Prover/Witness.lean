@@ -116,9 +116,9 @@ def limbsIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) 
   | some v => #v[v.limb 0, v.limb 1, v.limb 2]
   | none => #v[0, 0, 0]
 
-/-- The cells an instruction reads, in the order its row's reads carry them: a `KECCAK`'s
-thirteen words read, then the words from `[o_out]` that its write mode writes (the count of a word it
-does not write is `1`). -/
+/-- The cells an instruction reads, in the order its row's reads carry them: a `KECCAK`'s thirteen
+words read, then the words from `[o_out]` that its write mode writes (the count of a word it does
+not write is `1`). -/
 def addrsIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (fp : K) :
     LeanIsaInstruction → List K
   | .xor oA oB oC | .mulNative oA oB oC | .jump oA oB oC => [fp * oA, fp * oB, fp * oC]
@@ -126,7 +126,7 @@ def addrsIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) 
   | .deref o1 o2 o3 => [fp * o1, (limbsIn memIdx img (fp * o1))[0] * o2, fp * o3]
   | .keccak om ocap oout flags =>
       (List.finRange 13).map (fun c ↦ fp * keccakInputCellOffset om ocap c) ++
-        (List.range flags.write.words).map fun k ↦ fp * (g ^ k * oout)
+        (List.range flags.write.ranges.length).map fun k ↦ fp * (g ^ k * oout)
 
 /-- The counts of a sequence of reads: each read gets its cell's counter, which then steps by
 `g`, in place; the counts are pushed on `cs`. -/
@@ -143,15 +143,6 @@ def laneK (S : KeccakState) (l : Nat) : K := K.ofLane (Keccak.lane S l)
 
 /-- The words of a state's output, `outputWords` as `K` words. -/
 def outputWordsK (S : KeccakState) : Array K := (outputWords S).toArray.map K.ofLane
-
-/-- A `KECCAK` row's `fill`, from the words `cells` it reads: the fill limb of the layout `read`
-(`KeccakLayout.limb`), word `8`'s limb `1` in the even one and word `0`'s limb `0` in the odd one,
-zero in a layout without one. -/
-def keccakFill (read : KeccakLayout) (cells : Fin 13 → E) : K :=
-  match read with
-  | .even => (cells 8).limb 1
-  | .odd => (cells 0).limb 0
-  | _ => 0
 
 /-- The raw row of an instruction executed from `(pc, fp)`: the typed row of
 its table as an array, with the read counts `c 0, c 1, …` and the bytecode count `rbc`. -/
@@ -177,7 +168,7 @@ def rowIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (p
     outputWordsK (keccakF1600 input) ++
       ((runWords input (keccakFlagWord f).lane).map K.ofLane).toArray ++
       Array.ofFn (fun l : Fin 25 ↦ laneK input l) ++
-      #[pc, fp, keccakFlagWord f] ++ Array.ofFn om ++ #[ocap, oout, keccakFill f.read cells] ++
+      #[pc, fp, keccakFlagWord f] ++ Array.ofFn om ++ #[ocap, oout] ++
       Array.ofFn (fun j : Fin keccakCounts ↦ c j) ++ #[rbc]
 
 /-- The table of an opcode, in the ensemble's order. -/

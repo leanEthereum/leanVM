@@ -7,8 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.XmssHonestP
-public import LeanVM.Guest.B1.Sig.XmssHonestG2
-public import LeanVM.Guest.B1.Sig.XmssHonestKey
+public import LeanVM.Guest.B1.Sig.XmssHonestG
 public import LeanVM.Guest.B1.Sig.XmssHonestWin
 
 /-!
@@ -17,7 +16,7 @@ public import LeanVM.Guest.B1.Sig.XmssHonestWin
 `xmssRef_honest`: for a signature that verifies, the claim's cells at the pointer `p` and a memory
 holding the first `256` words, the commands of `xmssRef` hold of `xHonestAt rd p pk e m sig`, the
 words an honest run gives each name. The pieces are the prologue (`XmssHonestP`), the groups
-(`XmssHonestG2`), the key (`XmssHonestKey`) and the windows (`XmssHonestWin`).
+and the key (`XmssHonestG`) and the windows (`XmssHonestWin`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -36,7 +35,7 @@ theorem xmssRef_honest {rd : Reader} {p : E} {pk : LeanXmss.PublicKey}
     Cmd.SatList rd (xHonest rd p pk m sig) xmssRef := by
   unfold xHonest
   simp only [xmssRef, Cmd.satList_append, and_assoc]
-  exact ⟨xInK_holds, xRanges_holds, xClaim_holds hc, ⟨xDigCmd_holds, trivial⟩,
+  exact ⟨xInK_holds, ⟨xRange_holds, trivial⟩, xClaim_holds hc, ⟨xDigCmd_holds, trivial⟩,
     xGroupRanges_holds hm, xGroups_holds hv rfl, xKey_holds, xWindows_holds hm hv rfl⟩
 
 end

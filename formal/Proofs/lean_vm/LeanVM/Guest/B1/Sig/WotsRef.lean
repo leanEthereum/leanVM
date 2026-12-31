@@ -1,35 +1,28 @@
 /-
   LeanVM.Guest.B1.Sig.WotsRef
 
-  `wots_chain`'s reference commands, shared by leanXMSS and leanSPHINCS, read from the guest's
-  source, and the rows every addressed hash of the schemes takes.
+  The reference commands that leanXMSS and leanSPHINCS share, read from the guest's source: an
+  addressed hash's row, a chain, a key's stream and the range row.
 -/
 
 module
 
-public import LeanVM.Guest.Ref.Link
+public import LeanVM.Guest.Ref.Lang
 public import LeanVM.Guest.B1.Sig.Names
 
 /-!
 # The hashes over values, from their source
 
-Every addressed hash `Th(P, A, x)` of both schemes is one `KECCAK` row in the even layout with
-`val` (`thFlags`): message cells `EP0`, the T cell, the address cell, two zeros, three tail cells,
-the closing byte `CLOSE`, a zero capacity, and the value slots `x0`, `x1` (`thIns`), two cells
-each. A one-value hash (`th_value`) reads its second slot off the padding run `PAD1 = [0x01, 0]`
-(byte 62's padding) and a zero tail; a node (`th_node`) reads its two children and the tail
-`NT`, byte 82's padding. Its output's value goes to `placedCells` cells at byte `2 c`
-(`place = c`).
+Every addressed hash `Th(P, A, x)` of both schemes is one `KECCAK` in the `head` layout (`thRow`):
+word `0` is `P`'s first sixteen bytes, word `1` `P`'s last four and the address's first fourteen,
+word `2` the address's last eight, words `3` to `5` the hash's values and the padding after them,
+word `7` the block's last fourteen bytes, the closing byte. `thValue` and `thNode` are the guest's
+`th_value` and `th_node`; an output of one word holds the hash's value, one of two words the value
+cut at `cut`.
 
-`thValue` and `thNode` are the guest's `th_value` and `th_node`, `wotsChain` is
-`wots_chain(c0, tc, kp, grid, vals, starts, i, d, steps)` of `LeanVM/Guest/Program/`, either
-scheme's chain `i` from its digit `d` to its end, as commands on named words
-(`LeanVM.Guest.Ref.Lang`), over any names: the cell `c0` (`EP0`), the T cell `tc`, the key pair's
-cell `kp`, the slot cells `slot u` (the hinted start, `starts[2 i..2 i + 2]`, at `u = 0, 1`, then
-each step's fresh slot), the key's first two values `vals` and its grid `grid`. No row at
-`d = steps`, where the first two chains copy their start into `vals`; else step `j` hashes the
-address cell `kp + chainAddr i j` and the slot the step before wrote (the start at the first), the
-last writing the end (`chainEnd`).
+`wotsChain` is `wots_chain`, either scheme's chain `i` from its digit `d` to its end, `streamHash` is
+`stream_hash`, a key's rows over its stream, and `rangeRow` is `range_row`, as commands on named
+words (`LeanVM.Guest.Ref.Lang`), over any names.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -40,101 +33,134 @@ open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Re
 
 variable {X : Type}
 
-/-- The word of a number below `2^128`, its limbs. -/
-def wordN (n : ℕ) : E := word (n % 2 ^ 64) (n / 2 ^ 64)
+/-! ## Constants -/
+
+/-- The word of a number below `2^192`, its limbs (the guest's integer literal, `natWord`). -/
+def wordN (n : ℕ) : E := word (n % 2 ^ 64) (n / 2 ^ 64 % 2 ^ 64) (n / 2 ^ 128 % 2 ^ 64)
 
 /-- A constant `K` word. -/
 abbrev kn (n : ℕ) : Tm X := .const (word n 0)
 
-/-- A constant word of a number below `2^128`. -/
+/-- A constant word of a number below `2^192`. -/
 abbrev cn (n : ℕ) : Tm X := .const (wordN n)
-
-/-- Lane `16`'s closing byte `0x80` in the even layout's cell `8` (`CLOSE`). -/
-abbrev kClose : Tm X := kn (2 ^ 63)
-
-/-- The four zero cells of the compiler's zero run (`Z`). -/
-def zeroRun : List (Tm X) := [kn 0, kn 0, kn 0, kn 0]
-
-/-- The padding run as an `x1` slot, byte 62's `0x01` (`PAD1`). -/
-def pad1 : List (Tm X) := [kn 1, kn 0]
-
-/-- A node's tail cells 4 to 7 (`node_tail_run`): the padding `PAD_NODE` at cell 5's byte 2, byte
-82. -/
-def ntTail : List (Tm X) := [kn 0, kn (2 ^ 16), kn 0, kn 0]
-
-/-- The flags of an addressed hash: even layout, `val`, the cells at byte `2 c`. -/
-def thFlags (c : Fin 8) : KeccakFlags := .mk { val := true, place := some c } rfl
-
-/-- An addressed hash's seventeen read words: `EP0`, the T cell, the address cell, a zero cell, the
-tail run, `CLOSE`, the zero capacity, the slots `x0` and `x1`. -/
-def thIns (c0 t a : Tm X) (tail x0 x1 : List (Tm X)) : List (Tm X) :=
-  [c0, t, a, kn 0] ++ tail ++ [kClose] ++ zeroRun ++ x0 ++ x1
-
-/-- The placed write at byte `p`, even: the flags' `c = p / 2`. -/
-def placeAt (p : ℕ) : Fin 8 := ⟨p / 2 % 8, Nat.mod_lt _ (by decide)⟩
-
-/-- `adrs_words(w2, w3)`: the address words `w2` and `w3` where cell 2 holds them, one constant: `w2`'s
-last byte at bit `40`, `BE32(w3)` at bits `48` to `80`. -/
-def adrsW (w2 w3 : ℕ) : ℕ :=
-  w2 * 2 ^ 40 + (w3 / 2 ^ 24 % 256 * 2 ^ 48 + w3 / 2 ^ 16 % 256 * 2 ^ 56 + w3 / 2 ^ 8 % 256 * 2 ^ 64 +
-    w3 % 256 * 2 ^ 72)
-
-/-- `adrs_words(0, v)`'s number: `BE32(v)` at bits `48` to `80`. -/
-def beW3 (v : ℕ) : ℕ := adrsW 0 v
-
-/-- **`th_value(c0, t, a, src, out, ...)`**: the hash of the value in the slot `x`, written at byte
-`p` of the cells `outs`. -/
-def thValue (c0 t a : Tm X) (x outs : List (Tm X)) (p : ℕ) : Cmd X :=
-  .keccak (thIns c0 t a zeroRun x pad1) outs (thFlags (placeAt p))
-
-/-- **`th_node(c0, t, a, node_tail, ...)`**: the hash of the two values in the slots `xl` and `xr`
-(left, right), written at byte `p` of the cells `outs`. -/
-def thNode (c0 t a : Tm X) (xl xr outs : List (Tm X)) (p : ℕ) : Cmd X :=
-  .keccak (thIns c0 t a ntTail xl xr) outs (thFlags (placeAt p))
-
-/-- A chain's end, either scheme's (`chain_end`), the end of value `i` of the key's input: the
-first two chains' in the slot `vals[2 i..2 i + 2]`, the others in the grid at their place
-(`gridPlace`). -/
-def chainEndCells (vals grid : ℕ → Tm X) (i : ℕ) : List (Tm X) :=
-  if i / 2 = 0 then [vals (2 * i), vals (2 * i + 1)]
-  else (List.range (placedCells (gridPlace i))).map fun k => grid ((42 + 20 * i) / 16 - gridStart + k)
-
-/-- The byte a chain's end is written at: `0` in `vals`, else `(42 + 20 i) mod 16`. -/
-def chainEndAt (i : ℕ) : ℕ := if i / 2 = 0 then 0 else (42 + 20 * i) % 16
-
-/-- `step_words`' cell `j` (`ja[j]`): the key pair's last bytes `kp` plus the step's word `w3 = j`
-(`kp` alone at `0`). -/
-def stepWord (kp : Tm X) (j : ℕ) : Tm X := if j = 0 then kp else .add kp (cn (adrsW 0 j))
-
-/-- A chain step's address cell: `ja[j]`, plus the chain's word `w2 = i` but for chain `0`. -/
-def chainStepAddr (kp : Tm X) (i j : ℕ) : Tm X :=
-  if i = 0 then stepWord kp j else .add (stepWord kp j) (cn (adrsW i 0))
-
-/-- **Chain `i` from digit `d` to its end** (`wots_chain`, `steps` steps): the copy of the start
-into `vals` at a top digit of the first two chains, else the rows of steps `d` to `steps - 1`, step
-`j` reading the slot `slot (2 (j - d))`, `slot (2 (j - d) + 1)` under the address cell
-`chainStepAddr kp i j` (`ja[j]` plus `w2 = i`) and writing the next one, the last writing the end
-(`chainEndCells`). -/
-def wotsChain (c0 tc kp : Tm X) (slot vals grid : ℕ → Tm X) (i d steps : ℕ) : List (Cmd X) :=
-  if d = steps then
-    (if i / 2 = 0 then [.eq (vals (2 * i)) (slot 0), .eq (vals (2 * i + 1)) (slot 1)] else [])
-  else
-    (List.range' d (steps - d)).map fun j =>
-      let u := 2 * (j - d)
-      let a : Tm X := chainStepAddr kp i j
-      if j + 1 = steps then
-        thValue c0 tc a [slot u, slot (u + 1)] (chainEndCells vals grid i) (chainEndAt i)
-      else thValue c0 tc a [slot u, slot (u + 1)] [slot (u + 2), slot (u + 3)] 0
 
 /-- `y`, the tower's generator (`Y_TOWER`), as a term. -/
 abbrev yT : Tm X := .const (word 0 1)
 
-/-- **`range_row(a, ka, b, kb, c2)`**: one `KECCAK` row whose reads bound values, its output `outs`
-unused: the slots `(a0, a1)` and `(b0, b1)` read in place, whose second cells `a1`, `b1` are then
-in `K` below `2^32`, and message cell `2` is `c2`, whose high limb is then below `2^16`. -/
-def rangeRow (a0 a1 b0 b1 c2 : Tm X) (outs : List (Tm X)) : Cmd X :=
-  .keccak ([kn 0, kn 0, c2, kn 0, kn 0, kn 0, kn 0, kn 0, kn 0] ++ zeroRun ++ [a0, a1, b0, b1]) outs
-    (thFlags 0)
+/-- `y^2` (`Y_SQ`), as a term. -/
+abbrev y2T : Tm X := .const (word 0 0 1)
+
+/-- The closing byte `0x80` in the even layout's word `8` (`CLOSE`). -/
+abbrev kClose : Tm X := kn (2 ^ 63)
+
+/-- The closing byte `0x80` in the `head` layout's word `7` (`CLOSE_HEAD`), byte `13` of it. -/
+abbrev kCloseHead : Tm X := cn (2 ^ 111)
+
+/-- The four zero words of the compiler's zero run: a fresh block's capacity. -/
+def zeroRun : List (Tm X) := [kn 0, kn 0, kn 0, kn 0]
+
+/-! ## An addressed hash's row -/
+
+/-- The packed layout whose word `0` holds `s` bytes, `s` one of `2`, `6`, `10`, `14`, `18`. -/
+def packAt (s : ℕ) : Fin 5 := ⟨(s - 2) / 4 % 5, Nat.mod_lt _ (by decide)⟩
+
+/-- An addressed hash's flags: it reads a first block and writes its value, cut at `cut` when
+`cut > 0`. -/
+def thFlags (cut : ℕ) : KeccakFlags := ⟨.head, if cut = 0 then .value else .cut (packAt cut)⟩
+
+/-- An addressed hash's row: the header's words `c0`, `t`, `a`, the words `x`, `y`, `z`, a zero word,
+the closing byte, an empty word, a zero capacity. -/
+def thRow (c0 t a x y z : Tm X) (outs : List (Tm X)) (cut : ℕ) : Cmd X :=
+  .keccak ([c0, t, a, x, y, z, kn 0, kCloseHead, kn 0] ++ zeroRun) outs (thFlags cut)
+
+/-- **`th_value(c0, t, a, src, ...)`**: the hash of the value `x`, then the padding. -/
+def thValue (c0 t a x : Tm X) (outs : List (Tm X)) (cut : ℕ) : Cmd X :=
+  thRow c0 t a x (kn 1) (kn 0) outs cut
+
+/-- **`th_node(c0, t, a, ...)`**: the hash of the values `l` and `r`, then the padding. -/
+def thNode (c0 t a l r : Tm X) (outs : List (Tm X)) (cut : ℕ) : Cmd X :=
+  thRow c0 t a l r (kn 1) outs cut
+
+/-! ## A chain -/
+
+/-- `adrs_words(w2, w3)`: the address words `w2` and `w3` as word `2` holds them, big endian: `w2`'s
+last byte at bit `24`, `BE32(w3)` at bits `32` to `64`. -/
+def adrsW (w2 w3 : ℕ) : ℕ :=
+  w2 * 2 ^ 24 + w3 / 2 ^ 24 % 256 * 2 ^ 32 + w3 / 2 ^ 16 % 256 * 2 ^ 40 + w3 / 2 ^ 8 % 256 * 2 ^ 48 +
+    w3 % 256 * 2 ^ 56
+
+/-- **Chain `i` from digit `d` to its end** (`wots_chain`, `steps` steps): step `j` hashes the value
+`val (j - d)` under the address words `(i, j)` and writes the next one, `val 0` the hinted start; the
+last writes the end into the key's stream `st`. No row at `d = steps`. -/
+def wotsChain (c0 tc : Tm X) (val st : ℕ → Tm X) (i d steps : ℕ) : List (Cmd X) :=
+  (List.range' d (steps - d)).map fun j =>
+    if j + 1 = steps then thValue c0 tc (cn (adrsW i j)) (val (j - d)) (streamCells st i) (streamCut i)
+    else thValue c0 tc (cn (adrsW i j)) (val (j - d)) [val (j - d + 1)] 0
+
+/-! ## A key's stream -/
+
+/-- The packed layout that block `b ≥ 1` of a stream is read in (`stream_layout`): its word `0` holds
+the rest of the value that the block before cut. -/
+def streamPack (b : ℕ) : Fin 5 := ⟨b % 5, Nat.mod_lt _ (by decide)⟩
+
+/-- `stream_first(b)`: the stream's word that block `b ≥ 1` reads as its word `0`. -/
+def streamFirst (b : ℕ) : ℕ := (136 * b - 42) / 20 + b
+
+/-- `packed_words`: the words that a block in a packed layout holds bytes in. -/
+def packedWords (p : Fin 5) : ℕ := (136 - packOffset p + 19) / 20 + 1
+
+/-- `stream_holds(n, b, j)`: whether word `j` of block `b ≥ 1` is a word of the stream of `n`
+values. -/
+def streamHolds (n b j : ℕ) : Bool :=
+  j < packedWords (streamPack b) && streamFirst b + j < streamWords n
+
+/-- `stream_padding(n, b, j)`: what the padding adds to word `j` of block `b ≥ 1`, zero before the last
+block. -/
+def streamPadding (n b j : ℕ) : ℕ :=
+  let s := packOffset (streamPack b)
+  let last := packedWords (streamPack b) - 1
+  if b + 1 = streamBlocks n then
+    (if j = ((42 + 20 * n) % 136 - s) / 20 + 1 then 1 else 0)
+      + (if j = last then 2 ^ (8 * (136 - 1 - s - 20 * (last - 1)) + 7) else 0)
+  else 0
+
+/-- Word `j` of block `b ≥ 1`: the stream's word plus the state's, or, past the stream, the state's
+plus the padding, or the state's alone. -/
+def streamX (st states : ℕ → Tm X) (n b j : ℕ) : Tm X :=
+  if streamHolds n b j then .add (st (streamFirst b + j)) (states (13 * (b - 1) + j))
+  else if streamPadding n b j ≠ 0 then .add (states (13 * (b - 1) + j)) (cn (streamPadding n b j))
+  else states (13 * (b - 1) + j)
+
+/-- The flags of block `b` of a stream's `B`: the first is read in `head`, each later one in its packed
+layout; each but the last writes its state in the next one's layout, the last its value. -/
+def streamFlags (B b : ℕ) : KeccakFlags :=
+  ⟨if b = 0 then .head else .packed (streamPack b),
+    if b + 1 = B then .value else .state (.packed (streamPack (b + 1)))⟩
+
+/-- The words that block `b` of a stream's `B` writes: its state, or the last one's value `out`. -/
+def streamOuts (states : ℕ → Tm X) (out : Tm X) (B b : ℕ) : List (Tm X) :=
+  if b + 1 = B then [out] else (List.range 13).map fun c => states (13 * b + c)
+
+/-- The thirteen words that block `b` of a stream reads. -/
+def streamIns (c0 t : Tm X) (st states : ℕ → Tm X) (n b : ℕ) : List (Tm X) :=
+  if b = 0 then [c0, t, kn 0, st 0, st 1, st 2, st 3, st 4, kn 0] ++ zeroRun
+  else (List.range 9).map (streamX st states n b) ++
+    (List.range 4).map fun c => states (13 * (b - 1) + 9 + c)
+
+/-- **`stream_hash`'s commands**: a row a block over the `n` values of the stream `st`, the states
+between them `states`, the key's hash the word `out`. -/
+def streamHash (c0 t : Tm X) (st states : ℕ → Tm X) (out : Tm X) (n : ℕ) : List (Cmd X) :=
+  (List.range (streamBlocks n)).map fun b =>
+    .keccak (streamIns c0 t st states n b) (streamOuts states out (streamBlocks n) b)
+      (streamFlags (streamBlocks n) b)
+
+/-! ## Ranges -/
+
+/-- **`range_row(v0, ..., v5)`**: one `KECCAK` whose reads bound the words `vs`, at most six, its output
+`spare` unused: each is read as `y^2 v`, a word of `20` bytes, so a `v` in `K` is below `2^32`. -/
+def rangeRow (vs : List (Tm X)) (spare : Tm X) : Cmd X :=
+  .keccak ([kn 0] ++ vs.map (Tm.mul y2T) ++ List.replicate (8 - vs.length) (kn 0) ++ zeroRun) [spare]
+    ⟨.packed 0, .value⟩
 
 end
 end LeanVM.Guest.B1.Sig

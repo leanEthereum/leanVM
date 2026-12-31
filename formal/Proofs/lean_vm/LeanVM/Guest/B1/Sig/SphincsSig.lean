@@ -31,7 +31,7 @@ its end: in the key's `vals` slot for the first two chains, else in the key's gr
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
-open LeanVM.Core.Value.Keccak (cellBytes)
+open LeanVM.Core.Value.Keccak (cellBytes wordValue)
 
 @[expose] public section
 
@@ -45,13 +45,13 @@ def spRandBytes (ρ : SphName → E) : List UInt8 :=
 siblings; per layer its counter, its chains and its siblings. -/
 noncomputable def spSigBytes (ρ : SphName → E) (ρl : ℕ → LName → E) : List UInt8 :=
   spRandBytes ρ ++
-    (List.range Sphincs.forsTreeCount).flatMap (fun ch => slotValue (ρ (.fsec ch 0)) (ρ (.fsec ch 1)) ++
+    (List.range Sphincs.forsTreeCount).flatMap (fun ch => wordValue (ρ (.fsec ch)) ++
       (List.range Sphincs.forsTreeHeight).flatMap fun z =>
-        slotValue (ρ (.fsib ch (2 * z))) (ρ (.fsib ch (2 * z + 1)))) ++
-    (List.range 3).flatMap fun l => spCounterBytes (ρl l) ++
+        wordValue (ρ (.fsib ch z))) ++
+    (List.range 3).flatMap fun l => spCounterBytes (ρ (.ctr l)) ++
       (List.range Sphincs.chainCount).flatMap (fun i => spChainValue (ρl l) i) ++
       (List.range (Sphincs.layerHeights.getD l 0)).flatMap fun z =>
-        slotValue (ρ (.sib l (2 * z))) (ρ (.sib l (2 * z + 1)))
+        wordValue (ρ (.sib l z))
 
 /-- **The signature the check reads**, from its names and its layer calls' names. -/
 noncomputable def spSigOf (ρ : SphName → E) (ρl : ℕ → LName → E) : Sphincs.Signature :=

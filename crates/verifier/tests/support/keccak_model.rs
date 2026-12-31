@@ -97,11 +97,10 @@ pub fn word_of(bytes: &[u8]) -> Word {
     [le(&b[..8]), le(&b[8..16]), le(&b[16..])]
 }
 
-/// The rate's bytes each of the nine words holds in `layout`, `[a, b)`, but for the even layout's word 8 and the odd
-/// one's word 0, which hold a fill limb.
+/// The rate's bytes each of the nine words holds in `layout`, `[a, b)`.
 pub fn ranges(layout: Rate) -> [(usize, usize); 9] {
     match layout {
-        Rate::Even => std::array::from_fn(|c| (16 * c, 16 * c + 16)),
+        Rate::Even => std::array::from_fn(|c| (16 * c, (16 * c + 16).min(136))),
         Rate::Odd => std::array::from_fn(|c| ((16 * c).saturating_sub(8), 16 * c + 8)),
         #[rustfmt::skip]
         Rate::Head => [
@@ -122,14 +121,9 @@ pub fn ranges(layout: Rate) -> [(usize, usize); 9] {
     }
 }
 
-/// The nine message words holding the rate of `state` in `layout`, a fill limb `fill`.
-pub fn message_words(layout: Rate, state: &[u8; 200], fill: u64) -> [Word; 9] {
-    let ranges = ranges(layout);
-    std::array::from_fn(|c| match (layout, c) {
-        (Rate::Even, 8) => [le(&state[128..136]), fill, 0],
-        (Rate::Odd, 0) => [fill, le(&state[0..8]), 0],
-        _ => word_of(&state[ranges[c].0..ranges[c].1]),
-    })
+/// The nine message words holding the rate of `state` in `layout`.
+pub fn message_words(layout: Rate, state: &[u8; 200]) -> [Word; 9] {
+    ranges(layout).map(|(a, b)| word_of(&state[a..b]))
 }
 
 /// The four capacity cells of `state`: lanes 17 to 24, two to a cell.
@@ -140,10 +134,7 @@ pub fn capacity_cells(state: &[u8; 200]) -> [Word; 4] {
 /// The words a row of mode `mode` writes from `out` on, of the output `h`.
 pub fn writes(mode: Mode, h: &[u8; 200]) -> Vec<Word> {
     match mode {
-        Mode::State(layout) => message_words(layout, h, 0)
-            .into_iter()
-            .chain(capacity_cells(h))
-            .collect(),
+        Mode::State(layout) => message_words(layout, h).into_iter().chain(capacity_cells(h)).collect(),
         Mode::Two => vec![word_of(&h[..16]), word_of(&h[16..32])],
         Mode::Value => vec![word_of(&h[..20])],
         Mode::Cut(t) => vec![word_of(&h[..t]), word_of(&h[t..20])],

@@ -293,11 +293,11 @@ theorem atomI_ok (hO : InstOK e I) (h : Inv e I st Φ) (ht : Through I ss) {a : 
         · cases ha
     · cases ha
   | keccak ins outs f =>
-    obtain ⟨-, hol, hN⟩ : ins.length = 17 ∧ outs.length = keccakOutCount f ∧
+    obtain ⟨-, hol, hN⟩ : ins.length = 13 ∧ outs.length = keccakOutCount f ∧
       KeccakHolds f (ins.map I.σ) (outs.map I.σ) := hN
     dsimp only at ha
     split at ha
-    · next m0 m1 m2 m3 t b8 cap out x0 x1 g =>
+    · next o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out g =>
       replace ha := ife_some ha; obtain ⟨hc, ha⟩ := ha
       replace ha := andThen_some ha; obtain ⟨ha, rfl⟩ := ha
       obtain ⟨hfl, hin⟩ := band_iff.mp hc

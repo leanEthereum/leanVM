@@ -85,16 +85,9 @@ for a, b in SLICES:
             used.add(nm)
             continue
         if s.startswith('.atom (.keccak '):
-            # a Fiat-Shamir permutation: thirteen words, then the zero slots `z, z+1, z, z+1`, each a constant `0`
-            ins = re.findall(r'\.n (\d+)', s[:s.index('] [')])
-            z = int(ins[13])
-            assert [int(x) for x in ins[13:]] == [z, z + 1, z, z + 1], (k, s)
-            zc = [j for j in range(k) for v in (z, z + 1) if top[j] == f'.atom (.const (.n {v}) (word 0 0))']
-            assert len(zc) == 2, (k, zc)
-            i13 = ', '.join(f'.n {x}' for x in ins[:13])
-            proofs.append(f'vtB_keccakAt (ins := [{i13}]) (z := {z}) hl {k} (by decide +kernel) rfl rfl '
-                          f'⟨(vt_constAt hl {zc[0]} (by decide +kernel)).trans word_zero, (vt_constAt hl {zc[1]} (by decide +kernel)).trans word_zero⟩ '
-                          f'hk{k}')
+            # a Fiat-Shamir permutation: thirteen words
+            i13 = ', '.join(f'.n {x}' for x in re.findall(r'\.n (\d+)', s[:s.index('] [')]))
+            proofs.append(f'vtB_keccakAt (ins := [{i13}]) hl {k} (by decide +kernel) rfl rfl hk{k}')
             khyps.append((k, i13))
             continue
         specials.append(k)

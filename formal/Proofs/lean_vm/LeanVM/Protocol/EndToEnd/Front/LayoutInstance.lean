@@ -262,9 +262,11 @@ theorem buildLayout_eq (prog : LeanIsaProgram) (s : Sizes) :
 
 /-! ## The column sizes and the blocks -/
 
-/-- The instance's widths, table by table. -/
-theorem width_vals : width 0 = 4 ∧ width 1 = 1 ∧ width 2 = 1 ∧ width 3 = 15 ∧ width 4 = 15 ∧
-    width 5 = 8 ∧ width 6 = 13 ∧ width 7 = 14 ∧ width 8 = 137 := by
+/-- The instance's widths: the framework's, `q_keccak`'s, then the verifier's tables'. -/
+theorem width_vals : width 0 = 4 ∧ width 1 = 1 ∧ width 2 = 1 ∧
+    width 3 = (tables.getD 0 default).width ∧ width 4 = (tables.getD 1 default).width ∧
+    width 5 = (tables.getD 2 default).width ∧ width 6 = (tables.getD 3 default).width ∧
+    width 7 = (tables.getD 4 default).width ∧ width 8 = (tables.getD 5 default).width := by
   decide +kernel
 
 /-- A function of the table, along the global order. -/
@@ -284,12 +286,19 @@ theorem refKappas_eq (prog : LeanIsaProgram) (s : Sizes) :
   rw [show List.finRange 9 = [0, 1, 2, 3, 4, 5, 6, 7, 8] by decide]
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, h0, h1, h2, h3, h4, h5, h6,
     h7, h8]
-  simp only [refKappas, columnKappas, tables, List.flatMap_cons, List.flatMap_nil,
-    List.append_nil]
+  have ht : tables = [tables.getD 0 default, tables.getD 1 default, tables.getD 2 default,
+      tables.getD 3 default, tables.getD 4 default, tables.getD 5 default] := rfl
+  have ho : (tables.getD 0 default).opcode = 0 ∧ (tables.getD 1 default).opcode = 1 ∧
+      (tables.getD 2 default).opcode = 2 ∧ (tables.getD 3 default).opcode = 3 ∧
+      (tables.getD 4 default).opcode = 4 ∧ (tables.getD 5 default).opcode = 5 :=
+    ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  obtain ⟨o0, o1, o2, o3, o4, o5⟩ := ho
   have hq : (tableLogs s).getD opKeccak 0 + qkeccakSlotBits = height prog s 2 := by
     rw [show qkeccakSlotBits = 6 by decide]
     rfl
-  rw [hq]
+  simp only [refKappas, columnKappas]
+  rw [hq, ht]
+  simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, o0, o1, o2, o3, o4, o5]
   rfl
 
 /-- The verifier's log-size of a column is the instance's. -/

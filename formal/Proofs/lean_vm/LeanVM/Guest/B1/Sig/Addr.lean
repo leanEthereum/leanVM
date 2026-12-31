@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Sig.Addr
 
-  The prefix of an addressed hash's row, `EP0`, a T cell and an address word, as the schemes'
-  `P ‖ A`, and the leanXMSS guest's address words.
+  The three words before an addressed hash's values as the schemes' `P ‖ A`, and the words the
+  leanXMSS guest builds them from.
 -/
 
 module
@@ -19,15 +19,13 @@ import Mathlib.Tactic.Ring
 /-!
 # A row's prefix as `P ‖ A`
 
-A row's first `42` input bytes are `thPre c0 t a`: the claim's cell `EP0` (`P`'s first sixteen
-bytes), the T cell (`P`'s last four bytes, the layer, the tree, the type, the key pair's first two
-bytes) and the address word's low limb and its high limb's first two bytes (the key pair's last two
-bytes, `w2`, `w3`, big endian). Given those bytes they are `P ‖ address` (`thPre_address`, FIPS 205's
-`HashSig.address`; leanXMSS's addresses at layer and tree zero).
+A row's first `42` input bytes are `thPre c0 t a`: `P`'s first sixteen bytes; its last four, the
+layer, the tree, the type and the key pair; the address words `w2` and `w3`, big endian. Given those
+bytes they are `P ‖ address` (`thPre_address`, FIPS 205's `HashSig.address`).
 
-The guest's cells, as numbers (`wordN n`, the word whose low two limbs spell `n`): the T cells
-(`tcell_bytes`), the address word of a chain step (`chainAddr_bytes`) and of a node
-(`nodeAddr_word`, from the windows of the index and the hinted cells above them, `beW` being the
+The guest's words, as numbers (`wordN n`): word `1` at layer and tree zero, leanXMSS's (`tNum`,
+`tNum_bytes`), and word `2`, a constant of the hash's place (`adrsW`, `adrsW_bytes`) or, on a path,
+the arm's constant plus the hinted words of the windows above it (`nodeAddr_word`, `beW v` being the
 guest's `adrs_words(0, v)`).
 -/
 
@@ -40,46 +38,40 @@ open LeanVM.Core LeanVM.Guest LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.
 
 /-! ## The prefix -/
 
-/-- The address word's bytes in a row: its low limb and its high limb's first two bytes. -/
-def addrBytes (a : E) : List UInt8 := K.toBytes (a.limb 0) ++ (K.toBytes (a.limb 1)).take 2
-
-theorem thPre_eq (c0 t a : E) : thPre c0 t a = cellBytes c0 ++ cellBytes t ++ addrBytes a := by
-  simp [thPre, addrBytes, List.append_assoc]
-
-/-- **A row's prefix is `P ‖ address`** when `EP0` holds `P`'s first sixteen bytes, the T cell the
-last four, the layer, the tree, the type and the key pair's first two bytes, and the address word
-the key pair's last two bytes, `w2` and `w3`. -/
+/-- **A row's prefix is `P ‖ address`** when word `0` holds `P`'s first sixteen bytes, word `1` its
+last four, the layer, the tree, the type and the key pair, and word `2` the words `w2` and `w3`. -/
 theorem thPre_address {c0 t a : E} {P : List UInt8} {layer tree type keyPair w2 w3 : ℕ}
-    (h0 : cellBytes c0 = P.take 16)
-    (h1 : cellBytes t = P.drop 16 ++ HashSig.bigEndian 1 layer ++ HashSig.bigEndian 8 tree ++
-      HashSig.bigEndian 1 type ++ (HashSig.bigEndian 4 keyPair).take 2)
-    (h2 : addrBytes a =
-      (HashSig.bigEndian 4 keyPair).drop 2 ++ HashSig.bigEndian 4 w2 ++ HashSig.bigEndian 4 w3) :
+    (h0 : firstBytes 16 c0 = P.take 16)
+    (h1 : firstBytes 18 t = P.drop 16 ++ HashSig.bigEndian 1 layer ++ HashSig.bigEndian 8 tree ++
+      HashSig.bigEndian 1 type ++ HashSig.bigEndian 4 keyPair)
+    (h2 : firstBytes 8 a = HashSig.bigEndian 4 w2 ++ HashSig.bigEndian 4 w3) :
     thPre c0 t a = P ++ HashSig.address layer tree type keyPair w2 w3 := by
-  rw [thPre_eq, h0, h1, h2, HashSig.address]
+  rw [thPre, h0, h1, h2, HashSig.address]
   conv_rhs => rw [← List.take_append_drop 16 P]
-  have := List.take_append_drop 2 (HashSig.bigEndian 4 keyPair)
   simp only [List.append_assoc]
-  rw [← this]
-  simp only [List.append_assoc]
-  rw [List.take_append_drop]
 
 /-! ## Numbers as words and bytes -/
 
+theorem word_eq_eOfNat (n : ℕ) : word n 0 = eOfNat n := by
+  rw [eOfNat_eq_ofLimbs]; rfl
+
+theorem wordN_eq (n : ℕ) : wordN n = eOfNat192 n := by
+  simp only [wordN, word, eOfNat192, K.ofBits_mod]
+
 theorem wordN_add (a b : ℕ) : wordN a + wordN b = wordN (a ^^^ b) := by
-  simp only [wordN, word, add_limbs, ← K.ofBits_xor, Nat.xor_self, Nat.xor_mod_two_pow,
-    Nat.xor_div_two_pow]
+  simp only [wordN_eq, eOfNat192_xor]
 
 theorem word_eq_wordN {n : ℕ} (h : n < 2 ^ 64) : word n 0 = wordN n := by
-  simp only [wordN, Nat.mod_eq_of_lt h, Nat.div_eq_of_lt h]
+  rw [wordN_eq, eOfNat192_of_lt h, word_eq_eOfNat]
 
-theorem leBytes_zero (k : ℕ) : leBytes 0 k = List.replicate k 0 := by
-  simp [leBytes, List.ofFn_const]
+/-- **The first `k` bytes of the word of `n`.** -/
+theorem firstBytes_wordN (n : ℕ) {k : ℕ} (hk : k ≤ 24) : firstBytes k (wordN n) = leBytes n k := by
+  rw [wordN_eq, firstBytes_eOfNat192 n hk]
 
-theorem leBytes_take {n j k : ℕ} (h : j ≤ k) : (leBytes n k).take j = leBytes n j := by
-  have := leBytes_append n j (k - j)
-  rw [show j + (k - j) = k by omega] at this
-  rw [← this, List.take_left' (by simp)]
+/-- The word of a number below `256^k` holds `k` bytes. -/
+theorem wordHolds_wordN {n k : ℕ} (hk : k ≤ 24) (h : n < 256 ^ k) : WordHolds k (wordN n) := by
+  rw [wordN_eq]
+  exact wordHolds_eOfNat192 hk h
 
 /-- The number of little-endian bytes. -/
 def leNum : List ℕ → ℕ
@@ -95,33 +87,6 @@ theorem leBytes_leNum : ∀ {bs : List ℕ}, (∀ b ∈ bs, b < 256) →
       leBytes_add_mul _ _ _ _ (by omega), leBytes_leNum fun x hx ↦ h x (List.mem_cons_of_mem _ hx)]
     simp [leBytes]
 
-/-- A cell holding a number below `2^128`: its bytes. -/
-theorem cellBytes_wordN {n : ℕ} (h : n < 2 ^ 128) : cellBytes (wordN n) = leBytes n 16 := by
-  have h1 : n / 2 ^ 64 % 2 ^ 64 = n / 2 ^ 64 := Nat.mod_eq_of_lt (by omega)
-  rw [cellBytes, wordN, word]
-  simp only [ofLimbs_limb0, ofLimbs_limb1, kBytes_eq, kToNat_ofBits, Nat.mod_mod, h1]
-  rw [show n % 2 ^ 64 = n % 256 ^ 8 by norm_num, leBytes_mod, show n / 2 ^ 64 = n / 256 ^ 8 by norm_num,
-    leBytes_append]
-
-/-- **An address word holding a number below `2^128`**: its row bytes are the number's first ten. -/
-theorem addrBytes_wordN {n : ℕ} (h : n < 2 ^ 128) : addrBytes (wordN n) = leBytes n 10 := by
-  have h1 : n / 2 ^ 64 % 2 ^ 64 = n / 2 ^ 64 := Nat.mod_eq_of_lt (by omega)
-  rw [addrBytes, wordN, word]
-  simp only [ofLimbs_limb0, ofLimbs_limb1, kBytes_eq, kToNat_ofBits, Nat.mod_mod, h1]
-  rw [leBytes_take (by norm_num), show n % 2 ^ 64 = n % 256 ^ 8 by norm_num, leBytes_mod,
-    show n / 2 ^ 64 = n / 256 ^ 8 by norm_num, leBytes_append]
-
-/-- **The high limb condition** of `th_one_holds`: a number below `2^80` is below `2^16` in the
-high limb. -/
-theorem wordN_limb1_shr16 {n : ℕ} (h : n < 2 ^ 80) : ((wordN n).limb 1).lane >>> 16 = 0 := by
-  have h1 : n / 2 ^ 64 < 2 ^ 16 := by omega
-  apply UInt64.toNat_inj.mp
-  rw [wordN, word]
-  simp only [ofLimbs_limb1, K.ofBits, UInt64.toNat_shiftRight, UInt64.toNat_ofNat]
-  have h2 : (UInt64.ofNat (n / 2 ^ 64)).toNat = n / 2 ^ 64 := by
-    rw [UInt64.toNat_ofNat']; exact Nat.mod_eq_of_lt (by omega)
-  rw [Nat.shiftRight_eq_div_pow, h2, show 16 % 2 ^ 64 % 64 = 16 by norm_num, Nat.div_eq_of_lt h1]
-
 /-! ## Big-endian bytes -/
 
 theorem bigEndian_one (x : ℕ) : HashSig.bigEndian 1 x = [(x / 256 ^ 0).toUInt8] := rfl
@@ -132,20 +97,6 @@ theorem bigEndian_four (x : ℕ) : HashSig.bigEndian 4 x =
 
 theorem bigEndian_eight_zero : HashSig.bigEndian 8 0 = List.replicate 8 0 := by decide
 
-theorem bigEndian_four_take {e : ℕ} :
-    (HashSig.bigEndian 4 e).take 2 = [UInt8.ofNat (e / 2 ^ 24 % 256), UInt8.ofNat (e / 2 ^ 16 % 256)] := by
-  rw [bigEndian_four]
-  simp only [List.take_succ_cons, List.take_zero, List.cons.injEq, and_true, Nat.toUInt8,
-    uint8_ofNat_eq_iff]
-  norm_num
-
-theorem bigEndian_four_drop {e : ℕ} :
-    (HashSig.bigEndian 4 e).drop 2 = [UInt8.ofNat (e / 2 ^ 8 % 256), UInt8.ofNat (e % 256)] := by
-  rw [bigEndian_four]
-  simp only [List.drop_succ_cons, List.drop_zero, List.cons.injEq, and_true, Nat.toUInt8,
-    uint8_ofNat_eq_iff]
-  norm_num
-
 theorem bigEndian_four_small {x : ℕ} (h : x < 256) :
     HashSig.bigEndian 4 x = [0, 0, 0, UInt8.ofNat x] := by
   rw [bigEndian_four]
@@ -153,25 +104,24 @@ theorem bigEndian_four_small {x : ℕ} (h : x < 256) :
   refine ⟨?_, ?_, ?_, by norm_num⟩ <;> apply UInt8.toNat_inj.mp <;>
     simp only [toNat_uint8_ofNat] <;> norm_num <;> omega
 
-/-! ## The guest's cells -/
+/-! ## The address words -/
 
-/-- `adrs_words(0, v)`: `BE32(v)` at bits `48` to `80`, its first two bytes at cell 2's bits `48` to
-`64`, its last two at `64` to `80`. -/
+/-- `adrs_words(0, v)`: `BE32(v)` at bits `32` to `64`. -/
 def beW (v : ℕ) : ℕ :=
-  v / 2 ^ 24 % 256 * 2 ^ 48 + v / 2 ^ 16 % 256 * 2 ^ 56 + v / 2 ^ 8 % 256 * 2 ^ 64 + v % 256 * 2 ^ 72
+  v / 2 ^ 24 % 256 * 2 ^ 32 + v / 2 ^ 16 % 256 * 2 ^ 40 + v / 2 ^ 8 % 256 * 2 ^ 48 + v % 256 * 2 ^ 56
 
 /-- Byte `k` of `v`. -/
 abbrev bAt (v k : ℕ) : ℕ := v / 2 ^ (8 * k) % 256
 
 theorem beW_horner (v : ℕ) :
-    beW v = 2 ^ 48 * (2 ^ 8 * (2 ^ 8 * (2 ^ 8 * bAt v 0 + bAt v 1) + bAt v 2) + bAt v 3) := by
+    beW v = 2 ^ 32 * (2 ^ 8 * (2 ^ 8 * (2 ^ 8 * bAt v 0 + bAt v 1) + bAt v 2) + bAt v 3) := by
   simp only [beW, bAt]
   norm_num
   ring
 
 theorem bAt_lt (v k : ℕ) : bAt v k < 2 ^ 8 := Nat.mod_lt _ (by norm_num)
 
-theorem beW_lt (v : ℕ) : beW v < 2 ^ 80 := by
+theorem beW_lt (v : ℕ) : beW v < 2 ^ 64 := by
   have := bAt_lt v 0; have := bAt_lt v 1; have := bAt_lt v 2; have := bAt_lt v 3
   rw [beW_horner]
   omega
@@ -201,87 +151,18 @@ theorem beW_xor (a b : ℕ) : beW (a ^^^ b) = beW a ^^^ beW b := by
   simp only [bAt_xor]
 
 /-- A node's constant beside the word `BE32(v)`: their sum is their `XOR`. -/
-theorem node_const_xor {z : ℕ} (hz : z < 256) (v : ℕ) : z * 2 ^ 40 + beW v = beW v ^^^ z * 2 ^ 40 := by
-  rw [beW_horner, two_pow_mul_xor (s := 48) (by omega)]
+theorem node_const_xor {z : ℕ} (hz : z < 256) (v : ℕ) : z * 2 ^ 24 + beW v = beW v ^^^ z * 2 ^ 24 := by
+  rw [beW_horner, two_pow_mul_xor (s := 32) (by omega)]
   ring
 
-/-! ### A chain step's address word -/
+/-! ## The key pair -/
 
 /-- The key pair's last two bytes as the guest's `kp`: byte `1` of the index low, byte `0` above. -/
 def kpNum (e : ℕ) : ℕ := e / 2 ^ 8 % 2 ^ 8 + 2 ^ 8 * (e % 2 ^ 8)
 
-/-- A step's address constant `adrsW i j` for a word `j` below `256`: `w2 = i` at bit `40`, the last
-byte of `BE32(j)` at bit `72`. -/
-theorem adrsW_small {i j : ℕ} (hj : j < 256) : adrsW i j = i * 2 ^ 40 + j * 2 ^ 72 := by
-  have h1 : j / 2 ^ 24 = 0 := Nat.div_eq_of_lt (by omega)
-  have h2 : j / 2 ^ 16 = 0 := Nat.div_eq_of_lt (by omega)
-  have h3 : j / 2 ^ 8 = 0 := Nat.div_eq_of_lt (by omega)
-  unfold adrsW
-  rw [h1, h2, h3, Nat.mod_eq_of_lt hj]
-  simp
-
-/-- A chain step's address constants add up to `adrsW i j`: the step's word `adrsW 0 j` and the
-chain's `adrsW i 0`, disjoint bits. -/
-theorem adrsW_add {i j : ℕ} (hj : j < 256) : adrsW 0 j + adrsW i 0 = adrsW i j := by
-  rw [adrsW_small hj (i := 0), adrsW_small hj (i := i), adrsW_small (i := i) (j := 0) (by norm_num)]
-  ring
-
-open LeanVM.Guest.Ref LeanVM.Core in
-/-- **A chain step's address cell** `ja[j]` plus the chain's word: the key pair's cell plus
-`adrsW i j`, for `i`, `j` below `256` (the step's and the chain's constants have disjoint bits). -/
-theorem chainStepAddr_eval {X : Type} {ρ : X → E} {kp : Tm X} {i j : ℕ} (hi : i < 256) (hj : j < 256) :
-    (chainStepAddr kp i j).eval ρ = kp.eval ρ + wordN (adrsW i j) := by
-  have hx : adrsW 0 j ^^^ adrsW i 0 = adrsW 0 j + adrsW i 0 := by
-    rw [adrsW_small hj, adrsW_small (show 0 < 256 by norm_num),
-      show 0 * 2 ^ 40 + j * 2 ^ 72 = 2 ^ 72 * j by ring,
-      show i * 2 ^ 40 + 0 * 2 ^ 72 = i * 2 ^ 40 by ring, two_pow_mul_xor (by omega)]
-  have h00 : wordN (adrsW 0 0) = 0 := rfl
-  unfold chainStepAddr stepWord
-  by_cases hi0 : i = 0
-  · subst hi0
-    by_cases hj0 : j = 0
-    · subst hj0
-      simp [h00]
-    · simp [hj0, Tm.eval]
-  · by_cases hj0 : j = 0
-    · subst hj0
-      simp only [hi0, ↓reduceIte, Tm.eval, cn]
-    · simp only [hi0, hj0, ↓reduceIte, Tm.eval, cn, add_assoc]
-      rw [wordN_add, hx, adrsW_add hj]
-
-/-- **A chain step's address word**: the key pair's cell plus `adrsW i j`, for `i`, `j` below
-`256`: the key pair's last two bytes, `w2 = i`, `w3 = j`, big endian. -/
-theorem chainAddr_bytes {e i j : ℕ} (hi : i < 256) (hj : j < 256) {a : E}
-    (ha : a = wordN (kpNum e) + wordN (adrsW i j)) :
-    addrBytes a =
-      (HashSig.bigEndian 4 e).drop 2 ++ HashSig.bigEndian 4 i ++ HashSig.bigEndian 4 j := by
-  rw [adrsW_small hj] at ha
-  have hn : kpNum e ^^^ (i * 2 ^ 40 + j * 2 ^ 72) = kpNum e + (i * 2 ^ 40 + j * 2 ^ 72) := by
-    rw [show i * 2 ^ 40 + j * 2 ^ 72 = 2 ^ 40 * (i + 2 ^ 32 * j) by ring, Nat.xor_comm,
-      two_pow_mul_xor (by unfold kpNum; omega)]
-    ring
-  have hlt : kpNum e + (i * 2 ^ 40 + j * 2 ^ 72) < 2 ^ 80 := by unfold kpNum; omega
-  rw [ha, wordN_add, hn, addrBytes_wordN (by omega)]
-  have : kpNum e + (i * 2 ^ 40 + j * 2 ^ 72) = leNum [e / 2 ^ 8 % 256, e % 256, 0, 0, 0, i, 0, 0, 0, j] := by
-    simp only [leNum, kpNum]
-    norm_num
-    omega
-  rw [this, show (10 : ℕ) = [e / 2 ^ 8 % 256, e % 256, 0, 0, 0, i, 0, 0, 0, j].length from rfl,
-    leBytes_leNum (by simp; omega), bigEndian_four_drop, bigEndian_four_small hi,
-    bigEndian_four_small hj]
-  simp
+theorem kpNum_lt (e : ℕ) : kpNum e < 2 ^ 16 := by unfold kpNum; omega
 
 theorem leBytes_one (x : ℕ) : leBytes x 1 = [UInt8.ofNat x] := by simp [leBytes]
-
-theorem word_two_eq_wordN {a b : ℕ} (ha : a < 2 ^ 64) :
-    word a b = wordN (a + 2 ^ 64 * b) := by
-  simp only [wordN]
-  have e1 : (a + 2 ^ 64 * b) % 2 ^ 64 = a := by omega
-  have e2 : (a + 2 ^ 64 * b) / 2 ^ 64 = b := by omega
-  rw [e1, e2]
-
-theorem word_eq_eOfNat (n : ℕ) : word n 0 = eOfNat n := by
-  rw [eOfNat_eq_ofLimbs]; rfl
 
 /-- `x^s` as a word, `s < 64`. -/
 theorem word_two_pow_eq_gen {s : ℕ} (hs : s < 64) : word (2 ^ s) 0 = gen ^ s := by
@@ -321,78 +202,92 @@ theorem kp_word {e : ℕ} (he : e < 2 ^ 32) {his : ℕ → E}
     eOfNat_two_pow_mul (by omega), ← eOfNat_xor, hx, ← word_eq_eOfNat,
     word_eq_wordN (by unfold kpNum; omega)]
 
-/-! ### The T cells -/
+/-! ## Word `1` of leanXMSS's hashes -/
 
-/-- The type constants `LX_LEAF_TYPE`, `LX_NODE_TYPE`: the type at byte `13` of a cell. -/
-def tType (ty : ℕ) : E := word 0 (ty * 2 ^ 40)
+/-- **Word `1` of a leanXMSS hash**, at layer and tree zero, as a number: `P`'s last four bytes `p4`,
+the type `ty` and the key pair `e`, big endian. -/
+def tNum (p4 ty e : ℕ) : ℕ :=
+  p4 + 2 ^ 104 * ty + 2 ^ 112 * (e / 2 ^ 24 % 256) + 2 ^ 120 * (e / 2 ^ 16 % 256) + 2 ^ 128 * kpNum e
 
-/-- **The key pair's T cell**: `tc = h4 + y (x^48 b3 + x^56 b2)`, `P`'s last four bytes `h4` and the
-key pair's first two bytes. -/
-theorem tc_word {p4 b3 b2 : ℕ} (hp : p4 < 2 ^ 64) (h3 : b3 < 256) (h2 : b2 < 256) :
-    word p4 0 + y * (gen ^ 48 * word b3 0 + gen ^ 56 * word b2 0) =
-      wordN (p4 + 2 ^ 112 * b3 + 2 ^ 120 * b2) := by
-  rw [word_eq_eOfNat, word_eq_eOfNat, word_eq_eOfNat, gen_pow_eq_eOfNat (by norm_num),
+theorem tNum_lt {p4 ty : ℕ} (hp : p4 < 2 ^ 32) (hty : ty < 256) (e : ℕ) : tNum p4 ty e < 256 ^ 18 := by
+  have := kpNum_lt e
+  unfold tNum
+  omega
+
+/-- **The key pair's word**: `tc = h4 + y (x^48 b3 + x^56 b2) + y^2 kp`, at type zero. -/
+theorem tNum_word {p4 : ℕ} (hp : p4 < 2 ^ 32) (e : ℕ) :
+    word p4 0 + y * (gen ^ 48 * word (e / 2 ^ 24 % 256) 0 + gen ^ 56 * word (e / 2 ^ 16 % 256) 0) +
+      word 0 0 1 * wordN (kpNum e) = wordN (tNum p4 0 e) := by
+  have h3 : e / 2 ^ 24 % 256 < 256 := Nat.mod_lt _ (by norm_num)
+  have h2 : e / 2 ^ 16 % 256 < 256 := Nat.mod_lt _ (by norm_num)
+  have hk := kpNum_lt e
+  have hy2 : word 0 0 1 = y * y := by rw [y_mul_y]; simp only [word, K.ofBits_zero, K.ofBits_one]
+  rw [hy2, ← word_eq_wordN (by omega : kpNum e < 2 ^ 64)]
+  unfold tNum
+  generalize e / 2 ^ 24 % 256 = b3 at *
+  generalize e / 2 ^ 16 % 256 = b2 at *
+  generalize kpNum e = k at *
+  rw [word_eq_eOfNat, word_eq_eOfNat, word_eq_eOfNat, word_eq_eOfNat, gen_pow_eq_eOfNat (by norm_num),
     gen_pow_eq_eOfNat (by norm_num), eOfNat_two_pow_mul (by omega), eOfNat_two_pow_mul (by omega),
-    ← eOfNat_xor, Nat.xor_comm, two_pow_mul_xor (s := 56) (by omega)]
-  rw [show eOfNat p4 = ofK (K.ofBits p4) from rfl, show eOfNat (2 ^ 56 * b2 + 2 ^ 48 * b3) =
-    ofK (K.ofBits (2 ^ 56 * b2 + 2 ^ 48 * b3)) from rfl, ofK_add_y_mul_ofK]
-  have : E.ofLimbs (K.ofBits p4) (K.ofBits (2 ^ 56 * b2 + 2 ^ 48 * b3)) 0 =
-      word p4 (2 ^ 56 * b2 + 2 ^ 48 * b3) := rfl
-  rw [this, word_two_eq_wordN hp]
+    ← eOfNat_xor, Nat.xor_comm, two_pow_mul_xor (s := 56) (by omega),
+    show eOfNat p4 = ofK (K.ofBits p4) from rfl, show eOfNat (2 ^ 56 * b2 + 2 ^ 48 * b3) =
+      ofK (K.ofBits (2 ^ 56 * b2 + 2 ^ 48 * b3)) from rfl, show eOfNat k = ofK (K.ofBits k) from rfl,
+    ofK_add_y_mul_ofK, add_y_mul_y_mul_ofK, wordN_eq, ofLimbs_limb0, ofLimbs_limb1, ofLimbs_limb2, zero_add,
+    ofLimbs_ofBits (by omega) (by omega)]
   congr 1
   ring
 
-/-- **`tpk = tc + LX_LEAF_TYPE`**. -/
-theorem tpk_word {p4 ty b3 b2 : ℕ} (hp : p4 < 2 ^ 32) (hty : ty < 256) :
-    wordN (p4 + 2 ^ 112 * b3 + 2 ^ 120 * b2) + tType ty =
-      wordN (p4 + 2 ^ 104 * ty + 2 ^ 112 * b3 + 2 ^ 120 * b2) := by
-  rw [tType, word_two_eq_wordN (by norm_num), wordN_add]
+/-- **A type added to word `1`** at type zero (`tpk = tc + LX_LEAF_TYPE`). -/
+theorem tNum_add_type {p4 ty : ℕ} (hp : p4 < 2 ^ 32) (hty : ty < 256) (e : ℕ) :
+    wordN (tNum p4 0 e) + wordN (2 ^ 104 * ty) = wordN (tNum p4 ty e) := by
+  rw [wordN_add]
   congr 1
-  rw [show p4 + 2 ^ 112 * b3 + 2 ^ 120 * b2 = 2 ^ 104 * (2 ^ 8 * (b3 + 2 ^ 8 * b2)) + p4 by ring,
-    show 0 + 2 ^ 64 * (ty * 2 ^ 40) = 2 ^ 104 * ty + 0 by ring,
-    xor_split (by omega) (by positivity), Nat.xor_zero, two_pow_mul_xor (s := 8) (by omega)]
+  unfold tNum
+  rw [show p4 + 2 ^ 104 * 0 + 2 ^ 112 * (e / 2 ^ 24 % 256) + 2 ^ 120 * (e / 2 ^ 16 % 256) + 2 ^ 128 * kpNum e =
+      2 ^ 104 * (2 ^ 8 * (e / 2 ^ 24 % 256 + 2 ^ 8 * (e / 2 ^ 16 % 256) + 2 ^ 16 * kpNum e)) + p4 by ring,
+    show 2 ^ 104 * ty = 2 ^ 104 * ty + 0 by ring, xor_split (by omega) (by positivity), Nat.xor_zero,
+    two_pow_mul_xor (s := 8) (by omega)]
   ring
 
-/-- **`tt = h4 + LX_NODE_TYPE`**. -/
-theorem tt_word {p4 ty : ℕ} (hp : p4 < 2 ^ 32) :
-    word p4 0 + tType ty = wordN (p4 + 2 ^ 104 * ty) := by
-  rw [tType, word_eq_wordN (by omega), word_two_eq_wordN (by norm_num), wordN_add,
-    show 0 + 2 ^ 64 * (ty * 2 ^ 40) = 2 ^ 104 * ty by ring, Nat.xor_comm,
-    two_pow_mul_xor (by omega), Nat.add_comm]
+/-- **The nodes' word `1`**, at key pair zero (`tt = h4 + LX_NODE_TYPE`). -/
+theorem tNum_zero {p4 ty : ℕ} (hp : p4 < 2 ^ 32) (hty : ty < 256) :
+    word p4 0 + wordN (2 ^ 104 * ty) = wordN (tNum p4 ty 0) := by
+  rw [← tNum_add_type hp hty, word_eq_wordN (by omega)]
+  simp [tNum, kpNum]
 
-/-- **A T cell's bytes**: `P`'s last four bytes, the layer and the tree (nine zero bytes), the type
-and the key pair's first two bytes. -/
-theorem tcell_bytes {p4 ty b3 b2 : ℕ} (hp : p4 < 2 ^ 32) (hty : ty < 256) (h3 : b3 < 256)
-    (h2 : b2 < 256) {t : E} (ht : t = wordN (p4 + 2 ^ 104 * ty + 2 ^ 112 * b3 + 2 ^ 120 * b2)) :
-    cellBytes t = leBytes p4 4 ++ List.replicate 9 0 ++
-      [UInt8.ofNat ty, UInt8.ofNat b3, UInt8.ofNat b2] := by
-  have e : p4 + 2 ^ 104 * ty + 2 ^ 112 * b3 + 2 ^ 120 * b2 =
-      p4 + 256 ^ 4 * (0 + 256 ^ 9 * (ty + 256 ^ 1 * (b3 + 256 ^ 1 * b2))) := by norm_num; ring
-  rw [ht, cellBytes_wordN (by omega), e, show (16 : ℕ) = 4 + (9 + (1 + (1 + 1))) from rfl,
-    leBytes_add_mul _ _ _ _ (by norm_num; omega), leBytes_add_mul _ _ _ _ (by norm_num),
-    leBytes_add_mul _ _ _ _ (by norm_num; omega), leBytes_add_mul _ _ _ _ (by norm_num; omega),
-    leBytes_zero, leBytes_one, leBytes_one, leBytes_one]
-  simp
+/-- **Word `1` holds `18` bytes.** -/
+theorem tNum_holds {p4 ty : ℕ} (hp : p4 < 2 ^ 32) (hty : ty < 256) (e : ℕ) :
+    WordHolds 18 (wordN (tNum p4 ty e)) :=
+  wordHolds_wordN (by norm_num) (tNum_lt hp hty e)
 
-/-- **A T cell's bytes, as the schemes' address**: the cell `tcell_bytes` describes, `P`'s last four
-bytes `leBytes p4 4`, the layer and tree zero, the type and the key pair `e`'s first two bytes. -/
-theorem tcell_thPre {P : List UInt8} {p4 e ty : ℕ} (hP : P.drop 16 = leBytes p4 4)
-    (hp : p4 < 2 ^ 32) (hty : ty < 256) {t : E}
-    (ht : t = wordN (p4 + 2 ^ 104 * ty + 2 ^ 112 * (e / 2 ^ 24 % 256) + 2 ^ 120 * (e / 2 ^ 16 % 256))) :
-    cellBytes t = P.drop 16 ++ HashSig.bigEndian 1 0 ++ HashSig.bigEndian 8 0 ++
-      HashSig.bigEndian 1 ty ++ (HashSig.bigEndian 4 e).take 2 := by
-  rw [tcell_bytes hp hty (Nat.mod_lt _ (by norm_num)) (Nat.mod_lt _ (by norm_num)) ht, hP,
-    bigEndian_four_take, bigEndian_eight_zero]
-  simp [bigEndian_one, Nat.toUInt8, List.replicate_succ]
+/-- **Word `1`'s bytes**: `P`'s last four, the layer and the tree zero, the type, the key pair. -/
+theorem tNum_bytes {p4 ty : ℕ} (hp : p4 < 2 ^ 32) (hty : ty < 256) (e : ℕ) :
+    firstBytes 18 (wordN (tNum p4 ty e)) = leBytes p4 4 ++ HashSig.bigEndian 1 0 ++ HashSig.bigEndian 8 0 ++
+      HashSig.bigEndian 1 ty ++ HashSig.bigEndian 4 e := by
+  have h3 : e / 2 ^ 24 % 256 < 256 := Nat.mod_lt _ (by norm_num)
+  have h2 : e / 2 ^ 16 % 256 < 256 := Nat.mod_lt _ (by norm_num)
+  have e1 : tNum p4 ty e = p4 + 256 ^ 4 * (0 + 256 ^ 9 * leNum [ty, e / 2 ^ 24 % 256, e / 2 ^ 16 % 256,
+      e / 2 ^ 8 % 256, e % 256]) := by
+    unfold tNum kpNum
+    norm_num [leNum]
+    ring
+  have h := leBytes_leNum (bs := [ty, e / 2 ^ 24 % 256, e / 2 ^ 16 % 256, e / 2 ^ 8 % 256, e % 256])
+    (by simp; omega)
+  rw [firstBytes_wordN _ (by norm_num), e1, show 18 = 4 + (9 + 5) from rfl, leBytes_add_mul _ _ _ _ (by omega),
+    leBytes_add_mul _ _ _ _ (by norm_num), show leBytes (leNum _) 5 = _ from h, leBytes_zero, bigEndian_eight_zero,
+    bigEndian_one, bigEndian_one, bigEndian_four]
+  simp only [List.append_assoc, List.replicate, List.map_cons, List.map_nil, List.cons_append,
+    List.nil_append, List.append_cancel_left_eq, List.cons.injEq, Nat.toUInt8, uint8_ofNat_eq_iff]
+  norm_num
 
-/-! ### A node's address word -/
+/-! ## Word `2` -/
 
-theorem beW_dvd (v : ℕ) : ∃ m, beW v = 2 ^ 48 * m ∧ m < 2 ^ 32 :=
+theorem beW_dvd (v : ℕ) : ∃ m, beW v = 2 ^ 32 * m ∧ m < 2 ^ 32 :=
   ⟨_, beW_horner v, by have := bAt_lt v 0; have := bAt_lt v 1; have := bAt_lt v 2
                        have := bAt_lt v 3; omega⟩
 
-/-- A node's constant and its `BE32(v)` are disjoint: their `XOR` is their sum, below `2^80`. -/
-theorem node_lt {z : ℕ} (hz : z < 256) (v : ℕ) : z * 2 ^ 40 + beW v < 2 ^ 80 := by
+/-- A node's constant and its `BE32(v)` are disjoint: their sum is below `2^64`. -/
+theorem node_lt {z : ℕ} (hz : z < 256) (v : ℕ) : z * 2 ^ 24 + beW v < 2 ^ 64 := by
   obtain ⟨m, hm, hm'⟩ := beW_dvd v
   omega
 
@@ -421,23 +316,23 @@ theorem div_high (k u z : ℕ) (hz : z ≤ 8 * u) : 2 ^ (8 * u) * k / 2 ^ z = k 
   rw [hd, Nat.add_sub_cancel, pow_add, mul_right_comm, Nat.mul_div_cancel _ (Nat.two_pow_pos z),
     mul_comm]
 
-/-- `adrs_words(z, v)` is `z x^40` and the word `BE32(v)` apart: the two add. -/
-theorem adrsW_eq (z v : ℕ) : adrsW z v = z * 2 ^ 40 + beW v := rfl
+/-- `adrs_words(z, v)` is `z x^24` and the word `BE32(v)` apart: the two add. -/
+theorem adrsW_eq (z v : ℕ) : adrsW z v = z * 2 ^ 24 + beW v := by
+  simp only [adrsW, beW, Nat.add_assoc]
 
 /-- The word `BE32(v)` is `adrs_words(0, v)`. -/
-theorem beW3_eq (v : ℕ) : beW3 v = beW v := by
-  simp only [beW3, adrsW, beW, Nat.zero_mul, Nat.zero_add]
+theorem adrsW_zero (v : ℕ) : adrsW 0 v = beW v := by rw [adrsW_eq, Nat.zero_mul, Nat.zero_add]
 
 /-- The word of `adrs_words(z, v)`, as the sum of its two parts' words. -/
 theorem wordN_adrsW {z : ℕ} (hz : z < 256) (v : ℕ) :
-    wordN (adrsW z v) = wordN (z * 2 ^ 40) + wordN (beW v) := by
+    wordN (adrsW z v) = wordN (z * 2 ^ 24) + wordN (beW v) := by
   rw [adrsW_eq, node_const_xor hz, ← wordN_add, add_comm]
 
 /-- `nodeAddr_word`'s parts: the constant and the `BE32(v)` word as two words. -/
 theorem nodeAddr_word_parts {b : ℕ → ℕ} (hb : ∀ u, u < 4 → b u < 256) {w s : ℕ} (hw : w < 4) (hs : s ≤ 8)
     {q : ℕ → E} (hq : ∀ u, w < u → u < 4 → q u = wordN (beW (b u * 2 ^ (8 * u - (8 * w + s))))) :
-    wordN ((8 * w + s) * 2 ^ 40) + wordN (beW (b w / 2 ^ s)) + ∑ u ∈ Finset.Ico (w + 1) 4, q u =
-      wordN ((8 * w + s) * 2 ^ 40 +
+    wordN ((8 * w + s) * 2 ^ 24) + wordN (beW (b w / 2 ^ s)) + ∑ u ∈ Finset.Ico (w + 1) 4, q u =
+      wordN ((8 * w + s) * 2 ^ 24 +
         beW ((b 0 + 2 ^ 8 * b 1 + 2 ^ 16 * b 2 + 2 ^ 24 * b 3) / 2 ^ (8 * w + s))) := by
   have hz : 8 * w + s < 256 := by omega
   have h0 := hb 0 (by omega); have h1 := hb 1 (by omega); have h2 := hb 2 (by omega)
@@ -487,7 +382,7 @@ theorem nodeAddr_word_parts {b : ℕ → ℕ} (hb : ∀ u, u < 4 → b u < 256) 
 /-- **A node's address word.** For node `z = 8 w + s` (`1 ≤ s ≤ 8`), the leaf index `e` given as
 its windows `b u = (e >> 8 u) % 256`, the arm's constant `adrs_words(z, b w >> s)` and the cells
 `q u` of the windows above, each pinned to `adrs_words(0, b u 2^(8 u - z))`, add up to the word of
-`adrs_words(z, e >> z)`, whose bytes are `0 0 BE32(z) BE32(e >> z)` (`nodeAddr_bytes`). -/
+`adrs_words(z, e >> z)`, whose bytes are `BE32(z) BE32(e >> z)` (`adrsW_bytes`). -/
 theorem nodeAddr_word {b : ℕ → ℕ} (hb : ∀ u, u < 4 → b u < 256) {w s : ℕ} (hw : w < 4) (hs : s ≤ 8)
     {q : ℕ → E} (hq : ∀ u, w < u → u < 4 → q u = wordN (beW (b u * 2 ^ (8 * u - (8 * w + s))))) :
     wordN (adrsW (8 * w + s) (b w / 2 ^ s)) + ∑ u ∈ Finset.Ico (w + 1) 4, q u =
@@ -496,44 +391,25 @@ theorem nodeAddr_word {b : ℕ → ℕ} (hb : ∀ u, u < 4 → b u < 256) {w s :
   rw [wordN_adrsW (z := 8 * w + s) (by omega) (b w / 2 ^ s), adrsW_eq]
   exact nodeAddr_word_parts hb hw hs hq
 
-/-- **A node's address word's bytes**: `w2 = z`, `w3 = v`, the key pair's last two bytes zero. -/
-theorem nodeAddr_bytes {z v : ℕ} (hz : z < 256) :
-    addrBytes (wordN (adrsW z v)) =
-      (HashSig.bigEndian 4 0).drop 2 ++ HashSig.bigEndian 4 z ++ HashSig.bigEndian 4 v := by
-  have hlt := node_lt hz v
-  rw [adrsW_eq, addrBytes_wordN (by omega)]
-  have : z * 2 ^ 40 + beW v = leNum [0, 0, 0, 0, 0, z, v / 2 ^ 24 % 256, v / 2 ^ 16 % 256,
-      v / 2 ^ 8 % 256, v % 256] := by
-    simp only [leNum, beW]
+/-- **Word `2` holds eight bytes.** -/
+theorem adrsW_holds {z : ℕ} (hz : z < 256) (v : ℕ) : WordHolds 8 (wordN (adrsW z v)) :=
+  wordHolds_wordN (by norm_num) (by
+    rw [adrsW_eq, show (256 : ℕ) ^ 8 = 2 ^ 64 by norm_num]
+    exact node_lt hz v)
+
+/-- **Word `2`'s bytes**: `w2 = z`, `w3 = v`, big endian. -/
+theorem adrsW_bytes {z : ℕ} (hz : z < 256) (v : ℕ) :
+    firstBytes 8 (wordN (adrsW z v)) = HashSig.bigEndian 4 z ++ HashSig.bigEndian 4 v := by
+  have : adrsW z v = leNum [0, 0, 0, z, v / 2 ^ 24 % 256, v / 2 ^ 16 % 256, v / 2 ^ 8 % 256, v % 256] := by
+    simp only [adrsW, leNum]
     norm_num
-    omega
-  rw [this, show (10 : ℕ) = [0, 0, 0, 0, 0, z, v / 2 ^ 24 % 256, v / 2 ^ 16 % 256,
-      v / 2 ^ 8 % 256, v % 256].length from rfl, leBytes_leNum (by simp; omega), bigEndian_four_drop,
-    bigEndian_four_small hz, bigEndian_four]
+    ring
+  rw [firstBytes_wordN _ (by norm_num), this]
+  refine (leBytes_leNum (by simp; omega)).trans ?_
+  rw [bigEndian_four_small hz, bigEndian_four]
   simp only [List.map_cons, List.map_nil, List.cons_append, List.nil_append, List.cons.injEq,
     Nat.toUInt8, uint8_ofNat_eq_iff]
   norm_num
-
-/-- **The high limb condition** (`th_one_holds`) of a chain step's address word. -/
-theorem chainAddr_shr16 {e i j : ℕ} (hi : i < 256) (hj : j < 256) {a : E}
-    (ha : a = wordN (kpNum e) + wordN (adrsW i j)) : (a.limb 1).lane >>> 16 = 0 := by
-  rw [adrsW_small hj] at ha
-  have hn : kpNum e ^^^ (i * 2 ^ 40 + j * 2 ^ 72) = kpNum e + (i * 2 ^ 40 + j * 2 ^ 72) := by
-    rw [show i * 2 ^ 40 + j * 2 ^ 72 = 2 ^ 40 * (i + 2 ^ 32 * j) by ring, Nat.xor_comm,
-      two_pow_mul_xor (by unfold kpNum; omega)]
-    ring
-  rw [ha, wordN_add, hn]
-  exact wordN_limb1_shr16 (by unfold kpNum; omega)
-
-/-- **The key pair's cell as an address word** (the one-time key's hash): `w2 = w3 = 0`. -/
-theorem kpAddr_bytes {e : ℕ} {a : E} (ha : a = wordN (kpNum e)) :
-    addrBytes a = (HashSig.bigEndian 4 e).drop 2 ++ HashSig.bigEndian 4 0 ++ HashSig.bigEndian 4 0 :=
-  chainAddr_bytes (i := 0) (j := 0) (by norm_num) (by norm_num) (by
-    rw [ha, wordN_add]; simp [adrsW])
-
-/-- **The high limb condition** of the key pair's cell. -/
-theorem kpAddr_shr16 {e : ℕ} {a : E} (ha : a = wordN (kpNum e)) : (a.limb 1).lane >>> 16 = 0 := by
-  rw [ha]; exact wordN_limb1_shr16 (by unfold kpNum; omega)
 
 end
 end LeanVM.Guest.B1.Sig

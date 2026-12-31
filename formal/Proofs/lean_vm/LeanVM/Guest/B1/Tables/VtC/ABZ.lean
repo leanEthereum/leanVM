@@ -178,10 +178,7 @@ theorem vtAB_zPtrs :
 
 /-- The batching challenge's statements evaluation does not settle: its permutation. -/
 noncomputable def vtXiRest : List Stmt := [
-    .atom (.keccak ([.n (val% «verify_tables» "rate[0]@2"), .n (val% «verify_tables» "rate[1]@2"),
-        .n (val% «verify_tables» "rate[2]@2"), .n (val% «verify_tables» "rate[3]@2"), .n vtZ, .n (vtZ + 1),
-        .n (vtZ + 2), .n (vtZ + 3)] ++ vRun (val% «verify_tables» "nxt[8]@1") 5 ++ zeroSlots vtZ)
-      (vRun (val% «verify_tables» "nxt[0]@2") 13) fsFlags)]
+    .atom (.keccak vtXiIns (vRun (val% «verify_tables» "nxt[0]@2") 13) fsFlags)]
 
 theorem vtXiRest_eq : stmtsEqb (((vtAt vtXiLo).take (vtXiHi - vtXiLo)).filter (fun s ↦ !autoB s)) vtXiRest = true := by
   decide +kernel
@@ -192,35 +189,19 @@ theorem vtAB_xi (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M 
   have hl : (H.args B).length = 16 := rfl
   have hS : VtHS 0 (pos% «verify_tables» "g_zc_n") rd σh := VtHS.of_vsh (by simpa using vtAB_bus h hs M)
   have hst := (vtB_complete (vtAB_hyp h hs M)).2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
-  have z := vt_zeros (rd := rd) (w := vtWb H cert fs fp) hl
   have p5 := vtc_packTop (rd := rd) (wo := vtWb H cert fs fp) hl (x := .n (val% «verify_tables» "x@5"))
     (b := (val% «verify_tables» "x@5") + 1) (t := dsObserve) (pos := (pos% «verify_tables» "x@5") + 1) (by simp)
     (by decide +kernel)
   have p6 := vtc_packTop (rd := rd) (wo := vtWb H cert fs fp) hl (x := .n (val% «verify_tables» "x@6"))
     (b := (val% «verify_tables» "x@6") + 1) (t := dsObserve) (pos := (pos% «verify_tables» "x@6") + 1) (by simp)
     (by decide +kernel)
-  have hk : ∀ v ∈ [.n (val% «verify_tables» "rate[0]@2"), .n (val% «verify_tables» "rate[1]@2"),
-      .n (val% «verify_tables» "rate[2]@2"), .n (val% «verify_tables» "rate[3]@2"), .n vtZ, .n (vtZ + 1),
-      .n (vtZ + 2), .n (vtZ + 3)] ++ vRun (val% «verify_tables» "nxt[8]@1") 5, (σh v).limb 2 = 0 := by
-    have z0 : ∀ i < 4, (σh (.n (vtZ + i))).limb 2 = 0 := fun i hi ↦ by rw [z i hi]; rfl
-    intro v hv
-    simp only [vRun, List.cons_append, List.nil_append, List.mem_cons, List.mem_map, List.mem_range] at hv
-    rcases hv with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | ⟨i, hi, rfl⟩
-    · exact p5.1
-    · exact p5.2
-    · exact p6.1
-    · exact p6.2
-    · exact z0 0 (by norm_num)
-    · exact z0 1 (by norm_num)
-    · exact z0 2 (by norm_num)
-    · exact z0 3 (by norm_num)
-    · exact hst i hi
+  have hk : ∀ v ∈ vtXiIns, (σh v).limb 2 = 0 :=
+    vt_xiCells (vt_zero hl) ⟨p5.1, p5.2, p6.1, p6.2⟩ hst
   have hX : VtHS vtXiLo vtXiHi rd σh := by
     refine VtHS.of_vsh (vt_blockR hl vtXiLo (vtXiHi - vtXiLo) vtXiRest vtXiRest_eq fun s hs _ ↦ ?_)
     simp only [vtXiRest, List.mem_cons, List.not_mem_nil, or_false] at hs
     subst hs
-    exact vtB_keccakAt hl (pos% «verify_tables» "nxt[0]@2") (by decide +kernel) rfl rfl
-      ⟨z 0 (by norm_num), z 1 (by norm_num)⟩ hk
+    exact vtB_keccakAt hl (pos% «verify_tables» "nxt[0]@2") (by decide +kernel) rfl rfl hk
   have p0 : σh (.n (val% «verify_tables» "sp@1")) = ptr B.fsE := vtAB_param (by norm_num)
   have p1 : σh (.n (val% «verify_tables» "cursor@1")) = ptr B.cur := vtAB_param (by norm_num)
   obtain ⟨hr, hc, hrun⟩ := vt_freshR hS hX (S0 := S₀) (by rw [p0]; exact (stateAt_of_readsAt M.fs0).ptrOf)

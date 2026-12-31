@@ -96,28 +96,39 @@ def option {α : Type} (f : Expr → R α) (e : Expr) : R (Option α) := do
   | (``Option.some, #[_, a]) => return some (← f a)
   | _ => bad "an Option" e
 
-/-- A placed write's field: `none` or `some k`, `k < 8`. -/
-def fin8 (e : Expr) : R (Option (Fin 8)) := do
-  let k ← option (fun e ↦ do
-    match ← app e with
+/-- An index below `5`, of a packed layout or a cut. -/
+def fin5 (e : Expr) : R (Fin 5) := do
+  let k ← match ← app e with
     | (``Fin.mk, #[_, k, _]) => nat k
-    | _ => nat e) e
-  match k with
-  | none => return none
-  | some k => if h : k < 8 then return some ⟨k, h⟩ else bad "a field below 8" e
+    | _ => nat e
+  if h : k < 5 then return ⟨k, h⟩ else bad "an index below 5" e
 
-def keccakFlagBits (e : Expr) : R LeanVM.Semantics.KeccakFlagBits := do
+def keccakLayout (e : Expr) : R LeanVM.Semantics.KeccakLayout := do
   match ← app e with
-  | (``LeanVM.Semantics.KeccakFlagBits.mk, #[odd, outOdd, val, state, two, place]) =>
-      return ⟨← bool odd, ← bool outOdd, ← bool val, ← bool state, ← bool two, ← fin8 place⟩
-  | _ => bad "KECCAK flag bits" e
+  | (``LeanVM.Semantics.KeccakLayout.even, #[]) => return .even
+  | (``LeanVM.Semantics.KeccakLayout.odd, #[]) => return .odd
+  | (``LeanVM.Semantics.KeccakLayout.head, #[]) => return .head
+  | (``LeanVM.Semantics.KeccakLayout.packed, #[p]) => return .packed (← fin5 p)
+  | _ => bad "a layout of KECCAK's message words" e
 
-/-- A `KECCAK`'s flags, `KeccakFlags.mk` of their bits, a valid combination. -/
+def keccakOutLayout (e : Expr) : R LeanVM.Semantics.KeccakOutLayout := do
+  match ← app e with
+  | (``LeanVM.Semantics.KeccakOutLayout.even, #[]) => return .even
+  | (``LeanVM.Semantics.KeccakOutLayout.odd, #[]) => return .odd
+  | (``LeanVM.Semantics.KeccakOutLayout.packed, #[p]) => return .packed (← fin5 p)
+  | _ => bad "an output layout of KECCAK" e
+
+def keccakWrite (e : Expr) : R LeanVM.Semantics.KeccakWrite := do
+  match ← app e with
+  | (``LeanVM.Semantics.KeccakWrite.state, #[l]) => return .state (← keccakOutLayout l)
+  | (``LeanVM.Semantics.KeccakWrite.two, #[]) => return .two
+  | (``LeanVM.Semantics.KeccakWrite.value, #[]) => return .value
+  | (``LeanVM.Semantics.KeccakWrite.cut, #[p]) => return .cut (← fin5 p)
+  | _ => bad "a write mode of KECCAK" e
+
 def keccakFlags (e : Expr) : R LeanVM.Semantics.KeccakFlags := do
   match ← app e with
-  | (``LeanVM.Semantics.KeccakFlags.mk, #[b, _]) =>
-      let b ← keccakFlagBits b
-      if h : b.valid = true then return ⟨b, h⟩ else bad "a valid KECCAK flag combination" e
+  | (``LeanVM.Semantics.KeccakFlags.mk, #[r, w]) => return ⟨← keccakLayout r, ← keccakWrite w⟩
   | _ => bad "KECCAK flags" e
 
 def dest (e : Expr) : R Dest := do
