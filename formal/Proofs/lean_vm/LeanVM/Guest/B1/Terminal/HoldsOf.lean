@@ -150,11 +150,11 @@ theorem six_of_length {hs : List ℕ} (hl : hs.length = Tables.nPlaceTables) :
   match hs, hl with
   | [h0, h1, h2, h3, h4, h5], _ => exact ⟨h0, h1, h2, h3, h4, h5, rfl⟩
 
-/-- `KECCAK`'s columns (global `71 ..`) have its log-height. -/
+/-- `KECCAK`'s columns (global, from `keccakBase`) have its log-height. -/
 theorem kappas_keccak {lm lb : ℕ} {hs : List ℕ} (hl : hs.length = Tables.nPlaceTables) {g : ℕ}
-    (h1 : 71 ≤ g) (h2 : g < Tables.nGlobalCols) : (columnKappas lm lb hs).getD g 0 = hs.getD 5 0 := by
+    (h1 : lit% keccakBase ≤ g) (h2 : g < lit% Tables.nGlobalCols) :
+    (columnKappas lm lb hs).getD g 0 = hs.getD 5 0 := by
   obtain ⟨a0, a1, a2, a3, a4, a5, rfl⟩ := six_of_length hl
-  rw [Tables.nGlobalCols_eq] at h2
   rw [columnKappas_eq, List.getD_eq_getElem?_getD,
     List.getElem?_append_right (by simp only [List.length_append, List.length_cons,
       List.length_nil, List.length_replicate]; omega), List.getElem?_replicate]
@@ -170,7 +170,7 @@ theorem kappas_small {lm lb : ℕ} {hs : List ℕ} (hl : hs.length = Tables.nPla
   rfl
 
 theorem committedKappas_small {kappas : List ℕ} (hl : kappas.length = Tables.nGlobalCols) {c : ℕ}
-    (hc : c < 71) : (Tables.committedKappas kappas).getD c 0 = kappas.getD c 0 := by
+    (hc : c < lit% keccakBase) : (Tables.committedKappas kappas).getD c 0 = kappas.getD c 0 := by
   have hc' : c < Tables.nCommittedCols := by show c < lit% Tables.nCommittedCols; omega
   have hlen : c < (Tables.committedCols Tables.nGlobalCols).length := by
     rw [Tables.committedCols_length]; exact hc'
@@ -515,7 +515,7 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
   have T : ClaimsCtx rd σ layout kappas claims bus.point chis x (σ (.n (val% «check_opening_terminal» "rm"))) :=
     { hkap := hkap, hKC := hKC, hP := hP, hx := hxl, hL := hSL28, hK := hK,
       hq := stackOffsets_dvd KC 5, hK4 := hK4,
-      hlane := fun g h1 h2 ↦ kappas_keccak hHL h1 (by rw [Tables.nGlobalCols_eq]; omega), hmem := hmem,
+      hlane := fun g h1 h2 ↦ kappas_keccak hHL h1 (by omega), hmem := hmem,
       hlm := hlm1, hmem0 := hmem0, hcols := hcols, hzs := hbus40, hchis := hchL,
       hpz := fun j hj ↦ (hpts j _ (hptj j (by omega))).2.1 hj,
       hpc := fun j h1 h2 ↦ (hpts j _ (hptj j (by omega))).2.2.1 h1 h2,

@@ -153,7 +153,8 @@ theorem size_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w)
   rw [Count.deployedBudget_words]
   simp only [Count.deployedBudget_instrs]
   refine (End.sizeOf_mono (words_le hlim held heldLeanPcs) (instrs_le hlim held heldLeanPcs)).trans ?_
-  simp only [End.sizeOf, Memory.logMem, instrLog, guest_logSize, Nat.clog_pow 2 _ (by norm_num)]
+  simp only [End.sizeOf, committedSizeOf_eq_clog, Memory.logMem, instrLog, guest_logSize,
+    Nat.clog_pow 2 _ (by norm_num)]
   norm_num
 
 end

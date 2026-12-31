@@ -13,6 +13,7 @@ public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 public import LeanVM.Protocol.EndToEnd.Front.PubPhase
 import LeanVM.Protocol.LeanIsa.Read
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
+import LeanVM.Facts.LayoutNumbers
 
 /-!
 # Layout facts for the public input
@@ -71,13 +72,13 @@ def derivedCol (k : Fin 63) : Col := ⟨opIdx 5, ⟨43 + k, by rw [width_keccak]
 
 /-- **A claim of the program, read on a candidate** (the wire's reading): a claim on a `KECCAK`
 derived column, which the layout does not place, is read as the claim on the instance's derived
-column it names (`column − 114`, at the point, on `τ_KECCAK` variables); every other claim on the
+column it names (`column − keccakOutAt`, at the point, on `τ_KECCAK` variables); every other claim on the
 stack, at its placement (`ColumnClaim.onStack`). -/
 def WireHolds (c : Verifier.ColumnClaim) (q : Column (verifierLayout prog s).stackLog) : Prop :=
   if c.column ∈ keccakVirtualColumns then
     ∃ hl : c.point.length = s.τ 5,
       eval₂Mle ((leanIsaInstance prog s).column (toI prog s q)
-          (derivedCol ⟨(c.column - 114) % 63, Nat.mod_lt _ (by norm_num)⟩)).values
+          (derivedCol ⟨(c.column - lit% keccakOutAt) % 63, Nat.mod_lt _ (by norm_num)⟩)).values
         (algebraMap K E) (⟨c.point.toArray, by simpa using hl⟩ : Vector E (s.τ 5)) = c.value
   else StackClaim.Holds (verifierLayout prog s).stackLog (c.stackClaim (verifierLayout prog s)) q
 
@@ -91,7 +92,7 @@ theorem wireHolds_of_not_mem {c : Verifier.ColumnClaim} (hc : c.column ∉ kecca
 
 /-- A derived column is `derivedCol` of its index. -/
 theorem eq_derivedCol_of_isDerived {c : Col} (h : IsDerived c) :
-    c = derivedCol ⟨(refCol c - 114) % 63, Nat.mod_lt _ (by norm_num)⟩ := by
+    c = derivedCol ⟨(refCol c - lit% keccakOutAt) % 63, Nat.mod_lt _ (by norm_num)⟩ := by
   obtain ⟨-, -, -, hv⟩ := refCol_lanes c
   have hp := hv h.isVirtual
   obtain ⟨j, i⟩ := c
@@ -116,7 +117,7 @@ theorem wireHolds_iff (col : Col) (z : Vector E (kappa prog s col)) (v : E)
     unfold WireHolds
     rw [ite_eq_left hm]
     simp only
-    generalize hl : (⟨(refCol col - 114) % 63, Nat.mod_lt _ (by norm_num)⟩ : Fin 63) = l at he ⊢
+    generalize hl : (⟨(refCol col - lit% keccakOutAt) % 63, Nat.mod_lt _ (by norm_num)⟩ : Fin 63) = l at he ⊢
     subst he
     unfold LeanVM.Protocol.ColumnClaim.Holds
     constructor

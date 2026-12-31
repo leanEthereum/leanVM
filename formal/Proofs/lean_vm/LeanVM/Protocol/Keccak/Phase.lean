@@ -15,6 +15,7 @@ import LeanVM.Protocol.Whir.Complete.Tables
 import LeanVM.ToMathlib.Finset
 import LeanVM.ToMathlib.List
 import LeanVM.Core.Value.FieldBits
+import LeanVM.Facts.LayoutNumbers
 
 /-!
 # The Keccak phase
@@ -73,9 +74,7 @@ def vcol (j : ℕ) : ℕ := globalColumnBases.getD opKeccak 0 + keccakOut + j
 theorem keccakVirtualColumns_eq : keccakVirtualColumns = (List.range 63).map vcol := by
   decide +kernel
 
-theorem vcol_lt (j : ℕ) : vcol j = 114 + j := by
-  unfold vcol
-  rw [show globalColumnBases.getD opKeccak 0 + keccakOut = 114 by decide +kernel]
+theorem vcol_lt (j : ℕ) : vcol j = lit% keccakOutAt + j := congrArg (· + j) keccakOutAt_eq
 
 variable (h : ℕ)
 

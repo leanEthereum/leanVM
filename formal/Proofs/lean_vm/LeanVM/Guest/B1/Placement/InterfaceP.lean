@@ -8,6 +8,8 @@
 module
 
 public import LeanVM.Guest.B1.Tables.Base
+public import LeanVM.Facts.Layout
+public import LeanVM.Facts.LayoutNumbers
 public import Spec.Guest.Prover
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
@@ -49,8 +51,8 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-/-- The number of global columns: the framework's, then the tables' widths. -/
-abbrev nGlobalCols : ℕ := (columnKappas 0 0 []).length
+-- The number of global columns and the columns' count, under this namespace too.
+export LeanVM.Protocol.Verifier (nGlobalCols columnKappas_length)
 
 /-- The tables (`N_TABLES`). -/
 abbrev nPlaceTables : ℕ := guest_const% N_TABLES

@@ -15,6 +15,7 @@ import LeanVM.Arithmetization.Completeness.Satisfied
 import LeanVM.Parameters.Generator
 import LeanVM.Facts.CommittedSize
 import Common.Log2Ceil
+import LeanVM.Facts.LayoutNumbers
 
 /-!
 # The witness of an execution
@@ -180,8 +181,8 @@ theorem opCount_traceSteps {t : Execution prog}
 /-- The executable committed size is `Execution.committedSize` at the trace's counts. -/
 theorem committedSizeOf_eq (t : Execution prog) {count : Opcode → ℕ}
     (h : ∀ op, count op = t.opcodeCount op) :
-    committedSizeOf prog.logSize t.logMemorySize count = t.committedSize := by
-  simp only [committedSizeOf, Execution.committedSize, log2Ceil_eq_clog, h]
+    committedSizeOf prog.logSize t.logMemorySize count = t.committedSize :=
+  congrArg (committedSizeOf prog.logSize t.logMemorySize) (funext h)
 
 end
 
@@ -1033,11 +1034,11 @@ theorem keccak_numbers : keccakOut = 43 ∧ keccakInw = 79 ∧ Verifier.keccakCn
 
 /-- The columns, by number. -/
 theorem colsOf_getD {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ) (n : ℕ)
-    (hn : n < 208) :
+    (hn : n < lit% nGlobalCols) :
     (colsOf img acc logs).getD n #[] =
       columnAt img acc logs (midStates (acc.tabs.getD 5 #[]) (logs.getD 5 0)) n := by
-  simp only [colsOf, Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hn, dite_true,
-    Option.getD_some]
+  simp only [colsOf, Array.getD_eq_getD_getElem?, Array.getElem?_ofFn,
+    Nat.lt_of_lt_of_eq hn nGlobalCols_eq.symm, dite_true, Option.getD_some]
 
 /-- The column of an opcode table's column number: a `KECCAK` output word's from the table's rows
 and the padding row, the table's column otherwise. -/
@@ -1516,16 +1517,16 @@ theorem column_at_placement (q : Column (leanIsaμ prog s)) (c : Col) (h : ¬ Is
 
 /-- The writes of the prover's stack: the placements of the instance's columns, with their
 arrays. -/
-theorem mem_zip_placements {cols : Array (Array K)} (hsize : cols.size = 208) :
+theorem mem_zip_placements {cols : Array (Array K)} (hsize : cols.size = lit% nGlobalCols) :
     ∀ a, a ∈ (verifierLayout prog s).placements.zip cols.toList ↔ ∃ c : Col,
       a = ((verifierLayout prog s).placements.getD (refCol c) none, cols.getD (refCol c) #[]) := by
-  have hlen : (verifierLayout prog s).placements.length = 208 := by
-    show (placementsOf (refKappas prog s)).1.length = 208
+  have hlen : (verifierLayout prog s).placements.length = lit% nGlobalCols := by
+    show (placementsOf (refKappas prog s)).1.length = lit% nGlobalCols
     rw [placementsOf_pyKappas]
     simp [length_pyKappas]
-  have hz : ((verifierLayout prog s).placements.zip cols.toList).length = 208 := by
+  have hz : ((verifierLayout prog s).placements.zip cols.toList).length = lit% nGlobalCols := by
     simp [hlen, hsize]
-  have hget : ∀ i (hi : i < 208),
+  have hget : ∀ i (hi : i < lit% nGlobalCols),
       ((verifierLayout prog s).placements.zip cols.toList)[i]'(hz ▸ hi) =
         ((verifierLayout prog s).placements.getD i none, cols.getD i #[]) := by
     intro i hi
@@ -1546,7 +1547,7 @@ theorem mem_zip_placements {cols : Array (Array K)} (hsize : cols.size = 208) :
 /-- **The stack the prover writes is the stack its columns are read off**: given each column's
 array is the instance's column of `q`, and `q` is zero past the blocks. -/
 theorem stackArray_eq (q : Column (leanIsaμ prog s)) (cols : Array (Array K))
-    (hsize : cols.size = 208)
+    (hsize : cols.size = lit% nGlobalCols)
     (hcols : ∀ c : Col, cols.getD (refCol c) #[] = ((inst prog s).column q c).values.toArray)
     (hzero : ∀ x (hx : x < 2 ^ leanIsaμ prog s), (blocks prog s).total ≤ x → q.values[x] = 0) :
     stackArray (verifierLayout prog s) cols = q.values.toArray := by
@@ -1724,9 +1725,9 @@ theorem buildWitness_spec (hv : ValidExecution prog input t)
     (verifierLayout prog (traceSizes prog input t))
   rw [verifierLayout_tableLogHeights] at hC hS
   have hsize :
-      (colsOf t.memory (traceRows t) (tableLogs (traceSizes prog input t))).size = 208 := by
+      (colsOf t.memory (traceRows t) (tableLogs (traceSizes prog input t))).size = lit% nGlobalCols := by
     unfold colsOf
-    exact Array.size_ofFn
+    exact Array.size_ofFn.trans nGlobalCols_eq
   refine ⟨rowsList_trace hv hb, hL, fun c ↦ by rw [hC]; exact cols_trace hv hb c, ?_,
     fun ρ ↦ ?_⟩
   · rw [hS]
