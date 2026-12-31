@@ -337,13 +337,12 @@ theorem levelMid_holds (hlow : LowDef 16 rd) (hV : LevelValAt rd σ W) (hW : W.O
   have hx1 := cellRun_cells hV.x1Cell hW.x1
   have hrate1 : (rateIns 2 rootRate LevelV.zero).map σ =
       rateOf [(W.x0, dsObserve), (W.x1, dsObserve)] :=
-    rateIns_words (ps := [(W.x0, dsObserve), (W.x1, dsObserve)]) (by simp) (by simp) hpad
-      (by decide) (by
+    rateIns_words (ps := [(W.x0, dsObserve), (W.x1, dsObserve)]) (by simp) (hpad.zero (z := LevelV.zero) (by decide)) (by
         show [σ (.n (LevelV.x0 + 6)), σ (.n (LevelV.x0 + 8)), σ (.n (LevelV.x1 + 1)),
           σ (.n (LevelV.x1 + 2))] = _
         rw [hx0.1, hx0.2, hx1.1, hx1.2]
         rfl)
-  have hk1 := permA_holds_runs (rd := rd) (rate := rateIns 2 rootRate LevelV.zero) rfl hV.zero
+  have hk1 := permA_holds_runs (rd := rd) (rate := rateIns 2 rootRate LevelV.zero) rfl
     hrate1 hV.cap1 hV.sz
   have hfd : Whir.StmtOk C rd σ (.dispatch (.n LevelV.grind) foldArms
       [.n LevelV.fs0, .n LevelV.cur, .n LevelV.claim, .n LevelV.pt, .n LevelV.tabs,
@@ -359,13 +358,12 @@ theorem levelMid_holds (hlow : LowDef 16 rd) (hV : LevelValAt rd σ W) (hW : W.O
   have hnn := packRun_cells hV.nnPack
   have hrate2 : (rateIns 2 queryRate LevelV.zero).map σ =
       rateOf [(W.y0, dsObserve), (W.nn, dsPowNonce)] :=
-    rateIns_words (ps := [(W.y0, dsObserve), (W.nn, dsPowNonce)]) (by simp) (by simp) hpad
-      (by decide) (by
+    rateIns_words (ps := [(W.y0, dsObserve), (W.nn, dsPowNonce)]) (by simp) (hpad.zero (z := LevelV.zero) (by decide)) (by
         show [σ (.n (LevelV.y0 + 6)), σ (.n (LevelV.y0 + 8)), σ (.n (LevelV.nn + 6)),
           σ (.n (LevelV.nn + 8))] = _
         rw [hy0.1, hy0.2, hnn.1, hnn.2]
         rfl)
-  have hk2 := permA_holds_runs (rd := rd) (rate := rateIns 2 queryRate LevelV.zero) rfl hV.zero
+  have hk2 := permA_holds_runs (rd := rd) (rate := rateIns 2 queryRate LevelV.zero) rfl
     hrate2 hV.cap2 hV.sq
   -- the positions
   have hpd : Whir.StmtOk C rd σ (.dispatch (.n LevelV.pair) positionsArms
@@ -399,9 +397,9 @@ theorem levelTail_holds (hV : LevelValAt rd σ W) (hW : W.Ok) (hM : LevelMem rd 
     (hC : ∀ f a r, C f a r) (tree : FnId) :
     Stmt.HoldsList C rd σ (levelTail tree) False fun rs ↦ rs = [] := by
   have hrate : (rateIns 0 [] LevelV.zero).map σ = rateOf [] :=
-    rateIns_words (ps := []) (rate := []) (by simp) (by simp) (padRunOk_of_run hV.pad) (by decide)
-      (by simp [pendCells])
-  have hk3 := permA_holds_runs (rd := rd) (rate := rateIns 0 [] LevelV.zero) rfl hV.zero hrate
+    rateIns_words (ps := []) (rate := []) (by simp)
+      ((padRunOk_of_run hV.pad).zero (z := LevelV.zero) (by decide)) (by simp [pendCells])
+  have hk3 := permA_holds_runs (rd := rd) (rate := rateIns 0 [] LevelV.zero) rfl hrate
     hV.cap3 hV.sl
   simp only [levelTail, holdsList_append, holds_stLoadT, holds_challengeT, holds_pinT, permA,
     addrT, Stmt.HoldsList, Stmt.Holds, List.map_cons, List.map_nil]

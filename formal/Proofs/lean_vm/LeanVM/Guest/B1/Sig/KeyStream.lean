@@ -299,8 +299,8 @@ theorem rate_streamMsg (hn : StreamOk n) {b : ℕ} (hb : b < streamBlocks n) :
 theorem holds_streamMsg (hn : StreamOk n) {b : ℕ} (hb : b < streamBlocks n) (h0 : WordHolds 16 c0)
     (ht : WordHolds 18 t)
     (hst : ∀ i < n, ∃ v : List UInt8, v.length = 20 ∧ streamCells st i = cutWords (streamCut i) v) :
-    (streamLayout b).holds (fun c ↦ streamMsg c0 t st n b c) = true := by
-  refine holds_iff.mpr fun c ↦ ?_
+    (streamLayout b).Holds fun c ↦ streamMsg c0 t st n b c := by
+  intro c
   have hc := c.isLt
   by_cases hb0 : b = 0
   · subst hb0
@@ -397,8 +397,7 @@ theorem streamCmd_iff (hn : StreamOk n) {b : ℕ} (hb : b < streamBlocks n)
     (hprev : b ≠ 0 → StreamWrote ρ c0 t st states out n (b - 1)) :
     (Cmd.keccak (streamIns c0 t st states n b) (streamOuts states out (streamBlocks n) b)
       (streamFlags (streamBlocks n) b)).Sat rd ρ ↔
-    (streamLayout b).holds
-        (fun c ↦ streamMsg (c0.eval ρ) (t.eval ρ) (fun k ↦ (st k).eval ρ) n b c) = true ∧
+    ((streamLayout b).Holds fun c ↦ streamMsg (c0.eval ρ) (t.eval ρ) (fun k ↦ (st k).eval ρ) n b c) ∧
       StreamWrote ρ c0 t st states out n b := by
   have hins : ((streamIns c0 t st states n b).map (Tm.eval ρ)).length = 13 := by
     unfold streamIns

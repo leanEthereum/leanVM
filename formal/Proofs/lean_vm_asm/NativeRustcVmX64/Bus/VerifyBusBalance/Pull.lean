@@ -42,12 +42,12 @@ structure AtPull [Labels] (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW)
 
 /-- The stack arguments are valued by both fingerprint calls. -/
 theorem fp_args [Labels] {m0 d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
-    {S : SState} (hm : Match (frameEnv m0 d 7264 rest (fun _ ↦ 0) ret) S d')
+    {S : SState} (hm : Match (frameEnv m0 d 7072 rest (fun _ ↦ 0) ret) S d')
     (fr : St m0 32 d') (hw : Wrote 0 fargWords S)
     (h0 : reg d' .rdi = loc m0 2192) (h1 : reg d' .rsi = loc m0 3880)
     (h2 : reg d' .rdx = loc m0 2120) (h3 : reg d' .rcx = loc m0 2024)
     (h4 : reg d' .r8 = loc m0 312) (h5 : reg d' .r9 = loc m0 2048) : FpArgs m0 d' := by
-  have sa {i o : Nat} (hi : (32 + (8 + 8*i), .ptr 0 o) ∈ fargWords) (hL : 32 + (8 + 8*i) + 8 ≤ 7272) :
+  have sa {i o : Nat} (hi : (32 + (8 + 8*i), .ptr 0 o) ∈ fargWords) (hL : 32 + (8 + 8*i) + 8 ≤ 7080) :
       stackArg d' i = loc m0 o :=
     stackArg_at fr.frame.sp (write_loc (w := UInt64.ofBitVec (loc m0 o)) hm hL (hw.find hi) (eval_loc _))
   exact ⟨h0, h1, h2, h3, h4, h5, sa (by decide) (by decide), sa (by decide) (by decide),
@@ -59,12 +59,12 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {pub : Ve
 /-- The push and pull accumulations differ only in which layout, fingerprints and tree they receive. -/
 theorem active_acc (h : VerifyBusBalancePre a s0 L pub m0) (hacc : AccumulateSpec)
     {d : MachineData} {ret : BitVec 64} {S : SState} {st : MachineState} {next : Int64}
-    (hm : Match (frameEnv m0 d 7264 [] (fun _ ↦ 0) ret) S st.data)
+    (hm : Match (frameEnv m0 d 7072 [] (fun _ ↦ 0) ret) S st.data)
     (fr : St m0 0 st.data) (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.AccumulateSide.entryLabel ∧
       retOf st.data = next)
     {side ol : Nat} (hside : side < 3) {it : NativeRustcVm.Data.Item}
     (hit : it.bytes = (sideBlocks side).flatMap NativeRustcVm.Data.Block.bytes)
-    (hol : 88 ≤ ol) (hol' : ol + 920 ≤ 7216)
+    (hol : 88 ≤ ol) (hol' : ol + 920 ≤ 7024)
     {SL : BusLayoutW} (hSL : BusLayoutWAt st.data.dmem (loc m0 ol) SL)
     (hSz : SL.tables.size = (sideBlocks side).length)
     {F : Array (Array FormW)} (hF : FormsAt st.data.dmem (reg m0 .rcx) F) (hFit : FitsUpTo F side)
@@ -73,9 +73,9 @@ theorem active_acc (h : VerifyBusBalancePre a s0 L pub m0) (hacc : AccumulateSpe
     (A : SideMem m0 L pub w pt tv mem beta mf bf value st.data.dmem)
     (Aold : SideMem m0 L pub w pt tv mem beta mf bf value d.dmem)
     (hLay : reg d .r14 = reg m0 .rsi)
-    (hFp : fo.eval (frameEnv m0 d 7264 [] (fun _ ↦ 0) ret) = loc m0 2192)
-    (hWt : wt.eval (frameEnv m0 d 7264 [] (fun _ ↦ 0) ret) = loc m0 3880)
-    (hPt : p.eval (frameEnv m0 d 7264 [] (fun _ ↦ 0) ret) = loc m0 2368)
+    (hFp : fo.eval (frameEnv m0 d 7072 [] (fun _ ↦ 0) ret) = loc m0 2192)
+    (hWt : wt.eval (frameEnv m0 d 7072 [] (fun _ ↦ 0) ret) = loc m0 3880)
+    (hPt : p.eval (frameEnv m0 d 7072 [] (fun _ ↦ 0) ret) = loc m0 2368)
     (fpsAt : EWsAt st.data.dmem (loc m0 2192) fps.toList) (szFp : fps.size = 4)
     (x0 : reg st.data .rdi = loc m0 152) (x1 : reg st.data .rsi = reg m0 .rcx)
     (x2 : reg st.data .rdx = off (reg m0 .rcx) busScratchOff)
@@ -92,7 +92,7 @@ theorem active_acc (h : VerifyBusBalancePre a s0 L pub m0) (hacc : AccumulateSpe
       Eventually (step1 Host.exe) (Goal a s0 L pub m0) ⟨m2, next⟩) :
     Eventually (step1 Host.exe) (Goal a s0 L pub m0) st := by
   have sa {i : Nat} {v : Sym} {x : UInt64} (hI : (8 + 8*i, v) ∈ accWords ol (2288 + 24*side) fo wt p)
-      (hL : 8 + 8*i + 8 ≤ 7272) (he : v.eval (frameEnv m0 d 7264 [] (fun _ ↦ 0) ret) = x.toBitVec) :
+      (hL : 8 + 8*i + 8 ≤ 7080) (he : v.eval (frameEnv m0 d 7072 [] (fun _ ↦ 0) ret) = x.toBitVec) :
       stackArg st.data i = x.toBitVec := stackArg_at fr.frame.sp (by
     simp only [Nat.zero_add]
     exact write_loc hm hL (hw.find hI) he)
@@ -150,7 +150,7 @@ private theorem pull_acc (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pu
       (fpOf L pub w pt mem value (gpow (2 ^ L.logBytecode - 1)) 1 mf bf).toList) :
     Eventually (step1 Host.exe) (Goal a s0 L pub m0) ⟨d, Host.addrOf (k + b55Offset)⟩ := by
   have hS := pre_stack h
-  let E := frameEnv m0 d 7264 [] (fun _ ↦ 0) (Host.addrOf (k + b55Offset + b55.length)).toBitVec
+  let E := frameEnv m0 d 7072 [] (fun _ ↦ 0) (Host.addrOf (k + b55Offset + b55.length)).toBitVec
   have hwf : E.WF := wf0 h fr.frame.kept
   refine exec_then (infix_of b55_in_code (by simp [b55]) hp) exit_b55 hwf (fun _ _ ↦ rfl)
     (match_fS fr) fun st hm hpc ↦ ?_
@@ -191,7 +191,7 @@ private theorem pull_acc (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pu
   change OptEWAt m.dmem (loc m0 152) (some (acc1 L pub w beta pt tv mem mf bf value).2) at ho
   change FormsAt m.dmem (reg m0 .rcx) (acc1 L pub w beta pt tv mem mf bf value).1 at hF
   change FitsUpTo (acc1 L pub w beta pt tv mem mf bf value).1 2 at ht
-  have hk' := keep_acc_call h hfr.frame.sp (by decide : 152 + 32 ≤ 7264) hsame
+  have hk' := keep_acc_call h hfr.frame.sp (by decide : 152 + 32 ≤ 7072) hsame
     (ivs := sideIv ++ [(240, 264)]) (by decide) (by decide) (by decide)
   have A'' := A'.of_keep (keep_side_append hk')
   have hout'' := acc_outputs h hfr.frame.sp (by decide) hout' hke hsame
@@ -214,7 +214,7 @@ theorem pull_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
     (hi : AtPull a s0 L pub m0 w beta pt tv mem mf bf value bp s d) :
     Eventually (step1 Host.exe) (Goal a s0 L pub m0) ⟨d, Host.addrOf (k + b54Offset)⟩ := by
   have hS := pre_stack h
-  let E := frameEnv m0 d 7264 [] (fun _ ↦ 0) (Host.addrOf (k + b54Offset + b54.length)).toBitVec
+  let E := frameEnv m0 d 7072 [] (fun _ ↦ 0) (Host.addrOf (k + b54Offset + b54.length)).toBitVec
   have hwf : E.WF := wf0 h hi.fr.frame.kept
   refine exec_then (infix_of b54_in_code (by simp [b54]) hp) exit_b54 hwf (fun _ _ ↦ rfl)
     (match_fS hi.fr) fun st hm hpc ↦ ?_
@@ -231,10 +231,10 @@ theorem pull_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
     ((hm.regs .rdi _ hdi).trans hi.fpPtr) ((hm.regs .rsi _ hsi).trans (eval_loc _))
     ((hm.regs .rdx _ hdx).trans (eval_loc _)) ((hm.regs .rcx _ hcx).trans (eval_loc _))
     ((hm.regs .r8 _ h8).trans (eval_loc _)) ((hm.regs .r9 _ h9).trans (eval_loc _))
-  have pb {o : Nat} {v : Sym} {x : UInt64} (hI : (o,v) ∈ pullConstWords) (hL : o + 8 ≤ 7272)
+  have pb {o : Nat} {v : Sym} {x : UInt64} (hI : (o,v) ∈ pullConstWords) (hL : o + 8 ≤ 7080)
       (he : v.eval E = x.toBitVec) : WordAt st.data.dmem (loc m0 o) x :=
     write_loc hm hL (hwr.find (List.mem_append_left _ (List.mem_append_right _ hI))) he
-  have zw {o : Nat} (hI : (o, Sym.lit 0) ∈ pullConstWords) (hL : o + 8 ≤ 7272) :
+  have zw {o : Nat} (hI : (o, Sym.lit 0) ∈ pullConstWords) (hL : o + 8 ≤ 7080) :
       WordAt st.data.dmem (loc m0 o) 0 := pb hI hL rfl
   have hpcV : EWAt st.data.dmem (loc m0 416) (gpow (2 ^ L.logBytecode - 1)) := by
     refine NativeRustcVm.ewAt_iff.mpr ⟨pb (v := .load 0 112 8) (by decide) (by decide) (load_loc hi.pc), ?_, ?_⟩

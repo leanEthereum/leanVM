@@ -35,17 +35,17 @@ def grindLoadOk (bits : ℕ) (q : V × ℕ) : Bool :=
   (decide (q.1 = .n 7) && decide (q.2 < 4)) || (decide (q.1 = .n 11) && decide (q.2 < 3)) ||
     (decide (q.1 = .n 8) && decide (8 ≤ q.2 ∧ q.2 < 13)) ||
     (decide (q.1 = .n (grindEnd bits + 7)) && decide (q.2 = 0)) ||
-    (decide (q.1 = .n (72 + (gcW bits + 7))) && decide (q.2 = 0)) ||
+    (decide (q.1 = .n (68 + (gcW bits + 7))) && decide (q.2 = 0)) ||
     (decide (q.2 = 0) && (List.range (gcW bits)).any fun i ↦
-      decide (q.1 = .n (72 + (gcW bits + 9 * (i + 1) + 6))))
+      decide (q.1 = .n (68 + (gcW bits + 9 * (i + 1) + 6))))
 
 /-- The block at `bits` is flat atoms without a `HeapBuf`, its one frame run is the state left at
-the value `54`, pointed to by the value after the claim's, and its loads are `grindLoadOk`. -/
+the value `50`, pointed to by the value after the claim's, and its loads are `grindLoadOk`. -/
 def grindLoopChk (bits : ℕ) : Bool :=
   (grindLoopA bits).all LeanVM.Core.Stmt.flat && (grindLoopA bits).all noLoadIte &&
     (grindLoopA bits).all Tables.gwNoDisp &&
     ((grindLoopA bits).filterMap Main.Stmt.allocSz).isEmpty &&
-    decide ((grindLoopA bits).filterMap Main.Stmt.addrS = [(.n (grindEnd bits + 6), .n 54)]) &&
+    decide ((grindLoopA bits).filterMap Main.Stmt.addrS = [(.n (grindEnd bits + 6), .n 50)]) &&
     ((grindLoopA bits).filterMap Main.Stmt.callS).isEmpty &&
     ((grindLoopA bits).filterMap Stmt.loadS).all (grindLoadOk bits)
 

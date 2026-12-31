@@ -108,19 +108,19 @@ variable {rd : Reader} {w : ℕ → E} {σ : Val}
 /-- **The final check and the return, completely, on the honest data.** -/
 theorem vkFin_complete {D : VkData} (h : D.Ok) (hσ : ∀ v, σ v = σ (.n v.idx))
     (hg : ∀ s ∈ vkFinT, GoodS rd vkSt w σ s) (h11 : σ (.n 11) = gen ^ (D.τ - 4))
-    (h673 : σ (.n 673) = D.g.1) (h725 : σ (.n 725) = D.P6.2.1)
+    (h673 : σ (.n 627) = D.g.1) (h725 : σ (.n 679) = D.P6.2.1)
     (h169 : σ (.n 169) = 1 + D.q.1.getD 0 0)
-    (hsp : ReadsAt rd (σ (.n 719)) (D.point.drop D.τ))
+    (hsp : ReadsAt rd (σ (.n 673)) (D.point.drop D.τ))
     (hcr : ClaimRec rd ((0 : ℕ) = 1) (σ (.n 92) * gen ^ (22 * 12)) (D.chain 12).1 (D.τ - 3))
-    (h706 : ReadsAt rd (σ (.n 706)) (D.chain 12).1.point)
+    (h706 : ReadsAt rd (σ (.n 660)) (D.chain 12).1.point)
     (hsl : ReadsAt rd (σ (.n 8)) D.slices) (hzA : ReadsAt rd (σ (.n 7)) (D.point.take 4))
     (hcs : ReadsAt rd (σ (.n 4)) (D.cs ++ D.es))
-    (h718 : LoadHolds rd (σ (.n 718)) 3 (eqEval (D.lps.take D.nm) D.P13.1))
-    (h718' : LoadHolds rd (σ (.n 718)) 4 (D.e0 * eqEval (D.pts.take D.nm) D.P13.1))
+    (h718 : LoadHolds rd (σ (.n 672)) 3 (eqEval (D.lps.take D.nm) D.P13.1))
+    (h718' : LoadHolds rd (σ (.n 672)) 4 (D.e0 * eqEval (D.pts.take D.nm) D.P13.1))
     (hW : ∀ q ∈ finPs, ∀ off, q.2.1 ≤ off → off < q.2.2 → ∃ v, LoadHolds rd (σ q.1) off v)
-    (hA : (Atom.frameAddr (.n (vkE + 6)) (vRun (slP 726 15) 13)).Holds rd σ) :
-    σ (.n (vkE + 7)) = σ (.n (vkE + 6)) ∧ σ (.n (vkE + 10)) = σ (.n 724) * gen ^ 64 ∧
-      σ (.n (vkE + 11)) = σ (.n (slP 726 15 + 15)) ∧
+    (hA : (Atom.frameAddr (.n (vkE + 6)) (vRun (slP 680 15) 13)).Holds rd σ) :
+    σ (.n (vkE + 7)) = σ (.n (vkE + 6)) ∧ σ (.n (vkE + 10)) = σ (.n 678) * gen ^ 64 ∧
+      σ (.n (vkE + 11)) = σ (.n (slP 680 15 + 15)) ∧
       ∀ {next : Prop} {kret : List E → Prop},
         kret [σ (.n (vkE + 7)), σ (.n (vkE + 10)), σ (.n (vkE + 11))] →
         Stmt.HoldsList (fun _ _ _ ↦ True) rd σ vkFinT next kret := by
@@ -151,7 +151,7 @@ theorem vkFin_complete {D : VkData} (h : D.Ok) (hσ : ∀ v, σ v = σ (.n v.idx
   rw [D.eq_last h, D.eq_inst h] at hvc
   have hok : dot (vkWeights D.τ D.inst D.inputs D.c0 D.L.1 D.g.1 D.point) D.slices = D.P.2.1 :=
     h.2.2.2.2.2.2.2.2
-  have hchk : σ (.n (vkE + 5)) = σ (.n 725) := by
+  have hchk : σ (.n (vkE + 5)) = σ (.n 679) := by
     rw [h725, show D.P6.2.1 = D.P.2.1 by rw [VkData.P_split], ← hok, hE5]
     exact hvc.symm
   obtain ⟨p7, e10, p11, HT⟩ := vkFinTail_complete (C := fun _ _ _ ↦ True) gT hchk hA

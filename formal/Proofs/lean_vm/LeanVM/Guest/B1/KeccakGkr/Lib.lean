@@ -40,54 +40,9 @@ variable {C : CallRel} {rd : Reader} {σ : Val}
 
 theorem range8 : List.range 8 = [0, 1, 2, 3, 4, 5, 6, 7] := rfl
 
-theorem rateCell_fst (ps : List (E × ℕ)) (k : ℕ) (hk : k < ps.length) :
-    Keccak.rateCell ps (2 * k) = (Keccak.scalarCells ps[k].1 ps[k].2).1 :=
-  congrArg Prod.fst (Keccak.rateCell_scalar ps k hk)
-
-theorem rateCell_snd (ps : List (E × ℕ)) (k : ℕ) (hk : k < ps.length) :
-    Keccak.rateCell ps (2 * k + 1) = (Keccak.scalarCells ps[k].1 ps[k].2).2 :=
-  congrArg Prod.snd (Keccak.rateCell_scalar ps k hk)
-
 theorem rateOf_nil : rateOf [] = [0, 0, 0, 0, 0, 0, 0, 0] := by
   simp only [rateOf, range8, List.map_cons, List.map_nil,
     Keccak.rateCell_past [] (Nat.zero_le _)]
-
-theorem rateOf_two (a b : E × ℕ) :
-    rateOf [a, b] = [(Keccak.scalarCells a.1 a.2).1, (Keccak.scalarCells a.1 a.2).2,
-      (Keccak.scalarCells b.1 b.2).1, (Keccak.scalarCells b.1 b.2).2, 0, 0, 0, 0] := by
-  have h0 : Keccak.rateCell [a, b] 0 = (Keccak.scalarCells a.1 a.2).1 :=
-    rateCell_fst [a, b] 0 (by simp)
-  have h1 : Keccak.rateCell [a, b] 1 = (Keccak.scalarCells a.1 a.2).2 :=
-    rateCell_snd [a, b] 0 (by simp)
-  have h2 : Keccak.rateCell [a, b] 2 = (Keccak.scalarCells b.1 b.2).1 :=
-    rateCell_fst [a, b] 1 (by simp)
-  have h3 : Keccak.rateCell [a, b] 3 = (Keccak.scalarCells b.1 b.2).2 :=
-    rateCell_snd [a, b] 1 (by simp)
-  have h4 : Keccak.rateCell [a, b] 4 = 0 := Keccak.rateCell_past [a, b] (by simp)
-  have h5 : Keccak.rateCell [a, b] 5 = 0 := Keccak.rateCell_past [a, b] (by simp)
-  have h6 : Keccak.rateCell [a, b] 6 = 0 := Keccak.rateCell_past [a, b] (by simp)
-  have h7 : Keccak.rateCell [a, b] 7 = 0 := Keccak.rateCell_past [a, b] (by simp)
-  simp only [rateOf, range8, List.map_cons, List.map_nil, h0, h1, h2, h3, h4, h5, h6, h7]
-
-theorem rateOf_three (a b c : E × ℕ) :
-    rateOf [a, b, c] = [(Keccak.scalarCells a.1 a.2).1, (Keccak.scalarCells a.1 a.2).2,
-      (Keccak.scalarCells b.1 b.2).1, (Keccak.scalarCells b.1 b.2).2,
-      (Keccak.scalarCells c.1 c.2).1, (Keccak.scalarCells c.1 c.2).2, 0, 0] := by
-  have h0 : Keccak.rateCell [a, b, c] 0 = (Keccak.scalarCells a.1 a.2).1 :=
-    rateCell_fst [a, b, c] 0 (by simp)
-  have h1 : Keccak.rateCell [a, b, c] 1 = (Keccak.scalarCells a.1 a.2).2 :=
-    rateCell_snd [a, b, c] 0 (by simp)
-  have h2 : Keccak.rateCell [a, b, c] 2 = (Keccak.scalarCells b.1 b.2).1 :=
-    rateCell_fst [a, b, c] 1 (by simp)
-  have h3 : Keccak.rateCell [a, b, c] 3 = (Keccak.scalarCells b.1 b.2).2 :=
-    rateCell_snd [a, b, c] 1 (by simp)
-  have h4 : Keccak.rateCell [a, b, c] 4 = (Keccak.scalarCells c.1 c.2).1 :=
-    rateCell_fst [a, b, c] 2 (by simp)
-  have h5 : Keccak.rateCell [a, b, c] 5 = (Keccak.scalarCells c.1 c.2).2 :=
-    rateCell_snd [a, b, c] 2 (by simp)
-  have h6 : Keccak.rateCell [a, b, c] 6 = 0 := Keccak.rateCell_past [a, b, c] (by simp)
-  have h7 : Keccak.rateCell [a, b, c] 7 = 0 := Keccak.rateCell_past [a, b, c] (by simp)
-  simp only [rateOf, range8, List.map_cons, List.map_nil, h0, h1, h2, h3, h4, h5, h6, h7]
 
 /-! ## Records and runs -/
 
@@ -210,24 +165,29 @@ theorem runOf_vRun {o : ℕ} {S : KeccakState} (h : RunOf σ (vRun o 13) S) :
 
 /-- **A permutation of the sponge `s`** (`permA`): on the rate values of its waiting scalars and the
 capacity of its state, its output run from `o` is a run of `s.perm`. -/
-theorem permV {rate cap : List V} {o z : ℕ} {s : Fs} (hr : rate.map σ = rateOf s.pend)
-    (hc : CapV σ cap s.state) (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0)
-    (hk : (Atom.keccak (rate ++ cap ++ zeroSlots z) (vRun o 13) fsFlags).Holds rd σ) :
+theorem permV {rate cap : List V} {o : ℕ} {s : Fs} (hr : rate.map σ = rateOf s.pend)
+    (hc : CapV σ cap s.state)
+    (hk : (Atom.keccak (rate ++ cap) (vRun o 13) fsFlags).Holds rd σ) :
     RunOf σ (vRun o 13) s.perm := by
   have hrl : rate.length = 8 := by simpa [rateOf] using congrArg List.length hr
-  rw [holds_keccak_permA (by simp [hrl, hc.length]) (by simp) hz] at hk
+  rw [holds_keccak_fs (by simp [hrl, hc.length]) (by simp)] at hk
   exact permA_carried (S := s.state) (pend := s.pend) (by simp) (by rw [List.map_append, hr, hc])
     hk.2
 
+/-- The words a permutation of the sponge `s` reads are as the even layout says. -/
+theorem permV_even {rate cap : List V} {s : Fs} (hr : rate.map σ = rateOf s.pend) (hc : CapV σ cap s.state) :
+    EvenCells ((rate ++ cap).map σ) := by
+  rw [List.map_append, hr, hc]
+  exact evenCells_carried _ _
+
 /-- **The words a permutation reads are `KECCAK` cells**: their top limbs are zero. -/
-theorem permV_cells {ins : List V} {o z : ℕ} (hi : ins.length = 13)
-    (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0)
-    (hk : (Atom.keccak (ins ++ zeroSlots z) (vRun o 13) fsFlags).Holds rd σ) :
+theorem permV_cells {ins : List V} {o : ℕ} (hi : ins.length = 13)
+    (hk : (Atom.keccak ins (vRun o 13) fsFlags).Holds rd σ) :
     ∀ v ∈ ins, (σ v).limb 2 = 0 := by
-  rw [holds_keccak_permA hi (by simp) hz] at hk
+  rw [holds_keccak_fs hi (by simp)] at hk
   intro v hv
   obtain ⟨k, hk', rfl⟩ := List.getElem_of_mem hv
-  exact hk.1 ⟨k, by omega⟩
+  exact hk.1.1 ⟨k, by omega⟩
 
 /-- The rate values of a full queue of waiting scalars: their cells. -/
 theorem rateOf_full {pend : List (E × ℕ)} (h : pend.length = 4) : rateOf pend = pendCells pend := by

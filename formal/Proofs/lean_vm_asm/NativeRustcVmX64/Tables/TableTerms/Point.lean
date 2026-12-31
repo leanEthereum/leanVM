@@ -214,7 +214,7 @@ theorem point_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   · rw [kr .r13 (by simp), rg (r := .r13) (v := .reg .r13) rfl]; exact H.r13
   · rw [kr .r14 (by simp), rg (r := .r14) (v := .reg .r14) rfl]; exact H.r14
   · rw [kr .r15 (by simp), rg (r := .r15) (v := .load 0 128 8) rfl]; exact ld0 c0
-  · rw [kr .rbp (by simp), rg (r := .rbp) (v := .load 0 188 8) rfl]; exact ld0 c1
+  · rw [kr .rbp (by simp), rg (r := .rbp) (v := .load 0 136 8) rfl]; exact ld0 c1
   · rw [kr .rbx (by simp), rg (r := .rbx) (v := .load 0 144 8) rfl]; exact ld0 c2
 
 end

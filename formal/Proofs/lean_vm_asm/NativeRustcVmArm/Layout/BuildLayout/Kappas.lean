@@ -152,14 +152,14 @@ theorem kappas (hp : Placed code k)
     heights_words hrs hW1
   have hnat : natsOf st1.data st1.data.regs.X3 nTables = heightsF rows :=
     natsOf_of_words (by rw [hx3]; exact hhw) (heights_lt hrs hr) (by rw [table_count]; exact heightsF_size hrs)
-  have hfr := Arrays.frame_ok hS (F := 1792) (by decide)
+  have hfr := Arrays.frame_ok hS (F := 2208) (by decide)
   have hpre : ColumnKappasPre st1.data := by
     refine ⟨?_, ?_, ?_, ?_⟩
     · rw [hx0']
       exact Layout.readable_sub (o := 8) (j := kappasBytes) ⟨hfr.1, hfr.2.1⟩ hb1.kept (by decide)
     · rw [hx3, table_count]; exact Layout.readable_sub hF.lr hb1.kept (by decide)
     · rw [hx0', hx3, table_count]
-      exact apart_frame_sub hS (F := 1792) (by decide)
+      exact apart_frame_sub hS (F := 2208) (by decide)
         (hF.lay_apart (o := 32) (n := 48) (by decide) (by decide)) (o := 8) (k := kappasBytes) (by decide)
     · rw [hnat, heightsF_getD hrs (by decide)]
       have := log2Ceil_le (hr opKeccak (by decide))
@@ -174,7 +174,7 @@ theorem kappas (hp : Placed code k)
     intro p hp
     rcases hp with hp | hp
     · rw [hx0'] at hp
-      exact kap_in hS (F := 1792) (K := 8 + kappasBytes) (by decide) (by decide)
+      exact kap_in hS (F := 2208) (K := 8 + kappasBytes) (by decide) (by decide)
         (NativeRustcVm.InRange.of_sub hp (NativeRustcVm.NoWrap.mono hfr.2.1 (by decide)) (Nat.le_refl _))
     · exact absurd hp (by unfold InRange columnKappasStack; omega)
   have hb2 : Bd m0 st2.data := Body.of_call_stack (G := 96) hb1 hch

@@ -28,7 +28,7 @@ theorem entry (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm
     {m0 : MachineData} (hF : Facts m0) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b4Offset) ∧ I1 m0 0 0 st.data)
       ⟨m0, Host.addrOf k⟩ := by
-  obtain ⟨hwf, hm⟩ := Arrays.entry_match hF.stack (F := 4288) (by decide) (by decide)
+  obtain ⟨hwf, hm⟩ := Arrays.entry_match hF.stack (F := 4512) (by decide) (by decide)
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf hm fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hw, hmem, hregs⟩ := Arrays.after_eq run_b0 ▸ b0_frame
   have hb1 : Bd m0 st1.data := Arrays.Body.of_entry hF.stack (by decide) hm1 rfl hw hregs hmem
@@ -39,7 +39,7 @@ theorem entry (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm
   have gc := hm1.regs .X23 _ rfl
   have g19' := hm1.regs .X19 _ rfl
   sym_simp at g0 g2 g19 g20 gc g19'
-  refine memset_call hms hF hpc1 hb1 (o := 0) (n := 848) (by omega)
+  refine memset_call hms hF hpc1 hb1 (o := 0) (n := 784) (by omega)
     (by rw [show st1.data.regs.X0 = st1.data.regs.getXReg .X0 from rfl, g0]; rfl)
     (by show (st1.data.regs.getXReg .X2).toBitVec.toNat = _; rw [g2]; rfl)
     fun st2 hpc2 hb2 hsv2 _ ↦ ?_
@@ -51,7 +51,7 @@ theorem entry (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm
   have gs := hm3.regs .X25 _ rfl
   sym_simp at g0' g2' gs
   have hsp2 : st2.data.regs.SP.toBitVec = fb m0 := hb2.sp
-  refine memset_call hms hF hpc3 hb3 (o := 848) (n := 848) (by omega)
+  refine memset_call hms hF hpc3 hb3 (o := 784) (n := 784) (by omega)
     (by
       rw [show st3.data.regs.X0 = st3.data.regs.getXReg .X0 from rfl, g0']
       show st2.data.regs.SP.toBitVec + _ = _

@@ -26,8 +26,8 @@ the claim's record and the product in memory (no store through `claim`, `cur` or
 honest projection check, the four sections hold. The residual atoms (`residA1Ok`) are the claim's,
 the stream's and the sponge's loads and the permutations; the permutations read `KECCAK` cells
 (`secABase`: each position's first packed cell, the state's cells loaded through `sp`, the waiting
-word's cells, then what the chain adds, `kecChain_holds`), so they hold on the computing evaluator
-once the padding run's zeros are; the sections' values then follow from their soundness
+word's cells, then what the chain adds, `kecChain_holds`), so they hold on the computing
+evaluator; the sections' values then follow from their soundness
 (`prodT_sound`, `sqT_holds`).
 -/
 
@@ -44,7 +44,7 @@ variable {C : CallRel} {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val}
 /-- The head and the product. -/
 def secA1 (first : ℕ) : List Stmt :=
   headT first ⧺ prodT (.n (valf% «keccak_layer» "sp@1")) (.n (valf% «keccak_layer» "cursor@1"))
-    (muB first) (zeroV first) (prodTab first)
+    (muB first) (prodTab first)
 
 /-- The check and the squeeze of `s`. -/
 def secA2 (first : ℕ) : List Stmt := checkT (accL first) ⧺ sqT first
@@ -57,7 +57,7 @@ def residA1Ok (first : ℕ) (a : Atom) : Bool :=
       (p == .n (valf% «keccak_layer» "claim") && decide (6 ≤ off) && decide (off < 22)) ||
         (p == .n (valf% «keccak_layer» "cursor@1") && decide (off < 47)) ||
         (p == .n (valf% «keccak_layer» "sp@1") && decide (8 ≤ off) && decide (off < 13))
-    | _ => false) || fsKecB (zeroV first) a
+    | _ => false) || fsKecB a
 
 /-- The residual atoms of the check. -/
 def residC (first : ℕ) : List Atom :=
@@ -72,35 +72,32 @@ def secABase (first : ℕ) : List ℕ :=
     ((prodTab first).filterMap (·.ld)).flatMap (fun b ↦ (List.range 5).map (b + ·)) ++
     (if first = 1 then [valf% «keccak_layer» "p0", valf% «keccak_layer» "p1"] else [])
 
+/-- The sponge's first loaded capacity cells, a state's lane `16`: eight bytes. -/
+def secABase8 (first : ℕ) : List ℕ := (prodTab first).filterMap (·.ld)
+
 theorem secA_kernel {first : ℕ} (hf : first < 2) :
     (secA1 first).all isAtom = true ∧ (checkT (accL first)).all isAtom = true ∧
       (sqT first).all isAtom = true ∧
       (resid (atomsL (secA1 first))).all (residA1Ok first) = true ∧
       resid (atomsL (checkT (accL first))) = residC first ∧
-      (resid (atomsL (sqT first))).all (fsKecB (zeroV first)) = true ∧
-      kecChainB (zeroV first) (secABase first) (atomsL (secA1 first ++ sqT first)) = true ∧
-      (prodTab first).all (fun p ↦ decide (p.a < p.fb)) = true ∧
-      Atom.const (.n (zeroV first)) 0 ∈ atomsL (secA1 first) ∧
-      Atom.const (.n (zeroV first + 1)) 0 ∈ atomsL (secA1 first) := by
+      (resid (atomsL (sqT first))).all fsKecB = true ∧
+      kecChainB (secABase first) (secABase8 first) (atomsL (secA1 first ++ sqT first)) = true ∧
+      (prodTab first).all (fun p ↦ decide (p.a < p.fb)) = true := by
   interval_cases first <;> exact ⟨by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel⟩
+    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
 
 theorem atomsL_append (A B : List Stmt) : atomsL (A ++ B) = atomsL A ++ atomsL B := by
   simp [atomsL, List.filterMap_append]
 
 /-- A position's statements lie in the section. -/
-theorem prodTFrom_pos_mem {fs cur : V} {muB z : ℕ} : ∀ (ps : List PPos) (k : ℕ), ∀ p ∈ ps,
-    ∃ k', ∀ s ∈ prodPosT fs cur muB z k' p, s ∈ prodTFrom fs cur muB z k ps
+theorem prodTFrom_pos_mem {fs cur : V} {muB : ℕ} : ∀ (ps : List PPos) (k : ℕ), ∀ p ∈ ps,
+    ∃ k', ∀ s ∈ prodPosT fs cur muB k' p, s ∈ prodTFrom fs cur muB k ps
   | [], _, _, hp => absurd hp (by simp)
   | q :: ps, k, p, hp => by
     rcases List.mem_cons.1 hp with rfl | hp
     · exact ⟨k, fun s hs ↦ by rw [prodTFrom]; exact List.mem_append_left _ hs⟩
     · obtain ⟨k', hk'⟩ := prodTFrom_pos_mem ps (k + 1) p hp
       exact ⟨k', fun s hs ↦ by rw [prodTFrom]; exact List.mem_append_right _ (hk' s hs)⟩
-
-theorem capOf_limb2 (T : KeccakState) (j : ℕ) : ((capOf T).getD j 0).limb 2 = 0 := by
-  rcases j with _ | _ | _ | _ | _ | j <;> rfl
 
 /-! ## The four sections -/
 
@@ -121,46 +118,47 @@ theorem layerA_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (
     (hprod : ReadsAt rd (σ (.n (valf% «keccak_layer» "cursor@1"))) prod)
     (hproj : projectedOf c prod + σ (.n (valf% «keccak_layer» "iota")) * sumE c.mu = c.value) :
     (prodTab first).map (fun p ↦ σ (.n p.a)) = prod ∧
-      (layerSq (plainStart first T w0) prod).1 = σ (.n (layOff first + 828)) ∧
+      (layerSq (plainStart first T w0) prod).1 = σ (.n (layOff first + 823)) ∧
       (layerSq (plainStart first T w0) prod).2.pend = [] ∧
-      RunOf σ (vRun (layOff first + 813) 13) (layerSq (plainStart first T w0) prod).2.state ∧
-      (σ (.n (zeroV first)) = 0 ∧ σ (.n (zeroV first + 1)) = 0) ∧
+      RunOf σ (vRun (layOff first + 808) 13) (layerSq (plainStart first T w0) prod).2.state ∧
+      (first = 0 → σ (.n (zeroV first)) = 0) ∧
       ∀ {next : Prop} {kret : List E → Prop}, next →
         Stmt.HoldsList C rd σ (secA1 first ++ secA2 first) next kret := by
-  obtain ⟨hall1, hallC, hallS, hr1, hrC, hrS, hch, hfb, hz0m, hz1m⟩ := secA_kernel hf
-  obtain ⟨hl, hch0, hacc, hlast, hallP, hld⟩ := prodTab_facts first hf
+  obtain ⟨hall1, hallC, hallS, hr1, hrC, hrS, hch, hfb⟩ := secA_kernel hf
+  obtain ⟨hl, hch0, hacc, hlast, hallP, hldV⟩ := prodTab_facts first hf
   have hg1 : ∀ s ∈ secA1 first, GoodS rd S w σ s := fun s hs ↦ hg s (List.mem_append_left _ hs)
   have hg2 : ∀ s ∈ secA2 first, GoodS rd S w σ s := fun s hs ↦ hg s (List.mem_append_right _ hs)
   have hgC : ∀ s ∈ checkT (accL first), GoodS rd S w σ s :=
     fun s hs ↦ hg2 s (List.mem_append_left _ hs)
   have hgS : ∀ s ∈ sqT first, GoodS rd S w σ s := fun s hs ↦ hg2 s (List.mem_append_right _ hs)
-  have hz : σ (.n (zeroV first)) = 0 ∧ σ (.n (zeroV first + 1)) = 0 :=
-    ⟨by simpa [GoodS, Good] using hg1 _ (mem_atomsL.mp hz0m),
-      by simpa [GoodS, Good] using hg1 _ (mem_atomsL.mp hz1m)⟩
   -- the permutations read `KECCAK` cells
+  have hld : ∀ p ∈ prodTab first, ∀ b, p.ld = some b → ∀ j (hj : j < 5),
+      σ (.n (b + j)) = (capOf T)[j]'(by simp [capOf]; omega) := by
+    intro p hp b hpb j hj
+    obtain ⟨k', hk'⟩ := prodTFrom_pos_mem (fs := .n (valf% «keccak_layer» "sp@1"))
+      (cur := .n (valf% «keccak_layer» "cursor@1")) (muB := muB first) (prodTab first) 0 p hp
+    have hga : GoodS rd S w σ (.atom (.load (.n (b + j)) (.n (valf% «keccak_layer» "sp@1")) (8 + j))) :=
+      hg1 _ (List.mem_append_right _ (hk' _ (by interval_cases j <;> simp [prodPosT, hpb, stLoadT])))
+    rw [load_val hga (hS0 _ _) (hpa j hj), List.getD_eq_getElem]
+  have hbase8 : ∀ v ∈ secABase8 first, (σ (.n v)).limb 1 = 0 := by
+    intro v hv
+    obtain ⟨p, hp, hpv⟩ := List.mem_filterMap.mp hv
+    rw [show σ (.n v) = _ from hld p hp v hpv 0 (by omega)]
+    rfl
   have hbase : ∀ v ∈ secABase first, (σ (.n v)).limb 2 = 0 := by
     intro v hv
     simp only [secABase, List.mem_append, List.mem_map, List.mem_flatMap, List.mem_filterMap,
       List.mem_range] at hv
     rcases hv with (⟨p, hp, rfl⟩ | ⟨b, ⟨p, hp, hpb⟩, j, hj, rfl⟩) | hv
     · obtain ⟨k', hk'⟩ := prodTFrom_pos_mem (fs := .n (valf% «keccak_layer» "sp@1"))
-        (cur := .n (valf% «keccak_layer» "cursor@1")) (muB := muB first) (z := zeroV first)
+        (cur := .n (valf% «keccak_layer» "cursor@1")) (muB := muB first)
         (prodTab first) 0 p hp
       have hpk : ∀ s ∈ fsPackT (.n p.a) p.fb dsObserve, GoodS rd S w σ s := fun s hs ↦
         hg1 s (List.mem_append_right _ (hk' s (by simp [prodPosT, hs])))
       have hx : p.a < p.fb := by simpa using List.all_eq_true.mp hfb p hp
       exact (fsPack_cells_limb2 hx hpk).1
-    · obtain ⟨k', hk'⟩ := prodTFrom_pos_mem (fs := .n (valf% «keccak_layer» "sp@1"))
-        (cur := .n (valf% «keccak_layer» "cursor@1")) (muB := muB first) (z := zeroV first)
-        (prodTab first) 0 p hp
-      have hga : GoodS rd S w σ (.atom (.load (.n (b + j)) (.n (valf% «keccak_layer» "sp@1")) (8 + j))) :=
-        hg1 _ (List.mem_append_right _ (hk' _ (by
-          interval_cases j <;> simp [prodPosT, hpb, stLoadT])))
-      simp only [GoodS, Good] at hga
-      rcases hga with h | h
-      · exact absurd h (hS0 _ _)
-      · rw [h, Digest.rdAt_of_load (hpa j hj)]
-        exact capOf_limb2 T j
+    · rw [hld p hp b hpb j hj]
+      exact capOf_limb2 T _ (List.getElem_mem (by simp [capOf]; omega))
     · split at hv
       · rename_i h1
         subst h1
@@ -176,7 +174,7 @@ theorem layerA_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (
     rcases ha with ha | ha
     · exact hg1 _ ha
     · exact hgS _ ha
-  have hK := kecChain_holds hσ hz _ _ hch hbase hgK
+  have hK := kecChain_holds hσ _ _ _ hch hbase hbase8 hgK
   -- the head and the product
   have H1 : ∀ {next : Prop} {kret : List E → Prop}, next →
       Stmt.HoldsList C rd σ (secA1 first) next kret := by
@@ -208,16 +206,14 @@ theorem layerA_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (
       StLoadOk rd σ (.n (valf% «keccak_layer» "sp@1")) b) →
       SpOk σ (plainStart first T w0) (vRun (ldV first) 5, pend0 first) := by
     intro hL
-    obtain ⟨p, hp, hpe⟩ := List.any_eq_true.1 hld
+    obtain ⟨p, hp, hpe⟩ := List.any_eq_true.1 hldV
     refine ⟨capV_of_load (hL p hp _ (by simpa using hpe)) hpa.ptrOf, ?_⟩
     interval_cases first
     · simp [plainStart, pend0, PendOk]
     · simp only [plainStart, pend0, ↓reduceIte, PendOk, and_true]
       rw [hcp 0 (by omega), hcp 1 (by omega)]
       exact fun _ ↦ hw rfl
-  obtain ⟨p, hp, hpe⟩ := List.any_eq_true.1 hld
-  obtain ⟨hrd, hsp, hacc', hpad, -⟩ := prodT_sound (C := C) hch0 hacc hallP
-    (by interval_cases first <;> decide) ⟨p, hp, _, by simpa using hpe⟩ hs hP
+  obtain ⟨hrd, hsp, hacc', -⟩ := prodT_sound (C := C) hch0 hacc hallP hs hP
   have hprodE : (prodTab first).map (fun p ↦ σ (.n p.a)) = prod := by
     apply List.ext_getElem (by simp [hl, hpl])
     intro k h1 h2
@@ -265,7 +261,7 @@ theorem layerA_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (
       left
       exact hK ins outs fl (by rw [atomsL_append]; exact List.mem_append_right _ ham)
     | _ => simp [fsKecB] at hok
-  obtain ⟨hsq1, hsq2, hsq3, -⟩ := sqT_holds (C := C) hf hsp hpad (HS (kret := fun _ ↦ True) trivial)
+  obtain ⟨hsq1, hsq2, hsq3, hz, -⟩ := sqT_holds (C := C) hf hsp (HS (kret := fun _ ↦ True) trivial)
   refine ⟨hprodE, by rw [layerSq]; exact hsq1, by rw [layerSq]; exact hsq2,
     by rw [layerSq]; exact hsq3, hz, fun {next kret} hnx ↦ ?_⟩
   rw [secA2, ← List.append_assoc, holdsList_append, holdsList_append]

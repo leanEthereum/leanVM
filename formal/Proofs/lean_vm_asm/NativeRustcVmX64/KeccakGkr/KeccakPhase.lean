@@ -40,10 +40,10 @@ private theorem args_word [Labels] {m d : MachineData} {E : Env} {S : SState} {i
   rw [hsp, NativeRustcVm.wordOf_of_wordAt (wordAt_write hm hb (by omega) hw), UInt64.toBitVec_ofBitVec]
 
 private theorem output_windows_length :
-    (NativeRustcVm.Data.Item.bytes .keccakOutputWindows).length = 2304 := by decide +kernel
+    (NativeRustcVm.Data.Item.bytes .keccakOutputWindows).length = 4032 := by decide +kernel
 
 private theorem input_windows_length :
-    (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length = 4224 := by decide +kernel
+    (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length = 6336 := by decide +kernel
 
 private theorem project_length : (rmfeProjectW.toList.flatMap NativeRustcVm.wordBytes).length = 128 := by
   rw [NativeRustcVm.length_wordsBytes]

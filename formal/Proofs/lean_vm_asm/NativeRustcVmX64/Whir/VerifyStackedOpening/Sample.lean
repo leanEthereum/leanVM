@@ -158,7 +158,7 @@ theorem tail_b16 {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustc
   rw [eval_gt _ (by decide), hcol] at hpc1
   have hbx1 : (reg st1.data .r13).toNat = placedOf layout cs (cs.size - 1) := by
     rw [hk1 .r13 (by simp), hA.r13, ← hie]
-  by_cases hgt : 207 < cs[cs.size - 1].column
+  by_cases hgt : 259 < cs[cs.size - 1].column
   · simp only [hgt, decide_true, ↓reduceIte] at hpc1
     rw [hp.label NativeRustcVmX64.Vm.VerifyStackedOpening.label_14_at] at hpc1
     refine h.cbRun hp b18_in_code (List.cons_ne_nil _ _) hpc1 hc1 run_b18 (by decide +kernel) rfl

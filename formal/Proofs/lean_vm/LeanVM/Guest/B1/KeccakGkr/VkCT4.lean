@@ -135,25 +135,25 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     (k := 14) (j := 1) (by norm_num) (by decide)
   have r725 := σA_ret (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
     (k := 14) (j := 2) (by norm_num) (by decide)
-  rw [show (vkCalls.getD 11 default).2.2.2.getD 0 (.n 0) = .n 651 by decide] at r651
-  rw [show (vkCalls.getD 12 default).2.2.2.getD 0 (.n 0) = .n 680 by decide] at r680
-  rw [show (vkCalls.getD 12 default).2.2.2.getD 1 (.n 0) = .n 681 by decide] at r681
-  rw [show (vkCalls.getD 12 default).2.2.2.getD 2 (.n 0) = .n 682 by decide] at r682
-  rw [show (vkCalls.getD 14 default).2.2.2.getD 0 (.n 0) = .n 723 by decide] at r723
-  rw [show (vkCalls.getD 14 default).2.2.2.getD 1 (.n 0) = .n 724 by decide] at r724
-  rw [show (vkCalls.getD 14 default).2.2.2.getD 2 (.n 0) = .n 725 by decide] at r725
+  rw [show (vkCalls.getD 11 default).2.2.2.getD 0 (.n 0) = .n 605 by decide] at r651
+  rw [show (vkCalls.getD 12 default).2.2.2.getD 0 (.n 0) = .n 634 by decide] at r680
+  rw [show (vkCalls.getD 12 default).2.2.2.getD 1 (.n 0) = .n 635 by decide] at r681
+  rw [show (vkCalls.getD 12 default).2.2.2.getD 2 (.n 0) = .n 636 by decide] at r682
+  rw [show (vkCalls.getD 14 default).2.2.2.getD 0 (.n 0) = .n 677 by decide] at r723
+  rw [show (vkCalls.getD 14 default).2.2.2.getD 1 (.n 0) = .n 678 by decide] at r724
+  rw [show (vkCalls.getD 14 default).2.2.2.getD 2 (.n 0) = .n 679 by decide] at r725
   have gO : ∀ s ∈ vkOpenT, pinB s = false →
       GoodS rd vkSt (D.w fs cert fp outs) (D.σA fs cert rd A fp outs) s := fun s hs hp ↦
     σA_good (mem_vkT_open hs) hp
-  have g668 : D.σA fs cert rd A fp outs (.n 679) = D.w fs cert fp outs 679 :=
-    gO (addrT 679 (vRun 658 13)) (by simp [vkOpenT]) rfl
+  have g668 : D.σA fs cert rd A fp outs (.n 633) = D.w fs cert fp outs 633 :=
+    gO (addrT 633 (vRun 612 13)) (by simp [vkOpenT]) rfl
   have gE6 : D.σA fs cert rd A fp outs (.n (vkE + 6)) = D.w fs cert fp outs (vkE + 6) :=
-    σA_good (s := addrT (vkE + 6) (vRun (slP 726 15) 13))
+    σA_good (s := addrT (vkE + 6) (vRun (slP 680 15) 13))
       (mem_vkT_fin (by rw [vkFinT_split]; exact List.mem_append_right _ (by simp [vkFinTail]))) rfl
   -- the last layer's run
   set S2 := (D.layer 11).betaSt (firstOf 11) with hS2d
   obtain ⟨hL11, rp, hrp⟩ := ctx_layer hc (k := 11) (by norm_num)
-  have hS2 : PtrAt rd (D.σA fs cert rd A fp outs (.n 651)) S2 := by
+  have hS2 : PtrAt rd (D.σA fs cert rd A fp outs (.n 605)) S2 := by
     rw [r651, hL11]
     exact ptrAt_of_reads (ct_out hc (k := 11) (by norm_num)
       (by rw [hrp]; exact List.mem_append_right _ (List.mem_singleton_self _)))
@@ -161,8 +161,8 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     show D.g.2.state = _
     rw [g, L_snd h]
     rfl
-  have h679 : StateAt rd (D.σA fs cert rd A fp outs (.n 679)) (⟨S2, []⟩ : Fs).perm := by
-    rw [g668, show D.w fs cert fp outs 679 = ptr (fp + cert fn_idx% «verify_keccak» (.n 658)) by
+  have h679 : StateAt rd (D.σA fs cert rd A fp outs (.n 633)) (⟨S2, []⟩ : Fs).perm := by
+    rw [g668, show D.w fs cert fp outs 633 = ptr (fp + cert fn_idx% «verify_keccak» (.n 612)) by
       simp (config := { decide := true }) [w], ← hS4]
     exact stateAt_of_readsAt (ct_r650 hc)
   -- the claims' buffer
@@ -205,7 +205,7 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
   have ht4 : tE4 outs = q4 := by rw [tE4, hq4L]; rfl
   have hR0' : D.rec0 A.curE outs = [ptr q4, ptr (A.curE + D.lcur 12) * gen ^ (2 * 4), D.P4.2.1, 1, D.e0] := by
     rw [rec0, ht4, ptr_mul_gen_pow]
-  have h53 : ReadsAt rd (D.σA fs cert rd A fp outs (.n 53)) [D.σA fs cert rd A fp outs (.n 680), D.σA fs cert rd A fp outs (.n 681), D.σA fs cert rd A fp outs (.n 682), 1, eqEval (rs.take 4) (D.point.take 4)] := by
+  have h53 : ReadsAt rd (D.σA fs cert rd A fp outs (.n 53)) [D.σA fs cert rd A fp outs (.n 634), D.σA fs cert rd A fp outs (.n 635), D.σA fs cert rd A fp outs (.n 636), 1, eqEval (rs.take 4) (D.point.take 4)] := by
     rw [e53, r680, r681, r682, hq4r, he0]
     simp only [List.nil_append, List.getD_cons_zero, List.getD_cons_succ]
     rw [← hR0']
@@ -228,24 +228,24 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
       refine List.exists_cons_of_length_pos ?_
       simp only [ms6, List.length_drop, ms_len h, nm]; omega
     rw [P6, hcr6]; exact plainRun_pend _ _ _ _
-  have hp6 : PtrAt rd (D.σA fs cert rd A fp outs (.n 723)) D.P6.2.2.state := by
+  have hp6 : PtrAt rd (D.σA fs cert rd A fp outs (.n 677)) D.P6.2.2.state := by
     rw [r723, hq6r]
     exact ptrAt_of_reads (ct_out hc (k := 14) (by norm_num) (by rw [hq6L]; simp))
   have hxsP : ([D.committed] ++ D.Ts.flatMap ltXs ++ D.ms.flatMap (fun m ↦ [m.1, m.2])).length =
       D.lcur 12 + 2 * (D.τ + 6) := by
     have := xs_len h; simp only [xs, List.length_append] at this ⊢; omega
-  have e724 : D.σA fs cert rd A fp outs (.n 724) = ptr (A.curE + (D.lcur 12 + 2 * (D.τ + 6))) := by
+  have e724 : D.σA fs cert rd A fp outs (.n 678) = ptr (A.curE + (D.lcur 12 + 2 * (D.τ + 6))) := by
     rw [r724, hq6r]
     simp only [List.getD_cons_succ, List.getD_cons_zero, ptr_mul_gen_pow]
     exact congrArg ptr (by simp only [nm]; omega)
-  have hcurS : ReadsAt rd (D.σA fs cert rd A fp outs (.n 724)) D.slices := by
+  have hcurS : ReadsAt rd (D.σA fs cert rd A fp outs (.n 678)) D.slices := by
     have hx := ct_cur hc
     rw [xs] at hx
     have := (readsAt_append.mp hx).2
     rwa [hxsP, ptr_mul_gen_pow, ← e724] at this
   have hsl := ct_sl hc
   obtain ⟨-, -, hrunS, HS⟩ := slices_complete σA_idx (fun s hs ↦ σA_good (mem_vkT_sl hs) (noPin_sl hs))
-    ⟨hpad.2.1, hpad.2.2.1⟩ hslL hcurS hp6
+    hslL hcurS hp6
     (fun z hz ↦ by rw [p8]; exact ClaimLay.getD_load hsl (by omega))
   -- the final check
   obtain ⟨rp', hB⟩ := ct_buf11 hc
@@ -282,40 +282,40 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
       exact exV hB3 (by rw [locPt_length h (by norm_num)]; omega)
     · rw [val3010 h hc]
       exact exV hB4 (by rw [lanesOut_length]; omega)
-  have h706' : ReadsAt rd (D.σA fs cert rd A fp outs (.n 706)) (D.chain 12).1.point := by
+  have h706' : ReadsAt rd (D.σA fs cert rd A fp outs (.n 660)) (D.chain 12).1.point := by
     obtain ⟨-, -, -, -, -, ⟨pp', hpp', hR⟩, -⟩ := hcr
     rw [loadHolds_mul_gen_pow] at hpp'
     rw [h706, loadHolds_unique hpp hpp']
     exact hR
-  have wE6 : D.w fs cert fp outs (vkE + 6) = ptr (fp + cert fn_idx% «verify_keccak» (.n (slP 726 15))) := by
+  have wE6 : D.w fs cert fp outs (vkE + 6) = ptr (fp + cert fn_idx% «verify_keccak» (.n (slP 680 15))) := by
     simp (config := { decide := true }) [w]
-  have hA : (Atom.frameAddr (.n (vkE + 6)) (vRun (slP 726 15) 13)).Holds rd (D.σA fs cert rd A fp outs) := by
+  have hA : (Atom.frameAddr (.n (vkE + 6)) (vRun (slP 680 15) 13)).Holds rd (D.σA fs cert rd A fp outs) := by
     refine frameAddr_of_stateAt (by simp) ?_ (runOf_cells hrunS)
     rw [gE6, wE6]
     have := ct_rL hc
     rw [sF, P_split, hpendP6] at this
     exact stateAt_of_readsAt this
-  have h673' : D.σA fs cert rd A fp outs (.n 673) = D.g.1 := by rw [h673, g, L_snd h]; rfl
-  have h725' : D.σA fs cert rd A fp outs (.n 725) = D.P6.2.1 := by rw [r725, hq6r]; rfl
+  have h673' : D.σA fs cert rd A fp outs (.n 627) = D.g.1 := by rw [h673, g, L_snd h]; rfl
+  have h725' : D.σA fs cert rd A fp outs (.n 679) = D.P6.2.1 := by rw [r725, hq6r]; rfl
   have h169' : D.σA fs cert rd A fp outs (.n 169) = 1 + D.q.1.getD 0 0 := by rw [h169]; rfl
-  have hsp' : ReadsAt rd (D.σA fs cert rd A fp outs (.n 719)) (D.point.drop D.τ) := by rw [h719, p7]; exact hsp
-  have h707a : LoadHolds rd (D.σA fs cert rd A fp outs (.n 718)) 3 (eqEval (D.lps.take D.nm) D.P13.1) := by
+  have hsp' : ReadsAt rd (D.σA fs cert rd A fp outs (.n 673)) (D.point.drop D.τ) := by rw [h719, p7]; exact hsp
+  have h707a : LoadHolds rd (D.σA fs cert rd A fp outs (.n 672)) 3 (eqEval (D.lps.take D.nm) D.P13.1) := by
     rw [h718]; have := ClaimLay.getD_load hrm (k := 3) (by rw [hwsD]; simp); rwa [hwsD] at this
-  have h707b : LoadHolds rd (D.σA fs cert rd A fp outs (.n 718)) 4 (D.e0 * eqEval (D.pts.take D.nm) D.P13.1) := by
+  have h707b : LoadHolds rd (D.σA fs cert rd A fp outs (.n 672)) 4 (D.e0 * eqEval (D.pts.take D.nm) D.P13.1) := by
     rw [h718]; have := ClaimLay.getD_load hrm (k := 4) (by rw [hwsD]; simp); rwa [hwsD] at this
   obtain ⟨e7, e10, e11, HF⟩ := vkFin_complete h σA_idx (fun s hs ↦ σA_good (mem_vkT_fin hs) (noPin_fin hs)) h11
     h673' h725' h169' hsp' hcr h706' (by rw [p8]; exact hsl) hzs (by rw [p4]; exact ct_wts hc) h707a h707b hW hA
   -- the slices' last challenge
   have gc : ∀ x, Stmt.atom x ∈ slChT → Good rd vkSt (D.w fs cert fp outs) (D.σA fs cert rd A fp outs) x :=
     fun x hx ↦ σA_good (mem_vkT_ch hx) (noPin_ch hx)
-  have c0 : D.σA fs cert rd A fp outs (.n (slP 726 15 + 13)) = word 0 0 1 :=
-    gc (.const (.n (slP 726 15 + 13)) _) (by simp [challengeT])
+  have c0 : D.σA fs cert rd A fp outs (.n (slP 680 15 + 13)) = word 0 0 1 :=
+    gc (.const (.n (slP 680 15 + 13)) _) (by simp [challengeT])
   have m1 := mulG (by simp) (by simp)
-    (gc (.mul (.n (slP 726 15 + 13 + 1)) (.n (slP 726 15 + 13)) (.n (slP 726 15 + 1))) (by simp [challengeT]))
-  have a2 : D.σA fs cert rd A fp outs (.n (slP 726 15 + 13 + 2)) = D.σA fs cert rd A fp outs (.n (slP 726 15)) +
-      D.σA fs cert rd A fp outs (.n (slP 726 15 + 13 + 1)) :=
-    gc (.add (.n (slP 726 15 + 13 + 2)) (.n (slP 726 15)) (.n (slP 726 15 + 13 + 1))) (by simp [challengeT])
-  have hch : ChallengeOk (D.σA fs cert rd A fp outs) (.n (slP 726 15)) (.n (slP 726 15 + 1)) (slP 726 15 + 13) :=
+    (gc (.mul (.n (slP 680 15 + 13 + 1)) (.n (slP 680 15 + 13)) (.n (slP 680 15 + 1))) (by simp [challengeT]))
+  have a2 : D.σA fs cert rd A fp outs (.n (slP 680 15 + 13 + 2)) = D.σA fs cert rd A fp outs (.n (slP 680 15)) +
+      D.σA fs cert rd A fp outs (.n (slP 680 15 + 13 + 1)) :=
+    gc (.add (.n (slP 680 15 + 13 + 2)) (.n (slP 680 15)) (.n (slP 680 15 + 13 + 1))) (by simp [challengeT])
+  have hch : ChallengeOk (D.σA fs cert rd A fp outs) (.n (slP 680 15)) (.n (slP 680 15 + 1)) (slP 680 15 + 13) :=
     ⟨c0, m1, a2⟩
   have hcv := Tables.runOf_challenge hrunS hch
   rw [holdsList_append, holdsList_append, holdsList_append]

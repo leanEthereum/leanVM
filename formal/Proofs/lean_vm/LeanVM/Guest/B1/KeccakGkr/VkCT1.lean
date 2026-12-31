@@ -77,11 +77,11 @@ theorem ct_r68 (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
   memL_entry hc.runs (by simp [Lret, Lfr])
 
 theorem ct_r650 (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
-    ReadsAt rd (ptr (fp + cert fn_idx% «verify_keccak» (.n 658))) (cellsList D.S4) :=
+    ReadsAt rd (ptr (fp + cert fn_idx% «verify_keccak» (.n 612))) (cellsList D.S4) :=
   memL_entry hc.runs (by simp [Lret, Lfr])
 
 theorem ct_rL (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
-    ReadsAt rd (ptr (fp + cert fn_idx% «verify_keccak» (.n (slP 726 15)))) (cellsList D.sF.perm) :=
+    ReadsAt rd (ptr (fp + cert fn_idx% «verify_keccak» (.n (slP 680 15)))) (cellsList D.sF.perm) :=
   memL_entry hc.runs (by simp [Lret, Lfr])
 
 /-! ## The callees -/

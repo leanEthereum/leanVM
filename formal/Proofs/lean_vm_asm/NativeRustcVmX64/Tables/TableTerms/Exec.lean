@@ -29,7 +29,7 @@ open NativeRustcVmX64.Transcript NativeRustcVmX64.Tables.Body
 
 @[expose] public section
 
-def slots : Slots := [(264, .rbp), (256, .r15), (635, .r14), (240, .r13), (232, .r12), (224, .rbx)]
+def slots : Slots := [(264, .rbp), (256, .r15), (248, .r14), (240, .r13), (232, .r12), (224, .rbx)]
 
 abbrev tablesL : Label := NativeRustcVmX64.itemLabel .tables
 

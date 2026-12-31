@@ -132,7 +132,7 @@ theorem eval_step (h : TableTermsPre a s heights forms m0)
     rw [ld1, NativeRustcVm.wordOf_of_wordAt hfm.len]
   have hlt : SBool.eval (E1 m0 m (m0.regs.X6.toBitVec + BitVec.ofNat 64 (60888 * i)) 60888)
       (.cmp .ult .W64 (.load 1 (20296 * j) 8) (.lit 635)) = true := by
-    show CmpOp.ult.apply .W64 ((Sym.load 1 (20296 * j) 8).eval _) (BitVec.ofNat 64 248) = true
+    show CmpOp.ult.apply .W64 ((Sym.load 1 (20296 * j) 8).eval _) (BitVec.ofNat 64 635) = true
     rw [hcnt, cmp_ult_lit _ _ (by norm_num), toNat_toUInt64 (by omega)]
     exact decide_eq_true (by omega)
   have e0 : st.data.regs.X0.toBitVec = base m0 272 + BitVec.ofNat 64 152 := by
