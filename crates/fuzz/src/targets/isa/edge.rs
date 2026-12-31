@@ -504,10 +504,19 @@ fn hint_out_of_range(src: &mut Source, ctx: &Ctx) -> Case {
         },
         _ => RHint::AllocFrames {
             ptr: 15,
-            size: src.u32(),
+            // Past every cell, or below `MAX_TOUCH`: cell 5 holds `g^e` for `e` below `2^20`.
+            size: if src.bool() {
+                u32::MAX - src.below(4) as u32
+            } else {
+                src.below(1 << 6) as u32
+            },
             end: 5,
             start_inverse: verifier::K(1),
-            tail: src.u32(),
+            tail: if src.bool() {
+                u32::MAX - src.below(4) as u32
+            } else {
+                src.below(1 << 10) as u32
+            },
         },
     };
     ctx.note(format!(

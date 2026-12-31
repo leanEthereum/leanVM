@@ -36,6 +36,10 @@ pub static TARGETS: &[&Target] = &[
     },
 ];
 
+/// The highest cell a generated program touches, short of an operand past every cell: the executor's memory image is
+/// dense, 32 bytes a cell up to the highest touched, so this keeps a case within a few GiB.
+pub const MAX_TOUCH: u32 = 1 << 26;
+
 /// Cells `main` may use: static frames start here.
 pub const STATIC_BASE: u32 = 1 << 12;
 
@@ -108,7 +112,7 @@ fn mutate(src: &mut Source, case: &mut Case) {
     let len = c.prog.len();
     let bump = |x: u32, src: &mut Source| match src.below(3) {
         0 => x.wrapping_add(1),
-        1 => x ^ 1 << src.below(32),
+        1 => x ^ 1 << src.below(MAX_TOUCH.ilog2() as usize),
         _ => src.below(64) as u32,
     };
     match src.below(4) {

@@ -82,7 +82,8 @@ fn build(src: &mut Source, ctx: &Ctx) -> (Case, bool) {
             main.step(src, &mut prog);
         }
     }
-    let alike = !notes.iter().any(|n| n.starts_with("unlike"));
+    // A nested loop's own iterations may be unlike: its notes are not kept.
+    let alike = !nested && !notes.iter().any(|n| n.starts_with("unlike"));
     for n in notes {
         ctx.note(n);
     }
@@ -350,7 +351,7 @@ pub fn one_loop(
         shared(src, prog, &mut body, notes);
     }
     // A buffer whose size each iteration pops: one iteration's may differ, which makes it unlike the others.
-    if !in_fn && src.chance(1, 4) {
+    if !in_fn && n < 10_000 && src.chance(1, 4) {
         let size = src.range(1, 40) as u32;
         let odd = src.bool().then(|| (src.below(n), src.range(1, 40) as u32));
         if odd.is_some() {
@@ -382,7 +383,9 @@ pub fn one_loop(
         if body.full() {
             break;
         }
-        if funcs > 0 && src.chance(1, 8) {
+        // A call allocates its frame, and the nested loop's, per iteration: not in a long loop, whose memory would
+        // pass `MAX_TOUCH`.
+        if funcs > 0 && n < 1000 && src.chance(1, 8) {
             let f = src.below(funcs);
             body.call(src, prog, f, None);
         } else {
@@ -400,7 +403,8 @@ pub fn one_loop(
         let f = body.fresh(1);
         body.op(Op::Deref { o1: prev, o2, o3: f });
         body.linked.push(f);
-        notes.push("loop reads behind".into());
+        // Another segment's cells: a segment gives up there.
+        notes.push("unlike: reads behind".into());
     }
     // To the extra path, and back.
     let to_extra = body.fresh(1);

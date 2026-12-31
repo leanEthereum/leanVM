@@ -2,63 +2,110 @@
 //! proves the edited stack as if it were honest (`lean_vm_core::cpu::tamper`), in the base tier, which holds the hook.
 //! The edit reaches the constraints a transcript forgery does not: the tables' row relations, the bus, the counts.
 //!
-//! A proof of an edited live row, memory word, count or Keccak state that verifies is a finding to triage (High),
-//! unless the word is free in the relation, which is only noted: a padding row, a cell no access touches, a hint read
-//! only under a condition. The prover may refuse or panic: a malicious prover owes nothing.
+//! A word some valid witness may hold anything in is never edited ([`free`] gives the reason, which a case notes when
+//! every word it draws is free). So a proof of an edited witness that verifies is a hole (High, to triage). The prover
+//! may refuse or panic: a malicious prover owes nothing.
 
 use super::draw;
+use crate::source::Rng;
 use crate::{Ctx, Finding, Outcome, Source, catch};
 use dispatch::{__with_tier, Tier};
 use lean_vm_core::cpu::tamper;
 use primitives::field::F64;
 use std::cell::RefCell;
 use std::rc::Rc;
+use verifier::keccak::{FLAG_SLOT, PART_A_SLOT, PART_B_SLOT};
 use verifier::layout::{
-    GLOBAL_COLUMN_BASES, KECCAK_FILL_A_COL, KECCAK_FILL_B_COL, KECCAK_FILL_COL, KECCAK_PART_A_COL, KECCAK_PART_B_COL,
-    MEMORY_2, MEMORY_FINAL_COUNTERS, N_TABLES, NUM_GLOBAL_COLUMNS, OP_JUMP, OP_KECCAK, TABLE_WIDTHS,
+    GLOBAL_COLUMN_BASES, KECCAK_CNT, KECCAK_FILL_A_COL, KECCAK_FILL_B_COL, KECCAK_FLAG_PLACE, KECCAK_FLAG_STATE,
+    KECCAK_READ_CELLS, KECCAK_STATE_CELLS, MEMORY_2, MEMORY_FINAL_COUNTERS, N_TABLES, NUM_GLOBAL_COLUMNS, OP_JUMP,
+    OP_KECCAK, QKECCAK, TABLE_WIDTHS, placed_cells,
 };
 
-/// `JUMP`'s condition and its inverse hint `w`, local columns: `w` is free where the condition is zero.
+/// `JUMP`'s condition and its inverse hint `w`, local columns.
 const JUMP_COND: usize = 5;
 const JUMP_W: usize = 12;
+/// The placed writes, flags `KECCAK_FLAG_PLACE + c` of `F` for `place = 2c`.
+const PLACES: usize = 8;
 
-/// Whether the word at `row` of `column` may take any value in a valid witness: a `KECCAK` row's partial fills, which
-/// only a placed write reads, and `JUMP`'s inverse hint where the condition is zero.
-fn conditionally_free(column: usize, row: usize, stack: &[F64], windows: &[Option<(usize, usize)>]) -> bool {
-    match table_of(column) {
-        Some((OP_KECCAK, local)) => [
-            KECCAK_PART_B_COL,
-            KECCAK_PART_A_COL,
-            KECCAK_FILL_COL,
-            KECCAK_FILL_B_COL,
-            KECCAK_FILL_A_COL,
-        ]
-        .contains(&local),
-        Some((OP_JUMP, JUMP_W)) => {
-            windows[GLOBAL_COLUMN_BASES[OP_JUMP] + JUMP_COND].is_some_and(|(cond, _)| stack[cond + row] == F64(0))
-        }
-        _ => false,
-    }
-}
-
-/// Where an edit landed: its global column, the table and local column it belongs to, its row, and its words.
-#[derive(Clone)]
-struct Edit {
-    column: usize,
-    table: Option<(usize, usize)>,
-    row: usize,
-    /// The word may take any value: a padding row, a memory cell no access touches (its final count `g^0`, so its
-    /// seed and its final pull cancel whatever it holds), or a conditionally free column.
-    free: bool,
-    before: u64,
-    after: u64,
-}
-
+/// The table and local column of a global column.
 fn table_of(column: usize) -> Option<(usize, usize)> {
     (0..N_TABLES).find_map(|t| {
         let local = column.checked_sub(GLOBAL_COLUMN_BASES[t])?;
         (local < TABLE_WIDTHS[t]).then_some((t, local))
     })
+}
+
+/// Why word `row` of `column` may hold anything in a valid witness, if it may: the stack, the columns' windows into it
+/// and each table's rows give the row's other words.
+fn free(
+    column: usize,
+    row: usize,
+    stack: &[F64],
+    windows: &[Option<(usize, usize)>],
+    rows: &[usize],
+) -> Option<&'static str> {
+    let word = |column: usize, row: usize| windows[column].map(|(offset, _)| stack[offset + row].0);
+    if let Some((t, _)) = table_of(column)
+        && row >= rows[t]
+    {
+        return Some("a padding row");
+    }
+    // A memory cell no access touches ends at count `g^0`: its seed and its final pull carry the same value and
+    // cancel. Cells 0 and 1 hold the public input, which two boundary reads bind.
+    if column <= MEMORY_2 && row >= 2 && word(MEMORY_FINAL_COUNTERS, row) == Some(1) {
+        return Some("a memory cell no access touches");
+    }
+    // The KECCAK row's flag word, from its slot of q_keccak, and whether the row writes under `state` or a placed
+    // write of three cells.
+    let steps = windows[GLOBAL_COLUMN_BASES[OP_KECCAK] + KECCAK_FILL_A_COL].map_or(0, |(_, v)| 1 << v);
+    let flags = |row: usize| word(QKECCAK, FLAG_SLOT * steps + row).unwrap_or(u64::MAX);
+    let placed = |f: u64| f >> KECCAK_FLAG_PLACE & ((1 << PLACES) - 1);
+    let state = |f: u64| f >> KECCAK_FLAG_STATE & 1 == 1;
+    let three = |f: u64| (0..PLACES).any(|c| placed(f) >> c & 1 == 1 && placed_cells(2 * c) == 3);
+    match table_of(column) {
+        // A placed write's fills, which no other mode reads.
+        Some((OP_KECCAK, KECCAK_FILL_B_COL | KECCAK_FILL_A_COL)) if placed(flags(row)) == 0 => {
+            Some("a fill of a KECCAK row with no placed write")
+        }
+        // The count of a cell the row does not write, whose push and pull then cancel.
+        Some((OP_KECCAK, local))
+            if (2..KECCAK_STATE_CELLS).contains(&(local.wrapping_sub(KECCAK_CNT + KECCAK_READ_CELLS))) =>
+        {
+            let cell = local - KECCAK_CNT - KECCAK_READ_CELLS;
+            let f = flags(row);
+            (!state(f) && (cell > 2 || !three(f))).then_some("the count of a cell a KECCAK row does not write")
+        }
+        Some((OP_JUMP, JUMP_W)) if word(GLOBAL_COLUMN_BASES[OP_JUMP] + JUMP_COND, row) == Some(0) => {
+            Some("the inverse hint of a false JUMP condition")
+        }
+        None if column == QKECCAK && steps > 0 => {
+            let (slot, row) = (row / steps, row % steps);
+            if (slot == PART_B_SLOT || slot == PART_A_SLOT) && placed(flags(row)) == 0 {
+                Some("a partial fill of a KECCAK row with no placed write")
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
+}
+
+/// An edit: its global column, the table and local column it belongs to, its row, and its words.
+#[derive(Clone)]
+struct Edit {
+    column: usize,
+    table: Option<(usize, usize)>,
+    row: usize,
+    before: u64,
+    after: u64,
+}
+
+fn what(e: &Edit) -> String {
+    match e.table {
+        Some((t, c)) => format!("table {t} column {c}"),
+        None if e.column < NUM_GLOBAL_COLUMNS => format!("global column {}", e.column),
+        None => format!("column {}", e.column),
+    }
 }
 
 pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
@@ -69,53 +116,59 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         return Ok(());
     };
     // The draws the edit makes once it sees the witness, taken now.
-    let picks: Vec<u64> = (0..8).map(|_| src.u64()).collect();
-    let (value, twice) = (src.below(5), src.chance(1, 4));
-    let edits: Rc<RefCell<Vec<Edit>>> = Rc::default();
+    let mut rng = Rng::new(src.u64());
+    let (value, twice, live) = (src.below(5), src.chance(1, 4), src.chance(3, 4));
+    let edits: Rc<RefCell<(Vec<Edit>, Option<&'static str>)>> = Rc::default();
     let record = edits.clone();
     tamper::arm(Box::new(move |stack, windows, rows| {
         let placed: Vec<usize> = (0..windows.len()).filter(|&c| windows[c].is_some()).collect();
-        let column = placed[picks[0] as usize % placed.len()];
-        let (_, variables) = windows[column].unwrap();
-        // Live rows half the time where the table has some.
-        let table = table_of(column);
-        let live_rows = table.map_or(1 << variables, |(t, _)| rows[t].min(1 << variables));
-        let row = if live_rows > 0 && picks[1].is_multiple_of(2) {
-            picks[2] as usize % live_rows
-        } else {
-            picks[2] as usize % (1 << variables)
+        let draw = |rng: &mut Rng| {
+            let column = placed[rng.below(placed.len() as u64) as usize];
+            let size = 1 << windows[column].unwrap().1;
+            // Mostly a row the run executed, where the table has some.
+            let rows = table_of(column).map_or(size, |(t, _)| rows[t].min(size));
+            let row = rng.below(if live && rows > 0 { rows } else { size } as u64) as usize;
+            (column, row)
         };
-        let mut edit_at = |column: usize, row: usize, pick: u64| {
-            let (offset, _) = windows[column].unwrap();
+        // A word that matters, a few tries, else the reason the last was free.
+        let Some((column, row)) = (0..16).map(|_| draw(&mut rng)).find(|&(c, r)| {
+            let reason = free(c, r, stack, windows, rows);
+            record.borrow_mut().1 = reason;
+            reason.is_none()
+        }) else {
+            return;
+        };
+        // A second word of the same row, in another column of the table, if it matters too.
+        let second = table_of(column).map(|(t, _)| GLOBAL_COLUMN_BASES[t] + rng.below(TABLE_WIDTHS[t] as u64) as usize);
+        let second = second.filter(|&other| {
+            twice
+                && other != column
+                && windows[other].is_some_and(|(_, v)| row < 1 << v)
+                && free(other, row, stack, windows, rows).is_none()
+        });
+        let mut edit_at = |column: usize, row: usize, rng: &mut Rng| {
+            let (offset, variables) = windows[column].unwrap();
             let before = stack[offset + row].0;
             let after = match value {
-                0 => before ^ (1 << (pick % 64)),
+                0 => before ^ (1 << rng.below(64)),
                 1 => 0,
                 2 => 1,
-                3 => stack[offset + (pick as usize % (1 << windows[column].unwrap().1))].0,
-                _ => pick,
+                3 => stack[offset + rng.below(1 << variables) as usize].0,
+                _ => rng.next_u64(),
             };
             stack[offset + row] = F64(after);
-            let live = table_of(column).is_none_or(|(t, _)| row < rows[t]);
-            let untouched = column <= MEMORY_2
-                && windows[MEMORY_FINAL_COUNTERS].is_some_and(|(counts, _)| stack[counts + row] == F64(1));
-            let free = !live || untouched || conditionally_free(column, row, stack, windows);
-            record.borrow_mut().push(Edit {
+            let table = table_of(column);
+            record.borrow_mut().0.push(Edit {
                 column,
-                table: table_of(column),
+                table,
                 row,
-                free,
                 before,
                 after,
             });
         };
-        edit_at(column, row, picks[3]);
-        if twice && let Some((t, _)) = table {
-            // A second word of the same row, in another column of the table.
-            let other = GLOBAL_COLUMN_BASES[t] + picks[4] as usize % TABLE_WIDTHS[t];
-            if windows[other].is_some_and(|(_, v)| row < 1 << v) {
-                edit_at(other, row, picks[5]);
-            }
+        edit_at(column, row, &mut rng);
+        if let Some(other) = second {
+            edit_at(other, row, &mut rng);
         }
     }));
     let proved = catch(|| {
@@ -129,16 +182,14 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         })
     });
     tamper::disarm();
-    let edits = edits.borrow().clone();
-    if edits.is_empty() || edits.iter().all(|e| e.before == e.after) {
-        ctx.note("edit left the witness as it was");
+    let (edits, reason) = edits.borrow().clone();
+    if edits.iter().all(|e| e.before == e.after) {
+        ctx.note(match (edits.is_empty(), reason) {
+            (true, Some(reason)) => format!("every word drawn free: {reason}"),
+            _ => "edit left the witness as it was".into(),
+        });
         return Ok(());
     }
-    let what = |e: &Edit| match e.table {
-        Some((t, c)) => format!("table {t} column {c}"),
-        None if e.column < NUM_GLOBAL_COLUMNS => format!("global column {}", e.column),
-        None => format!("column {}", e.column),
-    };
     let first = what(&edits[0]);
     let proof = match proved {
         Ok(Ok((proof, _))) => proof,
@@ -168,7 +219,6 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     crate::mutate_proof::agree(&verdict, &replay, &context)?;
     match verdict {
         Err(error) => ctx.note(format!("edited {first} rejected {error:?}")),
-        Ok(_) if edits.iter().all(|e| e.free) => ctx.note(format!("edited free word of {first} accepted")),
         Ok(_) => {
             return Err(Finding::high(
                 format!("witness tamper: an edited {first} verifies"),

@@ -1159,7 +1159,8 @@ fn read_masks(flags: KeccakFlags) -> [u128; verifier::layout::KECCAK_READ_CELLS]
 /// A random instruction, never run: any operands, valid flags.
 pub fn garbage(src: &mut Source) -> Op {
     let o = |src: &mut Source| match src.below(4) {
-        0 => src.u32(),
+        // Below `MAX_TOUCH`, or past every cell, which faults before it allocates.
+        0 => src.below(super::MAX_TOUCH as usize) as u32,
         1 => u32::MAX - src.below(16) as u32,
         _ => src.below(64) as u32,
     };
