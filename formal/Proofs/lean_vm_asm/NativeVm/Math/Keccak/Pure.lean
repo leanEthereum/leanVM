@@ -3,7 +3,7 @@ module
 public import NativeVm.Equiv.KeccakPure
 
 /-!
-# Phase 6's arithmetic as sums
+# The arithmetic of `KECCAK`'s validity as sums
 
 The model's sums of `E` elements (`sumE`, `dot`, the masked sums) as `Finset` sums over an index
 range of their elements' values (`EW.toE`), the form the code's sums compute.

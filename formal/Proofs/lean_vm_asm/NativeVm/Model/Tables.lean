@@ -3,7 +3,7 @@ module
 public import NativeVm.Model.Bus
 
 /-!
-# Phase 4: the table sumcheck
+# The table sumcheck
 
 Models `tablePhase`, `tableSumcheck`, `tableWeights`, `tableTerms` and `tableColumnClaims`
 (`Spec/Verifier/Bus.lean`, `Spec/Verifier/Lib.lean`, `tables.rs`).
@@ -12,7 +12,7 @@ Models `tablePhase`, `tableSumcheck`, `tableWeights`, `tableTerms` and `tableCol
 trees, a plain sumcheck of degree
 four over the tallest table's log-height (its challenges reversed the point), then every table's
 row of evaluations, in opcode order. **Returns** each table's point (the point's first
-log-height coordinates) and evaluations, `Array (Array EW × Array EW)`. Phase 6 uses `KECCAK`'s
+log-height coordinates) and evaluations, `Array (Array EW × Array EW)`. `keccakPhase` uses `KECCAK`'s
 virtual evaluations directly; `tableColumnClaims` turns the rest into column claims on the stack.
 -/
 
@@ -59,7 +59,7 @@ def tableSumcheck (heights : Array Nat) (busForms : Array (Array FormW))
   require (final == claim)
   pure evaluations
 
-/-- **Phase 4** (`tablePhase`). -/
+/-- **The table sumcheck** (`tablePhase`). -/
 def tablePhase (layout : LayoutW) (bus : BusResultW) : VM (Array (Array EW × Array EW)) := do
   let xi ← sampleChallenge
   let formPowers := powers xi nTrees

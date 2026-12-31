@@ -71,16 +71,6 @@ theorem steps_noPin : vkStepsT.all (fun s ↦ !pinB s) = true := by decide +kern
 theorem noPin_steps {s : Stmt} (hs : s ∈ vkStepsT) : pinB s = false := by
   simpa using List.all_eq_true.mp steps_noPin s hs
 
-theorem mem_stepS {s : ℕ} (h1 : 1 ≤ s) (hs : s < 12) {st : Stmt} (h : st ∈ stepS s) : st ∈ vkStepsT := by
-  rw [vkStepsT_eq]
-  interval_cases s <;>
-    repeat (first | exact List.mem_append_right _ h | apply List.mem_append_left)
-
-theorem mem_stepT0 {st : Stmt} (h : st ∈ stepT0) : st ∈ vkStepsT := by
-  rw [vkStepsT_eq]
-  iterate 11 apply List.mem_append_left
-  exact h
-
 theorem getD_take_lt {l : List ℕ} {n k : ℕ} (h : k < n) : (l.take n).getD k 0 = l.getD k 0 := by
   simp only [List.getD_eq_getElem?_getD, List.getElem?_take, h, ↓reduceIte]
 
@@ -226,7 +216,7 @@ theorem u_step0 (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     have hm : st ∈ vkStepsT := mem_stepT0 (by
       rw [stepT0_split]; exact List.mem_append_right _ (List.mem_append_right _ hst))
     exact σA_good (mem_vkT_steps hm) (noPin_steps hm)
-  obtain ⟨t1, t3, t5, -⟩ := tail0_complete (by have := step_nums0.2.2; omega) gT h11 (by omega)
+  obtain ⟨t1, t3, t5, -⟩ := tail0_complete (by have := step0I_le; omega) gT h11 (by omega)
   exact ⟨hio, t1, t3, t5⟩
 
 /-- **Step `s ≥ 1`'s values**, on the pointers to its claims' records. -/
@@ -238,11 +228,11 @@ theorem u_stepK (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     D.σA fs cert rd A fp outs (.n (stepTI s (stepB s) + 1)) = 0 ∧
     D.σA fs cert rd A fp outs (.n (stepTI s (stepB s) + 3)) = gen ^ (D.τ - 3) ∧
     D.σA fs cert rd A fp outs (.n (stepTI s (stepB s) + 5)) =
-      D.σA fs cert rd A fp outs (.n (stepArgs s).2.2.1) * gen ^ 22 ∧
+      D.σA fs cert rd A fp outs (.n (claimV (s - 1))) * gen ^ 22 ∧
     D.σA fs cert rd A fp outs (.n (stepTI s (stepB s) + 7)) =
-      D.σA fs cert rd A fp outs (.n (stepArgs s).2.2.2) * gen ^ 22 := by
+      D.σA fs cert rd A fp outs (.n (claimV s)) * gen ^ 22 := by
   obtain ⟨h11, -⟩ := u_head h hc
-  obtain ⟨-, -, hcb, hpn, -⟩ := step_nums s h1 hs
+  obtain ⟨-, -, hcb, hpn⟩ := step_nums s h1 hs
   obtain ⟨hio, h0, h1', h3, h5, h7, -⟩ := step_complete h1 hs hcb hpn σA_idx
     (fun st hst ↦ σA_good (mem_vkT_steps (mem_stepS h1 hs hst)) (noPin_steps (mem_stepS h1 hs hst)))
     h.1 h11 (step_rec h hc hl h1 hs)
@@ -252,23 +242,19 @@ theorem u_stepK (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
 theorem u_chain (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     (hl : Main.MemL rd (Kid.lins (D.kidsAt fs cert A fp fps outs dems))) :
     ∀ s, 1 ≤ s → s < 12 →
-      D.σA fs cert rd A fp outs (.n (stepArgs s).2.2.1) =
+      D.σA fs cert rd A fp outs (.n (claimV (s - 1))) =
         D.σA fs cert rd A fp outs (.n 92) * gen ^ (22 * (s - 1)) ∧
-      D.σA fs cert rd A fp outs (.n (stepArgs s).2.2.2) = D.σA fs cert rd A fp outs (.n 92) * gen ^ (22 * s)
+      D.σA fs cert rd A fp outs (.n (claimV s)) = D.σA fs cert rd A fp outs (.n 92) * gen ^ (22 * s)
   | 0, h1, _ => absurd h1 (by norm_num)
   | 1, _, _ => by
-    obtain ⟨e92, e262, -⟩ := step_nums0
     obtain ⟨-, -, -, t5⟩ := u_step0 h hc
-    refine ⟨by rw [e92]; simp, ?_⟩
-    rw [e262]
-    exact t5
+    exact ⟨by simp [claimV], t5⟩
   | k + 2, h1, hs => by
-    obtain ⟨-, -, -, -, hnext⟩ := step_nums (k + 1) (by omega) (by omega)
-    obtain ⟨ecb, epn⟩ := hnext (by omega)
     obtain ⟨-, IH⟩ := u_chain h hc hl (k + 1) (by omega) (by omega)
     obtain ⟨-, -, -, -, -, h7⟩ := u_stepK h hc hl (s := k + 1) (by omega) (by omega)
-    refine ⟨by rw [ecb, IH, show k + 2 - 1 = k + 1 by omega], ?_⟩
-    rw [epn, h7, IH, mul_assoc, ← pow_add, show 22 * (k + 1) + 22 = 22 * (k + 2) by ring]
+    refine ⟨IH, ?_⟩
+    rw [show claimV (k + 2) = stepTI (k + 1) (stepB (k + 1)) + 7 from rfl, h7, IH, mul_assoc, ← pow_add,
+      show 22 * (k + 1) + 22 = 22 * (k + 2) by ring]
 
 end VkData
 

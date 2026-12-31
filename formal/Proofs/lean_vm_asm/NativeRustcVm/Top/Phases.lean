@@ -11,8 +11,8 @@ public import NativeRustcVm.Sumcheck.RoundPoly
 # What `verify_execution`'s phases return, for the contracts of the next ones
 
 `Gives m P`: every run of `m` that succeeds returns a value satisfying `P` (`Gives.bind`,
-`Gives.foldlM`). Phase 1's layout holds the bytecode, its stack's log-size and memory column `0`'s
-variable count are at most `30`, and it reads no root (`readAnnouncedSizes_some`); phase 2's
+`Gives.foldlM`). The announced layout holds the bytecode, its stack's log-size and memory column `0`'s
+variable count are at most `30`, and it reads no root (`readAnnouncedSizes_some`); the stack's
 commitment adds one root (`commitStack_roots`), ring switching none (`ringSwitch_roots`). The bus
 returns five claims (`verifyBusBalance_claims`);
 the table sumcheck six tables' points and evaluations, table `t`'s evaluations `widths[t]` long at
@@ -80,9 +80,9 @@ macro "gives" : tactic => `(tactic| repeat' (first
 theorem readScalars_gives (n : Nat) : Gives (readScalars n) (·.size = n) :=
   ⟨fun _ _ _ h ↦ NativeRustcVm.Sumcheck.readScalars_size h⟩
 
-/-! ## Phases 1, 2 and 7: the layout and the roots -/
+/-! ## The layout and the roots -/
 
-/-- **Phase 1's layout**: the bytecode's log-size and memory column `0`'s variable count at most
+/-- **The announced layout**: the bytecode's log-size and memory column `0`'s variable count at most
 `30`, the stack's log-size at most `32`, no root read. -/
 theorem readAnnouncedSizes_some {n : Nat} {s s' : TState} {L : LayoutW} {rate : Nat}
     (h : (readAnnouncedSizes n).run s = some ((L, rate), s')) :
@@ -142,7 +142,7 @@ theorem readAnnouncedSizes_keccakHeight {n : Nat} {s s' : TState} {L : LayoutW} 
     exact Nat.le_max_right _ _
   · cases h
 
-/-- **Phase 2's commitment** reads one root. -/
+/-- **The stack's commitment** reads one root. -/
 theorem commitStack_roots (logN lanes rate : Nat) : GrowsRoots 1 (commitStack logN lanes rate) := by
   unfold commitStack
   refine (GrowsRoots.bind (b := 1) (KeepsRoots.liftOpt _).grows fun config ↦ ?_).mono (by omega)
@@ -154,7 +154,7 @@ theorem commitStack_roots (logN lanes rate : Nat) : GrowsRoots 1 (commitStack lo
 theorem ringSwitch_roots (s : Array EW) : KeepsRoots (ringSwitch s) := by
   unfold ringSwitch; keeps
 
-/-! ## Phase 3: the claims' count -/
+/-! ## The bus: the claims' count -/
 
 /-- **The bus** returns five claims. -/
 theorem verifyBusBalance_claims (L : LayoutW) (P : Vector UInt64 4) :
@@ -165,7 +165,7 @@ theorem verifyBusBalance_claims (L : LayoutW) (P : Vector UInt64 4) :
   gives
   simp [hmem]
 
-/-! ## Phase 4: the tables' evaluations -/
+/-! ## The table sumcheck: the tables' evaluations -/
 
 theorem sumcheck_size (claim : EW) (count : Nat) (eqs : Array (Option EW)) :
     Gives (sumcheck claim count eqs) (fun p ↦ p.1.size = eqs.size) := by
@@ -244,7 +244,7 @@ theorem tableSumcheck_shape (heights : Array Nat) (forms : Array (Array FormW))
   rw [Array.foldl_toList] at hle
   omega
 
-/-- **Phase 4's evaluations**: six tables, table `t`'s `widths[t]` evaluations at its point's
+/-- **The table sumcheck's evaluations**: six tables, table `t`'s `widths[t]` evaluations at its point's
 first `heights[t]` coordinates. -/
 theorem tablePhase_shape {L : LayoutW} {bus : BusResultW} (hh : L.tableLogHeights.size = 6)
     (hf : bus.forms.size = 6) {s s' : TState} {ev : Array (Array EW × Array EW)}

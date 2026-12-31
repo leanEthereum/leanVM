@@ -3,7 +3,7 @@ module
 public import NativeVm.Model.RingSwitch
 
 /-!
-# Phase 7b: the stacked opening
+# The stacked opening
 
 Models `verifyStackedOpening`, `verifyWhir` and `whirLevels` (`Spec/Verifier/Whir.lean`,
 `lib.rs`, `whir.rs`), with `sampleQueries`, `extRow`, `subspaceRoots`, `subspaceAt`, `novelBasis`,
@@ -227,7 +227,7 @@ def verifyWhir (logN logInvRate : Nat) (target : EW) (basis : BasisW) : VM Unit 
   let config ← liftOpt (Whir.ladder logN logInvRate)
   whirLevels logN ((config.head?.map (·.fold)).getD 0) basis 0 config ⟨target, #[], #[]⟩
 
-/-- **Phase 7b** (`verifyStackedOpening`): at most `maxStackedClaims` claims, batched by the
+/-- **The stacked opening** (`verifyStackedOpening`): at most `maxStackedClaims` claims, batched by the
 powers of one challenge into one opening. -/
 def verifyStackedOpening (stackLog logInvRate : Nat) (claims : Array StackClaimW) : VM Unit := do
   require (claims.size ≤ maxStackedClaims)

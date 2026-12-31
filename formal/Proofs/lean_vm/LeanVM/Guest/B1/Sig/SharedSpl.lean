@@ -17,11 +17,11 @@ import Mathlib.Tactic.NormNum
 # What `sp_layer` reads off its names
 
 In a layer's call (a valuation `ρl` of `LName`): chain `i`'s digit is the arm its dispatch takes
-(`spDigit`), and chain `i`'s value is the signature's: its hinted start, or at its top digit, which the call does not walk, the end the key reads
-in its stream (`spChainValue`). The counter's four bytes are its word's (`spCounterBytes`).
+(`spDigit`), and chain `i`'s value is the signature's: its hinted start, or at its top digit, which the
+call does not walk, the end the key reads in its stream (`spChainValue`). The counter's four bytes are its word's (`spCounterBytes`).
 
 The call's words `c0` and `t` spell `P ‖ ADRS` (`SpCells`), so the encoding's, the key's and each chain
-step's prefixes are the scheme's (`sl_preE`, `sl_prePk`, `SpCells.pre_chain`).
+step's prefixes are the scheme's (`sl_preE`, `sl_prePk`, `SpCells.row_chain`).
 -/
 
 namespace LeanVM.Guest.B1.Sig

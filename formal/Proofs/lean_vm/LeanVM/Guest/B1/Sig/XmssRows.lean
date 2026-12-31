@@ -101,7 +101,7 @@ theorem nodeAddr_eval {ρ : XName → E} {e : ℕ} (he : e < 2 ^ 32)
       2 ^ 16 * (e / 2 ^ (8 * 2) % 256) + 2 ^ 24 * (e / 2 ^ (8 * 3) % 256) = e := by omega
   have := nodeAddr_word (b := fun u ↦ e / 2 ^ (8 * u) % 256) hb hw h8
     (q := fun u ↦ ρ (.q (4 * u * (u - 1) + (8 * w + s) - 1)))
-    fun u hu1 hu2 ↦ by rw [hq u (by omega) hu2 (8 * w + s) (by omega) (by omega), adrsW_zero]
+    fun u hu1 hu2 ↦ by rw [hq u (by omega) hu2 (8 * w + s) (by omega) (by omega)]
   rw [hidx] at this
   rw [xNodeAddr, eval_foldl fun u ↦ .v (.q (4 * u * (u - 1) + (8 * w + s) - 1)), sum_map_range',
     show w + 1 + (4 - (w + 1)) = 4 by omega]
@@ -146,8 +146,8 @@ theorem kp_eval (c : XmssWords ρ h rn e) : xKp.eval ρ = wordN (kpNum e) := by
   rw [mul_comm _ (gen ^ 8)]
 
 /-- **A chain step's word `1`**: `P`'s last four bytes, layer, tree and type `0`, the key pair. -/
-theorem tc_eval (c : XmssWords ρ h rn e) : xTc.eval ρ = wordN (tNum (h.p 4) 0 e) := by
-  rw [← tNum_word c.p4_lt e]
+theorem tc_eval (c : XmssWords ρ h rn e) : xTc.eval ρ = eOfNat192 (addrWord1 (h.p 4) 0 0 0 e) := by
+  rw [← tc_word c.p4_lt e]
   simp only [xTc, xh, xPow, yT, y2T, kn, Tm.eval, c.byte_eval (k := 3) (by norm_num),
     c.byte_eval (k := 2) (by norm_num), c.kp_eval, show ρ (.h 4) = word (h.p 4) 0 from c.words.p 4 (by decide),
     word_two_pow_eq_gen (s := 48) (by norm_num), word_two_pow_eq_gen (s := 8) (by norm_num)]
@@ -155,33 +155,40 @@ theorem tc_eval (c : XmssWords ρ h rn e) : xTc.eval ρ = wordN (tNum (h.p 4) 0 
   ring
 
 /-- **The one-time key's word `1`**: the type `1`. -/
-theorem tpk_eval (c : XmssWords ρ h rn e) : xTpk.eval ρ = wordN (tNum (h.p 4) 1 e) := by
-  have ht : (cn (guest_const% LX_LEAF_TYPE) : Tm XName).eval ρ = wordN (2 ^ 104 * 1) :=
+theorem tpk_eval (c : XmssWords ρ h rn e) : xTpk.eval ρ = eOfNat192 (addrWord1 (h.p 4) 0 0 1 e) := by
+  have ht : (cn (guest_const% LX_LEAF_TYPE) : Tm XName).eval ρ = wordN (1 * 2 ^ 104) :=
     congrArg wordN (by norm_num)
-  rw [xTpk, Tm.eval, c.tc_eval, ht, tNum_add_type c.p4_lt (by norm_num)]
+  rw [xTpk, Tm.eval, c.tc_eval, ht, addType c.p4_lt (by norm_num) (by norm_num)]
 
 /-- **The nodes' word `1`**: the type `2`, the key pair `0`. -/
-theorem tt_eval (c : XmssWords ρ h rn e) : xTt.eval ρ = wordN (tNum (h.p 4) 2 0) := by
-  have ht : (cn (guest_const% LX_NODE_TYPE) : Tm XName).eval ρ = wordN (2 ^ 104 * 2) :=
+theorem tt_eval (c : XmssWords ρ h rn e) : xTt.eval ρ = eOfNat192 (addrWord1 (h.p 4) 0 0 2 0) := by
+  have ht : (cn (guest_const% LX_NODE_TYPE) : Tm XName).eval ρ = wordN (2 * 2 ^ 104) :=
     congrArg wordN (by norm_num)
-  have h4 : (xh 4).eval ρ = word (h.p 4) 0 := c.words.p 4 (by decide)
-  rw [xTt, Tm.eval, h4, ht, tNum_zero c.p4_lt (by norm_num)]
+  have h4 : (xh 4).eval ρ = eOfNat192 (addrWord1 (h.p 4) 0 0 0 0) := by
+    rw [addrWord1_zero, ← word_eq0 (by have := c.p4_lt; omega)]
+    exact c.words.p 4 (by decide)
+  rw [xTt, Tm.eval, h4, ht, addType c.p4_lt (by norm_num) (by norm_num)]
+
+private theorem word1_holds (c : XmssWords ρ h rn e) {ty : ℕ} (hty : ty < 256) (key : ℕ) :
+    WordHolds 18 (eOfNat192 (addrWord1 (h.p 4) 0 0 ty key)) :=
+  (addrWord1_bytes c.p4_lt (by norm_num) (by norm_num) hty key).1
 
 theorem tc_holds (c : XmssWords ρ h rn e) : WordHolds 18 (xTc.eval ρ) :=
-  c.tc_eval ▸ tNum_holds c.p4_lt (by norm_num) e
+  c.tc_eval ▸ c.word1_holds (ty := 0) (by norm_num) e
 
 theorem tpk_holds (c : XmssWords ρ h rn e) : WordHolds 18 (xTpk.eval ρ) :=
-  c.tpk_eval ▸ tNum_holds c.p4_lt (by norm_num) e
+  c.tpk_eval ▸ c.word1_holds (ty := 1) (by norm_num) e
 
 theorem tt_holds (c : XmssWords ρ h rn e) : WordHolds 18 (xTt.eval ρ) :=
-  c.tt_eval ▸ tNum_holds c.p4_lt (by norm_num) 0
+  c.tt_eval ▸ c.word1_holds (ty := 2) (by norm_num) 0
 
 /-! ## The rows -/
 
 private theorem pre_address (c : XmssWords ρ h rn e) {t a : E} {ty key w2 w3 : ℕ} (hty : ty < 256)
-    (ht : t = wordN (tNum (h.p 4) ty key)) (ha : firstBytes 8 a = HashSig.bigEndian 4 w2 ++ HashSig.bigEndian 4 w3) :
+    (ht : t = eOfNat192 (addrWord1 (h.p 4) 0 0 ty key))
+    (ha : firstBytes 8 a = HashSig.bigEndian 4 w2 ++ HashSig.bigEndian 4 w3) :
     thPre (xC0.eval ρ) t a = h.pBytes ++ HashSig.address 0 0 ty key w2 w3 :=
-  thPre_address c.c0_bytes (by rw [ht, tNum_bytes c.p4_lt hty, pBytes_drop]) ha
+  thPre_address c.c0_bytes (by rw [ht, (addrWord1_bytes c.p4_lt (by norm_num) (by norm_num) hty key).2, pBytes_drop]) ha
 
 /-- **A chain step's prefix** is `P ‖ address 0 0 0 e i j`. -/
 theorem chain_pre (c : XmssWords ρ h rn e) {i : ℕ} (hi : i < 256) (j : ℕ) :

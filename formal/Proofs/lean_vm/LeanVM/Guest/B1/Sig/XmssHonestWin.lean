@@ -84,11 +84,6 @@ theorem xh_chunks {α : Type} (f : ℕ → ℕ → α) (d : α) :
         congr 1
         omega
 
-/-- `b 2^k >> z` for `z ≤ k`. -/
-theorem xh_shift {b k z : ℕ} (hz : z ≤ k) : b * 2 ^ k / 2 ^ z = b * 2 ^ (k - z) := by
-  rw [show k = (k - z) + z by omega, Nat.pow_add, ← Nat.mul_assoc, Nat.mul_div_cancel _ (by positivity),
-    Nat.add_sub_cancel]
-
 section Q
 
 variable {rd : Reader} {p : E} {pk : PublicKey} {e : LeafIndex} {m : Message} {sig : Signature}
@@ -104,7 +99,7 @@ theorem xh_lxQ {u z : ℕ} (hu1 : 1 ≤ u) (hu : u < 4) (hz1 : 1 ≤ z) (hz : z 
   rw [show lxQ e.val = (List.range' 1 3).flatMap (fun u ↦ (List.range' 1 (8 * u)).map
     fun z ↦ indexWord ((e.val &&& (2 ^ 8 - 1) * 2 ^ (8 * u)) / 2 ^ z)) from rfl, h, indexWord_eq,
     Nat.and_two_pow_sub_one_mul]
-  rw [xh_shift (by omega)]
+  rw [mul_two_pow_div (by omega)]
   rfl
 
 end Q

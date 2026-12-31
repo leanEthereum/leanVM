@@ -25,8 +25,6 @@ public section
 
 theorem blockList_nodup : blockList.Nodup := List.nodup_range.filter _
 
-theorem blockList_qkeccak : blockList[5]'(by rw [blockList_length]; omega) = qkeccak := by decide +kernel
-
 /-- The stacked columns below `c`. -/
 @[expose] def below (c : Nat) : List Nat := (List.range c).filter isBlockF
 

@@ -9,7 +9,7 @@ public import NativeRustcVmX64.Spec.Program
 
 The program evaluation writes its cubic result to the frame at offset `48`. The verifier checks
 its tag at `b18`, compares the three limbs in `b19` through `b21`, and returns the resulting
-verdict (phase 7, `walkBytecode`).
+verdict (`walkBytecode`).
 -/
 
 namespace NativeRustcVmX64.Top.VerifyExecution
@@ -61,7 +61,7 @@ theorem BytecodeClaimAt.of_same {d d' : DataMem} {w : BitVec 64} {bus : BusResul
   exact ⟨NativeRustcVm.Layout.BufEWAt.of_same h.1 hs (by decide),
     NativeRustcVm.Layout.EWAt.of_same h.2 hv le_rfl⟩
 
-/-- **The bytecode's claim**, from `b17`: the function returns phase 7's result. -/
+/-- **The bytecode's claim**, from `b17`: the function returns `walkBytecode`'s result. -/
 theorem callEval (hp : Placed code k)
     (hpe : Spec (Labels.label NativeRustcVmX64.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
       ProgramEvaluatePost)

@@ -22,11 +22,12 @@ import Mathlib.Tactic.Ring
 # Words as the schemes' values
 
 The schemes hash byte strings `P || A || payload` (`HashSig.littleEndianBytes`), the guest hashes
-words: cells of sixteen bytes (`Value.Keccak.cellBytes`, the 128-bit value `cellVal x`) and words of
-up to `24` (`Value.Keccak.firstBytes`).
+words: cells of sixteen bytes (`Value.Keccak.cellBytes`) and words of up to `24`
+(`Value.Keccak.firstBytes`).
 
 Everything goes through `leBytes n k`, the `k` low little-endian bytes of `n`: the first `k` bytes of
-the word of a number `n` are `leBytes n k` (`firstBytes_eOfNat192`).
+the word of a number `n` are `leBytes n k` (`firstBytes_eOfNat192`). Back, `leNat` is the number of a
+byte string, whose word holds it (`word_of_leNat`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -35,11 +36,6 @@ open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Proto
 open LeanVM.Protocol.Verifier LeanVM.Core.Value LeanVM.Core.Value.Keccak
 
 @[expose] public section
-
-/-! ## Cells as 128-bit values -/
-
-/-- A cell's 128-bit value: limb `0` the low 64 bits, limb `1` the high. -/
-def cellVal (c : E) : BitVec 128 := (c.limb 1).toBitVec ++ (c.limb 0).toBitVec
 
 /-! ## Little-endian bytes of numbers -/
 
@@ -53,6 +49,8 @@ theorem getElem_leBytes (n k i : Nat) (hi : i < (leBytes n k).length) :
 
 theorem toNat_uint8_ofNat (n : Nat) : (UInt8.ofNat n).toNat = n % 256 := by
   simp [UInt8.ofNat, UInt8.toNat, BitVec.toNat_ofNat]
+
+theorem toUInt8_toNat (n : ℕ) : n.toUInt8.toNat = n % 256 := toNat_uint8_ofNat n
 
 theorem uint8_ofNat_eq_iff {a b : Nat} : UInt8.ofNat a = UInt8.ofNat b ↔ a % 256 = b % 256 := by
   constructor
@@ -98,6 +96,9 @@ theorem leBytes_add_mul (lo hi a b : Nat) (hlo : lo < 256 ^ a) :
   rw [← leBytes_append, ← leBytes_mod (lo + 256 ^ a * hi) a, Nat.add_mul_mod_self_left,
     Nat.mod_eq_of_lt hlo, Nat.add_mul_div_left _ _ (by positivity), Nat.div_eq_of_lt hlo, zero_add]
 
+@[simp] theorem length_bigEndian (w x : ℕ) : (HashSig.bigEndian w x).length = w := by
+  simp [HashSig.bigEndian]
+
 /-- The bytes of a bit vector, as `HashSig.littleEndianBytes` writes them. -/
 theorem bytesLE_eq (k : Nat) (v : BitVec (8 * k)) : HashSig.littleEndianBytes k v = leBytes v.toNat
     k := by
@@ -124,7 +125,7 @@ theorem kBytes_eq (a : K) : K.toBytes a = leBytes (kToNat a) 8 := by
   rw [K.toBytes, wordBytes_eq]
   rfl
 
-/-! ## Cells as 128-bit values -/
+/-! ## A cell's number -/
 
 /-- The number a cell's two low limbs hold. -/
 def cellNat (x : E) : Nat := kToNat (x.limb 0) + 2 ^ 64 * kToNat (x.limb 1)
@@ -140,7 +141,7 @@ theorem cellBytes_eq_leBytes (x : E) : cellBytes x = leBytes (cellNat x) 16 := b
     show 16 = 8 + 8 from rfl, leBytes_add_mul _ _ _ _ (by
       have := kToNat_lt (x.limb 0); norm_num; omega)]
 
-/-! ## Hash outputs -/
+/-! ## The number of a byte string -/
 
 /-- The little-endian number of bytes. -/
 def leNat (bs : List UInt8) : Nat := bs.foldr (fun b acc => b.toNat + 256 * acc) 0
@@ -182,6 +183,31 @@ theorem leBytes_leNat (l : List UInt8) : leBytes (leNat l) l.length = l := by
       have := a.toNat_lt; omega, zero_add, ih]
     simp
 
+theorem leNat_append (a b : List UInt8) : leNat (a ++ b) = leNat a + 256 ^ a.length * leNat b := by
+  induction a with
+  | nil => simp [leNat]
+  | cons x a ih =>
+    rw [List.cons_append, leNat_cons, ih, leNat_cons, List.length_cons, pow_succ]
+    ring
+
+/-- The number of a byte string, cut in two. -/
+theorem leNat_take_drop (L : List UInt8) (k : ℕ) (hk : k ≤ L.length) :
+    leNat L = leNat (L.take k) + 256 ^ k * leNat (L.drop k) := by
+  conv_lhs => rw [← List.take_append_drop k L]
+  rw [leNat_append, List.length_take, min_eq_left hk]
+
+/-- The numbers of the first and of the last bytes of a byte string. -/
+theorem leNat_take_eq (L : List UInt8) {k : ℕ} (hk : k ≤ L.length) :
+    leNat (L.take k) = leNat L % 256 ^ k ∧ leNat (L.drop k) = leNat L / 256 ^ k := by
+  have h := leNat_take_drop L k hk
+  have hlt : leNat (L.take k) < 256 ^ k := by
+    simpa [List.length_take, min_eq_left hk] using leNat_lt (L.take k)
+  rw [h, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hlt, Nat.add_mul_div_left _ _ (by positivity),
+    Nat.div_eq_of_lt hlt, zero_add]
+  exact ⟨rfl, rfl⟩
+
+/-! ## Hash outputs -/
+
 /-- A digest's bytes are its two cells'. -/
 theorem digestBytes_eq (d : Digest256) :
     digestBytes d = cellBytes (digestHalves d).1 ++ cellBytes (digestHalves d).2 := by
@@ -191,19 +217,6 @@ theorem digestBytes_eq (d : Digest256) :
   simp only [List.size_toArray] at hl
   match l, hl with
   | [a, b, c, e], _ => rfl
-
-/-! ## 128-bit cells -/
-
-/-- A cell's bytes from its 128-bit number. -/
-theorem cellNat_eOfNat192 {n : Nat} (h : n < 2 ^ 128) : cellNat (eOfNat192 n) = n := by
-  simp only [cellNat, eOfNat192, ofLimbs_limb0, ofLimbs_limb1, kToNat_ofBits]
-  have h2 : n / 2 ^ 64 < 2 ^ 64 := by
-    rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)]
-    calc n < 2 ^ 128 := h
-      _ = 2 ^ 64 * 2 ^ 64 := by norm_num
-  rw [Nat.mod_eq_of_lt h2]
-  have := Nat.mod_add_div n (2 ^ 64)
-  omega
 
 /-! ## The word of a number -/
 
@@ -246,6 +259,11 @@ theorem wordHolds_eOfNat192_iff {n k : ℕ} (hk : k ≤ 24) (hn : n < 256 ^ 24) 
 
 theorem wordHolds_eOfNat192 {n k : ℕ} (hk : k ≤ 24) (h : n < 256 ^ k) : WordHolds k (eOfNat192 n) :=
   (wordHolds_eOfNat192_iff hk (h.trans_le (Nat.pow_le_pow_right (by norm_num) hk))).mpr h
+
+/-- The word of a byte string's number holds it. -/
+theorem word_of_leNat {B : List UInt8} (hB : B.length ≤ 24) :
+    WordHolds B.length (eOfNat192 (leNat B)) ∧ firstBytes B.length (eOfNat192 (leNat B)) = B :=
+  ⟨wordHolds_eOfNat192 hB (leNat_lt B), by rw [firstBytes_eOfNat192 _ hB, leBytes_leNat]⟩
 
 /-! ## Cells as words -/
 

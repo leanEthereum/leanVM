@@ -145,16 +145,6 @@ theorem scalarGot (h : VerifyBusBalancePre a s0 L pub m0) {N o n : Nat} {t : Mac
   · exact got_apart_frame (pre_got h) (pre_stack h) hl N_ge (ob := o) (len := n) ho
   · exact ((pre_got h).1 l hl).2.2.2 _ (by simp)
 
-theorem keepOne (h : VerifyBusBalancePre a s0 L pub m0) {ivs : List (Nat × Nat)} {x u : MachineData}
-    (hf : St m0 80 x)
-    (hs : NativeRustcVm.SameOutside x.dmem u.dmem
-      (fun q ↦ InRange (stackBelow x readScalarStack) readScalarStack q ∨ LocalT m0 416 32 q))
-    (hle : ivs.all (fun p ↦ decide (p.2 ≤ 7072)) = true)
-    (hge : ivs.all (fun p ↦ decide (80 ≤ p.1)) = true)
-    (hdis : ivs.all (fun p ↦ decide (p.2 ≤ 416) || decide (416 + 32 ≤ p.1)) = true) :
-    KeepIv ivs m0 x.dmem u.dmem :=
-  keepLocalT h hf.frame.sp (by decide) le_rs hs (by decide) hle hge hdis
-
 /-- The claims kept by a call writing its stack, a local and the transcript. -/
 theorem clKeepRead (h : VerifyBusBalancePre a s0 L pub m0) {d d' : Mem 64} {st : MachineData}
     (hsp : rspOf st = loc m0 80) {N : Nat} (hle : 7072 - 80 + N ≤ NN) {o n : Nat}

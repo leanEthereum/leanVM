@@ -3,7 +3,7 @@ module
 public import NativeVm.Equiv.LayoutBuild
 
 /-!
-# Phase 1's arithmetic: the layout as the code computes it
+# The layout's arithmetic: the layout as the code computes it
 
 The code computes `buildLayout`'s placements column by column, without sorting: a block's offset
 in the stack is the total size of the blocks `stackOffsets` puts before it. This module proves the
@@ -370,7 +370,7 @@ theorem columnKappas_getD (lm lb : Nat) (hs : Array Nat) {c : Nat} (hc : c < 260
 theorem columnKappas_size' (lm lb : Nat) (hs : Array Nat) : (Model.columnKappas lm lb hs).size = 260 := by
   rw [columnKappas_size, columnCount_eq]
 
-/-! ## `buildLayout` and the rest of phase 1 -/
+/-! ## `buildLayout` and the rest of `readAnnouncedSizes` -/
 
 /-- `buildLayout`'s layout, its checks passed. -/
 def layoutF (logMemory logBytecode : Nat) (tableRows : Array Nat) : LayoutW :=
@@ -528,11 +528,11 @@ theorem rowsA_getD {a : Array EW} (ha : a.size = 8) {i : Nat} (hi : i < 6) :
   simp [rowsA, Array.getD_eq_getD_getElem?, ha, nTables_eq_six, hi,
     Array.getElem?_eq_getElem (show 1 + i < a.size by omega)]
 
-/-- The layout phase 1 builds, from the bytecode and the scalars. -/
+/-- The layout `readAnnouncedSizes` builds, from the bytecode and the scalars. -/
 def layoutA (n : Nat) (a : Array EW) : LayoutW :=
   layoutF (lmA a) (bitLength n - 5) (rowsA a)
 
-/-- Every check of phase 1. -/
+/-- Every check of `readAnnouncedSizes`. -/
 def TailOk (n : Nat) (a : Array EW) : Prop :=
   (a.all (fun x ↦ x.c1 == 0 && x.c2 == 0)) = true ∧ (1 ≤ rateA a ∧ rateA a ≤ 4) ∧
     (0 < n ∧ n &&& (n - 1) = 0) ∧ (5 ≤ bitLength n ∧ bitLength n ≤ 35) ∧

@@ -226,17 +226,12 @@ theorem xRange_holds : xRange.Sat rd (xHonestAt rd p pk e m sig) := by
 
 /-! ### The claim's cells -/
 
-theorem xdHint_claimCells_limb2 (h : Hint) : ∀ c ∈ h.claimCells, c.limb 2 = 0 := by
-  intro c hc
-  simp only [Hint.claimCells, List.mem_cons, List.not_mem_nil, or_false] at hc
-  rcases hc with rfl | rfl | rfl | rfl | rfl <;> rfl
-
 /-- **The claim's cells** are the hint's. -/
 theorem xdHint_cells : cellsOfBytes (Node.LeanXmssClaim.bytes (pk, m)) = (xdHint pk m).claimCells := by
   have h : Node.LeanXmssClaim.bytes (pk, m) = cellsBytes (xdHint pk m).claimCells := by
     rw [Hint.claimCells_bytes xdHint_ok, xdHint_rootBytes, xdHint_pBytes, xdHint_msgBytes]
     rfl
-  rw [h, cellsOfBytes_cellsBytes _ (xdHint_claimCells_limb2 _)]
+  rw [h, cellsOfBytes_cellsBytes _ (Hint.claimCells_limb2 _)]
 
 /-- **The claim's stores hold** when the five words at the pointer are the claim's cells. -/
 theorem xClaim_holds (hc : ∀ i < 5, LoadHolds rd p i ((cellsOfBytes (Node.LeanXmssClaim.bytes (pk, m))).getD i 0)) :
@@ -258,8 +253,8 @@ theorem xClaim_holds (hc : ∀ i < 5, LoadHolds rd p i ((cellsOfBytes (Node.Lean
 theorem xDigCmd_holds : xDigCmd.Sat rd (xHonestAt rd p pk e m sig) := by
   refine (xdWords.digest_row xdHint_msgBytes.symm).mpr ⟨rfl, ?_⟩
   have hR : cellBytes (xHonestAt rd p pk e m sig (.rnd 0)) ++ leBytes (xdRn sig) 4 = xdR sig := by
-    rw [show xHonestAt rd p pk e m sig (.rnd 0) = cellOfBytes ((xdR sig).take 16) from rfl, cellBytes_cellOfBytes,
-      padN_of_length (by simp [xd_len_R]), xdRn_spec.2, List.take_append_drop]
+    rw [show xHonestAt rd p pk e m sig (.rnd 0) = cellOfBytes ((xdR sig).take 16) from rfl,
+      sph_cellBytes_cellOfBytes (by simp [xd_len_R]), List.take_take, Nat.min_self, xdRn_spec.2, List.take_append_drop]
   rw [hR, xdHint_pBytes, xdHint_rootBytes]
   rfl
 

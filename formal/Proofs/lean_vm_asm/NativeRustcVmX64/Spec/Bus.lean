@@ -323,7 +323,7 @@ def AccumulateSidePost (L : LayoutW) (rows : Array Nat) (bl : List NativeRustcVm
     SameOutside m.dmem m'.dmem (fun q ↦ InRange o 32 q ∨ InRange fs formsBytes q ∨
       InRange sc formBufBytes q ∨ InRange (stackBelow m accumulateSideStack) accumulateSideStack q) ∧ Saved m m'
 
-/-! ## Phase 3 -/
+/-! ## `verify_bus_balance` -/
 
 /-- `verify_bus_balance`'s precondition: the transcript (RDI) at `s`; the layout at RSI
 represents `L`; the public input's four words (RDX); the result and scratch (RCX) and the claims

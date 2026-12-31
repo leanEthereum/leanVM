@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SpTop
+public import LeanVM.Guest.B1.Sig.SpValues
 import LeanVM.Core.Value.Tower
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.IntervalCases
@@ -23,9 +24,8 @@ windows above pin (the top layer).
 
 * A lower layer `l` (`sp_low_arm`, arm `b`, `spLowPath l b`): five nodes at the leaf `b`, the root the
   word the next layer signs.
-* The top layer (`sp_top_path`, arms `b0`, `b1`, `b2` of the windows `spTopArm 0 b0`, ...): the
-  windows climb `7`, `7` and `6` levels, the leaf `spTopLeaf b0 b1 b2`, and the root is the key's
-  word (`spRoot`).
+* The top layer (`sp_top_path`): the windows `spTopArm w`, whose arms are the leaf's bits, climb `7`, `7`
+  and `6` levels (`topA` their address words), and the root is the key's word (`spRoot`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -109,35 +109,11 @@ theorem sp_low_arm {l b tree : ℕ} {P : List UInt8}
 
 /-! ## The top layer's windows -/
 
-/-- **The top leaf** the windows' arms spell: `b0` (`7` bits), `b1` (`7`), `b2` (`6`). -/
-def spTopLeaf (b0 b1 b2 : ℕ) : ℕ := b0 + 2 ^ 7 * b1 + 2 ^ 14 * b2
-
 /-- The top window `w`'s address words at node `z`, its arm `b`'s row `r`: the arm's constant plus the
 `q` cells of the windows above (`spTopWindow`). -/
 def spTopA (w b z r : ℕ) : Tm SphName :=
   (List.range' (w + 1) (2 - w)).foldl (fun acc u => .add acc (sv (.q ((u - 1) * 7 + z - 1))))
     (cn (adrsW z (b / 2 ^ (r + 1))))
-
-theorem two_pow_mul_div_le {c k z : ℕ} (h : z ≤ k) : 2 ^ k * c / 2 ^ z = c * 2 ^ (k - z) := by
-  rw [show 2 ^ k * c = 2 ^ z * (c * 2 ^ (k - z)) by
-    rw [mul_comm c, ← mul_assoc, ← pow_add, Nat.add_sub_cancel' h]]
-  exact Nat.mul_div_cancel_left _ (by positivity)
-
-theorem two_pow_mul_div_ge {c k z : ℕ} (h : k ≤ z) : 2 ^ k * c / 2 ^ z = c / 2 ^ (z - k) := by
-  rw [show 2 ^ z = 2 ^ k * 2 ^ (z - k) by rw [← pow_add, Nat.add_sub_cancel' h]]
-  exact Nat.mul_div_mul_left _ _ (by positivity)
-
-/-- **The top leaf's bits** above `z` are the `XOR` of the windows'. -/
-theorem spTopLeaf_div {b0 b1 b2 : ℕ} (hb0 : b0 < 2 ^ 7) (hb1 : b1 < 2 ^ 7) (z : ℕ) :
-    spTopLeaf b0 b1 b2 / 2 ^ z = b0 / 2 ^ z ^^^ 2 ^ 7 * b1 / 2 ^ z ^^^ 2 ^ 14 * b2 / 2 ^ z := by
-  have h1 : 2 ^ 7 * b1 ^^^ b0 = 2 ^ 7 * b1 + b0 := Value.two_pow_mul_xor hb0
-  have h2 : 2 ^ 14 * b2 ^^^ (2 ^ 7 * b1 + b0) = 2 ^ 14 * b2 + (2 ^ 7 * b1 + b0) :=
-    Value.two_pow_mul_xor (by omega)
-  have e : spTopLeaf b0 b1 b2 = 2 ^ 14 * b2 ^^^ (2 ^ 7 * b1 ^^^ b0) := by
-    rw [h1, h2, spTopLeaf]
-    omega
-  simp only [e, ← Nat.shiftRight_eq_div_pow, Nat.shiftRight_xor_distrib]
-  ac_rfl
 
 /-- **The `q` cells a window above pins**: window `w ≥ 1`'s arm `b` sets `q[(w - 1) 7 + z - 1]`
 to `adrs_words(0, b 2^(7 w - z))` for the nodes `z` up to its low level. -/
@@ -174,81 +150,29 @@ theorem spTop_node {w b r z idx tree : ℕ} {P : List UInt8} (hr : r < spTopN w)
   refine spPath_step hz hc (by omega) ha hbit ?_ (spTopArm_node hr hs)
   split <;> rfl
 
-/-! ## The top windows' address words -/
-
-/-- **Window `0`'s node `z + 1`'s address words** are the arm's constant plus the two `q` cells the
-windows above pin: node `(z + 1, leaf / 2^(z + 1))`'s. -/
-theorem spTop_addr0 {b0 b1 b2 z : ℕ} (hb0 : b0 < 2 ^ 7) (hb1 : b1 < 2 ^ 7) (hz : z + 1 ≤ 7)
-    (h1 : ρ (.q ((1 - 1) * 7 + (z + 1) - 1)) = wordN (adrsW 0 (b1 * 2 ^ (7 - (z + 1)))))
-    (h2 : ρ (.q ((2 - 1) * 7 + (z + 1) - 1)) = wordN (adrsW 0 (b2 * 2 ^ (14 - (z + 1))))) :
-    (spTopA 0 b0 (z + 1) z).eval ρ = wordN (adrsW (z + 1) (spTopLeaf b0 b1 b2 / 2 ^ (z + 1))) := by
-  show wordN (adrsW (z + 1) (b0 / 2 ^ (z + 1))) + ρ (.q ((1 - 1) * 7 + (z + 1) - 1)) +
-    ρ (.q ((2 - 1) * 7 + (z + 1) - 1)) = _
-  rw [h1, h2, wordN_adrsW_add (by omega), wordN_adrsW_add (by omega), spTopLeaf_div hb0 hb1,
-    two_pow_mul_div_le (by omega : z + 1 ≤ 7), two_pow_mul_div_le (by omega : z + 1 ≤ 14)]
-
-/-- **Window `1`'s node `z + 1`'s address words**: the arm's constant plus the one `q` cell the top
-window pins. -/
-theorem spTop_addr1 {b0 b1 b2 z : ℕ} (hb0 : b0 < 2 ^ 7) (hb1 : b1 < 2 ^ 7) (hz : 7 ≤ z) (hz' : z + 1 ≤ 14)
-    (h2 : ρ (.q ((2 - 1) * 7 + (z + 1) - 1)) = wordN (adrsW 0 (b2 * 2 ^ (14 - (z + 1))))) :
-    (spTopA 1 b1 (z + 1) (z - 7)).eval ρ = wordN (adrsW (z + 1) (spTopLeaf b0 b1 b2 / 2 ^ (z + 1))) := by
-  show wordN (adrsW (z + 1) (b1 / 2 ^ (z - 7 + 1))) + ρ (.q ((2 - 1) * 7 + (z + 1) - 1)) = _
-  rw [h2, wordN_adrsW_add (by omega), spTopLeaf_div hb0 hb1, two_pow_mul_div_ge (by omega : 7 ≤ z + 1),
-    two_pow_mul_div_le (by omega : z + 1 ≤ 14),
-    Nat.div_eq_of_lt (lt_of_lt_of_le hb0 (Nat.pow_le_pow_right (by norm_num) (by omega))),
-    show z + 1 - 7 = z - 7 + 1 by omega, Nat.zero_xor]
-
-/-- **Window `2`'s node `z + 1`'s address words** are the arm's constant. -/
-theorem spTop_addr2 {b0 b1 b2 z : ℕ} (hb0 : b0 < 2 ^ 7) (hb1 : b1 < 2 ^ 7) (hz : 14 ≤ z) :
-    (spTopA 2 b2 (z + 1) (z - 14)).eval ρ = wordN (adrsW (z + 1) (spTopLeaf b0 b1 b2 / 2 ^ (z + 1))) := by
-  show wordN (adrsW (z + 1) (b2 / 2 ^ (z - 14 + 1))) = _
-  rw [spTopLeaf_div hb0 hb1, two_pow_mul_div_ge (by omega : 14 ≤ z + 1),
-    Nat.div_eq_of_lt (lt_of_lt_of_le hb0 (Nat.pow_le_pow_right (by norm_num) (by omega))),
-    Nat.div_eq_of_lt (lt_of_lt_of_le (show 2 ^ 7 * b1 < 2 ^ 14 by omega)
-      (Nat.pow_le_pow_right (by norm_num) (by omega))),
-    show z + 1 - 14 = z - 14 + 1 by omega, Nat.zero_xor, Nat.zero_xor]
-
-/-! ## The top leaf's bits -/
-
-theorem spTopLeaf_bit0 {b0 b1 b2 : ℕ} {zz : ℕ} (hz : zz < 7) :
-    b0 / 2 ^ zz % 2 = spTopLeaf b0 b1 b2 / 2 ^ zz % 2 := by
-  unfold spTopLeaf
-  interval_cases zz <;> norm_num <;> omega
-
-theorem spTopLeaf_bit1 {b0 b1 b2 : ℕ} (hb0 : b0 < 2 ^ 7) {zz : ℕ} (hz : 7 ≤ zz) (hz' : zz < 14) :
-    b1 / 2 ^ (zz - 7) % 2 = spTopLeaf b0 b1 b2 / 2 ^ zz % 2 := by
-  unfold spTopLeaf
-  interval_cases zz <;> norm_num <;> omega
-
-theorem spTopLeaf_bit2 {b0 b1 b2 : ℕ} (hb0 : b0 < 2 ^ 7) (hb1 : b1 < 2 ^ 7) {zz : ℕ} (hz : 14 ≤ zz)
-    (hz' : zz < 20) : b2 / 2 ^ (zz - 14) % 2 = spTopLeaf b0 b1 b2 / 2 ^ zz % 2 := by
-  unfold spTopLeaf
-  interval_cases zz <;> norm_num <;> omega
-
 /-! ## The top layer's path -/
 
-/-- **The top layer's path climbs** from its call's leaf, at the leaf the three windows' arms spell, to
-the key's root. -/
-theorem sp_top_path {P : List UInt8} {b0 b1 b2 : ℕ} (hb0 : b0 < 2 ^ 7) (hb1 : b1 < 2 ^ 7)
+/-- **The top layer's path climbs** from its call's leaf, at the leaf `top` whose bits the three windows' arms
+are, to the key's root. -/
+theorem sp_top_path {P : List UInt8} {top : ℕ} (ht : top < 2 ^ 20)
     (hc : SpCells (spC0.eval ρ) ((spTb 2).eval ρ) P 2 0 0)
-    (h0 : Cmd.SatList rd ρ (spTopArm 0 b0)) (h1 : Cmd.SatList rd ρ (spTopArm 1 b1))
-    (h2 : Cmd.SatList rd ρ (spTopArm 2 b2)) :
+    (hs : ∀ w < 3, Cmd.SatList rd ρ (spTopArm w (top / 2 ^ (7 * w) % 2 ^ (7 - w / 2)))) :
     Id.run (Sphincs.OverPermutation.climb (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 P 2 0)
-        (wordValue (ρ (.leaf 2))) (spTopLeaf b0 b1 b2) ((List.range 20).map (spSibVal ρ 2))) =
+        (wordValue (ρ (.leaf 2))) top ((List.range 20).map (spSibVal ρ 2))) =
       wordValue (spRoot.eval ρ) := by
-  have q1 : ∀ z, z + 1 ≤ 7 → ρ (.q ((1 - 1) * 7 + (z + 1) - 1)) = wordN (adrsW 0 (b1 * 2 ^ (7 - (z + 1)))) :=
-    fun z hz => spTopArm_q (w := 1) (by norm_num) h1 (by omega) hz
-  have q2 : ∀ z, z + 1 ≤ 14 → ρ (.q ((2 - 1) * 7 + (z + 1) - 1)) = wordN (adrsW 0 (b2 * 2 ^ (14 - (z + 1)))) :=
-    fun z hz => spTopArm_q (w := 2) (by norm_num) h2 (by omega) hz
   refine spPath_climb hc.len (by norm_num) fun z hz => ?_
-  by_cases a0 : z < 7
-  · exact spTop_node (w := 0) (r := z) a0 (by simp [spTopLo]) h0 hc hz
-      (spTop_addr0 hb0 hb1 (by omega) (q1 z (by omega)) (q2 z (by omega))) (spTopLeaf_bit0 a0)
-  by_cases a1 : z < 14
-  · exact spTop_node (w := 1) (r := z - 7) (by unfold spTopN; omega) (by unfold spTopLo; omega) h1 hc hz
-      (spTop_addr1 hb0 hb1 (by omega) (by omega) (q2 z (by omega))) (spTopLeaf_bit1 hb0 (by omega) a1)
-  · exact spTop_node (w := 2) (r := z - 14) (by unfold spTopN; omega) (by unfold spTopLo; omega) h2 hc hz
-      (spTop_addr2 hb0 hb1 (by omega)) (spTopLeaf_bit2 hb0 hb1 (by omega) hz)
+  -- node `z + 1` is row `r` of window `w`
+  obtain ⟨w, r, hw, hr, rfl⟩ : ∃ w r, w < 3 ∧ r < 7 - w / 2 ∧ z = 7 * w + r := by
+    by_cases h0 : z < 7
+    · exact ⟨0, z, by omega, by omega, by omega⟩
+    by_cases h1 : z < 14
+    · exact ⟨1, z - 7, by omega, by omega, by omega⟩
+    · exact ⟨2, z - 14, by omega, by omega, by omega⟩
+  refine spTop_node (w := w) (r := r) hr rfl (hs w hw) hc hz
+    (topA hw hr ht rfl (z := 7 * w + r + 1) rfl fun u hu hu3 => ?_) (topPart_bit hr)
+  have hzu : 7 * w + r + 1 ≤ 7 * u := by omega
+  rw [topPart, mul_two_pow_div hzu]
+  exact spTopArm_q (by omega) (hs u hu3) (by omega) hzu
 
 end
 end LeanVM.Guest.B1.Sig

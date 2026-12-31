@@ -3,7 +3,7 @@ module
 public import NativeVm.Model.Claims
 
 /-!
-# Phase 2: the stack's commitment and its out-of-domain sample
+# The stack's commitment and its out-of-domain sample
 
 Models `commitStack` and `readOod` (`Spec/Verifier/Whir.lean`, `lib.rs`).
 

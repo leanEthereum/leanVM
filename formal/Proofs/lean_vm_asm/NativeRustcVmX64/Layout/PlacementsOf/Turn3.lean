@@ -41,8 +41,6 @@ theorem addC_eval [Labels] (env : Env) (a b : Sym) :
   · intro h; omega
   · intro h; omega
 
-theorem m_ax (r : Reg64) (h : r ∈ cs) : r ∈ Reg64.rax :: cs := List.mem_cons_of_mem _ h
-
 variable [Host] {k : Nat} {m0 : MachineData}
 
 omit [Host] in

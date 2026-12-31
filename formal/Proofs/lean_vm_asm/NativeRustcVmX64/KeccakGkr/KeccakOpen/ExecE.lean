@@ -38,14 +38,14 @@ sym_block run_b3 := exec b3 outS
 sym_block run_b4 := exec b4 midS
 sym_block run_b5 := exec b5 midS
 sym_block run_b6 := exec b6 midS
-sym_block run_b35 := exec b37 midS
-sym_block run_b36 := exec b38 midS
+sym_block run_b37 := exec b37 midS
+sym_block run_b38 := exec b38 midS
 
 public theorem b0_ok : ProOk F 0 slots (after b0 entryS) = true ∧ FrameOnly (after b0 entryS) := by
   unfold FrameOnly
   decide +kernel
 
-public theorem b36_ok : EpiOk F slots (after b38 midS) = true ∧ (after b38 midS).mem = [] ∧
+public theorem b38_ok : EpiOk F slots (after b38 midS) = true ∧ (after b38 midS).mem = [] ∧
     (after b38 midS).reg .rax = some (.reg .rax) := by
   decide +kernel
 

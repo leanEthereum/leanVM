@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.Sig.SpLayerMeaning
 public import LeanVM.Guest.B1.Sig.InterfaceP
 public import LeanVM.Guest.B1.Sig.KeyStreamHonest
+public import LeanVM.Guest.B1.Sig.SharedSph
 public import LeanVM.Guest.B1.Sig.SpValues
 import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
@@ -48,7 +49,8 @@ theorem bound16W_gpow : bound16W = gpow 15 := by
   rw [gpow_addr, ← sl_word_pow 15 (by norm_num)]
   rfl
 
-theorem spTargetW_gpow : spTargetW = gpow 375 := spTargetW_eq_addr.trans (gpow_addr 375).symm
+theorem spTargetW_gpow : spTargetW = gpow Sphincs.targetSum :=
+  spTargetW_eq_addr.trans (gpow_addr _).symm
 
 /-! ## The digits' range checks -/
 
@@ -123,7 +125,7 @@ theorem sl_encd (he : ∀ j, ρ (.encd j) = slEncW d j) (i : ℕ) :
     split_ifs <;> simp [Tm.eval, he]
 
 /-- **The target sum**: the digits summing to it make the last product its word. -/
-theorem sl_target (hp : ∀ j, ρ (.prod j) = slProdW d j) (hsum : ∑ j ∈ Finset.range spV, d j = 375) :
+theorem sl_target (hp : ∀ j, ρ (.prod j) = slProdW d j) (hsum : ∑ j ∈ Finset.range spV, d j = Sphincs.targetSum) :
     Cmd.Sat rd ρ (.eq (lv (.prod (spV - 1))) (.const spTargetW)) := by
   show ρ (.prod (spV - 1)) = spTargetW
   rw [hp, slProdW, show spV - 1 + 1 = spV from rfl, hsum, spTargetW_gpow]
@@ -183,6 +185,9 @@ structure SlData where
 
 namespace SlData
 
+/-- The bytes of a WOTS+C signature: the counter's, then the chains' values'. -/
+abbrev wotsBytes : ℕ := 4 + Sphincs.chainCount * HashSig.valueBytes
+
 variable (D : SlData)
 
 /-- The layer's key's tree and leaf. -/
@@ -190,7 +195,7 @@ def tree : ℕ := (Sphincs.position D.index D.layer).1
 def leaf : ℕ := (Sphincs.position D.index D.layer).2
 
 /-- The WOTS+C signature: the counter's four bytes, then the chains' values. -/
-def wots : List UInt8 := D.sig.take (4 + Sphincs.chainCount * HashSig.valueBytes)
+def wots : List UInt8 := D.sig.take wotsBytes
 
 /-- The counter's bytes. -/
 def ctr : List UInt8 := D.wots.take 4
@@ -233,19 +238,20 @@ namespace SlData
 
 variable {D : SlData}
 
-theorem wots_length (hsig : 804 ≤ D.sig.length) : D.wots.length = 804 := by
-  simp [wots, Sphincs.chainCount, HashSig.valueBytes]; omega
+theorem wots_length (hsig : wotsBytes ≤ D.sig.length) : D.wots.length = wotsBytes := by
+  rw [wots, List.length_take, min_eq_left hsig]
 
-theorem ctr_length (hsig : 804 ≤ D.sig.length) : D.ctr.length = 4 := by
-  simp [ctr, wots_length hsig]
+theorem ctr_length (hsig : wotsBytes ≤ D.sig.length) : D.ctr.length = 4 := by
+  simp [ctr, wots_length hsig, wotsBytes]
 
-theorem values_eq (hsig : 804 ≤ D.sig.length) :
+theorem values_eq (hsig : wotsBytes ≤ D.sig.length) :
     D.values = (List.range 40).map fun i => ((D.wots.drop 4).drop (20 * i)).take 20 := by
-  simp only [values, Sphincs.OverPermutation.chunks, HashSig.valueBytes, List.length_drop, wots_length hsig]
+  simp only [values, Sphincs.OverPermutation.chunks, HashSig.valueBytes, List.length_drop, wots_length hsig,
+    wotsBytes, Sphincs.chainCount]
 
-theorem value_length (hsig : 804 ≤ D.sig.length) {i : ℕ} (hi : i < 40) : (D.values.getD i []).length = 20 := by
+theorem value_length (hsig : wotsBytes ≤ D.sig.length) {i : ℕ} (hi : i < 40) : (D.values.getD i []).length = 20 := by
   rw [values_eq hsig, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi]
-  simp [wots_length hsig]; omega
+  simp [wots_length hsig, wotsBytes, Sphincs.chainCount, HashSig.valueBytes]; omega
 
 theorem digits_eq : D.digits = (List.range 40).map fun i =>
     HashSig.ofBigEndian (Id.run (Sphincs.OverPermutation.keccak (m := Id) keccakF1600 (D.P ++
@@ -258,24 +264,24 @@ theorem d_lt (i : ℕ) : D.d i < 16 := by
   · rw [List.getElem?_map, List.getElem?_range hi]; exact Nat.mod_lt _ (by decide)
   · rw [List.getElem?_eq_none (by simp; omega)]; decide
 
-theorem chainAt_walk (hP : D.P.length = 20) (hsig : 804 ≤ D.sig.length) {i : ℕ} (hi : i < 40) (k : ℕ) :
+theorem chainAt_walk (hP : D.P.length = 20) (hsig : wotsBytes ≤ D.sig.length) {i : ℕ} (hi : i < 40) (k : ℕ) :
     D.chainAt i k = kWalk (fun j => D.P ++ HashSig.address D.layer D.tree
       Sphincs.OverPermutation.AddressType.chain D.leaf i j) (D.d i) k (D.values.getD i []) :=
   sp_chain_kWalk hP _ _ _ _ k _ _ (value_length hsig hi)
 
-theorem chainAt_length (hP : D.P.length = 20) (hsig : 804 ≤ D.sig.length) {i : ℕ} (hi : i < 40) (k : ℕ) :
+theorem chainAt_length (hP : D.P.length = 20) (hsig : wotsBytes ≤ D.sig.length) {i : ℕ} (hi : i < 40) (k : ℕ) :
     (D.chainAt i k).length = 20 := by
   rw [chainAt_walk hP hsig hi]
   cases k with
   | zero => exact value_length hsig hi
   | succ k => rw [kWalk_succ]; exact sp_length_outputValue _
 
-theorem chainAt_zero (hP : D.P.length = 20) (hsig : 804 ≤ D.sig.length) {i : ℕ} (hi : i < 40) :
+theorem chainAt_zero (hP : D.P.length = 20) (hsig : wotsBytes ≤ D.sig.length) {i : ℕ} (hi : i < 40) :
     D.chainAt i 0 = D.values.getD i [] := by
   rw [chainAt_walk hP hsig hi]
   rfl
 
-theorem ends_eq (hsig : 804 ≤ D.sig.length) : D.ends = (List.range 40).map D.endAt := by
+theorem ends_eq (hsig : wotsBytes ≤ D.sig.length) : D.ends = (List.range 40).map D.endAt := by
   have hv : D.values = (List.range 40).map fun i => D.values.getD i [] := by
     conv_lhs => rw [values_eq hsig]
     rw [values_eq hsig]
@@ -290,7 +296,7 @@ theorem ends_eq (hsig : 804 ≤ D.sig.length) : D.ends = (List.range 40).map D.e
   rw [show Sphincs.chainLength - 1 = D.digits.getD i 0 + (spSteps - D.digits.getD i 0) by
     simp only [Sphincs.chainLength, spSteps]; omega]
 
-theorem endAt_length (hP : D.P.length = 20) (hsig : 804 ≤ D.sig.length) {i : ℕ} (hi : i < 40) :
+theorem endAt_length (hP : D.P.length = 20) (hsig : wotsBytes ≤ D.sig.length) {i : ℕ} (hi : i < 40) :
     (D.endAt i).length = 20 :=
   chainAt_length hP hsig hi _
 
@@ -377,23 +383,20 @@ theorem slh_list_sum_range (f : ℕ → ℕ) : ∀ n, ((List.range n).map f).sum
 layer `l`'s at `(tree, leaf)` under `P`, the signed value's and its counter's, the layer's signature whole
 and its digits summing to the target, every command of `sp_layer` holds at the honest words. It is the
 converse of `sl_sound`. -/
-theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256) (hsig : 804 ≤ D.sig.length)
-    (hP : D.P.length = 20) (hl : D.layer < 256) (htr : D.tree < 2 ^ 32)
+theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
+    (hsig : SlData.wotsBytes ≤ D.sig.length) (hP : D.P.length = 20) (hl : D.layer < 256) (htr : D.tree < 2 ^ 32)
     (hc0 : args.getD 0 0 = eOfNat192 (leNat D.P % 2 ^ 128))
-    (ht : args.getD 1 0 = eOfNat192 (spWord1 (leNat D.P / 2 ^ 128) D.layer D.tree 0 D.leaf))
+    (ht : args.getD 1 0 = eOfNat192 (addrWord1 (leNat D.P / 2 ^ 128) D.layer D.tree 0 D.leaf))
     (hM : args.getD 2 0 = valueWord D.signed) (hMl : D.signed.length = 20)
     (hct : args.getD 3 0 = Prover.lowBytesWord D.ctr) (hsum : D.digits.sum = Sphincs.targetSum) :
     Cmd.SatList rd (slHonest rd D args) spLayerRef.body := by
   set ρ := slHonest rd D args with hρ
-  have hp4 : leNat D.P / 2 ^ 128 < 2 ^ 32 := by
-    have := leNat_lt D.P
-    rw [hP, show (256 : ℕ) ^ 20 = 2 ^ 160 by norm_num] at this
-    omega
+  have hp4 := leNat_high_lt hP
   have hctr := SlData.ctr_length hsig
   have hd := SlData.d_lt (D := D)
   -- the prefixes
   have hty : ∀ ty < 256, ρ .t + wordN (ty * 2 ^ 104) =
-      eOfNat192 (spWord1 (leNat D.P / 2 ^ 128) D.layer D.tree ty D.leaf) := fun ty hty => by
+      eOfNat192 (addrWord1 (leNat D.P / 2 ^ 128) D.layer D.tree ty D.leaf) := fun ty hty => by
     show args.getD 1 0 + _ = _
     rw [ht, addType hp4 hl hty]
   -- the encoding's value
@@ -404,8 +407,8 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
   have hdig : ∀ i < spV, D.d i = nibble o i := by
     intro i hi
     have hn := sp_digits_nibbles (P := D.P) D.layer D.tree D.leaf (M := D.signed) (counter := D.ctr) hXlen
-    have hoe : o = outputValue (keccakF1600 (xorRate zeroState (padBlock (D.P ++
-        HashSig.address D.layer D.tree Sphincs.OverPermutation.AddressType.encoding D.leaf ++ D.signed ++ D.ctr)))) := by
+    have hoe : o = outputValue (keccakF1600 (xorRate zeroState (padBlock (D.P ++ HashSig.address D.layer D.tree
+        Sphincs.OverPermutation.AddressType.encoding D.leaf ++ D.signed ++ D.ctr)))) := by
       simp only [ho, kstep, List.append_assoc]
     rw [SlData.d, SlData.digits, hn, ← hoe, List.getD_eq_getElem?_getD, List.getElem?_map,
       List.getElem?_range (show i < Sphincs.chainCount from hi)]
@@ -455,12 +458,11 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
     rw [SlData.d, SlData.digits_eq, List.getD_eq_getElem?_getD, List.getElem?_map,
       List.getElem?_range (List.mem_range.mp hi)]
     rfl
-  have hs375 : ∑ j ∈ Finset.range spV, D.d j = 375 := by
-    rw [← slh_list_sum_range, ← e40, hsum]
-    rfl
+  have hs : ∑ j ∈ Finset.range spV, D.d j = Sphincs.targetSum := by
+    rw [← slh_list_sum_range, ← hsum, e40]
   simp only [spLayerRef, Cmd.satList_append, Cmd.satList_cons, Cmd.satList_nil, and_true]
   refine ⟨⟨⟨⟨?_, sl_ranges hm (fun i _ => hd i) (fun _ _ => rfl) (fun _ _ _ _ => rfl) (sl_prod (fun _ _ => rfl) hprod)⟩,
-    sl_target hprod hs375⟩, sl_digits D (fun i _ => hd i) (fun _ _ => rfl) hchain (fun _ => rfl) rfl⟩, hkey⟩
+    sl_target hprod hs⟩, sl_digits D (fun i _ => hd i) (fun _ _ => rfl) hchain (fun _ => rfl) rfl⟩, hkey⟩
   -- the encoding's row
   obtain ⟨hy, hyv⟩ := sl_counter_word hctr
   obtain ⟨hth, hpre⟩ := thPre_adr (a := (0 : E)) (w2 := 0) (w3 := 0) hP hl htr
