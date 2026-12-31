@@ -344,10 +344,10 @@ variable {rd : Reader} {w : ℕ → E} {args : List E}
 /-- **Statements `x@7 ..< vtLastAt` complete**, and what they leave: `VtF`, the evaluations'
 values and the final check. -/
 theorem vtF_complete (hl : args.length = 16) (bc : List K) (hbc : bc.length = 2 ^ 23)
-    {point : List E} {lm : ℕ} {rows : List ℕ} (hr : rows.length = 6)
+    {point input : List E} {lm : ℕ} {rows : List ℕ} (hr : rows.length = 6)
     (hkbt : ∀ t < 6, vtσ rd w args (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ vtHt rows t)
     (hP : ∀ i < 56, vtσ rd w args (.n (vtPushPadData.getD i default).2.2.1) =
-      blockSel (vtSizesP lm (vtHt rows)) point.length (3 + i) point)
+      blockSel (vtSizesP lm (vtHt rows)) point.length (4 + i) point)
     (hC : ∀ i < 49, vtσ rd w args (.n (vtCountPadData.getD i default).2.2.1) =
       blockSel (vtSizesC (vtHt rows)) point.length i point)
     (hpull : VtPullSelsH (vtσ rd w args))
@@ -366,9 +366,9 @@ theorem vtF_complete (hl : args.length = 16) (bc : List K) (hbc : bc.length = 2 
     (hcur : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "cursor@2"))) evs)
     (hfin : (termsPure (powers (vtσ rd w args (.n (val% «verify_tables» "challenge@1"))) nTrees) pts.reverse
       (List.zip (vtRows (tableHeightsOf rows)
-        (vtAcc2 (layoutOf bc lm rows) weights (vtσ rd w args (.n (val% «verify_tables» "beta"))) point
-          [vtσ rd w args (.n (val% «verify_tables» "x@1")), vtσ rd w args (.n (val% «verify_tables» "x@2"))]
-          (vtσ rd w args (.n (val% «verify_tables» "x@3"))) (vtσ rd w args (.n (val% «verify_tables» "x@4"))) (vtσ rd w args (.n (val% «verify_tables» "x@5")))
+        (vtAcc2 (layoutOf bc lm rows) weights (vtσ rd w args (.n (val% «verify_tables» "beta"))) point input
+          [vtσ rd w args (.n (val% «verify_tables» "x@1")), vtσ rd w args (.n (val% «verify_tables» "x@2")), vtσ rd w args (.n (val% «verify_tables» "x@3"))]
+          (vtσ rd w args (.n (val% «verify_tables» "x@4"))) (vtσ rd w args (.n (val% «verify_tables» "x@5"))) (vtσ rd w args (.n (val% «verify_tables» "x@6")))
           (vtσ rd w args (.n (val% «verify_tables» "s32.u0.s5#0"))) (vtσ rd w args (.n (val% «verify_tables» "s32.u1.s5#0"))) (vtσ rd w args (.n (val% «verify_tables» "s32.u2.s5#0")))).1
             point pts) (vtEvsT (vtσ rd w args))) 0 []).1 = vtσ rd w args (.n (val% «verify_tables» "claim"))) :
     (∀ s ∈ (vtPre.drop (pos% «verify_tables» "x@7")).take (vtLastAt - pos% «verify_tables» "x@7"),
@@ -379,7 +379,7 @@ theorem vtF_complete (hl : args.length = 16) (bc : List K) (hbc : bc.length = 2 
   have hwin := vtF_window (w := w) hl (by omega) hcur hW (by omega) hkbt hgn hhn hcp
     (pe := prefixProd 1 as bs) (fun j hj ↦ hpre j hj) hsp
   have hV := vtF_of_vsh hwin
-  have hfinG := vt_asm_final_acc hV bc hbc hr hkbt hP hC hpull hz1 hxi hwl hW hgn hhn hnp hpl hcp
+  have hfinG := vt_asm_final_acc (input := input) hV bc hbc hr hkbt hP hC hpull hz1 hxi hwl hW hgn hhn hnp hpl hcp
     hpe hchi
   have e6817 : vtσ rd w args (.n (val% «verify_tables» "air_acc@6")) = vtσ rd w args (.n (val% «verify_tables» "claim")) := hfinG.symm.trans hfin
   refine ⟨?_, hV, ?_, e6817⟩

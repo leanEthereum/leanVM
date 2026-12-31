@@ -367,7 +367,7 @@ noncomputable def rawLeanPcsSlot (rd : Reader) (σ : Val) (j : ℕ) : ℕ :=
 
 /-- `main`'s window table `tabs = g_squares · g^WIN_TAB_AT` (`exponent_tables`' bit windows), which
 the compiler computes again at each of its uses. -/
-def tabsW (σ : Val) : E := σ (.n (val% «main» "g_squares")) * word 133823759239872512 0
+def tabsW (σ : Val) : E := σ (.n (val% «main» "g_squares")) * word 535295036959490048 0
 
 /-- `main_loop3`'s arguments after its counter: `n_raw_x`, `lx_last`, `lx_table`. -/
 def rawXArgs (σ : Val) : List E :=

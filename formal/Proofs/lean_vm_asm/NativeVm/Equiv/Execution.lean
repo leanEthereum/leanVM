@@ -5,7 +5,6 @@ public import NativeVm.Equiv.Stack
 public import NativeVm.Equiv.Bus
 public import NativeVm.Equiv.Tables
 public import NativeVm.Equiv.TablesPure
-public import NativeVm.Equiv.PublicInput
 public import NativeVm.Equiv.KeccakGkr
 public import NativeVm.Equiv.RingSwitch
 public import NativeVm.Equiv.Whir
@@ -21,7 +20,7 @@ public import Mathlib.Data.List.Forall2
 `verifyExecution computedBytecodeValue` on the bytecode, the phases' simulations composed in order
 (`Sim.bind`), the column claims carried through `ColumnClaimW.toSpec`, and the stacked opening's
 claims related one by one (the ring-switched claim, every column claim with a placement, the
-out-of-domain claim). Step 8 is the prepared program's evaluation (`Sim.computedBytecodeValue`),
+out-of-domain claim). Step 7 is the prepared program's evaluation (`Sim.computedBytecodeValue`),
 at a point of the bytecode's log-length, which the layout and the bus fix.
 -/
 
@@ -51,7 +50,7 @@ theorem forall₂_filterMap_onStack (layout : LayoutW) (bytecode : List K) :
     · exact .cons h ih
     · exact ih
 
-/-- **Step 8**: the prepared program's evaluation at the bus's bytecode point is the statement's
+/-- **Step 7**: the prepared program's evaluation at the bus's bytecode point is the statement's
 check of the bytecode's multilinear extension there. -/
 theorem Sim.computedBytecodeValue (bc : List UInt64) (bus : BusResultW)
     (hlen : bc.length = 2 ^ bus.bytecodePoint.size) (hpt : bus.bytecodePoint.size < 64) :
@@ -82,26 +81,24 @@ theorem Sim.verifyExecution (bc : List UInt64) (hbc : bc.length < 2 ^ 64)
   obtain ⟨rfl, rfl, -, hlog, hlb, hvirtual⟩ := h
   refine Sim.bind (Sim.commitStack layout.stackLog layout.stackLanes rate) fun _ _ _ ↦ ?_
   refine Sim.bind (Sim.readOod layout.stackLog) fun ood ood' hood ↦ ?_
-  refine Sim.bind (Sim.verifyBusBalance layout (bc.map K.ofLane)) fun bus bus' hbus ↦ ?_
+  refine Sim.bind (Sim.verifyBusBalance layout (bc.map K.ofLane) publicInput) fun bus bus' hbus ↦ ?_
   obtain ⟨rfl, hbp⟩ := hbus
   refine Sim.bind (Sim.tablePhase layout (bc.map K.ofLane) bus) fun ev ev' hev ↦ ?_
-  refine Sim.bind (Sim.publicInputPhase layout (bc.map K.ofLane) publicInput)
-    fun pc pc' hpc ↦ ?_
   refine Sim.bind (Keccak.sim_keccakPhase layout (bc.map K.ofLane) ev ev' hev)
     fun ⟨kp, ks⟩ ⟨kp', ks'⟩ ⟨hkp, hks⟩ ↦ ?_
   refine Sim.bind (Sim.ringSwitch hkp hks) fun ⟨t, co⟩ ⟨t', w'⟩ hrs ↦ ?_
   refine Sim.bind (Sim.verifyStackedOpening layout.stackLog rate ?_) fun _ _ _ ↦ ?_
   · have hfm := forall₂_filterMap_onStack layout (bc.map K.ofLane)
-      (bus.claims ++ tableColumnClaims ev ++ pc).toList
+      (bus.claims ++ tableColumnClaims ev).toList
     rw [← Array.toList_filterMap] at hfm
     simp only [Array.toList_append, List.map_append, List.filterMap_append,
-      tableColumnClaims_filterMap_toSpec ev layout _ hvirtual, hev, hpc] at hfm
+      tableColumnClaims_filterMap_toSpec ev layout _ hvirtual, hev] at hfm
     have hl : (#[Model.ringSwitchClaim layout t kp co] ++
         Array.filterMap (fun x ↦ x.onStack layout)
-          (bus.claims ++ tableColumnClaims ev ++ pc) ++ #[ood]).toList =
+          (bus.claims ++ tableColumnClaims ev) ++ #[ood]).toList =
         Model.ringSwitchClaim layout t kp co ::
           ((Array.filterMap (fun x ↦ x.onStack layout)
-            (bus.claims ++ tableColumnClaims ev ++ pc)).toList ++ [ood]) := by
+            (bus.claims ++ tableColumnClaims ev)).toList ++ [ood]) := by
       simp only [Array.toList_append, List.cons_append, List.nil_append]
     rw [hl]
     dsimp only

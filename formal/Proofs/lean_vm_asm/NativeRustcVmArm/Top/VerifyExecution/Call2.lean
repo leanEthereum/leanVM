@@ -2,7 +2,6 @@ module
 
 public import Bridge.NativeRustcVmArm.Code.Vm.CommitStack.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.KeccakPhase.Names
-public import Bridge.NativeRustcVmArm.Code.Vm.PublicInputPhase.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.ReadOod.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.RingSwitch.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.TableColumnClaims.Names
@@ -31,7 +30,7 @@ open NativeRustcVm (Region)
 open NativeVm.Math (readOod_roots)
 open NativeRustcVm.Top (walkCommit walkOod run_bind_eq commitStack_roots)
 open NativeRustcVm.Layout (LayoutWAt OodAt eqClaimBytes)
-open LeanVM.Protocol.Verifier (memory0 opKeccak)
+open LeanVM.Protocol.Verifier (opKeccak)
 
 public section
 
@@ -39,14 +38,12 @@ variable [Host] {k : Nat}
 
 /-- The callees from the bus on. -/
 structure Rest : Prop where
-  hbb : ∀ a s L, Spec (Labels.label NativeRustcVmArm.Vm.VerifyBusBalance.entryLabel) (VerifyBusBalancePre a s L)
-    (VerifyBusBalancePost a s L)
+  hbb : ∀ a s L pub, Spec (Labels.label NativeRustcVmArm.Vm.VerifyBusBalance.entryLabel)
+    (VerifyBusBalancePre a s L pub) (VerifyBusBalancePost a s L pub)
   htp : ∀ a s layout bus, Spec (Labels.label NativeRustcVmArm.Vm.TablePhase.entryLabel) (TablePhasePre a s layout bus)
     (TablePhasePost a s layout bus)
   htc : ∀ evals cs, Spec (Labels.label NativeRustcVmArm.Vm.TableColumnClaims.entryLabel) (TableColumnClaimsPre evals cs)
     (TableColumnClaimsPost evals cs)
-  hpi : ∀ a s layout pub cs, Spec (Labels.label NativeRustcVmArm.Vm.PublicInputPhase.entryLabel)
-    (PublicInputPhasePre a s layout pub cs) (PublicInputPhasePost a s layout pub cs)
   hkp : ∀ a s layout evals, Spec (Labels.label NativeRustcVmArm.Vm.KeccakPhase.entryLabel)
     (KeccakPhasePre a s layout evals) (KeccakPhasePost a s layout evals)
   hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.RingSwitch.entryLabel) (RingSwitchPre a s)
@@ -93,7 +90,7 @@ theorem call3 (hp : Placed code k) (hR : Rest)
     (hP : NativeRustcVm.WordsAt m0.dmem m0.regs.X3.toBitVec P.toList) {s : TState}
     (hts : TStateAt st.data.dmem m0.regs.X0.toBitVec a s) (hroots : s.roots.size ≤ 1)
     (hop : OpenOk a s) (hL : LayoutWAt st.data.dmem m0.regs.X4.toBitVec L) (hsl : L.stackLog ≤ 32)
-    (hvc : (L.placement memory0).variableCount ≤ 30) (hkh : 9 ≤ L.tableLogHeights.getD opKeccak 0) :
+    (hkh : 9 ≤ L.tableLogHeights.getD opKeccak 0) :
     Eventually (step1 Host.exe) (Done a m0 ((walkOod (progOf m0 m0.regs.X1 m0.regs.X2) P L rate).run s)) st := by
   have hN : readOodStack ≤ 17984 := by decide
   obtain ⟨hwf, hm⟩ := h.env g
@@ -158,10 +155,10 @@ theorem call3 (hp : Placed code k) (hR : Rest)
   have hL2 := NativeRustcVm.Tables.LayoutWAt.of_same (by rw [NativeRustcVm.addr_add_zero]; exact hL)
     (hsW (o := 0) (n := 5120) (by decide))
   rw [NativeRustcVm.addr_add_zero] at hL2
-  exact call4 hp hR.hbb hR.htp hR.htc hR.hpi hR.hkp hR.hrs hR.hvso hR.hpe g h3 hpc3 (rate := rate)
+  exact call4 hp hR.hbb hR.htp hR.htc hR.hkp hR.hrs hR.hvso hR.hpe g h3 hpc3 (rate := rate)
     (by rw [e23, k23, h23]) (by rw [e22, k22, h22]) (by rw [e24, k24, h24])
     ((reg .X26 rfl).trans k26) hP (hd3 ▸ hts') (by rw [hroots']; exact hroots) (by unfold OpenOk at hop ⊢; rwa [hroots'])
-    (hd3 ▸ hL2) hvc hkh (hd3 ▸ hood)
+    (hd3 ▸ hL2) hkh (hd3 ▸ hood)
 
 /-- **The stack's commitment**, from `b2`: the function returns the walk's rest. -/
 theorem call2 (hp : Placed code k) (hR : Rest)
@@ -173,7 +170,7 @@ theorem call2 (hp : Placed code k) (hR : Rest)
     (hP : NativeRustcVm.WordsAt m0.dmem m0.regs.X3.toBitVec P.toList) {s : TState}
     (hts : TStateAt st.data.dmem m0.regs.X0.toBitVec a s) (hroots : s.roots.size = 0)
     {L : LayoutW} (hL : LayoutWAt st.data.dmem m0.regs.X4.toBitVec L) (hsl : L.stackLog ≤ 32)
-    (hvc : (L.placement memory0).variableCount ≤ 30) (hkh : 9 ≤ L.tableLogHeights.getD opKeccak 0)
+    (hkh : 9 ≤ L.tableLogHeights.getD opKeccak 0)
     (hln : L.stackLanes ≤ 2 ^ LeanVM.Parameters.Whir.initialFold) :
     Eventually (step1 Host.exe) (Done a m0 ((walkCommit (progOf m0 m0.regs.X1 m0.regs.X2) P L rate).run s)) st := by
   have hN : commitStackStack ≤ 17984 := by decide
@@ -251,7 +248,7 @@ theorem call2 (hp : Placed code k) (hR : Rest)
   exact call3 hp hR hro g h3 hpc3 (rate := rate) (by rw [e23, k23, h1r])
     (by rw [e22, k22, h22]) (by rw [e24, k24, h24]) (by rw [e25, r25, hslN])
     hP (hd3 ▸ hts') (show s'.roots.size ≤ 1 by omega)
-    (commitmentOpenOk hts.proof_end hroots hln hr) (hd3 ▸ hL2) hsl hvc hkh
+    (commitmentOpenOk hts.proof_end hroots hln hr) (hd3 ▸ hL2) hsl hkh
 
 end
 

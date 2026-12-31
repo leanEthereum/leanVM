@@ -46,7 +46,7 @@ theorem vtSizesP_sum (lm : ℕ) (rows : List ℕ) (hr : rows.length = 6) :
     ((Tables.vtSizesP lm (Tables.vtHt rows)).map (2 ^ ·)).sum =
       pushTot lm (Tables.tableHeightsOf rows) := by
   have hsl := heights_length6 rows hr
-  have e : Tables.vtSizesP lm (Tables.vtHt rows) = [0, lm, 19] ++
+  have e : Tables.vtSizesP lm (Tables.vtHt rows) = [0, 1, lm, 19] ++
       (Tables.vtPushPadData.map (·.2.1)).map (Tables.vtHt rows) := by
     simp only [Tables.vtSizesP, List.map_map]; rfl
   rw [e, vtPushPad_tabs]

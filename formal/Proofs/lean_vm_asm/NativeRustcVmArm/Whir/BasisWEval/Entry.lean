@@ -143,7 +143,6 @@ theorem entry (hp : Placed code k) (h : In m ba b v)
       (fun _ h ↦ absurd h (by simp))
   have hx0 : st1.data.regs.X0 = UInt64.ofBitVec ba.layout :=
     reg_of hm1 (r := .X0) rfl (Ring.load_word (hw0 2 (by decide)))
-  have hx1 : st1.data.regs.X1 = 5 := reg_of hm1 (r := .X1) rfl rfl
   have hx19 : st1.data.regs.X19.toBitVec = ba.scales :=
     (hm1.regs .X19 _ rfl).trans (Ring.load_word (hw0 0 (by decide)))
   have hx20 : st1.data.regs.X20 = ba.count.toUInt64 :=
@@ -154,15 +153,13 @@ theorem entry (hp : Placed code k) (h : In m ba b v)
     reg_of hm1 (r := .X23) rfl (Ring.load_word (hw0 2 (by decide)))
   have hx25 : st1.data.regs.X25 = m.regs.X0 := reg_of hm1 (r := .X25) rfl rfl
   have hpre : LayoutWPlacementPre v.L st1.data := by
-    refine ⟨?_, ?_, ?_⟩
-    · rw [hx1]; decide
+    refine ⟨?_, ?_⟩
     · rw [hx0, UInt64.toBitVec_ofBitVec]; exact h.layoutAt hf1
     · rw [hx0, UInt64.toBitVec_ofBitVec]; exact mapped_of hf1 h.layoutIn
   refine Fr.leaf hf1 hN hs5 (fun _ h ↦ absurd h (by simp)) (by decide) (fun _ h ↦ h.elim)
     (hpl v.L) (fun _ _ hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.2.1 fun _ h ↦ h.elim, hq.2.2.2⟩)
     hpc1 hpre fun m2 hf2 hq2 hcs2 ↦ ?_
   obtain ⟨hy0, hy1, -, -⟩ := hq2
-  rw [hx1, show (5 : UInt64).toNat = qkeccak from rfl] at hy0 hy1
   refine hf2.regsBlock (inf hp b1_in_code (by simp [b1])) run_b1 rfl rfl rfl (by rfl)
     fun st3 hf3 _ hm3 hpc3 ↦ ?_
   have hk3 (r : XReg) (h2 : r ≠ .X2) (h6 : r ≠ .X6) (hr : calleeSaved r = true) :

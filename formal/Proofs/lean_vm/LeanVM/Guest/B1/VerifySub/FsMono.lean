@@ -60,7 +60,7 @@ variable {fs : FnId → ℕ} (W : VsWordsOs fs) {Bvk μ r τ : ℕ} {b : ℕ →
 squeeze's and `keccak_claims`' frames within their words, the point copy's iterations at most `32`. -/
 theorem vsBsE_le (hb3 : b 3 ≤ fs fn_idx% «certify_placement» + Tables.cpSizes.sum)
     (hb7 : b 7 ≤ Tables.vtMax fs W.vt) (hb10 : b 10 ≤ Bvk) (hb12 : b 12 ≤ osBosAt fs W.Bnd μ)
-    (hb13 : b 13 ≤ termBound fs W.Beqc W.K15 W.Bcs W.Brs)
+    (hb13 : b 13 ≤ termBound fs W.Beqc W.Bcs W.Brs)
     (hspf : fs (spfName μ) ≤ armMax W.Kst squeezeNames)
     (hkc : fs fn_idx% «keccak_claims» ≤ W.Kst fn_idx% «keccak_claims») (hτ : τ ≤ 32) :
     List.Forall₂ (· ≤ ·) (vsBsE fs μ τ W.Krho W.Bg W.B14 W.vbg b) (vsBsAt W Bvk μ r) := by
@@ -85,7 +85,7 @@ theorem vsPsE_le {P : ℕ → Reader → Tree → Prop} (rd : Reader)
 theorem vs_tsAny_of {P : ℕ → Reader → Tree → Prop} {rd : Reader} {t : Tree} (h1 : 20 ≤ μ) (h2 : μ ≤ 32)
     (hb3 : b 3 ≤ fs fn_idx% «certify_placement» + Tables.cpSizes.sum)
     (hb7 : b 7 ≤ Tables.vtMax fs W.vt) (hb10 : b 10 ≤ Bvk) (hb12 : b 12 ≤ osBosAt fs W.Bnd μ)
-    (hb13 : b 13 ≤ termBound fs W.Beqc W.K15 W.Bcs W.Brs)
+    (hb13 : b 13 ≤ termBound fs W.Beqc W.Bcs W.Brs)
     (hspf : fs (spfName μ) ≤ armMax W.Kst squeezeNames)
     (hkc : fs fn_idx% «keccak_claims» ≤ W.Kst fn_idx% «keccak_claims») (hτ : τ ≤ 32)
     (hP7 : ∀ t, P 7 rd t → ∀ op, Budget.WeighsLe coreProgram (W.ωv op) (vtWB W.toVsWords op) t)
@@ -102,7 +102,7 @@ theorem vs_tsAny_of {P : ℕ → Reader → Tree → Prop} {rd : Reader} {t : Tr
 /-- **The honest frame within `vsBoundAt`.** -/
 theorem vs_bound_le (hb3 : b 3 ≤ fs fn_idx% «certify_placement» + Tables.cpSizes.sum)
     (hb7 : b 7 ≤ Tables.vtMax fs W.vt) (hb10 : b 10 ≤ Bvk) (hb12 : b 12 ≤ osBosAt fs W.Bnd μ)
-    (hb13 : b 13 ≤ termBound fs W.Beqc W.K15 W.Bcs W.Brs)
+    (hb13 : b 13 ≤ termBound fs W.Beqc W.Bcs W.Brs)
     (hspf : fs (spfName μ) ≤ armMax W.Kst squeezeNames)
     (hkc : fs fn_idx% «keccak_claims» ≤ W.Kst fn_idx% «keccak_claims») (hτ : τ ≤ 32) :
     fs fn_idx% «verify_sub» + vsSizes.sum + (vsBsE fs μ τ W.Krho W.Bg W.B14 W.vbg b).sum ≤

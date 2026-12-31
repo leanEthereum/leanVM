@@ -48,7 +48,7 @@ theorem fw_word (h : Pre L rows bl Fm SL m0) :
     wordOf m0.dmem (m0.regs.X7.toBitVec + BitVec.ofNat 64 8) = SL.framework.size.toUInt64 :=
   NativeRustcVm.wordOf_of_wordAt h.sl.framework.2.1
 
-theorem fw_le (h : Pre L rows bl Fm SL m0) : SL.framework.size ≤ 3 := h.sl.framework.1
+theorem fw_le (h : Pre L rows bl Fm SL m0) : SL.framework.size ≤ 4 := h.sl.framework.1
 
 theorem sv17 (h : Pre L rows bl Fm SL m0) : (sv m0 17).toNat = SL.framework.size := by
   show (wordOf m0.dmem (m0.regs.X7.toBitVec + BitVec.ofNat 64 8)).toNat = _
@@ -81,24 +81,24 @@ theorem fw_p (h : Pre L rows bl Fm SL m0) {i : Nat} (hi : i < SL.framework.size)
 
 /-- The table blocks' count. -/
 theorem tb_word (h : Pre L rows bl Fm SL m0) :
-    wordOf m0.dmem (m0.regs.X7.toBitVec + BitVec.ofNat 64 64) = bl.length.toUInt64 := by
+    wordOf m0.dmem (m0.regs.X7.toBitVec + BitVec.ofNat 64 80) = bl.length.toUInt64 := by
   rw [← h.sl_size]
   exact NativeRustcVm.wordOf_of_wordAt h.sl.tables.2.1
 
 /-- Table placement `j`'s words. -/
 theorem tb_p (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < SL.tables.size) :
     SL.tables[j].variableCount < 2 ^ 64 ∧ SL.tables[j].index < 2 ^ 64 ∧
-      wordOf m0.dmem (m0.regs.X7.toBitVec + BitVec.ofNat 64 (72 + 16 * j)) =
+      wordOf m0.dmem (m0.regs.X7.toBitVec + BitVec.ofNat 64 (88 + 16 * j)) =
         SL.tables[j].variableCount.toUInt64 ∧
-      wordOf m0.dmem (m0.regs.X7.toBitVec + BitVec.ofNat 64 (80 + 16 * j)) =
+      wordOf m0.dmem (m0.regs.X7.toBitVec + BitVec.ofNat 64 (96 + 16 * j)) =
         SL.tables[j].index.toUInt64 := by
   obtain ⟨h1, h2, h3, h4⟩ := h.sl.tables.2.2 j hj
   simp only [NativeRustcVm.Transcript.off, NativeRustcVm.addr_add_add] at h3 h4
   refine ⟨h1, h2, ?_, ?_⟩
-  · rw [addr_eq _ (show 72 + 16 * j = 64 + (8 + NativeRustcVm.Bus.placementBytes * j) by
+  · rw [addr_eq _ (show 88 + 16 * j = 80 + (8 + NativeRustcVm.Bus.placementBytes * j) by
       unfold NativeRustcVm.Bus.placementBytes; omega)]
     exact NativeRustcVm.wordOf_of_wordAt h3
-  · rw [addr_eq _ (show 80 + 16 * j = 64 + (8 + NativeRustcVm.Bus.placementBytes * j + 8) by
+  · rw [addr_eq _ (show 96 + 16 * j = 80 + (8 + NativeRustcVm.Bus.placementBytes * j + 8) by
       unfold NativeRustcVm.Bus.placementBytes; omega)]
     exact NativeRustcVm.wordOf_of_wordAt h4
 

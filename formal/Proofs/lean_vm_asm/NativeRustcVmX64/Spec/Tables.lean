@@ -5,8 +5,7 @@ public import NativeRustcVmX64.Spec.Layout
 public import Bridge.Elf.X64.Spec.Got
 public import NativeRustcVmX64.Rodata
 public import NativeRustcVm.Tables.Rep
-public import NativeVm.Model.PublicInput
-public import Bridge.NativeRustcVmX64.Code.Vm.PublicInputPhase.Names
+public import NativeVm.Model.Tables
 public import Bridge.NativeRustcVmX64.Code.Vm.TableColumnClaims.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.TablePhase.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.TableSumcheck.Names
@@ -14,7 +13,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.TableTerms.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.TableWeights.Names
 
 /-!
-# The contracts of `tables.rs`'s functions on x86-64 (phases 4 and 5)
+# The contracts of `tables.rs`'s functions on x86-64 (phase 4)
 
 The AArch64 contracts (`NativeRustcVmArm.Spec.Tables`) with the System V registers: arguments in
 RDI, RSI, RDX, RCX, R8, R9, then on the stack above the return address (`stackArg`, mapped by
@@ -45,16 +44,11 @@ results are the model's (`NativeVm.Model`):
   `BusWAt`), AL the `Option<()>`, the result at `evals`.
 - `table_column_claims(evals, claims)` (RDI, RSI): the claims (`ClaimsWAt`) become theirs followed
   by `tableColumnClaims evals` when they fit `CLAIM_CAP`, AL the `Option<()>`.
-- `public_input_phase(t, layout, public_input, claims)` (RDI to RCX): `publicInputPhase layout
-  public_input` (the four words at RDX), its three claims appended to the claims when they fit. The
-  Rust rejects a memory placement of more than `31` variables (its point's capacity); the layout's
-  is at most `30`: `(layout.placement memory0).variableCount ≤ 31`.
 -/
 
 namespace NativeRustcVmX64
 
 open NativeRustcX64 NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Layout NativeRustcVm.Bus
-open LeanVM.Protocol.Verifier (memory0)
 open NativeRustcVm.Tables
 open NativeRustcVm (wordsOf wordOf EWsAt)
 
@@ -80,11 +74,6 @@ def tablePhaseStack : Nat :=
 /-- The stack `table_column_claims` uses: 6 pushes, a 24-byte frame, and `push_claim`'s return
 address and stack. -/
 def tableColumnClaimsStack : Nat := 80 + pushClaimStack
-/-- The stack `public_input_phase` uses: 5 pushes, an 848-byte frame, and the return address and
-stack of its callees (`memset` uses none). -/
-def publicInputPhaseStack : Nat :=
-  896 + max squeezeStack (max layoutWPlacementStack (max mleStack pushClaimStack))
-
 /-! ## Arguments -/
 
 /-- The six words at `a` as numbers: the tables' log-heights `table_weights` reads. -/
@@ -258,36 +247,6 @@ def TableColumnClaimsPost (evals : Array (Array EW × Array EW)) (cs : Array Col
   let fits := cs.size + (tableColumnClaims evals).size ≤ claimCap
   OkAl m' (decide fits) ∧ (fits → ClaimsWAt m'.dmem c (cs ++ tableColumnClaims evals)) ∧
     Changes m m' tableColumnClaimsStack c claimsBytes ∧ Saved m m'
-
-/-! ## `public_input_phase` -/
-
-/-- `public_input_phase`'s precondition: the transcript (RDI), the layout (RSI), its memory
-placement of at most `31` variables, the public input's four words (RDX), the claims (RCX). -/
-def PublicInputPhasePre (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (pub : Vector UInt64 4)
-    (cs : Array ColumnClaimW) (m : MachineData) : Prop :=
-  let N := publicInputPhaseStack
-  let t := reg m .rdi; let c := reg m .rcx
-  let ws : List NativeRustcVm.Region := [⟨t, tstateBytes⟩, ⟨c, claimsBytes⟩]
-  StackOk m N ∧ RcAt m N ∧ TStateAt m.dmem t a s ∧ TStateOk m t a N ∧
-    OutOk m t a c claimsBytes N ∧ ClaimsWAt m.dmem c cs ∧
-    ReadIn m (reg m .rsi) layoutBytes N ws ∧ LayoutWAt m.dmem (reg m .rsi) layout ∧
-    (layout.placement memory0).variableCount ≤ 31 ∧
-    ReadIn m (reg m .rdx) 32 N ws ∧ NativeRustcVm.WordsAt m.dmem (reg m .rdx) pub.toList ∧
-    GotAt m N [(t, tstateBytes), (a.addr, a.size), (c, claimsBytes),
-      (reg m .rsi, layoutBytes), (reg m .rdx, 32), (rcAddr, 192)] ["memcpy", "memset"] ∧
-    RodataAt m N ∧ RodataApart t tstateBytes ∧ RodataApart c claimsBytes
-
-/-- `public_input_phase`'s postcondition: the claims appended when they fit. -/
-def PublicInputPhasePost (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (pub : Vector UInt64 4)
-    (cs : Array ColumnClaimW) (m m' : MachineData) : Prop :=
-  let N := publicInputPhaseStack
-  let t := reg m .rdi; let c := reg m .rcx
-  let r := (publicInputPhase layout pub).run s
-  let fits := cs.size + 3 ≤ claimCap
-  OkAl m' (r.isSome && decide fits) ∧
-    (∀ x s', r = some (x, s') → fits → ClaimsWAt m'.dmem c (cs ++ x)) ∧ NextAt m'.dmem t a r ∧
-    SameOutside m.dmem m'.dmem (fun q ↦ InRange t tstateBytes q ∨ InRange c claimsBytes q ∨
-      InRange (stackBelow m N) N q) ∧ Saved m m'
 
 end
 

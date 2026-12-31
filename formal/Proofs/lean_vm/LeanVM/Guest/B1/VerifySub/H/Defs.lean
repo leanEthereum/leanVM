@@ -20,7 +20,7 @@ capacity of `S.s4.state` (`gkSt_cap`); `verify_tables` reads only its capacity.
 `ChildSegs.ownW`: the seventeen own buffers' honest words, in allocation order (`vsAllocVars`): `claim_pool`,
 the stream padded, `table_rows`, `dims_g`, `kappa_base`, `zeta`, `ood_z`, `fp_w`, `chi`,
 `idx_tab`, `bc_point`, `z_vals`, `slices`, `rho` (the `KECCAK` table's point's first `τ` coordinates, then
-one squeeze of the state `keccak_claims` returns), `word_weights` (`keccak_claims`' weights), the ring
+one squeeze of the state `verify_tables` returns), `word_weights` (`keccak_claims`' weights), the ring
 map's challenges, `c_table`.
 -/
 
@@ -74,8 +74,8 @@ noncomputable def ctab : List E :=
   ringCoefficients (S.rchs.take ringMapWidth) (S.rchs.drop ringMapWidth)
 
 /-- `rho`'s words: the `KECCAK` table's point's first `τ` coordinates, then one squeeze of the state
-`keccak_claims` returns. -/
-noncomputable def rhoW : List E := S.kPt.take S.τ ++ ((⟨S.kcSt, []⟩ : Fs).squeezeN 1).1
+`verify_tables` returns. -/
+noncomputable def rhoW : List E := S.kPt.take S.τ ++ ((⟨S.vtSt, []⟩ : Fs).squeezeN 1).1
 
 /-- **The own buffers' honest words**, in allocation order. -/
 noncomputable def ownW : List (List E) :=

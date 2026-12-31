@@ -34,22 +34,20 @@ open LeanVM.Protocol.Verifier.Defers
 
 /-- The verifier's first four steps: the sizes, the stack's root, the out-of-domain sample and
 the bus. -/
-private def headProg (bytecode : List K) :
+private def headProg (bytecode : List K) (publicInput : Digest256) :
     VerifierProgram (Layout × Nat × StackClaim × BusResult) := do
   let (layout, logInverseRate) ← readAnnouncedSizes bytecode
   commitStack layout.stackLog logInverseRate layout.stackLanes
   let ood ← readOod layout.stackLog
-  let bus ← verifyBusBalance layout
+  let bus ← verifyBusBalance layout publicInput
   return (layout, logInverseRate, ood, bus)
 
 /-- The verifier's steps after its first four, to the bus's bytecode claim. -/
-private def tailProg (publicInput : Digest256) :
+private def tailProg :
     Layout × Nat × StackClaim × BusResult → VerifierProgram Defers.Pre :=
   fun ⟨layout, logInverseRate, ood, bus⟩ ↦ do
     let evaluations ← tablePhase layout bus
     let claims := bus.claims ++ tableColumnClaims evaluations
-    let publicClaims ← publicInputPhase layout publicInput
-    let claims := claims ++ publicClaims
     let (point, slices) ← keccakPhase layout evaluations
     let (target, weight) ← ringSwitch point slices
     verifyStackedOpening layout.stackLog logInverseRate
@@ -57,7 +55,7 @@ private def tailProg (publicInput : Digest256) :
     return ⟨layout, bus.bytecodePoint, bus.bytecodeValue⟩
 
 private theorem prefixProg_eq (bytecode : List K) (publicInput : Digest256) :
-    prefixProg bytecode publicInput = (headProg bytecode).bind (tailProg publicInput) := by
+    prefixProg bytecode publicInput = (headProg bytecode publicInput).bind tailProg := by
   simp only [prefixProg, headProg, tailProg, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
     VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
 
@@ -70,10 +68,10 @@ the bus's. -/
 private theorem head_link (bytecode : List K) (publicInput : Digest256) {st : VerifierProgramState}
     {y : Defers.Pre} {s1 : VerifierProgramState}
     (h : runWithHash H F (prefixProg bytecode publicInput) st = some (y, s1)) :
-    ∃ t s', runWithHash H F (headProg bytecode) st = some (t, s') ∧
+    ∃ t s', runWithHash H F (headProg bytecode publicInput) st = some (t, s') ∧
       y.bytecodePoint = t.2.2.2.bytecodePoint := by
   rw [prefixProg_eq, runWithHash_bind] at h
-  rcases hh : runWithHash H F (headProg bytecode) st with _ | ⟨t, s'⟩
+  rcases hh : runWithHash H F (headProg bytecode publicInput) st with _ | ⟨t, s'⟩
   · rw [hh] at h
     simp at h
   · rw [hh] at h
@@ -82,7 +80,7 @@ private theorem head_link (bytecode : List K) (publicInput : Digest256) {st : Ve
     have hr := VerifierProgram.returns_of_run H F h
     obtain ⟨layout, logInverseRate, ood, bus⟩ := t
     unfold tailProg at hr
-    iterate 2 obtain ⟨_, -, hr⟩ := VerifierProgram.returns_bind hr
+    obtain ⟨_, -, hr⟩ := VerifierProgram.returns_bind hr
     obtain ⟨⟨_, _⟩, -, hr⟩ := VerifierProgram.returns_bind hr
     obtain ⟨_, -, hr⟩ := VerifierProgram.returns_bind hr
     obtain ⟨_, -, hr⟩ := VerifierProgram.returns_bind hr
@@ -96,7 +94,7 @@ end Run
 private def freshPointOf (bytecode : List K) (iv publicInput : Digest256) (proof : Proof) :
     Option (List E) :=
   (Id.run (Compile.run (m := Id) keccakF1600
-    ((headProg bytecode).bind fun t ↦ VerifierProgram.ret t.2.2.2.bytecodePoint)
+    ((headProg bytecode publicInput).bind fun t ↦ VerifierProgram.ret t.2.2.2.bytecodePoint)
     ⟨⟨keccakF1600 (seedInput iv publicInput), [], none⟩, proof, [], {}⟩)).map (·.1)
 
 private theorem freshPoint_eq (iv publicInput : Digest256) (proof : Proof) :

@@ -63,7 +63,7 @@ theorem vtWB_eq (op : Opcode) : B1.VerifySub.vtWB vsWords op = kcVtW op := by
 
 /-- The terminal's closed form at the lookups by index equals `kcTermW` for every opcode. -/
 private theorem termWForm_all : [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].all
-    (fun op => Nat.beq (termWForm (ωArmFast op) (kuSBFast op) fsFast (krVl15A op) (krVrswA op))
+    (fun op => Nat.beq (termWForm (ωArmFast op) (kuSBFast op) fsFast (krVrswA op))
       (kcTermW op)) = true := by
   decide +kernel
 

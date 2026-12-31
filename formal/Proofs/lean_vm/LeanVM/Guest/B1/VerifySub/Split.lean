@@ -20,7 +20,7 @@ import LeanVM.Guest.B1.Common.Run
 phases grouped as `verify_sub` runs them: the announced sizes (`readAnnouncedSizes`), the stack's
 commitment and its out-of-domain sample (`readOod`: the point, the value), the bus's depth check,
 slot point and `β`, the bus's GKR (`gkrPhase`,
-`verify_bus_gkr`), the bus's rest, the table sumcheck and the public input (`tablesSeg`,
+`verify_bus_gkr`), the bus's rest and the table sumcheck (`tablesSeg`,
 `verify_tables`), the `KECCAK` table's claims and the Keccak reduction (`keccakPhaseClaims`,
 `keccak_claims` and `verify_keccak`), the ring switch (its sixteen challenges), the stacked opening (the batching challenge, `whirOpen`, i.e.
 `open_stacked`, and the terminal's check, `check_opening_terminal`), then the bus's bytecode claim.
@@ -38,18 +38,18 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- The push side's bus depth of a layout. -/
 abbrev busDepth (layout : Layout) : ℕ :=
-  (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth
+  (busLayout [0, 1, layout.logMemory, layout.logBytecode] layout.push).depth
 
 /-- The bytecode evaluation that checks nothing. -/
 def noCheck : List K → List E → E → VerifierProgram Unit := fun _ _ _ ↦ VerifierProgram.ret ()
 
 /-- `verifyBusBalance` as the slot point and `β`, `gkrPhase` and `busRest` without a check. -/
-theorem verifyBusBalance_split (layout : Layout) :
-    verifyBusBalance layout =
+theorem verifyBusBalance_split (layout : Layout) (pi : Digest256) :
+    verifyBusBalance layout pi =
       (VerifierProgram.sampleChallenges busBits).bind fun slotPoint ↦
       VerifierProgram.sampleChallenge.bind fun beta ↦
       (Tables.gkrPhase (busDepth layout)).bind fun r ↦
-        Tables.busRest noCheck layout slotPoint beta r.2.1 r.2.2 := by
+        Tables.busRest noCheck layout pi slotPoint beta r.2.1 r.2.2 := by
   simp only [verifyBusBalance, Tables.gkrPhase, Tables.busRest, noCheck, VerifierProgram.bind_eq,
     VerifierProgram.pure_eq, VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
 
@@ -91,10 +91,9 @@ theorem deferred_eq (c : BytecodeClaim) (bytecode : List K) (pi : Digest256) :
 theorem tablesSeg_check (ev : List K → List E → E → VerifierProgram Unit) (L : Layout)
     (pi : Digest256) (slotPoint : List E) (beta : E) (point tv : List E) :
     Tables.tablesSeg ev L pi slotPoint beta point tv =
-      (Tables.busRest noCheck L slotPoint beta point tv).bind fun bus ↦
+      (Tables.busRest noCheck L pi slotPoint beta point tv).bind fun bus ↦
         (ev L.bytecode bus.bytecodePoint bus.bytecodeValue).bind fun _ ↦
-        (tablePhaseClaims L bus).bind fun claims ↦ (publicInputPhase L pi).bind fun pc ↦
-          VerifierProgram.ret (bus, claims ++ pc) := by
+        (tablePhaseClaims L bus).bind fun claims ↦ VerifierProgram.ret (bus, claims) := by
   simp only [Tables.tablesSeg, Tables.busRest, noCheck, VerifierProgram.bind_eq,
     VerifierProgram.pure_eq, VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
 
@@ -107,17 +106,14 @@ theorem runId_tablesSeg_claimed {c : BytecodeClaim} {L : Layout} {pi : Digest256
         r.1.1.bytecodePoint = c.bytecodePoint ∧ r.1.1.bytecodeValue = c.bytecodeValue := by
   -- the rest returns the bus it is given
   have htail : ∀ (bus : BusResult) st1 r, runId ((tablePhaseClaims L bus).bind fun claims ↦
-      (publicInputPhase L pi).bind fun pc ↦ VerifierProgram.ret (bus, claims ++ pc)) st1 =
-        some r → r.1.1 = bus := fun bus st1 r h ↦ by
+      VerifierProgram.ret (bus, claims)) st1 = some r → r.1.1 = bus := fun bus st1 r h ↦ by
     rw [run_bind] at h
-    obtain ⟨⟨cl, _⟩, -, h⟩ := Option.bind_eq_some_iff.1 h
-    rw [run_bind] at h
-    obtain ⟨⟨pc, st3⟩, -, h⟩ := Option.bind_eq_some_iff.1 h
-    have e : runId (VerifierProgram.ret (bus, cl ++ pc)) st3 = some ((bus, cl ++ pc), st3) := rfl
+    obtain ⟨⟨cl, st2⟩, -, h⟩ := Option.bind_eq_some_iff.1 h
+    have e : runId (VerifierProgram.ret (bus, cl)) st2 = some ((bus, cl), st2) := rfl
     rw [e] at h
     rw [← Option.some.inj h]
   rw [tablesSeg_check, tablesSeg_check, run_bind, run_bind]
-  cases runId (Tables.busRest noCheck L slotPoint beta point tv) st with
+  cases runId (Tables.busRest noCheck L pi slotPoint beta point tv) st with
   | none => simp
   | some p =>
     obtain ⟨bus, st1⟩ := p

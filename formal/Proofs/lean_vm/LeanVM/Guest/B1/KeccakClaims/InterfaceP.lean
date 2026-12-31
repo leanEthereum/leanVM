@@ -13,14 +13,14 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # `keccak_claims`: the interface
 
-`keccak_claims(fs0, words, weights)` (`LeanVM/Guest/Program/`) is the specification's
-`keccakClaims`: it squeezes one challenge `rWord` (no grind), whose powers weigh the output words from
-`rWord^0` and the input words from `rWord^keccakOutputWords`; it writes the output words' weights at
-`weights`, the input words' after them, and returns a pointer to its sponge and the two weighted
-sums of the table's word evaluations at `words` (output words, then input words):
-`Σ rWord^(keccakOutputWords + v) in_v`, then `Σ rWord^w out_w`. The specification's output claim weighs
-the output's bits (`keccakOutputWeights` of the word weights), which `verify_keccak` takes from the
-word weights.
+`keccak_claims(r_word, words, weights)` (`LeanVM/Guest/Program/`) is the specification's
+`keccakClaims` under the challenge `rWord`, which `verify_tables` draws: its powers weigh the output
+words from `rWord^0` and the input words from `rWord^keccakOutputWords`; it writes the output words'
+weights at `weights`, the input words' after them, and returns the two weighted sums of the table's
+word evaluations at `words` (output words, then input words): `Σ rWord^(keccakOutputWords + v) in_v`,
+then `Σ rWord^w out_w`. The specification's output claim weighs the output's bits
+(`keccakOutputWeights` of the word weights), which `verify_keccak` takes from the word weights
+(`runsTo_keccakClaims`: from a sponge whose challenge is `rWord`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -30,20 +30,18 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-/-- **`keccak_claims`' outcome** on its arguments `[fs0, words, weights]`: from any sponge `S` the
-pointer `fs0` names, for the output words `outs` and input words `ins` at `words`, `keccakClaims
-outs ins` reads nothing and returns the output words' weights `cs` and the input words' `es`, both
-at `weights`, with the sums `dot cs outs` and `dot es ins`, ending at a sponge `S'` with nothing
-waiting; the function returns a pointer naming `S'`, then the input sum, then the output sum. -/
+/-- **`keccak_claims`' outcome** on its arguments `[rWord, words, weights]`: for the output words
+`outs` and input words `ins` at `words`, the output words' weights `cs` and the input words' `es`
+are the powers of `rWord`, both at `weights`; the function returns the input sum `dot es ins`,
+then the output sum `dot cs outs`. -/
 def KeccakClaimsOut (rd : Reader) : List E → List E → Prop
-  | [fs0, words, weights], rets =>
-      ∀ S : KeccakState, PtrOf rd fs0 S → ∀ outs ins : List E, outs.length = keccakOutputWords →
+  | [rWord, words, weights], rets =>
+      ∀ outs ins : List E, outs.length = keccakOutputWords →
         ins.length = keccakInputWords → ReadsAt rd words (outs ++ ins) →
-        ∃ (cs es : List E) (S' : KeccakState) (t' : E), cs.length = keccakOutputWords ∧
-          es.length = keccakInputWords ∧ ReadsAt rd weights (cs ++ es) ∧
-          RunsTo (keccakClaims outs ins) ⟨S, []⟩ []
-            ((keccakOutputWeights cs, dot cs outs), (es, dot es ins)) ⟨S', []⟩ ∧
-          PtrOf rd t' S' ∧ rets = [t', dot es ins, dot cs outs]
+        ∃ (cs es : List E),
+          cs = (powers rWord (keccakOutputWords + keccakInputWords)).take keccakOutputWords ∧
+          es = (powers rWord (keccakOutputWords + keccakInputWords)).drop keccakOutputWords ∧
+          ReadsAt rd weights (cs ++ es) ∧ rets = [dot es ins, dot cs outs]
   | _, _ => False
 
 /-- **`keccak_claims` is sound**: its relation implies `KeccakClaimsOut`. -/

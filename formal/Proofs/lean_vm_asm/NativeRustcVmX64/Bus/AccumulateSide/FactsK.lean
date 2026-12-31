@@ -24,7 +24,7 @@ abbrev eqw (a b : Sym) := SBool.cmp .eq .W64 a b
 abbrev zeroQ (a : Sym) := eqw (.bin .and .W64 a a) (.lit 0)
 
 abbrev fwRaw := bits 2 8
-abbrev fwOk := (ult fwRaw (.lit 4)).not
+abbrev fwOk := (ult fwRaw (.lit 5)).not
 abbrev fwS := Sym.ite fwOk (.lit 0) fwRaw
 abbrev baseS := Sym.ite fwOk (.lit 8) (plus (bits 1 8) (.lit 16))
 abbrev minS := Sym.ite (ult (bits 1 24) fwS).not fwS (bits 1 24)

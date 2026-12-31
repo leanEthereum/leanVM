@@ -148,10 +148,11 @@ theorem accumulateSide_eq {forms : Array (Array FormW)} {side : ℕ} {blocks : A
   subst h1 h2 h3 h4 h5 h6 h7 h8
   exact (accumulateSide_toSpec ..).symm
 
-theorem fingerprints_toSpec (w m ml bl : Array EW) (s pc mc bc : EW) :
-    (fingerprints w m ml bl s pc mc bc).toList.map EW.toE =
-      Verifier.fingerprints (w.toList.map EW.toE) (m.toList.map EW.toE) (ml.toList.map EW.toE)
-        (bl.toList.map EW.toE) s.toE pc.toE mc.toE bc.toE := by
+theorem fingerprints_toSpec (w i il m ml bl : Array EW) (s pc ic mc bc : EW) :
+    (fingerprints w i il m ml bl s pc ic mc bc).toList.map EW.toE =
+      Verifier.fingerprints (w.toList.map EW.toE) (i.toList.map EW.toE) (il.toList.map EW.toE)
+        (m.toList.map EW.toE) (ml.toList.map EW.toE) (bl.toList.map EW.toE) s.toE pc.toE ic.toE
+        mc.toE bc.toE := by
   simp [fingerprints, fingerprintsAtIndices, Verifier.fingerprints, toE_dot, toE_indexMle, Array.toList_extract,
     List.extract_eq_take_drop, sepStateW, sepMemW, sepBytecodeW, Verifier.sepState,
     Verifier.sepMem, Verifier.sepBytecode, toE_gen, toE_gpow, Verifier.gpow]

@@ -23,9 +23,9 @@ holding statements say of the variables: `PF.pw e` (`σ v = g^a`, `a ≤ e`: a c
 `word (2^k)`, a product of two such, a word read from a buffer whose words are such) and
 `PF.pt b e` (`σ v = σ b · g^a`, `a ≤ e`), and checks every load against the buffers
 (`ptrRun_sound`). `vtS_loads`: statements `0 ..< block_index_mle`, whose loads read `dims_g` (`7`),
-`table_rows` (`6`), the exponent table (`236`, at `g_squares · g^κ` and `g_squares · g^gi`) and the
-group buffers (`24` each, also at `group_* · g^gi`), from `dims_g`'s words (`g^` at most `32`) and the
-group order's (`g^` at most `23`).
+`table_rows` (`6`), the exponent table (`238`, at `g_squares · g^κ` and `g_squares · g^gi`) and the
+group buffers (`26` each, also at `group_* · g^gi`), from `dims_g`'s words (`g^` at most `32`) and the
+group order's (`g^` at most `25`).
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -277,17 +277,17 @@ end
 /-- The buffers statements `0 ..< block_index_mle` load from: `dims_g`, `table_rows`, the exponent table, the
 group buffers. -/
 def vtBufsSIdx : List (ℕ × ℕ) :=
-  [(val% «verify_tables» "dims_g", 7), (val% «verify_tables» "table_rows", 6), (val% «verify_tables» "g_squares", 236),
-    (val% «verify_tables» "group_key", 24), (val% «verify_tables» "group_size", 24),
-    (val% «verify_tables» "group_base", 24), (val% «verify_tables» "group_order", 24)]
+  [(val% «verify_tables» "dims_g", 7), (val% «verify_tables» "table_rows", 6), (val% «verify_tables» "g_squares", 238),
+    (val% «verify_tables» "group_key", 26), (val% «verify_tables» "group_size", 26),
+    (val% «verify_tables» "group_base", 26), (val% «verify_tables» "group_order", 26)]
 
 /-- The buffers the pointers' exponents come from: `dims_g` (`g^` at most `32`), the group order
-at the push and the pull side's slots (`g^` at most `23`). -/
+at the push and the pull side's slots (`g^` at most `25`). -/
 def vtPwsS : List (ℕ × ℕ × List ℕ) :=
   [(val% «verify_tables» "dims_g", 32, List.range 7),
-    (val% «verify_tables» "group_order", 23, List.range 9 ++ (List.range 6).map (18 + ·))]
+    (val% «verify_tables» "group_order", 25, List.range 10 ++ (List.range 6).map (20 + ·))]
 
-theorem vtS_ptr_check : ptrRun vtBufsSIdx vtPwsS [0, 19] [] ((vtPre.drop 0).take (pos% «verify_tables» "block_index_mle")) = true := by
+theorem vtS_ptr_check : ptrRun vtBufsSIdx vtPwsS [0, 1, 19] [] ((vtPre.drop 0).take (pos% «verify_tables» "block_index_mle")) = true := by
   simp only [vtPre_drop]; decide +kernel
 
 theorem pw_of_reads {rd : Reader} {p : E} {ws : List E} (h : ReadsAt rd p ws) {c : ℕ} {j : ℕ}
@@ -324,12 +324,12 @@ theorem vtS_loads {bufs : List (E × ℕ)}
     · refine ⟨vtPi lm τ 0 j, ?_, ?_⟩
       · have := vtPi_lt (lm := lm) (τ := τ) (s := 0) (r := j) (by simp [vtGm]; omega)
         simp [vtGm] at this; omega
-      · simp [vtGOrdW, List.getD_eq_getElem?_getD, show j < 24 by omega, hj]
-    · refine ⟨18 + vtPi lm τ 2 i, ?_, ?_⟩
+      · simp [vtGOrdW, List.getD_eq_getElem?_getD, show j < 26 by omega, hj]
+    · refine ⟨20 + vtPi lm τ 2 i, ?_, ?_⟩
       · have := vtPi_lt (lm := lm) (τ := τ) (s := 2) (r := i) (by simp [vtGm]; omega)
         simp [vtGm] at this; omega
-      · simp [vtGOrdW, List.getD_eq_getElem?_getD, show 18 + i < 24 by omega,
-          show ¬ 18 + i < 9 by omega]
+      · simp [vtGOrdW, List.getD_eq_getElem?_getD, show 20 + i < 26 by omega,
+          show ¬ 20 + i < 10 by omega]
 
 end
 

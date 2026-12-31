@@ -14,18 +14,18 @@ open NativeRustcVm.Layout NativeRustcVmArm.Bus.Gkr
 
 @[expose] public section
 
-abbrev scratch (m0 : MachineData) : BitVec 64 := off m0.regs.X2.toBitVec busScratchOff
-abbrev Body (m0 m : MachineData) := Fr m0 7072 verifyBusBalanceStack slots keep (outs m0) m
+abbrev scratch (m0 : MachineData) : BitVec 64 := off m0.regs.X3.toBitVec busScratchOff
+abbrev Body (m0 m : MachineData) := Fr m0 7248 verifyBusBalanceStack slots keep (outs m0) m
 
 def accWrites (m0 : MachineData) (o : Nat) : List (BitVec 64 × Nat) :=
-  [(loc m0 o, 32), (m0.regs.X2.toBitVec, formsBytes), (scratch m0, formBufBytes)]
+  [(loc m0 o, 32), (m0.regs.X3.toBitVec, formsBytes), (scratch m0, formBufBytes)]
 
 def AccInput (m0 m : MachineData) (o : Nat) (p : BitVec 64) (n : Nat) : Prop :=
   InOk m p n accumulateSideStack ∧ ∀ y ∈ accWrites m0 o, Apart p n y.1 y.2
 
 structure AccReady [Labels] (m0 m : MachineData) (side o ol : Nat) (it : NativeRustcVm.Data.Item) : Prop where
   x0 : m.regs.X0.toBitVec = loc m0 o
-  x1 : m.regs.X1 = m0.regs.X2
+  x1 : m.regs.X1 = m0.regs.X3
   x2 : m.regs.X2.toBitVec = scratch m0
   x3 : m.regs.X3.toNat = side
   x4 : m.regs.X4.toBitVec = rodataAddr it
@@ -34,14 +34,14 @@ structure AccReady [Labels] (m0 m : MachineData) (side o ol : Nat) (it : NativeR
   x7 : m.regs.X7.toBitVec = loc m0 ol
 
 abbrev AccWritten (m0 : MachineData) (o : Nat) (q : BitVec 64) : Prop :=
-  InRange (loc m0 o) 32 q ∨ InRange m0.regs.X2.toBitVec formsBytes q ∨
+  InRange (loc m0 o) 32 q ∨ InRange m0.regs.X3.toBitVec formsBytes q ∨
     InRange (scratch m0) formBufBytes q
 
 end
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {pub : Vector UInt64 4} {m0 : MachineData}
 
 omit [Labels] in
 theorem forms_le_bus : formsBytes ≤ busBytes := by
@@ -50,22 +50,22 @@ theorem forms_le_bus : formsBytes ≤ busBytes := by
   decide
 
 /-- An argument apart from the entire bus is apart from its live subranges. -/
-theorem apart_bus_slice (h : VerifyBusBalancePre a s0 L m0) {p : BitVec 64} {n o k : Nat}
-    (ha : Apart p n m0.regs.X2.toBitVec busBytes) (ho : o < busBytes)
-    (hk : o + k ≤ busBytes) : Apart p n (off m0.regs.X2.toBitVec o) k := by
-  have hn : m0.regs.X2.toBitVec.toNat + busBytes ≤ 2 ^ 64 := (pre_bus h).2.1
+theorem apart_bus_slice (h : VerifyBusBalancePre a s0 L pub m0) {p : BitVec 64} {n o k : Nat}
+    (ha : Apart p n m0.regs.X3.toBitVec busBytes) (ho : o < busBytes)
+    (hk : o + k ≤ busBytes) : Apart p n (off m0.regs.X3.toBitVec o) k := by
+  have hn : m0.regs.X3.toBitVec.toNat + busBytes ≤ 2 ^ 64 := (pre_bus h).2.1
   unfold Apart at ha ⊢
-  rw [show (off m0.regs.X2.toBitVec o).toNat = m0.regs.X2.toBitVec.toNat + o from
+  rw [show (off m0.regs.X3.toBitVec o).toNat = m0.regs.X3.toBitVec.toNat + o from
     NativeRustcVm.toNat_add_ofNat (by omega)]
   omega
 
-theorem apart_scratch (h : VerifyBusBalancePre a s0 L m0) {p : BitVec 64} {n : Nat}
-    (ha : Apart p n m0.regs.X2.toBitVec busBytes) : Apart p n (scratch m0) formBufBytes :=
+theorem apart_scratch (h : VerifyBusBalancePre a s0 L pub m0) {p : BitVec 64} {n : Nat}
+    (ha : Apart p n m0.regs.X3.toBitVec busBytes) : Apart p n (scratch m0) formBufBytes :=
   apart_bus_slice h ha (by rw [busScratchOff_eq, busBytes_eq]; decide) (by rfl)
 
 /-- The caller's bus is disjoint from any local in this frame. -/
-theorem bus_apart (h : VerifyBusBalancePre a s0 L m0) {n o n' : Nat} (hn : n ≤ busBytes)
-    (hon : o + n' ≤ 7072) : Apart m0.regs.X2.toBitVec n (loc m0 o) n' := by
+theorem bus_apart (h : VerifyBusBalancePre a s0 L pub m0) {n o n' : Nat} (hn : n ≤ busBytes)
+    (hon : o + n' ≤ 7248) : Apart m0.regs.X3.toBitVec n (loc m0 o) n' := by
   have hS := pre_stack h
   have hap := (pre_bus h).2.2.2.2.1
   have e := Sumcheck.toNat_stackBelow hS.2.1
@@ -76,9 +76,9 @@ theorem bus_apart (h : VerifyBusBalancePre a s0 L m0) {n o n' : Nat} (hn : n ≤
   omega
 
 /-- Proof of the input footprint, given separation from the returned value and the bus. -/
-theorem acc_input (h : VerifyBusBalancePre a s0 L m0) {m : MachineData} {o n : Nat} {p : BitVec 64}
+theorem acc_input (h : VerifyBusBalancePre a s0 L pub m0) {m : MachineData} {o n : Nat} {p : BitVec 64}
     (hio : InOk m p n accumulateSideStack) (hout : Apart p n (loc m0 o) 32)
-    (hbus : Apart p n m0.regs.X2.toBitVec busBytes) : AccInput m0 m o p n := by
+    (hbus : Apart p n m0.regs.X3.toBitVec busBytes) : AccInput m0 m o p n := by
   refine ⟨hio, ?_⟩
   intro y hy
   simp only [accWrites, List.mem_cons, List.not_mem_nil, or_false] at hy
@@ -87,30 +87,30 @@ theorem acc_input (h : VerifyBusBalancePre a s0 L m0) {m : MachineData} {o n : N
   · exact NativeRustcVm.Apart.mono_right hbus le_rfl (Nat.add_le_add_left forms_le_bus _)
   · exact apart_scratch h hbus
 
-theorem acc_local (h : VerifyBusBalancePre a s0 L m0) {m : MachineData} (hf : Body m0 m)
-    {o p n : Nat} (ho : o + 32 ≤ 7072) (hn : p + n ≤ 7072) (hd : p + n ≤ o ∨ o + 32 ≤ p) :
+theorem acc_local (h : VerifyBusBalancePre a s0 L pub m0) {m : MachineData} (hf : Body m0 m)
+    {o p n : Nat} (ho : o + 32 ≤ 7248) (hn : p + n ≤ 7248) (hd : p + n ≤ o ∨ o + 32 ≤ p) :
     AccInput m0 m o (loc m0 p) n :=
   acc_input h (loc_inOk h hf le_acc hn) (loc_apart' (pre_stack h) hn ho hd)
     (bus_apart h le_rfl hn).symm
 
-theorem acc_ro (h : VerifyBusBalancePre a s0 L m0) {m : MachineData} (hf : Body m0 m)
-    {o : Nat} (ho : o + 32 ≤ 7072) (it : NativeRustcVm.Data.Item) :
+theorem acc_ro (h : VerifyBusBalancePre a s0 L pub m0) {m : MachineData} (hf : Body m0 m)
+    {o : Nat} (ho : o + 32 ≤ 7248) (it : NativeRustcVm.Data.Item) :
     AccInput m0 m o (rodataAddr it) it.bytes.length :=
   acc_input h (ro_ok h hf le_acc it).2.1 (loc_rodataApart h ho it).symm (ro_ok h hf le_acc it).2.2.symm
 
 /-- Byte ranges of the bus are valid for any of the side callees. -/
-theorem bus_local (h : VerifyBusBalancePre a s0 L m0) {m : MachineData} (hf : Body m0 m)
-    {N o n : Nat} (hle : 7072 + N ≤ verifyBusBalanceStack) (hn : o + n ≤ busBytes) :
-    InOk m (off m0.regs.X2.toBitVec o) n N := by
+theorem bus_local (h : VerifyBusBalancePre a s0 L pub m0) {m : MachineData} (hf : Body m0 m)
+    {N o n : Nat} (hle : 7248 + N ≤ verifyBusBalanceStack) (hn : o + n ≤ busBytes) :
+    InOk m (off m0.regs.X3.toBitVec o) n N := by
   have hb := pre_bus h
-  have hnw : NativeRustcVm.NoWrap m0.regs.X2.toBitVec busBytes := hb.2.1
+  have hnw : NativeRustcVm.NoWrap m0.regs.X3.toBitVec busBytes := hb.2.1
   have hm := NativeRustcVm.Mapped.sub hb.1 hn
   refine ⟨⟨fun i hi ↦ hf.kept _ (hm i hi), NativeRustcVm.NoWrap.sub hnw hn⟩, ?_⟩
   have hap := hf.apart (pre_stack h).2.1 hb.2.2.2.2.1 hle
-  have he := NativeRustcVm.toNat_add_ofNat_le (a := m0.regs.X2.toBitVec) (i := o) (by
+  have he := NativeRustcVm.toNat_add_ofNat_le (a := m0.regs.X3.toBitVec) (i := o) (by
     unfold NativeRustcVm.NoWrap at hnw; omega)
   unfold OffStack Apart at hap ⊢
-  change (m0.regs.X2.toBitVec + BitVec.ofNat 64 o).toNat + n ≤ _ ∨ _
+  change (m0.regs.X3.toBitVec + BitVec.ofNat 64 o).toNat + n ≤ _ ∨ _
   rcases he with he | ⟨he, ht⟩
   · rw [he]; omega
   · rw [he]; have : n = 0 := by unfold NativeRustcVm.NoWrap at hnw; omega
@@ -119,20 +119,20 @@ theorem bus_local (h : VerifyBusBalancePre a s0 L m0) {m : MachineData} (hf : Bo
 end
 
 public section
-variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {pub : Vector UInt64 4} {m0 : MachineData}
 
 /-- Apply the exact accumulator spec, deriving its fit from the untouched slots of that side. -/
-theorem acc_call (h : VerifyBusBalancePre a s0 L m0)
+theorem acc_call (h : VerifyBusBalancePre a s0 L pub m0)
     (hacc : ∀ L rows bl F SL, Spec (Labels.label NativeRustcVmArm.Vm.AccumulateSide.entryLabel)
       (AccumulateSidePre L rows bl F SL) (AccumulateSidePost L rows bl F SL))
     {st : MachineState} {next : Int64} {R : MachineState → Prop} (hf : Body m0 st.data)
     (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.AccumulateSide.entryLabel ∧ retOf st.data = next)
     {side o ol : Nat} {it : NativeRustcVm.Data.Item} (A : AccReady m0 st.data side o ol it)
     (hside : side < 3) (hit : it.bytes = (sideBlocks side).flatMap NativeRustcVm.Data.Block.bytes)
-    (ho : o + 32 ≤ 6976) (hol : ol + busLayoutBytes ≤ o) (hlo : 64 ≤ o)
+    (ho : o + 32 ≤ 7152) (hol : ol + busLayoutBytes ≤ o) (hlo : 64 ≤ o)
     {SL : BusLayoutW} (hSL : BusLayoutWAt st.data.dmem (loc m0 ol) SL)
     (hSLs : SL.tables.size = (sideBlocks side).length)
-    {F : Array (Array FormW)} (hF : FormsAt st.data.dmem m0.regs.X2.toBitVec F)
+    {F : Array (Array FormW)} (hF : FormsAt st.data.dmem m0.regs.X3.toBitVec F)
     (hfit : FitsUpTo F side) (hp : (stackArg st.data 48).toNat < 64)
     (hfp : (stackArg st.data 8).toNat ≠ 0 →
       AccInput m0 st.data o (stackArg st.data 0).toBitVec (24 * (stackArg st.data 8).toNat))
@@ -143,7 +143,7 @@ theorem acc_call (h : VerifyBusBalancePre a s0 L m0)
     {fps w pt : Array EW} {beta tree : EW} (ha : accArgs st.data = (fps,w,beta,pt,tree))
     (cont : ∀ m', Body m0 m' →
       OptEWAt m'.dmem (loc m0 o) (some (accumulateSide F side (sideOf L side) SL fps w beta pt tree).2) →
-      FormsAt m'.dmem m0.regs.X2.toBitVec (accumulateSide F side (sideOf L side) SL fps w beta pt tree).1 →
+      FormsAt m'.dmem m0.regs.X3.toBitVec (accumulateSide F side (sideOf L side) SL fps w beta pt tree).1 →
       FitsUpTo (accumulateSide F side (sideOf L side) SL fps w beta pt tree).1 (side + 1) →
       Saved st.data m' →
       SameOutside st.data.dmem m'.dmem
@@ -190,8 +190,8 @@ theorem acc_call (h : VerifyBusBalancePre a s0 L m0)
         rw [hn] at ha
         rw [loc_toNat hS (by omega)]
         omega) (pre_busL h).symm
-  have hnwo : m0.regs.X2.toBitVec.toNat + busBytes ≤ 2 ^ 64 := hb.2.1
-  have hsnum : (scratch m0).toNat = m0.regs.X2.toBitVec.toNat + busScratchOff :=
+  have hnwo : m0.regs.X3.toBitVec.toNat + busBytes ≤ 2 ^ 64 := hb.2.1
+  have hsnum : (scratch m0).toNat = m0.regs.X3.toBitVec.toNat + busScratchOff :=
     NativeRustcVm.toNat_add_ofNat (by rw [busScratchOff_eq, busBytes_eq] at *; omega)
   have hpair : (accWrites m0 o).Pairwise fun x y ↦ Apart x.1 x.2 y.1 y.2 := by
     refine .cons ?_ (List.pairwise_pair.mpr ?_)
@@ -200,14 +200,14 @@ theorem acc_call (h : VerifyBusBalancePre a s0 L m0)
       rcases hy with rfl | rfl
       · exact (bus_apart h hfb (by omega)).symm
       · exact apart_scratch h (bus_apart h le_rfl (by omega)).symm
-    · exact .inl (by change m0.regs.X2.toBitVec.toNat + formsBytes ≤ (scratch m0).toNat; omega)
+    · exact .inl (by change m0.regs.X3.toBitVec.toNat + formsBytes ≤ (scratch m0).toNat; omega)
   have hW : ∀ x ∈ accWrites m0 o, InOk st.data x.1 x.2 accumulateSideStack ∧ RodataApart x.1 x.2 := by
     intro x hx
     simp only [accWrites, List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl
     · exact ⟨loc_inOk h hf le_acc (by omega), loc_rodataApart h (by omega)⟩
     · have hio := bus_local h hf (o := 0) le_acc (by simpa only [Nat.zero_add] using hfb)
-      rw [show off m0.regs.X2.toBitVec 0 = m0.regs.X2.toBitVec from Bus.add_zero' _] at hio
+      rw [show off m0.regs.X3.toBitVec 0 = m0.regs.X3.toBitVec from Bus.add_zero' _] at hio
       exact ⟨hio, fun t ↦ NativeRustcVm.Apart.mono (pre_busR h t) le_rfl
         (Nat.add_le_add_left hfb _) le_rfl le_rfl⟩
     · exact ⟨bus_local h hf le_acc (by rw [hsft]), fun t ↦

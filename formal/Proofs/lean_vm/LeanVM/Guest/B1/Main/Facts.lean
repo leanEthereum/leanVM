@@ -58,8 +58,8 @@ theorem pow_lg {σ : Val} {v e : ℕ} (he : e < 2 ^ 34) (h : σ (.n v) = gen ^ e
 
 set_option maxRecDepth 100000 in
 /-- `tabs = g_squares · g^WIN_TAB_AT`'s word. -/
-theorem word_winTab : word 133823759239872512 0 = gen ^ winTabAt := by
-  show _ = gen ^ 236
+theorem word_winTab : word 535295036959490048 0 = gen ^ winTabAt := by
+  show _ = gen ^ 238
   rw [word_eOfNat, gen_pow_eq_ofK, eOfNat, ← gpowK_eq (by unfold u128Bound; omega)]
   congr 1
 

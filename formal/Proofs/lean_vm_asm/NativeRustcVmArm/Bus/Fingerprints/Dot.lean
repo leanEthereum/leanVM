@@ -28,7 +28,7 @@ private theorem weightApart (h : Pre m0) {n : Nat} (hn : n ≤ 6) : EWsOk m0 m0.
 
 omit [Host] in
 private theorem dotPre (h : Pre m0) {m : MachineData} {o n : Nat} (hf : Frame m0 m)
-    (hr : DotArgs m0 o n m) (hn : n ≤ 6) (hn0 : 0 < n) (ho : o + 24 * n ≤ 400)
+    (hr : DotArgs m0 o n m) (hn : n ≤ 6) (hn0 : 0 < n) (ho : o + 24 * n ≤ 560)
     (hout : Readable m m.regs.X0.toBitVec 24 ∧ OffStack m m.regs.X0.toBitVec 24 dotStack) : DotPre m := by
   obtain ⟨hW, ha⟩ := weightApart h hn
   unfold DotPre SliceOk
@@ -54,16 +54,16 @@ private theorem dotPost (h : Pre m0) {m m' : MachineData} {o n : Nat} {xs : List
 
 omit [Host] in
 theorem outputApart (h : Pre m0) {q : BitVec 64}
-    (hq : InRange m0.regs.X0.toBitVec 72 q) : ¬ InRange (fb m0) 400 q :=
+    (hq : InRange m0.regs.X0.toBitVec 96 q) : ¬ InRange (fb m0) 560 q :=
   fun hs ↦ NativeRustcVm.Apart.not_inRange h.output.2 h.output.1.2 (Bus.stack_noWrap h.stack)
     hq (Bus.frame_inRange h.stack.2.1 frame_le hs)
 
-/-- The state and memory fingerprints go directly to their respective output slots. -/
+/-- The state, input and memory fingerprints go directly to their respective output slots. -/
 theorem dotOut (h : Pre m0) (hd : DotSpec) {st : MachineState} {next : Int64}
     {R : MachineState → Prop} {o n i : Nat} {xs : List EW}
-    (hf : Frame m0 st.data) (hr : DotArgs m0 o n st.data) (hn : n ≤ 6) (hn0 : 0 < n) (ho : o + 24 * n ≤ 400)
+    (hf : Frame m0 st.data) (hr : DotArgs m0 o n st.data) (hn : n ≤ 6) (hn0 : 0 < n) (ho : o + 24 * n ≤ 560)
     (hx : EWsAt st.data.dmem (loc m0 o) xs) (hl : xs.length = n)
-    (h0 : st.data.regs.X0.toBitVec = out m0 i) (hi : i + 24 ≤ 72)
+    (h0 : st.data.regs.X0.toBitVec = out m0 i) (hi : i + 24 ≤ 96)
     (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.Dot.entryLabel ∧ retOf st.data = next)
     (cont : ∀ m', Frame m0 m' → EWAt m'.dmem (out m0 i) (dot (wt m0 n) xs.toArray) →
       (∀ r, calleeSaved r = true → m'.regs.getXReg r = st.data.regs.getXReg r) →
@@ -97,18 +97,18 @@ theorem dotOut (h : Pre m0) (hd : DotSpec) {st : MachineState} {next : Int64}
 /-- The bytecode fingerprint first goes to a local slot, before xor with the share. -/
 theorem dotLocal (h : Pre m0) (hd : DotSpec) {st : MachineState} {next : Int64}
     {R : MachineState → Prop} {xs : List EW}
-    (hf : Frame m0 st.data) (hr : DotArgs m0 248 3 st.data)
-    (hx : EWsAt st.data.dmem (loc m0 248) xs) (hl : xs.length = 3)
-    (h0 : st.data.regs.X0.toBitVec = loc m0 224)
+    (hf : Frame m0 st.data) (hr : DotArgs m0 392 3 st.data)
+    (hx : EWsAt st.data.dmem (loc m0 392) xs) (hl : xs.length = 3)
+    (h0 : st.data.regs.X0.toBitVec = loc m0 368)
     (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.Dot.entryLabel ∧ retOf st.data = next)
-    (cont : ∀ m', Frame m0 m' → EWAt m'.dmem (loc m0 224) (dot (wt m0 3) xs.toArray) →
+    (cont : ∀ m', Frame m0 m' → EWAt m'.dmem (loc m0 368) (dot (wt m0 3) xs.toArray) →
       (∀ r, calleeSaved r = true → m'.regs.getXReg r = st.data.regs.getXReg r) →
-      Changes st.data m' dotStack (loc m0 224) 24 → Eventually (step1 Host.exe) R ⟨m', next⟩) :
+      Changes st.data m' dotStack (loc m0 368) 24 → Eventually (step1 Host.exe) R ⟨m', next⟩) :
     Eventually (step1 Host.exe) R st := by
   have hpre := dotPre h hf hr (by decide) (by decide) (by decide) (by
     rw [h0]
-    exact Bus.local_ok h.stack (Nat.le_refl _) (by decide : 224 + 24 ≤ 400) hf.kept hf.sp)
-  refine Fr.leafIn hf h.stack.2.1 (Nat.le_refl _) (lo := 224) (n := 24) (by decide)
+    exact Bus.local_ok h.stack (Nat.le_refl _) (by decide : 368 + 24 ≤ 560) hf.kept hf.sp)
+  refine Fr.leafIn hf h.stack.2.1 (Nat.le_refl _) (lo := 368) (n := 24) (by decide)
     hcallee (by decide) (fun _ hq ↦ outputApart h hq) hd hpc hpre (fun m' hq ↦ ?_)
     fun m' hf' hq cs ↦ ?_
   · refine ⟨NativeRustcVm.SameOutside.mono hq.2.1 fun _ hq ↦ ?_, hq.2.2⟩
@@ -121,7 +121,7 @@ omit [Host] in
 /-- A dot's scratch stack is below the frame and apart from the output. -/
 theorem keepDot {m m' : MachineData} {o : Nat} {x : EW} {a : BitVec 64}
     (h : Pre m0) (hf : Frame m0 m) (hs : Changes m m' dotStack a 24)
-    (hx : EWAt m.dmem (out m0 o) x) (ho : o + 24 ≤ 72)
+    (hx : EWAt m.dmem (out m0 o) x) (ho : o + 24 ≤ 96)
     (ha : ∀ i < 24, ¬ InRange a 24 (out m0 o + BitVec.ofNat 64 i)) : EWAt m'.dmem (out m0 o) x := by
   have hn := h.stack.2.1
   refine NativeRustcVm.BytesAt.of_sameOutside hx hs fun i hi hq ↦ ?_

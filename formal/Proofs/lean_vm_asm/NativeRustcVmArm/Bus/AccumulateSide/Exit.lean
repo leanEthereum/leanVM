@@ -59,14 +59,14 @@ def Returned (m0 : MachineData) (G : Array (Array FormW)) (v : Option EW) (st : 
     SameOutside m0.dmem st.data.dmem (fun q ↦ outsO m0 q ∨ InRange (stackBelow m0 N) N q) ∧
     Saved m0 st.data
 
-/-- `b38` writes the tag alone; it retains a success payload and restores the caller's frame. -/
+/-- `b39` writes the tag alone; it retains a success payload and restores the caller's frame. -/
 theorem finish_spec (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineData}
     (hfr : Fr m0 F N slots keep (outsO m0) m)
     (hout : (m.regs.getXReg .X12).toBitVec = m0.regs.X0.toBitVec)
     {G : Array (Array FormW)} (hG : FormsAt m.dmem m0.regs.X1.toBitVec G)
     (v : Option EW) (htag : m.regs.getXReg .X8 = if v.isSome then 1 else 0)
     (hpayload : ∀ x, v = some x → EWAt m.dmem (off m0.regs.X0.toBitVec 8) x) :
-    Eventually (step1 Host.exe) (Returned m0 G v) ⟨m, Host.addrOf (k + b38Offset)⟩ := by
+    Eventually (step1 Host.exe) (Returned m0 G v) ⟨m, Host.addrOf (k + b39Offset)⟩ := by
   have hok := (h.outputOk (m0.regs.X0.toBitVec, 32) (by simp [written])).1
   have hwf : (Env.ofMachine m (rsO m0)).WF :=
     Bus.wf_frame2 h.stack (by decide) hfr.kept hok.1 hok.2
@@ -76,7 +76,7 @@ theorem finish_spec (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : Machi
       ?_ ?_ trivial trivial trivial
     · rw [hfr.sp]; simp [Sym.eval, rsO]
     · exact ⟨by simpa [Sym.eval, rsO] using hout, trivial⟩
-  refine exec_then (b38_in_code.trans hp.1 (by simp [b38])) run_b38 hwf hm
+  refine exec_then (b39_in_code.trans hp.1 (by simp [b39])) run_b39 hwf hm
     fun st hm' hpc ↦ Eventually.done _ ?_
   obtain ⟨hret, hsaved⟩ := Fr.exit hfr hm' hwf (by decide)
   have hs : SameOutside m.dmem st.data.dmem (InRange m0.regs.X0.toBitVec 32) :=
@@ -108,14 +108,14 @@ theorem finish_spec (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : Machi
 
 private theorem frame_out (h : Pre L rows bl Fm SL m0) {m m' : MachineData}
     (hf : Fr m0 F N slots keep (outsO m0) m)
-    (hm : Match (Env.ofMachine m (rsO m0)) (after b36c s36c) m')
+    (hm : Match (Env.ofMachine m (rsO m0)) (after b37c s37c) m')
     (hwf : (Env.ofMachine m (rsO m0)).WF) :
     Fr m0 F N slots keep (outsO m0) m' ∧
       SameOutside m.dmem m'.dmem (InRange m0.regs.X0.toBitVec 32) := by
   have ho : Readable m0 m0.regs.X0.toBitVec 32 :=
     (h.outputOk (m0.regs.X0.toBitVec, 32) (by simp [written])).1.1
-  have hwr : ∀ w ∈ (after b36c s36c).mem, w.r = 1 ∧ w.off + w.n ≤ 32 := by
-    rw [after_eq run_b36c]
+  have hwr : ∀ w ∈ (after b37c s37c).mem, w.r = 1 ∧ w.off + w.n ≤ 32 := by
+    rw [after_eq run_b37c]
     decide
   have hout : SameOutside m.dmem m'.dmem (InRange m0.regs.X0.toBitVec 32) :=
     NativeRustcVm.SameOutside.mono (hm.sameOutside hwf) fun _ hx ↦
@@ -123,7 +123,7 @@ private theorem frame_out (h : Pre L rows bl Fm SL m0) {m m' : MachineData}
   refine ⟨hf.step (W := InRange m0.regs.X0.toBitVec 32) ?_ (fun _ hx ↦ nomatch hx)
     (hm.kept hwf) hout (fun _ hx ↦ .inr (.inl hx)) ?_, hout⟩
   · apply UInt64.toBitVec_inj.mp
-    rw [hf.sp, hm.sp, after_eq run_b36c]
+    rw [hf.sp, hm.sp, after_eq run_b37c]
     simp [Sym.eval, rsO]
   · intro p hp i hi
     have hn := slots_le p hp
@@ -136,28 +136,28 @@ private theorem frame_out (h : Pre L rows bl Fm SL m0) {m m' : MachineData}
 
 /-- The final three XORs write a single cubic payload. -/
 theorem write_payload (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    {i : Nat} (hi : b36c.IsInfixAt Host.prog i) {m : MachineData}
+    {i : Nat} (hi : b37c.IsInfixAt Host.prog i) {m : MachineData}
     (hf : Fr m0 F N slots keep (outsO m0) m)
     (ho : (Env.ofMachine m (rsO m0)).load 0 40 8 = m0.regs.X0.toBitVec)
     {G : Array (Array FormW)} (hG : FormsAt m.dmem m0.regs.X1.toBitVec G) (v : EW)
     (h0 : m.regs.getXReg .X9 ^^^ m.regs.getXReg .X11 = v.c0)
-    (h1 : (m.regs.getXReg .X10 ^^^ m.regs.getXReg .X23) ^^^ m.regs.getXReg .X13 = v.c1)
+    (h1 : (m.regs.getXReg .X10 ^^^ m.regs.getXReg .X21) ^^^ m.regs.getXReg .X13 = v.c1)
     (h2 : (m.regs.getXReg .X12 ^^^ m.regs.getXReg .X22) ^^^ m.regs.getXReg .X8 = v.c2) :
     Eventually (step1 Host.exe) (Returned m0 G (some v)) ⟨m, Host.addrOf i⟩ := by
   have hok := (h.outputOk (m0.regs.X0.toBitVec, 32) (by simp [written])).1
   have hwf : (Env.ofMachine m (rsO m0)).WF :=
     Bus.wf_frame2 h.stack (by decide) hf.kept hok.1 hok.2
-  have hm : Match (Env.ofMachine m (rsO m0)) s36c m := by
+  have hm : Match (Env.ofMachine m (rsO m0)) s37c m := by
     refine match_ofMachine (sregions := [(368, true), (32, false)])
       ⟨rfl, fun _ ↦ Bus.base_aligned h.stack (by decide) rfl, rfl, nofun, trivial⟩
       ?_ trivial trivial trivial ⟨?_, trivial⟩
     · rw [hf.sp]; simp [Sym.eval, rsO]
     · change (Env.ofMachine m (rsO m0)).load 0 40 8 = _
       simpa [rsO] using ho
-  refine exec_then hi run_b36c hwf hm fun st hm' hc ↦ ?_
-  obtain ⟨hf', hm'out⟩ := frame_out h hf ((after_eq run_b36c).symm ▸ hm') hwf
-  have hpc : st.pc = Host.addrOf (k + b38Offset) :=
-    hc.trans (hp.label (j := b38Offset) label_21_at)
+  refine exec_then hi run_b37c hwf hm fun st hm' hc ↦ ?_
+  obtain ⟨hf', hm'out⟩ := frame_out h hf ((after_eq run_b37c).symm ▸ hm') hwf
+  have hpc : st.pc = Host.addrOf (k + b39Offset) :=
+    hc.trans (hp.label (j := b39Offset) label_22_at)
   have hout := (hm'.regs .X12 (.load 0 40 8) rfl).trans ho
   have htag : st.data.regs.getXReg .X8 = 1 := UInt64.toBitVec_inj.mp (hm'.regs .X8 (.lit 1) rfl)
   refine Gkr.at_pc hpc (finish_spec hp h hf' hout (forms_kept h hm'out hG) (some v) htag ?_)
@@ -167,13 +167,13 @@ theorem write_payload (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have he0 := returnWord hm' hwf (r := 1) (o := 8) rfl (by decide)
     (v := .bin .eor .W64 (.reg .X9) (.reg .X11)) rfl
   have he1 := returnWord hm' hwf (r := 1) (o := 16) rfl (by decide)
-    (v := .bin .eor .W64 (.bin .eor .W64 (.reg .X10) (.reg .X23)) (.reg .X13)) rfl
+    (v := .bin .eor .W64 (.bin .eor .W64 (.reg .X10) (.reg .X21)) (.reg .X13)) rfl
   have he2 := returnWord hm' hwf (r := 1) (o := 24) rfl (by decide)
     (v := .bin .eor .W64 (.bin .eor .W64 (.reg .X12) (.reg .X22)) (.reg .X8)) rfl
   rw [ofBitVec_eor] at he0
   rw [ofBitVec_eor, ofBitVec_eor] at he1 he2
   change WordAt st.data.dmem _ (m.regs.getXReg .X9 ^^^ m.regs.getXReg .X11) at he0
-  change WordAt st.data.dmem _ ((m.regs.getXReg .X10 ^^^ m.regs.getXReg .X23) ^^^
+  change WordAt st.data.dmem _ ((m.regs.getXReg .X10 ^^^ m.regs.getXReg .X21) ^^^
     m.regs.getXReg .X13) at he1
   change WordAt st.data.dmem _ ((m.regs.getXReg .X12 ^^^ m.regs.getXReg .X22) ^^^
     m.regs.getXReg .X8) at he2
@@ -188,7 +188,7 @@ theorem write_payload (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
 @[expose] def totalSlots : List (Sym × Nat) :=
   [(.load 0 16 8, 24), (.load 0 32 8, 25), (.load 0 24 8, 26),
     (.load 0 168 8, 27), (.reg .X29, 28), (.load 0 160 8, 29),
-    (.reg .X11, 30), (.reg .X23, 31), (.reg .X22, 32), (.load 0 40 8, 0)]
+    (.reg .X11, 30), (.reg .X21, 31), (.reg .X22, 32), (.load 0 40 8, 0)]
 
 @[expose] def totalValues (m0 : MachineData) (known ones pad : EW) : Nat → UInt64
   | 24 => known.c0 | 25 => known.c1 | 26 => known.c2
@@ -214,13 +214,13 @@ theorem exit_spec (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : Machine
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec G) (known ones pad : EW)
     (hd : Holds (rsA m0) (totalValues m0 known ones pad) totalSlots m) :
     Eventually (step1 Host.exe) (Returned m0 G (some (treeA m0 + known + ones + pad)))
-      ⟨m, Host.addrOf (k + b36Offset)⟩ := by
-  have hin := b36_in_code.trans hp.1 (by simp [b36])
-  rw [b36_split] at hin
+      ⟨m, Host.addrOf (k + b37Offset)⟩ := by
+  have hin := b37_in_code.trans hp.1 (by simp [b37])
+  rw [b37_split] at hin
   obtain ⟨hab, hcc⟩ := hin.append
   obtain ⟨haa, hbb⟩ := hab.append
   have hwf := wfA h hf.kept
-  refine exec_then haa run_b36a hwf (matchA h hf.sp) fun st hm hpc ↦ ?_
+  refine exec_then haa run_b37a hwf (matchA h hf.sp) fun st hm hpc ↦ ?_
   have hf1 := Fr.blockA hf h.stack.2.1 (by decide) hm hwf rfl (by decide)
   let t := (stackArg m0 56).toBitVec
   let rs := [(t, 24)]
@@ -233,12 +233,12 @@ theorem exit_spec (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : Machine
   have hx8 : (st.data.regs.getXReg .X8).toBitVec = t :=
     (hm.regs .X8 (.load 0 424 8) rfl).trans
       (Holds.load (holds_args h hf) (i := 15) (by simp [DArgs]))
-  have hm1 : Match env s36b st.data :=
+  have hm1 : Match env s37b st.data :=
     match_ofMachine (sregions := [(24, false)]) (regions := rs) (vars := vars)
       ⟨rfl, nofun, trivial⟩ rfl ⟨by simpa [Sym.eval, rs, env] using hx8, trivial⟩
       trivial trivial trivial
-  have hc : st.pc = Host.addrOf (k + b36Offset + b36a.length) := hpc
-  refine exec_at hbb run_b36b hwf1 hc hm1 fun st' hm' hc' ↦ ?_
+  have hc : st.pc = Host.addrOf (k + b37Offset + b37a.length) := hpc
+  refine exec_at hbb run_b37b hwf1 hc hm1 fun st' hm' hc' ↦ ?_
   have hmem1 : SameOutside m.dmem st.data.dmem (fun _ ↦ False) := by
     intro q _
     exact hm.sameOutside hwf q (by simp [Written])
@@ -298,10 +298,10 @@ theorem exit_spec (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : Machine
     UInt64.toBitVec_inj.mp (hm'.regs .X9 (.reg .X9) rfl)
   have he10 : st'.data.regs.getXReg .X10 = st.data.regs.getXReg .X10 :=
     UInt64.toBitVec_inj.mp (hm'.regs .X10 (.reg .X10) rfl)
-  have he23 : st'.data.regs.getXReg .X23 = pad.c1 :=
-    (UInt64.toBitVec_inj.mp (hm'.regs .X23 (.reg .X23) rfl)).trans
-      ((UInt64.toBitVec_inj.mp (hm.regs .X23 (.reg .X23) rfl)).trans
-        (Holds.reg hd (r := .X23) (i := 31) (by decide)))
+  have he21 : st'.data.regs.getXReg .X21 = pad.c1 :=
+    (UInt64.toBitVec_inj.mp (hm'.regs .X21 (.reg .X21) rfl)).trans
+      ((UInt64.toBitVec_inj.mp (hm.regs .X21 (.reg .X21) rfl)).trans
+        (Holds.reg hd (r := .X21) (i := 31) (by decide)))
   have he22 : st'.data.regs.getXReg .X22 = pad.c2 :=
     (UInt64.toBitVec_inj.mp (hm'.regs .X22 (.reg .X22) rfl)).trans
       ((UInt64.toBitVec_inj.mp (hm.regs .X22 (.reg .X22) rfl)).trans
@@ -322,7 +322,7 @@ theorem exit_spec (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : Machine
     change (ones.c0 ^^^ (known.c0 ^^^ pad.c0)) ^^^ (treeA m0).c0 = _
     rw [← UInt64.xor_assoc]
     exact xor_total _ _ _ _
-  · rw [he10, ht1, he23, h10, evalSlot hd (s := .reg .X29) (i := 28) (by decide),
+  · rw [he10, ht1, he21, h10, evalSlot hd (s := .reg .X29) (i := 28) (by decide),
       evalSlot hd (s := .load 0 32 8) (i := 25) (by decide)]
     exact xor_total _ _ _ _
   · rw [ht2, he22, he12]

@@ -18,6 +18,7 @@ columns' extensions at the point (`mleK`); the bytecode's share (`bytecodeShareA
 namespace LeanVM.Prover
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 /-! ## Stacking -/
 
@@ -62,6 +63,16 @@ def tableTabA (cols : Array (Array K)) (β : E) (w : List E) (b : BusBlock) : Ar
 def stateTabA (β : E) (w : List E) (pc : E) : Array E :=
   #[β + dot (w.take 3) [sepState, pc, Protocol.Verifier.gpow 0]]
 
+/-- The public input's block, its two reads at count `count`: `β` plus the fingerprint of
+`(sepMem, gˣ, count, in_x)`, the word `in_x` the public input's half `x`. -/
+def inputTabA (publicInput : Digest256) (pows : Array E) (β : E) (w : List E) (count : E) :
+    Array E :=
+  let halves := digestCells publicInput
+  Array.ofFn (n := 2) fun x ↦
+    let word := halves.getD x.1 0
+    β + dot (w.take 6) ([sepMem, pows.getD x.1 0, count] ++
+      [ofK (word.limb 0), ofK (word.limb 1), ofK (word.limb 2)])
+
 /-- The memory block's leaves: `β` plus the fingerprint of `(sepMem, gʸ, count_y, m_y)`, the
 word `m_y` its three limbs, the powers of `g` read off `pows`. -/
 def memTabA (cols : Array (Array K)) (logMem : Nat) (pows : Array E) (β : E) (w : List E)
@@ -85,23 +96,27 @@ def bcTabA (bc : Array K) (logBc : Nat) (pows : Array E) (β : E) (w : List E) (
     β + (dot w3 [sepBytecode, pows.getD y.1 0, cnt y.1] +
       ((List.range 16).map fun k ↦ wA.getD k 0 * ofK (bc.getD (y.1 + n * k) 0)).sum)
 
-/-- The push side's blocks: the framework (counts one), then the tables'. -/
-def pushTabA (cols : Array (Array K)) (layout : Layout) (pows : Array E) (β : E) (w : List E) :
-    Nat → Array E
+/-- The push side's blocks: the framework (the public input's reads at `g`, the arrays' counts
+one), then the tables'. -/
+def pushTabA (cols : Array (Array K)) (layout : Layout) (publicInput : Digest256) (pows : Array E)
+    (β : E) (w : List E) : Nat → Array E
   | 0 => stateTabA β w (Protocol.Verifier.gpow 0)
-  | 1 => memTabA cols layout.logMemory pows β w fun _ ↦ 1
-  | 2 => bcTabA layout.bytecode.toArray layout.logBytecode pows β w fun _ ↦ 1
-  | b + 3 => tableTabA cols β w (layout.push.getD b default)
+  | 1 => inputTabA publicInput pows β w (Protocol.Verifier.gpow 1)
+  | 2 => memTabA cols layout.logMemory pows β w fun _ ↦ 1
+  | 3 => bcTabA layout.bytecode.toArray layout.logBytecode pows β w fun _ ↦ 1
+  | b + 4 => tableTabA cols β w (layout.push.getD b default)
 
-/-- The pull side's blocks: the framework (the final counts), then the tables'. -/
-def pullTabA (cols : Array (Array K)) (layout : Layout) (pows : Array E) (β : E) (w : List E) :
-    Nat → Array E
+/-- The pull side's blocks: the framework (the public input's reads at one, the final counts),
+then the tables'. -/
+def pullTabA (cols : Array (Array K)) (layout : Layout) (publicInput : Digest256) (pows : Array E)
+    (β : E) (w : List E) : Nat → Array E
   | 0 => stateTabA β w (Protocol.Verifier.gpow (2 ^ layout.logBytecode - 1))
-  | 1 => memTabA cols layout.logMemory pows β w fun y ↦
+  | 1 => inputTabA publicInput pows β w 1
+  | 2 => memTabA cols layout.logMemory pows β w fun y ↦
       ofK ((cols.getD memoryFinalCounters #[]).getD y 0)
-  | 2 => bcTabA layout.bytecode.toArray layout.logBytecode pows β w fun y ↦
+  | 3 => bcTabA layout.bytecode.toArray layout.logBytecode pows β w fun y ↦
       ofK ((cols.getD bytecodeFinalCounters #[]).getD y 0)
-  | b + 3 => tableTabA cols β w (layout.pull.getD b default)
+  | b + 4 => tableTabA cols β w (layout.pull.getD b default)
 
 /-- The count side's blocks: the count cells. -/
 def countTabA (cols : Array (Array K)) (layout : Layout) (b : Nat) : Array E :=
@@ -123,14 +138,14 @@ def bytecodeShareA (w : List E) (slots : Array E) : Script Unit :=
 
 /-- **The bus phase**: the fingerprint (the slot weights `eq(a⃗, ·)` and `β`), the leaves, the GKR,
 the framework values at the point, the bytecode's share. -/
-def busFast (layout : Layout) (cols : Array (Array K)) : Script Unit :=
-  let fw := [0, layout.logMemory, layout.logBytecode]
+def busFast (layout : Layout) (cols : Array (Array K)) (publicInput : Digest256) : Script Unit :=
+  let fw := [0, 1, layout.logMemory, layout.logBytecode]
   let D := (busLayout fw layout.push).depth
   (Script.sampleN busBits).bind fun a ↦ Script.sampleE.bind fun beta ↦
   let w := eqKernel a
   let pows := powsA gen (2 ^ max layout.logMemory layout.logBytecode)
-  let L₀ := stackA (sideLogs fw layout.push) (pushTabA cols layout pows beta w) D
-  let L₁ := stackA (sideLogs fw layout.pull) (pullTabA cols layout pows beta w) D
+  let L₀ := stackA (sideLogs fw layout.push) (pushTabA cols layout publicInput pows beta w) D
+  let L₁ := stackA (sideLogs fw layout.pull) (pullTabA cols layout publicInput pows beta w) D
   let L₂ := stackA (sideLogs [] layout.count) (countTabA cols layout) D
   (gkrA D (treeLayers D L₀) (treeLayers D L₁) (treeLayers D L₂)).bind fun g ↦
     let low := g.2.1.take layout.logMemory

@@ -93,7 +93,7 @@ noncomputable def honQ (sqE : ℕ) (a : ℕ × ℕ × ℕ) : VsKidSlots where
   term := fun pv ↦
     open Classical in
     ⟨fn_idx% «check_opening_terminal», decide (S.termOk pv),
-      termArgs (termB bs sqE pv) S.H.rm (gen ^ S.d) (gen ^ S.nT) (gen ^ S.logMem) (gen ^ S.τ) S.lam
+      termArgs (termB bs sqE pv) (gen ^ S.d) (gen ^ S.nT) (gen ^ S.τ) S.lam
         S.w.inner S.w.residual S.w.target (gen ^ max 16 (log2Ceil (Tables.stackTotal S.kappas))),
       if S.termOk pv then (cpRes pv).2 ++ (osRes pv).2 ++ S.termLin bs sqE else [],
       Returns []⟩

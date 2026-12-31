@@ -14,11 +14,11 @@ open NativeRustcVm.Bus.AccumulateSide
 
 @[expose] public section
 
-/-- The state at `b21`, before reading the table placement count. -/
+/-- The state at `b22`, before reading the table placement count. -/
 def frameworkSlots : List (Sym × Nat) :=
   [(.load 0 16 8, 24), (.load 0 32 8, 25), (.load 0 24 8, 26),
     (.load 0 168 8, 27), (.reg .X29, 28), (.reg .X22, 29),
-    (.reg .X20, 7), (.reg .X21, 6), (.reg .X24, 2), (.reg .X25, 3),
+    (.reg .X20, 7), (.reg .X23, 6), (.reg .X24, 2), (.reg .X25, 3),
     (.reg .X27, 13), (.reg .X28, 14), (.reg .X4, 4), (.reg .X19, 12),
     (.load 0 96 8, 12), (.load 0 104 8, 2), (.load 0 112 8, 13), (.load 0 136 8, 1),
     (.load 0 144 8, 5), (.load 0 40 8, 0)]
@@ -38,28 +38,28 @@ abbrev FrameworkReady [Labels] (SL : BusLayoutW) (m0 m : MachineData) : Prop :=
 
 /-- In the nonempty known sum, the original register arguments are spilled before the first call. -/
 def knownCarry : List (Sym × Nat) :=
-  [(.reg .X23, 18), (.reg .X29, 14), (.reg .X27, 8),
+  [(.reg .X26, 18), (.reg .X19, 14), (.reg .X27, 8),
     (.load 0 160 8, 6), (.load 0 168 8, 7), (.load 0 128 8, 3),
     (.load 0 104 8, 2), (.load 0 96 8, 12), (.load 0 112 8, 13),
     (.load 0 136 8, 1), (.load 0 144 8, 5), (.load 0 40 8, 0), (.load 0 152 8, 4)]
 
 def knownBeta : List (Sym × Nat) := [(.load 0 88 8, 37), (.load 0 80 8, 38), (.load 0 120 8, 39)]
 
-def knownRegs : List (Sym × Nat) := [(.reg .X21, 40), (.reg .X19, 41), (.reg .X20, 42)]
+def knownRegs : List (Sym × Nat) := [(.reg .X23, 40), (.reg .X20, 41), (.reg .X21, 42)]
 
 def knownFirstSlots : List (Sym × Nat) :=
-  knownCarry ++ [(.reg .X26, 17), (.reg .X22, 19)] ++ knownBeta ++ knownRegs
+  knownCarry ++ [(.reg .X29, 17), (.reg .X22, 19)] ++ knownBeta ++ knownRegs
 
 def knownValues (SL : BusLayoutW) (m0 : MachineData) (j : Nat) : Nat → UInt64
   | 37 => (betaA m0).c0 | 38 => (betaA m0).c1 | 39 => (betaA m0).c2
   | 40 => (kn SL m0 j).c0 | 41 => (kn SL m0 j).c1 | 42 => (kn SL m0 j).c2
   | i => frameworkValues SL m0 i
 
-/-- The known sum and original arguments live here at `b9` and `b14`. -/
+/-- The known sum and original arguments live here at `b12` and `b21`. -/
 def onesSlots : List (Sym × Nat) :=
   [(.load 0 16 8, 24), (.load 0 32 8, 25), (.load 0 24 8, 26),
-    (.reg .X26, 17), (.reg .X23, 18),
-    (.reg .X20, 7), (.reg .X21, 6), (.reg .X24, 2), (.reg .X25, 3),
+    (.reg .X29, 17), (.reg .X26, 18),
+    (.reg .X20, 7), (.reg .X23, 6), (.reg .X24, 2), (.reg .X25, 3),
     (.reg .X27, 13), (.reg .X28, 14), (.reg .X4, 4), (.reg .X19, 12),
     (.load 0 96 8, 12), (.load 0 104 8, 2), (.load 0 112 8, 13), (.load 0 136 8, 1),
     (.load 0 144 8, 5), (.load 0 40 8, 0), (.load 0 152 8, 4)]
@@ -175,14 +175,14 @@ theorem narrowDesc [Labels] {rs : List (BitVec 64 × Nat)} {m : MachineData} {V 
 abbrev fwAddress (m0 : MachineData) : BitVec 64 := m0.regs.X7.toBitVec + 16#64
 
 abbrev fwRegions (m0 : MachineData) : List (BitVec 64 × Nat) :=
-  [(base m0 F, F), (fwAddress m0, 48)]
+  [(base m0 F, F), (fwAddress m0, 64)]
 
 theorem wfFramework [Labels] {m0 m : MachineData} {L : LayoutW} {rows : Array Nat}
     {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW}
     (h : Pre L rows bl Fm SL m0) (hk : Kept m0.dmem m.dmem) :
     (Env.ofMachine m (fwRegions m0)).WF := by
   have hr := (h.inputOk (m0.regs.X7.toBitVec, busLayoutBytes) (by simp [inputs])).1
-  have hw : busLayoutBytes = 968 := rfl
+  have hw : busLayoutBytes = 984 := rfl
   have hn := hr.1.2
   change m0.regs.X7.toBitVec.toNat + busLayoutBytes ≤ 2 ^ 64 at hn
   rw [hw] at hn
@@ -199,7 +199,7 @@ theorem wfFramework [Labels] {m0 m : MachineData} {L : LayoutW} {rows : Array Na
   · have hd := hr.2
     change (m0.regs.X7.toBitVec.toNat + busLayoutBytes ≤ (stackBelow m0 N).toNat ∨
       (stackBelow m0 N).toNat + N ≤ m0.regs.X7.toBitVec.toNat) at hd
-    change ((fwAddress m0).toNat + 48 ≤ (stackBelow m0 N).toNat ∨
+    change ((fwAddress m0).toNat + 64 ≤ (stackBelow m0 N).toNat ∨
       (stackBelow m0 N).toNat + N ≤ (fwAddress m0).toNat)
     rw [hw] at hd
     rw [ha]
@@ -207,14 +207,14 @@ theorem wfFramework [Labels] {m0 m : MachineData} {L : LayoutW} {rows : Array Na
 
 theorem matchFramework [Labels] {m0 m : MachineData} (h : StackOk m0 N)
     (hsp : m.regs.SP.toBitVec = base m0 F)
-    (ha : m.regs.X23 = sv m0 18) : Match (Env.ofMachine m (fwRegions m0)) sW m := by
-  have hb : (m.regs.getXReg .X23).toBitVec = fwAddress m0 := by
-    change m.regs.X23.toBitVec = _
+    (ha : m.regs.X26 = sv m0 18) : Match (Env.ofMachine m (fwRegions m0)) sW m := by
+  have hb : (m.regs.getXReg .X26).toBitVec = fwAddress m0 := by
+    change m.regs.X26.toBitVec = _
     rw [ha]
     change (m0.regs.X7 + 16).toBitVec = _
     rw [UInt64.toBitVec_add]
     rfl
-  refine match_ofMachine (sregions := [(368, true), (48, false)]) (regions := fwRegions m0)
+  refine match_ofMachine (sregions := [(368, true), (64, false)]) (regions := fwRegions m0)
     ⟨rfl, fun _ ↦ Bus.base_aligned h (by decide) rfl, rfl, nofun, trivial⟩
     ?_ ⟨by simpa [Sym.eval, fwRegions] using hb, trivial⟩ trivial trivial trivial
   rw [hsp]
@@ -229,9 +229,9 @@ theorem frameworkWords [Labels] {m0 m : MachineData} {L : LayoutW} {rows : Array
     ((Sym.load 1 (16 * j + 8) 8).eval (Env.ofMachine m (fwRegions m0))).toNat =
       SL.framework[j].index := by
   obtain ⟨hs, hi, hsw, hiw⟩ := fw_p h hj
-  have hj' : j < 3 := Nat.lt_of_lt_of_le hj (fw_le h)
+  have hj' : j < 4 := Nat.lt_of_lt_of_le hj (fw_le h)
   have hp : (m0.regs.X7.toBitVec, busLayoutBytes) ∈ inputs m0 bl.length := by simp [inputs]
-  have ww (o : Nat) (ho : 16 + o + 8 ≤ 968) :
+  have ww (o : Nat) (ho : 16 + o + 8 ≤ 984) :
       ((Sym.load 1 o 8).eval (Env.ofMachine m (fwRegions m0))).toNat =
       (NativeRustcVm.wordOf m0.dmem (m0.regs.X7.toBitVec + BitVec.ofNat 64 (16 + o))).toNat := by
     change ((Env.ofMachine m (fwRegions m0)).load 1 o 8).toNat = _
@@ -262,9 +262,9 @@ theorem callFwSelector [Host] {m0 m : MachineData} {L : LayoutW} {rows : Array N
     (hD : D.all (fun loc ↦ loc0 loc.1) = true)
     (hE : E.all (fun loc ↦ loc0 loc.1) = true)
     (hv18 : V 18 = sv m0 18)
-    (htrack : trackOk [368, 48] S (D ++ [(.ptr 1 0, 18)]) E = true)
+    (htrack : trackOk [368, 64] S (D ++ [(.ptr 1 0, 18)]) E = true)
     (hcall : E.all (fun loc ↦ callOk 224 24 loc.1) = true)
-    (hptr : m.regs.X23 = sv m0 18) (hpn : m.regs.X28 = stackArg m0 48)
+    (hptr : m.regs.X26 = sv m0 18) (hpn : m.regs.X28 = stackArg m0 48)
     (hpa : m.regs.X27 = stackArg m0 40)
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec Fm)
     {R : MachineState → Prop}
@@ -277,7 +277,7 @@ theorem callFwSelector [Host] {m0 m : MachineData} {L : LayoutW} {rows : Array N
   have hm := matchFramework h.stack hf.fr.sp hptr
   have ⟨hs, hi⟩ := frameworkWords h hf.fr hj
   have hd : Holds (fwRegions m0) V (D ++ [(.ptr 1 0, 18)]) m := by
-    refine Holds.append (St.lift hf hD 0 [(fwAddress m0, 48)]) ?_
+    refine Holds.append (St.lift hf hD 0 [(fwAddress m0, 64)]) ?_
     intro p hp
     have hp' := List.mem_singleton.mp hp
     subst p
@@ -290,7 +290,7 @@ theorem callFwSelector [Host] {m0 m : MachineData} {L : LayoutW} {rows : Array N
     apply UInt64.toBitVec_inj.mp
     simp only [UInt64.toBitVec_add]
     rfl
-  refine St.run h.stack (A := 0) (rs := [(fwAddress m0, 48)]) (sz := [368, 48]) rfl
+  refine St.run h.stack (A := 0) (rs := [(fwAddress m0, 64)]) (sz := [368, 64]) rfl
     hp hrun hf.fr hd hwf hm hsp hw (D' := E) (E := []) (by simpa only [List.append_nil] using hE)
     htrack (fun _ _ _ hp ↦ nomatch hp) fun st hm' hpc hst ↦ ?_
   have hst' : St m0 V E st.data := by simpa only [List.append_nil] using hst

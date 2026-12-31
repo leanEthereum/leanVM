@@ -39,8 +39,9 @@ and reads its cells and its instruction through the counted lookup of §6.2. Wha
 three channel pairs are the boundary blocks: the *memory block* pushes each word of the image
 once, as `(g^i, 1, mem[i])`, and pulls it back with its final count, `(g^i, g^(A[i]), mem[i])`;
 the *bytecode block* does the same for each slot of the public program; the *verifier* pushes
-the initial state `(1, 1)` and pulls the final state `(g^(N_prog - 1), 1)`. None has a
-constraint: each is its two flushes.
+the initial state `(1, 1)`, pulls the final state `(g^(N_prog - 1), 1)`, and reads the public
+input's two words in cells `g^0` and `g^1` at count `1` (§6, `sec:memchan`). None has a
+constraint: each is its flushes.
 
 **The rows.** `MemRow` is the memory block's row: the word's three limbs `m`, first, as the
 committed columns are, so that the prover data Clean derives from the block is the image, the
@@ -53,9 +54,10 @@ prog`): one row per word of a memory of `2^κ` words and one per slot of the pro
 index columns are fixed to `g^i`, and the bytecode block's entry columns to the program's
 (`fixedColumn`), which is what the verifier computes itself (§6.5; §8.6 Bus 4, `Coord::Public`);
 `memMode_fixedAt` and `bytecodeMode_fixedAt` read the fixed cells of a row. `PublicIO` is what the verifier reads off the public data:
-the four lanes of the public input (§2, §8.2), and `PublicIO.ofInput input` is the public input
+the four lanes of the public input (§2), and `PublicIO.ofInput input` is the public input
 of a run, which `SatisfiedBy` requires of the witness. The verifier is a `Verifier.Program` of the
-public program, `leanIsaVerifier prog`, and pulls `Expression.const prog.pcFinal`: leanVM's
+public program, `leanIsaVerifier prog`, which reads the public input's words from `PublicIO` and
+pulls `Expression.const prog.pcFinal`: leanVM's
 `layout(prog, …)` derives the counter from the program and writes it into the block as a
 constant, so here it is a constant of the verifier, never a column and never a public
 coordinate, and the statement's ensemble is `leanIsaEnsemble prog κ`.
@@ -114,9 +116,9 @@ states as `Registers.initial` and `Registers.final prog`.
 * The bytecode entry carries all twelve operand slots, spare slots as literal zeros, so that the
   seed of a slot and a table's read of it are the same tuple; `decode` rejects a nonzero spare
   slot, and so do `BytecodeDecodes` and `BytecodeBindings` (tests).
-* The public words are not on the bus: §8.2 checks them against the committed memory by an
-  evaluation claim, which the statement makes a conjunct of `SatisfiedBy` over `imageOf w.data`,
-  and the verifier reads `lanes` for nothing.
+* The public words are bound by the bus alone: the verifier's two reads are reads of the memory
+  lookup, so balance and nonzero counts make the image hold them. A seed of another word at `g^0`
+  or `g^1` leaves the bus unbalanced.
 -/
 
 namespace LeanVM.Arithmetization
@@ -126,7 +128,7 @@ open LeanVM.Parameters LeanVM.Semantics
 /-! ## The public input of the constraint system -/
 
 /-- What the verifier circuit reads off the public data: the four lanes of the public input
-(specification §2, §8.2). The sentinel counter is not here: it is a constant of the public
+(specification §2). The sentinel counter is not here: it is a constant of the public
 program (`leanIsaVerifier`). -/
 structure PublicIO (F : Type) where
   /-- `input₀, …, input₃`. -/
@@ -426,15 +428,24 @@ theorem bytecodeMode_fixedAt (prog : LeanIsaProgram) {i : UInt64} (hi : i.toNat 
 
 /-! ## The verifier -/
 
-/-- The verifier's state boundary for the public program `prog` (specification §6.1;
-`layout.rs`): push the initial state `(1, 1)`, pull the final state
-`(g^(N_prog - 1), 1)`, the counter a constant of the program as `Const(g_pow(final_pc))` is
-(`layout.rs`). `Spec` is `True`: the state pull carries no guarantee, and the
-run the boundary closes is `exists_run_of_balanced`. -/
+/-- The verifier's boundary for the public program `prog`: push the initial state `(1, 1)`, pull
+the final state `(g^(N_prog - 1), 1)`, the counter a constant of the program as
+`Const(g_pow(final_pc))` is (§6.1; `layout.rs`), and read cell `g^0` then cell `g^1` at count `1`,
+their values the public input's words (`sec:memchan`): each pulls `(g^x, 1, in_x)` and pushes
+`(g^x, g, in_x)`. `Spec` is `True`: the state pull carries no guarantee, and the run the boundary
+closes is `exists_run_of_balanced`; what the reads bind is the memory channel's soundness. -/
 def leanIsaVerifier (prog : LeanIsaProgram) : Verifier.Program K PublicIO where
-  main _ := do
+  main io := do
     Verifier.push StatePush ⟨1, 1⟩
     Verifier.pull StatePull ⟨Expression.const prog.pcFinal, 1⟩
+    Verifier.pull MemPull
+      ⟨Expression.const (addressOfIndex 0), 1, #v[io.lanes[0], io.lanes[1], 0]⟩
+    Verifier.push MemPush
+      ⟨Expression.const (addressOfIndex 0), Expression.const g, #v[io.lanes[0], io.lanes[1], 0]⟩
+    Verifier.pull MemPull
+      ⟨Expression.const (addressOfIndex 1), 1, #v[io.lanes[2], io.lanes[3], 0]⟩
+    Verifier.push MemPush
+      ⟨Expression.const (addressOfIndex 1), Expression.const g, #v[io.lanes[2], io.lanes[3], 0]⟩
   Spec _ _ := True
   soundness _ _ := trivial
 

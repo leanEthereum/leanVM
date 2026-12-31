@@ -37,24 +37,17 @@ public section
   let (kp, ks) ← keccakPhase L ev
   walkRing program bus L rate ood cs kp ks
 
-/-- From phase 5 on. -/
-@[expose] def walkPublic (program : Program) (P : Vector UInt64 4) (bus : BusResultW)
-    (L : LayoutW) (rate : Nat) (ood : StackClaimW) (cs : Array ColumnClaimW)
-    (ev : Array (Array EW × Array EW)) : VM Unit := do
-  let pc ← publicInputPhase L P
-  walkKeccak program bus L rate ood (cs ++ pc) ev
-
 /-- From phase 4 on. -/
-@[expose] def walkTables (program : Program) (P : Vector UInt64 4) (L : LayoutW) (rate : Nat)
-    (ood : StackClaimW) (bus : BusResultW) : VM Unit := do
+@[expose] def walkTables (program : Program) (L : LayoutW) (rate : Nat) (ood : StackClaimW)
+    (bus : BusResultW) : VM Unit := do
   let ev ← tablePhase L bus
-  walkPublic program P bus L rate ood (bus.claims ++ tableColumnClaims ev) ev
+  walkKeccak program bus L rate ood (bus.claims ++ tableColumnClaims ev) ev
 
 /-- From phase 3 on. -/
 @[expose] def walkBus (program : Program) (P : Vector UInt64 4) (L : LayoutW) (rate : Nat)
     (ood : StackClaimW) : VM Unit := do
-  let bus ← verifyBusBalance L
-  walkTables program P L rate ood bus
+  let bus ← verifyBusBalance L P
+  walkTables program L rate ood bus
 
 /-- From the out-of-domain sample on. -/
 @[expose] def walkOod (program : Program) (P : Vector UInt64 4) (L : LayoutW) (rate : Nat) :

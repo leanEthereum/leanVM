@@ -1,6 +1,6 @@
 module
 
-public import NativeVm.Model.PublicInput
+public import NativeVm.Model.Tables
 public import Spec.Verifier.Lib
 /-!
 # Phase 6: `KECCAK`'s validity, by GKR over its rounds
