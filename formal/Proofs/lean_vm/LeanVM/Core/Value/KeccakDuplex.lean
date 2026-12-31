@@ -8,9 +8,8 @@
 module
 
 public import Spec.Verifier.Transcript
+public import LeanVM.Core.Value.KeccakLayout
 import LeanVM.Core.Value.Tower
-import LeanVM.Core.Value.KeccakEval
-public import Spec.LeanIsa
 public import LeanVM.Parameters.Field
 import LeanVM.KernelRfl
 import Mathlib.Tactic.Ring
@@ -36,7 +35,6 @@ of the state it continues.
 namespace LeanVM.Core.Value.Keccak
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Core.Value.KeccakEval
 
 @[expose] public section
 
