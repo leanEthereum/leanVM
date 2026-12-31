@@ -234,7 +234,7 @@ theorem PairsL.take {nb : ℕ} {A B : List RHint} (h : X.PairsL nb (A ++ B)) : X
 
 /-- The function's entry state has empty `HeapBuf` queues. -/
 theorem entryS_queues (tf : TracedFn) : (entryS tf).bq = [] ∧ (entryS tf).cq = [] :=
-  have h := qeq_addRun ({} : MSt) 0 (if tf.core.id == 1 then 2 else 3 + tf.core.params.length)
+  have h := qeq_addRun ({} : MSt) 0 (if tf.core.id == 1 then selfFp else argBase + tf.core.params.length)
   ⟨h.1, h.2.1⟩
 
 /-- **The `HeapBuf` hints of the body pair with the path's `HeapBuf` atoms** (`bufs_pair` from the
@@ -360,12 +360,6 @@ theorem chkL_exits_hq {cx : MCx} : ∀ (ss : List PStmt) (pos ex : ℕ) (st st' 
                 obtain ⟨st3, h3, rfl, rfl⟩ := h1
                 have := chkL_exits_hq ss _ ex _ st' (by simp at hl; omega) h
                 rw [← finish_hq hf, ← opIn_hq h3, this]
-        | call hh c =>
-            simp only [chkS] at h1
-            replace h1 := (ite_none (ite_none h1).2).2
-            split at h1
-            · cases h1
-            · cases hf : finish cx st <;> simp [drain, hf] at h1
         | _ =>
             simp only [chkS] at h1
             cases hf : finish cx st <;> simp [drain, hf] at h1
@@ -393,12 +387,6 @@ theorem chkL_exit_ops {cx : MCx} : ∀ (ss : List PStmt) (pos ex : ℕ) (st st' 
               · exact ⟨hh, o, rfl⟩
               · exact chkL_exit_ops ss _ ex _ st' (by simp at hl; omega) h s' hs'
             · cases h1
-        | call hh c =>
-            simp only [chkS] at h1
-            replace h1 := (ite_none (ite_none h1).2).2
-            split at h1
-            · cases h1
-            · cases hf : finish cx st <;> simp [drain, hf] at h1
         | _ =>
             simp only [chkS] at h1
             cases hf : finish cx st <;> simp [drain, hf] at h1

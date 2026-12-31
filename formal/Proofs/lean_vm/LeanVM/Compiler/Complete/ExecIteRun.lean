@@ -196,7 +196,7 @@ theorem jumpAt_cond (hX : X.Ok) {oc od of : ℕ} (hoc : oc < maxCells) {fall : P
 
 /-- **A branch runs tracked**, given its blocks: past it the slots `t` are written, if they are past the block run. -/
 theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List (Opcode → ℕ)}
-    {kret khalt : Prop} {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasElse : Bool}
+    {kret khalt : Prop} {h : List LHint} {c bdest : Cell} {zero : List PStmt} {hasElse : Bool}
     {edest one : Cell} {nonzero : List PStmt} {t : ℕ → Prop}
     (hz : X.M (X.fp + c) = 0 → X.TLTo (X.withTab t).Mid ck X.Fin kret khalt zero)
     (hn : X.M (X.fp + c) ≠ 0 → X.TLTo (X.withTab t).Mid ck X.Fin kret khalt nonzero)
@@ -225,15 +225,15 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
   · cases hc
   next st2 h2 =>
   obtain ⟨hcnd, hc⟩ := ite_none hc
-  have hcnd' : st2.has c = true ∧ st2.has sfp = true ∧ cellsIn X.cx st2 [cv] = true := by
-    revert hcnd; cases st2.has c <;> cases st2.has sfp <;> cases cellsIn X.cx st2 [cv] <;> simp
+  have hcnd' : st2.has c = true ∧ st2.has selfFp = true ∧ cellsIn X.cx st2 [cv] = true := by
+    revert hcnd; cases st2.has c <;> cases st2.has selfFp <;> cases cellsIn X.cx st2 [cv] <;> simp
   split at hc
   swap
   · cases hc
   next stZ hZ =>
   -- the join
   obtain ⟨stZ', stN, hZe, hZn, hsZ, hsN, hZres, rfl, rfl⟩ : ∃ stZ' stN,
-      (hasElse = true → stZ.has one = true ∧ stZ.has sfp = true ∧ stZ' = stZ.add edest ∧
+      (hasElse = true → stZ.has one = true ∧ stZ.has selfFp = true ∧ stZ' = stZ.add edest ∧
         chkL X.cx nonzero (pos + 2 + blockSize zero + 2) 0 n (st2.add bdest).fresh = some stN) ∧
       (hasElse = false → stZ' = stZ ∧ n = [] ∧ stN = (st2.add bdest).fresh) ∧
       sameBufs X.cx (st2.add bdest) stZ' = true ∧
@@ -248,8 +248,8 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
         obtain ⟨hsb, hc⟩ := ite_none hc
         simp only [Option.some.injEq, Prod.mk.injEq] at hc
         obtain ⟨rfl, rfl⟩ := hc
-        have hoz' : stZ.has one = true ∧ stZ.has sfp = true := by
-          revert hoz; cases stZ.has one <;> cases stZ.has sfp <;> simp
+        have hoz' : stZ.has one = true ∧ stZ.has selfFp = true := by
+          revert hoz; cases stZ.has one <;> cases stZ.has selfFp <;> simp
         have hsb' : sameBufs X.cx (st2.add bdest) (stZ.add edest) = true ∧
             sameBufs X.cx (st2.add bdest) stN = true := by
           revert hsb
@@ -343,7 +343,7 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
     obtain ⟨op, -, hof, hsm⟩ := hX.op h1
     cases hof
     exact hsm.1
-  rcases jump_tracked X hX (pos + 1) c bdest sfp h1 _ _ (jumpAt_cond hX hoff hjmp)
+  rcases jump_tracked X hX (pos + 1) c bdest selfFp h1 _ _ (jumpAt_cond hX hoff hjmp)
       (fun d fv ⟨_, _, hd, hf, _⟩ => ⟨X.pc0 + elseAt pos zero hasElse, X.fp,
         by rw [hd, tgt_limb]; rfl, by rw [hf, limb_ofK],
         hX.end_lt h0 (by omega), hX.fp_lt⟩)
@@ -396,7 +396,7 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
         ⟨[], by rw [hopsS']; rfl⟩, enZ, ncZ, hjoin stZ _ _ _ _ (by simp) hsZ hZc hAZ hga1, hrest,
         by rw [hopsS']; exact hnext⟩).cast_e (by simp [stmtSize]; omega)
     | true =>
-      obtain ⟨hone, hsfp, rfl, -⟩ := hZe rfl
+      obtain ⟨hone, hself, rfl, -⟩ := hZe rfl
       simp only [↓reduceIte] at hnext hnat
       obtain ⟨hs2, hj2⟩ := hnext
       simp only [codeAt_cons] at hnat
@@ -412,10 +412,10 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
         fun cc hcc => Or.inl (hAZ.inv.minv.S cc hcc)
       have hq3 : elseAt pos zero true + blockSize nonzero ≤ (blockOps X.pf.fn.body 0).length := by
         have := hbelse; simp [elseAt, stmtSize] at hall ⊢; omega
-      rcases jump_tracked X hX _ one edest sfp hat3 _ _ (jumpAt_reads hj2)
+      rcases jump_tracked X hX _ one edest selfFp hat3 _ _ (jumpAt_reads hj2)
           (fun d fv ⟨⟨hd, hf, _⟩, _⟩ => ⟨X.pc0 + (elseAt pos zero true + blockSize nonzero), X.fp,
             by rw [hd, tgt_limb]; rfl, by rw [hf, limb_ofK], hX.end_lt h0 hq3, hX.fp_lt⟩)
-          _ _ hnoh3 (hWZ _ hone) (Or.inr rfl) (hWZ _ hsfp) with
+          _ _ hnoh3 (hWZ _ hone) (Or.inr rfl) (hWZ _ hself) with
         ⟨hfalse, -⟩ | ⟨d, fv, pc3, fp3, ⟨⟨hd, hf, hnx⟩, -⟩, e1, e2, T3⟩
       · exact hfalse.elim
       obtain ⟨rfl, rfl⟩ := tgt_land hX (hX.end_lt h0 hq3) (by rw [e1, hd]) (by rw [e2, hf])
@@ -506,7 +506,7 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
           by rw [hopsS']; exact hnext⟩).cast_e (by simp [elseAt, stmtSize]; omega)
 
 theorem ts_ite (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List (Opcode → ℕ)}
-    {kret khalt : Prop} {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasElse : Bool}
+    {kret khalt : Prop} {h : List LHint} {c bdest : Cell} {zero : List PStmt} {hasElse : Bool}
     {edest one : Cell} {nonzero : List PStmt} (hz : X.TL ck X.Fin kret khalt zero)
     (hn : X.TL ck X.Fin kret khalt nonzero) :
     X.TS ck X.Fin kret khalt (.ite h c bdest zero hasElse edest one nonzero) :=

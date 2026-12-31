@@ -275,7 +275,7 @@ theorem ts_ret (X : IW) (hX : X.Ok) (hH : HeadTrackedStmt) (hJ : JumpTrackedStmt
     (hnx : (X.W.core.loop X.f = true → ∀ c ∈ (calls X.es).getLast?, c.taken = false) →
       X.nxtOf X.bufs.length (calls X.es).length =
         X.I.cur + (X.I.t.total X.W.fsB - X.I.t.block X.W.fsB X.W.core.loop))
-    (hrc : ∀ k (hk : k < X.vs.length), cellP X.pf.locs X.vs[k] = some (3 + X.tf.core.params.length + k))
+    (hrc : ∀ k (hk : k < X.vs.length), cellP X.pf.locs X.vs[k] = some (argBase + X.tf.core.params.length + k))
     (hh : List LHint) (one : Cell) :
     X.TS ck X.Fin kret khalt (.ret hh one) := by
   intro pos exit cs csk csk' st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr

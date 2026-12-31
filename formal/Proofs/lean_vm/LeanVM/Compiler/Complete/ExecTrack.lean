@@ -48,26 +48,28 @@ open LeanVM.Guest.Memory (Covers)
 @[expose] public section
 
 /-- **A function's entry cells** are a run from cell `0`: `main`'s return target; any other
-function's return target, own pointer and arguments. -/
+function's return target, own frame pointer and arguments. -/
 theorem entryS_has {tf : TracedFn} {c : ℕ} :
-    (entryS tf).has c = true ↔ c < if tf.core.id == 1 then 2 else 3 + tf.core.params.length := by
+    (entryS tf).has c = true ↔ c < if tf.core.id == 1 then selfFp else argBase + tf.core.params.length := by
   unfold entryS
   rw [MSt.has_addRun, show ({} : MSt).has c = false from rfl]
   simp
 
 /-- **A function's entry cells are those its caller writes**: what holds of the return target's
-cells `0` and `1`, of the own pointer's cell `2` and of the argument cells holds of every entry
-cell. -/
-theorem entryS_of {tf : TracedFn} {P : ℕ → Prop} (h0 : P 0) (h1 : P 1) (h2 : P 2)
-    (ha : ∀ i < tf.core.params.length, P (3 + i)) {c : ℕ} (h : (entryS tf).has c = true) : P c := by
-  have hc : c < 3 + tf.core.params.length := by
+cells `0` and `1`, of the cell `selfFp` of the frame's own frame pointer and of the argument cells holds of every
+entry cell. -/
+theorem entryS_of {tf : TracedFn} {P : ℕ → Prop} (h0 : P 0) (h1 : P 1) (h2 : P selfFp)
+    (ha : ∀ i < tf.core.params.length, P (argBase + i)) {c : ℕ} (h : (entryS tf).has c = true) : P c := by
+  have hc : c < argBase + tf.core.params.length := by
     have := entryS_has.mp h
-    split at this <;> omega
-  match c, hc with
-  | 0, _ => exact h0
-  | 1, _ => exact h1
-  | 2, _ => exact h2
-  | i + 3, hc => rw [Nat.add_comm]; exact ha i (by omega)
+    split at this
+    · exact lt_of_lt_of_le this (by simp only [selfFp, argBase]; omega)
+    · exact this
+  rcases Nat.lt_or_ge c argBase with hlt | hge
+  · have : c = 0 ∨ c = 1 ∨ c = selfFp := by simp only [argBase, selfFp] at hlt ⊢; omega
+    rcases this with rfl | rfl | rfl <;> assumption
+  · obtain ⟨i, rfl⟩ := Nat.exists_eq_add_of_le hge
+    exact ha i (by omega)
 
 section Inst
 
@@ -95,7 +97,7 @@ structure InstPost (I : Memory.Inst) (id : List ℕ) (pre : List Step) (pops : L
   written : ∀ x b, Written (pre ++ I.t.steps W.core id) x → x = addressOfIndex b →
     b < 2 ^ logMem (T.total W.fsB) → a'.W b
   rets : ∀ fn, W.core.find? I.t.name = some fn → ∀ es vs, walk I.t.val fn.body = .ret es vs →
-    ∀ k < vs.length, a'.W (I.fp + (3 + fn.params.length + k))
+    ∀ k < vs.length, a'.W (I.fp + (argBase + fn.params.length + k))
 
 /-- **An instance's run is tracked** at its place `pre`, `pops` of the run's steps and pops (no
 step before it its own or its subtree's). -/

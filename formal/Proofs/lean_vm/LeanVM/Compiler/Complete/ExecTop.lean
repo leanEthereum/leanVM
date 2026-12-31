@@ -174,7 +174,7 @@ theorem tracked_run_of (hA : FnTrackedStmt) (hP : PrologueStmt) : TrackedRunStmt
           rw [hIcur, hmf]
         · intro tf' _ hn' c hc
           have hmb : (tf'.core.id == 1) = true := by rw [hn', hIt']; rfl
-          have hc' : c < 2 := by simpa [hmb] using entryS_has.mp hc
+          have hc' : c < 2 := by simpa [hmb, selfFp] using entryS_has.mp hc
           exact Or.inl (by rw [hIfp, Nat.zero_add]; exact hc')
         · intro s' _ hs'
           rw [show I.t.name = 1 by rw [hIt']; rfl, hWc.main_key] at hs'

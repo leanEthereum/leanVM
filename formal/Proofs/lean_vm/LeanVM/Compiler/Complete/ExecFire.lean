@@ -870,8 +870,8 @@ theorem Ok.fire_tracked (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st st1 st2 : 
         (nxt + ((X.bufs.drop nb).take (IW.bufsOf (hintsAt X.cx pos)).length).sum) st2 a2 :=
   hX.fire_tracked_of hI hp hpfx hpos (fun _ h => h) hf hq2 hop hpair hnx
 
-/-- **The first hints at an instruction fire on the track**, no atom passed (a call's first
-store: the `HeapBuf` hints moved there fire before its frame's reservation). -/
+/-- **The first hints at an instruction fire on the track**, no atom passed (a callee frame's first
+store: the `HeapBuf` hints moved there fire before the frame's reservation). -/
 theorem Ok.fire_tracked_pre (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st st2 : MSt} {a : Track}
     (hI : X.WInv en nb nxt st a) {pos : ℕ} (hpos : pos < X.l.code.size) {hs rest : List LHint}
     (he : hs ++ rest = hintsAt X.cx pos) (hf : fire X.cx st hs = some st2) (hq2 : st2.hq = [])
@@ -889,26 +889,35 @@ theorem Ok.fire_tracked_pre (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st st2 : 
       rw [eb, List.getElem?_append_left (List.getElem?_eq_some_iff.mp hk).1]; exact hk)) hnx
   simpa only [List.map_nil, List.append_nil] using T
 
-/-- **A callee frame's reservation on the track**, from C's reservation at the bump pointer:
-its base written to the frame pointer's cell. -/
-theorem Ok.res_hintAt (_hX : X.Ok) {a : Track} {c : CallSite} {n sz : ℕ}
-    (hres : ResVal X.M X.U X.fp n sz (X.xh (callRes c))) (hn : a.next = n)
-    (hin : HintIn X.M X.fp a (X.xh (callRes c))) :
-    ∃ a', HintAt X.C X.M X.U X.fp a (X.xh (callRes c)) a' ∧ a'.next = n + sz ∧
-      a'.W (X.fp + c.nfp) ∧ LeanVM.Compiler.Grows a a' ∧ a'.cur = a.cur := by
+/-- **A callee frame's reservation fires on the track**, from C's reservation at the bump pointer: the track after it
+holds the check's state after it, its base in the frame pointer's cell. -/
+theorem Ok.res_tracked (_hX : X.Ok) {res : LHint} (hr : opHint res = false) {st st' : MSt} {a : Track} {n sz : ℕ}
+    (h : lhintIn X.cx [] st res = some st') (hm : MInv X.M X.fp st a)
+    (hres : ResVal X.M X.U X.fp n sz (X.xh res)) (hn : a.next = n) :
+    ∃ a', HintAt X.C X.M X.U X.fp a (X.xh res) a' ∧ a'.next = n + sz ∧ a'.cur = a.cur ∧
+      LeanVM.Compiler.Grows a a' ∧ MInv X.M X.fp st' a' := by
   subst hn
+  have hof : LeanVM.Compiler.HintOf res (X.xh res) := by
+    cases res with
+    | allocLoopFrames ptr f count tail =>
+        cases count with
+        | constant n => exact .loopConst
+        | bound cell start => exact .loopBound (si := 0)
+    | allocFrame ptr f => exact .allocFrame
+    | allocFrameSel ptr sel fs => exact .allocFrameSel
+    | _ => cases hr
+  have hin : HintIn X.M X.fp a (X.xh res) := by
+    have hrd := LeanVM.Compiler.lhintIn_reads h hof hm
+    cases res with
+    | allocLoopFrames ptr f count tail =>
+        cases count with
+        | constant n => simp [IW.xh, resolveHint, execHint, HintIn]
+        | bound cell start => simpa [IW.xh, resolveHint, execHint, HintReads, HintIn] using hrd
+    | allocFrame ptr f => simp [IW.xh, resolveHint, execHint, HintIn]
+    | allocFrameSel ptr sel fs => simpa [IW.xh, resolveHint, execHint, HintReads, HintIn] using hrd
+    | _ => cases hr
   obtain ⟨a', hat, hn', hc'⟩ := hintAt_of_res (C := X.C) hin hres
-  refine ⟨a', hat, hn', ?_, hintAt_grows hat, hc'⟩
-  unfold callRes at hat
-  rcases hl : c.loop with _ | count
-  · simp only [hl, IW.xh, resolveHint, execHint, HintAt] at hat
-    obtain ⟨-, rfl⟩ := hat
-    exact Or.inr rfl
-  · cases count <;> simp only [hl, IW.xh, resolveHint, execHint, HintAt] at hat
-    · obtain ⟨-, rfl⟩ := hat
-      exact Or.inr rfl
-    · obtain ⟨v, m, -, -, -, -, -, rfl⟩ := hat
-      exact Or.inr rfl
+  exact ⟨a', hat, hn', hc', hintAt_grows hat, LeanVM.Compiler.lhintIn_sound h hof hm hat⟩
 
 end IW
 
