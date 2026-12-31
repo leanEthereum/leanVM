@@ -37,15 +37,15 @@ theorem call10 (hp : Placed code k)
       ProgramEvaluatePost)
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b15Offset)) {rate : Nat} (h23 : st.data.regs.X23.toNat = rate)
-    (h22 : st.data.regs.X22 = m0.regs.X0) (h24 : st.data.regs.X24 = 573688)
-    (h25 : st.data.regs.X25 = 429040) (h26 : st.data.regs.X26 = 6392)
-    (h27 : st.data.regs.X27 = 576096) {s : TState}
+    (h22 : st.data.regs.X22 = m0.regs.X0) (h24 : st.data.regs.X24 = 572304)
+    (h25 : st.data.regs.X25 = 427656) (h26 : st.data.regs.X26 = 6368)
+    (h27 : st.data.regs.X27 = 574712) {s : TState}
     (hts : TStateAt st.data.dmem m0.regs.X0.toBitVec a s) (hroots : s.roots.size ≤ 1) (hop : OpenOk a s)
     {L : LayoutW} (hL : LayoutWAt st.data.dmem m0.regs.X4.toBitVec L) {target : EW} {coeffs : Array EW}
-    (hring : RingWAt st.data.dmem (off m0.regs.X4.toBitVec 576096) target coeffs)
-    {kp ks : Array EW} (hko : KeccakOutAt st.data.dmem (off m0.regs.X4.toBitVec 573688) kp ks)
-    {cs : Array ColumnClaimW} (hcl : ClaimsWAt st.data.dmem (off m0.regs.X4.toBitVec 429040) cs)
-    {ood : StackClaimW} (hood : OodAt st.data.dmem (off m0.regs.X4.toBitVec 6392) ood)
+    (hring : RingWAt st.data.dmem (off m0.regs.X4.toBitVec 574712) target coeffs)
+    {kp ks : Array EW} (hko : KeccakOutAt st.data.dmem (off m0.regs.X4.toBitVec 572304) kp ks)
+    {cs : Array ColumnClaimW} (hcl : ClaimsWAt st.data.dmem (off m0.regs.X4.toBitVec 427656) cs)
+    {ood : StackClaimW} (hood : OodAt st.data.dmem (off m0.regs.X4.toBitVec 6368) ood)
     {bus : BusResultW} (hbus : BytecodeClaimAt st.data.dmem m0.regs.X4.toBitVec bus) :
     Eventually (step1 Host.exe) (Done a m0
       ((verifyStackedOpening L.stackLog rate (#[ringSwitchClaim L target kp coeffs] ++
@@ -86,31 +86,31 @@ theorem call10 (hp : Placed code k)
   have r2 : st1.data.regs.X2.toNat = rate := by
     rw [show st1.data.regs.X2 = st.data.regs.X23 from UInt64.toBitVec_inj.mp (hm1.regs .X2 (.reg .X23) rfl)]
     exact h23
-  have r3 : st1.data.regs.X3.toBitVec = off m0.regs.X4.toBitVec 576096 := by
+  have r3 : st1.data.regs.X3.toBitVec = off m0.regs.X4.toBitVec 574712 := by
     refine (hm1.regs .X3 (.bin .add .W64 (.ptr 1 0) (.reg .X27)) rfl).trans ?_
     rw [eval_addW]
     show _ + st.data.regs.X27.toBitVec = _
     rw [h27]; rfl
-  have r4 : st1.data.regs.X4.toBitVec = off m0.regs.X4.toBitVec 573688 := by
+  have r4 : st1.data.regs.X4.toBitVec = off m0.regs.X4.toBitVec 572304 := by
     refine (hm1.regs .X4 (.bin .add .W64 (.ptr 1 0) (.reg .X24)) rfl).trans ?_
     rw [eval_addW]
     show _ + st.data.regs.X24.toBitVec = _
     rw [h24]; rfl
-  have r5 : st1.data.regs.X5.toBitVec = off m0.regs.X4.toBitVec 429040 := by
+  have r5 : st1.data.regs.X5.toBitVec = off m0.regs.X4.toBitVec 427656 := by
     refine (hm1.regs .X5 (.bin .add .W64 (.ptr 1 0) (.reg .X25)) rfl).trans ?_
     rw [eval_addW]
     show _ + st.data.regs.X25.toBitVec = _
     rw [h25]; rfl
-  have r6 : st1.data.regs.X6.toBitVec = off m0.regs.X4.toBitVec 6392 := by
+  have r6 : st1.data.regs.X6.toBitVec = off m0.regs.X4.toBitVec 6368 := by
     have he := hm1.regs .X6 _ rfl
     rw [eval_addW] at he
     refine he.trans ?_
     show _ + st.data.regs.X26.toBitVec = _
     rw [h26]; rfl
-  have r7 : st1.data.regs.X7.toBitVec = off m0.regs.X4.toBitVec 577656 := hm1.regs .X7 (.ptr 1 577656) rfl
-  have harg : (whirStackArg st1.data 0).toBitVec = off m0.regs.X4.toBitVec 581552 := by
+  have r7 : st1.data.regs.X7.toBitVec = off m0.regs.X4.toBitVec 576272 := hm1.regs .X7 (.ptr 1 576272) rfl
+  have harg : (whirStackArg st1.data 0).toBitVec = off m0.regs.X4.toBitVec 580168 := by
     have hb := Match.bytesAt_write hm1' (r := 0) (o := 0) (n := 8) rfl (by decide)
-      (v := .ptr 1 581552) fun i hi ↦ by rw [Nat.zero_add]; exact b15_arg i hi
+      (v := .ptr 1 580168) fun i hi ↦ by rw [Nat.zero_add]; exact b15_arg i hi
     rw [eval_ptrW, ← wordBytes_byteOf (UInt64.ofBitVec _)] at hb
     unfold whirStackArg
     rw [h1.body.sp, NativeRustcVm.wordOf_of_wordAt hb]
@@ -133,11 +133,11 @@ theorem call10 (hp : Placed code k)
   have hcl1 := NativeRustcVm.Tables.ClaimsWAt.of_same hcl (hsW (by decide) (by decide))
   obtain ⟨z, hz, hood1⟩ := NativeRustcVm.Top.OodAt.of_same hood (hsW (by decide) (by decide))
   have hpre : VerifyStackedOpeningPre a s L target coeffs kp ks cs z ood.value st1.data := by
-    have hin : ∀ {o n : Nat}, o < 1040000 → o + n ≤ 577656 →
+    have hin : ∀ {o n : Nat}, o < 1040000 → o + n ≤ 576272 →
         WhirIn st1.data (off m0.regs.X4.toBitVec o) n verifyStackedOpeningStack ∧
         NativeRustcVm.Apart (off m0.regs.X4.toBitVec o) n m0.regs.X0.toBitVec tstateBytes ∧
-        NativeRustcVm.Apart (off m0.regs.X4.toBitVec o) n (off m0.regs.X4.toBitVec 581552) whirBytes ∧
-        NativeRustcVm.Apart (off m0.regs.X4.toBitVec o) n (off m0.regs.X4.toBitVec 577656) scalesBytes :=
+        NativeRustcVm.Apart (off m0.regs.X4.toBitVec o) n (off m0.regs.X4.toBitVec 580168) whirBytes ∧
+        NativeRustcVm.Apart (off m0.regs.X4.toBitVec o) n (off m0.regs.X4.toBitVec 576272) scalesBytes :=
       fun ho hn ↦ ⟨⟨h1.readable g ho (by omega), h1.offStack g ho (by omega) hN⟩,
         g.apartWT ho (by omega), g.apartW ho (by decide) (Or.inl (by omega)),
         g.apartW ho (by decide) (Or.inl hn)⟩
@@ -163,8 +163,8 @@ theorem call10 (hp : Placed code k)
     rfl
   simp only [r0, r2, hclaims] at hnext hx0
   have hch' : SameOutside st1.data.dmem st2.data.dmem (fun q ↦
-      NativeRustcVm.InRange (off m0.regs.X4.toBitVec 581552) whirBytes q ∨
-      NativeRustcVm.InRange (off m0.regs.X4.toBitVec 577656) scalesBytes q ∨
+      NativeRustcVm.InRange (off m0.regs.X4.toBitVec 580168) whirBytes q ∨
+      NativeRustcVm.InRange (off m0.regs.X4.toBitVec 576272) scalesBytes q ∨
       NativeRustcVm.InRange m0.regs.X0.toBitVec tstateBytes q ∨
       InRange (stackBelow st1.data verifyStackedOpeningStack) verifyStackedOpeningStack q) := by
     simpa only [ChangesIn, harg, r7, r0, NativeRustcVm.inAny_cons_iff, NativeRustcVm.inAny_nil,

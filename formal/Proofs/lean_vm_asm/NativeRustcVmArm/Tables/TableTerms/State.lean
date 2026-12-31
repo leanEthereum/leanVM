@@ -29,7 +29,7 @@ abbrev N : Nat := tableTermsStack
 /-- The frame's saved registers. -/
 abbrev slots : List (Nat × XReg) :=
   [(176, .X29), (184, .X30), (192, .X28), (200, .X27), (208, .X26), (216, .X25), (224, .X24),
-    (232, .X23), (240, .X22), (637, .X21), (256, .X20), (264, .X19)]
+    (232, .X23), (240, .X22), (635, .X21), (256, .X20), (264, .X19)]
 
 /-- A register's value. -/
 abbrev rg (m : MachineData) (r : XReg) : BitVec 64 := (m.regs.getXReg r).toBitVec
@@ -88,7 +88,7 @@ structure Head (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (fo
   fw : FW m0 m (cws m0)
   x26 : rg m .X26 = BitVec.ofNat 64 (8 + 32 * i)
   x20 : rg m .X20 = wp m0 + BitVec.ofNat 64 (24 * i)
-  x21 : rg m .X21 = rg m0 .X6 + BitVec.ofNat 64 (61080 * i)
+  x21 : rg m .X21 = rg m0 .X6 + BitVec.ofNat 64 (60888 * i)
   x22 : rg m .X22 = rg m0 .X5 + BitVec.ofNat 64 (8 * i)
   x27 : rg m .X27 = evi m0 i
   x19 : m.regs.X19 = acc.1.c0

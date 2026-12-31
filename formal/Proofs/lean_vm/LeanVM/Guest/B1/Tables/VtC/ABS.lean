@@ -63,10 +63,7 @@ theorem vtAB_hyp (h : H.Ok) (hs : VtShape H) (M : VtMem H B cert fs S₀ fp fps 
       hW := lin (B.fpw, H.weights) (by simp [VtHonest.linL])
       hll := hs.hll
       hleaves := lin (B.leaves, H.values) (by simp [VtHonest.linL])
-      hcap := fun i hi ↦ ⟨_, M.fs0 (8 + i) (by simp [cellsList]; omega), by
-        interval_cases i
-        exacts [cellsOfState_limb2 S₀ false 8, cellsOfState_limb2 S₀ false 9, cellsOfState_limb2 S₀ false 10,
-          cellsOfState_limb2 S₀ false 11, cellsOfState_limb2 S₀ false 12]⟩
+      hcap := ⟨S₀, ptrAt_of_reads M.fs0⟩
       hpw := sPad
       hbc := hs.hbc }
 

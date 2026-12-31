@@ -7,6 +7,7 @@
 
 module
 
+import LeanVM.Guest.LitRef
 import LeanVM.Guest.B1.Tables.Vt.FormsT0
 import LeanVM.Guest.B1.Tables.Vt.FormsT1
 import LeanVM.Guest.B1.Tables.Vt.FormsT2
@@ -137,9 +138,9 @@ def vtFV : List (List ℕ) :=
 /-- **The forms' values.** -/
 theorem vt_forms_val {rd : Reader} {σ : Val} (hF : VtF rd σ) (bc : List K)
     (hbc : bc.length = 2 ^ 23) {point input : List E} {lm : ℕ} {rows : List ℕ} (hr : rows.length = 6)
-    (hP : ∀ i < 56, σ (.n (vtPushPadData.getD i default).2.2.1) =
+    (hP : ∀ i < lit% nTableBlocks, σ (.n (vtPushPadData.getD i default).2.2.1) =
       blockSel (vtSizesP lm (vtHt rows)) point.length (4 + i) point)
-    (hC : ∀ i < 49, σ (.n (vtCountPadData.getD i default).2.2.1) =
+    (hC : ∀ i < lit% nCountBlocks, σ (.n (vtCountPadData.getD i default).2.2.1) =
       blockSel (vtSizesC (vtHt rows)) point.length i point)
     (hpull : VtPullSelsH σ) {weights : List E} (hwl : weights.length = 16)
     (hW : ReadsAt rd (σ (.n (val% «verify_tables» "fp_w"))) weights) {t : ℕ} (ht : t < 6) :

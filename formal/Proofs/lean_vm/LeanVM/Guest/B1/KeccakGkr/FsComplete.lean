@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Fwd.Eval
 public import LeanVM.Guest.B1.Fs.Templates
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Core.Value.Tower
+import Mathlib.Tactic.IntervalCases
 import Mathlib.Logic.Equiv.PartialEquiv
 import LeanVM.Guest.B1.Digest.PairComplete
 
@@ -20,7 +21,7 @@ import LeanVM.Guest.B1.Digest.PairComplete
 * `fsNext_complete`: `fs_next`'s word read from memory (not a store), so the word is the
   memory's, its packed cells the scalar's rate cells (`Keccak.scalarCells`), and the template
   holds.
-* `keccakA_complete`: `fs_perm`'s `KECCAK` atom holds once the words it reads are `KECCAK` cells:
+* `keccakA_complete`: `fs_perm`'s `KECCAK` atom holds once its rate cells are `KECCAK` cells and its capacity a state's:
   the evaluator gives its thirteen outputs the cells of `permOf` of them.
 * `KECCAK` cells, the words a permutation reads: `fsPack_cells_limb2` (the two cells of `fs_pack`),
   `zero_limb2` (the padding run's zeros).
@@ -79,35 +80,32 @@ theorem fsNext_complete {cur : V} {off b : ℕ} (hg : ∀ s ∈ fsNextT cur off 
     exact hc
   · exact (holds_fsNextT cur off b next kret).2 ⟨⟨by rw [eb]; exact hv, hok⟩, hn⟩
 
-/-- **`fs_perm`'s `KECCAK` atom on an evaluated valuation** holds once its value slots are zero:
-the evaluator computes its outputs from the cells it reads. -/
-theorem keccakA_complete {ins outs : List V} {z : ℕ} (hi : ins.length = 13) (ho : outs.length = 13)
-    (hg : Good rd S w σ (.keccak (ins ++ zeroSlots z) outs fsFlags))
-    (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0) (hk : ∀ v ∈ ins, (σ v).limb 2 = 0) :
-    (Atom.keccak (ins ++ zeroSlots z) outs fsFlags).Holds rd σ := by
-  have hl : ((ins ++ zeroSlots z).map σ).length = 17 := by simp [hi, zeroSlots]
-  have hz' : ∀ k : Fin 4, ((ins ++ zeroSlots z).map σ).getD (13 + k.val) 0 = 0 := by
-    intro k
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hl]; omega), Option.getD_some,
-      List.getElem_map, List.getElem_append_right (by omega)]
-    match k with
-    | 0 => simpa [hi, zeroSlots] using hz.1
-    | 1 => simpa [hi, zeroSlots] using hz.2
-    | 2 => simpa [hi, zeroSlots] using hz.1
-    | 3 => simpa [hi, zeroSlots] using hz.2
-  have h13 : ∀ k : Fin 13, (((ins ++ zeroSlots z).map σ).getD k.val 0).limb 2 = 0 := by
-    intro k
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hl]; omega), Option.getD_some,
-      List.getElem_map, List.getElem_append_left (by omega)]
+/-- `KECCAK` cells then a state's capacity cells are what `fs_perm`'s `KECCAK` reads. -/
+private theorem fsCells_of {rate cap : List E} {T : KeccakState} (hr : rate.length = 8)
+    (hk : ∀ x ∈ rate, x.limb 2 = 0) (hc : cap = capOf T) :
+    (∀ k : Fin 13, ((rate ++ cap).getD k.val 0).limb 2 = 0) ∧ ((rate ++ cap).getD 8 0).limb 1 = 0 := by
+  subst hc
+  refine ⟨fun k ↦ ?_, by rw [List.getD_append_right _ _ _ _ (by omega), hr]; rfl⟩
+  by_cases h : k.val < 8
+  · rw [List.getD_append _ _ _ _ (by omega), List.getD_eq_getElem _ _ (by omega)]
     exact hk _ (List.getElem_mem _)
-  obtain ⟨input, hin, -⟩ := (keccakHolds_fs (ins := (ins ++ zeroSlots z).map σ)
-    (outs := (List.finRange 13).map (cellsOfState (permOf ((ins ++ zeroSlots z).map σ)) false))).mpr
-    ⟨h13, hz', fun c ↦ by simp [List.getD_eq_getElem?_getD]⟩
-  refine holds_of_good hg ?_
-  change KecSide rd σ (ins ++ zeroSlots z) outs fsFlags
-  unfold KecSide
+  · rw [List.getD_append_right _ _ _ _ (by omega), hr]
+    obtain ⟨k, hk13⟩ := k
+    interval_cases k <;> first | omega | rfl
+
+/-- **`fs_perm`'s `KECCAK` atom on an evaluated valuation** holds once its rate cells are `KECCAK` cells and its
+capacity cells those of a state: the evaluator computes its outputs from the words it reads. -/
+theorem keccakA_complete {rate cap outs : List V} {T : KeccakState} (hr : rate.length = 8)
+    (ho : outs.length = 13) (hg : Good rd S w σ (.keccak (rate ++ cap) outs fsFlags))
+    (hk : ∀ v ∈ rate, (σ v).limb 2 = 0) (hc : cap.map σ = capOf T) :
+    (Atom.keccak (rate ++ cap) outs fsFlags).Holds rd σ := by
+  obtain ⟨input, hin, -⟩ := (keccakHolds_fs (ins := (rate ++ cap).map σ)
+    (outs := (List.finRange 13).map (cellsOfState (permOf ((rate ++ cap).map σ)) false))).mpr
+    ⟨by rw [List.map_append]; exact fsCells_of (by simp [hr]) (by simpa using hk) hc,
+      fun c ↦ by simp [List.getD_eq_getElem?_getD]⟩
+  refine holds_of_good hg ⟨?_, by rw [ho]; rfl⟩
   rw [hin]
-  simp [ho, keccakOutCount, KeccakFlagBits.written]
+  rfl
 
 /-! ## `KECCAK` cells -/
 
