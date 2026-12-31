@@ -30,7 +30,7 @@ private theorem keep_point {d d' : MachineData} {ood : Array EW}
     exact inRange_off_self (by unfold gluedBytes; omega) (by decide)
   · exact inRange_off_self hj (by decide)
 
-private theorem point_frame (c : PrefixInput a s level w m) {q : BitVec 64} {L : Nat} (hL : L ≤ 256)
+private theorem point_frame (c : PrefixInput a s level w m) {q : BitVec 64} {L : Nat} (hL : L ≤ 240)
     (hp : InRange (pendingAddr m w) gluedBytes q) : ¬ InRange (prefixFrame m) L q := by
   intro hf
   have ctx := c.context
@@ -47,8 +47,8 @@ private theorem point_t (c : PrefixInput a s level w m) {q : BitVec 64}
 
 private theorem nlCallBlock (c : PrefixInput a s level w m) (hp : Placed code k)
     {b : List Directive} {j : Nat} (hb : b.IsInfixAt code j) (hne : b ≠ []) {S : SState} {l : Label}
-    (hx : exec b body = some (S, .call l)) (hmid : MidOk 256 0 slots S = true)
-    {L : Nat} (hL : L ≤ 256) (hmem : ∀ x ∈ S.mem, x.r = 0 ∧ x.off + x.n ≤ L) {st : MachineState}
+    (hx : exec b body = some (S, .call l)) (hmid : MidOk 240 0 slots S = true)
+    {L : Nat} (hL : L ≤ 240) (hmem : ∀ x ∈ S.mem, x.r = 0 ∧ x.off + x.n ≤ L) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + j)) (hf : PrefixBody m w st.data)
     {t : TState} (ht : TStateAt st.data.dmem (reg m .rdi) a t) {R : MachineState → Prop}
     (cont : ∀ st', Match (envNL m st.data [] (Host.addrOf (k + j + b.length)).toBitVec) S st'.data →
@@ -74,44 +74,44 @@ private theorem nlTag {d : MachineData} {x : UInt64} (hx : x = 0 ∨ x = 1)
 
 omit [Host] in
 private theorem localEW_keep {d d' : MachineData} {v : EW}
-    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hv : EWAt d.dmem (atF m 88) v)
-    (h : ∀ q, InRange (prefixFrame m) 256 q → InRange (atF m 88) 24 q → ¬ R q) :
-    EWAt d'.dmem (atF m 88) v := by
+    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hv : EWAt d.dmem (atF m 80) v)
+    (h : ∀ q, InRange (prefixFrame m) 240 q → InRange (atF m 80) 24 q → ¬ R q) :
+    EWAt d'.dmem (atF m 80) v := by
   apply NativeRustcVm.Layout.EWAt.of_same hv (n := 24) ?_ le_rfl
   intro i hi
   apply hs _
   apply h
-  · change InRange (prefixFrame m) 256 (off (atF m 88) i)
+  · change InRange (prefixFrame m) 240 (off (atF m 80) i)
     rw [off_off]
     exact inRange_off_self (by omega) (by decide)
   · exact inRange_off_self hi (by decide)
 
 private theorem localEW_store {d d' : MachineData} {v : EW} {ret : BitVec 64}
     (hm : Match (envNL m d [] ret) (after b7 body) d') (hv : EWAt d.dmem (atF m 24) v) :
-    EWAt d'.dmem (atF m 88) v := by
+    EWAt d'.dmem (atF m 80) v := by
   have hl := GlueLevel.loads (env := envNL m d [] ret) (r := 0) (o := 24) hv
-  have hw {o i} (hb : o + 8 ≤ 288)
+  have hw {o i} (hb : o + 8 ≤ 272)
       (hwrite : ∀ j < 8, findWrite 0 (o + j) (after b7 body).mem = some (.load 0 i 8, j)) :=
     wordAt_write hm (r := 0) (o := o) (v := .load 0 i 8) rfl hb hwrite
-  have hw0 := hw (o := 88) (i := 24) (by decide) (by decide +kernel)
-  have hw1 := hw (o := 96) (i := 32) (by decide) (by decide +kernel)
-  have hw2 := hw (o := 104) (i := 40) (by decide) (by decide +kernel)
+  have hw0 := hw (o := 80) (i := 24) (by decide) (by decide +kernel)
+  have hw1 := hw (o := 88) (i := 32) (by decide) (by decide +kernel)
+  have hw2 := hw (o := 96) (i := 40) (by decide) (by decide +kernel)
   simp only [Sym.eval, hl.1, hl.2.1, hl.2.2, UInt64.ofBitVec_toBitVec] at hw0 hw1 hw2
   refine NativeRustcVm.ewAt_iff.mpr ⟨hw0, ?_, ?_⟩
-  · change NativeRustcVm.WordAt d'.dmem (off (atF m 88) 8) v.c1
+  · change NativeRustcVm.WordAt d'.dmem (off (atF m 80) 8) v.c1
     rw [off_off]; exact hw1
-  · change NativeRustcVm.WordAt d'.dmem (off (atF m 88) 16) v.c2
+  · change NativeRustcVm.WordAt d'.dmem (off (atF m 80) 16) v.c2
     rw [off_off]; exact hw2
 
 private theorem value_no_return_write (c : PrefixInput a s level w m) {q : BitVec 64}
-    (hv : InRange (atF m 88) 24 q) : ¬ InRange (prefixFrame m) 8 q := by
-  have hN : (prefixFrame m).toNat + 264 ≤ 2 ^ 64 := c.context.fnw
-  have hs : (atF m 88).toNat = (prefixFrame m).toNat + 88 := toNat_off (by omega)
-  have ha : NativeRustcVm.Apart (atF m 88) 24 (prefixFrame m) 8 := by
+    (hv : InRange (atF m 80) 24 q) : ¬ InRange (prefixFrame m) 8 q := by
+  have hN : (prefixFrame m).toNat + 248 ≤ 2 ^ 64 := c.context.fnw
+  have hs : (atF m 80).toNat = (prefixFrame m).toNat + 80 := toNat_off (by omega)
+  have ha : NativeRustcVm.Apart (atF m 80) 24 (prefixFrame m) 8 := by
     right
     rw [hs]; omega
-  exact not_inRange_of_apart ha (NativeRustcVm.NoWrap.sub c.context.fnw (by decide : 88 + 24 ≤ 264))
-    (NativeRustcVm.NoWrap.mono c.context.fnw (by decide : 8 ≤ 264)) hv
+  exact not_inRange_of_apart ha (NativeRustcVm.NoWrap.sub c.context.fnw (by decide : 80 + 24 ≤ 248))
+    (NativeRustcVm.NoWrap.mono c.context.fnw (by decide : 8 ≤ 248)) hv
 
 /-- Read the optional OOD value, copy all three limbs, then check the single query grind. -/
 private theorem scalarGrind (hp : Placed code k) (c : PrefixInput a s level w m)
@@ -128,7 +128,7 @@ private theorem scalarGrind (hp : Placed code k) (c : PrefixInput a s level w m)
     {R : MachineState → Prop} (reject : ∀ st, PrefixGoal a s level w alphas m st → R st)
     (cont : ∀ st v u, st.pc = Host.addrOf (k + b9Offset) → PrefixBody m w st.data →
       PrefixRegs m st.data → reg st.data .r14 = pendingAddr m w →
-      BufEWAt st.data.dmem (pointRegion m w) stackCap ood.toList → EWAt st.data.dmem (atF m 88) v →
+      BufEWAt st.data.dmem (pointRegion m w) stackCap ood.toList → EWAt st.data.dmem (atF m 80) v →
       TStateAt st.data.dmem (reg m .rdi) a u → OpenOk a u →
       prefixRun m s level w alphas = beforeQueries m level w alphas ood v u →
       Eventually (step1 Host.exe) R st) : Eventually (step1 Host.exe) R st := by
@@ -170,7 +170,7 @@ private theorem scalarGrind (hp : Placed code k) (c : PrefixInput a s level w m)
     have hr6 := ((hr.keep hpr).keep hqr).keep hrr
     have hp6 : reg r.data .r14 = pendingAddr m w := (hrr _ rfl).trans ((hqr _ rfl).trans ((hpr _ rfl).trans hpend))
     refine nlCallBlock c hp b7_in_code (by decide) run_b7 (by decide +kernel)
-      (L := 112) (by decide) (by decide +kernel) hpc7 hb6 (hd6 ▸ hnext v t₃ hres) fun g hg pc7 hf7 hs7 ↦ ?_
+      (L := 104) (by decide) (by decide +kernel) hpc7 hb6 (hd6 ▸ hnext v t₃ hres) fun g hg pc7 hf7 hs7 ↦ ?_
     have hg' : Match _ (after b7 body) g.data := after_eq run_b7 ▸ hg
     have hv := localEW_store hg' (hd6 ▸ htag.2)
     have hp7 := keep_point hs7 (hd6 ▸ hp₂) (fun q hp _ ↦ point_frame c (by decide) hp)
@@ -251,7 +251,7 @@ private theorem queryPre (c : PrefixInput a s level w m) {t : TState} {d : Machi
     omega
   have hqOff : queryRegion m w = off (stackArg m 2) o := off_off _ _ _
   have ctx := c.context
-  have hle : 256 + sampleQueriesStack ≤ nextLevelStack := by decide
+  have hle : 240 + sampleQueriesStack ≤ nextLevelStack := by decide
   have hr := c.whir.2.2.1
   have rout := c.output.2
   have hOut : OutOk d (reg m .rdi) a (queryRegion m w) queryBufBytes sampleQueriesStack := by
@@ -306,7 +306,7 @@ private theorem squeezePrefix (hp : Placed code k) (c : PrefixInput a s level w 
     (hpend : reg st.data .r14 = pendingAddr m w)
     (hpoint : BufEWAt st.data.dmem (pointRegion m w) stackCap ood.toList)
     (hquery : BufWordsAt st.data.dmem (queryRegion m w) queryCap qs.toList)
-    (hv : EWAt st.data.dmem (atF m 88) v) (ht : TStateAt st.data.dmem (reg m .rdi) a t)
+    (hv : EWAt st.data.dmem (atF m 80) v) (ht : TStateAt st.data.dmem (reg m .rdi) a t)
     (ho : OpenOk a t)
     (hmodel : prefixRun m s level w alphas =
       afterSqueezeRun (reg m .rsi).toNat w alphas ood v qs (sq t).1 (sq t).2)
@@ -318,18 +318,18 @@ private theorem squeezePrefix (hp : Placed code k) (c : PrefixInput a s level w 
     (L := 8) (by decide) (by decide +kernel) hpc hb ht fun p hm pc hc hs ↦ ?_
   have hm' : Match _ (after b11 body) p.data := after_eq run_b11 ▸ hm
   have hsi : reg p.data .rsi = reg m .rdi := (hm'.regs _ (.reg .r15) (by decide +kernel)).trans htreg
-  have hdi : reg p.data .rdi = atF m 184 := hm'.regs _ (.ptr 0 184) (by decide +kernel)
+  have hdi : reg p.data .rdi = atF m 168 := hm'.regs _ (.ptr 0 168) (by decide +kernel)
   have hpoint' := keep_point hs hpoint (fun q hp _ ↦ point_frame c (by decide) hp)
   have hquery' := keep_query c hs hquery (fun q hp ↦ point_frame c (by decide) hp)
   have ctx := c.context
   have hv' := localEW_keep hs hv fun _ _ h ↦ value_no_return_write c h
-  refine AtCall.squeeze ctx hsq hc nlSlots (by decide) (ob := 184) (by decide) (by decide)
+  refine AtCall.squeeze ctx hsq hc nlSlots (by decide) (ob := 168) (by decide) (by decide)
     (by decide) hdi hsi pc fun d hpc' hd hts hlam hkeep hsame ↦ ?_
-  have hframe {q} (hq : InRange (atF m 184) 24 q) : InRange (prefixFrame m) 256 q :=
-    Transcript.inRange_of_off (ctx.fnw.mono (by decide : 256 ≤ 264)) (by decide) hq
+  have hframe {q} (hq : InRange (atF m 168) 24 q) : InRange (prefixFrame m) 240 q :=
+    Transcript.inRange_of_off (ctx.fnw.mono (by decide : 240 ≤ 248)) (by decide) hq
   have avoid {q} (hp : InRange (pendingAddr m w) gluedBytes q) :
-      ¬ ((InRange (stackBelow m nextLevelStack) nextLevelStack q ∧ ¬ InRange (prefixFrame m) 264 q) ∨
-        InRange (atF m 184) 24 q ∨ InRange (reg m .rdi) tstateBytes q) := by
+      ¬ ((InRange (stackBelow m nextLevelStack) nextLevelStack q ∧ ¬ InRange (prefixFrame m) 248 q) ∨
+        InRange (atF m 168) 24 q ∨ InRange (reg m .rdi) tstateBytes q) := by
     rintro (⟨hf, _⟩ | hf | ht)
     · exact point_stack c hp hf
     · exact point_frame c le_rfl hp (hframe hf)
@@ -337,13 +337,13 @@ private theorem squeezePrefix (hp : Placed code k) (c : PrefixInput a s level w 
   have hv'' := localEW_keep hsame hv' fun q hf hvq hh ↦ by
     rcases hh with ⟨_, hFrame⟩ | hF | hT
     · exact hFrame (Transcript.inRange_mono hf (by decide))
-    · have hN : (prefixFrame m).toNat + 264 ≤ 2 ^ 64 := ctx.fnw
-      have hdj : NativeRustcVm.Apart (atF m 88) 24 (atF m 184) 24 := by
+    · have hN : (prefixFrame m).toNat + 248 ≤ 2 ^ 64 := ctx.fnw
+      have hdj : NativeRustcVm.Apart (atF m 80) 24 (atF m 168) 24 := by
         left
         rw [toNat_off (by omega), toNat_off (by omega)]
         omega
-      exact not_inRange_of_apart hdj (ctx.fnw.sub (by decide : 88 + 24 ≤ 264))
-        (ctx.fnw.sub (by decide : 184 + 24 ≤ 264)) hvq hF
+      exact not_inRange_of_apart hdj (ctx.fnw.sub (by decide : 80 + 24 ≤ 248))
+        (ctx.fnw.sub (by decide : 168 + 24 ≤ 248)) hvq hF
     · exact ctx.ofr _ (.inr hT) (Transcript.inRange_mono hf (by decide))
   rw [Nat.add_assoc, b11_next] at hpc'
   exact cont d hpc' ⟨hd.fr, c.changes hd.same, c.work_kept hd.same,
@@ -361,7 +361,7 @@ private theorem querySqueeze (hp : Placed code k) (c : PrefixInput a s level w m
     (hpc : st.pc = Host.addrOf (k + b9Offset)) (hb : PrefixBody m w st.data)
     (hr : PrefixRegs m st.data) (hpend : reg st.data .r14 = pendingAddr m w)
     (hpoint : BufEWAt st.data.dmem (pointRegion m w) stackCap ood.toList)
-    (hv : EWAt st.data.dmem (atF m 88) v) (ht : TStateAt st.data.dmem (reg m .rdi) a t)
+    (hv : EWAt st.data.dmem (atF m 80) v) (ht : TStateAt st.data.dmem (reg m .rdi) a t)
     (ho : OpenOk a t) (hmodel : prefixRun m s level w alphas = beforeQueries m level w alphas ood v t)
     {R : MachineState → Prop}
     (cont : ∀ d, d.pc = Host.addrOf (k + b12Offset) → (∃ ood v qs lam t,
@@ -389,7 +389,7 @@ private theorem querySqueeze (hp : Placed code k) (c : PrefixInput a s level w m
   have hpoint' := keep_point hs hpoint (fun q hp _ ↦ point_frame c (by decide) hp)
   have ctx := c.context
   have hv' := localEW_keep hs hv fun _ _ h ↦ value_no_return_write c h
-  have hle : 256 + sampleQueriesStack ≤ nextLevelStack := by decide
+  have hle : 240 + sampleQueriesStack ≤ nextLevelStack := by decide
   refine call0 ctx hc.fr hc.same nlSlots hle (hqueries a t) (Lf := fun _ ↦ False)
     (fun d hpost ↦ ⟨hpost.2.2.2, SameOutside.mono hpost.2.2.1 fun q hh ↦ ?_⟩)
     (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h) pc (queryPre c hc htreg hq hn) fun e hpc' he hpost _ ↦ ?_

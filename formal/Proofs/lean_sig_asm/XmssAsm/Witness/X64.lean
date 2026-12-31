@@ -29,7 +29,7 @@ abbrev spec : X64ElfSpec := xmssX64ElfSpecFor .all
 /-- The layout that `checkLinkedElfX64 spec` finds in the x86-64 library of `xmss_verify` and its
 wrappers. -/
 def lay : X64ElfLayout where
-  codeAddrs := [19120, 6064, 6160, 27360, 30160, 30624, 29696, 5856, 5872]
+  codeAddrs := [19120, 6064, 6160, 27824, 30160, 30624, 27360, 5856, 5872]
   instrSizes := [[1, 2, 2, 2, 2, 1, 7, 8, 7, 3, 3, 3, 4, 5, 3, 7, 4, 4, 8, 8, 8, 3, 4, 8, 8, 3, 7, 2, 4, 4, 5, 4, 3, 3,
                   7, 3, 4, 8, 8, 3, 7, 4, 4, 8, 8, 3, 7, 4, 4, 8, 8, 4, 4, 4, 8, 8, 3, 7, 4, 7, 6, 3, 7, 3, 4, 8, 8, 3,
                   7, 4, 4, 8, 8, 6, 7, 4, 7, 8, 8, 7, 7, 8, 8, 6, 7, 7, 7, 8, 6, 7, 8, 7, 7, 8, 8, 6, 7, 7, 7, 8, 8, 6,

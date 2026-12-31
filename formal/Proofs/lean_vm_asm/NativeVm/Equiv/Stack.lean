@@ -20,27 +20,8 @@ namespace NativeVm.Equiv
 
 open NativeVm.Model LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile
 
-/-- Level `0` of a ladder folds `initialFold` variables. -/
-theorem ladder_head_fold {logN logInvRate : ℕ} {level : Whir.Level} {rest : List Whir.Level}
-    (h : Whir.ladder logN logInvRate = some (level :: rest)) : level.fold = Whir.initialFold := by
-  unfold Whir.ladder at h
-  split at h
-  · dsimp only at h
-    split at h
-    · obtain h := Option.some.inj h
-      revert h
-      unfold Whir.ladderShape
-      generalize (Whir.queryTable.getD (logInvRate - 1) []).getD (logN - Whir.minLogStack) [] = qs
-      rcases qs with _ | ⟨q, qs⟩
-      · simp
-      · simp only [List.zipWith_cons_cons, List.cons.injEq]
-        rintro ⟨rfl, -⟩
-        rfl
-    · cases h
-  · cases h
-
-/-- **`commitStack`**: the stack's root, read at level `0`'s shape, its rows `lanes` words. -/
-theorem Sim.commitStack (logN lanes logInvRate : ℕ) (hlanes : lanes ≤ 2 ^ Whir.initialFold) :
+/-- **`commitStack`**: the stack's root, read at level `0`'s shape, its leaves `lanes` words. -/
+theorem Sim.commitStack (logN lanes logInvRate : ℕ) :
     Sim (Model.commitStack logN lanes logInvRate) (Verifier.commitStack logN logInvRate lanes)
       (fun _ _ ↦ True) := by
   unfold Model.commitStack Verifier.commitStack
@@ -52,8 +33,7 @@ theorem Sim.commitStack (logN lanes logInvRate : ℕ) (hlanes : lanes ≤ 2 ^ Wh
   obtain ⟨rfl, hc⟩ := h
   rcases c with _ | ⟨level, rest⟩
   · exact Sim.reject
-  · have hf := ladder_head_fold hc.symm
-    exact Sim.readCommitment _ _ _ (by rw [hf]; exact hlanes)
+  · exact Sim.readCommitment _ _
 
 /-- **`readOod`**: the stack's out-of-domain claim, its weight `eqEval z`. -/
 theorem Sim.readOod (stackLog : ℕ) :

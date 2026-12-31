@@ -368,7 +368,7 @@ structure LayoutBounds (layout : Layout) : Prop where
   /-- The push side's blocks are the tables' push flushes, at some row count per table. -/
   push_eq : ∃ tableRows : List ℕ, tableRows.length = 6 ∧
     layout.push = (busBlocks layout.tableLogHeights tableRows).1
-  /-- The proof carries at most `64` words of a leaf of the stack. -/
+  /-- A leaf of the stack has at most `64` words. -/
   stackLanes_le : layout.stackLanes ≤ 64
 
 /-- A layout `buildLayout` returns is within its bounds. -/
@@ -820,15 +820,15 @@ theorem costs_verifyWhir (logN logInvRate : ℕ) (target : E) (evaluateBasis : L
       (hW config hc).2.1).mono (by have := (hW config hc).2.2; omega) fun _ h ↦ h)
     (Nat.zero_le _)
 
-/-- **The stack's commitment**, at a height the ladder bounds, the proof carrying at most `64`
-words a leaf. -/
+/-- **The stack's commitment**, at a height the ladder bounds, its leaves of at most `64`
+words. -/
 theorem costs_commitStack (logN logInvRate : ℕ) {lanes : ℕ}
     (hH : ∀ levels, Whir.ladder logN logInvRate = some levels →
       stackHeightLE height logN levels = true) (hlanes : lanes ≤ 64) :
     VerifierProgram.Costs height (commitStack logN logInvRate lanes) 2 fun _ ↦ True := by
   rw [commitStack_eq]
-  refine VerifierProgram.Costs.seq (costs_liftOption _ 0) (fun shape hs ↦ ?_) (Nat.zero_le _)
-  obtain ⟨level, rest, hl, rfl⟩ := commitShapeOf_spec hs
+  refine VerifierProgram.Costs.seq (costs_liftOption _ 0) (fun ht hs ↦ ?_) (Nat.zero_le _)
+  obtain ⟨level, rest, hl, rfl⟩ := commitHeightOf_spec hs
   have h := hH _ hl
   simp only [stackHeightLE, decide_eq_true_eq] at h
   exact VerifierProgram.Costs.commitP _ h hlanes

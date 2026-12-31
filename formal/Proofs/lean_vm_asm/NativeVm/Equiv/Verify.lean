@@ -195,8 +195,7 @@ theorem verify_eq (bytecode : List UInt64) (pub : Vector UInt64 4) (bytes : List
     ⟨⟨Id.run (spongeSeedWith (m := Id) keccakF1600 (bytecode.map K.ofLane) pub), [], none⟩,
       bytes, [], {}⟩
   have hstart : start.Rel s0 :=
-    ⟨⟨by simp only [start, s0, p, iv_prepare, seed_eq], rfl, rfl⟩, rfl, by simp [start, s0],
-      by simp [start]⟩
+    ⟨⟨by simp only [start, s0, p, iv_prepare, seed_eq], rfl, rfl⟩, rfl, by simp [start, s0]⟩
   have hrun : Id.run (verifyWith (m := Id) keccakF1600 (bytecode.map K.ofLane) pub bytes) =
       match runSpec (Verifier.verifyExecution computedBytecodeValue (bytecode.map K.ofLane) pub)
         s0 with

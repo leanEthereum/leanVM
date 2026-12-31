@@ -190,7 +190,7 @@ and the roots. The replay reads nothing else. -/
 structure ReplayState where
   sponge : Sponge
   proof : Bytes
-  roots : List (Digest256 × ℕ × ℕ × ℕ)
+  roots : List (Digest256 × ℕ × ℕ)
 
 /-- A verifier state's sponge, bytes and roots. -/
 def ReplayState.of (s : VerifierProgramState) : ReplayState := ⟨s.sponge, s.proof, s.roots⟩
@@ -218,30 +218,30 @@ def skelReplayD (d : Dict) : List Op → List E → ReplayState → Option (List
         (skelReplayD d sk [] ⟨c.2, rest, s.roots⟩).map fun r ↦ ((none, none) :: r.1, r.2)
       | none => none
     | _, _ => none
-  | .commit height width row :: sk, _, s => match takeDigest s.proof, s.sponge.ground with
+  | .commit height width :: sk, _, s => match takeDigest s.proof, s.sponge.ground with
     | some (root, rest), none =>
       match absorbD d s.sponge (KeccakHash.digestHalves root).1 dsObserve with
       | some sp0 =>
         match absorbD d sp0 (KeccakHash.digestHalves root).2 dsObserve with
         | some sp1 =>
-          let roots := s.roots ++ [(root, height, width, row)]
+          let roots := s.roots ++ [(root, height, width)]
           (skelReplayD d sk [] ⟨sp1, rest, roots⟩).map fun r ↦ ((none, none) :: r.1, r.2)
         | none => none
       | none => none
     | _, _ => none
   | .query i depth count :: sk, cs, s => match s.roots[i]? with
-    | some (_, height, _, row) =>
-      match skipOpeningBytes height row (positionsOf depth count count cs.reverse) s.proof with
+    | some (_, height, width) =>
+      match skipOpeningBytes height width (positionsOf depth count count cs.reverse) s.proof with
       | some rest =>
         (skelReplayD d sk [] ⟨s.sponge, rest, s.roots⟩).map fun r ↦ ((none, none) :: r.1, r.2)
       | none => none
     | none => none
 
-/-- The shapes `(height, width, row)` of a skeleton's commitments, in order: what its replay
-appends to the roots. -/
-def skelShapes : List Op → List (ℕ × ℕ × ℕ)
+/-- The shapes `(height, width)` of a skeleton's commitments, in order: what its replay appends to
+the roots. -/
+def skelShapes : List Op → List (ℕ × ℕ)
   | [] => []
-  | .commit height width row :: sk => (height, width, row) :: skelShapes sk
+  | .commit height width :: sk => (height, width) :: skelShapes sk
   | _ :: sk => skelShapes sk
 
 /-- **What a replay leaves**: an entry an operation, the skeleton's commitments' shapes after the
@@ -293,7 +293,7 @@ theorem skelReplayD_spec {d : Dict} : ∀ (sk : List Op) (cs : List E) (s : Repl
           exact ⟨by simp [hl], by simpa [skelShapes] using hr,
             hp.trans (by dsimp only; rw [hp0, List.length_append]; omega)⟩
       · simp [ht, hg] at h
-    | commit height width row =>
+    | commit height width =>
       simp only [skelReplayD] at h
       rcases ht : takeDigest s.proof with _ | ⟨root, rest⟩
       · simp [ht] at h
@@ -311,9 +311,9 @@ theorem skelReplayD_spec {d : Dict} : ∀ (sk : List Op) (cs : List E) (s : Repl
       · simp [ht, hg] at h
     | query i depth count =>
       simp only [skelReplayD] at h
-      rcases hroot : s.roots[i]? with _ | ⟨root, height, width, row⟩
+      rcases hroot : s.roots[i]? with _ | ⟨root, height, width⟩
       · simp [hroot] at h
-      rcases ho : skipOpeningBytes height row (positionsOf depth count count cs.reverse) s.proof
+      rcases ho : skipOpeningBytes height width (positionsOf depth count count cs.reverse) s.proof
         with _ | rest
       · simp [hroot, ho] at h
       · simp only [hroot, ho, Option.map_eq_some_iff] at h

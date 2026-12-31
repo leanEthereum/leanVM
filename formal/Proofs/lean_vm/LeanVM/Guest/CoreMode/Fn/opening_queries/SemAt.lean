@@ -44,7 +44,7 @@ public section
 second's (cell `24`). -/
 theorem loop_at {r : PRef} (hr : r.Ok) {I : Inst}
     (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
-    (hM : OqM r I) {p : FnId × FnId × FnId × OqShape} (hp : p ∈ openingQueriesLoops)
+    (hM : OqM r I) {p : FnId × FnId × FnId × Oq} (hp : p ∈ openingQueriesLoops)
     {σ : Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node p.2.1 σ bufs kids) :
     ∃ n, n ≤ 2 ^ 32 ∧ 1 ≤ n ∧ σ (.n oqNLast) = gen ^ (n - 1) ∧
       ∀ i, σ (.n oqX) = gen ^ i → ∀ j < n, ∀ k, oqC p.2.2.2.base * i ≤ k →
@@ -65,7 +65,7 @@ theorem loop_at {r : PRef} (hr : r.Ok) {I : Inst}
   right
   rcases hb01 with hb0 | hb1
   · have hne1 : ¬ p.2.2.2.base = 1 := by omega
-    have hbody : fl.body = oqLoop0T p.2.2.2.oq p.2.1 := by
+    have hbody : fl.body = oqLoop0T p.2.2.2 p.2.1 := by
       have h := htail; unfold OqTail at h; rw [hb0] at h; exact h
     rw [hbody, oqLoop0T, holdsList_append, holdsList_flatC (flatC_of_flat (oqLoop0A_flat _))] at hb
     have hA := hb.1.monoC (C' := fun _ _ _ ↦ True) fun _ _ _ _ ↦ trivial
@@ -77,7 +77,7 @@ theorem loop_at {r : PRef} (hr : r.Ok) {I : Inst}
     rw [hx] at hmks
     obtain rfl := hinj j hj s hs _ hmk hmks
     exact .inl (by simp only [hne1, ↓reduceIte]; exact h16)
-  · have hbody : fl.body = oqLoop1T p.2.2.2.oq level0RowsFns p.2.1 := by
+  · have hbody : fl.body = oqLoop1T p.2.2.2 level0RowsFns p.2.1 := by
       have h := htail; unfold OqTail at h; rw [hb1] at h; exact h.1
     rw [hbody, oqLoop1T, holdsList_append, holdsList_flatC (oqLoop1A_flatC _ _)] at hb
     have hA := hb.1.monoC (C' := fun _ _ _ ↦ True) fun _ _ _ _ ↦ trivial
@@ -104,20 +104,20 @@ theorem loop_at {r : PRef} (hr : r.Ok) {I : Inst}
 /-! ## At the deployed functions -/
 
 /-- A loop's ghost words: the run before's pointer (loaded from the links), the tie. -/
-@[expose] def oqLoopVg (p : FnId × FnId × FnId × OqShape) : List ℕ :=
-  [oqWp p.2.2.2.oq (if p.2.2.2.base = 1 then oqAa else oqA0 p.2.2.2.oq) + 2, if p.2.2.2.base = 1 then 14 else 12]
+@[expose] def oqLoopVg (p : FnId × FnId × FnId × Oq) : List ℕ :=
+  [oqWp p.2.2.2 (if p.2.2.2.base = 1 then oqAa else oqA0 p.2.2.2) + 2, if p.2.2.2.base = 1 then 14 else 12]
 
 /-- What the wrappers read of each row: three distinct functions, and the loop's ghost words' values below `GB`. -/
 theorem oq_rows : ∀ p ∈ openingQueriesLoops, p.2.1 ≠ p.1 ∧ p.2.2.1 ≠ p.1 ∧ p.2.2.1 ≠ p.2.1 ∧
-    oqWp p.2.2.2.oq (if p.2.2.2.base = 1 then oqAa else oqA0 p.2.2.2.oq) + 2 < GB ∧
-    oqWp p.2.2.2.oq oqAf + 2 < GB := by
+    oqWp p.2.2.2 (if p.2.2.2.base = 1 then oqAa else oqA0 p.2.2.2) + 2 < GB ∧
+    oqWp p.2.2.2 oqAf + 2 < GB := by
   decide +kernel
 
 /-- **The loop's obligations at an honest instance**, for core data of the deployed loop with the registry's
 contracts, its exempt runs those its entry allows, its ghost words the run before's pointer and the tie. -/
 theorem oqLoop_semAt {r : PRef} (hr : r.Ok) {I : Inst}
     (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
-    (hM : OqM r I) {p : FnId × FnId × FnId × OqShape} (hp : p ∈ openingQueriesLoops)
+    (hM : OqM r I) {p : FnId × FnId × FnId × Oq} (hp : p ∈ openingQueriesLoops)
     {σ : Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node p.2.1 σ bufs kids) {Cf : CFun}
     (hfind : coreProgram.find? p.2.1 = some Cf.fn) (hsm : Cf.sm p.2.1 = some (oqLoopSem p.2.2.2.base p.2.2.2.pd))
     (hsmR : ∀ f ∈ level0RowsFns, Cf.sm f = some l0RowsSem) (hvk : vgK Cf.fn = some (oqLoopVg p))
@@ -139,16 +139,16 @@ theorem oqLoop_semAt {r : PRef} (hr : r.Ok) {I : Inst}
   have hQ' : σ' (.n oqQueries) = σ (.n oqQueries) := hag' _ (by decide)
   have hX' : σ' (.n oqX) = σ (.n oqX) := hag' _ (by decide)
   have hnl' : σ' (.n oqNLast) = gen ^ (n - 1) := (hag' _ (by decide)).trans hnl
-  have hg0 : σ' (.n GB) = σ' (.n (oqWp p.2.2.2.oq (if p.2.2.2.base = 1 then oqAa else oqA0 p.2.2.2.oq) + 2)) :=
+  have hg0 : σ' (.n GB) = σ' (.n (oqWp p.2.2.2 (if p.2.2.2.base = 1 then oqAa else oqA0 p.2.2.2) + 2)) :=
     (hσg 0 _ rfl).trans (hag (.n _) hvb).symm
   have hg1 : σ' (.n (GB + 1)) = σ' (.n (if p.2.2.2.base = 1 then 14 else 12)) :=
     (hσg 1 _ rfl).trans (hag' _ (by split_ifs <;> decide)).symm
   rcases hb01 with hb0 | hb1
   · have hne1 : ¬ p.2.2.2.base = 1 := by omega
-    have hbody : Cf.fn.body = oqLoop0T p.2.2.2.oq Cf.fn.id := by
+    have hbody : Cf.fn.body = oqLoop0T p.2.2.2 Cf.fn.id := by
       have h := htail; unfold OqTail at h; rw [hb0] at h; rw [hid]; exact h
     simp only [hne1, ↓reduceIte] at hg0 hg1 hR
-    refine oqLoop0_semF r.img (rd := r.img.read) rfl hpd24 hbody hpl (by rw [hid, hsm, hb0]; rfl) hxpre hxpost'
+    refine oqLoop0_semF r.img (rd := r.img.read) rfl hpd24 hbody hpl (by rw [hid, hsm, hb0]) hxpre hxpost'
       (by rw [hgh]; rfl) hg0
       hg1 ⟨es0, vs0, hw0⟩ hB.holds hn hn1 hnl' fun i hx j hj k hik hm ↦ ?_
     rw [hQ'] at hm
@@ -160,10 +160,10 @@ theorem oqLoop_semAt {r : PRef} (hr : r.Ok) {I : Inst}
     · exact .inl h
     · exact .inr (by rw [hag' 16 (by decide)]; exact h)
     · exact h.elim
-  · have hbody : Cf.fn.body = oqLoop1T p.2.2.2.oq level0RowsFns Cf.fn.id := by
+  · have hbody : Cf.fn.body = oqLoop1T p.2.2.2 level0RowsFns Cf.fn.id := by
       have h := htail; unfold OqTail at h; rw [hb1] at h; rw [hid]; exact h.1
     simp only [hb1, ↓reduceIte] at hg0 hg1 hR
-    refine oqLoop1_semF r.img (rd := r.img.read) rfl hpd24 hbody hpl (by rw [hid, hsm, hb1]; rfl) hsmR hxpre hxpost'
+    refine oqLoop1_semF r.img (rd := r.img.read) rfl hpd24 hbody hpl (by rw [hid, hsm, hb1]) hsmR hxpre hxpost'
       (by rw [hgh]; rfl)
       hg0 hg1 ⟨es0, vs0, hw0⟩ hB.holds hn hn1 hnl' fun i hx j hj k hik hm ↦ ?_
     rw [hQ'] at hm
@@ -178,7 +178,7 @@ theorem oqLoop_semAt {r : PRef} (hr : r.Ok) {I : Inst}
 /-- **`opening_queries`' obligations at an honest instance**, for core data of the deployed specialization with the
 registry's contracts (its own, its loop's, at level 0 `opening_first`'s), its run exempt at return every query's fold
 (`oqXpost`). -/
-theorem oqMain_semAt {r : PRef} {I : Inst} (hM : OqM r I) {p : FnId × FnId × FnId × OqShape}
+theorem oqMain_semAt {r : PRef} {I : Inst} (hM : OqM r I) {p : FnId × FnId × FnId × Oq}
     (hp : p ∈ openingQueriesLoops) {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (hIt : I.t = .node p.1 σ bufs kids) {Cf : CFun} (hfind : coreProgram.find? p.1 = some Cf.fn)
     (hsm : Cf.sm p.1 = some oqSem) (hsml : Cf.sm p.2.1 = some (oqLoopSem p.2.2.2.base p.2.2.2.pd))
@@ -204,11 +204,11 @@ theorem oqMain_semAt {r : PRef} {I : Inst} (hM : OqM r I) {p : FnId × FnId × F
   · obtain rfl : odd = 0 := by omega
     have hcov' : EndExec.MarksCover r.img.read (σ' (.n oqMQueries)) 0 n := by
       rw [hag' _ (by decide)]; exact hcov
-    exact oqMain0_semF hb0 hbm hpm (by rw [hid]; exact hsm) (by rw [hsml, hb0]; rfl) (by rw [hid]; exact hlm)
+    exact oqMain0_semF hb0 hbm hpm (by rw [hid]; exact hsm) (by rw [hsml, hb0]) (by rw [hid]; exact hlm)
       hxpre' hxpost' hB.holds hN (by omega) hn1 hnl' hNv' (by rw [hnN, hb0]; simp [oqC]) hcov'
   · have hcov' : EndExec.MarksCover r.img.read (σ' (.n oqMQueries)) odd n := by
       rw [hag' _ (by decide)]; exact hcov
-    exact oqMain1_semF hb1 hbm hpm (by rw [hid]; exact hsm) (hsmf hb1) (by rw [hsml, hb1]; rfl)
+    exact oqMain1_semF hb1 hbm hpm (by rw [hid]; exact hsm) (hsmf hb1) (by rw [hsml, hb1])
       (by rw [hid]; exact hfm') (by rw [hid]; exact hlm) hfl hxpre' hxpost' hB.holds hN (by omega) hn1
       hnl' hNv' (by rw [← hb1]; exact hodd) ((hag' _ (by decide)).trans (hoddv hb1))
       (by rw [hnN, hb1]; simp [oqC]) hcov'

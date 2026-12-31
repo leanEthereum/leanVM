@@ -52,7 +52,7 @@ private theorem runTc_grind_sample {α : Type} {bits : ℕ} {f : E → VerifierP
 /-- **The fold rounds, backwards**, in leanVM's carried run. -/
 private theorem foldRounds_inv (bits : ℕ) :
     ∀ (n : ℕ) {claim : E} {S : KeccakState} {F : Fs} {xs : List E}
-      {os : List (List Compile.Opening)} {R : List (Digest256 × ℕ × ℕ × ℕ)} {a : List E × E}
+      {os : List (List Compile.Opening)} {R : List (Digest256 × ℕ × ℕ)} {a : List E × E}
       {st1 : TSt}, F.Sim ⟨S, []⟩ → (∃ sp, F.Carries sp) →
       runTc (LeanPcs.foldRounds bits n claim) ⟨F, none, xs, os, R⟩ = some (a, st1) →
       ∃ rounds xs' out, rounds.length = n ∧ xs = foldWords bits rounds ++ xs' ∧
@@ -115,7 +115,7 @@ challenges and the claim the run returned, the sponge left is carried as the sta
 leaves, and the openings and the roots are untouched. -/
 theorem foldRun_of_runLeanPcs {bits n : ℕ} {claim : E} {S : KeccakState} {sp : Sponge}
     (hs : (⟨S, []⟩ : Fs).Carries sp) {xs : List E} {os : List (List LeanPcs.Opening)}
-    {roots : List (Digest320 × ℕ × ℕ × ℕ)} {a : List E × E} {st' : LeanPcs.TypedState}
+    {roots : List (Digest320 × ℕ × ℕ)} {a : List E × E} {st' : LeanPcs.TypedState}
     (h : runLeanPcs (LeanPcs.foldRounds bits n claim) ⟨sp, xs, os, roots⟩ = some (a, st')) :
     ∃ rounds xs' out, rounds.length = n ∧ xs = foldWords bits rounds ++ xs' ∧
       foldRun bits rounds S claim = some out ∧ a = (out.1, out.2.1) ∧

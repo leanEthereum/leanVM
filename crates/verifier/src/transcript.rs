@@ -4,8 +4,8 @@
 //!
 //! A proof is bytes read by two cursors until they meet: 24 bytes a scalar, 32 a Keccak-256 digest, 8 a word. The
 //! front cursor reads every absorbed value, in transcript order. The back cursor reads the Merkle openings from the
-//! end, a token at a time: a row, its words little-endian, or a sibling of the tree's digest length, each the last
-//! bytes left. An opening is the rows at the distinct positions, ascending, then each sibling no path gives, bottom
+//! end, a token at a time: a leaf, its words little-endian, or a sibling of the tree's digest length, each the last
+//! bytes left. An opening is the leaves at the distinct positions, ascending, then each sibling no path gives, bottom
 //! level first, left to right.
 
 use crate::field::{E, K};
@@ -205,15 +205,14 @@ impl<'a> Transcript<'a> {
         Ok(())
     }
 
-    /// Reads and checks the opening at `queries` in a tree of `2^height` leaves against `root`. Each leaf is
-    /// `leaf_words - row_words` zeros, then the row the proof carries. A replay hashes too, to record the paths. Every
-    /// query is below `2^height`, as sampling makes it: a larger one would open the leaf at its residue.
+    /// Reads and checks the opening at `queries` in a tree of `2^height` leaves against `root`. Each leaf is the
+    /// `leaf_words` words the proof carries. A replay hashes too, to record the paths. Every query is below
+    /// `2^height`, as sampling makes it: a larger one would open the leaf at its residue.
     pub fn open_merkle<D: Copy + PartialEq + From<[u8; N]>, const N: usize>(
         &mut self,
         root: D,
         height: usize,
         queries: &[u64],
-        row_words: usize,
         leaf_words: usize,
         hash_leaf: impl Fn(&[K]) -> D,
         hash_pair: impl Fn(&D, &D) -> D,
@@ -223,9 +222,8 @@ impl<'a> Transcript<'a> {
         positions.dedup();
         let mut leaves = Vec::with_capacity(positions.len());
         for position in positions {
-            let mut leaf = vec![K::ZERO; leaf_words - row_words];
-            let (row, _) = self.back(8 * row_words)?.as_chunks();
-            leaf.extend(row.iter().map(|&word| K(u64::from_le_bytes(word))));
+            let (words, _) = self.back(8 * leaf_words)?.as_chunks();
+            let leaf: Vec<K> = words.iter().map(|&word| K(u64::from_le_bytes(word))).collect();
             leaves.push((position, leaf));
         }
         // Level by level, ascending, every node the paths climb through beside its sibling, read where no path gives it.
@@ -262,22 +260,18 @@ impl<'a> Transcript<'a> {
         root: Digest,
         height: usize,
         queries: &[u64],
-        row_words: usize,
         leaf_words: usize,
     ) -> Result<Vec<Vec<K>>, VerifierError> {
         let opening = self.open_merkle::<[u8; 32], 32>(
             root.0,
             height,
             queries,
-            row_words,
             leaf_words,
             |leaf| hash_leaf(leaf).0,
             |left, right| hash_pair(left, right).0,
         )?;
-        let paths = opening.paths(queries);
-        let rows = paths.iter().map(|path| path.leaf.clone()).collect();
-        self.read.openings.push(paths);
-        Ok(rows)
+        self.read.openings.push(opening.paths(queries));
+        Ok(opening.rows(queries))
     }
 
     /// returns q(X) := c0 + c1X + c2X^2 + ...
@@ -333,8 +327,7 @@ mod tests {
     /// Every query set of trees of up to 8 leaves: the opening reads back, and a changed, short or long one fails.
     #[test]
     fn merkle_reads_the_opening_the_doc_gives() {
-        let (row_words, leaf_words) = (2, 3);
-        let leaf = |q: u64| vec![K(0), K(q + 1), K(7 * q + 3)];
+        let leaf = |q: u64| vec![K(q + 1), K(7 * q + 3)];
         for height in 0..=3 {
             let n = 1u64 << height;
             let mut levels = vec![(0..n).map(|q| hash_leaf(&leaf(q))).collect::<Vec<_>>()];
@@ -351,7 +344,7 @@ mod tests {
                 // The tokens in the order they are read, then the proof that carries them last first.
                 let mut tokens: Vec<Vec<u8>> = set
                     .iter()
-                    .map(|&q| leaf(q)[1..].iter().flat_map(|word| word.to_bytes()).collect())
+                    .map(|&q| leaf(q).iter().flat_map(|word| word.to_bytes()).collect())
                     .collect();
                 let mut known: BTreeSet<u64> = set.iter().copied().collect();
                 for level in &levels[..height] {
@@ -362,7 +355,7 @@ mod tests {
                 let proof: Vec<u8> = tokens.into_iter().rev().flatten().collect();
                 let open = |proof: &[u8], checked: bool| {
                     let mut transcript = Transcript::new(proof, Digest([0; 32]), Digest([0; 32]), checked);
-                    let rows = transcript.merkle(levels[height][0], height, &queries, row_words, leaf_words)?;
+                    let rows = transcript.merkle(levels[height][0], height, &queries, 2)?;
                     Ok::<_, VerifierError>((rows, transcript.finish()?))
                 };
                 let (rows, read) = open(&proof, true).expect("an honest opening");
@@ -385,21 +378,5 @@ mod tests {
                 );
             }
         }
-    }
-
-    /// A leaf with a nonzero word where the opening puts a zero does not open.
-    #[test]
-    fn merkle_rejects_a_leaf_with_a_nonzero_left_out_word() {
-        let leaf = |q: u64, head: u64| vec![K(head), K(q + 1), K(7 * q + 3)];
-        let leaves: Vec<Digest> = (0..2).map(|q| hash_leaf(&leaf(q, u64::from(q == 1)))).collect();
-        let root = hash_pair(&leaves[0].0, &leaves[1].0);
-        let open = |q: u64| {
-            let mut proof = leaves[(q ^ 1) as usize].0.to_vec();
-            proof.extend(leaf(q, 0)[1..].iter().flat_map(|word| word.to_bytes()));
-            let mut transcript = Transcript::new(&proof, Digest([0; 32]), Digest([0; 32]), true);
-            transcript.merkle(root, 1, &[q], 2, 3).map(drop)
-        };
-        assert_eq!(open(0), Ok(()));
-        assert_eq!(open(1), Err(VerifierError::MerkleRootMismatch));
     }
 }

@@ -3,7 +3,7 @@ module
 public import NativeRustcVmArm.Whir.NextLevel.Basic
 public import NativeRustcVmArm.Whir.Frame
 
-/-! Block and call composition for the 272-byte frame. -/
+/-! Block and call composition for the 256-byte frame. -/
 
 namespace NativeRustcVmArm.Whir.NextLevel
 
@@ -13,7 +13,7 @@ open NativeRustcVmArm.Ring NativeRustcVm.Whir LeanVM.Parameters NativeRustcVmArm
 @[expose] public section
 
 /-- The frame. -/
-abbrev envF (m0 st : MachineData) : Env := Env.ofMachine st [(base m0 272, 272)]
+abbrev envF (m0 st : MachineData) : Env := Env.ofMachine st [(base m0 256, 256)]
 end
 
 public section
@@ -35,14 +35,14 @@ section
 variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
   {m0 : MachineData}
 
-theorem frNoWrap (h : NextLevelPre a s level w m0) : NoWrap (base m0 272) 272 :=
+theorem frNoWrap (h : NextLevelPre a s level w m0) : NoWrap (base m0 256) 256 :=
   base_noWrap (hN8 h)
 
 theorem frMapped (h : NextLevelPre a s level w m0) {st : MachineData} (hf : NFr m0 st) :
-    Mapped st.dmem (base m0 272) 272 :=
+    Mapped st.dmem (base m0 256) 256 :=
   fun i hi ↦ hf.kept _ (frame_mapped h.1.1 (by rw [stack_eq]; decide) i hi)
 
-theorem frAligned (h : NextLevelPre a s level w m0) : (base m0 272).toNat % 16 = 0 :=
+theorem frAligned (h : NextLevelPre a s level w m0) : (base m0 256).toNat % 16 = 0 :=
   frame_aligned h.1.1 (by rw [stack_eq]; decide) rfl
 
 theorem wfF (h : NextLevelPre a s level w m0) {st : MachineData} (hf : NFr m0 st) :
@@ -50,7 +50,7 @@ theorem wfF (h : NextLevelPre a s level w m0) {st : MachineData} (hf : NFr m0 st
   Env.wf_of ⟨⟨frMapped h hf, frNoWrap h⟩, trivial⟩ (List.pairwise_singleton _ _)
 
 theorem mF (h : NextLevelPre a s level w m0) {st : MachineData} (hf : NFr m0 st)
-    {rs : List (BitVec 64 × Nat)} : Match (Env.ofMachine st ((base m0 272, 272) :: rs)) fS st :=
+    {rs : List (BitVec 64 × Nat)} : Match (Env.ofMachine st ((base m0 256, 256) :: rs)) fS st :=
   match_ofMachine ⟨rfl, fun _ ↦ frAligned h, trivial⟩ (by rw [hf.sp]; simp [Sym.eval]) trivial
     trivial trivial trivial
 
@@ -66,15 +66,15 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w 
 theorem blk (hp : Placed code k) (h : NextLevelPre a s level w m0)
     {rs : List (BitVec 64 × Nat)} {S0 S' : SState} {x : Exit} {ds : List Directive} {j : Nat}
     (hk : ds.IsInfixAt code j) (hne : ds ≠ []) (hx : exec ds S0 = some (S', x))
-    {st : MachineState} (hwf : (Env.ofMachine st.data ((base m0 272, 272) :: rs)).WF)
-    (hm : Match (Env.ofMachine st.data ((base m0 272, 272) :: rs)) S0 st.data)
-    (hfw : frameWrites S' 272 slots [] = true) (hsp : S'.sp = S0.sp)
+    {st : MachineState} (hwf : (Env.ofMachine st.data ((base m0 256, 256) :: rs)).WF)
+    (hm : Match (Env.ofMachine st.data ((base m0 256, 256) :: rs)) S0 st.data)
+    (hfw : frameWrites S' 256 slots [] = true) (hsp : S'.sp = S0.sp)
     (hkeep : ∀ r ∈ keptRegs, ∃ v, S0.reg r = some v ∧ S'.reg r = some v)
     (hf : NFr m0 st.data) (hpc : st.pc = Host.addrOf (k + j)) {R : MachineState → Prop}
-    (cont : ∀ st', Match (Env.ofMachine st.data ((base m0 272, 272) :: rs)) S' st'.data →
-      PcOk (Env.ofMachine st.data ((base m0 272, 272) :: rs)) x
+    (cont : ∀ st', Match (Env.ofMachine st.data ((base m0 256, 256) :: rs)) S' st'.data →
+      PcOk (Env.ofMachine st.data ((base m0 256, 256) :: rs)) x
         (Host.addrOf (k + j + ds.length)) st' →
-      NFr m0 st'.data → SameOutside st.data.dmem st'.data.dmem (InRange (base m0 272) 272) →
+      NFr m0 st'.data → SameOutside st.data.dmem st'.data.dmem (InRange (base m0 256) 256) →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
   exec_at (inf hp hk hne) hx hwf hpc hm fun st' hm' hpc' ↦ cont st' hm' hpc'
@@ -84,10 +84,10 @@ theorem blk (hp : Placed code k) (h : NextLevelPre a s level w m0)
       written_r0 hwf rfl (fw_r0 hfw) hq)
 
 /-- **A call** writing its stack, the frame's `n` bytes at `o` and the outputs. -/
-theorem ncall (c : TCtx m0 272 nextLevelStack (tA m0) a (outs m0)) {st : MachineState}
+theorem ncall (c : TCtx m0 256 nextLevelStack (tA m0) a (outs m0)) {st : MachineState}
     (hf : NFr m0 st.data) {l : Label} {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} {N' o n : Nat} {next : Int64} {R : MachineState → Prop}
-    (hle : 272 + N' ≤ nextLevelStack) (hon : o + n ≤ 192) (hspec : Spec (Labels.label l) P Q)
+    (hle : 256 + N' ≤ nextLevelStack) (hon : o + n ≤ 176) (hspec : Spec (Labels.label l) P Q)
     (hpc : st.pc = Labels.label l ∧ retOf st.data = next) (hP : P st.data)
     (hQ : ∀ m', Q st.data m' → SameOutside st.data.dmem m'.dmem (fun q ↦
       InRange (stackBelow st.data N') N' q ∨ InRange (loc m0 o) n q ∨ outs m0 q) ∧
@@ -106,7 +106,7 @@ theorem ncall (c : TCtx m0 272 nextLevelStack (tA m0) a (outs m0)) {st : Machine
 memory kept. -/
 theorem epi (hp : Placed code k) (h : NextLevelPre a s level w m0)
     {outs' : BitVec 64 → Prop} {st : MachineState}
-    (hf : Fr m0 272 nextLevelStack slots keptRegs outs' st.data)
+    (hf : Fr m0 256 nextLevelStack slots keptRegs outs' st.data)
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.NextLevel.b21Offset)) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
       st'.data.regs.X0 = st.data.regs.X0 ∧ st'.data.dmem = st.data.dmem ∧
@@ -118,7 +118,7 @@ theorem epi (hp : Placed code k) (h : NextLevelPre a s level w m0)
     match_ofMachine ⟨rfl, fun _ ↦ frAligned h, trivial⟩ (by rw [hf.sp]; simp [Sym.eval]) trivial
       trivial trivial trivial
   refine exec_at (inf hp b21_in_code (by simp [b21])) run_b21 hwf hpc hm fun st' hm' hpc' ↦ ?_
-  have hok : exitOk (after b21 fS) 272 slots keptRegs = true := by rw [after_eq run_b21]; decide
+  have hok : exitOk (after b21 fS) 256 slots keptRegs = true := by rw [after_eq run_b21]; decide
   have hmem : (after b21 fS).mem = [] := by rw [after_eq run_b21]
   have hx0 : (after b21 fS).reg .X0 = some (.reg .X0) := by rw [after_eq run_b21]; rfl
   rw [after_eq run_b21] at hok hmem hx0

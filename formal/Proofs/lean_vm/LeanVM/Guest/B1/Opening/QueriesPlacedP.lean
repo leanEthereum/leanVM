@@ -346,7 +346,7 @@ theorem oqIter1_relAtInCP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId
     {loop : FnId} {fl : Fn} (hfl : coreProgram.find? loop = some fl)
     (hpl : fl.params = oqLoopParams) (hbl : fl.body = oqLoop1T s level0RowsFns loop)
     (hlp : coreProgram.loop loop = true) {κ : ℕ} (hl : LowDef κ rd) (hκ : 8 ≤ κ) {n cd : ℕ}
-    (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) {R Rt : ℕ → Prop} {fp c Bt m j z : ℕ} (hz : z < l0Zeros)
+    (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) {R Rt : ℕ → Prop} {fp c Bt m j z : ℕ} (hz : z < zeroLanesCap)
     {N links queries eqw tabs cap flags : E} {alphas : List E}
     {slotA tieA slotB tieB : ℕ} {wA pwA wB : QW} {prevA bpA bpB : E}
     (HA : PosOk rd R s cd n queries tabs cap flags (links * gen ^ j * gen ^ j) 0 alphas slotA
@@ -356,8 +356,7 @@ theorem oqIter1_relAtInCP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId
       (links * gen ^ j * gen ^ j) 1 alphas slotB tieB (gen ^ j * gen ^ j * gen) wB wA
       (ofK (Parameters.addressOfIndex (fp + cert loop (.n 29))))
       (ofK (Parameters.addressOfIndex (fp + cert loop (.n 27)))) bpB)
-    (hrl : alphas.length = s.folds) (hrowA : wA.2.1.length = 64) (hrowB : wB.2.1.length = 64)
-    (hzA : wA.2.1.take z = List.replicate z 0) (hzB : wB.2.1.take z = List.replicate z 0)
+    (hrl : alphas.length = s.folds) (hrowA : wA.2.1.length = l0Lanes z) (hrowB : wB.2.1.length = l0Lanes z)
     (hR : FoldTabAt rd 1 eqw alphas) (hRc : ∀ l < 24, InR R eqw l)
     (hRt : ∀ i, Rt i → R i ∨ (runCells cert loop fp (.n 27) (4 * s.pd + oqNpw s + 4) i ∨
       runCells cert loop fp (.n 29) (4 * s.pd + oqNpw s + 4) i))
@@ -406,16 +405,18 @@ theorem oqIter1_relAtInCP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId
       h3, h4, h5, h6, h7, h8, h9]
   -- the rows' arm
   have h6 : alphas.length = 6 := hrl.trans hf6
-  have hfoldA : qwFold s.base alphas wA = foldRow (lanesOf 1 wA.2.1) alphas := by rw [qwFold, hb1]
-  have hfoldB : qwFold s.base alphas wB = foldRow (lanesOf 1 wB.2.1) alphas := by rw [qwFold, hb1]
+  have hfoldA : qwFold s.base alphas wA = foldRow (lanesOf 0 6 wA.2.1) alphas := by
+    rw [qwFold, hb1, baseIndex_one, h6]
+  have hfoldB : qwFold s.base alphas wB = foldRow (lanesOf 0 6 wB.2.1) alphas := by
+    rw [qwFold, hb1, baseIndex_one, h6]
   have hrows : ∀ R' : ℕ → Prop, (∀ i, R i ∨ Own i → R' i) →
       RelAtInP coreProgram fs cert rd R' (fun _ ↦ False) c (fs (level0RowsFns.getD z 1))
         (level0RowsFns.getD z 1) [eqw, queries * gen ^ slotA, queries * gen ^ slotB]
         [(digestHalves (merkleLeafDigest wA.2.1)).1, (digestHalves (merkleLeafDigest wA.2.1)).2,
           (digestHalves (merkleLeafDigest wB.2.1)).1, (digestHalves (merkleLeafDigest wB.2.1)).2]
         [l0RowPop z wA.2.1, l0RowPop z wB.2.1] := fun R' hR' ↦
-    l0Rows_relAtInP (fs := fs) (cert := cert) (R := R') hP l0RunOk hz (l0Fns_all z hz) hrowA hzA
-      hrowB hzB hR h6 (fun off ho ↦ (hRc off ho).mono fun i hi ↦ hR' i (Or.inl hi))
+    l0Rows_relAtInP (fs := fs) (cert := cert) (R := R') hP l0RunOk hz (l0Fns_all z hz) hrowA
+      hrowB hR h6 (fun off ho ↦ (hRc off ho).mono fun i hi ↦ hR' i (Or.inl hi))
       (by rw [loadHolds_mul_gen_pow, Nat.add_comm, ← hfoldA]; exact HA.fold)
       (by rw [loadHolds_mul_gen_pow, Nat.add_comm, ← hfoldB]; exact HB.fold)
       (by
@@ -456,7 +457,7 @@ theorem oqLoop1_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
     {loop : FnId} {fl : Fn} (hfl : coreProgram.find? loop = some fl)
     (hpl : fl.params = oqLoopParams) (hbl : fl.body = oqLoop1T s level0RowsFns loop)
     (hlp : coreProgram.loop loop = true) {κ : ℕ} (hl : LowDef κ rd) (hκ : 8 ≤ κ) {n cd : ℕ}
-    (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) {Rj : ℕ → ℕ → Prop} {fp N z : ℕ} (hz : z < l0Zeros)
+    (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) {Rj : ℕ → ℕ → Prop} {fp N z : ℕ} (hz : z < zeroLanesCap)
     (hN : N < ordG) (hN0 : 0 < N) {links queries eqw tabs cap flags : E}
     {alphas : List E} {slotA tieA slotB tieB : ℕ → ℕ} {wA pwA wB : ℕ → QW}
     {prevA bpA bpB : ℕ → E}
@@ -470,8 +471,7 @@ theorem oqLoop1_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
       (gen ^ j * gen ^ j * gen) (wB j) (wA j) (ofK (Parameters.addressOfIndex (fp + j * fs loop + cert loop (.n 29))))
       (ofK (Parameters.addressOfIndex (fp + j * fs loop + cert loop (.n 27)))) (bpB j))
     (hrl : alphas.length = s.folds)
-    (hrow : ∀ j < N, (wA j).2.1.length = 64 ∧ (wB j).2.1.length = 64 ∧
-      (wA j).2.1.take z = List.replicate z 0 ∧ (wB j).2.1.take z = List.replicate z 0)
+    (hrow : ∀ j < N, (wA j).2.1.length = l0Lanes z ∧ (wB j).2.1.length = l0Lanes z)
     (hR : FoldTabAt rd 1 eqw alphas) (hRc : ∀ j < N, ∀ l < 24, InR (Rj j) eqw l)
     (hRj : ∀ j i, Rj (j + 1) i → Rj j i ∨
       (runCells cert loop (fp + j * fs loop) (.n 27) (4 * s.pd + oqNpw s + 4) i ∨
@@ -486,7 +486,7 @@ theorem oqLoop1_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
         oqSibsE s.pd (wB j).2.2) :=
   oqLoop_relAtInP_of_iter fs cert hN hN0 (fs (level0RowsFns.getD z 1)) _ fun j hj hK htail ↦
     oqIter1_relAtInCP hP fs cert hb1 hf6 hpd hpd24 hfl hpl hbl hlp hl hκ hn hcd hz (HA j hj)
-      (HB j hj) hrl (hrow j hj).1 (hrow j hj).2.1 (hrow j hj).2.2.1 (hrow j hj).2.2.2 hR
+      (HB j hj) hrl (hrow j hj).1 (hrow j hj).2 hR
       (hRc j hj) (hRj j) hK htail
 
 end

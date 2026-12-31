@@ -278,7 +278,7 @@ point and its rest read without the sponge, the sizes, then the body's skeleton 
 in the sizes, the whole body read without the sponge; the sizes, the body's history on values,
 its known rounds and the roots. -/
 def upToF (d : Dict) (bc : List K) (s : ReplayState) :
-    Option ((LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ × ℕ)) :=
+    Option ((LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ)) :=
   let u₁ := skelReplayUpToD d skSizes [] s
   match skelBlindD u₁.2.1 u₁.2.2.proof u₁.2.2.roots with
   | none => none
@@ -301,7 +301,7 @@ def upToF (d : Dict) (bc : List K) (s : ReplayState) :
 /-- **The replay with no sponge at all, fast form**: the sizes and the body read without the
 sponge on the lite layout. -/
 def blindF (bc : List K) (π : Proof) :
-    Option ((LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ × ℕ)) :=
+    Option ((LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ)) :=
   match skelBlindD skSizes π [] with
   | none => none
   | some b₁ =>
@@ -319,7 +319,7 @@ def seedPD (d : Dict) (bc : List K) (pd : Digest256) : Option KeccakState :=
 /-- **The extractor's replay, fast form**: from the seed up to the stuck point, or without the
 sponge where there is no seed. -/
 def replayXF (d : Dict) (bc : List K) (pd : Digest256) (π : Proof) :
-    Option ((LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ × ℕ)) :=
+    Option ((LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ)) :=
   match seedPD d bc pd with
   | some seed => upToF d bc ⟨⟨seed, [], none⟩, π, []⟩
   | none => blindF bc π

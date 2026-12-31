@@ -209,8 +209,8 @@ theorem GrowsRoots.bind {α β : Type} {m : VM α} {f : α → VM β} {a b : Nat
     have h2 := hm.grows t p.1 p.2 hr
     omega
 
-theorem readCommitment_roots (height width row : Nat) :
-    GrowsRoots 1 (readCommitment height width row) := by
+theorem readCommitment_roots (height width : Nat) :
+    GrowsRoots 1 (readCommitment height width) := by
   unfold readCommitment
   refine (GrowsRoots.bind KeepsRoots.readDigest.grows fun _ ↦
     (⟨fun t x t' h ↦ ?_⟩ : GrowsRoots 1 _)).mono (by omega)

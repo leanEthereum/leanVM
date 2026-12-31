@@ -31,10 +31,10 @@ its position (`osOpenedAt`).
   replaced by others of the same digest;
 * **`queries_open`**: over a checked cap and the positions `qs` the decodes wrote, the openings
   `toOpening … (osOpenedAt ws (osQPos rd queries s))`, `s < n`, are at the positions `qs`, each
-  passes `openOneWithHash` against the root, they agree where they meet (`PhaseAgrees`), query
-  `s`'s fold cell holds its row's fold, and at level 0 each row leads with the zeros `zeros`
-  names: every query is one path's (`marks_cover`), whose fold is that of the first path at its
-  position.
+  passes `openOneWithHash` against the root at its leaf's length, they agree where they meet
+  (`PhaseAgrees`), query `s`'s fold cell holds its row's fold, a deeper leaf is `rowLen` words and
+  a level-0 leaf `2^folds - z`, `zeros = g^z`: every query is one path's (`marks_cover`), whose
+  fold is that of the first path at its position.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -156,10 +156,10 @@ theorem pairAgrees_sameAt {rd : Reader} {cap : E} {cd D height : ℕ} {a a' b b'
 /-- **A level's queries open**: under `opening_queries`' meaning at the `n` paths `ws` and the
 cap's check to the root, at the positions `qs` the queries' cells hold, the openings of the
 sampled queries (each the first path at its position, with the cap's siblings) are at `qs`, of
-path length `pd + cd`, pass `openOneWithHash` against the root and agree where they meet; at
-challenges `alphas` whose weights `eqw` holds, query `s`'s fold cell holds its row's fold; at level
-0 every row leads with the zeros `zeros` names. -/
-theorem queries_open {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
+path length `pd + cd`, pass `openOneWithHash` against the root at their leaves' lengths and agree
+where they meet; at challenges `alphas` whose weights `eqw` holds, query `s`'s fold cell holds its
+row's fold; a deeper leaf is `rowLen` words, a level-0 leaf `2^folds - z` words, `zeros = g^z`. -/
+theorem queries_open {sh : Oq} {cd n N odd : ℕ} {ws : List QW}
     {cap flags capL flagsL eqw queries tabs nG oddG nLast zeros r0 r1 : E}
     {rets : List E} {root : Digest256}
     (hm : MeaningOpeningQueries sh cd n N odd rd ws
@@ -176,15 +176,15 @@ theorem queries_open {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
     os.map (·.leafIndex) = qs ∧
       (∀ o ∈ os, o.path.length = sh.pd + cd ∧
         Id.run (Compile.openOneWithHash (m := Id) keccak256 root (sh.pd + cd)
-          (rowLen sh.base sh.folds) o.leafIndex o) = true) ∧
+          o.leaf.length o.leafIndex o) = true) ∧
       PhaseAgrees keccak256 os ∧
       (∀ s < n, LoadHolds rd queries (qFold + s)
-        (foldRow (lanesOf sh.base ((os.map (·.leaf)).getD s [])) alphas)) ∧
-      (sh.base = 1 → ∀ o ∈ os, ∃ z < l0Zeros, zeros = gen ^ z ∧
-        o.leaf.take z = List.replicate z 0) := by
+        (foldRow (lanesOf (baseIndex sh.base) sh.folds ((os.map (·.leaf)).getD s [])) alphas)) ∧
+      (sh.base ≠ 1 → ∀ o ∈ os, o.leaf.length = rowLen sh.base sh.folds) ∧
+      (sh.base = 1 → ∀ o ∈ os, ∃ z < zeroLanesCap, zeros = gen ^ z ∧ o.leaf.length = 2 ^ sh.folds - z) := by
   intro os
   have hodd : odd ≤ 1 := by obtain ⟨-, -, -, -, h, -⟩ := hm; exact le_trans h hb
-  obtain ⟨slots, -, hop, hnb, hsl, hz⟩ := level_opened hm hcapL hflagsL hcap hroot hcd
+  obtain ⟨slots, -, hop, hnb, hsl, hw, hz⟩ := level_opened hm hcapL hflagsL hcap hroot hcd
   set opn := toOpening rd cap cd (sh.pd + cd) with hopn
   have hmem : ∀ k < n, ws.getD k default ∈ ws := fun k hk ↦ by
     rw [List.getD_eq_getElem _ _ (by omega)]
@@ -230,10 +230,10 @@ theorem queries_open {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
     exact ⟨_, hmem j hj, by rw [e]⟩
   have hopen : ∀ o ∈ os, o.path.length = sh.pd + cd ∧
       Id.run (Compile.openOneWithHash (m := Id) keccak256 root (sh.pd + cd)
-        (rowLen sh.base sh.folds) o.leafIndex o) = true := fun o ho ↦ by
+        o.leaf.length o.leafIndex o) = true := fun o ho ↦ by
     obtain ⟨w, hw, rfl⟩ := hos o ho
     exact ⟨(hop _ (hcan w hw).1).1, (hop _ (hcan w hw).1).2.2⟩
-  refine ⟨?_, hopen, ?_, fun s hs ↦ ?_, fun hb o ho ↦ ?_⟩
+  refine ⟨?_, hopen, ?_, fun s hs ↦ ?_, fun hb o ho ↦ ?_, fun hb o ho ↦ ?_⟩
   · refine List.ext_getElem (by simp [os, hqs]) fun s h1 h2 ↦ ?_
     obtain ⟨j, hj, e, hp, -⟩ := hat s (by simpa [os] using h1)
     simp only [os, List.getElem_map, List.getElem_range, e]
@@ -276,11 +276,13 @@ theorem queries_open {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
       simp only [os, List.getElem_map, List.getElem_range, e]
       rfl
     have hc := hcan _ (hmem j hj)
-    rw [hleaf]
+    rw [hleaf, ← hal]
     rw [← hc.2.2.2] at hf
     exact hf
-  · obtain ⟨w, hw, rfl⟩ := hos o ho
-    exact hz hb _ (hcan w hw).1
+  · obtain ⟨w', hw', rfl⟩ := hos o ho
+    exact hw hb _ (hcan w' hw').1
+  · obtain ⟨w, hw', rfl⟩ := hos o ho
+    exact hz hb _ (hcan w hw').1
 
 end
 end LeanVM.Guest.B1.Whir

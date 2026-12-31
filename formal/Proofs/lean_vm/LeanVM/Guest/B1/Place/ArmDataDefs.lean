@@ -176,7 +176,7 @@ def lrLoopsA (c : OsCfg) (l : ℕ) : FnId × FnId :=
 def LvFacts (c : OsCfg) (l : ℕ) : Prop :=
   (osPositionsName (osLvA c l), lpLoopA c l, (osLvA c l).depth, (osLvA c l).capDepth) ∈ lpTable ∧
   (osQueriesName c l (osLvA c l), (osLvA c l).queries, lvBase l, (osLvA c l).folds,
-    (osLvA c l).leafCells, (osLvA c l).depth, (osLvA c l).capDepth,
+    (osLvA c l).depth, (osLvA c l).capDepth,
     (if l = c.yrLevel then (osLvA c l).logCols else 0), (if l = c.yrLevel then 1 else 0)) ∈ lqTable ∧
   (l < c.yrLevel → (osResidualName (osLvA c l), (osLvA c l).logCols, (lrLoopsA c l).1, (lrLoopsA c l).2) ∈
     lrTable ∧
@@ -184,16 +184,16 @@ def LvFacts (c : OsCfg) (l : ℕ) : Prop :=
   (osLvA c l).posOff = ((c.levels.take l).map fun lv ↦ lv.squeezes * (192 / lv.depth)).sum ∧
   (osLvA c l).queries ≤ (osLvA c l).squeezes * (192 / (osLvA c l).depth) ∧
   0 < 192 / (osLvA c l).depth ∧ 1 ≤ (osLvA c l).squeezes ∧ (osLvA c l).squeezes ≤ 64 ∧
-  (oqShapeOf (osOqName l (osLvA c l))).oq.pd + (osLvA c l).capDepth = (osLvA c l).depth ∧
-  (osLvA c l).foldsOff + (oqShapeOf (osOqName l (osLvA c l))).oq.folds ≤ c.nFolds ∧
+  (oqShapeOf (osOqName l (osLvA c l))).pd + (osLvA c l).capDepth = (osLvA c l).depth ∧
+  (osLvA c l).foldsOff + (oqShapeOf (osOqName l (osLvA c l))).folds ≤ c.nFolds ∧
   (osLvA c l).logCols ≤ ligColsCap
 
 /-- `LvFacts` by numbers, at the `opening_queries` shape `S`: `LvFacts c l` is it at the shape of
 level `l`'s name (`lvFacts_iff`: the tables' names are their numbers, `Whir/TableKeys`), which
 the kernel finds by its numbers too (`oqShapeOf_osOqName`). -/
-def LvFactsS (S : OqShape) (c : OsCfg) (l : ℕ) : Prop :=
+def LvFactsS (S : Oq) (c : OsCfg) (l : ℕ) : Prop :=
   (lpLoopA c l, (osLvA c l).depth, (osLvA c l).capDepth) ∈ lpTable.map (·.2) ∧
-  ((osLvA c l).queries, lvBase l, (osLvA c l).folds, (osLvA c l).leafCells, (osLvA c l).depth,
+  ((osLvA c l).queries, lvBase l, (osLvA c l).folds, (osLvA c l).depth,
     (osLvA c l).capDepth, (if l = c.yrLevel then (osLvA c l).logCols else 0),
     (if l = c.yrLevel then 1 else 0)) ∈ lqTable.map (·.2) ∧
   (l < c.yrLevel → ((osLvA c l).logCols, (lrLoopsA c l).1, (lrLoopsA c l).2) ∈ lrTable.map (·.2) ∧
@@ -209,11 +209,10 @@ theorem lvFacts_iff (c : OsCfg) (l : ℕ) :
     LvFacts c l ↔ LvFactsS (oqShapeOf (osOqName l (osLvA c l))) c l := by
   unfold LvFacts LvFactsS
   rw [lp_mem, lq_mem, lr_mem]
-  exact Iff.rfl
 
 set_option synthInstance.maxHeartbeats 400000 in
 set_option synthInstance.maxSize 2048 in
-instance (S : OqShape) (c : OsCfg) (l : ℕ) : Decidable (LvFactsS S c l) := by
+instance (S : Oq) (c : OsCfg) (l : ℕ) : Decidable (LvFactsS S c l) := by
   unfold LvFactsS; infer_instance
 
 instance (c : OsCfg) (l : ℕ) : Decidable (LvFacts c l) :=

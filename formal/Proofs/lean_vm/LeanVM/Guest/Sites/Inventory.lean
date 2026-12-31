@@ -170,7 +170,7 @@ def nShapes : ℕ := openingQueriesLoops.length
 def oqRep (sh : ℕ) : OsCall := (osCallsTab.flatten.find? (·.sh == sh)).getD osNone
 
 /-- Shape `sh`'s parameters. -/
-def oqS (sh : ℕ) : Oq := (oqShapeAt sh).oq
+def oqS (sh : ℕ) : Oq := oqShapeAt sh
 
 /-- The longest row and path, in values: rows of at most `64` values, paths of at most `24`
 levels. -/
@@ -237,17 +237,17 @@ def oqLoopRows : Site :=
 def oqLoopSibs : Site := .rows (nShapes * 2) oqSibMax fun d ↦
   natSeq (d / 2) fun sh ↦ ⟨(oqRep sh).loop, (oqQ (oqS sh) (d % 2)).2, oqSibVals⟩
 
-/-- Row `z < 128`, read `j < 32`: the first position's row's cell `j` (`l0Cell`), in the frame of
-`level0_row`'s arm `z` (`l0Row z l0B`). -/
-def l0RowCells : Site := .rows 128 32 fun z ↦ ⟨level0RowFns.getD z 1, 0, (List.range 32).map (l0Cell z l0B)⟩
+/-- Row `z < 128`, read `j < 32`: the first position's row's value `l0B + j`, in the frame of
+`level0_row`'s arm `z` (`l0Row z l0B`, its first `l0N z` cells). -/
+def l0RowCells : Site := .rows 128 32 fun z ↦ ⟨level0RowFns.getD z 1, 0, (List.range 32).map (l0B + ·)⟩
 
 /-- A level-0 iteration's row `q`'s first value in `level0_rows`' frame, at `z` zero lanes. -/
 def l0Base (z q : ℕ) : ℕ := if q = 0 then l0B0 else l0B1 z
 
-/-- Row `2 z + q`, `z < 128`, read `j < 32`: a level-0 iteration's row `q`'s cell `j`, in the
-frame of `level0_rows`' arm `z` (`l0Row z l0B0`, `l0Row z (l0B1 z)`). -/
+/-- Row `2 z + q`, `z < 128`, read `j < 32`: a level-0 iteration's row `q`'s value `j` from its
+first, in the frame of `level0_rows`' arm `z` (`l0Row z l0B0`, `l0Row z (l0B1 z)`). -/
 def l0RowsCells : Site := .rows (128 * 2) 32 fun d ↦
-  natSeq d fun d ↦ ⟨level0RowsFns.getD (d / 2) 1, 0, (List.range 32).map (l0Cell (d / 2) (l0Base (d / 2) (d % 2)))⟩
+  natSeq d fun d ↦ ⟨level0RowsFns.getD (d / 2) 1, 0, (List.range 32).map (l0Base (d / 2) (d % 2) + ·)⟩
 
 /-- **The dispatches fit the sites**: six arguments and three returns each, a shape's
 specialization and loop its representative's, every row and path within the padding. -/

@@ -162,9 +162,9 @@ theorem six_eq {alphas : List E} (h : alphas.length = 6) :
 
 /-- `l0Weights` of six challenges, its two halves at their points. -/
 theorem l0Weights_six {alphas : List E} (h : alphas.length = 6) :
-    l0Weights alphas = l0Half (cellWeight (alphas.getD 0 0)) [alphas.getD 0 0, alphas.getD 1 0, alphas.getD 2 0,
+    l0Weights alphas = l0Half (l0Seed (alphas.getD 0 0)) [alphas.getD 0 0, alphas.getD 1 0, alphas.getD 2 0,
         alphas.getD 3 0, alphas.getD 4 0, alphas.getD 5 0] ++
-      l0Half (cellConjWeight (unconjK (alphas.getD 0 0))) [unconjK (alphas.getD 0 0), unconjK (alphas.getD 1 0),
+      l0Half (l0ConjSeed (unconjK (alphas.getD 0 0))) [unconjK (alphas.getD 0 0), unconjK (alphas.getD 1 0),
         unconjK (alphas.getD 2 0), unconjK (alphas.getD 3 0), unconjK (alphas.getD 4 0),
         unconjK (alphas.getD 5 0)] := by
   conv_lhs => rw [six_eq h]
@@ -172,9 +172,9 @@ theorem l0Weights_six {alphas : List E} (h : alphas.length = 6) :
 
 /-- The weights from their halves. -/
 theorem weightsAt_of_halves {T : E} {alphas : List E} (h : alphas.length = 6)
-    (h0 : ∀ i < 12, LoadHolds rd T (0 + i) ((l0Half (cellWeight (alphas.getD 0 0)) [alphas.getD 0 0,
+    (h0 : ∀ i < 12, LoadHolds rd T (0 + i) ((l0Half (l0Seed (alphas.getD 0 0)) [alphas.getD 0 0,
       alphas.getD 1 0, alphas.getD 2 0, alphas.getD 3 0, alphas.getD 4 0, alphas.getD 5 0]).getD i 0))
-    (h1 : ∀ i < 12, LoadHolds rd T (12 + i) ((l0Half (cellConjWeight (unconjK (alphas.getD 0 0)))
+    (h1 : ∀ i < 12, LoadHolds rd T (12 + i) ((l0Half (l0ConjSeed (unconjK (alphas.getD 0 0)))
       [unconjK (alphas.getD 0 0), unconjK (alphas.getD 1 0), unconjK (alphas.getD 2 0), unconjK (alphas.getD 3 0),
         unconjK (alphas.getD 4 0), unconjK (alphas.getD 5 0)]).getD i 0)) :
     WordsAt rd T (l0Weights alphas) := by
@@ -272,16 +272,16 @@ theorem conjT_complete {v k : ℕ} {c x : E} (hx : σ (.n v) = x)
 
 /-- The values of the two halves' factors, from `98`, at the first challenge `α` and its conjugate `β`. -/
 def l0SeedVals (α β : E) : List E :=
-  [word 1 1, word 0 0 1, word 0 0 1 * α, word 1 1 + word 0 0 1 * α, word 1 1 1, word 1 1, word 1 1 * β,
-    word 1 1 1 + word 1 1 * β]
+  [word 1 1 1, word 0 0 1, word 0 0 1 * α, word 1 1 1 + word 0 0 1 * α, word 0 0 1, word 1 1, word 1 1 * β,
+    word 0 0 1 + word 1 1 * β]
 
 /-- The values `l0TabA` takes, from `8`, at the honest challenges `al`. -/
 def l0TabVals (al : List E) : List E :=
   let a := fun i ↦ al.getD i 0
   let b := fun i ↦ unconjK (al.getD i 0)
   (List.range 6).map a ++ ((List.range 6).flatMap (fun i ↦ conjVals (a i) (word 0 1 1)) ++
-    (l0SeedVals (a 0) (b 0) ++ (l0HalfVals (cellWeight (a 0)) (a 1) (a 2) (a 3) (a 4) (a 5) ++
-      l0HalfVals (cellConjWeight (b 0)) (b 1) (b 2) (b 3) (b 4) (b 5))))
+    (l0SeedVals (a 0) (b 0) ++ (l0HalfVals (l0Seed (a 0)) (a 1) (a 2) (a 3) (a 4) (a 5) ++
+      l0HalfVals (l0ConjSeed (b 0)) (b 1) (b 2) (b 3) (b 4) (b 5))))
 
 /-- Entry `j` of block `i` of `n` blocks of `m` entries. -/
 theorem getD_flatMap_blocks {f : ℕ → List E} {m : ℕ} (hf : ∀ i, (f i).length = m) :
@@ -322,9 +322,9 @@ theorem l0TabA_complete {al : List E} (hal : al.length = 6) (hR : ReadsAt rd (σ
   -- the values from `14`, past the challenges
   have hv' : ∀ j < 132, σ (.n (14 + j)) = ((List.range 6).flatMap (fun i ↦ conjVals (al.getD i 0) (word 0 1 1)) ++
       (l0SeedVals (al.getD 0 0) (unconjK (al.getD 0 0)) ++
-        (l0HalfVals (cellWeight (al.getD 0 0)) (al.getD 1 0) (al.getD 2 0) (al.getD 3 0) (al.getD 4 0)
+        (l0HalfVals (l0Seed (al.getD 0 0)) (al.getD 1 0) (al.getD 2 0) (al.getD 3 0) (al.getD 4 0)
             (al.getD 5 0) ++
-          l0HalfVals (cellConjWeight (unconjK (al.getD 0 0))) (unconjK (al.getD 1 0)) (unconjK (al.getD 2 0))
+          l0HalfVals (l0ConjSeed (unconjK (al.getD 0 0))) (unconjK (al.getD 1 0)) (unconjK (al.getD 2 0))
             (unconjK (al.getD 3 0)) (unconjK (al.getD 4 0)) (unconjK (al.getD 5 0))))).getD j 0 := fun j hj ↦ by
     rw [show 14 + j = 8 + (6 + j) by ring, hv _ (by omega), l0TabVals,
       List.getD_append_right _ _ _ _ (by simp), List.length_map, List.length_range, Nat.add_sub_cancel_left]
@@ -342,13 +342,13 @@ theorem l0TabA_complete {al : List E} (hal : al.length = 6) (hR : ReadsAt rd (σ
   have hSd : ∀ j < 8, σ (.n (98 + j)) = (l0SeedVals (al.getD 0 0) (unconjK (al.getD 0 0))).getD j 0 := fun j hj ↦ by
     rw [show 98 + j = 14 + (84 + j) by ring, hv' _ (by omega), List.getD_append_right _ _ _ _ (by rw [hJl]; omega),
       hJl, Nat.add_sub_cancel_left, List.getD_append _ _ _ _ (by rw [l0SeedVals_length]; exact hj)]
-  have hU : ∀ j < 20, σ (.n (106 + j)) = (l0HalfVals (cellWeight (al.getD 0 0)) (al.getD 1 0) (al.getD 2 0)
+  have hU : ∀ j < 20, σ (.n (106 + j)) = (l0HalfVals (l0Seed (al.getD 0 0)) (al.getD 1 0) (al.getD 2 0)
       (al.getD 3 0) (al.getD 4 0) (al.getD 5 0)).getD j 0 := fun j hj ↦ by
     rw [show 106 + j = 14 + (84 + (8 + j)) by ring, hv' _ (by omega),
       List.getD_append_right _ _ _ _ (by rw [hJl]; omega), hJl, Nat.add_sub_cancel_left,
       List.getD_append_right _ _ _ _ (by rw [l0SeedVals_length]; omega), l0SeedVals_length, Nat.add_sub_cancel_left,
       List.getD_append _ _ _ _ (by rw [l0HalfVals_length]; exact hj)]
-  have hV : ∀ j < 20, σ (.n (126 + j)) = (l0HalfVals (cellConjWeight (unconjK (al.getD 0 0)))
+  have hV : ∀ j < 20, σ (.n (126 + j)) = (l0HalfVals (l0ConjSeed (unconjK (al.getD 0 0)))
       (unconjK (al.getD 1 0)) (unconjK (al.getD 2 0)) (unconjK (al.getD 3 0)) (unconjK (al.getD 4 0))
       (unconjK (al.getD 5 0))).getD j 0 := fun j hj ↦ by
     rw [show 126 + j = 14 + (84 + (8 + (20 + j))) by ring, hv' _ (by omega),

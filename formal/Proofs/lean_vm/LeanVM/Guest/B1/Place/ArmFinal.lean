@@ -65,11 +65,11 @@ open LeanVM.Protocol.Verifier hiding Layout
 /-- **`LqAtEP` gives `LqAtOP` within every bound of `lqNB`**, its `opening_queries` of its base, a loop's last
 call within its frame. -/
 theorem lqAtOP_of_EP {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {name : FnId}
-    {q base folds leaf d cd mu fin : ℕ}
-    (hE : LqAtEP fs cert κ name q base folds leaf d cd mu fin)
-    (hbase : (lqOqS base folds leaf d cd).base = base) {B : ℕ}
-    (hB : lqNB fs name q base folds leaf d cd mu fin ≤ B) :
-    LqAtOP fs cert κ name q base folds leaf d cd mu fin (some B) := by
+    {q base folds d cd mu fin : ℕ}
+    (hE : LqAtEP fs cert κ name q base folds d cd mu fin)
+    (hbase : (lqOqS base folds d cd).base = base) {B : ℕ}
+    (hB : lqNB fs name q base folds d cd mu fin ≤ B) :
+    LqAtOP fs cert κ name q base folds d cd mu fin (some B) := by
   intro Lin lam ealphas ehs equeries etabs alphas hsv eb pq mk fd slot tie qs rows sibs capW flW r0 r1 z
     zeros hrl hz hst hcaps hreg hmem
   exact (hE Lin lam ealphas ehs equeries etabs alphas hsv eb pq mk fd slot tie qs rows sibs capW flW r0 r1 z
@@ -82,8 +82,8 @@ frame. -/
 theorem level_queries_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} (hκ : 11 ≤ κ)
     (hfit : Lift.RunsFit fs cert) (hinj : RunsInj cert) :
     ∀ e ∈ lqTable, ∀ B,
-      lqNB fs e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2 ≤ B →
-      LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2 (some B) :=
+      lqNB fs e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2 ≤ B →
+      LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2 (some B) :=
   fun e he _ hB ↦ lqAtOP_of_EP (level_queries_completeAtEP fs cert hκ
     (opening_queries_completeAtEP fs cert hfit hinj) e he) (lqTable_facts e he).2.1 hB
 
@@ -341,8 +341,8 @@ def HelperBounds (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) : Pr
     TotalLeOn coreProgram fs e.1 (fun a ↦ a.getD 4 0 = ofK (addressOfIndex S)) (fun _ ↦ B) →
     LpAtOE fs cert κ e.1 e.2.1 S e.2.2.1 e.2.2.2 (some B)) ∧
   (∀ e ∈ lqTable, ∀ B,
-    lqNB fs e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2 ≤ B →
-    LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2 (some B)) ∧
+    lqNB fs e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2 ≤ B →
+    LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2 (some B)) ∧
   (∀ e ∈ lrTable, ∀ q, resBatch ≤ q → q ≤ 2 ^ 20 → ∀ B,
     TotalLeOn coreProgram fs e.1 (fun a ↦ a.getD 3 0 = ofK (addressOfIndex (q / resBatch)) ∧
       a.getD 4 0 = ofK (addressOfIndex (q % resBatch))) (fun _ ↦ B) →
@@ -474,7 +474,7 @@ theorem open_stacked_completeAtOT_of (hLS : level_residual_slow_completeAt_Spec)
     · simp only [osArgsOk, hmem, ↓reduceIte]
       exact ⟨ri, by unfold ligNRates; omega, l, hlen ▸ hl, by rw [hrow l hl], by rw [← hrow l hl]; exact ha⟩
   have hlq : ∀ e ∈ lqTable, e.1 ∈ osCalleeNames (osCfgR m ri) →
-      LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2 (some (Bk e.1)) :=
+      LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2 (some (Bk e.1)) :=
     fun e he _ ↦ hHB.2.1 e he _ (hleafQ e he)
   have hlr : ∀ j < (osCfgR m ri).yrLevel, osResidualName (osLvA (osCfgR m ri) j) ∈ osCalleeNames (osCfgR m ri) →
       LrAtOq fs cert κ (osResidualName (osLvA (osCfgR m ri) j))

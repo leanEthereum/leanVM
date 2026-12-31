@@ -210,7 +210,7 @@ def squeezePointFromS : SpecTab := spec% «squeeze_point_from»
 /-- `decode_query_windows__L{d}_L{cd}`. -/
 def decodeQueryWindowsS : SpecTab := spec% «decode_query_windows»
 
-/-- `opening_queries__L{base}_L{folds}_L{leaf}_L{pd}`. -/
+/-- `opening_queries__L{base}_L{folds}_L{pd}`. -/
 def openingQueriesS : SpecTab := spec% «opening_queries»
 
 /-- `final_folds__L{mu}_L{nhs}_L{hbits}`. -/
@@ -276,7 +276,7 @@ def dqwName (d cd : ℕ) : FnId := specId decodeQueryWindowsS [d, cd]
 
 /-- `opening_queries`' specialization: a level's base (`1` at level 0), folds, leaf cells and path
 depth below the cap. -/
-def oqName (base folds leaf pd : ℕ) : FnId := specId openingQueriesS [base, folds, leaf, pd]
+def oqName (base folds pd : ℕ) : FnId := specId openingQueriesS [base, folds, pd]
 
 /-- `final_folds`' specialization: the final level's message log. -/
 def finalFoldsName (mu : ℕ) : FnId := specId finalFoldsS [mu]

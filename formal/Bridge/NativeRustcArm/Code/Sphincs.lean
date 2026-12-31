@@ -3,8 +3,8 @@ module
 public import Bridge.NativeRustcArm.Code.Common.Memcpy
 public import Bridge.NativeRustcArm.Code.Common.Memset
 public import Bridge.NativeRustcArm.Code.Sphincs.SphincsVerify
-public import Bridge.NativeRustcArm.Code.Common.KeccakF
 public import Bridge.NativeRustcArm.Code.Common.Hash
+public import Bridge.NativeRustcArm.Code.Common.KeccakF
 public import Bridge.NativeRustcArm.Code.Common.Update
 public import Bridge.NativeRustcArm.Code.Common.Finalize
 public import Bridge.NativeRustcArm.Code.Sphincs.WotsLeaf

@@ -19,11 +19,19 @@ def slots : List (Nat × Reg64) := [(0, .rbx)]
 abbrev entryS : SState := frameS 8
 abbrev bodyS : SState := init [16] [(.rsp, .ptr 0 0)]
 
-/-- One reversed base-field row word and its destination lane. -/
-def revS : SState := init [16, 8, 24] [(.rsp, .ptr 0 0), (.rax, .ptr 1 8), (.rdi, .ptr 2 0)]
+/-- Level `0`'s two-word turn: the row's words `rax` and `rax + 1`, two lanes at `r8 - 40`. -/
+def loopS : SState := init [16, 16, 48] [(.rsp, .ptr 0 0)] [] []
+  [(.bin .add .W64 (.reg .rsi) (.bin .mul .W64 (.reg .rax) (.lit 8)), 1, 0), (.reg .r8, 2, 40)]
 
-/-- Four reversed base-field row words and their destination lanes. -/
-def quadS : SState := init [16, 32, 96] [(.rsp, .ptr 0 0), (.rax, .ptr 1 0), (.rdi, .ptr 2 0)]
+/-- Level `0`'s last word of an odd row and its lane. -/
+def oneS : SState := init [16, 8, 24] [(.rsp, .ptr 0 0)] [] []
+  [(.bin .add .W64 (.reg .rsi) (.bin .mul .W64 (.reg .rax) (.lit 8)), 1, 0),
+    (.bin .add .W64 (.reg .rcx) (.bin .mul .W64
+      (.bin .add .W64 (.reg .rax) (.bin .mul .W64 (.reg .rax) (.lit 2))) (.lit 8)), 2, 0)]
+
+/-- One zero lane, at byte `rax` of the lanes. -/
+def zeroS : SState := init [16, 24] [(.rsp, .ptr 0 0)] [] []
+  [(.bin .add .W64 (.reg .rcx) (.reg .rax), 1, 0)]
 
 /-- Two consecutive extension lanes, relative to the pointers used by the unrolled loop. -/
 def pairS : SState := init [16, 48, 48] [(.rsp, .ptr 0 0)] [] []
@@ -47,26 +55,27 @@ sym_block run_b3 := exec b3 bodyS
 sym_block run_b4 := exec b4 bodyS
 sym_block run_b5 := exec b5 bodyS
 sym_block run_b6 := exec b6 bodyS
-sym_block run_b7 := exec b7 revS
-sym_block run_b8 := exec b8 bodyS
+sym_block run_b7 := exec b7 bodyS
+sym_block run_b8 := exec b8 pairS
 sym_block run_b9 := exec b9 bodyS
-sym_block run_b10 := exec b10 bodyS
-sym_block run_b11 := exec b11 pairS
-sym_block run_b12 := exec b12 bodyS
-sym_block run_b13 := exec b13 tailS
-sym_block run_b14 := exec b14 bodyS
+sym_block run_b10 := exec b10 tailS
+sym_block run_b11 := exec b11 bodyS
+sym_block run_b12 := exec b12 loopS
+sym_block run_b13 := exec b13 bodyS
+sym_block run_b14 := exec b14 oneS
 sym_block run_b15 := exec b15 bodyS
 sym_block run_b16 := exec b16 bodyS
 sym_block run_b17 := exec b17 bodyS
-sym_block run_b18 := exec b18 quadS
+sym_block run_b18 := exec b18 zeroS
 sym_block run_b19 := exec b19 bodyS
-sym_block run_b20 := exec b20 bodyS
 
 public theorem pro_b0 : ProOk 8 0 slots (after b0 entryS) = true := by decide +kernel
 public theorem pro_writes : ∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 8 := by decide +kernel
 
 public theorem mid_b1 : MidOk 8 0 slots (after b1 bodyS) = true ∧
     (after b1 bodyS).mem = [] := by decide +kernel
+public theorem mid_b2 : MidOk 8 0 slots (after b2 bodyS) = true ∧
+    (after b2 bodyS).mem = [] := by decide +kernel
 public theorem mid_b3 : MidOk 8 0 slots (after b3 bodyS) = true ∧
     (after b3 bodyS).mem = [] := by decide +kernel
 public theorem mid_b4 : MidOk 8 0 slots (after b4 bodyS) = true ∧
@@ -75,56 +84,60 @@ public theorem mid_b5 : MidOk 8 0 slots (after b5 bodyS) = true ∧
     (after b5 bodyS).mem = [] := by decide +kernel
 public theorem mid_b6 : MidOk 8 0 slots (after b6 bodyS) = true ∧
     (after b6 bodyS).mem = [] := by decide +kernel
-public theorem mid_b8 : MidOk 8 0 slots (after b8 bodyS) = true ∧
-    (after b8 bodyS).mem = [] := by decide +kernel
-public theorem mid_b10 : MidOk 8 0 slots (after b10 bodyS) = true ∧
-    (after b10 bodyS).mem = [] := by decide +kernel
-public theorem mid_b12 : MidOk 8 0 slots (after b12 bodyS) = true ∧
-    (after b12 bodyS).mem = [] := by decide +kernel
-public theorem mid_b16 : MidOk 8 0 slots (after b16 bodyS) = true ∧
-    (after b16 bodyS).mem = [] := by decide +kernel
+public theorem mid_b7 : MidOk 8 0 slots (after b7 bodyS) = true ∧
+    (after b7 bodyS).mem = [] := by decide +kernel
+public theorem mid_b9 : MidOk 8 0 slots (after b9 bodyS) = true ∧
+    (after b9 bodyS).mem = [] := by decide +kernel
+public theorem mid_b11 : MidOk 8 0 slots (after b11 bodyS) = true ∧
+    (after b11 bodyS).mem = [] := by decide +kernel
+public theorem mid_b13 : MidOk 8 0 slots (after b13 bodyS) = true ∧
+    (after b13 bodyS).mem = [] := by decide +kernel
+public theorem mid_b15 : MidOk 8 0 slots (after b15 bodyS) = true ∧
+    (after b15 bodyS).mem = [] := by decide +kernel
 public theorem mid_b17 : MidOk 8 0 slots (after b17 bodyS) = true ∧
     (after b17 bodyS).mem = [] := by decide +kernel
-public theorem mid_b19 : MidOk 8 0 slots (after b19 bodyS) = true ∧
-    (after b19 bodyS).mem = [] := by decide +kernel
-public theorem mid_b2 : MidOk 8 0 slots (after b2 bodyS) = true ∧
-    (after b2 bodyS).mem = [] := by decide +kernel
 
-public theorem epi_b9 : EpiOk 8 slots (after b9 bodyS) = true ∧
-    (after b9 bodyS).mem = [] := by decide +kernel
-public theorem epi_b14 : EpiOk 8 slots (after b14 bodyS) = true ∧
-    (after b14 bodyS).mem = [] := by decide +kernel
-public theorem epi_b15 : EpiOk 8 slots (after b15 bodyS) = true ∧
-    (after b15 bodyS).mem = [] := by decide +kernel
-public theorem epi_b20 : EpiOk 8 slots (after b20 bodyS) = true ∧
-    (after b20 bodyS).mem = [] := by decide +kernel
+public theorem epi_b16 : EpiOk 8 slots (after b16 bodyS) = true ∧
+    (after b16 bodyS).mem = [] := by decide +kernel
+public theorem epi_b19 : EpiOk 8 slots (after b19 bodyS) = true ∧
+    (after b19 bodyS).mem = [] := by decide +kernel
 
 @[expose] public section
 
 /-- The window stores the successive triples unchanged. -/
 def copyVal (j t : Nat) : Sym := .load 1 (24 * j + 8 * t) 8
 
-/-- The window stores the reversed words in limb zero, zero elsewhere. -/
-def revVal (n j t : Nat) : Sym := if t = 0 then .load 1 (8 * (n - 1 - j)) 8 else .lit 0
+/-- The window stores the row's words in limb zero, zero elsewhere. -/
+def wordVal (j t : Nat) : Sym := if t = 0 then .load 1 (8 * j) 8 else .lit 0
 
-/-- One write certificate per lane and limb, and no writes outside the window. -/
-def WindowOk (S : SState) (n : Nat) (val : Nat → Nat → Sym) : Prop :=
-  MidOk 8 0 slots S = true ∧ (∀ w ∈ S.mem, w.r = 2 ∧ w.off + w.n ≤ 24 * n) ∧
-    ∀ j < n, ∀ t < 3, ∀ i < 8, findWrite 2 (24 * j + 8 * t + i) S.mem = some (val j t, i)
+/-- Zero lanes. -/
+def zeroVal (_ _ : Nat) : Sym := .lit 0
+
+/-- One write certificate per lane and limb of region `r`, and no writes outside the window. -/
+def WriteOk (r : Nat) (S : SState) (n : Nat) (val : Nat → Nat → Sym) : Prop :=
+  (∀ w ∈ S.mem, w.r = r ∧ w.off + w.n ≤ 24 * n) ∧
+    ∀ j < n, ∀ t < 3, ∀ i < 8, findWrite r (24 * j + 8 * t + i) S.mem = some (val j t, i)
+
+/-- A window's writes by a block that keeps the frame. -/
+def WindowOk (r : Nat) (S : SState) (n : Nat) (val : Nat → Nat → Sym) : Prop :=
+  MidOk 8 0 slots S = true ∧ WriteOk r S n val
 
 end
 
-public theorem win_b7 : WindowOk (after b7 revS) 1 (revVal 1) := by
-  unfold WindowOk
+public theorem win_b8 : WindowOk 2 (after b8 pairS) 2 copyVal := by
+  unfold WindowOk WriteOk
   decide +kernel
-public theorem win_b11 : WindowOk (after b11 pairS) 2 copyVal := by
-  unfold WindowOk
+public theorem tail_b10 : EpiOk 8 slots (after b10 tailS) = true ∧ WriteOk 2 (after b10 tailS) 1 copyVal := by
+  unfold WriteOk
   decide +kernel
-public theorem win_b13 : WindowOk (after b13 tailS) 1 copyVal := by
-  unfold WindowOk
+public theorem win_b12 : WindowOk 2 (after b12 loopS) 2 wordVal := by
+  unfold WindowOk WriteOk
   decide +kernel
-public theorem win_b18 : WindowOk (after b18 quadS) 4 (revVal 4) := by
-  unfold WindowOk
+public theorem win_b14 : WindowOk 2 (after b14 oneS) 1 wordVal := by
+  unfold WindowOk WriteOk
+  decide +kernel
+public theorem win_b18 : WindowOk 1 (after b18 zeroS) 1 zeroVal := by
+  unfold WindowOk WriteOk
   decide +kernel
 
 end NativeRustcVmX64.Whir.LanesOf

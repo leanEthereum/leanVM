@@ -274,7 +274,7 @@ def helpers(idx):
 # The helpers' tables
 
 Each function is its index (`FnId`). `lpTable` (`level_positions`: index, loop, depth, cap depth), `lqTable`
-(`level_queries`: index, queries, base, folds, leaf cells, depth, cap depth, the final level's
+(`level_queries`: index, queries, base, folds, depth, cap depth, the final level's
 message log, and whether final), `lrTable` (`level_residual`: index, columns, its two loops), `lrsTable`
 (`level_residual_slow`: index, prefix, tail rounds, vanishing offset, its
 `level_residual_sum`, that one's two loops, their `residual_query_slow`), `rqsTable` (`residual_query_slow`: index, prefix, tail rounds, vanishing
@@ -287,7 +287,7 @@ def lpTable : List (FnId × FnId × ℕ × ℕ) := [
 {lpT}]
 
 /-- The `lqTable` table. -/
-def lqTable : List (FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ) := [
+def lqTable : List (FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ) := [
 {lqT}]
 
 /-- The `lrTable` table. -/
@@ -327,8 +327,7 @@ theorem lpTable_ok : ∀ e ∈ lpTable, FnIs e.1 (osParams 5) (lpBody e.2.2.1 e.
 
 set_option maxRecDepth 100000 in
 theorem lqTable_ok : ∀ e ∈ lqTable, FnIs e.1 (osParams 6)
-    (lqBody e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1
-      e.2.2.2.2.2.2.2.2) :={lqOk}
+    (lqBody e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2) :={lqOk}
 
 set_option maxRecDepth 100000 in
 theorem lrTable_ok : ∀ e ∈ lrTable, FnIs e.1 (osParams 5) (lrBody e.2.2.1 e.2.2.2) ∧

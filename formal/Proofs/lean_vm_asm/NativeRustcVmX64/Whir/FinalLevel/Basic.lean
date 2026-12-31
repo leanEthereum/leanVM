@@ -21,7 +21,7 @@ abbrev mA (m : MachineData) : BitVec 64 := off (pA m) merkleOff
 abbrev mu (m : MachineData) : Nat := (reg m .r9).toNat
 abbrev laneFolds (m : MachineData) : Nat := (stackArg m 0).toNat
 abbrev alphaStart (m : MachineData) : Nat := (reg m .r8).toNat
-abbrev fa (m : MachineData) : BitVec 64 := stackBelow m 2336
+abbrev fa (m : MachineData) : BitVec 64 := stackBelow m 2320
 abbrev loc (m : MachineData) (j : Nat) : BitVec 64 := off (fa m) j
 
 def outs (m : MachineData) (q : BitVec 64) : Prop :=
@@ -32,7 +32,7 @@ abbrev Sm (m d : MachineData) : Prop :=
     NativeRustcVm.InRange (stackBelow m finalLevelStack) finalLevelStack q ∨ outs m q)
 
 structure Fr (m : MachineData) (o : Nat) (d : MachineData) : Prop where
-  frame : Frame m 2336 slots o d
+  frame : Frame m 2320 slots o d
   same : Sm m d
 
 abbrev runF (level : Whir.Level) (b : BasisW) (w : WhirStateW) (alphas : Array EW)
@@ -40,20 +40,20 @@ abbrev runF (level : Whir.Level) (b : BasisW) (w : WhirStateW) (alphas : Array E
   (finalLevelM (reg m .rsi).toNat level (mu m) (laneFolds m) b w alphas).run s
 
 structure Geo (sp t p aw al rc : Nat) : Prop where
-  hN : 5328 ≤ sp
+  hN : 5312 ≤ sp
   hA : sp + 32 ≤ 2 ^ 64
-  tW : t + 784 ≤ 2 ^ 64
+  tW : t + 728 ≤ 2 ^ 64
   pW : p + 37824 ≤ 2 ^ 64
   aW : aw + al ≤ 2 ^ 64
   rW : rc + 192 ≤ 2 ^ 64
-  tS : t + 784 ≤ sp - 5328 ∨ sp + 32 ≤ t
-  pS : p + 37824 ≤ sp - 5328 ∨ sp + 32 ≤ p
-  aS : aw + al ≤ sp - 5328 ∨ sp + 8 ≤ aw
-  rS : rc + 192 ≤ sp - 5328 ∨ sp + 8 ≤ rc
-  pT : p + 37824 ≤ t ∨ t + 784 ≤ p
+  tS : t + 728 ≤ sp - 5312 ∨ sp + 32 ≤ t
+  pS : p + 37824 ≤ sp - 5312 ∨ sp + 32 ≤ p
+  aS : aw + al ≤ sp - 5312 ∨ sp + 8 ≤ aw
+  rS : rc + 192 ≤ sp - 5312 ∨ sp + 8 ≤ rc
+  pT : p + 37824 ≤ t ∨ t + 728 ≤ p
   pA : p + 37824 ≤ aw ∨ aw + al ≤ p
-  tA : t + 784 ≤ aw ∨ aw + al ≤ t
-  tR : t + 784 ≤ rc ∨ rc + 192 ≤ t
+  tA : t + 728 ≤ aw ∨ aw + al ≤ t
+  tR : t + 728 ≤ rc ∨ rc + 192 ≤ t
   pR : p + 37824 ≤ rc ∨ rc + 192 ≤ p
 
 section
@@ -101,13 +101,13 @@ structure Queried (a : NativeRustcVm.Region) (m d : MachineData) (w : WhirStateW
     (folded : Array EW) (qs : Array UInt64) (t : TState) : Prop where
   fr : Fr m 8 d
   whir : WhirAt d.dmem (pA m) w
-  index : NativeRustcVm.WordAt d.dmem (loc m 32) (UInt64.ofBitVec (reg m .rsi))
+  index : NativeRustcVm.WordAt d.dmem (loc m 24) (UInt64.ofBitVec (reg m .rsi))
   transcriptReg : reg d .r12 = tA m
   residual : reg d .rbx = reg m .r9
   start : reg d .rbp = reg m .r8
   len : (reg d .r15).toNat = 2 ^ mu m
   foldSize : folded.size = 2 ^ mu m
-  foldAt : NativeRustcVm.EWsAt d.dmem (loc m 984) folded.toList
+  foldAt : NativeRustcVm.EWsAt d.dmem (loc m 968) folded.toList
   queries : BufWordsAt d.dmem (qA m) queryCap qs.toList
   ts : TStateAt d.dmem (tA m) a t
   oo : OpenOk a t
@@ -120,10 +120,10 @@ structure RowsChecked (a : NativeRustcVm.Region) (m d : MachineData) (w : WhirSt
   workReg : reg d .rsi = pA m
   transcriptReg : reg d .r12 = tA m
   residual : reg d .rbx = reg m .r9
-  len : NativeRustcVm.WordAt d.dmem (loc m 80) (2 ^ mu m).toUInt64
-  base : NativeRustcVm.WordAt d.dmem (loc m 128) (UInt64.ofBitVec (off (pA m) 32))
+  len : NativeRustcVm.WordAt d.dmem (loc m 72) (2 ^ mu m).toUInt64
+  base : NativeRustcVm.WordAt d.dmem (loc m 120) (UInt64.ofBitVec (off (pA m) 32))
   foldSize : folded.size = 2 ^ mu m
-  foldAt : NativeRustcVm.EWsAt d.dmem (loc m 984) folded.toList
+  foldAt : NativeRustcVm.EWsAt d.dmem (loc m 968) folded.toList
   ts : TStateAt d.dmem (tA m) a t
 
 /-- At the successful end of sumcheck: the tail occupies the newly appended α slots. -/
@@ -135,15 +135,15 @@ structure TailDone (a : NativeRustcVm.Region) (m d : MachineData) (w : WhirState
   glued : ∀ i (hi : i < w.glued.size),
     GluedAt d.dmem (off (pA m) (gluedOff + 8 + gluedBytes * i)) w.glued[i]
   gluedLe : w.glued.size ≤ gluedCap
-  outcome : OptEWAt d.dmem (loc m 208) (some claim)
+  outcome : OptEWAt d.dmem (loc m 192) (some claim)
   tailSize : tail.size = mu m
   tailPtr : reg d .r15 = off (pA m) (32 + 24 * w.alphas.size)
   pointLen : (reg d .rbp).toNat = w.alphas.size + mu m
   residual : reg d .rbx = reg m .r9
-  len : NativeRustcVm.WordAt d.dmem (loc m 80) (2 ^ mu m).toUInt64
-  base : NativeRustcVm.WordAt d.dmem (loc m 128) (UInt64.ofBitVec (off (pA m) 32))
+  len : NativeRustcVm.WordAt d.dmem (loc m 72) (2 ^ mu m).toUInt64
+  base : NativeRustcVm.WordAt d.dmem (loc m 120) (UInt64.ofBitVec (off (pA m) 32))
   foldSize : folded.size = 2 ^ mu m
-  foldAt : NativeRustcVm.EWsAt d.dmem (loc m 984) folded.toList
+  foldAt : NativeRustcVm.EWsAt d.dmem (loc m 968) folded.toList
   ts : TStateAt d.dmem (tA m) a t
 
 /-- The unrotated tail and the weight computed using the once-rotated basis point. -/
@@ -152,24 +152,24 @@ structure TerminalInputs (a : NativeRustcVm.Region) (m d : MachineData) (w : Whi
   fr : Fr m 8 d
   tailAt : NativeRustcVm.EWsAt d.dmem (off (pA m) (32 + 24 * w.alphas.size)) tail.toList
   tailSize : tail.size = mu m
-  tailPtr : NativeRustcVm.WordAt d.dmem (loc m 40)
+  tailPtr : NativeRustcVm.WordAt d.dmem (loc m 32)
     (UInt64.ofBitVec (off (pA m) (32 + 24 * w.alphas.size)))
   residual : reg d .rbx = reg m .r9
-  len : NativeRustcVm.WordAt d.dmem (loc m 80) (2 ^ mu m).toUInt64
+  len : NativeRustcVm.WordAt d.dmem (loc m 72) (2 ^ mu m).toUInt64
   foldSize : folded.size = 2 ^ mu m
-  foldAt : NativeRustcVm.EWsAt d.dmem (loc m 984) folded.toList
-  claim0 : NativeRustcVm.WordAt d.dmem (loc m 32) claim.c0
-  claim1 : NativeRustcVm.WordAt d.dmem (loc m 120) claim.c1
-  claim2 : NativeRustcVm.WordAt d.dmem (loc m 112) claim.c2
-  weight0 : NativeRustcVm.WordAt d.dmem (loc m 24) weight.c0
-  weight1 : NativeRustcVm.WordAt d.dmem (loc m 96) weight.c1
-  weight2 : NativeRustcVm.WordAt d.dmem (loc m 104) weight.c2
+  foldAt : NativeRustcVm.EWsAt d.dmem (loc m 968) folded.toList
+  claim0 : NativeRustcVm.WordAt d.dmem (loc m 24) claim.c0
+  claim1 : NativeRustcVm.WordAt d.dmem (loc m 112) claim.c1
+  claim2 : NativeRustcVm.WordAt d.dmem (loc m 104) claim.c2
+  weight0 : NativeRustcVm.WordAt d.dmem (loc m 16) weight.c0
+  weight1 : NativeRustcVm.WordAt d.dmem (loc m 88) weight.c1
+  weight2 : NativeRustcVm.WordAt d.dmem (loc m 96) weight.c2
   ts : TStateAt d.dmem (tA m) a t
 
-theorem stack_eq : finalLevelStack = 5328 := by decide
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 2336 := by decide
+theorem stack_eq : finalLevelStack = 5312 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 2320 := by decide
 theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
-theorem slots_ge : ∀ p ∈ slots, 2288 ≤ p.1 := by decide
+theorem slots_ge : ∀ p ∈ slots, 2272 ≤ p.1 := by decide
 
 section
 variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba : BasisAddrs}

@@ -4,7 +4,7 @@ public import NativeRustcVmArm.Spec.Whir
 public import NativeVm.Math.Roots
 import NativeVm.Equiv.Transcript
 
-/-! How the transcript's known row-width bound survives reading a commitment. -/
+/-! How the transcript's known leaf-width bound survives reading a commitment. -/
 
 namespace NativeRustcVmArm.Whir
 
@@ -18,10 +18,10 @@ theorem OpenOk.keep {α : Type} {a : NativeRustcVm.Region} {m : VM α}
     (ho : OpenOk a s) : OpenOk a s' :=
   ⟨by rw [h.keeps _ _ _ hr]; exact ho.1, ho.2⟩
 
-/-- A commitment read appends only the new root, whose row width must also fit. -/
-theorem readCommitment_open {a : NativeRustcVm.Region} {h wd row : Nat} {s s' : TState}
+/-- A commitment read appends only the new root, whose leaf width must also fit. -/
+theorem readCommitment_open {a : NativeRustcVm.Region} {h wd : Nat} {s s' : TState}
     (hw : wd ≤ maxLeafWords)
-    (hr : (readCommitment h wd row).run s = some ((), s')) (ho : OpenOk a s) : OpenOk a s' := by
+    (hr : (readCommitment h wd).run s = some ((), s')) (ho : OpenOk a s) : OpenOk a s' := by
   rw [NativeVm.Equiv.readCommitment_run] at hr
   rcases hd : readDigest.run s with _ | ⟨d, t⟩ <;> rw [hd] at hr
   · cases hr

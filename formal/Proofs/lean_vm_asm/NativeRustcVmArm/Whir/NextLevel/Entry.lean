@@ -18,11 +18,11 @@ open NativeRustcVmArm.Ring NativeRustcVm.Whir LeanVM.Parameters NativeRustcVmArm
 
 abbrev height (m0 : MachineData) : Nat := mu m0 - m0.regs.X4.toNat + m0.regs.X5.toNat
 abbrev width (m0 : MachineData) : Nat := 3 * 2 ^ m0.regs.X4.toNat
-abbrev commitment (m0 : MachineData) : VM Unit := readCommitment (height m0) (width m0) (width m0)
+abbrev commitment (m0 : MachineData) : VM Unit := readCommitment (height m0) (width m0)
 
 /-- The prologue's live values for the transcript prefix. -/
 structure Regs (m0 st : MachineData) : Prop where
-  x19 : st.regs.X19 = m0.regs.X1
+  x19 : st.regs.X20 = m0.regs.X1
   x21 : st.regs.X21 = m0.regs.X6
   x22 : st.regs.X22 = m0.regs.X0
   x23 : st.regs.X23 = m0.regs.X3
@@ -36,7 +36,7 @@ public section
 theorem Regs.of_cs {m0 st st' : MachineData} (h : Regs m0 st)
     (hcs : ∀ r, calleeSaved r = true → st'.regs.getXReg r = st.regs.getXReg r) :
     Regs m0 st' :=
-  ⟨(hcs .X19 rfl).trans h.x19, (hcs .X21 rfl).trans h.x21, (hcs .X22 rfl).trans h.x22,
+  ⟨(hcs .X20 rfl).trans h.x19, (hcs .X21 rfl).trans h.x21, (hcs .X22 rfl).trans h.x22,
     (hcs .X23 rfl).trans h.x23, (hcs .X24 rfl).trans h.x24, (hcs .X25 rfl).trans h.x25⟩
 
 private theorem height_toNat (x4 x5 x7 : BitVec 64) (h7 : x7.toNat ≤ 32) (h5 : x5.toNat < 64) :
@@ -82,18 +82,18 @@ theorem entry (hp : Placed code k) (h : NextLevelPre a s level w m0)
   have hwf : (envF m0 m0).WF := wf_one (frame_mapped c.stack (by decide)) (frNoWrap h)
   have hm : Match (envF m0 m0) entryS m0 :=
     match_ofMachine ⟨rfl, fun _ ↦ frAligned h, trivial⟩
-      (by change m0.regs.SP.toBitVec = base m0 272 + BitVec.ofNat 64 272; rw [base_add_eq])
+      (by change m0.regs.SP.toBitVec = base m0 256 + BitVec.ofNat 64 256; rw [base_add_eq])
       trivial trivial trivial trivial
   refine exec_then (inf hp b0_in_code (by simp [b0])) run_b0 hwf hm fun st1 hm1 hpc1 ↦ ?_
-  have hmem : ∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 272 := by rw [after_eq run_b0]; decide
+  have hmem : ∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 256 := by rw [after_eq run_b0]; decide
   have hok : slotsOk (after b0 entryS) slots = true := by rw [after_eq run_b0]; decide
   have hkeep : ∀ r ∈ keptRegs, (after b0 entryS).reg r = some (.reg r) := by rw [after_eq run_b0]; decide
   rw [after_eq run_b0] at hmem hok hkeep
   have hf1 : NFr m0 st1.data := Fr.ofPrologue c.hN (by decide) hm1 hwf rfl hok slots_le' hmem hkeep
-  have hs1 : SameOutside m0.dmem st1.data.dmem (InRange (base m0 272) 272) :=
+  have hs1 : SameOutside m0.dmem st1.data.dmem (InRange (base m0 256) 256) :=
     NativeRustcVm.SameOutside.mono (hm1.sameOutside hwf) fun q hq ↦ written_r0 hwf rfl hmem hq
   have hts1 := tsB h (hm1.kept hwf) hs1 d.ts
-  have hR : Regs m0 st1.data := ⟨reg_of hm1 (r := .X19) (v := .reg .X1) rfl rfl,
+  have hR : Regs m0 st1.data := ⟨reg_of hm1 (r := .X20) (v := .reg .X1) rfl rfl,
     reg_of hm1 (r := .X21) (v := .reg .X6) rfl rfl, reg_of hm1 (r := .X22) (v := .reg .X0) rfl rfl,
     reg_of hm1 (r := .X23) (v := .reg .X3) rfl rfl, reg_of hm1 (r := .X24) (v := .reg .X7) rfl rfl,
     reg_of hm1 (r := .X25) (v := .reg .X2) rfl rfl⟩
@@ -110,13 +110,7 @@ theorem entry (hp : Placed code k) (h : NextLevelPre a s level w m0)
     change (st1.data.regs.getXReg .X2).toBitVec.toNat = _
     rw [e]
     exact width_toNat _ d.width
-  have hw3 : st1.data.regs.X3.toNat = width m0 := by
-    have e := reg_val hm1 (r := .X3) rfl
-    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs] at e
-    change (st1.data.regs.getXReg .X3).toBitVec.toNat = _
-    rw [e]
-    exact width_toNat _ d.width
-  have hle : 272 + readCommitmentStack ≤ nextLevelStack := by decide
+  have hle : 256 + readCommitmentStack ≤ nextLevelStack := by decide
   refine ncall c hf1 hle (o := 0) (n := 0) (by decide) (hrc a s) hpc1 ?_
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.2.1 fun q hq' ↦ ?_, hq.2.2.2⟩)
     fun m2 hf2 hq _ hcs ↦ ?_
@@ -125,7 +119,7 @@ theorem entry (hp : Placed code k) (h : NextLevelPre a s level w m0)
     · exact .inr (.inr (.inl (hx0 ▸ ht)))
     · exact .inl hs
   · obtain ⟨h0, hn, hsame, -⟩ := hq
-    rw [hX1, hw2, hw3] at h0 hn
+    rw [hX1, hw2] at h0 hn
     have hn' : NextAt m2.dmem (tA m0) a ((commitment m0).run s) := hx0 ▸ hn
     have hs2 : WhirStateAt m2.dmem (pA m0) w := by
       refine d.state.agree fun j hj _ ↦ ?_

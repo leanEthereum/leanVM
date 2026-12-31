@@ -19,9 +19,9 @@ stack size and the number of permutation queries. Where the verifier accepts, th
 * the public input: `4`; the queries: their count, then `51` numbers each (a direction and two
   states of `25` lanes);
 * the proof: its length, then its bytes. Every run of the verifier costs at most `leanVmCost`
-  quarters of a query, fewer than `2^16`, its commitments at most `costHeight` high with rows of
+  quarters of a query, fewer than `2^16`, its commitments at most `costHeight` high with leaves of
   at most `64` words (`costLE_leanVmProgram`). A scalar is `24` bytes at a cost of at least `1`, a
-  root `32` bytes at a cost of `2`, and an opened position reads at most its row and a digest a
+  root `32` bytes at a cost of `2`, and an opened position reads at most its leaf and a digest a
   level (`openWith_length`, over `Protocol/OpenWithHash.lean`'s byte lemmas),
   `512 + 32 · costHeight` bytes at a cost of `4 · (1 + costHeight)`: a run reads at most `24` bytes
   a quarter (`run_consumes`). The verifier accepts only with every byte read (`runProof`): at most
@@ -118,11 +118,11 @@ theorem climbLevels_length : ∀ (h : ℕ) (nodes : List (ℕ × Digest256)) {by
         have h5 : (h + 1) * nodes.length = h * nodes.length + nodes.length := Nat.succ_mul _ _
         omega
 
-/-- **An opening reads at most a row and a path a position.** -/
-theorem openWith_length {root : Digest256} {height width row : ℕ} {ps : List ℕ}
+/-- **An opening reads at most a leaf and a path a position.** -/
+theorem openWith_length {root : Digest256} {height width : ℕ} {ps : List ℕ}
     {bytes rest : Bytes} {os : List Opening}
-    (hs : some (os, rest) ∈ support (openWith π root height width row ps bytes)) :
-    bytes.length ≤ ps.length * (8 * row + 32 * height) + rest.length := by
+    (hs : some (os, rest) ∈ support (openWith π root height width ps bytes)) :
+    bytes.length ≤ ps.length * (8 * width + 32 * height) + rest.length := by
   unfold openWith at hs
   dsimp only at hs
   split at hs
@@ -139,7 +139,7 @@ theorem openWith_length {root : Digest256} {height width row : ℕ} {ps : List �
     · split_ifs at hs
       · rw [mem_support_pure_iff] at hs
         cases hs
-        have hl' : readLeaves width row (distinctPositions ps) [] bytes = some (leaves, b1) := hl
+        have hl' : readLeaves width (distinctPositions ps) [] bytes = some (leaves, b1) := hl
         obtain ⟨_, rfl, hmap, -, pre, hpre, rfl⟩ := readLeaves_eq_some _ hl'
         have h1 : leaves.length = (distinctPositions ps).length := by
           rw [← hmap, List.length_map]
@@ -147,9 +147,9 @@ theorem openWith_length {root : Digest256} {height width row : ℕ} {ps : List �
         have h4 := climbLevels_length π height nodes hr
         have h5 := length_distinctPositions_le ps
         rw [h3, h1] at h4
-        have h6 := Nat.mul_le_mul_left (8 * row) h5
+        have h6 := Nat.mul_le_mul_left (8 * width) h5
         have h7 := Nat.mul_le_mul_left height h5
-        rw [List.length_append, hpre, Nat.mul_add, Nat.mul_comm ps.length (8 * row),
+        rw [List.length_append, hpre, Nat.mul_add, Nat.mul_comm ps.length (8 * width),
           Nat.mul_comm ps.length (32 * height), Nat.mul_assoc 32]
         omega
       · rw [mem_support_pure_iff] at hs
@@ -157,14 +157,14 @@ theorem openWith_length {root : Digest256} {height width row : ℕ} {ps : List �
 
 /-! ## What a run reads -/
 
-/-- The roots read are at most `height` high, their rows at most `64` words. -/
-def RootsSmall (height : ℕ) (roots : List (Digest256 × ℕ × ℕ × ℕ)) : Prop :=
-  ∀ e ∈ roots, e.2.1 ≤ height ∧ e.2.2.2 ≤ 64
+/-- The roots read are at most `height` high, their leaves at most `64` words. -/
+def RootsSmall (height : ℕ) (roots : List (Digest256 × ℕ × ℕ)) : Prop :=
+  ∀ e ∈ roots, e.2.1 ≤ height ∧ e.2.2 ≤ 64
 
-/-- **What a run reads**: a run of a program of cost `n`, its commitments at most `height ≥ 14`
-high with rows of at most `64` words, reads at most `24 n` bytes: a scalar is `24` bytes at a
-cost of at least `1`, a root `32` bytes at a cost of `2`, and a position's row and path are at most `512 + 32 height` bytes at a cost
-of `4 (1 + height)`. -/
+/-- **What a run reads**: a run of a program of cost `n`, its commitments at most `height ≥ 14` high
+with leaves of at most `64` words, reads at most `24 n` bytes: a scalar is `24` bytes at a cost of
+at least `1`, a root `32` bytes at a cost of `2`, and a position's leaf and path are at most
+`512 + 32 height` bytes at a cost of `4 (1 + height)`. -/
 theorem run_consumes {α : Type} {height : ℕ} (hh : 14 ≤ height) :
     ∀ (p : VerifierProgram α) (s : VerifierProgramState) (n : ℕ) {Q : α → Prop} {a : α}
       {s' : VerifierProgramState}, VerifierProgram.Costs height p n Q →
@@ -219,7 +219,7 @@ theorem run_consumes {α : Type} {height : ℕ} (hh : 14 ≤ height) :
         cases h
     · rw [mem_support_pure_iff] at h
       cases h
-  | commit ht wd row k ih =>
+  | commit ht wd k ih =>
     intro s n Q a s' hc hr h
     rw [Compile.run] at h
     split at h
@@ -228,7 +228,7 @@ theorem run_consumes {α : Type} {height : ℕ} (hh : 14 ≤ height) :
       obtain ⟨_, -, h⟩ := h
       rw [mem_support_bind_iff] at h
       obtain ⟨_, -, h⟩ := h
-      have hr' : RootsSmall height (s.roots ++ [(root, ht, wd, row)]) := by
+      have hr' : RootsSmall height (s.roots ++ [(root, ht, wd)]) := by
         intro e he
         rcases List.mem_append.mp he with he | he
         · exact hr e he
@@ -246,19 +246,19 @@ theorem run_consumes {α : Type} {height : ℕ} (hh : 14 ≤ height) :
     intro s n Q a s' hc hr h
     rw [Compile.run] at h
     split at h
-    · next root ht wd row hri =>
+    · next root ht wd hri =>
       rw [mem_support_bind_iff] at h
       obtain ⟨r, ho, h⟩ := h
       split at h
       · next os rest =>
-        obtain ⟨hht, hrow⟩ := hr _ (List.mem_of_getElem? hri)
+        obtain ⟨hht, hwd⟩ := hr _ (List.mem_of_getElem? hri)
         have h1 := openWith_length π ho
         have h2 : rest.length ≤
             24 * (n - VerifierProgram.openCost height ps.length) + s'.proof.length :=
           ih _ _ (n - VerifierProgram.openCost height ps.length) (hc.2 _) (by exact hr) h
         have h3 := hc.1
         have h4 := Nat.mul_le_mul_left ps.length
-          (show 8 * row + 32 * ht ≤ 64 * (1 + height) by simp only at hht hrow; omega)
+          (show 8 * wd + 32 * ht ≤ 64 * (1 + height) by simp only at hht hwd; omega)
         rw [show ps.length * (64 * (1 + height)) = 16 * VerifierProgram.openCost height ps.length
           by unfold VerifierProgram.openCost; ring] at h4
         have h5 := Nat.mul_le_mul_right (VerifierProgram.openCost height ps.length)

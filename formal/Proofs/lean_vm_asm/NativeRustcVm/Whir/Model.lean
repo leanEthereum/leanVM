@@ -26,7 +26,7 @@ def nextLevelM (index : Nat) (level next : Whir.Level) (mu : Nat) (s : WhirState
     (rounds : Array EW) : VM WhirStateW := do
   let depth := mu + level.logInvRate
   let (height, width) := levelShape mu next (3 * 2 ^ next.fold)
-  readCommitment height width width
+  readCommitment height width
   let oodPoint ← sampleChallenges mu
   let oodValue ← readScalar
   grind Whir.queryGrindingBits

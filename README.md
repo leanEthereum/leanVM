@@ -14,26 +14,18 @@
   <tr>
     <td><a href="#leanxmss-aggregation">leanXMSS aggregation</a></td>
     <td align="right"><b>1800/s</b></td>
-  </tr>
-  <tr>
-    <td><a href="#leansphincs-aggregation">leanSPHINCS aggregation</a></td>
-    <td align="right"><b>410/s</b></td>
-  </tr>
-  <tr>
-    <td><a href="#data-availability">leanDA commitment</a></td>
-    <td align="right"><b>6 MiB/s</b></td>
-  </tr>
-</table>
-<table align="center">
-  <tr>
     <td><a href="#recursion">2-to-1 recursion</a></td>
     <td align="right"><b>150 ms</b></td>
   </tr>
   <tr>
+    <td><a href="#leansphincs-aggregation">leanSPHINCS aggregation</a></td>
+    <td align="right"><b>410/s</b></td>
     <td><a href="#proving-keccak">proving KECCAK</a></td>
     <td align="right"><b>730K/s</b></td>
   </tr>
   <tr>
+    <td><a href="#data-availability">leanDA commitment</a></td>
+    <td align="right"><b>6 MiB/s</b></td>
     <td><a href="#fibonacci">cheap cycles</a></td>
     <td align="right"><b>7,3M/s</b></td>
   </tr>
@@ -60,9 +52,9 @@ leanVM is designed for security:
 
 | folder                           |         lines¹ | what                                    |
 | -------------------------------- | -------------: | --------------------------------------- |
-| [`Spec/`](/formal/Spec/)         |          4,721 | the full specification: leanVM (verifier: 1,386, prover: 1,519), aggregation (verifier: 262, prover: 604), leanPCS: 287, leanXMSS / leanSPHINCS: 148, leanDA: 64, leanISA: 263, Keccak: 80, finite fields: 108 |
+| [`Spec/`](/formal/Spec/)         |          4,710 | the full specification: leanVM (verifier: 1,385, prover: 1,518), aggregation (verifier: 262, prover: 598), leanPCS: 284, leanXMSS / leanSPHINCS: 148, leanDA: 64, leanISA: 263, Keccak: 80, finite fields: 108 |
 | [`Security/`](/formal/Security/) |            549 | proves soundness and completeness of the aggregation² |
-| [`Bridge/`](/formal/Bridge/)     |         10,816 | proves that the machine code of the Rust verifiers of leanVM, leanXMSS and leanSPHINCS (x86-64 and AArch64) complies with the spec |
+| [`Bridge/`](/formal/Bridge/)     |         10,825 | proves that the machine code of the Rust verifiers of leanVM, leanXMSS and leanSPHINCS (x86-64 and AArch64) complies with the spec |
 | [`Proofs/`](/formal/Proofs/)     | doesn't matter | the proofs, checked by Lean's kernel    |
 
 ¹ without counting comments and blank lines. `Spec/` and `Security/` are dependency-free. `Bridge/` relies on [Kraken](https://github.com/AeneasVerif/kraken).
@@ -143,7 +135,7 @@ aggregation, 32 blobs
 
 ### leanPCS
 
-Specification: [leanPCS](https://github.com/leanEthereum/leanPCS), at commit [`67e63be`](https://github.com/leanEthereum/leanPCS/tree/67e63be30398cc1df4e22c23dea1b7b01f6a5ade).
+Specification: [leanPCS](https://github.com/leanEthereum/leanPCS).
 
 ```bash
 cargo leanvm-bench aggregate --leanpcs 4 --leanpcs-variables 27 --log-inv-rate 1 --repeat 3

@@ -84,17 +84,12 @@ private theorem sphincsHints_name {pk : Sphincs.PublicKey} {m : HashSig.Message}
   rcases hp with ((((rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) | ⟨_, -, rfl | rfl | rfl⟩) |
     ⟨_, -, rfl | rfl | rfl | rfl | rfl⟩) | rfl) <;> simp
 
-private theorem merkleHints_name : ∀ (zeros : ℕ) (phases : List (List Opening)),
-    ∀ p ∈ Hints.merkleHints zeros phases, SlotPop p
-  | zeros, ph :: phs, p, hp => by
-    rw [Hints.merkleHints] at hp
-    rcases List.mem_append.mp hp with hp | hp
-    · refine slotPop_of_name ?_
-      simp only [Hints.levelHints, Hints.levelHintsAt, Hints.queryPushes, Hints.capPushes, List.mem_append,
-        List.mem_flatMap, List.mem_cons, List.mem_map, List.not_mem_nil, or_false] at hp
-      rcases hp with ⟨_, _, (rfl | rfl) | ⟨_, _, rfl⟩⟩ | rfl | rfl <;> simp
-    · exact merkleHints_name 0 phs p hp
-  | _, [], p, hp => by simp [Hints.merkleHints] at hp
+private theorem levelHints_name (phase : List Opening) : ∀ p ∈ Hints.levelHints phase, SlotPop p := by
+  intro p hp
+  refine slotPop_of_name ?_
+  simp only [Hints.levelHints, Hints.levelHintsAt, Hints.queryPushes, Hints.capPushes, List.mem_append,
+    List.mem_flatMap, List.mem_cons, List.mem_map, List.not_mem_nil, or_false] at hp
+  rcases hp with ⟨_, _, (rfl | rfl) | ⟨_, _, rfl⟩⟩ | rfl | rfl <;> simp
 
 private theorem childHints_name {bytecode : List K} {iv : Digest256} {c : Child} :
     ∀ p ∈ Hints.childHints bytecode iv c, SlotPop p := by
@@ -106,7 +101,8 @@ private theorem childHints_name {bytecode : List K} {iv : Digest256} {c : Child}
     · refine slotPop_of_name ?_
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl | rfl <;> simp
-    · exact merkleHints_name _ _ p hp
+    · obtain ⟨ph, -, hp⟩ := List.mem_flatMap.mp hp
+      exact levelHints_name ph p hp
   · simp at hp
 
 private theorem daHints_name {c : DaClaim} {w : Da.MatrixWitness} : ∀ p ∈ Hints.daHints c w, SlotPop p := by

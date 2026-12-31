@@ -61,16 +61,16 @@ def opStep : Op → List E → VerifierProgramState → Option (Ev × VerifierPr
     | some (n, rest), none => (absorbNonce (m := Option) F s.sponge n).map fun c ↦
       (.grind bits, { s with sponge := c.2, proof := rest })
     | _, _ => none
-  | .commit height width row, _, s => match takeDigest s.proof, s.sponge.ground with
+  | .commit height width, _, s => match takeDigest s.proof, s.sponge.ground with
     | some (root, rest), none =>
       (absorb (m := Option) F s.sponge (digestHalves root).1 dsObserve).bind fun sp0 ↦
         (absorb (m := Option) F sp0 (digestHalves root).2 dsObserve).map fun sp1 ↦
-          let roots := s.roots ++ [(root, height, width, row)]
+          let roots := s.roots ++ [(root, height, width)]
           (.commit height width (fun _ ↦ []), { s with sponge := sp1, proof := rest, roots := roots })
     | _, _ => none
   | .query i depth count, cs, s => match s.roots[i]? with
-    | some (_, height, width, row) =>
-      (skipOpening height width row (positionsOf depth count count cs.reverse) s.proof).map
+    | some (_, height, width) =>
+      (skipOpening height width (positionsOf depth count count cs.reverse) s.proof).map
         fun r ↦ (.query r.1, { s with proof := r.2 })
     | none => none
 
@@ -86,7 +86,7 @@ def opIn : Op → List E → VerifierProgramState → List KeccakState
       | some sp => [duplexInput sp]
       | none => []
     | _, _ => []
-  | .commit _ _ _, _, s => match takeDigest s.proof, s.sponge.ground with
+  | .commit _ _, _, s => match takeDigest s.proof, s.sponge.ground with
     | some (root, _), none => absorbIn s.sponge ++
       match absorb (m := Option) F s.sponge (digestHalves root).1 dsObserve with
       | some sp0 => absorbIn sp0
@@ -110,7 +110,7 @@ theorem skelReplay_cons (op : Op) (sk : List Op) (cs : List E) (s : VerifierProg
     rcases hs : takeScalar s.proof with _ | ⟨x, rest⟩ <;>
       rcases hg : s.sponge.ground with _ | c <;> simp only [skelReplay, opStep, hs, hg] <;> try rfl
     rcases absorbNonce (m := Option) F s.sponge x with _ | c <;> rfl
-  | commit ht w row =>
+  | commit ht w =>
     rcases hs : takeDigest s.proof with _ | ⟨root, rest⟩ <;>
       rcases hg : s.sponge.ground with _ | c <;> simp only [skelReplay, opStep, hs, hg] <;> try rfl
     rcases absorb (m := Option) F s.sponge (digestHalves root).1 dsObserve with _ | sp0
@@ -118,9 +118,9 @@ theorem skelReplay_cons (op : Op) (sk : List Op) (cs : List E) (s : VerifierProg
     · simp only [Option.bind_some]
       rcases absorb (m := Option) F sp0 (digestHalves root).2 dsObserve with _ | sp1 <;> rfl
   | query i depth count =>
-    rcases hr : s.roots[i]? with _ | ⟨root, height, width, row⟩ <;>
+    rcases hr : s.roots[i]? with _ | ⟨root, height, width⟩ <;>
       simp only [skelReplay, opStep, hr] <;> try rfl
-    rcases skipOpening height width row _ s.proof with _ | r <;> rfl
+    rcases skipOpening height width _ s.proof with _ | r <;> rfl
 
 variable {F}
 
@@ -149,7 +149,7 @@ theorem opStep_congr {F' : KeccakState → Option KeccakState} (op : Op) (cs : L
       rw [h1, h2]
     · rw [hsp] at h
       rw [absorbNonce_congr n hsp h]
-  | commit ht w row =>
+  | commit ht w =>
     rcases hs : takeDigest s.proof with _ | ⟨root, rest⟩ <;>
       rcases hg : s.sponge.ground with _ | c <;> simp only [opStep, opIn, hs, hg] at h ⊢
     rw [absorb_congr _ dsObserve fun y hy ↦ h y (List.mem_append_left _ hy)]
@@ -191,7 +191,7 @@ theorem opStep_answered {op : Op} {cs : List E} {s : VerifierProgramState}
       simp only [duplex, bind, Option.bind_eq_some_iff] at hsp2
       obtain ⟨v, hv, -⟩ := hsp2
       exact ⟨v, hv⟩
-  | commit ht w row =>
+  | commit ht w =>
     rcases hs : takeDigest s.proof with _ | ⟨root, rest⟩ <;>
       rcases hg : s.sponge.ground with _ | c <;>
       simp only [opStep, opIn, hs, hg, reduceCtorEq] at hr ⊢
@@ -446,7 +446,7 @@ theorem opStep_chainTo (hf : ¬ Fail σ ℓ) {op : Op} {cs : List E} {s : Verifi
     obtain ⟨i₂, hc₂, hout₂⟩ := duplex_chainTo hf hout₁ hsp2
     rw [hsp1]
     exact ⟨i₂, hc₁.append hc₂, hout₂⟩
-  | commit ht w row =>
+  | commit ht w =>
     rcases hst : takeDigest s.proof with _ | ⟨root, rest⟩ <;>
       rcases hg : s.sponge.ground with _ | c <;>
       simp only [opStep, opIn, hst, hg, reduceCtorEq] at hr ⊢
@@ -457,7 +457,7 @@ theorem opStep_chainTo (hf : ¬ Fail σ ℓ) {op : Op} {cs : List E} {s : Verifi
     rw [hsp0]
     exact ⟨i₁, hc₀.append hc₁, hout₁⟩
   | query idx depth count =>
-    rcases hro : s.roots[idx]? with _ | ⟨root, height, width, row⟩ <;>
+    rcases hro : s.roots[idx]? with _ | ⟨root, height, width⟩ <;>
       simp only [opStep, hro, reduceCtorEq] at hr
     obtain ⟨o, -, rfl⟩ := Option.map_eq_some_iff.mp hr
     exact ⟨i, rfl, hs⟩
@@ -564,8 +564,8 @@ theorem mapM_readVal_map_blank (h : List Ev) :
 a read or a proof of work takes a scalar, a commitment its root's 32 bytes, a sample nothing (its
 challenge left `0`), an opening nothing (its rows, read from the back, left out). The events, the
 front bytes left and the roots. -/
-def skelBlind : List Op → Bytes → List (Digest256 × ℕ × ℕ × ℕ) →
-    Option (List Ev × Bytes × List (Digest256 × ℕ × ℕ × ℕ))
+def skelBlind : List Op → Bytes → List (Digest256 × ℕ × ℕ) →
+    Option (List Ev × Bytes × List (Digest256 × ℕ × ℕ))
   | [], b, roots => some ([], b, roots)
   | .read :: sk, b, roots => (takeScalar b).bind fun p ↦
     (skelBlind sk p.2 roots).map fun r ↦ (.read p.1 :: r.1, r.2)
@@ -573,8 +573,8 @@ def skelBlind : List Op → Bytes → List (Digest256 × ℕ × ℕ × ℕ) →
     (skelBlind sk b roots).map fun r ↦ (.sample 0 :: r.1, r.2)
   | .grind bits :: sk, b, roots => (takeScalar b).bind fun p ↦
     (skelBlind sk p.2 roots).map fun r ↦ (.grind bits :: r.1, r.2)
-  | .commit height width row :: sk, b, roots => (takeDigest b).bind fun p ↦
-    (skelBlind sk p.2 (roots ++ [(p.1, height, width, row)])).map
+  | .commit height width :: sk, b, roots => (takeDigest b).bind fun p ↦
+    (skelBlind sk p.2 (roots ++ [(p.1, height, width)])).map
       fun r ↦ (.commit height width (fun _ ↦ []) :: r.1, r.2)
   | .query _ _ _ :: sk, b, roots =>
     (skelBlind sk b roots).map fun r ↦ (.query [] :: r.1, r.2)
@@ -652,7 +652,7 @@ theorem skelBlind_step {op : Op} {sk : List Op} {cs : List E} {s : VerifierProgr
     simp only [Prod.mk.injEq] at he
     obtain ⟨rfl, rfl⟩ := he
     exact ⟨ex, by simp only [skelBlind, takeScalar_append hs, Option.bind_some]; rfl⟩
-  | commit ht w row =>
+  | commit ht w =>
     rcases hs : takeDigest s.proof with _ | ⟨root, rest⟩ <;>
       rcases hg : s.sponge.ground with _ | c <;>
       simp only [opStep, hs, hg, reduceCtorEq] at hr
@@ -662,7 +662,7 @@ theorem skelBlind_step {op : Op} {sk : List Op} {cs : List E} {s : VerifierProgr
     obtain ⟨rfl, rfl⟩ := he
     exact ⟨ex, by simp only [skelBlind, takeDigest_append hs, Option.bind_some]; rfl⟩
   | query i depth count =>
-    rcases hro : s.roots[i]? with _ | ⟨root, height, width, row⟩ <;>
+    rcases hro : s.roots[i]? with _ | ⟨root, height, width⟩ <;>
       simp only [opStep, hro, reduceCtorEq] at hr
     obtain ⟨o, ho, he⟩ := Option.map_eq_some_iff.mp hr
     simp only [Prod.mk.injEq] at he
@@ -945,7 +945,7 @@ structure UpTo where
   sizes : Verifier.Layout × ℕ
   body : List Ev
   known : ℕ
-  roots : List (Digest256 × ℕ × ℕ × ℕ)
+  roots : List (Digest256 × ℕ × ℕ)
 
 /-- The rounds the partial replay knows the challenges of, the first ones (`bodyKnown`). -/
 def UpTo.knownRounds (u : UpTo) : ℕ := bodyKnown u.sizes.1 u.sizes.2 u.known

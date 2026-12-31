@@ -12,7 +12,7 @@ public import NativeRustcVm.MemLemmas
 /-!
 # `Rows::leaf` on AArch64: what its blocks keep
 
-The precondition as numbers (`Geo`); the `Rows`' words, the positions and the row's bytes (`Fd`).
+The precondition as numbers (`Geo`); the `Rows`' words, the positions and the leaf's bytes (`Fd`).
 What every state keeps (`Cm`): SP, the callee-saved registers and X30, every byte outside the
 output. A block keeps it when it writes only the output (`Cm.step`); the words it reads, apart
 from the output, are the entry's (`keepW`). The output's first `i` words, the leaf's (`Out`).
@@ -42,12 +42,12 @@ structure Cm (d : MachineData) : Prop where
 /-- The precondition, as numbers. -/
 structure Geo : Prop where
   ra : RowsAt m0.dmem (rp m0) a q rows
-  nwR : (rp m0).toNat + 48 ≤ 2 ^ 64
+  nwR : (rp m0).toNat + 40 ≤ 2 ^ 64
   nwQ : q.toNat + 1784 ≤ 2 ^ 64
   anw : a.addr.toNat + a.size ≤ 2 ^ 64
   mO : NativeRustcVm.Mapped m0.dmem (out m0) 512
   nwO : (out m0).toNat + 512 ≤ 2 ^ 64
-  apOR : NativeRustcVm.Apart (out m0) 512 (rp m0) 48
+  apOR : NativeRustcVm.Apart (out m0) 512 (rp m0) 40
   apOA : NativeRustcVm.Apart (out m0) 512 a.addr a.size
   apOQ : NativeRustcVm.Apart (out m0) 512 q 1784
 
@@ -58,8 +58,8 @@ abbrev Goal [Host] (st : MachineState) : Prop := st.pc = retOf m0 ∧ RowsLeafPo
 def Out (k i : Nat) (d : MachineData) : Prop :=
   ∀ j < i, NativeRustcVm.WordAt d.dmem (off (out m0) (8 * j)) (rows.leafWord k j)
 
-/-- The `k`-th row's first byte. -/
-abbrev start (k : Nat) : Nat := rows.bytes.length - (k + 1) * (8 * rows.row)
+/-- The `k`-th leaf's first byte. -/
+abbrev start (k : Nat) : Nat := rows.bytes.length - (k + 1) * (8 * rows.width)
 
 end
 
@@ -87,7 +87,7 @@ theorem mapped_of_word {d : Mem 64} {x : BitVec 64} {w : UInt64}
 
 /-- A word of the `Rows`, at `o`, kept. -/
 theorem rowsW (g : Geo a q rows m0) {d : MachineData} (hc : Cm m0 d) {o : Nat} {w : UInt64}
-    (ho : o + 8 ≤ 48) (h : NativeRustcVm.WordAt m0.dmem (off (rp m0) o) w) :
+    (ho : o + 8 ≤ 40) (h : NativeRustcVm.WordAt m0.dmem (off (rp m0) o) w) :
     NativeRustcVm.WordAt d.dmem (off (rp m0) o) w := by
   have hnw := g.nwR
   have hx : (off (rp m0) o).toNat = (rp m0).toNat + o := toNat_off (by omega)
@@ -95,19 +95,18 @@ theorem rowsW (g : Geo a q rows m0) {d : MachineData} (hc : Cm m0 d) {o : Nat} {
   have := g.apOR
   unfold NativeRustcVm.Apart at this ⊢; omega
 
-/-- The `Rows`' 48 bytes, mapped. -/
+/-- The `Rows`' 40 bytes, mapped. -/
 theorem rows_mapped (g : Geo a q rows m0) {d : MachineData} (hc : Cm m0 d) :
-    NativeRustcVm.Mapped d.dmem (rp m0) 48 := by
+    NativeRustcVm.Mapped d.dmem (rp m0) 40 := by
   obtain ⟨P, -, h0, h8, -, -⟩ := g.ra.bytes
-  have hw : ∀ j < 6, ∃ w, NativeRustcVm.WordAt m0.dmem (off (rp m0) (8 * j)) w := by
+  have hw : ∀ j < 5, ∃ w, NativeRustcVm.WordAt m0.dmem (off (rp m0) (8 * j)) w := by
     intro j hj
     interval_cases j
     · exact ⟨_, by rw [Nat.mul_zero, off_zero]; exact h0⟩
     · exact ⟨_, h8⟩
     · exact ⟨_, g.ra.positions_ptr⟩
     · exact ⟨_, g.ra.positions_len⟩
-    · exact ⟨_, g.ra.row⟩
-    · exact ⟨_, g.ra.zeros⟩
+    · exact ⟨_, g.ra.width⟩
   intro i hi
   obtain ⟨w, hw⟩ := hw (i / 8) (by omega)
   have := mapped_of_word (rowsW g hc (by omega) hw) (i % 8) (by omega)
@@ -198,26 +197,6 @@ theorem ofNat_ult {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
   simp only [BitVec.ult, toNat_ofNat_lt ha, toNat_ofNat_lt hb]
 
 theorem toBitVec_toUInt64 (n : Nat) : n.toUInt64.toBitVec = BitVec.ofNat 64 n := rfl
-
-/-- `ofNat x - ofNat y + 8 = ofNat c` as numbers. -/
-theorem sub_add8_beq {x y c : Nat} (hx : x + 8 < 2 ^ 64) (hc : c + y < 2 ^ 64) :
-    (BitVec.ofNat 64 c == BitVec.ofNat 64 x - BitVec.ofNat 64 y + BitVec.ofNat 64 8) =
-      decide (x + 8 = c + y) := by
-  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
-  constructor
-  · intro h
-    have h' : BitVec.ofNat 64 c + BitVec.ofNat 64 y = BitVec.ofNat 64 x + BitVec.ofNat 64 8 := by
-      rw [h]; ring
-    rw [ofNat_add, ofNat_add] at h'
-    have := congrArg BitVec.toNat h'
-    rw [toNat_ofNat_lt hc, toNat_ofNat_lt hx] at this
-    omega
-  · intro h
-    have h' : BitVec.ofNat 64 x + BitVec.ofNat 64 8 = BitVec.ofNat 64 c + BitVec.ofNat 64 y := by
-      rw [ofNat_add, ofNat_add, h]
-    rw [show BitVec.ofNat 64 x - BitVec.ofNat 64 y + BitVec.ofNat 64 8 =
-      (BitVec.ofNat 64 x + BitVec.ofNat 64 8) - BitVec.ofNat 64 y by ring, h']
-    ring
 
 end
 

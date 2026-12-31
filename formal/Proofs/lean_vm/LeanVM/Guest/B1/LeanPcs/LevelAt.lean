@@ -80,7 +80,7 @@ def levelPosW (Q : KeccakState) (n i : ℕ) : List E :=
 
 /-- The rows' folds at level `i`'s challenges, a query each. -/
 def levelFoldsW (i : ℕ) (alphas : List E) (openings : List LeanPcs.Opening) : List E :=
-  openings.map fun o ↦ foldRow (lanesOf (levelBase i) o.leaf) alphas
+  openings.map fun o ↦ rowFold (levelBase i) alphas o.leaf
 
 /-- The marks the tree writes: each query's place among the queries sorted by position. -/
 def levelMarksW (openings : List LeanPcs.Opening) : List E :=

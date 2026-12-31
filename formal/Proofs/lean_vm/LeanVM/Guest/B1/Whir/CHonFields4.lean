@@ -120,10 +120,6 @@ theorem tailRun_fst (p : List (E × E)) (S : KeccakState) (a b : E) :
   rw [show a + (a + b) = b by rw [← add_assoc, CharTwo.add_self_eq_zero, zero_add]] at this
   exact this.symm
 
-theorem oq_folds (sh : OqShape) : sh.oq.folds = sh.folds := rfl
-theorem oq_base (sh : OqShape) : sh.oq.base = sh.base := rfl
-theorem oq_pd (sh : OqShape) : sh.oq.pd = sh.pd := rfl
-
 namespace HonRun
 
 variable {μ r lanes : ℕ} {target : E} {S : KeccakState} {root : Digest256} {xs : List E}
@@ -232,7 +228,7 @@ theorem fld_alphas_len : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.lengt
   intro l hl
   have hB := hR.lvb hl
   obtain ⟨-, -, hfolds, -⟩ := hB.qsh
-  rw [oqSA, oq_folds, hfolds, ← hB.fold, ← hR.pairs_len hl]
+  rw [oqSA, hfolds, ← hB.fold, ← hR.pairs_len hl]
   exact tailRun_length _ _ _
 
 /-- **The normalized final polynomial** has `2 ^ logCols` coefficients. -/
@@ -311,7 +307,6 @@ theorem roots : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length,
     (Ls.getD l default).R.length = l + 1 ∧
       (Ls.getD l default).R[l]? = some (((Ls.getD l default).R.getD l default).1,
         (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default)).depth,
-        lvWidth l (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default)),
         if l = 0 then lanes else lvWidth l (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default)))
   | 0, _ => by
     have hst := hR.start
@@ -322,7 +317,7 @@ theorem roots : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length,
       simp [List.getD_eq_getElem?_getD]
     rw [e] at hsh
     rw [hst.2.2.1]
-    simp [stackRow, hsh]
+    simp [stackShape_of_one hsh]
   | l + 1, hl => by
     have hy := hR.yr
     obtain ⟨hlen, hRl⟩ := roots l (by omega)
@@ -344,8 +339,9 @@ theorem opens {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.leng
     ∃ (qs : List ℕ) (ph : List Opening), (Ls.getD l default).qs μ = qs ∧ (Ls.getD l default).phase = ph ∧
       ph.length = qs.length ∧ ∀ k (hk : k < qs.length) (ho : k < ph.length),
         Id.run (Compile.openOneWithHash (m := Id) keccak256 ((Ls.getD l default).R.getD l default).1
-          (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default)).depth (lvWidth l (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default))) qs[k] ph[k]) =
-          true := by
+          (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default)).depth
+          (if l = 0 then lanes else lvWidth l (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default)))
+          qs[k] ph[k]) = true := by
   have hy := hR.yr
   have hRl := (hR.roots l hl).2
   by_cases hlt : l < (osCfgR (μ - minOpenLog) (r - 1)).yrLevel
@@ -357,10 +353,10 @@ theorem opens {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.leng
           (Ls.getD l default).level.logInvRate) (Ls.getD l default).level.queries := by
       rw [← hpr]; unfold LvAt.qs; simp only [hd]
     have hph : (Ls.getD l default).phase = W.phase := by unfold LvAt.phase; rw [hd]
-    obtain ⟨rt, ht, wd, row', hR', -, -, hok⟩ := hnext.root
+    obtain ⟨rt, ht, wd, hR', hok⟩ := hnext.root
     rw [hRl] at hR'
     simp only [Option.some.injEq, Prod.mk.injEq] at hR'
-    obtain ⟨e1, e2, e3, -⟩ := hR'
+    obtain ⟨e1, e2, e3⟩ := hR'
     refine ⟨_, _, hqs, hph, hnext.plen, fun k hk ho ↦ ?_⟩
     rw [e1, e2, e3]
     exact hok k hk ho
@@ -376,10 +372,10 @@ theorem opens {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.leng
       rw [← hpr]; unfold LvAt.qs; simp only [hd]
     have hph : (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).phase = W.phase := by
       unfold LvAt.phase; rw [hd]
-    obtain ⟨rt, ht, wd, row', hR', -, -, hok⟩ := hfin.root
+    obtain ⟨rt, ht, wd, hR', hok⟩ := hfin.root
     rw [hRl] at hR'
     simp only [Option.some.injEq, Prod.mk.injEq] at hR'
-    obtain ⟨e1, e2, e3, -⟩ := hR'
+    obtain ⟨e1, e2, e3⟩ := hR'
     refine ⟨_, _, hqs, hph, hfin.plen, fun k hk ho ↦ ?_⟩
     rw [e1, e2, e3]
     exact hok k hk ho
@@ -448,9 +444,11 @@ theorem phase_opens {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).level
   obtain ⟨-, h2, -⟩ := openOne_facts (hok k hkq hk)
   exact ⟨by rw [hi]; exact hps _ (List.getElem_mem hkq), h2⟩
 
-/-- **Level `l`'s leaves** have its row's width. -/
+/-- **Level `l`'s leaves** have its commitment's width: the stack's lanes at level 0, the row's
+width deeper. -/
 theorem phase_leaf {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) :
-    ∀ o ∈ (Ls.getD l default).phase, o.leaf.length = lvWidth l ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default) := by
+    ∀ o ∈ (Ls.getD l default).phase, o.leaf.length =
+      if l = 0 then lanes else lvWidth l ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default) := by
   obtain ⟨qs, ph, hq, hp, hlen, hok⟩ := hR.opens hl
   rw [hp]
   intro o ho
@@ -463,7 +461,7 @@ theorem cdpd {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.lengt
       2 ≤ ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).capDepth ∧ ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).capDepth ≤ ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).depth ∧
       (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).base = lvBase l := by
   obtain ⟨-, hbase, -, hpd, hcd2, -, hcdd⟩ := (hR.lvb hl).qsh
-  exact ⟨by rw [oqSA, oq_pd, hpd], hcd2, hcdd, by rw [oqSA, oq_base, hbase]⟩
+  exact ⟨by rw [oqSA, hpd], hcd2, hcdd, by rw [oqSA, hbase]⟩
 
 /-- Level `l`'s phase has its queries' count. -/
 theorem phase_length {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) :
@@ -474,7 +472,7 @@ theorem phase_length {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).leve
 /-- **Level `l`'s openings, each at its leaf index, agree.** -/
 theorem agreeAt {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) :
     Guest.Limits.OpeningsAgree ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).depth (atIdx (Ls.getD l default).phase) := by
-  have hag := hR.agree l (by rw [hR.len]; exact hl) _ _ _ _ (hR.roots l hl).2
+  have hag := hR.agree l (by rw [hR.len]; exact hl) _ _ _ (hR.roots l hl).2
   rw [← hR.idx hl, ← List.map_prod_right_eq_zip] at hag
   exact hag
 
@@ -545,7 +543,9 @@ theorem fld_op {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.len
       (opSlot (Ls.getD l default).phase j < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries ∧
         ((Ls.getD l default).qs μ).getD (opSlot (Ls.getD l default).phase j) 0 = opPos (Ls.getD l default).phase j) ∧
       (sibsW Ls μ r l j).length = (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).pd ∧
-      (opRow (Ls.getD l default).phase j).length = rowLen (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).base (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).folds := by
+      ((oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).base ≠ 1 →
+        (opRow (Ls.getD l default).phase j).length =
+          rowLen (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).base (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).folds) := by
   obtain ⟨o, ho, hs, hg, e1, e2, e3⟩ := hR.opAt hl hj
   obtain ⟨hpd, -, hcdd, hbase⟩ := hR.cdpd hl
   obtain ⟨-, -, hfolds, -⟩ := (hR.lvb hl).qsh
@@ -553,7 +553,9 @@ theorem fld_op {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.len
   refine ⟨e1 ▸ hlt, ⟨hs, by rw [hR.qs_of_phase hl hg, e1]⟩, ?_, ?_⟩
   · rw [sibsW, ← e3, List.length_take, hpl, hpd]
     omega
-  · rw [← e2, hR.phase_leaf hl o ho, hbase, oqSA, oq_folds, hfolds]
+  · intro hb
+    have hl0 : l ≠ 0 := fun h0 ↦ hb (by rw [hbase, h0]; rfl)
+    rw [← e2, hR.phase_leaf hl o ho, ite_eq_right hl0, hbase, oqSA, hfolds]
     rfl
 
 /-- **OsHonestA's `cover`.** -/
@@ -677,7 +679,7 @@ theorem fld_qMem : ∀ b (rd : Reader), OsMemA rd (osCfgR (μ - minOpenLog) (r -
   have hB := hR.lvb hl
   obtain ⟨-, -, hfolds, -⟩ := hB.qsh
   have hal : (Ls.getD l default).alphas.length = ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).folds := by
-    rw [hR.fld_alphas_len l hl, oqSA, oq_folds, hfolds]
+    rw [hR.fld_alphas_len l hl, oqSA, hfolds]
   exact (hdOf μ r lanes Ls).qMem_at hS hm hl hal (hR.br_G l hl)
 
 omit hR in

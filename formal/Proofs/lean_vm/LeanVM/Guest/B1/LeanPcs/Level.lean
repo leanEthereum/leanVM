@@ -40,7 +40,7 @@ open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protoco
 open LeanVM.Protocol.Compile (dsObserve dsPowNonce challengeOf rateScalars)
 open LeanVM.Guest.B1.Whir (FnIs osParams queryGrind MeaningLevelPositions oodPt oodQ sqPositions
   sqSample sqCount sq_positions squeezeN_length squeezeN_pend fs_of_pend zeroOf zeroOf_of_meaning
-  zeroOf_eq_zero levelBatched specLanes lanesOf_base)
+  zeroOf_eq_zero levelBatched)
 open _root_.LeanPcs
 
 @[expose] public section
@@ -59,12 +59,14 @@ theorem levelWidth_succ (i : ℕ) : 3 * 2 ^ (levelAt 0 (i + 1)).whir.fold = leve
   simp [levelAt, levelFold, levelWidth]
 
 /-- The Spec's batch of a level's rows is the batch of their folds. -/
-theorem levelBatched_eq_batched (i : ℕ) (alphas : List E) (phase : List LeanPcs.Opening) (lam : E)
-    (q : ℕ) :
-    levelBatched i alphas (phase.map (·.leaf)) lam q =
+theorem levelBatched_eq_batched (i : ℕ) {fold : ℕ} {alphas : List E} (hal : alphas.length = fold)
+    (phase : List LeanPcs.Opening) (lam : E) (q : ℕ) :
+    levelBatched i fold alphas (phase.map (·.leaf)) lam q =
       sumE (List.zipWith (fun fold weight ↦ weight * fold)
-        (phase.map fun o ↦ foldRow (lanesOf (levelBase i) o.leaf) alphas) (powers lam q)) := by
-  rw [levelBatched, List.zipWith_map_left, List.zipWith_map_left, levelBase, lanesOf_base]
+        (phase.map fun o ↦ rowFold (levelBase i) alphas o.leaf) (powers lam q)) := by
+  subst hal
+  rw [levelBatched, List.zipWith_map_left, List.zipWith_map_left]
+  simp only [rowFold_levelBase]
 
 /-! ## The body -/
 
@@ -328,12 +330,13 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
       hF3 phase hopens.openPhase
     refine ⟨claim' + (ws.claim - st.claim) * as.prod, ?_, ?_⟩
     · have hroot' : (rootOfScalars (x0, x1), levelHeight mu (levelAt n (i + 1)).whir,
-          3 * 2 ^ (levelAt n (i + 1)).whir.fold, 3 * 2 ^ (levelAt n (i + 1)).whir.fold) =
+          3 * 2 ^ (levelAt n (i + 1)).whir.fold) =
           levelRoot n (i + 1) (rootOfScalars (x0, x1)) := by
         rw [levelRoot, levelHeight_succ]
-        exact congrArg (fun w ↦ (rootOfScalars (x0, x1), levelDepth n (i + 1), w, w))
+        exact congrArg (fun w ↦ (rootOfScalars (x0, x1), levelDepth n (i + 1), w))
           (levelWidth_succ i)
-      rw [hroot', levelBatched_eq_batched, ← hlamv] at hrun'
+      rw [hroot', levelBatched_eq_batched (fold := (levelAt n i).whir.fold) i haslen, ← hlamv]
+        at hrun'
       exact hrun'
     · show claim' + (ws.claim - st.claim) * as.prod -
         (σ (.n LevelV.claimNext) - lam * y0) = (ws.claim - st.claim) * as.prod

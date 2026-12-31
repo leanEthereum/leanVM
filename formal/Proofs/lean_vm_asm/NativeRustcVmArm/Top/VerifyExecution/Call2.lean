@@ -61,6 +61,7 @@ structure Rest : Prop where
 omit [Host] in
 private theorem commitmentOpenOk {a : Region} {s s' : TState} {logN lanes rate : Nat} {u : Unit}
     (ha : a.addr.toNat + a.size < 2 ^ 64) (he : s.roots.size = 0)
+    (hln : lanes ≤ 2 ^ LeanVM.Parameters.Whir.initialFold)
     (hr : (commitStack logN lanes rate).run s = some (u, s')) : OpenOk a s' := by
   have ho : OpenOk a s := by
     refine ⟨fun r h ↦ ?_, ha⟩
@@ -77,12 +78,10 @@ private theorem commitmentOpenOk {a : Region} {s s' : TState} {logN lanes rate :
     cases levels with
     | nil => cases (show none = some (u, s') from hr)
     | cons l rest =>
-      have hf := NativeVm.Equiv.ladder_head_fold hl
-      change (readCommitment (logN - l.fold + l.logInvRate) (2 ^ l.fold) lanes).run s =
-        some (u, s') at hr
+      change (readCommitment (logN - l.fold + l.logInvRate) lanes).run s = some (u, s') at hr
       cases u
       exact NativeRustcVmArm.Whir.readCommitment_open
-        (by rw [hf]; decide) hr ho
+        (hln.trans (by decide : 2 ^ LeanVM.Parameters.Whir.initialFold ≤ maxLeafWords)) hr ho
 
 /-- **The out-of-domain sample**, from `b4`: the function returns the walk's rest. -/
 theorem call3 (hp : Placed code k) (hR : Rest)
@@ -174,7 +173,8 @@ theorem call2 (hp : Placed code k) (hR : Rest)
     (hP : NativeRustcVm.WordsAt m0.dmem m0.regs.X3.toBitVec P.toList) {s : TState}
     (hts : TStateAt st.data.dmem m0.regs.X0.toBitVec a s) (hroots : s.roots.size = 0)
     {L : LayoutW} (hL : LayoutWAt st.data.dmem m0.regs.X4.toBitVec L) (hsl : L.stackLog ≤ 32)
-    (hvc : (L.placement memory0).variableCount ≤ 30) (hkh : 9 ≤ L.tableLogHeights.getD opKeccak 0) :
+    (hvc : (L.placement memory0).variableCount ≤ 30) (hkh : 9 ≤ L.tableLogHeights.getD opKeccak 0)
+    (hln : L.stackLanes ≤ 2 ^ LeanVM.Parameters.Whir.initialFold) :
     Eventually (step1 Host.exe) (Done a m0 ((walkCommit (progOf m0 m0.regs.X1 m0.regs.X2) P L rate).run s)) st := by
   have hN : commitStackStack ≤ 17984 := by decide
   obtain ⟨hwf, hm⟩ := h.env g
@@ -251,7 +251,7 @@ theorem call2 (hp : Placed code k) (hR : Rest)
   exact call3 hp hR hro g h3 hpc3 (rate := rate) (by rw [e23, k23, h1r])
     (by rw [e22, k22, h22]) (by rw [e24, k24, h24]) (by rw [e25, r25, hslN])
     hP (hd3 ▸ hts') (show s'.roots.size ≤ 1 by omega)
-    (commitmentOpenOk hts.proof_end hroots hr) (hd3 ▸ hL2) hsl hvc hkh
+    (commitmentOpenOk hts.proof_end hroots hln hr) (hd3 ▸ hL2) hsl hvc hkh
 
 end
 

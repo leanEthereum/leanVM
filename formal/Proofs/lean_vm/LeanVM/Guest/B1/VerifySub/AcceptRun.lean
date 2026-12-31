@@ -96,14 +96,14 @@ theorem NoCommitA.runT_any {α : Type} (p : VerifierProgram α) : NoCommitA p �
         obtain ⟨h1, h2, h3⟩ := ih hp _ a st' h
         exact ⟨h1, h2, fun O2 R2 ↦ h3 O2 R2⟩
       · simp at h
-  | commit _ _ _ _ _ => intro hp; exact hp.elim
+  | commit _ _ _ _ => intro hp; exact hp.elim
   | query _ _ _ _ => intro hp; exact hp.elim
 
 /-- **A deployed run without commitments is a run between grounds** on the words it reads, from
 the carried state of the sponge it starts from to the carried state of the one it ends with. -/
 theorem runsG_of_runId {α : Type} {p : VerifierProgram α} (hp : NoCommit p) {s : Fs}
     {g : Option E} {sp : Sponge} (hs : Tables.TCar s g sp) {T : List E}
-    {O : List (List Opening)} {R : List (Digest256 × ℕ × ℕ × ℕ)} {a : α} {t : TypedState}
+    {O : List (List Opening)} {R : List (Digest256 × ℕ × ℕ)} {a : α} {t : TypedState}
     (h : runId p ⟨sp, T, O, R⟩ = some (a, t)) :
     ∃ xs, T = xs ++ t.stream ∧ t.openings = O ∧ t.roots = R ∧
       Tables.RunsG p s g xs a (Tables.fsOfT t.sponge) t.sponge.ground := by

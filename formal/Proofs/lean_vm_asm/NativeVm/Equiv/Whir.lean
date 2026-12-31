@@ -55,7 +55,8 @@ theorem Sim.foldRounds (n : ℕ) {s : WhirStateW} {s' : Verifier.WhirState} (h :
 
 /-! ## A level's pure steps -/
 
-private theorem finalOk_eq (index mu : ℕ) (alphas folded : Array EW)
+private theorem finalOk_eq (index mu : ℕ) {fold : ℕ} (hfold : index = 0 → fold = Whir.initialFold)
+    (alphas folded : Array EW)
     (queries : Array UInt64) (words : Array (Array UInt64)) {alphas' folded' : List E}
     {queries' : List ℕ} {words' : List (List K)}
     (ha : alphas.toList.map EW.toE = alphas') (hf : folded.toList.map EW.toE = folded')
@@ -63,13 +64,13 @@ private theorem finalOk_eq (index mu : ℕ) (alphas folded : Array EW)
     (hw : words.toList.map (·.toList.map K.ofLane) = words') :
     finalOk index mu alphas folded queries words =
       (List.zip queries' words').all fun row ↦
-        Verifier.foldRow (if index = 0 then row.2.reverse.map ofK else Verifier.extRow row.2) alphas' =
+        Verifier.foldRow (Verifier.lanesOf index fold row.2) alphas' =
           Verifier.novelEval folded' (Verifier.subspaceAt mu (K.ofBits row.1)) := by
   rw [finalOk, ← Array.all_toList, Array.toList_zip, ← hq, ← hw, List.zip_map, List.all_map]
   refine congrArg (List.all _) (funext fun pair ↦ ?_)
   rcases pair with ⟨q, row⟩
   rw [Function.comp_apply, Prod.map_apply, Bool.eq_iff_iff, EW.beq_iff_toE, ← subspaceAt,
-    toE_foldRow, toE_novelEval, toList_map_lanes, toList_map_subspaceAt, ofBits_toNat, ha, hf,
+    toE_foldRow, toE_novelEval, toList_map_lanes index hfold, toList_map_subspaceAt, ofBits_toNat, ha, hf,
     decide_eq_true_iff]
 
 private theorem foldl_glued_toE (point : Array EW) (gs : List GluedClaimW) (weight : EW) :
@@ -170,6 +171,25 @@ theorem ladder_depth {logN logInvRate : ℕ} {config : List Whir.Level}
     · cases h
   · cases h
 
+/-- Level `0` of a ladder folds `initialFold` variables. -/
+theorem ladder_head_fold {logN logInvRate : ℕ} {level : Whir.Level} {rest : List Whir.Level}
+    (h : Whir.ladder logN logInvRate = some (level :: rest)) : level.fold = Whir.initialFold := by
+  unfold Whir.ladder at h
+  split at h
+  · dsimp only at h
+    split at h
+    · obtain h := Option.some.inj h
+      revert h
+      unfold Whir.ladderShape
+      generalize (Whir.queryTable.getD (logInvRate - 1) []).getD (logN - Whir.minLogStack) [] = qs
+      rcases qs with _ | ⟨q, qs⟩
+      · simp
+      · simp only [List.zipWith_cons_cons, List.cons.injEq]
+        rintro ⟨rfl, -⟩
+        rfl
+    · cases h
+  · cases h
+
 /-! ## The level loop -/
 
 /-- A level's openings followed by the rest of the level: the rows' leaves at the queries are the
@@ -190,11 +210,13 @@ theorem Sim.queryLeaves_bind {α β : Type} {R : α → β → Prop} (i : ℕ) (
 theorem Sim.whirLevels {logN laneFolds : ℕ} {basis : BasisW} {evaluateBasis : List E → E}
     (hb : basis.Rel evaluateBasis) :
     ∀ (levels : List Whir.Level) (index : ℕ) {s : WhirStateW} {s' : Verifier.WhirState},
-      (∀ l ∈ levels, logN + l.logInvRate ≤ 64) → s.Rel s' →
+      (∀ l ∈ levels, logN + l.logInvRate ≤ 64) →
+      (index = 0 → ∀ l ∈ levels.head?, l.fold = Whir.initialFold) → s.Rel s' →
       Sim (Model.whirLevels logN laneFolds basis index levels s)
         (Verifier.whirLevels logN laneFolds evaluateBasis index levels s') fun _ _ ↦ True
-  | [], _, _, _, _, _ => Sim.reject
-  | level :: rest, index, s, s', hdepth, hs => by
+  | [], _, _, _, _, _, _ => Sim.reject
+  | level :: rest, index, s, s', hdepth, hhead, hs => by
+    have hfold : index = 0 → level.fold = Whir.initialFold := fun h ↦ hhead h level rfl
     rw [Model.whirLevels, Verifier.whirLevels]
     refine Sim.bind (Sim.foldRounds _ hs) fun ⟨s1, alphas⟩ ⟨alphas', claim'⟩ ⟨h1, ha⟩ ↦ ?_
     let s1' : Verifier.WhirState := { s' with claim := claim', alphas := s'.alphas ++ alphas' }
@@ -211,14 +233,14 @@ theorem Sim.whirLevels {logN laneFolds : ℕ} {basis : BasisW} {evaluateBasis : 
       refine Sim.bind (Sim.grind _) fun _ _ _ ↦ ?_
       refine Sim.bind (Sim.sampleQueries hd _) fun queries queries' hq ↦ ?_
       refine Sim.queryLeaves_bind _ _ hq fun words words' hw _ ↦ ?_
-      refine Sim.bind (Sim.require (by rw [finalOk_eq index _ _ _ _ _ ha hf hq hw])) fun _ _ _ ↦ ?_
+      refine Sim.bind (Sim.require (by rw [finalOk_eq index _ hfold _ _ _ _ ha hf hq hw])) fun _ _ _ ↦ ?_
       refine Sim.bind (Sim.sumcheckPlain h1.claim 3 _) fun ⟨tail, claim⟩ ⟨tail', claim'⟩ ⟨ht, hc⟩ ↦ ?_
       refine Sim.require ?_
       rw [EW.beq_iff_toE, EW.toE_mul, toE_multilinearEval,
         finalWeight_toE hb h1 laneFolds ht, hf, ht, hc]
     | cons next rest =>
       simp only [Model.levelShape, Verifier.levelHeight]
-      refine Sim.bind (Sim.readCommitment _ _ _ le_rfl) fun _ _ _ ↦ ?_
+      refine Sim.bind (Sim.readCommitment _ _) fun _ _ _ ↦ ?_
       refine Sim.bind (Sim.sampleChallenges _) fun oodPoint oodPoint' ⟨hp, hm⟩ ↦ ?_
       refine Sim.bind Sim.readScalar fun oodValue oodValue' hv ↦ ?_
       refine Sim.bind (Sim.grind _) fun _ _ _ ↦ ?_
@@ -226,9 +248,9 @@ theorem Sim.whirLevels {logN laneFolds : ℕ} {basis : BasisW} {evaluateBasis : 
       refine Sim.bind Sim.sampleChallenge fun lam lam' hl ↦ ?_
       refine Sim.queryLeaves_bind _ _ hq fun words words' hw hsize ↦ ?_
       refine Sim.whirLevels hb (next :: rest) (index + 1)
-        (fun l hl ↦ hdepth l (List.mem_cons_of_mem _ hl))
+        (fun l hl ↦ hdepth l (List.mem_cons_of_mem _ hl)) (fun h ↦ absurd h index.succ_ne_zero)
         (glueLevel_rel h1 hl _ hp hm hv hq ?_)
-      rw [toE_batchedOf, hw, ha, hl, hsize, ← hq, List.length_map, Array.length_toList]
+      rw [toE_batchedOf index hfold, hw, ha, hl, hsize, ← hq, List.length_map, Array.length_toList]
 
 /-! ## The phase -/
 
@@ -243,7 +265,13 @@ theorem Sim.verifyWhir {logN logInvRate : ℕ} {target : EW} {target' : E} (ht :
     · exact .none
     · exact .some ⟨rfl, rfl⟩
   subst hc
-  exact Sim.whirLevels hb config 0 (ladder_depth hl) ⟨ht, rfl, rfl⟩
+  have hhead : ∀ l ∈ config.head?, l.fold = Whir.initialFold := by
+    rcases config with _ | ⟨level, rest⟩
+    · simp
+    · intro l h
+      cases h
+      exact ladder_head_fold hl
+  exact Sim.whirLevels hb config 0 (ladder_depth hl) (fun _ ↦ hhead) ⟨ht, rfl, rfl⟩
 
 /-- **Phase 7b.** -/
 theorem Sim.verifyStackedOpening (stackLog logInvRate : ℕ) {claims : Array StackClaimW}

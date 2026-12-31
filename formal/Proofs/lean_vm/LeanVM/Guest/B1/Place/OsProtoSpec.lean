@@ -60,8 +60,9 @@ configuration `c`:
   the final level's folds the final polynomial's values (`finals`);
 * on every memory holding the buffers at the base `b` (`OsMemA`): the fold challenges and the
   final polynomial where the queries read them (`qMem`);
-* `z`, `e1`, `e2`: level 0's zero lanes (`zeros = g^z`, which its rows lead with) and the exponents
-  of the two small powers the head asserts (`assert_small_g_power`, which the lift places apart);
+* `z`, `e1`, `e2`: the count of lanes level 0's commitment leaves out (`zeros = g^z`, its rows the other
+  `2^folds - z`) and the exponents of the two small powers the head asserts (`assert_small_g_power`,
+  which the lift places apart);
 * `tcl`: the claim entering the closing rounds; `fold_final_msg` returning `res` (`ffm_ok`); the named
   callees' reads at their honest values (`named_ok`, `OsNamedR`), the rounds' and the polynomial's
   lengths and the closing rounds' count (`pairs_len`, `poly_len`, `tw_len`);
@@ -174,7 +175,7 @@ def osSlowCalls (c : OsCfg) : List (List V × List V) :=
 /-! ## The honest data -/
 
 /-- Level `l`'s `opening_queries` shape. -/
-def oqSA (c : OsCfg) (l : ℕ) : Oq := (oqShapeOf (osOqName l (osLvA c l))).oq
+def oqSA (c : OsCfg) (l : ℕ) : Oq := oqShapeOf (osOqName l (osLvA c l))
 
 /-- The positions a level's squeezes decode per squeeze. -/
 abbrev osPerA (c : OsCfg) (l : ℕ) : ℕ := 192 / (osLvA c l).depth
@@ -593,16 +594,16 @@ structure OsHonestA (c : OsCfg) (args : List E) (cur tabs : E) (xs : List E) (tg
   slot : ℕ → ℕ → ℕ
   rows : ℕ → ℕ → List K
   sibs : ℕ → ℕ → List Digest256
-  /-- Level 0's zero lanes, which its rows lead with, and the exponents of the lane count's two
-  small powers. -/
+  /-- The count of lanes level 0's commitment leaves out, its rows holding the others, and the
+  exponents of the lane count's two small powers. -/
   z : ℕ
   e1 : ℕ
   e2 : ℕ
-  z_lt : z < l0Zeros
+  z_lt : z < zeroLanesCap
   e1_lt : e1 < 2 ^ 36
   e2_lt : e2 < 2 ^ 36
-  rows0 : ∀ j < (osLvA c 0).queries, (rows 0 j).take z = List.replicate z 0
-  rows_len : ∀ l < c.levels.length, ∀ j < (osLvA c l).queries,
+  rows0 : ∀ j < (osLvA c 0).queries, (rows 0 j).length = 2 ^ (oqSA c 0).folds - z
+  rows_len : ∀ l < c.levels.length, ∀ j < (osLvA c l).queries, (oqSA c l).base ≠ 1 →
     (rows l j).length = rowLen (oqSA c l).base (oqSA c l).folds
   alphas_len : ∀ l < c.levels.length, (alphas l).length = (oqSA c l).folds
   hsv_len : (hsv c.yrLevel).length = 2 ^ (osLvA c c.yrLevel).logCols
@@ -651,11 +652,12 @@ structure OsHonestA (c : OsCfg) (args : List E) (cur tabs : E) (xs : List E) (tg
   /-- The queries' folds: path `j`'s query's is its row's. -/
   folds : ∀ l < c.levels.length, ∀ j < (osLvA c l).queries,
     (osOwnA own osIxQposA).getD (qFold + (osLvA c l).posOff + slot l j) 0 =
-      foldRow (lanesOf (oqSA c l).base (rows l j)) (alphas l)
+      foldRow (lanesOf (baseIndex (oqSA c l).base) (oqSA c l).folds (rows l j)) (alphas l)
   /-- The final level's folds are the final polynomial's values, as `final_folds` evaluates them
   from the normalized polynomial `hsv` (`ffVal`). -/
   finals : ∀ j < (osLvA c c.yrLevel).queries,
-    foldRow (lanesOf (oqSA c c.yrLevel).base (rows c.yrLevel j)) (alphas c.yrLevel) =
+    foldRow (lanesOf (baseIndex (oqSA c c.yrLevel).base) (oqSA c c.yrLevel).folds (rows c.yrLevel j))
+        (alphas c.yrLevel) =
       ffVal (osLvA c c.yrLevel).logCols (hsv c.yrLevel) (eOfNat (ops c.yrLevel j))
   qMem : ∀ b (rd : Reader), OsMemA rd c b own → ∀ l < c.levels.length,
     ReadsAt rd (osPtrA c b osIxFchA * gen ^ (osLvA c l).foldsOff) (alphas l) ∧

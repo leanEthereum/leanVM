@@ -36,11 +36,11 @@ theorem glue_suffix (hp : Placed code k) (h : NextLevelPre a s level w m0)
   refine blk hp h b18_in_code (by simp [b18]) suffix_b18 hwf hm
     (by decide +kernel) rfl (by decide) ho.fr hpc fun st1 hm1 hpc1 hf1 _ ↦ ?_
   have hd : st1.data.dmem = st.data.dmem := hm1.dmem_eq hwf rfl
-  have h0 : st1.data.regs.X0.toBitVec = pA m0 := (hm1.regs .X0 (.reg .X20) rfl).trans ho.work
+  have h0 : st1.data.regs.X0.toBitVec = pA m0 := (hm1.regs .X0 (.reg .X19) rfl).trans ho.work
   have h1 : st1.data.regs.X1.toBitVec = loc m0 24 := hm1.regs .X1 (.ptr 0 24) rfl
   have h2 : st1.data.regs.X2.toBitVec = loc m0 0 := hm1.regs .X2 (.ptr 0 0) rfl
-  have h3 : st1.data.regs.X3.toBitVec = loc m0 144 := hm1.regs .X3 (.ptr 0 144) rfl
-  have hle : 272 + glueLevelStack ≤ nextLevelStack := by decide
+  have h3 : st1.data.regs.X3.toBitVec = loc m0 128 := hm1.regs .X3 (.ptr 0 128) rfl
+  have hle : 256 + glueLevelStack ≤ nextLevelStack := by decide
   have hstate := whirIn_sub (pIn h) (o := 0) (k := stateBytes) (by decide)
   rw [NativeRustcVm.addr_add_zero] at hstate
   have hpre : GlueLevelPre w point qs st1.data := by
@@ -114,8 +114,8 @@ theorem suffix (hp : Placed code k) (h : NextLevelPre a s level w m0)
     (hqo : ∀ a s Q, Spec (Labels.label NativeRustcVmArm.Vm.TStateQueryOpenings.entryLabel)
       (QueryOpeningsPre a s Q) (QueryOpeningsPost a s Q))
     {st : MachineState} {s8 : TState} (hpc : st.pc = Host.addrOf (k + b11Offset))
-    (hf : NFr m0 st.data) (h19 : st.data.regs.X19 = m0.regs.X1)
-    (h20 : st.data.regs.X20.toBitVec = pA m0) (h21 : st.data.regs.X21 = m0.regs.X6)
+    (hf : NFr m0 st.data) (h19 : st.data.regs.X20 = m0.regs.X1)
+    (h20 : st.data.regs.X19.toBitVec = pA m0) (h21 : st.data.regs.X21 = m0.regs.X6)
     (h22 : st.data.regs.X22 = m0.regs.X0) (h26 : st.data.regs.X26.toBitVec = gA m0 w)
     (hstate : WhirStateAt st.data.dmem (pA m0) w)
     (hpoint : BufEWAt st.data.dmem (off (gA m0 w) 32) stackCap point.toList)

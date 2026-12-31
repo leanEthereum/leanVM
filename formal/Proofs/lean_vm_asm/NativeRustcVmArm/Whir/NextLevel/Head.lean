@@ -38,7 +38,7 @@ structure AtPoint (a : NativeRustcVm.Region) (w : WhirStateW) (m0 st : MachineDa
     (pnt : Array EW) (ts0 : TState) : Prop where
   frame : NFr m0 st
   regs : Regs m0 st
-  workspace : st.regs.X20.toBitVec = pA m0
+  workspace : st.regs.X19.toBitVec = pA m0
   slot : st.regs.X26.toBitVec = gA m0 w
   state : WhirStateAt st.dmem (pA m0) w
   point : BufEWAt st.dmem (off (gA m0 w) 32) stackCap pnt.toList
@@ -65,7 +65,7 @@ theorem head (hp : Placed code k) (h : NextLevelPre a s level w m0)
   have ms : Match (Env.ofMachine st.data es) argS st.data :=
     match_ofMachine ⟨rfl, fun _ ↦ d.transcript.1.1, trivial⟩
       (by
-        change st.data.regs.SP.toBitVec = m0.regs.SP.toBitVec + BitVec.ofInt 64 (-272)
+        change st.data.regs.SP.toBitVec = m0.regs.SP.toBitVec + BitVec.ofInt 64 (-256)
         rw [hf.sp]
         simp only [base]
         bv_omega) trivial trivial trivial trivial
@@ -73,12 +73,12 @@ theorem head (hp : Placed code k) (h : NextLevelPre a s level w m0)
   refine exec_at hb2a run_b2a wfs hpc ms fun st2 hm2 hpc2 ↦ ?_
   have hf2 := hf.ofBlock ms hm2 wfs rfl rfl rfl (by decide)
   have hd2 : st2.data.dmem = st.data.dmem := hm2.dmem_eq wfs rfl
-  have hr2 : Regs m0 st2.data := ⟨(Match.reg_eq (r := .X19) ms hm2 rfl rfl).trans hr.x19,
+  have hr2 : Regs m0 st2.data := ⟨(Match.reg_eq (r := .X20) ms hm2 rfl rfl).trans hr.x19,
     (Match.reg_eq (r := .X21) ms hm2 rfl rfl).trans hr.x21, (Match.reg_eq (r := .X22) ms hm2 rfl rfl).trans hr.x22,
     (Match.reg_eq (r := .X23) ms hm2 rfl rfl).trans hr.x23, (Match.reg_eq (r := .X24) ms hm2 rfl rfl).trans hr.x24,
     (Match.reg_eq (r := .X25) ms hm2 rfl rfl).trans hr.x25⟩
-  have h20 : st2.data.regs.X20.toBitVec = pA m0 :=
-    (hm2.regs .X20 _ rfl).trans (load_word (by
+  have h20 : st2.data.regs.X19.toBitVec = pA m0 :=
+    (hm2.regs .X19 _ rfl).trans (load_word (by
       change WordAt st.data.dmem (m0.regs.SP.toBitVec + BitVec.ofNat 64 0) _
       rwa [add_ofNat_zero]))
   let ew := [(pA m0, whirBytes)]
@@ -91,8 +91,8 @@ theorem head (hp : Placed code k) (h : NextLevelPre a s level w m0)
   have hd3 := (hm3.dmem_eq wfw rfl).trans hd2
   have r3 := hr2.of_cs (fun r hr ↦ by cases r <;>
     first | contradiction | exact Match.reg_eq mw hm3 rfl rfl)
-  have h203 : st3.data.regs.X20.toBitVec = pA m0 :=
-    (congrArg UInt64.toBitVec (Match.reg_eq (r := .X20) mw hm3 rfl rfl)).trans h20
+  have h203 : st3.data.regs.X19.toBitVec = pA m0 :=
+    (congrArg UInt64.toBitVec (Match.reg_eq (r := .X19) mw hm3 rfl rfl)).trans h20
   have loadG : (Env.ofMachine st2.data ew).load 0 800 8 = w.glued.size.toUInt64.toBitVec :=
     load_word (by change WordAt st2.data.dmem (off (pA m0) 800) _; rw [hd2]; exact hw.glued_len)
   have h83 : st3.data.regs.X8.toBitVec = w.glued.size.toUInt64.toBitVec :=
@@ -119,22 +119,22 @@ theorem head (hp : Placed code k) (h : NextLevelPre a s level w m0)
   refine exec_at hb4a run_b4a (wfF h hf4) hpc4 (mF h hf4) fun st5 hm5 hpc5 ↦ ?_
   have hf5 := hf4.ofBlock (mF h hf4) hm5 (wfF h hf4) rfl rfl rfl (by decide)
   have hd5 := (hm5.dmem_eq (wfF h hf4) rfl).trans hd4
-  have r5 : Regs m0 st5.data := ⟨(Match.reg_eq (r := .X19) (mF h hf4) hm5 rfl rfl).trans r4.x19,
+  have r5 : Regs m0 st5.data := ⟨(Match.reg_eq (r := .X20) (mF h hf4) hm5 rfl rfl).trans r4.x19,
     (Match.reg_eq (r := .X21) (mF h hf4) hm5 rfl rfl).trans r4.x21,
     (Match.reg_eq (r := .X22) (mF h hf4) hm5 rfl rfl).trans r4.x22,
     (Match.reg_eq (r := .X23) (mF h hf4) hm5 rfl rfl).trans r4.x23,
     (Match.reg_eq (r := .X24) (mF h hf4) hm5 rfl rfl).trans r4.x24,
     (Match.reg_eq (r := .X25) (mF h hf4) hm5 rfl rfl).trans r4.x25⟩
-  have h205 : st5.data.regs.X20.toBitVec = pA m0 :=
-    (congrArg UInt64.toBitVec ((Match.reg_eq (r := .X20) (mF h hf4) hm5 rfl rfl).trans (e4 .X20))).trans h203
+  have h205 : st5.data.regs.X19.toBitVec = pA m0 :=
+    (congrArg UInt64.toBitVec ((Match.reg_eq (r := .X19) (mF h hf4) hm5 rfl rfl).trans (e4 .X19))).trans h203
   have h265 : st5.data.regs.X26.toBitVec = gA m0 w := by
     have he := hm5.regs .X26 gSym rfl
     simp only [gSym] at he
     sym_simp at he
     simp only [Env.ofMachine_regs] at he
     change (st5.data.regs.getXReg .X26).toBitVec = _
-    rw [he, e4 .X8, e4 .X20, show (st3.data.regs.getXReg .X8).toBitVec = _ from h83,
-      show (st3.data.regs.getXReg .X20).toBitVec = _ from h203]
+    rw [he, e4 .X8, e4 .X19, show (st3.data.regs.getXReg .X8).toBitVec = _ from h83,
+      show (st3.data.regs.getXReg .X19).toBitVec = _ from h203]
     apply BitVec.eq_of_toNat_eq
     rw [g_nat h]
     have hpw : (pA m0).toNat + whirBytes ≤ 2 ^ 64 := d.output.1.2.1
@@ -155,7 +155,7 @@ theorem head (hp : Placed code k) (h : NextLevelPre a s level w m0)
     change (st5.data.regs.getXReg .X1).toBitVec = _
     rw [e1, ← show (808#64 + 40#64) = 848#64 by decide, ← BitVec.add_assoc, ← e26]
     exact congrArg (· + 40#64) h265
-  let eg := [(base m0 272, 272), (gA m0 w, 2600)]
+  let eg := [(base m0 256, 256), (gA m0 w, 2600)]
   have wfg : (Env.ofMachine st5.data eg).WF :=
     Env.wf_of ⟨⟨frMapped h hf5, frNoWrap h⟩,
       ⟨fun i hi ↦ hf5.kept _ ((g_out h).1.1 i hi), (g_out h).1.2.1⟩, trivial⟩
@@ -163,10 +163,10 @@ theorem head (hp : Placed code k) (h : NextLevelPre a s level w m0)
         (NativeRustcVmArm.Ring.apart_frame c.hN (by decide) (g_out h).1.2.2.2.2.1)))
   have mg : Match (Env.ofMachine st5.data eg) pointS st5.data :=
     match_ofMachine ⟨rfl, fun _ ↦ frAligned h, rfl, nofun, trivial⟩
-      (by change st5.data.regs.SP.toBitVec = base m0 272 + BitVec.ofInt 64 0; rw [hf5.sp]; exact (BitVec.add_zero _).symm)
+      (by change st5.data.regs.SP.toBitVec = base m0 256 + BitVec.ofInt 64 0; rw [hf5.sp]; exact (BitVec.add_zero _).symm)
       ⟨h265.trans (BitVec.add_zero _).symm, trivial⟩ trivial trivial trivial
   refine exec_at hb4b run_b4b wfg hpc5 mg fun st6 hm6 hpc6 ↦ ?_
-  have hw6 : frameWrites (after (b4.drop 6) pointS) 272 slots [1] = true := by rw [after_eq run_b4b]; decide
+  have hw6 : frameWrites (after (b4.drop 6) pointS) 256 slots [1] = true := by rw [after_eq run_b4b]; decide
   rw [after_eq run_b4b] at hw6
   have wg (i : Nat) (hi : i < 2600) : outs m0 (gA m0 w + BitVec.ofNat 64 i) :=
     Or.inr (g_in h (NativeRustcVm.inRange_add hi (by decide)))
@@ -208,7 +208,7 @@ theorem head (hp : Placed code k) (h : NextLevelPre a s level w m0)
     rw [he']
     simpa only [Sym.eval, Env.ofMachine_regs, show st5.data.regs.getXReg .X24 = _ from r5.x24,
       UInt64.ofBitVec_toBitVec] using he
-  have hle : 272 + sampleChallengesStack ≤ nextLevelStack := by decide
+  have hle : 256 + sampleChallengesStack ≤ nextLevelStack := by decide
   have hout : WhirOut st6.data (tA m0) a (off (gA m0 w) 40) (24 * mu m0) sampleChallengesStack :=
     whirOut' h hf6 hle (whirOut_sub (g_out h) (by have hm : mu m0 ≤ 32 := d.residual; omega))
   have oldPoint : ∀ q, InRange (off (gA m0 w) 40) (24 * mu m0) q → InRange (gA m0 w) 2600 q :=
@@ -258,7 +258,7 @@ theorem head (hp : Placed code k) (h : NextLevelPre a s level w m0)
       · simpa only [Array.length_toList, hsize] using hlen'
       · simpa only [off_off] using hxs
     exact cont ⟨m7, _⟩ xs ts rfl ⟨hf7, r6.of_cs hcs,
-      (congrArg UInt64.toBitVec ((hcs .X20 rfl).trans (e6 .X20 rfl (by decide)))).trans h205,
+      (congrArg UInt64.toBitVec ((hcs .X19 rfl).trans (e6 .X19 rfl (by decide)))).trans h205,
       (congrArg UInt64.toBitVec (hcs .X26 rfl)).trans h266, hw7, hbuf, ht,
       OpenOk.keep (NativeVm.Math.KeepsRoots.sampleChallenges _) hmodel hoo⟩ hmodel
 

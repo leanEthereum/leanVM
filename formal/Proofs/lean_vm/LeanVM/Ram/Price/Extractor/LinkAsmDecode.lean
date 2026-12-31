@@ -1035,8 +1035,8 @@ local notation "SOp" => LeanVM.Protocol.EndToEnd.Sound.Op
   rfl
 @[simp] theorem cs_query (i d c : ℕ) (l : List SOp) :
     commitShapes (.query i d c :: l) = commitShapes l := rfl
-@[simp] theorem cs_commit (h w r : ℕ) (l : List SOp) :
-    commitShapes (.commit h w r :: l) = (h, w) :: commitShapes l := rfl
+@[simp] theorem cs_commit (h w : ℕ) (l : List SOp) :
+    commitShapes (.commit h w :: l) = (h, w) :: commitShapes l := rfl
 @[simp] theorem cs_nil : commitShapes [] = [] := rfl
 
 @[simp] theorem cs_append :
@@ -1044,12 +1044,12 @@ local notation "SOp" => LeanVM.Protocol.EndToEnd.Sound.Op
   | [], _ => rfl
   | x :: a, b => by cases x <;> simp [cs_append a b]
 
-theorem cs_replicate {o : SOp} (ho : ∀ h w r, o ≠ .commit h w r) : ∀ n : ℕ,
+theorem cs_replicate {o : SOp} (ho : ∀ h w, o ≠ .commit h w) : ∀ n : ℕ,
     commitShapes (List.replicate n o) = []
   | 0 => rfl
   | n + 1 => by
     rw [List.replicate_succ]
-    cases o <;> first | exact absurd rfl (ho _ _ _) | simp [cs_replicate ho n]
+    cases o <;> first | exact absurd rfl (ho _ _) | simp [cs_replicate ho n]
 
 theorem cs_flatMap {α : Type} {f : α → List SOp} : ∀ (l : List α), (∀ x, commitShapes (f x) = []) →
     commitShapes (l.flatMap f) = []
@@ -1058,10 +1058,10 @@ theorem cs_flatMap {α : Type} {f : α → List SOp} : ∀ (l : List α), (∀ x
 
 @[simp] theorem commitShapes_replicate_read (n : ℕ) :
     commitShapes (List.replicate n LeanVM.Protocol.EndToEnd.Sound.Op.read) = [] :=
-  cs_replicate (fun _ _ _ h ↦ by cases h) n
+  cs_replicate (fun _ _ h ↦ by cases h) n
 @[simp] theorem cs_rep_sample (n : ℕ) :
     commitShapes (List.replicate n LeanVM.Protocol.EndToEnd.Sound.Op.sample) = [] :=
-  cs_replicate (fun _ _ _ h ↦ by cases h) n
+  cs_replicate (fun _ _ h ↦ by cases h) n
 @[simp] theorem cs_skGrind (b : ℕ) : commitShapes (skGrind b) = [] := by
   unfold skGrind; split <;> rfl
 @[simp] theorem cs_skSum (c : ℕ) (eqs : List Bool) : commitShapes (skSum c eqs) = [] :=
@@ -1195,63 +1195,6 @@ theorem queryShapes_skBodyL {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ) :
     simp [qs_skGkrLayers, hf, qs_rep_read, qs_rep_sample]
   rw [he]
   exact ⟨hl.trans hlen, fun q hq' ↦ by have := hq q hq'; omega⟩
-
-/-! ### The commitments' rows -/
-
-/-- No commitment in a skeleton without a commitment's shape. -/
-theorem not_commit_mem {sk : List SOp} (h0 : commitShapes sk = []) {h w r : ℕ} :
-    (.commit h w r : SOp) ∉ sk := fun hm ↦ by
-  have := mem_commitShapes_of_mem hm
-  rw [h0] at this
-  cases this
-
-/-- A deeper level's commitment carries its whole rows. -/
-theorem commit_row_skLevels (N : ℕ) : ∀ (i A : ℕ) (levels : List Whir.Level) {h w r : ℕ},
-    (.commit h w r : SOp) ∈ skLevels N i A levels → r = w
-  | _, _, [], _, _, _, hm => by simp [skLevels] at hm
-  | _, A, [l], _, _, _, hm => by
-    simp only [skLevels, List.mem_append] at hm
-    rcases hm with hm | hm
-    · exact absurd hm (not_commit_mem (cs_skSum _ _))
-    · exact absurd hm (not_commit_mem (commitShapes_replicate_read _))
-  | i, A, l :: n :: rest, h, w, r, hm => by
-    simp only [skLevels, List.mem_append] at hm
-    rcases hm with (hm | hm) | hm
-    · exact absurd hm (not_commit_mem (cs_skSum _ _))
-    · simp only [skMidTail, List.cons_append, List.mem_cons] at hm
-      rcases hm with hm | hm
-      · cases hm; rfl
-      · exact absurd hm (not_commit_mem (by simp))
-    · exact commit_row_skLevels N (i + 1) (A + l.fold) (n :: rest) hm
-
-/-- **The body's commitments' rows**: the stack's lanes, or the whole width. -/
-theorem commit_row_skBodyL {lay : LayoutLite} {ρ : ℕ} {h w r : ℕ}
-    (hm : (.commit h w r : SOp) ∈ skBodyL lay ρ) : r = lay.stackLanes ∨ r = w := by
-  have hf {α : Type} (l : List α) (f : α → List SOp) (hf : ∀ x, commitShapes (f x) = []) :
-      commitShapes (l.flatMap f) = [] := cs_flatMap l hf
-  simp only [skBodyL, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hm
-  rcases hm with (((hm | hm) | hm) | hm) | hm
-  · left
-    unfold skCommitStack at hm
-    split at hm
-    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hm
-      cases hm
-      rfl
-    · cases hm
-  · exact absurd hm (not_commit_mem (by simp [skOod]))
-  · rcases hm with ((hm | hm) | hm) | hm
-    · exact absurd hm (not_commit_mem (by simp [skBus, cs_skGkrLayers]))
-    · exact absurd hm (not_commit_mem (by simp [skTablePhaseL, skTablesL, hf]))
-    · cases hm
-    · exact absurd hm (not_commit_mem (by simp [skKeccak, skReduction, hf]))
-  · exact absurd hm (not_commit_mem (by simp [skRing]))
-  · rcases hm with hm | hm
-    · cases hm
-    · right
-      unfold skWhir at hm
-      split at hm
-      · exact commit_row_skLevels _ _ _ _ hm
-      · cases hm
 
 /-! ## The body's decoder -/
 

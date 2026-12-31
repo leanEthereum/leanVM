@@ -48,7 +48,7 @@ open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.KeccakHash LeanVM.Semantics
 /-- A read, a commitment of height `3`, and an opening of two positions. -/
 def small : VerifierProgram Bool := do
   let _ ← VerifierProgram.readScalar
-  VerifierProgram.readCommitment 3 1 1
+  VerifierProgram.readCommitment 3 1
   let _ ← VerifierProgram.queryOpenings 0 [5, 6]
   return true
 
@@ -73,7 +73,7 @@ example : ¬ small.CostLE 3 34 := by
   exact absurd (h.1) (by decide)
 
 /-- A commitment taller than the height bound is refuted, whatever the budget. -/
-example (n : ℕ) : ¬ (VerifierProgram.readCommitment 5 1 1).CostLE 4 n := fun h ↦ absurd h.1
+example (n : ℕ) : ¬ (VerifierProgram.readCommitment 5 1).CostLE 4 n := fun h ↦ absurd h.1
     (by decide)
 
 /-- An opening is charged one leaf and one level per position: two positions at height `3` cost
@@ -1430,10 +1430,10 @@ def prefixRun (s : Bytes) : Option (List E × VerifierProgramState) :=
     some ([0x9b3200d078d47019, 0x62b965389bbb4e49, 0xf57085b9e4651c61, 0xb1484e8bde27e39d, 0x44efeab650789cde, 0x4e27247d2d610549, 0xd92c47fef3c79ed, 0xc9d261e57715fe8b, 0x42ee445bb8e2f3a6, 0xf3fa10fa300924da, 0xb0b97f2d3e92fdb4, 0xf7639b34004e4baf, 0xf3859d8e9a8fe3db, 0x34f02e7a301daeee, 0x80ee193a1c62fd5, 0x515009f201dd757c, 0xe622fa19cca68986, 0xf79fd1193220fca4, 0x7e46e300dc243e6c, 0x8acc56faa906dbee, 0xb7008d591670d327, 0x6130e0da364e4521, 0x31b93326d2b0ddcc, 0x8d2b0d0b07870a40, 0xbfc73c4740cd253e],
      0)
 
-/- The stack root is commitment `0`, of `2^(19 - 6 + 4)` leaves of `2^6` words, the proof carrying
-the `39` lanes of `2^13` words up to the last placed one. -/
-#guard ((prefixRun (stream 4 0)).map fun r ↦ r.2.roots.map fun c ↦ (c.2.1, c.2.2.1, c.2.2.2)) =
-    some [(17, 64, 39)]
+/- The stack root is commitment `0`, of `2^(19 - 6 + 4)` leaves of the `39` committed lanes, the
+lanes of `2^13` words up to the last placed one. -/
+#guard ((prefixRun (stream 4 0)).map fun r ↦ r.2.roots.map fun c ↦ (c.2.1, c.2.2)) =
+    some [(17, 39)]
 
 /-! ### Garbage is rejected -/
 

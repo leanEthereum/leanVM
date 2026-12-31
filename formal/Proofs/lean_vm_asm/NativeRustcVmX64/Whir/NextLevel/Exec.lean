@@ -20,17 +20,17 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm
 
 @[expose] public section
 
-abbrev slots : Slots := [(248, .rbp), (240, .r15), (232, .r14), (224, .r13), (216, .r12), (208, .rbx)]
+abbrev slots : Slots := [(232, .rbp), (224, .r15), (216, .r14), (208, .r13), (200, .r12), (192, .rbx)]
 
 abbrev pending : Sym := .bin .add .W64 (.lit 808)
   (.bin .add .W64 (.reg .rcx) (.bin .mul .W64 (.reg .rax) (.lit 2600)))
 
-def t0 : SState := init [288] [(.rsp, .ptr 0 256)]
-def body : SState := init [288] [(.rsp, .ptr 0 8)]
-def t2 : SState := init [288, 808] [(.rsp, .ptr 0 8)] [] [] [(.load 0 280 8, 1, 0)]
-def t4 : SState := init [288, 2600] [(.rsp, .ptr 0 8)] [] [] [(pending, 1, 0)]
-def t12 : SState := init [288, 1792] [(.rsp, .ptr 0 8), (.r14, .ptr 1 (-808))]
-def t14 : SState := init [288, 32] [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)]
+def t0 : SState := init [272] [(.rsp, .ptr 0 240)]
+def body : SState := init [272] [(.rsp, .ptr 0 8)]
+def t2 : SState := init [272, 808] [(.rsp, .ptr 0 8)] [] [] [(.load 0 264 8, 1, 0)]
+def t4 : SState := init [272, 2600] [(.rsp, .ptr 0 8)] [] [] [(pending, 1, 0)]
+def t12 : SState := init [272, 1792] [(.rsp, .ptr 0 8), (.r14, .ptr 1 (-808))]
+def t14 : SState := init [272, 32] [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)]
 
 end
 

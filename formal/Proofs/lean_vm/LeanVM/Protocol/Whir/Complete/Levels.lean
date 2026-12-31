@@ -12,6 +12,7 @@ public import LeanVM.Protocol.Whir.Complete.Script
 public import LeanVM.Protocol.Whir.Complete.Encoding
 public import LeanVM.Prover.WhirTables
 import LeanVM.Protocol.Whir.SubspaceAt
+import LeanVM.Facts.LanesOf
 import LeanVM.Protocol.Whir.Complete.Tables
 import LeanVM.Prover.Mle
 import LeanVM.Prover.Ntt
@@ -419,10 +420,6 @@ theorem require_bind_of {α : Type} {c : Prop} [Decidable c] (hc : c) (G : Unit 
     (VerifierProgram.require c).bind G = G () := by
   simp [VerifierProgram.require, hc]
 
-/-- The rows the verifier reads at level `index`. -/
-def lanesOfV (index : ℕ) (row : List K) : List E :=
-  if index = 0 then row.reverse.map ofK else extRow row
-
 theorem ladderOK_cons {mu : ℕ} {l : Whir.Level} {r : List Whir.Level} (h : ladderOK mu (l :: r) = true) :
     l.fold ≤ mu ∧ mu ≤ Whir.maxLogStack := by
   cases r with
@@ -477,7 +474,7 @@ theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
       (word : Word) (width : ℕ), ladderOK mu levels = true → cs.length = index + 1 →
       (∀ level ∈ levels.head?, cs[index]? = some (mu - level.fold + level.logInvRate, width, word) ∧
         LevelInv μ lf B (mu - level.fold) level.fold (2 ^ (mu - level.fold + level.logInvRate))
-          (fun q ↦ lanesOfV index (word q)) sv w p) →
+          (fun q ↦ lanesOf index level.fold (word q)) sv w p) →
       Follows (fun _ _ _ ↦ True) (levelsA mu levels w p) (whirLevels μ lf B index levels sv) cs
   | [], _, _, _, _, _, _, _, _, hok, _, _ => by simp [ladderOK] at hok
   | level :: rest, index, mu, w, p, sv, cs, word, width, hok, hcs, hpre => by
@@ -507,7 +504,7 @@ theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
       rw [runW_append, hW (αs ++ x) (by simp [hl, hx]; omega), multilinearEval_eq_foldAll,
         multilinearEval_eq_foldAll, foldAll_append, hw'def, toList_foldAllA]
     have hrow0 : ∀ q < 2 ^ (κ + level.logInvRate),
-        foldRow (lanesOfV index (word q)) αs = laneVal p' 0 0 (K.ofBits q) := by
+        foldRow (lanesOf index level.fold (word q)) αs = laneVal p' 0 0 (K.ofBits q) := by
       intro q hq
       obtain ⟨hl1, hv⟩ := hrows q hq
       exact foldRow_laneVal _ αs p _ (2 ^ κ) (by rw [hp, hl, mul_comm]) (by rw [hl1, hl])
@@ -540,8 +537,7 @@ theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
         change runW B lf { sv with claim := dot w'.toList p'.toList, alphas := sv.alphas ++ αs }
           b.1 * _ = _
         rw [hW' b.1 hbl, hb, dot_foldAllA b.1 w' p' (by rw [hw', hbl]) (by rw [hp', hbl])]
-      · simp only [lanesOfV] at hrow0
-        rw [← List.map_prod_left_eq_zip, List.all_eq_true]
+      · rw [← List.map_prod_left_eq_zip, List.all_eq_true]
         intro x hx
         obtain ⟨q, hq', rfl⟩ := List.mem_map.mp hx
         refine decide_eq_true ?_
@@ -558,7 +554,7 @@ theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
       obtain ⟨hn1, -⟩ := ladderOK_cons hok'
       have hwf := levelWordFast_eq (κ := κ - next.fold) (by omega) next.fold next.logInvRate p'
       refine Follows.bind (fun cs₂ _ _ h ↦ ?_) _ _ _
-        (Follows.commitS_commitP (rowShaped_self.mpr (by rw [hwf]; exact wellShaped_levelWord _ _ _ _)) cs)
+        (Follows.commitS_commitP (by rw [hwf]; exact wellShaped_levelWord _ _ _ _) cs)
       subst h
       refine Follows.bind (fun cs₄ z z' h ↦ ?_) _ _ _ (Follows.sampleN_sampleN _ κ)
       obtain ⟨rfl, rfl, hz⟩ := h
@@ -591,11 +587,10 @@ theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
       refine ⟨by rw [List.getElem?_append_right (by omega)]; simp [hcs]; rfl, ?_⟩
       refine levelInv_next hn1 (by omega) hp' hw' rfl (by simp only [List.length_append]; omega)
         hW' z hz lam queries _ ?_ _ ?_
-      · exact batched_eq (lanesOfV index) word αs p' hp' (by omega) queries _
+      · exact batched_eq (lanesOf index level.fold) word αs p' hp' (by omega) queries _
           fun q hq' ↦ hrow0 q (hq q hq')
       · intro q hq'
-        simp only [lanesOfV, Nat.add_one_ne_zero, ite_false]
-        rw [hwf, extRow_levelWord _ _ _ _ hq']
+        rw [lanesOf_of_ne_zero (Nat.add_one_ne_zero _), hwf, extRow_levelWord _ _ _ _ hq']
 
 end
 end LeanVM.Protocol.Whir.Complete

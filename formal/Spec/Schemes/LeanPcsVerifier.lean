@@ -7,10 +7,11 @@ public import Spec.Verifier.Whir
 
 leanPCS commits to `2^n` words of `K` and opens their multilinear extension `f` at one point of
 `E^n`. A commitment is a Merkle root (`Commitment`). An opening proof is leanVM's WHIR opening
-(`Verifier/Whir.lean`, Annex B) of the claim, with five differences:
+(`Verifier/Whir.lean`, Annex B) of the claim, with six differences:
 
 * level `0` is at the unique-decoding radius: no out-of-domain sample follows the root, and the
   claim is opened alone;
+* the commitment holds all the lanes of level `0` (`lanes`);
 * the Merkle trees are of SHAKE256-320 (`shake256_320With`), and a root travels as two scalars
   (`takeRoot`);
 * after level `0` the levels are leanPCS's own (`ladderShape`), and so are the query counts
@@ -189,13 +190,12 @@ structure Read where
   scalars : List E := []
   openings : List (List Opening) := []
 
-/-- The state of a run. Each root comes with the height of its tree, the width of its leaves and
-the width of its rows. -/
+/-- The state of a run. Each root comes with the height of its tree and the width of its leaves. -/
 structure LeanPcsState where
   sponge : Sponge
   /-- The bytes not yet read: absorbed items are read from the front, openings from the back. -/
   proof : Bytes
-  roots : List (Digest320 × Nat × Nat × Nat)
+  roots : List (Digest320 × Nat × Nat)
   read : Read := {}
 
 /-- A digest from the back: the last `40` bytes. -/
@@ -255,16 +255,15 @@ def climbLevels : Nat → List (Nat × Digest320) → Bytes →
 
 /-- **Open a commitment** at `positions` from the back of the proof's bytes, as leanVM's
 `Compile.openWith` in the tree of SHAKE256-320: the leaves at the distinct positions, ascending,
-each `width - row` zeros then a row of `row` words read; then, level by level from the leaves up,
-the siblings that no node gives (`climbLevels`). It rejects a missing byte or a top node other than
-`root`, and otherwise gives each query's opening, in query order, and the bytes left. -/
-def openWith (root : Digest320) (height width row : Nat) (positions : List Nat) (bytes : Bytes) :
+`width` words each; then, level by level from the leaves up, the siblings that no node gives
+(`climbLevels`). It rejects a missing byte or a top node other than `root`, and otherwise gives
+each query's opening, in query order, and the bytes left. -/
+def openWith (root : Digest320) (height width : Nat) (positions : List Nat) (bytes : Bytes) :
     M (Option (List Opening × Bytes)) := do
   let distinct := positions.eraseDups.mergeSort (· ≤ ·)
   let leaves? := distinct.foldlM (m := Option) (init := (([] : List (Nat × List K)), bytes))
     fun (acc, bytes) q ↦
-    (takeRowBack row bytes).map fun (words, bytes) ↦
-      (acc ++ [(q, List.replicate (width - row) 0 ++ words)], bytes)
+    (takeRowBack width bytes).map fun (words, bytes) ↦ (acc ++ [(q, words)], bytes)
   match leaves? with
   | none => pure none
   | some (leaves, bytes) => do
@@ -300,17 +299,17 @@ def run {A : Type} : VerifierProgram A → LeanPcsState → M (Option (A × Lean
       if powOk bits pow then run k { s with sponge := sponge, proof := rest, read := read }
       else pure none
     | _, _ => pure none
-  | .commit height width row k, s => match takeRoot s.proof, s.sponge.ground with
+  | .commit height width k, s => match takeRoot s.proof, s.sponge.ground with
     | some (root, low, high, rest), none => do
       let sponge ← absorb π s.sponge low dsObserve
       let sponge ← absorb π sponge high dsObserve
       let read := { s.read with scalars := s.read.scalars ++ [low, high] }
-      let roots := s.roots ++ [(root, height, width, row)]
+      let roots := s.roots ++ [(root, height, width)]
       run k { s with sponge := sponge, proof := rest, roots := roots, read := read }
     | _, _ => pure none
   | .query i ps k, s => match s.roots[i]? with
-    | some (root, height, width, row) => do
-      match ← openWith π root height width row ps s.proof with
+    | some (root, height, width) => do
+      match ← openWith π root height width ps s.proof with
       | some (openings, rest) =>
         let read := { s.read with openings := s.read.openings ++ [openings] }
         run (k (openings.map (·.leaf))) { s with proof := rest, read := read }
@@ -343,8 +342,6 @@ def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
     let s := { s with claim := claim, alphas := s.alphas ++ alphas }
     let mu := logN - s.alphas.length
     let depth := mu + level.logInvRate
-    let lanesOf : List K → List E := fun row ↦
-      if index = 0 then row.reverse.map ofK else extRow row
     match rest with
     | [] => do
       -- The final level.
@@ -353,7 +350,7 @@ def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
       let queries ← sampleQueries depth level.queries
       let words ← VerifierProgram.queryOpenings index queries
       VerifierProgram.require ((List.zip queries words).all fun (query, row) ↦
-        foldRow (lanesOf row) alphas = novelEval folded (subspaceAt mu (K.ofBits query)))
+        foldRow (lanesOf index level.fold row) alphas = novelEval folded (subspaceAt mu (K.ofBits query)))
       let (tail, claim) ← sumcheck s.claim 3 (List.replicate mu none)
       let point := s.alphas ++ tail
       let weight := s.glued.foldl
@@ -363,7 +360,7 @@ def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
     | ⟨next, _⟩ :: _ => do
       -- A level before the last: the next commitment, its out-of-domain sample, then the queries
       -- and `λ`, one message under one grind.
-      VerifierProgram.readCommitment (levelHeight mu next) (3 * 2 ^ next.fold) (3 * 2 ^ next.fold)
+      VerifierProgram.readCommitment (levelHeight mu next) (3 * 2 ^ next.fold)
       let oodPoint ← VerifierProgram.sampleChallenges mu
       let oodValue ← VerifierProgram.readScalar
       VerifierProgram.grindProofOfWork Whir.queryGrindingBits
@@ -372,7 +369,7 @@ def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
       let queryWeights := powers lam queries.length
       let words ← VerifierProgram.queryOpenings index queries
       let batched := sumE (List.zipWith (fun row queryWeight ↦
-        queryWeight * foldRow (lanesOf row) alphas) words queryWeights)
+        queryWeight * foldRow (lanesOf index level.fold row) alphas) words queryWeights)
       let s := glueLevel s lam mu oodPoint oodValue queries queryWeights batched
       whirLevels logN laneFolds evaluateBasis (index + 1) rest s
 
@@ -451,7 +448,7 @@ def verifyReadWith (claim : Claim) (proof : Proof) : M (Option Read) :=
   | some levels@(first :: _) => do
     let seed ← claimSeedWith π claim
     let program := verifyWhir levels n claim.point claim.value
-    let roots := [(claim.commitment.root, levelHeight n first.whir, lanes, lanes)]
+    let roots := [(claim.commitment.root, levelHeight n first.whir, lanes)]
     match ← run π program ⟨⟨seed, [], none⟩, proof, roots, {}⟩ with
     | some (_, s) => pure (if s.proof.isEmpty then some s.read else none)
     | none => pure none

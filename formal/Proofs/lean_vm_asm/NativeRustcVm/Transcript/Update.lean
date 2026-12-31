@@ -231,26 +231,23 @@ section tstate
 variable {t : BitVec 64} {a : Region} {s : TState}
 
 theorem rootAt_agree {N : Nat} {W : Nat → Prop} (hA : Agree d d' t N W) {o : Nat} {r : RootW}
-    (hle : o + 56 ≤ N) (hW : ∀ i < 56, ¬ W (o + i)) (h : RootAt d (off t o) r) :
+    (hle : o + 48 ≤ N) (hW : ∀ i < 48, ¬ W (o + i)) (h : RootAt d (off t o) r) :
     RootAt d' (off t o) r := by
-  obtain ⟨hh, hw, hr, hd, h1, h2, h3⟩ := h
-  refine ⟨hh, hw, hr,
-    wordsAt_agree hA (by simp; omega) (fun i hi ↦ hW i (by simp at hi; omega)) hd, ?_, ?_, ?_⟩
+  obtain ⟨hh, hw, hd, h1, h2⟩ := h
+  refine ⟨hh, hw,
+    wordsAt_agree hA (by simp; omega) (fun i hi ↦ hW i (by simp at hi; omega)) hd, ?_, ?_⟩
   · rw [off_off] at h1 ⊢
     exact wordAt_agree hA (by omega) (fun i hi ↦ by
       have := hW (32 + i) (by omega); rwa [← Nat.add_assoc] at this) h1
   · rw [off_off] at h2 ⊢
     exact wordAt_agree hA (by omega) (fun i hi ↦ by
       have := hW (40 + i) (by omega); rwa [← Nat.add_assoc] at this) h2
-  · rw [off_off] at h3 ⊢
-    exact wordAt_agree hA (by omega) (fun i hi ↦ by
-      have := hW (48 + i) (by omega); rwa [← Nat.add_assoc] at this) h3
 
 /-- The `TState` with its parts given anew, the footprint kept. -/
 theorem TStateAt.agree (h : TStateAt d t a s) (hk : Keeps d d') {s' : TState}
     (hsp : SpongeAt d' t s'.sponge) (hp : SliceAt d' (off t 368) a s'.proof)
-    (hrl : s'.roots.size ≤ maxRoots) (hnr : WordAt d' (off t 776) s'.roots.size.toUInt64)
-    (hr : ∀ i (hi : i < s'.roots.size), RootAt d' (off t (384 + 56 * i)) s'.roots[i]) :
+    (hrl : s'.roots.size ≤ maxRoots) (hnr : WordAt d' (off t 720) s'.roots.size.toUInt64)
+    (hr : ∀ i (hi : i < s'.roots.size), RootAt d' (off t (384 + 48 * i)) s'.roots[i]) :
     TStateAt d' t a s' :=
   have hf := h.footprint
   ⟨⟨Region.Ok.keeps hf.1 hk, Region.Ok.keeps hf.2.1 hk, hf.2.2⟩, h.proof_end, hsp, hp, hrl, hnr,
@@ -267,7 +264,7 @@ theorem TStateAt.agrees {W : Nat → Prop} {R : BitVec 64 → Prop} (h : TStateA
 /-- The roots kept where the memory agrees on the `TState` but at offsets `W` before them. -/
 theorem TStateAt.roots_agree {W : Nat → Prop} (h : TStateAt d t a s)
     (hA : Agree d d' t tstateBytes W) (hW : ∀ j, W j → j < 384) :
-    ∀ i (hi : i < s.roots.size), RootAt d' (off t (384 + 56 * i)) s.roots[i] := fun i hi ↦ by
+    ∀ i (hi : i < s.roots.size), RootAt d' (off t (384 + 48 * i)) s.roots[i] := fun i hi ↦ by
   have := h.roots_le
   unfold maxRoots at this
   unfold tstateBytes at hA
@@ -316,10 +313,10 @@ theorem TStateAt.with_sponge_proof {R : BitVec 64 → Prop} (h : TStateAt d t a 
 theorem TStateAt.with_root {R : BitVec 64 → Prop} (h : TStateAt d t a s) (hk : Keeps d d')
     (hR : ∀ q, R q → ¬ InRange t tstateBytes q ∧ ¬ InRange a.addr a.size q)
     (hs : SameOutside d d' (fun q ↦ Touch t tstateBytes (fun j ↦
-      (384 + 56 * s.roots.size ≤ j ∧ j < 440 + 56 * s.roots.size) ∨ 776 ≤ j) q ∨ R q))
+      (384 + 48 * s.roots.size ≤ j ∧ j < 432 + 48 * s.roots.size) ∨ 720 ≤ j) q ∨ R q))
     (hlt : s.roots.size < maxRoots) {r : RootW}
-    (hr : RootAt d' (off t (384 + 56 * s.roots.size)) r)
-    (hn : WordAt d' (off t 776) (s.roots.size + 1).toUInt64) :
+    (hr : RootAt d' (off t (384 + 48 * s.roots.size)) r)
+    (hn : WordAt d' (off t 720) (s.roots.size + 1).toUInt64) :
     TStateAt d' t a { s with roots := s.roots.push r } := by
   obtain ⟨hA, hD⟩ := h.agrees hR hs
   unfold tstateBytes at hA
@@ -333,7 +330,7 @@ theorem TStateAt.with_root {R : BitVec 64 → Prop} (h : TStateAt d t a s) (hk :
   by_cases hlt' : i < s.roots.size
   · rw [Array.getElem_push_lt hlt']
     exact rootAt_agree hA (by omega) (fun j hj hw ↦ by
-      have : 56 * i + 56 ≤ 56 * s.roots.size := by omega
+      have : 48 * i + 48 ≤ 48 * s.roots.size := by omega
       omega) (h.roots i hlt')
   · have hi' : i = s.roots.size := by omega
     subst hi'

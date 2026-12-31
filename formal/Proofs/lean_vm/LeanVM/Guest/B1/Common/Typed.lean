@@ -17,7 +17,7 @@ The verifier reads a proof's bytes (`Compile.runWithHash`) and records what it r
 and, per opening, each query's leaf and path (`Read`). The guest is hinted those, not the bytes, so
 its proofs run the verifier's programs on them: `runTyped` on a `TypedState`, the scalars a stream,
 an opening a phase of one `Opening` per query, each checked by its own climb to the root
-(`openPhaseWithHash`), its leaf the commitment's zeros then a row (`LeafShaped`). A root is read as
+(`openPhaseWithHash`). A root is read as
 its two halves, whose top limbs are zero (`digestHalves`), as the bytes' run records them.
 
 * `openPhaseWithHash_eq_openAll`: a phase's check, one opening at a time (`Phase.lean`).
@@ -33,30 +33,12 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 open LeanVM.Protocol.Compile
 
 /-- The state of a typed run: the sponge, the scalars and the openings left, and the roots read so
-far, each with its tree's height, leaf width and row width, as the run on the bytes keeps them. -/
+far, each with its tree's height and leaf width, as the run on the bytes keeps them. -/
 structure TypedState where
   sponge : Sponge
   stream : List E
   openings : List (List Opening)
-  roots : List (Digest256 × ℕ × ℕ × ℕ)
-
-/-- A leaf of a commitment of leaf width `width` whose proof carries `row` words a leaf:
-`width - row` zeros, then `row` words. -/
-def LeafShaped (width row : ℕ) (leaf : List K) : Prop :=
-  leaf.length = width - row + row ∧ leaf.take (width - row) = List.replicate (width - row) 0
-
-instance (width row : ℕ) (leaf : List K) : Decidable (LeafShaped width row leaf) :=
-  inferInstanceAs (Decidable (_ ∧ _))
-
-theorem leafShaped_iff {width row : ℕ} {leaf : List K} :
-    LeafShaped width row leaf ↔
-      ∃ words : List K, words.length = row ∧ leaf = List.replicate (width - row) 0 ++ words := by
-  constructor
-  · rintro ⟨hl, hz⟩
-    refine ⟨leaf.drop (width - row), by rw [List.length_drop, hl]; omega, ?_⟩
-    rw [← hz, List.take_append_drop]
-  · rintro ⟨words, hw, rfl⟩
-    exact ⟨by simp [hw], by simp⟩
+  roots : List (Digest256 × ℕ × ℕ)
 
 section Run
 
@@ -78,12 +60,12 @@ def openAllWithHash (root : Digest256) (height width : ℕ) :
 def climbRootWithHash (o : Opening) : m Digest256 := do
   climbWithHash H (← H (o.leaf.flatMap K.toBytes)) o.leafIndex o.path
 
-/-- Open one phase of a commitment of the given shape at `positions`: reject unless every leaf is
-`width - row` zeros then `row` words and every path `height` siblings, then unless the phase's
-positions are `positions`, in order, then unless every path climbs to `root`. The leaves. -/
-def openPhaseWithHash (root : Digest256) (height width row : ℕ) (positions : List ℕ)
+/-- Open one phase of a commitment of the given shape at `positions`: reject unless every leaf has
+`width` words and every path `height` siblings, then unless the phase's positions are `positions`,
+in order, then unless every path climbs to `root`. The leaves. -/
+def openPhaseWithHash (root : Digest256) (height width : ℕ) (positions : List ℕ)
     (phase : List Opening) : m (Option (List (List K))) :=
-  if (∀ opening ∈ phase, LeafShaped width row opening.leaf ∧ opening.path.length = height) ∧
+  if (∀ opening ∈ phase, opening.leaf.length = width ∧ opening.path.length = height) ∧
       phase.map Opening.leafIndex = positions then do
     if ← phase.allM fun o ↦ return (← climbRootWithHash H o).toList = root.toList then
       pure (some (phase.map Opening.leaf))
@@ -108,18 +90,18 @@ def runTyped {α : Type} : VerifierProgram α → TypedState → m (Option (α �
       let (pow, sp) ← absorbNonce F s.sponge n
       if powOk bits pow then runTyped k { s with sponge := sp, stream := xs } else pure none
     | _, _ => pure none
-  | .commit height width row k, s => match s.stream, s.sponge.ground with
+  | .commit height width k, s => match s.stream, s.sponge.ground with
     | x0 :: x1 :: xs, none =>
       if x0.limb 2 = 0 ∧ x1.limb 2 = 0 then do
         let sp ← absorb F s.sponge x0 dsObserve
         let sp ← absorb F sp x1 dsObserve
-        let roots := s.roots ++ [(digestFromHalves (x0, x1), height, width, row)]
+        let roots := s.roots ++ [(digestFromHalves (x0, x1), height, width)]
         runTyped k { s with sponge := sp, stream := xs, roots := roots }
       else pure none
     | _, _ => pure none
   | .query i ps k, s => match s.roots[i]?, s.openings with
-    | some (root, height, width, row), phase :: rest => do
-      match ← openPhaseWithHash H root height width row ps phase with
+    | some (root, height, width), phase :: rest => do
+      match ← openPhaseWithHash H root height width ps phase with
       | some rows => runTyped (k rows) { s with openings := rest }
       | none => pure none
     | _, _ => pure none
@@ -160,19 +142,19 @@ private theorem allM_openAll [LawfulMonad m] {root : Digest256} {height width : 
       cases r <;> rfl
 
 /-- **The phase's check one opening at a time**: `openPhaseWithHash` is `openAllWithHash` on a
-phase of the shape at the positions, at the leaves' whole width, its leaves kept. -/
-theorem openPhaseWithHash_eq_openAll [LawfulMonad m] (root : Digest256) (height width row : ℕ)
+phase of the shape at the positions, its leaves kept. -/
+theorem openPhaseWithHash_eq_openAll [LawfulMonad m] (root : Digest256) (height width : ℕ)
     (ps : List ℕ) (phase : List Opening) :
-    openPhaseWithHash H root height width row ps phase =
-      if (∀ opening ∈ phase, LeafShaped width row opening.leaf ∧ opening.path.length = height) ∧
+    openPhaseWithHash H root height width ps phase =
+      if (∀ opening ∈ phase, opening.leaf.length = width ∧ opening.path.length = height) ∧
           phase.map Opening.leafIndex = ps then
-        Option.map Prod.fst <$> openAllWithHash H root height (width - row + row) ps phase
+        Option.map Prod.fst <$> openAllWithHash H root height width ps phase
       else pure none := by
   unfold openPhaseWithHash
   split_ifs with hc
   · obtain ⟨hshape, rfl⟩ := hc
     exact allM_openAll H _ phase fun o ho ↦
-      openOneWithHash_eq_climbRoot H ⟨(hshape o ho).1.1, (hshape o ho).2⟩
+      openOneWithHash_eq_climbRoot H (hshape o ho)
   · rfl
 
 end Run
@@ -204,7 +186,7 @@ theorem runTyped_bind {α β : Type} (p : VerifierProgram α) (f : α → Verifi
       · exact ih _
       · rfl
     · rfl
-  | commit h w r k ih =>
+  | commit h w k ih =>
     simp only [VerifierProgram.bind, runTyped]
     split
     · split
@@ -225,12 +207,12 @@ is opened, and the continuation runs on the rest. -/
 theorem runTyped_query_eq_some_iff {α : Type} (i : ℕ) (ps : List ℕ)
     (k : List (List K) → VerifierProgram α) (s : TypedState) (r : α × TypedState) :
     runTyped (m := Id) H F (.query i ps k) s = some r ↔
-      ∃ root height width row phase rest rows, s.roots[i]? = some (root, height, width, row) ∧
+      ∃ root height width phase rest rows, s.roots[i]? = some (root, height, width) ∧
         s.openings = phase :: rest ∧
-        openPhaseWithHash (m := Id) H root height width row ps phase = some rows ∧
+        openPhaseWithHash (m := Id) H root height width ps phase = some rows ∧
         runTyped (m := Id) H F (k rows) { s with openings := rest } = some r := by
   simp only [runTyped]
-  rcases hr : s.roots[i]? with _ | ⟨root, height, width, row⟩ <;>
+  rcases hr : s.roots[i]? with _ | ⟨root, height, width⟩ <;>
     rcases ho : s.openings with _ | ⟨phase, rest⟩
   · simp [pure]
   · simp [pure]
@@ -239,11 +221,11 @@ theorem runTyped_query_eq_some_iff {α : Type} (i : ℕ) (ps : List ℕ)
     · intro h
       simp only [bind] at h
       split at h
-      · next rows hp => exact ⟨root, height, width, row, phase, rest, rows, rfl, rfl, hp, h⟩
+      · next rows hp => exact ⟨root, height, width, phase, rest, rows, rfl, rfl, hp, h⟩
       · simp [pure] at h
-    · rintro ⟨root', height', width', row', phase', rest', rows, h1, h2, hp, h⟩
+    · rintro ⟨root', height', width', phase', rest', rows, h1, h2, hp, h⟩
       simp only [Option.some.injEq, Prod.mk.injEq, List.cons.injEq] at h1 h2
-      obtain ⟨rfl, rfl, rfl, rfl⟩ := h1
+      obtain ⟨rfl, rfl, rfl⟩ := h1
       obtain ⟨rfl, rfl⟩ := h2
       simp only [bind]
       rw [hp]

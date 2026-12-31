@@ -432,10 +432,10 @@ theorem siblingCount_price_le : ∀ (h : ℕ) (l : List ℕ), h ≤ 64 → l.len
     price_omega
 
 /-- **An opening's bytes counted**: at most `256` positions of a tree at most `64` high with
-rows of at most `64` words. -/
-theorem openingLength_price_le {height row : ℕ} {ps : List ℕ} (hh : height ≤ 64)
-    (hr : row ≤ 64) (hl : ps.length ≤ 256) (hp : ∀ p ∈ ps, p < 2 ^ 64) :
-    openingLength.c0.price height row ps ≤ 68000000 := by
+leaves of at most `64` words. -/
+theorem openingLength_price_le {height width : ℕ} {ps : List ℕ} (hh : height ≤ 64)
+    (hr : width ≤ 64) (hl : ps.length ≤ 256) (hp : ∀ p ∈ ps, p < 2 ^ 64) :
+    openingLength.c0.price height width ps ≤ 68000000 := by
   have hd := distinctPositions_price_le ps hl hp
   have hdl := (length_distinctPositions_le ps).trans hl
   have hdm : ∀ x ∈ distinctPositions ps, x < 2 ^ 64 := fun x hx ↦
@@ -445,13 +445,13 @@ theorem openingLength_price_le {height row : ℕ} {ps : List ℕ} (hh : height �
   have hsc := (siblingCount_le height (distinctPositions ps)).trans (Nat.mul_le_mul hh hdl)
   have hm := Nat.mul_le_mul hh
     (show (distinctPositions ps).length * 700 + 500 ≤ 256 * 700 + 500 by omega)
-  have := op_le_word (o := .multiply) (a := 8) (b := row) (by norm_num) (by omega)
-  have := op_le_word (o := .multiply) (a := 8 * row) (b := (distinctPositions ps).length)
+  have := op_le_word (o := .multiply) (a := 8) (b := width) (by norm_num) (by omega)
+  have := op_le_word (o := .multiply) (a := 8 * width) (b := (distinctPositions ps).length)
     (by omega) (by omega)
   have := op_le_word (o := .multiply) (a := 32)
     (b := siblingCount height (distinctPositions ps)) (by norm_num) (by omega)
-  have hb := Nat.mul_le_mul (show 8 * row ≤ 512 by omega) hdl
-  have := op_le_word (o := .add) (a := 8 * row * (distinctPositions ps).length)
+  have hb := Nat.mul_le_mul (show 8 * width ≤ 512 by omega) hdl
+  have := op_le_word (o := .add) (a := 8 * width * (distinctPositions ps).length)
     (b := 32 * siblingCount height (distinctPositions ps)) (by omega) (by omega)
   rw [openingLength.c0.price_eq]
   simp only [loop_eq] at *

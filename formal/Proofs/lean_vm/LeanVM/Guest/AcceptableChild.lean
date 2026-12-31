@@ -164,18 +164,18 @@ def queryStepsOf {α : Type} : VerifierProgram α → B1.TypedState → List (�
       let (pow, sponge) := Id.run (absorbNonce keccakF1600 state.sponge n)
       if powOk bits pow then queryStepsOf k { state with sponge := sponge, stream := xs } else []
     | _, _ => []
-  | .commit height width row k, state => match state.stream, state.sponge.ground with
+  | .commit height width k, state => match state.stream, state.sponge.ground with
     | x0 :: x1 :: xs, none =>
       queryStepsOf k { state with
         sponge :=
           Id.run (absorb keccakF1600
             (Id.run (absorb keccakF1600 state.sponge x0 dsObserve)) x1 dsObserve)
         stream := xs
-        roots := state.roots ++ [(digestFromHalves (x0, x1), height, width, row)] }
+        roots := state.roots ++ [(digestFromHalves (x0, x1), height, width)] }
     | _, _ => []
   | .query i ps k, state => match state.roots[i]?, state.openings with
-    | some (root, height, width, row), phase :: rest =>
-      match Id.run (B1.openPhaseWithHash (m := Id) keccak256 root height width row ps phase) with
+    | some (root, height, width), phase :: rest =>
+      match Id.run (B1.openPhaseWithHash (m := Id) keccak256 root height width ps phase) with
       | some rows => (height, ps.zip phase) :: queryStepsOf (k rows) { state with openings := rest }
       | none => []
     | _, _ => []

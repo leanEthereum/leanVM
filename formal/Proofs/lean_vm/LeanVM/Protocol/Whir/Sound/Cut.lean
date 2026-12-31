@@ -95,7 +95,7 @@ def finalTailRest (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) (leve
   (sampleQueries (logN - s.alphas.length + level.logInvRate) level.queries >>= fun qs ↦
     queryOpenings index qs >>= fun words ↦
     VerifierProgram.require ((List.zip qs words).all fun (qq, row) ↦
-      foldRow (lanesOf index row) alphas =
+      foldRow (lanesOf index level.fold row) alphas =
         novelEval folded (subspaceAt (logN - s.alphas.length) (K.ofBits qq)))) >>= fun _ ↦
   sumcheck s.claim 3 (List.replicate (logN - s.alphas.length) none) >>= fun r ↦
   VerifierProgram.require (s.glued.foldl

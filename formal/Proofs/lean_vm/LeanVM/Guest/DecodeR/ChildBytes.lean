@@ -71,7 +71,7 @@ theorem runTyped_reads (H : Bytes → Digest256) (F : KeccakState → KeccakStat
         omega
       · cases h
     · cases h
-  | commit ht w r k ih =>
+  | commit ht w k ih =>
     intro n Q hp st a st' h
     simp only [runTyped] at h
     rcases hs : st.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩ <;>
@@ -84,7 +84,7 @@ theorem runTyped_reads (H : Bytes → Digest256) (F : KeccakState → KeccakStat
     omega
   | query i ps k ih =>
     intro n Q hp st a st' h
-    obtain ⟨root, height, width, row, phase, restO, rows, -, -, -, hrun⟩ :=
+    obtain ⟨root, height, width, phase, restO, rows, -, -, -, hrun⟩ :=
       (runTyped_query_eq_some_iff H F i ps k st _).mp h
     exact ih rows (hp.2 rows) (st := { st with openings := restO }) hrun
 

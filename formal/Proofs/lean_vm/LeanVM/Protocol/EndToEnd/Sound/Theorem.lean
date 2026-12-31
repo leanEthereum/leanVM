@@ -363,7 +363,7 @@ theorem doomedRun_of_verify {c : KeccakCalls.QueryCache} {π : Proof}
   obtain ⟨v, r₁, r₂, rfl, hce, -⟩ := after_bind_ret hbody
   obtain ⟨level, rest, W', -, rfl⟩ := commitStack_after_ret hce
   set e := Ev.commit (levelHeight (verifierLayout prog s).stackLog level)
-    (2 ^ level.fold) W' with he
+    (verifierLayout prog s).stackLanes W' with he
   have hce' : (commitStack (μs prog s) ρ (verifierLayout prog s).stackLanes).after [e] =
       some (.ret ()) := by cases v; exact hce
   have hpre : l₁ ++ [e] <+: hist := by
@@ -378,7 +378,7 @@ theorem doomedRun_of_verify {c : KeccakCalls.QueryCache} {π : Proof}
     rw [hm, ← hw]
     simp
   have hshape : O.ShapeOK₀ (μs prog s) ρ (commits (l₁ ++ [e])) := by
-    rw [hcomm]; exact O.shape_commitStack hadm hwell hce'
+    rw [hcomm]; exact O.shape_commitStack hadm (stackLanes_le prog s) hwell hce'
   have hdoom : RootDoom O prog s ρ (commits (l₁ ++ [e])) :=
     ⟨hshape, O.word₀ (commits (l₁ ++ [e])), O.shape_word hshape⟩
   exact ⟨l₁ ++ [e], hpre, by rw [he]; exact boundary_append_commit _ _ _ _,

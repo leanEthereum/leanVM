@@ -27,7 +27,7 @@ theorem AtPoint.step {m n : MachineData} {point : Array EW} {s₂ s₃ : TState}
   have sub (i len : Nat) (hle : i + len ≤ whirBytes) :
       Agree m.dmem n.dmem (off (pA m0) i) len (fun _ ↦ False) :=
     agree_sub hp hle fun _ _ ↦ id
-  refine ⟨hf, hs.regs.of_cs hr, (congrArg UInt64.toBitVec (hr .X20 rfl)).trans hs.workspace,
+  refine ⟨hf, hs.regs.of_cs hr, (congrArg UInt64.toBitVec (hr .X19 rfl)).trans hs.workspace,
     (congrArg UInt64.toBitVec (hr .X26 rfl)).trans hs.slot, ?_, ?_, ht, ho⟩
   · exact hs.state.agree (by simpa only [off_zero] using sub 0 stateBytes (by decide))
   · have hb := slot_bound h
@@ -50,20 +50,20 @@ theorem scalar (hp : Placed code k) (h : NextLevelPre a s level w m0)
     {st : MachineState} {point : Array EW} {s2 : TState} (hpc : st.pc = Host.addrOf (k + b5Offset))
     (hs : AtPoint a w m0 st.data point s2) (hr : runN level w m0 s = (scalarM m0 level w point).run s2)
     (cont : ∀ st v s3, st.pc = Host.addrOf (k + b7Offset) → AtPoint a w m0 st.data point s3 →
-      EWAt st.data.dmem (loc m0 104) v → runN level w m0 s = (grindM m0 level w point v).run s3 →
+      EWAt st.data.dmem (loc m0 96) v → runN level w m0 s = (grindM m0 level w point v).run s3 →
       Eventually (step1 Host.exe) (Goal a s level w m0) st) :
     Eventually (step1 Host.exe) (Goal a s level w m0) st := by
   have c := ctx h
-  have hle : 272 + readScalarStack ≤ nextLevelStack := by decide
+  have hle : 256 + readScalarStack ≤ nextLevelStack := by decide
   refine blk hp h b5_in_code (by simp [b5]) run_b5 (wfF h hs.frame) (mF h hs.frame)
     (by decide) rfl (by decide) hs.frame hpc fun st5 hm5 hpc5 hf5 _ ↦ ?_
   have hd5 := hm5.dmem_eq (wfF h hs.frame) rfl
   have eq5 (r : XReg) (hr : calleeSaved r = true) : st5.data.regs.getXReg r = st.data.regs.getXReg r := by
     cases r <;> first | contradiction | exact Match.reg_eq (mF h hs.frame) hm5 rfl rfl
-  have hx0 : st5.data.regs.X0.toBitVec = loc m0 96 := hm5.regs .X0 _ rfl
+  have hx0 : st5.data.regs.X0.toBitVec = loc m0 88 := hm5.regs .X0 _ rfl
   have hx1 : st5.data.regs.X1.toBitVec = tA m0 := (hm5.regs .X1 _ rfl).trans (congrArg UInt64.toBitVec hs.regs.x22)
   simp only [b5_length, b5Length] at hpc5
-  refine ncall c hf5 hle (o := 96) (n := 32) (by decide) (hrs a s2) hpc5 ?_
+  refine ncall c hf5 hle (o := 88) (n := 32) (by decide) (hrs a s2) hpc5 ?_
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.2.1 fun _ hq' ↦ ?_, hq.2.2.2⟩)
     fun m6 hf6 hq hsame hcs ↦ ?_
   · exact ⟨c.stackOk hf5 hle, c.rcAt hf5 hle, hx1.symm ▸ hd5.symm ▸ hs.ts,
@@ -78,7 +78,7 @@ theorem scalar (hp : Placed code k) (h : NextLevelPre a s level w m0)
     have hkeep := workspace_agree h hchange fun q hp hq ↦ by
       rcases hq with hq | hq | hq
       · rw [hx0] at hq
-        exact workspace_not_frame h hp (NativeRustcVm.InRange.of_sub hq (frNoWrap h) (by decide : 96 + 32 ≤ 272))
+        exact workspace_not_frame h hp (NativeRustcVm.InRange.of_sub hq (frNoWrap h) (by decide : 88 + 32 ≤ 256))
       · exact workspace_not_t h hp (hx1 ▸ hq)
       · exact workspace_not_callee h hf5 hle hp hq
     refine blk hp h b6_in_code (by simp [b6]) run_b6 (wfF h hf6) (mF h hf6)
@@ -90,16 +90,16 @@ theorem scalar (hp : Placed code k) (h : NextLevelPre a s level w m0)
     sym_simp at hpc6
     cases he : readScalar.run s2 with
     | none =>
-      have htag : WordAt m6.dmem (loc m0 96) 0 := by simpa only [he, Option.map_none, OptEWAt] using hv
-      have hl : (envF m0 m6).load 0 96 8 = 0#64 := load_word htag
-      have hn := (pc_cond hpc6).1 (by change ((envF m0 m6).load 0 96 8 == 0#64) = true; rw [hl]; decide)
+      have htag : WordAt m6.dmem (loc m0 88) 0 := by simpa only [he, Option.map_none, OptEWAt] using hv
+      have hl : (envF m0 m6).load 0 88 8 = 0#64 := load_word htag
+      have hn := (pc_cond hpc6).1 (by change ((envF m0 m6).load 0 88 8 == 0#64) = true; rw [hl]; decide)
       exact none_exit hp h hf6' (hn.trans (lbl_10 hp)) (hr.trans (after_scalar he))
     | some res =>
       obtain ⟨v, s3⟩ := res
-      have hv' : WordAt m6.dmem (loc m0 96) 1 ∧ EWAt m6.dmem (loc m0 104) v := by
+      have hv' : WordAt m6.dmem (loc m0 88) 1 ∧ EWAt m6.dmem (loc m0 96) v := by
         simpa only [he, Option.map_some, OptEWAt, off_off] using hv
-      have hl : (envF m0 m6).load 0 96 8 = 1#64 := load_word hv'.1
-      have hn := (pc_cond hpc6).2 (by change ¬((envF m0 m6).load 0 96 8 == 0#64) = true; rw [hl]; decide)
+      have hl : (envF m0 m6).load 0 88 8 = 1#64 := load_word hv'.1
+      have hn := (pc_cond hpc6).2 (by change ¬((envF m0 m6).load 0 88 8 == 0#64) = true; rw [hl]; decide)
       have hg := OpenOk.keep NativeVm.Math.KeepsRoots.readScalar he hs.openings
       exact cont st6 v s3 hn (hs.step h hf6' (fun r hr ↦ (eq6 r hr).trans ((hcs r hr).trans (eq5 r hr)))
         (by rw [hd6]; exact (show st5.data.dmem = st.data.dmem from hd5) ▸ hkeep)
@@ -110,14 +110,14 @@ theorem scalar (hp : Placed code k) (h : NextLevelPre a s level w m0)
 theorem grind_step (hp : Placed code k) (h : NextLevelPre a s level w m0)
     (hg : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateGrind.entryLabel) (GrindPre a s) (GrindPost a s))
     {st : MachineState} {point : Array EW} {v : EW} {s3 : TState} (hpc : st.pc = Host.addrOf (k + b7Offset))
-    (hs : AtPoint a w m0 st.data point s3) (hv : EWAt st.data.dmem (loc m0 104) v)
+    (hs : AtPoint a w m0 st.data point s3) (hv : EWAt st.data.dmem (loc m0 96) v)
     (hr : runN level w m0 s = (grindM m0 level w point v).run s3)
     (cont : ∀ st s4, st.pc = Host.addrOf (k + b9Offset) → AtPoint a w m0 st.data point s4 →
       EWAt st.data.dmem (loc m0 0) v → runN level w m0 s = (queryM m0 level w point v).run s4 →
       Eventually (step1 Host.exe) (Goal a s level w m0) st) :
     Eventually (step1 Host.exe) (Goal a s level w m0) st := by
   have c := ctx h
-  have hle : 272 + grindStack ≤ nextLevelStack := by decide
+  have hle : 256 + grindStack ≤ nextLevelStack := by decide
   refine blk hp h b7_in_code (by simp [b7]) run_b7 (wfF h hs.frame) (mF h hs.frame)
     (by decide) rfl (by decide) hs.frame hpc fun st7 hm7 hpc7 hf7 hsame7 ↦ ?_
   have eq7 (r : XReg) (hr : calleeSaved r = true) : st7.data.regs.getXReg r = st.data.regs.getXReg r := by
@@ -126,24 +126,24 @@ theorem grind_step (hp : Placed code k) (h : NextLevelPre a s level w m0)
   have ht7 := tsB h (hm7.kept (wfF h hs.frame)) hsame7 hs.ts
   have hv7 : EWAt st7.data.dmem (loc m0 0) v := by
     obtain ⟨h0, h1, h2⟩ := NativeRustcVm.ewAt_iff.mp hv
-    have l0 : (envF m0 st.data).load 0 104 8 = v.c0.toBitVec := load_word h0
-    have l1 : (envF m0 st.data).load 0 112 8 = v.c1.toBitVec := load_word (by
-      change WordAt st.data.dmem (off (base m0 272) (104 + 8)) _
+    have l0 : (envF m0 st.data).load 0 96 8 = v.c0.toBitVec := load_word h0
+    have l1 : (envF m0 st.data).load 0 104 8 = v.c1.toBitVec := load_word (by
+      change WordAt st.data.dmem (off (base m0 256) (96 + 8)) _
       rw [← off_off]; exact h1)
-    have l2 : (envF m0 st.data).load 0 120 8 = v.c2.toBitVec := load_word (by
-      change WordAt st.data.dmem (off (base m0 272) (104 + 16)) _
+    have l2 : (envF m0 st.data).load 0 112 8 = v.c2.toBitVec := load_word (by
+      change WordAt st.data.dmem (off (base m0 256) (96 + 16)) _
       rw [← off_off]; exact h2)
     rw [NativeRustcVm.ewAt_iff]
     have b0 := NativeRustcVmArm.Layout.Match.wordAt_write hm7 (r := 0) (o := 0) rfl (by decide)
-      (v := .load 0 104 8) (by decide)
+      (v := .load 0 96 8) (by decide)
     have b1 := NativeRustcVmArm.Layout.Match.wordAt_write hm7 (r := 0) (o := 8) rfl (by decide)
-      (v := .load 0 112 8) (by decide)
+      (v := .load 0 104 8) (by decide)
     have b2 := NativeRustcVmArm.Layout.Match.wordAt_write hm7 (r := 0) (o := 16) rfl (by decide)
-      (v := .load 0 120 8) (by decide)
+      (v := .load 0 112 8) (by decide)
     simp only [Sym.eval, l0, l1, l2, UInt64.ofBitVec_toBitVec, add_ofNat_zero] at b0 b1 b2
-    change WordAt st7.data.dmem (base m0 272 + BitVec.ofNat 64 0) v.c0 ∧
-      WordAt st7.data.dmem (base m0 272 + BitVec.ofNat 64 0 + 8#64) v.c1 ∧
-      WordAt st7.data.dmem (base m0 272 + BitVec.ofNat 64 0 + 16#64) v.c2
+    change WordAt st7.data.dmem (base m0 256 + BitVec.ofNat 64 0) v.c0 ∧
+      WordAt st7.data.dmem (base m0 256 + BitVec.ofNat 64 0 + 8#64) v.c1 ∧
+      WordAt st7.data.dmem (base m0 256 + BitVec.ofNat 64 0 + 16#64) v.c2
     rw [add_ofNat_zero]
     exact ⟨b0, b1, b2⟩
   simp only [b7_length, b7Length] at hpc7

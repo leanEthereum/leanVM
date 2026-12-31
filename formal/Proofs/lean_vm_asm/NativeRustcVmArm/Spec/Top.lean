@@ -57,9 +57,9 @@ def seedStack : Nat := 240 + keccakFStack
 SP and `evaluate`'s result at SP + 16), with the rest for its callees. -/
 def verifyExecutionStack : Nat := 18128
 
-/-- The stack `verify` uses: its 1120-byte frame (the `TState` at SP, the IV at SP + 784),
+/-- The stack `verify` uses: its 1072-byte frame (the `TState` at SP + 8, the IV at SP + 736),
 then `seed`'s or `verify_execution`'s. -/
-def verifyStack : Nat := 1120 + max seedStack verifyExecutionStack
+def verifyStack : Nat := 1072 + max seedStack verifyExecutionStack
 
 /-- The stack `leanvm_verify` uses: its 48-byte frame (the public input at SP, X30 at SP + 32), then
 `verify`'s. -/

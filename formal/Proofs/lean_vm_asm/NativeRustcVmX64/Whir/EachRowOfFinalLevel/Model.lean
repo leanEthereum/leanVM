@@ -15,15 +15,18 @@ public section
 theorem pairsOf_of_pairsAt {d : Mem 64} {a : BitVec 64} {ps : List (UInt64 × UInt64)}
     (h : PairsAt d a ps) : pairsOf d a ps.length = ps := NativeRustcVm.Whir.pairsOf_of_pairsAt h
 
-theorem lanesOf_size_le (index : Nat) (row : Array UInt64) : (lanesOf index row).size ≤ row.size := by
+theorem lanesOf_size_le (index : Nat) (row : Array UInt64) (h : row.size ≤ 64) :
+    (lanesOf index row).size ≤ 64 := by
   unfold lanesOf
   split
-  · simp
+  · rw [Array.size_append, Array.size_map, Array.size_replicate]
+    change row.size + (64 - row.size) ≤ 64
+    omega
   · simp [extRow]
     omega
 
 theorem leaf_size {rows : RowsW} {q : UInt64} {w : Array UInt64} (h : rows.leaf q = some w) :
-    w.size = rows.zeros + rows.row := by
+    w.size = rows.width := by
   unfold RowsW.leaf at h
   obtain ⟨k, -, rfl⟩ := Option.map_eq_some_iff.mp h
   simp [RowsW.leafAt]

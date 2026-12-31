@@ -35,8 +35,6 @@ def whirLevelsOpen (logN laneFolds : ℕ) : ℕ → List Level → WhirState →
     let s := { s with claim := claim, alphas := s.alphas ++ alphas }
     let mu := logN - s.alphas.length
     let depth := mu + level.logInvRate
-    let lanesOf : List K → List E := fun row ↦
-      if index = 0 then row.reverse.map ofK else extRow row
     match rest with
     | [] => do
       let folded ← VerifierProgram.readScalars (2 ^ mu)
@@ -44,7 +42,7 @@ def whirLevelsOpen (logN laneFolds : ℕ) : ℕ → List Level → WhirState →
       let queries ← sampleQueries depth level.queries
       let words ← VerifierProgram.queryOpenings index queries
       VerifierProgram.require ((List.zip queries words).all fun (query, row) ↦
-        foldRow (lanesOf row) alphas = novelEval folded (subspaceAt mu (K.ofBits query)))
+        foldRow (lanesOf index level.fold row) alphas = novelEval folded (subspaceAt mu (K.ofBits query)))
       let (tail, claim) ← sumcheck s.claim 3 (List.replicate mu none)
       let point := s.alphas ++ tail
       let inner := s.glued.foldl
@@ -52,7 +50,7 @@ def whirLevelsOpen (logN laneFolds : ℕ) : ℕ → List Level → WhirState →
       return { point := point.drop laneFolds ++ point.take laneFolds, inner := inner,
                residual := multilinearEval folded tail, target := claim }
     | ⟨next, _⟩ :: _ => do
-      VerifierProgram.readCommitment (levelHeight mu next) (3 * 2 ^ next.fold) (3 * 2 ^ next.fold)
+      VerifierProgram.readCommitment (levelHeight mu next) (3 * 2 ^ next.fold)
       let oodPoint ← VerifierProgram.sampleChallenges mu
       let oodValue ← VerifierProgram.readScalar
       VerifierProgram.grindProofOfWork Whir.queryGrindingBits
@@ -61,7 +59,7 @@ def whirLevelsOpen (logN laneFolds : ℕ) : ℕ → List Level → WhirState →
       let queryWeights := powers lam queries.length
       let words ← VerifierProgram.queryOpenings index queries
       let batched := sumE (List.zipWith (fun row queryWeight ↦
-        queryWeight * foldRow (lanesOf row) alphas) words queryWeights)
+        queryWeight * foldRow (lanesOf index level.fold row) alphas) words queryWeights)
       let s := glueLevel s lam mu oodPoint oodValue queries queryWeights batched
       whirLevelsOpen logN laneFolds (index + 1) rest s
 

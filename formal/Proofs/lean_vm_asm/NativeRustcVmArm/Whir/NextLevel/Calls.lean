@@ -68,7 +68,7 @@ variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {
 
 /-- The read-only data for a callee. -/
 theorem rodataAt' (h : NextLevelPre a s level w m0) (hf : NFr m0 st)
-    (hle : 272 + N' ≤ nextLevelStack) : RodataAt st N' := by
+    (hle : 256 + N' ≤ nextLevelStack) : RodataAt st N' := by
   have hN : nextLevelStack ≤ m0.regs.SP.toNat := h.1.1.2.1
   have hro := h.1.2.2.1
   have hqo := whirOut h
@@ -82,19 +82,19 @@ theorem rodataAt' (h : NextLevelPre a s level w m0) (hf : NFr m0 st)
 
 /-- **The transcript's context** for a callee. -/
 theorem whirT' (h : NextLevelPre a s level w m0) (hf : NFr m0 st)
-    (hle : 272 + N' ≤ nextLevelStack) : WhirT st (tA m0) a N' :=
+    (hle : 256 + N' ≤ nextLevelStack) : WhirT st (tA m0) a N' :=
   ⟨(ctx h).stackOk hf hle, (ctx h).rcAt hf hle, rodataAt' h hf hle, (ctx h).tstateOk hf hle,
     h.1.2.2.2.2⟩
 
 /-- An output for a callee. -/
 theorem whirOut' (h : NextLevelPre a s level w m0) (hf : NFr m0 st)
-    (hle : 272 + N' ≤ nextLevelStack) {o : BitVec 64} {n : Nat}
+    (hle : 256 + N' ≤ nextLevelStack) {o : BitVec 64} {n : Nat}
     (ho : WhirOut m0 (tA m0) a o n nextLevelStack) : WhirOut st (tA m0) a o n N' :=
   ⟨(ctx h).outOk hf hle ho.1, ho.2⟩
 
 /-- An input for a callee. -/
 theorem whirIn' (h : NextLevelPre a s level w m0) (hf : NFr m0 st)
-    (hle : 272 + N' ≤ nextLevelStack) {x : BitVec 64} {n : Nat}
+    (hle : 256 + N' ≤ nextLevelStack) {x : BitVec 64} {n : Nat}
     (hx : WhirIn m0 x n nextLevelStack) : WhirIn st x n N' :=
   ⟨⟨fun i hi ↦ hf.kept _ (hx.1.1 i hi), hx.1.2⟩, hf.apart (ctx h).hN hx.2 hle⟩
 
@@ -110,7 +110,7 @@ theorem decIn (h : NextLevelPre a s level w m0) :
 
 /-- A frame range as an input for a callee. -/
 theorem locIn (h : NextLevelPre a s level w m0) (hf : NFr m0 st)
-    (hle : 272 + N' ≤ nextLevelStack) {o n : Nat} (hon : o + n ≤ 272) :
+    (hle : 256 + N' ≤ nextLevelStack) {o n : Nat} (hon : o + n ≤ 256) :
     WhirIn st (loc m0 o) n N' :=
   ⟨⟨((ctx h).localOk hf hle hon).1, ((ctx h).localOk hf hle hon).2.1⟩,
     ((ctx h).localOk hf hle hon).2.2.2.2.1⟩

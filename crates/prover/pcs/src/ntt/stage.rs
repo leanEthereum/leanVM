@@ -15,18 +15,12 @@ use super::window::STREAM_MIN_WORDS;
 ///
 /// ```text
 ///     input, lane-major:   [ block 0 | block 1 | ... | block n-1 ]   each 2^log_rows words
-///     output, row-major:   row x = [ 0, ..., 0, block n-1 word x, ..., block 0 word x ]
+///     output, row-major:   row x = [ block 0 word x, ..., block n-1 word x, 0, ..., 0 ]
 /// ```
 ///
-/// - A row is `row_words >= n` words: the first `row_words - n` lanes are zero padding.
-/// - Codeword lane `t` past the padding takes message block `row_words - 1 - t`.
+/// - A row is `row_words >= n` words: the last `row_words - n` lanes are zero padding.
 /// - Any lane count works: a commitment encodes only the lanes that carry data, and a caller pads
 ///   the row to the vector width.
-///
-/// # Why descending
-///
-/// - The absent all-zero lanes lead every Merkle leaf image, so the proof can leave them out.
-/// - `whir::commit` has the full reason.
 ///
 /// # Performance
 ///
@@ -60,7 +54,6 @@ pub(super) fn transpose_lane_major(
 
     // Nothing reads the output back before a buffer this large is evicted.
     let stream = out.len() >= STREAM_MIN_WORDS;
-    let pad = row_words - n_lanes;
     parallel::chunks_mut(out, tile_rows * row_words, |t, out_tile| {
         with_scratch(out_tile.len(), |tile| {
             // First message row this tile covers.
@@ -68,10 +61,10 @@ pub(super) fn transpose_lane_major(
             // Fill the tile column by column: lane `lane` takes every `row_words`-th word.
             for lane in 0..row_words {
                 let slots = tile[lane..].iter_mut().step_by(row_words);
-                if lane < pad {
+                if lane >= n_lanes {
                     slots.for_each(|slot| *slot = F64::ZERO);
                 } else {
-                    let src = &msg[(row_words - 1 - lane) * rows + r0..][..tile_rows];
+                    let src = &msg[lane * rows + r0..][..tile_rows];
                     for (slot, &word) in slots.zip(src) {
                         *slot = word;
                     }
@@ -94,31 +87,29 @@ pub(super) const BATCH: usize = 1 << LOG_BATCH;
 
 /// The transpose of a lane-major message through a stage, for one gathered pass.
 ///
-/// - It owns the message and the geometry of the fill: the step, the message rows and the row width.
+/// - It owns the message and the geometry of the fill: the step and the message rows.
 /// - [`Stage::fill`] moves one octet of lanes of a batch of residues into a stage buffer.
 /// - A task fills the stage, then each block of the pass transforms a copy of it.
 pub(super) struct Stage<'a> {
     lanes: Lanes<'a>,
     log_step: usize,
     msg_rows: usize,
-    row_words: usize,
 }
 
 impl<'a> Stage<'a> {
     /// The stage of a pass whose groups are `2^log_step` rows apart, over `lanes` of `msg_rows` rows each.
-    pub(super) fn new(lanes: Lanes<'a>, log_step: usize, msg_rows: usize, row_words: usize) -> Self {
+    pub(super) fn new(lanes: Lanes<'a>, log_step: usize, msg_rows: usize) -> Self {
         Self {
             lanes,
             log_step,
             msg_rows,
-            row_words,
         }
     }
 
     /// Transpose one octet of lanes of a batch of [`BATCH`] consecutive residues from `t0` into `stage`.
     ///
-    /// - Message row `j` is `msg_rows` words apart per lane block, and word `w` of a row of `row_words` words
-    ///   is lane block `row_words - 1 - w` of the message, or zero while `w` is below the padding.
+    /// - Message row `j` is `msg_rows` words apart per lane block, and word `w` of a row is lane block `w` of the
+    ///   message, or zero past the last one.
     /// - Residue `t0 + s` takes rows `t0 + s + i * step` for `i < rows`, `step = 2^log_step`.
     /// - The octet is lanes `8 * octet..8 * octet + 8`. Together with the residues, they are 64 lanes of one transform.
     /// - `stage` has `rows` rows of 64 words.
@@ -130,23 +121,22 @@ impl<'a> Stage<'a> {
             lanes: Lanes { words: msg, n_lanes },
             log_step,
             msg_rows,
-            row_words,
         } = *self;
         // SAFETY: AVX-512F is enabled at compile time.
         #[cfg(all(target_arch = "x86_64", target_feature = "avx512f"))]
         unsafe {
-            fill_stage_tiles(stage, msg, t0, log_step, msg_rows, n_lanes, row_words, octet)
+            fill_stage_tiles(stage, msg, t0, log_step, msg_rows, n_lanes, octet)
         }
         // SAFETY: AVX2 is enabled at compile time.
         #[cfg(all(target_arch = "x86_64", target_feature = "avx2", not(target_feature = "avx512f")))]
         unsafe {
-            fill_stage_tiles(stage, msg, t0, log_step, msg_rows, n_lanes, row_words, octet)
+            fill_stage_tiles(stage, msg, t0, log_step, msg_rows, n_lanes, octet)
         }
         #[cfg(not(any(
             all(target_arch = "x86_64", target_feature = "avx512f"),
             all(target_arch = "x86_64", target_feature = "avx2", not(target_feature = "avx512f"))
         )))]
-        fill_stage_tiles(stage, msg, t0, log_step, msg_rows, n_lanes, row_words, octet);
+        fill_stage_tiles(stage, msg, t0, log_step, msg_rows, n_lanes, octet);
     }
 }
 
@@ -168,7 +158,6 @@ fn fill_stage_tiles(
     log_step: usize,
     msg_rows: usize,
     n_lanes: usize,
-    row_words: usize,
     octet: usize,
 ) {
     let rows = stage.len() / (BATCH * 8);
@@ -176,18 +165,16 @@ fn fill_stage_tiles(
         return;
     }
     assert_eq!(stage.len(), rows * BATCH * 8);
-    assert!(8 * octet + 8 <= row_words && n_lanes <= row_words);
     assert!(t0 + ((rows - 1) << log_step) + 8 <= msg_rows && n_lanes * msg_rows <= msg.len());
 
-    let pad = row_words - n_lanes;
     // The lines of a tile that are padding lanes.
-    let pad_lines = (0..8).filter(|k| 8 * octet + k < pad).fold(0u8, |m, k| m | 1 << k);
+    let pad_lines = (0..8).filter(|k| 8 * octet + k >= n_lanes).fold(0u8, |m, k| m | 1 << k);
     // Base pointer of each lane block at residue `t0` (padding lanes are never dereferenced).
     let bases: [*const F64; 8] = std::array::from_fn(|k| {
         if pad_lines >> k & 1 == 1 {
             core::ptr::null()
         } else {
-            let block = row_words - 1 - (8 * octet + k);
+            let block = 8 * octet + k;
             // SAFETY: `block < n_lanes`, `t0 + ((rows - 1) << log_step) + 8 <= msg_rows`,
             // and `n_lanes * msg_rows <= msg.len()`.
             unsafe { msg.as_ptr().add(block * msg_rows + t0) }

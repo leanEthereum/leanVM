@@ -64,9 +64,9 @@ theorem simulateQ_queryF (s : KeccakState) : simulateQ impl (callKeccakF1600 s) 
   simp [callKeccakF1600, implF]
 
 /-- Simulation commutes with an opening: it is a monad morphism. -/
-theorem simulateQ_open (root : Digest256) (ht w row : ℕ) (ps : List ℕ) (bytes : Bytes) :
-    simulateQ impl (openWithHash callKeccak256 root ht w row ps bytes) =
-      openWithHash (implH impl) root ht w row ps bytes := by
+theorem simulateQ_open (root : Digest256) (ht w : ℕ) (ps : List ℕ) (bytes : Bytes) :
+    simulateQ impl (openWithHash callKeccak256 root ht w ps bytes) =
+      openWithHash (implH impl) root ht w ps bytes := by
   rw [openWithHash_natural (fun {_} ↦ simulateQ impl) (fun _ ↦ simulateQ_pure _ _)
     (fun _ _ ↦ simulateQ_bind _ _ _)]
   congr 1
@@ -118,7 +118,7 @@ theorem simulateQ_run :
       · exact simulateQ_run _ _
       · simp
     · simp
-  | .commit ht w row k, s => by
+  | .commit ht w k, s => by
     simp only [runWithHash]
     split
     · simp only [simulateQ_bind, simulateQ_absorb]

@@ -36,7 +36,6 @@ open LeanVM.Ram.Lang LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 ram_enc LeanVM.Guest.Fast.OsCall
 ram_enc LeanVM.Guest.Fast.WhirTabs
 ram_enc LeanVM.Guest.B1.Oq
-ram_enc LeanVM.Guest.B1.OqShape
 ram_enc LeanVM.Guest.DecodeR.CellTabs
 ram_enc LeanVM.Guest.B1.Sig.XName
 ram_enc LeanVM.Guest.B1.Sig.SphName
@@ -133,9 +132,8 @@ theorem osMaxCalls_eq : Sites.osMaxCalls = 7 := by decide
 ram_rewrite osMaxCalls_eq
 
 /-- The shapes of `openingQueriesLoops`, without their names (strings have no encoding). -/
-def oqShapeTab : Array B1.OqShape :=
-  #[⟨1, 6, 32, 12⟩, ⟨0, 4, 24, 12⟩, ⟨0, 4, 24, 6⟩, ⟨1, 6, 32, 18⟩, ⟨0, 4, 24, 18⟩,
-    ⟨1, 6, 32, 24⟩, ⟨0, 4, 24, 24⟩]
+def oqShapeTab : Array B1.Oq :=
+  #[⟨1, 6, 12⟩, ⟨0, 4, 12⟩, ⟨0, 4, 6⟩, ⟨1, 6, 18⟩, ⟨0, 4, 18⟩, ⟨1, 6, 24⟩, ⟨0, 4, 24⟩]
 
 /-- A query shape, from the table. -/
 theorem oqShapeAt_eq (i : ℕ) : B1.Whir.oqShapeAt i = oqShapeTab.getD i B1.Whir.oqShapeZero := by

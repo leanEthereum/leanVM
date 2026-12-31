@@ -64,6 +64,25 @@ theorem wordsAt_pubE {m0 : MachineData} (h : NativeRustcVm.Mapped m0.dmem m0.reg
 
 variable [Host] {k : Nat}
 
+omit [Host] in
+/-- An announced layout commits at most `2^initialFold` lanes of the stack. -/
+private theorem readAnnouncedSizes_lanes {n : Nat} {s s' : TState} {L : LayoutW} {rate : Nat}
+    (h : (readAnnouncedSizes n).run s = some ((L, rate), s')) :
+    L.stackLanes ≤ 2 ^ LeanVM.Parameters.Whir.initialFold := by
+  rw [NativeVm.Math.Layout.readAnnouncedSizes_run] at h
+  rcases hr : (readScalars (2 + nTables)).run s with _ | ⟨a, t⟩
+  · rw [hr] at h
+    cases h
+  rw [hr, Option.bind_some] at h
+  have ha := NativeRustcVm.Sumcheck.readScalars_size hr
+  rw [nTables_eq_six] at ha
+  rw [NativeVm.Math.Layout.tailP_eq n a ha] at h
+  split_ifs at h
+  · simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨⟨rfl, -⟩, -⟩ := h
+    exact NativeVm.Math.Layout.placementsOf_lanes_le _
+  · cases h
+
 /-- **The walk**, from the entry: the function returns the walk's result on the prepared program
 and public input at entry. -/
 theorem walk (hp : Placed code k) (hR : Rest)
@@ -208,7 +227,7 @@ theorem walk (hp : Placed code k) (hR : Rest)
     (by rw [show st3.data.regs.X1 = st2.data.regs.X1 from hreg3 .X1]; exact hrate)
     (by rw [e22, k22]) (by rw [e24, k24]) (wordsAt_pubE g.mP) (hd3 ▸ hts')
     (by rw [hroots']; exact hroots) (hd3 ▸ hL) hsl hvc
-    (NativeRustcVm.Top.readAnnouncedSizes_keccakHeight hr)
+    (NativeRustcVm.Top.readAnnouncedSizes_keccakHeight hr) (readAnnouncedSizes_lanes hr)
 
 /-- **`verify_execution` meets its contract.** -/
 theorem verifyExecution_spec (hp : Placed code k)

@@ -68,7 +68,7 @@ theorem skelReplayUpToD_done {d : Dict} : ∀ (sk : List Op) (cs : List E) (s : 
       · obtain ⟨h1, h2⟩ := skelReplayUpToD_done (d := d) sk [] ⟨c.2, rest, roots⟩
         simp only [List.length_cons, List.take_succ_cons, List.cons_append, ← h1, skelReplayD, ht,
           hg, hv, h2, Option.map_some, and_self]
-    | commit h w row =>
+    | commit h w =>
       rcases ht : takeDigest proof with _ | ⟨root, rest⟩ <;>
         rcases hg : sp.ground with _ | g <;>
         simp only [skelReplayUpToD, ht, hg, List.length_nil, List.take_zero, List.nil_append,
@@ -80,14 +80,14 @@ theorem skelReplayUpToD_done {d : Dict} : ∀ (sk : List Op) (cs : List E) (s : 
       · simp [skelReplayD]
       dsimp only
       obtain ⟨h1, h2⟩ := skelReplayUpToD_done (d := d) sk []
-        ⟨u, rest, roots ++ [(root, h, w, row)]⟩
+        ⟨u, rest, roots ++ [(root, h, w)]⟩
       simp only [List.length_cons, List.take_succ_cons, List.cons_append, ← h1, skelReplayD, ht,
         hg, hv, hu, h2, Option.map_some, and_self]
     | query i depth count =>
       simp only [skelReplayUpToD]
-      rcases hri : roots[i]? with _ | ⟨root, height, width, row⟩
+      rcases hri : roots[i]? with _ | ⟨root, height, width⟩
       · simp [skelReplayD]
-      rcases hsk : skipOpeningBytes height row (positionsOf depth count count cs.reverse) proof
+      rcases hsk : skipOpeningBytes height width (positionsOf depth count count cs.reverse) proof
         with _ | rest
       · simp [skelReplayD, hsk]
       obtain ⟨h1, h2⟩ := skelReplayUpToD_done (d := d) sk [] ⟨sp, rest, roots⟩
@@ -193,7 +193,7 @@ theorem skelReplayUpToD_price_le {d : Dict} (hd : FwdOK d) : ∀ (sk : List Op) 
           simp only [List.length_nil] at *
           kit_omega [sponge_atoms]
       · dsimp only; kit_omega [sponge_atoms]
-    | commit h w row =>
+    | commit h w =>
       dsimp only at hs hplen hr hro ⊢
       simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, queryShapes_commit]
       simp only [commitShapes, List.length_cons] at hr ⊢
@@ -214,20 +214,20 @@ theorem skelReplayUpToD_price_le {d : Dict} (hd : FwdOK d) : ∀ (sk : List Op) 
         dsimp only
         rcases hw : absorbD d v (KeccakHash.digestHalves root).2 dsObserve with _ | u
         · dsimp only; kit_omega [sponge_atoms, show fields 3 = 36 from rfl]
-        have hl : (roots ++ [(root, h, w, row)]).length + (commitShapes sk).length ≤ 64 := by
+        have hl : (roots ++ [(root, h, w)]).length + (commitShapes sk).length ≤ 64 := by
           rw [List.length_append, List.length_singleton]
           omega
-        have hro' : RootsSmall (roots ++ [(root, h, w, row)]) := by
+        have hro' : RootsSmall (roots ++ [(root, h, w)]) := by
           intro z hz
           rcases List.mem_append.mp hz with hz | hz
           · exact hro z hz
           · rw [List.mem_singleton] at hz
             subst hz
             exact hop
-        have hR := ih [] ⟨u, rest, roots ++ [(root, h, w, row)]⟩
+        have hR := ih [] ⟨u, rest, roots ++ [(root, h, w)]⟩
           (spOK_of_absorbD hv' (by decide) hw) (hrest.trans_lt hplen) hl hro' hsk'
         have := Nat.mul_le_mul_left (queryShapes sk).length hrest
-        have := (append_le [(root, h, w, row)] roots).trans
+        have := (append_le [(root, h, w)] roots).trans
           (loop_mono (show roots.length ≤ 64 by omega) le_rfl)
         dsimp only at *
         simp only [List.length_nil] at *
@@ -240,30 +240,30 @@ theorem skelReplayUpToD_price_le {d : Dict} (hd : FwdOK d) : ∀ (sk : List Op) 
       obtain ⟨hi, hdep, hcnt⟩ := hop
       have hG := (getInternal_le roots i (by omega)).trans
         (Nat.add_le_add_right (loop_mono (n' := 64) hi le_rfl) _)
-      rcases hri : roots[i]? with _ | ⟨root, height, width, row⟩
+      rcases hri : roots[i]? with _ | ⟨root, height, width⟩
       · dsimp only; kit_omega [sponge_atoms, show fields 3 = 36 from rfl]
-      obtain ⟨hht, hrow⟩ : height ≤ 64 ∧ row ≤ 64 := hro _ (List.mem_of_getElem? hri)
+      obtain ⟨hht, hrow⟩ : height ≤ 64 ∧ width ≤ 64 := hro _ (List.mem_of_getElem? hri)
       have hrev := reverseAux_le cs []
       have hpos := positionsOf_price_le hdep count count cs.reverse (by omega) (by omega)
       have hpl := (length_positionsOf_le depth count count cs.reverse).trans hcnt
       have hpm : ∀ p ∈ positionsOf depth count count cs.reverse, p < 2 ^ 64 := fun p hp ↦
         lt_of_lt_of_le (positionsOf_lt depth _ _ _ p hp) (Nat.pow_le_pow_right (by norm_num) hdep)
       have hol := openingLength_price_le hht hrow hpl hpm
-      have hn : openingLength height row (positionsOf depth count count cs.reverse) < 2 ^ 64 := by
-        have h1 := openingLength_le height row (positionsOf depth count count cs.reverse)
-        have h2 := Nat.mul_le_mul hpl (show 8 * row + 32 * height ≤ 2560 by omega)
+      have hn : openingLength height width (positionsOf depth count count cs.reverse) < 2 ^ 64 := by
+        have h1 := openingLength_le height width (positionsOf depth count count cs.reverse)
+        have h2 := Nat.mul_le_mul hpl (show 8 * width + 32 * height ≤ 2560 by omega)
         omega
       have hdrop := dropBytesBack_le
-        (openingLength height row (positionsOf depth count count cs.reverse)) proof hn hplen
+        (openingLength height width (positionsOf depth count count cs.reverse)) proof hn hplen
       simp only [backByteM] at hdrop
       dsimp only
-      rcases hsk : skipOpeningBytes height row (positionsOf depth count count cs.reverse) proof
+      rcases hsk : skipOpeningBytes height width (positionsOf depth count count cs.reverse) proof
         with _ | rest
       · dsimp only
         simp only [loop_eq] at *
         kit_omega [sponge_atoms, show fields 3 = 36 from rfl]
       · have hrest : proof.length =
-            rest.length + openingLength height row (positionsOf depth count count cs.reverse) := by
+            rest.length + openingLength height width (positionsOf depth count count cs.reverse) := by
           obtain ⟨pre, hpre, rfl⟩ := dropBytesBack_eq_some hsk
           rw [List.length_append, hpre]
         have := ih [] ⟨sp, rest, roots⟩ hs (show rest.length < 2 ^ 64 by omega)
@@ -276,8 +276,8 @@ theorem skelReplayUpToD_price_le {d : Dict} (hd : FwdOK d) : ∀ (sk : List Op) 
 /-! ## The parse without the sponge -/
 
 /-- **The parse without the sponge appends its skeleton's commitments' shapes** to the roots. -/
-theorem skelBlindD_roots : ∀ {sk : List Op} {b : Bytes} {r : List (Digest256 × ℕ × ℕ × ℕ)}
-    {x : List EvP × Bytes × List (Digest256 × ℕ × ℕ × ℕ)}, skelBlindD sk b r = some x →
+theorem skelBlindD_roots : ∀ {sk : List Op} {b : Bytes} {r : List (Digest256 × ℕ × ℕ)}
+    {x : List EvP × Bytes × List (Digest256 × ℕ × ℕ)}, skelBlindD sk b r = some x →
       x.2.2.map rootShape = r.map rootShape ++ commitShapes sk ∧ x.1.length = sk.length ∧
         x.2.1.length ≤ b.length
   | [], b, r, x, h => by
@@ -311,7 +311,7 @@ theorem skelBlindD_roots : ∀ {sk : List Op} {b : Bytes} {r : List (Digest256 �
       obtain ⟨pre, -, rfl⟩ := takeScalar_eq_some ht
       exact ⟨by simpa [commitShapes] using h1, by simp [h2],
         by simp only [List.length_append]; omega⟩
-    | commit height width row =>
+    | commit height width =>
       simp only [skelBlindD] at h
       rcases ht : takeDigest b with _ | ⟨root, rest⟩
       · simp [ht] at h
@@ -331,20 +331,20 @@ theorem skelBlindD_roots : ∀ {sk : List Op} {b : Bytes} {r : List (Digest256 �
 `64`, the entry. -/
 def blindOpM : ℕ := 100000
 
-theorem blindLam0_le (x : E) (r : List EvP × Bytes × List (Digest256 × ℕ × ℕ × ℕ)) :
+theorem blindLam0_le (x : E) (r : List EvP × Bytes × List (Digest256 × ℕ × ℕ)) :
     skelBlindDC.lam0.price x r + capture 1 ≤ 300 := by
   rw [skelBlindDC.lam0.price_eq]; kit_omega [sponge_atoms]
 
-theorem blindLam1_le (r : List EvP × Bytes × List (Digest256 × ℕ × ℕ × ℕ)) :
+theorem blindLam1_le (r : List EvP × Bytes × List (Digest256 × ℕ × ℕ)) :
     skelBlindDC.lam1.price r + capture 0 ≤ 300 := by
   rw [skelBlindDC.lam1.price_eq]; kit_omega [sponge_atoms]
 
-theorem blindLam2_le (r : List EvP × Bytes × List (Digest256 × ℕ × ℕ × ℕ)) :
+theorem blindLam2_le (r : List EvP × Bytes × List (Digest256 × ℕ × ℕ)) :
     skelBlindDC.lam2.price r + capture 0 ≤ 300 := by
   rw [skelBlindDC.lam2.price_eq]; kit_omega [sponge_atoms]
 
 /-- **The parse without the sponge**: within `blindOpM` an operation, at most `64` roots in all. -/
-theorem skelBlindD_price_le : ∀ (sk : List Op) (b : Bytes) (r : List (Digest256 × ℕ × ℕ × ℕ)),
+theorem skelBlindD_price_le : ∀ (sk : List Op) (b : Bytes) (r : List (Digest256 × ℕ × ℕ)),
     r.length + (commitShapes sk).length ≤ 64 →
       skelBlindDC.price sk b r ≤ sk.length * blindOpM + 200
   | [], b, r, _ => by rw [skelBlindDC.price_eq]; dsimp only; kit_omega [sponge_atoms]
@@ -380,20 +380,20 @@ theorem skelBlindD_price_le : ∀ (sk : List Op) (b : Bytes) (r : List (Digest25
           (fun r' ↦ skelBlindDC.lam2.price r' + capture 0) (skelBlindD sk rest r) blindLam2_le
         dsimp only at *
         kit_omega [sponge_atoms]
-    | commit h w row =>
+    | commit h w =>
       simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte] at ⊢
       simp only [commitShapes, List.length_cons] at hr
       have hT := takeDigest_le b
       rcases ht : takeDigest b with _ | ⟨root, rest⟩
       · dsimp only; kit_omega [sponge_atoms, show fields 3 = 36 from rfl]
-      have hl : (r ++ [(root, h, w, row)]).length + (commitShapes sk).length ≤ 64 := by
+      have hl : (r ++ [(root, h, w)]).length + (commitShapes sk).length ≤ 64 := by
         rw [List.length_append, List.length_singleton]
         omega
       have := ih rest _ hl
       have := optionMap_le (fun r' ↦ ((none, none) :: r'.1, r'.2))
         (fun r' ↦ skelBlindDC.lam2.price r' + capture 0)
-        (skelBlindD sk rest (r ++ [(root, h, w, row)])) blindLam2_le
-      have := (append_le [(root, h, w, row)] r).trans
+        (skelBlindD sk rest (r ++ [(root, h, w)])) blindLam2_le
+      have := (append_le [(root, h, w)] r).trans
         (loop_mono (show r.length ≤ 64 by omega) le_rfl)
       dsimp only at *
       kit_omega [sponge_atoms, show fields 3 = 36 from rfl]

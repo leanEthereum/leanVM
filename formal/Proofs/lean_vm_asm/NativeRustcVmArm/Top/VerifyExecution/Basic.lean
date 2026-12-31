@@ -29,7 +29,7 @@ public section
 theorem verifyExecutionStack_eq : verifyExecutionStack = 18128 := rfl
 theorem workAreaBytes_eq : workAreaBytes = 801568 := by
   rw [workAreaBytes, NativeVm.Entry.workWords_val]
-theorem tstateBytes_eq : tstateBytes = 784 := rfl
+theorem tstateBytes_eq : tstateBytes = 728 := rfl
 
 section
 variable [Labels]
@@ -44,14 +44,14 @@ data. -/
 structure Geo (a : Region) (m0 : MachineData) : Prop where
   s : 18128 ≤ m0.regs.SP.toBitVec.toNat
   al : m0.regs.SP.toBitVec.toNat % 16 = 0
-  tN : m0.regs.X0.toBitVec.toNat + 784 ≤ 2 ^ 64
+  tN : m0.regs.X0.toBitVec.toNat + 728 ≤ 2 ^ 64
   aN : a.addr.toNat + a.size ≤ 2 ^ 64
   pN : m0.regs.X3.toBitVec.toNat + 32 ≤ 2 ^ 64
   wN : m0.regs.X4.toBitVec.toNat + 801568 ≤ 2 ^ 64
   bN : m0.regs.X1.toBitVec.toNat + 8 * m0.regs.X2.toNat ≤ 2 ^ 64
   hdr : 5 ≤ m0.regs.X2.toNat
   n32 : m0.regs.X2.toNat < 2 ^ 32
-  tS : m0.regs.X0.toBitVec.toNat + 784 ≤ m0.regs.SP.toBitVec.toNat - 18128 ∨
+  tS : m0.regs.X0.toBitVec.toNat + 728 ≤ m0.regs.SP.toBitVec.toNat - 18128 ∨
     m0.regs.SP.toBitVec.toNat ≤ m0.regs.X0.toBitVec.toNat
   aS : a.addr.toNat + a.size ≤ m0.regs.SP.toBitVec.toNat - 18128 ∨
     m0.regs.SP.toBitVec.toNat ≤ a.addr.toNat
@@ -61,11 +61,11 @@ structure Geo (a : Region) (m0 : MachineData) : Prop where
     m0.regs.SP.toBitVec.toNat ≤ m0.regs.X4.toBitVec.toNat
   bS : m0.regs.X1.toBitVec.toNat + 8 * m0.regs.X2.toNat ≤ m0.regs.SP.toBitVec.toNat - 18128 ∨
     m0.regs.SP.toBitVec.toNat ≤ m0.regs.X1.toBitVec.toNat
-  ta : m0.regs.X0.toBitVec.toNat + 784 ≤ a.addr.toNat ∨
+  ta : m0.regs.X0.toBitVec.toNat + 728 ≤ a.addr.toNat ∨
     a.addr.toNat + a.size ≤ m0.regs.X0.toBitVec.toNat
-  tp : m0.regs.X0.toBitVec.toNat + 784 ≤ m0.regs.X3.toBitVec.toNat ∨
+  tp : m0.regs.X0.toBitVec.toNat + 728 ≤ m0.regs.X3.toBitVec.toNat ∨
     m0.regs.X3.toBitVec.toNat + 32 ≤ m0.regs.X0.toBitVec.toNat
-  tw : m0.regs.X0.toBitVec.toNat + 784 ≤ m0.regs.X4.toBitVec.toNat ∨
+  tw : m0.regs.X0.toBitVec.toNat + 728 ≤ m0.regs.X4.toBitVec.toNat ∨
     m0.regs.X4.toBitVec.toNat + 801568 ≤ m0.regs.X0.toBitVec.toNat
   ap : a.addr.toNat + a.size ≤ m0.regs.X3.toBitVec.toNat ∨
     m0.regs.X3.toBitVec.toNat + 32 ≤ a.addr.toNat
@@ -74,7 +74,7 @@ structure Geo (a : Region) (m0 : MachineData) : Prop where
   pw : m0.regs.X3.toBitVec.toNat + 32 ≤ m0.regs.X4.toBitVec.toNat ∨
     m0.regs.X4.toBitVec.toNat + 801568 ≤ m0.regs.X3.toBitVec.toNat
   bt : m0.regs.X1.toBitVec.toNat + 8 * m0.regs.X2.toNat ≤ m0.regs.X0.toBitVec.toNat ∨
-    m0.regs.X0.toBitVec.toNat + 784 ≤ m0.regs.X1.toBitVec.toNat
+    m0.regs.X0.toBitVec.toNat + 728 ≤ m0.regs.X1.toBitVec.toNat
   bw : m0.regs.X1.toBitVec.toNat + 8 * m0.regs.X2.toNat ≤ m0.regs.X4.toBitVec.toNat ∨
     m0.regs.X4.toBitVec.toNat + 801568 ≤ m0.regs.X1.toBitVec.toNat
   mS : Mapped m0.dmem (stackBelow m0 verifyExecutionStack) verifyExecutionStack
@@ -82,7 +82,7 @@ structure Geo (a : Region) (m0 : MachineData) : Prop where
   mW : Mapped m0.dmem m0.regs.X4.toBitVec 801568
   mB : Mapped m0.dmem m0.regs.X1.toBitVec (8 * m0.regs.X2.toNat)
   rod : RodataAt m0 verifyExecutionStack
-  rt : RodataApart m0.regs.X0.toBitVec 784
+  rt : RodataApart m0.regs.X0.toBitVec 728
   ra : RodataApart a.addr a.size
   rp : RodataApart m0.regs.X3.toBitVec 32
   rw : RodataApart m0.regs.X4.toBitVec 801568
@@ -95,7 +95,7 @@ theorem geo_of {a : Region} {s : TState} {m0 : MachineData} (hpre : VerifyExecut
   have hs : 18128 ≤ m0.regs.SP.toBitVec.toNat := hsN
   have hsb : (stackBelow m0 18128).toNat = m0.regs.SP.toBitVec.toNat - 18128 :=
     toNat_subAddr hs
-  have hTN : m0.regs.X0.toBitVec.toNat + 784 ≤ 2 ^ 64 := hts.footprint.1.2
+  have hTN : m0.regs.X0.toBitVec.toNat + 728 ≤ 2 ^ 64 := hts.footprint.1.2
   have hAN : a.addr.toNat + a.size ≤ 2 ^ 64 := hts.footprint.2.1.2
   simp only [NativeRustcVm.disjoint_cons_iff, List.forall_mem_cons, List.mem_nil_iff,
     false_implies, implies_true, NativeRustcVm.disjoint_nil, and_true, NativeRustcVm.Apart, stackR,
@@ -135,7 +135,7 @@ theorem Geo.wAddr (g : Geo a m0) {o : Nat} (ho : o < 801568) :
 
 /-- A changed address as numbers. -/
 theorem Geo.writable (g : Geo a m0) {p : BitVec 64} (hp : Writable m0 p) :
-    (m0.regs.X0.toBitVec.toNat ≤ p.toNat ∧ p.toNat < m0.regs.X0.toBitVec.toNat + 784) ∨
+    (m0.regs.X0.toBitVec.toNat ≤ p.toNat ∧ p.toNat < m0.regs.X0.toBitVec.toNat + 728) ∨
     (m0.regs.X4.toBitVec.toNat ≤ p.toNat ∧ p.toNat < m0.regs.X4.toBitVec.toNat + 801568) ∨
     (m0.regs.SP.toBitVec.toNat - 18128 ≤ p.toNat ∧ p.toNat < m0.regs.SP.toBitVec.toNat) := by
   have hs := g.s

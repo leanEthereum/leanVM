@@ -45,11 +45,11 @@ def raxF (x : BitVec 64) : BitVec 64 :=
 /-- `r14P`'s value. -/
 def r14F (x : BitVec 64) : BitVec 64 := BinOp.apply .and .W32 (tailF x) (BitVec.ofNat 64 248)
 
-/-- `17 nb`, as `b31` computes it. -/
+/-- `17 nb`, as `b100` and `b101` computes it. -/
 def n17F (x : BitVec 64) : BitVec 64 :=
   BinOp.apply .add .W64 x (BinOp.apply .shl .W32 (UnOp.apply .trunc .W32 x) (BitVec.ofNat 64 4))
 
-/-- `136 nb`, as `b31` computes it. -/
+/-- `136 nb`, as `b100` and `b101` computes it. -/
 def n136F (x : BitVec 64) : BitVec 64 :=
   BinOp.apply .add .W64 (BinOp.apply .shl .W32 (UnOp.apply .trunc .W32 x) (BitVec.ofNat 64 7))
     (BinOp.apply .mul .W64 x (BitVec.ofNat 64 8))

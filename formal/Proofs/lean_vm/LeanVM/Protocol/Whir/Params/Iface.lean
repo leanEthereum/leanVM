@@ -43,13 +43,13 @@ theorem isMultiaffine_of_multilinear {μ : ℕ} {w : List E → E} (hw : IsMulti
 /-- The stack's word is the first commitment's. -/
 theorem shape_word {μ R : ℕ} {cs : List (ℕ × ℕ × Word)} (h : ShapeOK₀ μ R cs) :
     firstWordC cs = some (wordOf cs 0) := by
-  obtain ⟨-, W, hW, -⟩ := h
+  obtain ⟨-, lanes, W, -, hW, -⟩ := h
   rw [firstWordC, Sound.wordOf, List.head?_eq_getElem?, hW]
   rfl
 
 /-- The stack's root, as `commitStack` reads it, has level 0's shape. -/
-theorem shape_commitStack {μ R lanes : ℕ} (h : Whir.Admissible μ R) {e : Ev}
-    (hw : ∀ ht w W, e = Ev.commit ht w W → WellShaped w W)
+theorem shape_commitStack {μ R lanes : ℕ} (h : Whir.Admissible μ R)
+    (hlanes : lanes ≤ 2 ^ laneBits) {e : Ev} (hw : ∀ ht w W, e = Ev.commit ht w W → WellShaped w W)
     (ha : (commitStack μ R lanes).after [e] = some (.ret ())) : ShapeOK₀ μ R (commits [e]) := by
   obtain ⟨level, rest, W, hc, he⟩ := Sound.commitStack_after_ret ha
   obtain ⟨level', rest', F⟩ := level0Facts (shapeOK_of_admissible h)
@@ -58,11 +58,9 @@ theorem shape_commitStack {μ R lanes : ℕ} (h : Whir.Admissible μ R) {e : Ev}
   obtain ⟨rfl, rfl⟩ := heq
   have hfold := F.hℓ
   have hrate : level.logInvRate = R := by rw [F.hA.head.2, F.hR₀]
-  obtain rfl : e = Ev.commit (levelHeight μ level) (2 ^ level.fold) W := by simpa using he
-  refine ⟨rfl, W, ?_, ?_⟩
-  · simp only [commits, List.getElem?_cons_zero, levelHeight, hfold, hrate]
-  · have := hw _ _ _ rfl
-    rwa [hfold] at this
+  obtain rfl : e = Ev.commit (levelHeight μ level) lanes W := by simpa using he
+  refine ⟨rfl, lanes, W, hlanes, ?_, hw _ _ _ rfl⟩
+  simp only [commits, List.getElem?_cons_zero, levelHeight, hfold, hrate]
 
 /-- **The deployed opening's interface.** -/
 noncomputable def openingIface : EndToEnd.Sound.OpeningIface where
@@ -71,7 +69,7 @@ noncomputable def openingIface : EndToEnd.Sound.OpeningIface where
   ShapeOK₀ := ShapeOK₀
   word₀ cs := wordOf cs 0
   shape_word h := shape_word h
-  shape_commitStack h := shape_commitStack h
+  shape_commitStack h hl := shape_commitStack h hl
   candidates_finite W h := (candidates_facts h W).1
   card_candidates_le W h := (candidates_facts h W).2
   listMax₀_le h := listMax₀_le h

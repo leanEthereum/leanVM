@@ -83,7 +83,7 @@ def anchors : List (List String) := [
   ["da_factors__L6_L7_L128"],
   ["decode_query_windows__L14_L2", "gkr_layer__L3_L0"],
   ["decode_query_windows__L20_L8", "gkr_layer__L0_L1_loop0"],
-  ["level0_row__L6_L4"]]
+  ["level0_row__L60"]]
 
 /-- `XWalk0/1`'s entries per run, `XWalkI`'s, `XLq`'s runs, `XOs0/1`'s entries per run. -/
 def walkRun : Nat := 4
@@ -200,7 +200,7 @@ def tables (G : Guest) : Except String Tables := do
   -- the `ext` functions and their relations
   let mut xs : List XEnt := []
   for (j, s, ns) in family "opening_queries" do
-    let [base, _, _, pd] := ns | throw s!"{s}: not a specialization of four numbers"
+    let [base, _, pd] := ns | throw s!"{s}: not a specialization of three numbers"
     let lvl0 := if base == 1 then [(8, zerosCap)] else []
     xs := xs ++ [⟨j, s, lvl0, s!".qw {pd} 3 7"⟩]
     match (G.fns[j]!.body.filterMap fun | .callIf _ f _ => some f | _ => none) with
@@ -210,10 +210,10 @@ def tables (G : Guest) : Except String Tables := do
       xs := xs ++ [⟨li, G.stable[li]!, if base == 1 then [(5, zerosCap)] else [], s!".qw {pd} 3 4"⟩]
     | ls => throw s!"{s} has {ls.length} loop calls, not one"
   for (j, s, ns) in family "opening_first" do
-    let [_, _, pd] := ns | throw s!"{s}: not a specialization of three numbers"
+    let [_, pd] := ns | throw s!"{s}: not a specialization of two numbers"
     xs := xs ++ [⟨j, s, [(7, zerosCap)], s!".qw {pd} 3 6"⟩]
   for (j, s, ns) in family "level_queries" do
-    let q :: base :: _ :: _ :: d :: cd :: _ := ns | throw s!"{s}: not a specialization"
+    let q :: base :: _ :: d :: cd :: _ := ns | throw s!"{s}: not a specialization"
     unless 0 < q && cd ≤ d do throw s!"{s}: no queries, or a cap deeper than the tree"
     xs := xs ++ [⟨j, s, if base == 1 then [(4, zerosCap)] else [], s!".lq {d - cd} 3 {q - 1}"⟩]
   xs := sortBy (·.idx) xs

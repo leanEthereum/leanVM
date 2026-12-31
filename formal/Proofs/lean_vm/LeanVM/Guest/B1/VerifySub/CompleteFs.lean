@@ -163,7 +163,7 @@ noncomputable def vsSlotP {bytecode : List K} {iv : Digest256} {c : Child} (S : 
   | 7 => fun rd t ↦ ((∀ op, Budget.WeighsLe coreProgram (Count.vsWordsOs.ωv op)
       (vtWB Count.vsWordsOs.toVsWords op) t) ∧ Tables.VtPops S.H rd t) ∧ ExE rd t
   | 10 => ExE
-  | 12 => fun rd t ↦ (vsPos bytecode iv c S.layout.stackLanes rd t ∧
+  | 12 => fun rd t ↦ (vsPos bytecode iv c rd t ∧
       OsWithin Deployed.fs Count.vsWordsOs.Bnd (S.μs - Whir.minOpenLog) t) ∧ ExE rd t
   | _ => fun rd t ↦ (∀ op, Budget.WeighsLe coreProgram (Count.vsWordsOs.ωv op)
       (termWB Count.vsWordsOs.toVsWords op) t) ∧ ExE rd t

@@ -36,7 +36,7 @@ theorem sample (hp : Placed code k) (h : NextLevelPre a s level w m0)
     Eventually (step1 Host.exe) (Goal a s level w m0) st := by
   have d := input h
   have c := ctx h
-  have hle : 272 + sampleQueriesStack ≤ nextLevelStack := by decide
+  have hle : 256 + sampleQueriesStack ≤ nextLevelStack := by decide
   refine blk hp h b9_in_code (by simp [b9]) run_b9 (wfF h hs.frame) (mF h hs.frame)
     (by decide) rfl (by decide) hs.frame hpc fun st9 hm9 hpc9 hf9 _ ↦ ?_
   have hd9 : st9.data.dmem = st.data.dmem := hm9.dmem_eq (wfF h hs.frame) rfl
@@ -124,7 +124,7 @@ theorem sample (hp : Placed code k) (h : NextLevelPre a s level w m0)
     sym_simp at hpc10
     have hpc10 := (pc_cond hpc10).2 (by simp [Env.ofMachine_regs, show m10.regs.getXReg .X0 = 1 from h0])
     have eq (r : XReg) (hr : calleeSaved r = true) := (eq10 r hr).trans ((hcs r hr).trans (eq9 r hr))
-    exact cont st10 qs s5 hpc10 ⟨hf10', hs.regs.of_cs eq, (congrArg UInt64.toBitVec (eq .X20 rfl)).trans hs.workspace,
+    exact cont st10 qs s5 hpc10 ⟨hf10', hs.regs.of_cs eq, (congrArg UInt64.toBitVec (eq .X19 rfl)).trans hs.workspace,
       (congrArg UInt64.toBitVec (eq .X26 rfl)).trans hs.slot, hd10.symm ▸ hw10, hd10.symm ▸ hp10,
       hd10.symm ▸ hts, OpenOk.keep (NativeVm.Math.Whir.sampleQueries_keepsRoots _ _) hres hs.openings⟩
       (hd10.symm ▸ hv10) (hd10.symm ▸ hqs) (hr.trans (after_queries hres))

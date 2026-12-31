@@ -4,7 +4,7 @@
 //!
 //! The proof is read as `crates/verifier`'s `transcript.rs` reads it: the front cursor takes every
 //! scalar (24 bytes) and digest (32 bytes); the back cursor takes the Merkle openings from the end,
-//! a row or a 32-byte sibling at a time, each the last bytes left.
+//! a leaf or a 32-byte sibling at a time, each the last bytes left.
 
 use crate::field::{EW, ZERO, poly_eval, sum_e};
 use crate::keccak::{Digest, State, digest_eq, hash_pair, keccak_f, keccak256_words};
@@ -106,15 +106,13 @@ impl SpongeW {
     }
 }
 
-/// `RootW`: a root read, with its tree's height, its leaves' width, and the words of a leaf the
-/// proof carries, the ones before them zero.
+/// `RootW`: a root read, with its tree's height and its leaves' width.
 #[derive(Clone, Copy, Default)]
 #[repr(C)]
 pub struct RootW {
     pub digest: Digest,
     pub height: u64,
     pub width: u64,
-    pub row: u64,
 }
 
 /// A node of a level: its position and its digest.
@@ -159,44 +157,39 @@ fn digest_words(bytes: &[u8]) -> Option<Digest> {
     ])
 }
 
-/// The leaves an opening read: the rows in the proof, read in place, the row of the `k`-th distinct
-/// position the `k`-th from the end.
+/// The leaves an opening read, in place in the proof: the leaf of the `k`-th distinct position is the
+/// `k`-th from the end.
 #[derive(Clone, Copy)]
 #[repr(C)]
 pub struct Rows<'a, 'b> {
     bytes: &'a [u8],
     positions: &'b [u64],
-    /// The words of a row, and the zero words before them in its leaf.
-    row: usize,
-    zeros: usize,
+    /// The words of a leaf.
+    width: usize,
 }
 
 impl Rows<'_, '_> {
-    /// The bytes of the `k`-th distinct position's row.
+    /// The bytes of the `k`-th distinct position's leaf.
     #[inline(always)]
-    fn row_bytes(&self, k: usize) -> Option<&[u8]> {
-        let end = self.bytes.len().checked_sub(k.checked_mul(8 * self.row)?)?;
-        self.bytes.get(end.checked_sub(8 * self.row)?..end)
+    fn leaf_bytes(&self, k: usize) -> Option<&[u8]> {
+        let end = self.bytes.len().checked_sub(k.checked_mul(8 * self.width)?)?;
+        self.bytes.get(end.checked_sub(8 * self.width)?..end)
     }
 
     /// Word `i` of the `k`-th distinct position's leaf; `0` past its end.
     #[inline(always)]
     fn leaf_word(&self, k: usize, i: usize) -> u64 {
-        match i.checked_sub(self.zeros) {
-            Some(at) => self.row_bytes(k).and_then(|row| word_at(row, 8 * at)).unwrap_or(0),
-            None => 0,
-        }
+        self.leaf_bytes(k).and_then(|leaf| word_at(leaf, 8 * i)).unwrap_or(0)
     }
 
-    /// The leaf at `position`, a queried one, into `out`, zero prefix included; its full width.
+    /// The leaf at `position`, a queried one, into `out`; its width.
     #[inline(never)]
     pub fn leaf(&self, position: u64, out: &mut [u64; MAX_LEAF_WORDS]) -> Option<usize> {
         let k = self.positions.iter().position(|&p| p == position)?;
-        let width = self.zeros + self.row;
-        for (i, slot) in out.get_mut(..width)?.iter_mut().enumerate() {
+        for (i, slot) in out.get_mut(..self.width)?.iter_mut().enumerate() {
             *slot = self.leaf_word(k, i);
         }
-        Some(width)
+        Some(self.width)
     }
 }
 
@@ -335,17 +328,12 @@ impl<'a> TState<'a> {
         require(pow_ok_w(bits, pow))
     }
 
-    /// `readCommitment height width row`: a digest and its Merkle tree shape.
+    /// `readCommitment height width`: a digest and its Merkle tree shape.
     #[inline(never)]
-    pub fn read_commitment(&mut self, height: u64, width: u64, row: u64) -> Option<()> {
+    pub fn read_commitment(&mut self, height: u64, width: u64) -> Option<()> {
         let digest = self.read_digest()?;
         let slot = self.roots.get_mut(self.n_roots)?;
-        *slot = RootW {
-            digest,
-            height,
-            width,
-            row,
-        };
+        *slot = RootW { digest, height, width };
         self.n_roots += 1;
         Some(())
     }
@@ -379,14 +367,13 @@ impl<'a> TState<'a> {
     }
 
     /// `queryOpenings i queries`: the opening of root `i` at `queries`, read from the back: the
-    /// rows at the distinct positions, ascending, then level by level each sibling no path gives;
+    /// leaves at the distinct positions, ascending, then level by level each sibling no path gives;
     /// every path climbs to the root. Its leaves.
     #[inline(never)]
     pub fn query_openings<'b>(&mut self, i: usize, queries: &[u64], m: &'b mut MerkleW) -> Option<Rows<'a, 'b>> {
         let root = *self.roots.get(..self.n_roots)?.get(i)?;
         let height = usize::try_from(root.height).ok()?;
-        let (width, row) = (usize::try_from(root.width).ok()?, usize::try_from(root.row).ok()?);
-        let zeros = width.checked_sub(row)?;
+        let width = usize::try_from(root.width).ok()?;
         require(width <= MAX_LEAF_WORDS)?;
         // `sortD`.
         let mut n = 0;
@@ -395,10 +382,9 @@ impl<'a> TState<'a> {
         }
         let MerkleW { positions, nodes } = m;
         let rows = Rows {
-            bytes: self.back((8 * row).checked_mul(n)?)?,
+            bytes: self.back((8 * width).checked_mul(n)?)?,
             positions: positions.get(..n)?,
-            row,
-            zeros,
+            width,
         };
         for (k, (node, &key)) in nodes[0].iter_mut().zip(rows.positions).enumerate() {
             *node = Node {

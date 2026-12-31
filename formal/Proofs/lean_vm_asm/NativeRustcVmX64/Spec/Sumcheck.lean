@@ -69,12 +69,12 @@ def climbLevelStack : Nat := 48 + 136 + 8 + hashPairStack
 /-- The stack `keccak256_words::<query_openings's closure>` uses: 6 pushes, its 280-byte frame,
 then the return address and the larger stack of `memset`'s (none) and `keccak_f`'s. -/
 def keccak256WordsLeafStack : Nat := 48 + 280 + 8 + keccakFStack
-/-- The stack `Rows::leaf` uses: its 5 pushes. -/
-def rowsLeafStack : Nat := 40
-/-- The stack `query_openings` uses: 6 pushes, its 152-byte frame, then the return address and the
+/-- The stack `Rows::leaf` uses: its 3 pushes. -/
+def rowsLeafStack : Nat := 24
+/-- The stack `query_openings` uses: 6 pushes, its 136-byte frame, then the return address and the
 largest stack of `ins_d`'s, `keccak256_words`'s and `climb_level`'s. -/
 def queryOpeningsStack : Nat :=
-  48 + 152 + 8 + max insDStack (max keccak256WordsLeafStack climbLevelStack)
+  48 + 136 + 8 + max insDStack (max keccak256WordsLeafStack climbLevelStack)
 /-- The round polynomial's pushes and 88-byte frame, then a callee's return address and stack. -/
 def roundPolyStack : Nat :=
   48 + 88 + 8 + max (max readScalarStack readScalarsStack) (max sumEStack ewMulStack)
@@ -155,8 +155,7 @@ def Keccak256WordsLeafPre (a : NativeRustcVm.Region) (q : BitVec 64) (rows : Row
   let out := reg m .rdi; let r := reg m .rcx
   let N := keccak256WordsLeafStack
   StackOk m N ∧ RcAt m N ∧ RowsAt m.dmem r a q rows ∧ NoWrap r rowsBytes ∧
-    (reg m .rsi).toNat = rows.zeros + rows.row ∧
-    (reg m .rdx).toNat = 8 * (rows.zeros + rows.row) ∧
+    (reg m .rsi).toNat = rows.width ∧ (reg m .rdx).toNat = 8 * rows.width ∧
     (reg m .r8).toNat < rows.positions.size ∧
     Apart r rowsBytes (stackBelow m N) (N + 8) ∧ Apart a.addr a.size (stackBelow m N) (N + 8) ∧
     NoWrap a.addr a.size ∧

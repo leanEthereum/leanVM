@@ -12,11 +12,7 @@
 //! contiguous block `q[l·2^(μ-LOG_BATCH) ..)`, so only
 //! [`crate::cpu::StackShape::n_lanes`] of them are ever encoded, and the
 //! opening's dense weight, its first `LOG_BATCH` rounds and the stack allocation
-//! shrink with them. A leaf image is still `2^LOG_BATCH` words, the absent lanes
-//! contributing the zeros their codeword would have been, but they LEAD the image:
-//! their whole 136-byte blocks are one sponge state every leaf shares, so the
-//! committer absorbs them once rather than once per leaf, and at most the image's tail
-//! rides the proof.
+//! shrink with them. A level-0 leaf is one word of each of those lanes, lane 0 first.
 //!
 //! Security: every supported rate ([`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`]) uses
 //! list decoding with OOD binding and round-by-round soundness ([`verifier::SECURITY_BITS`]). L0 takes its OOD sample
@@ -32,9 +28,8 @@ use ::pcs::stack_open::open_batch_mixed_whir_stacked;
 pub use ::pcs::stack_open::{RingSwitchClaim, RingSwitchOpen, StackClaim};
 use ::pcs::whir::{ProverData, commit as whir_commit};
 
-/// Row-batch lanes `2^LOG_BATCH`: the Merkle leaf width (`2^LOG_BATCH` F64
-/// = 512 bytes/leaf) IS WHIR's INITIAL folding factor: the L0 commit is
-/// reused, so the two are one knob ([`verifier::INITIAL_FOLDING_FACTOR`]).
+/// Row-batch lanes `2^LOG_BATCH`: the most words a level-0 Merkle leaf holds. It IS WHIR's INITIAL folding factor: the
+/// L0 commit is reused, so the two are one knob ([`verifier::INITIAL_FOLDING_FACTOR`]).
 /// Larger ⇒ far fewer Merkle nodes to hash at the cost of fatter query openings.
 pub(crate) const LOG_BATCH: usize = verifier::INITIAL_FOLDING_FACTOR;
 /// The rate the test suite and the benchmarks prove at. Not a default: every
@@ -65,8 +60,7 @@ pub struct Committed {
 ///
 /// `witness` is the stack truncated to the lane blocks that carry data
 /// ([`crate::cpu::StackShape::committed_len`]); the zero tail past them is
-/// neither encoded nor hashed, and the resulting commitment is the same one the
-/// full `2^μ` witness would have produced.
+/// neither encoded nor hashed.
 pub fn commit(ps: &mut ProverState, witness: &[F64], shape: crate::cpu::StackShape, log_inv_rate: usize) -> Committed {
     let mu = shape.mu;
     assert!(

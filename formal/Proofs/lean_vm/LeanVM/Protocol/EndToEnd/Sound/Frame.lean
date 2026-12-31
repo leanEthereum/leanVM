@@ -150,7 +150,7 @@ noncomputable def commitSpec (Post : Unit → List Ev → Prop) (logN logInvRate
     cases config with
     | nil => exact Spec.fail
     | cons level _ =>
-      exact Spec.commitP _ _ _ (fun _ _ h _ ↦ h.elim) hT
+      exact Spec.commitP _ _ (fun _ _ h _ ↦ h.elim) hT
 
 /-- The doom of the stack's root, right after it: the postcondition. -/
 theorem commitSpec_D (Post : Unit → List Ev → Prop) {logN logInvRate lanes : ℕ} (hT : T ≤ εmax)

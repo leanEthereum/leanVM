@@ -13,6 +13,7 @@ public import LeanVM.Protocol.EndToEnd.Complete.BusTables
 public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
 public import LeanVM.Guest.B1.Tables.Vt.FormsVal
 public import LeanVM.Guest.B1.Tables.Vt.FormsTie5
+import LeanVM.Facts.LanesOf
 
 /-!
 # The forms
@@ -251,15 +252,11 @@ theorem vt_termsEval_ofK (r : ℕ → K) :
     rw [show termsEval (fun c ↦ ofK (r c)) (l.map fun u ↦ (u.1, ofK u.2)) =
       termsEval (fun c ↦ ofK (r c)) (liftT l) from rfl, vt_termsEval_ofK r l, hp, ofK_add, ofK_mul]
 
-theorem vt_getD_map_ofK (row : List K) (c : ℕ) : (row.map ofK).getD c 0 = ofK (row.getD c 0) := by
-  rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getD_eq_getElem?_getD]
-  cases row[c]? <;> simp
-
 /-- A coordinate's value on a padding row. -/
 theorem vt_pad_coord (f : FormC) (row : List K) :
     f.toForm.evaluate ((row.map ofK).getD · 0) = ofK (termsEval (row.getD · 0) f.termsK) := by
   rw [toForm_evaluate]
-  simp only [vt_getD_map_ofK]
+  simp only [getD_map_ofK]
   exact vt_termsEval_ofK _ _
 
 /-- The nonzero baked padding values of a block: `(slot, value)`. -/
@@ -435,7 +432,7 @@ theorem vt_count_pad_table (h n o : ℕ) (pw : E) (row : List K) (S W : ℕ → 
     simp only [List.map_cons, List.cons.injEq] at hd
     have ih := vt_count_pad_table h n o pw row S W dataT cols hd.2
       fun l' hl' ↦ hz l' (by simp [hl'])
-    have hzl : (row.map ofK).getD l 0 = 0 := by rw [vt_getD_map_ofK, hz l (by simp), ofK_zero]
+    have hzl : (row.map ofK).getD l 0 = 0 := by rw [getD_map_ofK, hz l (by simp), ofK_zero]
     have hb : blockVal 0 [1] ⟨h, n, [Form.col l], o⟩ ((row.map ofK).getD · 0) = 0 := by
       simp only [blockVal, List.zipIdx_cons, List.zipIdx_nil, List.map_cons, List.map_nil,
         List.sum_cons, List.sum_nil, evaluate_eq_sum, Form.col, List.prod_cons, List.prod_nil, hzl]

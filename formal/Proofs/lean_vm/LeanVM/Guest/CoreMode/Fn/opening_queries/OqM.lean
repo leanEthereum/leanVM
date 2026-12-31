@@ -58,7 +58,7 @@ public section
 
 /-- An entry's `opening_queries` has its base. -/
 theorem lq_oq_base : ∀ e ∈ Whir.lqTable, ∀ p ∈ openingQueriesLoops,
-    p.1 = Whir.oqName e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 (e.2.2.2.2.2.1 - e.2.2.2.2.2.2.1) → p.2.2.2.base = e.2.2.1 := by
+    p.1 = Whir.oqName e.2.2.1 e.2.2.2.1 (e.2.2.2.2.1 - e.2.2.2.2.2.1) → p.2.2.2.base = e.2.2.1 := by
   decide +kernel
 
 /-- A level's count of queries is read off its last query's word. -/
@@ -68,7 +68,7 @@ private theorem n_eq {x : E} {a b : ℕ} (ha1 : 1 ≤ a) (ha : a ≤ 2 ^ 11) (hx
   omega
 
 /-- **A level's marks, from `opening_queries`' meaning** at its `n` paths, after `odd ≤ 1` alone. -/
-theorem marks_of_meaning {sh : OqShape} {cd n N odd : ℕ} {ws : List QW} {rd : Reader}
+theorem marks_of_meaning {sh : Oq} {cd n N odd : ℕ} {ws : List QW} {rd : Reader}
     {capL flagsL coefs queries tabs nG oddG nLast zeros : E} {rets : List E}
     (hm : MeaningOpeningQueries sh cd n N odd rd ws
       [capL, flagsL, coefs, queries, tabs, nG, oddG, nLast, zeros] rets)
@@ -158,7 +158,7 @@ theorem oqM_step (hr : r.Ok) :
       (odd' := Whir.lqOdd e.2.1 p.2.2.2.base) hm hb1' (by unfold Whir.lqIters; split_ifs <;> omega)
       (by unfold Whir.lqOdd; split_ifs <;> omega) (by rw [p5, hit, hbase]) fun _ ↦ by rw [p6, hod, hbase]
     have hcnt := lq_count e.2.1 p.2.2.2.base
-    have hlen : (oqsOf p.2.2.2.oq odd level0RowFns level0RowsFns p.2.2.1 p.2.1 N r.img.read σ V).length = e.2.1 := by
+    have hlen : (oqsOf p.2.2.2 odd level0RowFns level0RowsFns p.2.2.1 p.2.1 N r.img.read σ V).length = e.2.1 := by
       rw [hwl, hN, hO]; exact B1.oqCount_lq _ _
     obtain ⟨hinj, hcov⟩ := marks_of_meaning hm (le_trans hoddle hb1') hlen (lt_of_le_of_lt hq11 (by decide))
     exact ⟨e.2.1, N, odd, hq1, hq11, hnl, hnG, hoddle, hoddG, by rw [hN, hO]; exact hcnt, hinj, hcov⟩
@@ -198,10 +198,10 @@ theorem oqM_step (hr : r.Ok) :
         exact ⟨n, hn1, hn11, by rw [H.2]; exact hnl, by rw [H.1]; exact hinj⟩
       rcases hb01 with hb0 | hb1
       · rw [hb0] at htail
-        have hbl : fnI.body = oqLoop0A p.2.2.2.oq ++ oqNextT (oqEnd p.2.2.2.oq (oqA0 p.2.2.2.oq) false) p.2.1 :=
+        have hbl : fnI.body = oqLoop0A p.2.2.2 ++ oqNextT (oqEnd p.2.2.2 (oqA0 p.2.2.2) false) p.2.1 :=
           htail
-        have hF := oqLoop0A_flat p.2.2.2.oq
-        have hA : BlockOkC (coreProgram.Rel r.img.read) r.img.read σI (oqLoop0A p.2.2.2.oq) := by
+        have hF := oqLoop0A_flat p.2.2.2
+        have hA : BlockOkC (coreProgram.Rel r.img.read) r.img.read σI (oqLoop0A p.2.2.2) := by
           have h := hbI
           rw [hbl, holdsList_append, holdsList_flatC (flatC_of_flat hF)] at h
           exact h.1
@@ -211,10 +211,10 @@ theorem oqM_step (hr : r.Ok) :
           (fun a h ↦ by unfold oqLoop0A; exact List.mem_append_right _ h) hA
       · rw [hb1] at htail
         obtain ⟨htail, -⟩ := htail
-        have hbl : fnI.body = oqLoop1A p.2.2.2.oq level0RowsFns ++
-            oqNextT (oqEnd p.2.2.2.oq (oqAbt p.2.2.2.oq) false) p.2.1 := htail
-        have hF := oqLoop1A_flatC p.2.2.2.oq level0RowsFns
-        have hA : BlockOkC (coreProgram.Rel r.img.read) r.img.read σI (oqLoop1A p.2.2.2.oq level0RowsFns) := by
+        have hbl : fnI.body = oqLoop1A p.2.2.2 level0RowsFns ++
+            oqNextT (oqEnd p.2.2.2 (oqAbt p.2.2.2) false) p.2.1 := htail
+        have hF := oqLoop1A_flatC p.2.2.2 level0RowsFns
+        have hA : BlockOkC (coreProgram.Rel r.img.read) r.img.read σI (oqLoop1A p.2.2.2 level0RowsFns) := by
           have h := hbI
           rw [hbl, holdsList_append, holdsList_flatC hF] at h
           exact h.1

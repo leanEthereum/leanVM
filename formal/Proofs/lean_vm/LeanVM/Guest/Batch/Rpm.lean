@@ -253,7 +253,7 @@ theorem run_eq_of_after {m : Type → Type} [Monad m] [LawfulMonad m]
     (π : KeccakState → m KeccakState) {α : Type} (xs : List E) :
     ∀ {P Q p : VerifierProgram α}, P.after (xs.map Ev.read) = some p →
       Q.after (xs.map Ev.read) = some p →
-      ∀ (sp : Sponge) (rest : Bytes) (roots : List (Digest256 × ℕ × ℕ × ℕ)) (read : Read),
+      ∀ (sp : Sponge) (rest : Bytes) (roots : List (Digest256 × ℕ × ℕ)) (read : Read),
         sp.ground = none →
         LeanVM.Protocol.Compile.run π P ⟨sp, xs.flatMap E.toBytes ++ rest, roots, read⟩ =
           LeanVM.Protocol.Compile.run π Q ⟨sp, xs.flatMap E.toBytes ++ rest, roots, read⟩ := by

@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Opening.Level0T
 
-  The bodies of `level0_row` and `level0_rows` as templates over the count of zero lanes.
+  The bodies of `level0_row` and `level0_rows` as templates over the count of lanes a leaf leaves out.
 -/
 
 module
@@ -15,18 +15,22 @@ import LeanVM.Core.StmtsAppend
 /-!
 # The templates of `level0_row` and `level0_rows`
 
-`level0_row(eqw, query)` and `level0_rows(eqw, query0, query1)` (`LeanVM/Guest/Program/`,
-with `level0_leaf` and `level0_fold` inline) have a specialization per count `z < 32` of zero
-lanes, at `folds = 6`: a row is `64` words of `K`, a leaf `32` cells. The function loads the level's
-`eqw0` weights through `eqw` (`l0LoadT`), then for a row hinted from the value `b`:
+`level0_row(eqw, query)` and `level0_rows(eqw, query0, query1)` (`LeanVM/Guest/Program/`, with
+`level0_leaf`, `level0_dot` and `level0_fold` inline) have a specialization `__L{n}` per count
+`n = lanes0 - z` of lanes a leaf holds, `z < zeroLanesCap` the lanes left out (`l0Lanes`). The templates
+are indexed by `z`. The function loads the level's `eqw0` weights through `eqw` (`l0LoadT`), then for a
+row hinted from the value `b`:
 
-* the row (`l0PrepT`): the cells after those of zeros alone hinted at `b ..`, the others set to zero
-  (`l0Cell`), and for an odd `z` the cell of one zero proved `y` times a word of `K`;
-* the leaf hash (`oqLeafT` on those cells), the zero/padding run emitted by the function's first
-  row: it reads each hinted cell, so the cell's top limb is zero;
-* the fold (`l0FoldT`): two dot products of the cells with the weights (`l0DotT`), cell `31 - n` of
-  the first `32 - z / 2` with weight `n % 8` of a half's first eight times weight `n / 8` of its last
-  four, the second's value conjugated (`conjT`), and their sum;
+* the leaf (`l0PrepT`): its `(n + 1) / 2` cells `w_2j + y·w_(2j+1)` hinted at `b ..` (`l0N`), and for an
+  odd `n` the last cell, one word, proved in `K` and its padding byte `0x01` added (with the `0x80` too
+  when the cell is the last block's last, `l0Q`);
+* the leaf hash (`l0LeafT`), the Keccak-256 of the leaf's `8n` bytes in `l0Bk` blocks, the zero/padding
+  run emitted by the function's first row: a block after the first adds the message cells to the state
+  before it, the last one the nonzero cells it reads (`l0E`, `l0Has`, `l0V`) and the `0x80` constant
+  (`l0W`), and copies the zero cells of a tail it writes;
+* the fold (`l0FoldT`): two dot products of the cells with the weights (`l0DotT`), cell `8g + i` with
+  weight `i` of a half's first eight times weight `g` of its last four, the second's value conjugated
+  (`conjT`), and their sum;
 * the fold stored at its query's cell `qFold`: a load of that cell into the fold's value; a
   row's fold and store come before the next row's.
 
@@ -37,6 +41,7 @@ against the data by kernel evaluation.
 namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
@@ -59,33 +64,157 @@ def conjT (v k : ℕ) (c : E) : List Stmt :=
     .atom (.mul (.n (k + 10)) (.n (k + 9)) (.n (k + 7))), .atom (.add (.n (k + 11)) (.n (k + 1)) (.n (k + 10))),
     .atom (.mul (.n (k + 12)) (.n (k + 8)) (.n (k + 11))), .atom (.add (.n (k + 13)) (.n k) (.n (k + 12)))]
 
-/-! ## The row and the leaf's cells -/
+/-! ## The leaf's shape -/
 
-/-- The cells a row hints: those after its cells of zeros alone. -/
-def l0N (z : ℕ) : ℕ := 32 - z / 2
+/-- The lanes a leaf holds, `z` left out: `n = lanes0 - z`. -/
+def l0Lanes (z : ℕ) : ℕ := lanes0 - z
 
-/-- The leaf's cell `c` of the row hinted from `b`: a zero, or a hinted cell. -/
-def l0Cell (z b c : ℕ) : ℕ := if c < z / 2 then b + l0N z + c else b + (c - z / 2)
+/-- The leaf's cells, two lanes each, an odd count's last one lane: `(n + 1) / 2`. -/
+def l0N (z : ℕ) : ℕ := (l0Lanes z + 1) / 2
 
-/-- The first value after the row. -/
-def l0K1 (z b : ℕ) : ℕ := b + 32 + 2 * (z % 2)
+/-- A leaf holds at most `64` lanes. -/
+theorem l0Lanes_le (z : ℕ) : l0Lanes z ≤ 64 := Nat.sub_le _ _
 
-/-- An odd `z`'s first hinted cell, of a zero and a word: its product by `y⁻¹` is in `K`. -/
-def l0HalfT (b : ℕ) : List Stmt :=
-  [.atom (.const (.n (b + 32)) (word 1 0 1)), .atom (.mul (.n (b + 33)) (.n b) (.n (b + 32))),
-    .atom (.assertInK (.n (b + 33)) (.n (b + 33)))]
+/-- A leaf holds more than half the lanes. -/
+theorem lt_l0Lanes {z : ℕ} (hz : z < zeroLanesCap) : 32 < l0Lanes z := by
+  unfold l0Lanes; simp only [lanes0, zeroLanesCap] at hz ⊢; omega
 
-/-- The row hinted from `b` and its leaf's zero cells. -/
+/-- A leaf has at most `32` cells. -/
+theorem l0N_le (z : ℕ) : l0N z ≤ 32 := by
+  have := l0Lanes_le z; unfold l0N; omega
+
+/-- A leaf's cells cover its lanes. -/
+theorem l0Lanes_le_two_mul_l0N (z : ℕ) : l0Lanes z ≤ 2 * l0N z := by
+  unfold l0N; omega
+
+/-- A leaf with `lanes0 - n` lanes left out holds `n`. -/
+theorem l0Lanes_sub {n : ℕ} (h : n ≤ lanes0) : l0Lanes (lanes0 - n) = n := Nat.sub_sub_self h
+
+/-- A row of `2^folds` lanes at six folds, `z` left out, holds `l0Lanes z`. -/
+theorem two_pow_sub_eq_l0Lanes {folds : ℕ} (h : folds = 6) (z : ℕ) : 2 ^ folds - z = l0Lanes z := by
+  subst h; rfl
+
+/-- The leaf hash's blocks: `8n / 136 + 1`. -/
+def l0Bk (z : ℕ) : ℕ := 8 * l0Lanes z / rate + 1
+
+/-- The `0x80` cell: cell `8` of the last block. -/
+def l0Lc (z : ℕ) : ℕ := 17 * (l0Bk z - 1) / 2 + 8
+
+/-- The constant `0x80` at the last block's last byte (`byteCell (136B - 1) 0x80`). -/
+def l0W80 (z : ℕ) : E := if (rate * l0Bk z - 1) % 16 < 8 then word (2 ^ 63) 0 else word 0 (2 ^ 63)
+
+/-- The `0x80` cell's constant when no block adds a value to it: `0x80`, with an even count's padding
+`0x01` when it is the cell after the hinted ones. -/
+def l0W (z : ℕ) : E :=
+  if l0Lanes z % 2 = 0 ∧ l0N z = l0Lc z then
+    (if (rate * l0Bk z - 1) % 16 < 8 then word (2 ^ 63 + 1) 0 else word 1 (2 ^ 63))
+  else l0W80 z
+
+/-! ## The leaf's cells -/
+
+/-- An odd count's last cell with its padding: after the cells, the constant `0x01` and their sum,
+and when the cell is the `0x80` cell the constant `0x80` and its sum. -/
+def l0Q (z b : ℕ) : ℕ := b + l0N z + (if l0N z = l0Lc z + 1 then 3 else 1)
+
+/-- The first value after the leaf's statements. -/
+def l0K1 (z b : ℕ) : ℕ := if l0Lanes z % 2 = 1 then l0Q z b + 1 else b + l0N z
+
+/-- The leaf hinted from `b`: its cells, and for an odd count the last one proved in `K` and padded. -/
 def l0PrepT (z b : ℕ) : List Stmt :=
   oqRowT b (l0N z) ⧺
-    ((List.range (z / 2)).map fun c ↦ Stmt.atom (.const (.n (b + l0N z + c)) (word 0 0))) ⧺
-    (if z % 2 = 1 then l0HalfT b else [])
+    if l0Lanes z % 2 = 1 then
+      [.atom (.assertInK (.n (b + l0N z - 1)) (.n (b + l0N z - 1))),
+        .atom (.const (.n (b + l0N z)) (word 0 1)),
+        .atom (.add (.n (b + l0N z + 1)) (.n (b + l0N z - 1)) (.n (b + l0N z)))] ⧺
+      (if l0N z = l0Lc z + 1 then
+        [.atom (.const (.n (b + l0N z + 2)) (l0W80 z)),
+          .atom (.add (.n (b + l0N z + 3)) (.n (b + l0N z + 1)) (.n (b + l0N z + 2)))]
+      else [])
+    else []
 
-/-- The leaf's shape: `32` cells in four blocks. -/
-def l0Oq : Oq := ⟨1, 6, 0⟩
+/-! ## The leaf hash -/
 
-/-- The leaf digest's first value, the leaf hash from `kL`. -/
-def l0Dig (kL : ℕ) : ℕ := oqOut l0Oq kL 3 0
+/-- Whether a block adds a value for message cell `m`: a hinted cell, or an even count's padding
+`0x01` alone in the cell after them, except at the `0x80` cell. -/
+def l0Has (z m : ℕ) : Bool :=
+  decide (m < l0N z) || (decide (m = l0N z) && decide (l0Lanes z % 2 = 0) && decide (m ≠ l0Lc z))
+
+/-- The value a block adds for message cell `m` (`l0Has`): an odd count's last cell padded, a hinted
+cell, or the padding alone, the zero/padding run's first value `pr`. -/
+def l0V (z b pr m : ℕ) : ℕ :=
+  if m + 1 = l0N z ∧ l0Lanes z % 2 = 1 then l0Q z b else if m < l0N z then b + m else pr
+
+/-- The cells block `k` adds a value to among its first eight, a prefix: all eight except in the last block. -/
+def l0E (z k : ℕ) : ℕ :=
+  if k + 1 < l0Bk z then 8 else min 8 (l0N z + (if l0Lanes z % 2 = 0 then 1 else 0) - 17 * k / 2)
+
+/-- The values block `k ≥ 1` sets before its cell `8`'s: one for each of its first four cells it adds to,
+and the run of the tail cells `4` to `7` when it adds to one. -/
+def l0Sv (z k : ℕ) : ℕ := if 4 < l0E z k then 8 else l0E z k
+
+/-- Cell `c` of the state block `k` writes: block `0`'s from `kL`, a later one's after its sums. -/
+def l0Out (z kL k c : ℕ) : ℕ :=
+  if k = 0 then kL + c else oqBs kL k + l0Sv z k + (if l0Has z (17 * k / 2 + 8) then 1 else 2) + c
+
+/-- The cells block `k` writes: the state's thirteen, the last block the digest's two. -/
+def l0OutN (z k : ℕ) : ℕ := if k + 1 = l0Bk z then 2 else 13
+
+/-- Block `k ≥ 1`'s input cell `c < 9`: a sum, a tail cell's copy, the state cell itself, or cell `8`'s sum. -/
+def l0In (z kL k c : ℕ) : ℕ :=
+  if c < 8 then
+    (if c < l0E z k ∨ (4 ≤ c ∧ 4 < l0E z k) then oqBs kL k + c else l0Out z kL (k - 1) c)
+  else oqBs kL k + l0Sv z k + (if l0Has z (17 * k / 2 + 8) then 0 else 1)
+
+/-- Block `k`'s flags in the leaf hash: read in its layout; the state's thirteen cells written in
+the next block's layout, the last block the digest's two cells. -/
+def l0Flags (z k : ℕ) : KeccakFlags :=
+  if k + 1 = l0Bk z then ⟨{ odd := Keccak.inLayout k, two := true }, by
+    simp [KeccakFlagBits.valid]⟩
+  else ⟨{ odd := Keccak.inLayout k, state := true, outOdd := Keccak.inLayout (k + 1) }, by
+    simp [KeccakFlagBits.valid]⟩
+
+/-- Block `k ≥ 1`'s sums: the state's cell plus the value of each of the first four cells it adds to, the
+tail run when it adds to a tail cell (a sum or a copy each), and cell `8`'s, the `0x80` constant set
+when no value holds it. -/
+def l0XorT (z b pr kL k : ℕ) : List Stmt :=
+  ((List.range (min 4 (l0E z k))).map fun c ↦ Stmt.atom (.add (.n (oqBs kL k + c))
+      (.n (l0Out z kL (k - 1) c)) (.n (l0V z b pr (17 * k / 2 + c))))) ⧺
+    (if 4 < l0E z k then
+      (List.range 4).map fun j ↦
+        if l0Has z (17 * k / 2 + 4 + j) then
+          Stmt.atom (.add (.n (oqBs kL k + 4 + j)) (.n (l0Out z kL (k - 1) (4 + j)))
+            (.n (l0V z b pr (17 * k / 2 + 4 + j))))
+        else .atom (.copy (.n (oqBs kL k + 4 + j)) (.n (l0Out z kL (k - 1) (4 + j))))
+    else []) ⧺
+    (if l0Has z (17 * k / 2 + 8) then
+      [.atom (.add (.n (oqBs kL k + l0Sv z k)) (.n (l0Out z kL (k - 1) 8))
+        (.n (l0V z b pr (17 * k / 2 + 8))))]
+    else
+      [.atom (.const (.n (oqBs kL k + l0Sv z k)) (l0W z)),
+        .atom (.add (.n (oqBs kL k + l0Sv z k + 1)) (.n (l0Out z kL (k - 1) 8)) (.n (oqBs kL k + l0Sv z k)))])
+
+/-- Block `k` of the leaf hash: block `0` reads the leaf's first nine cells over the zero capacity
+(the run's cells `1` to `4`), a later block its sums over the previous output's capacity; both with
+zero value slots. -/
+def l0BlockT (z b pr kL k : ℕ) : List Stmt :=
+  if k = 0 then
+    [.atom (.keccak (((List.range 9).map fun c ↦ V.n (b + c)) ++
+        [.n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)] ++ oqZeroSlots pr)
+      ((List.range (l0OutN z 0)).map fun c ↦ .n (l0Out z kL 0 c)) (l0Flags z 0))]
+  else
+    l0XorT z b pr kL k ⧺
+      [.atom (.keccak (((List.range 9).map fun c ↦ V.n (l0In z kL k c)) ++
+          ((List.range 4).map fun c ↦ V.n (l0Out z kL (k - 1) (9 + c))) ++ oqZeroSlots pr)
+        ((List.range (l0OutN z k)).map fun c ↦ .n (l0Out z kL k c)) (l0Flags z k))]
+
+/-- The leaf hash of the leaf hinted from `b`, the zero/padding run at `pr`, from `kL`. -/
+def l0LeafT (z b pr kL : ℕ) : List Stmt := ((List.range (l0Bk z)).map (l0BlockT z b pr kL)).flatten
+
+/-- The leaf digest's first value, of the leaf hash from `kL`. -/
+def l0Dig (z kL : ℕ) : ℕ := l0Out z kL (l0Bk z - 1) 0
+
+/-- The values of the leaf hash. -/
+def l0ChainLen (z : ℕ) : ℕ := l0Dig z 0 + 2
 
 /-! ## The fold -/
 
@@ -111,14 +240,14 @@ def l0Tot (z D g : ℕ) : ℕ := l0G D g + 2 * l0M z g - 1 + min g 1
 def l0GroupT (z w b D g : ℕ) : List Stmt :=
   let k := l0G D g
   let e := k + 2 * l0M z g - 1
-  l0SumT w (fun i ↦ l0Cell z b (31 - (8 * g + i))) (l0M z g) k ⧺
+  l0SumT w (fun i ↦ b + (8 * g + i)) (l0M z g) k ⧺
     .atom (.mul (.n e) (.n (w + 8 + g)) (.n (e - 1))) ::
       (if g = 0 then [] else [.atom (.add (.n (e + 1)) (.n (l0Tot z D (g - 1))) (.n e))])
 
 /-- The groups of a dot product. -/
 def l0Gs (z : ℕ) : ℕ := (l0N z + 7) / 8
 
-/-- `level0_dot` from `D`: the cells of the row hinted from `b` with the twelve weights from `w`. -/
+/-- `level0_dot` from `D`: the cells of the leaf hinted from `b` with the twelve weights from `w`. -/
 def l0DotT (z w b D : ℕ) : List Stmt := ((List.range (l0Gs z)).map (l0GroupT z w b D)).flatten
 
 /-- The dot product from `D`. -/
@@ -133,7 +262,7 @@ def l0Cj (z D : ℕ) : ℕ := l0DotV z (l0D2 z D) + 1
 /-- The fold's value, of a fold from `D`. -/
 def l0Val (z D : ℕ) : ℕ := l0Cj z D + 14
 
-/-- The fold of the row hinted from `b` from `D`, the weights at the values from `w`. -/
+/-- The fold of the leaf hinted from `b` from `D`, the weights at the values from `w`. -/
 def l0FoldT (z w b D : ℕ) : List Stmt :=
   l0DotT z w b D ⧺ l0DotT z (w + 12) b (l0D2 z D) ⧺ conjT (l0DotV z (l0D2 z D)) (l0Cj z D) (word 0 0 1) ⧺
     [.atom (.add (.n (l0Val z D)) (.n (l0DotV z D)) (.n (l0Cj z D + 13)))]
@@ -161,61 +290,60 @@ def l0RowsSpec : List (ℕ × ℕ × ℕ) := [(0, 0, eqw0)]
 /-- Where `level0_rows` stores: each query's cell `qFold`. -/
 def l0RowsSts : List (ℕ × ℕ) := [(1, qFold), (2, qFold)]
 
-/-- The first value of `level0_row`'s row: after its parameters and the weights. -/
+/-- The first value of `level0_row`'s leaf: after its parameters and the weights. -/
 def l0B : ℕ := 2 + eqw0
 
-/-- The first value of `level0_row`'s fold: after the row, the padding run and the leaf hash. -/
-def l0F1 (z : ℕ) : ℕ := l0K1 z l0B + 5 + l0Oq.chainLen
+/-- The first value of `level0_row`'s fold: after the leaf, the padding run and the leaf hash. -/
+def l0F1 (z : ℕ) : ℕ := l0K1 z l0B + 5 + l0ChainLen z
 
-/-- `level0_row`'s atoms on `eqw, query`: the weights loaded, the row from `l0B`, the padding run, the leaf
+/-- `level0_row`'s atoms on `eqw, query`: the weights loaded, the leaf from `l0B`, the padding run, the leaf
 hash, the fold, stored at the query's cell `qFold`. -/
 def l0RowA (z : ℕ) : List Stmt :=
   let k := l0K1 z l0B
-  l0LoadT (.n 0) 2 eqw0 ⧺ l0PrepT z l0B ⧺ oqPadT k ⧺ oqLeafT l0Oq (l0Cell z l0B) k (k + 5) ⧺
+  l0LoadT (.n 0) 2 eqw0 ⧺ l0PrepT z l0B ⧺ oqPadT k ⧺ l0LeafT z l0B k (k + 5) ⧺
     l0FoldT z 2 l0B (l0F1 z) ⧺ [.atom (.load (.n (l0Val z (l0F1 z))) (.n 1) qFold)]
 
 /-- `level0_row`'s end: the leaf digest returned. -/
 def l0RowE (z : ℕ) : List Stmt :=
-  let k := l0K1 z l0B
+  let d := l0Dig z (l0K1 z l0B + 5)
   let e := l0DEnd z (l0F1 z)
-  [.atom (.copy (.n e) (.n (l0Dig (k + 5)))), .atom (.copy (.n (e + 1)) (.n (l0Dig (k + 5) + 1))),
-    .ret [.n e, .n (e + 1)]]
+  [.atom (.copy (.n e) (.n d)), .atom (.copy (.n (e + 1)) (.n (d + 1))), .ret [.n e, .n (e + 1)]]
 
 /-- **`level0_row`'s body**: its atoms, then its end. -/
 def l0RowT (z : ℕ) : List Stmt := l0RowA z ⧺ l0RowE z
 
-/-- The first row's first value in `level0_rows`: after its parameters and the weights. -/
+/-- The first leaf's first value in `level0_rows`: after its parameters and the weights. -/
 def l0B0 : ℕ := 3 + eqw0
 
-/-- The second row's first value in `level0_rows`: after the first row, the padding run and its leaf
+/-- The second leaf's first value in `level0_rows`: after the first leaf, the padding run and its leaf
 hash. -/
-def l0B1 (z : ℕ) : ℕ := l0K1 z l0B0 + 5 + l0Oq.chainLen
+def l0B1 (z : ℕ) : ℕ := l0K1 z l0B0 + 5 + l0ChainLen z
 
-/-- The first row's fold's first value in `level0_rows`: after the second row and its leaf
+/-- The first row's fold's first value in `level0_rows`: after the second leaf and its leaf
 hash. -/
-def l0F2 (z : ℕ) : ℕ := l0K1 z (l0B1 z) + l0Oq.chainLen
+def l0F2 (z : ℕ) : ℕ := l0K1 z (l0B1 z) + l0ChainLen z
 
 /-- The second row's fold's first value: after the first's. -/
 def l0F3 (z : ℕ) : ℕ := l0DEnd z (l0F2 z)
 
-/-- `level0_rows`' atoms on `eqw, query0, query1`: the weights loaded, the first row from `l0B0`, the padding
-run, its leaf hash, the second row and its leaf hash, then each row's fold, stored at its query's cell
+/-- `level0_rows`' atoms on `eqw, query0, query1`: the weights loaded, the first leaf from `l0B0`, the padding
+run, its leaf hash, the second leaf and its leaf hash, then each row's fold, stored at its query's cell
 `qFold`. -/
 def l0RowsA (z : ℕ) : List Stmt :=
   let k := l0K1 z l0B0
   let b1 := l0B1 z
-  l0LoadT (.n 0) 3 eqw0 ⧺ l0PrepT z l0B0 ⧺ oqPadT k ⧺ oqLeafT l0Oq (l0Cell z l0B0) k (k + 5) ⧺
-    l0PrepT z b1 ⧺ oqLeafT l0Oq (l0Cell z b1) k (l0K1 z b1) ⧺
+  l0LoadT (.n 0) 3 eqw0 ⧺ l0PrepT z l0B0 ⧺ oqPadT k ⧺ l0LeafT z l0B0 k (k + 5) ⧺
+    l0PrepT z b1 ⧺ l0LeafT z b1 k (l0K1 z b1) ⧺
     l0FoldT z 3 l0B0 (l0F2 z) ⧺ [.atom (.load (.n (l0Val z (l0F2 z))) (.n 1) qFold)] ⧺
     l0FoldT z 3 b1 (l0F3 z) ⧺ [.atom (.load (.n (l0Val z (l0F3 z))) (.n 2) qFold)]
 
 /-- `level0_rows`' end: the leaf digests returned. -/
 def l0RowsE (z : ℕ) : List Stmt :=
-  let k := l0K1 z l0B0
-  let k1 := l0K1 z (l0B1 z)
+  let d0 := l0Dig z (l0K1 z l0B0 + 5)
+  let d1 := l0Dig z (l0K1 z (l0B1 z))
   let e := l0DEnd z (l0F3 z)
-  [.atom (.copy (.n e) (.n (l0Dig (k + 5)))), .atom (.copy (.n (e + 1)) (.n (l0Dig (k + 5) + 1))),
-    .atom (.copy (.n (e + 2)) (.n (l0Dig k1))), .atom (.copy (.n (e + 3)) (.n (l0Dig k1 + 1))),
+  [.atom (.copy (.n e) (.n d0)), .atom (.copy (.n (e + 1)) (.n (d0 + 1))),
+    .atom (.copy (.n (e + 2)) (.n d1)), .atom (.copy (.n (e + 3)) (.n (d1 + 1))),
     .ret [.n e, .n (e + 1), .n (e + 2), .n (e + 3)]]
 
 /-- **`level0_rows`' body**: its atoms, then its end. -/

@@ -177,7 +177,7 @@ structure Areas [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (n : Nat)
   xT : NativeRustcVm.Apart (reg m0 .rcx) 8920 (reg m0 .rdi) tstateBytes
   xA : NativeRustcVm.Apart (reg m0 .rcx) 8920 a.addr a.size
   xR : NativeRustcVm.Apart (reg m0 .rcx) 8920 rcAddr 192
-  tnw : (reg m0 .rdi).toNat + 784 ≤ 2 ^ 64
+  tnw : (reg m0 .rdi).toNat + 728 ≤ 2 ^ 64
   anw : a.addr.toNat + a.size ≤ 2 ^ 64
   tS : NativeRustcVm.Apart (reg m0 .rdi) tstateBytes (stackBelow m0 climbLevelStack)
     (climbLevelStack + 8)

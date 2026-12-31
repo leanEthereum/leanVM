@@ -12,7 +12,7 @@ use verifier::Placement;
 /// from (the claims' selector coords, the PCS level ladder), while `n_lanes` counts
 /// the `2^(mu - LOG_BATCH)`-word lane blocks that actually carry data: the PCS
 /// commits `committed_len()` words and never encodes or hashes the zero tail past
-/// them. The level-0 openings leave out the absent lanes' zero words.
+/// them.
 #[derive(Clone, Copy, Debug)]
 pub struct StackShape {
     pub mu: usize,

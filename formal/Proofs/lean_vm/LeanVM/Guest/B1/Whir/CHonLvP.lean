@@ -143,7 +143,7 @@ theorem midClaim {logN index : ℕ} {L L' : LvAt} (hN : LvAt.NextStep logN index
   have hgl : W.glued logN index L.level L.s1 L.F L.alphas = glueLevel L.s1 (L.lam logN) (L.mu logN)
       (W.ood L.F (L.mu logN)) W.y0 (L.qs logN)
       (powers (L.lam logN) (L.qs logN).length)
-      (levelBatched index L.alphas (W.phase.map (·.leaf)) (L.lam logN) (L.qs logN).length) := by
+      (levelBatched index L.level.fold L.alphas (W.phase.map (·.leaf)) (L.lam logN) (L.qs logN).length) := by
     rw [hlam, hqs]; rfl
   rw [hgl, glueLevel] at hs''
   have hrecF' : (L.osRec logN).F = L.s1.alphas.length := by rw [hrec]; rfl
@@ -165,10 +165,10 @@ theorem midClaim {logN index : ℕ} {L L' : LvAt} (hN : LvAt.NextStep logN index
     rw [(tailRun_add L.pairs L.S L.s.claim _).1]
   have hpl := hok.plen
   rw [← hpr] at hpl
-  have hB := levelBatched_eq index L.alphas (W.phase.map (·.leaf)) (L.lam logN) (L.qs logN).length
+  have hB := levelBatched_eq index L.level.fold L.alphas (W.phase.map (·.leaf)) (L.lam logN) (L.qs logN).length
     (by rw [List.length_map, hqs]; exact hpl)
   -- the record's batch is the Spec's
-  have hH : recH (L.osRec logN) = levelBatched index L.alphas (W.phase.map (·.leaf)) (L.lam logN)
+  have hH : recH (L.osRec logN) = levelBatched index L.level.fold L.alphas (W.phase.map (·.leaf)) (L.lam logN)
       (L.qs logN).length := by
     rw [hB, recH, hrlam]
     have hrq : (L.osRec logN).qs = L.qs logN := by rw [hrec, hqs]; rfl
@@ -176,7 +176,7 @@ theorem midClaim {logN index : ℕ} {L L' : LvAt} (hN : LvAt.NextStep logN index
     refine Finset.sum_congr rfl fun k hk ↦ ?_
     have hk' : k < (L.qs logN).length := Finset.mem_range.mp hk
     have hrf : (L.osRec logN).folds.getD k 0 =
-        foldRow (specLanes index ((W.phase.map (·.leaf)).getD k [])) L.alphas := by
+        foldRow (lanesOf index L.level.fold ((W.phase.map (·.leaf)).getD k [])) L.alphas := by
       rw [hqs] at hk'
       rw [hrec]
       exact List.getD_map_range _ hk'

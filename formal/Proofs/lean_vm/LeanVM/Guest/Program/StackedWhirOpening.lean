@@ -173,31 +173,28 @@ inline_fn novelEval (coefs : Word) (ws : List V) (n nbits : Nat) : Word := do
         buf[at_ + m] := lo
   return buf[2 ^ (nbits + 1) - 4]
 
-/-- The leaf digest of a level-0 row, its cells p_j = w_2j + Y w_(2j+1) hinted: the KECCAK hashing a cell pins its top limb to zero, so it is two words of K. The first z words are the compile-time zeros of the lanes the commitment leaves out: the cells of zeros alone are set, and an odd z's cell of one zero is Y times a word proved in K. -/
-inline_fn level0Leaf (cells digest : List V) (interleave z : Nat) : Unit := do
-  hint_witness cells[z / 2:interleave / 2] "merkle_leaf_rows"
-  for j in [0:z / 2] do
-    cells[j] := 0
-  if z % 2 = 1 then
-    let word ← val (cells[z / 2] * Y_INV)
-    assert_in_k word word
-  keccak_cells cells[0:interleave / 2] digest
+/-- The digest of a level-0 leaf, the words w_0 to w_(n-1) of the n lanes the commitment holds. Its cells p_j = w_2j + Y w_(2j+1) are hinted, and the KECCAK hashing a cell pins its top limb to zero, so it is two words of K. An odd n's last cell is one word: it is proved in K, and the hash takes its 8 bytes. -/
+inline_fn level0Leaf (cells digest : List V) (n : Nat) : Unit := do
+  hint_witness cells[0:(n + 1) / 2] "merkle_leaf_rows"  -- advice, pinned by the leaf's hash, which its path carries to the root
+  if n % 2 = 1 then
+    assert_in_k cells[n / 2] cells[n / 2]
+  keccak_cells cells[0:(n + 1) / 2] digest (len := 8 * n)
 
-/-- sum_n inner[n % 8] outer[n / 8] cells[31 - n] over a level-0 row's cells but the z / 2 of zeros, which come first: a dot product with 8 weights for each 8 cells, then one of those with 4. -/
-inline_fn level0Dot (cells inner outer : List V) (z : Nat) : Word := do
-  let live := LANES_0 / 2 - z / 2
+/-- sum_j inner[j % 8] outer[j / 8] cells[j] over the cells of a level-0 leaf's n lanes: a dot product with 8 weights for each 8 cells, then one of those with 4. -/
+inline_fn level0Dot (cells inner outer : List V) (n : Nat) : Word := do
+  let nCells := (n + 1) / 2
   let mut total : FW := 0
-  for g in [0:(live + 7) / 8] do
+  for g in [0:(nCells + 7) / 8] do
     let mut acc : FW := 0
-    for i in [0:min 8 (live - 8 * g)] do
-      acc ← fold (acc + inner[i] * cells[LANES_0 / 2 - 1 - (8 * g + i)])
+    for i in [0:min 8 (nCells - 8 * g)] do
+      acc ← fold (acc + inner[i] * cells[8 * g + i])
     total ← fold (total + outer[g] * acc)
   total.val
 
-/-- A level-0 row folded at the level's challenges, u + s(v) for its two dot products with the level's weights (`level0Weights`), s the conjugation of E over K with s(Y) = Y^2. -/
-inline_fn level0Fold (cells weights : List V) (z : Nat) : Word := do
-  let u ← level0Dot cells weights[0:8] weights[8:12] z
-  let v ← level0Dot cells weights[12:20] weights[20:24] z
+/-- A level-0 row folded at the level's challenges, from the cells of its first n lanes, the others zero: u + s(v) for the cells' two dot products with the level's weights (`level0Weights`), s the conjugation of E over K with s(Y) = Y^2. -/
+inline_fn level0Fold (cells weights : List V) (n : Nat) : Word := do
+  let u ← level0Dot cells weights[0:8] weights[8:12] n
+  let v ← level0Dot cells weights[12:20] weights[20:24] n
   val (u + (← conjugate v Y_SQ))
 
 /-- The level's weights, read once for the rows of a call. -/
@@ -207,28 +204,26 @@ inline_fn level0LoadWeights (eqw : Word) : List V := do
     weights[k] := eqw[GEN ^ k]
   return weights
 
-/-- A level-0 row: 2^folds K lanes, its leaf image listing them from the top down, its first z words the lanes the commitment leaves out (`open_stacked`). Those are the compile-time zeros the native verifier puts there: only the rest is hinted, hashed and folded. Returns the leaf's digest, and leaves in the query's fold cell the row folded at the level's challenges, whose weights are at eqw (`level0Fold`). -/
-guest_fn level0Row (eqw query : Word) (folds z : Nat) : Word × Word := do
-  let interleave := 2 ^ folds
+/-- A level-0 row: its leaf is the n lanes the commitment holds, lane 0 first, the others all zero (`open_stacked`). They are hinted, hashed and folded. Returns the leaf's digest, and leaves in the query's fold cell the row folded at the level's challenges, whose weights are at eqw (`level0Fold`). -/
+guest_fn level0Row (eqw query : Word) (n : Nat) : Word × Word := do
   let weights ← level0LoadWeights eqw
   let cells ← B.stackBuf (LANES_0 / 2)
   let digest ← B.stackBuf 2
-  level0Leaf cells digest interleave z
-  query[GEN ^ Q_FOLD] := (← level0Fold cells weights z)
+  level0Leaf cells digest n
+  query[GEN ^ Q_FOLD] := (← level0Fold cells weights n)
   return (digest[0], digest[1])
 
 /-- `level0_row` for two queries. -/
-guest_fn level0Rows (eqw query0 query1 : Word) (folds z : Nat) : Word × Word × Word × Word := do
-  let interleave := 2 ^ folds
+guest_fn level0Rows (eqw query0 query1 : Word) (n : Nat) : Word × Word × Word × Word := do
   let weights ← level0LoadWeights eqw
   let cells0 ← B.stackBuf (LANES_0 / 2)
   let cells1 ← B.stackBuf (LANES_0 / 2)
   let digest0 ← B.stackBuf 2
   let digest1 ← B.stackBuf 2
-  level0Leaf cells0 digest0 interleave z
-  level0Leaf cells1 digest1 interleave z
-  query0[GEN ^ Q_FOLD] := (← level0Fold cells0 weights z)
-  query1[GEN ^ Q_FOLD] := (← level0Fold cells1 weights z)
+  level0Leaf cells0 digest0 n
+  level0Leaf cells1 digest1 n
+  query0[GEN ^ Q_FOLD] := (← level0Fold cells0 weights n)
+  query1[GEN ^ Q_FOLD] := (← level0Fold cells1 weights n)
   return (digest0[0], digest0[1], digest1[0], digest1[1])
 
 /-- seed times the eq tensor of the points, the first point's coordinate the lowest bit of the index. -/
@@ -240,12 +235,12 @@ inline_fn eqWeights (seed : FW) (point : List Word) : List FW := do
     weights := lo ++ hi
   return weights
 
-/-- The weights a level-0 row's cells fold by. Cell 31 - n of a row is p = v_(2n+1) + Y v_(2n), and lanes 2n and 2n + 1 fold by (1 + a_0) e_n and a_0 e_n, e the eq tensor of the challenges a_1 to a_5. With s the conjugation of E over K, s(Y) = Y^2, a_0 v_(2n+1) + (1 + a_0) v_(2n) = A p + B s(p) for A = Y^3 + Y^2 a_0 and B = Y^3 + Y^6 a_0. So the fold is u + s(v), u the cells' dot product with A e, and v with t(B) t(e), t = s^2 the inverse of s. Each tensor is written as its first 8 weights, with the factor A or t(B), then the 4 of the last two challenges. -/
+/-- The weights a level-0 row's cells fold by. Cell j of a row is p = v_(2j) + Y v_(2j+1), and lanes 2j and 2j + 1 fold by (1 + a_0) e_j and a_0 e_j, e the eq tensor of the challenges a_1 to a_5. With s the conjugation of E over K, s(Y) = Y^2, (1 + a_0) v_(2j) + a_0 v_(2j+1) = A p + B s(p) for A = Y^5 + Y^2 a_0 and B = Y^4 + Y^6 a_0. So the fold is u + s(v), u the cells' dot product with A e, and v with t(B) t(e), t = s^2 the inverse of s. Each tensor is written as its first 8 weights, with the factor A or t(B), then the 4 of the last two challenges. -/
 inline_fn level0Weights (alphas : Shifted) (out : Word) : Unit := do
   let point ← (List.range 6).mapM fun i => val alphas[GEN ^ i]
   let conjugates ← point.mapM fun a => conjugate a Y_CONJ
-  let seed ← fold (Y_CUBE + Y_SQ * point.headD default)
-  let conjugateSeed ← fold (Y_FIFTH + Y_CUBE * conjugates.headD default)
+  let seed ← fold (Y_FIFTH + Y_SQ * point.headD default)
+  let conjugateSeed ← fold (Y_SQ + Y_CUBE * conjugates.headD default)
   for (at_, seed, point) in [(0, seed, point), (12, conjugateSeed, conjugates)] do
     let inner ← eqWeights seed (point.extract 1 4)
     let outer ← eqWeights 1 (point.drop 4)
@@ -275,15 +270,16 @@ inline_fn extRowFold (cells : List V) (eqw : Word) (lanes : Nat) : Word := do
   return acc[lanes - 1]
 
 /-- One opened query: the hinted row hashed up its Merkle path, tied to the path whose run is at link[0], and folded as the prover folded the lanes, into the query's fold cell, a dot product with the level's eq table eqw. A level-0 row is folded from its leaf's cells, two lanes each (`level0Fold`), eqw its weights. A deeper row is its leaf's hinted cells, three for every two E lanes, (c0, c1) (c2, c0') (c1', c2'): the middle one's limbs exposed (`split_limbs`), they are the lanes again. Stores the path's run at link[1], before the walk reads through it. Marks the query with `mark`. -/
-inline_fn openingQuery (cap flags eqw queries link : Word) (mark : Ex) (tabs nLast : Word) (zeros : Ex) (base folds leafCells pathDepth : Nat) : Unit := do
+inline_fn openingQuery (cap flags eqw queries link : Word) (mark : Ex) (tabs nLast : Word) (zeros : Ex) (base folds pathDepth : Nat) : Unit := do
   let (query, tie) ← openQuery queries nLast mark
   let walk ← walkRun pathDepth
   if base = 1 then
-    -- The row's shape depends on its zero lanes, one arm each.
+    -- The leaf's shape depends on the count of lanes left out, one arm each.
     let z ← val zeros
-    vm_dispatch log z into _t = [walk[0], walk[1]] with zl < ZERO_LANES_CAP => level0Row folds zl (eqw, query)
+    vm_dispatch log z into _t = [walk[0], walk[1]] with zl < ZERO_LANES_CAP => level0Row (2 ^ folds - zl) (eqw, query)
   else
     let cells ← B.stackBuf (3 * LIG_ROW_CAP / 2)
+    let leafCells := 3 * 2 ^ folds / 2
     hint_witness cells[0:leafCells] "merkle_leaf_rows"
     keccak_cells cells[0:leafCells] walk[0:2]
     query[GEN ^ Q_FOLD] := (← extRowFold cells eqw (2 ^ folds))
@@ -295,17 +291,17 @@ inline_fn openingQuery (cap flags eqw queries link : Word) (mark : Ex) (tabs nLa
   walkPath walk run wins fold prev tie tabs cap flags pathDepth
 
 /-- A level-0 opening's odd first query, the first of all, marked 0: tied to nothing, its run stored for the path after it (`opening_query`). A function of its own, where its path's dispatches chain. -/
-guest_fn openingFirst (cap flags eqw queries links tabs nLast zeros : Word) (folds leafCells pathDepth : Nat) : Unit := do
-  openingQuery cap flags eqw queries links 0 tabs nLast zeros 1 folds leafCells pathDepth
+guest_fn openingFirst (cap flags eqw queries links tabs nLast zeros : Word) (folds pathDepth : Nat) : Unit := do
+  openingQuery cap flags eqw queries links 0 tabs nLast zeros 1 folds pathDepth
 
 /-- A level's queries, each opened, in the order of their positions, its path tied to the one before it: two an iteration at level 0, in one call for their rows, after one alone when odd_g = g; one an iteration deeper, odd_g = 1. A query at another's position is opened again, tied to it, so two children of one shape pop and allocate alike. Specialized by row and path shape, so opening configurations share the code. links holds each path's run, in position order, after 0 for the first of all: a path stores its own after the run before it, which it reads. Each opening marks its query with a value no other writes: at level 0 iteration xi's two xi^2 and xi^2 * g, the first of all 0; deeper iteration xi's xi. -/
-guest_fn openingQueries (cap flags eqw queries tabs nItersG oddG nLast zeros : Word) (base folds leafCells pathDepth : Nat) : Unit := do
+guest_fn openingQueries (cap flags eqw queries tabs nItersG oddG nLast zeros : Word) (base folds pathDepth : Nat) : Unit := do
   let loopLinks ← if base = 1 then do
       let links ← B.heapBufDyn (← val (nItersG * nItersG * GEN * GEN))
       links[GEN ^ 0] := 0
       vm_if oddG != 1 then
         assert oddG == GEN
-        openingFirst.call folds leafCells pathDepth cap flags eqw queries links tabs nLast zeros
+        openingFirst.call folds pathDepth cap flags eqw queries links tabs nLast zeros
       val (links * oddG)
     else do
       let links ← B.heapBufDyn (← val (nItersG * GEN * GEN))
@@ -319,7 +315,7 @@ guest_fn openingQueries (cap flags eqw queries tabs nItersG oddG nLast zeros : W
       let (queryB, tieB) ← openQuery queries nLast (mark * GEN)
       let walkA ← walkRun pathDepth
       let walkB ← walkRun pathDepth
-      vm_dispatch log zeros into _t = [walkA[0], walkA[1], walkB[0], walkB[1]] with zl < ZERO_LANES_CAP => level0Rows folds zl (eqw, queryA, queryB)
+      vm_dispatch log zeros into _t = [walkA[0], walkA[1], walkB[0], walkB[1]] with zl < ZERO_LANES_CAP => level0Rows (2 ^ folds - zl) (eqw, queryA, queryB)
       let runA ← B.shifted (← B.addr walkA) 0
       link[GEN ^ 1] := runA
       let winsA ← val queryA[GEN ^ Q_WINS]
@@ -333,7 +329,7 @@ guest_fn openingQueries (cap flags eqw queries tabs nItersG oddG nLast zeros : W
       walkPath walkB runB winsB foldB runA tieB tabs cap flags pathDepth
     else
       let link ← val (loopLinks * xi)
-      openingQuery cap flags eqw queries link xi tabs nLast 0 base folds leafCells pathDepth
+      openingQuery cap flags eqw queries link xi tabs nLast 0 base folds pathDepth
 
 /-- The final level's queries are checks: each one's fold is P_final at its point x, hs its 2^mu coefficients scaled by their basis elements' normalizers (`open_stacked`). -/
 guest_fn finalFolds (queries hs nG : Word) (mu : Nat) : Unit := do
@@ -447,8 +443,8 @@ guest_fn levelPositions (word0 fs0 queries tabs squeezesG : Word) (depth capDept
   let last ← val (sqz * squeezesG)
   return last[GEN ^ 0]
 
-/-- A level's Merkle cap, hinted and checked up to its root, and its queries opened and walked into it (`opening_queries`), which leaves every query's fold in its cell: for `level_residual`, or at the final level for `final_folds`. Returns the root and lam^n_queries. At level 0 a leaf image lists its lanes from the top down: the lanes a padding-free commitment leaves out are its LEADING words, whose whole blocks the committer hashes once for all leaves. The flip is a compile-time index. Every opened row folds by the eq table of the level's challenges, at level 0 by the weights `level0Weights` makes of it. -/
-guest_fn levelQueries (lam alphas hs queries zeros tabs : Word) (nQueries base folds leafCells depth capDepth mu final : Nat) : Word × Word × Ex := do
+/-- A level's Merkle cap, hinted and checked up to its root, and its queries opened and walked into it (`opening_queries`), which leaves every query's fold in its cell: for `level_residual`, or at the final level for `final_folds`. Returns the root and lam^n_queries. Every opened row folds by the eq table of the level's challenges, at level 0 by the weights `level0Weights` makes of it. -/
+guest_fn levelQueries (lam alphas hs queries zeros tabs : Word) (nQueries base folds depth capDepth mu final : Nat) : Word × Word × Ex := do
   let eqw : Shifted ← if base = 1 then do
       let weights ← B.heapBufDyn (← val (GEN ^ EQW_0))
       level0Weights (Shifted.of alphas) weights
@@ -466,7 +462,7 @@ guest_fn levelQueries (lam alphas hs queries zeros tabs : Word) (nQueries base f
   let (nItersG, oddG) : Ex × Ex := if base = 1 then (GEN ^ (nQueries / 2), GEN ^ (nQueries % 2))
     else (GEN ^ nQueries, 1)
   -- A cap leaf's cells and flag, offset past the levels above it.
-  openingQueries.call base folds leafCells (depth - capDepth) (cap * GEN ^ (2 ^ (capDepth + 1)))
+  openingQueries.call base folds (depth - capDepth) (cap * GEN ^ (2 ^ (capDepth + 1)))
     (flags * GEN ^ (2 ^ capDepth)) eqw queries tabs nItersG oddG (GEN ^ (nQueries - 1)) zeros
   if final = 1 then
     finalFolds.call mu queries hs (GEN ^ nQueries)
@@ -499,7 +495,7 @@ Returns the closing claim, the point in witness order (and 1 + it), the glued cl
 guest_fn openStacked (mIdx : Nat) (rateSel fs0 target commitRoot0 commitRoot1 gTotal cursor tabs gSquares : Word) : Ex × Word × Word × Ex × Word := do
   let nLevels := arrInt LIG_N_LEVELS mIdx
   let last := arrInt LIG_YR_LEVEL mIdx  -- the final level, n_levels - 1
-  -- Level 0 commits the lanes holding the g_total = g^placed placed words, n = ceil(placed / L) of the 2^lane_folds, each L = 2^lane_log words, and its leaves lead with the others' zeros (verifier::layout::committed_lanes). n is advice, lanes[0] = g^n, pinned by 0 <= placed + L - 1 - n L and 0 <= n L - placed, each a small g-power. Those two pin only spread = lanes[0]^L, to g^(placed + a) for some 0 <= a < L: g has odd order, so each such power has an L-th root. The range check on the zero lanes, 2^lane_folds - n, is what makes that root g^n, so n L = placed + a. 2^(m - 1) < placed <= 2^m puts the honest zero lanes under ZERO_LANES_CAP.
+  -- Level 0 commits the lanes holding the g_total = g^placed placed words, n = ceil(placed / L) of the 2^lane_folds, each L = 2^lane_log words, and leaves out the others, which are zero (verifier::layout::committed_lanes). n is advice, lanes[0] = g^n, pinned by 0 <= placed + L - 1 - n L and 0 <= n L - placed, each a small g-power. Those two pin only spread = lanes[0]^L, to g^(placed + a) for some 0 <= a < L: g has odd order, so each such power has an L-th root. The range check on the count of the others, zeros = g^(2^lane_folds - n), is what makes that root g^n, so n L = placed + a. 2^(m - 1) < placed <= 2^m puts the honest count under ZERO_LANES_CAP.
   let laneFolds := arrInt LIG_FOLDS (mIdx * LIG_MAX_LEVELS)
   let laneLog := LIG_MIN_LOG_SIZE + mIdx - laneFolds
   let laneLen := 2 ^ laneLog
@@ -611,7 +607,7 @@ guest_fn openStacked (mIdx : Nat) (rateSel fs0 target commitRoot0 commitRoot1 gT
       scaleFinalMsg finalMsg h yrLog vanish
       hs := h
     let fin := (lvl + 1) / (last + 1)  -- 1 at the final level, whose queries are checks
-    let (root0, root1, lamPow) ← vm_dispatch log rateSel with r < LIG_N_RATES => levelQueries (arrInt LIG_QUERIES (ml + r * LIG_RATE_STRIDE)) (1 / (lvl + 1)) folds (arrInt LIG_LEAF_CELLS ml) (arrInt LIG_TREE_DEPTH (ml + r * LIG_RATE_STRIDE)) (arrInt LIG_CAP_DEPTH (ml + r * LIG_RATE_STRIDE)) (mu * fin) fin (lam, foldChallenges * GEN ^ foldsOff, hs, lvlQueries, zeros, tabs)
+    let (root0, root1, lamPow) ← vm_dispatch log rateSel with r < LIG_N_RATES => levelQueries (arrInt LIG_QUERIES (ml + r * LIG_RATE_STRIDE)) (1 / (lvl + 1)) folds (arrInt LIG_TREE_DEPTH (ml + r * LIG_RATE_STRIDE)) (arrInt LIG_CAP_DEPTH (ml + r * LIG_RATE_STRIDE)) (mu * fin) fin (lam, foldChallenges * GEN ^ foldsOff, hs, lvlQueries, zeros, tabs)
     levelRoots[GEN ^ (2 * lvl)] := root0
     levelRoots[GEN ^ (2 * lvl + 1)] := root1
     if lvl ≠ last then

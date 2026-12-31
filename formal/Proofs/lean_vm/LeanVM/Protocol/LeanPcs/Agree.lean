@@ -28,17 +28,17 @@ variable (H : Bytes → Id Digest320)
 
 /-- An opening read off the bytes: its leaf among the leaves read and its siblings in the partial
 tree the climb builds. -/
-theorem openWithHash_parts {root : Digest320} {height width row : ℕ} {ps : List ℕ}
+theorem openWithHash_parts {root : Digest320} {height width : ℕ} {ps : List ℕ}
     {bytes rest : Bytes} {ops : List Opening}
-    (h : openWithHash (m := Id) H root height width row ps bytes = some (ops, rest)) :
+    (h : openWithHash (m := Id) H root height width ps bytes = some (ops, rest)) :
     ∃ leaves b0 levels top b1,
-      readLeaves width row (distinctPositions ps) [] bytes = some (leaves, b0) ∧
+      readLeaves width (distinctPositions ps) [] bytes = some (leaves, b0) ∧
       climbLevelsWithHash (m := Id) H height
         (leaves.map fun p ↦ (p.1, H (p.2.flatMap K.toBytes))) b0 = some (levels, top, b1) ∧
       ops = ps.map fun q ↦
           ⟨q, ((leaves.find? (·.1 = q)).map (·.2)).getD [], siblingsOf levels q⟩ := by
   rw [openWithHash_id_eq] at h
-  rcases hl : readLeaves width row (distinctPositions ps) [] bytes with _ | ⟨leaves, b0⟩
+  rcases hl : readLeaves width (distinctPositions ps) [] bytes with _ | ⟨leaves, b0⟩
   · rw [hl] at h
     cases h
   rw [hl] at h
@@ -140,9 +140,9 @@ theorem sides_node {node : ℕ → Digest320} {o : Opening} {k : ℕ}
 
 /-- **The openings of one commitment, read off the bytes, agree**: one leaf at one position, and the
 same two children under a node two of them climb through. -/
-theorem openWithHash_phaseAgrees {root : Digest320} {height width row : ℕ} {ps : List ℕ}
+theorem openWithHash_phaseAgrees {root : Digest320} {height width : ℕ} {ps : List ℕ}
     {bytes rest : Bytes} {ops : List Opening}
-    (h : openWithHash (m := Id) H root height width row ps bytes = some (ops, rest)) :
+    (h : openWithHash (m := Id) H root height width ps bytes = some (ops, rest)) :
     PhaseAgrees H ops := by
   obtain ⟨leaves, b0, levels, top, b1, hl, hc, rfl⟩ := openWithHash_parts H h
   obtain ⟨new, hnew, hpos, -, -⟩ := readLeaves_eq_some _ hl

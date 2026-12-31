@@ -25,7 +25,6 @@ namespace LeanPcs
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Sound
 open LeanVM.Guest.B1.Whir (WhirEnd)
-open LeanVM.Guest.B1 (LeafShaped)
 
 /-! ## The positions -/
 
@@ -60,7 +59,7 @@ def skScalars : List Op → ℕ
   | .read :: sk => skScalars sk + 1
   | .sample :: sk => skScalars sk
   | .grind _ :: sk => skScalars sk + 1
-  | .commit _ _ _ :: sk => skScalars sk + 2
+  | .commit _ _ :: sk => skScalars sk + 2
   | .query _ _ _ :: sk => skScalars sk
 
 /-- An opening of a skeleton: its commitment's tree, the depth and the count its positions are
@@ -70,30 +69,27 @@ structure SkQuery where
   height : ℕ
   /-- The words of a leaf. -/
   width : ℕ
-  /-- The words of a leaf the proof carries. -/
-  row : ℕ
   depth : ℕ
   count : ℕ
   context : ℕ
 
 /-- The openings of a skeleton, in order, from a context of `c` challenges and commitments of
-shapes `shapes` (height, leaf width, row width). -/
-def skQueries : List Op → ℕ → List (ℕ × ℕ × ℕ) → List SkQuery
+shapes `shapes` (height, leaf width). -/
+def skQueries : List Op → ℕ → List (ℕ × ℕ) → List SkQuery
   | [], _, _ => []
   | .read :: sk, c, shapes => skQueries sk c shapes
   | .sample :: sk, c, shapes => skQueries sk (c + 1) shapes
   | .grind _ :: sk, _, shapes => skQueries sk 0 shapes
-  | .commit h w r :: sk, _, shapes => skQueries sk 0 (shapes ++ [(h, w, r)])
+  | .commit h w :: sk, _, shapes => skQueries sk 0 (shapes ++ [(h, w)])
   | .query i depth count :: sk, c, shapes =>
-    ⟨(shapes.getD i (0, 0, 0)).1, (shapes.getD i (0, 0, 0)).2.1, (shapes.getD i (0, 0, 0)).2.2,
-      depth, count, c⟩ :: skQueries sk 0 shapes
+    ⟨(shapes.getD i (0, 0)).1, (shapes.getD i (0, 0)).2, depth, count, c⟩ :: skQueries sk 0 shapes
 
 /-- **A phase of openings is the opening `q` of a skeleton**: at the positions its context's
 challenges give, each leaf and path of the commitment's shape. -/
 def SkQuery.Opens (q : SkQuery) (phase : List Opening) : Prop :=
   (∃ cs : List E, cs.length = q.context ∧
       phase.map Opening.leafIndex = positionsOf q.depth q.count q.count cs) ∧
-    ∀ o ∈ phase, LeafShaped q.width q.row o.leaf ∧ o.path.length = q.height
+    ∀ o ∈ phase, o.leaf.length = q.width ∧ o.path.length = q.height
 
 /-- Such a phase has one opening a query. -/
 theorem SkQuery.Opens.length {q : SkQuery} {phase : List Opening} (h : q.Opens phase)
@@ -182,7 +178,7 @@ theorem reads_of_fits {α : Type} (p : VerifierProgram α) : ∀ (st : TypedStat
             h3⟩
       · cases h
     · cases h
-  | commit ht w r k ih =>
+  | commit ht w k ih =>
     intro st sk cs a st' h hf
     simp only [runTyped] at h
     rcases hs : st.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩ <;>
@@ -195,18 +191,18 @@ theorem reads_of_fits {α : Type} (p : VerifierProgram α) : ∀ (st : TypedStat
     · rw [Fits] at hf
       obtain ⟨hop, p', hp', hf⟩ := hf
       cases op <;> simp only [opFits] at hop
-      obtain ⟨rfl, rfl, rfl⟩ := hop
+      obtain ⟨rfl, rfl⟩ := hop
       simp only [VerifierProgram.after, and_self, ↓reduceIte, Option.some.injEq] at hp'
       subst hp'
       obtain ⟨h1, used, h2, h3⟩ := ih _ sk _ a st' h hf
       refine ⟨by rw [List.length_cons, List.length_cons, skScalars, show xs.length = _ from h1]
                  omega, used, h2, ?_⟩
       have h3' : List.Forall₂ SkQuery.Opens (skQueries sk 0
-          ((st.roots ++ [(rootOfScalars (x0, x1), ht, w, r)]).map (·.2))) used := h3
+          ((st.roots ++ [(rootOfScalars (x0, x1), ht, w)]).map (·.2))) used := h3
       rwa [List.map_append, List.map_cons, List.map_nil] at h3'
   | query i ps k ih =>
     intro st sk cs a st' h hf
-    obtain ⟨root, height, width, row, phase, restO, rows, hroot, hop, hphase, hrun⟩ :=
+    obtain ⟨root, height, width, phase, restO, rows, hroot, hop, hphase, hrun⟩ :=
       (runTyped_query_eq_some_iff H F i ps k st _).mp h
     obtain rfl := openPhase_rows H hphase
     obtain ⟨hshape, hidx, -⟩ := openPhase_some H hphase
@@ -220,7 +216,7 @@ theorem reads_of_fits {α : Type} (p : VerifierProgram α) : ∀ (st : TypedStat
       simp only [VerifierProgram.after, Option.some.injEq] at hp'
       subst hp'
       obtain ⟨h1, used, h2, h3⟩ := ih _ _ sk _ a st' hrun hf
-      have hshapeAt : (st.roots.map (·.2)).getD i (0, 0, 0) = (height, width, row) := by
+      have hshapeAt : (st.roots.map (·.2)).getD i (0, 0) = (height, width) := by
         rw [List.getD_eq_getElem?_getD, List.getElem?_map, hroot]
         rfl
       have h2' : restO = used ++ st'.openings := h2
@@ -236,17 +232,17 @@ end Run
 def openScalars (n : ℕ) : ℕ := skScalars (skOpen n)
 
 /-- The openings of an opening proof of `2^n` words, from the commitment's tree. -/
-def openQueries (n : ℕ) : List SkQuery := skQueries (skOpen n) 0 [(levelDepth n 0, 64, 64)]
+def openQueries (n : ℕ) : List SkQuery := skQueries (skOpen n) 0 [(levelDepth n 0, 64)]
 
 /-- Whether the openings of the opening proof of `2^n` words are its levels': level `i`'s tree of
-height `levelDepth n i`, its leaves of `levelWidth i` words carried whole, at `levelQueries n i`
+height `levelDepth n i`, its leaves of `levelWidth i` words, at `levelQueries n i`
 positions of as many bits as the tree is high, drawn from enough challenges. -/
 def openQueriesCheck (n : ℕ) : Bool :=
   ((openQueries n).all fun q ↦ decide (q.depth = q.height ∧ 1 ≤ q.depth ∧ q.depth ≤ 192 ∧
       sqSamples q.depth q.count q.count ≤ q.context)) &&
-    decide ((openQueries n).map (fun q ↦ (q.height, q.width, q.row, q.count)) =
+    decide ((openQueries n).map (fun q ↦ (q.height, q.width, q.count)) =
       (List.range (levelCount n)).map fun i ↦
-        (levelDepth n i, levelWidth i, levelWidth i, levelQueries n i))
+        (levelDepth n i, levelWidth i, levelQueries n i))
 
 private theorem openQueriesCheck_all : sizes.all openQueriesCheck = true := by decide +kernel
 
@@ -264,7 +260,7 @@ theorem whirOpen_reads (H : Bytes → Digest320) (F : KeccakState → KeccakStat
     (h16 : 16 ≤ n) (h32 : n ≤ 32) {value : E} {sponge : Sponge} {root : Digest320}
     {xs : List E} {os : List (List Opening)} {a : WhirEnd} {st' : TypedState}
     (hrun : runTyped (m := Id) H F (whirOpen (levelsOf n) n value)
-      ⟨sponge, xs, os, [(root, levelDepth n 0, 64, 64)]⟩ = some (a, st')) :
+      ⟨sponge, xs, os, [(root, levelDepth n 0, 64)]⟩ = some (a, st')) :
     xs.length = openScalars n + st'.stream.length ∧
       ∃ used : List (List Opening), os = used ++ st'.openings ∧ used.length = levelCount n ∧
         ∀ i (hi : i < used.length), used[i].length = levelQueries n i ∧
@@ -288,19 +284,15 @@ theorem whirOpen_reads (H : Bytes → Digest320) (F : KeccakState → KeccakStat
   obtain ⟨hdh, hd1, hd192, hctx⟩ := hq
   have hat : ((openQueries n).get ⟨i, hi'⟩).height = levelDepth n i ∧
       ((openQueries n).get ⟨i, hi'⟩).width = levelWidth i ∧
-      ((openQueries n).get ⟨i, hi'⟩).row = levelWidth i ∧
       ((openQueries n).get ⟨i, hi'⟩).count = levelQueries n i := by
     have := congrArg (·[i]?) hmap
     simp only [List.getElem?_map, List.getElem?_range (hlen ▸ hi'), Option.map_some,
       List.getElem?_eq_getElem hi'] at this
     simpa [Prod.ext_iff] using this
-  obtain ⟨hh, hw, hr, hc⟩ := hat
+  obtain ⟨hh, hw, hc⟩ := hat
   refine ⟨by rw [← hc]; exact hopens.length hd1 hd192 hctx, fun o ho ↦ ?_⟩
   have hs := hopens.2 o ho
-  refine ⟨?_, by rw [← hh]; exact hs.2, by rw [← hh, ← hdh]; exact hopens.lt o ho⟩
-  have := hs.1.1
-  rw [hw, hr] at this
-  omega
+  exact ⟨hs.1.trans hw, by rw [← hh]; exact hs.2, by rw [← hh, ← hdh]; exact hopens.lt o ho⟩
 
 /-- The queries of an opening proof of `2^n` words, over its levels. -/
 def openQueryCount (n : ℕ) : ℕ := ((List.range (levelCount n)).map (levelQueries n)).sum

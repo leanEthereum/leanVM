@@ -13,7 +13,7 @@ Keccak-f[1600] in `Id`). `TState.Rel t s` says the two states agree:
 * the sponges' states are equal, their waiting scalars equal under `EW.toE` (tags as numbers), their
   ground challenges equal under `EW.toE` (`SpongeW.Rel`);
 * the proof's bytes between the cursors are the statement's bytes not yet read;
-* the roots read are equal (`RootW.toRoot`), each with its row no wider than its leaf.
+* the roots read are equal (`RootW.toRoot`).
 
 `Sim m p R` (`m` simulates `p`, the results related by `R`): from related states, both reject, or
 both return, with related results and related states. A phase is proved by composing the
@@ -31,9 +31,9 @@ open LeanVM.Protocol.KeccakHash
 
 /-! ## The correspondence of states -/
 
-/-- A root as the statement holds it: digest, height, width, row. -/
-def _root_.NativeVm.Model.RootW.toRoot (r : RootW) : Digest256 × ℕ × ℕ × ℕ :=
-  (r.digest, r.height, r.width, r.row)
+/-- A root as the statement holds it: digest, height, width. -/
+def _root_.NativeVm.Model.RootW.toRoot (r : RootW) : Digest256 × ℕ × ℕ :=
+  (r.digest, r.height, r.width)
 
 /-- The waiting scalars as the statement holds them. -/
 def pendingE (pending : Array (EW × UInt64)) : List (E × ℕ) :=
@@ -45,13 +45,12 @@ structure _root_.NativeVm.Model.SpongeW.Rel (w : SpongeW) (s : Sponge) : Prop wh
   pending : pendingE w.pending = s.pending
   ground : w.ground.map EW.toE = s.ground
 
-/-- **The correspondence of states**: the sponges agree, the proof's bytes left are the same, the
-roots are equal, and every root's row fits in its leaf (as `readCommitment`'s callers make it). -/
+/-- **The correspondence of states**: the sponges agree, the proof's bytes left are the same, and the
+roots are equal. -/
 structure _root_.NativeVm.Model.TState.Rel (t : TState) (s : VerifierProgramState) : Prop where
   sponge : t.sponge.Rel s.sponge
   proof : t.proof = s.proof
   roots : t.roots.toList.map RootW.toRoot = s.roots
-  rowLe : ∀ r ∈ t.roots.toList, r.row ≤ r.width
 
 /-! ## The simulation judgement -/
 
@@ -85,7 +84,7 @@ theorem bind_assoc' (p : VerifierProgram α) (f : α → VerifierProgram β)
   | read k ih => exact congrArg VerifierProgram.read (funext ih)
   | sample k ih => exact congrArg VerifierProgram.sample (funext ih)
   | grind b k ih => exact congrArg (VerifierProgram.grind b) ih
-  | commit h w r k ih => exact congrArg (VerifierProgram.commit h w r) ih
+  | commit h w k ih => exact congrArg (VerifierProgram.commit h w) ih
   | query i ps k ih => exact congrArg (VerifierProgram.query i ps) (funext ih)
 
 theorem bind_ret (p : VerifierProgram α) : p.bind .ret = p := by
@@ -95,7 +94,7 @@ theorem bind_ret (p : VerifierProgram α) : p.bind .ret = p := by
   | read k ih => exact congrArg VerifierProgram.read (funext ih)
   | sample k ih => exact congrArg VerifierProgram.sample (funext ih)
   | grind b k ih => exact congrArg (VerifierProgram.grind b) ih
-  | commit h w r k ih => exact congrArg (VerifierProgram.commit h w r) ih
+  | commit h w k ih => exact congrArg (VerifierProgram.commit h w) ih
   | query i ps k ih => exact congrArg (VerifierProgram.query i ps) (funext ih)
 
 /-- The verifier language is a lawful monad, so the monad laws normalize its programs. -/
@@ -135,7 +134,7 @@ theorem run_bind_id (π : KeccakState → Id KeccakState) {α β : Type} (p : Ve
       · exact ih _
       · rfl
     · rfl
-  | commit h w r k ih =>
+  | commit h w k ih =>
     simp only [VerifierProgram.bind, Compile.run]
     split
     · exact ih _
@@ -143,12 +142,12 @@ theorem run_bind_id (π : KeccakState → Id KeccakState) {α β : Type} (p : Ve
   | query i ps k ih =>
     simp only [VerifierProgram.bind, Compile.run]
     split
-    · rename_i root height width row _
-      show (match Id.run (openWith π root height width row ps s.proof) with
+    · rename_i root height width _
+      show (match Id.run (openWith π root height width ps s.proof) with
           | some (openings, rest) => _ | none => _) =
-        Option.bind (match Id.run (openWith π root height width row ps s.proof)
+        Option.bind (match Id.run (openWith π root height width ps s.proof)
           with | some (openings, rest) => _ | none => _) _
-      rcases Id.run (openWith π root height width row ps s.proof) with _ | ⟨openings, rest⟩
+      rcases Id.run (openWith π root height width ps s.proof) with _ | ⟨openings, rest⟩
       · rfl
       · exact ih _ _
     · rfl

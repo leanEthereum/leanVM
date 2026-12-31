@@ -65,13 +65,13 @@ theorem osLevels_sound {V : FrameMap}
     (hwt : WinTabs rd (σ (.n osTabs))) (hst : SplitTabs rd (σ (.n osTabs)))
     {c : OsCfg} {logN : ℕ} (lane : ℕ) :
     ∀ (lvl : ℕ) (lv : OsLv) (lvs : List OsLv) (cfg : List Whir.Level) (st : OsSt) (ws : WhirState)
-      (recs : List OsRec) (R : List (Digest256 × ℕ × ℕ × ℕ)) (root : Digest256) (row : ℕ)
+      (recs : List OsRec) (R : List (Digest256 × ℕ × ℕ)) (root : Digest256) (row : ℕ)
       (S : KeccakState),
       LevelsOk rd C σ c logN lvl (lv :: lvs) cfg → LvIn rd σ c lvl lv st ws recs R root row →
       SpOf rd σ st S →
       AllOk C rd σ (osLevels c lvl (lv :: lvs) st).1 →
       AllOk C rd σ (osTail c (osLevels c lvl (lv :: lvs) st).2).1 →
-      ∃ (xs : List E) (recs' : List OsRec) (gs fold T : List E) (R' : List (Digest256 × ℕ × ℕ × ℕ))
+      ∃ (xs : List E) (recs' : List OsRec) (gs fold T : List E) (R' : List (Digest256 × ℕ × ℕ))
         (S' : KeccakState),
         xs.length = lvsWords c lvl (lv :: lvs) + 2 * c.yrLog ∧ ReadsAt rd (st.cur σ) xs ∧
         RunsWith (whirLevelsOpen logN lane lvl cfg ws) ⟨S, []⟩ xs

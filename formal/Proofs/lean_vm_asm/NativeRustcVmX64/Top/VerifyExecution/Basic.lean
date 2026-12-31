@@ -45,7 +45,7 @@ theorem vsb_eq (m0 : MachineData) : (stackBelow m0 17664).toNat = vsb m0 := rfl
 theorem verifyExecutionStack_eq : verifyExecutionStack = 17664 := rfl
 theorem workAreaBytes_eq : workAreaBytes = 801568 := by
   rw [workAreaBytes, NativeVm.Entry.workWords_val]
-theorem tstateBytes_eq : tstateBytes = 784 := rfl
+theorem tstateBytes_eq : tstateBytes = 728 := rfl
 
 /-- A change: the stack up to the frame's offset `L`, the working area's bytes `lo` to `hi`. -/
 @[expose] def ChgS (m0 : MachineData) (L lo hi : Nat) (q : BitVec 64) : Prop :=
@@ -54,7 +54,7 @@ theorem tstateBytes_eq : tstateBytes = 784 := rfl
 
 /-- A change: `ChgS` or the `TState`. -/
 @[expose] def Chg (m0 : MachineData) (L lo hi : Nat) (q : BitVec 64) : Prop :=
-  ChgS m0 L lo hi q ∨ ((reg m0 .rdi).toNat ≤ q.toNat ∧ q.toNat < (reg m0 .rdi).toNat + 784)
+  ChgS m0 L lo hi q ∨ ((reg m0 .rdi).toNat ≤ q.toNat ∧ q.toNat < (reg m0 .rdi).toNat + 728)
 
 theorem ChgS.chg {m0 : MachineData} {L lo hi : Nat} {q : BitVec 64} (h : ChgS m0 L lo hi q) :
     Chg m0 L lo hi q := Or.inl h
@@ -100,25 +100,25 @@ and apart from the read-only data. -/
 public structure Geo [Labels] (a : Region) (m0 : MachineData) : Prop where
   R : (rspOf m0).toNat = vsb m0 + 17664
   e8 : vsb m0 + 17672 ≤ 2 ^ 64
-  tN : (reg m0 .rdi).toNat + 784 ≤ 2 ^ 64
+  tN : (reg m0 .rdi).toNat + 728 ≤ 2 ^ 64
   aN : a.addr.toNat + a.size < 2 ^ 64
   pN : (reg m0 .rcx).toNat + 32 ≤ 2 ^ 64
   wN : (reg m0 .r8).toNat + 801568 ≤ 2 ^ 64
   bN : (reg m0 .rsi).toNat + 8 * (reg m0 .rdx).toNat ≤ 2 ^ 64
   hdr : 5 ≤ (reg m0 .rdx).toNat
   n32 : (reg m0 .rdx).toNat < 2 ^ 32
-  tS : (reg m0 .rdi).toNat + 784 ≤ vsb m0 ∨ vsb m0 + 17672 ≤ (reg m0 .rdi).toNat
+  tS : (reg m0 .rdi).toNat + 728 ≤ vsb m0 ∨ vsb m0 + 17672 ≤ (reg m0 .rdi).toNat
   aS : a.addr.toNat + a.size ≤ vsb m0 ∨ vsb m0 + 17672 ≤ a.addr.toNat
   pS : (reg m0 .rcx).toNat + 32 ≤ vsb m0 ∨ vsb m0 + 17672 ≤ (reg m0 .rcx).toNat
   wS : (reg m0 .r8).toNat + 801568 ≤ vsb m0 ∨ vsb m0 + 17672 ≤ (reg m0 .r8).toNat
   bS : (reg m0 .rsi).toNat + 8 * (reg m0 .rdx).toNat ≤ vsb m0 ∨
     vsb m0 + 17672 ≤ (reg m0 .rsi).toNat
-  ta : (reg m0 .rdi).toNat + 784 ≤ a.addr.toNat ∨ a.addr.toNat + a.size ≤ (reg m0 .rdi).toNat
-  tp : (reg m0 .rdi).toNat + 784 ≤ (reg m0 .rcx).toNat ∨
+  ta : (reg m0 .rdi).toNat + 728 ≤ a.addr.toNat ∨ a.addr.toNat + a.size ≤ (reg m0 .rdi).toNat
+  tp : (reg m0 .rdi).toNat + 728 ≤ (reg m0 .rcx).toNat ∨
     (reg m0 .rcx).toNat + 32 ≤ (reg m0 .rdi).toNat
-  tw : (reg m0 .rdi).toNat + 784 ≤ (reg m0 .r8).toNat ∨
+  tw : (reg m0 .rdi).toNat + 728 ≤ (reg m0 .r8).toNat ∨
     (reg m0 .r8).toNat + 801568 ≤ (reg m0 .rdi).toNat
-  tb : (reg m0 .rdi).toNat + 784 ≤ (reg m0 .rsi).toNat ∨
+  tb : (reg m0 .rdi).toNat + 728 ≤ (reg m0 .rsi).toNat ∨
     (reg m0 .rsi).toNat + 8 * (reg m0 .rdx).toNat ≤ (reg m0 .rdi).toNat
   ap : a.addr.toNat + a.size ≤ (reg m0 .rcx).toNat ∨ (reg m0 .rcx).toNat + 32 ≤ a.addr.toNat
   aw : a.addr.toNat + a.size ≤ (reg m0 .r8).toNat ∨ (reg m0 .r8).toNat + 801568 ≤ a.addr.toNat
@@ -131,7 +131,7 @@ public structure Geo [Labels] (a : Region) (m0 : MachineData) : Prop where
   mW : NativeRustcVm.Mapped m0.dmem (reg m0 .r8) 801568
   mB : NativeRustcVm.Mapped m0.dmem (reg m0 .rsi) (8 * (reg m0 .rdx).toNat)
   rod : RodataAt m0 17664
-  rt : RodataApart (reg m0 .rdi) 784
+  rt : RodataApart (reg m0 .rdi) 728
   ra : RodataApart a.addr a.size
   rp : RodataApart (reg m0 .rcx) 32
   rw : RodataApart (reg m0 .r8) 801568
@@ -151,7 +151,7 @@ theorem geo_of [Labels] {a : Region} {s : TState} {m0 : MachineData}
   have h8 := hst.2.1
   have hR : (rspOf m0).toNat = vsb m0 + 17664 := by rw [vsb, stackBelow_toNat hs]; omega
   have hw : workAreaBytes = 801568 := workAreaBytes_eq
-  have hTN : (reg m0 .rdi).toNat + 784 ≤ 2 ^ 64 := hts.footprint.1.2
+  have hTN : (reg m0 .rdi).toNat + 728 ≤ 2 ^ 64 := hts.footprint.1.2
   simp only [NativeRustcVm.disjoint_cons_iff, List.forall_mem_cons, List.mem_nil_iff,
     false_implies, implies_true, NativeRustcVm.disjoint_nil, and_true, NativeRustcVm.Apart, stackR,
     verifyExecutionStack_eq, tstateBytes_eq, hw, vsb_eq] at hdis hdis'
@@ -228,7 +228,7 @@ theorem Geo.inW (g : Geo a m0) {o n : Nat} (ho : o < 801568 := by omega) (hn : o
 /-- The `TState`: its addresses as numbers. -/
 theorem Geo.inT (g : Geo a m0) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (reg m0 .rdi) tstateBytes q) :
-    (reg m0 .rdi).toNat ≤ q.toNat ∧ q.toNat < (reg m0 .rdi).toNat + 784 :=
+    (reg m0 .rdi).toNat ≤ q.toNat ∧ q.toNat < (reg m0 .rdi).toNat + 728 :=
   (inR g.tN).mp hq
 
 /-- A frame range: its addresses as numbers. -/
@@ -329,7 +329,7 @@ theorem Geo.keepRO (g : Geo a m0) {d : DataMem} (hs : NativeRustcVm.SameOutside 
     {x : BitVec 64} {ws : List UInt64}
     (hap : x.toNat + 8 * ws.length ≤ 2 ^ 64 ∧
       (x.toNat + 8 * ws.length ≤ vsb m0 ∨ vsb m0 + 17672 ≤ x.toNat) ∧
-      (x.toNat + 8 * ws.length ≤ (reg m0 .rdi).toNat ∨ (reg m0 .rdi).toNat + 784 ≤ x.toNat) ∧
+      (x.toNat + 8 * ws.length ≤ (reg m0 .rdi).toNat ∨ (reg m0 .rdi).toNat + 728 ≤ x.toNat) ∧
       (x.toNat + 8 * ws.length ≤ (reg m0 .r8).toNat ∨ (reg m0 .r8).toNat + 801568 ≤ x.toNat))
     (h : NativeRustcVm.WordsAt m0.dmem x ws) : NativeRustcVm.WordsAt d x ws :=
   h.of_sameOutside hs fun i hi hq ↦ by
@@ -508,7 +508,7 @@ theorem AtCall.gotBytes (h : AtCall m0 d c) (g : Geo a m0) :
   rw [workAreaBytes_eq] at hwork
   unfold NativeRustcVm.Apart at hs ht hwork
   rw [vsb_eq] at hs
-  change _ + 8 ≤ _ ∨ _ + 784 ≤ _ at ht
+  change _ + 8 ≤ _ ∨ _ + 728 ≤ _ at ht
   have := g.writable hw
   unfold Chg ChgS at this
   omega

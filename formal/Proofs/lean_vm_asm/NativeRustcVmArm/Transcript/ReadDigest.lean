@@ -25,7 +25,7 @@ private theorem fin_cases4 (i : Fin 4) : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 := 
 variable [Host] {k : Nat}
 
 private abbrev Changes (m : MachineData) (q : BitVec 64) : Prop :=
-  NativeRustcVm.InRange m.regs.X1.toBitVec 784 q ∨
+  NativeRustcVm.InRange m.regs.X1.toBitVec 728 q ∨
     NativeRustcVm.InRange (stackBelow m readDigestStack) readDigestStack q
 
 private abbrev AbsorbSpec := ∀ sp x, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWAbsorb.entryLabel)
@@ -53,15 +53,15 @@ private theorem absorb_half (habs : AbsorbSpec) {m : MachineData} {st : MachineS
     show _ + readDigestStack ≤ _
     rw [toNat_stackBelow hn]; have := m.regs.SP.toNat_lt; omega
   obtain ⟨⟨hTm, hTn⟩, ⟨_, hAn⟩, _⟩ := hts.footprint
-  have hTn' : t.toNat + 784 ≤ 2 ^ 64 := hTn
-  have hTF : Apart t 784 fb 96 := apart_frame hok.1 hn (by decide)
+  have hTn' : t.toNat + 728 ≤ 2 ^ 64 := hTn
+  have hTF : Apart t 728 fb 96 := apart_frame hok.1 hn (by decide)
   have hspn : NoWrap t 368 := by show t.toNat + 368 ≤ _; omega
   have hS : Apart t 368 (stackBelow m readDigestStack) readDigestStack := by
-    have h : Apart t 784 (stackBelow m readDigestStack) readDigestStack := hok.1
+    have h : Apart t 728 (stackBelow m readDigestStack) readDigestStack := hok.1
     unfold Apart at h ⊢
     omega
   have hR : Apart t 368 rcAddr 192 := by
-    have h : Apart t 784 rcAddr 192 := hok.2.2
+    have h : Apart t 728 rcAddr 192 := hok.2.2
     unfold Apart at h ⊢
     omega
   have hrcOut : ∀ q, Changes m q → ¬ NativeRustcVm.InRange rcAddr 192 q := by
@@ -77,12 +77,12 @@ private theorem absorb_half (habs : AbsorbSpec) {m : MachineData} {st : MachineS
     rw [hx0, hx1]
     refine ⟨stackOk_callee hst hf.kept hf.sp (by decide) (by decide) (by decide),
       RcAt.callee hrc (rc_keep hs hrcOut) hn (by decide) hdsp (by decide),
-      ⟨fun i hi ↦ hTm i (by show i < 784; unfold spongeBytes at hi; omega), hspn,
+      ⟨fun i hi ↦ hTm i (by show i < 728; unfold spongeBytes at hi; omega), hspn,
         apart_callee hS hf.sp hn (by decide) (by decide), hR⟩,
       hts.sponge, hx, hout.2.1,
       ?_,
       hout.2.2.2.2.1⟩
-    have hb : Apart (off fb 8) 24 t 784 := hout.2.2.1
+    have hb : Apart (off fb 8) 24 t 728 := hout.2.2.1
     change Apart (off fb 8) 24 t 368
     unfold Apart at hb ⊢
     omega
@@ -104,7 +104,7 @@ private theorem absorb_half (habs : AbsorbSpec) {m : MachineData} {st : MachineS
       exact ⟨fun h ↦ not_inRange_of_apart hok.1 hTn hsnw h hq',
         fun h ↦ not_inRange_of_apart hok.2.1 hAn hsnw h hq'⟩
     · rcases hq with h | h
-      · have ht := touch_of_inRange (b := t) (o := 0) (n := 368) (N := 784) hTn (by decide)
+      · have ht := touch_of_inRange (b := t) (o := 0) (n := 368) (N := 728) hTn (by decide)
           (by rwa [off_zero])
         obtain ⟨j, hj, hw, hq⟩ := ht
         exact Or.inl ⟨j, hj, hw.2, hq⟩
@@ -165,18 +165,18 @@ theorem readDigest_spec (hp : Placed code k)
   have hn := hst.2.1
   have hfnw := frame_noWrap (m := m) (F := 96) (Nat.le_trans (by decide) hn)
   obtain ⟨⟨hTm, hTn⟩, ⟨_, hAn⟩, hTA⟩ := hts.footprint
-  have hTF : Apart t 784 fb 96 := apart_frame hok.1 hn (by decide)
+  have hTF : Apart t 728 fb 96 := apart_frame hok.1 hn (by decide)
   have hAF : Apart a.addr a.size fb 96 := apart_frame hok.2.1 hn (by decide)
   have hoF : Apart o 40 fb 96 := apart_frame ho.2.2.2.2.1 hn (by decide)
   have hkeepF : ∀ q, NativeRustcVm.InRange fb 96 q →
       ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr a.size q :=
     fun q hq ↦ ⟨fun h ↦ not_inRange_of_apart hTF hTn hfnw h hq,
       fun h ↦ not_inRange_of_apart hAF hAn hfnw h hq⟩
-  have wfFrame {d : MachineData} (hk : Kept m.dmem d.dmem) : (frameEnv m d 96 [(t, 784)]).WF :=
+  have wfFrame {d : MachineData} (hk : Kept m.dmem d.dmem) : (frameEnv m d 96 [(t, 728)]).WF :=
     Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 96) hst (by decide)) hk, hfnw⟩,
       ⟨Mapped.keeps hTm hk, hTn⟩, trivial⟩ (List.pairwise_pair.mpr (Apart.symm' hTF))
   have hwf0 := wfFrame (d := m) (fun _ h ↦ h)
-  have hm0 : Match (frameEnv m m 96 [(t, 784)]) entryS m :=
+  have hm0 : Match (frameEnv m m 96 [(t, 728)]) entryS m :=
     match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), rfl, nofun, trivial⟩
       frameBase_add.symm ⟨known_ptr rfl rfl, trivial⟩ trivial trivial trivial
   unfold entryLabel
@@ -197,7 +197,7 @@ theorem readDigest_spec (hp : Placed code k)
   cases hg : s.sponge.ground with
   | some c =>
     rw [hg] at hgr
-    have hl : (frameEnv m m 96 [(t, 784)]).load 1 336 8 = (1 : UInt64).toBitVec :=
+    have hl : (frameEnv m m 96 [(t, 728)]).load 1 336 8 = (1 : UInt64).toBitVec :=
       load_ofMachine (o := 336) rfl hgr.1
     rw [hl] at hpc1
     simp (config := { decide := true }) only [↓reduceIte] at hpc1
@@ -205,11 +205,11 @@ theorem readDigest_spec (hp : Placed code k)
       (hpc1.trans (hp.label (j := b5Offset) label_3_at))
   | none =>
     rw [hg] at hgr
-    have hl : (frameEnv m m 96 [(t, 784)]).load 1 336 8 = (0 : UInt64).toBitVec :=
+    have hl : (frameEnv m m 96 [(t, 728)]).load 1 336 8 = (0 : UInt64).toBitVec :=
       load_ofMachine (o := 336) rfl hgr
     rw [hl] at hpc1
     simp (config := { decide := true }) only [↓reduceIte] at hpc1
-    let env1 := frameEnv m st1.data 96 [(t, 784)]
+    let env1 := frameEnv m st1.data 96 [(t, 728)]
     have hwf1 := wfFrame hf1.kept
     have hm1' : Match env1 lenS st1.data :=
       match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), rfl, nofun, trivial⟩
@@ -261,7 +261,7 @@ theorem readDigest_spec (hp : Placed code k)
       decide_false, Bool.false_or, Bool.false_eq_true, ↓reduceIte] at hpc2
     obtain ⟨haq1, haq2⟩ := hqa (by omega)
     have hq32 : q.toNat + 32 < 2 ^ 64 := by have := hts2.proof_end; omega
-    let env2 := frameEnv m st2.data 96 [(t, 784), (q, 32)]
+    let env2 := frameEnv m st2.data 96 [(t, 728), (q, 32)]
     have hwf2 : env2.WF := by
       refine Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 96) hst (by decide)) hf2.kept, hfnw⟩,
         ⟨Mapped.keeps hTm hf2.kept, hTn⟩, ⟨fun i hi ↦ ?_, le_of_lt hq32⟩, trivial⟩ ?_
@@ -275,9 +275,9 @@ theorem readDigest_spec (hp : Placed code k)
             unfold NativeRustcVm.Apart at h
             show fb.toNat + 96 ≤ q.toNat ∨ q.toNat + 32 ≤ fb.toNat
             omega
-        · have h : NativeRustcVm.Apart t 784 a.addr a.size := hTA
+        · have h : NativeRustcVm.Apart t 728 a.addr a.size := hTA
           unfold NativeRustcVm.Apart at h
-          show t.toNat + 784 ≤ q.toNat ∨ q.toNat + 32 ≤ t.toNat
+          show t.toNat + 728 ≤ q.toNat ∨ q.toNat + 32 ≤ t.toNat
           omega
     have hlq : env2.load 1 368 8 = q := load_ofMachine (o := 368) rfl hqw
     have hm2' : Match env2 firstS st2.data :=

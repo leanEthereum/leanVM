@@ -330,7 +330,7 @@ noncomputable def batchCert (hM : M ≤ 2 ^ 64 - 1) : Cert (boundedBatchingProgr
     exact (p.cert hb).grind (reachable_drop hap p.commits_hist hr h' rfl)
       (by rwa [after_drop hap] at ha) hDp
   commit := by
-    intro h ht w r k word hr ha hw hD
+    intro h ht w k word hr ha hw hD
     obtain ⟨p, h', rfl, hDp⟩ := hD
     have hap := p.after_hist hM
     rw [List.append_assoc, batchD_iff hb hM]
@@ -518,7 +518,7 @@ theorem batch_rom (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length) (hM : M 
       ((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) * batchε M +
         failBound batchSeeds (QA + batchingQueryBound bytecode M) :=
   romSound_of_imp (boundedBatchingProgram M bytecode) (batchCert hb hM) batchSeeds
-    (fun _ ↦ rootOk_batch M bytecode) (noCommitA_boundedBatching M bytecode).rowsFit (batchε M)
+    (fun _ ↦ rootOk_batch M bytecode) (batchε M)
     (batchCert_bound hb hM) A QA hA
     (batchingQueryBound bytecode M) (isTotalQueryBound_batchFam M bytecode)
     (fun z _ ↦ StreamChildClaimFalse bytecode M z.2)

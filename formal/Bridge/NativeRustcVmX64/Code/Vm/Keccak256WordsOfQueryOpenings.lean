@@ -1,7 +1,8 @@
 module
 
 public import Bridge.NativeRustcVmX64.Code.Vm.Keccak256WordsOfQueryOpenings.Names
-public import Kraken.X64.Syntax
+public import Bridge.NativeRustcVmX64.Code.Vm.Keccak256WordsOfQueryOpenings.Part0
+public import Bridge.NativeRustcVmX64.Code.Vm.Keccak256WordsOfQueryOpenings.Part1
 public import Bridge.Elf.Infix
 public meta import Bridge.RustcIngest.X64
 

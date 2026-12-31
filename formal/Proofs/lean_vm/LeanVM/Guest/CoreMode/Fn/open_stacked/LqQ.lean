@@ -203,8 +203,8 @@ theorem lq_step (hr : r.Ok) :
       (fun J ↦ LqQ r J ∧ LqW r J) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
   suffices H : ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ e ∈ Whir.lqTable, e.1 = f →
-      (QueryRecsOk r.img.read (σ (.n 3)) e.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 ∧ SplitTabs r.img.read (σ (.n 5))) ∧
-        QWins r.img.read (e.2.2.2.2.2.1 - e.2.2.2.2.2.2.1) (σ (.n 3)) (gen ^ (e.2.1 - 1)) from
+      (QueryRecsOk r.img.read (σ (.n 3)) e.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 ∧ SplitTabs r.img.read (σ (.n 5))) ∧
+        QWins r.img.read (e.2.2.2.2.1 - e.2.2.2.2.2.1) (σ (.n 3)) (gen ^ (e.2.1 - 1)) from
     ⟨fun f σ bufs kids hJt e he hef ↦ (H f σ bufs kids hJt e he hef).1,
       fun f σ bufs kids hJt e he hef ↦ (H f σ bufs kids hJt e he hef).2⟩
   intro f σ bufs kids hJt e he hef

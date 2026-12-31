@@ -45,7 +45,7 @@ claims last. -/
 def honestScript (W : Witness) (ρ : Nat) (publicInput : Digest256) : Script Unit :=
   let layout := W.layout
   (Script.sendList (W.announce ρ)).bind fun _ ↦
-  (Script.commitS (stackWordFast layout.stackLog ρ W.stack)).bind fun _ ↦
+  (Script.commitS (stackWordFast layout.stackLog ρ layout.stackLanes W.stack)).bind fun _ ↦
   (oodFast layout.stackLog W.stack).bind fun ood ↦
   (Script.alongside (verifyBusBalance layout) (busFast layout W.cols)).bind
     fun bus ↦

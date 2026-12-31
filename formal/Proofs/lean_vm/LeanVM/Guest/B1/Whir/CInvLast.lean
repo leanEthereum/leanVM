@@ -78,9 +78,8 @@ def FinW.wend (W : FinW) (logN laneFolds : ℕ) (level : Whir.Level) (s : WhirSt
 /-- **`levelLast_run`'s hypotheses at what the final level read**, after the fold rounds' alphas
 `alphas`. -/
 structure FinOk (logN index : ℕ) (level : Whir.Level) (s : WhirState) (alphas : List E)
-    (F : Fs) (R : List (Digest256 × ℕ × ℕ × ℕ)) (W : FinW) : Prop where
-  root : ∃ root height width row, R[index]? = some (root, height, width, row) ∧ row ≤ width ∧
-    (∀ o ∈ W.phase, o.leaf.take (width - row) = List.replicate (width - row) 0) ∧
+    (F : Fs) (R : List (Digest256 × ℕ × ℕ)) (W : FinW) : Prop where
+  root : ∃ root height width, R[index]? = some (root, height, width) ∧
     (∀ k (hk : k < (W.qs F (logN - s.alphas.length + level.logInvRate) level.queries).length)
         (ho : k < W.phase.length),
       Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width
@@ -92,7 +91,7 @@ structure FinOk (logN index : ℕ) (level : Whir.Level) (s : WhirState) (alphas 
     level.queries
   req : ∀ k (hk : k < (W.qs F (logN - s.alphas.length + level.logInvRate) level.queries).length)
       (ho : k < W.phase.length),
-    foldRow (specLanes index W.phase[k].leaf) alphas =
+    foldRow (lanesOf index level.fold W.phase[k].leaf) alphas =
       novelEval W.poly (subspaceAt (logN - s.alphas.length)
         (K.ofBits (W.qs F (logN - s.alphas.length + level.logInvRate) level.queries)[k]))
   plen2 : W.pairs.length = logN - s.alphas.length
@@ -109,9 +108,8 @@ theorem zip_all_get {qs : List ℕ} {rows : List (List K)} {P : ℕ × List K �
 /-- **The final level after its folds, backwards.** -/
 theorem levelLast_inv {logN laneFolds index : ℕ} {level : Whir.Level} {s : WhirState}
     {alphas : List E} {F G : Fs} {xs : List E} {os : List (List Opening)}
-    {R : List (Digest256 × ℕ × ℕ × ℕ)} {a : WhirEnd} {st1 : TSt}
+    {R : List (Digest256 × ℕ × ℕ)} {a : WhirEnd} {st1 : TSt}
     (hF : F.Sim G) (hc : ∃ sp, F.Carries sp)
-    (hrow : ∀ root height width row, R[index]? = some (root, height, width, row) → row ≤ width)
     (hP : 1 ≤ 192 / (logN - s.alphas.length + level.logInvRate)) (hQ : 0 < level.queries)
     (h : runTc (levelLast logN laneFolds index level s alphas) ⟨F, none, xs, os, R⟩ = some (a, st1)) :
     ∃ (W : FinW) (xs' : List E) (orest : List (List Opening)),
@@ -148,17 +146,9 @@ theorem levelLast_inv {logN laneFolds index : ℕ} {level : Whir.Level} {s : Whi
       ((⟨W0.qS G, []⟩ : Fs).squeezeN (j - 1)).2.squeeze.1) level.queries =
       W0.qs G d level.queries := rfl
   rw [hqs] at h
-  obtain ⟨root, height, width, row, phase, orest, rows, hroot, hos, hop, h⟩ := runTc_queryB h
+  obtain ⟨root, height, width, phase, orest, rows, hroot, hos, hop, h⟩ := runTc_queryB h
   simp only at hos hroot
-  obtain ⟨hl, hshape, hopen, hidx, hrows⟩ := phase_of_some hop
-  have hrw : row ≤ width := hrow _ _ _ _ hroot
-  have hz : ∀ o ∈ phase, o.leaf.take (width - row) = List.replicate (width - row) 0 :=
-    fun o ho ↦ (hshape o ho).2
-  have hopen' : ∀ k (hk : k < (W0.qs G d level.queries).length) (ho : k < phase.length),
-      Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width
-        (W0.qs G d level.queries)[k] phase[k]) = true := fun k hk ho ↦ by
-    have := hopen k hk ho
-    rwa [Nat.sub_add_cancel hrw] at this
+  obtain ⟨hl, -, hopen, hidx, hrows⟩ := phase_of_some hop
   obtain ⟨hreq0, h⟩ := runTc_require h
   obtain ⟨p, st3, h4, -⟩ := runTc_bind_some h
   have e3 := squeezeN_mk (W0.qS G) (sqCount (192 / d) level.queries - 1)
@@ -173,18 +163,18 @@ theorem levelLast_inv {logN laneFolds index : ℕ} {level : Whir.Level} {s : Whi
   have hxs : xs = W.words ++ xs' := by
     rw [hs1, hs2, show xs2 = tailWords pairs ++ xs' from hx]; simp [FinW.words, hW]
   have hreq : ∀ k (hk : k < (W.qs G d level.queries).length) (ho : k < phase.length),
-      foldRow (specLanes index phase[k].leaf) alphas =
+      foldRow (lanesOf index level.fold phase[k].leaf) alphas =
         novelEval fold (subspaceAt mu (K.ofBits (W.qs G d level.queries)[k])) := by
     intro k hk ho
     have hr := zip_all_get (rows := rows) hreq0 k hk (by rw [hrows, List.length_map]; exact ho)
     simp only [hrows, List.getElem_map, decide_eq_true_eq] at hr
     exact hr
   have hfw := levelLast_run logN laneFolds index level s alphas G R hroot fold hfl nn hP hQ
-    hp1 (W.qs G d level.queries) rfl (W.F3 G d level.queries) rfl phase hl hrw hz hopen' hidx hreq
+    hp1 (W.qs G d level.queries) rfl (W.F3 G d level.queries) rfl phase hl hopen hidx hreq
     pairs hpl
   rw [hxs, hos, show phase :: orest = [phase] ++ orest from rfl] at h0
   obtain ⟨ea, hsim, est⟩ := runTc_det h0 (hfw.sim hF (Fs.Sim.refl _)) hc
-  exact ⟨W, xs', orest, hxs, hos, ⟨⟨root, height, width, row, hroot, hrw, hz, hopen'⟩, hfl, hp1, hl,
+  exact ⟨W, xs', orest, hxs, hos, ⟨⟨root, height, width, hroot, hopen⟩, hfl, hp1, hl,
     hidx, hreq, hpl⟩, ea, hsim, est⟩
 
 end

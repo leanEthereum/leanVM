@@ -122,15 +122,17 @@ fn sample_queries(t: &mut TState, depth: usize, count: usize, out: &mut Buf<u64,
     Some(())
 }
 
-/// `extRow` or the level-0 reversal (`lanesOf`): an opened row's lanes into `out`; their count.
+/// `lanesOf`: an opened row's lanes into `out`, level 0's leaf then the zero lanes it leaves out, a deeper
+/// level's by `extRow`; their count.
 #[inline(never)]
 fn lanes_of(index: usize, row: &[u64], out: &mut [EW; LANE_CAP]) -> Option<usize> {
     if index == 0 {
-        let lanes = out.get_mut(..row.len())?;
-        for (lane, &w) in lanes.iter_mut().zip(row.iter().rev()) {
+        let (lanes, zeros) = out.split_at_mut_checked(row.len())?;
+        for (lane, &w) in lanes.iter_mut().zip(row) {
             *lane = EW::of_k(w);
         }
-        Some(row.len())
+        zeros.fill(ZERO);
+        Some(LANE_CAP)
     } else {
         let (words, _) = row.as_chunks::<3>();
         let n = words.len();
@@ -407,7 +409,7 @@ fn next_level(
 ) -> Option<()> {
     let depth = mu + level.log_inv_rate;
     let (height, width) = level_shape(mu, next, 3 << next.fold);
-    t.read_commitment(height, width, width)?;
+    t.read_commitment(height, width)?;
     let g = w.state.glued.items.get_mut(w.state.glued.len)?;
     t.sample_challenges(g.p.resize(mu)?);
     let ood_value = t.read_scalar()?;

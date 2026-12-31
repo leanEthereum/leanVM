@@ -39,7 +39,7 @@ from the sponge state `S` (nothing waiting) on `xs` and `os`, the root committed
 openings agree wherever they meet. -/
 def StepsAgree (μ r lanes : ℕ) (target : E) (S : KeccakState) (xs : List E)
     (os : List (List Opening)) (root : Digest256) : Prop :=
-  ∀ b ∈ Limits.queryStepsOf (whirOpen μ r target) ⟨⟨S, [], none⟩, xs, os, [(root, stackRow μ r lanes)]⟩,
+  ∀ b ∈ Limits.queryStepsOf (whirOpen μ r target) ⟨⟨S, [], none⟩, xs, os, [(root, stackShape μ r lanes)]⟩,
     Limits.OpeningsAgree b.1 b.2
 
 /-! ## Memory layouts -/

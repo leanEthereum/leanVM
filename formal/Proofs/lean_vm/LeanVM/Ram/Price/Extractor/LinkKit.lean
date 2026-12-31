@@ -808,10 +808,10 @@ theorem sumNat_price_le : ∀ l : List ℕ, l.sum < 2 ^ 64 →
 /-! ## Skeletons -/
 
 /-- The shapes `(height, width)` of a skeleton's commitments, in order: the roots its replay
-appends, without their rows (`skelShapes`). -/
+appends (`skelShapes`). -/
 def commitShapes : List LeanVM.Protocol.EndToEnd.Sound.Op → List (ℕ × ℕ)
   | [] => []
-  | .commit h w _ :: sk => (h, w) :: commitShapes sk
+  | .commit h w :: sk => (h, w) :: commitShapes sk
   | _ :: sk => commitShapes sk
 
 /-- A skeleton's openings `(root, depth, count)`, in order. -/
@@ -827,14 +827,14 @@ def queryShapes : List LeanVM.Protocol.EndToEnd.Sound.Op → List (ℕ × ℕ ×
     queryShapes (.sample :: sk) = queryShapes sk := rfl
 @[simp] theorem queryShapes_grind (b : ℕ) (sk : List LeanVM.Protocol.EndToEnd.Sound.Op) :
     queryShapes (.grind b :: sk) = queryShapes sk := rfl
-@[simp] theorem queryShapes_commit (h w r : ℕ) (sk : List LeanVM.Protocol.EndToEnd.Sound.Op) :
-    queryShapes (.commit h w r :: sk) = queryShapes sk := rfl
+@[simp] theorem queryShapes_commit (h w : ℕ) (sk : List LeanVM.Protocol.EndToEnd.Sound.Op) :
+    queryShapes (.commit h w :: sk) = queryShapes sk := rfl
 @[simp] theorem queryShapes_query (i d c : ℕ) (sk : List LeanVM.Protocol.EndToEnd.Sound.Op) :
     queryShapes (.query i d c :: sk) = (i, d, c) :: queryShapes sk := rfl
 
 /-- A skeleton's commitment is among its shapes. -/
-theorem mem_commitShapes_of_mem {h w r : ℕ} : ∀ {sk : List LeanVM.Protocol.EndToEnd.Sound.Op},
-    .commit h w r ∈ sk → (h, w) ∈ commitShapes sk
+theorem mem_commitShapes_of_mem {h w : ℕ} : ∀ {sk : List LeanVM.Protocol.EndToEnd.Sound.Op},
+    .commit h w ∈ sk → (h, w) ∈ commitShapes sk
   | op :: sk, hm => by
     rcases List.mem_cons.mp hm with rfl | hm
     · exact List.mem_cons_self
@@ -850,19 +850,40 @@ theorem mem_queryShapes_of_mem {i d c : ℕ} : ∀ {sk : List LeanVM.Protocol.En
     · have := mem_queryShapes_of_mem hm
       cases op <;> simp [this]
 
-/-- **An operation a replay's price reads**: a commitment at most `64` high with rows of at most
+/-- **An operation a replay's price reads**: a commitment at most `64` high with leaves of at most
 `64` words, an opening of one of the first `64` roots at at most `256` positions of at most `64`
 bits. -/
 def OpSmall : LeanVM.Protocol.EndToEnd.Sound.Op → Prop
-  | .commit h _ r => h ≤ 64 ∧ r ≤ 64
+  | .commit h w => h ≤ 64 ∧ w ≤ 64
   | .query i d c => i ≤ 64 ∧ d ≤ 64 ∧ c ≤ 256
   | _ => True
 
 /-- A root's height and width. -/
-def rootShape (x : LeanVM.Protocol.Digest256 × ℕ × ℕ × ℕ) : ℕ × ℕ := (x.2.1, x.2.2.1)
+def rootShape (x : LeanVM.Protocol.Digest256 × ℕ × ℕ) : ℕ × ℕ := x.2
+
+/-- `ss` has the heights of `ss'` and at most its widths. -/
+def ShapesLE (ss ss' : List (ℕ × ℕ)) : Prop :=
+  List.Forall₂ (fun s s' ↦ s.1 = s'.1 ∧ s.2 ≤ s'.2) ss ss'
+
+theorem ShapesLE.refl : ∀ ss : List (ℕ × ℕ), ShapesLE ss ss
+  | [] => .nil
+  | _ :: ss => .cons ⟨rfl, le_rfl⟩ (ShapesLE.refl ss)
+
+theorem ShapesLE.append {a a' b b' : List (ℕ × ℕ)} (ha : ShapesLE a a') (hb : ShapesLE b b') :
+    ShapesLE (a ++ b) (a' ++ b') :=
+  List.rel_append ha hb
+
+theorem ShapesLE.exists_of_mem : ∀ {ss ss' : List (ℕ × ℕ)}, ShapesLE ss ss' →
+    ∀ s ∈ ss, ∃ s' ∈ ss', s.1 = s'.1 ∧ s.2 ≤ s'.2
+  | [], [], .nil, _, h => absurd h List.not_mem_nil
+  | _ :: _, b :: _, .cons hab hs, s, h => by
+    rcases List.mem_cons.mp h with rfl | h
+    · exact ⟨b, List.mem_cons_self, hab⟩
+    · obtain ⟨s', hs', e⟩ := ShapesLE.exists_of_mem hs s h
+      exact ⟨s', List.mem_cons_of_mem _ hs', e⟩
 
 theorem commitShapes_eq_skelShapes : ∀ sk : List LeanVM.Protocol.EndToEnd.Sound.Op,
-    commitShapes sk = (LeanVM.Extraction.AS.Direct.skelShapes sk).map fun s ↦ (s.1, s.2.1)
+    commitShapes sk = LeanVM.Extraction.AS.Direct.skelShapes sk
   | [] => rfl
   | op :: sk => by
     cases op <;>

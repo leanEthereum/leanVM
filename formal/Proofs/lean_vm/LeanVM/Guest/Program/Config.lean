@@ -303,7 +303,7 @@ def N_COL_GROUPS : Nat := LeanVM.Guest.Placeholders.N_COL_GROUPS
 def COL_GROUP_START : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.COL_GROUP_START
 def PCS_MIN_MU : Nat := LeanVM.Guest.Placeholders.PCS_MIN_MU
 
-/-! Level 0's lanes, its leaves' words: the stack's 2^lane_folds rows. Its leaves lead with fewer zero lanes than ZERO_LANES_CAP, half of them: every execution stacks above the PCS floor, so its placed words fill more than half the stack. -/
+/-! Level 0's lanes, the stack's 2^lane_folds rows. The stack's commitment leaves out fewer of them than ZERO_LANES_CAP, half of them: every execution stacks above the PCS floor, so its placed words fill more than half the stack. -/
 
 def LANES_0 : Nat := LeanVM.Guest.Placeholders.LANES_0
 def ZERO_LANES_CAP : Nat := LeanVM.Guest.Placeholders.ZERO_LANES_CAP
@@ -383,7 +383,6 @@ def VANISH_BY_COLS : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.VANIS
 def VANISH_INVS_BY_COLS : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.VANISH_INVS_BY_COLS
 def LIG_QUERIES : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.LIG_QUERIES
 def LIG_FOLDS : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.LIG_FOLDS
-def LIG_LEAF_CELLS : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.LIG_LEAF_CELLS
 def LIG_ROW_CAP : Nat := LeanVM.Guest.Placeholders.LIG_ROW_CAP
 def LIG_TREE_DEPTH : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.LIG_TREE_DEPTH
 def LIG_SQUEEZES : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.LIG_SQUEEZES

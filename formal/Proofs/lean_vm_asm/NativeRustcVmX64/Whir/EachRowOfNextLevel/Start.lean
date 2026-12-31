@@ -36,7 +36,7 @@ theorem inputSame (c : Ctx a q rows m0) {o : Nat} (fr : FR m0 o d)
   refine NativeRustcVm.Transcript.bytesAt_congr hu fun j hj ↦ ?_
   rw [NativeRustcVm.length_wordBytes] at hj
   rw [off_add]
-  exact hr _ (by change _ < 48; omega)
+  exact hr _ (by change _ < 40; omega)
 
  theorem frameApart (c : Ctx a q rows m0) {x : BitVec 64} {n o l : Nat}
     (hin : WhirIn m0 x n N) (hl : 0 < l) (ho : o + l ≤ F + 8) : Apart (loc m0 o) l x n := by

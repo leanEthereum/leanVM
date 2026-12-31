@@ -10,8 +10,8 @@ public import Elf.X64.Got
 /-!
 # `keccak256_words::<query_openings's closure>` on x86-64: what its blocks keep
 
-The precondition's parts (`Geo`): the `Rows` (`P` the row bytes' address, `L` their count), the
-leaf's width `W = zeros + row` and its bytes `8 W`, position `k`. The word the function hashes is
+The precondition's parts (`Geo`): the `Rows` (`P` the leaves' address, `L` their byte count), the
+leaf's width `W` and its bytes `8 W`, position `k`. The word the function hashes is
 `wv i`, `rows.leafWord k i` below `W` and `0` past it. The frame's base `fb` is 336 bytes below the
 entry's RSP. What holds between the blocks (`Cm`): the frame (`Frame m0 336 slots o`, `o = 8` in
 the body, `0` at a call) and no byte changed outside the stack the function uses. The lanes
@@ -20,16 +20,14 @@ the body, `0` at a call) and no byte changed outside the stack the function uses
 
 A block's registers (`keepR`), a lane written by a block without the frame (`lane_write`, the
 frame kept by `Frame.of_write`), the lanes and the frame's other bytes kept by a block that does not
-write them (`lanes_keep`, `bytes_keep`), and the conditions the blocks test (`zeroC_eval`,
-`leC_eval`).
+write them (`lanes_keep`, `bytes_keep`), and the conditions the blocks test (`ultC_eval`, `leC_eval`).
 -/
 
 namespace NativeRustcVmX64.Sumcheck.Leaf
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.Keccak256WordsOfQueryOpenings
 open NativeRustcVmX64.Transcript NativeRustcVm.Transcript NativeVm.Model LeanVM.Semantics
-open NativeRustcVmX64.Sumcheck.RowsLeaf (leafWord_zero leafWord_row rowEnd_le shl3 sub_ofNat
-  add_ofNat mul_ofNat ult_ofNat beq_ofNat toBitVec_toUInt64 mapped_of_word mapped48)
+open NativeRustcVmX64.Sumcheck.RowsLeaf (ult_ofNat beq_ofNat)
 open NativeRustcVmX64.Sumcheck.InsD (add64 mul64 keep_reg)
 
 @[expose] public section
@@ -40,7 +38,7 @@ variable [Labels]
 abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 336
 
 /-- The leaf's width. -/
-abbrev wid (rows : RowsW) : Nat := rows.zeros + rows.row
+abbrev wid (rows : RowsW) : Nat := rows.width
 
 /-- The word the function hashes. -/
 def wv (rows : RowsW) (k : Nat) (i : Nat) : UInt64 := if i < wid rows then rows.leafWord k i else 0
@@ -71,13 +69,12 @@ structure Geo (a : NativeRustcVm.Region) (rows : RowsW) (m0 : MachineData) (P : 
   hIn : InArea a P rows.bytes.length
   w0 : NativeRustcVm.WordAt m0.dmem (off (reg m0 .rcx) 0) (UInt64.ofBitVec P)
   w8 : NativeRustcVm.WordAt m0.dmem (off (reg m0 .rcx) 8) rows.bytes.length.toUInt64
-  w32 : NativeRustcVm.WordAt m0.dmem (off (reg m0 .rcx) 32) rows.row.toUInt64
-  w40 : NativeRustcVm.WordAt m0.dmem (off (reg m0 .rcx) 40) rows.zeros.toUInt64
-  mRows : NativeRustcVm.Mapped m0.dmem (reg m0 .rcx) 48
-  nwR : NativeRustcVm.NoWrap (reg m0 .rcx) 48
-  apR : NativeRustcVm.Apart (reg m0 .rcx) 48 (stackBelow m0 816) 824
+  w32 : NativeRustcVm.WordAt m0.dmem (off (reg m0 .rcx) 32) rows.width.toUInt64
+  mRows : NativeRustcVm.Mapped m0.dmem (reg m0 .rcx) 40
+  nwR : NativeRustcVm.NoWrap (reg m0 .rcx) 40
+  apR : NativeRustcVm.Apart (reg m0 .rcx) 40 (stackBelow m0 816) 824
   hW : wid rows ≤ 64
-  hlen : rows.bytes.length = 8 * rows.row * rows.positions.size
+  hlen : rows.bytes.length = 8 * rows.width * rows.positions.size
   hk : (reg m0 .r8).toNat < rows.positions.size
   hsz : rows.positions.size ≤ 223
   rsi : (reg m0 .rsi).toNat = wid rows
@@ -110,15 +107,15 @@ theorem geo {q : BitVec 64} (h : Keccak256WordsLeafPre a q rows m0) :
     have := hR.positions.1; simpa [queryCap] using this
   have hw0' : NativeRustcVm.WordAt m0.dmem (off (reg m0 .rcx) 0) (UInt64.ofBitVec P) := by
     rw [off_zero]; exact hw0
-  have hm := mapped48 (d := m0.dmem) (x := reg m0 .rcx) fun j hj ↦ by
-    interval_cases j
-    · exact ⟨_, hw0'⟩
-    · exact ⟨_, hw8⟩
-    · exact ⟨_, hR.positions_ptr⟩
-    · exact ⟨_, hR.positions_len⟩
-    · exact ⟨_, hR.row⟩
-    · exact ⟨_, hR.zeros⟩
-  exact ⟨P, hst, hrc, hB, hIn, hw0', hw8, hR.row, hR.zeros, hm, hnwR, hapR, hR.width_le,
+  have hm := NativeRustcVmX64.Sumcheck.RowsLeaf.mapped40 (d := m0.dmem) (x := reg m0 .rcx)
+    fun j hj ↦ by
+      interval_cases j
+      · exact ⟨_, hw0'⟩
+      · exact ⟨_, hw8⟩
+      · exact ⟨_, hR.positions_ptr⟩
+      · exact ⟨_, hR.positions_len⟩
+      · exact ⟨_, hR.width⟩
+  exact ⟨P, hst, hrc, hB, hIn, hw0', hw8, hR.width, hm, hnwR, hapR, hR.width_le,
     hR.bytes_len, hk, hsz, hrsi, hrdx, hapA, hnwA, hmO, hnwO, hapO, hapORc, hgot⟩
 
 theorem Geo.rsp (g : Geo a rows m0 P) : 816 ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=
@@ -149,7 +146,7 @@ theorem Geo.stk_of (g : Geo a rows m0 P) {j : Nat} (hj : j < 336) : Stk m0 (off 
   rw [inRange_iff' (by unfold NativeRustcVm.NoWrap; omega)]
   omega
 
-/-- The output, the row bytes and the `Rows` are apart from the stack. -/
+/-- The output, the leaves and the `Rows` are apart from the stack. -/
 theorem Geo.notStk (g : Geo a rows m0 P) {x : BitVec 64} {n : Nat}
     (hnw : NativeRustcVm.NoWrap x n) (hap : NativeRustcVm.Apart x n (stackBelow m0 816) 824)
     {i : Nat} (hi : i < n) : ¬ Stk m0 (x + BitVec.ofNat 64 i) := fun h ↦ by
@@ -318,23 +315,12 @@ theorem pre_17 (A : KeccakState) (w : Nat → UInt64) (base : Nat) {i : Nat} (hi
 
 /-! ## Conditions -/
 
-theorem low8_ite (c : Bool) :
-    low .W8 (if c then BitVec.ofNat 64 1 else BitVec.ofNat 64 0) = if c then 1 else 0 := by
-  cases c <;> rfl
-
-/-- **`setb`, `setae`, `or`, `jne`**: a word below the zeros or past the count. -/
-theorem zeroC_eval [Labels] {env : Env} {i : Sym} {r : Reg64} {n z W : Nat} (hn : n < 2 ^ 64)
-    (hz : z < 2 ^ 64) (hW : W < 2 ^ 64) (hi : i.eval env = BitVec.ofNat 64 n)
-    (hbx : env.regs .rbx = BitVec.ofNat 64 z) (h15 : env.regs .r15 = BitVec.ofNat 64 W) :
-    (zeroC i r).eval env = decide (n < z ∨ W ≤ n) := by
-  simp only [zeroC, SBool.eval, Sym.eval, hi, hbx, h15, CmpOp.apply, BinOp.apply, low_W64,
-    BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn, Nat.mod_eq_of_lt hz,
-    Nat.mod_eq_of_lt hW, NativeRustcVmX64.Sumcheck.low8_merge, low_ext]
-  by_cases h1 : n < z
-  · simp [h1]
-  · by_cases h2 : n < W
-    · simp [h1, h2]
-    · simp [h1, h2]; omega
+/-- **`cmp`, `jb`**: `x < y`. -/
+theorem ultC_eval [Labels] {env : Env} {x y : Sym} {n n' : Nat} (hn : n < 2 ^ 64)
+    (hn' : n' < 2 ^ 64) (hx : x.eval env = BitVec.ofNat 64 n) (hy : y.eval env = BitVec.ofNat 64 n') :
+    (SBool.cmp .ult .W64 x y).eval env = decide (n < n') := by
+  simp only [SBool.eval, hx, hy, CmpOp.apply, low_W64]
+  exact ult_ofNat hn hn'
 
 /-- **`cmp`, `jbe`**: `x ≤ y`. -/
 theorem leC_eval [Labels] {env : Env} {x y : Sym} {n n' : Nat} (hn : n < 2 ^ 64)

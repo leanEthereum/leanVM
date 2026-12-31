@@ -61,7 +61,7 @@ theorem marks_cover {rd : Reader} {Q : E} {n : ℕ} {slot : ℕ → ℕ} {mark :
 
 /-- **A call's counts are the ones its words name**: its iterations `N'` (`n_iters_g = g^N'`) and, at level `0`,
 its paths before the loop `odd'` (`odd_g = g^odd'`). -/
-theorem meaning_counts {sh : OqShape} {cd n N odd : ℕ} {rd : Reader} {ws : List QW}
+theorem meaning_counts {sh : Oq} {cd n N odd : ℕ} {rd : Reader} {ws : List QW}
     {capL flagsL coefs queries tabs nG oddG last zeros : E} {rets : List E} {N' odd' : ℕ}
     (hm : MeaningOpeningQueries sh cd n N odd rd ws [capL, flagsL, coefs, queries, tabs, nG, oddG, last, zeros] rets)
     (hb : sh.base ≤ 1) (hN' : N' < 2 ^ 64 - 1) (ho' : odd' ≤ sh.base) (hn : nG = gen ^ N')

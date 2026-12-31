@@ -17,13 +17,13 @@ def slots : Slots := [(32, .X30), (40, .X25), (48, .X24), (56, .X23), (64, .X22)
   (72, .X21), (80, .X20), (88, .X19)]
 
 /-- The entry prologue and the ground test. -/
-def entryS : SState := init [(96, true), (784, false)] (.ptr 0 96) [(.X1, .ptr 1 0)]
+def entryS : SState := init [(96, true), (728, false)] (.ptr 0 96) [(.X1, .ptr 1 0)]
 
 /-- The slice length test. -/
-def lenS : SState := init [(96, true), (784, false)] (.ptr 0 0) [(.X1, .ptr 1 0)]
+def lenS : SState := init [(96, true), (728, false)] (.ptr 0 0) [(.X1, .ptr 1 0)]
 
 /-- The front token is a separate, read-only region at the loaded cursor. -/
-def firstS : SState := init [(96, true), (784, false), (32, false)] (.ptr 0 0)
+def firstS : SState := init [(96, true), (728, false), (32, false)] (.ptr 0 0)
   [(.X1, .ptr 1 0)] (aliases := [(.load 1 368 8, (2, 0))])
 
 /-- The second absorb reuses the 24 bytes at SP + 8. -/

@@ -168,6 +168,11 @@ theorem CapHeap.capOk {rd : Reader} {cap flags : E} {cd : ℕ} {node : ℕ → D
     CapOk treeHash (node 1) pd (pd + cd) (capLevel node pd cd) (flagLevel flag pd cd) :=
   CapOk.of_heap treeHash rfl h.hashed h.idle
 
+/-- An opened row's fold at the challenges `alphas`, at a level of base `base`: its lanes in
+`eqKernel` order (`lanesOf`), folded, as `qwFold`. -/
+def rowFold (base : ℕ) (alphas : List E) (row : List K) : E :=
+  foldRow (lanesOf (baseIndex base) alphas.length row) alphas
+
 /-- **The paths of a level's queries** (`lean_pcs_queries`): the walked paths `ws`, in the order of
 the walk, pass the guest's checks against the cap (`LeanPcs.WalkOk`), every row has `width` words,
 and query `j`, of position `positions[j]`, is the walked path `slots[j]`, whose rebuilt opening's
@@ -182,8 +187,7 @@ structure PathsOut (rd : Reader) (queries : E) (base : ℕ) (alphas : List E)
   position : ∀ j (hj : j < positions.length),
     ((fullOpenings capK pd height ws).getD (slots.getD j 0) default).leafIndex = positions[j]
   fold : ∀ j < positions.length, LoadHolds rd queries (qFold + j)
-    (foldRow (lanesOf base ((fullOpenings capK pd height ws).getD (slots.getD j 0) default).leaf)
-      alphas)
+    (rowFold base alphas ((fullOpenings capK pd height ws).getD (slots.getD j 0) default).leaf)
 
 /-- The phase of a level's queries, in the order they were sampled: each one's rebuilt opening. -/
 def phaseOf (capK : ℕ → ℕ → Digest320) (pd height : ℕ) (ws : List Walked) (slots : List ℕ) :
@@ -201,7 +205,7 @@ structure TreeOpens (rd : Reader) (queries : E) (base : ℕ) (alphas : List E) (
     openOneWithHash (m := Id) treeHash root depth width o.leafIndex o = true
   agrees : PhaseAgrees treeHash phase
   fold : ∀ j (hj : j < phase.length), LoadHolds rd queries (qFold + j)
-    (foldRow (lanesOf base phase[j].leaf) alphas)
+    (rowFold base alphas phase[j].leaf)
 
 /-- **A level's tree from its cap and its paths**: the rebuilt openings of the walked paths, in
 the order the queries were sampled, open the tree. -/
@@ -237,18 +241,23 @@ theorem treeOpens_of_paths {rd : Reader} {queries : E} {base : ℕ} {alphas : Li
 theorem TreeOpens.openPhase {rd : Reader} {queries : E} {base : ℕ} {alphas : List E}
     {root : Digest320} {depth width : ℕ} {positions : List ℕ} {phase : List LeanPcs.Opening}
     (h : TreeOpens rd queries base alphas root depth width positions phase) :
-    LeanPcs.openPhaseWithHash (m := Id) treeHash root depth width width positions phase =
+    LeanPcs.openPhaseWithHash (m := Id) treeHash root depth width positions phase =
       some (phase.map (·.leaf)) := by
   obtain ⟨hidx, hopens, -, -⟩ := h
   subst hidx
-  refine LeanPcs.openPhase_eq_leaves treeHash (by simp) (fun o _ ↦ by simp) (fun k hk ho ↦ ?_) rfl
-  rw [Nat.sub_self, Nat.zero_add, List.getElem_map]
+  refine LeanPcs.openPhase_eq_leaves treeHash (by simp) (fun k hk ho ↦ ?_) rfl
+  rw [List.getElem_map]
   exact hopens _ (List.getElem_mem ho)
 
 /-! ## A level, the final level, the glued weights -/
 
 /-- The base of level `i`: `1` at level `0`, whose rows are words of `K`, else `0`. -/
 def levelBase (i : ℕ) : ℕ := if i = 0 then 1 else 0
+
+/-- At level `i`, a row folds as the verifier's `whirLevels` folds it. -/
+theorem rowFold_levelBase (i : ℕ) (alphas : List E) (row : List K) :
+    rowFold (levelBase i) alphas row = foldRow (lanesOf i alphas.length row) alphas := by
+  rw [rowFold, levelBase, lanesOf_baseIndex]
 
 /-- **The words a level's rows fold by**, at its challenges: what `FoldTabAt` reads at their
 pointer, level `0`'s weights or a later level's eq table. -/
@@ -278,8 +287,8 @@ theorem readsAt_foldTabW {rd : Reader} {eqw : E} {base : ℕ} {alphas : List E}
     exact h c (by rwa [eqKernel_length] at hc)
 
 /-- The tree level `i` of `2^n` words opens, as a run keeps its commitment. -/
-def levelRoot (n i : ℕ) (root : Digest320) : Digest320 × ℕ × ℕ × ℕ :=
-  (root, levelDepth n i, levelWidth i, levelWidth i)
+def levelRoot (n i : ℕ) (root : Digest320) : Digest320 × ℕ × ℕ :=
+  (root, levelDepth n i, levelWidth i)
 
 /-- **A level's query records lie at `queries`**: query `j`'s position and its row's fold. -/
 def QueriesAt (rd : Reader) (queries : E) (positions : List ℕ) (folds : List E) : Prop :=
@@ -309,7 +318,7 @@ structure LevelData where
 
 /-- A level's rows' folds at its challenges. -/
 def LevelData.folds (d : LevelData) (i : ℕ) : List E :=
-  d.phase.map fun o ↦ foldRow (lanesOf (levelBase i) o.leaf) d.alphas
+  d.phase.map fun o ↦ rowFold (levelBase i) d.alphas o.leaf
 
 /-- A level's query batch: its rows' folds by the powers of `λ`. -/
 def LevelData.batched (d : LevelData) (i : ℕ) : E :=
@@ -328,7 +337,7 @@ structure LevelRuns (rd : Reader) (n i : ℕ) (lv pt : E) (S : KeccakState) (st 
   agrees : PhaseAgrees treeHash d.phase
   shape : d.alphas.length = levelFold i ∧ d.oodPoint.length = levelVars n i ∧
     d.queries.length = levelQueries n i ∧ d.phase.map (·.leafIndex) = d.queries
-  run : ∀ (ws : WhirState) (roots : List (Digest320 × ℕ × ℕ × ℕ)),
+  run : ∀ (ws : WhirState) (roots : List (Digest320 × ℕ × ℕ)),
     ws.alphas.length + levelFold i + levelVars n i = n → roots[i]? = some (levelRoot n i st.root) →
     ∃ c : E,
       RunsWith (levelStep n i (levelAt n i) (levelAt n (i + 1)).whir ws) ⟨S, []⟩ d.xs [d.phase]
@@ -372,7 +381,7 @@ structure FinalRuns (rd : Reader) (n i : ℕ) (pt : E) (S : KeccakState) (st : L
   point : ReadsAt rd pt (d.alphas ++ d.tail)
   agrees : PhaseAgrees treeHash d.phase
   shape : d.alphas.length = levelFold i ∧ d.tail.length = levelVars n i
-  run : ∀ (ws : WhirState) (roots : List (Digest320 × ℕ × ℕ × ℕ)),
+  run : ∀ (ws : WhirState) (roots : List (Digest320 × ℕ × ℕ)),
     ws.alphas.length + levelFold i + levelVars n i = n → roots[i]? = some (levelRoot n i st.root) →
     ∃ (opened : WhirEnd) (s' : Fs),
       RunsWith (finalStep n (levelFold 0) i (levelAt n i) ws) ⟨S, []⟩ d.xs [d.phase] roots opened

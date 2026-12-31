@@ -63,7 +63,7 @@ theorem runTc_grindPoW {b : ℕ} (hb : b ≠ 0) {f : Unit → VerifierProgram α
 forward run's. -/
 theorem runT_of_runsTo {p : VerifierProgram α} {F F' : Fs} {xs : List E} {a : α}
     (h : RunsTo p F xs a F') (hc : ∃ sp, F.Carries sp) (rest : List E)
-    (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ × ℕ)) :
+    (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ)) :
     ∃ F'', F''.Sim F' ∧ runT p ⟨F, none, xs ++ rest, os, R⟩ = some (a, ⟨F'', none, rest, os, R⟩) := by
   have := runT_of_runsWith (RunsTo.withRoots h R) hc rest os
   simpa using this
@@ -71,7 +71,7 @@ theorem runT_of_runsTo {p : VerifierProgram α} {F F' : Fs} {xs : List E} {a : �
 /-- An accepting `runTc` from a carried sponge returns what a forward run reading no opening
 does, its sponge `Sim` to that run's. -/
 theorem runTc_detTo {p : VerifierProgram α} {F F' : Fs} {xs rest : List E} {a b : α}
-    {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ × ℕ)} {st1 : TSt}
+    {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ)} {st1 : TSt}
     (h : runTc p ⟨F, none, xs ++ rest, os, R⟩ = some (b, st1)) (hf : RunsTo p F xs a F')
     (hc : ∃ sp, F.Carries sp) : b = a ∧ st1.sponge.Sim F' ∧ st1 = ⟨st1.sponge, none, rest, os, R⟩ :=
   runTc_det (os := []) (by simpa using h) (RunsTo.withRoots hf R) hc
@@ -82,7 +82,7 @@ theorem runTc_detTo {p : VerifierProgram α} {F F' : Fs} {xs rest : List E} {a b
 from a sponge carried as `⟨S, []⟩`, read two words `c0` and `c2`, returned the polynomial they give
 with the claim, and left a sponge carried as the one that absorbed them. -/
 theorem runTc_roundPoly {claim : E} {S : KeccakState} {F : Fs} {xs : List E}
-    {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ × ℕ)} {msg : List E} {st : TSt}
+    {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ)} {msg : List E} {st : TSt}
     (hF : F.Sim ⟨S, []⟩) (hc : ∃ sp, F.Carries sp)
     (h : runTc (sumcheckRoundPoly 3 claim none) ⟨F, none, xs, os, R⟩ = some (msg, st)) :
     ∃ c0 c2 xs', xs = [c0, c2] ++ xs' ∧ msg = [c0, claim + sumE [c2], c2] ∧
@@ -110,7 +110,7 @@ theorem tailRun_cons (c0 c2 : E) (rest : List (E × E)) (S : KeccakState) (claim
 
 /-- **`n` plain closing rounds, backwards.** -/
 theorem sumcheck_inv : ∀ (n : ℕ) {claim : E} {S : KeccakState} {F : Fs} {xs : List E}
-    {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ × ℕ)} {a : List E × E} {st1 : TSt},
+    {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ)} {a : List E × E} {st1 : TSt},
     F.Sim ⟨S, []⟩ → (∃ sp, F.Carries sp) →
     runTc (sumcheck claim 3 (List.replicate n none)) ⟨F, none, xs, os, R⟩ = some (a, st1) →
     ∃ pairs xs', pairs.length = n ∧ xs = tailWords pairs ++ xs' ∧
@@ -160,7 +160,7 @@ abbrev rsF (s : WhirState) (S : KeccakState) (pairs : List (E × E)) : Fs :=
 
 /-- **A level's fold rounds, backwards.** -/
 theorem levelFolds_inv (n : ℕ) {s : WhirState} {S : KeccakState} {F : Fs} {xs : List E}
-    {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ × ℕ)} {a : WhirState × List E}
+    {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ)} {a : WhirState × List E}
     {st1 : TSt} (hF : F.Sim ⟨S, []⟩) (hc : ∃ sp, F.Carries sp)
     (h : runTc (levelFolds n s) ⟨F, none, xs, os, R⟩ = some (a, st1)) :
     ∃ pairs xs', pairs.length = n ∧ xs = tailWords pairs ++ xs' ∧

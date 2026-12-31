@@ -39,9 +39,9 @@ LeanVM.Guest.CoreMode.Gen.P3.Fam	50.0	50.0	5500	3500	220.0
 LeanVM.Guest.CoreMode.Gen.P9.Ok2	70.0	70.0	3000	2100	220.0
 LeanVM.Guest.CoreMode.Gen.main_loop3.Names	70.0	70.0	3900	3000	280.0
 LeanVM.Guest.CoreMode.Gen.main_loop3.Ok0	50.0	50.0	4800	3700	200.0
-LeanVM.Guest.CoreMode.Gen.opening_queries__L1_L6_L32_L18_loop0.Fam	20.0	20.0	5000	3000	90.0
-LeanVM.Guest.CoreMode.Gen.opening_queries__L1_L6_L32_L18_loop0.Ok0	30.0	30.0	4400	3400	100.0
-LeanVM.Guest.CoreMode.Gen.opening_queries__L1_L6_L32_L24_loop0.Fam	30.0	30.0	6000	3900	120.0
-LeanVM.Guest.CoreMode.Gen.opening_queries__L1_L6_L32_L24_loop0.Ok0	40.0	40.0	5900	5000	150.0
+LeanVM.Guest.CoreMode.Gen.opening_queries__L1_L6_L18_loop0.Fam	20.0	20.0	5000	3000	90.0
+LeanVM.Guest.CoreMode.Gen.opening_queries__L1_L6_L18_loop0.Ok0	30.0	30.0	4400	3400	100.0
+LeanVM.Guest.CoreMode.Gen.opening_queries__L1_L6_L24_loop0.Fam	30.0	30.0	6000	3900	120.0
+LeanVM.Guest.CoreMode.Gen.opening_queries__L1_L6_L24_loop0.Ok0	40.0	40.0	5900	5000	150.0
 LeanVM.Guest.ExecHeapCheck	130.0	130.0	4600	3600	600.0
 LeanVM.Protocol.LeanIsa.Opcode	30.0	30.0	5600	4300	120.0

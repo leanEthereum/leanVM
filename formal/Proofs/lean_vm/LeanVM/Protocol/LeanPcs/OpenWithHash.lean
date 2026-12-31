@@ -33,18 +33,18 @@ variable (H : Bytes → Option Digest320)
 
 /-- **A successful `openWithHash`, its pieces named**: the leaves read, their digests, the climb
 to the top nodes, each of them the root, and one opening per position. -/
-theorem openWithHash_eq_some {root : Digest320} {height width row : ℕ} {ps : List ℕ}
+theorem openWithHash_eq_some {root : Digest320} {height width : ℕ} {ps : List ℕ}
     {bytes : Bytes} {ops : List Opening} {rest : Bytes}
-    (h : openWithHash H root height width row ps bytes = some (some (ops, rest))) :
+    (h : openWithHash H root height width ps bytes = some (some (ops, rest))) :
     ∃ leaves b0 nodes levels top,
-      readLeaves width row (distinctPositions ps) [] bytes = some (leaves, b0) ∧
+      readLeaves width (distinctPositions ps) [] bytes = some (leaves, b0) ∧
       (leaves.mapM fun (q, leaf) ↦ do pure (q, ← H (leaf.flatMap K.toBytes))) = some nodes ∧
       climbLevelsWithHash H height nodes b0 = some (some (levels, top, rest)) ∧
       top.all (·.2 = root) = true ∧
       ops = ps.map fun q ↦
         ⟨q, ((leaves.find? (·.1 = q)).map (·.2)).getD [], siblingsOf levels q⟩ := by
   rw [openWithHash_eq] at h
-  rcases hl : readLeaves width row (distinctPositions ps) [] bytes with _ | ⟨leaves, b0⟩
+  rcases hl : readLeaves width (distinctPositions ps) [] bytes with _ | ⟨leaves, b0⟩
   · simp [hl, pure] at h
   · simp only [hl, bind, Option.bind_eq_some_iff] at h
     obtain ⟨nodes, hnodes, r, hr, h⟩ := h
@@ -58,17 +58,16 @@ theorem openWithHash_eq_some {root : Digest320} {height width row : ℕ} {ps : L
       · simp [pure] at h
 
 /-- **An opening read off the bytes, every hash answered.** One opening per position, in order, a
-function of the position, its leaf `width - row` zeros then `row` words. Each passes
+function of the position, its leaf `width` words. Each passes
 `openOneWithHash` at its position against the root, and what is left is a prefix of the bytes. -/
-theorem openWithHash_some {root : Digest320} {height width row : ℕ} {ps : List ℕ} {bytes : Bytes}
+theorem openWithHash_some {root : Digest320} {height width : ℕ} {ps : List ℕ} {bytes : Bytes}
     {ops : List Opening} {rest : Bytes}
-    (h : openWithHash H root height width row ps bytes = some (some (ops, rest))) :
+    (h : openWithHash H root height width ps bytes = some (some (ops, rest))) :
     (∃ (leafAt : ℕ → List K) (pathAt : ℕ → List Digest320),
         ops = ps.map fun q ↦ ⟨q, leafAt q, pathAt q⟩) ∧
       (∃ post : Bytes, bytes = rest ++ post) ∧
-      ∀ o ∈ ops, (∃ words : List K, words.length = row ∧
-          o.leaf = List.replicate (width - row) 0 ++ words) ∧
-        openOneWithHash H root height (width - row + row) o.leafIndex o = some true := by
+      ∀ o ∈ ops, o.leaf.length = width ∧
+        openOneWithHash H root height width o.leafIndex o = some true := by
   obtain ⟨leaves, b0, nodes, levels, top, hl, hnodes, hr, htop, rfl⟩ := openWithHash_eq_some H h
   obtain ⟨new, hnew, hpos, hshape, p0, -, rfl⟩ := readLeaves_eq_some _ hl
   rw [List.nil_append] at hnew
@@ -80,14 +79,13 @@ theorem openWithHash_some {root : Digest320} {height width row : ℕ} {ps : List
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp ho
   obtain ⟨⟨q', leaf⟩, hmem, rfl⟩ : ∃ p ∈ leaves, p.1 = q :=
     List.mem_map.mp (hpos ▸ mem_distinctPositions.mpr hq)
-  obtain ⟨words, hwords, (hleafEq : leaf = _)⟩ := hshape _ hmem
+  have hw : leaf.length = width := hshape _ hmem
   obtain ⟨d, hd, hdn⟩ := hleaf _ _ hmem
   obtain ⟨t, ht, hc⟩ := hclimb _ d hdn
   have htr : t = root := by simpa using List.all_eq_true.mp htop _ ht
   simp only [show leaves.find? (·.1 = q') = some (q', leaf) from find?_of_pairwise hasc hmem,
     Option.map_some, Option.getD_some]
-  refine ⟨⟨words, hwords, hleafEq⟩, ?_⟩
-  have hw : leaf.length = width - row + row := by simp [hleafEq, hwords]
+  refine ⟨hw, ?_⟩
   simp only [openOneWithHash, hw, length_siblingsOf, hlen, and_self, ↓reduceIte, bind, hd,
     Option.bind_some, hc, htr, pure, decide_true]
 
@@ -115,9 +113,9 @@ theorem openOneWithHash_natural (root : Digest320) (height width q : ℕ) (o : O
   · exact hpure _
 
 /-- **A monad morphism commutes with an opening.** -/
-theorem openWithHash_natural (root : Digest320) (height width row : ℕ) (ps : List ℕ)
-    (bytes : Bytes) : φ (openWithHash H root height width row ps bytes) =
-      openWithHash (fun x ↦ φ (H x)) root height width row ps bytes := by
+theorem openWithHash_natural (root : Digest320) (height width : ℕ) (ps : List ℕ)
+    (bytes : Bytes) : φ (openWithHash H root height width ps bytes) =
+      openWithHash (fun x ↦ φ (H x)) root height width ps bytes := by
   simp only [openWithHash_eq]
   split
   · exact hpure _
@@ -131,22 +129,21 @@ theorem openWithHash_natural (root : Digest320) (height width row : ℕ) (ps : L
 end Natural
 
 /-- **An opening read off the bytes in `Id`**: `openWithHash_some`, with every hash answered. -/
-theorem openWithHash_id (H : Bytes → Id Digest320) {root : Digest320} {height width row : ℕ}
+theorem openWithHash_id (H : Bytes → Id Digest320) {root : Digest320} {height width : ℕ}
     {ps : List ℕ} {bytes : Bytes} {ops : List Opening} {rest : Bytes}
-    (h : openWithHash (m := Id) H root height width row ps bytes = some (ops, rest)) :
+    (h : openWithHash (m := Id) H root height width ps bytes = some (ops, rest)) :
     (∃ (leafAt : ℕ → List K) (pathAt : ℕ → List Digest320),
         ops = ps.map fun q ↦ ⟨q, leafAt q, pathAt q⟩) ∧
       (∃ post : Bytes, bytes = rest ++ post) ∧
-      ∀ o ∈ ops, (∃ words : List K, words.length = row ∧
-          o.leaf = List.replicate (width - row) 0 ++ words) ∧
-        openOneWithHash (m := Id) H root height (width - row + row) o.leafIndex o = true := by
+      ∀ o ∈ ops, o.leaf.length = width ∧
+        openOneWithHash (m := Id) H root height width o.leafIndex o = true := by
   have hn := openWithHash_natural (m := Id) (n := Option) (fun x ↦ some x) (fun _ ↦ rfl)
-    (fun _ _ ↦ rfl) H root height width row ps bytes
+    (fun _ _ ↦ rfl) H root height width ps bytes
   rw [h] at hn
   obtain ⟨hf, hs, ho⟩ := openWithHash_some _ hn.symm
   refine ⟨hf, hs, fun o hm ↦ ⟨(ho o hm).1, ?_⟩⟩
   have h1 := openOneWithHash_natural (m := Id) (n := Option) (fun x ↦ some x) (fun _ ↦ rfl)
-    (fun _ _ ↦ rfl) H root height (width - row + row) o.leafIndex o
+    (fun _ _ ↦ rfl) H root height width o.leafIndex o
   exact Option.some.inj (h1.trans (ho o hm).2)
 
 /-! ## In `Id` -/
@@ -174,10 +171,10 @@ theorem openOneWithHash_id_iff {root : Digest320} {height width q : ℕ} {o : Op
 
 /-- **`openWithHash` in `Id`**: the leaves, their digests, the climb, the root's check and each
 position's opening. -/
-theorem openWithHash_id_eq (root : Digest320) (height width row : ℕ) (ps : List ℕ)
+theorem openWithHash_id_eq (root : Digest320) (height width : ℕ) (ps : List ℕ)
     (bytes : Bytes) :
-    openWithHash (m := Id) H root height width row ps bytes =
-      match readLeaves width row (distinctPositions ps) [] bytes with
+    openWithHash (m := Id) H root height width ps bytes =
+      match readLeaves width (distinctPositions ps) [] bytes with
       | none => none
       | some (leaves, bytes) =>
         match climbLevelsWithHash (m := Id) H height
@@ -189,7 +186,7 @@ theorem openWithHash_id_eq (root : Digest320) (height width row : ℕ) (ps : Lis
               ⟨q, ((leaves.find? (·.1 = q)).map (·.2)).getD [], siblingsOf levels q⟩), bytes)
           else none := by
   rw [openWithHash_eq]
-  rcases readLeaves width row (distinctPositions ps) [] bytes with _ | ⟨leaves, b⟩
+  rcases readLeaves width (distinctPositions ps) [] bytes with _ | ⟨leaves, b⟩
   · rfl
   · dsimp only
     rw [mapM_id]

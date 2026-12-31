@@ -29,13 +29,13 @@ namespace LeanVM.Guest.B1.LeanPcs
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (Bytes VerifierProgram Sponge dsObserve challengeOf)
-open LeanVM.Guest.B1.Whir (levelLast specLanes WhirEnd sqPositions sqSample sqCount
+open LeanVM.Guest.B1.Whir (levelLast WhirEnd sqPositions sqSample sqCount
   sampleQueries_runG squeezeN_mk)
 open _root_.LeanPcs
 
 /-- A passing `require` runs and reads nothing. -/
 theorem runsW_require {c : Prop} [Decidable c] (hc : c) (P : Sponge → Prop)
-    (roots : List (Digest320 × ℕ × ℕ × ℕ)) :
+    (roots : List (Digest320 × ℕ × ℕ)) :
     RunsW P (VerifierProgram.require c) [] [] roots () P roots := by
   have h := runsW_ret () P roots
   simpa [VerifierProgram.require, hc, VerifierProgram.pure_eq] using h
@@ -50,8 +50,7 @@ theorem finalStep_eq (logN laneFolds index : ℕ) (level : Level) (s : WhirState
           { s with claim := r.2, alphas := s.alphas ++ r.1 } r.1 := by
   obtain ⟨lv, bits⟩ := level
   rw [finalStep, whirLevelsOpen]
-  simp only [levelLast, specLanes, VerifierProgram.bind_eq]
-  rfl
+  simp only [levelLast, VerifierProgram.bind_eq]
 
 /-- **The rest of leanVM's final level runs in leanPCS's tree** (`Whir.levelLast`): the final
 polynomial `fold` and the query nonce `nn` read, the query grind passing, the positions sampled
@@ -59,8 +58,8 @@ from its challenge, one phase of openings the tree's check accepts at the positi
 commitment `index`, each row's fold the polynomial's novel evaluation at its position, then the
 closing rounds' words, a run of them from the state after the positions' squeezes. -/
 theorem levelLast_runs (logN laneFolds index : ℕ) (level : Whir.Level) (s : WhirState)
-    (alphas : List E) (F : Fs) (R : List (Digest320 × ℕ × ℕ × ℕ)) {root : Digest320}
-    {height width row : ℕ} (hi : R[index]? = some (root, height, width, row)) (fold : List E)
+    (alphas : List E) (F : Fs) (R : List (Digest320 × ℕ × ℕ)) {root : Digest320}
+    {height width : ℕ} (hi : R[index]? = some (root, height, width)) (fold : List E)
     (hfl : fold.length = 2 ^ (logN - s.alphas.length)) (nn : E)
     (hP : 1 ≤ 192 / (logN - s.alphas.length + level.logInvRate)) (hQ : 0 < level.queries)
     (hok : (F.absorbAll fold dsObserve).GrindOk Whir.queryGrindingBits nn) (qs : List ℕ)
@@ -70,10 +69,10 @@ theorem levelLast_runs (logN laneFolds index : ℕ) (level : Whir.Level) (s : Wh
     (hF3 : F3 = ((⟨(F.absorbAll fold dsObserve).nonceState nn, []⟩ : Fs).squeezeN
         (sqCount (192 / (logN - s.alphas.length + level.logInvRate)) level.queries - 1)).2)
     (phase : List LeanPcs.Opening) (hlen : phase.length = qs.length)
-    (hopen : LeanPcs.openPhaseWithHash (m := Id) treeHash root height width row qs phase =
+    (hopen : LeanPcs.openPhaseWithHash (m := Id) treeHash root height width qs phase =
       some (phase.map (·.leaf)))
     (hreq : ∀ k (_ : k < qs.length) (ho : k < phase.length),
-      foldRow (specLanes index phase[k].leaf) alphas =
+      foldRow (lanesOf index level.fold phase[k].leaf) alphas =
         novelEval fold (subspaceAt (logN - s.alphas.length) (K.ofBits qs[k])))
     {crounds : List (E × E × E)} (hcl : crounds.length = logN - s.alphas.length) {tail : List E}
     {claim' : E} {S' : KeccakState}
@@ -96,8 +95,8 @@ theorem levelLast_runs (logN laneFolds index : ℕ) (level : Whir.Level) (s : Wh
       (spongeOnly_sampleQueries _ _) R
   have h4 := runsW_query F3.Carries R hi qs phase hopen
   have hreq' : ((List.zip qs (phase.map (·.leaf))).all fun (p : ℕ × List K) ↦
-      decide (foldRow ((fun row ↦ if index = 0 then row.reverse.map ofK else extRow row) p.2)
-        alphas = novelEval fold (subspaceAt mu (K.ofBits p.1)))) = true := by
+      decide (foldRow (lanesOf index level.fold p.2) alphas =
+        novelEval fold (subspaceAt mu (K.ofBits p.1)))) = true := by
     rw [List.all_eq_true]
     intro p hp
     obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hp
@@ -127,8 +126,8 @@ theorem finalStep_runs (logN laneFolds index : ℕ) (level : Level) (ws : WhirSt
     {rounds : List (E × E × E)} (hrounds : rounds.length = level.whir.fold) {S S1 : KeccakState}
     {claim claim1 : E} {as : List E}
     (hfold : foldRun level.foldGrindingBits rounds S claim = some (as, claim1, S1))
-    (R : List (Digest320 × ℕ × ℕ × ℕ)) {root : Digest320} {height width row : ℕ}
-    (hi : R[index]? = some (root, height, width, row)) {mu : ℕ}
+    (R : List (Digest320 × ℕ × ℕ)) {root : Digest320} {height width : ℕ}
+    (hi : R[index]? = some (root, height, width)) {mu : ℕ}
     (hmu : mu = logN - (ws.alphas ++ as).length) (fold : List E) (hfl : fold.length = 2 ^ mu)
     (nn : E) (hP : 1 ≤ 192 / (mu + level.whir.logInvRate)) (hQ : 0 < level.whir.queries)
     (hok : ((⟨S1, []⟩ : Fs).absorbAll fold dsObserve).GrindOk Whir.queryGrindingBits nn)
@@ -139,10 +138,10 @@ theorem finalStep_runs (logN laneFolds index : ℕ) (level : Level) (ws : WhirSt
     (hF3 : F3 = ((⟨((⟨S1, []⟩ : Fs).absorbAll fold dsObserve).nonceState nn, []⟩ :
         Fs).squeezeN (sqCount (192 / (mu + level.whir.logInvRate)) level.whir.queries - 1)).2)
     (phase : List LeanPcs.Opening) (hlen : phase.length = qs.length)
-    (hopen : LeanPcs.openPhaseWithHash (m := Id) treeHash root height width row qs phase =
+    (hopen : LeanPcs.openPhaseWithHash (m := Id) treeHash root height width qs phase =
       some (phase.map (·.leaf)))
     (hreq : ∀ k (_ : k < qs.length) (ho : k < phase.length),
-      foldRow (specLanes index phase[k].leaf) as =
+      foldRow (lanesOf index level.whir.fold phase[k].leaf) as =
         novelEval fold (subspaceAt mu (K.ofBits qs[k]))) {crounds : List (E × E × E)}
     (hcl : crounds.length = mu) {tail : List E} {claimF : E} {S2 : KeccakState}
     (hclose : foldRun 0 crounds F3.state claim1 = some (tail, claimF, S2)) :

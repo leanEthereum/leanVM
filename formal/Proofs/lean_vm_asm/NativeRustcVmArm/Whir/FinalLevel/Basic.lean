@@ -16,8 +16,8 @@ open NativeRustcVmArm.Ring NativeRustcVm.Whir LeanVM.Parameters
 @[expose] public section
 
 def slots : List (Nat × XReg) :=
-  [(2240, .X29), (2248, .X30), (2256, .X28), (2264, .X27), (2272, .X26), (2280, .X25),
-    (2288, .X24), (2296, .X23), (2304, .X22), (2312, .X21), (2320, .X20), (2328, .X19)]
+  [(2224, .X29), (2232, .X30), (2240, .X28), (2248, .X27), (2256, .X26), (2264, .X25),
+    (2272, .X24), (2280, .X23), (2288, .X22), (2296, .X21), (2304, .X20), (2312, .X19)]
 
 abbrev tA (m0 : MachineData) : BitVec 64 := m0.regs.X0.toBitVec
 abbrev bA (m0 : MachineData) : BitVec 64 := m0.regs.X7.toBitVec

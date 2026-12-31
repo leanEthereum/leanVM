@@ -79,8 +79,8 @@ theorem Sim.verifyExecution (bc : List UInt64) (hbc : bc.length < 2 ^ 64)
   rw [Prepared.len_prepare bc hbc, ← List.length_map (f := K.ofLane)]
   refine Sim.bind (Sim.readAnnouncedSizes (bc.map K.ofLane))
     fun ⟨layout, rate⟩ ⟨layout', rate'⟩ h ↦ ?_
-  obtain ⟨rfl, rfl, hlanes, hlog, hlb, hvirtual⟩ := h
-  refine Sim.bind (Sim.commitStack layout.stackLog layout.stackLanes rate hlanes) fun _ _ _ ↦ ?_
+  obtain ⟨rfl, rfl, -, hlog, hlb, hvirtual⟩ := h
+  refine Sim.bind (Sim.commitStack layout.stackLog layout.stackLanes rate) fun _ _ _ ↦ ?_
   refine Sim.bind (Sim.readOod layout.stackLog) fun ood ood' hood ↦ ?_
   refine Sim.bind (Sim.verifyBusBalance layout (bc.map K.ofLane)) fun bus bus' hbus ↦ ?_
   obtain ⟨rfl, hbp⟩ := hbus

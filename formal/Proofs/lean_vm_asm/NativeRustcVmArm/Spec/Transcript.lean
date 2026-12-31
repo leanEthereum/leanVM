@@ -44,8 +44,8 @@ more of the `TState` than the frame.
 - `TState::sample_challenges(t, out, n)` (X0, X1, X2): `sampleChallenges n` (never `none`).
 - `TState::grind(t)` (X0): the emitted specialization `grind 17`.
 - `TState::read_digest(out, t)` (X0, X1): `readDigest`, the `Option<Digest>` at `out`.
-- `TState::read_commitment(t, height, width, row)` (X0 to X3; fewer than `maxRoots` roots read,
-  the Rust rejecting at `MAX_ROOTS`): `readCommitment height width row`.
+- `TState::read_commitment(t, height, width)` (X0 to X2; fewer than `maxRoots` roots read,
+  the Rust rejecting at `MAX_ROOTS`): `readCommitment height width`.
 -/
 
 namespace NativeRustcVmArm
@@ -294,7 +294,7 @@ def ReadCommitmentPre (a : NativeRustcVm.Region) (s : TState) (m : MachineData) 
 /-- `read_commitment`'s postcondition. -/
 def ReadCommitmentPost (a : NativeRustcVm.Region) (s : TState) (m m' : MachineData) : Prop :=
   let t := m.regs.X0.toBitVec
-  let r := (readCommitment m.regs.X1.toNat m.regs.X2.toNat m.regs.X3.toNat).run s
+  let r := (readCommitment m.regs.X1.toNat m.regs.X2.toNat).run s
   m'.regs.X0 = okWord r.isSome ∧ NextAt m'.dmem t a r ∧
     SameOutside m.dmem m'.dmem (fun q ↦ InRange t tstateBytes q ∨
       InRange (stackBelow m readCommitmentStack) readCommitmentStack q) ∧ Saved m m'

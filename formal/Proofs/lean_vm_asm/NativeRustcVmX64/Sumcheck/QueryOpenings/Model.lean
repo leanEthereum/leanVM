@@ -136,41 +136,34 @@ theorem nodesAt_take_succ {d : Mem 64} {b : BitVec 64} {ns : List NodeW} {k : Na
     subst hik'
     simpa [List.getElem_take] using hn
 
-/-- **The opening after its rows**: the rows' bytes the last `8 · row · |P|` of the proof, the
+/-- **The opening after its leaves**: the leaves' bytes the last `8 · width · |P|` of the proof, the
 first level's nodes climbed `height` levels from the state with the rest, every top node the
 root. -/
 theorem run_eq (i : Nat) (Q : Array UInt64) (s : TState) (root : RootW)
-    (hroot : s.roots[i]? = some root) (hrow : root.row ≤ root.width)
-    (hlen : 8 * root.row * (Transcript.sortD Q.toList).length ≤ s.proof.length) :
+    (hroot : s.roots[i]? = some root)
+    (hlen : 8 * root.width * (Transcript.sortD Q.toList).length ≤ s.proof.length) :
     (queryOpenings i Q).run s =
-      let n := 8 * root.row * (Transcript.sortD Q.toList).length
+      let n := 8 * root.width * (Transcript.sortD Q.toList).length
       let rows : RowsW := ⟨s.proof.drop (s.proof.length - n),
-        (Transcript.sortD Q.toList).toArray, root.row, root.width - root.row⟩
+        (Transcript.sortD Q.toList).toArray, root.width⟩
       ((climbLevels root.height (leaves rows (Transcript.sortD Q.toList))).run
         { s with proof := s.proof.take (s.proof.length - n) }).bind fun x ↦
         if x.1.all (·.digest == root.digest) then some (rows, x.2) else none := by
   rw [Equiv.queryOpenings_run, hroot]
-  simp only [hrow, ↓reduceIte, hlen]
+  simp only [hlen, ↓reduceIte]
   rfl
 
 theorem run_no_root {i : Nat} {Q : Array UInt64} {s : TState} (h : s.roots.size ≤ i) :
     (queryOpenings i Q).run s = none := by
   rw [Equiv.queryOpenings_run, Array.getElem?_eq_none h]
 
-theorem run_row {i : Nat} {Q : Array UInt64} {s : TState} {root : RootW}
-    (hroot : s.roots[i]? = some root) (h : root.width < root.row) :
-    (queryOpenings i Q).run s = none := by
-  rw [Equiv.queryOpenings_run, hroot]
-  simp only [show ¬ root.row ≤ root.width by omega, ↓reduceIte]
-
 theorem run_short {i : Nat} {Q : Array UInt64} {s : TState} {root : RootW}
     (hroot : s.roots[i]? = some root)
-    (h : s.proof.length < 8 * root.row * (Transcript.sortD Q.toList).length) :
+    (h : s.proof.length < 8 * root.width * (Transcript.sortD Q.toList).length) :
     (queryOpenings i Q).run s = none := by
   rw [Equiv.queryOpenings_run, hroot]
-  simp only [show ¬ 8 * root.row * (Transcript.sortD Q.toList).length ≤ s.proof.length by omega,
+  simp only [show ¬ 8 * root.width * (Transcript.sortD Q.toList).length ≤ s.proof.length by omega,
     ↓reduceIte]
-  split <;> rfl
 
 end
 

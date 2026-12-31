@@ -39,12 +39,9 @@ open LeanVM.Node LeanVM.Core.Memory LeanVM.Guest.Memory
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-/-- `open_stacked`'s entries: the child's Merkle hints, stream by stream, its stack of `lanes`
-committed lanes. -/
-def vsPos (bytecode : List K) (iv : Digest256) (c : Child) (lanes : ℕ) (rd : Reader) (t : Tree) :
-    Prop :=
-  SameStreams (t.pops coreProgram rd) (Hints.merkleHints (2 ^ Whir.initialFold - lanes)
-    (Coverage.childOpenings bytecode iv c))
+/-- `open_stacked`'s entries: the child's Merkle hints, stream by stream. -/
+def vsPos (bytecode : List K) (iv : Digest256) (c : Child) (rd : Reader) (t : Tree) : Prop :=
+  SameStreams (t.pops coreProgram rd) ((Coverage.childOpenings bytecode iv c).flatMap Hints.levelHints)
 
 /-- **The exponent tables hold the split tables.** -/
 theorem splitTabs_vsExp {rd : Reader} {sqE : ℕ} (h : Main.MemL rd (vsExpLin sqE)) :
@@ -89,7 +86,7 @@ theorem ChildSegs.os_kidOk {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) 
     {κ : ℕ} (hκ : 11 ≤ κ) (hrf : Lift.RunsFit fs cert) (hcons : RunsConsec cert) (hinj : RunsInj cert)
     (W : VsWordsOs fs) (bs : List ℕ) (sqE : ℕ) (a : ℕ × ℕ × ℕ) :
     KidOk fs cert κ (S.honQ bs sqE a).os (osBosAt fs W.Bnd S.μs)
-      (fun rd t ↦ (vsPos bytecode iv c S.layout.stackLanes rd t ∧
+      (fun rd t ↦ (vsPos bytecode iv c rd t ∧
         OsWithin fs W.Bnd (S.μs - Whir.minOpenLog) t) ∧ t.Every (ExactAt coreProgram rd)) := by
   intro pv
   refine ⟨fun _ ↦ ?_, fun h ↦ absurd h (by simp [ChildSegs.honQ])⟩

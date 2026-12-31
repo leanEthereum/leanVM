@@ -36,7 +36,7 @@ theorem slice_same {x n : BitVec 64} {d : MachineData} (h : Same m0.dmem d.dmem 
   unfold slice
   rw [NativeRustcVm.ewsOf_congr h]
 
-abbrev lanesFor (m0 : MachineData) (ws : Array UInt64) := NativeVm.Model.lanesOf (reg m0 .rdi).toNat ws
+abbrev lanesFor (m0 : MachineData) (ws : Array UInt64) := lanesOf (reg m0 .rdi).toNat ws
 abbrev foldFor (m0 : MachineData) (ws : Array UInt64) := foldRow (lanesFor m0 ws) (alphasOf m0)
 
 set_option maxHeartbeats 600000 in
@@ -114,7 +114,7 @@ theorem fold_authenticated (h : EachRowFinalPre a q rows mu m0) (hp : Placed cod
       · rw [rv hs (r := .rdx) (v := .reg .rax) (by rw [after_eq run_b6]; rfl)]; exact hn
       · exact reg_word hs (by rw [after_eq run_b6]; rfl) (hlo (56, reg m0 .r8) (by simp))
       · exact reg_word hs (by rw [after_eq run_b6]; rfl) (hlo (64, reg m0 .r9) (by simp))
-    have hlanecap : (lanesFor m0 ws).size ≤ 64 := (EachRow.lanesOf_size_le _ _).trans hlen
+    have hlanecap : (lanesFor m0 ws).size ≤ 64 := EachRow.lanesOf_size_le _ _ hlen
     refine direct_call (Sc := foldRowStack) hl hfr hlo (by decide) (infix_of b6_in_code (by simp [b6]) hp) rfl
       (after_eq run_b6 ▸ run_b6) (by rw [after_eq run_b6]; rfl) (by rw [after_eq run_b6]; decide) hwf' hm' hfold ?_ ?_ ?_
     · intro mc ht hfr _

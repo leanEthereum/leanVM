@@ -46,21 +46,21 @@ open LeanVM.Guest.B1
 /-- **The proof's bytes along a skeleton**, from the roots read so far, the scalars and the phases
 of openings left: the front, read from its start, and the back, read from its end. -/
 def skelBytes (H : Bytes → Digest256) :
-    List Op → List (Digest256 × ℕ × ℕ × ℕ) → List E → List (List Opening) → Bytes × Bytes
+    List Op → List (Digest256 × ℕ × ℕ) → List E → List (List Opening) → Bytes × Bytes
   | [], _, _, _ => ([], [])
   | .read :: sk, roots, x :: xs, os =>
     (x.toBytes ++ (skelBytes H sk roots xs os).1, (skelBytes H sk roots xs os).2)
   | .sample :: sk, roots, xs, os => skelBytes H sk roots xs os
   | .grind _ :: sk, roots, n :: xs, os =>
     (n.toBytes ++ (skelBytes H sk roots xs os).1, (skelBytes H sk roots xs os).2)
-  | .commit h w r :: sk, roots, x0 :: x1 :: xs, os =>
+  | .commit h w :: sk, roots, x0 :: x1 :: xs, os =>
     (digestBytes (digestFromHalves (x0, x1)) ++
-        (skelBytes H sk (roots ++ [(digestFromHalves (x0, x1), h, w, r)]) xs os).1,
-      (skelBytes H sk (roots ++ [(digestFromHalves (x0, x1), h, w, r)]) xs os).2)
+        (skelBytes H sk (roots ++ [(digestFromHalves (x0, x1), h, w)]) xs os).1,
+      (skelBytes H sk (roots ++ [(digestFromHalves (x0, x1), h, w)]) xs os).2)
   | .query i _ _ :: sk, roots, xs, phase :: os => match roots[i]? with
-    | some (root, h, _, r) =>
+    | some (root, h, _) =>
       ((skelBytes H sk roots xs os).1,
-        (skelBytes H sk roots xs os).2 ++ prunedOfOpenings H root h r phase)
+        (skelBytes H sk roots xs os).2 ++ prunedOfOpenings H root h phase)
     | none => ([], [])
   | _, _, _, _ => ([], [])
 
@@ -87,11 +87,11 @@ def typedHist {α : Type} : VerifierProgram α → TypedState → List Ev
     | n :: xs => Ev.grind bits ::
         typedHist k { s with sponge := (absorbNonce (m := Id) F s.sponge n).2, stream := xs }
     | [] => []
-  | .commit h w r k, s => match s.stream with
+  | .commit h w k, s => match s.stream with
     | x0 :: x1 :: xs => Ev.commit h w (fun _ ↦ []) ::
         typedHist k { s with
           sponge := absorb (m := Id) F (absorb (m := Id) F s.sponge x0 dsObserve) x1 dsObserve,
-          stream := xs, roots := s.roots ++ [(digestFromHalves (x0, x1), h, w, r)] }
+          stream := xs, roots := s.roots ++ [(digestFromHalves (x0, x1), h, w)] }
     | _ => []
   | .query _ _ k, s => match s.openings with
     | phase :: rest => Ev.query (phase.map (·.leaf)) ::
@@ -105,9 +105,9 @@ section Run
 variable (H : Bytes → Digest256) (F : KeccakState → KeccakState)
 
 /-- An accepted phase returns its leaves. -/
-private theorem openPhase_rows {root : Digest256} {height width row : ℕ} {ps : List ℕ}
+private theorem openPhase_rows {root : Digest256} {height width : ℕ} {ps : List ℕ}
     {phase : List Opening} {rows : List (List K)}
-    (h : openPhaseWithHash (m := Id) H root height width row ps phase = some rows) :
+    (h : openPhaseWithHash (m := Id) H root height width ps phase = some rows) :
     rows = phase.map (·.leaf) := by
   unfold openPhaseWithHash at h
   split_ifs at h
@@ -153,7 +153,7 @@ theorem after_typedHist {α : Type} (p : VerifierProgram α) : ∀ (st : TypedSt
         exact ih _ a st' h
       · cases h
     · cases h
-  | commit ht w r k ih =>
+  | commit ht w k ih =>
     intro st a st' h
     simp only [runTyped] at h
     rcases hs : st.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩ <;>
@@ -164,7 +164,7 @@ theorem after_typedHist {α : Type} (p : VerifierProgram α) : ∀ (st : TypedSt
     exact ih _ a st' h
   | query i ps k ih =>
     intro st a st' h
-    obtain ⟨root, height, width, row, phase, rest, rows, -, hop, hphase, hrun⟩ :=
+    obtain ⟨root, height, width, phase, rest, rows, -, hop, hphase, hrun⟩ :=
       (runTyped_query_eq_some_iff H F i ps k st _).mp h
     obtain rfl := openPhase_rows H hphase
     simp only [typedHist, hop, VerifierProgram.after]
@@ -173,7 +173,7 @@ theorem after_typedHist {α : Type} (p : VerifierProgram α) : ∀ (st : TypedSt
 /-- What the walk's front and back are to a program: on the front, any bytes `mid`, then the back,
 the program runs to `a` and leaves `mid`. -/
 def Decoded {α : Type} (p : VerifierProgram α) (sp : Sponge)
-    (roots : List (Digest256 × ℕ × ℕ × ℕ)) (a : α) (b : Bytes × Bytes) : Prop :=
+    (roots : List (Digest256 × ℕ × ℕ)) (a : α) (b : Bytes × Bytes) : Prop :=
   ∀ (mid : Bytes) (rd : Read), ∃ s',
     runWithHash (m := Id) H F p ⟨sp, b.1 ++ (mid ++ b.2), roots, rd⟩ = some (a, s') ∧
       s'.proof = mid
@@ -265,7 +265,7 @@ theorem run_skelBytes {α : Type} (p : VerifierProgram α) : ∀ (st : TypedStat
             hs'⟩
       · cases h
     · cases h
-  | commit ht w r k ih =>
+  | commit ht w k ih =>
     intro st sk cs a st' h hag hf
     simp only [runTyped] at h
     rcases hs : st.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩ <;>
@@ -278,28 +278,28 @@ theorem run_skelBytes {α : Type} (p : VerifierProgram α) : ∀ (st : TypedStat
     · rw [Fits] at hf
       obtain ⟨hop, p', hp', hf⟩ := hf
       cases op <;> simp only [opFits] at hop
-      obtain ⟨rfl, rfl, rfl⟩ := hop
+      obtain ⟨rfl, rfl⟩ := hop
       simp only [VerifierProgram.after, and_self, ↓reduceIte, Option.some.injEq] at hp'
       subst hp'
       have ih' : Decoded H F k
           (absorb (m := Id) F (absorb (m := Id) F st.sponge x0 dsObserve) x1 dsObserve)
-          (st.roots ++ [(digestFromHalves (x0, x1), ht, w, r)]) a
-          (skelBytes H sk (st.roots ++ [(digestFromHalves (x0, x1), ht, w, r)]) xs st.openings) :=
+          (st.roots ++ [(digestFromHalves (x0, x1), ht, w)]) a
+          (skelBytes H sk (st.roots ++ [(digestFromHalves (x0, x1), ht, w)]) xs st.openings) :=
         ih _ sk _ a st' h hag hf
       rw [skelBytes]
-      generalize skelBytes H sk (st.roots ++ [(digestFromHalves (x0, x1), ht, w, r)]) xs
+      generalize skelBytes H sk (st.roots ++ [(digestFromHalves (x0, x1), ht, w)]) xs
         st.openings = b at ih' ⊢
       intro mid rd
       obtain ⟨s', hrun, hs'⟩ := ih' mid { rd with scalars := rd.scalars ++ [x0, x1] }
       have hh := digestScalars_digestOfScalars (x0, x1) hk.1 hk.2
-      refine ⟨s', (runWithHash_commit_eq_some_iff H F ht w r k _ _).mpr
+      refine ⟨s', (runWithHash_commit_eq_some_iff H F ht w k _ _).mpr
         ⟨digestFromHalves (x0, x1), b.1 ++ (mid ++ b.2),
           by rw [List.append_assoc]; exact takeDigest_digestBytes_append _ _, hg, ?_⟩, hs'⟩
       rw [hh]
       exact hrun
   | query i ps k ih =>
     intro st sk cs a st' h hag hf
-    obtain ⟨root, height, width, row, phase, restO, rows, hroot, hop, hphase, hrun⟩ :=
+    obtain ⟨root, height, width, phase, restO, rows, hroot, hop, hphase, hrun⟩ :=
       (runTyped_query_eq_some_iff H F i ps k st _).mp h
     obtain rfl := openPhase_rows H hphase
     simp only [typedHist, hop] at hf
@@ -315,13 +315,13 @@ theorem run_skelBytes {α : Type} (p : VerifierProgram α) : ∀ (st : TypedStat
       have ih' : Decoded H F (k (phase.map (·.leaf))) st.sponge st.roots a
           (skelBytes H sk st.roots st.stream restO) :=
         ih _ _ sk _ a st' hrun (fun ph hph ↦ hag ph (List.mem_cons_of_mem _ hph)) hf
-      obtain ⟨hshape, hidx, hall⟩ := openPhase_some H hphase
+      obtain ⟨-, hidx, hall⟩ := openPhase_some H hphase
       rw [hop, skelBytes, hroot]
       dsimp only
       generalize skelBytes H sk st.roots st.stream restO = b at ih'
       intro mid rd
       obtain ⟨s', hrun', hs'⟩ := ih' mid { rd with openings := rd.openings ++ [phase] }
-      have hok : ∀ o ∈ phase, openOneWithHash (m := Id) H root height (width - row + row)
+      have hok : ∀ o ∈ phase, openOneWithHash (m := Id) H root height width
           o.leafIndex o = true := by
         intro o ho
         obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem ho
@@ -329,9 +329,9 @@ theorem run_skelBytes {α : Type} (p : VerifierProgram α) : ∀ (st : TypedStat
         have := openAll_openOne H ps phase _ _ hall j hjp hj
         rwa [show ps[j] = phase[j].leafIndex by simp [← hidx]] at this
       have hopen := openWithHash_prunedOfOpenings H (b.1 ++ (mid ++ b.2)) hok
-        (fun o ho ↦ leafShaped_iff.mp (hshape o ho).1) (hag phase List.mem_cons_self)
+        (hag phase List.mem_cons_self)
       rw [hidx] at hopen
-      exact ⟨s', (runWithHash_query_eq_some_iff H F i ps k _ _).mpr ⟨root, height, width, row,
+      exact ⟨s', (runWithHash_query_eq_some_iff H F i ps k _ _).mpr ⟨root, height, width,
         phase, b.1 ++ (mid ++ b.2), hroot,
         by simp only [List.append_assoc] at hopen ⊢; exact hopen, hrun'⟩, hs'⟩
 

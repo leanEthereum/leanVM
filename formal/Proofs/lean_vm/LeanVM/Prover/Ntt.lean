@@ -25,7 +25,7 @@ import LeanVM.ToMathlib.Array
   and `Ŵ_i(e_i) = 1`.
 * `ntt_getD'`: past the domain, the transform's array reads `0`, as the specification's words
   hold there.
-* `stackWordFast_eq`: the executable stack word is `stackWord μ R q` at every position, for the
+* `stackWordFast_eq`: the executable stack word is `stackWord μ R lanes q` at every position, for the
   stack array `q.values.toArray`; `levelWordFast_eq`: the executable level word is
   `levelWord κ k R g` at every position.
 -/
@@ -344,16 +344,14 @@ theorem ntt_getD' {κ R : ℕ} (hκ : κ ≤ 64) (msg : Array K) (p : ℕ) :
 theorem vector_getD {n : ℕ} (v : Vector K n) (i : ℕ) : v.getD i 0 = v.toArray.getD i 0 := rfl
 
 /-- **The executable stack word is the specification's**, at every position. -/
-theorem stackWordFast_eq {μ : ℕ} (hμ : μ ≤ 64) (R : ℕ) (q : Column μ) :
-    stackWordFast μ R q.values.toArray = stackWord μ R q := by
+theorem stackWordFast_eq {μ : ℕ} (hμ : μ ≤ 64) (R lanes : ℕ) (q : Column μ) :
+    stackWordFast μ R lanes q.values.toArray = stackWord μ R lanes q := by
   funext p
   simp only [stackWordFast, stackWordFast.stackWordOf, stackWord, laneBits]
-  refine congrArg List.reverse ?_
-  rw [show (2 : ℕ) ^ 6 = 64 from rfl]
-  refine List.map_congr_left fun u hu ↦ ?_
-  have hu' : u < 64 := by simpa using hu
-  rw [stackCodes, Array.getD_ofFn _ hu']
-  simp only
+  refine List.ext_getElem (by simp [stackCodes]) fun u h₁ h₂ ↦ ?_
+  have hu' : u < lanes := by simpa using h₂
+  simp only [stackCodes, Array.toList_ofFn, List.getElem_map, List.getElem_ofFn,
+    List.getElem_range]
   rw [ntt_getD' (by omega)]
   congr 2
   funext x

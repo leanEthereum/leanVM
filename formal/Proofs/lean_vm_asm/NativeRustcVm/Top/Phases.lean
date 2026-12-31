@@ -148,7 +148,7 @@ theorem commitStack_roots (logN lanes rate : Nat) : GrowsRoots 1 (commitStack lo
   refine (GrowsRoots.bind (b := 1) (KeepsRoots.liftOpt _).grows fun config ↦ ?_).mono (by omega)
   split
   · exact KeepsRoots.reject.grows.mono (by omega)
-  · exact readCommitment_roots _ _ _
+  · exact readCommitment_roots _ _
 
 /-- **Ring switching** reads no root. -/
 theorem ringSwitch_roots (s : Array EW) : KeepsRoots (ringSwitch s) := by

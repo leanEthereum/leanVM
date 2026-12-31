@@ -11,6 +11,7 @@ public import LeanVM.Protocol.Whir.Sound.FoldRound
 public import LeanVM.Protocol.Whir.Sound.Weights
 public import LeanVM.Protocol.Whir.Sound.Tuple
 import LeanVM.ToMathlib.List
+import LeanVM.Facts.LanesOf
 public import LeanVM.Protocol.Compile.SpecRules.Leaves
 import LeanVM.Protocol.Whir.NovelCode
 public import LeanVM.Protocol.Whir.Sound.Novel
@@ -52,9 +53,9 @@ namespace LeanVM.Protocol.Whir.Sound
 ## The level-0 list and the candidates
 
 The level-0 oracle of the deployed WHIR opening (`verify_whir` level `0`,
-`crates/verifier/src/whir.rs` at leanVM `40f877dc`)
-is the committed word read lane by lane: lane `u` of column `v` is `laneOf W u v`, word `63 − u`
-of leaf `v` (the program's `row.reverse.map ofK`), `laneWord μ R W`.
+`crates/verifier/src/whir.rs`) is the committed word read lane by lane: lane `u` of column `v` is
+`laneOf W u v`, word `u` of leaf `v`, zero past the committed lanes (the program's `lanesOf 0`),
+`laneWord μ R W`.
 
 `Whir.Sound.Candidates` proves the list members `K`-valued: `isInK_of_agree` for codewords and
 `exists_map_of_isInK` for polynomials, so a level-0 list member at a threshold above its degree is
@@ -282,8 +283,8 @@ evaluated at the terminal point. Read as a weighted claim:
   the query batch to the claim, and the matching weights to the glued claims
   (`runW_glue`).
 * `laneO i cs`: the lane oracle of commitment `i`: lane `j` of column `v` is entry `j` of the
-  reversed leaf (level `0`, `row.reverse.map ofK`) or of the leaf regrouped into `E`, three limbs
-  per lane (deeper levels, `extRow`).
+  verifier's lanes of the leaf (`lanesOf`): the leaf's words, zero past them (level `0`), or the
+  leaf regrouped into `E`, three limbs per lane (deeper levels, `extRow`).
 * `foldsA alphas O`: the oracle folded by the level's rounds, lanes `2m` and `2m + 1` becoming
   `(1 + α)·v_2m + α·v_(2m+1)`; `rowsOf_foldsA_concat`: on lanes split at the first variable it is
   `foldQ`, and `foldRow_eq`: the verifier's `foldRow` of an opened row is the folded oracle at the
@@ -379,36 +380,25 @@ theorem glueLevel_eq (s : WhirState) (lam : E) (mu : ℕ) (z : List E) (y : E)
 def wordOf (cs : List (ℕ × ℕ × Word)) (i : ℕ) : Word :=
   (cs[i]?.map fun c ↦ c.2.2).getD fun _ ↦ []
 
-/-- The lanes of a leaf: reversed at level `0`, regrouped into `E` deeper. -/
-def lanesOf (i : ℕ) (row : List K) : List E :=
-  if i = 0 then row.reverse.map ofK else extRow row
-
-/-- **The lane oracle of commitment `i`**: lane `j` of column `v`. -/
+/-- **The lane oracle of commitment `i`**: lane `j` of column `v`. The zero lanes `lanesOf`
+appends at level `0` read as the lanes past the leaf, so the fold it is read at does not matter
+(`getD_lanesOf`). -/
 def laneO (i : ℕ) (cs : List (ℕ × ℕ × Word)) (n : ℕ) : ℕ → Fin n → E :=
-  fun j v ↦ (lanesOf i (wordOf cs i v)).getD j 0
+  fun j v ↦ (lanesOf i EndToEnd.laneBits (wordOf cs i v)).getD j 0
 
-/-- The width of commitment `i`'s leaves for `2^ℓ` lanes: one word per lane at level `0`, three
-deeper. -/
-def wdOf (i ℓ : ℕ) : ℕ := if i = 0 then 2 ^ ℓ else 3 * 2 ^ ℓ
-
-theorem length_extRow (m : ℕ) : ∀ (l : List K), l.length = 3 * m → (extRow l).length = m
-  | c0 :: c1 :: c2 :: rest, h => by
-    rw [extRow, List.length_cons]
-    cases m with
-    | zero => simp at h
-    | succ m => rw [length_extRow m rest (by simp at h; omega)]
-  | [c0, c1], h => by simp at h; omega
-  | [c0], h => by simp at h; omega
-  | [], h => by simp at h; subst h; rfl
+/-- The widths of commitment `i`'s leaves for `2^ℓ` lanes: at most one word per lane at level `0`,
+three per lane deeper. -/
+def WdOK (i ℓ wd : ℕ) : Prop := if i = 0 then wd ≤ 2 ^ ℓ else wd = 3 * 2 ^ ℓ
 
 /-- The lanes of a well-shaped leaf: `2^ℓ` of them. -/
-theorem length_lanesOf {i ℓ : ℕ} (row : List K) (h : row.length = wdOf i ℓ) :
-    (lanesOf i row).length = 2 ^ ℓ := by
-  unfold lanesOf
-  unfold wdOf at h
-  split_ifs at h ⊢ with hi
-  · simp [h]
-  · exact length_extRow _ row h
+theorem length_lanesOf {i ℓ wd : ℕ} (row : List K) (h : row.length = wd) (hwd : WdOK i ℓ wd) :
+    (lanesOf i ℓ row).length = 2 ^ ℓ := by
+  unfold WdOK at hwd
+  split_ifs at hwd with hi
+  · subst hi
+    exact length_lanesOf_zero (by omega)
+  · rw [lanesOf_of_ne_zero hi, length_extRow, h, hwd]
+    omega
 
 /-- The word of a commitment that is present. -/
 theorem wordOf_eq {cs : List (ℕ × ℕ × Word)} {i ht wd : ℕ} {W : Word}
@@ -565,10 +555,10 @@ noncomputable def grindInv (I : CInv) {b : ℕ} (hb : b ≠ 0) (hT : (2 : ENNRea
   Spec.grindPos hb (fun h₀ hI ↦ by simpa using hI) hT
 
 /-- A commitment appends its word. -/
-noncomputable def commitInv (I I' : CInv) (ht wd row : ℕ)
+noncomputable def commitInv (I I' : CInv) (ht wd : ℕ)
     (hI : ∀ cs W, I cs → WellShaped wd W → I' (cs ++ [(ht, wd, W)])) (hT : T ≤ εmax) :
-    Spec (readCommitment ht wd row) (fun h ↦ I (commits h)) (fun _ h ↦ I' (commits h)) εmax 0 T :=
-  Spec.commitP ht wd row (fun h₀ W hI0 hW ↦ by simpa using hI _ W hI0 hW) hT
+    Spec (readCommitment ht wd) (fun h ↦ I (commits h)) (fun _ h ↦ I' (commits h)) εmax 0 T :=
+  Spec.commitP ht wd (fun h₀ W hI0 hW ↦ by simpa using hI _ W hI0 hW) hT
 
 end
 
@@ -782,7 +772,8 @@ end
 
 For a level `i` with code `P` and the next level's code `P'` (`P.κ = P'.ℓ + P'.κ`):
 
-* `ShapeOK i P cs`: commitment `i` has the level's height `κ + R` and leaves of `wdOf i ℓ` words.
+* `ShapeOK i P cs`: commitment `i` has the level's height `κ + R` and leaves of a width
+  `WdOK i ℓ` takes.
 * `cOf P i cs alphas q`: the value the verifier derives from the opened row at `q` (`batched` in
   `whirLevels`): the folded oracle at `x_q` (`batchedOf_eq`).
 * `nextInv_of`: after `λ`, if no member of the next list satisfies the glued claim, the next
@@ -798,16 +789,17 @@ open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 /-- Commitment `i` has the level's shape. -/
 def ShapeOK (i : ℕ) (P : LevelCode) (cs : List (ℕ × ℕ × Word)) : Prop :=
-  ∃ W, cs[i]? = some (P.κ + P.R, wdOf i P.ℓ, W) ∧ ∀ v, (W v).length = wdOf i P.ℓ
+  ∃ wd W, WdOK i P.ℓ wd ∧ cs[i]? = some (P.κ + P.R, wd, W) ∧ ∀ v, (W v).length = wd
 
 /-- The value the verifier derives from the opened row at `q`. -/
 noncomputable def cOf (P : LevelCode) (i : ℕ) (cs : List (ℕ × ℕ × Word)) (alphas : List E)
     (q : ℕ) : E :=
   if h : q < P.n then foldsA alphas (laneO i cs P.n) 0 ⟨q, h⟩ else 0
 
-/-- The verifier's batch of the opened rows (`batched` in `whirLevels`). -/
-def batchedOf (index : ℕ) (alphas queryWeights : List E) (words : List (List K)) : E :=
-  sumE (List.zipWith (fun row queryWeight ↦ queryWeight * foldRow (lanesOf index row) alphas)
+/-- The verifier's batch of the opened rows (`batched` in `whirLevels`), at a level folding `fold`
+variables. -/
+def batchedOf (index fold : ℕ) (alphas queryWeights : List E) (words : List (List K)) : E :=
+  sumE (List.zipWith (fun row queryWeight ↦ queryWeight * foldRow (lanesOf index fold row) alphas)
     words queryWeights)
 
 theorem sumE_eq_sum (l : List E) : sumE l = l.sum := by
@@ -830,20 +822,20 @@ theorem sumE_zipWith_map (F : List K → E) (W : ℕ → List K) :
 /-- **The verifier's batch** is `Σ_k λ^k c'(q_k)` with `c' = cOf`. -/
 theorem batchedOf_eq (P : LevelCode) (i : ℕ) (cs : List (ℕ × ℕ × Word)) (hS : ShapeOK i P cs)
     (alphas : List E) (hr : alphas.length = P.ℓ) (qs : List ℕ) (hq : ∀ q ∈ qs, q < P.n) (lam : E) :
-    batchedOf i alphas (powers lam qs.length) (qs.map (wordOf cs i)) =
+    batchedOf i P.ℓ alphas (powers lam qs.length) (qs.map (wordOf cs i)) =
       ∑ k : Fin qs.length, lam ^ (k : ℕ) * cOf P i cs alphas qs[k] := by
   rw [← sum_zip_powers]
   unfold batchedOf
-  rw [sumE_zipWith_map (fun row ↦ foldRow (lanesOf i row) alphas) (wordOf cs i) qs _
+  rw [sumE_zipWith_map (fun row ↦ foldRow (lanesOf i P.ℓ row) alphas) (wordOf cs i) qs _
     (length_powers _ _)]
   refine congrArg List.sum (List.map_congr_left fun wq hwq ↦ ?_)
   have hlt := hq _ (List.of_mem_zip hwq).2
-  obtain ⟨W, hW, hlen⟩ := hS
-  have hrow : (lanesOf i (wordOf cs i wq.2)).length = 2 ^ alphas.length := by
-    rw [hr]; exact length_lanesOf _ (by rw [wordOf_eq hW]; exact hlen _)
+  obtain ⟨wd, W, hwd, hW, hlen⟩ := hS
+  have hrow : (lanesOf i P.ℓ (wordOf cs i wq.2)).length = 2 ^ alphas.length := by
+    rw [hr]; exact length_lanesOf _ (by rw [wordOf_eq hW]; exact hlen _) hwd
   simp only [cOf, hlt, ↓reduceDIte]
   rw [foldRow_eq alphas _ hrow]
-  rfl
+  exact congrArg (fun f ↦ wq.1 * foldsC alphas f 0) (funext fun j ↦ getD_lanesOf i P.ℓ EndToEnd.laneBits _ j)
 
 /-! ### The next level's predicate -/
 
@@ -995,8 +987,7 @@ open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 continuation `k` given the next level's state. -/
 def midTailC {α : Type} (logN : ℕ) (index : ℕ) (level next : Whir.Level)
     (k : WhirState → VerifierProgram α) (s : WhirState) (alphas : List E) : VerifierProgram α :=
-  readCommitment (levelHeight (logN - s.alphas.length) next) (3 * 2 ^ next.fold)
-      (3 * 2 ^ next.fold) >>= fun _ ↦
+  readCommitment (levelHeight (logN - s.alphas.length) next) (3 * 2 ^ next.fold) >>= fun _ ↦
   sampleChallenges (logN - s.alphas.length) >>= fun z ↦
   readScalar >>= fun y ↦
   grindProofOfWork Whir.queryGrindingBits >>= fun _ ↦
@@ -1004,7 +995,7 @@ def midTailC {α : Type} (logN : ℕ) (index : ℕ) (level next : Whir.Level)
   sampleChallenge >>= fun lam ↦
   queryOpenings index qs >>= fun words ↦
   k (glueLevel s lam (logN - s.alphas.length) z y qs (powers lam qs.length)
-    (batchedOf index alphas (powers lam qs.length) words))
+    (batchedOf index level.fold alphas (powers lam qs.length) words))
 
 /-- The rest of a level with a next one, after its fold rounds. -/
 def midTail (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) (level next : Whir.Level)
@@ -1079,13 +1070,12 @@ theorem mid_commit {logN : ℕ} {next : Whir.Level} (hκ : P.κ = P'.ℓ + P'.κ
   refine ⟨?_, ?_, ?_, by simp [hlen]⟩
   · obtain ⟨h1, h2, h3, h4, h5⟩ := hI
     exact ⟨h1, h2, h3, h4, by rw [laneO_append _ _ hi, roundPred_append hB rounds cs _ hi]; exact h5⟩
-  · obtain ⟨W₀, hW₀, hl⟩ := hS
-    exact ⟨W₀, by rw [List.getElem?_append_left hi]; exact hW₀, hl⟩
-  · refine ⟨W, ?_, fun v ↦ ?_⟩
-    · rw [List.getElem?_append_right (by omega), hlen, Nat.sub_self]
-      simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq]
-      refine ⟨by rw [levelHeight, hmu, hnext.1, hnext.2, hκ]; omega, by simp [wdOf, hnext.1]⟩
-    · rw [hW v]; simp [wdOf, hnext.1]
+  · obtain ⟨wd, W₀, hwd, hW₀, hl⟩ := hS
+    exact ⟨wd, W₀, hwd, by rw [List.getElem?_append_left hi]; exact hW₀, hl⟩
+  · refine ⟨3 * 2 ^ next.fold, W, by simp [WdOK, hnext.1], ?_, hW⟩
+    rw [List.getElem?_append_right (by omega), hlen, Nat.sub_self]
+    simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq]
+    exact ⟨by rw [levelHeight, hmu, hnext.1, hnext.2, hκ]; omega, by simp⟩
 
 end Steps
 
@@ -1193,7 +1183,7 @@ theorem card_mid_lambda_le (hκ : P.κ = P'.ℓ + P'.κ) (gap : P'.n * P'.deg < 
     (cs : List (ℕ × ℕ × Word)) (hI : MidI3 μ ℓ₀ w i P P' pre B hκ s rounds z y qs cs) :
     (univ.filter fun lam ↦ ¬ LevelPre μ ℓ₀ w (i + 1) P' (pre + P.ℓ)
       (nextPred i P P' hκ B rounds) (glueLevel s lam P.κ z y qs (powers lam qs.length)
-        (batchedOf i rounds (powers lam qs.length) (qs.map (wordOf cs i)))) cs).card ≤
+        (batchedOf i P.ℓ rounds (powers lam qs.length) (qs.map (wordOf cs i)))) cs).card ≤
       (qs.length + 1) * P'.listMax := by
   obtain ⟨⟨⟨hR, hS, hS', hlen, hr⟩, hz, hsep⟩, hqs, hQ⟩ := hI
   have hb := fun lam ↦ batchedOf_eq P i cs hS rounds hr qs hqs lam
@@ -1234,7 +1224,7 @@ noncomputable def midTailSpec {α : Type} {Post : α → List Ev → Prop} {εma
   (commitInv (T := eOod P P' + 0)
       (fun cs ↦ (RoundInv μ ℓ₀ w i P pre B s rounds cs ∧ (ShapeOK i P cs ∧ cs.length = i + 1)) ∧
         rounds.length = P.ℓ)
-      (MidI1 μ ℓ₀ w i P P' pre B s rounds) _ _ _ (fun cs W hI hW ↦ by
+      (MidI1 μ ℓ₀ w i P P' pre B s rounds) _ _ (fun cs W hI hW ↦ by
         obtain ⟨h1, h2, h3, h4⟩ := mid_commit (logN := logN) M.hκ hnext s rounds cs hI.1.1 hB
           hI.1.2.1 hI.1.2.2 hmu.1 W hW
         exact ⟨h1, h2, h3, h4, hI.2⟩) (by simpa using M.eO)).bind' fun _ ↦
@@ -1258,7 +1248,7 @@ noncomputable def midTailSpec {α : Type} {Post : α → List Ev → Prop} {εma
       qs.length = level.queries)
     (Post := fun lam h ↦ (LevelPre μ ℓ₀ w (i + 1) P' (pre + P.ℓ)
       (nextPred i P P' M.hκ B rounds) (glueLevel s lam (logN - s.alphas.length) z y qs
-        (powers lam qs.length) (batchedOf i rounds (powers lam qs.length)
+        (powers lam qs.length) (batchedOf i P.ℓ rounds (powers lam qs.length)
           (qs.map (wordOf (commits h) i)))) (commits h)) ∧
       ShapeOK i P (commits h) ∧ ∀ q ∈ qs, q < P.n) (T := 0) (eLam P' level.queries)
     fun h₀ hp ↦ by
@@ -1269,14 +1259,15 @@ noncomputable def midTailSpec {α : Type} {Post : α → List Ev → Prop} {εma
       exact fun h ↦ hlam h hp.1.1.1.2.1 hp.1.2.1).bind' fun lam ↦
   (Spec.queryP (Pre := fun h ↦ (LevelPre μ ℓ₀ w (i + 1) P' (pre + P.ℓ)
       (nextPred i P P' M.hκ B rounds) (glueLevel s lam (logN - s.alphas.length) z y qs
-        (powers lam qs.length) (batchedOf i rounds (powers lam qs.length)
+        (powers lam qs.length) (batchedOf i P.ℓ rounds (powers lam qs.length)
           (qs.map (wordOf (commits h) i)))) (commits h)) ∧
       ShapeOK i P (commits h) ∧ ∀ q ∈ qs, q < P.n)
     (Post := fun words h ↦ LevelPre μ ℓ₀ w (i + 1) P' (pre + P.ℓ)
       (nextPred i P P' M.hκ B rounds) (glueLevel s lam (logN - s.alphas.length) z y qs
-        (powers lam qs.length) (batchedOf i rounds (powers lam qs.length) words))
+        (powers lam qs.length) (batchedOf i level.fold rounds (powers lam qs.length) words))
         (commits h)) (T := 0) i qs fun h₀ rows hp hans ↦ by
-      obtain ⟨hpre, ⟨W, hW, -⟩, hq⟩ := hp
+      rw [hlev.1]
+      obtain ⟨hpre, ⟨wd, W, hwd, hW, hl⟩, hq⟩ := hp
       have hrows : rows = qs.map (wordOf (commits h₀) i) := by
         simp only [answer, hW, Option.map_some, Option.some.injEq] at hans
         rw [← hans, wordOf_eq hW]
@@ -1484,7 +1475,7 @@ def finalTail (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) (level : 
   (sampleQueries (logN - s.alphas.length + level.logInvRate) level.queries >>= fun qs ↦
     queryOpenings index qs >>= fun words ↦
     VerifierProgram.require ((List.zip qs words).all fun (qq, row) ↦
-      foldRow (lanesOf index row) alphas =
+      foldRow (lanesOf index level.fold row) alphas =
         novelEval folded (subspaceAt (logN - s.alphas.length) (K.ofBits qq)))) >>= fun _ ↦
   sumcheck s.claim 3 (List.replicate (logN - s.alphas.length) none) >>= fun r ↦
   VerifierProgram.require (s.glued.foldl
@@ -1500,7 +1491,7 @@ def finalTailG (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) (level :
   (sampleQueries (logN - s.alphas.length + level.logInvRate) level.queries >>= fun qs ↦
     queryOpenings index qs >>= fun words ↦
     VerifierProgram.require ((List.zip qs words).all fun (qq, row) ↦
-      foldRow (lanesOf index row) alphas =
+      foldRow (lanesOf index level.fold row) alphas =
         novelEval folded (subspaceAt (logN - s.alphas.length) (K.ofBits qq)))) >>= fun _ ↦
   sumcheck s.claim 3 (List.replicate (logN - s.alphas.length) none) >>= fun r ↦
   VerifierProgram.require (s.glued.foldl
@@ -1704,7 +1695,7 @@ noncomputable def finalTailSpec {εmax : ENNReal} (level : Whir.Level) (hw : IsM
     (fun cs ↦ TailInv (runW w ℓ₀ s) (res folded) [] (μ - s.alphas.length) s.claim ∨
       FinGood i P B rounds folded cs)
     i (μ - s.alphas.length + level.logInvRate) level.queries _ F.eQ1 fun h₀ hp ↦ by
-      obtain ⟨hfl, ⟨hR, ⟨W, hW, hWl⟩, hlen⟩, hr⟩ := hp
+      obtain ⟨hfl, ⟨hR, ⟨wd, W, hwd, hW, hWl⟩, hlen⟩, hr⟩ := hp
       have hκ := hmu.1
       have hres : (res folded).length = 2 ^ (([] : List E).length + (μ - s.alphas.length)) := by
         simp only [res, hfl, List.length_nil, zero_add]
@@ -1724,7 +1715,7 @@ noncomputable def finalTailSpec {εmax : ENNReal} (level : Whir.Level) (hw : IsM
       obtain ⟨S, hScard, hSq⟩ := final_agree P F.hA C (runW w ℓ₀ s) s.claim folded
         (by rw [hfl, hκ]) hviol
       have hdepth : 1 ≤ P.κ + P.R := by have := P.hR; omega
-      have hW' : (commits h₀)[i]? = some (P.κ + P.R, wdOf i P.ℓ, W) := hW
+      have hW' : (commits h₀)[i]? = some (P.κ + P.R, wd, W) := hW
       rw [hκ, hlev.2]
       refine (escRet_firstQueries_le (fun cs ↦ TailInv (runW w ℓ₀ s) (res folded) [] P.κ s.claim ∨
           FinGood i P B rounds folded cs)
@@ -1744,15 +1735,16 @@ noncomputable def finalTailSpec {εmax : ENNReal} (level : Whir.Level) (hw : IsM
           refine Finset.sum_congr rfl fun u _ ↦ ?_
           simp only [List.nil_append, tailMsg, foldsN, List.foldl_nil, resO, res]
         · have hrow := (List.all_eq_true.mp hch) (q, W q) (mem_zip_map_self W hq)
-          have hlanes : (lanesOf i (W q)).length = 2 ^ rounds.length := by
-            rw [hr]; exact length_lanesOf _ (hWl q)
+          have hlanes : (lanesOf i level.fold (W q)).length = 2 ^ rounds.length := by
+            rw [hr, ← hlev.1]; exact length_lanesOf _ (hWl q) (hlev.1 ▸ hwd)
           simp only [decide_eq_true_eq] at hrow
           rw [foldRow_eq rounds _ hlanes, novelEval_eq P.κ_lt folded (by
             rw [hfl, hκ, pow_succ]; omega)] at hrow
           show (polyOf folded).eval (ofK (K.ofBits q)) = C ⟨q, hqs q hq⟩
           rw [← hrow]
           simp only [C, foldsA, laneO, wordOf_eq hW']
-          rfl
+          exact congrArg (fun f ↦ foldsC rounds f 0)
+            (funext fun j ↦ getD_lanesOf i level.fold EndToEnd.laneBits _ j)
       · rw [eQuery, Nat.cast_pow, Nat.cast_ofNat]
         gcongr
         have : (univ.filter fun j : Fin (2 ^ (P.κ + P.R)) ↦
@@ -1796,8 +1788,8 @@ The verifier's sumcheck runs in the order (lanes, message bits): the first `ℓ�
 the lanes, which are the stack's six high bits, and its weight at a point `p` is
 `w(p[6:] ++ p[:6])` (`runW` of the initial state, the terminal check's rotated point).
 
-* `rowsOf_laneO_zero`: the level-0 lane oracle is the candidates' lane word (`laneWord`, leaf
-  words reversed) with lanes indexed by their bits.
+* `rowsOf_laneO_zero`: the level-0 lane oracle is the candidates' lane word (`laneWord`, the
+  leaf's words, zero past them) with lanes indexed by their bits.
 * `claimSum_encStack`: the running claim of the encoding of a stack `q` is `Σ_j w(j) q_j`: the
   rotation exactly undoes the stack/lane relayout `f(u, x) = q(x, u)`.
 * `exists_candidate_of_tuple`: a member of level 0's list, at its degree `2^κ − 1` and a
@@ -1837,17 +1829,13 @@ theorem sum_split (κ m : ℕ) (f : ℕ → E) :
 
 /-! ### The level-0 oracle -/
 
-theorem getD_map_ofK (l : List K) (j : ℕ) : (l.map ofK).getD j 0 = ofK (l.getD j 0) := by
-  simp only [List.getD_eq_getElem?_getD, List.getElem?_map]
-  cases l[j]? <;> simp
-
 /-- **The level-0 lane oracle** is the candidates' lane word. -/
 theorem rowsOf_laneO_zero (μ R : ℕ) (cs : List (ℕ × ℕ × Word)) :
     rowsOf laneBits (laneO 0 cs (2 ^ (μ - laneBits + R))) =
       fun u ↦ laneWord μ R (wordOf cs 0) (bitsEquiv laneBits u) := by
   funext u v
-  simp only [rowsOf, laneO, lanesOf, ↓reduceIte]
-  rw [getD_map_ofK]
+  simp only [rowsOf, laneO]
+  rw [getD_lanesOf_zero]
   simp [laneWord, laneOf, bitsEquiv_val]
 
 /-- **The running claim of a stack's encoding** is the stack claim: the verifier's rotated
@@ -2292,10 +2280,11 @@ theorem batch_iff {J N : ℕ} (A : Fin J → Fin N → E) (g : Fin N → E) (c :
 /-- The batching challenge's escape: `(J − 1)·L₀ / |E|`. -/
 noncomputable def eBatch (J L₀ : ℕ) : ENNReal := (((J - 1) * L₀ : ℕ) : ENNReal) / Fintype.card E
 
-/-- The level-0 commitment is the history's only one: `2^(μ−6+R)` leaves of `2^6` words. -/
+/-- The level-0 commitment is the history's only one: `2^(μ−6+R)` leaves of at most `2^6`
+words. -/
 def ShapeOK₀ (μ R : ℕ) (cs : List (ℕ × ℕ × Word)) : Prop :=
-  cs.length = 1 ∧ ∃ W, cs[0]? = some (μ - laneBits + R, 2 ^ laneBits, W) ∧
-    WellShaped (2 ^ laneBits) W
+  cs.length = 1 ∧ ∃ lanes W, lanes ≤ 2 ^ laneBits ∧ cs[0]? = some (μ - laneBits + R, lanes, W) ∧
+    WellShaped lanes W
 
 /-- The opening's pooled relation, relativised to the bad stacks `Bad`: the level-0 commitment has
 the right shape and every bad candidate at the threshold `A₀` violates at least one of the
@@ -2327,10 +2316,8 @@ theorem verifyStackedOpeningG_unit (stackLog logInvRate : ℕ) (claims : List St
 theorem shapeOK_of_shapeOK₀ {μ R : ℕ} {P₀ : LevelCode} (hκ₀ : P₀.κ = μ - laneBits)
     (hR₀ : P₀.R = R) (hℓ : P₀.ℓ = laneBits) {cs : List (ℕ × ℕ × Word)} (h : ShapeOK₀ μ R cs) :
     ShapeOK 0 P₀ cs := by
-  obtain ⟨-, W, hW, hWs⟩ := h
-  refine ⟨W, by rw [hW, hκ₀, hR₀, wdOf, hℓ]; rfl, fun v ↦ ?_⟩
-  rw [hWs v, wdOf, hℓ]
-  rfl
+  obtain ⟨-, lanes, W, hl, hW, hWs⟩ := h
+  exact ⟨lanes, W, by simpa [WdOK, hℓ] using hl, by rw [hW, hκ₀, hR₀], hWs⟩
 
 /-- The batched weight of multiaffine claims is multiaffine. -/
 theorem isMultiaffine_batched {μ : ℕ} (claims : List StackClaim)

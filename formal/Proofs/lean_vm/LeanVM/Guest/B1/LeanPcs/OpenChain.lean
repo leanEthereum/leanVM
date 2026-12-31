@@ -278,10 +278,10 @@ theorem LevelsRun.opens {rd : Reader} {n : ℕ} {chain pt : E} {ph : ℕ → Lis
     (h : LevelsRun rd n chain pt ph i m S st ds S' st') (hm : m + 1 = levelCount n)
     {fd : FinalData} {claim residual : E}
     (hfin : FinalRuns rd n m (levelPt pt m) S' st' fd claim residual) :
-    ∀ (ws : WhirState) (roots : List (Digest320 × ℕ × ℕ × ℕ)),
+    ∀ (ws : WhirState) (roots : List (Digest320 × ℕ × ℕ)),
       ws.alphas.length + levelFold i + levelVars n i = n → roots.length = i + 1 →
       roots[i]? = some (levelRoot n i st.root) →
-      ∃ (opened : WhirEnd) (s' : Fs) (roots' : List (Digest320 × ℕ × ℕ × ℕ)),
+      ∃ (opened : WhirEnd) (s' : Fs) (roots' : List (Digest320 × ℕ × ℕ)),
         RunsWith (whirLevelsOpen n (levelFold 0) i ((levelsOf n).drop i) ws) ⟨S, []⟩
           (ds.flatMap (·.xs) ++ fd.xs) (ds.map (·.phase) ++ [fd.phase]) roots opened s' roots' ∧
         opened.residual = residual ∧

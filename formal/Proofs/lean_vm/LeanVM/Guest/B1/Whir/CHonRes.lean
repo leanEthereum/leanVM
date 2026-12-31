@@ -88,7 +88,7 @@ theorem finRes_eq (hHS : HonStatic h.c) (hF : FinStatic h.c h.G h.T h.recs)
     · rw [show osIxQposA = 8 from rfl, h.own_word hj8 hl1, ownW_qry, h.qry_pos hHS (by omega) hQ, hr, hR.qs k hk']
       rfl
     · rw [show osIxQposA = 8 from rfl, h.own_word hj8 hl2, ownW_qry, h.qry_fold hHS (by omega) hQ, hr, LvAt.osRec_fold _ _ (by rw [hR.ql]; exact hk'),
-        hR.ix, ← lanesOf_base]
+        hR.ix, hR.fold, ← lanesOf_baseIndex]
       rfl
   -- the chains
   have eP : resP (finLv h.c l) (finD h.c h.G h.T h.recs l) =

@@ -59,7 +59,7 @@ theorem queriesLq_sub {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < le
     (hmarks : (queriesE + qMark,
       (List.range openings.length).map fun s ↦ gen ^ placeOf openings s) ∈ Lin)
     (hfolds : (queriesE + qFold,
-      openings.map fun o ↦ foldRow (lanesOf (levelBase i) o.leaf) alphas) ∈ Lin)
+      openings.map fun o ↦ rowFold (levelBase i) alphas o.leaf) ∈ Lin)
     (hw : ∀ s < levelQueries n i, (winsE s, levelWinsW n i (pos s)) ∈ Lin) :
     ∀ e ∈ queriesLq i (levelWindows n i) (levelCapDepth n i) openings alphas sqE queriesE winsE,
       e ∈ Lin := by

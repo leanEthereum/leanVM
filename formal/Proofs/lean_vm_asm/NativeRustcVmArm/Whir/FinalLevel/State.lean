@@ -32,12 +32,12 @@ theorem Base.saved {m0 st st' : MachineData} (h : Base m0 st) (hf : FFr m0 st')
 
 structure Live (m0 st : MachineData) (folded : Array EW) : Prop extends Base m0 st where
   size : folded.size = 2 ^ mu m0
-  fold : NativeRustcVm.EWsAt st.dmem (loc m0 32) folded.toList
+  fold : NativeRustcVm.EWsAt st.dmem (loc m0 24) folded.toList
 
 theorem Live.saved {m0 st st' : MachineData} {folded : Array EW}
     (h : Live m0 st folded) (hf : FFr m0 st')
     (hk : ∀ r ∈ baseRegs, st'.regs.getXReg r = st.regs.getXReg r)
-    (hs : NativeRustcVm.Layout.Same st.dmem st'.dmem (loc m0 32) 768)
+    (hs : NativeRustcVm.Layout.Same st.dmem st'.dmem (loc m0 24) 768)
     (hle : 2 ^ mu m0 ≤ 32) : Live m0 st' folded :=
   ⟨h.toBase.saved hf hk, h.size, NativeRustcVm.Layout.BytesAt.of_same h.fold hs (by
     rw [NativeRustcVm.length_ewsBytes, Array.length_toList, h.size]; omega)⟩

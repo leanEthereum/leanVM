@@ -32,7 +32,7 @@ namespace LeanVM.Guest.B1.LeanPcs
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (Bytes VerifierProgram Sponge dsObserve challengeOf)
-open LeanVM.Guest.B1.Whir (levelNext levelLast levelBatched specLanes WhirEnd oodPt oodQ
+open LeanVM.Guest.B1.Whir (levelNext levelLast levelBatched WhirEnd oodPt oodQ
   sqPositions sqSample sqCount sampleQueries_runG squeezeN_mk zip_all_get runTc runTc_ret_inv
   runTc_readE runTc_readScalars runTc_sampleE_none runTc_sampleChallenges runTc_grindPoW
   runTc_eq_runT runTc_runT runT_of_runsFromG)
@@ -59,7 +59,7 @@ theorem runLeanPcs_bind_some {α β : Type} {p : VerifierProgram α} {f : α →
 the carried sponge, and the rest ran from a sponge carrying what it left. -/
 private theorem runLeanPcs_so_bind {α β : Type} {p : VerifierProgram α} (hp : SpongeOnly p)
     {f : α → VerifierProgram β} {F : Fs} {g : Option E} {sp : Sponge} (hs : TCar F g sp)
-    {xs : List E} {os : List (List LeanPcs.Opening)} {R : List (Digest320 × ℕ × ℕ × ℕ)}
+    {xs : List E} {os : List (List LeanPcs.Opening)} {R : List (Digest320 × ℕ × ℕ)}
     {r : β × LeanPcs.TypedState} (h : runLeanPcs (p.bind f) ⟨sp, xs, os, R⟩ = some r) :
     ∃ a st1 sp1, runTc p ⟨F, g, xs, [], []⟩ = some (a, st1) ∧ TCar st1.sponge st1.ground sp1 ∧
       runLeanPcs (f a) ⟨sp1, st1.stream, os, R⟩ = some r := by
@@ -80,32 +80,32 @@ private theorem runTc_bind_ret {α : Type} {p : VerifierProgram α} {st : TSt} {
   rwa [VerifierProgram.bind_ret]
 
 /-- leanPCS's commitment on two words, as `lean_pcs_grind`. -/
-private theorem lean_pcs_commit {α : Type} (hh ww rr : ℕ) (k : VerifierProgram α) (st : KeccakState)
+private theorem lean_pcs_commit {α : Type} (hh ww : ℕ) (k : VerifierProgram α) (st : KeccakState)
     (p : List (E × ℕ)) (x0 x1 : E) (rest : List E) (os : List (List LeanPcs.Opening))
-    (R : List (Digest320 × ℕ × ℕ × ℕ)) :
-    runLeanPcs (.commit hh ww rr k) ⟨⟨st, p, none⟩, x0 :: x1 :: rest, os, R⟩ =
+    (R : List (Digest320 × ℕ × ℕ)) :
+    runLeanPcs (.commit hh ww k) ⟨⟨st, p, none⟩, x0 :: x1 :: rest, os, R⟩ =
       if x1.c2 = 0 then
         runLeanPcs k ⟨Id.run (Compile.absorb (m := Id) keccakF1600
           (Id.run (Compile.absorb (m := Id) keccakF1600 ⟨st, p, none⟩ x0 dsObserve)) x1 dsObserve),
-          rest, os, R ++ [(rootOfScalars (x0, x1), hh, ww, rr)]⟩
+          rest, os, R ++ [(rootOfScalars (x0, x1), hh, ww)]⟩
       else none := rfl
 
 /-- **A commitment, backwards**: its root's two scalars read, the last word of the second zero,
 both absorbed, the root appended. -/
-private theorem runLeanPcs_commit_bind {α : Type} {hh ww rr : ℕ} {f : Unit → VerifierProgram α}
+private theorem runLeanPcs_commit_bind {α : Type} {hh ww : ℕ} {f : Unit → VerifierProgram α}
     {F : Fs} {sp : Sponge} (hs : F.Carries sp) {xs : List E} {os : List (List LeanPcs.Opening)}
-    {R : List (Digest320 × ℕ × ℕ × ℕ)} {r : α × LeanPcs.TypedState}
-    (h : runLeanPcs ((VerifierProgram.readCommitment hh ww rr).bind f) ⟨sp, xs, os, R⟩ = some r) :
+    {R : List (Digest320 × ℕ × ℕ)} {r : α × LeanPcs.TypedState}
+    (h : runLeanPcs ((VerifierProgram.readCommitment hh ww).bind f) ⟨sp, xs, os, R⟩ = some r) :
     ∃ x0 x1 xs' sp', xs = x0 :: x1 :: xs' ∧ x1.c2 = 0 ∧
       ((F.absorb x0 dsObserve).absorb x1 dsObserve).Carries sp' ∧
-      runLeanPcs (f ()) ⟨sp', xs', os, R ++ [(rootOfScalars (x0, x1), hh, ww, rr)]⟩ = some r := by
+      runLeanPcs (f ()) ⟨sp', xs', os, R ++ [(rootOfScalars (x0, x1), hh, ww)]⟩ = some r := by
   obtain ⟨st, p, g⟩ := sp
   have hg : g = none := hs.2.2
   subst hg
   rcases xs with _ | ⟨x0, _ | ⟨x1, xs'⟩⟩
   · exact absurd (show (none : Option (α × LeanPcs.TypedState)) = some r from h) (by simp)
   · exact absurd (show (none : Option (α × LeanPcs.TypedState)) = some r from h) (by simp)
-  · have h' : runLeanPcs (.commit hh ww rr (f ())) ⟨⟨st, p, none⟩, x0 :: x1 :: xs', os, R⟩ = some r := h
+  · have h' : runLeanPcs (.commit hh ww (f ())) ⟨⟨st, p, none⟩, x0 :: x1 :: xs', os, R⟩ = some r := h
     rw [lean_pcs_commit] at h'
     by_cases h1 : x1.c2 = 0
     · rw [ite_eq_left h1] at h'
@@ -115,11 +115,11 @@ private theorem runLeanPcs_commit_bind {α : Type} {hh ww rr : ℕ} {f : Unit �
       exact absurd h' (by simp)
 
 /-- An accepted phase: one opening a position, its leaves the rows. -/
-private theorem openPhase_inv {root : Digest320} {height width row : ℕ} {ps : List ℕ}
+private theorem openPhase_inv {root : Digest320} {height width : ℕ} {ps : List ℕ}
     {phase : List LeanPcs.Opening} {rows : List (List K)}
-    (h : LeanPcs.openPhaseWithHash (m := Id) treeHash root height width row ps phase = some rows) :
+    (h : LeanPcs.openPhaseWithHash (m := Id) treeHash root height width ps phase = some rows) :
     phase.length = ps.length ∧ rows = phase.map (·.leaf) := by
-  have h' : Id.run (LeanPcs.openPhaseWithHash (m := Id) treeHash root height width row ps phase) =
+  have h' : Id.run (LeanPcs.openPhaseWithHash (m := Id) treeHash root height width ps phase) =
       some rows := h
   refine ⟨by rw [← (LeanPcs.openPhase_some treeHash h').2.1, List.length_map], ?_⟩
   unfold LeanPcs.openPhaseWithHash at h
@@ -133,19 +133,19 @@ private theorem openPhase_inv {root : Digest320} {height width row : ℕ} {ps : 
 at the positions, its leaves returned. -/
 private theorem runLeanPcs_query_bind {α : Type} {i : ℕ} {ps : List ℕ}
     {f : List (List K) → VerifierProgram α} {sp : Sponge} {xs : List E}
-    {os : List (List LeanPcs.Opening)} {R : List (Digest320 × ℕ × ℕ × ℕ)}
+    {os : List (List LeanPcs.Opening)} {R : List (Digest320 × ℕ × ℕ)}
     {r : α × LeanPcs.TypedState}
     (h : runLeanPcs ((VerifierProgram.queryOpenings i ps).bind f) ⟨sp, xs, os, R⟩ = some r) :
-    ∃ root height width row phase rest, R[i]? = some (root, height, width, row) ∧
+    ∃ root height width phase rest, R[i]? = some (root, height, width) ∧
       os = phase :: rest ∧ phase.length = ps.length ∧
-      LeanPcs.openPhaseWithHash (m := Id) treeHash root height width row ps phase =
+      LeanPcs.openPhaseWithHash (m := Id) treeHash root height width ps phase =
         some (phase.map (·.leaf)) ∧
       runLeanPcs (f (phase.map (·.leaf))) ⟨sp, xs, rest, R⟩ = some r := by
-  obtain ⟨root, height, width, row, phase, rest, rows, hr, ho, hopen, hk⟩ :=
+  obtain ⟨root, height, width, phase, rest, rows, hr, ho, hopen, hk⟩ :=
     (LeanPcs.runTyped_query_eq_some_iff _ _ i ps f ⟨sp, xs, os, R⟩ r).mp h
   obtain ⟨hl, hrows⟩ := openPhase_inv hopen
   subst hrows
-  exact ⟨root, height, width, row, phase, rest, hr, ho, hl, hopen, hk⟩
+  exact ⟨root, height, width, phase, rest, hr, ho, hl, hopen, hk⟩
 
 /-- A `require`, backwards: its condition, and the rest runs. -/
 private theorem runLeanPcs_require_bind {α : Type} {c : Prop} [Decidable c]
@@ -166,19 +166,19 @@ private theorem runLeanPcs_require_bind {α : Type} {c : Prop} [Decidable c]
 `x0, x1, y0, nn` and one phase, with `levelNext_runs`' conditions. -/
 theorem levelNext_inv {logN index : ℕ} {level next : Whir.Level} {s : WhirState}
     {alphas : List E} {F : Fs} {sp : Sponge} (hs : F.Carries sp) {xs : List E}
-    {os : List (List LeanPcs.Opening)} {R : List (Digest320 × ℕ × ℕ × ℕ)}
+    {os : List (List LeanPcs.Opening)} {R : List (Digest320 × ℕ × ℕ)}
     (hR : index < R.length)
     (hP : 1 ≤ 192 / (logN - s.alphas.length + level.logInvRate)) (hQ : 0 < level.queries)
     {a : WhirState} {st' : LeanPcs.TypedState}
     (h : runLeanPcs (levelNext logN index level next s alphas) ⟨sp, xs, os, R⟩ = some (a, st')) :
-    ∃ root height width row x0 x1 y0 nn qs phase xs' orest,
-      R[index]? = some (root, height, width, row) ∧ x1.c2 = 0 ∧
+    ∃ root height width x0 x1 y0 nn qs phase xs' orest,
+      R[index]? = some (root, height, width) ∧ x1.c2 = 0 ∧
       ((oodPt F x0 x1 (logN - s.alphas.length)).2.absorb y0 dsObserve).GrindOk
         Whir.queryGrindingBits nn ∧
       qs = sqPositions (logN - s.alphas.length + level.logInvRate)
         (sqSample (challengeOf (oodQ F x0 x1 (logN - s.alphas.length) y0 nn))
           (oodQ F x0 x1 (logN - s.alphas.length) y0 nn)) level.queries ∧
-      LeanPcs.openPhaseWithHash (m := Id) treeHash root height width row qs phase =
+      LeanPcs.openPhaseWithHash (m := Id) treeHash root height width qs phase =
         some (phase.map (·.leaf)) ∧
       xs = [x0, x1, y0, nn] ++ xs' ∧ os = phase :: orest := by
   unfold levelNext at h
@@ -220,9 +220,9 @@ theorem levelNext_inv {logN index : ℕ} {level next : Whir.Level} {s : WhirStat
   obtain ⟨-, e6b⟩ := Prod.mk.inj (runTc_ret_inv (runTc_sampleE_none (runTc_bind_ret h6) rfl))
   subst t6
   simp only at g6
-  obtain ⟨root, height, width, row, phase, orest, hroot, hos, -, hopen, -⟩ := runLeanPcs_query_bind g6
+  obtain ⟨root, height, width, phase, orest, hroot, hos, -, hopen, -⟩ := runLeanPcs_query_bind g6
   rw [List.getElem?_append_left hR] at hroot
-  exact ⟨root, height, width, row, x0, x1, y0, nn, qs, phase, xs3, orest, hroot, htop, hok, hqs,
+  exact ⟨root, height, width, x0, x1, y0, nn, qs, phase, xs3, orest, hroot, htop, hok, hqs,
     hopen, rfl, hos⟩
 
 /-- **The final level after its folds, backwards**: an accepted run of `Whir.levelLast` from a
@@ -230,12 +230,12 @@ sponge carried as `F` read the final polynomial, the query nonce, one phase and 
 rounds' words, with `levelLast_runs`' conditions. -/
 theorem levelLast_inv {logN laneFolds index : ℕ} {level : Whir.Level} {s : WhirState}
     {alphas : List E} {F : Fs} {sp : Sponge} (hs : F.Carries sp) {xs : List E}
-    {os : List (List LeanPcs.Opening)} {R : List (Digest320 × ℕ × ℕ × ℕ)}
+    {os : List (List LeanPcs.Opening)} {R : List (Digest320 × ℕ × ℕ)}
     (hP : 1 ≤ 192 / (logN - s.alphas.length + level.logInvRate)) (hQ : 0 < level.queries)
     {a : WhirEnd} {st' : LeanPcs.TypedState}
     (h : runLeanPcs (levelLast logN laneFolds index level s alphas) ⟨sp, xs, os, R⟩ = some (a, st')) :
-    ∃ root height width row fold nn qs F3 phase crounds tail claim' S' xs' orest,
-      R[index]? = some (root, height, width, row) ∧
+    ∃ root height width fold nn qs F3 phase crounds tail claim' S' xs' orest,
+      R[index]? = some (root, height, width) ∧
       fold.length = 2 ^ (logN - s.alphas.length) ∧
       (F.absorbAll fold dsObserve).GrindOk Whir.queryGrindingBits nn ∧
       qs = sqPositions (logN - s.alphas.length + level.logInvRate)
@@ -244,10 +244,10 @@ theorem levelLast_inv {logN laneFolds index : ℕ} {level : Whir.Level} {s : Whi
       F3 = ((⟨(F.absorbAll fold dsObserve).nonceState nn, []⟩ : Fs).squeezeN
         (sqCount (192 / (logN - s.alphas.length + level.logInvRate)) level.queries - 1)).2 ∧
       phase.length = qs.length ∧
-      LeanPcs.openPhaseWithHash (m := Id) treeHash root height width row qs phase =
+      LeanPcs.openPhaseWithHash (m := Id) treeHash root height width qs phase =
         some (phase.map (·.leaf)) ∧
       (∀ k (_ : k < qs.length) (ho : k < phase.length),
-        foldRow (specLanes index phase[k].leaf) alphas =
+        foldRow (lanesOf index level.fold phase[k].leaf) alphas =
           novelEval fold (subspaceAt (logN - s.alphas.length) (K.ofBits qs[k]))) ∧
       crounds.length = logN - s.alphas.length ∧
       foldRun 0 crounds F3.state s.claim = some (tail, claim', S') ∧
@@ -279,11 +279,11 @@ theorem levelLast_inv {logN laneFolds index : ℕ} {level : Whir.Level} {s : Whi
   obtain ⟨hqs, e3b⟩ := Prod.mk.inj (Option.some.inj ((runTc_runT _ _ _ h3).symm.trans hfq))
   subst t3
   simp only at hc3 g3
-  obtain ⟨root, height, width, row, phase, orest, hroot, hos, hpl, hopen, g4⟩ :=
+  obtain ⟨root, height, width, phase, orest, hroot, hos, hpl, hopen, g4⟩ :=
     runLeanPcs_query_bind g3
   obtain ⟨hreq0, g5⟩ := runLeanPcs_require_bind g4
   have hreq : ∀ k (_ : k < qs.length) (ho : k < phase.length),
-      foldRow (specLanes index phase[k].leaf) alphas =
+      foldRow (lanesOf index level.fold phase[k].leaf) alphas =
         novelEval fold (subspaceAt (logN - s.alphas.length) (K.ofBits qs[k])) := by
     intro k hk ho
     have hr := zip_all_get hreq0 k hk (by rw [List.length_map]; exact ho)
@@ -297,7 +297,7 @@ theorem levelLast_inv {logN laneFolds index : ℕ} {level : Whir.Level} {s : Whi
     ⟨hc3.1.trans hsim.1,
       (hc3.2.1.trans hsim.2).trans (congrArg Fs.pend (squeezeN_mk _ _)), hc3.2.2⟩
   obtain ⟨crounds, xs', ⟨tail, claim', S'⟩, hcl, hx3, hclose, -, -, -⟩ := foldRun_of_runLeanPcs hc h6
-  exact ⟨root, height, width, row, fold, nn, qs, _, phase, crounds, tail, claim', S', xs', orest,
+  exact ⟨root, height, width, fold, nn, qs, _, phase, crounds, tail, claim', S', xs', orest,
     hroot, hfl, hok, hqs, rfl, hpl, hopen, hreq, hcl, hclose, by rw [hx3]; simp, hos⟩
 
 /-! ## The levels, backwards -/
@@ -307,15 +307,15 @@ guest carries as `⟨S, []⟩`, against a commitment already read, read words an
 `levelStep_runs`' conditions at the Spec's claim, and returned what it returns. -/
 theorem levelStep_inv {logN index : ℕ} {level : Level} {next : Whir.Level} {ws : WhirState}
     {S : KeccakState} {sp : Sponge} (hs : (⟨S, []⟩ : Fs).Carries sp) {xs : List E}
-    {os : List (List LeanPcs.Opening)} {R : List (Digest320 × ℕ × ℕ × ℕ)}
+    {os : List (List LeanPcs.Opening)} {R : List (Digest320 × ℕ × ℕ)}
     (hR : index < R.length)
     (hP : 1 ≤ 192 / (logN - (ws.alphas.length + level.whir.fold) + level.whir.logInvRate))
     (hQ : 0 < level.whir.queries) {a : WhirState} {st' : LeanPcs.TypedState}
     (h : runLeanPcs (levelStep logN index level next ws) ⟨sp, xs, os, R⟩ = some (a, st')) :
-    ∃ rounds as claim' S' root height width row x0 x1 y0 nn mu qs F3 phase xs' orest,
+    ∃ rounds as claim' S' root height width x0 x1 y0 nn mu qs F3 phase xs' orest,
       rounds.length = level.whir.fold ∧
       foldRun level.foldGrindingBits rounds S ws.claim = some (as, claim', S') ∧
-      R[index]? = some (root, height, width, row) ∧ x1.c2 = 0 ∧
+      R[index]? = some (root, height, width) ∧ x1.c2 = 0 ∧
       mu = logN - (ws.alphas ++ as).length ∧
       ((oodPt ⟨S', []⟩ x0 x1 mu).2.absorb y0 dsObserve).GrindOk Whir.queryGrindingBits nn ∧
       qs = sqPositions (mu + level.whir.logInvRate)
@@ -323,16 +323,16 @@ theorem levelStep_inv {logN index : ℕ} {level : Level} {next : Whir.Level} {ws
         level.whir.queries ∧
       F3 = ((⟨oodQ ⟨S', []⟩ x0 x1 mu y0 nn, []⟩ : Fs).squeezeN
         (sqCount (192 / (mu + level.whir.logInvRate)) level.whir.queries - 1)).2 ∧
-      LeanPcs.openPhaseWithHash (m := Id) treeHash root height width row qs phase =
+      LeanPcs.openPhaseWithHash (m := Id) treeHash root height width qs phase =
         some (phase.map (·.leaf)) ∧
       xs = foldWords level.foldGrindingBits rounds ++ [x0, x1, y0, nn] ++ xs' ∧
       os = phase :: orest ∧
       a = glueLevel { ws with claim := claim', alphas := ws.alphas ++ as }
         F3.squeeze.1 mu (oodPt ⟨S', []⟩ x0 x1 mu).1 y0 qs (powers F3.squeeze.1 qs.length)
-        (levelBatched index as (phase.map (·.leaf)) F3.squeeze.1 qs.length) ∧
+        (levelBatched index level.whir.fold as (phase.map (·.leaf)) F3.squeeze.1 qs.length) ∧
       F3.squeeze.2.Carries st'.sponge ∧
       st' = ⟨st'.sponge, xs', orest, R ++ [(rootOfScalars (x0, x1),
-        (levelHeight mu next, 3 * 2 ^ next.fold, 3 * 2 ^ next.fold))]⟩ := by
+        (levelHeight mu next, 3 * 2 ^ next.fold))]⟩ := by
   have h0 := h
   rw [levelStep_eq] at h
   obtain ⟨r, st1, hA, hB⟩ := runLeanPcs_bind_some h
@@ -344,7 +344,7 @@ theorem levelStep_inv {logN index : ℕ} {level : Level} {next : Whir.Level} {ws
   have hP' : 1 ≤ 192 / (logN - (ws.alphas ++ as).length + level.whir.logInvRate) := by
     rw [List.length_append, show as.length = level.whir.fold from (length_foldRun hfold).trans hrl]
     exact hP
-  obtain ⟨root, height, width, row, x0, x1, y0, nn, qs, phase, xs', orest, hroot, hx1, hok, hqs,
+  obtain ⟨root, height, width, x0, x1, y0, nn, qs, phase, xs', orest, hroot, hx1, hok, hqs,
     hopen, hx, hos⟩ := levelNext_inv (level := level.whir)
       (s := { ws with claim := claim', alphas := ws.alphas ++ as }) hcar1 hR hP' hQ hB
   have hxs : xs = foldWords level.foldGrindingBits rounds ++ [x0, x1, y0, nn] ++ xs' := by
@@ -360,7 +360,7 @@ theorem levelStep_inv {logN index : ℕ} {level : Level} {next : Whir.Level} {ws
   obtain ⟨ea, est⟩ := Prod.mk.inj (Option.some.inj (h0.symm.trans hrun))
   subst a
   subst st'
-  exact ⟨rounds, as, claim', S', root, height, width, row, x0, x1, y0, nn, _, qs, _, phase, xs',
+  exact ⟨rounds, as, claim', S', root, height, width, x0, x1, y0, nn, _, qs, _, phase, xs',
     orest, hrl, hfold, hroot, hx1, rfl, hok, hqs, rfl, hopen, rfl, rfl, rfl, hsp', rfl⟩
 
 /-- **The final level, backwards**: an accepted run of `finalStep` from a sponge the guest carries
@@ -368,15 +368,15 @@ as `⟨S, []⟩` read words and one phase that meet `finalStep_runs`' conditions
 and returned what it returns. -/
 theorem finalStep_inv {logN laneFolds index : ℕ} {level : Level} {ws : WhirState}
     {S : KeccakState} {sp : Sponge} (hs : (⟨S, []⟩ : Fs).Carries sp) {xs : List E}
-    {os : List (List LeanPcs.Opening)} {R : List (Digest320 × ℕ × ℕ × ℕ)}
+    {os : List (List LeanPcs.Opening)} {R : List (Digest320 × ℕ × ℕ)}
     (hP : 1 ≤ 192 / (logN - (ws.alphas.length + level.whir.fold) + level.whir.logInvRate))
     (hQ : 0 < level.whir.queries) {e : WhirEnd} {st' : LeanPcs.TypedState}
     (h : runLeanPcs (finalStep logN laneFolds index level ws) ⟨sp, xs, os, R⟩ = some (e, st')) :
-    ∃ rounds as claim1 S1 root height width row mu fold nn qs F3 phase crounds tail claimF S2 xs'
+    ∃ rounds as claim1 S1 root height width mu fold nn qs F3 phase crounds tail claimF S2 xs'
         orest,
       rounds.length = level.whir.fold ∧
       foldRun level.foldGrindingBits rounds S ws.claim = some (as, claim1, S1) ∧
-      R[index]? = some (root, height, width, row) ∧
+      R[index]? = some (root, height, width) ∧
       mu = logN - (ws.alphas ++ as).length ∧ fold.length = 2 ^ mu ∧
       ((⟨S1, []⟩ : Fs).absorbAll fold dsObserve).GrindOk Whir.queryGrindingBits nn ∧
       qs = sqPositions (mu + level.whir.logInvRate)
@@ -385,10 +385,10 @@ theorem finalStep_inv {logN laneFolds index : ℕ} {level : Level} {ws : WhirSta
       F3 = ((⟨((⟨S1, []⟩ : Fs).absorbAll fold dsObserve).nonceState nn, []⟩ : Fs).squeezeN
         (sqCount (192 / (mu + level.whir.logInvRate)) level.whir.queries - 1)).2 ∧
       phase.length = qs.length ∧
-      LeanPcs.openPhaseWithHash (m := Id) treeHash root height width row qs phase =
+      LeanPcs.openPhaseWithHash (m := Id) treeHash root height width qs phase =
         some (phase.map (·.leaf)) ∧
       (∀ k (_ : k < qs.length) (ho : k < phase.length),
-        foldRow (specLanes index phase[k].leaf) as =
+        foldRow (lanesOf index level.whir.fold phase[k].leaf) as =
           novelEval fold (subspaceAt mu (K.ofBits qs[k]))) ∧
       crounds.length = mu ∧
       foldRun 0 crounds F3.state claim1 = some (tail, claimF, S2) ∧
@@ -412,7 +412,7 @@ theorem finalStep_inv {logN laneFolds index : ℕ} {level : Level} {ws : WhirSta
   have hP' : 1 ≤ 192 / (logN - (ws.alphas ++ as).length + level.whir.logInvRate) := by
     rw [List.length_append, show as.length = level.whir.fold from (length_foldRun hfold).trans hrl]
     exact hP
-  obtain ⟨root, height, width, row, fold, nn, qs, F3, phase, crounds, tail, claimF, S2, xs', orest,
+  obtain ⟨root, height, width, fold, nn, qs, F3, phase, crounds, tail, claimF, S2, xs', orest,
     hroot, hfl, hok, hqs, hF3, hpl, hopen, hreq, hcl, hclose, hx, hos⟩ :=
     levelLast_inv (level := level.whir)
       (s := { ws with claim := claim1, alphas := ws.alphas ++ as }) hcar1 hP' hQ hC
@@ -431,7 +431,7 @@ theorem finalStep_inv {logN laneFolds index : ℕ} {level : Level} {ws : WhirSta
   obtain ⟨ee, est⟩ := Prod.mk.inj (Option.some.inj (h0.symm.trans hrun))
   subst e
   subst st'
-  exact ⟨rounds, as, claim1, S1, root, height, width, row, _, fold, nn, qs, F3, phase, crounds,
+  exact ⟨rounds, as, claim1, S1, root, height, width, _, fold, nn, qs, F3, phase, crounds,
     tail, claimF, S2, xs', orest, hrl, hfold, hroot, rfl, hfl, hok, hqs, hF3, hpl, hopen, hreq,
     hcl, hclose, rfl, rfl, rfl, hsp', rfl⟩
 

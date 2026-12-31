@@ -24,7 +24,7 @@ message, or a check between two messages where the phase had no pure steps, chan
 statement.
 
 * step 1, `readAnnouncedSizes`: `readScalars`, then `sizesOf` (`readAnnouncedSizes_eq`, `SizesSpec`);
-* step 2, `commitStack`: `commitShapeOf`, then the root (`commitStack_eq`); `readOod`: the point,
+* step 2, `commitStack`: `commitHeightOf`, then the root (`commitStack_eq`); `readOod`: the point,
   the value, then `oodOf` (`readOod_eq`);
 * step 5, `publicInputPhase`: the challenge, then `publicClaimsOf` (`publicInputPhase_eq`);
 * step 7, `ringSwitch`: the challenges, then `ringOf` (`ringSwitch_eq`);
@@ -112,26 +112,26 @@ theorem sizesOf_spec {bytecode : List K} {announced : List E} {x : Layout × ℕ
 
 /-! ## Step 2: the stack's root -/
 
-/-- The shape of the stack's root, from the ladder's first level. -/
-def commitShapeOf (logN logInvRate : ℕ) : Option (ℕ × ℕ) :=
+/-- The height of the stack's tree, from the ladder's first level. -/
+def commitHeightOf (logN logInvRate : ℕ) : Option ℕ :=
   match Whir.ladder logN logInvRate with
-  | some (level :: _) => some ((levelHeight logN level, 2 ^ level.fold))
+  | some (level :: _) => some (levelHeight logN level)
   | _ => none
 
-theorem commitShapeOf_spec {logN logInvRate : ℕ} {shape : ℕ × ℕ}
-    (h : commitShapeOf logN logInvRate = some shape) :
+theorem commitHeightOf_spec {logN logInvRate height : ℕ}
+    (h : commitHeightOf logN logInvRate = some height) :
     ∃ level rest, Whir.ladder logN logInvRate = some (level :: rest) ∧
-      shape = (levelHeight logN level, 2 ^ level.fold) := by
-  unfold commitShapeOf at h
+      height = levelHeight logN level := by
+  unfold commitHeightOf at h
   split at h
   · next level rest hl => exact ⟨level, rest, hl, (Option.some.inj h).symm⟩
   · cases h
 
-/-- **`commitStack`, normal form**: the root's shape (`commitShapeOf`), then the root. -/
+/-- **`commitStack`, normal form**: the tree's height (`commitHeightOf`), then the root. -/
 theorem commitStack_eq (logN logInvRate lanes : ℕ) :
-    commitStack logN logInvRate lanes = liftOption (commitShapeOf logN logInvRate) >>= fun shape ↦
-      VerifierProgram.readCommitment shape.1 shape.2 lanes := by
-  unfold commitStack commitShapeOf
+    commitStack logN logInvRate lanes = liftOption (commitHeightOf logN logInvRate) >>= fun height ↦
+      VerifierProgram.readCommitment height lanes := by
+  unfold commitStack commitHeightOf
   simp only [VerifierProgram.bind_eq]
   cases Whir.ladder logN logInvRate with
   | none => rfl

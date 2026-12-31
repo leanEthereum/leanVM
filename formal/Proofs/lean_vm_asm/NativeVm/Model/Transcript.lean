@@ -25,9 +25,9 @@ bytes between its two cursors, and the roots read so far (`TState`). A step that
 | `require` | `require` | |
 
 The front cursor takes scalars (`nextScalar`, 24 bytes) and digests (`readDigest`, 32 bytes);
-the back cursor takes the openings, the last bytes left (`back`): an opening's rows, then level by
-level each sibling no node of the level gives (`climbLevel`, `backDigest`). The rows are read in
-place (`RowsW`): the row of the `k`-th distinct position, ascending (`NativeVm.Transcript.sortD`),
+the back cursor takes the openings, the last bytes left (`back`): an opening's leaves, then level by
+level each sibling no node of the level gives (`climbLevel`, `backDigest`). The leaves are read in
+place (`RowsW`): the leaf of the `k`-th distinct position, ascending (`NativeVm.Transcript.sortD`),
 is the `k`-th from the end.
 
 Keccak-256 is `keccak256` of the bytes of words in memory (`Native.Keccak.wordsBytes`): a leaf's
@@ -43,13 +43,11 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 open LeanVM.Protocol.Compile
 open NativeVm.Transcript (sortD)
 
-/-- `RootW`: a root read, with its tree's shape: `2^height` leaves of `width` words, each
-`width - row` zeros then the `row` words the proof carries. -/
+/-- `RootW`: a root read, with its tree's shape: `2^height` leaves of `width` words. -/
 structure RootW where
   digest : Digest256
   height : Nat
   width : Nat
-  row : Nat
   deriving Inhabited
 
 /-- The duplex sponge (`Sponge`): the Keccak state, the waiting scalars with their tags (at most
@@ -145,30 +143,27 @@ def NodeW.parent (node : NodeW) (sibling : Digest256) : NodeW :=
   ⟨node.key >>> 1,
     if node.key % 2 = 0 then hashPair node.digest sibling else hashPair sibling node.digest⟩
 
-/-- `Rows`: the rows an opening read, in place in the proof's bytes, the row of the `k`-th
-distinct position the `k`-th from the end; the distinct positions, ascending; a row's words, and
-the zero words before them in its leaf. -/
+/-- `Rows`: the leaves an opening read, in place in the proof's bytes, the leaf of the `k`-th
+distinct position the `k`-th from the end; the distinct positions, ascending; a leaf's words. -/
 structure RowsW where
   bytes : List UInt8
   positions : Array UInt64
-  row : Nat
-  zeros : Nat
+  width : Nat
   deriving Inhabited
 
 namespace RowsW
 
-/-- `row_bytes`: the bytes of the `k`-th distinct position's row. -/
-def rowBytes (r : RowsW) (k : Nat) : List UInt8 :=
-  let stop := r.bytes.length - k * (8 * r.row)
-  (r.bytes.take stop).drop (stop - 8 * r.row)
+/-- `leaf_bytes`: the bytes of the `k`-th distinct position's leaf. -/
+def leafBytes (r : RowsW) (k : Nat) : List UInt8 :=
+  let stop := r.bytes.length - k * (8 * r.width)
+  (r.bytes.take stop).drop (stop - 8 * r.width)
 
 /-- `leaf_word`: word `i` of the `k`-th distinct position's leaf. -/
-def leafWord (r : RowsW) (k i : Nat) : UInt64 :=
-  if i < r.zeros then 0 else wordAt (r.rowBytes k) (8 * (i - r.zeros))
+def leafWord (r : RowsW) (k i : Nat) : UInt64 := wordAt (r.leafBytes k) (8 * i)
 
-/-- The `k`-th distinct position's leaf, its `zeros + row` words. -/
+/-- The `k`-th distinct position's leaf, its `width` words. -/
 def leafAt (r : RowsW) (k : Nat) : Array UInt64 :=
-  (Array.range (r.zeros + r.row)).map (r.leafWord k)
+  (Array.range r.width).map (r.leafWord k)
 
 /-- `Rows::leaf`: the leaf at `position`, `none` unless it is a queried one. -/
 def leaf (r : RowsW) (position : UInt64) : Option (Array UInt64) :=
@@ -257,10 +252,10 @@ def readDigest : VM Digest256 := do
     pure d
   else reject
 
-/-- `readCommitment height width row`: a digest and its Merkle tree shape. -/
-def readCommitment (height width row : Nat) : VM Unit := do
+/-- `readCommitment height width`: a digest and its Merkle tree shape. -/
+def readCommitment (height width : Nat) : VM Unit := do
   let digest ← readDigest
-  modify fun s ↦ { s with roots := s.roots.push ⟨digest, height, width, row⟩ }
+  modify fun s ↦ { s with roots := s.roots.push ⟨digest, height, width⟩ }
 
 /-- `climb_level`: each of a level's nodes, ascending, hashed with its sibling, the next node when
 that is its position's other child, else the back cursor's next digest; the parents. -/
@@ -285,16 +280,15 @@ def climbLevels : Nat → List NodeW → VM (List NodeW)
   | height + 1, nodes => do climbLevels height (← climbLevel nodes)
 
 /-- `queryOpenings i queries` (`query_openings`): the opening of root `i` at `queries`, read from
-the back: the rows at the distinct positions, ascending, as one token, then level by level each
-sibling no node gives; every node reached at the top is the root. The rows. -/
+the back: the leaves at the distinct positions, ascending, as one token, then level by level each
+sibling no node gives; every node reached at the top is the root. The leaves. -/
 def queryOpenings (i : Nat) (queries : Array UInt64) : VM RowsW := do
   match (← get).roots[i]? with
   | none => reject
   | some root =>
-    require (root.row ≤ root.width)
     let positions := (sortD queries.toList).toArray
-    let bytes ← back (8 * root.row * positions.size)
-    let rows : RowsW := ⟨bytes, positions, root.row, root.width - root.row⟩
+    let bytes ← back (8 * root.width * positions.size)
+    let rows : RowsW := ⟨bytes, positions, root.width⟩
     let leaves := positions.toList.zipIdx.map fun (key, k) ↦
       (⟨key, hashWords (rows.leafAt k)⟩ : NodeW)
     let top ← climbLevels root.height leaves

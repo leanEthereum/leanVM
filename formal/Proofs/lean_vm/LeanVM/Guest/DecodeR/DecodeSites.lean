@@ -27,26 +27,26 @@ open LeanVM.Guest.B1
 
 /-- **The proof's bytes along a skeleton, a pass a level** (`skelBytes`). -/
 def skelBytesF :
-    List Op → List (Digest256 × ℕ × ℕ × ℕ) → List E → List (List Opening) → Bytes × Bytes
+    List Op → List (Digest256 × ℕ × ℕ) → List E → List (List Opening) → Bytes × Bytes
   | [], _, _, _ => ([], [])
   | .read :: sk, roots, x :: xs, os =>
     (x.toBytes ++ (skelBytesF sk roots xs os).1, (skelBytesF sk roots xs os).2)
   | .sample :: sk, roots, xs, os => skelBytesF sk roots xs os
   | .grind _ :: sk, roots, n :: xs, os =>
     (n.toBytes ++ (skelBytesF sk roots xs os).1, (skelBytesF sk roots xs os).2)
-  | .commit h w r :: sk, roots, x0 :: x1 :: xs, os =>
+  | .commit h w :: sk, roots, x0 :: x1 :: xs, os =>
     (digestBytes (digestFromHalves (x0, x1)) ++
-        (skelBytesF sk (roots ++ [(digestFromHalves (x0, x1), h, w, r)]) xs os).1,
-      (skelBytesF sk (roots ++ [(digestFromHalves (x0, x1), h, w, r)]) xs os).2)
+        (skelBytesF sk (roots ++ [(digestFromHalves (x0, x1), h, w)]) xs os).1,
+      (skelBytesF sk (roots ++ [(digestFromHalves (x0, x1), h, w)]) xs os).2)
   | .query i _ _ :: sk, roots, xs, phase :: os => match roots[i]? with
-    | some (_, h, _, r) =>
-      ((skelBytesF sk roots xs os).1, (skelBytesF sk roots xs os).2 ++ prunedOfOpeningsF h r phase)
+    | some (_, h, _) =>
+      ((skelBytesF sk roots xs os).1, (skelBytesF sk roots xs os).2 ++ prunedOfOpeningsF h phase)
     | none => ([], [])
   | _, _, _, _ => ([], [])
 
 /-- **The walk a pass a level is the walk.** -/
 theorem skelBytesF_eq (H : Bytes → Digest256) : ∀ (sk : List Op)
-    (roots : List (Digest256 × ℕ × ℕ × ℕ)) (xs : List E) (os : List (List Opening)),
+    (roots : List (Digest256 × ℕ × ℕ)) (xs : List E) (os : List (List Opening)),
     skelBytesF sk roots xs os = skelBytes H sk roots xs os := by
   intro sk
   induction sk with
@@ -63,7 +63,7 @@ theorem skelBytesF_eq (H : Bytes → Digest256) : ∀ (sk : List Op)
       rcases xs with _ | ⟨x, xs⟩
       · simp [skelBytesF, skelBytes]
       · rw [skelBytesF, skelBytes, ih]
-    | commit ht w r =>
+    | commit ht w =>
       rcases xs with _ | ⟨x0, _ | ⟨x1, xs⟩⟩
       · simp [skelBytesF, skelBytes]
       · simp [skelBytesF, skelBytes]
@@ -72,7 +72,7 @@ theorem skelBytesF_eq (H : Bytes → Digest256) : ∀ (sk : List Op)
       rcases os with _ | ⟨phase, os⟩
       · simp [skelBytesF, skelBytes]
       · rw [skelBytesF, skelBytes]
-        rcases roots[i]? with _ | ⟨root, ht, w, r⟩
+        rcases roots[i]? with _ | ⟨root, ht, w⟩
         · rfl
         · dsimp only
           rw [prunedOfOpeningsF_eq H root, ih]
