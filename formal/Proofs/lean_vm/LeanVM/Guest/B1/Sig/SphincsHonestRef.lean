@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsHonestP
-public import LeanVM.Guest.B1.Sig.SphincsHonestKeyRows
+public import LeanVM.Guest.B1.Sig.SphincsHonestKey
 public import LeanVM.Guest.B1.Sig.SphincsHonestHyper
 public import LeanVM.Guest.B1.Sig.SphincsDigestHonest
 
@@ -17,7 +17,7 @@ public import LeanVM.Guest.B1.Sig.SphincsDigestHonest
 `sphincsRef_honest`: on a memory holding its first `256` words and the window table at `bb`, with the
 claim's cells at the pointer `p`, a signature that verifies gives `verify_lean_sphincs`'s names
 their words (`sphHonest`) at which every command holds. The pieces are the prologue
-(`SphincsHonestP`), the FORS trees (`SphincsHonestFors`), the FORS key (`SphincsHonestKeyRows`), the
+(`SphincsHonestP`), the FORS trees (`SphincsHonestFors`), the FORS key (`SphincsHonestKey`), the
 hypertree (`SphincsHonestHyper`, its layers' calls a hypothesis `hcall`, which `sl_honest` gives)
 and the digest's cells (`SphincsDigestHonest`).
 -/
@@ -51,7 +51,7 @@ theorem sphincsRef_honest {pk : Sphincs.PublicKey} {m : HashSig.Message} {σ : S
   simp only [Cmd.satList_append]
   refine ⟨⟨⟨⟨spPrologue_holds hm hc, ?_⟩, forsKey_sat⟩, spLayers_sat hv hcall⟩, sph_digest hbb⟩
   rw [Cmd.satList_unroll]
-  exact fun ch _ hch => forsTree_sat (by have : spTrees = 17 := rfl; omega) rootsPlaced
+  exact fun ch _ hch => forsTree_sat (by have : spTrees = 17 := rfl; omega)
 
 end
 end LeanVM.Guest.B1.Sig
