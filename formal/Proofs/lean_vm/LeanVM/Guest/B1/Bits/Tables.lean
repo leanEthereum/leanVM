@@ -31,10 +31,10 @@ import Mathlib.Tactic.IntervalCases
 `exponent_tables()` (`Guest/Program`) fills a run of `expTabN` cells of its frame with constants
 the compiler folds, in the order of their offsets, and returns the run's address, through which it
 reads the run's two ends: a frame's address says nothing of a cell that is not memory, and between two
-cells of memory every cell is (`run_present`). The first `238` words (`etWordsN`, by offset) are the honest values in `K`, which the kernel
-evaluates off `etListK`, which computes them as the source does, one product a word: `squares`, `nibRuns`
-(`powRun` sixteen at a time), `powRun (g^rankStride)`; window `n`'s word is `n`; a split table's word is
-`0`, a power of two or `g^64` (`splitN`).
+cells of memory every cell is (`run_present`). The first `238` words (`etWordsN`, by offset) are the honest values in
+`K`, which the kernel evaluates off `etListK`, which computes them as the source does, one product a word: `squares`,
+`nibRuns` (`powRun` sixteen at a time), `powRun (g^rankStride)`; window `n`'s word is `n`; a split table's word is `0`,
+a power of two or `g^64` (`splitN`).
 
 * `exponent_tables_holds`: its core IR is its meaning (`ExpTables`, `ExpWinTab` and `ExpSplitTab`,
   `Guest/ExpTables.lean`).

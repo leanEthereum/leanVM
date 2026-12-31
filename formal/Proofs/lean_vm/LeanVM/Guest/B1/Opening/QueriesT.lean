@@ -145,7 +145,8 @@ def oqW81 (s : Oq) : E :=
 def oqTwo (s : Oq) (k c : ℕ) : Bool := s.ncells < 17 * k / 2 + c || (17 * k / 2 + c = s.ncells && c = 8)
 
 /-- Block `k ≥ 1`'s input cell `c < 9`, the leaf's cell `m` at `pk m`, the shared ones' halves from `h`: the previous
-output plus the leaf's word (`halfWord`), the padding `0x01` (the run's first cell), or a constant (`0x80`, or both paddings). -/
+output plus the leaf's word (`halfWord`), the padding `0x01` (the run's first cell), or a constant (`0x80`, or both
+paddings). -/
 def oqXorT (s : Oq) (pk : ℕ → ℕ) (h pr kL k c : ℕ) : List Stmt :=
   let m := 17 * k / 2 + c
   let t := oqBs kL k + c
@@ -473,9 +474,9 @@ def oqNextT (g : ℕ) (name : FnId) : List Stmt :=
   [.callIf (.n (g + 2)) name ((g + 4) :: (List.range 9).map (· + 1) |>.map V.n), .ret []]
 
 /-- **The loop helper's body deeper** but its next call (`base = 0`, one query an iteration): its
-link `links·x`; the slot, marked `x`; the row's cells, the shared ones' halves, the padding run, the leaf hash; the lanes and
-their dot product with the eq table, stored in the record's fold cell; the walk, its run stored at
-`link[1]`, from the previous run `link[0]`; the guard. -/
+link `links·x`; the slot, marked `x`; the row's cells, the shared ones' halves, the padding run, the leaf hash; the
+lanes and their dot product with the eq table, stored in the record's fold cell; the walk, its run stored at `link[1]`,
+from the previous run `link[0]`; the guard. -/
 def oqLoop0A (s : Oq) : List Stmt :=
   [.atom (.mul (.n 10) (.n oqLinks) (.n oqX))] ⧺
     oqSlotT (.n oqQueries) (.n oqNLast) (.n oqX) 11 ⧺

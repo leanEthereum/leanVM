@@ -42,14 +42,14 @@ public section
 /-- **`verify_sub` calls `verify_tables` at one site.** -/
 theorem vs_vt_sites :
     Res.sitesB (fun f args rets ↦ f != fn_idx% «verify_tables» ||
-      (args == [527, 528, 0, 1, 320, 319, 119, 26, 4, 567, 523, 6, 530, 531, 529, 25].map V.n &&
-        rets == [568, 569, 570, 571, 572, 573].map V.n)) VerifySub.vsT = true := by
+      (args == [515, 516, 0, 1, 308, 307, 119, 26, 4, 555, 511, 6, 518, 519, 517, 25].map V.n &&
+        rets == [556, 557, 558, 559, 560, 561].map V.n)) VerifySub.vsT = true := by
   decide +kernel
 
 /-- **`verify_sub` calls `verify_keccak` at one site.** -/
 theorem vs_vk_sites :
     Res.sitesB (fun f args _ ↦ f != fn_idx% «verify_keccak» ||
-      args == [568, 569, 574, 577, 581, 584, 585, 575, 576, 25].map V.n) VerifySub.vsT = true := by
+      args == [556, 557, 562, 565, 569, 572, 573, 563, 564, 25].map V.n) VerifySub.vsT = true := by
   decide +kernel
 
 theorem vk_params' : (fn% «verify_keccak»).params = (List.range 10).map V.n := by decide +kernel
@@ -104,7 +104,7 @@ theorem vtQ_step (hr : r.Ok) :
   have e1 := params_get hpar (k := 1) (by decide) rfl
   have e15 := params_get hpar (k := 15) (by decide) rfl
   rw [hrt] at hrJ
-  have e2 : σ (.n (val% «verify_tables» "s73#0[2]")) = σI (.n 570) := by
+  have e2 : σ (.n (val% «verify_tables» "s73#0[2]")) = σI (.n 558) := by
     have := congrArg (·[2]?) hrJ
     simpa [Tables.vtRets] using this
   have hz := hJ.atomAt (pos% «verify_tables» "s73#0[2]") (.copy (.n (val% «verify_tables» "s73#0[2]")) (.n (val% «verify_tables» "g_zc_n")))
@@ -158,7 +158,7 @@ theorem vtPQ_step (hr : r.Ok) :
   obtain ⟨pi, lm, w, p, v, h⟩ := W.hTP
   refine ⟨pi, lm, w, p, v, ?_⟩
   have e : (List.range 16).map (fun k ↦ σ (.n k)) =
-      [527, 528, 0, 1, 320, 319, 119, 26, 4, 567, 523, 6, 530, 531, 529, 25].map fun i ↦ σI (.n i) := by
+      [515, 516, 0, 1, 308, 307, 119, 26, 4, 555, 511, 6, 518, 519, 517, 25].map fun i ↦ σI (.n i) := by
     simpa [Function.comp_def] using hpar
   rw [e]
   exact h
