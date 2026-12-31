@@ -312,7 +312,7 @@ fn model_program(cases: &[Case]) -> Program {
 #[test]
 fn keccak_rows_of_every_flag_word_follow_the_model() {
     let flags = valid_flags();
-    assert_eq!(flags.len(), 112, "the valid flag words");
+    assert_eq!(flags.len(), 120, "the valid flag words");
     let mut rng = Rng(0x1234_5678_9abc_def1);
     let cases: Vec<Case> = flags.iter().map(|&f| case(&mut rng, f)).collect();
     assert_proves_identically(&model_program(&cases), &[], &[1], "every flag word");
@@ -385,7 +385,8 @@ fn keccak_faults_are_reported_in_one_order() {
 
 /// A row whose words hold a byte beyond those their layout gives them is refused alike in every tier: the header's
 /// third word past its ten bytes, a value past its twenty, an empty word, a packed layout's first word past its two
-/// bytes, an even word's top limb. Flags that name no word, a state written in the head layout, are no program.
+/// bytes, an even word's top limb. Flags that name no word, a state written in a packed layout of
+/// four bytes, are no program.
 #[test]
 fn keccak_rows_breaking_a_read_are_refused_identically() {
     let reading = |read| KeccakFlags {
@@ -416,15 +417,15 @@ fn keccak_rows_breaking_a_read_are_refused_identically() {
             refused.map(drop)
         );
     }
-    let head_state = KeccakFlags {
+    let no_word = KeccakFlags {
         read: RateLayout::Even,
-        write: WriteMode::State(RateLayout::Head),
+        write: WriteMode::State(RateLayout::Packed(4)),
     };
     let keccak = Op::Keccak {
         m: [3; 9],
         cap: 12,
         out: 20,
-        flags: head_state,
+        flags: no_word,
     };
     assert!(program(vec![keccak], [], 32).is_err());
 }

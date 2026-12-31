@@ -59,7 +59,7 @@ theorem turn2 (hp : Placed code k) (hF : Facts m0) {i : Nat} (hi : i < 98) {st :
   have hrsp := hF.rsp
   have hbl : i < blockList.length := by rw [blockList_length]; exact hi
   set c := blockList[i] with hc
-  have hclt : c < 260 := lt_of_mem_blockList (List.getElem_mem _)
+  have hclt : c < 262 := lt_of_mem_blockList (List.getElem_mem _)
   have hfb := hF.fb_toNat
   -- `b18`: `c = block_cols[i]`
   have p0 := hF.part (o := 800 + 8 * i) (l := 8) hI.b (by omega)
@@ -82,7 +82,7 @@ theorem turn2 (hp : Placed code k) (hF : Facts m0) {i : Nat} (hi : i < 98) {st :
     load_ofMachine (o := 0) rfl (by rw [off_zero]; exact hI.cols i hi)
   have hc64 : c.toUInt64.toBitVec.toNat = c := toNat_toUInt64 (by omega)
   simp only [PcOk] at hpc1
-  obtain ⟨-, hno1⟩ := pc_of (P := ¬ c < 260) hpc1 (by
+  obtain ⟨-, hno1⟩ := pc_of (P := ¬ c < 262) hpc1 (by
     rw [SBool.eval, ult_eval, hld, hc64, decide_not]; rfl)
   have hK1 := fun r (hr : r ∈ Reg64.rax :: cs) ↦ kreg hm1 hK18 hr
   have hcx1 : (reg st1.data .rcx).toNat = c := by
@@ -126,7 +126,7 @@ theorem turn2 (hp : Placed code k) (hF : Facts m0) {i : Nat} (hi : i < 98) {st :
     apply BitVec.eq_of_toNat_eq
     rw [toNat_off (by have := q.isLt; omega)]
     omega
-  have hb2 : B m0 8 st2.data := hb1.of_written hF.stack (by decide) hwf hm2 hok17 (L := 4448)
+  have hb2 : B m0 8 st2.data := hb1.of_written hF.stack (by decide) hwf hm2 hok17 (L := 4464)
     (by decide) slots_ge slots_le fun q h ↦ by
       obtain ⟨x, hx, rfl⟩ := hwr q h
       rw [off_off]
@@ -134,7 +134,7 @@ theorem turn2 (hp : Placed code k) (hF : Facts m0) {i : Nat} (hi : i < 98) {st :
         (by have := inRange_off_self (b := off (fb m0) (2368 + 8 * c + x)) (N := 1) (j := 0)
               (by omega) (by omega)
             rwa [off_zero] at this))
-  have keep : ∀ {o : Nat} {v : UInt64}, (o + 8 ≤ 2368 + 8 * c ∨ 2368 + 8 * c + 8 ≤ o) → o < 4448 →
+  have keep : ∀ {o : Nat} {v : UInt64}, (o + 8 ≤ 2368 + 8 * c ∨ 2368 + 8 * c + 8 ≤ o) → o < 4464 →
       WordAt st1.data.dmem (off (fb m0) o) v → WordAt st2.data.dmem (off (fb m0) o) v := by
     intro o v ho ho' h
     refine bytesAt_congr h fun t ht ↦ ?_
@@ -143,7 +143,7 @@ theorem turn2 (hp : Placed code k) (hF : Facts m0) {i : Nat} (hi : i < 98) {st :
     refine hm2.get?_mem0 hwf fun hw ↦ ?_
     obtain ⟨x, hx, he⟩ := hwr _ hw
     rw [off_off] at he
-    have := off_inj (b := fb m0) (N := 4504) hF.fnw (by omega) (by omega) he
+    have := off_inj (b := fb m0) (N := 4520) hF.fnw (by omega) (by omega) he
     omega
   have hnew : WordAt st2.data.dmem (off (fb m0) (2368 + 8 * c)) (sumF (κ m0) (keyF (κ m0) c)).toUInt64 := by
     have := wordAt_write hm2 (r := 1) (o := 0) rfl (by decide) (fun t ht ↦ by simpa using hv17 t ht)
@@ -174,7 +174,7 @@ theorem turn2 (hp : Placed code k) (hF : Facts m0) {i : Nat} (hi : i < 98) {st :
         · have hne : blockList[q]'(by rw [blockList_length]; exact hq) ≠ c := fun he ↦ by
             have := (List.Nodup.getElem_inj_iff hnd).mp he
             omega
-          have hqlt : blockList[q]'(by rw [blockList_length]; exact hq) < 260 :=
+          have hqlt : blockList[q]'(by rw [blockList_length]; exact hq) < 262 :=
             lt_of_mem_blockList (List.getElem_mem _)
           exact keep (by omega) (by omega) (hd1 ▸ hI.done q hq h')
         · obtain rfl : q = i := by omega

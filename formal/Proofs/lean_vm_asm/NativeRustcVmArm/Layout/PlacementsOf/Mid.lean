@@ -7,7 +7,7 @@ public import NativeRustcVmArm.Layout.PlacementsOf.Entry
 /-!
 # `placements_of`: the stacked columns' offsets (`b7` to `b13`)
 
-From `.L5` with the stacked columns and their sizes in `block_cols`, `block_sizes` (`I1 260 260`):
+From `.L5` with the stacked columns and their sizes in `block_cols`, `block_sizes` (`I1 262 262`):
 `b7` zeroes `block_offsets`, `b9` calls `stack_offsets` on the sizes (always `Some`: the sizes fit,
 `fit`), `b11` keeps the total's log-size in X23 and zeroes `offsets`; `b13` sets up the second loop
 and falls into `.L9` (`I2 0`).
@@ -56,7 +56,7 @@ structure I2 (m0 : MachineData) (i : Nat) (st : MachineData) : Prop where
 
 /-- A word of the frame off the `n'` bytes from `o'` that a call changed. -/
 theorem frame_keep {m0 : MachineData} (hF : Facts m0) {d d' : Mem 64} {o o' n' : Nat}
-    (ho : o + 8 ≤ 4512) (ho' : o' + n' ≤ 4512) (hd : o + 8 ≤ o' ∨ o' + n' ≤ o)
+    (ho : o + 8 ≤ 4528) (ho' : o' + n' ≤ 4528) (hd : o + 8 ≤ o' ∨ o' + n' ≤ o)
     (hs : ∀ p, ¬InRange (fb m0 + BitVec.ofNat 64 o') n' p → d'.get? p = d.get? p) {v : UInt64}
     (h : WordAt d (fb m0 + BitVec.ofNat 64 o) v) : WordAt d' (fb m0 + BitVec.ofNat 64 o) v :=
   NativeRustcVm.Layout.WordAt.of_same h (n := 8) (fun j hj ↦ by
@@ -66,13 +66,13 @@ theorem frame_keep {m0 : MachineData} (hF : Facts m0) {d d' : Mem 64} {o o' n' :
 
 omit [Labels] in
 /-- The callee's stack below the frame is off the stack's top `80` bytes. -/
-theorem callee_not_top {m0 st : MachineData} {n' : Nat} (hsp1 : 4512 ≤ m0.regs.SP.toNat)
-    (hn : 4512 + n' ≤ m0.regs.SP.toNat)
-    (hsp : st.regs.SP.toBitVec = m0.regs.SP.toBitVec - BitVec.ofNat 64 4512) {p : BitVec 64}
+theorem callee_not_top {m0 st : MachineData} {n' : Nat} (hsp1 : 4528 ≤ m0.regs.SP.toNat)
+    (hn : 4528 + n' ≤ m0.regs.SP.toNat)
+    (hsp : st.regs.SP.toBitVec = m0.regs.SP.toBitVec - BitVec.ofNat 64 4528) {p : BitVec 64}
     (h : InRange (stackBelow st n') n' p) :
     ¬InRange (m0.regs.SP.toBitVec - BitVec.ofNat 64 80) 80 p := by
   have e1 := sp_toNat_sub (m0 := m0) hsp1
-  have e2 : (stackBelow st n').toNat = m0.regs.SP.toNat - 4512 - n' := by
+  have e2 : (stackBelow st n').toNat = m0.regs.SP.toNat - 4528 - n' := by
     unfold stackBelow
     rw [hsp, Arrays.toNat_sub_ofNat (by rw [e1]; omega), e1]
   have hnw : NoWrap (stackBelow st n') n' := by
@@ -82,8 +82,8 @@ theorem callee_not_top {m0 st : MachineData} {n' : Nat} (hsp1 : 4512 ≤ m0.regs
 /-- A word of the frame off the `n'` bytes from `o'` and the callee's stack that a call
 changed. -/
 theorem frame_keep_call {m0 st st' : MachineData} (hF : Facts m0)
-    (hsp : st.regs.SP.toBitVec = fb m0) {n'' : Nat} (hle : 4512 + n'' ≤ SS) {o o' n' : Nat}
-    (ho : o + 8 ≤ 4512) (ho' : o' + n' ≤ 4512) (hd : o + 8 ≤ o' ∨ o' + n' ≤ o)
+    (hsp : st.regs.SP.toBitVec = fb m0) {n'' : Nat} (hle : 4528 + n'' ≤ SS) {o o' n' : Nat}
+    (ho : o + 8 ≤ 4528) (ho' : o' + n' ≤ 4528) (hd : o + 8 ≤ o' ∨ o' + n' ≤ o)
     (hs : Changes st st' n'' (fb m0 + BitVec.ofNat 64 o') n') {v : UInt64}
     (h : WordAt st.dmem (fb m0 + BitVec.ofNat 64 o) v) :
     WordAt st'.dmem (fb m0 + BitVec.ofNat 64 o) v :=
@@ -91,7 +91,7 @@ theorem frame_keep_call {m0 st st' : MachineData} (hF : Facts m0)
     rw [addr_add_add]
     exact hs _ fun h' ↦ h'.elim
       (NativeRustcVm.not_inRange_sub (fb_noWrap hF) ho' (by omega) (by omega))
-      (callee_below (F := 4512) hF.stack hsp hle (by omega)))
+      (callee_below (F := 4528) hF.stack hsp hle (by omega)))
     (Nat.le_refl _)
 
 /-- The registers the blocks keep. -/
@@ -130,12 +130,12 @@ variable [Host] {k : Nat}
 theorem mid (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (hso : Spec (Labels.label NativeRustcVmArm.Vm.StackOffsets.entryLabel) StackOffsetsPre StackOffsetsPost)
     {m0 : MachineData} (hF : Facts m0) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b7Offset))
-    (hI : I1 m0 260 260 st.data) :
+    (hI : I1 m0 262 262 st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b14Offset) ∧ I2 m0 0 s.data) st := by
   have hS := hF.stack
-  have hbl : below 260 = blockList := below_all
+  have hbl : below 262 = blockList := below_all
   have hn : blockList.length = 98 := blockList_length
-  have hle : 4512 + stackOffsetsStack ≤ SS := SS_ge
+  have hle : 4528 + stackOffsetsStack ≤ SS := SS_ge
   -- `b7`: `block_offsets` zeroed
   refine regs_step (infix_of b7_in_code (by simp [b7]) hp) run_b7 (rk run_b7) hI.body hpc
     fun st1 hm1 hpc1 hb1 hd1 hr1 ↦ ?_
@@ -214,9 +214,9 @@ theorem mid (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm.M
   have hpre : StackOffsetsPre st4.data := by
     refine ⟨stackOk_body hS hb4 (by decide) hle, by rw [x1], ?_, ?_, ?_, ?_, ?_⟩
     · rw [x0, x1]; exact frame_readable hF hb4 (by omega)
-    · rw [x0, x1]; exact frame_apart_callee (F := 4512) hS hb4.sp hle (by omega)
+    · rw [x0, x1]; exact frame_apart_callee (F := 4528) hS hb4.sp hle (by omega)
     · rw [x2, x3]; exact frame_readable hF hb4 (by omega)
-    · rw [x2, x3]; exact frame_apart_callee (F := 4512) hS hb4.sp hle (by omega)
+    · rw [x2, x3]; exact frame_apart_callee (F := 4528) hS hb4.sp hle (by omega)
     · rw [x0, x1, x2, x3]; exact frame_apart hF (by omega) (by omega) (by omega)
   refine call_then hpc4 hso hpre fun st5 hpc5 hpost ↦ ?_
   obtain ⟨hres, hch, hsv5⟩ := hpost
@@ -233,7 +233,7 @@ theorem mid (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm.M
       rcases hp with hp | hp
       · obtain ⟨a1, a2⟩ := frame_low hF (o := 1568) (n := 8 * 98) (by omega) hp
         exact ⟨.inr a1, a2⟩
-      · exact ⟨.inr (callee_stack (F := 4512) hS hb4.sp hle hp),
+      · exact ⟨.inr (callee_stack (F := 4528) hS hb4.sp hle hp),
           callee_not_top hF.sp (by have := hS.2.1; omega) hb4.sp hp⟩)
     hsv5 slots_top (by decide) hF.sp
   -- `b10`: `Some`
@@ -256,7 +256,7 @@ theorem mid (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm.M
   have g25 := hm7.regs .X25 _ rfl
   sym_simp at g0 g2 g21 g25
   have hsp6 : st6.data.regs.SP.toBitVec = fb m0 := hb6.sp
-  refine memset_call hms hF hpc7 hb7 (o := 2352) (n := 2080) (by omega)
+  refine memset_call hms hF hpc7 hb7 (o := 2352) (n := 2096) (by omega)
     (by
       rw [show st7.data.regs.X0 = st7.data.regs.getXReg .X0 from rfl, g0]
       show st6.data.regs.SP.toBitVec + _ = _
@@ -310,7 +310,7 @@ theorem mid (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm.M
     show st6.data.regs.SP.toBitVec + _ = _
     rw [hsp6]
   · rw [hd10, hd9]
-    refine frame_keep hF (o' := 2352) (n' := 2080) (by omega) (by omega) (by omega) hs8 ?_
+    refine frame_keep hF (o' := 2352) (n' := 2096) (by omega) (by omega) (by omega) hs8 ?_
     rw [hd7, hd6]
     refine frame_keep_call hF hb4.sp hle (by omega) (o' := 1568) (n' := 8 * 98) (by omega)
       (by omega) hch ?_
@@ -320,7 +320,7 @@ theorem mid (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm.M
     have := hI.cols q (by rw [hbl]; exact h)
     simpa only [hbl] using this
   · rw [hd10, hd9]
-    refine frame_keep hF (o' := 2352) (n' := 2080) (by omega) (by omega) (by omega) hs8 ?_
+    refine frame_keep hF (o' := 2352) (n' := 2096) (by omega) (by omega) (by omega) hs8 ?_
     rw [hd7, hd6, ← addr_add_add]
     exact ow_word (κ m0) rw5 h
 
@@ -331,7 +331,7 @@ theorem mid (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm.M
       hsv2 .X19 rfl, hr1 .X19 rfl]
     exact hI.x19
   · rw [hd10, hd9]
-    refine frame_keep hF (o' := 2352) (n' := 2080) (by omega) (by omega) (by omega) hs8 ?_
+    refine frame_keep hF (o' := 2352) (n' := 2096) (by omega) (by omega) (by omega) hs8 ?_
     rw [hd7, hd6]
     exact frame_keep_call hF hb4.sp hle (by omega) (o' := 1568) (n' := 8 * 98) (by omega)
       (by omega) hch (hsz4 q h)

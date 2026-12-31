@@ -45,10 +45,10 @@ def tabS : SState :=
   init [280, 32] [(.rsp, .ptr 0 8)] [] [] [(.bin .add .W64 (.reg .rsi) (.label tablesL), 1, 0)]
 
 /-- Table `i`'s evaluations' entry, at R13. -/
-def evS : SState := init [280, 5272] [(.rsp, .ptr 0 8)] [] [] [(.reg .r13, 1, 0)]
+def evS : SState := init [280, 5320] [(.rsp, .ptr 0 8)] [] [] [(.reg .r13, 1, 0)]
 
 /-- Table `i`'s three forms, RBX past the first two and the third's length. -/
-def formS : SState := init [280, 60888] [(.rsp, .ptr 0 8)] [] [] [(.reg .rbx, 1, 40600)]
+def formS : SState := init [280, 65016] [(.rsp, .ptr 0 8)] [] [] [(.reg .rbx, 1, 43352)]
 
 /-- RBX at the frame's second form value. -/
 def valS : SState := init [280] [(.rsp, .ptr 0 8)] [] [] [(.reg .rbx, 0, 176)]

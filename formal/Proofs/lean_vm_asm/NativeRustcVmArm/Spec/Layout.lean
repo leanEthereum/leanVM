@@ -47,7 +47,7 @@ crate's structs as `NativeRustcVm.Layout`'s representations (`LayoutWAt`, `FormB
 - `insertion_sort(order, |i, j| …)` (X0, X1; the closure's `sizes` X2, X3): `insertionSort`.
 - `stack_offsets(sizes, offsets)` (X0, X1; X2, X3; rustc dropped `n ≤ 98`): `stackOffsets`, or
   `None` when `offsets` is shorter or the blocks do not fit a `u64` (`OffsetsFit`).
-- `column_kappas(out, log_memory, log_bytecode, heights)` (X0 the `[usize; 260]`; X1; X2; X3):
+- `column_kappas(out, log_memory, log_bytecode, heights)` (X0 the `[usize; 262]`; X1; X2; X3):
   `columnKappas`.
 - `placements_of(kappas, placements)` (the 24-byte `Option<(usize, usize)>` result at X0; X1, X2;
   every `kappa ≤ 36`, as `build_layout` gives): `placementsOf`, always `Some` (tag `1`, the stack's
@@ -94,15 +94,15 @@ def insertionSortStack : Nat := 0
 /-- The stack `stack_offsets` uses: 64 bytes of saved registers and 784 bytes of locals
 (`memset`, `insertion_sort` and `bit_length` use none). -/
 def stackOffsetsStack : Nat := 64 + 784 + insertionSortStack + bitLengthStack
-/-- The stack `column_kappas` uses: 64 bytes of saved registers and its 2080-byte result
+/-- The stack `column_kappas` uses: 64 bytes of saved registers and its 2096-byte result
 (`memset` and `memcpy` use none). -/
-def columnKappasStack : Nat := 64 + 2080
-/-- The stack `placements_of` uses: 80 bytes of saved registers, 4432 bytes of locals,
+def columnKappasStack : Nat := 64 + 2096
+/-- The stack `placements_of` uses: 80 bytes of saved registers, 4448 bytes of locals,
 and `stack_offsets`'s stack. -/
-def placementsOfStack : Nat := 80 + 4432 + stackOffsetsStack
-/-- The stack `build_layout` uses: 96 bytes of saved registers, 2112 bytes of locals, and
+def placementsOfStack : Nat := 80 + 4448 + stackOffsetsStack
+/-- The stack `build_layout` uses: 96 bytes of saved registers, 2128 bytes of locals, and
 `placements_of`'s stack. -/
-def buildLayoutStack : Nat := 96 + 2112 + placementsOfStack
+def buildLayoutStack : Nat := 96 + 2128 + placementsOfStack
 /-- The stack `read_announced_sizes` uses: its 288-byte frame and `read_scalars`' or
 `build_layout`'s. -/
 def readAnnouncedSizesStack : Nat := 288 + max readScalarsStack buildLayoutStack
@@ -256,7 +256,7 @@ def StackOffsetsPost (m m' : MachineData) : Prop :=
     else m'.regs.X0 = 0) ∧
     Changes m m' stackOffsetsStack o (8 * m.regs.X3.toNat) ∧ Saved m m'
 
-/-- `column_kappas`' precondition: the output's `260` words at X0, the six heights at X3, both off
+/-- `column_kappas`' precondition: the output's `262` words at X0, the six heights at X3, both off
 the stack. -/
 def ColumnKappasPre (m : MachineData) : Prop :=
   let o := m.regs.X0.toBitVec; let h := m.regs.X3.toBitVec; let s := columnKappasStack
@@ -273,7 +273,7 @@ def ColumnKappasPost (m m' : MachineData) : Prop :=
 /-- `placements_of`'s result, an `Option<(usize, usize)>`: its tag, the two values. -/
 def placementsRetBytes : Nat := 24
 
-/-- `placements_of`'s precondition: the result at X0, the `260` log-sizes at X1, each at most `36`,
+/-- `placements_of`'s precondition: the result at X0, the `262` log-sizes at X1, each at most `36`,
 the placements at X2. -/
 def PlacementsOfPre (m : MachineData) : Prop :=
   let o := m.regs.X0.toBitVec; let k := m.regs.X1.toBitVec; let p := m.regs.X2.toBitVec

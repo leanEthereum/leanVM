@@ -26,8 +26,8 @@ omit [Host] in
 theorem formScratchTerms [Labels] (h : Pre L rows bl Fm SL m0) {f : FormW}
     (hf : f.size ≤ formCap) : InOk m0 (off m0.regs.X2.toBitVec 8) (termBytes * f.size) N := by
   have hw : 8 + termBytes * f.size ≤ formBufBytes := by
-    change 8 + 32 * f.size ≤ 20296
-    change f.size ≤ 634 at hf
+    change 8 + 32 * f.size ≤ 21672
+    change f.size ≤ 677 at hf
     omega
   exact InOk.sub ((h.outputOk (m0.regs.X2.toBitVec, formBufBytes) (by simp [written])).1)
     hw (by change 8 < formBufBytes; decide)
@@ -107,10 +107,10 @@ theorem tableAddForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hlen : (Sym.load 2 0 8).eval env = f.size.toUInt64.toBitVec := by
     rw [load_rk (m := m) (b := b) (n := 8) rfl, NativeRustcVm.addr_add_zero,
       NativeRustcVm.wordOf_of_wordAt hg.len]
-  have hcap : f.size ≤ 634 := hg.len_le
+  have hcap : f.size ≤ 677 := hg.len_le
   have hlenNat : f.size.toUInt64.toNat = f.size :=
     UInt64.toNat_ofNat_of_lt' (by change f.size < 2 ^ 64; omega)
-  have hcond : (SBool.cmp .ult .W64 (.load 2 0 8) (.lit 635)).eval env = true := by
+  have hcond : (SBool.cmp .ult .W64 (.load 2 0 8) (.lit 678)).eval env = true := by
     rw [cmp_ult_lit env hlen (by decide), hlenNat, decide_eq_true_eq]
     omega
   have htab (c : Nat) (hc : c < 4) : (tableLookup c).eval env = (tableWord o c).toBitVec := by
@@ -136,12 +136,12 @@ theorem tableAddForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       ⟨hs'.fr, Holds.sub hs'.hd (by decide)⟩
     have hp0 : st.data.regs.X0.toBitVec = off m0.regs.X1.toBitVec (slotOff m0 o) := by
       rw [show st.data.regs.X0 = st.data.regs.getXReg .X0 from rfl, hm'.regs .X0 _ rfl]
-      change BinOp.apply .add .W64 (BinOp.apply .mul .W64 ((Sym.reg .X21).eval env) 60888#64)
+      change BinOp.apply .add .W64 (BinOp.apply .mul .W64 ((Sym.reg .X21).eval env) 65016#64)
         ((Sym.load 0 72 8).eval env) = _
       rw [howner, Holds.evc hh (i := 22) (by decide)]
-      change BinOp.apply .add .W64 (BinOp.apply .mul .W64 (BitVec.ofNat 64 o) 60888#64)
-        ((m0.regs.X3 * 20296 + m0.regs.X1).toBitVec) = _
-      rw [UInt64.toBitVec_add, UInt64.toBitVec_mul, show (20296 : UInt64).toBitVec = 20296#64 by decide]
+      change BinOp.apply .add .W64 (BinOp.apply .mul .W64 (BitVec.ofNat 64 o) 65016#64)
+        ((m0.regs.X3 * 21672 + m0.regs.X1).toBitVec) = _
+      rw [UInt64.toBitVec_add, UInt64.toBitVec_mul, show (21672 : UInt64).toBitVec = 21672#64 by decide]
       simpa only [BinOp.apply, low_W64, ext_W64, off, slotOff] using
         slot_addr (a := m0.regs.X1.toBitVec) (x2 := m0.regs.X3.toBitVec)
           (o := o) (s := m0.regs.X3.toNat) rfl
@@ -177,14 +177,14 @@ theorem tableAddForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       exact NativeRustcVm.toNat_add_ofNat (by omega)
     have hbt : (off b 8).toNat = b.toNat + 8 := by
       have hn := hs.1.1.2
-      change b.toNat + 20296 ≤ 2 ^ 64 at hn
+      change b.toNat + 21672 ≤ 2 ^ 64 at hn
       exact NativeRustcVm.toNat_add_ofNat (by omega)
     have hat : Apart (off m0.regs.X1.toBitVec (slotOff m0 o)) formBufBytes (off b 8) (termBytes * f.size) := by
       apply NativeRustcVm.Apart.mono hfa
       · rw [hfo]; omega
       · rw [hfo]; omega
       · rw [hbt]; omega
-      · rw [hbt]; change b.toNat + 8 + 32 * f.size ≤ b.toNat + 20296; omega
+      · rw [hbt]; change b.toNat + 8 + 32 * f.size ≤ b.toNat + 21672; omega
     obtain ⟨hsz, hrow⟩ := sta_shape h j
     have hi : o < (sta SL m0 (BA L rows bl) Fm j).1.size := by omega
     have hj' : m0.regs.X3.toNat < (sta SL m0 (BA L rows bl) Fm j).1[o].size := by

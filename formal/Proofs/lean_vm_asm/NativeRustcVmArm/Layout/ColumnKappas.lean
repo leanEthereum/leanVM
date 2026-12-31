@@ -12,10 +12,10 @@ public import NativeVm.Math.Layout
 
 **`columnKappas_spec`**: rustc's `column_kappas(out, log_memory, log_bytecode, heights)`, placed
 anywhere in the program, meets `ColumnKappasPre`/`ColumnKappasPost` given `memset`'s and
-`memcpy`'s contracts. The function fills a `[usize; 260]` in its frame and copies it out. Column
+`memcpy`'s contracts. The function fills a `[usize; 262]` in its frame and copies it out. Column
 `c`'s log-size comes from its source `srcOf c` (`colSym`), as in the model's `columnKappas`
 (`NativeVm.Math.Layout.columnKappas_getD`, `kapF`): the first 71 columns are stored one by one
-(`start`), the `KECCAK` table's 189, all of its height, four at a time (`turn`) but the last
+(`start`), the `KECCAK` table's 191, all of its height, four at a time (`turn`) but the last three
 (`finish`).
 -/
 
@@ -74,47 +74,47 @@ abbrev heights (m0 : MachineData) : Array Nat := natsOf m0 m0.regs.X3 nTables
 abbrev κ (m0 : MachineData) (c : Nat) : UInt64 :=
   (kapF m0.regs.X1.toNat m0.regs.X2.toNat (heights m0) c).toUInt64
 /-- The frame's base, where the columns are filled. -/
-abbrev fb (m0 : MachineData) : BitVec 64 := fbase m0 2144
+abbrev fb (m0 : MachineData) : BitVec 64 := fbase m0 2160
 
 /-- **The first `n` columns filled**: the frame, and the registers read from `b2` on. Nothing but
 the stack is written yet. -/
 structure Filled (m0 : MachineData) (n : Nat) (st : MachineData) : Prop where
-  fr : Frame m0 2144 2144 slots (fun _ ↦ False) st
+  fr : Frame m0 2160 2160 slots (fun _ ↦ False) st
   x19 : st.regs.X19 = m0.regs.X0
   x23 : st.regs.X23.toBitVec = fb m0
-  x10 : st.regs.X10 = κ m0 259
+  x10 : st.regs.X10 = κ m0 261
   cols : ∀ c < n, WordAt st.dmem (fb m0 + BitVec.ofNat 64 (8 * c)) (κ m0 c)
 
 /-- The `KECCAK` table's columns have its height. -/
-theorem κ_keccak (m0 : MachineData) {c : Nat} (hc : 71 ≤ c) : κ m0 c = κ m0 259 := by
+theorem κ_keccak (m0 : MachineData) {c : Nat} (hc : 71 ≤ c) : κ m0 c = κ m0 261 := by
   unfold κ
   rw [kapF_eq, kapF_eq, show srcOf c = 8 by unfold srcOf; split_ifs <;> omega]
   rfl
 
-theorem fb_noWrap {m0 : MachineData} (hS : StackOk m0 2144) : NoWrap (fb m0) 2144 :=
+theorem fb_noWrap {m0 : MachineData} (hS : StackOk m0 2160) : NoWrap (fb m0) 2160 :=
   (Arrays.frame_ok hS (Nat.le_refl _)).2.1
 
 /-- A part of the frame is in the stack. -/
-theorem in_stack {m0 : MachineData} (hS : StackOk m0 2144) {o n : Nat} (hon : o + n ≤ 2144)
+theorem in_stack {m0 : MachineData} (hS : StackOk m0 2160) {o n : Nat} (hon : o + n ≤ 2160)
     {p : BitVec 64} (h : InRange (fb m0 + BitVec.ofNat 64 o) n p) :
-    InRange (stackBelow m0 2144) 2144 p :=
+    InRange (stackBelow m0 2160) 2160 p :=
   frame_in_stack hS (Nat.le_refl _) (NativeRustcVm.InRange.of_sub h (fb_noWrap hS) hon)
 
 /-- A part of the array is off the slots. -/
-theorem slots_off {m0 : MachineData} (hS : StackOk m0 2144) {o n : Nat} (hon : o + n ≤ 2080) :
+theorem slots_off {m0 : MachineData} (hS : StackOk m0 2160) {o n : Nat} (hon : o + n ≤ 2096) :
     ∀ q ∈ slots, ∀ i < 8, ¬InRange (fb m0 + BitVec.ofNat 64 o) n
       (fb m0 + BitVec.ofNat 64 q.1 + BitVec.ofNat 64 i) := fun q hq i hi ↦ by
-  obtain ⟨h1, h2⟩ := (show ∀ q ∈ slots, 2080 ≤ q.1 ∧ q.1 + 8 ≤ 2144 by decide) q hq
+  obtain ⟨h1, h2⟩ := (show ∀ q ∈ slots, 2096 ≤ q.1 ∧ q.1 + 8 ≤ 2160 by decide) q hq
   rw [addr_add_add]
   exact NativeRustcVm.not_inRange_sub (fb_noWrap hS) (by omega) (by omega) (by omega)
 
 /-- The frame is a region of every state that keeps the mapped bytes. -/
-theorem frame_wf {m0 st : MachineData} (hS : StackOk m0 2144) (hk : Kept m0.dmem st.dmem) :
-    (Env.ofMachine st [(fb m0, 2144)]).WF :=
+theorem frame_wf {m0 st : MachineData} (hS : StackOk m0 2160) (hk : Kept m0.dmem st.dmem) :
+    (Env.ofMachine st [(fb m0, 2160)]).WF :=
   Arrays.wf_one (fun i hi ↦ hk _ ((Arrays.frame_ok hS (Nat.le_refl _)).1 i hi)) (fb_noWrap hS)
 
-theorem frame_match [Labels] {m0 st : MachineData} (hS : StackOk m0 2144)
-    (hsp : st.regs.SP.toBitVec = fb m0) : Match (Env.ofMachine st [(fb m0, 2144)]) frameS st :=
+theorem frame_match [Labels] {m0 st : MachineData} (hS : StackOk m0 2160)
+    (hsp : st.regs.SP.toBitVec = fb m0) : Match (Env.ofMachine st [(fb m0, 2160)]) frameS st :=
   match_ofMachine ⟨rfl, fun _ ↦ Arrays.frame_aligned hS (Nat.le_refl _) rfl, trivial⟩
     (by rw [hsp]; simp [Sym.eval]) trivial trivial trivial trivial
 
@@ -137,19 +137,19 @@ theorem start (hp : Placed code k)
     unfold nTables
     rw [← Array.size_map (f := fun t ↦ (t.opcode, t.width)), NativeVm.Math.Layout.tablesW_shape]
     rfl
-  have hS : StackOk m0 2144 := hS
+  have hS : StackOk m0 2160 := hS
   rw [nt] at hrh hoh
-  obtain ⟨hwf, hm⟩ := Arrays.entry_match hS (F := 2144) (by decide) (by decide)
+  obtain ⟨hwf, hm⟩ := Arrays.entry_match hS (F := 2160) (by decide) (by decide)
   -- `b0`: the prologue
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf hm fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hsp, hw, hmem, hregs⟩ := after_eq run_b0 ▸ b0_frame
-  have hf1 : Frame m0 2144 2144 slots (fun _ ↦ False) st1.data :=
+  have hf1 : Frame m0 2160 2160 slots (fun _ ↦ False) st1.data :=
     Frame.of_entry (rs := []) hS (Nat.le_refl _) hm1 hwf hsp hw hregs hmem
   have h0 : st1.data.regs.X0.toBitVec = fb m0 + BitVec.ofNat 64 568 :=
     (hm1.regs .X0 (.ptr 0 568) rfl).trans (by simp [Sym.eval, Arrays.frameEnv])
-  have h2 : st1.data.regs.X2.toNat = 1512 := congrArg BitVec.toNat (hm1.regs .X2 _ rfl)
+  have h2 : st1.data.regs.X2.toNat = 1528 := congrArg BitVec.toNat (hm1.regs .X2 _ rfl)
   -- `memset`
-  have hrd := frame_readable hS (Nat.le_refl _) hf1 (o := 568) (k := 1512) (by decide)
+  have hrd := frame_readable hS (Nat.le_refl _) hf1 (o := 568) (k := 1528) (by decide)
   refine call_then hpc1 hms ⟨by rw [h0, h2]; exact hrd.1, by rw [h0, h2]; exact hrd.2⟩
     fun st2 hpc2 ⟨_, _, hsame2, hsv2⟩ ↦ ?_
   rw [h0, h2] at hsame2
@@ -167,11 +167,11 @@ theorem start (hp : Placed code k)
     rw [show st2.data.regs.X23 = st1.data.regs.X23 from hsv2.1 .X23 rfl]
     exact (hm1.regs .X23 (.ptr 0 0) rfl).trans (by simp [Sym.eval, Arrays.frameEnv])
   -- `b1`: the first 71 columns
-  have hfr := Arrays.frame_ok hS (Nat.le_refl 2144)
-  have hwf2 : (Env.ofMachine st2.data [(fb m0, 2144), (m0.regs.X3.toBitVec, 48)]).WF :=
+  have hfr := Arrays.frame_ok hS (Nat.le_refl 2160)
+  have hwf2 : (Env.ofMachine st2.data [(fb m0, 2160), (m0.regs.X3.toBitVec, 48)]).WF :=
     Env.wf_of ⟨⟨fun i hi ↦ hf2.kept _ (hfr.1 i hi), hfr.2.1⟩,
       ⟨fun i hi ↦ hf2.kept _ (hrh.1 i hi), hrh.2⟩, trivial⟩ (List.pairwise_pair.mpr hoh.symm)
-  have hmf : Match (Env.ofMachine st2.data [(fb m0, 2144), (m0.regs.X3.toBitVec, 48)]) fillS st2.data :=
+  have hmf : Match (Env.ofMachine st2.data [(fb m0, 2160), (m0.regs.X3.toBitVec, 48)]) fillS st2.data :=
     match_ofMachine ⟨rfl, fun _ ↦ Arrays.frame_aligned hS (Nat.le_refl _) rfl, rfl, nofun, trivial⟩
       (by rw [hf2.sp]; simp [Sym.eval])
       ⟨(congrArg UInt64.toBitVec g20).trans (by simp [Sym.eval]), trivial⟩
@@ -179,9 +179,9 @@ theorem start (hp : Placed code k)
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) run_b1 hwf2
     (hpc2.trans (by rw [Nat.add_assoc, b0_next])) hmf fun st3 hm3 hpc3 ↦ ?_
   obtain ⟨hk, hwr, hv⟩ := after_eq run_b1 ▸ b1_facts
-  have hw3 := frame_write (lo := 2080) (slots := slots) hS (Nat.le_refl _) hm3 hwf2 hwr (by decide)
+  have hw3 := frame_write (lo := 2096) (slots := slots) hS (Nat.le_refl _) hm3 hwf2 hwr (by decide)
     (by decide)
-  have hval := colSym_eval (env := Env.ofMachine st2.data [(fb m0, 2144), (m0.regs.X3.toBitVec, 48)])
+  have hval := colSym_eval (env := Env.ofMachine st2.data [(fb m0, 2160), (m0.regs.X3.toBitVec, 48)])
     (hs := heights m0) (congrArg UInt64.toBitVec g22) (congrArg UInt64.toBitVec g21)
     (fun t ht ↦ by
       rw [show heights m0 = natsOf m0 m0.regs.X3 6 by simp only [heights, nt],
@@ -202,7 +202,7 @@ theorem start (hp : Placed code k)
     rwa [hval _ (srcOf_le c), ← kapF_eq] at h
 
 /-- **A turn of the loop** (`b2`): columns `71 + 4 j` to `74 + 4 j`. -/
-theorem turn (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 2144) {j : Nat} (hj : j < 47)
+theorem turn (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 2160) {j : Nat} (hj : j < 47)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.ColumnKappas.b2Offset))
     (h8 : st.data.regs.X8 = (32 * j).toUInt64) (hI : Filled m0 (71 + 4 * j) st.data) :
     Eventually (step1 Host.exe) (fun s ↦
@@ -263,8 +263,8 @@ theorem turn (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 2144) {j :
       show (st'.data.regs.getXReg .X8).toBitVec = BitVec.ofNat 64 (32 * (j + 1))
       rw [h, Env.ofMachine_regs, h8', ← BitVec.ofNat_add, Nat.mul_add]
 
-/-- **The loop**: every column but the last. -/
-theorem loop (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 2144) {st : MachineState}
+/-- **The loop**: every column but the last three. -/
+theorem loop (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 2160) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.ColumnKappas.b2Offset)) (h8 : st.data.regs.X8 = 0)
     (hI : Filled m0 71 st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.ColumnKappas.b3Offset) ∧
@@ -289,24 +289,24 @@ theorem wordAt_copied {d d' : DataMem} {a b : BitVec 64} {n o : Nat} {v : UInt64
   rw [h (o + i) (by simp only [NativeRustcArm.bytesOf, List.length_map, List.length_range]; omega)]
   simp only [NativeRustcArm.bytesOf, List.getElem_map, List.getElem_range, hg, Option.getD_some]
 
-/-- **The last column, `memcpy` and the epilogue** (`b3`, `b4`). -/
+/-- **The last three columns, `memcpy` and the epilogue** (`b3`, `b4`). -/
 theorem finish (hp : Placed code k)
     (hmc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {m0 : MachineData} (hpre : ColumnKappasPre m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.ColumnKappas.b3Offset)) (hI : Filled m0 259 st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf m0 ∧ ColumnKappasPost m0 s.data) st := by
   obtain ⟨hS, hro, hoo, -, -⟩ := hpre
-  have hS : StackOk m0 2144 := hS
-  have hfr := Arrays.frame_ok hS (Nat.le_refl 2144)
-  -- `b3`: the last column
+  have hS : StackOk m0 2160 := hS
+  have hfr := Arrays.frame_ok hS (Nat.le_refl 2160)
+  -- `b3`: the last three columns
   have hwf := frame_wf hS hI.fr.kept
   have hm := frame_match hS hI.fr.sp
   refine exec_at (infix_of b3_in_code (by simp [b3]) hp) run_b3 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hk, hw, hv⟩ := after_eq run_b3 ▸ b3_facts
-  have hw1 := frame_write (lo := 2080) (slots := slots) hS (Nat.le_refl _) hm1 hwf
+  have hw1 := frame_write (lo := 2096) (slots := slots) hS (Nat.le_refl _) hm1 hwf
     (fun w h ↦ ⟨(hw w h).1, (hw w h).2.2⟩) (by decide) (by decide)
   have hf1 := Frame.of_block hI.fr hS (Nat.le_refl _) hm hm1 hwf hk hw1.1 hw1.2
-  have hcol : ∀ c < 260, WordAt st1.data.dmem (fb m0 + BitVec.ofNat 64 (8 * c)) (κ m0 c) := by
+  have hcol : ∀ c < 262, WordAt st1.data.dmem (fb m0 + BitVec.ofNat 64 (8 * c)) (κ m0 c) := by
     intro c hc
     by_cases hlt : c < 259
     · refine Arrays.bytesAt_congr (hI.cols c hlt) fun i hi ↦ hm1.get?_mem0 hwf ?_
@@ -317,21 +317,22 @@ theorem finish (hp : Placed code k)
       simp only [Env.ofMachine_regions, List.getElem?_cons_zero, Option.some.injEq,
         Prod.mk.injEq] at hb
       obtain ⟨rfl, rfl⟩ := hb
-      have hnw : (fb m0).toNat + 2144 ≤ 2 ^ 64 := fb_noWrap hS
+      have hnw : (fb m0).toNat + 2160 ≤ 2 ^ 64 := fb_noWrap hS
       rw [addr_add_add, Arrays.toNat_add_ofNat' (by omega)] at h1
       omega
-    · obtain rfl : c = 259 := by omega
-      have h := Match.wordAt_write hm1 (r := 0) (o := 2072) rfl (by decide) hv
-      rw [← hI.x10]
+    · have h := Match.wordAt_write hm1 (r := 0) (o := 2072 + 8 * (c - 259)) rfl (by omega)
+        (hv _ (by omega))
+      rw [show 2072 + 8 * (c - 259) = 8 * c by omega] at h
+      rw [κ_keccak m0 (by omega : 71 ≤ c), ← hI.x10]
       exact h
   -- `memcpy`
   have g0 : st1.data.regs.X0 = m0.regs.X0 :=
     (UInt64.toBitVec_inj.mp (hm1.regs .X0 _ rfl)).trans hI.x19
   have g1 : st1.data.regs.X1.toBitVec = fb m0 :=
     (hm1.regs .X1 (.ptr 0 0) rfl).trans (by simp [Sym.eval])
-  have g2 : st1.data.regs.X2.toNat = 2080 := congrArg BitVec.toNat (hm1.regs .X2 _ rfl)
-  have hap : Apart m0.regs.X0.toBitVec 2080 (fb m0) 2080 := by
-    have h := apart_frame_sub hS (Nat.le_refl _) hoo (o := 0) (k := 2080) (by decide)
+  have g2 : st1.data.regs.X2.toNat = 2096 := congrArg BitVec.toNat (hm1.regs .X2 _ rfl)
+  have hap : Apart m0.regs.X0.toBitVec 2096 (fb m0) 2096 := by
+    have h := apart_frame_sub hS (Nat.le_refl _) hoo (o := 0) (k := 2096) (by decide)
     rw [addr_add_zero] at h
     exact h.symm
   refine call_then hpc1 hmc (by
@@ -341,13 +342,13 @@ theorem finish (hp : Placed code k)
       NativeRustcVm.NoWrap.mono (fb_noWrap hS) (by decide), hap⟩) fun st2 hpc2 ⟨_, hcp, hsame2, hsv2⟩ ↦ ?_
   rw [g0, g1, g2] at hcp
   rw [g0, g2] at hsame2
-  have hf1' : Frame m0 2144 2144 slots (InRange m0.regs.X0.toBitVec kappasBytes) st1.data :=
+  have hf1' : Frame m0 2160 2160 slots (InRange m0.regs.X0.toBitVec kappasBytes) st1.data :=
     ⟨hf1.sp, hf1.frame, hf1.regs, fun p h ↦ hf1.same p fun hp ↦ h (hp.imp False.elim id), hf1.kept⟩
   have hf2 := Frame.call hf1' hsame2 hsv2 (fun _ h ↦ .inl h) fun q hq i hi h ↦ by
-    have h2 := (show ∀ q ∈ slots, q.1 + 8 ≤ 2144 by decide) q hq
+    have h2 := (show ∀ q ∈ slots, q.1 + 8 ≤ 2160 by decide) q hq
     rw [addr_add_add] at h
     exact Arrays.not_inRange_of_apart (NativeRustcVm.Apart.symm hoo) (Arrays.stack_noWrap hS) hro.2
-      (show q.1 + i < 2144 by omega) h
+      (show q.1 + i < 2160 by omega) h
   -- `b4`: the epilogue
   have hwf2 := frame_wf hS hf2.kept
   have hm2 := frame_match hS hf2.sp
@@ -363,7 +364,7 @@ theorem finish (hp : Placed code k)
     unfold natWords
     rw [NativeRustcVm.wordsAt_iff]
     intro c hc
-    have hc' : c < 260 := by simpa [columnKappas_size'] using hc
+    have hc' : c < 262 := by simpa [columnKappas_size'] using hc
     have h := wordAt_copied hcp (o := 8 * c) (by omega) (hcol c hc')
     have hc2 : c < (columnKappas m0.regs.X1.toNat m0.regs.X2.toNat (heights m0)).size := by
       rw [columnKappas_size']; exact hc'

@@ -8,7 +8,7 @@ public import NativeRustcVmArm.Layout.PlacementsOf.Loop1
 
 `b0` saves the registers, opens the frame and zeroes `block_cols`, `b1` zeroes `block_sizes`,
 `b2` starts the first loop at `.L2` with nothing stacked (`entry`). The loop (`loop1`) runs
-`turn1` and `l1` over the `260` columns, out at `.L5` (`b7`).
+`turn1` and `l1` over the `262` columns, out at `.L5` (`b7`).
 -/
 
 namespace NativeRustcVmArm.Layout.PlacementsOf
@@ -28,7 +28,7 @@ theorem entry (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm
     {m0 : MachineData} (hF : Facts m0) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b4Offset) ∧ I1 m0 0 0 st.data)
       ⟨m0, Host.addrOf k⟩ := by
-  obtain ⟨hwf, hm⟩ := Arrays.entry_match hF.stack (F := 4512) (by decide) (by decide)
+  obtain ⟨hwf, hm⟩ := Arrays.entry_match hF.stack (F := 4528) (by decide) (by decide)
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf hm fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hw, hmem, hregs⟩ := Arrays.after_eq run_b0 ▸ b0_frame
   have hb1 : Bd m0 st1.data := Arrays.Body.of_entry hF.stack (by decide) hm1 rfl hw hregs hmem
@@ -91,16 +91,16 @@ theorem entry (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm
     rw [hr5 .X19 rfl, hsv4 .X19 rfl, hr3 .X19 rfl, hsv2 .X19 rfl]; exact g19'
 
 /-- **The first loop**, from `.L2` at column `c` to `.L6` with every column tested. -/
-theorem loop1 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 260)
+theorem loop1 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 262)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b4Offset)) (hI : I1 m0 c c st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b7Offset) ∧ I1 m0 260 260 s.data)
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b7Offset) ∧ I1 m0 262 262 s.data)
       st := by
-  refine Sym.loop (fun n s ↦ ∃ c, c < 260 ∧ 260 - c = n ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b4Offset) ∧
+  refine Sym.loop (fun n s ↦ ∃ c, c < 262 ∧ 262 - c = n ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b4Offset) ∧
       I1 m0 c c s.data) (fun n s ⟨c, hc, hn, hpc, hI⟩ ↦ ?_) ⟨c, hc, rfl, hpc, hI⟩
   refine Eventually.bind (turn1 hp hF hc hpc hI) fun s1 ⟨hpc1, hI1⟩ ↦ ?_
   refine Eventually.mono (l1 hp hc hpc1 hI1) fun s2 h ↦ ?_
   rcases h with ⟨hlt, hpc2, hI2⟩ | ⟨_, hpc2, hI2⟩
-  · exact Or.inr ⟨260 - (c + 1), by omega, c + 1, hlt, rfl, hpc2, hI2⟩
+  · exact Or.inr ⟨262 - (c + 1), by omega, c + 1, hlt, rfl, hpc2, hI2⟩
   · exact Or.inl ⟨hpc2, hI2⟩
 
 end
