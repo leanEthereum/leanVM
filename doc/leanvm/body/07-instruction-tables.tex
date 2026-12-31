@@ -116,7 +116,7 @@ The table has $191$ columns:
 \end{itemize}
 The output and input words are virtual: none has a block of its own in the stack, and the Keccak reduction of Annex~\ref{annex:keccak} proves the claims on them. That annex also commits the state after $12$ rounds, $\kmid{\ell}$.
 
-\paragraph{Limbs.} A word that the row reads or writes holds $[a,b)$ of its state, $a$ being the number of bytes that the words before it hold (\S\ref{sec:vm}). Its limb $i<3$ is $[a+8i,\,\min(a+8i+8,b))$, zero if empty. It is a lane, a chunk, a head or the tail, or two of them, since a $20$-byte word starts at a byte that is $2$ modulo $4$: $\kib{42}{50}=\kib{42}{46}+x^{32}\,\kib{46}{50}$ and $\kob{16}{20}=\kob{16}{18}+x^{16}\,\kob{18}{20}$.
+\paragraph{Limbs.} A word that the row reads or writes holds $[a,b)$ of its state, $a$ being the number of bytes that the words before it hold (\S\ref{sec:vm}). Its limb $i<3$ is $[a+8i,\,\min(a+8i+8,b))$, zero if empty. It is a lane, a chunk, a head or the tail, or the sum of two of them, the second shifted: $\kib{42}{50}=\kib{42}{46}+x^{32}\,\kib{46}{50}$ and $\kob{16}{20}=\kob{16}{18}+x^{16}\,\kob{18}{20}$.
 
 \paragraph{Words.} Let $m^{L}_{c,i}$ be limb $i$ of the word read $c$ in input layout $L$, and $d^{M}_{k,i}$ limb $i$ of the word written $k$ in output layout $M$, zero if $M$ has no word $k$. With $F_n$ bit $n$ of $F$, which the bytecode read binds, the row's words $c,k<9$ are
 \[
