@@ -1126,9 +1126,8 @@ namespace Sponge
 
 open LeanVM.Parameters LeanVM.Core
 
-/-- The names: the argument, nine message cells, the state's cells, the ninth cell's halves, the two outputs. -/
+/-- The names: the nine message cells, the state's cells, the ninth cell's halves, the two outputs. -/
 inductive SN where
-  | a
   | msg (i : ℕ)
   | tk (j : ℕ)
   | sp (j : ℕ)
@@ -1137,31 +1136,30 @@ inductive SN where
 
 instance : Coded SN where
   code n := match n with
-    | .a => 0 | .msg i => 4 * i + 1 | .tk j => 4 * j + 2 | .o j => 4 * j + 3 | .sp j => 4 * j + 4
+    | .msg i => 4 * i | .tk j => 4 * j + 1 | .sp j => 4 * j + 2 | .o j => 4 * j + 3
 
-/-- `keccak_cells(msg, out)`, nine hinted cells into two, lowered as the compiler lowers it: cell `8` in two halves,
+/-- `keccak_cells(msg, out)`, nine cells into two, lowered as the compiler lowers it: cell `8` in two halves,
 `lo + y · hi`; block `0` reads the first eight cells, `lo` and the zero capacity (the padding run `[0x01, 0, 0, 0, 0]`)
 and writes its state, in the odd layout; block `1` reads `hi` and the padding (`0x01` at byte `144`, `0x80` at byte `271`)
 added to the state's rate words, the state's capacity, and writes the digest. -/
 def f (pad : E := word 0 9223372036854775808) : Fn where
   id := 0
-  params := [.n 0]
-  body := [.atom (.hint (.witness "w" (.stack ((List.range 9).map (.n <| · + 1))))),
-    .atom (.const (.n 10) (word 1 0)), .atom (.const (.n 11) 0), .atom (.const (.n 12) 0),
-    .atom (.const (.n 13) 0), .atom (.const (.n 14) 0),
-    .atom (.hint (.limbs (.n 9) [.n 34, .n 35])), .atom (.const (.n 36) (word 0 1)),
-    .atom (.mul (.n 37) (.n 36) (.n 35)), .atom (.add (.n 9) (.n 34) (.n 37)),
-    .atom (.keccak ((List.range 8).map (.n <| · + 1) ++ [.n 34, .n 11, .n 12, .n 13, .n 14])
-      ((List.range 13).map (.n <| · + 15)) ⟨.even, .state .odd⟩),
-    .atom (.add (.n 28) (.n 15) (.n 35)), .atom (.add (.n 29) (.n 16) (.n 10)),
-    .atom (.const (.n 30) pad), .atom (.add (.n 31) (.n 23) (.n 30)),
-    .atom (.keccak [.n 28, .n 29, .n 17, .n 18, .n 19, .n 20, .n 21, .n 22, .n 31, .n 24, .n 25, .n 26, .n 27]
-      [.n 32, .n 33] ⟨.odd, .two⟩),
-    .ret [.n 32, .n 33]]
+  params := (List.range 9).map .n
+  body := [.atom (.const (.n 9) (word 1 0)), .atom (.const (.n 10) 0), .atom (.const (.n 11) 0),
+    .atom (.const (.n 12) 0), .atom (.const (.n 13) 0),
+    .atom (.hint (.limbs (.n 8) [.n 14, .n 15])), .atom (.const (.n 16) (word 0 1)),
+    .atom (.mul (.n 17) (.n 16) (.n 15)), .atom (.add (.n 8) (.n 14) (.n 17)),
+    .atom (.keccak ((List.range 8).map .n ++ [.n 14, .n 10, .n 11, .n 12, .n 13])
+      ((List.range 13).map (.n <| · + 18)) ⟨.even, .state .odd⟩),
+    .atom (.add (.n 31) (.n 18) (.n 15)), .atom (.add (.n 32) (.n 19) (.n 9)),
+    .atom (.const (.n 33) pad), .atom (.add (.n 34) (.n 26) (.n 33)),
+    .atom (.keccak [.n 31, .n 32, .n 20, .n 21, .n 22, .n 23, .n 24, .n 25, .n 34, .n 27, .n 28, .n 29, .n 30]
+      [.n 35, .n 36] ⟨.odd, .two⟩),
+    .ret [.n 35, .n 36]]
 
 /-- Its reference function, the outputs `o0`, `o1`. -/
 def r (o0 : Tm SN := .v (.o 0)) (o1 : Tm SN := .v (.o 1)) : Func SN where
-  params := [.a]
+  params := (List.range 9).map .msg
   body := sponge (fun j => .v (.tk j)) (fun j => .v (.sp j)) ((List.range 9).map (.v <| .msg ·)) 9 [o0, o1]
   rets := [.v (.o 0), .v (.o 1)]
 
@@ -1194,7 +1192,7 @@ thirteen words, the second reads them.
 
 namespace LeanVMTests.Guest.Vc
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value.Keccak LeanVM.Guest
 
 /-- Calls the functions `1`, `2` (a `callIf`) and `3`, `4` (a `dispatch`'s arms). -/
 noncomputable def body : List Stmt := [
@@ -1218,7 +1216,7 @@ noncomputable def body : List Stmt := [
 
 /-- The `KECCAK`'s output, the permuted state of the cells it reads. -/
 noncomputable abbrev bodyOut (x2 a : E) : KeccakState :=
-  keccakF1600 (stateOfCells (cells13 [x2, word 1 0, x2, word 1 0, x2, word 1 0, x2, word 1 0, a, a, a, a, a])
+  keccakF1600 (stateOfCells (cellsOf [x2, word 1 0, x2, word 1 0, x2, word 1 0, x2, word 1 0, a, a, a, a, a])
     false)
 
 example (C : CallRel) (rd : Reader) (p a : E) (rets : List E) :
@@ -1230,7 +1228,7 @@ example (C : CallRel) (rd : Reader) (p a : E) (rets : List E) :
             ∃ x12, LoadHolds rd x11 0 x12 ∧
               x2.limb 2 = 0 ∧ (word 1 0).limb 2 = 0 ∧ x2.limb 2 = 0 ∧ (word 1 0).limb 2 = 0 ∧
               x2.limb 2 = 0 ∧ (word 1 0).limb 2 = 0 ∧ x2.limb 2 = 0 ∧ (word 1 0).limb 2 = 0 ∧
-              a.limb 2 = 0 ∧ a.limb 2 = 0 ∧ a.limb 2 = 0 ∧ a.limb 2 = 0 ∧ a.limb 2 = 0 ∧
+              a.limb 2 = 0 ∧ a.limb 2 = 0 ∧ a.limb 2 = 0 ∧ a.limb 2 = 0 ∧ a.limb 2 = 0 ∧ a.limb 1 = 0 ∧
               IsInK (cellsOfState (bodyOut x2 a) false 0) ∧ (cellsOfState (bodyOut x2 a) false 0 ≠ 0 → C 2 [x2] []) ∧
               ∃ x15, (∃ j, cellsOfState (bodyOut x2 a) false 1 = ofK (addressOfIndex j) ∧
                   ∃ (_ : j < 2), C [3, 4][j] [x2] [x15]) ∧
@@ -1311,19 +1309,19 @@ noncomputable def sponge : List Stmt := [
 
 /-- The first `KECCAK`'s output cells, in the odd layout. -/
 noncomputable abbrev spongeSt (p : E) : Fin 13 → E :=
-  cellsOfState (keccakF1600 (stateOfCells (cells13 [p, p, p, p, p, p, p, p, p, p, p, p, p]) false)) true
+  cellsOfState (keccakF1600 (stateOfCells (cellsOf [p, p, p, p, p, p, p, p, p, p, p, p, p]) false)) true
 
 example (C : CallRel) (rd : Reader) (p : E) (rets : List E) :
     Fn.Sem C rd ⟨0, [.n 0], sponge⟩ [p] rets ↔
       p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧
       p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧
-      p.limb 2 = 0 ∧ word 0 0 = 0 ∧ word 0 0 = 0 ∧ word 0 0 = 0 ∧ word 0 0 = 0 ∧
+      p.limb 2 = 0 ∧ p.limb 1 = 0 ∧
       (spongeSt p 0).limb 2 = 0 ∧ (spongeSt p 1).limb 2 = 0 ∧ (spongeSt p 2).limb 2 = 0 ∧
       (spongeSt p 3).limb 2 = 0 ∧ (spongeSt p 4).limb 2 = 0 ∧ (spongeSt p 5).limb 2 = 0 ∧
       (spongeSt p 6).limb 2 = 0 ∧ (spongeSt p 7).limb 2 = 0 ∧ (spongeSt p 8).limb 2 = 0 ∧
       (spongeSt p 9).limb 2 = 0 ∧ (spongeSt p 10).limb 2 = 0 ∧ (spongeSt p 11).limb 2 = 0 ∧
-      (spongeSt p 12).limb 2 = 0 ∧ word 0 0 = 0 ∧ word 0 0 = 0 ∧ word 0 0 = 0 ∧ word 0 0 = 0 ∧
-      [cellsOfState (keccakF1600 (stateOfCells (cells13 [spongeSt p 0, spongeSt p 1, spongeSt p 2,
+      (spongeSt p 12).limb 2 = 0 ∧ (spongeSt p 0).limb 1 = 0 ∧
+      [cellsOfState (keccakF1600 (stateOfCells (cellsOf [spongeSt p 0, spongeSt p 1, spongeSt p 2,
         spongeSt p 3, spongeSt p 4, spongeSt p 5, spongeSt p 6, spongeSt p 7, spongeSt p 8, spongeSt p 9,
         spongeSt p 10, spongeSt p 11, spongeSt p 12]) true)) false 0] = rets := by
   vc
