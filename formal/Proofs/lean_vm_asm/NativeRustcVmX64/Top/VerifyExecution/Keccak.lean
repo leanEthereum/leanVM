@@ -42,14 +42,14 @@ private theorem keccakTables_eq [Labels] : keccakTables = keccakItems.map roRegi
   have ho : (NativeRustcVm.Data.Item.bytes .keccakOutputWindows).length = 2304 := by
     rw [NativeRustcVm.Data.Item.bytes, NativeRustcVm.length_wordsBytes]
     decide +kernel
-  have hi : (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length = 1728 := by
+  have hi : (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length = 64 * keccakInputWords := by
     rw [NativeRustcVm.Data.Item.bytes, NativeRustcVm.length_wordsBytes]
     decide +kernel
   have eo : outputWindowsRegion = roRegion .keccakOutputWindows := by
     change ⟨rodataAddr .keccakOutputWindows, 2304⟩ = roRegion .keccakOutputWindows
     simp only [roRegion, ho]
   have ei : inputWindowsRegion = roRegion .keccakInputWindows := by
-    change ⟨rodataAddr .keccakInputWindows, 1728⟩ = roRegion .keccakInputWindows
+    change ⟨rodataAddr .keccakInputWindows, 64 * keccakInputWords⟩ = roRegion .keccakInputWindows
     simp only [roRegion, hi]
   have erc : rcRegion = roRegion .keccakRC := by
     unfold rcRegion
