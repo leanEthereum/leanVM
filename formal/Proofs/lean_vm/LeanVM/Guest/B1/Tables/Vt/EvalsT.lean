@@ -85,7 +85,7 @@ def vtEvalData : List (ℕ × ℕ) :=
     (5887, 6313), (5898, 6323), (5910, 6346), (5921, 6356), (5932, 6366), (5943, 6376),
     (5955, 6399), (5966, 6409), (5977, 6419), (5988, 6429), (6000, 6452), (6011, 6462),
     (6022, 6472), (6033, 6482), (6045, 6505), (6056, 6515), (6067, 6525), (6078, 6535),
-    (6090, 6558), (6101, 6568)]
+    (6090, 6558), (6101, 6568), (6112, 6578), (6123, 6588)]
 
 /-- The permutations: first statement, outputs' first value. -/
 def vtPermData : List (ℕ × ℕ) :=
@@ -114,16 +114,16 @@ abbrev vtCap0 : ℕ := 2318
 abbrev vtZ : ℕ := 2233
 
 /-- The last permutation's position. -/
-abbrev vtLastAt : ℕ := 9085
+abbrev vtLastAt : ℕ := 9287
 
 /-- The last permutation's output run's first value: `keccak_claims`' challenge. -/
-abbrev vtLastOut : ℕ := 9550
+abbrev vtLastOut : ℕ := 9750
 
 /-- The position of the pointer to the last permutation's state. -/
-abbrev vtPtrAt : ℕ := 9089
+abbrev vtPtrAt : ℕ := 9291
 
 /-- The pointer to the last permutation's state, which the function returns. -/
-abbrev vtPtr : ℕ := 9566
+abbrev vtPtr : ℕ := 9766
 
 /-- Evaluation `k`'s value, read by the recursors (`vtEvB_eq`). -/
 def vtEvB (k : ℕ) : ℕ := (elemR vtEvalData k (0, 0)).2
