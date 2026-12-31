@@ -82,42 +82,44 @@ Instruction & Operands & Semantics\\
 
 \vspace{5mm}
 
-\texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits. It reads its input state from thirteen words, and writes bytes of its output state to at most thirteen words.
+\texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits.
 
-\emph{Bytes.} A state is $200$ bytes: its byte $8\ell+j$ is byte $j$ of lane $\ell$, the lane's bits $8j$ to $8j+7$. Its bytes $0$ to $135$ (lanes $0$ to $16$) are the \emph{rate}, and its bytes $136$ to $199$ the \emph{capacity}. Write $[a,b)$ for the bytes $a$ to $b-1$ of a state. A memory word is $24$ bytes in the same way: its byte $8i+j$ is byte $j$ of its limb $c_i$, the coefficients of $x^{8j}$ to $x^{8j+7}$. A word \emph{holds $n$ bytes}, $0\le n\le24$, when its bytes from byte $n$ on are zero. A word \emph{holds $[a,b)$} when it holds $b-a$ bytes and its byte $j$ is the state's byte $a+j$, for every $j<b-a$. A word that holds no byte is zero: it is \emph{empty}.
+\emph{Bytes.} A lane is $8$ bytes: its byte $j$ is its bits $8j$ to $8j+7$. A limb is $8$ bytes in the same way: its byte $j$ is its coefficients of $x^{8j}$ to $x^{8j+7}$. So a state is $200$ bytes, lane $0$ first, and a word is $24$ bytes, limb $c_0$ first. We write $[a,b)$ for the bytes $a$ to $b-1$ of a state. A word \emph{holds $n$ bytes} when all its bytes but the first $n$ are zero.
 
-\emph{Words read.} \texttt{KECCAK} reads \emph{message word} $c<9$ at $\loc{o_c}$ and \emph{capacity word} $k<4$ at $\loc{\gen^{k}\cdot o_{\mathit{cap}}}$. Capacity word $k$ holds $[136+16k,\,152+16k)$ of the input state. The nine message words hold its rate, in one \emph{layout}, with $s\in\{2,6,10,14,18\}$:
+\emph{Input.} \texttt{KECCAK} reads thirteen words: nine \emph{message words} $\loc{o_0},\dots,\loc{o_8}$, then four \emph{capacity words} $\loc{\gen^{k}\cdot o_{\mathit{cap}}}$, $k<4$. The input state is the bytes that they hold, laid end to end. A capacity word holds $16$ bytes. A message word holds the number of bytes that the \emph{layout} gives it:
 \begin{center}
-\begin{tabularx}{\textwidth}{@{}llX@{}}
+\begin{tabular}{@{}lccccccccc@{}}
 \hline
-layout & flag (bit) & message word $c$ holds\\
+ & \multicolumn{9}{c}{bytes held by message word}\\
+layout & $0$ & $1$ & $2$ & $3$ & $4$ & $5$ & $6$ & $7$ & $8$\\
 \hline
-even & $\kflag{even}$ ($0$) & $[16c,\,16c+16)$ for $c<8$; $[128,136)$ for $c=8$, a half word\\
-odd & $\kflag{odd}$ ($1$) & $[0,8)$ for $c=0$, a half word; $[16c-8,\,16c+8)$ for $c\ge1$\\
-head & $\kflag{head}$ ($2$) & $[0,16)$, $[16,34)$, $[34,42)$ for $c=0,1,2$; $[42+20(c-3),\,62+20(c-3))$ for $3\le c\le6$; $[122,136)$ for $c=7$; empty for $c=8$\\
-packed $s$ & $\kflag{packed}_s$ ($3+\frac{s-2}{4}$) & $[0,s)$ for $c=0$; $[s+20(c-1),\,\min(s+20c,136))$ for $c\ge1$, empty once $s+20(c-1)\ge136$\\
+even & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $8$\\
+odd & $8$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$\\
+head & $16$ & $18$ & $8$ & $20$ & $20$ & $20$ & $20$ & $14$ & $0$\\
+packed $2$ & $2$ & $20$ & $20$ & $20$ & $20$ & $20$ & $20$ & $14$ & $0$\\
+packed $6$ & $6$ & $20$ & $20$ & $20$ & $20$ & $20$ & $20$ & $10$ & $0$\\
+packed $10$ & $10$ & $20$ & $20$ & $20$ & $20$ & $20$ & $20$ & $6$ & $0$\\
+packed $14$ & $14$ & $20$ & $20$ & $20$ & $20$ & $20$ & $20$ & $2$ & $0$\\
+packed $18$ & $18$ & $20$ & $20$ & $20$ & $20$ & $20$ & $18$ & $0$ & $0$\\
 \hline
-\end{tabularx}
+\end{tabular}
 \end{center}
-The two \emph{half words} are the one exception to this table. A half word has its eight bytes in one limb, $c_0$ in the even layout and $c_1$ in the odd layout, and its limb $c_2$ is zero. The other of its limbs $c_0$ and $c_1$ is its \emph{fill limb}: it holds any value when read, and zero when written.
+Each row adds up to $136$ bytes, the \emph{rate}; the capacity words hold the last $64$. For instance, in the head layout message word $3$ holds $[42,62)$ of the input state. \texttt{KECCAK} asserts that each of the thirteen words holds its number of bytes.
 
-A read is an assertion: the execution fails unless each of the thirteen words is as its layout says, zero beyond the bytes that it holds. The input state is the state whose bytes these words hold.
-
-\emph{Words written.} \texttt{KECCAK} writes word $k$ at $\loc{\gen^{k}\cdot o_{\mathit{out}}}$, in one \emph{write mode}, with $s,t\in\{2,6,10,14,18\}$:
+\emph{Output.} \texttt{KECCAK} writes the words $\loc{\gen^{k}\cdot o_{\mathit{out}}}$, $k=0,1,\dots$: it asserts that they hold the first bytes of the output state, laid end to end. The \emph{write mode} gives how many words, and the number of bytes that each holds:
 \begin{center}
-\begin{tabularx}{\textwidth}{@{}lllX@{}}
+\begin{tabular}{@{}ll@{}}
 \hline
-write mode & flag (bit) & words written & written word $k$ holds, of the output state\\
+write mode & bytes held by the words written\\
 \hline
-state, even & $\kflag{state}^{\mathrm{even}}$ ($8$) & $13$ & for $k<9$, what message word $k$ holds in the even layout; for $k\ge9$, what capacity word $k-9$ holds\\
-state, odd & $\kflag{state}^{\mathrm{odd}}$ ($9$) & $13$ & the same, in the odd layout\\
-state, packed $s$ & $\kflag{state}^{s}$ ($10+\frac{s-2}{4}$) & $13$ & the same, in the layout packed $s$\\
-two & $\kflag{two}$ ($15$) & $2$ & $[0,16)$ and $[16,32)$\\
-value & $\kflag{value}$ ($16$) & $1$ & $[0,20)$\\
-cut $t$ & $\kflag{cut}_t$ ($17+\frac{t-2}{4}$) & $2$ & $[0,t)$ and $[t,20)$\\
+state $L$, for $L$ even, odd or packed $s$ & the nine of layout $L$, then $16$, $16$, $16$, $16$: the whole state\\
+two & $16$, $16$\\
+value & $20$\\
+cut $t$, for $t\in\{2,6,10,14,18\}$ & $t$, $20-t$\\
 \hline
-\end{tabularx}
+\end{tabular}
 \end{center}
-A write is an assertion too: the word at that address is the word that holds these bytes.
 
-\emph{Flags.} A valid program (\S\ref{sec:e2e-bc}) sets exactly one layout's flag, exactly one write mode's flag, and no other bit of $F$.
+\emph{Half words.} There is one exception. The word of $8$ bytes in the even and odd layouts is a \emph{half word}: its $8$ bytes are its limb $c_0$ in the even layout and its limb $c_1$ in the odd layout, and its limb $c_2$ is zero. Its other limb is its \emph{fill limb}: any value in the input, zero in the output.
+
+\emph{Flags.} $F$ has $22$ flags, one bit each. Bits $0$ to $7$ are the layouts, in the order of their table. Bits $8$ to $21$ are the write modes: state even, state odd, state packed $2$ to state packed $18$, two, value, cut $2$ to cut $18$. A valid program (\S\ref{sec:e2e-bc}) sets exactly one layout, exactly one write mode, and no other bit of $F$. We write $\kflag{m}$ for the flag of a layout or of a write mode $m$.
