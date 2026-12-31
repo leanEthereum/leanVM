@@ -165,14 +165,6 @@ theorem bigEndian_eq (k x : ℕ) : HashSig.bigEndian k x = beOnto k x [] := by
 
 ram_rewrite bigEndian_eq
 
-/-- A value's bytes at byte `2c` of two cells, off the cells' numbers (`bytesOnto`). -/
-theorem placedBytes_eq (c : Fin 8) (a b : E) :
-    placedBytes c [a, b] = ((bytesOnto 16 (B1.Sig.cellNat a) (bytesOnto 16 (B1.Sig.cellNat b) [])).drop
-      (2 * c.val)).take keccakValueBytes := by
-  rw [bytesOnto_cell, bytesOnto_cell, List.append_nil]
-  rfl
-
-ram_rewrite placedBytes_eq
 ram_rewrite sphincsOfBytes_eq
 
 /-! ## Claims from their cells (`Guest/B1/Main/ClaimParse.lean`), the bytes read once -/
