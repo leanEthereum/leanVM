@@ -209,7 +209,7 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
   obtain ⟨bc, st6, hF, h⟩ := runId_bind_some h
   obtain ⟨bus, claims⟩ := bc
   obtain ⟨xsT, hxsT, hO6, hR6, hg6, runT⟩ :=
-    seg_runsTo (noCommit_tablesSeg _ _ _ _ _ _) (endsAny_tablesSeg _ _ _ _ _ _ _).clear hg5 hF
+    seg_runsTo (noCommit_tablesSeg _ _ _ _ _ _) (endsClear_tablesSeg (fun _ _ _ ↦ endsClear_ret _) _ _ _ _ _ _) hg5 hF
   -- the Keccak reduction
   obtain ⟨kc, st7, hG, h⟩ := runId_bind_some h
   obtain ⟨xsK, hxsK, hO7, hR7, hg7, runK⟩ :=

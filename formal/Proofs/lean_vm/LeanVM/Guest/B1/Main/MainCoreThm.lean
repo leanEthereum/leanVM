@@ -522,7 +522,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
   have hAgg : ∀ a ∈ atomsIn mAgg, a.Holds rd σ :=
     blk (fun s hs => by clear * - hs; simp only [mFlat, List.mem_append]; tauto)
       (fun _ a ha haS => by have := mem_storesIn sAg ha haS; simp at this)
-  have tw : ∀ d c, Atom.const (.n c) (word 133823759239872512 0) ∈ mDefAtoms →
+  have tw : ∀ d c, Atom.const (.n c) (word 535295036959490048 0) ∈ mDefAtoms →
       Atom.mul (.n d) (.n (val% «main» "g_squares")) (.n c) ∈ mDefAtoms → (val% «main» "g_squares") < d → c < d →
       σ (.n d) = m.tabsW := fun d c hc hd h1 h2 => by
     rw [gM d _ c h1 h2 hd, gC c _ hc, hO (by decide)]

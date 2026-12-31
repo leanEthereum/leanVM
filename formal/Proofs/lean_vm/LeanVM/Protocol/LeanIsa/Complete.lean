@@ -11,6 +11,7 @@ import LeanVM.Protocol.LeanIsa.Sound
 public import LeanVM.Protocol.LeanIsa.Read
 import LeanVM.Protocol.LeanIsa.Relation
 public import LeanVM.Protocol.LeanIsa.Bus
+import LeanVM.Arithmetization.Soundness.MemChannel
 
 /-!
 # The adaptor, completeness
@@ -33,9 +34,9 @@ table's rows the stack holds the padding row (`padRow_stackOf`): zero committed 
 columns, input lanes and run words, output words Keccak-f[1600] of the zero state
 (`padOut_stackOf`), so its padding is honest (`paddingHonest_stackOf`). Then the bus and count
 clauses follow from the equivalences of `LeanIsa/Relation.lean`: the witness's Clean constraints
-make each constraint push its constraint pull, so the constraint pairs cancel; the public lines from
-the two public words of the image (`image_words`), which the seed rows put in the memory columns
-(`memLimb_stackOf`); and the Keccak region clause from how the honest `QKECCAK` is built: its slots
+make each constraint push its constraint pull, so the constraint pairs cancel; the verifier's two
+reads are on the witness's memory channel as on the instance's bus; and the Keccak region clause
+from how the honest `QKECCAK` is built: its slots
 `25 … 49` are the first twelve rounds of its slots `0 … 24`, step by step (`keccakHolds_stackOf`).
 
 A witness's rows may carry cells past their component's width, which no constraint reads and
@@ -409,45 +410,16 @@ private theorem memLimb_stackOf {input : PublicInput} (h : SatisfiedBy prog inpu
   fin_cases k <;> rfl
 
 /-- The image a witness satisfying the constraint system names holds the public words at
-`g^0` and `g^1`. -/
+`g^0` and `g^1`: the verifier's reads of them are correct reads. -/
 private theorem image_words {input : PublicInput} (h : SatisfiedBy prog input w)
     (h0 : 0 < 2 ^ (imageOf w.data).1) (h1 : 1 < 2 ^ (imageOf w.data).1) :
     (imageOf w.data).2 ⟨0, h0⟩ = input.word0 ∧ (imageOf w.data).2 ⟨1, h1⟩ = input.word1 := by
   have hκ : (imageOf w.data).1 < 64 := lt_of_le_of_lt h.caps.le_maxLogMem (by decide)
-  have e0 := (MemoryImage.read_gpow hκ (imageOf w.data).2 ⟨0, h0⟩).symm.trans h.word0_eq
-  have e1 := (MemoryImage.read_gpow hκ (imageOf w.data).2 ⟨1, h1⟩).symm.trans h.word1_eq
-  exact ⟨Option.some.inj e0, Option.some.inj e1⟩
-
-/-- The stack of a witness satisfying the constraint system holds the public lines: its memory
-columns' first two cells are the public words' limbs. -/
-private theorem publicLinesHold_stackOf {input : PublicInput} (h : SatisfiedBy prog input w)
-    (hs : Sizes.ofWitness w = some s) :
-    (leanIsaInstance prog s).PublicLinesHold input (stackOf prog s w) := by
-  obtain ⟨hp, rfl⟩ := eq_of_ofWitness hs
-  have h0 : 0 < 2 ^ (imageOf w.data).1 := Nat.two_pow_pos _
-  have h1 : 1 < 2 ^ (imageOf w.data).1 := Nat.one_lt_two_pow hp.ne'
-  obtain ⟨w0, w1⟩ := image_words h h0 h1
-  have hl : ∀ k : Fin 3,
-      cell prog (witnessSizes w hp) (stackOf prog (witnessSizes w hp) w) (memCol k.castSucc)
-        ⟨0, h0⟩ = input.word0.limb k ∧
-      cell prog (witnessSizes w hp) (stackOf prog (witnessSizes w hp) w) (memCol k.castSucc)
-        ⟨1, h1⟩ = input.word1.limb k := fun k ↦
-    ⟨(memLimb_stackOf h hp k _).trans (congrArg (·.limb k) w0),
-      (memLimb_stackOf h hp k _).trans (congrArg (·.limb k) w1)⟩
-  intro l hl'
-  have hls : (publicLines prog (witnessSizes w hp) input).toList =
-      [⟨memCol 0, input.lanes 0, input.lanes 2, false, hp⟩,
-        ⟨memCol 1, input.lanes 1, input.lanes 3, false, hp⟩, ⟨memCol 2, 0, 0, false, hp⟩] := rfl
-  change l ∈ (publicLines prog (witnessSizes w hp) input).toList at hl'
-  rw [hls] at hl'
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hl'
-  rcases hl' with rfl | rfl | rfl
-  · exact ⟨(hl 0).1.trans (by simp [PublicInput.word0]),
-      (hl 0).2.trans (by simp [PublicInput.word1])⟩
-  · exact ⟨(hl 1).1.trans (by simp [PublicInput.word0]),
-      (hl 1).2.trans (by simp [PublicInput.word1])⟩
-  · exact ⟨(hl 2).1.trans (by simp [PublicInput.word0]),
-      (hl 2).2.trans (by simp [PublicInput.word1])⟩
+  have hread := input_reads_sound h.toB (assumptions_of_keccakValid h.keccak_valid)
+  rw [h.public_input_eq] at hread
+  exact ⟨Option.some.inj ((MemoryImage.read_gpow hκ (imageOf w.data).2 ⟨0, h0⟩).symm.trans
+    (hread 0)), Option.some.inj ((MemoryImage.read_gpow hκ (imageOf w.data).2 ⟨1, h1⟩).symm.trans
+    (hread 1))⟩
 
 /-! ## Honest padding
 
@@ -612,11 +584,10 @@ theorem m3Holds_stackOf {input : PublicInput} (h : SatisfiedBy prog input w)
   have hA := agrees_stackOf h hs
   have hc : ∀ j : Fin 6, (opTable w j).Constraints := fun j ↦
     h.constraints _ (mem_tables_iff.mpr ⟨⟨j, by omega⟩, rfl⟩)
-  refine ⟨(balanced_iff_pairs hA hc).mpr fun k ↦ ?_, (countsNonzero_iff hA).mp h.counts_nonzero,
-    ?_, ?_⟩
+  refine ⟨(balanced_iff_pairs hA h.public_input_eq hc).mpr fun k ↦ ?_,
+    (countsNonzero_iff hA).mp h.counts_nonzero, ?_⟩
   · fin_cases k
     exacts [h.state_balanced, h.mem_balanced, h.bytecode_balanced]
-  · exact publicLinesHold_stackOf h hs
   · intro r hr
     obtain rfl := Option.mem_def.mp hr |> Option.some.inj |>.symm
     exact keccakHolds_stackOf prog s w
@@ -651,9 +622,21 @@ theorem witnessOf_stackOf {input : PublicInput} (h : SatisfiedBy prog input w)
   have hB := agrees_witnessOf prog s (stackOf prog s w) hκ hr
   refine ⟨fun j x i ↦ (hB.cells j x i).trans (hA.cells j x i).symm,
     hB.memRows.trans hA.memRows.symm, hB.bytecodeRows.trans hA.bytecodeRows.symm, ?_, ?_⟩
-  · obtain ⟨c00, c01, c10, c11, -, -⟩ := publicLines_cells prog s _ (publicLinesHold_stackOf h hs)
-    show publicInputOf prog s (stackOf prog s w) = _
-    rw [h.public_input_eq, publicInputOf, PublicIO.ofInput, c00, c01, c10, c11]
+  · obtain ⟨hp, rfl⟩ := eq_of_ofWitness hs
+    have h0 : 0 < 2 ^ (imageOf w.data).1 := Nat.two_pow_pos _
+    have h1 : 1 < 2 ^ (imageOf w.data).1 := Nat.one_lt_two_pow hp.ne'
+    obtain ⟨w0, w1⟩ := image_words h h0 h1
+    have c00 := (memLimb_stackOf h hp 0 ⟨0, h0⟩).trans (congrArg (·.limb 0) w0)
+    have c01 := (memLimb_stackOf h hp 1 ⟨0, h0⟩).trans (congrArg (·.limb 1) w0)
+    have c10 := (memLimb_stackOf h hp 0 ⟨1, h1⟩).trans (congrArg (·.limb 0) w1)
+    have c11 := (memLimb_stackOf h hp 1 ⟨1, h1⟩).trans (congrArg (·.limb 1) w1)
+    rw [h.public_input_eq]
+    show (⟨#v[_, _, _, _]⟩ : PublicIO K) = ⟨#v[_, _, _, _]⟩
+    exact congrArg PublicIO.mk (by
+      rw [show cell0 prog _ (stackOf prog _ w) 0 = input.lanes 0 from c00,
+        show cell0 prog _ (stackOf prog _ w) 1 = input.lanes 1 from c01,
+        show cell1 prog _ (stackOf prog _ w) 0 = input.lanes 2 from c10,
+        show cell1 prog _ (stackOf prog _ w) 1 = input.lanes 3 from c11])
   · obtain ⟨hp, rfl⟩ := eq_of_ofWitness hs
     rw [imageOf_witnessOf prog _ _ h.caps.le_maxLogMem]
     refine image_sigma_eq rfl _ _ fun x ↦ ?_

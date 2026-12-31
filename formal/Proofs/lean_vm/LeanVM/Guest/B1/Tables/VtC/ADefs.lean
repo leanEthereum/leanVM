@@ -142,7 +142,7 @@ end LeanVM.Guest.B1.Tables
 `VtBases`: the state run `fs0` points at and the caller's buffers' addresses (the cursor, `zeta`, `dims_g`,
 `table_rows`, `g_squares` (the exponent table), `fp_w`, `claim_pool`, `chi`, `idxc_tab`,
 `gkr_leaves`, `stream`). `VtHonest.args`: the 16
-arguments. `VtHonest.linL`: the caller's buffers' honest words. `vtAllocVars`: the 130 allocations' values,
+arguments. `VtHonest.linL`: the caller's buffers' honest words. `vtAllocVars`: the 131 allocations' values,
 in order (`vt_allocs`, by the kernel); `VtHonest.sizes`, `VtHonest.ownW tr`: their sizes and honest words, the
 round records naming the sponge states by `tr`.
 -/
@@ -178,11 +178,11 @@ theorem vt_expTablesAt {rd : Reader} {sq : E} (h : ReadsAt rd sq expTableWordsW)
   · simp only [sideTabList, List.length_map, List.length_range] at hgi
     rw [loadHolds_mul_gen_pow]
     simp only [sideTabList, List.getElem_map, List.getElem_range]
-    have h0 := fun gi (h1 : gi < 9) ↦ hE.2.2.2 0 (by decide) gi (by simp [B1.sideGroupStart]) (by
+    have h0 := fun gi (h1 : gi < 10) ↦ hE.2.2.2 0 (by decide) gi (by simp [B1.sideGroupStart]) (by
       simpa [B1.sideGroupStart] using h1)
-    have h1 := fun gi (h1 : 9 ≤ gi) (h2 : gi < 18) ↦ hE.2.2.2 1 (by decide) gi (by
+    have h1 := fun gi (h1 : 10 ≤ gi) (h2 : gi < 20) ↦ hE.2.2.2 1 (by decide) gi (by
       simpa [B1.sideGroupStart] using h1) (by simpa [B1.sideGroupStart] using h2)
-    have h2 := fun gi (h1 : 18 ≤ gi) (h2 : gi < 24) ↦ hE.2.2.2 2 (by decide) gi (by
+    have h2 := fun gi (h1 : 20 ≤ gi) (h2 : gi < 26) ↦ hE.2.2.2 2 (by decide) gi (by
       simpa [B1.sideGroupStart] using h1) (by simpa [B1.sideGroupStart] using h2)
     interval_cases gi
     all_goals first
@@ -235,13 +235,13 @@ def vtAllocVars : List ℕ :=
   [val% «verify_tables» "group_key", val% «verify_tables» "group_size", val% «verify_tables» "group_base",
     val% «verify_tables» "group_order"] ++ ((List.range 6).flatMap fun t ↦ [vtShV t + 11, vtShV t + 15]) ++
     [val% «verify_tables» "zeta1", val% «verify_tables» "block_index_mle"] ++
-    (List.range 3).map (fun b ↦ vtFwW b + 6) ++
+    (List.range 4).map (fun b ↦ vtFwW b + 6) ++
     (List.range 56).map (fun i ↦ (vtPushSel.getD i default).2.2.1) ++
     (List.range 49).map (fun i ↦ (vtCountSel.getD i default).2.2.1) ++
     [val% «verify_tables» "zc_rounds", val% «verify_tables» "zc_cprod", val% «verify_tables» "zc_rk",
       val% «verify_tables» "zc_peq"]
 
-theorem vtAllocVars_length : vtAllocVars.length = 130 := by decide +kernel
+theorem vtAllocVars_length : vtAllocVars.length = 131 := by decide +kernel
 
 /-- **The allocations, by the kernel.** -/
 theorem vt_allocs : (vtPre.filterMap LeanVM.Core.Memory.Stmt.allocSz).map (fun x ↦ x.1) =
@@ -280,15 +280,9 @@ noncomputable def dimsW : List E := gen ^ H.lm :: (vtTauList H.τ).map (gen ^ ·
 /-- The stream words. -/
 noncomputable def curW : List E := H.words
 
-/-- The public input's claims' values. -/
-noncomputable def pcW : List E :=
-  ([0, 1, 2] : List (Fin 3)).map fun limb ↦
-    multilinearEval [ofK ((digestHalves H.pi).1.limb limb),
-      ofK ((digestHalves H.pi).2.limb limb)] [H.rm]
-
-/-- `claim_pool`'s words: the bus's `N_BUS_CLAIMS`, `N_COL_EVALS` slots `verify_tables` leaves
-unwritten, the public input's three. -/
-noncomputable def poolW : List E := H.xs5 ++ List.replicate nColEvals 0 ++ H.pcW
+/-- `claim_pool`'s words: the bus's `N_BUS_CLAIMS` and `N_COL_EVALS` slots `verify_tables` leaves
+unwritten. -/
+noncomputable def poolW : List E := H.xs5 ++ List.replicate nColEvals 0
 
 /-- `chi`'s words: the challenges, last first. -/
 noncomputable def chiW : List E := zcChis H.Sz H.target H.xsR H.n
@@ -311,7 +305,7 @@ def shW : List (List E) := (List.range 6).flatMap fun t ↦ [vtShEqW H.point H.�
 
 /-- The own buffers' sizes, in allocation order. -/
 def sizes : List ℕ :=
-  [24, 24, 24, 24] ++ H.shSizes ++ [H.μ, 167, 34, 34, 34] ++ List.replicate 105 9 ++
+  [26, 26, 26, 26] ++ H.shSizes ++ [H.μ, 169, 34, 34, 34, 34] ++ List.replicate 105 9 ++
     [105, 35, 34, 35]
 
 /-- **The own buffers' honest words**, in allocation order, the round records naming the sponge
@@ -319,8 +313,8 @@ states by `tr`. -/
 noncomputable def ownW (tr : ℕ → E) : List (List E) :=
   [vtGKeyW H.lm H.τ, vtGSizeW H.lm H.τ, vtGBaseW H.lm H.τ, vtGOrdW H.lm H.τ] ++ H.shW ++
     [H.point.map (1 + ·), vtIdxBufW H.point H.lm] ++
-    (List.range 3).map (fun b ↦ offBits (H.offP.getD b 0)) ++
-    (List.range 56).map (fun i ↦ offDigits (H.offP.getD (3 + i) 0)
+    (List.range 4).map (fun b ↦ offBits (H.offP.getD b 0)) ++
+    (List.range 56).map (fun i ↦ offDigits (H.offP.getD (4 + i) 0)
       (H.τ (vtPushSel.getD i default).2.2.2.1)) ++
     (List.range 49).map (fun i ↦ offDigits (H.offC.getD i 0)
       (H.τ (vtCountSel.getD i default).2.2.2.1)) ++
@@ -335,12 +329,12 @@ noncomputable def ownW (tr : ℕ → E) : List (List E) :=
 the bytecode's value and the table sumcheck's rounds. -/
 def cewAt : ℕ := 6 + 3 * H.n
 
-/-- **What `verify_tables` returns**: a pointer to a run of the state after the public input's
-challenge, the cursor past its words, `g^n`, the bytecode's value, the public input's challenge and
+/-- **What `verify_tables` returns**: a pointer to a run of the state after the challenge of
+`keccak_claims`, the cursor past its words, `g^n`, the bytecode's value, that challenge and
 where the column evaluations start; the run is its returned layout. -/
 noncomputable def vtOut (rets : List E) (L : TLay) : Prop :=
   ∃ q, rets = [ofK (addressOfIndex q), ofK (addressOfIndex B.cur) * gen ^ H.words.length, gen ^ H.n,
-    H.bv, H.rm, ofK (addressOfIndex B.cur) * gen ^ H.cewAt] ∧ L = [(q, cellsList H.S')]
+    H.bv, H.rWord, ofK (addressOfIndex B.cur) * gen ^ H.cewAt] ∧ L = [(q, cellsList H.S')]
 
 end VtHonest
 

@@ -23,10 +23,10 @@ import Mathlib.Tactic.IntervalCases
 
 `TermFront rd args`: what `verify_sub`'s front (`B1.VerifySub.vs_front`) gives of
 `check_opening_terminal`'s arguments, read by name: `kappa_base` reads `[1, g^log_mem, g^τ_0, …,
-g^τ_5]`, `g_log_mem = g^log_mem`, `tau_keccak_g = g^τ_5`, the heights below `31`, `log_mem ≤ 30`;
+g^τ_5]`, `tau_keccak_g = g^τ_5`, the heights below `31`, `log_mem ≤ 30`;
 `col_offsets` holds `certify_placement`'s offsets (`PCtx`, `KappasBelow`), the stack at most `2^32`;
 `g_squares·g^34` the selector's nibble shares; `verify_tables`' context (`TCtx`) on
-`[zeta, chi, rm, g_bus_mu, g_zc_n]`.
+`[zeta, chi, g_bus_mu, g_zc_n]`.
 `TermQ r J`: at an instance of `check_opening_terminal`, `Res.TermFront` of its arguments.
 `expH_of_front`, `dimH_of_front`: its own facts (`Own.check_opening_terminal.frontFacts`, `dimFacts`) from `TermFront`:
 `kappa_base`'s words are `g`-powers of `[0, log_mem, τ_0, …, τ_5]`, `tau_keccak_g = g^τ_5`, `gmv = g^sl`, `sl ≤ 32`;
@@ -45,17 +45,17 @@ open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 /-- **What `verify_sub`'s front gives of `check_opening_terminal`'s arguments.** -/
 def TermFront (rd : Reader) : List E → Prop
-  | [gsq, zeta, chi, rm, gmu, gzcn, glm, gtau, kb, _lam, off, _zv, _ct, _pt, _pt1, _, _, _, _oz, gm] =>
+  | [gsq, zeta, chi, gmu, gzcn, gtau, kb, _lam, off, _zv, _ct, _pt, _pt1, _, _, _, _oz, gm] =>
       ∃ (logMem : ℕ) (hs : List ℕ) (layout : Layout) (bus : BusResult) (claims : List ColumnClaim),
         hs.length = 6 ∧ (∀ h ∈ hs, h < 31) ∧ logMem ≤ 30 ∧
         layout.logMemory = logMem ∧ layout.tableLogHeights = hs ∧ bus.point.length ≤ 40 ∧
         ReadsAt rd kb (1 :: gen ^ logMem :: hs.map (gen ^ ·)) ∧
-        glm = gen ^ logMem ∧ gtau = gen ^ hs.getD 5 0 ∧
+        gtau = gen ^ hs.getD 5 0 ∧
         Tables.PCtx rd (columnKappas logMem Tables.guestLogBytecode hs) off ∧
         Tables.KappasBelow (columnKappas logMem Tables.guestLogBytecode hs) ∧
         (stackOffsets (Tables.committedKappas (columnKappas logMem Tables.guestLogBytecode hs))).2 ≤ 32 ∧
         Tables.GTabsAt rd (gsq * gen ^ 34) ∧
-        Tables.TCtx rd layout bus claims [zeta, chi, rm, gmu, gzcn] ∧ ∃ sl ≤ 32, gm = gen ^ sl
+        Tables.TCtx rd layout bus claims [zeta, chi, gmu, gzcn] ∧ ∃ sl ≤ 32, gm = gen ^ sl
   | _ => False
 
 end
@@ -89,9 +89,9 @@ theorem term_fn {fn : Fn} (hf : coreProgram.find? fn_idx% «check_opening_termin
   exact hp
 
 theorem expFacts_cot {c : FnId × ℕ × Option ℕ × ℕ} (hc : c ∈ CoreMode.Own.check_opening_terminal.frontFacts) :
-    c.1 = fn_idx% «check_opening_terminal» ∧ ((c.2.1 = 7 ∧ c.2.2.1 = none ∧ c.2.2.2 = 31) ∨
-      (∃ k < 8, c.2.1 = 8 ∧ c.2.2.1 = some k ∧ c.2.2.2 = if k = 0 then 1 else 31) ∨
-      (c.2.1 = 19 ∧ c.2.2.1 = none ∧ c.2.2.2 = 33)) := by
+    c.1 = fn_idx% «check_opening_terminal» ∧ ((c.2.1 = 5 ∧ c.2.2.1 = none ∧ c.2.2.2 = 31) ∨
+      (∃ k < 8, c.2.1 = 6 ∧ c.2.2.1 = some k ∧ c.2.2.2 = if k = 0 then 1 else 31) ∨
+      (c.2.1 = 17 ∧ c.2.2.1 = none ∧ c.2.2.2 = 33)) := by
   simp only [CoreMode.Own.check_opening_terminal.frontFacts, List.mem_append, List.mem_cons, List.mem_map,
     List.mem_range, List.not_mem_nil, or_false] at hc
   rcases hc with ((rfl | rfl) | ⟨k, hk, rfl⟩) | rfl
@@ -101,8 +101,8 @@ theorem expFacts_cot {c : FnId × ℕ × Option ℕ × ℕ} (hc : c ∈ CoreMode
   · exact ⟨rfl, Or.inr (Or.inr ⟨rfl, rfl, rfl⟩)⟩
 
 theorem dimFacts_cot {c : FnId × ℕ × ℕ × List (ℕ × ℕ)} (hc : c ∈ CoreMode.Own.check_opening_terminal.dimFacts) :
-    c.1 = fn_idx% «check_opening_terminal» ∧ c.2.1 = 8 ∧
-      ((c.2.2.1 = 4 ∧ c.2.2.2 = busPairs) ∨ (c.2.2.1 = 5 ∧ c.2.2.2 = tabPairs)) := by
+    c.1 = fn_idx% «check_opening_terminal» ∧ c.2.1 = 6 ∧
+      ((c.2.2.1 = 3 ∧ c.2.2.2 = busPairs) ∨ (c.2.2.1 = 4 ∧ c.2.2.2 = tabPairs)) := by
   simp only [CoreMode.Own.check_opening_terminal.dimFacts, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl
   · exact ⟨rfl, rfl, Or.inl ⟨rfl, rfl⟩⟩
@@ -131,7 +131,7 @@ theorem expH_of_front (hT : TermFront rd (B1.VerifySub.termParams.map σ)) {c : 
     (hc : c ∈ CoreMode.Own.check_opening_terminal.frontFacts) {v : V}
     (hv : B1.VerifySub.termParams[c.2.1]? = some v) : ExpH rd c.2.2.1 c.2.2.2 (σ v) := by
   simp only [B1.VerifySub.termParams, List.map_cons, List.map_nil, TermFront] at hT
-  obtain ⟨lm, hs, layout, bus, claims, hl, h31, hm30, -, -, -, hkb, -, htau, -, -, -, -, -, sl, hsl, hgm⟩ := hT
+  obtain ⟨lm, hs, layout, bus, claims, hl, h31, hm30, -, -, -, hkb, htau, -, -, -, -, -, sl, hsl, hgm⟩ := hT
   obtain ⟨-, ⟨hp, ho, hb⟩ | ⟨k, hk, hp, ho, hb⟩ | ⟨hp, ho, hb⟩⟩ := expFacts_cot hc
   · rw [hp] at hv
     obtain rfl : v = .n (val% «check_opening_terminal» "tau_keccak_g") := by simpa [B1.VerifySub.termParams] using hv.symm
@@ -156,8 +156,8 @@ theorem expH_of_front (hT : TermFront rd (B1.VerifySub.termParams.map σ)) {c : 
 
 /-- A pooled claim's pair: its low point's length, a prefix of the bus point or the tables' point. -/
 theorem pair_dim {lm : ℕ} {hs : List ℕ} {layout : Layout} {bus : BusResult} {claims : List ColumnClaim}
-    {zeta chi rm gmu gzcn : E} (hlm : layout.logMemory = lm) (hhs : layout.tableLogHeights = hs)
-    (hT : B1.Tables.TCtx rd layout bus claims [zeta, chi, rm, gmu, gzcn]) :
+    {zeta chi gmu gzcn : E} (hlm : layout.logMemory = lm) (hhs : layout.tableLogHeights = hs)
+    (hT : B1.Tables.TCtx rd layout bus claims [zeta, chi, gmu, gzcn]) :
     ∃ chis : List E, gmu = gen ^ bus.point.length ∧ gzcn = gen ^ chis.length ∧ chis.length ≤ bus.point.length ∧
       ∀ j < B1.Tables.nPooled, ∃ p : List E, p.length = ([0, lm] ++ hs).getD (B1.Tables.claimKappaSrc.getD j 0) 0 +
         B1.Tables.claimKappaAdj j ∧ (j < B1.Tables.nBusClaims → p.length ≤ bus.point.length) ∧
@@ -165,8 +165,8 @@ theorem pair_dim {lm : ℕ} {hs : List ℕ} {layout : Layout} {bus : BusResult} 
   obtain ⟨chis, -, hgmu, -, hgzc, hchL, hcl, -, hpts⟩ := hT
   refine ⟨chis, hgmu, hgzc, hchL, fun j hj ↦ ?_⟩
   have hjl : j < (claims.map (·.point)).length := by
-    simp only [List.length_map, hcl]; exact lt_trans hj (by decide)
-  obtain ⟨hlen, hbus, htab, -⟩ := hpts j _ (List.getElem?_eq_getElem hjl)
+    simp only [List.length_map, hcl]; exact hj
+  obtain ⟨hlen, hbus, htab⟩ := hpts j _ (List.getElem?_eq_getElem hjl)
   refine ⟨_, by rw [hlen hj, B1.Tables.claimLowDim, hlm, hhs]; rfl, fun hb ↦ ?_, fun hb ↦ ?_⟩
   · have := congrArg List.length (hbus hb); rw [List.length_take] at this; omega
   · have := congrArg List.length (htab hb hj); rw [List.length_take] at this; omega
@@ -176,10 +176,10 @@ theorem dimH_of_front (hT : TermFront rd (B1.VerifySub.termParams.map σ)) {c : 
     (hc : c ∈ CoreMode.Own.check_opening_terminal.dimFacts) {vk vb : V} (hvk : B1.VerifySub.termParams[c.2.1]? = some vk)
     (hvb : B1.VerifySub.termParams[c.2.2.1]? = some vb) : DimH rd (σ vk) (σ vb) c.2.2.2 := by
   simp only [B1.VerifySub.termParams, List.map_cons, List.map_nil, TermFront] at hT
-  obtain ⟨lm, hs, layout, bus, claims, hl, -, -, hlm, hhs, hb40, hkb, -, -, -, -, -, -, hctx, -⟩ := hT
+  obtain ⟨lm, hs, layout, bus, claims, hl, -, -, hlm, hhs, hb40, hkb, -, -, -, -, -, hctx, -⟩ := hT
   obtain ⟨chis, hgmu, hgzc, hchL, hpair⟩ := pair_dim hlm hhs hctx
-  obtain ⟨-, hk8, hcase⟩ := dimFacts_cot hc
-  rw [hk8] at hvk
+  obtain ⟨-, hk6, hcase⟩ := dimFacts_cot hc
+  rw [hk6] at hvk
   obtain rfl : vk = .n (val% «check_opening_terminal» "kappa_base") := by simpa [B1.VerifySub.termParams] using hvk.symm
   have hp : ∀ j < B1.Tables.nPooled, ∀ p, p = claimPairs[j]! → LoadHolds rd (σ (.n (val% «check_opening_terminal» "kappa_base"))) p.1
       (gen ^ ([0, lm] ++ hs).getD p.1 0) := fun j hj p hp ↦ kb_load hl hkb (by
@@ -190,8 +190,8 @@ theorem dimH_of_front (hT : TermFront rd (B1.VerifySub.termParams.map σ)) {c : 
       (B1.Tables.claimKappaSrc.getD j 0, B1.Tables.claimKappaAdj j) := fun j hj ↦ by
     simp [claimPairs]
   have hcpl : claimPairs.length = B1.Tables.nPooled := by simp [claimPairs]
-  rcases hcase with ⟨hb4, hps⟩ | ⟨hb5, hps⟩
-  · rw [hb4] at hvb
+  rcases hcase with ⟨hb3, hps⟩ | ⟨hb4, hps⟩
+  · rw [hb3] at hvb
     obtain rfl : vb = .n (val% «check_opening_terminal» "g_bus_mu") := by simpa [B1.VerifySub.termParams] using hvb.symm
     refine ⟨_, by omega, hgmu, fun p hpm ↦ ?_⟩
     rw [hps] at hpm
@@ -201,7 +201,7 @@ theorem dimH_of_front (hT : TermFront rd (B1.VerifySub.termParams.map σ)) {c : 
     obtain ⟨q, hq, hqb, -⟩ := hpair i hiP
     simp only [busPairs, List.getElem_take, hcp i (by omega)]
     exact ⟨_, kb_load hl hkb (claimSrc_lt i), by have := hqb hi4; omega⟩
-  · rw [hb5] at hvb
+  · rw [hb4] at hvb
     obtain rfl : vb = .n (val% «check_opening_terminal» "g_zc_n") := by simpa [B1.VerifySub.termParams] using hvb.symm
     refine ⟨_, by omega, hgzc, fun p hpm ↦ ?_⟩
     rw [hps] at hpm

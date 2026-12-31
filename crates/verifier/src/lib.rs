@@ -50,11 +50,8 @@ use bus::{ColumnClaim, table_sumcheck, verify_bus_balance};
 use field::powers;
 use hash::{ROUNDS, STATE_LANES};
 use keccak::{INPUT_WORDS, KeccakShape, LANE_BITS, OUTPUT_WORDS, output_weights, verify_keccak};
-use layout::{
-    GLOBAL_COLUMN_BASES, KECCAK_INW, KECCAK_OUT, MEMORY_0, MEMORY_1, MEMORY_2, N_TABLES, OP_KECCAK, QKECCAK,
-    build_layout,
-};
-use multilinear::{dot, eq_kernel, multilinear_eval};
+use layout::{GLOBAL_COLUMN_BASES, KECCAK_INW, KECCAK_OUT, N_TABLES, OP_KECCAK, QKECCAK, build_layout};
+use multilinear::{dot, eq_kernel};
 use ring_switch::ring_switch;
 use std::ops::Range;
 use whir::KeccakTree;
@@ -295,7 +292,7 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8], checked: boo
 
     // 3] Bus: one batched GKR over the push, pull and count trees, then the leaf decomposition, which leaves each table
     // a degree-2 claim per tree.
-    let bus = verify_bus_balance(&layout, &mut transcript)?;
+    let bus = verify_bus_balance(&layout, public_input, &mut transcript)?;
 
     // 4] One batched (back-loaded) "table sumcheck" over every table, at the bus point, proving the target the
     // trees' leaf claims derive. Each bus tree takes one power of xi, shared by every table.
@@ -320,23 +317,7 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8], checked: boo
         }));
     }
 
-    // 5] binding the public input: each memory limb's claim is that limb's public line at the challenge, which the
-    // verifier evaluates itself, so the prover sends nothing. The public input's words are 128-bit, so the top limb's
-    // claim is zero.
-    let public_challenge = transcript.sample();
-    let (first, second) = public_input.halves();
-    let mut public_point = vec![E::ZERO; layout.placements[MEMORY_0].expect("memory is committed").variables];
-    public_point[0] = public_challenge;
-    let public_pairs = [(first.c0, second.c0), (first.c1, second.c1), (first.c2, second.c2)];
-    for (column, (low, high)) in [MEMORY_0, MEMORY_1, MEMORY_2].into_iter().zip(public_pairs) {
-        claims.push(ColumnClaim {
-            column,
-            point: public_point.clone(),
-            value: multilinear_eval(&[K(low), K(high)], &[public_challenge])?,
-        });
-    }
-
-    // 6] KECCAK validity. The table's claims on its output and input words become a claim on the output and one on the
+    // 5] KECCAK validity. The table's claims on its output and input words become a claim on the output and one on the
     // input words at the table's point (`keccak_claims`), which the reduction takes: they leave the batch, their columns
     // having no placement.
     let (point, values) = &evaluations[OP_KECCAK];
@@ -355,7 +336,7 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8], checked: boo
     )?;
     let keccak_scalars = keccak_start..transcript.scalars_read();
 
-    // 7] Ring-switching: the opening's slices. Its claim is supported on q_keccak's region of the stack, so its weight
+    // 6] Ring-switching: the opening's slices. Its claim is supported on q_keccak's region of the stack, so its weight
     // carries the placement's selector, and it leads the batch, taking the first power.
     let qkeccak = layout.placements[QKECCAK].expect("q_keccak is committed");
     let (target, weight) = ring_switch(opening, &slices, &mut transcript);
@@ -374,7 +355,7 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8], checked: boo
         &stack_claims,
     )?;
 
-    // 8] The bus's bytecode claim, last: a pass over the bytecode.
+    // 7] The bus's bytecode claim, last: a pass over the bytecode.
     if transcript.checked() {
         require(
             layout.bytecode.evaluate(&bus.bytecode_point)? == bus.bytecode_value,

@@ -37,7 +37,7 @@ of level 0's list of at most `listMax₀ ≤ 2^12` (`left`, `OpeningIface.listMa
    admissible sizes `s` with an admissible WHIR shape (`Good`), the rest is dead;
 2. the stack's root (`commitSpec`), creating `RootDoom`: the commitments have level 0's shape and
    fix the stack's word `W`;
-3. the front phases, the bus, the table sumcheck, the public input and the Keccak reduction
+3. the front phases, the bus, the table sumcheck and the Keccak reduction
    (`FrontIface.frontSpec`), on the bad candidates of `W` (`cands₀`, `badOf`), ending in "none of them
    meets the column claims with true slices";
 4. ring switching (`ringSpec`), its sixteen challenges and the opening's `λ` one group: `2/|E|` per
@@ -168,7 +168,7 @@ theorem isMultiaffine_eqEval_any (O : OpeningIface) (z : List E) (n : ℕ) :
 
 /-! ## The front phases' interface -/
 
-/-- **What the assembly takes of the front phases** (the bus, table, public-input and Keccak
+/-- **What the assembly takes of the front phases** (the bus, table and Keccak
 specifications composed): for admissible sizes, any finite candidate set of at most `2^12` stacks
 (level 0's list) and any follower's lead `T ≤ εmsg` (the group of ring
 switching and the opening's `λ` after the last move), from "a stack is committed and no candidate
@@ -247,9 +247,8 @@ theorem moves_frontProg {ev : List K → List E → E → VerifierProgram Unit}
     (hb : ∀ w p v, Moves g False (fun _ ↦ True) (fun _ ↦ False) (ev w p v)) (layout : Verifier.Layout)
     (publicInput : Digest256) :
     Moves g False (fun _ ↦ True) (fun _ ↦ False) (frontProg ev layout publicInput) :=
-  Moves.seq' (moves_verifyBusBalanceEv hb layout) fun _ _ ↦
-    Moves.seq' (moves_tablePhaseClaims _ _) fun _ _ ↦
-      Moves.seq' (moves_publicInputPhase _ _) fun _ _ ↦ moves_keccakPhaseClaims _ _
+  Moves.seq' (moves_verifyBusBalanceEv hb layout publicInput) fun _ _ ↦
+    Moves.seq' (moves_tablePhaseClaims _ _) fun _ _ ↦ moves_keccakPhaseClaims _ _
 
 end ClaimMoves
 
@@ -593,20 +592,19 @@ end Whole
 
 /-- `verify_execution` up to the bus phase: the announced value, the OOD claim and the bus's
 result. -/
-def vePre (bytecode : List K) :
+def vePre (bytecode : List K) (pd : Digest256) :
     VerifierProgram ((Verifier.Layout × ℕ) × StackClaim × BusResult) := do
   let a ← readAnnouncedSizes bytecode
   commitStack a.1.stackLog a.2 a.1.stackLanes
   let ood ← readOod a.1.stackLog
-  let bus ← verifyBusBalance a.1
+  let bus ← verifyBusBalance a.1 pd
   return (a, ood, bus)
 
 /-- `verify_execution` after the bus phase, the opening returning its trace. -/
-def veRestG (pd : Digest256) (x : (Verifier.Layout × ℕ) × StackClaim × BusResult) :
+def veRestG (x : (Verifier.Layout × ℕ) × StackClaim × BusResult) :
     VerifierProgram Whir.Sound.WhirTrace := do
   let claims ← tablePhaseClaims x.1.1 x.2.2
-  let publicClaims ← publicInputPhase x.1.1 pd
-  let (claims, keccakPoint, keccakSlices) ← keccakPhaseClaims x.1.1 (claims ++ publicClaims)
+  let (claims, keccakPoint, keccakSlices) ← keccakPhaseClaims x.1.1 claims
   let (ringTarget, ringWeight) ← ringSwitch keccakPoint keccakSlices
   Whir.Sound.verifyStackedOpeningG x.1.1.stackLog x.1.2
     (ringSwitchClaim x.1.1 ringTarget ringWeight :: claims.map (·.stackClaim x.1.1) ++ [x.2.1])
@@ -616,8 +614,9 @@ def veCheck (ev : List K → List E → E → VerifierProgram Unit)
     (x : (Verifier.Layout × ℕ) × StackClaim × BusResult) : VerifierProgram Unit :=
   ev x.1.1.bytecode x.2.2.bytecodePoint x.2.2.bytecodeValue
 
-theorem vePre_ne_ret (bytecode : List K) (x : (Verifier.Layout × ℕ) × StackClaim × BusResult) :
-    vePre bytecode ≠ .ret x := by
+theorem vePre_ne_ret (bytecode : List K) (pd : Digest256)
+    (x : (Verifier.Layout × ℕ) × StackClaim × BusResult) :
+    vePre bytecode pd ≠ .ret x := by
   intro h
   obtain ⟨a, ha, -⟩ := bind_eq_ret_iff h
   exact readSizes_ne_ret bytecode a ha
@@ -625,8 +624,8 @@ theorem vePre_ne_ret (bytecode : List K) (x : (Verifier.Layout × ℕ) × StackC
 /-- The ghost checks the bytecode claim right after the bus phase. -/
 theorem verifyExecutionClaimsG_eq (ev : List K → List E → E → VerifierProgram Unit)
     (bytecode : List K) (pd : Digest256) :
-    verifyExecutionClaimsG ev bytecode pd = (vePre bytecode).bind fun x ↦
-      (veCheck ev x).bind fun _ ↦ (veRestG pd x).bind fun tr ↦ VerifierProgram.ret (x.1, tr) := by
+    verifyExecutionClaimsG ev bytecode pd = (vePre bytecode pd).bind fun x ↦
+      (veCheck ev x).bind fun _ ↦ (veRestG x).bind fun tr ↦ VerifierProgram.ret (x.1, tr) := by
   simp only [verifyExecutionClaimsG, veBodyG, frontProg, verifyBusBalanceEv, vePre, veRestG,
     veCheck, VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind_assoc,
     VerifierProgram.ret_bind]
@@ -634,8 +633,8 @@ theorem verifyExecutionClaimsG_eq (ev : List K → List E → E → VerifierProg
 /-- `verify_execution` checks the bytecode claim last. -/
 theorem verifyExecution_eq (ev : List K → List E → E → VerifierProgram Unit) (bytecode : List K)
     (pd : Digest256) :
-    verifyExecution ev bytecode pd = (vePre bytecode).bind fun x ↦
-      (veRestG pd x).bind fun _ ↦ veCheck ev x := by
+    verifyExecution ev bytecode pd = (vePre bytecode pd).bind fun x ↦
+      (veRestG x).bind fun _ ↦ veCheck ev x := by
   rw [verifyExecution_claims]
   simp only [verifyExecutionClaims, vePre, veRestG, veCheck,
     ← Whir.Sound.verifyStackedOpeningG_unit, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
@@ -707,15 +706,15 @@ def leanVmProgramG (bytecode : List K) (pd : Digest256) :
 /-- The ghost's verdict: the bytecode check right after the bus phase. -/
 theorem leanVmProgramG_eq (bytecode : List K) (pd : Digest256) :
     (leanVmProgramG bytecode pd).bind (fun r ↦ VerifierProgram.ret r.1) =
-      (vePre bytecode).bind fun x ↦ (veCheck computedBytecodeValue x).bind fun _ ↦
-        (veRestG pd x).bind fun _ ↦ VerifierProgram.ret true := by
+      (vePre bytecode pd).bind fun x ↦ (veCheck computedBytecodeValue x).bind fun _ ↦
+        (veRestG x).bind fun _ ↦ VerifierProgram.ret true := by
   rw [leanVmProgramG, verifyExecutionClaimsG_eq]
   simp only [VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
 
 /-- The leanVM verifier: the bytecode check last. -/
 theorem leanVmVerifierProgram_eq (bytecode : List K) (pd : Digest256) :
-    leanVmVerifierProgram bytecode pd = (vePre bytecode).bind fun x ↦
-      (veRestG pd x).bind fun _ ↦ (veCheck computedBytecodeValue x).bind fun _ ↦
+    leanVmVerifierProgram bytecode pd = (vePre bytecode pd).bind fun x ↦
+      (veRestG x).bind fun _ ↦ (veCheck computedBytecodeValue x).bind fun _ ↦
         VerifierProgram.ret true := by
   unfold leanVmVerifierProgram
   rw [verifyExecution_eq]
@@ -723,13 +722,13 @@ theorem leanVmVerifierProgram_eq (bytecode : List K) (pd : Digest256) :
 
 /-- **The check moved last** changes the verifier after the bus phase only where it fails, to a
 continuation that never returns. -/
-theorem leanVmVerifierProgram_cont (pd : Digest256)
+theorem leanVmVerifierProgram_cont
     (x : (Verifier.Layout × ℕ) × StackClaim × BusResult) :
-    ((veRestG pd x).bind fun _ ↦ (veCheck computedBytecodeValue x).bind fun _ ↦
+    ((veRestG x).bind fun _ ↦ (veCheck computedBytecodeValue x).bind fun _ ↦
         VerifierProgram.ret true) =
-      ((veCheck computedBytecodeValue x).bind fun _ ↦ (veRestG pd x).bind fun _ ↦
+      ((veCheck computedBytecodeValue x).bind fun _ ↦ (veRestG x).bind fun _ ↦
         VerifierProgram.ret true) ∨
-    ((veRestG pd x).bind fun _ ↦ (veCheck computedBytecodeValue x).bind fun _ ↦
+    ((veRestG x).bind fun _ ↦ (veCheck computedBytecodeValue x).bind fun _ ↦
         VerifierProgram.ret true).NeverRet :=
   VerifierProgram.bind_postpone (VerifierProgram.require_eq_or _) _ _
 
@@ -740,7 +739,7 @@ theorem leanVmProgramG_ret {bytecode : List K} {pd : Digest256} {l : List Ev} {b
       some (.ret b) := by
   rw [leanVmVerifierProgram_eq] at h
   rw [leanVmProgramG_eq]
-  exact VerifierProgram.after_ret_of_bind (leanVmVerifierProgram_cont pd) h
+  exact VerifierProgram.after_ret_of_bind (leanVmVerifierProgram_cont) h
 
 /-- **An accepting run is good**: wherever the leanVM verifier accepts after a history, the
 data its ghost returns there is good. -/
@@ -754,7 +753,7 @@ def GoodRun (bytecode : List K) (pd : Digest256) (h : List Ev) : Prop :=
     Spec (leanVmVerifierProgram bytecode pd) (fun _ ↦ False)
       (fun b h ↦ b = false ∨ GoodRun O (prog := prog) (input := input) bytecode pd h) εmsg 0 0 :=
   Spec.congr (leanVmVerifierProgram_eq bytecode pd).symm <|
-  Spec.bindNeverRet (leanVmVerifierProgram_cont pd) <|
+  Spec.bindNeverRet (leanVmVerifierProgram_cont) <|
   Spec.congr (leanVmProgramG_eq bytecode pd) <|
   (Spec.atRoot ((veSpec O F moves_computedBytecodeValue bytecode).bind' fun d ↦
     Spec.ret (Post := fun r h ↦ GoodAt O prog input r.2.1 r.2.2 (commits h)) (T := 0)
@@ -788,7 +787,7 @@ theorem leanVmSpec_D_nil (bytecode : List K) : ¬ (leanVmSpec O F bytecode).D []
   intro hD
   rw [leanVmSpec] at hD
   erw [Spec.congr_D, Spec.bindNeverRet_D, Spec.congr_D] at hD
-  refine hD.elim (fun hD ↦ ?_) (VerifierProgram.not_badAt_nil (vePre_ne_ret bytecode))
+  refine hD.elim (fun hD ↦ ?_) (VerifierProgram.not_badAt_nil (vePre_ne_ret bytecode pd))
   have h1 := (Spec.bindD_none
     (retSplit_eq_none_of_after rfl (leanVmProgramG_ne_ret bytecode pd))).1 hD
   have h2 := (Spec.bindD_none

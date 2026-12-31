@@ -6,9 +6,9 @@ public import NativeVm.Model.Gkr
 # Phase 3: the bus
 
 Models `verifyBusBalance` (`Spec/Verifier/Bus.lean`, `Spec/Verifier/Lib.lean`, `bus.rs`),
-with `busLayout`, `fingerprints`, `blockForm` and `accumulateSide`.
+with `inputLimbs`, `busLayout`, `fingerprints`, `blockForm` and `accumulateSide`.
 
-**Takes** the layout. **Reads** the slot point, whose `eqKernel` weighs the tuple slots, and `β`,
+**Takes** the layout and the public input's four words. **Reads** the slot point, whose `eqKernel` weighs the tuple slots, and `β`,
 the GKR walk (`verifyGkrGrandProducts`, at the push side's depth), the memory's three limbs and
 final counters, the bytecode's final counter, the bytecode's value at the bytecode point.
 **Returns** `BusResultW`: the five framework column claims, the bytecode point and the value the
@@ -52,19 +52,28 @@ def sepStateW : EW := 1
 def sepMemW : EW := gen
 def sepBytecodeW : EW := gpow 2
 
-/-- The boundary state's, memory cell's and bytecode tuple's fingerprints at evaluated indices. -/
-def fingerprintsAtIndices (weights memory : Array EW) (memoryIndex bytecodeIndex bytecodeShare : EW)
-    (pc memoryCount bytecodeCount : EW) : Array EW :=
+/-- `inputLimbs`: the value limbs of the public input's two reads at `z`, each the line through the
+two halves' limbs, whose top one is zero. -/
+def inputLimbs (publicInput : Vector UInt64 4) (z : EW) : Array EW :=
+  let line (low high : UInt64) := multilinearEval #[EW.ofK low, EW.ofK high] #[z]
+  #[line publicInput[0] publicInput[2], line publicInput[1] publicInput[3], 0]
+
+/-- The boundary state's, public input reads', memory cell's and bytecode tuple's fingerprints at
+evaluated indices. -/
+def fingerprintsAtIndices (weights input memory : Array EW)
+    (inputIndex memoryIndex bytecodeIndex bytecodeShare : EW)
+    (pc inputCount memoryCount bytecodeCount : EW) : Array EW :=
   #[dot (weights.extract 0 3) #[sepStateW, pc, gpow 0],
+    dot (weights.extract 0 6) (#[sepMemW, inputIndex, inputCount] ++ input),
     dot (weights.extract 0 6) (#[sepMemW, memoryIndex, memoryCount] ++ memory),
     dot (weights.extract 0 3) #[sepBytecodeW, bytecodeIndex, bytecodeCount] +
       bytecodeShare]
 
-/-- The bus fingerprints, evaluating the memory and bytecode index multilinears at their points. -/
-def fingerprints (weights memory memoryLow bytecodeLow : Array EW) (bytecodeShare : EW)
-    (pc memoryCount bytecodeCount : EW) : Array EW :=
-  fingerprintsAtIndices weights memory (indexMle memoryLow) (indexMle bytecodeLow)
-    bytecodeShare pc memoryCount bytecodeCount
+/-- The bus fingerprints, evaluating the index multilinears at their points. -/
+def fingerprints (weights input inputLow memory memoryLow bytecodeLow : Array EW)
+    (bytecodeShare : EW) (pc inputCount memoryCount bytecodeCount : EW) : Array EW :=
+  fingerprintsAtIndices weights input memory (indexMle inputLow) (indexMle memoryLow)
+    (indexMle bytecodeLow) bytecodeShare pc inputCount memoryCount bytecodeCount
 
 /-- `blockForm`: `side_beta` plus the block's fingerprint, a tuple slot at a time. -/
 def blockForm (block : BusBlockW) (sideWeights : Array EW) (sideBeta : EW) : FormW :=
@@ -90,8 +99,8 @@ def accumulateSide (forms : Array (Array FormW)) (side : Nat) (blocks : Array Bu
   (forms, treeValue + known + onesPadding + paddingRows)
 
 /-- **Phase 3** (`verifyBusBalance`). -/
-def verifyBusBalance (layout : LayoutW) : VM BusResultW := do
-  let frameworkLogRows := #[0, layout.logMemory, layout.logBytecode]
+def verifyBusBalance (layout : LayoutW) (publicInput : Vector UInt64 4) : VM BusResultW := do
+  let frameworkLogRows := #[0, 1, layout.logMemory, layout.logBytecode]
   let pushLayout := busLayout frameworkLogRows layout.push
   let pullLayout := busLayout frameworkLogRows layout.pull
   let countLayout := busLayout #[] layout.count
@@ -110,13 +119,14 @@ def verifyBusBalance (layout : LayoutW) : VM BusResultW := do
   let claims := (memoryClaims.push ⟨memoryFinalCounters, memoryLow, memoryFinal⟩).push
     ⟨bytecodeFinalCounters, bytecodeLow, bytecodeFinal⟩
   let value ← readScalar
-  let fp := fingerprints weights memory memoryLow bytecodeLow value
+  let input := inputLimbs publicInput (point.getD 0 0)
+  let fp := fingerprints weights input (point.extract 0 1) memory memoryLow bytecodeLow value
   let pcFinal := gpow (2 ^ layout.logBytecode - 1)
   let forms0 : Array (Array FormW) := tablesW.map fun _ ↦ #[#[], #[], #[]]
-  let (forms1, total0) := accumulateSide forms0 0 layout.push pushLayout (fp (gpow 0) 1 1)
+  let (forms1, total0) := accumulateSide forms0 0 layout.push pushLayout (fp (gpow 0) (gpow 1) 1 1)
     weights beta point (treeValues.getD 0 0)
   let (forms2, total1) := accumulateSide forms1 1 layout.pull pullLayout
-    (fp pcFinal memoryFinal bytecodeFinal) weights beta point (treeValues.getD 1 0)
+    (fp pcFinal 1 memoryFinal bytecodeFinal) weights beta point (treeValues.getD 1 0)
   let (forms3, total2) := accumulateSide forms2 2 layout.count countLayout #[] #[1] 0 point
     (treeValues.getD 2 0)
   pure ⟨claims, bytecodeLow ++ slotPoint, value, point, forms3, #[total0, total1, total2]⟩

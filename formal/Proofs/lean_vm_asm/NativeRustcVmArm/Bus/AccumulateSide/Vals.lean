@@ -81,7 +81,7 @@ def Tx [Labels] : Nat → UInt64
   | 94 => (tsl SL m0 j).c0 | 95 => (tsl SL m0 j).c1
   | 96 => (blk B j).owner.toUInt64
   | 97 => 8
-  | 98 => UInt64.ofBitVec (m0.regs.X7.toBitVec + BitVec.ofNat 64 (80 + 16 * j))
+  | 98 => UInt64.ofBitVec (m0.regs.X7.toBitVec + BitVec.ofNat 64 (96 + 16 * j))
   | 99 => UInt64.ofBitVec (m0.regs.X4.toBitVec + BitVec.ofNat 64 (8 + 16 * j))
   | 100 => (B.size - j).toUInt64
   | 101 => (gf m0 B j).size.toUInt64

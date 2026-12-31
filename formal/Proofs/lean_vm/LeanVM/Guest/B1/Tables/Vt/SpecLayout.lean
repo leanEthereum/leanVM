@@ -91,14 +91,14 @@ theorem vt_countColumns (t : Fin 6) :
 
 /-- The push side's sizes are the guest's. -/
 theorem vt_sizes_push {rows : List ℕ} (lm : ℕ) :
-    sideSizes [0, lm, 19] (vtPushBlocks rows) = vtSizesP lm (vtHt rows) := by
+    sideSizes [0, 1, lm, 19] (vtPushBlocks rows) = vtSizesP lm (vtHt rows) := by
   simp only [sideSizes, vtPushBlocks, List.ofFn_succ, List.ofFn_zero,
     List.flatten_cons, List.flatten_nil]
   rfl
 
 /-- The pull side's sizes are the push side's. -/
 theorem vt_sizes_pull {rows : List ℕ} (lm : ℕ) :
-    sideSizes [0, lm, 19] (vtPullBlocks rows) = vtSizesP lm (vtHt rows) := by
+    sideSizes [0, 1, lm, 19] (vtPullBlocks rows) = vtSizesP lm (vtHt rows) := by
   simp only [sideSizes, vtPullBlocks, List.ofFn_succ, List.ofFn_zero,
     List.flatten_cons, List.flatten_nil]
   rfl

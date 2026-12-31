@@ -15,7 +15,7 @@ public section
 variable [Host] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
   {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW} {k : Nat}
 
-/-- Starting at the selector of turn `j`, accumulate each remaining block and stop at `b36`. -/
+/-- Starting at the selector of turn `j`, accumulate each remaining block and stop at `b37`. -/
 theorem tableLoop (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
@@ -30,17 +30,16 @@ theorem tableLoop (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       Holds (rsA m0) (totalValues m0 (kn SL m0 (cK SL m0)) (onesT SL (ptA m0) bl.length)
         (sta SL m0 (BA L rows bl) Fm bl.length).2) totalSlots m' →
       FormsAt m'.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm bl.length).1 →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b36Offset)⟩)
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b37Offset)⟩)
     (j : Nat) (hj : j < bl.length) (m : MachineData)
     (hst : St m0 (TV SL m0 L rows bl Fm j) tableHead m)
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm j).1) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b23Offset)⟩ := by
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b24Offset)⟩ := by
   refine tableSelector hp h hee hj hst hG fun _ hs hsel hG ↦ ?_
   refine tableForm hp h hbf hj hs hsel hG fun _ hs hg hsel hG ↦ ?_
   refine tableFormTag hp h hs fun _ hs hd ↦ ?_
-  refine tableOwnerCheck hp h hj hs fun _ hs hd' ↦ ?_
-  have he := hd'.trans hd
-  refine tableAddForm hp h has hj hs (he.symm ▸ hg) (he.symm ▸ hsel) (he.symm ▸ hG) fun _ hs hg hsel hG ↦ ?_
+  refine tableOwnerCheck hp h hj hs (hd.symm ▸ hg) (hd.symm ▸ hsel) (hd.symm ▸ hG) fun _ hs hg hsel hG ↦ ?_
+  refine tableAddForm hp h has hj hs hg hsel hG fun _ hs hg hsel hG ↦ ?_
   refine tableAddTag hp h hs fun _ hs hd ↦ ?_
   refine tablePaddingWeight hp h hpw hj hs (hd.symm ▸ hg) (hd.symm ▸ hsel) (hd.symm ▸ hG)
     fun _ hs hg hsel hpval hG ↦ ?_
@@ -64,7 +63,7 @@ theorem tableLoop (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       · exact (hs.hd (.reg .X29, 128) (by decide)).trans (by rw [← he]; rfl)
       · exact (hs.hd (.load 0 160 8, 129) (by decide)).trans (by rw [← he]; rfl)
       · exact (hs.hd (.reg .X11, 130) (by decide)).trans (by rw [← he]; rfl)
-      · exact (hs.hd (.reg .X23, 131) (by decide)).trans (by rw [← he]; rfl)
+      · exact (hs.hd (.reg .X21, 131) (by decide)).trans (by rw [← he]; rfl)
       · exact (hs.hd (.reg .X22, 132) (by decide)).trans (by rw [← he]; rfl)
       · exact hs.hd _ (by decide)
     exact cont m'' hs.fr (Holds.reg0 heq (by decide) rfl) (he ▸ hd.symm ▸ hG)

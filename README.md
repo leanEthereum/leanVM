@@ -52,7 +52,7 @@ leanVM is designed for security:
 
 | folder                           |         lines¹ | what                                    |
 | -------------------------------- | -------------: | --------------------------------------- |
-| [`Spec/`](/formal/Spec/)         |          4,700 | the full specification: leanVM (verifier: 1,378, prover: 1,518), aggregation (verifier: 260, prover: 597), leanPCS: 284, leanXMSS / leanSPHINCS: 148, leanDA: 64, leanISA: 263, Keccak: 80, finite fields: 108 |
+| [`Spec/`](/formal/Spec/)         |          4,705 | the full specification: leanVM (verifier: 1,372, prover: 1,528), aggregation (verifier: 260, prover: 598), leanPCS: 284, leanXMSS / leanSPHINCS: 148, leanDA: 64, leanISA: 263, Keccak: 80, finite fields: 108 |
 | [`Security/`](/formal/Security/) |            549 | proves soundness and completeness of the aggregation² |
 | [`Bridge/`](/formal/Bridge/)     |         10,823 | proves that the machine code of the Rust verifiers of leanVM, leanXMSS and leanSPHINCS (x86-64 and AArch64) complies with the spec |
 | [`Proofs/`](/formal/Proofs/)     | doesn't matter | the proofs, checked by Lean's kernel    |
