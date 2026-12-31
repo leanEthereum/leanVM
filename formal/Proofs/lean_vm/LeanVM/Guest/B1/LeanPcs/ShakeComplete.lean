@@ -40,8 +40,8 @@ theorem keccakHolds_pairOdd {f : KeccakFlags} (hv : f.val = false) (hodd : f.odd
     (hp : f.place = none) (ho : f.outOdd = true) {l r : Digest320} {outs : List E}
     (houts : ∀ c : Fin 13, outs.getD c.val 0 = cellsOfState (keccakF1600 (pairBlock l r)) true c) :
     KeccakHolds f (pairOdd l r ++ [0, 0, 0, 0]) outs := by
-  have hI : ∀ c : Fin 13, cells13 (pairOdd l r ++ [0, 0, 0, 0]) c = (pairOdd l r).getD c 0 :=
-    fun c ↦ by rw [cells13, List.getD_append _ _ _ _ (by rw [length_pairOdd]; exact c.isLt)]
+  have hI : ∀ c : Fin 13, cellsOf (pairOdd l r ++ [0, 0, 0, 0]) c = (pairOdd l r).getD c 0 :=
+    fun c ↦ by rw [cellsOf, List.getD_append _ _ _ _ (by rw [length_pairOdd]; exact c.isLt)]
   refine (keccakHolds_noVal hv).mpr ⟨fun c ↦ ?_, fun j ↦ ?_, ?_⟩
   · fin_cases c <;> first | rfl | exact (limb_add _ _ 2).trans (add_zero _)
   · fin_cases j <;> rfl
@@ -57,8 +57,8 @@ theorem keccakHolds_pairEven {f : KeccakFlags} (hv : f.val = false) (hodd : f.od
     (hp : f.place = none) (ho : f.outOdd = true) {l r : Digest320} {outs : List E}
     (houts : ∀ c : Fin 13, outs.getD c.val 0 = cellsOfState (keccakF1600 (pairBlock l r)) true c) :
     KeccakHolds f (pairEven l r ++ [0, 0, 0, 0]) outs := by
-  have hI : ∀ c : Fin 13, cells13 (pairEven l r ++ [0, 0, 0, 0]) c = (pairEven l r).getD c 0 :=
-    fun c ↦ by rw [cells13, List.getD_append _ _ _ _ (by rw [length_pairEven]; exact c.isLt)]
+  have hI : ∀ c : Fin 13, cellsOf (pairEven l r ++ [0, 0, 0, 0]) c = (pairEven l r).getD c 0 :=
+    fun c ↦ by rw [cellsOf, List.getD_append _ _ _ _ (by rw [length_pairEven]; exact c.isLt)]
   refine (keccakHolds_noVal hv).mpr ⟨fun c ↦ ?_, fun j ↦ ?_, ?_⟩
   · fin_cases c <;> first | rfl | exact (limb_add _ _ 2).trans (add_zero _)
   · fin_cases j <;> rfl

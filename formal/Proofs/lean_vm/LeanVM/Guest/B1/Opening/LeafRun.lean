@@ -228,7 +228,7 @@ theorem keccak_holds_plain {rd : Reader} {σ : Val} {ins outs : List V} {f : Kec
     (hz : ∀ k : Fin 4, (ins.map σ).getD (13 + k) 0 = 0)
     (hol : outs.length = keccakOutCount f)
     (hw : ∀ c (hc : c < outs.length), σ outs[c] =
-      leafOutCell f (keccakF1600 (stateOfCells (cells13 (ins.map σ)) f.odd)) c) :
+      leafOutCell f (keccakF1600 (stateOfCells (cellsOf (ins.map σ)) f.odd)) c) :
     (Atom.keccak ins outs f).Holds rd σ := by
   obtain ⟨hv, hp⟩ : f.val = false ∧ f.place = none := by simpa [plainB] using hpl
   refine ⟨hi, hol, (keccakHolds_noVal hv).mpr ⟨ht, hz, ?_⟩⟩
@@ -249,7 +249,7 @@ noncomputable def _root_.LeanVM.Core.Atom.outV (rd : Reader) (h σ : Val) : Atom
   | .copy _ s, _ => σ s
   | .load _ p off, _ => (rd ((σ p).limb 0 * addressOfIndex off)).getD 0
   | .keccak ins outs f, v =>
-      leafOutCell f (keccakF1600 (stateOfCells (cells13 (ins.map σ)) f.odd))
+      leafOutCell f (keccakF1600 (stateOfCells (cellsOf (ins.map σ)) f.odd))
         (v.idx - (outs.headD v).idx)
   | .hint (.limbs w cells), v => limbWord (σ w) (v.idx - (cells.headD v).idx)
   | _, v => h v

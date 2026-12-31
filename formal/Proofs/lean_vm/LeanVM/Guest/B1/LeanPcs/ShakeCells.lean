@@ -107,7 +107,7 @@ variable {f : KeccakFlags} {ins outs : List E} {l r : Digest320}
 its first three cells. -/
 theorem keccak_pair (h : KeccakHolds f ins outs) (hv : f.val = false) (hp : f.place = none)
     (hs : f.state = true) (ho : f.outOdd = true)
-    (hI : stateOfCells (cells13 ins) f.odd = pairBlock l r) :
+    (hI : stateOfCells (cellsOf ins) f.odd = pairBlock l r) :
     (∀ j < 3, outs.getD j 0 = (digestOdd (nodeOf l r)).getD j 0) ∧
       ∀ j < 13, (outs.getD j 0).limb 2 = 0 := by
   have hw := h.out_plain hv

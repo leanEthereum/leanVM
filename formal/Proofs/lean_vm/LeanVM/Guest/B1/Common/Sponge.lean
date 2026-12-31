@@ -74,15 +74,7 @@ def capOf (S : KeccakState) : List E :=
     cellsOfState S false 11, cellsOfState S false 12]
 
 /-- The state one `KECCAK` in the even layouts writes from the thirteen cells it reads. -/
-def permOf (cells : List E) : KeccakState := keccakF1600 (stateOfCells (cells13 cells) false)
-
-/-- A permutation reads only its first thirteen cells: the value slots past them leave it. -/
-theorem permOf_append {cells : List E} (h : cells.length = 13) (rest : List E) :
-    permOf (cells ++ rest) = permOf cells := by
-  have hc : cells13 (cells ++ rest) = cells13 cells := by
-    funext c
-    exact List.getD_append _ _ _ _ (by omega)
-  rw [permOf, permOf, hc]
+def permOf (cells : List E) : KeccakState := keccakF1600 (stateOfCells (cellsOf cells) false)
 
 /-- The eight rate cells of the waiting scalars: scalar `k`'s two cells at `2k`, `2k + 1`
 (`fs_pack`), zero past them. -/
@@ -160,7 +152,7 @@ theorem stateAt_of_frameAddr {rd : Reader} {σ : Val} {p : V} {run : List V} {S 
 
 /-- A state of the five words a permutation loads from a pointer (cells `8..12`), its rate zero:
 its capacity lanes are the words' (`permOf_ofCap`). -/
-def ofCap (ws : List E) : KeccakState := stateOfCells (cells13 (List.replicate 8 0 ++ ws)) false
+def ofCap (ws : List E) : KeccakState := stateOfCells (cellsOf (List.replicate 8 0 ++ ws)) false
 
 /-! ## The carried sponge -/
 
