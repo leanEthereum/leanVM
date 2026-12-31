@@ -19,7 +19,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.ColumnKappas NativeVm
 open NativeVm.Math.Layout (kapF columnKappas_getD columnKappas_size')
 open NativeRustcVm (wordOf wordsOf WordAt WordsAt)
 open NativeRustcVm.Transcript NativeRustcVmX64.Transcript NativeRustcVmX64.Layout.BuildFrame
-open NativeRustcVm.Layout (kappasBytes)
+open NativeRustcVm.Layout (kappasBytes natWords)
 
 public section
 

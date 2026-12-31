@@ -121,9 +121,6 @@ def pushClaimStack : Nat := 32 + bufExtendStack
 def natsOf (m : MachineData) (a : UInt64) (n : Nat) : Array Nat :=
   ((wordsOf m.dmem a.toBitVec n).map UInt64.toNat).toArray
 
-/-- Numbers as `usize` words. -/
-def natWords (xs : Array Nat) : List UInt64 := xs.toList.map Nat.toUInt64
-
 /-- `stack_point`'s output: `68` elements of `E`. -/
 def stackPointOut : Nat := 68
 

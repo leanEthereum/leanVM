@@ -16,6 +16,7 @@ namespace NativeRustcVmArm.Layout.StackOffsets
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.StackOffsets
 open NativeRustcVmArm.Arrays (regs_eq_of)
 open NativeRustcVm (WordAt)
+open NativeRustcVm.Layout.StackOffsets (Ords)
 
 public section
 
@@ -24,7 +25,7 @@ structure Init (m0 : MachineData) (j : Nat) (st : MachineData) : Prop where
   fr : Fr m0 st
   regs : Regs m0 st
   x23 : st.regs.X23.toNat = 8 * n m0
-  ords : Ords m0 j st.dmem
+  ords : Ords (ob m0) j st.dmem
   le : j ≤ n m0
 
 /-- The registers `Init` reads. -/
@@ -134,7 +135,7 @@ theorem step11 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 912)
   have hsame := same_of_region hm' hwf (r := 0) rfl hw
   have w0 := Match.wordAt_write hm' (r := 0) (o := 0) rfl (by decide) hv
   have he := regs_eq_of hm hm' (.X10 :: initRegs) rfl
-  have hords : Ords m0 (j + 1) st'.data.dmem := hI.init.ords.step (ob_noWrap hS) (by omega)
+  have hords : Ords (ob m0) (j + 1) st'.data.dmem := hI.init.ords.step (ob_noWrap hS) (by omega)
     hsame fun t h1 h2 ↦ by
       obtain rfl : t = j := by omega
       rw [NativeRustcVm.addr_add_zero] at w0
@@ -249,7 +250,7 @@ theorem step8 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 912)
   rw [e1, NativeRustcVm.addr_add] at w1
   rw [e2, NativeRustcVm.addr_add] at w2
   rw [e3, NativeRustcVm.addr_add] at w3
-  have hords : Ords m0 (4 * q + 4) st'.data.dmem := hI.init.ords.step (ob_noWrap hS) (by omega)
+  have hords : Ords (ob m0) (4 * q + 4) st'.data.dmem := hI.init.ords.step (ob_noWrap hS) (by omega)
     (by rw [show 8 * (4 * q) = 32 * q by omega]; exact hsame) fun t h1 h2 ↦ by
       have : t = 4 * q ∨ t = 4 * q + 1 ∨ t = 4 * q + 2 ∨ t = 4 * q + 3 := by omega
       rcases this with rfl | rfl | rfl | rfl

@@ -17,7 +17,7 @@ namespace NativeRustcVmX64.Layout.StackOffsets
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm.Transcript
 open NativeRustcVmX64.Vm.StackOffsets NativeRustcVmX64.Layout.BuildFrame
 open NativeRustcVm (WordAt WordsAt wordOf)
-open NativeRustcVm.Layout (OffsetsFit)
+open NativeRustcVm.Layout (OffsetsFit natWords)
 open NativeRustcVm.Layout.StackOffsets
 
 public section
@@ -56,9 +56,10 @@ theorem Regs.keep [Labels] {m0 d d' : MachineData} {rs0 : List (BitVec 64 × Nat
 variable {m0 : MachineData}
 
 /-- **The offsets placed, kept** by a change outside the output. -/
-theorem OutAt.keep {j : Nat} {d d' : Mem 64} (h : OutAt m0 j d) (hcap : n m0 ≤ cap m0)
-    (hno : NativeRustcVm.NoWrap (out m0) (8 * cap m0)) {X : BitVec 64 → Prop}
-    (hs : NativeRustcVm.SameOutside d d' X) (hX : ∀ q, X q → ¬ R m0 q) : OutAt m0 j d' :=
+theorem outAt_keep {j : Nat} {d d' : Mem 64} (h : OutAt (out m0) (n m0) (sizes m0) j d)
+    (hcap : n m0 ≤ cap m0) (hno : NativeRustcVm.NoWrap (out m0) (8 * cap m0)) {X : BitVec 64 → Prop}
+    (hs : NativeRustcVm.SameOutside d d' X) (hX : ∀ q, X q → ¬ R m0 q) :
+    OutAt (out m0) (n m0) (sizes m0) j d' :=
   fun i hi ↦ by
     have hin : i < n m0 := ord_mem (List.mem_of_mem_take hi)
     refine NativeRustcVm.Transcript.bytesAt_congr (h i hi) fun t ht ↦ hs _ fun hx ↦ hX _ hx ?_
@@ -126,7 +127,7 @@ theorem step (hp : Placed code k) (hpre : StackOffsetsPre m0) (hcap : n m0 ≤ c
   have hbp1 : reg st1.data .rbp = BitVec.ofNat 64 (8 * n m0) :=
     (kreg hm1 hK18 (by simp [cs])).trans hL.rbp
   have hordw1 : WordsAt st1.data.dmem (ob m0) (natWords (ord (n m0) (sizes m0))) := by rw [hd1]; exact hL.ordw
-  have hout1 : OutAt m0 j st1.data.dmem := by rw [hd1]; exact hL.out
+  have hout1 : OutAt (out m0) (n m0) (sizes m0) j st1.data.dmem := by rw [hd1]; exact hL.out
   simp only [PcOk] at hpc1
   obtain ⟨hy, hno1⟩ := pc_of (P := 8 * n m0 = 8 * j) hpc1 (by
     rw [eq_eval]
@@ -210,7 +211,7 @@ theorem step (hp : Placed code k) (hpre : StackOffsetsPre m0) (hcap : n m0 ≤ c
   have hv3 : ((Sym.reg .rdx).eval (frameEnv m0 st2.data 912
       [(out m0 + BitVec.ofNat 64 (8 * i), 8)] (fun _ ↦ 0) 0)).toNat = (P (n m0) (sizes m0) j).2 := hdx2
   rw [off_zero, u64_of hv3] at hw3
-  have hout3 : OutAt m0 (j + 1) st3.data.dmem := by
+  have hout3 : OutAt (out m0) (n m0) (sizes m0) (j + 1) st3.data.dmem := by
     rw [hd2] at hs3
     exact hout1.step hjo hno hcap (hidef ▸ hw3) (hidef ▸ hs3)
   have hX3 : ∀ q, NativeRustcVm.InRange (out m0 + BitVec.ofNat 64 (8 * i)) 8 q →

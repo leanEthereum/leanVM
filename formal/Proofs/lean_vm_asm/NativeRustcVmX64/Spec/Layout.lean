@@ -126,9 +126,6 @@ def pushClaimStack : Nat := 32 + bufEWExtendStack
 def natsOf (m : MachineData) (a : BitVec 64) (n : Nat) : Array Nat :=
   ((wordsOf m.dmem a n).map UInt64.toNat).toArray
 
-/-- Numbers as `usize` words. -/
-def natWords (xs : Array Nat) : List UInt64 := xs.toList.map Nat.toUInt64
-
 /-- `read_ood`'s and `read_announced_sizes`' `TState` reads `stack_log ≤ 32`. -/
 abbrev maxStackLog : Nat := stackCap
 

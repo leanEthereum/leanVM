@@ -32,7 +32,7 @@ structure Loop (m0 : MachineData) (j : Nat) (st : MachineData) : Prop where
   x8 : st.regs.X8.toNat = (P (n m0) (sizes m0) j).2
   x10 : st.regs.X10.toNat = 1
   ordw : WordsAt st.dmem (ob m0) (natWords (ord (n m0) (sizes m0)))
-  out : OutAt m0 j st.dmem
+  out : OutAt (out m0) (n m0) (sizes m0) j st.dmem
 
 /-- The registers `Loop` reads. -/
 def loopRegs : List XReg := [.X8, .X9, .X10, .X19, .X20, .X21, .X22, .X23, .X24]
@@ -54,13 +54,6 @@ theorem Loop.of {m0 st st' : MachineData} {j : Nat} (h : Loop m0 j st) (fr : Fr 
   x10 := by rw [show st'.regs.X10 = st.regs.X10 from he .X10 (by simp [loopRegs])]; exact h.x10
   ordw := hd ▸ h.ordw
   out := hd ▸ h.out
-
-/-- Word `j` of the order array. -/
-theorem ord_word {m0 : MachineData} {d : Mem 64} (h : WordsAt d (ob m0) (natWords (ord (n m0) (sizes m0))))
-    {j : Nat} (hj : j < (ord (n m0) (sizes m0)).size) :
-    WordAt d (ob m0 + BitVec.ofNat 64 (8 * j)) (ord (n m0) (sizes m0))[j].toUInt64 := by
-  have := NativeRustcVm.WordsAt.getElem h (i := j) (by simp [natWords]; exact hj)
-  simpa [natWords] using this
 
 /-- A byte of `b`'s range is not in a sub-range of a range apart from it. -/
 theorem not_in_sub {a b : BitVec 64} {n n' o j c : Nat} (h : Apart a n b n') (ha : NoWrap a n)
@@ -158,7 +151,7 @@ theorem l16 (hp : Placed code k) {m0 : MachineData} (hpre : StackOffsetsPre m0) 
     (h8 : st.data.regs.X8.toNat = (P (n m0) (sizes m0) j).2) (h10 : st.data.regs.X10.toNat = 1)
     (h11 : st.data.regs.X11.toNat = (sizes m0).getD (ord (n m0) (sizes m0))[j] 0) (h63 : (sizes m0).getD (ord (n m0) (sizes m0))[j] 0 ≤ 63)
     (hordw : WordsAt st.data.dmem (ob m0) (natWords (ord (n m0) (sizes m0))))
-    (hout : OutAt m0 (j + 1) st.data.dmem) :
+    (hout : OutAt (out m0) (n m0) (sizes m0) (j + 1) st.data.dmem) :
     Eventually (step1 Host.exe) (fun s ↦ Fail k m0 s ∨
       (s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b17Offset) ∧ Loop m0 (j + 1) s.data)) st :=
   run_regs hpre.1 (infix_of b16_in_code (by simp [b16]) hp) run_b16
@@ -266,7 +259,7 @@ theorem step (hp : Placed code k) {m0 : MachineData} (hpre : StackOffsetsPre m0)
     rw [he1 .X8 (by simp)]
     exact hL.x8
   rw [hx8] at hwv
-  have hout2 : OutAt m0 (j + 1) s2.data.dmem :=
+  have hout2 : OutAt (out m0) (n m0) (sizes m0) (j + 1) s2.data.dmem :=
     (hd1 ▸ hL.out).step hjo hono hcap hwv hsame2
   have hordw2 : WordsAt s2.data.dmem (ob m0) (natWords (ord (n m0) (sizes m0))) :=
     Arrays.bytesAt_congr (hd1 ▸ hL.ordw) fun t ht ↦ by

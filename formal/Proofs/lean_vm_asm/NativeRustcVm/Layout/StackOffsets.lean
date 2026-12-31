@@ -2,9 +2,12 @@ module
 
 public import NativeVm.Math.Layout
 public import NativeRustcVm.Layout.Values
+import NativeRustcVm.Arrays.ReadLemmas
+import NativeRustcVm.MemLemmas
+import NativeRustcVm.Transcript.Frame
 
 /-!
-# `stack_offsets`' model facts
+# `stack_offsets`' model facts, and its arrays in memory
 
 For `n` blocks of log-sizes `sizes`: the order `insertion_sort` leaves in the order array (`ord`, a
 permutation of the indices, `ord_perm`), and the layout after its first `k` blocks (`P`, the
@@ -12,6 +15,11 @@ model's fold `placeStep` along it). Where `n` is the number of sizes, `stackOffs
 all (`stackOffsets_eq`), and `OffsetsFit` fails where the code fails: a size past `63`
 (`not_fit_size`), a sum past `u64` (`not_fit_sum`), and holds where the sum stays a `u64`
 (`fit_end`).
+
+In memory, at the addresses each architecture gives the order array (`ob`) and `offsets` (`out`):
+the order array's first `j` words before the sort (`Ords`), the offsets placed after `k` blocks
+(`OutAt`), each kept by the writes of the next block (`Ords.step`, `OutAt.step`) and complete at
+the end (`OutAt.words`).
 -/
 
 namespace NativeRustcVm.Layout.StackOffsets
@@ -29,6 +37,15 @@ def ord (n : Nat) (sizes : Array Nat) : Array Nat :=
 /-- The layout after the first `k` blocks of the order. -/
 def P (n : Nat) (sizes : Array Nat) (k : Nat) : Array Nat × Nat :=
   ((ord n sizes).toList.take k).foldl (placeStep (sizes.getD · 0)) (Array.replicate n 0, 0)
+
+/-- **The order array's first `j` words**, from `ob`: `0`, …, `j - 1`. -/
+def Ords (ob : BitVec 64) (j : Nat) (d : Mem 64) : Prop :=
+  ∀ t < j, WordAt d (ob + BitVec.ofNat 64 (8 * t)) t.toUInt64
+
+/-- **The offsets placed after `k` blocks**, from `out`. -/
+def OutAt (out : BitVec 64) (n : Nat) (sizes : Array Nat) (k : Nat) (d : Mem 64) : Prop :=
+  ∀ i ∈ (ord n sizes).toList.take k,
+    WordAt d (out + BitVec.ofNat 64 (8 * i)) ((P n sizes k).1.getD i 0).toUInt64
 
 end
 
@@ -164,6 +181,84 @@ theorem fit_end (h : (P n sizes n).2 < 2 ^ 64) : OffsetsFit sizes := by
   omega
 
 end
+
+/-! ## Memory -/
+
+variable {ob out : BitVec 64} {d d' : Mem 64}
+
+theorem ords_zero (ob : BitVec 64) (d : Mem 64) : Ords ob 0 d := fun _ h ↦ absurd h (by omega)
+
+/-- **`c` more words of the order array**, written by a block into `8 c` bytes from word `j` of
+its `N` bytes. -/
+theorem Ords.step {N j c : Nat} (h : Ords ob j d) (hnw : NoWrap ob N) (hle : 8 * (j + c) ≤ N)
+    (hs : ∀ p, ¬InRange (ob + BitVec.ofNat 64 (8 * j)) (8 * c) p → d'.get? p = d.get? p)
+    (hnew : ∀ t, j ≤ t → t < j + c → WordAt d' (ob + BitVec.ofNat 64 (8 * t)) t.toUInt64) :
+    Ords ob (j + c) d' := fun t ht ↦ by
+  by_cases htj : t < j
+  · refine Transcript.bytesAt_congr (h t htj) fun q hq ↦ hs _ ?_
+    have hq8 : q < 8 := by simpa [length_wordBytes] using hq
+    rw [addr_add]
+    exact not_inRange_sub (o := 8 * j) hnw (by omega) (by omega) (by omega)
+  · exact hnew t (by omega) ht
+
+/-- The order array's words, read as numbers, are the indices. -/
+theorem Ords.nats {j : Nat} (h : Ords ob j d) (hj : j < 2 ^ 64) :
+    ((wordsOf d ob j).map UInt64.toNat).toArray = Array.range j := by
+  apply Array.ext'
+  apply List.ext_getElem (by simp [wordsOf])
+  intro t h1 h2
+  have ht : t < j := by simpa using h2
+  simp only [wordsOf, List.getElem_map, List.getElem_range, Array.toList_range]
+  rw [wordOf_of_wordAt (h t ht), Nat.toUInt64_eq, UInt64.toNat_ofNat']
+  exact Nat.mod_eq_of_lt (by omega)
+
+theorem outAt_zero (out : BitVec 64) (n : Nat) (sizes : Array Nat) (d : Mem 64) :
+    OutAt out n sizes 0 d := by
+  intro i hi; simp at hi
+
+/-- **Block `k` placed**: `P k`'s sum stored at its offset, the others kept. `offsets` has `cap`
+words. -/
+theorem OutAt.step {k cap : Nat} (h : OutAt out n sizes k d) (hk : k < (ord n sizes).size)
+    (hnw : NoWrap out (8 * cap)) (hcap : n ≤ cap)
+    (hw : WordAt d' (out + BitVec.ofNat 64 (8 * (ord n sizes)[k])) (P n sizes k).2.toUInt64)
+    (hs : ∀ p, ¬InRange (out + BitVec.ofNat 64 (8 * (ord n sizes)[k])) 8 p →
+      d'.get? p = d.get? p) : OutAt out n sizes (k + 1) d' := by
+  intro i hi
+  rw [P_succ_getD hk]
+  have hik := ord_lt hk
+  rw [List.take_add_one, List.mem_append, Array.getElem?_toList, Array.getElem?_eq_getElem hk] at hi
+  by_cases he : i = (ord n sizes)[k]
+  · simp only [he, ↓reduceIte]; exact hw
+  · simp only [he, ↓reduceIte]
+    have hi' : i ∈ (ord n sizes).toList.take k := by
+      rcases hi with hi | hi
+      · exact hi
+      · simp at hi; exact absurd hi he
+    have hin : i < n := ord_mem (List.mem_of_mem_take hi')
+    refine Transcript.bytesAt_congr (h i hi') fun q hq ↦ hs _ ?_
+    have hq8 : q < 8 := by simpa [length_wordBytes] using hq
+    rw [addr_add]
+    exact not_inRange_sub hnw (by omega) (by omega) (by omega)
+
+/-- **Every block placed**: the offsets are `P`'s. -/
+theorem OutAt.words (h : OutAt out n sizes n d) : WordsAt d out (natWords (P n sizes n).1) := by
+  rw [wordsAt_iff]
+  intro t ht
+  have ht' : t < (P n sizes n).1.size := by simpa [natWords] using ht
+  have hmem : t ∈ (ord n sizes).toList.take n := by
+    rw [take_length_ord]
+    exact (ord_perm _ _).mem_iff.mpr (List.mem_range.mpr (by rw [P_size] at ht'; exact ht'))
+  have := h t hmem
+  simp only [natWords, List.getElem_map, Array.getElem_toList]
+  rw [show (P n sizes n).1[t] = (P n sizes n).1.getD t 0 by simp [Array.getD, ht']]
+  exact this
+
+/-- Word `j` of the sorted order array. -/
+theorem ord_word (h : WordsAt d ob (natWords (ord n sizes))) {j : Nat}
+    (hj : j < (ord n sizes).size) :
+    WordAt d (ob + BitVec.ofNat 64 (8 * j)) (ord n sizes)[j].toUInt64 := by
+  have := WordsAt.getElem h (i := j) (by simp [natWords]; exact hj)
+  simpa [natWords] using this
 
 end
 

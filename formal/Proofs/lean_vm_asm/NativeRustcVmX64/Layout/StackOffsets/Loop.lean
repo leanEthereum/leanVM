@@ -19,7 +19,7 @@ namespace NativeRustcVmX64.Layout.StackOffsets
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm.Transcript
 open NativeRustcVmX64.Vm.StackOffsets NativeRustcVmX64.Layout.BuildFrame
 open NativeRustcVm (WordAt WordsAt wordOf)
-open NativeRustcVm.Layout (OffsetsFit)
+open NativeRustcVm.Layout (OffsetsFit natWords)
 open NativeRustcVm.Layout.StackOffsets
 
 @[expose] public section
@@ -34,7 +34,7 @@ structure Loop (m0 : MachineData) (j : Nat) (d : MachineData) : Prop where
   rdx : (reg d .rdx).toNat = (P (n m0) (sizes m0) j).2
   rax : reg d .rax = 0#64
   ordw : WordsAt d.dmem (ob m0) (natWords (ord (n m0) (sizes m0)))
-  out : OutAt m0 j d.dmem
+  out : OutAt (out m0) (n m0) (sizes m0) j d.dmem
 
 /-- **A failure**: at `b22`, the blocks not fitting. -/
 abbrev Fail [Host] (k : Nat) (m0 : MachineData) (s : MachineState) : Prop :=
@@ -115,7 +115,7 @@ theorem sorted (hp : Placed code k)
     (kp hm1 hK (rs' := [Reg64.rbp]) (by simp [cs]) .rbp (by simp)).trans hR.init.rbp
   -- the order array, kept by `b13` (it writes the return address only)
   have hs13 := sameOutside_low hwf1 hm1 (r := 0) rfl (by decide) hw13
-  have hords1 : Ords m0 (n m0) st1.data.dmem := fun t ht ↦
+  have hords1 : Ords (ob m0) (n m0) st1.data.dmem := fun t ht ↦
     NativeRustcVm.Transcript.bytesAt_congr (hR.init.ords t ht) fun i hi ↦ hs13 _ (by
       have hi8 : i < 8 := by simpa [NativeRustcVm.length_wordBytes] using hi
       rw [NativeRustcVm.addr_add, ob_add]
@@ -144,7 +144,8 @@ theorem sorted (hp : Placed code k)
   refine call_then hpc1 hsort hpre1 fun st2 hpc2 hrsp2 hpost ↦ ?_
   obtain ⟨hw2, hso2, hsv2⟩ := hpost
   unfold Changes at hso2
-  rw [x7, x2, x6, x1, sizes_same hpre hb1, natsOf_ords rfl (by omega) hords1] at hw2
+  rw [x7, x2, x6, x1, sizes_same hpre hb1,
+    show natsOf st1.data (ob m0) (n m0) = _ from hords1.nats (by omega)] at hw2
   rw [x7, x6] at hso2
   have hb2 : B m0 8 st2.data := hb1.call hsv2 hrsp2 hso2 (fun q h ↦ by
       rcases h with h | h
@@ -168,7 +169,7 @@ theorem sorted (hp : Placed code k)
   refine step0 hst (b14_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b14 nofun
     (hpc2.trans rfl) hb2 hok14 hmem14 fun st3 hm3 hpc3 hb3 hd3 ↦ .done _
       ⟨hpc3.trans (hp.label NativeRustcVmX64.Vm.StackOffsets.label_14_at), hb3, hR2.of (kp hm3 hK14 (by simp [cs])),
-        Nat.zero_le _, ?_, ?_, ?_, hm3.regs .rax _ hax, hd3 ▸ hw2, outAt_zero _ _⟩
+        Nat.zero_le _, ?_, ?_, ?_, hm3.regs .rax _ hax, hd3 ▸ hw2, outAt_zero _ _ _ _⟩
   · show (st3.data.regs.get64 .rsi).toNat = _
     rw [hm3.regs .rsi _ hsx]; rfl
   · rw [kp hm3 hK14 (rs' := [Reg64.rbp]) (by simp [cs]) .rbp (by simp)]
