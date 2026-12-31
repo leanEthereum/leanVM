@@ -110,7 +110,7 @@ theorem two_le_fsB (hW : W.Compiled) {f : FnId} {fn : Fn} (hf : W.core.find? f =
     2 ≤ W.fsB f := by
   obtain ⟨tf, htf, rfl, rfl⟩ := core_find hf
   obtain ⟨pf, -, hpa⟩ := fnOf_of_mem hW htf
-  have := (placed_size hW htf hpa).1
+  have := (hW.fn tf htf pf hpa).size
   have := frame_le_fsB hW htf hpa
   omega
 

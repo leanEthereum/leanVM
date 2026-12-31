@@ -154,23 +154,14 @@ theorem fnOf_of_mem (hW : W.Compiled) {tf : TracedFn} (htf : tf ∈ W.p) :
 
 theorem placed_params (hW : W.Compiled) {tf : TracedFn} {pf : Placed} (htf : tf ∈ W.p)
     (hpa : World.PlacedAs W tf pf) :
-    ∀ k (hk : k < tf.core.params.length), cellP pf.locs tf.core.params[k] = some (2 + k) :=
+    ∀ k (hk : k < tf.core.params.length), cellP pf.locs tf.core.params[k] = some (3 + k) :=
   fun k hk => by simp [cellP, (hW.fn tf htf pf hpa).params k hk]
 
 theorem placed_rets (hW : W.Compiled) {tf : TracedFn} {pf : Placed} (htf : tf ∈ W.p)
     (hpa : World.PlacedAs W tf pf) {σ : Val} {es : List Ev} {vs : List V}
     (hw : walk σ tf.core.body = .ret es vs) :
-    ∀ k (hk : k < vs.length), cellP pf.locs vs[k] = some (2 + tf.core.params.length + k) :=
+    ∀ k (hk : k < vs.length), cellP pf.locs vs[k] = some (3 + tf.core.params.length + k) :=
   fun k hk => by simp [cellP, (hW.fn tf htf pf hpa).rets vs (walk_retP _ hw) k hk]
-
-theorem placed_size (hW : W.Compiled) {tf : TracedFn} {pf : Placed} (htf : tf ∈ W.p)
-    (hpa : World.PlacedAs W tf pf) :
-    2 + tf.core.params.length ≤ pf.fn.frameSize ∧
-      (tf.core.id ≠ 1 → 2 + tf.core.params.length + tf.rets < pf.fn.frameSize) := by
-  have := (hW.fn tf htf pf hpa).size
-  refine ⟨by split at this <;> omega, fun hr => ?_⟩
-  simp only [hr, ↓reduceIte] at this
-  omega
 
 /-- A function of a compiled program names no call of `main`. -/
 theorem callee_ne_main (hW : W.Compiled) {tf : TracedFn} (htf : tf ∈ W.p) {g : FnId}
