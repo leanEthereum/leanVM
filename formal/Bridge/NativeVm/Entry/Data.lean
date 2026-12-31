@@ -29,8 +29,8 @@ def workScaledWords : Nat := (3 * scaledWindows) * 2 ^ scaledWindow * 3
 `keccak`, `ring`, `scales`, `whir`, `scratch`, `low`, `scaled`, then the reserved words. -/
 def workRegionWords : List Nat :=
   let used :=
-    [640, 100, 19195, 3018, 18081, 301, 195, 487, 4728, 21042, workLowWords, workScaledWords]
-  used ++ [100196 - used.sum]
+    [799, 100, 48759, 3972, 18081, 301, 195, 487, 4728, 21222, workLowWords, workScaledWords]
+  used ++ [130000 - used.sum]
 
 /-- `WORK_WORDS` in `Bridge/rustc_vm/vm/src/lib.rs`: the working area's ABI size in words. -/
 def workWords : Nat := workRegionWords.sum

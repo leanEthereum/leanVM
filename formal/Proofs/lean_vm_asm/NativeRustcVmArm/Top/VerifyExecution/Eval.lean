@@ -243,7 +243,7 @@ private theorem evalPre (g : Geo a m0) {st : MachineData} (h : At m0 st)
   have hF := evalFrame_toNat g
   have ho : (off (evalFrame m0) 16).toNat = m0.regs.SP.toBitVec.toNat - 144 + 16 := by
     rw [toNat_addr (by rw [hF]; have := m0.regs.SP.toBitVec.isLt; omega), hF]
-  have hap : ∀ {o n : Nat}, o < 801568 → o + n ≤ 801568 →
+  have hap : ∀ {o n : Nat}, o < 1040000 → o + n ≤ 1040000 →
       NativeRustcVm.Apart (off (evalFrame m0) 16) 32 (off m0.regs.X4.toBitVec o) n := by
     intro o n ho' hn'
     show _ ∨ _
@@ -251,7 +251,7 @@ private theorem evalPre (g : Geo a m0) {st : MachineData} (h : At m0 st)
     have := g.wS
     have := g.s
     omega
-  have hbp : ∀ {o n : Nat}, o < 801568 → o + n ≤ 801568 →
+  have hbp : ∀ {o n : Nat}, o < 1040000 → o + n ≤ 1040000 →
       NativeRustcVm.Apart (off m0.regs.X4.toBitVec o) n m0.regs.X1.toBitVec (8 * m0.regs.X2.toNat) := by
     intro o n ho' hn'
     show _ ∨ _

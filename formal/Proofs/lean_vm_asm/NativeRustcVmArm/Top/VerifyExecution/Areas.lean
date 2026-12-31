@@ -24,7 +24,7 @@ public section
 variable [Labels] {a : Region} {m0 st : MachineData}
 
 /-- A working-area range apart from the proof area. -/
-theorem Geo.apartWA (g : Geo a m0) {o n : Nat} (ho : o < 801568) (hn : o + n ≤ 801568) :
+theorem Geo.apartWA (g : Geo a m0) {o n : Nat} (ho : o < 1040000) (hn : o + n ≤ 1040000) :
     Ap (m0.regs.X4.toBitVec + BitVec.ofNat 64 o) n a.addr a.size := by
   have := g.aw
   show _ ∨ _
@@ -110,7 +110,7 @@ private theorem apartKeccakReads {x : BitVec 64} {n : Nat}
     exact hc it
 
 private theorem keccakWorkReadApart (g : Geo a m0) {o n : Nat}
-    (ho : o < 801568) (hn : o + n ≤ 801568) (he : o + n ≤ 159480 ∨ 183624 ≤ o) :
+    (ho : o < 1040000) (hn : o + n ≤ 1040000) (he : o + n ≤ 159480 ∨ 183624 ≤ o) :
     ∀ r ∈ keccakRead a m0, Ap (off m0.regs.X4.toBitVec o) n r.addr r.size :=
   apartKeccakReads (g.apartWA ho hn) (g.apartW ho (by omega) he) (g.rodataApart ho hn)
 

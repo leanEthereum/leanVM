@@ -68,12 +68,12 @@ structure Geo (a : NativeVm.Entry.Areas) (L n : Nat) (m0 : MachineData) : Prop w
   F : (fb m0).toNat = lsb m0 + 18720
   pN : a.program.toNat + 8 * n ≤ 2 ^ 64
   pS : a.program.toNat + 8 * n ≤ lsb m0 ∨ lsb m0 + 18776 ≤ a.program.toNat
-  wN : a.work.toNat + 801568 ≤ 2 ^ 64
-  wS : a.work.toNat + 801568 ≤ lsb m0 ∨ lsb m0 + 18776 ≤ a.work.toNat
-  pw : a.program.toNat + 8 * n ≤ a.work.toNat ∨ a.work.toNat + 801568 ≤ a.program.toNat
+  wN : a.work.toNat + 1040000 ≤ 2 ^ 64
+  wS : a.work.toNat + 1040000 ≤ lsb m0 ∨ lsb m0 + 18776 ≤ a.work.toNat
+  pw : a.program.toNat + 8 * n ≤ a.work.toNat ∨ a.work.toNat + 1040000 ≤ a.program.toNat
   qN : a.proof.toNat + L < 2 ^ 64
   qS : 0 < L → a.proof.toNat + L ≤ lsb m0 ∨ lsb m0 + 18776 ≤ a.proof.toNat
-  qw : 0 < L → a.proof.toNat + L ≤ a.work.toNat ∨ a.work.toNat + 801568 ≤ a.proof.toNat
+  qw : 0 < L → a.proof.toNat + L ≤ a.work.toNat ∨ a.work.toNat + 1040000 ≤ a.proof.toNat
 
 end
 
@@ -81,7 +81,7 @@ public section
 
 theorem lsb_eq (m0 : MachineData) : (stackBelow m0 18768).toNat = lsb m0 := rfl
 
-theorem workAreaBytes_eq : workAreaBytes = 801568 := by
+theorem workAreaBytes_eq : workAreaBytes = 1040000 := by
   rw [workAreaBytes, NativeVm.Entry.workWords_val]
 
 theorem toNat_len {x : Nat} (h : x < 2 ^ 64) : x.toUInt64.toBitVec.toNat = x := by
