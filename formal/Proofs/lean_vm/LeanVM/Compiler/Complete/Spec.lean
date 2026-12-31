@@ -38,9 +38,8 @@ memory that holds the right words. As for soundness, the proof is split at the i
   targets, frame pointers and their products) and the headers its callees
   get (`kh`). `FrameOK` says a memory holds them, with the header, the callees' frames (each its
   header in cells `0` and `1`, its own frame pointer in the cell `selfFp`, its arguments from the cell `argBase`) and
-  the loop
-  helper's tail frame. The check of a placed function (`Check/Complete/Frame/Final.lean`) gives
-  it: there is such a frame family,
+  the loop helper's tail frame. The check of a placed function (`Check/Complete/Frame/Final.lean`) gives it: there is
+  such a frame family,
   the words of the values the path reads are the values' words, and on every memory holding it whose reads agree with
   the path's events the instructions' meaning holds.
 * **The run** (`FnCompleteStmt`): from the instructions' meaning, a counted run from the entry to
@@ -501,7 +500,7 @@ statement on `σ`'s path, its straight-line instructions hold on every memory `A
 the frame words, the frame and the callees' frames as `FrameOK` has them, the entered callees'
 returns, the path's events, the jump tables), and its jumps read, on every such memory, frame words
 of `K` that go the way the core path goes: conditions and selectors are `σ`'s, targets are the pcs
-meant, frame pointer cells hold `g^fp`, a call of index `i` is the path's call `i`, entered, of
+meant, the cell `selfFp` holds `g^fp`, a call of index `i` is the path's call `i`, entered, of
 that callee, and jumps to the callee's entry at the callee frame `kfps[i]` and gives it the header
 `kh i` (the return pc and this frame, or this frame's header for a loop's closing call). The frame side
 proves `PathWords` of a function that passes the check; with the path's run it gives `FSOk`. -/

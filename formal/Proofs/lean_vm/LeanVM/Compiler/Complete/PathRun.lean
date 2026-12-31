@@ -161,7 +161,7 @@ theorem cons_w {s : PStmt} {ss : List PStmt} (hs : SW prog Γ₀ L fp σ hdr FS 
   | cons _ _ => exact h.elim
 
 /-- **An `ite`.** -/
-theorem ite_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) {h : List LHint} {c bdest sfp : Cell}
+theorem ite_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) {h : List LHint} {c bdest : Cell}
     {zero nonzero : List PStmt} {hasElse : Bool} {edest one : Cell}
     (hz : LW prog Γ₀ L fp σ hdr FS Ag cl KR zero) (hnz : LW prog Γ₀ L fp σ hdr FS Ag cl KR nonzero) :
     SW prog Γ₀ L fp σ hdr FS Ag cl KR (.ite h c bdest zero hasElse edest one nonzero) := by
@@ -218,20 +218,12 @@ theorem call_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint) (c
   obtain ⟨hkf, hpre, hjw⟩ := hw
   refine ⟨by simp only [onL, idx_mul]; exact hkf κ L hx.ag, segW_at hx.ag hpre, jw_at hx.ag hjw
     (fun ⟨h0, hr, hnx⟩ => ⟨h0, segW_at hx.ag hr, hn _ _ _ hK' hnx⟩)
-    (fun d f ⟨ht, hrest⟩ => ⟨ht, ?_⟩)⟩
-  cases htl : c.tail
-  · simp only [htl, Bool.false_eq_true, ↓reduceIte] at hrest ⊢
-    obtain ⟨hcw, hr, hnx⟩ := hrest
-    obtain ⟨ck', kids'', he, -, hd, hf, r, hrun, rfl⟩ := callee_ret hx hK hcw
-    cases he
-    refine ⟨hd, hf, _, hrun, ?_, segW_at hx.ag hr, hn _ _ _ hK' hnx⟩
-    simp only [tgt_limb, limb_ofK]
-    rfl
-  · simp only [htl, ↓reduceIte] at hrest ⊢
-    obtain ⟨hcw, hk⟩ := hrest
-    obtain ⟨ck', kids'', he, -, hd, hf, r, hrun, rfl⟩ := callee_ret hx hK hcw
-    cases he
-    exact ⟨hd, hf, _, hrun, hx.ret, hk⟩
+    (fun d f ⟨ht, hcw, hr, hnx⟩ => ?_)⟩
+  obtain ⟨ck', kids'', he, -, hd, hf, r, hrun, rfl⟩ := callee_ret hx hK hcw
+  cases he
+  refine ⟨ht, hd, hf, _, hrun, ?_, segW_at hx.ag hr, hn _ _ _ hK' hnx⟩
+  simp only [tgt_limb, limb_ofK]
+  rfl
 
 /-- **A loop helper's closing call.** -/
 theorem loopNext_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint) (callee : FnId)
@@ -255,7 +247,7 @@ theorem loopNext_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint
 
 /-- **A fused `match` of calls.** -/
 theorem dispatch_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint)
-    (callees : List FnId) (nfp back x entry one sfp : Cell) (first : ℕ) (args rets : List Cell) :
+    (callees : List FnId) (nfp back x entry one : Cell) (first : ℕ) (args rets : List Cell) :
     SW prog Γ₀ L fp σ hdr FS Ag cl KR
       (.dispatch h callees nfp back x entry one first args rets) := by
   intro cs pos ks kids next next' kj kj' kret khalt hK hn hj hw
@@ -321,7 +313,7 @@ theorem stagesCons_w {st : List (List PStmt)} {sts : List (List (List PStmt))}
 
 /-- **A chain of `match`es.** -/
 theorem chain_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) {h : List LHint}
-    {join x entry one sfp : Cell} {firsts : List ℕ} {stages : List (List (List PStmt))}
+    {join x entry one : Cell} {firsts : List ℕ} {stages : List (List (List PStmt))}
     (hst : StW prog Γ₀ L fp σ hdr FS Ag cl KR stages) :
     SW prog Γ₀ L fp σ hdr FS Ag cl KR (.chain h join x entry one firsts stages) := by
   intro cs pos ks kids next next' kj kj' kret khalt hK hn hj hw
@@ -346,7 +338,7 @@ theorem stmt_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) :
   | .loopNext h callee nfp entry oc one args consts =>
       loopNext_w hx h callee nfp entry oc one args consts
   | .dispatch h callees nfp back x entry one first args rets =>
-      dispatch_w hx h callees nfp back x entry one sfp first args rets
+      dispatch_w hx h callees nfp back x entry one first args rets
   | .ret h one => ret_w hx h one
   | .halt h one dest => halt_w hx h one dest
 
