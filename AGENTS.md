@@ -23,7 +23,7 @@ Everything else, leaves first (the shared crates):
 | `keccak256` | Keccak-256 and its multi-way permutation |
 | `isa` | the instruction set, `Program`, the disassembler, a proof's `Stats` |
 | `lean_xmss`, `lean_sphincs`, `lean_vrf` | the signature schemes and the VRF tree |
-| `allocator`, `bench_harness` | jemalloc and the benchmark harness; never linked by a shared crate |
+| `allocator`, `bench_harness`, `memfuncs` | jemalloc, the benchmark harness and our `memcpy`, `memmove`, `memset` and `bcmp`; never linked by a shared crate |
 | `lean_da` | Reed-Solomon blob encoding, commitments, membership vectors |
 | `lean_pcs` | leanPCS: the verifier, the statement of a list of claims and the prover (`prover.rs`); its test `whir_table` derives its query and fold-grind tables |
 | `claims` | `AggregateClaims`, `OutputClaims` and their byte form |
