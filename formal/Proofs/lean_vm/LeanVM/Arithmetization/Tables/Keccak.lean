@@ -29,8 +29,8 @@ the table has no constraints.
 
 **The row** `KeccakRow` is the column list: the 63 output words (`out`), the 60 run words (`inw`:
 the 22 flags, bits of `F`, then the runs of the input's bytes), the 25 input lanes (`lin`); `pc,
-fp`, the flag word `F` (`fword`); the offsets `o_0, …, o_8` (`om`), `o_cap` and `o_out`; the read
-limb's `fill`; a memory count per word (`cnt`: the thirteen words read, then the thirteen words
+fp`, the flag word `F` (`fword`); the offsets `o_0, …, o_8` (`om`), `o_cap` and `o_out`; a memory count
+per word (`cnt`: the thirteen words read, then the thirteen words
 written) and the bytecode count `rbc`. The input lanes and the head's first fourteen columns are
 input words too, each a whole slot of `q_keccak`: they equal themselves.
 
@@ -38,7 +38,7 @@ input words too, each a whole slot of `q_keccak`: they equal themselves.
 (`keccakRead`), the words read at gate `1` and then the words written, word `k` gated by the flags
 of the write modes that write it (`keccakGate`), at `1` for word `0`. A limb is a sum over the read
 layouts, or over the write modes, of a flag times the limb under it (`keccakLimb`), which is a sum
-of columns (`inputLimb`, `outputLimb`). Each of these is one definition for a row of expressions and
+of columns (`limbColumns`). Each of these is one definition for a row of expressions and
 a row of values (`embed` the constants), which evaluation carries over (`eval_keccakLimb`).
 
 **The relation.** `KeccakBound mem r` binds the row to an image under the flags its flag word is
@@ -75,8 +75,6 @@ structure KeccakRow (α : Type) where
   ocap : α
   /-- The operand `o_out`: the words written. -/
   oout : α
-  /-- The fill limb `fill` of a half word read. -/
-  fill : α
   /-- The read counts: the thirteen words read, then the thirteen writes. -/
   cnt : Vector α 26
   /-- The read count of the bytecode entry at `pc`. -/
@@ -98,13 +96,12 @@ section Flush
 
 variable {α : Type}
 
-/-- Column `i` of a row, one that a limb or a gate reads: an output word, a run word, an input lane
-or the fill limb. -/
+/-- Column `i` of a row, one that a limb or a gate reads: an output word, a run word or an input lane,
+no column past them being read. -/
 def KeccakRow.col (r : KeccakRow α) (i : ℕ) : α :=
   if h : i < 63 then r.out[i]
   else if h : i - 63 < 60 then r.inw[i - 63]
-  else if h : i - 123 < 25 then r.lin[i - 123]
-  else r.fill
+  else r.lin[(i - 123) % 25]
 
 variable [Add α] [Mul α] (embed : K → α) (r : KeccakRow α)
 
@@ -123,18 +120,20 @@ def keccakCapacityLimb (lanesAt k i : ℕ) : α :=
 def keccakLimb (j i : ℕ) : α :=
   if j < 9 then
     keccakSum embed r (keccakLayouts.map fun l ↦
-      (keccakInw + flagBitOfRead l, inputLimb (l.limb j i)))
+      (keccakInw + flagBitOfRead l,
+        limbColumns keccakIn (keccakInw + keccakFlagCount) inputRuns (l.range j) i))
   else if j < 13 then keccakCapacityLimb embed r keccakIn (j - 9) i
   else if j < 22 then
-    keccakSum embed r ((keccakWrites.filter (j - 13 < ·.words)).map fun m ↦
-      (keccakInw + flagBitOfWrite m, outputLimb (writtenLimb m (j - 13) i)))
+    keccakSum embed r ((keccakWrites.filter (j - 13 < ·.ranges.length)).map fun m ↦
+      (keccakInw + flagBitOfWrite m,
+        limbColumns keccakOut (keccakOut + 25) outputRuns (m.ranges.getD (j - 13) (0, 0)) i))
   else keccakCapacityLimb embed r keccakOut (j - 22) i
 
 /-- The gate of word `j < 26`: `1` for the words read and word `0` written, the sum of the flags of
 the write modes that write it for another word written. -/
 def keccakGate (j : ℕ) : α :=
   if j < 14 then embed 1
-  else ((keccakWrites.filter (j - 13 < ·.words)).map fun m ↦
+  else ((keccakWrites.filter (j - 13 < ·.ranges.length)).map fun m ↦
     r.col (keccakInw + flagBitOfWrite m)).foldr (· + ·) (embed 0)
 
 /-- The address of word `j < 26`: `fp · o_j` for a message word, then `fp · g^k · o_cap`, then
@@ -167,7 +166,7 @@ private theorem eval_oout : Expression.eval env x.oout = KeccakRow.oout (α := K
 
 theorem eval_keccakCol (i : ℕ) :
     Expression.eval env (x.col i) = KeccakRow.col (α := K) (eval env x) i := by
-  obtain ⟨out, inw, lin, pc, fp, fword, om, ocap, oout, fill, cnt, rbc⟩ := x
+  obtain ⟨out, inw, lin, pc, fp, fword, om, ocap, oout, cnt, rbc⟩ := x
   unfold KeccakRow.col
   split_ifs <;> simp [circuit_norm]
 
@@ -201,7 +200,7 @@ theorem eval_keccakGate (j : ℕ) :
 
 theorem eval_keccakAddr (j : ℕ) :
     Expression.eval env (keccakAddr .const x j) = keccakAddr id (eval env x) j := by
-  obtain ⟨out, inw, lin, pc, fp, fword, om, ocap, oout, fill, cnt, rbc⟩ := x
+  obtain ⟨out, inw, lin, pc, fp, fword, om, ocap, oout, cnt, rbc⟩ := x
   unfold keccakAddr
   split_ifs <;> simp [circuit_norm]
 
@@ -245,10 +244,10 @@ structure KeccakBindings {κ : ℕ} (mem : MemoryImage κ) (r : KeccakRow K) (f 
     Prop where
   /-- Each word read is the row's (`rowCells`). -/
   cells : ∀ c : Fin 13, mem.read (r.fp * keccakInputCellOffset r.om.get r.ocap c) =
-    some (rowCells f.read r.lanes r.fill c)
-  /-- Each word the write mode writes is the row's (`writeCell`). -/
-  writes : ∀ k < f.write.words, mem.read (r.fp * (g ^ k * r.oout)) =
-    some (writeCell f.write (keccakF1600 r.lanes) k)
+    some (rowCells f.read r.lanes c)
+  /-- Each word the write mode writes is the output's (`keccakWritten`). -/
+  writes : ∀ k < f.write.ranges.length, mem.read (r.fp * (g ^ k * r.oout)) =
+    some ((keccakWritten f.write (keccakF1600 r.lanes)).getD k 0)
 
 /-- The row's flag word is some flags' and the row is bound to the image under them. -/
 def KeccakBound {κ : ℕ} (mem : MemoryImage κ) (r : KeccakRow K) : Prop :=
@@ -261,11 +260,11 @@ def KeccakSpec (r : KeccakRow K) (next : Registers K) (data : ProverData K) : Pr
 
 /-! ## A row's words under its flags -/
 
-theorem keccakWrite_words_le (m : KeccakWrite) : m.words ≤ 13 := by
-  cases m <;> simp [KeccakWrite.words]
+theorem keccakWrite_length_le (m : KeccakWrite) : m.ranges.length ≤ 13 := by
+  cases m <;> simp [KeccakWrite.ranges]
 
-theorem keccakWrite_words_pos (m : KeccakWrite) : 0 < m.words := by
-  cases m <;> simp [KeccakWrite.words]
+theorem keccakWrite_length_pos (m : KeccakWrite) : 0 < m.ranges.length := by
+  cases m <;> simp [KeccakWrite.ranges]
 
 private theorem keccakLayouts_nodup : keccakLayouts.Nodup := by decide
 
@@ -326,8 +325,8 @@ private theorem col_inw {v : ℕ} (h : v < 60) : r.col (63 + v) = runWordK r.lan
 
 omit hv in
 private theorem col_lin {l : ℕ} (hl : l < 25) : r.col (123 + l) = laneK r.lanes l := by
-  rw [KeccakRow.col, dite_eq_right (by omega), dite_eq_right (by omega), dite_eq_left (by omega)]
-  simp only [Nat.add_sub_cancel_left]
+  rw [KeccakRow.col, dite_eq_right (by omega), dite_eq_right (by omega)]
+  simp only [Nat.add_sub_cancel_left, Nat.mod_eq_of_lt hl]
   rw [laneK, KeccakRow.lanes, lane_ofFn _ hl]
   rfl
 
@@ -338,8 +337,8 @@ private theorem col_flag {f : KeccakFlags} (hF : r.fword = keccakFlagWord f) {k 
 /-- **The gates of a row** under the flags `f`: `1` on the words read and on those that the write
 mode writes, `0` on the others. -/
 theorem keccakGate_eq {f : KeccakFlags} (hF : r.fword = keccakFlagWord f) (j : ℕ) :
-    keccakGate id r j = bitK (decide (j < 13 + f.write.words)) := by
-  have hpos := keccakWrite_words_pos f.write
+    keccakGate id r j = bitK (decide (j < 13 + f.write.ranges.length)) := by
+  have hpos := keccakWrite_length_pos f.write
   unfold keccakGate
   split_ifs with h
   · rw [decide_eq_true (by omega)]
@@ -352,11 +351,11 @@ theorem keccakGate_eq {f : KeccakFlags} (hF : r.fword = keccakFlagWord f) (j : �
     | nil => rfl
     | cons m ms ih => rw [List.map_cons, ih, hcol]; rfl
   rw [hmap]
-  by_cases hm : j - 13 < f.write.words
+  by_cases hm : j - 13 < f.write.ranges.length
   · rw [id_eq, foldr_flatMap_select (keccakWrites_nodup.filter _)
       (List.mem_filter.mpr ⟨mem_keccakWrites f.write, decide_eq_true hm⟩) _ fun m _ hne ↦ by
         simp [hne, bitK]]
-    simp [show j < 13 + f.write.words by omega]
+    simp [show j < 13 + f.write.ranges.length by omega]
   · rw [decide_eq_false (by omega)]
     refine List.sum_eq_zero (l := List.flatMap _ _) fun z hz ↦ ?_
     obtain ⟨m, hmem, hz⟩ := List.mem_flatMap.mp hz
@@ -367,21 +366,22 @@ theorem keccakGate_eq {f : KeccakFlags} (hF : r.fword = keccakFlagWord f) (j : �
     simp [hne, bitK]
 
 /-- **A row's limbs** under the flags `f`: those of the word its read layout reads (`rowCells`), then
-those of the word its write mode writes (`writeCell`). -/
+those of the word its write mode writes (`keccakWritten`). -/
 theorem keccakLimb_eq {f : KeccakFlags} (hF : r.fword = keccakFlagWord f) {j : ℕ}
-    (hj : j < 13 + f.write.words) (i : Fin 3) :
+    (hj : j < 13 + f.write.ranges.length) (i : Fin 3) :
     keccakLimb id r j i =
-      (if h : j < 13 then rowCells f.read r.lanes r.fill ⟨j, h⟩
-        else writeCell f.write (keccakF1600 r.lanes) (j - 13)).limb i := by
-  have hle := keccakWrite_words_le f.write
-  have hout : ∀ w < 63, r.col w = outputWordK (keccakF1600 r.lanes) w := fun w ↦ col_out hv
-  have hfill : r.col (keccakHeadAt + columnIndexByName keccakHead "fill") = r.fill := by
-    rw [show keccakHeadAt + columnIndexByName keccakHead "fill" = 162 by decide]
-    rfl
+      (if j < 13 then rowCells f.read r.lanes j
+        else (keccakWritten f.write (keccakF1600 r.lanes)).getD (j - 13) 0).limb i := by
+  have hle := keccakWrite_length_le f.write
+  have hin : ∀ l < 25, r.col (keccakIn + l) = laneK r.lanes l := fun l ↦ col_lin
+  have hout : ∀ w < 63, r.col (keccakOut + w) = outputWordK (keccakF1600 r.lanes) w := fun w hw ↦ by
+    rw [show keccakOut = 0 from rfl, Nat.zero_add, col_out hv hw]
+  have houtl : ∀ l < 25, r.col (keccakOut + l) = laneK (keccakF1600 r.lanes) l := fun l hl ↦ by
+    rw [hout _ (by omega), outputWordK_lane _ hl]
   unfold keccakLimb
   by_cases h9 : j < 9
-  · rw [ite_eq_left h9, dite_eq_left (by omega), rowCells_limb _ _ _ h9,
-      ← inputLimb_sum r.lanes r.fill r.col (fun l ↦ col_lin) (fun x hx ↦ ?_) hfill _ h9 i.isLt]
+  · rw [ite_eq_left h9, ite_eq_left (by omega),
+      ← rowCells_limb r.lanes r.col hin (fun x hx ↦ ?_) _ h9 i]
     · refine keccakSum_select r keccakLayouts_nodup (mem_keccakLayouts _) _ _ fun l _ ↦ ?_
       rw [col_flag hv hF (by have := flagBitOfRead_lt l; omega), keccakFlagBit_read]
     · have hi := List.idxOf_lt_length_of_mem hx
@@ -390,35 +390,24 @@ theorem keccakLimb_eq {f : KeccakFlags} (hF : r.fword = keccakFlagWord f) {j : �
         col_inw hv (by rw [show keccakFlagCount = 22 by decide]; omega), runWordK_run _ _ hx]
   rw [ite_eq_right h9]
   by_cases h13 : j < 13
-  · have hcap : ∀ l < 25, r.col (keccakIn + l) = laneK r.lanes l := fun l ↦ col_lin
-    rw [ite_eq_left h13, dite_eq_left h13, rowCells, ite_eq_right h9, keccakCapacityLimb,
-      Nat.add_assoc, Nat.add_assoc]
-    rw [hcap _ (by omega), hcap _ (by omega)]
-    fin_cases i <;> rfl
-  rw [ite_eq_right h13, dite_eq_right h13]
+  · rw [ite_eq_left h13, ite_eq_left h13, rowCells_capacity _ _ (by omega) h13, keccakCapacityLimb,
+      Nat.add_assoc, Nat.add_assoc, hin _ (by omega), hin _ (by omega)]
+    rfl
+  rw [ite_eq_right h13, ite_eq_right h13]
+  have hkm : j - 13 < f.write.ranges.length := by omega
   by_cases h22 : j < 22
-  · rw [ite_eq_left h22]
-    have hk : j - 13 < 9 := by omega
-    have hkm : j - 13 < f.write.words := by omega
-    have hsum : ∀ i < 3, keccakSum id r ((keccakWrites.filter (j - 13 < ·.words)).map fun m ↦
-        (keccakInw + flagBitOfWrite m, outputLimb (writtenLimb m (j - 13) i))) =
-        runLimb (keccakF1600 r.lanes) 0 (writtenLimb f.write (j - 13) i) := fun i hi ↦ by
-      rw [← outputLimb_sum (keccakF1600 r.lanes) r.col (fun l hl ↦ ?_) (fun x hx ↦ ?_) f.write hk
-        hkm hi]
-      · refine keccakSum_select r (keccakWrites_nodup.filter _)
-          (List.mem_filter.mpr ⟨mem_keccakWrites _, decide_eq_true hkm⟩) _ _ fun m _ ↦ ?_
-        rw [col_flag hv hF (flagBitOfWrite_mem m).2, keccakFlagBit_write]
-      · rw [show keccakOut = 0 from rfl, Nat.zero_add, hout _ (by omega), outputWordK_lane _ hl]
-      · have hi := List.idxOf_lt_length_of_mem hx
-        have hlen : outputRuns.length = 38 := by decide
-        rw [show keccakOut = 0 from rfl, Nat.zero_add, hout _ (by omega), outputWordK_run _ hx]
-    rw [hsum i i.isLt, writeCell, ite_eq_left hk]
-    fin_cases i <;> rfl
-  · rw [ite_eq_right h22, writeCell, ite_eq_right (by omega), keccakCapacityLimb, show keccakOut = 0 from rfl,
-      Nat.zero_add, Nat.zero_add, hout _ (by omega), hout _ (by omega),
-      outputWordK_lane _ (by omega), outputWordK_lane _ (by omega),
+  · rw [ite_eq_left h22, ← keccakWritten_limb (keccakF1600 r.lanes) r.col houtl (fun x hx ↦ ?_)
+      f.write (by omega) hkm i]
+    · refine keccakSum_select r (keccakWrites_nodup.filter _)
+        (List.mem_filter.mpr ⟨mem_keccakWrites _, decide_eq_true hkm⟩) _ _ fun m _ ↦ ?_
+      rw [col_flag hv hF (flagBitOfWrite_mem m).2, keccakFlagBit_write]
+    · have hi := List.idxOf_lt_length_of_mem hx
+      have hlen : outputRuns.length = 38 := by decide
+      rw [Nat.add_assoc, hout _ (by omega), outputWordK_run _ hx]
+  · rw [ite_eq_right h22, keccakWritten_capacity _ _ (by omega) hkm, keccakCapacityLimb,
+      Nat.add_assoc, Nat.add_assoc, houtl _ (by omega), houtl _ (by omega),
       show j - 13 - 9 = j - 22 by omega]
-    fin_cases i <;> rfl
+    rfl
 
 end Words
 
@@ -487,17 +476,17 @@ theorem keccak_bound_of {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K} (hv 
     (h : ∀ j < 26, keccakGate id r j = 1 → mem.read (keccakAddr id r j) = some (keccakWord r j)) :
     KeccakBound mem r ∧ ∀ j, keccakGate id r j = 0 ∨ keccakGate id r j = 1 := by
   obtain ⟨f, hF⟩ := keccak_flags_of_decode hdec
-  have hle := keccakWrite_words_le f.write
-  have hr : ∀ j < 13 + f.write.words, mem.read (keccakAddr id r j) =
-      some (if h : j < 13 then rowCells f.read r.lanes r.fill ⟨j, h⟩
-        else writeCell f.write (keccakF1600 r.lanes) (j - 13)) := fun j hj ↦ by
+  have hle := keccakWrite_length_le f.write
+  have hr : ∀ j < 13 + f.write.ranges.length, mem.read (keccakAddr id r j) =
+      some (if j < 13 then rowCells f.read r.lanes j
+        else (keccakWritten f.write (keccakF1600 r.lanes)).getD (j - 13) 0) := fun j hj ↦ by
     rw [h j (by omega) (by rw [keccakGate_eq hv hF, bitK_eq_one]; exact decide_eq_true hj),
       keccakWord, Option.some.injEq]
     exact E.ext_limbs (keccakLimb_eq hv hF hj 0) (keccakLimb_eq hv hF hj 1)
       (keccakLimb_eq hv hF hj 2)
   refine ⟨⟨f, hF, fun c ↦ ?_, fun k hk ↦ ?_⟩, fun j ↦ ?_⟩
-  · rw [← keccakAddr_read, hr c (by omega), dite_eq_left c.isLt]
-  · rw [← keccakAddr_write, hr _ (by omega), dite_eq_right (by omega), Nat.add_sub_cancel_left]
+  · rw [← keccakAddr_read, hr c (by omega), ite_eq_left c.isLt]
+  · rw [← keccakAddr_write, hr _ (by omega), ite_eq_right (by omega), Nat.add_sub_cancel_left]
   · rw [keccakGate_eq hv hF]
     exact bitK_bit _
 
@@ -510,8 +499,8 @@ theorem keccak_holds_of {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K} (hv 
   obtain ⟨f, hF, hc, hw⟩ := hb
   refine ⟨⟨_, by rw [KeccakRow.entry_eq hF]; exact decode_entry _⟩, fun j hg ↦ ?_⟩
   rw [keccakGate_eq hv hF, bitK_eq_one, decide_eq_true_eq] at hg
-  have hword : keccakWord r j = if h : j < 13 then rowCells f.read r.lanes r.fill ⟨j, h⟩
-      else writeCell f.write (keccakF1600 r.lanes) (j - 13) :=
+  have hword : keccakWord r j = if j < 13 then rowCells f.read r.lanes j
+      else (keccakWritten f.write (keccakF1600 r.lanes)).getD (j - 13) 0 :=
     E.ext_limbs (keccakLimb_eq hv hF hg 0) (keccakLimb_eq hv hF hg 1) (keccakLimb_eq hv hF hg 2)
   rw [hword]
   split_ifs with h
