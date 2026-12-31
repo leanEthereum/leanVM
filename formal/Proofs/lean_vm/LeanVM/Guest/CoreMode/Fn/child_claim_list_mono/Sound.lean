@@ -20,7 +20,7 @@ public section
 /-- **Its frame loops' reads** (the gap walk, `mono_ok`). -/
 theorem cmLoops_ok : ∀ c ∈ cmLoops, CmLoopOk c := by
   intro c hc r hr I hI σ bufs kids ht fn hf hk
-  obtain ⟨hds, a, ha, ha5, hsub⟩ := cm_inst hr mono_ok hI ht hf hc hk
+  obtain ⟨hds, a, ha, haLt, hsub⟩ := cm_inst hr mono_ok hI ht hf hc hk
   rw [hds]
   exact ⟨a, ha, fun d hd ↦ by simp only [List.mem_cons, List.not_mem_nil, or_false] at hd; omega, hsub⟩
 

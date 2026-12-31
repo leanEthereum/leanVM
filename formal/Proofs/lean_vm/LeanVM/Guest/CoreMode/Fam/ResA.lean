@@ -45,11 +45,11 @@ theorem ref_read (hr : r.Ok) {c : ℕ} {v : E} (hc : c < 2 ^ 62) (h : r.img.read
     c < maxCells ∧ refMem r.img c = v :=
   (refRd_img (hr.log28) r.img) c v hc h
 
-/-- **A node's parameter `k` is its frame's word `3 + k`.** -/
+/-- **A node's parameter `k` is its frame's word `Compiler.argBase + k`.** -/
 theorem param_mem (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {k : ℕ} (hk : k < fn.params.length) :
-    I.fp + (3 + k) < maxCells ∧ refMem r.img (I.fp + (3 + k)) = σ fn.params[k] := by
+    I.fp + (Compiler.argBase + k) < maxCells ∧ refMem r.img (I.fp + (Compiler.argBase + k)) = σ fn.params[k] := by
   obtain ⟨rd, hH⟩ := hr.honest
   have hq := hr.params I hI f σ bufs kids ht fn hf k hk
   have hlt := (hH.cells.off I hI _ hq).2

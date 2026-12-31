@@ -114,6 +114,7 @@ open LeanVM.Guest.B1 (loadHolds_unique)
 open LeanVM.Guest.Res (topAtoms)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
+open LeanVM.Compiler (argBase)
 
 public section
 
@@ -121,13 +122,14 @@ public section
 theorem st_gl {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {p o : ℕ} (hp : p < 4) (ho : o < 2) {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (ht : I.t = .node (B1.Tables.glLoopName p o) σ bufs kids) :
-    ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (3 + valf% «gkr_layer» "stream") < maxCells ∧
-      σ (.n (valf% «gkr_layer» «_loop0» "cur")) = refMem r.img (a + (3 + valf% «gkr_layer» "stream")) * gen ^ q ∧ q + 32 ≤ 4096 := by
-  obtain ⟨a, k, m, q, hhd, ha9, -, -, hkm, -, hld, hroom⟩ := glLQ_all hr I hI p hp o ho σ bufs kids ht
+    ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (argBase + valf% «gkr_layer» "stream") < maxCells ∧
+      σ (.n (valf% «gkr_layer» «_loop0» "cur")) = refMem r.img (a + (argBase + valf% «gkr_layer» "stream")) * gen ^ q ∧
+        q + 32 ≤ 4096 := by
+  obtain ⟨a, k, m, q, hhd, haLt, -, -, hkm, -, hld, hroom⟩ := glLQ_all hr I hI p hp o ho σ bufs kids ht
   obtain ⟨args, rets, fn', hf', -, es0, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
   obtain ⟨fn, hf, -, hb⟩ := gl_fnIs_loops p hp o ho
   obtain rfl : fn' = fn := Option.some.inj (hf'.symm.trans hf)
-  exact ⟨a, q, hhd, ha9, (gll_next hp ho hb hw hh hld).1, room_of hkm hroom⟩
+  exact ⟨a, q, hhd, haLt, (gll_next hp ho hb hw hh hld).1, room_of hkm hroom⟩
 
 end
 
