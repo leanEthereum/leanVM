@@ -213,7 +213,7 @@ theorem At.step (hat : W.At σ pad A At d0 pr prevV) (hsl : W.w.2.2.length = W.s
       rw [Nat.testBit_eq_decide_div_mod_eq] at this
       have := of_decide_eq_false this
       omega
-    simp only [Bool.false_eq_true, ↓reduceIte, oqZeroSlots, List.cons_append, List.nil_append]
+    simp only [Bool.false_eq_true, ↓reduceIte, List.cons_append, List.nil_append]
     refine (oqPair_holds_iff hat.pad1 hz hc (by rw [n0]; exact (digestHalves_limb2 _).1)
       (by rw [n1]; exact (digestHalves_limb2 _).2) (by rw [s0]; exact (digestHalves_limb2 _).1)
       (by rw [s1]; exact (digestHalves_limb2 _).2)).mpr ?_
@@ -224,7 +224,7 @@ theorem At.step (hat : W.At σ pad A At d0 pr prevV) (hsl : W.w.2.2.length = W.s
       rw [Nat.testBit_eq_decide_div_mod_eq] at this
       have := of_decide_eq_true this
       omega
-    simp only [↓reduceIte, oqZeroSlots, List.cons_append, List.nil_append]
+    simp only [↓reduceIte, List.cons_append, List.nil_append]
     refine (oqPair_holds_iff hat.pad1 hz hc (by rw [s0]; exact (digestHalves_limb2 _).1)
       (by rw [s1]; exact (digestHalves_limb2 _).2) (by rw [n0]; exact (digestHalves_limb2 _).1)
       (by rw [n1]; exact (digestHalves_limb2 _).2)).mpr ?_
