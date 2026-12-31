@@ -198,12 +198,6 @@ theorem opW_ok (o : LOp) : Runs (fun M k => opW T o M k) (Acc T [o]) := by
     simp only [off_lor, off_shr] at h1
     exact ⟨M, .quiet (List.forall_mem_singleton.mpr (by simp [opCells, h1])) M, h2⟩
 
-theorem five_iff (a b c d e : ℕ) : five T a b c d e = true ↔
-    ((T.testBit a = false ∧ T.testBit b = false) ∧ (T.testBit c = false ∧ T.testBit d = false) ∧
-      T.testBit e = false) := by
-  unfold five
-  simp only [off_lor, off_shr]
-
 /-- Loads and stores between `nfp` and the cells `l`. -/
 theorem quiet_args {nfp : Cell} {l : List Cell} (hn : T.testBit nfp = false) (hl : ∀ c ∈ l, T.testBit c = false)
     (g : ℕ → ℕ) :
@@ -244,8 +238,8 @@ theorem disp_ok (hlow : ∀ c < argBase, T.testBit c = false) (hs : List LHint) 
       (Acc T (stmtOps (.dispatch hs cs nfp back x entry one first args rets) pos)) := by
   refine runs_quiet fun M k z hz h => ?_
   obtain ⟨h2, h3⟩ := ife_ne hz h
-  simp only [band_iff, five_iff, off_lor, off_cells] at h2
-  obtain ⟨⟨⟨hn, hb⟩, ⟨hx, he⟩, ho⟩, ha, hr⟩ := h2
+  simp only [off_lor, off_shr, off_cells] at h2
+  obtain ⟨⟨⟨hn, hb⟩, hx, he⟩, ho, ha, hr⟩ := h2
   refine ⟨?_, h3⟩
   simp only [stmtOps, dispatchPre, List.forall_mem_append, List.forall_mem_singleton]
   exact ⟨⟨⟨⟨by simp [opCells, hb], quiet_stores hlow hn hb ha⟩, by simp [opCells, hx, he]⟩,

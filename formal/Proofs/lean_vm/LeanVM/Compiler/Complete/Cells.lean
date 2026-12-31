@@ -121,7 +121,7 @@ def trieVals {α : Type} : Trie α → List α
   | .nil => []
   | .node v l r => v.toList ++ trieVals l ++ trieVals r
 
-/-- No place is a shift by `g^0` (a frame address of the frame's own pointer cell). -/
+/-- No place is a shift by `g^0` (a frame address that is the frame's own frame pointer). -/
 def noShift0 (locs : VMap Loc) : Bool :=
   (trieVals locs.t).all fun b => b.all fun p => match p.2 with
     | .shifted _ 0 => false

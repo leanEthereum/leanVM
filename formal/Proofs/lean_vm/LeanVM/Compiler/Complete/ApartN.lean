@@ -75,11 +75,6 @@ noncomputable def opW (o : LOp) (M : ℕ) (k : ℕ → ℕ) : ℕ :=
             (Nat.beq (Nat.mod (Nat.shiftRight T out) (Nat.shiftLeft 1 (keccakOutCount f))) 0)))) (k M) 0)
     o
 
-/-- A statement's jump on `one` or `c` and what it sets. -/
-noncomputable def five (a b c d e : ℕ) : Bool :=
-  off (Nat.lor (Nat.lor (Nat.shiftRight T a) (Nat.shiftRight T b))
-    (Nat.lor (Nat.lor (Nat.shiftRight T c) (Nat.shiftRight T d)) (Nat.shiftRight T e)))
-
 /-- What a walk is: the cells met before, and what to do with those met after. -/
 abbrev W : Type := ℕ → (ℕ → ℕ) → ℕ
 
@@ -105,7 +100,9 @@ noncomputable def wNext (_ : List LHint) (_ : FnId) (nfp entry oc one : Cell) (a
     (Nat.lor (Nat.shiftRight T oc) (Nat.shiftRight T one))) (cells T args))) (k M) 0
 noncomputable def wDisp (_ : List LHint) (_ : List FnId) (nfp back x entry one : Cell) (_ : ℕ)
     (args rets : List Cell) : W := fun M k =>
-  ife (band (five T nfp back x entry one) (off (Nat.lor (cells T args) (cells T rets)))) (k M) 0
+  ife (off (Nat.lor (Nat.lor (Nat.lor (Nat.shiftRight T nfp) (Nat.shiftRight T back))
+    (Nat.lor (Nat.shiftRight T x) (Nat.shiftRight T entry)))
+      (Nat.lor (Nat.shiftRight T one) (Nat.lor (cells T args) (cells T rets))))) (k M) 0
 noncomputable def wRet (_ : List LHint) (one : Cell) : W := fun M k => ife (off (Nat.shiftRight T one)) (k M) 0
 noncomputable def wHalt (_ : List LHint) (one dest : Cell) : W := fun M k =>
   ife (off (Nat.lor (Nat.shiftRight T one) (Nat.shiftRight T dest))) (k M) 0
