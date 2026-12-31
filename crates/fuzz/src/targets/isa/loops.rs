@@ -373,7 +373,7 @@ fn one_loop(src: &mut Source, ctx: &Ctx, prog: &mut Prog, main: &mut Frame, func
                 Custom::Scratch { base, width } => addr(base + k as u32 * width),
                 Custom::Arg { r, until, .. } => {
                     let v = if k < until { *next } else { word(src.u64().max(1)) };
-                    *next = *next * word(r);
+                    *next *= word(r);
                     v
                 }
             };

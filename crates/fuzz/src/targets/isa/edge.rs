@@ -6,6 +6,7 @@
 use super::asm::{Frame, Prog, addr, valid_flags, word};
 use super::random::ONE;
 use super::{Case, STATIC_BASE, check, program};
+use crate::honest::Witness;
 use crate::{Ctx, Outcome, Source};
 use isa::{BitsDest, KeccakFlags, Op, RHint};
 use primitives::field::F192;
@@ -424,7 +425,7 @@ fn witness_misfit(src: &mut Source, ctx: &Ctx) -> Case {
         });
     }
     let entry = || vec![word(1); len as usize];
-    let (witness, what): (Vec<(String, Vec<Vec<F192>>)>, &str) = match src.below(5) {
+    let (witness, what): (Witness, &str) = match src.below(5) {
         0 => (vec![], "missing"),
         1 => (
             vec![("w".into(), vec![entry(); pops]), ("w".into(), vec![entry(); pops])],

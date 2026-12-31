@@ -93,10 +93,11 @@ fn edit(src: &mut Source, f: &Fixtures, inputs: &mut Inputs) -> (String, Expect)
             } else {
                 *pk = other;
             }
-            (
-                "leanXMSS key or message".into(),
-                signature(lean_xmss::verify(pk, message, sig)),
-            )
+            let valid = lean_xmss::verify(pk, message, sig);
+            let claim = (*pk, *message);
+            // Of two signatures on one claim, the first given is used: an earlier valid one makes this one unused.
+            let shadowed = inputs.xmss[..i].iter().any(|(pk, m, _)| (*pk, *m) == claim);
+            ("leanXMSS key or message".into(), signature(valid || shadowed))
         }
         3 if !inputs.sphincs.is_empty() => {
             let i = src.below(inputs.sphincs.len());
@@ -107,10 +108,11 @@ fn edit(src: &mut Source, f: &Fixtures, inputs: &mut Inputs) -> (String, Expect)
             } else {
                 *pk = other;
             }
-            (
-                "leanSPHINCS key or message".into(),
-                signature(lean_sphincs::verify(pk, message, sig)),
-            )
+            let valid = lean_sphincs::verify(pk, message, sig);
+            let claim = (*pk, *message);
+            // Of two signatures on one claim, the first given is used: an earlier valid one makes this one unused.
+            let shadowed = inputs.sphincs[..i].iter().any(|(pk, m, _)| (*pk, *m) == claim);
+            ("leanSPHINCS key or message".into(), signature(valid || shadowed))
         }
         4 | 5 if !inputs.lean_pcs.is_empty() => {
             let i = src.below(inputs.lean_pcs.len());

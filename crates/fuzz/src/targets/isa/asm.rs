@@ -344,10 +344,10 @@ impl Frame {
 
     /// A written cell whose info satisfies `ok`, or a fresh one set to `make()`.
     pub fn need(&mut self, src: &mut Source, ok: impl Fn(&Info) -> bool, make: impl Fn(&mut Source) -> F192) -> u32 {
-        if src.chance(3, 4) {
-            if let Some((c, _)) = self.pick(src, &ok) {
-                return c;
-            }
+        if src.chance(3, 4)
+            && let Some((c, _)) = self.pick(src, &ok)
+        {
+            return c;
         }
         let v = make(src);
         self.set(v)
@@ -526,10 +526,10 @@ impl Frame {
 
     /// A cell for one `KECCAK` read of `mask`: a written one that fits, or a fresh one.
     fn kread(&mut self, src: &mut Source, mask: u128) -> u32 {
-        if src.chance(2, 3) {
-            if let Some((o, _)) = self.pick(src, |i| Self::fits(i, mask)) {
-                return o;
-            }
+        if src.chance(2, 3)
+            && let Some((o, _)) = self.pick(src, |i| Self::fits(i, mask))
+        {
+            return o;
         }
         self.kcell(src, mask)
     }

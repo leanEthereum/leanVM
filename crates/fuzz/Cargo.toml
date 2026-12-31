@@ -18,7 +18,7 @@ doc = false
 # Each group of targets is a feature, all on by default, so a group builds alone.
 [features]
 # Empty while the groups are ported; each group joins once it compiles.
-default = ["soundness", "decoders", "aggregation"]
+default = ["isa", "soundness", "decoders", "aggregation"]
 # Random and edge-case bytecode straight into the VM: every valid run must prove, verify, and prove alike in every tier.
 isa = []
 # A malicious prover: mutated proofs, forged transcript messages, wrong statements.
@@ -28,7 +28,7 @@ decoders = ["dep:aggregation"]
 # The public aggregation API: random scenarios must aggregate and verify; adversarial inputs give errors.
 aggregation = ["dep:aggregation", "dep:lean_vm"]
 # Differential tests of the prover's kernels against plain references.
-kernels = []
+kernels = ["dep:sha3"]
 # The prover's CPU tiers, each worker in the one its `LEANVM_TIER` names: build with `scripts/tier-rustc` as
 # `RUSTC_WRAPPER` and a baseline below the CPU (`-C target-cpu=x86-64`), or there is no tier but the build's own.
 cpu_tiers = ["dispatch/cpu_tiers"]
@@ -52,5 +52,5 @@ lean_pcs.workspace = true
 claims.workspace = true
 aggregation = { workspace = true, optional = true, features = ["fuzzing", "signers-cache"] }
 lean_vm = { path = "../lean_vm", optional = true }
-sha3.workspace = true
+sha3 = { workspace = true, optional = true }
 clap = { version = "4", features = ["derive"] }
