@@ -32,7 +32,8 @@ An opened query (`open_query`, `opening_query`, `walk_path`, `walk_link`, all in
 * at level 0 the row's leaf digest from a dispatch on `zeros` to `level0_row` (`level0_rows` for
   an iteration's pair), which leaves the fold in the record; deeper (`oqRowT`, `oqPadT`,
   `oqLeafT`, `oqSplitT`, `dotT`): the leaf's `ncells = 3·I/2` hinted cells (`I = 2^folds` lanes,
-  two `K` words a cell), the zero/padding run, the leaf hash in `B = 16·ncells/136 + 1` blocks, the
+  two `K` words a cell), the halves of each cell two blocks share (`halvesT`), the zero/padding run, the leaf hash in
+  `B = 16·ncells/136 + 1` blocks, the
   lanes rebuilt three cells for every two (the middle cell split, `split_limbs`), the fold as the
   lanes' dot product with the eq table at `eqw`, stored in the record's fold cell;
 * the walk (`oqWalkT`), the run's address at `A`, its cells after it: the address, stored in
@@ -94,6 +95,26 @@ def oqRowT (b I : ℕ) : List Stmt :=
 /-- The first value after a deeper row's cells. -/
 def oqK1 (s : Oq) (b : ℕ) : ℕ := b + s.ncells
 
+/-- `Y⁻¹ = y² + 1`, by which `split_limbs` divides. -/
+def yInvW : E := word 1 0 1
+
+/-- The halves, from `t`, of the cell at `v` that an even block shares with the odd one after it: its low limb hinted at
+`t`, its high limb `(v + lo)·Y⁻¹` at `t + 3`. -/
+def halfT (v t : ℕ) : List Stmt :=
+  [.atom (.hint (.limbs (.n v) [.n t])), .atom (.add (.n (t + 1)) (.n v) (.n t)),
+    .atom (.const (.n (t + 2)) yInvW), .atom (.mul (.n (t + 3)) (.n (t + 1)) (.n (t + 2)))]
+
+/-- The halves of the cells that a leaf hash of `B` blocks shares between them, the leaf's cell `m` at `pk m`, from `h`. -/
+def halvesT (B : ℕ) (pk : ℕ → ℕ) (h : ℕ) : List Stmt :=
+  ((List.range (B / 2)).map fun j ↦ halfT (pk (17 * j + 8)) (h + 4 * j)).flatten
+
+/-- The value of word `c < 9` of block `k` among `B` of a leaf hash, its cell `m` at `pk m` (`chainWord`): the cell, or
+the half of a shared one, from `h`. -/
+def halfWord (B : ℕ) (pk : ℕ → ℕ) (h k c : ℕ) : ℕ :=
+  if k % 2 = 1 ∧ c = 0 then h + 4 * (k / 2) + 3
+  else if k % 2 = 0 ∧ c = 8 ∧ k + 1 < B then h + 4 * (k / 2)
+  else pk (17 * k / 2 + c)
+
 /-! ## The padding run and the leaf hash -/
 
 /-- The zero/padding run: `0x01`, then four zeros. -/
@@ -123,12 +144,12 @@ def oqW81 (s : Oq) : E :=
 /-- Whether block `k`'s input cell `c` is a constant XORed in (two values): the `0x80` cell. -/
 def oqTwo (s : Oq) (k c : ℕ) : Bool := s.ncells < 17 * k / 2 + c || (17 * k / 2 + c = s.ncells && c = 8)
 
-/-- Block `k ≥ 1`'s input cell `c < 9`, the leaf's cell `m` at `pk m`: the previous output plus the
-leaf's cell, the padding `0x01` (the run's first cell), or a constant (`0x80`, or both paddings). -/
-def oqXorT (s : Oq) (pk : ℕ → ℕ) (pr kL k c : ℕ) : List Stmt :=
+/-- Block `k ≥ 1`'s input cell `c < 9`, the leaf's cell `m` at `pk m`, the shared ones' halves from `h`: the previous
+output plus the leaf's word (`halfWord`), the padding `0x01` (the run's first cell), or a constant (`0x80`, or both paddings). -/
+def oqXorT (s : Oq) (pk : ℕ → ℕ) (h pr kL k c : ℕ) : List Stmt :=
   let m := 17 * k / 2 + c
   let t := oqBs kL k + c
-  if m < s.ncells then [.atom (.add (.n t) (.n (oqOut s kL (k - 1) c)) (.n (pk m)))]
+  if m < s.ncells then [.atom (.add (.n t) (.n (oqOut s kL (k - 1) c)) (.n (halfWord s.B pk h k c)))]
   else if oqTwo s k c then
     [.atom (.const (.n t) (if m = s.ncells then oqW81 s else oqW80 s)),
       .atom (.add (.n (t + 1)) (.n (oqOut s kL (k - 1) c)) (.n t))]
@@ -141,31 +162,25 @@ def oqIn (s : Oq) (kL k c : ℕ) : ℕ :=
 /-- Block `k`'s flags in the leaf hash: read in its layout; the state's thirteen cells written in
 the next block's layout, the last block the digest's two cells. -/
 def oqBlockFlags (s : Oq) (k : ℕ) : KeccakFlags :=
-  if k + 1 = s.B then ⟨{ odd := Keccak.inLayout k, two := true }, by
-    simp [KeccakFlagBits.valid]⟩
-  else ⟨{ odd := Keccak.inLayout k, state := true, outOdd := Keccak.inLayout (k + 1) }, by
-    simp [KeccakFlagBits.valid]⟩
+  ⟨Keccak.cellLayout (Keccak.inLayout k),
+    if k + 1 = s.B then .two else .state (Keccak.cellOutLayout (Keccak.inLayout (k + 1)))⟩
 
-/-- The zero value slots of a hash row: the padding run's zeros, cells `1` and `2`, twice. -/
-def oqZeroSlots (pr : ℕ) : List V := [.n (pr + 1), .n (pr + 2), .n (pr + 1), .n (pr + 2)]
-
-/-- Block `k` of the leaf hash: block `0` reads the leaf's first nine cells over the zero capacity
-(the run's cells `1` to `4`), a later block the previous output's cells plus its own; both with
-zero value slots. -/
-def oqBlockT (s : Oq) (pk : ℕ → ℕ) (pr kL k : ℕ) : List Stmt :=
+/-- Block `k` of the leaf hash: block `0` reads the leaf's first nine words over the zero capacity
+(the run's cells `1` to `4`), a later block the previous output's cells plus its own. -/
+def oqBlockT (s : Oq) (pk : ℕ → ℕ) (h pr kL k : ℕ) : List Stmt :=
   if k = 0 then
-    [.atom (.keccak (((List.range 9).map fun c ↦ V.n (pk c)) ++
-        [.n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)] ++ oqZeroSlots pr)
+    [.atom (.keccak (((List.range 9).map fun c ↦ V.n (halfWord s.B pk h 0 c)) ++
+        [.n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)])
       ((List.range (oqOutN s 0)).map fun c ↦ .n (oqOut s kL 0 c)) (oqBlockFlags s 0))]
   else
-    ((List.range 9).map (oqXorT s pk pr kL k)).flatten ⧺
+    ((List.range 9).map (oqXorT s pk h pr kL k)).flatten ⧺
       [.atom (.keccak (((List.range 9).map fun c ↦ V.n (oqIn s kL k c)) ++
-          ((List.range 4).map fun c ↦ V.n (oqOut s kL (k - 1) (9 + c))) ++ oqZeroSlots pr)
+          ((List.range 4).map fun c ↦ V.n (oqOut s kL (k - 1) (9 + c))))
         ((List.range (oqOutN s k)).map fun c ↦ .n (oqOut s kL k c)) (oqBlockFlags s k))]
 
-/-- The leaf hash of the cells at `pk`. -/
-def oqLeafT (s : Oq) (pk : ℕ → ℕ) (pr kL : ℕ) : List Stmt :=
-  ((List.range s.B).map (oqBlockT s pk pr kL)).flatten
+/-- The leaf hash of the cells at `pk`, the shared ones' halves from `h`. -/
+def oqLeafT (s : Oq) (pk : ℕ → ℕ) (h pr kL : ℕ) : List Stmt :=
+  ((List.range s.B).map (oqBlockT s pk h pr kL)).flatten
 
 /-! ## The slot (`open_query`) -/
 
@@ -236,18 +251,16 @@ def oqArmC (s : Oq) (A : ℕ) (pad : Bool) (i a r : ℕ) : ℕ :=
 
 /-- One level `l` of an arm: the node hashed with its sibling on the side the bit names
 (`keccak(node, sib)` at bit `0`, `keccak(sib, node)` at `1`) into the node above, one block in the
-even layout writing the digest's two cells: the zero/padding run at `pr` gives the tail, cells `4` to
-`7` (its cells `0` to `3`), the zero capacity (its cells `1` to `4`) and the zero value slots, the
-`0x80` constant at `c` cell `8`. -/
+even layout writing the digest's two cells: the zero/padding run at `pr` gives the padding `0x01` (its cell `0`), the
+zeros after it (its cell `1`) and the zero capacity (its cells `1` to `4`), the `0x80` constant at `c` cell `8`. -/
 def oqStepT (A d0 pr l c : ℕ) (bit : Bool) : List Stmt :=
   let n := oqNode A d0 l
   let sb := oqSib A l
   [.atom (.const (.n c) (word (2 ^ 63) 0)),
     .atom (.keccak ((if bit then [V.n sb, .n (sb + 1), .n n, .n (n + 1)]
         else [V.n n, .n (n + 1), .n sb, .n (sb + 1)]) ++
-      [V.n pr, .n (pr + 1), .n (pr + 2), .n (pr + 3), .n c, .n (pr + 1), .n (pr + 2), .n (pr + 3),
-        .n (pr + 4)] ++ oqZeroSlots pr)
-      [.n (oqNode A d0 (l + 1)), .n (oqNode A d0 (l + 1) + 1)] { two := true })]
+      [V.n pr, .n (pr + 1), .n (pr + 1), .n (pr + 1), .n c, .n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)])
+      [.n (oqNode A d0 (l + 1)), .n (oqNode A d0 (l + 1) + 1)] (.mk .even .two))]
 
 /-- Arm `a` of window `i` (`walk_window`): its six levels, the order bits `a`'s, then the node
 reached copied into the dispatch's result. The run's cells are numbered from `A`, the values after
@@ -383,9 +396,6 @@ def dotT (eqw : V) (D : ℕ) (v : ℕ → ℕ) (n : ℕ) : List Stmt :=
 /-- The sum after step `l` of a dot product from `D`. -/
 def dotAcc (D l : ℕ) : ℕ := D + 3 * l + 1
 
-/-- `Y⁻¹ = y² + 1`, by which `split_limbs` divides. -/
-def yInvW : E := word 1 0 1
-
 /-- Pair `p`'s lanes from `k`, its cells from `b + 3p` (`split_limbs` of the middle one): the
 middle cell's low limb hinted at `k`, its high limb `(c + lo)·Y⁻¹` at `k + 3`, both in `K`;
 lane `2p`, `c₀ + y²·lo`, at `k + 6`; lane `2p + 1`, `hi + y·c₂`, at `k + 9`. -/
@@ -407,11 +417,14 @@ def oqLane (S l : ℕ) : ℕ := S + 10 * (l / 2) + (if l % 2 = 0 then 6 else 9)
 
 /-! ## A deeper position (`opening_query`) -/
 
-/-- The first value of the leaf hash: after the row, and the padding run if emitted. -/
-def oqKL (s : Oq) (b : ℕ) (emit : Bool) : ℕ := oqK1 s b + (if emit then 5 else 0)
+/-- The first value after the halves of the cells the leaf hash's blocks share, which follow the row. -/
+def oqK2 (s : Oq) (b : ℕ) : ℕ := oqK1 s b + 4 * (s.B / 2)
+
+/-- The first value of the leaf hash: after the halves, and the padding run if emitted. -/
+def oqKL (s : Oq) (b : ℕ) (emit : Bool) : ℕ := oqK2 s b + (if emit then 5 else 0)
 
 /-- The padding run's first value. -/
-def oqPr (s : Oq) (b : ℕ) (emit : Bool) (pr : ℕ) : ℕ := if emit then oqK1 s b else pr
+def oqPr (s : Oq) (b : ℕ) (emit : Bool) (pr : ℕ) : ℕ := if emit then oqK2 s b else pr
 
 /-- The first value after the leaf hash. -/
 def oqCh (s : Oq) (b : ℕ) (emit : Bool) : ℕ := oqKL s b emit + s.chainLen
@@ -460,18 +473,18 @@ def oqNextT (g : ℕ) (name : FnId) : List Stmt :=
   [.callIf (.n (g + 2)) name ((g + 4) :: (List.range 9).map (· + 1) |>.map V.n), .ret []]
 
 /-- **The loop helper's body deeper** but its next call (`base = 0`, one query an iteration): its
-link `links·x`; the slot, marked `x`; the row's cells, the padding run, the leaf hash; the lanes and
+link `links·x`; the slot, marked `x`; the row's cells, the shared ones' halves, the padding run, the leaf hash; the lanes and
 their dot product with the eq table, stored in the record's fold cell; the walk, its run stored at
 `link[1]`, from the previous run `link[0]`; the guard. -/
 def oqLoop0A (s : Oq) : List Stmt :=
   [.atom (.mul (.n 10) (.n oqLinks) (.n oqX))] ⧺
     oqSlotT (.n oqQueries) (.n oqNLast) (.n oqX) 11 ⧺
-    oqRowT oqB0 s.ncells ⧺ oqPadT (oqK1 s oqB0) ⧺
-    oqLeafT s (oqB0 + ·) (oqK1 s oqB0) (oqKL s oqB0 true) ⧺
+    oqRowT oqB0 s.ncells ⧺ halvesT s.B (oqB0 + ·) (oqK1 s oqB0) ⧺ oqPadT (oqK2 s oqB0) ⧺
+    oqLeafT s (oqB0 + ·) (oqK1 s oqB0) (oqK2 s oqB0) (oqKL s oqB0 true) ⧺
     oqSplitsT s oqB0 (oqS0 s) ⧺ dotT (.n oqEqw) (oqD0 s) (oqLane (oqS0 s)) s.I ⧺
     [.atom (.load (.n (oqV0 s)) (.n 16) qFold)] ⧺
     oqWalkT s (.n 16) (.n 10) (oqPv s (oqA0 s)) (.n 12) (.n oqTabs) (.n oqCap) (.n oqFlags) true 0
-      (oqDig s oqB0 true) (oqK1 s oqB0) (oqA0 s) false ⧺
+      (oqDig s oqB0 true) (oqK2 s oqB0) (oqA0 s) false ⧺
     oqGuardA (oqEnd s (oqA0 s) false)
 
 /-- The loop helper's body deeper. -/
