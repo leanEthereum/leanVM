@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.SharedSpp
 public import LeanVM.Guest.B1.Sig.SphincsRef
+public import LeanVM.Guest.B1.Sig.SpRows
 
 /-!
 # Node rows and paths
@@ -75,23 +76,12 @@ end Rows
 
 /-! ## A path -/
 
-/-- `Th(P, ADRS, x)` is one step over a block shorter than the rate. -/
-theorem spp_th_kstep {P adr x : HashSig.HashInput} (h : (P ++ adr ++ x).length < 136) :
-    Id.run (Sphincs.OverPermutation.tweakableHash (m := Id) keccakF1600 P adr x) = kstep (P ++ adr) x := by
-  rw [kstep_eq_kHash (by simpa using h)]
-  rfl
-
 /-- **A tree node over two children's 40 bytes** is one step. -/
 theorem spp_treeNode_kstep {P : HashSig.HashInput} (hP : P.length = 20) (layer tree z i : ℕ)
     {x : HashSig.HashInput} (hx : x.length = 40) :
     Id.run (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 P layer tree z i x) =
       kstep (P ++ HashSig.address layer tree Sphincs.OverPermutation.AddressType.tree 0 z i) x :=
-  spp_th_kstep (by simp [HashSig.address, length_bigEndian', hP, hx])
-
-theorem spp_zipIdx_map_range {α : Type} (n : ℕ) (g : ℕ → α) :
-    ((List.range n).map g).zipIdx = (List.range n).map fun i => (g i, i) := by
-  refine List.ext_getElem (by simp) fun i h1 h2 => ?_
-  simp
+  sp_th_kstep (by simp only [List.length_append, length_address, hP, hx]; omega)
 
 /-- **A climb is its nodes**: when node `z + 1` is the hash of node `z` and the sibling `z` in the
 order of the index's bit `z`, the climb from node `0` over the first `n` siblings reaches node
@@ -105,7 +95,7 @@ theorem climb_of_nodes {node : ℕ → ℕ → HashSig.HashInput → Id HashSig.
   | n + 1, h => by
     have ih := climb_of_nodes n fun z hz => h z (by omega)
     unfold Sphincs.OverPermutation.climb at ih ⊢
-    rw [spp_zipIdx_map_range] at ih ⊢
+    rw [zipIdx_map_range] at ih ⊢
     rw [List.range_succ, List.map_append, List.foldlM_append]
     simp only [List.map_cons, List.map_nil, List.foldlM_cons, List.foldlM_nil, bind_pure, Id.run_bind]
     rw [ih]

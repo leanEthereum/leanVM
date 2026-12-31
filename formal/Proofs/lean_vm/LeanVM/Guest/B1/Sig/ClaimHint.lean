@@ -18,6 +18,7 @@ import Mathlib.Tactic.LinearCombination
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # The claim's cells from the hint
@@ -308,19 +309,40 @@ theorem y2_word : word 0 0 1 = y * y := by
   rw [y_mul_y]
   simp only [word, K.ofBits_zero, K.ofBits_one]
 
+/-- The root's word from the numbers of its three pieces. -/
+theorem groot_eq_eOfNat192 {l0 l1 rt : ℕ} (h0 : l0 < 2 ^ 64) (h1 : l1 < 2 ^ 64) (e6 : hv 6 = word l0 0)
+    (e7 : hv 7 = word l1 0) (e5 : hv 5 = word rt 0) :
+    groot hv = eOfNat192 (l0 + 256 ^ 8 * (l1 + 256 ^ 8 * rt)) := by
+  have e1 : (l0 + 256 ^ 8 * (l1 + 256 ^ 8 * rt)) % 2 ^ 64 = l0 := by omega
+  have e2 : (l0 + 256 ^ 8 * (l1 + 256 ^ 8 * rt)) / 2 ^ 64 % 2 ^ 64 = l1 := by omega
+  have e3 : (l0 + 256 ^ 8 * (l1 + 256 ^ 8 * rt)) / 2 ^ 128 = rt := by omega
+  rw [groot, e6, e7, e5, pack_y, y2_word, show word rt 0 = ofK (K.ofBits rt) from rfl, add_y_mul_y_mul_ofK,
+    eOfNat192, ← K.ofBits_mod (l0 + _), ← K.ofBits_mod ((l0 + _) / 2 ^ 64), e1, e2, e3]
+  simp only [cellOf, ofLimbs_limb0, ofLimbs_limb1, ofLimbs_limb2, zero_add]
+
 /-- **The root's word** is the word of the root. -/
 theorem Hint.Words.groot_eq (hw : h.Words hv r rn) (ho : h.Ok) : groot hv = valueWord h.rootBytes := by
   have l0 := ho.l0; have l1 := ho.l1; have rt := ho.rt
-  have e : groot hv = eOfNat192 (h.l0 + 256 ^ 8 * (h.l1 + 256 ^ 8 * h.rt)) := by
-    rw [groot, hw.l0, hw.l1, hw.rt, pack_y, y2_word, show word h.rt 0 = ofK (K.ofBits h.rt) from rfl,
-      add_y_mul_y_mul_ofK, eOfNat192, ← K.ofBits_mod (_ + _), ← K.ofBits_mod ((_ + _) / 2 ^ 64)]
-    simp only [cellOf, ofLimbs_limb0, ofLimbs_limb1, ofLimbs_limb2, zero_add]
-    congr 2 <;> omega
-  rw [e, eq_valueWord_iff (length_rootBytes h)]
-  refine ⟨wordHolds_eOfNat192 (by norm_num) (by norm_num; omega), ?_⟩
+  rw [groot_eq_eOfNat192 l0 l1 hw.l0 hw.l1 hw.rt, eq_valueWord_iff (length_rootBytes h)]
+  refine ⟨wordHolds_eOfNat192 (by norm_num) (by omega), ?_⟩
   rw [wordValue, firstBytes_eOfNat192 _ (by norm_num), show 20 = 8 + (8 + 4) from rfl,
-    leBytes_add_mul _ _ _ _ (by norm_num; omega), leBytes_add_mul _ _ _ _ (by norm_num; omega), Hint.rootBytes,
-    List.append_assoc]
+    leBytes_add_mul _ _ _ _ (by omega), leBytes_add_mul _ _ _ _ (by omega), Hint.rootBytes, List.append_assoc]
+
+/-- A word of `K` is the word of its number. -/
+theorem eq_word_of_isInK {x : E} (h : IsInK x) : ∃ n < 2 ^ 64, x = word n 0 := by
+  obtain ⟨a, rfl⟩ := (isInK_iff _).mp h
+  exact ⟨kToNat a, kToNat_lt a, by
+    rw [show word (kToNat a) 0 = ofK (K.ofBits (kToNat a)) from rfl, ofBits_kToNat]⟩
+
+/-- **The root's last four bytes** are below `2^32` when the root's word, which a `KECCAK` writes, holds
+twenty bytes. -/
+theorem root_tail (h5 : IsInK (hv 5)) (h6 : IsInK (hv 6)) (h7 : IsInK (hv 7)) (hr : WordHolds 20 (groot hv)) :
+    ∃ n < 2 ^ 32, hv 5 = word n 0 := by
+  obtain ⟨rt, h, e5⟩ := eq_word_of_isInK h5
+  obtain ⟨l0, h0, e6⟩ := eq_word_of_isInK h6
+  obtain ⟨l1, h1, e7⟩ := eq_word_of_isInK h7
+  rw [groot_eq_eOfNat192 h0 h1 e6 e7 e5, wordHolds_eOfNat192_iff (by norm_num) (by omega)] at hr
+  exact ⟨rt, by omega, e5⟩
 
 /-! ## The range row -/
 
@@ -388,7 +410,7 @@ theorem rangeRow_iff {rd : Reader} {ρ : X → E} {vs : List (Tm X)} {spare : Tm
   rw [hins]
   refine (keccakHolds_block (f := ⟨.packed 0, .value⟩) hcells).trans ?_
   rw [hhold]
-  exact and_congr_right fun _ ↦ keccakWrites_value
+  exact and_congr_right fun _ ↦ keccakWrites_value rfl
 
 /-- **A word of `K` is below `2^32`** exactly when `y^2` times it holds twenty bytes. -/
 theorem holds_y2_mul_iff {n : ℕ} (hn : n < 2 ^ 64) : WordHolds 20 (word 0 0 1 * word n 0) ↔ n < 2 ^ 32 := by
@@ -404,11 +426,18 @@ theorem rangeRow_sat {rd : Reader} {ρ : X → E} {vs : List (Tm X)} {spare : Tm
     (h : (rangeRow vs spare).Sat rd ρ) (hk : ∀ v ∈ vs, IsInK (v.eval ρ)) :
     ∀ v ∈ vs, ∃ n < 2 ^ 32, v.eval ρ = word n 0 := fun v hv ↦ by
   have h := ((rangeRow_iff hl).mp h).1 v hv
-  obtain ⟨a, ha⟩ := (isInK_iff _).mp (hk v hv)
-  have hw : v.eval ρ = word (kToNat a) 0 := by
-    rw [ha, show word (kToNat a) 0 = ofK (K.ofBits (kToNat a)) from rfl, ofBits_kToNat]
-  rw [hw, holds_y2_mul_iff (kToNat_lt a)] at h
-  exact ⟨_, h, hw⟩
+  obtain ⟨n, hn, hw⟩ := eq_word_of_isInK (hk v hv)
+  rw [hw, holds_y2_mul_iff hn] at h
+  exact ⟨n, h, hw⟩
+
+/-- **A `range_row` holds** of words of numbers below `2^32` when it writes `rangeOut`. -/
+theorem rangeRow_complete {rd : Reader} {ρ : X → E} {vs : List (Tm X)} {spare : Tm X} (hl : vs.length ≤ 6)
+    (hv : ∀ v ∈ vs, ∃ n < 2 ^ 32, v.eval ρ = word n 0) (ho : spare.eval ρ = rangeOut (vs.map (Tm.eval ρ))) :
+    (rangeRow vs spare).Sat rd ρ :=
+  (rangeRow_iff hl).mpr ⟨fun v hm ↦ by
+    obtain ⟨n, hn, e⟩ := hv v hm
+    rw [e]
+    exact (holds_y2_mul_iff (by omega)).mpr hn, ho⟩
 
 end
 end LeanVM.Guest.B1.Sig
