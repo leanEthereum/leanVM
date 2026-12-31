@@ -11,6 +11,7 @@ module
 public import Spec.LeanIsa
 public import LeanVM.Core
 public import LeanVM.Compiler.Lib
+public import LeanVM.Compiler.Frame
 
 /-!
 # The back end's intermediate forms
@@ -36,9 +37,6 @@ namespace LeanVM.Compiler
 open LeanVM.Core LeanVM.Semantics
 
 @[expose] public section
-
-/-- A frame cell, as its offset from the frame pointer. -/
-abbrev Cell := Nat
 
 /-! ## Labelled code -/
 
@@ -137,13 +135,6 @@ structure Lowered where
   deriving Inhabited
 
 /-! ## The placed IR -/
-
-/-- The cell of a frame that holds the frame's own frame pointer (`selffp`), after the return pc and the caller's
-frame pointer in cells `0` and `1`. A `JUMP` that stays in the frame reloads the frame pointer from it. -/
-def selfFp : Cell := 2
-
-/-- The first argument cell of a frame. -/
-def argBase : Nat := 3
 
 /-- A call's cells: the callee's frame pointer `nfp`, the cell holding its entry, the jump's
 condition `oc`, the cell `back` holding the return address, and the caller's cells of its arguments and

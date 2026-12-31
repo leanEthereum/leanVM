@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Compiler.Ir
+public import LeanVM.Compiler.Frame
 public import LeanVM.Guest.Memory.HonestX
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.CoreMode.Fam.SlotPops
