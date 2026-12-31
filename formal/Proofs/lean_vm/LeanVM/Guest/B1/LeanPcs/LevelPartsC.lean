@@ -37,6 +37,7 @@ open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Whir (queryGrind AllOk StmtOk allOk_cons allOk_nil holdsList_flat
   gcInlineT_flat)
 open _root_.LeanPcs
+open LeanVM.Core.Value.Keccak (cellsOfState)
 
 @[expose] public section
 

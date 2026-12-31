@@ -16,7 +16,7 @@ open NativeRustcVm.Tables.TableTerms
 
 /-- The forms' pointer, saved before the third form. -/
 def fptW (m0 : MachineData) (i : Nat) : List (Nat × UInt64) :=
-  [(88, .ofBitVec (fR m0 i + 40728#64))]
+  [(88, .ofBitVec (fR m0 i + 40600#64))]
 
 /-- The frame's words after the forms: the first two forms' values and the forms' pointer. -/
 abbrev formsW [Labels] (m0 : MachineData) (i : Nat) (f y0 y1 : EW) :=
@@ -56,10 +56,10 @@ theorem copyEval {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : Bi
 omit [Host] in
 /-- The terms' address of form `j` from RBX past the third form's length. -/
 theorem formTerms_eq (m0 : MachineData) (i j : Nat) (hj : j < 2) :
-    fR m0 i + 40728#64 + BitVec.ofNat 64 (2 ^ 64 - (40720 - 20360 * j)) =
+    fR m0 i + 40600#64 + BitVec.ofNat 64 (2 ^ 64 - (40592 - 20296 * j)) =
       off (off (fA m0) (formBufBytes * (3 * i + j))) 8 := by
   unfold fR off
-  rw [show formBufBytes = 20360 by decide +kernel, show (40728#64) = BitVec.ofNat 64 40728 from rfl,
+  rw [show formBufBytes = 20296 by decide +kernel, show (40600#64) = BitVec.ofNat 64 40600 from rfl,
     BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add, BitVec.add_assoc,
     ← BitVec.ofNat_add]
   congr 1
@@ -69,45 +69,45 @@ theorem formTerms_eq (m0 : MachineData) (i j : Nat) (hj : j < 2) :
 
 theorem formArgs {d : MachineData} {ret : BitVec 64} {i j : Nat} (hj : j < 2) {f : FormW}
     {fallback lfb : Sym} (hF : FormBufAt d.dmem (off (fA m0) (formBufBytes * (3 * i + j))) f)
-    (hp : (Sym.reg .rbx).eval (E m0 d [(fR m0 i, 61080)] ret) = fR m0 i + 40728#64) :
-    ((formLen 1 j lfb).eval (E m0 d [(fR m0 i, 61080)] ret)).toNat = f.size ∧
-      (formPtr j fallback).eval (E m0 d [(fR m0 i, 61080)] ret) =
+    (hp : (Sym.reg .rbx).eval (E m0 d [(fR m0 i, 60888)] ret) = fR m0 i + 40600#64) :
+    ((formLen 1 j lfb).eval (E m0 d [(fR m0 i, 60888)] ret)).toNat = f.size ∧
+      (formPtr j fallback).eval (E m0 d [(fR m0 i, 60888)] ret) =
         off (off (fA m0) (formBufBytes * (3 * i + j))) 8 := by
-  have hw := formLoad (r := 1) (rest := [(fR m0 i, 61080)]) (ret := ret) rfl hF
+  have hw := formLoad (r := 1) (rest := [(fR m0 i, 60888)]) (ret := ret) rfl hF
   have hclip := formClip_false hF.len_le hw
   refine ⟨?_, ?_⟩
   · simp only [formLen, eval_ite, hclip, Bool.false_eq_true, ↓reduceIte, hw, UInt64.toNat_toBitVec,
       UInt64.toNat_ofNat']
     have hf := hF.len_le
-    change f.size ≤ 636 at hf
+    change f.size ≤ 634 at hf
     exact Nat.mod_eq_of_lt (by omega)
   · simp only [formPtr, eval_ite, hclip, Bool.false_eq_true, ↓reduceIte, eval_add, hp]
     exact formTerms_eq m0 i j hj
 
 theorem formArgs2 {d : MachineData} {ret : BitVec 64} {i : Nat} {f : FormW} {lfb : Sym}
     (hF : FormBufAt d.dmem (off (fA m0) (formBufBytes * (3 * i + 2))) f)
-    (hp : (Sym.reg .rbx).eval (E m0 d [(fR m0 i, 61080)] ret) = fR m0 i + 40728#64) :
-    ((formLen 1 2 lfb).eval (E m0 d [(fR m0 i, 61080)] ret)).toNat = f.size ∧
-      formPtr2.eval (E m0 d [(fR m0 i, 61080)] ret) =
+    (hp : (Sym.reg .rbx).eval (E m0 d [(fR m0 i, 60888)] ret) = fR m0 i + 40600#64) :
+    ((formLen 1 2 lfb).eval (E m0 d [(fR m0 i, 60888)] ret)).toNat = f.size ∧
+      formPtr2.eval (E m0 d [(fR m0 i, 60888)] ret) =
         off (off (fA m0) (formBufBytes * (3 * i + 2))) 8 := by
-  have hw := formLoad (r := 1) (j := 2) (rest := [(fR m0 i, 61080)]) (ret := ret) rfl hF
+  have hw := formLoad (r := 1) (j := 2) (rest := [(fR m0 i, 60888)]) (ret := ret) rfl hF
   have hclip := formClip_false hF.len_le hw
   have hf := hF.len_le
-  change f.size ≤ 636 at hf
+  change f.size ≤ 634 at hf
   refine ⟨?_, ?_⟩
   · simp only [formLen, eval_ite, hclip, Bool.false_eq_true, ↓reduceIte, hw, UInt64.toNat_toBitVec,
       UInt64.toNat_ofNat']
     exact Nat.mod_eq_of_lt (by omega)
-  · have hlt : (SBool.cmp .ult .W64 (.load 1 40720 8) (.lit 637)).eval
-        (E m0 d [(fR m0 i, 61080)] ret) = true := by
-      rw [eval_ult, show (40720 : Nat) = 20360 * 2 from rfl, hw, UInt64.toNat_toBitVec,
+  · have hlt : (SBool.cmp .ult .W64 (.load 1 40592 8) (.lit 635)).eval
+        (E m0 d [(fR m0 i, 60888)] ret) = true := by
+      rw [eval_ult, show (40592 : Nat) = 20296 * 2 from rfl, hw, UInt64.toNat_toBitVec,
         UInt64.toNat_ofNat']
-      change decide (f.size % 2 ^ 64 < 637) = true
+      change decide (f.size % 2 ^ 64 < 635) = true
       rw [Nat.mod_eq_of_lt (by omega)]
       exact decide_eq_true (by omega)
     simp only [formPtr2, eval_ite, hlt, ↓reduceIte, hp]
     unfold fR off
-    rw [show formBufBytes = 20360 by decide +kernel, show (40728#64) = BitVec.ofNat 64 40728 from rfl,
+    rw [show formBufBytes = 20296 by decide +kernel, show (40600#64) = BitVec.ofNat 64 40600 from rfl,
       BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.add_assoc, ← BitVec.ofNat_add]
     congr 2
     omega
@@ -136,15 +136,15 @@ theorem eval_forms (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     exact form_at h hb hi' (by rw [forms_row h hi']; omega)
   have hw := width_le hi
   have matchF : ∀ {data : MachineData} {ret : BitVec 64}, Bd m0 272 N slots (outs m0) 8 data →
-      reg data .rbx = fR m0 i + 40728#64 →
-      Match (E m0 data [(fR m0 i, 61080)] ret) formS data := fun hb hbx ↦
-    match_body hb (sizes := [280, 61080]) (aliases := [(.reg .rbx, 1, 40728)]) ⟨rfl, rfl, trivial⟩
-      ⟨by change reg _ .rbx = fR m0 i + BitVec.ofInt 64 40728; rw [hbx]; rfl, trivial⟩
+      reg data .rbx = fR m0 i + 40600#64 →
+      Match (E m0 data [(fR m0 i, 60888)] ret) formS data := fun hb hbx ↦
+    match_body hb (sizes := [280, 60888]) (aliases := [(.reg .rbx, 1, 40600)]) ⟨rfl, rfl, trivial⟩
+      ⟨by change reg _ .rbx = fR m0 i + BitVec.ofInt 64 40600; rw [hbx]; rfl, trivial⟩
   have wid : ∀ {x : BitVec 64}, x = BitVec.ofNat 64 (tb i).width → x.toNat = (tb i).width :=
     fun hx ↦ by rw [hx, toNat_bv (by omega)]
   -- `b4`: the first form.
   let ra4 := (Host.addrOf (k + b4Offset + b4.length)).toBitVec
-  let e4 := E m0 d [(fR m0 i, 61080)] ra4
+  let e4 := E m0 d [(fR m0 i, 60888)] ra4
   have wf4 : e4.WF := wf_form h hi H.bd.fr.kept
   refine exec_then (infix_of b4_in_code (by simp [b4]) hp) exit_b4 wf4 (fun _ _ ↦ rfl)
     (matchF H.bd H.rbx) fun st4 hm4' hpc4 ↦ ?_
@@ -175,11 +175,11 @@ theorem eval_forms (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     (sv4 .rbp rfl).trans ((rg4 (r := .rbp) (v := .reg .rbp) rfl).trans H.rbp)
   have r4e : reg d4 .r13 = evi m0 i :=
     (sv4 .r13 rfl).trans ((rg4 (r := .r13) (v := .reg .r13) rfl).trans H.r13)
-  have r4b : reg d4 .rbx = fR m0 i + 40728#64 :=
+  have r4b : reg d4 .rbx = fR m0 i + 40600#64 :=
     (sv4 .rbx rfl).trans ((rg4 (r := .rbx) (v := .reg .rbx) rfl).trans H.rbx)
   -- `b5`: the first form's value copied, the second form.
   let ra5 := (Host.addrOf (k + b5Offset + b5.length)).toBitVec
-  let e5 := E m0 d4 [(fR m0 i, 61080)] ra5
+  let e5 := E m0 d4 [(fR m0 i, 60888)] ra5
   have wf5 : e5.WF := wf_form h hi hb4'.fr.kept
   refine at_pc (addr_eq (by rw [Nat.add_assoc, b4_next]))
     (exec_then (infix_of b5_in_code (by simp [b5]) hp) exit_b5 wf5 (fun _ _ ↦ rfl)
@@ -215,11 +215,11 @@ theorem eval_forms (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     (sv5 .rbp rfl).trans ((rg5 (r := .rbp) (v := .reg .rbp) rfl).trans r4n)
   have r5e : reg d5 .r13 = evi m0 i :=
     (sv5 .r13 rfl).trans ((rg5 (r := .r13) (v := .reg .r13) rfl).trans r4e)
-  have r5b : reg d5 .rbx = fR m0 i + 40728#64 :=
+  have r5b : reg d5 .rbx = fR m0 i + 40600#64 :=
     (sv5 .rbx rfl).trans ((rg5 (r := .rbx) (v := .reg .rbx) rfl).trans r4b)
   -- `b6`: the second form's value copied, the forms' pointer saved, the third form.
   let ra6 := (Host.addrOf (k + b6Offset + b6.length)).toBitVec
-  let e6 := E m0 d5 [(fR m0 i, 61080)] ra6
+  let e6 := E m0 d5 [(fR m0 i, 60888)] ra6
   have wf6 : e6.WF := wf_form h hi hb5'.fr.kept
   refine at_pc (addr_eq (by rw [Nat.add_assoc, b5_next]))
     (exec_then (infix_of b6_in_code (by simp [b6]) hp) exit_b6 wf6 (fun _ _ ↦ rfl)

@@ -13,9 +13,9 @@ import LeanVM.ToMathlib.List
 `xmssCheckR T d L fo` reads the raw leanXMSS check `main_loop3`'s iteration makes off its frame
 `fo`, the dictionary `d` an argument: each word of its owner table at its cell (`xwR`, the site
 `xmssFrame`), the claim and the signature's bytes (the leaf index first) in the statement's layout, each
-written once before the rest (`valueOnto`, a value's `20` bytes off its window's number), so no
+written once before the rest (`valueOnto`, a value's `20` bytes off its word's number), so no
 closure holds the dictionary. The chains' digits come off the digest's number (`xDigitR`), a
-chain's value off the grid or its hinted start. **`xmssCheckR_eq`**: it is `Fast.xmssClaimA`,
+chain's value off the key's stream or its hinted start. **`xmssCheckR_eq`**: it is `Fast.xmssClaimA`,
 and `Fast.xmssSigOfA` of the frame map's frame.
 -/
 
@@ -39,33 +39,18 @@ def xnR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (x : XNam
   | some j => xwR T d L fo j
   | none => 0
 
-/-- Grid cell `k`'s word (`xGrid`): the zero cell, the last, the hinted ones, its term evaluated
-at the grid's names: no term built. -/
-def xGridR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (k : ℕ) : E :=
-  if k = 0 then 0
-  else if k = 98 then xnR T d L fo (.edge 0) + word 0 1 * (xnR T d L fo (.edge 1) + word (2 ^ 16) 0)
-  else xnR T d L fo (.st k)
-
-theorem xGridR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (k : ℕ) :
-    xGridR T d L fo k = (xGrid k).eval (xnR T d L fo) := by
-  unfold xGridR xGrid
-  rw [show guest_const% LX_LAST - gridStart = 98 from rfl]
-  split_ifs <;> rfl
-
 /-- The digest's number, its `20` bytes (`xgDigest`). -/
 def xDigestR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) : ℕ :=
-  windowNumR 0 (xwR T d L fo 16) (xwR T d L fo 17) 0
+  wordNat (xwR T d L fo 16)
 
 /-- Chain `i`'s digit, off the digest's number (`xDigit`). -/
 def xDigitR (D i : ℕ) : ℕ := D / 2 ^ (8 * (i / 4)) % 256 / 4 ^ (3 - i % 4) % 4
 
-/-- Chain `i`'s value's number (`xChainVal`): at its top digit, but for the first two chains, its
-end in the grid, else its hinted start. -/
+/-- Chain `i`'s value's number (`xChainVal`): at its top digit its end, in the key's stream, else its hinted start. -/
 def xChainNumR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (D i : ℕ) : ℕ :=
-  if 2 ≤ i ∧ xDigitR D i = 3 then
-    windowNumR ((42 + 20 * i) % 16 / 2) (xGridR T d L fo ((42 + 20 * i) / 16 - 4))
-      (xGridR T d L fo ((42 + 20 * i) / 16 - 4 + 1)) (xGridR T d L fo ((42 + 20 * i) / 16 - 4 + 2))
-  else windowNumR 0 (xwR T d L fo (117 + 2 * i)) (xwR T d L fo (117 + (2 * i + 1))) 0
+  if xDigitR D i = 3 then
+    cutNat (streamCut i) (xwR T d L fo (17 + streamAt i)) (xwR T d L fo (17 + (streamAt i + 1)))
+  else wordNat (xwR T d L fo (109 + i))
 
 /-- Chains `i, i + 1, …`, `n` of them, their values' bytes before `tl`. -/
 def xChainsOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (D : ℕ) :
@@ -78,8 +63,7 @@ def xSibsOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
     ℕ → ℕ → List UInt8 → List UInt8
   | 0, _, tl => tl
   | n + 1, z, tl =>
-    valueOnto 0 (xwR T d L fo (277 + 2 * z)) (xwR T d L fo (277 + (2 * z + 1))) 0
-      (xSibsOnto T d L fo n (z + 1) tl)
+    valueOnto (xwR T d L fo (189 + z)) (xSibsOnto T d L fo n (z + 1) tl)
 
 /-- **The signature's bytes**: the leaf index (big-endian), the randomizer, the chains' values, the
 siblings (`xSigOf`). -/
@@ -140,33 +124,20 @@ def xmssCheckR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
 
 /-! ## The reader is the frame map's -/
 
-theorem xDigitR_eq (a b : E) {i : ℕ} (hi : i < 80) :
-    xDigitR (windowNumR 0 a b 0) i = xDigit (slotValue a b) i := by
-  have hs : slotValue a b = leBytes (windowNumR 0 a b 0) 20 := placedBytes_two 0 (by decide) a b
-  have hl : i / 4 < (leBytes (windowNumR 0 a b 0) 20).length := by simp; omega
+theorem xDigitR_eq (w : E) {i : ℕ} (hi : i < 80) :
+    xDigitR (wordNat w) i = xDigit (Value.Keccak.wordValue w) i := by
+  have hl : i / 4 < (leBytes (wordNat w) 20).length := by simp; omega
   unfold xDigit xDigitR byteDigit
-  rw [hs, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hl, Option.getD_some,
+  rw [wordValue_eq, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hl, Option.getD_some,
     getElem_leBytes, toNat_uint8_ofNat, show (256 : ℕ) ^ (i / 4) = 2 ^ (8 * (i / 4)) by
       rw [show (256 : ℕ) = 2 ^ 8 by norm_num, ← pow_mul]]
 
-/-- A value at a grid's cells, off its window's number (`gridValue`). -/
-theorem gridValue_eq (st : ℕ → E) (i : ℕ) : gridValue st i = leBytes (windowNumR (gridPlace i).val
-    (st ((42 + 20 * i) / 16 - gridStart)) (st ((42 + 20 * i) / 16 - gridStart + 1))
-    (st ((42 + 20 * i) / 16 - gridStart + 2))) 20 := by
-  unfold gridValue
-  rw [placedBytes_windowNum _ _ (by simp)]
-  congr 1
-  by_cases h7 : (gridPlace i).val = 7
-  · have h3 : placedCells (gridPlace i) = 3 := by
-      unfold placedCells placedCellsAt keccakValueBytes; omega
-    rw [h3]
-    simp [List.range_succ]
-  · have h2 : placedCells (gridPlace i) = 2 := by
-      have := (gridPlace i).isLt
-      unfold placedCells placedCellsAt keccakValueBytes; omega
-    rw [h2]
-    simp [List.range_succ]
-    exact windowNumR_of_ne h7 _ _ _ _
+/-- A stream's value, off its words' number, the word after a value's first read at any cut. -/
+theorem streamValue_eq (st : ℕ → E) (i : ℕ) :
+    streamValue st i = leBytes (cutNat (streamCut i) (st (streamAt i)) (st (streamAt i + 1))) 20 := by
+  rw [streamValue, cutValue_eq (streamCut_le i)]
+  unfold streamCells cutNat
+  split_ifs <;> rfl
 
 theorem vec40Of_self (l : List UInt8) (h : l.length = 40) :
     Ram.Decoder.vec40Of l.toArray 40 0 0 = ⟨l.toArray, by simp [h]⟩ := by
@@ -184,10 +155,10 @@ theorem xChainsOnto_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Opti
 
 theorem xSibsOnto_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
     ∀ n z tl, xSibsOnto T d L fo n z tl = (List.range' z n).flatMap (fun z ↦
-      slotValue (xwR T d L fo (277 + 2 * z)) (xwR T d L fo (277 + (2 * z + 1)))) ++ tl
+      Value.Keccak.wordValue (xwR T d L fo (189 + z))) ++ tl
   | 0, _, _ => rfl
   | n + 1, z, tl => by
-    rw [xSibsOnto, xSibsOnto_eq T d L fo n (z + 1), valueOnto_zero, List.range'_succ,
+    rw [xSibsOnto, xSibsOnto_eq T d L fo n (z + 1), valueOnto_eq, List.range'_succ,
       List.flatMap_cons, List.append_assoc]
 
 theorem xKeyBytesR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (ρ : XName → E)
@@ -229,35 +200,28 @@ theorem xmssCheckR_eq (L : MemoryImage κ) (d : Dict) (args : List E) :
     simp [xNameA, hj]
   have hh : ∀ i < 13, xwR cellTabs d L fo i = ρ (.h i) := fun i hi ↦
     hwn _ _ (by simp [xNameIdx, hi])
-  have hs : ∀ k < 160, xwR cellTabs d L fo (117 + k) = ρ (.start k) := fun k hk ↦
+  have hs : ∀ k < 80, xwR cellTabs d L fo (109 + k) = ρ (.start k) := fun k hk ↦
     hwn _ _ (by simp [xNameIdx, hk])
-  have hb : ∀ k < 64, xwR cellTabs d L fo (277 + k) = ρ (.sib k) := fun k hk ↦
+  have hst : ∀ k < 92, xwR cellTabs d L fo (17 + k) = ρ (.st k) := fun k hk ↦
     hwn _ _ (by simp [xNameIdx, hk])
   have h13 : xwR cellTabs d L fo 13 = ρ (.rnd 0) := hwn _ _ rfl
   have h14 : xwR cellTabs d L fo 14 = ρ (.rnd 1) := hwn _ _ rfl
   have h15 : xwR cellTabs d L fo 15 = ρ (.his 0) := hwn _ _ rfl
-  have h16 : xwR cellTabs d L fo 16 = ρ (.dig 0) := hwn _ _ rfl
-  have h17 : xwR cellTabs d L fo 17 = ρ (.dig 1) := hwn _ _ rfl
-  have hgrid : ∀ k, xGridR cellTabs d L fo k = (xGrid k).eval ρ := fun k ↦ by
-    rw [xGridR_eq, hxn, hρ]
-  have hD : xDigestR cellTabs d L fo = windowNumR 0 (ρ (.dig 0)) (ρ (.dig 1)) 0 := by
-    rw [xDigestR, h16, h17]
+  have hD : xDigestR cellTabs d L fo = wordNat (ρ .dig) := by
+    rw [xDigestR, show xwR cellTabs d L fo 16 = ρ .dig from hwn _ _ rfl]
   have hcv : ∀ i < 80, leBytes (xChainNumR cellTabs d L fo (xDigestR cellTabs d L fo) i) 20 =
       xChainVal ρ i (xDigit (xgDigest ρ) i) := fun i hi ↦ by
     have hdig : xDigitR (xDigestR cellTabs d L fo) i = xDigit (xgDigest ρ) i := by
       rw [hD]
-      exact xDigitR_eq _ _ hi
+      exact xDigitR_eq _ hi
     unfold xChainNumR xChainVal
     rw [hdig]
     split_ifs
-    · simp only [hgrid]
-      rw [gridValue_eq]
-      rfl
-    · rw [hs (2 * i) (by omega), hs (2 * i + 1) (by omega)]
-      exact (placedBytes_two 0 (by decide) _ _).symm
-  have hsb : ∀ z < 32, slotValue (xwR cellTabs d L fo (277 + 2 * z))
-      (xwR cellTabs d L fo (277 + (2 * z + 1))) = xSibl ρ z := fun z hz ↦ by
-    rw [hb (2 * z) (by omega), hb (2 * z + 1) (by omega)]
+    · have hk : streamAt i + 1 < 92 := by unfold streamAt; omega
+      rw [hst _ (by omega), hst _ hk, xChainEnd, streamValue_eq]
+    · rw [hs i hi, wordValue_eq]
+  have hsb : ∀ z < 32, Value.Keccak.wordValue (xwR cellTabs d L fo (189 + z)) = xSibl ρ z := fun z hz ↦ by
+    rw [hwn (.sib z) _ (by simp [xNameIdx, hz])]
     rfl
   have hidx : leBytes (xIndexOf ρ).val 4 = leBytes (kToNat ((ρ (.his 0)).limb 0)) 4 := by
     simp only [xIndexOf, show LeanXmss.lifetime = 256 ^ 4 by decide]

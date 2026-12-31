@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Guest.B1.Tables.VtC.SSort
+import LeanVM.Guest.LitRef
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
 import Mathlib.Data.List.GetD
@@ -90,10 +91,10 @@ theorem vtS_sort (hl : args.length = 16) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
     (∀ s ∈ (vtPre.drop 0).take (pos% «verify_tables» "s16.u0.s0#0"), VSH (coreProgram.Rel rd) rd σv s) ∧
       (∀ i < 8, σv (.n ((val% «verify_tables» "kb[0]") + i)) = gen ^ ([0, lm] ++ vtTauList τ).getD i 0) ∧
       (∀ i < 4, σv (.n ((val% «verify_tables» "group_key") + i)) = w ((val% «verify_tables» "group_key") + i)) ∧
-      (∀ x < 60, σv (.n (vtBoffV x)) =
-        gen ^ (stackOffsets ((List.range 60).map (vtKap lm τ))).1.getD x 0) ∧
-      (∀ x < 49, σv (.n (vtBoffV (120 + x))) =
-        gen ^ (stackOffsets ((List.range 49).map fun c ↦ vtKap lm τ (120 + c))).1.getD x 0) := by
+      (∀ x < lit% nSideBlocks, σv (.n (vtBoffV x)) =
+        gen ^ (stackOffsets ((List.range lit% nSideBlocks).map (vtKap lm τ))).1.getD x 0) ∧
+      (∀ x < lit% nCountBlocks, σv (.n (vtBoffV (lit% countBlock0 + x))) =
+        gen ^ (stackOffsets ((List.range lit% nCountBlocks).map fun c ↦ vtKap lm τ (lit% countBlock0 + c))).1.getD x 0) := by
   obtain ⟨hsq, hrk, hsd, -⟩ := hE
   -- the prologue
   have hgd : ∀ (n : ℕ) (s : Stmt), stmtsEqb [s] ((vtAt n).take 1) = true →
@@ -145,7 +146,7 @@ theorem vtS_sort (hl : args.length = 16) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
   have hkx : ∀ k < 16, σv (.n (vtKv k)) * gen ^ vtAdj k = gen ^ vtKap lm τ (vtB0 k) := by
     intro k hk
     rw [vtKv, hkb _ (hsrc k hk), ← pow_add, vtKap, vtAdj]
-  have hb167 : ∀ k < 16, vtB0 k < 169 := by decide +kernel
+  have hb167 : ∀ k < 16, vtB0 k < lit% nBlocks := by decide +kernel
   have hκ34 : ∀ k < 16, vtKap lm τ (vtB0 k) < 34 := fun k hk ↦ vt_kap_lt lm τ hlm hτ (hb167 k hk)
   have hrkK : ∀ κ < 34, LoadHolds rd (σv (.n (val% «verify_tables» "g_squares")) * gen ^ κ) 178 (gen ^ (κ * rankStride)) := by
     intro κ hκ
@@ -270,12 +271,12 @@ theorem vtS_sort (hl : args.length = 16) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
     have hmono : ∀ s1 ∈ [0, 2], ∀ i < vtGm s1, ∀ j < vtGm s1, i < j →
         blockGroupStart.getD (vtG0 s1 + i) 0 < blockGroupStart.getD (vtG0 s1 + j) 0 := by
       decide +kernel
-    have hbg : ∀ s1 ∈ [0, 2], ∀ i < vtGm s1, blockGroupStart.getD (vtG0 s1 + i) 0 < 169 := by
+    have hbg : ∀ s1 ∈ [0, 2], ∀ i < vtGm s1, blockGroupStart.getD (vtG0 s1 + i) 0 < lit% nBlocks := by
       decide +kernel
     have hkg : ∀ i < 26, vtKg lm τ i < 34 := by
       intro i hi
       exact vt_kap_lt lm τ hlm hτ (by
-        have : ∀ i < 26, blockGroupStart.getD i 0 < 169 := by decide +kernel
+        have : ∀ i < 26, blockGroupStart.getD i 0 < lit% nBlocks := by decide +kernel
         exact this i hi)
     have hlt1 : vtG0 s0 + vtPi lm τ s0 r < 26 := by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hs0
@@ -397,10 +398,10 @@ theorem vtS_sort (hl : args.length = 16) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
       ∀ i < vtLen k - 1, σv (.n ((vtBoffData.getD k default).2.2.2 + 1 + i)) =
         σv (.n ((vtBoffData.getD k default).2.2.2 + i)) *
           σv (.n ((vtBoffData.getD k default).2.2.2 - 1)) := fun k hk ↦ (hbo k hk).2
-  have hP := vt_side_offsets hκ34 hG hB hsideT 0 0 0 10 60 (val% «verify_tables» "gi@1") 0 (by norm_num) (by norm_num)
+  have hP := vt_side_offsets hκ34 hG hB hsideT 0 0 0 10 lit% nSideBlocks (val% «verify_tables» "gi@1") 0 (by norm_num) (by norm_num)
     (fun r hr ↦ (fP r hr).1) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel)
-  have hC := vt_side_offsets hκ34 hG hB hsideT 120 20 10 6 49 (val% «verify_tables» "gi@11") 2 (by norm_num) (by norm_num)
+  have hC := vt_side_offsets hκ34 hG hB hsideT lit% countBlock0 20 10 6 lit% nCountBlocks (val% «verify_tables» "gi@11") 2 (by norm_num) (by norm_num)
     (fun r hr ↦ (fC r hr).1) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel)
   simp only [Nat.zero_add] at hP

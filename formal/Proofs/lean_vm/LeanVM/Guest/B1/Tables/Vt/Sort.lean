@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Tables.Vt.SortT
+import LeanVM.Guest.LitRef
 import LeanVM.Guest.B1.Tables.GroupCert
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.GuestConst
@@ -160,7 +161,7 @@ theorem vt_sideTab_getD : ∀ e < 26, sideTabList.getD e 0 = word (vtGroupSide e
 block's offset read from `group_base`, the others one step `g^(2^κ)` on: the ranks give every
 block its `stackOffsets` offset. -/
 theorem vt_side_cert {rd : Reader} {σ : Val} {n m G0 base v0 s : ℕ} (κs : List ℕ)
-    (hlen : κs.length = n) (st kg grp bv : ℕ → ℕ) (hn : base + n ≤ 169)
+    (hlen : κs.length = n) (st kg grp bv : ℕ → ℕ) (hn : base + n ≤ lit% nBlocks)
     (hfacts : ∀ r < m, VtRankFacts rd σ v0 s r)
     (hside : ∀ e < 26, LoadHolds rd (σ (.n (val% «verify_tables» "g_squares"))) (212 + e) (word (vtGroupSide e) 0))
     (hsideS : ∀ e < 26, vtGroupSide e = s → G0 ≤ e ∧ e < G0 + m) (hs : s < 3)
@@ -175,7 +176,7 @@ theorem vt_side_cert {rd : Reader} {σ : Val} {n m G0 base v0 s : ℕ} (κs : Li
     (hstep : ∀ x < n, st (grp x) < x →
       σ (.n (bv x)) = σ (.n (bv (x - 1))) * gen ^ 2 ^ kg (grp x)) :
     ∀ x < n, σ (.n (bv x)) = gen ^ (stackOffsets κs).1.getD x 0 := by
-  have hstn : ∀ j < m, base + st j < 169 := fun j hj => by
+  have hstn : ∀ j < m, base + st j < lit% nBlocks := fun j hj => by
     have := (hgrp' j hj (st j) le_rfl (hrun j hj)).1; omega
   -- the ranks' groups
   obtain ⟨e, he⟩ := tb_exists_fun_of_forall (n := m) (fun r hr => (hfacts r hr).1)
@@ -189,14 +190,14 @@ theorem vt_side_cert {rd : Reader} {σ : Val} {n m G0 base v0 s : ℕ} (κs : Li
   have hoe : ∀ r < m, G0 + o r = e r := fun r hr => by have := hes r hr; simp only [ho_def]; omega
   have ho : ∀ r < m, o r < m := fun r hr => by have := hes r hr; simp only [ho_def]; omega
   -- the keys, in the exponent
-  set keyN : ℕ → ℕ := fun j => kg j * rankStride + 169 - (base + st j) with hkeyN
-  have hkv : ∀ r < m, σ (.n (vtRv v0 r + 8)) * gen ^ 169 = gen ^ keyN (o r) := fun r hr => by
+  set keyN : ℕ → ℕ := fun j => kg j * rankStride + lit% nBlocks - (base + st j) with hkeyN
+  have hkv : ∀ r < m, σ (.n (vtRv v0 r + 8)) * gen ^ lit% nBlocks = gen ^ keyN (o r) := fun r hr => by
     obtain ⟨key, hk1, hk2⟩ := hkey (o r) (ho r hr)
     have h4 := (hfacts r hr).2.2.1
     rw [(he r hr).2, loadHolds_mul_gen_pow, Nat.add_zero, ← hoe r hr] at h4
     rw [loadHolds_unique h4 hk1]
     have hb := hstn (o r) (ho r hr)
-    rw [show (169 : ℕ) = (base + st (o r)) + (169 - (base + st (o r))) by omega, pow_add,
+    rw [show (lit% nBlocks : ℕ) = (base + st (o r)) + (lit% nBlocks - (base + st (o r))) by omega, pow_add,
       ← mul_assoc, hk2, ← pow_add, hkeyN]
     congr 1
     beta_reduce
@@ -266,8 +267,8 @@ def vtBk (b : ℕ) : ℕ := ((List.range 16).filter (fun k ↦ vtB0 k ≤ b)).le
 def vtBoffV (b : ℕ) : ℕ := (vtBoffData.getD (vtBk b) default).2.2.2 + (b - vtB0 (vtBk b))
 
 theorem vt_kap_lt (lm : ℕ) (τ : ℕ → ℕ) (hlm : lm ≤ 32) (hτ : ∀ t < 6, τ t < 33) {b : ℕ}
-    (hb : b < 169) : vtKap lm τ b < 34 := by
-  have hadj : ∀ b < 169, blockKappaAdj b = 0 ∨
+    (hb : b < lit% nBlocks) : vtKap lm τ b < 34 := by
+  have hadj : ∀ b < lit% nBlocks, blockKappaAdj b = 0 ∨
       (blockKappaAdj b ≤ 19 ∧ blockKappaSrc.getD b 0 = 0) := by decide +kernel
   have hle : ∀ i, ([0, lm] ++ vtTauList τ).getD i 0 ≤ 32 := by
     intro i
@@ -301,7 +302,7 @@ theorem vt_side_offsets {rd : Reader} {σ : Val} {lm : ℕ} {τ : ℕ → ℕ}
         σ (.n ((vtBoffData.getD k default).2.2.2 + i)) *
           σ (.n ((vtBoffData.getD k default).2.2.2 - 1)))
     (hsideT : ∀ e < 26, LoadHolds rd (σ (.n (val% «verify_tables» "g_squares"))) (212 + e) (word (vtGroupSide e) 0)) :
-    ∀ (base G0 kOff m n v0 s : ℕ), base + n ≤ 169 → s < 3 →
+    ∀ (base G0 kOff m n v0 s : ℕ), base + n ≤ lit% nBlocks → s < 3 →
     (∀ r < m, VtRankFacts rd σ v0 s r) →
     (∀ e < 26, vtGroupSide e = s → G0 ≤ e ∧ e < G0 + m) →
     (∀ j < m, kOff + j < 16 ∧ vtGi (kOff + j) = G0 + j ∧
@@ -377,17 +378,17 @@ theorem vt_sort {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd σ) {l
     {τ : ℕ → ℕ} (hlm : lm ≤ 32) (hτ : ∀ t < 6, τ t < 33)
     (hkb : ∀ i < 8, σ (.n ((val% «verify_tables» "kb[0]") + i)) = gen ^ ([0, lm] ++ vtTauList τ).getD i 0)
     (hE : ExpTablesAt rd (σ (.n (val% «verify_tables» "g_squares")))) :
-    (∀ x < 60, σ (.n (vtBoffV x)) =
-      gen ^ (stackOffsets ((List.range 60).map (vtKap lm τ))).1.getD x 0) ∧
-    (∀ x < 49, σ (.n (vtBoffV (120 + x))) =
-      gen ^ (stackOffsets ((List.range 49).map fun c ↦ vtKap lm τ (120 + c))).1.getD x 0) := by
+    (∀ x < lit% nSideBlocks, σ (.n (vtBoffV x)) =
+      gen ^ (stackOffsets ((List.range lit% nSideBlocks).map (vtKap lm τ))).1.getD x 0) ∧
+    (∀ x < lit% nCountBlocks, σ (.n (vtBoffV (lit% countBlock0 + x))) =
+      gen ^ (stackOffsets ((List.range lit% nCountBlocks).map fun c ↦ vtKap lm τ (lit% countBlock0 + c))).1.getD x 0) := by
   obtain ⟨hsq, hrk, hsd, -⟩ := hE
   have hsrc : ∀ k < 16, blockKappaSrc.getD (vtB0 k) 0 < 8 := by decide +kernel
   have hkx : ∀ k < 16, σ (.n (vtKv k)) * gen ^ vtAdj k = gen ^ vtKap lm τ (vtB0 k) := by
     intro k hk
     rw [vtKv, hkb _ (hsrc k hk), ← pow_add, vtKap, vtAdj]
   have hκ34 : ∀ k < 16, vtKap lm τ (vtB0 k) < 34 := fun k hk =>
-    vt_kap_lt lm τ hlm hτ (by have : ∀ k < 16, vtB0 k < 169 := by decide +kernel
+    vt_kap_lt lm τ hlm hτ (by have : ∀ k < 16, vtB0 k < lit% nBlocks := by decide +kernel
                               exact this k hk)
   -- the groups' keys and sizes
   have hG : ∀ k < 16, (∃ key, LoadHolds rd (σ (.n (val% «verify_tables» "group_key"))) (vtGi k) key ∧
@@ -437,14 +438,14 @@ theorem vt_sort {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd σ) {l
       exact this
   -- one side, from its group and block layout (all checked by evaluation)
   have side := vt_side_offsets hκ34 hG hB hsideT
-  have hP := side 0 0 0 10 60 vtPushV0 0 (by norm_num) (by norm_num) (fun r hr => by
+  have hP := side 0 0 0 10 lit% nSideBlocks vtPushV0 0 (by norm_num) (by norm_num) (fun r hr => by
       rcases Nat.eq_zero_or_pos r with rfl | hr0
       · obtain ⟨k, hs⟩ := h.sliceAt vtPushP0 _ vtPush0_check
         exact vt_rank0 hμ Lm hrd hs
       · obtain ⟨k, hs⟩ := h.sliceAt _ _ (vtPush_check r hr hr0)
         exact vt_rank hμ Lm hrd hr0 hs)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-  have hC := side 120 20 10 6 49 vtCountV0 2 (by norm_num) (by norm_num) (fun r hr => by
+  have hC := side lit% countBlock0 20 10 6 lit% nCountBlocks vtCountV0 2 (by norm_num) (by norm_num) (fun r hr => by
       rcases Nat.eq_zero_or_pos r with rfl | hr0
       · obtain ⟨k, hs⟩ := h.sliceAt vtCountP0 _ vtCount0_check
         exact vt_rank0 hμ Lm hrd hs

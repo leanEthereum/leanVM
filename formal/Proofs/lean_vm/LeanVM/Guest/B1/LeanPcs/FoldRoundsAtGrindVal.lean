@@ -33,6 +33,7 @@ open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (dsObserve dsPowNonce challengeOf)
 open LeanVM.Guest.B1.VerifySub (ptr)
 open LeanVM.Guest.B1.Whir (osParams)
+open LeanVM.Core.Value.Keccak (cellsOfState)
 
 @[expose] public section
 

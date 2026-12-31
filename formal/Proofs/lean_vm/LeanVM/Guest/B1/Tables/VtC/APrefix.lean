@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Tables.VtC.AOracle
 public import LeanVM.Guest.B1.Tables.VtC.Agree
 public import LeanVM.Guest.B1.Tables.VtC.Hon
 public import LeanVM.Guest.Memory.LowDef
+import LeanVM.Guest.LitRef
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
@@ -220,7 +221,7 @@ variable (H : VtHonest) (B : VtBases)
 
 /-- **What the prefix reads**: the caller's buffers and the own buffers but the round records. -/
 noncomputable def linP (fs : FnId → ℕ) (S₀ : KeccakState) (fp : ℕ) : Main.Layout :=
-  H.linLAt B S₀ ++ (bufL (fp + fs fn_idx% «verify_tables») H.sizes (H.ownW B (fun _ ↦ 0))).eraseIdx 127
+  H.linLAt B S₀ ++ (bufL (fp + fs fn_idx% «verify_tables») H.sizes (H.ownW B (fun _ ↦ 0))).eraseIdx lit% vtOwnZ
 
 /-- **The prefix's valuation at frame pointer `fp`**, on some memory holding what it reads. -/
 noncomputable def σS (cert : FnId → V → ℕ) (fs : FnId → ℕ) (κ : ℕ) (S₀ : KeccakState) (fp : ℕ) : Val := by
