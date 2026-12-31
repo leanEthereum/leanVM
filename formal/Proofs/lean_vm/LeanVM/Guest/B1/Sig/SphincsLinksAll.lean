@@ -97,7 +97,7 @@ theorem segsC_bwd {ρ : X → E} {Kf : ℕ → ℕ} {rest : List Stmt} {next : P
 private theorem sph_piece {i : ℕ} (hi : i < sphN) : sphPiece i = true := by
   interval_cases i
   exacts [sph_piece_0, sph_piece_1, sph_piece_2, sph_piece_3, sph_piece_4, sph_piece_5, sph_piece_6,
-    sph_piece_7, sph_piece_8, sph_piece_9, sph_piece_10, sph_piece_11, sph_piece_12, sph_piece_13]
+    sph_piece_7, sph_piece_8, sph_piece_9, sph_piece_10, sph_piece_11]
 
 /-- The pieces, together. -/
 theorem sph_segs :
