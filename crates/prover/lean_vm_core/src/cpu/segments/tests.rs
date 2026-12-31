@@ -350,6 +350,31 @@ fn keccak_steps_are_the_serial_ones() {
     assert_eq!(divergence(&run), (None, (merges(), 0)), "fallen back");
 }
 
+/// A loop whose every iteration takes its extra path in a frame of its own past the shared g-power table: two of its
+/// heap writes put there the condition and the frame its `JUMP` back reads. Below `LOW` the segments own no cell and
+/// reach that frame through their overlays, so they merge; above `LOW` it lies past every segment's cells, so they give
+/// up. The run is the serial one either way.
+#[test]
+fn a_frame_past_the_g_power_table_is_serial() {
+    const FAR: usize = 1 << 20;
+    for (frame0, merged) in [(LOWER[0], merges()), (FRAME0, 0)] {
+        let iterations: Vec<_> = (0..ITERATIONS)
+            .map(|i| Iteration {
+                wptrs: [FAR + i * STRIDE + 5, FAR + i * STRIDE + 35, 2008 + 16 * i],
+                values: [1, g_pow(frame0 + i * STRIDE).0, 7],
+                extra: true,
+                ..benign(i)
+            })
+            .collect();
+        let mut run = plain(frame0, &iterations, false);
+        for (i, entry) in run.1[6].1.iter_mut().enumerate() {
+            entry[1] = address(FAR + i * STRIDE);
+        }
+        assert!(execute(&run, false).0.is_ok(), "frame0 {frame0}");
+        assert_eq!(divergence(&run), (None, (merges(), merged)), "frame0 {frame0}");
+    }
+}
+
 /// A segment sees its own cells as memory holds them when the loop dispatches, so a run whose prefix writes or links a
 /// later iteration's frame gives the serial result, for every frame a segment may start at. Writing a frame's argument
 /// cell makes the iteration before it conflict at its `MUL`; linking an own cell with a low cell carries the
