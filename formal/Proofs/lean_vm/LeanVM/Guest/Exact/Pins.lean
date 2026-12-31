@@ -142,7 +142,7 @@ def readsCell (u : V) : Atom → Bool
   | .keccak ins _ (.mk .even _) | .keccak ins _ (.mk .odd _) => ins.any fun v ↦ decide (v = u)
   | _ => false
 
-/-- An atom of `run` is a `KECCAK` in a layout of `16`-byte cells reading `u`, or reading a copy of `u` made in `run`. -/
+/-- An atom of `run` is a `KECCAK` in a layout of `16`-byte cells reading `u`, or a copy of `u` made in `run`. -/
 def keccakReads (run : List Atom) (u : V) : Bool :=
   run.any (readsCell u) ||
     run.any fun b ↦ match b with

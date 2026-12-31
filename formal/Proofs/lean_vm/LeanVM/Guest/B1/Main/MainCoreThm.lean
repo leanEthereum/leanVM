@@ -449,7 +449,8 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     simp only [MainIn.ownDa, h1, ↓reduceIte] at hown
     -- the `KECCAK`'s outputs, from the atoms but the stores
     have hK := hns _ hkec (by rw [mStores_eq]; simp [mStoresL])
-    simp only [Atom.Holds, mDaIns, List.map_cons, List.map_nil, v80, v81, v82, vlow, vtop, vone, vclose, vc0, vc1, vc2, vc3] at hK
+    simp only [Atom.Holds, mDaIns, List.map_cons, List.map_nil, v80, v81, v82, vlow, vtop, vone,
+      vclose, vc0, vc1, vc2, vc3] at hK
     have hd := (daKeccak_sound hK.2.2).2
     change _ = digestCells (keccak256 (daMsg (m.daR.getD 0 0) (m.daR.getD 1 0) (m.daR.getD 2 0) (m.daR.getD 3 0))) at hd
     simp only [digestCells, List.cons.injEq, and_true] at hd

@@ -507,8 +507,8 @@ theorem aggW_complete {rd : Reader} {m b0 : ℕ} (hm0 : 0 < m)
   have hlam : lamA cs = lamOf (aggAbs cs).perm := by
     rw [lamOf, ← Keccak.challengeOf_cells]
     rfl
-  refine (readsEven_iff _ _ _).mpr ⟨seedWords_even.1, seedWords_even.2, ?_, (s0 0 (by simp [cellsList])).1, cells_of_reads s0, r00,
-    a1, a2, a3, a4, a5, a6, a7, a8, rfl, rfl, hK0, fun _ => trivial, ?_, rmm, r0, b1, r1, b2, r2, b3, r3, b4,
+  refine (readsEven_iff _ _ _).mpr ⟨seedWords_even.1, seedWords_even.2, ?_, (s0 0 (by simp [cellsList])).1,
+    cells_of_reads s0, r00, a1, a2, a3, a4, a5, a6, a7, a8, rfl, rfl, hK0, fun _ => trivial, ?_, rmm, r0, b1, r1, b2, r2, b3, r3, b4,
     r4, b5, r5, b6, r6, b7, r7, b8, permFrom_of_reads sm hz ?_⟩
   · show gen ^ (9 * (m + 1)) = p9 (gen ^ m * gen)
     rw [p9_eq, ← pow_succ, ← pow_mul, Nat.mul_comm]
