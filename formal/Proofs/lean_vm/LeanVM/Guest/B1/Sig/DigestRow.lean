@@ -9,6 +9,8 @@ module
 
 public import LeanVM.Core.Value.KeccakLayout
 public import LeanVM.Core
+import LeanVM.Core.Value.Tower
+import Mathlib.Data.List.GetD
 
 /-!
 # A fresh even row
@@ -49,13 +51,17 @@ theorem evenRow_iff {w : KeccakWrite} {cells outs : List E} (hc : cells.length =
       · rw [List.getD_eq_getElem _ _ (by omega)]
         exact h _ (List.getElem_mem _)
       · exact limb_zero 2
+  have hs := stateOfCells_xor (S := zeroState) (odd := false) (blk := cells) hI
   have hin : ∀ input, keccakInput .even (cellsOf (cells ++ [0, 0, 0, 0])) = some input ↔
       (∀ c ∈ cells, c.limb 2 = 0) ∧ input = xorRate zeroState (cellsBytes cells) := fun input ↦ by
-    rw [show KeccakLayout.even = cellLayout false from rfl, keccakInput_cells, ht, stateOfCells_xor hI]
-    rfl
-  unfold KeccakHolds
-  simp only [hin]
-  exact ⟨fun ⟨_, ⟨h, rfl⟩, hw⟩ ↦ ⟨h, hw⟩, fun ⟨h, hw⟩ ↦ ⟨_, ⟨h, rfl⟩, hw⟩⟩
+    refine (keccakInput_cells (odd := false)).trans (and_congr ht ?_)
+    rw [hs, blockBytes, ite_eq_right Bool.false_ne_true]
+  generalize xorRate zeroState (cellsBytes cells) = input at hin ⊢
+  constructor
+  · rintro ⟨i, hi, hw⟩
+    obtain ⟨h, rfl⟩ := (hin i).mp hi
+    exact ⟨h, hw⟩
+  · exact fun ⟨h, hw⟩ ↦ ⟨input, (hin input).mpr ⟨h, rfl⟩, hw⟩
 
 end
 end LeanVM.Guest.B1.Sig

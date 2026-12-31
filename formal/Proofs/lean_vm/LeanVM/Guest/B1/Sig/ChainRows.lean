@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.ThRow
+import Mathlib.Tactic.Set
 
 /-!
 # A chain's rows
@@ -101,13 +102,13 @@ theorem wotsChain_iff {c0 tc : Tm X} {val st : ℕ → Tm X} {i d steps : ℕ} (
         (0 < k → (val k).eval ρ = valueWord (kWalk pre d k v0)) := by
       intro k
       induction k with
-      | zero => exact fun _ ↦ ⟨rfl, fun h ↦ absurd h (lt_irrefl _)⟩
+      | zero => exact fun _ ↦ ⟨rfl, fun h ↦ absurd h (Nat.lt_irrefl _)⟩
       | succ k ih =>
         intro hk
         have hw := (hmid k (by omega)).2
         rw [(ih (by omega)).1, ← kWalk_succ] at hw
         exact ⟨((eq_valueWord_iff (hlen _)).mp hw).2, fun _ ↦ hw⟩
-    refine ⟨?_, fun k h0 hk ↦ (walk k (by omega)).2 h0, by rw [h3, (walk n le_rfl).1, ← kWalk_succ]⟩
+    refine ⟨?_, fun k h0 hk ↦ (walk k (by omega)).2 h0, by rw [h3, (walk n (Nat.le_refl n)).1, ← kWalk_succ]⟩
     rcases Nat.eq_zero_or_pos n with rfl | h0
     · exact h2
     · exact (hmid 0 h0).1
@@ -117,10 +118,10 @@ theorem wotsChain_iff {c0 tc : Tm X} {val st : ℕ → Tm X} {i d steps : ℕ} (
       rcases Nat.eq_zero_or_pos k with rfl | hk0
       · exact ⟨h0, rfl⟩
       · exact (eq_valueWord_iff (hlen _)).mp (hw k hk0 (by omega))
-    refine ⟨fun k hk ↦ (mid k hk).mpr ⟨(hval k hk.le).1, ?_⟩, (hval n le_rfl).1, ?_⟩
-    · rw [(hval k hk.le).2, ← kWalk_succ]
+    refine ⟨fun k hk ↦ (mid k hk).mpr ⟨(hval k (Nat.le_of_lt hk)).1, ?_⟩, (hval n (Nat.le_refl n)).1, ?_⟩
+    · rw [(hval k (Nat.le_of_lt hk)).2, ← kWalk_succ]
       exact hw _ (by omega) (by omega)
-    · rw [he, (hval n le_rfl).2, kWalk_succ]
+    · rw [he, (hval n (Nat.le_refl n)).2, kWalk_succ]
 
 end
 end LeanVM.Guest.B1.Sig
