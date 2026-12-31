@@ -9,7 +9,6 @@ module
 public import LeanVM.Facts.MerkleLeaf
 public import LeanVM.Guest.B1.Opening.QueriesT
 public import LeanVM.Guest.B1.Common.Atoms
-import LeanVM.Core.Value.Tower
 import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.Value.KeccakChain
 import VCVio.EvalDist.ProbabilityNotation
@@ -138,55 +137,6 @@ theorem chain_digest {cs : List E} {len B : ℕ} {L H : ℕ → E} {fl : ℕ →
     rw [← absorbChunks_take, show B - 1 + 1 = len / rate + 1 by rw [hB]; omega, padCells_bytes cs len hlen hz,
       keccak256_eq_absorbChunks, List.length_take, length_cellsBytes, Nat.min_eq_left hlen]
   rw [hW.first (.inl hwr), hW.second (.inl hwr), hdig]
-
-/-- **A chain's message cells have zero top limbs**: each block's `KECCAK` asks a zero top limb of the words it reads,
-the state's plus the message's, and a shared cell is the sum of two halves, each a word of eight bytes. -/
-theorem chain_tops {P : List E} {B : ℕ} {L H : ℕ → E} {fl : ℕ → KeccakFlags} {is os : ℕ → List E}
-    (hr : ∀ k < B, (fl k).read = cellLayout (Keccak.inLayout k))
-    (hw : ∀ k, k + 1 < B → (fl k).write = .state (cellOutLayout (Keccak.inLayout (k + 1))))
-    (hK : ∀ k < B, KeccakHolds (fl k) (is k) (os k))
-    (hs : ∀ j, 2 * j + 1 < B → L j + y * H j = P.getD (17 * j + 8) 0)
-    (hi : ∀ k < B, ∀ c : Fin 13, cellsOf (is k) c =
-      (if k = 0 then 0 else (os (k - 1)).getD c 0) + if c.val < 9 then chainWord P L H B k c else 0)
-    {i : ℕ} (hiB : 2 * i < 17 * B) : (P.getD i 0).limb 2 = 0 := by
-  -- The state's word before a block has zero limbs where the block's word must.
-  have hprev : ∀ k < B, ∀ c : Fin 13, ∃ S : KeccakState,
-      (if k = 0 then 0 else (os (k - 1)).getD c 0) = cellsOfState S (Keccak.inLayout k) c := by
-    intro k hk c
-    split
-    · subst_vars
-      exact ⟨zeroState, (Value.Keccak.cellsOfState_zero _ c).symm⟩
-    · refine ⟨_, ((hK (k - 1) (by omega)).out_plain (hr _ (by omega))).cell_all ?_ c⟩
-      rw [hw _ (by omega), show k - 1 + 1 = k by omega]
-  have hread : ∀ k < B, (∀ c < 9, (chainWord P L H B k c).limb 2 = 0) ∧
-      (k % 2 = 1 → (chainWord P L H B k 0).limb 1 = 0) := by
-    intro k hk
-    obtain ⟨ht, hl⟩ := ((keccakHolds_cells (hr k hk)).mp (hK k hk)).1
-    refine ⟨fun c hc ↦ ?_, fun ho ↦ ?_⟩
-    · have := ht ⟨c, by omega⟩
-      obtain ⟨S, hS⟩ := hprev k hk ⟨c, by omega⟩
-      rw [hi k hk, hS, ite_eq_left hc, limb_add] at this
-      rwa [show (cellsOfState S (Keccak.inLayout k) ⟨c, by omega⟩).limb 2 = 0 from rfl, zero_add] at this
-    · have hin : Keccak.inLayout k = true := by simp [Keccak.inLayout, ho]
-      obtain ⟨S, hS⟩ := hprev k hk 0
-      rw [hin] at hl hS
-      rw [show Value.Keccak.halfCell true = 0 from rfl, hi k hk, hS, ite_eq_left (by decide), limb_add] at hl
-      rwa [show (cellsOfState S true 0).limb 1 = 0 from rfl, zero_add] at hl
-  obtain ⟨j, r, hr17, rfl⟩ : ∃ j r, r < 17 ∧ i = 17 * j + r := ⟨i / 17, i % 17, by omega, by omega⟩
-  rcases (by omega : r < 8 ∨ r = 8 ∨ 8 < r) with h8 | rfl | h8
-  · have := (hread (2 * j) (by omega)).1 r (by omega)
-    rwa [chainWord, ite_eq_right (by omega), ite_eq_right (by omega), show 17 * (2 * j) / 2 = 17 * j by omega] at this
-  · by_cases hB : 2 * j + 1 < B
-    · have hLo := (hread (2 * j) (by omega)).1 8 (by omega)
-      have hHi := (hread (2 * j + 1) hB).2 (by omega)
-      rw [chainWord, ite_eq_right (by omega), ite_eq_left (by omega), show 2 * j / 2 = j by omega] at hLo
-      rw [chainWord, ite_eq_left (by omega), show (2 * j + 1) / 2 = j by omega] at hHi
-      rw [← hs j hB, limb_add, hLo, zero_add, mul_comm, eq_ofLimbs (H j), ofLimbs_mul_y, ofLimbs_limb2, hHi]
-    · have := (hread (2 * j) (by omega)).1 8 (by omega)
-      rwa [chainWord, ite_eq_right (by omega), ite_eq_right (by omega), show 17 * (2 * j) / 2 = 17 * j by omega] at this
-  · have := (hread (2 * j + 1) (by omega)).1 (r - 8) (by omega)
-    rwa [chainWord, ite_eq_right (by omega), ite_eq_right (by omega),
-      show 17 * (2 * j + 1) / 2 + (r - 8) = 17 * j + r by omega] at this
 
 theorem cellsOf_block (f g : ℕ → V) (c : Fin 13) :
     cellsOf ((((List.range 9).map f) ++ ((List.range 4).map g)).map σ) c =
@@ -425,7 +375,8 @@ theorem oqLeaf_tops {s : Oq} (hs : s.RowShape) {pk : ℕ → ℕ} {h pr kL : ℕ
     (fun j hj ↦ by
       rw [halves_sum hH (by omega), getD_padCells_leaf hL cs hcl _ (by omega), ite_eq_left (by omega),
         hpk _ (by omega)])
-    (fun k hk c ↦ oqIns_eq hs hA hpad hz hcl hpk hk c) (i := m) (by omega)
+    (S0 := zeroState) (fun k hk c ↦ by rw [oqIns_eq hs hA hpad hz hcl hpk hk c, Value.Keccak.cellsOfState_zero])
+    (i := m) (by omega)
   rwa [getD_padCells_leaf hL cs hcl _ (by omega), ite_eq_left hm, ← hpk m hm] at key
 
 /-! ## Atoms and the padding run -/

@@ -86,10 +86,6 @@ blocks. -/
 def leafMsg (m B : ℕ) (σ : Val) : List E :=
   (List.range m).map (fun j ↦ σ (.n (2 + j))) ++ leafPad (17 * B / 2 - m - 2)
 
-/-- A leaf's splits are atoms. -/
-theorem halvesT_atoms (n : ℕ) (pk : ℕ → ℕ) (h : ℕ) : AllAtoms (halvesT n pk h) :=
-  allAtoms_map_flatten fun _ _ ↦ by unfold halfT; lf_atoms
-
 /-- A leaf's hash is atoms. -/
 theorem leafHashT_atoms (m B pr kL : ℕ) : AllAtoms (leafHashT m B pr kL) := by
   unfold leafHashT
