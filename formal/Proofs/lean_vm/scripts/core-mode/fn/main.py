@@ -136,9 +136,9 @@ def count_parts(g, OPS):
 # ---- its deployed words and instructions (`scripts/count/deployed.py`, `B1.Main.mainWords`, `Budget.mainInstrs`)
 
 def tail_words(W, stable):
-    """`Deployed.tailN` of `stable`: the words the back end's skipped call reserves, its header, parameters and
-    self cell."""
-    return 2 + len(W.g.fns[W.g.by[W.L(stable)]]['params']) + 1
+    """`Deployed.tailN` of `stable`: the words the back end's skipped call reserves, its header, own pointer and
+    parameters."""
+    return 3 + len(W.g.fns[W.g.by[W.L(stable)]]['params'])
 
 
 def deployed_value(W, name):
