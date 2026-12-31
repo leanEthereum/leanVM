@@ -39,8 +39,8 @@ def execOtherM : ℕ :=
   3 * (kmul + readM + opt) + eMul + eEq + 3 * (field + word + case) + kmul + ctor 2 + case +
     nextM + ctor 1 + 2 * field
 
-/-- `KECCAK`: its cells, its input, Keccak-f, its output's cells; a cap. -/
-def execKeccakM : ℕ := 2790000
+/-- `KECCAK`: its words read and packed, Keccak-f, the words written checked; a cap. -/
+def execKeccakM : ℕ := 2370000
 
 /-- `execD d kc κ mem r i`. -/
 def execM : ℕ := call 6 + case + fields 8 + max execOtherM execKeccakM + body
@@ -79,7 +79,7 @@ def candBaseM : ℕ :=
     call 9 + (natCase + regEqM + case + ctor 1 + body) + opt + ctor 3 + ctor 1 + ctor 2 + body
 
 /-- The models at `A = 3`: a step `2^21.4`, Keccak-f `2^20.9` of it. -/
-theorem runner_eq : stepM = 2791398 ∧ runStepM = 2791981 ∧ memPerM = 1671 ∧ codePerM = 1266 ∧
+theorem runner_eq : stepM = 2371398 ∧ runStepM = 2371981 ∧ memPerM = 1671 ∧ codePerM = 1266 ∧
     candBaseM = 666479 := by
   refine ⟨rfl, rfl, rfl, rfl, rfl⟩
 
