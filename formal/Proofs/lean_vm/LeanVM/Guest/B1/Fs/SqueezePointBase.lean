@@ -48,16 +48,8 @@ def runCap (ys : List E) : List E := [ys.getD 8 0, ys.getD 9 0, ys.getD 10 0, ys
 theorem keccakWrites_fs (O : KeccakState) (y0 y1 y2 y3 y4 y5 y6 y7 y8 y9 y10 y11 y12 : E) :
     KeccakWrites fsFlags O [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12] ↔
       [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12] = cellsList O := by
-  change (∀ c : Fin 13, c.val < 13 → _ = cellsOfState O false c) ↔ _
-  constructor
-  · intro h
-    simp only [cellsList, List.cons.injEq, and_true]
-    exact ⟨h 0 (by decide), h 1 (by decide), h 2 (by decide), h 3 (by decide), h 4 (by decide),
-      h 5 (by decide), h 6 (by decide), h 7 (by decide), h 8 (by decide), h 9 (by decide),
-      h 10 (by decide), h 11 (by decide), h 12 (by decide)⟩
-  · intro h c _
-    rw [h]
-    fin_cases c <;> rfl
+  rw [keccakWrites_even rfl]
+  simp only [cellsList, List.cons.injEq, and_true]
 
 /-- **The words a Fiat-Shamir permutation writes**, named by thirteen existentials, are its state's
 cells. -/
