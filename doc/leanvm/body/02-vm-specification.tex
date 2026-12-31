@@ -86,7 +86,7 @@ Instruction & Operands & Semantics\\
 
 \emph{Bytes.} Byte $j$ of a lane is its bits $8j$ to $8j+7$, and byte $j$ of a limb its coefficients of $x^{8j}$ to $x^{8j+7}$. A state is $200$ bytes, lane $0$ first. A word is $24$ bytes, limb $c_0$ first. It \emph{holds $n$ bytes} when its bytes after the first $n$ are zero.
 
-\emph{Input.} \texttt{KECCAK} reads the thirteen words that the references below name. The input state is their bytes, laid end to end. The \emph{input layout} gives the number of bytes that each word holds:
+\emph{Input.} \texttt{KECCAK} reads the thirteen words that the references below name. The input state is the bytes that they hold, laid end to end. The \emph{input layout} gives the number of bytes that each word holds:
 \begin{center}
 \begin{tabular}{@{}l*{13}{c}@{}}
 \hline
