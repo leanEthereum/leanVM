@@ -170,7 +170,7 @@ theorem tailCells_add_last {cs cs' : List E} {j : ℕ} {odd : Bool} {b : E} (pad
     split
     · rw [add_assoc (cs.getD i 0)]
     · rw [add_zero]
-  · rw [ite_neg' hij, ite_neg' hij, ite_neg' (by omega), ite_neg' (by omega)]
+  · simp only [hij, show ¬ i = tailOff odd + j by omega, ↓reduceIte]
 
 /-- The cells after the pairs hold the message after the pairs' bytes. -/
 theorem cellsBytes_drop_pairs {cells : List E} {data : Bytes} {p : ℕ}
