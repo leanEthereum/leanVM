@@ -293,7 +293,9 @@ pub(super) fn lean_sphincs_hints_at(
         signed = tree_fold(seed, &key, wots_pk(seed, &key, &ends), path);
         streams.push((x, key_stream(&ends), path));
     }
-    let counters = layers.iter().map(|layer_sig| low_limb(&layer_sig.counter().to_be_bytes()));
+    let counters = layers
+        .iter()
+        .map(|layer_sig| low_limb(&layer_sig.counter().to_be_bytes()));
     let mut hints: SubHints = vec![
         ("sp_claim", lean_sphincs_claim_hint(&(*pk, *message))),
         ("sp_rand", randomizer_cells(r).to_vec()),

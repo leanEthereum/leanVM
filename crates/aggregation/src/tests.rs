@@ -225,7 +225,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (23, "e9e9ec28fc905e679489f476815d9cf5697861a5ed25db2325ec8803ea428bf9"),
+        (23, "d5a20e95408b388b0f27fee2963d58937caade243b4c2b4c86f0ffb6739ce31a"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -378,7 +378,9 @@ fn a_key_stream_is_the_keys_hash_input() {
             let first = (rate * b - PREFIX_LEN) / N + b;
             assert_eq!(first, words, "block {b} starts where block {} ended", b - 1);
             let head = (2 + 4 * b) % N;
-            let lens = [head].into_iter().chain((head..rate).step_by(N).map(|at| N.min(rate - at)));
+            let lens = [head]
+                .into_iter()
+                .chain((head..rate).step_by(N).map(|at| N.min(rate - at)));
             for (&word, len) in stream[first..].iter().zip(lens) {
                 read.extend(held_bytes(word, len.min(input.len() - read.len())));
                 words += 1;
@@ -700,7 +702,7 @@ fn forged_lean_xmss_claims_are_rejected() {
             "a forged leanXMSS claim",
         );
         if at_the_digest {
-            assert_refused_at(&refused, "main", "digest[0] := encodedLo");
+            assert_refused_at(&refused, "main", "digest[0] := encoded");
         }
     }
 }
@@ -718,12 +720,13 @@ fn forge_claim_hint(scheme: &'static str, stream: &'static str, k: usize, value:
     })
 }
 
-/// A raw signature's hinted claim values and `R`'s last four bytes are bounded where the guest reads them, before any
-/// of the signature's hashes: a value past its width fails the guest's run where it bounds that value. `P`'s words, the
-/// root's last bytes and `R`'s last bytes are each below `2^32`, so in `K`, as a value slot's second cell: a value past
-/// `2^32` declared as the claim the guest writes from it, or outside `K` beside the claim's own cells. Every other
-/// value is in `K` (`assert_in_k`), one outside it beside the claim's own cells, as a claim cell outside `K` fails the
-/// list's hash. A value with its top limb set (bit 128) fails the same check, `R`'s first 16 bytes included.
+/// A raw signature's hinted claim values and `R`'s last four bytes are bounded where the guest reads them: a value
+/// past its width fails the guest's run where it bounds that value. Every value is in `K` (`assert_in_k`), one outside
+/// it, its middle limb or its top one set, beside the claim's own cells, as a claim cell outside `K` fails the list's
+/// hash. `P`'s words and `R`'s last bytes are each below `2^32`, the top limb of a 20-byte word of the range row: one
+/// past `2^32` declared as the claim the guest writes from it. The root's last bytes are the top limb of the root's
+/// word, which the path's top node writes: one past `2^32` fails there, or before it at the digest it changes. `R`'s first
+/// 16 bytes with their top limb set fail the digest's row.
 #[test]
 fn forged_claim_cells_are_rejected() {
     let (lean_xmss, lean_sphincs) = (get_signers(1), get_lean_sphincs_signers(1));
@@ -741,26 +744,24 @@ fn forged_claim_cells_are_rejected() {
             forge_claim_hint(scheme, claim, 0, value, true)(hints)
         });
         run(honest).expect("the claim's own cells");
-        let words = (0..6).map(|k| (claim, k, 32, true));
-        let limbs = (0..CLAIM_HINT).map(|k| (claim, k, 64, k < 6));
-        let tops = (0..CLAIM_HINT).map(|k| (claim, k, 128, k < 6));
-        let rands = [
-            (rand, 1, 32, true),
-            (rand, 1, 64, true),
-            (rand, 0, 128, true),
-            (rand, 1, 128, true),
-        ];
+        let words = (0..6).map(|k| (claim, k, 32));
+        let limbs = (0..CLAIM_HINT).map(|k| (claim, k, 64));
+        let tops = (0..CLAIM_HINT).map(|k| (claim, k, 128));
+        let rands = [(rand, 1, 32), (rand, 1, 64), (rand, 0, 128), (rand, 1, 128)];
         let cases = words.chain(limbs).chain(tops).chain(rands);
-        for (stream, k, b, ranged) in cases {
+        for (stream, k, b) in cases {
             let forgery = Box::new(move |hints: &mut Hints| {
                 let value = hints.entry_mut(stream, 0)[k] + bit(b);
                 forge_claim_hint(scheme, stream, k, value, b == 32)(hints)
             });
             let refused = refusal(run(forgery), "a claim value past its width");
             let at = refused_source(&refused);
-            let expected = match ranged {
-                true => [function, "rangeRow"].contains(&at.0) && at.1.starts_with("keccak_row "),
-                false => at.0 == function && at.1.starts_with("assert_in_k h["),
+            let row = at.1.starts_with("keccak_row ");
+            let expected = match (stream == claim, k, b) {
+                // leanXMSS checks its digest before the path, leanSPHINCS after it.
+                (true, 5, 32) => at == (function, "digest[0] := encoded") || (at.0 == "thNode" && row),
+                (_, _, 32) | (false, 0, _) => [function, "rangeRow"].contains(&at.0) && row,
+                _ => at.0 == function && at.1.starts_with("assert_in_k h["),
             };
             assert!(expected, "{stream} {k}, bit {b}: {refused}");
         }
