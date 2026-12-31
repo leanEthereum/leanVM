@@ -116,7 +116,10 @@ fn fingerprints(
     let w = |n: usize| weights.get(..n).unwrap_or(weights);
     [
         dot(w(3), &[SEP_STATE, pc, ONE]),
-        dot(w(6), &[SEP_MEM, *input_index, input_count, input[0], input[1], input[2]]),
+        dot(
+            w(6),
+            &[SEP_MEM, *input_index, input_count, input[0], input[1], input[2]],
+        ),
         dot(
             w(6),
             &[SEP_MEM, *memory_index, memory_count, memory[0], memory[1], memory[2]],

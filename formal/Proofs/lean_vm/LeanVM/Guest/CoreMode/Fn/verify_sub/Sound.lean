@@ -323,7 +323,7 @@ theorem vsExp_inst {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
     · cases hcx
   | .subR q rq, h => by
     simp only [CoreMode.vsExp, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, Option.any_eq_true] at h
-    obtain ⟨⟨hn, rfl⟩, t, hq, ht208⟩ := h
+    obtain ⟨⟨hn, rfl⟩, t, hq, hroomq⟩ := h
     have hf' : f = fn_idx% «verify_sub» := by rw [← Program.id_of_find? hf, hn]
     subst hf'
     obtain rfl : fn = fn% «verify_sub» := Option.some.inj (hf.symm.trans B1.VerifySub.find_vs)
@@ -332,7 +332,7 @@ theorem vsExp_inst {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
     have hall : ∀ a ∈ Res.topAtoms (fn% «verify_sub»).body, a.Holds r.img.read σ :=
       fun a ha ↦ hh _ (topAtoms_on_path hw ha)
     obtain ⟨E, hP, -, gK, hC, hroom⟩ := vs_exps hr hI ht hall
-    exact vsRoom_sub hP hC hroom hq ht208
+    exact vsRoom_sub hP hC hroom hq hroomq
   | .nz _, h | .subP _ _, h => by simp [CoreMode.vsExp] at h
 
 end
