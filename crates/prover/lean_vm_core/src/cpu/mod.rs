@@ -637,8 +637,41 @@ mod tests {
         assert!(!refused(&program, exec, blocks, pi), "the rows verify");
     }
 
-    /// A proof of a run whose written word is not the output's, here one bit of it flipped in memory, is refused, in
-    /// every output layout.
+    /// Whether a run of `program` with bit `bit` of cell `cell` flipped in memory is refused.
+    fn flip_refused(program: &Program, pi: [F192; 2], cell: usize, bit: usize) -> bool {
+        let (mut exec, blocks) = run(program, pi);
+        exec.unconstrained_reads.clear();
+        let mut limbs = [0; 3];
+        limbs[bit / 64] = 1 << (bit % 64);
+        exec.mem.cell_mut(cell).word += F192::from_limbs(limbs);
+        refused(program, exec, blocks, pi)
+    }
+
+    /// A proof of a run that reads a word holding a byte past those its input layout gives it, the first or the last of
+    /// them, is refused: each word of each input layout.
+    #[test]
+    fn a_byte_past_a_read_word_is_refused_in_every_input_layout() {
+        let pi = [w(7), w(11)];
+        // Row `r` reads the unwritten, zero cells at `20 r + 20`.
+        let row = |r| keccak(run_of(20 * r + 20), 20 * r + 29, 20 * r + 35, r as usize, 9);
+        let program = padded_program((0..KECCAK_INPUT_LAYOUTS.len() as u32).map(row).collect(), 64, 200);
+        let (mut exec, blocks) = run(&program, pi);
+        exec.unconstrained_reads.clear();
+        assert!(!refused(&program, exec, blocks, pi), "the rows verify");
+        for (r, sizes) in KECCAK_INPUT_LAYOUTS.iter().enumerate() {
+            for (c, &size) in sizes.iter().enumerate() {
+                for byte in [size, 23] {
+                    assert!(
+                        flip_refused(&program, pi, 20 * r + 20 + c, 8 * byte),
+                        "input layout {r}: byte {byte} of word {c} is free"
+                    );
+                }
+            }
+        }
+    }
+
+    /// A proof of a run whose written word is not the output's, here one bit of it flipped in memory, is refused: in the
+    /// first and last byte that each word of each output layout holds, in the next byte and in the word's last.
     #[test]
     fn a_flipped_written_bit_is_refused_in_every_output_layout() {
         let pi = [w(7), w(11)];
@@ -651,15 +684,13 @@ mod tests {
         let (exec, blocks) = run(&program, pi);
         assert!(!refused(&program, exec, blocks, pi), "the rows verify");
         for (r, sizes) in KECCAK_OUTPUT_LAYOUTS.into_iter().enumerate() {
-            // A bit of the last word written, and one past the bytes it holds, in its top limb.
-            let cell = 20 * r + 20 + sizes.len() - 1;
-            for flip in [F192::new(1 << 5, 0, 0), F192::new(0, 0, 1 << 63)] {
-                let (mut exec, blocks) = run(&program, pi);
-                exec.mem.cell_mut(cell).word += flip;
-                assert!(
-                    refused(&program, exec, blocks, pi),
-                    "output layout {r}: a written bit is free"
-                );
+            for (k, &size) in sizes.iter().enumerate() {
+                for byte in [0, size.saturating_sub(1), size, 23] {
+                    assert!(
+                        flip_refused(&program, pi, 20 * r + 20 + k, 8 * byte),
+                        "output layout {r}: byte {byte} of word {k} is free"
+                    );
+                }
             }
         }
     }

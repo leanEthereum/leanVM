@@ -249,8 +249,8 @@ struct Case {
     flags: KeccakFlags,
     /// The thirteen words read.
     cells: Vec<Word>,
-    /// The words from `out` after the row, `None` for one it does not write.
-    out: [Option<Word>; 13],
+    /// The words written.
+    out: Vec<Word>,
 }
 
 /// A random row of `fl` from the row model.
@@ -258,17 +258,10 @@ fn case(rng: &mut Rng, fl: KeccakFlags) -> Case {
     let a: [u64; 25] = std::array::from_fn(|_| rng.next());
     let mut h = a;
     keccak256::keccak_f(&mut h);
-    let mut out = [None; 13];
-    for (k, word) in words(&output_sizes(fl.output), &state_bytes(&h))
-        .into_iter()
-        .enumerate()
-    {
-        out[k] = Some(word);
-    }
     Case {
         flags: fl,
         cells: words(&input_sizes(fl.input), &state_bytes(&a)),
-        out,
+        out: words(&output_sizes(fl.output), &state_bytes(&h)),
     }
 }
 
@@ -289,9 +282,7 @@ fn model_program(cases: &[Case]) -> Program {
     };
     for (i, c) in cases.iter().enumerate() {
         let b = base(i);
-        let read = c.cells.iter().map(|&v| Some(v));
-        let cells = read.chain(c.out.iter().copied()).enumerate();
-        prog.extend(cells.filter_map(|(k, v)| Some(set(b + k as u32, v?))));
+        prog.extend((b..).zip(c.cells.iter().chain(&c.out)).map(|(o, &word)| set(o, word)));
     }
     for (i, c) in cases.iter().enumerate() {
         let b = base(i);

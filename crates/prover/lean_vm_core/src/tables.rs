@@ -516,6 +516,7 @@ const _: () = {
     assert!(set::N == TABLE_WIDTHS[OP_SET] && deref::N == TABLE_WIDTHS[OP_DEREF] && jump::N == TABLE_WIDTHS[OP_JUMP]);
     assert!(keccakt::N == TABLE_WIDTHS[verifier::layout::OP_KECCAK]);
 };
+
 impl Table for KeccakTable {
     fn n_committed_columns(&self) -> usize {
         keccakt::N

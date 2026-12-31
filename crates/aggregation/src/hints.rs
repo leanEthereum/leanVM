@@ -120,8 +120,8 @@ fn tree_word(v: u64) -> F192 {
 
 /// A key's stream as the guest holds it, the values of the input `P | ADRSc | values`: a value one word
 /// ([`bytes_word`]), but a value a block boundary of the input falls inside two words, its bytes in the earlier block
-/// then the rest. Block 0 reads the first five words after the address, each later block its words in the `packed`
-/// layout of its first word's bytes (`stream_hash` in the guest).
+/// then the rest. Block 0 reads the first five words after the address, each later block its words in the
+/// input layout whose word 0 holds its first word's bytes (`stream_hash` in the guest).
 pub(super) fn key_stream(values: &[[u8; lx::N]]) -> Vec<F192> {
     let mut words = Vec::new();
     for (i, value) in values.iter().enumerate() {
@@ -135,7 +135,7 @@ pub(super) fn key_stream(values: &[[u8; lx::N]]) -> Vec<F192> {
     words
 }
 // Every value boundary is 2 modulo 4 and every block boundary 0, so a block never ends where a value does: the cuts
-// are the guest's `cut` writes, at 2, 6, 10, 14 or 18 bytes.
+// are `KECCAK`'s output layouts 10 to 14, after 2, 6, 10, 14 or 18 bytes.
 const _: () = assert!(PREFIX_LEN % 4 == 2 && lx::N.is_multiple_of(4) && keccak256::RATE.is_multiple_of(4));
 
 // The guest's `stream_hash` reads block 0 as five words of values: a stream has at least five.

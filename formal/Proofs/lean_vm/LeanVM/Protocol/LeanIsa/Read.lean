@@ -193,7 +193,7 @@ theorem column_inwCol (v : Fin lit% keccakRunWords) (x : Fin (2 ^ s.τ 5)) :
   simp [inwCol, inWords, inState_eq, slotWord_eq, h1, h2]
 
 /-- **A whole-slot input word is its slot**: cell `x` of a virtual column past the run words
-(`125 ≤ c`) is word `x` of its slot (`wholeSlot`) of the Keccak region. -/
+(`keccakIn ≤ c`) is word `x` of its slot (`wholeSlot`) of the Keccak region. -/
 theorem column_wholeSlot (c : Col) (h : IsVirtual c) (hrun : lit% keccakIn ≤ c.2.val)
     (x : Fin (2 ^ s.τ 5)) :
     ((leanIsaInstance prog s).column q c).values.get

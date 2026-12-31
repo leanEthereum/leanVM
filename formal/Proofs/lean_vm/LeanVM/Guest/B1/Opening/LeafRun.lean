@@ -145,14 +145,11 @@ def outOdd (f : KeccakFlags) : Bool := match f.output with
 /-- A `KECCAK` that writes its state: the first output layouts are the input layouts. -/
 def stateOut (f : KeccakFlags) : Bool := Nat.blt f.output.val (lit% keccakInputLayouts.length)
 
-/-- A `KECCAK` in layouts of `16`-byte cells, its output the state or the digest's two cells. -/
-def plainB (f : KeccakFlags) : Bool :=
-  (match f.input with
-    | 0 | 1 => true
-    | _ => false) &&
-  match f.output with
-    | 0 | 1 | 8 => true
-    | _ => false
+/-- Whether each word of a layout holds `16` bytes, or `8`. -/
+def cellSizes (sizes : List ℕ) : Bool := sizes.all fun n ↦ Nat.beq n 16 || Nat.beq n 8
+
+/-- A `KECCAK` in layouts of `16`-byte cells: it writes the state or the digest's two cells (`plainB_write`). -/
+def plainB (f : KeccakFlags) : Bool := cellSizes f.input.sizes && cellSizes f.output.sizes
 
 /-- An atom of a leaf run, the next free number `k`, the facts `ks` (`LeafFact`) and the ranges `ts` of values
 with a zero top limb. -/

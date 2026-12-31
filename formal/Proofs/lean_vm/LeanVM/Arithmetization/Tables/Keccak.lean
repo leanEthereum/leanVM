@@ -319,7 +319,8 @@ private theorem col_out {w : ℕ} (hw : w < lit% keccakOutputWords) : r.col w = 
   rw [KeccakRow.col, dite_eq_left hw]
   exact hv.1 ⟨w, hw⟩
 
-private theorem col_inw {v : ℕ} (h : v < lit% keccakRunWords) : r.col (lit% keccakOutputWords + v) = runWordK r.lanes r.fword v := by
+private theorem col_inw {v : ℕ} (h : v < lit% keccakRunWords) :
+    r.col (lit% keccakOutputWords + v) = runWordK r.lanes r.fword v := by
   rw [KeccakRow.col, dite_eq_right (by omega), dite_eq_left (by omega)]
   simp only [Nat.add_sub_cancel_left]
   exact hv.2 ⟨v, h⟩

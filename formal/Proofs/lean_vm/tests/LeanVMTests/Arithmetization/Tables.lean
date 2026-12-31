@@ -1262,7 +1262,7 @@ output words at `15, 16`. -/
 theorem keccak_bindings_of (O : Vector K 64) (mem : Array (Vector K 3)) (hs : mem.size = 32)
     (hc : ∀ c : Fin 13, E.ofLimbs (mem[c.val + 2]'(by rw [hs]; omega))[0]
       (mem[c.val + 2]'(by rw [hs]; omega))[1] (mem[c.val + 2]'(by rw [hs]; omega))[2] =
-        stateWord .even keccakRow.lanes c)
+        stateWord 0 keccakRow.lanes c)
     (hw : ∀ k : Fin 2, E.ofLimbs (mem[k.val + 15]'(by rw [hs]; omega))[0]
       (mem[k.val + 15]'(by rw [hs]; omega))[1] (mem[k.val + 15]'(by rw [hs]; omega))[2] =
         (keccakWritten 8 (keccakF1600 keccakRow.lanes)).getD k 0) :
@@ -1320,18 +1320,18 @@ def badCap : Array (Vector K 3) := kMem.set! 11 #v[1, 0, 0]
 example : ¬ KeccakBindings (imageOf (dataOf badCap)).2 keccakRow kFlags1 := fun h ↦ by
   have h9 := h.cells 9
   change (imageOf (dataOf badCap)).2.read (1 * keccakInputCellOffset kOm (addressOfIndex 11) 9) =
-    some (stateWord .even keccakRow.lanes 9) at h9
+    some (stateWord 0 keccakRow.lanes 9) at h9
   rw [one_mul, kCellOffset, show ((9 : Fin 13) : ℕ) + 2 = 11 from rfl,
     readMem badCap (by decide +kernel) 11 (by decide) _ rfl] at h9
   exact absurd (Option.some.inj h9) (by decide +kernel)
 
 /-- A flag word that names no flags binds the row under none: input layout `0` with output layouts `8` and
 `9`. -/
-example (m : MemoryImage 5) : ¬ KeccakBound m { keccakRow with fword := K.ofBits (2 ^ 0 + 2 ^ 15 + 2 ^ 16) } := by
+example (m : MemoryImage 5) : ¬ KeccakBound m { keccakRow with fword := K.ofBits (2 ^ 0 + 2 ^ 16 + 2 ^ 17) } := by
   rintro ⟨f, hf, -⟩
   have h := keccakFlags?_word f
   rw [← hf] at h
-  exact Option.some_ne_none f (h.symm.trans (by decide +kernel : keccakFlags? (K.ofBits (2 ^ 0 + 2 ^ 15 + 2 ^ 16)) = none))
+  exact Option.some_ne_none f (h.symm.trans (by decide +kernel : keccakFlags? (K.ofBits (2 ^ 0 + 2 ^ 16 + 2 ^ 17)) = none))
 
 /-- The boundary with the Keccak reduction: a wrong output word in the row alone. The words the image
 holds are the permutation's, so the row is bound, and it fails `KeccakRowValid`, the component's

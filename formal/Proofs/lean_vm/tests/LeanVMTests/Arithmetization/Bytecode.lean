@@ -133,14 +133,14 @@ example : decode #v[Opcode.setConstant.busCode, addressOfIndex 2, K.ofBits 7, K.
     1, 0, 0, 0, 0, 0] = none
 #guard decode #v[Opcode.jump.busCode, addressOfIndex 2, addressOfIndex 3, addressOfIndex 4, 0, 0, 0,
     0, 0, 0, 1, 0, 0] = none
--- A `KECCAK` flag word names one input layout and one output layout, no more: none, no output layout, no
--- layout, two layouts, two output layouts, and a bit past the flags are no flags' word.
+-- A `KECCAK` flag word names one input layout and one output layout, no more: none, no output layout, no input
+-- layout, two input layouts, two output layouts, and a bit past the flags are no flags' word.
 #guard keccakFlags? 0 = none
 #guard keccakFlags? (K.ofBits (2 ^ 2)) = none
 #guard keccakFlags? (K.ofBits (2 ^ 15)) = none
 #guard keccakFlags? (K.ofBits (2 ^ 0 + 2 ^ 1 + 2 ^ 15)) = none
 #guard keccakFlags? (K.ofBits (2 ^ 0 + 2 ^ 8 + 2 ^ 15)) = none
-#guard keccakFlags? (K.ofBits (2 ^ 0 + 2 ^ 15 + 2 ^ 22)) = none
+#guard keccakFlags? (K.ofBits (2 ^ 0 + 2 ^ 15 + 2 ^ Protocol.Verifier.keccakFlagCount)) = none
 #guard decode ((busEntry keccakI).set 12 (K.ofBits (2 ^ 2 + 2 ^ 3 + 2 ^ 20))) = none
 
 /-- As a theorem: a `DEREF` entry's slot 7 is a spare zero, so the vector is no instruction's

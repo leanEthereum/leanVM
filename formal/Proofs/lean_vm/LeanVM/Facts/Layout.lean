@@ -23,8 +23,8 @@ import LeanVM.Facts.LayoutNumbers
 * `columnKappas_length`: every layout has `nGlobalCols` columns.
 * `columnKappas_eq`: the columns' log-sizes over the heights `[h₀, …, h₅]`: the memory's
   four, the bytecode's, `q_keccak`'s (`h₅ + 6`), then each table's columns (`tables_shape`).
-* `stackedColumns_eq`: the stacked columns, all but `KECCAK`'s virtual columns: global columns
-  `0 … 70` and the `27` from `keccakCommittedAt` on.
+* `stackedColumns_eq`: the stacked columns, all but `KECCAK`'s virtual columns: the global
+  columns before `keccakBase`, and those from `keccakCommittedAt` on.
 * `keccakVirtualColumns_eq`: the virtual columns, by the layout's positions.
 * **`stackLog_columnKappas`**: the stack's log-size is `log2Ceil` of
   `4·2^ℓ_m + 2^ℓ_b + 2^(h₅+6) + 15·2^h₀ + 15·2^h₁ + 8·2^h₂ + 13·2^h₃ + 14·2^h₄ + 27·2^h₅`
@@ -95,7 +95,7 @@ theorem columnKappas_length (lm lb : ℕ) (hs : List ℕ) :
 /-- The stacked columns: all but `KECCAK`'s virtual columns (the output and input words). -/
 theorem stackedColumns_eq :
     (List.range lit% nGlobalCols).filter (fun c ↦ c ∉ keccakVirtualColumns) =
-      List.range 71 ++ (List.range 27).map (· + lit% keccakCommittedAt) := by
+      List.range lit% keccakBase ++ (List.range lit% (nStackedCols - keccakBase)).map (· + lit% keccakCommittedAt) := by
   decide +kernel
 
 /-! ## The `KECCAK` columns off the stack -/
@@ -115,7 +115,7 @@ private def colSrc : List ℕ :=
 
 /-- The stacked columns' entries of `colSrc`, `9` (out of range) past it. -/
 private theorem stackSrc :
-    (List.range 71 ++ (List.range 27).map (· + lit% keccakCommittedAt)).map (colSrc.getD · 9) =
+    (List.range lit% keccakBase ++ (List.range lit% (nStackedCols - keccakBase)).map (· + lit% keccakCommittedAt)).map (colSrc.getD · 9) =
       [0, 0, 0, 0, 1, 2] ++ List.replicate 15 3 ++ List.replicate 15 4 ++ List.replicate 8 5 ++
         List.replicate 13 6 ++ List.replicate 14 7 ++ List.replicate 27 8 := by
   decide +kernel

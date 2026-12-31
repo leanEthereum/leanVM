@@ -283,7 +283,7 @@ impl Flushes {
         self.counted(&[constant(SEP_MEM), address], col(count, 1), count, values);
     }
 
-    /// `memory` when one of the columns `flags`, at most one of which is 1, is: the push's counter is
+    /// `memory` on a row where one of the columns `flags` is 1 (at most one is), nothing on the others: the push's counter is
     /// `count·(1 + flag·(g + 1))`, `g·count`, an access, or `count`, which cancels the pull and touches no cell.
     fn memory_if_any(&mut self, flags: &[usize], address: Form, count: usize, values: &[Form; 3]) {
         let toggles = flags
