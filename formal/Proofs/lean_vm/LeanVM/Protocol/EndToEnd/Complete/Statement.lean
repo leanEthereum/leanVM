@@ -25,7 +25,7 @@ bounds the probability that the verifier rejects the honest prover's proof
 (`completeness_le`), by the statement's `completenessError`, which is `completenessError`
 evaluated (`completenessError_eq`):
 
-  `completenessError fuel = (13801 + 55189 · (2^31 + 2·fuel + 2)) · (1 - 2^-17)^fuel`,
+  `completenessError fuel = (13801 + 55191 · (2^31 + 2·fuel + 2)) · (1 - 2^-17)^fuel`,
 
 below `2^-257` at `grindTries = 2^25` nonces per proof of work. `completeness_holds` is
 `LeanVM.CompletenessRom`, with the honest prover `honestProverRom`.
