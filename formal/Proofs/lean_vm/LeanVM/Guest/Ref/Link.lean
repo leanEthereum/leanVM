@@ -625,9 +625,15 @@ def Acc.assign [Coded X] (a : Acc X) (d : V) (t : Tm X) (rs : List (Cmd X)) :
 def Acc.atom [Coded X] (a : Acc X) : Atom → List (Cmd X) → Acc X × List (Cmd X)
   | .const d c, rs => a.assign d (.const c) rs
   | .copy d s, rs => a.assign d (a.h s) rs
-  | .add d x y, rs => a.assign d (.add (a.h x) (a.h y)) rs
+  | .add d x y, rs =>
+      -- a shared cell's halves, hinted, are first read by the atoms of the command that ties them to it (`splitCmds`),
+      -- the low one by its sum
+      let a := match rs with
+        | .eq _ (.add t (.mul _ _)) :: _ => bif d.idx.blt a.n then a.name x t else a
+        | _ => a
+      a.assign d (.add (a.h x) (a.h y)) rs
   | .mul d x y, rs =>
-      -- a cell's high half, hinted, is first read here, before the command that ties the halves to it (`splitCmds`)
+      -- the high one by its product
       let a := match rs with
         | .eq _ (.add _ (.mul _ t)) :: _ => a.name y t
         | _ => a

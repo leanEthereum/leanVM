@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.Value.KeccakChain
 public import LeanVM.Guest.Ref.Keccak
 import LeanVM.Core.Value.Tower
+import LeanVM.ToMathlib.List
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.Ring
 
@@ -372,7 +373,7 @@ theorem ChainR.tops {init P : List E} {B : ℕ} {last : KeccakWrite} {out : List
       rwa [show (cellsOfState _ _ _).limb 2 = 0 from rfl, zero_add] at this
     · rw [ho] at hl
       have : ((blockIns init P lo hh B ws k).getD 0 0).limb 1 = 0 := hl
-      rw [hc 0 (by omega), limb_add, hprev k hk 0, ho] at this
+      rw [hc 0 (by omega), limb_add, show prevCell init ws k 0 = _ from hprev k hk 0, ho] at this
       rwa [show (cellsOfState _ true 0).limb 1 = 0 from rfl, zero_add] at this
   obtain ⟨j, r, hr, rfl⟩ : ∃ j r, r < 17 ∧ i = 17 * j + r := ⟨i / 17, i % 17, by omega, by omega⟩
   rcases (by omega : r < 8 ∨ r = 8 ∨ 8 < r) with h8 | rfl | h8
@@ -563,12 +564,14 @@ theorem absorbCmds_of_chainR (hv : SplitVars P B) {init Pw os : List E} (h : Cha
   obtain ⟨ws, lo, hi, hs, hw⟩ := h
   refine ⟨fun j => (ws (j / 13)).getD (j % 13) 0, fun j => if j % 2 = 0 then lo (j / 2) else hi (j / 2),
     fun ρ ht hP hos hf hg => absorbCmds_sat.mpr ⟨splitCmds_sat.mpr fun j hj => .inr ?_, fun k hk => ?_⟩⟩
-  · rw [hg, hg, ite_eq_left (by omega), ite_eq_right (by omega), show 2 * j / 2 = j by omega,
-      show (2 * j + 1) / 2 = j by omega, hP]
+  · rw [hg, hg, hP]
+    beta_reduce
+    rw [ite_eq_left (by omega), ite_eq_right (by omega), show 2 * j / 2 = j by omega, show (2 * j + 1) / 2 = j by omega]
     exact hs j hj
   · have hhalf : ∀ j, 2 * j + 1 < B → halfLow ρ sp P j = lo j ∧ halfHigh ρ sp P j = hi j := fun j hj => by
-      rw [halfLow, halfHigh, halves_of_ne (hv j hj) j, hg, hg, ite_eq_left (by omega), ite_eq_right (by omega),
-        show 2 * j / 2 = j by omega, show (2 * j + 1) / 2 = j by omega]
+      rw [halfLow, halfHigh, halves_of_ne (hv j hj) j, hg, hg]
+      beta_reduce
+      rw [ite_eq_left (by omega), ite_eq_right (by omega), show 2 * j / 2 = j by omega, show (2 * j + 1) / 2 = j by omega]
       exact ⟨rfl, rfl⟩
     have hws : ∀ b, b + 1 < B → (spongeState tk b).map (Tm.eval ρ) = ws b := by
       intro b hb
@@ -611,7 +614,7 @@ theorem absorbCmds_callsOk {C : CallRel} : Cmd.CallsOk C rd (absorbCmds tk sp st
   refine iff_true_intro ?_
   rw [absorbCmds, appR_eq, Cmd.callsOk_append, splitCmds, Cmd.callsOk_unroll, Cmd.callsOk_unroll]
   refine ⟨fun j _ _ => ?_, fun _ _ _ => ⟨trivial, trivial⟩⟩
-  split <;> first | trivial | exact ⟨trivial, trivial⟩
+  split <;> trivial
 
 /-- **`HashR` gives the sponge's commands**: for words `f` of its state names and `g` of its halves' chosen from the
 hash's, a valuation taking the message and output to the hash's words satisfies them. -/

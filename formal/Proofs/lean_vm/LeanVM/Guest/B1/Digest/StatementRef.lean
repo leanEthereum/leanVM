@@ -97,7 +97,7 @@ def sdRef : Func SdName where
   body := unroll 0 stmtPairs (fun p => [.load (.v (.cell (2 * p))) (.v (.arg stmtHeader)) (2 * p),
       .load (.v (.cell (2 * p + 1))) (.v (.arg stmtHeader)) (2 * p + 1),
       .inK (.v (.top p)) (.v (.lo p))]) ++
-    sponge (fun j => .v (.state j)) sdMsg stmtCells [.v (.out 0), .v (.out 1)]
+    sponge (fun j => .v (.state j)) (fun j => .v (.half j)) sdMsg stmtCells [.v (.out 0), .v (.out 1)]
   rets := [.v (.out 0), .v (.out 1)]
 
 /-! ## `pack_pair` -/
@@ -148,6 +148,11 @@ private theorem sdMsg_eval (ρ : SdName → E) : sdMsg.map (Tm.eval ρ) =
 private theorem sdMsg_length : sdMsg.length = stmtCells := by
   simp [sdMsg, pairMsg, List.range_succ]
 
+/-- No hashed cell is a constant: those two blocks share are split by hints. -/
+private theorem sdMsg_ne_const : ∀ t ∈ sdMsg, ∀ w, t ≠ .const w := by
+  rintro t ht w rfl
+  simp [sdMsg, pairMsg] at ht
+
 /-- A list's words two at a time. -/
 private theorem flatMap_range_pairs {α : Type} (f : ℕ → List α) : ∀ n,
     (List.range n).flatMap (fun p => f (2 * p) ++ f (2 * p + 1)) = (List.range (2 * n)).flatMap f
@@ -188,13 +193,14 @@ private theorem pairs_bytes {ρ : SdName → E} {cells : List E} (hl : cells.len
   simp [List.flatMap_map]
 
 /-- The names' words, from the arguments, the deferred words, the returned words and the states'
-words `f`: the hints the words' limbs. -/
-private def sdVal (args cells : List E) (d0 d1 : E) (f : ℕ → E) : SdName → E
+words `f` and the shared cells' halves `g`: the hints the words' limbs. -/
+private def sdVal (args cells : List E) (d0 d1 : E) (f g : ℕ → E) : SdName → E
   | .arg i => args.getD i 0
   | .cell i => cells.getD i 0
   | .top p => ofK ((cells.getD (2 * p) 0).limb 2)
   | .lo p => ofK ((cells.getD (2 * p + 1) 0).limb 0)
   | .state j => f j
+  | .half j => g j
   | .out j => if j = 0 then d0 else d1
 
 /-- **`sdRef`'s commands pin its hints**: on names satisfying them, pair `p`'s hints are its first word's top limb
@@ -203,7 +209,7 @@ theorem sdRef_pins {rd : Reader} {ρ : SdName → E} (hb : Cmd.SatList rd ρ sdR
     ∀ p < stmtPairs, ρ (.top p) = ofK ((ρ (.cell (2 * p))).limb 2) ∧
       ρ (.lo p) = ofK ((ρ (.cell (2 * p + 1))).limb 0) := fun p hp => by
   rw [sdRef, Cmd.satList_append, Cmd.satList_unroll] at hb
-  have ht := HashR.tops (sponge_hashR sdMsg_length hb.2)
+  have ht := HashR.tops (sponge_hashR sdMsg_length sdMsg_ne_const hb.2)
   rw [sdMsg_eval] at ht
   obtain ⟨-, -, ⟨hk1, hk2⟩, -⟩ := hb.1 p (Nat.zero_le _) hp
   have hm : ∀ x ∈ pairVals ρ p, x.limb 2 = 0 := fun x hx =>
@@ -218,7 +224,7 @@ theorem sdRef_sem (rd : Reader) (args rets : List E) :
     have hp := sdRef_pins hb
     rw [sdRef, Cmd.satList_append, Cmd.satList_unroll] at hb
     obtain ⟨hl, hs⟩ := hb
-    have hH := sponge_hashR sdMsg_length hs
+    have hH := sponge_hashR sdMsg_length sdMsg_ne_const hs
     have ht := HashR.tops hH
     rw [sdMsg_eval] at ht hH
     refine ⟨(List.range deferStmtCells).map (ρ <| .cell ·), by simp, fun k hk => ?_,
@@ -242,7 +248,7 @@ theorem sdRef_sem (rd : Reader) (args rets : List E) :
       | [s0, s1, x0, x1, y0, y1, p0, p1, a0, a1, dp], [d0, d1], _ =>
         exact ⟨s0, s1, x0, x1, y0, y1, p0, p1, a0, a1, dp, d0, d1, rfl, rfl⟩
     obtain ⟨cells, hlen, hr, htop, hd⟩ := hm
-    let ρ0 : SdName → E := sdVal [s0, s1, x0, x1, y0, y1, p0, p1, a0, a1, dp] cells d0 d1 fun _ => 0
+    let ρ0 : SdName → E := sdVal [s0, s1, x0, x1, y0, y1, p0, p1, a0, a1, dp] cells d0 d1 (fun _ => 0) fun _ => 0
     have hhp : ∀ p < stmtPairs, ρ0 (.top p) = ofK ((ρ0 (.cell (2 * p))).limb 2) ∧
         ρ0 (.lo p) = ofK ((ρ0 (.cell (2 * p + 1))).limb 0) := fun _ _ => ⟨rfl, rfl⟩
     have hc : ∀ i < 24, ρ0 (.cell i) = cells.getD i 0 := fun _ _ => rfl
@@ -257,17 +263,17 @@ theorem sdRef_sem (rd : Reader) (args rets : List E) :
           e3, List.mem_cons, List.not_mem_nil, or_false] at hx
         rcases hx with rfl | rfl | rfl <;> rfl
     have hh : HashR msg [d0, d1] := by
-      have := HashR.honest msg hmt (m := 2) rfl
-      rwa [List.take_of_length_le (by simp [digestCells]), cellsBytes_append,
+      have := HashR.honest msg hmt
+      rwa [cellsBytes_append,
         pairs_bytes hlen hc hhp, ← stmtBytes, ← hd] at this
-    obtain ⟨f, hf⟩ := sponge_of_hashR (rd := rd) (tk := fun j => .v (.state j)) sdMsg_length
-      (out := [.v (.out 0), .v (.out 1)]) rfl hh
-    have hmsg : sdMsg.map (Tm.eval (sdVal [s0, s1, x0, x1, y0, y1, p0, p1, a0, a1, dp] cells d0 d1 f)) = msg := by
+    obtain ⟨f, g, hf⟩ := sponge_of_hashR (rd := rd) (tk := fun j => .v (.state j)) (sp := fun j => .v (.half j))
+      (out := [.v (.out 0), .v (.out 1)]) sdMsg_length sdMsg_ne_const (by simp [msg, pairVals, List.range_succ]) hh
+    have hmsg : sdMsg.map (Tm.eval (sdVal [s0, s1, x0, x1, y0, y1, p0, p1, a0, a1, dp] cells d0 d1 f g)) = msg := by
       rw [sdMsg_eval]
       rfl
-    refine ⟨sdVal [s0, s1, x0, x1, y0, y1, p0, p1, a0, a1, dp] cells d0 d1 f, rfl, ?_, ?_⟩
+    refine ⟨sdVal [s0, s1, x0, x1, y0, y1, p0, p1, a0, a1, dp] cells d0 d1 f g, rfl, ?_, ?_⟩
     · rw [sdRef, Cmd.satList_append, Cmd.satList_unroll]
-      refine ⟨fun p _ hp => ?_, hf _ hmsg (by simp [Tm.eval, sdVal]) fun _ => rfl⟩
+      refine ⟨fun p _ hp => ?_, hf _ hmsg (by simp [Tm.eval, sdVal]) (fun _ => rfl) fun _ => rfl⟩
       simp only [Cmd.SatList, Cmd.Sat, Tm.eval, sdVal, List.getD_cons_succ, List.getD_cons_zero]
       refine ⟨?_, ?_, ⟨ofK_isInK _, ofK_isInK _⟩, trivial⟩
       · have hp' : 2 * p < cells.length := by rw [hlen, deferStmtCells_eq]; rw [stmtPairs_eq] at hp; omega
