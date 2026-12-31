@@ -72,6 +72,8 @@ fn fold_lanes(stack: &[F64], lane_block: usize, weights: &[F192]) -> Vec<F192> {
 pub(crate) struct LaneRounds {
     /// The committed lanes, read by the projection and the last fold.
     stack: Vec<F64>,
+    /// The zero lanes before the stack's first: [`Self::with_first_lane`].
+    first: usize,
     lane_block: usize,
     terms: Terms,
     n_terms: usize,
@@ -93,6 +95,7 @@ impl LaneRounds {
         let p = tracing::info_span!("Project").in_scope(|| terms.project(&stack));
         Self {
             stack,
+            first: 0,
             lane_block,
             terms,
             n_terms,
@@ -100,6 +103,18 @@ impl LaneRounds {
             p,
             rs: Vec::new(),
         }
+    }
+
+    /// The rounds of a stack whose first lane is lane `first`, the lanes before it zero.
+    pub(crate) fn with_first_lane(mut self, first: usize) -> Self {
+        let n_lanes = self.stack.len() / self.lane_block;
+        assert!(
+            self.a.len() >= (first + n_lanes) * self.n_terms,
+            "a row of `A` for every lane"
+        );
+        self.p
+            .splice(..0, std::iter::repeat_n(F192::ZERO, first * self.n_terms));
+        Self { first, ..self }
     }
 
     /// The round's message: `u_0 = sum_m <P_2m, A_2m>` and `u_2 = sum_m <P_2m + P_2m+1, A_2m + A_2m+1>`.
@@ -133,7 +148,8 @@ impl LaneRounds {
         assert_eq!(self.a.len(), self.n_terms, "the rounds fold every lane");
         let w = tracing::info_span!("Lift").in_scope(|| self.terms.lift(&self.a));
         let weights = eq_table(&self.rs);
-        let f = tracing::info_span!("Fold lanes").in_scope(|| fold_lanes(&self.stack, self.lane_block, &weights));
+        let fold = || fold_lanes(&self.stack, self.lane_block, &weights[self.first..]);
+        let f = tracing::info_span!("Fold lanes").in_scope(fold);
         (f, w, if keep_stack { self.stack } else { Vec::new() })
     }
 }

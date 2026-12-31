@@ -391,8 +391,8 @@ fn allows_residues_finds_every_allowed_row() {
 
 /// An encode told its lanes' shapes skips the transforms of their zeros, and a split one encodes the dense lanes and
 /// fills the zero and sparse ones into the rows it hands over. Both give the rows of the plain encode, handed over and
-/// read back, kept whole, before their deep layers or as nothing. So does a split of the lanes from a later one, the
-/// lanes before it zero and left out.
+/// read back, kept whole, before their deep layers or as nothing, in one piece a coset or several. So does a split of
+/// the lanes from a later one, the lanes before it zero and left out.
 #[test]
 fn shaped_and_split_lanes_give_the_plain_encode() {
     let mut rng = StdRng::seed_from_u64(0x5B17);
@@ -419,18 +419,24 @@ fn shaped_and_split_lanes_give_the_plain_encode() {
         };
         // The rows the encode of `lanes`, filled into `split`'s rows if any, hands over and reads back are `want`'s.
         let check = |lanes: Lanes, split: Option<&Split>, want: &[F64], context: &str| {
-            for keep in [Keep::Whole, Keep::BeforeDeep, Keep::Nothing] {
+            for (keep, parts) in [
+                (Keep::Whole, 1),
+                (Keep::BeforeDeep, 1),
+                (Keep::Nothing, 1),
+                (Keep::Nothing, 2),
+                (Keep::Nothing, 1 << 20),
+            ] {
                 let mut got = vec![F64::ZERO; len];
                 let fill = sink_into(&mut got, row_words);
                 let codeword = match split {
-                    None => ntt.encode_lanes(lanes, row_words, log_inv_rate, keep, &fill),
+                    None => ntt.encode_lanes(lanes, row_words, log_inv_rate, keep, parts, &fill),
                     Some(split) => {
                         let on_rows = |row, rows: &[F64]| split.with_rows(&ntt, row, rows, &fill);
-                        ntt.encode_lanes(lanes, split.dense_words, log_inv_rate, keep, &on_rows)
+                        ntt.encode_lanes(lanes, split.dense_words, log_inv_rate, keep, parts, &on_rows)
                     }
                 };
                 drop(fill);
-                assert!(got == want, "handed-over rows, {context}");
+                assert!(got == want, "handed-over rows, parts={parts}, {context}");
                 let rows = match &codeword {
                     Codeword::Nothing(plan, _) => ntt.rebuilt_rows(plan, lanes, &positions),
                     codeword => ntt.rows(codeword, &[], &positions),
@@ -444,7 +450,7 @@ fn shaped_and_split_lanes_give_the_plain_encode() {
                     .flat_map(|&q| &want[q * row_words..][..row_words])
                     .copied()
                     .collect();
-                assert!(rows == want_rows, "opened rows, {context}");
+                assert!(rows == want_rows, "opened rows, parts={parts}, {context}");
             }
         };
         for _ in 0..4 {

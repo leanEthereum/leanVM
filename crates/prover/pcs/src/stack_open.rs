@@ -166,6 +166,10 @@ pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
         ring.claims.len() + point_claims.len() <= MAX_STACKED_CLAIMS,
         "at most MAX_STACKED_CLAIMS stacked claims"
     );
+    assert!(
+        ring.claims.is_empty() || prover_data.merkle_tree.row_offset() == 0,
+        "a ring switch reads the stack from lane 0"
+    );
     let span = tracing::info_span!("Ring switch").entered();
 
     // 1. Ring-switch reduction: prepare every claim's s_hat_v (the caller bound

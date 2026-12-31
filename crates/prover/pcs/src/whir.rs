@@ -23,7 +23,7 @@
 //! `E`; the committed alphabet remains `K = GF(2^64)`.
 
 use crate::merkle;
-use crate::ntt::{AdditiveNttF64, Codeword, Keep};
+use crate::ntt::{AdditiveNttF64, Codeword, Keep, LaneShape, Lanes, Split};
 use crate::stack_open::Terms;
 use fiat_shamir_prover::merkle::Hash;
 use fiat_shamir_prover::{GrindFailed, ProverState};
@@ -78,6 +78,9 @@ pub struct Commitment {
 pub struct ProverData<const N: usize = OUT_LEN, H = Keccak256> {
     ntt: AdditiveNttF64,
     codeword: Codeword,
+    /// The zero and sparse lanes split off the encode of [`commit_oracle_with`], or none: `codeword` is then the
+    /// dense lanes'.
+    split: Option<Box<Split>>,
     pub(crate) merkle_tree: merkle::CutTree<N>,
     hash: PhantomData<fn() -> H>,
 }
@@ -86,6 +89,18 @@ impl<const N: usize, H> ProverData<N, H> {
     /// The root of the committed oracle.
     pub fn root(&self) -> [u8; N] {
         self.merkle_tree.root()
+    }
+
+    /// The codeword rows at the sorted `positions`, back to back, kept or rebuilt from the stack, split lanes filled.
+    fn rows(&self, stack: &[F64], positions: &[usize]) -> Vec<F64> {
+        let Some(split) = &self.split else {
+            return self.ntt.rows(&self.codeword, stack, positions);
+        };
+        let dense = match &self.codeword {
+            Codeword::Nothing(plan, _) => self.ntt.rebuilt_rows(plan, split.dense_lanes(stack), positions),
+            codeword => self.ntt.rows(codeword, stack, positions),
+        };
+        split.rows_at(&self.ntt, positions, &dense)
     }
 }
 
@@ -177,6 +192,132 @@ fn commit_keeping<const N: usize, H: TreeHash<N>>(
     ProverData {
         ntt,
         codeword,
+        split: None,
+        merkle_tree,
+        hash: PhantomData,
+    }
+}
+
+/// What [`commit_oracle_with`] is told of its message and asked to keep. None of it changes the root of the table or
+/// the proof of an opening.
+#[derive(Clone, Copy, Debug)]
+pub struct CommitOptions<'a> {
+    /// Empty, or the shape of each lane block of the message, which the encode trusts to skip the transforms of zeros
+    /// and to split off the zero and sparse lanes.
+    pub shapes: &'a [LaneShape],
+    /// The table's lanes before the message's first, all zero: the message is the table's lane blocks from this one
+    /// on. They are neither stored nor encoded, and an opening takes the same message.
+    pub first_lane: usize,
+    /// Whether to keep the L0 codeword as [`commit_oracle`] does, or none of it, at any size and on every target, where
+    /// the encode can rebuild the rows a query reads from the message.
+    pub keep_codeword: bool,
+    /// With no codeword kept, the pieces each coset is encoded in, one at a time: a power of two. One encodes the
+    /// cosets in halves of the codeword.
+    pub parts: usize,
+}
+
+impl Default for CommitOptions<'_> {
+    fn default() -> Self {
+        Self {
+            shapes: &[],
+            first_lane: 0,
+            keep_codeword: true,
+            parts: 1,
+        }
+    }
+}
+
+/// [`commit_oracle`] of the `2^log_n`-word table that is zero but for `message`, its lane blocks from
+/// `options.first_lane` on, in leaves of every lane, `2^INITIAL_FOLDING_FACTOR` words: the same root, and
+/// [`open_point`](crate::stack_open::open_point) of `message` gives the proof of the whole table.
+///
+/// # Panics
+///
+/// If the lanes do not fit the table, if the shapes are neither none nor one per lane block, if `parts` is not a power
+/// of two or is more than one with a codeword kept, or, with debug assertions, if a lane does not have its shape.
+pub fn commit_oracle_with<const N: usize, H: TreeHash<N>>(
+    message: &[F64],
+    log_n: usize,
+    log_inv_rate: usize,
+    options: &CommitOptions<'_>,
+) -> ProverData<N, H> {
+    let CommitOptions {
+        shapes,
+        first_lane,
+        keep_codeword,
+        parts,
+    } = *options;
+    assert!(log_inv_rate >= 1, "log_inv_rate must be >= 1 for a non-trivial RS code");
+    assert!(
+        log_n > INITIAL_FOLDING_FACTOR,
+        "witness must be wider than the interleaving"
+    );
+    assert!(parts == 1 || !keep_codeword, "parts only with no codeword kept");
+    let (log_rows, all_lanes) = (log_n - INITIAL_FOLDING_FACTOR, 1usize << INITIAL_FOLDING_FACTOR);
+    let n_lanes = message.len() >> log_rows;
+    assert_eq!(message.len(), n_lanes << log_rows, "message is whole lane blocks");
+    assert!(
+        n_lanes >= 1 && first_lane + n_lanes <= all_lanes,
+        "at most 2^INITIAL_FOLDING_FACTOR lanes, the message's inside them"
+    );
+    debug_assert!(
+        shapes
+            .iter()
+            .zip(message.chunks_exact(1 << log_rows))
+            .all(|(shape, lane)| lane.iter().enumerate().all(|(r, &w)| w == F64::ZERO || shape.allows(r))),
+        "every lane has its shape"
+    );
+    let shapes: Vec<LaneShape> = shapes.iter().map(|shape| shape.within(log_rows)).collect();
+    let lanes = Lanes::new(message, n_lanes, &shapes);
+    let k_code = log_rows + log_inv_rate;
+    let n_positions = 1usize << k_code;
+    let row_words = n_lanes.next_multiple_of(8);
+
+    // A leaf is the lanes before the message's first, then a row, then zero lanes: the zero blocks it starts with,
+    // with the zero lanes the row starts with, are absorbed once for all leaves.
+    let zero_lanes = shapes.iter().take_while(|&&shape| shape == LaneShape::Zero).count();
+    let tree = merkle::MerkleBuilder::<N, H>::with_zeros(n_positions, row_words, first_lane, zero_lanes, all_lanes);
+    let ntt = AdditiveNttF64::standard(k_code);
+    let (codeword, split) = tracing::info_span!("NTT", kind = "base encode", log_domain = k_code, lanes = row_words)
+        .in_scope(|| {
+            // Zero and sparse lanes split off: the engine encodes the others, and the rows it hands over are filled.
+            let split = tracing::info_span!("Split")
+                .in_scope(|| Split::new(&ntt, lanes, 0, row_words, log_inv_rate))
+                .map(Box::new);
+            let encoded = split.as_ref().map_or(row_words, |split| split.dense_words);
+            let max_keep = if LOW_MEMORY.load(Ordering::Relaxed) {
+                KEEP_CODEWORD_MAX_BYTES / 4
+            } else {
+                KEEP_CODEWORD_MAX_BYTES
+            };
+            let keep = if !keep_codeword {
+                Keep::Nothing
+            } else if !primitives::REBUILD_OVER_STORE {
+                Keep::Whole
+            } else if n_positions * encoded * size_of::<F64>() > max_keep {
+                Keep::Nothing
+            } else {
+                Keep::BeforeDeep
+            };
+            let codeword = match &split {
+                None => {
+                    let on_rows = |row, rows: &[F64]| tree.absorb(row, rows);
+                    ntt.encode_lanes(lanes, row_words, log_inv_rate, keep, parts, &on_rows)
+                }
+                Some(split) => {
+                    let on_rows =
+                        |row, rows: &[F64]| split.with_rows(&ntt, row, rows, |row, rows| tree.absorb(row, rows));
+                    ntt.encode_lanes(split.dense_lanes(message), encoded, log_inv_rate, keep, parts, &on_rows)
+                }
+            };
+            (codeword, split)
+        });
+    let merkle_tree = tracing::info_span!("Merkle").in_scope(|| tree.finish());
+
+    ProverData {
+        ntt,
+        codeword,
+        split,
         merkle_tree,
         hash: PhantomData,
     }
@@ -644,8 +785,9 @@ fn fold_rounds(
 /// Otherwise the last level-0 round reads it last, and the large committed stack is gone before the level-1 commit
 /// allocates.
 ///
-/// `witness` may be shorter than `2^log_n`: it is a whole number of lane blocks, zero past them. The level-0 rounds
-/// project only those, while `b_initial` keeps the weight over every lane.
+/// `witness` may be shorter than `2^log_n`: it is a whole number of lane blocks, the stack's from the commitment's
+/// first lane on, zero before and past them. The level-0 rounds project only those, while `b_initial` keeps the weight
+/// over every lane.
 ///
 /// Every level's fold rounds are degree-2 sumcheck rounds on the folded polynomial against the running weight, each
 /// folding one lane variable. A non-final level then commits the whole folded polynomial as the next level's message,
@@ -677,9 +819,10 @@ pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N
         n_lanes >= 1 && n_lanes <= num_interleaved_0,
         "at most 2^initial_k lanes"
     );
+    let row_words = n_lanes.next_multiple_of(8);
     assert_eq!(
         prover_data.codeword.plan().words(),
-        block_len_0 * n_lanes.next_multiple_of(8)
+        block_len_0 * prover_data.split.as_ref().map_or(row_words, |split| split.dense_words)
     );
 
     // Nothing is absorbed on entry. The commitment was bound by the `add_root` that
@@ -695,7 +838,8 @@ pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N
     // Level 0: its rounds run on the weight's terms.
     // A rebuilding L0 open recomputes its rows from the stack, so that lives until then.
     let keep_stack = matches!(prover_data.codeword, Codeword::Nothing(..));
-    let mut lanes = whir_lanes::LaneRounds::new(witness, b_initial, lane_block);
+    let first_lane = prover_data.merkle_tree.row_offset();
+    let mut lanes = whir_lanes::LaneRounds::new(witness, b_initial, lane_block).with_first_lane(first_lane);
     let mut rs = Vec::with_capacity(initial_k);
     for j in 0..initial_k {
         let _span = tracing::info_span!("Fold round", level = 0, round = j).entered();
@@ -783,14 +927,22 @@ pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N
                 let l0_tree = &prover_data.merkle_tree;
                 // The tree keeps no leaves: the rows of whole leaf groups are read back and rehashed.
                 let group = l0_tree.group_positions(&queries);
-                let group_rows = prover_data.ntt.rows(&prover_data.codeword, &stack, &group);
+                let group_rows = prover_data.rows(&stack, &group);
                 // The lanes the commitment leaves out are zero.
                 let mut rows = Vec::with_capacity(queries.len() * num_interleaved_0);
                 for &q in &queries {
-                    let zeros = std::iter::repeat_n(F192::ZERO, num_interleaved_0 - n_lanes);
                     let leaf = l0_tree.leaf(&group, &group_rows, q);
-                    assert_eq!(leaf.len(), n_lanes, "the commitment holds the witness's lanes");
-                    rows.extend(leaf.iter().map(|&k| F192::from(k)).chain(zeros));
+                    assert!(
+                        (n_lanes..=num_interleaved_0 - first_lane).contains(&leaf.len()),
+                        "a leaf holds the witness's lanes"
+                    );
+                    let zeros = |n| std::iter::repeat_n(F192::ZERO, n);
+                    let after = num_interleaved_0 - first_lane - leaf.len();
+                    rows.extend(
+                        zeros(first_lane)
+                            .chain(leaf.iter().map(|&k| F192::from(k)))
+                            .chain(zeros(after)),
+                    );
                 }
                 ps.add_merkle_opening(l0_tree.open::<H>(&queries, &group, &group_rows));
                 // Nothing reads the L0 codeword, its stack or its tree again.
@@ -840,7 +992,7 @@ pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::stack_open::{RingSwitchOpen, StackClaim, open_batch_mixed_whir_stacked};
+    use crate::stack_open::{RingSwitchOpen, StackClaim, open_batch_mixed_whir_stacked, open_point};
     use rand::{Rng, SeedableRng, rngs::StdRng};
     use verifier::MIN_LOG_INV_RATE;
 
@@ -942,6 +1094,133 @@ pub(crate) mod tests {
             };
             assert_eq!(prove(0), prove(usize::MAX), "log_inv_rate = {log_inv_rate}");
         }
+    }
+
+    /// The shape of lane `l` of `lanes` in `layout`: all dense, every kind in turn, the first half zero, all zero, or
+    /// dense but for a few zero and sparse lanes.
+    fn shape_of(layout: usize, l: usize, lanes: usize, log_rows: usize) -> LaneShape {
+        let run = |log_period: u32, offset: usize, len: usize| LaneShape::Sparse {
+            log_period,
+            offset,
+            len,
+        };
+        let p = (log_rows as u32).min(9);
+        match layout {
+            0 => LaneShape::Dense,
+            1 => [
+                LaneShape::Dense,
+                LaneShape::Zero,
+                run(3, l % 8, 1),
+                run(p, 37 * l % (1 << p), 2 + l % 7),
+            ][l % 4],
+            2 if l < lanes / 2 => LaneShape::Zero,
+            2 => [run(1, 0, 1), LaneShape::Dense, run(p, l, 3)][l % 3],
+            3 => LaneShape::Zero,
+            _ => match l % 16 {
+                1 => LaneShape::Zero,
+                2 => run(5, l / 16, 1),
+                3 => run(6, 60, 9),
+                _ => LaneShape::Dense,
+            },
+        }
+    }
+
+    /// [`commit_oracle_with`] of a table's lanes from a first lane on has the root of [`commit`] of the whole table,
+    /// and an opening of those lanes gives the proof of [`open_point`] on the whole table: told the lanes' shapes or
+    /// not, keeping a codeword or not, in parts or not. At `log_n` 19 the plan of 34 or more dense lanes rebuilds
+    /// whatever the pool's size.
+    #[test]
+    fn lanes_in_full_leaves_give_the_dense_root_and_proof() {
+        let mut rng = StdRng::seed_from_u64(0x1EAD);
+        let mut split_rebuilt = 0;
+        for (log_n, first, n_lanes, layout) in [
+            (16, 0, 1, 3),
+            (16, 0, 43, 1),
+            (16, 3, 5, 1),
+            (16, 17, 17, 2),
+            (16, 20, 44, 2),
+            (16, 34, 30, 3),
+            (16, 51, 13, 0),
+            (16, 63, 1, 1),
+            (17, 0, 64, 1),
+            (17, 20, 44, 4),
+            (19, 0, 43, 4),
+            (19, 20, 44, 4),
+            (19, 5, 30, 2),
+        ] {
+            let pc = verifier::derive_config(log_n, MIN_LOG_INV_RATE).unwrap();
+            let (log_rows, log_inv_rate) = (log_n - INITIAL_FOLDING_FACTOR, pc.log_inv_rates[0]);
+            let shapes: Vec<LaneShape> = (0..n_lanes).map(|l| shape_of(layout, l, n_lanes, log_rows)).collect();
+            let message: Vec<F64> = (0..n_lanes << log_rows)
+                .map(|i| {
+                    let allowed = shapes[i >> log_rows].allows(i % (1 << log_rows));
+                    if allowed { rng.random() } else { F64::ZERO }
+                })
+                .collect();
+            let mut table = vec![F64::ZERO; first << log_rows];
+            table.extend_from_slice(&message);
+            table.resize(1 << log_n, F64::ZERO);
+            let low_point: Vec<F192> = (0..log_n).map(|_| rng.random()).collect();
+            let value = inner_product_base_ext(&table, &eq_table(&low_point));
+            let claim = StackClaim::Point {
+                offset: 0,
+                low_point,
+                value,
+            };
+
+            let (_, dense) = commit(&table, log_n, log_inv_rate);
+            let root = dense.root();
+            let mut ps = ProverState::from_label(b"whir-test");
+            open_point(&mut ps, &pc, dense, table, claim.clone()).unwrap();
+            let proof = ps.into_proof();
+
+            for (told, keep_codeword, parts) in [
+                (false, true, 1),
+                (true, true, 1),
+                (true, false, 1),
+                (false, false, 2),
+                (true, false, 4),
+            ]
+            .into_iter()
+            {
+                let options = CommitOptions {
+                    shapes: if told { &shapes } else { &[] },
+                    first_lane: first,
+                    keep_codeword,
+                    parts,
+                };
+                let context = format!("log_n = {log_n}, layout = {layout}, {options:?}");
+                let data: ProverData = commit_oracle_with(&message, log_n, log_inv_rate, &options);
+                assert_eq!(data.root(), root, "{context}");
+                split_rebuilt += usize::from(data.split.is_some() && matches!(data.codeword, Codeword::Nothing(..)));
+                let mut ps = ProverState::from_label(b"whir-test");
+                open_point(&mut ps, &pc, data, message.clone(), claim.clone()).unwrap();
+                assert_eq!(ps.into_proof(), proof, "{context}");
+            }
+        }
+        assert!(split_rebuilt > 0, "a commitment with split lanes rebuilds its rows");
+    }
+
+    /// A lane that does not have the shape the commit is told fails a debug assertion.
+    #[test]
+    #[cfg(debug_assertions)]
+    #[should_panic(expected = "every lane has its shape")]
+    fn a_wrong_lane_shape_fails() {
+        let mut witness = vec![F64::ZERO; 2 << 10];
+        witness[(1 << 10) + 1] = F64::ONE;
+        let shapes = [
+            LaneShape::Dense,
+            LaneShape::Sparse {
+                log_period: 1,
+                offset: 0,
+                len: 1,
+            },
+        ];
+        let options = CommitOptions {
+            shapes: &shapes,
+            ..CommitOptions::default()
+        };
+        let _: ProverData = commit_oracle_with(&witness, 16, 1, &options);
     }
 
     /// The sparse transposed-NTT induce must be byte-identical to the dense

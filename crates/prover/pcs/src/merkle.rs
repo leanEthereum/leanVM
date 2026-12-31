@@ -408,6 +408,11 @@ impl<const N: usize> CutTree<N> {
         self.nodes[self.nodes.len() - 1]
     }
 
+    /// The zero words a leaf has before its row ([`MerkleBuilder::with_zeros`]).
+    pub(crate) fn row_offset(&self) -> usize {
+        self.leaves.row_offset
+    }
+
     /// Every leaf of the groups `positions` fall in, ascending: the rows [`Self::open`] takes.
     pub(crate) fn group_positions(&self, positions: &[usize]) -> Vec<usize> {
         let mut groups: Vec<usize> = positions.iter().map(|&q| q >> self.cut).collect();

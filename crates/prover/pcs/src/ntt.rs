@@ -65,7 +65,6 @@ mod openings;
 mod plan;
 mod scratch;
 mod source;
-#[cfg_attr(not(test), allow(dead_code))]
 mod split;
 mod stage;
 #[cfg(test)]
@@ -76,4 +75,6 @@ mod window;
 pub(crate) use encode::{Codeword, Keep};
 pub(crate) use kernels::transpose_butterfly_lanes;
 pub use source::LaneShape;
+pub(crate) use source::Lanes;
+pub(crate) use split::Split;
 pub use twiddles::AdditiveNttF64;
