@@ -33,17 +33,6 @@ open LeanVM.Guest.Prover
 
 /-! ## The `q` cells -/
 
-/-- A mask of `k` bits from bit `lo` keeps the number's bits `lo` to `lo + k - 1`. -/
-theorem xh_and_mask (n k lo : ℕ) : n &&& (2 ^ k - 1) * 2 ^ lo = n / 2 ^ lo % 2 ^ k * 2 ^ lo := by
-  apply Nat.eq_of_testBit_eq
-  intro i
-  rw [Nat.testBit_and, ← Nat.shiftLeft_eq, ← Nat.shiftLeft_eq, Nat.testBit_shiftLeft, Nat.testBit_shiftLeft,
-    Nat.testBit_two_pow_sub_one, Nat.testBit_mod_two_pow, Nat.testBit_div_two_pow]
-  by_cases h : lo ≤ i
-  · simp only [ge_iff_le, h, decide_true, Bool.true_and, Nat.sub_add_cancel h]
-    cases n.testBit i <;> simp
-  · simp [h]
-
 /-- The chunks `f u`, for `u` from `1`, each `8 u` long: their length, and the entry `z` of chunk
 `u` at `4 u (u - 1) + z - 1`. -/
 theorem xh_chunks {α : Type} (f : ℕ → ℕ → α) (d : α) :
@@ -107,7 +96,7 @@ theorem xh_lxQ {u z : ℕ} (hu1 : 1 ≤ u) (hu : u < 4) (hz1 : 1 ≤ z) (hz : z 
     (by omega) hz1 hz
   show (lxQ e.val).getD _ 0 = _
   rw [show lxQ e.val = (List.range' 1 3).flatMap (fun u ↦ (List.range' 1 (8 * u)).map
-    fun z ↦ indexWord ((e.val &&& (2 ^ 8 - 1) * 2 ^ (8 * u)) / 2 ^ z)) from rfl, h, indexWord_eq, xh_and_mask]
+    fun z ↦ indexWord ((e.val &&& (2 ^ 8 - 1) * 2 ^ (8 * u)) / 2 ^ z)) from rfl, h, indexWord_eq, and_mask]
   rw [mul_two_pow_div (by omega)]
   rfl
 

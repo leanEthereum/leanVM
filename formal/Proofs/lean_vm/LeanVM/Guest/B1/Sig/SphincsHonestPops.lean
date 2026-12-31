@@ -226,7 +226,8 @@ theorem fors_hints_eq :
   show [("sp_fors", [E.ofBytes ((shOpen σ ch).take HashSig.valueBytes)]),
     ("sp_fors_sibs", (HashSig.chunks Sphincs.forsTreeHeight HashSig.valueBytes
       ((shOpen σ ch).drop HashSig.valueBytes)).map E.ofBytes), _] = _
-  rw [Prover.ofBytes_value (by simp [HashSig.valueBytes]), Prover.map_ofBytes_chunks, siblings_eq (List.mem_range.mp hc)]
+  rw [Prover.ofBytes_value (by simp [HashSig.valueBytes]), Prover.map_ofBytes_chunks,
+    siblings_eq (List.mem_range.mp hc)]
   rfl
 
 /-- **The counters' hints** are the layers'. -/
@@ -280,13 +281,6 @@ theorem sphincsHints_eq (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ =
 
 /-! ## Streams -/
 
-theorem map_getD_range' {α : Type} (l : List α) (d : α) {n : ℕ} (hn : l.length = n) :
-    (List.range n).map (fun i => l.getD i d) = l := by
-  subst hn
-  refine List.ext_getElem (by simp) fun i h1 h2 => ?_
-  simp only [List.getElem_map, List.getElem_range]
-  exact List.getD_eq_getElem _ _ h2
-
 section Streams
 
 variable {rd : Reader} {bb p : E}
@@ -294,7 +288,7 @@ variable {rd : Reader} {bb p : E}
 theorem stream_claim :
     (List.range 13).map (fun j => sphHonest pk m σ rd bb p (.h j)) =
       Prover.claimHint (shRoot pk) (shP pk) (shMsg m) :=
-  map_getD_range' _ 0 (by rw [shClaimHint_eq]; rfl)
+  map_getD_range _ 0 (by rw [shClaimHint_eq]; rfl)
 
 theorem stream_rand :
     (List.range 2).map (fun j => sphHonest pk m σ rd bb p (.rnd j)) = Prover.randomizerHint (shR σ) :=
@@ -309,7 +303,7 @@ theorem stream_junk :
 theorem stream_index :
     (List.range 14).map (fun j => sphHonest pk m σ rd bb p (.hx j)) =
       [Prover.lowWord (shL0 pk m σ), Prover.lowWord (shL1 pk m σ)] ++ shTopParts pk m σ :=
-  map_getD_range' ([Prover.lowWord (shL0 pk m σ), Prover.lowWord (shL1 pk m σ)] ++ shTopParts pk m σ) 0 rfl
+  map_getD_range ([Prover.lowWord (shL0 pk m σ), Prover.lowWord (shL1 pk m σ)] ++ shTopParts pk m σ) 0 rfl
 
 theorem stream_windows :
     (List.range 5).map (fun j => sphHonest pk m σ rd bb p (.win j)) =

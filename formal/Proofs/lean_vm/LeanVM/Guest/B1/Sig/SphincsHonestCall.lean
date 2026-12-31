@@ -56,9 +56,9 @@ theorem shSlData_ctr (l : ℕ) : (shSlData pk m σ l).ctr = (shPart σ l).take 4
   rfl
 
 /-- A layer's part of the signature holds its WOTS+C signature. -/
-theorem length_shSl_sig {l : ℕ} (hl : l < 3) : 804 ≤ (shSlData pk m σ l).sig.length := by
-  show 804 ≤ (shPart σ l).length
-  rw [length_shPart (σ := σ) hl]
+theorem length_shSl_sig {l : ℕ} (hl : l < 3) : SlData.wotsBytes ≤ (shSlData pk m σ l).sig.length := by
+  show SlData.wotsBytes ≤ (shPart σ l).length
+  rw [length_shPart (σ := σ) hl, show SlData.wotsBytes = 804 from rfl]
   split_ifs <;> omega
 
 theorem shSlData_digits (l : ℕ) : (shSlData pk m σ l).digits = shDigits pk m σ l := by

@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssHonestCells
+public import LeanVM.Guest.B1.Sig.Addr
 public import LeanVM.Guest.B1.Sig.XmssWots
 public import LeanVM.Guest.B1.Sig.ChainRows
 public import Spec.Guest.Prover
@@ -136,10 +136,12 @@ theorem xmssHints_eq (hidx : sig.fields.leafIndex = e) :
   · exact congrArg randomizerHint (sig_randomizer_bytes sig)
   · exact congrArg digitHints ((List.map_congr_left fun i _ ↦ xdDigit_eq pk e m sig i).trans
       (finRange_map_val chainCount fun i ↦ xDigit (xdD pk e m sig) i))
-  · exact (List.map_congr_left fun i _ ↦ (congrArg E.ofBytes (sig_value_bytes sig i)).trans (ofBytes_value (by simp))).trans
+  · exact (List.map_congr_left fun i _ ↦
+      (congrArg E.ofBytes (sig_value_bytes sig i)).trans (ofBytes_value (by simp))).trans
       (finRange_map_val chainCount fun i ↦ valueWord (xdVal sig i))
   · exact congrArg keyStream (xdEnds_eq pk e m sig)
-  · exact (List.map_congr_left fun i _ ↦ (congrArg E.ofBytes (sig_sibling_bytes sig i)).trans (ofBytes_value (by simp))).trans
+  · exact (List.map_congr_left fun i _ ↦
+      (congrArg E.ofBytes (sig_sibling_bytes sig i)).trans (ofBytes_value (by simp))).trans
       (finRange_map_val logLifetime fun l ↦ valueWord (xdSib sig l))
 
 /-! ## Lengths -/

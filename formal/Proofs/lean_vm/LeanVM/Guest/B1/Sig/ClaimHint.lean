@@ -121,7 +121,7 @@ theorem lane_leNat (b : List UInt8) : littleEndianLane b 0 = UInt64.ofNat (leNat
       simp [List.getD_eq_getElem?_getD, hk]]
 
 /-- A hint's `K` word of up to eight bytes is the word of their number. -/
-theorem sph_lowBytesWord_eq (b : List UInt8) : Prover.lowBytesWord b = word (leNat (b.take 8)) 0 := by
+theorem lowBytesWord_eq_leNat (b : List UInt8) : Prover.lowBytesWord b = word (leNat (b.take 8)) 0 := by
   rw [Prover.lowBytesWord, lane_leNat]
   rfl
 
@@ -515,6 +515,49 @@ theorem rangeRow_complete {rd : Reader} {ρ : X → E} {vs : List (Tm X)} {spare
     obtain ⟨n, hn, e⟩ := hv v hm
     rw [e]
     exact (holds_y2_mul_iff (by omega)).mpr hn, ho⟩
+
+/-! ## Lists of hints -/
+
+/-- **A short word is a number**: the word of at most eight bytes is the word of the number whose
+little-endian bytes they are. -/
+theorem lowBytesWord_eq {c : List UInt8} (hc : c.length ≤ 8) :
+    Prover.lowBytesWord c = word (leNat c) 0 ∧ leNat c < 256 ^ c.length ∧ leBytes (leNat c) c.length = c :=
+  ⟨by rw [lowBytesWord_eq_leNat, List.take_of_length_le hc], leNat_lt c, leBytes_leNat c⟩
+
+/-- A list's first `k n` bytes are its `n` chunks of `k` bytes. -/
+theorem take_eq_flatMap_chunks (bs : List UInt8) (k n : ℕ) :
+    bs.take (k * n) = (List.range n).flatMap fun i ↦ (bs.drop (k * i)).take k := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [List.range_succ, List.flatMap_append, ← ih, List.flatMap_singleton,
+      Nat.mul_succ k n, List.take_add]
+
+/-- A list's entries, read back from the front. -/
+theorem map_getD_range {α : Type} (l : List α) (d : α) {n : ℕ} (hn : l.length = n) :
+    (List.range n).map (fun i => l.getD i d) = l := by
+  subst hn
+  refine List.ext_getElem (by simp) fun i h1 h2 => ?_
+  simp only [List.getElem_map, List.getElem_range]
+  exact List.getD_eq_getElem _ _ h2
+
+/-- An entry of a list of `K` words, zero past its end, is in `K`. -/
+theorem isInK_getD {l : List E} (h : ∀ x ∈ l, IsInK x) (i : ℕ) : IsInK (l.getD i 0) := by
+  rw [List.getD_eq_getElem?_getD]
+  rcases hi : l[i]? with _ | x
+  · exact (isInK_iff _).mpr ⟨0, ofK_zero.symm⟩
+  · exact h x (List.mem_of_getElem? hi)
+
+/-- A mask of `k` bits from bit `lo` keeps the number's bits `lo` to `lo + k - 1`. -/
+theorem and_mask (n k lo : ℕ) : n &&& (2 ^ k - 1) * 2 ^ lo = n / 2 ^ lo % 2 ^ k * 2 ^ lo := by
+  apply Nat.eq_of_testBit_eq
+  intro i
+  rw [Nat.testBit_and, ← Nat.shiftLeft_eq, ← Nat.shiftLeft_eq, Nat.testBit_shiftLeft, Nat.testBit_shiftLeft,
+    Nat.testBit_two_pow_sub_one, Nat.testBit_mod_two_pow, Nat.testBit_div_two_pow]
+  by_cases h : lo ≤ i
+  · simp only [ge_iff_le, h, decide_true, Bool.true_and, Nat.sub_add_cancel h]
+    cases n.testBit i <;> simp
+  · simp [h]
 
 end
 end LeanVM.Guest.B1.Sig

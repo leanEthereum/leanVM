@@ -50,7 +50,8 @@ theorem keyStream_eq {vs : List (List UInt8)} (hv : ∀ v ∈ vs, v.length = 20)
     have h0 : 0 < 136 - (42 + 20 * p.2) % 136 := by omega
     rw [hc, cutWords, ite_eq_right (by omega)]
     generalize 136 - (42 + 20 * p.2) % 136 = cut at *
-    simp [List.filter, nil_iff, hl, Nat.ne_of_gt h0, wordOfBytes, List.take_of_length_le (Nat.le_of_eq hl), show cut < 20 by omega]
+    simp [List.filter, nil_iff, hl, Nat.ne_of_gt h0, wordOfBytes, List.take_of_length_le (Nat.le_of_eq hl),
+      show cut < 20 by omega]
 
 /-- The words of the values from the `s`-th on: value `s + i`'s are `streamAt (s + i) - streamAt s`
 words in. -/

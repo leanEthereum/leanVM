@@ -41,28 +41,13 @@ variable {pk : Sphincs.PublicKey} {m : HashSig.Message} {σ : Sphincs.Signature}
 
 /-! ## Words of `K` -/
 
-/-- A list's first `k n` bytes are its `n` chunks of `k` bytes. -/
-theorem sh_take_eq_flatMap_chunks (bs : List UInt8) (k n : ℕ) :
-    bs.take (k * n) = (List.range n).flatMap fun i ↦ (bs.drop (k * i)).take k := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    rw [List.range_succ, List.flatMap_append, ← ih, List.flatMap_singleton,
-      Nat.mul_succ k n, List.take_add]
-
 theorem shIsInK_word (n : ℕ) : IsInK (word n 0) := ofK_isInK (K.ofBits n)
-
-theorem isInK_getD' {l : List E} (h : ∀ x ∈ l, IsInK x) (i : ℕ) : IsInK (l.getD i 0) := by
-  rw [List.getD_eq_getElem?_getD]
-  rcases hi : l[i]? with _ | x
-  · exact (isInK_iff _).mpr ⟨0, ofK_zero.symm⟩
-  · exact h x (List.mem_of_getElem? hi)
 
 /-! ## The hint's words -/
 
 theorem shH_inK (k : ℕ) : IsInK (shHintE pk m k) := by
   rw [shHintE_get]
-  refine isInK_getD' ?_ k
+  refine isInK_getD ?_ k
   simp only [hintList, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
   exact ⟨shIsInK_word _, shIsInK_word _, shIsInK_word _, shIsInK_word _, shIsInK_word _, shIsInK_word _,
     shIsInK_word _, shIsInK_word _, shIsInK_word _, shIsInK_word _, shIsInK_word _, shIsInK_word _, shIsInK_word _⟩
@@ -72,7 +57,7 @@ theorem shH_word {i : ℕ} (hi : i < 5) : ∃ n < 2 ^ 32, shHintE pk m i = word 
 
 /-- A hinted word of at most four bytes is the word of a number below `2^32`. -/
 theorem lowBytes_word32 {b : List UInt8} (hb : b.length ≤ 4) : ∃ n < 2 ^ 32, Prover.lowBytesWord b = word n 0 := by
-  refine ⟨leNat b, ?_, by rw [sph_lowBytesWord_eq, List.take_of_length_le (by omega)]⟩
+  refine ⟨leNat b, ?_, by rw [lowBytesWord_eq_leNat, List.take_of_length_le (by omega)]⟩
   calc leNat b < 256 ^ b.length := leNat_lt b
     _ ≤ 256 ^ 4 := Nat.pow_le_pow_right (by norm_num) hb
     _ = 2 ^ 32 := by norm_num
@@ -190,7 +175,7 @@ theorem shHint_pBytes : (shHint pk m).pBytes = shP pk := by
   have h : ∀ i < 5, leBytes (shPn pk i) 4 = ((shP pk).drop (4 * i)).take 4 := fun i hi => by
     have := leBytes_leNat (((shP pk).drop (4 * i)).take 4)
     rwa [hl i hi] at this
-  have hc := sh_take_eq_flatMap_chunks (shP pk) 4 5
+  have hc := take_eq_flatMap_chunks (shP pk) 4 5
   rw [List.take_of_length_le (by rw [length_shP])] at hc
   simp only [List.range_succ, List.range_zero, List.nil_append, List.flatMap_cons, List.flatMap_nil,
     List.append_nil, List.cons_append] at hc
@@ -207,7 +192,7 @@ theorem shHint_msgBytes : (shHint pk m).msgBytes = shMsg m := by
     fun i hi => by
       have := leBytes_leNat (((shMsg m).drop (8 * i)).take 8)
       rwa [hl i hi] at this
-  have hc := sh_take_eq_flatMap_chunks (shMsg m) 8 5
+  have hc := take_eq_flatMap_chunks (shMsg m) 8 5
   rw [List.take_of_length_le (by rw [length_shMsg])] at hc
   simp only [List.range_succ, List.range_zero, List.nil_append, List.flatMap_cons, List.flatMap_nil,
     List.append_nil, List.cons_append] at hc

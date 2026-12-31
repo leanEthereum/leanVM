@@ -34,14 +34,6 @@ open HashSig LeanXmss
 
 @[expose] public section
 
-/-- A list's entries, read back from the front. -/
-theorem xp_map_getD_range {α : Type} (l : List α) (d : α) {n : ℕ} (hn : l.length = n) :
-    (List.range n).map (fun i => l.getD i d) = l := by
-  subst hn
-  refine List.ext_getElem (by simp) fun i h1 h2 => ?_
-  simp only [List.getElem_map, List.getElem_range]
-  exact List.getD_eq_getElem _ _ h2
-
 /-- Four digits, most significant first, folded back into their byte. -/
 theorem fold4_digits {v : ℕ} (hv : v < 256) :
     [byteDigit v 0, byteDigit v 1, byteDigit v 2, byteDigit v 3].foldl (fun b d => 4 * b + d) 0 = v := by
@@ -58,7 +50,7 @@ variable {rd : Reader} {p : E} {pk : PublicKey} {e : LeafIndex} {m : Message} {s
 theorem xh_claimHint :
     (List.range (guest_const% CLAIM_HINT)).map (fun i => xHonestAt rd p pk e m sig (.h i)) =
       claimHint (xdRoot pk) (xdP pk) m.bytes.toList :=
-  xp_map_getD_range _ 0 (by rw [claimHint_eq (by simp [xd_len_root])]; rfl)
+  map_getD_range _ 0 (by rw [claimHint_eq (by simp [xd_len_root])]; rfl)
 
 theorem xh_randHint :
     (List.range 2).map (fun j => xHonestAt rd p pk e m sig (.rnd j)) = randomizerHint (xdR sig) :=
@@ -104,7 +96,7 @@ theorem xh_digitsHint :
 
 theorem xh_streamHint :
     (List.range 92).map (fun k => xHonestAt rd p pk e m sig (.st k)) = keyStream (xdEnds pk e m sig) :=
-  xp_map_getD_range _ 0 (by
+  map_getD_range _ 0 (by
     rw [length_keyStream (length_of_mem_xdEnds pk e m sig), xdEnds, List.length_map, List.length_range]; rfl)
 
 /-- **The chains' starts** are their hint, a word a chain. -/
@@ -118,7 +110,7 @@ theorem xh_sibsHint :
       (List.range 32).map fun l ↦ LeanVM.Core.Value.Keccak.valueWord (xdSib sig l) := rfl
 
 theorem xh_qHint : (List.range 48).map (fun k => xHonestAt rd p pk e m sig (.q k)) = lxQ e.val :=
-  xp_map_getD_range _ 0 (by simp [lxQ, lxWindow, LeanXmss.logLifetime, List.range'])
+  map_getD_range _ 0 (by simp [lxQ, lxWindow, LeanXmss.logLifetime, List.range'])
 
 end Pushes
 

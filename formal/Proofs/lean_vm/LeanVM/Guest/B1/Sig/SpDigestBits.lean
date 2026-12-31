@@ -209,7 +209,6 @@ theorem testBit_spPlace {e n k t : ℕ} (hen : e + n ≤ 216) (ht : t < 216) :
     · rw [decide_eq_true (List.mem_range.mpr h'), decide_eq_false (by omega)]; simp
     · rw [decide_eq_false (fun hm => h' (List.mem_range.mp hm))]; simp
 
-
 /-! ## The digest -/
 
 /-- Digest cell `q`'s sum of the steps' constants and the hinted bits `J q` no window reads. -/

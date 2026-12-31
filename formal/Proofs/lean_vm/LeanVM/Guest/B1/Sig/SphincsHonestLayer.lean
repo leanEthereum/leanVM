@@ -49,7 +49,7 @@ theorem slPops_honest (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = t
   refine congrArg₂ List.cons ?_ (congrArg₂ List.cons ?_ (congrArg₂ List.cons ?_ rfl))
   · refine Prod.ext rfl ?_
     simp only [runE, List.map_map]
-    exact map_getD_range' (Prover.keyStream D.ends) 0 (by
+    exact map_getD_range (Prover.keyStream D.ends) 0 (by
       rw [length_keyStream fun v hv => ?_, SlData.ends_eq hsig]
       on_goal 2 =>
         rw [SlData.ends_eq hsig] at hv
@@ -58,7 +58,7 @@ theorem slPops_honest (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = t
       simp)
   · refine Prod.ext rfl ?_
     show (List.range spV).map (fun i => Prover.count (D.d i)) = _
-    conv_rhs => rw [← map_getD_range' D.digits 0 hdl]
+    conv_rhs => rw [← map_getD_range D.digits 0 hdl]
     rw [List.map_map]
     rfl
   · refine Prod.ext rfl ?_
@@ -66,7 +66,7 @@ theorem slPops_honest (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = t
       (HashSig.chunks Sphincs.chainCount HashSig.valueBytes ((shPart σ l).drop 4)).map valueWord
     rw [shValues_eq hl]
     show _ = D.values.map valueWord
-    conv_rhs => rw [← map_getD_range' D.values [] hvl]
+    conv_rhs => rw [← map_getD_range D.values [] hvl]
     rw [List.map_map]
     rfl
 
