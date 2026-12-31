@@ -431,19 +431,11 @@ theorem streamCmd_iff (hn : StreamOk n) {b : ℕ} (hb : b < streamBlocks n)
     simp only [streamState, streamLayout, Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte]
     rfl
 
-/-- Every command of a mapped list holds. -/
-theorem satList_mapCmd {α : Type} {F : α → Cmd X} :
-    ∀ {l : List α}, Cmd.SatList rd ρ (l.map F) ↔ ∀ a ∈ l, (F a).Sat rd ρ
-  | [] => by simp [Cmd.SatList]
-  | a :: l => by
-    rw [List.map_cons, Cmd.satList_cons, satList_mapCmd]
-    simp
-
 /-- `stream_hash`'s commands hold when every block's does. -/
 theorem satList_streamHash : Cmd.SatList rd ρ (streamHash c0 t st states out n) ↔
     ∀ b < streamBlocks n, (Cmd.keccak (streamIns c0 t st states n b) (streamOuts states out (streamBlocks n) b)
       (streamFlags (streamBlocks n) b)).Sat rd ρ := by
-  rw [streamHash, satList_mapCmd]
+  rw [streamHash, satList_map]
   simp only [List.mem_range]
 
 /-- **`stream_hash`, sound**: its commands write the truncated hash of the key's input. -/
