@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.Bytes
 
-  The guest's cells as 128-bit values and as bytes: a cell is its two 64-bit halves, and its bytes
-  are its limbs'.
+  The guest's words as numbers and as bytes: a word's bytes are its number's, little endian.
 -/
 
 module
@@ -12,6 +11,7 @@ public import Spec.Schemes.LeanSphincs
 public import Common.MessageValue
 public import Common.DigestBytes
 public import LeanVM.Core.Value.KeccakLayout
+public import LeanVM.Core.Value.KeccakWords
 public import LeanVM.Core.Value.Tower
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.NormNum
@@ -19,12 +19,14 @@ import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 
 /-!
-# Cells as the schemes' values
+# Words as the schemes' values
 
 The schemes hash byte strings `P || A || payload` (`HashSig.littleEndianBytes`), the guest hashes
-cells (`Value.Keccak.cellBytes`). A cell `x` reads back as the 128-bit value `cellVal x`.
+words: cells of sixteen bytes (`Value.Keccak.cellBytes`, the 128-bit value `cellVal x`) and words of
+up to `24` (`Value.Keccak.firstBytes`).
 
-Everything goes through `leBytes n k`, the `k` low little-endian bytes of `n`.
+Everything goes through `leBytes n k`, the `k` low little-endian bytes of `n`: the first `k` bytes of
+the word of a number `n` are `leBytes n k` (`firstBytes_eOfNat192`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -82,6 +84,14 @@ theorem leBytes_append (n a b : Nat) : leBytes n a ++ leBytes (n / 256 ^ a) b = 
     simp only [getElem_leBytes, length_leBytes, Nat.div_div_eq_div_mul, ← pow_add]
     congr 3
     omega
+
+theorem leBytes_take {n j k : ℕ} (h : j ≤ k) : (leBytes n k).take j = leBytes n j := by
+  have := leBytes_append n j (k - j)
+  rw [show j + (k - j) = k by omega] at this
+  rw [← this, List.take_left' (by simp)]
+
+theorem leBytes_zero (k : ℕ) : leBytes 0 k = List.replicate k 0 := by
+  simp [leBytes, List.ofFn_const]
 
 theorem leBytes_add_mul (lo hi a b : Nat) (hlo : lo < 256 ^ a) :
     leBytes (lo + 256 ^ a * hi) (a + b) = leBytes lo a ++ leBytes hi b := by
@@ -194,6 +204,54 @@ theorem cellNat_eOfNat192 {n : Nat} (h : n < 2 ^ 128) : cellNat (eOfNat192 n) = 
   rw [Nat.mod_eq_of_lt h2]
   have := Nat.mod_add_div n (2 ^ 64)
   omega
+
+/-! ## The word of a number -/
+
+/-- The bytes of the word of `n`. -/
+theorem toBytes_eOfNat192 (n : ℕ) : E.toBytes (eOfNat192 n) = leBytes n 24 := by
+  have h (m : ℕ) : K.toBytes (K.ofBits m) = leBytes m 8 := by
+    rw [kBytes_eq, kToNat_ofBits, show (2 : ℕ) ^ 64 = 256 ^ 8 by norm_num, leBytes_mod]
+  simp only [E.toBytes, eOfNat192, ofLimbs_limb0, ofLimbs_limb1, ofLimbs_limb2, h]
+  rw [show (2 : ℕ) ^ 64 = 256 ^ 8 by norm_num, show (2 : ℕ) ^ 128 = 256 ^ (8 + 8) by norm_num,
+    leBytes_append, leBytes_append]
+
+/-- **The first `k` bytes of the word of `n`.** -/
+theorem firstBytes_eOfNat192 (n : ℕ) {k : ℕ} (hk : k ≤ 24) : firstBytes k (eOfNat192 n) = leBytes n k := by
+  rw [firstBytes, toBytes_eOfNat192, leBytes_take hk]
+
+/-- **The word of a number holds `k` bytes** exactly when the number is below `256^k`. -/
+theorem wordHolds_eOfNat192_iff {n k : ℕ} (hk : k ≤ 24) (hn : n < 256 ^ 24) :
+    WordHolds k (eOfNat192 n) ↔ n < 256 ^ k := by
+  have h24 : leBytes n 24 = leBytes n k ++ leBytes (n / 256 ^ k) (24 - k) := by
+    rw [leBytes_append, Nat.add_sub_cancel' hk]
+  rw [WordHolds, toBytes_eOfNat192, h24, List.drop_left' (by simp)]
+  constructor
+  · intro h
+    have h := congrArg leNat h
+    have hlt : n / 256 ^ k < 256 ^ (24 - k) := by
+      rw [Nat.div_lt_iff_lt_mul (by positivity), ← pow_add, Nat.sub_add_cancel hk]
+      exact hn
+    rw [leNat_leBytes, Nat.mod_eq_of_lt hlt, ← leBytes_zero, leNat_leBytes, Nat.zero_mod] at h
+    exact (Nat.div_eq_zero_iff_lt (by positivity)).mp h
+  · intro h
+    rw [Nat.div_eq_of_lt h, leBytes_zero]
+
+theorem wordHolds_eOfNat192 {n k : ℕ} (hk : k ≤ 24) (h : n < 256 ^ k) : WordHolds k (eOfNat192 n) :=
+  (wordHolds_eOfNat192_iff hk (h.trans_le (Nat.pow_le_pow_right (by norm_num) hk))).mpr h
+
+/-- The zero word holds any number of bytes. -/
+theorem wordHolds_zero (n : ℕ) : WordHolds n 0 := by
+  rw [WordHolds, show E.toBytes 0 = List.replicate 24 0 by decide, List.drop_replicate]
+
+/-! ## Cells as words -/
+
+theorem firstBytes_sixteen (x : E) : firstBytes 16 x = cellBytes x := by
+  rw [firstBytes, E.toBytes, List.take_left' (by simp)]
+  rfl
+
+theorem wordHolds_sixteen_iff {x : E} : WordHolds 16 x ↔ x.limb 2 = 0 := by
+  rw [WordHolds, E.toBytes, List.drop_left' (by simp)]
+  exact ⟨fun h ↦ kToBytes_inj h, fun h ↦ by rw [h]; rfl⟩
 
 end
 end LeanVM.Guest.B1.Sig
