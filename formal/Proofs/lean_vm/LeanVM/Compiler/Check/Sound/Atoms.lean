@@ -145,7 +145,7 @@ theorem isConst_ok {f : Facts} {x : Cell} {c : ℕ} (h : isConst f x c = true) (
 theorem isOne_ok {f : Facts} {x : Cell} (h : isOne f x = true) (hf : Ok Γ fp f) :
     wd Γ.L fp x = 1 := (isConst_ok h hf).trans word_one
 
-theorem isSelf_ok {f : Facts} {main : Bool} {x : Cell} (hm : main = true → fp = 1)
+theorem isSelfFp_ok {f : Facts} {main : Bool} {x : Cell} (hm : main = true → fp = 1)
     (h : isSelfFp f main x = true) (hf : Ok Γ fp f) : wd Γ.L fp x = ofK fp := by
   unfold isSelfFp at h
   split at h
@@ -480,10 +480,10 @@ theorem miPool_ok {main : Bool} (hm : main = true → fp = 1) {f : Facts} {m : M
           split at h2
           · next s e hs =>
             rw [Bool.and_eq_true, Nat.beq_eq] at h2
-            rw [valP, hP _ _ hs, ← h2.2, ← isSelf_ok hm h2.1 hf]
+            rw [valP, hP _ _ hs, ← h2.2, ← isSelfFp_ok hm h2.1 hf]
             rfl
           · next x hx =>
-            have := mat_ok (w := ofK fp) hf (fun y hy => isSelf_ok hm hy hf) _ _ _ h2
+            have := mat_ok (w := ofK fp) hf (fun y hy => isSelfFp_ok hm hy hf) _ _ _ h2
             rw [ofBits_one, mul_one] at this
             rw [valP_of_cell (hP _ _ hx), this]
           · cases h2
