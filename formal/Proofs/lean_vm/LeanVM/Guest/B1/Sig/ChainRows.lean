@@ -26,14 +26,6 @@ open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Re
 
 variable {X : Type} {rd : Reader} {ρ : X → E}
 
-/-- Every command of a mapped list holds. -/
-theorem satList_map {α : Type} {F : α → Cmd X} :
-    ∀ {l : List α}, Cmd.SatList rd ρ (l.map F) ↔ ∀ a ∈ l, (F a).Sat rd ρ
-  | [] => by simp [Cmd.SatList]
-  | a :: l => by
-    rw [List.map_cons, Cmd.satList_cons, satList_map]
-    simp
-
 theorem length_kWalk {pre : ℕ → List UInt8} {x : List UInt8} (hx : x.length = 20) :
     ∀ n j : ℕ, (kWalk pre j n x).length = 20
   | 0, _ => hx
