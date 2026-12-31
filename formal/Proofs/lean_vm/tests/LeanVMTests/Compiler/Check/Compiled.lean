@@ -115,17 +115,14 @@ example : [matchArms, conditionals].all (fun (l, tables) =>
 
 /-! ## The heads -/
 
-/-- `o` with one return cell more. -/
-def oneMoreRet (o : Out) : Out := let (core, rets, rest) := o.1; ((core, rets + 1, rest), o.2)
+/-- `o` with a frame of `n` cells. -/
+def withFrame (o : Out) (n : Nat) : Out := (o.1, { o.2.1 with frameSize := n }, o.2.2)
 
-/-- Each function's head passes (`headOk`), and is refused with one return cell more than its `return`s have values:
-its caller would store its frame pointer one cell past where it reads it. -/
+/-- Each function's head passes (`headOk`), as it does with a frame of the calling convention's cells alone, and is
+refused with one cell fewer. -/
 example : [matchArms, conditionals].all (fun (l, _) => l.all fun o =>
-    headOk (tfOf o) (pfOf o) && !headOk (tfOf (oneMoreRet o)) (pfOf (oneMoreRet o))) = true := by decide +kernel
-/-- A `return` of another count than the return cells: the last one, one in a branch, one in an arm. -/
-example : [retsLenLR 1 [.ret [.n 0]], retsLenLR 1 [.ret []],
-    retsLenLR 1 [.ite (.n 0) [.ret [.n 0, .n 0]] [], .ret [.n 0]],
-    retsLenLR 1 [.match_ (.n 0) [[.ret [.n 0]], [.ret []]], .ret [.n 0]]] = [true, false, false, false] := by
-  decide +kernel
+    let n := 3 + (tfOf o).core.params.length + (tfOf o).rets
+    headOk (tfOf o) (pfOf o) && headOk (tfOf o) (pfOf (withFrame o n)) &&
+      !headOk (tfOf o) (pfOf (withFrame o (n - 1)))) = true := by decide +kernel
 
 end LeanVMTests.Compiler.Check.Compiled
