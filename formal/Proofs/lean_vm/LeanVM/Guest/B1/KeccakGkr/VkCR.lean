@@ -239,7 +239,8 @@ theorem vk_addr_mem :
     Stmt.atom (.frameAddr (.n 633) (vRun 612 13)) ∈ (fn% «verify_keccak»).body ∧
     Stmt.atom (.frameAddr (.n (vkE + 6)) (vRun (slP 680 15) 13)) ∈ (fn% «verify_keccak»).body := by
   have h : [Stmt.atom (.frameAddr (.n step0I) (vRun 67 13)), .atom (.frameAddr (.n 633) (vRun 612 13)),
-      .atom (.frameAddr (.n (vkE + 6)) (vRun (slP 680 15) 13))].all (fun t ↦ vkPre.any fun s ↦ stmtEqb s t) = true := by
+      .atom (.frameAddr (.n (vkE + 6)) (vRun (slP 680 15) 13))].all
+        (fun t ↦ vkPre.any fun s ↦ stmtEqb s t) = true := by
     decide +kernel
   simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at h
   rw [vk_body, vkT_pre]

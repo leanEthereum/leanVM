@@ -79,7 +79,8 @@ theorem vkStepsT_holds {S : KeccakState}
       ClaimRec rd ((0 : ℕ) = 1) (σ (.n 92) * gen ^ (22 * 12)) c' (τ - 3) ∧
       σ (.n 606) = σ (.n 1) * gen * gen ^ xs.length ∧ next := by
   rw [vkStepsT, holdsList_append] at h
-  obtain ⟨xs, c1, S1, hx, r, t, hc1, o, u, h⟩ := stepT_holds0 ht hτ1 hτ2 h12 h28 h42 hcr hg0 hg1 hcsL hcs hw0 hpk hK h
+  obtain ⟨xs, c1, S1, hx, r, t, hc1, o, u, h⟩ :=
+    stepT_holds0 ht hτ1 hτ2 h12 h28 h42 hcr hg0 hg1 hcsL hcs hw0 hpk hK h
   obtain ⟨ys, c', S', hy, r', t', hc', u', hn⟩ :=
     steps_holds hτ1 hτ2 h12 h28 h42 hK le_rfl (by norm_num) t hc1 (by simp [claimV]) o h
   rw [stepB_last] at t' u'
