@@ -109,11 +109,6 @@ theorem block_callee {f : FnId} {k : Memory.Tree} (hl : W.core.loop f = false)
       obtain ⟨tf, htf, rfl, hname⟩ := core_find hf
       rw [block_not_loop hl, World.fsB_of_find ⟨tf, htf, hname⟩]
 
-/-- The words an untaken call reserves are the callee frame's cells before its return cells. -/
-theorem tailB_eq (tf : TracedFn) : World.tailB tf = argBase + tf.core.params.length := by
-  unfold World.tailB argBase
-  omega
-
 /-- **The block of a loop's run** from a call of `n` arguments: `L` frames of the loop helper in
 the layout, and the call's tail. -/
 theorem block_callee_loop (hc : W.Checked) {f : FnId}
@@ -132,7 +127,8 @@ theorem block_callee_loop (hc : W.Checked) {f : FnId}
       rw [block_chain hl _ L hL, World.fsB_of_find ⟨tf, htf, hname⟩, ← hname,
         fsB_tailKey hc.compiled.nodup
           (fun tf' htf' => (hc.conds tf' htf').short) htf,
-        tailB_eq, ← hp, List.length_map]
+        World.tailB, ← hp, List.length_map]
+      rfl
 
 /-- `K.ofBits` of `g^(2^64 - 1 - st)`'s bits times `g^(st + L)` is `g^L`. -/
 theorem gpow_shift {st L : ℕ} (h : st + L < LeanVM.Prover.Exec.maxCells) :
@@ -153,8 +149,8 @@ theorem block_phantom (hc : W.Checked) {f : FnId} {σ' : Val}
   rw [Memory.Tree.block]
   rw [← hname, fsB_tailKey hc.compiled.nodup
       (fun tf' htf' => (hc.conds tf' htf').short) htf,
-    tailB_eq, ← hp, List.length_map]
-  simp
+    World.tailB, ← hp, List.length_map]
+  simp [argBase]
 
 /-- The callee of an untaken call is a phantom of its function on the call's arguments. -/
 theorem kidsValid_getP {P : Core.Program} {rd : Reader} {σ : Val} :
