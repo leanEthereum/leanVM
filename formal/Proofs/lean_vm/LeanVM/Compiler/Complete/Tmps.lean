@@ -89,12 +89,10 @@ theorem TmpsApart.parts (h : TmpsApart tf pf) :
       (cellCounts (tmpCellSet pf.locs (Stmt.tmpsList tf.core.body)) (blockOps pf.fn.body 0)) =
       true ∧ distinctCells pf.locs (Stmt.tmpsList tf.core.body) {} = true ∧
     tmpOpsB (tmpCellSet pf.locs (Stmt.tmpsList tf.core.body)) (blockOps pf.fn.body 0) = true ∧
-    (tmpCellSet pf.locs (Stmt.tmpsList tf.core.body)).contains
-      (2 + tf.core.params.length + tf.rets) = false ∧ noShift0 pf.locs = true := by
+    noShift0 pf.locs = true := by
   unfold TmpsApart tmpsApartB at h
-  rw [nmapSeq_eq, nmapSeq_eq, Bool.and_eq_true, Bool.and_eq_true,
-    Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true, Bool.not_eq_true'] at h
-  exact ⟨h.2.1.1.1.1, h.2.1.1.1.2, h.2.2, h.2.1.1.2, h.2.1.2⟩
+  rw [nmapSeq_eq, nmapSeq_eq, Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true] at h
+  exact ⟨h.2.1.1.1, h.2.1.1.2, h.2.2, h.2.1.2⟩
 
 theorem trieVals_get {α : Type} : ∀ (t : Trie α) (n : ℕ) (a : α), t.get n = some a → a ∈ trieVals t
   | .nil, _, _, h => by simp at h
@@ -110,7 +108,7 @@ theorem trieVals_get {α : Type} : ∀ (t : Trie α) (n : ℕ) (a : α), t.get n
 /-- **No place is a shift by `g^0`.** -/
 theorem TmpsApart.noShift0 (h : TmpsApart tf pf) (v : V) (n : ℕ) :
     pf.locs[v]? ≠ some (.shifted n 0) := fun he => by
-  have hb := h.parts.2.2.2.2
+  have hb := h.parts.2.2.2
   unfold Complete.noShift0 at hb
   rw [KMap.getElem?_eq] at he
   unfold KMap.get? at he
