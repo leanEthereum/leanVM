@@ -194,18 +194,18 @@ theorem fits_verifyExecution_ret {γ : Type} (ev : List K → List E → E → V
     ∃ a, decSizes bytecode (hist.take skSizes.length) = some a ∧
       Fits [] ((verifyExecution ev bytecode pd).bind fun _ ↦ VerifierProgram.ret c) hist
         (skSizes ++ skBodyFull a.1 a.2) := by
-  have hcont : ∀ x, ((veRestG pd x).bind fun _ ↦ (veCheck ev x).bind fun _ ↦
-      VerifierProgram.ret c) = ((veCheck ev x).bind fun _ ↦ (veRestG pd x).bind fun _ ↦
-      VerifierProgram.ret c) ∨ ((veRestG pd x).bind fun _ ↦ (veCheck ev x).bind fun _ ↦
+  have hcont : ∀ x, ((veRestG x).bind fun _ ↦ (veCheck ev x).bind fun _ ↦
+      VerifierProgram.ret c) = ((veCheck ev x).bind fun _ ↦ (veRestG x).bind fun _ ↦
+      VerifierProgram.ret c) ∨ ((veRestG x).bind fun _ ↦ (veCheck ev x).bind fun _ ↦
       VerifierProgram.ret c).NeverRet := fun x ↦
     VerifierProgram.bind_postpone (SkelP.eq_ret_or (hev _ _ _)) _ _
   have hlate : (verifyExecution ev bytecode pd).bind (fun _ ↦ VerifierProgram.ret c) =
-      (vePre bytecode).bind fun x ↦ (veRestG pd x).bind fun _ ↦ (veCheck ev x).bind fun _ ↦
+      (vePre bytecode pd).bind fun x ↦ (veRestG x).bind fun _ ↦ (veCheck ev x).bind fun _ ↦
         VerifierProgram.ret c := by
     rw [verifyExecution_eq]
     simp only [VerifierProgram.bind_assoc]
   have hearly : (verifyExecutionClaimsG ev bytecode pd).bind (fun _ ↦ VerifierProgram.ret c) =
-      (vePre bytecode).bind fun x ↦ (veCheck ev x).bind fun _ ↦ (veRestG pd x).bind fun _ ↦
+      (vePre bytecode pd).bind fun x ↦ (veCheck ev x).bind fun _ ↦ (veRestG x).bind fun _ ↦
         VerifierProgram.ret c := by
     rw [verifyExecutionClaimsG_eq]
     simp only [VerifierProgram.bind_assoc, VerifierProgram.ret_bind]

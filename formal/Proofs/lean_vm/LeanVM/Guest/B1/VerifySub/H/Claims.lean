@@ -2,8 +2,8 @@
   LeanVM.Guest.B1.VerifySub.H.Claims
 
   `verify_tables`' honest claims (`VtHonest`): their columns are `claimColumns`, their values the
-  framework words, the tables' evaluations and the public input's, their points the bus point's
-  prefixes, the table sumcheck's point's prefixes (`chi`) and the public input's point.
+  framework words and the tables' evaluations, their points the bus point's prefixes and the table
+  sumcheck's point's prefixes (`chi`).
 -/
 
 module
@@ -17,11 +17,10 @@ import LeanVM.Guest.LitRef
 # The honest claims
 
 `termsPure_snd`: the table loop's claims, table by table. For an accepted honest run
-(`VtHonest.Ok`, six row counts): `claims_split` (the bus's five, the tables' `N_COL_EVALS`, the public
-input's three), `vtH_columns` (`claimColumns`), `vtH_values` (the framework words, the evaluations,
-`pcW`), `vtH_points` (by position: the bus point cut to `logMemory` four times and to
-`logBytecode` once, then evaluation `k`'s table's height of `chiW`, then the public input's
-point).
+(`VtHonest.Ok`, six row counts): `claims_split` (the bus's five, the tables' `N_COL_EVALS`),
+`vtH_columns` (`claimColumns`), `vtH_values` (the framework words, the evaluations), `vtH_points`
+(by position: the bus point cut to `logMemory` four times and to `logBytecode` once, then
+evaluation `k`'s table's height of `chiW`).
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -164,10 +163,9 @@ theorem rowsT_heights (hr : H.rows.length = 6) :
       omega)]
   rfl
 
-/-- The honest claims, in three parts. -/
+/-- The honest claims, in two parts. -/
 theorem claims_split (h : H.Ok) :
-    H.claims = H.busH.claims ++ (List.zip H.rowsT H.evsT).flatMap (rowClaims H.pts.reverse) ++
-      H.pclaims := by
+    H.claims = H.busH.claims ++ (List.zip H.rowsT H.evsT).flatMap (rowClaims H.pts.reverse) := by
   rw [(vt_spec h).2.2.1, VtHonest.terms, termsPure_snd]
   rfl
 
@@ -181,14 +179,13 @@ theorem busH_claims_values (h : H.Ok) : H.busH.claims.map (·.value) = H.xs5 := 
     rw [hx, hm]
     rfl
 
-/-- **The honest claims' values**: the framework words, the evaluations, the public input's. -/
+/-- **The honest claims' values**: the framework words, the evaluations. -/
 theorem vtH_values (h : H.Ok) :
-    H.claims.map (·.value) = H.xs5 ++ H.evsT.flatten ++ H.pcW := by
+    H.claims.map (·.value) = H.xs5 ++ H.evsT.flatten := by
   have h6 : H.rowsT.length = H.evsT.length := by rw [h.hevl]
-  rw [claims_split h, List.map_append, List.map_append, busH_claims_values h, List.map_flatMap]
+  rw [claims_split h, List.map_append, busH_claims_values h, List.map_flatMap]
   simp only [rowClaims_values]
   rw [flatMap_snd_zip _ _ h6]
-  rfl
 
 theorem busH_claims_columns (h : H.Ok) :
     H.busH.claims.map (·.column) =
@@ -199,15 +196,9 @@ theorem busH_claims_columns (h : H.Ok) :
   match m, h2 with
   | [a, b, c], _ => rfl
 
-theorem pclaims_columns : H.pclaims.map (·.column) = [memory0, memory1, memory2] := rfl
-
-theorem pclaims_points :
-    H.pclaims.map (·.point) =
-      List.replicate 3 (H.rm :: List.replicate ((H.L.placement memory0).variableCount - 1) 0) := rfl
-
 /-- **The honest claims' columns.** -/
 theorem vtH_columns (h : H.Ok) (hr : H.rows.length = 6) : H.claims.map (·.column) = claimColumns := by
-  rw [claims_split h, List.map_append, List.map_append, pclaims_columns, busH_claims_columns h, List.map_flatMap]
+  rw [claims_split h, List.map_append, busH_claims_columns h, List.map_flatMap]
   simp only [rowClaims_columns]
   rw [flatMap_rows (fun t _ ev ↦ (List.range ev.length).map (globalColumnBases.getD t.opcode 0 + ·))
     (fun t _ ↦ (List.range t.width).map (globalColumnBases.getD t.opcode 0 + ·))
@@ -220,12 +211,11 @@ theorem vtH_columns (h : H.Ok) (hr : H.rows.length = 6) : H.claims.map (·.colum
 /-- **The honest claims' points**, by position. -/
 theorem vtH_points (h : H.Ok) (hr : H.rows.length = 6) (hbc : H.bc.length = 2 ^ 23) :
     H.claims.map (·.point) = List.replicate 4 (H.point.take H.lm) ++ [H.point.take 19] ++
-      (List.range lit% Tables.nColEvals).map (fun k ↦ H.chiW.take (vtHt H.rows (vsEvTab k))) ++
-      List.replicate 3 (H.rm :: List.replicate ((H.L.placement memory0).variableCount - 1) 0) := by
+      (List.range lit% Tables.nColEvals).map (fun k ↦ H.chiW.take (vtHt H.rows (vsEvTab k))) := by
   have hlb : H.L.logBytecode = 19 := by
     show Nat.log2 H.bc.length - busBits = 19
     rw [hbc, Nat.log2_two_pow]; rfl
-  rw [claims_split h, List.map_append, List.map_append, pclaims_points, List.map_flatMap]
+  rw [claims_split h, List.map_append, List.map_flatMap]
   simp only [rowClaims_points]
   rw [flatMap_rows (fun _ hh ev ↦ List.replicate ev.length (H.pts.reverse.take hh))
     (fun t hh ↦ List.replicate t.width (H.pts.reverse.take hh))

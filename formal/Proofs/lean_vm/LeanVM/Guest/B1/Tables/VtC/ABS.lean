@@ -53,7 +53,7 @@ set_option maxRecDepth 10000 in
 /-- **The bus sides' hypotheses** on a memory holding `verify_tables`' words. -/
 theorem vtAB_hyp (h : H.Ok) (hs : VtShape H) (M : VtMem H B cert fs S₀ fp fps rd) :
     VtBHyp rd (vtWb H cert fs fp) (H.args B)
-      ⟨H.point, H.lm, H.rows, H.weights, H.xs5, H.bv, H.values, H.bc⟩ := by
+      ⟨H.point, H.lm, H.rows, H.weights, H.xs5, H.bv, H.values, H.bc, H.pi⟩ := by
   have A := vtP_hypA H B cert fs S₀ fp le_rfl h hs M.low M.linP fun _ _ ↦ rfl
   obtain ⟨-, -, -, -, -, -, -, sPad, -⟩ := vtP_secS H B cert fs S₀ fp le_rfl hs M.low M.linP fun _ _ ↦ rfl
   have lin : ∀ q ∈ (H.linL B).tail, ReadsAt rd (ptr q.1) q.2 := fun q hq ↦ M.linR (List.mem_cons_of_mem _ hq)

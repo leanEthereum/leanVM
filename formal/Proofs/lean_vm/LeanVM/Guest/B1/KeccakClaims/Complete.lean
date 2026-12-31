@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.KeccakClaims.Complete
 
   `keccak_claims`, completely: on a memory holding what the honest run writes, the function
-  relates its arguments to a pointer to the sponge after its squeeze and the two sums.
+  relates its arguments to the two sums.
 -/
 
 module
@@ -14,10 +14,8 @@ import LeanVM.Facts.LayoutNumbers
 /-!
 # `keccak_claims`, completely
 
-The function's permutation holds of the state the Spec's sponge reaches, so an honest memory gives
-the rest (`keccak_claims_complete`): the capacity of the carried sponge `⟨S, []⟩` at `fs0`
-(`PtrAt`), the words at `words`, the statement's weights at `weights` and a run of the state
-after the squeeze at the returned pointer `p` (`StateAt`, the function's own frame run).
+On a memory holding the words at `words` and the statement's weights at `weights`, `keccak_claims`
+relates its arguments to the two sums (`keccak_claims_complete`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -41,36 +39,29 @@ theorem kcW_complete {rd : Reader} {words weights rWord : E} {k : List E → Pro
     rw [show p + 1 + j = p + (j + 1) by omega]
     exact hw (j + 1) (by simpa using hj)
 
-/-- **`keccak_claims` is complete**: on a memory holding the capacity of `S` at `fs0`, the output
-and input words at `words`, the powers of the challenge squeezed from `⟨S, []⟩` at `weights` and a
-run of the sponge's state after it at `p`, it relates its arguments to `p`, the input words' sum
-and the output words' sum. -/
-theorem keccak_claims_complete {rd : Reader} {fs0 words weights p : E} {S : KeccakState}
+/-- **`keccak_claims` is complete**: on a memory holding the output and input words at `words` and
+the powers of `rWord` at `weights`, it relates its arguments to the input words' sum and the output
+words' sum. -/
+theorem keccak_claims_complete {rd : Reader} {rWord words weights : E}
     {outs ins : List E} (ho : outs.length = keccakOutputWords) (hi : ins.length = keccakInputWords)
-    (hfs : PtrAt rd fs0 S) (hwd : ReadsAt rd words (outs ++ ins)) (hwt : ReadsAt rd weights (kcCs S ++ kcEs S))
-    (hp : StateAt rd p (kcRs S).2.state) :
-    coreProgram.Rel rd fn_idx% «keccak_claims» [fs0, words, weights]
-      [p, dot (kcEs S) ins, dot (kcCs S) outs] := by
+    (hwd : ReadsAt rd words (outs ++ ins)) (hwt : ReadsAt rd weights (kcCs rWord ++ kcEs rWord)) :
+    coreProgram.Rel rd fn_idx% «keccak_claims» [rWord, words, weights]
+      [dot (kcEs rWord) ins, dot (kcCs rWord) outs] := by
   have hl : (outs ++ ins).length = keccakOutputWords + keccakInputWords := by rw [List.length_append, ho, hi]
   -- the word places
-  have hW : KcW rd words weights (kcRs S).1 (fun xs ↦ RetRun rd (⟨S, []⟩ : Fs).perm
-      fun x ↦ [x, kcIn (kcRs S).1 xs, kcOut (kcRs S).1 xs] = [p, dot (kcEs S) ins, dot (kcCs S) outs])
-      0 lit% nVirtualCols [] := by
+  have hW : KcW rd words weights rWord (fun xs ↦
+      [kcIn rWord xs, kcOut rWord xs] = [dot (kcEs rWord) ins, dot (kcCs rWord) outs]) 0 lit% nVirtualCols [] := by
     rw [show lit% nVirtualCols = (outs ++ ins).length by rw [hl]; rfl]
     refine kcW_complete _ 0 [] (by rwa [pow_zero, mul_one]) (fun j hj ↦ ?_) ?_
     · have hj' : j < keccakOutputWords + keccakInputWords := hl ▸ hj
-      have hlen : j < (kcCs S ++ kcEs S).length := by
+      have hlen : j < (kcCs rWord ++ kcEs rWord).length := by
         rw [kcCs, kcEs, List.take_append_drop, kcPowers_length]; exact hj'
       have := hwt j hlen
       rw [← List.getD_eq_getElem _ 0 hlen, kcCs, kcEs, List.take_append_drop] at this
       rwa [Nat.zero_add, kcPw_getD _ hj']
     · rw [List.nil_append, kcIn_eq _ ho hi, kcOut_eq _ ho]
-      exact retRun_iff.mpr ⟨p, hp, rfl⟩
-  rw [kcRs, squeeze_fst] at hW
-  rw [keccak_claims_cond, KcCond, permFrom_iff (pend := []) (by simp)]
-  refine ⟨capOf S, hfs.capAt, ?_⟩
-  beta_reduce
-  rw [perm_congr_capOf (capOf_ofCap_capOf S)]
+      rfl
+  rw [keccak_claims_cond, KcCond]
   exact hW
 
 end

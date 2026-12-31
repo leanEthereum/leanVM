@@ -1,9 +1,9 @@
 /-
   LeanVM.Protocol.EndToEnd.Complete.KeccakVirt
 
-  The claims the Keccak phase of the verifier program checks, on the honest run: the bus's and
-  the public input's claims are on the framework's columns, so the virtual claims are the table's,
-  and the check on them passes.
+  The claims the Keccak phase of the verifier program checks, on the honest run: the bus's claims
+  are on the framework's columns, so the virtual claims are the table's, and the check on them
+  passes.
 -/
 
 module
@@ -19,13 +19,13 @@ import LeanVM.Facts.LayoutNumbers
 /-!
 # The virtual claims of the honest run
 
-Step 6 of `verify_execution` (`keccakPhaseClaims`, `crates/verifier/src/lib.rs`) takes the claims
+Step 5 of `verify_execution` (`keccakPhaseClaims`, `crates/verifier/src/lib.rs`) takes the claims
 on the virtual columns of `KECCAK` (the output words, the input words) out of the batch and
 checks that they are the virtual columns in order at one point.
 
 Against the honest prover the virtual claims are the table phase's honest claims (`honestVirt`,
-from `follows_tablePhase`): the bus and the public input claim no virtual column, whatever the run
-(`retOK_busColumns`, `retOK_publicColumns`, through `follows_retOK`; `virtOf_honest`). So the check
+from `follows_tablePhase`): the bus claims no virtual column, whatever the run
+(`retOK_busColumns`, through `follows_retOK`; `virtOf_honest`). So the check
 passes (`virtOk_honest`). The honest stack is read on the verifier's layout by `fromI`
 (`toI_fromI`), its `q_keccak` words being `qkH` (`qkOf_fromI`).
 -/
@@ -96,9 +96,9 @@ theorem follows_retOK {α β : Type} {R : Commits → α → β → Prop} {Q : �
 
 open LeanVM.Protocol.EndToEnd.Sound (RetOK RetOK.ret RetOK.bind_true) in
 /-- The bus phase claims the framework's columns only. -/
-theorem retOK_busColumns (layout : Verifier.Layout) :
+theorem retOK_busColumns (layout : Verifier.Layout) (publicInput : Digest256) :
     RetOK (fun bus : BusResult ↦ ∀ c ∈ bus.claims, c.column < 6)
-      (verifyBusBalance layout) := by
+      (verifyBusBalance layout publicInput) := by
   rw [verifyBusBalance_eq]
   refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
     RetOK.bind_true fun _ ↦ RetOK.bind_true fun memory ↦
@@ -114,19 +114,6 @@ theorem retOK_busColumns (layout : Verifier.Layout) :
     interval_cases i <;> simp [memory0, memory1, memory2]
   · show memoryFinalCounters < 6; decide
   · show bytecodeFinalCounters < 6; decide
-
-open LeanVM.Protocol.EndToEnd.Sound (RetOK RetOK.ret RetOK.bind_true) in
-/-- The public-input phase claims the memory columns only. -/
-theorem retOK_publicColumns (layout : Verifier.Layout) (publicInput : Digest256) :
-    RetOK (fun claims : List Verifier.ColumnClaim ↦ ∀ c ∈ claims, c.column < 6)
-      (publicInputPhase layout publicInput) := by
-  unfold publicInputPhase
-  refine RetOK.bind_true fun _ ↦ RetOK.ret ?_
-  intro c hc
-  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hc
-  simp only [List.getElem_zipWith, List.length_zipWith] at hi ⊢
-  have : i < 3 := by simp at hi; omega
-  interval_cases i <;> simp [memory0, memory1, memory2]
 
 variable (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s))
 
@@ -183,17 +170,15 @@ theorem filter_virt_of_lt {l : List Verifier.ColumnClaim}
   simp only [decide_eq_true_eq]
   exact fun hm ↦ absurd (hv _ hm) (by omega)
 
-/-- **The honest run's virtual claims**: the bus's and the public input's claims, on the
-framework's columns, hold no virtual column, so they are the table's. -/
-theorem virtOf_honest {bc tc pc : List Verifier.ColumnClaim}
-    (hb : ∀ c ∈ bc, c.column < lit% keccakOutAt) (hp : ∀ c ∈ pc, c.column < lit% keccakOutAt)
+/-- **The honest run's virtual claims**: the bus's claims, on the framework's columns, hold no
+virtual column, so they are the table's. -/
+theorem virtOf_honest {bc tc : List Verifier.ColumnClaim} (hb : ∀ c ∈ bc, c.column < lit% keccakOutAt)
     (z : Vector E (s.τ 5))
     (ht : tc.filter (fun c ↦ c.column ∈ keccakVirtualColumns) = honestVirt prog s q z) :
-    virtOf (bc ++ tc ++ pc) = honestVirt prog s q z := by
+    virtOf (bc ++ tc) = honestVirt prog s q z := by
   have h1 := filter_virt_of_lt hb
-  have h2 := filter_virt_of_lt hp
-  simp only [virtOf] at h1 h2 ⊢
-  simp only [List.filter_append, h1, h2, ht, List.nil_append, List.append_nil]
+  simp only [virtOf] at h1 ⊢
+  simp only [List.filter_append, h1, ht, List.nil_append]
 
 end
 end LeanVM.Protocol.EndToEnd.Complete

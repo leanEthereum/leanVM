@@ -152,7 +152,7 @@ noncomputable def vsSlotB (μ : ℕ) : ℕ → ℕ
   | 7 => Tables.vtMax Deployed.fs Count.vsWordsOs.vt
   | 10 => vkBound
   | 12 => osBosAt Deployed.fs Count.vsWordsOs.Bnd μ
-  | _ => termBound Deployed.fs Count.vsWordsOs.Beqc Count.vsWordsOs.K15 Count.vsWordsOs.Bcs Count.vsWordsOs.Brs
+  | _ => termBound Deployed.fs Count.vsWordsOs.Beqc Count.vsWordsOs.Bcs Count.vsWordsOs.Brs
 
 /-- **The slots' and `verify_keccak`'s predicates** at the deployed instance: `certify_placement` pops its group
 order, `verify_tables` within its weights popping its entries, `open_stacked` popping the child's Merkle hints

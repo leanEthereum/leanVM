@@ -415,18 +415,19 @@ def runGroups : Nat → Option Nat → List Nat → List Nat
       if prev = some k then (next - 1) :: runGroups next prev ks
       else next :: runGroups (next + 1) (some k) ks
 
-/-- A bus block's kappa source, as a key: the framework's three blocks `0` to `2`, a table's block
+/-- A bus block's kappa source, as a key: the framework's four blocks `0` to `3`, a table's block
 its table. -/
-def blockKey (b : BusBlock) : Nat := 3 + b.owner
+def blockKey (b : BusBlock) : Nat := 4 + b.owner
 
 /-- Every side's block groups in layout order, each as `g` to its index over the three sides,
 once per group, whose blocks are consecutive (`block_group_order`): push and pull after the
-framework's three blocks, then count; a group is a maximal run of blocks of one kappa source
+framework's four blocks, then count; a group is a maximal run of blocks of one kappa source
 within a side. -/
 def blockGroupOrder (layout : Layout) : Entry :=
-  let framework := [0, layout.logMemory, layout.logBytecode]
-  let sides := [(framework ++ layout.push.map (·.logRows), [0, 1, 2] ++ layout.push.map blockKey),
-    (framework ++ layout.pull.map (·.logRows), [0, 1, 2] ++ layout.pull.map blockKey),
+  let framework := [0, 1, layout.logMemory, layout.logBytecode]
+  let keys := [0, 1, 2, 3]
+  let sides := [(framework ++ layout.push.map (·.logRows), keys ++ layout.push.map blockKey),
+    (framework ++ layout.pull.map (·.logRows), keys ++ layout.pull.map blockKey),
     (layout.count.map (·.logRows), layout.count.map blockKey)]
   (sides.foldl (fun (acc : Entry × Nat) side ↦
     let groups := runGroups acc.2 none side.2

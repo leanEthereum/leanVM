@@ -59,7 +59,7 @@ theorem entry (hp : Placed code k) (h : In m0 ba b v)
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, (eval_ptr rfl).symm, trivial⟩ trivial trivial trivial
   refine exec_then (inf hp b0_in_code (by simp [b0])) exit_b0 hwf (fun _ _ ↦ rfl) hm
     fun st1 hm1 hpc1 ↦ ?_
-  obtain ⟨hpro, h0, hr13, hr12, hrbx, hr15, hrdi, hrsi, w40, w48, w72⟩ := ok_b0
+  obtain ⟨hpro, h0, hr13, hr12, hrbx, hr15, hrdi, w40, w48, w72⟩ := ok_b0
   have hf1 : Fb m0 16 st1.data := Fr.of_prologue h.stackOk N_ge hwf hm1 hpro slots_le slots_cs
     (fun w hw ↦ (h0 w hw).1)
   have l0 : (envB m0 m0 [(p, 56)] ret0).load 1 0 8 = ba.scales :=
@@ -75,11 +75,9 @@ theorem entry (hp : Placed code k) (h : In m0 ba b v)
   have a15 : reg st1.data .r15 = ba.count.toUInt64.toBitVec := (reg_eval hm1 hr15).trans l8
   have abx : reg st1.data .rbx = ba.scales := (reg_eval hm1 hrbx).trans l0
   have adi : reg st1.data .rdi = ba.layout := (reg_eval hm1 hrdi).trans l16
-  have asi : reg st1.data .rsi = 5#64 := reg_eval hm1 hrsi
   have hle0 : 336 - 16 + layoutWPlacementStack ≤ basisWEvalStack := stack_le.2.2.2.2.1
   have hpre : LayoutWPlacementPre v.L st1.data := by
-    refine ⟨h.stackOk_at hf1 (by omega) hle0, ?_, ?_, ?_⟩
-    · rw [asi]; decide
+    refine ⟨h.stackOk_at hf1 (by omega) hle0, ?_, ?_⟩
     · rw [adi]; exact h.layoutAt hf1
     · rw [adi]; exact (h.argIn hf1 (by omega) hle0 h.layoutIn).1
   refine Fr.call (c := 16) (Nc := layoutWPlacementStack) (lo := 24) (len := 0)
@@ -88,7 +86,6 @@ theorem entry (hp : Placed code k) (h : In m0 ba b v)
     (fun _ hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.2.1 fun _ hx ↦ hx.elim, hq.2.2.2⟩)
     fun m2 hf2 hq2 hk2 hcs2 ↦ ?_
   obtain ⟨hy0, hy1, -, -⟩ := hq2
-  rw [asi, show (5#64).toNat = qkeccak from rfl] at hy0 hy1
   have base2 : Base m0 ba 24 m2 := base1.call hf2 hk2 (by omega) (.inr (by omega))
   rw [show k + b0Offset + b0.length = k + b1Offset by rw [Nat.add_assoc, b0_next]]
   obtain ⟨hmid1, hmem1, hk1⟩ := ok_b1

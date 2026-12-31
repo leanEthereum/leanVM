@@ -1,8 +1,8 @@
 /-
   LeanVM.Protocol.EndToEnd.Front.KeccakBridge
 
-  The table seam read as the public-input phase's doom, and the Keccak phase of the verifier
-  program (`keccakPhaseClaims`) specified from the public-input phase's doom to the doom ring
+  The table seam read as doom on the program's claims, and the Keccak phase of the verifier
+  program (`keccakPhaseClaims`) specified from that doom to the doom ring
   switching starts from, by the phase's specification (`KeccakGkr.keccakPhaseSpec`) on the
   instance's reading.
 -/
@@ -39,9 +39,9 @@ instance's derived column, every other claim on the stack. `virtualReading` is t
 sumcheck's point `pt` (`M3Instance.auxAt`) is the phase's `midAgree` at `pt`'s low `τ_KECCAK`
 coordinates (`auxAt_iff_midAgree`).
 
-**The doom carried in.** After the table sumcheck and the public input, no candidate satisfies the
+**The doom carried in.** After the table sumcheck, no candidate satisfies the
 program's claims read on it and the Keccak predicate at the table sumcheck's point, the
-virtual claims being at that point's low `τ_KECCAK` coordinates (`VirtAt`). `tablePost_pubPre`
+virtual claims being at that point's low `τ_KECCAK` coordinates (`VirtAt`). `tablePost_keccakDoom`
 reads the table seam so, and the phase's precondition `PhasePre` is that doom (`keccakPre_of`).
 -/
 
@@ -86,9 +86,9 @@ theorem virtualReading :
 
 end Reading
 
-/-! ## The table seam as the public input's doom -/
+/-! ## The table seam as doom on the program's claims -/
 
-section TablePub
+section TableDoom
 
 variable (prog : LeanIsaProgram) (s : Sizes)
 
@@ -127,30 +127,31 @@ theorem derived_mem_tableOut (st : SumcheckRound.Stmt (Data (leanIsaInstance pro
       Vector.toList_cast, Vector.toList_take]
     rfl
 
-/-- **The table seam on the wire is the public-input phase's doom**: at the verifier's layout,
+/-- **The table seam on the wire is doom on the program's claims**: at the verifier's layout,
 if the table seam holds of no candidate at the protocol's output, then at the table sumcheck's
-point `pt` no candidate of `C` satisfies the program's claims read on it (`WireHolds`), the public
-lines and the Keccak predicate at `pt`, `C` being read off the same commitment; and the program's
-claims hold claims on every virtual column at `pt`'s low `τ_KECCAK` coordinates. -/
-theorem tablePost_pubPre (cands' : Word → Set (∀ i, TheOracle (leanIsaInstance prog s) i))
+point `pt` no candidate of `C` satisfies the program's claims read on it (`WireHolds`) and the
+Keccak predicate at `pt`, `C` being read off the same commitment; and the program's claims hold
+claims on every virtual column at `pt`'s low `τ_KECCAK` coordinates. -/
+theorem tablePost_keccakDoom (cands' : Word → Set (∀ i, TheOracle (leanIsaInstance prog s) i))
     (input' : PublicInput) (C : List Ev → Set (Column (verifierLayout prog s).stackLog))
     (hC : ∀ h q, q ∈ C h → ∀ W, firstWord h = some W → (fun _ ↦ toI prog s q) ∈ cands' W)
     (claims : List Verifier.ColumnClaim) (h : List Ev)
     (hpost : TablePost (leanIsaInstance prog s) cands' input' refCol claims h) :
     ∃ pt : Vector E (leanIsaInstance prog s).τmax, VirtAt s claims pt.toList ∧
-      PubPre prog s (verifierLayout prog s) C (toI prog s) (WireHolds prog s) claims input' pt h := by
-  obtain ⟨W, tout, hW, hR, hin, hcl, st, v, rfl⟩ := hpost
+      Doomed C (fun q ↦ ClaimsHoldBy (WireHolds prog s) claims q ∧
+        (leanIsaInstance prog s).auxAt pt.toList (toI prog s q)) h := by
+  obtain ⟨W, tout, hW, hR, -, hcl, st, v, rfl⟩ := hpost
   refine ⟨st.2.1.reverse, fun j hj ↦ ?_, ?_⟩
   · obtain ⟨c, hc, hcol, hpt⟩ := derived_mem_tableOut prog s st v ⟨j, hj⟩
     refine ⟨c.value, ?_⟩
     have := hcl c hc
     rw [hcol, hpt] at this
     rwa [KeccakGkr.vcol_lt]
-  · rintro q hq ⟨hcols, hpl, haux⟩
-    refine hR _ (hC h q hq W hW) ⟨fun c hc ↦ ?_, by rw [hin]; exact hpl, haux⟩
+  · rintro q hq ⟨hcols, haux⟩
+    refine hR _ (hC h q hq W hW) ⟨fun c hc ↦ ?_, haux⟩
     exact (wireHolds_iff prog s c.col c.point c.value q).mp (hcols _ (hcl c hc))
 
-end TablePub
+end TableDoom
 
 /-! ## The Keccak phase -/
 
@@ -204,7 +205,7 @@ theorem auxAt_iff_midAgree (q : Column (verifierLayout prog s).stackLog) {pt : L
   simp only [Option.mem_def, Option.some.injEq, forall_eq', hm, KeccakRegion.HoldsOn]
   exact ⟨fun h w hw ↦ (key ⟨w, hw⟩).mp (h ⟨w, hw⟩), fun h w ↦ (key w).mpr (h w.val w.isLt)⟩
 
-/-- **The doom the public input leaves is the phase's precondition**: no candidate satisfies the
+/-- **The doom the table phase leaves is the Keccak phase's precondition**: no candidate satisfies the
 claims with the instance's Keccak predicate at the point, the virtual claims at the point's low
 coordinates. -/
 theorem keccakPre_of {claims : List Verifier.ColumnClaim} {pt : List E}

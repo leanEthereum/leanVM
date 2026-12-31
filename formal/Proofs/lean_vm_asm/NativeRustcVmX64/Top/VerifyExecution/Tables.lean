@@ -17,7 +17,6 @@ open NativeRustcVm.Top (workLayoutOff workOodOff workBusOff workEvalsOff workCla
 open NativeRustcVm.Layout (LayoutWAt ClaimsWAt OodAt layoutBytes)
 open NativeRustcVm.Tables (tableEvalsBytes)
 open NativeRustcVm.Bus (BusWAt busBytes)
-open LeanVM.Protocol.Verifier (memory0)
 
 public section
 
@@ -29,33 +28,29 @@ theorem callTables (hp : Placed code k)
       (TablePhasePre a s layout bus) (TablePhasePost a s layout bus))
     (htc : ∀ evals cs, Spec (Labels.label NativeRustcVmX64.Vm.TableColumnClaims.entryLabel)
       (TableColumnClaimsPre evals cs) (TableColumnClaimsPost evals cs))
-    (hpi : ∀ a s layout pub cs, Spec (Labels.label NativeRustcVmX64.Vm.PublicInputPhase.entryLabel)
-      (PublicInputPhasePre a s layout pub cs) (PublicInputPhasePost a s layout pub cs))
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b8Offset)) {rate : Nat} (hrate : (reg st.data .r13).toNat = rate)
-    (hrbp : reg st.data .rbp = reg m0 .rcx) (hr14 : reg st.data .r14 = off (reg m0 .r8) workBusOff)
+    (hr14 : reg st.data .r14 = off (reg m0 .r8) workBusOff)
     (hn : WordAt st.data.dmem (off (fb m0) 40) (UInt64.ofBitVec (reg m0 .rdx)))
-    {P : Vector UInt64 4} (hP : NativeRustcVm.WordsAt m0.dmem (reg m0 .rcx) P.toList)
     {s : TState} (hts : TStateAt st.data.dmem (reg m0 .rdi) a s) (hroots : s.roots.size ≤ 1) (hop : OpenOk a s)
     {L : LayoutW} (hL : LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L)
-    (hvc : (L.placement memory0).variableCount ≤ 31)
     {bus : BusResultW} (hbus : BusWAt st.data.dmem (off (reg m0 .r8) workBusOff) bus)
     (hcl : ClaimsWAt st.data.dmem (off (reg m0 .r8) workClaimsOff) bus.claims) (hcs : bus.claims.size = 5)
     {ood : StackClaimW} (hood : OodAt st.data.dmem (off (reg m0 .r8) workOodOff) ood)
     (cont : KeccakCont k a m0 bus L rate ood) :
     Eventually (step1 Host.exe)
-      (Done a m0 ((walkTables (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) P L rate ood bus).run s)) st := by
+      (Done a m0 ((walkTables (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) L rate ood bus).run s)) st := by
   have hN : tablePhaseStack ≤ 17568 := by decide
   refine callBlock hp g h b8_in_code (by simp [b8]) exit_b8 ok_b8.1 (by decide) (by decide) hpc
     fun st1 hm1 hC hk1 hs1 hpc1 ↦ ?_
-  obtain ⟨-, hrdi, hrsi, hrdx, hrcx, hr14', hkr⟩ := ok_b8
-  have kr : ∀ r ∈ [Reg64.r13, .rbp], reg st1.data r = reg st.data r :=
+  obtain ⟨-, hrdi, hrsi, hrdx, hrcx, hrbp', hkr⟩ := ok_b8
+  have kr : ∀ r ∈ [Reg64.r13], reg st1.data r = reg st.data r :=
     fun r hr ↦ hm1.regs r (.reg r) (by simpa using List.all_eq_true.mp hkr r hr)
   have eRdi : reg st1.data .rdi = reg m0 .rdi := (hm1.regs .rdi _ hrdi).trans h.r12
   have eRsi : reg st1.data .rsi = off (reg m0 .r8) workLayoutOff := (hm1.regs .rsi _ hrsi).trans (wptr 0)
   have eRdx : reg st1.data .rdx = off (reg m0 .r8) workBusOff := (hm1.regs .rdx _ hrdx).trans hr14
   have eRcx : reg st1.data .rcx = off (reg m0 .r8) workEvalsOff := (hm1.regs .rcx _ hrcx).trans (wptr workEvalsOff)
-  have eR14 : reg st1.data .r14 = off (reg m0 .r8) workEvalsOff := (hm1.regs .r14 _ hr14').trans (wptr workEvalsOff)
+  have eRbp : reg st1.data .rbp = off (reg m0 .r8) workEvalsOff := (hm1.regs .rbp _ hrbp').trans (wptr workEvalsOff)
   have hsW : ∀ {o n : Nat}, o + n ≤ 801568 →
       NativeRustcVm.Layout.Same st.data.dmem st1.data.dmem (off (reg m0 .r8) o) n :=
     fun hle ↦ g.keep (hs1.mono fun _ hq ↦ hq.chg) (by decide) hle (Or.inr (Nat.zero_le _))
@@ -113,13 +108,12 @@ theorem callTables (hp : Placed code k)
   have krate : reg st3.data .r13 = reg st.data .r13 :=
     ((hk .r13 (by simp)).trans (hsv.1 .r13 rfl)).trans (kr .r13 (by simp))
   have hrate3 := (congrArg BitVec.toNat krate).trans hrate
-  have hrbp3 := ((hk .rbp (by simp)).trans (hsv.1 .rbp rfl)).trans ((kr .rbp (by simp)).trans hrbp)
-  have hr14' := ((hk .r14 (by simp)).trans (hsv.1 .r14 rfl)).trans eR14
-  exact callClaims hp htc hpi g h3 (hpc3.trans (by rw [Nat.add_assoc, b9_next])) hrate3 hrbp3 hr14'
+  have hrbp3 := ((hk .rbp (by simp)).trans (hsv.1 .rbp rfl)).trans eRbp
+  exact callClaims hp htc g h3 (hpc3.trans (by rw [Nat.add_assoc, b9_next])) hrate3 hrbp3
     (by rw [hd]; exact g.keepFrame hs2 (by decide) (by decide) (by decide) hn)
-    hP (by rw [hd]; exact hnext _ _ hr) (by rw [hroots']; exact hroots)
+    (by rw [hd]; exact hnext _ _ hr) (by rw [hroots']; exact hroots)
     ⟨by rw [hroots']; exact hop.1, hop.2⟩
-    (by rw [hd]; exact NativeRustcVm.Tables.LayoutWAt.of_same hL (g.keep hs2 (by decide +kernel) (by decide +kernel) (by decide +kernel))) hvc
+    (by rw [hd]; exact NativeRustcVm.Tables.LayoutWAt.of_same hL (g.keep hs2 (by decide +kernel) (by decide +kernel) (by decide +kernel)))
     (by rw [hd]; exact BytecodeClaimAt.of_bus hbus |>.of_same (g.keep hs2 (by decide +kernel) (by decide +kernel) (by decide +kernel)))
     (by rw [hd]; exact hres _ _ hr) hshape
     (by rw [hd]; exact NativeRustcVm.Tables.ClaimsWAt.of_same hcl (g.keep hs2 (by decide) (by decide) (by decide))) hcs

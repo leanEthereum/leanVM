@@ -559,9 +559,9 @@ rows of `S`'s rows of its opcode, and the counters are `g` to the reads so far. 
 structure RowsInv (img : MemoryImage κ) (logSize : ℕ) (acc : Rows) (S : List Skel) : Prop where
   tabs_size : acc.tabs.size = 6
   tabs : ∀ op, (acc.tabs.getD (opTableIdx op) #[]).toList =
-    ((mkRows img (fun _ ↦ 0) (fun _ ↦ 0) S).filter fun r ↦ r.sk.ins.opcode = op).map
+    ((mkRows img inputCounts (fun _ ↦ 0) S).filter fun r ↦ r.sk.ins.opcode = op).map
       (PRow.raw img)
-  mem : CtrOk κ (readBump (fun _ ↦ 0) (S.flatMap fun sk ↦ readAddrs img sk.fp sk.ins)) acc.mem
+  mem : CtrOk κ (readBump inputCounts (S.flatMap fun sk ↦ readAddrs img sk.fp sk.ins)) acc.mem
   bc : CtrOk logSize (readBump (fun _ ↦ 0) (S.map (·.pc))) acc.bc
 
 /-- The table index of an opcode is below six. -/
@@ -571,14 +571,35 @@ theorem tableOf_lt (op : Opcode) : opTableIdx op < 6 := by cases op <;> decide
 theorem tableOf_inj {op op' : Opcode} (h : opTableIdx op = opTableIdx op') : op = op' := by
   cases op <;> cases op' <;> first | rfl | exact absurd h (by decide)
 
+/-- The memory counters the pass starts from are those after the verifier's two reads. -/
+theorem ctrOk_input (hκ : κ < 64) (hκ0 : 0 < κ) :
+    CtrOk κ inputCounts (Array.replicate 2 g ++ Array.replicate (2 ^ κ - 2) 1) := by
+  have h2 : 2 ≤ 2 ^ κ := Nat.le_self_pow hκ0.ne' 2
+  refine ⟨by simp; omega, fun i h ↦ ?_⟩
+  have hi : i < 2 ^ κ := by simp at h; omega
+  have hne : addressOfIndex 1 ≠ addressOfIndex 0 := by decide +kernel
+  have h0 := gpow_inj hκ hi (j := 0) (by omega)
+  have h1 := gpow_inj hκ hi (j := 1) (by omega)
+  simp only [inputCounts, readBump, Function.update_of_ne hne, Array.getElem_append,
+    Array.size_replicate, Array.getElem_replicate]
+  split_ifs with hlt
+  · interval_cases i
+    · rw [Function.update_of_ne hne.symm, Function.update_self]
+      simp
+    · rw [Function.update_self]
+      simp
+  · rw [Function.update_of_ne (mt h1.mp (by omega)), Function.update_of_ne (mt h0.mp (by omega)),
+      pow_zero]
+
 /-- The pass starts from the invariant. -/
-theorem rowsInv_init (img : MemoryImage κ) (logSize : ℕ) :
-    RowsInv img logSize ⟨Array.replicate 6 #[], Array.replicate (2 ^ κ) 1,
+theorem rowsInv_init (hκ : κ < 64) (hκ0 : 0 < κ) (img : MemoryImage κ) (logSize : ℕ) :
+    RowsInv img logSize ⟨Array.replicate 6 #[],
+      Array.replicate 2 g ++ Array.replicate (2 ^ κ - 2) 1,
       Array.replicate (2 ^ logSize) 1⟩ [] := by
-  refine ⟨by simp, fun op ↦ ?_, ⟨by simp, fun i h ↦ ?_⟩, ⟨by simp, fun i h ↦ ?_⟩⟩
+  refine ⟨by simp, fun op ↦ ?_, by simpa [readBump] using ctrOk_input hκ hκ0,
+    ⟨by simp, fun i h ↦ ?_⟩⟩
   · have := tableOf_lt op
     simp [mkRows, Array.getD_eq_getD_getElem?, this]
-  · simp [readBump]
   · simp [readBump]
 
 /-- One read bumps its cell's counter. -/
@@ -612,7 +633,7 @@ theorem rowsInv_step (hκ : κ < 64) {prog : LeanIsaProgram} (img : MemoryImage 
     obtain ⟨i, hi, -⟩ := (MemoryImage.read_eq_some_iff hκ img).mp hw
     exact ⟨i, i.isLt, hi⟩
   obtain ⟨hc1, hc2⟩ := countReads_spec hκ (readAddrs img st.fp st.ins)
-    (readBump (fun _ ↦ 0) (S.flatMap fun sk ↦ readAddrs img sk.fp sk.ins)) #[] acc.mem
+    (readBump inputCounts (S.flatMap fun sk ↦ readAddrs img sk.fp sk.ins)) #[] acc.mem
     hvalid h.mem
   have hbc : acc.bc.getD st.slot 1 = g ^ readBump (fun _ ↦ 0) (S.map (·.pc)) st.pc := by
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (by rw [h.bc.1]; exact hslot),
@@ -620,11 +641,11 @@ theorem rowsInv_step (hκ : κ < 64) {prog : LeanIsaProgram} (img : MemoryImage 
   have hrow : rowIn (powIndex κ) img st.pc st.fp
       (fun j ↦ (countReads (powIndex κ) κ (addrsIn (powIndex κ) img st.fp st.ins) #[]
         acc.mem).1.getD j 1) (acc.bc.getD st.slot 1) st.ins =
-      PRow.raw img ⟨st.toSkel, readExps (readBump (fun _ ↦ 0)
+      PRow.raw img ⟨st.toSkel, readExps (readBump inputCounts
         (S.flatMap fun sk ↦ readAddrs img sk.fp sk.ins)) (readAddrs img st.fp st.ins),
         readBump (fun _ ↦ 0) (S.map (·.pc)) st.pc⟩ := by
     have hcnt : (fun j ↦ (countReads (powIndex κ) κ (addrsIn (powIndex κ) img st.fp st.ins) #[]
-        acc.mem).1.getD j 1) = PRow.cnt ⟨st.toSkel, readExps (readBump (fun _ ↦ 0)
+        acc.mem).1.getD j 1) = PRow.cnt ⟨st.toSkel, readExps (readBump inputCounts
           (S.flatMap fun sk ↦ readAddrs img sk.fp sk.ins)) (readAddrs img st.fp st.ins),
           readBump (fun _ ↦ 0) (S.map (·.pc)) st.pc⟩ := by
       funext j
@@ -660,7 +681,8 @@ theorem rowsInv_step (hκ : κ < 64) {prog : LeanIsaProgram} (img : MemoryImage 
 /-- **The rows of a valid run's steps.** Over steps that each fetch and execute, the pass holds,
 table by table, the raw rows of the rows of their skeletons, and its counters are `g` to the
 finalize counts. -/
-theorem rowsInv_rowsOf (hκ : κ < 64) {prog : LeanIsaProgram} (img : MemoryImage κ) (L : List Step)
+theorem rowsInv_rowsOf (hκ : κ < 64) (hκ0 : 0 < κ) {prog : LeanIsaProgram} (img : MemoryImage κ)
+    (L : List Step)
     (hL : ∀ st ∈ L, StepOk prog img st) :
     RowsInv img prog.logSize (rowsOf (powIndex κ) img prog.logSize L.toArray)
       (L.map Step.toSkel) := by
@@ -670,7 +692,7 @@ theorem rowsInv_rowsOf (hκ : κ < 64) {prog : LeanIsaProgram} (img : MemoryImag
       RowsInv img prog.logSize acc (L₁.map Step.toSkel) →
       RowsInv img prog.logSize (L₂.foldl (stepRows (powIndex κ) img) acc)
         ((L₁ ++ L₂).map Step.toSkel) from
-    this [] L _ hL (rowsInv_init img prog.logSize)
+    this [] L _ hL (rowsInv_init hκ hκ0 img prog.logSize)
   intro L₁ L₂
   induction L₂ generalizing L₁ with
   | nil => intro acc _ h; simpa using h
@@ -873,7 +895,11 @@ theorem κ_lt_of_valid (hv : ValidExecution prog input t) : t.logMemorySize < 64
 /-- The pass over a valid run keeps the invariant at the run's skeletons. -/
 theorem rowsInv_trace (hv : ValidExecution prog input t) :
     RowsInv t.memory prog.logSize (traceRows t) t.runSkels := by
-  have := rowsInv_rowsOf (κ_lt_of_valid hv) t.memory (traceSteps t) (stepOk_traceSteps hv.2)
+  have hκ0 : 0 < t.logMemorySize := by
+    have := hv.1.1
+    unfold minLogMem at this
+    omega
+  have := rowsInv_rowsOf (κ_lt_of_valid hv) hκ0 t.memory (traceSteps t) (stepOk_traceSteps hv.2)
   rwa [runSkels_eq_steps hv.2] at this
 
 /-- The rows of the opcode tables of `skelWitness`. -/

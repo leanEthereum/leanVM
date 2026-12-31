@@ -47,7 +47,7 @@ theorem tagOneFalls [Labels] {env : Env} (h : (Sym.reg .X0).eval env = 1#64) :
   simp only [SBool.eval, Sym.eval, h]
   decide
 
-/-- `b24`: construct the owner’s form into the mutable scratch argument. -/
+/-- `b25`: construct the owner’s form into the mutable scratch argument. -/
 theorem tableForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (hbf : Spec (Labels.label NativeRustcVmArm.Vm.BlockForm.entryLabel) BlockFormPre BlockFormPost)
     {j : Nat} (hj : j < bl.length) {m : MachineData}
@@ -59,12 +59,12 @@ theorem tableForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       FormBufAt m'.dmem m0.regs.X2.toBitVec (gf m0 (BA L rows bl) j) →
       NativeRustcVm.EWAt m'.dmem (frameWord m0 248) (tsl SL m0 j) →
       FormsAt m'.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm j).1 →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b25Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b24Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b26Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b25Offset)⟩ := by
   let rs := [(blockAddress m0 j, 16)]
   have hwf := wf1 h hst.fr.kept (blockRegion h hj)
   have hm : Match (Env.ofMachine m ((base m0 F, F + 0) :: rs)) sB m :=
-    matchR h hst.fr.sp (blockCursor hst (r := .X21) (by decide))
+    matchR h hst.fr.sp (blockCursor hst (r := .X23) (by decide))
   have h0 := tval_load (rs := (base m0 F, F + 0) :: rs) (r := 0) (o := 248) rfl hsel.limb0
   have h1 := tval_load (rs := (base m0 F, F + 0) :: rs) (r := 0) (o := 256) rfl
     (by simpa only [frameWord, NativeRustcVm.addr_add_add] using hsel.limb1)
@@ -79,14 +79,14 @@ theorem tableForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     · exact h1
     · exact h2
   have hh := Holds.append (hst.lift (by decide) 0 rs) hS
-  let kept := tableBlockKept.filter (fun p ↦ p.1 != .reg .X21)
+  let kept := tableBlockKept.filter (fun p ↦ p.1 != .reg .X23)
   refine St.run (A := 0) (rs := rs) (sz := [368, 16]) h.stack rfl
-    (b24_in_code.trans hp.1 (by simp [b24])) run_b24 hst.fr hh hwf hm rfl (by decide)
-    (D' := kept) (E := [(.reg .X21, 35)]) (by decide) (by decide) ?_ ?_
+    (b25_in_code.trans hp.1 (by simp [b25])) run_b25 hst.fr hh hwf hm rfl (by decide)
+    (D' := kept) (E := [(.reg .X23, 35)]) (by decide) (by decide) ?_ ?_
   · intro st hs
     apply holds_reg hs rfl
     change UInt64.ofBitVec (blockAddress m0 j + BitVec.ofNat 64 8) = _
-    rw [← blockCursor hst (r := .X21) (by decide), Holds.regv hst.hd (i := 35) (by decide),
+    rw [← blockCursor hst (r := .X23) (by decide), Holds.regv hst.hd (i := 35) (by decide),
       UInt64.ofBitVec_toBitVec]
   · intro st hs pc hst'
     have hp0 : st.data.regs.X0.toNat = bl[j].tuple := by
@@ -103,7 +103,7 @@ theorem tableForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       reg_of hh hs (r := .X3) (s := .reg .X19) (i := 12) rfl (List.contains_iff_mem.mp (by decide))
     have hp4 : st.data.regs.X4 = m0.regs.X2 :=
       reg_of hh hs (r := .X4) (s := .reg .X24) (i := 2) rfl (List.contains_iff_mem.mp (by decide))
-    rw [show k + b24Offset + b24.length = k + b25Offset by rw [Nat.add_assoc, b24_next]] at pc
+    rw [show k + b25Offset + b25.length = k + b26Offset by rw [Nat.add_assoc, b25_next]] at pc
     have hb : St m0 (TV SL m0 L rows bl Fm j) tableBlockKept st.data :=
       ⟨hst'.fr, Holds.sub hst'.hd (by decide)⟩
     refine St.blockFormCall h hbf hb hj (by decide) pc hp0 hp1 hp2 hp3 hp4 fun m' hs' htag hg hc ↦ ?_
@@ -128,43 +128,50 @@ theorem tableForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     exact cont m' ⟨hs'.fr, Holds.cons hs'.hd htag⟩ hg
       (EWAt.of_same hsel (hsame.trans hcall) le_rfl) hmore
 
-/-- `b25` really tests bit zero of the scratch call's success word. -/
+/-- `b26` really tests bit zero of the scratch call's success word. -/
 theorem tableFormTag (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     {j : Nat} {m : MachineData} (hst : St m0 (TV SL m0 L rows bl Fm j) tableTag m)
     {R : MachineState → Prop}
     (cont : ∀ m', St m0 (TV SL m0 L rows bl Fm j) tableBlockKept m' → m'.dmem = m.dmem →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b26Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b25Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b27Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b26Offset)⟩ := by
   let env := Env.ofMachine m [(base m0 F, F)]
   have hwf := wf0 h hst.fr.kept
   have hh := hst.lift (by decide) 0 []
   have hc := tagOneFalls (env := env) (Holds.evc hh (i := 49) (by decide))
   refine St.run (A := 0) (rs := []) (sz := [368]) h.stack rfl
-    (b25_in_code.trans hp.1 (by simp [b25])) run_b25 hst.fr hh hwf (matchF h hst.fr.sp)
+    (b26_in_code.trans hp.1 (by simp [b26])) run_b26 hst.fr hh hwf (matchF h hst.fr.sp)
     rfl (by decide) (D' := tableBlockKept) (E := []) (by decide) (by decide)
     (fun _ _ ↦ holds_nil _ _ _) ?_
   intro st hs pc hf
   change st.pc = (if (SBool.not (.bit .W32 (.reg .X0) 0)).eval env then _ else _) at pc
-  rw [hc, ite_eq_right Bool.false_ne_true, Nat.add_assoc, b25_next] at pc
+  rw [hc, ite_eq_right Bool.false_ne_true, Nat.add_assoc, b26_next] at pc
   have hm : st.data.dmem = m.dmem := hs.dmem_eq hwf rfl
   cases st with | mk data ptr =>
     dsimp at pc
     subst ptr
     exact cont data (by simpa only [List.append_nil] using hf) hm
 
-/-- `b26`: the owner word is in the six-entry table range. -/
+/-- `b27`: the owner word is in the six-entry table range. -/
 theorem tableOwnerCheck (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     {j : Nat} (hj : j < bl.length) {m : MachineData}
-    (hst : St m0 (TV SL m0 L rows bl Fm j) tableBlockKept m) {R : MachineState → Prop}
-    (cont : ∀ m', St m0 (TV SL m0 L rows bl Fm j) tableOwner m' → m'.dmem = m.dmem →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b27Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b26Offset)⟩ := by
+    (hst : St m0 (TV SL m0 L rows bl Fm j) tableBlockKept m)
+    (hg : FormBufAt m.dmem m0.regs.X2.toBitVec (gf m0 (BA L rows bl) j))
+    (hsel : NativeRustcVm.EWAt m.dmem (frameWord m0 248) (tsl SL m0 j))
+    (hG : FormsAt m.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm j).1)
+    {R : MachineState → Prop}
+    (cont : ∀ m', St m0 (TV SL m0 L rows bl Fm j) tableOwner m' →
+      FormBufAt m'.dmem m0.regs.X2.toBitVec (gf m0 (BA L rows bl) j) →
+      NativeRustcVm.EWAt m'.dmem (frameWord m0 248) (tsl SL m0 j) →
+      FormsAt m'.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm j).1 →
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b28Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b27Offset)⟩ := by
   let rs := [(blockAddress m0 j, 16)]
   let env := Env.ofMachine m ((base m0 F, F + 0) :: rs)
   let o := (blk (BA L rows bl) j).owner
   have hol := blockOwner h hj
   have hwf := wf1 h hst.fr.kept (blockRegion h hj)
-  have hm : Match env sB m := matchR h hst.fr.sp (blockCursor hst (r := .X21) (by decide))
+  have hm : Match env sB m := matchR h hst.fr.sp (blockCursor hst (r := .X23) (by decide))
   have hh := hst.lift (by decide) 0 rs
   have he : (Sym.load 1 0 8).eval env = o.toUInt64.toBitVec := by
     rw [blockWord h hj hst.fr (by decide), Nat.add_zero, (bl_words h hj).1]
@@ -173,20 +180,27 @@ theorem tableOwnerCheck (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     rfl
   have hn : o.toUInt64.toNat = o :=
     UInt64.toNat_ofNat_of_lt' (by change o < 2 ^ 64; omega)
-  let E : List (Sym × Nat) := [(.reg .X21, 43), (.reg .X26, 35)]
+  have hc1 : (Sym.reg .X21).eval env = (sta SL m0 (BA L rows bl) Fm j).2.c1.toBitVec :=
+    Holds.evc hh (i := 31) (by decide)
+  let E : List (Sym × Nat) := [(.reg .X21, 43), (.reg .X23, 35), (.load 0 128 8, 31)]
   let D := tableOwner.filter (fun p ↦ !(E.contains p))
   refine St.run (A := 0) (rs := rs) (sz := [368, 16]) h.stack rfl
-    (b26_in_code.trans hp.1 (by simp [b26])) run_b26 hst.fr hh hwf hm rfl (by decide)
+    (b27_in_code.trans hp.1 (by simp [b27])) run_b27 hst.fr hh hwf hm rfl (by decide)
     (D' := D) (E := E) (by decide) (by decide) ?_ ?_
   · intro st hs
-    refine Holds.append (D := [(.reg .X21, 43)]) (D' := [(.reg .X26, 35)]) ?_ ?_
+    refine Holds.append (D := [(.reg .X21, 43)]) (D' := [(.reg .X23, 35), (.load 0 128 8, 31)]) ?_
+      (Holds.append (D := [(.reg .X23, 35)]) (D' := [(.load 0 128 8, 31)]) ?_ ?_)
     · apply holds_reg hs rfl
       rw [he, UInt64.ofBitVec_toBitVec]
       rfl
     · apply holds_reg hs rfl
       change UInt64.ofBitVec (blockAddress m0 j + BitVec.ofNat 64 8) = _
-      rw [← blockCursor hst (r := .X21) (by decide), Holds.regv hst.hd (i := 35) (by decide),
+      rw [← blockCursor hst (r := .X23) (by decide), Holds.regv hst.hd (i := 35) (by decide),
         UInt64.ofBitVec_toBitVec]
+    · refine holds_one ?_
+      rw [tval_write hs rfl rfl (by decide) (v := .reg .X21) (by intro i hi; interval_cases i <;> rfl),
+        hc1, UInt64.ofBitVec_toBitVec]
+      rfl
   · intro st hs pc hf
     let c := SBool.and (.not (.cmp .ult .W64 (.load 1 0 8) (.lit 5)))
       (.not (.cmp .eq .W64 (.load 1 0 8) (.lit 5)))
@@ -199,12 +213,20 @@ theorem tableOwnerCheck (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       · have : o = 5 := by omega
         simp [this]
     change st.pc = (if c.eval env then _ else _) at pc
-    rw [hc, ite_eq_right Bool.false_ne_true, Nat.add_assoc, b26_next] at pc
-    have hd := hs.dmem_eq hwf rfl
+    rw [hc, ite_eq_right Bool.false_ne_true, Nat.add_assoc, b27_next] at pc
+    have hg' : FormBufAt st.data.dmem m0.regs.X2.toBitVec (gf m0 (BA L rows bl) j) := by
+      have ho : InOk m0 m0.regs.X2.toBitVec formBufBytes N :=
+        (h.outputOk (m0.regs.X2.toBitVec, formBufBytes) (by simp [written])).1
+      exact NativeRustcVm.Tables.FormBufAt.of_same hg (Same.of_sameOutside
+        (frameworkWrites h.stack hs hwf (by decide)) fun _ hi ↦
+          not_inRange_of_apart ho.2 ho.1.2 (Bus.stack_noWrap h.stack) hi)
+    have hsel' := EWAt.of_same hsel
+      (same_block (F_le h) hs hwf (o := 248) (n := 24) (by decide) (by decide)) le_rfl
+    have hG' := forms_wrOk h (.inl rfl) hs hwf (by decide) hG
     cases st with | mk data ptr =>
       dsimp at pc
       subst ptr
-      exact cont data ⟨hf.fr, Holds.sub hf.hd (by decide)⟩ hd
+      exact cont data ⟨hf.fr, Holds.sub hf.hd (by decide)⟩ hg' hsel' hG'
 
 end
 end NativeRustcVmArm.Bus.AccumulateSide

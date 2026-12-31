@@ -86,57 +86,64 @@ def vtBusClaims (layout : Layout) (point memory : List E) (mf bf : E) : List Col
   [⟨memoryFinalCounters, point.take layout.logMemory, mf⟩,
     ⟨bytecodeFinalCounters, point.take layout.logBytecode, bf⟩]
 
+/-- The public input's limbs in its block's leaf: the line through the two halves' limbs at the
+point's first coordinate. -/
+def vtInput (pi : Digest256) (point : List E) : List E :=
+  ([0, 1, 2] : List (Fin 3)).map fun limb ↦
+    (1 + point.headD 0) * ofK ((digestHalves pi).1.limb limb) +
+      point.headD 0 * ofK ((digestHalves pi).2.limb limb)
+
 /-- The push side's fingerprints. -/
-def vtFpPush (layout : Layout) (weights point memory : List E) (share : E) : List E :=
-  fingerprints weights memory (point.take layout.logMemory) (point.take layout.logBytecode)
-    share (Verifier.gpow 0) 1 1
+def vtFpPush (layout : Layout) (weights point input memory : List E) (share : E) : List E :=
+  fingerprints weights input (point.take 1) memory (point.take layout.logMemory) (point.take layout.logBytecode)
+    share (Verifier.gpow 0) (Verifier.gpow 1) 1 1
 
 /-- The pull side's fingerprints. -/
-def vtFpPull (layout : Layout) (weights point memory : List E) (mf bf share : E) : List E :=
-  fingerprints weights memory (point.take layout.logMemory) (point.take layout.logBytecode)
-    share (Verifier.gpow (2 ^ layout.logBytecode - 1)) mf bf
+def vtFpPull (layout : Layout) (weights point input memory : List E) (mf bf share : E) : List E :=
+  fingerprints weights input (point.take 1) memory (point.take layout.logMemory) (point.take layout.logBytecode)
+    share (Verifier.gpow (2 ^ layout.logBytecode - 1)) 1 mf bf
 
 /-- The forms and total after the push side. -/
-def vtAcc0 (layout : Layout) (weights : List E) (beta : E) (point memory : List E) (share tv : E) :
+def vtAcc0 (layout : Layout) (weights : List E) (beta : E) (point input memory : List E) (share tv : E) :
     List (List Form) × E :=
   accumulateSide (tables.map fun _ ↦ [{}, {}, {}]) 0 layout.push
-    (busLayout [0, layout.logMemory, layout.logBytecode] layout.push)
-    (vtFpPush layout weights point memory share) weights beta point tv
+    (busLayout [0, 1, layout.logMemory, layout.logBytecode] layout.push)
+    (vtFpPush layout weights point input memory share) weights beta point tv
 
 /-- The forms and total after the pull side. -/
-def vtAcc1 (layout : Layout) (weights : List E) (beta : E) (point memory : List E)
+def vtAcc1 (layout : Layout) (weights : List E) (beta : E) (point input memory : List E)
     (mf bf share tv0 tv1 : E) : List (List Form) × E :=
-  accumulateSide (vtAcc0 layout weights beta point memory share tv0).1 1 layout.pull
-    (busLayout [0, layout.logMemory, layout.logBytecode] layout.pull)
-    (vtFpPull layout weights point memory mf bf share) weights beta point tv1
+  accumulateSide (vtAcc0 layout weights beta point input memory share tv0).1 1 layout.pull
+    (busLayout [0, 1, layout.logMemory, layout.logBytecode] layout.pull)
+    (vtFpPull layout weights point input memory mf bf share) weights beta point tv1
 
 /-- The forms and total after the count side. -/
-def vtAcc2 (layout : Layout) (weights : List E) (beta : E) (point memory : List E)
+def vtAcc2 (layout : Layout) (weights : List E) (beta : E) (point input memory : List E)
     (mf bf share tv0 tv1 tv2 : E) : List (List Form) × E :=
-  accumulateSide (vtAcc1 layout weights beta point memory mf bf share tv0 tv1).1 2 layout.count
+  accumulateSide (vtAcc1 layout weights beta point input memory mf bf share tv0 tv1).1 2 layout.count
     (busLayout [] layout.count) [] [1] 0 point tv2
 
 /-- **The bus result**, the slot weights `weights`, the slot point `slots` and the bytecode's
 value `bv` there, which is also its share of a leaf. -/
-def vtBus (layout : Layout) (weights : List E) (beta : E) (point treeValues memory : List E)
+def vtBus (layout : Layout) (weights : List E) (beta : E) (point treeValues input memory : List E)
     (mf bf : E) (slots : List E) (bv : E) : BusResult :=
   ⟨vtBusClaims layout point memory mf bf, point.take layout.logBytecode ++ slots, bv, point,
-    (vtAcc2 layout weights beta point memory mf bf bv (treeValues.getD 0 0)
+    (vtAcc2 layout weights beta point input memory mf bf bv (treeValues.getD 0 0)
       (treeValues.getD 1 0) (treeValues.getD 2 0)).1,
-    [(vtAcc0 layout weights beta point memory bv (treeValues.getD 0 0)).2,
-      (vtAcc1 layout weights beta point memory mf bf bv (treeValues.getD 0 0)
+    [(vtAcc0 layout weights beta point input memory bv (treeValues.getD 0 0)).2,
+      (vtAcc1 layout weights beta point input memory mf bf bv (treeValues.getD 0 0)
         (treeValues.getD 1 0)).2,
-      (vtAcc2 layout weights beta point memory mf bf bv (treeValues.getD 0 0)
+      (vtAcc2 layout weights beta point input memory mf bf bv (treeValues.getD 0 0)
         (treeValues.getD 1 0) (treeValues.getD 2 0)).2]⟩
 
 /-- **`busRest` as a run**: the five framework words and the bytecode's value `bv`, which `ev`
 accepts at the slot point `slots`. -/
 theorem vt_busRest_run (ev : List K → List E → E → VerifierProgram Unit) (layout : Layout)
-    (slots : List E) (beta : E) (point treeValues : List E) (memory : List E)
+    (pi : Digest256) (slots : List E) (beta : E) (point treeValues : List E) (memory : List E)
     (hm : memory.length = 3) (mf bf bv : E) (s : Fs)
     (hbv : BytecodeAt ev layout.bytecode (point.take layout.logBytecode ++ slots) bv) :
-    RunsTo (busRest ev layout slots beta point treeValues) s (memory ++ [mf, bf, bv])
-      (vtBus layout (eqKernel slots) beta point treeValues memory mf bf slots bv)
+    RunsTo (busRest ev layout pi slots beta point treeValues) s (memory ++ [mf, bf, bv])
+      (vtBus layout (eqKernel slots) beta point treeValues (vtInput pi point) memory mf bf slots bv)
       (s.absorbAll (memory ++ [mf, bf, bv]) dsObserve) := by
   have h1 := runsTo_readN s memory
   rw [hm] at h1
@@ -152,7 +159,7 @@ theorem vt_busRest_run (ev : List K → List E → E → VerifierProgram Unit) (
   have h5 := vt_runsTo_const (p := ev layout.bytecode (point.take layout.logBytecode ++ slots) bv)
     hbv ((((s.absorbAll memory dsObserve).absorb mf dsObserve).absorb bf dsObserve).absorb bv
       dsObserve)
-  have h6 := runsTo_ret (vtBus layout (eqKernel slots) beta point treeValues memory mf bf slots bv)
+  have h6 := runsTo_ret (vtBus layout (eqKernel slots) beta point treeValues (vtInput pi point) memory mf bf slots bv)
     ((((s.absorbAll memory dsObserve).absorb mf dsObserve).absorb bf dsObserve).absorb bv
       dsObserve)
   have hx : memory ++ [mf, bf, bv] = memory ++ ([mf] ++ ([bf] ++ ([bv] ++ ([] ++ [])))) := by

@@ -56,21 +56,6 @@ def tableColumnClaims (evaluations : List (List E × List E)) : List ColumnClaim
   (globalColumnBases.zip evaluations).flatMap fun (base, point, values) ↦
     values.zipIdx.map fun (value, column) ↦ ⟨base + column, point, value⟩
 
-/-- Step 5, binding the public input: a challenge, and claims on the three memory columns at
-`(challenge, 0, …, 0)`, each limb's claim the line through that limb of the public input's two
-halves, evaluated at the challenge by the verifier itself (zero for limb `2`). The prover sends
-nothing. -/
-def publicInputPhase (layout : Layout) (publicInput : Digest256) : VerifierProgram
-    (List ColumnClaim) := do
-  let publicChallenge ← VerifierProgram.sampleChallenge
-  let halves := digestHalves publicInput
-  let publicLimbs := ([0, 1, 2] : List (Fin 3)).map fun limb ↦
-    multilinearEval [ofK (halves.1.limb limb), ofK (halves.2.limb limb)] [publicChallenge]
-  let publicPoint := publicChallenge ::
-    List.replicate ((layout.placement memory0).variableCount - 1) 0
-  return List.zipWith (fun column value ↦ ⟨column, publicPoint, value⟩)
-    [memory0, memory1, memory2] publicLimbs
-
 /-- **The `KECCAK` table's claims** on its output words `out` and its input words `input`, at the
 table's point, as one claim on the output's bits and one on the input words, batched by the powers
 of one challenge `rWord`, output word `w` weighing `rWord^w` and input word `v` weighing
@@ -83,7 +68,7 @@ def keccakClaims (out input : List E) : VerifierProgram ((List E × E) × (List 
   return ((keccakOutputWeights outputWeights, dot outputWeights out),
     (inputWeights, dot inputWeights input))
 
-/-- Step 6, `KECCAK`'s validity: the table's claims on its output and input words (`keccakClaims`)
+/-- Step 5, `KECCAK`'s validity: the table's claims on its output and input words (`keccakClaims`)
 go to the Keccak reduction, which leaves `q_keccak`'s `64` slices at a point, for ring switching. -/
 def keccakPhase (layout : Layout) (evaluations : List (List E × List E)) :
     VerifierProgram (List E × List E) := do
@@ -93,7 +78,7 @@ def keccakPhase (layout : Layout) (evaluations : List (List E × List E)) :
     ((List.range keccakInputWords).map fun v ↦ values.getD (keccakInw + v) 0)
   verifyKeccak (layout.tableLogHeights.getD opKeccak 0) point output inputs
 
-/-- Step 7's ring-switching claim on the stack: supported on `q_keccak`'s region, its weight
+/-- Step 6's ring-switching claim on the stack: supported on `q_keccak`'s region, its weight
 carries the placement's selector. -/
 def ringSwitchClaim (layout : Layout) (target : E) (weight : List E → E) : StackClaim :=
   let qkeccakPlacement := layout.placement qkeccak
@@ -111,20 +96,17 @@ def verifyExecution (bytecodeValue : List K → List E → E → VerifierProgram
   commitStack layout.stackLog logInverseRate layout.stackLanes
   let ood ← readOod layout.stackLog
   -- 3] the bus
-  let bus ← verifyBusBalance layout
+  let bus ← verifyBusBalance layout publicInput
   -- 4] the table sumcheck, and the tables' column claims
   let evaluations ← tablePhase layout bus
   let claims := bus.claims ++ tableColumnClaims evaluations
-  -- 5] the public input
-  let publicClaims ← publicInputPhase layout publicInput
-  let claims := claims ++ publicClaims
-  -- 6] KECCAK validity: the table's claims, then GKR over the rounds
+  -- 5] KECCAK validity: the table's claims, then GKR over the rounds
   let (opening, slices) ← keccakPhase layout evaluations
-  -- 7] ring switching, then one opening of the stack for every claim with a placement
+  -- 6] ring switching, then one opening of the stack for every claim with a placement
   let (target, weight) ← ringSwitch opening slices
   verifyStackedOpening layout.stackLog logInverseRate
     (ringSwitchClaim layout target weight :: claims.filterMap (·.onStack layout) ++ [ood])
-  -- 8] the bus's bytecode claim
+  -- 7] the bus's bytecode claim
   bytecodeValue layout.bytecode bus.bytecodePoint bus.bytecodeValue
 
 /-! ### The fixed polynomial's value -/
