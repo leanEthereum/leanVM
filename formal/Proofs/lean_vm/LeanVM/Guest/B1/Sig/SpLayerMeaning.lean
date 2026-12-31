@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.SpLayerMeaning
 
-  `sp_layer`'s meaning: when its commands hold, the leaf slot it returns is the leaf the layer's
+  `sp_layer`'s meaning: when its commands hold, the word it returns is the leaf the layer's
   WOTS+C signature reaches.
 -/
 
