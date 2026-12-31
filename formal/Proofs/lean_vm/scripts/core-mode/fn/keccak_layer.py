@@ -46,9 +46,9 @@ LOOP_PARAMS = 5
 def _loop(bound, rounds, prev, point, step):
     """Its pack loop over the frame cells of its parameters `bound`, `rounds`, `prev`, `point` (its counter `x` the
     parameter `0`, `loopcc.py`): the record `rounds·x` read, the next one `rounds·x·g` written; the previous point
-    `prev·x^step·g^q` read and the point `point·x^step·g^q` written, `q < step`; the stream its caller's cell
-    `2 + stream` (`CoreMode.stLoops`). The record's sponge pointer has the sponge's cells past it, at entry and in the
-    records written."""
+    `prev·x^step·g^q` read and the point `point·x^step·g^q` written, `q < step`; the stream its caller's
+    parameter `stream` (`CoreMode.stLoops`), cell `2 + stream`. The record's sponge pointer has the sponge's cells past
+    it, at entry and in the records written."""
     x, b = ex(2), ex(bound)
     fs = run(cell(KR_CAP * KR_FS, [(2, 1), (rounds, 1)]), num(0), num(1), 1, 0)
     fs1 = run(cell(0, [(rounds, 1)]), x, b, 1, KR_CAP * KR_FS + 1)

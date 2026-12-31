@@ -531,15 +531,15 @@ def path_rc(k, conds, r):
     return False
 
 
-def xc_cells(k):
-    """`Gen/Hc.lean`'s `xcOf`: the frame cells `2 + p` of `k`'s parameters whose exponent bounds below `2^62` every call
-    site carries (`FnReg.expCarry`)."""
+def xc_params(k):
+    """`Gen/Hc.lean`'s `xcOf`: `k`'s parameters whose exponent bounds below `2^62` every call site carries
+    (`FnReg.expCarry`)."""
     if not _XC:
         import termcall
         _XC[None] = set()
         for f, p, _, hi in termcall.carry_list():
             if hi <= 2 ** 62:
-                _XC.setdefault(f, set()).add(2 + p)
+                _XC.setdefault(f, set()).add(p)
     return _XC.get(k, set())
 
 
@@ -547,8 +547,8 @@ _XC = {}
 
 
 def res_fam(k, r):
-    """`CoreMode.resFam` at the cells `xc_cells(k)`: an exponent bound of a range checked value (`rc`), of a parameter
-    whose bound its call sites carry and the quotient of two dereferenced addresses (`exp`), `column_selector`'s lowest
+    """`CoreMode.resFam` at the parameters `xc_params(k)`: an exponent bound of a range checked value (`rc`), of a
+    parameter whose bound its call sites carry and the quotient of two dereferenced addresses (`exp`), `column_selector`'s lowest
     digit in its strided table (`cs`), an exponent bound `p·g` of a value range checked against `p` (`rcv`), a residual
     of a family under branch conditions; a top-level selector's word times `g^c` below `n` (`sel`, the solver's run
     bounds, `sel_facts`); under branch conditions also `e(x) < e(p)` on the path they name (`path`, `path_rc`).
@@ -572,7 +572,7 @@ def res_fam(k, r):
         B = addr_bound(k, x)
         if B is not None and B <= n:
             return True
-        return 2 ** 28 <= n and x < len(params) and 2 + x in xc_cells(k) and exp_diff(top_atoms(body), x)
+        return 2 ** 28 <= n and x in xc_params(k) and exp_diff(top_atoms(body), x)
     if r[0] == 'lt' and r[1][0] == 'val' and r[2][0] == 'mono':
         # `rcv`: `x` range checked against the value `p`, the bound `p·g`
         c = r[2][1]
@@ -651,8 +651,8 @@ def vals(r):
     return []
 
 
-# `CoreMode.stLoops`: the loops reading the proof stream past a cursor, by stable name: (caller's cell `D` holding
-# the stream, the cursor value `v`, the words `S` read past it an iteration), each its function's own
+# `CoreMode.stLoops`: the loops reading the proof stream past a cursor, by stable name: (the caller's parameter `D`
+# that is the stream, the cursor value `v`, the words `S` read past it an iteration), each its function's own
 ST_LOOPS = R.table('ST_LOOPS') or {}
 
 

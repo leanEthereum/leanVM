@@ -33,8 +33,8 @@ import LeanVM.Guest.B1.Common.Find
 # The gap walk's records down the honest tree
 
 `MonoQ M rd J`: an instance `J` of a frame loop of `child_claim_list_mono` has a header naming the caller's
-frame `a` (`MonoHdr`: cell `4` holds `limit = g^N`), parameters `[g^q, g^n, ch, _]`, `q < n`, and every
-record `ch·g^(MONO_REC q')`, `q ≤ q' ≤ n`, holds the walk's slot in the caller's table (cell `2`) at a slot at most `N`
+frame `a` (`MonoHdr`: cell `5` holds `limit = g^N`), parameters `[g^q, g^n, ch, _]`, `q < n`, and every
+record `ch·g^(MONO_REC q')`, `q ≤ q' ≤ n`, holds the walk's slot in the caller's table (cell `3`) at a slot at most `N`
 (`RecOk`); an instance of the last claims has the header, parameters `[rec, entries, _, g^N]`, `entries ≠ 0`, and its
 record `rec` holds the walk at a slot `s ≤ N`; an
 instance of `child_claim_list_mono` has counts not all `g^0`.
@@ -63,9 +63,9 @@ open LeanVM.Prover.Exec
 def monoLoops : List FnId :=
   [fn_idx% «child_claim_list_mono_loop0», fn_idx% «child_claim_list_mono_loop1»]
 
-/-- **The caller's frame `a`**, named by the header, its cell `4` holding `g^N`. -/
+/-- **The caller's frame `a`**, named by the header, its cell `5` holding `g^N`. -/
 def MonoHdr (M : ℕ → E) (J : Inst) (a N : ℕ) : Prop :=
-  J.hdr.2 = ofK (addressOfIndex a) ∧ a + 4 < maxCells ∧ M (a + 4) = gen ^ N ∧ N < 2 ^ 33
+  J.hdr.2 = ofK (addressOfIndex a) ∧ a + 5 < maxCells ∧ M (a + 5) = gen ^ N ∧ N < 2 ^ 33
 
 /-- **The gap walk at an instance**: a frame loop's caller, counter and records; the last claims' caller,
 record and count of slots; `child_claim_list_mono`'s list nonempty. -/
@@ -73,9 +73,9 @@ def MonoQ (M : ℕ → E) (rd : Reader) (J : Inst) : Prop :=
   ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ fn, coreProgram.find? f = some fn →
     (f ∈ monoLoops → ∃ a L n q ch mk, MonoHdr M J a L ∧ fn.params.map σ = [gen ^ q, gen ^ n, ch, mk] ∧
       q < n ∧ n < 2 ^ 32 ∧
-      ∀ q', q ≤ q' → q' ≤ n → ∃ s ≤ L, RecOk rd (monoRecAt ch q') (M (a + 2)) (slotCells * s)) ∧
-    (f ∈ mlNames → ∃ a L s rc mk, MonoHdr M J a L ∧ s ≤ L ∧ M (a + 2) ≠ 0 ∧
-      fn.params.map σ = [rc, M (a + 2), mk, gen ^ L] ∧ RecOk rd rc (M (a + 2)) (slotCells * s)) ∧
+      ∀ q', q ≤ q' → q' ≤ n → ∃ s ≤ L, RecOk rd (monoRecAt ch q') (M (a + 3)) (slotCells * s)) ∧
+    (f ∈ mlNames → ∃ a L s rc mk, MonoHdr M J a L ∧ s ≤ L ∧ M (a + 3) ≠ 0 ∧
+      fn.params.map σ = [rc, M (a + 3), mk, gen ^ L] ∧ RecOk rd rc (M (a + 3)) (slotCells * s)) ∧
     (f = fn_idx% «child_claim_list_mono» → ∃ e base lim b g r,
       fn.params.map σ = [e, base, lim, b, g, r] ∧ (b ≠ 1 ∨ g ≠ 1 ∨ r ≠ 1))
 
@@ -232,7 +232,7 @@ theorem monoQ_step (hO : MonoOk) (hr : r.Ok) :
   -- called by `child_claim_list_mono`: its replay, the header, the cells
   have hP : fI = fn_idx% «child_claim_list_mono» → f ∈ monoLoops ++ mlNames →
       ∃ ch a bb L, MonoHdr (refMem r.img) J I.fp L ∧
-      refMem r.img (I.fp + 2) = σI (.n (val% «child_claim_list_mono» "entries_ptr")) ∧
+      refMem r.img (I.fp + 3) = σI (.n (val% «child_claim_list_mono» "entries_ptr")) ∧
       σI (.n (val% «child_claim_list_mono» "limit_g")) = gen ^ L ∧ a < 2 ^ 32 ∧ bb < 2 ^ 32 ∧
       (∀ q, q ≤ a + bb → ∃ s ≤ L, RecOk r.img.read (monoRecAt ch q)
         (σI (.n (val% «child_claim_list_mono» "entries_ptr"))) (slotCells * s)) ∧
@@ -263,9 +263,9 @@ theorem monoQ_step (hO : MonoOk) (hr : r.Ok) :
     have hH := hHk.2 (by rw [hloop]; simp)
     -- the cells: the parameters `0`, `2`
     obtain ⟨-, hm0⟩ := param_mem hr hI hIt hfI (k := 0) (by rw [hps]; simp)
-    obtain ⟨hlt4, hm2⟩ := param_mem hr hI hIt hfI (k := 2) (by rw [hps]; simp)
+    obtain ⟨hlt5, hm2⟩ := param_mem hr hI hIt hfI (k := 2) (by rw [hps]; simp)
     simp only [hps, List.getElem_cons_zero, List.getElem_cons_succ] at hm0 hm2
-    exact ⟨ch, a, bb, L, ⟨by rw [hhdr, hH], hlt4, by rw [hm2, hL], hL'⟩, hm0, hL, ha, hbb, hrec, hreg,
+    exact ⟨ch, a, bb, L, ⟨by rw [hhdr, hH], hlt5, by rw [hm2, hL], hL'⟩, hm0, hL, ha, hbb, hrec, hreg,
       hcalls c hc hct⟩
   refine ⟨fun hfl ↦ ?_, fun hfml ↦ ?_, fun hfo ↦ ?_⟩
   · -- a frame loop

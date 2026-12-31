@@ -33,7 +33,7 @@ import LeanVM.Guest.LitRef
 # The table sumcheck's loops
 
 `VtLQ r J`: at an instance of `verify_tables_loop0`, its header names a frame `a` whose cell
-`2 + stream` (`verify_tables`' stream) holds `st`, its counter is `g^j` below its bound `g^n`, `n < 34`, and its
+`3 + stream` (`verify_tables`' stream) holds `st`, its counter is `g^j` below its bound `g^n`, `n < 34`, and its
 round record `rounds·g^(3j)` holds the cursor `st·g^q` with room for its `3 (n - j)` words.
 
 `vtLQ_all_of`: at every honest instance, by `Res.insts_down`, given `verify_tables`' cursor (`VtQAll`). The loop's
@@ -54,11 +54,11 @@ open LeanVM.Prover.Exec
 /-- **The rounds loop's cursor in `verify_tables`' stream.** -/
 def VtLQ (r : PRef) (J : Inst) : Prop :=
   ∀ σ bufs kids, J.t = .node fn_idx% «verify_tables_loop0» σ bufs kids →
-    ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + (2 + val% «verify_tables» "stream") < maxCells ∧
+    ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + (3 + val% «verify_tables» "stream") < maxCells ∧
       σ (.n (val% «verify_tables_loop0» "xk")) = gen ^ j ∧
       σ (.n (val% «verify_tables_loop0» "bound")) = gen ^ n ∧ j < n ∧ n < 34 ∧
       LoadHolds r.img.read (σ (.n (val% «verify_tables_loop0» "zc_rounds")) * σ (.n (val% «verify_tables_loop0» "xk")) ^ 3) 1
-        (refMem r.img (a + (2 + val% «verify_tables» "stream")) * gen ^ q) ∧
+        (refMem r.img (a + (3 + val% «verify_tables» "stream")) * gen ^ q) ∧
       q + 3 * (n - j) ≤ 4096
 
 def l10ArgsV : List V := [.n (val% «verify_tables» "s52#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zc_cprod")]
@@ -161,9 +161,9 @@ theorem vtLQ_step_of (hQ : VtQAll) (hr : r.Ok) :
   obtain rfl : fn = fn% «verify_tables_loop0» := Option.some.inj (hfn.symm.trans find_l10)
   obtain ⟨hpl, hll, hel, hbc⟩ := l10_facts
   rw [hpl] at hpar
-  suffices H : ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + (2 + val% «verify_tables» "stream") < maxCells ∧
+  suffices H : ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + (3 + val% «verify_tables» "stream") < maxCells ∧
       σ (.n 0) = gen ^ j ∧ σ (.n 1) = gen ^ n ∧ j ≤ n ∧ n < 34 ∧
-      LoadHolds r.img.read (σ (.n 2) * σ (.n 0) ^ 3) 1 (refMem r.img (a + (2 + val% «verify_tables» "stream")) * gen ^ q) ∧
+      LoadHolds r.img.read (σ (.n 2) * σ (.n 0) ^ 3) 1 (refMem r.img (a + (3 + val% «verify_tables» "stream")) * gen ^ q) ∧
       q + 3 * (n - j) ≤ 4096 by
     obtain ⟨a, j, n, q, h1, h2, h3, h4, h5, h6, h7, h8⟩ := H
     obtain ⟨j', hj', h0'⟩ := loop_ctr_lt hr hJS hJt find_l10 hll hel hpl h4 (h6.trans (by norm_num))
@@ -189,8 +189,8 @@ theorem vtLQ_step_of (hQ : VtQAll) (hr : r.Ok) :
     have hH := (hr.kidHdr I hI _ σI bufsI kidsI hIt _ hfI es vs hw i c hci).2 (by rw [hloop]; simp)
     have hhd : J.hdr.2 = ofK (addressOfIndex I.fp) := by rw [hhdr, hH]
     -- the stream at `verify_tables`' frame, its parameter
-    obtain ⟨hlt22, hm22⟩ := param_mem hr hI hIt hfI hlen
-    rw [(List.getElem?_eq_some_iff.mp hpS).2] at hm22
+    obtain ⟨hlt23, hm23⟩ := param_mem hr hI hIt hfI hlen
+    rw [(List.getElem?_eq_some_iff.mp hpS).2] at hm23
     -- `verify_tables`' cursor and its rounds' setup
     obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
     obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hfI
@@ -201,9 +201,9 @@ theorem vtLQ_step_of (hQ : VtQAll) (hr : r.Ok) :
     simp only [l10ArgsV, List.map_cons, List.map_nil, List.cons.injEq] at hpar
     obtain ⟨p0, p1, p2, -, -, -⟩ := hpar
     have hcE : Tables.nColEvals = lit% Tables.nColEvals := rfl
-    refine ⟨I.fp, 0, n, p + 6, hhd, hlt22, by rw [p0, e2638, pow_zero], by rw [p1, e2545],
+    refine ⟨I.fp, 0, n, p + 6, hhd, hlt23, by rw [p0, e2638, pow_zero], by rw [p1, e2545],
       Nat.zero_le _, hn, ?_, by omega⟩
-    rw [p2, p0, e2638, one_pow, mul_one, hm22]
+    rw [p2, p0, e2638, one_pow, mul_one, hm23]
     rw [e5, mul_assoc, ← pow_add] at hrec0
     exact hrec0
   · -- the loop's tail call
@@ -217,7 +217,7 @@ theorem vtLQ_step_of (hQ : VtQAll) (hr : r.Ok) :
     simp only [List.map_cons, List.map_nil, List.cons.injEq] at hpar
     obtain ⟨p0, p1, p2, -, -, -⟩ := hpar
     -- the round's cursor
-    obtain ⟨a, jI, n, q, hhdI, ha22, h0I, h1I, hjn, hn, hldI, hroomI⟩ := hQI σI bufsI kidsI hIt
+    obtain ⟨a, jI, n, q, hhdI, ha23, h0I, h1I, hjn, hn, hldI, hroomI⟩ := hQI σI bufsI kidsI hIt
     obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
     have hrel := Tree.Valid.rel _ hv
     unfold Tree.Valid at hv
@@ -228,7 +228,7 @@ theorem vtLQ_step_of (hQ : VtQAll) (hr : r.Ok) :
     rw [← hp'] at hrel
     simp only [Tree.name] at hrel
     have hnext := l10_next hrel h0I hldI
-    refine ⟨a, jI + 1, n, q + 3, by rw [hhdr, hH, hhdI], ha22, ?_, by rw [p1, h1I], by omega, hn, ?_, ?_⟩
+    refine ⟨a, jI + 1, n, q + 3, by rw [hhdr, hH, hhdI], ha23, ?_, by rw [p1, h1I], by omega, hn, ?_, ?_⟩
     · rw [p0, hi0, h0I, ← Value.gen_pow_eq_ofK, ← pow_add]
     · rw [p2, p0, hi0, h0I, ← Value.gen_pow_eq_ofK, ← pow_add, pow_add gen q, ← mul_assoc]
       exact hnext

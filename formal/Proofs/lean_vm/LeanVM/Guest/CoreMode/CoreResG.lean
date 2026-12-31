@@ -338,7 +338,7 @@ theorem resAtoms_sub {fn : Fn} {H : HCert} {a : Atom} (h : a ∈ resAtoms fn H) 
   rw [Compiler.natSeqK_eq] at h
   exact slimA_sub h
 
-/-- **Every residual of a heap certificate `H` of function `fn` of a family**, its cells `xc` powers of `g`. -/
+/-- **Every residual of a heap certificate `H` of function `fn` of a family**, its parameters `xc` powers of `g`. -/
 noncomputable def resOkF (fn : Fn) (H : HCert) (xc : List ℕ) : Bool :=
   H.res.all (resFamG fn (resAtoms fn H) xc H.sig.gw)
 
@@ -378,36 +378,36 @@ theorem resOkF_of_runs {fn : Fn} {H : HCert} {xc : List ℕ} {as : List Atom} (h
     congr 1
     omega
 
-/-- **The caller's cells of a function's ghost words**: a callee's over its claim table (`cmK`: the table, `limit`), a
-stream-cursor loop's (`stK`: the stream), a ghost family specialization's (`mlK`: the entries table), none else. Ghost `j` of an
-instance is the word at cell `ghostDs f [j]` of the frame its header names: at a call from another function its
-caller's parameter `d - 2`, at a loop's tail call its own ghost `j`. -/
-noncomputable def ghostDs (f : FnId) : List ℕ :=
+/-- **The caller's parameters a function's ghost words are**: a callee's over its claim table (`cmK`: the table,
+`limit`), a stream-cursor loop's (`stK`: the stream), a ghost family specialization's (`mlK`: the entries table, its
+caller's parameter `0`), none else. Ghost `j` of an instance is the word of parameter `ghostPs f [j]` in the frame its
+header names: at a call from another function its caller's, at a loop's tail call its own ghost `j`. -/
+noncomputable def ghostPs (f : FnId) : List ℕ :=
   match FnReg.cmLoops.lookup f with
   | some p => p.2
   | none => match stLoops.lookup f with
     | some p => [p.1]
     | none => match FnReg.mlLoops.lookup f with
-      | some _ => [2]
+      | some _ => [0]
       | none => []
 
-theorem ghostDs_cm {fn : Fn} {p : CmReads × List ℕ} (h : cmK fn = some p) : ghostDs fn.id = p.2 := by
+theorem ghostPs_cm {fn : Fn} {p : CmReads × List ℕ} (h : cmK fn = some p) : ghostPs fn.id = p.2 := by
   simp only [cmK] at h
-  simp [ghostDs, h]
+  simp [ghostPs, h]
 
-theorem ghostDs_st {fn : Fn} {p : ℕ × ℕ × ℕ} (hc : cmK fn = none) (h : stK fn = some p) : ghostDs fn.id = [p.1] := by
+theorem ghostPs_st {fn : Fn} {p : ℕ × ℕ × ℕ} (hc : cmK fn = none) (h : stK fn = some p) : ghostPs fn.id = [p.1] := by
   simp only [cmK, stK] at hc h
-  simp [ghostDs, hc, h]
+  simp [ghostPs, hc, h]
 
-theorem ghostDs_ml {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)} (hc : cmK fn = none) (hs : stK fn = none)
-    (h : mlK fn = some p) : ghostDs fn.id = [2] := by
+theorem ghostPs_ml {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)} (hc : cmK fn = none) (hs : stK fn = none)
+    (h : mlK fn = some p) : ghostPs fn.id = [0] := by
   simp only [cmK, stK, mlK] at hc hs h
-  simp [ghostDs, hc, hs, h]
+  simp [ghostPs, hc, hs, h]
 
-theorem ghostDs_none {fn : Fn} (hc : cmK fn = none) (hs : stK fn = none) (hm : mlK fn = none) :
-    ghostDs fn.id = [] := by
+theorem ghostPs_none {fn : Fn} (hc : cmK fn = none) (hs : stK fn = none) (hm : mlK fn = none) :
+    ghostPs fn.id = [] := by
   simp only [cmK, stK, mlK] at hc hs hm
-  simp [ghostDs, hc, hs, hm]
+  simp [ghostPs, hc, hs, hm]
 
 /-- **Own parameter words as the ghost slots** (`HSig.gw`): ghost `j` the word at the `j`-th cell, one per ghost, over
 values below `GB`, and the function naming no ghost value (`ngB`). -/

@@ -122,8 +122,8 @@ public section
 theorem st_keccak (hL : LayQAll) {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {first : ℕ} (hfi : first < 2) (rem : Bool) (hn : f = stLoop first rem) :
-    ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (2 + valf% «keccak_layer» "stream") < maxCells ∧
-      σ (loopCur rem) = refMem r.img (a + (2 + valf% «keccak_layer» "stream")) * gen ^ q ∧ q + stStep rem ≤ 4096 := by
+    ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (3 + valf% «keccak_layer» "stream") < maxCells ∧
+      σ (loopCur rem) = refMem r.img (a + (3 + valf% «keccak_layer» "stream")) * gen ^ q ∧ q + stStep rem ≤ 4096 := by
   obtain ⟨a, j, n, q, hhd, ha13, -, -, hjn, -, hld, hroom⟩ := loopQ_all hr hL I hI f σ bufs kids ht first hfi rem hn
   obtain ⟨args, rets, fn', hf', -, es0, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
@@ -149,13 +149,13 @@ public section
 /-- **Its loops' cursors** (`st_keccak`), given `LayQ` at its instances. -/
 theorem stLoops_ok_of (hL : LayQAll) : ∀ c ∈ stLoops, StLoopOk c := by
   simp only [stLoops, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
-  exact ⟨⟨by decide, by unfold CoreMode.GB; decide, fun hr I hI σ bufs kids ht fn hf ↦
+  exact ⟨⟨by unfold CoreMode.GB; decide, fun hr I hI σ bufs kids ht fn hf ↦
       st_keccak hL hr hI ht hf (first := 0) (by decide) false rfl⟩,
-    ⟨by decide, by unfold CoreMode.GB; decide, fun hr I hI σ bufs kids ht fn hf ↦
+    ⟨by unfold CoreMode.GB; decide, fun hr I hI σ bufs kids ht fn hf ↦
       st_keccak hL hr hI ht hf (first := 1) (by decide) false rfl⟩,
-    ⟨by decide, by unfold CoreMode.GB; decide, fun hr I hI σ bufs kids ht fn hf ↦
+    ⟨by unfold CoreMode.GB; decide, fun hr I hI σ bufs kids ht fn hf ↦
       st_keccak hL hr hI ht hf (first := 0) (by decide) true rfl⟩,
-    ⟨by decide, by unfold CoreMode.GB; decide, fun hr I hI σ bufs kids ht fn hf ↦
+    ⟨by unfold CoreMode.GB; decide, fun hr I hI σ bufs kids ht fn hf ↦
       st_keccak hL hr hI ht hf (first := 1) (by decide) true rfl⟩⟩
 
 /-- **Its family**, given `LayQ` at its instances. -/

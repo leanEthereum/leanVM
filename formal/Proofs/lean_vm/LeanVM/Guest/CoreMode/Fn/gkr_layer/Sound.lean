@@ -121,13 +121,13 @@ public section
 theorem st_gl {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {p o : ℕ} (hp : p < 4) (ho : o < 2) {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (ht : I.t = .node (B1.Tables.glLoopName p o) σ bufs kids) :
-    ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (2 + valf% «gkr_layer» "stream") < maxCells ∧
-      σ (.n (valf% «gkr_layer» «_loop0» "cur")) = refMem r.img (a + (2 + valf% «gkr_layer» "stream")) * gen ^ q ∧ q + 32 ≤ 4096 := by
-  obtain ⟨a, k, m, q, hhd, ha8, -, -, hkm, -, hld, hroom⟩ := glLQ_all hr I hI p hp o ho σ bufs kids ht
+    ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (3 + valf% «gkr_layer» "stream") < maxCells ∧
+      σ (.n (valf% «gkr_layer» «_loop0» "cur")) = refMem r.img (a + (3 + valf% «gkr_layer» "stream")) * gen ^ q ∧ q + 32 ≤ 4096 := by
+  obtain ⟨a, k, m, q, hhd, ha9, -, -, hkm, -, hld, hroom⟩ := glLQ_all hr I hI p hp o ho σ bufs kids ht
   obtain ⟨args, rets, fn', hf', -, es0, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
   obtain ⟨fn, hf, -, hb⟩ := gl_fnIs_loops p hp o ho
   obtain rfl : fn' = fn := Option.some.inj (hf'.symm.trans hf)
-  exact ⟨a, q, hhd, ha8, (gll_next hp ho hb hw hh hld).1, room_of hkm hroom⟩
+  exact ⟨a, q, hhd, ha9, (gll_next hp ho hb hw hh hld).1, room_of hkm hroom⟩
 
 end
 
@@ -161,14 +161,14 @@ theorem expFacts_ok : ∀ c ∈ expFacts, ExpOk c := by
 /-- **Its loop's cursor** (`st_gl`). -/
 theorem stLoops_ok : ∀ c ∈ stLoops, StLoopOk c := by
   intro c hc
-  obtain ⟨p, hp, o, ho, rfl⟩ : ∃ p < 4, ∃ o < 2, c = (B1.Tables.glLoopName p o, 2 + valf% «gkr_layer» "stream", valf% «gkr_layer» «_loop0» "cur", 32) := by
+  obtain ⟨p, hp, o, ho, rfl⟩ : ∃ p < 4, ∃ o < 2, c = (B1.Tables.glLoopName p o, valf% «gkr_layer» "stream", valf% «gkr_layer» «_loop0» "cur", 32) := by
     simp only [stLoops, List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at hc
     obtain ⟨n, hn, rfl⟩ := hc
     rcases hn with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     exacts [⟨0, by omega, 0, by omega, rfl⟩, ⟨1, by omega, 0, by omega, rfl⟩, ⟨2, by omega, 0, by omega, rfl⟩,
       ⟨3, by omega, 0, by omega, rfl⟩, ⟨0, by omega, 1, by omega, rfl⟩, ⟨1, by omega, 1, by omega, rfl⟩,
       ⟨2, by omega, 1, by omega, rfl⟩, ⟨3, by omega, 1, by omega, rfl⟩]
-  exact ⟨show 2 + valf% «gkr_layer» "stream" ≠ 0 by decide, show valf% «gkr_layer» «_loop0» "cur" < CoreMode.GB by unfold CoreMode.GB; decide,
+  exact ⟨show valf% «gkr_layer» «_loop0» "cur" < CoreMode.GB by unfold CoreMode.GB; decide,
     fun hr I hI σ bufs kids ht _ _ ↦ st_gl hr hI hp ho ht⟩
 
 /-- **Its family.** -/

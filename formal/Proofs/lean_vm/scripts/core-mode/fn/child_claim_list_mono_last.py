@@ -22,7 +22,7 @@ CONTRACTS = {'child_claim_list_mono_last__L%d' % k: _last(k) for k in range(_GRO
 
 
 # its reads' shape (`CoreMode.mlSub`) and its links, as its Lean data says: the walk's slot,
-# first gap, the gaps' stride, the bound parameter, the caller's cells linked `(d, slot, k)`
+# first gap, the gaps' stride, the bound parameter, the caller's parameters linked `(p, slot, k)`
 SLOT, GAP, STRIDE, LIMIT, GL = lean_def('child_claim_list_mono_last', 'Data', 'mlShape')
 
 
@@ -48,8 +48,8 @@ def ghost(k, r):
 
 
 def gl(k, np):
-    """Its caller's cells linked, `{d: (slot, k)}`, or None."""
-    return {d: (b, c) for d, b, c in GL} if ml_k(k) is not None else None
+    """Its caller's cells linked, `{d: (slot, k)}`, or None: parameter `p`'s cell is `2 + p`."""
+    return {2 + p: (b, c) for p, b, c in GL} if ml_k(k) is not None else None
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand

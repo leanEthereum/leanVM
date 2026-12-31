@@ -3,7 +3,8 @@
 them (entry cells, self cell, pre, preR, term, return cells, post, postR, postL, preP, postP, postLP, retV, postT,
 postC). The route's checks hold each to the function's heap signature like any other.
 
-A function's parameter `i` is its frame cell `2 + i`; a heap cell `⟨0, k, [(cell, e), ..]⟩` is `Π [cell]^e · g^k`, a run
+A function's parameter `i` is its frame cell `2 + i` in the contracts' numbering (`sigc.py`), where every frame cell
+of a contract or a rule file is counted, the caller's cell `d` of `.hp 1 d` too; a heap cell `⟨0, k, [(cell, e), ..]⟩` is `Π [cell]^e · g^k`, a run
 `⟨cell, lo, hi, S, d⟩` its cells `·g^(S·i + d)`, `lo <= i < hi`."""
 
 

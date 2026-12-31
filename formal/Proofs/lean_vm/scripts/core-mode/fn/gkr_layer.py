@@ -67,7 +67,8 @@ def _layer(p, o):
 
 # `gkr_layer`'s loop (`y, x_m, head, qrow, nqrow`): `8` rounds from the record `head·y^SLOTS` (`SLOTS` words, its
 # cursor the second), the point `qrow·y^8`, the record `head·y^SLOTS·g^SLOTS` and the cells `nqrow·y^8·g^q` written; the stream
-# is its caller's cell `2 + stream` (`CoreMode.stLoops`). Each record's sponge slot has the sponge's cells past it.
+# is its caller's parameter `stream` (`CoreMode.stLoops`), cell `2 + stream`. Each record's sponge slot has the sponge's
+# cells past it.
 def _layer_loop():
     rd = [(2, SLOTS), (4, 1)]
     fs = run(cell(RFS, rd), num(0), num(1), 1, 0)

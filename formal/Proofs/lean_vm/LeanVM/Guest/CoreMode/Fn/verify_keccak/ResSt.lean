@@ -35,7 +35,7 @@ import LeanVM.Guest.Data.ValNames.«verify_sub»
 reading `83 + 2(τ - 3)` words, the pack rounds' `8`, its loop's two a round over `τ - 4` rounds, and the slot rounds'
 and slices' `vkTail`. `VkQAll`, `VkQ` at every honest instance, is its caller `verify_sub`'s to give.
 
-`VkLQ r J`: at an instance of its loop, its header names `verify_keccak`'s frame `a`, whose cell `2 + stream` holds
+`VkLQ r J`: at an instance of its loop, its header names `verify_keccak`'s frame `a`, whose cell `3 + stream` holds
 the stream `M`, its counter is `g^j` below its bound `g^n`, `n < 32`, its record `rounds·g^(5j)` holds the cursor
 `M·g^q`, with room for the `2(n - j)` words of the rounds left. `vkLQ_all`: at every honest instance, given `VkQAll`
 and `LayRet` (`keccak_layer`'s returned cursors). The loop's callers are `verify_keccak` and itself
@@ -69,7 +69,7 @@ def VkQAll : Prop :=
   ∀ r : PRef, r.Ok → ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, VkQ J
 
 /-- `verify_keccak`'s frame cell of its stream. -/
-abbrev vkD : ℕ := 2 + val% «verify_keccak» "stream"
+abbrev vkD : ℕ := 3 + val% «verify_keccak» "stream"
 
 /-- `verify_keccak`'s call of its loop's arguments. -/
 def vkLArgs : List V := [.n (val% «verify_keccak» "s45#2"), .n (val% «verify_keccak» "pack_g"), .n (val% «verify_keccak» "rounds"),

@@ -9,7 +9,7 @@ FEATURES = {'child_claim_list_mono': [{'der'}]}
 _CC, _SL = guest_const('CLAIM_CELLS'), guest_const('SLOT_CELLS')
 
 # its frame loops (`CoreMode.cmK`), as its Lean data says: their claims a frame, entry, first gap, the gaps' stride and
-# the caller's cells linked
+# the caller's parameters linked
 CM_LOOPS = {f: (w[1:], ds) for f, w, ds in lean_def('child_claim_list_mono', 'Data', 'cmLoops')}
 
 
@@ -55,11 +55,11 @@ def ghost(k, r):
 
 
 def gl(k, np):
-    """Its caller's cells its ghost slots, `{d: (slot, 0)}`, or None."""
+    """Its caller's cells its ghost slots, `{d: (slot, 0)}`, or None: parameter `p`'s cell is `2 + p`."""
     e = CM_LOOPS.get(I.callee(k))
     if e is None:
         return None
-    return {d: (np + j, 0) for j, d in enumerate(e[1])}
+    return {2 + p: (np + j, 0) for j, p in enumerate(e[1])}
 
 
 # ---- its counts (`scripts/count`)

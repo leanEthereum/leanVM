@@ -98,10 +98,10 @@ iteration's record and load. -/
 theorem st_vt_of (hQ : VtQAll) {r : PRef} (hr : r.Ok) {I : Inst}
     (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node fn_idx% «verify_tables_loop0» σ bufs kids) :
-    ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (2 + val% «verify_tables» "stream") < maxCells ∧
-      σ (.n (val% «verify_tables_loop0» "s1#0")) = refMem r.img (a + (2 + val% «verify_tables» "stream")) * gen ^ q ∧
+    ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (3 + val% «verify_tables» "stream") < maxCells ∧
+      σ (.n (val% «verify_tables_loop0» "s1#0")) = refMem r.img (a + (3 + val% «verify_tables» "stream")) * gen ^ q ∧
       q + 3 ≤ 4096 := by
-  obtain ⟨a, jj, n, q, hhd, ha22, -, -, hjn, -, hld, hroom⟩ := vtLQ_all_of hQ hr I hI σ bufs kids ht
+  obtain ⟨a, jj, n, q, hhd, ha23, -, -, hjn, -, hld, hroom⟩ := vtLQ_all_of hQ hr I hI σ bufs kids ht
   obtain ⟨args, rets, fn', hf', -, es0, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
   obtain rfl : fn' = fn% «verify_tables_loop0» := Option.some.inj (hf'.symm.trans find_l10)
   obtain ⟨t6, t7, t8, tl⟩ := l10_atoms_fn
@@ -112,7 +112,7 @@ theorem st_vt_of (hQ : VtQAll) {r : PRef} (hr : r.Ok) {I : Inst}
     hh _ (topAtoms_on_path hw (List.contains_iff_mem.mp tl))
   have e10 : σ (.n (val% «verify_tables_loop0» "rd")) = σ (.n (val% «verify_tables_loop0» "zc_rounds")) * σ (.n (val% «verify_tables_loop0» "xk")) ^ 3 := by rw [m8, m7, m6]; ring
   rw [e10] at l11
-  exact ⟨a, q, hhd, ha22, loadHolds_unique l11 hld, room_of hjn hroom⟩
+  exact ⟨a, q, hhd, ha23, loadHolds_unique l11 hld, room_of hjn hroom⟩
 
 end
 
@@ -165,7 +165,7 @@ theorem stLoops_ok_of (hQ : VtQAll) : ∀ c ∈ stLoops, StLoopOk c := by
   intro c hc
   simp only [stLoops, List.mem_cons, List.not_mem_nil, or_false] at hc
   subst hc
-  exact ⟨by decide, by unfold CoreMode.GB; decide, fun hr I hI σ bufs kids ht _ _ ↦ st_vt_of hQ hr hI ht⟩
+  exact ⟨by unfold CoreMode.GB; decide, fun hr I hI σ bufs kids ht _ _ ↦ st_vt_of hQ hr hI ht⟩
 
 /-- **Its word `g_bus_mu = g^|point|` is nonzero**, given its precondition (`expFacts_ok_of`). -/
 theorem nzVal_vtGmu (hP : VtPQAll) : NzVal fn_idx% «verify_tables» (.n (val% «verify_tables» "g_bus_mu")) := by

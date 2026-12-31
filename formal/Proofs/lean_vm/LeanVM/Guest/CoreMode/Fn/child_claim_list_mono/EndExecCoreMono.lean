@@ -29,7 +29,7 @@ import Mathlib.RingTheory.SimpleRing.Principal
 # The gap walk's families, sound
 
 `cm_inst`: at an honest instance of a frame loop, its header names its caller's frame `a` (`MonoQ`), whose
-cells `2` and `4` hold the entries table and `limit = g^N`; with those two its ghost words, each read of the family
+cells `3` and `5` hold the entries table and `limit = g^N`; with those two its ghost words, each read of the family
 (`cmSub`) is a cell of the run `entries · g^(SLOT_CELLS j + d)`, `j < N` (`cm_reads`, `cm_holds`).
 `ml_inst`: the same for the last claims (`mlK`), their one ghost word the entries table, `N` their parameter `limit_g`
 (`ml_read`).
@@ -62,9 +62,9 @@ theorem cm_inst {r : PRef} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn} (hf : coreProgram.find? f = some fn)
     {p : CoreMode.CmReads × List ℕ} (hm : (f, p) ∈ cmLoops) (hk : CoreMode.cmK fn = some p) :
-    p.2 = [2, 4] ∧ ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + 4 < maxCells ∧ ∀ x, CoreMode.cmSub fn x = true →
-      x.Holds (setG σ [refMem r.img (a + 2), refMem r.img (a + 4)]) := by
-  obtain ⟨G, rfl, hG⟩ : ∃ G, p = (.walk G cmSlot cmGap cmStride, [2, 4]) ∧
+    p.2 = [0, 2] ∧ ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + 5 < maxCells ∧ ∀ x, CoreMode.cmSub fn x = true →
+      x.Holds (setG σ [refMem r.img (a + 3), refMem r.img (a + 5)]) := by
+  obtain ⟨G, rfl, hG⟩ : ∃ G, p = (.walk G cmSlot cmGap cmStride, [0, 2]) ∧
       ((f, G) = (fn_idx% «child_claim_list_mono_loop0», guest_const% CLAIM_BIG) ∨
         (f, G) = (fn_idx% «child_claim_list_mono_loop1», guest_const% CLAIM_GROUP)) := by
     simp only [cmLoops, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm
@@ -72,9 +72,9 @@ theorem cm_inst {r : PRef} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     · exact ⟨_, rfl, Or.inl (by rw [h])⟩
     · exact ⟨_, rfl, Or.inr (by rw [h])⟩
   have hGb : G ≤ 136 := by rcases hG with h | h <;> simp only [Prod.mk.injEq] at h <;> omega
-  obtain ⟨aP, N, hh2, ha4, hm4, hN, hG0, hrd⟩ := cm_reads hr hO hI ht hf hG
-  refine ⟨rfl, aP, hh2, ha4, ?_⟩
-  rw [hm4]
+  obtain ⟨aP, N, hh2, ha5, hm5, hN, hG0, hrd⟩ := cm_reads hr hO hI ht hf hG
+  refine ⟨rfl, aP, hh2, ha5, ?_⟩
+  rw [hm5]
   refine cm_holds hk hN (by obtain ⟨o, ho, -⟩ := hrd 0 hG0; omega) fun c hc ↦ ?_
   refine walkCell_val (σ := σ) (fun k hk ↦ setG_eq (show (V.n k).idx < CoreMode.GB from hk)) (by decide) ?_ hrd hc
   have : cmGap + cmStride * 136 < CoreMode.GB := by decide
@@ -87,20 +87,20 @@ theorem ml_inst {r : PRef} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn} (hf : coreProgram.find? f = some fn)
     {p : ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)} (hk : mlK fn = some p) :
     (fn.params.length = 4 ∧ fn.params[3]? = some (.n (valf% «child_claim_list_mono_last» "limit_g"))) ∧
-      ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + 4 < maxCells ∧
-        refMem r.img (a + 4) = σ (V.n (valf% «child_claim_list_mono_last» "limit_g")) ∧
-        ∀ x, mlSub fn x = true → x.Holds (setG σ [refMem r.img (a + 2)]) := by
+      ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + 5 < maxCells ∧
+        refMem r.img (a + 5) = σ (V.n (valf% «child_claim_list_mono_last» "limit_g")) ∧
+        ∀ x, mlSub fn x = true → x.Holds (setG σ [refMem r.img (a + 3)]) := by
   obtain ⟨k, rfl, hk1, hk17, hkn⟩ := mlK_spec hk
   have hfn : f = mlNames.getD k 0 := by rw [hkn, Program.id_of_find? hf]
   subst hfn
   obtain ⟨m, fn', hf', -, -, -, hlen, hp3⟩ := ml_link k hk1 hk17
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
-  obtain ⟨aP, N, hh2, ha4, hm4, hlim3, hN, hrd⟩ := ml_read hr hO hI hk1 hk17 ht
-  refine ⟨⟨hlen, hp3⟩, aP, hh2, ha4, by rw [hm4, hlim3], fun x hx ↦ ?_⟩
-  have hσ' : ∀ k < CoreMode.GB, vw (setG σ [refMem r.img (aP + 2)]) k = σ (V.n k) := fun k hk ↦
+  obtain ⟨aP, N, hh2, ha5, hm5, hlim3, hN, hrd⟩ := ml_read hr hO hI hk1 hk17 ht
+  refine ⟨⟨hlen, hp3⟩, aP, hh2, ha5, by rw [hm5, hlim3], fun x hx ↦ ?_⟩
+  have hσ' : ∀ k < CoreMode.GB, vw (setG σ [refMem r.img (aP + 3)]) k = σ (V.n k) := fun k hk ↦
     setG_eq (show (V.n k).idx < CoreMode.GB from hk)
   have hlim : CoreMode.rep ((idxC (.val (valf% «child_claim_list_mono_last» "limit_g"))).valW
-      (vw (setG σ [refMem r.img (aP + 2)]))) = some N := by
+      (vw (setG σ [refMem r.img (aP + 3)]))) = some N := by
     simp only [idxC, valW_baseC]
     rw [hσ' _ (by decide), hlim3, gen_pow_eq_ofK]
     exact rep_of (by unfold capE; omega)
@@ -112,7 +112,7 @@ theorem ml_inst {r : PRef} (hr : r.Ok) (hO : MonoOk) {I : Inst}
       have : mlGap + mlStride * 17 < CoreMode.GB := by decide
       have := Nat.mul_le_mul_left mlStride (show k ≤ 17 by omega)
       omega) hrd hc
-    exact slotSub (setG_ghost σ [refMem r.img (aP + 2)] 0 (by simp)) hlim ho he
+    exact slotSub (setG_ghost σ [refMem r.img (aP + 3)] 0 (by simp)) hlim ho he
   | .lt _ _, hx | .nz _, hx | .subR _ _, hx | .under _ _, hx | .subP _ _, hx => simp [mlSub] at hx
 
 end

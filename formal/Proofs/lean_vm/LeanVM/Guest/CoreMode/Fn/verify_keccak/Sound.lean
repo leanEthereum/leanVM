@@ -377,7 +377,7 @@ theorem expFacts_ok_of (hQ : VkQAll) : ∀ c ∈ expFacts, ExpOk c := by
 /-- **Its loop's cursor** (`vkL_cur`), given `VkQ` at its instances. -/
 theorem stLoops_ok_of (hQ : VkQAll) : ∀ c ∈ stLoops, StLoopOk c := by
   simp only [stLoops, List.mem_cons, List.not_mem_nil, or_false, forall_eq]
-  exact ⟨by decide, by unfold CoreMode.GB; decide, fun hr I hI σ bufs kids ht fn hf ↦ vkL_cur hQ hr hI ht⟩
+  exact ⟨by unfold CoreMode.GB; decide, fun hr I hI σ bufs kids ht fn hf ↦ vkL_cur hQ hr hI ht⟩
 
 /-- **Its family** (`vkQC_inst`), given `VkQ` at its instances. -/
 theorem fams_ok_of (hQ : VkQAll) : ∀ c ∈ fams, OwnOk c := by

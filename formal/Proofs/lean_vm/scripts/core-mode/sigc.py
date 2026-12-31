@@ -4,13 +4,15 @@ it, the frame cells and heap facts it needs at entry and guarantees at return, a
 inference only: the kernel checks the certificates found (`heapOkC`), not the contracts.
 
 Every function keeps its contract: given by hand in its rule file (`fn/<f>.py`'s `CONTRACTS`, written with
-`sigseed.py`'s literals), or else as written in `contracts.tsv` (a line `key<TAB>fields` per function). Its frame
-cells are the core IR's calling convention (`layout_ok`): the header cells `0`, `1`, then the parameters, a loop
-helper's own frame cell past its returned words (none), the returned words after the parameters. So a function's
-contract, and its callers' certificates, change only when its contract does. A function new to the guest, or one whose
-parameters or returned words changed, needs one in its rule file or `contracts.tsv`; without one, the script stops and
-names it. The functions carrying the sponge (their rule files' `SPONGE`) and pointer runs (`PTRS`) get those
-added to their contracts (`with_sponge`, `with_ptrs`), each once.
+`sigseed.py`'s literals), or else as written in `contracts.tsv` (a line `key<TAB>fields` per function). A contract
+numbers a frame's cells in its own way (`layout`, `layout_ok`), which these scripts and the rule files alone read, and
+which is not the compiled frame's layout: the header cells `0`, `1`, then the parameters, the returned words after the
+parameters, and for a loop helper one more cell past its returned words (none), its mark (`self`). The certificates
+name parameters and returned words, never these cells. So a function's contract, and its callers' certificates, change
+only when its contract does. A function new to the guest, or one whose parameters or returned words changed, needs one
+in its rule file or `contracts.tsv`; without one, the script stops and names it. The functions carrying the sponge
+(their rule files' `SPONGE`) and pointer runs (`PTRS`) get those added to their contracts (`with_sponge`, `with_ptrs`),
+each once.
 
 In `contracts.tsv`, a run of three or more list elements that differ only in one number, counting up by one, may be
 written `«T|a..b»`: the elements `T` with its `#` as `a`, `a + 1`, ..., `b`, separated by `, ` (`expand`). A contract
@@ -94,8 +96,8 @@ def write_compact():
 
 
 def layout(k, D=None):
-    """The core IR's frame cells of `k`: its entry cells, a loop helper's own frame cell, its returned words' cells;
-    `D` the core IR's parse (`coreir.load()`, read again when not given)."""
+    """The contract's cells of `k`, in the contracts' numbering: its entry cells, a loop helper's mark, its returned
+    words' cells; `D` the core IR's parse (`coreir.load()`, read again when not given)."""
     if D is None:
         import coreir
         D = coreir.load()
@@ -107,7 +109,7 @@ def layout(k, D=None):
 
 
 def layout_ok(fields, fsig):
-    """The contract's entry cells, self cell and return cells are the core IR's calling convention's."""
+    """The contract's entry cells, self cell and return cells are `layout`'s (`fsig`)."""
     parts = C.split_top(fields)
     ent, slf, ret = C.parse(parts[0]), C.parse(parts[1]), C.parse(parts[5])
     return ent == fsig[0] and ret == fsig[2] and slf == (('id', 'none') if fsig[1] is None else ('some', fsig[1]))

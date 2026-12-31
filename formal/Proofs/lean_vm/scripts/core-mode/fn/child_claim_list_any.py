@@ -33,10 +33,10 @@ CONTRACTS = {'child_claim_list_any': sig(range(8), None, [8, 9], preR=_OWN, post
 CONTRACTS.update({'child_claim_list_any_loop%d' % i: _loop() for i in range(2)})
 
 # its callees reading its table (`CoreMode.cmK`), as its Lean data says: their table parameter, the offsets hinted, the
-# caller's cells linked
+# caller's parameters linked
 CM_LOOPS = {f: (w[1:], ds) for f, w, ds in lean_def('child_claim_list_any', 'Data', 'loops')}
 _ENT, _O1, _O2, _OS = lean_def('child_claim_list_any', 'Data', 'lastShape')
-CM_LOOPS.update({'child_claim_list_last__L%d' % (j + 1): ((_ENT, [_O1] + [_O2 + _OS * i for i in range(j)]), [2, 4])
+CM_LOOPS.update({'child_claim_list_last__L%d' % (j + 1): ((_ENT, [_O1] + [_O2 + _OS * i for i in range(j)]), [0, 2])
                  for j in range(_GROUP - 1)})
 
 
@@ -61,11 +61,11 @@ def ghost(k, r):
 
 
 def gl(k, np):
-    """Its caller's cells its ghost slots, `{d: (slot, 0)}`, or None."""
+    """Its caller's cells its ghost slots, `{d: (slot, 0)}`, or None: parameter `p`'s cell is `2 + p`."""
     e = CM_LOOPS.get(k)
     if e is None:
         return None
-    return {d: (np + j, 0) for j, d in enumerate(e[1])}
+    return {2 + p: (np + j, 0) for j, p in enumerate(e[1])}
 
 
 # ---- its counts (`scripts/count`)

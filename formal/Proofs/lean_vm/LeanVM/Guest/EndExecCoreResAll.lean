@@ -67,14 +67,14 @@ theorem resQ_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.f
   exact resQ_sound (expVQ_all hr I hI) (expQ_all hr I hI) (dimQ_all hr I hI) ht hf hall x h
 
 /-- **The stream-cursor family at an honest instance**: its header names its caller's frame `a`, its reads past its
-cursor lie in the stream at the caller's cell `D`, its ghost word that stream (`StLoopOk`, its function's own). -/
+cursor lie in the stream, its caller's parameter `D`, its ghost word that stream (`StLoopOk`, its function's own). -/
 theorem st_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {D v S : ℕ} (hk : stK fn = some (D, v, S)) :
-    ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + D < maxCells ∧
-      ∀ x, stSub fn x = true → x.Holds (setG σ [refMem r.img (a + D)]) := by
+    ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (3 + D) < maxCells ∧
+      ∀ x, stSub fn x = true → x.Holds (setG σ [refMem r.img (a + (3 + D))]) := by
   have hname : fn.id = f := Program.id_of_find? hf
-  obtain ⟨-, hv, hst⟩ := CoreMode.FnReg.stLoops_ok _ (CoreMode.lookup_memL hk)
+  obtain ⟨hv, hst⟩ := CoreMode.FnReg.stLoops_ok _ (CoreMode.lookup_memL hk)
   rw [hname] at hst
   obtain ⟨a, q, hhd, ha, hcur, hroom⟩ := hst hr I hI σ bufs kids ht fn hf
   exact ⟨a, hhd, ha, stSub_holds hk hv hcur hroom⟩
@@ -128,8 +128,7 @@ ghost (`CRes.holds_congr`). -/
 theorem resOkF_instG (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     {H : CoreMode.HCert} {xc : List ℕ} (hf : coreProgram.find? f = some fn) (h : CoreMode.resOkF fn H xc = true)
-    {fp : ℕ} (hpar : ∀ k < fn.params.length, CoreMode.Rd r.img fp (2 + k) = some (σ (V.n k)))
-    (hx : CoreMode.ExpW r.img xc fp) {σ' : Val}
+    (hx : CoreMode.ExpP σ xc) {σ' : Val}
     (hag : ∀ m < CoreMode.GB, σ' (V.n m) = σ (V.n m)) (hml : ∀ x, CoreMode.mlSub fn x = true → x.Holds σ')
     (hst : ∀ x, CoreMode.stSub fn x = true → x.Holds σ')
     (hcm : ∀ x, CoreMode.cmSub fn x = true → x.Holds σ')
@@ -140,7 +139,7 @@ theorem resOkF_instG (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram 
   have := List.all_eq_true.mp h x hx'
   simp only [CoreMode.resFamG, Bool.or_eq_true, Bool.and_eq_true, List.all_eq_true, Nat.blt_eq] at this
   rcases this with (((((⟨((((hf' | hq) | hrc) | htb) | hown), hv⟩ | hm) | hs) | hc) | he) | hvs) | hl
-  · exact (CoreMode.CRes.holds_congr fun m hm ↦ hag m (hv m hm)).mpr (resFam_inst hr hI ht (fun _ h ↦ CoreMode.resAtoms_sub h) hf hx hpar x hf')
+  · exact (CoreMode.CRes.holds_congr fun m hm ↦ hag m (hv m hm)).mpr (resFam_inst hr hI ht (fun _ h ↦ CoreMode.resAtoms_sub h) hf hx x hf')
   · exact (CoreMode.CRes.holds_congr fun m hm ↦ hag m (hv m hm)).mpr (resQ_inst hr hI ht (fun _ h ↦ CoreMode.resAtoms_sub h) hf hq)
   · exact (CoreMode.CRes.holds_congr fun m hm ↦ hag m (hv m hm)).mpr (rcPts_inst hr hI ht (fun _ h ↦ CoreMode.resAtoms_sub h) hf hrc)
   · exact (CoreMode.CRes.holds_congr fun m hm ↦ hag m (hv m hm)).mpr (rcTab_inst hr hI ht (fun _ h ↦ CoreMode.resAtoms_sub h) hf x htb)

@@ -83,8 +83,8 @@ def _em():
 
 
 def cell(m, nslots, ent=None, G=None, ret_ok=None, gl=None, gp=None):
-    """A mode product `(fp, k, bs)` as a heap cell over slots (frame cell `2 + b` is slot `b`; with `gl`, the caller's
-    cell `d` linked to slot `b` with no power of `g`), or `No`."""
+    """A mode product `(fp, k, bs)` as a heap cell over slots (the contract's frame cell `2 + b` is slot `b`; with `gl`,
+    the caller's cell `d` linked to slot `b` with no power of `g`), or `No`."""
     fp, k, bs = m
     if fp != 0:
         raise No('frame address')
@@ -187,8 +187,8 @@ def gl_of(k):
         return g
     import callcres
     if k in callcres.ST_LOOPS:
-        # a stream-cursor loop: the caller's cell `D` its ghost slot
-        return {callcres.ST_LOOPS[k][0]: (len(CORE[k][0]), 0)}
+        # a stream-cursor loop: the caller's parameter `D`, its cell `2 + D`, its ghost slot
+        return {2 + callcres.ST_LOOPS[k][0]: (len(CORE[k][0]), 0)}
     return {}
 
 
@@ -518,7 +518,7 @@ def own_sig(G, np, nr, gl=None):
             if hp_of(m) and I.mk(((hp_of(m)[0] - 2, 1),), hp_of(m)[1]) in pc:
                 post_n(m)
         h.postP = [p for p in h.postP if p[0] not in pc]
-    # bounds an entry run bounds too: their cells' words have exponents (`ExpW`)
+    # bounds an entry run bounds too: their cells' words have exponents (`ExpP`)
     expc = exp_cells(G)
 
     import callcres
