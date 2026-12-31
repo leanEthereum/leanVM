@@ -87,8 +87,8 @@ theorem Walks.halt {vs : List V} {one dest : ℕ} (hm : e.id = 1) (h1 : isOne e 
     (by rw [hfo]; exact one_K) (fun h0 => by rw [hfo] at h0; exact one_ne_zero h0) fun _ => ⟨?_, hkh⟩⟩
   rw [hfo, hE.main hm, ofK_gpow_zero]
 
-/-- What `siteN` gives: the callee's frame pointer and entry in their cells, and its return target in the cells `sfp` and
-`back`, this frame's header for a tail call, else the frame's own pointer and the return address `bk`. -/
+/-- What `siteN` gives: the callee's frame pointer and entry in their cells, and its return target in the cells `sfp`
+and `back`, this frame's header for a tail call, else the frame's own pointer and the return address `bk`. -/
 theorem siteN_ok {I : Inst} {Φ : PF} (hE : EnvOK e I) (h : Inv e I st Φ) {s : CallSite} (hc : siteN e st s = some st1)
     (kfp bk : ℕ) : ∃ Φ1, Le Φ Φ1 ∧ Inv e I st1 Φ1 ∧ Φ1 s.nfp = some (ofK (addressOfIndex kfp)) ∧
       Φ1 s.entry = some (I.kw (.entry s.callee)) ∧

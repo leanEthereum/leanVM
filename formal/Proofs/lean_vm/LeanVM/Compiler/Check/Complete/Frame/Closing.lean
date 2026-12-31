@@ -12,7 +12,8 @@ public import LeanVM.Compiler.Check.Complete.Frame.CallIf
 # A call that closes its block
 
 `Walks.closing`: the block `[callIf c f args, return []]` that `closingC` accepts, for a tail call (`callIf` placed as a
-call whose return target is this frame's header) and for a registered loop helper's call into the next frame of its run (`loopNext`).
+call whose return target is this frame's header) and for a registered loop helper's call into the next frame of its run
+(`loopNext`).
 
 It is a statement about the block: a closing call that is taken is the frame's return, and a statement that falls
 through has no return to give.

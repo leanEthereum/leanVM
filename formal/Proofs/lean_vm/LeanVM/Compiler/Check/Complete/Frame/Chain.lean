@@ -269,7 +269,8 @@ theorem WalksO.stage (hR : Runs e ex exl arms blocks st m) (hA : After e ex exl 
       StagesW (Γ := Γ) (Ag := Ag) (cl := cl) (ctx := ctx) (I := I) (Ext Φ3) (blocks :: Sg) blk2
         (.match_ x arms :: ss) tl ((walk I.σ ss).pre es) i₀ q (q + armsSize (blocks.take j1)) →
       (∀ v ∈ pathVals I.σ ss (walk I.σ ss), Good I Φ3 v) →
-      (∀ es, walk I.σ ss = .fall es → ∃ st1, r = .fall st1 ps1 ∧ Inv e I st1 Φ3) → Bd I Φ3 → OPost Γ Ag cl ctx e I Φ ⟨jn, one, sfp, firsts, blocks :: Sg⟩ ps r (.match_ x arms :: ss) tl
+      (∀ es, walk I.σ ss = .fall es → ∃ st1, r = .fall st1 ps1 ∧ Inv e I st1 Φ3) → Bd I Φ3 →
+      OPost Γ Ag cl ctx e I Φ ⟨jn, one, sfp, firsts, blocks :: Sg⟩ ps r (.match_ x arms :: ss) tl
         ((Out.fall es).seq (walk I.σ ss)) i₀ q j1 := by
     intro blk2 ps1 Φ3 e3 l3 b3 g3 f3 d3
     refine ⟨hjb, blk2, ps1, Φ3, e3, l2.trans l3, b3, fun v hv => ?_, fun es1 he => ?_, d3⟩

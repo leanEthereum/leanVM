@@ -41,7 +41,8 @@ theorem _root_.LeanVM.Compiler.Complete.OpsBelow.append {size : Nat} {a b : List
 theorem _root_.LeanVM.Compiler.Complete.OpsBelow.nil {size : Nat} : OpsBelow size [] := fun _ h => nomatch h
 
 theorem _root_.LeanVM.Compiler.Complete.OpsBelow.cons {size : Nat} {o : LOp} {b : List LOp}
-    (ho : (∀ c k, o ≠ .set c k) → ∀ c ∈ opCells o, c < size) (hb : OpsBelow size b) : OpsBelow size (o :: b) := fun o1 h => by
+    (ho : (∀ c k, o ≠ .set c k) → ∀ c ∈ opCells o, c < size) (hb : OpsBelow size b) : OpsBelow size (o :: b) :=
+  fun o1 h => by
   rcases List.mem_cons.1 h with rfl | h
   · exact ho
   · exact hb o1 h
