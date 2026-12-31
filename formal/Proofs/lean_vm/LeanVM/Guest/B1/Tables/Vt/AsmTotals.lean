@@ -7,6 +7,7 @@
 
 module
 
+import LeanVM.Guest.LitRef
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
 import LeanVM.Guest.B1.Tables.Vt.SpecTotals
@@ -124,11 +125,11 @@ theorem vt_totals_of {rd : Reader} {σ : Val} (hP : VtP rd σ) {bc : List K} (hb
     (b0 : σ (.n (val% «verify_tables» "block_eq_hi[0]")) = σ (.n (val% «verify_tables» "eq_hi@1"))) (b1 : σ (.n (val% «verify_tables» "block_eq_hi[1]")) = σ (.n (val% «verify_tables» "eq_hi@2")))
     (b2 : σ (.n (val% «verify_tables» "eq_mem_push")) = σ (.n (val% «verify_tables» "eq_mem")))
     (b3 : σ (.n (val% «verify_tables» "block_eq_hi[2]")) = σ (.n (val% «verify_tables» "eq_hi@3")))
-    (hS : ∀ i < 56, σ (.n (vtPushPadData.getD i default).2.2.1) =
+    (hS : ∀ i < lit% nTableBlocks, σ (.n (vtPushPadData.getD i default).2.2.1) =
       blockSel (vtSizesP lm (vtHt rows)) point.length (4 + i) point)
     (hsum : σ (.n (val% «verify_tables» "selector_sum@58")) = σ (.n (val% «verify_tables» "eq_hi@1")) + σ (.n (val% «verify_tables» "eq_hi@2")) + σ (.n (val% «verify_tables» "eq_mem")) + σ (.n (val% «verify_tables» "eq_hi@3")) +
       (vtPushPadData.map fun x ↦ σ (.n x.2.2.1)).sum)
-    (hSC : ∀ i < 49, σ (.n (vtCountPadData.getD i default).2.2.1) =
+    (hSC : ∀ i < lit% nCountBlocks, σ (.n (vtCountPadData.getD i default).2.2.1) =
       blockSel (vtSizesC (vtHt rows)) point.length i point)
     (hsumC : σ (.n (val% «verify_tables» "selector_sum@164")) = (vtCountPadData.map fun x ↦ σ (.n x.2.2.1)).sum) :
     σ (.n (val% «verify_tables» "bus_table_total[0]")) = (vtAcc0 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point [σ (.n (val% «verify_tables» "pi_line[0]")), σ (.n (val% «verify_tables» "pi_line[1]")), σ (.n (val% «verify_tables» "pi_line[2]"))] [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s32.u0.s5#0")))).2 ∧

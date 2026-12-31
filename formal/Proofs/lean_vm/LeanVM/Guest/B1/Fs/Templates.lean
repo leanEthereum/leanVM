@@ -54,6 +54,7 @@ namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Core.Value.Keccak (cellsOfState stateOfCells)
 
 @[expose] public section
 
@@ -499,16 +500,16 @@ theorem stateAt_iff {rd : Reader} {p : E} {S : KeccakState} :
 theorem capAt_iff {rd : Reader} {p : E} {ws : List E} :
     CapAt rd p ws ↔ ∃ w0 w1 w2 w3 w4, ws = [w0, w1, w2, w3, w4] ∧ LoadHolds rd p 8 w0 ∧
       LoadHolds rd p 9 w1 ∧ LoadHolds rd p 10 w2 ∧ LoadHolds rd p 11 w3 ∧ LoadHolds rd p 12 w4 ∧
-      (w0.limb 2 = 0 ∧ w1.limb 2 = 0 ∧ w2.limb 2 = 0 ∧ w3.limb 2 = 0 ∧ w4.limb 2 = 0) := by
+      (w0.limb 2 = 0 ∧ w1.limb 2 = 0 ∧ w2.limb 2 = 0 ∧ w3.limb 2 = 0 ∧ w4.limb 2 = 0 ∧ w0.limb 1 = 0) := by
   constructor
-  · rintro ⟨hl, h⟩
+  · rintro ⟨hl, h, h1⟩
     match ws, hl with
     | [w0, w1, w2, w3, w4], _ =>
       exact ⟨w0, w1, w2, w3, w4, rfl, (h 0 (by omega)).1, (h 1 (by omega)).1, (h 2 (by omega)).1,
         (h 3 (by omega)).1, (h 4 (by omega)).1, (h 0 (by omega)).2, (h 1 (by omega)).2,
-        (h 2 (by omega)).2, (h 3 (by omega)).2, (h 4 (by omega)).2⟩
-  · rintro ⟨w0, w1, w2, w3, w4, rfl, h0, h1, h2, h3, h4, t0, t1, t2, t3, t4⟩
-    refine ⟨rfl, fun j hj ↦ ?_⟩
+        (h 2 (by omega)).2, (h 3 (by omega)).2, (h 4 (by omega)).2, h1⟩
+  · rintro ⟨w0, w1, w2, w3, w4, rfl, h0, h1, h2, h3, h4, t0, t1, t2, t3, t4, t5⟩
+    refine ⟨rfl, fun j hj ↦ ?_, t5⟩
     match j, hj with
     | 0, _ => exact ⟨h0, t0⟩
     | 1, _ => exact ⟨h1, t1⟩

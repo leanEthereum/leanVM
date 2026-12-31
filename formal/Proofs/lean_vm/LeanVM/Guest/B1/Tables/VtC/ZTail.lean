@@ -25,7 +25,7 @@ import Mathlib.Tactic.Ring
 # The squeeze and the return, completely
 
 `vtZt_complete`: when the memory holds the last permutation's run at its address (`hfa`) and the
-permutation's state cells are `KECCAK` cells (`hst`), the statements hold; the function returns the
+permutation's capacity cells are a state's (`hst`), the statements hold; the function returns the
 run's address, the cursor `N_COL_EVALS` words past the rounds', `g^n`, the bytecode value, the
 challenge and the rounds' cursor (`ZtOut`).
 -/
@@ -65,23 +65,19 @@ variable {rd : Reader} {w : ℕ → E} {args : List E}
 
 local notation "σv" => vtσ rd w args
 
-/-- **The last permutation holds** by evaluation, the state cells it reads `KECCAK` cells. -/
-theorem vtZt_perm (hl : args.length = 16) (hst : ∀ v ∈ vtStateIn vtNPerm, (σv v).limb 2 = 0) :
+/-- **The last permutation holds** by evaluation, the capacity cells it reads a state's. -/
+theorem vtZt_perm (hl : args.length = 16) {S : KeccakState} (hst : (vtStateIn vtNPerm).map σv = capOf S) :
     VSH (coreProgram.Rel rd) rd σv vtLastT := by
-  refine vtB_keccakAt (rd := rd) (wo := w)
-    (ins := rateIns vtNLast (vtRate (4 * vtNPerm) vtNLast) vtZ ++ vtStateIn vtNPerm)
-    (outs := vRun vtLastOut 13) hl vtLastAt vtLast_check (length_vtIns (by decide) _)
-    (by simp) fun v hv ↦ ?_
-  rcases List.mem_append.mp hv with h | h
-  · rcases mem_rateIns h with h | rfl
-    · exact vtc_rateTop hl (by decide) v h
-    · rw [vt_zero hl]; rfl
-  · exact hst v h
+  refine vtB_keccakAt (rd := rd) (wo := w) hl vtLastAt vtLast_check
+    (length_rateIns (by decide) (by rw [length_vtRate]) _) (by simp) (fun v hv ↦ ?_) hst
+  rcases mem_rateIns hv with h | rfl
+  · exact vtc_rateTop hl (by decide) v h
+  · rw [vt_zero hl]; rfl
 
 /-- **The tail's statements, completely.** -/
 theorem vtZt_complete (hl : args.length = 16)
     (hfa : ∀ k < 13, LoadHolds rd (σv (.n vtPtr)) k (σv (.n (vtLastOut + k))))
-    (hst : ∀ v ∈ vtStateIn vtNPerm, (σv v).limb 2 = 0) :
+    {S : KeccakState} (hst : (vtStateIn vtNPerm).map σv = capOf S) :
     (∀ s ∈ (vtPre.drop vtZtLo).take (vtZtHi - vtZtLo), VSH (coreProgram.Rel rd) rd σv s) ∧ ZtOut σv := by
   have cp : ∀ (p d x : ℕ), stmtsEqb [.atom (.copy (.n d) (.n x))] ((vtAt p).take 1) = true →
       σv (.n d) = σv (.n x) := fun p d x heq ↦ vt_goodAt (rd := rd) (w := w) hl p _ heq

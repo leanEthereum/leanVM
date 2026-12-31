@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Tables.VtWords
 public import LeanVM.Guest.Budget.Weighs
 public import LeanVM.Guest.Exact.Every
 public import LeanVM.Guest.B1.KeccakGkr.FlatGBE
+import LeanVM.Guest.LitRef
 import LeanVM.Guest.B1.Tables.Vt.EvalsT
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
@@ -51,7 +52,7 @@ noncomputable def vtD (cert : FnId → V → ℕ) (fs : FnId → ℕ) (κ : ℕ)
 
 /-- **The own buffers' words**, the rounds loop framed at `fps[125]`. -/
 noncomputable def ownF (cert : FnId → V → ℕ) (fs : FnId → ℕ) (fp : ℕ) (fps : List ℕ) : List (List E) :=
-  H.ownW B (vtTr fs cert fp (fps.getD 125 0))
+  H.ownW B (vtTr fs cert fp (fps.getD lit% vtNPre 0))
 
 /-- **The returns**: the final state's run, the cursor past the words, `g^n`, the bytecode's value, the
 challenge, where the column evaluations start. -/
@@ -81,10 +82,10 @@ theorem ownW_lengths (tr : ℕ → E) : (H.ownW B tr).map List.length = H.sizes 
     simp only [VtHonest.shW, VtHonest.shSizes, List.map_flatMap, List.map_cons, List.map_nil,
       vtShEqW_length, vtShGW_length, VtHonest.μ]
   simp only [VtHonest.ownW, VtHonest.sizes, List.map_append, hsh,
-    r 4 _ 34 (fun _ ↦ offBits_length _), r 56 _ 9 (fun _ ↦ offDigits_length _ _),
-    r 49 _ 9 (fun _ ↦ offDigits_length _ _)]
-  rw [show List.replicate 105 9 = List.replicate 56 9 ++ List.replicate 49 9 from
-    (List.replicate_add 56 49 9).symm]
+    r 4 _ 34 (fun _ ↦ offBits_length _), r lit% nTableBlocks _ 9 (fun _ ↦ offDigits_length _ _),
+    r lit% nCountBlocks _ 9 (fun _ ↦ offDigits_length _ _)]
+  rw [show List.replicate lit% (nTableBlocks + nCountBlocks) 9 = List.replicate lit% nTableBlocks 9 ++ List.replicate lit% nCountBlocks 9 from
+    (List.replicate_add lit% nTableBlocks lit% nCountBlocks 9).symm]
   simp [VtHonest.μ, vtGKeyW, vtGSizeW, vtGBaseW, vtGOrdW, vtIdxBufW, zcRoundsW_len, zcCprodW, zcRkW]
   omega
 
@@ -119,7 +120,7 @@ def VtEpcOk (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (H : VtHo
   ∀ fp, CompleteAtDem fs cert κ fn_idx% «eq_prefix_chain_rev» (fun _ ↦ (H.vtD B cert fs κ S₀).LE fp)
     [ptr ((H.vtD B cert fs κ S₀).peq fp), (H.vtD B cert fs κ S₀).chi, ptr ((H.vtD B cert fs κ S₀).bk fp),
       ptr ((H.vtD B cert fs κ S₀).z1 fp), gen ^ (H.vtD B cert fs κ S₀).n]
-    (fun _ rets L Ld ↦ (rets = [] ∧ L = []) ∧ Ld = []) exT ((vtBsW W H.n).getD 126 0)
+    (fun _ rets L Ld ↦ (rets = [] ∧ L = []) ∧ Ld = []) exT ((vtBsW W H.n).getD lit% (vtNPre + 1) 0)
 
 /-- **The node's tree within its weights and exact**, from its valuation's property and its callees'
 trees exact. -/

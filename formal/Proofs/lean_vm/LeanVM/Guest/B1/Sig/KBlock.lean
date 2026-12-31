@@ -61,16 +61,6 @@ theorem padBlock_getD (data : List UInt8) (h : data.length < 135) {j : Nat} (hj 
       · rw [ite_eq_left (by omega), ite_eq_left h3]; rfl
       · rw [ite_eq_right (by omega), ite_eq_right h3]
 
-/-- Byte `k` of a number's word. -/
-theorem byteOf_ofNat' (n : Nat) {k : Nat} (hk : k < 8) :
-    byteOf (UInt64.ofNat n) k = UInt8.ofNat (n / 256 ^ k) := by
-  apply UInt8.toNat_inj.mp
-  rw [byteOf_toNat _ _ hk]
-  simp only [UInt64.toNat_ofNat', UInt8.toNat_ofNat']
-  interval_cases k <;> omega
-
-@[simp] theorem lane_ofBits (n : Nat) : (K.ofBits n).lane = UInt64.ofNat n := rfl
-
 /-! ## Keccak-256 of one block -/
 
 /-- **Keccak-256 of a message shorter than a block**: one permutation of its padded block. -/
@@ -144,16 +134,6 @@ theorem le20_th (P : HashSig.PublicParameter) (A : List UInt8) (payload : List U
     HashSig.littleEndianBytes 20 (Id.run (LeanXmss.Fields.th (m := Id) keccakF1600 P A payload)) =
       outputValue (keccakF1600 (xorRate zeroState (padBlock (HashSig.hasherInput P A payload)))) :=
   le20_keccakHash_one _ h
-
-/-- **The message digest's 20 bytes**: the output value of its 124-byte input's padded block. -/
-theorem le20_messageDigest (P : HashSig.PublicParameter) (root : HashSig.Digest)
-    (key : LeanXmss.LeafIndex) (M : HashSig.Message) (R : HashSig.Randomizer) :
-    HashSig.littleEndianBytes 20
-        (Id.run (LeanXmss.Fields.messageDigest (m := Id) keccakF1600 P root key M R)) =
-      outputValue (keccakF1600 (xorRate zeroState (padBlock (LeanXmss.digestInputFields R P root M key)))) :=
-  le20_keccakHash_one _ (by
-    simp [LeanXmss.digestInputFields, LeanXmss.framedMessage, LeanXmss.context, HashSig.littleEndianBytes,
-      HashSig.bigEndian])
 
 end
 end LeanVM.Guest.B1.Sig

@@ -35,7 +35,7 @@ def isBlockF (c : Nat) : Bool := decide (c < 71 ∨ 233 ≤ c)
 /-- A `KECCAK` virtual column. -/
 def virtualF (c : Nat) : Bool := decide (71 ≤ c ∧ c < 233)
 
-theorem keccakVirtual_eq : ∀ c < 261, decide (c ∈ keccakVirtualColumns) = virtualF c := by
+theorem keccakVirtual_eq : ∀ c < 260, decide (c ∈ keccakVirtualColumns) = virtualF c := by
   decide +kernel
 
 theorem isBlockF_eq (c : Nat) : isBlockF c = !virtualF c := by
@@ -54,7 +54,7 @@ def sumStep (κ : Nat → Nat) (kr acc c : Nat) : Nat :=
   if isBlockF c && decide (kr < keyF κ c) then acc + 2 ^ κ c else acc
 
 /-- The sizes `2^κ` of the block columns whose key exceeds `kr`. -/
-def sumF (κ : Nat → Nat) (kr : Nat) : Nat := (List.range 261).foldl (sumStep κ kr) 0
+def sumF (κ : Nat → Nat) (kr : Nat) : Nat := (List.range 260).foldl (sumStep κ kr) 0
 
 theorem foldl_sum_filter {α : Type} (p : α → Bool) (w : α → Nat) (l : List α) (a : Nat) :
     l.foldl (fun acc x ↦ if p x then acc + w x else acc) a = a + ((l.filter p).map w).sum := by
@@ -65,11 +65,11 @@ theorem foldl_sum_filter {α : Type} (p : α → Bool) (w : α → Nat) (l : Lis
     split <;> simp; omega
 
 theorem sumF_eq (κ : Nat → Nat) (kr : Nat) :
-    sumF κ kr = ((((List.range 261).filter isBlockF).filter (fun c ↦ decide (kr < keyF κ c))).map
+    sumF κ kr = ((((List.range 260).filter isBlockF).filter (fun c ↦ decide (kr < keyF κ c))).map
       (fun c ↦ 2 ^ κ c)).sum := by
   rw [sumF, List.filter_filter]
   have := foldl_sum_filter (fun c ↦ decide (kr < keyF κ c) && isBlockF c) (fun c ↦ 2 ^ κ c)
-    (List.range 261) 0
+    (List.range 260) 0
   rw [Nat.zero_add] at this
   rw [← this]
   congr 1
@@ -180,25 +180,25 @@ theorem stackOffsets_spec (sizes : Array Nat) :
 
 /-! ## `placementsOf` column by column -/
 
-theorem columnCount_eq : columnCount = 261 := by decide +kernel
+theorem columnCount_eq : columnCount = 260 := by decide +kernel
 
 /-- The block columns, in order. -/
-def blockList : List Nat := (List.range 261).filter isBlockF
+def blockList : List Nat := (List.range 260).filter isBlockF
 
-theorem blockList_length : blockList.length = 99 := by decide +kernel
+theorem blockList_length : blockList.length = 98 := by decide +kernel
 
 theorem blockList_pairwise : blockList.Pairwise (· < ·) := List.pairwise_lt_range.filter _
 
-theorem lt_of_mem_blockList {c : Nat} (h : c ∈ blockList) : c < 261 :=
+theorem lt_of_mem_blockList {c : Nat} (h : c ∈ blockList) : c < 260 :=
   List.mem_range.mp (List.mem_filter.mp h).1
 
 /-- The model's block columns are `blockList`. -/
-theorem blockCols_toList (n : Nat) (hn : n = 261) :
+theorem blockCols_toList (n : Nat) (hn : n = 260) :
     ((Array.range n).filter fun c ↦ !isVirtualColumn c).toList = blockList := by
   subst hn
   rw [Array.toList_filter, Array.toList_range, blockList]
   refine List.filter_congr fun c hc ↦ ?_
-  have hc' : c < 261 := List.mem_range.mp hc
+  have hc' : c < 260 := List.mem_range.mp hc
   have hcc : c < columnCount := by rw [columnCount_eq]; exact hc'
   rw [isVirtualColumn_eq hcc, keccakVirtual_eq c hc', isBlockF_eq c]
 
@@ -214,7 +214,7 @@ theorem sum_before (κ : Nat → Nat) (sizes : Array Nat) (hsz : sizes.size = bl
     (((List.range sizes.size).filter (ltS (sizes.getD · 0) · p)).map (2 ^ sizes.getD · 0)).sum =
       sumF κ (keyF κ (blockList.getD p 0)) := by
   have hpw := List.pairwise_iff_getElem.mp blockList_pairwise
-  have hbd : ∀ q < blockList.length, blockList.getD q 0 < 261 := fun q hq ↦ by
+  have hbd : ∀ q < blockList.length, blockList.getD q 0 < 260 := fun q hq ↦ by
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hq, Option.getD_some]
     exact lt_of_mem_blockList (List.getElem_mem hq)
   have hmono : ∀ q < blockList.length, (q < p ↔ blockList.getD q 0 < blockList.getD p 0) := by
@@ -270,14 +270,14 @@ theorem plF_block {κ : Nat → Nat} {c : Nat} (ho : virtualF c = false) :
 theorem plF_virtual {κ : Nat → Nat} {c : Nat} (ho : virtualF c = true) : plF κ c = none := by
   unfold plF; simp [ho]
 
-theorem mem_blockList {c : Nat} (hc : c < 261) (h' : virtualF c = false) : c ∈ blockList :=
+theorem mem_blockList {c : Nat} (hc : c < 260) (h' : virtualF c = false) : c ∈ blockList :=
   List.mem_filter.mpr ⟨List.mem_range.mpr hc, by rw [isBlockF_eq c, h']; rfl⟩
 
 /-- **`placementsOf`, column by column.** -/
-theorem placementsOf_spec (kappas : Array Nat) (hk : kappas.size = 261) :
+theorem placementsOf_spec (kappas : Array Nat) (hk : kappas.size = 260) :
     (Model.placementsOf kappas).2.1 = max Whir.minLogStack (log2Ceil (sumF (kappas.getD · 0) 0)) ∧
-      (Model.placementsOf kappas).1.size = 261 ∧
-      ∀ c < 261, (Model.placementsOf kappas).1.getD c none = plF (kappas.getD · 0) c := by
+      (Model.placementsOf kappas).1.size = 260 ∧
+      ∀ c < 260, (Model.placementsOf kappas).1.getD c none = plF (kappas.getD · 0) c := by
   have hb := blockCols_toList kappas.size hk
   unfold Model.placementsOf
   simp only []
@@ -337,13 +337,13 @@ def kapF (lm lb : Nat) (hs : Array Nat) (c : Nat) : Nat :=
   else if c < 57 then hs.getD 3 0 else if c < 71 then hs.getD 4 0 else hs.getD 5 0
 
 theorem tablesW_shape : tablesW.map (fun t ↦ (t.opcode, t.width)) =
-    #[(0, 15), (1, 15), (2, 8), (3, 13), (4, 14), (5, 190)] := by decide +kernel
+    #[(0, 15), (1, 15), (2, 8), (3, 13), (4, 14), (5, 189)] := by decide +kernel
 
 theorem columnKappas_eq (lm lb : Nat) (hs : Array Nat) :
     (Model.columnKappas lm lb hs).toList = [lm, lm, lm, lm, lb, hs.getD 5 0 + 6] ++
       (List.replicate 15 (hs.getD 0 0) ++ List.replicate 15 (hs.getD 1 0) ++
         List.replicate 8 (hs.getD 2 0) ++ List.replicate 13 (hs.getD 3 0) ++
-        List.replicate 14 (hs.getD 4 0) ++ List.replicate 190 (hs.getD 5 0)) := by
+        List.replicate 14 (hs.getD 4 0) ++ List.replicate 189 (hs.getD 5 0)) := by
   have h : tablesW.flatMap (fun t ↦ Array.replicate t.width (hs.getD t.opcode 0)) =
       (tablesW.map (fun t ↦ (t.opcode, t.width))).flatMap
         (fun p ↦ Array.replicate p.2 (hs.getD p.1 0)) := by
@@ -353,7 +353,7 @@ theorem columnKappas_eq (lm lb : Nat) (hs : Array Nat) :
   simp [Array.flatMap, hq]
   exact ⟨rfl, rfl⟩
 
-theorem columnKappas_getD (lm lb : Nat) (hs : Array Nat) {c : Nat} (hc : c < 261) :
+theorem columnKappas_getD (lm lb : Nat) (hs : Array Nat) {c : Nat} (hc : c < 260) :
     (Model.columnKappas lm lb hs).getD c 0 = kapF lm lb hs c := by
   rw [Array.getD_eq_getD_getElem?, ← Array.getElem?_toList, columnKappas_eq]
   simp only [kapF, bytecodeFinalCounters, qkeccak, opKeccak,
@@ -367,7 +367,7 @@ theorem columnKappas_getD (lm lb : Nat) (hs : Array Nat) {c : Nat} (hc : c < 261
     | (interval_cases c <;> rfl)
     | (subst_vars; rfl)
 
-theorem columnKappas_size' (lm lb : Nat) (hs : Array Nat) : (Model.columnKappas lm lb hs).size = 261 := by
+theorem columnKappas_size' (lm lb : Nat) (hs : Array Nat) : (Model.columnKappas lm lb hs).size = 260 := by
   rw [columnKappas_size, columnCount_eq]
 
 /-! ## `buildLayout` and the rest of phase 1 -/
@@ -437,14 +437,14 @@ theorem readAnnouncedSizes_run (n : Nat) (t : TState) :
 
 /-! ## Columns' sizes by any function agreeing on the global columns -/
 
-theorem sumF_congr {κ κ' : Nat → Nat} (h : ∀ c < 261, κ c = κ' c) (kr : Nat) :
+theorem sumF_congr {κ κ' : Nat → Nat} (h : ∀ c < 260, κ c = κ' c) (kr : Nat) :
     sumF κ kr = sumF κ' kr := by
   unfold sumF
   refine List.foldl_ext _ _ _ fun acc c hc ↦ ?_
   have := h c (List.mem_range.mp hc)
   rw [sumStep, sumStep, keyF, keyF, this]
 
-theorem plF_congr {κ κ' : Nat → Nat} (h : ∀ c < 261, κ c = κ' c) {c : Nat} (hc : c < 261) :
+theorem plF_congr {κ κ' : Nat → Nat} (h : ∀ c < 260, κ c = κ' c) {c : Nat} (hc : c < 260) :
     plF κ c = plF κ' c := by
   unfold plF
   simp only [keyF, h c hc, sumF_congr h]
@@ -622,14 +622,14 @@ theorem layoutF_facts (lm lb : Nat) (rows : Array Nat) :
       (layoutF lm lb rows).tableLogHeights = heightsF rows ∧
       busBlocks (heightsF rows) rows = ((layoutF lm lb rows).push,
         (layoutF lm lb rows).pull, (layoutF lm lb rows).count) ∧
-      (layoutF lm lb rows).placements.size = 261 ∧
-      (∀ c < 261, (layoutF lm lb rows).placements.getD c none =
+      (layoutF lm lb rows).placements.size = 260 ∧
+      (∀ c < 260, (layoutF lm lb rows).placements.getD c none =
         plF (kapF lm lb (heightsF rows)) c) ∧
       (layoutF lm lb rows).stackLog =
         max Whir.minLogStack (log2Ceil (sumF (kapF lm lb (heightsF rows)) 0)) := by
   have hk := columnKappas_size' lm lb (heightsF rows)
   obtain ⟨h1, h2, h3⟩ := placementsOf_spec _ hk
-  have hκ : ∀ c < 261, (Model.columnKappas lm lb (heightsF rows)).getD c 0 =
+  have hκ : ∀ c < 260, (Model.columnKappas lm lb (heightsF rows)).getD c 0 =
       kapF lm lb (heightsF rows) c := fun c hc ↦ columnKappas_getD _ _ _ hc
   simp only [layoutF]
   rw [show Array.zipWith (fun rows floor ↦ max (log2Ceil rows) floor) rows

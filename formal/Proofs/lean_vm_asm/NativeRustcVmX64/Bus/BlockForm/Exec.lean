@@ -31,17 +31,17 @@ def pro : List Directive := b0.take 17
 def initForm : List Directive := b0.drop 17
 
 def proS : SState := init [120, 24] [(.rsp, .ptr 0 112), (.rcx, .ptr 1 0)]
-def initFormS : SState := init [120, 20360] [(.rsp, .ptr 0 8), (.r8, .ptr 1 0)]
+def initFormS : SState := init [120, 20296] [(.rsp, .ptr 0 8), (.r8, .ptr 1 0)]
 def tupS : SState := init [120, 2384] [(.rsp, .ptr 0 8)] [((NativeRustcVmX64.itemLabel .tuples), 1)] [(.reg .rdi, 149)]
 def midS : SState := init [120] [(.rsp, .ptr 0 8)]
 def wS : SState := init [120, 24] [(.rsp, .ptr 0 8), (.r15, .ptr 1 0)]
 
 /-- A span word of `TUPLES`, at the tuple RDI. -/
-def spanWord (o : Nat) : Sym := slotLoad [] 1 o 16 8 (.reg .rdi) 0 160
+def spanWord (o : Nat) : Sym := slotLoad [] 1 o 16 8 (.reg .rdi) 0 148
 
 /-- `b0`'s exit condition: past `TUPLES`. -/
 def c0 : SBool :=
-  (SBool.cmp .ult .W64 (.reg .rdi) (.lit 160)).not.and (SBool.cmp .eq .W64 (.reg .rdi) (.lit 160)).not
+  (SBool.cmp .ult .W64 (.reg .rdi) (.lit 148)).not.and (SBool.cmp .eq .W64 (.reg .rdi) (.lit 148)).not
 
 end
 
@@ -70,7 +70,7 @@ public theorem ok_pro : ProOk 112 8 slots (after pro proS) = true ∧
   decide +kernel
 
 public theorem ok_initForm : MidOk 112 8 slots (after initForm initFormS) = true ∧
-    (∀ w ∈ (after initForm initFormS).mem, w.r = 1 ∧ w.off + w.n ≤ 20360) ∧
+    (∀ w ∈ (after initForm initFormS).mem, w.r = 1 ∧ w.off + w.n ≤ 20296) ∧
     Wrote 1 [(0, .lit 1), (14, .load 0 16 8), (22, .load 0 24 8), (30, .load 0 32 8)]
       (after initForm initFormS) ∧
     (∀ i < 2, findWrite 1 (8 + i) (after initForm initFormS).mem = some (.lit 0, i)) ∧

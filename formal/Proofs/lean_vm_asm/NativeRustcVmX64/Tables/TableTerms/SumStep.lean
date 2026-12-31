@@ -57,8 +57,8 @@ theorem sum_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   let acc' : Acc := (f', o')
   have w104 : (Sym.load 0 104 8).eval env = BitVec.ofNat 64 (32 * i) :=
     ld0 (H.fw (104, .ofBitVec (BitVec.ofNat 64 (32 * i))) (by simp [loopW, sumW]))
-  have w88 : (Sym.load 0 88 8).eval env = fR m0 i + 40728#64 :=
-    ld0 (H.fw (88, .ofBitVec (fR m0 i + 40728#64)) (by simp [fptW]))
+  have w88 : (Sym.load 0 88 8).eval env = fR m0 i + 40600#64 :=
+    ld0 (H.fw (88, .ofBitVec (fR m0 i + 40600#64)) (by simp [fptW]))
   have fw : FW m0 st.data (cws m0 ++ walks m0 (i + 1)) := by
     apply FW.append (fw_block hwf hm' (writesIn_of_mid mid) (by simp [cws])
       (by change missO S11 [8, 56, 64, 72, 80] = true; decide +kernel)
@@ -83,15 +83,15 @@ theorem sum_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       rw [← BitVec.ofNat_add]
       congr 1
       omega
-    · rw [rg (r := .r13) (v := .bin .add .W64 (.lit 5296) (.reg .r13)) rfl, eval_add, eval_reg,
+    · rw [rg (r := .r13) (v := .bin .add .W64 (.lit 5272) (.reg .r13)) rfl, eval_add, eval_reg,
         H.r13, evi, evi]
-      change 5296#64 + (ev m0 + BitVec.ofNat 64 (5296 * i)) = ev m0 + BitVec.ofNat 64 (5296 * (i + 1))
-      simpa only [Nat.zero_add] using advanceAddr (ev m0) 0 5296 i
-    · rw [rg (r := .rbx) (v := .bin .add .W64 (.lit 61080) (.load 0 88 8)) rfl, eval_add, w88]
+      change 5272#64 + (ev m0 + BitVec.ofNat 64 (5272 * i)) = ev m0 + BitVec.ofNat 64 (5272 * (i + 1))
+      simpa only [Nat.zero_add] using advanceAddr (ev m0) 0 5272 i
+    · rw [rg (r := .rbx) (v := .bin .add .W64 (.lit 60888) (.load 0 88 8)) rfl, eval_add, w88]
       unfold fR
-      change BitVec.ofNat 64 61080 + (fA m0 + BitVec.ofNat 64 (61080 * i) + BitVec.ofNat 64 40728) =
-        fA m0 + BitVec.ofNat 64 (61080 * (i + 1)) + BitVec.ofNat 64 40728
-      have e := advanceAddr (fA m0) 0 61080 i
+      change BitVec.ofNat 64 60888 + (fA m0 + BitVec.ofNat 64 (60888 * i) + BitVec.ofNat 64 40600) =
+        fA m0 + BitVec.ofNat 64 (60888 * (i + 1)) + BitVec.ofNat 64 40600
+      have e := advanceAddr (fA m0) 0 60888 i
       simp only [Nat.zero_add] at e
       rw [← e]
       exact (BitVec.add_assoc _ _ _).symm

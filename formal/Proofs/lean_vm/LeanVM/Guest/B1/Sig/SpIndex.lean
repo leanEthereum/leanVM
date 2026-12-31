@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.SphincsRef
 public import LeanVM.Guest.B1.Sig.SharedSpo
+public import LeanVM.Guest.B1.Sig.Addr
 public import LeanVM.Guest.B1.Sig.Codeword
 import LeanVM.Core.Value.FieldBits
 import LeanVM.Core.Value.Tower
@@ -26,8 +27,8 @@ import Mathlib.Tactic.Linarith
 (`32`), the top leaf's bits `0` to `6`, `7` to `13` and `14` to `19` in windows `2`, `3`, `4`'s arms
 (`128`, `128`, `64`; `spTopArm`). The FORS windows have `32` arms. Each arm pins its pieces
 (`spLowArm_eqs`, `spTopArm_eqs`), so the pieces are the numbers of the index the arms spell
-(`sp_hx_pins`): the hashes' cells `spTc l` and the key pairs' `spKp l` of the layers' `(tree, leaf)`
-(`Sphincs.position`) of the index `spIndexOf`, below `2^30`. The step values `spKv` are the arms:
+(`sp_hx_pins`): the hashes' word `1`, `spTc l` at key pair `0` and `spTk l` with it, of the layers'
+`(tree, leaf)` (`Sphincs.position`) of the index `spIndexOf`, below `2^30`. The step values `spKv` are the arms:
 steps `0` to `33` the FORS windows, `34` and `35` the lower leaves, `36` to `38` the top leaf's
 windows (`spIndexN`).
 -/
@@ -100,6 +101,16 @@ theorem sp_layers_arms (h : Cmd.SatList rd ρ spLayers) :
     have := ht w (Nat.zero_le _) hw
     rw [e] at this
     exact sp_match_arm (by interval_cases w <;> decide) this
+
+/-! ## The reference commands' parts -/
+
+/-- The reference commands' parts. -/
+theorem sp_ref_parts (hs : Cmd.SatList rd ρ sphincsRef) :
+    Cmd.SatList rd ρ spPrologue ∧ (∀ ch < spTrees, Cmd.SatList rd ρ (spForsTree ch)) ∧
+      Cmd.SatList rd ρ spForsKey ∧ Cmd.SatList rd ρ spLayers ∧ Cmd.SatList rd ρ spDigest := by
+  simp only [sphincsRef, Cmd.satList_append, Cmd.satList_unroll] at hs
+  obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := hs
+  exact ⟨h1, fun ch hch => h2 ch (Nat.zero_le _) hch, h3, h4, h5⟩
 
 /-! ## The arms' equations -/
 
@@ -246,29 +257,23 @@ theorem spw_two_pow_mul {s a : ℕ} (h : 2 ^ s * a < 2 ^ 64) :
     ← ofK_mul, ofBits_two_pow_mul h]
   rfl
 
+theorem spw_add_top (a b c d e f : ℕ) : word a b c + word d e f = word (a ^^^ d) (b ^^^ e) (c ^^^ f) := by
+  rw [word, word, word, add_limbs, K.ofBits_xor, K.ofBits_xor, K.ofBits_xor]
+
 /-- `y` times a word of `K` is the word with that number in its second limb. -/
-theorem spy_mul (a : ℕ) : yW * word a 0 = word 0 a := by
-  rw [show yW = y from rfl, mul_comm,
-    show word a 0 = E.ofLimbs (K.ofBits a) 0 0 from by simp [word, K.ofBits_zero], ofLimbs_mul_y]
+theorem spy_mul (a : ℕ) : y * word a 0 = word 0 a := by
+  rw [mul_comm, show word a 0 = E.ofLimbs (K.ofBits a) 0 0 from by simp [word, K.ofBits_zero], ofLimbs_mul_y]
+  simp [word, K.ofBits_zero]
+
+/-- `y^2 x^s` times a word of `K` is the word with that number, shifted, in its top limb. -/
+theorem spw_top_mul {s a : ℕ} (h : 2 ^ s * a < 2 ^ 64) : word 0 0 (2 ^ s) * word a 0 = word 0 0 (2 ^ s * a) := by
+  rw [show word a 0 = ofK (K.ofBits a) from rfl, word, ofLimbs_mul_ofK, ofBits_two_pow_mul h]
   simp [word, K.ofBits_zero]
 
 /-! ## The index's pieces -/
 
-/-- The constant part of layer `l`'s hash cell `spTc l` beyond its hinted `h[4]`: the layer's number
-in the low limb (none for layer `0`). -/
-def spTcLo (l : ℕ) : ℕ := if l = 0 then 0 else 2 ^ (31 + l)
-
-/-- The high limb of layer `l`'s hash cell `spTc l`: the layer's tree as `BE32` for the lower
-layers, the top layer's leaf's third byte (its `BE32`'s byte `1`) for the top layer. -/
-def spTcHi (index l : ℕ) : ℕ :=
-  if l < 2 then spBeTree (Sphincs.position index l).1
-  else (Sphincs.position index l).2 / 2 ^ 16 % 256 * 2 ^ 56
-
-/-- The key pair's cell `spKp l`: the leaf at byte `1` for the lower layers, the top leaf's low two
-bytes, swapped, for the top layer. -/
-def spKpNum (index l : ℕ) : ℕ :=
-  if l < 2 then 2 ^ 8 * (Sphincs.position index l).2
-  else (Sphincs.position index l).2 / 2 ^ 8 % 256 + (Sphincs.position index l).2 % 256 * 2 ^ 8
+/-- Word `1`'s middle limb: a tree as `BE32`, and a leaf's third byte. -/
+def spMid (tree leaf : ℕ) : ℕ := spBeTree tree ^^^ leaf / 2 ^ 16 % 256 * 2 ^ 56
 
 theorem sp_top_byte2 {b2 b3 b4 : ℕ} (h2 : b2 < 128) (h3 : b3 < 128) :
     b4 * 2 ^ 14 / 2 ^ 16 % 256 = (b2 + 128 * b3 + 16384 * b4) / 2 ^ 16 % 256 := by omega
@@ -283,14 +288,24 @@ theorem sp_position2 {I : ℕ} (h : I < 2 ^ 30) : Sphincs.position I 2 = (0, I /
   simp [Sphincs.position, Sphincs.layerHeights, Nat.div_div_eq_div_mul]
   constructor <;> omega
 
-/-- **The index's pieces are the index's.** The arms pin the index `spIndexOf`, below `2^30`: the
-bottom and middle leaves, and the hashes' cells `spTc l` and the key pairs' `spKp l` of the
-`(tree, leaf)` the layers' positions of the index give. -/
+theorem spMid_small (tree : ℕ) {leaf : ℕ} (h : leaf < 32) : spMid tree leaf = spBeTree tree := by
+  rw [spMid, Nat.div_eq_of_lt (by omega)]
+  simp
+
+theorem kpNum_small {leaf : ℕ} (h : leaf < 32) : kpNum leaf = 2 ^ 8 * leaf := by
+  unfold kpNum
+  omega
+
+/-- **The index's pieces are the index's.** The arms pin the index `spIndexOf`, below `2^30`, and so the
+hashes' word `1` of the `(tree, leaf)` the layers' positions of the index give: `h[4]`, plus the layer, the
+tree and the key pair. -/
 theorem sp_hx_pins (h : Cmd.SatList rd ρ spLayers) :
-    spIndexOf ρ < 2 ^ 30 ∧ ρ (.hx 0) = word (spIndexOf ρ % 32) 0 ∧
-      ρ (.hx 1) = word (spIndexOf ρ / 32 % 32) 0 ∧
-      (∀ l < 3, (spTc l).eval ρ = ρ (.h 4) + word (spTcLo l) (spTcHi (spIndexOf ρ) l)) ∧
-      ∀ l < 3, (spKp l).eval ρ = word (spKpNum (spIndexOf ρ) l) 0 := by
+    spIndexOf ρ < 2 ^ 30 ∧
+      (∀ l < 2, (spTc l).eval ρ = ρ (.h 4) +
+        word (2 ^ 32 * l) (spBeTree (Sphincs.position (spIndexOf ρ) l).1)) ∧
+      ∀ l < 3, (spTk l).eval ρ = ρ (.h 4) + word (2 ^ 32 * l)
+        (spMid (Sphincs.position (spIndexOf ρ) l).1 (Sphincs.position (spIndexOf ρ) l).2)
+        (kpNum (Sphincs.position (spIndexOf ρ) l).2) := by
   obtain ⟨hl, ht⟩ := sp_layers_arms h
   have a0 : spWinArm ρ 0 < 32 := (hl 0 (by omega)).1
   have a1 : spWinArm ρ 1 < 32 := (hl 1 (by omega)).1
@@ -313,61 +328,53 @@ theorem sp_hx_pins (h : Cmd.SatList rd ρ spLayers) :
   have hlt : I < 2 ^ 30 := by omega
   have p0 := sp_position0 I
   have p1 := sp_position1 I
-  have p2 := sp_position2 hlt
   have tree0 := sp_tree0_xor (a4 := b4) a1 a2 a3
   have tree1 := sp_tree1_xor (a4 := b4) a2 a3
   have leaf := sp_leaf_xor (a4 := b4) a2 a3
   simp only [Nat.reduceMul, Nat.reduceAdd] at tree0 tree1 leaf
   have hq : I / 2 ^ 10 = b2 + 128 * b3 + 16384 * b4 := by omega
-  refine ⟨hlt, by rw [x0]; congr 1; omega, by rw [x1]; congr 1; omega, fun l hl => ?_, fun l hl => ?_⟩
-  · interval_cases l
-    · show ρ (.h 4) + yW * (ρ (.hx 2) + ρ (.hx 6) + ρ (.hx 10) + word (2 ^ 32) 0 * ρ (.hx 1)) = _
-      rw [t20, t21, t22, x1, spw_two_pow_mul (by omega), spw_add4, spy_mul, tree0]
-      have e : spTcHi I 0 = spBeTree ((b2 + 128 * b3 + 16384 * b4) * 2 ^ 5 + b1) := by
-        unfold spTcHi
-        rw [ite_eq_left (by norm_num), p0]
-        congr 1
-        omega
-      rw [e]
+  have tc : ∀ l < 2, (spTc l).eval ρ = ρ (.h 4) + word (2 ^ 32 * l) (spBeTree (Sphincs.position I l).1) := by
+    intro l hl
+    interval_cases l
+    · show ρ (.h 4) + y * (ρ (.hx 2) + ρ (.hx 6) + ρ (.hx 10) + word (2 ^ 32) 0 * ρ (.hx 1)) = _
+      rw [t20, t21, t22, x1, spw_two_pow_mul (by omega), spw_add4, spy_mul, tree0, p0,
+        show (b2 + 128 * b3 + 16384 * b4) * 2 ^ 5 + b1 = I / 2 ^ 5 by omega]
       rfl
-    · show ρ (.h 4) + word (2 ^ (31 + 1)) 0 + yW * (ρ (.hx 3) + ρ (.hx 7) + ρ (.hx 11)) = _
-      rw [t30, t31, t32, spw_add3, spy_mul, add_assoc, spw_add, tree1]
-      have e : spTcHi I 1 = spBeTree ((b2 + 128 * b3 + 16384 * b4) * 2 ^ 0) := by
-        unfold spTcHi
-        rw [ite_eq_left (by norm_num), p1]
-        congr 1
-        omega
-      rw [e]
+    · show ρ (.h 4) + word (2 ^ (31 + 1)) 0 + y * (ρ (.hx 3) + ρ (.hx 7) + ρ (.hx 11)) = _
+      rw [t30, t31, t32, spw_add3, spy_mul, add_assoc, spw_add, tree1, p1,
+        show (b2 + 128 * b3 + 16384 * b4) * 2 ^ 0 = I / 2 ^ 10 by omega]
       simp only [Nat.xor_zero, Nat.zero_xor]
       rfl
-    · show ρ (.h 4) + word (2 ^ (31 + 2)) 0 + yW * (ρ (.hx 4) + ρ (.hx 8) + ρ (.hx 12)) = _
-      have z0 : b2 * 2 ^ 0 / 2 ^ 16 % 256 = 0 := by omega
-      have z1 : b3 * 2 ^ 7 / 2 ^ 16 % 256 = 0 := by omega
-      have z2 : b4 * 2 ^ 14 / 2 ^ 16 % 256 = I / 2 ^ 10 / 2 ^ 16 % 256 := by rw [hq]; exact sp_top_byte2 a2 a3
-      rw [t40, t41, t42, z0, z1, z2, spw_add3, spy_mul, add_assoc, spw_add]
-      have e : spTcHi I 2 = I / 2 ^ 10 / 2 ^ 16 % 256 * 2 ^ 56 := by
-        unfold spTcHi
-        rw [ite_eq_right (by norm_num), p2]
-      rw [e]
-      simp only [Nat.zero_mul, Nat.xor_zero, Nat.zero_xor]
+  refine ⟨hlt, tc, fun l hl => ?_⟩
+  -- a lower layer's key pair, a window's leaf at byte `1` of the top limb
+  have low : ∀ l b, l < 2 → ρ (.hx l) = word b 0 → b < 32 → (Sphincs.position I l).2 = b →
+      (spTk l).eval ρ = ρ (.h 4) + word (2 ^ 32 * l)
+        (spMid (Sphincs.position I l).1 (Sphincs.position I l).2) (kpNum (Sphincs.position I l).2) := by
+    intro l b hl hx hb hp
+    have e : (spTk l).eval ρ = (spTc l).eval ρ + wordN (2 ^ 136) * ρ (.hx l) := by
+      rw [spTk, ite_eq_left hl]
       rfl
-  · interval_cases l
-    · show word (2 ^ 8) 0 * ρ (.hx 0) = _
-      rw [x0, spw_two_pow_mul (by omega)]
-      unfold spKpNum
-      rw [ite_eq_left (by norm_num), p0]
-      congr 1
-      omega
-    · show word (2 ^ 8) 0 * ρ (.hx 1) = _
-      rw [x1, spw_two_pow_mul (by omega)]
-      unfold spKpNum
-      rw [ite_eq_left (by norm_num), p1]
-      congr 1
-      omega
-    · show ρ (.hx 5) + ρ (.hx 9) + ρ (.hx 13) = _
-      rw [t50, t51, t52, spw_add3, leaf, ← hq]
-      unfold spKpNum
-      rw [ite_eq_right (by norm_num), p2]
+    rw [e, tc l hl, hx, show wordN (2 ^ 136) = word 0 0 (2 ^ 8) by decide +kernel, spw_top_mul (by omega),
+      add_assoc, spw_add_top, hp, spMid_small _ hb, kpNum_small hb]
+    simp only [Nat.xor_zero, Nat.zero_xor]
+  interval_cases l
+  · exact low 0 b0 (by omega) x0 a0 (by rw [p0]; show I % 2 ^ 5 = b0; omega)
+  · exact low 1 b1 (by omega) x1 a1 (by rw [p1]; show I / 2 ^ 5 % 2 ^ 5 = b1; omega)
+  · show ρ (.h 4) + word (2 ^ (31 + 2)) 0 + y * (ρ (.hx 4) + ρ (.hx 8) + ρ (.hx 12)) +
+      word 0 0 (2 ^ 0) * (ρ (.hx 5) + ρ (.hx 9) + ρ (.hx 13)) = _
+    have z0 : b2 * 2 ^ 0 / 2 ^ 16 % 256 = 0 := by omega
+    have z1 : b3 * 2 ^ 7 / 2 ^ 16 % 256 = 0 := by omega
+    have z2 : b4 * 2 ^ 14 / 2 ^ 16 % 256 = I / 2 ^ 10 / 2 ^ 16 % 256 := by rw [hq]; exact sp_top_byte2 a2 a3
+    have hk : (b2 + 128 * b3 + 16384 * b4) / 2 ^ 8 % 256 + (b2 + 128 * b3 + 16384 * b4) % 256 * 2 ^ 8 =
+        kpNum (I / 2 ^ 10) := by
+      rw [hq]
+      unfold kpNum
+      ring
+    have hkl := kpNum_lt (I / 2 ^ 10)
+    rw [t40, t41, t42, t50, t51, t52, z0, z1, z2, spw_add3, spw_add3, leaf, hk, spy_mul, spw_top_mul (by omega),
+      add_assoc, add_assoc, spw_add, spw_add_top, sp_position2 hlt]
+    simp only [Nat.zero_mul, Nat.xor_zero, Nat.zero_xor, Nat.pow_zero, Nat.one_mul]
+    rfl
 
 end
 end LeanVM.Guest.B1.Sig

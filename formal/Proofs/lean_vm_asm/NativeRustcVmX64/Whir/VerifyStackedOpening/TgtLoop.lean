@@ -208,17 +208,17 @@ private theorem tgt_step (h : Parts a s layout target coefficients point slices 
     exact ⟨hh.acc.congr (by rw [placedOf_succ hi, ite_eq_right he, Nat.add_zero]), hh.place, hi, hh.r14, hh.r13⟩
   simp only [PcOk] at hpc1
   rw [eval_gt _ (by decide)] at hpc1
-  change st1.pc = (if decide (207 < (E.load 1 0 8).toNat) then _ else _) at hpc1
+  change st1.pc = (if decide (259 < (E.load 1 0 8).toNat) then _ else _) at hpc1
   rw [hcol] at hpc1
-  by_cases hc : 207 < cs[i].column
+  by_cases hc : 259 < cs[i].column
   · simp only [hc, decide_true, ↓reduceIte] at hpc1
     rw [hp.label NativeRustcVmX64.Vm.VerifyStackedOpening.label_26_at] at hpc1
     refine cont st1 hpc1 (hskip _ ht1 ?_)
     rw [onStack_isSome (hok1.lay h)]
-    change ¬ (decide (cs[i].column < 208) && _) = true
-    simp [show ¬ cs[i].column < 208 by omega]
+    change ¬ (decide (cs[i].column < 260) && _) = true
+    simp [show ¬ cs[i].column < 260 by omega]
   · simp only [hc, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
-    let E1 := frameEnv m0 st1.data 608 [(layA m0, 5120)] (fun _ ↦ 0)
+    let E1 := frameEnv m0 st1.data 608 [(layA m0, 6368)] (fun _ ↦ 0)
       (Host.addrOf (k + b35Offset + b35.length)).toBitVec
     have hl := (h.ins _ mem_lay).1
     have hwf1 : E1.WF := hok1.wf1 h hl.1.1 hl.1.2 hl.2
@@ -241,15 +241,15 @@ private theorem tgt_step (h : Parts a s layout target coefficients point slices 
     let w := NativeRustcVm.wordOf st1.data.dmem p
     have hload : E1.load 1 (128 + 24 * cs[i].column) 8 = w.toBitVec :=
       load_ofMachine (r := 1) rfl (NativeRustcVm.wordAt_of_mapped
-        (mapped_off (Mapped.keeps hl.1.1 hok1.fr.kept) (by change 128 + 24 * cs[i].column + 8 ≤ 5120; omega)))
+        (mapped_off (Mapped.keeps hl.1.1 hok1.fr.kept) (by change 128 + 24 * cs[i].column + 8 ≤ 6368; omega)))
     have hidx : ((Sym.bin .mul .W64 (t3 (.reg .rax)) (.lit 8)).eval E1).toNat = 24 * cs[i].column :=
       (toNat_idx _ (by show (reg st1.data .rax).toNat < _; omega)).trans (by
         change 24 * (reg st1.data .rax).toNat = _
         rw [ec])
     have hpl : (cs[i].onStack layout).isSome = (w != 0) := by
       rw [onStack_isSome (hok1.lay h)]
-      change (decide (cs[i].column < 208) && w != 0) = _
-      simp [show cs[i].column < 208 by omega]
+      change (decide (cs[i].column < 260) && w != 0) = _
+      simp [show cs[i].column < 260 by omega]
     simp only [PcOk] at hpc2
     rw [eval_eq64] at hpc2
     change st2.pc = (if decide ((E1.load 1

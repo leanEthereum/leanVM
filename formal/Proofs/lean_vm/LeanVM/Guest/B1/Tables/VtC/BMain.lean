@@ -7,7 +7,9 @@
 module
 
 public import LeanVM.Guest.B1.Tables.VtC.BAll
+import LeanVM.Guest.LitRef
 import LeanVM.Guest.B1.Tables.Vt.EvalsT
+import LeanVM.Guest.B1.Tables.Perms
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
 import LeanVM.Guest.B1.Tables.Vt.AsmTotals
@@ -167,15 +169,15 @@ open LeanVM.Protocol.EndToEnd.Complete (blockSel)
 
 @[expose] public section
 
-theorem vtB_flatP : stmtsEqb ((List.range 56).flatMap fun i ↦ vtSelT
+theorem vtB_flatP : stmtsEqb ((List.range lit% nTableBlocks).flatMap fun i ↦ vtSelT
     (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).1
     (vtPushSel.getD i default).2.2.2.1 (vtPushSel.getD i default).2.2.2.2)
-    ((vtAt (pos% «verify_tables» "digits@1")).take 336) = true := by decide +kernel
+    ((vtAt (pos% «verify_tables» "digits@1")).take (span% «verify_tables» "digits@1" "selector_sums[0]")) = true := by decide +kernel
 
-theorem vtB_flatC : stmtsEqb ((List.range 49).flatMap fun i ↦ vtSelT
+theorem vtB_flatC : stmtsEqb ((List.range lit% nCountBlocks).flatMap fun i ↦ vtSelT
     (vtCountSel.getD i default).2.2.1 (vtCountSel.getD i default).1
     (vtCountSel.getD i default).2.2.2.1 (vtCountSel.getD i default).2.2.2.2)
-    ((vtAt (pos% «verify_tables» "digits@57")).take 293) = true := by decide +kernel
+    ((vtAt (pos% «verify_tables» "digits@57")).take (span% «verify_tables» "digits@57" "selector_sums[2]")) = true := by decide +kernel
 
 theorem vtB_index_stmts :
     stmtsEqb [.dispatch (.n (val% «verify_tables» "kappa_g@1")) vtImNames [.n (val% «verify_tables» "zeta")] [.n (val% «verify_tables» "coord_val@1")]]
@@ -230,14 +232,14 @@ structure VtBHypA (rd : Reader) (wo : ℕ → E) (args : List E) (D : VtBIn) : P
   hpool : ∀ i < 5, LoadHolds rd (args.getD 11 0) i (D.xs.getD i 0)
   /-- `idxc_tab` holds the index MLE's factors. -/
   hidxc : ReadsAt rd (args.getD 13 0) vtIdxcW
-  /-- `fs0`'s capacity cells, `KECCAK` cells. -/
-  hcap : ∀ i < 5, ∃ v, LoadHolds rd (args.getD 0 0) (8 + i) v ∧ v.limb 2 = 0
+  /-- `fs0`'s capacity cells, a state's. -/
+  hcap : ∃ S, PtrAt rd (args.getD 0 0) S
   /-- The earlier statements' values (`vtS_complete`). -/
   ekb : ∀ i < 8, vtσ rd wo args (.n ((val% «verify_tables» "kb[0]") + i)) = gen ^ ([0,
   D.lm] ++ vtTauList (vtHt D.rows)).getD i 0
-  eoP : ∀ x < 60, vtσ rd wo args (.n (vtBoffV x)) =
+  eoP : ∀ x < lit% nSideBlocks, vtσ rd wo args (.n (vtBoffV x)) =
     gen ^ (stackOffsets (vtSizesP D.lm (vtHt D.rows))).1.getD x 0
-  eoC : ∀ x < 49, vtσ rd wo args (.n (vtBoffV (120 + x))) =
+  eoC : ∀ x < lit% nCountBlocks, vtσ rd wo args (.n (vtBoffV (lit% countBlock0 + x))) =
     gen ^ (stackOffsets (vtSizesC (vtHt D.rows))).1.getD x 0
   eSh : ∀ t < 6, vtσ rd wo args (.n (vtShLen t)) = gen ^ (D.point.length - vtHt D.rows t)
   e699 : vtσ rd wo args (.n (val% «verify_tables» "zeta1")) = wo (val% «verify_tables» "zeta1")
@@ -256,21 +258,21 @@ structure VtBHypA (rd : Reader) (wo : ℕ → E) (args : List E) (D : VtBIn) : P
   /-- The offsets' bits and digits at the hinted buffers. -/
   hbitsF : ∀ b < 4, ReadsAt rd (wo (vtFwW b + 6))
     (offBits ((stackOffsets (vtSizesP D.lm (vtHt D.rows))).1.getD b 0))
-  hdigP : ∀ i < 56, ReadsAt rd (wo (vtPushSel.getD i default).2.2.1)
+  hdigP : ∀ i < lit% nTableBlocks, ReadsAt rd (wo (vtPushSel.getD i default).2.2.1)
     (offDigits ((stackOffsets (vtSizesP D.lm (vtHt D.rows))).1.getD (4 + i) 0)
       (vtHt D.rows (vtPushSel.getD i default).2.2.2.1))
-  hdigC : ∀ i < 49, ReadsAt rd (wo (vtCountSel.getD i default).2.2.1)
+  hdigC : ∀ i < lit% nCountBlocks, ReadsAt rd (wo (vtCountSel.getD i default).2.2.1)
     (offDigits ((stackOffsets (vtSizesC (vtHt D.rows))).1.getD i 0)
       (vtHt D.rows (vtCountSel.getD i default).2.2.2.1))
   /-- The callees' returns. -/
   hwF : ∀ b < 4, wo (vtFwW b + 10) =
       blockSel (vtSizesP D.lm (vtHt D.rows)) D.point.length b D.point ∧
     wo (vtFwW b + 11) = gen ^ (stackOffsets (vtSizesP D.lm (vtHt D.rows))).1.getD b 0
-  hwP : ∀ i < 56, wo (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1) =
+  hwP : ∀ i < lit% nTableBlocks, wo (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1) =
       blockSel (vtSizesP D.lm (vtHt D.rows)) D.point.length (4 + i) D.point ∧
     wo (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1 + 1) =
       gen ^ (stackOffsets (vtSizesP D.lm (vtHt D.rows))).1.getD (4 + i) 0
-  hwC : ∀ i < 49, wo (vtSelE (vtCountSel.getD i default).2.2.1
+  hwC : ∀ i < lit% nCountBlocks, wo (vtSelE (vtCountSel.getD i default).2.2.1
       (vtCountSel.getD i default).2.2.2.1) =
       blockSel (vtSizesC (vtHt D.rows)) D.point.length i D.point ∧
     wo (vtSelE (vtCountSel.getD i default).2.2.1 (vtCountSel.getD i default).2.2.2.1 + 1) =
@@ -427,7 +429,7 @@ theorem vtB_completeA {D : VtBIn} (H : VtBHypA rd wo args D) :
   obtain ⟨hA1, hA2, hZ, hline⟩ := vtB_piLine (rd := rd) (wo := wo) hl hpi hz h1p
   -- the buffers
   have eB : σv (.n (val% «verify_tables» "block_index_mle")) = wo (val% «verify_tables» "block_index_mle") :=
-    vt_allocAt hl (pos% «verify_tables» "block_index_mle") (k := 169) (by decide +kernel)
+    vt_allocAt hl (pos% «verify_tables» "block_index_mle") (k := lit% nBlocks) (by decide +kernel)
   have hidxσ : ∀ i < 4,
       LoadHolds rd (σv (.n (val% «verify_tables» "block_index_mle"))) i ((vtIdxBufW D.point D.lm).getD i 0) :=
     fun i hi ↦ by
@@ -448,21 +450,20 @@ theorem vtB_completeA {D : VtBIn} (H : VtBHypA rd wo args D) :
   have h1196 := vsh_store (d := .n (val% «verify_tables» "x@4")) (hpoolσ 3 (by norm_num)) x3
   have h1231 := vsh_store (d := .n (val% «verify_tables» "x@5")) (hpoolσ 4 (by norm_num)) x4
   -- the first permutation: `fs0`'s capacity cells and the framework words' cells
+  obtain ⟨Sc, hcapS⟩ := hcap
   have rdc : ∀ i < 5, (σv (.n
-      ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i))).limb 2 = 0 ∧
+      ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) = (capOf Sc).getD i 0 ∧
       VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n
       ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) (.n
       (val% «verify_tables» "sp@1")) (8 + i))) := by
     intro i hi
-    obtain ⟨v, hv, hv2⟩ := hcap i hi
+    have hv := hcapS i hi
     rw [← p 0 (by norm_num)] at hv
     have key : ∀ q, stmtsEqb [.atom (.load (.n ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) (.n (val% «verify_tables» "sp@1"))
         (8 + i))] ((vtAt q).take 1) = true →
-        Atom.load (.n ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) (.n (val% «verify_tables» "sp@1")) (8 + i) ∉ vtSL → (σv (.n ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i))).limb 2 = 0 ∧
+        Atom.load (.n ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) (.n (val% «verify_tables» "sp@1")) (8 + i) ∉ vtSL → (σv (.n ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) = (capOf Sc).getD i 0 ∧
           VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) (.n (val% «verify_tables» "sp@1")) (8 + i))) :=
-      fun q h1 h2 ↦ by
-        obtain ⟨e, r⟩ := vt_readAt hl q h1 h2 hv
-        exact ⟨by rw [e]; exact hv2, r⟩
+      fun q h1 h2 ↦ vt_readAt hl q h1 h2 hv
     interval_cases i
     · exact key (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") (by decide +kernel) (by decide +kernel)
     · exact key (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[1]") (by decide +kernel) (by decide +kernel)
@@ -477,49 +478,35 @@ theorem vtB_completeA {D : VtBIn} (H : VtBHypA rd wo args D) :
     (by simp) (by decide +kernel)
   have pk4 := vtc_packTop (rd := rd) (wo := wo) hl (x := .n (val% «verify_tables» "x@4")) (b := (val% «verify_tables» "x@4") + 1) (t := dsObserve) (pos := (pos% «verify_tables» "x@4") + 1)
     (by simp) (by decide +kernel)
-  have hk1220 : ∀ v ∈ [.n (val% «verify_tables» "rate[0]@1"), .n (val% «verify_tables» "rate[1]@1"),
+  have hr1220 : ∀ v ∈ [.n (val% «verify_tables» "rate[0]@1"), .n (val% «verify_tables» "rate[1]@1"),
       .n (val% «verify_tables» "rate[2]@1"), .n (val% «verify_tables» "rate[3]@1"),
       .n (val% «verify_tables» "rate[4]@1"), .n (val% «verify_tables» "rate[5]@1"),
-      .n (val% «verify_tables» "rate[6]@1"), .n (val% «verify_tables» "rate[7]@1"),
-      .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0"),
-      .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[1]"),
-      .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[2]"),
-          .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[3]"),
-          .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[4]")],
-          (σv v).limb 2 = 0 := by
+      .n (val% «verify_tables» "rate[6]@1"), .n (val% «verify_tables» "rate[7]@1")], (σv v).limb 2 = 0 := by
     simp only [List.mem_cons, List.not_mem_nil, or_false]
-    rintro v (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl)
-    · exact pk1.1
-    · exact pk1.2
-    · exact pk2.1
-    · exact pk2.2
-    · exact pk3.1
-    · exact pk3.2
-    · exact pk4.1
-    · exact pk4.2
-    · exact (rdc 0 (by norm_num)).1
-    · exact (rdc 1 (by norm_num)).1
-    · exact (rdc 2 (by norm_num)).1
-    · exact (rdc 3 (by norm_num)).1
-    · exact (rdc 4 (by norm_num)).1
-  have g772 := vtB_glue_845 hl hc6 I1 h848 (f1.1 _ (by simp [fsNextT, fsPackT])) h787
+    rintro v (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl)
+    exacts [pk1.1, pk1.2, pk2.1, pk2.2, pk3.1, pk3.2, pk4.1, pk4.2]
+  have hc1220 : (vRun (val% «verify_tables»
+      "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") 5).map σv = capOf Sc :=
+    List.ext_getElem (by simp [capOf]) fun i hi hi' ↦ by
+      simpa [vRun, List.getD_eq_getElem?_getD, hi'] using (rdc i (by simpa using hi)).1
+  have g772 := vtB_glue3 hl hc6 I1 h848 (f1.1 _ (by simp [fsNextT, fsPackT])) h787
     (f2.1 _ (by simp [fsNextT, fsPackT])) h799 (f3.1 _ (by simp [fsNextT, fsPackT])) h811
-  have g1176 := vtB_glue_1255 hl hpoolσ hidxσ hc6 (f4.1 _ (by simp [fsNextT, fsPackT])) h1196
+  have g1176 := vtB_glue5 hl hpoolσ hidxσ hc6 (f4.1 _ (by simp [fsNextT, fsPackT])) h1196
     (rdc 0 (by norm_num)).2 (rdc 1 (by norm_num)).2 (rdc 2 (by norm_num)).2 (rdc 3 (by norm_num)).2
-    (rdc 4 (by norm_num)).2 (f5.1 _ (by simp [fsNextT, fsPackT])) h1231 hk1220
+    (rdc 4 (by norm_num)).2 (f5.1 _ (by simp [fsNextT, fsPackT])) h1231 hr1220 hc1220
   -- every statement
-  refine vtB_cover [19, 12, 5, 13, 8, 13, 43, 13, 18, 336, 194, 293] (pos% «verify_tables» "block_index_mle") fun i hi ↦ ?_
+  refine vtB_cover (vtBCuts.take 12) (pos% «verify_tables» "block_index_mle") fun i hi ↦ ?_
   simp only [List.length_cons, List.length_nil] at hi
   interval_cases i
-  · exact vtB_glue_775 hl hA1 hA2 hZ
+  · exact vtB_glue0 hl hA1 hA2 hZ
   · exact vtB_tmplAt vtFw0_check vF0
-  · exact vtB_glue_806 hl
+  · exact vtB_glue1 hl
   · exact vtB_tmplAt vtFw1_check vF1
-  · exact vtB_glue_824 hl I0 h827
+  · exact vtB_glue2 hl I0 h827
   · exact vtB_tmplAt vtFw2_check vF2
   · exact g772
   · exact vtB_tmplAt vtFw3_check vF3
-  · exact vtB_glue_901 hl I2 h904
+  · exact vtB_glue4 hl I2 h904
   · intro s hs
     change s ∈ (vtPre.drop
     (pos% «verify_tables» "digits@1")).take (span% «verify_tables» "digits@1" "selector_sums[0]") at hs
@@ -563,11 +550,11 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
       (val% «verify_tables» "block_eq_hi[1]")) = σv (.n (val% «verify_tables» "eq_hi@2")) ∧
       σv (.n (val% «verify_tables» "eq_mem_push")) = σv (.n (val% «verify_tables» "eq_mem")) ∧
       σv (.n (val% «verify_tables» "block_eq_hi[2]")) = σv (.n (val% «verify_tables» "eq_hi@3")) ∧
-      (∀ i < 56, σv (.n (vtPushPadData.getD i default).2.2.1) =
+      (∀ i < lit% nTableBlocks, σv (.n (vtPushPadData.getD i default).2.2.1) =
         blockSel (vtSizesP D.lm (vtHt D.rows)) D.point.length (4 + i) D.point) ∧
-      (∀ i < 49, σv (.n (vtCountPadData.getD i default).2.2.1) =
+      (∀ i < lit% nCountBlocks, σv (.n (vtCountPadData.getD i default).2.2.1) =
         blockSel (vtSizesC (vtHt D.rows)) D.point.length i D.point) ∧
-      ∀ k < 5, (σv (.n ((val% «verify_tables» "nxt[8]@1") + k))).limb 2 = 0 := by
+      ∃ S, (vRun (val% «verify_tables» "nxt[8]@1") 5).map σv = capOf S := by
   obtain ⟨hl, hlow, hml, hlmμ, h19, h1p, hpi, hr, hτμ, hmu, hz, hwl, hW, hxl, hcur, hpool, hll,
     hleaves, hidxc, hcap, ekb, eoP, eoC, eSh, e699, eSp, hpw, hz1, hrun, hidxB, hfitP,
     hfitC, hbitsF, hdigP, hdigC, hwF, hwP, hwC, hwI, hbc⟩ := H
@@ -644,7 +631,7 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
   obtain ⟨hA1, hA2, hZ, hline⟩ := vtB_piLine (rd := rd) (wo := wo) hl hpi hz h1p
   -- the buffers
   have eB : σv (.n (val% «verify_tables» "block_index_mle")) = wo (val% «verify_tables» "block_index_mle") :=
-    vt_allocAt hl (pos% «verify_tables» "block_index_mle") (k := 169) (by decide +kernel)
+    vt_allocAt hl (pos% «verify_tables» "block_index_mle") (k := lit% nBlocks) (by decide +kernel)
   have hidxσ : ∀ i < 4,
       LoadHolds rd (σv (.n (val% «verify_tables» "block_index_mle"))) i ((vtIdxBufW D.point D.lm).getD i 0) :=
     fun i hi ↦ by
@@ -665,21 +652,20 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
   have h1196 := vsh_store (d := .n (val% «verify_tables» "x@4")) (hpoolσ 3 (by norm_num)) x3
   have h1231 := vsh_store (d := .n (val% «verify_tables» "x@5")) (hpoolσ 4 (by norm_num)) x4
   -- the first permutation: `fs0`'s capacity cells and the framework words' cells
+  obtain ⟨Sc, hcapS⟩ := hcap
   have rdc : ∀ i < 5, (σv (.n
-      ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i))).limb 2 = 0 ∧
+      ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) = (capOf Sc).getD i 0 ∧
       VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n
       ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) (.n
       (val% «verify_tables» "sp@1")) (8 + i))) := by
     intro i hi
-    obtain ⟨v, hv, hv2⟩ := hcap i hi
+    have hv := hcapS i hi
     rw [← p 0 (by norm_num)] at hv
     have key : ∀ q, stmtsEqb [.atom (.load (.n ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) (.n (val% «verify_tables» "sp@1"))
         (8 + i))] ((vtAt q).take 1) = true →
-        Atom.load (.n ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) (.n (val% «verify_tables» "sp@1")) (8 + i) ∉ vtSL → (σv (.n ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i))).limb 2 = 0 ∧
+        Atom.load (.n ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) (.n (val% «verify_tables» "sp@1")) (8 + i) ∉ vtSL → (σv (.n ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) = (capOf Sc).getD i 0 ∧
           VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) (.n (val% «verify_tables» "sp@1")) (8 + i))) :=
-      fun q h1 h2 ↦ by
-        obtain ⟨e, r⟩ := vt_readAt hl q h1 h2 hv
-        exact ⟨by rw [e]; exact hv2, r⟩
+      fun q h1 h2 ↦ vt_readAt hl q h1 h2 hv
     interval_cases i
     · exact key (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") (by decide +kernel) (by decide +kernel)
     · exact key (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[1]") (by decide +kernel) (by decide +kernel)
@@ -694,53 +680,32 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
     (by simp) (by decide +kernel)
   have pk4 := vtc_packTop (rd := rd) (wo := wo) hl (x := .n (val% «verify_tables» "x@4")) (b := (val% «verify_tables» "x@4") + 1) (t := dsObserve) (pos := (pos% «verify_tables» "x@4") + 1)
     (by simp) (by decide +kernel)
-  have hk1220 : ∀ v ∈ [.n (val% «verify_tables» "rate[0]@1"), .n (val% «verify_tables» "rate[1]@1"),
+  have hr1220 : ∀ v ∈ [.n (val% «verify_tables» "rate[0]@1"), .n (val% «verify_tables» "rate[1]@1"),
       .n (val% «verify_tables» "rate[2]@1"), .n (val% «verify_tables» "rate[3]@1"),
       .n (val% «verify_tables» "rate[4]@1"), .n (val% «verify_tables» "rate[5]@1"),
-      .n (val% «verify_tables» "rate[6]@1"), .n (val% «verify_tables» "rate[7]@1"),
-      .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0"),
-      .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[1]"),
-      .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[2]"),
-          .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[3]"),
-          .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[4]")],
-          (σv v).limb 2 = 0 := by
+      .n (val% «verify_tables» "rate[6]@1"), .n (val% «verify_tables» "rate[7]@1")], (σv v).limb 2 = 0 := by
     simp only [List.mem_cons, List.not_mem_nil, or_false]
-    rintro v (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl)
-    · exact pk1.1
-    · exact pk1.2
-    · exact pk2.1
-    · exact pk2.2
-    · exact pk3.1
-    · exact pk3.2
-    · exact pk4.1
-    · exact pk4.2
-    · exact (rdc 0 (by norm_num)).1
-    · exact (rdc 1 (by norm_num)).1
-    · exact (rdc 2 (by norm_num)).1
-    · exact (rdc 3 (by norm_num)).1
-    · exact (rdc 4 (by norm_num)).1
-  have g772 := vtB_glue_845 hl hc6 I1 h848 (f1.1 _ (by simp [fsNextT, fsPackT])) h787
+    rintro v (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl)
+    exacts [pk1.1, pk1.2, pk2.1, pk2.2, pk3.1, pk3.2, pk4.1, pk4.2]
+  have hc1220 : (vRun (val% «verify_tables»
+      "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") 5).map σv = capOf Sc :=
+    List.ext_getElem (by simp [capOf]) fun i hi hi' ↦ by
+      simpa [vRun, List.getD_eq_getElem?_getD, hi'] using (rdc i (by simpa using hi)).1
+  have g772 := vtB_glue3 hl hc6 I1 h848 (f1.1 _ (by simp [fsNextT, fsPackT])) h787
     (f2.1 _ (by simp [fsNextT, fsPackT])) h799 (f3.1 _ (by simp [fsNextT, fsPackT])) h811
-  have g1176 := vtB_glue_1255 hl hpoolσ hidxσ hc6 (f4.1 _ (by simp [fsNextT, fsPackT])) h1196
+  have g1176 := vtB_glue5 hl hpoolσ hidxσ hc6 (f4.1 _ (by simp [fsNextT, fsPackT])) h1196
     (rdc 0 (by norm_num)).2 (rdc 1 (by norm_num)).2 (rdc 2 (by norm_num)).2 (rdc 3 (by norm_num)).2
-    (rdc 4 (by norm_num)).2 (f5.1 _ (by simp [fsNextT, fsPackT])) h1231 hk1220
-  -- the first permutation's outputs, `KECCAK` cells
-  have hst : ∀ k < 5, (σv (.n ((val% «verify_tables» "nxt[8]@1") + k))).limb 2 = 0 := fun k hk ↦ by
-    refine vtB_keccakOut (rd := rd) (wo := wo) hl (ins := [.n (val% «verify_tables» "rate[0]@1"),
-        .n (val% «verify_tables» "rate[1]@1"), .n (val% «verify_tables» "rate[2]@1"),
-        .n (val% «verify_tables» "rate[3]@1"), .n (val% «verify_tables» "rate[4]@1"),
-        .n (val% «verify_tables» "rate[5]@1"),
-      .n (val% «verify_tables» "rate[6]@1"), .n (val% «verify_tables» "rate[7]@1"),
-          .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0"),
-          .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[1]"),
-          .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[2]"),
-          .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[3]"),
-          .n (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[4]")])
-              (outs := vRun (val% «verify_tables» "nxt[0]@1") 13) (pos% «verify_tables» "nxt[0]@1")
-      (by decide +kernel) rfl (by simp) hk1220 _ ?_
-    rw [show vRun (val% «verify_tables» "nxt[0]@1") 13 = (List.range 13).map fun j ↦ V.n ((val% «verify_tables» "nxt[0]@1") + j) from rfl,
-        List.mem_map]
-    exact ⟨8 + k, List.mem_range.mpr (by omega), by rw [show (val% «verify_tables» "nxt[0]@1") + (8 + k) = (val% «verify_tables» "nxt[8]@1") + k by omega]⟩
+    (rdc 4 (by norm_num)).2 (f5.1 _ (by simp [fsNextT, fsPackT])) h1231 hr1220 hc1220
+  -- the first permutation's outputs, a state's cells
+  obtain ⟨Sx, hSx⟩ := vtB_keccakRun (rd := rd) (wo := wo) hl (pos% «verify_tables» "nxt[0]@1")
+    (rate := [.n (val% «verify_tables» "rate[0]@1"), .n (val% «verify_tables» "rate[1]@1"),
+      .n (val% «verify_tables» "rate[2]@1"), .n (val% «verify_tables» "rate[3]@1"),
+      .n (val% «verify_tables» "rate[4]@1"), .n (val% «verify_tables» "rate[5]@1"),
+      .n (val% «verify_tables» "rate[6]@1"), .n (val% «verify_tables» "rate[7]@1")])
+    (outs := vRun (val% «verify_tables» "nxt[0]@1") 13) (by decide +kernel) rfl (by simp) hr1220 hc1220
+  have hst : (vRun (val% «verify_tables» "nxt[8]@1") 5).map σv = capOf Sx := by
+    have := hSx.cap_eq (by simp)
+    rwa [vRun_drop8] at this
   -- the bytecode's value
   have f6 := vtc_fsNext (rd := rd) (wo := wo) hl (cur := .n
       (val% «verify_tables» "cursor@1")) (off := 5) (b := (val% «verify_tables» "x@6")) (pos := (pos% «verify_tables» "x@6"))
@@ -756,18 +721,18 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
   have hall : ∀ s ∈ (vtPre.drop
       (pos% «verify_tables» "block_index_mle")).take (span% «verify_tables» "block_index_mle" "g_zc_n"),
       VSH (coreProgram.Rel rd) rd σv s := by
-    refine vtB_cover [19, 12, 5, 13, 8, 13, 43, 13, 18, 336, 194, 293, 12, 650] (pos% «verify_tables» "block_index_mle") fun i hi ↦ ?_
+    refine vtB_cover vtBCuts (pos% «verify_tables» "block_index_mle") fun i hi ↦ ?_
     simp only [List.length_cons, List.length_nil] at hi
     interval_cases i
-    · exact vtB_glue_775 hl hA1 hA2 hZ
+    · exact vtB_glue0 hl hA1 hA2 hZ
     · exact vtB_tmplAt vtFw0_check vF0
-    · exact vtB_glue_806 hl
+    · exact vtB_glue1 hl
     · exact vtB_tmplAt vtFw1_check vF1
-    · exact vtB_glue_824 hl I0 h827
+    · exact vtB_glue2 hl I0 h827
     · exact vtB_tmplAt vtFw2_check vF2
     · exact g772
     · exact vtB_tmplAt vtFw3_check vF3
-    · exact vtB_glue_901 hl I2 h904
+    · exact vtB_glue4 hl I2 h904
     · intro s hs
       change s ∈ (vtPre.drop
       (pos% «verify_tables» "digits@1")).take (span% «verify_tables» "digits@1" "selector_sums[0]") at hs
@@ -781,8 +746,8 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
       rw [vtPre_drop, ← stmtsEqb_sound vtB_flatC] at hs
       obtain ⟨j, hj, hs⟩ := List.mem_flatMap.mp hs
       exact vC j (List.mem_range.mp hj) s hs
-    · exact vtB_glue_1742 hl hc6 (f6.1 _ (by simp [fsNextT, fsPackT]))
-    · exact vtB_glue_1754 hl hw hleavesσ
+    · exact vtB_glue6 hl hc6 (f6.1 _ (by simp [fsNextT, fsPackT]))
+    · exact vtB_glue7 hl hw hleavesσ
   -- the totals
   have i0' := (vt_readAt hl (pos% «verify_tables» "coord_vals[368]") (d := .n (val% «verify_tables» "coord_vals[368]")) (by decide +kernel)
       (by decide +kernel) (hidxσ 1 (by norm_num))).1
@@ -806,7 +771,7 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
     (by rw [i2', q2, i2]) (by rw [m0, x0]) (by rw [m1, x1]) (by rw [m2, x2]) s0 s1 s2 s3 b0 b1 b2 b3 hS hsum hSC hsumC
   simp only [hline, x0, x1, x2, x3, x4, x5, t0, t1, t2, p 10 (by norm_num)] at T0 T1 T2
   exact ⟨hall, vtB_loadsInBuf _, hxs, x5, T0, T1, T2, s0, s1, s2, s3,
-    b0, b1, b2, b3, hS, hSC, hst⟩
+    b0, b1, b2, b3, hS, hSC, Sx, hst⟩
 
 end
 

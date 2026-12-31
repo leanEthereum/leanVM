@@ -33,8 +33,8 @@ sym_block run_b2 := exec b2 retS
 
 public theorem ok_b0 : keeps entryS (after b0 entryS) = true ∧ (after b0 entryS).mem = [] ∧
     (after b0 entryS).reg .rsp = some (.reg .rsp) ∧
-    (after b0 entryS).reg .rax = some (.load 0 637 8) ∧
-    (after b0 entryS).reg .rdx = some (.load 0 637 8) := by
+    (after b0 entryS).reg .rax = some (.load 0 248 8) ∧
+    (after b0 entryS).reg .rdx = some (.load 0 248 8) := by
   decide +kernel
 
 public theorem ok_b1 : keeps entryS (after b1 (after b0 entryS)) = true ∧
