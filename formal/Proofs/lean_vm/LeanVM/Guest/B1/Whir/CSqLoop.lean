@@ -218,11 +218,11 @@ theorem sqIterC'_holds (lv : OsLv) (hpw : digitsVal (osPowDigits (192 / lv.depth
     rw [hcap j hj, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp [capOf]; omega),
       Option.getD_some]
   have hrate : (rateIns 0 (([] : List ℕ).map V.n) 13).map σ = rateOf [] :=
-    rateIns_words (ps := []) (rate := ([] : List ℕ).map V.n) (z := 13) (by simp) (by simp)
-      (by simpa using hpad) (by omega) (by simp [pendCells])
+    rateIns_words (ps := []) (rate := ([] : List ℕ).map V.n) (z := 13) (by simp)
+      (PadRunOk.zero (by simpa using hpad) (by omega)) (by simp [pendCells])
   have hperm : StmtOk (fun _ _ _ ↦ True) rd σ (osPerm 0 [] 13 7 17) := by
     rw [osPerm, permA, stmtOk_atom,
-      holds_keccak_permA (by simp [rateIns, osRun]) (by simp [osRun]) (padRunOk_zeros (by simpa using hpad) (by omega))]
+      holds_keccak_fs (by simp [rateIns, osRun]) (by simp [osRun])]
     have hin : (rateIns 0 (([] : List ℕ).map V.n) 13 ++ osRun 7 5).map σ = rateOf [] ++ capOf S := by
       rw [List.map_append, hrate, hcapm]
     refine ⟨tops_of_map (by simp [rateIns, osRun]) hin fun w hw ↦ ?_, fun c ↦ ?_⟩

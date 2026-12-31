@@ -31,7 +31,7 @@ structure PMid (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : MachineD
   x19 : st.regs.getXReg .X19 = m0.regs.X0
   x8 : (st.regs.getXReg .X8).toNat = j
   x9 : (st.regs.getXReg .X9).toNat = min (j + 1) (nf m0)
-  x10 : (st.regs.getXReg .X10).toBitVec = fa m0 984
+  x10 : (st.regs.getXReg .X10).toBitVec = fa m0 920
   x11 : (st.regs.getXReg .X11).toBitVec = fa m0 1056
   x20 : (st.regs.getXReg .X20).toNat = nf m0
   x21 : (st.regs.getXReg .X21).toNat = nf m0 + bl.length
@@ -127,7 +127,7 @@ theorem push_fw (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
     rw [eval_ult_lit _ _ _ .X9 (by decide), hI.x9]
     simp only [Bool.not_eq_eq_eq_not, Bool.not_false, decide_eq_true_eq]
     omega)
-  -- `b17`: the placement's words at `984 + 16 j`.
+  -- `b17`: the placement's words at `920 + 16 j`.
   have hwf2 := Bus.wf_frame (F := 2032) hS hF hfr1.kept
   have hx9 : (st1.data.regs.getXReg .X9).toNat = j := by rw [K1 .X9 (by simp), hI.x9]; omega
   have hm2 : Match (Env.ofMachine st1.data [(fb m0, 2032)]) sF16 st1.data :=
@@ -149,7 +149,7 @@ theorem push_fw (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
   have K2 : Bus.KeepRegs [.X8, .X10, .X11, .X19, .X20, .X21, .X22, .X23] st1.data st2.data :=
     KeepRegs.of_block' hm2 hm2' rfl
   have hX9 := eval_reg_eq (rs := [(fb m0, 2032)]) hx9 (by omega)
-  have hko : ∀ {o : Nat} {w : UInt64}, o + 8 ≤ 984 ∨ 1048 ≤ o → o + 8 ≤ 2032 →
+  have hko : ∀ {o : Nat} {w : UInt64}, o + 8 ≤ 920 ∨ 1048 ≤ o → o + 8 ≤ 2032 →
       WordAt st.data.dmem (fa m0 o) w → WordAt st2.data.dmem (fa m0 o) w :=
     fun ho ho' h ↦ keep_out hm2' hwf2 rfl hF' (by decide) (by decide) hall ho' ho
       (by rw [Env.ofMachine_mem0, hd1]; exact h)

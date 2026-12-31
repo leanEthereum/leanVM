@@ -17,7 +17,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Transcript NativeRustcVm
 abbrev F : Nat := 368
 abbrev weightOff (j : Nat) : Nat := 80 + 24 * j
 abbrev productOff : Nat := 224
-abbrev factorOff : Nat := 248
+abbrev factorOff : Nat := 637
 
 def slots : Slots :=
   [(272, .X29), (280, .X30), (288, .X28), (296, .X27), (304, .X26), (312, .X25),

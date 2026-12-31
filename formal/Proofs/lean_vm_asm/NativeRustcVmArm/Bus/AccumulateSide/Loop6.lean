@@ -20,7 +20,7 @@ theorem tablePaddingMul (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {j : Nat} {m : MachineData} (hst : St m0 (TV SL m0 L rows bl Fm j) tablePadKept m)
     (hg : FormBufAt m.dmem m0.regs.X2.toBitVec (gf m0 (BA L rows bl) j))
-    (hsel : NativeRustcVm.EWAt m.dmem (frameWord m0 248) (tsl SL m0 j))
+    (hsel : NativeRustcVm.EWAt m.dmem (frameWord m0 637) (tsl SL m0 j))
     (hpw : NativeRustcVm.EWAt m.dmem (frameWord m0 224) (pw m0 (BA L rows bl) j))
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec (sta SL m0 (BA L rows bl) Fm (j + 1)).1)
     {R : MachineState → Prop}
@@ -41,7 +41,7 @@ theorem tablePaddingMul (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hs' : St m0 (TV SL m0 L rows bl Fm j) tablePadKept st.data := by
     simpa only [List.append_nil] using hf
   rw [show k + b31Offset + b31.length = k + b32Offset by rw [Nat.add_assoc, b31_next]] at pc
-  refine St.mulLocalFrame h hmul hs' (o := 176) (a := 248) (b := 224)
+  refine St.mulLocalFrame h hmul hs' (o := 176) (a := 637) (b := 224)
     (by decide) (by decide) (by decide) (by decide) pc
     (hs.regs .X0 _ rfl) (hs.regs .X1 _ rfl) (hs.regs .X2 _ rfl) (hm.symm ▸ hsel) (hm.symm ▸ hpw)
     fun m' hst' hv hc ↦ ?_
@@ -82,7 +82,7 @@ theorem tableEvaluate (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have h2 : st.data.regs.X2.toNat = f.size := by
     change (st.data.regs.getXReg .X2).toBitVec.toNat = _
     rw [hs.regs .X2 _ rfl, Holds.evc hh (i := 46) (by decide), UInt64.toNat_toBitVec]
-    have hf : f.size ≤ 247 := hg.len_le
+    have hf : f.size ≤ 636 := hg.len_le
     exact UInt64.toNat_ofNat_of_lt' (by change f.size < 2 ^ 64; omega)
   have h3 : st.data.regs.X3.toBitVec = NativeRustcVmArm.rodataAddr .padding +
       BitVec.ofNat 64 (24 * (tableWord o 2).toNat) := by

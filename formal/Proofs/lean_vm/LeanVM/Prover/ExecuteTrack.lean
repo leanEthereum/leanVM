@@ -769,8 +769,10 @@ theorem keccak_out_reads {om : Fin 9 → K} {ocap : K} {f : KeccakFlags} {out : 
   intro k hk
   have h : ∀ c : Fin 13, c.val < (keccakWritten f.write (keccakF1600 input)).length →
       img.read (r.fp * (g ^ c.val * g ^ out)) = some ((keccakWritten f.write (keccakF1600 input)).getD c.val 0) := by
-    by_contra hP
-    simp [guard, hP] at hrest
+    simp only [guard] at hrest
+    split_ifs at hrest with hw
+    · exact hw
+    · simp at hrest
   have hk13 : k < 13 := Nat.lt_of_lt_of_le hk (by cases f.write <;> simp [KeccakWrite.words])
   exact ⟨_, h ⟨k, hk13⟩ (by rw [length_keccakWritten]; exact hk)⟩
 
@@ -857,7 +859,7 @@ theorem runOp_keeps (hκ : κ ≤ 28) (hs : Fine (refMem img) s) (hk : Keeps (2 
     exact keccak_keeps hκ hk hwf hl hex e
 
 /-- What an instruction needs, from the track. -/
-theorem opModed_of_at {M : ℕ → E} {U : ℕ} (hs : Fine M s) (hk : Keeps U a s) {op : Op} {a' : Track}
+theorem opModed_of_at {M : ℕ → E} {U : ℕ} (hk : Keeps U a s) {op : Op} {a' : Track}
     (ho : OpAt M s.fp a op a') : OpModed M s op := by
   cases op with
   | xor x y z => exact ⟨hk.w _ ho.1, hk.w _ ho.2.1⟩
@@ -1023,13 +1025,13 @@ theorem trackInv_rule (hκ : κ ≤ 28) {C : Ctx} (hC : Ctx.of prog adv = .ok C)
     have := hdecC s.pc hpc2 hpc
     rwa [show C.ops[s.pc] = op from (Array.getElem?_eq_some_iff.mp hop).2] at this
   refine stepOk_of_hints _ s a a1 hs hk hh fun s1 m1 hk1 ↦ ⟨?_, fun s' e hf' hle' ↦ ?_⟩
-  · exact opModed_of_at m1.fine hk1 (by rw [m1.fp]; exact ho)
+  · exact opModed_of_at hk1 (by rw [m1.fp]; exact ho)
   · have hex : executeWith img.read ⟨g ^ s1.pc, g ^ s1.fp⟩ (prog.instructions ⟨s.pc, hpc2⟩) =
         some r1 := by rw [m1.pc, m1.fp]; exact hstep
     obtain ⟨s2, e2, d2⟩ := runOp_complete m1.fine (refRd_img hκ img) hOp
       (by rw [← (Array.getElem?_eq_some_iff.mp hop).2]; exact ctx_small hC s.pc hpc)
       (by rw [m1.pc]; exact hpc) hsz (nextOk_of_run hsize hrun1) hex
-      (opModed_of_at m1.fine hk1 (by rw [m1.fp]; exact ho))
+      (opModed_of_at hk1 (by rw [m1.fp]; exact ho))
     rw [e] at e2
     cases e2
     have hk2 := runOp_keeps (C := C) hκ m1.fine hk1 hOp (by rw [m1.fp]; exact ho) hex e

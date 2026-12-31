@@ -39,7 +39,7 @@ memory arguments, which their callers' stack and arguments satisfy (the callers'
 contain the callee's stack). The results are the model's (`NativeVm.Model`):
 
 - `form_terms(form)` (RDI): the slice (RAX, RDX) of `formAt form`'s terms, inside `TERMS`
-  (`InTerms`).
+  (`InTerms`) for a form of the data.
 - `evaluate(out, terms, row)` (RDI; RSI, RDX; RCX, R8): `FormW.evaluate` at `out`.
 - `FormBuf::add_term(self, t, c)` (RDI, RSI, RDX, with `c` by address): `FormW.addTerm`, AL = `0`
   past `formCap`.
@@ -53,7 +53,7 @@ contain the callee's stack). The results are the model's (`NativeVm.Model`):
 - `stack_offsets(sizes, offsets)` (RDI, RSI; RDX, RCX; rustc dropped `n ≤ 106`): `stackOffsets`
   (RAX = 1, the bit length RDX), or RAX = 0 when `offsets` is shorter or the blocks do not fit a
   `u64` (`OffsetsFit`).
-- `column_kappas(out, log_memory, log_bytecode, heights)` (RDI the `[usize; 208]`; RSI; RDX;
+- `column_kappas(out, log_memory, log_bytecode, heights)` (RDI the `[usize; 261]`; RSI; RDX;
   RCX): `columnKappas`.
 - `placements_of(kappas, placements)` (the 24-byte `Option<(usize, usize)>` result at RDI; RSI,
   RDX; every `kappa ≤ 36`, as `build_layout` gives): `placementsOf`, always `Some` (tag `1`, the
@@ -132,9 +132,9 @@ abbrev maxStackLog : Nat := stackCap
 section
 variable [Labels]
 
-/-- The `n` terms from `a` are inside `TERMS`, or none. -/
+/-- The `n` terms from `a`, a term's address, are inside `TERMS`. -/
 def InTerms (a : BitVec 64) (n : Nat) : Prop :=
-  n = 0 ∨ ∃ k, k + n ≤ NativeRustcVm.Data.terms.length ∧
+  ∃ k < NativeRustcVm.Data.terms.length, k + n ≤ NativeRustcVm.Data.terms.length ∧
     a = rodataAddr .terms + BitVec.ofNat 64 (termBytes * k)
 
 /-! ## Forms -/
@@ -146,7 +146,8 @@ def FormTermsPre (m : MachineData) : Prop := StackOk m formTermsStack ∧ Rodata
 def FormTermsPost (m m' : MachineData) : Prop :=
   let f := formAt (reg m .rdi).toNat
   (reg m' .rdx).toNat = f.size ∧ TermsAt m'.dmem (reg m' .rax) f ∧
-    InTerms (reg m' .rax) f.size ∧ SameOutside m.dmem m'.dmem (fun _ ↦ False) ∧ Saved m m'
+    ((reg m .rdi).toNat < NativeRustcVm.Data.allForms.length → InTerms (reg m' .rax) f.size) ∧
+    SameOutside m.dmem m'.dmem (fun _ ↦ False) ∧ Saved m m'
 
 /-- `evaluate`'s precondition: the terms (RSI, RDX) represent `f`; the result is at RDI. -/
 def EvaluatePre (f : FormW) (m : MachineData) : Prop :=
@@ -240,7 +241,7 @@ def StackOffsetsPost (m m' : MachineData) : Prop :=
     else reg m' .rax = 0#64) ∧
     Changes m m' stackOffsetsStack o (8 * (reg m .rcx).toNat) ∧ Saved m m'
 
-/-- `column_kappas`' precondition: the output's `208` words at RDI, the six heights at RCX, the
+/-- `column_kappas`' precondition: the output's `261` words at RDI, the six heights at RCX, the
 keccak table's `+ qkeccakSlotBits` not wrapping. -/
 def ColumnKappasPre (m : MachineData) : Prop :=
   let o := reg m .rdi; let h := reg m .rcx; let s := columnKappasStack
@@ -261,7 +262,7 @@ def ColumnKappasPost (m m' : MachineData) : Prop :=
 /-- `placements_of`'s result, an `Option<(usize, usize)>`: its tag, the two values. -/
 def placementsRetBytes : Nat := 24
 
-/-- `placements_of`'s precondition: the result at RDI, the `208` log-sizes at RSI, each at most
+/-- `placements_of`'s precondition: the result at RDI, the `261` log-sizes at RSI, each at most
 `36`, the placements at RDX. -/
 def PlacementsOfPre (m : MachineData) : Prop :=
   let o := reg m .rdi; let k := reg m .rsi; let p := reg m .rdx; let s := placementsOfStack

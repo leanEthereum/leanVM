@@ -49,23 +49,15 @@ theorem heap_blk (σ : Val) (e k : ℕ) (p : E) :
   simp only [osHeap, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_const, osCst]
   exact ⟨e0, trivial⟩
 
-/-- The values `rateIns` reads lie below `out` when the rate's and the four from `z` do. -/
+/-- The values `rateIns` reads lie below `out` when the rate's and the zero `z` do. -/
 theorem rateIns_below {k : ℕ} {rate : List V} {z out : ℕ} (hr : ∀ v ∈ rate, ∃ j < out, v = .n j)
-    (hz : z + 3 < out) : ∀ v ∈ rateIns k rate z, ∃ j < out, v = .n j := by
-  unfold rateIns
-  split <;>
-  · try simp only [List.forall_mem_append, List.forall_mem_cons, List.not_mem_nil,
-      IsEmpty.forall_iff, implies_true, and_true]
-    and_intros <;>
-      first
-      | exact fun v hv ↦ hr v (List.mem_of_mem_take hv)
-      | (refine ⟨_, ?_, rfl⟩; omega)
+    (hz : z < out) : ∀ v ∈ rateIns k rate z, ∃ j < out, v = .n j := fun v hv ↦
+  (mem_rateIns hv).elim (hr v) fun h ↦ ⟨z, hz, h⟩
 
 /-- **A permutation** (`osPerm`), at its values: its output run the cells of the permutation of
-the thirteen words it reads, all values below `out`, its value slots at the padding run's zeros. -/
+the thirteen words it reads, all values below `out`. -/
 theorem perm_blk {σ : Val} {k : ℕ} {xs : List ℕ} {z cap out : ℕ} (hk : k ≤ 4)
-    (hxl : xs.length = 2 * k) (hxs : ∀ j ∈ xs, j < out) (hz : z + 3 < out) (hcap : cap + 5 ≤ out)
-    (hz0 : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0)
+    (hxl : xs.length = 2 * k) (hxs : ∀ j ∈ xs, j < out) (hz : z < out) (hcap : cap + 5 ≤ out)
     (htop : ∀ w ∈ (rateIns k (xs.map V.n) z ++ osRun cap 5).map σ, w.limb 2 = 0) :
     BlkA M H σ out (out + 13) [osPerm k xs z cap out]
       (fun σ' ↦ RunOf σ' (osRun out 13)
@@ -85,13 +77,11 @@ theorem perm_blk {σ : Val} {k : ℕ} {xs : List ℕ} {z cap out : ℕ} (hk : k 
       exact ha j hj
     · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hv
       exact ha _ (by simp at hj; omega)
-  have hz0' : σ' (.n z) = 0 ∧ σ' (.n (z + 1)) = 0 :=
-    ⟨by rw [ha _ (by omega)]; exact hz0.1, by rw [ha _ (by omega)]; exact hz0.2⟩
   have hl : (rateIns k (xs.map V.n) z ++ osRun cap 5).length = 13 := by
     rw [List.length_append, length_rateIns hk (by simp [hxl]) z]; simp [osRun]
   refine ⟨?_, fun c hc ↦ ?_⟩
   · simp only [allOk_cons, allOk_nil, and_true, osPerm, permA, stmtOk_atom]
-    rw [holds_keccak_permA hl (by simp [osRun]) hz0', hin]
+    rw [holds_keccak_fs hl (by simp [osRun]), hin]
     refine ⟨fun c ↦ ?_, fun c ↦ ?_⟩
     · have hm : (rateIns k (xs.map V.n) z ++ osRun cap 5).map σ' = (rateIns k (xs.map V.n) z ++ osRun cap 5).map σ :=
         hin
@@ -107,8 +97,8 @@ theorem perm_blk {σ : Val} {k : ℕ} {xs : List ℕ} {z cap out : ℕ} (hk : k 
 `ps` waiting, the padding run's zeros and the five words `capOf S`: its output run the carried
 sponge's next state. -/
 theorem permS_blk {σ : Val} {k : ℕ} {xs : List ℕ} {z cap out : ℕ} {S : KeccakState}
-    {ps : List (E × ℕ)} (hk : ps.length = k) (hk4 : k ≤ 4) (hk3 : k ≠ 3) (hxl : xs.length = 2 * k)
-    (hxs : ∀ j ∈ xs, j < out) (hzo : z + 3 < out) (hcap : cap + 5 ≤ out)
+    {ps : List (E × ℕ)} (hk : ps.length = k) (hk4 : k ≤ 4) (hxl : xs.length = 2 * k)
+    (hxs : ∀ j ∈ xs, j < out) (hzo : z < out) (hcap : cap + 5 ≤ out)
     (hx : xs.map (fun j ↦ σ (.n j)) = pendCells ps)
     (hz : PadRunOk σ (z - 1)) (hz1 : 1 ≤ z) (hc : (osRun cap 5).map σ = capOf S) :
     BlkA M H σ out (out + 13) [osPerm k xs z cap out]
@@ -117,8 +107,8 @@ theorem permS_blk {σ : Val} {k : ℕ} {xs : List ℕ} {z cap out : ℕ} {S : Ke
   have hr : ((xs.map V.n).take (2 * ps.length)).map σ = pendCells ps := by
     rw [List.take_of_length_le (by simp [hxl]), List.map_map]; exact hx
   have hin : (rateIns ps.length (xs.map V.n) z ++ osRun cap 5).map σ = rateOf ps ++ capOf S := by
-    rw [List.map_append, hc, rateIns_words hk4 hk3 hz hz1 hr]
-  refine (perm_blk hk4 hxl hxs hzo hcap (padRunOk_zeros hz hz1) (by
+    rw [List.map_append, hc, rateIns_words hk4 (hz.zero hz1) hr]
+  refine (perm_blk hk4 hxl hxs hzo hcap (by
     rw [hin]; intro w hw
     rcases List.mem_append.mp hw with hw | hw
     · exact rateOf_limb2 ps w hw

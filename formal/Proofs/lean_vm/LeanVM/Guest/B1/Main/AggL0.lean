@@ -281,7 +281,7 @@ theorem l0W_complete {rd : Reader} {cs : List ChildClaims} {c m : ℕ} (hc : c <
   rw [hr] at hz
   have R0 : ReadsAt rd (gen ^ (ab + 9 * c)) (ofK (addressOfIndex qc) :: [r0, r1, r2, r3, r4, r5, r6, r7]) := by
     rw [← hr]; exact hr0
-  have hperm : keccakF1600 (stateOfCells (cells13 ([r0, r1, r2, r3, r4, r5, r6, r7] ++ capOf st.state)) false) =
+  have hperm : keccakF1600 (stateOfCells (cellsOf ([r0, r1, r2, r3, r4, r5, r6, r7] ++ capOf st.state)) false) =
       st.perm := by
     rw [← hr]; exact permOf_carried st.state st.pend
   -- row `c + 1`: the chain of the child's blocks, its last two words and two zeros waiting
