@@ -29,7 +29,7 @@ import LeanVM.Ram.Price.Extractor.LinkAsmRead
   (cInp + cRep + cIdx + 51000)·N`,
 
 `C₀` and the `c*` the transcript's and the descent's bounds (`LinkParts`). It assembles the
-parts' links (`LinkAsm*.lean`): the input read (`3250`, `1000`, `600` per number of the program,
+parts' links (`LinkAsm*.lean`): the input read (`1750`, `1000`, `600` per number of the program,
 the queries, the proof), the replay with its bookings, the paths' inputs' index, the bytecode's
 words and the seed (`2^19` per instruction), the replay up to the stuck point (`skelOpM`, about
 `2^17.3`, per operation; the body's at most `64` commitments and seven openings besides,
@@ -543,7 +543,7 @@ theorem finishFL_price_le_path {cInp cInp₀ cRep cRep₀ cIdx cIdx₀ cDesc cDe
         (indexedD qs) (replayedD qs).2 u.2.2.1 u.1.1 u.1.2 tr u.2.2.2 ≤
       cIdx * qs.length + cIdx₀ + cDesc * u.1.1.stackLog * 2 ^ u.1.1.stackLog + cDesc₀ +
         cStack * u.1.1.stackLog * 2 ^ u.1.1.stackLog + cStack₀ +
-        2 ^ u.1.1.stackLog * 4892152 + 1291317 := by
+        2 ^ u.1.1.stackLog * 4472152 + 1291317 := by
   obtain ⟨h, -, hd⟩ := replayXF_sizes hu
   obtain ⟨hroots, hkn⟩ := replayXF_facts hu
   have hd' : decSizesL (bytecodeWordsF prog) h = some (u.1.1, u.1.2) := hd
@@ -555,7 +555,7 @@ theorem finishFL_price_le_path {cInp cInp₀ cRep cRep₀ cIdx cIdx₀ cDesc cDe
       (by simp))
   have hW := wordsGoD_total_le (fun dg len ↦ P.preimage qs _ dg len hN hL) hd' hroots
   have h := finishFL_price_le P (cLv := 300000) (cCap := 22838) (cW := 2 ^ 21) (cW₀ := 0)
-    (cRun := 2795000) (cRun₀ := 666479) prog input qs hN hkn u.1.1 u.1.2 tr u.2.2.2
+    (cRun := 2375000) (cRun₀ := 666479) prog input qs hN hkn u.1.1 u.1.2 tr u.2.2.2
     ⟨h16, hmax, hr1, hr4⟩ (decBodyL_shaped hd' ht)
     (wordsGoD_shaped hd' hroots _) (lvC_price_le ⟨h16, hmax⟩ ⟨hr1, hr4⟩ (by omega))
     (capOf_total_le hd' hroots) hL (by rw [Nat.mul_comm]; simpa using hW)
@@ -682,7 +682,7 @@ theorem extractorFlatD_price_le {cInp cInp₀ cRep cRep₀ cIdx cIdx₀ cDesc cD
     (cUp := 439 * (16 * 2 ^ prog.logSize) + 32000000000)
     (cDb := 500000000)
     (cFin := cIdx * (permutationQueriesVcv T).length + cIdx₀ + cDesc * μ * 2 ^ μ + cDesc₀ +
-      cStack * μ * 2 ^ μ + cStack₀ + 2 ^ μ * 4892152 + 1291317)
+      cStack * μ * 2 ^ μ + cStack₀ + 2 ^ μ * 4472152 + 1291317)
     P.tables (P.replay (permutationQueriesVcv T) hN) (P.inp (permutationQueriesVcv T) hN)
     (bytecodeWordsF_price_le prog) (seedPD_price_le hfwd hvI hm188 prog _)
     (fun seed ↦ by
