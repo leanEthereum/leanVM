@@ -56,6 +56,10 @@ theorem ts_chain_env (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) {kret kh
 
 end IW
 
+/-- The state after a fused dispatch's stores and its join's `SET`, from the state at its frame's reservation. -/
+def dispSt (nfp joinCell : Cell) (nargs nrets : ℕ) (st3 : MSt) : MSt :=
+  (((st3.addH nfp (2 + nargs + nrets)).addH nfp 1).add joinCell).addH nfp 0
+
 /-- **What the check gives of a fused dispatch.** -/
 theorem disp_parse {cx : MCx} {h : List LHint} {callees : List FnId} {nfp joinCell x entry one sfp : Cell}
     {first : ℕ} {args rets : List Cell} {pos : ℕ} {exit : Bool} {cs cs' : List Stmt} {st st' : MSt}
@@ -69,11 +73,9 @@ theorem disp_parse {cx : MCx} {h : List LHint} {callees : List FnId} {nfp joinCe
       as.length = args.length ∧ rs.length = rets.length ∧
       (rs.zip rets).all (fun q => isCell cx q.1 q.2) = true ∧
       storeArgs ({ s2 with res := true }.add nfp) nfp args = some st3 ∧ st3.has sfp = true ∧
-      ((((st3.addH nfp (2 + args.length + rets.length)).addH nfp 1).add joinCell).addH nfp 0).has x = true ∧
-      ((((st3.addH nfp (2 + args.length + rets.length)).addH nfp 1).add joinCell).addH nfp 0).has one = true ∧
-      st' = readRets
-        (((((st3.addH nfp (2 + args.length + rets.length)).addH nfp 1).add joinCell).addH nfp 0).add entry) nfp
-        args.length rets := by
+      (dispSt nfp joinCell args.length rets.length st3).has x = true ∧
+      (dispSt nfp joinCell args.length rets.length st3).has one = true ∧
+      st' = readRets ((dispSt nfp joinCell args.length rets.length st3).add entry) nfp args.length rets := by
   simp only [chkS] at hc
   split at hc
   · cases hc
@@ -115,10 +117,10 @@ theorem disp_parse {cx : MCx} {h : List LHint} {callees : List FnId} {nfp joinCe
 theorem dispatchPre_fold (cx : MCx) {pos nfp joinCell x entry sfp first : ℕ} {args rets : List Cell}
     {st0 st3 : MSt} (hn : st0.has nfp = true) (h3 : storeArgs st0 nfp args = some st3)
     (hsf : st3.has sfp = true)
-    (hx : ((((st3.addH nfp (2 + args.length + rets.length)).addH nfp 1).add joinCell).addH nfp 0).has x = true) :
+    (hx : (dispSt nfp joinCell args.length rets.length st3).has x = true) :
     (dispatchPre pos nfp joinCell x entry sfp first args rets).foldlM (opIn cx none) st0 =
-      some (((((st3.addH nfp (2 + args.length + rets.length)).addH nfp 1).add joinCell).addH nfp 0).add
-        entry) := by
+      some ((dispSt nfp joinCell args.length rets.length st3).add entry) := by
+  unfold dispSt at hx ⊢
   unfold storeArgs at h3
   obtain ⟨ha, rfl⟩ := need_some h3
   have hn' : ((List.range args.length).foldl (fun st k => st.addH nfp (2 + k)) st0).has nfp = true := by
@@ -225,7 +227,7 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
       (as0.map Stmt.atom ++ (as.map Stmt.atom ++ Stmt.dispatch xv callees as1 rs :: csk'))).2.1 = csk' := by
     simp [opsS, hcs']
   obtain ⟨hS3, hR3, hC3, hH3⟩ := storeArgs_spec h3
-  set st5 := ((((st3.addH nfp (2 + args.length + rets.length)).addH nfp 1).add joinCell).addH nfp 0).add entry with hst5
+  set st5 := (dispSt nfp joinCell args.length rets.length st3).add entry with hst5
   have hres' : (readRets st5 nfp args.length rets).res = true := by
     unfold readRets
     rw [readRets_res]
@@ -419,7 +421,7 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
   -- the jump
   have hnfp5 : st5.has nfp = true :=
     MSt.has_add.mpr (Or.inr (by
-      rw [has_addH]
+      rw [dispSt, has_addH]
       exact MSt.has_add.mpr (Or.inr (by rw [has_addH, has_addH, hS3]; exact MSt.has_add.mpr (Or.inl rfl)))))
   have hW5 : ∀ c', st5.has c' = true → a4.W (X.fp + c') := fun c' h => hm4.S c' h
   have hnoJ := hX.noHint hposJ (by

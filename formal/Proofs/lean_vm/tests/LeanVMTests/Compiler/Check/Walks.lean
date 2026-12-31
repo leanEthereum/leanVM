@@ -52,6 +52,14 @@ example : sites [cs 11 none, ret] = true := by decide +kernel
 /-- The function calls itself; a call reserves a run of frames for a callee that is no loop. -/
 example : sites [cs 9 none, ret] = false := by decide +kernel
 example : sites [cs 11 (some (.constant 3)), ret] = false := by decide +kernel
+/-- The same in a program where function `12` is a loop helper, its exit bound `g^3`: its run reserved; one frame
+reserved for it, by a call and by a dispatch. -/
+def sitesL (b : List PStmt) : Bool :=
+  ModedWalk.sitesOk (({} : Loops).insert 12 ⟨true, some 3, []⟩) 9 false [] (.ofArray #[.entry 11, .entry 12])
+    [.entry 11, .entry 12] 2 b
+example : sitesL [cs 11 none, cs 12 (some (.constant 4)), ret] = true := by decide +kernel
+example : sitesL [cs 12 none, ret] = false := by decide +kernel
+example : sitesL [dis [11, 12] 0, ret] = false := by decide +kernel
 /-- A dispatch, its slots in the jump table; the callees exchanged; the slots past the table. -/
 example : sites [dis [11, 12] 0, ret] = true := by decide +kernel
 example : sites [dis [12, 11] 0, ret] = false := by decide +kernel

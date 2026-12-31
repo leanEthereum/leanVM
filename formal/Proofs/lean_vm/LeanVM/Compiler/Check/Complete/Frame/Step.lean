@@ -219,28 +219,28 @@ theorem Ops.mono {Φ1 : PF} (hl : Le Φ Φ1) {ops : List PStmt} (h : Ops I Φ op
   let ⟨a, b, c, d⟩ := h s hs
   ⟨a, b, c, fun Ψ hΨ => d Ψ (hΨ.mono hl)⟩
 
-/-- The instruction that computes the cell `n` by a definition. The frame pointer's cell is the caller's to write: no
-instruction of the function computes it, and the one given here holds on no frame. -/
-def Def.op (n : ℕ) : Def → LOp
-  | .const x y z => .set n (.const x y z)
-  | .xor a b => .xor a b n
-  | .mul a b => .mul a b n
-  | .load p off => .deref p off n
-  | .fpw => .setNextFrame n 0 0 0
+/-- The instruction that computes the cell `n` by a definition: none for the frame pointer's cell, which the caller
+writes. -/
+def Def.op? (n : ℕ) : Def → Option LOp
+  | .const x y z => some (.set n (.const x y z))
+  | .xor a b => some (.xor a b n)
+  | .mul a b => some (.mul a b n)
+  | .load p off => some (.deref p off n)
+  | .fpw => none
 
 /-- **The instruction of a definition holds where the definition is true.** -/
 theorem DefOK.op (hO : InstOK e I) (h : Inv e I st Φ) {n : ℕ} {Ψ : ℕ → E} (hΨ : Ext Φ Ψ) :
-    ∀ {x : Def}, x ≠ .fpw → DefOK I Φ n x → OpW I Ψ (x.op n)
-  | .const x y z, _, hd => .inl ⟨(h.dom _ _ hd).2.2.1, (h.fw hd hΨ).trans (hO.kconst x y z).symm⟩
-  | .xor a b, _, ⟨wa, wb, h1, h2, h3⟩ | .mul a b, _, ⟨wa, wb, h1, h2, h3⟩ => by
+    ∀ {x : Def} {o : LOp}, x.op? n = some o → DefOK I Φ n x → OpW I Ψ o
+  | .const x y z, _, rfl, hd => .inl ⟨(h.dom _ _ hd).2.2.1, (h.fw hd hΨ).trans (hO.kconst x y z).symm⟩
+  | .xor a b, _, rfl, ⟨wa, wb, h1, h2, h3⟩ | .mul a b, _, rfl, ⟨wa, wb, h1, h2, h3⟩ => by
     show Complete.fw I Ψ n = _
     rw [h.fw h1 hΨ, h.fw h2 hΨ, h.fw h3 hΨ]
-  | .load p off, _, ⟨wp, w, h1, h2, h3⟩ => by
+  | .load p off, _, rfl, ⟨wp, w, h1, h2, h3⟩ => by
     obtain ⟨rd, hrd⟩ := hO.rd
     refine ⟨by rw [h.fw h1 hΨ]; exact (h3 rd hrd).1, fun ht => absurd ht (h.dom _ _ h2).2.2.2, fun _ rd _ hr => ?_⟩
     rw [h.fw h1 hΨ, h.fw h2 hΨ]
     exact (h3 rd hr).2
-  | .fpw, h1, _ => absurd rfl h1
+  | .fpw, _, ho, _ => nomatch ho
 
 theorem defC_ok (hE : EnvOK e I) (h : Inv e I st Φ) {c : ℕ} {x : Def} (w : E)
     (hd : ∀ Φ1, Le Φ Φ1 → Φ1 c = some w → DefOK I Φ1 c x) (hc : defC e st c x = some st1) :
@@ -254,22 +254,23 @@ theorem defC_ok (hE : EnvOK e I) (h : Inv e I st Φ) {c : ℕ} {x : Def} (w : E)
 theorem drainOp_ok (hO : InstOK e I) (h : Inv e I st Φ) {o : LOp} (hc : drainOp e st o = some st1) :
     ∃ Φ1, Le Φ Φ1 ∧ Inv e I st1 Φ1 ∧ ∀ Ψ, Ext Φ1 Ψ → OpW I Ψ o := by
   have hE := hO.toEnvOK
-  have one : ∀ {c : ℕ} {x : Def} (w : E), x ≠ .fpw → (∀ Φ1, Le Φ Φ1 → Φ1 c = some w → DefOK I Φ1 c x) →
-      defC e st c x = some st1 → ∃ Φ1, Le Φ Φ1 ∧ Inv e I st1 Φ1 ∧ ∀ Ψ, Ext Φ1 Ψ → OpW I Ψ (x.op c) :=
-    fun w n1 hd hc =>
+  have one : ∀ {c : ℕ} {x : Def} {o : LOp} (w : E), x.op? c = some o →
+      (∀ Φ1, Le Φ Φ1 → Φ1 c = some w → DefOK I Φ1 c x) → defC e st c x = some st1 →
+      ∃ Φ1, Le Φ Φ1 ∧ Inv e I st1 Φ1 ∧ ∀ Ψ, Ext Φ1 Ψ → OpW I Ψ o :=
+    fun w ho hd hc =>
       let ⟨Φ1, h1, h2, h3⟩ := defC_ok hE h w hd hc
-      ⟨Φ1, h1, h2, fun _ hΨ => h3.op hO h2 hΨ n1⟩
+      ⟨Φ1, h1, h2, fun _ hΨ => h3.op hO h2 hΨ ho⟩
   unfold drainOp at hc
   split at hc
-  · next c x y z => exact one (x := .const x y z) _ (by simp) (fun _ _ h => h) hc
+  · next c x y z => exact one (x := .const x y z) _ rfl (fun _ _ h => h) hc
   · next a b c =>
     obtain ⟨hl, hc⟩ := ife_some hc
     obtain ⟨⟨wa, ha⟩, wb, hb⟩ := (band_iff.mp hl).imp (h.lv a) (h.lv b)
-    exact one (x := .xor a b) (wa + wb) (by simp) (fun Φ1 hl h => ⟨wa, wb, hl _ _ ha, hl _ _ hb, h⟩) hc
+    exact one (x := .xor a b) (wa + wb) rfl (fun Φ1 hl h => ⟨wa, wb, hl _ _ ha, hl _ _ hb, h⟩) hc
   · next a b c =>
     obtain ⟨hl, hc⟩ := ife_some hc
     obtain ⟨⟨wa, ha⟩, wb, hb⟩ := (band_iff.mp hl).imp (h.lv a) (h.lv b)
-    exact one (x := .mul a b) (wa * wb) (by simp) (fun Φ1 hl h => ⟨wa, wb, hl _ _ ha, hl _ _ hb, h⟩) hc
+    exact one (x := .mul a b) (wa * wb) rfl (fun Φ1 hl h => ⟨wa, wb, hl _ _ ha, hl _ _ hb, h⟩) hc
   · cases hc
 
 /-- **The jump table slots a block writes past the frame** have their words. -/
