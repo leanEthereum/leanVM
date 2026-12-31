@@ -1625,6 +1625,27 @@ fn forged_opening_hints_are_rejected() {
     }
 }
 
+/// A level-0 leaf of an odd number of lanes ends on a cell of one lane: the child aggregates, and a second lane forged
+/// there is refused where the guest proves the cell in `K`.
+#[test]
+fn a_second_lane_in_an_odd_leafs_last_cell_is_refused() {
+    let (signers, sphincs) = (get_signers(SMALL_LEAF_SIZE), get_lean_sphincs_signers(2));
+    let child = (0..=sphincs.len())
+        .flat_map(|s| (1..=signers.len()).map(move |x| (x, s)))
+        .map(|(x, s)| prove(&[], &signers[..x], &sphincs[..s]))
+        .find(|child| replay(child).read.openings[0][0].leaf.len() % 2 == 1)
+        .expect("a child of an odd number of lanes");
+    aggregate(std::slice::from_ref(&child), vec![], vec![], None, OutputClaims::All).expect("the honest hints");
+    let forgery = Box::new(|hints: &mut Hints| {
+        *hints.entry_mut("merkle_leaf_rows", 0).last_mut().unwrap() += F192::new(0, 1, 0);
+    });
+    let refused = refusal(
+        aggregate_forged(forgery, std::slice::from_ref(&child), vec![], vec![], &[]),
+        "a second lane in the last cell",
+    );
+    assert_refused_at(&refused, "", "assert_in_k cells[n / 2] cells[n / 2]");
+}
+
 /// An unflagged cap node unflags its children, so the root hashes every cap leaf a path reaches: with each node
 /// between the root and the leaves unflagged, and the leaves the paths reach still flagged, every level is refused. A
 /// node with one reached child, its left or its right, is refused where it unflags that child, which nothing else
@@ -1844,12 +1865,10 @@ fn aggregate_two_to_one() {
     }
     // A flipped byte of level 0's first sibling, read right below its rows at the proof's end: the paths climb to
     // another root, refused where it meets the commitment.
-    let kbc = unified_guest().prog.len().trailing_zeros() as usize;
-    let rows = std::array::from_fn(|t| summary.table_rows[t] as usize);
-    let lanes = layout_of(kbc, summary.log_memory, rows).shape.n_lanes;
+    let leaf_words = summary.read.openings[0][0].leaf.len();
     let positions: Vec<u64> = summary.read.openings[0].iter().map(|path| path.leaf_index).collect();
     let mut forged = left.clone();
-    let at = forged.1.proof.len() - 8 * lanes * distinct(&positions).len() - 1;
+    let at = forged.1.proof.len() - 8 * leaf_words * distinct(&positions).len() - 1;
     forged.1.proof[at] ^= 1;
     let leaves = |node: &Node| {
         replay(node).read.openings[0]
