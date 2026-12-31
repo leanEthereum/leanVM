@@ -26,7 +26,7 @@ slots `0 … 24` and slot `52` (`F`) at `x`
 namespace LeanVM.Protocol.LeanIsa
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization CompPoly CMlPolynomialEval
-open Verifier (keccakOutputWords keccakRunWords keccakIn keccakHeadAt)
+open LeanVM.Protocol.Verifier (keccakOutputWords keccakRunWords keccakIn keccakHeadAt)
 
 @[expose] public section
 

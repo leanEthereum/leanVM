@@ -125,7 +125,7 @@ namespace LeanVM.Protocol
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization CompPoly CPoly
 open CMlPolynomialEval
 open Air.Flat (Component EnsembleWitness)
-open Verifier (keccakOutputWords keccakRunWords keccakIn keccakHeadAt)
+open LeanVM.Protocol.Verifier (keccakOutputWords keccakRunWords keccakIn keccakHeadAt)
 
 @[expose] public section
 
