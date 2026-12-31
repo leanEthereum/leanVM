@@ -8,6 +8,7 @@ public import NativeRustcVmX64.Bus.GkrStep
 public import NativeRustcVmX64.Bus.GkrLayers
 public import NativeRustcVmX64.Bus.VerifyGkr
 public import NativeRustcVmX64.Bus.BusLayout
+public import NativeRustcVmX64.Bus.InputLimbs
 public import NativeRustcVmX64.Bus.VerifyBusBalance.Main
 public import NativeRustcVmX64.Bus.AccumulateSide
 
@@ -29,6 +30,10 @@ include hP
 
 theorem fingerprints : Spec (label NativeRustcVmX64.Vm.Fingerprints.entryLabel) FingerprintsPre FingerprintsPost :=
   Bus.Fingerprints.fingerprints_spec (placed_Fingerprints hP) (dot hP)
+
+theorem inputLimbs : ∀ pub, Spec (label NativeRustcVmX64.Vm.InputLimbs.entryLabel) (InputLimbsPre pub)
+    (InputLimbsPost pub) :=
+  Bus.InputLimbs.inputLimbs_spec (placed_InputLimbs hP) (mleOfMultilinearEval hP)
 
 theorem blockForm : Spec (label NativeRustcVmX64.Vm.BlockForm.entryLabel) BlockFormPre BlockFormPost :=
   Bus.BlockForm.blockForm_spec (placed_BlockForm hP) (formTerms hP) (formBufAddScaled hP)
@@ -55,12 +60,13 @@ theorem accumulateSide : ∀ L rows bl F SL, Spec (label NativeRustcVmX64.Vm.Acc
   Bus.AccumulateSide.accumulateSide_spec (placed_AccumulateSide hP) (eqEvalFn hP) (ewMul hP)
     (blockForm hP) (formBufAddScaled hP) (paddingWeight hP) (evaluate hP)
 
-theorem verifyBusBalance : ∀ a s L, Spec (label NativeRustcVmX64.Vm.VerifyBusBalance.entryLabel) (VerifyBusBalancePre a s L)
-    (VerifyBusBalancePost a s L) :=
+theorem verifyBusBalance : ∀ a s L P, Spec (label NativeRustcVmX64.Vm.VerifyBusBalance.entryLabel)
+    (VerifyBusBalancePre a s L P) (VerifyBusBalancePost a s L P) :=
   Bus.VerifyBusBalance.verifyBusBalance_spec (placed_VerifyBusBalance hP) (busLayout hP)
     (memcpy hP) (memset hP) (sampleChallenges hP) (squeeze hP) (verifyGkr hP)
     (readScalars hP) (readScalar hP) (pushClaim hP) (eqKernel hP) (bufEW67Extend hP)
-    (kpow hP) (indexMleFrom hP) (fingerprints hP) (accumulateSide hP) (bufEW63Extend hP)
+    (kpow hP) (indexMleFrom hP) (inputLimbs hP)
+    (fingerprints hP) (accumulateSide hP) (bufEW63Extend hP)
 
 end
 

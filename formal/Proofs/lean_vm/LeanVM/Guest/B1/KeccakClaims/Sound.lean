@@ -18,10 +18,9 @@ import LeanVM.Facts.LayoutNumbers
 /-!
 # `keccak_claims`, soundly
 
-Through a pointer naming `S`, `keccak_claims`' condition (`KcCond`) is a run of the statement's
-`keccakClaims` from `⟨S, []⟩` (`keccak_claims_holds`): its squeeze is `sampleChallenge`, its weights
-and sums are the statement's (`kcPw_getD`, `kcIn_eq`, `kcOut_eq`), its returned run names the sponge
-after the squeeze.
+`keccak_claims`' condition (`KcCond`) gives the statement's weights and sums
+(`keccak_claims_holds`: `kcPw_getD`, `kcIn_eq`, `kcOut_eq`), and under a sponge whose challenge is
+`rWord` they are a run of the statement's `keccakClaims` (`runsTo_keccakClaims`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -31,26 +30,18 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-/-- A squeeze from a sponge with nothing waiting: the permutation over the zero rate, its
-challenge, and the sponge it leaves. -/
-theorem squeeze_fst (S : KeccakState) : (⟨S, []⟩ : Fs).squeeze.1 = kcCh (⟨S, []⟩ : Fs).perm :=
-  Keccak.challengeOf_cells _
-
 theorem squeezeN_length (n : ℕ) (s : Fs) : (s.squeezeN n).1.length = n := by
   induction n generalizing s with
   | zero => rfl
   | succ n ih => rw [Fs.squeezeN_succ, List.length_cons, ih]
 
-/-- The challenge `keccak_claims` squeezes from `⟨S, []⟩`, and the sponge after it. -/
-def kcRs (S : KeccakState) : E × Fs := (⟨S, []⟩ : Fs).squeeze
-
 /-- The output words' weights: the first `keccakOutputWords` powers of the challenge. -/
-def kcCs (S : KeccakState) : List E :=
-  (powers (kcRs S).1 (keccakOutputWords + keccakInputWords)).take keccakOutputWords
+def kcCs (rWord : E) : List E :=
+  (powers rWord (keccakOutputWords + keccakInputWords)).take keccakOutputWords
 
 /-- The input words' weights: the powers of the challenge from `keccakOutputWords`. -/
-def kcEs (S : KeccakState) : List E :=
-  (powers (kcRs S).1 (keccakOutputWords + keccakInputWords)).drop keccakOutputWords
+def kcEs (rWord : E) : List E :=
+  (powers rWord (keccakOutputWords + keccakInputWords)).drop keccakOutputWords
 
 /-- **The word places from `p`**: the words read lie at `words·g^p`, the weights `kcPw rWord` written
 at `weights`. -/
@@ -68,41 +59,38 @@ theorem kcW_sound {rd : Reader} {words weights rWord : E} {k : List E → Prop} 
       exact hws j (by omega)
 
 /-- **The statement's `keccakClaims`** as a run: the challenge, then the weights and sums. -/
-theorem runsTo_keccakClaims (S : KeccakState) (out input : List E) :
-    RunsTo (keccakClaims out input) ⟨S, []⟩ []
-      ((keccakOutputWeights (kcCs S), dot (kcCs S) out), (kcEs S, dot (kcEs S) input)) (kcRs S).2 :=
+theorem runsTo_keccakClaims (s : Fs) (out input : List E) :
+    RunsTo (keccakClaims out input) s []
+      ((keccakOutputWeights (kcCs s.squeeze.1), dot (kcCs s.squeeze.1) out),
+        (kcEs s.squeeze.1, dot (kcEs s.squeeze.1) input)) s.squeeze.2 :=
   RunsTo.of_eq ((runsTo_sampleE _).bind (runsTo_ret _ _)) rfl rfl rfl rfl
 
 /-- **`keccak_claims` is sound** at `coreProgram`. -/
 theorem keccak_claims_holds (rd : Reader) : keccak_claims_SpecP coreProgram rd := by
   intro args rets h
-  obtain ⟨fs0, words, weights, rfl⟩ : ∃ a b c, args = [a, b, c] := by
+  obtain ⟨rWord, words, weights, rfl⟩ : ∃ a b c, args = [a, b, c] := by
     rw [rel_iff_fnSem (coreProgram_find?_at (j := idx% «keccak_claims») rfl)] at h
     obtain ⟨σ, hp, -⟩ := h
     exact ⟨_, _, _, hp.symm⟩
-  rw [keccak_claims_cond, KcCond, permFrom_iff (pend := []) (by simp)] at h
-  intro S hS outs ins ho hi hw
-  -- the squeeze
-  obtain ⟨S0, hc0, hk⟩ := StartOf.of_ptrOf h hS
-  rw [perm_congr_capOf hc0, ← squeeze_fst] at hk
+  rw [keccak_claims_cond, KcCond] at h
+  intro outs ins ho hi hw
   -- the word places
-  obtain ⟨xs, hxl, hxr, hwts, hk⟩ := kcW_sound lit% nVirtualCols 0 [] hk
+  obtain ⟨xs, hxl, hxr, hwts, hk⟩ := kcW_sound lit% nVirtualCols 0 [] h
   rw [pow_zero, mul_one] at hxr
   have hxs : xs = outs ++ ins :=
     readsAt_unique hxr hw (by rw [hxl, List.length_append, ho, hi]; rfl)
   rw [List.nil_append, hxs] at hk
-  obtain ⟨t', ht', hret⟩ := retRun_iff.mp hk
   -- the outcome
-  have hcl : (kcCs S).length = keccakOutputWords := by
+  have hcl : (kcCs rWord).length = keccakOutputWords := by
     rw [kcCs, List.length_take, kcPowers_length]; rfl
-  have hel : (kcEs S).length = keccakInputWords := by
+  have hel : (kcEs rWord).length = keccakInputWords := by
     rw [kcEs, List.length_drop, kcPowers_length]; rfl
-  refine ⟨kcCs S, kcEs S, _, t', hcl, hel, fun j hj ↦ ?_, runsTo_keccakClaims S outs ins, ht'.ptrOf, ?_⟩
+  refine ⟨kcCs rWord, kcEs rWord, rfl, rfl, fun j hj ↦ ?_, ?_⟩
   · have hj' : j < keccakOutputWords + keccakInputWords := by rwa [List.length_append, hcl, hel] at hj
     rw [← List.getD_eq_getElem _ 0 hj, kcCs, kcEs, List.take_append_drop, ← kcPw_getD _ hj']
     have := hwts j hj'
     rwa [Nat.zero_add] at this
-  · rw [← hret, kcIn_eq _ ho hi, kcOut_eq _ ho]
+  · rw [← hk, kcIn_eq _ ho hi, kcOut_eq _ ho]
     rfl
 
 end

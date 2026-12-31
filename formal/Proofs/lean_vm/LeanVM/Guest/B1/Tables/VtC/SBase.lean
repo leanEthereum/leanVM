@@ -86,7 +86,7 @@ theorem mulDiv_holds {d x y : V} (h : σ x = σ d * (σ y)⁻¹) (hy : σ y ≠ 
   show σ d = σ x * σ y
   rw [h, mul_assoc, inv_mul_cancel₀ hy, mul_one]
 
-theorem vtWGrp_gen : vtWGrp = gen ^ 23 := by rw [vtWGrp_eq, gen_pow_eq_ofK]
+theorem vtWGrp_gen : vtWGrp = gen ^ 25 := by rw [vtWGrp_eq, gen_pow_eq_ofK]
 theorem vtWRank_gen : vtWRank = gen ^ (rankKeyBound - 1) := by rw [vtWRank_eq, gen_pow_eq_ofK]
 theorem vtW33_gen : vtW33 = gen ^ 33 := by rw [vt_word_g33, gen_pow_eq_ofK]
 theorem vtW30_gen : vtW30 = gen ^ 30 := by rw [vtW30_eq, gen_pow_eq_ofK]

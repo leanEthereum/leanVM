@@ -120,7 +120,7 @@ theorem prove_eq_honestComp (hv : ValidExecution prog input t) (hcap : t.committ
     proveWithHash callKeccak256 callKeccakF1600 prog input t ρ fuel =
       Rom.honestComp? (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
         (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
-        (leanVmProver prog (traceSizes prog input t) ρ
+        (leanVmProver prog (traceSizes prog input t) ρ input
           (stackOf prog (traceSizes prog input t) (traceWitness prog input t))) fuel := by
   obtain ⟨W, hW, hspec⟩ := witness?_spec hv hcap
   simp only [proveWithHash, hW, hρ, and_self, ↓reduceIte, Rom.honestComp?,

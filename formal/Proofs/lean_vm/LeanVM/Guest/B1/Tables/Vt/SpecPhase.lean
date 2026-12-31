@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Tables.Vt.SpecPhase
 
-  The specification's table phase and public input phase as runs: the batching challenge, the
-  table sumcheck, the per-table loop and its final check; the public input's challenge.
+  The specification's table phase as a run: the batching challenge, the table sumcheck, the
+  per-table loop and its final check.
 -/
 
 module
@@ -16,14 +16,13 @@ import LeanVM.Guest.B1.Tables.Vt.SpecBus
 public import LeanVM.Guest.B1.Common.Run
 
 /-!
-# The table phase and the public input phase
+# The table phase
 
 * `vt_tableSumcheck_run`: when the sumcheck of `n` rounds (the tables' largest height) runs to
   the challenges `pts` and the claim `claimN`, and the per-table loop over the evaluations `evs`
   ends at `claimN`, `tableSumcheck` reads the sumcheck's words and the evaluations and returns the
   loop's claims, reading each table's evaluations;
-* `vt_tablePhase_run`: the batching challenge first, a plain squeeze;
-* `vt_publicInputPhase_run`: one challenge, nothing read.
+* `vt_tablePhase_run`: the batching challenge first, a plain squeeze.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -92,18 +91,6 @@ theorem vt_tablePhase_run (layout : Layout) (bus : BusResult) (s0 : Fs) {n : ℕ
     (runsTo_ret _ _)
   simp only [tablePhaseClaims]
   exact RunsTo.of_eq (h1.bind h3) rfl (by simp) rfl rfl
-
-/-- **`publicInputPhase` as a run.** -/
-theorem vt_publicInputPhase_run (layout : Layout) (pi : Digest256) (s : Fs) :
-    RunsTo (publicInputPhase layout pi) s []
-      (List.zipWith (fun column value ↦ ⟨column, s.squeeze.1 ::
-        List.replicate ((layout.placement memory0).variableCount - 1) 0, value⟩)
-        [memory0, memory1, memory2] (([0, 1, 2] : List (Fin 3)).map fun limb ↦
-          multilinearEval [ofK ((digestHalves pi).1.limb limb),
-            ofK ((digestHalves pi).2.limb limb)] [s.squeeze.1])) s.squeeze.2 := by
-  have h1 := runsTo_sampleE s
-  unfold publicInputPhase
-  exact RunsTo.of_eq (h1.bind (runsTo_ret _ _)) rfl (by simp) rfl rfl
 
 end
 end LeanVM.Guest.B1.Tables

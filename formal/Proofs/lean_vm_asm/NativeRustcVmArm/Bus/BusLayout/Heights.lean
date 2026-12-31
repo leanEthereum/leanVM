@@ -6,10 +6,10 @@ import NativeVm.Equiv.LayoutBuild
 /-!
 # `bus_layout`: the blocks' heights
 
-A turn of the loop `.LBusLayout_6` (`loop_step`): `b7` reads block `i`'s owner at X23 (below `6`,
-so the branch to `b6` is taken); `b6` reads the owner's log-height from the layout (region 1) and
+A turn of the loop `.LBusLayout_7` (`loop_step`): `b8` reads block `i`'s owner at X23 (below `6`,
+so the branch to `b7` is taken); `b7` reads the owner's log-height from the layout (region 1) and
 stores it as size `nf + i` (the slot store at `8 + 8 (nf + i)` of the frame, `var 0 = nf + i`),
-then leaves for `.LBusLayout_8` after the last block (`Done`), else back to the head.
+then leaves for `.LBusLayout_9` after the last block (`Done`), else back to the head.
 -/
 
 namespace NativeRustcVmArm.Bus.BusLayout
@@ -22,22 +22,22 @@ open NativeRustcVm.Transcript (off)
 
 public section
 
-/-- The height `b6` reads: region 1's word at X10's slot. -/
+/-- The height `b7` reads: region 1's word at X10's slot. -/
 abbrev hV : Sym := .loadx 1 0 (.un (.memExtend ⟨.UXTX, .E3⟩) .W64 (.reg .X10)) 8
 
-/-- `b6`'s slot store: size `j` is the height where `var 0 = j`, else unchanged. -/
-theorem b6_slots : ∀ j < 59, ∀ t < 8, findWrite 0 (8 + 8 * j + t) (Bus.after b6 sL).mem =
+/-- `b7`'s slot store: size `j` is the height where `var 0 = j`, else unchanged. -/
+theorem b7_slots : ∀ j < 60, ∀ t < 8, findWrite 0 (8 + 8 * j + t) (Bus.after b7 sL).mem =
     some (.ite (.cmp .eq .W64 (.var 0) (.lit j)) hV (.load 0 (8 + 8 * j) 8), t) := by
-  rw [Bus.after_eq run_b6]; decide +kernel
+  rw [Bus.after_eq run_b7]; decide +kernel
 
-/-- `b6` writes the sizes only. -/
-theorem b6_mem : ((Bus.after b6 sL).mem.all fun w ↦
-    w.r == 0 && decide (8 ≤ w.off) && decide (w.off + w.n ≤ 480)) = true := by
-  rw [Bus.after_eq run_b6]; decide +kernel
+/-- `b7` writes the sizes only. -/
+theorem b7_mem : ((Bus.after b7 sL).mem.all fun w ↦
+    w.r == 0 && decide (8 ≤ w.off) && decide (w.off + w.n ≤ 488)) = true := by
+  rw [Bus.after_eq run_b7]; decide +kernel
 
-/-- `b6`'s environment: the frame, the layout's heights; `var 0` the size's index `j`. -/
+/-- `b7`'s environment: the frame, the layout's heights; `var 0` the size's index `j`. -/
 abbrev envL (st m0 : MachineData) (j : Nat) : Env :=
-  Env.ofMachine st [(fb m0, 2000), (m0.regs.X5.toBitVec + BitVec.ofNat 64 32, 48)]
+  Env.ofMachine st [(fb m0, 2032), (m0.regs.X5.toBitVec + BitVec.ofNat 64 32, 48)]
     fun _ ↦ BitVec.ofNat 64 j
 
 variable [Host] {k : Nat}
@@ -45,18 +45,18 @@ variable [Host] {k : Nat}
 /-- **A turn of the heights' loop**: block `i`'s height stored; out after the last block. -/
 theorem loop_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data.Block}
     {m0 : MachineData} (hpre : BusLayoutPre L bl m0) {i : Nat} {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b7Offset)) (hI : LInv L bl m0 i st.data) :
+    (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b8Offset)) (hI : LInv L bl m0 i st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ Done L bl m0 k st' ∨
-      (st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b7Offset) ∧ LInv L bl m0 (i + 1) st'.data)) st := by
+      (st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b8Offset) ∧ LInv L bl m0 (i + 1) st'.data)) st := by
   have hpre' := hpre
   obtain ⟨hS, hnf, -, -, -, hbl, -, hown, -, hBok, -, hLok, -, -, -, -⟩ := hpre
   have hN : busLayoutStack ≤ m0.regs.SP.toNat := hS.2.1
-  have hF : 2000 ≤ busLayoutStack := by decide
+  have hF : 2032 ≤ busLayoutStack := by decide
   have hlt := hI.lt
   have hn54 := pre_n hpre'
   have hBnw := hBok.1.2
   unfold NoWrap at hBnw
-  -- `b7`: block `i`'s owner.
+  -- `b8`: block `i`'s owner.
   have hbt : (m0.regs.X3.toBitVec + BitVec.ofNat 64 (16 * i)).toNat =
       m0.regs.X3.toNat + 16 * i := NativeRustcVm.toNat_add_ofNat (by
         show m0.regs.X3.toBitVec.toNat + 16 * i < 2 ^ 64; omega)
@@ -72,7 +72,7 @@ theorem loop_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
         simp only [Sym.eval, Env.base_ofMachine_eq, List.getElem?_cons_zero, Option.map_some,
           Option.getD_some]
         rw [hI.x23]; simp, trivial⟩ trivial trivial trivial
-  refine exec_at (infix_of b7_in_code (by simp [b7]) hp) run_b7 hwf1 hpc hm1
+  refine exec_at (infix_of b8_in_code (by simp [b8]) hp) run_b8 hwf1 hpc hm1
     fun st1 hm1' hpc1 ↦ ?_
   have hd1 : st1.data.dmem = st.data.dmem := hm1'.dmem_eq hwf1 rfl
   have hfr1 : Frm m0 st1.data := Fr.ofBlock hI.fr hm1 hm1' hwf1 rfl rfl rfl
@@ -98,8 +98,8 @@ theorem loop_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
       UInt64.toNat_ofNat_of_lt' (lt_of_lt_of_le hown6 (by decide)), BitVec.toNat_ofNat]
     simp only [Bool.or_eq_true, decide_eq_true_eq]
     omega)
-  rw [lbl_5 hp] at hpc1'
-  -- `b6`: the height, stored as size `nf + i`.
+  rw [lbl_6 hp] at hpc1'
+  -- `b7`: the height, stored as size `nf + i`.
   have hLb : (m0.regs.X5.toBitVec + BitVec.ofNat 64 32).toNat = m0.regs.X5.toNat + 32 :=
     NativeRustcVm.toNat_add_ofNat (by
       have := hLok.1.2; unfold NoWrap layoutBytes at this
@@ -141,20 +141,20 @@ theorem loop_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
         rw [BitVec.toNat_ofNat]
         omega, trivial⟩
       trivial
-      ⟨by show (BitVec.ofNat 64 (nf m0 + i)).toNat < 59; rw [BitVec.toNat_ofNat]; omega,
+      ⟨by show (BitVec.ofNat 64 (nf m0 + i)).toNat < 60; rw [BitVec.toNat_ofNat]; omega,
        by simp only [Sym.eval, Env.ofMachine_regs, UInt64.toNat_toBitVec]; omega, trivial⟩
       trivial
-  refine exec_at (infix_of b6_in_code (by simp [b6]) hp) run_b6 hwf2 hpc1' hm2
+  refine exec_at (infix_of b7_in_code (by simp [b7]) hp) run_b7 hwf2 hpc1' hm2
     fun st2 hm2' hpc2 ↦ ?_
-  have hall := b6_mem
-  rw [Bus.after_eq run_b6] at hall
-  have hW : ∀ w ∈ (Bus.after b6 sL).mem, w.r = 0 ∧ 8 ≤ w.off ∧ w.off + w.n ≤ 480 := by
-    rw [Bus.after_eq run_b6]
+  have hall := b7_mem
+  rw [Bus.after_eq run_b7] at hall
+  have hW : ∀ w ∈ (Bus.after b7 sL).mem, w.r = 0 ∧ 8 ≤ w.off ∧ w.off + w.n ≤ 488 := by
+    rw [Bus.after_eq run_b7]
     intro w hw'
     have := List.all_eq_true.mp hall w hw'
     simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at this
     exact ⟨this.1.1, this.1.2, this.2⟩
-  rw [Bus.after_eq run_b6] at hW
+  rw [Bus.after_eq run_b7] at hW
   have hfr2 : Frm m0 st2.data := by
     refine Fr.ofBlockW hfr1 hm2 hm2' hwf2 rfl rfl (ofBlock_keep (by decide)) rfl (by decide) hN
       slots_le fun w hw' ↦ .inl ⟨(hW w hw').1, by have := hW w hw'; omega, fun p hp ↦ ?_⟩
@@ -172,8 +172,8 @@ theorem loop_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
     hI.regs.keep fun r hr ↦ K r (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr ⊢
       rcases hr with rfl | rfl | rfl | rfl | rfl <;> simp)
-  have hslots := b6_slots
-  rw [Bus.after_eq run_b6] at hslots
+  have hslots := b7_slots
+  rw [Bus.after_eq run_b7] at hslots
   have hsizes : SizesAt st2.data.dmem L bl m0 (nf m0 + i + 1) := by
     unfold SizesAt
     intro j hj
@@ -210,7 +210,7 @@ theorem loop_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
   obtain ⟨hpcT, hpcF⟩ := pc_of_cond hpc2
   by_cases hend : i + 1 = bl.length
   · have hpc2 := hpcT (by rw [eval_eq_lit _ _ _ .X22 (by decide), hx22]; simp; omega)
-    rw [lbl_8 hp] at hpc2
+    rw [lbl_9 hp] at hpc2
     refine .done _ (Or.inl ⟨hpc2, hfr2, hregs, ?_, ?_⟩)
     · rw [K .X21 (by simp), hI.x21]
     · rw [← hend]; exact hsizes

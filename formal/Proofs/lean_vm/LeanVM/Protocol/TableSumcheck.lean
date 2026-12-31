@@ -49,7 +49,7 @@ the factor `(1 − r)(1 − ζ) + rζ` of `eq` is the deployed `1 + ζ + r`.
 Perfect completeness of the parts (`batch_complete`, then the rounds' and the final values'),
 from `Seam.bus` to `Seam.table`, needs the degree bound `d ≤ 2`: the slot's rounds are cubic, and
 the summand has degree `d + 1` in each variable (`tableSummand_degree`). The bus phase's column
-claims, the public lines and the Keccak predicate ride through the sumcheck as its side condition
+claims and the Keccak predicate ride through the sumcheck as its side condition
 (`side`), and the Keccak predicate holds along every point (`M3Instance.auxAt_of_aux`), so at the
 final one.
 
@@ -384,19 +384,16 @@ theorem nodes_injective : Function.Injective nodes := by
   fin_cases i <;> fin_cases j <;>
     simp_all [nodes, y0.symm, y1.symm, y10.symm, y11.symm, y1y.symm]
 
-/-- What the sumcheck carries unchanged: the bus phase's column claims and the public lines. -/
+/-- What the sumcheck carries unchanged: the bus phase's column claims. -/
 def sideRest (ctx : SumcheckRound.Ctx (Data I) (TheOracle I) Unit) : Prop :=
-  (∀ c ∈ ctx.1.1.1.2.columns.toList, c.Holds (theStack ctx.1.2)) ∧
-    I.PublicLinesHold ctx.1.1.1.1 (theStack ctx.1.2)
+  ∀ c ∈ ctx.1.1.1.2.columns.toList, c.Holds (theStack ctx.1.2)
 
-/-- What the sumcheck's completeness carries unchanged: the bus phase's column claims, the public
-lines and the Keccak predicate. -/
+/-- What the sumcheck's completeness carries unchanged: the bus phase's column claims and the
+Keccak predicate. -/
 def side (ctx : SumcheckRound.Ctx (Data I) (TheOracle I) Unit) : Prop :=
-  (∀ c ∈ ctx.1.1.1.2.columns.toList, c.Holds (theStack ctx.1.2)) ∧
-    I.PublicLinesHold ctx.1.1.1.1 (theStack ctx.1.2) ∧ I.aux (theStack ctx.1.2)
+  (∀ c ∈ ctx.1.1.1.2.columns.toList, c.Holds (theStack ctx.1.2)) ∧ I.aux (theStack ctx.1.2)
 
-/-- The rounds' invariant for soundness: the bus phase's column claims and the public lines,
-unchanged, and the Keccak predicate along the challenges drawn so far
+/-- The rounds' invariant for soundness: the bus phase's column claims, unchanged, and the Keccak predicate along the challenges drawn so far
 (`M3Instance.auxStage`), which each challenge may break or restore. -/
 def inv (ctx : SumcheckRound.Ctx (Data I) (TheOracle I) Unit) (j : ℕ) (c : Vector E j) : Prop :=
   sideRest I ctx ∧ I.auxStage c.toList (theStack ctx.1.2)
@@ -404,10 +401,10 @@ def inv (ctx : SumcheckRound.Ctx (Data I) (TheOracle I) Unit) (j : ℕ) (c : Vec
 /-- Before the first challenge, the invariant is the side condition. -/
 theorem inv_zero (ctx : SumcheckRound.Ctx (Data I) (TheOracle I) Unit) :
     inv I ctx 0 #v[] ↔ side I ctx := by
-  simp only [inv, sideRest, side, Vector.toList_mk, M3Instance.auxStage_nil, and_assoc]
+  simp only [inv, sideRest, side, Vector.toList_mk, M3Instance.auxStage_nil]
 
-/-- **A round restores a broken invariant at one challenge at most**: the bus claims and the
-public lines do not move, and the Keccak predicate's zero test escapes at one value at most
+/-- **A round restores a broken invariant at one challenge at most**: the bus claims do not
+move, and the Keccak predicate's zero test escapes at one value at most
 (`M3Instance.card_auxStage_push_le`). -/
 theorem inv_sound (ctx : SumcheckRound.Ctx (Data I) (TheOracle I) Unit) (j : ℕ) (c : Vector E j)
     (hj : j < I.τmax) (hne : ¬ inv I ctx j c) :
@@ -452,7 +449,7 @@ theorem tableOut_mem_table (s : SumcheckRound.Stmt (Data I) E I.τmax) (o : ∀ 
     (hside : side I ((s.1, o), ())) :
     ((tableOut I s ((tableSummand I).values ((s.1, o), ()) s.2.1.reverse), o), ()) ∈
       Seam.table I := by
-  refine ⟨fun c hc ↦ ?_, hside.2.1, I.auxAt_of_aux hside.2.2 _⟩
+  refine ⟨fun c hc ↦ ?_, I.auxAt_of_aux hside.2 _⟩
   simp only [tableOut, Vector.toList_append, List.mem_append] at hc
   rcases hc with hc | hc
   · exact hside.1 c hc
@@ -494,10 +491,10 @@ theorem finalValues_reflect (s : SumcheckRound.Stmt (Data I) E I.τmax) (o : ∀
     (w : Unit) (v : Vector E I.tableColumns) (h : ((tableOut I s v, o), w) ∈ Seam.table I) :
     (tableSummand I).values ((s.1, o), w) s.2.1.reverse = v ∧ inv I ((s.1, o), w) I.τmax s.2.1 := by
   cases w
-  obtain ⟨hcols, hlines, haux⟩ := h
+  obtain ⟨hcols, haux⟩ := h
   simp only [tableOut, Vector.toList_append, List.mem_append] at hcols
   refine ⟨(finalClaims_holds_iff I ((s.1, o), ()) _ v).mp fun c hc ↦ hcols c (Or.inr hc),
-    ⟨fun c hc ↦ hcols c (Or.inl hc), hlines⟩, ?_⟩
+    fun c hc ↦ hcols c (Or.inl hc), ?_⟩
   rw [I.auxStage_full _ (by simp)]
   simpa [tableOut, Vector.toList_reverse] using haux
 

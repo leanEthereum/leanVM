@@ -168,26 +168,22 @@ theorem hb21 (hp : Placed code k) : b21.IsInfixAt Host.prog (k + NativeRustcVmAr
   b21_in_code.trans hp.1 (by simp [b21])
 theorem hb22 (hp : Placed code k) : b22.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.VerifyExecution.b22Offset) :=
   b22_in_code.trans hp.1 (by simp [b22])
-theorem hb23 (hp : Placed code k) : b23.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.VerifyExecution.b23Offset) :=
+theorem hb23 (hp : Placed code k) : b23.IsInfixAt Host.prog (k + b23Offset) :=
   b23_in_code.trans hp.1 (by simp [b23])
-theorem hb24 (hp : Placed code k) : b24.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.VerifyExecution.b24Offset) :=
-  b24_in_code.trans hp.1 (by simp [b24])
-theorem hb25 (hp : Placed code k) : b25.IsInfixAt Host.prog (k + b25Offset) :=
-  b25_in_code.trans hp.1 (by simp [b25])
 
 theorem lbl_entry (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.VerifyExecution.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyExecution.b0Offset) :=
   hp.label (j := entryOffset) entry_at
-theorem lbl_13 (hp : Placed code k) : Labels.label label_13 = Host.addrOf (k + b24Offset) :=
-  hp.label (j := b24Offset) label_13_at
-theorem lbl_14 (hp : Placed code k) : Labels.label label_14 = Host.addrOf (k + b25Offset) :=
-  hp.label (j := b25Offset) label_14_at
+theorem lbl_12 (hp : Placed code k) : Labels.label label_12 = Host.addrOf (k + b22Offset) :=
+  hp.label (j := b22Offset) label_12_at
+theorem lbl_13 (hp : Placed code k) : Labels.label label_13 = Host.addrOf (k + b23Offset) :=
+  hp.label (j := b23Offset) label_13_at
 
 
 variable {a : Region} {m0 : MachineData}
 
 /-- **The epilogue**: X0 and memory kept, the entry's registers back. -/
 theorem exitRet (hp : Placed code k) (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
-    (hpc : st.pc = Host.addrOf (k + b25Offset)) :
+    (hpc : st.pc = Host.addrOf (k + b23Offset)) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
       st'.data.regs.X0 = st.data.regs.X0 ∧ st'.data.dmem = st.data.dmem ∧
         Saved m0 st'.data) st := by
@@ -205,14 +201,14 @@ theorem exitRet (hp : Placed code k) (g : Geo a m0) {st : MachineState} (h : At 
       rw [hF]; omega, trivial⟩
       (show st.data.regs.SP.toBitVec = _ + BitVec.ofInt 64 0 by rw [h.body.sp]; simp)
       trivial trivial trivial trivial
-  refine exec_at (hb25 hp) run_b25 hwf hpc hm fun st' hm' hpc' ↦ ?_
-  have hr := b25_restores
-  rw [after_eq run_b25] at hr
+  refine exec_at (hb23 hp) run_b23 hwf hpc hm fun st' hm' hpc' ↦ ?_
+  have hr := b23_restores
+  rw [after_eq run_b23] at hr
   obtain ⟨hsv, hret, hdm⟩ := h.body.ret hm' hwf (by simp [slots]) hr.1 hr.2
   exact Eventually.done _ ⟨hpc'.trans hret, UInt64.toBitVec_inj.mp (hm'.regs .X0 _ rfl), hdm, hsv⟩
 
 theorem exitNone (hp : Placed code k) (g : Geo a m0) {st : MachineState}
-    (h : At m0 st.data) (hpc : st.pc = Host.addrOf (k + b25Offset))
+    (h : At m0 st.data) (hpc : st.pc = Host.addrOf (k + b23Offset))
     (hx : st.data.regs.X0 = 0) : Eventually (step1 Host.exe) (Done a m0 none) st := by
   refine Eventually.mono (exitRet hp g h hpc) fun st' ⟨hret, h0, hd, hsv⟩ ↦ ?_
   have hnext : NextAt st'.data.dmem m0.regs.X0.toBitVec a (none : Option (Unit × TState)) := by
@@ -224,11 +220,11 @@ theorem exitNone (hp : Placed code k) (g : Geo a m0) {st : MachineState}
 
 /-- **The failure path** clears X0 before returning. -/
 theorem fail (hp : Placed code k) (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
-    (hpc : st.pc = Host.addrOf (k + b24Offset)) : Eventually (step1 Host.exe) (Done a m0 none) st := by
+    (hpc : st.pc = Host.addrOf (k + b22Offset)) : Eventually (step1 Host.exe) (Done a m0 none) st := by
   obtain ⟨hwf, hm⟩ := h.env g
-  refine exec_at (hb24 hp) run_b24 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
-  have hk := call_keeps b24 (by simp)
-  rw [after_eq run_b24] at hk
+  refine exec_at (hb22 hp) run_b22 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
+  have hk := call_keeps b22 (by simp)
+  rw [after_eq run_b22] at hk
   exact exitNone hp g (h.block g hm1 hk.1 hk.2).1 hpc1
     (UInt64.toBitVec_inj.mp (hm1.regs .X0 _ rfl))
 
@@ -266,7 +262,7 @@ private theorem branchTo (g : Geo a m0) {ds : List Directive} {j : Nat} {S₁ : 
 /-- A zero result branches straight to the epilogue; otherwise execution continues. -/
 theorem branch (hp : Placed code k) (g : Geo a m0) {ds : List Directive} {j : Nat} {S₁ : SState}
     {c : SBool} (hk : ds.IsInfixAt Host.prog (k + j))
-    (hrun : exec ds callS = some (S₁, .cond c label_14))
+    (hrun : exec ds callS = some (S₁, .cond c label_13))
     (hkeep : S₁.regs = callS.regs ∧ S₁.sp = callS.sp ∧ S₁.mem = [])
     (hkept : keepsRegs callS S₁ kept = true) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + j)) {b : Bool} (hc : c.eval (envOf m0 st.data) = !b)
@@ -277,13 +273,13 @@ theorem branch (hp : Placed code k) (g : Geo a m0) {ds : List Directive} {j : Na
       st'.pc = Host.addrOf (k + j + ds.length) → Eventually (step1 Host.exe) (Done a m0 r) st') :
     Eventually (step1 Host.exe) (Done a m0 r) st :=
   branchTo g hk hrun hkeep hkept h hpc hc hnone (fun hb st' h' hregs hpc' ↦
-    exitNone hp g h' (hpc'.trans (lbl_14 hp)) ((hregs .X0).trans (show st.data.regs.X0 = 0 by
+    exitNone hp g h' (hpc'.trans (lbl_13 hp)) ((hregs .X0).trans (show st.data.regs.X0 = 0 by
       rw [hx, hb]; rfl))) cont
 
 /-- A failed announced-sizes call branches to the block that clears X0. -/
 theorem branchFail (hp : Placed code k) (g : Geo a m0) {ds : List Directive} {j : Nat}
     {S₁ : SState} {c : SBool} (hk : ds.IsInfixAt Host.prog (k + j))
-    (hrun : exec ds callS = some (S₁, .cond c label_13))
+    (hrun : exec ds callS = some (S₁, .cond c label_12))
     (hkeep : S₁.regs = callS.regs ∧ S₁.sp = callS.sp ∧ S₁.mem = [])
     (hkept : keepsRegs callS S₁ kept = true) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + j)) {b : Bool} (hc : c.eval (envOf m0 st.data) = !b)
@@ -293,7 +289,7 @@ theorem branchFail (hp : Placed code k) (g : Geo a m0) {ds : List Directive} {j 
       st'.pc = Host.addrOf (k + j + ds.length) → Eventually (step1 Host.exe) (Done a m0 r) st') :
     Eventually (step1 Host.exe) (Done a m0 r) st :=
   branchTo g hk hrun hkeep hkept h hpc hc hnone (fun _ _ h' _ hpc' ↦
-    fail hp g h' (hpc'.trans (lbl_13 hp))) cont
+    fail hp g h' (hpc'.trans (lbl_12 hp))) cont
 
 end
 

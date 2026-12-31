@@ -26,8 +26,7 @@ statement.
 * step 1, `readAnnouncedSizes`: `readScalars`, then `sizesOf` (`readAnnouncedSizes_eq`, `SizesSpec`);
 * step 2, `commitStack`: `commitHeightOf`, then the root (`commitStack_eq`); `readOod`: the point,
   the value, then `oodOf` (`readOod_eq`);
-* step 5, `publicInputPhase`: the challenge, then `publicClaimsOf` (`publicInputPhase_eq`);
-* step 7, `ringSwitch`: the challenges, then `ringOf` (`ringSwitch_eq`);
+* step 6, `ringSwitch`: the challenges, then `ringOf` (`ringSwitch_eq`);
   `verifyStackedOpening`: its checks as one `require (StackedOk claims)`, the challenge, then WHIR
   (`verifyStackedOpening_nf`).
 
@@ -150,36 +149,7 @@ theorem readOod_eq (stackLog : ℕ) :
   unfold readOod
   phase_nf
 
-/-! ## Step 5: the public input -/
-
-/-- The public input's claims at the challenge. -/
-def publicClaims (layout : Layout) (publicInput : Digest256) (publicChallenge : E) : List ColumnClaim :=
-  let halves := digestHalves publicInput
-  let publicLimbs := ([0, 1, 2] : List (Fin 3)).map fun limb ↦
-    multilinearEval [ofK (halves.1.limb limb), ofK (halves.2.limb limb)] [publicChallenge]
-  let publicPoint := publicChallenge ::
-    List.replicate ((layout.placement memory0).variableCount - 1) 0
-  List.zipWith (fun column value ↦ ⟨column, publicPoint, value⟩) [memory0, memory1, memory2]
-    publicLimbs
-
-/-- What `publicInputPhase` makes of its challenge. -/
-def publicClaimsOf (layout : Layout) (publicInput : Digest256) (publicChallenge : E) :
-    Option (List ColumnClaim) :=
-  some (publicClaims layout publicInput publicChallenge)
-
-theorem publicClaimsOf_spec {layout : Layout} {publicInput : Digest256} {c : E} {cl : List ColumnClaim}
-    (h : publicClaimsOf layout publicInput c = some cl) : cl = publicClaims layout publicInput c := by
-  simp only [publicClaimsOf, Option.some.injEq] at h
-  exact h.symm
-
-/-- **`publicInputPhase`, normal form**: the challenge, then `publicClaimsOf`. -/
-theorem publicInputPhase_eq (layout : Layout) (publicInput : Digest256) :
-    publicInputPhase layout publicInput = VerifierProgram.sampleChallenge >>= fun c ↦
-      liftOption (publicClaimsOf layout publicInput c) := by
-  unfold publicInputPhase
-  phase_nf
-
-/-! ## Step 7: ring switching and the stacked opening -/
+/-! ## Step 6: ring switching and the stacked opening -/
 
 /-- The ring switch's target and weight for the claim `(point, s)` at its challenges. -/
 def ringResult (point s challenges : List E) : E × (List E → E) :=
