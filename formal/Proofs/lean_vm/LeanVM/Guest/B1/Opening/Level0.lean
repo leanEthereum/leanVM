@@ -503,7 +503,8 @@ theorem l0Leaf_tops {z b pr kL : ℕ} (hz : z < zeroLanesCap) (hP : ∀ a, Stmt.
   · have key := chain_tops (fl := l0Flags z) (is := fun k ↦ (l0Ins z b pr kL k).map σ)
       (os := fun k ↦ (l0Outs z kL k).map σ) (fun _ _ ↦ rfl) (fun _ hk ↦ ite_eq_right (by omega))
       (fun k hk ↦ l0Leaf_keccak hk hL) (l0Pad_vals hz hP hpad).2.2.2
-      (fun k hk c ↦ l0Ins_eq hz hP hL hpad hzr hk c) (i := m) (by omega)
+      (S0 := zeroState) (fun k hk c ↦ by
+        rw [l0Ins_eq hz hP hL hpad hzr hk c, Value.Keccak.cellsOfState_zero]) (i := m) (by omega)
     rw [getD_l0Pad hz _ (by simp [l0Cs]) (by omega), getD_l0Cs, ite_eq_left hm, limb_add, limb_add,
       show (if m = l0Lanes z / 2 then byteCell (8 * l0Lanes z) 1 else 0).limb 2 = 0 by
         rw [byteCell_01]; split_ifs <;> rfl,
