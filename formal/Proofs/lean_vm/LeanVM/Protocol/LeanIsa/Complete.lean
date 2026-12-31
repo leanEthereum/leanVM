@@ -560,7 +560,8 @@ theorem padRow_stackOf (j : Fin 6) (x : Fin (2 ^ (witnessSizes w hp).τ j))
   funext i
   by_cases hd : IsWord ⟨opIdx j, i⟩
   swap
-  · rw [padCell_stackOf hp j x hx i hd, padRow_of_not_out j i fun h ↦ hd ⟨by rw [h.1], by omega⟩]
+  · rw [padCell_stackOf hp j x hx i hd, padRow_of_not_out j i fun h ↦
+      hd ⟨congrArg opIdx h.1, show i.val < 63 by omega⟩]
   have hj : j = 5 := Fin.ext (by have := congrArg Fin.val hd.1; simp [opIdx] at this; omega)
   subst hj
   have hw : width (opIdx 5) = 137 := width_keccak

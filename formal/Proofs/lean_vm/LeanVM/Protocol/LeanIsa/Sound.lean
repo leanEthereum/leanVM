@@ -124,6 +124,7 @@ private theorem keccakRow_fromElements_inw (v : Vector K (size KeccakRow)) (i : 
   simp only [fromElements, ProvableStruct.structFromElements_eq, components,
     ProvableStruct.componentsFromElements, KeccakRow.fromComponents_cons, Fin.getElem_fin,
     Vector.getElem_cast, Vector.getElem_take, Vector.getElem_drop]
+  congr 1
 
 /-- The flag word of a raw `KECCAK` row is its cell `90`. -/
 theorem keccakRowAt_fword {prog : LeanIsaProgram} {κ : ℕ}
