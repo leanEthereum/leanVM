@@ -43,9 +43,11 @@ pair of a component with `assert` expressions: its constraints pushed and zeros 
 `consSep` (§6, "Constraints", `sec:constraints`; only `JUMP` has any). The first three are column
 groups: no flush or count, so the table sumcheck never visits them.
 
-**The bus.** The opcode tables' flushes, and six boundary blocks equal to the interactions of
+**The bus.** The opcode tables' flushes, and eight boundary blocks equal to the interactions of
 leanISA's three remaining components: the verifier's state push `(1, 1)` and pull
-`(g^(N - 1), 1)` (`leanIsaVerifier`), the memory block's seed push `(g^i, 1, m_i)` and finalize
+`(g^(N - 1), 1)` and its two reads of the public input's words, pull `(g^x, 1, in_x)` and push
+`(g^x, g, in_x)` for `x < 2`, the input's limbs columns the statement gives (`inputColumn`)
+(`leanIsaVerifier`, `sec:memchan`), the memory block's seed push `(g^i, 1, m_i)` and finalize
 pull `(g^i, MFCNT_i, m_i)` (`memTable`), and the bytecode block's seed push and finalize pull of
 the program's entries (`bytecodeTable`, with the program's thirteen entry columns known to both
 parties, `Coord.known`; `Program::stacked_bytecode`, `crates/isa/src/program.rs`). The index column is the
@@ -73,10 +75,6 @@ output word is the word of Keccak-f[1600] of the row's input lanes (`keccakF_eq_
 layout is `Layout.piecewise` of the blocks and the slices, renamed to the instance's columns; a
 derived column is routed to an input lane's slice, a reading no one makes, since the instance reads
 a derived column through `derived`.
-
-**The public lines** (§8.2). Three: cells `0, 1` of `MEMORY_0` are `input₀, input₂`, of
-`MEMORY_1` are `input₁, input₃`, of `MEMORY_2` are zero. None is sent: the verifier computes every
-limb's value on its line itself (`publicInputPhase`).
 
 **The Keccak region** is `QKECCAK`, with `2^τ_KECCAK` steps: `M3Holds` asks of it that every
 step's slots `25 … 49` hold the first twelve rounds of its slots `0 … 24`. Its slots `50 … 63`
@@ -181,7 +179,7 @@ def height (prog : LeanIsaProgram) (s : Sizes) : Fin 9 → ℕ
   | ⟨j + 3, h⟩ => s.τ ⟨j, by omega⟩
 
 /-- The tables of the instance. -/
-def shape (prog : LeanIsaProgram) (s : Sizes) : Shape := ⟨9, height prog s, width⟩
+@[implicit_reducible] def shape (prog : LeanIsaProgram) (s : Sizes) : Shape := ⟨9, height prog s, width, PublicInput⟩
 
 /-- The row counts: every row of the memory, bytecode and `QKECCAK` column groups, then the
 announced ones. -/
@@ -493,29 +491,32 @@ the entry's coordinate `k` at every slot, coordinate `3 + k` of the bytecode tup
 def entryColumn (k : Fin 13) : Column prog.logSize :=
   ⟨Vector.ofFn fun i ↦ (busEntry (prog.instructions i))[k]⟩
 
-/-- The six boundary blocks (`layout.rs`): the state boundary, the memory seed and finalize, the
-bytecode seed and finalize. -/
+/-- Limb `i < 2` of the public input's two words, row `x` word `x`'s: lane `i`, then lane
+`i + 2`. The words' third limb is zero. -/
+def inputColumn (i : Fin 2) (input : PublicInput) : Column 1 :=
+  ⟨#v[input.lanes ⟨i.val, by omega⟩, input.lanes ⟨i.val + 2, by omega⟩]⟩
+
+/-- The eight boundary blocks (`layout.rs`): the state boundary, the public input's reads, the
+memory seed and finalize, the bytecode seed and finalize. A read pulls count one and pushes `g`
+times it. -/
 def boundary : List (BoundaryBlock (shape prog s)) :=
   let entries : List (Coord (shape prog s) prog.logSize) :=
     (List.finRange 13).map fun k ↦ .known (entryColumn prog k)
   [⟨0, .push, coords [.const (channelSep StatePush.toRaw), .const 1, .const 1]⟩,
+    ⟨1, .push, coords [.const (channelSep MemPush.toRaw), .known (idxColumn 1), .const g,
+      .stated (inputColumn 0), .stated (inputColumn 1), .const 0]⟩,
     ⟨s.logMem, .push, coords [.const (channelSep MemPush.toRaw), .known (idxColumn s.logMem),
       .const 1, .committed (memCol 0) rfl, .committed (memCol 1) rfl, .committed (memCol 2) rfl]⟩,
     ⟨prog.logSize, .push, coords ([.const (channelSep BytecodePush.toRaw),
       .known (idxColumn prog.logSize), .const 1] ++ entries)⟩,
     ⟨0, .pull, coords [.const (channelSep StatePull.toRaw), .const prog.pcFinal, .const 1]⟩,
+    ⟨1, .pull, coords [.const (channelSep MemPull.toRaw), .known (idxColumn 1), .const 1,
+      .stated (inputColumn 0), .stated (inputColumn 1), .const 0]⟩,
     ⟨s.logMem, .pull, coords [.const (channelSep MemPull.toRaw), .known (idxColumn s.logMem),
       .committed (memCol 3) rfl, .committed (memCol 0) rfl, .committed (memCol 1) rfl,
       .committed (memCol 2) rfl]⟩,
     ⟨prog.logSize, .pull, coords ([.const (channelSep BytecodePull.toRaw),
       .known (idxColumn prog.logSize), .committed bfcntCol rfl] ++ entries)⟩]
-
-/-- The three public lines (§8.2): `MEMORY_0` holds `input₀, input₂` at cells `0, 1`, `MEMORY_1`
-holds `input₁, input₃`, `MEMORY_2` zeros; none is sent. -/
-def publicLines (input : PublicInput) : Vector (PublicLine (shape prog s)) 3 :=
-  #v[⟨memCol 0, input.lanes 0, input.lanes 2, false, s.logMem_pos⟩,
-    ⟨memCol 1, input.lanes 1, input.lanes 3, false, s.logMem_pos⟩,
-    ⟨memCol 2, 0, 0, false, s.logMem_pos⟩]
 
 /-- The verifier's padding row of a table, in `K` (`Table::padding`,
 `crates/verifier/src/layout.rs`): zero, but for the `KECCAK` output words, which hold those of
@@ -591,7 +592,6 @@ open LeanIsa
 /-- The leanISA instance of the public program `prog` at the announced sizes `s`. -/
 abbrev leanIsaInstance (prog : LeanIsaProgram) (s : Sizes) : M3Instance where
   toShape := shape prog s
-  Stmt := PublicInput
   flushes := flushes
   d := 2
   flushes_degree := flushes_degree
@@ -603,8 +603,6 @@ abbrev leanIsaInstance (prog : LeanIsaProgram) (s : Sizes) : M3Instance where
   μ := leanIsaμ prog s
   layout := layout prog s
   derived := derived prog s
-  nLines := 3
-  publicLines := publicLines prog s
   keccak := some (keccakRegion prog s)
 
 namespace LeanIsa

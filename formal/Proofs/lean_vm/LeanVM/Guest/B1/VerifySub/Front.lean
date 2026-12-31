@@ -221,8 +221,8 @@ def HalfAt (rd : Reader) (σ : Val) (off b : ℕ) : Prop :=
   LoadHolds rd (σ (.n (val% «verify_sub» "stream"))) off (σ (.n b)) ∧ FsPackCellOk σ (.n b) (b + 1) dsObserve
 
 theorem vsRootsT_holds (h : Stmt.HoldsList C rd σ vsRootsT next kret) :
-    Tables.PermHolds σ (vsRateOf 1 ++ vRun 71 5) 318 ∧ (∀ v ∈ vsRateOf 1, (σ v).limb 2 = 0) ∧
-      HalfAt rd σ 8 331 ∧ HalfAt rd σ 9 334 ∧ next := by
+    Tables.PermHolds σ (vsRateOf 1 ++ vRun 71 5) 321 ∧ (∀ v ∈ vsRateOf 1, (σ v).limb 2 = 0) ∧
+      HalfAt rd σ 8 334 ∧ HalfAt rd σ 9 337 ∧ next := by
   rw [vsRootsT, holdsList_append, holds_cons1] at h
   have z1 := Tables.permLimbs_of (by simp [vsRateOf]) h
   obtain ⟨p1, h⟩ := Tables.permHolds_of (by simp [vsRateOf]) h

@@ -28,19 +28,22 @@ private theorem first_arg (SL : BusLayoutW) (m : MachineData) {i : Nat} (hi : i 
   unfold frameworkValues
   split <;> first | rfl | omega
 
-private def dBetaLo : List (Sym × Nat) := [(.reg .X20, 37), (.reg .X21, 38)]
-private def dBeta : List (Sym × Nat) := dBetaLo ++ [(.reg .X19, 39)]
+private def dBetaLo : List (Sym × Nat) := [(.reg .X21, 37), (.reg .X23, 38)]
+private def dBeta : List (Sym × Nat) := dBetaLo ++ [(.reg .X20, 39)]
 private def dFp : List (Sym × Nat) := [(.reg .X24, 43), (.reg .X25, 44), (.reg .X28, 45)]
-private def dCommon : List (Sym × Nat) :=
-  [(.reg .X23, 18), (.reg .X29, 14), (.reg .X26, 17), (.reg .X22, 19),
-    (.load 0 160 8, 6), (.load 0 168 8, 7), (.load 0 128 8, 3), (.load 0 104 8, 2),
+/-- What the first product's blocks keep once `X25` is spilled. -/
+private def dSpilled : List (Sym × Nat) :=
+  [(.reg .X26, 18), (.reg .X29, 17), (.reg .X22, 19),
+    (.load 0 160 8, 6), (.load 0 168 8, 7), (.load 0 104 8, 2),
     (.load 0 96 8, 12), (.load 0 112 8, 13), (.load 0 136 8, 1), (.load 0 144 8, 5),
     (.load 0 40 8, 0), (.load 0 152 8, 4)]
-private def dB : List (Sym × Nat) := dCommon ++ [(.reg .X28, 14)] ++ dBetaLo
+private def dCommon : List (Sym × Nat) := (.reg .X19, 14) :: (.load 0 128 8, 3) :: dSpilled
+private def dB : List (Sym × Nat) :=
+  dSpilled ++ [(.reg .X19, 14), (.reg .X25, 3), (.reg .X28, 14)] ++ dBeta
 private def dC : List (Sym × Nat) := dB ++ [(.reg .X27, 8)]
 private def dD : List (Sym × Nat) := dCommon ++ [(.reg .X27, 8)] ++ dBeta
 private def dE : List (Sym × Nat) := (dCommon ++ dBeta) ++ ([(.reg .X27, 8)] ++ dFp)
-private def dProduct : List (Sym × Nat) := knownCarry ++ [(.reg .X26, 17), (.reg .X22, 19)] ++ knownBeta
+private def dProduct : List (Sym × Nat) := knownCarry ++ [(.reg .X29, 17), (.reg .X22, 19)] ++ knownBeta
 
 variable [Host] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
   {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW} {k : Nat}
@@ -101,7 +104,7 @@ private theorem known_finish (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (hG3 : FormsAt m3.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
     (cont : ∀ m', St m0 (knownValues SL m0 1) knownFirstSlots m' →
       FormsAt m'.dmem m0.regs.X1.toBitVec Fm →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + (if cK SL m0 = 1 then b7Offset else b4Offset))⟩) :
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + (if cK SL m0 = 1 then b10Offset else b4Offset))⟩) :
     Eventually (step1 Host.exe) R ⟨m3, Host.addrOf (k + b3Offset)⟩ := by
   have hwf3 := Bus.wf_frame h.stack (by decide : F ≤ N) hf3.fr.kept
   have hm3 := Bus.match_frame h.stack (by decide : F ≤ N) rfl hf3.fr.sp
@@ -113,10 +116,10 @@ private theorem known_finish (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   refine exec_then (b3_in_code.trans hp.1 (by simp [b3])) run_b3 hwf3 hm3 fun st4 hm4 hpc4 ↦ ?_
   have hf4 := Fr.ofBlock hf3.fr hm3 hm4 hwf3 rfl rfl rfl (ofBlock_keep (by decide))
   have hd4 : st4.data.dmem = m3.dmem := hm4.dmem_eq hwf3 rfl
-  have K : KeepRegs [.X22, .X23, .X26, .X27, .X29] m3 st4.data := KeepRegs.of_block hm4 rfl
+  have K : KeepRegs [.X19, .X22, .X26, .X27, .X29] m3 st4.data := KeepRegs.of_block hm4 rfl
   have hcarry := Holds.keep hV (by decide) (fun p hp r hr ↦ K r (by
     have hc := List.all_eq_true.mp (show dProduct.all (fun p ↦ match p.1 with
-      | .reg r => [.X22, .X23, .X26, .X27, .X29].contains r
+      | .reg r => [.X19, .X22, .X26, .X27, .X29].contains r
       | _ => true) = true by decide) p hp
     rw [hr] at hc
     cases r <;> simp <;> exact Bool.noConfusion (show false = true from hc)))
@@ -126,15 +129,15 @@ private theorem known_finish (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     rw [NativeRustcVm.ewAt_iff] at hv3
     simp only [knownRegs, List.mem_cons, List.mem_nil_iff, or_false] at hp
     rcases hp with rfl | rfl | rfl
-    · change tval (rs0 m0) st4.data (.reg .X21) = (kn SL m0 1).c0
-      exact reg_tval ((hm4.regs .X21 (.load 0 176 8) rfl).trans (frame_word (m0 := m0) (o := 176) hv3.1))
-    · change tval (rs0 m0) st4.data (.reg .X19) = (kn SL m0 1).c1
-      exact reg_tval ((hm4.regs .X19 (.load 0 184 8) rfl).trans (frame_word (m0 := m0) (o := 184) (by
+    · change tval (rs0 m0) st4.data (.reg .X23) = (kn SL m0 1).c0
+      exact reg_tval ((hm4.regs .X23 (.load 0 176 8) rfl).trans (frame_word (m0 := m0) (o := 176) hv3.1))
+    · change tval (rs0 m0) st4.data (.reg .X20) = (kn SL m0 1).c1
+      exact reg_tval ((hm4.regs .X20 (.load 0 184 8) rfl).trans (frame_word (m0 := m0) (o := 184) (by
         rw [show frameWord m0 184 = frameWord m0 176 + 8#64 from
           (NativeRustcVm.addr_add_add (base m0 F) 176 8).symm]
         exact hv3.2.1)))
-    · change tval (rs0 m0) st4.data (.reg .X20) = (kn SL m0 1).c2
-      exact reg_tval ((hm4.regs .X20 (.load 0 192 8) rfl).trans (frame_word (m0 := m0) (o := 192) (by
+    · change tval (rs0 m0) st4.data (.reg .X21) = (kn SL m0 1).c2
+      exact reg_tval ((hm4.regs .X21 (.load 0 192 8) rfl).trans (frame_word (m0 := m0) (o := 192) (by
         rw [show frameWord m0 192 = frameWord m0 176 + 16#64 from
           (NativeRustcVm.addr_add_add (base m0 F) 176 16).symm]
         exact hv3.2.2)))
@@ -148,7 +151,7 @@ private theorem known_finish (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   obtain ⟨ht, hn⟩ := pc_of_cond hpc4
   by_cases hc : cK SL m0 = 1
   · have hpc4' := ht (by rw [eval_eq_lit (hn := by decide), hx, hc]; decide)
-    rw [hp.label (j := b7Offset) label_3_at] at hpc4'
+    rw [hp.label (j := b10Offset) label_4_at] at hpc4'
     have hnext := cont st4.data hout hG4
     rw [ite_eq_left hc] at hnext
     cases st4 with | mk data pc =>
@@ -166,7 +169,7 @@ private theorem known_product (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
     (cont : ∀ m', St m0 (knownValues SL m0 1) knownFirstSlots m' →
       FormsAt m'.dmem m0.regs.X1.toBitVec Fm →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + (if cK SL m0 = 1 then b7Offset else b4Offset))⟩) :
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + (if cK SL m0 = 1 then b10Offset else b4Offset))⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b2Offset)⟩ := by
   have hwf := Bus.wf_frame h.stack (by decide : F ≤ N) hf.fr.kept
   have hm := Bus.match_frame h.stack (by decide : F ≤ N) rfl hf.fr.sp
@@ -221,13 +224,13 @@ private theorem known_product (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       Holds.reg hf.hd hb, Holds.reg hf.hd hp, ← UInt64.toBitVec_xor, UInt64.ofBitVec_toBitVec] using hw'
   have hsum : EWAt st.data.dmem (frameWord m0 224) (betaA m0 + fpv m0 0) := by
     rw [NativeRustcVm.ewAt_iff, add_c0, add_c1, add_c2]
-    exact ⟨xorWord .X20 .X24 224 37 43 (by decide) (by decide) (by decide) (by decide),
+    exact ⟨xorWord .X21 .X24 224 37 43 (by decide) (by decide) (by decide) (by decide),
       by
         rw [show frameWord m0 224 + 8#64 = frameWord m0 232 from NativeRustcVm.addr_add_add _ _ _]
-        exact xorWord .X21 .X25 232 38 44 (by decide) (by decide) (by decide) (by decide),
+        exact xorWord .X23 .X25 232 38 44 (by decide) (by decide) (by decide) (by decide),
       by
         rw [show frameWord m0 224 + 16#64 = frameWord m0 240 from NativeRustcVm.addr_add_add _ _ _]
-        exact xorWord .X19 .X28 240 39 45 (by decide) (by decide) (by decide) (by decide)⟩
+        exact xorWord .X20 .X28 240 39 45 (by decide) (by decide) (by decide) (by decide)⟩
   refine St.mulLocalFrame h hmul hst' (o := 176) (a := 200) (b := 224)
     (by decide) (by decide) (by decide) (by decide) hpc
     (hm'.regs .X0 _ rfl) (hm'.regs .X1 _ rfl) (hm'.regs .X2 _ rfl) hs' hsum
@@ -236,8 +239,8 @@ private theorem known_product (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   rw [product_eq] at hv3
   exact known_finish hp h hf3 hv3 hG3 cont
 
-private theorem selector_cut_args {sc sd se : MachineData} {β φ : BitVec 64}
-    (hd : Match (Env.ofMachine sc [(base m0 F, F), (β, 24)]) (after b1d sBeta) sd)
+private theorem selector_cut_args {sc sd se : MachineData} {φ : BitVec 64}
+    (hd : Match (Env.ofMachine sc [(base m0 F, F)]) (after b1d sF) sd)
     (he : Match (Env.ofMachine sd [(base m0 F, F), (φ, 24)]) (after b1e sFp) se)
     (p : LeanVM.Protocol.Verifier.Placement)
     (hs : (sc.regs.getXReg .X8).toNat = p.variableCount)
@@ -258,7 +261,7 @@ private theorem selector_cut_args {sc sd se : MachineData} {β φ : BitVec 64}
     rw [he.regs .X2 _ rfl]
     have d8 : sd.regs.getXReg .X8 = sc.regs.getXReg .X8 := mov_reg hd rfl
     have d10 := hd.regs .X10 (.bin .lsrv .W64 (.reg .X10) (.reg .X8)) rfl
-    have hshr := ev_shr (Env.ofMachine sc [(base m0 F, F), (β, 24)]) (.reg .X10) (.reg .X8)
+    have hshr := ev_shr (Env.ofMachine sc [(base m0 F, F)]) (.reg .X10) (.reg .X8)
     simp only [Sym.eval, SBool.eval, CmpOp.apply, Sym.low_W64, Env.ofMachine_regs,
       UInt64.toNat_toBitVec, hs, hi] at hshr
     simpa only [Sym.eval, SBool.eval, CmpOp.apply, Sym.low_W64, Env.ofMachine_regs, d8, d10] using hshr
@@ -274,8 +277,8 @@ private theorem selector_cut_args {sc sd se : MachineData} {β φ : BitVec 64}
 private theorem first_selector_call (h : Pre L rows bl Fm SL m0)
     (he : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
-    {i : Nat} (hexe : b1e.IsInfixAt Host.prog i) {sc sd : MachineData} {β : BitVec 64}
-    (hmd : Match (Env.ofMachine sc [(base m0 F, F), (β, 24)]) (after b1d sBeta) sd)
+    {i : Nat} (hexe : b1e.IsInfixAt Host.prog i) {sc sd : MachineData}
+    (hmd : Match (Env.ofMachine sc [(base m0 F, F)]) (after b1d sF) sd)
     (hf0 : 0 < SL.framework.size) (hn0 : 0 < nA m0)
     (hs : (sc.regs.getXReg .X8).toNat = (SL.framework[0]'hf0).variableCount)
     (hi : (sc.regs.getXReg .X10).toNat = (SL.framework[0]'hf0).index)
@@ -320,7 +323,7 @@ private theorem first_selector_call (h : Pre L rows bl Fm SL m0)
     · change tval _ se (.reg .X28) = (fpv m0 0).c2
       exact reg_tval ((hme'.regs .X28 (.load 1 16 8) rfl).trans hf₂)
   · have hGe := keep_forms h (frameworkWrites h.stack hme' hwfe (by decide)) hGd
-    have args := selector_cut_args (m0 := m0) (β := β) (φ := φ)
+    have args := selector_cut_args (m0 := m0) (φ := φ)
       hmd (after_eq run_b1e ▸ hme') (SL.framework[0]'hf0) hs hi hn ha hz
     refine St.eqLocalFrame h he fe (o := 200) (by decide) (SL.framework[0]'hf0) (by decide) hpce
       args.out args.count args.index args.point args.length fun m' hf' hv hc ↦ ?_
@@ -336,7 +339,7 @@ private theorem first_selector (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
     (hpos : 0 < cK SL m0) {m : MachineData}
     (hf : Fr m0 F N slots keep (outs m0) m) (hd : Holds (rsA m0) (sv m0) (DA ++ DA') m)
-    (h23 : m.regs.X23 = sv m0 18) (hG : FormsAt m.dmem m0.regs.X1.toBitVec Fm)
+    (h26 : m.regs.X26 = sv m0 18) (hG : FormsAt m.dmem m0.regs.X1.toBitVec Fm)
     {R : MachineState → Prop}
     (cont : ∀ m', St m0 (firstValues SL m0) dE m' →
       EWAt m'.dmem (frameWord m0 200) (sel SL m0 0) → FormsAt m'.dmem m0.regs.X1.toBitVec Fm →
@@ -355,7 +358,7 @@ private theorem first_selector (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   obtain ⟨hab, hexc⟩ := habc.append
   obtain ⟨hexa, hexb⟩ := hab.append
   have hwfa := wfFramework h hf.kept
-  have hma := matchFramework h.stack hf.sp h23
+  have hma := matchFramework h.stack hf.sp h26
   have d0 : Holds (fwRegions m0) V ((DA ++ DA') ++ [(.ptr 1 0, 18)]) m := by
     refine Holds.append (Holds.congrV (Holds.reg0 (rs' := fwRegions m0) hd (by decide) rfl) ?_) ?_
     · intro q hq
@@ -371,9 +374,9 @@ private theorem first_selector (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
         apply UInt64.toBitVec_inj.mp
         simp only [sv, UInt64.toBitVec_add]
         rfl)
-  let dA := (DA ++ DA') ++ [(.reg .X23, 18)]
+  let dA := (DA ++ DA') ++ [(.reg .X26, 18)]
   have ⟨hws, hwi⟩ := frameworkWords h hf hf0
-  refine St.run h.stack (A := 0) (rs := [(fwAddress m0, 48)]) (sz := [368, 48]) rfl
+  refine St.run h.stack (A := 0) (rs := [(fwAddress m0, 64)]) (sz := [368, 64]) rfl
     hexa run_b1a hf d0 hwfa hma rfl (by decide) (D' := dA) (E := []) (by decide) (by decide)
     (fun _ _ _ hp ↦ nomatch hp) fun sa hma' hpca fa ↦ ?_
   have hGa := keep_forms h (frameworkWrites h.stack hma' hwfa (by decide)) hG
@@ -389,20 +392,24 @@ private theorem first_selector (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hmb := match_ew_region h fa.fr a19
   have hb₀ := input_ew_load h fa.fr haβ le_rfl (o := 0) (by decide)
   have hb₁ := input_ew_load h fa.fr haβ le_rfl (o := 8) (by decide)
+  have hb₂ := input_ew_load h fa.fr haβ le_rfl (o := 16) (by decide)
   refine from_fall hpca ?_
   refine St.run h.stack (A := 0) (rs := [(β, 24)]) (sz := [368, 24]) rfl
     hexb run_b1b fa.fr (St.lift fa (by decide) 0 [(β, 24)]) hwfb hmb rfl (by decide)
-    (D' := dCommon ++ [(.reg .X28, 14)]) (E := dBetaLo) (by decide) (by decide)
+    (D' := dSpilled ++ [(.reg .X19, 14), (.reg .X25, 3), (.reg .X28, 14)]) (E := dBeta) (by decide) (by decide)
     ?_ fun sb hmb' hpcb fb ↦ ?_
   · intro sb hmb' q hq
-    simp only [dBetaLo, List.mem_cons, List.mem_nil_iff, or_false] at hq
-    rcases hq with rfl | rfl
-    · change tval _ sb (.reg .X20) = (betaA m0).c0
+    simp only [dBeta, dBetaLo, List.cons_append, List.nil_append, List.mem_cons, List.mem_nil_iff,
+      or_false] at hq
+    rcases hq with rfl | rfl | rfl
+    · change tval _ sb (.reg .X21) = (betaA m0).c0
       have h0 : (wordOf m0.dmem (β + BitVec.ofNat 64 0)).toBitVec = (betaA m0).c0.toBitVec := by
         rw [add_zero']; rfl
-      exact reg_tval ((hmb'.regs .X20 (.load 1 0 8) rfl).trans (hb₀.trans h0))
-    · change tval _ sb (.reg .X21) = wordOf m0.dmem (β + BitVec.ofNat 64 8)
-      exact reg_tval ((hmb'.regs .X21 (.load 1 8 8) rfl).trans hb₁)
+      exact reg_tval ((hmb'.regs .X21 (.load 1 0 8) rfl).trans (hb₀.trans h0))
+    · change tval _ sb (.reg .X23) = wordOf m0.dmem (β + BitVec.ofNat 64 8)
+      exact reg_tval ((hmb'.regs .X23 (.load 1 8 8) rfl).trans hb₁)
+    · change tval _ sb (.reg .X20) = wordOf m0.dmem (β + BitVec.ofNat 64 16)
+      exact reg_tval ((hmb'.regs .X20 (.load 1 16 8) rfl).trans hb₂)
   · have hGb := keep_forms h (frameworkWrites h.stack hmb' hwfb (by decide)) hGa
     have b8 : (sb.data.regs.getXReg .X8).toNat = p.variableCount := by rw [mov_reg hmb' rfl, a8]
     have b10 : (sb.data.regs.getXReg .X10).toNat = p.index := by rw [mov_reg hmb' rfl, a10]
@@ -435,21 +442,19 @@ private theorem first_selector (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     have c10 : (sc.data.regs.getXReg .X10).toNat = p.index := by rw [mov_reg hmc' rfl, b10]
     have cn : (sc.data.regs.getXReg .X28).toNat = (stackArg m0 48).toNat := by
       rw [Holds.reg fc.hd (show (.reg .X28, 14) ∈ dC ++ [] by decide)]; rfl
-    have hwfd := read_ew_region h fc.fr haβ le_rfl
-    have c19 : (sc.data.regs.getXReg .X19).toBitVec = β := by
-      rw [mov_reg hmc' (r' := .X19) rfl]
-      exact (hmb'.regs .X19 _ rfl).trans ((hmb.regs .X19 _ rfl).symm.trans a19)
-    have hmd := match_ew_region h fc.fr c19
-    have hb₂ := input_ew_load h fc.fr haβ le_rfl (o := 16) (by decide)
+    have hwfd := Bus.wf_frame h.stack (show F ≤ N by decide) fc.fr.kept
+    have hmd := Bus.match_frame h.stack (show F ≤ N by decide) (by decide) fc.fr.sp
     refine from_fall hpcc ?_
-    refine St.run h.stack (A := 0) (rs := [(β, 24)]) (sz := [368, 24]) rfl
-      hexd run_b1d fc.fr (St.lift fc (by decide) 0 [(β, 24)]) hwfd hmd rfl (by decide)
-      (D' := dCommon ++ [(.reg .X27, 8)] ++ dBetaLo) (E := [(.reg .X19, 39)]) (by decide) (by decide)
-      ?_ fun sd hmd' hpcd fd ↦ ?_
+    refine St.run h.stack (A := 0) (rs := []) (sz := [368]) rfl
+      hexd run_b1d fc.fr fc.hd hwfd hmd rfl (by decide)
+      (D' := dSpilled ++ [(.reg .X19, 14), (.reg .X27, 8)] ++ dBeta) (E := [(.load 0 128 8, 3)])
+      (by decide) (by decide) ?_ fun sd hmd' hpcd fd ↦ ?_
     · intro sd hmd' q hq
       simp only [List.mem_singleton] at hq; subst q
-      change tval _ sd (.reg .X19) = wordOf m0.dmem (β + BitVec.ofNat 64 16)
-      exact reg_tval ((hmd'.regs .X19 (.load 1 16 8) rfl).trans hb₂)
+      change tval (rs0 m0) sd (.load 0 128 8) = sv m0 3
+      rw [tval_write hmd' rfl rfl (by decide) (v := .reg .X25)
+        (by intro i hi; interval_cases i <;> rfl)]
+      exact Holds.reg fc.hd (show (.reg .X25, 3) ∈ dC ++ [] by decide)
     · have hGd := keep_forms h (frameworkWrites h.stack hmd' hwfd (by decide)) hGc
       have d9 : (sd.data.regs.getXReg .X9).toBitVec =
           (stackArg m0 40).toBitVec + BitVec.ofNat 64 (24 * p.variableCount) :=
@@ -459,7 +464,8 @@ private theorem first_selector (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
         (congrArg UInt64.toBitVec ((mov_reg hmd' (r := .X12) (r' := .X12) rfl).trans
           (mov_reg hmc' (r := .X12) (r' := .X12) rfl))).trans b12
       refine from_fall hpcd ?_
-      exact first_selector_call h he hexe (after_eq run_b1d ▸ hmd') hf0 hn0 c8 c10 cn d9 d12 fd hGd cont
+      exact first_selector_call h he hexe (after_eq run_b1d ▸ hmd') hf0 hn0 c8 c10 cn d9 d12
+        ⟨fd.fr, narrowDesc fd.hd (by decide)⟩ hGd cont
 
 public section
 
@@ -471,13 +477,13 @@ theorem known_first (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hpos : 0 < cK SL m0) {m : MachineData}
     (hf : Fr m0 F N slots keep (outs m0) m) (hd : Holds (rsA m0) (sv m0) (DA ++ DA') m)
-    (h23 : m.regs.X23 = sv m0 18) (hG : FormsAt m.dmem m0.regs.X1.toBitVec Fm)
+    (h26 : m.regs.X26 = sv m0 18) (hG : FormsAt m.dmem m0.regs.X1.toBitVec Fm)
     {R : MachineState → Prop}
     (cont : ∀ m', St m0 (knownValues SL m0 1) knownFirstSlots m' →
       FormsAt m'.dmem m0.regs.X1.toBitVec Fm →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + (if cK SL m0 = 1 then b7Offset else b4Offset))⟩) :
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + (if cK SL m0 = 1 then b10Offset else b4Offset))⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b1Offset)⟩ :=
-  first_selector hp h he hpos hf hd h23 hG fun _ hf' hs hG' ↦ known_product hp h hmul hf' hs hG' cont
+  first_selector hp h he hpos hf hd h26 hG fun _ hf' hs hG' ↦ known_product hp h hmul hf' hs hG' cont
 
 end
 end NativeRustcVmArm.Bus.AccumulateSide

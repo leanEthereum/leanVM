@@ -43,18 +43,19 @@ theorem slots_ge : ∀ p ∈ slots, 272 ≤ p.1 := by decide
 /-- Every body block's own stores are below the saved-register slots. Calls are
 accounted for separately through their contracts. -/
 theorem body_writes_ok :
-    ([after b0b sA, after b1a sW, after b1b sBeta, after b1c sA, after b1d sBeta,
-      after b1e sFp, after b2 sF, after b3 sF, after b4a sW, after b4b s4b, after b5 sF,
-      after b6 sF, after b7 sF, after b8 sF, after b9 sF, after b10a sW, after b10b s10b,
-      after b11 sF, after b12 sF, after b13 sF, after b14 sW, after b15 sF, after b16 sW,
-      after b17 sF, after b18 sW, after b19 sF, after b20 sF, after b21 sL, after b22 sA,
-      after b23 sP, after b24 sB, after b25 sF, after b26 sB, after b27 sT, after b28 sF,
-      after b29 sQ, after b30 sF, after b31 sF, after b32 sF, after b33 sF, after b34 sF,
-      after b35 sF].all wrOk) = true := by decide +kernel
+    ([after b0b sA, after b1a sW, after b1b sBeta, after b1c sA, after b1d sF, after b1e sFp,
+      after b2 sF, after b3 sF, after b4a sW, after b4b s4b, after b5 sF, after b6 sF, after b7a sW,
+      after b7b s7b, after b8 sF, after b9 sF, after b10 sF, after b11 sF, after b12 sW,
+      after b13 sF, after b14 sW, after b15 sF, after b16 sW, after b17 sF, after b18 sF,
+      after b19 sF, after b20 sF, after b21 sF, after b22 sL, after b23 sA, after b24 sP,
+      after b25 sB, after b26 sF, after b27 sB, after b28 sT, after b29 sF, after b30 sQ,
+      after b31 sF, after b32 sF, after b33 sF, after b34 sF, after b35 sF, after b36 sF,
+      after b40a sW, after b40b s40b, after b41 sF, after b42 sF, after b43 sW,
+      after b44 sF].all wrOk) = true := by decide +kernel
 
 /-- The success payload and the common success/rejection tag use only the 32-byte output. -/
 theorem return_writes_ok :
-    ([after b36a sA, after b36b s36b, after b36c s36c, after b37 sF, after b38 sE].all fun s ↦
+    ([after b37a sA, after b37b s37b, after b37c s37c, after b38 sF, after b39 sE].all fun s ↦
       s.mem.all fun w ↦ w.r == 1 && decide (w.off + w.n ≤ 32)) = true := by decide +kernel
 
 /-- A description's other table. -/

@@ -410,7 +410,7 @@ structure ChildSegs (bytecode : List K) (iv : Digest256) (c : Node.Child) : Type
   rG : E × List E × List E
   s4 : Fs
   runG : RunsTo (Tables.gkrPhase (busDepth layout)) s3 xsG rG s4
-  /-- The bus's rest, the tables, the public input. -/
+  /-- The bus's rest, the tables. -/
   xsT : List E
   bus : BusResult
   claims : List ColumnClaim
@@ -544,7 +544,7 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv 
   obtain ⟨bc, st6, hF, h⟩ := runId_bind_some h
   obtain ⟨bus, claims⟩ := bc
   obtain ⟨xsT, hxsT, hO6, hR6, hg6, runT⟩ :=
-    seg_runsTo (noCommit_tablesSeg _ _ _ _ _ _) (endsAny_tablesSeg _ _ _ _ _ _ _).clear hg5 hF
+    seg_runsTo (noCommit_tablesSeg _ _ _ _ _ _) (endsClear_tablesSeg (fun _ _ _ ↦ endsClear_ret _) _ _ _ _ _ _) hg5 hF
   -- the Keccak reduction
   obtain ⟨kc, st7, hG, h⟩ := runId_bind_some h
   obtain ⟨xsK, hxsK, hO7, hR7, hg7, runK⟩ :=

@@ -58,7 +58,7 @@ variable {H : VtHonest}
 theorem vtAB_rowsT_length (hr : H.rows.length = 6) : H.rowsT.length = 6 := by
   have hh : H.L.tableLogHeights.length = 6 := vt_tableHeightsOf_length hr
   have hf : H.busH.forms.length = 6 :=
-    (vt_forms3_shape H.bc H.lm hr H.weights H.beta H.point (H.xs5.take 3) (H.xs5.getD 3 0)
+    (vt_forms3_shape H.bc H.lm hr H.weights H.beta H.point (vtInput H.pi H.point) (H.xs5.take 3) (H.xs5.getD 3 0)
       (H.xs5.getD 4 0) H.bv (H.values.getD 0 0) (H.values.getD 1 0) (H.values.getD 2 0)).1
   have ht : tables.length = 6 := rfl
   simp only [VtHonest.rowsT, vtRows, List.length_zip, hh, hf, ht, length_tableWeights]
@@ -104,7 +104,7 @@ theorem vtAB_evsT_eq (h : H.Ok) (hr : H.rows.length = 6) {σ : Val} (he : vtEvs 
 /-- **The specification's table terms** in the window's form. -/
 theorem vtAB_terms (h : H.Ok) : H.terms.1 = (termsPure (powers H.ξ nTrees) H.pts.reverse
     (List.zip (vtRows (tableHeightsOf H.rows) (vtAcc2 (layoutOf H.bc H.lm H.rows) H.weights H.beta
-      H.point [H.xs5.getD 0 0, H.xs5.getD 1 0, H.xs5.getD 2 0] (H.xs5.getD 3 0) (H.xs5.getD 4 0) H.bv
+      H.point (vtInput H.pi H.point) [H.xs5.getD 0 0, H.xs5.getD 1 0, H.xs5.getD 2 0] (H.xs5.getD 3 0) (H.xs5.getD 4 0) H.bv
       (H.values.getD 0 0) (H.values.getD 1 0) (H.values.getD 2 0)).1 H.point H.pts) H.evsT) 0 []).1 := by
   simp only [VtHonest.terms, VtHonest.rowsT, VtHonest.busH, vtBus, vtAB_take3 h.hx5]
   rw [show H.L = layoutOf H.bc H.lm H.rows from rfl,

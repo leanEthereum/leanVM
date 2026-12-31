@@ -54,10 +54,10 @@ def isAtomB : Stmt → Bool
 
 theorem claims_atoms : termClaims.1.all isAtomB = true := by decide +kernel
 
-theorem getD_seg {α : Type} (A M Z : List α) (d : α) (hA : A.length = 4)
+theorem getD_seg {α : Type} (A M Z : List α) (d : α) (hA : A.length = 3)
     (hM : M.length = Tables.nCommittedCols) (j : ℕ) : (A ++ M ++ Z).getD j d =
-      if j < 4 then A.getD j d else if j < Tables.nCommittedCols + 4 then M.getD (j - 4) d
-      else Z.getD (j - (Tables.nCommittedCols + 4)) d := by
+      if j < 3 then A.getD j d else if j < Tables.nCommittedCols + 3 then M.getD (j - 3) d
+      else Z.getD (j - (Tables.nCommittedCols + 3)) d := by
   simp only [List.getD_eq_getElem?_getD]
   split_ifs with h1 h2
   · rw [List.append_assoc, List.getElem?_append_left (by omega)]
@@ -71,12 +71,10 @@ theorem getD_map_lt {α β : Type} (f : α → β) {l : List α} {j : ℕ} (d : 
 /-- The honest data of `TermPre`'s parameters: the out-of-domain chain's seed is the power of
 `lam_cl` after the kept claims. -/
 def termD (B : TermBases) (layout : Layout) (bus : BusResult)
-    (ringPoint coeffs x chis oodPoint : List E) (rm gmu gzcn glm gtau gm lamCl : E) : TermData where
+    (ringPoint coeffs x chis oodPoint : List E) (gmu gzcn gtau gm lamCl : E) : TermData where
   B := B
-  rm := rm
   gmu := gmu
   gzcn := gzcn
-  glm := glm
   gtau := gtau
   zs := bus.point
   chis := chis
@@ -90,17 +88,16 @@ def termD (B : TermBases) (layout : Layout) (bus : BusResult)
     (columnKappas layout.logMemory Tables.guestLogBytecode layout.tableLogHeights)
   OF := (stackOffsets (Tables.committedKappas
     (columnKappas layout.logMemory Tables.guestLogBytecode layout.tableLogHeights))).1
-  m := layout.logMemory
   τ := layout.tableLogHeights.getD opKeccak 0
 
 theorem termKids_getD_sel (Lin : Main.Layout) (D : TermData) (b0 : ℕ) {c : ℕ}
-    (hc : c < Tables.nCommittedCols) : (termKids Lin D b0).getD (4 + c) noKid = selKid D c := by
+    (hc : c < Tables.nCommittedCols) : (termKids Lin D b0).getD (3 + c) noKid = selKid D c := by
   rw [termKids, getD_seg _ _ _ _ rfl (by simp), ite_neg' (by omega),
-    ite_pos' (by omega), show 4 + c - 4 = c by omega,
+    ite_pos' (by omega), show 3 + c - 3 = c by omega,
     List.getD_eq_getElem _ _ (by simpa using hc), List.getElem_map, List.getElem_range]
 
 theorem termKids_getD_rsw (Lin : Main.Layout) (D : TermData) (b0 : ℕ) :
-    (termKids Lin D b0).getD (Tables.nCommittedCols + 4) noKid = fun _ => ⟨fn_idx% «ring_switch_weight», true,
+    (termKids Lin D b0).getD (Tables.nCommittedCols + 3) noKid = fun _ => ⟨fn_idx% «ring_switch_weight», true,
       [ofK (addressOfIndex D.B.zv), ofK (addressOfIndex D.B.pt1), ofK (addressOfIndex D.B.ct),
         D.gtau * slotW],
       [(D.B.zv, D.ringPoint), (D.B.pt1, (p1Of D.x).take (D.τ + 6)), (D.B.ct, D.coeffs)],
@@ -109,10 +106,10 @@ theorem termKids_getD_rsw (Lin : Main.Layout) (D : TermData) (b0 : ℕ) :
   rfl
 
 theorem termKids_getD_ood (Lin : Main.Layout) (D : TermData) (b0 : ℕ) :
-    (termKids Lin D b0).getD (Tables.nCommittedCols + 5) noKid = fun _ => ⟨fn_idx% «eq_prefix_chain», true,
-      [ofK (addressOfIndex (b0 + 105)), D.sO, ofK (addressOfIndex D.B.oz),
+    (termKids Lin D b0).getD (Tables.nCommittedCols + 4) noKid = fun _ => ⟨fn_idx% «eq_prefix_chain», true,
+      [ofK (addressOfIndex (b0 + 70)), D.sO, ofK (addressOfIndex D.B.oz),
         ofK (addressOfIndex D.B.pt1), D.gm],
-      (b0 + 105, eqPrefixW D.sO D.ood ((p1Of D.x).take D.ood.length)) :: Lin, Returns []⟩ := by
+      (b0 + 70, eqPrefixW D.sO D.ood ((p1Of D.x).take D.ood.length)) :: Lin, Returns []⟩ := by
   rw [termKids, getD_seg _ _ _ _ rfl (by simp), ite_neg' (by omega), ite_neg' (by omega)]
   rfl
 
@@ -149,10 +146,10 @@ buffers and the callees' results: what `completeAt_flatDepRBPR` asks of it. -/
 theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : BusResult}
     {claims : List ColumnClaim} {lam : E}
     {ringPoint coeffs x chis oodPoint : List E}
-    {rm gmu gzcn glm gtau lamCl inner yr target gm : E} (b0 : ℕ)
+    {gmu gzcn gtau lamCl inner yr target gm : E} (b0 : ℕ)
     (outs : List (List E × Main.Layout)) (rd : Reader)
     (P : TermPre rd layout bus claims lam ringPoint coeffs oodPoint x
-      (termArgs B rm gmu gzcn glm gtau lamCl inner yr target gm))
+      (termArgs B gmu gzcn gtau lamCl inner yr target gm))
     (hchis : ReadsAt rd (ofK (addressOfIndex B.chi)) chis) (hgz : gzcn = gen ^ chis.length)
     (hcl : chis.length ≤ 34)
     (hreg : ∀ i, TermRegion B bus.point.length chis.length (layout.tableLogHeights.getD opKeccak 0)
@@ -160,37 +157,34 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
     (hbus : bus.point.length ≤ 34)
     (hfin : (inner + stackWeight layout (openedClaims claims) ringPoint coeffs oodPoint lam x) *
       yr = target)
-    (hol : outs.length = Tables.nCommittedCols + 6)
-    (ho : OutsOk (kidsAt (termKids Lin (termD B layout bus ringPoint coeffs x chis oodPoint rm gmu
-      gzcn glm gtau gm lamCl) b0) [] outs) outs)
-    (hB : MemL rd (bufL b0 [35, 35, 35, 33]
-      (termOwn (termD B layout bus ringPoint coeffs x chis oodPoint rm gmu gzcn glm gtau gm
+    (hol : outs.length = Tables.nCommittedCols + 5)
+    (ho : OutsOk (kidsAt (termKids Lin (termD B layout bus ringPoint coeffs x chis oodPoint gmu gzcn gtau gm lamCl) b0) [] outs) outs)
+    (hB : MemL rd (bufL b0 [35, 35, 33]
+      (termOwn (termD B layout bus ringPoint coeffs x chis oodPoint gmu gzcn gtau gm
         lamCl)))) :
-    ∃ σ : Val, (fn% «check_opening_terminal»).params.map σ = termArgs B rm gmu gzcn glm gtau lamCl
+    ∃ σ : Val, (fn% «check_opening_terminal»).params.map σ = termArgs B gmu gzcn gtau lamCl
         inner yr target gm ∧
       (∀ s ∈ termPre, DispOk σ s) ∧
       Stmt.HoldsList (fun _ _ _ => True) rd σ (fn% «check_opening_terminal»).body False (fun r => r
           = []) ∧
       (termPre.filterMap Main.Stmt.allocSz).map (fun x => x.2.elim id fun s => logG (σ s)) =
-        [35, 35, 35, 33] ∧
+        [35, 35, 33] ∧
       ((termPre.filterMap Main.Stmt.allocSz).map Prod.fst).map σ =
-        (bases b0 [35, 35, 35, 33]).map (fun b => ofK (addressOfIndex b)) ∧
+        (bases b0 [35, 35, 33]).map (fun b => ofK (addressOfIndex b)) ∧
       CallsMatch σ ((termPre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ))
-        (kidsAt (termKids Lin (termD B layout bus ringPoint coeffs x chis oodPoint rm gmu gzcn glm
-          gtau gm lamCl) b0) [] outs) outs ∧
+        (kidsAt (termKids Lin (termD B layout bus ringPoint coeffs x chis oodPoint gmu gzcn gtau gm lamCl) b0) [] outs) outs ∧
       ∀ q ∈ termPre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 =
           addressOfIndex i ∧
-        (RegionL Lin i ∨ RegionL (bufL b0 [35, 35, 35, 33]
-          (termOwn (termD B layout bus ringPoint coeffs x chis oodPoint rm gmu gzcn glm gtau gm
+        (RegionL Lin i ∨ RegionL (bufL b0 [35, 35, 33]
+          (termOwn (termD B layout bus ringPoint coeffs x chis oodPoint gmu gzcn gtau gm
             lamCl))) i ∨
-          outRegion (kidsAt (termKids Lin (termD B layout bus ringPoint coeffs x chis oodPoint rm
-            gmu gzcn glm gtau gm lamCl) b0) [] outs) outs i) := by
-  set D := termD B layout bus ringPoint coeffs x chis oodPoint rm gmu gzcn glm gtau gm lamCl
+          outRegion (kidsAt (termKids Lin (termD B layout bus ringPoint coeffs x chis oodPoint gmu gzcn gtau gm lamCl) b0) [] outs) outs i) := by
+  set D := termD B layout bus ringPoint coeffs x chis oodPoint gmu gzcn gtau gm lamCl
     with hD
-  set args := termArgs B rm gmu gzcn glm gtau lamCl inner yr target gm with hargs
+  set args := termArgs B gmu gzcn gtau lamCl inner yr target gm with hargs
   -- the precondition
   simp only [TermPre, hargs, termArgs] at P
-  obtain ⟨hT, hPC, hKB, hP, hSL, hSL30, hlm1, -, hbus40, hHL, -, hglm, hgtau, hkbR, -, hlamC,
+  obtain ⟨hT, hPC, hKB, hP, hSL, hSL30, hbus40, hHL, -, hgtau, hkbR, -, hlamC,
     hrpl, hrp, hcfl, hct, hxl, hpt, hpt1, hodl, hodR, hgm⟩ := P
   have hHL6 : layout.tableLogHeights.length = 6 := hHL
   have hSL28 : layout.stackLog ≤ 32 := by omega
@@ -205,7 +199,6 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
     with hkdef
   set KC := Tables.committedKappas kappas with hKCdef
   set τ := layout.tableLogHeights.getD opKeccak 0 with hτ
-  set m := layout.logMemory with hmdef
   have hDK : D.KC = KC := by rw [hD]; dsimp only [termD]
   have hDO : D.OF = (stackOffsets KC).1 := by rw [hD]; dsimp only [termD]
   have hKClen : KC.length = Tables.nCommittedCols := Tables.committedKappas_length _ hkap
@@ -238,9 +231,6 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
     rw [← hk6, getD_take_nat hc]
   have hK4 : KC.getD 5 0 = τ + 6 := by
     rw [committedKappas_small hkap (by decide), hksmall 5 (by decide)]; rfl
-  have hmem : ∀ c < 3, KC.getD c 0 = layout.logMemory := fun c hc ↦ by
-    rw [committedKappas_small hkap (by omega), hksmall c (by omega)]
-    interval_cases c <;> rfl
   have hK4L := hK 5 (by decide)
   rw [hK4] at hK4L
   have hxl40 : x.length ≤ termPointCap := by simp only [termPointCap]; omega
@@ -253,65 +243,59 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
     fun j hj ↦ by
       rw [List.getElem?_map, List.getElem?_eq_getElem (by omega), List.getD_eq_getElem _ _ (by omega)]
       rfl
-  have hlow : ∀ j < Tables.nPooled, (claims.getD j default).point.length = claimLow layout j :=
+  have hlow : ∀ j < Tables.nClaims, (claims.getD j default).point.length = claimLow layout j :=
     fun j hj ↦ (hpts j _ (hptj j (by omega))).1 hj
   have hpz' : ∀ j < Tables.nBusClaims, claimLow layout j ≤ bus.point.length := fun j hj ↦ by
     have := congrArg List.length ((hpts j _ (hptj j (by omega))).2.1 hj)
     rw [List.length_take, hlow j (by omega)] at this
     omega
-  have hpc' : ∀ j, Tables.nBusClaims ≤ j → j < Tables.nPooled → claimLow layout j ≤ chis'.length :=
+  have hpc' : ∀ j, Tables.nBusClaims ≤ j → j < Tables.nClaims → claimLow layout j ≤ chis'.length :=
     fun j h1 h2 ↦ by
-    have := congrArg List.length ((hpts j _ (hptj j (by omega))).2.2.1 h1 h2)
+    have := congrArg List.length ((hpts j _ (hptj j (by omega))).2.2 h1 h2)
     rw [List.length_take, hlow j h2] at this
     omega
   -- the valuation
   obtain ⟨σ, hσdef⟩ : ∃ σ, σ = B1.Val.ofArgs (ev rd (termW b0 outs) args termT) := ⟨_, rfl⟩
   have hchk : chk args.length termT = _ := term_chk
-  have hgs : ∀ s ∈ termT, GoodS rd [.load (.n (val% «check_opening_terminal» "s7#0")) (.n (val% «check_opening_terminal» "pi_chain")) 0, .load (.n (val% «check_opening_terminal» "s8#1")) (.n (val% «check_opening_terminal» "pi_chain")) 1]
+  have hgs : ∀ s ∈ termT, GoodS rd []
       (termW b0 outs) σ s := by
     have h := (ev_spec rd (termW b0 outs) termT args hchk).2.2
-    rw [show args.length = 20 from rfl, term_stores, ← hσdef] at h
+    rw [show args.length = 18 from rfl, term_stores, ← hσdef] at h
     exact h
-  have ea : ∀ i, i < 20 → σ (.n i) = args.getD i 0 := fun i hi => by
+  have ea : ∀ i, i < 18 → σ (.n i) = args.getD i 0 := fun i hi => by
     rw [hσdef]; exact ev_params rd _ hchk (by simpa [hargs, termArgs] using hi)
   have e0 : σ (.n (val% «check_opening_terminal» "g_squares")) = ofK (addressOfIndex B.gsq) := ea 0 (by omega)
-  have e3 : σ (.n (val% «check_opening_terminal» "rm")) = rm := ea 3 (by omega)
-  have e6 : σ (.n (val% «check_opening_terminal» "g_log_mem")) = glm := ea 6 (by omega)
-  have e7 : σ (.n (val% «check_opening_terminal» "tau_keccak_g")) = gtau := ea 7 (by omega)
-  have e8 : σ (.n (val% «check_opening_terminal» "kappa_base")) = ofK (addressOfIndex B.kb) := ea 8 (by omega)
-  have e9 : σ (.n (val% «check_opening_terminal» "lam_cl")) = lamCl := ea 9 (by omega)
-  have e10 : σ (.n (val% «check_opening_terminal» "col_offsets")) = ofK (addressOfIndex B.off) := ea 10 (by omega)
-  have e11 : σ (.n (val% «check_opening_terminal» "z_vals")) = ofK (addressOfIndex B.zv) := ea 11 (by omega)
-  have e13 : σ (.n (val% «check_opening_terminal» "point")) = ofK (addressOfIndex B.pt) := ea 13 (by omega)
-  have e14 : σ (.n (val% «check_opening_terminal» "point1")) = ofK (addressOfIndex B.pt1) := ea 14 (by omega)
-  have e18 : σ (.n (val% «check_opening_terminal» "ood_z")) = ofK (addressOfIndex B.oz) := ea 18 (by omega)
-  have e19 : σ (.n (val% «check_opening_terminal» "gmv")) = gm := ea 19 (by omega)
-  have hS : StoresAtPi [Atom.load (.n (val% «check_opening_terminal» "s7#0")) (.n (val% «check_opening_terminal» "pi_chain")) 0, .load (.n (val% «check_opening_terminal» "s8#1")) (.n (val% «check_opening_terminal» "pi_chain")) 1] := by
-    intro a ha
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
-    rcases ha with rfl | rfl <;> exact ⟨_, _, rfl⟩
-  have gPre : ∀ s ∈ termPre, GoodS rd [.load (.n (val% «check_opening_terminal» "s7#0")) (.n (val% «check_opening_terminal» "pi_chain")) 0, .load (.n (val% «check_opening_terminal» "s8#1")) (.n (val% «check_opening_terminal» "pi_chain")) 1]
+  have e7 : σ (.n (val% «check_opening_terminal» "tau_keccak_g")) = gtau := ea 5 (by omega)
+  have e8 : σ (.n (val% «check_opening_terminal» "kappa_base")) = ofK (addressOfIndex B.kb) := ea 6 (by omega)
+  have e9 : σ (.n (val% «check_opening_terminal» "lam_cl")) = lamCl := ea 7 (by omega)
+  have e10 : σ (.n (val% «check_opening_terminal» "col_offsets")) = ofK (addressOfIndex B.off) := ea 8 (by omega)
+  have e11 : σ (.n (val% «check_opening_terminal» "z_vals")) = ofK (addressOfIndex B.zv) := ea 9 (by omega)
+  have e13 : σ (.n (val% «check_opening_terminal» "point")) = ofK (addressOfIndex B.pt) := ea 11 (by omega)
+  have e14 : σ (.n (val% «check_opening_terminal» "point1")) = ofK (addressOfIndex B.pt1) := ea 12 (by omega)
+  have e18 : σ (.n (val% «check_opening_terminal» "ood_z")) = ofK (addressOfIndex B.oz) := ea 16 (by omega)
+  have e19 : σ (.n (val% «check_opening_terminal» "gmv")) = gm := ea 17 (by omega)
+  have gPre : ∀ s ∈ termPre, GoodS rd []
       (termW b0 outs) σ s := fun s hs => hgs s (by rw [termT_split]; exact List.mem_append_left _ hs)
-  have gH : ∀ s ∈ termHeadT, GoodS rd [.load (.n (val% «check_opening_terminal» "s7#0")) (.n (val% «check_opening_terminal» "pi_chain")) 0, .load (.n (val% «check_opening_terminal» "s8#1")) (.n (val% «check_opening_terminal» "pi_chain")) 1]
+  have gH : ∀ s ∈ termHeadT, GoodS rd []
       (termW b0 outs) σ s := fun s hs => gPre s (by
     unfold termPre
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hs)))
-  have gS : ∀ s ∈ selsT, GoodS rd [.load (.n (val% «check_opening_terminal» "s7#0")) (.n (val% «check_opening_terminal» "pi_chain")) 0, .load (.n (val% «check_opening_terminal» "s8#1")) (.n (val% «check_opening_terminal» "pi_chain")) 1]
+  have gS : ∀ s ∈ selsT, GoodS rd []
       (termW b0 outs) σ s := fun s hs => gPre s (by
     unfold termPre
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hs)))
-  have gC : ∀ s ∈ termClaims.1, GoodS rd [.load (.n (val% «check_opening_terminal» "s7#0")) (.n (val% «check_opening_terminal» "pi_chain")) 0, .load (.n (val% «check_opening_terminal» "s8#1")) (.n (val% «check_opening_terminal» "pi_chain")) 1]
+  have gC : ∀ s ∈ termClaims.1, GoodS rd []
       (termW b0 outs) σ s := fun s hs => gPre s (by
     unfold termPre
     exact List.mem_append_left _ (List.mem_append_right _ hs))
-  have gT : ∀ s ∈ termTailPre, GoodS rd [.load (.n (val% «check_opening_terminal» "s7#0")) (.n (val% «check_opening_terminal» "pi_chain")) 0, .load (.n (val% «check_opening_terminal» "s8#1")) (.n (val% «check_opening_terminal» "pi_chain")) 1]
+  have gT : ∀ s ∈ termTailPre, GoodS rd []
       (termW b0 outs) σ s := fun s hs => gPre s (by
     unfold termPre
     exact List.mem_append_right _ hs)
   have e7' : σ (.n (val% «check_opening_terminal» "tau_keccak_g")) = gen ^ τ := by rw [e7, hgtau]
   -- the regions
   set R : ℕ → Prop := fun i => RegionL Lin i ∨
-    RegionL (bufL b0 [35, 35, 35, 33] (termOwn D)) i ∨
+    RegionL (bufL b0 [35, 35, 33] (termOwn D)) i ∨
     outRegion (kidsAt (termKids Lin D b0) [] outs) outs i with hR
   have aL : ∀ b k, TermRegion B bus.point.length chis'.length τ layout.stackLog (b + k) →
       AddrIn R (ofK (addressOfIndex b)) k := fun b k h
@@ -324,22 +308,14 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
     List.mem_cons_self
   have m1 : (b0 + 35, eqPrefixW (word 1 0) chis' ((p1Of x).take chis'.length)) ∈ termBufs D b0 :=
     List.mem_cons_of_mem _ List.mem_cons_self
-  have m2 : (b0 + 70, piW rm (p1Of x) m) ∈ termBufs D b0 :=
+  have m3 : (b0 + 70, eqPrefixW D.sO oodPoint ((p1Of x).take oodPoint.length)) ∈ termBufs D b0 :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
-  have m3 : (b0 + 105, eqPrefixW D.sO oodPoint ((p1Of x).take oodPoint.length)) ∈ termBufs D b0 :=
-    List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
   -- the head
-  have h14 : LoadHolds rd (σ (.n (val% «check_opening_terminal» "point1"))) 0 ((p1Of x).getD 0 0) := by
-    rw [e14]; exact readsAt_getD hpt1 (by simp [padPoint_length hxl40])
   have hkbL : ∀ i < kbLen, LoadHolds rd (σ (.n (val% «check_opening_terminal» "kappa_base"))) i ((kbWords layout).getD i 0) := fun i hi ↦ by
     rw [e8, List.getD_eq_getElem _ _ (by simp [kbWords, hHL6]; have : kbLen = 8 := rfl; omega)]
     exact hkbR i (by simp [hHL6]; have : kbLen = 8 := rfl; omega)
-  obtain ⟨hHs, hHl, e20, e21, e22, e23, e24, e25, e26, e31, e32, e34, ekb, e43⟩ :=
-    head_complete (R := R) hS gH (m := m) (rm := rm) (ps := p1Of x) (kbw := kbWords layout) hlm1
-      (by rw [e6, hglm]) e3 h14
-      (by rw [e14]; exact aL _ _ (by term_region)) (hBuf (b0 + 70, _) m2)
-      (fun k hk => rB _ ⟨_, m2, by omega, by rw [piW_length]; omega⟩) hkbL
-      (fun i hi => by rw [e8]; exact aL _ _ (by term_region))
+  obtain ⟨hHs, hHl, e20, e21, e22, e23, e24, e25, ekb, e43⟩ :=
+    head_complete (R := R) gH (kbw := kbWords layout) hkbL (fun i hi => by rw [e8]; exact aL _ _ (by term_region))
   have hkb : ∀ i < kbLen, σ (.n (kbV i)) = gen ^ kbExp layout i := fun i hi ↦ by
     rw [ekb i hi, kbWords_getD hHL hi]
   have hkapc : ∀ c < Tables.nCommittedCols,
@@ -348,8 +324,8 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
     rw [hkb _ (colT_bounds hc).1, hKCv c hc, hs, ha, pow_add]
   -- the selectors
   have hst3 : Tables.stOut B.pt B.pt1 (pt32 x) (pt132 x) (stRes outs).1 (stRes outs).2 := by
-    have := outsOk_at ho 3 (by rw [termKids_length]; omega) (by omega) (by rw [termKid3])
-    rw [termKid3] at this
+    have := outsOk_at ho 2 (by rw [termKids_length]; omega) (by omega) (by rw [termKid2])
+    rw [termKid2] at this
     exact this
   have hKC32 : ∀ c < Tables.nCommittedCols, KC.getD c 0 < 32 := fun c hc => hKB c hc
   have hsl : ∀ c, c < Tables.nCommittedCols →
@@ -358,21 +334,21 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
       σ (.n (selStart c)) = gen ^ (stackOffsets KC).1.getD c 0 ∧
       σ (.n (selKap c).2.1) = gen ^ KC.getD c 0 ∧
       σ (.n ((selKap c).2.2 + 1)) = σ (.n (val% «check_opening_terminal» "g_squares")) * gen ^ 34 ∧
-      σ (.n (selV c)) = (outs.getD (4 + c) ([], [])).1.getD 0 0 := fun c hc =>
-    sel_complete hS hc (fun s hs => gS s (List.mem_flatMap.mpr ⟨c, List.mem_range.mpr hc, hs⟩))
+      σ (.n (selV c)) = (outs.getD (3 + c) ([], [])).1.getD 0 0 := fun c hc =>
+    sel_complete hc (fun s hs => gS s (List.mem_flatMap.mpr ⟨c, List.mem_range.mpr hc, hs⟩))
       (hKC32 c hc) (by rw [e10]; exact hoff' c hc)
       (by rw [e10]; exact aL _ _ (by term_region))
       (hkapc c hc)
   have hselv : ∀ c < Tables.nCommittedCols, σ (.n (selV c)) =
       selProd ((stackOffsets KC).1.getD c 0) (KC.getD c 0) (layout.stackLog - KC.getD c 0) x := by
     intro c hc
-    have ht : (kidAt (termKids Lin D b0) [] outs (4 + c)).taken = true := by
+    have ht : (kidAt (termKids Lin D b0) [] outs (3 + c)).taken = true := by
       unfold kidAt
       rw [List.nil_append, termKids_getD_sel Lin D b0 hc]
       refine @decide_eq_true _ (Classical.propDecidable _) ?_
       rw [stRes_take, ite_pos' (by omega)]
       exact hst3
-    have := outsOk_at ho (4 + c) (by rw [termKids_length]; omega) (by omega) ht
+    have := outsOk_at ho (3 + c) (by rw [termKids_length]; omega) (by omega) ht
     unfold kidAt at this
     rw [List.nil_append, termKids_getD_sel Lin D b0 hc] at this
     obtain ⟨h1, -⟩ := this
@@ -397,7 +373,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
   have hin : ∀ j ∈ List.range Tables.nClaims, ClaimIn rd σ R (kbExp layout) j := by
     intro j hj
     have hj' : j < Tables.nClaims := List.mem_range.mp hj
-    obtain ⟨-, -, -, -, f0, f1, -, f3⟩ := claimFact_all j hj'
+    obtain ⟨-, h2, -, -, -, f0, f1, f3⟩ := claimFact_all j hj'
     unfold ClaimIn
     rw [cLow_kbExp _ hj']
     split
@@ -411,7 +387,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
       exact ⟨b0 + claimLow layout j + 0, rt_addr_mul _ _ _,
         rB _ ⟨_, m0, by omega, by rw [eqChain_length]; omega⟩⟩
     · rename_i hk
-      have hj4 : Tables.nBusClaims ≤ j ∧ j < Tables.nPooled := ⟨(f1 hk).1, (f1 hk).2.1⟩
+      have hj4 : Tables.nBusClaims ≤ j ∧ j < Tables.nClaims := ⟨(f1 hk).1, hj'⟩
       have hle := hpc' j hj4.1 hj4.2
       refine ⟨⟨_, by
         rw [e22, loadHolds_mul_gen_pow, Nat.add_zero]
@@ -420,7 +396,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
       exact ⟨b0 + 35 + claimLow layout j + 0, rt_addr_mul _ _ _,
         rB _ ⟨_, m1, by omega, by rw [eqChain_length]; omega⟩⟩
     · rename_i hk
-      have hj4 : Tables.nBusClaims ≤ j ∧ j < Tables.nPooled := ⟨(f3 hk).1, (f3 hk).2.1⟩
+      have hj4 : Tables.nBusClaims ≤ j ∧ j < Tables.nClaims := ⟨(f3 hk).1, hj'⟩
       have hle := hpc' j hj4.1 hj4.2
       refine ⟨⟨_, by
         rw [e22, loadHolds_mul_gen_pow, Nat.add_zero]
@@ -429,14 +405,15 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
       exact ⟨b0 + 35 + claimLow layout j + 0, rt_addr_mul _ _ _,
         rB _ ⟨_, m1, by omega, by rw [eqChain_length]; omega⟩⟩
     · exact True.intro
-  obtain ⟨hCs, hCl⟩ := claimsT_complete (C := TrivC) hS hkb hslot (List.range Tables.nClaims)
-    claimsStart 15 9 (by decide) (by decide) (by decide) (fun j hj => List.mem_range.mp hj) hin gC
+  obtain ⟨hCs, hCl⟩ := claimsT_complete (C := TrivC) hkb hslot (List.range Tables.nClaims)
+    claimsStart (val% «check_opening_terminal» "inner_total") (val% «check_opening_terminal» "lam_cl") (by decide) (by decide) (by decide) (fun j hj => List.mem_range.mp hj) hin
+    (fun j hj => termKind_ne_two (List.mem_range.mp hj)) gC
   -- the tail
-  have hchD : LoadHolds rd (ofK (addressOfIndex (b0 + 105))) layout.stackLog
+  have hchD : LoadHolds rd (ofK (addressOfIndex (b0 + 70))) layout.stackLog
       ((eqPrefixW D.sO oodPoint ((p1Of x).take oodPoint.length)).getD layout.stackLog 0) :=
     readsAt_getD (hBuf _ m3) (by rw [eqChain_length]; omega)
   obtain ⟨hTs, hTl, eSw1, eRs, eOod, eV', eFin⟩ :=
-    tail_complete (R := R) hS rfl rfl gT e7' (by rw [e19, hgm]) hchD
+    tail_complete (R := R) rfl rfl gT e7' (by rw [e19, hgm]) hchD
       (rB _ ⟨_, m3, by omega, by rw [eqChain_length]; omega⟩)
   simp only [Nat.reduceAdd, qkCol] at eSw1 eRs eOod eV' eFin hTs
   -- the claims' sum
@@ -449,17 +426,12 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
   rw [termClaims, List.range_eq_range'] at hclH
   have h9 : σ (.n (val% «check_opening_terminal» "lam_cl")) = lam := by rw [e9, hlamC]
   obtain ⟨hsum, hlamO, -⟩ := claimsT_sound (C := TrivC) hkb (rk := poolRank) h9 Tables.nClaims 0
-    claimsStart 15 9 (fun j hj ↦ poolRank_succ (by omega)) (by rw [h9]; simp [poolRank]) hclH
-  rw [show (claimsT (List.range' 0 Tables.nClaims) claimsStart 15 9).2 = termClaims.2 by
+    claimsStart (val% «check_opening_terminal» "inner_total") (val% «check_opening_terminal» "lam_cl") (fun j hj ↦ poolRank_succ (by omega))
+    (fun j hj ↦ termKind_ne_two (by omega)) (by rw [h9]; simp [poolRank]) hclH
+  rw [show (claimsT (List.range' 0 Tables.nClaims) claimsStart (val% «check_opening_terminal» "inner_total") (val% «check_opening_terminal» "lam_cl")).2 = termClaims.2 by
     rw [termClaims, List.range_eq_range'], termClaims_end] at hsum hlamO
   simp only [zero_add] at hsum hlamO
   -- the context of the claims' terms
-  have hmem0 : (layout.placement memory0).variableCount = layout.logMemory := by
-    have := placement_committed hkap hP (cc := 0) (by decide)
-    rw [committedCols_getD (by decide)] at this
-    rw [show memory0 = 0 from rfl, show colOfCommitted 0 = 0 from rfl] at *
-    rw [this, hmem 0 (by decide)]
-  have hmx : m ≤ x.length := by have := hK 0 (by decide); rw [hmem 0 (by decide)] at this; omega
   have hzc : ∀ n ≤ bus.point.length, n ≤ layout.stackLog →
       valOf rd (σ (.n (val% «check_opening_terminal» "zeta_eq_chain"))) n = eqEval (bus.point.take n) (x.take n) := fun n h1 h2 => by
     rw [e20, valOf_eq (readsAt_getD (hBuf _ m0) (by rw [eqChain_length]; omega)),
@@ -476,29 +448,20 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
     rw [e25, e14, e7', valOf_eq ((loadHolds_mul_gen_pow _ _ _ _ _).mpr
       (readsAt_getD hpt1 (k := τ + k) (by simp [padPoint_length hxl40]; omega)))]
     exact x1_getD hxl40 (by simp only [termPointCap]; omega)
-  have h34 : σ (.n (val% «check_opening_terminal» "pi_eq")) = eqEval (rm :: List.replicate (m - 1) 0) (x.take m) := by
-    rw [e34, piW_getD le_rfl, ite_neg' (by omega)]
-    show (rm + ((padPoint x).map (1 + ·)).getD 0 0) *
-      ∏ i ∈ Ico 1 m, ((padPoint x).map (1 + ·)).getD i 0 = _
-    rw [x1_getD hxl40 (by decide), ← piChain_eq hlm1 hmx]
-    refine congrArg (_ * ·) (prod_congr rfl fun i hi ↦ ?_)
-    rw [x1_getD hxl40 (by have := (mem_Ico.mp hi).2; simp only [termPointCap]; omega)]
-  have T : ClaimsCtx rd σ layout kappas claims bus.point chis' x rm :=
+  have T : ClaimsCtx rd σ layout kappas claims bus.point chis' x :=
     { hkap := hkap, hKC := hKC, hP := hP, hx := hxl, hL := hSL28, hK := hK,
       hq := stackOffsets_dvd KC 5, hK4 := hK4,
-      hlane := fun g h1 h2 ↦ kappas_keccak hHL (by omega) (by omega), hmem := hmem,
-      hlm := hlm1, hmem0 := hmem0, hcols := hcols, hzs := hbus40, hchis := hchL,
+      hlane := fun g h1 h2 ↦ kappas_keccak hHL (by omega) (by omega), hcols := hcols, hzs := hbus40, hchis := hchL,
       hpz := fun j hj ↦ (hpts j _ (hptj j (by omega))).2.1 hj,
-      hpc := fun j h1 h2 ↦ (hpts j _ (hptj j (by omega))).2.2.1 h1 h2,
-      hpp := fun j h1 h2 ↦ (hpts j _ (hptj j h2)).2.2.2 h1,
-      hlen := hlow, hsel := hselv, hzc := hzc, hrc := hrc, hs1 := hs1, hs0 := hs0, hpi := h34 }
+      hpc := fun j h1 h2 ↦ (hpts j _ (hptj j (by omega))).2.2 h1 h2,
+      hlen := hlow, hsel := hselv, hzc := hzc, hrc := hrc, hs1 := hs1, hs0 := hs0 }
   -- the terminal check
   have hq4 := placement_committed hkap hP (cc := 5) (by decide)
   rw [committedCols_getD (by decide), show colOfCommitted 5 = 5 from rfl] at hq4
   have hret : σ (.n (val% «check_opening_terminal» "s23#0")) = ringWeight ringPoint (x.take (τ + 6)) coeffs := by
-    have ht : (kidAt (termKids Lin D b0) [] outs (Tables.nCommittedCols + 4)).taken = true := by
+    have ht : (kidAt (termKids Lin D b0) [] outs (Tables.nCommittedCols + 3)).taken = true := by
       unfold kidAt; rw [List.nil_append, termKids_getD_rsw]
-    have := outsOk_at ho (Tables.nCommittedCols + 4) (by rw [termKids_length]; omega) (by omega) ht
+    have := outsOk_at ho (Tables.nCommittedCols + 3) (by rw [termKids_length]; omega) (by omega) ht
     unfold kidAt at this
     rw [List.nil_append, termKids_getD_rsw] at this
     obtain ⟨h1, -⟩ := this
@@ -513,9 +476,9 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
     show lamCl ^ (1 + poolRank Tables.nClaims) * _ = _
     rw [hlamC]
   have hTall := hTs (by
-    have e15 : σ (.n (val% «check_opening_terminal» "inner_total")) = inner := ea 15 (by omega)
-    have e16 : σ (.n (val% «check_opening_terminal» "yr_at_tail")) = yr := ea 16 (by omega)
-    have e17 : σ (.n (val% «check_opening_terminal» "sumcheck_target")) = target := ea 17 (by omega)
+    have e15 : σ (.n (val% «check_opening_terminal» "inner_total")) = inner := ea 13 (by omega)
+    have e16 : σ (.n (val% «check_opening_terminal» "yr_at_tail")) = yr := ea 14 (by omega)
+    have e17 : σ (.n (val% «check_opening_terminal» "sumcheck_target")) = target := ea 15 (by omega)
     rw [e17, ← hfin, ← e15, ← e16, stackWeight_eq layout ringPoint coeffs oodPoint lam x hcols,
       eFin, hsum, hret, eV', hV']
     rw [sum_congr rfl fun j hj ↦ claimTerm_eq T (mem_range.mp hj),
@@ -549,39 +512,34 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
     exact Fwd.holdsList_straight termPre [] False _ hall rfl
   · rw [term_allocs]; rfl
   · rw [term_allocs]
-    simp [bases, e20, e22, e26, eOod, Nat.add_assoc]
+    simp [bases, e20, e22, eOod, Nat.add_assoc]
   · rw [term_callSF σ]
     refine callsMatch_kidsAt _ _ _ _ (by simp [termKids_length])
       (by rw [termKids_length, hol]) fun j hj => ?_
-    have hj' : j < Tables.nCommittedCols + 6 := by simp at hj; omega
+    have hj' : j < Tables.nCommittedCols + 5 := by simp at hj; omega
     rw [getD_map_lt (Main.mkCall σ) (none, 0, [], []) noCall (by simpa using hj),
       getD_seg _ _ _ _ rfl (by simp)]
     have hOK := fun (ht : (kidAt (termKids Lin D b0) [] outs j).taken = true) =>
       outsOk_at ho j (by rw [termKids_length]; omega) (by omega) ht
     unfold kidAt at hOK ⊢
     rw [List.nil_append] at hOK ⊢
-    split_ifs with h4 hT
+    split_ifs with h3 hT
     · interval_cases j
       · refine ⟨rfl, rfl, fun ht => ⟨?_, (hOK ht).1.symm⟩⟩
         show [σ (.n (val% «check_opening_terminal» "zeta_eq_chain")), σ (.n (val% «check_opening_terminal» "s1#0")), σ (.n (val% «check_opening_terminal» "zeta")), σ (.n (val% «check_opening_terminal» "point1")), σ (.n (val% «check_opening_terminal» "g_bus_mu"))] = _
-        rw [e20, e21, ea 1 (by omega), e14, ea 4 (by omega)]; rfl
+        rw [e20, e21, ea 1 (by omega), e14, ea 3 (by omega)]; rfl
       · refine ⟨rfl, rfl, fun ht => ⟨?_, (hOK ht).1.symm⟩⟩
         show [σ (.n (val% «check_opening_terminal» "chi_eq_chain")), σ (.n (val% «check_opening_terminal» "s3#0")), σ (.n (val% «check_opening_terminal» "chi")), σ (.n (val% «check_opening_terminal» "point1")), σ (.n (val% «check_opening_terminal» "g_zc_n"))] = _
-        rw [e22, e23, ea 2 (by omega), e14, ea 5 (by omega)]; rfl
-      · refine ⟨rfl, ?_, fun ht => ⟨?_, (hOK ht).1.symm⟩⟩
-        · show decide (σ (.n (val% «check_opening_terminal» "s9#1")) ≠ 0) = decide (word 2 0 + glm ≠ 0)
-          rw [e31, hglm]
-        · show [σ (.n (val% «check_opening_terminal» "s9#2")), σ (.n (val% «check_opening_terminal» "g_log_mem")), σ (.n (val% «check_opening_terminal» "pi_chain")), σ (.n (val% «check_opening_terminal» "point1"))] = _
-          rw [e32, e6, e26, e14]; rfl
+        rw [e22, e23, ea 2 (by omega), e14, ea 4 (by omega)]; rfl
       · refine ⟨rfl, rfl, fun _ => ⟨?_, ?_⟩⟩
         · show [σ (.n (val% «check_opening_terminal» "point")), σ (.n (val% «check_opening_terminal» "point1"))] = _
           rw [e13, e14]; rfl
         · obtain ⟨ese, h1, -⟩ := hst3
           show [σ (.n (val% «check_opening_terminal» "sel_eq"))] = (stRes outs).1
           rw [e43, h1]; rfl
-    · obtain ⟨c, rfl⟩ : ∃ c, j = 4 + c := ⟨j - 4, by omega⟩
+    · obtain ⟨c, rfl⟩ : ∃ c, j = 3 + c := ⟨j - 3, by omega⟩
       have hc : c < Tables.nCommittedCols := by omega
-      rw [show 4 + c - 4 = c by omega, List.getD_eq_getElem _ _ (by simpa using hc), List.getElem_map,
+      rw [show 3 + c - 3 = c by omega, List.getD_eq_getElem _ _ (by simpa using hc), List.getElem_map,
         List.getElem_range]
       rw [termKids_getD_sel Lin D b0 hc] at hOK ⊢
       obtain ⟨-, -, -, e36, e37, e38, esel⟩ := hsl c hc
@@ -597,24 +555,24 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
         rw [stRes_take, ite_pos' (by omega)]
         exact hst3
       · show [σ (.n (selStart c)), σ (.n (val% «check_opening_terminal» "sel_eq")), σ (.n ((selKap c).2.2 + 1))] =
-          [gen ^ (stackOffsets KC).1.getD c 0, (stRes (outs.take (4 + c))).1.getD 0 0,
+          [gen ^ (stackOffsets KC).1.getD c 0, (stRes (outs.take (3 + c))).1.getD 0 0,
             ofK (addressOfIndex (B.gsq + 34))]
         rw [stRes_take, ite_pos' (by omega), e36, e43, e38, e0, ofK_addr_mul_gen_pow]
       · show [σ (.n (selV c))] = _
         rw [esel, (hOK ht).1, List.getD_cons_zero]
-    · have : j = Tables.nCommittedCols + 4 ∨ j = Tables.nCommittedCols + 5 := by omega
+    · have : j = Tables.nCommittedCols + 3 ∨ j = Tables.nCommittedCols + 4 := by omega
       rcases this with rfl | rfl
       · rw [termKids_getD_rsw] at hOK ⊢
         refine ⟨rfl, rfl, fun ht => ⟨?_, ?_⟩⟩
         · show [σ (.n (val% «check_opening_terminal» "z_vals")), σ (.n (val% «check_opening_terminal» "point1")), σ (.n (val% «check_opening_terminal» "c_table")), σ (.n (val% «check_opening_terminal» "s23#2"))] =
             [ofK (addressOfIndex B.zv), ofK (addressOfIndex B.pt1), ofK (addressOfIndex B.ct), gtau * slotW]
-          rw [e11, e14, ea 12 (by omega), eSw1, hgtau]; rfl
+          rw [e11, e14, ea 10 (by omega), eSw1, hgtau]; rfl
         · show [σ (.n (val% «check_opening_terminal» "s23#0"))] = _
           rw [eRs, (hOK ht).1]; rfl
       · rw [termKids_getD_ood] at hOK ⊢
         refine ⟨rfl, rfl, fun ht => ⟨?_, (hOK ht).1.symm⟩⟩
         show [σ (.n (val% «check_opening_terminal» "ood_chain")), σ (.n (val% «check_opening_terminal» "lam_out")), σ (.n (val% «check_opening_terminal» "ood_z")), σ (.n (val% «check_opening_terminal» "point1")), σ (.n (val% «check_opening_terminal» "gmv"))] =
-          [ofK (addressOfIndex (b0 + 105)), lamCl ^ (1 + poolRank Tables.nClaims),
+          [ofK (addressOfIndex (b0 + 70)), lamCl ^ (1 + poolRank Tables.nClaims),
             ofK (addressOfIndex B.oz), ofK (addressOfIndex B.pt1), gm]
         rw [eOod, hlamO, e18, e14, e19, hlamC]
   · intro q hq

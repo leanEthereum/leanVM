@@ -387,9 +387,9 @@ guest_fn paddingWeight (tau : Nat) (rows zeta : Word) : Ex × Ex × Ex := do
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-/-- Settle the bus against the six tables, in four steps: certify each side's leaf-cube tiling, decompose the sides' GKR leaf values over it, run the ONE table sumcheck they all reduce to, and bind the public input. Pooled claims land in claim_pool, the reduced point in `chi`; the batch's round count g^n, the bytecode value at (zeta, a), a the fingerprint's slot point (verify_sub's bc_point; fp_w is its eq table), the deferred claim, and the PI point come back.
+/-- Settle the bus against the six tables, in three steps: certify each side's leaf-cube tiling, decompose the sides' GKR leaf values over it, and run the ONE table sumcheck they all reduce to. Pooled claims land in claim_pool, the reduced point in `chi`; the batch's round count g^n, the bytecode value at (zeta, a), a the fingerprint's slot point (verify_sub's bc_point; fp_w is its eq table), the deferred claim, and the Keccak claims' challenge come back.
 
-Takes the sponge `sp0` and the stream cursor, the public input `pi0`, `pi1`, the bus GKR's point `zeta` and g^depth (`gBusMu`), the tables' dimensions and heights, the exponent tables (`gSquares`), the fingerprint weights `fpW` and `beta`, the Index MLE's factors `idxcTab` and the GKR's leaf values; returns the sponge, the cursor, g^n, the bytecode value, the PI point and where the column evaluations are in the stream.
+Takes the sponge `sp0` and the stream cursor, the public input `pi0`, `pi1`, the bus GKR's point `zeta` and g^depth (`gBusMu`), the tables' dimensions and heights, the exponent tables (`gSquares`), the fingerprint weights `fpW` and `beta`, the Index MLE's factors `idxcTab` and the GKR's leaf values; returns the sponge, the cursor, g^n, the bytecode value, the challenge r_word of `keccak_claims`, which the permutation taking the last column evaluations draws, and where the column evaluations are in the stream.
 
 Bus-leaf packing offsets, for the selector certification. Each side's blocks tile its leaf cube, block b at offset_b, and offsets accumulate as g^offset = Π_{earlier} g^(2^κ). The hinted order is certified to be the native one, as certify_placement does for the columns: descending κ, then ascending block index, the guest's per-side block order being the native verifier's (framework blocks, then each table's in table order). The decompose below pins each block's selector bits against this offset, forcing κ-alignment. Pull's blocks mirror push's and share zeta, so only push and count need offsets (pull's slots go unread).
 -/
@@ -487,6 +487,14 @@ guest_fn verifyTables (sp0 : Word) (cursor : Shifted) (pi0 pi1 zeta gBusMu dimsG
   let coordVals ← B.stackBuf N_COORDS
   let selectorSums ← B.stackBuf N_GKR_SIDES  -- per side, its blocks' eq_hi summed
   let publicEqs ← B.stackBuf N_GKR_SIDES  -- per side, the eq_hi of its blocks with public slots
+  -- The public-input block reads in_0 at leaf 0 and in_1 at leaf 1, so its limb k is (1 + z) in_0.c_k + z in_1.c_k at z = zeta[0]. split_limbs binds each word's two limbs, and the public words' top limbs are zero, as is the top limb's line.
+  let (lo0, hi0) ← splitLimbs pi0
+  let (lo1, hi1) ← splitLimbs pi1
+  let z ← val zeta[GEN ^ 0]
+  let piLine ← B.stackBuf 3
+  piLine[0] := lo0 + z * (lo0 + lo1)
+  piLine[1] := hi0 + z * (hi0 + hi1)
+  piLine[2] := 0
   for s_k in [0:N_GKR_SIDES] do
     let mut selectorSum : FW := 0
     let mut publicEq : FW := 0
@@ -522,7 +530,7 @@ guest_fn verifyTables (sp0 : Word) (cursor : Shifted) (pi0 pi1 zeta gBusMu dimsG
           pure eqHi
       selectorSum ← fold (selectorSum + eqHi)
       blockEqHi[b_k] := eqHi
-      -- A TABLE's block streams no value here: the table sumcheck settles its fingerprint from that table's column evaluations. Only the framework blocks (boundary, memory, bytecode) still decompose.
+      -- A TABLE's block streams no value here: the table sumcheck settles its fingerprint from that table's column evaluations. Only the framework blocks (boundary, public input, memory, bytecode) still decompose.
       if arrInt BLOCK_TABLE b_k = NO_TABLE then
         let mut blockHasPublic := false
         for i in [0:arrInt BLOCK_COORD_COUNT b_k] do
@@ -560,6 +568,8 @@ guest_fn verifyTables (sp0 : Word) (cursor : Shifted) (pi0 pi1 zeta gBusMu dimsG
             -- The public slots carry no value of their own here: their weighted sum IS bc_value, added once per block below (push and pull share zeta, so both get the same one).
             coordVals[ci] := 0
             blockHasPublic := true
+          if kind = COORD_KIND_PUBLIC_INPUT then
+            coordVals[ci] := piLine[arrInt COORD_CONST ci]
         if blockHasPublic then
           publicEq ← fold (publicEq + eqHi)
     selectorSums[s_k] := selectorSum
@@ -616,7 +626,6 @@ guest_fn verifyTables (sp0 : Word) (cursor : Shifted) (pi0 pi1 zeta gBusMu dimsG
         pushPadding ← val paddingSum
     acc ← fold (acc + (1 + selectorSums[s_k]))
     busTableTotal[s_k] := acc + gkrLeaves[GEN ^ s_k]
-  let mut claimIdx := N_BUS_CLAIMS  -- the table and public-input claims follow the deduped bus claims
   -- ---- ONE table sumcheck for all six tables ---- Mirrors crates/verifier's table_sumcheck. zc_xi ONCE, a power per tree; one shared point zeta (the bus GKR's); n = max_t tau_t rounds. Rounds bind the HIGHEST variable first, so a 2^tau table sits out the first n - tau and joins carrying the challenges it sat out, weighing cprod[n - tau] * peq[tau] where peq[tau] = eq(zeta[..tau], chi[..tau]); the zc_xi-powers are inside table_eval.
   --
   -- g^n is hinted, then pinned exactly: the range-checked division slacks force it to dominate every certified tau and the product identity forces it to BE one.
@@ -684,7 +693,6 @@ guest_fn verifyTables (sp0 : Word) (cursor : Shifted) (pi0 pi1 zeta gBusMu dimsG
       let (e, next) ← fsNext rate (pos % 4) cursor
       cursor := next
       colEvals[pos - colBase] := e
-      claimIdx := claimIdx + 1
     let mut tableEval : FW := 0
     -- The table's bus coordinates, evaluated at the SAME column evaluations, each the sum of its terms over this table's column evaluations (a product term, an address or an arithmetic result, is degree 2, which the batch's round polynomial already allows); a pull coordinate as its difference from its push twin's, where the two differ. This is what replaces opening those columns at ζ.
     for b_k in [0:N_BLOCKS] do
@@ -735,14 +743,8 @@ guest_fn verifyTables (sp0 : Word) (cursor : Shifted) (pi0 pi1 zeta gBusMu dimsG
       tableEval ← fold (tableEval + Ex.v zcXiPows[sd] * form)
     airAcc ← fold (airAcc + zcCprod[GEN ^ 0 * (gZcN / tauG)] * zcPeq[tauG] * tableEval)  -- cprod[n - tau] * peq[tau]
   assert airAcc == claim
-  -- ---- public-input binding claim: one per MEM limb, read off no stream ---- The VM's bind_pi_claim claims each committed MEM limb at [rm, 0..] equals that limb's line through the public words, lo_0 + rm*(lo_0 + lo_1) and so on, which the statement alone determines. split_limbs binds each word's two limbs, and the public words' top limbs are zero, as is the top limb's line (doc sec:e2e-pi).
-  let (finalSp, rm) ← squeeze sp rate ((N_COL_EVALS + 3) % 4 + 1)
-  let (lo0, hi0) ← splitLimbs pi0
-  let (lo1, hi1) ← splitLimbs pi1
-  claimPool[GEN ^ claimIdx] := lo0 + rm * (lo0 + lo1)
-  claimPool[GEN ^ (claimIdx + 1)] := hi0 + rm * (hi0 + hi1)
-  claimPool[GEN ^ (claimIdx + 2)] := 0
-  return (Ex.act (Sponge.ptrVal (.state finalSp)), cursor, gZcN, bcValue, rm, colEvalWords)
+  let (finalSp, rWord) ← squeeze sp rate ((N_COL_EVALS + 3) % 4 + 1)
+  return (Ex.act (Sponge.ptrVal (.state finalSp)), cursor, gZcN, bcValue, rWord, colEvalWords)
 
 /-- Extend every t-bit prefix p of r by bit t of r, to p and p + 2^t: c0[p], c1[p] weigh the carry 0 and 1 into bit t, and e_t, u_t, v_t are bit t's weights for (x, y) equal, (1, 0) and (0, 1). The zero prefix never carries. Writes the extended weights into the frame runs n0, n1. -/
 inline_fn carryStep (c0 c1 n0 n1 : List V) (eT uT vT : Word) (t : Nat) : Unit := do
@@ -1088,10 +1090,8 @@ guest_fn keccakPlainRounds (n : Nat) (sp0 : Word) (cursor : Shifted) (value poin
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-/-- The KECCAK table's claims at its point on its output words and its input words (verifier keccak_claims), batched by the powers of one fresh challenge r_word into a claim on the output words, word w weighing r_word^w, and one on the input words, word v weighing r_word^(KECCAK_OUT_WORDS + v): what the Keccak reduction takes. `words` are the table's column evaluations from its output words on, the output words then the input words. Writes each word's weight into `weights`, in the same order, and returns the sponge and what the input words and the output words sum to under them. -/
-guest_fn keccakClaims (sp0 words weights : Word) : Ex × Ex × Ex := do
-  let noRate ← B.stackBuf 8
-  let (sp, rWord) ← squeeze (Sponge.ptr sp0) noRate 0
+/-- The KECCAK table's claims at its point on its output words and its input words (verifier keccak_claims), batched by the powers of one fresh challenge r_word, which `verify_tables` draws, into a claim on the output words, word w weighing r_word^w, and one on the input words, word v weighing r_word^(KECCAK_OUT_WORDS + v): what the Keccak reduction takes. `words` are the table's column evaluations from its output words on, the output words then the input words. Writes each word's weight into `weights`, in the same order, and returns what the input words and the output words sum to under them. -/
+guest_fn keccakClaims (rWord words weights : Word) : Ex × Ex := do
   let mut outValue : FW := 0
   let mut inValue : FW := 0
   let mut power : FW := 1
@@ -1103,7 +1103,7 @@ guest_fn keccakClaims (sp0 words weights : Word) : Ex × Ex × Ex := do
       inValue ← fold (inValue + power * words[GEN ^ w])
     if w + 1 ≠ KECCAK_OUT_WORDS + KECCAK_IN_WORDS then
       power ← fold (power * rWord)
-  return (Ex.act (Sponge.ptrVal (.state sp)), (inValue : Ex), (outValue : Ex))
+  return ((inValue : Ex), (outValue : Ex))
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
@@ -1430,8 +1430,8 @@ guest_fn selectorTables (point point1 : Word) : Word := do
 set_option maxHeartbeats 4000000 in
 /-- Evaluate each transparent weight at the complete point in witness order. A claim is its low point followed by the certified column's selector bits; a q_keccak lane puts its slot's bits between the two. point1 = 1 + point holds each coordinate's eq factor against a zero bit.
 
-Takes the exponent tables `gSquares`, the points `zeta` (GKR), `chi` (table sumcheck) and `oodZ` (OOD sample), the public-input value `rm`, the certified sizes g^mu, g^n, g^log_mem, g^tau_keccak, `kappaBase`, the batching challenge `lamCl`, the columns' g^offsets, the Keccak openings' points `zVals` and the ring-switch table `cTable`, `open_stacked`'s results (the complete point, 1 + it, the inner sum, the tail weight and the sumcheck target) and g^m; returns nothing, the run failing unless the batched weights times the tail weight equal the sumcheck target. -/
-guest_fn checkOpeningTerminal (gSquares zeta chi rm gBusMu gZcN gLogMem tauKeccakG kappaBase lamCl colOffsets
+Takes the exponent tables `gSquares`, the points `zeta` (GKR), `chi` (table sumcheck) and `oodZ` (OOD sample), the certified sizes g^mu, g^n, g^tau_keccak, `kappaBase`, the batching challenge `lamCl`, the columns' g^offsets, the Keccak openings' points `zVals` and the ring-switch table `cTable`, `open_stacked`'s results (the complete point, 1 + it, the inner sum, the tail weight and the sumcheck target) and g^m; returns nothing, the run failing unless the batched weights times the tail weight equal the sumcheck target. -/
+guest_fn checkOpeningTerminal (gSquares zeta chi gBusMu gZcN tauKeccakG kappaBase lamCl colOffsets
     zVals cTable point point1 innerTotal yrAtTail sumcheckTarget oodZ gmv : Word) : Unit := do
   let zetaEqChain ← B.heapBuf (SIZE_BITS + 1)
   eqPrefixChain.call zetaEqChain 1 zeta point1 gBusMu
@@ -1439,13 +1439,6 @@ guest_fn checkOpeningTerminal (gSquares zeta chi rm gBusMu gZcN gLogMem tauKecca
   eqPrefixChain.call chiEqChain 1 chi point1 gZcN
   let slotPoint ← val (point * tauKeccakG)
   let slotPoint1 ← val (point1 * tauKeccakG)
-  let piChain ← B.heapBuf (SIZE_BITS + 1)
-  piChain[GEN ^ 0] := 1
-  piChain[GEN ^ 1] := rm + point1[GEN ^ 0]
-  for xk in mul_range GEN gLogMem carrying piChain, point1 do
-    let prefixEq ← val (piChain[xk] * point1[xk])
-    piChain[GEN * xk] := prefixEq
-  let piEq ← val piChain[gLogMem]
   -- Every low dimension here is a certified log at a baked kappa source, as certify_placement derives the columns'.
   let kb ← B.stackBuf (N_TABLES + 2)
   for i in [0:N_TABLES + 2] do
@@ -1468,8 +1461,7 @@ guest_fn checkOpeningTerminal (gSquares zeta chi rm gBusMu gZcN gLogMem tauKecca
       let col := arrInt CLAIM_COMMITTED_COL j
       let cplenG ← val (Ex.v kb[arrInt CLAIM_KAPPA_SRC j] * GEN ^ (arrInt CLAIM_KAPPA_ADJ j))
       let lowEq ←
-        if buf = POINT_BUF_PI then pure piEq
-        else if buf = POINT_BUF_ZETA then val zetaEqChain[cplenG]
+        if buf = POINT_BUF_ZETA then val zetaEqChain[cplenG]
         else if buf = POINT_BUF_RHO then val chiEqChain[cplenG]
         else do
           -- POINT_BUF_QKECCAK_RHO, the slot's bits between the low point and the selector bits. Top bit first, so claims sharing high slot bits share partial products.
@@ -1604,12 +1596,12 @@ guest_fn verifySub (pi0 pi1 iv0 iv1 gSquares deferOut : Word) : Unit := do
   -- ---- ONE GKR grand product: every tree batched ----
   let (fs0, next, gkrLeaves) ← verifyBusGkr.call (Ex.act (Sponge.ptrVal (.state betaSp))) cursor gBusMu zeta stream
   cursor := Shifted.of next
-  -- ---- the bus leaves, the table sumcheck, and the public-input claim ----
+  -- ---- the bus leaves and the table sumcheck ----
   let chi ← B.heapBuf SIZE_BITS  -- chi[i] = the challenge that bound variable i
   let idxTab ← B.heapBuf SIZE_BITS  -- INDEX_MLE_FACTORS[t] = 1 + g^(2^t)
   for t in [0:SIZE_BITS] do
     idxTab[GEN ^ t] := arrWord INDEX_MLE_FACTORS t
-  let (fs0, next, gZcN, bcValue, rm, colEvalWords) ← verifyTables.call fs0 cursor pi0 pi1 zeta gBusMu dimsG tableRows gSquares fpW beta claimPool chi idxTab gkrLeaves stream
+  let (fs0, next, gZcN, bcValue, rWord, colEvalWords) ← verifyTables.call fs0 cursor pi0 pi1 zeta gBusMu dimsG tableRows gSquares fpW beta claimPool chi idxTab gkrLeaves stream
   cursor := Shifted.of next
   -- ---- KECCAK validity, by GKR over the rounds ----
   let tauKeccakG ← val dimsG[GEN ^ (TABLE_KECCAK + 1)]  -- the KECCAK table's certified tau
@@ -1621,7 +1613,7 @@ guest_fn verifySub (pi0 pi1 iv0 iv1 gSquares deferOut : Word) : Unit := do
     let coordinate ← val chi[xk]
     rho[xk] := coordinate
   let wordWeights ← B.heapBuf (KECCAK_OUT_WORDS + KECCAK_IN_WORDS)
-  let (fs0, inValue, outValue) ← keccakClaims.call fs0 (colEvalWords * GEN ^ (KECCAK_OUT_POOL - N_BUS_CLAIMS)) wordWeights
+  let (inValue, outValue) ← keccakClaims.call rWord (colEvalWords * GEN ^ (KECCAK_OUT_POOL - N_BUS_CLAIMS)) wordWeights
   let (kSp, cursorW, mapFirst) ← verifyKeccak.call fs0 cursor tauKeccakG rho wordWeights inValue outValue zVals slices stream
   cursor := Shifted.of cursorW
   sp := .ptr kSp
@@ -1646,17 +1638,15 @@ guest_fn verifySub (pi0 pi1 iv0 iv1 gSquares deferOut : Word) : Unit := do
         for _ in [0:RING_MAP_WIDTH] do
           power ← val (power * power)
   let mut target ← ringSwitchTarget.call slices mapChallenges
-  -- ONE batching challenge for the whole pool: N_CLAIMS - 1 fewer Fiat-Shamir hashes than a challenge per claim, and none for the values themselves, `fs_next` having bound every one it read and the public-input ones deriving from the seeded statement and rm, so `lam_cl` already depends on all of them. Disjoint power ranges: the ring-switch claim takes lam_cl^0, the pool lam_cl^1 onward (bar the KECCAK virtual columns' claims, which the Keccak reduction consumed), and the OOD claim the power after the pool's last.
+  -- ONE batching challenge for the whole pool: N_CLAIMS - 1 fewer Fiat-Shamir hashes than a challenge per claim, and none for the values themselves, `fs_next` having bound every one it read, so `lam_cl` already depends on all of them. Disjoint power ranges: the ring-switch claim takes lam_cl^0, the pool lam_cl^1 onward (bar the KECCAK virtual columns' claims, which the Keccak reduction consumed), and the OOD claim the power after the pool's last.
   let (lamSp, lamCl) ← squeeze sp rate 0
   let mut lamPow := lamCl
   for j in [0:N_CLAIMS] do
     if arrInt CLAIM_POINT_BUF j ≠ POINT_BUF_KECCAK_OUT then
       if j / N_BUS_CLAIMS = 0 then
         target ← val (target + lamPow * claimPool[GEN ^ j])
-      else if (j - N_BUS_CLAIMS) / N_COL_EVALS = 0 then
-        target ← val (target + lamPow * colEvalWords[GEN ^ (j - N_BUS_CLAIMS)])
       else
-        target ← val (target + lamPow * claimPool[GEN ^ j])
+        target ← val (target + lamPow * colEvalWords[GEN ^ (j - N_BUS_CLAIMS)])
       lamPow ← val (lamPow * lamCl)
   -- The OOD sample's claim closes the batch.
   target ← val (target + lamPow * oodValue)
@@ -1671,7 +1661,7 @@ guest_fn verifySub (pi0 pi1 iv0 iv1 gSquares deferOut : Word) : Unit := do
   let yrAtTail := opened[4]
   -- `stream` is a fixed-capacity witness transport. The shape fixes the exact consumed prefix, whose every word is transcript-bound; the unused suffix is outside the recursively verified proof and intentionally unconstrained.
   -- ---- generalized eval_b terminal (runtime claim shapes) ----
-  checkOpeningTerminal.call gSquares zeta chi rm gBusMu gZcN gLogMem tauKeccakG kappaBase lamCl colOffsets zVals cTable point point1 innerTotal yrAtTail sumcheckTarget oodZ gmv
+  checkOpeningTerminal.call gSquares zeta chi gBusMu gZcN tauKeccakG kappaBase lamCl colOffsets zVals cTable point point1 innerTotal yrAtTail sumcheckTarget oodZ gmv
   -- ---- export this sub-proof's deferred-claim data to the caller (FRESH_*) ----
   for k in [0:BYTECODE_LOG] do
     deferOut[GEN ^ k] := zeta[GEN ^ k]

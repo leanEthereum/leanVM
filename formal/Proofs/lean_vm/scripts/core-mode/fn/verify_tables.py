@@ -407,9 +407,8 @@ CONTRACTS = {'verify_tables_loop0': S.sig(
 
 # `verify_tables`' contract (parameter `i` its frame cell `3 + i`): the cursor (4), `zeta` (7), `dims_g` (9),
 # `table_rows` (10), `g_squares` (11) with its exponent tables at `g^dims_g[j]`, `fp_w` (12), `gkr_leaves` (17) read; it
-# returns its rounds' cursor, `g^n` and the public claims' pool slots (14) written. The sponge's cells are `SPONGE`'s.
+# returns its rounds' cursor, `g^n` and the bus claims' pool slots (14) written. The sponge's cells are `SPONGE`'s.
 _NB = guest_const('N_BUS_CLAIMS')
-_NP = guest_const('N_BUS_CLAIMS') + guest_const('N_COL_EVALS')
 _NE = guest_const('N_COL_EVALS')
 
 
@@ -440,11 +439,11 @@ _VT_PRE = ([_hc(0, _fr(c)) for c in (4, 7, 9, 10)] + _sqd(0) + [_hc(0, _fr(c)) f
            [_hc(6, _fr(c)) for c in (7, 9, 12)] +
            [_hc(k, _fr(c)) for k in range(7, 13) for c in (7, 12)] +
            [_hc(k, _fr(c)) for k in (13, 14, 15) for c in (7, 12)] +
-           [_hc(k, _fr(7)) for k in (16, 17, 18)] + [_hc(19, _fr(11))] + _sqd(178) + [_hc(197, _fr(11))])
+           [_hc(k, _fr(7)) for k in (16, 17, 18)] + [_hc(19, _fr(11))] + _sqd(178) + [_hc(179, _fr(11)), _hc(197, _fr(11))])
 _VT_POST = ([_hc(0, _fr(c)) for c in (9, 10)] + _sqd(0)[:1] + _sqd(0)[1:] + [_hc(0, _fr(17))] +
             [_hc(k, _fr(c)) for k in (1, 2) for c in (9, 10, 17)] + [_hc(3, _fr(c)) for c in (9, 10)] +
             [_hc(k, _fr(c)) for k in (4, 5) for c in (9, 10)] + [_hc(6, _fr(9)), _hc(19, _fr(11))] + _sqd(178) +
-            [_hc(197, _fr(11))] + [_hc(k, _fr(14)) for k in list(range(_NB)) + [_NP, _NP + 1, _NP + 2]])
+            [_hc(179, _fr(11)), _hc(197, _fr(11))] + [_hc(k, _fr(14)) for k in range(_NB)])
 _VT_POSTR = ([_run(4, '(.num 6)')] + [_run(7, _ex(t)) for t in ['(.fr 8)'] + ['(.hp 9 %d)' % j for j in range(1 + NT)]] +
              [_run(7, S.num(k)) for k in range(8, 20)] +
              [_run(11, _ex('(.fr 8)')), _run(12, '(.num 16)'), _run(15, _ex('(.fr 21)')),

@@ -59,7 +59,7 @@ impl Add for Form {
     }
 }
 
-/// One block of a bus side, always owned by a table. The three blocks no table owns are the framework, on `BusLayout`.
+/// One block of a bus side, always owned by a table. The four blocks no table owns are the framework, on `BusLayout`.
 #[derive(Clone, Debug)]
 pub struct BusBlock {
     pub log_rows: usize,        // the owner's height: the block spans 2^log_rows rows
@@ -874,10 +874,10 @@ pub fn column_kappa_sources(log_bytecode: usize) -> Vec<Option<(usize, usize)>> 
 }
 
 /// The bus blocks' kappa sources, as [`column_kappa_sources`] numbers them, flattened in side order (push, pull,
-/// count), the framework's blocks (state, memory, bytecode) then each table's: for the recursion guest's in-circuit pin
-/// of every hinted block kappa.
+/// count), the framework's blocks (state, public input, memory, bytecode) then each table's: for the recursion guest's
+/// in-circuit pin of every hinted block kappa.
 pub fn block_kappa_sources(log_bytecode: usize) -> Vec<(usize, usize)> {
-    let mut push = vec![(0, 0), (1, 0), (0, log_bytecode)];
+    let mut push = vec![(0, 0), (0, 1), (1, 0), (0, log_bytecode)];
     let mut pull = push.clone();
     let mut count = Vec::new();
     for table in tables() {
@@ -1068,7 +1068,7 @@ mod tests {
     #[test]
     fn block_kappa_sources_follow_the_bus_blocks() {
         // Each bus block's source evaluates to its log height: the framework's at the memory and bytecode sizes (the
-        // boundary block is one row), each table's at its log height.
+        // boundary block is one row, the public input's two), each table's at its log height.
         //
         // Fixture state: memory 2^21, bytecode 2^9, and distinct table heights, so a block attributed to the wrong
         // table changes its value.
@@ -1076,7 +1076,7 @@ mod tests {
         let table_rows = [1 << 20, 3, 40, 1 << 12, 700, 1 << 11];
         let heights = table_log_heights(&table_rows);
         let values = [&[0, log_memory], &heights[..]].concat();
-        let framework = [0, log_memory, log_bytecode];
+        let framework = framework_log_rows(log_memory, log_bytecode);
         let [push, pull, count] = table_bus_blocks(&tables(), &heights, &table_rows);
         let expected: Vec<usize> = [&push, &pull]
             .into_iter()

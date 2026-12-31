@@ -31,14 +31,14 @@ A finite balanced multigraph is a union of edge-disjoint closed walks: follow un
 
 We use a similar idea to~\cite[Protocol~4.27]{DP23}.
 
-\paragraph{Setting.} A \emph{lookup array} $\lut$ holds $2^{\kappa}$ entries, entry $\lut[i]$ being a tuple of $\ncomp$ elements of $\K$. Its \emph{components} $\lut_0,\dots,\lut_{\ncomp-1}$ are the multilinears of height $2^{\kappa}$ holding one coordinate of the entry each: they are either committed or public. A \emph{read} is a row of a table (\S\ref{sec:m3}) naming an address $a\in\K$ and a value $v\in\K^{\ncomp}$, and is correct when $a=\gen^{i}$ and $v=\lut[i]$ for some $i<2^{\kappa}$.
+\paragraph{Setting.} A \emph{lookup array} $\lut$ holds $2^{\kappa}$ entries, entry $\lut[i]$ being a tuple of $\ncomp$ elements of $\K$. Its \emph{components} $\lut_0,\dots,\lut_{\ncomp-1}$ are the multilinears of height $2^{\kappa}$ holding one coordinate of the entry each: they are either committed or public. A \emph{read} is a row of a table (\S\ref{sec:m3}), or a boundary read the verifier supplies at a public nonzero count, naming an address $a\in\K$ and a value $v\in\K^{\ncomp}$, and is correct when $a=\gen^{i}$ and $v=\lut[i]$ for some $i<2^{\kappa}$.
 
 \paragraph{Tuple and columns.} The bus interaction uses a tuple of the form $\tup{\sep,\addr,\cnt,\val}$: a domain separator naming the array, the address, the count, then the entry in coordinates $3,\dots,\ncomp+2$. Every higher coordinate is zero, so $\ncomp\le m-3$ for the bus width $m$ (\S\ref{sec:m3}). Take every part of a read to be a committed $\K$-valued column of the reading table: its address, its count, and the $\ncomp$ components of the value read. Committed on top of $\lut$ is one finalize-count $\K$-valued column $\cntfin$ of height $2^{\kappa}$.
 
 \paragraph{Flush rules.} With $A[i]$ the number of reads of address $\gen^{i}$:
 \begin{itemize}
 \item \textbf{Seed:} for each $i<2^{\kappa}$, \push\ $\tup{\sep,\gen^{i},1,\lut[i]}$. A boundary block owned by no table, its address coordinate the index column of \S\ref{sec:idxcol}.
-\item \textbf{Read} of $v$ at $a$ with count $\cnt$: \pull\ $\tup{\sep,a,\cnt,v}$ and \push\ $\tup{\sep,a,\gen\cdot\cnt,v}$, both flushes of the reading row.
+\item \textbf{Read} of $v$ at $a$ with count $\cnt$: \pull\ $\tup{\sep,a,\cnt,v}$ and \push\ $\tup{\sep,a,\gen\cdot\cnt,v}$, both flushes of the reading row, or boundary flushes.
 \item \textbf{Finalize:} for each $i$, \pull\ $\tup{\sep,\gen^{i},\cntfin[i],\lut[i]}$. An honest prover commits $\cntfin[i]=\gen^{A[i]}$, the count the address has reached.
 \end{itemize}
 
@@ -73,7 +73,7 @@ Under the same hypotheses every read address is an entry address $\gen^{i}$, $i<
 
 \paragraph{The count product.} All counts are nonzero exactly when their product is. The prover therefore sends that product, one $\E$-element, and the verifier checks it is nonzero. It is proven like any other grand product, by GKR over the stacking of every count column (\S\ref{sec:leafstack}), batched with the bus's push and pull GKRs (\S\ref{sec:gkr}).
 
-\paragraph{Instance caps.} The verifier checks the announced sizes against public caps (\S\ref{sec:e2e-unrolled}): at most $2^{30}$ rows per table, at most $2^{30}$ memory cells (\S\ref{sec:memchan}) and at most $2^{30}$ bytecode instructions (\S\ref{sec:bytecode}). A row reads at most $31$ times (\texttt{KECCAK}: $17$ cells read, $13$ written and its bytecode entry), so the six tables flush $\nread\le31\cdot6\cdot2^{30}<2^{38}$ reads, far under the $2^{64}-1$ that Lemma~\ref{lem:invcnt} requires.
+\paragraph{Instance caps.} The verifier checks the announced sizes against public caps (\S\ref{sec:e2e-unrolled}): at most $2^{30}$ rows per table, at most $2^{30}$ memory cells (\S\ref{sec:memchan}) and at most $2^{30}$ bytecode instructions (\S\ref{sec:bytecode}). A row reads at most $31$ times (\texttt{KECCAK}: $17$ cells read, $13$ written and its bytecode entry), so the six tables and the public input (\S\ref{sec:memchan}) flush $\nread\le31\cdot6\cdot2^{30}+2<2^{38}$ reads, far under the $2^{64}-1$ that Lemma~\ref{lem:invcnt} requires.
 
 \paragraph{Gated reads.} A \texttt{KECCAK} write may be gated by a sum $F'$ of bytecode flags (\S\ref{sec:tab-keccak}): its push counter is $\cnt\,(1+F'(\gen+1))$. At $F'=1$ it is a read; at $F'=0$ its push and pull are the same tuple, so it flushes nothing. The theorem therefore covers it when $F'\in\{0,1\}$: the flags are bits of the flag word, and a valid program sets at most one flag of each sum (\S\ref{sec:vm}), which the verifier checks on the public bytecode (\S\ref{sec:e2e-bc}). Any other value of $F'$ would make it a read with a step other than $\gen$, which Lemma~\ref{lem:invcnt} does not cover.
 
@@ -85,6 +85,7 @@ The memory is an array of $2^{\kmem}$ cells, $1\le\kmem\le30$ (\S\ref{sec:vm}). 
 \[
   \mem=\mem_0+y\,\mem_1+y^2\,\mem_2 .
 \]
+\paragraph{Public input.} The verifier supplies two boundary reads at count $1$, of $v_0=\textsf{input}_0+\textsf{input}_1y$ at $\gen^0$ and of $v_1=\textsf{input}_2+\textsf{input}_3y$ at $\gen^1$: for each $i$, it pulls $\tup{\dsep{MEM},\gen^{i},1,v_i}$ and pushes $\tup{\dsep{MEM},\gen^{i},\gen,v_i}$, a block of two leaves on each side. Their counts are public constants, so they add no leaf to the count product, and Theorem~\ref{thm:omc} forces $\mem[\gen^i]=v_i$. An honest prover counts them as the first reads of these two cells, so its later reads of them start at count $\gen$.
 
 \subsection{Bytecode}\label{sec:bytecode}
 

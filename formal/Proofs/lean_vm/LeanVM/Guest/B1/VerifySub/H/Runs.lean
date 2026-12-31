@@ -49,9 +49,9 @@ theorem stackTotal_eq (lm h0 h1 h2 h3 h4 h5 : ℕ) :
 /-- The push side's total over its log-sizes, the `19` of the bytecode's block a variable `t`: the
 kernel then never meets the numeral `2 ^ 19` in a sum, which it adds in unary. -/
 private theorem pushSum_eq (lm t h0 h1 h2 h3 h4 h5 : ℕ) :
-    (([0, lm, t] ++ (List.replicate 5 h0 ++ List.replicate 5 h1 ++ List.replicate 3 h2 ++
+    (([0, 1, lm, t] ++ (List.replicate 5 h0 ++ List.replicate 5 h1 ++ List.replicate 3 h2 ++
         List.replicate 5 h3 ++ List.replicate 6 h4 ++ List.replicate 32 h5)).map (2 ^ ·)).sum =
-      1 + 2 ^ lm + 2 ^ t + 5 * 2 ^ h0 + 5 * 2 ^ h1 + 3 * 2 ^ h2 + 5 * 2 ^ h3 + 6 * 2 ^ h4 +
+      3 + 2 ^ lm + 2 ^ t + 5 * 2 ^ h0 + 5 * 2 ^ h1 + 3 * 2 ^ h2 + 5 * 2 ^ h3 + 6 * 2 ^ h4 +
         32 * 2 ^ h5 := by
   simp only [List.map_append, List.map_replicate, List.sum_append, List.sum_replicate,
     List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, smul_eq_mul]
@@ -60,7 +60,7 @@ private theorem pushSum_eq (lm t h0 h1 h2 h3 h4 h5 : ℕ) :
 /-- **The push side's total**, block by block. -/
 theorem pushTot_eq (lm h0 h1 h2 h3 h4 h5 : ℕ) :
     pushTot lm [h0, h1, h2, h3, h4, h5] =
-      1 + 2 ^ lm + 2 ^ 19 + 5 * 2 ^ h0 + 5 * 2 ^ h1 + 3 * 2 ^ h2 + 5 * 2 ^ h3 + 6 * 2 ^ h4 +
+      3 + 2 ^ lm + 2 ^ 19 + 5 * 2 ^ h0 + 5 * 2 ^ h1 + 3 * 2 ^ h2 + 5 * 2 ^ h3 + 6 * 2 ^ h4 +
         32 * 2 ^ h5 := by
   unfold pushTot
   rw [show (List.range nPush).map (fun b ↦ 2 ^ pushKappa lm [h0, h1, h2, h3, h4, h5] b) =
@@ -74,6 +74,8 @@ theorem pushTot_le_half (lm : ℕ) {hs : List ℕ} (hl : hs.length = 6) :
   match hs, hl with
   | [h0, h1, h2, h3, h4, h5], _ =>
     rw [pushTot_eq, stackTotal_eq]
+    have := Nat.one_le_two_pow (n := lm)
+    have := Nat.one_le_two_pow (n := h5)
     omega
 
 theorem pushTot_ge (lm : ℕ) {hs : List ℕ} (hl : hs.length = 6) :

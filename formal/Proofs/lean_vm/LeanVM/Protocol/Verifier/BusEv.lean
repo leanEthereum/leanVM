@@ -22,9 +22,9 @@ open LeanVM.Parameters LeanVM.Protocol.Compile
 @[expose] public section
 
 /-- The bus phase, then its bytecode claim checked by `ev`. -/
-def verifyBusBalanceEv (ev : List K → List E → E → VerifierProgram Unit) (layout : Layout) :
-    VerifierProgram BusResult := do
-  let bus ← verifyBusBalance layout
+def verifyBusBalanceEv (ev : List K → List E → E → VerifierProgram Unit) (layout : Layout)
+    (publicInput : Digest256) : VerifierProgram BusResult := do
+  let bus ← verifyBusBalance layout publicInput
   ev layout.bytecode bus.bytecodePoint bus.bytecodeValue
   return bus
 

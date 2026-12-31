@@ -176,9 +176,10 @@ def walkCells (L : Vector K 36) : Array E :=
 def walkImage (L : Vector K 36) : MemoryImage 16 := fun i ↦ ((walkCells L)[(i : ℕ)]?).getD 0
 
 /-- The honest finalize counts `g^A[i]` of the touched cells; `1` elsewhere (`memCnt`). The
-`KECCAK` row reads `a` and `b` twice, every other cell it reads or writes once. -/
+verifier reads the public input's cells `0` and `1` once; the `KECCAK` row reads `a` and `b` twice,
+every other cell it reads or writes once. -/
 def walkCounts : Array K :=
-  #[1, 1, g ^ 2, g ^ 2, g, g ^ 5, g ^ 2, g, g, 1, 1, g ^ 3, 1, 1,
+  #[g, g, g ^ 2, g ^ 2, g, g ^ 5, g ^ 2, g, g, 1, 1, g ^ 3, 1, 1,
     g ^ 2, g ^ 2, g, g, g, g, g, g, g, g, g,
     g, g, g, g, g, g, 1, 1, 1, 1, 1, 1, 1,
     g, g, g, g, g, g]
@@ -696,11 +697,11 @@ equality the kernel decides several times faster than arrays'. -/
 macro "perm_as_lists" : tactic =>
   `(tactic| rw [← List.map_perm_map_iff (f := Array.toList) fun _ _ h ↦ Array.ext' h])
 
-/-- A witness's messages on a channel: the verifier's two sends, then the sends of the rows of
+/-- A witness's messages on a channel: the verifier's sends, then the sends of the rows of
 `ts` over the witness's data. -/
 theorem messagesOn_mkW (ts : List (Air.Flat.Table K)) (hc) (c : RawChannel K) :
     messagesOn (mkW ts hc) c =
-      ((([(StatePush.name, #[1, 1]), (StatePull.name, #[walkProg.pcFinal, 1])] ++
+      (((verifierSends walkProg (PublicIO.ofInput mulInput) ++
         ts.flatMap fun t ↦ sendsOver t (mkW ts hc).data).filter (·.1 = c.name)).map (·.2)) := by
   rw [messagesOn_eq_sends, tables_sends_data,
     mkW_flatMap ts hc (fun comp rows ↦ rows.flatMap fun row ↦
@@ -711,7 +712,7 @@ theorem messagesOn_mkW (ts : List (Air.Flat.Table K)) (hc) (c : RawChannel K) :
 the ensemble's has the type of `rfl`. -/
 theorem messagesOn_walkW (L : Vector K 36) (c rA : K) (cnt : ℕ → K) (ch : RawChannel K) :
     messagesOn (walkW L c rA cnt) ch =
-      ((([(StatePush.name, #[1, 1]), (StatePull.name, #[walkProg.pcFinal, 1])] ++
+      (((verifierSends walkProg (PublicIO.ofInput mulInput) ++
         [xorT, mulT rA, setT c, derefT, jumpT, kT L, memT L cnt, bcT].flatMap fun t ↦
           sendsOver t (walkW L c rA cnt).data).filter (·.1 = ch.name)).map (·.2)) :=
   messagesOn_mkW _ _ ch
@@ -917,14 +918,14 @@ theorem mem_balanced_iff (L : Vector K 36) (c rA : K) (cnt : ℕ → K)
     (h : ∀ i, touched ≤ i → cnt i = 1) :
     BalancedPair (walkW L c rA cnt) MemPull.toRaw MemPush.toRaw ↔
       ((List.filter (·.1 = MemPush.toRaw.name)
-        ([(StatePush.name, #[1, 1]), (StatePull.name, #[walkProg.pcFinal, 1])] ++
+        (verifierSends walkProg (PublicIO.ofInput mulInput) ++
           sendsOver xorT (walkW L c rA cnt).data ++ sendsOver (mulT rA) (walkW L c rA cnt).data ++
           sendsOver (setT c) (walkW L c rA cnt).data ++ sendsOver derefT (walkW L c rA cnt).data ++
           sendsOver jumpT (walkW L c rA cnt).data ++ sendsOver (kT L) (walkW L c rA cnt).data)).map
             (·.2) ++
         List.ofFn (seedLit L)).Perm
       ((List.filter (·.1 = MemPull.toRaw.name)
-        ([(StatePush.name, #[1, 1]), (StatePull.name, #[walkProg.pcFinal, 1])] ++
+        (verifierSends walkProg (PublicIO.ofInput mulInput) ++
           sendsOver xorT (walkW L c rA cnt).data ++ sendsOver (mulT rA) (walkW L c rA cnt).data ++
           sendsOver (setT c) (walkW L c rA cnt).data ++ sendsOver derefT (walkW L c rA cnt).data ++
           sendsOver jumpT (walkW L c rA cnt).data ++ sendsOver (kT L) (walkW L c rA cnt).data)).map
@@ -1060,8 +1061,6 @@ theorem walk_satisfiedBy : SatisfiedBy walkProg mulInput (walkW kOut 1 g memCnt)
   counts_nonzero := walk_countsNonzero
   caps := walk_caps kOut 1 g memCnt
   keccak_valid := walk_keccakValid 1 g memCnt
-  word0_eq := walk_word0 kOut 1 g memCnt
-  word1_eq := walk_word1 kOut 1 g memCnt
 
 /-- The former hypotheses follow from it. -/
 example : IndexColumnsAreRowIndices (walkW kOut 1 g memCnt) ∧

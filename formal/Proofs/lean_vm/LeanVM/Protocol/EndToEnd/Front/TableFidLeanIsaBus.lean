@@ -21,6 +21,7 @@ import LeanVM.ToMathlib.List
 import LeanVM.ToMathlib.Finset
 import LeanVM.Protocol.EndToEnd.Complete.Flushes
 import LeanVM.Protocol.EndToEnd.Complete.FlushesCount
+import LeanVM.Protocol.EndToEnd.Complete.Public
 import LeanVM.Protocol.Whir.Complete.Tables
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 import CompPoly.Multivariate.Operations
@@ -460,7 +461,7 @@ theorem arkG_flush_self (t₀ : Fin 6)
   refine congrArg (β + ·) ?_
   refine congrArg List.sum (List.map_congr_left fun i _ ↦ ?_)
   simp only [Fin.getElem_fin]
-  ring
+  rfl
 
 /-- The protocol's fingerprint of a flush at values in `E`, in the verifier's weighted sum. -/
 theorem flushValue_eq_wsum {alphas : List E} (ha : alphas.length = 16) (t₀ : Fin 6)
@@ -662,20 +663,20 @@ section PyForms
 variable (prog : LeanIsaProgram) (s : Sizes)
 
 /-- The bus phase's result on what it read is the tail of `verify_bus_balance` on those reads. -/
-theorem result_eq_busOut (L : Verifier.Layout) (w : BusWit) :
-    w.result L = Complete.busOut L w.alphas w.beta w.point w.values w.memory w.mf w.bf w.share
+theorem result_eq_busOut (L : Verifier.Layout) (publicInput : Digest256) (w : BusWit) :
+    w.result L publicInput = Complete.busOut L publicInput w.alphas w.beta w.point w.values w.memory w.mf w.bf w.share
       w.bytecodePoint w.value := rfl
 
 /-- **The verifier's forms**: the three sides' folds over their blocks with their selectors. -/
-theorem result_forms (w : BusWit) :
-    (w.result (verifierLayout prog s)).forms =
+theorem result_forms (pd : Digest256) (w : BusWit) :
+    (w.result (verifierLayout prog s) pd).forms =
       Complete.accFold 2 [1] 0 (List.zip (Complete.sideSels [] (Complete.countBlocks s) w.point 0
           (Complete.countBlocks s).length) (Complete.countBlocks s))
         (Complete.accFold 1 w.alphas w.beta (List.zip (Complete.sideSels
-            (Complete.fwLogs prog s) (Complete.pullBlocks s) w.point 3
+            (Complete.fwLogs prog s) (Complete.pullBlocks s) w.point 4
             (Complete.pullBlocks s).length) (Complete.pullBlocks s))
           (Complete.accFold 0 w.alphas w.beta (List.zip (Complete.sideSels
-              (Complete.fwLogs prog s) (Complete.pushBlocks s) w.point 3
+              (Complete.fwLogs prog s) (Complete.pushBlocks s) w.point 4
               (Complete.pushBlocks s).length) (Complete.pushBlocks s))
             (tables.map fun _ ↦ [{}, {}, {}]))) := by
   rw [result_eq_busOut]
@@ -689,16 +690,16 @@ def foldSum (w : List E) (β : E) (l : List (E × BusBlock)) (t : ℕ) (col : �
 
 /-- **The verifier's forms, side by side**: table `t`'s form on each side is what that side's fold
 adds. -/
-theorem result_form_eval (w : BusWit) (t : Fin 6) (col : ℕ → E) :
-    (((w.result (verifierLayout prog s)).forms.getD t []).getD 0 {}).evaluate col =
+theorem result_form_eval (pd : Digest256) (w : BusWit) (t : Fin 6) (col : ℕ → E) :
+    (((w.result (verifierLayout prog s) pd).forms.getD t []).getD 0 {}).evaluate col =
         foldSum w.alphas w.beta (List.zip (Complete.sideSels (Complete.fwLogs prog s)
-          (Complete.pushBlocks s) w.point 3 (Complete.pushBlocks s).length)
+          (Complete.pushBlocks s) w.point 4 (Complete.pushBlocks s).length)
           (Complete.pushBlocks s)) t col ∧
-      (((w.result (verifierLayout prog s)).forms.getD t []).getD 1 {}).evaluate col =
+      (((w.result (verifierLayout prog s) pd).forms.getD t []).getD 1 {}).evaluate col =
         foldSum w.alphas w.beta (List.zip (Complete.sideSels (Complete.fwLogs prog s)
-          (Complete.pullBlocks s) w.point 3 (Complete.pullBlocks s).length)
+          (Complete.pullBlocks s) w.point 4 (Complete.pullBlocks s).length)
           (Complete.pullBlocks s)) t col ∧
-      (((w.result (verifierLayout prog s)).forms.getD t []).getD 2 {}).evaluate col =
+      (((w.result (verifierLayout prog s) pd).forms.getD t []).getD 2 {}).evaluate col =
         foldSum [1] 0 (List.zip (Complete.sideSels [] (Complete.countBlocks s) w.point 0
           (Complete.countBlocks s).length) (Complete.countBlocks s)) t col := by
   rw [result_forms]
@@ -750,17 +751,17 @@ def srcDefault : Bus.Source (leanIsaWith prog s fl) :=
 /-- **The bus phase's forms are the verifier's**: at the protocol's output on what the bus phase
 read, the form of side `k` on opcode table `t₀`, evaluated at any values `e` of the table's
 columns in `E`, is the verifier's form `forms[t₀][k]` evaluated at `e`. -/
-theorem formAt_busOut_forms (w : BusWit) (hp : w.point.length = (leanIsaWith prog s fl).μBus)
+theorem formAt_busOut_forms (pd : Digest256) (w : BusWit) (hp : w.point.length = (leanIsaWith prog s fl).μBus)
     (ha : w.alphas.length = 16) (k : Fin 3) (t₀ : Fin 6)
     (e : Fin ((leanIsaWith prog s fl).width (opI prog s fl t₀)) → E) :
     formAt ((Bus.busOut (leanIsaWith_conditions prog s fl)
         (w.layer (leanIsaWith prog s fl) input)
         (w.vals (leanIsaWith prog s fl))).forms k (stEquiv prog s fl t₀)) e =
-      (((w.result (verifierLayout prog s)).forms.getD t₀ []).getD k {}).evaluate (rowE e) := by
+      (((w.result (verifierLayout prog s) pd).forms.getD t₀ []).getD k {}).evaluate (rowE e) := by
   have hf := formAt_forms (leanIsaWith_conditions prog s fl) k (srcDefault prog s fl)
     (toAlpha w.alphas) w.beta (vecOf _ w.point) (stEquiv prog s fl t₀) e
   rw [toList_vecOf _ hp] at hf
-  obtain ⟨h0, h1, h2⟩ := result_form_eval prog s w t₀ (rowE e)
+  obtain ⟨h0, h1, h2⟩ := result_form_eval prog s pd w t₀ (rowE e)
   refine hf.trans ?_
   fin_cases k
   · have hκ : (Bus.sources (leanIsaWith prog s fl) 0).map Bus.Source.κ =
@@ -870,23 +871,24 @@ variable (prog : LeanIsaProgram) (s : Sizes) {fl : Option (KeccakRegion (shape p
 
 variable (fl) in
 /-- A boundary block's value at the low coordinates of a point, as the verifier has it. -/
-def arkBWith (α : Fin 16 → E) (β : E) (vals : Vector E (leanIsaWith prog s fl).busClaims)
+def arkBWith (α : Fin 16 → E) (β : E) (input : PublicInput) (vals : Vector E (leanIsaWith prog s fl).busClaims)
     (p : List E) (src : Bus.Source (leanIsaWith prog s fl)) : E :=
-  src.publicValue α β vals (vecOf src.κ p)
+  src.publicValue α β input vals (vecOf src.κ p)
 
 /-- `arkBWith` at the deployed instance. -/
-abbrev arkB (α : Fin 16 → E) (β : E) (vals : Vector E (leanIsaInstance prog s).busClaims)
-    (p : List E) (src : Bus.Source (leanIsaInstance prog s)) : E :=
-  arkBWith prog s (some (keccakRegion prog s)) α β vals p src
+abbrev arkB (α : Fin 16 → E) (β : E) (input : PublicInput)
+    (vals : Vector E (leanIsaInstance prog s).busClaims) (p : List E)
+    (src : Bus.Source (leanIsaInstance prog s)) : E :=
+  arkBWith prog s (some (keccakRegion prog s)) α β input vals p src
 
 /-- The weighted coordinates of a boundary block written from a list. -/
-theorem sum_coords {alphas : List E} (ha : alphas.length = 16) {κ : ℕ}
+theorem sum_coords {alphas : List E} (ha : alphas.length = 16) (input : PublicInput) {κ : ℕ}
     (vals : Vector E (leanIsaWith prog s fl).busClaims)
     (cs : List (Coord (shape prog s) κ)) (z : Vector E κ) :
     ∑ i : Fin 16, (fingerprintWeights (toAlpha alphas))[i.val] *
-        Bus.coordValue (I := leanIsaWith prog s fl) vals (LeanIsa.coords cs)[i] z =
+        Bus.coordValue (I := leanIsaWith prog s fl) input vals (LeanIsa.coords cs)[i] z =
       ∑ k ∈ range 16, alphas.getD k 0 *
-        Bus.coordValue (I := leanIsaWith prog s fl) vals (cs.getD k (.const 0)) z := by
+        Bus.coordValue (I := leanIsaWith prog s fl) input vals (cs.getD k (.const 0)) z := by
   rw [← Fin.sum_univ_eq_sum_range]
   refine Finset.sum_congr rfl fun i _ ↦ ?_
   rw [fingerprintWeights_toAlpha ha i]
@@ -894,18 +896,18 @@ theorem sum_coords {alphas : List E} (ha : alphas.length = 16) {κ : ℕ}
 
 /-- The weighted coordinates of a boundary block of at most sixteen coordinates, as the verifier's
 `dot` of the weights against the coordinates' values. -/
-theorem sum_coords_dot {alphas : List E} (ha : alphas.length = 16) {κ : ℕ}
+theorem sum_coords_dot {alphas : List E} (ha : alphas.length = 16) (input : PublicInput) {κ : ℕ}
     (vals : Vector E (leanIsaWith prog s fl).busClaims)
     (cs : List (Coord (shape prog s) κ)) (hcs : cs.length ≤ 16) (z : Vector E κ) :
     ∑ i : Fin 16, (fingerprintWeights (toAlpha alphas))[i.val] *
-        Bus.coordValue (I := leanIsaWith prog s fl) vals (LeanIsa.coords cs)[i] z =
+        Bus.coordValue (I := leanIsaWith prog s fl) input vals (LeanIsa.coords cs)[i] z =
       dot (alphas.take cs.length)
-        (cs.map fun c ↦ Bus.coordValue (I := leanIsaWith prog s fl) vals c z) := by
-  rw [sum_coords prog s ha, Complete.dot_take_eq _ _ cs.length (by simp)
+        (cs.map fun c ↦ Bus.coordValue (I := leanIsaWith prog s fl) input vals c z) := by
+  rw [sum_coords prog s ha input, Complete.dot_take_eq _ _ cs.length (by simp)
     (by rw [ha]; exact hcs),
     ← Finset.sum_range_add_sum_Ico _ hcs]
   have hz : ∑ k ∈ Ico cs.length 16, alphas.getD k 0 *
-      Bus.coordValue (I := leanIsaWith prog s fl) vals (cs.getD k (.const 0)) z = 0 :=
+      Bus.coordValue (I := leanIsaWith prog s fl) input vals (cs.getD k (.const 0)) z = 0 :=
     Finset.sum_eq_zero fun k hk ↦ by
       rw [List.getD_eq_default _ _ (Finset.mem_Ico.mp hk).1]
       simp [Bus.coordValue]
@@ -956,7 +958,6 @@ theorem valueOf_leanIsa (w : BusWit) (hm : w.memory.length = 3) :
     show _ = (leanIsaWith prog s fl).boundaryColumns.length
     rw [boundaryColumns_leanIsa]
     simp [hm]
-    rfl
   have ht : (w.vals (leanIsaWith prog s fl)).toList = w.memory ++ [w.mf, w.bf] :=
     toList_vecOf _ hl
   have hmem : ∀ c ∈ [memCol 0, memCol 1, memCol 2, memCol 3, bfcntCol],
@@ -1001,11 +1002,12 @@ theorem slotValues_entries (p : List E) (hp : prog.logSize ≤ p.length) (x : Fi
     simp only [hx', hx, ↓reduceIte]
 
 /-- The bytecode entries' weighted extensions: the true share of the bytecode at `low`. -/
-theorem bytecode_entries {alphas : List E} (p : List E) (hp : prog.logSize ≤ p.length) :
+theorem bytecode_entries {alphas : List E} (input : PublicInput) (p : List E)
+    (hp : prog.logSize ≤ p.length) :
     shareTotal (vecOf (2 ^ 4) alphas)
         (slotValues (verifierLayout prog s).bytecode (p.take prog.logSize)) =
       ∑ k ∈ range 13, alphas.getD (3 + k) 0 *
-        ((List.finRange 13).map fun k ↦ Bus.coordValue (I := leanIsaWith prog s fl)
+        ((List.finRange 13).map fun k ↦ Bus.coordValue (I := leanIsaWith prog s fl) input
           (vals := 0) (.known (entryColumn prog k)) (vecOf prog.logSize p)).getD k 0 := by
   rw [shareTotal_eq]
   simp only [slotValues_entries prog s p hp, Finset.mul_sum]
@@ -1021,16 +1023,29 @@ theorem bytecode_entries {alphas : List E} (p : List E) (hp : prog.logSize ≤ p
   simp only [vecOf, Bus.coordValue, Fin.cast_mk, Fin.getElem_fin, Vector.getElem_ofFn]
   rw [show 3 + k.val = k.val + 3 by omega]
 
+/-- An input column's extension at a point is the verifier's line through the public input's two
+halves, limb by limb. -/
+theorem eval_inputColumn (i : Fin 2) (input : PublicInput) (p : List E) (hp : 1 ≤ p.length) :
+    eval₂Mle (inputColumn i input).values (algebraMap K E) (vecOf 1 p) =
+      (Complete.inputLineLimbs (publicInputDigest input) (p.headD 0)).getD i.val 0 := by
+  obtain ⟨z, t, rfl⟩ := List.exists_cons_of_length_pos hp
+  rw [eval₂Mle, CMlPolynomialEval.evalMle_succ, CMlPolynomialEval.evalMle_zero,
+    CMlPolynomialEval.evalMleLayer_get]
+  fin_cases i <;>
+    simp [Complete.inputLineLimbs, Complete.digestScalars_publicDigest, inputColumn, vecOf,
+      PublicInput.word0, PublicInput.word1, CMlPolynomialEval.map, Vector.head,
+      CharTwo.sub_eq_add]
+
 /-- **The push side's boundary blocks are the verifier's framework fingerprints.** -/
-theorem bnd_pushWith (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.length = 3)
+theorem bnd_pushWith (input : PublicInput) (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.length = 3)
     (hsh : w.share = shareTotal (vecOf (2 ^ 4) w.alphas)
       (slotValues (verifierLayout prog s).bytecode (w.point.take prog.logSize)))
     (hlm : s.logMem ≤ w.point.length) (hls : prog.logSize ≤ w.point.length) :
     ((boundary prog s).filter fun b ↦ decide (b.side = Side.push)).map (fun b ↦
-        arkBWith prog s fl (toAlpha w.alphas) w.beta (w.vals _) w.point (.boundary b)) =
-      (fingerprints w.alphas w.memory (w.point.take s.logMem)
-        (w.point.take prog.logSize)
-        w.share (Verifier.gpow 0) 1 1).map
+        arkBWith prog s fl (toAlpha w.alphas) w.beta input (w.vals _) w.point (.boundary b)) =
+      (fingerprints w.alphas (Complete.inputLineLimbs (publicInputDigest input) (w.point.headD 0))
+        (w.point.take 1) w.memory (w.point.take s.logMem) (w.point.take prog.logSize)
+        w.share (Verifier.gpow 0) (Verifier.gpow 1) 1 1).map
           (w.beta + ·) := by
   obtain ⟨v0, v1, v2, -, -⟩ := valueOf_leanIsa prog s (fl := fl) w hm
   obtain ⟨a, b, c, habc⟩ : ∃ a b c, w.memory = [a, b, c] := by
@@ -1039,16 +1054,22 @@ theorem bnd_pushWith (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.len
   simp only [boundary, List.filter_cons, List.filter_nil, decide_true, decide_false, reduceCtorEq,
     ↓reduceIte, List.map_cons, List.map_nil, arkBWith, Bus.Source.publicValue, Bus.Source.κ,
     fingerprints]
-  rw [sum_coords_dot prog s (fl := fl) ha _ _ (by simp),
-    sum_coords_dot prog s (fl := fl) ha _ _ (by simp),
-    sum_coords_dot prog s (fl := fl) ha _ _ (by simp)]
+  have h1 : 1 ≤ w.point.length := s.logMem_pos.trans_le hlm
+  rw [sum_coords_dot prog s (fl := fl) ha input _ _ (by simp),
+    sum_coords_dot prog s (fl := fl) ha input _ _ (by simp),
+    sum_coords_dot prog s (fl := fl) ha input _ _ (by simp),
+    sum_coords_dot prog s (fl := fl) ha input _ _ (by simp)]
   simp only [List.cons.injEq, and_true, CharTwo.sub_eq_add]
-  refine ⟨congrArg (w.beta + ·) ?_, congrArg (w.beta + ·) ?_, congrArg (w.beta + ·) ?_⟩
+  refine ⟨congrArg (w.beta + ·) ?_, congrArg (w.beta + ·) ?_, congrArg (w.beta + ·) ?_,
+    congrArg (w.beta + ·) ?_⟩
   · simp [Bus.coordValue, channelSep_state.1, sepState, Verifier.gpow]
+  · simp [Bus.coordValue, channelSep_mem.1, sepMem, ← indexMle_take w.point h1,
+      eval_inputColumn _ input _ h1, Complete.inputLineLimbs, Complete.digestScalars_publicDigest,
+      PublicInput.word0, PublicInput.word1, ← Complete.gen_eq_ofK, Verifier.gpow]
   · simp [Bus.coordValue, channelSep_mem.1, v0, v1, v2, sepMem,
       ← indexMle_take w.point hlm, habc, ← Complete.gen_eq_ofK]
   · rw [dot_take_map_append _ _ _ _ (by simp [ha]),
-      hsh, bytecode_entries prog s (fl := fl) w.point hls]
+      hsh, bytecode_entries prog s (fl := fl) input w.point hls]
     refine congrArg₂ (· + ·) ?_ ?_
     · simp [Bus.coordValue, channelSep_bytecode.1, sepBytecode, ← indexMle_take w.point hls,
         Complete.ofK_gpow, Verifier.gpow]
@@ -1057,28 +1078,28 @@ theorem bnd_pushWith (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.len
       simp only [List.map_map, Function.comp_def, Bus.coordValue]
 
 /-- `bnd_pushWith` at the deployed instance. -/
-theorem bnd_push (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.length = 3)
+theorem bnd_push (input : PublicInput) (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.length = 3)
     (hsh : w.share = shareTotal (vecOf (2 ^ 4) w.alphas)
       (slotValues (verifierLayout prog s).bytecode (w.point.take prog.logSize)))
     (hlm : s.logMem ≤ w.point.length) (hls : prog.logSize ≤ w.point.length) :
     ((boundary prog s).filter fun b ↦ decide (b.side = Side.push)).map (fun b ↦
-        arkB prog s (toAlpha w.alphas) w.beta (w.vals _) w.point (.boundary b)) =
-      (fingerprints w.alphas w.memory (w.point.take s.logMem)
-        (w.point.take prog.logSize)
-        w.share (Verifier.gpow 0) 1 1).map
+        arkB prog s (toAlpha w.alphas) w.beta input (w.vals _) w.point (.boundary b)) =
+      (fingerprints w.alphas (Complete.inputLineLimbs (publicInputDigest input) (w.point.headD 0))
+        (w.point.take 1) w.memory (w.point.take s.logMem) (w.point.take prog.logSize)
+        w.share (Verifier.gpow 0) (Verifier.gpow 1) 1 1).map
           (w.beta + ·) :=
-  bnd_pushWith prog s w ha hm hsh hlm hls
+  bnd_pushWith prog s input w ha hm hsh hlm hls
 
 /-- **The pull side's boundary blocks are the verifier's framework fingerprints.** -/
-theorem bnd_pull (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.length = 3)
+theorem bnd_pull (input : PublicInput) (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.length = 3)
     (hsh : w.share = shareTotal (vecOf (2 ^ 4) w.alphas)
       (slotValues (verifierLayout prog s).bytecode (w.point.take prog.logSize)))
     (hlm : s.logMem ≤ w.point.length) (hls : prog.logSize ≤ w.point.length) :
     ((boundary prog s).filter fun b ↦ decide (b.side = Side.pull)).map (fun b ↦
-        arkBWith prog s fl (toAlpha w.alphas) w.beta (w.vals _) w.point (.boundary b)) =
-      (fingerprints w.alphas w.memory (w.point.take s.logMem)
-        (w.point.take prog.logSize)
-        w.share (Verifier.gpow (2 ^ (verifierLayout prog s).logBytecode - 1)) w.mf w.bf).map
+        arkBWith prog s fl (toAlpha w.alphas) w.beta input (w.vals _) w.point (.boundary b)) =
+      (fingerprints w.alphas (Complete.inputLineLimbs (publicInputDigest input) (w.point.headD 0))
+        (w.point.take 1) w.memory (w.point.take s.logMem) (w.point.take prog.logSize)
+        w.share (Verifier.gpow (2 ^ (verifierLayout prog s).logBytecode - 1)) 1 w.mf w.bf).map
           (w.beta + ·) := by
   obtain ⟨v0, v1, v2, v3, v4⟩ := valueOf_leanIsa prog s (fl := fl) w hm
   obtain ⟨a, b, c, habc⟩ : ∃ a b c, w.memory = [a, b, c] := by
@@ -1087,18 +1108,24 @@ theorem bnd_pull (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.length 
   simp only [boundary, List.filter_cons, List.filter_nil, decide_true, decide_false, reduceCtorEq,
     ↓reduceIte, List.map_cons, List.map_nil, arkBWith, Bus.Source.publicValue, Bus.Source.κ,
     fingerprints]
-  rw [sum_coords_dot prog s (fl := fl) ha _ _ (by simp),
-    sum_coords_dot prog s (fl := fl) ha _ _ (by simp),
-    sum_coords_dot prog s (fl := fl) ha _ _ (by simp)]
+  have h1 : 1 ≤ w.point.length := s.logMem_pos.trans_le hlm
+  rw [sum_coords_dot prog s (fl := fl) ha input _ _ (by simp),
+    sum_coords_dot prog s (fl := fl) ha input _ _ (by simp),
+    sum_coords_dot prog s (fl := fl) ha input _ _ (by simp),
+    sum_coords_dot prog s (fl := fl) ha input _ _ (by simp)]
   simp only [List.cons.injEq, and_true, CharTwo.sub_eq_add]
-  refine ⟨congrArg (w.beta + ·) ?_, congrArg (w.beta + ·) ?_, congrArg (w.beta + ·) ?_⟩
+  refine ⟨congrArg (w.beta + ·) ?_, congrArg (w.beta + ·) ?_, congrArg (w.beta + ·) ?_,
+    congrArg (w.beta + ·) ?_⟩
   · simp [Bus.coordValue, channelSep_state.2, sepState, Verifier.gpow, LeanIsaProgram.pcFinal,
       Complete.ofK_gpow]
     rfl
+  · simp [Bus.coordValue, channelSep_mem.2, sepMem, ← indexMle_take w.point h1,
+      eval_inputColumn _ input _ h1, Complete.inputLineLimbs, Complete.digestScalars_publicDigest,
+      PublicInput.word0, PublicInput.word1, ← Complete.gen_eq_ofK]
   · simp [Bus.coordValue, channelSep_mem.2, v0, v1, v2, v3, sepMem,
       ← indexMle_take w.point hlm, habc, ← Complete.gen_eq_ofK]
   · rw [dot_take_map_append _ _ _ _ (by simp [ha]),
-      hsh, bytecode_entries prog s (fl := fl) w.point hls]
+      hsh, bytecode_entries prog s (fl := fl) input w.point hls]
     refine congrArg₂ (· + ·) ?_ ?_
     · simp [Bus.coordValue, channelSep_bytecode.2, sepBytecode, ← indexMle_take w.point hls,
         Complete.ofK_gpow, Verifier.gpow, v4]
@@ -1169,10 +1196,10 @@ theorem padWeight_vecOf (t : Fin 6) {p : List E} (hp : p.length = (leanIsaWith p
 
 /-- A flush block's public value is its padding term: one less its form at the padding row,
 times the padding weight. -/
-theorem arkB_flush (α : Fin 16 → E) (β : E)
+theorem arkB_flush (α : Fin 16 → E) (β : E) (input : PublicInput)
     (vals : Vector E (leanIsaWith prog s fl).busClaims) (p : List E) (t : Fin 6)
     (f : Fin ((leanIsaWith prog s fl).flushes (opI prog s fl t)).length) :
-    arkBWith prog s fl α β vals p (.flush (opI prog s fl t) f) =
+    arkBWith prog s fl α β input vals p (.flush (opI prog s fl t) f) =
       (1 - arkG prog s fl α β t (padE prog s fl t) (.flush (opI prog s fl t) f)) *
         Bus.padWeight (s.rows t) (vecOf (s.τ t) p) := by
   rw [arkG_flush_self]
@@ -1191,21 +1218,22 @@ theorem arkB_flush (α : Fin 16 → E) (β : E)
 
 /-- **A side's flush blocks' public values are the verifier's padding terms.** -/
 theorem flushSrcs_map_arkB {alphas : List E} (ha : alphas.length = 16) (side : Side) (β : E)
+    (input : PublicInput)
     (vals : Vector E (leanIsaWith prog s fl).busClaims) (p : List E)
     (hp : p.length = (leanIsaWith prog s fl).μBus) :
     ((List.finRange 6).flatMap (flushSrcs prog s fl side)).map
-        (arkBWith prog s fl (toAlpha alphas) β vals p) =
+        (arkBWith prog s fl (toAlpha alphas) β input vals p) =
       ((List.finRange 6).flatMap (refBlocks s side)).map (refPad alphas β p) := by
   rw [List.map_flatMap, List.map_flatMap]
   refine congrArg (fun g ↦ (List.finRange 6).flatMap g) (funext fun t ↦ ?_)
-  have h1 : (flushSrcs prog s fl side t).map (arkBWith prog s fl (toAlpha alphas) β vals p) =
+  have h1 : (flushSrcs prog s fl side t).map (arkBWith prog s fl (toAlpha alphas) β input vals p) =
       ((flushSrcs prog s fl side t).map
         (arkG prog s fl (toAlpha alphas) β t (padE prog s fl t))).map
           fun a ↦ (1 - a) * Bus.padWeight (s.rows t) (vecOf (s.τ t) p) := by
     rw [List.map_map]
     refine List.map_congr_left fun src hsrc ↦ ?_
     obtain ⟨f, -, rfl⟩ := List.mem_map.mp hsrc
-    exact arkB_flush prog s _ β vals p t f
+    exact arkB_flush prog s _ β input vals p t f
   rw [h1, flushSrcs_map_arkG prog s β ha side t t, List.map_map]
   refine List.map_congr_left fun b hb ↦ ?_
   obtain ⟨c, -, rfl⟩ := List.mem_map.mp hb
@@ -1215,10 +1243,10 @@ theorem flushSrcs_map_arkB {alphas : List E} (ha : alphas.length = 16) (side : S
   ring
 
 /-- **The count blocks' public values are the verifier's padding terms.** -/
-theorem countSources_map_arkB (α : Fin 16 → E) (β : E)
+theorem countSources_map_arkB (α : Fin 16 → E) (β : E) (input : PublicInput)
     (vals : Vector E (leanIsaWith prog s fl).busClaims) (p : List E)
     (hp : p.length = (leanIsaWith prog s fl).μBus) :
-    (Bus.countSources (leanIsaWith prog s fl)).map (arkBWith prog s fl α β vals p) =
+    (Bus.countSources (leanIsaWith prog s fl)).map (arkBWith prog s fl α β input vals p) =
       [] ++ (Complete.countBlocks s).map (refPad [1] 0 p) := by
   rw [countSources_leanIsa, countBlocks_eq, List.nil_append, List.map_flatMap, List.map_flatMap]
   refine congrArg (fun g ↦ (List.finRange 6).flatMap g) (funext fun t ↦ ?_)
@@ -1348,20 +1376,20 @@ theorem lowAt_eq (k : Fin 3) (b : Fin (Bus.blocks (leanIsaWith prog s fl) k).n) 
   exact Vector.getElem_ofFn hi
 
 /-- The protocol's public sum of a side, read over the side's blocks in order. -/
-theorem sum_weight_publicValue (k : Fin 3) (α : Fin 16 → E) (β : E)
+theorem sum_weight_publicValue (k : Fin 3) (α : Fin 16 → E) (β : E) (input : PublicInput)
     (vals : Vector E (leanIsaWith prog s fl).busClaims) (p : List E)
     (hp : p.length = (leanIsaWith prog s fl).μBus) :
     ∑ b : Fin (Bus.blocks (leanIsaWith prog s fl) k).n,
         Bus.weight (leanIsaWith_conditions prog s fl) k b (vecOf _ p) *
-          (Bus.src (leanIsaWith prog s fl) k b).publicValue α β vals
+          (Bus.src (leanIsaWith prog s fl) k b).publicValue α β input vals
             (Bus.lowAt (leanIsaWith_conditions prog s fl) k b (vecOf _ p)) =
       ∑ i ∈ range (Bus.sources (leanIsaWith prog s fl) k).length,
         Complete.blockSel ((Bus.sources (leanIsaWith prog s fl) k).map Bus.Source.κ)
           (leanIsaWith prog s fl).μBus i p *
           ((Bus.sources (leanIsaWith prog s fl) k).map
-            (arkBWith prog s fl α β vals p)).getD i 0 := by
+            (arkBWith prog s fl α β input vals p)).getD i 0 := by
   have h := sum_weight_src (leanIsaWith_conditions prog s fl) k (srcDefault prog s fl)
-    (arkBWith prog s fl α β vals p) (vecOf _ p)
+    (arkBWith prog s fl α β input vals p) (vecOf _ p)
   rw [toList_vecOf _ hp] at h
   rw [← h]
   refine Finset.sum_congr rfl fun b _ ↦ ?_
@@ -1370,14 +1398,14 @@ theorem sum_weight_publicValue (k : Fin 3) (α : Fin 16 → E) (β : E)
 
 /-- A side's total, from its blocks' heights and public values over the verifier's framework and
 blocks. -/
-theorem total_eq (k : Fin 3) (α : Fin 16 → E) (β v : E)
+theorem total_eq (k : Fin 3) (α : Fin 16 → E) (β v : E) (input : PublicInput)
     (vals : Vector E (leanIsaWith prog s fl).busClaims) (p : List E)
     (hp : p.length = (leanIsaWith prog s fl).μBus) (fw : List ℕ) (blocks : List BusBlock)
     (A : List E) (pyv : BusBlock → E) (hκ : (Bus.sources (leanIsaWith prog s fl) k).map
       Bus.Source.κ = Complete.sideSizes fw blocks) (hA : A.length = fw.length)
-    (hG : (Bus.sources (leanIsaWith prog s fl) k).map (arkBWith prog s fl α β vals p) =
+    (hG : (Bus.sources (leanIsaWith prog s fl) k).map (arkBWith prog s fl α β input vals p) =
       A ++ blocks.map pyv) :
-    Bus.total (leanIsaWith_conditions prog s fl) k α β (vecOf _ p) v vals =
+    Bus.total (leanIsaWith_conditions prog s fl) k α β (vecOf _ p) v input vals =
       v + ∑ i ∈ range fw.length, Complete.blockSel (Complete.sideSizes fw blocks) p.length i p *
           A.getD i 0 +
         (∑ i ∈ range (fw.length + blocks.length),
@@ -1390,7 +1418,7 @@ theorem total_eq (k : Fin 3) (α : Fin 16 → E) (β v : E)
   simp only [mul_one] at hw1
   rw [toList_vecOf _ hp] at hw1
   unfold Bus.total
-  rw [sum_weight_publicValue prog s k _ _ _ _ hp, hw1, side_total_eq _ _ _ _ _ _ _ hκ hA hG,
+  rw [sum_weight_publicValue prog s k _ _ input _ _ hp, hw1, side_total_eq _ _ _ _ _ _ _ hκ hA hG,
     side_ones_eq _ _ _ _ hκ, hp, CharTwo.sub_eq_add]
   ring
 
@@ -1402,7 +1430,7 @@ theorem busOut_totals (w : BusWit) (hp : w.point.length = (leanIsaWith prog s fl
       (slotValues (verifierLayout prog s).bytecode (w.point.take prog.logSize))) (k : Fin 3) :
     (Bus.busOut (leanIsaWith_conditions prog s fl) (w.layer (leanIsaWith prog s fl) input)
         (w.vals (leanIsaWith prog s fl))).totals k =
-      (w.result (verifierLayout prog s)).totals.getD k 0 := by
+      (w.result (verifierLayout prog s) (publicInputDigest input)).totals.getD k 0 := by
   have hlm : s.logMem ≤ w.point.length :=
     hp ▸ (leanIsaWith_conditions prog s fl).κ_le_of_boundaryColumn
     (c := memCol 0) (by rw [boundaryColumns_leanIsa]; exact List.mem_cons_self)
@@ -1416,15 +1444,15 @@ theorem busOut_totals (w : BusWit) (hp : w.point.length = (leanIsaWith prog s fl
   match k with
   | ⟨0, _⟩ =>
     have hG : (Bus.sources (leanIsaWith prog s fl) 0).map
-        (arkBWith prog s fl (toAlpha w.alphas) w.beta (w.vals _) w.point) =
-        (fingerprints w.alphas w.memory (w.point.take s.logMem)
-          (w.point.take prog.logSize)
-          w.share (Verifier.gpow 0) 1 1).map
+        (arkBWith prog s fl (toAlpha w.alphas) w.beta input (w.vals _) w.point) =
+        (fingerprints w.alphas (Complete.inputLineLimbs (publicInputDigest input) (w.point.headD 0))
+          (w.point.take 1) w.memory (w.point.take s.logMem) (w.point.take prog.logSize)
+          w.share (Verifier.gpow 0) (Verifier.gpow 1) 1 1).map
             (w.beta + ·) ++ (Complete.pushBlocks s).map (refPad w.alphas w.beta w.point) := by
       rw [Bus.sources_zero, sideSources_leanIsa, List.map_append, List.map_map,
-        flushSrcs_map_arkB prog s ha .push w.beta _ _ hp, ← pushBlocks_eq]
-      exact congrArg (· ++ _) (bnd_pushWith prog s w ha hm hsh hlm hls)
-    refine (total_eq prog s 0 _ _ _ _ _ hp _ _ _ _
+        flushSrcs_map_arkB prog s ha .push w.beta input _ _ hp, ← pushBlocks_eq]
+      exact congrArg (· ++ _) (bnd_pushWith prog s input w ha hm hsh hlm hls)
+    refine (total_eq prog s 0 _ _ _ input _ _ hp _ _ _ _
       (sideSources_map_κ prog s .push _ (pushBlocks_eq s)) (by simp [fingerprints]; rfl)
       hG).trans ?_
     simp only [Complete.busOut, List.getD_cons_zero]
@@ -1432,24 +1460,24 @@ theorem busOut_totals (w : BusWit) (hp : w.point.length = (leanIsaWith prog s fl
     rfl
   | ⟨1, _⟩ =>
     have hG : (Bus.sources (leanIsaWith prog s fl) 1).map
-        (arkBWith prog s fl (toAlpha w.alphas) w.beta (w.vals _) w.point) =
-        (fingerprints w.alphas w.memory (w.point.take s.logMem)
-          (w.point.take prog.logSize)
-          w.share (Verifier.gpow (2 ^ (verifierLayout prog s).logBytecode - 1)) w.mf w.bf).map
+        (arkBWith prog s fl (toAlpha w.alphas) w.beta input (w.vals _) w.point) =
+        (fingerprints w.alphas (Complete.inputLineLimbs (publicInputDigest input) (w.point.headD 0))
+          (w.point.take 1) w.memory (w.point.take s.logMem) (w.point.take prog.logSize)
+          w.share (Verifier.gpow (2 ^ (verifierLayout prog s).logBytecode - 1)) 1 w.mf w.bf).map
             (w.beta + ·) ++ (Complete.pullBlocks s).map (refPad w.alphas w.beta w.point) := by
       rw [Bus.sources_one, sideSources_leanIsa, List.map_append, List.map_map,
-        flushSrcs_map_arkB prog s ha .pull w.beta _ _ hp, ← pullBlocks_eq]
-      exact congrArg (· ++ _) (bnd_pull prog s w ha hm hsh hlm hls)
-    refine (total_eq prog s 1 _ _ _ _ _ hp _ _ _ _
+        flushSrcs_map_arkB prog s ha .pull w.beta input _ _ hp, ← pullBlocks_eq]
+      exact congrArg (· ++ _) (bnd_pull prog s input w ha hm hsh hlm hls)
+    refine (total_eq prog s 1 _ _ _ input _ _ hp _ _ _ _
       (sideSources_map_κ prog s .pull _ (pullBlocks_eq s)) (by simp [fingerprints]; rfl)
       hG).trans ?_
     simp only [Complete.busOut, List.getD_cons_succ, List.getD_cons_zero]
     rw [Complete.layout_pull, accumulateSide_snd_eq _ _ _ _ _ _ _ _ _ (by simp [fingerprints])]
     rfl
   | ⟨2, _⟩ =>
-    refine (total_eq prog s 2 _ _ _ _ _ hp [] (Complete.countBlocks s) [] _
+    refine (total_eq prog s 2 _ _ _ input _ _ hp [] (Complete.countBlocks s) [] _
       (by rw [Bus.sources_two]; exact countSources_map_κ prog s) rfl
-      (by rw [Bus.sources_two]; exact countSources_map_arkB prog s _ _ _ _ hp)).trans ?_
+      (by rw [Bus.sources_two]; exact countSources_map_arkB prog s _ _ input _ _ hp)).trans ?_
     simp only [Complete.busOut, List.getD_cons_succ, List.getD_cons_zero]
     rw [Complete.layout_count, accumulateSide_snd_eq _ _ _ _ _ _ _ _ _ rfl]
     rfl

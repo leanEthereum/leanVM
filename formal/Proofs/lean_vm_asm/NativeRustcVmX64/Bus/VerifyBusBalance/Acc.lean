@@ -58,25 +58,25 @@ theorem formsBytes_le : formsBytes ≤ busBytes := by
 end
 
 public section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {pub : Vector UInt64 4} {m0 : MachineData}
 
 /-- The bus's first `n` bytes for a callee. -/
-theorem bus_inOk (h : VerifyBusBalancePre a s0 L m0) {d : MachineData} {c Nc n : Nat}
-    (fr : St m0 c d) (hc : c ≤ 7040) (hle : 7088 - c + Nc ≤ NN) (hn : n ≤ busBytes) :
-    InOk d (reg m0 .rdx) n Nc :=
+theorem bus_inOk (h : VerifyBusBalancePre a s0 L pub m0) {d : MachineData} {c Nc n : Nat}
+    (fr : St m0 c d) (hc : c ≤ 7216) (hle : 7264 - c + Nc ≤ NN) (hn : n ≤ busBytes) :
+    InOk d (reg m0 .rcx) n Nc :=
   have hb := cal_out h fr hc hle (pre_bus h)
   ⟨⟨fun i hi ↦ hb.1 i (by omega), NativeRustcVm.NoWrap.mono hb.2.1 hn⟩,
     NativeRustcVm.Apart.mono hb.2.2.2.2.1 (Nat.le_refl _) (by omega) (Nat.le_refl _)
       (Nat.le_refl _)⟩
 
 /-- The bus is apart from the frame's locals. -/
-theorem bus_loc (h : VerifyBusBalancePre a s0 L m0) {n j l : Nat} (hn : n ≤ busBytes)
-    (hjl : j + l ≤ 7088) : NativeRustcVm.Apart (reg m0 .rdx) n (loc m0 j) l :=
+theorem bus_loc (h : VerifyBusBalancePre a s0 L pub m0) {n j l : Nat} (hn : n ≤ busBytes)
+    (hjl : j + l ≤ 7264) : NativeRustcVm.Apart (reg m0 .rcx) n (loc m0 j) l :=
   NativeRustcVm.Apart.mono (apart_loc (pre_stack h) (pre_bus h).2.2.2.2.1 hjl) (Nat.le_refl _)
     (by omega) (Nat.le_refl _) (Nat.le_refl _)
 
 /-- A local of the frame is apart from the read-only data. -/
-theorem loc_ro (h : VerifyBusBalancePre a s0 L m0) {j l : Nat} (hjl : j + l ≤ 7088) :
+theorem loc_ro (h : VerifyBusBalancePre a s0 L pub m0) {j l : Nat} (hjl : j + l ≤ 7264) :
     RodataApart (loc m0 j) l := fun t ↦
   (apart_loc (pre_stack h) ((pre_ro h) t).2.2 hjl).symm
 
@@ -86,36 +86,39 @@ end
 
 /-- A read-only region that does not overlap either writable part of the bus. -/
 def AccRead (m0 d : MachineData) (p : BitVec 64) (n : Nat) : Prop :=
-  InOk d p n accumulateSideStack ∧ Apart p n (reg m0 .rdx) busBytes
+  InOk d p n accumulateSideStack ∧ Apart p n (reg m0 .rcx) busBytes
 
 /-- Only these parts of the bus and the call's local result can change. -/
 def AccWrites (m0 : MachineData) (o : Nat) (q : BitVec 64) : Prop :=
   NativeRustcVm.InRange (loc m0 o) 32 q ∨
-    NativeRustcVm.InRange (reg m0 .rdx) formsBytes q ∨
-    NativeRustcVm.InRange (off (reg m0 .rdx) busScratchOff) formBufBytes q
+    NativeRustcVm.InRange (reg m0 .rcx) formsBytes q ∨
+    NativeRustcVm.InRange (off (reg m0 .rcx) busScratchOff) formBufBytes q
 
 /-- The two `fingerprints` calls use the same local slots, with different values in them. -/
 structure FpArgs (m0 d : MachineData) : Prop where
-  out : reg d .rdi = loc m0 3680
-  weights : reg d .rsi = loc m0 3752
-  memory : reg d .rdx = loc m0 336
-  memoryIndex : reg d .rcx = loc m0 2016
-  bytecodeIndex : reg d .r8 = loc m0 2040
-  value : reg d .r9 = loc m0 136
-  pc : stackArg d 0 = loc m0 408
-  memoryCount : stackArg d 1 = loc m0 432
-  bytecodeCount : stackArg d 2 = loc m0 456
+  out : reg d .rdi = loc m0 2192
+  weights : reg d .rsi = loc m0 3880
+  input : reg d .rdx = loc m0 2120
+  inputIndex : reg d .rcx = loc m0 2024
+  memory : reg d .r8 = loc m0 312
+  memoryIndex : reg d .r9 = loc m0 2048
+  bytecodeIndex : stackArg d 0 = loc m0 2072
+  value : stackArg d 1 = loc m0 128
+  pc : stackArg d 2 = loc m0 416
+  inputCount : stackArg d 3 = loc m0 440
+  memoryCount : stackArg d 4 = loc m0 464
+  bytecodeCount : stackArg d 5 = loc m0 488
 
 end
 
 public section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {pub : Vector UInt64 4} {m0 : MachineData}
 
-theorem accLocalIn (h : VerifyBusBalancePre a s0 L m0) {d : MachineData} (fr : St m0 0 d)
-    {j n : Nat} (hj : 8 ≤ j) (hn : j + n ≤ 7040) : AccRead m0 d (loc m0 j) n :=
+theorem accLocalIn (h : VerifyBusBalancePre a s0 L pub m0) {d : MachineData} (fr : St m0 0 d)
+    {j n : Nat} (hj : 8 ≤ j) (hn : j + n ≤ 7216) : AccRead m0 d (loc m0 j) n :=
   ⟨cal_localIn h fr (by decide) le_acc hj (by omega), (bus_loc h (le_refl _) (by omega)).symm⟩
 
-theorem accRodataIn (h : VerifyBusBalancePre a s0 L m0) {d : MachineData} (fr : St m0 0 d)
+theorem accRodataIn (h : VerifyBusBalancePre a s0 L pub m0) {d : MachineData} (fr : St m0 0 d)
     (it : NativeRustcVm.Data.Item) {n : Nat} (hn : n ≤ it.bytes.length) :
     AccRead m0 d (rodataAddr it) n :=
   have hr := cal_ro h fr (by decide) le_acc it
@@ -131,18 +134,18 @@ theorem stackArg_at {d : MachineData} {c i : Nat} {x : UInt64}
   unfold stackArg
   rw [hsp, off_add, NativeRustcVm.wordOf_of_wordAt hw]
 
-private theorem bus_scratch_toNat (h : VerifyBusBalancePre a s0 L m0) :
-    (off (reg m0 .rdx) busScratchOff).toNat = (reg m0 .rdx).toNat + busScratchOff := by
+private theorem bus_scratch_toNat (h : VerifyBusBalancePre a s0 L pub m0) :
+    (off (reg m0 .rcx) busScratchOff).toNat = (reg m0 .rcx).toNat + busScratchOff := by
   apply NativeRustcVm.toNat_add_ofNat
   have hN := (pre_bus h).2.1
   rw [busBytes_eq] at hN
   rw [busScratchOff_eq]
-  change (reg m0 .rdx).toNat + 153560 ≤ 2 ^ 64 at hN
+  change (reg m0 .rcx).toNat + 153560 ≤ 2 ^ 64 at hN
   omega
 
-private theorem accRead_ok (h : VerifyBusBalancePre a s0 L m0) {d : MachineData} {p : BitVec 64}
-    {n : Nat} (hr : AccRead m0 d p n) (hfs : reg d .rsi = reg m0 .rdx)
-    (hsc : reg d .rdx = off (reg m0 .rdx) busScratchOff) : AccInputOk d p n := by
+private theorem accRead_ok (h : VerifyBusBalancePre a s0 L pub m0) {d : MachineData} {p : BitVec 64}
+    {n : Nat} (hr : AccRead m0 d p n) (hfs : reg d .rsi = reg m0 .rcx)
+    (hsc : reg d .rdx = off (reg m0 .rcx) busScratchOff) : AccInputOk d p n := by
   refine ⟨hr.1, ?_, ?_⟩
   · rw [hfs]
     exact NativeRustcVm.Apart.mono_right hr.2 (Nat.le_refl _) (Nat.add_le_add_left formsBytes_le _)
@@ -153,59 +156,65 @@ private theorem accRead_ok (h : VerifyBusBalancePre a s0 L m0) {d : MachineData}
 end
 
 public section
-variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {pub : Vector UInt64 4} {m0 : MachineData}
 
 /-- Invoke either fingerprint call with its actual local pointers. -/
-theorem fpCall (h : VerifyBusBalancePre a s0 L m0)
+theorem fpCall (h : VerifyBusBalancePre a s0 L pub m0)
     (hfp : Spec (Labels.label NativeRustcVmX64.Vm.Fingerprints.entryLabel) FingerprintsPre FingerprintsPost)
-    {st : MachineState} {next : Int64} {R : MachineState → Prop} (fr : St m0 48 st.data)
+    {st : MachineState} {next : Int64} {R : MachineState → Prop} (fr : St m0 32 st.data)
     (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.Fingerprints.entryLabel ∧ retOf st.data = next)
     (ha : FpArgs m0 st.data)
-    (cont : ∀ m2, St m0 56 m2 → FingerprintsPost st.data m2 →
+    (cont : ∀ m2, St m0 40 m2 → FingerprintsPost st.data m2 →
       NativeRustcVm.SameOutside st.data.dmem m2.dmem (fun q ↦
         NativeRustcVm.InRange (stackBelow st.data fingerprintsStack) fingerprintsStack q ∨
-        NativeRustcVm.InRange (loc m0 3680) 72 q) →
+        NativeRustcVm.InRange (loc m0 2192) 96 q) →
       Kept st.data.dmem m2.dmem →
       (∀ r, calleeSaved r = true → m2.regs.get64 r = st.data.regs.get64 r) →
       Eventually (step1 Host.exe) R ⟨m2, next⟩) :
     Eventually (step1 Host.exe) R st := by
   have hS := pre_stack h
-  have hle : 7088 - 48 + fingerprintsStack ≤ NN := by decide
-  have io {j n : Nat} (h1 : 56 ≤ j) (h2 : j + n ≤ 7088) : InOk st.data (loc m0 j) n fingerprintsStack :=
+  have hle : 7264 - 32 + fingerprintsStack ≤ NN := le_fp
+  have io {j n : Nat} (h1 : 40 ≤ j) (h2 : j + n ≤ 7264) : InOk st.data (loc m0 j) n fingerprintsStack :=
     cal_localIn h fr (by decide) hle h1 h2
-  have eio (j : Nat) (h1 : 56 ≤ j) (h2 : j + 24 ≤ 7088) : EWArgOk st.data (loc m0 j) fingerprintsStack :=
+  have eio (j : Nat) (h1 : 40 ≤ j) (h2 : j + 24 ≤ 7264) : EWArgOk st.data (loc m0 j) fingerprintsStack :=
     let hj := io h1 h2
     ⟨hj.1.1, hj.1.2, hj.2⟩
-  have hsp8 : rspOf st.data + 8#64 = loc m0 56 := by rw [fr.frame.sp]; exact off_add _ _ _
-  have hargs : ArgsOk st.data 3 := by
+  have hsp8 : rspOf st.data + 8#64 = loc m0 40 := by rw [fr.frame.sp]; exact off_add _ _ _
+  have hargs : ArgsOk st.data 6 := by
     refine ⟨?_, ?_⟩
     · rw [hsp8]
-      exact (io (j := 56) (by decide) (by decide)).1.1
+      exact (io (j := 40) (n := 48) (by decide) (by decide)).1.1
     · rw [fr.frame.sp, loc_toNat hS (by decide)]
       have := rsp_ge hS
       have := rsp_top hS
       have := N_ge
       omega
-  have hread : ∀ i < 3, EWArgOk st.data (stackArg st.data i) fingerprintsStack := by
+  have hread : ∀ i < 6, EWArgOk st.data (stackArg st.data i) fingerprintsStack := by
     intro i hi
-    obtain rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 := by omega
-    · rw [ha.pc]; exact eio 408 (by decide) (by decide)
-    · rw [ha.memoryCount]; exact eio 432 (by decide) (by decide)
-    · rw [ha.bytecodeCount]; exact eio 456 (by decide) (by decide)
-  have hap : ∀ i < 3, Apart (loc m0 3680) 72 (stackArg st.data i) 24 := by
+    obtain rfl | rfl | rfl | rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 := by omega
+    · rw [ha.bytecodeIndex]; exact eio 2072 (by decide) (by decide)
+    · rw [ha.value]; exact eio 128 (by decide) (by decide)
+    · rw [ha.pc]; exact eio 416 (by decide) (by decide)
+    · rw [ha.inputCount]; exact eio 440 (by decide) (by decide)
+    · rw [ha.memoryCount]; exact eio 464 (by decide) (by decide)
+    · rw [ha.bytecodeCount]; exact eio 488 (by decide) (by decide)
+  have hap : ∀ i < 6, Apart (loc m0 2192) 96 (stackArg st.data i) 24 := by
     intro i hi
-    obtain rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 := by omega
+    obtain rfl | rfl | rfl | rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 := by omega
+    · rw [ha.bytecodeIndex]; exact loc_apart hS (by decide) (by decide) (by decide)
+    · rw [ha.value]; exact loc_apart hS (by decide) (by decide) (by decide)
     · rw [ha.pc]; exact loc_apart hS (by decide) (by decide) (by decide)
+    · rw [ha.inputCount]; exact loc_apart hS (by decide) (by decide) (by decide)
     · rw [ha.memoryCount]; exact loc_apart hS (by decide) (by decide) (by decide)
     · rw [ha.bytecodeCount]; exact loc_apart hS (by decide) (by decide) (by decide)
-  refine callF h (c := 48) (Nc := fingerprintsStack) (lo := 3680) (len := 72)
-    (X := NativeRustcVm.InRange (loc m0 3680) 72) (by decide) hle (by decide)
+  refine callF h (c := 32) (Nc := fingerprintsStack) (lo := 2192) (len := 96)
+    (X := NativeRustcVm.InRange (loc m0 2192) 96) (by decide) hle (by decide)
     (fun _ hq ↦ .inr hq) hfp fr hpc ?_ ?_ ?_
   · unfold FingerprintsPre
-    rw [ha.out, ha.weights, ha.memory, ha.memoryIndex, ha.bytecodeIndex, ha.value, hsp8]
+    rw [ha.out, ha.weights, ha.input, ha.inputIndex, ha.memory, ha.memoryIndex, hsp8]
     exact ⟨cal_stack h fr (by decide) hle, hargs,
-      io (by decide) (by decide), io (by decide) (by decide), eio 2016 (by decide) (by decide),
-      eio 2040 (by decide) (by decide), eio 136 (by decide) (by decide), hread, io (by decide) (by decide),
+      io (by decide) (by decide), io (by decide) (by decide), eio 2024 (by decide) (by decide),
+      io (by decide) (by decide), eio 2048 (by decide) (by decide), hread, io (by decide) (by decide),
       loc_apart hS (by decide) (by decide) (by decide), loc_apart hS (by decide) (by decide) (by decide),
       loc_apart hS (by decide) (by decide) (by decide), loc_apart hS (by decide) (by decide) (by decide),
       loc_apart hS (by decide) (by decide) (by decide), loc_apart hS (by decide) (by decide) (by decide), hap⟩
@@ -216,20 +225,20 @@ theorem fpCall (h : VerifyBusBalancePre a s0 L m0)
     exact cont d fr' hpost hw hpost.2.2.2 hsv
 
 /-- `accumulate_side` uses the caller's disjoint forms and scratch, and returns a cubic total. -/
-theorem accCall (h : VerifyBusBalancePre a s0 L m0)
+theorem accCall (h : VerifyBusBalancePre a s0 L pub m0)
     (hacc : ∀ L rows bl F SL, Spec (Labels.label NativeRustcVmX64.Vm.AccumulateSide.entryLabel)
       (AccumulateSidePre L rows bl F SL) (AccumulateSidePost L rows bl F SL))
     {st : MachineState} {next : Int64} {R : MachineState → Prop} (fr : St m0 0 st.data)
     (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.AccumulateSide.entryLabel ∧ retOf st.data = next)
     {side : Nat} (hside : side < 3) {it : NativeRustcVm.Data.Item}
     (hit : it.bytes = (sideBlocks side).flatMap NativeRustcVm.Data.Block.bytes)
-    {o ol : Nat} (ho8 : 88 ≤ o) (ho : o + 32 ≤ 7040) (hol8 : 88 ≤ ol) (hol : ol + 968 ≤ 7040)
+    {o ol : Nat} (ho8 : 88 ≤ o) (ho : o + 32 ≤ 7216) (hol8 : 88 ≤ ol) (hol : ol + 984 ≤ 7216)
     {SL : BusLayoutW} (hSL : BusLayoutWAt st.data.dmem (loc m0 ol) SL)
     (hSLs : SL.tables.size = (sideBlocks side).length)
-    {F : Array (Array FormW)} (hF : FormsAt st.data.dmem (reg m0 .rdx) F)
+    {F : Array (Array FormW)} (hF : FormsAt st.data.dmem (reg m0 .rcx) F)
     (hfits : FitsUpTo F side)
-    (x0 : reg st.data .rdi = loc m0 o) (x1 : reg st.data .rsi = reg m0 .rdx)
-    (x2 : reg st.data .rdx = off (reg m0 .rdx) busScratchOff)
+    (x0 : reg st.data .rdi = loc m0 o) (x1 : reg st.data .rsi = reg m0 .rcx)
+    (x2 : reg st.data .rdx = off (reg m0 .rcx) busScratchOff)
     (x3 : (reg st.data .rcx).toNat = side) (x4 : reg st.data .r8 = rodataAddr it)
     (x5 : (reg st.data .r9).toNat = (sideBlocks side).length)
     (a0 : stackArg st.data 0 = reg m0 .rsi) (a1 : stackArg st.data 1 = loc m0 ol)
@@ -249,7 +258,7 @@ theorem accCall (h : VerifyBusBalancePre a s0 L m0)
     (htree : NativeRustcVm.ewOf st.data.dmem (stackArg st.data 9) = tree)
     (cont : ∀ m2, St m0 8 m2 →
       OptEWAt m2.dmem (loc m0 o) (some (accumulateSide F side (sideOf L side) SL fps w beta pt tree).2) →
-      FormsAt m2.dmem (reg m0 .rdx) (accumulateSide F side (sideOf L side) SL fps w beta pt tree).1 →
+      FormsAt m2.dmem (reg m0 .rcx) (accumulateSide F side (sideOf L side) SL fps w beta pt tree).1 →
       FitsUpTo (accumulateSide F side (sideOf L side) SL fps w beta pt tree).1 (side + 1) →
       NativeRustcVm.SameOutside st.data.dmem m2.dmem (fun q ↦
         NativeRustcVm.InRange (stackBelow st.data accumulateSideStack) accumulateSideStack q ∨ AccWrites m0 o q) →
@@ -258,20 +267,20 @@ theorem accCall (h : VerifyBusBalancePre a s0 L m0)
       Eventually (step1 Host.exe) R ⟨m2, next⟩) :
     Eventually (step1 Host.exe) R st := by
   have hS := pre_stack h
-  have hen : 7088 - 0 + accumulateSideStack ≤ NN := le_acc
+  have hen : 7264 - 0 + accumulateSideStack ≤ NN := le_acc
   have hbus := pre_bus h
   have hbn := hbus.2.1
   have hbn' := bus_scratch_toNat h
   have hsb : busScratchOff + formBufBytes ≤ busBytes := le_rfl
   have hbusIO := bus_inOk h fr (by decide) hen (le_refl busBytes)
-  have hscIO : InOk st.data (off (reg m0 .rdx) busScratchOff) formBufBytes accumulateSideStack :=
+  have hscIO : InOk st.data (off (reg m0 .rcx) busScratchOff) formBufBytes accumulateSideStack :=
     ⟨⟨NativeRustcVm.Mapped.sub hbusIO.1.1 hsb, NativeRustcVm.NoWrap.sub hbn hsb⟩,
       (NativeRustcVm.Apart.mono_right (NativeRustcVm.Apart.symm hbusIO.2)
         (by rw [hbn']; omega) (by rw [hbn', Nat.add_assoc]; exact Nat.add_le_add_left hsb _)).symm⟩
-  have hscRO : RodataApart (off (reg m0 .rdx) busScratchOff) formBufBytes := fun i ↦
+  have hscRO : RodataApart (off (reg m0 .rcx) busScratchOff) formBufBytes := fun i ↦
     (((pre_busR h) i).symm.mono_right (by rw [hbn']; omega)
       (by rw [hbn', Nat.add_assoc]; exact Nat.add_le_add_left hsb _)).symm
-  have hfsRO : RodataApart (reg m0 .rdx) formsBytes := fun i ↦
+  have hfsRO : RodataApart (reg m0 .rcx) formsBytes := fun i ↦
     (((pre_busR h) i).symm.mono_right (le_refl _)
       (Nat.add_le_add_left formsBytes_le _)).symm
   have hargs : ArgsOk st.data 10 := by

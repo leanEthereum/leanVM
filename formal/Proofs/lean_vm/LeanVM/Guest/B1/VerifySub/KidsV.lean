@@ -167,9 +167,9 @@ theorem rho_kidE {Krho : ℕ}
   (S.rho_kidOk κ bs sqE a Q hT htk hτ hτ64).exact fun _ ↦ .free loop0_exactFree
 
 omit H in
-theorem kc_kidE (hfit : Lift.RunsFit fs cert) :
+theorem kc_kidE :
     KidOk fs cert κ ((S.kids bs sqE a Q).getD 9 noKid) (fs fn_idx% «keccak_claims») ExE :=
-  (S.kc_kidOk hfit κ bs sqE a Q).exact fun _ ↦ .free kc_exactFree
+  (S.kc_kidOk κ bs sqE a Q).exact fun _ ↦ .free kc_exactFree
 
 end ChildSegs
 
@@ -203,7 +203,7 @@ theorem vs_kidsDepBPRE {bytecode : List K} {iv : Digest256} {c : Child} {S : Chi
   ⟨S.gpwRate_kidE κ bs sqE a Q hg, S.gpwMem_kidE κ bs sqE a Q hg, ChildSegs.lceL0_kidE κ bs sqE a Q H (by omega),
     hk 3 (by decide), ChildSegs.lceL16_kidE κ bs sqE a Q H (by omega), S.spf_kidE κ bs sqE a Q hfit,
     ChildSegs.vbg_kidE κ bs sqE a Q H hfit hinj (by omega) W, hk 7 (by decide),
-    S.rho_kidE κ bs sqE a Q hT htk hτ hτ64, S.kc_kidE κ bs sqE a Q hfit, hk 10 (by decide),
+    S.rho_kidE κ bs sqE a Q hT htk hτ hτ64, S.kc_kidE κ bs sqE a Q, hk 10 (by decide),
     ChildSegs.rst_kidE κ bs sqE a Q H hl14, hk 12 (by decide), hk 13 (by decide), trivial⟩
 
 end

@@ -101,8 +101,8 @@ theorem vsOwnShape (hbl : bytecode.length = 2 ^ 23) : VsOwnShape S S.ownW where
   pool := by
     show S.H.poolW.length = lit% Tables.nClaims
     have hx5 : S.H.xs5.length = 5 := (S.H_run (S.s4_pend hbl)).1.hx5
-    simp only [Tables.VtHonest.poolW, Tables.VtHonest.pcW, List.length_append, List.length_replicate,
-      List.length_map, hx5]
+    simp only [Tables.VtHonest.poolW, List.length_append, List.length_replicate,
+      hx5]
     rfl
   stream := rfl
   rows := rfl

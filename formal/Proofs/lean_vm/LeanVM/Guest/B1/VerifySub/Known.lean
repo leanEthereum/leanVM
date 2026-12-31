@@ -96,8 +96,8 @@ below `26` (dispatched as `kb[7]·g^6`). -/
 def kbBound (i : ℕ) : ℕ := [1, 32, 32, 32, 32, 32, 32, 26].getD i 0
 
 /-- What the placement and the size check give of the base: the table logs `hs`, the memory's log
-at most `30`, every table's below `32` and the Keccak table's at most `25`; `g_total` (`337`),
-`col_offsets` (`338`) and `g^m` (`339`). -/
+at most `30`, every table's below `32` and the Keccak table's at most `25`; `g_total` (`340`),
+`col_offsets` (`341`) and `g^m` (`342`). -/
 def PlaceKnown (rd : Reader) (σ : Val) (logMem : ℕ) (ds : List E) : Prop :=
   ∃ hs : List ℕ, hs.length = Tables.nTables ∧ ds = hs.map (gen ^ ·) ∧ logMem ≤ 30 ∧ (∀ x ∈ hs, x < 32) ∧
     hs.getD 5 0 ≤ 25 ∧
