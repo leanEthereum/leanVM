@@ -1,0 +1,132 @@
+name: Memfuncs bench (temporary)
+
+# TEMPORARY: remove this file before any merge. It measures the draft that links `crates/memfuncs` (`memcpy`,
+# `memmove`, `memset`, `bcmp`) into `leanvm-bench` in place of glibc's, and gates nothing.
+#
+# On each testbed it builds `leanvm-bench` twice, without and with the feature `memfuncs`, checks that the second binds
+# the four symbols to its own definitions and the first to glibc, and runs both in turns, `ROUNDS` times, in the order
+# glibc, ours, ours, glibc, ... The table of medians goes to the job summary. As in the removed `bench.yml`, each
+# testbed pins its ISA, and the guest comes from `compile-guest.yml`.
+
+on:
+  pull_request:
+    types: [ opened, reopened, synchronize ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: memfuncs-bench-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  ROUNDS: 6
+  LEANVM_COMPILED_GUEST: ${{ github.workspace }}/guest/compiled.txt
+
+jobs:
+  compile-guest:
+    if: github.head_ref == 'feat/own-mem-functions'
+    uses: ./.github/workflows/compile-guest.yml
+
+  ab:
+    name: glibc against memfuncs (${{ matrix.testbed.name }})
+    needs: compile-guest
+    runs-on: ${{ matrix.testbed.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        testbed:
+          - name: x86-64
+            runner: ubuntu-latest
+            rustflags: -C target-cpu=haswell
+          - name: arm64
+            runner: ubuntu-24.04-arm
+            rustflags: -C target-cpu=neoverse-n2 -C target-feature=+aes,+sha3
+    env:
+      RUSTFLAGS: ${{ matrix.testbed.rustflags }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: compiled-guest
+          path: guest
+      - uses: dtolnay/rust-toolchain@stable
+      - name: CPU features
+        if: runner.arch == 'ARM64'
+        run: |
+          grep -m1 -E '^Features' /proc/cpuinfo
+          for f in aes pmull sha3; do grep -qw "$f" <(grep -m1 -E '^Features' /proc/cpuinfo) || { echo "::error::no $f on this runner"; exit 1; }; done
+      - name: Test memfuncs
+        run: cargo test --release -p memfuncs
+      - name: Build both
+        run: |
+          mkdir -p ab
+          cargo build --release -p leanvm-bench && cp target/release/leanvm-bench ab/glibc
+          cargo build --release -p leanvm-bench --features memfuncs && cp target/release/leanvm-bench ab/ours
+      # `ours` defines the four (hidden, so `t`) and imports none of them; `glibc` imports all four.
+      - name: Check the symbols
+        run: |
+          for f in memcpy memmove memset bcmp; do
+            nm --defined-only ab/ours | grep -qE " [tT] $f$" || { echo "::error::ab/ours does not define $f"; exit 1; }
+            if nm -D --undefined-only ab/ours | grep -qE " $f(@|$)"; then echo "::error::ab/ours imports $f"; exit 1; fi
+            nm -D --undefined-only ab/glibc | grep -qE " $f(@|$)" || { echo "::error::ab/glibc does not import $f"; exit 1; }
+          done
+          for side in glibc ours; do
+            echo "== $side"
+            LD_BIND_NOW=1 LD_DEBUG=bindings "ab/$side" --help 2>&1 >/dev/null | grep -E "symbol \`(memcpy|memmove|memset|bcmp|memcmp)'" || true
+          done
+      - name: Run in turns
+        run: |
+          t=$(nproc)
+          workloads=(
+            "aggregate-2000-xmss|$t|aggregate --xmss 2000 --repeat 3"
+            "aggregate-2000-xmss|1|aggregate --xmss 2000 --repeat 1"
+            "recursion-2x900|$t|recursion --n 2 --repeat 5"
+            "recursion-2x900|1|recursion --n 2 --repeat 2"
+          )
+          # The signers and leaves caches, filled once, outside the rounds.
+          ab/glibc --threads "$t" --repeat 1 --cooldown 0 aggregate --xmss 2000 > /dev/null
+          ab/glibc --threads "$t" --repeat 1 --cooldown 0 recursion --n 2 > /dev/null
+          for round in $(seq "$ROUNDS"); do
+            if [ $((round % 2)) = 1 ]; then order="glibc ours"; else order="ours glibc"; fi
+            for w in "${workloads[@]}"; do
+              IFS='|' read -r name threads args <<<"$w"
+              for side in $order; do
+                # Unquoted: `args` is split into its arguments.
+                "ab/$side" --threads "$threads" --cooldown 0 $args > out.txt 2>&1 || { cat out.txt; exit 1; }
+                s=$(grep -E 'proving time +:' out.txt | tail -1 | sed -E 's/^[^:]*: *([0-9.,]+) s.*/\1/' | tr -d ,)
+                printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$threads" "$side" "$round" "$s" | tee -a runs.tsv
+              done
+            done
+          done
+      - name: Summary
+        env:
+          TESTBED: ${{ matrix.testbed.name }}
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import collections, os, statistics, subprocess
+          runs = collections.defaultdict(list)
+          for line in open("runs.tsv"):
+              name, threads, side, _, s = line.split()
+              runs[name, threads, side].append(float(s))
+          cpu = subprocess.run("lscpu | sed -n 's/^Model name: *//p' | head -n1", shell=True, capture_output=True, text=True).stdout.strip()
+          print(f"### {os.environ['TESTBED']}: {cpu}, {os.cpu_count()} CPUs, {os.environ['ROUNDS']} rounds\n")
+          print("Proving time in seconds: median (min to max) of the rounds, each the mean of its `--repeat` passes.\n")
+          print("| workload | threads | glibc | memfuncs | memfuncs against glibc |")
+          print("| --- | --- | --- | --- | --- |")
+          for name, threads in dict.fromkeys((n, t) for n, t, _ in runs):
+              g, o = runs[name, threads, "glibc"], runs[name, threads, "ours"]
+              cell = lambda x: f"{statistics.median(x):.3f} ({min(x):.3f} to {max(x):.3f})"
+              delta = 100 * (statistics.median(o) / statistics.median(g) - 1)
+              print(f"| {name} | {threads} | {cell(g)} | {cell(o)} | {delta:+.1f}% |")
+          EOF
+          cat "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: memfuncs-bench-${{ matrix.testbed.name }}
+          path: runs.tsv
+          if-no-files-found: ignore
