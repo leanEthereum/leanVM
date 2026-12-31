@@ -352,6 +352,13 @@ impl F64x8 {
         // SAFETY: both are 64 bytes.
         unsafe { std::mem::transmute(self.0) }
     }
+
+    /// Whether the eight lanes are zero.
+    #[inline(always)]
+    pub fn is_zero(self) -> bool {
+        // SAFETY: the module's cfg enables avx512f.
+        unsafe { _mm512_test_epi64_mask(self.0, self.0) == 0 }
+    }
 }
 
 impl Mul for F64x8 {

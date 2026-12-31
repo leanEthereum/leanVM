@@ -87,6 +87,13 @@ impl F64x4 {
         // SAFETY: both are 32 bytes.
         unsafe { std::mem::transmute(self.0) }
     }
+
+    /// Whether the four lanes are zero.
+    #[inline(always)]
+    pub fn is_zero(self) -> bool {
+        // SAFETY: the module's cfg enables avx2.
+        unsafe { _mm256_testz_si256(self.0, self.0) == 1 }
+    }
 }
 
 impl Add for F64x4 {

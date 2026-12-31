@@ -121,6 +121,35 @@ theorem byteOf_littleEndianLane (bs : List UInt8) {k : ℕ} (hk : k < 8) :
     at h
   simpa using h
 
+/-- The bytes of lane `l` read from bytes. -/
+theorem byteOf_littleEndianLane_at (bs : List UInt8) (l : ℕ) {k : ℕ} (hk : k < 8) :
+    byteOf (littleEndianLane bs l) k = bs.getD (8 * l + k) 0 := by
+  have h := LeanVM.RpmVcv.wordBytes_leLane_getD bs l k hk
+  rwa [wordBytes_eq_map, List.getD_eq_getElem _ _ (by simpa using hk), List.getElem_map,
+    List.getElem_range] at h
+
+/-- The bytes of a limb that holds `[a, b)` of `bytes`: byte `a + k` below `b`, zero from there. -/
+theorem byteOf_limbOfBytes (bytes : List UInt8) (a b : ℕ) {k : ℕ} (hk : k < 8) :
+    byteOf (limbOfBytes bytes a b).lane k = if a + k < b then bytes.getD (a + k) 0 else 0 := by
+  show byteOf (littleEndianLane _ 0) k = _
+  rw [byteOf_littleEndianLane _ hk, List.getD_eq_getElem?_getD, List.getElem?_drop,
+    List.getElem?_take, List.getD_eq_getElem?_getD]
+  split_ifs <;> rfl
+
+/-- The bytes of a state are its lanes'. -/
+theorem getD_stateBytes (S : KeccakState) {i : ℕ} (hi : i < 200) :
+    (stateBytes S).getD i 0 = byteOf (Keccak.lane S (i / 8)) (i % 8) := by
+  have h : stateBytes S = LeanVM.RpmVcv.lanesBytes ((List.range 25).map (Keccak.lane S)) := by
+    rw [stateBytes, LeanVM.RpmVcv.lanesBytes, List.flatMap_map]
+  rw [h, LeanVM.RpmVcv.getD_lanesBytes _ _ (by simpa using hi), wordBytes_eq_map,
+    List.getD_eq_getElem _ _ (by simp; omega)]
+  simp
+
+/-- The bytes of a mask of the low `n` bytes. -/
+theorem byteOf_lowMask {n k : ℕ} (hn : n < 8) (hk : k < 8) :
+    byteOf (((1 : UInt64) <<< (8 * n).toUInt64) - 1) k = if k < n then 255 else 0 := by
+  interval_cases n <;> interval_cases k <;> decide
+
 /-- The bytes of a literal word, evaluated. -/
 @[simp] theorem byteOf_ofNat (n : ℕ) {k : ℕ} (hk : k < 8) :
     byteOf (no_index (OfNat.ofNat n : UInt64)) k = UInt8.ofNat (n % 2 ^ 64 / 2 ^ (8 * k) % 256) := by

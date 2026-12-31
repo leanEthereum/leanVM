@@ -344,7 +344,7 @@ theorem runOp_sound {C : Ctx} {s s' : St} {op : Op} (hs : s.Good) (h : s.mem.Sou
       rw [St.logOr_mem e3, St.logOr_mem e2]
       exact h1
   | keccak ins out f =>
-    obtain ⟨cells, output, m1, hcu, -, -, -, hcap, -, hm1, rfl⟩ := keccak_ok e
+    obtain ⟨cells, output, m1, hcu, -, -, -, hcap, hm1, rfl⟩ := keccak_ok e
     have h1 : m1.Sound := Mem.Sound.foldlM _ (fun x : ℕ × E ↦ x.1 < maxCells)
       (fun m x m' hm hx e ↦ hm.put hx e) _ s.mem m1 h
       (fun x hx ↦ hcap _ (List.mem_map_of_mem hx)) hm1

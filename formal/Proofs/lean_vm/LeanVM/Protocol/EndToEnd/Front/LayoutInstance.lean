@@ -264,7 +264,7 @@ theorem buildLayout_eq (prog : LeanIsaProgram) (s : Sizes) :
 
 /-- The instance's widths, table by table. -/
 theorem width_vals : width 0 = 4 ∧ width 1 = 1 ∧ width 2 = 1 ∧ width 3 = 15 ∧ width 4 = 15 ∧
-    width 5 = 8 ∧ width 6 = 13 ∧ width 7 = 14 ∧ width 8 = 137 := by
+    width 5 = 8 ∧ width 6 = 13 ∧ width 7 = 14 ∧ width 8 = 190 := by
   decide +kernel
 
 /-- A function of the table, along the global order. -/
