@@ -21,6 +21,7 @@ import LeanVM.Protocol.Whir.Complete.OpeningProof
 public import LeanVM.Protocol.Whir.Complete.Opening
 public import LeanVM.Protocol.EndToEnd.Front.LayoutSizes
 import LeanVM.Core.Value.Tower
+import LeanVM.Facts.LayoutNumbers
 
 /-!
 # The announced sizes and the commitment
@@ -235,7 +236,7 @@ structure Phases.Honest (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsa
   columns the honest ones. -/
   table : ∀ bus, BusGood prog s q bus → ∀ cs,
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ TrueClaims prog s q b ∧
-        ∃ tc, b = bus.claims ++ tc ∧ tc.length = 202 ∧ ∃ z : Vector E (s.τ 5),
+        ∃ tc, b = bus.claims ++ tc ∧ tc.length = lit% nTableCols ∧ ∃ z : Vector E (s.τ 5),
           tc.filter (fun c ↦ c.column ∈ keccakVirtualColumns) = honestVirt prog s q z)
       (P.table bus) (tablePhaseClaims (verifierLayout prog s) bus) cs
   /-- The Keccak phase, from true claims whose virtual claims are the honest ones, ends in true

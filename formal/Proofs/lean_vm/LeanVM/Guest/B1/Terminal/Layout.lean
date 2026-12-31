@@ -35,18 +35,23 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- `KECCAK`'s virtual columns (the output and input words) are global columns `114 .. 176`. -/
-theorem keccakVirtualColumns_eq : keccakVirtualColumns = (List.range 63).map (114 + ·) := by
+/-- `KECCAK`'s virtual columns (the output and input words) are the global columns from
+`keccakOutAt` on. -/
+theorem keccakVirtualColumns_eq : keccakVirtualColumns = (List.range 63).map (lit% keccakOutAt + ·) := by
   decide +kernel
 
-/-- The `q_keccak` slots of the global columns (`keccakSlot`): the input lanes `89 .. 113` at
-slots `0 .. 24`, `KECCAK`'s first fourteen committed columns `71 .. 84` at slots `50 .. 63`. -/
+/-- The `q_keccak` slots of the global columns (`keccakSlot`): the input lanes, from `keccakInAt` up
+to `keccakOutAt`, at slots `0 .. 24`, `KECCAK`'s first `qkeccakSpare` committed columns, from
+`keccakBase`, at the slots from `qkeccakSlots` on. -/
 def slotOfCol (c : ℕ) : Option ℕ :=
-  if 89 ≤ c ∧ c < 114 then some (c - 89) else if 71 ≤ c ∧ c < 85 then some (c - 21) else none
+  if lit% keccakInAt ≤ c ∧ c < lit% keccakOutAt then some (c - lit% keccakInAt)
+  else if lit% keccakBase ≤ c ∧ c < lit% (keccakBase + qkeccakSpare) then
+    some (c - lit% (keccakBase - qkeccakSlots))
+  else none
 
 theorem keccakSlot_eq_all :
     (List.range Tables.nGlobalCols).all (fun c ↦ keccakSlot c == slotOfCol c) = true := by
-  rw [Tables.nGlobalCols_eq]; decide +kernel
+  decide +kernel
 
 theorem keccakSlot_eq {c : ℕ} (hc : c < Tables.nGlobalCols) : keccakSlot c = slotOfCol c := by
   have := List.all_eq_true.mp keccakSlot_eq_all c (List.mem_range.mpr hc)
@@ -82,7 +87,7 @@ theorem colOfCommitted_all :
     (List.range Tables.nCommittedCols).all (fun cc ↦ decide (colOfCommitted cc < Tables.nGlobalCols) &&
       slotOfCol (colOfCommitted cc) == none &&
       decide (colOfCommitted cc ∉ keccakVirtualColumns)) = true := by
-  rw [keccakVirtualColumns_eq, Tables.nGlobalCols_eq]; decide +kernel
+  rw [keccakVirtualColumns_eq]; decide +kernel
 
 theorem colOfCommitted_facts {cc : ℕ} (hcc : cc < Tables.nCommittedCols) :
     colOfCommitted cc < Tables.nGlobalCols ∧ slotOfCol (colOfCommitted cc) = none ∧

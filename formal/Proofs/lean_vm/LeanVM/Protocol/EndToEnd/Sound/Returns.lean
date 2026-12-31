@@ -11,6 +11,7 @@ module
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.Verifier.BusEv
 import LeanVM.Protocol.Compile.SpecRules.Basic
+import LeanVM.Facts.LayoutNumbers
 public import LeanVM.Protocol.Compile.Prog
 
 /-!
@@ -27,8 +28,9 @@ The instances bound the column claims the front phases of `verifyExecutionClaims
 
 * `retOK_verifyBusBalance`: the bus phase returns five framework claims (the three memory limbs'
   columns and the two final counters);
-* `retOK_busTable`: the bus phase followed by the table sumcheck returns at most `5 + 202 = 207`
-  claims, every one of the six tables contributing one claim per column (`tables_width_sum`);
+* `retOK_busTable`: the bus phase followed by the table sumcheck returns at most `nGlobalCols - 1`
+  claims, one per column but `q_keccak`: the bus's five, and every one of the six tables
+  contributing one claim per column (`tables_width_sum`);
 * `retOK_publicInputPhase`: the public-input phase returns three claims, one per memory limb.
 -/
 
@@ -151,13 +153,13 @@ theorem sum_map_zip_fst_le {α β : Type} (f : α → ℕ) :
     simp only [List.zip_cons_cons, List.map_cons, List.sum_cons]
     exact Nat.add_le_add_left (sum_map_zip_fst_le f l₁ l₂) _
 
-/-- The six tables have `202` columns in all (`KECCAK`'s `137` the widest). -/
-theorem tables_width_sum : (tables.map Table.width).sum = 202 := by decide +kernel
+/-- The six tables' columns in all. -/
+theorem tables_width_sum : (tables.map Table.width).sum = lit% nTableCols := nTableCols_eq
 
-/-- The table sumcheck returns at most `202` claims, one per column of the six tables. -/
+/-- The table sumcheck returns at most `nTableCols` claims, one per column of the six tables. -/
 theorem retOK_tableSumcheck (heights : List ℕ) (busForms : List (List Form))
     (formPowers equalityPoint : List E) (target : E) :
-    RetOK (fun claims : List ColumnClaim ↦ claims.length ≤ 202)
+    RetOK (fun claims : List ColumnClaim ↦ claims.length ≤ lit% nTableCols)
       (tableSumcheckClaims heights busForms formPowers equalityPoint target) := by
   unfold tableSumcheckClaims
   refine RetOK.bind_true fun r ↦ ?_
@@ -171,9 +173,9 @@ theorem retOK_tableSumcheck (heights : List ℕ) (busForms : List (List Form))
   simp only [List.length_nil, Nat.zero_add] at hr
   omega
 
-/-- The table phase returns the bus's claims and at most `202` more. -/
+/-- The table phase returns the bus's claims and at most `nTableCols` more. -/
 theorem retOK_tablePhase (layout : Layout) (bus : BusResult) :
-    RetOK (fun claims : List ColumnClaim ↦ claims.length ≤ bus.claims.length + 202)
+    RetOK (fun claims : List ColumnClaim ↦ claims.length ≤ bus.claims.length + lit% nTableCols)
       (tablePhaseClaims layout bus) := by
   unfold tablePhaseClaims
   refine RetOK.bind_true fun _ ↦
@@ -181,9 +183,10 @@ theorem retOK_tablePhase (layout : Layout) (bus : BusResult) :
   simp only [List.length_append]
   omega
 
-/-- The bus phase and the table sumcheck return at most `5 + 202 = 207` claims. -/
+/-- The bus phase and the table sumcheck return at most `nGlobalCols - 1` claims: the bus's five and the
+tables' `nTableCols`. -/
 theorem retOK_busTable (ev : List K → List E → E → VerifierProgram Unit) (layout : Layout) :
-    RetOK (fun claims : List ColumnClaim ↦ claims.length ≤ 207)
+    RetOK (fun claims : List ColumnClaim ↦ claims.length ≤ lit% (nGlobalCols - 1))
       ((verifyBusBalanceEv ev layout).bind (tablePhaseClaims layout)) :=
   (retOK_verifyBusBalanceEv ev layout).bind fun bus hb ↦
     (retOK_tablePhase layout bus).mono fun _ h ↦ by omega

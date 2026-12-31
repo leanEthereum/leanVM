@@ -43,7 +43,7 @@ theorem stackTotal_eq (lm h0 h1 h2 h3 h4 h5 : ℕ) :
   unfold Tables.stackTotal Tables.committedKappas
   rw [Tables.columnKappas_length]
   unfold Tables.committedCols
-  rw [Tables.nGlobalCols_eq, stackSum_columnKappas, pow_add]
+  rw [stackSum_columnKappas, pow_add]
   ring
 
 /-- The push side's total over its log-sizes, the `19` of the bytecode's block a variable `t`: the

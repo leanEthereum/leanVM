@@ -36,20 +36,14 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-theorem nGlobalCols_eq : nGlobalCols = 208 := by decide +kernel
-
 /-- The committed columns: all but `KECCAK`'s columns with a `q_keccak` slot and its virtual
 columns. -/
 theorem committedCols_global :
-    committedCols nGlobalCols = List.range 71 ++ [85, 86, 87, 88] ++ (List.range 31).map (· + 177) := by
-  rw [nGlobalCols_eq, committedCols]; decide +kernel
+    committedCols nGlobalCols = List.range 71 ++ [85, 86, 87, 88] ++ (List.range 31).map (· + 177) :=
+  stackedColumns_eq
 
 theorem committedCols_length : (committedCols nGlobalCols).length = nCommittedCols := by
   rw [committedCols_global]; decide +kernel
-
-theorem columnKappas_length (lm lb : ℕ) (hs : List ℕ) : (columnKappas lm lb hs).length = nGlobalCols := by
-  simp only [nGlobalCols, columnKappas, List.length_append, List.length_cons, List.length_nil,
-    List.length_flatMap, List.length_replicate]
 
 theorem qkeccakSlotBits_eq : qkeccakSlotBits = 6 := by decide +kernel
 
