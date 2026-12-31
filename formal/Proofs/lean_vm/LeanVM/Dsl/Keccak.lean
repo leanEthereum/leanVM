@@ -43,9 +43,9 @@ through a fresh run of its size, copied out afterwards (`finish`).
 An operand, a state or a destination is given as `Cells` (frame values, or a heap slice the
 builtin reads or writes through fresh values) or, for a message operand, as words (`Msg`) the
 caller has already computed, in this order: `a`, then `b`, then the tail. The
-builder does not fail: wrong shapes (an operand of the wrong length, a destination
-of another size, a length ending before a word that is not zero, options that name no flags, a `KECCAK` writing a
-value it reads) are elaborated as written, and the proofs about the compiled guest are what
+builder does not fail: a destination of another size, or options that name no flags, give a `KECCAK` the back end
+refuses; other wrong shapes (an operand of the wrong length, a length ending before a word that is not zero, a
+`KECCAK` writing a value it reads) are elaborated as written, and the proofs about the compiled guest are what
 rule them out.
 -/
 
@@ -217,7 +217,8 @@ def xorByte (block : List Msg) (odd : Bool) (pos v : Nat) : B (List Msg) := do
 /-- The `KECCAK` atoms of a message's blocks, the first, read in the odd layout if `odd`, into `state` (the zero state if
 `none`), each later one into the state the block before it wrote. Each block but the last writes its state, in a
 fresh run, in the next one's layout; the last writes the state into a thirteen-cell `out`, in the odd layout if
-`outOdd`, its first two cells into a two-cell one, or those into a fresh run of two whose first cell a copy moves into a one-cell `out`. -/
+`outOdd`, its first two cells into a two-cell one, or those into a fresh run of two whose first cell a copy moves into
+a one-cell `out`. An `out` of another length gives a `KECCAK` writing nothing, which the back end refuses. -/
 def absorbBlocks (out : List V) (outOdd : Bool) : List (List Msg) → Bool → Option (List V) → B Unit
   | [], _, _ => pure ()
   | block :: rest, odd, state => do
@@ -232,7 +233,8 @@ def absorbBlocks (out : List V) (outOdd : Bool) : List (List Msg) → Bool → O
         pure (← B.freshRun stateCells, LeanVM.Semantics.KeccakWrite.state (if odd then .even else .odd), false)
       else if out.length == stateCells then pure (out, .state (if outOdd then .odd else .even), false)
       else if out.length == 2 then pure (out, .two, false)
-      else do pure (← B.freshRun 2, .two, true)
+      else if out.length == 1 then do pure (← B.freshRun 2, .two, true)
+      else pure ([], .two, false)
     B.atom (.keccak (m ++ cap) c ⟨if odd then .odd else .even, write⟩)
     if moved then B.atom (.copy (out.getD 0 default) (c.getD 0 default))
     absorbBlocks out outOdd rest (!odd) (some c)

@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Da.Interface
 import LeanVM.Guest.B1.Digest.Chain
 import LeanVM.Guest.B1.LeanPcs.Leaf
 import LeanVM.Guest.B1.Opening.QueriesLeaf
+import LeanVM.Guest.LitRef
 import LeanVM.ToMathlib.List
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
@@ -79,12 +80,15 @@ def cellPad : List E := [padLo, 0, 0, 0, 0, 0, 0, closeHi]
 def cellMsg : List (Tm CellName) :=
   (List.range (guest_const% DA_CELL)).map (.v <| .sym ·) ++ cellPad.map Tm.const
 
+/-- The hash's blocks: `16` bytes a symbol, then the padding's first byte. -/
+def cellBlocks : ℕ := (16 * guest_const% DA_CELL + 136) / 136
+
 /-- The thirteen cells the hash writes. -/
 def cellOuts : List (Tm CellName) := (List.range 13).map fun c => .v (.out c)
 
 /-- The hash's commands. -/
 def cellHash : List (Cmd CellName) :=
-  absorbCmds (fun j => .v (.state j)) (fun j => .v (.half j)) [] cellMsg (guest_const% DA_CELL_BLOCKS) cellOuts
+  absorbCmds (fun j => .v (.state j)) (fun j => .v (.half j)) [] cellMsg lit% cellBlocks cellOuts
     (.state .odd)
 
 /-- **`da_verify_cell(lvals)`.** -/
@@ -123,13 +127,13 @@ private theorem eval_cellMsg (ρ : CellName → E) : cellMsg.map (Tm.eval ρ) = 
   simp [cellMsg, symsOf, Tm.eval, Function.comp_def]
 
 /-- The symbols two blocks share are names. -/
-private theorem cellMsg_vars : SplitVars cellMsg (guest_const% DA_CELL_BLOCKS) := fun j hj w => by
+private theorem cellMsg_vars : SplitVars cellMsg lit% cellBlocks := fun j hj w => by
   rw [cellMsg, List.getD_append _ _ _ _ (by simp; omega), List.getD_map_range _ (by omega)]
   exact nofun
 
 /-- The state after a cell's hash. -/
 private def cellState (syms : List E) : KeccakState :=
-  absorbChunks (guest_const% DA_CELL_BLOCKS) zeroState (cellsBytes (syms ++ cellPad))
+  absorbChunks lit% cellBlocks zeroState (cellsBytes (syms ++ cellPad))
 
 /-- The cell's digest is that of the state after the last block. -/
 private theorem digest_cells {syms : List E} (hsl : syms.length = guest_const% DA_CELL) :
@@ -188,7 +192,7 @@ theorem cellRef_honest {rd : Reader} {lv : E} {syms ws : List E}
       · simp only [cellPad, List.mem_cons, List.not_mem_nil, or_false] at hm
         rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
   -- the honest chain, its output the state's cells in the odd layout
-  have hch : ChainR [] (syms ++ cellPad) (guest_const% DA_CELL_BLOCKS) (.state .odd)
+  have hch : ChainR [] (syms ++ cellPad) lit% cellBlocks (.state .odd)
       (List.ofFn (cellsOfState (cellState syms) true)) := by
     refine ChainR.of_writes (by decide) InitR.nil htop (fun h => absurd h (by decide)) (by simp)
       ((keccakWrites_state (o := .odd) (absorbFlags_last _ (by decide))).mpr fun c => ?_)

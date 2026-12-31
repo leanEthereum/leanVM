@@ -325,7 +325,7 @@ theorem rangeCheck_iff {κ : Nat} (hκ : κ ≤ 32) (L : MemoryImage κ) (x : E)
       simp only [addressOfIndex, pow_zero, mul_one]
       exact (read_some_iff hκ64 L _ _).mpr ⟨⟨K - 1 - e, hc⟩, rfl, rfl⟩
 
-/-! ## `KECCAK` and `RANGE` -/
+/-! ## Concatenations with no `ret` -/
 
 /-- A concatenation has no `ret` exactly when neither part has one. -/
 theorem noRetList_append : ∀ (A B : List Stmt),
