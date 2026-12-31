@@ -271,9 +271,5 @@ theorem firstBytes_sixteen (x : E) : firstBytes 16 x = cellBytes x := by
   rw [firstBytes, E.toBytes, List.take_left' (by simp)]
   rfl
 
-theorem wordHolds_sixteen_iff {x : E} : WordHolds 16 x ↔ x.limb 2 = 0 := by
-  rw [WordHolds, E.toBytes, List.drop_left' (by simp)]
-  exact ⟨fun h ↦ kToBytes_inj h, fun h ↦ by rw [h]; rfl⟩
-
 end
 end LeanVM.Guest.B1.Sig

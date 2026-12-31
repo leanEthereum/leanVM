@@ -341,11 +341,8 @@ theorem sum_range_len_le (read : KeccakLayout) : ∀ cs : List (Fin 13),
 
 theorem sum_range_len (read : KeccakLayout) :
     ((List.finRange 13).map fun c : Fin 13 ↦ (read.range c).2 - (read.range c).1).sum = 200 := by
-  revert read; decide
-
-theorem range_le (read : KeccakLayout) :
-    ∀ c : Fin 13, (read.range c).1 ≤ 200 ∧ (read.range c).2 ≤ 200 := by
-  revert read; decide
+  have h13 : read.sizes.take 13 = read.sizes := List.take_of_length_le (by revert read; decide)
+  exact (congrArg List.sum (read.sizes_eq.symm.trans h13.symm)).trans read.sum_sizes.2
 
 /-- **The words, packed**, at most thirteen: each read twice at a price of at most `P`, its range,
 its number and its place in the number. -/
@@ -364,7 +361,7 @@ theorem packWordsD_price_le (read : KeccakLayout) (cells : Fin 13 → E) {pcells
     have := wordNumD_price_le (cells c)
     have hlen := range_len_le read c
     have hr : (read.range c).1 < 2 ^ 64 ∧ (read.range c).2 < 2 ^ 64 := by
-      have := range_le read c
+      have := read.range_le c c.isLt
       omega
     have hx := wordNumD_lt (cells c)
     generalize hw : (read.range c).2 - (read.range c).1 = k at *

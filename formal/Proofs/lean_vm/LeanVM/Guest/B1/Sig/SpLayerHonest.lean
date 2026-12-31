@@ -142,7 +142,7 @@ theorem sl_counter_word {cb : List UInt8} (hcb : cb.length = 4) :
   have hlt := leNat_lt cb
   rw [hcb, show (256 : ℕ) ^ 4 = 2 ^ 32 by norm_num] at hlt
   have e : Prover.lowBytesWord cb + word (2 ^ 32) 0 = eOfNat192 (leNat (cb ++ 1 :: List.replicate 15 0)) := by
-    rw [sph_lowBytesWord_eq, List.take_of_length_le (by omega), word_eq0 (by omega), word_eq0 (by norm_num),
+    rw [lowBytesWord_eq_leNat, List.take_of_length_le (by omega), word_eq0 (by omega), word_eq0 (by norm_num),
       ← eOfNat192_xor, xor_pow hlt, leNat_append, hcb,
       show leNat (1 :: List.replicate 15 0) = 1 by decide]
     norm_num

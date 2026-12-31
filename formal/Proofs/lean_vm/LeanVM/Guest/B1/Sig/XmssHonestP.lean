@@ -11,7 +11,6 @@ public import LeanVM.Guest.B1.Sig.XmssHonestWords
 public import LeanVM.Guest.B1.Sig.XmssDigest
 public import Security.GuestSoundness
 import LeanVM.Core.Value.Tower
-import LeanVM.ToMathlib.List
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.NormNum
 
@@ -63,12 +62,12 @@ theorem chunk_length {l : List UInt8} {k i : ℕ} (h : k * (i + 1) ≤ l.length)
 
 /-- The honest hint's numbers. -/
 def xdHint (pk : PublicKey) (m : Message) : Hint :=
-  ⟨fun i ↦ lowNum (((xdP pk).drop (4 * i)).take 4), lowNum ((xdRoot pk).drop 16),
-    lowNum ((xdRoot pk).take 8), lowNum (((xdRoot pk).drop 8).take 8),
-    fun i ↦ lowNum ((m.bytes.toList.drop (8 * i)).take 8)⟩
+  ⟨fun i ↦ leNat (((xdP pk).drop (4 * i)).take 4), leNat ((xdRoot pk).drop 16),
+    leNat ((xdRoot pk).take 8), leNat (((xdRoot pk).drop 8).take 8),
+    fun i ↦ leNat ((m.bytes.toList.drop (8 * i)).take 8)⟩
 
 theorem xdHint_ok : (xdHint pk m).Ok := by
-  have hp : ∀ i < 5, (lowNum (((xdP pk).drop (4 * i)).take 4)) < 2 ^ 32 := fun i hi ↦ by
+  have hp : ∀ i < 5, (leNat (((xdP pk).drop (4 * i)).take 4)) < 2 ^ 32 := fun i hi ↦ by
     have hl := chunk_length (l := xdP pk) (k := 4) (i := i) (by rw [xd_len_P]; omega)
     have := (lowBytesWord_eq (c := ((xdP pk).drop (4 * i)).take 4) (by omega)).2.1
     rw [hl] at this
@@ -98,65 +97,65 @@ theorem xdHint_ok : (xdHint pk m).Ok := by
 
 /-- A chunk's number has its bytes. -/
 theorem leBytes_chunk {l : List UInt8} {k i : ℕ} (hk : k ≤ 8) (h : k * (i + 1) ≤ l.length) :
-    leBytes (lowNum ((l.drop (k * i)).take k)) k = (l.drop (k * i)).take k := by
+    leBytes (leNat ((l.drop (k * i)).take k)) k = (l.drop (k * i)).take k := by
   have hl := chunk_length h
   have := (lowBytesWord_eq (c := (l.drop (k * i)).take k) (by omega)).2.2
   rwa [hl] at this
 
 theorem xdHint_pBytes : (xdHint pk m).pBytes = xdP pk := by
-  have h : ∀ i < 5, leBytes (lowNum (((xdP pk).drop (4 * i)).take 4)) 4 =
+  have h : ∀ i < 5, leBytes (leNat (((xdP pk).drop (4 * i)).take 4)) 4 =
       ((xdP pk).drop (4 * i)).take 4 := fun i hi ↦
     leBytes_chunk (by omega) (by rw [xd_len_P]; omega)
-  have hc := List.take_mul_eq_flatMap_range (xdP pk) 4 5
+  have hc := take_eq_flatMap_chunks (xdP pk) 4 5
   rw [List.take_of_length_le (by rw [xd_len_P])] at hc
   simp only [List.range_succ, List.range_zero, List.nil_append, List.flatMap_cons, List.flatMap_nil,
     List.append_nil, List.cons_append] at hc
   refine Eq.trans ?_ hc.symm
-  show leBytes (lowNum (((xdP pk).drop (4 * 0)).take 4)) 4 ++ leBytes (lowNum (((xdP pk).drop (4 * 1)).take 4)) 4 ++
-    leBytes (lowNum (((xdP pk).drop (4 * 2)).take 4)) 4 ++ leBytes (lowNum (((xdP pk).drop (4 * 3)).take 4)) 4 ++
-    leBytes (lowNum (((xdP pk).drop (4 * 4)).take 4)) 4 = _
+  show leBytes (leNat (((xdP pk).drop (4 * 0)).take 4)) 4 ++ leBytes (leNat (((xdP pk).drop (4 * 1)).take 4)) 4 ++
+    leBytes (leNat (((xdP pk).drop (4 * 2)).take 4)) 4 ++ leBytes (leNat (((xdP pk).drop (4 * 3)).take 4)) 4 ++
+    leBytes (leNat (((xdP pk).drop (4 * 4)).take 4)) 4 = _
   rw [h 0 (by norm_num), h 1 (by norm_num), h 2 (by norm_num), h 3 (by norm_num), h 4 (by norm_num)]
   simp only [List.append_assoc, Nat.mul_zero, List.drop_zero]
 
 theorem xdHint_rootBytes : (xdHint pk m).rootBytes = xdRoot pk := by
   have h0 := leBytes_chunk (l := xdRoot pk) (k := 8) (i := 0) (by norm_num) (by rw [xd_len_root]; omega)
   have h1 := leBytes_chunk (l := xdRoot pk) (k := 8) (i := 1) (by norm_num) (by rw [xd_len_root]; omega)
-  have h2 : leBytes (lowNum ((xdRoot pk).drop 16)) 4 = (xdRoot pk).drop 16 := by
+  have h2 : leBytes (leNat ((xdRoot pk).drop 16)) 4 = (xdRoot pk).drop 16 := by
     have hl : ((xdRoot pk).drop 16).length = 4 := by simp [xd_len_root]
     have := (lowBytesWord_eq (c := (xdRoot pk).drop 16) (by omega)).2.2
     rwa [hl] at this
   simp only [Nat.mul_zero, List.drop_zero, Nat.mul_one] at h0 h1
-  show leBytes (lowNum ((xdRoot pk).take 8)) 8 ++ leBytes (lowNum (((xdRoot pk).drop 8).take 8)) 8 ++
-    leBytes (lowNum ((xdRoot pk).drop 16)) 4 = _
+  show leBytes (leNat ((xdRoot pk).take 8)) 8 ++ leBytes (leNat (((xdRoot pk).drop 8).take 8)) 8 ++
+    leBytes (leNat ((xdRoot pk).drop 16)) 4 = _
   have e : ((xdRoot pk).drop 8).take 8 ++ (xdRoot pk).drop 16 = (xdRoot pk).drop 8 := by
     rw [show (xdRoot pk).drop 16 = ((xdRoot pk).drop 8).drop 8 by rw [List.drop_drop],
       List.take_append_drop]
   rw [h0, h1, h2, List.append_assoc, e, List.take_append_drop]
 
 theorem xdHint_msgBytes : (xdHint pk m).msgBytes = m.bytes.toList := by
-  have h : ∀ i < 5, leBytes (lowNum ((m.bytes.toList.drop (8 * i)).take 8)) 8 =
+  have h : ∀ i < 5, leBytes (leNat ((m.bytes.toList.drop (8 * i)).take 8)) 8 =
       (m.bytes.toList.drop (8 * i)).take 8 := fun i hi ↦
     leBytes_chunk (by omega) (by rw [xd_len_msg]; omega)
-  have hc := List.take_mul_eq_flatMap_range m.bytes.toList 8 5
+  have hc := take_eq_flatMap_chunks m.bytes.toList 8 5
   rw [List.take_of_length_le (by rw [xd_len_msg])] at hc
   simp only [List.range_succ, List.range_zero, List.nil_append, List.flatMap_cons, List.flatMap_nil,
     List.append_nil, List.cons_append] at hc
   refine Eq.trans ?_ hc.symm
-  show leBytes (lowNum ((m.bytes.toList.drop (8 * 0)).take 8)) 8 ++
-    leBytes (lowNum ((m.bytes.toList.drop (8 * 1)).take 8)) 8 ++
-    leBytes (lowNum ((m.bytes.toList.drop (8 * 2)).take 8)) 8 ++
-    leBytes (lowNum ((m.bytes.toList.drop (8 * 3)).take 8)) 8 ++
-    leBytes (lowNum ((m.bytes.toList.drop (8 * 4)).take 8)) 8 = _
+  show leBytes (leNat ((m.bytes.toList.drop (8 * 0)).take 8)) 8 ++
+    leBytes (leNat ((m.bytes.toList.drop (8 * 1)).take 8)) 8 ++
+    leBytes (leNat ((m.bytes.toList.drop (8 * 2)).take 8)) 8 ++
+    leBytes (leNat ((m.bytes.toList.drop (8 * 3)).take 8)) 8 ++
+    leBytes (leNat ((m.bytes.toList.drop (8 * 4)).take 8)) 8 = _
   rw [h 0 (by norm_num), h 1 (by norm_num), h 2 (by norm_num), h 3 (by norm_num), h 4 (by norm_num)]
   simp only [List.append_assoc, Nat.mul_zero, List.drop_zero]
 
 /-- **The hint's words**: the claim's hint, `R`'s last four bytes. -/
 theorem xdHint_words : (xdHint pk m).Words (fun i ↦ xHonestAt rd p pk e m sig (.h i))
-    (xHonestAt rd p pk e m sig (.rnd 1)) (lowNum ((xdR sig).drop 16)) := by
+    (xHonestAt rd p pk e m sig (.rnd 1)) (leNat ((xdR sig).drop 16)) := by
   have hc := claimHint_eq (root := xdRoot pk) (P := xdP pk) (msg := m.bytes.toList) (Nat.le_of_eq xd_len_root)
   have hH : ∀ i, xHonestAt rd p pk e m sig (.h i) = (claimHint (xdRoot pk) (xdP pk) m.bytes.toList).getD i 0 :=
     fun _ ↦ rfl
-  have lw : ∀ (c : List UInt8), c.length ≤ 8 → lowBytesWord c = word (lowNum c) 0 := fun c hc ↦
+  have lw : ∀ (c : List UInt8), c.length ≤ 8 → lowBytesWord c = word (leNat c) 0 := fun c hc ↦
     (lowBytesWord_eq hc).1
   refine ⟨fun i hi ↦ ?_, ?_, ?_, ?_, fun i hi ↦ ?_, ?_⟩
   · rw [hH, hc]
@@ -176,7 +175,7 @@ theorem xdHint_words : (xdHint pk m).Words (fun i ↦ xHonestAt rd p pk e m sig 
   · exact lw _ (by simp [xd_len_R])
 
 /-- The number of `R`'s last four bytes. -/
-def xdRn (sig : Signature) : ℕ := lowNum ((xdR sig).drop 16)
+def xdRn (sig : Signature) : ℕ := leNat ((xdR sig).drop 16)
 
 theorem xdRn_spec : xdRn sig < 2 ^ 32 ∧ leBytes (xdRn sig) 4 = (xdR sig).drop 16 := by
   have hl : ((xdR sig).drop 16).length = 4 := by simp [xd_len_R]
@@ -188,6 +187,8 @@ theorem xdWords : XmssWords (xHonestAt rd p pk e m sig) (xdHint pk m) (xdRn sig)
   ⟨xdHint_ok, xdHint_words, xdRn_spec.1, e.isLt, fun _ _ ↦ rfl⟩
 
 /-! ### The hinted words are in `K` -/
+
+theorem isInK_zero' : IsInK (0 : E) := (isInK_iff _).mpr ⟨0, ofK_zero.symm⟩
 
 theorem isInK_lowBytesWord (c : List UInt8) : IsInK (lowBytesWord c) := ofK_isInK _
 

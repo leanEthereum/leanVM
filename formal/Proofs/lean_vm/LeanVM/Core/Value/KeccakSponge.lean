@@ -71,17 +71,7 @@ def padBytes (data : List UInt8) : List UInt8 :=
 /-- A block's permutation reads only its first `136` bytes. -/
 theorem absorbBlock_take (S : KeccakState) (bs : List UInt8) :
     absorbBlock S (bs.take rate) = absorbBlock S bs := by
-  rw [absorbBlock_eq, absorbBlock_eq, xorRate, xorRate]
-  refine congrArg keccakF1600 (congrArg Vector.ofFn (funext fun i ↦ ?_))
-  split
-  · rename_i hi
-    congr 1
-    unfold littleEndianLane
-    refine List.foldl_ext _ _ _ fun acc k hk ↦ ?_
-    have hk := List.mem_range.mp hk
-    have h8 : 8 * i.val + k < rate := by simp only [rate]; omega
-    simp only [List.getD_eq_getElem?_getD, List.getElem?_take, h8, ↓reduceIte]
-  · rfl
+  rw [absorbBlock_eq, absorbBlock_eq, xorRate_take]
 
 /-- The last block of `n + 1`. -/
 theorem absorbChunks_succ (n : ℕ) (S : KeccakState) (bs : List UInt8) :

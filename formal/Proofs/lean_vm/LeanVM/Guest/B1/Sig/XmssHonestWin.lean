@@ -9,7 +9,6 @@ module
 
 public import LeanVM.Guest.B1.Sig.XmssHonestG
 import LeanVM.Core.Value.Tower
-import LeanVM.ToMathlib.Nat
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
 
@@ -97,8 +96,7 @@ theorem xh_lxQ {u z : ℕ} (hu1 : 1 ≤ u) (hu : u < 4) (hz1 : 1 ≤ z) (hz : z 
     (by omega) hz1 hz
   show (lxQ e.val).getD _ 0 = _
   rw [show lxQ e.val = (List.range' 1 3).flatMap (fun u ↦ (List.range' 1 (8 * u)).map
-    fun z ↦ indexWord ((e.val &&& (2 ^ 8 - 1) * 2 ^ (8 * u)) / 2 ^ z)) from rfl, h, indexWord_eq,
-    Nat.and_two_pow_sub_one_mul]
+    fun z ↦ indexWord ((e.val &&& (2 ^ 8 - 1) * 2 ^ (8 * u)) / 2 ^ z)) from rfl, h, indexWord_eq, and_mask]
   rw [mul_two_pow_div (by omega)]
   rfl
 

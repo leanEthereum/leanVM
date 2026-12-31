@@ -41,7 +41,7 @@ open LeanVM.Guest.B1 LeanVM.Guest.B1.Digest
 
 /-- A record that holds a state has a word `8` of `8` bytes. -/
 theorem state8_of_recState {rd : Reader} {p : E} {S : KeccakState} (h : RecState rd p S) : State8 rd p :=
-  .of_load (h.load (by decide)) (wordHolds_eight (limb2_cellN S false 8) rfl)
+  .of_load (h.load (by decide)) (wordHolds_eight_iff.mpr ⟨limb2_cellN S false 8, rfl⟩)
 
 /-! ## The pair of blocks -/
 

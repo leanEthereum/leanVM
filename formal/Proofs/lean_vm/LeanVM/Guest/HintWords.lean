@@ -93,7 +93,8 @@ theorem claimHint_low {root : List UInt8} (h : root.length ≤ 20) (P message : 
     claimHint root P message = (HashSig.chunks 5 4 P).map lowBytesWord ++
       [lowBytesWord (root.drop 16), lowBytesWord (root.take 8), lowBytesWord ((root.drop 8).take 8)] ++
       (HashSig.chunks 5 8 message).map lowBytesWord := by
-  have hc : ∀ (n size : ℕ) (x : List UInt8), size ≤ 8 → ∀ b ∈ HashSig.chunks n size x, E.ofBytes b = lowBytesWord b := by
+  have hc : ∀ (n size : ℕ) (x : List UInt8), size ≤ 8 → ∀ b ∈ HashSig.chunks n size x,
+    E.ofBytes b = lowBytesWord b := by
     intro n size x hs b hb
     obtain ⟨i, -, rfl⟩ := List.mem_map.mp hb
     exact ofBytes_low (by simp; omega)

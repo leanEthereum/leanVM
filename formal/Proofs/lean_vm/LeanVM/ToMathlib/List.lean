@@ -32,13 +32,6 @@ theorem getD_drop (l : List α) (a i : ℕ) (d : α) : (l.drop a).getD i d = l.g
 theorem getD_toArray (l : List α) (i : ℕ) (d : α) : l.toArray.getD i d = l.getD i d := by
   simp [Array.getD_eq_getD_getElem?, getD_eq_getElem?_getD]
 
-/-- The first `k n` entries are the `n` runs of `k` entries. -/
-theorem take_mul_eq_flatMap_range (l : List α) (k n : ℕ) :
-    l.take (k * n) = (range n).flatMap fun i ↦ (l.drop (k * i)).take k := by
-  induction n with
-  | zero => simp
-  | succ n ih => rw [range_succ, flatMap_append, ← ih, flatMap_singleton, Nat.mul_succ, take_add]
-
 theorem getD_mem {l : List α} {i : ℕ} {d : α} (h : i < l.length) : l.getD i d ∈ l := by
   rw [getD_eq_getElem _ _ h]; exact getElem_mem _
 

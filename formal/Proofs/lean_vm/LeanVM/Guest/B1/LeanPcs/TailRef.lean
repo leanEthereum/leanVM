@@ -384,7 +384,7 @@ theorem stailRef_sem {j : ℕ} (hj : j ≤ 8) (odd : Bool) {st blk pad : E} {S :
         rw [← List.getD_eq_getElem _ 0 hi]
         exact htop.1 i
       · cases odd with
-        | false => exact wordHolds_eight (htop.1 8) (htop.2 rfl)
+        | false => exact wordHolds_eight_iff.mpr ⟨htop.1 8, htop.2 rfl⟩
         | true => exact absurd h2 (by decide)
     obtain ⟨ws, lo, hi, hsp, hw⟩ := hch
     let ρ : TlName → E := fun

@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.LeanPcs.HashFns
 public import LeanVM.Guest.B1.LeanPcs.HashShape
 public import LeanVM.Guest.LeanPcs.Hashes
 import LeanVM.Core.Value.Tower
+import LeanVM.Protocol.KeccakHash
 import Mathlib.Data.List.GetD
 
 /-!
@@ -86,7 +87,7 @@ theorem limb0_byteCell {pos : ℕ} (v : ℕ) (h : 8 ≤ pos % 16) : (byteCell po
 /-- **A pad in a cell's high half**, times `y⁻¹`, holds `8` bytes. -/
 theorem wordHolds_highPad {pad : E} (h0 : pad.limb 0 = 0) (h2 : pad.limb 2 = 0) : WordHolds 8 (pad * y⁻¹) := by
   rw [eq_ofLimbs pad, ofLimbs_mul_y_inv, h0, h2]
-  exact wordHolds_eight rfl rfl
+  exact wordHolds_eight_iff.mpr ⟨rfl, rfl⟩
 
 /-- The tail `9` is the shape of a message that ends in the high half of the cell its last two blocks share. -/
 theorem ShakeShapeOk.high {D p : ℕ} (h : ShakeShapeOk D p 9) : 8 ≤ D % 16 := by
@@ -98,7 +99,7 @@ theorem ShakeShapeOk.high {D p : ℕ} (h : ShakeShapeOk D p 9) : 8 ≤ D % 16 :=
 /-- **The high half of a cell past a message's end is zero.** -/
 theorem HoldsBytes.limb1 {cells : List E} {data : Bytes} (h : HoldsBytes cells data) {i : ℕ}
     (hi : data.length ≤ 16 * i + 8) : (cells.getD i 0).limb 1 = 0 := by
-  refine kToBytes_inj (ext_getD (by simp) fun b hb => ?_)
+  refine kBytes_injective (ext_getD (by simp) fun b hb => ?_)
   have hb : b < 8 := by simpa using hb
   have hz : (cellsBytes cells).getD (16 * i + (8 + b)) 0 = 0 := by
     rw [h, getD_append_right' (by omega), List.getD_eq_getElem?_getD, List.getElem?_replicate]

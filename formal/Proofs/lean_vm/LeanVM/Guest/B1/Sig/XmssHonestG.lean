@@ -208,7 +208,8 @@ leaf is its hash. -/
 theorem xKey_holds : Cmd.SatList rd (xHonestAt rd p pk e m sig) xKey := by
   have c := xdWords (rd := rd) (p := p) (pk := pk) (e := e) (m := m) (sig := sig)
   refine streamHash_hinted (values := xdEnds pk e m sig) (pre := xLeafPre (xdP pk) e.val) streamOk_80 (by simp [xdEnds])
-    (length_of_mem_xdEnds pk e m sig) ⟨⟨c.c0_holds, c.tpk_holds, by decide +kernel⟩, xdHint_pBytes (m := m) ▸ c.leaf_pre⟩ (fun _ ↦ rfl)
+    (length_of_mem_xdEnds pk e m sig) ⟨⟨c.c0_holds, c.tpk_holds, by decide +kernel⟩,
+      xdHint_pBytes (m := m) ▸ c.leaf_pre⟩ (fun _ ↦ rfl)
     (fun _ ↦ rfl) rfl
 
 end

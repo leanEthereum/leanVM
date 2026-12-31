@@ -15,17 +15,6 @@ namespace Nat
 
 public section
 
-/-- A mask of `k` bits from bit `lo` keeps the number's bits `lo` to `lo + k - 1`. -/
-theorem and_two_pow_sub_one_mul (n k lo : ℕ) : n &&& (2 ^ k - 1) * 2 ^ lo = n / 2 ^ lo % 2 ^ k * 2 ^ lo := by
-  apply Nat.eq_of_testBit_eq
-  intro i
-  rw [Nat.testBit_and, ← Nat.shiftLeft_eq, ← Nat.shiftLeft_eq, Nat.testBit_shiftLeft, Nat.testBit_shiftLeft,
-    Nat.testBit_two_pow_sub_one, Nat.testBit_mod_two_pow, Nat.testBit_div_two_pow]
-  by_cases h : lo ≤ i
-  · simp only [ge_iff_le, h, decide_true, Bool.true_and, Nat.sub_add_cancel h]
-    cases n.testBit i <;> simp
-  · simp [h]
-
 /-- Adding `2^e` to a number with bit `e` clear sets bit `e` and keeps the others. -/
 theorem testBit_add_two_pow {x e : ℕ} (h : x.testBit e = false) (t : ℕ) :
     (x + 2 ^ e).testBit t = (x.testBit t || decide (t = e)) := by

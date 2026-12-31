@@ -287,7 +287,7 @@ end LeanVM.Core
 namespace LeanVM.Guest.Memory
 
 open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-open LeanVM.Core.Value.Keccak (WordHolds lowHalf highHalf split_cell stateWord getD_keccakWritten_state
+open LeanVM.Core.Value.Keccak (WordHolds lowHalf highHalf split_cell getD_keccakWritten_state
   keccakInput_eq_some_iff wordHolds_wordOfBytes)
 
 @[expose] public section

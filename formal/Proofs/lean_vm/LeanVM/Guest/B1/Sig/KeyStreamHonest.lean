@@ -30,7 +30,8 @@ variable {X : Type} {rd : Reader} {ρ : X → E}
 
 /-- **Value `i`'s words in the hinted stream.** -/
 theorem streamCells_hinted {st : ℕ → Tm X} {values : List (List UInt8)}
-    (hv : ∀ v ∈ values, v.length = 20) (hst : ∀ k, (st k).eval ρ = (Prover.keyStream values).getD k 0) {i : ℕ} (hi : i < values.length) :
+    (hv : ∀ v ∈ values, v.length = 20)
+    (hst : ∀ k, (st k).eval ρ = (Prover.keyStream values).getD k 0) {i : ℕ} (hi : i < values.length) :
     (streamCells st i).map (Tm.eval ρ) = cutWords (streamCut i) values[i] := by
   rw [streamCells_map, funext hst]
   exact streamCells_keyStream hv hi

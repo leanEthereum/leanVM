@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Arithmetization.Tables.Keccak
 public import LeanVM.Semantics.Lemmas
+import LeanVM.Core.Value.KeccakWords
 
 @[expose] public section
 
@@ -95,7 +96,7 @@ theorem keccakRowOf_bound {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Ve
   refine ⟨f, rfl, fun c ↦ ?_, fun k hk ↦ ?_⟩
   · rw [keccakRowOf_lanes, hin]
     show mem.read (fp * keccakInputCellOffset om ocap c) = _
-    rw [← keccakInput_eq_some_iff.mp hi c]
+    rw [← Core.Value.Keccak.keccakInput_eq_some_iff_stateWord.mp hi c]
     exact (readCells_eq_some_iff _ _ _ _).mp hc c
   · rw [keccakRowOf_lanes, hin]
     exact hw k hk
