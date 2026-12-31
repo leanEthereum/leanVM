@@ -461,7 +461,7 @@ theorem vtB_completeA {D : VtBIn} (H : VtBHypA rd wo args D) :
     rw [← p 0 (by norm_num)] at hv
     have key : ∀ q, stmtsEqb [.atom (.load (.n ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) (.n (val% «verify_tables» "sp@1"))
         (8 + i))] ((vtAt q).take 1) = true →
-        Atom.load (.n ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) (.n (val% «verify_tables» "sp@1")) (8 + i) ∉ vtSL → (σv (.n ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) = (capOf Sc).getD i 0 ∧
+        Atom.load (.n ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) (.n (val% «verify_tables» "sp@1")) (8 + i) ∉ vtSL → σv (.n ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) = (capOf Sc).getD i 0 ∧
           VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) (.n (val% «verify_tables» "sp@1")) (8 + i))) :=
       fun q h1 h2 ↦ vt_readAt hl q h1 h2 hv
     interval_cases i
@@ -663,7 +663,7 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
     rw [← p 0 (by norm_num)] at hv
     have key : ∀ q, stmtsEqb [.atom (.load (.n ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) (.n (val% «verify_tables» "sp@1"))
         (8 + i))] ((vtAt q).take 1) = true →
-        Atom.load (.n ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) (.n (val% «verify_tables» "sp@1")) (8 + i) ∉ vtSL → (σv (.n ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) = (capOf Sc).getD i 0 ∧
+        Atom.load (.n ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) (.n (val% «verify_tables» "sp@1")) (8 + i) ∉ vtSL → σv (.n ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) = (capOf Sc).getD i 0 ∧
           VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n ((val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") + i)) (.n (val% «verify_tables» "sp@1")) (8 + i))) :=
       fun q h1 h2 ↦ vt_readAt hl q h1 h2 hv
     interval_cases i
