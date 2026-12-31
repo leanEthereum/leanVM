@@ -289,14 +289,14 @@ theorem keccak_holds_plain {rd : Reader} {σ : Val} {ins outs : List V} {f : Kec
     (hw : ∀ c (hc : c < outs.length), σ outs[c] =
       leafOutCell f (keccakF1600 (stateOfCells (cellsOf (ins.map σ)) (inOdd f))) c) :
     (Atom.keccak ins outs f).Holds rd σ := by
-  refine ⟨hi, hol, (Value.Keccak.keccakHolds_cells (plainB_read hpl)).mpr ⟨⟨ht, hh⟩, ?_⟩⟩
+  refine ⟨hi, hol, (Core.Keccak.keccakHolds_cells (plainB_read hpl)).mpr ⟨⟨ht, hh⟩, ?_⟩⟩
   rcases plainB_write hpl with ⟨h2, ho⟩ | hs
   · rw [keccakOutCount, h2] at hol
     match outs, hol, hw with
     | [a, b], _, hw =>
-      exact (Value.Keccak.keccakWrites_two h2).mpr
+      exact (Core.Keccak.keccakWrites_two h2).mpr
         ⟨(hw 0 (by simp)).trans (by rw [leafOutCell, ho]; rfl), (hw 1 (by simp)).trans (by rw [leafOutCell, ho]; rfl)⟩
-  · refine (Value.Keccak.keccakWrites_state hs).mpr fun c ↦ ?_
+  · refine (Core.Keccak.keccakWrites_state hs).mpr fun c ↦ ?_
     have hc : c.val < outs.length := by rw [hol, keccakOutCount, hs]; exact c.isLt
     rw [getD_lt (by rw [List.length_map]; exact hc), List.getElem_map, hw c hc, leafOutCell,
       show Fin.ofNat 13 c.val = c from Fin.ext (Nat.mod_eq_of_lt c.isLt), Value.Keccak.layout_cellOutLayout,
@@ -506,12 +506,10 @@ theorem topOk_limb2 (hI : RunInv rd h spec sts ks ts k σ) {v : V} (hv : topOk t
   obtain ⟨j, rfl, r, hr, h1, h2⟩ := topOk_eq hv
   exact (hI.top r hr).2 j h1 h2
 
-/-- **A cell plus its low limb, over `Y`, is its high limb.** -/
+/-- **A word of limb `1` alone, over `Y`, is that limb.** -/
 theorem mul_yInv_of_limbs {x : E} (h0 : x.limb 0 = 0) (h2 : x.limb 2 = 0) : x * word 1 0 1 = ofK (x.limb 1) := by
-  have hx : x = Value.y * ofK (x.limb 1) := E.ext_limb (by simp [h0]) (by simp) (by simp [h2])
-  rw [word_y_inv]
-  conv_lhs => rw [hx]
-  rw [mul_comm Value.y, mul_assoc, mul_inv_cancel₀ y_ne_zero, mul_one]
+  rw [show word 1 0 1 = y⁻¹ from y_inv.symm, eq_ofLimbs x, h0, h2, ofLimbs_mul_y_inv, zero_add, ofLimbs_limb1,
+    ofK_eq_ofLimbs]
 
 /-- **What `leafFactsOf` names of a product**: the high half of a cell. -/
 theorem high_mul (hI : RunInv rd h spec sts ks ts k σ) {a b : V} (hc : (hasF ks 1 a && hasF ks 2 b) = true) :
@@ -560,7 +558,9 @@ theorem _root_.LeanVM.Core.Atom.run_facts {a : Atom} (hok : atomOk spec sts k ks
         show (Atom.run sts rd h σ _ (.n k)).limb 0 = 0 ∧ (Atom.run sts rd h σ _ (.n k)).limb 2 = 0
         rw [hv]
         simp only at h1 h2
-        simp only [Atom.outV, limb_add, h1, ofK_limb_zero, ofK_limb_two, h2, CharTwo.add_self_eq_zero, add_zero, and_self]
+        simp only [Atom.outV]
+        rw [limb_add, limb_add, h1, h2]
+        exact ⟨k_add_self _, zero_add _⟩
     · simp only [Bool.and_eq_true] at hc
       refine ⟨by simp [Atom.defs], (congrArg (E.limb · 1) hv).trans ?_⟩
       simp only [Atom.outV]
@@ -570,7 +570,7 @@ theorem _root_.LeanVM.Core.Atom.run_facts {a : Atom} (hok : atomOk spec sts k ks
     have hv := new d hok.1.1 (by simp [Atom.defs])
     rcases mem_consIf hr with hr | ⟨hc, rfl⟩
     · exact old hr
-    · exact ⟨by simp [Atom.defs], (congrArg (E.limb · 1) (hv.trans (high_mul hI hc))).trans (ofK_limb_one _)⟩
+    · exact ⟨by simp [Atom.defs], (congrArg (E.limb · 1) (hv.trans (high_mul hI hc))).trans rfl⟩
   | assertInK a b =>
     rcases mem_consIf hr with hr | ⟨hc, rfl⟩
     · exact old hr
@@ -646,7 +646,7 @@ theorem _root_.LeanVM.Core.Atom.run_facts {a : Atom} (hok : atomOk spec sts k ks
             (Atom.run sts rd h σ _ (.n i)).limb 2 = 0
           rw [Atom.run_below hok hi]
           exact ⟨hv, (hI.top r hr).2 i h1 h2⟩
-      · exact ⟨by simp only [Atom.defs]; omega, (congrArg (E.limb · 1) hv).trans (ofK_limb_one _)⟩
+      · exact ⟨by simp only [Atom.defs]; omega, (congrArg (E.limb · 1) hv).trans rfl⟩
     | _ => exact old hr
   | _ => exact old hr
 
@@ -693,7 +693,8 @@ theorem _root_.LeanVM.Core.Atom.run_tops {a : Atom} (hok : atomOk spec sts k ks 
     · exact old hr
     · refine new d hok.1.1 (by simp [Atom.defs]) ?_ hr
       simp only [Atom.outV]
-      rw [high_mul hI hc, ofK_limb_two]
+      rw [high_mul hI hc]
+      rfl
   | copy d s =>
     simp only [atomOk, Bool.and_eq_true] at hok
     rcases mem_consIf hr with hr | ⟨hc, hr⟩
@@ -731,7 +732,7 @@ theorem _root_.LeanVM.Core.Atom.run_tops {a : Atom} (hok : atomOk spec sts k ks 
         have hm := consec_get hok.1.2 (j - k) (by simp only at hj1 hj2; omega)
         rw [show k + (j - k) = j by simp only at hj1; omega] at hm
         rw [Atom.run_of_mem (show V.n j ∈ (Atom.hint (.limbs w cells)).defs sts from hm ▸ List.getElem_mem _)]
-        exact ofK_limb_two _
+        rfl
       · exact old hr
     | _ => exact old hr
   | _ => exact old hr
