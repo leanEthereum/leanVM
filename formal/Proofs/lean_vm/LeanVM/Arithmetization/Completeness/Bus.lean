@@ -28,7 +28,7 @@ its counter and executes, and for a row of such a skeleton `PRow.sends` is what 
 (`Completeness.Rows`). Its memory pulls and pushes are the messages `memMsg a e` of the cells it
 reads, with the number `e` and `e + 1`, so that the pulls and pushes of all the rows are the
 sequences the chain lemma takes (`mkRows_memPulls`, `mkRows_memPushes`), and besides them a
-row's cancelled pairs (`skipsOf`: a `KECCAK`'s gated writes its flags do not make, pulled and
+row's cancelled pairs (`skipsOf`: a `KECCAK`'s writes its write mode does not make, pulled and
 pushed as one tuple), the same on both sides; the same for the bytecode (`mkRows_bcPulls`,
 `mkRows_bcPushes`).
 
@@ -74,8 +74,8 @@ def SkelOk {κ : ℕ} (prog : LeanIsaProgram) (img : MemoryImage κ) (sk : Skel)
 noncomputable def PRow.raw {κ : ℕ} (img : MemoryImage κ) (r : PRow) : Array K :=
   rowOf img r.sk r.cnt (g ^ r.bc)
 
-/-- What a row of the witness sends, up to the order on each channel (`canonSends`): its reads and
-its cancelled pairs (`skipsOf`, a `KECCAK`'s gated writes its flags do not make). -/
+/-- What a row of the witness sends (`canonSends`): its reads and its cancelled pairs (`skipsOf`, a
+`KECCAK`'s writes its write mode does not make). -/
 noncomputable def PRow.sends {κ : ℕ} (img : MemoryImage κ) (r : PRow) : List (String × Array K) :=
   canonSends img r.sk (nextOf img r.sk) r.cnt (g ^ r.bc)
 
@@ -93,16 +93,13 @@ theorem PRow.sends_filter_of_ne {κ : ℕ} (img : MemoryImage κ) (r : PRow) {n 
 noncomputable def PRow.skipMsgs {κ : ℕ} (img : MemoryImage κ) (r : PRow) : List (Array K) :=
   (skipsOf img r.sk r.cnt).map fun x ↦ memMsgOf x.1 x.2.1 x.2.2
 
-/-- The row circuit of a row of a sound skeleton sends what `PRow.sends` says, on every channel up
-to order. -/
+/-- The row circuit of a row of a sound skeleton sends what `PRow.sends` says. -/
 theorem PRow.rowSends_raw {κ : ℕ} {prog : LeanIsaProgram} {img : MemoryImage κ} {r : PRow}
-    (h : SkelOk prog img r.sk) (data : ProverData K) (n : String) :
-    (chanOf n (rowSends (opComponent r.sk.ins.opcode) (Environment.fromArray (r.raw img) data))).Perm
-      (chanOf n (r.sends img)) := by
+    (h : SkelOk prog img r.sk) (data : ProverData K) :
+    rowSends (opComponent r.sk.ins.opcode) (Environment.fromArray (r.raw img) data) =
+      r.sends img := by
   obtain ⟨-, next, hn⟩ := h
-  have := rowOf_sends hn r.cnt (g ^ r.bc) data n
-  rw [PRow.raw, PRow.sends]
-  simpa [nextOf, hn] using this
+  rw [PRow.raw, PRow.sends, rowOf_sends hn, nextOf, hn, Option.getD_some]
 
 /-- The rows of a list of skeletons, threading the counters of the memory cells and of the bytecode
 slots read so far through it. -/

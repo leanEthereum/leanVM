@@ -99,13 +99,13 @@ theorem vt_evalPacks {rd : Reader} {σ : Val} (h : VtF rd σ) {k n : ℕ} (hk : 
 
 /-- The rate cells of `n` evaluations from `k`, each packed by `fs_pack`, past them the padding
 run's zeros, `KECCAK` cells: the rate of the evaluations waiting. -/
-theorem vt_rate {rd : Reader} {σ : Val} (h : VtF rd σ) (hz : PadRunOk σ (vtZ - 1)) {k n : ℕ}
-    (hn : n ≤ 4) (h3 : n ≠ 3) (hk : k + n ≤ vtNEv)
+theorem vt_rate {rd : Reader} {σ : Val} (h : VtF rd σ) (hz : σ (.n vtZ) = 0) {k n : ℕ}
+    (hn : n ≤ 4) (hk : k + n ≤ vtNEv)
     (hl : ∀ v ∈ rateIns n (vtRate k n) vtZ, (σ v).limb 2 = 0) :
     (rateIns n (vtRate k n) vtZ).map σ =
       rateOf ((List.range n).map fun i ↦ (σ (.n (vtEvB (k + i))), dsObserve)) := by
   have e := vt_rate_words (bs := (List.range n).map fun i ↦ vtEvB (k + i)) (by simpa using hn)
-    (by simpa using h3) hz (by decide) (vt_evalPacks h hk) (by simpa [vtRate] using hl)
+    hz (vt_evalPacks h hk) (by simpa [vtRate] using hl)
   simpa [vtRate, List.map_map, Function.comp_def] using e
 
 theorem vt_four_eq (σ : Val) {j : ℕ} (hj : j < vtNPerm) :
@@ -123,7 +123,7 @@ theorem vt_four_eq (σ : Val) {j : ℕ} (hj : j < vtNPerm) :
 
 /-- **Permutation `j`**: from the state `S` whose cells `8 .. 12` it reads, its output run is a run
 of the permutation of `S` with evaluations `4j .. 4j + 3` waiting. -/
-theorem vt_perm_step {rd : Reader} {σ : Val} (h : VtF rd σ) (hz : PadRunOk σ (vtZ - 1)) {j : ℕ}
+theorem vt_perm_step {rd : Reader} {σ : Val} (h : VtF rd σ) (hz : σ (.n vtZ) = 0) {j : ℕ}
     (hj : j < vtNPerm) {S : KeccakState} (hc : (vtStateIn j).map σ = capOf S) :
     RunOf σ (vRun (vtPermData.getD j (0, 0)).2 13)
       (⟨S, (vtEvChunk σ j).map (·, dsObserve)⟩ : Fs).perm := by
@@ -132,14 +132,14 @@ theorem vt_perm_step {rd : Reader} {σ : Val} (h : VtF rd σ) (hz : PadRunOk σ 
   rw [vtPermT] at hs
   have hl := permLimbs_of (length_vtIns (by omega) j) hs
   refine permA_carried (by simp) ?_ (permHolds_of (length_vtIns (by omega) j) hs).1
-  rw [List.map_append, hc, vt_rate h hz (by omega) (by omega) hj'
+  rw [List.map_append, hc, vt_rate h hz (by omega) hj'
     (fun v hv ↦ hl v (List.mem_append_left _ hv)), vt_four_eq σ hj]
   rfl
 
 /-- **The evaluations up to permutation `j`**: from the state `S` whose cells `8 .. 12` the first
 permutation reads, the first `4(j + 1)` evaluations leave the state permutation `j` reads with the
 last four waiting. -/
-theorem vt_evals {rd : Reader} {σ : Val} (h : VtF rd σ) (hz : PadRunOk σ (vtZ - 1))
+theorem vt_evals {rd : Reader} {σ : Val} (h : VtF rd σ) (hz : σ (.n vtZ) = 0)
     {S : KeccakState} (hc : (vtStateIn 0).map σ = capOf S) :
     ∀ j < vtNPerm, ∃ Sj : KeccakState, (vtStateIn j).map σ = capOf Sj ∧
       (⟨S, []⟩ : Fs).absorbAll ((vtEvs σ).take (4 * (j + 1))) dsObserve =
@@ -195,7 +195,7 @@ def vtLastEvs (σ : Val) : List E := (List.range vtNLast).map fun i ↦ σ (.n (
 
 /-- **All the evaluations**: the state the last permutation reads, the evaluations past the last
 fourth waiting. -/
-theorem vt_evalFs {rd : Reader} {σ : Val} (h : VtF rd σ) (hz : PadRunOk σ (vtZ - 1))
+theorem vt_evalFs {rd : Reader} {σ : Val} (h : VtF rd σ) (hz : σ (.n vtZ) = 0)
     {S : KeccakState} (hc : (vtStateIn 0).map σ = capOf S) :
     ∃ S' : KeccakState, (vtStateIn vtNPerm).map σ = capOf S' ∧
       vtEvalFs S σ = ⟨S', (vtLastEvs σ).map (·, dsObserve)⟩ := by
@@ -216,11 +216,11 @@ theorem vt_evalFs {rd : Reader} {σ : Val} (h : VtF rd σ) (hz : PadRunOk σ (vt
     vt_absorb_full _ (by simp [vt_four_eq σ (show vtNPerm - 1 < vtNPerm by decide)]) h0 h4]
 
 /-- The last permutation's rate: that of the evaluations past the last fourth, `KECCAK` cells. -/
-theorem vt_lastRate {rd : Reader} {σ : Val} (hF : VtF rd σ) (hz : PadRunOk σ (vtZ - 1))
+theorem vt_lastRate {rd : Reader} {σ : Val} (hF : VtF rd σ) (hz : σ (.n vtZ) = 0)
     (hl : ∀ v ∈ rateIns vtNLast (vtRate (4 * vtNPerm) vtNLast) vtZ, (σ v).limb 2 = 0) :
     (rateIns vtNLast (vtRate (4 * vtNPerm) vtNLast) vtZ).map σ =
       rateOf ((vtLastEvs σ).map (·, dsObserve)) := by
-  have e := vt_rate hF hz (k := 4 * vtNPerm) (n := vtNLast) (by decide) (by decide) (by decide) hl
+  have e := vt_rate hF hz (k := 4 * vtNPerm) (n := vtNLast) (by decide) (by decide) hl
   simpa [vtLastEvs, List.map_map, Function.comp_def] using e
 
 /-- The first permutation's state cells, read through the table sumcheck's sponge pointer naming
@@ -240,7 +240,7 @@ theorem vt_ret {rd : Reader} {σ : Val} (h : VtH rd σ) {S : KeccakState}
       σ (.n (val% «verify_tables» "s73#0[3]")) = σ (.n (val% «verify_tables» "x@6")) ∧
       σ (.n (val% «verify_tables» "s73#0[4]")) = σ (.n (val% «verify_tables» "challenge@2")) ∧
       σ (.n (val% «verify_tables» "s73#0[5]")) = σ (.n (val% «verify_tables» "cursor@2")) := by
-  have hz := vt_padRun h
+  have hz : σ (.n vtZ) = 0 := (vt_padRun h).2.1
   obtain ⟨S', hc', he⟩ := vt_evalFs h.toF hz hc
   obtain ⟨_, hk⟩ := h.sliceAt vtLastAt [vtLastT] vtLast_check
   rw [vtLastT] at hk

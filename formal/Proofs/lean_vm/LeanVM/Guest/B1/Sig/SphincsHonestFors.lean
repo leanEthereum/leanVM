@@ -8,7 +8,6 @@ module
 
 public import LeanVM.Guest.B1.Sig.SphincsHonest
 public import LeanVM.Guest.B1.Sig.SphincsDigestHonest
-public import LeanVM.Guest.B1.Sig.KeyStreamHint
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 
@@ -213,7 +212,10 @@ theorem forsLowArm_sat {ch b : ℕ} (hch : ch < 17) (hb : b = shS pk m σ ch % 3
 theorem roots_cells {ch : ℕ} (hch : ch < 17) :
     (streamCells (fun k => (sv (.roots k) : Tm SphName)) ch).map (Tm.eval (sphHonest pk m σ rd bb p)) =
       cutWords (streamCut ch) (shFors pk m σ ch 10) := by
-  sorry
+  have hl : ch < (shRoots pk m σ).length := by simpa [shRoots, Sphincs.forsTreeCount] using hch
+  refine (streamCells_hinted (values := shRoots pk m σ) (fun _ => rfl) hl).trans ?_
+  congr 1
+  simp only [shRoots, List.getElem_map, List.getElem_range]
 
 theorem pin_eq {h z : ℕ} (hz : z ≤ 5) : 32 * h / 2 ^ z = h * 2 ^ (5 - z) := by
   interval_cases z <;> omega

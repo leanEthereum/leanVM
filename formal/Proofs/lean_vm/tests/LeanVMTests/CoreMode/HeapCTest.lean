@@ -154,11 +154,11 @@ def loopPad : Fn where
     .ret []]
 
 /-- The flags of `openingRound`'s `KECCAK`s: all thirteen cells written. -/
-def kf : LeanVM.Semantics.KeccakFlags := .mk { state := true }
+def kf : LeanVM.Semantics.KeccakFlags := ⟨.even, .state .even⟩
 
-/-- A `KECCAK`'s seventeen read values: the nine message values, then `c` for the others (the heap
+/-- A `KECCAK`'s thirteen read values: the nine message values, then `c` for the capacity (the heap
 check reads only its outputs). -/
-def kIns (m : List V) (c : V) : List V := m ++ List.replicate 8 c
+def kIns (m : List V) (c : V) : List V := m ++ List.replicate 4 c
 
 /-- `opening_round` as the guest had it, frozen: no guest edit changes the test. -/
 def openingRound : Fn where

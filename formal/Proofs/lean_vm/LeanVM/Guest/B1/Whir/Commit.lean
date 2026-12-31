@@ -390,14 +390,13 @@ theorem osCommit_sound {lvl : ℕ} {lv : OsLv} {st : OsSt} (hp : PadOk σ st.pad
   set z := pd.2.1 + 1 with hz
   have hz0 := osPad_ok hp hpd
   have hz' : PadRunOk σ (z - 1) := by rw [hz, Nat.add_sub_cancel]; exact hz0
-  have hzz := padRunOk_zeros hz' (by omega)
   -- the root's halves and their cells
   simp only [allOk_nil, and_true, stmtOk_atom, holds_load, holds_copy, holds_const,
     osLd, osCp, osCst] at hrd
   obtain ⟨l0, c1, k2, l3, c4, k5, r0, r1⟩ := hrd
   set x0 := σ (.n b)
   set x1 := σ (.n (b + 3))
-  obtain ⟨z1, z4⟩ := osPerm_two_limb2 hzz hK1
+  obtain ⟨z1, z4⟩ := osPerm_two_limb2 hK1
   have e01 : (σ (.n (b + 1)), σ (.n (b + 2))) = Keccak.scalarCells x0 1 :=
     fsPackCellT_cells (x := .n b) ⟨c1, k2⟩ (by rw [c1] at z1; exact z1)
   have e34 : (σ (.n (b + 4)), σ (.n (b + 5))) = Keccak.scalarCells x1 1 :=
@@ -434,7 +433,7 @@ theorem osCommit_sound {lvl : ℕ} {lv : OsLv} {st : OsSt} (hp : PadOk σ st.pad
   set y := q + 1 with hy
   set n := y + 9 with hn
   set J := n + 14 with hJ
-  obtain ⟨zy, zn⟩ := osPerm_two_limb2 hzz hK2
+  obtain ⟨zy, zn⟩ := osPerm_two_limb2 hK2
   obtain ⟨hy0, ey⟩ := osPackTop_cells hpk1 zy
   obtain ⟨hnn, en⟩ := osPackTop_cells hpk2 zn
   set y0 := σ (.n y)

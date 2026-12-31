@@ -194,7 +194,7 @@ theorem opOK_check {κ₀ : ℕ} {W : World κ₀} {tf : TracedFn} {pf : Placed}
           hw' _ (keccakIn_mem (List.mem_range.mp h)) (hc _ (keccakIn_mem (List.mem_range.mp h)))
       simp only [wS]
       refine ⟨keccak_hw (os := (List.range (keccakOutCount f)).map fun k => fw I Ψ (out + k)) hR
-        (fun _ h => hlt _ (keccakIn_mem h)) (by simp) (fun k hk => ⟨hlt _ (keccakOut_mem hk), ?_⟩)
+        (fun _ h => hlt _ (keccakIn_mem h)) (fun k hk => ⟨hlt _ (keccakOut_mem hk), ?_⟩)
         (by rw [e1]; exact hwo), hn⟩
       rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hk, Option.map_some,
         Option.getD_some]
