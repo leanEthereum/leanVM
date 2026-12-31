@@ -50,14 +50,14 @@ public theorem window_checks {n len : Nat} (h : n + len ≤ 64) :
     · have hlt : n + len < 64 := by omega
       simp [hlt]
 
-private theorem shl6 : ∀ v < 66, BinOp.apply .shl .W64 (wnat v) 6#64 = wnat (64 * v) := by decide +kernel
+private theorem shl6 : ∀ v < 99, BinOp.apply .shl .W64 (wnat v) 6#64 = wnat (64 * v) := by decide +kernel
 
 variable [Host] {k : Nat} {a : Region} {s : TState} {inst rho : Array EW} {first claim : KeccakClaimW}
   {m : MachineData}
 
 /-- `b18`: multiply the selected input weight by gamma using pointers to both cubic operands. -/
 private theorem word_scale (hp : Placed code k) (hmul : MulSpec) (h : PreOk a s inst first claim rho m)
-    {st : MachineState} {v : Nat} {gamma : EW} (hv : v < 66) (hpc : st.pc = Host.addrOf (k + b18Offset))
+    {st : MachineState} {v : Nat} {gamma : EW} (hv : v < 99) (hpc : st.pc = Host.addrOf (k + b18Offset))
     (hb : Body m st.data) (hr : EntryRegs m st.data v) (hg : EWAt st.data.dmem (off (fbA m) 256) gamma) :
     WinRun (fun u ↦ u.pc = Host.addrOf (k + b19Offset) ∧ WordScale m u.data v (gamma * rho.getD v 0) ∧
       SameOutside st.data.dmem u.data.dmem (StackChanged m [0, 152, 160, 168]) ∧ Kept st.data.dmem u.data.dmem) st := by
@@ -80,7 +80,7 @@ private theorem word_scale (hp : Placed code k) (hmul : MulSpec) (h : PreOk a s 
   refine (mul_into h hmul hpt hbt (left := gamma) (right := rho.getD v 0)
     (by decide) (by decide) (W := [152, 160, 168]) (by decide) hd
     (by rw [hl]; exact mul_local h hbt (by decide) (by decide))
-    (by rw [hR]; exact mul_external h hbt (weights_ok h) ha (o := 24 * v) (by change 24 * v + 24 ≤ 24 * 66; omega))
+    (by rw [hR]; exact mul_external h hbt (weights_ok h) ha (o := 24 * v) (by change 24 * v + 24 ≤ 24 * 99; omega))
     (by rw [hl]; exact hg') (by rw [hR]; exact hw')).mono fun u ⟨hu, hbu, hval, hs, hsv⟩ ↦ ?_
   have eB : reg t.data .r15 = wnat (64 * v) := (ht.regs _ (.bin .shl .W64 (.reg .r14) (.lit 6)) rfl).trans
     ((congrArg (fun x ↦ BinOp.apply .shl .W64 x 6#64) hr.r14).trans (shl6 v hv))
@@ -92,7 +92,7 @@ private theorem word_scale (hp : Placed code k) (hmul : MulSpec) (h : PreOk a s 
     hchg, kept_trans (ht.kept hwf) hsv.2⟩
 
 private theorem bounds (hp : Placed code k) (h : PreOk a s inst first claim rho m)
-    {st : MachineState} {v : Nat} (hv : v < 66) (hpc : st.pc = Host.addrOf (k + b19Offset)) (hb : Body m st.data)
+    {st : MachineState} {v : Nat} (hv : v < 99) (hpc : st.pc = Host.addrOf (k + b19Offset)) (hb : Body m st.data)
     (hbx : reg st.data .r15 = wnat (64 * v)) (h14 : reg st.data .r14 = wnat v)
     (h12 : reg st.data .r12 = slotsA m) :
     WinRun (fun u ↦ u.pc = Host.addrOf (k + b21Offset) ∧ Body m u.data ∧ u.data.dmem = st.data.dmem ∧
@@ -142,7 +142,7 @@ private theorem bounds (hp : Placed code k) (h : PreOk a s inst first claim rho 
 
 /-- Scale the first window and save the table record and the index of the next word. -/
 public theorem first_scale (hp : Placed code k) (hmul : MulSpec) (h : PreOk a s inst first claim rho m)
-    {st : MachineState} {v : Nat} {gamma : EW} {xs : Array EW} (hv : v < 66) (hpc : st.pc = Host.addrOf (k + b18Offset))
+    {st : MachineState} {v : Nat} {gamma : EW} {xs : Array EW} (hv : v < 99) (hpc : st.pc = Host.addrOf (k + b18Offset))
     (hb : Body m st.data) (hr : EntryRegs m st.data v) (hg : EWAt st.data.dmem (off (fbA m) 256) gamma)
     (hx : EWsAt st.data.dmem (slotsA m) xs.toList) (hxs : xs.size = 64) (hc : frameWord m st.data 56 (committedA m)) :
     WinRun (fun u ↦ u.pc = Host.addrOf (k + b22Offset) ∧

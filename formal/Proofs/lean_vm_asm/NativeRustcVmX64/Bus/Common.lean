@@ -360,12 +360,12 @@ theorem alias_arg [Labels] {d : MachineData} {rest : List (BitVec 64 × Nat)} {v
 
 /-- A byte merged into a register: AL is the byte. -/
 theorem merge8_toNat (x v : BitVec 64) :
-    (BinOp.merge.apply .W8 x v).toNat % 255 = v.toNat % 255 := by
-  show (((x.extractLsb' 8 (64 - 8)) ++ (v.setWidth 8)).setWidth 64).toNat % 255 = _
+    (BinOp.merge.apply .W8 x v).toNat % 256 = v.toNat % 256 := by
+  show (((x.extractLsb' 8 (64 - 8)) ++ (v.setWidth 8)).setWidth 64).toNat % 256 = _
   rw [BitVec.toNat_setWidth, BitVec.toNat_append, BitVec.toNat_setWidth]
   have hv : v.toNat % 2 ^ 8 < 2 ^ 8 := Nat.mod_lt _ (by decide)
   rw [← Nat.shiftLeft_add_eq_or_of_lt hv, Nat.shiftLeft_eq,
-    Nat.mod_mod_of_dvd _ (by decide : 255 ∣ 2 ^ 64)]
+    Nat.mod_mod_of_dvd _ (by decide : 256 ∣ 2 ^ 64)]
   omega
 
 /-- XOR the limbs and OR the differences: AL is `1` iff all three limbs agree. -/
@@ -374,7 +374,7 @@ theorem sete_ew (old a b c x y z : BitVec 64) :
       (if CmpOp.eq.apply .W64 (BinOp.or.apply .W64
           (BinOp.or.apply .W64 (BinOp.xor.apply .W64 a x) (BinOp.xor.apply .W64 b y))
           (BinOp.xor.apply .W64 c z)) (BitVec.ofNat 64 0) = true then BitVec.ofNat 64 1
-        else BitVec.ofNat 64 0)).toNat % 255 =
+        else BitVec.ofNat 64 0)).toNat % 256 =
       (NativeRustcVmX64.okWord (ewArg a b c == ewArg x y z)).toNat := by
   rw [merge8_toNat]
   have hiff : ewArg a b c = ewArg x y z ↔ a = x ∧ b = y ∧ c = z := by
