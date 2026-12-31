@@ -50,14 +50,17 @@ fn limb(bytes: &[u8], at: usize) -> u64 {
     u64::from_le_bytes(bytes[at..at + 8].try_into().unwrap())
 }
 
-/// The masks of a word's first `n <= 24` bytes.
-#[inline]
-fn first_bytes(n: usize) -> Limbs {
-    std::array::from_fn(|i| {
-        let bytes = n.saturating_sub(8 * i).min(8) as u32;
-        u64::MAX.checked_shr(64 - 8 * bytes).unwrap_or(0)
-    })
-}
+/// The masks of a word's first `n <= 24` bytes, at `n`.
+const FIRST_BYTES: [Limbs; 25] = {
+    let mut masks = [[0; 3]; 25];
+    let mut n = 1;
+    while n < 25 {
+        masks[n] = masks[n - 1];
+        masks[n][(n - 1) / 8] |= 0xff << (8 * ((n - 1) % 8));
+        n += 1;
+    }
+    masks
+};
 
 /// The state a `KECCAK` permutes, from the thirteen words it reads in [`KeccakOp::cell_parts`]' order, their bytes as
 /// [`RateLayout::range`] places them. `Err(c)` names read `c`, whose word holds a byte beyond those its layout gives it.
@@ -65,7 +68,7 @@ pub fn keccak_input(read: RateLayout, reads: &[Limbs; STATE_CELLS]) -> Result<[u
     let mut state = [0; STATE_BYTES];
     for (c, word) in reads.iter().enumerate() {
         let (a, b) = read.range(c);
-        let own = first_bytes(b - a);
+        let own = FIRST_BYTES[b - a];
         if (0..3).any(|i| word[i] & !own[i] != 0) {
             return Err(c);
         }
@@ -85,7 +88,7 @@ pub fn keccak_writes(write: WriteMode, lanes: &[u64; STATE_LANES]) -> impl Itera
     }
     (0..write.words()).map(move |k| {
         let (a, b) = write.range(k);
-        let own = first_bytes(b - a);
+        let own = FIRST_BYTES[b - a];
         std::array::from_fn(|i| limb(&state, a + 8 * i) & own[i])
     })
 }

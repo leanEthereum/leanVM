@@ -522,8 +522,9 @@ pub fn keccak_modes(word: u64) -> Option<(RateLayout, WriteMode)> {
 }
 
 /// The columns whose sum, each times `x^shift`, is limb `i` of the word holding the state's bytes `[a, b)`, as pairs
-/// `(column, shift)`: the lane it is, the lanes' columns starting at `lanes_at`, else the longest of `runs`, whose
-/// columns start at `runs_at`, from each byte on.
+/// `(column, shift)`: the lane it is, the lanes' columns starting at `lanes_at`, else from each byte on the first of
+/// `runs`, whose columns start at `runs_at`, that fits. It is the longest: of two runs from one byte, `runs` lists the
+/// longer first.
 fn limb_columns(
     lanes_at: usize,
     runs_at: usize,

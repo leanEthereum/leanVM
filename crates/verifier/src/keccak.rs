@@ -34,6 +34,7 @@ pub const VALUE_BYTES: usize = 20;
 
 /// The state's runs of bytes `[a, b)` that are words: the rate from byte 2 on, four bytes a run, the last one two (a
 /// value of a signature hash starts at a byte that is 2 modulo 4), then two bytes from each of `heads`.
+/// Of two runs from one byte, the longer is first: the layout's `limb_columns` relies on it.
 const fn byte_runs(heads: [usize; 4]) -> [(usize, usize); 38] {
     let mut runs = [(0, 0); 38];
     let mut k = 0;
@@ -103,19 +104,25 @@ pub fn output_word_windows(w: usize) -> Vec<Window> {
     }
 }
 
-/// The word holding the state's bytes `[from, to)`, at most four and none of the last lane.
+/// Writes to `words` the words holding the runs `runs` of the state's bytes.
 #[inline(always)]
-fn run_word(lanes: &[u64; STATE_LANES], (from, to): (usize, usize)) -> u64 {
-    let pair = u128::from(lanes[from / 8]) | u128::from(lanes[from / 8 + 1]) << 64;
-    (pair >> (8 * (from % 8))) as u64 & ((1 << (8 * (to - from))) - 1)
+fn write_runs(lanes: &[u64; STATE_LANES], runs: &[(usize, usize); 38], words: &mut [u64]) {
+    let mut bytes = [0; 8 * STATE_LANES];
+    for (to, lane) in bytes.as_chunks_mut().0.iter_mut().zip(lanes) {
+        *to = lane.to_le_bytes();
+    }
+    for (word, &(from, to)) in words.iter_mut().zip(runs) {
+        let run = u32::from_le_bytes(bytes[from..from + 4].try_into().unwrap());
+        *word = u64::from(run) & ((1 << (8 * (to - from))) - 1);
+    }
 }
 
 /// A step's output words, as field words: each the word of its windows ([`output_word_windows`]).
 pub fn output_words(output: &[u64; STATE_LANES]) -> [u64; OUTPUT_WORDS] {
-    std::array::from_fn(|w| match w.checked_sub(STATE_LANES) {
-        None => output[w],
-        Some(k) => run_word(output, OUTPUT_RUNS[k]),
-    })
+    let mut words = [0; OUTPUT_WORDS];
+    words[..STATE_LANES].copy_from_slice(output);
+    write_runs(output, &OUTPUT_RUNS, &mut words[STATE_LANES..]);
+    words
 }
 
 /// q_keccak's slot holding the KECCAK flag word `F`: the spare slots carry the table's head columns in order.
@@ -148,10 +155,12 @@ pub fn input_word_windows(v: usize) -> Vec<Window> {
 
 /// A row's run words, from its input lanes and its flag word.
 pub fn run_words(lanes: &[u64; STATE_LANES], flags: u64) -> [u64; RUN_WORDS] {
-    std::array::from_fn(|v| match v.checked_sub(KECCAK_FLAGS) {
-        None => flags >> v & 1,
-        Some(k) => run_word(lanes, INPUT_RUNS[k]),
-    })
+    let mut words = [0; RUN_WORDS];
+    for (v, word) in words[..KECCAK_FLAGS].iter_mut().enumerate() {
+        *word = flags >> v & 1;
+    }
+    write_runs(lanes, &INPUT_RUNS, &mut words[KECCAK_FLAGS..]);
+    words
 }
 
 /// Sixteen bits embed in a binary polynomial of degree at most 23, and a product of two embeddings projects to the
